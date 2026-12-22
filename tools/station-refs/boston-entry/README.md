@@ -1,10 +1,17 @@
 # Boston South departure geometry
 
-Starting without a save or choosing Boston South from either Atlas opens
-track 4 for Back Bay and Route 128. A saved global ride, including one at
-the same distance, continues on the through service to Portland. Previewing
-and cancelling preserves that ride. Boarding commits the selected service.
-Other Atlas stations retain their global timetable.
+Every Boston South departure starts on track 4 for Back Bay and Route 128.
+The continuous global service ends at Providence. Select a station in the
+Atlas to board a separate service, including Portland, Maine.
+
+The original station numbers and distance offsets are stable. For a save
+without the `south-nec-v1` tag, take its distance modulo the loop length.
+Only the open interval (35,632,101 m, 35,880,925 m) is retired. This includes
+the former Boston stop at 35,704,490 m. Both endpoints remain valid stations.
+The first scene for a retired save is stationary on track 4. Continue writes
+the route tag, visited stations and music choice. A cancelled preview writes
+nothing. A tagged local save resumes at its own position even if the distance
+overlaps that interval. The Atlas omits both retired polylines.
 
 ## Sources and coordinates
 
@@ -79,7 +86,7 @@ total depth, with raised edges. Neither the girder dimensions nor exact
 pier locations can be recovered from the overhead deck points. Piers are
 omitted. The strips joining the flat district at each end are approximate.
 Only the local district bake omits those three road rows. It retains the
-other South Bay ways. Do not promote this model to the through-route pack.
+other South Bay ways.
 
 ## Southwest Corridor follow-up
 
@@ -241,13 +248,37 @@ and 17.39 m to the nearer [Orange Line track](https://www.openstreetmap.org/way/
 These are plan distances. No pavement width or connection is inferred.
 The focused geometry check is `node_modules/.bin/vitest run src/__tests__/bostonSnell.test.ts`.
 
+## Track 3 crossing
+
+Way 947132374 joins track 4 (947132373) at node 408467486. The two final
+branch spans previously used zero height while track 4 was banked. The Blender
+builder preserves both plan edges and projects them and the bed onto the
+interpolated `track4.json` cross sections, blending from the preceding span.
+The groove follows the modeled inner wheel flange in `build_train.py`: offsets
+42–80 mm inward from half gauge, depth 34 mm, plus one 9 mm quantization
+allowance. The branch web remains continuous. These dimensions are a game
+vehicle clearance fit, not a field survey or operational authorization.
+No changes to track 4, buffer locations, or the 466 m transition are implied.
+
+Use `node scripts/ci/check-station-heroes.mjs` for the banked 1.62 m half-width,
+0.05–5.80 m triangle clearance sweep. Set `CW_TRACE_CLEARANCE=1` for triangle
+indices and coordinates on failure. `node_modules/.bin/vitest run
+src/__tests__/bostonTerminal.test.ts` checks both running heads and flange
+paths every centimetre across the junction and the two rails at every stop.
+
 ## Local use
 
 Run `node tools/station-refs/boston-entry/terminal.mjs` to rebuild the terminal
 through the repository's Blender and Meshopt pipeline. Run
 `node tools/station-refs/boston-entry/bake.mjs` for the matching district.
-Both write only the local alternative models in `src/world/boston`. Existing
-station packs are still needed for terrain, vegetation and other station data.
+Run `npm run packs:bake` to assemble the content-addressed station folder.
+It contains one copy each of `boston-terminal.glb`, `boston-corridor.glb`
+and `boston-district.glb`, plus kit and terrain data. The corridor meshes
+join the terminal root before binding hero materials, lights and culling.
+The terminal and corridor are split after quantization so the mesh transforms,
+vertex colors, signage UVs and station sockets share the authored frame.
+The station limit is 400 KiB raw, 160 KiB gzip and 12 draws. Five additional
+approach draws and both binaries count toward the pack and render budgets.
 Use `node_modules/.bin/vite --host 127.0.0.1` with the prepared packs and a fresh
 browser profile. Choose Start ride. With an existing ride, choose Boston South
 on the entry timetable or the in-ride map, then Board train. No storage reset is needed.
@@ -261,9 +292,11 @@ expected HTTP 503 for the terminal and delays one decoded GLB across cancellatio
 and re-selection. Both cases must keep the old save until boarding. This checks
 scene state, not rendered pixels or performance.
 
-Route 128 is a held boundary. The global leg to Portland heads the other way.
-A future continuation needs a service decision and a verified connection.
-The branch never splices a local distance into the Portland leg.
+For the boundary, timetable and storage checks run
+`node_modules/.bin/vitest run src/__tests__/{bostonDeparture,atlasBoarding,worldMapData,journeyPersistence,stationPackLoader}.test.ts`
+in Bash or Zsh. The previous station pack remains a reproducible source for
+the district and loader tests. The terminal and district GLBs under
+`src/world/boston` are the only playable Boston pair.
 
 ## Terrace and Lamartine vertex colors
 

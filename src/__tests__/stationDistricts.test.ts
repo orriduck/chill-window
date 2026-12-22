@@ -86,8 +86,7 @@ describe('mapped districts on the existing station route', () => {
       expect(kit.rails).toEqual(['way/387798331', 'way/508376810'].map(way =>
         card.rails.find((r: { id: string }) => r.id === way).local.flat().map((x: number) => Math.round(10 * x))
       ))
-    } else if (id === 'boston-south') expect(kit.rails).toHaveLength(15)
-    else expect(kit.rails).toEqual([])
+    } else expect(kit.rails).toEqual([])
     expect(kit.a.every((r: number[]) => r.every(Number.isFinite) && r[0] > 0)).toBe(true)
     expect(await kitPathHits(rig, id, stop)).toEqual([])
   }, 120_000)

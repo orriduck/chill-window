@@ -104,14 +104,16 @@ describe('Boston South MassGIS disk', () => {
     const dir = 'public/packs/' + pack.path
     const text = readFileSync(dir + 'kit.json', 'utf8')
     expect(JSON.parse(text).harbour).toEqual(raw.harbour)
-    const scene = readFileSync(dir + 'scene.glb')
+    const load = (file: string) => async () => Uint8Array.from(readFileSync(dir + file)).buffer
     setStationKitTerrain(id, dem)
     const spline = new WorldSpline(stopS)
+    spline.bostonDeparture = true
     const surface = new UnifiedWorldSurface(spline)
     surface.syncActiveRingBounds({ focusS: stopS })
     const sys = new StationSurroundingsSystem(
       spline, surface, { uDaylight: uniform(1), uWetness: uniform(0), uSnowCover: uniform(0) },
-      null, async () => text, undefined, undefined, async () => Uint8Array.from(scene).buffer
+      null, async () => text, undefined, undefined, load(pack.files.scene.file), load(pack.files.hero.file),
+      null, undefined, undefined, null, load(pack.files.corridor.file)
     )
     try {
       for (let f = 0; f < 1000; f++) {
@@ -128,7 +130,9 @@ describe('Boston South MassGIS disk', () => {
       })
       expect(meshes).toHaveLength(1)
       const mesh = meshes[0]
-      const anchor = spline.sampleLocal(stopS).worldPos.clone()
+      expect(sys.group.getObjectsByProperty('name', 'BostonSouth')).toHaveLength(1)
+      expect(sys.group.getObjectsByProperty('name', 'Frontage_Road')).toHaveLength(1)
+      const anchor = new THREE.Vector3(0, spline.sampleLocal(stopS).worldPos.y, 0)
       const at = (a: number, l: number) => {
         const origin = anchor.clone().add(new THREE.Vector3(l, 100, a))
         return new THREE.Raycaster(origin, new THREE.Vector3(0, -1, 0)).intersectObject(mesh)[0]?.point.y

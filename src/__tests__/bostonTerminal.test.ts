@@ -2,13 +2,10 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
-import { Raycaster, Vector3 } from 'three/webgpu'
+import { BufferGeometry, Float32BufferAttribute, Mesh, Raycaster, Vector3 } from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
-import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
-import { UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
 import { WorldSpline } from '../world/WorldSpline'
-import { buildKitTrackGraph, type KitTrackGraph, RAIL_STACK_M } from '../world/stations/kitTrackGraph'
-import { makePlacer, stationExclusion } from '../world/stations/StationSurroundings'
+import { BUFFER_S } from '../world/boston/BostonDeparture'
 import { hasHeroStation } from '../world/stations/stationKits'
 
 // @ts-expect-error offline ESM kit compiler
@@ -17,11 +14,9 @@ import { buildKit } from '../../tools/station-refs/lib/kit.mjs'
 import { buildDistrict } from '../../tools/station-refs/lib/districts.mjs'
 
 const id = 'boston-south'
-const s = getStationStopS(getStationIndexById(id))
-const arch = JSON.parse(readFileSync('docs/landscape/stations/arch/boston-south.arch.json', 'utf8'))
 const kit = JSON.parse(readFileSync('public/stations/boston-south.json', 'utf8'))
 
-describe('Boston South terminal beside the playable through line', () => {
+describe('Boston South terminal and district', () => {
   it('rebuilds the same district without painting the elevated crossing on the ground', () => {
     const card = JSON.parse(readFileSync('docs/landscape/stations/osm/boston-south.json', 'utf8'))
     const mass = JSON.parse(gunzipSync(readFileSync('docs/landscape/stations/osm/boston-south.massing.json.gz')).toString())
@@ -31,35 +26,9 @@ describe('Boston South terminal beside the playable through line', () => {
     expect(kit.roads.some((r: number[]) => r[3] === -2847 && r[4] === 160 && r.at(-1) === 293)).toBe(true)
   })
 
-  it('pins only tracks 10–13 and meets the outside of the curved ladder', () => {
-    const spline = new WorldSpline(s)
-    const placer = makePlacer(spline, new UnifiedWorldSurface(spline), s, spline.sampleLocal(s).worldPos.clone())
-    const ex = stationExclusion(id, s)
-    const graph = {} as KitTrackGraph
-    Array.from(buildKitTrackGraph(kit.rails, placer, ex, 2000, graph))
-    expect(graph.stats).toMatchObject({ ballastOverlaps: 0, maxTurnoutErrM: 0, ends: { turnout: 2, cut: 0, 'dead-end': 4 } })
-    const pins = (Object.values(arch.buffers) as number[][]).filter(([, x]) => x < -36)
-    expect(pins).toHaveLength(4)
-    for (const [z, x] of pins) {
-      expect(graph.buffers.some(b => {
-        const [a, l] = placer.track(b.x, b.z)
-        return Math.hypot(a - z, l - x) < .15
-      })).toBe(true)
-    }
-    for (const { pts, ends } of graph.runs) {
-      for (const p of pts) expect(p.gl).toBeLessThanOrEqual(ex.outerYardAt!(p.ga) + .001)
-      ends.forEach((end, i) => {
-        if (end !== 'turnout') return
-        const p = pts[i ? pts.length - 1 : 0]
-        expect(p.gl).toBeCloseTo(ex.outerYardAt!(p.ga), 3)
-        expect(p.y + RAIL_STACK_M).toBeCloseTo(0, 3)
-      })
-    }
-  })
-
-  it('separates parking, bus and rail levels and keeps the mapped terminal conflict open', async () => {
+  it('separates parking, bus and rail levels and closes the hall behind all thirteen buffers', async () => {
     expect(hasHeroStation(id)).toBe(true)
-    const bytes = Uint8Array.from(readFileSync('public/stations/boston-south.hero.glb'))
+    const bytes = Uint8Array.from(readFileSync('src/world/boston/boston-terminal.glb'))
     const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer, '')
     scene.updateMatrixWorld(true)
     const hit = (z: number, x: number, y: number, dy = -1) =>
@@ -72,8 +41,67 @@ describe('Boston South terminal beside the playable through line', () => {
     expect(hit(-66.41, 29.02, 25)).toBeCloseTo(16.17, 1)
     expect(hit(-250, -80, 40)).toBeCloseTo(17.75, 1)
     expect(hit(150, 20, 40)).toBeCloseTo(29.45, 1)
-    for (const x of [0, -4.2]) {
-      for (const z of [arch.buffers['8767217418'][0], 170, 225]) expect(hit(z, x, 6)).toBeUndefined()
+    expect(hit(225, 0, 40)).toBeCloseTo(29.45, 1)
+    const buffers = scene.getObjectsByProperty('isObject3D', true).filter(n => n.name.startsWith('socket_buffer_'))
+    expect(kit.rails).toEqual([])
+    expect(buffers).toHaveLength(13)
+    const steel = scene.getObjectByName('Mullions')!
+    const plan = JSON.parse(readFileSync('docs/landscape/stations/arch/boston-south.fold.json', 'utf8'))
+    for (let i = 1; i <= 13; i++) {
+      const pin = scene.getObjectByName('socket_buffer_' + i)!.getWorldPosition(new Vector3())
+      const points = plan.ways[plan.tracks[i-1][0]].points as number[][]
+      if (Math.abs(points[0][0] - pin.z) > .01) points.reverse()
+      expect(Math.hypot(points[0][0]-pin.z, points[0][1]-pin.x)).toBeLessThan(.01)
+      const axis = new Vector3(points[1][1]-pin.x, 0, points[1][0]-pin.z).normalize()
+      for (const side of [-1, 1]) {
+        const origin = pin.clone().addScaledVector(axis, 1.5)
+        origin.x += side * .7525
+        origin.y = .25
+        const top = new Raycaster(origin, new Vector3(0,-1,0), 0, .3).intersectObject(steel)[0]
+        expect(top?.distance, 'track ' + i + ' side ' + side).toBeCloseTo(.25, 2)
+      }
     }
+    expect(scene.getObjectByName('socket_buffer_4')!.getWorldPosition(new Vector3()).z).toBeCloseTo(115.96, 2)
   })
+
+  it('keeps both running heads and the model wheel flanges clear at the track 3 junction', async () => {
+    const bytes = Uint8Array.from(readFileSync('src/world/boston/boston-terminal.glb'))
+    const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer, '')
+    const spline = new WorldSpline(BUFFER_S)
+    spline.bostonDeparture = true
+    scene.position.y = spline.sampleLocal(BUFFER_S).worldPos.y
+    scene.updateMatrixWorld(true)
+    const steel = scene.getObjectByName('Mullions') as Mesh
+    // Keep complete triangles crossing the test window, including long near-horizontal spans.
+    const g = steel.geometry
+    const pos = Array.from({ length: g.attributes.position.count }, (_, i) =>
+      new Vector3().fromBufferAttribute(g.attributes.position, i).applyMatrix4(steel.matrixWorld))
+    const xyz: number[] = []
+    const indices = g.index!.array
+    for (let i = 0; i < indices.length; i += 3) {
+      const tri = [pos[indices[i]], pos[indices[i+1]], pos[indices[i+2]]]
+      if (tri.every(p => p.z < -191) || tri.every(p => p.z > -148) ||
+          tri.every(p => p.x < -4) || tri.every(p => p.x > 6)) continue
+      for (const p of tri) xyz.push(p.x, p.y, p.z)
+    }
+    const local = new Mesh(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(xyz, 3)), steel.material)
+    const ray = new Raycaster()
+    ray.far = .45
+    let worst = 0, flange = Infinity
+    for (let cm = 26500; cm <= 30500; cm++) {
+      const f = spline.sampleLocal(BUFFER_S - cm / 100)
+      for (const side of [-1, 1]) {
+        const top = (x: number) => {
+          ray.set(f.pos.clone().addScaledVector(f.left, side*x).addScaledVector(f.up, .25), f.up.clone().negate())
+          return ray.intersectObject(local)[0]?.distance
+        }
+        for (const x of [.733, .7525, .77]) worst = Math.max(worst, Math.abs((top(x) ?? Infinity)-.25))
+        // Inner flange from build_train.py. Empty space is valid here, never at a rail head.
+        for (const x of [.6375, .6455, .6615, .6755]) flange = Math.min(flange, (top(x) ?? Infinity)-.25)
+      }
+    }
+    expect(worst).toBeLessThan(.005)
+    expect(flange).toBeGreaterThan(.034)
+    expect(flange).toBeLessThan(.05)
+  }, 20_000)
 })

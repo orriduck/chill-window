@@ -278,6 +278,10 @@ export function stationKitHero(id: string): Promise<ArrayBuffer | null> {
   return stationPacks().then((p) => p.kitHero(id))
 }
 
+export function stationKitCorridor(id: string): Promise<ArrayBuffer | null> {
+  return stationPacks().then((p) => p.kitCorridor(id))
+}
+
 /** Ensures a station's streamed `track.bin` and `terrain.bin` are loaded and registered before its kit builds. */
 export async function prepareStationKitPrereqs(id: string): Promise<void> {
   let packs: StationPackLoader

@@ -51,7 +51,14 @@ describe('Natural Earth 110m Vector Global Rail Atlas (worldMapData & RouteAtlas
     expect(WORLD_LEG_WAYPOINTS).toHaveLength(GLOBAL_STATION_COUNT)
     expect(WORLD_RENDERED_LEGS).toHaveLength(GLOBAL_STATION_COUNT)
 
+    expect(WORLD_RENDERED_LEGS.filter(l => !l.segments.length).map(l => [l.fromStationId, l.toStationId]))
+      .toEqual([['providence', 'boston-south'], ['boston-south', 'portland-me']])
     for (const leg of WORLD_RENDERED_LEGS) {
+      if (leg.fromStationId === 'boston-south' || leg.toStationId === 'boston-south') {
+        expect(leg.svgPaths).toEqual([])
+        expect(WORLD_LEG_WAYPOINTS[leg.legIndex]).toEqual([])
+        continue
+      }
       expect(leg.segments.length).toBeGreaterThanOrEqual(1)
       expect(leg.svgPaths).toHaveLength(leg.segments.length)
 
@@ -117,6 +124,10 @@ describe('Natural Earth 110m Vector Global Rail Atlas (worldMapData & RouteAtlas
       const end = interpolateLegGeoPosition(legIdx, 1)
       expect(start.lon).toBeCloseTo(fromStation.lonDeg, 2)
       expect(start.lat).toBeCloseTo(fromStation.latDeg, 2)
+      if (fromStation.id === 'boston-south' || toStation.id === 'boston-south') {
+        expect(end).toEqual(start)
+        continue
+      }
       expect(end.lon).toBeCloseTo(toStation.lonDeg, 2)
       expect(end.lat).toBeCloseTo(toStation.latDeg, 2)
     }
@@ -130,6 +141,9 @@ describe('Natural Earth 110m Vector Global Rail Atlas (worldMapData & RouteAtlas
 
   it('makes local station names and route context available in the atlas', () => {
     const html = renderToStaticMarkup(React.createElement(RouteAtlasModal, { onClose: () => {} }))
+    expect(html).not.toContain('From Boston South')
+    expect(html).toContain('Separate departure · Board here')
+    expect(html).toContain('Track 4 · Back Bay → Route 128')
     expect(html).toContain('Real 1:1 Rail')
     expect(html).toContain('Real Local Time')
     expect(html).toContain('Local Time')

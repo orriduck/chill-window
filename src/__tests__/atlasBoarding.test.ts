@@ -23,7 +23,7 @@ describe('Atlas station preparation', () => {
       expect(motion.s).toBe(getStationStopS(st.index + 1))
       expect(motion.phase).toBe('dwelling')
       expect(motion.speedMs).toBe(0)
-      expect(motion.hold).toBe(false)
+      expect(motion.hold).toBe(st.id === 'providence')
       expect(motion.dwellRemainingSec).toBeGreaterThan(0)
 
       const snap = motion.getSnapshot()
@@ -39,7 +39,7 @@ describe('Atlas station preparation', () => {
 
       motion.departNow()
       expect(motion.getNextStation().stationId).toBe(
-        terminal ? 'back-bay' : GLOBAL_STATIONS[(st.index + 1) % GLOBAL_STATION_COUNT].id
+        terminal ? 'back-bay' : st.id === 'providence' ? 'providence' : GLOBAL_STATIONS[(st.index + 1) % GLOBAL_STATION_COUNT].id
       )
     }
   })

@@ -1544,7 +1544,7 @@ export class WorldStreamer {
             (obj) => (this.asyncCompile ? this.asyncCompile(obj) : Promise.resolve()),
             undefined,
             undefined,
-            undefined,
+            (s, radius) => stationKitsInRange(s, radius).filter(k => k.id !== 'boston-south' || this.spline.bostonDeparture),
             undefined,
             undefined,
             this.heroStationBinder,

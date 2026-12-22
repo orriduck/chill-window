@@ -246,7 +246,17 @@ function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, centerY, non
  * - `trimmedKit`: compact kit JSON keeping only the data still built in the live spline frame (Ring B/Bfar,
  *   3D rails/turnouts, street trees, built-up/land-cover tiles, and panorama inputs).
  */
-export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false, heroBounds = null, roadGraph = undefined, footway, mods, bostonDeparture = false }) {
+export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false, heroBounds = null, roadGraph = undefined, footway, mods }) {
+  const bostonDeparture = id === 'boston-south'
+  if (bostonDeparture) {
+    // The local model owns Frontage Road and the two approaches. Never
+    // remove the neighbouring ramp rows or mutate the source kit.
+    const match = new Set(['-6861,1075,-2841,422', '-7283,1293,-6861,1075', '-2841,422,-1967,469'])
+    const roads = kit.roads.filter(row =>
+      !match.delete([row[3], row[4], ...row.slice(-2)].join(',')))
+    if (match.size) throw new Error('Review Frontage Road joins after the district refresh')
+    kit = { ...kit, roads }
+  }
   const { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod } = mods
   const stationIdx = net.getStationIndexById(id)
   if (!stationIdx || stationIdx < 1) throw new Error(`station ${id} not found in GlobalRailNetwork`)
@@ -259,7 +269,6 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   kitsMod.setStationKitTerrain(id, terrain ?? null)
 
   const spline = new splineMod.WorldSpline(stopS)
-  if (bostonDeparture && id !== 'boston-south') throw new Error('Unexpected origin for Boston departure')
   spline.bostonDeparture = bostonDeparture
   const surface = new surfMod.UnifiedWorldSurface(spline)
   const anchor = spline.sampleLocal(stopS).worldPos.clone()

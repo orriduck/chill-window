@@ -26,6 +26,10 @@ try {
   })
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' })
   const errors = []
+  const retiredAssets = []
+  page.on('request', req => {
+    if (/boston-south\/.*\/(scene|hero-station)\.glb/.test(req.url())) retiredAssets.push(req.url())
+  })
   page.on('pageerror', error => { errors.push(String(error)); console.error(error.stack) })
   page.on('console', msg => { if (msg.type() === 'error') console.error(msg.text()) })
   const action = name => page.locator(`[data-entry-action="${name}"]`)
@@ -75,27 +79,40 @@ try {
   await ready()
   await action('continue').click()
   await station(south, true)
-  // Seed an untagged global save only in this throwaway profile.
-  await page.evaluate(() => window.boarding.seedLegacy())
+  // Seed only this throwaway profile. Keep an unaffected ride while
+  // checking failures, stale decodes and cancel before committing.
+  const limits = await page.evaluate(() => window.boarding.limits)
+  console.log('service boundaries', limits)
+  const disk = () => page.evaluate(() => localStorage.getItem('chill-window:journey-progress:v2'))
+  const seed = s => page.evaluate(s => window.boarding.seedLegacy(s), s)
+  const portland = 'Portland (ME)'
+  await seed(limits.portland)
   await page.reload()
   await ready()
-  const legacy = await station(south, false)
+  const legacy = await station(portland, false)
   // A missing terminal must never fall through to the global asset or
   // enable boarding on an empty track. Cancel returns to the saved ride.
+  // Remove only this test profile's cached terminal before simulating an outage.
+  await page.evaluate(async () => {
+    for (const key of await caches.keys()) {
+      const cache = await caches.open(key)
+      for (const req of await cache.keys()) if (req.url.endsWith('/boston-terminal.glb')) await cache.delete(req)
+    }
+  })
   await page.route('**/boston-terminal.glb*', route => route.fulfill({ status: 503, body: '' }), { times: 1 })
   await action('choose-station').click()
   await row('boston-south').click()
   await page.getByRole('alert').filter({ hasText: 'Track 4 unavailable' }).waitFor()
   assert.equal(await action('board').isDisabled(), true)
   await action('cancel').click()
-  assert.deepEqual((await station(south, false)).save, legacy.save)
+  assert.deepEqual((await station(portland, false)).save, legacy.save)
   await page.evaluate(() => window.boarding.delayDecode())
   await action('choose-station').click()
   await row('boston-south').click()
   await page.waitForFunction(() => window.boarding.held())
   assert.equal(await action('board').isDisabled(), true)
   await action('cancel').click()
-  assert.deepEqual((await station(south, false)).save, legacy.save)
+  assert.deepEqual((await station(portland, false)).save, legacy.save)
   await action('choose-station').click()
   await row('boston-south').click()
   await page.waitForFunction(() => document.querySelector('[data-entry-action="board"]')?.disabled === false)
@@ -104,19 +121,58 @@ try {
   const preview = await station(south, true)
   assert.deepEqual(preview.save, legacy.save)
   await action('cancel').click()
-  assert.deepEqual((await station(south, false)).save, legacy.save)
-  // Commit from the title screen too, then restore the untagged fixture
-  // to exercise the in-ride map at the same chainage.
+  assert.deepEqual((await station(portland, false)).save, legacy.save)
   await action('choose-station').click()
   await row('boston-south').click()
   await board()
   assert.equal((await station(south, true)).save.boston.route, 'south-nec-v1')
-  await page.evaluate(() => window.boarding.seedLegacy())
-  await page.reload()
-  await ready()
-  await station(south, false)
-  await action('continue').click()
+  // Migration is visible before Continue. A preview, even fully loaded,
+  // must not write to storage. Continue commits once, with the route tag.
+  for (const s of [limits.south, limits.providence + 100, limits.portland - 100]) {
+    await seed(s)
+    await page.evaluate(() => localStorage.setItem('chill-window:car-interiors:v1',
+      JSON.stringify({ lounge: { activeSeatIndex: 2 } })))
+    const before = await disk()
+    await page.reload()
+    await ready()
+    assert.deepEqual(await page.evaluate(() => window.boarding.initial),
+      { s: limits.south, speed: 0, local: true, station: 'boston-south', next: 'boston-south' })
+    await station(south, true)
+    await page.getByText(/Restored at Boston South/).waitFor()
+    await page.evaluate(() => window.boarding.adjustVolume())
+    if (s === limits.south) {
+      await action('choose-station').click()
+      await row('portland-me').click()
+      await page.waitForFunction(() => document.querySelector('[data-entry-action="board"]')?.disabled === false)
+      await action('cancel').click()
+      await station(south, true)
+    }
+    assert.equal(await disk(), before)
+    await action('continue').click()
+    await page.waitForFunction(() => window.boarding.committed())
+    assert.deepEqual(await page.evaluate(() => window.boarding.prefs()), { seat: 2, rails: .42, radio: .37 })
+    const written = JSON.parse(await disk())
+    assert.equal(written.boston.route, 'south-nec-v1')
+    assert.equal(written.routeDistanceM, limits.south)
+    assert.equal(written.backgroundTrack, 'alpine-rhodes')
+    assert.deepEqual(written.visitedStationIds, ['zurich-hb', 'boston-south'])
+    await page.reload()
+    await ready()
+    await station(south, true)
+    assert.equal(await page.getByText(/Restored at Boston South/).count(), 0)
+    assert.deepEqual(JSON.parse(await disk()), written)
+    assert.equal(await page.evaluate(() => window.boarding.prefs().seat), 2)
+    await action('continue').click()
+  }
   await open()
+  assert.doesNotMatch(await row('portland-me').textContent(), /From Boston/)
+  await row('providence').click()
+  await board()
+  const end = await station('Providence', false)
+  assert.equal(end.ended, true)
+  await page.locator('[data-solari-block="next-station"]').filter({ hasText: 'Transfer' }).waitFor()
+  await open()
+  await page.getByText('End of route · Choose a station', { exact: true }).waitFor()
   await pickDot()
   await board()
   const saved = (await station(south, true)).save
@@ -141,6 +197,7 @@ try {
   const dep = await state()
   assert.ok(dep.clearance > 6.3 && dep.negative && !dep.doors && dep.pidLocal && dep.pidBackBay)
   console.log('Back Bay', dep.travel, dep.clearance)
+  assert.deepEqual(retiredAssets, [])
   assert.deepEqual(errors, [])
 } finally {
   await browser?.close()

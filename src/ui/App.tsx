@@ -55,6 +55,7 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
   onChooseStation
 }) => {
   const clampedPct = Math.max(0, Math.min(100, Math.round(loadingProgress)))
+  const restored = useTrainStore(s => s.restoredAtBoston)
   const entry = journey && (choosing || revealing)
 
   return (
@@ -80,6 +81,7 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
 
         {children ?? (entry ? (
           <div className="entry-ready">
+            {restored && <div role="status" className="entry-restore">Route changed. Restored at Boston South, Track 4.</div>}
             <DepartureBoard {...journey} primary={hasSavedRide ? 'Continue ride' : 'Start ride'}
               onContinue={onContinue} onChooseStation={onChooseStation} />
           </div>
@@ -125,6 +127,7 @@ export const App: React.FC = () => {
   const temperatureC = useTrainStore((s) => s.temperatureC)
   const speedKmh = useTrainStore((s) => s.speedKmh)
   const stationPhase = useTrainStore((s) => s.stationPhase)
+  const serviceEnded = useTrainStore(s => s.serviceEnded)
   const stationHold = useTrainStore((s) => s.stationHold)
   const dwellRemainingSec = useTrainStore((s) => s.dwellRemainingSec)
   const currentCountry = useTrainStore((s) => s.currentCountry)
@@ -381,6 +384,7 @@ export const App: React.FC = () => {
               currentCountry={currentCountry}
               currentRegionId={currentRegionId}
               stationPhase={stationPhase}
+              serviceEnded={serviceEnded}
               stationHold={stationHold}
               dwellRemainingSec={dwellRemainingSec}
               nextStationName={nextStationName}
@@ -410,6 +414,7 @@ export const App: React.FC = () => {
           currentCountry={currentCountry}
           currentRegionId={currentRegionId}
           stationPhase={stationPhase}
+          serviceEnded={serviceEnded}
           stationHold={stationHold}
           dwellRemainingSec={dwellRemainingSec}
           nextStationName={nextStationName}

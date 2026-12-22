@@ -1,7 +1,20 @@
 import * as THREE from 'three/webgpu'
 import { bostonStops, SOUTH } from '../world/boston/BostonDeparture'
+import { PROVIDENCE } from '../world/boston/BostonService'
 import { GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
 import type { StationPhase } from '../store/trainStore'
+
+// Motion supplies one-based, lap-aware station numbers. Local stop numbers
+// overlap Portland and Bangor, so resolve their branch before global lookahead.
+export function pidItinerary(anchor: number, local: boolean) {
+  const count = GLOBAL_STATIONS.length
+  const index = ((anchor - 1) % count + count) % count
+  const remaining = (PROVIDENCE - 1 - index + count) % count
+  const route = local || index === SOUTH - 1
+    ? bostonStops.slice(index - (SOUTH - 1))
+    : Array.from({ length: 1 + Math.min(4, remaining) }, (_, i) => GLOBAL_STATIONS[(index + i) % count])
+  return { headerStation: route[0], stops: route.slice(1, -1), terminus: route[route.length - 1], atEnd: route.length === 1 }
+}
 
 export interface SbbPidRouteState {
   bostonDeparture?: boolean
@@ -121,7 +134,7 @@ export class SbbPidDisplay {
 
     // Initial boot paint (Zurich Alpenbahnhof)
     this.update({
-      currentStationIndex: 0,
+      currentStationIndex: 1,
       nextStationIndex: 1,
       nextStationDistanceM: 0,
       speedMs: 0,
@@ -164,16 +177,7 @@ export class SbbPidDisplay {
     const ctx = this.ctx!
     const W = 512
     const H = 256
-    const nStations = GLOBAL_STATIONS.length
-    const safeAnchor = ((anchorIdx % nStations) + nStations) % nStations
-
-    const headerStation = local ? bostonStops[anchorIdx - SOUTH] : GLOBAL_STATIONS[safeAnchor]
-    const stops = local ? bostonStops.slice(anchorIdx - SOUTH + 1, -1) : [
-      GLOBAL_STATIONS[(safeAnchor + 1) % nStations],
-      GLOBAL_STATIONS[(safeAnchor + 2) % nStations],
-      GLOBAL_STATIONS[(safeAnchor + 3) % nStations]
-    ]
-    const terminus = local ? bostonStops[2] : GLOBAL_STATIONS[(safeAnchor + 4) % nStations]
+    const { headerStation, stops, terminus, atEnd } = pidItinerary(anchorIdx, local)
 
     // 1. Background — Crisp SBB Ice-Blue/White Display Body
     ctx.fillStyle = '#e7f0f9'
@@ -205,7 +209,9 @@ export class SbbPidDisplay {
       phase === 'dwelling'
         ? `Abfahrt ${this.formatClock24(totalMinutes + 1)}  ·  1. Klasse  ·  SBB CFF FFS`
         : `Nächster Halt in ${etaMin} min  ·  1. Klasse  ·  SBB CFF FFS`
-    ctx.fillText(local ? 'Northeast Corridor' : subText, 90, 49)
+    const subtitle = atEnd && phase === 'dwelling' ? 'End of route · Choose a station in the Atlas'
+      : local ? 'Northeast Corridor' : subText
+    ctx.fillText(subtitle, 90, 49)
 
     // 3. Vertical Route Timeline & Next 3 Stops (`03-seat-giruno-1st-class.jpg` & `04-seat-giruno-2nd-class.jpg`!)
     const lineX = 104
@@ -250,11 +256,11 @@ export class SbbPidDisplay {
     ctx.fillRect(0, 196, W, 2)
 
     const termY = 226
-    const termMin = baseMinute + 4 * legStepMin
+    const termMin = baseMinute + (stops.length + 1) * legStepMin
     ctx.fillStyle = '#111a2b'
     ctx.font = 'bold 20px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif'
     ctx.textAlign = 'left'
-    if (!local) ctx.fillText(this.formatClock24(termMin), 18, termY)
+    if (!local && !atEnd) ctx.fillText(this.formatClock24(termMin), 18, termY)
 
     ctx.fillStyle = '#ffffff'
     ctx.beginPath()

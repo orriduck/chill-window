@@ -54,7 +54,7 @@ describe('station packs', () => {
     if (!existsSync(indexPath)) return
     const index = JSON.parse(readFileSync(indexPath, 'utf8')) as { packs: PackEntry[] }
     for (const p of index.packs) {
-      expect(p.files.scene?.file).toBe('scene.glb')
+      expect(p.files.scene?.file).toBe(p.id === 'boston-south' ? 'boston-district.glb' : 'scene.glb')
       const buf = readFileSync(join('public/packs', p.path, p.files.scene.file))
       const info = inspectPackGlb(buf) as { ok: boolean; instNodes?: number; rings?: string[] }
       expect(info.ok).toBe(true)

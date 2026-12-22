@@ -31,7 +31,7 @@ export interface StationPackEntry {
   path: string
   hash: string
   bytes: number
-  files: { scene?: StationPackFile; roads?: StationPackFile; hero?: StationPackFile; kit: StationPackFile; terrain?: StationPackFile; track?: StationPackFile }
+  files: { scene?: StationPackFile; roads?: StationPackFile; hero?: StationPackFile; corridor?: StationPackFile; kit: StationPackFile; terrain?: StationPackFile; track?: StationPackFile }
 }
 
 export interface StationPackIndex {
@@ -138,6 +138,9 @@ export class StationPackLoader {
     if (!res.ok) throw new Error(`station pack index: HTTP ${res.status}`)
     this.index = (await res.json()) as StationPackIndex
     for (const entry of this.index.packs) {
+      // An outdated index must never attach a through station to track 4.
+      if (entry.id === 'boston-south' && (entry.files.hero?.file !== 'boston-terminal.glb' ||
+          entry.files.scene?.file !== 'boston-district.glb' || entry.files.corridor?.file !== 'boston-corridor.glb')) continue
       this.slots.set(entry.id, {
         entry,
         state: 'idle',
@@ -185,9 +188,12 @@ export class StationPackLoader {
       const wanted = ahead <= aheadM || behind <= PACK_KEEP_BEHIND_M
       if (wanted) {
         if (slot.state === 'idle') void this.loadKit(slot, 'prefetch').catch(() => {})
-        if (!slot.scenePromise && slot.entry.files.scene) void this.loadScene(slot).catch(() => {})
+        // Global trains stop at Providence. Only demand the Boston scene on the NEC service.
+        if (id !== 'boston-south') {
+          if (!slot.scenePromise && slot.entry.files.scene) void this.loadScene(slot).catch(() => {})
+          if (!slot.heroPromise && slot.entry.files.hero) void this.loadHero(slot).catch(() => {})
+        }
         if (!slot.roadsPromise && slot.entry.files.roads) void this.loadRoads(slot).catch(() => {})
-        if (!slot.heroPromise && slot.entry.files.hero) void this.loadHero(slot).catch(() => {})
         if (!slot.trackPromise && slot.entry.files.track) void this.loadTrack(slot).catch(() => {})
         if (!slot.terrainPromise && slot.entry.files.terrain) void this.loadTerrain(slot).catch(() => {})
       } else if (slot.state === 'held' || slot.sceneLoaded || slot.roadsLoaded || slot.heroLoaded || slot.trackLoaded || slot.terrainLoaded) {
@@ -259,6 +265,13 @@ export class StationPackLoader {
     const slot = this.slots.get(id)
     if (!slot || !slot.entry.files.hero) return Promise.resolve(null)
     return this.loadHero(slot)
+  }
+
+  async kitCorridor(id: string): Promise<ArrayBuffer | null> {
+    const slot = this.slots.get(id)
+    const file = slot?.entry.files.corridor
+    if (!slot || !file) return null
+    return (await this.get(this.url(slot.entry, file), slot)).arrayBuffer()
   }
 
   /** The real terrain grid of a pack, or null when the pack has none. */

@@ -1,4 +1,5 @@
 import { SOUTH, LAST, bostonStops, bostonLimit, bostonTunnel, bostonGeo, bostonPosition } from '../world/boston/BostonDeparture'
+import { PROVIDENCE, PROVIDENCE_S, retiredBostonDistance } from '../world/boston/BostonService'
 import { Vector3 } from 'three/webgpu'
 import type { BostonProgress, StationPhase } from '../store/trainStore'
 import {
@@ -137,7 +138,7 @@ export class StationMotion {
     this.nextStationIndex = saved.next
     this.speedMs = saved.speedMs
     this.dwellRemainingSec = saved.dwell
-    this.hold = saved.hold || this.atBostonEnd()
+    this.hold = saved.hold || this.atServiceEnd()
     if (this.phase === 'dwelling') this.s = stop.stopS
     this.refreshTrackTelemetry()
   }
@@ -150,6 +151,11 @@ export class StationMotion {
 
   public atBostonEnd(): boolean {
     return this.bostonDeparture && this.nextStationIndex === LAST && this.phase === 'dwelling'
+  }
+
+  public atServiceEnd(): boolean {
+    if (this.bostonDeparture) return this.atBostonEnd()
+    return this.phase === 'dwelling' && (this.nextStationIndex - 1) % GLOBAL_STATION_COUNT === PROVIDENCE - 1
   }
 
   private stationAt(index: number): StationDescriptor {
@@ -167,13 +173,17 @@ export class StationMotion {
   private departureChimeFired = false
   private approachNotifiedIdx = -1
 
-  constructor(initialS = 0, initialCruiseKmh = DEFAULT_CRUISE_KMH) {
+  constructor(initialS = 0, initialCruiseKmh = DEFAULT_CRUISE_KMH, savedBoston?: BostonProgress) {
     this.s = Math.max(0, initialS)
     this.targetCruiseKmh = clamp(initialCruiseKmh, MIN_CRUISE_KMH, MAX_CRUISE_KMH)
     this.speedMs = this.targetCruiseKmh / 3.6
     this.effectiveTargetKmh = this.targetCruiseKmh
     this.nextStationIndex = findNextStationIndexAtS(this.s)
-    this.refreshTrackTelemetry()
+    // A route tag takes precedence over chainage. Unmarked legacy positions
+    // in either removed leg must never exist as a moving global train.
+    if (savedBoston || retiredBostonDistance(this.s)) this.startBoston(savedBoston)
+    else if (this.s % GLOBAL_LOOP_LENGTH_M === PROVIDENCE_S) this.startAtStationDwell(this.nextStationIndex - 1)
+    else this.refreshTrackTelemetry()
   }
 
   private sampleTrackContext(atS: number): {
@@ -259,11 +269,11 @@ export class StationMotion {
   }
 
   public setHold(hold: boolean): void {
-    this.hold = this.atBostonEnd() || hold
+    this.hold = this.atServiceEnd() || hold
   }
 
   public toggleHold(): boolean {
-    this.hold = this.atBostonEnd() || !this.hold
+    this.hold = this.atServiceEnd() || !this.hold
     return this.hold
   }
 
@@ -272,7 +282,7 @@ export class StationMotion {
    */
   public departNow(): StationMotionEvents {
     const events: StationMotionEvents = {}
-    if (this.phase !== 'dwelling' || this.atBostonEnd()) return events
+    if (this.phase !== 'dwelling' || this.atServiceEnd()) return events
     const departingStation = this.getNextStation()
     this.hold = false
     this.dwellRemainingSec = 0
@@ -303,6 +313,8 @@ export class StationMotion {
    * at 620m before the platform so the user can watch the smooth braking glide into the stop.
    */
   public jumpToStationApproach(stationIndex?: number): StationDescriptor {
+    // A local stop number must never turn into an implicit jump to Portland.
+    if (stationIndex === undefined && (this.bostonDeparture || this.atServiceEnd())) return this.getNextStation()
     this.bostonDeparture = false
     if (typeof stationIndex === 'number') {
       this.nextStationIndex = Math.max(1, Math.floor(stationIndex))
@@ -310,6 +322,7 @@ export class StationMotion {
       this.nextStationIndex += 1
     }
     const st = this.getNextStation()
+    if (retiredBostonDistance(st.stopS - 620)) return this.jumpToStationDwell(st.index)
     this.s = st.stopS - 620
     this.speedMs = Math.min(this.sampleTrackContext(this.s).localTargetKmh, 92) / 3.6
     this.accelerationMs2 = -0.52
@@ -328,7 +341,9 @@ export class StationMotion {
    * (`speedMs = 0`, `phase = 'dwelling'`, `dwellRemainingSec = 16s`, Hold & Depart immediately active).
    */
   public startAtStationDwell(stationIndex = 1, dwellSec = INITIAL_BOOT_DWELL_SEC): StationDescriptor {
-    this.nextStationIndex = Math.max(1, Math.floor(stationIndex))
+    const index = Math.max(1, Math.floor(stationIndex))
+    this.bostonDeparture = (index - 1) % GLOBAL_STATION_COUNT === SOUTH - 1
+    this.nextStationIndex = this.bostonDeparture ? SOUTH : index
     const st = this.getNextStation()
     this.s = st.stopS
     this.speedMs = 0
@@ -336,7 +351,7 @@ export class StationMotion {
     this.tractionEffort = 0
     this.isCoasting = false
     this.phase = 'dwelling'
-    this.hold = false
+    this.hold = this.atServiceEnd()
     this.dwellRemainingSec = dwellSec
     this.dwellElapsedSec = 2.0 // Already settled at platform on boot so doors are invitingly open
     this.departureChimeFired = false
@@ -349,23 +364,8 @@ export class StationMotion {
    * Snap cleanly onto exact platform alignment (`s === stopS`, `v === 0`, `dwelling`).
    */
   public jumpToStationDwell(stationIndex?: number): StationDescriptor {
-    this.bostonDeparture = false
-    if (typeof stationIndex === 'number') {
-      this.nextStationIndex = Math.max(1, Math.floor(stationIndex))
-    }
-    const st = this.getNextStation()
-    this.s = st.stopS
-    this.speedMs = 0
-    this.accelerationMs2 = 0
-    this.tractionEffort = 0
-    this.isCoasting = false
-    this.phase = 'dwelling'
-    this.dwellRemainingSec = this.dwellDurationSec
-    this.dwellElapsedSec = 2.0
-    this.departureChimeFired = false
-    this.approachNotifiedIdx = st.index
-    this.refreshTrackTelemetry()
-    return st
+    if (stationIndex === undefined && this.bostonDeparture) return this.getNextStation()
+    return this.startAtStationDwell(stationIndex ?? this.nextStationIndex, this.dwellDurationSec)
   }
 
   /**
@@ -374,15 +374,7 @@ export class StationMotion {
    */
   public startFromStation(stationZeroIndex: number): StationDescriptor {
     const index = Math.max(0, Math.floor(stationZeroIndex)) + 1
-    // Only an explicit boarding chooses this branch. Untagged saves and
-    // arrivals at the same global chainage still use the through service.
-    if (index === SOUTH) {
-      this.startBoston()
-      return this.getNextStation()
-    }
-    const st = this.jumpToStationDwell(index)
-    this.hold = false
-    return st
+    return this.startAtStationDwell(index, index === SOUTH ? INITIAL_BOOT_DWELL_SEC : this.dwellDurationSec)
   }
 
   /**
@@ -390,8 +382,13 @@ export class StationMotion {
    */
   public jumpToCruisingS(targetS: number): void {
     this.bostonDeparture = false
+    if (retiredBostonDistance(targetS)) return this.startBoston()
     this.s = Math.max(0, targetS)
     this.nextStationIndex = findNextStationIndexAtS(this.s)
+    if (this.s % GLOBAL_LOOP_LENGTH_M === PROVIDENCE_S) {
+      this.startAtStationDwell(this.nextStationIndex - 1)
+      return
+    }
     const ctx = this.sampleTrackContext(this.s)
     this.speedMs = Math.min(this.targetCruiseKmh, ctx.localTargetKmh) / 3.6
     this.accelerationMs2 = 0
@@ -412,6 +409,7 @@ export class StationMotion {
   public resumeAtDistance(savedS: number, bootDwellSec = INITIAL_BOOT_DWELL_SEC): void {
     this.bostonDeparture = false
     const safeS = Math.max(0, Number.isFinite(savedS) ? savedS : 0)
+    if (retiredBostonDistance(safeS)) return this.startBoston()
     const nearest = getNearestStationAtDistance(safeS)
     const fold = terminusFoldNear(safeS, 0)
     if (fold && Math.abs(safeS - terminusDepartureS(fold)) <= 25) {
@@ -459,7 +457,7 @@ export class StationMotion {
       this.dragDecelMps2 = 0
       this.dwellElapsedSec += dt
 
-      if (this.atBostonEnd()) this.hold = true
+      if (this.atServiceEnd()) this.hold = true
       if (!this.hold) {
         this.dwellRemainingSec = Math.max(0, this.dwellRemainingSec - dt)
         if (!this.departureChimeFired && this.dwellRemainingSec <= DEPARTURE_CHIME_LEAD_SEC) {
@@ -605,6 +603,7 @@ export class StationMotion {
         this.dwellRemainingSec = this.dwellDurationSec
         this.dwellElapsedSec = 0
         this.departureChimeFired = false
+        if (this.atServiceEnd()) this.hold = true
         events.arrivedAtStation = nextSt
         return events
       }
@@ -637,6 +636,7 @@ export class StationMotion {
         this.dwellRemainingSec = this.dwellDurationSec
         this.dwellElapsedSec = 0
         this.departureChimeFired = false
+        if (this.atServiceEnd()) this.hold = true
         events.arrivedAtStation = nextSt
         return events
       }

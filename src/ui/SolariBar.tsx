@@ -258,6 +258,7 @@ export interface SolariBarProps {
   currentCountry: string
   currentRegionId: RegionId
   stationPhase: StationPhase
+  serviceEnded?: boolean
   stationHold: boolean
   dwellRemainingSec: number
   nextStationName: string
@@ -285,6 +286,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
   currentCountry,
   currentRegionId,
   stationPhase,
+  serviceEnded,
   stationHold,
   dwellRemainingSec,
   nextStationName,
@@ -355,14 +357,14 @@ export const SolariBar: React.FC<SolariBarProps> = ({
             id="next-station"
             flipKey={nextStopFull.name}
             icon={departureHeld ? <IconHold size={17} /> : <IconNextStop size={17} />}
-            compactValue={minutes ? `ETA ${minutes[1]}` : nextStopFull.eta}
+            compactValue={serviceEnded ? 'Transfer' : minutes ? `ETA ${minutes[1]}` : nextStopFull.eta}
             unit={minutes ? 'min' : undefined}
             className={departureHeld ? 'is-held' : nextStopFull.atStation ? 'is-departure' : 'is-arrival'}
             interactive
             active={activeDrawer === 'route'}
             ariaLabel={
               nextStopFull.atStation
-                ? `At ${nextStopFull.name}, ${nextStopFull.eta}. Open Route Atlas`
+                ? `At ${nextStopFull.name}, ${serviceEnded ? 'end of route' : nextStopFull.eta}. Open Route Atlas`
                 : `Next station ${nextStopFull.name}, ${nextStopFull.eta}. Open Route Atlas`
             }
             ariaExpanded={activeDrawer === 'route'}
