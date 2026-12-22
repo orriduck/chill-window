@@ -27,6 +27,8 @@ const BAKE_GLB_SOURCE_HASH = createHash('sha256')
 
 const districtSource = readFileSync(join(__dirname, 'districtDetails.mjs'))
 
+const baySource = ['districtPlatforms.mjs', 'districtBays.json'].map(file => readFileSync(join(__dirname, file)))
+
 const sha = (buf) => createHash('sha256').update(buf).digest('hex').slice(0, HASH_LEN)
 
 /** Extracts track-local [along0, along1] x [left0, left1] bounds from `socket_ground_footprint_*` nodes in a hero GLB. */
@@ -149,6 +151,7 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
           ...(footway ? [footway, readFileSync(join(__dirname, 'footway.mjs')), readFileSync(join(__dirname, '../station-refs/lib/geo.mjs'))] : []),
           rawKitBuf,
           ...(id === 'zurich-hb' || rawKitBuf.includes('"districtWays"') ? [districtSource] : []),
+          ...(['shanghai-hongqiao', 'paris-gare-de-lyon', 'new-york-penn'].includes(id) ? baySource : []),
           terrainEncoded ? terrainEncoded.buf : Buffer.alloc(0),
           trackEncoded ? trackEncoded.buf : Buffer.alloc(0),
           heroBuf ?? Buffer.alloc(0)
