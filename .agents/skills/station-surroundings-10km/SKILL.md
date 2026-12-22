@@ -72,6 +72,8 @@ npm run score:landscape -- --station <id> --runs 3 --approach
 
 ## 3. Domain-Specific Gotchas (File-Cited)
 
+- [2026-12-22, Zürich Zollstrasse](../../../docs/landscape/stations/footways/zurich-hb.json) — A detached walk has no lane edge to snap to. Use the mapped axis for direction, trace the paving seam and verge separately and reject any section that overlaps baked lanes or rail clearance.
+
 - [2026-12-22, Paris Bercy](../../../docs/landscape/stations/footways/paris-gare-de-lyon.json) — Five inferred crossings occupied a junction with four mapped axes. Check the full stripe rectangles against decoded lane triangles after quantisation. A mapped centre alone cannot establish that the paint stays on the road.
 
 - [2026-12-22, Beijing South](../../../tools/station-packs/bakeGlb.mjs) — Compare decoded Ring C positions with the main pack. A changed outer height shifted the shared quantization origin and moved buildings within 2.8 km by up to 126 mm despite identical core terrain. Keeping the previous vertical origin preserved all 995 inner vertices.

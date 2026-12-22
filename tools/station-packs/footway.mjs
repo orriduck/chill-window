@@ -148,7 +148,9 @@ function emitFace(acc, poly, tint, across) {
 // triangles so the same survey works with roadGraph or the legacy street bake.
 function addStreetSections(survey, kit, acc, placements, blocked) {
   const { sections, laneCode, crossings = [], replaceZebras } = survey
-  if (survey.station !== kit.id || sections.length < 2 || !laneCode) return false
+  const verge = survey.profile === 'verge'
+  if (survey.station !== kit.id || sections.length < 2) return false
+  if (verge ? laneCode != null || crossings.length || replaceZebras : !laneCode) return false
   const ground = [], lanes = [], remove = []
   const a0 = sections[0][0], a1 = sections.at(-1)[0]
   const point = v => [acc.pos[v * 3 + 2], acc.pos[v * 3], acc.pos[v * 3 + 1]]
@@ -189,6 +191,7 @@ function addStreetSections(survey, kit, acc, placements, blocked) {
       const gap = margin * Math.hypot(v[0] - u[0], v[1] - u[1])
       return points.every(r => cross(u, v, r) < -gap)
     })
+    if (verge && lanes.some(({ tri }) => !outside(tri))) return true
     return blocked(poly) || placements.some(b => b.ring === 'A' && !outside(b.local)) ||
       railSegments.some(({ p, q, radius }) => {
         if (outside([p, q], radius)) return false
@@ -198,7 +201,22 @@ function addStreetSections(survey, kit, acc, placements, blocked) {
       })
   }
   const profiles = []
+  const append = (a, start, edge, end, outer, lift, top) => {
+    if (!(start + 0.1 < edge && edge + 0.4 < end && lift > 0.02 && lift < 0.32)) return false
+    const pt = (l, h) => [a, l, height(ground, [a, l]) + h]
+    const profile = [pt(start, -0.03), pt(start, outer), pt(edge, lift), pt(edge, top),
+      pt(edge + 0.18, top), pt(end, top), pt(end, -0.03)]
+    if (!profile.flat().every(Number.isFinite)) return false
+    profiles.push(profile)
+    return true
+  }
   for (const row of sections) {
+    if (verge) {
+      // A detached walk follows the apron on both sides of the paving seam.
+      const [a, green, seam, end] = row
+      if (!append(a, green, seam, end, 0.045, 0.045, 0.060)) return false
+      continue
+    }
     const [a, kerb, end, lowered] = row
     // The mapped kerb is outside the game carriageway. Span only that
     // difference with a gutter, without moving or widening the street.
@@ -210,17 +228,12 @@ function addStreetSections(survey, kit, acc, placements, blocked) {
     // Tuck the gutter under the lane to absorb the outer mesh’s 6 cm XZ quantisation.
     const start = at(border, a) - 0.10
     const lift = at(border, a, 2) - height(ground, [a, start])
-    if (!(start + 0.1 < kerb && kerb + 0.4 < end && lift > 0.02 && lift < 0.32)) return false
-    const pt = (l, h) => [a, l, height(ground, [a, l]) + h]
     const top = lift + (lowered ? 0.018 : 0.10)
-    const profile = [pt(start, -0.03), pt(start, lift - 0.025), pt(kerb, lift), pt(kerb, top),
-      pt(kerb + 0.18, top), pt(end, top), pt(end, -0.03)]
-    if (!profile.flat().every(Number.isFinite)) return false
-    profiles.push(profile)
+    if (!append(a, start, kerb, end, lift - 0.025, lift, top)) return false
   }
 
   const faces = []
-  const colours = [0x747369, 0x56575a, 0x79786e, 0xc1bdae, 0x6d6d69, 0x75726a]
+  const colours = [0x747369, verge ? 0x63713f : 0x56575a, 0x79786e, 0xc1bdae, verge ? 0x97938a : 0x6d6d69, 0x75726a]
   for (let i = 1; i < profiles.length; i++) {
     const p = profiles[i - 1], q = profiles[i]
     const slab = [p[0], q[0], q[6], p[6]]
