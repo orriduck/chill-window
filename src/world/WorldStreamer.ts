@@ -63,11 +63,9 @@ import {
   DOUBLE_TRACK_CENTER_LAT_M,
   DOUBLE_TRACK_SPACING_M,
   getLegAtDistance,
-  getStationIndexById,
-  getStationPlatformSideAtS,
-  getStationStopS
+  getStationPlatformSideAtS
 } from './GlobalRailNetwork'
-import { UnifiedWorldSurface } from './UnifiedWorldSurface'
+import { CACHE_HALF_SPAN_S, RING2_HALF_EXTENT_M, UnifiedWorldSurface } from './UnifiedWorldSurface'
 import { ConcentricTerrainSystem, type ConcentricTerrainStats } from './ConcentricTerrainSystem'
 import { sampleBiomeAt } from './BiomeRegistry'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
@@ -98,11 +96,11 @@ import type { StationLayoutExport, StationSurroundingsDiagnostics, StationSurrou
 import type { RingId } from './stations/StationKitGeometry'
 import {
   STATION_KIT_LOAD_M,
-  STATION_KIT_TERRAIN_OUTER_M,
-  alongFromStop,
-  hasStationKitTerrain,
   insideStationKitCity,
-  lastChangedStationKitTerrainId,
+  stationKitsInRange,
+  stationKitTerrain,
+  stationTerrainProjectionRange,
+  stationTerrainRadius,
   stationKitCorridorCover,
   nearestStationKit,
   stationKitPanorama,
@@ -1719,6 +1717,28 @@ export class WorldStreamer {
     ]
   }
 
+  private lateTerrainIntersectsRings(): boolean {
+    const surface = this.unifiedSurface
+    const bounds = surface.getCacheBounds()
+    if (!bounds) return false
+    // Only stops reachable from a cached projection can affect applyStationKitFlatten.
+    // Paris route km 19 is inside the 10 km disk. Test the actual snapped Ring 2
+    // square enclosing the existing terrain, forest and ground cover after a jump.
+    for (const { id, stopS } of stationKitsInRange(bounds.centerS, CACHE_HALF_SPAN_S + STATION_KIT_LOAD_M)) {
+      if (stationKitTerrainVersion(id) <= this.lastKitTerrainVersion) continue
+      const terrain = stationKitTerrain(id)
+      if (!terrain) continue
+      const radius = stationTerrainRadius(terrain)
+      const reach = stationTerrainProjectionRange(radius)
+      if (stopS < bounds.minS - reach || stopS > bounds.maxS + reach) continue
+      const stop = this.spline.sampleWorldPosition(stopS)
+      const dx = Math.max(0, Math.abs(stop.x - surface.ring2CenterWX) - RING2_HALF_EXTENT_M)
+      const dz = Math.max(0, Math.abs(stop.z - surface.ring2CenterWZ) - RING2_HALF_EXTENT_M)
+      if (Math.hypot(dx, dz) < radius) return true
+    }
+    return false
+  }
+
   public update(
     trainS: number,
     elapsed: number,
@@ -1801,16 +1821,11 @@ export class WorldStreamer {
     const centerChunkNow = Math.floor(trainS / CHUNK_LENGTH_M)
     const ring0MinS = (centerChunkNow - RING0_BACK_CHUNKS) * CHUNK_LENGTH_M
     const ring0MaxS = (centerChunkNow + RING0_AHEAD_CHUNKS + 1) * CHUNK_LENGTH_M
-    if (stationKitTerrainVersion() !== this.lastKitTerrainVersion) {
-      this.lastKitTerrainVersion = stationKitTerrainVersion()
-      const changedId = lastChangedStationKitTerrainId()
-      const changedIdx = changedId && hasStationKitTerrain(changedId) ? getStationIndexById(changedId) : null
-      if (changedIdx && Math.abs(alongFromStop(trainS, getStationStopS(changedIdx))) <= STATION_KIT_TERRAIN_OUTER_M + 6_000) {
-        this.rebuildAround(trainS, atmosphereInfo.camera)
-      } else {
-        this.concentricTerrain.update(trainS, trainSmp.worldPos, ring0MinS, ring0MaxS)
-      }
+    const terrainVersion = stationKitTerrainVersion()
+    if (terrainVersion !== this.lastKitTerrainVersion && this.lateTerrainIntersectsRings()) {
+      this.rebuildAround(trainS, atmosphereInfo.camera)
     } else {
+      this.lastKitTerrainVersion = terrainVersion
       this.concentricTerrain.update(trainS, trainSmp.worldPos, ring0MinS, ring0MaxS)
     }
     const t1 = performance.now()

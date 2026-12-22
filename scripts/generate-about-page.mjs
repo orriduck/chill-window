@@ -189,6 +189,11 @@ export function collectAboutData(rootDir = process.cwd()) {
       detail: '© swisstopo. Bare-earth elevation grid and horizon around Zürich HB, resampled from the 2 m LV95/LN02 terrain model.'
     },
     {
+      name: 'IGN LiDAR HD MNT and BD TOPO',
+      license: 'Licence Ouverte 2.0',
+      detail: '© IGN. Paris Gare de Lyon terrain and horizon derived from the 0.5 m Lambert-93 / NGF-IGN69 terrain model (6 June 2025) and BD TOPO surface water (latest feature update 29 May 2026, retrieved 22 December 2026).'
+    },
+    {
       name: 'Natural Earth (110m)',
       license: 'Public Domain',
       url: 'https://www.naturalearthdata.com/about/terms-of-use/',

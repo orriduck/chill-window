@@ -193,12 +193,17 @@ export function stationTerrainRadius(t: StationKitTerrain): number {
   return Math.min(STATION_KIT_TERRAIN_OUTER_M, (t.n - 1) * t.cellM * 0.5)
 }
 
+/** Older 9 km grids only affect the original approach window. */
+export function stationTerrainProjectionRange(radius: number): number {
+  return radius <= 9_000 ? 13_500 : STATION_KIT_LOAD_M
+}
+
 const TERRAIN_LAT_INNER_M = 60
 const TERRAIN_LAT_OUTER_M = 240
 
 const kitTerrains = new Map<string, StationKitTerrain>()
 let terrainVersion = 0
-let lastChangedTerrainId: string | null = null
+const terrainLoadedAt = new Map<string, number>()
 
 export function setStationKitTerrain(id: string, terrain: StationKitTerrain | null): void {
   const prev = kitTerrains.get(id) ?? null
@@ -210,7 +215,8 @@ export function setStationKitTerrain(id: string, terrain: StationKitTerrain | nu
     kitTerrains.delete(id)
   }
   terrainVersion++
-  lastChangedTerrainId = id
+  if (terrain) terrainLoadedAt.set(id, terrainVersion)
+  else terrainLoadedAt.delete(id)
 }
 
 export function hasStationKitTerrain(id: string): boolean {
@@ -221,12 +227,9 @@ export function stationKitTerrain(id: string): StationKitTerrain | null {
   return kitTerrains.get(id) ?? null
 }
 
-export function stationKitTerrainVersion(): number {
-  return terrainVersion
-}
-
-export function lastChangedStationKitTerrainId(): string | null {
-  return lastChangedTerrainId
+/** Several packs may finish between frames. Keep each resident grid's load version. */
+export function stationKitTerrainVersion(id?: string): number {
+  return id === undefined ? terrainVersion : terrainLoadedAt.get(id) ?? 0
 }
 
 export function decodeStationKitTerrain(json: { cellM: number; n: number; h: string }): StationKitTerrain {
@@ -336,7 +339,7 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
   if (!k) return y
   const terrain = kitTerrains.get(k.id)
   const outer = terrain ? stationTerrainRadius(terrain) : 0
-  if (outer <= 9_000 && Math.abs(k.along) > 13_500) return y
+  if (Math.abs(k.along) > stationTerrainProjectionRange(outer)) return y
   const p = stopPosition(k.stopS, stopPos)
   const dx = wx - p.x
   const dz = wz - p.z
