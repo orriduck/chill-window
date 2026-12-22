@@ -1,16 +1,15 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react'
 import { resolveMutedPreviewMode, useTrainStore, type JumpLoading } from '../store/trainStore'
-import { DepartureBoard } from './DepartureBoard'
+import { DepartureBoard, type DepartureBoardProps } from './DepartureBoard'
 import { ViewpointFadeOverlay } from './ViewpointFadeOverlay'
 import { DitherBackground } from './DitherBackground'
-import { JourneyHorizon } from './JourneyHorizon'
+import { StationScene } from './StationScene'
 import { SolariBar } from './SolariBar'
 import { StandbyOverlay } from './StandbyOverlay'
 import { StandbyEntry } from './StandbyEntry'
 import { APP_VERSION_TAG } from '../core/assetVersion'
 import { scheduleIdleWork } from '../core/mobileCompat'
 import { resolveShortcutAction } from './keyboardShortcuts'
-import { IconNextStop } from './HudIcons'
 
 const loadRouteAtlasModal = () =>
   import('./RouteAtlasModal').then((m) => ({ default: m.RouteAtlasModal }))
@@ -33,7 +32,7 @@ interface EditorialLoadingCurtainProps {
   choosing: boolean
   revealing: boolean
   hasSavedRide: boolean
-  journey?: React.ComponentProps<typeof DepartureBoard>
+  journey?: DepartureBoardProps
   onContinue: () => void
   onChooseStation: () => void
 }
@@ -63,8 +62,7 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
       aria-hidden={revealing}
       inert={revealing}
     >
-      <DitherBackground active={!revealing} pixelSize={4} variant="start" />
-      <JourneyHorizon />
+      <StationScene name={entry ? journey.station : boardingStation} active={!revealing} />
       <div className="loading-centerpiece">
         <header className="departure-header">
           <h1 className="loading-title">Chill Window</h1>
@@ -78,27 +76,14 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
 
         {entry ? (
           <div className="entry-ready">
-            <DepartureBoard {...journey} />
-            <div className="entry-choice">
-              <button
-                className="entry-btn entry-btn-primary"
-                data-entry-action="continue"
-                onClick={onContinue}
-                autoFocus
-              >
-                {hasSavedRide ? 'Continue ride' : 'Start ride'}
-                <IconNextStop size={18} />
-              </button>
-              <button className="entry-btn" data-entry-action="choose-station" onClick={onChooseStation}>
-                Choose a station
-              </button>
-            </div>
+            <DepartureBoard {...journey} primary={hasSavedRide ? 'Continue ride' : 'Start ride'}
+              onContinue={onContinue} onChooseStation={onChooseStation} />
           </div>
         ) : (
           <div className="loading-meter-wrap">
             {boardingStation && <div className="departure-name">{boardingStation}</div>}
             <div className="loading-meter-meta">
-              <span>{boardingStation ? 'Boarding' : 'Preparing your ride'}</span>
+              <span>{boardingStation && !journey ? 'Boarding' : 'Preparing your ride'}</span>
               <span className="loading-pct">{clampedPct}%</span>
             </div>
             <div className="loading-meter-track" role="progressbar" aria-label="Loading progress"
@@ -120,6 +105,7 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
 export const App: React.FC = () => {
   const ready = useTrainStore((s) => s.ready)
   const bootError = useTrainStore((s) => s.bootError)
+  const bootStationName = useTrainStore((s) => s.bootStationName)
   const loadingStage = useTrainStore((s) => s.loadingStage)
   const loadingProgress = useTrainStore((s) => s.loadingProgress)
   const loadingStatus = useTrainStore((s) => s.loadingStatus)
@@ -405,6 +391,10 @@ export const App: React.FC = () => {
           audioMuted={audioMuted}
           backgroundAudioEnabled={backgroundAudioEnabled}
           onToggleBackgroundAudio={() => actions.toggleBackgroundAudio?.()}
+          onChooseStation={() => {
+            actions.resumeFromStandby?.()
+            setActiveDrawer('route')
+          }}
           onResume={() => {
             actions.resumeFromStandby?.()
             window.requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-solari-block="options"]')?.focus({ preventScroll: true }))
@@ -429,6 +419,7 @@ export const App: React.FC = () => {
 
       {showLoadingCurtain && (
         <EditorialLoadingCurtain
+          boardingStation={bootStationName}
           loadingProgress={loadingProgress}
           loadingStage={loadingStage}
           detail={loadingStage === 'TSL PIPELINES' || loadingStage === 'STATION SURROUNDINGS' ? loadingStatus : undefined}

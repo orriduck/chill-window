@@ -233,6 +233,7 @@ export interface TrainState {
   loadingStatus: string
   loadingStage: string
   loadingProgress: number
+  bootStationName?: string
   jumpLoading: JumpLoading | null
   backendLabel: string
   debugMode: boolean

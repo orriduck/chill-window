@@ -1,10 +1,13 @@
 import type { RegionId } from '../world/regions/RegionSpec'
-import { FlipValue, useReadingChange } from './FlipValue'
+import { useReadingChange } from './FlipValue'
 import { JourneyValue } from './JourneyValue'
 import { PlaceLine } from './PlacePanel'
+import { getRegionSpec } from '../world/regions/RegionRegistry'
+import { JourneyCarousel } from './SolariBar'
+import { IconClock, IconHold, IconNextStop, IconRouteAtlas, Svg } from './HudIcons'
 import { formatClock24 } from './nordicFormat'
 
-interface DepartureBoardProps {
+export interface DepartureBoardProps {
   station: string
   atStation: boolean
   country: string
@@ -12,35 +15,65 @@ interface DepartureBoardProps {
   timing?: { event: string; countdown: string; timeOfDay: number; zone: string }
 }
 
+interface DepartureActions {
+  primary: string
+  onContinue: () => void
+  onChooseStation?: () => void
+  audio?: React.ReactNode
+}
+
 export function DepartureBoard({
-  station, atStation, country, regionId, timing
-}: DepartureBoardProps) {
+  station, atStation, country, regionId, timing, primary, onContinue, onChooseStation, audio
+}: DepartureBoardProps & DepartureActions) {
   const zoneText = timing?.zone || 'UTC'
   const clock = useReadingChange<HTMLElement>(zoneText)
+  const localTime = timing ? formatClock24(timing.timeOfDay) : ''
+  const timeLabel = `Local time ${localTime} ${zoneText}`
+  const eventLabel = timing ? `${timing.event} ${timing.countdown}` : ''
+  const phase = atStation ? 'At platform' : 'Next station'
   return (
-    <div className="departure-board" role="group" aria-label={atStation ? `At platform · ${station}` : `Next station · ${station}`}>
-      {atStation ? (
-        <PlaceLine country={country} regionId={regionId} />
-      ) : (
-        <span className="departure-phase">Next station</span>
-      )}
-      <FlipValue className="departure-name" flipKey={station}>{station}</FlipValue>
-      {timing && (
-        <div className="departure-line">
-          <div className="departure-event">
-            <span>{timing.event}</span>
-            <strong><JourneyValue value={timing.countdown} /></strong>
+    <div className="solari-bar-anchor departure-anchor" data-light="day">
+      <div className="solari-bar departure-board" role="group" aria-label={`${phase} · ${station}`}>
+        <div className="journey-sign departure-sign">
+          <div className="departure-name">
+            <JourneyCarousel key={station} station={station} atStation={atStation}
+              region={getRegionSpec(regionId)?.name ?? regionId} country={country} active={false} />
           </div>
-          <div>
-            <span>Local time</span>
-            <strong ref={clock}>
-              <JourneyValue value={formatClock24(timing.timeOfDay)} />
-              <small><JourneyValue value={zoneText} /></small>
-            </strong>
-          </div>
+          <span className="journey-value-announcement">
+            Current location <PlaceLine country={country} regionId={regionId} />
+          </span>
+          {timing && (
+            <div className="departure-line">
+              <div role="group" aria-label={eventLabel} title={eventLabel}>
+                {timing.countdown === 'HOLD' ? <IconHold size={16} /> : <IconNextStop size={16} />}
+                <strong aria-hidden="true"><JourneyValue value={timing.countdown} /></strong>
+              </div>
+              <div role="group" aria-label={timeLabel} title={timeLabel}>
+                <IconClock size={16} />
+                <strong ref={clock} aria-hidden="true"><JourneyValue value={localTime} /></strong>
+              </div>
+            </div>
+          )}
         </div>
-      )}
-      {!atStation && <PlaceLine country={country} regionId={regionId} />}
+        <div className="entry-choice">
+          <button type="button" className="solari-block entry-btn-primary"
+            data-entry-action={timing ? undefined : 'continue'} data-testid={timing ? 'standby-resume' : undefined}
+            data-dialog-initial-focus={timing ? true : undefined} autoFocus={!timing}
+            aria-label={timing ? 'Resume view' : undefined} onClick={onContinue}>
+            {primary}<IconNextStop size={17} />
+          </button>
+          {audio}
+          {onChooseStation && (
+            <button type="button" className="solari-block entry-picker" data-entry-action="choose-station"
+              onClick={onChooseStation} aria-label="Choose a station">
+              <IconRouteAtlas size={17} /><span>Stations</span>
+            </button>
+          )}
+          <a className="solari-block entry-about" href="/about" title="About & Licenses" aria-label="About & Licenses">
+            <Svg size={16}><circle cx="10" cy="10" r="8" /><path d="M10 9v5M10 6v.3" /></Svg>
+          </a>
+        </div>
+      </div>
     </div>
   )
 }

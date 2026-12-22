@@ -3,10 +3,9 @@ import type { StationPhase } from '../store/trainStore'
 import type { RegionId } from '../world/regions/RegionSpec'
 import { DepartureBoard } from './DepartureBoard'
 import { formatCompactEta, formatSolariEta } from './nordicFormat'
-import { DitherBackground } from './DitherBackground'
-import { JourneyHorizon } from './JourneyHorizon'
+import { StationScene } from './StationScene'
 import { useDialogFocus } from './useDialogFocus'
-import { IconAudio, IconAudioMuted, IconNextStop } from './HudIcons'
+import { IconAudio, IconAudioMuted } from './HudIcons'
 
 export interface StandbyOverlayProps {
   visible: boolean
@@ -24,14 +23,10 @@ export interface StandbyOverlayProps {
   audioMuted: boolean
   backgroundAudioEnabled: boolean
   onToggleBackgroundAudio: () => void
+  onChooseStation?: () => void
   onResume: () => void
 }
 
-/**
- * Standby overlay for a resting view or hidden tab.
- * Uses a static single-frame Bayer ordered-dither backdrop (0 rAF loops) and compact
- * Mijksenaar wayfinding iconography while the train keeps advancing on schedule.
- */
 export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
   visible,
   timeOfDay,
@@ -48,6 +43,7 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
   audioMuted,
   backgroundAudioEnabled,
   onToggleBackgroundAudio,
+  onChooseStation,
   onResume
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -88,45 +84,27 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
       aria-label="Standby view"
       data-testid="standby-overlay"
     >
-      <DitherBackground active={false} pixelSize={4} variant="standby" />
-      <JourneyHorizon />
+      <StationScene name={nextStop.name} standby />
       <div className="standby-card">
         <header className="departure-header">
-          <h2 className="standby-title">Standby</h2>
-          <button
-            type="button"
-            className={`standby-btn ${audible ? 'is-on' : ''}`}
-            data-testid="standby-audio-toggle"
-            aria-pressed={backgroundAudioEnabled}
-            aria-label={audioAria}
-            onClick={onToggleBackgroundAudio}
-          >
-            <span>Sound {audioShort}
-              {audioMuted && <small className="standby-audio-note">Ride muted</small>}
-            </span>
-            {audible ? <IconAudio size={18} /> : <IconAudioMuted size={18} />}
-          </button>
+          <h2 className="standby-title">Chill Window <span>Standby</span></h2>
         </header>
-        <div className="standby-journey">
-          <DepartureBoard
-            station={nextStop.name}
-            atStation={nextStop.atStation}
-            country={currentCountry}
-            regionId={currentRegionId}
-            timing={{ event: departureLabel, countdown: compactEta, timeOfDay, zone: localZoneLabel }}
-          />
-          <button
-            type="button"
-            className="standby-btn standby-btn-primary"
-            data-testid="standby-resume"
-            data-dialog-initial-focus
-            aria-label="Resume view"
-            onClick={onResume}
-          >
-            Resume
-            <IconNextStop size={18} />
-          </button>
-        </div>
+        <DepartureBoard
+          station={nextStop.name}
+          atStation={nextStop.atStation}
+          country={currentCountry}
+          regionId={currentRegionId}
+          timing={{ event: departureLabel, countdown: compactEta, timeOfDay, zone: localZoneLabel }}
+          primary="Resume"
+          onContinue={onResume}
+          onChooseStation={onChooseStation}
+          audio={
+            <button type="button" className="solari-block departure-audio" data-testid="standby-audio-toggle"
+              aria-pressed={backgroundAudioEnabled} aria-label={audioAria} title={audioAria} onClick={onToggleBackgroundAudio}>
+              {audible ? <IconAudio size={18} /> : <IconAudioMuted size={18} />}
+            </button>
+          }
+        />
       </div>
     </div>
   )

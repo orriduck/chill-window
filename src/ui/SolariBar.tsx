@@ -194,7 +194,7 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
 
 const stationCountries = new Map(GLOBAL_STATIONS.map(({ name, country }) => [name, country]))
 
-function JourneyCarousel({ station, atStation, region, country, active }: {
+export function JourneyCarousel({ station, atStation, region, country, active }: {
   station: string
   atStation: boolean
   region: string
