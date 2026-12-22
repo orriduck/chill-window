@@ -59,14 +59,20 @@ it('keeps the NEC right wall visible from the lounge and the street without clos
   }
 })
 
-it('carries Frontage Road over the local train envelope and leaves the I-90 crossing underneath', async () => {
+async function roadScene(file: 'district' | 'corridor') {
   const { readFile } = await import('node:fs/promises')
   const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js')
   const { MeshoptDecoder } = await import('three/examples/jsm/libs/meshopt_decoder.module.js')
-  const bytes = await readFile(new URL('../world/boston/boston-corridor.glb', import.meta.url))
+  const bytes = await readFile(new URL('../world/boston/boston-' + file + '.glb', import.meta.url))
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(
     Uint8Array.from(bytes).buffer, ''
   )
+  scene.updateMatrixWorld(true)
+  return scene
+}
+
+it('keeps three distinct South Bay decks above the train and the buried I-90 crossing clear', async () => {
+  const scene = await roadScene('corridor')
   const spline = new WorldSpline(SOUTH_S)
   spline.bostonDeparture = true
   scene.position.y = spline.sampleLocal(SOUTH_S).worldPos.y
@@ -76,12 +82,13 @@ it('carries Frontage Road over the local train envelope and leaves the I-90 cros
   const ray = new T.Raycaster()
   for (const x of [-2, -1, 0, 1, 2]) {
     let minimum = Infinity
-    for (let d = 580; d <= 650; d += .25) {
+    for (let d = 580; d <= 700; d += .25) {
       const f = spline.sampleLocal(SOUTH_S - d)
       ray.set(f.pos.clone().addScaledVector(f.flatLeft, x), f.up)
       const hit = ray.intersectObject(bridge)[0]
-      if (d === 586.5) expect(hit).toBeUndefined()
-      if (d === 623) expect(hit).toBeDefined()
+      if ([586.5, 643, 667, 698].includes(d)) expect(hit).toBeUndefined()
+      if ([623, 656, 680].includes(d)) expect(hit).toBeDefined()
+      if (hit && d > 643) expect(hit.distance).toBeGreaterThan(8)
       if (hit) minimum = Math.min(minimum, hit.distance)
     }
     // Inventory clearance is the lower bound across the whole structure.
@@ -89,4 +96,36 @@ it('carries Frontage Road over the local train envelope and leaves the I-90 cros
     expect(minimum).toBeGreaterThan(6.27)
     expect(minimum).toBeLessThan(8.5)
   }
+})
+
+it('joins the South Bay decks to the skewed district ribbons with paint facing the road user', async () => {
+  const [corridor, district] = await Promise.all([roadScene('corridor'), roadScene('district')])
+  const bridge = corridor.getObjectByName('Frontage_Road') as T.Mesh
+  const roads = [bridge]
+  district.traverse(o => { if (o instanceof T.Mesh && o.name.includes('_roads')) roads.push(o) })
+  // Look below I-93 where Broadway opens onto two ramps. The upper roadway
+  // would otherwise mask even a missing section of the lower one.
+  const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0), 0, 1.22)
+  for (const [x, z, skew] of [[148.4, -800, .267], [178.5, -1410, .022], [65.5, -312.4, .107]]) {
+    for (const u of [-4, 0, 4]) {
+      let previous = 0
+      for (const dz of [-.16, -.06, -.02, 0, .02, .06, .16]) {
+        ray.ray.origin.set(x + u, 1, z + u * skew + dz)
+        const hit = ray.intersectObjects(roads, false)[0]
+        expect(hit).toBeDefined()
+        if (previous) expect(Math.abs(hit.distance - previous)).toBeLessThan(.06)
+        previous = hit.distance
+      }
+    }
+  }
+  const { color, normal } = bridge.geometry.attributes
+  const n = new T.Vector3()
+  let paint = 0
+  for (let i = 0; i < color.count; i++) {
+    if (color.getX(i) < .92 || color.getZ(i) > .90) continue
+    n.fromBufferAttribute(normal, i).transformDirection(bridge.matrixWorld)
+    expect(n.y).toBeGreaterThan(.9)
+    paint++
+  }
+  expect(paint).toBeGreaterThan(0)
 })

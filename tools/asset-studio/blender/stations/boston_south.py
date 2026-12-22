@@ -135,16 +135,114 @@ def strip(mesh, path, width, depth, offset=0, crossing=None):
     mesh.faces.new(last)
 
 
+def road_join(end, distance, drop):
+    """Interpolate the decoded kit ribbon, including its skew and crossfall.
+
+    The last 35 mm tuck below the adjoining asphalt. Quantizing the district
+    and the corridor independently otherwise opens a thin daylight seam.
+    """
+    left, right, inset = end
+    x, y, z = (a+(b-a)*distance for a, b in zip(left, right))
+    return x, y+drop-.035, z+inset
+
+
+BROADWAY = ((142.593, -.083, -801.556), (154.216, -.083, -798.452), -.035)
+SOUTH = ((173.021, -.077, -1410.117), (183.975, -.077, -1409.874), -.035)
+NORTH = ((60.040, -.144, -312.991), (70.971, -.146, -311.822), .035)
+
+
+def south_bay(mesh, colour, fork):
+    """R12100 and I-93 NB. One road draw, in the Frontage Road survey frame."""
+    data = json.loads(TRACK.with_name('south-bay.json').read_text())
+    concrete = (.81, .81, .78, 1)
+    asphalt = (.39, .405, .42, 1)
+    web = (.52, .57, .57, 1)
+    markings = []
+
+    def paint(face, tint):
+        for loop in face.loops:
+            loop[colour] = tint
+
+    def sweep(rows, ramp):
+        last = None
+        for index, (z, x, y, slope, half) in enumerate(rows):
+            # Sections cut at fixed survey Z, including the same crowned seam
+            # on BOTH decks north of the merge. Keep twin closed box undersides.
+            up = min(1, max(0, (-z-312.4)/25), max(0, (z+1410)/55))
+            divider = min(1, max(0, (-z-480)/5))
+            low, high = (min(1, max(0, (z+651)/11)), divider) if ramp else (divider, 1)
+            if ramp:
+                up = min(up, max(0, (z-fork[0][0])/18))
+            # A buried return on the land side of the class-17 boundary.
+            base = min(-1.93, -y-1.5) if z >= -400 or z <= -1319.8 else -1.93
+            section = [(-half, -.46), (-half, .84*low*up), (-half+.46, .84*low*up),
+                       (-half+.65, 0), (half-.65, 0), (half-.46, .84*high*up),
+                       (half, .84*high*up), (half, -.46),
+                       (.74*half, -.79), (.62*half, base), (-.62*half, base), (-.74*half, -.79)]
+            def vertex(u, v):
+                f = (u+half)/(2*half)
+                if index == 0:
+                    return road_join(BROADWAY, (10.4+1.6*f)/12, v) if ramp else road_join(SOUTH, f, v)
+                if index == len(rows)-1:
+                    return road_join(NORTH, .37*f if ramp else .37+.63*f, v)
+                return x+u, y+slope*u+v, z
+
+            row = [mesh.verts.new(vertex(u, v)) for u, v in section]
+            if last:
+                for j in range(len(row)):
+                    tint = web if j >= 9 else asphalt if j == 4 else concrete
+                    paint(mesh.faces.new((last[j-1], last[j], row[j], row[j-1])), tint)
+            else:
+                paint(mesh.faces.new(row[::-1]), concrete)
+            last = row
+        paint(mesh.faces.new(last), concrete)
+
+    # The two end tapers are kit joins, not lidar or rail elevations.
+    nb = [[-1410, 178.46, -.077, 0, 5.5]]
+    nb.extend([*p, 8.4] for p in data['northbound'][:-1])
+    ll = [[a, x+w/2, h+s*w/2, s, w/2] for (a, x, h, s), w in zip(fork, [1.6, 6.5, 8.5, 9.1, 9.5])]
+    ll.extend([*p, 4.9] for p in data['ramp'][:-1])
+    for z, x, y, slope, half in [*data['merge'], [-312.4, 65.5, -.145, 0, 5.5]]:
+        for rows, side, fraction in [(ll, -1, .37), (nb, 1, .63)]:
+            shift = side*half*(1-fraction)
+            rows.append([z, x+shift, y+slope*shift, slope, half*fraction])
+    for rows, ramp in [(ll, True), (nb, False)]:
+        sweep(rows, ramp)
+        # 2025 orthophoto. Only the stretch with resolved stripes. Linear
+        # interpolation follows each measured crossfall, even across a bend.
+        for a, b in zip(rows, rows[1:]):
+            if a[0] < -590 or b[0] > -490:
+                continue
+            stripes = [(-2.53, False)] if ramp else [(-4.3, False), (-.6, True), (3.1, True), (6.8, False)]
+            for offset, dashed in stripes:
+                intervals = [(-579+12*i, -574+12*i) for i in range(8)] if dashed else [(a[0], b[0])]
+                for start, end in intervals:
+                    lo, hi = max(a[0], start), min(b[0], end)
+                    if hi <= lo:
+                        continue
+                    vs = []
+                    for z, dx in [(lo, -.08), (hi, -.08), (hi, .08), (lo, .08)]:
+                        t = (z-a[0])/(b[0]-a[0])
+                        _, x, y, slope, _ = [u+(v-u)*t for u, v in zip(a, b)]
+                        u = offset+dx
+                        vs.append(mesh.verts.new((x+u, y+slope*u+.027, z)))
+                    marking = mesh.faces.new(vs)
+                    paint(marking, (.95, .94, .89, 1))
+                    markings.append(marking)
+    return markings
+
+
 def frontage():
     """South Bay Frontage Road. Only the local NEC route owns these road rows."""
     src = TRACK.with_name('frontage.json')
     rows = json.loads(src.read_text())
     # Match the two flat kit approaches outside the rail overpass. These are
     # visual transitions, never samples used to infer the height of the rail.
-    rows = [[-728.3, 129.3, -.18, 0], *rows, [-196.7, 46.9, -.18, 0]]
+    rows = [[-800, 148.4, -.083, 0], [-728.3, 129.3, 3.25, -.03], *rows, [-196.7, 46.9, -.18, 0]]
     mesh = bmesh.new()
     colour = mesh.loops.layers.color.verify()
     last = None
+    fork = []
     for i, (a, l, h, slope) in enumerate(rows):
         p, q = rows[max(0, i-1)], rows[min(i+1, len(rows)-1)]
         length = math.dist(p[:2], q[:2])
@@ -154,7 +252,15 @@ def frontage():
         section = [(-5.2, -.46), (-5.2, .84), (-4.74, .84), (-4.55, 0),
                    (4.55, 0), (4.74, .84), (5.2, .84), (5.2, -.46),
                    (3.4, -.72), (2.85, -1.93), (-2.85, -1.93), (-3.4, -.72)]
-        row = [mesh.verts.new((l+dl*x, h+slope*x+y, a+da*x)) for x, y in section]
+        # Leave the common approach open until the ramp has a full lane.
+        if i == 1:
+            section[5:7] = [(4.74, 0), (5.2, 0)]
+        if i < 5:
+            fork.append((a+da*5.2, l+dl*5.2, h+slope*5.2, slope))
+        if i == 0:
+            row = [mesh.verts.new(road_join(BROADWAY, (x+5.2)/12, min(0, y))) for x, y in section]
+        else:
+            row = [mesh.verts.new((l+dl*x, h+slope*x+y, a+da*x)) for x, y in section]
         if last:
             for j in range(len(row)):
                 face = mesh.faces.new((last[j-1], last[j], row[j], row[j-1]))
@@ -165,8 +271,14 @@ def frontage():
             mesh.faces.new(row[::-1])
         last = row
     mesh.faces.new(last)
+    markings = south_bay(mesh, colour, fork)
     bmesh.ops.recalc_face_normals(mesh, faces=mesh.faces[:])
-    finish_bm_mesh('Frontage_Road', mesh, mats['concrete_arch'], root, uv_scale=1)
+    # Disconnected paint quads have no solid interior to orient against.
+    for marking in markings:
+        marking.normal_update()
+        if marking.normal.y < 0:
+            marking.normal_flip()
+    finish_corridor_mesh('Frontage_Road', mesh, mats['concrete_arch'])
 
 
 def snell_screen():
@@ -254,7 +366,7 @@ def campus_edge():
 
 
 def finish_corridor_mesh(name, mesh, material):
-    """Keep the two local palettes without changing the shared hero materials."""
+    """Keep local palettes without changing the shared hero materials."""
     obj = finish_bm_mesh(name, mesh, material, root, uv_scale=1)
     colors = obj.data.color_attributes
     source = colors['Col']

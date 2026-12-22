@@ -247,15 +247,30 @@ function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, centerY, non
  *   3D rails/turnouts, street trees, built-up/land-cover tiles, and panorama inputs).
  */
 export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false, heroBounds = null, roadGraph = undefined, footway, mods }) {
+  let roadKit = kit
   const bostonDeparture = id === 'boston-south'
   if (bostonDeparture) {
-    // The local model owns Frontage Road and the two approaches. Never
-    // remove the neighbouring ramp rows or mutate the source kit.
+    // Preserve the previous Frontage Road exclusions and the source kit.
     const match = new Set(['-6861,1075,-2841,422', '-7283,1293,-6861,1075', '-2841,422,-1967,469'])
     const roads = kit.roads.filter(row =>
       !match.delete([row[3], row[4], ...row.slice(-2)].join(',')))
     if (match.size) throw new Error('Review Frontage Road joins after the district refresh')
-    kit = { ...kit, roads }
+    // Keep prop seeds stable. The Blender spans replace only the pavement
+    // ribbons. Mark their approaches as elevated for the ground-prop pass.
+    const spans = new Set([
+      '-7283,1293,-6828,1151', '-6828,1151,-6125,933', '-6125,933,-4197,740', '-4197,740,-3430,702',
+      '-13198,1767,-4206,843', '-4206,843,-3124,655'
+    ])
+    const owned = new Set(roads.filter(row => spans.delete([row[3], row[4], ...row.slice(-2)].join(','))))
+    const approach = roads.find(row => row[3] === -17436 && row.at(-2) === -13198 && row.at(-1) === 1767)
+    const fork = roads.find(row => row[3] === -8163 && row[4] === 1528 && row.at(-2) === -7283 && row.at(-1) === 1293)
+    if (spans.size || !approach || !fork || roadGraph) throw new Error('Review South Bay joins after the district refresh')
+    kit = { ...kit, roads: roads.map(row => owned.has(row) ? [row[0], row[1] | mods.geomMod.KIT_ROAD_FLAG_BRIDGE, ...row.slice(2)] : row) }
+    roadKit = { ...kit, roads: roads.filter(row => !owned.has(row)).map(row => {
+      if (row === approach) return [...row.slice(0, -2), -14100, 1785]
+      if (row === fork) return [...row.slice(0, -2), -8000, 1484]
+      return row
+    }) }
   }
   const { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod } = mods
   const stationIdx = net.getStationIndexById(id)
@@ -312,7 +327,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     addBeijingFronts(approach.input, placements, placer, geomMod, ringA, streets)
   }
   drain(
-    geomMod.buildRoads(approach?.remainder ?? kit, placer, ex, streets, reachM, {
+    geomMod.buildRoads(approach?.remainder ?? roadKit, placer, ex, streets, reachM, {
       roadGraph: compiledRoadGraph,
       omitCorridorRoads: Boolean(roadSplat)
     })
