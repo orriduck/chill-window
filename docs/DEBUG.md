@@ -1,5 +1,63 @@
 # Debug tools
 
+## Local agent controls (`?debugControls=1`)
+
+Start the Vite dev server on loopback. Open `http://127.0.0.1:5173/?debugControls=1&mute=1`
+and enter the ride. In the browser console, copy this batch:
+
+```js
+window.__chillControls.run([
+  { op: 'view', value: 'window' },
+  { op: 'carriage', value: 'sleeper' },
+  { op: 'seat', value: 1 },
+  { op: 'time', value: 'evening' },
+  { op: 'weather', value: 'rain' },
+  { op: 'display', value: { forest: false, stations: false } },
+  { op: 'read' }
+])
+```
+
+`get()` reads the current engine state. `help()` lists commands, values, and each carriage's seat labels.
+`run(command)` and `run([commands])` return a state snapshot after each command. A batch is validated
+in full before execution. Validation errors list the available values and leave the scene unchanged.
+Execution uses the existing engine actions; a runtime engine failure can leave earlier commands applied.
+
+| Command | `value` |
+| --- | --- |
+| `read` | Omit. Reads view, carriage, seat index/label/available seats, actual display flags, solar/civil clock, timezone, weather, and active overrides. |
+| `view` | `window`, `exterior`, `platform`. Uses existing viewpoint profiles and instant camera transitions. Platform uses the nearby station's platform side. |
+| `carriage` | `lounge`, `sleeper`, `deluxe`, `bistro`. Keeps the current viewpoint, including platform. |
+| `seat` | Zero-based integer from `help().seats[carriage]`. Requires `window` in the preceding command state. |
+| `display` | An object with boolean values for `forest`, `terrain`, `groundCover`, `train`, `stations`, `valleyMist`, `shadows`, `postProcess`. Other fields are rejected. |
+| `time` | Number in `[0, 24)`, `morning` (9), `noon` (12), `evening` (18), `night` (22), or `live`. A fixed hour pins both solar and displayed civil time. `live` restores the real clock while keeping weather overrides. |
+| `weather` | `clear`, `snow`, `rain`, `mist`, or `auto`. `auto` releases the override to the existing regional weather scheduler while keeping the time override. |
+| `reset` | Omit. Returns to lounge seat 0 in window view, restores boot display flags, and clears all climate overrides. |
+
+The interface requires a Vite **dev build**, a loopback hostname (`localhost`, `127.0.0.1`, or `[::1]`),
+and `debugControls=1` at page load. Production builds and ordinary dev pages do not install it.
+There are no UI controls, remote listeners, MCP servers, or script-evaluation commands.
+
+In this session, ride, camera, carriage, cabin, prop-preference, and journal writes use a tab-local
+memory overlay. Existing saves remain readable. Reloading discards the overlay. Removing the query
+without reloading does not re-enable saving. Use a fresh browser context for fully isolated probes.
+`reset` restores the documented defaults; it does not rewind the train or reload the rider's save.
+The legacy `?debugCamera=1` and `__CHILL_WINDOW_ENGINE__` interfaces remain compatible.
+
+### Runtime probe
+
+After `npm ci`, run this command from the repository root on macOS:
+
+```sh
+/usr/bin/lockf -k -t 900 /tmp/chill-window-gpu.lock node scripts/probe-debug-controls.mjs
+```
+
+The probe reuses the station pack cache, starts a loopback dev server on port 4319, and opens a fresh
+muted Chrome context. It compares ordinary entry with debug entry, reads state, switches all three
+views, selects a sleeper seat, sets time/weather, hides scene groups, rejects an invalid batch,
+restores defaults, and checks save isolation through reload. It closes its browser and server.
+JSON evidence and screenshots are written to `.verify/debug-controls/`.
+Pass `--url http://127.0.0.1:5173/` to use an existing dev server or `--out /path` for another output directory.
+
 ## Debug free camera (`?debugCamera=1`)
 
 The player has one view: the window seats. To look at the world from anywhere else, open the app

@@ -128,6 +128,8 @@ import {
   type ViewpointVisibilityFlags
 } from './viewpointProfiles'
 import type { createDebugCamera } from '../debug/debugCamera'
+import { LOCAL_DEBUG_SESSION } from '../debug/localDebugSession'
+import type { createDebugControls, DebugDisplays } from '../debug/debugControls'
 
 export interface VisualDiagnostics {
   backend: 'WebGPU' | 'WebGL 2'
@@ -1302,6 +1304,11 @@ export class Engine {
     this.registerStoreActionsAndSubscriptions()
     this.setupResizeAndShortcuts()
     this.exposeDiagnosticsHandle()
+    if (import.meta.env.DEV && LOCAL_DEBUG_SESSION) {
+      void import('../debug/debugControls').then((m) => {
+        if (!this.disposed) this.exposeLocalDebugControls(m.createDebugControls)
+      })
+    }
     if (new URLSearchParams(window.location.search).get('debugCamera') === '1')
       void import('../debug/debugCamera').then((m) => this.exposeDebugCamera(m.createDebugCamera))
 
@@ -3088,6 +3095,80 @@ export class Engine {
     })
   }
 
+  private exposeLocalDebugControls(create: typeof createDebugControls): void {
+    if (!import.meta.env.DEV) return
+    const handle = window.__CHILL_WINDOW_ENGINE__!
+    const readDisplay = (): DebugDisplays => ({
+      forest: this.worldStreamer.forestLod.group.visible,
+      terrain: this.worldStreamer.concentricTerrain.group.visible,
+      groundCover: this.worldStreamer.groundCover.group.visible,
+      train: this.consist.group.visible,
+      stations: this.stationManager.group.visible,
+      valleyMist: this.valleyMist.group.visible,
+      shadows: this.renderer.shadowMap.enabled && this.atmosphere.sunLight.castShadow,
+      postProcess: !this.debugDisablePostProcess
+    })
+    const defaults = readDisplay()
+    const applyClimate = (patch: ClimateTestOverride | null) => {
+      this.climateClock.setOverride(null)
+      if (patch && Object.keys(patch).length) this.climateClock.setOverride(patch)
+      this.applyTestClimateImmediate()
+      // Climate refreshes the consist; preserve the active profile's visibility contract.
+      this.startViewpointTransition(this.activeViewpointProfileId, true)
+    }
+    window.__chillControls = create({
+      read: () => {
+        const s = useTrainStore.getState()
+        const override = this.climateClock.getOverride()
+        return {
+          ready: s.ready,
+          view: this.activeViewpointProfileId,
+          carriage: s.activeCarriage,
+          seat: { index: s.activeSeatIndex, label: s.activeSeatLabel, available: [...s.seatLabels] },
+          display: readDisplay(),
+          time: {
+            solarHour: this.lastClimate.localSolarTime, civilHour: this.lastClimate.localCivilTime,
+            label: this.lastClimate.localTimeLabel, zone: this.lastClimate.ianaTimeZone,
+            override: override?.localSolarTime ?? null
+          },
+          weather: { current: this.lastClimate.dominantWeather, override: override?.weather ?? null }
+        }
+      },
+      seats: (carriage) => this.consist.getCarriageSeats(carriage).map((seat) => seatLabel(seat, this.consist.reversed)),
+      view: (view) => this.startViewpointTransition(view, true),
+      carriage: (carriage) => {
+        handle.setCarriage(carriage, true)
+        this.startViewpointTransition(this.activeViewpointProfileId, true)
+      },
+      seat: (index) => handle.setSeatIndex(index, true),
+      display: (flags) => { handle.setDebugIsolation(flags); this.renderFrame() },
+      time: (hour) => {
+        const patch = this.climateClock.getOverride() ?? {}
+        delete patch.localSolarTime
+        delete patch.freezeClock
+        if (hour !== null) { patch.localSolarTime = hour; patch.freezeClock = true }
+        applyClimate(patch)
+      },
+      weather: (weather) => {
+        const patch = this.climateClock.getOverride() ?? {}
+        delete patch.weather
+        // Weather-specific wetness/snow overrides must not survive return to regional weather.
+        delete patch.wetness
+        delete patch.snowCover
+        if (weather !== null) patch.weather = weather
+        applyClimate(patch)
+      },
+      reset: () => {
+        this.debugSkipRender = false
+        handle.setDebugIsolation(defaults)
+        handle.setCarriage('lounge', true)
+        handle.setSeatIndex(0, true)
+        applyClimate(null)
+        this.startViewpointTransition('window', true)
+      }
+    })
+  }
+
   private exposeDebugCamera(create: typeof createDebugCamera): void {
     const look = new THREE.Vector3()
     const toMode = (mode: CameraMode) => {
@@ -4245,5 +4326,6 @@ export class Engine {
     if (typeof window !== 'undefined' && window.__CHILL_WINDOW_ENGINE__) {
       delete window.__CHILL_WINDOW_ENGINE__
     }
+    if (import.meta.env.DEV && typeof window !== 'undefined') delete window.__chillControls
   }
 }
