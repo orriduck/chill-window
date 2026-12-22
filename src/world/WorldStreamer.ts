@@ -233,6 +233,7 @@ interface StreamedChunk {
   sStart: number
   sEnd: number
   sMid: number
+  midWorldPos: THREE.Vector3
   group: THREE.Group
   shadowTargets: THREE.Mesh[]
   crossings: AnimatedCrossing[]
@@ -1907,15 +1908,7 @@ export class WorldStreamer {
         // keeps coastal portals visible out to 1.5+ km while capping subsea draw calls cleanly below 160!
         chunk.group.visible = dChunk >= -360 && dChunk <= 480
       }
-      if (chunk.settlementClusters.length > 0) {
-        // Distance-cull approach/outskirt city-block clusters beyond [-220m .. +360m]:
-        // StationManager already renders 12 merged hub city blocks right at the station yard,
-        // and culling far approach blocks keeps hub cold-boot draw calls comfortably <= 200!
-        const showSettlement = dChunk >= -220 && dChunk <= 360
-        for (let si = 0; si < chunk.settlementClusters.length; si++) {
-          chunk.settlementClusters[si].visible = showSettlement
-        }
-      }
+      this.updateSettlementVisibility(chunk, dChunk, atmosphereInfo.camera)
       const inShadowRange = dChunk >= -shadowBackM && dChunk <= shadowAheadM
       for (const sh of chunk.shadowTargets) {
         sh.castShadow = inShadowRange
@@ -2037,12 +2030,7 @@ export class WorldStreamer {
         if (chunk.hasSubseaTunnel && !chunk.isTunnelPortalChunk) {
           chunk.group.visible = dChunk >= -360 && dChunk <= 480
         }
-        if (chunk.settlementClusters.length > 0) {
-          const showSettlement = dChunk >= -220 && dChunk <= 360
-          for (let si = 0; si < chunk.settlementClusters.length; si++) {
-            chunk.settlementClusters[si].visible = showSettlement
-          }
-        }
+        this.updateSettlementVisibility(chunk, dChunk, atmosphereInfo.camera)
         if (chunk.group.children.length > 0) meta.landmarksChanged = true
         this.chunks.set(nextIdx, chunk)
         this.chunksGroup.add(chunk.group)
@@ -2064,6 +2052,20 @@ export class WorldStreamer {
         this.packVisibleCrags(atmosphereInfo.camera)
       }
     }
+  }
+
+  private updateSettlementVisibility(chunk: StreamedChunk, dChunk: number, camera?: THREE.Camera): void {
+    if (!chunk.settlementClusters.length) return
+    const rearRange = 220
+    let visible = dChunk >= -rearRange && dChunk <= 360
+    // A trailing window can still face a block the train reference has already passed.
+    if (dChunk < -rearRange && camera) {
+      const origin = this.spline.originOffset
+      const dx = camera.position.x + origin.x - chunk.midWorldPos.x
+      const dz = camera.position.z + origin.z - chunk.midWorldPos.z
+      visible = dx * dx + dz * dz <= rearRange * rearRange
+    }
+    for (const cluster of chunk.settlementClusters) cluster.visible = visible
   }
 
   public rebuildAround(trainS: number, camera?: THREE.Camera): void {
@@ -2099,12 +2101,7 @@ export class WorldStreamer {
       if (chunk.hasSubseaTunnel && !chunk.isTunnelPortalChunk) {
         chunk.group.visible = dChunk >= -360 && dChunk <= 480
       }
-      if (chunk.settlementClusters.length > 0) {
-        const showSettlement = dChunk >= -220 && dChunk <= 360
-        for (let si = 0; si < chunk.settlementClusters.length; si++) {
-          chunk.settlementClusters[si].visible = showSettlement
-        }
-      }
+      this.updateSettlementVisibility(chunk, dChunk, camera)
       this.chunks.set(idx, chunk)
       this.chunksGroup.add(chunk.group)
     }
@@ -2685,6 +2682,7 @@ export class WorldStreamer {
       sStart,
       sEnd,
       sMid: sStart + CHUNK_LENGTH_M * 0.5,
+      midWorldPos: midSample.worldPos,
       group,
       shadowTargets,
       crossings,
