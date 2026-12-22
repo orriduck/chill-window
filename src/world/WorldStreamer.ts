@@ -110,6 +110,8 @@ import {
 import type { HorizonBandAtmosphereNodes, HorizonBandStat, HorizonBandSystem } from './regions/horizons/HorizonBandSystem'
 import { REGION_REGISTRY } from './regions/RegionRegistry'
 import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../atmosphere/seasonalSnow'
+import { batchBostonCovers } from './boston/BostonCoverBatches'
+import { THROAT_S } from './boston/BostonDeparture'
 import { TERMINUS_CAR_PITCH_M as CARRIAGE_PITCH_M, isConsistReversedAtS, isTerminusReturnS, terminusFoldNear } from './terminus'
 import type { Trackside } from './trackside'
 import { trainWindowSpillNode, uTrainCenter, uTrainForward, uTrainSpill, uTrainSpillShiftM } from './trainWindowSpill'
@@ -473,7 +475,9 @@ export class WorldStreamer {
   private readonly tracksideCtx = {
     sampleLocal: (s: number) => this.spline.sampleLocal(s),
     track2LateralM: evaluateTrack2LateralOffset,
-    skip: (s: number, smp: SplineSample) => isTerminusReturnS(s) || smp.tunnelFactor > 0.2 || smp.viaductFactor > 0.3 || smp.snowShedFactor > 0.2,
+    // The global signal blocks face the opposite way. Don't show an invented
+    // aspect or speed board for the unsignalled local route.
+    skip: (s: number, smp: SplineSample) => this.spline.bostonDeparture || isTerminusReturnS(s) || smp.tunnelFactor > 0.2 || smp.viaductFactor > 0.3 || smp.snowShedFactor > 0.2,
     sampleGroundY: (smp: SplineSample, lat: number) => this.unifiedSurface.evaluateCorridorPoint(smp, lat).height,
     nearLevelCrossing: (s: number) => {
       const crS = getSegmentLevelCrossingS(getLegAtDistance(s).segIndex)
@@ -481,7 +485,7 @@ export class WorldStreamer {
     },
     insideCity: (s: number, wx: number, wz: number) =>
       Boolean(insideStationKitCity(s, wx, wz, this.getStopWorldPos()) || stationKitCorridorCover(wx, wz)),
-    isTerminusReturn: isTerminusReturnS,
+    isTerminusReturn: (s: number) => (this.spline.bostonDeparture && s > THROAT_S) || isTerminusReturnS(s),
     catenarySteelMat: undefined as THREE.Material | undefined
   }
   private tracksideRange: [number, number, number] | null = null
@@ -1814,7 +1818,7 @@ export class WorldStreamer {
     const duskSpill = THREE.MathUtils.clamp((0.72 - extLum) / 0.52, 0, 1)
     const wetSpillBoost = 1.0 + liveWetness * 0.45
     this.uTrainSpill.value = (atmosphereInfo.cabinLampsOn === false ? 0.08 : 1.0) * duskSpill * wetSpillBoost
-    this.uTrainSpillShiftM.value = isConsistReversedAtS(trainS) ? -2 * CARRIAGE_PITCH_M : 0
+    this.uTrainSpillShiftM.value = !this.spline.bostonDeparture && isConsistReversedAtS(trainS) ? -2 * CARRIAGE_PITCH_M : 0
 
     // Update Concentric Outer Terrain Rings (Ring 1 ±1,600m + Ring 2 ±5,200m) FIRST so UnifiedWorldSurface bounds stay exact!
     const t0 = performance.now()
@@ -2049,6 +2053,7 @@ export class WorldStreamer {
         if (chunk.group.children.length > 0) meta.landmarksChanged = true
         this.chunks.set(nextIdx, chunk)
         this.chunksGroup.add(chunk.group)
+        if (this.spline.bostonDeparture) batchBostonCovers(this.chunks, nextIdx)
         void this.asyncCompile?.(chunk.group, true)
       }
       if (meta.pendingBuildChunks.length === 0) {
@@ -2119,6 +2124,7 @@ export class WorldStreamer {
       this.updateSettlementVisibility(chunk, dChunk, camera)
       this.chunks.set(idx, chunk)
       this.chunksGroup.add(chunk.group)
+      if (this.spline.bostonDeparture) batchBostonCovers(this.chunks, idx)
     }
 
     void this.asyncCompile?.(this.chunksGroup, true)
@@ -2215,6 +2221,11 @@ export class WorldStreamer {
   }
 
   private updateTrackRibbons(samples: SplineSample[], anchor: number): void {
+    if (this.spline.bostonDeparture) {
+      // The 13 terminal roads, including the running rails, are already in the surveyed GLB.
+      const throat = this.spline.sampleLocal(THROAT_S)
+      samples = samples.map(sample => sample.s > THROAT_S ? throat : sample)
+    }
     // Return rows retrace the inbound road in reverse. Order them by physical chainage
     // so their faces point up. Never stretch a triangle from the buffers to the throat.
     const fold = terminusFoldNear(anchor, ADAPTIVE_RAIL_AHEAD_M)
@@ -2257,6 +2268,7 @@ export class WorldStreamer {
         let kept = 0
         for (let i = 0; i < nPairs; i++) {
           const s = (firstIndex + i) * SLEEPER_PITCH_M
+          if (this.spline.bostonDeparture && s > THROAT_S) continue
           if (fold && s > fold.foldS && s < fold.throatS) continue
           const smp = this.spline.sampleLocal(s === fold?.foldS ? s - 0.001 : s)
           const t2Lat = evaluateTrack2LateralOffset(s)
@@ -2283,6 +2295,7 @@ export class WorldStreamer {
       const b9 = slCache.basis9
       for (let i = 0; i < slCache.count; i++) {
         const isConcrete = slCache.concrete[i] === 1
+        if (this.spline.bostonDeparture && i % 2) continue
         if (isConcrete ? concreteCount >= MAX_SLEEPERS : sleeperCount >= MAX_SLEEPERS) continue
         const arr = isConcrete ? concreteArr : sleeperArr
         const o = (isConcrete ? concreteCount++ : sleeperCount++) * 16
@@ -2358,7 +2371,7 @@ export class WorldStreamer {
       ) {
         for (let step = 1; step < 12 && fenceCount < MAX_SNOW_FENCES; step += 2) {
           const s = sStart + (step / 12) * CHUNK_LENGTH_M
-          if (isTerminusReturnS(s)) continue
+          if ((this.spline.bostonDeparture && s > THROAT_S) || isTerminusReturnS(s)) continue
           const smp = this.spline.sampleLocal(s)
           const lat = -8.4
           const py = this.unifiedSurface.evaluateCorridorPoint(smp, lat).height
@@ -2391,7 +2404,7 @@ export class WorldStreamer {
           const lateral = side * (minLat + Math.pow(r3, 1.32) * 125.0)
 
           if (r4 >= sampleRegionScalar(sampleRegionWeights(s, lateral), 'rockDensityScale')) continue
-          if (isTerminusReturnS(s)) continue
+          if ((this.spline.bostonDeparture && s > THROAT_S) || isTerminusReturnS(s)) continue
           const smp = this.spline.sampleLocal(s)
           const platLat = lateral * -getStationPlatformSideAtS(s)
           if (smp.stationFactor > 0.10 && (Math.abs(lateral) < 42 || (platLat > -24 && platLat < 78))) continue
@@ -2437,7 +2450,7 @@ export class WorldStreamer {
     const nearEndS = centerS + CATENARY_NEAR_BAND_M
     for (let ms = nearStartS; ms <= nearEndS; ms += 30) {
       if (mastCount >= MAX_MASTS) break
-      if (Math.abs(ms - centerS) > CATENARY_NEAR_BAND_M || isTerminusReturnS(ms)) continue
+      if (Math.abs(ms - centerS) > CATENARY_NEAR_BAND_M || (this.spline.bostonDeparture && ms > THROAT_S) || isTerminusReturnS(ms)) continue
       const smp = this.spline.sampleLocal(ms)
       if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08) continue
       if (smp.viaductFactor > 0.35 && (smp.bridgeVariant === 'steel-truss' || smp.bridgeVariant === 'cable-stayed')) continue
@@ -2572,7 +2585,7 @@ export class WorldStreamer {
       group.add(
         isSubseaTunnel
           ? buildSubseaTunnelSegment(samples, this.structureMats)
-          : buildMountainTunnelSegment(samples, this.structureMats, this.assets)
+          : buildMountainTunnelSegment(samples, this.structureMats, this.assets, this.spline.bostonDeparture)
       )
     }
     const hasSnowShed = samples.some((sp) => sp.snowShedFactor > 0.35)
@@ -2585,7 +2598,7 @@ export class WorldStreamer {
     // 6. Sculpted Blender Animated Railway Level Crossing if this chunk contains one!
     const midLegLookup = getLegAtDistance(midSample.s)
     const crossingS = getSegmentLevelCrossingS(midLegLookup.segIndex)
-    if (crossingS !== null && crossingS >= sStart && crossingS < sEnd) {
+    if (!this.spline.bostonDeparture && crossingS !== null && crossingS >= sStart && crossingS < sEnd) {
       const crSmp = this.spline.sampleLocal(crossingS)
       const built = buildLevelCrossing(crSmp, this.structureMats, this.assets)
       group.add(built.group)
@@ -2601,7 +2614,7 @@ export class WorldStreamer {
     const landW = sampleLandformWeights(midSample.s, -45)
     const settlementClusters: THREE.Group[] = []
 
-    if (!isBridge && !hasTunnel && midSample.stationFactor < 0.25 && !insideStationKitCity(midSample.s, midSample.worldPos.x, midSample.worldPos.z, this.getStopWorldPos()) && !stationKitCorridorCover(midSample.worldPos.x, midSample.worldPos.z)) {
+    if (!this.spline.bostonDeparture && !isBridge && !hasTunnel && midSample.stationFactor < 0.25 && !insideStationKitCity(midSample.s, midSample.worldPos.x, midSample.worldPos.z, this.getStopWorldPos()) && !stationKitCorridorCover(midSample.worldPos.x, midSample.worldPos.z)) {
       const tier = settlement.stationTier
       if (settlement.zone === 'approach') {
         const cadence = tier === 'hub' ? 3 : tier === 'regional' ? 5 : 6
@@ -3109,11 +3122,12 @@ export class WorldStreamer {
     const rows = samples.length
     const cols = railProfile.length
     // The index layout is static except while passing a reversal.
-    if (this.lastRailSplit !== split) {
+    const layoutKey = this.spline.bostonDeparture ? -2 : split
+    if (this.lastRailSplit !== layoutKey) {
       const index = geom.getIndex()!
       const indices = index.array
       let iPtr = 0
-      for (let railIdx = 0; railIdx < 4; railIdx++) {
+      for (let railIdx = 0; railIdx < (this.spline.bostonDeparture ? 2 : 4); railIdx++) {
         const baseVert = railIdx * rows * cols
         for (let r = 0; r < rows - 1; r++) {
           if (r === split) continue
@@ -3133,7 +3147,7 @@ export class WorldStreamer {
       }
       geom.setDrawRange(0, iPtr)
       index.needsUpdate = true
-      this.lastRailSplit = split
+      this.lastRailSplit = layoutKey
     }
     const posAttr = geom.getAttribute('position') as THREE.BufferAttribute
     const normAttr = geom.getAttribute('normal') as THREE.BufferAttribute

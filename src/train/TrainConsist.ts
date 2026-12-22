@@ -164,10 +164,13 @@ export class TrainConsist {
 
   /** True after an odd number of terminus reversals: Car 16 leads and every car faces against the direction of travel. */
   public reversed = false
+  // A South Station start has car 16 leading on *decreasing* chainage.
+  // Keep every car on its original physical platform slot, including at rest.
+  private decreasingS = false
 
   /** Route distance of car `index` when the lead car is at `trainS`; reversed, the order flips (Car 16 at `trainS`). */
   public carArcS(trainS: number, index: number, reversed = this.reversed): number {
-    return reversed ? trainS - (CAR_COUNT - 1) * CARRIAGE_PITCH_M - this.carArcOffsets[index] : trainS + this.carArcOffsets[index]
+    return reversed && !this.decreasingS ? trainS - (CAR_COUNT - 1) * CARRIAGE_PITCH_M - this.carArcOffsets[index] : trainS + this.carArcOffsets[index]
   }
 
   // GPU-Instanced Exterior Pools for all non-active passenger coaches (Cars 1..14):
@@ -468,8 +471,9 @@ export class TrainConsist {
     this.swayPhase = (this.swayPhase + dt * (1.45 + speedRatio * 1.15)) % (Math.PI * 2)
 
     // 1. Independently articulate ALL 16 cars bogie-by-bogie along the continuous 3D railway spline
-    this.reversed = isConsistReversedAtS(trainS)
-    const bogieSign = this.reversed ? -1 : 1
+    this.decreasingS = spline.bostonDeparture
+    this.reversed = this.decreasingS || isConsistReversedAtS(trainS)
+    const bogieSign = this.reversed && !this.decreasingS ? -1 : 1
     for (let i = 0; i < CAR_COUNT; i++) {
       const carS = this.carArcS(trainS, i)
       const sFront = spline.sampleLocal(carS + BOGIE_OFFSET_Z * bogieSign)
@@ -507,7 +511,7 @@ export class TrainConsist {
       if (hero) {
         hero.root.position.copy(pos)
         hero.root.quaternion.copy(quat)
-        const wheelSign = (hero.role === 'rear-loco' ? -1 : 1) * bogieSign
+        const wheelSign = (hero.role === 'rear-loco' ? -1 : 1) * (this.reversed ? -1 : 1)
         for (let w = 0; w < hero.wheelPivots.length; w++) {
           hero.wheelPivots[w].rotation.x = this.wheelAngle * wheelSign
         }

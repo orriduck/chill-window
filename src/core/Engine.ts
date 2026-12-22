@@ -62,6 +62,7 @@ import type { ConcentricTerrainStats } from '../world/ConcentricTerrainSystem'
 import type { TrainConsist, ConsistMetrics } from '../train/TrainConsist'
 import type { PassingTrainSystem, PassingTrainStateSnapshot } from '../train/PassingTrainSystem'
 import type { SbbPidRouteState } from '../train/SbbPidDisplay'
+import { SOUTH_S, SOUTH, bostonGeo, bostonStops, bostonEta } from '../world/boston/BostonDeparture'
 import { INITIAL_BOOT_DWELL_SEC, StationMotion, type StationMotionSnapshot } from '../stations/StationMotion'
 import type { StationManager } from '../stations/StationBuilder'
 import type { CameraRig, CameraRigDiagnostics } from '../camera/CameraRig'
@@ -717,6 +718,32 @@ export class Engine {
     this.cameraRig?.resize(w, h)
   }
 
+  private initializeJourney(savedJourney: ReturnType<typeof loadPersistedJourneyProgress>, bootS: number): void {
+    const store = useTrainStore.getState()
+    this.spline = new WorldSpline(bootS)
+    this.stationMotion = new StationMotion(bootS, store.targetCruiseKmh)
+    if (!savedJourney || savedJourney.boston) {
+      this.stationMotion.startBoston(savedJourney?.boston)
+      this.spline.bostonDeparture = true
+      store.setVisitedStationIds(savedJourney?.visitedStationIds ?? ['boston-south'])
+      useTrainStore.setState({ hasSavedRide: !!savedJourney })
+    } else if (savedJourney.routeDistanceM > 25) {
+      this.stationMotion.resumeAtDistance(bootS, INITIAL_BOOT_DWELL_SEC)
+      useTrainStore.setState({ hasSavedRide: true })
+      store.setVisitedStationIds(savedJourney.visitedStationIds)
+    } else {
+      // Preserve the original zero-distance Zürich save convention.
+      this.stationMotion.startAtStationDwell(1, INITIAL_BOOT_DWELL_SEC)
+      if (savedJourney?.visitedStationIds?.length) {
+        store.setVisitedStationIds(savedJourney.visitedStationIds)
+      }
+    }
+    // Use the resolved stop after restoring the ride, before the first telemetry frame.
+    useTrainStore.setState({ bootStationName: this.stationMotion.getNextStation().name })
+    this.initialStartS = this.stationMotion.bostonDeparture ? SOUTH_S : this.stationMotion.s
+    this.spline.recenterOriginImmediate(this.stationMotion.s)
+  }
+
   public async init(): Promise<void> {
     if (this.disposed) return
     const store = useTrainStore.getState()
@@ -736,7 +763,17 @@ export class Engine {
     const contactAoModulePromise = import('../atmosphere/ContactAO')
     const cabinInteractionModulePromise = import('../train/CabinInteraction')
     const savedJourney = loadPersistedJourneyProgress()
-    const bootS = savedJourney ? savedJourney.routeDistanceM % GLOBAL_LOOP_LENGTH_M : 0
+    const bootS = savedJourney ? savedJourney.routeDistanceM % GLOBAL_LOOP_LENGTH_M : SOUTH_S
+    if (!savedJourney || savedJourney.boston) {
+      const south = getStationSpecByIndex(SOUTH)
+      useTrainStore.setState({
+        bootStationName: bostonStops[(savedJourney?.boston?.next ?? SOUTH) - SOUTH]?.name ?? south.name,
+        currentCountry: south.country, currentRegionId: south.region, currentLegIndex: south.index,
+        latitudeDeg: south.latDeg, longitudeDeg: south.lonDeg, ianaTimeZone: south.ianaTimeZone,
+        currentStationName: south.name, nextStationName: south.name, distanceM: bootS,
+        bostonDeparture: true
+      })
+    }
     store.setLoadingProgress(6, 'Initializing WebGPU renderer…', 'GRAPHICS ENGINE')
 
     let hasWebGPUAdapter = false
@@ -843,23 +880,7 @@ export class Engine {
     if (this.disposed) return
     this.atmosphere = new AtmosphereCtor(this.scene, this.renderFoundation.uniforms)
 
-    this.spline = new WorldSpline(bootS)
-    this.stationMotion = new StationMotion(bootS, store.targetCruiseKmh)
-    if (savedJourney && savedJourney.routeDistanceM > 25) {
-      this.stationMotion.resumeAtDistance(bootS, INITIAL_BOOT_DWELL_SEC)
-      useTrainStore.setState({ hasSavedRide: true })
-      store.setVisitedStationIds(savedJourney.visitedStationIds)
-    } else {
-      // Fresh cold boot with empty localStorage starts peacefully docked at 01 Zürich HB (s = 0, dwelling 16s)!
-      this.stationMotion.startAtStationDwell(1, INITIAL_BOOT_DWELL_SEC)
-      if (savedJourney?.visitedStationIds?.length) {
-        store.setVisitedStationIds(savedJourney.visitedStationIds)
-      }
-    }
-    // Use the resolved stop after restoring the ride, before the first telemetry frame.
-    useTrainStore.setState({ bootStationName: this.stationMotion.getNextStation().name })
-    this.initialStartS = this.stationMotion.s
-    this.spline.recenterOriginImmediate(this.stationMotion.s)
+    this.initializeJourney(savedJourney, bootS)
 
     this.contactAo = new ContactAOSystemCtor()
     this.scene.add(this.contactAo.group)
@@ -1053,6 +1074,7 @@ export class Engine {
       doorsCommandOpen: snap.doorsOpen,
       pidRoute: {
         currentStationIndex: snap.currentStation?.index ?? null,
+        bostonDeparture: this.stationMotion.bostonDeparture,
         nextStationIndex: snap.nextStation.index,
         nextStationDistanceM: snap.distanceToNextStationM,
         speedMs: snap.speedMs,
@@ -1241,6 +1263,7 @@ export class Engine {
       doorsCommandOpen: snap.doorsOpen,
       pidRoute: {
         currentStationIndex: snap.currentStation?.index ?? null,
+        bostonDeparture: this.stationMotion.bostonDeparture,
         nextStationIndex: snap.nextStation.index,
         nextStationDistanceM: snap.distanceToNextStationM,
         speedMs: snap.speedMs,
@@ -1563,7 +1586,9 @@ export class Engine {
   private syncAfterJump(immediateCamera = true, easeWeather = false): void {
     const snap = this.stationMotion.getSnapshot()
     const store = useTrainStore.getState()
-    if (Math.abs(snap.s - this.spline.getAnchorS()) > 40_000) {
+    if (this.spline.bostonDeparture !== this.stationMotion.bostonDeparture ||
+        Math.abs(snap.s - this.spline.getAnchorS()) > 40_000) {
+      this.spline.bostonDeparture = this.stationMotion.bostonDeparture
       this.spline.rebaseToS(snap.s)
     }
     this.lastRealTrackVersion = realTrackVersion()
@@ -1663,6 +1688,7 @@ export class Engine {
       doorsCommandOpen: snap.doorsOpen,
       pidRoute: {
         currentStationIndex: snap.currentStation?.index ?? null,
+        bostonDeparture: this.stationMotion.bostonDeparture,
         nextStationIndex: snap.nextStation.index,
         nextStationDistanceM: snap.distanceToNextStationM,
         speedMs: snap.speedMs,
@@ -1711,6 +1737,7 @@ export class Engine {
       doorsCommandOpen: snap.doorsOpen,
       pidRoute: {
         currentStationIndex: snap.currentStation?.index ?? null,
+        bostonDeparture: this.stationMotion.bostonDeparture,
         nextStationIndex: snap.nextStation.index,
         nextStationDistanceM: snap.distanceToNextStationM,
         speedMs: snap.speedMs,
@@ -2169,7 +2196,8 @@ export class Engine {
               if (this.jumpSettle !== jump || this.disposed) return
               this.stationMotion = new StationMotion(targetS, store.targetCruiseKmh)
               const st = this.stationMotion.startFromStation(stationZeroIndex)
-              this.initialStartS += this.stationMotion.s - jump.origin.s
+              if (jump.origin.bostonDeparture) this.initialStartS = this.stationMotion.s - (SOUTH_S - jump.origin.s)
+              else this.initialStartS += this.stationMotion.s - jump.origin.s
               this.syncAfterJump(true, true)
               jump.name = st.name
               jump.jumped = true
@@ -2333,6 +2361,7 @@ export class Engine {
       GLOBAL_LOOP_LENGTH_M
     savePersistedJourneyProgress({
       routeDistanceM: wrappedS,
+      boston: this.stationMotion.bostonProgress(),
       visitedStationIds: store.visitedStationIds,
       backgroundTrack: store.radioChannel
     })
@@ -2429,7 +2458,10 @@ export class Engine {
               legRunSeconds(etaLeg.leg.lengthM, etaLeg.localS, etaLeg.leg.lengthM - brakeFromM, store.targetCruiseKmh * 0.93) +
                 (2 * brakeFromM) / (STATION_ZONE_KMH / 3.6)
             )
-    const totalJourneyKm = Math.max(0, Math.round(((snap.s - this.initialStartS) / 1000) * 10) / 10)
+    const local = this.stationMotion.bostonDeparture
+    const geo = local ? bostonGeo(smp.worldPos) : loc
+    const totalJourneyKm = Math.max(0, Math.round((local ? SOUTH_S - snap.s : snap.s - this.initialStartS) / 100) / 10)
+    if (store.bostonDeparture !== local) useTrainStore.setState({ bostonDeparture: local })
 
     store.updateTelemetry({
       timeOfDay: this.lastClimate.localCivilTime,
@@ -2452,15 +2484,15 @@ export class Engine {
       currentRegionSubtitle: loc.corridorStation.corridorSubtitle,
       currentCountry: loc.corridorStation.country,
       currentRegionId: loc.corridorStation.region,
-      currentLegIndex: loc.currentLeg,
+      currentLegIndex: local ? SOUTH - 1 : loc.currentLeg,
       currentStationStyle: loc.nearestStation.stationStyle,
-      latitudeDeg: loc.lat,
-      longitudeDeg: loc.lon,
+      latitudeDeg: geo.lat,
+      longitudeDeg: geo.lon,
       activeLandformLabel: formatActiveLandformLabel(landform),
       settlementZone: settlement.zone,
       nextStationName: snap.nextStation.name,
       nextStationDistanceM: Math.round(snap.distanceToNextStationM),
-      nextStationEtaSec: etaSec,
+      nextStationEtaSec: local ? bostonEta(snap.s, snap.nextStation.stopS, snap.speedMs, store.targetCruiseKmh) : etaSec,
       currentStationName: snap.currentStation?.name ?? null,
       inTunnel: smp.tunnelFactor > 0.45,
       cameraPannedAway: this.cameraRig.isWindowPannedAway()
@@ -2615,11 +2647,10 @@ export class Engine {
       store.illuminatePlace(5500)
     }
     if (events.arrivedAtStation) {
-      const arrivedSpec = getStationSpecByIndex(events.arrivedAtStation.index)
-      store.recordVisitedStation(arrivedSpec.id)
+      if (!this.stationMotion.bostonDeparture) store.recordVisitedStation(events.arrivedAtStation.stationId)
       this.soundscape.playStationChime('arrival')
       this.soundscape.playAirBrakeRelease(0.12)
-      store.showToast(`Arrived at ${events.arrivedAtStation.name}`)
+      store.showToast(this.stationMotion.atBostonEnd() ? 'End of route · Choose a station in the Atlas' : `Arrived at ${events.arrivedAtStation.name}`)
       store.illuminatePlace(6000)
     }
     if (events.departureChimeFor) {
@@ -2694,6 +2725,7 @@ export class Engine {
     // 4. Update 16-car articulated consist, bogies, cutaway, sliding doors, props & dynamic interior-to-exterior lighting
     const activeProfile = this.getActiveViewpointProfile()
     const renderedCameraMode = resolveCameraModeForProfile(activeProfile.id)
+    this.pidRouteScratch.bostonDeparture = this.stationMotion.bostonDeparture
     this.pidRouteScratch.currentStationIndex = snap.currentStation?.index ?? null
     this.pidRouteScratch.nextStationIndex = snap.nextStation.index
     this.pidRouteScratch.nextStationDistanceM = snap.distanceToNextStationM
@@ -3072,6 +3104,7 @@ export class Engine {
         doorsCommandOpen: snap.doorsOpen,
         pidRoute: {
           currentStationIndex: snap.currentStation?.index ?? null,
+          bostonDeparture: this.stationMotion.bostonDeparture,
           nextStationIndex: snap.nextStation.index,
           nextStationDistanceM: snap.distanceToNextStationM,
           speedMs: snap.speedMs,

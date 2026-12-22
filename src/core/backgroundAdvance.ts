@@ -1,5 +1,4 @@
 import { APPROACH_TRIGGER_M, type StationMotion } from '../stations/StationMotion'
-import { getStationSpecByIndex } from '../world/GlobalRailNetwork'
 
 const MAX_BACKGROUND_GAP_SEC = 24 * 3600
 const MAX_STEP_ITERATIONS = 12_000
@@ -79,13 +78,12 @@ export function advanceMotionInBackground(
     remaining -= stepDt
     if (ev.arrivedAtStation) {
       stationsPassed++
-      const spec = getStationSpecByIndex(ev.arrivedAtStation.index)
-      onVisitedStation?.(spec.id)
+      if (!motion.bostonDeparture) onVisitedStation?.(ev.arrivedAtStation.stationId)
     }
   }
 
   return {
-    movedM: Math.max(0, motion.s - startS),
+    movedM: Math.abs(motion.s - startS),
     stationsPassed
   }
 }

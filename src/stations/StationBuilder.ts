@@ -3187,7 +3187,8 @@ export class StationManager {
       const isThroughReverse = reversalFold?.mode === 'through-reverse'
       const foldMaxZ = isThroughReverse ? reversalFold.foldS - desc.stopS : Infinity
       const preFoldSample = isThroughReverse ? this.spline.sampleLocal(reversalFold.foldS - 0.5) : null
-      buildStationYardTracksAndGantries(
+      const surveyedYard = this.spline.bostonDeparture && desc.stationId === 'boston-south'
+      if (!surveyedYard) buildStationYardTracksAndGantries(
         staticRoot,
         yardLayout,
         yardMats,
@@ -3214,7 +3215,7 @@ export class StationManager {
       if (!isHero) {
         buildGrandTrainShed(staticRoot, desc, yardLayout, yardMats)
       }
-      if (yardLayout.parkedTrainTrackLocalX !== null && this.assets) {
+      if (!surveyedYard && yardLayout.parkedTrainTrackLocalX !== null && this.assets) {
         const parkedSpec = resolveRegionalParkedTrainSpec(desc.country, desc.continentBand)
         const liveryMats = this.getParkedLiveryMaterials(parkedSpec)
         const parked = buildParkedNeighborTrain(

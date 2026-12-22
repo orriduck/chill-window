@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { bostonBank, bostonPosition, bostonTunnel } from './boston/BostonDeparture'
 import { applyRegionPlainCorridor } from './regions/RegionPlain'
 import { regionBridgeVariantForLeg } from './regions/RegionBridges'
 import {
@@ -403,6 +404,7 @@ function advance(s: number, h: number, x: number, z: number, theta: number): { x
 const AUTO_REBASE_JUMP_M = 120_000
 
 export class WorldSpline {
+  public bostonDeparture = false
   private readonly positiveKnots = new KnotArray(2048)
   private readonly negativeKnots = new KnotArray(1024)
   private anchorS = 0
@@ -442,6 +444,7 @@ export class WorldSpline {
   }
 
   public ensureCoverage(minS: number, maxS: number): void {
+    if (this.bostonDeparture) return
     const pos = this.positiveKnots
     const neg = this.negativeKnots
     const curPosMax = pos.s[pos.length - 1]
@@ -519,6 +522,7 @@ export class WorldSpline {
    * eliminates any piecewise-linear tangent jitter and guarantees silky C2 track motion even at s > 40,000 km!
    */
   public sampleWorldPosition(s: number, out = new THREE.Vector3()): THREE.Vector3 {
+    if (this.bostonDeparture) return bostonPosition(s, out)
     this.ensureCoverage(s - STEP_M * 2, s + STEP_M * 2)
     const relS = s - this.anchorS
     if (relS >= 0) {
@@ -591,10 +595,10 @@ export class WorldSpline {
     const flatRight = flatLeft.clone().negate()
     const flatUp = new THREE.Vector3().crossVectors(tangent, flatLeft).normalize()
 
-    const curvature = evaluateCurvature(s)
+    const curvature = this.bostonDeparture ? 0 : evaluateCurvature(s)
     const maxBank = THREE.MathUtils.degToRad(4.2)
     // Smooth cant/banking strictly proportional to C2 curvature (R >= 480m -> maxBank <= 4.2 deg)
-    const bankRad = THREE.MathUtils.clamp(-curvature * 32.0, -maxBank, maxBank)
+    const bankRad = this.bostonDeparture ? bostonBank(s) : THREE.MathUtils.clamp(-curvature * 32.0, -maxBank, maxBank)
 
     const cosB = Math.cos(bankRad)
     const sinB = Math.sin(bankRad)
@@ -604,10 +608,10 @@ export class WorldSpline {
 
     const heading = Math.atan2(tangent.x, tangent.z)
     const biome = sampleBiomeAt(s)
-    const viaductFactor = computeViaductFactor(s)
+    const viaductFactor = this.bostonDeparture ? 0 : computeViaductFactor(s)
     const bridgeVariant = computeBridgeVariant(s)
     const isMegaBridge = computeIsMegaBridge(s)
-    const tunnelFactor = computeTunnelFactor(s)
+    const tunnelFactor = this.bostonDeparture ? bostonTunnel(s) : computeTunnelFactor(s)
     const tunnelStyle = tunnelFactor > 0.001 ? computeTunnelStyle(s) : null
     const snowShedFactor = computeSnowShedFactor(s)
     const stationFactor = computeStationFactor(s)
