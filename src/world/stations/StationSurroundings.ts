@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { buildBostonHarbour, type BostonHarbour } from './BostonHarbour'
 import { pennWestGallery } from './PennWestGallery'
 import { computeStationYardLayout } from '../../stations/StationYardArchitect'
+import { turnoutXAt } from '../../stations/yardTrackGraph'
 import { throughContinuationEndZ, yardTrackGraphFor } from '../../stations/yardTrackGeometry'
 import { DOUBLE_TRACK_SPACING_M, GLOBAL_STATIONS, getStationIndexById, getStationPlatformSideAtS } from '../GlobalRailNetwork'
 import { CACHE_GRID_SNAP_S, CACHE_HALF_SPAN_S, RING0_MAX_LATERAL_M, RING1_GRID_STEP_M, RING1_HALF_EXTENT_M, RING2_GRID_STEP_M } from '../UnifiedWorldSurface'
@@ -200,7 +201,7 @@ export interface StationLayoutExport {
 }
 
 /** Track-local exclusion for one station: the main line plus the StationBuilder yard, platforms and house. */
-export function stationExclusion(stationId: string, stopS: number): KitExclusion {
+export function stationExclusion(stationId: string, stopS: number): KitExclusion & { outerYardAt?(ga: number): number } {
   const st = GLOBAL_STATIONS[getStationIndexById(stationId) - 1]
   const yard = computeStationYardLayout(st.stationTier, getStationPlatformSideAtS(stopS) as 1 | -1)
   const house = kitDrawsStationHouse(stationId) ? [yard.yardMinX, yard.yardMaxX] : [yard.houseLocalX - 12, yard.houseLocalX + 12]
@@ -216,6 +217,19 @@ export function stationExclusion(stationId: string, stopS: number): KitExclusion
     trackMinLeft: TRACK_MIN_LEFT,
     trackMaxLeft: TRACK_MAX_LEFT,
     trackEndAlong: end,
+    // The Middleborough approach meets the curved ladder between straight
+    // sidings. Attaching to the inner straight would cross the ladder twice.
+    ...(stationId === 'boston-south' ? {
+      outerYardAt: (z: number) => {
+        let x = -DOUBLE_TRACK_SPACING_M
+        for (const sd of yardGraph.sidings) if (z >= sd.z0 && z <= sd.z1) x = Math.min(x, sd.x)
+        for (const t of yardGraph.turnouts) {
+          if (z >= Math.min(t.zParent, t.zChild) && z <= Math.max(t.zParent, t.zChild))
+            x = Math.min(x, turnoutXAt(t, yardGraph, z, () => -DOUBLE_TRACK_SPACING_M))
+        }
+        return x
+      }
+    } : {}),
     boxes: [{ along0: yardAlong[0], along1: yardAlong[1], left0, left1 }],
     rails: [
       ...MAIN_TRACK_LEFTS.map((left) => ({ along0: all[0], along1: all[1], left })),

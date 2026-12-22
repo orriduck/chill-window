@@ -1,6 +1,7 @@
 // Keep the city frame identical for the baked streets, buildings and terrain.
 // Called only on freshly parsed offline data. Never modify the source cards.
 import { makeFrame } from './geo.mjs'
+import { southStation } from './southStation.mjs'
 import { Raster } from './raster.mjs'
 
 const colours = {
@@ -36,6 +37,7 @@ export function alignDistrict(card, mass) {
       (y - l) * Math.cos(theta) - (x - a) * Math.sin(theta)
     ]
     if (!mass) return // terrain only
+    if (id === 'boston-south') southStation(card, shift)
     for (const p of [...card.buildings, ...card.green, ...card.water])
       p.local = Array.isArray(p.local[0]?.[0]) ? p.local.map((ring) => ring.map(shift)) : p.local.map(shift)
     for (const r of card.roads) r.local = r.local.map(shift)
@@ -120,7 +122,7 @@ export function buildDistrict(card, mass, buildKit) {
   } else if (suzhou) {
     // Only the opposite island fits outside the unchanged four-track game yard.
     card.rails = card.rails.filter(r => ['way/387798331', 'way/508376810'].includes(r.id))
-  } else card.rails = []
+  } else if (id !== 'boston-south') card.rails = []
   card.buildings = card.buildings.filter(
     (p) => !['train_station', 'roof', 'no', 'construction'].includes(p.b) && p.local?.[0]?.length >= 4
   )

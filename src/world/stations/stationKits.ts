@@ -104,7 +104,7 @@ export function hasStationKit(id: string): boolean {
 }
 
 /** Stations shipping a sculpted Pack v2 `hero-station.glb` (authoritative source is `StationPackLoader.entry(id)?.files.hero`). */
-export const HERO_STATION_IDS: readonly string[] = ['zurich-hb']
+export const HERO_STATION_IDS: readonly string[] = ['zurich-hb', 'boston-south']
 
 export function kitDrawsStationHouse(id: string): boolean {
   return hasStationKit(id) && !STATION_DISTRICT_IDS.includes(id)
@@ -113,7 +113,7 @@ export function kitDrawsStationHouse(id: string): boolean {
 // Keep the yard exclusion even when the former roadside house and avenue
 // are replaced with a hall over the tracks or an underground concourse.
 export function usesStreetStation(id: string): boolean {
-  return !kitDrawsStationHouse(id) && id !== 'new-york-penn' && id !== 'shanghai-hongqiao' && id !== 'suzhou-north'
+  return !kitDrawsStationHouse(id) && id !== 'boston-south' && id !== 'new-york-penn' && id !== 'shanghai-hongqiao' && id !== 'suzhou-north'
 }
 
 /** True when a station streams a Blender-sculpted `hero-station.glb` via Pack v2 (replaces procedural house/shed/platforms/canopies). */

@@ -1,0 +1,323 @@
+"""Boston South, in the MassGIS stop frame. Build with build-station-hero.mjs --only boston-south."""
+import json
+import math
+from pathlib import Path
+import sys
+
+import bmesh
+
+BLENDER = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BLENDER))
+from station_common import (add_beam_between, add_platform_deck, add_prism_xz, add_quad_box, add_sbb_hanging_sign,
+                            add_slatted_bench, export_glb, finish_bm_mesh, get_station_materials,
+                            make_group, make_socket, paint_bmesh_color, reset_scene)
+
+arch = json.loads((BLENDER.parents[2] / 'docs/landscape/stations/arch/boston-south.arch.json').read_text())
+ways = arch['ways']
+reset_scene()
+root = make_group('BostonSouth')
+mats = get_station_materials()
+concrete, granite, asphalt, iron, steel, pane, coping, roof, light = [bmesh.new() for _ in range(9)]
+benches, signs, dial = bmesh.new(), bmesh.new(), bmesh.new()
+
+
+def prism(mesh, ring, lo, hi):
+    add_prism_xz(mesh, [(l, a) for a, l in ring], lo, hi)
+
+
+def beam(mesh, p, q, y, width, height):
+    add_beam_between(mesh, (p[1], y, p[0]), (q[1], y, q[0]), width, height, True)
+
+
+def edges(ring):
+    return zip(ring, ring[1:] + ring[:1])
+
+
+def strip(mesh, path, width, depth, offset=0):
+    """Shared sections keep both the road and its soffit closed through the bends."""
+    last = None
+    for i, (a, l, y) in enumerate(path):
+        p, q = path[max(i-1, 0)], path[min(i+1, len(path)-1)]
+        length = math.dist(p[:2], q[:2])
+        da, dl = (p[1]-q[1])/length, (q[0]-p[0])/length
+        row = [mesh.verts.new((l+dl*d, h, a+da*d))
+               for d, h in [(offset-width/2, y), (offset+width/2, y),
+                            (offset+width/2, y-depth), (offset-width/2, y-depth)]]
+        if last:
+            for j in range(4):
+                mesh.faces.new((last[j-1], last[j], row[j], row[j-1]))
+        else:
+            mesh.faces.new(row[::-1])
+        last = row
+    mesh.faces.new(last)
+
+
+def street():
+    # Only the walks with explicit width=2. The edge is a paving border, not a surveyed curb line.
+    for key in ('740022043', '857610835', '857610836'):
+        path = [(a, l, -.11) for a, l in ways[key]]
+        strip(concrete, path, 2, .55)
+        if key == '740022043':
+            strip(granite, [(a, l, h+.045) for a, l, h in path], .14, .19, -.94)
+    # Dewey Square path to the documented entrance. No assumed width for the paving-stone way.
+    for key in ('830619454', '830619455'):
+        for p, q in zip(ways[key], ways[key][1:]):
+            beam(granite, p, q, -.31, .16, .35)
+
+    for ring in arch['headhouse']:
+        prism(granite, ring, -1.6, 29.2)
+        prism(roof, ring, 29.2, 29.45)
+        for p, q in edges(ring):
+            # Don't decorate the section cuts across the incompatible through alignment.
+            if p[1] == q[1] and p[1] in (10, -36):
+                continue
+            length = math.dist(p, q)
+            for h, w in [(1, .48), (6.1, .74), (23.8, .6), (28.6, 1.15)]:
+                beam(granite, p, q, h, w, .48)
+            if length < 2.4:
+                continue
+            bays = max(1, round(length/4.1))
+
+            def at(t):
+                return tuple(x+(y-x)*t/bays for x, y in zip(p, q))
+
+            for i in range(bays):
+                for h in (8.4, 12.7, 17, 21.3, 26):
+                    beam(pane, at(i+.23), at(i+.77), h, .17, 2.75)
+                beam(iron, at(i+.12), at(i+.88), 3.1, .21, 4.9)
+                beam(granite, at(i+.02), at(i+.16), 3.05, .77, 5.8)
+                beam(steel, at(i+.47), at(i+.5), 3.1, .26, 4.8)
+
+    for key, (a, l) in arch['doors'].items():
+        angle = {'3279673822': -54, '3285728375': 0, '3285728376': -105, '2129829188': 0}[key]
+        t = math.radians(angle)
+        def door(u, v=0):
+            return a+u*math.cos(t)-v*math.sin(t), l+u*math.sin(t)+v*math.cos(t)
+        beam(iron, door(-2.3, .25), door(2.3, .25), 2.32, .7, 4.94)
+        for j in (-1.5, 0, 1.5):
+            beam(pane, door(j-.64, .62), door(j+.64, .62), 2.13, .18, 4.1)
+        beam(granite, door(-3, .9), door(3, .9), 4.92, 2.35, .38)
+        beam(concrete, door(-2.8, 1.6), door(2.8, 1.6), -.34, 4, .59)
+    # The clock and its granite pediment look diagonally across Dewey Square.
+    a, l = arch['doors']['3279673822']
+    def front(x, y, d):
+        return (l+.8*x+.6*d, y, a-.6*x+.8*d)
+    uv = dial.loops.layers.uv.verify()
+    dial_ring = []
+    for i in range(32):
+        t = math.tau*i/32
+        c, s = math.cos(t), math.sin(t)
+        dial_ring.append((dial.verts.new(front(2.45*c, 32.8+2.45*s, .47)), (.5+.5*c, .5+.5*s)))
+        add_beam_between(granite, front(2.8*c, 32.8+2.8*s, 0),
+                         front(2.8*math.cos(t+math.pi/16), 32.8+2.8*math.sin(t+math.pi/16), 0), .8, .85, True)
+    face = dial.faces.new([v for v, _ in dial_ring])
+    for loop, (_, xy) in zip(face.loops, dial_ring):
+        loop[uv].uv = xy
+    add_beam_between(granite, front(-6, 29.7, -1), front(6, 29.7, -1), 3.5, 1.8, True)
+    for side in (-1, 1):
+        add_beam_between(granite, front(6*side, 30, -.7), front(1.8*side, 33, -.7), 1.2, 1.8, True)
+        add_beam_between(iron, front(0, 36, 0), front(1.22*side, 36.65, 0), .5, .4, True)
+        for i in (3, 6, 9):
+            add_beam_between(granite, front(i*side, 6, -.3), front(i*side, 24, -.3), .8, .85, True)
+    # Atlantic Avenue bus lobby, stairs and projecting glass bays.
+    for key in ('241933481', '241933482', '241933483', '247994758', '247994759'):
+        ring = ways[key]
+        top = {'247994758': 17, '247994759': 11}.get(key, 24)
+        prism(pane if key != '247994759' else concrete, ring, -1, top)
+        for p, q in edges(ring):
+            beam(concrete, p, q, top, .45, .52)
+            for j in range(max(1, round(math.dist(p, q)/3))):
+                a, l = [v+(w-v)*j/max(1, round(math.dist(p, q)/3)) for v, w in zip(p, q)]
+                add_quad_box(steel, l-.12, l+.12, -.6, top, a-.12, a+.12)
+    add_quad_box(pane, 30.6, 33.58, -1, 17, -2.59, 29.45)
+    for h in (5, 10.5, 16.8):
+        add_quad_box(concrete, 30.5, 33.9, h-.22, h+.22, -2.59, 29.45)
+
+
+def postal_annex():
+    # One 110 ft OSM height hid the rail-side low roofs. Split at the 2021 return bands.
+    for (top, ring), base in zip(arch['postalRoofs'], (-1, 17.74, -1, 9.39)):
+        prism(concrete, ring, base, top-.21)
+        prism(roof, ring, top-.21, top)
+        for p, q in edges(ring):
+            if math.dist(p, q) < 12 or p[0] == q[0] == -38:
+                continue
+            beam(concrete, p, q, top, .42, .49)
+            # Industrial ribbon glazing and piers, with no inferred entrances.
+            for h in range(round(max(0, base))+3, int(top), 4):
+                beam(iron, p, q, h, .18, 1.35)
+            if base < 0 and max(p[1], q[1]) > -90:
+                n = round(math.dist(p, q)/8)
+                for j in range(n):
+                    a, l = [u+(v-u)*j/n for u, v in zip(p, q)]
+                    add_quad_box(concrete, l-.31, l+.31, -.8, top, a-.31, a+.31)
+
+
+def ramps():
+    paths = arch['ramps']
+    # Outside the crossing, reconcile the observed deck with the existing level city terrace.
+    # Only the four connections to unchanged kit ribbons interpolate the datum discrepancy.
+    for key, start, end in [('8646086', 0, -1), ('48941600', 0, -1),
+                            ('289651310', 0, 10), ('48941970', -1, 16)]:
+        path = paths[key]
+        p, q = path[start], path[end]
+        correction = p[2] + .19
+        for v in path:
+            v[2] -= correction * max(0, 1-math.dist(v[:2], p[:2])/math.dist(p[:2], q[:2]))
+    # At these two nodes the 2021 returns are on the roof. Carry the last visible road sample inside.
+    paths['8650486'][-1][2] = paths['8650486'][-2][2]
+    paths['48941969'][0][2] = paths['48941969'][1][2]
+    # One shared cross-section at each unbranched way split.
+    through = [('8646086', '48941489'), ('48941971', '296728602'), ('296728599', '296727381')]
+    for first, second in through:
+        assert paths[first][-1] == paths[second][0]
+        paths[first] += paths.pop(second)[1:]
+    for key, path in paths.items():
+        width = 6 if key in ('8646086', '48941489', '48941600') else 5.2
+        strip(asphalt, path, width, .21)
+        strip(concrete, [(a, l, y-.2) for a, l, y in path], width, 1.04)
+        # Leave common forks open. Don't run an inner rail across a bus or parking exit.
+        for side in (-1, 1):
+            run = []
+            for v in [*path, None]:
+                if v and 1 < v[2] < 18 and all(math.dist(v[:2], j) > 13 for j in
+                                         ((-197.59, 14.29), (-194.8, 24.32), (-240.49, 49.12))):
+                    run.append((v[0], v[1], v[2]+.85))
+                else:
+                    if len(run) > 1:
+                        strip(concrete, run, .28, 1.1, side*(width/2-.14))
+                    run = []
+    # Interpretive supports at deck samples clear of the surface streets and track beds.
+    for key, i in [('8646086', 7), ('8646086', 15), ('48941970', 0), ('48941970', 21),
+                   ('289651310', 4), ('8650486', 8), ('48941969', 3), ('48941971', 19),
+                   ('296728599', -9), ('296728599', -6)]:
+        a, l, y = paths[key][i]
+        add_quad_box(concrete, l-.68, l+.68, -1, y-.9, a-.72, a+.72)
+
+
+def platforms():
+    # Keep the game's boarding surfaces on its six running tracks, including the reversed lounge.
+    for left, right, z0, z1 in [(1.68, 7.08, -277, 33), (-11.28, -5.88, -258, 22),
+                                (-24.04, -18.84, -238, 10)]:
+        add_platform_deck(concrete, concrete, coping, left, right, z0, z1,
+                          ('neg',) if left > 0 else ('neg', 'pos'), ramp_z0=False)
+        x = (left+right)/2
+        for z in range(z0+8, -128, 12):
+            add_quad_box(iron, x-.13, x+.13, .95, 4.62, z-.13, z+.13)
+            add_quad_box(steel, left+.22, right-.22, 4.37, 4.56, z-.12, z+.12)
+            add_quad_box(roof, left+.19, right-.19, 4.54, 4.78, z-6, z+6)
+            add_quad_box(light, x+.45, x+.59, 4.43, 4.55, z-4.7, z-.25)
+    for key in ('947132363', '85890982'):
+        ring = ways[key]
+        prism(concrete, ring, -.8, .96)
+        for p, q in edges(ring):
+            if math.dist(p, q) > 15:
+                beam(coping, p, q, .96, .22, .025)
+    # Rail-end apron to F and G. Keep the complete game yard open, including the ladder beyond the stop.
+    add_quad_box(concrete, -65, -36, -.9, .96, 119.1, 146)
+    add_quad_box(concrete, -61, -56, -.9, .96, 114, 119.1)
+    uv = signs.loops.layers.uv.verify()
+    for x, z, h in [(4.18, -248, 4.55), (-8.58, -239, 4.55), (-8.58, -39, 8.85), (-45, 85, 8.85)]:
+        add_sbb_hanging_sign(signs, uv, iron, x, 3.6, z, rod_top_y=h)
+    for z in (-257, -202, -106, -50, -13, 22):
+        add_slatted_bench(benches, 4.2, z)
+
+
+def decks():
+    # Under the parking lot are the bus floor and the railway, with the sloping south edge.
+    # A single slab includes the 2025 north extension. Leave slots for both sloping approaches.
+    ring = arch['carDeck']
+    prism(concrete, arch['busFloor'], 8.85, 10.36)
+    prism(asphalt, ring, 17.28, 18.24)
+    for p, q in edges(ring):
+        beam(concrete, p, q, 17.72, .36, 1.34)
+    # Projecting building parts over bus arrivals, and the upper Atlantic Avenue lobby.
+    for key, bottom, top in [('247994768', 18.24, 25), ('247994765', 18.24, 30), ('241933509', 17, 25)]:
+        prism(concrete, ways[key], bottom, top)
+        for p, q in edges(ways[key]):
+            beam(iron, p, q, top-2, .23, 2.4)
+    for z in (-119, -102, -90):
+        for x in (13.85, 23.45):
+            if z == -119 and x < 14:
+                continue
+            add_quad_box(concrete, x-.34, x+.34, -.8, 8.86, z-.42, z+.42)
+            add_quad_box(concrete, x-.34, x+.34, 10.35, 17.3, z-.42, z+.42)
+    for row in (-45, -21.44, -8.58, 4.38):
+        for z in range(-110, 117, 18):
+            x = 10.6 if row > 0 and z > 33 else row
+            if (z < -110-.78*x) or (-30 < x < 0 and z > 0):
+                continue
+            add_quad_box(concrete, x-.44, x+.44, -.8, 8.86, z-.54, z+.54)
+            add_quad_box(concrete, x-.44, x+.44, 10.35, 17.3, z-.54, z+.54)
+    for z in range(-62, 118, 9):
+        add_quad_box(steel, -54.8, 13.7, 8.4, 8.86, z-.22, z+.22)
+        for l in (-45, -8.58, 4.38):
+            add_quad_box(light, l+.65, l+.83, 8.31, 8.42, z-.21, z+4.7)
+    # Street-facing edges of the expanded deck.
+    for x in (-55, 14):
+        for z in range(44, 119, 6):
+            add_quad_box(steel, x-.14, x+.14, 10.31, 17.4, z-.16, z+.16)
+        for y in (10.8, 11.2, 11.6, 16.3, 16.7, 17.1):
+            add_quad_box(steel, x-.18, x+.18, y, y+.22, 41, 119)
+
+    # Tower on the separately mapped upper footprint. Model only the outer Great Space arcade.
+    tower = ways['1253315804']
+    # Deep transfer volume above the arches. The 120 ft park is near the tower spring line.
+    prism(concrete, tower, 17.14, 35.8)
+    prism(roof, tower, 35.8, 210)
+    for p, q in edges(tower):
+        for h in (19, 26, 33):
+            beam(iron, p, q, h, .46, 1.7)
+    for p, q in edges(tower):
+        for k in range(0, 46, 2):
+            beam(steel, p, q, 36+k*3.78, .36, .4)
+        n = max(1, round(math.dist(p, q)/2.5))
+        for i in range(n):
+            z, x = [u+(v-u)*i/n for u, v in zip(p, q)]
+            add_quad_box(steel, x-.09, x+.09, 36, 210, z-.09, z+.09)
+    # 10 ft columns, 60 ft spans, 7 ft arch depth. Placement within the footprint is interpretive.
+    x = -45
+    for z in (138, 156.29, 174.58):
+        add_quad_box(concrete, x-1.524, x+1.524, -1.2, 17.3, z-1.524, z+1.524)
+        if z > 174:
+            continue
+
+        def pt(j):
+            t = math.pi*j/12
+            return (x, 7.6+8.5*math.sin(t), z+9.145*(1-math.cos(t)))
+        for i in range(12):
+            add_beam_between(concrete, pt(i), pt(i+1), 3.048, 2.134, True)
+
+
+street()
+postal_annex()
+ramps()
+platforms()
+decks()
+for name, mesh, mat in [
+    ('Platform_benches', benches, 'iron_dark'),
+    ('Boston_headhouse_plinth', granite, 'sandstone_warm'), ('South_decks', concrete, 'concrete_arch'),
+    ('Connector_and_parking', asphalt, 'asphalt_platform'), ('Frames', iron, 'iron_dark'),
+    ('Mullions', steel, 'steel_brushed'), ('Windows', pane, 'window_glow'),
+    ('Platform_edges', coping, 'safety_tactile'), ('Tower_and_canopies', roof, 'roof_slate'),
+    ('Platform_lighting', light, 'lamp_glow')
+]:
+    if mat in ('sandstone_warm', 'concrete_arch'):
+        paint_bmesh_color(mesh, (1, .97, .92, 1) if mesh == granite else (.91, .92, .94, 1))
+        tree = mats[mat].node_tree
+        vertex = tree.nodes.new('ShaderNodeVertexColor')
+        tree.links.new(vertex.outputs['Color'], tree.nodes.get('Principled BSDF').inputs['Base Color'])
+    bmesh.ops.recalc_face_normals(mesh, faces=mesh.faces[:])
+    finish_bm_mesh(name, mesh, mats[mat], root, uv_scale=1)
+finish_bm_mesh('Atlantic_clock', dial, mats['clock_face'], root, uv_mode='keep')
+finish_bm_mesh('Boston_signs', signs, mats['sign_board'], root, uv_mode='keep')
+for i, z in enumerate((-250, -14)):
+    make_socket(f'socket_canopy_light_{i}', (4.1, 4.3, z), parent=root)
+for i, z in enumerate((-243, -195, -26, 12)):
+    make_socket(f'socket_traveler_{i}', (3.6, .96, z), parent=root)
+make_socket('socket_sign_0', (4.18, 3.6, -248), parent=root)
+make_socket('socket_clock_0', (23.46, 32.8, 231.24), parent=root)
+for group, (a, b, l, r) in enumerate([(146, 237, 10, 41), (201, 230, -60, -36), (-78, 41, 14, 40)]):
+    for i, (x, z) in enumerate(((l, a), (l, b), (r, b), (r, a))):
+        make_socket(f'socket_exclude_{group}_{i}', (x, 0, z), parent=root)
+export_glb(sys.argv[sys.argv.index('--')+1], merge_by_material=False)
