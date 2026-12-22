@@ -23,6 +23,7 @@ import {
   texture,
   transformNormalByViewMatrix,
   uniform,
+  varying,
   uv,
   vec2,
   vec3,
@@ -571,6 +572,12 @@ const MAX_SHADOW_PROXY = 400
 const MAX_NEAR_UNSHADOW = 1400
 const MAX_MID = 5200
 const MAX_FAR = 12800
+const PACK_MOVE_M = 2.5
+const PACK_DIR_DOT = 0.9992
+const WILLOW_PACK_TURN_RAD = Math.acos(PACK_DIR_DOT)
+const WILLOW_PACK_DOT = Math.cos(WILLOW_PACK_TURN_RAD / 2)
+const WILLOW_PACK_SLACK_M = 4
+const WILLOW_BOUND_M = 5.8
 const TREE_SLICE_STEP_M = 60
 /** Base far-fill span for open plains; mountain/forest regions stretch deeper with shadow-free impostors. */
 const FAR_FILL_BASE_MIN_LATERAL_M = 120.0
@@ -613,11 +620,21 @@ function canopyProfileOf(geoms: readonly THREE.BufferGeometry[]): CanopyProfile 
 const MAX_RETAINED_SLICES_BEHIND = 80
 const BUCKETS_PER_SLICE = 4 // 0: farLeft (<-110), 1: nearLeft (-110..0), 2: nearRight (0..110), 3: farRight (>110)
 
+function outsideWillowView(planes: THREE.Plane[], x: number, y: number, z: number, radius: number): boolean {
+  for (let i = 0; i < 6; i++) {
+    const p = planes[i]
+    const n = p.normal
+    if (n.x * x + n.y * y + n.z * z + p.constant < -radius) return true
+  }
+  return false
+}
+
 interface CachedTreeBucket {
   count: number
   speciesIdx: Uint8Array
   worldXYZ: Float64Array // [wx, placedY, wz] * count
   basis9: Float32Array // [m00, m01, m02, m10, m11, m12, m20, m21, m22] * count (column-major)
+  willowRadius?: Float32Array
   sphereWX: number
   sphereWY: number
   sphereWZ: number
@@ -669,6 +686,7 @@ export class ForestLodSystem {
   private readonly uWindTime = uniform(0.0)
   private readonly uSnowCover = uniform(0.85)
   private readonly uFocusPos = uniform(new THREE.Vector3())
+  private readonly uWillowEye = uniform(new THREE.Vector3())
   // The canopy shadow box: xy = its centre on the track (scene xz), zw = the track direction there
   private readonly uShadowTrack = uniform(new THREE.Vector4(0, 0, 0, 1))
   private readonly uSkyHorizon = uniform(new THREE.Color('#c2dcf0'))
@@ -693,6 +711,11 @@ export class ForestLodSystem {
   private readonly projScreenMat = new THREE.Matrix4()
   private readonly tmpSphere = new THREE.Sphere()
   private readonly lastPackCamPos = new THREE.Vector3(Number.NaN, Number.NaN, Number.NaN)
+  private readonly lastWillowFocus = new THREE.Vector3()
+  private readonly lastProjection = new THREE.Matrix4()
+  private readonly lastViewRotation = new THREE.Quaternion()
+  private readonly viewRotation = new THREE.Quaternion()
+  private packedWillows = false
   private readonly lastPackCamDir = new THREE.Vector3(0, 0, -1)
   private readonly tmpCamWorldPos = new THREE.Vector3()
   private readonly tmpCamDir = new THREE.Vector3()
@@ -700,7 +723,7 @@ export class ForestLodSystem {
   private readonly tmpTrackB = new THREE.Vector3()
   private shadowCenterS = 0
   private lastPackShadowCenterS = 0
-  private readonly packCounters: { nearS: number; nearU: number; nearT: number; mid: number; far: number }[] = []
+  private readonly packCounters: { nearS: number; nearU: number; nearT: number; mid: number; bark: number; far: number }[] = []
   private treeJs: TreeJsForestLayer | null = null
   private treeJsHandled: boolean[] = []
   private treeJsDay = 172
@@ -724,7 +747,7 @@ export class ForestLodSystem {
       this.pools.set(spec.id, pool)
       this.poolList.push(pool)
       this.speciesIndexById.set(spec.id, i)
-      this.packCounters.push({ nearS: 0, nearU: 0, nearT: 0, mid: 0, far: 0 })
+      this.packCounters.push({ nearS: 0, nearU: 0, nearT: 0, mid: 0, bark: 0, far: 0 })
     }
   }
 
@@ -906,6 +929,20 @@ export class ForestLodSystem {
           smoothstep(float(FOREST_LOD_THRESHOLDS.nearFadeOutStartM), float(FOREST_LOD_THRESHOLDS.nearFadeOutEndM), dist)
         )
         ditherMask = step(ign, fadeOut)
+      } else if (spec.weeping) {
+        // A reversed lounge can be 283 m behind the focus. Pick one level at
+        // each pixel from the same planted root on both crown meshes.
+        const root = modelWorldMatrix.mul(crownInstanceMatrix.mul(vec4(0, 0, 0, 1))).xyz
+        const detail = varying(root.xz.sub(this.uFocusPos.xz).length().min(root.sub(this.uWillowEye).length()))
+        const far = smoothstep(float(FOREST_LOD_THRESHOLDS.farFadeInStartM), float(FOREST_LOD_THRESHOLDS.farFadeInEndM), detail)
+        const card = step(float(1).sub(far), ign)
+        if (tier === 'mid') {
+          const fadeIn = smoothstep(float(FOREST_LOD_THRESHOLDS.midFadeInStartM), float(FOREST_LOD_THRESHOLDS.midFadeInEndM), dist)
+          ditherMask = step(float(1).sub(ign), fadeIn).mul(float(1).sub(card))
+        } else {
+          const fadeOut = float(1).sub(smoothstep(float(1020), float(FOREST_LOD_THRESHOLDS.farMaxM), dist))
+          ditherMask = card.mul(step(ign, fadeOut))
+        }
       } else if (tier === 'mid') {
         const fadeIn = smoothstep(float(FOREST_LOD_THRESHOLDS.midFadeInStartM), float(FOREST_LOD_THRESHOLDS.midFadeInEndM), dist)
         const fadeOut = float(1.0).sub(
@@ -1072,7 +1109,10 @@ export class ForestLodSystem {
     const mDist = positionWorld.xz.sub(this.uFocusPos.xz).length()
     const mIgn = tslScreenIgn()
     const mIn = smoothstep(float(FOREST_LOD_THRESHOLDS.midFadeInStartM), float(FOREST_LOD_THRESHOLDS.midFadeInEndM), mDist)
-    const mOut = float(1.0).sub(smoothstep(float(FOREST_LOD_THRESHOLDS.midFadeOutStartM), float(FOREST_LOD_THRESHOLDS.midFadeOutEndM), mDist))
+    // Willow bark spans both crowns in a single draw. Fade only at the outer edge.
+    const mOut = spec.weeping
+      ? float(1).sub(smoothstep(float(1020), float(FOREST_LOD_THRESHOLDS.farMaxM), mDist))
+      : float(1).sub(smoothstep(float(FOREST_LOD_THRESHOLDS.midFadeOutStartM), float(FOREST_LOD_THRESHOLDS.midFadeOutEndM), mDist))
     midBarkMat.opacityNode = step(float(1.0).sub(mIgn), mIn).mul(step(mIgn, mOut))
 
     ownedMats.push(nearBarkMat, nearCanopyMat, midBarkMat, midCanopyMat, farCanopyMat, shadowProxyMat)
@@ -1103,7 +1143,7 @@ export class ForestLodSystem {
       shadowProxy,
       nearTrunk: makeInst(`ForestNearTrunk_${spec.id}`, ext.trunkGeom, nearBarkMat, MAX_NEAR_UNSHADOW, false, true),
       nearUnshadowCanopy: makeInst(`ForestNearCanopy_${spec.id}`, ext.canopyGeom, nearCanopyMat, MAX_NEAR_UNSHADOW, false, true),
-      midTrunk: makeInst(`ForestMidTrunk_${spec.id}`, midTrunkGeom, midBarkMat, MAX_MID, false, false),
+      midTrunk: makeInst(`ForestMidTrunk_${spec.id}`, midTrunkGeom, midBarkMat, spec.weeping ? MAX_FAR : MAX_MID, false, false),
       midCanopy: makeInst(`ForestMidCanopy_${spec.id}`, midCanopyGeom, midCanopyMat, MAX_MID, false, false),
       farImpostor: makeInst(`ForestFarImp_${spec.id}`, farGeom, farCanopyMat, MAX_FAR, false, false),
       ownedGeoms,
@@ -1181,6 +1221,7 @@ export class ForestLodSystem {
   public applyOriginShift(delta: THREE.Vector3): void {
     this.group.position.sub(delta)
     this.uFocusPos.value.sub(delta)
+    this.uWillowEye.value.sub(delta)
     this.uShadowTrack.value.x -= delta.x
     this.uShadowTrack.value.y -= delta.z
     this.lastPackCamPos.sub(delta)
@@ -1289,6 +1330,8 @@ export class ForestLodSystem {
   public rebuildAround(trainS: number, focusPos: THREE.Vector3, camera?: THREE.Camera): void {
     this.group.position.set(0, 0, 0)
     this.uFocusPos.value.copy(focusPos)
+    if (camera) camera.getWorldPosition(this.uWillowEye.value)
+    else this.uWillowEye.value.copy(focusPos)
     this.sliceCache.clear()
     this.treeJs?.clear()
     this.pendingSliceQueue.length = 0
@@ -1319,6 +1362,8 @@ export class ForestLodSystem {
     this.uWindTime.value = elapsed
     this.uSnowCover.value = snowCover
     this.uFocusPos.value.copy(focusPos)
+    if (camera) camera.getWorldPosition(this.uWillowEye.value)
+    else this.uWillowEye.value.copy(focusPos)
     this.uSkyHorizon.value.copy(skyHorizon)
     if (sunDir) this.uSunDir.value.copy(sunDir).normalize()
     if (sunColor) this.uSunColor.value.copy(sunColor)
@@ -1375,7 +1420,14 @@ export class ForestLodSystem {
       camera.getWorldDirection(this.tmpCamDir)
       const camMovedSq = camera.position.distanceToSquared(this.lastPackCamPos)
       const camDirDot = this.tmpCamDir.dot(this.lastPackCamDir)
-      if (camMovedSq > 6.25 || camDirDot < 0.9992) {
+      // A roll or lens change can bring a culled crown on screen without moving the eye.
+      // The focus can also move independently of a stationary eye.
+      const willowViewChanged = this.packedWillows && (
+        this.lastWillowFocus.distanceToSquared(focusPos) > WILLOW_PACK_SLACK_M ** 2 ||
+        !this.lastProjection.equals(camera.projectionMatrix) ||
+        Math.abs(camera.getWorldQuaternion(this.viewRotation).dot(this.lastViewRotation)) < WILLOW_PACK_DOT
+      )
+      if (camMovedSq > PACK_MOVE_M ** 2 || camDirDot < PACK_DIR_DOT || willowViewChanged) {
         this.needsRepack = true
       }
     }
@@ -1811,7 +1863,17 @@ export class ForestLodSystem {
       const cy = (minY + maxY) * 0.5 + 12.0
       const cz = (minZ + maxZ) * 0.5
       let maxR2 = 0
+      let willowRadius: Float32Array | undefined
       for (let i = 0; i < count; i++) {
+        if (SPECIES_LIST[speciesIdx[i]].weeping) {
+          // The two static crowns and the bark fit within 5.8 m of half
+          // height. Resolve each planted scale once, including nonuniform Y.
+          willowRadius ??= new Float32Array(count)
+          const k = 9 * i
+          willowRadius[i] = WILLOW_BOUND_M * Math.sqrt(Math.max(
+            basis9[k] ** 2 + basis9[k + 2] ** 2, basis9[k + 4] ** 2, basis9[k + 6] ** 2 + basis9[k + 8] ** 2
+          ))
+        }
         const dx = worldXYZ[i * 3] - cx
         const dy = worldXYZ[i * 3 + 1] + 12.0 - cy
         const dz = worldXYZ[i * 3 + 2] - cz
@@ -1823,6 +1885,7 @@ export class ForestLodSystem {
         speciesIdx,
         worldXYZ,
         basis9,
+        willowRadius,
         sphereWX: cx,
         sphereWY: cy,
         sphereWZ: cz,
@@ -1844,6 +1907,7 @@ export class ForestLodSystem {
     this.group.position.set(0, 0, 0)
     this.needsRepack = false
 
+    this.packedWillows = false
     const useFrustum = Boolean(camera)
     if (camera) {
       camera.updateMatrixWorld()
@@ -1852,6 +1916,9 @@ export class ForestLodSystem {
       this.lastPackCamPos.copy(camera.position)
       camera.getWorldPosition(this.tmpCamWorldPos)
       camera.getWorldDirection(this.lastPackCamDir)
+      camera.getWorldQuaternion(this.lastViewRotation)
+      this.lastWillowFocus.copy(focusPos)
+      this.lastProjection.copy(camera.projectionMatrix)
     }
 
     for (let i = 0; i < this.packCounters.length; i++) {
@@ -1860,6 +1927,7 @@ export class ForestLodSystem {
       c.nearU = 0
       c.nearT = 0
       c.mid = 0
+      c.bark = 0
       c.far = 0
     }
 
@@ -1890,6 +1958,11 @@ export class ForestLodSystem {
     const midMinSq = (FOREST_LOD_THRESHOLDS.midFadeInStartM - 8) ** 2
     const midMaxSq = FOREST_LOD_THRESHOLDS.midFadeOutEndM ** 2
     const farMinSq = (FOREST_LOD_THRESHOLDS.farFadeInStartM - 12) ** 2
+    // Willow masks use the root, so the only slack they need is motion
+    // between packs. Both the eye and the focus are checked before drawing.
+    const willowMaxSq = (FOREST_LOD_THRESHOLDS.farFadeInEndM + WILLOW_PACK_SLACK_M) ** 2
+    const willowFarSq = (FOREST_LOD_THRESHOLDS.farFadeInStartM - WILLOW_PACK_SLACK_M) ** 2
+    const planes = this.frustum.planes
     const farSpawnMaxSq = FOREST_SPAWN_MAX_RADIUS_M ** 2
 
     const writeInstance = (
@@ -2002,14 +2075,34 @@ export class ForestLodSystem {
             writeInstance(pool.nearTrunk.instanceMatrix.array as Float32Array, c.nearT++, basis, bOff, lx, ly, lz)
           }
 
+          // The broad slice can span both edges of the window. Reject whole
+          // willows only after packing shadows and the untouched near tier.
+          let detailSq = distSq
+          const willowRadii = pool.spec.weeping && camera && bucket.willowRadius
+          if (willowRadii && distSq >= midMinSq) {
+            this.packedWillows = true
+            const eyeSq = (lx - treeRefX) ** 2 + (ly - treeRefY) ** 2 + (lz - treeRefZ) ** 2
+            detailSq = Math.min(distSq, eyeSq)
+            // Allow simultaneous travel and roll until the next pack.
+            const cy = ly + 0.5 * pool.spec.heightM * basis[bOff + 4]
+            const radius = willowRadii[i] + PACK_MOVE_M +
+              WILLOW_PACK_TURN_RAD * (Math.sqrt(eyeSq) + (cy - ly))
+            if (outsideWillowView(planes, lx, cy, lz, radius)) continue
+          }
+
+          const mid = distSq >= midMinSq && detailSq <= (willowRadii ? willowMaxSq : midMaxSq) && c.mid < MAX_MID
+          const far = detailSq >= (willowRadii ? willowFarSq : farMinSq) && c.far < MAX_FAR
+          if (!pool.spec.isConifer && (mid || (pool.spec.weeping && far)) && c.bark < pool.midTrunk.instanceMatrix.count) {
+            writeInstance(pool.midTrunk.instanceMatrix.array as Float32Array, c.bark++, basis, bOff, lx, ly, lz)
+          }
+
           // Tier 2: Mid Textured Multi-Plane Foliage Clusters
-          if (distSq >= midMinSq && distSq <= midMaxSq && c.mid < MAX_MID) {
-            if (!pool.spec.isConifer) writeInstance(pool.midTrunk.instanceMatrix.array as Float32Array, c.mid, basis, bOff, lx, ly, lz)
+          if (mid) {
             writeInstance(pool.midCanopy.instanceMatrix.array as Float32Array, c.mid++, basis, bOff, lx, ly, lz)
           }
 
           // Tier 3: Far 2-Card Orthogonal Impostors
-          if (distSq >= farMinSq && distSq <= farSpawnMaxSq && c.far < MAX_FAR) {
+          if (far) {
             writeInstance(pool.farImpostor.instanceMatrix.array as Float32Array, c.far++, basis, bOff, lx, ly, lz)
           }
         }
@@ -2037,10 +2130,18 @@ export class ForestLodSystem {
       pool.nearUnshadowCanopy.visible = c.nearU > 0
       if (c.nearU > 0) pool.nearUnshadowCanopy.instanceMatrix.needsUpdate = true
 
-      const midTrunks = pool.spec.isConifer ? 0 : c.mid
+      const midTrunks = c.bark
       pool.midTrunk.count = midTrunks
       pool.midTrunk.visible = midTrunks > 0
-      if (midTrunks > 0) pool.midTrunk.instanceMatrix.needsUpdate = true
+      if (midTrunks > 0) {
+        const matrices = pool.midTrunk.instanceMatrix
+        if (pool.spec.weeping) {
+          // The shared pool has far capacity. Only its active prefix changed.
+          matrices.clearUpdateRanges()
+          matrices.addUpdateRange(0, midTrunks * 16)
+        }
+        matrices.needsUpdate = true
+      }
       pool.midCanopy.count = c.mid
       pool.midCanopy.visible = c.mid > 0
       if (c.mid > 0) pool.midCanopy.instanceMatrix.needsUpdate = true

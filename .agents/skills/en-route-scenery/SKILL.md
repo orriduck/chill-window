@@ -62,6 +62,8 @@ npm run verify:route-stability
 
 ## 3. Domain-Specific Gotchas (File-Cited)
 
+**Reversed lounge willows (2026-12-21).** The eye can trail the train focus by 282.75 m. Compare both directions and the full 8 s from Wuhu S 12,549,977 and Suzhou North S 13,069,939. [Test one trunk per mid/far union](../../../src/__tests__/forestEye.test.ts) and bound the entire tree between repacks. At 1280×800, the Wuhu rear trunk missed all pixel centers in 17 frames while retaining ≥3.89 px² of projected area. Clip triangles and check cabin occlusion before changing thickness. In frames 284–285, use slice 209164, bucket 3, index 18 through the glass as a second control. Check actual motion and pacing on the same device.
+
 **Late track loading (2026-12-21).** A station jump can replace the route curve with the anchor unchanged. In `UnifiedWorldSurface.ensureCacheAround` and `StationSurroundings.withCacheFocus`, compare both anchor and spline generation before reusing a projection. Check foundation corners against the rendered triangle at identical coordinates with the line preloaded and late. See `stationKitTerrain.test.ts`. Reusing a stale projection can make a whole hillside appear to float.
 
 1. **`@casmo/tree.js` 4,096/variant cliff & crown radius (`ForestFraming.ts` / `TreeJsForestLayer.ts`):** Spruce has `crownRadiusM = 7.72 m` (`heightM = 14.95 m`) at `scale = 1.0`, and tree.js scales LOD distance by `dist / scale` while doubling GPU storage buffers past `4,096` trees/variant. Always check `isTreeClearOfCorridor` with scaled crown radius, keep native biome conifers for tall framing, and use shadow-free far impostors past `175 m` instead of crossing `4,096`/variant.
