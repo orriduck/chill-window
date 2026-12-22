@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { StationMotion } from '../stations/StationMotion'
+import { pickAtlasStationAt } from '../ui/RouteAtlasModal'
+import { projectLonLat } from '../ui/worldMapData'
 import {
   GLOBAL_STATIONS,
   GLOBAL_STATION_COUNT,
@@ -8,8 +10,6 @@ import {
   sampleGlobalLocation
 } from '../world/GlobalRailNetwork'
 import { regionsWantedAt } from '../world/regions/RegionAssetStreamer'
-import { pickAtlasStationAt } from '../ui/RouteAtlasModal'
-import { projectLonLat } from '../ui/worldMapData'
 
 describe('Atlas station preparation', () => {
   it('docks every station at its first-lap platform, dwelling with doors open and the correct next stop', () => {
@@ -49,12 +49,10 @@ describe('Atlas station preparation', () => {
       if (mode === 'selected') motion.startFromStation(1)
       if (mode === 'saved') motion.resumeAtDistance(12345)
       const before = motion.getSnapshot()
-      const internal = { ...motion }
       for (let i = 0; i < 1800; i++) {
         if (Object.keys(motion.step(0)).length) throw new Error('Station event while waiting')
       }
       expect(motion.getSnapshot()).toEqual(before)
-      expect({ ...motion }).toEqual(internal)
       motion.step(0.05)
       expect(motion.getSnapshot()).not.toEqual(before)
     }

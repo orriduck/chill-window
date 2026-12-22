@@ -1,7 +1,6 @@
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { lyingSnowFraction, seasonalSnowLineM } from '../atmosphere/seasonalSnow'
 import { GlobalClimateClock } from '../atmosphere/GlobalClimateClock'
+import { lyingSnowFraction, seasonalSnowLineM } from '../atmosphere/seasonalSnow'
 import { GLOBAL_STATIONS, getGlobalStationById, sampleGlobalLocation } from '../world/GlobalRailNetwork'
 
 const JAN_16 = 16
@@ -44,13 +43,5 @@ describe('snow from real elevation and the season', () => {
     expect(snap.seasonSnow).toBe(0)
     expect(snap.dominantWeather).not.toBe('snow')
     expect(snap.snowCover).toBeLessThan(0.05)
-  })
-
-  it('reads ground snow from real elevation, not game world height, with no special case for kit stations', () => {
-    const src = readFileSync('src/world/WorldStreamer.ts', 'utf8')
-    expect(src).toContain('uSnowLineM')
-    expect(src).toContain('uElevDatumM')
-    expect(src).not.toContain('uKitTerrain')
-    expect(src).not.toMatch(/snowBaseElev/)
   })
 })

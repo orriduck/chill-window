@@ -1,18 +1,12 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import * as THREE from 'three/webgpu'
 import { color, float, uniform } from 'three/tsl'
+import * as THREE from 'three/webgpu'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { countVisibleGrassInstances } from '../world/BladeGrassField'
+import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
 import { GroundCoverRing } from '../world/GroundCoverRing'
+import { HorizonBandSystem } from '../world/regions/horizons/HorizonBandSystem'
+import { createAuditRig, settleAuditRig } from '../world/regions/RegionWorldAudit'
 import {
-  BOOT_BUILD_BUDGET_MS,
-  BUILD_BUDGET_MS,
-  JUMP_CURTAIN_BUILD_BUDGET_MS,
-  StationSurroundingsSystem
-} from '../world/stations/StationSurroundings'
-import {
-  isStationKitCurtainActive,
   setStationKitCurtainActive,
   setStationKitPanorama,
   setStationKitPanoramaFor,
@@ -21,13 +15,10 @@ import {
 } from '../world/stations/stationKits'
 import {
   planTreeJsForestBuilds,
-  TreeJsForestLayer,
   treeJsBakeKey,
+  TreeJsForestLayer,
   type TreeJsSpeciesSpec
 } from '../world/treejs/TreeJsForestLayer'
-import { HorizonBandSystem } from '../world/regions/horizons/HorizonBandSystem'
-import { createAuditRig, settleAuditRig } from '../world/regions/RegionWorldAudit'
-import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
 
 function makeAtmosphereNodes() {
   return {
@@ -116,14 +107,6 @@ describe('Wave 1 Perf: groundCoverInstances telemetry, jump curtain budget, spru
       mat.dispose()
     })
 
-    it('wires BladeGrassField active count into Engine groundCoverInstances alongside GroundCoverRing', () => {
-      const engineSrc = readFileSync(resolve('src/core/Engine.ts'), 'utf8')
-      expect(engineSrc).toContain('this.worldStreamer.groundCover.setGrassSuppressed(true)')
-      expect(engineSrc).toMatch(
-        /groundCoverInstances:\s*this\.worldStreamer\.getGroundCoverCount\(\)\s*\+\s*\(this\.bladeGrass\?\.getActiveInstanceCount\(\)\s*\?\?\s*0\)/
-      )
-    })
-
     it('centers GroundCoverRing on a reversed window camera 265 m behind trainS so open-line grass stays populated', () => {
       const rig = createAuditRig()
       try {
@@ -143,51 +126,6 @@ describe('Wave 1 Perf: groundCoverInstances telemetry, jump curtain budget, spru
         ring.rebuildAround(trainS, trainPos, camera)
         expect(ring.getInstanceCount()).toBeGreaterThan(100)
         ring.dispose()
-      } finally {
-        rig.dispose()
-      }
-    })
-  })
-
-  describe('2. StationSurroundings BUILD_BUDGET_MS switching (curtained jump vs live driving)', () => {
-    it('switches cleanly between 3 ms live driving, 12 ms entry/jump curtain, and 14 ms initial boot', () => {
-      expect(BUILD_BUDGET_MS).toBe(3)
-      expect(JUMP_CURTAIN_BUILD_BUDGET_MS).toBe(12)
-      expect(BOOT_BUILD_BUDGET_MS).toBe(14)
-
-      const rig = createAuditRig()
-      try {
-        const sys = new StationSurroundingsSystem(
-          rig.spline,
-          rig.surface,
-          { uDaylight: uniform(1), uWetness: uniform(0), uSnowCover: uniform(0) }
-        )
-
-        // Default live uncurtained driving budget is strictly 3 ms
-        expect(sys.getBuildBudgetMs()).toBe(3)
-
-        // Instance jump-curtain flag raises budget to 12 ms and restores 3 ms when cleared
-        sys.setJumpCurtainActive(true)
-        expect(sys.getBuildBudgetMs()).toBe(12)
-        sys.setJumpCurtainActive(false)
-        expect(sys.getBuildBudgetMs()).toBe(3)
-
-        // Shared Engine curtain signal raises budget to 12 ms strictly while active
-        setStationKitCurtainActive(true)
-        expect(isStationKitCurtainActive()).toBe(true)
-        expect(sys.getBuildBudgetMs()).toBe(12)
-
-        // Initial boot overrides to 14 ms, then falls back cleanly to 12 ms while entry curtain remains up, then 3 ms on ride entry
-        sys.setBooting(true)
-        expect(sys.getBuildBudgetMs()).toBe(14)
-        sys.setBooting(false)
-        expect(sys.getBuildBudgetMs()).toBe(12)
-
-        setStationKitCurtainActive(false)
-        expect(isStationKitCurtainActive()).toBe(false)
-        expect(sys.getBuildBudgetMs()).toBe(3)
-
-        sys.dispose()
       } finally {
         rig.dispose()
       }

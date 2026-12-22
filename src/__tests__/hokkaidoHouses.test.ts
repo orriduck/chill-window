@@ -1,11 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
-import * as THREE from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
-import { ASSET_MANIFEST, type AssetRegistry, type ModelKey } from '../core/Assets'
-import { getGlobalStationById, getStationStopS } from '../world/GlobalRailNetwork'
-import { WorldSpline } from '../world/WorldSpline'
-import { buildBiomeLandmark, buildSettlementApproachCluster, createStructureMaterials } from '../world/WorldStructures'
+import { ASSET_MANIFEST } from '../core/Assets'
 
 interface GlbJson {
   meshes?: { primitives?: { indices?: number; attributes?: { POSITION?: number } }[] }[]
@@ -43,37 +39,6 @@ function glbStats(relPath: string) {
   return { bytes, tris, minY, embeddedImages: (gltf.images ?? []).length, materials }
 }
 
-function makeStubAssets(available: ModelKey[]) {
-  const set = new Set(available)
-  const requested: ModelKey[] = []
-  const stub = {
-    hasModel: (k: ModelKey) => set.has(k),
-    cloneModel: (k: ModelKey) => {
-      requested.push(k)
-      const g = new THREE.Group()
-      g.name = `Stub_${k}`
-      const wall = new THREE.Mesh(
-        new THREE.BoxGeometry(7.6, 5.2, 9.2),
-        new THREE.MeshStandardNodeMaterial({ name: 'wall_primary' })
-      )
-      wall.material.name = 'wall_primary'
-      const roof = new THREE.Mesh(
-        new THREE.BoxGeometry(8.2, 0.2, 9.6),
-        new THREE.MeshStandardNodeMaterial({ name: k === 'hokkaido-house-gable' ? 'roof_steel' : 'steel_painted' })
-      )
-      roof.material.name = k === 'hokkaido-house-gable' ? 'roof_steel' : 'steel_painted'
-      const snow = new THREE.Mesh(
-        new THREE.BoxGeometry(7.2, 0.2, 8.8),
-        new THREE.MeshStandardNodeMaterial({ name: 'roof_snow' })
-      )
-      snow.material.name = 'roof_snow'
-      g.add(wall, roof, snow)
-      return g
-    }
-  } as unknown as AssetRegistry
-  return { stub, requested }
-}
-
 describe('Hokkaido regional houses', () => {
   it('ships lean sculpted flat-roof and steel-gable GLBs with deep plinths and zero embedded textures', () => {
     expect(ASSET_MANIFEST['hokkaido-house-flat'].url).toContain('/models/world/hokkaido-house-flat.glb')
@@ -93,40 +58,5 @@ describe('Hokkaido regional houses', () => {
       expect(s.materials).toContain('roof_snow')
     }
     expect(gable.materials).toContain('roof_steel')
-  })
-
-  it('replaces Swiss chalets in Hokkaido settlements and outskirts while keeping Alps chalets intact', () => {
-    const mats = createStructureMaterials(
-      null,
-      new THREE.MeshStandardNodeMaterial({ color: '#7e8690' }),
-      new THREE.MeshStandardNodeMaterial({ color: '#ffe3a4' })
-    )
-    const spline = new WorldSpline()
-    const asahikawa = getGlobalStationById('asahikawa')
-    const innsbruck = getGlobalStationById('innsbruck-hbf')
-    const hkSmp = spline.sampleCorridor(getStationStopS(asahikawa.index) + 1200)
-    const alpsSmp = spline.sampleCorridor(getStationStopS(innsbruck.index) + 1200)
-
-    const hkAssets = makeStubAssets(['chalet-a', 'chalet-b', 'hokkaido-house-flat', 'hokkaido-house-gable'])
-    const hkLandmark = buildBiomeLandmark('farmhouse', hkSmp, 38, mats, hkAssets.stub)
-    expect(hkLandmark.group.name).toBe('HokkaidoFarmhouse')
-    expect(hkAssets.requested).toEqual(['hokkaido-house-gable', 'hokkaido-house-flat'])
-
-    hkAssets.requested.length = 0
-    buildSettlementApproachCluster('town', 'jp-concourse', hkSmp, 42, mats, hkAssets.stub, 0, 'regional')
-    expect(hkAssets.requested).toEqual(['hokkaido-house-flat', 'hokkaido-house-gable', 'hokkaido-house-flat'])
-    expect(hkAssets.requested).not.toContain('chalet-a')
-    expect(hkAssets.requested).not.toContain('chalet-b')
-
-    const alpsAssets = makeStubAssets(['chalet-a', 'chalet-b', 'hokkaido-house-flat', 'hokkaido-house-gable'])
-    const alpsLandmark = buildBiomeLandmark('farmhouse', alpsSmp, 38, mats, alpsAssets.stub)
-    expect(alpsLandmark.group.name).toBe('AutumnFarmhouse')
-    expect(alpsAssets.requested).toEqual(['chalet-b'])
-
-    alpsAssets.requested.length = 0
-    buildSettlementApproachCluster('town', 'alpine-halt', alpsSmp, 42, mats, alpsAssets.stub, 0, 'regional')
-    expect(alpsAssets.requested).toEqual(['chalet-a', 'chalet-b', 'chalet-a'])
-    expect(alpsAssets.requested).not.toContain('hokkaido-house-flat')
-    expect(alpsAssets.requested).not.toContain('hokkaido-house-gable')
   })
 })

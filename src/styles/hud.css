@@ -1050,7 +1050,7 @@
 .atlas-header .nordic-close-btn { min-width: 44px; min-height: 44px; border-radius: var(--radius-bar); }
 
 .atlas-row:focus-visible, .atlas-search input:focus-visible, .atlas-map-toggle:focus-visible,
-.atlas-header .nordic-close-btn:focus-visible, .solari-block:focus-visible, .standby-entry:focus-visible {
+.atlas-header .nordic-close-btn:focus-visible, .solari-block:focus-visible {
   outline: 2px solid var(--signal-amber-bright); outline-offset: -2px;
 }
 
@@ -1072,17 +1072,6 @@
   background: var(--housing-bg); border: var(--frame); border-radius: var(--radius-sheet); box-shadow: var(--backlight-panel-shadow);
 }
 .wayfind-options-stack .solari-popover-options { position: relative; inset: auto; width: 100%; max-height: none; transform: none; flex-shrink: 0; border: 0; box-shadow: none; }
-.standby-entry {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  border: 0;
-  background: var(--paper);
-  color: var(--ink);
-  font-family: var(--font-sans);
-  cursor: pointer;
-}
-.standby-entry strong { font: inherit; }
 
 /* Align category, row glyphs and their labels down two shared columns. */
 .compact-drawer :is(.popover-choice-btn, .popover-list-btn, .compact-track-btn),
@@ -1109,8 +1098,7 @@
   gap: 0;
 }
 .menu-drawer .menu-actions .popover-choice-btn,
-.menu-drawer .compact-carriage-grid .compact-car-chip,
-.menu-drawer .standby-entry {
+.menu-drawer .compact-carriage-grid .compact-car-chip {
   flex-direction: row;
   justify-content: flex-start;
   padding: 0 0 0 var(--rail-inset);
@@ -1120,7 +1108,7 @@
   white-space: nowrap;
 }
 .menu-drawer .compact-car-code { font-size: inherit; }
-.compact-drawer.menu-drawer :is(.sign-category, .menu-actions button, .compact-car-chip, .standby-entry) svg {
+.compact-drawer.menu-drawer :is(.sign-category, .menu-actions button, .compact-car-chip) svg {
   flex: none;
   width: var(--menu-icon);
   height: var(--menu-icon);

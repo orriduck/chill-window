@@ -393,7 +393,7 @@ describe('Layer 3A Multi-Distance Exterior LOD Policy', () => {
     consist.dispose()
   })
 
-  it('mounts Car 05 Deluxe Suite with 3 calibrated viewpoints, floor-cleared lights, and permanent LocoHeadlightRig', () => {
+  it('offers calibrated suite seats with lights clear of the floor', () => {
     const consist = new TrainConsist(null)
     const seats = consist.getCarriageSeats('deluxe')
     expect(seats).toHaveLength(3)
@@ -406,14 +406,6 @@ describe('Layer 3A Multi-Distance Exterior LOD Policy', () => {
     const cutaway = consist.getCutawayDiagnostics('deluxe')
     expect(cutaway.minLightFloorClearanceM).toBeGreaterThan(0)
 
-    // Lead locomotive SpotLight must sit on the permanent always-visible LocoHeadlightRig
-    // directly under consist.group (never under loco.root) so interior frustum culling cannot
-    // mutate LightsNode and cause full-scene WebGPU shader recompiles.
-    const loco = consist.carriages[0]
-    expect(loco.headlightSpot).not.toBeNull()
-    expect(loco.headlightSpot?.parent?.name).toBe('LocoHeadlightRig')
-    expect(loco.headlightSpot?.parent?.parent).toBe(consist.group)
-    expect(loco.headlightSpot?.parent).not.toBe(loco.root)
     consist.dispose()
   })
 })

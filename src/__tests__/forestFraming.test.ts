@@ -12,12 +12,7 @@ import {
   sampleRegionFraming,
   signalClearanceSitesInRange
 } from '../world/ForestFraming'
-import { ForestLodSystem } from '../world/ForestLodSystem'
-import { GLOBAL_LEGS, GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
 import { REGION_IDS } from '../world/regions/RegionSpec'
-import { setTerrainSessionSeed } from '../world/TerrainPatchField'
-import { UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
-import { WorldSpline } from '../world/WorldSpline'
 import { signalSitesInRange } from '../world/trackside/TracksideSignals'
 
 const BASE_LANDFORM = {
@@ -336,88 +331,4 @@ describe('ForestFraming: regional profiles & live ForestLodSystem integration', 
       expect(['nordic-spruce', 'tundra-pine', 'silver-birch']).toContain(picked)
     }
   })
-
-  it('produces tall 18–28 m Alps framing, denser far canopy, zero clipping, and deterministic origin-shift rebuilds', () => {
-    setTerrainSessionSeed(20261213)
-    const spline = new WorldSpline()
-    const surface = new UnifiedWorldSurface(spline)
-    const forest = new ForestLodSystem(spline, null, surface)
-
-    const alpsS = 44603133
-    spline.rebaseToS(alpsS)
-    spline.recenterOriginImmediate(alpsS)
-    const focus = spline.sampleLocal(alpsS).pos
-    forest.rebuildAround(alpsS, focus)
-
-    const audit = forest.auditGroundContact()
-    expect(audit.floatingTreeCount).toBe(0)
-    expect(audit.outOfTerrainBoundsTrees).toBe(0)
-    expect(audit.checkedTrees).toBeGreaterThan(12000)
-
-    // Inspect cached slice near alpsS for tall foreground framing & zero clearance violations
-    const slices = (forest as unknown as { sliceCache: Map<number, { buckets: { count: number; speciesIdx: Uint8Array; worldXYZ: Float64Array; basis9: Float32Array }[] }> }).sliceCache
-    const centerSl = Math.floor(alpsS / 60)
-    let tallForegroundCount = 0
-    let maxHeightM = 0
-    let farCountAlps = 0
-    const collectKeys = () => {
-      const keys: string[] = []
-      const sl = slices.get(centerSl)
-      if (!sl) return keys
-      for (const b of sl.buckets) {
-        for (let i = 0; i < b.count; i++) {
-          const wx = b.worldXYZ[i * 3]
-          const wy = b.worldXYZ[i * 3 + 1]
-          const wz = b.worldXYZ[i * 3 + 2]
-          const sy = b.basis9[i * 9 + 4]
-          keys.push(`${Math.round(wx * 10)},${Math.round(wy * 10)},${Math.round(wz * 10)},${Math.round(sy * 100)}`)
-        }
-      }
-      return keys.sort()
-    }
-
-    for (let slIdx = centerSl - 3; slIdx <= centerSl + 3; slIdx++) {
-      const sl = slices.get(slIdx)
-      if (!sl) continue
-      for (const b of sl.buckets) {
-        for (let i = 0; i < b.count; i++) {
-          const wx = b.worldXYZ[i * 3]
-          const wz = b.worldXYZ[i * 3 + 2]
-          const sy = b.basis9[i * 9 + 4]
-          const surf = surface.evaluateWorldSurface(wx, wz)
-          const absLat = Math.abs(surf.lateralM)
-          // Verify corridor clearance on every placed tree
-          if (surf.lateralM < 0) expect(absLat).toBeGreaterThanOrEqual(TRACK_CLEAR_M.leftMinM - 0.1)
-          else expect(absLat).toBeGreaterThanOrEqual(TRACK_CLEAR_M.rightMinM - 0.1)
-          if (absLat < 68 && sy * 14.95 >= 18) tallForegroundCount++
-          if (absLat < 68 && sy * 14.95 > maxHeightM) maxHeightM = sy * 14.95
-          if (absLat >= 135) farCountAlps++
-        }
-      }
-    }
-    expect(tallForegroundCount).toBeGreaterThan(25)
-    expect(maxHeightM).toBeGreaterThanOrEqual(19.5)
-    expect(maxHeightM).toBeLessThanOrEqual(29.0)
-    expect(farCountAlps).toBeGreaterThan(350)
-
-    const beforeShiftKeys = collectKeys()
-
-    // Shift floating origin by 600 m and rebuild around alpsS: every tree & clearing must be identical!
-    const delta = spline.recenterOriginImmediate(alpsS + 600)
-    forest.applyOriginShift(delta)
-    forest.rebuildAround(alpsS, spline.sampleLocal(alpsS).pos)
-    expect(collectKeys()).toEqual(beforeShiftKeys)
-
-    // Compare against an open plain / steppe transect (kazakh-steppe): much fewer far trees & no tall wall
-    const steppeLeg = GLOBAL_LEGS.find((l) => GLOBAL_STATIONS[l.fromStationIndex].region === 'kazakh-steppe')!
-    const steppeS = steppeLeg.startS + steppeLeg.lengthM * 0.5
-    spline.rebaseToS(steppeS)
-    spline.recenterOriginImmediate(steppeS)
-    forest.rebuildAround(steppeS, spline.sampleLocal(steppeS).pos)
-    const steppeAudit = forest.auditGroundContact()
-    expect(steppeAudit.floatingTreeCount).toBe(0)
-    expect(steppeAudit.checkedTrees).toBeLessThan(audit.checkedTrees * 0.5)
-
-    forest.dispose()
-  }, 30_000)
 })

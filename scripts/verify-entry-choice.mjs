@@ -137,8 +137,11 @@ try {
   await activate(proceed)
   report.continued = await ride()
   assert.equal(report.continued.station, 'Sargans')
-  await activate('[data-solari-block="options"]')
-  await activate('.standby-entry')
+  // Exercise the visibility listener used when the player backgrounds the page.
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
   await find('.standby-card').waitFor()
   const scene = find('.standby-overlay .station-scene[data-ready=true]')
   await scene.waitFor()
@@ -157,6 +160,10 @@ try {
   })
   await shot('standby')
   await activate('[data-testid=standby-resume]')
+  await page.evaluate(() => {
+    delete document.hidden
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
   await find('.standby-overlay').waitFor({ state: 'detached' })
   report.resumed = await ride()
   await openDirectory(true)
@@ -172,6 +179,13 @@ try {
   report.departing = await inspect()
   assert.notEqual(report.departing.phase, 'dwelling')
   await shot('departing')
+  await activate('[data-solari-block="options"]')
+  await page.getByRole('dialog', { name: 'Options Menu', exact: true }).waitFor()
+  await shot('options')
+  if (!touch) {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await shot('options-narrow')
+  }
   assert.deepEqual(report.errors, [])
   report.ok = true
 } catch (error) {

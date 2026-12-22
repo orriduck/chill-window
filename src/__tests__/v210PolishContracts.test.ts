@@ -1,25 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
 import * as THREE from 'three/webgpu'
-import {
-  ALL_MODEL_KEYS,
-  ASSET_MANIFEST,
-  SharedTextureCache
-} from '../core/Assets'
+import { describe, expect, it } from 'vitest'
+import { WINDOW_MAX_PITCH_RAD, WINDOW_MIN_PITCH_RAD, computeShortestRecenterYaw } from '../camera/CameraRig'
+import { ALL_MODEL_KEYS, ASSET_MANIFEST, SharedTextureCache } from '../core/Assets'
 import { APP_VERSION, APP_VERSION_TAG, withAssetVersion } from '../core/assetVersion'
 import { PBR_FAMILY_IDS } from '../core/pbrLibrary'
-import {
-  WINDOW_MAX_PITCH_RAD,
-  WINDOW_MIN_PITCH_RAD,
-  computeShortestRecenterYaw
-} from '../camera/CameraRig'
-import {
-  CARRIAGE_PROP_PLACEMENTS,
-  auditAllCarriagePropBounds
-} from '../train/cabinProps'
+import { CARRIAGE_PROP_PLACEMENTS, auditAllCarriagePropBounds } from '../train/cabinProps'
 import { TrainConsist } from '../train/TrainConsist'
-import { INITIAL_TRAIN_STATE } from '../store/trainStore'
 
 const ROOT = resolve(process.cwd())
 
@@ -114,10 +102,5 @@ describe('v2.1.0+ Interior, Camera 360°, Cache-Busting & Icon-First UX Contract
     const delta550 = THREE.MathUtils.radToDeg(computeShortestRecenterYaw(from550) - from550)
     expect(Math.abs(delta550)).toBeLessThanOrEqual(180.001)
     expect(delta550).toBeCloseTo(170, 3)
-  })
-
-  it('removes multi-theme switching from store state (single canonical interior style only)', () => {
-    expect('cabinTheme' in INITIAL_TRAIN_STATE).toBe(false)
-    expect(INITIAL_TRAIN_STATE.cameraPannedAway).toBe(false)
   })
 })

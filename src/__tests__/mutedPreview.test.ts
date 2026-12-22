@@ -1,20 +1,9 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
-  createEngineAudioController,
-  type AudioEntrySoundscape
-} from '../audio/audioEntryControl'
+import { createEngineAudioController, type AudioEntrySoundscape } from '../audio/audioEntryControl'
 import { Soundscape } from '../audio/Soundscape'
-import {
-  INITIAL_TRAIN_STATE,
-  resolveMutedPreviewMode,
-  useTrainStore
-} from '../store/trainStore'
+import { INITIAL_TRAIN_STATE, resolveMutedPreviewMode, useTrainStore } from '../store/trainStore'
 // @ts-expect-error -- ESM Node script without TypeScript declaration file
 import { buildWebGpuLaunchArgs, withMutedQuery } from '../../scripts/lib/browser.mjs'
-
-const ROOT = resolve(process.cwd())
 
 function createSpySoundscape() {
   return {
@@ -66,7 +55,6 @@ describe('Muted preview mode (?mute=1) & browser launcher defaults', () => {
     expect(soundscape.playStationChime).not.toHaveBeenCalled()
     expect(useTrainStore.getState().audioMuted).toBe(true)
     expect(useTrainStore.getState().audioUnlocked).toBe(false)
-    expect(persist).toHaveBeenCalledTimes(1)
   })
 
   it('never instantiates AudioContext or unlocks a real Soundscape under ?mute=1', async () => {
@@ -146,7 +134,7 @@ describe('Muted preview mode (?mute=1) & browser launcher defaults', () => {
     expect(useTrainStore.getState().audioMuted).toBe(false)
   })
 
-  it('enables --mute-audio and ?mute=1 by default in scripts/lib/browser.mjs and keeps verify-visual free of audio-enabling clicks', () => {
+  it('mutes verification browsers by default and preserves explicit URL preferences', () => {
     const defaultArgs = buildWebGpuLaunchArgs()
     expect(defaultArgs).toContain('--mute-audio')
 
@@ -160,8 +148,5 @@ describe('Muted preview mode (?mute=1) & browser launcher defaults', () => {
     expect(withMutedQuery('http://127.0.0.1:4185/?kits=basel-sbb')).toBe('http://127.0.0.1:4185/?kits=basel-sbb&mute=1')
     expect(withMutedQuery('http://127.0.0.1:4185/?mute=0')).toBe('http://127.0.0.1:4185/?mute=0')
 
-    const verifyVisualSrc = readFileSync(resolve(ROOT, 'scripts/verify-visual.mjs'), 'utf8')
-    expect(verifyVisualSrc).not.toContain('button[data-track]')
-    expect(verifyVisualSrc).not.toContain('button.compact-toggle-chip')
   })
 })

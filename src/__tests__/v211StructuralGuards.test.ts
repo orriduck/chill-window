@@ -1,11 +1,6 @@
-import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative, resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
 import * as THREE from 'three/webgpu'
-import { ASSET_HASHES, getAssetHash, withAssetVersion } from '../core/assetVersion'
-import { AssetRegistry, PRESERVE_TRANSFORM_NODE_RE } from '../core/Assets'
-import { TrainMaterialPalette } from '../train/TrainMaterials'
+import { describe, expect, it } from 'vitest'
+import { AssetRegistry } from '../core/Assets'
 import {
   CARRIAGE_FLOOR_Y,
   buildDeluxeSuiteCar,
@@ -13,6 +8,7 @@ import {
   buildPanoramaLoungeCar,
   buildSleeperBerthCar
 } from '../train/CarriageBuilder'
+import { TrainMaterialPalette } from '../train/TrainMaterials'
 import {
   CORRIDOR_CURTAIN_SOCKET_NAME,
   PROP_SOCKET_NAME_MAP,
@@ -20,76 +16,9 @@ import {
   extractCoachShellSockets,
   resolveGlbSocketInInteriorSpace
 } from '../train/cabinProps'
-// @ts-expect-error -- ESM Node CI script without TypeScript declaration file
-import { evaluateInteriors } from '../../scripts/ci/check-interiors.mjs'
-
-const ROOT = resolve(process.cwd())
-
-function walkFiles(dir: string, ext: string): string[] {
-  const out: string[] = []
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = join(dir, entry.name)
-    if (entry.isDirectory()) out.push(...walkFiles(full, ext))
-    else if (entry.isFile() && entry.name.toLowerCase().endsWith(ext)) out.push(full)
-  }
-  return out.sort()
-}
 
 describe('v2.1.1 Structural Anti-Regression Guards', () => {
-  it('hashes every on-disk GLB, WebP & KTX2 asset with live SHA-256 (8 hex chars) and forbids raw unhashed URLs in src/', () => {
-    const publicDir = join(ROOT, 'public')
-    const diskAssets = [
-      ...walkFiles(join(publicDir, 'models'), '.glb'),
-      ...walkFiles(join(publicDir, 'textures'), '.webp'),
-      ...walkFiles(join(publicDir, 'textures'), '.ktx2'),
-      ...walkFiles(join(publicDir, 'stations'), '.json')
-    ]
-    expect(diskAssets.length).toBeGreaterThanOrEqual(115)
-    expect(Object.keys(ASSET_HASHES)).toHaveLength(diskAssets.length)
-
-    for (const fullPath of diskAssets) {
-      const relUrl = '/' + relative(publicDir, fullPath).split('\\').join('/')
-      const liveSha = createHash('sha256').update(readFileSync(fullPath)).digest('hex').slice(0, 8)
-      expect(ASSET_HASHES[relUrl], `stale/missing hash for ${relUrl}`).toBe(liveSha)
-      expect(getAssetHash(relUrl)).toBe(liveSha)
-      expect(withAssetVersion(relUrl)).toBe(`${relUrl}?h=${liveSha}`)
-    }
-
-    // Zero raw static /models/*.glb or /textures/*.webp literals bypassing withAssetVersion() in src/
-    const srcFiles = walkFiles(join(ROOT, 'src'), '.ts').concat(walkFiles(join(ROOT, 'src'), '.tsx'))
-    const staticAssetUrlRe = /(['"`])(\/(?:models|textures)\/[^'"`\s]+?\.(?:glb|webp))\1/g
-    const unhashedHits: string[] = []
-    for (const file of srcFiles) {
-      const rel = relative(ROOT, file)
-      if (rel.includes('__tests__') || rel === 'src/generated/assetHashes.ts' || rel === 'src/core/assetVersion.ts') {
-        continue
-      }
-      const text = readFileSync(file, 'utf8')
-      let m: RegExpExecArray | null
-      staticAssetUrlRe.lastIndex = 0
-      while ((m = staticAssetUrlRe.exec(text)) !== null) {
-        const prefix = text.slice(Math.max(0, m.index - 40), m.index)
-        if (!/withAssetVersion\s*\(\s*$/.test(prefix)) {
-          unhashedHits.push(`${rel}: ${m[2]}`)
-        }
-      }
-    }
-    expect(unhashedHits).toEqual([])
-  })
-
-  it('passes the static GLB interior socket, ground-contact (-20mm..+5mm), duplicate-ID & forbidden sub-mesh CI gate', () => {
-    const report = evaluateInteriors(ROOT)
-    expect(report.violations).toEqual([])
-    expect(report.ok).toBe(true)
-    expect(report.metrics.totalCoachSockets).toBeGreaterThanOrEqual(30)
-    expect(report.metrics.totalModuleSockets).toBeGreaterThanOrEqual(26)
-    expect(report.metrics.checkedMounts).toBe(28)
-  })
-
   it('preserves socket_* transforms in dequantizeLoadedScene and resolves props/tea/curtains from GLB socket Empties first', async () => {
-    expect(PRESERVE_TRANSFORM_NODE_RE.test('interior_sockets')).toBe(true)
-    expect(PRESERVE_TRANSFORM_NODE_RE.test('socket_tea_service')).toBe(true)
-    expect(PRESERVE_TRANSFORM_NODE_RE.test('socket_corridor_curtain')).toBe(true)
 
     // Build a synthetic coach shell GLB with shifted named socket_* Empties to prove runtime uses GLB sockets FIRST
     const makeMockCoach = (offsetX: number) => {

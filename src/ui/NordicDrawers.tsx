@@ -31,7 +31,7 @@ const CARRIAGE_CHIPS: readonly {
  * - Developer controls (`Display Clarity` & `Cruise Speed`) strictly gated behind `?debug=1` / `Shift+Alt+D`
  * - Discreet `/about` link & version tag
  */
-export const MenuSheet: React.FC<{ onClose: () => void; standby?: React.ReactNode }> = ({ onClose, standby }) => {
+export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const activeCarriage = useTrainStore((s) => s.activeCarriage)
   const stationPhase = useTrainStore((s) => s.stationPhase)
   const stationHold = useTrainStore((s) => s.stationHold)
@@ -180,7 +180,6 @@ export const MenuSheet: React.FC<{ onClose: () => void; standby?: React.ReactNod
 
       <div className="compact-divider" />
       <div className="compact-footer-row">
-        {standby}
         <a href="/about" className="compact-about-link">About &amp; Licenses</a>
         <a
           href="/about"

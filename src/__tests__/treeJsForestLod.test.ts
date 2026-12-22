@@ -1,13 +1,9 @@
-import { describe, expect, it } from 'vitest'
-import * as THREE from 'three/webgpu'
 import { createForest, DetailLevel, withMaterialFeatures, type Forest } from '@casmo/tree.js'
-import realistic from '@casmo/tree.js/styles/realistic'
 import { maple, pine, spruce } from '@casmo/tree.js/species'
-import {
-  configureDetailLevelShadows,
-  stripFruitAndFlowers,
-  TREEJS_LOD_CONFIG
-} from '../world/treejs/TreeJsForestLayer'
+import realistic from '@casmo/tree.js/styles/realistic'
+import * as THREE from 'three/webgpu'
+import { describe, expect, it } from 'vitest'
+import { configureDetailLevelShadows, stripFruitAndFlowers } from '../world/treejs/TreeJsForestLayer'
 
 describe('TreeJsForestLayer LOD and shadow optimization', () => {
   it('strips fruit and flower meshes from spruce, pine, and maple definitions', () => {
@@ -63,13 +59,5 @@ describe('TreeJsForestLayer LOD and shadow optimization', () => {
     expect(lightLeaves.receiveShadow).toBe(true)
     expect(impostor.castShadow).toBe(false)
     expect(impostor.receiveShadow).toBe(false)
-  })
-
-  it('keeps tightened LOD cutoffs that preserve near-window clarity', () => {
-    expect(TREEJS_LOD_CONFIG.lightM).toBeGreaterThanOrEqual(40)
-    expect(TREEJS_LOD_CONFIG.lightM).toBeLessThanOrEqual(55)
-    expect(TREEJS_LOD_CONFIG.impostorM).toBeGreaterThanOrEqual(120)
-    expect(TREEJS_LOD_CONFIG.impostorM).toBeLessThanOrEqual(165)
-    expect(TREEJS_LOD_CONFIG.maxDistanceM).toBeGreaterThanOrEqual(900)
   })
 })

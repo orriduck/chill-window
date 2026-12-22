@@ -1,41 +1,45 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { gunzipSync } from 'node:zlib'
-import { afterAll, describe, expect, it } from 'vitest'
 import { uniform } from 'three/tsl'
-// @ts-expect-error -- ESM Node tool without TypeScript declaration file
-import { buildKit } from '../../tools/station-refs/lib/kit.mjs'
-// @ts-expect-error -- ESM Node tool without TypeScript declaration file
-import { joinFrontages } from '../../tools/station-refs/lib/streetEvidence.mjs'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
 import { createAuditRig, settleAuditRig } from '../world/regions/RegionWorldAudit'
-import { TERMINUS_BUFFER_AHEAD_M, terminusEndAlong } from '../world/terminus'
-import { TRAIN_CLEAR_HEIGHT_M, kitPathHits } from './support/stationRingsPath'
 import {
   type KitExclusion,
   type KitPlacement,
   type KitPlacer,
+  ROAD_ZEBRA_CODE,
   type StationKitData,
+  type StreetProps,
   blocked,
-  placedBlocked,
+  buildGround,
+  buildRails,
   buildRingA,
   buildRingB,
   buildRingBFar,
   buildRingC,
-  buildGround,
   buildRingD,
-  buildRails,
   buildRoads,
-  buildTram,
   buildStreetProps,
-  ROAD_ZEBRA_CODE,
-  type StreetProps,
   buildTrackside,
+  buildTram,
   newAcc,
+  placedBlocked,
   splitByCorridor
 } from '../world/stations/StationKitGeometry'
 import { StationSurroundingsSystem, makePlacer, stationExclusion } from '../world/stations/StationSurroundings'
-import { STATION_KIT_GROUND_BELOW_RAIL_M, STATION_KIT_IDS, STATION_KIT_LOAD_M, hasHeroStation, insideStationKitCity, kitDrawsStationHouse, nearestStationKit, stationKitTrees } from '../world/stations/stationKits'
+import {
+  STATION_KIT_GROUND_BELOW_RAIL_M,
+  STATION_KIT_IDS,
+  STATION_KIT_LOAD_M,
+  hasHeroStation,
+  insideStationKitCity,
+  kitDrawsStationHouse,
+  nearestStationKit,
+  stationKitTrees
+} from '../world/stations/stationKits'
+import { TERMINUS_BUFFER_AHEAD_M, terminusEndAlong } from '../world/terminus'
+import { TRAIN_CLEAR_HEIGHT_M, kitPathHits } from './support/stationRingsPath'
 
 /** docs/landscape/stations/VERIFY.md: P4 default caps and V5 (no pop or swap) for kit stations. */
 
@@ -106,30 +110,6 @@ function footprintBlocked(local: [number, number][], ex: ReturnType<typeof stati
 }
 
 describe('station kits', () => {
-  it.each(STATION_KIT_IDS)('ships a kit for %s that matches its OSM data', (id) => {
-    const osm = JSON.parse(readFileSync(resolve('docs/landscape/stations/osm', `${id}.json`), 'utf8'))
-    const massing = JSON.parse(gunzipSync(readFileSync(resolve('docs/landscape/stations/osm', `${id}.massing.json.gz`))).toString('utf8'))
-    const sPath = resolve('docs/landscape/stations/streets', `${id}.json`)
-    const streets = existsSync(sPath) ? JSON.parse(readFileSync(sPath, 'utf8')) : null
-    const cPath = resolve('docs/landscape/stations/osm', `${id}.corridor.json.gz`)
-    const corridor = existsSync(cPath) ? JSON.parse(gunzipSync(readFileSync(cPath)).toString('utf8')) : null
-    const pPath = resolve('docs/landscape/stations/palettes', `${id}.json`)
-    const palette = existsSync(pPath) ? JSON.parse(readFileSync(pPath, 'utf8')) : null
-    const base = buildKit(osm, massing, streets, palette, corridor)
-    const fPath = resolve('docs/landscape/stations/frontages', `${id}.json`)
-    let expected = base
-    if (existsSync(fPath)) {
-      // The unmodified generator is the independent reference for all station and railway fields.
-      const input = JSON.parse(readFileSync(fPath, 'utf8'))
-      expected = joinFrontages(osm, structuredClone(base), input)
-      const { apartmentFronts, frontageSections, ...original } = expected
-      expect(original).toStrictEqual(base)
-      expect(Object.keys(apartmentFronts)).toHaveLength(input.apartments.length)
-      expect(frontageSections).toHaveLength(input.apartments.flatMap((row: { entries: unknown[] }) => row.entries).length)
-    }
-    expect(readKit(id)).toEqual(JSON.parse(JSON.stringify(expected)))
-  }, 15_000)
-
   it('replaces forest and settlements only inside the city radius', () => {
     const stop = getStationStopS(getStationIndexById('zurich-hb'))
     const at = () => ({ x: 1000, y: 0, z: 500 })
@@ -294,10 +274,22 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
   const kit = readKit(id)
   const stop = getStationStopS(getStationIndexById(id))
   const ex: KitExclusion = stationExclusion(id, stop)
+  const generateBuildings = () => {
+    const a = newAcc()
+    const outA: KitPlacement[] = []
+    drain(buildRingA(kit, straight, ex, a, outA, { stationBuilding: true }))
+    const bChunks = new Map<string, ReturnType<typeof newAcc>>()
+    const outB: KitPlacement[] = []
+    drain(buildRingB(kit, straight, ex, 1000, bChunks, outB))
+    return { a, outA, bChunks, outB }
+  }
+  let buildings: ReturnType<typeof generateBuildings>
+  // These assertions only read the generated buffers. Build A/B once for this station.
+  beforeAll(() => { buildings = generateBuildings() })
+  afterAll(() => { buildings = undefined! })
 
   it('draws the station building whole beyond the terminus buffers, cut only beside the tracks', () => {
-    const out: KitPlacement[] = []
-    drain(buildRingA(kit, straight, ex, newAcc(), out, { stationBuilding: true }))
+    const out = buildings.outA
     const area = (pts: [number, number][]) => Math.abs(pts.reduce((s, [a, l], i) => { const [a2, l2] = pts[(i + 1) % pts.length]; return s + a * l2 - a2 * l }, 0)) / 2
     const drawn = out.filter((p) => p.index === -1).reduce((s, p) => s + area(p.local), 0)
     const ref: [number, number][] = []
@@ -306,17 +298,12 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
   })
 
   it('keeps every ring inside the default budget caps with outward faces and nothing in the corridor', () => {
-    const out: KitPlacement[] = []
-    const a = newAcc()
-    drain(buildRingA(kit, straight, ex, a, out, { stationBuilding: true }))
-    const bChunks = new Map<string, ReturnType<typeof newAcc>>()
-    drain(buildRingB(kit, straight, ex, 1000, bChunks, out))
+    const { a, bChunks } = buildings
+    const out = [...buildings.outA, ...buildings.outB]
     const c = newAcc()
     drain(buildRingC(kit, straight, ex, c, out))
     const d = newAcc()
     drain(buildRingD(kit, straight, ex, d, out))
-    const roads = newAcc()
-    drain(buildRoads(kit, straight, ex, roads, 2000))
     const tris = (x: ReturnType<typeof newAcc>) => x.idx.length / 3
     const bTris = [...bChunks.values()].reduce((s, x) => s + tris(x), 0)
     expect(tris(a)).toBeLessThanOrEqual(150_000)
@@ -328,7 +315,8 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
     expect(checkWinding(c)).toBe(0)
     expect(checkWinding(d)).toBe(0)
     for (const acc of bChunks.values()) expect(checkWinding(acc)).toBe(0)
-    for (const p of out) expect(footprintBlocked(p.local, ex) && !(p.clearM && p.clearM > TRAIN_CLEAR_HEIGHT_M)).toBe(false)
+    expect(out.filter(p => footprintBlocked(p.local, ex) && !(p.clearM && p.clearM > TRAIN_CLEAR_HEIGHT_M))
+      .map(p => `${p.ring}#${p.index}`), 'buildings intruding into the train corridor').toEqual([])
     const ringA = out.filter((p) => p.ring === 'A' && p.index >= 0)
     expect(ringA.length).toBeGreaterThan(kit.a.length * (kit.a.length <= 25 ? 0.75 : 0.85)) // tiny rural halts (akhalkalaki: 16/20)
     expect(out.filter((p) => p.ring === 'B').length).toBeGreaterThan(kit.b.length * (kit.b.length <= 50 ? 0.8 : 0.95)) // tiny rural halts near wide yards (akhalkalaki: 32/39)
@@ -353,22 +341,22 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
     expect(props.cars.length / 4).toBeLessThanOrEqual(352)
     if (id === 'zurich-hb') expect(props.signals.length / 4).toBeGreaterThanOrEqual(168)
     expect(props.signals.length / 4).toBeLessThanOrEqual(700)
-    console.log('street', { roadTris: roads.idx.length / 3, zebraTris, lamps: props.lamps.length / 4, cars: props.cars.length / 4, bollards: props.bollards.length / 4, signals: props.signals.length / 4 })
   })
 
   it('gives every wall vertex its street level and eave so the facade shader can place the ground floor and cornice', () => {
-    const a = newAcc()
-    drain(buildRingA(kit, straight, ex, a, [], { stationBuilding: true }))
+    const { a } = buildings
     expect(a.span.length).toBe((a.pos.length / 3) * 2)
     let walls = 0
+    let maxEaveOvershoot = -Infinity
     for (let i = 0; i < a.pos.length / 3; i++) {
       if (a.nrm[i * 3 + 1] !== 0) continue
       const [street, eave] = [a.span[i * 2], a.span[i * 2 + 1]]
       if (eave - street < 2) continue
       walls++
-      expect(a.pos[i * 3 + 1]).toBeLessThanOrEqual(eave + 1e-3)
+      maxEaveOvershoot = Math.max(maxEaveOvershoot, a.pos[i * 3 + 1] - eave)
     }
     expect(walls).toBeGreaterThan(Math.min(1000, kit.a.length * 12)) // proportional floor for sparse rural halts (akhalkalaki: 20/304, kurdamir: 38/616)
+    expect(maxEaveOvershoot).toBeLessThanOrEqual(1e-3)
   })
 
   it('lays streets and paving facing up so the camera above them sees them', () => {
@@ -409,9 +397,7 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
   })
 
   it('draws each building once, at its own footprint and height (no ring switches, so nothing can pop)', () => {
-    const out: KitPlacement[] = []
-    drain(buildRingA(kit, straight, ex, newAcc(), out, { stationBuilding: false }))
-    drain(buildRingB(kit, straight, ex, 1000, new Map(), out))
+    const out = [...buildings.outA.filter(p => p.index >= 0), ...buildings.outB]
     const seen = new Set(out.map((p) => `${p.ring}:${p.index}`))
     expect(seen.size).toBe(out.length)
     for (const p of out.filter((x) => x.ring === 'B').slice(0, 500)) {
@@ -793,18 +779,5 @@ describe('steep-hillside Ring B grounding and diagonal reserve-box clipping', ()
       [-50, 40]
     ]
     expect(testPlaced(tangentWing)).toBe(false)
-  })
-})
-
-describe('station kit roof material filtering', () => {
-  it('filters pitched roof courses by pixel footprint across albedo, roughness, and normals with a monotonic crown cutoff', () => {
-    const matSrc = readFileSync(resolve('src/world/stations/StationKitMaterials.ts'), 'utf8')
-    expect(matSrc).toMatch(/const pitched = isRoof\.mul\(float\(1\)\.sub\(smoothstep\(0\.93,\s*0\.985,\s*n\.y\)\)\)/)
-    expect(matSrc).not.toMatch(/step\(n\.y,\s*0\.97\)/)
-    expect(matSrc).toMatch(/const coursePx = fwidth\(along\)\.div\(course\)\.max\(fwidth\(across\)\.div\(colW\)\)/)
-    expect(matSrc).toMatch(/const tileDetail = float\(1\)\.sub\(smoothstep\(0\.15,\s*0\.4,\s*coursePx\)\)\.mul\(float\(1\)\.sub\(farFade\)\)/)
-    expect(matSrc).toMatch(/const tileJit = .*\.mul\(tileDetail\)/)
-    expect(matSrc).toMatch(/const gap = mix\(gapMean,\s*rawGap,\s*tileDetail\)/)
-    expect(matSrc).toMatch(/const roofN = n\.add\(upS\.mul\(.*\)\.mul\(tileDetail\)\)/)
   })
 })

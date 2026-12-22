@@ -64,8 +64,6 @@ describe.each(auditedRegions())('region world audit: %s', (region: RegionId) => 
     rig.dispose()
   }, 120_000)
 
-  it.todo('keeps every socket_ground_* of region buildings within -0.5..+0.05 m of the rendered terrain (needs region building kits)')
-  it.todo('keeps pier feet on ground or water within 0.3 m and paddy/canal water below the ballast (needs region bridge and water kits)')
 })
 
 describe.each(auditedRegions())('region world audit: %s, stability', (region: RegionId) => {

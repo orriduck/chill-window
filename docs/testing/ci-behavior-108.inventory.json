@@ -1,0 +1,2430 @@
+{
+  "base": "acfa87bf4db4bb9c71d8c94718a394f2c29264f1",
+  "verifiedAt": "2026-12-22T03:26:18.928Z",
+  "environment": {
+    "time": "2026-12-22T03:05:31.459Z",
+    "os": "27.4.0",
+    "arch": "arm64",
+    "cpu": "Apple M1 Max",
+    "cores": 10,
+    "load": [
+      14.58349609375,
+      20.21240234375,
+      33.39111328125
+    ],
+    "node": "v26.6.0"
+  },
+  "before": {
+    "files": 108,
+    "total": 1199,
+    "passed": 1196,
+    "failed": 1,
+    "todo": 2,
+    "seconds": 202.142
+  },
+  "after": {
+    "files": 109,
+    "total": 1118,
+    "passed": 1118,
+    "failed": 0,
+    "todo": 0,
+    "seconds": 167.644
+  },
+  "removed": 90,
+  "added": 9,
+  "retained": 1109,
+  "files": [
+    {
+      "file": "aboutPage.test.ts",
+      "before": {
+        "cases": 6,
+        "seconds": 0.258,
+        "failed": []
+      },
+      "after": {
+        "cases": 6,
+        "seconds": 0.08,
+        "failed": []
+      }
+    },
+    {
+      "file": "assetsFoundry.test.ts",
+      "before": {
+        "cases": 5,
+        "seconds": 4.753,
+        "failed": []
+      },
+      "after": {
+        "cases": 2,
+        "seconds": 0.007,
+        "failed": []
+      }
+    },
+    {
+      "file": "atlasBoarding.test.ts",
+      "before": {
+        "cases": 5,
+        "seconds": 0.263,
+        "failed": []
+      },
+      "after": {
+        "cases": 5,
+        "seconds": 0.065,
+        "failed": []
+      }
+    },
+    {
+      "file": "cabinAndAtlas.test.ts",
+      "before": {
+        "cases": 4,
+        "seconds": 0.535,
+        "failed": []
+      },
+      "after": {
+        "cases": 3,
+        "seconds": 0.016,
+        "failed": []
+      }
+    },
+    {
+      "file": "cabinJourney.test.ts",
+      "before": {
+        "cases": 7,
+        "seconds": 0.564,
+        "failed": []
+      },
+      "after": {
+        "cases": 7,
+        "seconds": 0.226,
+        "failed": []
+      }
+    },
+    {
+      "file": "captureCheck.test.ts",
+      "before": {
+        "cases": 2,
+        "seconds": 0.015,
+        "failed": []
+      },
+      "after": {
+        "cases": 2,
+        "seconds": 0.006,
+        "failed": []
+      }
+    },
+    {
+      "file": "checkSkillLoop.test.ts",
+      "before": {
+        "cases": 9,
+        "seconds": 0.102,
+        "failed": []
+      },
+      "after": {
+        "cases": 9,
+        "seconds": 0.027,
+        "failed": []
+      }
+    },
+    {
+      "file": "coastline.test.ts",
+      "before": {
+        "cases": 6,
+        "seconds": 0.036,
+        "failed": []
+      },
+      "after": {
+        "cases": 6,
+        "seconds": 0.017,
+        "failed": []
+      }
+    },
+    {
+      "file": "consistLod.test.ts",
+      "before": {
+        "cases": 3,
+        "seconds": 5.559,
+        "failed": []
+      },
+      "after": {
+        "cases": 3,
+        "seconds": 1.803,
+        "failed": []
+      }
+    },
+    {
+      "file": "curvedPlatforms.test.ts",
+      "before": {
+        "cases": 6,
+        "seconds": 2.239,
+        "failed": []
+      },
+      "after": {
+        "cases": 6,
+        "seconds": 0.903,
+        "failed": []
+      }
+    },
+    {
+      "file": "cutawayAndOptics.test.ts",
+      "before": {
+        "cases": 3,
+        "seconds": 0.357,
+        "failed": []
+      },
+      "after": {
+        "cases": 3,
+        "seconds": 0.21,
+        "failed": []
+      }
+    },
+    {
+      "file": "debugCamera.test.ts",
+      "before": {
+        "cases": 3,
+        "seconds": 0.08,
+        "failed": []
+      },
+      "after": {
+        "cases": 3,
+        "seconds": 0.007,
+        "failed": []
+      }
+    },
+    {
+      "file": "demVoidFilter.test.ts",
+      "before": {
+        "cases": 11,
+        "seconds": 0.217,
+        "failed": []
+      },
+      "after": {
+        "cases": 10,
+        "seconds": 0.049,
+        "failed": []
+      }
+    },
+    {
+      "file": "deploySmoke.test.ts",
+      "before": {
+        "cases": 3,
+        "seconds": 0.007,
+        "failed": []
+      },
+      "after": {
+        "cases": 3,
+        "seconds": 0.007,
+        "failed": []
+      }
+    },
+    {
+      "file": "doubleTrackAndStations.test.ts",
+      "before": {
+        "cases": 7,
+        "seconds": 4.109,
+        "failed": []
+      },
+      "after": {
+        "cases": 7,
+        "seconds": 2.107,
+        "failed": []
+      }
+    },
+    {
+      "file": "farExteriorCamera.test.ts",
+      "before": {
+        "cases": 3,
+        "seconds": 0.662,
+        "failed": []
+      },
+      "after": {
+        "cases": 3,
+        "seconds": 0.277,
+        "failed": []
+      }
+    },
+    {
+      "file": "forestFraming.test.ts",
+      "before": {
+        "cases": 7,
+        "seconds": 6.868,
+        "failed": []
+      },
+      "after": {
+        "cases": 6,
+        "seconds": 0.056,
+        "failed": []
+      }
+    },
+    {
+      "file": "frameLimiter.test.ts",
+      "before": {
+        "cases": 9,
+        "seconds": 0.065,
+        "failed": []
+      },
+      "after": {
+        "cases": 9,
+        "seconds": 0.027,
+        "failed": []
+      }
+    },
+    {
+      "file": "frameShare.test.ts",
+      "before": {
+        "cases": 10,
+        "seconds": 0.073,
+        "failed": []
+      },
+      "after": {
+        "cases": 10,
+        "seconds": 0.033,
+        "failed": []
+      }
+    },
+    {
+      "file": "frameStability.test.ts",
+      "before": {
+        "cases": 4,
+        "seconds": 0.011,
+        "failed": []
+      },
+      "after": {
+        "cases": 4,
+        "seconds": 0.011,
+        "failed": []
+      }
+    },
+    {
+      "file": "globalNetworkAndClimate.test.ts",
+      "before": {
+        "cases": 11,
+        "seconds": 0.824,
+        "failed": []
+      },
+      "after": {
+        "cases": 11,
+        "seconds": 0.365,
+        "failed": []
+      }
+    },
+    {
+      "file": "highSpeedExperience.test.ts",
+      "before": {
+        "cases": 5,
+        "seconds": 3.904,
+        "failed": []
+      },
+      "after": {
+        "cases": 5,
+        "seconds": 1.053,
+        "failed": []
+      }
+    },
+    {
+      "file": "hokkaidoHouses.test.ts",
+      "before": {
+        "cases": 2,
+        "seconds": 0.716,
+        "failed": []
+      },
+      "after": {
+        "cases": 1,
+        "seconds": 0.012,
+        "failed": []
+      }
+    },
+    {
+      "file": "horizonBands.test.ts",
+      "before": {
+        "cases": 37,
+        "seconds": 13.758,
+        "failed": []
+      },
+      "after": {
+        "cases": 35,
+        "seconds": 5.791,
+        "failed": []
+      }
+    },
+    {
+      "file": "jiangnanIsolation.test.ts",
+      "before": {
+        "cases": 8,
+        "seconds": 14.063,
+        "failed": []
+      },
+      "after": {
+        "cases": 8,
+        "seconds": 0.022,
+        "failed": []
+      }
+    },
+    {
+      "file": "jiangnanSkyline.test.ts",
+      "before": {
+        "cases": 2,
+        "seconds": 4.444,
+        "failed": []
+      },
+      "after": {
+        "cases": 2,
+        "seconds": 1.177,
+        "failed": []
+      }
+    },
+    {
+      "file": "jiangnanWaterTowns.test.ts",
+      "before": {
+        "cases": 4,
+        "seconds": 1.871,
+        "failed": []
+      },
+      "after": {
+        "cases": 4,
+        "seconds": 0.676,
+        "failed": []
+      }
+    },
+    {
+      "file": "journeyPersistence.test.ts",
+      "before": null,
+      "after": {
+        "cases": 4,
+        "seconds": 0.01,
+        "failed": []
+      }
+    },
+    {
+      "file": "kazakhFarField.test.ts",
+      "before": {
+        "cases": 3,
+        "seconds": 0.142,
+        "failed": []
+      },
+      "after": {
+        "cases": 3,
+        "seconds": 0.011,
+        "failed": []
+      }
+    },
+    {
+      "file": "kitStreetFrame.test.ts",
+      "before": {
+        "cases": 14,
+        "seconds": 2.826,
+        "failed": []
+      },
+      "after": {
+        "cases": 14,
+        "seconds": 0.886,
+        "failed": []
+      }
+    },
+    {
+      "file": "landCover.test.ts",
+      "before": {
+        "cases": 2,
+        "seconds": 0.005,
+        "failed": []
+      },
+      "after": {
+        "cases": 2,
+        "seconds": 0.004,
+        "failed": []
+      }
+    },
+    {
+      "file": "landscapeScore.test.ts",
+      "before": {
+        "cases": 11,
+        "seconds": 0.094,
+        "failed": []
+      },
+      "after": {
+        "cases": 11,
+        "seconds": 0.037,
+        "failed": []
+      }
+    },
+    {
+      "file": "layerArchAndInteriorPipeline.test.ts",
+      "before": {
+        "cases": 5,
+        "seconds": 0.485,
+        "failed": []
+      },
+      "after": {
+        "cases": 5,
+        "seconds": 0.257,
+        "failed": []
+      }
+    },
+    {
+      "file": "mobileCompat.test.ts",
+      "before": {
+        "cases": 10,
+        "seconds": 0.053,
+        "failed": []
+      },
+      "after": {
+        "cases": 9,
+        "seconds": 0.019,
+        "failed": []
+      }
+    },
+    {
+      "file": "mutedPreview.test.ts",
+      "before": {
+        "cases": 5,
+        "seconds": 0.109,
+        "failed": []
+      },
+      "after": {
+        "cases": 5,
+        "seconds": 0.073,
+        "failed": []
+      }
+    },
+    {
+      "file": "nordicUi.test.ts",
+      "before": {
+        "cases": 7,
+        "seconds": 0.434,
+        "failed": []
+      },
+      "after": {
+        "cases": 3,
+        "seconds": 0.078,
+        "failed": []
+      }
+    },
+    {
+      "file": "perfAndDisposal.test.ts",
+      "before": {
+        "cases": 6,
+        "seconds": 3.028,
+        "failed": []
+      },
+      "after": {
+        "cases": 6,
+        "seconds": 0.943,
+        "failed": []
+      }
+    },
+    {
+      "file": "perfBootJumpMem.test.ts",
+      "before": {
+        "cases": 7,
+        "seconds": 5.242,
+        "failed": []
+      },
+      "after": {
+        "cases": 5,
+        "seconds": 2.177,
+        "failed": []
+      }
+    },
+    {
+      "file": "perfJsHeadroomWindowTris.test.ts",
+      "before": {
+        "cases": 7,
+        "seconds": 2.716,
+        "failed": []
+      },
+      "after": {
+        "cases": 5,
+        "seconds": 0.923,
+        "failed": []
+      }
+    },
+    {
+      "file": "pipelineWarmup.test.ts",
+      "before": {
+        "cases": 8,
+        "seconds": 0.362,
+        "failed": []
+      },
+      "after": {
+        "cases": 3,
+        "seconds": 0.016,
+        "failed": []
+      }
+    },
+    {
+      "file": "placePanel.test.ts",
+      "before": {
+        "cases": 2,
+        "seconds": 0.007,
+        "failed": []
+      },
+      "after": {
+        "cases": 2,
+        "seconds": 0.003,
+        "failed": []
+      }
+    },
+    {
+      "file": "pruneWorktrees.test.ts",
+      "before": {
+        "cases": 4,
+        "seconds": 10.343,
+        "failed": [
+          "classifies merged/clean vs unmerged/dirty/locked/keep and applies safely without touching skipped worktrees"
+        ]
+      },
+      "after": {
+        "cases": 4,
+        "seconds": 1.093,
+        "failed": []
+      }
+    },
+    {
+      "file": "railwayContinuity.test.ts",
+      "before": {
+        "cases": 5,
+        "seconds": 0.741,
+        "failed": []
+      },
+      "after": {
+        "cases": 5,
+        "seconds": 0.37,
+        "failed": []
+      }
+    },
+    {
+      "file": "railwaySignalAspects.test.ts",
+      "before": {
+        "cases": 6,
+        "seconds": 0.131,
+        "failed": []
+      },
+      "after": {
+        "cases": 6,
+        "seconds": 0.044,
+        "failed": []
+      }
+    },
+    {
+      "file": "realTrack.test.ts",
+      "before": {
+        "cases": 76,
+        "seconds": 9.217,
+        "failed": []
+      },
+      "after": {
+        "cases": 76,
+        "seconds": 4.184,
+        "failed": []
+      }
+    },
+    {
+      "file": "reedLod.test.ts",
+      "before": {
+        "cases": 1,
+        "seconds": 0.077,
+        "failed": []
+      },
+      "after": {
+        "cases": 1,
+        "seconds": 0.017,
+        "failed": []
+      }
+    },
+    {
+      "file": "regionAssetGate.test.ts",
+      "before": {
+        "cases": 9,
+        "seconds": 0.294,
+        "failed": []
+      },
+      "after": {
+        "cases": 8,
+        "seconds": 0.08,
+        "failed": []
+      }
+    },
+    {
+      "file": "regionContract.test.ts",
+      "before": {
+        "cases": 13,
+        "seconds": 6.065,
+        "failed": []
+      },
+      "after": {
+        "cases": 13,
+        "seconds": 0.895,
+        "failed": []
+      }
+    },
+    {
+      "file": "regionShots.test.ts",
+      "before": {
+        "cases": 7,
+        "seconds": 0.142,
+        "failed": []
+      },
+      "after": {
+        "cases": 7,
+        "seconds": 0.03,
+        "failed": []
+      }
+    },
+    {
+      "file": "regionWorldAudit.test.ts",
+      "before": {
+        "cases": 11,
+        "seconds": 38.251,
+        "failed": []
+      },
+      "after": {
+        "cases": 9,
+        "seconds": 20.408,
+        "failed": []
+      }
+    },
+    {
+      "file": "renderFoundation.test.ts",
+      "before": {
+        "cases": 7,
+        "seconds": 0.03,
+        "failed": []
+      },
+      "after": {
+        "cases": 6,
+        "seconds": 0.018,
+        "failed": []
+      }
+    },
+    {
+      "file": "renderStability.test.ts",
+      "before": {
+        "cases": 16,
+        "seconds": 135.466,
+        "failed": []
+      },
+      "after": {
+        "cases": 15,
+        "seconds": 60.208,
+        "failed": []
+      }
+    },
+    {
+      "file": "roadGraph.test.ts",
+      "before": {
+        "cases": 7,
+        "seconds": 14.624,
+        "failed": []
+      },
+      "after": {
+        "cases": 7,
+        "seconds": 6.017,
+        "failed": []
+      }
+    },
+    {
+      "file": "roadJunctionAttachments.test.ts",
+      "before": {
+        "cases": 2,
+        "seconds": 0.01,
+        "failed": []
+      },
+      "after": {
+        "cases": 2,
+        "seconds": 0.008,
+        "failed": []
+      }
+    },
+    {
+      "file": "roadMetrics.test.ts",
+      "before": {
+        "cases": 10,
+        "seconds": 3.575,
+        "failed": []
+      },
+      "after": {
+        "cases": 10,
+        "seconds": 0.94,
+        "failed": []
+      }
+    },
+    {
+      "file": "roadSplat.test.ts",
+      "before": {
+        "cases": 6,
+        "seconds": 1.623,
+        "failed": []
+      },
+      "after": {
+        "cases": 6,
+        "seconds": 0.757,
+        "failed": []
+      }
+    },
+    {
+      "file": "roadTerrainConformance.test.ts",
+      "before": {
+        "cases": 10,
+        "seconds": 8.708,
+        "failed": []
+      },
+      "after": {
+        "cases": 10,
+        "seconds": 3.278,
+        "failed": []
+      }
+    },
+    {
+      "file": "rollingStock.test.ts",
+      "before": {
+        "cases": 12,
+        "seconds": 1.817,
+        "failed": []
+      },
+      "after": {
+        "cases": 12,
+        "seconds": 0.698,
+        "failed": []
+      }
+    },
+    {
+      "file": "runtimePolishDebt.test.ts",
+      "before": {
+        "cases": 5,
+        "seconds": 3.365,
+        "failed": []
+      },
+      "after": {
+        "cases": 1,
+        "seconds": 0.002,
+        "failed": []
+      }
+    },
+    {
+      "file": "seasonalSnow.test.ts",
+      "before": {
+        "cases": 5,
+        "seconds": 0.128,
+        "failed": []
+      },
+      "after": {
+        "cases": 4,
+        "seconds": 0.028,
+        "failed": []
+      }
+    },
+    {
+      "file": "signalSightlines.test.ts",
+      "before": {
+        "cases": 8,
+        "seconds": 0.628,
+        "failed": []
+      },
+      "after": {
+        "cases": 8,
+        "seconds": 0.384,
+        "failed": []
+      }
+    },
+    {
+      "file": "solariDitherUi.test.ts",
+      "before": {
+        "cases": 9,
+        "seconds": 0.256,
+        "failed": []
+      },
+      "after": {
+        "cases": 2,
+        "seconds": 0.046,
+        "failed": []
+      }
+    },
+    {
+      "file": "soundscapeSwissNordic.test.ts",
+      "before": {
+        "cases": 10,
+        "seconds": 0.052,
+        "failed": []
+      },
+      "after": {
+        "cases": 10,
+        "seconds": 0.03,
+        "failed": []
+      }
+    },
+    {
+      "file": "stage3Polish.test.ts",
+      "before": {
+        "cases": 7,
+        "seconds": 0.556,
+        "failed": []
+      },
+      "after": {
+        "cases": 6,
+        "seconds": 0.17,
+        "failed": []
+      }
+    },
+    {
+      "file": "stage5Regressions.test.ts",
+      "before": {
+        "cases": 4,
+        "seconds": 0.909,
+        "failed": []
+      },
+      "after": {
+        "cases": 4,
+        "seconds": 0.245,
+        "failed": []
+      }
+    },
+    {
+      "file": "staticUploads.test.ts",
+      "before": {
+        "cases": 1,
+        "seconds": 0.024,
+        "failed": []
+      },
+      "after": null
+    },
+    {
+      "file": "stationDwellCraft.test.ts",
+      "before": {
+        "cases": 7,
+        "seconds": 0.25,
+        "failed": []
+      },
+      "after": {
+        "cases": 7,
+        "seconds": 0.138,
+        "failed": []
+      }
+    },
+    {
+      "file": "stationFrontage.test.ts",
+      "before": {
+        "cases": 3,
+        "seconds": 0.364,
+        "failed": []
+      },
+      "after": {
+        "cases": 3,
+        "seconds": 0.066,
+        "failed": []
+      }
+    },
+    {
+      "file": "stationKitSnowApron.test.ts",
+      "before": {
+        "cases": 3,
+        "seconds": 0.545,
+        "failed": []
+      },
+      "after": {
+        "cases": 2,
+        "seconds": 0.158,
+        "failed": []
+      }
+    },
+    {
+      "file": "stationKitTerrain.test.ts",
+      "before": {
+        "cases": 4,
+        "seconds": 3.579,
+        "failed": []
+      },
+      "after": {
+        "cases": 4,
+        "seconds": 1.458,
+        "failed": []
+      }
+    },
+    {
+      "file": "stationMotion.test.ts",
+      "before": {
+        "cases": 3,
+        "seconds": 1.309,
+        "failed": []
+      },
+      "after": {
+        "cases": 3,
+        "seconds": 0.576,
+        "failed": []
+      }
+    },
+    {
+      "file": "stationPackLoader.test.ts",
+      "before": {
+        "cases": 6,
+        "seconds": 0.359,
+        "failed": []
+      },
+      "after": {
+        "cases": 6,
+        "seconds": 0.148,
+        "failed": []
+      }
+    },
+    {
+      "file": "stationPacks.test.ts",
+      "before": {
+        "cases": 4,
+        "seconds": 0.546,
+        "failed": []
+      },
+      "after": {
+        "cases": 4,
+        "seconds": 0.405,
+        "failed": []
+      }
+    },
+    {
+      "file": "stationPanoramaSnow.test.ts",
+      "before": {
+        "cases": 4,
+        "seconds": 1.698,
+        "failed": []
+      },
+      "after": {
+        "cases": 4,
+        "seconds": 0.753,
+        "failed": []
+      }
+    },
+    {
+      "file": "stationRefs.test.ts",
+      "before": {
+        "cases": 9,
+        "seconds": 0.094,
+        "failed": []
+      },
+      "after": {
+        "cases": 9,
+        "seconds": 0.081,
+        "failed": []
+      }
+    },
+    {
+      "file": "stationRings.test.ts",
+      "before": {
+        "cases": 276,
+        "seconds": 198.324,
+        "failed": []
+      },
+      "after": {
+        "cases": 242,
+        "seconds": 99.94,
+        "failed": []
+      }
+    },
+    {
+      "file": "stationRingsPath.0.test.ts",
+      "before": {
+        "cases": 8,
+        "seconds": 144.603,
+        "failed": []
+      },
+      "after": {
+        "cases": 8,
+        "seconds": 64.64,
+        "failed": []
+      }
+    },
+    {
+      "file": "stationRingsPath.1.test.ts",
+      "before": {
+        "cases": 8,
+        "seconds": 124.624,
+        "failed": []
+      },
+      "after": {
+        "cases": 8,
+        "seconds": 61.742,
+        "failed": []
+      }
+    },
+    {
+      "file": "stationRingsPath.2.test.ts",
+      "before": {
+        "cases": 8,
+        "seconds": 165.874,
+        "failed": []
+      },
+      "after": {
+        "cases": 8,
+        "seconds": 81.813,
+        "failed": []
+      }
+    },
+    {
+      "file": "stationRingsPath.3.test.ts",
+      "before": {
+        "cases": 8,
+        "seconds": 166.125,
+        "failed": []
+      },
+      "after": {
+        "cases": 8,
+        "seconds": 83.751,
+        "failed": []
+      }
+    },
+    {
+      "file": "stationScene.test.ts",
+      "before": {
+        "cases": 4,
+        "seconds": 0.346,
+        "failed": []
+      },
+      "after": {
+        "cases": 3,
+        "seconds": 0.245,
+        "failed": []
+      }
+    },
+    {
+      "file": "stationSpeedZone.test.ts",
+      "before": {
+        "cases": 2,
+        "seconds": 4.392,
+        "failed": []
+      },
+      "after": {
+        "cases": 2,
+        "seconds": 1.305,
+        "failed": []
+      }
+    },
+    {
+      "file": "streetEvidence.test.ts",
+      "before": {
+        "cases": 3,
+        "seconds": 0.015,
+        "failed": []
+      },
+      "after": {
+        "cases": 3,
+        "seconds": 0.008,
+        "failed": []
+      }
+    },
+    {
+      "file": "temporalStability.test.ts",
+      "before": {
+        "cases": 5,
+        "seconds": 0.045,
+        "failed": []
+      },
+      "after": {
+        "cases": 3,
+        "seconds": 0.007,
+        "failed": []
+      }
+    },
+    {
+      "file": "terminus.test.ts",
+      "before": {
+        "cases": 17,
+        "seconds": 5.666,
+        "failed": []
+      },
+      "after": {
+        "cases": 17,
+        "seconds": 2.51,
+        "failed": []
+      }
+    },
+    {
+      "file": "terrainTextureArray.test.ts",
+      "before": {
+        "cases": 6,
+        "seconds": 3.949,
+        "failed": []
+      },
+      "after": {
+        "cases": 6,
+        "seconds": 1.138,
+        "failed": []
+      }
+    },
+    {
+      "file": "throatTurnouts.test.ts",
+      "before": {
+        "cases": 7,
+        "seconds": 6.841,
+        "failed": []
+      },
+      "after": {
+        "cases": 7,
+        "seconds": 3.292,
+        "failed": []
+      }
+    },
+    {
+      "file": "trackAnchoring.test.ts",
+      "before": {
+        "cases": 5,
+        "seconds": 0.934,
+        "failed": []
+      },
+      "after": {
+        "cases": 5,
+        "seconds": 0.428,
+        "failed": []
+      }
+    },
+    {
+      "file": "trackConnections.test.ts",
+      "before": {
+        "cases": 165,
+        "seconds": 13.645,
+        "failed": []
+      },
+      "after": {
+        "cases": 165,
+        "seconds": 5.311,
+        "failed": []
+      }
+    },
+    {
+      "file": "tracksideSignals.test.ts",
+      "before": {
+        "cases": 4,
+        "seconds": 0.069,
+        "failed": []
+      },
+      "after": {
+        "cases": 4,
+        "seconds": 0.031,
+        "failed": []
+      }
+    },
+    {
+      "file": "tracksideSigns.test.ts",
+      "before": {
+        "cases": 2,
+        "seconds": 0.007,
+        "failed": []
+      },
+      "after": {
+        "cases": 2,
+        "seconds": 0.006,
+        "failed": []
+      }
+    },
+    {
+      "file": "trainScore.test.ts",
+      "before": {
+        "cases": 7,
+        "seconds": 0.036,
+        "failed": []
+      },
+      "after": {
+        "cases": 7,
+        "seconds": 0.015,
+        "failed": []
+      }
+    },
+    {
+      "file": "treeJsForestLod.test.ts",
+      "before": {
+        "cases": 3,
+        "seconds": 1.153,
+        "failed": []
+      },
+      "after": {
+        "cases": 2,
+        "seconds": 0.507,
+        "failed": []
+      }
+    },
+    {
+      "file": "treeJsSeason.test.ts",
+      "before": {
+        "cases": 3,
+        "seconds": 0.03,
+        "failed": []
+      },
+      "after": {
+        "cases": 3,
+        "seconds": 0.012,
+        "failed": []
+      }
+    },
+    {
+      "file": "turnoutProjection.test.ts",
+      "before": {
+        "cases": 3,
+        "seconds": 0.006,
+        "failed": []
+      },
+      "after": {
+        "cases": 3,
+        "seconds": 0.005,
+        "failed": []
+      }
+    },
+    {
+      "file": "unifiedTerrainAndConsist.test.ts",
+      "before": {
+        "cases": 19,
+        "seconds": 75.46,
+        "failed": []
+      },
+      "after": {
+        "cases": 19,
+        "seconds": 41.839,
+        "failed": []
+      }
+    },
+    {
+      "file": "v210PolishContracts.test.ts",
+      "before": {
+        "cases": 4,
+        "seconds": 0.361,
+        "failed": []
+      },
+      "after": {
+        "cases": 3,
+        "seconds": 0.212,
+        "failed": []
+      }
+    },
+    {
+      "file": "v211StructuralGuards.test.ts",
+      "before": {
+        "cases": 3,
+        "seconds": 0.988,
+        "failed": []
+      },
+      "after": {
+        "cases": 1,
+        "seconds": 0.176,
+        "failed": []
+      }
+    },
+    {
+      "file": "verifiedBump.test.ts",
+      "before": {
+        "cases": 9,
+        "seconds": 0.022,
+        "failed": []
+      },
+      "after": {
+        "cases": 9,
+        "seconds": 0.015,
+        "failed": []
+      }
+    },
+    {
+      "file": "verifiedTests.test.ts",
+      "before": null,
+      "after": {
+        "cases": 5,
+        "seconds": 0.009,
+        "failed": []
+      }
+    },
+    {
+      "file": "versionBump.test.ts",
+      "before": {
+        "cases": 8,
+        "seconds": 24.98,
+        "failed": []
+      },
+      "after": {
+        "cases": 8,
+        "seconds": 8.827,
+        "failed": []
+      }
+    },
+    {
+      "file": "viewpointProfiles.test.ts",
+      "before": {
+        "cases": 6,
+        "seconds": 4.933,
+        "failed": []
+      },
+      "after": {
+        "cases": 5,
+        "seconds": 1.68,
+        "failed": []
+      }
+    },
+    {
+      "file": "waterOptics.test.ts",
+      "before": {
+        "cases": 8,
+        "seconds": 0.394,
+        "failed": []
+      },
+      "after": {
+        "cases": 6,
+        "seconds": 0.013,
+        "failed": []
+      }
+    },
+    {
+      "file": "wayfindingUi.test.ts",
+      "before": {
+        "cases": 10,
+        "seconds": 0.497,
+        "failed": []
+      },
+      "after": {
+        "cases": 7,
+        "seconds": 0.066,
+        "failed": []
+      }
+    },
+    {
+      "file": "weatherEase.test.ts",
+      "before": {
+        "cases": 3,
+        "seconds": 0.012,
+        "failed": []
+      },
+      "after": {
+        "cases": 3,
+        "seconds": 0.007,
+        "failed": []
+      }
+    },
+    {
+      "file": "windowWeatherFx.test.ts",
+      "before": {
+        "cases": 6,
+        "seconds": 0.764,
+        "failed": []
+      },
+      "after": {
+        "cases": 6,
+        "seconds": 0.365,
+        "failed": []
+      }
+    },
+    {
+      "file": "worldMapData.test.ts",
+      "before": {
+        "cases": 5,
+        "seconds": 0.517,
+        "failed": []
+      },
+      "after": {
+        "cases": 5,
+        "seconds": 0.224,
+        "failed": []
+      }
+    },
+    {
+      "file": "worldSpline.test.ts",
+      "before": {
+        "cases": 4,
+        "seconds": 3.739,
+        "failed": []
+      },
+      "after": {
+        "cases": 4,
+        "seconds": 0.766,
+        "failed": []
+      }
+    },
+    {
+      "file": "yardTrackGraph.test.ts",
+      "before": {
+        "cases": 3,
+        "seconds": 2.883,
+        "failed": []
+      },
+      "after": {
+        "cases": 3,
+        "seconds": 0.87,
+        "failed": []
+      }
+    },
+    {
+      "file": "zurichTrisTrim.test.ts",
+      "before": {
+        "cases": 4,
+        "seconds": 5.201,
+        "failed": []
+      },
+      "after": {
+        "cases": 4,
+        "seconds": 1.986,
+        "failed": []
+      }
+    }
+  ],
+  "npmScripts": {
+    "predev": "node tools/station-packs/bake.mjs",
+    "dev": "vite",
+    "prebuild": "node tools/station-packs/bake.mjs",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:changed": "vitest run --changed",
+    "check:budgets": "node scripts/ci/check-budgets.mjs",
+    "check:packs": "node scripts/ci/check-packs.mjs",
+    "check:station-heroes": "node scripts/ci/check-station-heroes.mjs",
+    "packs:bake": "node tools/station-packs/bake.mjs --report",
+    "check:interiors": "node scripts/ci/check-interiors.mjs",
+    "check:regions": "node scripts/ci/check-regions.mjs",
+    "check:skills": "node scripts/ci/check-skill-loop.mjs",
+    "check:release": "node scripts/ci/check-release.mjs",
+    "smoke:deploy": "node scripts/ci/smoke-deploy.mjs",
+    "smoke:live": "node scripts/smoke-live.mjs",
+    "docs:sync": "node scripts/docs-sync.mjs",
+    "docs:check": "node scripts/docs-sync.mjs --check",
+    "version:bump": "node scripts/bump-version.mjs",
+    "merge:pr": "node scripts/merge-pr.mjs",
+    "verify:release": "node scripts/verify-release.mjs",
+    "verify:player": "node scripts/verify-player-baseline.mjs",
+    "verify:visual": "node scripts/verify-visual.mjs",
+    "verify:regions": "node scripts/verify-regions.mjs",
+    "verify:route-stability": "node scripts/verify-route-stability.mjs",
+    "review:regions": "node scripts/review-regions.mjs",
+    "review:ab": "node scripts/blind-ab.mjs",
+    "soak:borders": "node scripts/soak-borders.mjs",
+    "soak:ride": "node scripts/soak-ride.mjs",
+    "bench:lighting": "node scripts/bench-lighting.mjs",
+    "probe:shadows": "node scripts/probe-shadows.mjs",
+    "verify:stability": "node scripts/probe-shadows.mjs --full-frame --freeze-wind --max-spike 2 --label stability",
+    "refs:stations": "node tools/station-refs/cli.mjs",
+    "audit:loop": "node scripts/audit-loop.mjs",
+    "assets:hashes": "node scripts/generate-asset-hashes.mjs",
+    "assets:build": "node tools/asset-studio/build-assets.mjs",
+    "assets:optimize": "node tools/asset-studio/optimize-assets.mjs --all",
+    "assets:horizons": "node tools/asset-studio/prepare-horizons.mjs",
+    "assets:passing": "node tools/asset-studio/build-passing-shapes.mjs",
+    "assets:passing-fit": "node tools/asset-studio/passing-fit.mjs",
+    "verify:stations": "node scripts/verify-stations.mjs",
+    "score:landscape": "node scripts/score-landscape.mjs",
+    "score:frame-share": "node scripts/score-frame-share.mjs",
+    "score:open-line": "node scripts/score-open-line.mjs",
+    "verify:horizon": "node scripts/verify-horizon.mjs",
+    "probe:zurich": "node scripts/probe-zurich-cold.mjs --check",
+    "probe:boot": "node scripts/probe-boot-pipelines.mjs",
+    "probe:ride": "node scripts/probe-ride-pipelines.mjs"
+  },
+  "workflows": [
+    ".github/workflows/ci.yml",
+    ".github/workflows/audit-loop.yml"
+  ],
+  "scripts": [
+    {
+      "path": "scripts/probe-ride-pipelines.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/prune-worktrees.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/soak-borders.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/blind-ab.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/probe-debug-views.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/verify-entry-choice.mjs",
+      "purpose": "manual/local runtime validation"
+    },
+    {
+      "path": "scripts/verify-horizon.mjs",
+      "purpose": "manual/local runtime validation"
+    },
+    {
+      "path": "scripts/verify-interior-pipeline.mjs",
+      "purpose": "manual/local runtime validation"
+    },
+    {
+      "path": "scripts/probe-kit-jump.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/merge-pr.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/probe-boot-pipelines.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/score-open-line.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/bench-lighting.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "tools/station-packs/bakeGlb.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-packs/bakeRoadSplat.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-packs/bake.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "scripts/lib/trainScore.mjs",
+      "purpose": "validation helper"
+    },
+    {
+      "path": "scripts/lib/roadMetrics.mjs",
+      "purpose": "validation helper"
+    },
+    {
+      "path": "scripts/lib/ssr.mjs",
+      "purpose": "validation helper"
+    },
+    {
+      "path": "scripts/lib/imageDiff.mjs",
+      "purpose": "validation helper"
+    },
+    {
+      "path": "scripts/lib/roadCapture.mjs",
+      "purpose": "validation helper"
+    },
+    {
+      "path": "scripts/lib/landscapeScore.mjs",
+      "purpose": "validation helper"
+    },
+    {
+      "path": "scripts/lib/frameStability.mjs",
+      "purpose": "validation helper"
+    },
+    {
+      "path": "scripts/lib/reviewScore.mjs",
+      "purpose": "validation helper"
+    },
+    {
+      "path": "scripts/lib/landscapeMetrics.mjs",
+      "purpose": "validation helper"
+    },
+    {
+      "path": "scripts/lib/stationLayout.mjs",
+      "purpose": "validation helper"
+    },
+    {
+      "path": "scripts/lib/browser.mjs",
+      "purpose": "validation helper"
+    },
+    {
+      "path": "scripts/lib/scoreShared.mjs",
+      "purpose": "validation helper"
+    },
+    {
+      "path": "scripts/lib/frameShare.mjs",
+      "purpose": "validation helper"
+    },
+    {
+      "path": "scripts/lib/captureCheck.mjs",
+      "purpose": "validation helper"
+    },
+    {
+      "path": "scripts/probe-zurich-cold.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/docs-sync.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/probe-station-packs.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/soak-ride.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/score-train.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/verify-release.mjs",
+      "purpose": "manual/local runtime validation"
+    },
+    {
+      "path": "scripts/verify-route-stability.mjs",
+      "purpose": "manual/local runtime validation"
+    },
+    {
+      "path": "scripts/verify-stage2-perf.mjs",
+      "purpose": "manual/local runtime validation"
+    },
+    {
+      "path": "scripts/generate-asset-hashes.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/bump-version.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/probe-shadows.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/verify-regions.mjs",
+      "purpose": "manual/local runtime validation"
+    },
+    {
+      "path": "scripts/score-landscape.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/generate-about-page.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/verify-wayfinding.mjs",
+      "purpose": "manual/local runtime validation"
+    },
+    {
+      "path": "scripts/verify-player-baseline.mjs",
+      "purpose": "manual/local runtime validation"
+    },
+    {
+      "path": "tools/station-refs/cli.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/apartment-fronts.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "scripts/ci/check-packs.mjs",
+      "purpose": "release safety gate or CI evidence"
+    },
+    {
+      "path": "scripts/ci/check-verified-tests.mjs",
+      "purpose": "release safety gate or CI evidence"
+    },
+    {
+      "path": "scripts/ci/check-release.mjs",
+      "purpose": "release safety gate or CI evidence"
+    },
+    {
+      "path": "scripts/ci/check-interiors.mjs",
+      "purpose": "release safety gate or CI evidence"
+    },
+    {
+      "path": "scripts/ci/check-station-heroes.mjs",
+      "purpose": "release safety gate or CI evidence"
+    },
+    {
+      "path": "scripts/ci/check-regions.mjs",
+      "purpose": "release safety gate or CI evidence"
+    },
+    {
+      "path": "scripts/ci/check-skill-loop.mjs",
+      "purpose": "release safety gate or CI evidence"
+    },
+    {
+      "path": "scripts/ci/check-verified-bump.mjs",
+      "purpose": "release safety gate or CI evidence"
+    },
+    {
+      "path": "scripts/ci/smoke-deploy.mjs",
+      "purpose": "release safety gate or CI evidence"
+    },
+    {
+      "path": "scripts/ci/region-budget-waivers.json",
+      "purpose": "release safety gate or CI evidence"
+    },
+    {
+      "path": "scripts/ci/check-budgets.mjs",
+      "purpose": "release safety gate or CI evidence"
+    },
+    {
+      "path": "scripts/probe-station-hero.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/verify-stations.mjs",
+      "purpose": "manual/local runtime validation"
+    },
+    {
+      "path": "scripts/verify-zoom-quality.mjs",
+      "purpose": "manual/local runtime validation"
+    },
+    {
+      "path": "scripts/debug-wien-stall.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/audit-loop.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/review-regions.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/verify-visual.mjs",
+      "purpose": "manual/local runtime validation"
+    },
+    {
+      "path": "scripts/probe-track-joins.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/smoke-live.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "scripts/score-frame-share.mjs",
+      "purpose": "maintenance, measurement or release tooling"
+    },
+    {
+      "path": "tools/station-refs/catalog/open-3d.json",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/http.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/raster.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/track.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/manifest.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/outer.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/streets.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/extract.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/trainRefs.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/corridor.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/streetEvidence.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/palette.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/coastline.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/paths.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/terrain.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/osm.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/viewpoints.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/geo.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/roadGraph.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/kit.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/derive.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/terrainGrid.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/rings.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/videos.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/qaOverlay.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/cards.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/lib/visual.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/station-refs/overrides.json",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/build-passing-shapes.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/build-livery-decals.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/build-foliage-photo.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/passing-fit.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/station_tier2.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/build_train.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/build_world_assets.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/build_interior.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/station_common.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/foundry_common.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/edirne.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/wien_hbf.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/shalkar.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/szeged.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/salzburg_hbf.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/erzincan.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/istanbul_marmaray.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/plovdiv.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/zurich_hb.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/yozgat.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/basel_sbb.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/beyneu.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/erzurum.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/kurdamir.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/york.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/innsbruck_hbf.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/baku_central.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/nis.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/ankara_yht.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/linz_hbf.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/sivas.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/izmit.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/sofia_central.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/belgrade_centar.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/akhalkalaki.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/kars.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/sargans.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/ganja.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/eskisehir.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/tbilisi_central.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/gyor.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/budapest_keleti.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/blender/stations/aktau_port.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/prepare-horizons.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/build-foliage-textures.py",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/bake-trees.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/build-pbr-library.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/build-station-hero.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/build-assets.mjs",
+      "purpose": "offline authoring/build input"
+    },
+    {
+      "path": "tools/asset-studio/optimize-assets.mjs",
+      "purpose": "offline authoring/build input"
+    }
+  ],
+  "history": {
+    "pr": {
+      "url": "https://github.com/orriduck/chill-window/actions/runs/50954819715",
+      "head": "acfa87bf4db4bb9c71d8c94718a394f2c29264f1",
+      "jobs": [
+        {
+          "name": "release-guard",
+          "conclusion": "success",
+          "seconds": 392,
+          "steps": [
+            {
+              "name": "Set up job",
+              "seconds": 1
+            },
+            {
+              "name": "Run actions/checkout@v5",
+              "seconds": 10
+            },
+            {
+              "name": "Run if [ -n \"$GRASSWORKS_DEPLOY_KEY\" ]; then echo \"ready=true\" >> \"$GITHUB_OUTPUT\"; fi",
+              "seconds": 0
+            },
+            {
+              "name": "Run actions/checkout@v5",
+              "seconds": 1
+            },
+            {
+              "name": "Run actions/setup-node@v5",
+              "seconds": 0
+            },
+            {
+              "name": "Cache station packs",
+              "seconds": 2
+            },
+            {
+              "name": "Run npm ci --registry=https://registry.npmjs.org/ --replace-registry-host=always",
+              "seconds": 3
+            },
+            {
+              "name": "Run npm run typecheck",
+              "seconds": 10
+            },
+            {
+              "name": "Run npm run build",
+              "seconds": 8
+            },
+            {
+              "name": "Run full test suite",
+              "seconds": 335
+            },
+            {
+              "name": "Run npm run check:budgets",
+              "seconds": 4
+            },
+            {
+              "name": "Run npm run check:release",
+              "seconds": 0
+            },
+            {
+              "name": "Run npm run docs:check",
+              "seconds": 1
+            },
+            {
+              "name": "Run npx --yes wrangler@4 deploy --dry-run",
+              "seconds": 11
+            },
+            {
+              "name": "Post Cache station packs",
+              "seconds": 0
+            },
+            {
+              "name": "Post Run actions/setup-node@v5",
+              "seconds": 4
+            },
+            {
+              "name": "Post Run actions/checkout@v5",
+              "seconds": 0
+            },
+            {
+              "name": "Post Run actions/checkout@v5",
+              "seconds": 0
+            },
+            {
+              "name": "Complete job",
+              "seconds": 0
+            }
+          ]
+        },
+        {
+          "name": "deploy",
+          "conclusion": "skipped",
+          "seconds": null,
+          "steps": []
+        }
+      ]
+    },
+    "main": {
+      "url": "https://github.com/orriduck/chill-window/actions/runs/50956312362",
+      "head": "acfa87bf4db4bb9c71d8c94718a394f2c29264f1",
+      "jobs": [
+        {
+          "name": "release-guard",
+          "conclusion": "success",
+          "seconds": 397,
+          "steps": [
+            {
+              "name": "Set up job",
+              "seconds": 2
+            },
+            {
+              "name": "Run actions/checkout@v5",
+              "seconds": 9
+            },
+            {
+              "name": "Run if [ -n \"$GRASSWORKS_DEPLOY_KEY\" ]; then echo \"ready=true\" >> \"$GITHUB_OUTPUT\"; fi",
+              "seconds": 0
+            },
+            {
+              "name": "Run actions/checkout@v5",
+              "seconds": 2
+            },
+            {
+              "name": "Run actions/setup-node@v5",
+              "seconds": 3
+            },
+            {
+              "name": "Cache station packs",
+              "seconds": 2
+            },
+            {
+              "name": "Run npm ci --registry=https://registry.npmjs.org/ --replace-registry-host=always",
+              "seconds": 5
+            },
+            {
+              "name": "Run node scripts/ci/check-verified-bump.mjs",
+              "seconds": 0
+            },
+            {
+              "name": "Run npm run typecheck",
+              "seconds": 9
+            },
+            {
+              "name": "Run npm run build",
+              "seconds": 8
+            },
+            {
+              "name": "Run full test suite",
+              "seconds": 329
+            },
+            {
+              "name": "Run npm run check:budgets",
+              "seconds": 4
+            },
+            {
+              "name": "Run npm run check:release",
+              "seconds": 0
+            },
+            {
+              "name": "Run npm run docs:check",
+              "seconds": 1
+            },
+            {
+              "name": "Run npx --yes wrangler@4 deploy --dry-run",
+              "seconds": 11
+            },
+            {
+              "name": "Upload deploy artifact",
+              "seconds": 5
+            },
+            {
+              "name": "Post Cache station packs",
+              "seconds": 1
+            },
+            {
+              "name": "Post Run actions/setup-node@v5",
+              "seconds": 4
+            },
+            {
+              "name": "Post Run actions/checkout@v5",
+              "seconds": 0
+            },
+            {
+              "name": "Post Run actions/checkout@v5",
+              "seconds": 0
+            },
+            {
+              "name": "Complete job",
+              "seconds": 0
+            }
+          ]
+        },
+        {
+          "name": "deploy",
+          "conclusion": "success",
+          "seconds": 30,
+          "steps": [
+            {
+              "name": "Set up job",
+              "seconds": 1
+            },
+            {
+              "name": "Run if [ -n \"$CLOUDFLARE_API_TOKEN\" ] && [ -n \"$CLOUDFLARE_ACCOUNT_ID\" ]; then",
+              "seconds": 0
+            },
+            {
+              "name": "Run actions/setup-node@v5",
+              "seconds": 2
+            },
+            {
+              "name": "Run actions/download-artifact@v4",
+              "seconds": 2
+            },
+            {
+              "name": "Run npx --yes wrangler@4 deploy",
+              "seconds": 17
+            },
+            {
+              "name": "Run node scripts/ci/smoke-deploy.mjs",
+              "seconds": 6
+            },
+            {
+              "name": "Post Run actions/setup-node@v5",
+              "seconds": 0
+            },
+            {
+              "name": "Complete job",
+              "seconds": 0
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "counterexamples": [
+    {
+      "id": "motion-runs-before-boarding",
+      "expected": "regression caught",
+      "exit": 1,
+      "seconds": 4.061,
+      "failures": [
+        "Atlas station preparation keeps all motion and event state intact on zero-delta frames before boarding"
+      ],
+      "ok": true
+    },
+    {
+      "id": "old-save-key-lost",
+      "expected": "regression caught",
+      "exit": 1,
+      "seconds": 2.32,
+      "failures": [
+        "saved journey compatibility loads older saves, filters malformed stamps and migrates legacy music ids"
+      ],
+      "ok": true
+    },
+    {
+      "id": "cancelled-touch-activates-fixture",
+      "expected": "regression caught",
+      "exit": 1,
+      "seconds": 3.585,
+      "failures": [
+        "Cabin journey accepts a single tap, rejects cancelled touches, drag returns and taps through opaque surfaces"
+      ],
+      "ok": true
+    },
+    {
+      "id": "dirty-worktree-considered-disposable",
+      "expected": "regression caught",
+      "exit": 1,
+      "seconds": 4.541,
+      "failures": [
+        "prune-worktrees classifies merged/clean vs unmerged/dirty/locked/keep and applies safely without touching skipped worktrees"
+      ],
+      "ok": true
+    },
+    {
+      "id": "equivalent-button-child-wrapper",
+      "expected": "refactor accepted",
+      "exit": 0,
+      "seconds": 4.64,
+      "failures": [],
+      "ok": true
+    }
+  ],
+  "validation": {
+    "releaseSummary": "[PASS] typecheck (7.9s)\n[PASS] build (5.7s)\n[PASS] test (168.3s)\n[PASS] check:budgets (5.5s)\n[PASS] check:release (0.7s)\n[PASS] docs:check (0.8s)\n[PASS] wrangler dry-run (8.8s)\n[FAIL] player baseline (WebGPU) (79.6s)\n[SKIP] visual, ground contact & FPS (WebGPU), region shot pack & baselines (WebGPU), fixed-view temporal stability (WebGPU)",
+    "player": {
+      "viewpoints": 136,
+      "badAssets": 0,
+      "failures": [
+        "lounge seat 0 (Window) yaw 90°: lens blocked by 'Merged_ArmchairRoot_theme_upholstery_primary' at 0.527 m",
+        "lounge seat 2 (Window) yaw 270°: lens blocked by 'Merged_ArmchairRoot_theme_upholstery_primary' at 0.54 m",
+        "deluxe seat 0 (Suite Window Bed) yaw 315°: 246 draw calls > 220",
+        "deluxe seat 1 (Suite Lounge Armchair) yaw 315°: 225 draw calls > 220",
+        "deluxe seat 2 (Suite Corridor & Alcove) yaw 0°: 240 draw calls > 220",
+        "bistro seat 1 (Espresso Bar) yaw 135°: 223 draw calls > 220"
+      ]
+    },
+    "options": {
+      "checks": [
+        "Options offers carriages and About without the removed standby button",
+        "neighboring view controls remain operable",
+        "visibility listener pauses 3D work, advances the train and resumes the selected view"
+      ],
+      "errors": [],
+      "screenshots": [
+        "/tmp/cw-108-options/desktop.png",
+        "/tmp/cw-108-options/narrow.png"
+      ],
+      "environment": "local desktop Chrome; narrow viewport is not a physical mobile device",
+      "page": {
+        "url": "http://127.0.0.1:4218/?mute=1",
+        "title": "Chill Window — Scenic Railway"
+      },
+      "paused": {
+        "frames": 0,
+        "s": 348.06607779291267
+      },
+      "resumed": {
+        "frames": 13,
+        "s": 348.5753066552154,
+        "camera": "window"
+      },
+      "ok": true,
+      "seconds": 21.218
+    }
+  }
+}
