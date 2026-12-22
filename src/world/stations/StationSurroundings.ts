@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { buildBostonHarbour, type BostonHarbour } from './BostonHarbour'
 import { pennWestGallery } from './PennWestGallery'
 import { computeStationYardLayout } from '../../stations/StationYardArchitect'
 import { throughContinuationEndZ, yardTrackGraphFor } from '../../stations/yardTrackGeometry'
@@ -406,7 +407,7 @@ interface ActiveKit {
   id: string
   stopS: number
   state: KitState
-  data: StationKitData | null
+  data: (StationKitData & { harbour?: BostonHarbour }) | null
   bytes: number
   fetchStart: number
   fetchMs: number
@@ -764,7 +765,8 @@ export class StationSurroundingsSystem {
         kit.bytes = text.length + (sceneBuf?.byteLength ?? 0) + (heroBuf?.byteLength ?? 0) + (roadSplat?.bytes.byteLength ?? 0)
         const t0 = performance.now()
         kit.fetchMs = t0 - kit.fetchStart
-        const data = JSON.parse(text) as StationKitData
+        const data = JSON.parse(text) as NonNullable<ActiveKit['data']>
+        if (id === 'boston-south' && data.harbour) data.lc ??= data.harbour.lc
         kit.data = data
         this.registerBuiltUp(kit, data)
         const disposeGltfScene = (sc: THREE.Object3D) => {
@@ -991,6 +993,7 @@ export class StationSurroundingsSystem {
     yield* this.registerPanorama(kit, data)
     kit.progress = 0.2
     const paved = newAcc()
+    if (kit.id === 'boston-south' && data.harbour) accs.roads.push(yield* buildBostonHarbour(data.harbour, placer))
     const rail3dAcc = newAcc()
     const sleeper3dAcc = newAcc()
     const roadDetailSpecs: { acc: Acc; cullM: number; tag: string }[] = []

@@ -132,6 +132,10 @@ export function evaluatePacks(rootDir = process.cwd()) {
         if (!existsSync(heroSrcPath) || !readFileSync(heroSrcPath).equals(buf)) sourceBad.push(`${p.id}/${f.file}`)
       } else if (role === 'kit') {
         if (!kitMatchesSource(buf, readFileSync(join(stationsDir, `${p.id}.json`)))) sourceBad.push(`${p.id}/${f.file}`)
+        if (p.id === 'boston-south' && p.files.terrain) {
+          const grid = JSON.parse(readFileSync(join(stationsDir, `${p.id}.terrain.json`), 'utf8'))
+          if (JSON.stringify(JSON.parse(buf.toString('utf8')).harbour) !== JSON.stringify(grid.harbour)) sourceBad.push('boston-south/harbour')
+        }
       } else if (role === 'terrain') {
         const src = encodeTerrain(JSON.parse(readFileSync(join(stationsDir, `${p.id}.terrain.json`), 'utf8'))).buf
         if (!src.equals(buf)) sourceBad.push(`${p.id}/${f.file}`)

@@ -129,10 +129,13 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
     const terrainPath = join(stationsDir, `${id}.terrain.json`)
     let terrainSrc = 0
     let terrainEncoded = null
+    let harbour = null
     if (existsSync(terrainPath)) {
       const raw = readFileSync(terrainPath)
       terrainSrc = raw.length
-      terrainEncoded = encodeTerrain(JSON.parse(raw.toString('utf8')))
+      const grid = JSON.parse(raw.toString('utf8'))
+      terrainEncoded = encodeTerrain(grid)
+      if (id === 'boston-south') harbour = grid.harbour
     }
     const trackEncoded = tracks[id] ? encodeTrack(tracks[id]) : null
     const heroPath = join(stationsDir, `${id}.hero.glb`)
@@ -225,6 +228,9 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
           }
         }
       }
+      // Supplemental water is already triangulated in the DEM frame. Join it
+      // after the scene cache so changing its footprint always versions the kit.
+      if (harbour) kitBuf = Buffer.from(JSON.stringify({ ...JSON.parse(kitBuf.toString('utf8')), harbour }) + '\n')
       parts.push({ role: 'scene', name: 'scene.glb', buf: glbBuf, meta: {} })
       if (roadSplat) {
         parts.push({ role: 'roads', name: 'roads.png', buf: roadSplat.png, meta: roadSplat.meta })
