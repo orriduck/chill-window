@@ -253,12 +253,12 @@ describe('Nordic Editorial UI, Zero-Switch UX & Audio hygiene invariants', () =>
       }
     }
 
-    // Boarding keeps one handler shared by the map and the station directory.
+    // Selection keeps one handler shared by the map and the station directory.
     const atlasSrc = readFileSync(resolve(ROOT, 'src/ui/RouteAtlasModal.tsx'), 'utf8')
     expect(atlasSrc).not.toMatch(/atlas-row-actions/)
     expect(atlasSrc).toMatch(/onClick=\{boardAtMapPoint\}/)
     const timetableSrc = readFileSync(resolve(ROOT, 'src/ui/AtlasTimetable.tsx'), 'utf8')
-    expect(timetableSrc).toMatch(/onClick=\{\(\) => startFromStation\?\.\(st\.index\)\}/)
+    expect(timetableSrc).toMatch(/onClick=\{\(\) => onSelect\?\.\(st\.index\)\}/)
   })
 
   it('muffles cabin interior audio while opening the exterior view to crisp air', () => {

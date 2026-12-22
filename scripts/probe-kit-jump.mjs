@@ -1,7 +1,7 @@
 // Atlas jump away from a kit station: enter at Zurich HB, wait for its kit, board another station from the atlas,
 // then check every frame for a second that the Zurich kit is no longer held (it used to fade out over 2.5 s around
 // the new stop, drawn in the old spline frame).
-//   node scripts/probe-kit-jump.mjs ["Board at" station name, default Shanghai Hongqiao]
+//   node scripts/probe-kit-jump.mjs ["Select" station name, default Shanghai Hongqiao]
 // Serves dist/ (run `npm run build` first). Exits 1 when the old kit is still held after the jump.
 
 import { launchWebGpuBrowser, startPreview } from './lib/browser.mjs'
@@ -20,9 +20,10 @@ try {
   await entry.click()
   await page.waitForFunction(() => window.__CHILL_WINDOW_ENGINE__?.getStationSurroundingsDiagnostics?.()?.stations?.[0]?.reveal >= 1, null, { timeout: 60_000 })
   await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.setActiveDrawer('route'))
-  const row = page.getByRole('button', { name: `Board at ${target}` }).last()
+  const row = page.getByRole('button', { name: `Select ${target}` }).last()
   await row.waitFor({ state: 'visible', timeout: 10_000 })
   await row.click()
+  await page.locator('[data-entry-action="board"]').click({ timeout: 90_000 })
   const held = await page.evaluate(
     () =>
       new Promise((res) => {

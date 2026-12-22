@@ -1,8 +1,9 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react'
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { resolveMutedPreviewMode, useTrainStore, type JumpLoading } from '../store/trainStore'
 import { DepartureBoard, type DepartureBoardProps } from './DepartureBoard'
 import { ViewpointFadeOverlay } from './ViewpointFadeOverlay'
 import { DitherBackground } from './DitherBackground'
+import { StationBoarding } from './StationBoarding'
 import { StationScene } from './StationScene'
 import { SolariBar } from './SolariBar'
 import { StandbyOverlay } from './StandbyOverlay'
@@ -29,6 +30,8 @@ interface EditorialLoadingCurtainProps {
   loadingProgress: number
   loadingStage: string
   detail?: string
+  children?: React.ReactNode
+  browsing: boolean
   choosing: boolean
   revealing: boolean
   hasSavedRide: boolean
@@ -43,6 +46,8 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
   loadingProgress,
   loadingStage,
   detail,
+  children,
+  browsing,
   choosing,
   revealing,
   hasSavedRide,
@@ -56,11 +61,11 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
   return (
     <div
       className={`loading-screen ${choosing ? 'is-choosing' : ''} ${revealing ? 'is-revealing' : ''}`}
-      role={choosing ? 'dialog' : 'status'}
+      role={children ? undefined : choosing ? 'dialog' : 'status'}
       aria-live="polite"
-      aria-label={choosing ? 'Start your ride' : 'Preparing your ride'}
-      aria-hidden={revealing}
-      inert={revealing}
+      aria-label={children ? undefined : choosing ? 'Start your ride' : 'Preparing your ride'}
+      aria-hidden={revealing || browsing}
+      inert={revealing || browsing}
     >
       <StationScene name={entry ? journey.station : boardingStation} active={!revealing} />
       <div className="loading-centerpiece">
@@ -74,7 +79,7 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
           )}
         </header>
 
-        {entry ? (
+        {children ?? (entry ? (
           <div className="entry-ready">
             <DepartureBoard {...journey} primary={hasSavedRide ? 'Continue ride' : 'Start ride'}
               onContinue={onContinue} onChooseStation={onChooseStation} />
@@ -96,7 +101,7 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
               {detail && <div className="loading-detail">{detail}</div>}
             </div>
           </div>
-        )}
+        ))}
       </div>
     </div>
   )
@@ -151,7 +156,40 @@ export const App: React.FC = () => {
   const [entered, setEntered] = useState(false)
   const [showLoadingCurtain, setShowLoadingCurtain] = useState(true)
   const [jumpCurtain, setJumpCurtain] = useState<JumpLoading | null>(null)
-  const [jumpRevealing, setJumpRevealing] = useState(false)
+  const [browsing, setBrowsing] = useState(false)
+  const committed = useRef(false)
+  // The engine publishes jumpLoading synchronously, before moving the train.
+  // Cover this very first render too, then retain the last progress during reveal.
+  const jump = jumpLoading ?? jumpCurtain
+
+  function startRide() {
+    if (committed.current || !actions.enterRide || browsing || jumpLoading) return
+    committed.current = true
+    actions.enterRide({ muted: resolveMutedPreviewMode() })
+    setEntered(true)
+  }
+
+  function boardSelectedStation() {
+    if (!jumpLoading || !actions.boardStation?.(jumpLoading.request)) return
+    committed.current = true
+    setJumpCurtain(jumpLoading)
+    setShowLoadingCurtain(false)
+    setEntered(true)
+  }
+
+  function cancelSelection() {
+    if (!jumpLoading || !actions.cancelStation?.(jumpLoading.request)) return
+    if (entered) setJumpCurtain(jumpLoading)
+    else closeDirectory()
+  }
+
+  function closeDirectory() {
+    setBrowsing(false)
+    // Touch browsers need an explicit return target after the curtain loses inert.
+    window.requestAnimationFrame(() => {
+      document.querySelector<HTMLButtonElement>('.is-choosing .entry-picker')?.focus({ preventScroll: true })
+    })
+  }
 
   // Local developer convenience shortcut: Shift+Alt+D toggles hidden debug controls
   useEffect(() => {
@@ -190,15 +228,10 @@ export const App: React.FC = () => {
   }, [entering])
 
   useEffect(() => {
-    if (jumpLoading) {
-      setJumpCurtain(jumpLoading)
-      setJumpRevealing(false)
-      return
-    }
-    setJumpRevealing(true)
+    if (!jumpCurtain) return
     const timer = window.setTimeout(() => setJumpCurtain(null), 720)
     return () => window.clearTimeout(timer)
-  }, [jumpLoading])
+  }, [jumpCurtain])
 
   useEffect(() => {
     if (!toastMessage) return
@@ -264,7 +297,7 @@ export const App: React.FC = () => {
   return (
     <>
       {ready && (
-        <div className={`hud-shell ${entering ? 'is-entered' : 'is-waiting'}`} inert={!entering || backgroundPaused}>
+        <div className={`hud-shell ${entering ? 'is-entered' : 'is-waiting'}`} inert={!entering || backgroundPaused || !!jumpLoading}>
           <div
             className={`carriage-transition-veil ${carriageTransitionActive ? 'active' : ''}`}
             aria-hidden="true"
@@ -376,7 +409,7 @@ export const App: React.FC = () => {
 
       {ready && entered && (
         <StandbyOverlay
-          visible={backgroundPaused}
+          visible={backgroundPaused && !jumpLoading}
           timeOfDay={timeOfDay}
           localZoneLabel={localZoneLabel}
           currentCountry={currentCountry}
@@ -402,47 +435,38 @@ export const App: React.FC = () => {
         />
       )}
 
-      {!showLoadingCurtain && jumpCurtain && (
+      {(showLoadingCurtain || jump) && (
         <EditorialLoadingCurtain
-          boardingStation={jumpCurtain.stationName}
-          debugMode={debugMode}
-          loadingProgress={jumpRevealing ? 100 : jumpCurtain.progress}
-          loadingStage={jumpCurtain.stage}
-          detail={jumpCurtain.detail}
-          choosing={false}
-          revealing={jumpRevealing}
+          boardingStation={jump?.stationName ?? bootStationName}
+          loadingProgress={jump ? (jumpLoading ? jump.progress : 100) : loadingProgress}
+          loadingStage={jump?.stage ?? loadingStage}
+          detail={jump ? jump.detail : (loadingStage === 'TSL PIPELINES' || loadingStage === 'STATION SURROUNDINGS' ? loadingStatus : undefined)}
+          browsing={browsing}
+          choosing={ready && !entered && !jump}
+          revealing={jump ? !jumpLoading : entering}
           hasSavedRide={hasSavedRide}
-          onContinue={() => {}}
-          onChooseStation={() => {}}
-        />
-      )}
-
-      {showLoadingCurtain && (
-        <EditorialLoadingCurtain
-          boardingStation={bootStationName}
-          loadingProgress={loadingProgress}
-          loadingStage={loadingStage}
-          detail={loadingStage === 'TSL PIPELINES' || loadingStage === 'STATION SURROUNDINGS' ? loadingStatus : undefined}
-          choosing={ready && !entered}
-          revealing={entering}
-          hasSavedRide={hasSavedRide}
-          journey={{
+          journey={jump ? undefined : {
             station: stationPhase === 'dwelling' ? currentStationName ?? nextStationName : nextStationName,
             atStation: stationPhase === 'dwelling',
             country: currentCountry,
             regionId: currentRegionId
           }}
           debugMode={debugMode}
-          onContinue={() => {
-            setEntered(true)
-            actions.enterRide?.({ muted: resolveMutedPreviewMode() })
-          }}
-          onChooseStation={() => {
-            setEntered(true)
-            actions.enterRide?.({ muted: resolveMutedPreviewMode() })
-            setActiveDrawer('route')
-          }}
-        />
+          onContinue={startRide}
+          onChooseStation={() => setBrowsing(true)}
+        >
+          {jump && <StationBoarding key={jump.request} selection={jump}
+            onBoard={boardSelectedStation} onCancel={cancelSelection} />}
+        </EditorialLoadingCurtain>
+      )}
+      {browsing && (
+        <Suspense fallback={<button className="entry-atlas-cancel" onClick={closeDirectory}
+          autoFocus onKeyDown={(event) => { if (event.key === 'Escape') closeDirectory() }}>Cancel</button>}>
+          <LazyRouteAtlasModal onClose={closeDirectory} onSelect={(index) => {
+            actions.prepareStation?.(index)
+            setBrowsing(false)
+          }} />
+        </Suspense>
       )}
     </>
   )
