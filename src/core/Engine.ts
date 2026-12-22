@@ -88,7 +88,6 @@ import { ensureStationPacksAt, hasStationKit, setStationKitCurtainActive, statio
 import type { StationPackDiagnostics } from '../world/stations/StationPackLoader'
 import {
   GLOBAL_LOOP_LENGTH_M,
-  GLOBAL_REAL_CIRCUIT_KM,
   STATION_ZONE_KMH,
   getLegAtDistance,
   getNearestStationAtDistance,
@@ -721,13 +720,12 @@ export class Engine {
   private initializeJourney(savedJourney: ReturnType<typeof loadPersistedJourneyProgress>, bootS: number): void {
     const store = useTrainStore.getState()
     this.spline = new WorldSpline(bootS)
-    this.stationMotion = new StationMotion(bootS, store.targetCruiseKmh)
-    if (!savedJourney || savedJourney.boston) {
-      this.stationMotion.startBoston(savedJourney?.boston)
+    this.stationMotion = new StationMotion(bootS, store.targetCruiseKmh, savedJourney?.boston)
+    if (this.stationMotion.bostonDeparture) {
       this.spline.bostonDeparture = true
       store.setVisitedStationIds(savedJourney?.visitedStationIds ?? ['boston-south'])
       useTrainStore.setState({ hasSavedRide: !!savedJourney })
-    } else if (savedJourney.routeDistanceM > 25) {
+    } else if (savedJourney && savedJourney.routeDistanceM > 25) {
       this.stationMotion.resumeAtDistance(bootS, INITIAL_BOOT_DWELL_SEC)
       useTrainStore.setState({ hasSavedRide: true })
       store.setVisitedStationIds(savedJourney.visitedStationIds)
@@ -764,7 +762,7 @@ export class Engine {
     const cabinInteractionModulePromise = import('../train/CabinInteraction')
     const savedJourney = loadPersistedJourneyProgress()
     const bootS = savedJourney ? savedJourney.routeDistanceM % GLOBAL_LOOP_LENGTH_M : SOUTH_S
-    if (!savedJourney || savedJourney.boston) {
+    if (!savedJourney || savedJourney.boston || savedJourney.restoredAtBoston) {
       const south = getStationSpecByIndex(SOUTH)
       useTrainStore.setState({
         bootStationName: bostonStops[(savedJourney?.boston?.next ?? SOUTH) - SOUTH]?.name ?? south.name,
@@ -871,7 +869,7 @@ export class Engine {
 
     store.setLoadingProgress(
       52,
-      `Building ${GLOBAL_REAL_CIRCUIT_KM.toLocaleString('en-US')} km 1:1 global rail corridor…`,
+      'Building the rail network…',
       'WORLD CORRIDOR'
     )
     this.scene = new THREE.Scene()
@@ -2166,11 +2164,13 @@ export class Engine {
         this.selectSeat(seatIndex, false)
       },
       toggleStationHold: () => {
+        if (this.stationMotion.atServiceEnd()) return store.setActiveDrawer('route')
         const holding = this.stationMotion.toggleHold()
         this.syncTelemetryToStore()
         useTrainStore.getState().showToast(holding ? 'Holding at platform' : 'Dwell timer resumed')
       },
       departNow: () => {
+        if (this.stationMotion.atServiceEnd()) return store.setActiveDrawer('route')
         const ev = this.stationMotion.departNow()
         if (ev.departedFromStation) {
           this.soundscape.playStationChime('departure')
@@ -2265,6 +2265,10 @@ export class Engine {
         this.lastFrameMs = performance.now()
         this.syncStationKitCurtainBudget()
         this.audioControl.enterRide(opts)
+        if (useTrainStore.getState().restoredAtBoston) {
+          this.persistJourneySnapshot()
+          useTrainStore.setState({ restoredAtBoston: false })
+        }
       },
       toggleBackgroundTrack: (channel: RadioChannelId) => {
         this.audioControl.toggleBackgroundTrack(channel)
@@ -2490,6 +2494,7 @@ export class Engine {
       distanceM: Math.round(snap.s),
       totalJourneyKm,
       stationPhase: snap.phase,
+      serviceEnded: this.stationMotion.atServiceEnd(),
       stationHold: snap.hold,
       dwellRemainingSec: Math.ceil(snap.dwellRemainingSec),
       currentBiomeId: biome.primary.id,
@@ -2662,7 +2667,7 @@ export class Engine {
       if (!this.stationMotion.bostonDeparture) store.recordVisitedStation(events.arrivedAtStation.stationId)
       this.soundscape.playStationChime('arrival')
       this.soundscape.playAirBrakeRelease(0.12)
-      store.showToast(this.stationMotion.atBostonEnd() ? 'End of route · Choose a station in the Atlas' : `Arrived at ${events.arrivedAtStation.name}`)
+      store.showToast(this.stationMotion.atServiceEnd() ? 'End of route · Choose a station in the Atlas' : `Arrived at ${events.arrivedAtStation.name}`)
       store.illuminatePlace(6000)
     }
     if (events.departureChimeFor) {

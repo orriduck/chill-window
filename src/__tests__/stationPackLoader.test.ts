@@ -221,20 +221,48 @@ describe('StationPackLoader', () => {
     expect(entry.etaSeconds).toBe(Math.round(farAhead / 85))
   })
 
-  it('loads and evicts the Boston hero alongside its district terrain', async () => {
+  it('rejects an obsolete Boston index before prefetch or direct reads', async () => {
+    const id = 'boston-south'
+    const index = JSON.parse(files.get('index.json')!.toString())
+    const stale = index.packs.find((p: { id: string }) => p.id === id)
+    delete stale.files.corridor
+    stale.files.hero.file = 'hero-station.glb'
+    stale.files.scene.file = 'scene.glb'
+    const requests: string[] = []
+    const loader = new StationPackLoader(async input => {
+      requests.push(String(input))
+      return Response.json(index)
+    }, null)
+    await loader.init()
+    loader.update(getStationStopS(getStationIndexById(id)))
+    expect(loader.entry(id)).toBeNull()
+    expect(await loader.kitHero(id)).toBeNull()
+    expect(await loader.kitScene(id)).toBeNull()
+    await expect(loader.kitText(id)).rejects.toThrow('no station pack')
+    expect(requests.some(url => url.includes('/boston-south/'))).toBe(false)
+    expect(loader.entry('zurich-hb')?.files.hero?.file).toBe('hero-station.glb')
+  })
+
+  it('prefetches Boston terrain and loads the unique terminal and approach on demand', async () => {
     const id = 'boston-south'
     expect(STATION_DISTRICT_IDS).toContain(id)
     const { requests, loader } = rig()
     await loader.init()
-    expect(loader.entry(id)?.files.hero?.file).toBe('hero-station.glb')
+    expect(loader.entry(id)?.files.hero?.file).toBe('boston-terminal.glb')
     const stop = getStationStopS(getStationIndexById(id))
     loader.update(stop)
     await settle()
-    expect(fileRequests(requests, id, 'hero-station.glb')).toHaveLength(1)
+    expect(fileRequests(requests, id, 'boston-terminal.glb')).toHaveLength(0)
+    expect(fileRequests(requests, id, 'boston-district.glb')).toHaveLength(0)
     expect(fileRequests(requests, id, 'terrain.bin')).toHaveLength(1)
-    expect(loader.diagnostics().packs.find(p => p.id === id)?.heroLoaded).toBe(true)
+    expect(loader.diagnostics().packs.find(p => p.id === id)?.heroLoaded).toBe(false)
     const hero = await loader.kitHero(id)
-    expect(hero && Buffer.from(hero)).toEqual(readFileSync('public/stations/boston-south.hero.glb'))
+    expect(fileRequests(requests, id, 'boston-terminal.glb')).toHaveLength(1)
+    expect(loader.diagnostics().packs.find(p => p.id === id)?.heroLoaded).toBe(true)
+    expect(hero && Buffer.from(hero)).toEqual(readFileSync('src/world/boston/boston-terminal.glb'))
+    const corridor = await loader.kitCorridor(id)
+    expect(corridor && Buffer.from(corridor)).toEqual(readFileSync('src/world/boston/boston-corridor.glb'))
+    expect(fileRequests(requests, id, 'boston-corridor.glb')).toHaveLength(1)
     loader.update(stop + PACK_KEEP_BEHIND_M + 5_000)
     expect(loader.diagnostics().packs.find(p => p.id === id)?.heroLoaded).toBe(false)
   })

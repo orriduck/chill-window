@@ -2,7 +2,7 @@
 /**
  * Chill Window 2.0 — Static Station Hero GLB CI Gate (`check-station-heroes.mjs`)
  *
- * Pure-Node validation of every `public/stations/<id>.hero.glb` (zero browser dependency).
+ * Pure-Node validation of all station heroes and the Boston NEC corridor (zero browser dependency).
  * Wired into `npm run check:budgets` and runnable standalone via `npm run check:station-heroes`.
  *
  * Checks:
@@ -11,6 +11,7 @@
  *      `socket_traveler_0..3`) and `<= 2` canopy lights (matching the permanent 2-PointLight pool).
  *   3. Exact decoded triangle check against Track 1 (`x in [-1.62, +1.62]`) and Track 2
  *      (`x in [-5.82, -2.58]`) kinematic swept envelope (`y in [0.05, 5.80]`, `z in [-300, terminusEndZ - 0.5]`).
+ *      Boston uses the actual banked track 4 spline with the same width and height limits.
  *   4. Platform furniture meshes (`/bench|shelter|kiosk|totem|furniture/i`) rest within
  *      `[-20 mm, +5 mm]` of `PLATFORM_TOP_Y = 0.96 m`.
  *   5. Headhouse/plinth masonry plunges `<= -1.0 m` below railhead `y = 0`.
@@ -23,6 +24,7 @@ import { pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { NodeIO } from '@gltf-transform/core'
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions'
+import { bostonSweep } from './boston-clearance.mjs'
 import { MeshoptDecoder } from 'meshoptimizer'
 
 export const STATION_HERO_LIMITS = {
@@ -76,6 +78,13 @@ export async function evaluateStationHeroes(rootDir = process.cwd()) {
         .sort()
     : []
 
+  const boston = existsSync(join(stationsDir, 'boston-south.json'))
+  const sweep = boston ? await bostonSweep(root) : null
+  if (boston) {
+    add('Unique Boston terminal', !heroFiles.includes('boston-south.hero.glb'), 'Boston station and approach must use only the NEC pack')
+    heroFiles.push('boston-terminal.glb', 'boston-corridor.glb')
+  }
+
   if (heroFiles.length === 0) {
     add('Station hero GLBs present', true, '0 station hero GLBs authored')
     return { ok: true, checks }
@@ -95,7 +104,13 @@ export async function evaluateStationHeroes(rootDir = process.cwd()) {
 
   for (const file of heroFiles) {
     const id = file.replace(/\.hero\.glb$/, '')
-    const full = join(stationsDir, file)
+    const corridor = file === 'boston-corridor.glb'
+    const nec = corridor || file === 'boston-terminal.glb'
+    const full = join(nec ? join(root, 'src/world/boston') : stationsDir, file)
+    if (!existsSync(full)) {
+      headerBad.push(`${id}: missing GLB`)
+      continue
+    }
     const buf = readFileSync(full)
     if (buf.length < 20 || buf.readUInt32LE(0) !== 0x46546c67 || buf.readUInt32LE(4) !== 2) {
       headerBad.push(`${id}: invalid GLB v2 header`)
@@ -137,7 +152,17 @@ export async function evaluateStationHeroes(rootDir = process.cwd()) {
         if (/^socket_canopy_light_/i.test(name)) canopyLightCount++
       }
     }
-    const missingSockets = REQUIRED_SOCKETS.filter((s) => !socketNames.has(s))
+    const required = corridor ? [] : [...REQUIRED_SOCKETS]
+    if (nec && !corridor) {
+      for (let i = 1; i <= 13; i++) required.push(`socket_buffer_${i}`)
+    }
+    if (corridor && socketNames.size) socketBad.push('Unexpected corridor sockets')
+    if (corridor) {
+      const meshes = nodes.filter(node => node.getMesh()).map(node => node.getName()).sort()
+      const expected = ['Frontage_Road', 'NEC_Campus_edge', 'NEC_Lamartine_edge', 'NEC_Snell_screen', 'NEC_Terrace_40']
+      if (JSON.stringify(meshes) !== JSON.stringify(expected)) headerBad.push('Boston corridor mesh inventory changed')
+    }
+    const missingSockets = required.filter((s) => !socketNames.has(s))
     if (missingSockets.length > 0) socketBad.push(`${id}: missing [${missingSockets.join(', ')}]`)
     if (canopyLightCount > 2) socketBad.push(`${id}: ${canopyLightCount} canopy lights > 2 pool cap`)
 
@@ -150,6 +175,7 @@ export async function evaluateStationHeroes(rootDir = process.cwd()) {
       const mesh = node.getMesh()
       if (!mesh) continue
       const m = node.getWorldMatrix()
+      let hits = 0, first = Infinity, last = 0, highest = 0
       const label = `${node.getName() || ''} ${mesh.getName() || ''}`
       const isFurniture = /bench|shelter|kiosk|totem|furniture/i.test(label)
       const isHeadhouse = /headhouse|plinth|stone/i.test(label)
@@ -181,6 +207,17 @@ export async function evaluateStationHeroes(rootDir = process.cwd()) {
           const ax = worldPos[i0], ay = worldPos[i0 + 1], az = worldPos[i0 + 2]
           const bx = worldPos[i1], by = worldPos[i1 + 1], bz = worldPos[i1 + 2]
           const cx = worldPos[i2], cy = worldPos[i2 + 1], cz = worldPos[i2 + 2]
+          if (nec) {
+            const hit = sweep(ax, ay, az, bx, by, bz, cx, cy, cz)
+            if (hit) {
+              if (process.env.CW_TRACE_CLEARANCE) console.log(node.getName(), k/3, hit, [ax,ay,az,bx,by,bz,cx,cy,cz].map(n => n.toFixed(4)).join(' '))
+              hits++
+              first = Math.min(first, hit.first)
+              last = Math.max(last, hit.last)
+              highest = Math.max(highest, hit.height)
+            }
+            continue
+          }
           for (const env of envelopes) {
             if (triOverlapsAabb(ax, ay, az, bx, by, bz, cx, cy, cz, env)) {
               clearanceBad.push(
@@ -193,6 +230,7 @@ export async function evaluateStationHeroes(rootDir = process.cwd()) {
         }
       }
 
+      if (hits) clearanceBad.push(`${id}/${node.getName()} ${hits} triangles in track 4/NEC envelope at ${first.toFixed(2)}–${last.toFixed(2)} m from buffer, up to ${(highest*1000).toFixed(1)} mm`)
       if (isFurniture && Number.isFinite(meshMinY)) {
         furnitureChecked++
         const delta = meshMinY - STATION_HERO_LIMITS.platformTopY
@@ -205,19 +243,19 @@ export async function evaluateStationHeroes(rootDir = process.cwd()) {
       if (isHeadhouse && meshMinY < headhouseMinY) headhouseMinY = meshMinY
     }
 
-    if (furnitureChecked === 0) contactBad.push(`${id}: no platform furniture mesh found for contact check`)
-    if (!(headhouseMinY <= STATION_HERO_LIMITS.minPlinthPlungeY)) {
+    if (!corridor && furnitureChecked === 0) contactBad.push(`${id}: no platform furniture mesh found for contact check`)
+    if (!corridor && !(headhouseMinY <= STATION_HERO_LIMITS.minPlinthPlungeY)) {
       contactBad.push(`${id}: headhouse plinth minY=${headhouseMinY.toFixed(2)}m must plunge <= ${STATION_HERO_LIMITS.minPlinthPlungeY}m`)
     }
-    if (buf.length > STATION_HERO_LIMITS.maxRawBytes || gz > STATION_HERO_LIMITS.maxGzipBytes || drawCalls > STATION_HERO_LIMITS.maxDrawCalls) {
+    if (buf.length > STATION_HERO_LIMITS.maxRawBytes || gz > STATION_HERO_LIMITS.maxGzipBytes || drawCalls > STATION_HERO_LIMITS.maxDrawCalls || (corridor && drawCalls !== 5)) {
       budgetBad.push(`${id}: ${(buf.length / 1024).toFixed(1)} KB raw / ${(gz / 1024).toFixed(1)} KB gzip / ${drawCalls} draws`)
     }
     summary.push(`${id} ${(buf.length / 1024).toFixed(1)} KB (${(gz / 1024).toFixed(1)} KB gz, ${totalTris} tris, ${drawCalls} draws)`)
   }
 
-  add('Hero GLB meshopt/quantization & 0 embedded textures', headerBad.length === 0, headerBad.length ? headerBad.join('; ') : `${heroFiles.length} hero GLB(s) valid with 0 embedded images`)
+  add('Hero GLB meshopt/quantization & 0 embedded textures', headerBad.length === 0, headerBad.length ? headerBad.join('; ') : `${heroFiles.length - Number(boston)} hero GLB(s)${boston ? ' and one NEC corridor' : ''} valid with 0 embedded images`)
   add('Hero GLB required socket_* Empties & 2-light cap', socketBad.length === 0, socketBad.length ? socketBad.join('; ') : `all ${REQUIRED_SOCKETS.length} required sockets verified`)
-  add('Hero GLB Track 1/2 kinematic clearance envelope', clearanceBad.length === 0, clearanceBad.length ? clearanceBad.slice(0, 4).join('; ') : '0 intruding triangles across Track 1 & Track 2')
+  add('Hero GLB kinematic clearance (Track 1/2 or Boston track 4/NEC)', clearanceBad.length === 0, clearanceBad.length ? clearanceBad.slice(0, 4).join('; ') : '0 intruding triangles')
   add('Hero GLB platform contact (0.96m) & headhouse plunge (-1.0m)', contactBad.length === 0, contactBad.length ? contactBad.join('; ') : 'furniture flush within [-20mm, +5mm]; plinth plunges <= -1.0m')
   add('Hero GLB raw/gzip size & draw-call budgets', budgetBad.length === 0, budgetBad.length ? budgetBad.join('; ') : summary.join(', '))
 

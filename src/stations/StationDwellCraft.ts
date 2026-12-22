@@ -462,7 +462,8 @@ export function resolvePlatformPidSpec(desc: StationDescriptor, localSolarTime =
       ]
     }
   }
-  const local = bostonDeparture && desc.stationId === 'boston-south'
+  const local = desc.stationId === 'boston-south'
+  const end = desc.stationId === 'providence'
   return {
     bgHex: '#101e30',
     headerBgHex: '#172c47',
@@ -473,13 +474,15 @@ export function resolvePlatformPidSpec(desc: StationDescriptor, localSolarTime =
     timeHex: '#ffd268',
     serviceBadgeBg: '#c84b31',
     serviceBadgeText: '#ffffff',
-    headerTitle: local ? 'Northeast Corridor' : 'Departures',
+    headerTitle: local ? 'Northeast Corridor' : end ? 'End of route' : 'Departures',
     platformLabel: local ? 'Track 4' : 'Plat 1',
     footerLabel: `${desc.operator} · ${desc.name}`,
     rows: local ? [
       { service: 'Next', destination: bostonStops[1].name, timeLabel: '', trackLabel: '4', highlight: true },
       { service: 'End', destination: bostonStops[2].name, timeLabel: '', trackLabel: '4' }
-    ] : base.rows
+    ] : end ? [
+      { service: 'Atlas', destination: 'Choose a station', timeLabel: '', trackLabel: '' }
+    ] : next1.id === 'providence' ? base.rows.slice(0, 1) : base.rows
   }
 }
 

@@ -1,3 +1,4 @@
+import { retiredBostonDistance, SOUTH_S } from '../world/boston/BostonService'
 import { rideStorage } from '../debug/localDebugSession'
 import { create } from 'zustand'
 import { CABIN_PROP_CATALOG, type CabinPropId } from '../train/cabinThemes'
@@ -80,6 +81,8 @@ export interface BostonProgress {
 }
 
 export interface PersistedJourneyProgress {
+  /** Transient only. Browsing and cancelling at entry must not rewrite storage. */
+  restoredAtBoston?: true
   boston?: BostonProgress
   routeDistanceM: number
   visitedStationIds: string[]
@@ -102,9 +105,11 @@ export function loadPersistedJourneyProgress(
     const visited = Array.isArray(parsed.visitedStationIds)
       ? parsed.visitedStationIds.filter((id): id is string => typeof id === 'string' && id.length > 0)
       : ['zurich-hb']
+    const restore = parsed.boston?.route !== 'south-nec-v1' && retiredBostonDistance(parsed.routeDistanceM)
     return {
+      ...(restore ? { restoredAtBoston: true } : {}),
       ...(parsed.boston?.route === 'south-nec-v1' ? { boston: parsed.boston } : {}),
-      routeDistanceM: parsed.routeDistanceM,
+      routeDistanceM: restore ? SOUTH_S : parsed.routeDistanceM,
       visitedStationIds: visited.length > 0 ? Array.from(new Set(visited)) : ['zurich-hb'],
       backgroundTrack: typeof parsed.backgroundTrack === 'string' ? resolveRadioChannelId(parsed.backgroundTrack) : null
     }
@@ -282,6 +287,8 @@ export interface TrainState {
   distanceM: number
   totalJourneyKm: number
   stationPhase: StationPhase
+  serviceEnded: boolean
+  restoredAtBoston: boolean
   stationHold: boolean
   dwellRemainingSec: number
   currentBiomeId: BiomeId
@@ -365,6 +372,7 @@ export interface TrainState {
         | 'distanceM'
         | 'totalJourneyKm'
         | 'stationPhase'
+        | 'serviceEnded'
         | 'stationHold'
         | 'dwellRemainingSec'
         | 'currentBiomeId'
@@ -419,7 +427,7 @@ const persistedJourney = loadPersistedJourneyProgress()
 const persistedRadioChannel = persistedJourney?.backgroundTrack ?? null
 // Before the async engine boot, even the first loading frame must identify the
 // right place. Leave the existing saved-ride path in control of legacy data.
-const freshOrigin = !persistedJourney ? getGlobalStationById('boston-south') : null
+const freshOrigin = !persistedJourney || persistedJourney.restoredAtBoston || persistedJourney.boston ? getGlobalStationById('boston-south') : null
 // Migrate any legacy persisted `'cabin'` cutaway mode cleanly to `'window'` on boot
 loadPersistedCameraMode()
 
@@ -455,6 +463,8 @@ export const INITIAL_TRAIN_STATE = {
   distanceM: freshOrigin?.stationDistanceM ?? 0,
   totalJourneyKm: 0,
   stationPhase: 'dwelling' as StationPhase,
+  serviceEnded: false,
+  restoredAtBoston: !!persistedJourney?.restoredAtBoston,
   stationHold: false,
   dwellRemainingSec: 16,
   currentBiomeId: 'nordic-alpine' as BiomeId,

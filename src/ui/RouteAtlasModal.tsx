@@ -9,7 +9,6 @@ import {
   GLOBAL_ANCHOR_HUBS,
   GLOBAL_LEGS,
   GLOBAL_LOOP_LENGTH_M,
-  GLOBAL_REAL_CIRCUIT_KM,
   GLOBAL_STATION_COUNT,
   GLOBAL_STATIONS,
   formatLatLon,
@@ -64,7 +63,6 @@ const LEG_KIND_CLASS: Record<LegKind, string> = {
 
 const MAJOR_HUB_LABEL_BY_ID = new Map(MAJOR_HUB_LABELS.map((spec) => [spec.stationId, spec]))
 const SUBSEA_TUNNEL_COUNT = GLOBAL_LEGS.filter((leg) => leg.legKind === 'subsea-tunnel').length
-const CIRCUIT_KM_FORMATTED = GLOBAL_REAL_CIRCUIT_KM.toLocaleString('en-US')
 const INTERMEDIATE_STATIONS = GLOBAL_STATIONS.filter((st) => !st.isAnchorHub)
 const ATLAS_PICK_RADIUS = 14
 
@@ -222,7 +220,7 @@ const AtlasActiveLegOverlay = memo(function AtlasActiveLegOverlay({
   activeLegIndex: number
 }) {
   const leg = WORLD_RENDERED_LEGS[activeLegIndex]
-  if (!leg) return null
+  if (!leg?.svgPaths.length) return null
   const kindClass = LEG_KIND_CLASS[leg.legKind]
   return (
     <g
@@ -418,6 +416,7 @@ export const RouteAtlasModal: React.FC<{
   useDialogFocus(dialogRef, true, onClose)
   const distanceM = useTrainStore((s) => s.distanceM)
   const totalJourneyKm = useTrainStore((s) => s.totalJourneyKm)
+  const serviceEnded = useTrainStore(s => s.serviceEnded)
   const bostonDeparture = useTrainStore((s) => s.bostonDeparture)
   const currentLegIndex = useTrainStore((s) => s.currentLegIndex)
   const latitudeDeg = useTrainStore((s) => s.latitudeDeg)
@@ -490,12 +489,12 @@ export const RouteAtlasModal: React.FC<{
           <span className="sign-category"><IconRouteAtlas size={26} /></span>
           <div className="atlas-header-title">
             <h3 className="drawer-title">Global Rail Atlas</h3>
-            <div className="nordic-eyebrow">{GLOBAL_STATION_COUNT} stations · {CIRCUIT_KM_FORMATTED} km</div>
+            <div className="nordic-eyebrow">{GLOBAL_STATION_COUNT} stations · Select to board</div>
           </div>
           <div className="atlas-header-right">
             <div className="atlas-live">
               <FlipValue className="atlas-live-station" flipKey={highlightedStationName}>{highlightedStationName}</FlipValue>
-              <span className="atlas-live-phase">{stationPhase === 'dwelling' ? 'At platform' : 'Next station'}</span>
+              <span className="atlas-live-phase">{serviceEnded ? 'End of route · Choose a station' : stationPhase === 'dwelling' ? 'At platform' : 'Next station'}</span>
               {stationPhase !== 'dwelling' && (
                 <span className="atlas-live-eta">
                   <JourneyValue value={`${distText} · ETA ${formatEtaShort(nextStationEtaSec)}`} />
@@ -556,7 +555,7 @@ export const RouteAtlasModal: React.FC<{
                 className="atlas-svg atlas-world-svg"
                 onClick={boardAtMapPoint}
                 role="group"
-                aria-label={`Natural Earth 110m ${GLOBAL_STATION_COUNT}-Station 1:1 Global Railway Circuit Map`}
+                aria-label={`Natural Earth 110m ${GLOBAL_STATION_COUNT}-Station 1:1 Global Railway Map`}
               >
                 <AtlasStaticMapBackdrop />
                 {!bostonDeparture && <AtlasActiveLegOverlay activeLegIndex={activeLegIndex} />}

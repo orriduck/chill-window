@@ -1,10 +1,3 @@
-// Only the four outer terminal tracks fit beside the six-track playable yard.
-// Keep the short buffer ways and the two approach branches for kitTrackGraph.
-const railIds = new Set([
-  27112679, 50117515, 50117526, 321773616, 321807297, 321807301, 749953338,
-  947132364, 947132365, 947132366, 947132367, 1205904890, 1205904891, 1205904892, 1207301038
-])
-
 // The card omits road IDs. Match BOTH endpoints in aligned decimetres.
 // The hero owns the decks, ramps and rooftop aisles. Do not draw them again at grade.
 const elevated = [
@@ -26,9 +19,7 @@ export function southStation(card, shift) {
     pending.splice(index, 1)
     return false
   })
-  card.rails = card.rails.filter(r => railIds.has(Number(r.id.split('/')[1])))
-  if (pending.length || card.rails.length !== railIds.size) throw new Error('Review South Station decks and terminal ways against the refreshed card')
-  for (const r of card.rails) r.local = r.local.map(shift)
+  if (pending.length) throw new Error('Review South Station decks against the refreshed card')
   // The hero carries two elevated volumes and the lidar-stepped Postal Annex.
   card.buildings = card.buildings.filter(b => !['relation/19995843', 'way/1253315804', 'way/29621359'].includes(b.id))
 }

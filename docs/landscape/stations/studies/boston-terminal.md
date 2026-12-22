@@ -24,7 +24,7 @@ The 209 pinned MassGIS bare-earth tiles, shoreline, stop height and runtime terr
   The [December 16 card](../osm/boston-south.json) supplies the kit. The architecture input
   records way versions and entrance and buffer node IDs from December 22 API 0.6 map
   boxes `-71.059,42.3473,-71.054,42.353` and `-71.062,42.346,-71.0575,42.3495`.
-  Clip way 241933476 at left +10 and −36 m. Main doors are node 3279673822.
+  Use the complete perimeter of way 241933476 from the terminal survey. Main doors are node 3279673822.
   Nodes 3285728375, 3285728376 and 2129829188 locate the Atlantic, Summer and bus entries.
   Use the explicit 2 m width on 740022043 and 857610835–6. The paving border is a detail,
   and 830619454–5 only indicate paving seams. No general sidewalk width is inferred.
@@ -62,19 +62,13 @@ The roof has no painted stalls or aisles.
 
 ## Operational boundary
 
-Untagged global saves and natural arrivals still continue overland to Portland, Maine. The existing spline crosses buffer node
-8767217418 at +115.96 m and intersects the real station building at roughly +215 to +238 m.
-To reproduce the global conflict, call `StationMotion.resumeAtDistance(getStationStopS(getStationIndexById('boston-south')))`,
-step at 1/45 s from `departedFromStation` and project `WorldSpline.sampleLocal(motion.s)`
-onto the initial tangent and flat left. For the reversed lounge use the carriage anchor
-at motion.s − 15 × 18.85 m. The crossing occurs before any tunnel or reversal.
-A full headhouse or central stops would put masonry or
-hardware in the running envelope. Keep both street wings, the three playable platforms,
-mapped F/G and the four outer stops on tracks 10–13. Their approach tapers meet the
-outside of the game ladder. The discrepancy in the centre remains visible.
+Boston South uses only the [track 4 terminal](../../../../tools/station-refs/boston-entry/README.md)
+via Back Bay. The previous global spline crossed buffer node 8767217418 at
++115.96 m and intersected the station building at roughly +215 to +238 m.
+The pack has one station model with 13 tracks and buffer stops. The raw OSM
+card remains the alignment source. The kit does not add a second yard.
+The district uses the terminal footprint sockets, terrain and NEC spline.
 
-Fresh starts and explicit Atlas boarding use the [separate track 4
-terminal](../../../../tools/station-refs/boston-entry/README.md) via Back Bay.
 In the common kit frame the two stop positions differ by 81.96 m. Compare
 `sampleLocal(SOUTH_S - d).worldPos` on a Boston spline with the global point
 relative to the global stop projected onto its flat left and tangent. At
@@ -87,9 +81,9 @@ a versioned run direction and stop state before reversing over the measured
 approach. The [Downeaster](https://amtrakdowneaster.com/stations/boston/)
 leaves from North Station. A faithful Portland continuation would require a
 passenger transfer, separate station geometry, track and timetable.
-This through-compatible asset keeps the route, stop, terrain and journey data intact.
+The playable global service stops at Providence. Portland remains a separate Atlas choice.
 
-## Rebuild this station
+## Rebuild the station pack
 
 The kit compiler can run independently of terrain generation. From the repository
 root, use the checked-in OSM card and massing, then the Blender station source.
@@ -97,7 +91,10 @@ root, use the checked-in OSM card and massing, then the Blender station source.
 ```sh
 node --input-type=module -e "import {writeKit} from './tools/station-refs/lib/kit.mjs'; writeKit('boston-south', 'docs/landscape/stations/osm', 'public/stations')"
 node tools/asset-studio/build-station-hero.mjs --only boston-south
+node tools/station-refs/boston-entry/bake.mjs
 npm run assets:hashes
+npm run packs:bake
+npm run check:station-heroes
 ```
 
 The standard pack builder reads the kit and hero together. To check the supplied

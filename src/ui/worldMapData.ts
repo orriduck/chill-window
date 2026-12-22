@@ -159,6 +159,8 @@ export function terminusJunction(stationIndex: number): GeoCoord {
  * every intermediate station and subsea crossing renders along its exact geographic corridor!
  */
 export const WORLD_LEG_WAYPOINTS: readonly (readonly GeoCoord[])[] = GLOBAL_LEGS.map((leg) => {
+  // Keep index slots stable without drawing or interpolating the retired legs.
+  if (leg.fromStationId === 'boston-south' || leg.toStationId === 'boston-south') return []
   const fromSt = GLOBAL_STATIONS[leg.fromStationIndex]
   const toSt = GLOBAL_STATIONS[leg.toStationIndex]
   const pts: GeoCoord[] = [[fromSt.lonDeg, fromSt.latDeg]]
@@ -308,6 +310,11 @@ export function interpolateLegGeoPosition(
     ((Math.floor(legIndex) % WORLD_LEG_WAYPOINTS.length) + WORLD_LEG_WAYPOINTS.length) %
     WORLD_LEG_WAYPOINTS.length
   const waypoints = WORLD_LEG_WAYPOINTS[safeLeg]
+  if (!waypoints.length) {
+    // At a terminal the numeric distance belongs to the next (closed) leg.
+    const { lonDeg: lon, latDeg: lat } = GLOBAL_STATIONS[safeLeg]
+    return { lon, lat, ...projectLonLat(lon, lat) }
+  }
   const t = Math.max(0, Math.min(1, Number.isFinite(legProgress) ? legProgress : 0))
 
   // Unwrap consecutive longitudes along shortest east/west arc

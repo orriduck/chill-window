@@ -98,7 +98,10 @@ export const AtlasTimetable = memo(function AtlasTimetable({
                 {localSuffix && <span className="atlas-row-local">{localSuffix}</span>}
                 <span className="atlas-row-sub">{st.country} · {st.operator}</span>
                 <span className="atlas-leg-meta">{st.id === 'boston-south'
-                  ? 'Track 4 · Back Bay → Route 128' : `From ${previous} · ${legMeta}`}</span>
+                  ? 'Track 4 · Back Bay → Route 128'
+                  : st.id === 'portland-me' ? 'Separate departure · Board here'
+                  : st.id === 'providence' ? 'End of route · Choose another station'
+                  : `From ${previous} · ${legMeta}`}</span>
                 {visitedSet.has(st.id) && <span className="atlas-stamp-badge">Visited</span>}
               </span>
             </button>

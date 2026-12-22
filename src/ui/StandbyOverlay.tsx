@@ -14,6 +14,7 @@ export interface StandbyOverlayProps {
   currentCountry: string
   currentRegionId: RegionId
   stationPhase: StationPhase
+  serviceEnded?: boolean
   stationHold: boolean
   dwellRemainingSec: number
   nextStationName: string
@@ -34,6 +35,7 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
   currentCountry,
   currentRegionId,
   stationPhase,
+  serviceEnded,
   stationHold,
   dwellRemainingSec,
   nextStationName,
@@ -69,7 +71,7 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
 
   const audioShort = backgroundAudioEnabled ? 'On' : 'Off'
   const audible = backgroundAudioEnabled && !audioMuted
-  const departureLabel = nextStop.atStation ? (stationHold ? 'Departure' : 'Departs in') : 'ETA'
+  const departureLabel = serviceEnded ? 'End of route' : nextStop.atStation ? (stationHold ? 'Departure' : 'Departs in') : 'ETA'
   const audioAria = audioMuted && backgroundAudioEnabled
     ? 'Background audio: On (sound muted)'
     : `Background audio: ${audioShort}`
@@ -94,7 +96,7 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
           atStation={nextStop.atStation}
           country={currentCountry}
           regionId={currentRegionId}
-          timing={{ event: departureLabel, countdown: compactEta, timeOfDay, zone: localZoneLabel }}
+          timing={{ event: departureLabel, countdown: serviceEnded ? 'Choose station' : compactEta, timeOfDay, zone: localZoneLabel }}
           primary="Resume"
           onContinue={onResume}
           onChooseStation={onChooseStation}

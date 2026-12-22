@@ -138,7 +138,11 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
       if (id === 'boston-south') harbour = grid.harbour
     }
     const trackEncoded = tracks[id] ? encodeTrack(tracks[id]) : null
-    const heroPath = join(stationsDir, `${id}.hero.glb`)
+    const boston = id === 'boston-south'
+    const localDir = join(__dirname, '../../src/world/boston')
+    const heroPath = boston ? join(localDir, 'boston-terminal.glb') : join(stationsDir, `${id}.hero.glb`)
+    const corridor = boston ? readFileSync(join(localDir, 'boston-corridor.glb')) : null
+    if (boston && !existsSync(heroPath)) throw new Error('Missing Boston terminal')
     const heroBuf = existsSync(heroPath) ? readFileSync(heroPath) : null
     const heroBounds = heroBuf ? heroFootprintBoxes(heroBuf) : null
 
@@ -237,14 +241,15 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
       // Supplemental water is already triangulated in the DEM frame. Join it
       // after the scene cache so changing its footprint always versions the kit.
       if (harbour) kitBuf = Buffer.from(JSON.stringify({ ...JSON.parse(kitBuf.toString('utf8')), harbour }) + '\n')
-      parts.push({ role: 'scene', name: 'scene.glb', buf: glbBuf, meta: {} })
+      parts.push({ role: 'scene', name: boston ? 'boston-district.glb' : 'scene.glb', buf: glbBuf, meta: {} })
       if (roadSplat) {
         parts.push({ role: 'roads', name: 'roads.png', buf: roadSplat.png, meta: roadSplat.meta })
       }
     }
     if (heroBuf) {
-      parts.push({ role: 'hero', name: 'hero-station.glb', buf: heroBuf, meta: {} })
+      parts.push({ role: 'hero', name: boston ? 'boston-terminal.glb' : 'hero-station.glb', buf: heroBuf, meta: {} })
     }
+    if (corridor) parts.push({ role: 'corridor', name: 'boston-corridor.glb', buf: corridor, meta: {} })
     parts.push({ role: 'kit', name: 'kit.json', buf: kitBuf, meta: {} })
     if (terrainEncoded) {
       parts.push({ role: 'terrain', name: 'terrain.bin', buf: terrainEncoded.buf, meta: terrainEncoded.meta })
@@ -320,20 +325,23 @@ export function sizeReport(index, files) {
   const rows = []
   for (const p of index.packs) {
     const kit = files.get(p.path + 'kit.json')
-    const scene = files.get(p.path + 'scene.glb')
+    const scene = files.get(p.path + p.files.scene?.file)
     const roads = files.get(p.path + 'roads.png')
-    const hero = files.get(p.path + 'hero-station.glb')
+    const hero = files.get(p.path + p.files.hero?.file)
+    const corridor = files.get(p.path + p.files.corridor?.file)
     const gz = (b) => gzipSync(b, { level: 6 }).length
     const br = (b) => brotliCompressSync(b, { params: { [zc.BROTLI_PARAM_QUALITY]: 9 } }).length
     const terrain = files.get(p.path + 'terrain.bin')
     const track = files.get(p.path + 'track.bin')
-    const totalGz = (scene ? gz(scene) : 0) + (roads ? gz(roads) : 0) + (hero ? gz(hero) : 0) + gz(kit) + (terrain ? gz(terrain) : 0) + (track ? gz(track) : 0)
+    const totalGz = (corridor ? gz(corridor) : 0) + (scene ? gz(scene) : 0) + (roads ? gz(roads) : 0) + (hero ? gz(hero) : 0) + gz(kit) + (terrain ? gz(terrain) : 0) + (track ? gz(track) : 0)
     rows.push({
       id: p.id,
       sceneRaw: scene?.length ?? 0,
       sceneGzip: scene ? gz(scene) : 0,
       roadsRaw: roads?.length ?? 0,
       roadsGzip: roads ? gz(roads) : 0,
+      corridorRaw: corridor?.length ?? 0,
+      corridorGzip: corridor ? gz(corridor) : 0,
       heroRaw: hero?.length ?? 0,
       heroGzip: hero ? gz(hero) : 0,
       sceneBrotli: scene ? br(scene) : 0,

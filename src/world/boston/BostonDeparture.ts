@@ -1,12 +1,11 @@
 import type { Vector3 } from 'three/webgpu'
-import { getStationIndexById, getStationStopS } from '../GlobalRailNetwork'
+import { SOUTH, SOUTH_S } from './BostonService'
 import { TERMINUS_CAR_COUNT, TERMINUS_CAR_PITCH_M as pitch } from '../terminus'
 import nec from './nec.json'
 
 // This branch runs toward decreasing global station chainage. Only its origin
 // coincides with a global stop. Never infer membership from a saved distance.
-export const SOUTH = getStationIndexById('boston-south')
-export const SOUTH_S = getStationStopS(SOUTH)
+export { SOUTH, SOUTH_S }
 export const BUFFER_S = SOUTH_S + 34
 export const THROAT_S = BUFFER_S - 466
 const consistMid = ((TERMINUS_CAR_COUNT - 1) / 2 - 1) * pitch // offsets +1 .. -14, car 16 leads toward Back Bay

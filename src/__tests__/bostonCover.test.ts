@@ -63,7 +63,7 @@ it('carries Frontage Road over the local train envelope and leaves the I-90 cros
   const { readFile } = await import('node:fs/promises')
   const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js')
   const { MeshoptDecoder } = await import('three/examples/jsm/libs/meshopt_decoder.module.js')
-  const bytes = await readFile(new URL('../world/boston/boston-terminal.glb', import.meta.url))
+  const bytes = await readFile(new URL('../world/boston/boston-corridor.glb', import.meta.url))
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(
     Uint8Array.from(bytes).buffer, ''
   )

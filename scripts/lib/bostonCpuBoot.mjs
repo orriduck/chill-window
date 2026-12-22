@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { bostonGeo, SOUTH, SOUTH_S, BUFFER_S } from '../../src/world/boston/BostonDeparture'
+import { PORTLAND_S, PROVIDENCE_S } from '../../src/world/boston/BostonService'
 import { projectLonLat } from '../../src/ui/worldMapData'
 import { AssetRegistry } from '../../src/core/Assets'
 import { TrainConsist } from '../../src/train/TrainConsist'
@@ -29,6 +30,9 @@ export async function boot(e) {
   e.renderFrame = () => {}
   e.atmosphere = new Atmosphere(e.scene, e.renderFoundation.uniforms)
   e.initializeJourney(saved, origin)
+  const bootSnap = e.stationMotion.getSnapshot()
+  const initial = { s: bootSnap.s, speed: bootSnap.speedMs, local: e.spline.bostonDeparture,
+    station: bootSnap.currentStation?.stationId, next: bootSnap.nextStation.stationId }
   e.contactAo = new ContactAOSystem()
   e.valleyMist = new ValleyMistSystem(e.spline)
   const w = e.worldStreamer = new WorldStreamer(e.spline, null, e.renderFoundation.uniforms)
@@ -76,7 +80,11 @@ export async function boot(e) {
     mixed: () => mixed,
     ready: () => !w.getStationKitBootState(e.stationMotion.s).pending && manager.isSettled(),
     committed: () => e.rideActive,
-    seedLegacy: () => savePersistedJourneyProgress({ routeDistanceM: SOUTH_S, visitedStationIds: ['zurich-hb', 'boston-south'] }),
+    prefs: () => ({ seat: store().activeSeatIndex, rails: store().railsVolume, radio: store().radioVolume }),
+    adjustVolume: () => { store().setRailsVolume(.42); store().setRadioVolume(.37) },
+    initial, limits: { south: SOUTH_S, portland: PORTLAND_S, providence: PROVIDENCE_S },
+    seedLegacy: routeDistanceM => savePersistedJourneyProgress({ routeDistanceM,
+      visitedStationIds: ['zurich-hb', 'boston-south'], backgroundTrack: 'alpine-rhodes' }),
     state: () => {
       const snap = e.stationMotion.getSnapshot()
       const objects = w.group.getObjectsByProperty('name', 'StationHero_boston-south')
@@ -112,7 +120,7 @@ export async function boot(e) {
         tag: store().bostonDeparture, count: objects.length, buffers, pin, clearance, lamp, traveler,
         negative: e.consist.carArcS(snap.s, 15) < e.consist.carArcS(snap.s, 0),
         closedHall, elevation: roof && 40 - roof.distance, mapOK, tracks, corridor, roadsBound: !!road && !system.getActiveRoadSplat() && !w.activeRoadSplatTex, sign: !!hero?.getObjectByName('PlatformPidBoard_boston-south'),
-        travel: SOUTH_S - snap.s, doors: snap.doorsOpen, save: loadPersistedJourneyProgress(),
+        ended: store().serviceEnded, travel: SOUTH_S - snap.s, doors: snap.doorsOpen, save: loadPersistedJourneyProgress(),
         district: !!w.group.getObjectByName('StationKit_boston-south_D') }
     }
   }

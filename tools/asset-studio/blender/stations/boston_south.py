@@ -1,7 +1,6 @@
 """Boston South, in the MassGIS stop frame. Build with build-station-hero.mjs --only boston-south."""
 import json
 import math
-import os
 from pathlib import Path
 import sys
 
@@ -9,16 +8,15 @@ import bmesh
 
 BLENDER = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BLENDER))
-from station_common import (add_beam_between, add_platform_deck, add_prism_xz, add_quad_box, add_sbb_hanging_sign,
+from station_common import (add_beam_between, add_prism_xz, add_quad_box, add_sbb_hanging_sign,
                             add_slatted_bench, export_glb, finish_bm_mesh, get_station_materials,
                             make_group, make_socket, paint_bmesh_color, reset_scene)
 
 arch = json.loads((BLENDER.parents[2] / 'docs/landscape/stations/arch/boston-south.arch.json').read_text())
 ways = arch['ways']
-fold = None
-if os.getenv('CW_BOSTON_FOLD_FIXTURE'):
-    fold = json.loads((BLENDER.parents[2] / 'docs/landscape/stations/arch/boston-south.fold.json').read_text())
-    arch['headhouse'] = [fold['ways']['241933476']['points'][:-1]]
+TRACK = BLENDER.parents[1] / 'station-refs/boston-entry/track4.json'
+fold = json.loads((BLENDER.parents[2] / 'docs/landscape/stations/arch/boston-south.fold.json').read_text())
+arch['headhouse'] = [fold['ways']['241933476']['points'][:-1]]
 reset_scene()
 root = make_group('BostonSouth')
 mats = get_station_materials()
@@ -38,29 +36,108 @@ def edges(ring):
     return zip(ring, ring[1:] + ring[:1])
 
 
-def strip(mesh, path, width, depth, offset=0):
+def branch_sections(rows, running, width):
+    """Last two spans of 947132374 meet 947132373 at node 408467486.
+
+    Keep the original horizontal edges. Carry track 4's bank through the shared
+    crossing, fading in from the preceding independent branch section. The relief
+    follows the model wheel profile, not an as-built switch specification.
+    """
+    def section(z, x):
+        # Intersect the plan point with the fitted cross sections, not world Y.
+        along = z
+        for _ in range(4):
+            a, b = next((a, b) for a, b in zip(running, running[1:]) if a[0] >= along >= b[0])
+            t = (along-a[0])/(b[0]-a[0])
+            _, centre, h, dz, dx, dy = (u+(v-u)*t for u, v in zip(a, b))
+            left = (x-centre)/dx
+            along = z-dz*left
+        return left, h+dy*left
+
+    yield from rows[:-3]
+    for i in (-3, -2):
+        def edge(side, t):
+            a, b = rows[i][side], rows[i+1][side]
+            return tuple(u+(v-u)*t for u, v in zip(a, b))
+
+        def row(times, relief=0):
+            result = []
+            for side, t in enumerate(times):
+                x, y, z = edge(side, t)
+                _, height = section(z, x)
+                # Preserve the bed underside and its original ground contact.
+                # Only the crown follows the rail seat. Steel keeps its web.
+                if width == 2.75 and side >= 2:
+                    height = 0
+                result.append((x, y+height-(relief if side < 2 else 0), z))
+            return result
+
+        # Inner rail crosses both flange paths. Intersect EACH edge separately:
+        # a cut square to the branch would clip the running tread. Leave the web
+        # continuous. One 9 mm position quantum covers Meshopt rounding.
+        cuts = []
+        if width == .07:
+            for sign in (1, -1):
+                for bound in (.7175-.042+.009, .7175-.080-.009):
+                    times = []
+                    for side in (0, 1):
+                        def offset(t):
+                            x, _, z = edge(side, t)
+                            return section(z, x)[0]
+                        if not offset(0) > sign*bound > offset(1):
+                            break
+                        lo, hi = 0, 1
+                        for _ in range(18):
+                            mid = (lo+hi)/2
+                            if offset(mid) > sign*bound:
+                                lo = mid
+                            else:
+                                hi = mid
+                        times.append((lo+hi)/2)
+                    if len(times) == 2:
+                        cuts.append(times)
+        assert len(cuts) in (0, 2)
+        spans = [[0, 0], *sorted(cuts), [1, 1]]
+        for j, (start, end) in enumerate(zip(spans, spans[1:])):
+            steps = max(1, math.ceil(math.dist(edge(0, start[0]), edge(0, end[0]))/4))
+            for k in range(steps+1):
+                if i == -2 and j == k == 0:
+                    continue
+                a, b = (u+(v-u)*k/steps for u, v in zip(start, end))
+                yield row((a, b, b, a), .034+.009 if j == 1 else 0)
+
+
+def strip(mesh, path, width, depth, offset=0, crossing=None):
     """Shared sections keep both the road and its soffit closed through the bends."""
-    last = None
+    rows = []
     for i, (a, l, y, *axis) in enumerate(path):
         p, q = path[max(i-1, 0)], path[min(i+1, len(path)-1)]
         length = math.dist(p[:2], q[:2])
         da, dl = (p[1]-q[1])/length, (q[0]-p[0])/length
         da, dl, dy = axis if axis else (da, dl, 0)
-        row = [mesh.verts.new((l+dl*d, h+dy*d, a+da*d))
+        rows.append([(l+dl*d, h+dy*d, a+da*d)
                for d, h in [(offset-width/2, y), (offset+width/2, y),
-                            (offset+width/2, y-depth), (offset-width/2, y-depth)]]
-        if last:
+                            (offset+width/2, y-depth), (offset-width/2, y-depth)]])
+    last = None
+    previous = None
+    for points in branch_sections(rows, crossing, width) if crossing else rows:
+        row = [mesh.verts.new(p) for p in points]
+        if previous and previous[2:] == points[2:]:
+            # Vertical step at a groove lip. Only the upper edge moved.
+            mesh.faces.new((last[0], last[1], row[1], row[0]))
+        elif last:
             for j in range(4):
                 mesh.faces.new((last[j-1], last[j], row[j], row[j-1]))
         else:
             mesh.faces.new(row[::-1])
         last = row
+        previous = points
     mesh.faces.new(last)
 
 
 def frontage():
     """South Bay Frontage Road. Only the local NEC route owns these road rows."""
-    src = Path(os.environ['CW_BOSTON_FOLD_FIXTURE']).with_name('frontage.json')
+    src = TRACK.with_name('frontage.json')
     rows = json.loads(src.read_text())
     # Match the two flat kit approaches outside the rail overpass. These are
     # visual transitions, never samples used to infer the height of the rail.
@@ -94,7 +171,7 @@ def frontage():
 
 def snell_screen():
     """Surveyed right edge of the open cut. Preserve the rail-relative section."""
-    src = Path(os.environ['CW_BOSTON_FOLD_FIXTURE']).with_name('snell.json')
+    src = TRACK.with_name('snell.json')
     mesh = bmesh.new()
     colour = mesh.loops.layers.color.verify()
     last = None
@@ -125,7 +202,7 @@ def snell_screen():
 
 def campus_edge():
     """The service road bends into the Snell cut beside the campus switchback."""
-    src = Path(os.environ['CW_BOSTON_FOLD_FIXTURE'])
+    src = TRACK
     rows = json.loads(src.with_name('campus-edge.json').read_text())
     join = json.loads(src.with_name('snell.json').read_text())[0]
     datum = json.loads(src.read_text())[-1][2]
@@ -196,7 +273,7 @@ def finish_corridor_mesh(name, mesh, material):
 
 def lamartine_edge():
     """Lamartine Street, rail-facing side of the park and Pierre Lallement path."""
-    src = Path(os.environ['CW_BOSTON_FOLD_FIXTURE']).with_name('lamartine.json')
+    src = TRACK.with_name('lamartine.json')
     mesh = bmesh.new()
     colour = mesh.loops.layers.color.verify()
     soil = (.37, .41, .26)
@@ -253,7 +330,7 @@ def lamartine_edge():
 
 def terrace_street():
     """40 Terrace Street. A separate cullable mesh on the local departure only."""
-    src = Path(os.environ['CW_BOSTON_FOLD_FIXTURE'])
+    src = TRACK
     (roof_y, plan), *parapets = json.loads(src.with_name('terrace.json').read_text())
     # Preserve the local height above the exposed rail pair on the flat game profile.
     rail = -1.425  # exposed ridge pair at release +4573 m, relative to track 4
@@ -315,9 +392,6 @@ def street():
         prism(granite, ring, -1.6, 29.2)
         prism(roof, ring, 29.2, 29.45)
         for p, q in edges(ring):
-            # Don't decorate the section cuts across the incompatible through alignment.
-            if p[1] == q[1] and p[1] in (10, -36):
-                continue
             length = math.dist(p, q)
             for h, w in [(1, .48), (6.1, .74), (23.8, .6), (28.6, 1.15)]:
                 beam(granite, p, q, h, w, .48)
@@ -442,34 +516,6 @@ def ramps():
         add_quad_box(concrete, l-.68, l+.68, -1, y-.9, a-.72, a+.72)
 
 
-def platforms():
-    # Keep the game's boarding surfaces on its six running tracks, including the reversed lounge.
-    for left, right, z0, z1 in [(1.68, 7.08, -277, 33), (-11.28, -5.88, -258, 22),
-                                (-24.04, -18.84, -238, 10)]:
-        add_platform_deck(concrete, concrete, coping, left, right, z0, z1,
-                          ('neg',) if left > 0 else ('neg', 'pos'), ramp_z0=False)
-        x = (left+right)/2
-        for z in range(z0+8, -128, 12):
-            add_quad_box(iron, x-.13, x+.13, .95, 4.62, z-.13, z+.13)
-            add_quad_box(steel, left+.22, right-.22, 4.37, 4.56, z-.12, z+.12)
-            add_quad_box(roof, left+.19, right-.19, 4.54, 4.78, z-6, z+6)
-            add_quad_box(light, x+.45, x+.59, 4.43, 4.55, z-4.7, z-.25)
-    for key in ('947132363', '85890982'):
-        ring = ways[key]
-        prism(concrete, ring, -.8, .96)
-        for p, q in edges(ring):
-            if math.dist(p, q) > 15:
-                beam(coping, p, q, .96, .22, .025)
-    # Rail-end apron to F and G. Keep the complete game yard open, including the ladder beyond the stop.
-    add_quad_box(concrete, -65, -36, -.9, .96, 119.1, 146)
-    add_quad_box(concrete, -61, -56, -.9, .96, 114, 119.1)
-    uv = signs.loops.layers.uv.verify()
-    for x, z, h in [(4.18, -248, 4.55), (-8.58, -239, 4.55), (-8.58, -39, 8.85), (-45, 85, 8.85)]:
-        add_sbb_hanging_sign(signs, uv, iron, x, 3.6, z, rod_top_y=h)
-    for z in (-257, -202, -106, -50, -13, 22):
-        add_slatted_bench(benches, 4.2, z)
-
-
 def terminal():
     # Offline-only field. It replaces the game's six-track yard, including its parked train.
     def points(k):
@@ -495,7 +541,7 @@ def terminal():
     for x in (-45, -31, -17.6, -4.25, 9.25):
         for z in (35, 90):
             add_sbb_hanging_sign(signs, uv, iron, x, 3.6, z, rod_top_y=8.85)
-    running = json.loads(Path(os.environ['CW_BOSTON_FOLD_FIXTURE']).read_text())
+    running = json.loads(TRACK.read_text())
     for i, ids in enumerate(fold['tracks'], 1):
         path = list(points(ids[0]))
         if path[-1] in fold["buffers"].values():
@@ -518,9 +564,10 @@ def terminal():
             a, b = next((p, q) for p, q in zip(running, running[1:]) if p[0] >= path[-1][0] >= q[0])
             t = (path[-1][0]-a[0])/(b[0]-a[0])
             rail[-1] = [u+(v-u)*t for u, v in zip(a[:3], b[:3])]
+        crossing = running if i == 3 else None
         for side in (-1, 1):
-            strip(steel, rail, .07, .17, side*(1.435+.07)/2)
-        strip(asphalt, [(z, x, h-.17, *axis) for z, x, h, *axis in rail], 2.75, .46)
+            strip(steel, rail, .07, .17, side*(1.435+.07)/2, crossing)
+        strip(asphalt, [(z, x, h-.17, *axis) for z, x, h, *axis in rail], 2.75, .46, crossing=crossing)
         # All 13 shoes belong to their own mapped rail ends. No barrier across a throat.
         z, x = path[0]
         for side in (-1, 1):
@@ -545,16 +592,9 @@ def decks():
         prism(concrete, ways[key], bottom, top)
         for p, q in edges(ways[key]):
             beam(iron, p, q, top-2, .23, 2.4)
-    for z in (() if fold else (-119, -102, -90)):
-        for x in (13.85, 23.45):
-            if z == -119 and x < 14:
-                continue
-            add_quad_box(concrete, x-.34, x+.34, -.8, 8.86, z-.42, z+.42)
-            add_quad_box(concrete, x-.34, x+.34, 10.35, 17.3, z-.42, z+.42)
-    for row in ((-45, -31, -17.6, -4.25, 9.25) if fold else (-45, -21.44, -8.58, 4.38)):
+    for x in (-45, -31, -17.6, -4.25, 9.25):
         for z in range(-110, 117, 18):
-            x = 10.6 if not fold and row > 0 and z > 33 else row
-            if (z < -110-.78*x) or (not fold and -30 < x < 0 and z > 0):
+            if z < -110-.78*x:
                 continue
             add_quad_box(concrete, x-.44, x+.44, -.8, 8.86, z-.54, z+.54)
             add_quad_box(concrete, x-.44, x+.44, 10.35, 17.3, z-.54, z+.54)
@@ -578,7 +618,7 @@ def decks():
         for h in (19, 26, 33):
             beam(iron, p, q, h, .46, 1.7)
     for p, q in edges(tower):
-        for k in range(0, 46, 4 if fold else 2):
+        for k in range(0, 46, 4):
             beam(steel, p, q, 36+k*3.78, .36, .4)
         n = max(1, round(math.dist(p, q)/2.5))
         for i in range(n):
@@ -601,7 +641,7 @@ def decks():
 street()
 postal_annex()
 ramps()
-(terminal if fold else platforms)()
+terminal()
 decks()
 for name, mesh, mat in [
     ('Platform_benches', benches, 'iron_dark'),
@@ -618,19 +658,18 @@ for name, mesh, mat in [
         tree.links.new(vertex.outputs['Color'], tree.nodes.get('Principled BSDF').inputs['Base Color'])
     bmesh.ops.recalc_face_normals(mesh, faces=mesh.faces[:])
     finish_bm_mesh(name, mesh, mats[mat], root, uv_scale=1)
-if fold:
-    frontage()
-    snell_screen()
-    campus_edge()
-    terrace_street()
-    lamartine_edge()
+frontage()
+snell_screen()
+campus_edge()
+terrace_street()
+lamartine_edge()
 finish_bm_mesh('Atlantic_clock', dial, mats['clock_face'], root, uv_mode='keep')
 finish_bm_mesh('Boston_signs', signs, mats['sign_board'], root, uv_mode='keep')
-for i, z in enumerate((35, 90) if fold else (-250, -14)):
-    make_socket(f'socket_canopy_light_{i}', (-4.25 if fold else 4.1, 4.3, z), parent=root)
-for i, z in enumerate((-62, -15, 12, 74) if fold else (-243, -195, -26, 12)):
-    make_socket(f'socket_traveler_{i}', (-3.65 if fold else 3.6, .96, z), parent=root)
-make_socket('socket_sign_0', (-4.25, 3.6, 35) if fold else (4.18, 3.6, -248), parent=root)
+for i, z in enumerate((35, 90)):
+    make_socket(f'socket_canopy_light_{i}', (-4.25, 4.3, z), parent=root)
+for i, z in enumerate((-62, -15, 12, 74)):
+    make_socket(f'socket_traveler_{i}', (-3.65, .96, z), parent=root)
+make_socket('socket_sign_0', (-4.25, 3.6, 35), parent=root)
 make_socket('socket_clock_0', (23.46, 32.8, 231.24), parent=root)
 for group, (a, b, l, r) in enumerate([(146, 237, 10, 41), (201, 230, -60, -36), (-78, 41, 14, 40)]):
     for i, (x, z) in enumerate(((l, a), (l, b), (r, b), (r, a))):

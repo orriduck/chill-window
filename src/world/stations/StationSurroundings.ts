@@ -2,7 +2,6 @@ import * as THREE from 'three/webgpu'
 import { buildBostonHarbour, type BostonHarbour } from './BostonHarbour'
 import { pennWestGallery } from './PennWestGallery'
 import { computeStationYardLayout } from '../../stations/StationYardArchitect'
-import { turnoutXAt } from '../../stations/yardTrackGraph'
 import { throughContinuationEndZ, yardTrackGraphFor } from '../../stations/yardTrackGeometry'
 import { DOUBLE_TRACK_SPACING_M, GLOBAL_STATIONS, getStationIndexById, getStationPlatformSideAtS } from '../GlobalRailNetwork'
 import { CACHE_GRID_SNAP_S, CACHE_HALF_SPAN_S, RING0_MAX_LATERAL_M, RING1_GRID_STEP_M, RING1_HALF_EXTENT_M, RING2_GRID_STEP_M } from '../UnifiedWorldSurface'
@@ -53,7 +52,7 @@ import {
 import { createStreetPropGeometries, streetPropColourHex } from './streetPropGeometry'
 import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
-import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitPanoramaFor, setStationKitTreesFor, stationKitHero, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
+import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitPanoramaFor, setStationKitTreesFor, stationKitCorridor, stationKitHero, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
 
 type Node = any
 
@@ -202,7 +201,7 @@ export interface StationLayoutExport {
 }
 
 /** Track-local exclusion for one station: the main line plus the StationBuilder yard, platforms and house. */
-export function stationExclusion(stationId: string, stopS: number): KitExclusion & { outerYardAt?(ga: number): number } {
+export function stationExclusion(stationId: string, stopS: number): KitExclusion {
   const st = GLOBAL_STATIONS[getStationIndexById(stationId) - 1]
   const yard = computeStationYardLayout(st.stationTier, getStationPlatformSideAtS(stopS) as 1 | -1)
   const house = kitDrawsStationHouse(stationId) ? [yard.yardMinX, yard.yardMaxX] : [yard.houseLocalX - 12, yard.houseLocalX + 12]
@@ -218,19 +217,6 @@ export function stationExclusion(stationId: string, stopS: number): KitExclusion
     trackMinLeft: TRACK_MIN_LEFT,
     trackMaxLeft: TRACK_MAX_LEFT,
     trackEndAlong: end,
-    // The Middleborough approach meets the curved ladder between straight
-    // sidings. Attaching to the inner straight would cross the ladder twice.
-    ...(stationId === 'boston-south' ? {
-      outerYardAt: (z: number) => {
-        let x = -DOUBLE_TRACK_SPACING_M
-        for (const sd of yardGraph.sidings) if (z >= sd.z0 && z <= sd.z1) x = Math.min(x, sd.x)
-        for (const t of yardGraph.turnouts) {
-          if (z >= Math.min(t.zParent, t.zChild) && z <= Math.max(t.zParent, t.zChild))
-            x = Math.min(x, turnoutXAt(t, yardGraph, z, () => -DOUBLE_TRACK_SPACING_M))
-        }
-        return x
-      }
-    } : {}),
     boxes: [{ along0: yardAlong[0], along1: yardAlong[1], left0, left1 }],
     rails: [
       ...MAIN_TRACK_LEFTS.map((left) => ({ along0: all[0], along1: all[1], left })),
@@ -505,7 +491,8 @@ export class StationSurroundingsSystem {
     bindHero: ((id: string, heroRoot: THREE.Object3D) => () => void) | null = null,
     private readonly fetchRoadSplat: (id: string) => Promise<RoadSplatAsset | null> = fetchKit === stationKitText ? stationKitRoadSplat : async () => null,
     private readonly decodeRoadSplat: (bytes: ArrayBuffer) => Promise<THREE.Texture | null> = decodeRoadSplatTexture,
-    private readonly onRoadSplatRelease: ((tex: THREE.Texture) => void) | null = null
+    private readonly onRoadSplatRelease: ((tex: THREE.Texture) => void) | null = null,
+    private readonly fetchCorridor = stationKitCorridor
   ) {
     this.group.name = 'StationSurroundings'
     this.mats = createStationKitMaterials(uniforms.uDaylight, uniforms.uWetness, uniforms.uSnowCover, {
@@ -783,24 +770,18 @@ export class StationSurroundingsSystem {
     Promise.all([
       this.fetchKit(id),
       this.preparePrereqs(id),
-      local ? fetch(new URL('../boston/boston-district.glb', import.meta.url)).then(res => {
-        if (!res.ok) throw new Error('Boston departure district unavailable')
-        return res.arrayBuffer()
-      }) : this.fetchScene(id),
-      local ? fetch(new URL('../boston/boston-terminal.glb', import.meta.url)).then(res => {
-        if (!res.ok) throw new Error('Boston terminal model unavailable')
-        return res.arrayBuffer()
-      }) : this.fetchHero(id),
+      this.fetchScene(id),
+      this.fetchHero(id),
+      local ? this.fetchCorridor(id) : null,
       this.fetchRoadSplat(id).catch(() => null)
     ]).then(
-      async ([text, , sceneBuf, heroBuf, roadSplat]) => {
+      async ([text, , sceneBuf, heroBuf, corridorBuf, roadSplat]) => {
         if (kit.aborted) return
-        if (local && (!sceneBuf?.byteLength || !heroBuf?.byteLength)) throw new Error('Incomplete Boston terminal')
-        kit.bytes = text.length + (sceneBuf?.byteLength ?? 0) + (heroBuf?.byteLength ?? 0) + (roadSplat?.bytes.byteLength ?? 0)
+        if (local && (!sceneBuf?.byteLength || !heroBuf?.byteLength || !corridorBuf?.byteLength)) throw new Error('Incomplete Boston terminal')
+        kit.bytes = text.length + (sceneBuf?.byteLength ?? 0) + (heroBuf?.byteLength ?? 0) + (corridorBuf?.byteLength ?? 0) + (roadSplat?.bytes.byteLength ?? 0)
         const t0 = performance.now()
         kit.fetchMs = t0 - kit.fetchStart
         const data = JSON.parse(text) as NonNullable<ActiveKit['data']>
-        if (local) data.rails = []
         if (id === 'boston-south' && data.harbour) data.lc ??= data.harbour.lc
         kit.data = data
         this.registerBuiltUp(kit, data)
@@ -843,6 +824,25 @@ export class StationSurroundingsSystem {
           if (local && !gltf.scene.getObjectByName('socket_buffer_4')) {
             disposeGltfScene(gltf.scene)
             throw new Error('Boston terminal missing track 4')
+          }
+          if (corridorBuf) {
+            // Keep one station transform and one material/culling pass for both parts.
+            // They share the same Blender root, including its axis conversion.
+            try {
+              const corridor = await (await getKitGltfParser()).parseAsync(corridorBuf, '')
+              const root = gltf.scene.getObjectByName('BostonSouth')
+              const remote = corridor.scene.getObjectByName('BostonSouth')
+              if (kit.aborted || !root || !remote || !remote.getObjectByName('Frontage_Road')) {
+                disposeGltfScene(corridor.scene)
+                if (!kit.aborted) throw new Error('Invalid Boston corridor')
+                disposeGltfScene(gltf.scene)
+                return
+              }
+              root.add(...remote.children)
+            } catch (error) {
+              disposeGltfScene(gltf.scene)
+              throw error
+            }
           }
           this.mountHeroScene(kit, gltf.scene)
         }

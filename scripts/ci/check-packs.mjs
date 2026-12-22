@@ -98,6 +98,14 @@ export function evaluatePacks(rootDir = process.cwd()) {
   let instTotal = 0
   for (const p of index.packs) {
     const dir = join(packsDir, p.path)
+    if (p.id === 'boston-south') {
+      for (const [role, name] of Object.entries({ scene: 'district', hero: 'terminal', corridor: 'corridor' })) {
+        const file = `boston-${name}.glb`
+        const src = join(root, 'src/world/boston', file)
+        if (p.files[role]?.file !== file || !existsSync(src) || !existsSync(join(dir, file)) ||
+            !readFileSync(src).equals(readFileSync(join(dir, file)))) sourceBad.push(`${p.id}/${file}`)
+      }
+    }
     let gz = 0
     if (!p.files.scene) glbBad.push(`${p.id} scene.glb missing`)
     for (const [role, f] of Object.entries(p.files)) {
@@ -127,7 +135,7 @@ export function evaluatePacks(rootDir = process.cwd()) {
           typeof f.maxL === 'number' &&
           f.maxL > f.minL
         if (!isPng || !validMeta) fileBad.push(`${p.id}/${f.file} invalid road-splat PNG or bbox metadata`)
-      } else if (role === 'hero') {
+      } else if (role === 'hero' && p.id !== 'boston-south') {
         const heroSrcPath = join(stationsDir, `${p.id}.hero.glb`)
         if (!existsSync(heroSrcPath) || !readFileSync(heroSrcPath).equals(buf)) sourceBad.push(`${p.id}/${f.file}`)
       } else if (role === 'kit') {

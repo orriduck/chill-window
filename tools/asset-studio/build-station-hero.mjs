@@ -10,6 +10,7 @@
  *   1. Runs `blender --background --factory-startup --python tools/asset-studio/blender/stations/<id>.py -- <tmp.glb>`
  *   2. Optimizes via `@gltf-transform` (`dedup`, `prune`, `weld`, `reorder`, `KHR_mesh_quantization`,
  *      `EXT_meshopt_compression`) into `public/stations/<id>.hero.glb` (streamed via Pack v2, NEVER in `public/models/`).
+ *      Boston writes its terminal and corridor to src/world/boston for the pack builder.
  *   3. Prints raw/gzip size, triangle count, draw-call count, and socket inventory.
  */
 
@@ -88,7 +89,25 @@ async function optimizeHeroGlb(rawPath, outPath) {
     .setRequired(true)
     .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE })
 
-  const outBuf = Buffer.from(await io.writeBinary(doc))
+  let outBuf = Buffer.from(await io.writeBinary(doc))
+  if (outPath.endsWith('boston-terminal.glb')) {
+    // Split AFTER quantization. A different bounding box would move the running rails.
+    const remote = new Set(['Frontage_Road', 'NEC_Snell_screen', 'NEC_Campus_edge', 'NEC_Terrace_40', 'NEC_Lamartine_edge'])
+    async function partition(corridor) {
+      const part = await io.readBinary(outBuf)
+      for (const node of part.getRoot().listNodes()) {
+        if (node.getName() !== 'BostonSouth' && remote.has(node.getName()) !== corridor) node.dispose()
+      }
+      await part.transform(prune({ keepLeaves: true, keepAttributes: true }))
+      part.createExtension(EXTMeshoptCompression).setRequired(true)
+        .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE })
+      return Buffer.from(await io.writeBinary(part))
+    }
+    const corridor = await partition(true)
+    outBuf = await partition(false)
+    writeFileSync(join(dirname(outPath), 'boston-corridor.glb'), corridor)
+    console.log('[station-hero] Boston corridor', inspectHeroStats(corridor))
+  }
   mkdirSync(dirname(outPath), { recursive: true })
   writeFileSync(outPath, outBuf)
   return outBuf
@@ -124,7 +143,9 @@ async function buildOne(blenderBin, id) {
   const tmpDir = resolve(ROOT, '.cache/station-hero')
   mkdirSync(tmpDir, { recursive: true })
   const rawPath = join(tmpDir, `${id}.raw.glb`)
-  const outPath = join(OUT_DIR, `${id}.hero.glb`)
+  const outPath = id === 'boston-south'
+    ? join(ROOT, 'src/world/boston/boston-terminal.glb')
+    : join(OUT_DIR, `${id}.hero.glb`)
 
   console.log(`\n[station-hero] Building ${id} via ${pyPath} ...`)
   const res = spawnSync(blenderBin, ['--background', '--factory-startup', '--python', pyPath, '--', rawPath], {
@@ -139,7 +160,7 @@ async function buildOne(blenderBin, id) {
 
   const stats = inspectHeroStats(optBuf)
   console.log(
-    `[station-hero] ${id}.hero.glb: ${(rawSize / 1024).toFixed(1)} KB raw -> ${(stats.rawBytes / 1024).toFixed(1)} KB meshopt / ${(stats.gzBytes / 1024).toFixed(1)} KB gzip | ${stats.triangles.toLocaleString()} tris | ${stats.drawCalls} draw calls | ${stats.sockets.length} sockets | ${stats.images} images`
+    `[station-hero] ${outPath}: ${(rawSize / 1024).toFixed(1)} KB raw -> ${(stats.rawBytes / 1024).toFixed(1)} KB meshopt / ${(stats.gzBytes / 1024).toFixed(1)} KB gzip | ${stats.triangles.toLocaleString()} tris | ${stats.drawCalls} draw calls | ${stats.sockets.length} sockets | ${stats.images} images`
   )
   return stats
 }

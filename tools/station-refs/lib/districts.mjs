@@ -122,7 +122,7 @@ export function buildDistrict(card, mass, buildKit) {
   } else if (suzhou) {
     // Only the opposite island fits outside the unchanged four-track game yard.
     card.rails = card.rails.filter(r => ['way/387798331', 'way/508376810'].includes(r.id))
-  } else if (id !== 'boston-south') card.rails = []
+  } else card.rails = [] // Boston's 13 tracks are all in the surveyed terminal.
   card.buildings = card.buildings.filter(
     (p) => !['train_station', 'roof', 'no', 'construction'].includes(p.b) && p.local?.[0]?.length >= 4
   )

@@ -44,7 +44,8 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const setRenderQuality = useTrainStore((s) => s.setRenderQuality)
   const setTargetCruiseKmh = useTrainStore((s) => s.setTargetCruiseKmh)
 
-  const showDwellActions = stationPhase === 'dwelling'
+  const serviceEnded = useTrainStore(s => s.serviceEnded)
+  const showDwellActions = stationPhase === 'dwelling' && !serviceEnded
 
   return (
     <div
@@ -67,7 +68,7 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
           aria-label="Route Atlas"
         >
           <IconRouteAtlas size={14} />
-          <span>Atlas</span>
+          <span>{serviceEnded ? 'Choose station' : 'Atlas'}</span>
         </button>
         <button
           className="popover-choice-btn"

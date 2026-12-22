@@ -9,7 +9,7 @@ import { StationManager } from '../stations/StationBuilder'
 import { WorldSpline } from '../world/WorldSpline'
 
 async function campusScene() {
-  const bytes = await readFile(new URL('../world/boston/boston-terminal.glb', import.meta.url))
+  const bytes = await readFile(new URL('../world/boston/boston-corridor.glb', import.meta.url))
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(
     Uint8Array.from(bytes).buffer, ''
   )
