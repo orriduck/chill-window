@@ -1,0 +1,21 @@
+{
+  "station": "zurich-hb",
+  "frame": { "origin": [47.378101, 8.539364], "bearing": 111.8 },
+  "source": "© OpenStreetMap contributors, ODbL 1.0, Swiss extract 2026-12-19. Federal Office of Topography swisstopo, SWISSIMAGE (WMS ch.swisstopo.swissimage, retrieved 2026-12-22).",
+  "bboxWgs84": [8.5325087482, 47.3799072862, 8.5348992958, 47.3807166746],
+  "method": "Metres [along, inside green, paving seam, inside walk] in the HB card. Conservative strip through the visible promenade below Zollstrasse 37–57. Leave the steps, planted pockets, doors and parallel maintenance path alone. The OSM axis identifies the walk, not its width. The 18 cm trim, 45 and 60 mm surface offsets and material colours are design choices.",
+  "footway": 721665647,
+  "profile": "verge",
+  "surface": "asphalt",
+  "sections": [
+    [-522, 56.4, 57.4, 61.1],
+    [-517, 55.6, 57.1, 61.2],
+    [-503, 55.5, 57.7, 62.1],
+    [-494, 55.6, 58.4, 63.1],
+    [-483, 56.0, 59.3, 64.3],
+    [-472, 56.7, 60.1, 65.7],
+    [-463, 57.3, 60.9, 66.9],
+    [-456, 58.0, 61.6, 68.0],
+    [-447, 59.1, 62.7, 69.5]
+  ]
+}
