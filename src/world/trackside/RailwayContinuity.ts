@@ -21,8 +21,9 @@ import {
   vec3,
   vec4
 } from 'three/tsl'
-import { DOUBLE_TRACK_CENTER_LAT_M, DOUBLE_TRACK_SPACING_M } from '../GlobalRailNetwork'
-import type { SplineSample } from '../WorldSpline'
+import { DOUBLE_TRACK_CENTER_LAT_M, DOUBLE_TRACK_SPACING_M, getLegAtDistance } from '../GlobalRailNetwork'
+import { TERMINUS_CAR_COUNT, TERMINUS_CAR_PITCH_M } from '../terminus'
+import { computeViaductFactor, MIN_CURVE_RADIUS_M, type SplineSample } from '../WorldSpline'
 
 // ── Shared Near-Ground Railway Continuity Contracts ────────────────────────────────────────────
 
@@ -55,7 +56,8 @@ export const FENCE_FADE_OUT_END_M = 420
 export const FENCE_LATERAL_OFFSET_M = 4.65
 export const FENCE_HEIGHT_M = 1.65
 export const FENCE_EMBED_M = 0.14
-export const FENCE_BACK_M = 240
+// The chunk follows the train reference. After a reversal even the lounge is 283 m behind it.
+export const FENCE_BACK_M = FENCE_FADE_OUT_END_M + TERMINUS_CAR_COUNT * TERMINUS_CAR_PITCH_M
 export const FENCE_AHEAD_M = 420
 export const FENCE_STEP_M = 4
 
@@ -66,6 +68,15 @@ export const GUARDRAIL_STEP_M = 4
 export const GUARDRAIL_POST_FADE_START_M = 32
 export const GUARDRAIL_POST_FADE_END_M = 58
 export const EMBANKMENT_GUARDRAIL_MIN_DROP_M = 1.35
+
+// Hold the deck across all seats and camera glides, independent of view direction.
+// 620 m chord + eye and shoulder offsets, converted to arc on the tightest regular bend.
+// Allow ±350 m eye offset, a 60 m chunk plus four ticks at 200 km/h (72 m), and one cell.
+const bendDiameter = 2 * MIN_CURVE_RADIUS_M
+const bridgeArc = bendDiameter * Math.asin((GUARDRAIL_AHEAD_M + 4 + 14) / bendDiameter)
+// WorldStreamer retires rear structures one chunk before pooled props refresh.
+const BRIDGE_BACK_M = 960 - 60
+const BRIDGE_AHEAD_M = Math.ceil((350 + 72 + bridgeArc) / GUARDRAIL_STEP_M) * GUARDRAIL_STEP_M + GUARDRAIL_STEP_M
 
 function clamp01(v: number): number {
   return v <= 0 ? 0 : v >= 1 ? 1 : v
@@ -361,7 +372,7 @@ export class RailwayContinuitySystem {
   private readonly postsMesh: THREE.Mesh
 
   private readonly maxFenceSegs = Math.ceil((FENCE_BACK_M + FENCE_AHEAD_M) / FENCE_STEP_M) * 2 + 16
-  private readonly maxGuardSegs = Math.ceil((GUARDRAIL_BACK_M + GUARDRAIL_AHEAD_M) / GUARDRAIL_STEP_M) * 2 + 16
+  private readonly maxGuardSegs = 2 * (Math.ceil((BRIDGE_BACK_M + BRIDGE_AHEAD_M) / GUARDRAIL_STEP_M) + 1)
   private readonly maxWireQuads = Math.ceil((WIRE_GEOM_BACK_M + WIRE_GEOM_AHEAD_M) / 4 + 4) * 4
 
   private readonly scratchPos = new THREE.Vector3()
@@ -498,7 +509,7 @@ export class RailwayContinuitySystem {
     this.rebuildFarCatenaryMasts(centerS, minS, ctx)
     this.rebuildOverheadWires(centerS, ctx)
     this.rebuildChainLinkFence(centerS, ctx)
-    this.rebuildGuardrails(centerS, ctx)
+    this.rebuildGuardrails(centerS, ctx, minS)
   }
 
   private rebuildFarCatenaryMasts(centerS: number, minS: number, ctx: RailwayContinuityContext): void {
@@ -608,40 +619,32 @@ export class RailwayContinuitySystem {
 
     const startS = Math.floor((centerS - FENCE_BACK_M) / FENCE_STEP_M) * FENCE_STEP_M
     const endS = Math.ceil((centerS + FENCE_AHEAD_M) / FENCE_STEP_M) * FENCE_STEP_M
-    const uvOriginS = Math.floor(startS / 1000) * 1000
+    // Rebase by whole repeats of both the 3.2 m posts and the 5.8 diamonds per metre.
+    const uvOriginS = Math.floor(startS / 1040) * 1040
+    // Evaluate each shared centreline knot once. A skipped knot breaks both sides,
+    // while city limits and shoulder height still apply independently per side.
+    const knots: SplineSample[] = []
+    for (let s = startS; s <= endS; s += FENCE_STEP_M) {
+      if (ctx.isTerminusReturn?.(s) || ctx.nearLevelCrossing?.(s)) continue
+      const smp = ctx.sampleLocal(s)
+      if (smp.tunnelFactor > 0.18 || smp.viaductFactor > 0.22 ||
+          smp.snowShedFactor > 0.18 || smp.stationFactor > 0.08) continue
+      knots.push(smp)
+    }
     let quadCount = 0
-
     for (const side of [-1, 1] as const) {
-      let prevValid = false
-      let px = 0, py0 = 0, py1 = 0, pz = 0, ps = 0
-
-      for (let s = startS; s <= endS; s += FENCE_STEP_M) {
-        if (quadCount >= this.maxFenceSegs) break
-        if (ctx.isTerminusReturn?.(s) || ctx.nearLevelCrossing?.(s)) {
-          prevValid = false
-          continue
-        }
-        const smp = ctx.sampleLocal(s)
-        if (
-          smp.tunnelFactor > 0.18 ||
-          smp.viaductFactor > 0.22 ||
-          smp.snowShedFactor > 0.18 ||
-          smp.stationFactor > 0.08
-        ) {
-          prevValid = false
-          continue
-        }
+      let px = 0, py0 = 0, py1 = 0, pz = 0, ps = -Infinity
+      for (const smp of knots) {
+        const s = smp.s
         const lat = side < 0 ? -FENCE_LATERAL_OFFSET_M : ctx.track2LateralM(s) + FENCE_LATERAL_OFFSET_M
         const wx = smp.worldPos.x + smp.flatRight.x * lat
         const wz = smp.worldPos.z + smp.flatRight.z * lat
         if (ctx.insideCity?.(s, wx, wz)) {
-          prevValid = false
           continue
         }
         const gy = ctx.sampleGroundY ? ctx.sampleGroundY(smp, lat) : smp.pos.y - 0.42
         // Omit submerged water/fjord edges and extreme cliff drops (where embankment guardrail takes over)
         if (gy < 0.35 || smp.pos.y - gy > EMBANKMENT_GUARDRAIL_MIN_DROP_M) {
-          prevValid = false
           continue
         }
         const cx = smp.pos.x + smp.flatRight.x * lat
@@ -649,7 +652,7 @@ export class RailwayContinuitySystem {
         const cy0 = gy - FENCE_EMBED_M
         const cy1 = gy + FENCE_HEIGHT_M
 
-        if (prevValid) {
+        if (s - ps === FENCE_STEP_M) {
           const nx = -smp.flatRight.x * side
           const nz = -smp.flatRight.z * side
           this.pushQuad(
@@ -663,7 +666,6 @@ export class RailwayContinuitySystem {
           )
         }
         px = cx; py0 = cy0; py1 = cy1; pz = cz; ps = s
-        prevValid = true
       }
     }
 
@@ -712,7 +714,7 @@ export class RailwayContinuitySystem {
     return { s, lat, baseY, topY: baseY + 1.02, midY: baseY + 0.56 }
   }
 
-  private rebuildGuardrails(centerS: number, ctx: RailwayContinuityContext): void {
+  private rebuildGuardrails(centerS: number, ctx: RailwayContinuityContext, minS = centerS - 960): void {
     const hGeom = this.handrailMesh.geometry
     const hPosAttr = hGeom.getAttribute('position') as THREE.BufferAttribute
     const hNormAttr = hGeom.getAttribute('normal') as THREE.BufferAttribute
@@ -731,7 +733,23 @@ export class RailwayContinuitySystem {
 
     const startS = Math.floor((centerS - GUARDRAIL_BACK_M) / GUARDRAIL_STEP_M) * GUARDRAIL_STEP_M
     const endS = Math.ceil((centerS + GUARDRAIL_AHEAD_M) / GUARDRAIL_STEP_M) * GUARDRAIL_STEP_M
-    const uvOriginS = Math.floor(startS / 1000) * 1000
+    // 900 m is exactly 250 post periods. Keep open-line UVs small without phase jumps.
+    const uvOriginS = Math.floor(startS / 900) * 900
+    // Outside the train strip, test just the shoulder knot touching each deck end.
+    // Its actual drop and all exclusions still go through sampleGuardrailPoint.
+    const supported = Math.max(centerS - BRIDGE_BACK_M, minS + 60)
+    const first = Math.min(startS, Math.ceil(supported / GUARDRAIL_STEP_M) * GUARDRAIL_STEP_M)
+    const last = Math.ceil((centerS + BRIDGE_AHEAD_M) / GUARDRAIL_STEP_M) * GUARDRAIL_STEP_M
+    const knots: SplineSample[] = []
+    for (let s = first; s <= last; s += GUARDRAIL_STEP_M) {
+      if (s < startS || s > endS) {
+        const v = computeViaductFactor(s)
+        if (v === 0) continue
+        if (v <= 0.25 && computeViaductFactor(s - GUARDRAIL_STEP_M) <= 0.25 &&
+            computeViaductFactor(s + GUARDRAIL_STEP_M) <= 0.25) continue
+      }
+      knots.push(ctx.sampleLocal(s))
+    }
     const maxRailQuads = this.maxGuardSegs * 6
     let hQuad = 0
     let pQuad = 0
@@ -740,9 +758,9 @@ export class RailwayContinuitySystem {
       let prevPt: GuardrailRunPoint | null = null
       let prevSmp: SplineSample | null = null
 
-      for (let s = startS; s <= endS; s += GUARDRAIL_STEP_M) {
+      for (const smp of knots) {
         if (hQuad + 6 > maxRailQuads || pQuad >= this.maxGuardSegs) break
-        const smp = ctx.sampleLocal(s)
+        const s = smp.s
         const cur = this.sampleGuardrailPoint(s, side, smp, ctx)
         if (!cur) {
           prevPt = null
@@ -750,15 +768,21 @@ export class RailwayContinuitySystem {
           continue
         }
 
-        if (prevPt && prevSmp && Math.abs(cur.lat - prevPt.lat) < 1.8) {
+        if (prevPt && prevSmp && s - prevPt.s === GUARDRAIL_STEP_M && Math.abs(cur.lat - prevPt.lat) < 1.8) {
           const rx0 = prevSmp.flatRight.x, rz0 = prevSmp.flatRight.z
           const rx1 = smp.flatRight.x, rz1 = smp.flatRight.z
           const ax = prevSmp.pos.x + rx0 * prevPt.lat
           const az = prevSmp.pos.z + rz0 * prevPt.lat
           const bx = smp.pos.x + rx1 * cur.lat
           const bz = smp.pos.z + rz1 * cur.lat
-          const u0 = prevPt.s - uvOriginS
-          const u1 = cur.s - uvOriginS
+          // The shoulder-to-deck interval shares the deck phase from either end.
+          let origin = uvOriginS
+          if (prevSmp.viaductFactor > 0.25 || smp.viaductFactor > 0.25) {
+            const { leg, localS } = getLegAtDistance(prevPt.s)
+            origin = Math.floor((prevPt.s - localS + leg.viaductRangeInLeg[0]) / 1000) * 1000
+          }
+          const u0 = prevPt.s - origin
+          const u1 = cur.s - origin
 
           // Emit two unbroken 3D longitudinal rails (top handrail + mid knee rail): top, outer & inner faces
           const rails: readonly [number, number, number, number][] = [
@@ -811,15 +835,17 @@ export class RailwayContinuitySystem {
       }
     }
 
-    hPosAttr.needsUpdate = true
-    hNormAttr.needsUpdate = true
-    hUvAttr.needsUpdate = true
+    // The bound includes a full deck in both directions. Upload only drawn vertices.
+    for (const attr of [hPosAttr, hNormAttr, hUvAttr, pPosAttr, pNormAttr, pUvAttr]) {
+      const quads = attr === hPosAttr || attr === hNormAttr || attr === hUvAttr ? hQuad : pQuad
+      attr.clearUpdateRanges()
+      if (quads === 0) continue
+      attr.addUpdateRange(0, quads * 4 * attr.itemSize)
+      attr.needsUpdate = true
+    }
     hGeom.setDrawRange(0, hQuad * 6)
     this.handrailMesh.visible = hQuad > 0
 
-    pPosAttr.needsUpdate = true
-    pNormAttr.needsUpdate = true
-    pUvAttr.needsUpdate = true
     pGeom.setDrawRange(0, pQuad * 6)
     this.postsMesh.visible = pQuad > 0
   }

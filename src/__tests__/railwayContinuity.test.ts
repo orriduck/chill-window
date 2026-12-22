@@ -146,3 +146,138 @@ describe('Near-ground railway continuity contracts', () => {
     sys.dispose()
   })
 })
+
+describe('Bridge deck handrail residency', () => {
+  const sample = (center: number) => {
+    const spline = new WorldSpline(0)
+    spline.rebaseToS(center)
+    const sys = new RailwayContinuitySystem()
+    const ctx = {
+      track2LateralM: evaluateTrack2LateralOffset,
+      sampleLocal: (s: number) => spline.sampleLocal(s),
+      sampleGroundY: (p: ReturnType<WorldSpline['sampleLocal']>) => p.pos.y
+    }
+    const rail = sys.group.getObjectByName('TracksideGuardrailHandrail') as import('three/webgpu').Mesh
+    const posts = sys.group.getObjectByName('TracksideGuardrailPosts') as import('three/webgpu').Mesh
+    const rebuild = (s: number) => {
+      sys.rebuild(s, ctx)
+      expect(rail.geometry.drawRange.count).toBe(6 * posts.geometry.drawRange.count)
+      expect(rail.geometry.drawRange.count).toBeLessThanOrEqual(rail.geometry.index!.count)
+      const p = posts.geometry.getAttribute('position')
+      const uv = posts.geometry.getAttribute('uv')
+      return Array.from({ length: posts.geometry.drawRange.count / 6 }, (_, i) =>
+        [p.getX(i * 4), p.getY(i * 4), p.getZ(i * 4), uv.getX(i * 4)])
+    }
+    return { sys, rebuild, rail }
+  }
+
+  it('holds both Swiss bridge edges through the reversed lounge and far orbit', () => {
+    const { sys, rebuild, rail } = sample(25800)
+    try {
+      const full = rebuild(25500)
+      expect(full).toHaveLength(284)
+      expect((rail.material as import('three/webgpu').MeshStandardNodeMaterial).maskNode).toBeNull()
+      for (const s of [25740, 25800, 25860, 25800, 25500]) expect(rebuild(s)).toEqual(full)
+    } finally { sys.dispose() }
+  })
+
+  it('preserves world positions and post phase when the pooled strip changes kilometre', () => {
+    const { sys, rebuild } = sample(26280)
+    try {
+      const before = rebuild(26220)
+      expect(before.length).toBeGreaterThan(0)
+      expect(rebuild(26280)).toEqual(before)
+    } finally { sys.dispose() }
+  })
+
+  it('skips distant ground and never joins the remote deck to a separate embankment', () => {
+    const center = 26880
+    const spline = new WorldSpline(center)
+    const sys = new RailwayContinuitySystem()
+    const ground: number[] = []
+    try {
+      sys.rebuild(center, {
+        sampleLocal: (s: number) => spline.sampleLocal(s),
+        track2LateralM: evaluateTrack2LateralOffset,
+        // Exclude the independently streamed chain-link fence from the handrail probe.
+        insideCity: () => true,
+        sampleGroundY: p => { ground.push(p.s); return p.pos.y - 2 }
+      })
+      // One real shoulder query per side at the deck end. Never sample the intervening gap.
+      expect(ground.filter(s => s < center - 260)).toEqual([26084, 26084])
+      expect(Math.max(...ground)).toBeLessThanOrEqual(center + 620)
+      const posts = sys.group.getObjectByName('TracksideGuardrailPosts') as import('three/webgpu').Mesh
+      const uv = posts.geometry.getAttribute('uv') as import('three/webgpu').BufferAttribute
+      const count = posts.geometry.drawRange.count / 6
+      expect(count).toBeGreaterThan(440)
+      const spans = Array.from({ length: count }, (_, i) => uv.getX(4 * i + 1) - uv.getX(4 * i))
+      expect(new Set(spans)).toEqual(new Set([4]))
+      expect(uv.updateRanges).toEqual([{ start: 0, count: count * 4 * 2 }])
+    } finally { sys.dispose() }
+  })
+})
+
+it('keeps the rear fence and its weave fixed across a chunk and texture origin change', () => {
+  const spline = new WorldSpline(570000)
+  const sys = new RailwayContinuitySystem()
+  const fence = sys.group.getObjectByName('TracksideChainLinkFence') as import('three/webgpu').Mesh
+  const point = (center: number, target: number) => {
+    sys.rebuild(center, {
+      sampleLocal: s => spline.sampleLocal(s),
+      track2LateralM: evaluateTrack2LateralOffset,
+      sampleGroundY: p => p.pos.y - 0.4
+    })
+    const p = spline.sampleLocal(target)
+    const x = p.pos.x - p.flatRight.x * 4.65
+    const z = p.pos.z - p.flatRight.z * 4.65
+    const pos = fence.geometry.getAttribute('position')
+    const uv = fence.geometry.getAttribute('uv')
+    for (let i = 0; i < fence.geometry.drawRange.count / 6 * 4; i += 4) {
+      if (Math.hypot(pos.getX(i) - x, pos.getZ(i) - z) < 0.001) return uv.getX(i)
+    }
+    throw Error('missing rear fence ' + target)
+  }
+  try {
+    const center = Math.ceil((Math.round(570000 / 1040) * 1040 + 724) / 60) * 60
+    const target = center - 344
+    const delta = point(center - 60, target) - point(center, target)
+    expect(delta).toBe(1040)
+    expect(delta / 3.2).toBeCloseTo(Math.round(delta / 3.2))
+    expect(delta * 5.8).toBeCloseTo(Math.round(delta * 5.8))
+  } finally { sys.dispose() }
+})
+
+it('keeps the same fence by the reversed Hefei lounge across four rebuilds without joining a crossing', () => {
+  const spline = new WorldSpline()
+  const surface = new UnifiedWorldSurface(spline)
+  spline.rebaseToS(12405825)
+  const sys = new RailwayContinuitySystem()
+  const fence = sys.group.getObjectByName('TracksideChainLinkFence') as import('three/webgpu').Mesh
+  const read = (center: number, target: number, omit?: number) => {
+    sys.rebuild(center, {
+      sampleLocal: s => spline.sampleLocal(s),
+      track2LateralM: evaluateTrack2LateralOffset,
+      sampleGroundY: (p, lat) => surface.evaluateCorridorPoint(p, lat).height,
+      nearLevelCrossing: s => s === omit
+    })
+    const p = spline.sampleLocal(target)
+    const point = p.pos.clone().addScaledVector(p.flatRight, evaluateTrack2LateralOffset(target) + 4.65)
+    const a = fence.geometry.getAttribute('position')
+    const uv = fence.geometry.getAttribute('uv')
+    for (let i = 0; i < fence.geometry.drawRange.count / 6 * 4; i += 4) {
+      if (Math.hypot(a.getX(i) - point.x, a.getZ(i) - point.z) < 0.001) {
+        return [a.getX(i), a.getY(i), a.getZ(i), uv.getX(i) % 1040, uv.getX(i + 1) - uv.getX(i)]
+      }
+    }
+    return undefined
+  }
+  try {
+    for (const center of [12405840, 12405900, 12405960, 12406020]) {
+      const target = center - 276
+      const before = read(center - 60, target)
+      expect(before?.[4]).toBe(4)
+      expect(read(center, target)).toEqual(before)
+    }
+    expect(read(12406020, 12405744, 12405748)).toBeUndefined()
+  } finally { sys.dispose() }
+})
