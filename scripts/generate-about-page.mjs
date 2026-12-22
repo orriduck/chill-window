@@ -183,6 +183,12 @@ export function collectAboutData(rootDir = process.cwd()) {
       detail: 'Zoom-12 elevation tiles used offline in the station reference pipeline to estimate terrain silhouettes and visibility from the track.'
     },
     {
+      name: 'swissALTI3D',
+      license: 'Open Government Data',
+      url: 'https://www.swisstopo.admin.ch/en/height-model-swissalti3d',
+      detail: '© swisstopo. Bare-earth elevation grid and horizon around Zürich HB, resampled from the 2 m LV95/LN02 terrain model.'
+    },
+    {
       name: 'Natural Earth (110m)',
       license: 'Public Domain',
       url: 'https://www.naturalearthdata.com/about/terms-of-use/',

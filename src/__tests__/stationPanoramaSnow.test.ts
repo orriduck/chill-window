@@ -113,6 +113,17 @@ describe('station panorama terrain albedo and snow alignment', () => {
     expect(fallback.ridgeDistM[0]).toBe(DEFAULT_RIDGE_DIST_M)
   })
 
+  it('uses the streamed full disk for both the Zurich ridge silhouette and its distance', () => {
+    const kit = loadKit('zurich-hb')
+    const frame = { fx: 1, fz: 0, lx: 0, lz: -1, travelBearingDeg: kit.travelBearingDeg }
+    const withoutReference = { ...kit, skyline: { ...kit.skyline!, terrain: [] } }
+    const dem = loadTerrain(kit.id)
+    const ridge = stationPanoramaShapes(withoutReference, frame, dem)
+    expect(Math.max(...ridge.terrain)).toBeGreaterThan(3)
+    expect(Math.min(...ridge.terrain)).toBeGreaterThan(0)
+    expect(ridge.terrain).toEqual(stationPanoramaShapes(kit, frame, dem).terrain)
+  })
+
   it('encodes terrain in emissive alpha=0 and restores building silhouettes to alpha=1', () => {
     const kit = loadKit('innsbruck-hbf')
     const frame = { fx: 1, fz: 0, lx: 0, lz: -1, travelBearingDeg: kit.travelBearingDeg }

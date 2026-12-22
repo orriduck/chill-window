@@ -1,5 +1,5 @@
 import type { StationKitData } from './StationKitGeometry'
-import type { StationKitTerrain } from './stationKits'
+import { stationTerrainRadius, STATION_KIT_TERRAIN_OUTER_M, type StationKitTerrain } from './stationKits'
 
 /** Columns and rows of the city ring image: square pixels of 360/4096 degrees. */
 export const PANORAMA_WIDTH = 4096
@@ -169,9 +169,11 @@ export function terrainBaseRgb(elevM: number, elevFrac: number, x: number, y: nu
  * Computes effective ridge crest distance (m) per panorama column from the station's DEM terrain grid
  * so CityRing can map elevation angle back to real elevation (m ASL) for accurate snow line alignment.
  */
-function buildRidgeDistances(dem: StationKitTerrain | null | undefined, f: PanoramaFrame): Float32Array {
+function buildRidgeDistances(dem: StationKitTerrain | null | undefined, f: PanoramaFrame, terrain: Float32Array): Float32Array {
   const out = new Float32Array(PANORAMA_WIDTH).fill(DEFAULT_RIDGE_DIST_M)
   if (!dem || dem.n < 3 || dem.cellM <= 0 || dem.h.length < dem.n * dem.n) return out
+  // Only full-disk DEMs can replace the reference silhouette in every direction.
+  const useDemProfile = stationTerrainRadius(dem) === STATION_KIT_TERRAIN_OUTER_M
   const c = (dem.n - 1) / 2
   const bestAng = new Float32Array(TERRAIN_BIN_COUNT).fill(-90)
   const bestDist = new Float32Array(TERRAIN_BIN_COUNT).fill(DEFAULT_RIDGE_DIST_M)
@@ -192,9 +194,9 @@ function buildRidgeDistances(dem: StationKitTerrain | null | undefined, f: Panor
       }
     }
   }
-  const dBins: { c: number; d: number }[] = []
+  const dBins: { c: number; d: number; angle: number }[] = []
   for (let b = 0; b < TERRAIN_BIN_COUNT; b++) {
-    if (hasBin[b]) dBins.push({ c: ((b + 0.5) / TERRAIN_BIN_COUNT) * PANORAMA_WIDTH, d: bestDist[b] })
+    if (hasBin[b]) dBins.push({ c: ((b + 0.5) / TERRAIN_BIN_COUNT) * PANORAMA_WIDTH, d: bestDist[b], angle: bestAng[b] })
   }
   if (!dBins.length) return out
   for (let x = 0; x < PANORAMA_WIDTH; x++) {
@@ -204,7 +206,9 @@ function buildRidgeDistances(dem: StationKitTerrain | null | undefined, f: Panor
     const q = dBins[k]
     const span = (q.c - p.c + PANORAMA_WIDTH) % PANORAMA_WIDTH || PANORAMA_WIDTH
     const t = ((x - p.c + PANORAMA_WIDTH) % PANORAMA_WIDTH) / span
-    out[x] = p.d + (q.d - p.d) * (t * t * (3 - 2 * t))
+    const blend = t * t * (3 - 2 * t)
+    out[x] = p.d + (q.d - p.d) * blend
+    if (useDemProfile) terrain[x] = Math.max(0.15, p.angle + (q.angle - p.angle) * blend)
   }
   return out
 }
@@ -262,7 +266,7 @@ export function stationPanoramaShapes(kit: StationKitData, f: PanoramaFrame, dem
       terrain[x] = Math.max(0.15, p.v + (q.v - p.v) * (t * t * (3 - 2 * t)))
     }
   }
-  const ridgeDistM = buildRidgeDistances(demTerrain, f)
+  const ridgeDistM = buildRidgeDistances(demTerrain, f, terrain)
   const ridgeTopElevM = new Float32Array(PANORAMA_WIDTH)
   for (let x = 0; x < PANORAMA_WIDTH; x++) {
     ridgeTopElevM[x] = terrain[x] > 0 ? Math.max(0, Math.tan((terrain[x] * Math.PI) / 180) * ridgeDistM[x] + EYE_M) : 0
