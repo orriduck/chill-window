@@ -53,5 +53,17 @@ for sign in [-1, 1]:
     beam('haunch', 0x525D61, (0, 6.15, 0), (sign * 2.35, 8.45, 0), .36, .42)
     beam('haunch', 0x758083, (0, 7.55, 0), (sign * 1.35, 7.55, 0), .25, .16)
 
+# The existing Jinghu hall at Suzhou North. A paired V stands immediately
+# inside each long screen. Each half reaches the next transverse roof rib.
+for sign in [-1, 1]:
+    beam('screenBrace', 0xBCC4C5, (0, .84, sign * .54), (0, 9.48, sign * 4.9), .58, .62)
+    beam('screenBrace', 0x657477, (0, 8.98, sign * 4.65), (0, 9.33, sign * 6), .24, .26)
+
+# Paired escalators with sloping side plates and inset dark handrails.
+# Ground landing z=0 at y=.96, upper landing z=21.12 at the 13.15 m deck.
+for x in [-1.05, 0, 1.05]:
+    beam('flight', 0xA7B3B8, (x, 1.23, 0), (x, 13.42, 21.12), .12, 1.44)
+    beam('flight', 0x263137, (x, 1.98, 0), (x, 14.17, 21.12), .14, .13)
+
 dest = here.parents[1] / 'station-packs' / 'districtBays.json'
 dest.write_text(json.dumps(bays, separators=(',', ':')) + '\n')

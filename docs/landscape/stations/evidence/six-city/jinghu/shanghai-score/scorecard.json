@@ -1,0 +1,306 @@
+{
+ "station": "shanghai-hongqiao",
+ "version": "2.4.226",
+ "commit": "0854d75e",
+ "generated": "2026-12-22T12:57:11.079Z",
+ "target": 3,
+ "dimensions": [
+  {
+   "id": "fidelity",
+   "name": "Fidelity to references",
+   "blocksMerge": false,
+   "score": 2,
+   "measured": null,
+   "judged": null,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "layout not measured (run verify:stations --layout)",
+     "size": 1
+    },
+    {
+     "level": 3,
+     "cause": "no matched-viewpoint photo: fidelity to the place is unmeasured",
+     "size": 1
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "layout not measured (run verify:stations --layout)",
+     "size": 1
+    }
+   ]
+  },
+  {
+   "id": "detail",
+   "name": "Detail by view distance",
+   "blocksMerge": false,
+   "score": null,
+   "measured": null,
+   "judged": null,
+   "gap": 3,
+   "toPhoto": 4,
+   "caps": [],
+   "binding": []
+  },
+  {
+   "id": "richness",
+   "name": "Richness",
+   "blocksMerge": false,
+   "score": null,
+   "measured": null,
+   "judged": null,
+   "gap": 3,
+   "toPhoto": 4,
+   "caps": [],
+   "binding": []
+  },
+  {
+   "id": "material",
+   "name": "Material and light",
+   "blocksMerge": false,
+   "score": null,
+   "measured": null,
+   "judged": null,
+   "gap": 3,
+   "toPhoto": 4,
+   "caps": [],
+   "binding": []
+  },
+  {
+   "id": "roads",
+   "name": "Roads against the OSM network",
+   "blocksMerge": false,
+   "score": 2,
+   "measured": null,
+   "judged": null,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "roads not measured",
+     "size": 1
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "roads not measured",
+     "size": 1
+    }
+   ]
+  },
+  {
+   "id": "completeness",
+   "name": "Completeness and correctness",
+   "blocksMerge": true,
+   "score": 2,
+   "measured": null,
+   "judged": null,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "horizon sweep not measured",
+     "size": 1
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "horizon sweep not measured",
+     "size": 1
+    }
+   ]
+  },
+  {
+   "id": "stability",
+   "name": "Stability",
+   "blocksMerge": true,
+   "score": 3,
+   "measured": 4,
+   "judged": null,
+   "gap": 0,
+   "toPhoto": 1,
+   "caps": [
+    {
+     "level": 3,
+     "cause": "V5 border capture (frame diff across the 0.5 km and 2 km borders) is not automated yet; tests alone cap stability at 3",
+     "size": 0
+    }
+   ],
+   "binding": [
+    {
+     "level": 3,
+     "cause": "V5 border capture (frame diff across the 0.5 km and 2 km borders) is not automated yet; tests alone cap stability at 3",
+     "size": 0
+    }
+   ]
+  },
+  {
+   "id": "performance",
+   "name": "Performance",
+   "blocksMerge": true,
+   "score": 2,
+   "measured": null,
+   "judged": null,
+   "gap": 1,
+   "toPhoto": 2,
+   "caps": [
+    {
+     "level": 2,
+     "cause": "route stability run not measured",
+     "size": 1
+    }
+   ],
+   "binding": [
+    {
+     "level": 2,
+     "cause": "route stability run not measured",
+     "size": 1
+    }
+   ]
+  }
+ ],
+ "totalGap": 13,
+ "accepted": false,
+ "mergeBlockedBy": [
+  "completeness",
+  "performance"
+ ],
+ "frameShareVersion": "2.4.57",
+ "topCauses": [
+  {
+   "dimension": "fidelity",
+   "lost": 1,
+   "level": 2,
+   "cause": "layout not measured (run verify:stations --layout)",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  },
+  {
+   "dimension": "performance",
+   "lost": 1,
+   "level": 2,
+   "cause": "route stability run not measured",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  },
+  {
+   "dimension": "completeness",
+   "lost": 1,
+   "level": 2,
+   "cause": "horizon sweep not measured",
+   "size": 1,
+   "classes": [
+    "far-terrain"
+   ],
+   "seatShare": 0.004,
+   "routeShare": 0.003,
+   "rank": 0.003
+  }
+ ],
+ "allCauses": [
+  {
+   "dimension": "fidelity",
+   "lost": 1,
+   "level": 2,
+   "cause": "layout not measured (run verify:stations --layout)",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  },
+  {
+   "dimension": "performance",
+   "lost": 1,
+   "level": 2,
+   "cause": "route stability run not measured",
+   "size": 1,
+   "classes": [
+    "frame"
+   ],
+   "seatShare": 1,
+   "routeShare": 1,
+   "rank": 1
+  },
+  {
+   "dimension": "completeness",
+   "lost": 1,
+   "level": 2,
+   "cause": "horizon sweep not measured",
+   "size": 1,
+   "classes": [
+    "far-terrain"
+   ],
+   "seatShare": 0.004,
+   "routeShare": 0.003,
+   "rank": 0.003
+  },
+  {
+   "dimension": "roads",
+   "lost": 1,
+   "level": 2,
+   "cause": "roads not measured",
+   "size": 1,
+   "classes": [
+    "roads"
+   ],
+   "seatShare": 0,
+   "routeShare": 0,
+   "rank": 0
+  }
+ ],
+ "evidence": {
+  "horizon": null,
+  "refs": [],
+  "near": [],
+  "layout": null,
+  "groundContact": {
+   "floatingTreeCount": 0,
+   "outOfTerrainBoundsTrees": 0
+  },
+  "perf": {
+   "runs": 0,
+   "shots": [],
+   "approach": null,
+   "route": null,
+   "budgets": {
+    "ok": true,
+    "detail": null,
+    "initialJsGzipKb": 486.9
+   },
+   "errors": []
+  },
+  "stability": {
+   "ok": true,
+   "tests": [
+    "renderStability.test.ts",
+    "stationRings.test.ts"
+   ],
+   "failed": null
+  },
+  "judges": null,
+  "materials": [],
+  "missingRefs": null,
+  "roads": null
+ }
+}

@@ -41,10 +41,10 @@ export const STATION_KIT_IDS: readonly string[] = [
   'basel-sbb'
 ]
 
-// These packs supply mapped surroundings only. The existing station builder
-// still owns the platforms, running line and headhouse until a full kit ships.
+// Districts retain the playable yard and its platform furniture. Some also
+// carry the station envelope in the baked scene, without a separate hero GLB.
 export const STATION_DISTRICT_IDS: readonly string[] = [
-  'paris-gare-de-lyon', 'boston-south', 'new-york-penn', 'shanghai-hongqiao', 'beijing-south'
+  'paris-gare-de-lyon', 'boston-south', 'new-york-penn', 'shanghai-hongqiao', 'beijing-south', 'suzhou-north'
 ]
 
 /**
@@ -108,6 +108,12 @@ export const HERO_STATION_IDS: readonly string[] = ['zurich-hb']
 
 export function kitDrawsStationHouse(id: string): boolean {
   return hasStationKit(id) && !STATION_DISTRICT_IDS.includes(id)
+}
+
+// Keep the yard exclusion even when the former roadside house and avenue
+// are replaced with a hall over the tracks or an underground concourse.
+export function usesStreetStation(id: string): boolean {
+  return !kitDrawsStationHouse(id) && id !== 'new-york-penn' && id !== 'shanghai-hongqiao' && id !== 'suzhou-north'
 }
 
 /** True when a station streams a Blender-sculpted `hero-station.glb` via Pack v2 (replaces procedural house/shed/platforms/canopies). */
@@ -346,13 +352,15 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
  * the forest edge is ragged; pass 0 for the hard inner circle.
  */
 export function insideStationKitCity(s: number, wx: number, wz: number, stopPos: StopWorldPos, jitter = 0): boolean {
-  const outer = STATION_KIT_CITY_RADIUS_M + STATION_KIT_CITY_FADE_M
   const k = nearestStationKit(s, STATION_KIT_CORRIDOR_RANGE_M)
   if (!k) return false
   const p = stopPosition(k.stopS, stopPos)
   const r = Math.hypot(wx - p.x, wz - p.z)
-  if (r <= STATION_KIT_CITY_RADIUS_M) return true
-  if (r < outer && jitter > (r - STATION_KIT_CITY_RADIUS_M) / STATION_KIT_CITY_FADE_M) return true
+  // Suzhou North has only four mapped buildings in rings A/B and no street
+  // trees. Keep the regional approaches beyond its 850 m first row.
+  const radius = k.id === 'suzhou-north' ? 850 : STATION_KIT_CITY_RADIUS_M
+  if (r <= radius) return true
+  if (r < radius + STATION_KIT_CITY_FADE_M && jitter > (r - radius) / STATION_KIT_CITY_FADE_M) return true
   return stationKitCorridorCover(wx, wz) >= STATION_KIT_CITY_TILE_COVER
 }
 
@@ -380,10 +388,10 @@ export interface StationKitBuiltUp {
 }
 
 /** Land-cover classes of a kit (outer.mjs landCoverGrid), in code order. */
-export const LAND_COVER_CLASSES = '.fspobw'
+export const LAND_COVER_CLASSES = '.fspobwx' // x reserves mapped pavement in sparse districts.
 export const LAND_COVER_NONE = 0
 /** Share of the region forest kept on each land-cover class: woods keep it, fields, towns and water lose almost all. */
-export const LAND_COVER_TREE_KEEP = [1, 1, 0.35, 0.3, 0.03, 0.06, 0]
+export const LAND_COVER_TREE_KEEP = [1, 1, 0.35, 0.3, 0.03, 0.06, 0, 0]
 /** The grid's last kilometre blends back to the region forest, so there is no square edge at 10 km. */
 export const LAND_COVER_EDGE_FADE_M = 1_000
 

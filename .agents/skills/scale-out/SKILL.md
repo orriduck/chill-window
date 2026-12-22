@@ -128,6 +128,8 @@ Run all four, before and after, on the same shots and the same build settings:
 
 ## 6. Gotchas
 
+- [2026-12-22, Jinghu windows](../../../docs/landscape/stations/evidence/six-city/jinghu/README.md) — A card and reference photographs do not imply a shipped district. Check the pack index and the live station before choosing the baseline. Suzhou North was absent from all 38 previous packs.
+
 - [2026-12-22, Penn west approach](../../../docs/landscape/stations/evidence/six-city/penn-west/README.md) — On two successive laps the same west approach at −600 m was +24.26 m and −44.19 m from the fixed axis. Check clearance in both frames before extending a baked enclosure.
 
 - [Window comparison, 2026-12-22](../../../docs/landscape/stations/evidence/six-city/followup/README.md) — Project a baked vertex from the moving eye before claiming a distance transition. At Hongqiao a B corner crossed 1700 m while the shelter stayed in A.

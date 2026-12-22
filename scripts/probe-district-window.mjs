@@ -5,6 +5,10 @@ import { summariseFrames } from './lib/frameStability.mjs'
 
 const [out, ...names] = process.argv.slice(2)
 const cases = {
+  hall: ['shanghai', -60, 0, 15, 7],
+  screen: ['suzhou', -62, 1, 282, 7],
+  south: ['suzhou', -1790, 0, 8, 16],
+  wing: ['suzhou', -75, 0, 18, 9],
   shanghai: ['shanghai', -258, 0, 24, 12],
   paris: ['paris', -191, 1, 280, 8],
   dyer: ['ny', -632, 0, 25, 12],
@@ -14,6 +18,7 @@ const cases = {
 }
 const records = JSON.parse(readFileSync('docs/landscape/stations/evidence/six-city/measurements.json'))
 
+records.suzhou = { controls: { id: 'suzhou-north', stop: 57777637 } }
 mkdirSync(out, { recursive: true })
 const { browser, context } = await launchWebGpuBrowser({ width: 1200, height: 750, dpr: 1 })
 const errors = []
@@ -69,7 +74,10 @@ try {
       e.jumpToS(stop + offset)
       e.setWindowLookForTest(yaw, pitch)
     }, controls)
-    await page.waitForFunction(
+    const pack = packs.find((p) => p.id === id)?.hash ?? null
+    if (!pack && !(id === 'suzhou-north' && process.env.SUZHOU_BASE === '1')) throw new Error('Missing district ' + id)
+    if (!pack) await page.waitForTimeout(3500)
+    else await page.waitForFunction(
       ({ id, stop }) =>
         window.sample &&
         window.__CHILL_WINDOW_ENGINE__
@@ -78,17 +86,17 @@ try {
       controls,
       { timeout: 45000 }
     )
-    const result = { controls, pack: packs.find((p) => p.id === id).hash }
+    const result = { controls, pack }
     for (const record of [false, true]) {
       const data = await page.evaluate(
-        async ({ controls, record }) => {
+        async ({ controls, record, pack }) => {
           const { id, stop, offset, yaw, pitch } = controls
           const e = window.__CHILL_WINDOW_ENGINE__
           e.jumpToS(stop + offset)
           e.setWindowLookForTest(yaw, pitch)
           await new Promise((resolve) => setTimeout(resolve, 400))
           const { scene, camera, T, backend } = window.sample
-          const root = scene.getObjectByName('StationKit_' + id + '_Baked')
+          const root = pack ? scene.getObjectByName('StationKit_' + id + '_Baked') : scene
           const eye = () => root.worldToLocal(camera.getWorldPosition(new T.Vector3()))
           const dir = root.worldToLocal(camera.getWorldDirection(new T.Vector3()).add(camera.position)).sub(eye())
           const start = eye().toArray()
@@ -117,9 +125,9 @@ try {
                 blocker: hit ? [hit.object.name || hit.object.parent?.name, hit.distance] : null
               })
             }
-            if (offset === -1450) {
-              const target = p(-453, 8, 175)
-              const roof = p(37, 10, -217)
+            if (offset === -1450 || (offset === -1790 && root !== scene)) {
+              const target = offset === -1450 ? p(-453, 8, 175) : p(561, 20, -154)
+              const roof = offset === -1450 ? p(37, 10, -217) : p(37.4, 10, -200.6)
               const meshes = root.parent.children.filter((m) => m.visible && m.name.endsWith('_B'))
               let nearest = Infinity,
                 corner
@@ -192,7 +200,7 @@ try {
             deltas
           }
         },
-        { controls, record }
+        { controls, record, pack }
       )
       const { deltas, ...sample } = data
       if (!record) {

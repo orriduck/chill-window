@@ -4,6 +4,7 @@ All active architecture, rail design, asset foundry, and optical references for 
 
 | Source | Key Principles & Reference Details | Affected Modules |
 | --- | --- | --- |
+| [Jinghu station windows and asset inventory](docs/landscape/stations/evidence/six-city/jinghu/README.md) | Railway and municipal publications, OpenStreetMap outlines and platform photographs inform Hongqiao’s escalator landing and Suzhou North’s screened roof, opposite island and approach. | `jinghuHall.mjs`, `district_bays.py`, `districts.mjs`, `StationBuilder.ts` |
 | [Penn west approach, map joins and ride evidence](docs/landscape/stations/evidence/six-city/penn-west/README.md) | NYSDOT, FRA, MTA and OSM establish the corridor. Turner's 16-span Manhattan West deck informed the separation of street and rail levels. | `tools/station-packs/pennWest.mjs`, `src/world/stations/PennWestGallery.ts` |
 | [Passenger sightlines at Hongqiao, Gare de Lyon and Penn](docs/landscape/stations/evidence/six-city/followup/README.md) | Station cards, platform photographs and Penn engineering diagrams anchor the shelter, hall and covered approaches. | `tools/asset-studio/blender/district_bays.py`, `tools/station-packs/districtPlatforms.mjs` |
 | [Six city window study](docs/landscape/stations/evidence/six-city/README.md) | Mapped station districts and original facade relief derived from attributed OSM outlines, Terrarium terrain and linked architectural references. Photographs were used for observation only. | `tools/station-refs/lib/districts.mjs`, `tools/station-packs/districtDetails.mjs` |

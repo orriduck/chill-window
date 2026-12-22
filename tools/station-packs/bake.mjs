@@ -152,7 +152,8 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
           rawKitBuf,
           ...(id === 'new-york-penn' ? [readFileSync(join(__dirname, 'pennWest.mjs'))] : []),
           ...(id === 'zurich-hb' || rawKitBuf.includes('"districtWays"') ? [districtSource] : []),
-          ...(['shanghai-hongqiao', 'paris-gare-de-lyon', 'new-york-penn'].includes(id) ? baySource : []),
+          ...(['shanghai-hongqiao', 'suzhou-north'].includes(id) ? [readFileSync(join(__dirname, 'jinghuHall.mjs'))] : []),
+          ...(['shanghai-hongqiao', 'suzhou-north', 'paris-gare-de-lyon', 'new-york-penn'].includes(id) ? baySource : []),
           terrainEncoded ? terrainEncoded.buf : Buffer.alloc(0),
           trackEncoded ? trackEncoded.buf : Buffer.alloc(0),
           heroBuf ?? Buffer.alloc(0)
