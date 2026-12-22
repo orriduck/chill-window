@@ -503,7 +503,7 @@ export class PassingTrainSystem {
   private sampleTrack2Bogie(spline: WorldSpline, s: number, out: THREE.Vector3): THREE.Vector3 {
     const smp = spline.sampleLocal(s)
     const lat = evaluateTrack2LateralOffset(s)
-    return out.copy(smp.pos).addScaledVector(smp.right, lat)
+    return out.copy(smp.pos).addScaledVector(smp.flatRight, lat)
   }
 
   /** Draw only the cars inside the camera's view (call after the camera moves this frame). */

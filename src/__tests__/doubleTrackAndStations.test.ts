@@ -137,7 +137,7 @@ describe('True European Double-Track & Passing Oncoming Trains', () => {
     const sphere = new THREE.Sphere(new THREE.Vector3(), CARRIAGE_LENGTH_M * 0.5 + 6)
     const track2 = (s: number) => {
       const smp = spline.sampleLocal(s)
-      return smp.pos.clone().addScaledVector(smp.right, evaluateTrack2LateralOffset(s))
+      return smp.pos.clone().addScaledVector(smp.flatRight, evaluateTrack2LateralOffset(s))
     }
     const lead = spline.sampleLocal(18140)
     for (const distanceM of [30, 100, 200, 400, 800, 1600]) {

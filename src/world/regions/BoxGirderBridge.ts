@@ -1,3 +1,4 @@
+import { BRIDGE_BED_Y } from '../trackBedPattern'
 import * as THREE from 'three/webgpu'
 import { color, float, fract, mix, normalWorld, positionWorld, smoothstep, step, vec2 } from 'three/tsl'
 import { tslNoise2D } from '../../core/tslNoise'
@@ -21,8 +22,8 @@ function girderProfile(c: number): [number, number][] {
     [c - 6.3, -0.45],
     [c - 6.3, 0.95],
     [c - 5.95, 0.95],
-    [c - 5.95, -0.16],
-    [c + 5.95, -0.16],
+    [c - 5.95, BRIDGE_BED_Y],
+    [c + 5.95, BRIDGE_BED_Y],
     [c + 5.95, 0.95],
     [c + 6.3, 0.95],
     [c + 6.3, -0.45],

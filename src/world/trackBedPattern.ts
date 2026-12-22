@@ -5,6 +5,9 @@ import { worldXZ } from '../core/worldAnchor'
 
 type FloatNode = any
 
+// Flat structural deck below both canted ballast beds, including the low sleeper ends.
+export const BRIDGE_BED_Y = -0.32
+
 /** One sleeper layout for every track in the world: main line, station yards and kit rail beds. */
 export const SLEEPER_PITCH_M = 0.6
 export const SLEEPER_WIDTH_M = 0.26
