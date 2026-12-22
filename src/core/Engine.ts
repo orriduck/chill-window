@@ -1552,13 +1552,21 @@ export class Engine {
     const store = useTrainStore.getState()
     const kit = this.worldStreamer.getStationKitBootState(trainS)
     const elapsedMs = performance.now() - jump.startMs
+    // The terminal GLB carries the running rails. A scenery timeout cannot
+    // authorize boarding without them. Cancel remains available throughout.
+    if (kit.terminalError) {
+      if (store.jumpLoading?.stage !== 'Terminal unavailable') {
+        store.setJumpLoading({ request: jump.request, stationName: jump.name, progress: 0, stage: 'Terminal unavailable' })
+      }
+      return
+    }
     const settled =
       (elapsedMs > JUMP_MIN_CURTAIN_MS &&
         !kit.pending &&
         !this.worldStreamer.sceneryChunksLoading() &&
         this.stationManager.isSettled() &&
         this.compilesPending === 0) ||
-      elapsedMs > JUMP_SETTLE_TIMEOUT_MS
+      (elapsedMs > JUMP_SETTLE_TIMEOUT_MS && !(this.stationMotion.bostonDeparture && kit.pending))
     jump.steady = settled ? jump.steady + 1 : 0
     if (jump.steady >= 3) {
       jump.ready = true
@@ -2196,7 +2204,8 @@ export class Engine {
               if (this.jumpSettle !== jump || this.disposed) return
               this.stationMotion = new StationMotion(targetS, store.targetCruiseKmh)
               const st = this.stationMotion.startFromStation(stationZeroIndex)
-              if (jump.origin.bostonDeparture) this.initialStartS = this.stationMotion.s - (SOUTH_S - jump.origin.s)
+              if (this.stationMotion.bostonDeparture) this.initialStartS = SOUTH_S
+              else if (jump.origin.bostonDeparture) this.initialStartS = this.stationMotion.s - (SOUTH_S - jump.origin.s)
               else this.initialStartS += this.stationMotion.s - jump.origin.s
               this.syncAfterJump(true, true)
               jump.name = st.name
@@ -2225,7 +2234,10 @@ export class Engine {
         if (jump?.request !== request) return false
         this.jumpSettle = null
         this.lastFrameMs = performance.now()
-        if (jump.jumped) {
+        if (!jump.jumped) {
+          // An interrupted prepare can already have evicted the origin's packs.
+          void ensureStationPacksAt(jump.origin.s).catch(() => {})
+        } else {
           this.stationMotion = jump.origin
           this.initialStartS = jump.initialStartS
           this.syncAfterJump()
@@ -2937,11 +2949,16 @@ export class Engine {
     // invisible 3D renders so StationSurroundings finishes 3-4x faster on mobile GPUs; once settled,
     // render all 3 steady frames before revealing the ride.
     const bootKit = !this.bootRevealed ? this.worldStreamer.getStationKitBootState(snap.s) : null
+    if (bootKit?.terminalError) {
+      store.setBootError('Boston South track 4 could not be loaded. Please retry.')
+      cancelAnimationFrame(this.rafId)
+      return
+    }
     const bootSettled =
       bootKit === null
         ? true
         : (!bootKit.pending && this.stationManager.isSettled() && this.compilesPending === 0) ||
-          performance.now() - this.bootStartMs > BOOT_SETTLE_TIMEOUT_MS
+          (performance.now() - this.bootStartMs > BOOT_SETTLE_TIMEOUT_MS && !(this.stationMotion.bostonDeparture && bootKit.pending))
     if (bootSettled) {
       this.renderFrame()
     }
@@ -2962,7 +2979,8 @@ export class Engine {
         this.bootRevealed = true
         this.worldStreamer.setStationKitBooting(false)
         const liveStore = useTrainStore.getState()
-        liveStore.setLoadingProgress(100, 'Platform 01 · Boarding open', 'READY FOR BOARDING')
+        liveStore.setLoadingProgress(100, this.stationMotion.bostonDeparture && snap.s === SOUTH_S
+          ? 'Track 4 · Boarding open' : 'Platform 01 · Boarding open', 'READY FOR BOARDING')
         liveStore.setReady(true, this.backendLabel)
         liveStore.illuminatePlace(5000)
       }

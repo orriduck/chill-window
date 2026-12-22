@@ -2764,7 +2764,9 @@ export class StationManager {
         CANOPY_POOL_LIGHT_CONFIG.pidMaxEmissiveIntensity,
         this.uLampGlow.value * 0.42 + 0.14
       )
-      pidBoard = buildHangingPlatformPidBoard(desc, pidPlacement, this.heroIronMat, this.lastLocalSolarTime, initEmissive)
+      pidBoard = buildHangingPlatformPidBoard(
+        desc, pidPlacement, this.heroIronMat, this.lastLocalSolarTime, initEmissive, this.spline.bostonDeparture
+      )
       if (Math.abs(pidYaw) > 1e-6) {
         pidBoard.group.rotation.y = pidYaw
       }
@@ -3036,7 +3038,11 @@ export class StationManager {
       signTexture: null,
       pidBoard: null,
       canopyLightLocalPositions: [],
-      worldAnchor: smp.pos.clone(),
+      // Track 4's stop is ~82 m along the local GLB. Its canopy and
+      // traveler sockets are measured from the kit origin, not the train.
+      worldAnchor: this.spline.bostonDeparture && desc.stationId === 'boston-south'
+        ? new THREE.Vector3(0, smp.worldPos.y, 0).sub(this.spline.originOffset)
+        : smp.pos.clone(),
       basisQuat: group.quaternion.clone(),
       yardLayout,
       villageSpecs,

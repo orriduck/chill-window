@@ -34,6 +34,8 @@ export function StationBoarding({ selection, onCancel, onBoard }: {
           <span className="boarding-conditions">
             <JourneyValue value={formatClock24(time)} /> {zone} · {formatWeatherLabel(weather)} {formatTemperatureC(temperature)}
           </span>
+        ) : selection.stage === 'Terminal unavailable' ? (
+          <span role="alert">Track 4 unavailable. Cancel to keep your ride.</span>
         ) : (
           <span role="progressbar" aria-label="Preparing station" aria-valuemin={0} aria-valuemax={100}
             aria-valuenow={selection.progress}>Preparing · {selection.progress}%</span>

@@ -3,6 +3,8 @@ import { advanceMotionInBackground } from '../core/backgroundAdvance'
 import { StationMotion, INITIAL_BOOT_DWELL_SEC } from '../stations/StationMotion'
 import { INITIAL_TRAIN_STATE, loadPersistedJourneyProgress, savePersistedJourneyProgress } from '../store/trainStore'
 import { bostonEta, bostonGeo, bostonStops, BUFFER_S, SOUTH, SOUTH_S } from '../world/boston/BostonDeparture'
+import { getStationDescriptor } from '../world/BiomeRegistry'
+import { resolvePlatformPidSpec } from '../stations/StationDwellCraft'
 import { WorldSpline } from '../world/WorldSpline'
 
 describe('Boston departure, independent of the global circuit', () => {
@@ -46,7 +48,7 @@ describe('Boston departure, independent of the global circuit', () => {
     expect(maxAngle).toBeLessThan(Math.PI / 180)
   })
 
-  it('restores only tagged local rides and leaves explicit station selection on the global timetable', () => {
+  it('keeps untagged global rides intact and selects the terminal only on explicit Boston boarding', () => {
     const m = new StationMotion(SOUTH_S)
     m.startBoston()
     const disk = new Map<string, string>()
@@ -67,10 +69,47 @@ describe('Boston departure, independent of the global circuit', () => {
       expect(legacy.s).toBeCloseTo(SOUTH_S + offset)
       expect(legacy.bostonProgress()).toBeUndefined()
     }
-    m.startFromStation(SOUTH - 1)
-    m.departNow()
+    legacy.resumeAtDistance(SOUTH_S)
+    legacy.departNow()
+    expect(legacy.getNextStation().stationId).toBe('portland-me')
+    const through = getStationDescriptor(SOUTH)
+    expect(resolvePlatformPidSpec(through).rows[0].destination).toBe('Portland (ME)')
+    const terminal = resolvePlatformPidSpec(through, 12, true)
+    expect(terminal.platformLabel).toBe('Track 4')
+    expect(terminal.rows.map(row => row.destination)).toEqual(['Back Bay', 'Route 128'])
+    legacy.startFromStation(SOUTH - 1)
+    expect(legacy.getSnapshot()).toMatchObject({ s: SOUTH_S, phase: 'dwelling', speedMs: 0, doorsOpen: false })
+    expect(legacy.bostonProgress()?.route).toBe('south-nec-v1')
+    legacy.departNow()
+    legacy.step(.05)
+    expect(legacy.s).toBeLessThan(SOUTH_S)
+    expect(legacy.getNextStation().stationId).toBe('back-bay')
+    legacy.resumeAtDistance(SOUTH_S)
+    expect(legacy.bostonProgress()).toBeUndefined()
+    legacy.startFromStation(SOUTH - 1)
+    legacy.startFromStation(0)
+    expect(legacy.bostonProgress()).toBeUndefined()
+    expect(legacy.getNextStation().stationId).toBe('zurich-hb')
+  })
+
+  it('keeps a global approach on its original service through the dwell', () => {
+    const m = new StationMotion(SOUTH_S - 620)
+    m.jumpToStationApproach(SOUTH)
+    const stops: string[] = []
+    for (let i = 0; i < 12000; i++) {
+      const e = m.step(1 / 45)
+      if (e.arrivedAtStation) {
+        stops.push(e.arrivedAtStation.stationId)
+        expect(m.s).toBe(SOUTH_S)
+        expect(m.bostonProgress()).toBeUndefined()
+      }
+      if (e.departedFromStation) break
+    }
+    expect(stops).toEqual(['boston-south'])
     expect(m.getNextStation().stationId).toBe('portland-me')
     expect(m.bostonProgress()).toBeUndefined()
+    m.step(.1)
+    expect(m.s).toBeGreaterThan(SOUTH_S)
   })
 
   it('stays at the end of the supported segment and never stamps Portland or splices to it', () => {

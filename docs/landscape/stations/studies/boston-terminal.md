@@ -62,9 +62,9 @@ The roof has no painted stalls or aisles.
 
 ## Operational boundary
 
-The game continues overland to Portland, Maine. The existing spline crosses buffer node
+Untagged global saves and natural arrivals still continue overland to Portland, Maine. The existing spline crosses buffer node
 8767217418 at +115.96 m and intersects the real station building at roughly +215 to +238 m.
-To reproduce the conflict, call `StationMotion.startFromStation(getStationIndexById('boston-south') - 1)`,
+To reproduce the global conflict, call `StationMotion.resumeAtDistance(getStationStopS(getStationIndexById('boston-south')))`,
 step at 1/45 s from `departedFromStation` and project `WorldSpline.sampleLocal(motion.s)`
 onto the initial tangent and flat left. For the reversed lounge use the carriage anchor
 at motion.s − 15 × 18.85 m. The crossing occurs before any tunnel or reversal.
@@ -73,8 +73,20 @@ hardware in the running envelope. Keep both street wings, the three playable pla
 mapped F/G and the four outer stops on tracks 10–13. Their approach tapers meet the
 outside of the game ladder. The discrepancy in the centre remains visible.
 
-Closing the central gap requires a separate route decision. A reversal on the
-Providence side needs an onward connection, cab direction and save compatibility.
+Fresh starts and explicit Atlas boarding use the [separate track 4
+terminal](../../../../tools/station-refs/boston-entry/README.md) via Back Bay.
+In the common kit frame the two stop positions differ by 81.96 m. Compare
+`sampleLocal(SOUTH_S - d).worldPos` on a Boston spline with the global point
+relative to the global stop projected onto its flat left and tangent. At
+`d = 820` and `2000` m the horizontal discrepancies are about 307 and 974 m.
+The MassGIS disk gives −0.13 m relative bare ground at +115.96 m on the
+centreline. This is no evidence for a separated track level.
+
+An inbound service would need a surveyed tie-in on the Providence side and
+a versioned run direction and stop state before reversing over the measured
+approach. The [Downeaster](https://amtrakdowneaster.com/stations/boston/)
+leaves from North Station. A faithful Portland continuation would require a
+passenger transfer, separate station geometry, track and timetable.
 This through-compatible asset keeps the route, stop, terrain and journey data intact.
 
 ## Rebuild this station

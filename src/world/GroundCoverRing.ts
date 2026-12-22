@@ -242,7 +242,6 @@ export class GroundCoverRing {
 
   private readonly spline: WorldSpline
   private readonly surface: UnifiedWorldSurface
-  private readonly stopWorldPos = (stopS: number) => this.spline.sampleLocal(stopS).worldPos
   private readonly grassGeom: THREE.BufferGeometry
   private readonly grassFarGeom: THREE.BufferGeometry
   private readonly shrubGeom: THREE.BufferGeometry
@@ -723,7 +722,7 @@ export class GroundCoverRing {
       const rz = kRZ[k0] + (kRZ[k0 + 1] - kRZ[k0]) * kt
       const wx = kWX[k0] + (kWX[k0 + 1] - kWX[k0]) * kt + rx * lateral
       const wz = kWZ[k0] + (kWZ[k0 + 1] - kWZ[k0]) * kt + rz * lateral
-      if (insideStationKitCity(s, wx, wz, this.stopWorldPos)) continue
+      if (insideStationKitCity(s, wx, wz, this.surface.getStopWorldPos())) continue
 
       normal.set(-rx * slopeApprox * 0.28, 1.0, -rz * slopeApprox * 0.28).normalize()
       tiltQ.setFromUnitVectors(up, normal)
@@ -891,7 +890,7 @@ export class GroundCoverRing {
       const rz = kRZ[k0] + (kRZ[k0 + 1] - kRZ[k0]) * kt
       const wx = kWX[k0] + (kWX[k0 + 1] - kWX[k0]) * kt + rx * lateral
       const wz = kWZ[k0] + (kWZ[k0 + 1] - kWZ[k0]) * kt + rz * lateral
-      if (insideStationKitCity(s, wx, wz, this.stopWorldPos)) continue
+      if (insideStationKitCity(s, wx, wz, this.surface.getStopWorldPos())) continue
 
       normal.set(-rx * groundTri.slope * 0.28, 1.0, -rz * groundTri.slope * 0.28).normalize()
       tiltQ.setFromUnitVectors(up, normal)
