@@ -1,4 +1,4 @@
-// Surveyed, track-parallel footways on one planar apron. Bake only, in [along, left, height] metres.
+// Surveyed trackside footways and associated crossings. Bake only, in [along, left, height] metres.
 // A station with missing evidence keeps its ordinary paving. Never extrapolate an edge or fill to the wall.
 import { makeFrame } from '../station-refs/lib/geo.mjs'
 
@@ -6,9 +6,10 @@ const at = ([p, q], a, k = 1) => p[k] + (q[k] - p[k]) * (a - p[0]) / (q[0] - p[0
 const cross = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
 const sides = p => p.map((v, i) => [v, p[(i + 1) % p.length]])
 
-// Restrict this first method to one continuous lane edge, increasing along, with the path to its left.
 export function addFootway(survey, kit, acc, placements, blocked) {
   if (!survey || survey.surface !== 'asphalt' || survey.frame.bearing !== kit.travelBearingDeg) return false
+  if (survey.sections) return addStreetSections(survey, kit, acc, placements, blocked)
+  // The single-apron method needs one continuous lane with the path to its left.
   // Match the archived wall in the generated outline, independent of its ring start and winding.
   const [a, l, b, r] = survey.wallDm
   const matches = (u, v) => Math.round(u[0] * 10) === a && Math.round(u[1] * 10) === l && Math.round(v[0] * 10) === b && Math.round(v[1] * 10) === r
@@ -100,20 +101,7 @@ export function addFootway(survey, kit, acc, placements, blocked) {
       pt(hedge, lift + 0.32), pt(hedge + 0.08, lift + 0.40), pt(green, lift + 0.40), pt(green, -0.025)]
   })
   if (profiles.some(p => p[1][2] - p[0][2] < 0.055 || p[1][2] - p[0][2] > 0.21)) return false
-  const face = (poly, tint) => {
-    const [a, b, c] = poly
-    const vec = p => [p[1] - a[1], p[2] - a[2], p[0] - a[0]]
-    const [x, h, z] = vec(b), [r, s, t] = vec(c)
-    const n = [h * t - z * s, z * r - x * t, x * s - h * r]
-    const len = Math.hypot(...n), base = acc.pos.length / 3
-    for (const [along, left, height] of poly) {
-      acc.pos.push(left, height, along)
-      acc.nrm.push(...n.map(v => v / len))
-      acc.tint.push((tint >> 16) / 255, ((tint >> 8) & 255) / 255, (tint & 255) / 255, 3 / 255)
-      acc.span.push(0, 0)
-    }
-    for (let i = 2; i < poly.length; i++) acc.idx.push(base, base + i - 1, base + i)
-  }
+  const face = (poly, tint) => emitFace(acc, poly, tint)
   const colours = [0x78756d, 0xbab3a2, 0x535557, 0x46592e, 0x586d36, 0x63783f, 0x485a31]
   for (let i = 1; i < profiles.length; i++) {
     const p = profiles[i - 1], q = profiles[i]
@@ -138,5 +126,126 @@ export function addFootway(survey, kit, acc, placements, blocked) {
     const g = i ? profiles[cuts.indexOf(greenEnd)] : p
     cap([g[7], g[3], g[4], g[5], g[6]], colours[3])
   }
+  return true
+}
+
+function emitFace(acc, poly, tint, across) {
+  const [a, b, c] = poly
+  const vec = p => [p[1] - a[1], p[2] - a[2], p[0] - a[0]]
+  const [x, h, z] = vec(b), [r, s, t] = vec(c)
+  const n = [h * t - z * s, z * r - x * t, x * s - h * r]
+  const len = Math.hypot(...n), base = acc.pos.length / 3
+  for (const [along, left, height] of poly) {
+    acc.pos.push(left, height, along)
+    acc.nrm.push(...n.map(v => v / len))
+    acc.tint.push((tint >> 16) / 255, ((tint >> 8) & 255) / 255, (tint & 255) / 255, (across ? 15 : 3) / 255)
+    acc.span.push(across ? across(along, left) : 0, 0)
+  }
+  for (let i = 2; i < poly.length; i++) acc.idx.push(base, base + i - 1, base + i)
+}
+
+// Independent cross sections in the station frame. Work on the actual baked
+// triangles so the same survey works with roadGraph or the legacy street bake.
+function addStreetSections(survey, kit, acc, placements, blocked) {
+  const { sections, laneCode, crossings = [], replaceZebras } = survey
+  if (survey.station !== kit.id || sections.length < 2 || !laneCode) return false
+  const ground = [], lanes = [], remove = []
+  const a0 = sections[0][0], a1 = sections.at(-1)[0]
+  const point = v => [acc.pos[v * 3 + 2], acc.pos[v * 3], acc.pos[v * 3 + 1]]
+  const low = Math.min(a0, replaceZebras?.bounds[0] ?? a0) - 5
+  const high = Math.max(a1, replaceZebras?.bounds[1] ?? a1) + 5
+  for (let i = 0; i < acc.idx.length; i += 3) {
+    const v = acc.idx[i], code = Math.round(acc.tint[v * 4 + 3] * 255)
+    if (code !== 3 && code < 15) continue
+    const tri = [point(v), point(acc.idx[i + 1]), point(acc.idx[i + 2])]
+    if (tri.every(p => p[0] < low) || tri.every(p => p[0] > high)) continue
+    if (code === 15 && replaceZebras) {
+      const [lo, hi, right, left] = replaceZebras.bounds
+      if (tri.every(([a, l]) => a >= lo && a <= hi && l >= right && l <= left)) remove.push(i)
+    }
+    if (acc.nrm[v * 3 + 1] < 0.99 || cross(...tri) <= 1e-7) continue
+    if (code === 3) ground.push(tri)
+    if (code >= 16) lanes.push({ code, tri })
+  }
+  if (remove.length !== 2 * (replaceZebras?.count ?? 0)) return false
+
+  const height = (tris, p) => {
+    for (const [u, v, w] of tris) {
+      const x = cross(v, w, p), y = cross(w, u, p), z = cross(u, v, p)
+      if (Math.min(x, y, z) >= -1e-6) return (x * u[2] + y * v[2] + z * w[2]) / (x + y + z)
+    }
+    return NaN
+  }
+  const railSegments = []
+  for (const [lines, radius] of [[kit.rails, 2.6], [kit.tram, 1.4]]) {
+    for (const row of lines ?? []) for (let i = 2; i < row.length; i += 2) {
+      const p = [row[i - 2] / 10, row[i - 1] / 10], q = [row[i] / 10, row[i + 1] / 10]
+      if (Math.max(p[0], q[0]) >= low && Math.min(p[0], q[0]) <= high) railSegments.push({ p, q, radius })
+    }
+  }
+  const obstructed = poly => {
+    const bounds = sides(poly)
+    const outside = (points, margin = 0) => bounds.some(([u, v]) => {
+      const gap = margin * Math.hypot(v[0] - u[0], v[1] - u[1])
+      return points.every(r => cross(u, v, r) < -gap)
+    })
+    return blocked(poly) || placements.some(b => b.ring === 'A' && !outside(b.local)) ||
+      railSegments.some(({ p, q, radius }) => {
+        if (outside([p, q], radius)) return false
+        const gap = radius * Math.hypot(q[0] - p[0], q[1] - p[1])
+        const d = poly.map(r => cross(p, q, r))
+        return Math.min(...d) <= gap && Math.max(...d) >= -gap
+      })
+  }
+  const profiles = []
+  for (const row of sections) {
+    const [a, kerb, end, lowered] = row
+    // The mapped kerb is outside the game carriageway. Span only that
+    // difference with a gutter, without moving or widening the street.
+    const border = lanes.filter(l => l.code === laneCode).flatMap(l => sides(l.tri))
+      .filter(([u, v]) => u[0] >= a && v[0] < a)
+      .filter(e => kerb - at(e, a) > 0 && kerb - at(e, a) < 1.6)
+      .sort((p, q) => at(q, a) - at(p, a))[0]
+    if (!border) return false
+    // Tuck the gutter under the lane to absorb the outer mesh’s 6 cm XZ quantisation.
+    const start = at(border, a) - 0.10
+    const lift = at(border, a, 2) - height(ground, [a, start])
+    if (!(start + 0.1 < kerb && kerb + 0.4 < end && lift > 0.02 && lift < 0.32)) return false
+    const pt = (l, h) => [a, l, height(ground, [a, l]) + h]
+    const top = lift + (lowered ? 0.018 : 0.10)
+    const profile = [pt(start, -0.03), pt(start, lift - 0.025), pt(kerb, lift), pt(kerb, top),
+      pt(kerb + 0.18, top), pt(end, top), pt(end, -0.03)]
+    if (!profile.flat().every(Number.isFinite)) return false
+    profiles.push(profile)
+  }
+
+  const faces = []
+  const colours = [0x747369, 0x56575a, 0x79786e, 0xc1bdae, 0x6d6d69, 0x75726a]
+  for (let i = 1; i < profiles.length; i++) {
+    const p = profiles[i - 1], q = profiles[i]
+    const slab = [p[0], q[0], q[6], p[6]]
+    if (q[0][0] <= p[0][0] || obstructed(slab)) return false
+    for (let j = 0; j < colours.length; j++) faces.push([[p[j], q[j], q[j + 1], p[j + 1]], colours[j]])
+  }
+  for (const [i, p] of [profiles[0], profiles.at(-1)].entries()) {
+    const toe = [p[2][0], p[2][1], p[0][2] + (p[6][2] - p[0][2]) * (p[2][1] - p[0][1]) / (p[6][1] - p[0][1])]
+    for (const cap of [[p[0], p[1], p[2], toe], [toe, p[3], p[4], p[5], p[6]]])
+      faces.push([i ? cap.reverse() : cap, colours[0]])
+  }
+
+  // Project the painted stripe axis through the mapped crossing node.
+  // Keep both ends inset on the actual road, including at a way split.
+  for (const { centre: [a, l], axisEnd: [b, r], half, code } of crossings) {
+    const len = Math.hypot(b - a, r - l), u = (b - a) / len, v = (r - l) / len
+    const road = lanes.filter(s => s.code === code).map(s => s.tri)
+    const poly = [[-half, -1.6], [half, -1.6], [half, 1.6], [-half, 1.6]].map(([d, t]) => {
+      const p = [a + d * u - t * v, l + d * v + t * u]
+      return [...p, height(road, p) + 0.015]
+    })
+    if (!(half > 0 && half < len) || !poly.flat().every(Number.isFinite) || obstructed(poly)) return false
+    faces.push([poly, 0xffffff, (x, y) => (x - a) * u + (y - l) * v])
+  }
+  for (const i of remove.reverse()) acc.idx.splice(i, 3)
+  for (const args of faces) emitFace(acc, ...args)
   return true
 }
