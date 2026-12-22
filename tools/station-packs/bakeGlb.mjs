@@ -331,11 +331,13 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   const { near: streetsNear, outer: streetsOuter } = splitAccByRadius(streets, NEAR_STREET_RADIUS_M, geomMod.newAcc)
   addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_roads_near`, ring: 'roads', acc: streetsNear, nonUniformY: true, wrapSpanY: true })
   addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_roads_outer`, ring: 'roads', acc: streetsOuter, nonUniformY: true, wrapSpanY: true, spanScale: 0.1, normalSnap: 8 })
-  // Keep Hongqiao's original Ring C quantization lattice (33ce2a44, scene f92a885e2086).
+  // Preserve each original Ring C lattice (33ce2a44, Hongqiao f92a885e2086,
+  // Beijing South 1f1084505a4d) when extending the terrain disk.
   // A changed distant ground extreme otherwise moves buildings inside the preserved city.
   addQuantizedAccNode(doc, buffer, scene, {
     name: `StationKit_${id}_C`, ring: 'C', acc: ringC,
-    centerY: id === 'shanghai-hongqiao' ? 24.409829745518763 : undefined
+    centerY: id === 'shanghai-hongqiao' ? 24.409829745518763
+      : id === 'beijing-south' && terrain?.n === 155 ? 97.14039081610598 : undefined
   })
   addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_D`, ring: 'D', acc: ringD })
 

@@ -2,10 +2,10 @@
 # requires-python = ">=3.12"
 # dependencies = ["numpy==2.5.5", "rasterio==1.5.2"]
 # ///
-"""Rebuild Suzhou North or Shanghai Hongqiao from GEDTM30 v1.2 and JRC GSW v1.4. See REFERENCES.md.
+"""Rebuild Suzhou North, Shanghai Hongqiao or Beijing South from GEDTM30 v1.2 and JRC GSW v1.4. See REFERENCES.md.
 
 The 65×65 core stores the centre of the previous Mapzen Terrarium z12 grid
-(da123f20 for Suzhou North, 33ce2a44 for Shanghai Hongqiao). It contains
+(da123f20 for Suzhou North, 33ce2a44 for Shanghai Hongqiao and Beijing South). It contains
 rows and columns 28..92 in little-endian signed decimetres. Its
 vertical datum is uncertain. Keep every node through 3.05 km. Register the
 DTM on the dry overlap and blend to 4.8 km. The 150 m output feeds the
@@ -31,7 +31,7 @@ from rasterio.windows import Window
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 CACHE = Path(os.environ.get("CHILL_REFS_CACHE_DIR", Path.home() / ".cache/chill-window/station-refs/gedtm30"))
-STATIONS = ("suzhou-north", "shanghai-hongqiao")
+JRC_WEST_DEG = {"suzhou-north": 120, "shanghai-hongqiao": 120, "beijing-south": 110}
 CELL, HALF, OUTER = 150, 77, 11500
 # Keep every bilinear neighbour of the original 2.8 km flattened city.
 KEEP, JOIN = 3050, 4800
@@ -58,7 +58,7 @@ def read_window(station, pin, layer, offline):
             data, transform = data.data, np.array(src.window_transform(window))
     expected = [1/3600, 0, -180.00125 + window.col_off/3600, 0, -1/3600, 85.00125 - window.row_off/3600, 0, 0, 1]
     if layer == "gsw14":
-        expected = [1/4000, 0, 120 + window.col_off/4000, 0, -1/4000, 40 - window.row_off/4000, 0, 0, 1]
+        expected = [1/4000, 0, JRC_WEST_DEG[station] + window.col_off/4000, 0, -1/4000, 40 - window.row_off/4000, 0, 0, 1]
     if (data.shape != (window.height, window.width) or not np.allclose(transform, expected, atol=1e-9, rtol=0)
             or hashlib.sha256(data.tobytes()).hexdigest() != pin["sha256"]):
         raise ValueError(f"Grid or samples changed for {path}")
@@ -164,6 +164,6 @@ def bake(station, offline):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--offline", action="store_true", help="Require both pinned windows in the cache")
-    parser.add_argument("--station", choices=STATIONS, default="suzhou-north")
+    parser.add_argument("--station", choices=JRC_WEST_DEG, default="suzhou-north")
     args = parser.parse_args()
     bake(args.station, args.offline)
