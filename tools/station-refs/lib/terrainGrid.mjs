@@ -57,6 +57,14 @@ export async function writeTerrainGrid(id, osmDir, outDir) {
   const osm = JSON.parse(readFileSync(join(osmDir, `${id}.json`), 'utf8'))
   alignDistrict(osm)
   const [lat0, lon0] = osm.frame.origin
+  // Ordinary kit refreshes must not silently replace the surveyed disk with Terrarium.
+  if (id === 'zurich-hb') {
+    const grid = JSON.parse(readFileSync(join(outDir, id + '.terrain.json'), 'utf8'))
+    if (grid.origin?.[0] !== lat0 || grid.origin?.[1] !== lon0 || grid.travelBearingDeg !== osm.frame.travelBearingDeg) {
+      throw new Error('Zurich DEM frame changed. Run uv run tools/station-refs/swissalti3d/bake.py')
+    }
+    return { id, n: grid.n, cellM: grid.cellM, source: grid.source }
+  }
   const frame = makeFrame(lat0, lon0, osm.frame.travelBearingDeg)
   const { ground, error } = await loadGround(lat0, lon0, TERRAIN_GRID_RADIUS_M * 1.5)
   if (!ground) return { id, error }

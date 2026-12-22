@@ -130,6 +130,8 @@ Run all four, before and after, on the same shots and the same build settings:
 
 ## 6. Gotchas
 
+- 2026-12-22, Zürich HB. A point 9.5 km from the stop can project to route km 19.7 on a bend. Search the streamed section before applying the radial DEM limit. Keep the interpolation halo outside the fade and derive the skyline from the same full disk. See [terrain regression](../../../src/__tests__/stationKitTerrain.test.ts).
+
 - [2026-12-22, Jinghu windows](../../../docs/landscape/stations/studies/jinghu.md) — A card and reference photographs do not imply a shipped district. Check the pack index and the live station before choosing the baseline. Suzhou North was absent from all 38 previous packs.
 
 - [2026-12-22, Penn west approach](../../../docs/landscape/stations/studies/penn-west.md) — On two successive laps the same west approach at −600 m was +24.26 m and −44.19 m from the fixed axis. Check clearance in both frames before extending a baked enclosure.

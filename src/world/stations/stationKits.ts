@@ -184,8 +184,15 @@ export interface StationKitTerrain {
 }
 
 /** The real terrain replaces the procedural one out to the full radius, then blends back by the outer one. */
-export const STATION_KIT_TERRAIN_FULL_M = 7_500
-export const STATION_KIT_TERRAIN_OUTER_M = 9_000
+export const STATION_KIT_TERRAIN_FULL_M = 10_000
+const TERRAIN_FADE_M = 1_500
+export const STATION_KIT_TERRAIN_OUTER_M = STATION_KIT_TERRAIN_FULL_M + TERRAIN_FADE_M
+
+/** Use only the inscribed disk. Legacy 121 × 150 m grids still fade from 7.5 to 9 km. */
+export function stationTerrainRadius(t: StationKitTerrain): number {
+  return Math.min(STATION_KIT_TERRAIN_OUTER_M, (t.n - 1) * t.cellM * 0.5)
+}
+
 const TERRAIN_LAT_INNER_M = 60
 const TERRAIN_LAT_OUTER_M = 240
 
@@ -323,16 +330,20 @@ const FLAT_BED_OUTER_M = 16
  * embankments. The rail bed itself keeps its grading. `y` is the final terrain height at (wx, wz).
  */
 export function applyStationKitFlatten(y: number, s: number, lateralM: number, trackElev: number, wx: number, wz: number, stopPos: StopWorldPos): number {
-  const k = nearestStationKit(s, STATION_KIT_TERRAIN_OUTER_M * 1.5)
+  // A point 9.5 km from Zurich HB can project to route km 19.7 after the turn.
+  // Search the streamed window, then clip against the actual station disk.
+  const k = nearestStationKit(s, STATION_KIT_LOAD_M)
   if (!k) return y
+  const terrain = kitTerrains.get(k.id)
+  const outer = terrain ? stationTerrainRadius(terrain) : 0
+  if (outer <= 9_000 && Math.abs(k.along) > 13_500) return y
   const p = stopPosition(k.stopS, stopPos)
   const dx = wx - p.x
   const dz = wz - p.z
   const r = Math.hypot(dx, dz)
-  const terrain = kitTerrains.get(k.id)
-  if (terrain && p.fx !== undefined && r < STATION_KIT_TERRAIN_OUTER_M) {
+  if (terrain && p.fx !== undefined && r < outer) {
     const rel = sampleStationKitTerrain(terrain, dx * p.fx + dz * (p.fz ?? 0), dx * (p.lx ?? 0) + dz * (p.lz ?? 0))
-    const t = Math.min(1, Math.max(0, (r - STATION_KIT_TERRAIN_FULL_M) / (STATION_KIT_TERRAIN_OUTER_M - STATION_KIT_TERRAIN_FULL_M)))
+    const t = Math.min(1, Math.max(0, (r - (outer - TERRAIN_FADE_M)) / TERRAIN_FADE_M))
     const l = Math.min(1, Math.max(0, (Math.abs(lateralM) - TERRAIN_LAT_INNER_M) / (TERRAIN_LAT_OUTER_M - TERRAIN_LAT_INNER_M)))
     const w = (1 - t * t * (3 - 2 * t)) * l * l * (3 - 2 * l)
     y += (p.y - STATION_KIT_GROUND_BELOW_RAIL_M + rel - y) * w
