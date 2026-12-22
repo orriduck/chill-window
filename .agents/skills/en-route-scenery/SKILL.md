@@ -62,6 +62,8 @@ npm run verify:route-stability
 
 ## 3. Domain-Specific Gotchas (File-Cited)
 
+**Grass tile transitions (2026-12-22).** In `BladeGrassField.bindAdmission`, share the position node per vendor graph inside each buffer. Per-tile wrappers broke program reuse even with growth idle. At 12 camera tile changes, median render time fell from 40.15 to 7.95 ms after sharing. [Wuhu window evidence](../../../docs/perf/wuhu-grass.md)
+
 **Trailing windows (2026-12-22).** At Hefei South S 12405850 the lounge eye trails the train reference by 284 m. In `WorldStreamer`, check the camera against the chunk midpoint in world coordinates before culling rear settlements, including on incremental loads and rebuilds. [Window frames](../../../docs/landscape/open-line/evidence/hefei-settlement.webp) · [regression](../../../src/__tests__/settlementVisibility.test.ts).
 
 **Late track loading (2026-12-21).** A station jump can replace the route curve with the anchor unchanged. In `UnifiedWorldSurface.ensureCacheAround` and `StationSurroundings.withCacheFocus`, compare both anchor and spline generation before reusing a projection. Check foundation corners against the rendered triangle at identical coordinates with the line preloaded and late. See `stationKitTerrain.test.ts`. Reusing a stale projection can make a whole hillside appear to float.
