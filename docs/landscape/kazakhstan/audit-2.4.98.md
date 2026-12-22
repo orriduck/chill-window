@@ -4,9 +4,9 @@ Place: open steppe 60 km before Kyzylorda (route s = 6,472,794 m), December snow
 Views (debug camera, `docs/DEBUG.md`): window seat (lounge, looking at the opposite track), near chase, ground
 level beside the track, beside the train looking along the opposite track, and a high wide view. Times: 13:00,
 16:20 (dusk) and 21:00 (night). Tool: `node scripts/probe-debug-views.mjs --s 6472794 --moving 4`.
-Evidence: [`docs/evidence/kazakh-far-field-2.4.98/`](../../evidence/kazakh-far-field-2.4.98/).
+Evidence: historical verification.
 
-Frame share per view (13:00, object-ID render, [`frame-shares.json`](../../evidence/kazakh-far-field-2.4.98/frame-shares.json)):
+Frame share per view (13:00, object-ID render, historical verification):
 
 | View | near-ground | track | far-terrain | trees | sky | cabin |
 | --- | --- | --- | --- | --- | --- | --- |

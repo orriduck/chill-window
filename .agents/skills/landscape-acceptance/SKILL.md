@@ -5,6 +5,8 @@ description: Accept or reject a set of Chill Window scenery (a station, a region
 
 # Landscape acceptance
 
+> Report results in chat. Do not record screenshots or videos or commit generated verification attachments. See the repository AGENTS.md verification reporting policy.
+
 Judge scenery with one scorecard, never by feel. The tool is `npm run score:landscape -- --station <id>`.
 Every number the verdict uses is in [`scripts/lib/landscapeScore.mjs`](../../../scripts/lib/landscapeScore.mjs).
 The shot pack, rings and pass tables (V1–V5, P1–P4) are in
@@ -103,7 +105,7 @@ diagnostics, to find the cause of a hitch; they do not set the score. `npm run c
   seat view and at the left-window shot of ten regions, and writes `docs/landscape/frame-share/route.json`. Both
   scorers read that file, add `classes`, `seatShare`, `routeShare` and `rank` = route share × points lost to every
   cause, and sort by rank. Judged dimensions with no measured cause get one cause per class the judges name.
-  `docs/landscape/frame-share/RANKED.md` ranks the causes of the newest train and station scorecards together. Start
+  The locally generated frame-share ranking combines the newest train and station scorecards. Start
   each round with the top rank. Rerun it when the cabin or the camera changes; scenery changes rarely move it.
 - **Blocks the merge:** completeness, stability or performance below 3, or any dimension lower than the baseline
   scorecard (`--baseline`). Fidelity, detail, richness and material below 3 do not block a merge that raises them;
@@ -142,7 +144,7 @@ blind judge pack in `.verify/open-line/judge/pack/` (scores `ground` and `trees`
 
 ## 5. Report
 
-Lead with the verdict and the top three causes. Attach the scorecard and the side-by-sides. Classify each finding as
+Lead with the verdict and the top three causes. Report the scorecard results in chat. Classify each finding as
 proven (seen in a real render) or inferred (code reading), as in `~/.claude/rules/review-evidence-standard.md`.
 
 ## Gotchas

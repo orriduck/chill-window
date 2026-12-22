@@ -69,7 +69,7 @@ All bands together stay under 1.5 MB. The textures load with their region throug
 
 `pilot-pack/manifest.json` records the source of the first five bands (Chen, image model plus alpha
 cut-out, 2026-12-15). Jiangnan plain, Shanghai and Zürich ship. The alpine ridge band does not: the 3D
-alpine terrain and forest hide it in every normal view ([evidence](evidence/zurich-2.4.9/report.md)). New
+alpine terrain and forest hide it in every normal view (evidence). New
 York waits.
 
 Rule: ship a band only where a normal render shows it. Never draw a band in front of 3D content to make it

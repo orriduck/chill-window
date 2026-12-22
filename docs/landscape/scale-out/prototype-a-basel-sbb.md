@@ -40,7 +40,7 @@ about 13 minutes for the lock behind other workers' jobs.
 **Rescore on the fixed scorer (2026-12-17, v2.4.48 build).** The first run's shot images were all one frame
 (fixed on main in v2.4.47). The rescore found one more fault: the scorer asked "is the kit loaded" before the camera
 reached Basel, so it scored "no station kit". It now asks the engine whether the station has a kit
-(`hasStationKitForTest`). Scorecard: [`evidence/2.4.48/basel-sbb/score`](../stations/evidence/2.4.48/basel-sbb/score/scorecard.md).
+(`hasStationKitForTest`). Scorecard: historical verification.
 Zürich: the v2.4.49 run of the arch branch on the same scorer. No judges took part in either.
 
 | Dimension | Basel SBB (compiled) | Zürich HB (hand-tuned) | Basel binding cause |
@@ -126,7 +126,7 @@ render gained little.
 
 ### Basel SBB scorer pass
 
-Scorecard: [`evidence/2.4.61/basel-sbb/score`](../stations/evidence/2.4.61/basel-sbb/score/scorecard.md). Same
+Scorecard: historical verification. Same
 scorer, settings and shots as the v2.4.48 run; no judges.
 
 | Measure | v2.4.48 | v2.4.61 | Zürich HB (v2.4.52) |
@@ -153,7 +153,7 @@ pack. Hands-on work: `streets`, `osm --rederive`, `visual`, `palette`, `kit` wit
 height tag, so it takes the train-station default of 12 m; it spans the line, so the corridor part is a train-shed roof
 with 9 m clearance.
 
-Scorecard: [`evidence/2.4.61/york/score`](../stations/evidence/2.4.61/york/score/scorecard.md).
+Scorecard: historical verification.
 
 | Dimension | York (compiled) | Basel SBB (v2.4.61) |
 | --- | --- | --- |
@@ -213,8 +213,8 @@ the Basel SBB pass follow in this PR.
 
 ### Scorer passes after the vault-height fix
 
-Scorecards: [`evidence/2.4.62/york/score`](../stations/evidence/2.4.62/york/score/scorecard.md),
-[`evidence/2.4.62/basel-sbb/score`](../stations/evidence/2.4.62/basel-sbb/score/scorecard.md). No judges.
+Scorecards: historical verification,
+historical verification. No judges.
 
 | Dimension | York v2.4.61 | York v2.4.62 | Basel v2.4.61 | Basel v2.4.62 | Zürich HB (v2.4.52) |
 | --- | --- | --- | --- | --- | --- |
@@ -239,7 +239,7 @@ versions (window cruise 203 draw calls, triangle caps, empty ground cover); wind
 
 | Kit | v2.4.61 | v2.4.62 |
 | --- | --- | --- |
-| York exterior | ![York before](round-3/york-exterior-before.webp) | ![York after](round-3/york-exterior-after.webp) |
-| Basel SBB exterior | ![Basel before](round-3/basel-sbb-exterior-before.webp) | ![Basel after](round-3/basel-sbb-exterior-after.webp) |
-| Zürich HB exterior | – | ![Zurich after](round-3/zurich-hb-exterior-after.webp) |
+| York exterior |  |  |
+| Basel SBB exterior |  |  |
+| Zürich HB exterior | – |  |
 
