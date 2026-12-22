@@ -58,10 +58,10 @@ export async function writeTerrainGrid(id, osmDir, outDir) {
   alignDistrict(osm)
   const [lat0, lon0] = osm.frame.origin
   // Ordinary kit refreshes must not silently replace the surveyed disk with Terrarium.
-  if (id === 'zurich-hb' || id === 'paris-gare-de-lyon') {
+  const source = { 'zurich-hb': 'swissalti3d', 'paris-gare-de-lyon': 'ign-mnt', 'new-york-penn': '3dep' }[id]
+  if (source) {
     const grid = JSON.parse(readFileSync(join(outDir, id + '.terrain.json'), 'utf8'))
     if (grid.origin?.[0] !== lat0 || grid.origin?.[1] !== lon0 || grid.travelBearingDeg !== osm.frame.travelBearingDeg) {
-      const source = id === 'zurich-hb' ? 'swissalti3d' : 'ign-mnt'
       throw new Error(`${id} DEM frame changed. Run uv run tools/station-refs/${source}/bake.py`)
     }
     return { id, n: grid.n, cellM: grid.cellM, source: grid.source }
