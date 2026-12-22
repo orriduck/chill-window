@@ -118,7 +118,7 @@ export const ASSET_HASHES: Readonly<Record<string, string>> = {
   "/stations/nis.json": "d1d4254b",
   "/stations/nis.terrain.json": "150ce901",
   "/stations/paris-gare-de-lyon.json": "0a5c3cf2",
-  "/stations/paris-gare-de-lyon.terrain.json": "86190d7d",
+  "/stations/paris-gare-de-lyon.terrain.json": "b668dacf",
   "/stations/plovdiv.json": "8a2bd795",
   "/stations/plovdiv.terrain.json": "2b6eebec",
   "/stations/salzburg-hbf.json": "bd42f7fa",
