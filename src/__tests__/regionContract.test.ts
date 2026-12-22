@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { GLOBAL_LEGS, GLOBAL_STATIONS, GLOBAL_LOOP_LENGTH_M } from '../world/GlobalRailNetwork'
 import { ASSET_MANIFEST } from '../core/Assets'
+import { GLOBAL_LEGS, GLOBAL_LOOP_LENGTH_M, GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
+import {
+  MIN_PALETTE_DELTA_E,
+  paletteDeltaE,
+  paletteDistinctnessViolations
+} from '../world/regions/RegionPaletteDistance'
 import { REGION_REGISTRY, REGION_SPECS } from '../world/regions/RegionRegistry'
-import { BASE_GROUND_PALETTE, PALETTE_CHANNELS, REGION_IDS, type RegionId, type RegionSpec } from '../world/regions/RegionSpec'
 import {
   REGION_BLEND_BAND_M,
   STATION_REGION_HOLD_M,
@@ -16,7 +20,13 @@ import {
   sampleRegionWeights,
   sampleRegionWeightsOnLeg
 } from '../world/regions/RegionSampler'
-import { MIN_PALETTE_DELTA_E, paletteDeltaE, paletteDistinctnessViolations } from '../world/regions/RegionPaletteDistance'
+import {
+  BASE_GROUND_PALETTE,
+  PALETTE_CHANNELS,
+  REGION_IDS,
+  type RegionId,
+  type RegionSpec
+} from '../world/regions/RegionSpec'
 
 const TREE_SPECIES = ['nordic-spruce', 'scots-pine', 'autumn-maple', 'silver-birch', 'tundra-pine', 'riparian-willow', 'weeping-willow', 'street-linden']
 
@@ -127,15 +137,21 @@ describe('region contract: data', () => {
 
 describe('region contract: blending', () => {
   it('weights stay in [0, 1] and sum to 1', () => {
+    let minWeight = Infinity
+    let maxWeight = -Infinity
+    let maxSumError = 0
     for (let s = 0; s < GLOBAL_LOOP_LENGTH_M; s += 7_919) {
       const w = allWeights(s, (s % 900) - 450)
       const vals = Object.values(w)
       for (const v of vals) {
-        expect(v).toBeGreaterThanOrEqual(0)
-        expect(v).toBeLessThanOrEqual(1)
+        minWeight = Math.min(minWeight, v)
+        maxWeight = Math.max(maxWeight, v)
       }
-      expect(vals.reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9)
+      maxSumError = Math.max(maxSumError, Math.abs(vals.reduce((a, b) => a + b, 0) - 1))
     }
+    expect(minWeight).toBeGreaterThanOrEqual(0)
+    expect(maxWeight).toBeLessThanOrEqual(1)
+    expect(maxSumError).toBeLessThan(0.5e-9)
   })
 
   it('holds 100 % of the station region within the hub radius', () => {

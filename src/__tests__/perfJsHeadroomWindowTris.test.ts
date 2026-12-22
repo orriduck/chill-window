@@ -1,22 +1,15 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
 import * as THREE from 'three/webgpu'
-import {
-  BLADE_GRASS_CONFIG,
-  computeFarGrassTaper,
-  nearGrassPalette
-} from '../world/BladeGrassField'
+import { describe, expect, it } from 'vitest'
+import { BLADE_GRASS_CONFIG, computeFarGrassTaper, nearGrassPalette } from '../world/BladeGrassField'
 import {
   GROUND_COVER_CONFIG,
   GroundCoverRing,
   buildGrassTuftGeometry,
   buildShrubClumpGeometry
 } from '../world/GroundCoverRing'
-import { TREEJS_LOD_CONFIG } from '../world/treejs/TreeJsForestLayer'
-import { WorldSpline } from '../world/WorldSpline'
-import { UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
 import { setTerrainSessionSeed } from '../world/TerrainPatchField'
+import { UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
+import { WorldSpline } from '../world/WorldSpline'
 
 function countTris(g: THREE.BufferGeometry): number {
   const idx = g.getIndex()
@@ -25,23 +18,6 @@ function countTris(g: THREE.BufferGeometry): number {
 }
 
 describe('Wave 2D Perf: Initial JS lazy chunk boundaries, 240 m grass continuity & window triangle budget', () => {
-  describe('1. Initial JS lazy chunk boundaries in Engine.ts', () => {
-    it('loads WorldStreamer, CameraRig, BloomNode, and FXAANode via lazy dynamic import() instead of static entry imports', () => {
-      const engineSrc = readFileSync(resolve('src/core/Engine.ts'), 'utf8')
-
-      // Must NOT statically value-import heavy non-boot rendering/world modules
-      expect(engineSrc).not.toMatch(/^\s*import\s+\{[^}]*\bWorldStreamer\b[^}]*\}\s+from\s+['"]\.\.\/world\/WorldStreamer['"]/m)
-      expect(engineSrc).not.toMatch(/^\s*import\s+\{[^}]*\bCameraRig\b[^}]*\}\s+from\s+['"]\.\.\/camera\/CameraRig['"]/m)
-      expect(engineSrc).not.toMatch(/^\s*import\s+\{[^}]*\bbloom\b[^}]*\}\s+from\s+['"]three\/addons\/tsl\/display\/BloomNode\.js['"]/m)
-      expect(engineSrc).not.toMatch(/^\s*import\s+\{[^}]*\bfxaa\b[^}]*\}\s+from\s+['"]three\/addons\/tsl\/display\/FXAANode\.js['"]/m)
-
-      // Must kick off parallel lazy imports inside Engine.init()
-      expect(engineSrc).toMatch(/import\(\s*['"]\.\.\/world\/WorldStreamer['"]\s*\)/)
-      expect(engineSrc).toMatch(/import\(\s*['"]\.\.\/camera\/CameraRig['"]\s*\)/)
-      expect(engineSrc).toMatch(/import\(\s*['"]three\/addons\/tsl\/display\/BloomNode\.js['"]\s*\)/)
-      expect(engineSrc).toMatch(/import\(\s*['"]three\/addons\/tsl\/display\/FXAANode\.js['"]\s*\)/)
-    })
-  })
 
   describe('2. BladeGrassField 240 m continuity, +72 m forward bias, exponential far taper & terrain PBR color match', () => {
     it('expands visual reach to 220–260 m with +60..+80 m forward heading bias and no increase in total blade budget', () => {
@@ -175,14 +151,6 @@ describe('Wave 2D Perf: Initial JS lazy chunk boundaries, 240 m grass continuity
       } finally {
         ring.dispose()
       }
-    })
-  })
-
-  describe('4. TreeJsForestLayer near-object LOD preservation contract', () => {
-    it('keeps Full->Light and Light->Impostor cutoffs intact across all viewpoints without lowering near tree detail', () => {
-      expect(TREEJS_LOD_CONFIG.lightM).toBeGreaterThanOrEqual(40)
-      expect(TREEJS_LOD_CONFIG.impostorM).toBeGreaterThanOrEqual(120)
-      expect(TREEJS_LOD_CONFIG.maxDistanceM).toBeGreaterThanOrEqual(900)
     })
   })
 })

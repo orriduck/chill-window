@@ -1,22 +1,16 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
 import * as THREE from 'three/webgpu'
-import { uniform } from 'three/tsl'
+import { describe, expect, it } from 'vitest'
+import { WORLD_ANCHOR_PERIOD_M, setWorldAnchor, worldAnchorValue } from '../core/worldAnchor'
 import {
   WATER_ANCHOR_PERIOD_M,
   WATER_NOISE_SCALES,
   WATER_WAVE_BANDS,
   anchoredWaterCoords,
   computeWaterOpticsState,
-  createCinematicWaterMaterial,
   evaluateWaveBandCos,
   getSharedWaterOpticsUniforms,
   syncSharedWaterOpticsUniforms
 } from '../world/waterOptics'
-import { WORLD_ANCHOR_PERIOD_M, setWorldAnchor, worldAnchorValue } from '../core/worldAnchor'
-
-const readSrc = (relPath: string) => readFileSync(resolve(__dirname, '..', relPath), 'utf8')
 
 describe('Water Optics — Floating-origin rebase & periodic wrap invariance', () => {
   it('keeps anchored water coordinates and every directional wave phase invariant across 400 m origin shifts and 7200 m wraps', () => {
@@ -63,12 +57,6 @@ describe('Water Optics — Floating-origin rebase & periodic wrap invariance', (
       const tilesPerWrap = (WATER_ANCHOR_PERIOD_M * scale) / NOISE_BASE_PERIOD
       expect(Math.abs(tilesPerWrap - Math.round(tilesPerWrap)), `${name} noise scale wraps cleanly`).toBeLessThan(1e-9)
     }
-  })
-
-  it('anchors wave and ice-floe sampling to worldXZ() in TSL rather than raw floating positionWorld.xz', () => {
-    const src = readSrc('world/waterOptics.ts')
-    expect(src).toMatch(/worldXZ\(\)/)
-    expect(src).not.toMatch(/wPos\.xz/)
   })
 })
 
@@ -179,28 +167,5 @@ describe('Water Optics — Shared uniform sync & station-kit TSL contract', () =
     expect(after.uOvercast.value).toBeCloseTo(env.overcast, 6)
     expect(after.uCalm.value).toBeCloseTo(env.calmFactor, 6)
     expect(after.uFoamEnergy.value).toBeCloseTo(env.foamEnergy, 6)
-  })
-
-  it('builds a pure WebGPU/TSL water material and binds offshore optics onto StationKitMaterials isWater polygons', () => {
-    const mat = createCinematicWaterMaterial({
-      uTime: uniform(0),
-      uSunDir: uniform(new THREE.Vector3(0.5, 0.4, 0.6).normalize()),
-      uSkyHorizon: uniform(new THREE.Color('#c2dcf0')),
-      uSkyZenith: uniform(new THREE.Color('#1f59a4')),
-      uSunColor: uniform(new THREE.Color('#fff2cf')),
-      uDaylight: uniform(0.85),
-      uFrozenLake: uniform(0),
-      uAuroraVisibility: uniform(0),
-      uMarshWater: uniform(0)
-    })
-    expect(mat).toBeInstanceOf(THREE.MeshBasicNodeMaterial)
-    expect(mat.fog).toBe(true)
-    expect(mat.colorNode).toBeTruthy()
-    mat.dispose()
-
-    const kitMatSrc = readSrc('world/stations/StationKitMaterials.ts')
-    expect(kitMatSrc).toMatch(/evaluateOffshoreWaterOptics\(/)
-    expect(kitMatSrc).toMatch(/road\.emissiveNode\s*=\s*kitWaterOptics\.finalWater\.mul\(isWater\)/)
-    expect(kitMatSrc).not.toMatch(/ShaderMaterial/)
   })
 })

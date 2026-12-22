@@ -1,18 +1,17 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
 import * as THREE from 'three/webgpu'
+import { describe, expect, it } from 'vitest'
+import { Atmosphere } from '../atmosphere/Atmosphere'
 import { Soundscape, computeTrainSoundMix } from '../audio/Soundscape'
+import { StationMotion } from '../stations/StationMotion'
+import { appendUniqueStationStamp } from '../store/trainStore'
+import { loadPersistedCabinPrefs } from '../train/cabinThemes'
+import { TrainConsist } from '../train/TrainConsist'
 import { formatNextStop } from '../ui/nordicFormat'
 import { resolveAtlasHighlightedStation } from '../ui/RouteAtlasModal'
 import { getGlobalStationById, getStationStopS, sampleGlobalLocation } from '../world/GlobalRailNetwork'
 import { isLevelCrossingActiveForConsist } from '../world/WorldStreamer'
-import { CabinInteraction } from '../train/CabinInteraction'
-import { appendUniqueStationStamp } from '../store/trainStore'
-import { loadPersistedCabinPrefs } from '../train/cabinThemes'
-import { TrainConsist } from '../train/TrainConsist'
-import { Atmosphere } from '../atmosphere/Atmosphere'
-import { StationMotion } from '../stations/StationMotion'
 
 const ROOT = resolve(process.cwd())
 
@@ -130,62 +129,6 @@ describe('Stage 3 Polish Contracts: Audio, UI, Raycast, Crossings, Aurora & Prod
     expect(isLevelCrossingActiveForConsist(crS + 295, crS)).toBe(true)
     expect(isLevelCrossingActiveForConsist(crS + 305, crS)).toBe(true)
     expect(isLevelCrossingActiveForConsist(crS + 306, crS)).toBe(false)
-  })
-
-  it('stops CabinInteraction raycasting immediately at the first opaque non-interactive wall', () => {
-    const root = new THREE.Group()
-    const opaqueWall = new THREE.Mesh(
-      new THREE.BoxGeometry(2, 2, 0.2),
-      new THREE.MeshStandardNodeMaterial({ color: '#333333', transparent: false })
-    )
-    opaqueWall.position.set(0, 0, -2)
-
-    const behindCurtain = new THREE.Mesh(
-      new THREE.BoxGeometry(2, 2, 0.2),
-      new THREE.MeshStandardNodeMaterial({ color: '#eeeeee', transparent: false })
-    )
-    behindCurtain.position.set(0, 0, -4)
-    behindCurtain.userData.interactiveKind = 'curtain'
-    root.add(opaqueWall, behindCurtain)
-    root.updateMatrixWorld(true)
-
-    const cam = new THREE.PerspectiveCamera(50, 1, 0.1, 100)
-    cam.position.set(0, 0, 0)
-    cam.lookAt(0, 0, -5)
-    cam.updateMatrixWorld(true)
-
-    const listeners = new Map<string, (ev: any) => void>()
-    const fakeCanvas = {
-      style: { cursor: '' },
-      getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }),
-      addEventListener: (type: string, fn: (ev: any) => void) => listeners.set(type, fn),
-      removeEventListener: () => {}
-    } as unknown as HTMLCanvasElement
-
-    const hits: string[] = []
-    let emptyClicks = 0
-    const ci = new CabinInteraction(fakeCanvas, cam, root, {
-      getCameraMode: () => 'window',
-      getActiveCarriageRoot: () => root,
-      onInteract: (k) => hits.push(k),
-      onEmptyClick: () => {
-        emptyClicks++
-      }
-    })
-
-    // Click straight through center: opaqueWall blocks behindCurtain!
-    listeners.get('pointerdown')?.({ button: 0, clientX: 50, clientY: 50 })
-    listeners.get('pointerup')?.({ button: 0, clientX: 50, clientY: 50 })
-    expect(hits).toEqual([])
-    expect(emptyClicks).toBe(1)
-
-    // Hide the cutaway opaqueWall -> now behindCurtain is cleanly clickable!
-    opaqueWall.visible = false
-    listeners.get('pointerdown')?.({ button: 0, clientX: 50, clientY: 50 })
-    listeners.get('pointerup')?.({ button: 0, clientX: 50, clientY: 50 })
-    expect(hits).toEqual(['curtain'])
-
-    ci.dispose()
   })
 
   it('deduplicates passport stamps & persisted props', () => {

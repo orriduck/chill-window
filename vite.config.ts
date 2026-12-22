@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import { resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { defineConfig, type Plugin } from 'vite'
@@ -133,6 +134,8 @@ export default defineConfig({
   },
   plugins: [assetHashManifestPlugin(), basisTranscoderPlugin(), react(), previewGzipPlugin()],
   test: {
+    // Geometry suites and Git subprocess fixtures contend heavily on shared developer hosts.
+    maxWorkers: Math.max(1, Math.min(4, availableParallelism() - 1)),
     setupFiles: ['src/__tests__/setup/realTrack.ts', 'src/__tests__/setup/yieldBetweenTests.ts'],
     exclude: ['**/node_modules/**', '**/dist/**', '.verify/**']
   },

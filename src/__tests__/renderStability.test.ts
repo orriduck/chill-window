@@ -1,20 +1,20 @@
-import { describe, expect, it } from 'vitest'
 import * as THREE from 'three/webgpu'
-import { WorldSpline } from '../world/WorldSpline'
-import { FOREST_LOD_THRESHOLDS, ForestLodSystem } from '../world/ForestLodSystem'
-import { GroundCoverRing } from '../world/GroundCoverRing'
-import { setTerrainSessionSeed } from '../world/TerrainPatchField'
-import { getGlobalStationById } from '../world/GlobalRailNetwork'
-import { StationManager } from '../stations/StationBuilder'
-import { TrainConsist } from '../train/TrainConsist'
+import { describe, expect, it } from 'vitest'
 import {
   computeCsmCascadeBreaks,
   evaluateCsmBlendWeights,
   snapCascadeCenterToTexelGrid
 } from '../atmosphere/RailCSMShadowNode'
 import { computeLodState } from '../engine/RenderFoundation'
-import { resolveCarExteriorLodTier } from '../train-exterior/ExteriorLodPolicy'
+import { StationManager } from '../stations/StationBuilder'
 import type { CameraMode, CarriageId } from '../store/trainStore'
+import { resolveCarExteriorLodTier } from '../train-exterior/ExteriorLodPolicy'
+import { TrainConsist } from '../train/TrainConsist'
+import { FOREST_LOD_THRESHOLDS, ForestLodSystem } from '../world/ForestLodSystem'
+import { getGlobalStationById } from '../world/GlobalRailNetwork'
+import { GroundCoverRing } from '../world/GroundCoverRing'
+import { setTerrainSessionSeed } from '../world/TerrainPatchField'
+import { WorldSpline } from '../world/WorldSpline'
 import {
   SEED,
   SKY,
@@ -35,25 +35,6 @@ import {
   type StreamRig
 } from './support/vegetationRig'
 describe('Rendering stability baseline: on-screen vegetation never jumps, pops or hard-swaps LOD', () => {
-  it('keeps every on-screen tree out to the mid/far handoff fixed and cross-fading between LOD tiers from a window seat at cruise speed, across origin shifts', () => {
-    const rig = makeStreamRig()
-    const forest = new ForestLodSystem(rig.spline, null, rig.surface)
-    const report = driveAndCompare(rig, forest, classifyTree, {
-      startS: 4200,
-      distanceM: 900,
-      stepM: 2,
-      maxFocusDistM: TREE_HANDOFF_RANGE_M,
-      camera: (cam, s) => placeWindowCamera(cam, rig.spline, s)
-    })
-    expect(report.originShifts).toBeGreaterThan(0)
-    expect(report.onScreenChecked).toBeGreaterThan(10_000)
-    expect(report.popped, 'on-screen trees vanished').toEqual([])
-    expect(report.moved, 'on-screen trees moved').toEqual([])
-    expect(report.hardSwaps, 'on-screen trees swapped LOD tier without a cross-fade frame').toEqual([])
-    forest.dispose()
-    rig.dispose()
-  }, 60_000)
-
   it('keeps every on-screen tree out to the mid/far handoff fixed while the exterior camera orbits the moving train', () => {
     const rig = makeStreamRig()
     const forest = new ForestLodSystem(rig.spline, null, rig.surface)

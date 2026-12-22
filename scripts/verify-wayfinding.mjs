@@ -230,11 +230,14 @@ try {
   check('return to the cabin still works', (await diagnostic()).cameraMode === 'window')
   // Close View if the selected mode did not close it, then use only the ordinary Options actions.
   await activate(page.locator('[data-solari-block="options"]'))
-  await page.locator('[data-testid="standby-entry"]').waitFor()
   await checkMobileJoint('Options', '.wayfind-options-stack')
   if (await page.locator('[aria-label="Depart Station"]').isVisible()) await activate(page.locator('[aria-label="Depart Station"]'))
   await page.waitForTimeout(2000)
-  await activate(page.locator('[data-testid="standby-entry"]'))
+  await activate(page.locator('[aria-label="Close Menu"]'))
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
   await page.locator('[data-testid="standby-overlay"]').waitFor()
   check('standby focus starts on Resume', await page.locator('[data-testid="standby-resume"]').evaluate((el) => el === document.activeElement))
   await page.keyboard.press('Tab')
@@ -258,6 +261,10 @@ try {
   await activate(page.locator('[data-testid="standby-audio-toggle"]'))
   if (mobile) await activate(page.locator('[data-testid="standby-resume"]'))
   else await page.keyboard.press('Escape')
+  await page.evaluate(() => {
+    delete document.hidden
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
   await page.locator('[data-testid="standby-overlay"]').waitFor({ state: 'detached' })
   await waitFrames(page, 12)
   check('resume restarts 3D frames', await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.getPerfProfile().frameCount > 0))

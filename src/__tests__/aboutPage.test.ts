@@ -21,9 +21,9 @@ vi.mock('zustand', async () => {
 import { collectAboutData, renderAboutHtml } from '../../scripts/generate-about-page.mjs'
 // @ts-expect-error -- ESM Node CI script without TypeScript declaration file
 import { parseHeadersFile } from '../../scripts/ci/check-release.mjs'
-import { MenuSheet } from '../ui/NordicDrawers'
-import { App } from '../ui/App'
 import { INITIAL_TRAIN_STATE, useTrainStore } from '../store/trainStore'
+import { App } from '../ui/App'
+import { MenuSheet } from '../ui/NordicDrawers'
 
 const ROOT = resolve(__dirname, '../..')
 
@@ -122,8 +122,8 @@ describe('standalone /about licenses & attributions page', () => {
     const appHtml = renderToStaticMarkup(React.createElement(App))
     const menuHtml = renderToStaticMarkup(React.createElement(MenuSheet, { onClose: () => {} }))
 
-    expect(appHtml).toMatch(/<a[^>]*href="\/about"[^>]*data-testid="start-version"[^>]*>v/)
-    expect(menuHtml).toMatch(/<a[^>]*href="\/about"[^>]*data-testid="app-version"[^>]*>v/)
+    expect(appHtml).toMatch(/<a\b[^>]*href="\/about"[^>]*>v/)
+    expect(menuHtml).toMatch(/<a\b[^>]*href="\/about"[^>]*>v/)
     expect(menuHtml).toMatch(/<a[^>]*href="\/about"[^>]*>About &amp; Licenses<\/a>/)
   })
 })

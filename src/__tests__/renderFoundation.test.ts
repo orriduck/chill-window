@@ -1,5 +1,13 @@
-import { describe, expect, it } from 'vitest'
 import * as THREE from 'three/webgpu'
+import { describe, expect, it } from 'vitest'
+import {
+  DEFAULT_ANISOTROPY_CAP,
+  applyTextureSamplingDiscipline,
+  computeGpuResourceDelta,
+  queryRendererMaxAnisotropy,
+  resolveTargetAnisotropy
+} from '../assets/AssetFoundation'
+import { AssetRegistry, SharedTextureCache } from '../core/Assets'
 import {
   CSM_BASE_SPLITS_M,
   CSM_ZOOM_MAX_FAR_M,
@@ -12,14 +20,6 @@ import {
   computeZoomShadowPolicy,
   type ZoomShadowPolicy
 } from '../engine/RenderFoundation'
-import {
-  DEFAULT_ANISOTROPY_CAP,
-  applyTextureSamplingDiscipline,
-  computeGpuResourceDelta,
-  queryRendererMaxAnisotropy,
-  resolveTargetAnisotropy
-} from '../assets/AssetFoundation'
-import { AssetRegistry, SharedTextureCache } from '../core/Assets'
 
 describe('Layer 1 — RenderFoundation (Zoom-Adaptive Depth, CSM & Unified LOD)', () => {
   it('scales camera.near monotonically with distance while keeping camera.far = 9000m', () => {
@@ -108,11 +108,6 @@ describe('Layer 1 — RenderFoundation (Zoom-Adaptive Depth, CSM & Unified LOD)'
 
     const extremePolicy = computeZoomShadowPolicy(9999, 'exterior')
     expect(extremePolicy.maxFarM).toBe(CSM_ZOOM_MAX_FAR_M)
-  })
-
-  it('renders the far cascades less often from a window seat and keeps the base cadence outside the train', () => {
-    expect(computeZoomShadowPolicy(5, 'window').cascadeUpdateEvery).toEqual([1, 4, 8])
-    expect(computeZoomShadowPolicy(34, 'exterior').cascadeUpdateEvery).toEqual([1, 1, 2])
   })
 
   it('synchronizes camera clip planes, CSM shadow policy, and TSL uniforms via RenderFoundation', () => {

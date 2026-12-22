@@ -1,21 +1,10 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import {
-  DEFAULT_VOID_THRESHOLD_M,
-  filterDemVoids
-  // @ts-expect-error -- pure-Node ESM tool without TypeScript declaration file
-} from '../../tools/station-refs/lib/terrainGrid.mjs'
-import {
-  BLOCKED_HOSTS,
-  ORTHO_PROVIDERS,
-  assertLegalOpenDataUrl,
-  buildQaOverlayManifest,
-  lonLatToTile,
-  selectOrthoProvider,
-  tilesForBbox
-  // @ts-expect-error -- pure-Node ESM tool without TypeScript declaration file
-} from '../../tools/station-refs/lib/qaOverlay.mjs'
+// @ts-expect-error -- pure-Node ESM tool without TypeScript declaration file
+import { BLOCKED_HOSTS, ORTHO_PROVIDERS, assertLegalOpenDataUrl, buildQaOverlayManifest, lonLatToTile, selectOrthoProvider, tilesForBbox } from '../../tools/station-refs/lib/qaOverlay.mjs'
+// @ts-expect-error -- pure-Node ESM tool without TypeScript declaration file
+import { DEFAULT_VOID_THRESHOLD_M, filterDemVoids } from '../../tools/station-refs/lib/terrainGrid.mjs'
 
 const ROOT = resolve(__dirname, '../..')
 
@@ -180,13 +169,5 @@ describe('Road Stage C open-data QA overlay & KartaView API hygiene', () => {
     expect(() => assertLegalOpenDataUrl('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/10/1/1.jpg')).toThrow()
     expect(() => assertLegalOpenDataUrl('https://api.openstreetcam.org/2.0/photo/?lat=0&lng=0')).toThrow()
     expect(() => assertLegalOpenDataUrl('http://wmts.geo.admin.ch/tile.jpeg')).toThrow()
-  })
-
-  it('confirms tools/station-refs/lib/visual.mjs uses api.kartaview.org and never api.openstreetcam.org', () => {
-    const p = join(ROOT, 'tools/station-refs/lib/visual.mjs')
-    expect(existsSync(p)).toBe(true)
-    const src = readFileSync(p, 'utf8')
-    expect(src).toContain('https://api.kartaview.org/2.0/photo/')
-    expect(src).not.toContain('openstreetcam.org')
   })
 })

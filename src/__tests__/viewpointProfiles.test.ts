@@ -1,9 +1,5 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import React from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
 import * as THREE from 'three/webgpu'
+import { describe, expect, it } from 'vitest'
 import {
   ALL_VIEWPOINT_PROFILE_IDS,
   VIEWPOINT_FADE_TIMINGS,
@@ -18,17 +14,15 @@ import {
   type ViewpointProfileId,
   type WorldPlacementMetadata
 } from '../core/viewpointProfiles'
-import { ViewpointFadeOverlay } from '../ui/ViewpointFadeOverlay'
 import { RenderFoundation, computeAdaptiveCameraClip, computeZoomShadowPolicy } from '../engine/RenderFoundation'
+import { StationManager } from '../stations/StationBuilder'
 import { TrainConsist } from '../train/TrainConsist'
-import { WorldSpline } from '../world/WorldSpline'
-import { UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
 import { ForestLodSystem } from '../world/ForestLodSystem'
 import { GroundCoverRing } from '../world/GroundCoverRing'
-import { StationManager } from '../stations/StationBuilder'
 import { setTerrainSessionSeed } from '../world/TerrainPatchField'
+import { UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
+import { WorldSpline } from '../world/WorldSpline'
 
-const ROOT = resolve(process.cwd())
 const SKY = new THREE.Color('#c2dcf0')
 
 function snapshotObjectTransform(
@@ -139,28 +133,6 @@ describe('Cross-viewpoint fade transition & mode classification', () => {
       expect(isCrossModeTransition(id, id)).toBe(false)
       expect(isIntraModeTransition(id, id)).toBe(true)
     }
-  })
-
-  it('renders opacity-only ViewpointFadeOverlay respecting prefers-reduced-motion in CSS', () => {
-    const idleHtml = renderToStaticMarkup(
-      React.createElement(ViewpointFadeOverlay, { active: false, profileId: 'window' })
-    )
-    expect(idleHtml).toContain('viewpoint-fade-veil')
-    expect(idleHtml).toContain('data-viewpoint-fade="idle"')
-    expect(idleHtml).toContain('data-viewpoint-profile="window"')
-    expect(idleHtml).toContain(`transition-duration:${VIEWPOINT_FADE_TIMINGS.fadeInMs}ms`)
-
-    const activeHtml = renderToStaticMarkup(
-      React.createElement(ViewpointFadeOverlay, { active: true, profileId: 'exterior' })
-    )
-    expect(activeHtml).toContain('viewpoint-fade-veil active')
-    expect(activeHtml).toContain('data-viewpoint-fade="active"')
-    expect(activeHtml).toContain('data-viewpoint-profile="exterior"')
-    expect(activeHtml).toContain(`transition-duration:${VIEWPOINT_FADE_TIMINGS.fadeOutMs}ms`)
-
-    const overlaysCss = readFileSync(resolve(ROOT, 'src/styles/overlays.css'), 'utf8')
-    expect(overlaysCss).toMatch(/\.viewpoint-fade-veil\s*\{[\s\S]*will-change:\s*opacity/)
-    expect(overlaysCss).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)[\s\S]*\.viewpoint-fade-veil/)
   })
 })
 

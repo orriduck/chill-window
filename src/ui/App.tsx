@@ -7,7 +7,6 @@ import { StationBoarding } from './StationBoarding'
 import { StationScene } from './StationScene'
 import { SolariBar } from './SolariBar'
 import { StandbyOverlay } from './StandbyOverlay'
-import { StandbyEntry } from './StandbyEntry'
 import { APP_VERSION_TAG } from '../core/assetVersion'
 import { scheduleIdleWork } from '../core/mobileCompat'
 import { resolveShortcutAction } from './keyboardShortcuts'
@@ -285,10 +284,6 @@ export const App: React.FC = () => {
         <div className="wayfind-options-stack">
           <LazyMenuSheet
             onClose={() => setActiveDrawer('none')}
-            standby={<StandbyEntry onEnter={actions.enterStandby ? () => {
-              setActiveDrawer('none')
-              actions.enterStandby?.()
-            } : undefined} />}
           />
         </div>
       </Suspense>

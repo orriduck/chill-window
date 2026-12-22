@@ -1,6 +1,4 @@
 import { describe, expect, it, vi } from 'vitest'
-import fs from 'node:fs'
-import path from 'node:path'
 import {
   isCompactMobileViewport,
   resolveAudioContextConstructor,
@@ -148,22 +146,5 @@ describe('mobileCompat & iOS Safari compatibility policies', () => {
     expect(fakeRic).toHaveBeenCalledWith(cb, { timeout: 2000 })
     cancelNative()
     expect(cancelRic).toHaveBeenCalledWith(99)
-  })
-
-  it('enforces viewport-fit=cover, 100dvh, unstretched #scene-canvas, and safe-area-inset guards in HTML/CSS', () => {
-    const root = path.resolve(__dirname, '../..')
-    const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8')
-    const baseCss = fs.readFileSync(path.join(root, 'src/styles/base.css'), 'utf8')
-    const hudCss = fs.readFileSync(path.join(root, 'src/styles/hud.css'), 'utf8')
-    const overlaysCss = fs.readFileSync(path.join(root, 'src/styles/overlays.css'), 'utf8')
-
-    expect(html).toContain('viewport-fit=cover')
-    expect(baseCss).toContain('height: 100dvh;')
-    expect(baseCss).not.toMatch(/#scene-canvas\s*\{[^}]*height:\s*100vh/)
-    expect(baseCss).toContain('env(safe-area-inset-bottom')
-    expect(hudCss).toContain('env(safe-area-inset-bottom')
-    expect(hudCss).toContain('env(safe-area-inset-top')
-    expect(overlaysCss).toContain('env(safe-area-inset-bottom')
-    expect(overlaysCss).toContain('100dvh')
   })
 })

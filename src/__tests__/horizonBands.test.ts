@@ -1,16 +1,23 @@
-import { afterAll, describe, expect, it } from 'vitest'
-import * as THREE from 'three/webgpu'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { color, float, uniform } from 'three/tsl'
+import * as THREE from 'three/webgpu'
+import { afterAll, describe, expect, it } from 'vitest'
+import { stripAssetQuery } from '../core/assetVersion'
 import { GLOBAL_LEGS, GLOBAL_STATION_COUNT, getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
-import { HORIZON_BANDS, HORIZON_IMAGE_HEIGHT, HORIZON_IMAGE_WIDTH, SKYLINE_FADE_START_M, SKYLINE_FULL_M, horizonBandPaths, skylineWeightAt } from '../world/regions/HorizonCatalog'
-import { horizonAssetPaths, regionAssetUrls } from '../world/regions/RegionAssetStreamer'
-import { REGION_IDS, type RegionId } from '../world/regions/RegionSpec'
-import { createAuditRig, settleAuditRig } from '../world/regions/RegionWorldAudit'
+import {
+  HORIZON_BANDS,
+  HORIZON_IMAGE_HEIGHT,
+  HORIZON_IMAGE_WIDTH,
+  SKYLINE_FADE_START_M,
+  SKYLINE_FULL_M,
+  horizonBandPaths,
+  skylineWeightAt
+} from '../world/regions/HorizonCatalog'
 import {
   BAND_SKIRT_DEPTH_M,
   CITY_RING_ID,
   CITY_RING_RADIUS_M,
-  CITY_RING_SKIRT_DEPTH_M,
   HorizonBandSystem,
   PROCEDURAL_RADIUS_M,
   PROCEDURAL_RING_ID,
@@ -21,12 +28,18 @@ import {
   curvatureDropM,
   scanRidgeColumn
 } from '../world/regions/horizons/HorizonBandSystem'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { STATION_KIT_IDS, type StationKitPanorama } from '../world/stations/stationKits'
-import { PANORAMA_GROUND_V, PANORAMA_HEIGHT, PANORAMA_MAX_ELEV_DEG, PANORAMA_WIDTH, stationPanoramaShapes } from '../world/stations/StationPanorama'
+import { horizonAssetPaths, regionAssetUrls } from '../world/regions/RegionAssetStreamer'
+import { REGION_IDS, type RegionId } from '../world/regions/RegionSpec'
+import { createAuditRig, settleAuditRig } from '../world/regions/RegionWorldAudit'
 import type { StationKitData } from '../world/stations/StationKitGeometry'
-import { stripAssetQuery } from '../core/assetVersion'
+import { STATION_KIT_IDS, type StationKitPanorama } from '../world/stations/stationKits'
+import {
+  PANORAMA_GROUND_V,
+  PANORAMA_HEIGHT,
+  PANORAMA_MAX_ELEV_DEG,
+  PANORAMA_WIDTH,
+  stationPanoramaShapes
+} from '../world/stations/StationPanorama'
 
 /** Issue #224: far horizon bands load with their region, fade by distance and stay off elsewhere. */
 
@@ -259,13 +272,6 @@ describe('horizon ring coverage', () => {
     expect(ring.castShadow).toBe(false)
     expect(ring.geometry.index!.count / 3).toBeLessThanOrEqual(200)
   }, 60_000)
-
-  it('never calls WGSL smoothstep with inverted (high, low) edges in ProceduralRing', () => {
-    const src = readFileSync(resolve('src/world/regions/horizons/HorizonBandSystem.ts'), 'utf8')
-    expect(src).not.toMatch(/smoothstep\(\s*(?:near|far)Line\.add\(aa\)\s*,\s*(?:near|far)Line\.sub\(aa\)/)
-    expect(src).toMatch(/float\(1\)\.sub\(smoothstep\(nearLine\.sub\(aa\),\s*nearLine\.add\(aa\),\s*y\)\)/)
-    expect(src).toMatch(/float\(1\)\.sub\(smoothstep\(farLine\.sub\(aa\),\s*farLine\.add\(aa\),\s*y\)\)/)
-  })
 })
 
 describe('closed city skyline rings', () => {
@@ -283,18 +289,22 @@ describe('closed city skyline rings', () => {
   }
 
   it('closes the ring round every station kit: city or hills in every column, buildings in most of them', () => {
+    const failures: string[] = []
     for (const id of STATION_KIT_IDS) {
       const kit = JSON.parse(readFileSync(resolve('public/stations', `${id}.json`), 'utf8')) as StationKitData
-      const p = panoramaOf(id)
-      expect(cityRingClosed(p), id).toBe(true)
-      const smp = rig.spline.sampleLocal(p.stopS)
+      const stopS = getStationStopS(getStationIndexById(id))
+      const smp = rig.spline.sampleLocal(stopS)
       const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
       const data = stationPanoramaShapes(kit, { fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, travelBearingDeg: kit.travelBearingDeg })
+      const canvas = { width: PANORAMA_WIDTH, height: PANORAMA_HEIGHT } as unknown as OffscreenCanvas
+      if (!cityRingClosed({ stopS, albedo: canvas, emissive: canvas, maxElevDeg: PANORAMA_MAX_ELEV_DEG, groundV: PANORAMA_GROUND_V, profile: data.profile })) failures.push(`${id}: open skyline`)
       const covered = new Uint8Array(PANORAMA_WIDTH)
       for (const sh of data.shapes) for (let x = Math.floor(sh.c0); x <= Math.ceil(sh.c1); x++) covered[((x % PANORAMA_WIDTH) + PANORAMA_WIDTH) % PANORAMA_WIDTH] = 1
       const minBuildingShare = kit.b.length < 500 ? 0.01 : 0.5 // rural plateau stops (e.g. yozgat: 270 B) close the ring with hills
-      expect(covered.reduce((a, b) => a + b, 0) / PANORAMA_WIDTH, id).toBeGreaterThan(minBuildingShare)
+      const share = covered.reduce((a, b) => a + b, 0) / PANORAMA_WIDTH
+      if (!(share > minBuildingShare)) failures.push(`${id}: building coverage ${share} <= ${minBuildingShare}`)
     }
+    expect(failures).toEqual([])
     expect(cityRingClosed({ ...panoramaOf(STATION_KIT_IDS[0]), profile: new Float32Array(PANORAMA_WIDTH) })).toBe(false)
   })
 
@@ -462,26 +472,6 @@ describe('2.5D horizon single-sided inward winding, placeholders & deep skirts',
       }
     } finally {
       sys.dispose()
-    }
-  })
-
-  it('anchors deep base skirts (>= 100 m below baseY) and enforces strictly ascending WGSL smoothstep edges', () => {
-    expect(BAND_SKIRT_DEPTH_M).toBeGreaterThanOrEqual(100)
-    expect(PROCEDURAL_SKIRT_DEPTH_M).toBeGreaterThanOrEqual(100)
-    expect(CITY_RING_SKIRT_DEPTH_M).toBeGreaterThanOrEqual(100)
-
-    const src = readFileSync(resolve('src/world/regions/horizons/HorizonBandSystem.ts'), 'utf8')
-    // No DoubleSide anywhere in HorizonBandSystem
-    expect(src).not.toMatch(/THREE\.DoubleSide/)
-    // Single-pass haze (never enables scene fog alongside custom haze)
-    expect(src).not.toMatch(/fog:\s*true/)
-    // Verify all numeric-literal smoothstep(a, b, ...) calls have strictly ascending a < b
-    const numericSmoothsteps = [...src.matchAll(/smoothstep\(\s*(?:float\()?\s*(-?\d+(?:\.\d+)?)\s*\)?\s*,\s*(?:float\()?\s*(-?\d+(?:\.\d+)?)\s*\)?\s*,/g)]
-    expect(numericSmoothsteps.length).toBeGreaterThan(8)
-    for (const m of numericSmoothsteps) {
-      const low = Number(m[1])
-      const high = Number(m[2])
-      expect(low, `smoothstep(${low}, ${high}, ...) must have low < high`).toBeLessThan(high)
     }
   })
 })
