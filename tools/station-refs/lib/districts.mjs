@@ -59,13 +59,32 @@ export function buildDistrict(card, mass, buildKit) {
   const id = card.id
   if (!mass) throw new Error('Missing district massing for ' + id)
   alignDistrict(card, mass)
-  // The existing route, platforms and headhouse stay authoritative. No metro,
+  // Keep the playable route and its platform anchors. No metro,
   // roof, underground station or untraced parallel rail is extruded as a building.
   const hall = ['beijing-south', 'shanghai-hongqiao'].includes(id)
     ? card.buildings.find((p) => p.b === 'train_station').local[0]
     : null
   card.station = {}
-  card.rails = []
+  // Hongqiao's western platform tracks and their approach ways only.
+  // Preserve uncut ways for the kit track graph, never replace the running spline.
+  let departure
+  if (id === 'shanghai-hongqiao') {
+    const west = new Set([
+      352028981, 352028984, 352028985, 352028988, 352028990, 352028994, 352028997, 352028998,
+      352028999, 352029005, 352029014, 352029015, 352029017, 352029018, 352029019, 352029025,
+      352029026, 364715553, 387828111, 1093497428, 1093497456
+    ])
+    card.rails = card.rails.filter(r => west.has(Number(r.id.split('/')[1])))
+    // Assemble one raised crossing. Remove only these same three bridge rows
+    // from the generic road bake so no second carriageway crosses the platforms.
+    const parts = [[-112.7, 144.4], [-154, -216.5], [-649.2, -214.3]].map(([a, l]) =>
+      card.roads.find(r => r.cls === 'trunk' && r.bridge === 'viaduct' && r.local[0][0] === a && r.local[0][1] === l)
+    )
+    if (parts.some(p => !p)) throw new Error('Check the Hongqiao departure crossing against the station card')
+    const [westRamp, span, eastRamp] = parts.map(p => p.local.toReversed())
+    departure = [...westRamp, ...span.slice(1), ...eastRamp.slice(1)]
+    card.roads = card.roads.filter(r => !parts.includes(r))
+  } else card.rails = []
   card.buildings = card.buildings.filter(
     (p) => !['train_station', 'roof', 'no', 'construction'].includes(p.b) && p.local?.[0]?.length >= 4
   )
@@ -85,6 +104,7 @@ export function buildDistrict(card, mass, buildKit) {
       )
   )
   if (hall) kit.districtHall = hall
+  if (departure) kit.districtDeparture = departure
   // These two plinths carry separate upper volumes in districtDetails.mjs.
   // The recorded total height remains the top of the assembled silhouette.
   for (const [way, index] of Object.entries(kit.districtWays)) {
