@@ -18,6 +18,7 @@ import { reorder, weld } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { compileRoadGraph, serializeRoadGraph } from '../station-refs/lib/roadGraph.mjs'
 import { addShenlanApproach } from './shenlanRoad.mjs'
+import { addBeijingFronts, splitBeijingRoads } from './beijingSouth.mjs'
 import { addFootway } from './footway.mjs'
 import { addDistrictDetails } from './districtDetails.mjs'
 import { bakeRoadSplat } from './bakeRoadSplat.mjs'
@@ -293,8 +294,13 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   )
   const compiledRoadGraph = roadGraph === undefined ? loadStationRoadGraph(id) : roadGraph
   const roadSplat = bakeRoadSplat({ kit, placer, ex })
+  const approach = id === 'beijing-south' && !compiledRoadGraph ? splitBeijingRoads(kit) : null
+  if (approach) {
+    drain(geomMod.buildRoads(kit, placer, ex, streets, reachM, { roadGraph: approach.roadGraph, omitCorridorRoads: true }))
+    addBeijingFronts(approach.input, placements, placer, geomMod, ringA, streets)
+  }
   drain(
-    geomMod.buildRoads(kit, placer, ex, streets, reachM, {
+    geomMod.buildRoads(approach?.remainder ?? kit, placer, ex, streets, reachM, {
       roadGraph: compiledRoadGraph,
       omitCorridorRoads: Boolean(roadSplat)
     })
