@@ -103,6 +103,7 @@ npm run score:landscape -- --station <id> --runs 3 --approach
 
 ## 5. Iteration Log & Open Gaps
 
+- [2026-12-22, Hongqiao](../../../docs/landscape/stations/evidence/six-city/followup/README.md) — Keep the 21 whole mapped rail ways. When raising the departure crossing, remove its three source rows from the flat road bake and check the downward faces over the yard.
 Append one dated line per PR that changes this domain (link PR/commit + evidence).
 
 - [Six-city window evidence, 2026-12-21](../../../docs/landscape/stations/evidence/six-city/README.md) — A box with an upward cap leaves daylight under a suspended eave. Share the edge vertices between adjacent roof sections and include downward-facing soffits for passengers looking up from the platform.

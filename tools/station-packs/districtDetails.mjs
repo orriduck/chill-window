@@ -1,5 +1,7 @@
 // Offline only. Add relief to the *accepted* footprint in the same quantized
 // Ring A primitive. No second scene object, LOD boundary, texture or draw call.
+import { addPlatformBays } from './districtPlatforms.mjs'
+
 const rgb = (h) => [h >> 16, (h >> 8) & 255, h & 255].map((n) => n / 255)
 const limestone = 0xd9cbb2,
   slate = 0x465462,
@@ -25,6 +27,7 @@ export function addDistrictDetails(kit, placements, placer, geom, acc) {
   // All the detailed districts lie on the inner station terrace. Sample the same
   // local ground as the parent, never derive a base from the camera or line grade.
   const ground = (p) => placer.ground(...p).mid
+  addPlatformBays(kit, world, geom, acc, rgb, ground)
   const placed = new Map(placements.filter((p) => p.ring === 'A').map((p) => [p.index, p.local]))
   const ways = new Map(Object.entries(kit.districtWays ?? {}).map(([key, index]) => [index, key]))
   // Zürich predates the district manifest. Match the Gleisarena and Gleistribüne
