@@ -276,14 +276,38 @@ describe('Jiangnan WaterTownKit NEAR_LOD_M tightening', () => {
     expect(nearCountLeft).toBeGreaterThan(20)
     expect(farCountLeft).toBeGreaterThan(nearCountLeft)
 
-    // On hub-approach (distant towns > 180 m), near meshes drop cleanly to 0 & visible = false
-    settleAuditRig(rig, hubApproachS)
-    sys.update(hubApproachS, true)
+    // Move within this same water town, keeping the floating origin fixed. All
+    // foreground houses must survive the 180 m handoff at their original poses.
+    const poses = (mesh: THREE.InstancedMesh) => {
+      const matrix = new THREE.Matrix4()
+      return Array.from({ length: mesh.count }, (_, i) => {
+        mesh.getMatrixAt(i, matrix)
+        return matrix.elements.join(',')
+      })
+    }
+    const foreground = nearMeshes.map(poses)
+    // Three 140 m streaming steps reach a gap between canals on this leg.
+    for (const offset of [140, 280, 420]) sys.update(windowLeftS - offset)
+    expect(sys.getStats().nearestHouseM).toBeGreaterThan(WATER_TOWN_NEAR_LOD_M)
+    for (const [variant, mesh] of farMeshes.entries()) {
+      expect(mesh.visible).toBe(mesh.count > 0)
+      const far = new Set(poses(mesh))
+      expect(foreground[variant].filter(pose => !far.has(pose))).toEqual([])
+    }
     for (const m of nearMeshes) {
       expect(m.count).toBe(0)
       expect(m.visible).toBe(false)
     }
     expect(farMeshes.reduce((sum, m) => sum + m.count, 0)).toBeGreaterThan(100)
+
+    // Hongqiao now stands above the water-town height range. No procedural
+    // houses from the previous town should remain over the mapped district.
+    settleAuditRig(rig, hubApproachS)
+    sys.update(hubApproachS, true)
+    for (const m of [...nearMeshes, ...farMeshes]) {
+      expect(m.count).toBe(0)
+      expect(m.visible).toBe(false)
+    }
 
     sys.dispose()
     rig.dispose()

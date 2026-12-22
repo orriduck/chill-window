@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs'
+import { uniform } from 'three/tsl'
 import { describe, expect, it } from 'vitest'
+import { StationSurroundingsSystem } from '../world/stations/StationSurroundings'
+import { decodeStationKitTerrain, nearestStationKit, setStationKitTerrain, stationKitTerrain } from '../world/stations/stationKits'
 import { GLOBAL_LEGS } from '../world/GlobalRailNetwork'
 import { auditedRegions, buildRegionTransects } from '../world/regions/RegionTransects'
 import {
@@ -28,6 +32,30 @@ function structureSamples(startS: number, endS: number): number[] {
   return [startS + 20, (startS + endS) * 0.5, endS - 20]
 }
 
+// The bare forest excludes kit cities. At a mapped hub, register the real
+// park polygons and elevation grid before checking the original centre sample.
+async function auditHubTrees(rig: AuditRig, s: number, id: string) {
+  const previous = stationKitTerrain(id)
+  const sys = new StationSurroundingsSystem(
+    rig.spline, rig.surface, { uDaylight: uniform(1), uWetness: uniform(0), uSnowCover: uniform(0) },
+    null, async kitId => readFileSync(`public/stations/${kitId}.json`, 'utf8')
+  )
+  try {
+    setStationKitTerrain(id, decodeStationKitTerrain(JSON.parse(readFileSync(`public/stations/${id}.terrain.json`, 'utf8'))))
+    settleAuditRig(rig, s)
+    sys.update(s, 1 / 45)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    const state = () => sys.getDiagnostics().stations.find(st => st.id === id)?.state
+    for (let frame = 0; frame < 8000 && state() !== 'ready'; frame++) sys.update(s, 1 / 45)
+    expect(state(), id).toBe('ready')
+    rig.forest.rebuildAround(s, rig.spline.sampleLocal(s).pos)
+    return auditTrees(rig, s)
+  } finally {
+    sys.dispose()
+    setStationKitTerrain(id, previous)
+  }
+}
+
 describe.each(auditedRegions())('region world audit: %s', (region: RegionId) => {
   const transects = buildRegionTransects(region)
 
@@ -37,12 +65,13 @@ describe.each(auditedRegions())('region world audit: %s', (region: RegionId) => 
     expect(transects.filter((t) => t.kind === 'border').length).toBeGreaterThanOrEqual(2)
   })
 
-  it('keeps every tree on the ground and clear of the track', () => {
+  it('keeps every tree on the ground and clear of the track', async () => {
     const rig = createAuditRig()
     for (const t of transects.filter((x) => x.kind !== 'tunnel')) {
       const s = (t.startS + t.endS) * 0.5
-      settleAuditRig(rig, s)
-      const a = auditTrees(rig, s)
+      const hub = t.kind === 'hub-approach' && nearestStationKit(s, 1)
+      if (!hub) settleAuditRig(rig, s)
+      const a = hub ? await auditHubTrees(rig, s, hub.id) : auditTrees(rig, s)
       expect(a.checkedTrees, t.label).toBeGreaterThan(0)
       expect(a.floatingTreeCount, `${t.label}: maxGap=${a.maxTreeGapM}`).toBe(0)
       expect(a.outOfTerrainBoundsTrees, t.label).toBe(0)
