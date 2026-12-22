@@ -62,7 +62,7 @@ describe('mapped districts on the existing station route', () => {
     expect(stationKitsInRange(stop, 1).map(k => k.id)).toEqual([id])
     const kit = JSON.parse(readFileSync(`public/stations/${id}.json`, 'utf8'))
     expect(kit.station).toBeNull()
-    expect(usesStreetStation(id)).toBe(!['shanghai-hongqiao', 'suzhou-north', 'new-york-penn'].includes(id))
+    expect(usesStreetStation(id)).toBe(!['shanghai-hongqiao', 'suzhou-north', 'new-york-penn', 'boston-south'].includes(id))
     if (id === 'shanghai-hongqiao') {
       const card = JSON.parse(readFileSync(`docs/landscape/stations/osm/${id}.json`, 'utf8'))
       const ways = card.rails.map((r: { local: number[][] }) => r.local.flat().map(x => Math.round(10 * x)))
@@ -86,7 +86,8 @@ describe('mapped districts on the existing station route', () => {
       expect(kit.rails).toEqual(['way/387798331', 'way/508376810'].map(way =>
         card.rails.find((r: { id: string }) => r.id === way).local.flat().map((x: number) => Math.round(10 * x))
       ))
-    } else expect(kit.rails).toEqual([])
+    } else if (id === 'boston-south') expect(kit.rails).toHaveLength(15)
+    else expect(kit.rails).toEqual([])
     expect(kit.a.every((r: number[]) => r.every(Number.isFinite) && r[0] > 0)).toBe(true)
     expect(await kitPathHits(rig, id, stop)).toEqual([])
   }, 120_000)

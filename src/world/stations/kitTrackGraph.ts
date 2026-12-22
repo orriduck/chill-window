@@ -27,6 +27,8 @@ export interface KitTrackPlacer {
 }
 
 export interface KitTrackExclusion {
+  /** Optional continuous outer ladder centre, including its curved turnouts. */
+  outerYardAt?(ga: number): number
   trackEndAlong: number
   rails: { along0: number; along1: number; left: number }[]
   ballast: { along0: number; along1: number; left0: number; left1: number }[]
@@ -256,7 +258,12 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
   out.buffers = []
   out.stats = stats
   const onBallast = (ga: number, gl: number) => ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && gl - BED_TOE_HALF_M < b.left1 + 0.5 && gl + BED_TOE_HALF_M > b.left0 - 0.5)
-  const gameTracks = (ga: number) => (ga >= ex.trackEndAlong ? [] : ex.rails.filter((r) => ga >= r.along0 && ga <= r.along1).map((r) => r.left))
+  const gameTracks = (ga: number) => {
+    if (ga >= ex.trackEndAlong) return []
+    const tracks = ex.rails.filter((r) => ga >= r.along0 && ga <= r.along1).map((r) => r.left)
+    if (ex.outerYardAt) tracks.push(ex.outerYardAt(ga))
+    return tracks
+  }
   const nearestTrack = (ga: number, gl: number): number | null => {
     const t = gameTracks(ga)
     return t.length ? t.reduce((b, x) => (Math.abs(x - gl) < Math.abs(b - gl) ? x : b), t[0]) : null
@@ -424,6 +431,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
         ends[side] = 'cut'
         continue
       }
+      const followYard = ex.outerYardAt && target === ex.outerYardAt(toward.ga) ? ex.outerYardAt : null
       const extMid = pc.ext?.[side]?.map((p) => ({ ...p })) ?? []
       const extSpan = pc.next[side] ? Math.abs(pc.next[side]!.s - endP.s) : 0
       const len = Math.min(length(pc) + extSpan, Math.min(TURNOUT_MAX_M, Math.max(TURNOUT_MIN_M, Math.abs(endP.gl - target) * TURNOUT_M_PER_M)))
@@ -443,7 +451,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
         const d = Math.abs(join.s - p.s)
         if (d > len || p === join) continue
         const w = smootherstep(1 - d / len)
-        const gl = p.gl + (target - p.gl) * w
+        const gl = p.gl + ((followYard ? followYard(p.ga) : target) - p.gl) * w
         ;[p.x, p.z] = shiftLateral(placer, p.x, p.z, p.ga, gl)
         p.ga = placer.track(p.x, p.z)[0]
         p.gl = gl
