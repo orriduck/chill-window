@@ -62,15 +62,14 @@ describe('station illustrations', () => {
     expect(html).not.toContain('data-entry-action')
   })
 
-  it('requests only the named stop and retains the illustration before load', () => {
-    for (const standby of [true, false]) {
-      const html = renderToStaticMarkup(createElement(StationScene, { name: 'Sofia Central', standby }))
-      expect(html).toContain('data-station="sofia-central"')
+  it('starts with the same depot for known, unknown and unresolved stations', () => {
+    for (const name of ['Sofia Central', 'Unknown', undefined]) {
+      const html = renderToStaticMarkup(createElement(StationScene, { name }))
       expect(html.match(/<img /g)).toHaveLength(1)
-      expect(html).toContain('journey-horizon')
-      const unknown = renderToStaticMarkup(createElement(StationScene, { name: 'Unknown', standby }))
-      expect(unknown).not.toContain('<img ')
-      expect(unknown).toContain('journey-horizon')
+      expect(html).toContain('class="station-depot"')
+      expect(html).toContain('data-ready="false"')
+      expect(html).toContain('class="station-blackout"')
+      expect(html).not.toContain('photo-byline')
     }
   })
 })

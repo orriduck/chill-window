@@ -25,78 +25,13 @@
 .hud-shell.is-entered[inert] .hud-bottom { visibility: hidden; }
 .standby-overlay { z-index: 90; animation: backdropFade 240ms ease both; }
 
-.dither-bg-canvas, .journey-horizon {
+.dither-bg-canvas {
   position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
 }
-.journey-horizon {
-  container-type: size;
-  overflow: hidden;
-  opacity: .9;
-}
-.journey-horizon::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, #06112044, transparent 30% 55%, #06111f99);
-}
-:is(.loading-screen, .standby-overlay)[data-pannable] { touch-action: pan-x pinch-zoom; }
-.crossing-art {
-  position: absolute;
-  width: max(100%, 177.77778cqh);
-  aspect-ratio: 16/9;
-  left: 68%;
-  top: 53%;
-  transform: translate(-68%, -53%);
-}
-.crossing-art svg, .crossing-rail {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-.crossing-peaks { transform: translateY(calc(var(--pull, 0px) * .14)); }
-.crossing-rail { transform: translateY(calc(var(--pull, 0px) * .46)); }
-.crossing-pines { transform: translateY(var(--pull, 0px)); }
-.crossing-art::after {
-  content: '';
-  position: absolute;
-  inset: calc(100% - 1px) 0 -12%;
-  background: #081320;
-  transform: translateY(var(--pull, 0px));
-}
-.journey-horizon:not([data-pulling]) :is(.crossing-peaks, .crossing-rail, .crossing-pines),
-.journey-horizon:not([data-pulling]) .crossing-art::after {
-  transition: transform 640ms cubic-bezier(.2, 1.47, .42, 1);
-}
-/* Only the small carriage strip moves at rest. Both turnarounds are behind the hills. */
-.crossing-art .crossing-train {
-  left: 58.6875%;
-  top: 52.77778%;
-  width: 14.125%;
-  height: 1.55556%;
-}
-.loading-screen .crossing-train {
-  animation: valley-crossing 22s linear -5.44s infinite;
-}
-@keyframes valley-crossing {
-  0% { transform: translateX(-215%) scaleX(1); }
-  46% { transform: translateX(185%) scaleX(1); }
-  50% { transform: translateX(185%) scaleX(-1); }
-  96% { transform: translateX(-215%) scaleX(-1); }
-  100% { transform: translateX(-215%) scaleX(1); }
-}
-.journey-horizon[data-paused] .crossing-train,
-.is-revealing .crossing-train { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) {
-  .loading-screen .crossing-train { animation: none; }
-  .journey-horizon :is(.crossing-peaks, .crossing-rail, .crossing-pines),
-  .journey-horizon .crossing-art::after { transition: none !important; }
-}
-.standby-overlay .journey-horizon { opacity: .57; }
 .loading-centerpiece, .standby-card {
   position: relative;
   display: flex;
@@ -133,13 +68,13 @@
 .station-scene {
   position: fixed;
   inset: 0;
+  background: #10171e;
   pointer-events: none;
-  background: #11171a;
-  opacity: 0;
-  transition: opacity 480ms var(--sign-easing);
 }
-.station-scene[data-ready="true"] { opacity: 1; }
-.station-scene img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.station-scene img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.station-depot { object-position: 42% center; }
+.station-portrait, .station-blackout { position: absolute; inset: 0; }
+.station-blackout { z-index: 1; background: #000; opacity: 0; }
 .station-scene::after {
   content: "";
   position: absolute;
@@ -248,7 +183,7 @@
   .photo-byline { top: max(8px, env(safe-area-inset-top)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .station-scene, .entry-btn-primary svg { transition: none; }
+  .entry-btn-primary svg { transition: none; }
 }
 
 .boarding-panel {
@@ -278,6 +213,7 @@
   flex: 1 0 auto;
   min-height: 44px;
   padding-inline: 16px;
+  border: 0;
   font: 500 14px/1.2 var(--font-sans);
   color: #111;
   background: #fff;
@@ -301,19 +237,12 @@
 
 @media (max-width: 760px) {
   .loading-screen, .standby-overlay { padding-top: max(2dvh, env(safe-area-inset-top, 0px)); }
-  .journey-horizon {
-    height: 84%;
-    mask-image: linear-gradient(black 75%, transparent);
-  }
-  .standby-overlay .journey-horizon { height: 68%; }
 }
 @media (max-height: 520px) {
   .loading-screen, .standby-overlay {
     padding-top: max(8px, env(safe-area-inset-top, 0px));
     padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
   }
-  .journey-horizon { height: 100%; opacity: .55; }
-  .standby-overlay .journey-horizon { opacity: .32; height: 100%; }
   .loading-centerpiece, .standby-card { gap: 12px; }
 }
 

@@ -84,7 +84,7 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
       aria-label="Standby view"
       data-testid="standby-overlay"
     >
-      <StationScene name={nextStop.name} standby />
+      <StationScene name={nextStop.name} />
       <div className="standby-card">
         <header className="departure-header">
           <h2 className="standby-title">Chill Window <span>Standby</span></h2>

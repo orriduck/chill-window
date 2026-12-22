@@ -406,7 +406,7 @@ const AtlasStationsLayer = memo(function AtlasStationsLayer({
  * ~190-station OSM global rail network, 23 bright anchor hubs, 15 curated non-overlapping labels,
  * antimeridian-safe polylines, pressurized subsea tunnels, uninhabited wilderness corridors,
  * a live pulsing express beacon, and a scrollable Planetary Timetable.
- * Clicking a station (map dot or timetable row) boards the express at that platform.
+ * Selecting a map dot or timetable row prepares a station for explicit boarding.
  * Zero biome, time, or weather override controls.
  */
 export const RouteAtlasModal: React.FC<{

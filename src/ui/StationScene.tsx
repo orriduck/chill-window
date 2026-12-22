@@ -1,8 +1,7 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
 import framing from './art/station-framing.json'
-import { DitherBackground } from './DitherBackground'
-import { JourneyHorizon } from './JourneyHorizon'
+import depot from './art/depot.webp'
 
 const files = import.meta.glob<string>('./art/stations/*.webp', {
   query: '?url', import: 'default', eager: true
@@ -17,28 +16,98 @@ export function stationPortrait(name?: string) {
   return src ? { id: station.id, src, x: focalPoints[station.id] ?? 50 } : undefined
 }
 
-/** Only the visible stop requests an image. A failed image must never block boarding. */
-export function StationScene({ name, standby = false, active = false }: {
-  name?: string; standby?: boolean; active?: boolean
-}) {
+/** The depot stays painted until the next image is decoded. Only the scenery fades. */
+export function StationScene({ name }: { name?: string }) {
   const photo = stationPortrait(name)
-  const [decoded, setDecoded] = useState<string>()
-  const visible = photo && decoded === photo.src
+  const { id, src, x } = photo ?? {}
+  const fallback = useRef<HTMLImageElement>(null)
+  const frame = useRef<HTMLDivElement>(null)
+  const veil = useRef<HTMLDivElement>(null)
+  const [visible, setVisible] = useState<string>()
+
+  useLayoutEffect(() => {
+    const host = frame.current!
+    const mask = veil.current!
+    const yard = fallback.current!
+    let cancelled = false
+    let animation: Animation | undefined
+
+    async function fade(to: number, duration: number) {
+      const opacity = Number(getComputedStyle(mask).opacity)
+      if (opacity === to) return
+      animation = mask.animate([{ opacity }, { opacity: to }], {
+        duration: duration * Math.abs(to - opacity), easing: 'ease-in-out', fill: 'forwards'
+      })
+      await animation.finished
+      mask.style.opacity = String(to)
+      animation.cancel()
+      animation = undefined
+    }
+
+    async function reveal(image?: HTMLImageElement) {
+      if (cancelled) return
+      // Keep a full black paint between the decoded layers, even on a cache hit.
+      host.replaceChildren(...(image ? [image] : []))
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+      if (cancelled) return
+      await fade(0, 280)
+    }
+
+    async function present() {
+      const current = host.firstElementChild as HTMLImageElement | null
+      if (current && current.dataset.station === id) {
+        await fade(0, 280)
+      } else {
+        const image = new Image()
+        let decoded = false
+        if (src && id) {
+          image.alt = ''
+          image.dataset.station = id
+          image.style.objectPosition = `${x}% center`
+          image.src = src
+        }
+        const next = src ? image.decode().then(() => { decoded = true }, () => {}) : undefined
+        // On a quick change, reuse the first blackout. A slow or failed request
+        // leaves the depot on screen instead of the previous stop.
+        if (current) {
+          await fade(1, 230)
+          if (cancelled) return
+          if (!decoded) await reveal()
+        } else {
+          await fade(0, 280)
+        }
+        await Promise.all([next, yard.decode().catch(() => {})])
+        if (cancelled || !decoded) return
+        await fade(1, 230)
+        if (cancelled) return
+        await reveal(image)
+      }
+      if (!cancelled) setVisible(id)
+    }
+
+    setVisible(undefined)
+    void present().catch(error => {
+      if (!cancelled) throw error
+    })
+    return () => {
+      cancelled = true
+      if (animation) {
+        mask.style.opacity = getComputedStyle(mask).opacity
+        animation.cancel()
+      }
+    }
+  }, [id, src, x])
+
+  const ready = !!photo && visible === id
   return (
     <>
-      {!visible && <>
-        <DitherBackground active={active} pixelSize={4} variant={standby ? 'standby' : 'start'} />
-        <JourneyHorizon />
-      </>}
-      {photo && (
-        <div className="station-scene" data-station={photo.id} data-ready={!!visible} aria-hidden="true">
-          <img key={photo.src} src={photo.src} alt="" decoding="async"
-            style={{ objectPosition: `${photo.x}% center` }}
-            onLoad={() => setDecoded(photo.src)} onError={() => setDecoded(undefined)} />
-        </div>
-      )}
-      {visible && (
-        <a href={`/station-photos/#${photo.id}`} className="photo-byline" target="_blank" rel="noopener noreferrer"
+      <div className="station-scene" data-station={id} data-ready={ready} aria-hidden="true">
+        <img className="station-depot" ref={fallback} src={depot} alt="" fetchPriority="high" />
+        <div className="station-portrait" ref={frame} />
+        <div className="station-blackout" ref={veil} />
+      </div>
+      {ready && (
+        <a href={`/station-photos/#${id}`} className="photo-byline" target="_blank" rel="noopener noreferrer"
           aria-label={`Art credits for ${name} (new tab)`}>Art credits ↗</a>
       )}
     </>
