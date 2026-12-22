@@ -58,14 +58,14 @@ export async function writeTerrainGrid(id, osmDir, outDir) {
   alignDistrict(osm)
   const [lat0, lon0] = osm.frame.origin
   // Ordinary kit refreshes must not silently replace a source-specific disk with Terrarium.
-  const source = { 'zurich-hb': 'swissalti3d', 'paris-gare-de-lyon': 'ign-mnt', 'new-york-penn': '3dep', 'boston-south': 'massgis', 'suzhou-north': 'gedtm30', 'shanghai-hongqiao': 'gedtm30' }[id]
+  const source = { 'zurich-hb': 'swissalti3d', 'paris-gare-de-lyon': 'ign-mnt', 'new-york-penn': '3dep', 'boston-south': 'massgis', 'suzhou-north': 'gedtm30', 'shanghai-hongqiao': 'gedtm30', 'beijing-south': 'gedtm30' }[id]
   if (source) {
     const grid = JSON.parse(readFileSync(join(outDir, id + '.terrain.json'), 'utf8'))
     const args = id === 'boston-south' ? ' bake' : source === 'gedtm30' ? ` --station ${id}` : ''
     const rebuild = `Run uv run tools/station-refs/${source}/bake.py${args}`
-    if (id === 'shanghai-hongqiao' && (grid.id !== id || grid.n !== 155 || grid.cellM !== 150 ||
+    if ((id === 'shanghai-hongqiao' || id === 'beijing-south') && (grid.id !== id || grid.n !== 155 || grid.cellM !== 150 ||
         !grid.source?.includes('GEDTM30 v1.2') || !grid.waterSource?.startsWith('JRC Global Surface Water v1.4'))) {
-      throw new Error(`Hongqiao terrain or water source changed. ${rebuild}`)
+      throw new Error(`${id} terrain or water source changed. ${rebuild}`)
     }
     if (id === 'boston-south' && (grid.n !== 309 || grid.cellM !== 75 || !grid.harbour?.indices?.length || !grid.source?.startsWith('MassGIS '))) {
       throw new Error('Boston terrain or harbour missing. Run uv run tools/station-refs/massgis/bake.py bake')
