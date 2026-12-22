@@ -1,0 +1,114 @@
+// Keep the city frame identical for the baked streets, buildings and terrain.
+// Called only on freshly parsed offline data. Never modify the source cards.
+import { makeFrame } from './geo.mjs'
+
+const colours = {
+  'paris-gare-de-lyon': ['ded2b9', 'c7b69c', 'eee5d4', 'bbb6aa'],
+  'boston-south': ['a56851', 'bf8062', 'ac9b89', '9caab2'],
+  'new-york-penn': ['ac9986', 'b4967d', 'bdb8ae', '83969e'],
+  'shanghai-hongqiao': ['dbdcd8', 'a4b3ba', 'bcc2c4', 'cabbaa'],
+  'beijing-south': ['c5b39e', 'ddd4c4', 'b5856f', 'b7bdc0']
+}
+
+export const districtIds = Object.keys(colours)
+
+export function alignDistrict(card, mass) {
+  const id = card.id
+  // Boston's route-table point is in Chinatown. Use the midpoint and tangent of
+  // way 27112672 beneath the South Station concourse for every layer, including DEM.
+  // At Lyon use the centre of the straight part of platform way 116046787.
+  const way = { 'boston-south': 'way/27112672', 'paris-gare-de-lyon': 'way/116046787' }[id]
+  if (way) {
+    const line = card.rails.find((r) => r.id === way).local
+    const [a0, l0] = line.at(-1),
+      [a1, l1] = line[0]
+    const a = (a1 + a0) / 2,
+      l = (l1 + l0) / 2
+    const frame = makeFrame(...card.frame.origin, card.frame.travelBearingDeg)
+    const theta = Math.atan2(l1 - l0, a1 - a0)
+    const b = (frame.travelBearingDeg * Math.PI) / 180
+    card.frame.origin = frame.fromEN(a * Math.sin(b) - l * Math.cos(b), a * Math.cos(b) + l * Math.sin(b))
+    card.frame.travelBearingDeg -= (theta * 180) / Math.PI
+    const shift = ([x, y]) => [
+      (x - a) * Math.cos(theta) + (y - l) * Math.sin(theta),
+      (y - l) * Math.cos(theta) - (x - a) * Math.sin(theta)
+    ]
+    if (!mass) return // terrain only
+    for (const p of [...card.buildings, ...card.green, ...card.water])
+      p.local = Array.isArray(p.local[0]?.[0]) ? p.local.map((ring) => ring.map(shift)) : p.local.map(shift)
+    for (const r of card.roads) r.local = r.local.map(shift)
+    card.trees = card.trees.map(shift)
+    for (const row of mass.rows)
+      for (let i = 2; i < row.length; i += 2) {
+        const [x, y] = shift([row[i], row[i + 1]])
+        row[i] = Math.round(x)
+        row[i + 1] = Math.round(y)
+      }
+    for (const p of [...(card.rings.D.tall ?? []), ...(card.rings.D.landmarks ?? []), ...(card.rings.farLandmarks ?? [])])
+      p.c = shift(p.c)
+    // Aggregated tiles and angular visibility sampled from the old origin cannot be translated as footprints.
+    delete card.rings.farTiles
+    // Directional terrain bins are in compass bearings. Keep the recorded
+    // horizon only as a distant approximation from the original observation.
+    card.rings.skyline.far = []
+    card.rings.skyline.outer = []
+  }
+}
+
+export function buildDistrict(card, mass, buildKit) {
+  const id = card.id
+  if (!mass) throw new Error('Missing district massing for ' + id)
+  alignDistrict(card, mass)
+  // The existing route, platforms and headhouse stay authoritative. No metro,
+  // roof, underground station or untraced parallel rail is extruded as a building.
+  const hall = ['beijing-south', 'shanghai-hongqiao'].includes(id)
+    ? card.buildings.find((p) => p.b === 'train_station').local[0]
+    : null
+  card.station = {}
+  card.rails = []
+  card.buildings = card.buildings.filter(
+    (p) => !['train_station', 'roof', 'no', 'construction'].includes(p.b) && p.local?.[0]?.length >= 4
+  )
+  for (const p of card.buildings) {
+    const metres = typeof p.h === 'string' && p.h.endsWith("'") ? parseFloat(p.h) * 0.3048 : p.hEst
+    p.h = metres
+  }
+  // Keep a full first row, then favour the tall shapes visible above it.
+  mass.rows = mass.rows.filter(([h, , x, y]) => Math.hypot(x, y) < 850 || h >= 25 || Math.abs(y) < 210)
+  const kit = buildKit(card, mass)
+  kit.pal = colours[id].flatMap((c) => [parseInt(c, 16), 250])
+  kit.districtWays = Object.fromEntries(
+    card.buildings
+      .map((p, i) => [p.id, i])
+      .filter(([key]) =>
+        ['way/115948339', 'way/29614632', 'way/265258287', 'way/523612452', 'way/392964430', 'way/520617018'].includes(key)
+      )
+  )
+  if (hall) kit.districtHall = hall
+  // These two plinths carry separate upper volumes in districtDetails.mjs.
+  // The recorded total height remains the top of the assembled silhouette.
+  for (const [way, index] of Object.entries(kit.districtWays)) {
+    const row = kit.a[index]
+    if (way === 'way/115948339') {
+      row[0] = 435
+      row[2] = 0xd3c2a4
+    }
+    if (way === 'way/265258287') {
+      row[0] = 628
+      row[2] = 0xb6a58b
+    }
+    if (way === 'way/29614632') {
+      row[2] = 0x768e98
+      row[3] = 6
+    }
+    if (way === 'way/392964430') {
+      row[2] = 0x8b9fa8
+      row[3] = 6
+    }
+    if (way === 'way/523612452') {
+      row[0] = 400
+      row[2] = 0xbeada1
+    }
+  }
+  return kit
+}

@@ -303,7 +303,7 @@ function cap(acc: Acc, xs: number[], zs: number[], y: number, c: [number, number
 }
 
 /** One flat triangle; its normal is turned to face away from `inside`. */
-function tri(acc: Acc, p: number[][], c: [number, number, number], surf: number, inside: number[]): void {
+export function tri(acc: Acc, p: number[][], c: [number, number, number], surf: number, inside: number[]): void {
   let [a, b, d] = p
   const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2]
   const vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2]

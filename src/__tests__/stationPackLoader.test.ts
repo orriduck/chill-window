@@ -13,7 +13,7 @@ import {
   StationPackLoader,
   prefetchAheadForSpeed
 } from '../world/stations/StationPackLoader'
-import { decodeStationKitTerrain, hasStationKitTerrain, setStationKitTerrain } from '../world/stations/stationKits'
+import { STATION_DISTRICT_IDS, decodeStationKitTerrain, hasStationKitTerrain, setStationKitTerrain } from '../world/stations/stationKits'
 
 const stations = new Proxy({}, { get: (_t, id: string) => ({ name: id, lonDeg: 0, latDeg: 0, routeKm: 0 }) })
 const { files } = (await buildPacks({
@@ -253,7 +253,12 @@ describe('StationPackLoader', () => {
     expect(loader.entry('shalkar')?.files.hero?.file).toBe('hero-station.glb')
     expect(loader.entry('york')?.files.hero?.file).toBe('hero-station.glb')
     expect(loader.entry('basel-sbb')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.diagnostics().packs.every((p) => loader.entry(p.id)?.files.hero?.file === 'hero-station.glb')).toBe(true)
+    const districts = loader.diagnostics().packs.filter(p => !loader.entry(p.id)?.files.hero).map(p => p.id)
+    expect(districts.sort()).toEqual([...STATION_DISTRICT_IDS].sort())
+    for (const id of districts) {
+      expect(loader.entry(id)?.files.terrain?.file).toBe('terrain.bin')
+      expect(loader.entry(id)?.files.track).toBeUndefined()
+    }
     loader.update(0)
     await settle()
     expect(fileRequests(requests, 'zurich-hb', 'hero-station.glb')).toHaveLength(1)

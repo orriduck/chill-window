@@ -6,6 +6,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { makeFrame } from './geo.mjs'
+import { alignDistrict } from './districts.mjs'
 import { TERRAIN_SOURCE, loadGround } from './terrain.mjs'
 
 export const TERRAIN_GRID_CELL_M = 150
@@ -54,6 +55,7 @@ export function filterDemVoids(h, n, { thresholdM = DEFAULT_VOID_THRESHOLD_M } =
 
 export async function writeTerrainGrid(id, osmDir, outDir) {
   const osm = JSON.parse(readFileSync(join(osmDir, `${id}.json`), 'utf8'))
+  alignDistrict(osm)
   const [lat0, lon0] = osm.frame.origin
   const frame = makeFrame(lat0, lon0, osm.frame.travelBearingDeg)
   const { ground, error } = await loadGround(lat0, lon0, TERRAIN_GRID_RADIUS_M * 1.5)
