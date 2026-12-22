@@ -17,6 +17,7 @@ import { EXTMeshGPUInstancing, EXTMeshoptCompression, KHRMeshQuantization } from
 import { reorder, weld } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { compileRoadGraph, serializeRoadGraph } from '../station-refs/lib/roadGraph.mjs'
+import { addFootway } from './footway.mjs'
 import { addDistrictDetails } from './districtDetails.mjs'
 import { bakeRoadSplat } from './bakeRoadSplat.mjs'
 
@@ -243,7 +244,7 @@ function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, nonUniformY 
  * - `trimmedKit`: compact kit JSON keeping only the data still built in the live spline frame (Ring B/Bfar,
  *   3D rails/turnouts, street trees, built-up/land-cover tiles, and panorama inputs).
  */
-export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false, heroBounds = null, roadGraph = undefined, mods }) {
+export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false, heroBounds = null, roadGraph = undefined, footway, mods }) {
   const { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod } = mods
   const stationIdx = net.getStationIndexById(id)
   if (!stationIdx || stationIdx < 1) throw new Error(`station ${id} not found in GlobalRailNetwork`)
@@ -298,6 +299,15 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     })
   )
   drain(geomMod.buildTram(kit, placer, ex, streets, ROAD_MAX_DIST_M))
+
+  if (footway) {
+    const reserve = { ...ex, boxes: [...ex.boxes, ...ex.ballast, ...(Array.isArray(heroBounds) ? heroBounds : heroBounds ? [heroBounds] : [])] }
+    const blocked = poly => {
+      const xs = poly.map(p => p[1]), zs = poly.map(p => p[0])
+      return geomMod.placedBlocked(placer, xs, zs, (xs[0] + xs[2]) / 2, (zs[0] + zs[2]) / 2, reserve)
+    }
+    if (!addFootway(footway, kit, streets, placements, blocked)) throw new Error('Review stale or obstructed footway for ' + id)
+  }
 
   const props = { lamps: [], cars: [], bollards: [], signals: [] }
   drain(geomMod.buildStreetProps(kit, placer, ex, props, { roadGraph: compiledRoadGraph }))
