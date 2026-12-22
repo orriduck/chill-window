@@ -226,3 +226,21 @@ it('carries the authored Terrace and Lamartine tints through the two hero color 
     manager.dispose()
   }
 })
+
+it('puts the Broadway ramp and I-93 NB behind the rear lounge glass at successive South Bay positions', async () => {
+  const { spline, scene } = await campusScene()
+  const road = scene.getObjectByName('Frontage_Road') as T.Mesh
+  expect(road.material).toMatchObject({ name: 'concrete_arch', vertexColors: true })
+  const ray = new T.Raycaster()
+  // Approximate release +150, +156 and +162 seconds. Geometry only, without
+  // vegetation alpha tests, wet reflections or a claim about rendered pixels.
+  for (const [d, x, y, depth] of [[639.79, 256, 120, 53.69], [666.62, 256, 120, 63.29], [693.44, 358, 140, 86.29]]) {
+    const { camera, glass } = await loungeWindow(spline, d)
+    ray.setFromCamera(new T.Vector2((x + .5) / 640 - 1, 1 - (y + .5) / 400), camera)
+    const pane = ray.intersectObjects(glass)[0]
+    expect(pane.distance).toBeLessThan(1)
+    const hit = ray.intersectObject(road)[0]
+    expect(hit).toBeDefined()
+    expect(Math.abs(hit.distance - depth)).toBeLessThan(1)
+  }
+})

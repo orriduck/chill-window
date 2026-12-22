@@ -85,8 +85,67 @@ The local Blender model uses an indicative box girder section, 1.93 m
 total depth, with raised edges. Neither the girder dimensions nor exact
 pier locations can be recovered from the overhead deck points. Piers are
 omitted. The strips joining the flat district at each end are approximate.
-Only the local district bake omits those three road rows. It retains the
-other South Bay ways.
+The local district originally omitted just the three Frontage Road rows.
+
+## South Bay, Broadway ramp and I-93 northbound
+
+Sources checked 2026-12-22. The [MassDOT Big Dig history](https://www.mass.gov/info-details/the-big-dig-project-background)
+describes the interchange as a whole. The train crosses individual structures.
+Of 13 mapped overhead axes from release +623 to +819 m, this model covers
+Frontage, the Broadway ramp at +655.5 m and I-93 NB at +679.6 m. The station
+bus/parking ramps are separate. The buried I-90 ways 296973324 and 8640073
+at +526 and +586.5 m supply no overhead geometry. Neither those crossings
+nor the later cut near Back Bay establish a visible tunnel portal here.
+The Albany crossing and lower ramps still lack a reliable local rail-to-soffit
+section. Do not lift them to fit this model.
+
+* [MassGIS MassDOT Roads](https://www.mass.gov/info-details/massgis-data-massdot-roads),
+  [inventory features](https://services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services/MassDOTRoads_gdb/FeatureServer/0)
+  in WGS84 bounds (−71.0615,42.3445) to (−71.0580,42.3478). RD_SEG_ID
+  63124 is two-lane Frontage, 452466 is one-lane R12100 and 55774 is
+  three-lane I-93 NB. At along −555 m the last two axes are at left
+  90.92 and 110.66 m. The fitted sections have centres 90.32 and 110.37 m.
+* © OpenStreetMap contributors, ODbL. Follow way 1119590978 to 8644525 v11,
+  48941527 v8, [923721505 v4](https://www.openstreetmap.org/way/923721505/history/4)
+  and 1484425981 v1. The other carriageway follows
+  [8641144 v20](https://www.openstreetmap.org/way/8641144/history/20) and
+  48941560 v17. Both crossings are northbound, one-way, layer 2. Use the
+  USDOT inventory above for separate deck and roadway widths. B166828M5DOTNBI
+  (Ramp LL) measures 9.8/8.5 m, B166618QXDOTNBI (NB) 16.5/15.2 m. Across
+  constant-along sections the latter deck spans about 16.8 m. The 30.5 m
+  OSM tag would cover adjacent space.
+* [MassGIS 2025 ortho](https://tiles1.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/Massachusetts_Aerial_Imagery_2025/MapServer),
+  zoom 20, rows 387884–387892, columns 317310–317315. At −540 m the bright
+  traces are near offsets −3.1, +0.65, +4.4 and +8.05 m from the NB way.
+  Use the resolved −590 to −490 m interval only, about 3.7 m spacing and
+  5 m paint per 12 m cycle for the two broken lines. Paint width and colour
+  are illustrative. The ramp carries only the resolved edge line.
+
+[south-bay.json](south-bay.json) uses the Frontage frame and NAVD88 reduction
+above. Each row gives along, left, road surface height and cross slope, plus
+half width for the merge. Extend the same USGS EPT selection by offsets
+[−990,−355] × [−1740,−900] m. Sample class 17 within ±2 m along and ±1.8 m
+of each fitted centre, then fit a line to returns within 0.40 m of the
+median, trimming 1.5 m at each deck edge. At −760 to −670 m exclude heights
+over 13 m in the station frame to separate a higher flyover. Interpolate
+the two hidden NB rows −720 and −700 from −740 and −680. At −480 to −340 use
+the combined edges and ±1.8 m along with a 0.5 m height band. The class 17
+returns end around −400, so the fit continues on the exposed road surface.
+Per-row 90th percentile absolute fit residuals there are 0.086–0.115 m.
+Only the outer edges are surveyed at the merge. The shared 37/63 split is
+a mesh seam. Model the Broadway transition through the lower 3.25 m band
+at −728.3 m, well below the crossing flyover.
+
+Rebuild with the three commands under Local use. The district drops the six
+replaced ribbons and shortens two approaches. The −800, −1410 and −312.4 m
+joins follow decoded skewed asphalt edges with a 35 mm recessed overlap.
+The parapets, 1.93 m box depth, end returns and short kit tapers are visual
+approximations. The structure has no conjectural piers. Road elevations do
+not determine the rail grade beyond the fitted track 4 segment. Test the
+decoded joints, face orientation, overhead gaps and rear lounge sightlines
+with `node_modules/.bin/vitest run src/__tests__/{bostonCover,bostonSnell}.test.ts --maxWorkers=1`.
+Use +640, +667 and +693 m after release for a same-seat check. These
+geometry tests cannot resolve dynamic foliage, rain or lighting.
 
 ## Southwest Corridor follow-up
 
