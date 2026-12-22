@@ -8,6 +8,9 @@ it('keeps the Hefei South block in view past the train cutoff until the trailing
   const trainS = blockS + 221
   const spline = new WorldSpline(trainS)
   const world = new WorldStreamer(spline, null)
+  // The 284 m camera move would regenerate two vegetation rings unrelated to settlement visibility.
+  world.groundCover.rebuildAround = () => {}
+  world.groundCover.update = () => {}
   const camera = new THREE.PerspectiveCamera()
   const sky = {
     sunDir: new THREE.Vector3(0, 1, 0),
