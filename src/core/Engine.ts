@@ -850,6 +850,8 @@ export class Engine {
         store.setVisitedStationIds(savedJourney.visitedStationIds)
       }
     }
+    // Use the resolved stop after restoring the ride, before the first telemetry frame.
+    useTrainStore.setState({ bootStationName: this.stationMotion.getNextStation().name })
     this.initialStartS = this.stationMotion.s
     this.spline.recenterOriginImmediate(this.stationMotion.s)
 
