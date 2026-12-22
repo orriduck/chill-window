@@ -3266,7 +3266,7 @@ export class StationManager {
         group.add(sigGroup)
       }
 
-      if (!kitDrawsStationHouse(desc.stationId)) {
+      if (!kitDrawsStationHouse(desc.stationId) && desc.stationId !== 'new-york-penn') {
         // Station Approach Avenue + Streetlamps cleanly behind the Hero Station House (never crossing tracks!)
         const hSign = Math.sign(yardLayout.houseLocalX) || sideSign
         const roadX = yardLayout.houseLocalX + hSign * 8.2
@@ -3503,7 +3503,7 @@ export class StationManager {
         group.add(holder)
       }
 
-      if (!kitDrawsStationHouse(desc.stationId)) {
+      if (!kitDrawsStationHouse(desc.stationId) && desc.stationId !== 'new-york-penn') {
         const houseX = yardLayout.houseLocalX
         const houseGroundY = this.sampleJobLocalGroundY(job, houseX, -3.5)
         const houseAnchor = new THREE.Group()

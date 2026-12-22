@@ -128,6 +128,7 @@ Run all four, before and after, on the same shots and the same build settings:
 
 ## 6. Gotchas
 
+- [Window comparison, 2026-12-22](../../../docs/landscape/stations/evidence/six-city/followup/README.md) — Project a baked vertex from the moving eye before claiming a distance transition. At Hongqiao a B corner crossed 1700 m while the shelter stayed in A.
 - [Six-city window evidence, 2026-12-21](../../../docs/landscape/stations/evidence/six-city/README.md) — When a station point misses the platforms, rebase the buildings, streets, water, greenery, far landmarks and elevation grid together against a mapped rail. Drop visibility tiles that were aggregated at the old origin.
 
 - A forced single-station bake can leave a populated cache entry unchanged. Verify the served pack hash against the cold result. [Frontage checks](../../../docs/landscape/stations/FRONTAGES.md)

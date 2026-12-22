@@ -667,6 +667,9 @@ export function buildGrandTrainShed(
       }
     }
 
+    // The Penn deck contains the platforms. An outdoor clock tower would pierce it.
+    if (desc.stationId === 'new-york-penn') return
+
     // Monumental warm-brick concourse header wall & classic North American brick clocktower (`09-seattle-king-street.jpg`!)
     const hSign = Math.sign(layout.houseLocalX) || layout.platformSide
     const headerX = layout.houseLocalX - hSign * 2.2
