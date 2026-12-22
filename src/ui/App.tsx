@@ -67,7 +67,7 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
       aria-hidden={revealing || browsing}
       inert={revealing || browsing}
     >
-      <StationScene name={entry ? journey.station : boardingStation} active={!revealing} />
+      <StationScene name={entry ? journey.station : boardingStation} />
       <div className="loading-centerpiece">
         <header className="departure-header">
           <h1 className="loading-title">Chill Window</h1>

@@ -73,9 +73,11 @@ try {
   check('entry identifies the journey', !!results.start.station?.trim())
   await shot('start')
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  const staticBackground = await page.locator('[data-testid="dither-background"]').evaluate((canvas) => canvas.toDataURL())
+  await page.locator('.station-scene[data-ready=true]').waitFor()
+  const background = page.locator('.station-portrait img')
+  const staticBackground = await background.getAttribute('src')
   await page.waitForTimeout(250)
-  check('reduced motion keeps the start background static', staticBackground === await page.locator('[data-testid="dither-background"]').evaluate((canvas) => canvas.toDataURL()))
+  check('reduced motion keeps the start background static', staticBackground === await background.getAttribute('src'))
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   if (mobile) await activate(page.locator('[data-entry-action="continue"]'))
   else { await page.locator('[data-entry-action="continue"]').focus(); await page.keyboard.press('Enter') }
