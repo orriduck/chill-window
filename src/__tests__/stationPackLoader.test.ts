@@ -13,7 +13,7 @@ import {
   StationPackLoader,
   prefetchAheadForSpeed
 } from '../world/stations/StationPackLoader'
-import { STATION_DISTRICT_IDS, decodeStationKitTerrain, hasStationKitTerrain, setStationKitTerrain } from '../world/stations/stationKits'
+import { HERO_STATION_IDS, STATION_DISTRICT_IDS, decodeStationKitTerrain, hasStationKitTerrain, setStationKitTerrain } from '../world/stations/stationKits'
 
 const stations = new Proxy({}, { get: (_t, id: string) => ({ name: id, lonDeg: 0, latDeg: 0, routeKm: 0 }) })
 const { files } = (await buildPacks({
@@ -221,6 +221,24 @@ describe('StationPackLoader', () => {
     expect(entry.etaSeconds).toBe(Math.round(farAhead / 85))
   })
 
+  it('loads and evicts the Boston hero alongside its district terrain', async () => {
+    const id = 'boston-south'
+    expect(STATION_DISTRICT_IDS).toContain(id)
+    const { requests, loader } = rig()
+    await loader.init()
+    expect(loader.entry(id)?.files.hero?.file).toBe('hero-station.glb')
+    const stop = getStationStopS(getStationIndexById(id))
+    loader.update(stop)
+    await settle()
+    expect(fileRequests(requests, id, 'hero-station.glb')).toHaveLength(1)
+    expect(fileRequests(requests, id, 'terrain.bin')).toHaveLength(1)
+    expect(loader.diagnostics().packs.find(p => p.id === id)?.heroLoaded).toBe(true)
+    const hero = await loader.kitHero(id)
+    expect(hero && Buffer.from(hero)).toEqual(readFileSync('public/stations/boston-south.hero.glb'))
+    loader.update(stop + PACK_KEEP_BEHIND_M + 5_000)
+    expect(loader.diagnostics().packs.find(p => p.id === id)?.heroLoaded).toBe(false)
+  })
+
   it('streams and evicts hero-station.glb for stations carrying files.hero', async () => {
     const { requests, loader } = rig()
     await loader.init()
@@ -253,9 +271,10 @@ describe('StationPackLoader', () => {
     expect(loader.entry('shalkar')?.files.hero?.file).toBe('hero-station.glb')
     expect(loader.entry('york')?.files.hero?.file).toBe('hero-station.glb')
     expect(loader.entry('basel-sbb')?.files.hero?.file).toBe('hero-station.glb')
-    const districts = loader.diagnostics().packs.filter(p => !loader.entry(p.id)?.files.hero).map(p => p.id)
-    expect(districts.sort()).toEqual([...STATION_DISTRICT_IDS].sort())
-    for (const id of districts) {
+    // Districts keep the playable yard even when a separate hero supplies the station envelope.
+    const withoutHero = loader.diagnostics().packs.filter(p => !loader.entry(p.id)?.files.hero).map(p => p.id)
+    expect(withoutHero.sort()).toEqual(STATION_DISTRICT_IDS.filter(id => !HERO_STATION_IDS.includes(id)).sort())
+    for (const id of STATION_DISTRICT_IDS) {
       expect(loader.entry(id)?.files.terrain?.file).toBe('terrain.bin')
       expect(loader.entry(id)?.files.track).toBeUndefined()
     }
