@@ -1,0 +1,30 @@
+{
+  "station": "paris-gare-de-lyon",
+  "frame": { "origin": [48.84431920501401, 2.3749720729641592], "bearing": 129.9911133063081 },
+  "source": "© OpenStreetMap contributors, ODbL 1.0, API map 2026-12-22. © IGN, Géoplateforme ORTHOIMAGERY.ORTHOPHOTOS, Licence Ouverte 2.0, retrieved 2026-12-22.",
+  "bboxWgs84": [2.3814277361, 48.8396189856, 2.3831358930, 48.8403384419],
+  "method": "Boulevard de Bercy at Rue Corbineau. Metres in alignDistrict's platform frame. Sections [along, kerb, inside sidewalk, lowered] follow the north kerb between nodes 11104530372 and 11104530375. The inner limit avoids the rail wall. The two lowered kerbs, four painted crossings and axes are mapped. Edge profiles, stripe widths and transitions are illustrative. Keep the existing road width and grade.",
+  "footway": 1196752904,
+  "surface": "asphalt",
+  "laneCode": 18,
+  "sections": [
+    [709.06, -25.42, -21.7, true],
+    [710.7, -24.7, -21.0, true],
+    [712.2, -24.0, -20.3, false],
+    [718.0, -21.3, -17.6, false],
+    [720.8, -20.0, -16.3, false],
+    [723.3, -18.8, -15.1, false],
+    [729.0, -16.1, -12.4, false],
+    [735.0, -13.2, -9.5, false],
+    [737.3, -12.1, -8.4, false],
+    [738.8, -11.35, -7.65, true],
+    [740.5, -10.52, -6.82, true]
+  ],
+  "replaceZebras": { "bounds": [710, 757, -38, -6], "count": 5 },
+  "crossings": [
+    { "way": 1196810025, "node": 1771315797, "code": 18, "centre": [711.58, -31.802], "axisEnd": [709.064, -25.422], "half": 5.55 },
+    { "way": 1196810024, "node": 1771315795, "code": 18, "centre": [743.929, -16.611], "axisEnd": [740.5, -10.519], "half": 5.55 },
+    { "way": 476593545, "node": 1771315794, "code": 22, "centre": [731.074, -42.779], "axisEnd": [728.069, -44.139], "half": 2.4 },
+    { "way": 476593548, "node": 558342324, "code": 25, "centre": [741.247, -38.077], "axisEnd": [738.159, -39.565], "half": 1.7 }
+  ]
+}
