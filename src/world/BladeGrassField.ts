@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { Fn, If, attribute, modelWorldMatrix, texture, uniform, vec3, vec4 } from 'three/tsl'
 import type { UnifiedWorldSurface } from './UnifiedWorldSurface'
 import { WorldSpline, evaluateTrack2LateralOffset, getSegmentLevelCrossingS } from './WorldSpline'
 import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
@@ -12,7 +13,9 @@ interface VendorClock {
 }
 
 interface VendorTerrainData {
-  heightTexture?: { dispose(): void }
+  heightTexture?: { texture: THREE.Texture; dispose(): void }
+  minHeight: number
+  maxHeight: number
 }
 
 interface VendorTileMaterialHooks {
@@ -21,6 +24,12 @@ interface VendorTileMaterialHooks {
 }
 
 interface VendorGrass {
+  // Existing GrassWorks terrain metadata and relocation API. Older adapters
+  // without this capability keep the cold invalidation path.
+  terrainData?: VendorTerrainData & { bounds: THREE.Box3 }
+  terrainCenter?: THREE.Vector3
+  cameraTile?: { x: number; z: number }
+  repositionTiles?(x: number, z: number): void
   update(clock: VendorClock): void
   refreshTerrain(): Promise<VendorTerrainData>
   setEnabled(enabled: boolean): VendorGrass
@@ -188,7 +197,70 @@ export function nearGrassPalette(input: NearGrassSeason, out: Palette): Palette 
   return out
 }
 
+// The settled map still owns all vendor culls. Only an overdue swap opens
+// newly supported geometry, around the same terrain root as the blade shader.
+function bindAdmission(next: FieldBuffer, prev: FieldBuffer) {
+  const terrain = next.grass.terrainData
+  if (!terrain?.heightTexture || !prev.grass.terrainData?.heightTexture) return
+  const oldHeight = texture(prev.grass.terrainData.heightTexture.texture)
+  const height = texture(terrain.heightTexture.texture)
+  const from = texture(prev.mask)
+  const to = texture(next.mask)
+  const elapsed = uniform(1)
+  const previousView = uniform(new THREE.Matrix4())
+  const centers = uniform(new THREE.Vector4())
+  const range = uniform(new THREE.Vector4())
+  const instance = attribute('instancePosition', 'vec3')
+  // Spread the starts over 100 ms of a half-second transition.
+  const delay = attribute('instanceData', 'vec4').z.mul(0.2)
+  // Tiles share a position graph. Keep its program cache key shared when
+  // new tiles enter view, but never share recovery uniforms across buffers.
+  const wrapped = new Map<THREE.Node, THREE.Node>()
+  next.group.traverse((o) => {
+    const mat = (o as THREE.Mesh).material as THREE.NodeMaterial | undefined
+    const vendor = mat?.positionNode
+    if (!mat || !vendor || !mat.userData.setGrassMap) return
+    const cached = wrapped.get(vendor)
+    if (cached) {
+      mat.positionNode = cached
+      return
+    }
+    const position = Fn(() => {
+      const result = (vendor as THREE.Node<'vec3'>).toVar()
+      // Preserve the vendor's rejected-vertex sentinel, including its 5% gate.
+      If(elapsed.lessThan(1).and(result.y.lessThan(1e8)), () => {
+        const xz = modelWorldMatrix.mul(vec4(instance, 1)).xz
+        const uv = xz.sub(centers.zw).div(FIELD_SIZE_M).add(0.5)
+        const oldUV = xz.sub(centers.xy).div(FIELD_SIZE_M).add(0.5)
+        const oldY = oldHeight.sample(oldUV).r.mul(range.w).add(range.z)
+        const clip = previousView.mul(vec4(xz.x, oldY, xz.y, 1))
+        // A natural entrant already crossed the screen edge. Do not hide it.
+        If(clip.x.abs().lessThan(clip.w).and(clip.y.abs().lessThan(clip.w))
+          .and(clip.z.greaterThan(0)).and(clip.z.lessThan(clip.w)), () => {
+          const y = height.sample(uv).r.mul(range.y).add(range.x).toVar()
+          const old = from.sample(oldUV).r.oneMinus()
+          const target = to.sample(uv).r.oneMinus().max(0.05)
+          const initial = old.lessThan(0.05).select(0, old.div(target))
+          // Delay by a stable instance key. Interpolate width separately so
+          // tiny blades never open at sqrt(t) speed from zero.
+          const t = elapsed.sub(delay).div(delay.oneMinus()).clamp()
+          const scale = t.mix(initial, 1)
+          const width = t.mix(initial.sqrt(), 1)
+          const root = vec3(instance.x, y, instance.z)
+          const base = old.lessThan(0.05).select(y, t.mix(oldY, y))
+          result.assign(vec3(instance.x, base, instance.z).add(result.sub(root).mul(vec3(width, scale, width))))
+        })
+      })
+      return result
+    })()
+    wrapped.set(vendor, position)
+    mat.positionNode = position
+  })
+  return { elapsed, targetAge: 1, previousView, centers, range, height, oldHeight }
+}
+
 interface FieldBuffer {
+  admission?: ReturnType<typeof bindAdmission>
   grass: VendorGrass
   group: THREE.Scene
   proxy: THREE.Mesh
@@ -199,6 +271,8 @@ interface FieldBuffer {
   chain: Promise<void>
   centerX: number
   centerZ: number
+  originX: number
+  originZ: number
   coverShare: number
 }
 
@@ -283,6 +357,8 @@ export class BladeGrassField {
   private active = 0
   private job: FieldJob | null = null
   private lost = false
+  private pendingAdmission: 'forced' | 'catchup' | null = null
+  private readonly lastView = new THREE.Matrix4()
   private shiftWaitFrames = 0
   private readonly clock = { elapsed: 0, delta: 0, getElapsed: () => this.clock.elapsed, getDelta: () => this.clock.delta }
   private readonly palette: Palette = { base: new THREE.Color(), tip: new THREE.Color(), variation: new THREE.Color(), heightScale: 1 }
@@ -377,9 +453,14 @@ export class BladeGrassField {
       field.buffers.push(buf)
       field.job = null
     }
+    field.bindAdmissions()
     field.active = 0
     field.buffers[0].group.visible = true
     return field
+  }
+
+  private bindAdmissions(): void {
+    for (const [i, buf] of this.buffers.entries()) buf.admission = bindAdmission(buf, this.buffers[1 - i])
   }
 
   private setWorldOffset: ((x: number, z: number) => void) | null = null
@@ -407,11 +488,59 @@ export class BladeGrassField {
       this.swapTo(job)
       return
     }
+    if (this.rebaseActive(delta)) {
+      // The standby was sampled in the new frame. Its eventual refresh can
+      // finish normally. A pre-shift job is discarded before activation.
+      if (job?.shiftDelta?.equals(delta)) job.shiftDelta = null
+      this.pendingAdmission = 'forced'
+      this.lastView.multiplyMatrices(this.ctx.camera.projectionMatrix, this.ctx.camera.matrixWorldInverse)
+        .multiply(new THREE.Matrix4().makeTranslation(delta.x, 0, delta.z))
+      return
+    }
     this.invalidate(this.ctx.camera.position.clone().sub(delta), this.forward)
+  }
+
+  /** A forced horizontal rebase changes coordinates, not the sampled terrain. */
+  private rebaseActive(delta: THREE.Vector3): boolean {
+    const buf = this.buffers[this.active]
+    const origin = this.ctx.spline.originOffset
+    if (this.lost || !buf || delta.y !== 0) return false
+    if (Math.abs(origin.x - delta.x - buf.originX) > 1e-6 || Math.abs(origin.z - delta.z - buf.originZ) > 1e-6) return false
+
+    // The camera rig shifts after this call. Compare in the old frame and
+    // never carry terrain into a disjoint jump.
+    const cam = this.ctx.camera.position
+    const dx = Math.max(0, Math.abs(cam.x - buf.centerX) - FIELD_SIZE_M / 2)
+    const dz = Math.max(0, Math.abs(cam.z - buf.centerZ) - FIELD_SIZE_M / 2)
+    if (Math.hypot(dx, dz) >= MAX_DISTANCE_M) return false
+    const grass = buf.grass
+    const { terrainData, terrainCenter, cameraTile } = grass
+    if (!terrainData?.bounds || !terrainCenter || !cameraTile || !grass.repositionTiles) return false
+
+    buf.centerX = snapToWorldGrid(buf.centerX - delta.x, origin.x)
+    buf.centerZ = snapToWorldGrid(buf.centerZ - delta.z, origin.z)
+    buf.originX = origin.x
+    buf.originZ = origin.z
+    buf.proxy.position.set(buf.centerX, 0, buf.centerZ)
+    buf.proxy.updateMatrixWorld(true)
+    terrainData.bounds.min.sub(delta)
+    terrainData.bounds.max.sub(delta)
+    terrainData.bounds.getCenter(terrainCenter)
+    // Terrain bounds are copied into material uniforms. Keep the existing
+    // height texture, grass map, root hashes and camera-relative tile indices.
+    buf.group.traverse((o) => {
+      const hooks = ((o as THREE.Mesh).material as THREE.Material | undefined)?.userData as VendorTileMaterialHooks | undefined
+      hooks?.setTerrainData?.(terrainData)
+      hooks?.setWorldOffset?.(origin.x, origin.z)
+    })
+    grass.repositionTiles(cameraTile.x, cameraTile.z)
+    return true
   }
 
   public invalidate(focus: THREE.Vector3, forward: THREE.Vector3): void {
     this.lost = true
+    this.pendingAdmission = null
+    for (const b of this.buffers) if (b.admission) b.admission.elapsed.value = 1
     for (const b of this.buffers) b.group.visible = false
     if (forward.lengthSq() > 1e-6) this.forward.set(forward.x, 0, forward.z).normalize()
     const act = this.buffers[this.active]
@@ -465,6 +594,16 @@ export class BladeGrassField {
     const cam = this.ctx.camera.position
     const act = this.buffers[this.active]
 
+    const admission = act.admission
+    if (admission && admission.elapsed.value < 1 && dt > 0) {
+      // Keep the half-second clock within one nominal tick. Allow a quarter
+      // tick more while blades are small, tapering to a full tick at maturity.
+      const tick = 2 / 45
+      const step = tick * (1 + 0.25 * (1 - admission.elapsed.value))
+      admission.targetAge += dt * 2
+      const next = Math.max(admission.elapsed.value + step, admission.targetAge - tick)
+      admission.elapsed.value = Math.min(1, admission.targetAge, next)
+    }
     if (!this.job) {
       const dx = cam.x - act.centerX
       const dz = cam.z - act.centerZ
@@ -479,11 +618,20 @@ export class BladeGrassField {
         this.job = this.startJob(target, tx, tz, null)
       }
     }
+    // A late buffer can already be one recenter behind. Cover only the
+    // immediate catch-up job, never arm a later unrelated ordinary swap.
+    if (!this.job && this.pendingAdmission === 'catchup') this.pendingAdmission = null
     if (this.job) {
-      this.advanceJob(this.job)
-      if (this.job.phase === 'ready' && !this.job.shiftDelta) this.swapTo(this.job)
+      if (!this.job.shiftDelta && (this.job.originX !== this.ctx.spline.originOffset.x || this.job.originZ !== this.ctx.spline.originOffset.z)) {
+        // Let a pending vendor operation settle before reusing its proxy.
+        if (this.job.phase !== 'refresh') this.job = null
+      } else {
+        this.advanceJob(this.job)
+      }
+      if (this.job?.phase === 'ready' && !this.job.shiftDelta) this.swapTo(this.job)
     }
 
+    if (this.pendingAdmission) this.lastView.multiplyMatrices(this.ctx.camera.projectionMatrix, this.ctx.camera.matrixWorldInverse)
     if (!this.lost) act.grass.update(this.clock)
     const nowAct = this.buffers[this.active]
     if (nowAct !== act && !this.lost) nowAct.grass.update(this.clock)
@@ -505,6 +653,7 @@ export class BladeGrassField {
   }
 
   public dispose(): void {
+    this.job = null
     for (const b of this.buffers) {
       b.grass.dispose()
       b.heightTexture?.dispose()
@@ -537,11 +686,28 @@ export class BladeGrassField {
     const nextIdx = this.buffers.indexOf(next)
     this.job = null
     this.lost = false
+    let catchUp = false
+    const a = next.admission
+    if (a) a.elapsed.value = 1
     if (nextIdx !== prevIdx) {
       const prev = this.buffers[prevIdx]
+      const td = next.grass.terrainData
+      const prior = prev.grass.terrainData
+      if (this.pendingAdmission && a && td?.heightTexture && prior?.heightTexture &&
+          prev.originX === next.originX && prev.originZ === next.originZ &&
+          Math.abs(this.ctx.camera.position.x - prev.centerX) < FIELD_SIZE_M / 2 &&
+          Math.abs(this.ctx.camera.position.z - prev.centerZ) < FIELD_SIZE_M / 2) {
+        a.previousView.value.copy(this.lastView)
+        a.centers.value.set(prev.centerX, prev.centerZ, next.centerX, next.centerZ)
+        a.range.value.set(td.minHeight, td.maxHeight - td.minHeight, prior.minHeight, prior.maxHeight - prior.minHeight)
+        a.targetAge = 0
+        a.elapsed.value = 0
+        catchUp = this.pendingAdmission === 'forced'
+      }
       prev.group.visible = false
       prev.grass.setEnabled(false)
     }
+    this.pendingAdmission = catchUp ? 'catchup' : null
     next.grass.setEnabled(true)
     next.group.visible = true
     this.syncWorldOffset()
@@ -591,6 +757,10 @@ export class BladeGrassField {
       return
     }
     if (job.phase === 'mask') {
+      // Protect the old textures only until coverage settles. Grid and
+      // scratch image work can continue up to the actual canvas write.
+      if (job.maskRow + MASK_ROWS_PER_SLICE >= MASK_RES &&
+          (this.buffers[this.active].admission?.elapsed.value ?? 1) < 1) return
       const t0 = performance.now()
       const done = this.paintMask(job, MASK_ROWS_PER_SLICE)
       this.timing.maskMs = Math.max(this.timing.maskMs, performance.now() - t0)
@@ -608,12 +778,21 @@ export class BladeGrassField {
     buf.chain = buf.chain
       .then(() => buf.grass.refreshTerrain())
       .then((td) => {
+        if (this.job !== job) {
+          if (td?.heightTexture !== buf.heightTexture) td?.heightTexture?.dispose()
+          return
+        }
         buf.group.traverse((o) => {
           const mat = (o as THREE.Mesh).material as THREE.Material | undefined
           const hooks = mat?.userData as VendorTileMaterialHooks | undefined
           hooks?.setTerrainData?.(td)
           if (hooks?.setWorldOffset) this.setWorldOffset = hooks.setWorldOffset
         })
+        if (buf.admission && td?.heightTexture) {
+          buf.admission.height.value = td.heightTexture.texture
+          const other = this.buffers[1 - this.buffers.indexOf(buf)].admission
+          if (other) other.oldHeight.value = td.heightTexture.texture
+        }
         if (buf.heightTexture !== td?.heightTexture) buf.heightTexture?.dispose()
         buf.heightTexture = td?.heightTexture ?? null
         if (this.job === job) job.phase = 'ready'
@@ -797,5 +976,7 @@ export class BladeGrassField {
     buf.proxy.updateMatrixWorld(true)
     buf.centerX = job.centerX
     buf.centerZ = job.centerZ
+    buf.originX = job.originX
+    buf.originZ = job.originZ
   }
 }
