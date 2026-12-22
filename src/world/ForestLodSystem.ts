@@ -650,17 +650,6 @@ export class ForestLodSystem {
   public readonly group = new THREE.Group()
 
   private readonly spline: WorldSpline
-  private stopWorldPosVersion = -1
-  private stopWorldPosFn = (stopS: number) => this.spline.sampleLocal(stopS).worldPos
-  private getStopWorldPos() {
-    const v = this.spline.getRebaseVersion()
-    if (v !== this.stopWorldPosVersion) {
-      this.stopWorldPosVersion = v
-      const spline = this.spline
-      this.stopWorldPosFn = (stopS: number) => spline.sampleLocal(stopS).worldPos
-    }
-    return this.stopWorldPosFn
-  }
   private readonly surface: UnifiedWorldSurface
   private readonly pools = new Map<TreeSpeciesId, SpeciesPool>()
   private readonly poolList: SpeciesPool[] = []
@@ -1292,6 +1281,9 @@ export class ForestLodSystem {
     this.sliceCache.clear()
     this.treeJs?.clear()
     this.pendingSliceQueue.length = 0
+    this.staleSlices.clear()
+    this.builtUpVersion = stationKitBuiltUpVersion()
+    this.indexKitTrees()
     this.lastCenterSlice = Math.floor(trainS / TREE_SLICE_STEP_M)
     this.surface.ensureCacheAround(trainS)
 
@@ -1641,7 +1633,7 @@ export class ForestLodSystem {
         continue
       }
       if (insideActiveTown(surface.nearestS, projLat)) continue
-      const inKitCity = insideStationKitCity(surface.nearestS, wx, wz, this.getStopWorldPos(), hash2D(sl * 1.73 + i * 3.07, 21.7))
+      const inKitCity = insideStationKitCity(surface.nearestS, wx, wz, this.surface.getStopWorldPos(), hash2D(sl * 1.73 + i * 3.07, 21.7))
       if (inKitCity && !stationKitGreenAt(wx, wz)) continue
       const builtCover = stationKitBuiltUpCover(wx, wz)
       if (builtCover > 0 && hash2D(sl * 2.11 + i * 1.37, 9.1) < Math.min(BUILT_UP_MAX_THIN, builtCover * BUILT_UP_THIN_PER_COVER)) continue

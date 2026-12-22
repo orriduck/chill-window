@@ -265,7 +265,7 @@ export class UnifiedWorldSurface {
   private stopWorldPosVersion = -1
   private stopWorldPosFn?: StopWorldPos
   /** Refreshes the closure identity on spline rebase so stationKits.ts WeakMap stopPosCaches never holds pre-rebase poses. */
-  private getStopWorldPos() {
+  public getStopWorldPos(): StopWorldPos {
     const v = this.spline.getRebaseVersion()
     if (!this.stopWorldPosFn || v !== this.stopWorldPosVersion) {
       this.stopWorldPosVersion = v

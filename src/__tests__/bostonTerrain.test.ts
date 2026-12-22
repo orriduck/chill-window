@@ -24,6 +24,33 @@ const dem = decodeStationKitTerrain(raw)
 describe('Boston South MassGIS disk', () => {
   afterEach(() => setStationKitTerrain(id, null))
 
+  it('drops a pending through kit even at identical chainage and invalidates the old terrain frame', () => {
+    const spline = new WorldSpline(stopS)
+    const surface = new UnifiedWorldSurface(spline)
+    const sys = new StationSurroundingsSystem(
+      spline, surface, { uDaylight: uniform(1), uWetness: uniform(0), uSnowCover: uniform(0) },
+      null, () => new Promise<string>(() => {})
+    )
+    try {
+      const through = surface.getStopWorldPos()
+      sys.update(stopS, 1 / 45)
+      expect(sys.getDiagnostics().stations).toHaveLength(1)
+      spline.bostonDeparture = true
+      sys.dropUnlessNear(stopS)
+      expect(sys.getDiagnostics().stations).toHaveLength(0)
+      spline.rebaseToS(stopS)
+      const local = surface.getStopWorldPos()
+      expect(local).not.toBe(through)
+      expect(local(stopS)).toMatchObject({ x: 0, z: 0, fx: 0, fz: 1 })
+      expect(spline.sampleLocal(stopS).worldPos.z).toBeCloseTo(81.96)
+      spline.bostonDeparture = false
+      spline.rebaseToS(stopS)
+      expect(surface.getStopWorldPos()).not.toBe(local)
+    } finally {
+      sys.dispose()
+    }
+  })
+
   it('retains the aligned survey on ordinary kit refresh and resolves both sides of the island shore', async () => {
     expect(await writeTerrainGrid(id, 'docs/landscape/stations/osm', 'public/stations')).toMatchObject({ n: 309, cellM: 75, source: raw.source })
     expect(stationTerrainRadius(dem)).toBe(11500)

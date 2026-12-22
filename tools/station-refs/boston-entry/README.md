@@ -1,8 +1,10 @@
 # Boston South departure geometry
 
-This local prototype starts at Boston South when there is no saved journey.
-An explicit Atlas boarding still uses the global timetable, including its through
-version of Boston. The two models must never share the same train path.
+Starting without a save or choosing Boston South from either Atlas opens
+track 4 for Back Bay and Route 128. A saved global ride, including one at
+the same distance, continues on the through service to Portland. Previewing
+and cancelling preserves that ride. Boarding commits the selected service.
+Other Atlas stations retain their global timetable.
 
 ## Sources and coordinates
 
@@ -247,7 +249,17 @@ through the repository's Blender and Meshopt pipeline. Run
 Both write only the local alternative models in `src/world/boston`. Existing
 station packs are still needed for terrain, vegetation and other station data.
 Use `node_modules/.bin/vite --host 127.0.0.1` with the prepared packs and a fresh
-browser profile. Choose Start ride. Do not clear an existing user's storage.
+browser profile. Choose Start ride. With an existing ride, choose Boston South
+on the entry timetable or the in-ride map, then Board train. No storage reset is needed.
+
+For a CPU-only regression, run `node scripts/probe-boston-boarding.mjs` with
+the same packs and local Chrome. It serves a temporary Vite entry on loopback,
+uses a throwaway profile, and skips GPU initialization and rendering. The
+probe clicks the React controls and checks the parsed station meshes, sockets,
+car poses, signage inputs, Atlas position and saved journey. It injects one
+expected HTTP 503 for the terminal and delays one decoded GLB across cancellation
+and re-selection. Both cases must keep the old save until boarding. This checks
+scene state, not rendered pixels or performance.
 
 Route 128 is a held boundary. The global leg to Portland heads the other way.
 A future continuation needs a service decision and a verified connection.

@@ -373,7 +373,14 @@ export class StationMotion {
    * docked and dwelling at its first-lap platform exactly as after a normal arrival.
    */
   public startFromStation(stationZeroIndex: number): StationDescriptor {
-    const st = this.jumpToStationDwell(Math.max(0, Math.floor(stationZeroIndex)) + 1)
+    const index = Math.max(0, Math.floor(stationZeroIndex)) + 1
+    // Only an explicit boarding chooses this branch. Untagged saves and
+    // arrivals at the same global chainage still use the through service.
+    if (index === SOUTH) {
+      this.startBoston()
+      return this.getNextStation()
+    }
+    const st = this.jumpToStationDwell(index)
     this.hold = false
     return st
   }
@@ -403,6 +410,7 @@ export class StationMotion {
    * docks peacefully if within 25 m of a station platform, otherwise resumes cruising cleanly.
    */
   public resumeAtDistance(savedS: number, bootDwellSec = INITIAL_BOOT_DWELL_SEC): void {
+    this.bostonDeparture = false
     const safeS = Math.max(0, Number.isFinite(savedS) ? savedS : 0)
     const nearest = getNearestStationAtDistance(safeS)
     const fold = terminusFoldNear(safeS, 0)

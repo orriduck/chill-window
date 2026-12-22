@@ -12,7 +12,7 @@ import {
 import { regionsWantedAt } from '../world/regions/RegionAssetStreamer'
 
 describe('Atlas station preparation', () => {
-  it('docks every station at its first-lap platform, dwelling with doors open and the correct next stop', () => {
+  it('docks every pick with its platform door policy and correct departing service', () => {
     for (const st of GLOBAL_STATIONS) {
       const motion = new StationMotion(12_345, 85)
       motion.setHold(true)
@@ -28,7 +28,9 @@ describe('Atlas station preparation', () => {
 
       const snap = motion.getSnapshot()
       expect(snap.currentStation?.stationId).toBe(st.id)
-      expect(snap.doorsOpen).toBe(true)
+      const terminal = st.id === 'boston-south'
+      expect(motion.bostonDeparture).toBe(terminal)
+      expect(snap.doorsOpen).toBe(!terminal)
 
       const nearest = getNearestStationAtDistance(motion.s)
       expect(nearest.station.id).toBe(st.id)
@@ -37,7 +39,7 @@ describe('Atlas station preparation', () => {
 
       motion.departNow()
       expect(motion.getNextStation().stationId).toBe(
-        GLOBAL_STATIONS[(st.index + 1) % GLOBAL_STATION_COUNT].id
+        terminal ? 'back-bay' : GLOBAL_STATIONS[(st.index + 1) % GLOBAL_STATION_COUNT].id
       )
     }
   })

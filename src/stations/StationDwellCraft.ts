@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { abs, color, exp, float, mix, normalLocal, normalView, normalWorld, positionLocal, positionViewDirection, pow, smoothstep, texture } from 'three/tsl'
 import { getSharedTslNoiseTexture } from '../core/tslNoise'
 import { worldXZ } from '../core/worldAnchor'
+import { bostonStops } from '../world/boston/BostonDeparture'
 import type { StationDescriptor } from '../world/BiomeRegistry'
 import { GLOBAL_STATION_COUNT, ISLAND_PLATFORM_TRACK2_LAT_M, getStationSpecByIndex } from '../world/GlobalRailNetwork'
 
@@ -209,7 +210,7 @@ function nextStationSpec(currentIndex1: number, step: number) {
 }
 
 /** Period- and country-authentic hanging departure PID board specification driven by live route & solar time. */
-export function resolvePlatformPidSpec(desc: StationDescriptor, localSolarTime = 10.17): PlatformPidSpec {
+export function resolvePlatformPidSpec(desc: StationDescriptor, localSolarTime = 10.17, bostonDeparture = false): PlatformPidSpec {
   const next1 = nextStationSpec(desc.index, 1)
   const next2 = nextStationSpec(desc.index, 2)
   const dep1 = formatClockHHMM(localSolarTime + 3 / 60)
@@ -461,6 +462,7 @@ export function resolvePlatformPidSpec(desc: StationDescriptor, localSolarTime =
       ]
     }
   }
+  const local = bostonDeparture && desc.stationId === 'boston-south'
   return {
     bgHex: '#101e30',
     headerBgHex: '#172c47',
@@ -471,16 +473,20 @@ export function resolvePlatformPidSpec(desc: StationDescriptor, localSolarTime =
     timeHex: '#ffd268',
     serviceBadgeBg: '#c84b31',
     serviceBadgeText: '#ffffff',
-    headerTitle: 'Departures',
-    platformLabel: 'Plat 1',
+    headerTitle: local ? 'Northeast Corridor' : 'Departures',
+    platformLabel: local ? 'Track 4' : 'Plat 1',
     footerLabel: `${desc.operator} · ${desc.name}`,
-    ...base
+    rows: local ? [
+      { service: 'Next', destination: bostonStops[1].name, timeLabel: '', trackLabel: '4', highlight: true },
+      { service: 'End', destination: bostonStops[2].name, timeLabel: '', trackLabel: '4' }
+    ] : base.rows
   }
 }
 
 export function createPlatformPidTexture(
   desc: StationDescriptor,
-  localSolarTime = 10.17
+  localSolarTime = 10.17,
+  bostonDeparture = false
 ): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null
   const canvas = document.createElement('canvas')
@@ -489,7 +495,7 @@ export function createPlatformPidTexture(
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
 
-  const spec = resolvePlatformPidSpec(desc, localSolarTime)
+  const spec = resolvePlatformPidSpec(desc, localSolarTime, bostonDeparture)
 
   // Outer enclosure field
   ctx.fillStyle = spec.bgHex
@@ -670,13 +676,14 @@ export function buildHangingPlatformPidBoard(
   placement: PlatformPidPlacement,
   ironMat: THREE.MeshStandardNodeMaterial,
   localSolarTime = 10.17,
-  initialEmissiveIntensity = 0.45
+  initialEmissiveIntensity = 0.45,
+  bostonDeparture = false
 ): BuiltPlatformPid {
   const group = new THREE.Group()
   group.name = `PlatformPidBoard_${desc.stationId}`
   group.position.set(placement.x, placement.y, placement.z)
 
-  const tex = createPlatformPidTexture(desc, localSolarTime)
+  const tex = createPlatformPidTexture(desc, localSolarTime, bostonDeparture)
   const clampedEmissive = Math.min(CANOPY_POOL_LIGHT_CONFIG.pidMaxEmissiveIntensity, Math.max(0.20, initialEmissiveIntensity))
   const screenMat = new THREE.MeshStandardNodeMaterial({
     color: '#ffffff',

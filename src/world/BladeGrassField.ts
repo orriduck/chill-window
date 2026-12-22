@@ -363,7 +363,6 @@ export class BladeGrassField {
   private readonly clock = { elapsed: 0, delta: 0, getElapsed: () => this.clock.elapsed, getDelta: () => this.clock.delta }
   private readonly palette: Palette = { base: new THREE.Color(), tip: new THREE.Color(), variation: new THREE.Color(), heightScale: 1 }
   private readonly lastPalette = { base: '', tip: '', variation: '', heightScale: -1 }
-  private readonly stopWorldPos = (stopS: number) => this.ctx.spline.sampleLocal(stopS).worldPos
   private readonly forward = new THREE.Vector3(0, 0, -1)
   private snowCover = 0
   private bakedSnow = 0
@@ -851,7 +850,7 @@ export class BladeGrassField {
       const wet = lw.marsh + lw.riverForest > 0.26
       if (!wet && lw.coast > 0.2) return 0
     }
-    if (insideStationKitCity(s, gx, gz, this.stopWorldPos)) return 0
+    if (insideStationKitCity(s, gx, gz, this.ctx.surface.getStopWorldPos())) return 0
     let cover = (1 - smooth01(0.6, 0.78, slope) * 0.6) * grassThroughSnow(this.snowCover, gx, gz)
     if (absLat < 42 && sampleSettlementDensity(s).zone === 'approach') cover *= 0.55
     return cover
