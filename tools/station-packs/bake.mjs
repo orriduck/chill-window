@@ -140,9 +140,13 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
     const parts = []
     let kitBuf = rawKitBuf
     if (bakeScene) {
+      // Reviewed traces are offline bake inputs, never part of the streamed kit.
+      const path = join(__dirname, '../../docs/landscape/stations/footways', id + '.json')
+      const footway = existsSync(path) ? readFileSync(path) : null
       const inputHash = sha(
         Buffer.concat([
           Buffer.from(`v${PACK_FORMAT_VERSION}:${BAKE_GLB_SCHEMA_VERSION}:${BAKE_GLB_SOURCE_HASH}:${id}:${facts.reversal ?? 'none'}:`),
+          ...(footway ? [footway, readFileSync(join(__dirname, 'footway.mjs')), readFileSync(join(__dirname, '../station-refs/lib/geo.mjs'))] : []),
           rawKitBuf,
           ...(id === 'zurich-hb' || rawKitBuf.includes('"districtWays"') ? [districtSource] : []),
           terrainEncoded ? terrainEncoded.buf : Buffer.alloc(0),
@@ -167,6 +171,7 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
         const baked = await bakeScene({
           id,
           kit: JSON.parse(rawKitBuf.toString('utf8')),
+          ...(footway ? { footway: JSON.parse(footway.toString('utf8')) } : {}),
           hasHero: Boolean(heroBuf),
           heroBounds,
           terrain: terrainEncoded
