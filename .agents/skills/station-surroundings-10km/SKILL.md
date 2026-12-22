@@ -103,6 +103,8 @@ npm run score:landscape -- --station <id> --runs 3 --approach
 
 ## 5. Iteration Log & Open Gaps
 
+- [2026-12-22, Penn west approach](../../../docs/landscape/stations/evidence/six-city/penn-west/README.md) — Separate the two A and five B buildings, three far hulls and 63 tree pairs in the source kit. Moving them only in the bake leaves the streamed kit inconsistent with its source.
+
 - [2026-12-22, Hongqiao](../../../docs/landscape/stations/evidence/six-city/followup/README.md) — Keep the 21 whole mapped rail ways. When raising the departure crossing, remove its three source rows from the flat road bake and check the downward faces over the yard.
 Append one dated line per PR that changes this domain (link PR/commit + evidence).
 

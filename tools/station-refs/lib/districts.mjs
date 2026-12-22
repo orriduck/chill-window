@@ -130,5 +130,35 @@ export function buildDistrict(card, mass, buildKit) {
       row[2] = 0xbeada1
     }
   }
+  return id === 'new-york-penn' ? splitPennLevels(kit) : kit
+}
+
+// Manhattan West, in the Penn card's (along, left) frame. Only the street
+// level owns these footprints. Otherwise the live B mesh grows through A.
+function splitPennLevels(kit) {
+  const upper = { buildings: [], trees: [] }
+  const inBlock = (a, l) => a >= -600 && a <= -435 && l >= -67 && l <= 80
+  for (const ring of ['a', 'b', 'bf']) {
+    const near = ring === 'a'
+    kit[ring] = kit[ring].filter(row => {
+      const pts = row.slice(near ? 5 : 1).map(x => near ? x : x * 10)
+      if (!pts.every((a, i) => i % 2 || inBlock(a / 10, pts[i + 1] / 10))) return true
+      if (near) upper.buildings.push(row)
+      if (ring === 'b') upper.buildings.push([row[0], 0, -1, 0, 2, ...pts])
+      return false
+    })
+  }
+  // Preserve the map coordinates of the plaza trees as paired decimetres.
+  const trees = []
+  for (let i = 0; i < kit.trees.length; i += 2) {
+    const a = kit.trees[i], l = kit.trees[i + 1]
+    if (inBlock(a / 10, l / 10)) upper.trees.push([a, l])
+    else trees.push(a, l)
+  }
+  kit.trees = trees
+  upper.ninth = kit.roads.find(r => r[3] === -4293 && r[4] === 844 && r[5] === -4312 && r[6] === -727)
+  if (!upper.ninth || upper.buildings.length !== 7) throw new Error('Review Manhattan West against the refreshed Penn card')
+  kit.roads = kit.roads.filter(r => r !== upper.ninth)
+  kit.districtDeck = upper
   return kit
 }

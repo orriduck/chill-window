@@ -1,9 +1,10 @@
 // Offline Ring A geometry, in metres from railhead. The Blender members are
 // closed solids. Use the same flat triangles and quantization as the district.
+import { addPennWest } from './pennWest.mjs'
 import { readFileSync } from 'node:fs'
 const bays = JSON.parse(readFileSync(new URL('./districtBays.json', import.meta.url)))
 
-export function addPlatformBays({ id, districtDeparture }, world, geom, acc, rgb, ground) {
+export function addPlatformBays({ id, districtDeparture, districtDeck }, world, geom, acc, rgb, ground) {
   const solid = (points, tint, surface = geom.SURF_PLAIN) => {
     const vertices = points.map(([l, y, a]) => {
       const [x, z] = world([a, l])
@@ -36,7 +37,10 @@ export function addPlatformBays({ id, districtDeparture }, world, geom, acc, rgb
   const kit = { box, solid, member, glass: geom.SURF_GLASS }
   if (id === 'shanghai-hongqiao') hongqiao(kit, districtDeparture, (p) => ground(world(p)))
   if (id === 'paris-gare-de-lyon') lyon(kit)
-  if (id === 'new-york-penn') penn(kit)
+  if (id === 'new-york-penn') {
+    addPennWest(kit, districtDeck, world, geom, acc, ground)
+    penn(kit)
+  }
 }
 
 function hongqiao({ box, solid, member, glass }, departure, grade) {
@@ -176,8 +180,6 @@ function penn({ box, solid, member }) {
   const iron = 0x37444a,
     concrete = 0x676969,
     edge = 0xc79f4c
-  // Stop at Ninth. Extending into Manhattan West would bring above-deck
-  // trees and buildings into the railway without a second ground surface.
   const width = 44
   box(-width, width, -430, 121, 9.15, 11.4, 0x393f43)
   for (const side of [-1, 1]) {
@@ -187,7 +189,6 @@ function penn({ box, solid, member }) {
       [side * (width + 1.1), h, a],
       [side * width, h, a]
     ]
-    solid([...panel(-439, 0.4), ...panel(-430, 9.2)], 0x787674)
     solid([...panel(-430, 9.2), ...panel(121, 9.2)], 0x34383c)
     for (const y of [1.85, 2.45, 6.15]) {
       box(side * 43.6 - 0.22, side * 43.6 + 0.22, -430, 121, y, y + 0.16, 0x22282c)

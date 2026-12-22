@@ -7,6 +7,7 @@ const [out, ...names] = process.argv.slice(2)
 const cases = {
   shanghai: ['shanghai', -258, 0, 24, 12],
   paris: ['paris', -191, 1, 280, 8],
+  dyer: ['ny', -632, 0, 25, 12],
   ny: ['ny', -475, 0, 25, 12],
   station: ['ny', -138, 0, 25, 12],
   edge: ['shanghai', -1450, 0, 8, 16]
