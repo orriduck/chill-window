@@ -1,3 +1,4 @@
+import { rideStorage } from '../debug/localDebugSession'
 import type { WeatherPreset } from '../store/trainStore'
 
 export const TRAVEL_JOURNAL_STORAGE_KEY = 'chill-window-journal-v1'
@@ -36,7 +37,7 @@ function resolveStorage(
   storage?: Pick<Storage, 'getItem' | 'setItem'> | null
 ): Pick<Storage, 'getItem' | 'setItem'> | null {
   if (storage !== undefined) return storage
-  return typeof localStorage !== 'undefined' ? localStorage : null
+  return rideStorage()
 }
 
 function isValidEntry(raw: unknown): raw is TravelJournalEntry {

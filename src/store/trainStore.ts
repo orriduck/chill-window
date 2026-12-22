@@ -1,3 +1,4 @@
+import { rideStorage } from '../debug/localDebugSession'
 import { create } from 'zustand'
 import { CABIN_PROP_CATALOG, type CabinPropId } from '../train/cabinThemes'
 import { cabinMemory } from '../train-interior/cabinState'
@@ -33,7 +34,7 @@ export function resolveCameraMode(raw: unknown): CameraMode {
 export function loadPersistedCameraMode(
   storage?: Pick<Storage, 'getItem' | 'setItem'> | null
 ): CameraMode {
-  const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null)
+  const store = storage ?? rideStorage()
   if (!store) return 'window'
   try {
     const raw = store.getItem(CAMERA_MODE_STORAGE_KEY)
@@ -52,7 +53,7 @@ export function savePersistedCameraMode(
   mode: CameraMode,
   storage?: Pick<Storage, 'setItem'> | null
 ): void {
-  const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null)
+  const store = storage ?? rideStorage()
   if (!store) return
   try {
     store.setItem(CAMERA_MODE_STORAGE_KEY, resolveCameraMode(mode))
@@ -79,7 +80,7 @@ export interface PersistedJourneyProgress {
 export function loadPersistedJourneyProgress(
   storage?: Pick<Storage, 'getItem'> | null
 ): PersistedJourneyProgress | null {
-  const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null)
+  const store = storage ?? rideStorage()
   if (!store) return null
   try {
     const raw = store.getItem(JOURNEY_PROGRESS_STORAGE_KEY)
@@ -105,7 +106,7 @@ export function savePersistedJourneyProgress(
   progress: PersistedJourneyProgress,
   storage?: Pick<Storage, 'setItem'> | null
 ): void {
-  const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null)
+  const store = storage ?? rideStorage()
   if (!store) return
   if (!Number.isFinite(progress.routeDistanceM) || progress.routeDistanceM < 0) return
   try {
@@ -137,7 +138,7 @@ export function resolveCarriageId(raw: unknown): CarriageId {
 export function loadPersistedCarriageId(
   storage?: Pick<Storage, 'getItem' | 'setItem'> | null
 ): CarriageId {
-  const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null)
+  const store = storage ?? rideStorage()
   if (!store) return 'lounge'
   try {
     const raw = store.getItem(ACTIVE_CARRIAGE_STORAGE_KEY)
@@ -156,7 +157,7 @@ export function savePersistedCarriageId(
   carriage: CarriageId,
   storage?: Pick<Storage, 'setItem'> | null
 ): void {
-  const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null)
+  const store = storage ?? rideStorage()
   if (!store) return
   try {
     store.setItem(ACTIVE_CARRIAGE_STORAGE_KEY, resolveCarriageId(carriage))
