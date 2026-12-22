@@ -140,7 +140,21 @@ try {
   await activate('[data-solari-block="options"]')
   await activate('.standby-entry')
   await find('.standby-card').waitFor()
-  await find('.station-scene[data-ready=true]').waitFor()
+  const scene = find('.standby-overlay .station-scene[data-ready=true]')
+  await scene.waitFor()
+  report.standby = await scene.evaluate(el => {
+    const portrait = el.querySelector('.station-portrait img')
+    return {
+      station: portrait?.dataset.station,
+      decoded: !!portrait?.complete && portrait.naturalWidth > 0,
+      blackout: getComputedStyle(el.querySelector('.station-blackout')).opacity,
+      canvases: el.closest('.standby-overlay').querySelectorAll('canvas').length,
+      animations: el.getAnimations({ subtree: true }).length
+    }
+  })
+  assert.deepEqual(report.standby, {
+    station: 'sargans', decoded: true, blackout: '0', canvases: 0, animations: 0
+  })
   await shot('standby')
   await activate('[data-testid=standby-resume]')
   await find('.standby-overlay').waitFor({ state: 'detached' })
