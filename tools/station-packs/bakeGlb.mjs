@@ -17,6 +17,7 @@ import { EXTMeshGPUInstancing, EXTMeshoptCompression, KHRMeshQuantization } from
 import { reorder, weld } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { compileRoadGraph, serializeRoadGraph } from '../station-refs/lib/roadGraph.mjs'
+import { addShenlanApproach } from './shenlanRoad.mjs'
 import { addFootway } from './footway.mjs'
 import { addDistrictDetails } from './districtDetails.mjs'
 import { bakeRoadSplat } from './bakeRoadSplat.mjs'
@@ -298,6 +299,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       omitCorridorRoads: Boolean(roadSplat)
     })
   )
+  if (!compiledRoadGraph) addShenlanApproach(kit, placer, ex, geomMod, streets)
   drain(geomMod.buildTram(kit, placer, ex, streets, ROAD_MAX_DIST_M))
 
   if (footway) {
