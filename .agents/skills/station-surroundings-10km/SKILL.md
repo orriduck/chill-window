@@ -72,6 +72,8 @@ npm run score:landscape -- --station <id> --runs 3 --approach
 
 ## 3. Domain-Specific Gotchas (File-Cited)
 
+- [2026-12-22, Jinghu windows](../../../docs/landscape/stations/evidence/six-city/jinghu/README.md) — Four near buildings and zero street trees left a bare field at −1,790 m under the 2 km city mask. Keep the regional approach beyond the 850 m first row and exclude mapped water and roads before the bake strips the polygons.
+
 - **2026-12-21 — Outer junction attachment preservation:** Free three/four-vertex collapse cut approach connections in the actual Aral 413 and unchanged Shalkar 440 fixtures. Only remove a collinear point between its neighbours; keep the original boundary when the vertex target would cut it. The 600 m boundary, bridge handling and clearance predicates stay unchanged. CPU regression and bounded three-station forced-bake evidence accompany the generator-only patch (`roadJunctionAttachments.test.ts`); this is not a new landscape/GPU acceptance score.
 
 - Keep the original grade below clipped frontage caps. Independent quantisation at T-junctions left gaps in an initially seamless source mesh. [Frontage checks](../../../docs/landscape/stations/FRONTAGES.md)

@@ -1,10 +1,12 @@
 // Offline Ring A geometry, in metres from railhead. The Blender members are
 // closed solids. Use the same flat triangles and quantization as the district.
 import { addPennWest } from './pennWest.mjs'
+import { addJinghuHall } from './jinghuHall.mjs'
 import { readFileSync } from 'node:fs'
 const bays = JSON.parse(readFileSync(new URL('./districtBays.json', import.meta.url)))
 
-export function addPlatformBays({ id, districtDeparture, districtDeck }, world, geom, acc, rgb, ground) {
+export function addPlatformBays(source, world, geom, acc, rgb, ground) {
+  const { id, districtDeparture, districtDeck } = source
   const solid = (points, tint, surface = geom.SURF_PLAIN) => {
     const vertices = points.map(([l, y, a]) => {
       const [x, z] = world([a, l])
@@ -36,6 +38,7 @@ export function addPlatformBays({ id, districtDeparture, districtDeck }, world, 
   }
   const kit = { box, solid, member, glass: geom.SURF_GLASS }
   if (id === 'shanghai-hongqiao') hongqiao(kit, districtDeparture, (p) => ground(world(p)))
+  addJinghuHall(kit, source)
   if (id === 'paris-gare-de-lyon') lyon(kit)
   if (id === 'new-york-penn') {
     addPennWest(kit, districtDeck, world, geom, acc, ground)

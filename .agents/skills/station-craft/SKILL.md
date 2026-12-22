@@ -113,6 +113,8 @@ Whenever a station upgrades from procedural/OSM box to `hero-station.glb`, verif
 
 ## 6. Iteration Log & Open Gaps
 
+- [2026-12-22, Jinghu windows](../../../docs/landscape/stations/evidence/six-city/jinghu/README.md) — A baked hall can replace a roadside house without a hero GLB. Remove the house and avenue together but retain the yard exclusion. All 15 shared station GLBs remain registered.
+
 - [2026-12-22, Penn west approach](../../../docs/landscape/stations/evidence/six-city/penn-west/README.md) — With the rail datum unchanged, add a street deck before extending the roof. The 170 m extension meets the old soffit at Ninth and keeps the 24 service bays on the live curve.
 
 - [2026-12-22, Penn](../../../docs/landscape/stations/evidence/six-city/followup/README.md) — Extending the deck toward Dyer exposed surface trees below the ceiling. Stop at Ninth until street and rail levels are separated. Check the 8.1 m portal against all six game tracks.

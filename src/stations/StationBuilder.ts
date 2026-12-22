@@ -33,7 +33,7 @@ import {
 } from '../world/BiomeRegistry'
 import { terminusFoldForStop } from '../world/terminus'
 import { getNearestStationAtDistance, getStationIndexById } from '../world/GlobalRailNetwork'
-import { hasHeroStation, hasStationKit, kitDrawsStationHouse } from '../world/stations/stationKits'
+import { hasHeroStation, hasStationKit, usesStreetStation } from '../world/stations/stationKits'
 import { WorldSpline, evaluateTrack2LateralOffset, sampleCorridorTerrainHeight } from '../world/WorldSpline'
 import {
   buildBergenGraniteTerminal,
@@ -3266,7 +3266,7 @@ export class StationManager {
         group.add(sigGroup)
       }
 
-      if (!kitDrawsStationHouse(desc.stationId) && desc.stationId !== 'new-york-penn') {
+      if (usesStreetStation(desc.stationId)) {
         // Station Approach Avenue + Streetlamps cleanly behind the Hero Station House (never crossing tracks!)
         const hSign = Math.sign(yardLayout.houseLocalX) || sideSign
         const roadX = yardLayout.houseLocalX + hSign * 8.2
@@ -3300,7 +3300,9 @@ export class StationManager {
         job.stage = 2
         return null
       }
-      const baySlots = yardLayout.canopyBaySlots
+      // Suzhou's single arched roof replaces both rows of timber shelters.
+      const suzhouHall = desc.stationId === 'suzhou-north'
+      const baySlots = suzhouHall ? [] : yardLayout.canopyBaySlots
 
       if (this.assets && this.assets.hasModel(job.canopyKey) && baySlots.length > 0) {
         const bayTpl = this.assets.cloneModel(job.canopyKey, { cloneMaterials: false })
@@ -3415,7 +3417,7 @@ export class StationManager {
       const signFrameBot = new THREE.Mesh(new THREE.BoxGeometry(signW + 0.10, 0.055, 0.11), this.ironMat)
       signFrameBot.position.set(signX, signY - signH * 0.5 - 0.015, signZ)
       staticRoot.add(signFrameTop, signFrameBot)
-      const rodH = isLargeBoard ? 3.1 : 0.86
+      const rodH = suzhouHall ? 9.75 - signY - signH * 0.5 : isLargeBoard ? 3.1 : 0.86
       for (const rx of [-signW * 0.38, signW * 0.38]) {
         const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, rodH, 6), this.ironMat)
         rod.position.set(signX + rx, signY + signH * 0.5 + rodH * 0.5, signZ)
@@ -3427,7 +3429,7 @@ export class StationManager {
         const pidPlacement = computePlatformPidPlacement({
           sideSign,
           canopyRefX: canopyColX - sideSign * 0.9,
-          canopyRefY: PLATFORM_TOP_Y + 3.65,
+          canopyRefY: suzhouHall ? 9.75 : PLATFORM_TOP_Y + 3.65,
           anchorZ: 0,
           terminusEndZ: job.yardLayout.terminusEndZ,
           avoidSockets: [
@@ -3503,7 +3505,7 @@ export class StationManager {
         group.add(holder)
       }
 
-      if (!kitDrawsStationHouse(desc.stationId) && desc.stationId !== 'new-york-penn') {
+      if (usesStreetStation(desc.stationId)) {
         const houseX = yardLayout.houseLocalX
         const houseGroundY = this.sampleJobLocalGroundY(job, houseX, -3.5)
         const houseAnchor = new THREE.Group()

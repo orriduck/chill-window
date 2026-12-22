@@ -1,12 +1,14 @@
 // Keep the city frame identical for the baked streets, buildings and terrain.
 // Called only on freshly parsed offline data. Never modify the source cards.
 import { makeFrame } from './geo.mjs'
+import { Raster } from './raster.mjs'
 
 const colours = {
   'paris-gare-de-lyon': ['ded2b9', 'c7b69c', 'eee5d4', 'bbb6aa'],
   'boston-south': ['a56851', 'bf8062', 'ac9b89', '9caab2'],
   'new-york-penn': ['ac9986', 'b4967d', 'bdb8ae', '83969e'],
   'shanghai-hongqiao': ['dbdcd8', 'a4b3ba', 'bcc2c4', 'cabbaa'],
+  'suzhou-north': ['c8ced0', 'c0c3bf', 'a5b6ba', '9aabad'],
   'beijing-south': ['c5b39e', 'ddd4c4', 'b5856f', 'b7bdc0']
 }
 
@@ -55,6 +57,35 @@ export function alignDistrict(card, mass) {
   }
 }
 
+// Sparse approaches keep regional vegetation. Rasterize the real roads
+// and water before the pack strips the source polygons. The outer kilometre
+// is padding for stationKitTreeKeep's fade. Rows run along, columns left.
+function approachCover(kit) {
+  const grid = new Raster(600, 3000, [])
+  const points = row => {
+    const pts = []
+    for (let i = 0; i < row.length; i += 2) pts.push([row[i + 1] / 10, -row[i] / 10])
+    return pts
+  }
+  for (const water of kit.water) {
+    const rings = water.map(points)
+    grid.fillRings(rings, 1)
+    for (const ring of rings) grid.strokeLine([...ring, ring[0]], 3, 1)
+  }
+  for (const [, , halfDm, ...row] of kit.roads) {
+    // Reserve an extra cell on each side for rounding and tree crowns.
+    grid.strokeLine(points(row), 2 * (halfDm / 10 / grid.mpp + 1), 2)
+  }
+  grid.maskOutsideCircle(2000, 0)
+  let rle = ''
+  for (let i = 0; i < grid.px.length;) {
+    const start = i++
+    while (grid.px[i] === grid.px[start]) i++
+    rle += '.wx'[grid.px[start]] + (i - start)
+  }
+  return { n: grid.size, cellM: grid.mpp, rle }
+}
+
 export function buildDistrict(card, mass, buildKit) {
   const id = card.id
   if (!mass) throw new Error('Missing district massing for ' + id)
@@ -64,6 +95,8 @@ export function buildDistrict(card, mass, buildKit) {
   const hall = ['beijing-south', 'shanghai-hongqiao'].includes(id)
     ? card.buildings.find((p) => p.b === 'train_station').local[0]
     : null
+  const suzhou = id === 'suzhou-north' ? card.station.building : null
+  const island = suzhou && card.station.platforms.find(p => p.id === 'way/476958170')
   card.station = {}
   // Hongqiao's western platform tracks and their approach ways only.
   // Preserve uncut ways for the kit track graph, never replace the running spline.
@@ -84,6 +117,9 @@ export function buildDistrict(card, mass, buildKit) {
     const [westRamp, span, eastRamp] = parts.map(p => p.local.toReversed())
     departure = [...westRamp, ...span.slice(1), ...eastRamp.slice(1)]
     card.roads = card.roads.filter(r => !parts.includes(r))
+  } else if (suzhou) {
+    // Only the opposite island fits outside the unchanged four-track game yard.
+    card.rails = card.rails.filter(r => ['way/387798331', 'way/508376810'].includes(r.id))
   } else card.rails = []
   card.buildings = card.buildings.filter(
     (p) => !['train_station', 'roof', 'no', 'construction'].includes(p.b) && p.local?.[0]?.length >= 4
@@ -103,6 +139,11 @@ export function buildDistrict(card, mass, buildKit) {
         ['way/115948339', 'way/29614632', 'way/265258287', 'way/523612452', 'way/392964430', 'way/520617018'].includes(key)
       )
   )
+  if (suzhou) {
+    if (suzhou.id !== 'way/476958172') throw new Error('Review Suzhou North terminal outline')
+    kit.lc ??= approachCover(kit)
+    kit.suzhouOutline = { hall: suzhou.local[0], island: island.local[0] }
+  }
   if (hall) kit.districtHall = hall
   if (departure) kit.districtDeparture = departure
   // These two plinths carry separate upper volumes in districtDetails.mjs.
