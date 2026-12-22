@@ -105,6 +105,8 @@ npm run score:landscape -- --station <id> --runs 3 --approach
 
 Append one dated line per PR that changes this domain (link PR/commit + evidence).
 
+- [Six-city window evidence, 2026-12-21](../../../docs/landscape/stations/evidence/six-city/README.md) — A box with an upward cap leaves daylight under a suspended eave. Share the edge vertices between adjacent roof sections and include downward-facing soffits for passengers looking up from the platform.
+
 - **2026-12-19 (v2.4.139–v2.4.156):** Landed Road Stages A1, A2, B1 (`roadGraph.mjs`), B1b (outer simplification + junction fills), and B2 (`roads.png` 4-bit SDF + `fwidth` TSL mixing, `15/16` fragment textures).
 - **2026-12-20 (v2.4.158–v2.4.175):** Landed steep-slope full-corner grounding (`buildRingB..D`), exact Liang-Barsky `placedBlocked()`, `coastline.mjs` sea polygonizer, `stopWorldPos` rebase refresh, and live snowline + zero-texture apron micro-detail (`31764faa`).
 - **2026-12-20 (Wave 2B — `feat-dem-void-stagec-qa`):** Added conservative interior 8-neighbor single-pixel negative void filter (`filterDemVoids`, `thresholdM = 60`, snapshot 8-neighbor median) in `tools/station-refs/lib/terrainGrid.mjs` with `src/__tests__/demVoidFilter.test.ts`, repairing Port Baku `[60, 72]` (`along=0, left=1800`, `-191.8 m → -12.2 m`; 0 other voids across all 33 shipped `*.terrain.json`). Fixed KartaView API URL (`api.openstreetcam.org → api.kartaview.org`) in `tools/station-refs/lib/visual.mjs` and added offline-safe Stage C open-data QA overlay CLI helper (`tools/station-refs/lib/qaOverlay.mjs`, `npm run refs:stations -- qa-overlay --only <id> --manifest`) covering `swisstopo`, `basemap.at`, `IGN BD ORTHO`, `NAIP`, `Panoramax`, `Mapillary`, and `KartaView` (hard-blocking Google/EOX NC hosts).

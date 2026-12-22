@@ -15,7 +15,7 @@ import {
   type SettlementScale,
   type StationTier
 } from './GlobalRailNetwork'
-import { STATION_KIT_IDS, STATION_KIT_PREVIEW_IDS } from './stations/stationKits'
+import { STATION_DISTRICT_IDS, STATION_KIT_IDS, STATION_KIT_PREVIEW_IDS } from './stations/stationKits'
 
 export const LANDFORM_IDS: readonly LandformId[] = [
   'woodland',
@@ -110,7 +110,7 @@ const STATION_KIT_SEED_BLEND_M = 1_500
 let lockedKitStops: number[] | null = null
 function getLockedKitStops(): number[] {
   if (!lockedKitStops) {
-    const ids = new Set([...STATION_KIT_IDS, ...STATION_KIT_PREVIEW_IDS])
+    const ids = new Set([...STATION_DISTRICT_IDS, ...STATION_KIT_IDS, ...STATION_KIT_PREVIEW_IDS])
     lockedKitStops = []
     for (const id of ids) {
       const idx = getStationIndexById(id)

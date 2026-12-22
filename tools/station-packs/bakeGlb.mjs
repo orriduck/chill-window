@@ -17,6 +17,7 @@ import { EXTMeshGPUInstancing, EXTMeshoptCompression, KHRMeshQuantization } from
 import { reorder, weld } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { compileRoadGraph, serializeRoadGraph } from '../station-refs/lib/roadGraph.mjs'
+import { addDistrictDetails } from './districtDetails.mjs'
 import { bakeRoadSplat } from './bakeRoadSplat.mjs'
 
 export const BAKE_GLB_SCHEMA_VERSION = 8
@@ -269,6 +270,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     })
   )
 
+  addDistrictDetails(kit, placements, placer, geomMod, ringA)
   const streets = geomMod.newAcc()
   const water = geomMod.kitWater(kit)
   const reachM = Math.max(ROAD_MAX_DIST_M, kit.rM ?? 0)

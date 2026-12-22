@@ -128,6 +128,8 @@ Run all four, before and after, on the same shots and the same build settings:
 
 ## 6. Gotchas
 
+- [Six-city window evidence, 2026-12-21](../../../docs/landscape/stations/evidence/six-city/README.md) — When a station point misses the platforms, rebase the buildings, streets, water, greenery, far landmarks and elevation grid together against a mapped rail. Drop visibility tiles that were aggregated at the old origin.
+
 - A forced single-station bake can leave a populated cache entry unchanged. Verify the served pack hash against the cold result. [Frontage checks](../../../docs/landscape/stations/FRONTAGES.md)
 
 **Compare one scene change at a time (2026-12-21).** A fresh single-station bake can change roads even when Ring A matches an archived pack. Decode every accessor and verify a no-change control against the original before attributing a frame or byte difference to facades. A hash mismatch is evidence to inspect, never a saving to credit. Keep a normal, unthrottled-by-test ride for actual frame times and object continuity. Use the frozen camera only for image pairs.

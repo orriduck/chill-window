@@ -41,6 +41,12 @@ export const STATION_KIT_IDS: readonly string[] = [
   'basel-sbb'
 ]
 
+// These packs supply mapped surroundings only. The existing station builder
+// still owns the platforms, running line and headhouse until a full kit ships.
+export const STATION_DISTRICT_IDS: readonly string[] = [
+  'paris-gare-de-lyon', 'boston-south', 'new-york-penn', 'shanghai-hongqiao', 'beijing-south'
+]
+
 /**
  * Compiled kits (scale-out prototype) that load only with `?kits=<id>,...` in the page URL.
  * Built by `npm run refs:stations -- kit --only <id>`; see .agents/skills/scale-out/SKILL.md.
@@ -68,7 +74,7 @@ export function activeStationKitIds(): readonly string[] {
     if (bakePreviewKitId && STATION_KIT_PREVIEW_IDS.includes(bakePreviewKitId) && !extra.includes(bakePreviewKitId)) {
       extra.push(bakePreviewKitId)
     }
-    activeIds = [...STATION_KIT_IDS, ...extra.filter((id) => !STATION_KIT_IDS.includes(id))]
+    activeIds = [...STATION_KIT_IDS, ...STATION_DISTRICT_IDS, ...extra.filter((id) => !STATION_KIT_IDS.includes(id))]
   }
   return activeIds
 }
@@ -101,7 +107,7 @@ export function hasStationKit(id: string): boolean {
 export const HERO_STATION_IDS: readonly string[] = ['zurich-hb']
 
 export function kitDrawsStationHouse(id: string): boolean {
-  return hasStationKit(id)
+  return hasStationKit(id) && !STATION_DISTRICT_IDS.includes(id)
 }
 
 /** True when a station streams a Blender-sculpted `hero-station.glb` via Pack v2 (replaces procedural house/shed/platforms/canopies). */

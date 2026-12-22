@@ -28,6 +28,7 @@ import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { expectedWidthM } from '../../../scripts/lib/roadMetrics.mjs'
 import { makeFrame } from './geo.mjs'
+import { districtIds, buildDistrict } from './districts.mjs'
 import { joinFrontages } from './streetEvidence.mjs'
 
 export const KIT_VERSION = 1
@@ -529,7 +530,7 @@ export function writeKit(id, osmDir, outDir) {
   const palette = existsSync(pPath) ? JSON.parse(readFileSync(pPath, 'utf8')) : null
   const cPath = join(osmDir, `${id}.corridor.json.gz`)
   const corridor = existsSync(cPath) ? JSON.parse(gunzipSync(readFileSync(cPath)).toString('utf8')) : null
-  const kit = buildKit(osm, massing, streets, palette, corridor)
+  const kit = districtIds.includes(id) ? buildDistrict(osm, massing, buildKit) : buildKit(osm, massing, streets, palette, corridor)
   mkdirSync(outDir, { recursive: true })
   const fronts = join(osmDir, '..', 'frontages', `${id}.json`)
   const body = JSON.stringify(existsSync(fronts) ? joinFrontages(osm, kit, JSON.parse(readFileSync(fronts, 'utf8'))) : kit)
