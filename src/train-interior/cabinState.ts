@@ -1,3 +1,4 @@
+import { rideStorage } from '../debug/localDebugSession'
 import type { CarriageId } from '../store/trainStore'
 import { CAR_INTERIOR_REGISTRY } from './CarInteriorSpec'
 
@@ -18,7 +19,7 @@ const key = 'chill-window:car-interiors:v1'
 export function cabinMemory(storage?: Pick<Storage, 'getItem' | 'setItem'>) {
   let saved: Partial<Cabins> = {}
   try {
-    saved = JSON.parse((storage ?? localStorage).getItem(key) ?? '{}')
+    saved = JSON.parse((storage ?? rideStorage())?.getItem(key) ?? '{}')
   } catch { /* Missing or private storage. */ }
   const cabins = {} as Cabins
   for (const id of Object.keys(CAR_INTERIOR_REGISTRY) as CarriageId[]) {
@@ -41,7 +42,7 @@ export function cabinMemory(storage?: Pick<Storage, 'getItem' | 'setItem'>) {
       const next = { ...cabins[id], ...patch }
       cabins[id] = next
       try {
-        (storage ?? localStorage).setItem(key, JSON.stringify(cabins))
+        (storage ?? rideStorage())?.setItem(key, JSON.stringify(cabins))
       } catch { /* Quota or private mode. */ }
       return patch
     }

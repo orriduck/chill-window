@@ -125,13 +125,14 @@ export default defineConfig({
   ...(localVendorReal
     ? {
         resolve: { preserveSymlinks: true, alias: [{ find: /^three$/, replacement: 'three/webgpu' }] },
-        server: { fs: { allow: [__dirname, localVendorReal] } },
-        optimizeDeps: { entries: ['index.html'] }
+        server: { fs: { allow: [__dirname, localVendorReal] } }
       }
     : {}),
   define: {
     __APP_VERSION__: JSON.stringify(APP_VERSION)
   },
+  // Preserve the package-relative worker URL used by the tree variant generator in dev.
+  optimizeDeps: { entries: ['index.html'], exclude: ['@casmo/tree.js'] },
   plugins: [assetHashManifestPlugin(), basisTranscoderPlugin(), react(), previewGzipPlugin()],
   test: {
     // Geometry suites and Git subprocess fixtures contend heavily on shared developer hosts.

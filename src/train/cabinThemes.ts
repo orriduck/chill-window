@@ -1,3 +1,4 @@
+import { rideStorage } from '../debug/localDebugSession'
 export type CabinPropId =
   | 'gramophone'
   | 'sketchbook'
@@ -83,7 +84,7 @@ export interface PersistedCabinPrefs {
 const STORAGE_KEY = 'chill-window:cabin-prefs:v1'
 
 export function loadPersistedCabinPrefs(storage?: Pick<Storage, 'getItem'> | null): PersistedCabinPrefs {
-  const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null)
+  const store = storage ?? rideStorage()
   const fallback: PersistedCabinPrefs = {
     enabledProps: [...DEFAULT_ENABLED_PROPS]
   }
@@ -115,7 +116,7 @@ export function savePersistedCabinPrefs(
   prefs: PersistedCabinPrefs,
   storage?: Pick<Storage, 'setItem'> | null
 ): void {
-  const store = storage ?? (typeof localStorage !== 'undefined' ? localStorage : null)
+  const store = storage ?? rideStorage()
   if (!store) return
   try {
     store.setItem(STORAGE_KEY, JSON.stringify({ enabledProps: prefs.enabledProps }))

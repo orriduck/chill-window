@@ -288,6 +288,10 @@ export class GlobalClimateClock {
   /**
    * Strictly programmatic debug/test override hook (NEVER exposed in normal UI).
    */
+  public getOverride(): ClimateTestOverride | null {
+    return this.override ? { ...this.override } : null
+  }
+
   public setOverride(patch: ClimateTestOverride | null, _loc?: GlobalLocationSample): void {
     if (patch === null) {
       this.override = null
