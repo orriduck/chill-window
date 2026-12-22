@@ -25,6 +25,7 @@ import {
 } from '../ui/DitherBackground'
 import { SOLARI_BLOCK_ORDER, SolariBar, resolveSpeedFlipKey } from '../ui/SolariBar'
 import { StandbyOverlay } from '../ui/StandbyOverlay'
+import depot from '../ui/art/depot.webp'
 import { formatSolariEta } from '../ui/nordicFormat'
 import { App } from '../ui/App'
 import { StationMotion } from '../stations/StationMotion'
@@ -239,7 +240,13 @@ describe('StandbyOverlay, background motion advancement, and top-left streaming 
     )
 
     expect(html).toContain('data-testid="standby-overlay"')
-    expect(html).toContain('data-active="false"')
+    // Standby must be static while its station painting is still decoding.
+    expect(html).toContain('data-station="sargans"')
+    expect(html).toContain('data-ready="false"')
+    expect(html).toContain(`<img class="station-depot" src="${depot}"`)
+    expect(html).toContain('<div class="station-portrait"></div>')
+    expect(html).not.toContain('<canvas')
+    expect(html).not.toContain('journey-horizon')
     expect(html).toContain('Sargans')
     expect(html).toContain('14m')
     expect(html).toContain('Switzerland')
