@@ -50,10 +50,10 @@ base). One 512 × 512 RGBA atlas (1 MB with mips) and a `span` attribute (8 byte
 The worst case is about +0.13 ms on `arrive`, inside the run spread. Capped approach run (1 run): 45 fps, 0 slow
 frames, max 202 draws, worst 120-frame triangles 872,827 / 1,064,323 (approach / depart), the same as 2.4.19. Initial
 JS 529.4 KB gzip: the material and atlas live in the lazy station-kit chunk. Raw numbers:
-[`uncapped-ab.json`](stations/evidence/2.4.20/zurich-hb/facade/uncapped-ab.json).
+historical verification.
 
-**What it bought.** Zurich HB, [2.4.20 scorecard](stations/evidence/2.4.20/zurich-hb/score/scorecard.md) against
-[2.4.17](stations/evidence/2.4.17/zurich-hb/score/scorecard.md), 3 blind judges each:
+**What it bought.** Zurich HB, 2.4.20 scorecard against
+2.4.17, 3 blind judges each:
 
 | Dimension | 2.4.17 | 2.4.20 | Evidence caps 2.4.17 → 2.4.20 | Judges median 2.4.17 → 2.4.20 |
 | --- | --- | --- | --- | --- |
@@ -69,7 +69,7 @@ No dimension dropped. The facade caps are gone: detail is now held only by edge 
 material by nothing measured. The judges did not move, and their notes say why: the views are judged on the empty
 flat grey ground, the faceted mountain backdrop, the missing Landesmuseum and station canopy, and missing street
 props. At delivery size a window detail of a few pixels does not change those verdicts. Before and after window
-shots: [`facade/`](stations/evidence/2.4.20/zurich-hb/facade/).
+shots: historical verification.
 
 **Decision.** Keep it. It removes the facade caps at no measurable cost and makes the near
 rows read as buildings (reveals, sills, rooms behind glass, shopfronts at street level). It does not raise the judged
@@ -119,18 +119,18 @@ lamps at 36 triangles, cars and bollards; zebra strips 3.5k). Frame time with th
 arrive 2.94 ± 0.11 → 2.80 ± 0.24, depart 2.55 ± 0.16 → 2.44 ± 0.18, exterior 2.28 ± 0.23 → 2.25 ± 0.31: no change
 beyond the run spread. The approach run was not repeated (the GPU queue was full); adding the measured +38k to the
 2.4.20 approach worst 120-frame means gives about 911k / 1.10M triangles, still over the 850k budget as before
-(inferred, not measured). Raw numbers: [`uncapped-ab.json`](stations/evidence/2.4.21/zurich-hb/streets/uncapped-ab.json).
+(inferred, not measured). Raw numbers: historical verification.
 
-**What it bought.** Zurich HB, [2.4.21 scorecard](stations/evidence/2.4.21/zurich-hb/score/scorecard.md) against
-[2.4.20](stations/evidence/2.4.20/zurich-hb/score/scorecard.md), 3 blind judges each. Scores held on every judged
+**What it bought.** Zurich HB, 2.4.21 scorecard against
+2.4.20, 3 blind judges each. Scores held on every judged
 dimension (fidelity 1, detail 1, richness 1, material 1, completeness 2, stability 3). The judge medians rose a
 little on richness (1.08 → 1.17) and completeness (1.75 → 1.92); the others held. The 2.4.21 card shows performance 3
 only because its approach run is missing; read it as 2, unchanged. Judges now name the zebra crossings, lamps and
 cars, and still ask for tram tracks, overhead wires, the station canopy, the Landesmuseum and a real ground texture.
 They also call the parked cars "black box props" and note that Zurich crossings are yellow, not white.
 
-**2.4.25 (country paint, car silhouette).** Zurich HB [2.4.25 scorecard](stations/evidence/2.4.25/zurich-hb/score/scorecard.md)
-against [2.4.22](stations/evidence/2.4.22/zurich-hb/score/scorecard.md), 3 blind judges, 1 capture run: fidelity
+**2.4.25 (country paint, car silhouette).** Zurich HB 2.4.25 scorecard
+against 2.4.22, 3 blind judges, 1 capture run: fidelity
 1 → 2, richness 1 → 2, detail 1 → 1, material 1 → 1, completeness 2 → 2, stability 3 → 3 (judge medians 1.42 → 1.5,
 1 → 1.58, 1.08 → 1.33, 1.08 → 1.33, 2 → 2.25). The 2.4.22 card was captured on a branch without the 2.4.21 street layer,
 so this delta covers 2.4.21 and 2.4.25 together. Performance reads 3 only because the approach run is missing; read
@@ -177,7 +177,7 @@ dropped and vsync off, 150 to 180 rAF frames per shot, configs interleaved per r
 same shot (0–255 per channel). `platform` is not deterministic between page loads (people, the passing train): its
 difference is about 7 to 12 for every config, including hex, which cannot change it, so it is left out of the
 difference column. All GPU runs went through the shared GPU lock. Raw numbers:
-[`uncapped-ab.json`](stations/evidence/2.4.19/zurich-hb/fx/uncapped-ab.json).
+historical verification.
 
 **Scorer.** `npm run score:landscape -- --station zurich-hb` on the 2.4.19 experiment build: base with `--runs 2
 --approach`, GTAO (with denoise) and aerial perspective with `--parts near,sweep,refs` (performance from the base run).
@@ -221,7 +221,7 @@ complaint is that "empty flat grey ground", not repetition.
 **Decision.** Drop for now. The street material that landed after the measurement draws asphalt and pavers
 procedurally from the shared noise LUT, and the facade material draws its detail per window, so neither has a tiled
 photo texture to de-repeat. Same depart shot, base and flag:
-[`hex-depart`](stations/evidence/2.4.19/zurich-hb/fx/hex-depart-before-after.webp).
+hex-depart.
 
 ### GTAO (screen-space ambient occlusion)
 
@@ -246,8 +246,8 @@ but it is faint in the station views (pixel difference 2.4 on `arrive`, 1.0 on `
 seen in both tries, because the half-resolution GTAO noise needs temporal filtering to settle, and the pipeline has
 FXAA, not TRAA. The platform props (benches, carts, the station house) already get instanced contact-shadow decals
 (`ContactAOSystem`), which answer the ground-scene-realism "sticker or floating" check without noise. Before and after (left base, right GTAO with denoise):
-[`gtao-arrive`](stations/evidence/2.4.19/zurich-hb/fx/gtao-arrive-before-after.webp),
-[`gtao-skyline`](stations/evidence/2.4.19/zurich-hb/fx/gtao-skyline-before-after.webp).
+gtao-arrive,
+gtao-skyline.
 
 **Decision.** Drop. Grain on every surface costs more realism than the faint contact gain.
 
@@ -271,7 +271,7 @@ Scattering", 2008.
 `horizon-0`, a slight blue shift of the far band only. The existing height fog in
 [`Atmosphere.ts`](../../src/atmosphere/Atmosphere.ts) already turns distance blue (valley tint from 220 m, horizon merge
 from 2.6 km), and at Zurich the far content sits inside the fog's range. Before and after (top base, bottom flag):
-[`aerial-horizon-0`](stations/evidence/2.4.19/zurich-hb/fx/aerial-horizon-0-before-after.webp).
+aerial-horizon-0.
 
 **Decision.** Drop. The physically based term adds nothing the tuned fog does not already give. What the horizon
 sweep shows wrong at Zurich is shape (a dark grey regional band standing above the city skyline, open sky at

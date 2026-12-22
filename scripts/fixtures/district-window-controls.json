@@ -1,0 +1,38 @@
+{
+  "zurich": {
+    "controls": {
+      "id": "zurich-hb",
+      "stop": 44770521
+    }
+  },
+  "boston": {
+    "controls": {
+      "id": "boston-south",
+      "stop": 80475011
+    }
+  },
+  "ny": {
+    "controls": {
+      "id": "new-york-penn",
+      "stop": 80125494
+    }
+  },
+  "shanghai": {
+    "controls": {
+      "id": "shanghai-hongqiao",
+      "stop": 57699817
+    }
+  },
+  "beijing": {
+    "controls": {
+      "id": "beijing-south",
+      "stop": 59084303
+    }
+  },
+  "paris": {
+    "controls": {
+      "id": "paris-gare-de-lyon",
+      "stop": 88932128
+    }
+  }
+}

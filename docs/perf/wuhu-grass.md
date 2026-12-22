@@ -4,7 +4,7 @@ On main `32cdd2ad`, holding the standby terrain refresh past the 90-frame origin
 
 ## Timing
 
-[Paired frame intervals and render durations](evidence/wuhu-grass.csv) in milliseconds. Each column pair covers frames 24–193, including the interval from frame 23 to 24. No screenshots or readbacks occurred in this window. Rates use the reciprocal mean interval between completed JavaScript render submissions. They do not measure display presentation. The short window can slightly exceed the nominal 45 Hz pacing cap.
+Paired frame intervals and render durations in milliseconds. Each column pair covers frames 24–193, including the interval from frame 23 to 24. No screenshots or readbacks occurred in this window. Rates use the reciprocal mean interval between completed JavaScript render submissions. They do not measure display presentation. The short window can slightly exceed the nominal 45 Hz pacing cap.
 
 | Run order | Variant | Submits/s | >50 ms | p99 ms | Peak ms | Median render on 12 tile changes, ms |
 |---|---|---:|---:|---:|---:|---:|

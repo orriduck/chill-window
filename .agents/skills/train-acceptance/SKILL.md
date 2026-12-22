@@ -5,6 +5,8 @@ description: Accept or reject the player's train (exterior and carriage interior
 
 # Train acceptance
 
+> Report results in chat. Do not record screenshots or videos or commit generated verification attachments. See the repository AGENTS.md verification reporting policy.
+
 The train profile of [landscape-acceptance](../landscape-acceptance/SKILL.md): the same scale (0–4, 3 = pass,
 4 = a real photo), the same combine rule (lowest of measured, judges' median and every cap), the same blind judges and
 the same verdict and merge rules. Only the shots, the references and the caps differ. Read that skill first; this one
@@ -70,7 +72,7 @@ both frames; exterior photos are judged by the judges, not by pixels.
 
 ## 5. Report
 
-As in landscape-acceptance: lead with the verdict and the top three causes, attach the scorecard and side-by-sides,
+As in landscape-acceptance: lead with the verdict and the top three causes, report scorecard results in chat,
 classify each finding as proven or inferred. **Calibration:** v2.4.27 (the first baseline) must show what the shots
 plainly show; if the card disagrees with the renders, fix the rule in `trainScore.mjs` and its test before you report.
 

@@ -1,4 +1,4 @@
-// Run under lockf with a loopback Vite dev server. See the six-city follow-up scorecard.
+// Run under lockf with a loopback Vite dev server. Reports stay in the local output directory; share results in chat.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { launchWebGpuBrowser, waitForEngine } from './lib/browser.mjs'
 import { summariseFrames } from './lib/frameStability.mjs'
@@ -16,7 +16,7 @@ const cases = {
   station: ['ny', -138, 0, 25, 12],
   edge: ['shanghai', -1450, 0, 8, 16]
 }
-const records = JSON.parse(readFileSync('docs/landscape/stations/evidence/six-city/measurements.json'))
+const records = JSON.parse(readFileSync('scripts/fixtures/district-window-controls.json'))
 
 records.suzhou = { controls: { id: 'suzhou-north', stop: 57777637 } }
 mkdirSync(out, { recursive: true })

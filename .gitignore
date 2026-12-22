@@ -10,3 +10,10 @@ __pycache__/
 .verify
 .cache
 public/packs
+
+# Generated verification outputs are reported in chat, not committed.
+docs/**/evidence/
+docs/landscape/frame-share/*.webp
+docs/landscape/frame-share/lighting-*/
+docs/landscape/frame-share/RANKED.md
+docs/landscape/scale-out/round-3/

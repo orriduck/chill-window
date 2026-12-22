@@ -1,5 +1,7 @@
 # Station surroundings — verification plan
 
+> Report results in chat. Do not record screenshots or videos or commit generated verification attachments. See the repository AGENTS.md verification reporting policy.
+
 Written before any station art. Every station art PR brings the evidence below for each station it
 touches. References: [`README.md`](README.md) (pipeline), [`INDEX.md`](INDEX.md) (all stations),
 one card per station (`<id>.md`). Collection reaches 10 km; rendering follows view distance. Model: [`../jiangnan/VERIFY.md`](../jiangnan/VERIFY.md).
@@ -64,9 +66,8 @@ Fixed seed 20261213, time 14:30 local, clear weather. Material shots follow sect
 | V4 | **AI pre-check** | Blind pack of `arrive`, `depart`, `exterior`, `aerial`, `skyline`; question: "Which city or station is this?" | Hubs: the city or station is named in ≥ 4 of 5 shots. Regional stations: the country or region in ≥ 3 of 5. No answer names a city of a neighbouring pilot | | |
 | V5 | **No pop or swap** | `stationRings.test.ts` (headless) and a 240-frame capture across the 0.5 km and 2 km borders at cruise | A building keeps footprint (≤ 0.5 m) and height (≤ 0.3 m) when it switches between A and B; switch has ≥ 50 m hysteresis | Same between B and the C tile block (block height = tile p90 ± 1 m) | Frame-to-frame diff at each border ≤ 2 × noise floor; no frame where a building is missing in both rings |
 
-Evidence per PR: one contact sheet per station (before | after | reference) as WebP ≤ 250 KB under
-`docs/landscape/stations/evidence/<version>/`, the V1/V3 numbers per ring in `report.md`, AI answers
-in a PR comment.
+Report the V1/V3 numbers, visual findings, AI answers and scope limits directly in chat.
+Do not record or commit contact sheets or verification attachments.
 
 ## 5. Performance track
 
@@ -96,8 +97,7 @@ square, facade materials of the first row, river or lake water seen from the win
 
 ## 7. Before numbers on the 6 pilot stations
 
-Taken once at base by the first art PR, before any art change, and kept in
-`docs/landscape/stations/evidence/base/`.
+Measure once at base before the first art change and report the numbers in chat.
 
 | Pilot | Visual before (V1–V4) | Performance before (P1–P3) |
 | --- | --- | --- |

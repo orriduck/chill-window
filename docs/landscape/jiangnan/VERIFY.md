@@ -1,5 +1,7 @@
 # Jiangnan pilot — verification plan
 
+> Report results in chat. Do not record screenshots or videos or commit generated verification attachments. See the repository AGENTS.md verification reporting policy.
+
 Written before any Jiangnan art (phase 1 of [`../../LANDSCAPE_PLAN.md`](../../LANDSCAPE_PLAN.md)).
 Every phase 1 PR must bring the evidence below. References: [`README.md`](README.md).
 
@@ -30,10 +32,7 @@ Every phase 1 PR must bring the evidence below. References: [`README.md`](README
 
 The final pilot PR also brings E10 (blind A/B pack, section 8). E11 (silent ride, section 9) is dropped.
 
-**Where evidence goes.** Raw PNG and JSON stay in `.verify/jiangnan/<version>/` (not in git). Each PR
-commits one before | after | diff contact sheet per shot group as WebP (≤ 250 KB total) under
-`docs/landscape/jiangnan/evidence/<version>/` and links it from the PR body. Long tables (per-shot
-timing, diff numbers, AI answers) go in a PR comment or `evidence/<version>/report.md`.
+**Where results go.** Report results and limitations directly in chat. Keep any required local diagnostic output untracked; do not record or commit verification media or attachments.
 
 ## 3. Shot pack
 
