@@ -1,0 +1,18 @@
+{
+  "source": "© OpenStreetMap contributors (ODbL 1.0), Swiss extract 2026-12-16. Source: Federal Office of Topography swisstopo, SWISSIMAGE tile 2752_1212, predominant flight year 2025, WMS 2026-12-21.",
+  "method": "WGS84 lon/lat. Hand-traced curb seam and hedge foot. The third trace stays inside the visibly green strip, not a surveyed hedge width. Decimetre uncertainty. No entrance, hedge height or curb height inferred.",
+  "frame": { "origin": [47.0450709, 9.4450051], "bearing": 114.9 },
+  "building": 694006680,
+  "wallDm": [-1780, 185, -1639, 240],
+  "street": 33101811,
+  "streetClass": 6,
+  "footway": 1063907253,
+  "surface": "asphalt",
+  "axisNodes": [13891376703, 12576851679],
+  "axis": [[9.4429047, 47.0458963], [9.4431637, 47.0458279]],
+  "rangeM": [-174.04, -164.26],
+  "greenEndM": -164.96,
+  "curb": [[9.442977875,47.04586316666667],[9.443037875,47.04584700526316],[9.443102875000001,47.045830843859655],[9.443150375,47.04581846491228]],
+  "hedge": [[9.442977875,47.045884142105265],[9.443037875,47.04586866842106],[9.443102875000001,47.045852850877196],[9.443150375,47.04584184736842]],
+  "insideGreen": [[9.442977875,47.04588964385965],[9.443037875,47.045874170175445],[9.443102875000001,47.04585835263158],[9.443150375,47.04584734912281]]
+}
