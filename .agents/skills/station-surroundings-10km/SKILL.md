@@ -72,6 +72,8 @@ npm run score:landscape -- --station <id> --runs 3 --approach
 
 ## 3. Domain-Specific Gotchas (File-Cited)
 
+- [2026-12-22, Penn Station](../../../tools/station-refs/3dep/README.md) — The Hudson crosses the 74°W tile seam. Compare overlapping DEM cells before trimming. Mask water by polygon before averaging so negative land stays land. Check shore interpolation separately from open water.
+
 - [2026-12-22, Paris IGN MNT](../../../tools/station-refs/ign-mnt/bake.py) — Apply `alignDistrict` before projection. The NW node sits on integer kilometres, so keep the 0.25 m WMS edge offset. Filter mapped water and dry ground separately across tile joins.
 
 - [2026-12-22, Jinghu windows](../../../docs/landscape/stations/studies/jinghu.md) — Four near buildings and zero street trees left a bare field at −1,790 m under the 2 km city mask. Keep the regional approach beyond the 850 m first row and exclude mapped water and roads before the bake strips the polygons.

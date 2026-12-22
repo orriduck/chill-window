@@ -194,6 +194,18 @@ export function collectAboutData(rootDir = process.cwd()) {
       detail: '© IGN. Paris Gare de Lyon terrain and horizon derived from the 0.5 m Lambert-93 / NGF-IGN69 terrain model (6 June 2025) and BD TOPO surface water (latest feature update 29 May 2026, retrieved 22 December 2026).'
     },
     {
+      name: 'USGS 3D Elevation Program',
+      license: 'Public Domain',
+      url: 'https://www.usgs.gov/3d-elevation-program',
+      detail: 'U.S. Geological Survey. New York Penn terrain and horizon use 1/3 arc-second bare-earth elevations, resampled relative to the stop with a shared estuary level.'
+    },
+    {
+      name: 'TIGER/Line® 2025 Area Water',
+      license: 'Public Domain',
+      url: 'https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.2025.html',
+      detail: 'U.S. Census Bureau. Water polygons distinguish land and water during terrain sampling around New York Penn.'
+    },
+    {
       name: 'Natural Earth (110m)',
       license: 'Public Domain',
       url: 'https://www.naturalearthdata.com/about/terms-of-use/',
