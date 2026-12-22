@@ -154,6 +154,11 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
           ...(footway ? [footway, readFileSync(join(__dirname, 'footway.mjs')), readFileSync(join(__dirname, '../station-refs/lib/geo.mjs'))] : []),
           rawKitBuf,
           ...(id === 'shanghai-hongqiao' ? [readFileSync(join(__dirname, 'shenlanRoad.mjs')), readFileSync(join(__dirname, '../station-refs/lib/geo.mjs'))] : []),
+          ...(id === 'beijing-south' ? [
+            readFileSync(join(__dirname, 'beijingSouth.mjs')),
+            readFileSync(join(__dirname, '../../docs/landscape/stations/studies/beijing-south-approach.json')),
+            readFileSync(join(__dirname, '../station-refs/lib/roadGraph.mjs'))
+          ] : []),
           ...(id === 'new-york-penn' ? [readFileSync(join(__dirname, 'pennWest.mjs'))] : []),
           ...(id === 'zurich-hb' || rawKitBuf.includes('"districtWays"') ? [districtSource] : []),
           ...(['shanghai-hongqiao', 'suzhou-north'].includes(id) ? [readFileSync(join(__dirname, 'jinghuHall.mjs'))] : []),
