@@ -4,6 +4,7 @@ All active architecture, rail design, asset foundry, and optical references for 
 
 | Source | Key Principles & Reference Details | Affected Modules |
 | --- | --- | --- |
+| [Penn west approach, map joins and ride evidence](docs/landscape/stations/evidence/six-city/penn-west/README.md) | NYSDOT, FRA, MTA and OSM establish the corridor. Turner's 16-span Manhattan West deck informed the separation of street and rail levels. | `tools/station-packs/pennWest.mjs`, `src/world/stations/PennWestGallery.ts` |
 | [Passenger sightlines at Hongqiao, Gare de Lyon and Penn](docs/landscape/stations/evidence/six-city/followup/README.md) | Station cards, platform photographs and Penn engineering diagrams anchor the shelter, hall and covered approaches. | `tools/asset-studio/blender/district_bays.py`, `tools/station-packs/districtPlatforms.mjs` |
 | [Six city window study](docs/landscape/stations/evidence/six-city/README.md) | Mapped station districts and original facade relief derived from attributed OSM outlines, Terrarium terrain and linked architectural references. Photographs were used for observation only. | `tools/station-refs/lib/districts.mjs`, `tools/station-packs/districtDetails.mjs` |
 | Chill Window depot painting | Original AI-assisted illustration generated for this project. Six parked electric trainsets share one maintenance shed. The same image covers first paint, pending station artwork and unavailable images. | `src/ui/art/depot.webp` |

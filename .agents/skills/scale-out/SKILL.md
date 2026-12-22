@@ -128,6 +128,8 @@ Run all four, before and after, on the same shots and the same build settings:
 
 ## 6. Gotchas
 
+- [2026-12-22, Penn west approach](../../../docs/landscape/stations/evidence/six-city/penn-west/README.md) — On two successive laps the same west approach at −600 m was +24.26 m and −44.19 m from the fixed axis. Check clearance in both frames before extending a baked enclosure.
+
 - [Window comparison, 2026-12-22](../../../docs/landscape/stations/evidence/six-city/followup/README.md) — Project a baked vertex from the moving eye before claiming a distance transition. At Hongqiao a B corner crossed 1700 m while the shelter stayed in A.
 - [Six-city window evidence, 2026-12-21](../../../docs/landscape/stations/evidence/six-city/README.md) — When a station point misses the platforms, rebase the buildings, streets, water, greenery, far landmarks and elevation grid together against a mapped rail. Drop visibility tiles that were aggregated at the old origin.
 

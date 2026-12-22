@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { pennWestGallery } from './PennWestGallery'
 import { computeStationYardLayout } from '../../stations/StationYardArchitect'
 import { throughContinuationEndZ, yardTrackGraphFor } from '../../stations/yardTrackGeometry'
 import { DOUBLE_TRACK_SPACING_M, GLOBAL_STATIONS, getStationIndexById, getStationPlatformSideAtS } from '../GlobalRailNetwork'
@@ -981,6 +982,7 @@ export class StationSurroundingsSystem {
       yield* buildRingA(data, placer, ex, a, kit.placements, { stationBuilding: !hasHeroStation(kit.id) && !kit.heroRoot })
       accs.A.push(a)
     }
+    if (kit.id === 'new-york-penn' && baked.has('A')) accs.A.push(yield* pennWestGallery(placer))
     kit.progress = 0.1
     const trees: number[] = []
     yield* collectStreetTrees(data, placer, ex, kit.anchor, kit.stopS, trees)

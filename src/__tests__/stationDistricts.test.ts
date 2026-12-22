@@ -43,7 +43,10 @@ describe('mapped districts on the existing station route', () => {
     if (id === 'new-york-penn' || id === 'shanghai-hongqiao') expect(soffits).toBeGreaterThan(0)
     const height = Math.max(...acc.pos.filter((_, i) => i % 3 === 1))
     if (id === 'paris-gare-de-lyon') expect(height).toBe(67)
-    if (id === 'new-york-penn') expect(height).toBe(128)
+    if (id === 'new-york-penn') {
+      expect(height).toBe(316) // One Manhattan West, 303 m above the 13 m plaza.
+      expect(acc.pos.some((v, i) => i % 3 === 1 && v === 128)).toBe(true) // New Yorker crown
+    }
     if (id === 'boston-south') expect(height).toBe(180)
     if (kit.districtHall) expect(acc.nrm.some((n, i) => i % 3 === 1 && n < -0.9)).toBe(true)
   })

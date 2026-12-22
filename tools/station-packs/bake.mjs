@@ -150,6 +150,7 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
           Buffer.from(`v${PACK_FORMAT_VERSION}:${BAKE_GLB_SCHEMA_VERSION}:${BAKE_GLB_SOURCE_HASH}:${id}:${facts.reversal ?? 'none'}:`),
           ...(footway ? [footway, readFileSync(join(__dirname, 'footway.mjs')), readFileSync(join(__dirname, '../station-refs/lib/geo.mjs'))] : []),
           rawKitBuf,
+          ...(id === 'new-york-penn' ? [readFileSync(join(__dirname, 'pennWest.mjs'))] : []),
           ...(id === 'zurich-hb' || rawKitBuf.includes('"districtWays"') ? [districtSource] : []),
           ...(['shanghai-hongqiao', 'paris-gare-de-lyon', 'new-york-penn'].includes(id) ? baySource : []),
           terrainEncoded ? terrainEncoded.buf : Buffer.alloc(0),
