@@ -183,6 +183,19 @@ export function collectAboutData(rootDir = process.cwd()) {
       detail: 'Zoom-12 elevation tiles used offline in the station reference pipeline to estimate terrain silhouettes and visibility from the track.'
     },
     {
+      name: 'Global Ensemble Digital Terrain Model (GEDTM30 v1.2)',
+      license: 'CC BY 4.0',
+      url: 'https://doi.org/10.5069/G9BV7DT1',
+      licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+      detail: 'Y.-F. Ho & T. Hengl (2025), distributed by OpenTopography. Suzhou North terrain and horizon use predicted bare-earth heights (2006–2015, 1 arc-second, EGM2008), filtered and blended on a 150 m grid with Mapzen Terrain Tiles (SRTM and GMTED2010 courtesy of the U.S. Geological Survey).'
+    },
+    {
+      name: 'Global Surface Water v1.4 (1984–2021)',
+      license: 'Copernicus',
+      url: 'https://global-surface-water.appspot.com/download',
+      detail: 'Source: EC JRC/Google. Contains modified Copernicus data (1984–2021). Historical water occurrence (0.00025°, nominally 30 m) was resampled and thresholded for Suzhou North. Jean-Francois Pekel, Andrew Cottam, Noel Gorelick, Alan S. Belward, High-resolution mapping of global surface water and its long-term changes. Nature 540, 418–422 (2016). doi:10.1038/nature20584.'
+    },
+    {
       name: 'swissALTI3D',
       license: 'Open Government Data',
       url: 'https://www.swisstopo.admin.ch/en/height-model-swissalti3d',
@@ -290,10 +303,13 @@ function renderAttributionRow(item) {
   const titleHtml = item.url
     ? `<a class="row-title" href="${escapeHtml(item.url)}" rel="noopener noreferrer" target="_blank">${escapeHtml(item.name)}</a>`
     : `<span class="row-title">${escapeHtml(item.name)}</span>`
+  const license = item.licenseUrl
+    ? `<a class="license-pill" href="${escapeHtml(item.licenseUrl)}" rel="noopener noreferrer" target="_blank">${escapeHtml(item.license)}</a>`
+    : `<span class="license-pill">${escapeHtml(item.license)}</span>`
   return `          <li class="row row-stack">
             <div class="row-top">
               ${titleHtml}
-              <span class="license-pill">${escapeHtml(item.license)}</span>
+              ${license}
             </div>
             <p class="row-desc">${escapeHtml(item.detail)}</p>
           </li>`
