@@ -26,7 +26,7 @@ const lay = (paths: TrackPathPoint[][]): SleeperPoses => {
 describe('one shape for every track', () => {
   it('lets no other file draw sleepers, ballast or rails', () => {
     // The running lines, the material patterns, the switches, and the rails set in a street are the only other places.
-    const own = new Set(['trackGeometry.ts', 'trackSection.ts', 'trackNetwork.ts', 'trackMeshes.ts', 'trackAudit.ts', 'trackBedPattern.ts', 'WorldStreamer.ts'].map((f) => join('src/world', f)))
+    const own = new Set(['trackGeometry.ts', 'trackSection.ts', 'trackNetwork.ts', 'trackMeshes.ts', 'trackAudit.ts', 'trackBedPattern.ts', 'lineTracks.ts'].map((f) => join('src/world', f)))
     const section = /\b(sharedSleeperGeometry|createSleeperMaterial|createTrackBedMaterial|BALLAST_(TROUGH|SHOULDER)_\w+)\b/
     const loops = /\bSLEEPER_PITCH_M\b/
     const bearers = join('src/world/stations', 'StationKitGeometry.ts')
@@ -36,7 +36,7 @@ describe('one shape for every track', () => {
     })
     expect(wrong).toEqual([])
     const users = files('src').filter((f) => /\b(new TrackNetwork|buildTrackMeshes|trackMeshSteps)\(/.test(readFileSync(f, 'utf8'))).map((f) => f.split('/').pop()).sort()
-    expect(users).toEqual(['StationSurroundings.ts', 'kitTrackLay.ts', 'stationPlan.ts', 'trackMeshes.ts', 'yardTrackGeometry.ts'])
+    expect(users).toEqual(['StationSurroundings.ts', 'kitTrackLay.ts', 'lineTracks.ts', 'stationPlan.ts', 'trackMeshes.ts', 'yardTrackGeometry.ts'])
     // A layout that maps tracks must hand them to the shared part, not to the painted parts of a station.
     const plan = readFileSync('src/world/boston/portland/stationPlan.ts', 'utf8')
     const block = plan.slice(plan.indexOf('of plan.tracks'), plan.indexOf('function fenceRow('))

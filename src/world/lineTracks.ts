@@ -1,0 +1,504 @@
+import * as THREE from 'three/webgpu'
+import { emitTurnoutHardware } from '../stations/turnoutHardware'
+import { networkSwitches } from '../stations/trackSwitches'
+import type { PortlandRoute } from './boston/portland/route'
+import { lineJoined, lineJoinsVersion } from './lineJoins'
+import { ONE_TRACK_M, SHARED_WAY_M, besideBranch, secondTrackAt } from './secondTrack'
+import { surveyedLineAt } from './surveyedRail'
+import { terminusFoldNear, type TerminusFold } from './terminus'
+import { BRIDGE_BED_Y, sharedSleeperGeometry } from './trackBedPattern'
+import { SLEEPER_POSE, writeSleeper } from './trackGeometry'
+import { TrackNetwork, type NetTrack } from './trackNetwork'
+import { SleeperPoses, facesNormal, type TrackNode, type TrackSink } from './trackSection'
+import { concreteSleeperWeightAtS } from './trackside/sleepers'
+import type { WorldSpline } from './WorldSpline'
+
+/**
+ * The running lines, laid by the track tool in pieces of `TILE_M`. A piece is laid once, at full detail, and lives in
+ * the slots of one vertex buffer until the train is far away. Where two branches of the line part, one long piece holds
+ * both, so they share their bed, their sleepers and the switches.
+ */
+export type LineLeg = 'worcester' | 'north' | null
+type V3 = [number, number, number]
+interface Strand { leg: LineLeg; from: number; to: number }
+interface Tile { key: string; strands: Strand[]; fold?: TerminusFold; fork?: PortlandRoute; near: number; /** The train is past the fold. */ out?: boolean }
+/** The branch of a folded line that the train does not use. */
+interface Other { fold: TerminusFold; out: boolean }
+export interface LinePiece { origin: V3; bed: Float32Array; rail: Float32Array; timber: Float32Array; concrete: Float32Array }
+interface Laid extends LinePiece { tile: Tile; joins: string; pose: number[]; slots: [number[], number[]] }
+
+export interface LineSource {
+  spline: WorldSpline
+  /** No track of the line lies here: a model holds it, or the line has ended. */
+  outside(s: number): boolean
+  secondElsewhere(s: number): boolean
+}
+export interface LineMaterials { bed: THREE.Material; rail: THREE.Material; timber: THREE.Material; concrete: THREE.Material }
+
+export const TILE_M = 60
+export const LINE_BACK_M = 960
+export const LINE_AHEAD_M = 2_460
+/** 3D sleepers stand along the whole train and past the distance where they fade out: this far from its middle, which lies `HALF_TRAIN_M` behind the lead. */
+const SLEEPERS_M = 320
+const HALF_TRAIN_M = 140
+const MAX_SLEEPERS = 4_800
+const STEP_M = 2
+/** A centre line may leave its true place by this much between two nodes. */
+const TRUE_M = 0.003
+const NODE_GAP_M = 20
+const BESIDE_M = 24
+const TOE_Y = -0.55
+const BRIDGE_TOE_Y = BRIDGE_BED_Y - 0.02
+const BRIDGE = 0.42
+const PARTED_M = 9
+const PART_MAX_M = 1_500
+/** The other branch of a folded line shows this far from the train. */
+const BRANCH_M = 1_500
+const BED_FLOATS = 9
+const RAIL_FLOATS = 6
+const SLOT_QUADS = 96
+const BED_SLOTS = 340
+const RAIL_SLOTS = 360
+const REANCHOR_M = 4_000
+const MOVED_M = 0.002
+
+const floorTile = (s: number): number => Math.floor(s / TILE_M) * TILE_M
+const ceilTile = (s: number): number => Math.ceil(s / TILE_M) * TILE_M
+
+interface Row { s: number; x: number; y: number; z: number; px: number; pz: number; cant: number; toe: number; second: number | null; flat: number; far: boolean }
+
+/** The land follows the branch of the train, so the other branch takes that height up to the first distance from it, its own at the second, and is not drawn farther away. */
+const LEVEL_WITH_M = [14, 24] as const
+
+/** Lays the line over pieces of the route. It holds no scene objects, so a check can use it alone. */
+export class LineLayer {
+  constructor(private readonly source: LineSource) {}
+
+  private onLeg<T>(leg: LineLeg, fn: () => T): T {
+    const route = this.source.spline.portland
+    return leg && route ? route.onLeg(leg, fn) : fn()
+  }
+
+  private row(s: number, fold?: number, other?: Other): Row {
+    const p = this.source.spline.sampleLocal(s === fold ? s - 0.001 : s), across = Math.hypot(p.left.x, p.left.z)
+    const second = this.source.secondElsewhere(s) ? null : secondTrackAt(this.source.spline, s)
+    const flat = [0, 1, 2, 3].reduce((m, k) => m | (lineJoined(s, k > 1, k % 2 === 1) ? 1 << k : 0), 0)
+    let y = p.worldPos.y, far = false
+    if (other && (s > other.fold.foldS) !== other.out && Math.abs(s - other.fold.foldS) > other.fold.throatS - other.fold.foldS) {
+      const b = besideBranch(this.source.spline, other.fold, s, p.worldPos.x, p.worldPos.z), t = Math.min(1, Math.max(0, (Math.abs(b.left) - LEVEL_WITH_M[0]) / (LEVEL_WITH_M[1] - LEVEL_WITH_M[0])))
+      y = b.y + (y - b.y) * t * t * (3 - 2 * t)
+      far = t === 1 && Math.abs(s - other.fold.foldS) > PART_MAX_M + other.fold.throatS - other.fold.foldS
+    }
+    return { s, far, x: p.worldPos.x, y, z: p.worldPos.z, px: p.flatLeft.x, pz: p.flatLeft.z, cant: p.left.y / across, toe: p.viaductFactor > BRIDGE ? BRIDGE_TOE_Y : TOE_Y, second, flat }
+  }
+
+  /** Rows of one strand, as few as keep the line in its true place; `keep` always stays. */
+  private rows(from: number, to: number, keep: readonly number[], fold?: number, other?: Other): Row[] {
+    const all: Row[] = []
+    for (let s = from; s < to - 1e-6; s += STEP_M) all.push(this.row(s, fold, other))
+    all.push(this.row(to, fold, other))
+    const out = [all[0]], hold = new Set(keep.map((s) => Math.round((s - from) / STEP_M)))
+    const bends = (a: number, b: number): boolean => {
+      const p = all[a], q = all[b]
+      for (let k = a + 1; k < b; k++) {
+        const r = all[k], t = (r.s - p.s) / (q.s - p.s), off = (u: number, v: number, w: number, m = TRUE_M) => Math.abs(u + (v - u) * t - w) > m
+        if (hold.has(k) || (r.second === null) !== (p.second === null) || (r.second === null) !== (q.second === null) || r.far !== p.far || r.far !== q.far || r.flat !== p.flat || r.flat !== q.flat || r.toe !== p.toe || r.toe !== q.toe
+          || off(p.x, q.x, r.x) || off(p.y, q.y, r.y) || off(p.z, q.z, r.z) || off(p.cant, q.cant, r.cant, 5e-4) || off(p.second ?? 0, q.second ?? 0, r.second ?? 0)) return true
+      }
+      return false
+    }
+    for (let a = 0; a < all.length - 1;) {
+      let b = a + 1
+      while (b + 1 < all.length && all[b + 1].s - all[a].s <= NODE_GAP_M && !bends(a, b + 1)) b++
+      out.push(all[b])
+      a = b
+    }
+    return out
+  }
+
+  /** The two tracks of a strand; a gap in one of them splits it. */
+  private tracks(rows: readonly Row[], s0: number, origin: V3, elsewhere: (s: number, x: number, z: number) => boolean = () => false, firstAlone = -Infinity): (NetTrack & { s0: number })[] {
+    const out: (NetTrack & { s0: number })[] = []
+    for (const second of [false, true]) {
+      let open: { r: Row; x: number; z: number }[] = []
+      const close = () => {
+        if (open.length > 1) {
+          const at = open
+          out.push({
+            s0, anchored: true,
+            flat: (along, left) => lineJoined(along + s0, second, left),
+            nodes: at.map(({ r, x, z }, i): TrackNode => {
+              const a = at[Math.max(0, i - 1)], b = at[Math.min(at.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1
+              const own = second && Math.abs((b.r.second ?? 0) - (a.r.second ?? 0)) > 1e-4
+              return { x: x - origin[0], y: r.y - origin[1], z: z - origin[2], px: own ? (b.z - a.z) / l : r.px, pz: own ? -(b.x - a.x) / l : r.pz, along: r.s - s0, toeY: r.y + r.toe - origin[1], cant: r.cant }
+            })
+          })
+        }
+        open = []
+      }
+      for (const r of rows) {
+        const lat = second ? r.second : 0
+        if (lat === null || r.far || this.source.outside(r.s) || (second && r.s < firstAlone)) { close(); continue }
+        const x = r.x - r.px * lat, z = r.z - r.pz * lat
+        if (elsewhere(r.s, x, z)) { close(); continue }
+        open.push({ r, x, z })
+      }
+      close()
+    }
+    return out
+  }
+
+  /** Metres from a point of the outbound branch to the nearest inbound track. */
+  private inbound(fold: TerminusFold, s: number, x: number, z: number): number {
+    const { left, at } = besideBranch(this.source.spline, fold, s, x, z), second = secondTrackAt(this.source.spline, at)
+    return Math.min(Math.abs(left), second === null ? Infinity : Math.abs(left + second))
+  }
+
+  private readonly partedAt = new Map<string, number>()
+  /** Route distance past which every track of the two branches has a bed of its own. */
+  private parted(key: string, from: number, gap: (s: number) => number): number {
+    let at = this.partedAt.get(key)
+    if (at === undefined) {
+      at = from
+      for (let s = from; s < from + PART_MAX_M; s += 10) if (gap(s) < PARTED_M) at = s + 10
+      this.partedAt.set(key, at = ceilTile(at))
+    }
+    return at
+  }
+
+  private foldTile(fold: TerminusFold): Tile {
+    const { foldS, throatS } = fold, { spline } = this.source
+    const end = this.parted(`fold${foldS}`, throatS, (s) => {
+      const p = spline.sampleLocal(s), t2 = secondTrackAt(spline, s) ?? 0
+      return Math.min(...[0, t2].map((l) => this.inbound(fold, s, p.worldPos.x - p.flatLeft.x * l, p.worldPos.z - p.flatLeft.z * l)))
+    })
+    return { key: `fold${foldS}`, fold, near: 0, strands: [{ leg: null, from: floorTile(2 * foldS - end), to: ceilTile(foldS - 330) }, { leg: null, from: foldS + 340, to: end }] }
+  }
+
+  private forkTile(route: PortlandRoute): Tile {
+    const { spline } = this.source, { forkS } = route
+    const at = (leg: LineLeg, s: number) => this.onLeg(leg, () => spline.sampleWorldPosition(s, new THREE.Vector3()))
+    const end = this.parted(`fork${forkS}`, forkS, (s) => at('north', s).distanceTo(at('worcester', s)) - 4)
+    return { key: 'fork', fork: route, near: 0, strands: [{ leg: 'worcester', from: floorTile(forkS) - TILE_M, to: end }, { leg: 'north', from: forkS, to: end }] }
+  }
+
+  /** The pieces of the route from `from` to `to`; `other` also takes the leg that the train does not use. */
+  tiles(from: number, to: number, at: number, other: boolean): Tile[] {
+    const out = new Map<string, Tile>(), route = this.source.spline.portland ?? undefined
+    const fold = this.source.spline.bostonDeparture ? null : terminusFoldNear((from + to) / 2, to - from), special: Tile[] = []
+    if (fold) special.push(this.foldTile(fold))
+    if (route && from - TILE_M < route.forkS && to > route.forkS - 4 * TILE_M) special.push(this.forkTile(route))
+    const near = (s0: number, s1: number) => Math.max(0, s0 - at, at - s1)
+    const add = (s: number, leg: LineLeg, far = near(s, s + TILE_M)) => {
+      const held = special.find((t) => t.strands.some((k) => (!route || k.leg === leg || t.fork) && s + TILE_M > k.from + 1e-6 && s < k.to - 1e-6 && (!t.fold || s + TILE_M <= t.fold.foldS || s >= t.fold.throatS - TILE_M)))
+      if (held) {
+        const known = out.get(held.key)
+        if (!known) out.set(held.key, { ...held, near: far })
+        else known.near = Math.min(known.near, far)
+        return
+      }
+      const strands = [{ leg, from: s, to: s + TILE_M }]
+      if (fold) {
+        if (s < fold.foldS && s + TILE_M > fold.foldS) strands[0].to = fold.foldS
+        else if (s >= fold.foldS && s < fold.throatS) return
+      }
+      const key = `${leg ?? ''}${s}`, known = out.get(key)
+      if (!known || known.near > far) out.set(key, { key, strands, near: far })
+    }
+    const leg = route?.leg ?? null
+    for (let s = floorTile(from); s < to; s += TILE_M) {
+      const forked = route && s >= route.forkS
+      add(s, route ? (forked ? leg : 'worcester') : null)
+      if (route && forked && other) add(s, leg === 'north' ? 'worcester' : 'north')
+      // Beside the train the other branch of a folded line lies at the same distance from the fold.
+      if (fold && near(s, s + TILE_M) < BRANCH_M) for (const m of [2 * fold.foldS - s, 2 * fold.foldS - s - TILE_M]) if ((m < fold.foldS) !== (s < fold.foldS)) add(floorTile(m), null, near(s, s + TILE_M))
+    }
+    return [...out.values()].map((t) => (fold ? { ...t, out: at > fold.foldS } : t))
+  }
+
+  /** Where the line lies at the ends of a piece. It moves when the route is laid out anew or a measured line arrives. */
+  poseOf({ strands }: Tile): number[] {
+    return strands.flatMap(({ leg, from, to }) => this.onLeg(leg, () => [from, to].flatMap((s) => { const p = this.source.spline.sampleWorldPosition(s, new THREE.Vector3()); return [p.x, p.y, p.z, this.source.secondElsewhere(s) ? 0 : secondTrackAt(this.source.spline, s) ?? 0] })))
+  }
+
+  forget(): void { this.partedAt.clear() }
+
+  /** Changes when another track joins or leaves the line here. */
+  joinsOf({ strands }: Tile): string {
+    return strands.map(({ from, to }) => {
+      let out = ''
+      for (let s = from; s < to; s += STEP_M) for (let k = 0; k < 4; k++) if (lineJoined(s, k > 1, k % 2 === 1)) out += `${s - from}.${k},`
+      return out
+    }).join('|')
+  }
+
+  /** The part of the other branch of a folded line that runs beside a piece. */
+  private otherBranch(fold: TerminusFold, { from, to }: Strand): Strand | null {
+    const [a, b] = [2 * fold.foldS - to, 2 * fold.foldS - from], out = a > fold.foldS ? a : from, { spline } = this.source
+    const close = [out, out + TILE_M / 2, out + TILE_M].some((s) => { const p = spline.sampleLocal(s); return Math.abs(besideBranch(spline, fold, s, p.worldPos.x, p.worldPos.z).left) < BESIDE_M })
+    return close ? { leg: null, from: floorTile(a - TILE_M), to: ceilTile(b + TILE_M) } : null
+  }
+
+  /** The tracks of a piece as a network; `own` tells which part of a track the piece draws. */
+  network(tile: Tile): { net: TrackNetwork; origin: V3; own: (track: number, along: number) => boolean; sAt: (track: number, along: number) => number } {
+    const { fold, strands } = tile, near = fold ?? (this.source.spline.bostonDeparture ? null : terminusFoldNear(strands[0].from, SHARED_WAY_M)), foldS = near?.foldS
+    const p = this.onLeg(strands[0].leg, () => this.source.spline.sampleWorldPosition(strands[0].from, new THREE.Vector3())), origin: V3 = [p.x, p.y, p.z]
+    const other = near && tile.out !== undefined && !surveyedLineAt(near.throatS + 1) ? { fold: near, out: tile.out } : undefined
+    const tracks: (NetTrack & { s0: number })[] = [], range: (Strand | null)[] = []
+    const lay = (strand: Strand, branch: boolean, drawn: boolean) => {
+      const { leg, from, to } = strand, s0 = floorTile(from)
+      const hi = to === foldS ? to : to + BESIDE_M, lo = branch ? from : from - BESIDE_M
+      this.onLeg(leg, () => {
+        const rows = this.rows(lo, hi, [from, to], foldS, other)
+        const made = branch && fold ? this.tracks(rows, s0, origin, (s, x, z) => this.inbound(fold, s, x, z) < ONE_TRACK_M, fold.throatS) : this.tracks(rows, s0, origin)
+        for (const t of made) { tracks.push({ ...t, rank: tracks.length }); range.push(drawn ? strand : null) }
+      })
+    }
+    const beside = !fold && near && Math.abs(strands[0].from - near.foldS) > near.throatS - near.foldS ? this.otherBranch(near, strands[0]) : null
+    if (beside && beside.from < near!.foldS) lay(beside, false, false)
+    strands.forEach((strand, i) => lay(strand, i > 0, true))
+    if (beside && beside.from >= near!.foldS) lay(beside, false, false)
+    const net = new TrackNetwork(tracks)
+    return { net, origin, own: (t, along) => { const k = range[t], s = along + tracks[t].s0; return k !== null && s >= k.from - 1e-6 && s < k.to - 1e-6 }, sAt: (t, along) => along + tracks[t].s0 }
+  }
+
+  *lay(tile: Tile): Generator<void, LinePiece, void> {
+    const { net, origin, own, sAt } = this.network(tile)
+    yield
+    const bed: number[] = [], rail: number[] = [], timber = new SleeperPoses(), concrete = new SleeperPoses(), scrap = new SleeperPoses()
+    let kind = 0
+    const push = (part: string, v: V3[], n: V3[], uv: [number, number][]) => {
+      const order = facesNormal(v[0], v[1], v[2], n[0]) ? [0, 1, 2, 3] : [0, 3, 2, 1]
+      if (part === 'bed' || part === 'shoulder') for (const k of order) bed.push(...v[k], ...n[k], ...uv[k], kind)
+      else for (const k of order) rail.push(...v[k], ...n[k])
+    }
+    const sink: TrackSink = { quad: push }
+    const at = (span: { track: number; p: TrackNode; q: TrackNode }): TrackSink | null => {
+      const mid = (span.p.along + span.q.along) / 2
+      if (!own(span.track, mid)) return null
+      kind = concreteSleeperWeightAtS(sAt(span.track, mid)) > 0.5 ? 1 : 0
+      return sink
+    }
+    yield* net.lay({ sink: at, rails: at, sleepers: (track, n) => (!own(track, n.along) ? scrap : concreteSleeperWeightAtS(sAt(track, n.along)) > 0.5 ? concrete : timber) })
+    if (net.tracks.length > 1) for (const site of networkSwitches(net, (track, n) => own(track, n.along))) {
+      emitTurnoutHardware(site, { quad: (a, b, c, d, n) => push('railSide', [a, b, c, d] as V3[], [n, n, n, n] as V3[], [[0, 0], [0, 0], [0, 0], [0, 0]]) })
+      yield
+    }
+    return { origin, bed: Float32Array.from(bed), rail: Float32Array.from(rail), timber: Float32Array.from(timber.data), concrete: Float32Array.from(concrete.data) }
+  }
+}
+
+/** A buffer of quads in slots of equal size. An empty slot holds points only, so the index never changes. */
+class QuadPool {
+  readonly mesh: THREE.Mesh
+  private readonly data: THREE.InterleavedBuffer
+  private readonly free: number[]
+  private readonly slotFloats: number
+
+  constructor(name: string, material: THREE.Material, slots: number, private readonly floats: number, attributes: readonly (readonly [string, number, number])[]) {
+    this.slotFloats = SLOT_QUADS * 4 * floats
+    this.data = new THREE.InterleavedBuffer(new Float32Array(slots * this.slotFloats), floats)
+    const index = new Uint32Array(slots * SLOT_QUADS * 6)
+    for (let q = 0; q < slots * SLOT_QUADS; q++) index.set([4 * q, 4 * q + 1, 4 * q + 2, 4 * q, 4 * q + 2, 4 * q + 3], q * 6)
+    this.free = Array.from({ length: slots }, (_, i) => slots - 1 - i)
+    const geometry = new THREE.BufferGeometry()
+    for (const [n, size, offset] of attributes) geometry.setAttribute(n, new THREE.InterleavedBufferAttribute(this.data, size, offset))
+    geometry.setIndex(new THREE.BufferAttribute(index, 1))
+    this.mesh = new THREE.Mesh(geometry, material)
+    this.mesh.name = name
+    this.mesh.frustumCulled = false
+    this.mesh.receiveShadow = true
+  }
+
+  need(v: Float32Array): number { return Math.ceil(v.length / this.slotFloats) }
+  room(slots: number): boolean { return this.free.length >= slots }
+  take(slots: number): number[] { return this.free.splice(this.free.length - slots, slots) }
+
+  write(slots: readonly number[], v: Float32Array, x: number, y: number, z: number): void {
+    const out = this.data.array as Float32Array
+    slots.forEach((slot, k) => {
+      const o = slot * this.slotFloats, part = v.subarray(k * this.slotFloats, (k + 1) * this.slotFloats)
+      out.fill(0, o, o + this.slotFloats)
+      out.set(part, o)
+      for (let i = o; i < o + part.length; i += this.floats) { out[i] += x; out[i + 1] += y; out[i + 2] += z }
+      this.data.addUpdateRange(o, this.slotFloats)
+    })
+    this.data.needsUpdate = true
+  }
+
+  release(slots: readonly number[]): void {
+    for (const slot of slots) {
+      const o = slot * this.slotFloats
+      ;(this.data.array as Float32Array).fill(0, o, o + this.slotFloats)
+      this.data.addUpdateRange(o, this.slotFloats)
+      this.free.push(slot)
+    }
+    this.data.needsUpdate = true
+  }
+
+  /** Sends the whole buffer. It must be a range too: a later write in the same frame would send only its own slot. */
+  all(): void { this.data.clearUpdateRanges(); this.data.addUpdateRange(0, this.data.array.length); this.data.needsUpdate = true }
+}
+
+export class LineTracks {
+  readonly group = new THREE.Group()
+  readonly layer: LineLayer
+  private readonly bed: QuadPool
+  private readonly rail: QuadPool
+  private readonly timber: THREE.InstancedMesh
+  private readonly concrete: THREE.InstancedMesh
+  private readonly laid = new Map<string, Laid>()
+  private want: Tile[] = []
+  private work: { tile: Tile; joins: string; steps: Generator<void, LinePiece, void> } | null = null
+  private joins = -1
+  private version = -1
+  private readonly anchor: V3 = [NaN, 0, NaN]
+  private sleepersStale = false
+  private middle: [number, number] = [0, 0]
+
+  constructor(private readonly source: LineSource, mats: LineMaterials) {
+    this.layer = new LineLayer(source)
+    this.group.name = 'LineTracks'
+    this.bed = new QuadPool('LineTrackBallast', mats.bed, BED_SLOTS, BED_FLOATS, [['position', 3, 0], ['normal', 3, 3], ['uv', 2, 6], ['aConcrete', 1, 8]])
+    this.rail = new QuadPool('LineTrackRails', mats.rail, RAIL_SLOTS, RAIL_FLOATS, [['position', 3, 0], ['normal', 3, 3]])
+    const field = (name: string, material: THREE.Material) => {
+      const mesh = new THREE.InstancedMesh(sharedSleeperGeometry(), material, MAX_SLEEPERS)
+      mesh.name = name
+      mesh.count = 0
+      mesh.visible = false
+      mesh.frustumCulled = false
+      mesh.receiveShadow = true
+      return mesh
+    }
+    this.timber = field('LineTrackSleepers', mats.timber)
+    this.concrete = field('LineTrackSleepersConcrete', mats.concrete)
+    this.group.add(this.bed.mesh, this.rail.mesh, this.timber, this.concrete)
+  }
+
+  /** Sets the part of the route that needs its tracks. `other`: the leg that the train does not use shows too. */
+  moveTo(s: number, other: boolean): void {
+    const version = this.source.spline.getRebaseVersion()
+    if (version !== this.version) {
+      this.version = version
+      this.layer.forget()
+      this.dropAll()
+      this.anchor[0] = NaN
+    }
+    this.want = this.layer.tiles(s - LINE_BACK_M, s + LINE_AHEAD_M, s, other).sort((a, b) => a.near - b.near)
+    const keys = new Map(this.want.map((t) => [t.key, t]))
+    for (const [key, piece] of this.laid) {
+      const tile = keys.get(key)
+      if (!tile) { this.drop(key, piece); continue }
+      const turned = piece.tile.out !== tile.out
+      piece.tile = tile
+      if (turned || this.layer.poseOf(tile).some((v, i) => Math.abs(v - piece.pose[i]) > MOVED_M)) { piece.joins = 'stale'; this.work = null }
+    }
+    const mid = this.source.spline.sampleWorldPosition(s - HALF_TRAIN_M, new THREE.Vector3())
+    this.middle = [mid.x, mid.z]
+    this.sleepersStale = true
+    this.settle()
+  }
+
+  private drop(key: string, piece: Laid): void {
+    this.bed.release(piece.slots[0])
+    this.rail.release(piece.slots[1])
+    this.laid.delete(key)
+  }
+
+  /** Lays the pieces that are missing, for about `budgetMs`. */
+  step(budgetMs: number): void {
+    this.place()
+    if (this.joins !== lineJoinsVersion()) {
+      this.joins = lineJoinsVersion()
+      for (const piece of this.laid.values()) if (piece.joins !== this.layer.joinsOf(piece.tile)) piece.joins = 'stale'
+      this.work = null
+    }
+    const end = performance.now() + budgetMs
+    do {
+      if (!this.work) {
+        const tile = this.want.find((t) => { const p = this.laid.get(t.key); return !p || p.joins === 'stale' })
+        if (!tile) break
+        this.work = { tile, joins: this.layer.joinsOf(tile), steps: this.layer.lay(tile) }
+      }
+      const done = this.work.steps.next()
+      if (!done.done) continue
+      this.take(this.work.tile, this.work.joins, done.value)
+      this.work = null
+    } while (performance.now() < end)
+    this.settle()
+  }
+
+  finish(): void { this.step(Infinity) }
+
+  dropAll(): void {
+    for (const [key, piece] of this.laid) this.drop(key, piece)
+    this.work = null
+    this.want = []
+  }
+
+  private take(tile: Tile, joins: string, piece: LinePiece): void {
+    const old = this.laid.get(tile.key), need = [this.bed.need(piece.bed), this.rail.need(piece.rail)]
+    if (old) this.drop(tile.key, old)
+    if (!this.want.some((t) => t.key === tile.key)) return
+    if (!this.bed.room(need[0]) || !this.rail.room(need[1])) {
+      console.error(`No room for the tracks of ${tile.key}`)
+      this.want = this.want.filter((t) => t.key !== tile.key)
+      return
+    }
+    if (!(Math.hypot(piece.origin[0] - this.anchor[0], piece.origin[2] - this.anchor[2]) < REANCHOR_M)) this.reanchor(piece.origin)
+    const laid: Laid = { ...piece, tile, joins, pose: this.layer.poseOf(tile), slots: [this.bed.take(need[0]), this.rail.take(need[1])] }
+    this.laid.set(tile.key, laid)
+    this.put(laid)
+    if (tile.near < 2 * SLEEPERS_M) this.sleepersStale = true
+  }
+
+  private put({ slots, bed, rail, origin: [x, y, z] }: Laid): void {
+    const [ax, ay, az] = this.anchor
+    this.bed.write(slots[0], bed, x - ax, y - ay, z - az)
+    this.rail.write(slots[1], rail, x - ax, y - ay, z - az)
+  }
+
+  private reanchor([x, , z]: V3): void {
+    this.anchor[0] = x
+    this.anchor[2] = z
+    for (const piece of this.laid.values()) this.put(piece)
+    this.bed.all()
+    this.rail.all()
+    this.sleepersStale = true
+    this.place()
+  }
+
+  /** Puts the tracks at their place in the scene after its origin has moved. */
+  place(): void {
+    if (Number.isNaN(this.anchor[0])) return
+    const { x, z } = this.source.spline.originOffset
+    this.group.position.set(this.anchor[0] - x, 0, this.anchor[2] - z)
+  }
+
+  private settle(): void {
+    if (!this.sleepersStale) return
+    this.sleepersStale = false
+    const near = [...this.laid.values()].filter((p) => p.tile.near < 2 * SLEEPERS_M), reach = SLEEPERS_M ** 2
+    for (const [mesh, kind] of [[this.timber, 'timber'], [this.concrete, 'concrete']] as const) {
+      const out = mesh.instanceMatrix.array as Float32Array
+      let n = 0
+      for (const p of near) {
+        const dx = p.origin[0] - this.middle[0], dz = p.origin[2] - this.middle[1], src = p[kind]
+        for (let o = 0; o < src.length && n < MAX_SLEEPERS; o += SLEEPER_POSE) {
+          if ((src[o] + dx) ** 2 + (src[o + 2] + dz) ** 2 > reach) continue
+          writeSleeper(src, o, out, n++ * 16, p.origin[0] - this.anchor[0], p.origin[1] - this.anchor[1], p.origin[2] - this.anchor[2])
+        }
+      }
+      mesh.count = n
+      mesh.visible = n > 0
+      if (n) mesh.instanceMatrix.needsUpdate = true
+    }
+  }
+
+  dispose(): void {
+    this.dropAll()
+    for (const { mesh } of [this.bed, this.rail]) mesh.geometry.dispose()
+    this.timber.dispose()
+    this.concrete.dispose()
+  }
+}

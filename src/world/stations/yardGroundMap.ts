@@ -4,9 +4,9 @@ export const YARD_MAP_CELL_M = 5
 /** Two tracks nearer than this have railway ground between them. */
 const BETWEEN_M = 18
 /** The cess outside the last track. */
-const CESS_M = 3.8
+const CESS_M = 5.5
 /** The stored value runs from -VALUE_M to VALUE_M metres: positive inside the railway ground. */
-export const YARD_VALUE_M = 4
+export const YARD_VALUE_M = 16
 const OPPOSITE = -0.3
 
 /** Railway ground around tracks: how far each texel lies inside it, in metres. `tracks` are x, z polylines; NaN lifts the pen. */

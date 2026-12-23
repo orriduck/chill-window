@@ -65,6 +65,8 @@ export function evaluateKitSnowMask(
 }
 
 /** Kit-local height below which walls show shopfronts instead of storey windows (kit ground is near y = 0). */
+/** Paving beside a track is as rough as the railway ground for this much more. */
+const PAVED_MORE_M = 11
 const GROUND_FLOOR_M = 4.2
 /** Camera distance band where ring B hands over from per-building massing to merged far blocks (metres). */
 export const STATION_KIT_B_LOD_M: [number, number] = [1300, 1700]
@@ -372,7 +374,8 @@ export function createStationKitMaterials(
   bindRoadPaint(uSleeperColour, 'sleeper')
   const rTint = attribute('tint', 'vec4')
   const roadCode = floor(rTint.w.mul(255).add(0.5))
-  const isWater = step(1.5, roadCode).mul(step(roadCode, 2.5))
+  // Mapped water under a track at ground level is hidden by the fill that carries the track.
+  const onWaterFill = yardGroundShare(), isWaterCode = step(1.5, roadCode).mul(step(roadCode, 2.5)), isWater = isWaterCode.mul(float(1).sub(onWaterFill))
   // Marked streets carry [across, along] metres in `span`, half width / 16 in tint.r, oneway (0|1) in tint.g,
   // and junction-fill (0|1) in tint.b (suppresses lane/edge markings & kerb gutter on unified junction polygons).
   const isStreet = step(ROAD_MARK_CODE - 0.5, roadCode)
@@ -452,6 +455,10 @@ export function createStationKitMaterials(
   const speckR = mix(float(0.5), kitSpeckle.r, microFade)
   const speckG = mix(float(0.5), kitSpeckle.g, microFade)
 
+  const scans = getLoadedGroundPbr(), luma = vec3(0.2126, 0.7152, 0.0722)
+  const yardGrain = scans
+    ? mix(float(1), groundSurfaceNodes(scans.cess, worldXZ()).albedo.dot(luma).div(vec3(...GROUND_PBR_SPECS.cess.meanLinear).dot(luma)), float(1.6)).clamp(0.35, 2.2)
+    : float(0.35).add(aggrG.mul(0.8)).add(kitSpeckle.r.mul(0.5))
   const rawGroundLin = rTint.xyz
 
   // 1. Weathered concrete & compacted-gravel trackside paving aprons (eliminates flat beige slabs & 40 m checkerboards).
@@ -461,7 +468,7 @@ export function createStationKitMaterials(
   const pavingGrain = float(0.8).add(aggrG.mul(0.26)).add(speckR.sub(0.5).mul(0.26)).add(speckG.sub(0.5).mul(0.12))
   const pavingStain = smoothstep(0.48, 0.82, kitMid.b.mul(0.55).add(kitMacro.a.mul(0.45))).mul(0.32)
   const pavingCracks = smoothstep(0.62, 0.86, aggrB).mul(aggrFade).mul(0.22)
-  const pavingCol = pavingBase.mul(pavingGrain).mul(float(1).sub(pavingStain).sub(pavingCracks))
+  const pavingCol = pavingBase.mul(pavingGrain).mul(mix(float(1), yardGrain, 0.7)).mul(float(1).sub(pavingStain).sub(pavingCracks))
 
   // 2. Trackside yard ballast apron: crushed-granite speckle + rail corridor oil/soot staining.
   const ballastBase = mix(rawGroundLin, color('#524e48'), float(0.65))
@@ -574,11 +581,7 @@ export function createStationKitMaterials(
   const splatMajorCenter = smoothstep(float(0.76), float(0.92), splatSdf)
     .mul(float(1).sub(smoothstep(float(350.0), float(1400.0), dist)))
     .mul(splatAsphaltMask)
-  const yard = yardGroundShare().mul(isGroundPlane).mul(float(1).sub(groundSnowAmt.mul(0.7))).toVar()
-  const scans = getLoadedGroundPbr(), luma = vec3(0.2126, 0.7152, 0.0722)
-  const yardGrain = scans
-    ? mix(float(1), groundSurfaceNodes(scans.cess, worldXZ()).albedo.dot(luma).div(vec3(...GROUND_PBR_SPECS.cess.meanLinear).dot(luma)), float(1.6)).clamp(0.35, 2.2)
-    : float(0.35).add(aggrG.mul(0.8)).add(kitSpeckle.r.mul(0.5))
+  const yard = yardGroundShare(undefined, float(1).sub(isGrassPad).mul(PAVED_MORE_M)).mul(isGroundPlane).mul(float(1).sub(groundSnowAmt.mul(0.7))).toVar()
   const groundPadCol = mix(detailedGroundCol, yardGroundColor(yardGrain), yard)
   const groundWithShoulder = mix(groundPadCol, groundPadCol.mul(vec3(0.74, 0.73, 0.70)), splatShoulderMask.mul(0.5))
   const splatAsphaltCol = mix(asphalt.mul(0.84), vec3(0.16, 0.16, 0.155), splatMajorCenter.mul(0.24))
@@ -633,7 +636,7 @@ export function createStationKitMaterials(
   const edgeCol = mix(mix(masonry, ribCol, isRib), hedgeCol, isHedge).mul(float(1).sub(uWetness.mul(0.3)))
   // Keep a dark marine PBR base on water polygons so scene shadows/fog ground gently without double-lighting our
   // analytical Fresnel sky reflection + Beer-Lambert depth + GGX sunpath radiance emitted on `isWater`.
-  road.colorNode = mix(mix(nonWaterRoadCol, edgeCol, isEdge), vec3(0.015, 0.032, 0.048), isWater)
+  road.colorNode = mix(mix(mix(nonWaterRoadCol, edgeCol, isEdge), yardGroundColor(yardGrain), isWaterCode), vec3(0.015, 0.032, 0.048), isWater)
   road.emissiveNode = kitWaterOptics.finalWater.mul(isWater)
   const groundDryRough = mix(
     float(0.84).add(aggrG.mul(0.12)).sub(pavingStain.mul(0.35).mul(isPavingPad)),

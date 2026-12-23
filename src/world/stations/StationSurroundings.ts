@@ -75,6 +75,7 @@ import { WIRE_FADE_END_M, createCatenaryWireMaterial, wirePxScale } from '../tra
 import { createStreetPropGeometries, streetPropColourHex } from './streetPropGeometry'
 import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
 import { evaluateTrack2LateralOffset, isSurveyedCover } from '../WorldSpline'
+import { secondTrackAt, type LinePoints } from '../secondTrack'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
 import { hasTrackside, openingDepth, tracksideHeight, type Trackside } from './trackside'
 import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitGrass, setStationKitPanoramaFor, setStationKitTreesFor, setBesideTracks, setYardGantries, stationKitCorridor, stationKitHero, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
@@ -509,7 +510,7 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
         for (let s = Math.ceil((stopS + a0 - first) / pitchM) * pitchM + first; s <= stopS + a1; s += pitchM) {
           placerWork.samples++
           const p = spline.sampleLocal(s)
-          out.push({ s, branch, x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z, railY: p.worldPos.y - anchor.y, ...(branch ? { secondTrackM: evaluateTrack2LateralOffset(s) } : {}) })
+          out.push({ s, branch, x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z, railY: p.worldPos.y - anchor.y, secondTrackM: secondTrackAt(spline as LinePoints, s) ?? 0 })
         }
       })
       return out

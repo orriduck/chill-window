@@ -12,6 +12,7 @@ import {
   UnifiedWorldSurface
 } from './UnifiedWorldSurface'
 
+const OFF_LINE_M = -99
 export const RING1_INNER_RECESS_M = 22.0 // Deep recess inside Ring 0 footprint -> ZERO snow pokethrough on track cuts, Loco, or Car 16 Tail!
 /** Pitch of the Ring 0 centre line in `maskArraysAtFold`. */
 const FOLD_MASK_PITCH_M = 16
@@ -33,7 +34,6 @@ interface ConcentricRingBuffer {
   mesh: THREE.Mesh
   positions: Float32Array
   normals: Float32Array
-  uvs: Float32Array
   biomeData: Float32Array
   patchData: Float32Array
   rawHeights: Float32Array
@@ -46,7 +46,6 @@ interface ConcentricRingBuffer {
   tmpLateral: Float32Array
   tmpBiome: Float32Array
   tmpPatch: Float32Array
-  tmpUvs: Float32Array
   centerWX: number
   centerWZ: number
   built: boolean
@@ -172,7 +171,8 @@ export class ConcentricTerrainSystem {
 
     const positions = new Float32Array(vertCount * 3)
     const normals = new Float32Array(vertCount * 3)
-    const uvs = new Float32Array(vertCount * 2)
+    // Metres inside the path of the line: ring 0 alone shows it.
+    const uvs = new Float32Array(vertCount * 2).fill(OFF_LINE_M)
     const biomeData = new Float32Array(vertCount * 4)
     const patchData = new Float32Array(vertCount * 4)
     const rawHeights = new Float32Array(vertCount)
@@ -184,12 +184,10 @@ export class ConcentricTerrainSystem {
     const tmpLateral = new Float32Array(vertCount)
     const tmpBiome = new Float32Array(vertCount * 4)
     const tmpPatch = new Float32Array(vertCount * 4)
-    const tmpUvs = new Float32Array(vertCount * 2)
 
     // Pre-populate static local X/Z offsets & CCW upward-facing triangle indices
     // Diagonal runs from (1,0) to (0,1) matching `UnifiedWorldSurface.sampleGridTriangleHeight` bit-for-bit!
     let pIdx = 0
-    let uvIdx = 0
     for (let iz = 0; iz < vertsPerSide; iz++) {
       const lz = (iz - cells * 0.5) * gridStep
       for (let ix = 0; ix < vertsPerSide; ix++) {
@@ -201,8 +199,6 @@ export class ConcentricTerrainSystem {
         normals[pIdx + 1] = 1
         normals[pIdx + 2] = 0
         pIdx += 3
-        uvs[uvIdx++] = lx * 0.05
-        uvs[uvIdx++] = lz * 0.05
       }
     }
 
@@ -255,7 +251,6 @@ export class ConcentricTerrainSystem {
       mesh,
       positions,
       normals,
-      uvs,
       biomeData,
       patchData,
       rawHeights,
@@ -267,7 +262,6 @@ export class ConcentricTerrainSystem {
       tmpLateral,
       tmpBiome,
       tmpPatch,
-      tmpUvs,
       centerWX: Number.NaN,
       centerWZ: Number.NaN,
       built: false
@@ -482,7 +476,6 @@ export class ConcentricTerrainSystem {
       cells,
       gridStep,
       normals,
-      uvs,
       biomeData,
       patchData,
       rawHeights,
@@ -493,8 +486,7 @@ export class ConcentricTerrainSystem {
       tmpNearestS,
       tmpLateral,
       tmpBiome,
-      tmpPatch,
-      tmpUvs
+      tmpPatch
     } = ring
 
     const dxCells = ring.built && !forceFull ? Math.round((centerWX - ring.centerWX) / gridStep) : vertsPerSide
@@ -511,9 +503,6 @@ export class ConcentricTerrainSystem {
     ring.built = true
 
     const halfCells = cells * 0.5
-    // Wrap world UVs by exact integer 1,000m tile period (1000 * 0.04 = 40.0) -> zero float32 UV jitter at 420 km!
-    const uvOriginX = Math.floor(centerWX / 1000) * 1000
-    const uvOriginZ = Math.floor(centerWZ / 1000) * 1000
 
     if (canSlide) {
       // Snapshot surviving interior cells + normals into pre-allocated scratch buffers (zero GC!)
@@ -523,7 +512,6 @@ export class ConcentricTerrainSystem {
       tmpLateral.set(lateralArr)
       tmpBiome.set(biomeData)
       tmpPatch.set(patchData)
-      tmpUvs.set(uvs)
 
       for (let iz = 0; iz < vertsPerSide; iz++) {
         const srcZ = iz + dzCells
@@ -547,10 +535,6 @@ export class ConcentricTerrainSystem {
             normals[nD + 1] = tmpNormals[nS + 1]
             normals[nD + 2] = tmpNormals[nS + 2]
 
-            const uvD = vDst * 2
-            const uvS = vSrc * 2
-            uvs[uvD] = tmpUvs[uvS]
-            uvs[uvD + 1] = tmpUvs[uvS + 1]
 
             const bD = vDst * 4
             const bS = vSrc * 4
@@ -570,9 +554,6 @@ export class ConcentricTerrainSystem {
             nearestSArr[vDst] = this.surface.stripKey(surf)
             lateralArr[vDst] = surf.lateralM
 
-            const uvD = vDst * 2
-            uvs[uvD] = (wx - uvOriginX) * 0.04
-            uvs[uvD + 1] = (wz - uvOriginZ) * 0.04
 
             const bD = vDst * 4
             biomeData[bD] = surf.snowCover
@@ -611,9 +592,6 @@ export class ConcentricTerrainSystem {
           nearestSArr[vIdx] = this.surface.stripKey(surf)
           lateralArr[vIdx] = surf.lateralM
 
-          const uvOff = vIdx * 2
-          uvs[uvOff] = (wx - uvOriginX) * 0.04
-          uvs[uvOff + 1] = (wz - uvOriginZ) * 0.04
 
           const bOff = vIdx * 4
           biomeData[bOff] = surf.snowCover
@@ -829,7 +807,6 @@ export class ConcentricTerrainSystem {
       }
 
       ;(geom.getAttribute('normal') as THREE.BufferAttribute).needsUpdate = true
-      ;(geom.getAttribute('uv') as THREE.BufferAttribute).needsUpdate = true
       ;(geom.getAttribute('aBiomeData') as THREE.BufferAttribute).needsUpdate = true
       ;(geom.getAttribute('aPatchData') as THREE.BufferAttribute).needsUpdate = true
     }

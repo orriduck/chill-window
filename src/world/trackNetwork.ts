@@ -6,7 +6,16 @@ import { BALLAST_SHOULDER_IN_M, BALLAST_SHOULDER_OUT_M, BALLAST_SHOULDER_RISE_M,
  * for two rows of sleepers, the track of the higher rank carries both on long ones. `fixed` tracks are drawn elsewhere
  * (the running lines); the others join them. Rules and sources: `.agents/skills/track-tool/SKILL.md`.
  */
-export interface NetTrack { nodes: TrackNode[]; fixed?: boolean }
+export interface NetTrack {
+  nodes: TrackNode[]
+  fixed?: boolean
+  /** Order among the tracks that are not fixed: the lowest carries the shared sleepers. Without it the longest does. */
+  rank?: number
+  /** The track goes on past both ends, with sleepers at the multiples of the pitch. */
+  anchored?: boolean
+  /** A track drawn elsewhere shares the sleepers here: no raised shoulder on this side. */
+  flat?(along: number, left: boolean): boolean
+}
 export interface NetSpan { track: number; p: TrackNode; q: TrackNode }
 
 /** Centre lines nearer than this share their sleepers. */
@@ -64,7 +73,7 @@ export class TrackNetwork {
 
   constructor(readonly tracks: readonly NetTrack[]) {
     const length = (t: NetTrack) => t.nodes.at(-1)!.along - t.nodes[0].along
-    const order = tracks.map((_, i) => i).sort((a, b) => Number(!!tracks[b].fixed) - Number(!!tracks[a].fixed) || length(tracks[b]) - length(tracks[a]) || a - b)
+    const order = tracks.map((_, i) => i).sort((a, b) => Number(!!tracks[b].fixed) - Number(!!tracks[a].fixed) || (tracks[a].rank ?? 0) - (tracks[b].rank ?? 0) || length(tracks[b]) - length(tracks[a]) || a - b)
     this.rank = []
     order.forEach((t, r) => { this.rank[t] = r })
     this.phases = tracks.map((t) => [{ from: t.nodes[0].along, at: t.nodes[0].along, scale: 1 }])
@@ -156,15 +165,22 @@ export class TrackNetwork {
         const t = ((x - p.x) * (q.x - p.x) + (z - p.z) * (q.z - p.z)) / (len * len)
         if (t * len > 0.05 && (1 - t) * len > 0.05 && Math.hypot(x - p.x - (q.x - p.x) * t, z - p.z - (q.z - p.z) * t) < 2 * BALLAST_SHOULDER_OUT_M + OPEN_M) cuts.push(t)
       }
-      const p1 = lerpNode(p, q, e), q1 = lerpNode(p, q, 1 - e), from = this.seen(track, p1), to = this.seen(track, q1)
-      for (const h of from) {
-        const o = to.find((k) => k.track === h.track)
-        if (o && Math.abs(o.a - h.a) > 1e-4) for (const k of KNOTS_M) for (const side of [-k, k]) {
-          const t = (side - h.a) / (o.a - h.a)
-          if (t > 0 && t < 1) cuts.push(t)
+      const parts = [0, ...cuts.sort((a, b) => a - b), 1]
+      let alone = true
+      for (let k = 1; k < parts.length; k++) {
+        const t0 = parts[k - 1] + e, t1 = parts[k] - e
+        if (t1 <= t0) continue
+        const from = this.seen(track, lerpNode(p, q, t0)), to = this.seen(track, lerpNode(p, q, t1))
+        if (from.length || to.length) alone = false
+        for (const h of from) {
+          const o = to.find((m) => m.track === h.track)
+          if (o && Math.abs(o.a - h.a) > 1e-4) for (const knot of KNOTS_M) for (const side of [-knot, knot]) {
+            const t = (side - h.a) / (o.a - h.a)
+            if (t > 0 && t < 1) cuts.push(t0 + (t1 - t0) * t)
+          }
         }
       }
-      if (from.length || to.length) {
+      if (!alone) {
         cuts.sort((a, b) => a - b)
         const own = (t: number) => this.group(track, lerpNode(p, q, t)).owner.track, at = [e, ...cuts, 1 - e]
         for (let k = 1; k < at.length; k++) {
@@ -252,8 +268,8 @@ export class TrackNetwork {
     }
     if (free.length) {
       const first = free[0], last = free[free.length - 1]
-      if (first.from === nodes[0].along) first.a ??= this.joint(track, nodes[0], false)
-      if (last.to === nodes[nodes.length - 1].along) last.b ??= this.joint(track, nodes[nodes.length - 1], true)
+      if (first.from === nodes[0].along) first.a ??= this.joint(track, nodes[0], false) ?? (this.tracks[track].anchored ? first.from : undefined)
+      if (last.to === nodes[nodes.length - 1].along) last.b ??= this.joint(track, nodes[nodes.length - 1], true) ?? (this.tracks[track].anchored ? last.to : undefined)
     }
     if (free.length) this.phases[track] = free.map(({ from, to, a, b }) => {
       const len = to - from
@@ -321,7 +337,7 @@ export class TrackNetwork {
       const poses = sleepers(track, p)
       if (poses) for (let k = Math.ceil(f0 / SLEEPER_PITCH_M - 1e-6); k * SLEEPER_PITCH_M < f1 - 1e-6; k++) {
         const n = lerpNode(p, q, (k * SLEEPER_PITCH_M - f0) / (f1 - f0))
-        poses.add(n.x, n.y + TRACK_SLEEPER_TOP_Y, n.z, n.px, n.pz, undefined, undefined, n.cant)
+        if (this.takePlace(n, -half, half)) poses.add(n.x, n.y + TRACK_SLEEPER_TOP_Y, n.z, n.px, n.pz, undefined, undefined, n.cant)
       }
       return
     }
@@ -406,9 +422,11 @@ export class TrackNetwork {
     const columns = (n: TrackNode, at: TrackNode): [number, number][] => {
       const [[l, ly], [r, ry]] = this.borders(track, at, near), lo = -l, hi = r, cant = n.cant ?? 0
       const col = (a: number, y: number): [number, number] => (a <= lo ? [lo, ly] : a >= hi ? [hi, ry] : [a, y + a * cant])
+      const { flat } = this.tracks[track], low = flat ? [flat(at.along, false), flat(at.along, true)] : [false, false]
+      const y = (s: number, side: number) => (low[side] ? TRACK_BED_Y : sectionY(s))
       const S = [BALLAST_TROUGH_HALF_M, BALLAST_SHOULDER_IN_M, BALLAST_SHOULDER_OUT_M]
       if (plain && lo < hi) return [[lo, ly], col(-S[2], CROWN_Y), col(S[2], CROWN_Y), [hi, ry]]
-      return lo >= hi ? [] : [[lo, ly], ...[S[2], S[1], S[0]].map((s) => col(-s, sectionY(s))), ...S.map((s) => col(s, sectionY(s))), [hi, ry]]
+      return lo >= hi ? [] : [[lo, ly], ...[S[2], S[1], S[0]].map((s) => col(-s, y(s, 0))), ...S.map((s) => col(s, y(s, 1))), [hi, ry]]
     }
     let a = columns(p, p1), b = columns(q, q1)
     if (!a.length && !b.length) return
