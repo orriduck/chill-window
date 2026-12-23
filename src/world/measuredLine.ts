@@ -27,6 +27,10 @@ export interface MeasuredLine {
     /** Ground beside the line, in metres along from the stop. */
     trackside?: { fromM: number; toM: number }
   }
+  /** Rows of [metres past the fold, metres from the travelled track to the second one on its right]. 0 where the line has one track. */
+  secondTrack?: readonly (readonly [number, number])[]
+  /** Between these distances the second track goes its own way in a tunnel: the drawn one runs out of sight under the bed. */
+  secondTrackUnder?: readonly [number, number]
   /** Ground beside the line behind `from`. */
   trackside?: { fromM: number; toM: number }
   scape?: {

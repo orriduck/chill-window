@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { openFieldShare } from './openFields'
 import { disposeObject3D } from '../core/disposeUtils'
 import { WorldSpline } from './WorldSpline'
+import { terminusFoldNear } from './terminus'
 import {
   RING0_MAX_LATERAL_M,
   RING1_GRID_STEP_M,
@@ -12,6 +13,8 @@ import {
 } from './UnifiedWorldSurface'
 
 export const RING1_INNER_RECESS_M = 22.0 // Deep recess inside Ring 0 footprint -> ZERO snow pokethrough on track cuts, Loco, or Car 16 Tail!
+/** Pitch of the Ring 0 centre line in `maskArraysAtFold`. */
+const FOLD_MASK_PITCH_M = 16
 const RING2_REFRESH_ROWS_PER_FRAME = 3 // ~603 verts/frame (~0.8–1.1 ms) on idle frames -> full 201-row sweep in ~1.5 s at 45 fps
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
@@ -85,6 +88,8 @@ export class ConcentricTerrainSystem {
   private ring2RefreshDirty = false
   private ring1Rebuilds = 0
   private ring2Rebuilds = 0
+  private readonly foldMaskS: Float64Array
+  private readonly foldMaskLat: Float32Array
 
   constructor(
     spline: WorldSpline,
@@ -110,7 +115,40 @@ export class ConcentricTerrainSystem {
       false
     )
 
+    this.foldMaskS = new Float64Array(this.ring1.nearestSArr.length)
+    this.foldMaskLat = new Float32Array(this.ring1.lateralArr.length)
     this.group.add(this.ring1.mesh, this.ring2.mesh)
+  }
+
+  /**
+   * Beside a reversing station the arrival and the departure line run next to each other, and Ring 0 follows only one of them.
+   * A vertex can be nearest to the other one, so its place is measured again from the line that Ring 0 follows.
+   */
+  private maskArraysAtFold(ring: ConcentricRingBuffer, ring0MinS: number, ring0MaxS: number): { s: Float64Array; lat: Float32Array } {
+    const fold = terminusFoldNear((ring0MinS + ring0MaxS) / 2)
+    if (!fold) return { s: ring.nearestSArr, lat: ring.lateralArr }
+    const { vertsPerSide: n, gridStep, centerWX, centerWZ, nearestSArr } = ring, half = ring.cells * 0.5, reach = Math.ceil(RING0_MAX_LATERAL_M / gridStep)
+    this.foldMaskS.set(nearestSArr)
+    this.foldMaskLat.set(ring.lateralArr)
+    const outside = (s: number) => s <= ring0MinS || s >= ring0MaxS
+    for (let i = 0; i < nearestSArr.length; i++) if (outside(nearestSArr[i])) this.foldMaskLat[i] = RING0_MAX_LATERAL_M
+    for (let s = ring0MinS + FOLD_MASK_PITCH_M; s < ring0MaxS; s += FOLD_MASK_PITCH_M) {
+      if (s > fold.foldS && s < fold.throatS) continue
+      const p = this.spline.sampleLocal(s).worldPos
+      const cx = Math.round((p.x - centerWX) / gridStep + half), cz = Math.round((p.z - centerWZ) / gridStep + half)
+      for (let iz = Math.max(0, cz - reach); iz <= Math.min(n - 1, cz + reach); iz++) {
+        for (let ix = Math.max(0, cx - reach); ix <= Math.min(n - 1, cx + reach); ix++) {
+          const i = iz * n + ix
+          if (!outside(nearestSArr[i])) continue
+          const d = Math.hypot(centerWX + (ix - half) * gridStep - p.x, centerWZ + (iz - half) * gridStep - p.z)
+          if (d < this.foldMaskLat[i]) {
+            this.foldMaskLat[i] = d
+            this.foldMaskS[i] = s
+          }
+        }
+      }
+    }
+    return { s: this.foldMaskS, lat: this.foldMaskLat }
   }
 
   private createRingBuffer(
@@ -603,11 +641,10 @@ export class ConcentricTerrainSystem {
       positions,
       normals,
       rawHeights,
-      nearestSArr,
-      lateralArr,
       centerWX,
       centerWZ
     } = ring
+    const { s: nearestSArr, lat: lateralArr } = kind === 'ring1' ? this.maskArraysAtFold(ring, ring0MinS, ring0MaxS) : { s: ring.nearestSArr, lat: ring.lateralArr }
     const halfCells = cells * 0.5
 
     let vIdx = 0

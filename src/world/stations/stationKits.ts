@@ -1,11 +1,11 @@
-import { TRACK_CROWN_BELOW_RAIL_M } from '../WorldSpline'
+import { TRACK_CROWN_BELOW_RAIL_M, evaluateTrack2LateralOffset } from '../WorldSpline'
 import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../GlobalRailNetwork'
 import type { StationPackLoader } from './StationPackLoader'
 import type { YardGrass } from './yardGrass'
 import { terminusFoldForStop } from '../terminus'
 import { departureCover, departureProfile, departureProfileHeight, isMeasuredStop } from '../railProfile'
 import type { HouseFootprints } from './houseFootprints'
-import { applyTrackside, cutRiver, riverAt, tracksideFromJson, viaductTracks, type Trackside, type TracksideJson } from './trackside'
+import { applyTrackside, cutRiver, riverAt, tracksideFromJson, tracksideShare, viaductTracks, type Trackside, type TracksideJson } from './trackside'
 
 /**
  * Stations that have a surroundings kit (`public/stations/<id>.json`, built by `npm run refs:stations -- kit`, served from
@@ -447,9 +447,10 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
       const lineRel = at(foot.x - p.x, foot.z - p.z)
       datum = foot.open * (1 - ease((Math.abs(atStop + lineRel - ground) - TRACK_DATUM_FULL_M) / (TRACK_DATUM_MAX_M - TRACK_DATUM_FULL_M)))
       const [inner, outerM] = terrain.trackside && terrain.trackDatum ? [SURVEYED_DATUM_INNER_M, SURVEYED_DATUM_OUTER_M] : [TRACK_DATUM_INNER_M, TRACK_DATUM_OUTER_M]
-      const near = datum * (1 - ease((lat - inner) / (outerM - inner)))
+      const surveyed = surveyedShare(k, terrain, s)
+      const near = datum * (1 - surveyed) * (1 - ease((lat - inner) / (outerM - inner)))
       target += (ground + rel - lineRel - target) * near
-      w += (ease((lat - FLAT_BED_INNER_M) / (FLAT_BED_OUTER_M - FLAT_BED_INNER_M)) - w) * datum
+      w += (ease((lat - FLAT_BED_INNER_M) / (FLAT_BED_OUTER_M - FLAT_BED_INNER_M)) - w) * Math.max(datum, surveyed)
     }
     datum *= radial
     y += (target - y) * w * radial
@@ -467,13 +468,19 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
   return river ? cutRiver(y, river, p.y - STATION_KIT_GROUND_BELOW_RAIL_M) : y
 }
 
+/** Along a line with surveyed heights the measured ground stands as it is, over its bores too: no shift to the rail, no hill. */
+function surveyedShare(k: NonNullable<ReturnType<typeof nearestStationKit>>, terrain: StationKitTerrain, s: number): number {
+  const fold = terrain.trackside ? foldOf(k.id, k.stopS) : null
+  return fold !== null && s > fold && departureProfile(k.id) ? tracksideShare(terrain.trackside!, s - fold, 0) : 0
+}
+
 function besideLine(y: number, s: number, k: NonNullable<ReturnType<typeof nearestStationKit>>, terrain: StationKitTerrain | undefined, lateralM: number, trackElev: number, stopY: number, foot?: LineFoot): number {
   if (!terrain?.trackside || Math.abs(lateralM) > 90) return y
   const fold = foldOf(k.id, k.stopS)
   if (fold === null) return applyTrackside(terrain.trackside, y, k.along, lateralM, trackElev, trackElev, 0)
   const past = s - fold
   const profile = departureProfile(k.id)
-  return profile && past > 0 ? applyTrackside(terrain.trackside, y, past, lateralM, trackElev, stopY + departureProfileHeight(profile, past), foot ? departureCover(profile, past) : 0) : y
+  return profile && past > 0 ? applyTrackside(terrain.trackside, y, past, lateralM, trackElev, stopY + departureProfileHeight(profile, past), foot ? departureCover(profile, past) : 0, evaluateTrack2LateralOffset(s)) : y
 }
 
 /** Whether the line stands on the masonry viaduct of a kit, which has its own parapets. */
@@ -701,6 +708,29 @@ export function underYardGantry(portalS: number): boolean {
 
 export function yardGantriesVersion(): number {
   return yardGantryVersion
+}
+
+const BESIDE_STEP_M = 10
+const BESIDE_CLEAR_M = 1.95
+const BESIDE_REACH_M = 9
+const besideTracks = new Map<string, ReadonlyMap<number, readonly number[]>>()
+
+export const besideTrackRows = { stepM: BESIDE_STEP_M, reachM: BESIDE_REACH_M }
+
+/** Mapped tracks beside the game line: their offsets to its right, by route distance over `besideTrackRows.stepM`. */
+export function setBesideTracks(key: string, rows: ReadonlyMap<number, readonly number[]> | null): void {
+  if (rows?.size) besideTracks.set(key, rows)
+  else if (!besideTracks.delete(key)) return
+  yardGantryVersion++
+}
+
+/** The place nearest to `lateralM` (right of the line), away from the line, where a post does not stand in a mapped track. Null: none near. */
+export function clearOfTracks(s: number, lateralM: number): number | null {
+  const k = Math.floor(s / BESIDE_STEP_M), near: number[] = []
+  for (const rows of besideTracks.values()) for (const q of [k, k + 1]) near.push(...(rows.get(q) ?? []))
+  const step = lateralM < 0 ? -0.25 : 0.25
+  for (let lat = lateralM; Math.abs(lat) <= Math.max(BESIDE_REACH_M, Math.abs(lateralM)); lat += step) if (near.every((t) => Math.abs(t - lat) >= BESIDE_CLEAR_M)) return lat
+  return null
 }
 
 const kitTreesMap = new Map<string, Float64Array>()

@@ -81,13 +81,14 @@ export function clearanceStretches(hits, gapM = 12) {
 }
 
 /** Both running tracks of the game line around a stop, in the frame of a kit placer; `d` is the distance from the stop. */
-export function gameTracks(spline, track2At, stopS, anchor, reachM, stepM = 2) {
+/** `hiddenAt(s)` is above 0 where the second track is in a tunnel of its own. */
+export function gameTracks(spline, track2At, stopS, anchor, reachM, stepM = 2, hiddenAt = () => 0) {
   const main = [], second = []
   for (let d = -reachM; d <= reachM; d += stepM) {
     const p = spline.sampleLocal(stopS + d), off = track2At(stopS + d)
     const at = (right) => ({ x: p.worldPos.x - anchor.x - p.flatLeft.x * right, y: p.worldPos.y - anchor.y, z: p.worldPos.z - anchor.z - p.flatLeft.z * right, d })
     main.push(at(0))
-    second.push(at(off))
+    if (!hiddenAt(stopS + d)) second.push(at(off))
   }
   return { main, second }
 }

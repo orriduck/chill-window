@@ -4,7 +4,7 @@ import { TrainConsist, CAR_COUNT } from '../train/TrainConsist'
 import { CARRIAGE_PITCH_M } from '../train/CarriageBuilder'
 import { StationManager } from '../stations/StationBuilder'
 import { StationMotion } from '../stations/StationMotion'
-import { WorldSpline, computeTunnelFactor, computeViaductFactor, getSegmentLevelCrossingS } from '../world/WorldSpline'
+import { WorldSpline, computeTunnelFactor, computeViaductFactor, isCityCover, getSegmentLevelCrossingS } from '../world/WorldSpline'
 import { GLOBAL_LOOP_LENGTH_M, getGlobalStationById, getStationStopS } from '../world/GlobalRailNetwork'
 import { stationExclusion } from '../world/stations/StationSurroundings'
 import {
@@ -361,7 +361,7 @@ describe('reversal modes (terminus & through-reverse)', () => {
       const lo = stopS - 3000, hi = fold.junctionEndS
       for (let s = lo; s <= hi; s += 4) {
         expect(computeViaductFactor(s)).toBe(0)
-        expect(computeTunnelFactor(s)).toBe(0)
+        if (!isCityCover(s)) expect(computeTunnelFactor(s)).toBe(0)
       }
       for (const seg of [idx - 2, idx - 1]) {
         const cr = getSegmentLevelCrossingS(seg)

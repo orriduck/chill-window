@@ -472,7 +472,8 @@ export class UnifiedWorldSurface {
    * Uses a two-stage coarse stride + exact segment projection so it is 100% deterministic,
    * order-independent, and fast (< 0.15us per query).
    */
-  public projectWorldXZToSpline(wx: number, wz: number): {
+  /** `drawnOnly` looks at the part of the line whose Ring 0 is drawn, where two lines run beside each other at a reversing station. */
+  public projectWorldXZToSpline(wx: number, wz: number, drawnOnly = false): {
     s: number
     footX: number
     footZ: number
@@ -501,7 +502,7 @@ export class UnifiedWorldSurface {
       frozenLake: 0,
       snowCover: 0,
       autumnWeight: 0
-    })
+    }, drawnOnly)
     return res
   }
 
@@ -521,17 +522,21 @@ export class UnifiedWorldSurface {
       snowCover: number
       autumnWeight: number
     }
-  >(wx: number, wz: number, out: T): T {
+  >(wx: number, wz: number, out: T, drawnOnly = false): T {
     const c = this.cache!
-    const n = c.count
+    let first = 0, n = c.count
+    if (drawnOnly) {
+      while (first < n - 2 && c.sArr[first] < this.ring0MinS) first++
+      while (n > first + 2 && c.sArr[n - 1] > this.ring0MaxS) n--
+    }
     const wxArr = c.wxArr
     const wzArr = c.wzArr
 
     // Stage 1: Coarse scan (stride 8 -> 192m, phase-locked to global 384m grid) across full cached span
-    let bestIdx = 0
+    let bestIdx = first
     let bestDistSq = Number.POSITIVE_INFINITY
     const stride = CACHE_COARSE_STRIDE
-    for (let i = 0; i < n; i += stride) {
+    for (let i = first; i < n; i += stride) {
       const dx = wx - wxArr[i]
       const dz = wz - wzArr[i]
       const d2 = dx * dx + dz * dz
@@ -553,7 +558,7 @@ export class UnifiedWorldSurface {
     }
 
     // Stage 2: Medium refine (stride 4) then fine scan around coarse minimum
-    const medLo = Math.max(0, bestIdx - stride)
+    const medLo = Math.max(first, bestIdx - stride)
     const medHi = Math.min(n - 1, bestIdx + stride)
     for (let i = medLo; i <= medHi; i += 4) {
       const dx = wx - wxArr[i]
@@ -564,7 +569,7 @@ export class UnifiedWorldSurface {
         bestIdx = i
       }
     }
-    const lo = Math.max(0, bestIdx - 4)
+    const lo = Math.max(first, bestIdx - 4)
     const hi = Math.min(n - 1, bestIdx + 4)
     for (let i = lo; i <= hi; i++) {
       const dx = wx - wxArr[i]
@@ -582,7 +587,7 @@ export class UnifiedWorldSurface {
     let minSegDistSq = Number.POSITIVE_INFINITY
 
     const maxSegDs = CACHE_STEP_S * 1.5
-    if (bestIdx > 0 && Math.abs(c.sArr[bestIdx] - c.sArr[bestIdx - 1]) <= maxSegDs) {
+    if (bestIdx > first && Math.abs(c.sArr[bestIdx] - c.sArr[bestIdx - 1]) <= maxSegDs) {
       const i0 = bestIdx - 1
       const i1 = bestIdx
       const ax = wxArr[i0]

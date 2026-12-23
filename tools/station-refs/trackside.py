@@ -25,7 +25,7 @@ import sys
 
 import numpy as np
 
-from line import ROOT, load_line
+from line import ROOT, load_line, map_coordinates
 
 STEP_M = 10
 OFFSETS = [0, 4, 7.5, 11.5, 18, 28, 42]
@@ -34,6 +34,10 @@ LINE_UNDERBRIDGE_M = -1.8
 # `pitsFromM`: from here on a cut of another railway lies beside the line. The game does not draw that branch,
 # so its cut would be a row of deep holes: ground lower than both ends of a 110 m window is filled.
 PITS_ROWS = 5
+# `roof`: {fromM, toM, left, right}: highest ground over the rail at each offset. The arrival line of the game is level where
+# the real one dips under the same embankment, so the embankment over the bore is only as high as the bore needs.
+M_PER_DEG = np.radians(6371008.8)
+TRACED_REACH_M = 12
 
 
 def fill_pits(codes, first):
@@ -68,6 +72,28 @@ def join_sides(old, new):
                 h=base64.b64encode(np.vstack([left, fill, right]).tobytes()).decode())
 
 
+def on_traced_track(station, epsg, east, north):
+    """The survey may follow another track of the pair than the train. Move each point across onto the traced track."""
+    traced = json.loads((ROOT / f"docs/landscape/stations/osm/{station}.line.json").read_text())
+    lat0, lon0 = traced["frame"]["origin"]
+    bearing = np.radians(traced["frame"]["travelBearingDeg"])
+    along, left = np.array(traced["outbound"]["line"]).T
+    lat = lat0 + (along * np.cos(bearing) + left * np.sin(bearing)) / M_PER_DEG
+    lon = lon0 + (along * np.sin(bearing) - left * np.cos(bearing)) / (M_PER_DEG * np.cos(np.radians(lat0)))
+    to_map = map_coordinates(epsg)[1]
+    pts = np.array([to_map(x, y) for x, y in zip(lon, lat)])
+    a, d = pts[:-1], np.diff(pts, axis=0)
+    e, n = east.copy(), north.copy()
+    for i, p in enumerate(np.column_stack([east, north])):
+        t = np.clip(((p - a) * d).sum(1) / np.maximum((d * d).sum(1), 1e-9), 0, 1)
+        near = a + d * t[:, None]
+        gap = np.hypot(*(near - p).T)
+        k = gap.argmin()
+        if gap[k] < TRACED_REACH_M:
+            e[i], n[i] = near[k]
+    return e, n
+
+
 def has_other_side(old, start):
     return old is not None and ("gap" in old or (old["startM"] < 0) != (start < 0))
 
@@ -83,6 +109,8 @@ def main(name, path, end_of_line="depart"):
     data = json.loads(gzip.open(path).read())
     rows = [s for s in data["samples"] if s[5] is not None and start - 200 <= s[0] + lead <= end + 200]
     dist, east, north, rail = (np.array([r[k] for r in rows]) for k in (0, 3, 4, 5))
+    if end_of_line != "arrive":
+        east, north = on_traced_track(station, line["epsg"], east, north)
     ground = source.ground_at(station, list(zip(east, north)))
 
     def across(x):
@@ -99,6 +127,12 @@ def main(name, path, end_of_line="depart"):
             for o in OFFSETS[1:]:
                 out.append(ground(e - dn * o * side, n + de * o * side) - z)
     codes = np.clip(np.rint(np.array(out) / UNIT_M), -127, 127).astype("i1")
+    if roof := cfg.get("roof"):
+        rows_past = np.arange(start, end + 1, STEP_M)
+        inside = (rows_past >= roof["fromM"]) & (rows_past <= roof["toM"])
+        caps = np.rint(np.array(roof["left"] + roof["right"]) / UNIT_M).astype("i1")
+        table = codes.reshape(-1, len(caps))
+        table[inside] = np.minimum(table[inside], caps)
     if "pitsFromM" in cfg:
         codes = fill_pits(codes, (cfg["pitsFromM"] - start) // STEP_M)
 
@@ -117,7 +151,7 @@ def main(name, path, end_of_line="depart"):
 
     file = ROOT / f"public/stations/{station}.terrain.json"
     terrain = json.loads(file.read_text())
-    block = dict(startM=start, stepM=STEP_M, offsets=OFFSETS[1:], unitM=UNIT_M, openings=spans,
+    block = dict(startM=start, stepM=STEP_M, offsets=OFFSETS[1:], unitM=UNIT_M, **({"fadeM": cfg["fadeM"]} if "fadeM" in cfg else {}), openings=spans,
                                 h=base64.b64encode(codes.tobytes()).decode())
     old = terrain.get("trackside")
     terrain["trackside"] = join_sides(old, block) if has_other_side(old, start) else block

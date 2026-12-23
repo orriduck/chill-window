@@ -4,7 +4,7 @@ import type { UnifiedWorldSurface } from './UnifiedWorldSurface'
 import { WorldSpline, evaluateTrack2LateralOffset, getSegmentLevelCrossingS } from './WorldSpline'
 import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
-import { isTerminusReturnS } from './terminus'
+import { isTerminusReturnS, terminusFoldNear } from './terminus'
 import { legScapeCover, legScapeShare } from './legScape'
 import { legGroundNear } from './stations/houseFootprints'
 import { fieldGrass, openFieldShare } from './openFields'
@@ -865,13 +865,14 @@ export class BladeGrassField {
     const surface = this.ctx.surface
     const half = FIELD_SIZE_M / 2
     const rowEnd = Math.min(GRID_VERTS, job.row + rows)
+    const besideFold = terminusFoldNear((surface.ring0MinS + surface.ring0MaxS) / 2) !== null
     for (let r = job.row; r < rowEnd; r++) {
       const lz = job.centerZ - half + r * GRID_STEP_M
       for (let c = 0; c < GRID_VERTS; c++) {
         const lx = job.centerX - half + c * GRID_STEP_M
         const gx = lx + job.originX
         const gz = lz + job.originZ
-        const proj = surface.projectWorldXZToSpline(gx, gz)
+        const proj = surface.projectWorldXZToSpline(gx, gz, besideFold)
         const tri = surface.sampleRing0TriangleHeight(proj.s, proj.lateralM, job.memo)
         const i = r * GRID_VERTS + c
         job.heights[i] = tri.y + (insideStationKitYard(gx, gz) ? YARD_FILL_M : 0)

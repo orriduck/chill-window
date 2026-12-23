@@ -23,6 +23,8 @@ export function linesIndex() {
       const { surveyM, fitM, easeOutM, trackside: t } = c.arrive
       row.push(`arrive: { surveyM: ${surveyM}, fitM: ${JSON.stringify(fitM)}, easeOutM: ${easeOutM}${t ? `, trackside: { fromM: ${t.fromM}, toM: ${t.toM} }` : ''} }`)
     }
+    if (c.secondTrack) row.push(`secondTrack: ${JSON.stringify(c.secondTrack)}`)
+    if (c.secondTrackUnder) row.push(`secondTrackUnder: ${JSON.stringify(c.secondTrackUnder)}`)
     if (c.trackside) row.push(`trackside: { fromM: ${c.trackside.fromM}, toM: ${c.trackside.toM} }`)
     if (has('scape')) {
       imports.push(`import { SCAPE as scape${i} } from './${id}/scape'`)

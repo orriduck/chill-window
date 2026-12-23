@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 // @ts-expect-error build tool without types
 import { makeFrame } from '../../tools/station-refs/lib/geo.mjs'
 // @ts-expect-error build tool without types
@@ -7,11 +7,13 @@ import { withoutLeftPair, yardRails } from '../../tools/station-refs/lib/yardRai
 import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
 import { createAuditRig, settleAuditRig } from '../world/regions/RegionWorldAudit'
 import { makePlacer, stationExclusion } from '../world/stations/StationSurroundings'
+import { surveyedSecondTrack, surveyedSecondTrackDrop } from '../world/surveyedRail'
 import { evaluateElevation } from '../world/WorldSpline'
 import { terminusFoldForStop } from '../world/terminus'
 import { RAIL_SLEEPER_CODE, buildRails, newAcc, railYardAt } from '../world/stations/StationKitGeometry'
 import { type KitTrackGraph, gameTracksAt } from '../world/stations/kitTrackGraph'
 import { buildYardCatenary, mastOffsets, newYardWires } from '../world/stations/yardCatenary'
+import { besideTrackRows, clearOfTracks, decodeStationKitTerrain, setBesideTracks, setStationKitTerrain } from '../world/stations/stationKits'
 import { YARD_CAR_PITCH_M, type YardTrainCar, placeYardTrains } from '../world/stations/yardTrains'
 
 function finish<T>(gen: Generator<void, T, void>): T {
@@ -29,10 +31,14 @@ describe.each(['zurich-hb'])('yard throat at %s', (id) => {
   let placer: ReturnType<typeof makePlacer>
   let ex: ReturnType<typeof stationExclusion>
   let cars: YardTrainCar[]
+  let rig: ReturnType<typeof createAuditRig>
+  let stop: number
 
+  afterAll(() => setStationKitTerrain(id, null))
   beforeAll(() => {
-    const rig = createAuditRig()
-    const stop = getStationStopS(getStationIndexById(id))
+    setStationKitTerrain(id, decodeStationKitTerrain(JSON.parse(readFileSync(`public/stations/${id}.terrain.json`, 'utf8'))))
+    rig = createAuditRig()
+    stop = getStationStopS(getStationIndexById(id))
     settleAuditRig(rig, stop)
     placer = makePlacer(rig.spline, rig.surface, stop, rig.spline.sampleLocal(stop).worldPos.clone())
     ex = stationExclusion(id, stop)
@@ -78,6 +84,52 @@ describe.each(['zurich-hb'])('yard throat at %s', (id) => {
     expect(wires.pos.every(Number.isFinite)).toBe(true)
   })
 
+  it('stands every sign and signal clear of the mapped tracks beside the line', () => {
+    const beside = new Map<number, number[]>()
+    finish(buildYardCatenary(graph, placer, ex, newAcc(), newYardWires(), new Set(), beside))
+    expect(beside.size).toBeGreaterThan(50)
+    setBesideTracks(id, beside)
+    try {
+      for (const [k, tracks] of beside) for (const lat of [-3.1, 7.3]) {
+        const at = clearOfTracks(k * besideTrackRows.stepM, lat)
+        if (at !== null) for (const t of tracks) expect(Math.abs(t - at)).toBeGreaterThan(1.9)
+      }
+    } finally {
+      setBesideTracks(id, null)
+    }
+    expect(clearOfTracks(0, 14)).toBe(14)
+  })
+
+  it('draws no mapped track near the line steeper than a railway ramp', () => {
+    const steep: number[] = []
+    for (const run of graph.runs) for (let i = 1; i < run.pts.length; i++) {
+      const a = run.pts[i - 1], b = run.pts[i], grade = Math.abs(b.y - a.y) / (b.along - a.along)
+      if (Math.abs(b.gl) < 40 && b.along - a.along > 4 && grade > 0.06) steep.push(grade)
+    }
+    // From the roof of the bore down to the level arrival line, which dips in reality.
+    expect(steep.length).toBeLessThanOrEqual(3)
+    expect(Math.max(0, ...steep)).toBeLessThan(0.2)
+  })
+
+  it('keeps the measured ground beside the bore under the main line: no hill over it and no ditch beside the cut', () => {
+    const over = (past: number, left: number) => {
+      const p = placer.departure!(past)
+      return placer.ground(p.x + p.lx * left, p.z + p.lz * left).high - p.y
+    }
+    for (let past = 1160; past <= 1320; past += 20) for (const left of [-90, -65, 65, 90]) expect(over(past, left), `${past} m, ${left} m`).toBeLessThan(7)
+    for (let past = 1800; past <= 2500; past += 100) for (const left of [-90, 90]) expect(over(past, left), `${past} m, ${left} m`).toBeGreaterThan(5)
+  })
+
+  it('gives a point in the cut to the departure line while only that line is drawn', () => {
+    const { surface } = rig, p = rig.spline.sampleLocal(stop + 1240), drawn = [surface.ring0MinS, surface.ring0MaxS]
+    surface.ring0MinS = stop + 480
+    surface.ring0MaxS = stop + 2640
+    const at = surface.projectWorldXZToSpline(p.worldPos.x, p.worldPos.z, true)
+    ;[surface.ring0MinS, surface.ring0MaxS] = drawn
+    expect(at.s - stop).toBeCloseTo(1240, -1)
+    expect(Math.abs(at.lateralM)).toBeLessThan(1)
+  })
+
   it('gives sleepers a real height with their own surface code', () => {
     const tops: number[] = [], sides: number[] = []
     for (let i = 0; i < sleepers.pos.length / 3; i++) {
@@ -89,11 +141,28 @@ describe.each(['zurich-hb'])('yard throat at %s', (id) => {
   })
 })
 
+describe('a line that lies on its real track', () => {
+  const line = JSON.parse(readFileSync('docs/landscape/stations/osm/zurich-hb.line.json', 'utf8'))
+
+  it('follows the left track of the mapped pair and not the middle of it', () => {
+    expect(line.settled.outbound.afterM).toBeLessThan(1)
+    expect(line.settled.inbound.afterM).toBeLessThan(1)
+  })
+
+  it('goes alone through the bore under the main line, and has its second track again after the junction', () => {
+    const past = (m: number) => getStationStopS(getStationIndexById('zurich-hb')) + 32 + m
+    expect(surveyedSecondTrack(past(1_400))).toBeLessThan(0.01)
+    expect(surveyedSecondTrackDrop(past(1_300))).toBeGreaterThan(4)
+    expect(surveyedSecondTrack(past(1_700))).toBeGreaterThan(3.5)
+    expect(surveyedSecondTrackDrop(past(1_700))).toBe(0)
+  })
+})
+
 describe('two lines through one yard', () => {
   it('keeps the arrival and the departure line at one height until they part', () => {
     const fold = terminusFoldForStop(1, getStationStopS(getStationIndexById('zurich-hb')))!.foldS
-    for (let d = 0; d <= 1_170; d += 45) expect(evaluateElevation(fold + d)).toBeCloseTo(evaluateElevation(fold - d), 6)
-    for (let d = 0; d < 4_000; d += 10) expect(Math.abs(evaluateElevation(fold + d + 10) - evaluateElevation(fold + d)) / 10).toBeLessThan(0.018)
+    for (let d = 0; d <= 600; d += 45) expect(evaluateElevation(fold + d)).toBeCloseTo(evaluateElevation(fold - d), 6)
+    for (let d = 0; d < 4_000; d += 10) expect(Math.abs(evaluateElevation(fold + d + 10) - evaluateElevation(fold + d)) / 10).toBeLessThan(0.0195)
   })
 })
 

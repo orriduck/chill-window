@@ -17,6 +17,7 @@ import {
 import { WIRE_FADE_END_M, WIRE_FADE_START_M, WIRE_MIN_SCREEN_PX, WIRE_PHYSICAL_HALF_WIDTH_M, createCatenaryWireMaterial, wirePxScale } from './catenaryWire'
 import { DOUBLE_TRACK_CENTER_LAT_M, DOUBLE_TRACK_SPACING_M, getLegAtDistance } from '../GlobalRailNetwork'
 import { onStationKitViaduct, underYardGantry } from '../stations/stationKits'
+import { SINGLE_TRACK_M, surveyedSecondTrackDrop } from '../surveyedRail'
 import { TERMINUS_CAR_COUNT, TERMINUS_CAR_PITCH_M } from '../terminus'
 import { FENCE_MIN_BUILT, legScapeCover } from '../legScape'
 import { computeViaductFactor, isCityCover, isSurveyedCorridor, MIN_CURVE_RADIUS_M, type SplineSample } from '../WorldSpline'
@@ -540,7 +541,8 @@ export class RailwayContinuitySystem {
         if (ctx.hasOverhead?.(s) !== false && ctx.hasOverhead?.(prevSmp.s) !== false && (isCityCover(s) || (prevSmp.tunnelFactor <= 0.28 && smp.tunnelFactor <= 0.28)) && !isSteelTruss) {
           const t2A = ctx.track2LateralM(prevSmp.s)
           const t2B = ctx.track2LateralM(smp.s)
-          for (let ti = 0; ti < 2; ti++) {
+          const oneTrack = t2A < SINGLE_TRACK_M || t2B < SINGLE_TRACK_M || surveyedSecondTrackDrop(s) > 0
+          for (let ti = 0; ti < (oneTrack ? 1 : 2); ti++) {
             const latA = ti === 0 ? 0 : t2A
             const latB = ti === 0 ? 0 : t2B
             const ax = prevSmp.pos.x + prevSmp.flatRight.x * latA

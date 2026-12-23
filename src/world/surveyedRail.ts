@@ -70,6 +70,39 @@ export function surveyedLineAt(s: number): { l: SurveyedLine; past: number } | n
   return null
 }
 
+/** Metres from the travelled track to the second one on its right, or null where the line keeps the usual spacing. */
+export function surveyedSecondTrack(s: number): number | null {
+  for (const l of surveyedLines()) {
+    const rows = l.line.secondTrack
+    if (!rows) continue
+    const past = pastOf(l, s)
+    if (past <= rows[0][0] || past >= rows[rows.length - 1][0]) continue
+    let i = 1
+    while (rows[i][0] < past) i++
+    const [x0, y0] = rows[i - 1], [x1, y1] = rows[i], w = x1 - x0, t = (past - x0) / w
+    const slope = (k: number) => (k < 1 || k > rows.length - 2 ? 0 : (rows[k + 1][1] - rows[k][1]) * (rows[k][1] - rows[k - 1][1]) <= 0 ? 0 : (rows[k + 1][1] - rows[k - 1][1]) / (rows[k + 1][0] - rows[k - 1][0]))
+    const m0 = slope(i - 1) * w, m1 = slope(i) * w, t2 = t * t, t3 = t2 * t
+    return Math.max(0, (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * y1 + (t3 - t2) * m1)
+  }
+  return null
+}
+
+/** Closer than this the two running tracks are one. */
+export const SINGLE_TRACK_M = 1
+const UNDER_DEPTH_M = 5
+const UNDER_RAMP_M = 4
+
+/** How far the second track is drawn under the rail, where the real one leaves in its own tunnel. */
+export function surveyedSecondTrackDrop(s: number): number {
+  for (const l of surveyedLines()) {
+    const under = l.line.secondTrackUnder
+    if (!under) continue
+    const past = pastOf(l, s)
+    if (past > under[0] && past < under[1]) return UNDER_DEPTH_M * Math.min(1, (past - under[0]) / UNDER_RAMP_M, (under[1] - past) / UNDER_RAMP_M)
+  }
+  return 0
+}
+
 /** The line that arrives at a station with its surveyed height. */
 export function arrivalAt(id: string): SurveyedLine | null {
   return surveyedLines().find((l) => l.line.to === id && l.line.arrive && l.profile) ?? null

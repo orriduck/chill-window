@@ -15,6 +15,8 @@
 //   green: parks, woods and cemeteries [x0, y0, ...] decimetres (outer ring); trees may stand there inside the city
 //   trees: street and park trees within STREET_TREE_RADIUS_M, and those beside the tracks as far as the source goes [x0, y0, x1, y1, ...] decimetres
 //   rails: OSM railway tracks (not tram, not disused) [x0, y0, ...] decimetres
+//   railMouths: ends of rails rows [row, 0 first or 1 last point] where the track goes into a tunnel
+//   railDecks: rails rows on a long railway bridge [row, m to the nearest abutment from its first and its last point, then per abutment x, y in decimetres and its share of the ground level at the two points in 1/1000]
 //   railUse: per rails row 0 running line, 1 yard or siding (trains may stand there), 2 crossover or spur
 //   railM: radius (m) to which the tracks beside the real line go on past the city disk
 //   tram: OSM tram lines outside tunnels, from streets/<id>.json [x0, y0, ...] decimetres
@@ -530,6 +532,47 @@ const isKitRail = (r) => r.local?.length >= 2 && (r.kind === 'rail' || r.kind ==
 /** Use of each `rails` row, in row order. Hand-built districts carry their own tracks and have none. */
 export const railUseOf = (osm) => (osm.rails ?? []).filter(isKitRail).map((r) => (r.service === 'yard' || r.service === 'siding' ? 1 : r.service ? 2 : 0))
 
+/** Ends of `rails` rows that go on in a tunnel: [row, 0 first or 1 last point]. */
+export const railMouthsOf = (osm) => (osm.rails ?? []).filter(isKitRail).flatMap((r, i) => (r.mouths ?? []).map((end) => [i, end]))
+
+/** Shorter railway bridges cross a street or a stream and keep the level of the line. */
+const RAIL_DECK_MIN_M = 150
+
+/**
+ * `rails` rows on long bridges over the rest of the yard, with the way to the abutments through every way of the bridge.
+ * An abutment is a node where a bridge way meets a way on the ground, or ends.
+ */
+export function railDecksOf(osm) {
+  const rails = (osm.rails ?? []).filter(isKitRail)
+  const key = (p) => p.map((v) => v.toFixed(1)).join()
+  const len = (l) => l.reduce((s, p, i) => (i ? s + Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0), 0)
+  const deck = (r) => r.bridge && r.bridge !== 'no' && Number(r.layer) >= 2
+  const nodes = new Map()
+  const node = (p) => nodes.get(key(p)) ?? nodes.set(key(p), { p, ways: [], ground: false }).get(key(p))
+  const ways = rails.flatMap((r, row) => (deck(r) ? [{ row, m: len(r.local), ends: [node(r.local[0]), node(r.local.at(-1))] }] : []))
+  for (const w of ways) for (const n of w.ends) n.ways.push(w)
+  for (const r of rails) if (!deck(r)) for (const p of r.local) if (nodes.has(key(p))) nodes.get(key(p)).ground = true
+  const seen = new Set(), out = []
+  for (const first of ways) {
+    if (seen.has(first)) continue
+    const group = [first]
+    seen.add(first)
+    for (const w of group) for (const n of w.ends) for (const o of n.ways) if (!seen.has(o)) group.push(o) && seen.add(o)
+    const own = [...new Set(group.flatMap((w) => w.ends))], feet = own.filter((n) => n.ground || n.ways.length === 1)
+    if (group.reduce((s, w) => s + w.m, 0) < RAIL_DECK_MIN_M || !feet.length) continue
+    const far = feet.map((foot) => {
+      const d = new Map([[foot, 0]])
+      for (let i = 0; i < own.length; i++) for (const w of group) for (const [a, b] of [w.ends, [w.ends[1], w.ends[0]]]) if (d.has(a) && d.get(a) + w.m < (d.get(b) ?? Infinity)) d.set(b, d.get(a) + w.m)
+      return d
+    })
+    for (const w of group) {
+      const share = w.ends.map((n) => { const v = far.map((d) => 1 / Math.max(0.01, d.get(n)) ** 2), s = v.reduce((x, y) => x + y, 0); return v.map((x) => Math.round((x / s) * 1000)) })
+      out.push([w.row, ...w.ends.map((n) => Math.round(Math.min(...far.map((d) => d.get(n))))), ...feet.flatMap((n, i) => (share[0][i] || share[1][i] ? [...n.p.map((v) => Math.round(v * 10)), share[0][i], share[1][i]] : []))])
+    }
+  }
+  return out.sort((a, b) => a[0] - b[0])
+}
+
 /** Fields that other tools or a person add to a finished kit: a new run keeps them. */
 /** Whether a point (m) lies within `reachM` of one of the tracks (decimetres). */
 export function nearRails(rails, reachM) {
@@ -569,6 +612,10 @@ export function writeKit(id, osmDir, outDir) {
   const corridor = existsSync(cPath) ? JSON.parse(gunzipSync(readFileSync(cPath)).toString('utf8')) : null
   const kit = districtIds.includes(id) ? buildDistrict(osm, massing, buildKit) : buildKit(osm, massing, streets, palette, corridor)
   if (osm.railsOsmTimestamp) kit.railUse = railUseOf(osm)
+  const mouths = railMouthsOf(osm)
+  if (mouths.length) kit.railMouths = mouths
+  const decks = railDecksOf(osm)
+  if (decks.length) kit.railDecks = decks
   if (osm.railsLineM) kit.railM = osm.railsLineM
   const out = join(outDir, `${id}.json`)
   keepAdded(kit, existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : null)

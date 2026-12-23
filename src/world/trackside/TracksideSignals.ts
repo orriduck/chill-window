@@ -3,6 +3,7 @@ import { abs, float, mix, normalView, positionViewDirection, pow, uniform, vec3 
 import { useTrainStore, type StationPhase, type TrainState } from '../../store/trainStore'
 import { getNearestStationAtDistance, stationZoneCapAtS } from '../GlobalRailNetwork'
 import { isTerminusStationIndex } from '../terminus'
+import { clearOfTracks } from '../stations/stationKits'
 import type { SplineSample } from '../WorldSpline'
 import {
   LAMP_COLORS,
@@ -451,7 +452,8 @@ export class TracksideSignals {
       const n = this.bodyCounts[famIdx]
       if (n >= MAX_PER_FAMILY) continue
       const dir = site.track === 1 ? 1 : -1
-      const lat = site.track === 1 ? -MAST_LAT_M : ctx.track2LateralM(site.s) + MAST_LAT_M
+      const lat = clearOfTracks(site.s, site.track === 1 ? -MAST_LAT_M : ctx.track2LateralM(site.s) + MAST_LAT_M)
+      if (lat === null) continue
       fwd.set(smp.tangent.x * dir, 0, smp.tangent.z * dir).normalize()
       side.set(smp.flatRight.x, 0, smp.flatRight.z).multiplyScalar(lat < 0 ? -1 : 1)
       pos.set(smp.pos.x + smp.flatRight.x * lat, smp.pos.y - 0.28, smp.pos.z + smp.flatRight.z * lat)

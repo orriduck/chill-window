@@ -27,6 +27,7 @@ import {
   groundClasses,
   railYardAt,
   buildRails,
+  buildRailWorks,
   buildRoads,
   buildTram,
   buildStreetProps,
@@ -59,9 +60,10 @@ import type { KitLineRow, KitTrackGraph } from './kitTrackGraph'
 import { WIRE_FADE_END_M, createCatenaryWireMaterial, wirePxScale } from '../trackside/catenaryWire'
 import { createStreetPropGeometries, streetPropColourHex } from './streetPropGeometry'
 import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
-import { isSurveyedCover } from '../WorldSpline'
+import { evaluateTrack2LateralOffset, isSurveyedCover } from '../WorldSpline'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
-import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitGrass, setStationKitPanoramaFor, setStationKitTreesFor, setYardGantries, stationKitCorridor, stationKitHero, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
+import { hasTrackside, openingDepth, tracksideHeight, type Trackside } from './trackside'
+import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitGrass, setStationKitPanoramaFor, setStationKitTreesFor, setBesideTracks, setYardGantries, stationKitCorridor, stationKitHero, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
 import { kitFootprints } from './houseFootprints'
 import { unpackKitRows } from './kitRows'
 import { yardGrassOf } from './yardGrass'
@@ -265,6 +267,8 @@ export function stationExclusion(stationId: string, stopS: number): KitExclusion
 const placerWork = { samples: 0 }
 
 const YARD_ROW_REACH_M = 1_950
+/** Along a surveyed line the sidings of its stations need masts too. */
+const SURVEYED_ROW_REACH_M = 10_700
 const PATH_REACH_M = 10_600
 const PATH_STEP_M = 8
 const PATH_CELL_M = 250
@@ -344,6 +348,35 @@ export function kitGamePath(spline: StationSplineLike, stopS: number, anchor: TH
   }
 }
 
+const SURVEYED_ROW_M = 8
+const SURVEYED_CELL_INDEX_M = 48
+/** Near its ends the measured ground fades into the rest. */
+const SURVEYED_END_M = 400
+
+/** Nearest point of the surveyed line within 48 m, by the distances of its measured ground. */
+function departureIndex(spline: StationSplineLike, startS: number, anchor: THREE.Vector3, side: Trackside, reversal: boolean): (x: number, z: number) => { past: number; left: number; railY: number } | null {
+  const cells = new Map<string, { x: number; z: number; lx: number; lz: number; y: number; past: number }[]>()
+  for (let past = side.startM; past <= side.startM + (side.rows - 1) * side.stepM; past += SURVEYED_ROW_M) {
+    if (reversal && past < TERMINUS_STUB_M) continue
+    const p = spline.sampleLocal(startS + past), row = { x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z, y: p.worldPos.y - anchor.y, past }
+    const key = `${Math.floor(row.x / SURVEYED_CELL_INDEX_M)},${Math.floor(row.z / SURVEYED_CELL_INDEX_M)}`
+    const list = cells.get(key)
+    if (list) list.push(row)
+    else cells.set(key, [row])
+  }
+  return (x, z) => {
+    let best = SURVEYED_CELL_INDEX_M ** 2, at: { x: number; z: number; lx: number; lz: number; y: number; past: number } | null = null
+    const i = Math.floor(x / SURVEYED_CELL_INDEX_M), j = Math.floor(z / SURVEYED_CELL_INDEX_M)
+    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const r of cells.get(`${a},${b}`) ?? []) {
+      const d = (r.x - x) ** 2 + (r.z - z) ** 2
+      if (d < best) { best = d; at = r }
+    }
+    if (!at) return null
+    const dx = x - at.x, dz = z - at.z
+    return { past: at.past + dx * -at.lz + dz * at.lx, left: dx * at.lx + dz * at.lz, railY: at.y }
+  }
+}
+
 /** A coarser ground grid turns a bank into a false cliff. No house of the kit may stand on it. */
 const SURVEYED_CELL_M = 75
 
@@ -361,11 +394,27 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
     const w = path(x, z)
     return Math.abs(w.left) < DEPARTURE_SIDE_M && alongFromStop(w.s, stopS) > foldAlong + TERMINUS_STUB_M + TERMINUS_JUNCTION_M && !isSurveyedCover(w.s) ? w : null
   }
+  /** Side offsets of the departure line as if its second track lay at the usual spacing, where the track lists of the kit have it. */
+  const departureLeft = (s: number, left: number): number => {
+    const spacing = evaluateTrack2LateralOffset(s)
+    if (left >= 0 || spacing === DOUBLE_TRACK_SPACING_M) return left
+    return left < -spacing ? left + spacing - DOUBLE_TRACK_SPACING_M : (left * DOUBLE_TRACK_SPACING_M) / spacing
+  }
   // Neighbouring points share the corners of one terrain triangle.
   const ring0Memo = new Map<number, number>(), ring1Memo = new Map<number, number>(), ring2Memo = new Map<number, number>()
+  const side = terrain?.trackside
+  const surveyedRow = side ? departureIndex(spline, surveyS, anchor, side, Number.isFinite(foldAlong)) : null
   return {
     fx,
     fz,
+    ...(side && surveyedRow ? {
+      surveyed(x: number, z: number) {
+        const w = surveyedRow(x, z)
+        if (!w || Math.abs(w.left) > side.offsets[side.offsets.length - 1] || !hasTrackside(side, w.past, SURVEYED_END_M)) return null
+        const over = openingDepth(side, w.past) === null ? tracksideHeight(side, w.past, -w.left) : 0
+        return { railY: w.railY, left: w.left, over, cover: isSurveyedCover(surveyS + w.past) }
+      }
+    } : {}),
     ...(terrain && terrain.cellM > SURVEYED_CELL_M ? { maxSlope: 0.36 } : {}),
     lx: smp.flatLeft.x,
     lz: smp.flatLeft.z,
@@ -375,20 +424,28 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       const straight = smp.flatLeft.x * x + smp.flatLeft.z * z
       if (a > foldAlong && Math.hypot(x, z) < TERMINUS_STRAIGHT_M) {
         const w = onDeparture(x, z)
-        return w ? [-DEPARTURE_ALONG_M, w.left] : [a, straight]
+        return w ? [-DEPARTURE_ALONG_M, departureLeft(w.s, w.left)] : [a, straight]
       }
       const w = path(x, z)
       const along = alongFromStop(w.s, stopS)
       if (along < foldAlong) return [along, w.left]
-      if (a <= foldAlong) return [a, w.left]
-      return along > foldAlong + TERMINUS_STUB_M + TERMINUS_JUNCTION_M ? [-DEPARTURE_ALONG_M, w.left] : [a, straight]
+      if (a <= foldAlong) return [a, departureLeft(w.s, w.left)]
+      return along > foldAlong + TERMINUS_STUB_M + TERMINUS_JUNCTION_M ? [-DEPARTURE_ALONG_M, departureLeft(w.s, w.left)] : [a, straight]
     },
     ground(x: number, z: number) {
       const wx = x + anchor.x
       const wz = z + anchor.z
       const w = path(x, z)
       placerWork.samples += 3
+      // Where the arrival line runs beside a surveyed departure line, the ground belongs to the departure line.
+      const own = surveyedRow?.(x, z)
+      const survey = own && side && surface.sampleRing0TriangleHeight && Math.abs(own.left) < side.offsets[side.offsets.length - 1] && hasTrackside(side, own.past, SURVEYED_END_M) ? own : null
       const sample = () => {
+        if (survey) {
+          placerWork.samples++
+          const y = surface.sampleRing0TriangleHeight!(surveyS + survey.past, -survey.left, ring0Memo).y - anchor.y
+          return { low: y, mid: y, high: y }
+        }
         const ev = surface.evaluateWorldSurface(wx, wz)
         const mid = typeof ev.height === 'number' ? ev.height : surface.sampleTerrainHeight(wx, wz)
         const t1 = surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M, ring1Memo).y
@@ -432,13 +489,13 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
     rows(first: number, pitchM: number) {
       const out: KitLineRow[] = []
       const ranges: [number, number][] = Number.isFinite(foldAlong)
-        ? [[-YARD_ROW_REACH_M, foldAlong], [foldAlong + TERMINUS_STUB_M, foldAlong + TERMINUS_STUB_M + YARD_ROW_REACH_M]]
+        ? [[-YARD_ROW_REACH_M, foldAlong], [foldAlong + TERMINUS_STUB_M, foldAlong + TERMINUS_STUB_M + (side ? SURVEYED_ROW_REACH_M : YARD_ROW_REACH_M)]]
         : [[-YARD_ROW_REACH_M, YARD_ROW_REACH_M]]
       ranges.forEach(([a0, a1], branch) => {
         for (let s = Math.ceil((stopS + a0 - first) / pitchM) * pitchM + first; s <= stopS + a1; s += pitchM) {
           placerWork.samples++
           const p = spline.sampleLocal(s)
-          out.push({ s, branch, x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z, railY: p.worldPos.y - anchor.y })
+          out.push({ s, branch, x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z, railY: p.worldPos.y - anchor.y, ...(branch ? { secondTrackM: evaluateTrack2LateralOffset(s) } : {}) })
         }
       })
       return out
@@ -1144,12 +1201,14 @@ export class StationSurroundingsSystem {
       yield* buildTrackside(placer, ex, paved, ROAD_MAX_DIST_M, water, classOf, railYardAt(data))
       yield* buildGround(placer, ex, paved, ROAD_MAX_DIST_M, water, classOf, { radiusM: reachM, keep: (a, l) => cityTiles.has(builtUpTileKey(Math.floor(a / tileM), Math.floor(l / tileM))) }, railYardAt(data))
       yield* buildRails(data, placer, ex, paved, data.railM ?? ROAD_MAX_DIST_M, undefined, graph, { rail3dAcc, sleeper3dAcc })
+      yield* buildRailWorks(graph, placer, ex, paved)
       yield* this.buildYard(kit, data, graph, placer, ex, paved)
       yield* buildRoads(data, placer, ex, paved, reachM, { omitCorridorRoads: Boolean(kit.roadSplatTexture) })
       yield* buildTram(data, placer, ex, paved, ROAD_MAX_DIST_M)
       accs.roads.push(...(yield* splitAccByGridSteps(paved, KIT_ROAD_OUTER_CHUNK_M)))
     } else {
       yield* buildRails(data, placer, ex, paved, data.railM ?? ROAD_MAX_DIST_M, undefined, graph, { rail3dAcc, sleeper3dAcc })
+      yield* buildRailWorks(graph, placer, ex, paved)
       yield* this.buildYard(kit, data, graph, placer, ex, paved)
       accs.roads.push(...(yield* splitAccByGridSteps(paved, KIT_RAIL_CHUNK_M, KIT_RAIL_FAR)))
     }
@@ -1242,8 +1301,10 @@ export class StationSurroundingsSystem {
   private *buildYard(kit: ActiveKit, data: StationKitData, graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion, steel: Acc): Generator<void, void, void> {
     const wires = newYardWires()
     const portals = new Set<number>()
-    yield* buildYardCatenary(graph, placer, ex, steel, wires, portals)
+    const beside = new Map<number, number[]>()
+    yield* buildYardCatenary(graph, placer, ex, steel, wires, portals, beside)
     setYardGantries(kit.key, portals)
+    setBesideTracks(kit.key, beside)
     if (wires.side.length > 0) {
       const mesh = new THREE.Mesh(yardWireGeometry(wires), this.wireMat)
       mesh.name = `StationKit_${kit.id}_wires`
@@ -1568,6 +1629,7 @@ export class StationSurroundingsSystem {
     setStationKitTreesFor(key, null)
     setStationKitPanoramaFor(key, null)
     setYardGantries(key, null)
+    setBesideTracks(key, null)
     k.trainCleanup?.()
     k.trainCleanup = null
     k.aborted = true

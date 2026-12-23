@@ -195,10 +195,13 @@ const manifest = readManifest()
 if (cmd === 'track') {
   const { buildRealLine, writeRealTrackModule } = await import('./lib/track.mjs')
   const terminusIds = new Set((opt('terminus') ?? 'zurich-hb').split(','))
+  const game = flag('no-settle') ? null : await (await import('./lib/settle.mjs')).openSettle()
   for (const st of selectStations(manifest)) {
-    const r = await buildRealLine(st, { refresh: flag('refresh'), terminus: terminusIds.has(st.id) })
+    const r = await buildRealLine(st, { refresh: flag('refresh'), terminus: terminusIds.has(st.id), settle: game?.settle })
+    if (r.settled) console.log(`${st.id} drawn line off the traced track, before and after settling:`, JSON.stringify(r.settled))
     for (const leg of ['inbound', 'outbound']) console.log(`${st.id} ${leg}: ${r[leg].kappa.length * r.stepM} m, off the real line max ${r[leg].maxErrM} m, p90 ${r[leg].p90ErrM} m within 9.6 km`)
   }
+  await game?.close()
   const { readdirSync } = await import('node:fs')
   writeRealTrackModule(readdirSync(OSM_DIR).filter((f) => f.endsWith('.line.json')).map((f) => f.replace('.line.json', '')))
 }

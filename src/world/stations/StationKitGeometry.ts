@@ -3,7 +3,7 @@ import { TERMINUS_TRACK_SPACING_M } from '../terminus'
 import * as THREE from 'three/webgpu'
 import { inlayFrontages } from './StationFrontage'
 import { BALLAST_SHOULDER_IN_M, BALLAST_SHOULDER_OUT_M, BALLAST_SHOULDER_RISE_M, BALLAST_TROUGH_HALF_M, SLEEPER_HALF_LENGTH_M, SLEEPER_PITCH_M } from '../trackBedPattern'
-import { BED_TOE_HALF_M, RAIL_STACK_M, buildKitTrackGraph, kitFlatY, type KitTrackGraph, type KitTrackPoint, type KitLineRow } from './kitTrackGraph'
+import { BED_TOE_HALF_M, KIT_TRACK_STEP_M, RAIL_STACK_M, buildKitTrackGraph, gameTracksAt, kitFlatY, type KitTrackGraph, type KitTrackPoint, type KitLineRow } from './kitTrackGraph'
 import { detectKitTurnoutSites, emitTurnoutHardware, type TurnoutGeometrySink } from '../../stations/turnoutHardware'
 
 /** Kit file v1 (tools/station-refs/lib/kit.mjs). Positions are in the track-local frame [along, left]. */
@@ -51,6 +51,10 @@ export interface StationKitData {
   rails?: number[][]
   /** Per `rails` row: 0 running line, 1 yard or siding, 2 crossover or spur. */
   railUse?: number[]
+  /** Ends of `rails` rows [row, 0 first or 1 last point] where the track goes into a tunnel. */
+  railMouths?: [number, number][]
+  /** `rails` rows on a long railway bridge: [row, metres to the nearest abutment from its first and last point, then per abutment x, y in decimetres and its share of the ground level at the two points in 1/1000]. */
+  railDecks?: number[][]
   /** Radius (m) to which the tracks beside the line go on past the city disk. */
   railM?: number
   /** OSM tram lines outside tunnels: [x0, y0, ...] decimetres. */
@@ -130,6 +134,8 @@ export interface KitPlacer {
   railY?(x: number, z: number, ga: number): number | undefined
   /** Rail top on the deck of a viaduct at line coordinates [along, left], undefined beside it. */
   deckY?(along: number, left: number): number | undefined
+  /** Beside a surveyed line: its rail top, metres to its left, how far the measured ground stands over the rail, and whether the line is in a cover. */
+  surveyed?(x: number, z: number): { railY: number; left: number; over: number; cover: boolean } | null
   /** Level of a mapped river at station coordinates. */
   waterY?(a: number, l: number): number | undefined
   /** The surveyed line by the distances of its `trackside` data, like `line`: past the fold `foldS` of a reversing station, else along from the stop. */
@@ -1365,6 +1371,7 @@ const BRIDGE_PIER_HALF_M = 0.38
 const BRIDGE_CONCRETE_COLOUR = 0xa8a49c
 const BRIDGE_SOFFIT_COLOUR = 0x676561
 const PORTAL_HEADWALL_COLOUR = 0x8d8982
+const RAIL_BORE_COLOUR = 0x3b3a37
 const PORTAL_MOUTH_COLOUR = 0x141517
 
 /** Emits a lean 4-sided rectangular concrete pier from `y0` up to `y1` with zeroed `_SPAN` (SURF_PLAIN). */
@@ -2305,6 +2312,115 @@ function emitTunnelPortals(roadGraph: SerializedRoadGraph, placer: KitPlacer, ex
     emitFace(-(half + PORTAL_JAMB_W_M), half + PORTAL_JAMB_W_M, y0 + PORTAL_HEADWALL_H_M - 0.1, y0 + PORTAL_HEADWALL_H_M + PORTAL_LINTEL_H_M, 0.0, wallCol)
     emitFace(half, half + PORTAL_JAMB_W_M, yBot, y0 + PORTAL_HEADWALL_H_M, 0.0, wallCol)
     emitFace(-(half + PORTAL_JAMB_W_M), -half, yBot, y0 + PORTAL_HEADWALL_H_M, 0.0, wallCol)
+  }
+}
+
+const RAIL_MOUTH_HALF_M = 2.9
+const RAIL_MOUTH_CLEAR_M = 6.3
+const RAIL_MOUTH_WING_M = 2.2
+const RAIL_MOUTH_DEPTH_M = 14
+const RAIL_MOUTH_BOX_M = 36
+const CAST_WALL_COLOUR = 0x8b8880
+
+/** Concrete headwall and a short dark bore where a mapped track goes into a tunnel. */
+function emitRailMouth(acc: Acc, m: NonNullable<KitTrackGraph['mouths']>[number], placer: KitPlacer): void {
+  const lx = m.dz, lz = -m.dx, rail = m.y + RAIL_STACK_M, top = rail + RAIL_MOUTH_CLEAR_M, out: [number, number, number] = [-m.dx, 0, -m.dz]
+  const ground = (d: number, l: number) => placer.ground(m.x + m.dx * d + lx * l, m.z + m.dz * d + lz * l)
+  const crest = Math.max(top + 0.9, Math.min(top + 3, ground(8, 0).high + 0.4)), foot = ground(0, 0).low - 0.6
+  const at = (d: number, l: number, y: number): [number, number, number] => [m.x + m.dx * d + lx * l, y, m.z + m.dz * d + lz * l]
+  const face = (p: [number, number, number][], n: [number, number, number], colour: number, from?: [number, number]) => {
+    // Cast concrete takes the distance along the wall and the height over the rail.
+    const v = p.map(([x, y, z], i) => from ? pushVert(acc, x, y, z, n[0], n[1], n[2], rgb(colour), EDGE_CONCRETE_CODE, from[i === 1 || i === 2 ? 1 : 0], y - rail) : pushSkirtVert(acc, x, y, z, n[0], n[1], n[2], rgb(colour)))
+    orientTri(acc, v[0], v[1], v[2], n)
+    orientTri(acc, v[0], v[2], v[3], n)
+  }
+  const half = RAIL_MOUTH_HALF_M, left = Math.max(half + 0.3, Math.min(half + RAIL_MOUTH_WING_M, m.room[0])), right = Math.max(half + 0.3, Math.min(half + RAIL_MOUTH_WING_M, m.room[1]))
+  const front = (l0: number, l1: number, y0: number, y1: number) => face([at(0, l0, y0), at(0, l1, y0), at(0, l1, y1), at(0, l0, y1)], out, CAST_WALL_COLOUR, [l0 + 20, l1 + 20])
+  front(-right, -half, foot, crest)
+  front(half, left, foot, crest)
+  front(-half, half, top, crest)
+  face([at(0, -right, crest), at(0, left, crest), at(1.1, left, crest), at(1.1, -right, crest)], [0, 1, 0], PORTAL_HEADWALL_COLOUR)
+  for (const f of [-1, 1]) face([at(0, f * half, foot), at(RAIL_MOUTH_DEPTH_M, f * half, foot), at(RAIL_MOUTH_DEPTH_M, f * half, top), at(0, f * half, top)], [-f * lx, 0, -f * lz], RAIL_BORE_COLOUR)
+  face([at(0, -half, top), at(0, half, top), at(RAIL_MOUTH_DEPTH_M, half, top), at(RAIL_MOUTH_DEPTH_M, -half, top)], [0, -1, 0], RAIL_BORE_COLOUR)
+  face([at(0, -half, m.y), at(0, half, m.y), at(RAIL_MOUTH_DEPTH_M, half, m.y), at(RAIL_MOUTH_DEPTH_M, -half, m.y)], [0, 1, 0], RAIL_BORE_COLOUR)
+  // Where the hill is lower than the bore, the tunnel shows as a concrete box until the ground covers it.
+  const outer = half + 0.3, roof = top + 0.6
+  let deep = RAIL_MOUTH_DEPTH_M
+  while (deep < RAIL_MOUTH_BOX_M && Math.min(ground(deep, outer).high, ground(deep, -outer).high) < roof) deep += 4
+  for (const f of [-1, 1]) face([at(0, f * outer, foot), at(deep, f * outer, foot), at(deep, f * outer, roof), at(0, f * outer, roof)], [f * lx, 0, f * lz], CAST_WALL_COLOUR, [0, deep])
+  face([at(0, -outer, roof), at(0, outer, roof), at(deep, outer, roof), at(deep, -outer, roof)], [0, 1, 0], PORTAL_HEADWALL_COLOUR)
+  face([at(deep, -outer, foot), at(deep, outer, foot), at(deep, outer, roof), at(deep, -outer, roof)], [m.dx, 0, m.dz], CAST_WALL_COLOUR, [0, 2 * outer])
+  face([at(RAIL_MOUTH_DEPTH_M, -half, foot), at(RAIL_MOUTH_DEPTH_M, half, foot), at(RAIL_MOUTH_DEPTH_M, half, top), at(RAIL_MOUTH_DEPTH_M, -half, top)], out, PORTAL_MOUTH_COLOUR)
+}
+
+const RAIL_DECK_HALF_M = 2.75
+const RAIL_DECK_DEPTH_M = 1.5
+const RAIL_DECK_MIN_RISE_M = 1.2
+const RAIL_PIER_PITCH_M = 28
+const RAIL_PIER_HALF_M = 0.7
+/** A pier stands this far from the centre line of every track under the bridge. */
+const RAIL_PIER_CLEAR_M = 3.4
+
+/** Tunnel mouths and railway bridges of the mapped tracks. */
+export function* buildRailWorks(graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion, acc: Acc): Generator<void, void, void> {
+  for (const m of graph.mouths ?? []) emitRailMouth(acc, m, placer)
+  yield
+  emitRailDecks(acc, graph, placer, ex)
+}
+
+/** Concrete deck and piers under the tracks of a railway bridge. */
+function emitRailDecks(acc: Acc, graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion): void {
+  const runs = graph.runs.filter((r) => r.pts.some((p) => (p.rise ?? 0) > RAIL_DECK_MIN_RISE_M))
+  if (!runs.length) return
+  const cell = (v: number) => Math.floor(v / KIT_TRACK_STEP_M), low = new Map<string, [number, number][]>()
+  for (const r of graph.runs) for (const p of r.pts) {
+    if ((p.rise ?? 0) > RAIL_DECK_MIN_RISE_M) continue
+    const k = `${cell(p.x)},${cell(p.z)}`
+    low.set(k, [...(low.get(k) ?? []), [p.x, p.z]])
+  }
+  const free = (x: number, z: number) => {
+    const [ga, gl] = placer.track(x, z)
+    if (gameTracksAt(ex, ga).some((t) => Math.abs(t - gl) < RAIL_PIER_CLEAR_M)) return false
+    const own = placer.surveyed?.(x, z)
+    if (own && own.left < RAIL_PIER_CLEAR_M && own.left > -RAIL_PIER_CLEAR_M - TERMINUS_TRACK_SPACING_M) return false
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [px, pz] of low.get(`${cell(x) + i},${cell(z) + j}`) ?? []) if (Math.hypot(px - x, pz - z) < RAIL_PIER_CLEAR_M + 1) return false
+    return true
+  }
+  const colour = rgb(BRIDGE_CONCRETE_COLOUR), soffit = rgb(BRIDGE_SOFFIT_COLOUR)
+  for (const run of runs) {
+    let next = RAIL_PIER_PITCH_M / 2
+    for (let k = 1; k < run.pts.length; k++) {
+      const a = run.pts[k - 1], b = run.pts[k]
+      if (Math.max(a.rise ?? 0, b.rise ?? 0) <= RAIL_DECK_MIN_RISE_M) continue
+      const perp = (i: number): [number, number] => {
+        const p = run.pts[Math.max(0, i - 1)], q = run.pts[Math.min(run.pts.length - 1, i + 1)], l = Math.hypot(q.x - p.x, q.z - p.z) || 1
+        return [(q.z - p.z) / l, -(q.x - p.x) / l]
+      }
+      const pa = perp(k - 1), pb = perp(k)
+      const quad = (l0: number, y0: number, l1: number, y1: number, n: [number, number, number], c: [number, number, number], cast = false) => {
+        const v = ([[a, pa, l0, y0], [b, pb, l0, y0], [b, pb, l1, y1], [a, pa, l1, y1]] as const).map(([p, q, l, y]) => pushVert(acc, p.x + q[0] * l, p.y + y, p.z + q[1] * l, n[0], n[1], n[2], c, cast ? EDGE_CONCRETE_CODE : SURF_PLAIN, cast ? p.along : 0, cast ? y + 2 : 0))
+        orientTri(acc, v[0], v[1], v[2], n)
+        orientTri(acc, v[0], v[2], v[3], n)
+      }
+      const h = RAIL_DECK_HALF_M, top = 0.45, foot = -RAIL_DECK_DEPTH_M
+      for (const f of [-1, 1]) {
+        quad(f * h, foot, f * h, top, [f * pa[0], 0, f * pa[1]], rgb(CAST_WALL_COLOUR), true)
+        quad(f * (h - 0.25), 0, f * (h - 0.25), top, [-f * pa[0], 0, -f * pa[1]], colour)
+        quad(f * h, top, f * (h - 0.25), top, [0, 1, 0], colour)
+      }
+      quad(-h, 0, h, 0, [0, 1, 0], colour)
+      quad(-h, foot, h, foot, [0, -1, 0], soffit)
+      while (next <= b.along) {
+        const t = Math.max(0, (next - a.along) / (b.along - a.along || 1)), x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, y = a.y + (b.y - a.y) * t
+        if (!free(x, z)) {
+          next += 4
+          continue
+        }
+        emitBridgePier(acc, x, z, pa[1], -pa[0], RAIL_PIER_HALF_M, placer.ground(x, z).low - 0.5, y + foot, colour)
+        next += RAIL_PIER_PITCH_M
+      }
+      if (next < b.along) next = b.along
+    }
   }
 }
 
@@ -3327,7 +3443,7 @@ export function splitBakedRoadGeometry(mesh: THREE.Mesh, opts: BakedRoadChunkOpt
  */
 export function* buildRails(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number, stats?: KitRailStats, graphOut?: KitTrackGraph, detail?: KitRailDetailAccs): Generator<void, void, void> {
   const graph: KitTrackGraph = graphOut ?? { runs: [], buffers: [], stats: null as unknown as KitTrackGraph['stats'] }
-  yield* buildKitTrackGraph(kit.rails ?? [], placer, ex, maxDistM, graph)
+  yield* buildKitTrackGraph(kit.rails ?? [], placer, ex, maxDistM, graph, kit.railMouths, kit.railDecks)
   let work = 0
   const mainLefts = ex.rails.filter((r) => r.along0 === -Infinity).map((r) => r.left)
   for (const run of graph.runs) {
@@ -3600,19 +3716,32 @@ export function kitWater(kit: StationKitData): { areas: WaterArea[]; contains(a:
 }
 
 const WATER_MAX_EDGE_M = 250
+/** Over a bore of the line the water follows the ground on its roof more closely. */
+const WATER_OVER_BORE_EDGE_M = 20
+const WATER_OVER_BORE_STEP_M = 8
+
+function overBore(water: WaterArea, placer: KitPlacer, reachM: number): boolean {
+  if (!placer.surveyed || !placer.departure) return false
+  for (let past = 0; past < reachM; past += WATER_OVER_BORE_STEP_M) {
+    const p = placer.departure(past), a = placer.fx * p.x + placer.fz * p.z, l = placer.lx * p.x + placer.lz * p.z
+    if (a < water.a0 || a > water.a1 || l < water.l0 || l > water.l1 || !placer.surveyed(p.x, p.z)?.cover) continue
+    if (ringContains(water.rings[0], a, l)) return true
+  }
+  return false
+}
 
 /** Rivers, canals, lakes and coastal seas near the stop as sheets hugging the ground; large polygons refine long edges so water conforms to terrain ramps without floating or sinking. */
 export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, maxDistM = WATER_MAX_DIST_M): Generator<void, void, void> {
   const c = rgb(WATER)
-  const maxE2 = WATER_MAX_EDGE_M * WATER_MAX_EDGE_M
   for (const w of kitWater(kit).areas) {
     const ca = (w.a0 + w.a1) / 2, cl = (w.l0 + w.l1) / 2
     if (Math.hypot(ca, cl) > maxDistM) continue
+    const maxE = overBore(w, placer, maxDistM) ? WATER_OVER_BORE_EDGE_M : WATER_MAX_EDGE_M, maxE2 = maxE * maxE
     const contour = w.rings[0].map(([a, l]) => new THREE.Vector2(a, l))
     const holes = w.rings.slice(1).map((r) => r.map(([a, l]) => new THREE.Vector2(a, l)))
     const tris = THREE.ShapeUtils.triangulateShape(contour, holes)
     const pts = [...w.rings[0], ...w.rings.slice(1).flat()]
-    if (w.a1 - w.a0 <= WATER_MAX_EDGE_M && w.l1 - w.l0 <= WATER_MAX_EDGE_M) {
+    if (w.a1 - w.a0 <= maxE && w.l1 - w.l0 <= maxE) {
       const base = acc.pos.length / 3
       for (const [a, l] of pts) {
         const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
@@ -3809,6 +3938,10 @@ export function railYardAt(kit: Pick<StationKitData, 'rails' | 'railM'>): RailYa
   return Object.assign(at, { reachM: kit.railM ?? 0, nearBlock: (i: number, j: number) => blocks.has(`${Math.floor(i / 2)},${Math.floor(j / 2)}`) })
 }
 
+const SURVEYED_BED_M = 6
+const SURVEYED_BED_RIGHT_M = 12
+const SURVEYED_BANK_M = 1
+
 /**
  * Ground beside the game line inside the city: ballast next to and between the tracks, paving out to TRACKSIDE_HALF_M.
  * Rail beds stay clear. With `classOf`, paving farther than TRACKSIDE_YARD_M from any track takes the city ground class
@@ -3867,6 +4000,19 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
       upTri(acc, base, base + 1, base + 2)
       upTri(acc, base, base + 2, base + 3)
     }
+    /** This strip follows the arrival line. The bed and the banks of a surveyed departure line in a cut stay free of it. */
+    const overSurveyedCut = (la: number, lb: number): boolean => {
+      if (!placer.surveyed) return false
+      let low = Infinity, high = -Infinity
+      for (const p of [p0, p1]) for (const l of [la, (la + lb) / 2, lb]) {
+        const at = placer.surveyed(p.x + p.lx * l, p.z + p.lz * l)
+        if (!at) continue
+        if (at.left < SURVEYED_BED_M && at.left > -SURVEYED_BED_RIGHT_M) return true
+        low = Math.min(low, at.over)
+        high = Math.max(high, at.over)
+      }
+      return high - low > SURVEYED_BANK_M
+    }
     const emit = (spans: [number, number][], colours: readonly number[]) => {
       for (const [l0, l1] of spans) {
         const yardSpan = yardAt !== undefined && spanTouches(l0, l1, (l) => {
@@ -3894,7 +4040,7 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
           // The committed Boston district is baked with the distance along the line in place of the map position.
           const [ca, cl] = classOf?.town ? [ma, ml] : [(a0 + a1) / 2, lm]
           const cls = yardSpan && yardAt(ma, ml) ? YARD_BALLAST : yardOnly ? null : colours === PAVING && classOf && !(classOf.town ? nearTrack(lm) : nearTrack(la) || nearTrack(lb)) ? classOf(ca, cl, Math.floor(ca / GROUND_CELL_M), Math.floor(cl / GROUND_CELL_M)) : colours
-          classes.push(!cls || water?.contains(ma, ml) ? null : cls)
+          classes.push(!cls || water?.contains(ma, ml) || overSurveyedCut(la, lb) ? null : cls)
         }
         for (let q = 0; q < parts; ) {
           const cls = classes[q]

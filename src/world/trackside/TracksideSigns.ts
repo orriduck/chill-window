@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { GLOBAL_LOOP_LENGTH_M, getNearestStationAtDistance } from '../GlobalRailNetwork'
+import { clearOfTracks } from '../stations/stationKits'
 import type { SplineSample } from '../WorldSpline'
 import { familyHasDistantSignal, signalFamilyForCountry, type SignalFamily } from './signalStyles'
 
@@ -252,14 +253,16 @@ export class TracksideSigns {
     mesh.setColorAt(i, this.col.set(c))
   }
 
-  private setBaseFrame(smp: SplineSample, track: 1 | 2, latM: number, track2LatM: number): void {
+  private setBaseFrame(s: number, smp: SplineSample, track: 1 | 2, latM: number, track2LatM: number): boolean {
     const dir = track === 1 ? 1 : -1
-    const lat = track === 1 ? -latM : track2LatM + latM
+    const lat = clearOfTracks(s, track === 1 ? -latM : track2LatM + latM)
+    if (lat === null) return false
     this.fwd.set(smp.tangent.x * dir, 0, smp.tangent.z * dir).normalize()
     this.side.set(smp.flatRight.x, 0, smp.flatRight.z).multiplyScalar(lat < 0 ? -1 : 1)
     this.base
       .makeBasis(this.side, this.up, this.fwd)
       .setPosition(smp.pos.x + smp.flatRight.x * lat, smp.pos.y - 0.3, smp.pos.z + smp.flatRight.z * lat)
+    return true
   }
 
   rebuild(minS: number, maxS: number, ctx: SignPlacementContext): void {
@@ -273,7 +276,7 @@ export class TracksideSigns {
       const smp = ctx.sampleLocal(site.s)
       if (ctx.skip(site.s, smp)) continue
       const look = site.kind === 'speed' ? SPEED_LOOK[site.family] : DISTANCE_LOOK[site.family]
-      this.setBaseFrame(smp, site.track, SIGN_LAT_M, ctx.track2LateralM(site.s))
+      if (!this.setBaseFrame(site.s, smp, site.track, SIGN_LAT_M, ctx.track2LateralM(site.s))) continue
 
       const plateY = look.postH - look.plateH * 0.5
       const rotZ = look.diamond ? Math.PI * 0.25 : 0
@@ -321,13 +324,13 @@ export class TracksideSigns {
       if (ctx.skip(site.s, smp)) continue
 
       if (site.kind === 'hectometre') {
-        this.setBaseFrame(smp, site.track, BOLLARD_LAT_M, ctx.track2LateralM(site.s))
+        if (!this.setBaseFrame(site.s, smp, site.track, BOLLARD_LAT_M, ctx.track2LateralM(site.s))) continue
         const darkBody = site.family === 'ch' || site.family === 'de'
         this.put(this.posts, nPost++, 0, 0, 0.02, 0.042, 0.72, 0.042, darkBody ? '#2a2c30' : '#d8d6d0')
         this.put(this.plates, nPlate++, 0, 0.58, -0.022, 0.14, 0.12, 0.02, darkBody ? C_WHITE : C_BLACK)
         this.put(this.plates, nPlate++, 0, 0.43, -0.02, 0.14, 0.045, 0.018, C_AMBER_CAP)
       } else if (site.kind === 'countdown') {
-        this.setBaseFrame(smp, site.track, SIGN_LAT_M, ctx.track2LateralM(site.s))
+        if (!this.setBaseFrame(site.s, smp, site.track, SIGN_LAT_M, ctx.track2LateralM(site.s))) continue
         const postH = 1.65
         const plateH = 0.78
         const plateW = 0.28
@@ -342,7 +345,7 @@ export class TracksideSigns {
         }
       } else {
         // Whistle board ('P' / 'W' compact trackside marker before station throat)
-        this.setBaseFrame(smp, site.track, SIGN_LAT_M, ctx.track2LateralM(site.s))
+        if (!this.setBaseFrame(site.s, smp, site.track, SIGN_LAT_M, ctx.track2LateralM(site.s))) continue
         const postH = 1.7
         const plateW = 0.34
         const plateH = 0.46

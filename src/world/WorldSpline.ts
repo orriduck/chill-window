@@ -34,7 +34,7 @@ import {
 } from './terminus'
 import { departureCover, departureProfile, departureTunnelFactor, type DepartureProfile } from './railProfile'
 import { realTrackCurvatureAt } from './realTrack'
-import { isThroughTrackside, surveyLift, surveyPast, surveyedElevation, surveyedLineAt } from './surveyedRail'
+import { isThroughTrackside, surveyLift, surveyPast, surveyedElevation, surveyedLineAt, surveyedSecondTrack } from './surveyedRail'
 
 export const MIN_CURVE_RADIUS_M = 480
 export const MAX_CURVATURE = 1 / MIN_CURVE_RADIUS_M
@@ -155,8 +155,11 @@ export function distanceToNearestStation(s: number): number {
  * - Even stations (`platformSide = -1`): smoothly S-curves via 1:20 high-speed station-throat turnouts
  *   to `8.76 m` across the full 310 m platform envelope (`dz in [-295..+55]`) so Platform 1 sits cleanly
  *   as an island platform between Track 1 (`0 m`) and Track 2 (`+8.76 m`).
+ * - Surveyed lines: the mapped spacing (`secondTrack`), 0 where the line has a single track.
  */
 export function evaluateTrack2LateralOffset(s: number): number {
+  const surveyed = surveyedSecondTrack(s)
+  if (surveyed !== null) return surveyed
   const nearest = getNearestStationAtDistance(s)
   if (getStationPlatformSide(nearest.stationIndex1Based) !== -1) {
     return DOUBLE_TRACK_SPACING_M
