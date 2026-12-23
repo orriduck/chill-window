@@ -30,6 +30,7 @@ const BAKE_GLB_SOURCE_HASH = createHash('sha256')
   // bakeStationGlb places geometry against the runtime spline, even with identical track.bin bytes.
   .update(readFileSync(join(__dirname, '../../src/world/realTrack.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/railProfile.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/surveyedRail.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/stations/trackside.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/stations/railEdges.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/legScape.ts')))

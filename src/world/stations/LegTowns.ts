@@ -77,7 +77,7 @@ export class LegTowns {
       this.clear()
       return
     }
-    const { line, past } = at
+    const { line, past, toGame } = at
     if (line !== this.line) {
       this.clear()
       this.line = line
@@ -85,7 +85,7 @@ export class LegTowns {
       this.loading = false
     }
     if (!this.houses) {
-      this.load(line)
+      this.load(line, toGame)
       return
     }
     const frame = `${this.spline.getAnchorS()}:${this.spline.getRebaseVersion?.() ?? 0}`
@@ -114,11 +114,11 @@ export class LegTowns {
     this.group.removeFromParent()
   }
 
-  private load(line: MeasuredLine): void {
+  private load(line: MeasuredLine, toGame: (surveyPastM: number) => number): void {
     if (this.loading) return
     this.loading = true
     void line.towns!().then(
-      (d) => { if (line === this.line) this.houses = decodeTowns(d) },
+      (d) => { if (line === this.line) this.houses = decodeTowns(d).map((h) => ({ ...h, past: toGame(h.past) })) },
       () => { if (line === this.line) this.loading = false }
     )
   }

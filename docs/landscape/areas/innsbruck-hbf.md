@@ -21,7 +21,7 @@ The earlier kit work and its lessons: [`scale-out`](../../../.agents/skills/scal
 | Input | State | File or source | Height datum, licence, trap |
 | --- | --- | --- | --- |
 | Traced line | have | [`osm/innsbruck-hbf.line.json`](../stations/osm/innsbruck-hbf.line.json) | ODbL. The tool reports 2.7 m largest error in, 2.5 m out. Confirm the line out with the map |
-| Rail height | **missing** | No survey found yet. The game uses its general profile | Without it, do not start package C. The game reads a surveyed rail height only behind a reversing station, and Innsbruck is a through station ([`TOOLS.md`](TOOLS.md), "Still open") |
+| Rail height | **missing** | No survey found yet. The game uses its general profile | Without it, do not start package C. The game can read it on both sides of a through station ([`TOOLS.md`](TOOLS.md), "Rail height at a through station") |
 | Ground, whole disk | have, coarse | `public/stations/innsbruck-hbf.terrain.json`, 150 m | AWS height tiles, zoom 12. It blurs every bank and viaduct |
 | Ground beside the line | **have, not downloaded** | [Digitales Geländemodell Tirol](https://www.data.gv.at/api/hub/search/datasets/0454f5f3-1d8c-464e-847d-541901eb021a): [50 cm sheets](https://www.tirol.gv.at/als) of 1.25 km², or free cut-outs at 50 cm and 5 m from the WCS service | CC BY 4.0. Write "Datenquelle: Land Tirol - data.tirol.gv.at" in `REFERENCES.md` when you use it ([terms](https://tirol.gv.at/data/nutzungsbedingungen)). Grid: MGI GK West, EPSG:31254 (Central: 31255). Heights: Gebrauchshöhen Adria, EPSG:5778. This is not the Swiss LN02: never mix the two without a correction |
 | Tracks of the yard and beside the line | **missing** | Run `rails`, then `kit` | The kit holds 388 older, simplified track rows and no `railM`. So there is no yard grass |
@@ -95,10 +95,10 @@ Still to fill: both sides within 50 m, and the heights.
 
 | Package | State | Next step |
 | --- | --- | --- |
-| Shared step | done, v2.4.255 | Open: rail height at a through station ([`TOOLS.md`](TOOLS.md), "Still open") |
+| Shared step | done, v2.4.256 | Line file with `arrive`, when a rail height exists ([`TOOLS.md`](TOOLS.md)) |
 | A Data | open | 1. `rails` and `kit`. 2. `farskyline.py`. 3. Land Tirol ground model: write a `tiles.py`. 4. Rail height |
 | B Ground and tracks | waits for A | Yard grass and ballast come from `railM` |
-| C Roads and edges | waits for A and the open shared step | **Top gap:** the viaduct from 265 to 2,112 m. It needs an Austrian `EdgeStyle` |
+| C Roads and edges | waits for A | **Top gap:** the viaduct from 265 to 2,112 m. It needs an Austrian `EdgeStyle` |
 | D Station building | can start now | Compare the hall with the photos |
 | E Hand-over | waits for A | A line file for each side: `sargans-innsbruck` and `innsbruck-salzburg` |
 

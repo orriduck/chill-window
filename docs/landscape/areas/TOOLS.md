@@ -7,9 +7,9 @@ Order of use is top to bottom. The last column lists what you must still change 
 | `npm run refs:stations -- osm\|streets\|corridor\|kit --only <id>` | OSM extract | `osm/<id>*.json`, `public/stations/<id>.json` | Nothing. A new `kit` run writes the file again: it drops `gardenCover` and the far mountains, so set them again |
 | `npm run refs:stations -- track --only <id>` | OSM rail | `osm/<id>.line.json` | `LINE_VIA` in `tools/station-refs/lib/track.mjs` pins the branch at a junction |
 | `npm run refs:stations -- rails --only <id>` | OSM rail | Surveyed yard tracks, kit fields `railUse` and `railM` | Nothing. Needs `line.json`. Run `kit` after it |
-| `node tools/station-refs/lib/railProfile.mjs LINE PROFILE.json.gz` | Surveyed rail with heights (Git LFS, branch `data/global-rail-network`) | `src/generated/lines/<LINE>/profile.ts` | It works only behind a reversing station (see below) |
+| `node tools/station-refs/lib/railProfile.mjs LINE PROFILE.json.gz` | Surveyed rail with heights (Git LFS, branch `data/global-rail-network`) | `src/generated/lines/<LINE>/profile.ts` | Nothing. A hole in the survey gets a straight grade |
 | `uv run tools/station-refs/swissalti3d/bake.py ID` | 2 m tiles, list with hashes `<ID>.tiles` | `public/stations/<ID>.terrain.json`, 75 m grid | Swiss tiles. Sisters for other countries: `3dep`, `massgis`, `ign-mnt`, `gedtm30` |
-| `uv run tools/station-refs/trackside.py LINE PROFILE.json.gz` | Fine ground tiles, surveyed rail | `trackside` block in the terrain file: ground beside the line | One source today, `swissalti3d/tiles.py`. A new source needs its own folder with a `tiles.py`. It works only behind a reversing station (see below) |
+| `uv run tools/station-refs/trackside.py LINE PROFILE.json.gz [arrive]` | Fine ground tiles, surveyed rail | `trackside` block in the terrain file: ground beside the line. Without `arrive` it measures behind the first station, with it before the last one | One source today, `swissalti3d/tiles.py`. A new source needs its own folder with a `tiles.py` |
 | `tools/station-packs/yardGrass.mjs` (part of the pack bake) | Kit with `railM` | Grass cells between tracks | Nothing |
 | Edge rule, `src/world/stations/railEdges.ts` (part of the pack bake) | `trackside` block, houses, tracks | Walls, fences, hedges, rim trees | `EdgeStyle` by country. Today only Switzerland has one; the bake stops with an error for any other country. The open side comes from the line settings |
 | Road decks, `carryDecksOverCuttings` (part of the pack bake) | `trackside` block, road graph | Level bridges, ramps at 8 % | Nothing. Runs only with a `trackside` block |
@@ -33,8 +33,25 @@ Order of use is top to bottom. The last column lists what you must still change 
 
 For a grid outside Switzerland, Python needs `pyproj`: `uv run --with numpy --with pillow --with pyproj python tools/station-refs/legscape.py ...`. The conversion for Tirol (EPSG:31254) was tried on one point only.
 
+## Rail height at a through station
+
+[`surveyedRail.ts`](../../../src/world/surveyedRail.ts) gives the height on both sides of a stop. Sargans is the first use, for its arrival. Set `arrive` in the line file:
+
+| Field | Meaning |
+| --- | --- |
+| `surveyM` | Surveyed distance of the stop. `profile.reachM` must cover it |
+| `fitM` | The game leg and the survey differ in length (1,023 m at Sargans). The survey is stretched here. Choose a part with no lake, tunnel or kit |
+| `easeOutM` | After the stop the rail returns to the general line over this distance. Keep the grade under 10 ‰: 24 km for 73 m |
+| `trackside` | Range of the fine ground, in metres along from the stop. Negative is the arrival side |
+
+- The rail is level for 320 m on both sides of the stop and joins the survey at 2,100 m.
+- A line that starts at a through station needs `profile` and `trackside`, as at Zürich, with `leadM` 0. This side has unit tests only: no line uses it yet.
+- One station keeps one `trackside` block. The tool joins the two sides and leaves a `gap` for the yard.
+- End `trackside` outside the 2,000 m of the kit ground. Inside it the two grounds cut through one another.
+- The general land, its rivers and its water plane move up with the rail (`evaluateSurveyLift`). Measured land, houses and forest follow the stretch.
+
 ## Still open
 
-1. **Rail height and `trackside` work only on the line out of a reversing station**, like Zürich. At a through station, like Innsbruck, the game does not read them: `WorldSpline.ts` (`foldProfile`) and `stationKits.ts` (`foldOf`) start at the fold. `legscape.py` and `legtowns.py` do work there. A viaduct or a cutting at a through station needs this code change first, as a shared PR.
+1. The survey lists 33 bridges between 14 and 88 km. The land there is a 320 m grid with no opening under the line, so they have no model. A bridge needs `trackside` ground first.
 2. The land beside a line loads at the start: 12 KB gzip for each 80 km. The first script has about 33 KB left under its limit. Load it later before a third line.
 3. Only Switzerland has an `EdgeStyle`.

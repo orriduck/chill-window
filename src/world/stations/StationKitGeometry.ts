@@ -127,7 +127,7 @@ export interface KitPlacer {
   line(along: number): { x: number; z: number; lx: number; lz: number; y?: number }
   /** True game rail-top height at anchor-relative XZ (resolves inbound vs outbound branch on reversing stations). */
   railY?(x: number, z: number, ga: number): number | undefined
-  /** The departure line of a reversing station by metres past the fold, like `line`. */
+  /** The surveyed line by the distances of its `trackside` data, like `line`: past the fold `foldS` of a reversing station, else along from the stop. */
   foldS?: number
   departure?(pastFoldM: number): { x: number; z: number; lx: number; lz: number; y: number }
   /** Cross-sections of every line branch near the stop, at route metres `first + k * pitchM`. */
@@ -1162,7 +1162,7 @@ export interface BuildRoadsOptions {
   /** Road Stage B2: omit > 2 km corridor 3D ribbons when the pack ships a terrain road-splat SDF (`roads.png`). */
   omitCorridorRoads?: boolean
   /** The kit has surveyed ground beside the line: carry bridges from rim to rim of a cutting. */
-  surveyedCutting?: boolean
+  surveyedCutting?: (along: number) => boolean
   /** Receives both sides of every ramp behind a deck, for its railings. */
   rampSides?: RampSide[]
   /** Receives the crossings beyond the near graph; `acc` without it. */
@@ -1304,7 +1304,6 @@ const CUTTING_FILL_MIN_M = 1.2
 const RAMP_RAIL_MIN_M = 0.8
 const SERVICE_ROAD_CLS = 9
 /** Past the fold, where the measured ground beside the line starts. */
-const SURVEY_FROM_M = 1_300
 const CUTTING_WALL_COLOUR = 0x85827b
 const BRIDGE_PIER_HALF_M = 0.38
 const BRIDGE_CONCRETE_COLOUR = 0xa8a49c
@@ -2256,7 +2255,7 @@ type RoadFloor = (s: number, totalLen: number) => number
  * keeps only the lift that the clearance over the rail still needs. The roads behind it stay level to the rim;
  * where the ground never gets that high they come down as a ramp, through junctions too.
  */
-function carryDecksOverCuttings(rg: SerializedRoadGraph, edgePts: [number, number][][], edgeDecs: DecodedKitRoad[], endJunctions: [number, number][], placer: KitPlacer): { graph: SerializedRoadGraph; floorAt: Map<number, RoadFloor>; junctionFloor: Map<number, number>; dropped: Set<number> } {
+function carryDecksOverCuttings(rg: SerializedRoadGraph, edgePts: [number, number][][], edgeDecs: DecodedKitRoad[], endJunctions: [number, number][], placer: KitPlacer, survey: (along: number) => boolean): { graph: SerializedRoadGraph; floorAt: Map<number, RoadFloor>; junctionFloor: Map<number, number>; dropped: Set<number> } {
   const floorAt = new Map<number, RoadFloor>()
   const junctionFloor = new Map<number, number>()
   const xz = (a: number, l: number): [number, number] => [placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l]
@@ -2310,7 +2309,7 @@ function carryDecksOverCuttings(rg: SerializedRoadGraph, edgePts: [number, numbe
   const unbanked: number[] = []
   const besideLine = (p: [number, number]) => {
     const [x, z] = xz(...p)
-    return Math.abs(placer.track(x, z)[1]) < CUTTING_RIM_REACH_M + 5 && placer.foldS !== undefined && placer.routeS !== undefined && placer.routeS(x, z) - placer.foldS > SURVEY_FROM_M
+    return Math.abs(placer.track(x, z)[1]) < CUTTING_RIM_REACH_M + 5 && placer.foldS !== undefined && placer.routeS !== undefined && survey(placer.routeS(x, z) - placer.foldS)
   }
   const bridges = rg.bridges.map((row) => {
     if (row[1] !== 1 && row[1] !== 3) return row
@@ -2516,7 +2515,7 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     return raw
   })
 
-  const decks = opts?.surveyedCutting ? carryDecksOverCuttings(rg, edgePts, edgeDecs, solveRoadGraphElevations(rg, edgePts, edgeDecs, junctionPolys).edgeEndJunc, placer) : null
+  const decks = opts?.surveyedCutting ? carryDecksOverCuttings(rg, edgePts, edgeDecs, solveRoadGraphElevations(rg, edgePts, edgeDecs, junctionPolys).edgeEndJunc, placer, opts.surveyedCutting) : null
   const elev = solveRoadGraphElevations(decks?.graph ?? rg, edgePts, edgeDecs, junctionPolys)
 
   // 1. Setback-trimmed near road edges (0-2 km) with bridge clearance profiles & noBallastCut preservation.
@@ -2548,7 +2547,7 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const far = corridorCrossings(kit, placer)
     const farPts = far.edges.map((row) => outlineFromFlat(row, 3, 0.1))
     const farDecs = far.edges.map(decodeKitRoad)
-    const farDecks = carryDecksOverCuttings(far, farPts, farDecs, [], placer)
+    const farDecks = carryDecksOverCuttings(far, farPts, farDecs, [], placer, opts.surveyedCutting)
     const farElev = solveRoadGraphElevations(farDecks.graph, farPts, farDecs, [])
     const kept = far.edges.map((_, ei) => ei).filter((ei) => !farDecks.dropped.has(ei) && (!farDecs[ei].bridge || farDecks.floorAt.has(ei)))
     const farPaths: RibbonPath[] = kept.map((ei) => ({

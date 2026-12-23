@@ -1,0 +1,155 @@
+import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from './GlobalRailNetwork'
+import { MEASURED_LINES } from '../generated/lines'
+import type { MeasuredLine } from './measuredLine'
+import { departureProfile, departureProfileHeight, type DepartureProfile } from './railProfile'
+import { TERMINUS_FOLD_GRID_M, isReversalStationIndex, terminusFoldForStop } from './terminus'
+
+/** One surveyed line on the route. `past` counts game metres from `startS`: the fold of a reversing station, or the stop of a through station. */
+export interface SurveyedLine {
+  line: MeasuredLine
+  profile: DepartureProfile | null
+  reversal: boolean
+  stopS: number
+  startS: number
+  /** `past` at the next stop. */
+  lengthM: number
+}
+
+let lines: SurveyedLine[] | null = null
+
+export function surveyedLines(): readonly SurveyedLine[] {
+  return (lines ??= MEASURED_LINES.map((line) => {
+    const index = getStationIndexById(line.from), stopS = getStationStopS(index), reversal = isReversalStationIndex(index)
+    const startS = reversal ? terminusFoldForStop(index, stopS)!.foldS : stopS
+    return { line, profile: departureProfile(line.from), reversal, stopS, startS, lengthM: loop(getStationStopS(getStationIndexById(line.to)) - startS) }
+  }))
+}
+
+const loop = (d: number) => ((d % GLOBAL_LOOP_LENGTH_M) + GLOBAL_LOOP_LENGTH_M) % GLOBAL_LOOP_LENGTH_M
+
+export const pastOf = (l: SurveyedLine, s: number) => loop(s - l.startS)
+
+/** 0..1 with a linear middle: the stretch of the line has no kink and no peak. */
+function ramp(x: number): number {
+  const e = 0.2, t = Math.min(1, Math.max(0, x)), k = 1 / (1 - e)
+  if (t < e) return (k * t * t) / (2 * e)
+  if (t > 1 - e) return 1 - (k * (1 - t) * (1 - t)) / (2 * e)
+  return k * (t - e / 2)
+}
+
+/**
+ * The game leg is longer than the surveyed one. Between `fitM` the survey is stretched, so that it starts at one stop
+ * and ends at the other. Survey data count from the start: this gives their distance for a distance along the game line.
+ */
+export function surveyPast(l: SurveyedLine, past: number): number {
+  const a = l.line.arrive
+  if (!a || past <= a.fitM[0]) return past
+  return past - (l.lengthM - a.surveyM - l.line.leadM) * ramp((past - a.fitM[0]) / (a.fitM[1] - a.fitM[0]))
+}
+
+/** The inverse of `surveyPast`. */
+export function gamePast(l: SurveyedLine, survey: number): number {
+  const a = l.line.arrive
+  if (!a || survey <= a.fitM[0]) return survey
+  let lo = survey, hi = survey + Math.max(0, l.lengthM - a.surveyM - l.line.leadM)
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2
+    if (surveyPast(l, mid) < survey) lo = mid
+    else hi = mid
+  }
+  return (lo + hi) / 2
+}
+
+/** The surveyed line under a route distance, between its two stops. The fold lies on a grid, so its place shifts by up to one step from lap to lap. */
+export function surveyedLineAt(s: number): { l: SurveyedLine; past: number } | null {
+  for (const l of surveyedLines()) {
+    const past = pastOf(l, s)
+    if (l.profile && past > TERMINUS_FOLD_GRID_M && past <= l.lengthM) return { l, past }
+  }
+  return null
+}
+
+/** The line that arrives at a station with its surveyed height. */
+export function arrivalAt(id: string): SurveyedLine | null {
+  return surveyedLines().find((l) => l.line.to === id && l.line.arrive && l.profile) ?? null
+}
+
+const ease = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * t * (t * (t * 6 - 15) + 10) }
+
+/** Platform and yard of a through station: level out to the first distance, on the surveyed grade from the second. */
+const LEVEL_M = [320, 2_100] as const
+
+const levels = new Map<string, number>()
+
+/** Rail height at a stop: surveyed where a line arrives with its own height, else that of the general line. */
+export function stopLevel(id: string, base: (s: number) => number): number {
+  let y = levels.get(id)
+  if (y === undefined) {
+    const l = arrivalAt(id)
+    y = l ? stopLevel(l.line.from, base) + departureProfileHeight(l.profile!, surveyPast(l, l.lengthM)) : base(getStationStopS(getStationIndexById(id)))
+    levels.set(id, y)
+  }
+  return y
+}
+
+/** Rail height of a surveyed line, and of the way back to the general line (`base`) after its last stop. */
+export function surveyedElevation(s: number, base: (s: number) => number): number {
+  const at = surveyedLineAt(s)
+  if (at) {
+    const { l, past } = at, p = l.profile!
+    const start = stopLevel(l.line.from, base)
+    let y = start + departureProfileHeight(p, surveyPast(l, past))
+    if (!l.reversal) y = start + (y - start) * ease(...LEVEL_M, past)
+    if (l.line.arrive) {
+      const end = stopLevel(l.line.to, base)
+      return end + (y - end) * ease(...LEVEL_M, l.lengthM - past)
+    }
+    const w = p.releaseM ? ease(p.releaseM[0], p.releaseM[1], past) : 0
+    return w > 0 ? y * (1 - w) + base(s) * w : y
+  }
+  for (const l of surveyedLines()) {
+    const a = l.line.arrive, after = pastOf(l, s) - l.lengthM
+    if (!a || !l.profile || after < 0 || after > a.easeOutM) continue
+    const w = ease(LEVEL_M[0], a.easeOutM, after)
+    return stopLevel(l.line.to, base) * (1 - w) + base(s) * w
+  }
+  return base(s)
+}
+
+const LIFT_STEP_M = 16
+const lifts = new Map<SurveyedLine, Float32Array>()
+
+/**
+ * How far the rail stands over the general line because of an arrival. The general land has fixed levels for rivers and
+ * marshes, so it moves up with the rail. Before `fitM` the measured land does not need it.
+ */
+export function surveyLift(s: number, base: (s: number) => number): number {
+  for (const l of surveyedLines()) {
+    const a = l.line.arrive
+    if (!a || !l.profile) continue
+    const past = pastOf(l, s)
+    if (past <= a.fitM[0] || past >= l.lengthM + a.easeOutM) continue
+    let table = lifts.get(l)
+    if (!table) lifts.set(l, (table = new Float32Array(Math.ceil((l.lengthM + a.easeOutM - a.fitM[0]) / LIFT_STEP_M) + 2).fill(NaN)))
+    const at = (i: number) => {
+      if (Number.isNaN(table![i])) {
+        const p = a.fitM[0] + i * LIFT_STEP_M, x = l.startS + p
+        table![i] = (surveyedElevation(x, base) - base(x)) * ease(a.fitM[0], a.fitM[1], p)
+      }
+      return table![i]
+    }
+    const u = (past - a.fitM[0]) / LIFT_STEP_M, i = Math.floor(u)
+    return at(i) + (at(i + 1) - at(i)) * (u - i)
+  }
+  return 0
+}
+
+/** Beside the measured lines at a through station the kit draws the walls and fences, like behind a reversing one. */
+export function isThroughTrackside(s: number): boolean {
+  return surveyedLines().some((l) => {
+    const t = l.line.arrive?.trackside, along = pastOf(l, s) - l.lengthM
+    if (t && along > t.fromM && along < t.toM) return true
+    const out = l.reversal ? undefined : l.line.trackside, past = pastOf(l, s)
+    return out !== undefined && past > out.fromM && past < out.toM
+  })
+}

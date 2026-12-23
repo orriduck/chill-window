@@ -346,6 +346,7 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
   const smp = spline.sampleLocal(stopS)
   const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
   const foldAlong = reversalFoldAlong(stopS)
+  const surveyS = Number.isFinite(foldAlong) ? stopS + foldAlong : stopS
   const terrain = stationKitTerrain(stationKitsInRange(stopS, 1)[0]?.id ?? '')
   const fx = smp.tangent.x / fl, fz = smp.tangent.z / fl
   const path = kitGamePath(spline, stopS, anchor)
@@ -407,15 +408,11 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       const p = spline.sampleLocal(stopS + along)
       return { x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z, y: p.worldPos.y - anchor.y }
     },
-    ...(Number.isFinite(foldAlong)
-      ? {
-          foldS: stopS + foldAlong,
-          departure(pastFoldM: number) {
-            const p = spline.sampleLocal(stopS + foldAlong + pastFoldM)
-            return { x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z, y: p.worldPos.y - anchor.y }
-          }
-        }
-      : {}),
+    foldS: surveyS,
+    departure(pastFoldM: number) {
+      const p = spline.sampleLocal(surveyS + pastFoldM)
+      return { x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z, y: p.worldPos.y - anchor.y }
+    },
     routeS: (x: number, z: number) => path(x, z).s,
     rows(first: number, pitchM: number) {
       const out: KitLineRow[] = []

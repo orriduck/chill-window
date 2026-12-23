@@ -17,7 +17,7 @@ The filled example. State on 2026-12-23, v2.4.255. The method is in the [`area-d
 | Input | State | File or source | Height datum, licence, trap |
 | --- | --- | --- | --- |
 | Traced line | have | [`osm/zurich-hb.line.json`](../stations/osm/zurich-hb.line.json) | ODbL. 3 to 6.4 m off the map up to 9.9 km |
-| Rail height | have, departure only | `data/rail-network/swiss/zurich-wiedikon-sargans-profile.json.gz` on branch `data/global-rail-network` (Git LFS; never commit it to `main`) | swissTLM3D, LN02, © swisstopo. The first metre is the buffer stop, 47 m from the fold of the game line |
+| Rail height | have, to the stop at Sargans | `data/rail-network/swiss/zurich-wiedikon-sargans-profile.json.gz` on branch `data/global-rail-network` (Git LFS; never commit it to `main`) | swissTLM3D, LN02, © swisstopo. The first metre is the buffer stop, 47 m from the fold of the game line |
 | Ground, whole disk | have | `public/stations/zurich-hb.terrain.json`, 75 m | swissALTI3D, LN02, © swisstopo |
 | Ground beside the line | have, 1.3 to 13.8 km | `trackside` block of the same file, every 10 m, out to 42 m | From the 2 m tiles. A second railway in a cut leaves pits |
 | Tracks | have, to 10.5 km | Kit field `railM` | ODbL |
@@ -53,7 +53,7 @@ Seat: 0, 300, 850 m, 1.8, 2.6, 5.3, 7.6, 11, 20, 50 and 81 km. From above: 11, 1
 | 10,500, 45,000 | Lake, towns | Towns, hills | On the shore | legScape, legTowns |
 | 45,000, 58,000 | Linth plain | Plain, hills | Flat | legScape |
 | 58,000, 75,500 | Walensee, Churfirsten behind it | Steep hills | On the shore | legScape |
-| 75,500, 91,152 | Seez valley | Seez valley | Rail height eases to the general line from 76 to 86 km | legScape |
+| 75,500, 91,152 | Seez valley | Seez valley | Climbs 56 m to 94.6 m at Sargans. One opening under the line at 88.6 km | Survey, legScape |
 
 ## 6. Known traps
 
@@ -80,6 +80,6 @@ Seat: 0, 300, 850 m, 1.8, 2.6, 5.3, 7.6, 11, 20, 50 and 81 km. From above: 11, 1
 ## 9. Record
 
 - PRs #493 to #499, 25 rounds. The station hall came before that, in #490.
-- **Measured:** line, rail height to 76 km, ground beside the line, lake levels, house positions and ground sizes.
-- **Estimated:** most house heights, wall heights, colours, and the rail between 76 and 91 km.
+- **Measured:** line, rail height to Sargans, ground beside the line, lake levels, house positions and ground sizes.
+- **Estimated:** most house heights, wall heights, colours. The survey is stretched by 1,023 m between 76 and 80.6 km.
 - **Top gap left:** gardens, small roads and parked cars stop where the kit ends.

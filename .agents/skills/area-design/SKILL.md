@@ -85,7 +85,7 @@ Each PR body has three lines: top gap before, top gap after, rounds used.
 - The version number is set at the merge, not at the start.
 - Files that collide: `StationKitGeometry.ts`, `bakeGlb.mjs`, `WorldStreamer.ts`, `src/generated/*`, `package.json`.
 
-**One shared change is still open:** surveyed rail height works only behind a reversing station ([`TOOLS.md`](../../../docs/landscape/areas/TOOLS.md), "Still open"). An area with a viaduct or a cutting at a through station needs it first.
+Surveyed rail height works behind a reversing station and on both sides of a through station ([`TOOLS.md`](../../../docs/landscape/areas/TOOLS.md), "Rail height at a through station").
 
 ## Learn
 
