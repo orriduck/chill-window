@@ -180,4 +180,5 @@ export const ZURICH_SARGANS_SCAPE = {{
     print(len(at), "rows", len(ts), "bytes", len(gzip.compress(ts.encode())), "gzip")
 
 
-main(*sys.argv[1:])
+if __name__ == "__main__":
+    main(*sys.argv[1:])

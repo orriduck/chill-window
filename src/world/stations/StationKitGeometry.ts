@@ -1016,6 +1016,7 @@ const RING_B_PITCH_MAX_H = 22
 const SLATE_SHARE = 0.45
 /** Share of low, boxy ring B buildings with a gabled or hipped roof (Zurich card: about 6 in 10 tagged roofs are pitched). */
 const RING_B_PITCHED_SHARE = 0.6
+const TOWN_PITCHED_SHARE = 0.85
 
 /** Ring B: per-building massing, pitched or flat roofs. Split into square chunks so each chunk frustum-culls on its own. */
 export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, chunkM: number, accs: Map<string, Acc>, out: KitPlacement[], rows = kit.b, indexBase = 0): Generator<void, void, void> {
@@ -1044,6 +1045,22 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     out.push({ ring: 'B', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
     if ((i & 15) === 15) yield
   }
+}
+
+/** A house beside the open line in the walls and roofs of ring B: a box with a gable, a hip or a flat roof. */
+export function buildTownHouse(acc: Acc, i: number, cx: number, cz: number, ux: number, uz: number, hu: number, hv: number, foot: number, ground: number, h: number): void {
+  const xs: number[] = [], zs: number[] = []
+  for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    xs.push(cx + ux * hu * a - uz * hv * b)
+    zs.push(cz + uz * hu * a + ux * hv * b)
+  }
+  const wallC = rgb(pick(SWISS_PLASTER, i * 7 + 3))
+  const pitched = hv > 2 && hv < 14 && hash(i * 1.31 + 5) < TOWN_PITCHED_SHARE
+  const roofH = pitched ? Math.min(hv * 0.75, Math.max(2.2, h * 0.36)) : 0
+  const eave = ground + h - roofH
+  walls(acc, xs, zs, foot, () => eave, wallC, h < 4.5 ? SURF_PLAIN : wallSurf(i), ground)
+  if (pitched) pitchedRoof(acc, { cx, cz, ux, uz, hu, hv, fill: 1 }, eave, eave + roofH, hash(i * 2.7 + 1) < 0.2, rgb(hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC)
+  else cap(acc, xs, zs, eave, rgb(pick(ROOF_FLAT_GREY, i)), SURF_ROOF)
 }
 
 /** Ring B far blocks: merged hulls in the same chunks as the near massing, drawn beyond STATION_KIT_B_LOD_M. */

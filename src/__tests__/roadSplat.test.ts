@@ -22,6 +22,7 @@ import { StationSurroundingsSystem, type StationSplineLike, type StationSurfaceL
 import {
   computeRoadSplatUvTransform,
   evaluateRoadSplatUv,
+  roadSplatGrassShare,
   type RoadSplatMeta
 } from '../world/stations/roadSplat'
 
@@ -382,5 +383,21 @@ describe('Road Stage B2 — corridor Road-Splat SDF baker, UV invariance & lifec
     expect(dec.w).toBe(zurich.files.roads.w)
     expect(dec.h).toBe(zurich.files.roads.h)
     expect(dec.data.some((v: number) => v >= 8)).toBe(true)
+  })
+
+  it('keeps grass blades off the roads that the terrain draws, and leaves the kit streets alone', () => {
+    const meta: RoadSplatMeta = { w: 1000, h: 1000, minA: -5000, maxA: 5000, minL: -5000, maxL: 5000 }
+    const transform = computeRoadSplatUvTransform(meta, { x: 700, z: -300 }, { x: 0, z: 0 }, { fx: 1, fz: 0, lx: 0, lz: 1 })
+    const w = 40, h = 40
+    const rgba = new Uint8ClampedArray(w * h * 4)
+    for (let y = 0; y < h; y++) for (let x = 18; x < 22; x++) rgba[(y * w + x) * 4] = 255
+    const patchAt = (x0: number) => ({ transform, meta, x0, y0: 480, w, h, rgba })
+    const world = (px: number): [number, number] => [700 - 5000 + px * 10, -300]
+
+    const far = patchAt(780)
+    expect(roadSplatGrassShare(far, ...world(800))).toBe(0)
+    expect(roadSplatGrassShare(far, ...world(790))).toBe(1)
+    expect(roadSplatGrassShare(far, ...world(900))).toBe(1)
+    expect(roadSplatGrassShare(patchAt(580), ...world(600))).toBe(1)
   })
 })

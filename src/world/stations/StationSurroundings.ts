@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { legScapeShare } from '../legScape'
+import { LegTowns } from './LegTowns'
 import { uniform } from 'three/tsl'
 import { buildBostonHarbour, type BostonHarbour } from './BostonHarbour'
 import { pennWestGallery } from './PennWestGallery'
@@ -530,6 +531,7 @@ export class StationSurroundingsSystem {
   private readonly kits = new Map<string, ActiveKit>()
   private readonly ringOn: Record<RingId, boolean> = { A: true, B: true, C: true, D: true }
   private cameraPos: THREE.Vector3 | null = null
+  readonly towns: LegTowns
   private lastTrainS = 0
   private readonly tmpCentre = new THREE.Vector3()
   private roadIsolation: 0 | 1 | 2 = 0
@@ -569,6 +571,7 @@ export class StationSurroundingsSystem {
       uElevDatumM: uniforms.uElevDatumM,
       uFreshSnow: uniforms.uFreshSnow
     })
+    this.towns = new LegTowns(spline, surface, this.mats.facade)
     this.bindHero = bindHero
   }
 
@@ -608,6 +611,8 @@ export class StationSurroundingsSystem {
       const key = this.kitKey(near.id, near.stopS)
       if (!this.kits.has(key)) this.start(near.id, near.stopS)
     }
+
+    this.towns.update(trainS, dt, this.getBuildBudgetMs())
 
     if (this.kits.size === 0) {
       this.mats.uReveal.value = 0
@@ -776,6 +781,7 @@ export class StationSurroundingsSystem {
 
   dispose(): void {
     for (const key of [...this.kits.keys()]) this.freeKit(key)
+    this.towns.dispose()
     this.mats.dispose()
     this.wireMat.dispose()
     this.group.removeFromParent()
