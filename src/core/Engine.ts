@@ -799,7 +799,7 @@ export class Engine {
     if (!savedJourney || savedJourney.boston || savedJourney.restoredAtBoston) {
       const south = getStationSpecByIndex(SOUTH)
       useTrainStore.setState({
-        bootStationName: portlandStops[(savedJourney?.boston?.route === 'worcester-barber-ptc-v1' ? savedJourney.boston.next : SOUTH) - SOUTH]?.name ?? south.name,
+        bootStationName: portlandStops[savedJourney?.boston && savedJourney.boston.next > SOUTH ? 1 : 0].name,
         currentCountry: south.country, currentRegionId: south.region, currentLegIndex: south.index,
         latitudeDeg: south.latDeg, longitudeDeg: south.lonDeg, ianaTimeZone: south.ianaTimeZone,
         currentStationName: south.name, nextStationName: south.name, distanceM: bootS,
@@ -2210,21 +2210,13 @@ export class Engine {
       },
       toggleStationHold: () => {
         if (this.stationMotion.atServiceEnd()) return store.setActiveDrawer('route')
-        if (this.portlandMotion?.stage === 'secured' || this.portlandMotion?.stage === 'changed') return
         const holding = this.stationMotion.toggleHold()
         this.syncTelemetryToStore()
         useTrainStore.getState().showToast(holding ? 'Holding at platform' : 'Dwell timer resumed')
       },
       departNow: () => {
         if (this.stationMotion.atServiceEnd()) return store.setActiveDrawer('route')
-        const changeEnds = this.portlandMotion?.stage === 'secured'
         const ev = this.stationMotion.departNow()
-        if (changeEnds) {
-          this.syncAfterJump()
-          this.syncTelemetryToStore()
-          this.persistJourneySnapshot()
-          return
-        }
         if (ev.departedFromStation) {
           this.soundscape.playStationChime('departure')
           this.soundscape.playAirBrakeRelease(0.11)
@@ -2321,10 +2313,6 @@ export class Engine {
         this.lastFrameMs = performance.now()
         this.syncStationKitCurtainBudget()
         this.audioControl.enterRide(opts)
-        if (useTrainStore.getState().restoredAtBoston) {
-          this.persistJourneySnapshot()
-          useTrainStore.setState({ restoredAtBoston: false })
-        }
       },
       toggleBackgroundTrack: (channel: RadioChannelId) => {
         this.audioControl.toggleBackgroundTrack(channel)
@@ -2554,7 +2542,6 @@ export class Engine {
       totalJourneyKm,
       stationPhase: snap.phase,
       serviceEnded: this.stationMotion.atServiceEnd(),
-      canChangeEnds: portland?.stage === 'secured',
       stationHold: snap.hold,
       dwellRemainingSec: Math.ceil(snap.dwellRemainingSec),
       currentBiomeId: biome.primary.id,
@@ -2569,7 +2556,7 @@ export class Engine {
       settlementZone: settlement.zone,
       nextStationName: snap.nextStation.name,
       nextStationDistanceM: Math.round(snap.distanceToNextStationM),
-      nextStationEtaSec: portland ? Math.ceil(portland.secondsToNextStation())
+      nextStationEtaSec: portland ? Math.ceil(portland.secondsToPortland())
         : local ? bostonEta(snap.s, snap.nextStation.stopS, snap.speedMs, store.targetCruiseKmh) : etaSec,
       currentStationName: snap.currentStation?.name ?? null,
       inTunnel: smp.tunnelFactor > 0.45,
@@ -2726,7 +2713,7 @@ export class Engine {
       store.illuminatePlace(5500)
     }
     if (events.arrivedAtStation) {
-      if (!this.stationMotion.bostonDeparture) store.recordVisitedStation(events.arrivedAtStation.stationId)
+      if (!this.stationMotion.bostonDeparture || this.portlandMotion) store.recordVisitedStation(events.arrivedAtStation.stationId)
       this.soundscape.playStationChime('arrival')
       this.soundscape.playAirBrakeRelease(0.12)
       store.showToast(this.stationMotion.atServiceEnd() ? 'End of route · Choose a station in the Atlas' : `Arrived at ${events.arrivedAtStation.name}`)
@@ -2740,6 +2727,7 @@ export class Engine {
       store.showToast(`Departing ${events.departedFromStation.name}`)
     }
 
+    if (this.portlandMotion && this.portlandMotion.portlandRoute.leg !== this.portlandLeg) this.syncAfterJump()
     const snap = this.stationMotion.getSnapshot()
 
     // If a streamed track.bin landed after a synchronous jump into its zone, rebase the spline onto the real line.
@@ -2813,6 +2801,7 @@ export class Engine {
     this.pidRouteScratch.speedMs = snap.speedMs
     this.pidRouteScratch.localSolarTime = this.lastClimate.localCivilTime
     this.pidRouteScratch.phase = snap.phase
+    this.pidRouteScratch.rideMin = this.portlandMotion ? Math.ceil(this.portlandMotion.secondsToPortland() / 60) : undefined
     this.consist.update(this.spline, snap.s, {
       dt,
       elapsed: this.elapsed,
@@ -2942,7 +2931,7 @@ export class Engine {
     audioMotion.tunnelFactor = focusSmp.tunnelFactor
     audioMotion.tunnelStyle = focusSmp.tunnelStyle
     audioMotion.stoveLit = store.stoveLit
-    audioMotion.stationPhase = snap.phase
+    audioMotion.stationPhase = snap.speedMs === 0 ? this.stationMotion.phase : snap.phase
     audioMotion.speedKmh = snap.speedKmh
     audioMotion.doorOpenProgress = this.consist.getDoorDiagnostics().doorOpenProgress
     audioMotion.tractionEffort = snap.tractionEffort

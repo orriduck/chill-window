@@ -481,12 +481,11 @@ export function resolvePlatformPidSpec(desc: StationDescriptor, localSolarTime =
     timeHex: '#ffd268',
     serviceBadgeBg: '#c84b31',
     serviceBadgeText: '#ffffff',
-    headerTitle: local ? 'Northeast Corridor' : end ? 'End of route' : 'Departures',
+    headerTitle: end ? 'End of route' : 'Departures',
     platformLabel: local ? 'Track 4' : 'Plat 1',
     footerLabel: `${desc.operator} · ${desc.name}`,
     rows: local ? [
-      { service: 'Next', destination: portlandStops[1].name, timeLabel: '', trackLabel: '4', highlight: true },
-      { service: 'End', destination: portlandStops[2].name, timeLabel: '', trackLabel: '4' }
+      { service: 'EC 01', destination: portlandStops[1].name, timeLabel: dep1, trackLabel: '4', highlight: true }
     ] : end ? [
       { service: 'Atlas', destination: 'Choose a station', timeLabel: '', trackLabel: '' }
     ] : next1.id === 'providence' ? base.rows.slice(0, 1) : base.rows

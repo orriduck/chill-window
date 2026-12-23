@@ -215,12 +215,14 @@ const AtlasStaticMapBackdrop = memo(function AtlasStaticMapBackdrop() {
 
 /** Active leg highlight overlay; re-renders only when the train transitions to a new leg. */
 const AtlasActiveLegOverlay = memo(function AtlasActiveLegOverlay({
-  activeLegIndex
+  activeLegIndex,
+  svgPaths = WORLD_RENDERED_LEGS[activeLegIndex]?.svgPaths ?? []
 }: {
   activeLegIndex: number
+  svgPaths?: readonly string[]
 }) {
   const leg = WORLD_RENDERED_LEGS[activeLegIndex]
-  if (!leg?.svgPaths.length) return null
+  if (!leg || !svgPaths.length) return null
   const kindClass = LEG_KIND_CLASS[leg.legKind]
   return (
     <g
@@ -228,10 +230,10 @@ const AtlasActiveLegOverlay = memo(function AtlasActiveLegOverlay({
       data-leg-index={leg.legIndex}
       data-leg-kind={leg.legKind}
     >
-      {leg.svgPaths.map((d, segIdx) => (
+      {svgPaths.map((d, segIdx) => (
         <path key={`glow-${segIdx}`} d={d} className={`atlas-leg-glow ${kindClass}`} />
       ))}
-      {leg.svgPaths.map((d, segIdx) => (
+      {svgPaths.map((d, segIdx) => (
         <path
           key={`seg-${segIdx}`}
           d={d}
@@ -571,12 +573,7 @@ export const RouteAtlasModal: React.FC<{
                 aria-label={`Natural Earth 110m ${GLOBAL_STATION_COUNT}-Station 1:1 Global Railway Map`}
               >
                 <AtlasStaticMapBackdrop />
-                {bostonDeparture
-                  ? portlandPaths.map((path, index) => <path
-                      key={index} d={path} stroke="var(--signal-yellow, #ffc563)" strokeWidth={1.5}
-                      fill="none" pointerEvents="none" aria-label="Boston to Portland"
-                    />)
-                  : <AtlasActiveLegOverlay activeLegIndex={activeLegIndex} />}
+                <AtlasActiveLegOverlay activeLegIndex={activeLegIndex} svgPaths={bostonDeparture ? portlandPaths : undefined} />
                 <AtlasStationsLayer
                   highlightedIndex={highlightedIndex}
                   visitedSet={visitedSet}
@@ -633,7 +630,6 @@ export const RouteAtlasModal: React.FC<{
 
           {/* Scrollable 1:1 Planetary Timetable Directory */}
           <AtlasTimetable
-            bostonDeparture={bostonDeparture}
             highlightedIndex={highlightedIndex}
             stationPhase={stationPhase}
             visitedSet={visitedSet}

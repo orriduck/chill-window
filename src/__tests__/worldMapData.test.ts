@@ -141,9 +141,7 @@ describe('Natural Earth 110m Vector Global Rail Atlas (worldMapData & RouteAtlas
 
   it('makes local station names and route context available in the atlas', () => {
     const html = renderToStaticMarkup(React.createElement(RouteAtlasModal, { onClose: () => {} }))
-    expect(html).not.toContain('From Boston South')
-    expect(html).toContain('Separate departure · Board here')
-    expect(html).toContain('Track 4 · Worcester → Portland')
+    expect(html).toContain('From Boston South Station ·')
     expect(html).toContain('Real 1:1 Rail')
     expect(html).toContain('Real Local Time')
     expect(html).toContain('Local Time')

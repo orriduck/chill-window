@@ -147,13 +147,12 @@ describe('Boston departure, independent of the global circuit', () => {
       }
       expect(pidItinerary(PORTLAND + lap, false).headerStation.name).toBe('Portland (ME)')
     }
-    expect(pidItinerary(SOUTH, true).stops.map(x => x.name)).toEqual(['Worcester · change ends'])
-    expect(pidItinerary(SOUTH + 1, true).terminus.name).toBe('Portland Transportation Center')
-    expect(pidItinerary(SOUTH + 2, true).atEnd).toBe(true)
+    expect(pidItinerary(SOUTH, true)).toMatchObject({ stops: [], terminus: { name: 'Portland (ME)' } })
+    expect(pidItinerary(SOUTH + 1, true).atEnd).toBe(true)
     const destinations = (i: number) => resolvePlatformPidSpec(getStationDescriptor(i)).rows.map(r => r.destination)
     expect(destinations(PROVIDENCE - 1)).toEqual(['Providence'])
     expect(destinations(PROVIDENCE)).toEqual(['Choose a station'])
-    expect(destinations(SOUTH)).toEqual(['Worcester · change ends', 'Portland Transportation Center'])
+    expect(destinations(SOUTH)).toEqual(['Portland (ME)'])
     expect(resolvePlatformPidSpec(getStationDescriptor(SOUTH)).platformLabel).toBe('Track 4')
   })
 

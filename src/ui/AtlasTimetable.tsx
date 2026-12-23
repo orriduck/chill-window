@@ -30,9 +30,8 @@ export function timetableKeyIndex(key: string, index: number, count: number): nu
 
 /** A station directory: browsing never moves the train; activating a row prepares its platform. */
 export const AtlasTimetable = memo(function AtlasTimetable({
-  highlightedIndex, stationPhase, visitedSet, onSelect, bostonDeparture
+  highlightedIndex, stationPhase, visitedSet, onSelect
 }: {
-  bostonDeparture?: boolean
   highlightedIndex: number
   stationPhase: string
   visitedSet: ReadonlySet<string>
@@ -65,7 +64,6 @@ export const AtlasTimetable = memo(function AtlasTimetable({
     <section className="atlas-timetable-col" aria-label="Planetary Timetable">
       <div className="atlas-timetable-head">
         <h4>Timetable</h4>
-        {bostonDeparture && <span>Boston South → Worcester → Portland</span>}
       </div>
       <label className="atlas-search">
         <span>Find a station or country</span>
@@ -93,14 +91,12 @@ export const AtlasTimetable = memo(function AtlasTimetable({
               <span className="atlas-row-info">
                 <span className="atlas-row-top">
                   <span className="atlas-row-title">{st.name}</span>
-                  {isHighlighted && <span className="atlas-live-tag">{bostonDeparture ? 'Origin' : stationPhase === 'dwelling' ? 'At platform' : 'Next stop'}</span>}
+                  {isHighlighted && <span className="atlas-live-tag">{stationPhase === 'dwelling' ? 'At platform' : 'Next stop'}</span>}
                 </span>
                 {localSuffix && <span className="atlas-row-local">{localSuffix}</span>}
                 <span className="atlas-row-sub">{st.country} · {st.operator}</span>
-                <span className="atlas-leg-meta">{st.id === 'boston-south'
-                  ? 'Track 4 · Worcester → Portland'
-                  : st.id === 'portland-me' ? 'Separate departure · Board here'
-                  : st.id === 'providence' ? 'End of route · Choose another station'
+                <span className="atlas-leg-meta">{st.id === 'providence'
+                  ? 'End of route · Choose another station'
                   : `From ${previous} · ${legMeta}`}</span>
                 {visitedSet.has(st.id) && <span className="atlas-stamp-badge">Visited</span>}
               </span>

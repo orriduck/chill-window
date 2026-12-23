@@ -55,7 +55,6 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
   onChooseStation
 }) => {
   const clampedPct = Math.max(0, Math.min(100, Math.round(loadingProgress)))
-  const restored = useTrainStore(s => s.restoredAtBoston)
   const entry = journey && (choosing || revealing)
 
   return (
@@ -81,7 +80,6 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
 
         {children ?? (entry ? (
           <div className="entry-ready">
-            {restored && <div role="status" className="entry-restore">Route changed. Restored at Boston South, Track 4.</div>}
             <DepartureBoard {...journey} primary={hasSavedRide ? 'Continue ride' : 'Start ride'}
               onContinue={onContinue} onChooseStation={onChooseStation} />
           </div>
