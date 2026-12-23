@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { Box3, Group, Mesh, MeshBasicNodeMaterial, PerspectiveCamera, Texture, Vector3 } from 'three/webgpu'
+import { GrassTileGroups } from '../world/grassTileGroups'
 import { vec3 } from 'three/tsl'
 import { BladeGrassField } from '../world/BladeGrassField'
 
@@ -25,7 +26,7 @@ function fieldFixture() {
       terrainData, terrainCenter: new Vector3(), cameraTile: { x: 0, z: 0 },
       repositionTiles: vi.fn(), setEnabled: vi.fn(), setGrassParams: vi.fn(), update: vi.fn()
     }
-    return { group, materials, grass, proxy: new Mesh(), mask: new Texture(), centerX: 0, centerZ: 0, originX: 0, originZ: 0 }
+    return { group, blocks: new GrassTileGroups(16, 31), materials, grass, proxy: new Mesh(), mask: new Texture(), centerX: 0, centerZ: 0, originX: 0, originZ: 0 }
   }
   const a = buffer(), b = buffer()
   b.group.visible = false

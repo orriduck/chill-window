@@ -1,3 +1,4 @@
+import { RAIL_BED_HALF_M, TRACKSIDE_HALF_M, TRACKSIDE_STEP_M, YARD_SPLIT_M } from './stationKits'
 import { TERMINUS_TRACK_SPACING_M } from '../terminus'
 import * as THREE from 'three/webgpu'
 import { inlayFrontages } from './StationFrontage'
@@ -3694,11 +3695,8 @@ export function* collectStreetTrees(kit: StationKitData, placer: KitPlacer, ex: 
   }
 }
 
-export const TRACKSIDE_HALF_M = 104
-const RAIL_BED_HALF_M = 2.2
 /** Ground reaches this far under the shoulder of the bed, so no terrain shows between them. */
 const RAIL_BED_TUCK_M = 0.2
-const TRACKSIDE_STEP_M = 16
 const TRACKSIDE_SPLIT_M = 20
 /** Trackside paving within this distance of a track bed is railway ground whatever the city around it. */
 const TRACKSIDE_YARD_M = 12
@@ -3725,7 +3723,6 @@ const YARD_SHOULDER_M = 6
 const YARD_TRACK_GAP_M = 3
 const YARD_MIN_TRACKS = 3
 /** The formation shoulder is convex: narrow strips keep the terrain from showing through yard ballast. */
-const YARD_SPLIT_M = 5
 /** Yard ballast is filled to just below the sleepers, so the beds of close tracks run into one another. */
 const YARD_FILL_M = 0.14
 /** Neighbouring pieces of yard ballast become one where the ground between them is this flat. */

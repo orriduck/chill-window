@@ -587,6 +587,28 @@ export function stationKitTreeKeep(wx: number, wz: number): number {
   return out
 }
 
+/** The ground beside the line is built in pieces of this length, and in double pieces past `TRACKSIDE_FINE_M` from the stop. */
+export const TRACKSIDE_STEP_M = 16
+export const TRACKSIDE_HALF_M = 104
+export const RAIL_BED_HALF_M = 2.2
+export const YARD_SPLIT_M = 5
+const TRACKSIDE_FINE_M = 2_032
+
+/**
+ * From a point beside the open line to the middle of its piece of trackside ground: metres forward and metres away from
+ * the tracks. `besideM` is the distance from the centre of the nearest game track. Away from the station the piece next
+ * to the running line is `clean`: no weeds on its ballast. Null outside that ground.
+ */
+export function toTracksidePieceMiddle(s: number, lateralM: number, besideM: number): { forwardM: number; outM: number; clean: boolean } | null {
+  const widthM = TRACKSIDE_HALF_M - (Math.abs(lateralM) - besideM) - RAIL_BED_HALF_M, outM = besideM - RAIL_BED_HALF_M
+  if (outM < 0 || outM > widthM) return null
+  const kit = nearestStationKit(s, STATION_KIT_CORRIDOR_RANGE_M)
+  if (!kit) return null
+  const middle = (at: number, piece: number) => (Math.floor(at / piece) + 0.5) * piece - at
+  const long = Math.abs(kit.along) > TRACKSIDE_FINE_M, pieceM = widthM / Math.ceil(widthM / YARD_SPLIT_M)
+  return { forwardM: middle(kit.along, long ? 2 * TRACKSIDE_STEP_M : TRACKSIDE_STEP_M), outM: middle(outM, pieceM), clean: long && outM < pieceM }
+}
+
 /** Railway yard of a loaded kit: no trees, shrubs, rocks or line fences stand between its tracks. */
 export function insideStationKitYard(wx: number, wz: number): boolean {
   for (const b of builtUps.values()) {
