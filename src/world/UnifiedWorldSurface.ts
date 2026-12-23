@@ -988,7 +988,7 @@ export class UnifiedWorldSurface {
     if (s <= forkS) {
       range[0] = min
       range[1] = Math.max(max, armEndS.worcester, armEndS.north)
-    } else if ((north ? 'north' : 'worcester') === this.cache?.leg && max > forkS || forkS === Infinity) {
+    } else if ((north ? 'north' : 'worcester') === this.cache?.leg && max > forkS || !this.other) {
       range[0] = min + shift
       range[1] = max + shift
     } else {
