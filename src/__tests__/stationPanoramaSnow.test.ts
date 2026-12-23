@@ -124,6 +124,20 @@ describe('station panorama terrain albedo and snow alignment', () => {
     expect(ridge.terrain).toEqual(stationPanoramaShapes(kit, frame, dem).terrain)
   })
 
+  it('raises the Zurich silhouette to the mountains beyond the ground disk and never lowers it', () => {
+    const kit = loadKit('zurich-hb')
+    const frame = { fx: 1, fz: 0, lx: 0, lz: -1, travelBearingDeg: kit.travelBearingDeg }
+    const dem = loadTerrain(kit.id)
+    const full = stationPanoramaShapes(kit, frame, dem)
+    const near = stationPanoramaShapes({ ...kit, skyline: { ...kit.skyline!, mountains: undefined } }, frame, dem)
+    const low = (deg: Float32Array) => deg.reduce((n, v) => n + (v < 1.5 ? 1 : 0), 0) / PANORAMA_WIDTH
+    expect(full.terrain.every((v, x) => v >= near.terrain[x])).toBe(true)
+    expect(low(full.terrain)).toBeLessThan(low(near.terrain) * 0.6)
+    const raised = full.terrain.findIndex((v, x) => v > near.terrain[x] + 0.5)
+    expect(full.ridgeDistM[raised]).toBeGreaterThan(10_000)
+    if (process.env.PRINT_LOW) console.log('low share before/after', low(near.terrain) * 180, low(full.terrain) * 180, 'max raise', Math.max(...full.terrain.map((v, x) => v - near.terrain[x])))
+  })
+
   it('encodes terrain in emissive alpha=0 and restores building silhouettes to alpha=1', () => {
     const kit = loadKit('innsbruck-hbf')
     const frame = { fx: 1, fz: 0, lx: 0, lz: -1, travelBearingDeg: kit.travelBearingDeg }

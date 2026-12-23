@@ -107,7 +107,7 @@ npm run verify:route-stability
   - Let the forest, villages, fences and crags read the same land cover. Turn off the generic viaduct, tunnel and snow shed of that leg.
   - The survey lists the space under a wide road bridge as a tunnel. A tunnel under 60 m gets no hill.
   - Measured mountains need `uFarRelief`; the horizon fog else turns the far ridge paler than the horizon band behind it.
-  - `skyline.terrain` of a kit ends at the 9 km height grid. In a wide valley that gives a flat, sea-like horizon: run `farskyline.py`.
+  - The ground grid of a kit ends at 9 or 10 km. In a wide valley that gives a flat, sea-like horizon: run `farskyline.py`. It writes `skyline.mountains`, and the city ring draws the higher of the ground and the mountains. Seven stations with a 10 km ground file never read `skyline.terrain`, so do not write far ridges there. Run `node tools/station-packs/bake.mjs` before you look: `npx vite` alone shows the old pack.
   - A small town needs `gardenCover` (0.3) in its kit file, else its open ground is paving.
   - The towns on a measured line are the real OSM houses (`legtowns.py`, `LegTowns.ts`) in the facade material of the kits, one mesh per 3 km. The city then thins out as the map does, at fewer draw calls than the model villages it replaced.
   - Blade grass must read what the terrain shader paints (`roadSplatGrassShare`), else it grows on the roads. After a jump wait for the kit (about 10 s) before you judge the grass.

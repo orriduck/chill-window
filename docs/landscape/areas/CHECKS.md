@@ -12,7 +12,9 @@ node scripts/probe-track-joins.mjs --url http://127.0.0.1:5297/ --station <id> -
 
 The sheet is `.verify/track-joins/<id>/today-shots.jpg`. Twelve views take about 40 seconds. The script needs the dev server: with a preview build it fails and leaves its server running on port 4233. Stop your servers at the end.
 
-`at` is metres from the stop. `left` is positive to the left of the train. A first `shots.json`:
+Run `node tools/station-packs/bake.mjs` after each change of a kit or a pack tool. `npx vite` does not do it, and then the picture shows the old pack.
+
+`at` is metres from the stop. At a terminus the line folds at the stop, so "along" and "left" can turn round there: use a view at 1 km for a compass direction. `left` is positive to the left of the train. A first `shots.json`:
 
 ```json
 [
@@ -29,12 +31,13 @@ Repeat the first view at -10, -6, -3, -1, -0.4, 0.4, 1, 3, 6, 10 and 11.6 km. Th
 *Fault:* at Sargans the horizon was flat and open, like a sea. The kit knew no mountain beyond 9 km. The fault was old, and the worker found it only after a question.
 
 ```sh
-node -e 'const t=require("./public/stations/"+process.argv[1]+".json").skyline.terrain;const b=t.flatMap((x,i)=>(x??0)<1.5?[i*2]:[]);console.log(b.length,"of 180 directions under 1.5 degrees:",b.join(" "))' <id>
+node -e 'const k=require("./public/stations/"+process.argv[1]+".json").skyline;const t=k.terrain;const b=t.flatMap((x,i)=>Math.max(x??0,k.mountains?.[i]??0)<1.5?[i*2]:[]);console.log(b.length,"of 180 directions under 1.5 degrees:",b.join(" "))' <id>
 ```
 
-- Sargans had 34 low directions before the fix and has 0 now. Innsbruck has 19, Zürich 41.
+- Low directions before and after the fix: Sargans 34 and 0, Zürich 41 and 17. Innsbruck has 19 today.
 - If there are low directions near mountains, run `farskyline.py` ([`TOOLS.md`](TOOLS.md)).
-- **Pass:** each direction that stays low is really open on the map. Look in that direction in the game.
+- **Pass:** each direction that stays low is really open on the map. Look in that direction in the game, within 3 km of the stop: the ring fades out from 3 to 7 km.
+- The number alone is not proof. At Zürich the first fix changed the number and not the picture, because a station with a 10 km ground file does not read `skyline.terrain`.
 
 ## 2. No house stands alone on a steep slope
 
