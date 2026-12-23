@@ -85,20 +85,21 @@ export const BOOT_BUILD_BUDGET_MS = 14
 const REVEAL_SECONDS = 2.5
 /** Distance beyond which small hero platform furniture (`hero_detail`) projects < 0.25 px and culls smoothly. */
 const HERO_DETAIL_CULL_M = 450
-export const RING_B_CHUNK_M = 1_200
-export const RING_B_FAR_CHUNK_M = 1_400
-/** Corridor near blocks (2-10 km along the line) keep 2 km chunk granularity to bound draw calls. */
-const CORRIDOR_NEAR_CHUNK_M = 2_000
+/** Chunks are centred on the stop: each ring of blocks inside 2 km is one draw call. */
+export const RING_B_CHUNK_M = 4_000
+export const RING_B_FAR_CHUNK_M = 4_000
+/** Corridor near blocks (2-10 km along the line): wide chunks bound the draw calls. */
+const CORRIDOR_NEAR_CHUNK_M = 10_000
 /** Corridor far blocks (2-10 km along the line) in bigger chunks: seen mostly from afar, one draw call each. */
-const CORRIDOR_FAR_CHUNK_M = 4_000
-/** Spatial chunk size (m) for runtime OSM rail beds & turnouts (enables frustum culling of behind-camera corridors). */
-export const KIT_RAIL_CHUNK_M = 1_400
+const CORRIDOR_FAR_CHUNK_M = 10_000
+/** Spatial chunk size (m) for runtime OSM rail beds & turnouts (the yard is one draw call). */
+export const KIT_RAIL_CHUNK_M = 5_600
 /** The tracks along the line reach 10 km out; a few wide chunks hold the far ones. */
-const KIT_RAIL_FAR = { fromM: 2 * KIT_RAIL_CHUNK_M, chunkM: 4 * KIT_RAIL_CHUNK_M }
+const KIT_RAIL_FAR = { fromM: KIT_RAIL_CHUNK_M / 2, chunkM: 2 * KIT_RAIL_CHUNK_M }
 const KIT_RAIL_3D_CHUNK_M = 1_000
 const KIT_RAIL_SLEEPER_CHUNK_M = 600
-/** Number of radial wedges inside 2 km for baked `roads_outer` (<= 5 total meshes across 10 km kits). */
-export const KIT_ROAD_OUTER_SECTORS = 4
+/** Number of radial wedges inside 2 km for baked `roads_outer` (one mesh for the city, one for the corridor). */
+export const KIT_ROAD_OUTER_SECTORS = 1
 /** Spatial chunk size (m) for unbaked fallback street geometry. */
 export const KIT_ROAD_OUTER_CHUNK_M = 1_500
 /** Distance beyond which sub-pixel 3D kit rail sleepers (< 0.35 px) defer to `StationKitMaterials`'s `sleeperCoverage` shader. */
@@ -988,19 +989,17 @@ export class StationSurroundingsSystem {
       if (Array.isArray(origMat)) origMat.forEach((m) => m.dispose())
       else origMat?.dispose()
 
-      // Spatially chunk baked roads (`roads_near` into 4 quadrants, `roads_outer` into 1 km grid chunks + drop
+      // Split baked roads (`roads_outer` into the city and the corridor + drop
       // redundant >= 2005 m street ribbons already drawn by Road Stage B2 `roads.png` SDF) so frustum culling
       // discards behind-camera & off-screen road triangles with bit-for-bit identical quantization & shading.
       const isOuterRoad = !isInst && ring === 'roads' && mesh.name.endsWith('_roads_outer')
-      const isNearRoad = !isInst && ring === 'roads' && mesh.name.endsWith('_roads_near')
-      if (isOuterRoad || isNearRoad) {
+      if (isOuterRoad) {
         const split = splitBakedRoadGeometry(mesh, {
           chunkM: KIT_ROAD_OUTER_CHUNK_M,
-          halvesOnly: isNearRoad,
-          angularSectors: isOuterRoad ? KIT_ROAD_OUTER_SECTORS : undefined,
+          angularSectors: KIT_ROAD_OUTER_SECTORS,
           innerRadiusM: ROAD_MAX_DIST_M,
-          dropOuterStreetsMinR: isOuterRoad && kit.roadSplatTexture ? ROAD_SPLAT_HANDOFF_CUTOFF_M : undefined,
-          dropOuterTramMinR: isOuterRoad ? TRAM_DETAIL_MAX_DIST_M : undefined
+          dropOuterStreetsMinR: kit.roadSplatTexture ? ROAD_SPLAT_HANDOFF_CUTOFF_M : undefined,
+          dropOuterTramMinR: TRAM_DETAIL_MAX_DIST_M
         })
         geom.dispose()
         for (let ci = 0; ci < split.geometries.length; ci++) {

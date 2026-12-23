@@ -58,14 +58,17 @@ function extractParkedCarParts(
   liveryMats: PassingLiveryMaterials
 ): ExtractedPart[] {
   const clone = assets.cloneModel(modelKey, { cloneMaterials: false })
+  const isLod = modelKey === 'coach-lounge-lod'
   const cabin: THREE.Object3D[] = []
   clone.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return
     obj.userData.sharedAssetGeom = true
     const src = Array.isArray(obj.material) ? obj.material[0] : obj.material
     const key = (src?.name || '').toLowerCase().replace(/\.\d+$/, '')
-    if (modelKey !== 'coach-lounge-lod' && isCabinMaterial(key)) cabin.push(obj)
-    if (isInsideWindowNode(obj, clone) || key.includes('glass') || key.includes('window')) {
+    if (!isLod && isCabinMaterial(key)) cabin.push(obj)
+    if (isLod && (key.includes('glass') || key.includes('window'))) {
+      obj.material = liveryMats.dark
+    } else if (isInsideWindowNode(obj, clone) || key.includes('glass') || key.includes('window')) {
       obj.material = liveryMats.windows
     } else if (key === 'ext_swiss_red') {
       obj.material = liveryMats.accent

@@ -34,6 +34,8 @@ export interface TreeJsSourceSpec {
   seed: number
   /** Species sharing a bakeKey reuse one @casmo/tree.js Forest & impostor atlas (eliminating duplicate bake pipelines). */
   bakeKey: string
+  /** Tree shapes to grow. Each shape costs up to nine draw calls. */
+  variants?: number
 }
 
 const SOURCES: Partial<Record<TreeSpeciesId, TreeJsSourceSpec>> = {
@@ -42,7 +44,7 @@ const SOURCES: Partial<Record<TreeSpeciesId, TreeJsSourceSpec>> = {
   'tundra-pine': { species: spruce, seed: 11, bakeKey: 'spruce' },
   'silver-birch': { species: birch, seed: 41, bakeKey: 'birch' },
   'autumn-maple': { species: maple, seed: 53, bakeKey: 'maple' },
-  'street-linden': { species: elm, seed: 67, bakeKey: 'elm' }
+  'street-linden': { species: elm, seed: 67, bakeKey: 'elm', variants: 2 }
 }
 
 export function treeJsBakeKey(id: TreeSpeciesId): string | null {
@@ -366,7 +368,7 @@ export class TreeJsForestLayer {
       const def = withMaterialFeatures(stripFruitAndFlowers(rawDef), MATERIAL_FEATURES)
       jobs.push(
         createForestAsync(def, [], {
-          variants: VARIANTS,
+          variants: grp.src.variants ?? VARIANTS,
           seed: grp.src.seed,
           textures: { urls },
           shaderHooks: { leaves: matteLeaves },

@@ -1310,6 +1310,13 @@ function extractCoachShellPartsFromModel(
     palette.wheelSteel,
     palette.rubberGangway
   ])
+  if (modelKey === 'coach-lounge-lod') {
+    // Far away the running gear and trim read as one dark band: one draw call in place of seven.
+    const dark = new Set<THREE.Material>([palette.darkSteel, palette.wheelSteel, palette.rubberGangway, palette.brass, palette.doorReadyLed, instSkylightMat])
+    shell.traverse((obj) => {
+      if (obj instanceof THREE.Mesh && dark.has(obj.material as THREE.Material)) obj.material = palette.bodySlateDark
+    })
+  }
   consolidateUntexturedStaticMeshes(shell, { preserveMaterials: preserveMats })
   mergeStaticMeshesByMaterial(shell)
   shell.updateMatrixWorld(true)
