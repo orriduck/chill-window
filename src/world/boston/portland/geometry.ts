@@ -1,11 +1,22 @@
 import plan from './plan.json'
 import { Vector3 } from 'three/webgpu'
-import { type Leg, commonTrack, west, westReach, spline } from './track'
+import sites from './sites.json'
+import { smoothPlan } from '../../railPlan'
+import { type Leg, commonTrack, split, west, westReach } from './track'
 function assert(ok: boolean) {
   if (!ok) throw Error('Invalid west route')
 }
 assert.equal = (a: unknown, b: unknown) => assert(a === b)
 type Row = [number, number, number]
+
+/** The corrected line stays this near to the map, and nearer beside a platform. */
+const REACH_M = 1.9, PLATFORM_REACH_M = 0.6, PLATFORM_M = 150
+const LEAD_M = [40, 35, 30, 25, 20, 15, 10, 5]
+const reach = (leg: Leg, distance: (s: number) => number) => {
+  const stops = sites.filter(site => site.pack && site.leg === leg)
+  return (s: number) => stops.reduce((least, { d }) =>
+    Math.min(least, PLATFORM_REACH_M + Math.max(0, Math.abs(distance(s) - d) - PLATFORM_M) / 100), REACH_M)
+}
 
 function build() {
   const data = plan as unknown as {
@@ -37,31 +48,19 @@ function build() {
     })
   }
   const out = controls(data.west, join.s, join.p)
-  const main = spline(
-    out,
-    commonTrack(join.s)
-      .sub(commonTrack(join.s - 0.01))
-      .divideScalar(0.01),
-  )
+  const main = smoothPlan([...west, ...out.slice(1)], LEAD_M.map(m => ({ s: split - m, p: commonTrack(split - m) })), reach('worcester', s => s))
   const toe = out.find((a) => a.id === data.fork)!.s
   assert.equal(data.north[0][0], data.fork)
   assert.equal(out.at(-1)!.id, data.stop)
   const stop = out.at(-1)!.s - westReach
   const arm = controls(data.north, 0, main(toe))
-  const branch = spline(
-    arm,
-    main(toe)
-      .sub(main(toe + 0.01))
-      .divideScalar(0.01),
-  )
+  const branch = smoothPlan(arm, LEAD_M.map(m => ({ s: -m, p: main(toe + m) })), reach('north', s => toe - s))
   const mark = (id: number) => toe - arm.find((a) => a.id === id)!.s
   const site = mark(data.ptc)
   const position = (leg: Leg, d: number) => {
     if (leg === 'north' && d < toe) return branch(toe - d)
-    return d <= join.s ? commonTrack(d) : main(d)
+    return d <= split ? commonTrack(d) : main(d)
   }
-  for (const a of out) assert(position('worcester', a.s).distanceTo(a.p) < 1e-6)
-  for (const a of arm) assert(position('north', toe - a.s).distanceTo(a.p) < 1e-6)
   assert(Math.abs(2 * stop - site - 311051.717) < 0.002)
   return {
     out,

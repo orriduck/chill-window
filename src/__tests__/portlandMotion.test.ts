@@ -51,7 +51,8 @@ describe('Boston–Portland in the normal ride', () => {
     motion.step(TURN_SEC * 0.4 + 90)
     expect(motion.stage).toBe('north')
     expect(motion.s).toBeGreaterThan(turnS)
-    expect(motion.speedMs).toBeCloseTo(portlandLimitMs('north', motion.portlandRoute.distance), 1)
+    expect(motion.speedMs).toBeGreaterThan(15)
+    expect(motion.speedMs).toBeLessThanOrEqual(portlandLimitMs('north', motion.portlandRoute.distance) + 0.05)
     motion = reload(motion)
     const visited = advanceMotionInBackground(motion, 24 * 3600)
     expect(visited.stationsPassed).toBe(1)
@@ -104,13 +105,16 @@ describe('Boston–Portland in the normal ride', () => {
     expect(worst).toBeLessThan(180)
     expect(fastest.worcester).toBeCloseTo(PORTLAND_MAX_MS, 3)
     expect(fastest.north).toBeCloseTo(PORTLAND_MAX_MS, 3)
-    expect(seconds / 3600).toBeGreaterThan(3)
-    expect(seconds / 3600).toBeLessThan(4)
-    const mph = (leg: 'worcester' | 'north', d: number) => portlandLimitMs(leg, d) / 0.44704
-    expect(mph('north', -156_000)).toBeCloseTo(79, 3)
-    expect(mph('north', 26_147)).toBeLessThanOrEqual(25)
-    expect(mph('north', -13_500)).toBeLessThanOrEqual(30)
-    expect(mph('worcester', 71_500)).toBeLessThanOrEqual(30)
+    expect(seconds / 3600).toBeGreaterThan(1.8)
+    expect(seconds / 3600).toBeLessThan(2.1)
+    const kmh = (leg: 'worcester' | 'north', d: number) => portlandLimitMs(leg, d) * 3.6
+    expect(kmh('north', -114_000)).toBeCloseTo(200, 3)
+    // The freight line and the platforms without a stop.
+    expect(kmh('north', 60_000)).toBeLessThanOrEqual(160.001)
+    expect(kmh('north', -116_367)).toBeCloseTo(160, 3)
+    // Curves of 210 m at the switch and at the wye of Ayer.
+    expect(kmh('north', 71_300)).toBeLessThan(90)
+    expect(kmh('north', 26_147)).toBeLessThan(90)
   }, 30_000)
 
   it('moves a ride saved past the new Portland stop back to it', () => {

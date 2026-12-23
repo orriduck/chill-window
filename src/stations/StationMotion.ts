@@ -186,6 +186,10 @@ export class StationMotion {
     else this.refreshTrackTelemetry()
   }
 
+  protected departureLimitKmh(atS: number): number {
+    return Math.min(this.targetCruiseKmh, bostonLimit(atS))
+  }
+
   private sampleTrackContext(atS: number): {
     grade: number
     tunnelFactor: number
@@ -194,7 +198,7 @@ export class StationMotion {
   } {
     if (this.bostonDeparture) return {
       grade: 0, tunnelFactor: bostonTunnel(atS), viaductFactor: 0,
-      localTargetKmh: Math.min(this.targetCruiseKmh, bostonLimit(atS))
+      localTargetKmh: this.departureLimitKmh(atS)
     }
     const yPrev = evaluateElevation(Math.max(0, atS - 8))
     const yNext = evaluateElevation(atS + 8)

@@ -34,48 +34,5 @@ function chain(rows: number[][], start: number, origin = project(rows[0])) {
 }
 export const west = chain(osm.west.points, split, seam)
 export const mark = (id: number) => west.find((k) => k.id === id)!.s
-// Interpolate on the retained physical arm. Neither the switch nor the cab swap duplicates track.
-export function spline(controls: typeof west, initial: Vector3) {
-  const slopes = controls.map(({ s, p }, i) => {
-    if (!i) return initial
-    const a = controls[i - 1],
-      b = controls[i + 1],
-      h = s - a.s
-    const m = p.clone().sub(a.p).divideScalar(h)
-    return b
-      ? m.lerp(
-          b.p
-            .clone()
-            .sub(p)
-            .divideScalar(b.s - s),
-          h / (b.s - a.s),
-        )
-      : m
-  })
-  return (s: number) => {
-    let i = 0,
-      j = controls.length - 1
-    if (s < controls[i].s - 1e-7 || s > controls[j].s + 1e-7) throw Error('Outside surveyed plan')
-    while (j - i > 1) {
-      const k = (i + j) >> 1
-      if (controls[k].s <= s) i = k
-      else j = k
-    }
-    const a = controls[i],
-      b = controls[j],
-      h = b.s - a.s,
-      t = (s - a.s) / h
-    return a.p
-      .clone()
-      .lerp(b.p, t * t * (3 - 2 * t))
-      .addScaledVector(slopes[i], h * t * (1 - t) ** 2)
-      .addScaledVector(slopes[j], -h * t * t * (1 - t))
-  }
-}
-const w = spline(
-  west,
-  common(split + 0.01)
-    .sub(common(split - 0.01))
-    .divideScalar(0.02),
-)
-export const commonTrack = (d: number) => (d <= split ? common(d) : w(d))
+/** The surveyed approach of Boston South, which both departures share. */
+export const commonTrack = common

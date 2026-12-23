@@ -10,10 +10,19 @@ import elevation from './elevation.json'
 
 const last = rail.toe - rail.arm.at(-1)!.s
 const first = rail.out.at(-1)!.s
-const scale = (coords: number[][], controls: typeof west, origin: number, sign: number) =>
-  coords.map(([, lat, lon], i) => ({ lat, lon, journey: origin + sign * controls[i].s }))
-export const westMap = [...scale(common.west.points, west, 0, 1).slice(0, -1), ...scale(plan.west, rail.out, 0, 1)]
-export const northMap = scale(plan.north, rail.arm, 2 * rail.stop - rail.toe, 1)
+const AZIMUTH = 20.321733 * Math.PI / 180, DEGREE_M = 111195
+/** The map points on the corrected line. */
+const scale = (coords: number[][], controls: typeof west, origin: number, leg: Leg) =>
+  coords.map(([, lat, lon], i) => {
+    const { s, p } = controls[i], { x, z } = rail.position(leg, leg === 'north' ? rail.toe - s : s).sub(p)
+    return {
+      lat: lat + (x * Math.sin(AZIMUTH) + z * Math.cos(AZIMUTH)) / DEGREE_M,
+      lon: lon + (z * Math.sin(AZIMUTH) - x * Math.cos(AZIMUTH)) / DEGREE_M / Math.cos(lat * Math.PI / 180),
+      journey: origin + s,
+    }
+  })
+export const westMap = [...scale(common.west.points, west, 0, 'worcester').slice(0, -1), ...scale(plan.west, rail.out, 0, 'worcester')]
+export const northMap = scale(plan.north, rail.arm, 2 * rail.stop - rail.toe, 'north')
 function interpolate(points: typeof westMap, j: number) {
   let a = 0,
     b = points.length - 1

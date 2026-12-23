@@ -74,7 +74,7 @@ describe('Boston–Portland stations', () => {
     for (const flat of [-11.5, 0, 4, 18, 40]) expect(at(1200, flat)).toBeCloseTo(9.8, 2)
     expect(route.stationFence(SOUTH_S - wells.d + 200, -1)).toBe(false)
     route.leg = 'worcester'
-    expect(route.stationFence(SOUTH_S - auburndale.d + 230, 1)).toBe(true)
+    expect(route.stationFence(SOUTH_S - auburndale.d + 157, 1)).toBe(true)
     expect(route.stationFence(SOUTH_S - auburndale.d, 1)).toBe(false)
   })
 
