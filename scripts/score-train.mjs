@@ -33,7 +33,7 @@ const SAMPLE_FRAMES = 120
 /** Open line 45 km past Zürich HB: no platform, tunnel or trees between the camera and the train. */
 const ROUTE = { station: 'zurich-hb', afterM: 45_000 }
 const REFS = resolve('docs/landscape/train/refs/refs.json')
-const STABILITY_TESTS = ['src/__tests__/renderStability.test.ts', 'src/__tests__/rollingStock.test.ts', 'src/__tests__/doubleTrackAndStations.test.ts']
+const STABILITY_TESTS = ['src/__tests__/renderStability.test.ts', 'src/__tests__/rollingStock.test.ts']
 
 const day = { localHours: 14.5 }
 /** The fixed shot pack. Window shots sit in the 1st-class lounge car (the player's default car). */

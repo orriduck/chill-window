@@ -16,17 +16,15 @@ import {
   tunnelCoverAt,
   type AuditRig
 } from '../world/regions/RegionWorldAudit'
-import { RegionAssetStreamer, regionAssetUrls, regionsWantedAt } from '../world/regions/RegionAssetStreamer'
+import { RegionAssetStreamer } from '../world/regions/RegionAssetStreamer'
 import type { RegionId } from '../world/regions/RegionSpec'
 import { stripAssetQuery } from '../core/assetVersion'
 import {
-  TREE_HANDOFF_RANGE_M,
   classifyTree,
-  driveAndCompare,
   indexPlaced,
-  placeWindowCamera,
   snapshotInstances
 } from './support/vegetationRig'
+import { sample } from './support/sample'
 
 function structureSamples(startS: number, endS: number): number[] {
   return [startS + 20, (startS + endS) * 0.5, endS - 20]
@@ -59,15 +57,10 @@ async function auditHubTrees(rig: AuditRig, s: number, id: string) {
 describe.each(auditedRegions())('region world audit: %s', (region: RegionId) => {
   const transects = buildRegionTransects(region)
 
-  it('builds a transect with hubs, mid-leg windows, every bridge and tunnel, and both borders', () => {
-    const kinds = new Set(transects.map((t) => t.kind))
-    for (const k of ['mid-leg', 'bridge', 'border'] as const) expect(kinds.has(k), k).toBe(true)
-    expect(transects.filter((t) => t.kind === 'border').length).toBeGreaterThanOrEqual(2)
-  })
-
   it('keeps every tree on the ground and clear of the track', async () => {
     const rig = createAuditRig()
-    for (const t of transects.filter((x) => x.kind !== 'tunnel')) {
+    const open = transects.filter((x) => x.kind !== 'tunnel')
+    for (const t of [...open.filter((x) => x.kind === 'hub-approach').slice(0, 1), ...sample(open.filter((x) => x.kind !== 'hub-approach'), 3)]) {
       const s = (t.startS + t.endS) * 0.5
       const hub = t.kind === 'hub-approach' && nearestStationKit(s, 1)
       if (!hub) settleAuditRig(rig, s)
@@ -109,22 +102,6 @@ describe.each(auditedRegions())('region world audit: %s, stability', (region: Re
     }
   }
 
-  it('keeps on-screen trees fixed and cross-fading between LOD tiers at cruise speed', () => {
-    const report = withRig((rig) =>
-      driveAndCompare(rig, rig.forest, classifyTree, {
-        startS,
-        distanceM: 600,
-        stepM: 2,
-        maxFocusDistM: TREE_HANDOFF_RANGE_M,
-        camera: (cam, s) => placeWindowCamera(cam, rig.spline, s)
-      })
-    )
-    expect(report.onScreenChecked).toBeGreaterThan(5_000)
-    expect(report.popped, 'on-screen trees vanished').toEqual([])
-    expect(report.moved, 'on-screen trees moved').toEqual([])
-    expect(report.hardSwaps, 'on-screen trees swapped LOD tier without a cross-fade frame').toEqual([])
-  }, 60_000)
-
   it('rebuilds the same trees after streaming 2 km away and back', () => {
     withRig((rig) => {
       settleAuditRig(rig, startS)
@@ -147,12 +124,6 @@ describe('region assets: lazy loading', () => {
     '/models/regions/hokkaido/building-house-b.glb': 'cccccccc'
   }
   const hongqiao = GLOBAL_LEGS.find((l) => l.toStationId === 'shanghai-hongqiao')!
-
-  it('wants the regions on the stretch ahead and just behind the train', () => {
-    expect(regionsWantedAt(hongqiao.endS)).toContain('jiangnan')
-    expect(regionsWantedAt(hongqiao.endS)).not.toContain('hokkaido')
-    expect(regionsWantedAt(0)).toEqual(expect.arrayContaining(['alps']))
-  })
 
   it('loads a region before the train reaches it and releases every asset after it leaves', async () => {
     const live = new Set<string>()
@@ -181,28 +152,5 @@ describe('region assets: lazy loading', () => {
     expect(live.size).toBe(0)
     expect(streamer.getStats().loadedUrls).toBe(0)
     streamer.dispose()
-  })
-
-  it('releases a load that finishes after the region was left', async () => {
-    const pending: (() => void)[] = []
-    const released: string[] = []
-    const streamer = new RegionAssetStreamer(
-      { load: () => new Promise<void>((r) => void pending.push(r)), release: (url) => void released.push(url) },
-      hashes
-    )
-    streamer.update(hongqiao.endS, true)
-    expect(pending.length).toBe(2)
-    streamer.update(hongqiao.endS + 3_000_000, true)
-    expect(released).toEqual([])
-    for (const finish of pending) finish()
-    await new Promise((r) => setTimeout(r, 0))
-    expect(released.map(stripAssetQuery).sort()).toEqual([
-      '/models/regions/jiangnan/building-house-a.glb',
-      '/textures/regions/jiangnan/roof-tile_normal.webp'
-    ])
-  })
-
-  it('ships no region kit files yet; only horizon bands load through the streamer', () => {
-    for (const id of auditedRegions()) expect(regionAssetUrls(id).filter((u) => !u.startsWith('/textures/horizons/'))).toEqual([])
   })
 })

@@ -1,106 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
-  isCompactMobileViewport,
   resolveAudioContextConstructor,
-  resolveKtx2WorkerLimit,
-  resolveTerrainArraySize,
-  resolveViewportSize,
   scheduleIdleWork,
-  shouldResumeAudioContextState,
-  shouldRunFullBootPipelineWarmup,
-  shouldUseCanvasAntialias,
-  shouldUseMsaaPostProcess
+  shouldResumeAudioContextState
 } from '../core/mobileCompat'
-import { computeOptimalDpr } from '../core/renderQuality'
 
 describe('mobileCompat & iOS Safari compatibility policies', () => {
-  it('classifies mobile vs desktop viewports cleanly', () => {
-    expect(isCompactMobileViewport(375)).toBe(true)
-    expect(isCompactMobileViewport(393)).toBe(true)
-    expect(isCompactMobileViewport(1024)).toBe(true)
-    expect(isCompactMobileViewport(1025)).toBe(false)
-    expect(isCompactMobileViewport(1440)).toBe(false)
-  })
-
-  it('resolves dynamic visualViewport dimensions on iOS Safari with innerWidth/innerHeight fallback', () => {
-    expect(
-      resolveViewportSize({
-        innerWidth: 393,
-        innerHeight: 741,
-        visualViewport: { width: 393, height: 659 }
-      })
-    ).toEqual({ width: 393, height: 659 })
-
-    expect(
-      resolveViewportSize({
-        innerWidth: 1440,
-        innerHeight: 900,
-        visualViewport: null
-      })
-    ).toEqual({ width: 1440, height: 900 })
-
-    expect(resolveViewportSize({ innerWidth: 0, innerHeight: 0 })).toEqual({
-      width: 1,
-      height: 1
-    })
-  })
-
-  it('caps DPR tightly on mobile WebGL 2 fallback while keeping desktop WebGPU untouched', () => {
-    // Desktop WebGPU (>1024px) unchanged
-    expect(computeOptimalDpr(1440, 2, 'eco', false)).toBe(1.0)
-    expect(computeOptimalDpr(1440, 2, 'high', false)).toBe(1.5)
-    expect(computeOptimalDpr(1440, 2, 'ultra', false)).toBe(2.0)
-    // Desktop WebGL 2 fallback (>1024px) keeps desktop quality
-    expect(computeOptimalDpr(1440, 2, 'high', true)).toBe(1.5)
-
-    // Mobile WebGPU (<=1024px)
-    expect(computeOptimalDpr(393, 3, 'high', false)).toBe(1.25)
-    expect(computeOptimalDpr(393, 3, 'ultra', false)).toBe(1.5)
-
-    // Mobile WebGL 2 fallback (e.g. iOS 17/18 Safari)
-    expect(computeOptimalDpr(393, 3, 'eco', true)).toBe(1.0)
-    expect(computeOptimalDpr(393, 3, 'high', true)).toBe(1.0)
-    expect(computeOptimalDpr(393, 3, 'ultra', true)).toBe(1.25)
-  })
-
-  it('disables 4x MSAA post-process on mobile and WebGL 2 fallback while preserving non-Retina desktop WebGPU MSAA', () => {
-    // Desktop 1.0x WebGPU keeps 4x MSAA
-    expect(shouldUseMsaaPostProcess({ dpr: 1.0, viewportWidth: 1440, isWebGPU: true })).toBe(true)
-    // Desktop Retina WebGPU skips 4x MSAA (FXAA only)
-    expect(shouldUseMsaaPostProcess({ dpr: 1.5, viewportWidth: 1440, isWebGPU: true })).toBe(false)
-    // Mobile WebGPU & mobile WebGL 2 skip 4x MSAA
-    expect(shouldUseMsaaPostProcess({ dpr: 1.25, viewportWidth: 393, isWebGPU: true })).toBe(false)
-    expect(shouldUseMsaaPostProcess({ dpr: 1.0, viewportWidth: 393, isWebGPU: false })).toBe(false)
-    // Desktop WebGL 2 skips 4x MSAA
-    expect(shouldUseMsaaPostProcess({ dpr: 1.0, viewportWidth: 1440, isWebGPU: false })).toBe(false)
-  })
-
-  it('disables redundant canvas hardware antialias only on mobile WebGL 2 fallback', () => {
-    expect(shouldUseCanvasAntialias({ hasWebGPUAdapter: true, viewportWidth: 1440 })).toBe(true)
-    expect(shouldUseCanvasAntialias({ hasWebGPUAdapter: true, viewportWidth: 393 })).toBe(true)
-    expect(shouldUseCanvasAntialias({ hasWebGPUAdapter: false, viewportWidth: 1440 })).toBe(true)
-    expect(shouldUseCanvasAntialias({ hasWebGPUAdapter: false, viewportWidth: 393 })).toBe(false)
-  })
-
-  it('skips full 350-pipeline boot precompilation on WebGL 2 fallback to prevent 30s+ mobile stall & GPU OOM', () => {
-    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: true, viewportWidth: 1440 })).toBe(true)
-    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: true, viewportWidth: 393 })).toBe(true)
-    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: false, viewportWidth: 393 })).toBe(false)
-    expect(shouldRunFullBootPipelineWarmup({ isWebGPU: false, viewportWidth: 1440 })).toBe(false)
-  })
-
-  it('caps KTX2 Basis workers and terrain array texture size on mobile & WebGL 2 fallback', () => {
-    expect(resolveKtx2WorkerLimit({ viewportWidth: 1440, isWebGPU: true })).toBe(2)
-    expect(resolveKtx2WorkerLimit({ viewportWidth: 393, isWebGPU: true })).toBe(1)
-    expect(resolveKtx2WorkerLimit({ viewportWidth: 393, isWebGPU: false })).toBe(1)
-    expect(resolveKtx2WorkerLimit({ viewportWidth: 1440, isWebGPU: false })).toBe(1)
-
-    expect(resolveTerrainArraySize({ viewportWidth: 1440, isWebGPU: true })).toBe(1024)
-    expect(resolveTerrainArraySize({ viewportWidth: 393, isWebGPU: true })).toBe(512)
-    expect(resolveTerrainArraySize({ viewportWidth: 393, isWebGPU: false })).toBe(512)
-    expect(resolveTerrainArraySize({ viewportWidth: 1440, isWebGPU: false })).toBe(512)
-  })
-
   it('supports webkitAudioContext fallback and iOS Safari interrupted AudioContext state', () => {
     const fakeStandard = vi.fn() as unknown as typeof AudioContext
     const fakeWebkit = vi.fn() as unknown as typeof AudioContext

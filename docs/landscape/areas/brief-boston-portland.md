@@ -29,7 +29,7 @@ The clearance box of the train: 1.62 m to each side, 0.12 to 5.6 m over the rail
 | Test | PR |
 | --- | --- |
 | Three dates, 1 July, 15 October and 23 December: Wells, Zürich 20 km, Innsbruck 10 km | 1 |
-| `season.test.ts`, `seasonalSnow.test.ts`, `stationPanoramaSnow.test.ts`; a new test: the ice changes by at most 30 % in 4 km, as the snow does | 1 |
+| `season.test.ts`, `seasonalSnow.test.ts`; a new test: the ice changes by at most 30 % in 4 km, as the snow does | 1 |
 | Pictures at each crossing type, front and both windows; clearance test for each deck | 2 |
 | Two other places: Zürich line at 20 and 78 km | 2, 3 |
 | Frame rate at Newtonville, Lawrence (north, -24,155) and Lowell (north, -241), moving train | 2, 3 |

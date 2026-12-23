@@ -15,7 +15,7 @@ The ordinary station kit generator optionally reads `frontages/<station>.json`. 
 
 Run on the branch with the corrected station frame. From the repository root run `npm run refs:stations -- kit --only innsbruck-hbf`, then `npm run build`. Check that removing only `apartmentFronts` and `frontageSections` recovers the original station object, including signals and tram coordinates. Inspect the resulting `dist/packs/index.json` and the referenced `scene.glb`. The pack index and scene are generated build products. For a single-station iteration use a private copy of a warm `CHILL_PACK_CACHE_DIR` with the focal entry absent. Geometry-only edits can reuse a stale entry, even after a forced bake into a populated cache. Confirm the cold output and served hash agree.
 
-Run `npx vitest run src/__tests__/{stationFrontage,streetEvidence,stationKitTerrain}.test.ts` for focused tests. To regenerate the evidence from a matching unjoined kit and complete local OPL cut, run the following command with a new output directory.
+To regenerate the evidence from a matching unjoined kit and complete local OPL cut, run the following command with a new output directory.
 
 ```sh
 node tools/station-refs/apartment-fronts.mjs docs/landscape/stations/osm/innsbruck-hbf.json "$KIT" "$OPL" "$OUT" 0 400 0 85

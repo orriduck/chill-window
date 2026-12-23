@@ -415,10 +415,6 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   return out
 }
 
-export function computeTrainSoundMix(motion: TrainAudioMotion): TrainSoundMix {
-  return computeTrainSoundMixInto(motion, createEmptyMix())
-}
-
 function midiToHz(midi: number): number {
   return 440 * Math.pow(2, (midi - 69) / 12)
 }

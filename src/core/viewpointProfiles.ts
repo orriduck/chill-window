@@ -203,12 +203,6 @@ export const VIEWPOINT_PROFILES: Readonly<Record<ViewpointProfileId, ViewpointPr
   })
 })
 
-export const ALL_VIEWPOINT_PROFILE_IDS: readonly ViewpointProfileId[] = Object.freeze([
-  'window',
-  'exterior',
-  'platform'
-])
-
 export function getViewpointProfile(id: ViewpointProfileId): ViewpointProfile {
   return VIEWPOINT_PROFILES[id]
 }
@@ -240,17 +234,6 @@ export function isCrossModeTransition(
   return from !== to
 }
 
-/**
- * Returns true when staying within the same major viewpoint (seat switching, coach switching,
- * 360° freelook, or exterior yaw orbit).
- */
-export function isIntraModeTransition(
-  from: ViewpointProfileId,
-  to: ViewpointProfileId
-): boolean {
-  return from === to
-}
-
 export function resolveEffectiveFadeTimings(
   profile: ViewpointProfile,
   prefersReducedMotion = false
@@ -267,84 +250,3 @@ export function detectPrefersReducedMotion(): boolean {
   }
 }
 
-/**
- * Canonical world-placement metadata record used to assert the single-source-of-truth invariant
- * across `window`, `exterior`, and `platform` viewpoint profiles.
- */
-export interface WorldPlacementMetadata {
-  readonly id: string
-  readonly kind: 'building' | 'road' | 'tree' | 'station' | 'prop'
-  readonly position: readonly [number, number, number]
-  readonly rotation: readonly [number, number, number]
-  readonly scale: readonly [number, number, number]
-  readonly footprint: readonly [number, number]
-  readonly seed: number
-}
-
-export interface WorldPlacementDrift {
-  readonly id: string
-  readonly field: 'missing' | 'kind' | 'position' | 'rotation' | 'scale' | 'footprint' | 'seed'
-  readonly detail: string
-}
-
-/**
- * Compare two world-placement snapshots taken under different viewpoint profiles and return any
- * drift in `position`, `rotation`, `scale`, `footprint`, or deterministic `seed`.
- */
-export function diffWorldPlacementMetadata(
-  baseline: readonly WorldPlacementMetadata[],
-  candidate: readonly WorldPlacementMetadata[],
-  epsilon = 1e-5
-): WorldPlacementDrift[] {
-  const drifts: WorldPlacementDrift[] = []
-  const byId = new Map<string, WorldPlacementMetadata>()
-  for (const item of candidate) byId.set(item.id, item)
-
-  if (baseline.length !== candidate.length) {
-    drifts.push({
-      id: '__count__',
-      field: 'missing',
-      detail: `expected ${baseline.length} placements, got ${candidate.length}`
-    })
-  }
-
-  for (const a of baseline) {
-    const b = byId.get(a.id)
-    if (!b) {
-      drifts.push({ id: a.id, field: 'missing', detail: `missing placement ${a.id}` })
-      continue
-    }
-    if (a.kind !== b.kind) {
-      drifts.push({ id: a.id, field: 'kind', detail: `${a.kind} !== ${b.kind}` })
-    }
-    if (a.seed !== b.seed) {
-      drifts.push({ id: a.id, field: 'seed', detail: `${a.seed} !== ${b.seed}` })
-    }
-    for (let i = 0; i < 3; i++) {
-      if (Math.abs(a.position[i] - b.position[i]) > epsilon) {
-        drifts.push({ id: a.id, field: 'position', detail: `axis ${i}: ${a.position[i]} !== ${b.position[i]}` })
-        break
-      }
-    }
-    for (let i = 0; i < 3; i++) {
-      if (Math.abs(a.rotation[i] - b.rotation[i]) > epsilon) {
-        drifts.push({ id: a.id, field: 'rotation', detail: `axis ${i}: ${a.rotation[i]} !== ${b.rotation[i]}` })
-        break
-      }
-    }
-    for (let i = 0; i < 3; i++) {
-      if (Math.abs(a.scale[i] - b.scale[i]) > epsilon) {
-        drifts.push({ id: a.id, field: 'scale', detail: `axis ${i}: ${a.scale[i]} !== ${b.scale[i]}` })
-        break
-      }
-    }
-    for (let i = 0; i < 2; i++) {
-      if (Math.abs(a.footprint[i] - b.footprint[i]) > epsilon) {
-        drifts.push({ id: a.id, field: 'footprint', detail: `axis ${i}: ${a.footprint[i]} !== ${b.footprint[i]}` })
-        break
-      }
-    }
-  }
-
-  return drifts
-}

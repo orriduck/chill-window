@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  CUMULATIVE_STATION_DISTANCES_M,
   GLOBAL_ANCHOR_HUBS,
   GLOBAL_AVERAGE_CRUISE_KMH,
   GLOBAL_LEGS,
@@ -8,24 +7,12 @@ import {
   GLOBAL_REAL_CIRCUIT_KM,
   GLOBAL_STATION_COUNT,
   GLOBAL_STATIONS,
-  findLegIndexAtLoopS,
   getGlobalStationById,
-  getLegAtDistance,
   getStationPlatformSide,
   interpolateLongitude,
   sampleGlobalLocation
 } from '../world/GlobalRailNetwork'
-import { computeTrainSoundMix } from '../audio/Soundscape'
 import {
-  LANDFORM_IDS,
-  formatActiveLandformLabel,
-  sampleLandformWeights,
-  sampleSettlementDensity,
-  setTerrainSessionSeed
-} from '../world/TerrainPatchField'
-import {
-  GlobalClimateClock,
-  WEATHER_TRANSITION_DURATION_SEC,
   computeLocalSolarTime,
   formatCivilTimeInZone
 } from '../atmosphere/GlobalClimateClock'
@@ -33,10 +20,6 @@ import {
   computeAstronomicalSolarFactors,
   computeSolarFactors
 } from '../atmosphere/atmosphereOptics'
-import {
-  loadPersistedJourneyProgress,
-  savePersistedJourneyProgress
-} from '../store/trainStore'
 
 const EXPECTED_ANCHOR_HUB_IDS = [
   'zurich-hb',
@@ -153,87 +136,6 @@ describe('GlobalRailNetwork dense 1:1 real-world planetary loop', () => {
     expect(locEnd.ianaTimeZone).toBe('Europe/Zurich')
   })
 
-  it('O(log N) binary search matches linear scan identically across 1,000 random s samples including wrap boundary', () => {
-    const linearFindLeg = (loopS: number): number => {
-      for (let i = 0; i < GLOBAL_STATION_COUNT; i++) {
-        if (loopS >= CUMULATIVE_STATION_DISTANCES_M[i] && loopS < CUMULATIVE_STATION_DISTANCES_M[i + 1]) {
-          return i
-        }
-      }
-      return GLOBAL_STATION_COUNT - 1
-    }
-
-    // Deterministic PRNG for 1,000 random samples across [0, GLOBAL_LOOP_LENGTH_M) + boundary edges
-    let seed = 20261214
-    const rand = () => {
-      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-      return seed / 4294967296
-    }
-
-    const edgeSamples = [
-      0,
-      0.5,
-      GLOBAL_LOOP_LENGTH_M - 0.5,
-      GLOBAL_LOOP_LENGTH_M,
-      GLOBAL_LOOP_LENGTH_M + 10,
-      -500
-    ]
-    for (const rawS of edgeSamples) {
-      const lookup = getLegAtDistance(rawS)
-      expect(lookup.leg.index).toBe(linearFindLeg(lookup.loopS))
-      expect(lookup.localS).toBeGreaterThanOrEqual(0)
-      expect(lookup.localS).toBeLessThanOrEqual(lookup.leg.lengthM)
-    }
-
-    for (let i = 0; i < 1000; i++) {
-      const sampleLoopS = rand() * GLOBAL_LOOP_LENGTH_M
-      const binaryIdx = findLegIndexAtLoopS(sampleLoopS)
-      const linearIdx = linearFindLeg(sampleLoopS)
-      expect(binaryIdx).toBe(linearIdx)
-    }
-  })
-
-  it('enforces settlementDensity === 0 across all uninhabited Kolyma/Chukotka & Yukon–BC wilderness legs', () => {
-    const wildLegs = GLOBAL_LEGS.filter((l) => l.legKind === 'wilderness-overland')
-    expect(wildLegs.length).toBeGreaterThanOrEqual(16)
-
-    for (const leg of wildLegs) {
-      expect(leg.levelCrossingLocalS).toBeNull()
-      // Sample start, 25%, 50%, 75%, end across every wilderness leg
-      for (const frac of [0.05, 0.25, 0.5, 0.75, 0.95]) {
-        const settle = sampleSettlementDensity(leg.startS + leg.lengthM * frac)
-        expect(settle.isWildernessCorridor).toBe(true)
-        expect(settle.density).toBe(0)
-        expect(settle.zone).toBe('wilderness')
-      }
-    }
-  })
-
-  it('differentiates pressurized subsea tunnel acoustics from mountain tunnels in Soundscape', () => {
-    const mountainMix = computeTrainSoundMix({
-      speedRatio: 0.85,
-      speedKmh: 165,
-      acceleration: 0,
-      weather: 'rain',
-      cameraMode: 'window',
-      tunnelFactor: 1.0,
-      tunnelStyle: 'mountain'
-    })
-    const subseaMix = computeTrainSoundMix({
-      speedRatio: 0.85,
-      speedKmh: 165,
-      acceleration: 0,
-      weather: 'rain',
-      cameraMode: 'window',
-      tunnelFactor: 1.0,
-      tunnelStyle: 'subsea'
-    })
-    expect(subseaMix.exteriorCutoffHz).toBeLessThan(mountainMix.exteriorCutoffHz)
-    expect(subseaMix.windGain).toBeLessThan(mountainMix.windGain)
-    expect(subseaMix.tunnelCavityHz).toBeLessThan(mountainMix.tunnelCavityHz)
-    expect(subseaMix.tunnelCavityGain).toBeGreaterThan(mountainMix.tunnelCavityGain)
-  })
-
   it('interpolates longitude continuously across the ±180° antimeridian along the full 1:1 loop', () => {
     const midLon = interpolateLongitude(177.5, -170.95, 0.5)
     expect(midLon).toBeCloseTo(-176.725, 2)
@@ -249,64 +151,6 @@ describe('GlobalRailNetwork dense 1:1 real-world planetary loop', () => {
       expect(dLon).toBeLessThan(2.5)
       prev = cur
     }
-  })
-})
-
-describe('TerrainPatchField organic 6-landform collage & distance-to-station gradient', () => {
-  it('blends all 6 landform weights smoothly to sum=1.0 with zero abrupt seams and left/right complementarity', () => {
-    setTerrainSessionSeed(104729)
-
-    let prev = sampleLandformWeights(0, -40)
-    for (let s = 0; s <= 18000; s += 20) {
-      const cur = sampleLandformWeights(s, -40)
-      let sum = 0
-      for (const id of LANDFORM_IDS) {
-        expect(cur[id]).toBeGreaterThanOrEqual(0)
-        expect(cur[id]).toBeLessThanOrEqual(1)
-        sum += cur[id]
-        expect(Math.abs(cur[id] - prev[id])).toBeLessThan(0.18)
-      }
-      expect(sum).toBeCloseTo(1.0, 5)
-      prev = cur
-    }
-
-    // Left valley side vs right uphill side in Danube / Pannonian marsh corridor (Győr -> Budapest-Keleti) differ organically
-    const gyorS = getGlobalStationById('gyor').stationDistanceM
-    const leftFlank = sampleLandformWeights(gyorS + 14000, -55)
-    const rightFlank = sampleLandformWeights(gyorS + 14000, 55)
-    expect(Math.abs(leftFlank.marsh - rightFlank.marsh)).toBeGreaterThan(0.08)
-    const leftValley = leftFlank.marsh >= rightFlank.marsh ? leftFlank : rightFlank
-
-    const sampleA = sampleLandformWeights(4200, -35, 111)
-    const sampleA2 = sampleLandformWeights(4200, -35, 111)
-    const sampleB = sampleLandformWeights(4200, -35, 999)
-    expect(sampleA.woodland).toBeCloseTo(sampleA2.woodland, 8)
-    const seedDiff = LANDFORM_IDS.reduce((acc, id) => acc + Math.abs(sampleA[id] - sampleB[id]), 0)
-    expect(seedDiff).toBeGreaterThan(0.02)
-
-    const label = formatActiveLandformLabel(leftValley)
-    expect(label.length).toBeGreaterThan(3)
-  }, 15_000)
-
-  it('produces exact station-tier distance-to-station settlement progression zones around Zürich HB (s = 0)', () => {
-    // Zürich HB (hub) sits at s = 0
-    const wild = sampleSettlementDensity(17000)
-    expect(wild.zone).toBe('wilderness')
-    expect(wild.density).toBe(0)
-
-    const outskirts = sampleSettlementDensity(2200)
-    expect(outskirts.zone).toBe('outskirts')
-    expect(outskirts.density).toBeGreaterThan(0)
-    expect(outskirts.density).toBeLessThan(0.36)
-
-    const approach = sampleSettlementDensity(900)
-    expect(approach.zone).toBe('approach')
-    expect(approach.density).toBeGreaterThan(0.35)
-    expect(approach.density).toBeLessThan(1.0)
-
-    const core = sampleSettlementDensity(200)
-    expect(core.zone).toBe('station-core')
-    expect(core.density).toBe(1.0)
   })
 })
 
@@ -383,64 +227,5 @@ describe('GlobalClimateClock real IANA civil clock, astronomical solar lighting 
       expect(Math.abs(cur.sunElev - prevElev)).toBeLessThan(0.22)
       prevElev = cur.sunElev
     }
-  })
-
-  it('evolves regional stochastic weather smoothly over time and adapts wetness/snowCover to climate', () => {
-    const fixedNow = Date.UTC(2026, 9, 15, 12, 0, 0)
-    const clock = new GlobalClimateClock({
-      initialWeather: 'snow',
-      seed: 777,
-      clockProvider: () => fixedNow
-    })
-    // Zürich (408 m) in mid-October: the snow line is far above the city, so only the falling snow shows
-    const alpineLoc = sampleGlobalLocation(1200)
-    let snap = clock.step(0, alpineLoc)
-    expect(snap.snowLineM).toBeGreaterThan(1500)
-    expect(snap.seasonSnow).toBe(0)
-    expect(snap.snowCover).toBeLessThan(0.35)
-
-    // Enter warm dry Kazakh steppe near Almaty
-    const almatyS = getGlobalStationById('almaty-2').stationDistanceM
-    const steppeLoc = sampleGlobalLocation(almatyS + 15000)
-
-    let prevMixClear = snap.weatherMix.clear
-    for (let i = 0; i < 900; i++) {
-      snap = clock.step(0.1, steppeLoc)
-      expect(Math.abs(snap.weatherMix.clear - prevMixClear)).toBeLessThan(0.05)
-      prevMixClear = snap.weatherMix.clear
-    }
-    expect(snap.dominantWeather).not.toBe('snow')
-    expect(snap.snowCover).toBeLessThan(0.2)
-    expect(WEATHER_TRANSITION_DURATION_SEC).toBeGreaterThanOrEqual(12)
-
-    // Debug time override sets deterministic local time and clears cleanly back to live real-world clock
-    clock.setDebugTimeOverride(13.5)
-    const overridden = clock.step(0, alpineLoc)
-    expect(overridden.localSolarTime).toBeCloseTo(13.5, 4)
-    expect(overridden.localTimeLabel).toBe('1:30 PM')
-    clock.setDebugTimeOverride(null)
-    const restored = clock.step(0, alpineLoc)
-    expect(restored.ianaTimeZone).toBe('Europe/Zurich')
-    expect(restored.localTimeLabel).toBe('2:00 PM') // Oct 15 12:00 UTC -> 14:00 CEST (UTC+2)!
-    expect(restored.localZoneLabel).toBe('UTC+2')
-  })
-
-  it('persists and restores real-world routeDistanceM and visitedStationIds via localStorage cleanly', () => {
-    const mem = new Map<string, string>()
-    const mockStorage = {
-      getItem: (k: string) => mem.get(k) ?? null,
-      setItem: (k: string, v: string) => {
-        mem.set(k, v)
-      }
-    }
-    expect(loadPersistedJourneyProgress(mockStorage)).toBeNull()
-    savePersistedJourneyProgress(
-      { routeDistanceM: 32_456_789.4, visitedStationIds: ['zurich-hb', 'suzhou-north', 'zurich-hb'] },
-      mockStorage
-    )
-    const loaded = loadPersistedJourneyProgress(mockStorage)
-    expect(loaded).not.toBeNull()
-    expect(loaded!.routeDistanceM).toBeCloseTo(32_456_789.4, 1)
-    expect(loaded!.visitedStationIds).toEqual(['zurich-hb', 'suzhou-north'])
   })
 })

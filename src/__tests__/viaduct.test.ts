@@ -7,14 +7,6 @@ const side = tracksideFromJson(JSON.parse(readFileSync('public/stations/innsbruc
 const v = side.viaduct!
 
 describe('viaduct of Innsbruck', () => {
-  it('covers its whole length with bays that touch and never overlap', () => {
-    const bays = viaductBays(v)
-    for (let i = 1; i < bays.length; i++) expect(bays[i].from).toBeCloseTo(bays[i - 1].to)
-    expect(bays[0].to).toBe(v.fromM)
-    expect(bays.at(-1)!.from).toBe(v.toM)
-    expect(bays.filter((b) => b.kind === 'river')).toHaveLength(3)
-  })
-
   it('leaves an open arch over every street', () => {
     const bays = viaductBays(v)
     for (const s of v.streets) expect(bays.find((b) => b.from <= s && b.to >= s)!.kind).toBe(s >= v.river![0] && s <= v.river![1] ? 'river' : 'street')

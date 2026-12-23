@@ -107,25 +107,6 @@ export interface WaterOpticsEnvState {
 
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0))
 
-/** Computes world-anchored water XZ matching `worldXZ()` modulo `WATER_ANCHOR_PERIOD_M` (rebase-invariant). */
-export function anchoredWaterCoords(
-  localX: number,
-  localZ: number,
-  originX: number,
-  originZ: number
-): { x: number; z: number } {
-  const wrap = (v: number) => ((v % WATER_ANCHOR_PERIOD_M) + WATER_ANCHOR_PERIOD_M) % WATER_ANCHOR_PERIOD_M
-  return {
-    x: wrap(localX + wrap(originX)),
-    z: wrap(localZ + wrap(originZ))
-  }
-}
-
-/** Evaluates a single wave band's cosine phase at world-anchored `(x, z, time)` (CPU mirror for tests). */
-export function evaluateWaveBandCos(band: WaterWaveBand, x: number, z: number, timeS: number): number {
-  return Math.cos(x * band.kx + z * band.kz + timeS * band.omega)
-}
-
 /** Derives weather-, wind-, and landform-driven offshore water optics parameters (pure CPU mirror for tests). */
 export function computeWaterOpticsState(input: WaterOpticsEnvInput): WaterOpticsEnvState {
   const wet = clamp01(input.wetness)

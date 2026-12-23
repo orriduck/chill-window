@@ -29,32 +29,6 @@ export function formatClock24(hourFloat: number): string {
   return `${String(h24).padStart(2, '0')}:${String(mins).padStart(2, '0')}`
 }
 
-/** Compact first-screen line: what the next stop is, or how long the train still waits here. */
-export function formatNextStop(params: {
-  phase: StationPhase
-  hold: boolean
-  dwellRemainingSec: number
-  nextStationName: string
-  nextStationDistanceM: number
-  currentStationName: string | null
-}): { name: string; detail: string; atStation: boolean } {
-  if (params.phase === 'dwelling') {
-    const mins = Math.floor(params.dwellRemainingSec / 60)
-    const secs = params.dwellRemainingSec % 60
-    return {
-      name: params.currentStationName ?? params.nextStationName,
-      detail: params.hold ? 'Held' : `${mins}:${String(secs).padStart(2, '0')}`,
-      atStation: true
-    }
-  }
-  const m = Math.max(0, params.nextStationDistanceM)
-  return {
-    name: params.nextStationName,
-    detail: m >= 1000 ? `${Math.round(m / 1000)} km` : `${Math.round(m / 10) * 10} m`,
-    atStation: false
-  }
-}
-
 /** Compact Solari drum readout for Block 4: next station + estimated arrival or dwell time. */
 export function formatSolariEta(params: {
   phase: StationPhase
@@ -153,14 +127,4 @@ export const CARRIAGE_OPTIONS: readonly { id: CarriageId; label: string }[] = [
   { id: 'sleeper', label: 'Car 04 · Nightjet Sleeper' },
   { id: 'deluxe', label: 'Car 05 · Deluxe Suite' },
   { id: 'bistro', label: 'Car 07 · SBB Restaurant' }
-] as const
-
-export const KEYBIND_HINTS: readonly [string, string][] = [
-  ['1 – 3', 'Camera views'],
-  ['[ / ]', 'Switch seat'],
-  ['Drag', 'Look / orbit'],
-  ['Dbl-click', 'Recenter'],
-  ['R', 'Reset camera'],
-  ['M', 'Toggle sound'],
-  ['Esc', 'Close drawer']
 ] as const

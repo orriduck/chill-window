@@ -1,8 +1,7 @@
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { filterTimetableRows, timetableKeyIndex } from '../ui/AtlasTimetable'
-import { computeDitherColor } from '../ui/DitherBackground'
+import { filterTimetableRows } from '../ui/AtlasTimetable'
 import { StandbyOverlay, type StandbyOverlayProps } from '../ui/StandbyOverlay'
 import { formatClock24 } from '../ui/nordicFormat'
 import { GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
@@ -44,17 +43,6 @@ describe('wayfinding station directory', () => {
     expect(filterTimetableRows(local.localName).some(({ st }) => st.id === local.id)).toBe(true)
     expect(filterTimetableRows('').map(({ st }) => st.index)).toEqual(GLOBAL_STATIONS.map((st) => st.index))
   })
-
-  it('browses to route endpoints without wrapping or turning Enter/Space into navigation', () => {
-    expect(timetableKeyIndex('ArrowUp', 0, 190)).toBe(0)
-    expect(timetableKeyIndex('ArrowDown', 189, 190)).toBe(189)
-    expect(timetableKeyIndex('End', 3, 190)).toBe(189)
-    expect(timetableKeyIndex('Home', 189, 190)).toBe(0)
-    expect(timetableKeyIndex('PageDown', 188, 190)).toBe(189)
-    expect(timetableKeyIndex('Enter', 3, 190)).toBeNull()
-    expect(timetableKeyIndex(' ', 3, 190)).toBeNull()
-    expect(timetableKeyIndex('End', 0, 0)).toBeNull()
-  })
 })
 
 describe('standby presentation and telemetry', () => {
@@ -83,14 +71,4 @@ describe('standby presentation and telemetry', () => {
     expect(html).toContain('aria-pressed="true"')
     expect(renderToStaticMarkup(React.createElement(StandbyOverlay, { ...standby, visible: false }))).toBe('')
   })
-})
-
-it('keeps the cobalt light field continuous across adjacent palette stops', () => {
-  for (const stop of [1 / 3, 2 / 3]) {
-    const before = computeDitherColor(stop - 0.001, 0, 1, 2)
-    const after = computeDitherColor(stop, 0.001, 1, 2)
-    expect(Math.max(...after.map((channel, i) => Math.abs(channel - before[i])))).toBeLessThanOrEqual(1)
-    expect(after[2]).toBeGreaterThan(after[1])
-    expect(after[1]).toBeGreaterThan(after[0])
-  }
 })

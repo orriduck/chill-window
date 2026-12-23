@@ -7,7 +7,6 @@ import { useTrainStore } from '../store/trainStore'
 import {
   GLOBAL_ANCHOR_HUBS,
   GLOBAL_LEGS,
-  GLOBAL_LOOP_LENGTH_M,
   GLOBAL_STATION_COUNT,
   GLOBAL_STATIONS,
   formatLatLon,
@@ -34,25 +33,6 @@ import {
   interpolateLegGeoPosition,
   projectLonLat
 } from './worldMapData'
-
-/**
- * Legacy circular-loop geometry helper preserved for unit-test compatibility.
- */
-export function computeAtlasPoint(distanceM: number, radius = 86, cx = 215, cy = 158): {
-  x: number
-  y: number
-  angleRad: number
-} {
-  const frac =
-    (((distanceM % GLOBAL_LOOP_LENGTH_M) + GLOBAL_LOOP_LENGTH_M) % GLOBAL_LOOP_LENGTH_M) /
-    GLOBAL_LOOP_LENGTH_M
-  const angleRad = -Math.PI * 0.5 + frac * Math.PI * 2
-  return {
-    x: cx + Math.cos(angleRad) * radius,
-    y: cy + Math.sin(angleRad) * radius,
-    angleRad
-  }
-}
 
 const LEG_KIND_CLASS: Record<LegKind, string> = {
   'real-osm': 'is-osm',

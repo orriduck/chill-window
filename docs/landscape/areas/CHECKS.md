@@ -124,7 +124,7 @@ node -e 'const k=require("./public/stations/"+process.argv[1]+".json").skyline;c
 
 ## 7. The path is free and the tracks join
 
-- `npx vitest run src/__tests__/stationRings.test.ts src/__tests__/realTrack.test.ts src/__tests__/trackConnections.test.ts src/__tests__/yardTrackGraph.test.ts` passes. It walks the whole path to 10.5 km on both sides, and at a terminus the way in and the way out.
+- The bake passes: it checks the clearance of both running tracks to 14.5 km and the side tracks near the line. `npx vitest run src/__tests__/realTrack.test.ts src/__tests__/terminus.test.ts` passes: the line follows the map.
 - Run the full `npm test` after `track`, `rails`, `farskyline.py` or `kit`. New data broke tests that used the same station as their example.
 - Look for a tree on a new track, and for a building within 6 m of the track.
 - Keep each test file under 60 seconds. A longer one fails at random with "Timeout calling onTaskUpdate", although every test passed.

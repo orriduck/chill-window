@@ -220,8 +220,7 @@ Approved shots are stored in `src/__tests__/baselines/regions/<region>/` as comp
 no new npm dependency), on a down-scaled 320 px image to ignore foliage noise. Above the threshold
 the run fails until the baseline is updated on purpose with `--update-baseline`, and the PR shows
 the old and new shots side by side. Thresholds: mean absolute difference > 6 or > 10 % of pixels
-changed by more than 16 (two runs of the same build differ by a mean of 2–4 and up to 5 % of pixels). A missing baseline for an audited region also fails (and
-`regionShots.test.ts` checks in CI that every baseline file exists).
+changed by more than 16 (two runs of the same build differ by a mean of 2–4 and up to 5 % of pixels). A missing baseline for an audited region also fails.
 
 ### 4.4 Blind "which region is this" review
 

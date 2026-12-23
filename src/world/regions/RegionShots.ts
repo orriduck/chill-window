@@ -4,19 +4,6 @@ import { listRegionBorders, regionWeightOf, sampleRegionWeights } from './Region
 import { regionLegs } from './RegionTransects'
 import type { RegionId, RegionShotId, RegionShotSpec } from './RegionSpec'
 
-export const REGION_SHOT_IDS: readonly RegionShotId[] = [
-  'window-left',
-  'window-right',
-  'window-dusk',
-  'exterior-bridge',
-  'hub-approach',
-  'border-in',
-  'border-out',
-  'bridge-low-sun',
-  'window-glass',
-  'cabin-night'
-]
-
 /** Fixed material shots (ground-scene realism): wet surfaces, water, glass, contact shadows, dark sides. */
 export const MATERIAL_SHOT_IDS: readonly RegionShotId[] = ['bridge-low-sun', 'window-glass', 'cabin-night']
 

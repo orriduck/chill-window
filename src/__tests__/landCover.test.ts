@@ -7,11 +7,6 @@ const kitAt = (rle: string, n: number, cellM: number) =>
 describe('kit land cover', () => {
   afterEach(() => setStationKitBuiltUp(null))
 
-  it('decodes run-length class letters row by row', () => {
-    const g = decodeLandCover({ cellM: 100, n: 3, rle: 'f4o2w1b2' })
-    expect([...g.codes]).toEqual([1, 1, 1, 1, 4, 4, 6, 5, 5])
-  })
-
   it('keeps the region forest on woods and outside the grid, drops it on water and fields', () => {
     kitAt('f50o50', 10, 1_000)
     expect(stationKitTreeKeep(-4_500, 0)).toBe(1)

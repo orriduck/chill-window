@@ -31,7 +31,7 @@ Full detail in the player's train. No new texture. Steady 45 fps. No new control
 
 | Test | How |
 | --- | --- |
-| Unit tests | `cabinJourney.test.ts`, `viewpointProfiles.test.ts`. New: an old save with index 0 to 3 keeps its chair; a new ride from Zürich starts on the lake side; a new ride from Basel does not |
+| Unit tests | `cabinJourney.test.ts`. New: an old save with index 0 to 3 keeps its chair; a new ride from Zürich starts on the lake side; a new ride from Basel does not |
 | Pictures from the seat | The ten places above, same date and hour, left against right |
 | Frame rate, moving train | 5.3, 20 and 65 km from the new seat. It sees more water than the old one |
 | Night and tunnel | Once at 3 km and at 7 km: the glass reflects the room |

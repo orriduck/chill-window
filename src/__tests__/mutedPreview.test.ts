@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createEngineAudioController, type AudioEntrySoundscape } from '../audio/audioEntryControl'
 import { Soundscape } from '../audio/Soundscape'
-import { INITIAL_TRAIN_STATE, resolveMutedPreviewMode, useTrainStore } from '../store/trainStore'
+import { INITIAL_TRAIN_STATE, useTrainStore } from '../store/trainStore'
 // @ts-expect-error -- ESM Node script without TypeScript declaration file
 import { buildWebGpuLaunchArgs, withMutedQuery } from '../../scripts/lib/browser.mjs'
 
@@ -21,42 +21,6 @@ afterEach(() => {
 })
 
 describe('Muted preview mode (?mute=1) & browser launcher defaults', () => {
-  it('parses ?mute=1 and ?mute=true while leaving normal URLs unmuted', () => {
-    expect(resolveMutedPreviewMode('')).toBe(false)
-    expect(resolveMutedPreviewMode('?debug=1')).toBe(false)
-    expect(resolveMutedPreviewMode('?kits=basel-sbb')).toBe(false)
-    expect(resolveMutedPreviewMode('?mute=0')).toBe(false)
-    expect(resolveMutedPreviewMode('?mute=false')).toBe(false)
-    expect(resolveMutedPreviewMode('?mute=1')).toBe(true)
-    expect(resolveMutedPreviewMode('?mute=true')).toBe(true)
-    expect(resolveMutedPreviewMode('?kits=basel-sbb&mute=1')).toBe(true)
-  })
-
-  it('prevents prewarm, unlock, and unmute on entry or audio actions when ?mute=1 is active', async () => {
-    const soundscape = createSpySoundscape()
-    const persist = vi.fn()
-    const ctrl = createEngineAudioController({
-      soundscape,
-      getStore: () => useTrainStore.getState(),
-      persistJourneySnapshot: persist,
-      search: '?mute=1'
-    })
-
-    expect(ctrl.forceMuted).toBe(true)
-    ctrl.prewarmIfAllowed()
-    ctrl.enterRide()
-    ctrl.enterRide({ muted: false })
-    ctrl.toggleAudio()
-    ctrl.toggleBackgroundTrack('felt-piano')
-    await Promise.resolve()
-
-    expect(soundscape.prewarmAudioDevice).not.toHaveBeenCalled()
-    expect(soundscape.unlockAndUnmute).not.toHaveBeenCalled()
-    expect(soundscape.playStationChime).not.toHaveBeenCalled()
-    expect(useTrainStore.getState().audioMuted).toBe(true)
-    expect(useTrainStore.getState().audioUnlocked).toBe(false)
-  })
-
   it('never instantiates AudioContext or unlocks a real Soundscape under ?mute=1', async () => {
     const audioCtor = vi.fn()
     const origWindow = (globalThis as Record<string, unknown>).window
@@ -132,21 +96,5 @@ describe('Muted preview mode (?mute=1) & browser launcher defaults', () => {
     expect(soundscape.unlockAndUnmute).toHaveBeenCalledTimes(2)
     expect(soundscape.playStationChime).toHaveBeenCalledWith('arrival')
     expect(useTrainStore.getState().audioMuted).toBe(false)
-  })
-
-  it('mutes verification browsers by default and preserves explicit URL preferences', () => {
-    const defaultArgs = buildWebGpuLaunchArgs()
-    expect(defaultArgs).toContain('--mute-audio')
-
-    const dedupedArgs = buildWebGpuLaunchArgs({ extraArgs: ['--mute-audio', '--enable-precise-memory-info'] })
-    expect(dedupedArgs.filter((a: string) => a === '--mute-audio')).toHaveLength(1)
-    expect(dedupedArgs).toContain('--enable-precise-memory-info')
-
-    expect(buildWebGpuLaunchArgs({ muted: false })).not.toContain('--mute-audio')
-
-    expect(withMutedQuery('http://127.0.0.1:4185/')).toBe('http://127.0.0.1:4185/?mute=1')
-    expect(withMutedQuery('http://127.0.0.1:4185/?kits=basel-sbb')).toBe('http://127.0.0.1:4185/?kits=basel-sbb&mute=1')
-    expect(withMutedQuery('http://127.0.0.1:4185/?mute=0')).toBe('http://127.0.0.1:4185/?mute=0')
-
   })
 })

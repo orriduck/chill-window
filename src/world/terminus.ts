@@ -87,11 +87,6 @@ export function isTerminusStationIndex(stationIndex1Based: number): boolean {
   return stationReversalMode(stationIndex1Based) === 'terminus'
 }
 
-/** True when a fold belongs to a dead-end terminus with physical buffer stops. */
-export function terminusHasBuffers(fold: TerminusFold | null): boolean {
-  return fold !== null && fold.mode === 'terminus'
-}
-
 /** The fold sits on the spline's 4 m knot grid so the cusp falls exactly on a knot. */
 export const TERMINUS_FOLD_GRID_M = 4
 

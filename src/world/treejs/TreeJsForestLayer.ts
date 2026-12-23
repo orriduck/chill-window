@@ -46,10 +46,6 @@ const SOURCES: Partial<Record<TreeSpeciesId, TreeJsSourceSpec>> = {
   'street-linden': { species: elm, seed: 67, bakeKey: 'elm', variants: 2 }
 }
 
-export function treeJsBakeKey(id: TreeSpeciesId): string | null {
-  return SOURCES[id]?.bakeKey ?? null
-}
-
 export interface TreeJsBakeGroup {
   bakeKey: string
   canonicalId: TreeSpeciesId
@@ -541,10 +537,6 @@ export class TreeJsForestLayer {
     if (!sf) return null
     return sf.forest.variants.flatMap((v) => [v.wood.geometry, v.leaves.geometry])
   }
-
-
-
-
 
   private updateLevelVisibility(sf: SpeciesForest, camera: THREE.Camera): void {
     const gx = this.group.position.x

@@ -39,11 +39,12 @@ export function evaluateVerifiedTests({ env = process.env, readApi = api, checkB
       if (!Array.isArray(jobs?.jobs) || !Number.isSafeInteger(jobs.total_count) || jobs.total_count !== jobs.jobs.length) {
         throw new Error('incomplete job evidence')
       }
-      const guards = jobs.jobs.filter(job => job.name === 'release-guard')
-      const guard = guards[0]
-      const fullTests = guard?.steps?.filter(step => step.name === 'Run full test suite') ?? []
-      if (guards.length !== 1 || guard.head_sha !== sha || guard.status !== 'completed' || guard.conclusion !== 'success'
-        || fullTests.length !== 1 || fullTests[0].status !== 'completed' || fullTests[0].conclusion !== 'success') {
+      const passed = name => {
+        const [job, ...more] = jobs.jobs.filter(job => job.name === name)
+        return job && !more.length && job.head_sha === sha && job.status === 'completed' && job.conclusion === 'success' ? job : null
+      }
+      const fullTests = passed('tests')?.steps?.filter(step => step.name === 'Run full test suite') ?? []
+      if (!passed('release-guard') || fullTests.length !== 1 || fullTests[0].status !== 'completed' || fullTests[0].conclusion !== 'success') {
         return { verified: false, reason: 'no successful full suite in the latest PR attempt' }
       }
       return { verified: true, reason: `identical SHA passed the full PR suite: run ${run.id}, attempt ${run.run_attempt}` }

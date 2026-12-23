@@ -15,16 +15,6 @@ export const BRIDGE_BED_Y = -0.32
 /** Height a sleeper top stands above the ballast between sleepers; at grazing views it hides the ballast behind it. */
 export const SLEEPER_RELIEF_M = 0.09
 
-/**
- * Share of the bed a viewer sees as sleeper along a track: the top width plus the ballast each sleeper hides
- * behind it. Looking down the track from low (the opposite track from a window) that reaches 1; looking across
- * the track it stays the plain top fill. `alongToCamM` is how many metres along the track the camera is.
- */
-export function sleeperVisibleFillCpu(alongToCamM: number, camHeightM: number): number {
-  const hidden = (Math.abs(alongToCamM) * SLEEPER_RELIEF_M) / Math.max(0.05, camHeightM)
-  return Math.min(1, SLEEPER_FILL + hidden / SLEEPER_PITCH_M)
-}
-
 function sleeperVisibleFill(along: FloatNode): FloatNode {
   const toCam = cameraPosition.sub(positionWorld)
   const dx = dFdx(positionWorld)
@@ -38,11 +28,6 @@ function sleeperVisibleFill(along: FloatNode): FloatNode {
 /** 3D sleepers stand in relief out to this camera distance, then dither out over the band onto the bed pattern. */
 export const SLEEPER_3D_FADE_START_M = 60
 export const SLEEPER_3D_FADE_END_M = 90
-
-/** Sleeper n of a track sits at along = n * pitch, the same in the 3D layout and in the bed pattern. */
-export function sleeperAlongM(index: number): number {
-  return index * SLEEPER_PITCH_M
-}
 
 /**
  * Sleeper cover of a bed point, box-filtered by its pixel footprint: crisp stripes near, the mean visible fill

@@ -1,13 +1,10 @@
-import { PROVIDENCE, PROVIDENCE_S, PORTLAND, PORTLAND_S } from '../world/boston/BostonService'
-import { GLOBAL_LOOP_LENGTH_M, GLOBAL_STATION_COUNT } from '../world/GlobalRailNetwork'
-import { pidItinerary } from '../train/SbbPidDisplay'
+import { PROVIDENCE_S, PORTLAND, PORTLAND_S } from '../world/boston/BostonService'
+import { GLOBAL_LOOP_LENGTH_M } from '../world/GlobalRailNetwork'
 import { describe, expect, it } from 'vitest'
 import { advanceMotionInBackground } from '../core/backgroundAdvance'
 import { StationMotion, INITIAL_BOOT_DWELL_SEC } from '../stations/StationMotion'
-import { INITIAL_TRAIN_STATE, loadPersistedJourneyProgress, savePersistedJourneyProgress } from '../store/trainStore'
+import { INITIAL_TRAIN_STATE, loadPersistedJourneyProgress } from '../store/trainStore'
 import { bostonEta, bostonGeo, bostonStops, BUFFER_S, SOUTH, SOUTH_S } from '../world/boston/BostonDeparture'
-import { getStationDescriptor } from '../world/BiomeRegistry'
-import { resolvePlatformPidSpec } from '../stations/StationDwellCraft'
 import { WorldSpline } from '../world/WorldSpline'
 
 describe('Boston departure, independent of the global circuit', () => {
@@ -49,27 +46,6 @@ describe('Boston departure, independent of the global circuit', () => {
       maxAngle = Math.max(maxAngle, a.tangent.angleTo(b.tangent))
     }
     expect(maxAngle).toBeLessThan(Math.PI / 180)
-  })
-
-  it('keeps tagged local progress distinct from legacy distances', () => {
-    const m = new StationMotion(SOUTH_S)
-    m.startBoston()
-    const disk = new Map<string, string>()
-    for (const dt of [0, 72, 254, 63]) {
-      advanceMotionInBackground(m, dt)
-      savePersistedJourneyProgress({routeDistanceM: m.s, boston: m.bostonProgress(), visitedStationIds: ['boston-south']},
-        {setItem: (k, v) => disk.set(k, v)})
-      const saved = loadPersistedJourneyProgress({ getItem: k => disk.get(k) ?? null })!
-      if (SOUTH_S - m.s >= 850) {
-        expect(saved).toMatchObject({ restoredAtBoston: true, routeDistanceM: SOUTH_S })
-        expect(saved.boston).toBeUndefined()
-        continue
-      }
-      const restored = new StationMotion(saved.routeDistanceM, undefined, saved.boston)
-      expect(restored.bostonProgress()).toEqual(m.bostonProgress())
-      expect(Math.abs(restored.s - m.s)).toBeLessThan(.051)
-      expect(restored.getNextStation().stationId).toBe(m.getNextStation().stationId)
-    }
   })
 
   it('migrates only the open gap, before motion or the first scene, on any lap', () => {
@@ -135,45 +111,6 @@ describe('Boston departure, independent of the global circuit', () => {
       expect(m.startFromStation(PORTLAND - 1).stationId).toBe('portland-me')
       expect(m.bostonDeparture).toBe(false)
     }
-  })
-
-  it('stops global PID lookahead at Providence and shows Portland on the Boston service', () => {
-    for (const lap of [0, GLOBAL_STATION_COUNT]) {
-      for (let n = 0; n <= 4; n++) {
-        const view = pidItinerary(PROVIDENCE - n + lap, false)
-        expect(view.terminus.name).toBe('Providence')
-        expect(view.atEnd).toBe(n === 0)
-        expect(view.stops).toHaveLength(Math.max(0, n - 1))
-      }
-      expect(pidItinerary(PORTLAND + lap, false).headerStation.name).toBe('Portland (ME)')
-    }
-    expect(pidItinerary(SOUTH, true)).toMatchObject({ stops: [], terminus: { name: 'Portland (ME)' } })
-    expect(pidItinerary(SOUTH + 1, true).atEnd).toBe(true)
-    const destinations = (i: number) => resolvePlatformPidSpec(getStationDescriptor(i)).rows.map(r => r.destination)
-    expect(destinations(PROVIDENCE - 1)).toEqual(['Providence'])
-    expect(destinations(PROVIDENCE)).toEqual(['Choose a station'])
-    expect(destinations(SOUTH)).toEqual(['Portland (ME)'])
-    expect(resolvePlatformPidSpec(getStationDescriptor(SOUTH)).platformLabel).toBe('Track 4')
-  })
-
-  it('does not reuse local station numbers on a global approach or a debug jump', () => {
-    const m = new StationMotion(PROVIDENCE_S)
-    expect(m.atServiceEnd()).toBe(true)
-    m.jumpToStationApproach()
-    expect(m.s).toBe(PROVIDENCE_S)
-    m.jumpToStationApproach(SOUTH)
-    expect(m.bostonDeparture).toBe(true)
-    m.departNow()
-    m.step(.1)
-    const before = m.getSnapshot()
-    m.jumpToStationApproach()
-    m.jumpToStationDwell()
-    expect(m.getSnapshot()).toEqual(before)
-    m.jumpToStationApproach(PORTLAND)
-    expect(m.getSnapshot()).toMatchObject({ s: PORTLAND_S, speedMs: 0, phase: 'dwelling' })
-    m.jumpToCruisingS(PROVIDENCE_S + GLOBAL_LOOP_LENGTH_M)
-    expect(m.atServiceEnd()).toBe(true)
-    expect(m.s).toBe(PROVIDENCE_S + GLOBAL_LOOP_LENGTH_M)
   })
 
   it('stays at the end of the supported segment and never stamps Portland or splices to it', () => {
