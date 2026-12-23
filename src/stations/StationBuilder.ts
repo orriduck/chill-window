@@ -52,9 +52,11 @@ import {
   computePlatformPidPlacement,
   createCanopyPoolEmissiveNode,
   createPlatformPuddleNodes,
+  stationWindowGlow,
   type BuiltPlatformPid,
   type PidAvoidSocket
 } from './StationDwellCraft'
+import { metricLocal, metricWallUv } from './metricUv'
 import { buildParkedNeighborTrain } from './ParkedTrainBuilder'
 import {
   PASSING_SHAPE_MODELS,
@@ -1710,8 +1712,8 @@ export class StationManager {
       roughness: 0.86,
       metalness: 0.04
     })
-    const stUv = vec2(positionLocal.x.add(positionLocal.z).mul(0.32), positionLocal.y.mul(0.36))
-    const stFrostNoise = tslFbm3(positionLocal.xz.mul(0.55))
+    const stUv = metricWallUv(0.32, 0.36)
+    const stFrostNoise = tslFbm3(metricLocal.xz.mul(0.55))
     const stTopFrost = smoothstep(float(0.68), float(0.95), normalLocal.y)
       .mul(smoothstep(float(0.28), float(0.76), stFrostNoise))
     const ashlarTex = webp?.ashlarStone.albedo ?? pbr?.ashlarStone.albedo ?? null
@@ -2023,7 +2025,7 @@ export class StationManager {
       metalness: 0.66
     })
 
-    // Shared pre-warmed PBR materials for Pack v2 sculpted Hero Stations (0 new texture files, TSL metric positionLocal UVs!)
+    // Shared pre-warmed PBR materials for Pack v2 sculpted Hero Stations (0 new texture files, metric UVs from metricUv.ts)
     // 1. Vertex-colored sandstone & granite masonry (warm 1871 Swiss sandstone + dressed granite plinths/coping)
     this.heroSandstoneMat = new THREE.MeshStandardNodeMaterial({
       color: '#ffffff',
@@ -2031,7 +2033,7 @@ export class StationManager {
       roughness: 0.84,
       metalness: 0.02
     })
-    const hsUv = vec2(positionLocal.x.add(positionLocal.z).mul(0.24), positionLocal.y.mul(0.28))
+    const hsUv = metricWallUv(0.24, 0.28)
     const hsTex = webp?.archConcrete.albedo ?? webp?.ashlarStone.albedo ?? null
     const hsGrain = hsTex ? mix(texture(hsTex, hsUv).rgb, color('#ffffff').rgb, float(0.32)) : color('#e8e2d6').rgb
     const hsBase = hsGrain.mul(vertexColor().rgb).mul(color('#f2e6cf').rgb)
@@ -2065,12 +2067,13 @@ export class StationManager {
       roughness: 0.78,
       metalness: 0.02
     })
-    const aspUv = positionLocal.xz.mul(0.22)
-    const aspNoise = tslFbm3(positionLocal.xz.mul(0.45))
-    const aspTex = webp?.archConcrete.albedo ?? null
-    const aspBase = (aspTex ? texture(aspTex, aspUv).rgb.mul(color('#727880').rgb) : color('#5c626a').rgb).mul(
-      mix(float(0.88), float(1.12), aspNoise)
-    )
+    const aspGrain = tslFbm3(metricLocal.xz.mul(26))
+    const aspWear = tslFbm3(metricLocal.xz.mul(0.45))
+    const aspStain = smoothstep(float(0.52), float(0.74), tslFbm3(metricLocal.xz.mul(0.14)))
+    const aspBase = color('#444443')
+      .rgb.mul(mix(float(0.72), float(1.28), aspGrain))
+      .mul(mix(float(0.92), float(1.08), aspWear))
+      .mul(mix(float(1), float(0.88), aspStain))
     const aspPuddles = createPlatformPuddleNodes(this.uWetness, this.uDaylight, 0.78)
     const aspPool = createCanopyPoolEmissiveNode(
       this.uCanopyPoolA,
@@ -2092,7 +2095,7 @@ export class StationManager {
       roughness: 0.66,
       metalness: 0.14
     })
-    const hSlateNoise = tslFbm3(positionLocal.xz.mul(0.35))
+    const hSlateNoise = tslFbm3(metricLocal.xz.mul(0.35))
     const hSlateBase = mix(color('#434d5a'), color('#28313b'), this.uWetness.mul(0.55)).mul(
       mix(float(0.88), float(1.10), hSlateNoise)
     )
@@ -2389,7 +2392,7 @@ export class StationManager {
 
     const duskStrength = THREE.MathUtils.clamp((0.88 - daylightFactor) / 0.72, 0.25, 1.0)
     this.uLampGlow.value = THREE.MathUtils.lerp(0.52, 1.48, duskStrength)
-    this.uWindowGlow.value = THREE.MathUtils.lerp(0.45, 1.44, duskStrength)
+    this.uWindowGlow.value = stationWindowGlow(daylightFactor)
 
     this.ensureStationsNear(trainS, true)
 

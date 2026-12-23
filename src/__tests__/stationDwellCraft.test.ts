@@ -15,7 +15,8 @@ import {
   computePlatformPidPlacement,
   evaluateCanopyPoolFalloff,
   evaluatePlatformPuddle,
-  resolvePlatformPidSpec
+  resolvePlatformPidSpec,
+  stationWindowGlow
 } from '../stations/StationDwellCraft'
 import { StationManager } from '../stations/StationBuilder'
 import { WorldSpline } from '../world/WorldSpline'
@@ -178,5 +179,13 @@ describe('Wave 3A Station Dwell Craft', () => {
       expect(CANOPY_POOL_LIGHT_CONFIG.distanceM).toBeLessThanOrEqual(28)
       expect(CANOPY_POOL_LIGHT_CONFIG.decay).toBeGreaterThanOrEqual(1.6)
     })
+  })
+
+  it('keeps station windows dark at noon and unchanged from dusk to night', () => {
+    expect(stationWindowGlow(1)).toBe(0)
+    expect(stationWindowGlow(0.88)).toBe(0)
+    expect(stationWindowGlow(0.7)).toBeCloseTo(0.6975, 4)
+    expect(stationWindowGlow(0.4)).toBeCloseTo(1.11, 4)
+    expect(stationWindowGlow(0)).toBeCloseTo(1.44, 4)
   })
 })
