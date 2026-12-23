@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
- * The real houses beside the line between Boston and Portland, for LegTowns: src/world/boston/portland/towns/<leg>.ts.
+ * The real houses and streets beside the line between Boston and Portland, for LegTowns: src/world/boston/portland/towns/<leg>.ts and <leg>Roads.ts.
  *
  *   node tools/station-refs/portland/towns.mjs --fetch   # cuts the state files of Geofabrik into .cache/portland-towns/ (needs osmium)
  *   node tools/station-refs/portland/towns.mjs           # bakes from that cache
  *
  * A house is a box in line coordinates: metres along the game line, metres right of it, and its turn.
- * The stations draw their own houses, so the towns start where a station ends.
+ * A street is a row of points in the same coordinates.
+ * The stations draw their own houses and streets, so the towns start where a station ends.
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -43,7 +44,7 @@ if (process.argv.includes('--fetch')) {
       renameSync(`${pbf}.part`, pbf)
     }
     buildings.push(join(raw, `${state}-buildings.osm.pbf`))
-    osmium('tags-filter', '-O', '-o', buildings.at(-1), pbf, 'w/building')
+    osmium('tags-filter', '-O', '-o', buildings.at(-1), pbf, 'w/building', 'w/highway')
   }
   const all = join(raw, 'buildings.osm.pbf'), config = join(raw, 'pieces.json')
   osmium('merge', '-O', '-o', all, ...buildings)
@@ -53,11 +54,14 @@ if (process.argv.includes('--fetch')) {
   }) }))
   osmium('extract', '-O', '-s', 'complete_ways', '-c', config, all)
   for (const piece of pieces) {
-    const lines = osmium('export', '-f', 'geojsonseq', '-x', 'print_record_separator=false', '-a', 'type,id', '--geometry-types=polygon', join(raw, `${piece.leg}-${piece.i}.osm.pbf`)).toString().split('\n').filter(Boolean)
-    const elements = lines.map(line => JSON.parse(line)).filter(f => f.properties['@type'] === 'way').map(({ properties: { '@id': id, '@type': _, ...tags }, geometry: { type, coordinates } }) =>
+    const lines = osmium('export', '-f', 'geojsonseq', '-x', 'print_record_separator=false', '-a', 'type,id', '--geometry-types=polygon,linestring', join(raw, `${piece.leg}-${piece.i}.osm.pbf`)).toString().split('\n').filter(Boolean)
+    const ways = lines.map(line => JSON.parse(line)).filter(f => f.properties['@type'] === 'way')
+    const roads = ways.filter(f => f.properties.highway && f.geometry.type === 'LineString').map(({ properties: { '@id': id, highway, tunnel, oneway }, geometry }) => ({ id, highway, tunnel, oneway, points: geometry.coordinates }))
+    writeFileSync(file(piece).replace('.json', '.roads.json'), JSON.stringify(roads))
+    const elements = ways.filter(f => f.properties.building && f.geometry.type !== 'LineString').map(({ properties: { '@id': id, '@type': _, ...tags }, geometry: { type, coordinates } }) =>
       ({ id, tags, geometry: (type === 'MultiPolygon' ? coordinates[0][0] : coordinates[0]).map(([lon, lat]) => ({ lat, lon })) }))
     writeFileSync(file(piece), JSON.stringify({ elements }))
-    console.log(piece.leg, piece.i, elements.length, 'buildings')
+    console.log(piece.leg, piece.i, elements.length, 'buildings', roads.length, 'roads')
   }
 }
 
@@ -115,6 +119,90 @@ function place(rail, x, y, north) {
   return { ...at, off }
 }
 
+/** Road classes of the station kits (kit.mjs ROAD_CODES). A ramp is a narrow road in one direction. */
+const ROADS = { motorway: 0, trunk: 1, primary: 2, secondary: 3, tertiary: 4, unclassified: 5, residential: 6, living_street: 6, motorway_link: 5, trunk_link: 5, primary_link: 5, secondary_link: 5, tertiary_link: 5 }
+const ROAD_WIDTH_M = [16, 13, 11, 9.5, 8, 6.5, 6]
+const ROAD_REACH_M = 700, ROAD_STEP_M = 60, ROAD_FLAT_M = 0.8, ROAD_UNIT = { alongM: 0.5, sideM: 0.5 }
+/** The streets of a station plan end here, so both overlap by some metres. */
+const ROAD_STATION = { along: 322, side: 132 }
+
+/** Drops points that lie on the line between their neighbours, and keeps a point every ROAD_STEP_M. */
+function simplify(points) {
+  const out = [points[0]]
+  for (let i = 0; i < points.length - 1;) {
+    let j = i + 1
+    for (let k = i + 2; k < points.length; k++) {
+      const [a, b] = [points[i], points[k]], n = Math.hypot(b.x - a.x, b.y - a.y)
+      if (n > ROAD_STEP_M || points.slice(i + 1, k).some(p => Math.abs((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x)) > ROAD_FLAT_M * n)) break
+      j = k
+    }
+    out.push(points[j]); i = j
+  }
+  return out
+}
+
+function bakeRoads(leg, north, s) {
+  const ways = new Map(), rows = []
+  for (const piece of pieces.filter(p => p.leg === leg)) {
+    const { lat: lat0, lon: lon0 } = piece.points[0], kx = EARTH_M * Math.cos(lat0 * Math.PI / 180)
+    const local = ([lon, lat]) => [(lon - lon0) * kx, (lat - lat0) * EARTH_M]
+    const rail = piece.points.map(p => [...local([p.lon, p.lat]), p.journey])
+    const own = [piece.points[0].journey + (piece.i ? 200 : 0), piece.points.at(-1).journey - 194]
+    const sitesHere = sites.filter(site => (site.leg === 'north') === north)
+    for (const way of JSON.parse(readFileSync(file(piece).replace('.json', '.roads.json')))) {
+      const cls = ROADS[way.highway]
+      if (cls === undefined || (way.tunnel && way.tunnel !== 'no')) continue
+      const half = ROAD_WIDTH_M[cls] / 2, oneway = way.oneway === 'yes' || way.oneway === '1' || way.highway.startsWith('motorway')
+      const line = way.points.map(local), dense = []
+      line.forEach(([x, y], i) => {
+        const [a, b] = line[i + 1] ?? [x, y], n = Math.max(1, Math.ceil(Math.hypot(a - x, b - y) / 5))
+        for (let k = 0; k < (i < line.length - 1 ? n : 1); k++) dense.push([x + (a - x) * k / n, y + (b - y) * k / n])
+      })
+      let run = []
+      const close = () => { if (run.length > 1) rows.push({ cls, oneway, points: simplify(run) }); run = [] }
+      for (const [x, y] of dense) {
+        if (Math.min(...[0, .25, .5, .75, 1].map(u => { const p = rail[Math.round(u * (rail.length - 1))]; return Math.hypot(p[0] - x, p[1] - y) })) > PIECE_M / 2 + ROAD_REACH_M) { close(); continue }
+        const at = place(rail, x, y, north), side = at.dx * at.ty - at.dy * at.tx, along = s(at.journey)
+        const outside = at.off > ROAD_REACH_M || at.end || at.journey < own[0] || at.journey > own[1]
+        const bed = side > 0 ? side < CLEAR_M.right - 2 + half : -side < CLEAR_M.left - 2 + half
+        const station = sitesHere.some(site => Math.abs(along + site.d) < (site.groundFit ? ROAD_STATION.along : HALL_M) && Math.abs(side) < (site.groundFit ? ROAD_STATION.side : HALL_M))
+        if (outside || bed || station) close()
+        else run.push({ x, y, along, side })
+      }
+      close()
+    }
+  }
+  return rows
+}
+
+function writeRoads(leg, rows) {
+  const q = rows.map(({ cls, oneway, points }) => ({ head: cls + (oneway ? 16 : 0), points: points.map(p => [Math.round(p.along / ROAD_UNIT.alongM), Math.round(p.side / ROAD_UNIT.sideM)]) }))
+  const parts = q.flatMap(({ head, points }) => {
+    const out = [[points[0]]]
+    points.slice(1).forEach((p, i) => {
+      const [a, b] = [points[i], p], n = Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) / 127)
+      // On the inner side of a bend, two near points can lie far apart along the line: a new row starts there.
+      if (n > 1) { out.push([p]); return }
+      if (out.at(-1).length === 255) out.push([a])
+      out.at(-1).push(p)
+    })
+    return out.filter(list => list.length > 1).map(list => ({ head, list }))
+  }).sort((a, b) => a.list[0][0] - b.list[0][0])
+  const bytes = [], first = parts[0].list[0][0]
+  let last = first
+  for (const { head, list } of parts) {
+    const gap = list[0][0] - last
+    if (gap > 65535) throw new Error(`${leg}: a gap of ${gap}`)
+    last = list[0][0]
+    bytes.push(head, list.length, gap & 255, gap >> 8, list[0][1] & 255, (list[0][1] >> 8) & 255)
+    for (let i = 1; i < list.length; i++) bytes.push((list[i][0] - list[i - 1][0]) & 255, (list[i][1] - list[i - 1][1]) & 255)
+  }
+  const text = `// Generated by tools/station-refs/portland/towns.mjs. Streets: © OpenStreetMap contributors, ODbL 1.0.\nexport const ROADS = {\n  firstM: ${(first * ROAD_UNIT.alongM).toFixed(1)}, alongM: ${ROAD_UNIT.alongM}, sideM: ${ROAD_UNIT.sideM},\n  data: '${Buffer.from(bytes).toString('base64')}'\n} as const\n`
+  writeFileSync(join(OUT, `${leg}Roads.ts`), text)
+  const km = rows.reduce((sum, { points }) => sum + points.reduce((l, p, i) => i ? l + Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y) : 0, 0), 0) / 1000
+  console.log(leg, parts.length, 'streets,', km.toFixed(0), 'km,', (text.length / 1024).toFixed(0), 'KB,', (gzipSync(text).length / 1024).toFixed(0), 'KB gzip')
+}
+
 mkdirSync(OUT, { recursive: true })
 const only = process.argv.includes('--leg') ? process.argv[process.argv.indexOf('--leg') + 1] : null
 for (const [leg, line] of Object.entries(legs)) {
@@ -122,6 +210,8 @@ for (const [leg, line] of Object.entries(legs)) {
   const north = leg === 'north', seen = new Set(), rows = []
   // Metres along the game line from Boston South, in the direction of increasing s.
   const s = journey => north ? journey - 2 * portlandGeometry.stop : -journey
+  writeRoads(leg, bakeRoads(leg, north, s))
+  if (process.argv.includes('--roads')) continue
   for (const piece of pieces.filter(p => p.leg === leg)) {
     if (!existsSync(file(piece))) throw new Error(`Run with --fetch first: ${file(piece)} is missing`)
     const { lat: lat0, lon: lon0 } = piece.points[0], kx = EARTH_M * Math.cos(lat0 * Math.PI / 180)

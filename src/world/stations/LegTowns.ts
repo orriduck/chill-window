@@ -1,8 +1,10 @@
 import * as THREE from 'three/webgpu'
 import { legLineAt, legScapeCover } from '../legScape'
 import type { TownData } from '../measuredLine'
-import { HouseFootprints, setLegHouses } from './houseFootprints'
-import { accToGeometry, buildTownHouse, newAcc, type TownLook } from './StationKitGeometry'
+import { HouseFootprints, setLegHouses, stopGroundNear } from './houseFootprints'
+import { buildTownRoad, decodeRoads, roadGround, roadRings, roadsBetween, type RoadData, type TownRoads } from './legRoads'
+import { accToGeometry, buildTownHouse, newAcc, type Acc, type TownLook } from './StationKitGeometry'
+import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
 import type { StationSplineLike, StationSurfaceLike } from './StationSurroundings'
 
 /** One tile is one mesh, so the towns cost two or three draw calls in view. */
@@ -21,10 +23,18 @@ const HOUSES_PER_CLOCK_CHECK = 8
 /** Trees reach 700 m from the line, and a house reaches beyond its centre. */
 const TREE_REACH_M = 760
 const HOUSE_REACH_ALONG_M = 150
+/** Grass reaches 92 m from the line. The outlines of the streets there are kept for a piece of the line. */
+const GRASS_REACH_M = 130
+const GRASS_PIECE_M = 120
+const GRASS_PIECES = 24
+const ROADS_PER_CLOCK_CHECK = 2
 
 /** A line with houses. It is the same object for the whole ride. */
 export interface TownLine {
   towns?: () => Promise<TownData>
+  /** Streets between the houses. */
+  roads?: () => Promise<RoadData>
+  roadPaint?: RoadMarkingColours
   look?: TownLook
   /** No house stands on lower ground: water covers it. */
   dryM?: number
@@ -96,6 +106,8 @@ export class LegTowns {
   readonly group = new THREE.Group()
   private readonly tiles = new Map<number, TownTile>()
   private houses: TownHouse[] | null = null
+  private roads: TownRoads | null = null
+  private readonly grassPieces = new Map<number, HouseFootprints>()
   private line: TownLine | null = null
   private loading = false
   private frame = ''
@@ -104,6 +116,7 @@ export class LegTowns {
     private readonly spline: StationSplineLike,
     private readonly surface: StationSurfaceLike,
     private readonly material: THREE.Material,
+    private readonly roadMaterial: THREE.Material | null = null,
     /** A route that is not at its place on the world loop. */
     private readonly ownRoute: () => ((s: number) => TownPlace) | null = () => null
   ) {
@@ -133,7 +146,10 @@ export class LegTowns {
       return
     }
     const frame = `${this.spline.getAnchorS()}:${this.spline.getRebaseVersion?.() ?? 0}`
-    if (frame !== this.frame) this.clear()
+    if (frame !== this.frame) {
+      this.clear()
+      this.grassPieces.clear()
+    }
     this.frame = frame
     const away = (k: number) => Math.max(0, k * TILE_M - past, past - (k + 1) * TILE_M)
     for (const [k, t] of this.tiles) if (away(k) > TOWN_REACH_M) this.drop(k, t)
@@ -162,12 +178,13 @@ export class LegTowns {
   private load(line: TownLine, toGame: (surveyPastM: number) => number): void {
     if (this.loading) return
     this.loading = true
-    void line.towns!().then(
-      (d) => {
+    void Promise.all([line.towns!(), line.roads?.()]).then(
+      ([d, roads]) => {
         if (line !== this.line) return
+        this.roads = roads ? decodeRoads(roads, toGame) : null
         const houses = decodeTowns(d).map((h) => ({ ...h, past: toGame(h.past) }))
         this.houses = houses
-        setLegHouses((fromS, toS) => this.footprints(houses, fromS, toS))
+        setLegHouses((fromS, toS) => this.footprints(houses, fromS, toS), this.roads ? (fromS, toS) => this.grassFree(this.roads!, (fromS + toS) / 2) : null)
       },
       () => { if (line === this.line) this.loading = false }
     )
@@ -177,6 +194,8 @@ export class LegTowns {
     if (this.houses) setLegHouses(null)
     this.line = null
     this.houses = null
+    this.roads = null
+    this.grassPieces.clear()
     this.loading = false
   }
 
@@ -192,6 +211,28 @@ export class LegTowns {
       if (this.line?.look) out.addTown(ring, h.lengthM * h.widthM)
       else out.add(ring)
     }
+    const reach = [past - HOUSE_REACH_ALONG_M, end] as const
+    if (this.roads) for (const road of roadsBetween(this.roads, ...reach)) for (const ring of roadRings(road, ...reach, TREE_REACH_M, this.world(baseS))) out.add(ring)
+    return out
+  }
+
+  private world(baseS: number): (past: number, lateralM: number) => { x: number; z: number } {
+    return (past, lateralM) => {
+      const p = this.spline.sampleLocal(baseS + past)
+      return { x: p.worldPos.x - p.flatLeft.x * lateralM, z: p.worldPos.z - p.flatLeft.z * lateralM }
+    }
+  }
+
+  /** The streets that grass keeps off. A stop without its own outlines keeps its bare ground. */
+  private grassFree(roads: TownRoads, s: number): HouseFootprints | null {
+    const past = this.placeAt(s)?.past
+    if (past === undefined || (!stopGroundNear(s, s) && (this.spline.sampleLocal(s).stationFactor ?? 0) > 0.1)) return null
+    const k = Math.floor(past / GRASS_PIECE_M), kept = this.grassPieces.get(k)
+    if (kept) return kept
+    const out = new HouseFootprints(1), from = (k - 0.5) * GRASS_PIECE_M, to = (k + 1.5) * GRASS_PIECE_M
+    for (const road of roadsBetween(roads, from, to)) for (const ring of roadRings(road, from, to, GRASS_REACH_M, this.world(s - past))) out.add(ring)
+    if (this.grassPieces.size >= GRASS_PIECES) this.grassPieces.delete(this.grassPieces.keys().next().value!)
+    this.grassPieces.set(k, out)
     return out
   }
 
@@ -244,11 +285,27 @@ export class LegTowns {
       }
       buildTownHouse(acc, i, x - anchor.x, z - anchor.z, ux, uz, h.lengthM / 2, h.widthM / 2, base - anchor.y - (near ? FOOT_M : FAR_FOOT_M), top - anchor.y, h.heightM + floors, look)
     }
-    if (acc.idx.length === 0) return
+    if (acc.idx.length > 0) {
+      yield
+      this.show(tile, acc, this.material, `LegTowns_${k}`)
+    }
+    if (!this.roads || !this.roadMaterial) return
+    const streets = newAcc(), ground = roadGround(this.surface), world = this.world(baseS), from = k * TILE_M
+    for (const [i, road] of roadsBetween(this.roads, from, from + TILE_M).entries()) {
+      if (i % ROADS_PER_CLOCK_CHECK === 0) yield
+      if (road.from >= from) buildTownRoad(streets, road, world, ground, anchor, dryM)
+    }
+    if (streets.idx.length === 0) return
     yield
-    const mesh = new THREE.Mesh(accToGeometry(acc), this.material)
-    mesh.name = `LegTowns_${k}`
+    this.show(tile, streets, this.roadMaterial, `LegRoads_${k}`)
+  }
+
+  private show(tile: TownTile, acc: Acc, material: THREE.Material, name: string): void {
+    const mesh = new THREE.Mesh(accToGeometry(acc), material)
+    mesh.name = name
     mesh.userData.kitReveal = 0
+    mesh.receiveShadow = material === this.roadMaterial
+    if (mesh.receiveShadow) mesh.userData.kitRoadPaint = this.line!.roadPaint ?? roadMarkingColours(undefined)
     mesh.matrixAutoUpdate = false
     tile.group.add(mesh)
   }

@@ -4,8 +4,11 @@ import { SOUTH_S } from '../world/boston/BostonService'
 import { PortlandRoute, portlandStationSites } from '../world/boston/portland/route'
 import { portlandTowns } from '../world/boston/portland/towns'
 import { TOWNS as NORTH } from '../world/boston/portland/towns/north'
+import { ROADS as NORTH_ROADS } from '../world/boston/portland/towns/northRoads'
 import { TOWNS as WEST } from '../world/boston/portland/towns/west'
+import { ROADS as WEST_ROADS } from '../world/boston/portland/towns/westRoads'
 import { LegTowns, decodeTowns, type TownHouse } from '../world/stations/LegTowns'
+import { decodeRoads, roadsBetween } from '../world/stations/legRoads'
 import { HouseFootprints, legHousesNear, setLegHouses } from '../world/stations/houseFootprints'
 import { UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
 import { WorldSpline } from '../world/WorldSpline'
@@ -39,7 +42,21 @@ describe('real towns beside the line Boston–Portland', () => {
     expect(doubled).toEqual([])
   })
 
-  it('draws nearly all the houses of Haverhill on its slopes', () => {
+  it.each([['worcester', WEST_ROADS], ['north', NORTH_ROADS]] as const)('ends every street of the %s leg before the bed, and leaves the streets of a station to the station', (leg, data) => {
+    const all = decodeRoads(data), sites = portlandStationSites.filter(s => s.leg === leg && s.groundFit)
+    expect(all.roads.length).toBeGreaterThan(5000)
+    const faults: string[] = []
+    for (const road of all.roads) for (const [i, [past, side]] of road.points.entries()) {
+      if (Math.abs(side) - road.halfM < (side > 0 ? 10 : 6)) faults.push(`bed ${past} ${side}`)
+      if (i > 0 && Math.sign(side) !== Math.sign(road.points[i - 1][1])) faults.push(`crosses ${past}`)
+      if (sites.some(site => Math.abs(past + site.d) < 320 && Math.abs(side) < 130)) faults.push(`station ${past} ${side}`)
+    }
+    expect(faults.slice(0, 5)).toEqual([])
+    const [from, to] = [-20_000, -19_000], near = roadsBetween(all, from, to)
+    expect(new Set(near)).toEqual(new Set(all.roads.filter(road => road.from < to && road.to >= from)))
+  })
+
+  it('draws nearly all the houses of Haverhill on its slopes, and its streets on the land', () => {
     const site = portlandStationSites.find(s => s.pack === 'r2-haverhill')!, at = SOUTH_S - site.d + 600
     const spline = new WorldSpline(at)
     spline.bostonDeparture = true
@@ -50,11 +67,23 @@ describe('real towns beside the line Boston–Portland', () => {
     surface.ensureCacheAround(at)
     const place = portlandTowns('north'), { line, past, toGame } = place(at)
     const houses = decodeTowns(NORTH).map(h => ({ ...h, past: toGame(h.past) })).filter(h => Math.abs(h.past - past) < 400)
-    const towns = new LegTowns(spline, surface, new THREE.MeshStandardNodeMaterial(), () => place)
-    Object.assign(towns, { line, houses })
+    const towns = new LegTowns(spline, surface, new THREE.MeshStandardNodeMaterial(), new THREE.MeshStandardNodeMaterial(), () => place)
+    Object.assign(towns, { line, houses, roads: decodeRoads(NORTH_ROADS, toGame) })
     towns.update(at, 1, 60_000)
     let vertices = 0
-    towns.group.traverse(o => { if (o instanceof THREE.Mesh) vertices += o.geometry.getAttribute('position').count })
+    const heights: number[] = []
+    towns.group.traverse(o => {
+      if (!(o instanceof THREE.Mesh)) return
+      const p = o.geometry.getAttribute('position'), at = o.parent!.position
+      if (!o.name.startsWith('LegRoads')) { vertices += p.count; return }
+      for (let i = 0; i < p.count; i += 97) {
+        const land = surface.evaluateWorldSurface(p.getX(i) + at.x + spline.originOffset.x, p.getZ(i) + at.z + spline.originOffset.z)
+        if (Math.abs(land.lateralM) < 180) heights.push(p.getY(i) + at.y + spline.originOffset.y - surface.sampleRing0TriangleHeight(land.nearestS, land.lateralM).y)
+      }
+    })
+    expect(heights.length).toBeGreaterThan(20)
+    expect(Math.min(...heights)).toBeGreaterThan(0.1)
+    expect(Math.max(...heights)).toBeLessThan(1.6)
     expect(houses.length).toBeGreaterThan(100)
     expect(vertices / houses.length).toBeGreaterThan(24)
     towns.dispose()
