@@ -59,7 +59,6 @@ Use the sheet of [`CHECKS.md`](CHECKS.md) with its 12 distances. Taken on 2026-1
 | Faint stripes on the far ridge | -9.5 km left | 1 |
 | A thin dark line in the grass where two ground layers meet | 1.5 km left, river path | |
 | Bare brown ground beside the tracks | -1 to 1 km | |
-| Grass blades on the last tip of the ballast | 9.5 km left | 4 |
 | Shape and crop of each field are made up. The map gives only forest, building land and open land | Open line | |
 
 ## 5. Strip list (start)
@@ -109,7 +108,7 @@ Height of the ground against the rail in metres, from the laser scan, 20 m to ea
 
 - Pack: 1,469 of 1,536 KB gzip after package E (1,421 before). 67 KB are left for the station building (D).
 - First script: 533 of 550 KB gzip.
-- Draw calls from the seat, with the private grass: 197 to 234 at ten places from -11 to 20 km (195 to 238 before package E). **Over the limit of 220** at 0.4, 4, 9.5, 11 and 20 km. All but 20 km were over it before. Without the grass library the numbers are 30 to 50 lower, so earlier counts on this card were too low. Triangles: up to 2.9 million. Frame rate: **not run**, the display was off.
+- Draw calls from the seat, with the private grass, ten places from -11 to 20 km: 174 to 208 on a parked train, from 197 to 234 before the grass tiles were drawn in blocks. Up to 217 on the moving train. Without the grass library the numbers are lower, so counts before package E were too low. Triangles: up to 2.95 million. Frame rate on the moving train at -9.5, 0, 4, 9.5, 11 and 20 km, 20 s each: 45 fps (the cap), slowest frame 50 ms (production build, 1440 x 900 at 2x, off screen, M4 Max).
 
 ## 8. Work packages
 

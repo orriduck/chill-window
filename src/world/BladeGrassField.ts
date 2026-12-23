@@ -8,7 +8,8 @@ import { isTerminusReturnS } from './terminus'
 import { legScapeCover, legScapeShare } from './legScape'
 import { legGroundNear } from './stations/houseFootprints'
 import { fieldGrass, openFieldShare } from './openFields'
-import { insideStationKitCity, insideStationKitYard, stationKitGrassVersion, stationKitGrassAt, stationKitGrassNear } from './stations/stationKits'
+import { GrassTileGroups } from './grassTileGroups'
+import { insideStationKitCity, insideStationKitYard, stationKitGrassVersion, stationKitGrassAt, stationKitGrassNear, toTracksidePieceMiddle } from './stations/stationKits'
 import { type RoadSplatPatch, drawnRoadSplatVersion, readRoadSplatPatch, roadSplatGrassShare } from './stations/roadSplat'
 
 interface VendorClock {
@@ -145,7 +146,7 @@ export function countVisibleGrassInstances(root: THREE.Object3D, coverShare: num
   let instanced = 0
   let visibleMeshes = 0
   const visit = (node: THREE.Object3D): void => {
-    if (!node.visible) return
+    if (!node.visible || node.name === 'BladeGrassBlocks') return
     if ((node as THREE.InstancedMesh).isInstancedMesh) {
       const c = (node as THREE.InstancedMesh).count
       if (c > 0) {
@@ -302,6 +303,7 @@ interface FieldBuffer {
   /** Part of the field lies between the streets of a kit city. */
   city: boolean
   land: boolean
+  blocks: GrassTileGroups
 }
 
 interface FieldJob {
@@ -487,6 +489,8 @@ export class BladeGrassField {
         }
       })
       buf.grass.setInteraction(false)
+      buf.blocks = new GrassTileGroups(TILE_SIZE_M, EMPTY_TILE_LAYER)
+      group.add(buf.blocks.root)
       buf.grass.setEnabled(i === 0)
       field.buffers.push(buf)
       field.job = null
@@ -675,18 +679,17 @@ export class BladeGrassField {
     if (!this.lost) act.grass.update(this.clock)
     const nowAct = this.buffers[this.active]
     if (nowAct !== act && !this.lost) nowAct.grass.update(this.clock)
-    this.skipEmptyTiles(nowAct)
+    this.groupTiles(nowAct)
   }
 
-  /** The vendor submits every tile in view. Tiles without a blade move to a layer that no camera draws. */
-  private skipEmptyTiles(buf: FieldBuffer): void {
+  /** The library submits every tile in view. Tiles without a blade are left out, and the others are drawn in blocks. */
+  private groupTiles(buf: FieldBuffer): void {
     const x0 = buf.centerX - FIELD_SIZE_M / 2, z0 = buf.centerZ - FIELD_SIZE_M / 2, reach = TILE_SIZE_M / 2 + 1
     const cam = this.ctx.camera.position, far = buf.city ? CITY_REACH_M : buf.land ? LAND_REACH_M : Infinity
-    for (const tile of buf.group.children) {
-      if (!tile.visible || !(tile as THREE.Mesh).isMesh) continue
-      const { x, z } = tile.position
-      tile.layers.set(Math.hypot(x - cam.x, z - cam.z) < far && tileHoldsBlades(buf.occupied, x - x0 - reach, x - x0 + reach, z - z0 - reach, z - z0 + reach) ? 0 : EMPTY_TILE_LAYER)
-    }
+    const tiles = buf.group.children.filter((o): o is THREE.Mesh => (o as THREE.Mesh).isMesh && o.visible)
+    const origin = this.ctx.spline.originOffset
+    buf.blocks.update(tiles, origin.x, origin.z, ({ position: { x, z } }) =>
+      Math.hypot(x - cam.x, z - cam.z) < far && tileHoldsBlades(buf.occupied, x - x0 - reach, x - x0 + reach, z - z0 - reach, z - z0 + reach))
   }
 
   public getStats(): Record<string, unknown> {
@@ -694,6 +697,7 @@ export class BladeGrassField {
     return {
       ...(act?.grass.getStats() ?? {}),
       recenters: this.recenters,
+      tileDraws: act?.blocks.draws ?? 0,
       msPerRow: Math.round((this.timing.rowMs / Math.max(1, this.timing.rows)) * 100) / 100,
       maskMs: Math.round(this.timing.maskMs * 10) / 10,
       refreshMs: Math.round(this.timing.refreshMs * 10) / 10,
@@ -707,6 +711,7 @@ export class BladeGrassField {
   public dispose(): void {
     this.job = null
     for (const b of this.buffers) {
+      b.blocks.dispose()
       b.grass.dispose()
       b.heightTexture?.dispose()
       b.mask.dispose()
@@ -878,11 +883,20 @@ export class BladeGrassField {
         }
         const city = insideStationKitCity(proj.s, gx, gz, surface.getStopWorldPos())
         job.city[i] = city ? 1 : 0
-        job.cover[i] = city && !stationKitGrassNear(gx, gz) ? 0 : this.coverAt(proj, tri.y, tri.slope, gx, gz)
+        job.cover[i] = (city && !stationKitGrassNear(gx, gz)) || this.onYardPiece(proj.s, proj.lateralM, gx, gz) ? 0 : this.coverAt(proj, tri.y, tri.slope, gx, gz)
       }
     }
     job.row = rowEnd
     if (job.row >= GRID_VERTS) job.phase = 'mask'
+  }
+
+  /** Yard ballast beside the line is drawn in whole pieces, by the ground at their middle, so it can end past the yard cells. */
+  private onYardPiece(s: number, lateralM: number, gx: number, gz: number): boolean {
+    const track2 = evaluateTrack2LateralOffset(s)
+    const to = toTracksidePieceMiddle(s, lateralM, lateralM < track2 / 2 ? -lateralM : lateralM - track2)
+    if (!to || (!to.clean && insideStationKitYard(gx, gz))) return false
+    const { x, z } = this.forward, right = lateralM < 0 ? -to.outM : to.outM
+    return insideStationKitYard(gx + x * to.forwardM - z * right, gz + z * to.forwardM + x * right)
   }
 
   private coverAt(
