@@ -8,7 +8,7 @@ import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { brotliCompressSync, constants as zc, gzipSync } from 'node:zlib'
 import { BAKE_GLB_SCHEMA_VERSION, bakeStationGlb, loadBakeModules } from './bakeGlb.mjs'
@@ -308,14 +308,27 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
   return { index, files }
 }
 
-/** Writes the packs to `outDir`, removing any stale pack folder first. */
+/** Writes the packs to `outDir`. A reader at the same time always finds a complete set: new files first, then the index, then the stale ones go. */
 export function writePacks(outDir, files) {
-  rmSync(outDir, { recursive: true, force: true })
-  for (const [rel, buf] of files) {
+  const index = files.get('index.json')
+  for (const [rel, buf] of [...[...files].filter(([rel]) => rel !== 'index.json'), ...(index ? [['index.json', index]] : [])]) {
     const full = join(outDir, rel)
+    if (existsSync(full) && readFileSync(full).equals(buf)) continue
     mkdirSync(resolve(full, '..'), { recursive: true })
-    writeFileSync(full, buf)
+    const part = `${full}.${process.pid}.tmp`
+    writeFileSync(part, buf)
+    renameSync(part, full)
   }
+  const keep = new Set()
+  for (const rel of files.keys()) for (let at = rel; at !== '.'; at = dirname(at)) keep.add(at)
+  const prune = (rel) => {
+    for (const entry of readdirSync(join(outDir, rel), { withFileTypes: true })) {
+      const at = rel ? `${rel}/${entry.name}` : entry.name
+      if (!keep.has(at)) rmSync(join(outDir, at), { recursive: true, force: true })
+      else if (entry.isDirectory()) prune(at)
+    }
+  }
+  prune('')
 }
 
 export async function loadNetworkFacts(root, { withBakeModules = false } = {}) {
