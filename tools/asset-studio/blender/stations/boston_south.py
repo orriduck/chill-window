@@ -232,6 +232,48 @@ def south_bay(mesh, colour, fork):
     return markings
 
 
+def connector_rim(mesh, colour):
+    """Exposed upper edge over the eastbound I-90 approach at node 61443484.
+
+    Local s points out of the cover. Across it, t increases away from the NEC.
+    Stop the returns before the separately baked ramp. The toe is buried in
+    the game terrain, not a measured soffit or a closure of the tunnel below.
+    """
+    concrete = (.73, .73, .70, 1)
+    cap = (.84, .83, .78, 1)
+    fill = (.43, .42, .35, 1)
+
+    def section(t, rear, crest):
+        # The front edge is skewed ~0.03 m/m in the approach frame.
+        end = -.90 + .029*t
+        profile = [(-2.18, -.47), (-2.18, rear), (-1.10, rear),
+                   (-1.10, crest), (-.06, crest), (0, crest-.06),
+                   (0, crest-.35), (-.05, crest-.40), (-.05, -.47)]
+        return [mesh.verts.new((146.04861+.97041582*(end+s)+.24143971*t, h,
+                                -536.038-.24143971*(end+s)+.97041582*t))
+                for s, h in profile]
+
+    def face(vertices, tint):
+        for loop in mesh.faces.new(vertices).loops:
+            loop[colour] = tint
+
+    previous = None
+    # The shallow central fill falls across the roof between two high returns.
+    for t, rear, crest in [(-9.55, 2.46, 2.50), (-7.95, 2.44, 2.49),
+                            (-7.45, 2.21, 2.49), (-4, 2.19, 2.48),
+                            (0, 2.13, 2.47), (5, 2.02, 2.46),
+                            (5.65, 2.42, 2.47), (6.90, 2.44, 2.48)]:
+        row = section(t, rear, crest)
+        if previous is None:
+            face(row[::-1], concrete)
+        else:
+            for j in range(len(row)):
+                tint = cap if j in (4, 5, 6) else fill if j == 2 and -7.45 < t <= 5 else concrete
+                face((previous[j-1], previous[j], row[j], row[j-1]), tint)
+        previous = row
+    face(previous, concrete)
+
+
 def frontage():
     """South Bay Frontage Road. Only the local NEC route owns these road rows."""
     src = TRACK.with_name('frontage.json')
@@ -272,6 +314,7 @@ def frontage():
         last = row
     mesh.faces.new(last)
     markings = south_bay(mesh, colour, fork)
+    connector_rim(mesh, colour)
     bmesh.ops.recalc_face_normals(mesh, faces=mesh.faces[:])
     # Disconnected paint quads have no solid interior to orient against.
     for marking in markings:

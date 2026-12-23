@@ -1061,6 +1061,8 @@ export interface BuildRoadsOptions {
   roadGraph?: SerializedRoadGraph | null
   /** Road Stage B2: omit > 2 km corridor 3D ribbons when the pack ships a terrain road-splat SDF (`roads.png`). */
   omitCorridorRoads?: boolean
+  /** Ungraphed kit rows below the terrain. Keep their junction widths for adjacent arms. */
+  belowGradeRoads?: ReadonlySet<number[]>
 }
 
 export interface BuildStreetPropsOptions {
@@ -1543,7 +1545,7 @@ export function roadJunctions(kit: StationKitData): Map<string, number[]> {
 }
 
 /** Zebra strips on each street arm at a junction with a busier street, set back by the other street's half width. */
-function crossingPaths(kit: StationKitData, junctions: Map<string, number[]>): { pts: [number, number][]; bands: RibbonBand[]; mark: number }[] {
+function crossingPaths(kit: StationKitData, junctions: Map<string, number[]>, belowGradeRoads?: ReadonlySet<number[]>): { pts: [number, number][]; bands: RibbonBand[]; mark: number }[] {
   const out: { pts: [number, number][]; bands: RibbonBand[]; mark: number }[] = []
   const decoded = kit.roads.map(decodeKitRoad)
   for (const [key, rows] of junctions) {
@@ -1552,6 +1554,7 @@ function crossingPaths(kit: StationKitData, junctions: Map<string, number[]>): {
     const [jx, jy] = key.split(',').map((v) => Number(v) / 10)
     for (const r of usable) {
       const row = kit.roads[r]
+      if (belowGradeRoads?.has(row)) continue
       const dec = decoded[r]
       const otherHalf = Math.max(...usable.filter((o) => o !== r).map((o) => decoded[o].halfWidthM))
       const half = dec.halfWidthM
@@ -2098,7 +2101,9 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   const omitCorridor = Boolean(opts?.omitCorridorRoads)
   if (!rg) {
     const effMaxDist = omitCorridor ? Math.min(maxDistM, ROAD_NEAR_MAX_M) : maxDistM
-    const paths: RibbonPath[] = kit.roads.map((row) => {
+    const belowGrade = opts?.belowGradeRoads
+    const rows = belowGrade ? kit.roads.filter(row => !belowGrade.has(row)) : kit.roads
+    const paths: RibbonPath[] = rows.map((row) => {
       const dec = decodeKitRoad(row)
       return {
         pts: outlineFromFlat(row, dec.coordOffset, 0.1),
@@ -2107,7 +2112,7 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       }
     })
     yield* ribbons(placer, ex, acc, paths, effMaxDist, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true })
-    yield* ribbons(placer, ex, acc, crossingPaths(kit, roadJunctions(kit)), effMaxDist, ROAD_STEP_NEAR_M)
+    yield* ribbons(placer, ex, acc, crossingPaths(kit, roadJunctions(kit), belowGrade), effMaxDist, ROAD_STEP_NEAR_M)
     return
   }
 

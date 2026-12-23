@@ -129,3 +129,43 @@ it('joins the South Bay decks to the skewed district ribbons with paint facing t
   }
   expect(paint).toBeGreaterThan(0)
 })
+
+it('keeps the eastbound I-90 rim grounded without painting the recessed approach over the surface', async () => {
+  const [corridor, district] = await Promise.all([roadScene('corridor'), roadScene('district')])
+  const roads: T.Mesh[] = []
+  district.traverse(o => { if (o instanceof T.Mesh && o.name.includes('_roads')) roads.push(o) })
+  const edge = corridor.getObjectByName('Frontage_Road')!
+  const ray = new T.Raycaster()
+  const down = new T.Vector3(0, -1, 0)
+  const at = (s: number, t: number) =>
+    new T.Vector3(146.04861 + .97041582 * s + .24143971 * t, 4, -536.038 - .24143971 * s + .97041582 * t)
+  for (let t = -9.4; t < 6.85; t += .25) {
+    const p = at(-1.4 + .029 * t, t)
+    ray.set(p, down)
+    const crest = ray.intersectObject(edge)[0].point.y
+    expect(crest).toBeGreaterThan(2.43)
+    expect(crest).toBeLessThan(2.53)
+    ray.set(p.setY(-1), new T.Vector3(0, 1, 0))
+    expect(ray.intersectObject(edge)[0].point.y).toBeLessThan(-.30)
+    // Ramp ends about 0.16 m behind the rim. The strip between the two
+    // may have plain ground but must have no road-level asphalt or paint.
+    ray.set(at(-3.32 + .029 * t, t), down)
+    expect(ray.intersectObjects(roads, false)[0].point.y).toBeCloseTo(-.077, 2)
+    ray.set(at(-3.16 + .029 * t, t), down)
+    const gap = ray.intersectObjects(roads, false)[0]
+    if (gap) expect(gap.point.y).toBeLessThan(-.18)
+  }
+  for (const s of [0, 2, 4]) {
+    ray.set(at(s, 0), down)
+    expect(ray.intersectObjects([...roads, edge])).toHaveLength(0)
+  }
+  // Preserve the adjacent ramp, the trackside ground and the other arm's
+  // crossing setback at the split. Dropping the whole row shifts it 2.5 m.
+  for (const [p, height] of [
+    [at(-7, 0), -.077], [new T.Vector3(149.27, 4, -557.4), -.115],
+    [new T.Vector3(310, 4, -557.6), -.077], [new T.Vector3(346, 4, -564), -.069],
+  ] as const) {
+    ray.set(p, down)
+    expect(ray.intersectObjects(roads, false)[0].point.y).toBeCloseTo(height, 3)
+  }
+})

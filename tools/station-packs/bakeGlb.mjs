@@ -248,6 +248,7 @@ function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, centerY, non
  */
 export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false, heroBounds = null, roadGraph = undefined, footway, mods }) {
   let roadKit = kit
+  let belowGradeRoads
   const bostonDeparture = id === 'boston-south'
   if (bostonDeparture) {
     // Preserve the previous Frontage Road exclusions and the source kit.
@@ -264,6 +265,12 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     const owned = new Set(roads.filter(row => spans.delete([row[3], row[4], ...row.slice(-2)].join(','))))
     const approach = roads.find(row => row[3] === -17436 && row.at(-2) === -13198 && row.at(-1) === 1767)
     const fork = roads.find(row => row[3] === -8163 && row[4] === 1528 && row.at(-2) === -7283 && row.at(-1) === 1293)
+    // Eastbound I-90 descends well below the flat kit surface. Omit only
+    // its spurious asphalt strip, keeping the ramp at the shared fork and
+    // the ground beside the tracks. Never punch a hole through that ground.
+    const recessed = roads.filter(row => row.join(',') === '0,0,55,-5642,3384,-5535,2247,-5361,1461')
+    if (recessed.length !== 1) throw new Error('Review the I-90 eastbound approach after the district refresh')
+    belowGradeRoads = new Set(recessed)
     if (spans.size || !approach || !fork || roadGraph) throw new Error('Review South Bay joins after the district refresh')
     kit = { ...kit, roads: roads.map(row => owned.has(row) ? [row[0], row[1] | mods.geomMod.KIT_ROAD_FLAG_BRIDGE, ...row.slice(2)] : row) }
     roadKit = { ...kit, roads: roads.filter(row => !owned.has(row)).map(row => {
@@ -329,6 +336,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   drain(
     geomMod.buildRoads(approach?.remainder ?? roadKit, placer, ex, streets, reachM, {
       roadGraph: compiledRoadGraph,
+      belowGradeRoads,
       omitCorridorRoads: Boolean(roadSplat)
     })
   )
