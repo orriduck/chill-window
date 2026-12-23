@@ -32,7 +32,7 @@ import {
   terminusFoldNear,
   type TerminusFold
 } from './terminus'
-import { departureProfile, departureTunnelFactor, type DepartureProfile } from './railProfile'
+import { departureCover, departureProfile, departureTunnelFactor, type DepartureProfile } from './railProfile'
 import { realTrackCurvatureAt } from './realTrack'
 import { isThroughTrackside, surveyLift, surveyPast, surveyedElevation, surveyedLineAt } from './surveyedRail'
 
@@ -226,6 +226,12 @@ export function computeTunnelFactor(s: number): number {
 export function surveyedTunnelFactor(s: number): number {
   const at = surveyedLineAt(s)
   return at ? departureTunnelFactor(at.l.profile!, surveyPast(at.l, at.past)) : 0
+}
+
+/** Whether the ground closes over the line at `s`. */
+export function isSurveyedCover(s: number): boolean {
+  const at = surveyedLineAt(s)
+  return at !== null && departureCover(at.l.profile!, surveyPast(at.l, at.past)) > 0
 }
 
 /** Under the streets of a kit city the line runs in a concrete box, in the mountains in a rock bore. */

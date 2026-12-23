@@ -24,6 +24,7 @@ import { addDistrictDetails } from './districtDetails.mjs'
 import { packKitRows } from './kitRows.mjs'
 import { yardGrassCells } from './yardGrass.mjs'
 import { bakeRoadSplat } from './bakeRoadSplat.mjs'
+import { clearanceStretches, clearanceSweep, gameTracks, newClearanceHits } from './clearance.mjs'
 
 export const BAKE_GLB_SCHEMA_VERSION = 8
 /** Scale factor encoded into Int16 `_SPAN` (50 units/m = 0.02 m precision, range +-655 m). */
@@ -32,6 +33,8 @@ export const BAKED_SPAN_SCALE = 0.02
 const REPO_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const ROAD_MAX_DIST_M = 2_000
 const NEAR_STREET_RADIUS_M = 600
+/** The rows of the measured ground beside a surveyed line end at 14 km. */
+const CLEARANCE_REACH_M = 14_500
 
 /**
  * Compiles the offline Road Stage B1 graph in memory from committed `docs/landscape/stations/streets/<id>.json`
@@ -251,7 +254,7 @@ function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, centerY, non
  * - `trimmedKit`: compact kit JSON keeping only the data still built in the live spline frame (Ring B/Bfar,
  *   3D rails/turnouts, street trees, built-up/land-cover tiles, and panorama inputs).
  */
-export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false, heroBounds = null, roadGraph = undefined, footway, mods }) {
+export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false, heroBounds = null, roadGraph = undefined, footway, checkClearance = true, mods }) {
   let roadKit = kit
   let belowGradeRoads
   const bostonDeparture = id === 'boston-south'
@@ -311,6 +314,12 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   const below = beside ? viaductMod.openUnderViaduct(ex, beside) : ex
 
   const placements = []
+  const ledger = [], drawn = new Map()
+  const record = (name, acc) => {
+    const from = drawn.get(acc) ?? 0
+    if (acc.idx.length > from) ledger.push({ name, acc, from, to: acc.idx.length })
+    drawn.set(acc, acc.idx.length)
+  }
   const ringA = geomMod.newAcc()
   drain(
     geomMod.buildRingA(kit, placer, ex, ringA, placements, {
@@ -320,6 +329,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   )
 
   addDistrictDetails(kit, placements, placer, geomMod, ringA)
+  record('ring A', ringA)
   const streets = geomMod.newAcc()
   const water = geomMod.kitWater(kit)
   const reachM = Math.max(ROAD_MAX_DIST_M, kit.rM ?? 0)
@@ -330,14 +340,17 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   )
   const tileM = kit.tileM
   drain(geomMod.buildWater(kit, placer, streets, reachM))
+  record('water', streets)
   const classOf = geomMod.groundClasses(kit)
   drain(geomMod.buildTrackside(placer, below, streets, ROAD_MAX_DIST_M, water, classOf, geomMod.railYardAt(kit)))
+  record('trackside ground', streets)
   drain(
     geomMod.buildGround(placer, below, streets, ROAD_MAX_DIST_M, water, classOf, {
       radiusM: reachM,
       keep: (al, lf) => cityTiles.has(kitsMod.builtUpTileKey(Math.floor(al / tileM), Math.floor(lf / tileM)))
     }, geomMod.railYardAt(kit))
   )
+  record('city ground', streets)
   const compiledRoadGraph = roadGraph === undefined ? loadStationRoadGraph(id) : roadGraph
   const rampSides = []
   const farCrossings = geomMod.newAcc()
@@ -357,18 +370,22 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       omitCorridorRoads: Boolean(roadSplat)
     })
   )
+  record('roads', streets)
+  record('far crossings', farCrossings)
   const edges = new Map(farCrossings.idx.length ? [['far', farCrossings]] : [])
   if (beside) {
     const fold = placer.foldS
     const chunkOf = k => { if (!edges.has(k)) edges.set(k, geomMod.newAcc()); return edges.get(k) }
-    const rimTrees = edgeMod.buildRailEdges(kit, placer, beside, past => splineMod.computeTunnelFactor(fold + past) > 0.05, chunkOf, edgeMod.edgeStyleOf(net.GLOBAL_STATIONS[stationIdx - 1].country), past => profileMod.openSideAt(id, past))
+    const rimTrees = edgeMod.buildRailEdges(kit, placer, beside, past => splineMod.isSurveyedCover(fold + past), chunkOf, edgeMod.edgeStyleOf(net.GLOBAL_STATIONS[stationIdx - 1].country), past => profileMod.openSideAt(id, past))
     for (const opening of beside.openings ?? []) geomMod.buildLineBridges(placer, chunkOf(Math.floor((opening[0] - beside.startM) / edgeMod.EDGE_CHUNK_M)), [opening])
     viaductMod.buildViaduct(placer, beside, (along) => chunkOf(Math.floor((along - beside.startM) / edgeMod.EDGE_CHUNK_M)), edgeMod.EDGE_CHUNK_M)
     for (const { a, b, y } of rampSides) edgeMod.railing(chunkOf(-1), a, b, y, 0x565c60)
     kit = { ...kit, rimTrees }
   }
   if (!compiledRoadGraph) addShenlanApproach(kit, placer, ex, geomMod, streets)
+  for (const acc of edges.values()) record('rail edges', acc)
   drain(geomMod.buildTram(kit, placer, below, streets, ROAD_MAX_DIST_M))
+  record('tram', streets)
 
   if (footway) {
     const reserve = { ...ex, boxes: [...ex.boxes, ...ex.ballast, ...(Array.isArray(heroBounds) ? heroBounds : heroBounds ? [heroBounds] : [])] }
@@ -386,6 +403,13 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   drain(geomMod.buildRingC(kit, placer, ex, ringC, placements))
   const ringD = geomMod.newAcc()
   drain(geomMod.buildRingD(kit, placer, ex, ringD, placements))
+  record('footway', streets)
+  record('ring C', ringC)
+  record('ring D', ringD)
+  const sweep = clearanceSweep(gameTracks(spline, splineMod.evaluateTrack2LateralOffset, stopS, anchor, CLEARANCE_REACH_M))
+  const clearance = bostonDeparture ? [] : ledger.flatMap(({ name, acc, from, to }) => clearanceStretches(sweep(acc, from, to)).map((hit) => ({ name, ...hit })))
+  const fouled = checkClearance ? newClearanceHits(id, clearance) : []
+  if (fouled.length) throw new Error(`${id}: baked objects inside the clearance of the train:\n${fouled.join('\n')}`)
 
   kitsMod.setStationKitTerrain(id, null)
   kitsMod.setBakePreviewKitId?.(null)
@@ -550,6 +574,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     trimmedKit: Buffer.from(JSON.stringify(packKitRows(trimmed))),
     roadSplat: roadSplat ? { png: roadSplat.png, meta: roadSplat.meta } : null,
     stats: {
+      clearance,
       bakedBuildings,
       propCounts,
       roadSplat: roadSplat?.stats ?? null,

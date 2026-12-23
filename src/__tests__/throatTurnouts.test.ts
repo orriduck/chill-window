@@ -202,7 +202,7 @@ describe('procedural throat turnout hardware', () => {
         ways: 3,
         runs: 3,
         snapped: 0,
-        droppedSlivers: 0,
+        droppedSlivers: 0, blockedBuffers: 0,
         ends: { junction: 3, turnout: 0, crossing: 0, 'kit-edge': 0, 'dead-end': 3, cut: 0 },
         maxTurnoutErrM: 0,
         ballastOverlaps: 0

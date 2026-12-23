@@ -67,6 +67,24 @@ export function departureTunnelFactor(p: DepartureProfile, pastFoldM: number): n
   return out
 }
 
+/**
+ * The headwall of a cover stands within 5 m before the surveyed end. The ground closes over the bore one terrain row
+ * (6 m) behind it, so its step stays out of sight.
+ */
+const COVER_STEP_M = 4.5
+
+/** Metres from the nearer end of the closed ground over a surveyed cover, or 0 outside one. */
+export function departureCover(p: DepartureProfile, pastFoldM: number): number {
+  const d = pastFoldM - p.leadM
+  if (p.releaseM && pastFoldM > p.releaseM[0]) return 0
+  for (const [a, b] of p.tunnels) {
+    if (b - a < TUNNEL_MIN_M || a + p.leadM < p.sharedM + p.partM) continue
+    const depth = Math.min(d - a, b - d) - COVER_STEP_M
+    if (depth > 0) return depth
+  }
+  return 0
+}
+
 function ramp(e0: number, e1: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)))
   return t * t * t * (t * (t * 6 - 15) + 10)

@@ -1,6 +1,6 @@
 # Area card: Zürich HB, and the line to Sargans
 
-The filled example. State on 2026-12-23, v2.4.255. The method is in the [`area-design`](../../../.agents/skills/area-design/SKILL.md) skill.
+The filled example. State on 2026-12-23, after the ride of the owner to 190 km/h. The method is in the [`area-design`](../../../.agents/skills/area-design/SKILL.md) skill.
 
 ## 1. Place
 
@@ -39,7 +39,7 @@ Watch only. Copy nothing.
 
 ## 4. Views
 
-Seat: 0, 300, 850 m, 1.8, 2.6, 5.3, 7.6, 11, 20, 50 and 81 km. From above: 11, 11.6, 13, 17, 25, 88 and 89 km. Night: 2.25, 7 and 13 km.
+First the ride sweep: 0 to 10.7 km (190 km/h is at 9,643 m). Then the seat: 0, 300, 850 m, 1.8, 2.6, 5.3, 7.6, 11, 20, 50 and 81 km. From above: 11, 11.6, 13, 17, 25, 88 and 89 km. Night: 2.25, 7 and 13 km.
 
 ## 5. Strip list (short form)
 
@@ -59,6 +59,8 @@ Seat: 0, 300, 850 m, 1.8, 2.6, 5.3, 7.6, 11, 20, 50 and 81 km. From above: 11, 1
 
 - The front once faced the wrong street. Put the footprint and the aerial photo in the station frame first.
 - The arrival and departure lines run side by side for 1.4 km. Give both one height.
+- The line out bends round the station head at the fold. A builder that only knows the straight station axis puts streets on it: ask `onDeparture()`.
+- The covers are at 2,688 to 3,544 m and 3,841 to 4,753 m. The headwall stands up to 5 m before the surveyed end.
 - The general water plane lies at height 0. Hide it where the rail runs near that level.
 
 ## 7. Budget left
@@ -72,14 +74,14 @@ Seat: 0, 300, 850 m, 1.8, 2.6, 5.3, 7.6, 11, 20, 50 and 81 km. From above: 11, 1
 | Package | State | Next step |
 | --- | --- | --- |
 | A Data | done | |
-| B Ground and tracks | done | Viaduct at 1,363 m is missing |
-| C Roads and edges | done to 13.7 km | Footbridge Negrellisteg (OSM way 39429386); bridge drains and bearings |
+| B Ground and tracks | **not done** | Tunnel mouths are free. Open: the line runs in the middle of the real pair, up to 4.4 m off, so a second copy of the running track comes and goes beside the train; extra tracks rise and fall; tracks end in the open; the viaduct at 1,363 m is missing |
+| C Roads and edges | **not done** | Beyond 2 km roads are only paint, without edge or kerb. Bridge ends that miss the street. Footbridge Negrellisteg (OSM way 39429386); bridge drains and bearings |
 | D Station building | done | |
-| E Hand-over | done | Gardens and small roads stop at 10.5 km; bridges after 14 km have no model |
+| E Hand-over | **not done** | The ride sweep to 10.7 km must pass first ([`CHECKS.md`](CHECKS.md), check 0). Gardens and small roads stop at 10.5 km; bridges after 14 km have no model |
 
 ## 9. Record
 
 - PRs #493 to #499, 25 rounds. The station hall came before that, in #490.
 - **Measured:** line, rail height to Sargans, ground beside the line, lake levels, house positions and ground sizes.
 - **Estimated:** most house heights, wall heights, colours. The survey is stretched by 1,023 m between 76 and 80.6 km.
-- **Top gap left:** gardens, small roads and parked cars stop where the kit ends.
+- **Top gap left:** roads beyond 2 km are paint without an edge.

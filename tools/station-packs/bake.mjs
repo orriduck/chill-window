@@ -22,6 +22,8 @@ const BAKE_GLB_SOURCE_HASH = createHash('sha256')
   .update(readFileSync(join(__dirname, 'bakeGlb.mjs')))
   .update(readFileSync(join(__dirname, 'bakeRoadSplat.mjs')))
   .update(readFileSync(join(__dirname, 'kitRows.mjs')))
+  .update(readFileSync(join(__dirname, 'clearance.mjs')))
+  .update(readFileSync(join(__dirname, 'clearanceKnown.json')))
   .update(readFileSync(join(__dirname, 'yardGrass.mjs')))
   // Shared runtime road/ring builders are also used by bakeStationGlb via loadBakeModules.
   .update(readFileSync(join(__dirname, '../../src/world/stations/StationKitGeometry.ts')))
