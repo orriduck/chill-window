@@ -1,5 +1,8 @@
 import { readFileSync } from 'node:fs'
+import * as THREE from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
+import type { AssetRegistry } from '../core/Assets'
+import { buildSettlementApproachCluster, createStructureMaterials } from '../world/WorldStructures'
 import { GRASS, buildRingB, groundClasses, newAcc, type KitPlacer, type StationKitData } from '../world/stations/StationKitGeometry'
 import { applyLegScape, legLakeOverStop, legScapeCover, legScapeShare } from '../world/legScape'
 import { UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
@@ -88,5 +91,25 @@ describe('measured land beside the open line Zürich-Sargans', () => {
     expect(count(0.1, 0.36)).toBe(1)
     expect(count(0.7, 0.36)).toBe(0)
     expect(count(0.7)).toBe(1)
+  })
+
+  it('builds light plaster villages on this line and keeps the timber ones elsewhere', () => {
+    const mats = createStructureMaterials(null, new THREE.MeshStandardNodeMaterial(), new THREE.MeshStandardNodeMaterial())
+    const used = (at: number) => {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(8, 6, 8), new THREE.MeshStandardNodeMaterial({ name: 'wall_primary' }))
+      const bound = new Set<THREE.Material>()
+      const assets = {
+        hasModel: () => true,
+        cloneModel: () => {
+          const g = new THREE.Group(), m = wall.clone()
+          Object.defineProperty(m, 'material', { get: () => wall.material, set: (v: THREE.Material) => void bound.add(v) })
+          return g.add(m)
+        }
+      } as unknown as AssetRegistry
+      buildSettlementApproachCluster('town', 'swiss-gleishalle', new WorldSpline(at).sampleLocal(at), 40, mats, assets, 1, 'regional')
+      return bound
+    }
+    expect([...used(50_000)].every((m) => mats.plasterMats.includes(m as never))).toBe(true)
+    expect([...used(570_000)].some((m) => mats.chaletWallMats.includes(m as never))).toBe(true)
   })
 })
