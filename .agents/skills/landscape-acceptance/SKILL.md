@@ -81,8 +81,8 @@ Failure signs the roads causes name: patchy stitched road pieces, all roads the 
 The blind judges score `roads` on the window and air shots (`roads-air`). The scorecard shows
 `roads-topdown-*.webp`: render, OSM and an overlay (green both, red OSM only, blue scene only).
 
-**Material and light.** Judge it with the ground-scene-realism skill at
-`/Users/chen.liang/.orca/bots/fish/skills/ground-scene-realism/SKILL.md` (plastic look, glass vs wet, contact shadow,
+**Material and light.** Judge it with the [ground-scene-realism](https://github.com/MaxHan7/ground-scene-realism) skill
+(plastic look, glass vs wet, contact shadow,
 reflections, dark detail). Do not repeat its checks here.
 
 **Performance is frame-time stability, not render load.** `npm run verify:route-stability` (run by the scorer)

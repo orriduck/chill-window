@@ -56,8 +56,8 @@ both frames; exterior photos are judged by the judges, not by pixels.
 - **Detail:** share of cabin triangles that sample a texture or normal map (< 25 % → 1, < 60 % → 2); box proxies in view
   (→ 1); cabin edge density against the photos (< 0.5 × → 2, < 0.75 × → 3).
 - **Richness:** cabin palette against the photos; fewer than 8 distinct cabin materials in view (→ 2).
-- **Material and light:** judged with the ground-scene-realism skill at
-  `/Users/chen.liang/.orca/bots/fish/skills/ground-scene-realism/SKILL.md`. Measured: cabin triangles without
+- **Material and light:** judged with the [ground-scene-realism](https://github.com/MaxHan7/ground-scene-realism) skill.
+  Measured: cabin triangles without
   roughness or normal variation (plastic look), cabin triangles that neither receive shadows nor carry AO (no contact
   shadow), crushed and blown pixels at dusk and night (dark detail).
 - **Completeness (blocks merge):** the static interior gate (`check-interiors`: floating or buried props, sockets), the

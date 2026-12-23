@@ -6,7 +6,7 @@ import { withMutedQuery } from './lib/browser.mjs'
 
 const OUT_DIR =
   process.env.CHILL_STAGE2_OUT_DIR ||
-  '/Users/ruyyi/Library/Application Support/orca/chat-scratch/9b705c0e99f48b64cb72c10775e0b590/overnight-stage2'
+  resolve('.verify/stage2-perf')
 
 const args = new Set(process.argv.slice(2))
 const MODE = args.has('--profile') ? 'profile' : 'soak'
@@ -23,8 +23,7 @@ mkdirSync(OUT_DIR, { recursive: true })
 function findChromeExecutable() {
   const candidates = [
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/Users/ruyyi/Library/Caches/ms-playwright/chromium-1255/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
-    '/Users/ruyyi/Library/Caches/ms-playwright/chromium-1255/chrome-mac/Chromium.app/Contents/MacOS/Chromium'
+    chromium.executablePath()
   ]
   for (const p of candidates) {
     if (existsSync(p)) return p
