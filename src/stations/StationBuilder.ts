@@ -888,13 +888,22 @@ function createZurichSignAtlas(desc: StationDescriptor): THREE.CanvasTexture | n
   ctx.fillStyle = '#f5f7fa'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  const cells = ['9', '8', '10', '11', '12', '13', '14', '15', 'A', 'B', 'C', 'D', 'i', '']
+  const cells = ['9', '8', '10', '11', '12', '13', '14', '15', 'A', 'B', 'C', 'D']
   cells.forEach((label, i) => {
     ctx.font = `700 ${i < 8 ? 84 : 72}px "Helvetica Neue", Helvetica, Arial, sans-serif`
     ctx.fillText(label, (i % 8) * 128 + 64, 256 + Math.floor(i / 8) * 128 + 68)
   })
   ctx.font = '700 40px "Helvetica Neue", Helvetica, Arial, sans-serif'
   ctx.fillText('↓ ShopVille', 896, 450)
+  ctx.fillStyle = '#6f675b'
+  ctx.fillRect(512, 384, 256, 128)
+  ctx.fillStyle = '#d8232a'
+  ctx.fillRect(520, 420, 70, 56)
+  ctx.fillStyle = '#ffffff'
+  ctx.font = '700 34px "Helvetica Neue", Helvetica, Arial, sans-serif'
+  ctx.fillText('⇄', 555, 449)
+  ctx.font = '700 25px "Helvetica Neue", Helvetica, Arial, sans-serif'
+  ctx.fillText('SBB CFF FFS', 681, 450)
   board.image = canvas
   board.needsUpdate = true
   return board

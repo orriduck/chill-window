@@ -20,10 +20,11 @@ if _BLENDER_DIR not in sys.path:
 
 from station_common import (  # noqa: E402
     PLATFORM_TOP_Y,
-    add_arch_opening_strip,
+    add_beam_between,
     add_buffer_stop,
     add_mansard_roof,
     add_mondaine_clock,
+    add_prism_xz,
     add_quad_box,
     export_glb,
     finish_bm_mesh,
@@ -42,143 +43,312 @@ COLUMN_XS = (-50.4, -34.7, -21.44, -8.58, 5.0, 18.5, 35.6, 52.5)
 ACTIVE_TRACK_XS = (0.0, -4.20, -12.96, -17.16, -25.72, -29.92)
 
 
-def build_headhouse(bm_sand, bm_stone, bm_slate, bm_glass, bm_glow, bm_iron):
-    """
-    1871 Jakob Friedrich Wanner Neo-Renaissance Hauptbau:
-      - Central Wannerhalle (z in [34.5, 148.0], x in [-20.0, 24.0], eave 20 m, mansard 24.8 m)
-      - North Wing / Nordtrakt (z in [34.5, 148.0], x in [24.0, 63.0], eave 16.5 m, mansard 19.6 m)
-      - South Wing / Südtrakt (z in [34.5, 148.0] x [-62,-20] + west return z in [16.0, 34.5] x [-62,-34.2])
-      - 4 Corner Pavilions rising to 22.8 m with steep pyramidal slate caps
-      - Iconic Bahnhofplatz Triumphal Arch Portal (east facade at z = 148..155.2 m, x = +2 m)
-      - West Querbahnsteig Concourse Arcade Wall (z = 34.5 m) facing the train platforms
-      - Bahnhofplatz Granite Forecourt Apron (z in [154.0, 166.5])
-    """
-    plinth_y0 = -1.80
-    plinth_y1 = 5.40
+def wall_frame(axis, coord, sign):
+    """(point, outward) for a wall plane: u runs along the wall, y up, off outward."""
+    if axis == 'z':
+        return (lambda u, y, off=0.0: (u, y, coord + sign * off)), (0, 0, sign)
+    return (lambda u, y, off=0.0: (coord + sign * off, y, u)), (sign, 0, 0)
 
-    # --- 1. Central Wannerhalle Massing ---
-    cx0, cx1, cz0, cz1 = -20.0, 24.0, 34.5, 148.0
-    add_quad_box(bm_stone, cx0 - 0.35, cx1 + 0.35, plinth_y0, plinth_y1, cz0 - 0.35, cz1 + 0.35)
-    add_quad_box(bm_sand, cx0, cx1, plinth_y1, 20.0, cz0, cz1)
-    # Moulded horizontal sandstone belt courses & cornice parapet
-    for by, bh, bo in ((5.4, 0.55, 0.50), (12.6, 0.50, 0.45), (19.3, 0.85, 0.72)):
-        add_quad_box(bm_sand, cx0 - bo, cx1 + bo, by, by + bh, cz0 - bo, cz1 + bo)
-    add_quad_box(bm_sand, cx0 - 0.25, cx1 + 0.25, 20.0, 21.4, cz0 - 0.25, cz1 + 0.25)
-    add_mansard_roof(bm_slate, cx0 - 0.1, cx1 + 0.1, cz0 - 0.1, cz1 + 0.1, 20.0, 24.8, inset_x=4.5, inset_z=4.5)
-    # Central Wannerhalle roof clerestory skylight lantern
-    add_quad_box(bm_iron, -7.5, 11.5, 24.5, 25.1, 48.0, 134.0)
-    add_quad_box(bm_glass, -6.8, 10.8, 25.0, 26.2, 49.0, 133.0)
-    add_quad_box(bm_slate, -7.2, 11.2, 26.1, 26.6, 48.5, 133.5)
 
-    # --- 2. North Wing (Nordtrakt, facing Landesmuseum / Museumstrasse) ---
-    nx0, nx1, nz0, nz1 = 24.0, 63.0, 34.5, 148.0
-    add_quad_box(bm_stone, nx0, nx1 + 0.35, plinth_y0, plinth_y1, nz0 - 0.35, nz1 + 0.35)
-    add_quad_box(bm_sand, nx0, nx1, plinth_y1, 16.5, nz0, nz1)
-    for by, bh, bo in ((5.4, 0.48, 0.45), (11.2, 0.42, 0.40), (15.9, 0.72, 0.65)):
-        add_quad_box(bm_sand, nx0, nx1 + bo, by, by + bh, nz0 - bo, nz1 + bo)
-    add_mansard_roof(bm_slate, nx0, nx1 + 0.1, nz0 - 0.1, nz1 + 0.1, 16.5, 19.6, inset_x=3.2, inset_z=3.2)
+def add_opening(bm, axis, coord, sign, u, half, y0, y1, arched=True, segs=6, trim=0.26, proud=0.2, glass='glow', mullions=0):
+    """Window or doorway: a glass pane with a proud stone surround. `y1` is the spring line of an arch, else the head."""
+    P, out = wall_frame(axis, coord, sign)
+    inner = [(u - half, y0), (u - half, y1)]
+    outer = [(u - half - trim, y0), (u - half - trim, y1 if arched else y1 + trim)]
+    if arched:
+        for i in range(1, segs):
+            t = math.pi * i / segs
+            inner.append((u - half * math.cos(t), y1 + half * math.sin(t)))
+            outer.append((u - (half + trim) * math.cos(t), y1 + (half + trim) * math.sin(t)))
+    inner += [(u + half, y1), (u + half, y0)]
+    outer += [(u + half + trim, y1 if arched else y1 + trim), (u + half + trim, y0)]
+    pane = [bm[glass].verts.new(P(iu, iy, 0.05)) for iu, iy in inner]
+    face = bm[glass].faces.new(pane)
+    face.normal_update()
+    if sum(face.normal[i] * out[i] for i in range(3)) < 0:
+        face.normal_flip()
+    for (ia, oa), (ib, ob) in zip(zip(inner, outer), zip(inner[1:], outer[1:])):
+        quad_facing(bm['sand'], [P(*ia, proud), P(*ib, proud), P(*ob, proud), P(*oa, proud)], out)
+        mid = (0.5 * (ia[0] + ib[0]), 0.5 * (ia[1] + ib[1]))
+        c = P(u, y0 + 0.4 * (y1 - y0))
+        m = P(*mid)
+        quad_facing(bm['sand'], [P(*ia, 0.05), P(*ib, 0.05), P(*ib, proud), P(*ia, proud)], [c[i] - m[i] for i in range(3)])
+    sill = [P(u - half - trim, y0 - 0.18, 0), P(u + half + trim, y0, proud + 0.08)]
+    add_quad_box(bm['sand'], *[v for i in range(3) for v in sorted((sill[0][i], sill[1][i]))])
+    for i in range(mullions):
+        mu = u - half + 2 * half * (i + 1) / (mullions + 1)
+        top = y1 + (math.sqrt(max(0.0, half * half - (mu - u) ** 2)) if arched else 0.0)
+        quad_facing(bm['iron'], [P(mu - 0.07, y0, 0.09), P(mu + 0.07, y0, 0.09), P(mu + 0.07, top, 0.09), P(mu - 0.07, top, 0.09)], out)
 
-    # --- 3. South Wing (Südtrakt, facing Bahnhofquai / Bahnhofstrasse) ---
-    # Main east block behind Querbahnsteig
-    sx0, sx1, sz0, sz1 = -62.0, -20.0, 34.5, 148.0
-    add_quad_box(bm_stone, sx0 - 0.35, sx1, plinth_y0, plinth_y1, sz0 - 0.35, sz1 + 0.35)
-    add_quad_box(bm_sand, sx0, sx1, plinth_y1, 16.5, sz0, sz1)
-    for by, bh, bo in ((5.4, 0.48, 0.45), (11.2, 0.42, 0.40), (15.9, 0.72, 0.65)):
-        add_quad_box(bm_sand, sx0 - bo, sx1, by, by + bh, sz0 - bo, sz1 + bo)
-    add_mansard_roof(bm_slate, sx0 - 0.1, sx1, sz0 - 0.1, sz1 + 0.1, 16.5, 19.6, inset_x=3.2, inset_z=3.2)
 
-    # West return of South Wing (strictly south of Track 6 clearance x <= -34.2!)
-    add_quad_box(bm_stone, -62.35, -34.2, plinth_y0, plinth_y1, 15.65, 34.6)
-    add_quad_box(bm_sand, -62.0, -34.2, plinth_y1, 16.5, 16.0, 34.6)
-    add_mansard_roof(bm_slate, -62.1, -34.2, 15.9, 34.6, 16.5, 19.6, inset_x=2.6, inset_z=2.6)
+def add_block(bm, x0, x1, z0, z1, top, cornices=(), parapet=0.0, pedestal=0.0):
+    """Stone block on a plunging plinth, with moulded courses and an optional parapet with pedestals."""
+    add_quad_box(bm['stone'], x0 - 0.15, x1 + 0.15, -1.8, 0.9, z0 - 0.15, z1 + 0.15)
+    add_quad_box(bm['sand'], x0, x1, 0.9, top, z0, z1)
+    for y, h, o in cornices:
+        add_quad_box(bm['sand'], x0 - o, x1 + o, y, y + h, z0 - o, z1 + o)
+    if parapet:
+        for xa, xb, za, zb in ((x0, x0 + 0.4, z0, z1), (x1 - 0.4, x1, z0, z1), (x0, x1, z0, z0 + 0.4), (x0, x1, z1 - 0.4, z1)):
+            add_quad_box(bm['sand'], xa, xb, top, top + parapet, za, zb)
+    if pedestal:
+        n = max(1, round((z1 - z0) / pedestal))
+        for i in range(n + 1):
+            z = z0 + (z1 - z0) * i / n
+            add_quad_box(bm['sand'], x0 - 0.15, x0 + 0.5, top, top + parapet + 0.45, z - 0.32, z + 0.32)
 
-    # --- 4. Four Corner Pavilions (signature Wanner skyline silhouette) ---
-    pavilions = [
-        (50.0, 64.2, 136.0, 149.2),   # NE (Bahnhofplatz / Landesmuseum)
-        (50.0, 64.2, 34.5, 47.7),     # NW (Landesmuseum / Sihlquai)
-        (-63.2, -49.0, 136.0, 149.2), # SE (Bahnhofplatz / Bahnhofstrasse)
-        (-63.2, -49.0, 15.2, 28.4),   # SW (Südtrakt / Sihlpost)
-    ]
-    for px0, px1, pz0, pz1 in pavilions:
-        add_quad_box(bm_stone, px0 - 0.25, px1 + 0.25, plinth_y0, plinth_y1, pz0 - 0.25, pz1 + 0.25)
-        add_quad_box(bm_sand, px0, px1, plinth_y1, 18.8, pz0, pz1)
-        add_quad_box(bm_sand, px0 - 0.55, px1 + 0.55, 18.2, 19.0, pz0 - 0.55, pz1 + 0.55)
-        add_mansard_roof(bm_slate, px0 - 0.15, px1 + 0.15, pz0 - 0.15, pz1 + 0.15, 18.8, 23.0, inset_x=3.8, inset_z=3.8)
-        # Crown finial ridge
-        add_quad_box(bm_iron, 0.5 * (px0 + px1) - 1.8, 0.5 * (px0 + px1) + 1.8, 22.9, 23.5, 0.5 * (pz0 + pz1) - 1.8, 0.5 * (pz0 + pz1) + 1.8)
 
-    # --- 5. Iconic Bahnhofplatz Triumphal Arch Portal (East Facade, +Z = 148..155.4 m) ---
-    axc = 2.0
-    az0, az1 = 147.8, 155.0
-    # Twin monumental rusticated piers
-    for sx0, sx1 in ((axc - 13.5, axc - 5.5), (axc + 5.5, axc + 13.5)):
-        add_quad_box(bm_stone, sx0 - 0.35, sx1 + 0.35, plinth_y0, 6.2, az0, az1 + 0.35)
-        add_quad_box(bm_sand, sx0, sx1, 6.2, 19.8, az0, az1)
-        # Paired classical pilasters on front (+Z) face
-        for pil_x in (sx0 + 1.1, sx1 - 1.1):
-            add_quad_box(bm_sand, pil_x - 0.75, pil_x + 0.75, 5.8, 19.4, az1 - 0.1, az1 + 0.85)
-            add_quad_box(bm_stone, pil_x - 0.95, pil_x + 0.95, 5.4, 6.2, az1 - 0.1, az1 + 1.05)
-            add_quad_box(bm_sand, pil_x - 0.95, pil_x + 0.95, 18.8, 19.6, az1 - 0.1, az1 + 1.05)
-    # Proud attic entablature & stepped pediment crowning the triumphal arch
-    add_quad_box(bm_sand, axc - 14.4, axc + 14.4, 19.4, 20.5, az0 - 0.2, az1 + 1.15)
-    add_quad_box(bm_sand, axc - 13.8, axc + 13.8, 20.5, 24.4, az0, az1 + 0.55)
-    add_quad_box(bm_sand, axc - 14.2, axc + 14.2, 24.2, 25.0, az0 - 0.1, az1 + 0.90)
-    add_quad_box(bm_sand, axc - 7.8, axc + 7.8, 25.0, 26.4, az0 + 0.6, az1 + 0.65)
-    # Semicircular stone spandrel arch spanning the 11 m opening (spring y = 11.5, crown y = 17.0)
-    o_half = 5.5
-    spring_y = 11.5
-    segs = 14
+def add_figure(bm_target, x, y, z, h):
+    """Seated or standing figure as a tapered body, shoulders and head."""
+    for r0, r1, ya, yb in ((0.30, 0.22, 0.0, 0.55), (0.24, 0.17, 0.55, 0.84), (0.09, 0.09, 0.84, 1.0)):
+        rings = [[bm_target.verts.new((x + r * h * math.cos(t), y + yy * h, z + r * h * math.sin(t))) for t in [math.tau * i / 6 for i in range(6)]] for r, yy in ((r0, ya), (r1, yb))]
+        for i in range(6):
+            j = (i + 1) % 6
+            bm_target.faces.new((rings[0][i], rings[1][i], rings[1][j], rings[0][j]))
+        bm_target.faces.new(list(reversed(rings[1])))
+
+
+def build_south_wing(bm):
+    """Bahnhofplatz front: triumphal arch at its surveyed place, arcaded wings and two end pavilions."""
+    front = -61.6
+    add_quad_box(bm['stone'], front + 14.0, -20.0, -1.8, 9.6, 57.0, 137.0)
+    add_quad_box(bm['tile'], front + 14.0, -20.0, 9.6, 10.0, 57.0, 137.0)
+
+    for z0, z1 in ((55.5, 74.7), (93.7, 124.3)):
+        add_block(bm, front, front + 14.0, z0, z1, 11.6, ((6.3, 0.35, 0.22), (11.0, 0.6, 0.45)), 0.75, 3.75)
+        n = round((z1 - z0) / 3.75)
+        for i in range(n):
+            u = z0 + (z1 - z0) * (i + 0.5) / n
+            add_opening(bm, 'x', front, -1, u, 1.12, 0.35, 3.75, segs=6, trim=0.34, mullions=1)
+            add_opening(bm, 'x', front, -1, u, 0.62, 7.5, 9.8, arched=False, trim=0.2)
+    for z0, z1 in ((48.4, 55.5), (124.3, 138.0)):
+        add_block(bm, front - 0.9, front + 16.0, z0, z1, 12.6, ((6.3, 0.35, 0.22), (12.0, 0.65, 0.5)))
+        add_mansard_roof(bm['zinc'], front - 1.3, front + 16.4, z0 - 0.4, z1 + 0.4, 12.65, 15.6, inset_x=5.6, inset_z=5.0)
+        n = 2 if z1 < 60 else 3
+        for i in range(n):
+            u = z0 + (z1 - z0) * (i + 0.5) / n
+            add_opening(bm, 'x', front - 0.9, -1, u, 1.12, 0.35, 3.75, trim=0.34, mullions=1)
+            add_opening(bm, 'x', front - 0.9, -1, u, 0.66, 7.7, 10.2, arched=False, trim=0.2)
+    for x in (-58.0, -53.5, -49.0):
+        add_opening(bm, 'z', 138.0, 1, x, 1.12, 0.35, 3.75, trim=0.34, mullions=1)
+        add_opening(bm, 'z', 138.0, 1, x, 0.66, 7.7, 10.2, arched=False, trim=0.2)
+
+    # Triumphal arch
+    f, zc = front - 1.8, 84.2
+    back = f + 16.0
+    for z0, z1 in ((74.7, 80.2), (88.2, 93.7)):
+        add_block(bm, f, back, z0, z1, 15.4, ((6.3, 0.35, 0.22),))
+        u = 0.5 * (z0 + z1) + (-0.6 if z0 < zc else 0.6)
+        add_opening(bm, 'x', f, -1, u, 1.45, 0.2, 4.0, segs=8, trim=0.4)
+        add_opening(bm, 'x', f, -1, u, 0.72, 8.3, 11.1, arched=False, trim=0.24)
+        add_opening(bm, 'x', f, -1, u, 0.62, 13.0, 13.9, arched=False, trim=0.18)
+        for dz in (0.35, 1.45):
+            z = z1 - dz if z0 < zc else z0 + dz
+            add_quad_box(bm['stone'], f - 1.15, f, -1.8, 3.4, z - 0.42, z + 0.42)
+            add_quad_box(bm['sand'], f - 0.95, f, 3.4, 12.6, z - 0.32, z + 0.32)
+            add_quad_box(bm['sand'], f - 1.15, f, 12.6, 13.5, z - 0.46, z + 0.46)
+    segs, r, spring = 16, 4.0, 8.4
+    P, out = wall_frame('x', f, -1)
     for i in range(segs):
-        t0 = -1.0 + 2.0 * (i / segs)
-        t1 = -1.0 + 2.0 * ((i + 1) / segs)
-        x_a, x_b = axc + o_half * t0, axc + o_half * t1
-        tm = max(abs(t0), abs(t1))
-        y_arch = spring_y + o_half * math.sqrt(max(0.0, 1.0 - tm * tm))
-        if y_arch < 19.4:
-            add_quad_box(bm_sand, x_a, x_b, y_arch, 19.5, az0, az1 + 0.25)
-    # Recessed warm-illuminated arch glazing mounted strictly IN FRONT of backing wall (+0.4 m ahead of az0!)
-    add_quad_box(bm_glow, axc - 5.35, axc + 5.35, 0.2, 16.8, az1 - 2.6, az1 - 2.2)
-    # Iron mullions across triumphal arch glazing
-    for mx in (axc - 3.6, axc - 1.8, axc, axc + 1.8, axc + 3.6):
-        add_quad_box(bm_iron, mx - 0.12, mx + 0.12, 0.2, 16.6, az1 - 2.22, az1 - 1.98)
-    for my in (4.8, 9.2, 11.5, 14.2):
-        add_quad_box(bm_iron, axc - 5.4, axc + 5.4, my - 0.14, my + 0.14, az1 - 2.22, az1 - 1.98)
+        ta, tb = math.pi * i / segs, math.pi * (i + 1) / segs
+        a, b = (zc - r * math.cos(ta), spring + r * math.sin(ta)), (zc - r * math.cos(tb), spring + r * math.sin(tb))
+        quad_facing(bm['sand'], [P(*a), P(*b), P(b[0], 15.4), P(a[0], 15.4)], out)
+        A, B = [(zc - (r + 0.75) * math.cos(t), spring + (r + 0.75) * math.sin(t)) for t in (ta, tb)]
+        quad_facing(bm['sand'], [P(*a, 0.3), P(*b, 0.3), P(*B, 0.3), P(*A, 0.3)], out)
+        m = (0.5 * (a[0] + b[0]) - zc, 0.5 * (a[1] + b[1]) - spring)
+        quad_facing(bm['sand'], [P(*a, 0.3), P(*b, 0.3), P(*b, -9.0), P(*a, -9.0)], (0, -m[1], -m[0]))
+    add_quad_box(bm['sand'], f, back, 13.6, 15.4, 80.2, 88.2)
+    quad_facing(bm['glow'], [(f + 8.9, 0.2, zc - 4.1), (f + 8.9, 0.2, zc + 4.1), (f + 8.9, 13.5, zc + 4.1), (f + 8.9, 13.5, zc - 4.1)], (-1, 0, 0))
+    for dz in (-2.4, -0.8, 0.8, 2.4):
+        add_quad_box(bm['iron'], f + 8.7, f + 8.85, 0.2, 13.0, zc + dz - 0.08, zc + dz + 0.08)
+    for y in (4.2, 8.4):
+        add_quad_box(bm['iron'], f + 8.7, f + 8.85, y - 0.12, y + 0.12, zc - 4, zc + 4)
+    add_quad_box(bm['sand'], f - 1.35, back + 0.4, 13.5, 14.3, 80.0 - 1.9, 88.4 + 1.9)
+    add_quad_box(bm['sand'], f - 0.65, back + 0.5, 15.2, 16.1, 74.2, 94.2)
+    # Attic with clock, sign, figures and flags
+    add_quad_box(bm['sand'], f - 0.2, f + 7.5, 16.1, 21.4, 78.6, 89.8)
+    add_quad_box(bm['stone'], f - 0.32, f, 16.9, 20.7, 81.0, 87.4)
+    add_quad_box(bm['sand'], f - 0.75, f + 8.0, 21.2, 22.0, 78.1, 90.3)
+    for z in (78.6, 80.8, 87.6, 89.8):
+        add_quad_box(bm['sand'], f - 0.4, f + 0.4, 22.0, 23.3, z - 0.35, z + 0.35)
+    for z0, z1 in ((78.6, 80.8), (87.6, 89.8)):
+        add_quad_box(bm['sand'], f - 0.15, f + 0.15, 22.75, 23.05, z0, z1)
+    for z, h in ((zc, 3.4), (zc - 1.9, 2.3), (zc + 1.9, 2.3), (zc - 3.0, 1.6), (zc + 3.0, 1.6)):
+        add_figure(bm['stone'], f + 0.4, 22.0, z, h)
+    for z in (79.4, 80.4, 88.0, 89.0):
+        add_figure(bm['stone'], f - 0.55, 16.1, z, 2.9)
+    for z, tint in ((78.4, 'flag_blue'), (zc, 'flag_red'), (90.0, 'flag_blue')):
+        top = 30.5 if tint == 'flag_red' else 28.0
+        add_quad_box(bm['zinc'], f + 1.6, f + 1.7, 22.0, top, z - 0.05, z + 0.05)
+        two_sided(bm[tint], (f + 1.65, top - 1.9, z), (f + 1.45, top - 2.1, z + 2.0), (f + 1.45, top - 0.3, z + 2.0), (f + 1.65, top - 0.1, z))
 
-    # --- 6. Neo-Renaissance Arched Fenestration & Arcades on ALL 4 Elevations ---
-    # East Bahnhofplatz facade (+Z = 148.0, flanking Triumphal Arch)
-    east_xs = [-54, -46, -38, -30, -22, 22, 30, 38, 46, 54]
-    for wx in east_xs:
-        add_arch_opening_strip(bm_sand, bm_glow, 'z', 148.0, wx - 1.8, wx + 1.8, 0.4, 3.6, 1.7, 0.3, +1, segs=4)
-        add_arch_opening_strip(bm_sand, bm_glow, 'z', 148.0, wx - 1.5, wx + 1.5, 6.8, 9.4, 1.4, 0.3, +1, segs=4)
-        add_arch_opening_strip(bm_sand, bm_glow, 'z', 148.0, wx - 1.3, wx + 1.3, 12.2, 14.0, 1.2, 0.25, +1, segs=4)
 
-    # North (Museumstrasse, +X = 63.0) & South (Bahnhofquai, -X = -62.0) long elevations
-    for side_x, out_sign in ((63.0, +1), (-62.0, -1)):
-        z_cur = 34.0
-        while z_cur <= 130.0:
-            add_arch_opening_strip(bm_sand, bm_glow, 'x', side_x, z_cur - 1.8, z_cur + 1.8, 0.4, 3.6, 1.7, 0.3, out_sign, segs=4)
-            add_arch_opening_strip(bm_sand, bm_glow, 'x', side_x, z_cur - 1.45, z_cur + 1.45, 6.8, 9.4, 1.35, 0.3, out_sign, segs=4)
-            add_arch_opening_strip(bm_sand, bm_glow, 'x', side_x, z_cur - 1.25, z_cur + 1.25, 12.2, 14.0, 1.15, 0.25, out_sign, segs=4)
-            # Projecting pier between bays
-            p_xa, p_xb = sorted((side_x, side_x + out_sign * 0.42))
-            add_quad_box(bm_sand, p_xa, p_xb, 5.4, 16.0, z_cur + 5.2, z_cur + 6.2)
-            z_cur += 12.0
+def build_main_hall(bm):
+    """Wanner hall of 1871: seven cross vaults, each with a lunette on both long sides."""
+    x0, x1, z0, z1 = -20.0, 25.0, 48.0, 142.0
+    bays = 7
+    pitch = (z1 - z0) / bays
+    eave, rise = 16.6, 3.4
+    add_quad_box(bm['stone'], x0 - 0.2, x1 + 0.2, -1.8, 2.0, z0 - 0.1, z1 + 0.2)
+    add_quad_box(bm['sand'], x0, x1, 2.0, eave, z0, z1)
+    arc = [(-1.0, 0.0), (-0.66, 0.50), (-0.33, 0.86), (0.0, 1.0), (0.33, 0.86), (0.66, 0.50), (1.0, 0.0)]
+    for b in range(bays):
+        zc = z0 + pitch * (b + 0.5)
+        half = 0.5 * pitch
+        for (ua, ya), (ub, yb) in zip(arc, arc[1:]):
+            za, zb = zc + ua * half, zc + ub * half
+            ha, hb = eave + 0.35 + rise * ya, eave + 0.35 + rise * yb
+            quad_facing(bm['vault'], [(x0 - 1.0, ha, za), (x0 - 1.0, hb, zb), (x1 + 1.0, hb, zb), (x1 + 1.0, ha, za)], (0, 1, 0))
+            for x, sg in ((x0, -1), (x1, 1)):
+                P, out = wall_frame('x', x, sg)
+                quad_facing(bm['sand'], [P(za, eave), P(zb, eave), P(zb, hb), P(za, ha)], out)
+                quad_facing(bm['sand'], [P(za, ha - 0.55, 1.0), P(zb, hb - 0.55, 1.0), P(zb, hb + 0.02, 1.0), P(za, ha + 0.02, 1.0)], out)
+                quad_facing(bm['sand'], [P(za, ha - 0.55, 0.0), P(zb, hb - 0.55, 0.0), P(zb, hb - 0.55, 1.0), P(za, ha - 0.55, 1.0)], (0, -1, 0))
+        add_quad_box(bm['vault'], x0 + 4.0, x1 - 4.0, eave + rise - 0.1, eave + rise + 1.3, zc - 1.5, zc + 1.5)
+        for x, sg in ((x0, -1), (x1, 1)):
+            add_opening(bm, 'x', x, sg, zc, 4.4, 10.3, 11.6, segs=10, trim=0.7, proud=0.35, mullions=5)
+    for b in range(bays + 1):
+        z = min(max(z0 + pitch * b, z0 + 0.8), z1 - 0.8)
+        for xa, xb in ((x0 - 0.7, x0), (x1, x1 + 0.7)):
+            add_quad_box(bm['sand'], xa, xb, 0.0, eave - 0.2, z - 0.8, z + 0.8)
+    # East front over the low block
+    add_quad_box(bm['sand'], x0, x1, eave, 19.6, z1 - 0.8, z1)
+    add_quad_box(bm['sand'], x0 - 0.6, x1 + 0.6, 18.9, 19.7, z1 - 1.0, z1 + 0.7)
+    for u in (-7.6, 12.6):
+        add_opening(bm, 'z', z1, 1, u, 6.0, 10.6, 11.2, segs=12, trim=0.9, proud=0.4, mullions=5)
+    for x in (x0, 2.5, x1):
+        add_quad_box(bm['sand'], x - 1.3, x + 1.3, 0.0, 19.0, z1, z1 + 0.6)
+    # West front over the concourse
+    add_quad_box(bm['sand'], x0, x1, eave, 19.6, z0, z0 + 0.8)
+    for u in (-15.5, -6.5, 2.5, 11.5, 20.5):
+        add_opening(bm, 'z', z0, -1, u, 3.1, PLATFORM_TOP_Y, 5.6, segs=10, trim=0.6, proud=0.35, mullions=3)
+    # Corner turrets with copper caps
+    for x in (x0 + 0.6, x1 - 0.6):
+        for z in (z0 + 1.8, z1 - 1.6):
+            add_quad_box(bm['sand'], x - 1.9, x + 1.9, eave, 22.0, z - 1.6, z + 1.9)
+            add_quad_box(bm['sand'], x - 2.3, x + 2.3, 21.6, 22.3, z - 2.0, z + 2.3)
+            add_mansard_roof(bm['copper'], x - 2.1, x + 2.1, z - 1.8, z + 2.1, 22.3, 23.7, inset_x=1.3, inset_z=1.3)
 
-    # West Querbahnsteig Concourse Arcade Wall (-Z = 34.5, facing the platforms & parked train!)
-    west_xs = [-28, -18, -10, -2, 6, 14, 22]
-    for wx in west_xs:
-        add_arch_opening_strip(bm_sand, bm_glow, 'z', 34.5, wx - 2.6, wx + 2.6, PLATFORM_TOP_Y + 0.1, 6.2, 2.4, 0.35, -1, segs=6)
-        if -18 <= wx <= 22:
-            add_arch_opening_strip(bm_sand, bm_glow, 'z', 34.5, wx - 2.0, wx + 2.0, 12.2, 15.8, 1.9, 0.35, -1, segs=6)
 
-    # --- 7. Bahnhofplatz Granite Forecourt Apron (+Z = 154..166.5 m) ---
-    add_quad_box(bm_stone, -64.0, 65.0, -1.20, -0.28, 154.0, 166.5)
-    add_quad_box(bm_stone, -16.0, 20.0, -0.28, 0.12, 154.0, 158.2)
+def build_cross_hall(bm):
+    """Glazed gable roof of the Querhalle between the platform hall and the main hall."""
+    xa, xb, z0, z1, zc = -61.0, 66.0, 34.5, 48.0, 41.2
+    eave, ridge = 10.4, 14.8
+    for z, sg in ((z0 + 0.1, -1), (z1 - 0.1, 1)):
+        two_sided(bm['glazing'], (xa, eave, z), (xb, eave, z), (xb, ridge, zc), (xa, ridge, zc))
+        quad_facing(bm['slate'], [(xa, eave + 0.14, z), (xb, eave + 0.14, z), (xb, ridge + 0.14, zc), (xa, ridge + 0.14, zc)], (0, 1, 0))
+        add_quad_box(bm['steel'], xa, xb, eave - 0.5, eave, z - 0.2, z + 0.2)
+    x = xa
+    while x <= xb + 0.1:
+        for z in (z0, z1):
+            add_beam_between(bm['steel'], (x, eave - 0.1, z), (x, ridge - 0.2, zc), 0.22, 0.35)
+        add_quad_box(bm['steel'], x - 0.12, x + 0.12, eave - 0.1, eave + 0.1, z0, z1)
+        x += (xb - xa) / 12
+    for x in (-60.6, -43.0, 44.0, 65.6):
+        add_quad_box(bm['steel'], x - 0.25, x + 0.25, 0.9, eave, z0 - 0.1, z0 + 0.4)
+    for x, sg in ((xa, -1), (xb, 1)):
+        P, out = wall_frame('x', x, sg)
+        for za, zb in ((z0, z0 + 2.2), (z1 - 2.2, z1)):
+            add_quad_box(bm['stone'], x - 0.5, x + 0.5, -1.8, eave, za, zb)
+        add_quad_box(bm['sand'], x - 0.5, x + 0.5, 6.6, eave, z0, z1)
+        for s in (z0, z1):
+            f = bm['glow'].faces.new([bm['glow'].verts.new(P(*q, 0.1)) for q in ((s, eave), (zc, eave), (zc, ridge))])
+            f.normal_update()
+            if f.normal[0] * sg < 0:
+                f.normal_flip()
+    add_quad_box(bm['wall'], xa, xb, -1.8, PLATFORM_TOP_Y - 0.06, 34.0, z1)
+    quad_facing(bm['asphalt'], [(xa, PLATFORM_TOP_Y, 34.0), (xb, PLATFORM_TOP_Y, 34.0), (xb, PLATFORM_TOP_Y, z1), (xa, PLATFORM_TOP_Y, z1)], (0, 1, 0))
+    # Departure board of the concourse
+    add_quad_box(bm['iron'], -3.2, 8.2, 6.9, 9.3, z1 - 1.3, z1 - 1.0)
+
+
+def build_north_wing(bm):
+    """North hall on Museumstrasse: one light metal roof on white piers with crossed bracing."""
+    x0, x1, z0, z1 = 25.8, 62.5, 48.4, 128.5
+    roof = ((x0, 11.4), (37.0, 14.0), (x1 + 1.6, 10.6))
+    for (xa, ya), (xb, yb) in zip(roof, roof[1:]):
+        quad_facing(bm['zinc'], [(xa, ya, z0 - 1), (xb, yb, z0 - 1), (xb, yb, z1 + 1), (xa, ya, z1 + 1)], (0, 1, 0))
+        quad_facing(bm['zinc'], [(xa, ya - 0.5, z0 - 1), (xb, yb - 0.5, z0 - 1), (xb, yb - 0.5, z1 + 1), (xa, ya - 0.5, z1 + 1)], (0, -1, 0))
+        for z, sg in ((z0 - 1, -1), (z1 + 1, 1)):
+            quad_facing(bm['zinc'], [(xa, ya - 0.5, z), (xb, yb - 0.5, z), (xb, yb, z), (xa, ya, z)], (0, 0, sg))
+        for z, sg, face in ((z0, -1, 'sand'), (z1, 1, 'pier')):
+            quad_facing(bm[face], [(xa, -1.8, z), (min(xb, x1), -1.8, z), (min(xb, x1), yb - 0.5, z), (xa, ya - 0.5, z)], (0, 0, sg))
+    quad_facing(bm['zinc'], [(x1 + 1.6, 10.1, z0 - 1), (x1 + 1.6, 10.1, z1 + 1), (x1 + 1.6, 10.6, z1 + 1), (x1 + 1.6, 10.6, z0 - 1)], (1, 0, 0))
+    for za, zb in ((68.0, 75.5), (92.0, 99.5)):
+        quad_facing(bm['glazing'], [(28.0, 12.05, za), (35.5, 13.80, za), (35.5, 13.80, zb), (28.0, 12.05, zb)], (0, 1, 0))
+    quad_facing(bm['glow'], [(x1 - 2.6, 1.2, z0), (x1 - 2.6, 1.2, z1), (x1 - 2.6, 10.3, z1), (x1 - 2.6, 10.3, z0)], (1, 0, 0))
+    add_quad_box(bm['stone'], x1 - 3.0, x1 - 2.4, -1.8, 1.2, z0, z1)
+    for x in (30.5, 37.2, 43.9, 50.6, 57.3):
+        add_opening(bm, 'z', z0, -1, x, 2.4, PLATFORM_TOP_Y, 4.6, segs=8, trim=0.5, proud=0.3, mullions=3)
+    n = 7
+    step = (z1 - z0 - 1.8) / n
+    for i in range(n + 1):
+        z = z0 + 0.9 + step * i
+        add_quad_box(bm['pier'], x1 - 2.6, x1 + 0.6, -1.8, 10.2, z - 0.9, z + 0.9)
+        if i == n:
+            break
+        za, zb = z + 0.9, z + step - 0.9
+        for y in (4.6, 7.0, 9.8):
+            add_quad_box(bm['pier'], x1 - 1.0, x1 - 0.8, y - 0.12, y + 0.12, za, zb)
+        cells = 4
+        for c in range(cells):
+            u, v = za + (zb - za) * c / cells, za + (zb - za) * (c + 1) / cells
+            for a, b in (((u, 7.0), (v, 9.8)), ((u, 9.8), (v, 7.0))):
+                add_beam_between(bm['pier'], (x1 - 0.9, a[1], a[0]), (x1 - 0.9, b[1], b[0]), 0.16, 0.16)
+    # Stone links from the wing to the east block
+    add_block(bm, 25.8, 44.0, 129.5, 141.5, 10.2, ((9.6, 0.6, 0.4),), 0.7)
+    for x in (30.0, 35.0, 40.0):
+        add_opening(bm, 'z', 141.5, 1, x, 1.2, 0.35, 3.9, trim=0.34, mullions=1)
+
+
+def build_east_block(bm):
+    """Low arcaded range on Bahnhofquai."""
+    x0, x1, z0, z1 = -27.5, 32.5, 142.0, 153.6
+    add_block(bm, x0, x1, z0, z1, 8.6, ((5.9, 0.3, 0.2), (8.1, 0.55, 0.45)), 0.8)
+    for i in range(13):
+        x = x0 + (x1 - x0) * (i + 0.5) / 13
+        add_opening(bm, 'z', z1, 1, x, 1.45, 0.3, 3.9, segs=8, trim=0.4, mullions=1)
+        add_quad_box(bm['sand'], x - 2.55, x - 2.05, 8.6, 9.8, z1 - 0.5, z1 + 0.15)
+    for x, sg in ((x0, -1), (x1, 1)):
+        for u in (145.0, 150.6):
+            add_opening(bm, 'x', x, sg, u, 1.45, 0.3, 3.9, segs=8, trim=0.4, mullions=1)
+
+
+def build_forecourt(bm):
+    """Paving round the station and the Alfred Escher fountain on Bahnhofplatz."""
+    y = 0.10
+    for x0, x1, z0, z1 in ((-76.0, 112.0, 128.0, 214.0), (-76.0, -58.0, -20.0, 128.0), (-58.0, -47.0, 80.0, 88.4), (62.0, 80.0, 36.0, 128.0), (80.0, 112.0, 112.0, 128.0)):
+        quad_facing(bm['asphalt'], [(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)], (0, 1, 0))
+    x, z = -81.0, 84.2
+    add_prism_xz(bm['stone'], [(x + 4.6 * math.cos(t), z + 4.6 * math.sin(t)) for t in [-math.tau * i / 16 for i in range(16)]], -0.6, 0.85)
+    for h0, h1, r in ((0.85, 2.2, 1.9), (2.2, 5.6, 1.15), (5.6, 6.0, 1.45)):
+        add_quad_box(bm['stone'], x - r, x + r, h0, h1, z - r, z + r)
+    add_figure(bm['copper'], x, 6.0, z, 3.6)
+    for dx, dz in ((-1.6, 0), (1.6, 0), (0, -1.6), (0, 1.6)):
+        add_figure(bm['copper'], x + dx, 2.2, z + dz, 2.1)
+
+
+def build_headhouse(bm, uv_sign, uv_clock):
+    build_main_hall(bm)
+    build_cross_hall(bm)
+    build_south_wing(bm)
+    build_north_wing(bm)
+    build_east_block(bm)
+    build_forecourt(bm)
+    add_sign_cell(bm['sign'], uv_sign, -63.76, 17.55, 84.2, 5.6, 1.4, 'x', -1, 12, span=2)
+    for x, z, r, axis in ((-63.80, 84.2, 0.95, 'x'), (2.5, 47.5, 0.8, 'z')):
+        add_mondaine_clock(bm['clock'], uv_clock, bm['iron'], x, 19.55 if axis == 'x' else 10.4, z, radius=r, rod_top_y=None, facing=axis, segs=24)
 
 
 # sRGB vertex colours
 STEEL = (0.42, 0.425, 0.42, 1.0)
 ROOF_BOARDS = (0.21, 0.20, 0.19, 1.0)
+ZINC = (0.68, 0.70, 0.72, 1.0)
+VAULT = (0.40, 0.385, 0.37, 1.0)
+PIER = (0.86, 0.86, 0.84, 1.0)
+COPPER = (0.36, 0.50, 0.44, 1.0)
+TILE = (0.52, 0.37, 0.27, 1.0)
+FLAG_RED = (0.80, 0.10, 0.12, 1.0)
+FLAG_BLUE = (0.20, 0.52, 0.80, 1.0)
 IRON = (0.17, 0.18, 0.20, 1.0)
 FURNITURE = (0.40, 0.41, 0.42, 1.0)
 CONCRETE = (0.86, 0.87, 0.88, 1.0)
@@ -272,7 +442,7 @@ def build_platform_hall(bm_steel, bm_glazing, bm_boards, bm_roof, bm_glow):
     """Six-nave Perronhalle of 1933. A seventh, narrower nave covers the game's own track pair."""
     ribs = [HALL_Z0 + 0.4 + RIB_PITCH * i for i in range(int((HALL_Z1 - HALL_Z0) / RIB_PITCH) + 1)]
     for i, (xa, xb) in enumerate(zip(COLUMN_XS, COLUMN_XS[1:])):
-        z1 = 15.6 if i == 0 else HALL_Z1
+        z1 = HALL_Z1
         xc = 0.5 * (xa + xb)
         add_nave_cladding(bm_steel, bm_glazing, bm_boards, bm_roof, xa, xb, HALL_Z0, z1)
         add_gable_screen(bm_steel, bm_glazing, xa, xb, HALL_Z0)
@@ -284,8 +454,7 @@ def build_platform_hall(bm_steel, bm_glazing, bm_boards, bm_roof, bm_glow):
             add_quad_box(bm_steel, xc - 3.05, xc - 2.95, 9.4, 11.6, z - 0.05, z + 0.05)
             add_quad_box(bm_glow, xc - 3.2, xc - 2.8, 9.1, 9.4, z - 0.2, z + 0.2)
     for x in COLUMN_XS:
-        z1 = 15.6 if x == COLUMN_XS[0] else HALL_Z1
-        add_quad_box(bm_steel, x - 0.55, x + 0.55, 7.45, 7.75, HALL_Z0, z1)
+        add_quad_box(bm_steel, x - 0.55, x + 0.55, 7.45, 7.75, HALL_Z0, HALL_Z1)
 
 
 # (x0, x1, z0, z1, edges, detailed): left platforms sit at their surveyed edges.
@@ -297,7 +466,7 @@ PLATFORMS = (
     (-11.28, -5.88, -258.0, HALL_Z1, ('neg', 'pos'), True),
     (-24.04, -18.84, -238.0, HALL_Z1, ('neg', 'pos'), True),
     (-37.8, -31.7, -300.0, HALL_Z1, ('neg', 'pos'), False),
-    (-55.1, -45.7, -300.0, 15.6, ('neg', 'pos'), False),
+    (-55.1, -45.7, -300.0, HALL_Z1, ('neg', 'pos'), False),
 )
 
 
@@ -474,22 +643,24 @@ def build_zurich_hb(out_path):
     grp_struct = make_group('hero_structure', parent=root)
     grp_detail = make_group('hero_detail', parent=root)
 
-    names = 'sand stone asphalt slate iron steel boards glazing glow tactile concrete wall void furn sign clock'
+    names = 'sand stone asphalt slate iron steel boards zinc vault pier copper tile flag_red flag_blue glazing glow tactile concrete wall void furn sign clock'
     bm = {name: bmesh.new() for name in names.split()}
     uv_sign = bm['sign'].loops.layers.uv.verify()
     uv_clock = bm['clock'].loops.layers.uv.verify()
 
-    build_headhouse(bm['sand'], bm['stone'], bm['slate'], bm['glazing'], bm['glow'], bm['iron'])
+    build_headhouse(bm, uv_sign, uv_clock)
     build_platform_hall(bm['steel'], bm['glazing'], bm['boards'], bm['slate'], bm['glow'])
     build_platforms(bm['asphalt'], bm['concrete'], bm['wall'], bm['tactile'], bm['iron'])
     build_furniture(bm['furn'], bm['concrete'], bm['void'], bm['steel'], bm['sign'], uv_sign, bm['clock'], uv_clock, bm['iron'])
 
     masonry = merge_bmeshes_with_colors([
-        (bm['sand'], (0.97, 0.95, 0.90, 1.0)),
-        (bm['stone'], (0.82, 0.81, 0.79, 1.0)),
+        (bm['sand'], (0.80, 0.80, 0.79, 1.0)),
+        (bm['stone'], (0.67, 0.67, 0.67, 1.0)),
     ])
     concrete = merge_bmeshes_with_colors([(bm['concrete'], CONCRETE), (bm['wall'], CONCRETE_WALL), (bm['void'], DARK_VOID)])
-    steel = merge_bmeshes_with_colors([(bm['steel'], STEEL), (bm['boards'], ROOF_BOARDS), (bm['iron'], IRON)])
+    steel = merge_bmeshes_with_colors([(bm['steel'], STEEL), (bm['boards'], ROOF_BOARDS), (bm['iron'], IRON),
+        (bm['zinc'], ZINC), (bm['vault'], VAULT), (bm['pier'], PIER), (bm['copper'], COPPER), (bm['tile'], TILE),
+        (bm['flag_red'], FLAG_RED), (bm['flag_blue'], FLAG_BLUE)])
     furniture = merge_bmeshes_with_colors([(bm['furn'], FURNITURE)])
 
     finish_bm_mesh('headhouse_and_plinth_stone', masonry, mats['sandstone_warm'], grp_struct, uv_scale=0.35)

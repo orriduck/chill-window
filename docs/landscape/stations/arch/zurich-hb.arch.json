@@ -26,58 +26,28 @@
     "osmId": "relation/5708936",
     "architect": "Jakob Friedrich Wanner",
     "inceptionYear": 1871,
-    "style": "Neo-Renaissance sandstone terminus headhouse (Hauptbau, Wannerhalle, Nordtrakt, Südtrakt)",
-    "footprintLocalM": {
-      "alongMin": 16,
-      "alongMax": 154.4,
-      "leftMin": -62,
-      "leftMax": 63
-    },
+    "style": "Neo-Renaissance sandstone terminus: Wannerhalle, south wing with triumphal arch, east range, north hall, cross hall",
+    "source": "Plan positions: OSM and SWISSIMAGE. The west ends start at 48 m and not at 15 m, because the game buffers stand 40 m east of the real ones. Heights: estimated from photos.",
+    "footprintLocalM": { "alongMin": 34.5, "alongMax": 153.6, "leftMin": -63.4, "leftMax": 66 },
     "centralHall": {
-      "alongMin": 34,
-      "alongMax": 148,
-      "leftMin": -20,
-      "leftMax": 24,
-      "eaveM": 20.0,
-      "atticTopM": 21.5,
-      "ridgeM": 24.8,
-      "roofProfile": "mansard-with-skylight-lantern"
+      "alongMin": 48, "alongMax": 142, "leftMin": -20, "leftMax": 25,
+      "vaultCount": 7, "eaveM": 16.6, "ridgeM": 20.4, "turretTopM": 23.7,
+      "roofProfile": "seven transverse segmental vaults with ridge lanterns and lunettes on both long sides"
     },
     "wings": {
-      "northLeftRange": [24, 63],
-      "southLeftRange": [-62, -20],
-      "alongMin": 16,
-      "alongMax": 148,
-      "eaveM": 16.5,
-      "ridgeM": 19.5,
-      "cornerPavilionTopM": 22.5,
-      "roofProfile": "mansard"
+      "southLeftRange": [-61.6, -20], "southAlong": [48.4, 138], "southEaveM": 11.6, "southBayM": 3.75,
+      "northLeftRange": [25.8, 62.5], "northAlong": [48.4, 128.5], "northRidgeM": 14.0,
+      "eastAlong": [142, 153.6], "eastLeftRange": [-27.5, 32.5], "eastEaveM": 8.6
     },
+    "crossHall": { "alongMin": 34.5, "alongMax": 48, "leftMin": -61, "leftMax": 66, "eaveM": 10.4, "ridgeM": 14.8 },
     "triumphalArch": {
-      "facing": "Bahnhofplatz (East, +Z)",
-      "alongCenterM": 151.6,
-      "leftCenterM": 2.0,
-      "openingWidthM": 10.0,
-      "springM": 11.0,
-      "crownM": 16.0,
-      "pierTopM": 19.5,
-      "atticTopM": 25.5,
-      "glazingOffsetFrontM": 0.35
-    },
-    "facadeRhythm": {
-      "bayWidthM": 6.4,
-      "pierWidthM": 2.1,
-      "storeys": 3,
-      "beltCourseHeightsM": [6.8, 13.5, 19.5],
-      "glazingRatio": 0.34,
-      "archStyle": "semicircular-neo-renaissance"
+      "facing": "Bahnhofplatz (south, -X)",
+      "alongCenterM": 84.2, "leftFrontM": -63.4, "widthM": 19,
+      "openingWidthM": 8.0, "springM": 8.4, "crownM": 12.4, "corniceM": 16.1, "atticTopM": 22.0
     },
     "palette": {
-      "sandstonePrimaryHex": "#cdbf9f",
-      "sandstoneRusticatedHex": "#b5a686",
-      "granitePlinthHex": "#7e7c76",
-      "roofSlateHex": "#3b424c",
-      "windowGlowHex": "#ffbe64"
+      "sandstoneTintSrgb": [0.80, 0.80, 0.79], "stoneTintSrgb": [0.67, 0.67, 0.67],
+      "vaultSrgb": [0.40, 0.385, 0.37], "zincSrgb": [0.68, 0.70, 0.72], "copperSrgb": [0.36, 0.50, 0.44]
     }
   },
   "trainShed": {

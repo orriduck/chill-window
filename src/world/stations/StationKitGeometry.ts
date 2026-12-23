@@ -3122,12 +3122,41 @@ function subtract(spans: [number, number][], cut: [number, number]): [number, nu
   return out
 }
 
+const YARD_CELL_M = 8
+const YARD_REACH_CELLS = 2
+const YARD_MIN_TRACKS = 3
+/** The formation shoulder is convex: narrow strips keep the terrain from showing through yard ballast. */
+const YARD_SPLIT_M = 5
+
+/** True where at least three surveyed tracks run within about 16 m: the ground of a railway yard. */
+export function railYardAt(kit: Pick<StationKitData, 'rails'>): (a: number, l: number) => boolean {
+  const cells = new Map<string, Set<number>>()
+  ;(kit.rails ?? []).forEach((flat, id) => {
+    for (let k = 0; k + 3 < flat.length; k += 2) {
+      const a0 = flat[k] / 10, l0 = flat[k + 1] / 10, a1 = flat[k + 2] / 10, l1 = flat[k + 3] / 10
+      const n = Math.max(1, Math.ceil(Math.hypot(a1 - a0, l1 - l0) / (YARD_CELL_M / 2)))
+      for (let i = 0; i <= n; i++) {
+        const key = `${Math.floor((a0 + ((a1 - a0) * i) / n) / YARD_CELL_M)},${Math.floor((l0 + ((l1 - l0) * i) / n) / YARD_CELL_M)}`
+        const ids = cells.get(key) ?? new Set<number>()
+        cells.set(key, ids.add(id))
+      }
+    }
+  })
+  return (a, l) => {
+    const ca = Math.floor(a / YARD_CELL_M), cl = Math.floor(l / YARD_CELL_M)
+    const near = new Set<number>()
+    for (let i = -1; i <= 1; i++) for (let j = -YARD_REACH_CELLS; j <= YARD_REACH_CELLS; j++) for (const id of cells.get(`${ca + i},${cl + j}`) ?? []) near.add(id)
+    return near.size >= YARD_MIN_TRACKS
+  }
+}
+
 /**
  * Ground beside the game line inside the city: ballast next to and between the tracks, paving out to TRACKSIDE_HALF_M.
  * Rail beds stay clear. With `classOf`, paving farther than TRACKSIDE_YARD_M from any track takes the city ground class
- * instead (open fields keep the terrain), so a small station does not get a 200 m wide paved band.
+ * instead (open fields keep the terrain), so a small station does not get a 200 m wide paved band. Paving between the
+ * tracks of a wide yard (`yardAt`) is ballast.
  */
-export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, radiusM: number, water?: ReturnType<typeof kitWater>, classOf?: ReturnType<typeof groundClasses>): Generator<void, void, void> {
+export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, radiusM: number, water?: ReturnType<typeof kitWater>, classOf?: ReturnType<typeof groundClasses>, yardAt?: (a: number, l: number) => boolean): Generator<void, void, void> {
   const n = Math.ceil(radiusM / TRACKSIDE_STEP_M)
   for (let k = -n; k < n; k++) {
     if ((k & 3) === 3) yield
@@ -3152,14 +3181,15 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
     const nearTrack = (l: number) => tracks.some(([t0, t1]) => l > t0 - TRACKSIDE_YARD_M && l < t1 + TRACKSIDE_YARD_M)
     const emit = (spans: [number, number][], colours: readonly number[]) => {
       for (const [l0, l1] of spans) {
-        const parts = Math.max(1, Math.ceil((l1 - l0) / TRACKSIDE_SPLIT_M))
+        const parts = Math.max(1, Math.ceil((l1 - l0) / (yardAt ? YARD_SPLIT_M : TRACKSIDE_SPLIT_M)))
         for (let q = 0; q < parts; q++) {
           const la = l0 + ((l1 - l0) * q) / parts, lb = l0 + ((l1 - l0) * (q + 1)) / parts
           const lm = (la + lb) / 2
-          const cls = colours === PAVING && classOf && !nearTrack(la) && !nearTrack(lb) ? classOf((a0 + a1) / 2, lm, Math.floor((a0 + a1) / 2 / GROUND_CELL_M), Math.floor(lm / GROUND_CELL_M)) : colours
-          if (!cls) continue
           const mx = (p0.x + p1.x) / 2 + ((p0.lx + p1.lx) / 2) * lm, mz = (p0.z + p1.z) / 2 + ((p0.lz + p1.lz) / 2) * lm
-          if (water?.contains(mx * placer.fx + mz * placer.fz, mx * placer.lx + mz * placer.lz)) continue
+          const ma = mx * placer.fx + mz * placer.fz, ml = mx * placer.lx + mz * placer.lz
+          const cls = colours === PAVING && yardAt?.(ma, ml) ? BALLAST : colours === PAVING && classOf && !nearTrack(la) && !nearTrack(lb) ? classOf((a0 + a1) / 2, lm, Math.floor((a0 + a1) / 2 / GROUND_CELL_M), Math.floor(lm / GROUND_CELL_M)) : colours
+          if (!cls) continue
+          if (water?.contains(ma, ml)) continue
           const c = rgb(pick(cls, k * 7 + Math.floor(la)))
           const base = acc.pos.length / 3
           for (const [p, l] of [[p0, la], [p1, la], [p1, lb], [p0, lb]] as const) {

@@ -135,6 +135,7 @@ Run all four, before and after, on the same shots and the same build settings:
 - 2026-12-22, Boston South. Use the [lidar ocean mask](../../../tools/station-refs/massgis/README.md) before filtering. The coarser bay polygon misclassifies island and wharf samples. The mask includes impounded reaches with different levels. Preserve those levels, check the stop-relative water height against the global plane and keep depth unknown.
 
 - 2026-12-22, Zürich HB. A point 9.5 km from the stop can project to route km 19.7 on a bend. Search the streamed section before applying the radial DEM limit. Keep the interpolation halo outside the fade and derive the skyline from the same full disk. See [terrain regression](../../../src/__tests__/stationKitTerrain.test.ts).
+- 2026-12-22, Zürich HB. Compare the footprint with an orthophoto turned into the station frame first: the main arch faced the wrong street. Move the train with the camera when you judge a throat: masts 270 m from the train are low-poly. Check the departure (`+s`) and the arrival (`-s`) side of a terminus, because both draw terrain over the same tracks. Restart `vite preview` after each bake: it keeps the compressed pack index in memory.
 
 - [2026-12-22, Jinghu windows](../../../docs/landscape/stations/studies/jinghu.md) — A card and reference photographs do not imply a shipped district. Check the pack index and the live station before choosing the baseline. Suzhou North was absent from all 38 previous packs.
 
