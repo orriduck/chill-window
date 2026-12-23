@@ -56,15 +56,32 @@ Audit of the 32 station sites on the line by Worcester, on 2026-12-23, v2.4.262.
 | **D. Wrong height.** The platform top is 0.83 m over the rail at each site. The photos show low platforms (about 0.2 m) at most MBTA stops and high ones at Boston Landing, Lansdowne, Natick Center, Lawrence and the Downeaster stops | 30 sites | Small |
 | **E. Blocks too near the track.** Portland 2.2 m, Framingham 2.8 m, Southborough 3.5 m, Saco 3.6 m, Old Orchard Beach 4.0 m, Wells 4.6 m | 6 sites | Large while it passes |
 
-## 4. Fixed
+## 4. Faults in shared code
+
+Seen in the test rides of 2026-12-23 (13:00, clear). The pictures are proven. The causes come from reading the code and from sampling the climate along the line. Other lines use the same code, so these need one shared fix.
+
+**F. There is no single season.** Snow, air temperature, trees and ground colour each follow their own rule. All must follow date, latitude and height.
+
+| What | What it follows now | Result on 23 December |
+| --- | --- | --- |
+| Snow on the ground | Date and climate normals ([`seasonalSnow.ts`](../../../src/atmosphere/seasonalSnow.ts)) | None at Boston and Ayer (snow line 125 m), full from Lawrence to Portland (snow line 477 m below sea level), at almost the same height |
+| Air temperature | A fixed value for the region and the hour. The date is not used ([`GlobalClimateClock.ts`](../../../src/atmosphere/GlobalClimateClock.ts)) | 9 °C over full snow, 13 °C near Worcester |
+| Trees | Date and latitude ([`treeJsSeason.ts`](../../../src/world/treejs/treeJsSeason.ts)), then a shift for each tree inside the tree library | Bare trees beside trees with green, yellow and red leaves. The shift is the likely cause, not yet proven |
+| Ground and grass colour | A fixed autumn value for the region ([`BiomeRegistry.ts`](../../../src/world/BiomeRegistry.ts)) | Autumn ground all year |
+
+**G. The climate is read from another line.** `sampleGlobalLocation` takes the place on the world loop at the same distance, not the place on this line. Worcester gets the climate of Providence. North of Lowell the climate changes from Boston to Portland in about 4 km ([`GlobalRailNetwork.ts`](../../../src/world/GlobalRailNetwork.ts)). This is why the snow starts within one ride.
+
+**B, more detail.** The white field up to the window at 99 km/h is the site of Wells, 470 m before the stop. A station area removes the grass within 44 m of the track ([`GroundCoverRing.ts`](../../../src/world/GroundCoverRing.ts)) and the fence ([`RailwayContinuity.ts`](../../../src/world/trackside/RailwayContinuity.ts)). The site here is 860 m long and the platform of Wells is 61 m, so most of it stays empty. There is no ditch in any view. The track and road builders are shared with the work at Zürich: they are listed here and not changed.
+
+## 5. Fixed
 
 The table above is the state before the fixes.
 
 - **A, D and E (v2.4.263).** 30 stations are built from shared parts ([`stationParts.ts`](../../../src/world/boston/portland/stationParts.ts)) and one layout each ([`stationPlans/`](../../../src/world/boston/portland/stationPlans)). [`bake.mjs`](../../../tools/station-refs/portland/bake.mjs) writes a layout from OpenStreetMap and the hand-made entry in [`specs.json`](../../../tools/station-refs/portland/specs.json). Bradford and Haverhill are marked as estimated. The train stops 60 m earlier at Portland, beside the platform. A test keeps all parts out of the space of the trains.
 - The map shows one track at the Downeaster stops and the game has two. There the platform and the depot stand up to 8 m further out than on the map.
-- B, C and the single faults (Ayer, the lighthouse at Wells, the trees at Worcester) are open.
+- B, C and the single faults (Ayer, the lighthouse at Wells, the trees at Worcester) are open. F and G are open and need a shared fix.
 
-## 5. Still missing
+## 6. Still missing
 
 - Photos of Bradford and Haverhill.
 - Rail height and ground: the line is level at the height of South Station. Cuttings at Newtonville, West Newton, Auburndale and Wellesley need a survey (package A of the method).
