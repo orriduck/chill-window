@@ -38,6 +38,8 @@ export interface StationKitData {
   water?: number[][][]
   /** Parks, woods, cemeteries: outer ring [x0, y0, ...] decimetres. */
   green?: number[][]
+  /** Built share of a block up to which its open ground is gardens; small towns are greener than cities. */
+  gardenCover?: number
   /** Street and park trees near the stop: [x0, y0, x1, y1, ...] decimetres. */
   trees?: number[]
   /** Trees on the rim of a surveyed cutting, added by the pack bake (railEdges.ts); same form as `trees`. */
@@ -115,6 +117,8 @@ export interface KitPlacer {
   readonly fz: number
   readonly lx: number
   readonly lz: number
+  /** No building stands on a steeper slope. */
+  readonly maxSlope?: number
   /** Game-line coordinates of anchor-relative XZ: route distance from the stop and signed offset to the left of the line. */
   track(x: number, z: number): [number, number]
   /** Height of the drawn terrain at anchor-relative XZ: `low` never above any terrain ring, `high` never below one, `mid` the analytic surface. */
@@ -670,6 +674,8 @@ export function placedBlocked(placer: KitPlacer, xs: number[], zs: number[], cx:
   return false
 }
 
+const tooSteep = (placer: KitPlacer, g: { base: number; top: number }, radius: number) => g.top - g.base - 1.2 > (placer.maxSlope ?? Infinity) * radius
+
 function groundSpan(placer: KitPlacer, xs: number[], zs: number[], cx: number, cz: number, corners: boolean): { base: number; top: number } {
   const g = placer.ground(cx, cz)
   let low = g.low
@@ -1026,6 +1032,7 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     let acc = accs.get(key)
     if (!acc) accs.set(key, (acc = newAcc()))
     const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
+    if (tooSteep(placer, g, p.radius)) continue
     const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : pick(plasterOf(kit), i * 7 + 3))
     const ob = h <= RING_B_PITCH_MAX_H ? orientedBox(p.xs, p.zs) : null
     const pitched = ob !== null && ob.fill > 0.72 && ob.hv > 2.5 && ob.hv < 14 && hash(i * 1.31 + 5) < RING_B_PITCHED_SHARE
@@ -1054,6 +1061,7 @@ export function* buildRingBFar(kit: StationKitData, placer: KitPlacer, ex: KitEx
     let acc = accs.get(key)
     if (!acc) accs.set(key, (acc = newAcc()))
     const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
+    if (tooSteep(placer, g, p.radius)) continue
     const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : pick(plasterOf(kit), i * 5 + 1))
     walls(acc, p.xs, p.zs, g.base - p.radius * 0.1, () => g.top + h, wallC, wallSurf(i + 7), g.top)
     cap(acc, p.xs, p.zs, g.top + h, rgb(h < 16 ? pick(ROOF_TILE, i) : pick(ROOF_FLAT_GREY, i)), SURF_ROOF)
@@ -1079,6 +1087,7 @@ export function* buildRingC(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
       const h = Math.max(4, (k === 0 ? p90Dm : meanDm) / 10)
       const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
+      if (tooSteep(placer, g, p.radius)) continue
       box(acc, p.cx, p.cz, placer.fx, placer.fz, side / 2, side / 2, g.base - 1.8, g.top + h, rgb(pick(plasterOf(kit), i * 5 + k)), SURF_WALL)
       out.push({ ring: 'C', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
     }
@@ -1095,6 +1104,7 @@ export function* buildRingD(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const p = placeOutline(local, placer)
     if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
     const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
+    if (tooSteep(placer, g, p.radius)) continue
     box(acc, p.cx, p.cz, placer.fx, placer.fz, side / 2, side / 2, g.base - 2.8, g.top + h, rgb(pick(SWISS_OFFICE, i)), SURF_WALL)
     out.push({ ring: 'D', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
     if ((i & 15) === 15) yield
@@ -3658,11 +3668,11 @@ export function railYardAt(kit: Pick<StationKitData, 'rails' | 'railM'>): RailYa
  * Ground beside the game line inside the city: ballast next to and between the tracks, paving out to TRACKSIDE_HALF_M.
  * Rail beds stay clear. With `classOf`, paving farther than TRACKSIDE_YARD_M from any track takes the city ground class
  * instead (open fields keep the terrain), so a small station does not get a 200 m wide paved band. Paving between the
- * tracks of a wide yard (`yardAt`) is ballast.
+ * tracks of a wide yard (`yardAt`) is ballast. In a small town (`classOf.town`) the ground class starts at the ballast.
  */
 export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, radiusM: number, water?: ReturnType<typeof kitWater>, classOf?: ReturnType<typeof groundClasses>, yardAt?: RailYard): Generator<void, void, void> {
   const reachM = Math.max(radiusM, yardAt?.reachM ?? 0)
-  const n = Math.ceil(reachM / TRACKSIDE_STEP_M)
+  const n = Math.ceil(reachM / TRACKSIDE_STEP_M), yardM = classOf?.town ? TOWN_YARD_M : TRACKSIDE_YARD_M
   for (let k = -n; k < n; k++) {
     if ((k & 3) === 3) yield
     const a0 = k * TRACKSIDE_STEP_M
@@ -3689,7 +3699,7 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
       ballast.push(...rest)
     }
     const tracks: [number, number][] = [...ex.rails.filter((r) => r.along0 < a1 && r.along1 > a0).map((r): [number, number] => [r.left - RAIL_BED_HALF_M, r.left + RAIL_BED_HALF_M]), ...ballast]
-    const nearTrack = (l: number) => tracks.some(([t0, t1]) => l > t0 - TRACKSIDE_YARD_M && l < t1 + TRACKSIDE_YARD_M)
+    const nearTrack = (l: number) => tracks.some(([t0, t1]) => l > t0 - yardM && l < t1 + yardM)
     const local = (l: number): [number, number] => {
       const x = (p0.x + p1.x) / 2 + ((p0.lx + p1.lx) / 2) * l, z = (p0.z + p1.z) / 2 + ((p0.lz + p1.lz) / 2) * l
       return [x * placer.fx + z * placer.fz, x * placer.lx + z * placer.lz]
@@ -3718,7 +3728,7 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
           const la = l0 + ((l1 - l0) * q) / parts, lb = l0 + ((l1 - l0) * (q + 1)) / parts
           const lm = (la + lb) / 2
           const [ma, ml] = local(lm)
-          const cls = yardSpan && yardAt(ma, ml) ? YARD_BALLAST : yardOnly ? null : colours === PAVING && classOf && !nearTrack(la) && !nearTrack(lb) ? classOf((a0 + a1) / 2, lm, Math.floor((a0 + a1) / 2 / GROUND_CELL_M), Math.floor(lm / GROUND_CELL_M)) : colours
+          const cls = yardSpan && yardAt(ma, ml) ? YARD_BALLAST : yardOnly ? null : colours === PAVING && classOf && !(classOf.town ? nearTrack(lm) : nearTrack(la) || nearTrack(lb)) ? classOf((a0 + a1) / 2, lm, Math.floor((a0 + a1) / 2 / GROUND_CELL_M), Math.floor(lm / GROUND_CELL_M)) : colours
           classes.push(!cls || water?.contains(ma, ml) ? null : cls)
         }
         for (let q = 0; q < parts; ) {
@@ -3759,6 +3769,9 @@ const LOT_ASPHALT = [0x4c4d4f, 0x47484a, 0x515254]
 const LOT_BLOCK_CELLS = 3
 const LOT_SHARE = 0.4
 
+/** Paving beside the outer tracks of a small town with gardens. */
+const TOWN_YARD_M = 3
+
 /** Built-up share of the 3 x 3 cells around a ground cell below which the ground is gardens, not paving. */
 const GARDEN_COVER_MAX = 0.1
 
@@ -3767,7 +3780,7 @@ const GARDEN_COVER_MAX = 0.1
  * within a cell (fields and meadows keep the terrain); garden grass where buildings cover under 10 % of the 3 x 3 cells
  * around; else an asphalt lot or paving per block of cells.
  */
-export function groundClasses(kit: Pick<StationKitData, 'green'> & Partial<Pick<StationKitData, 'a' | 'b' | 'e'>> | null): (a: number, l: number, i: number, j: number) => readonly number[] | null {
+export function groundClasses(kit: Pick<StationKitData, 'green'> & Partial<Pick<StationKitData, 'a' | 'b' | 'e' | 'gardenCover'>> | null): ((a: number, l: number, i: number, j: number) => readonly number[] | null) & { town?: boolean } {
   const rings = (kit?.green ?? []).map((flat) => {
     const ring = outlineFromFlat(flat, 0, 0.1)
     let a0 = Infinity, a1 = -Infinity, l0 = Infinity, l1 = -Infinity
@@ -3790,22 +3803,23 @@ export function groundClasses(kit: Pick<StationKitData, 'green'> & Partial<Pick<
   }
   for (const row of kit?.a ?? []) addFootprint(outlineFromFlat(row, 5, 0.1))
   for (const row of [...(kit?.b ?? []), ...(kit?.e ?? [])]) addFootprint(outlineFromFlat(row, 1, 1))
-  const measured = built.size > 0
+  const measured = built.size > 0, gardens = kit?.gardenCover ?? GARDEN_COVER_MAX
   const cover = (a: number, l: number) => {
     const ci = Math.floor(a / GROUND_CELL_M), cj = Math.floor(l / GROUND_CELL_M)
     let sum = 0
     for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) sum += built.get(`${ci + di},${cj + dj}`) ?? 0
     return sum / (9 * GROUND_CELL_M * GROUND_CELL_M)
   }
-  return (a, l, i, j) => {
+  const classOf = (a: number, l: number, i: number, j: number) => {
     for (const g of rings) if (a >= g.a0 && a <= g.a1 && l >= g.l0 && l <= g.l1 && ringContains(g.ring, a, l)) return GRASS
     if (measured) {
       const c = cover(a, l)
       if (c === 0) return null
-      if (c < GARDEN_COVER_MAX) return GRASS
+      if (c < gardens) return GRASS
     }
     return hash(Math.floor(i / LOT_BLOCK_CELLS) * 7.31 + Math.floor(j / LOT_BLOCK_CELLS) * 91.7) < LOT_SHARE ? LOT_ASPHALT : PAVING
   }
+  return kit?.gardenCover ? Object.assign(classOf, { town: true }) : classOf
 }
 
 /**

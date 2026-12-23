@@ -1,6 +1,7 @@
 import type { WeatherPreset } from '../store/trainStore'
 import type { TreeSpeciesId } from './FoliageLibrary'
 import type { RegionId } from './regions/RegionSpec'
+import { departureProfile } from './railProfile'
 
 export const CORRIDOR_TRANSITION_M = 3600
 export const STATION_CORRIDOR_HOLD_M = 480
@@ -1416,7 +1417,11 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
     cumulativeDistancesM[i + 1] = endS
 
     const toIsReversal = Boolean(toRow.reversal ?? toRow.terminus)
-    const structs = buildLegStructures(lengthM, legKind, toProfile, toIsReversal)
+    const generic = buildLegStructures(lengthM, legKind, toProfile, toIsReversal)
+    // A surveyed line brings its own tunnels and bridges. The empty range past the end of the leg is out of reach.
+    const structs = departureProfile(fromRow.id)
+      ? { ...generic, viaductRangeInLeg: [lengthM + 2_000, lengthM + 2_000] as [number, number], tunnelRangeInLeg: null, tunnelStyle: null, snowShedRangeInLeg: null }
+      : generic
     const realDistanceKm = Math.round(lengthM / 1000)
     const estimatedMinutes = Math.max(1, Math.round((legRunSeconds(lengthM, 0, lengthM, GLOBAL_AVERAGE_CRUISE_KMH) + STATION_STOP_START_SEC) / 60))
 

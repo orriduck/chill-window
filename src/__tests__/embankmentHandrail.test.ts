@@ -57,9 +57,9 @@ it('keeps the opposite shoulder stable with the other end leading near Lanzhou',
 })
 
 it.each([
-  [26460, 286, 262, 366, 396],
+  [141660, 424, 398, 230, 260],
   [142440, 38, 8, 572, 572],
-  [45000, 0, 0, 572, 572],
+  [160200, 0, 0, 572, 572],
   [570000, 0, 0, 572, 572]
 ])('keeps the original deck and fence limits in both directions at %i m', (center, r0, r1, f0, f1) => {
   const spline = new WorldSpline()

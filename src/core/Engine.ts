@@ -54,6 +54,7 @@ import type { ValleyMistSystem } from '../atmosphere/ValleyMist'
 import type { ContactAOSystem } from '../atmosphere/ContactAO'
 import { WorldSpline, getSegmentLevelCrossingS } from '../world/WorldSpline'
 import { REAL_TRACK_BLEND_END_M } from '../generated/realTrack'
+import { legScapeShare } from '../world/legScape'
 import { hasRealTrackLine, realTrackVersion } from '../world/realTrack'
 import { setConsistForwardForTest } from '../world/terminus'
 import type { WorldStreamer } from '../world/WorldStreamer'
@@ -993,6 +994,7 @@ export class Engine {
     const initLoc = sampleGlobalLocation(snap.s)
     const initLandform = sampleLandformWeights(snap.s, -35)
     this.lastClimate = this.climateClock.step(0, initLoc, initLandform)
+    this.atmosphere.uFarRelief.value = legScapeShare(focusSmp.s)
     this.atmosphere.update(
       0,
       this.lastClimate.localSolarTime,
@@ -1613,6 +1615,7 @@ export class Engine {
     const loc = sampleGlobalLocation(snap.s)
     const landform = sampleLandformWeights(snap.s, -35)
     this.lastClimate = this.climateClock.step(0, loc, landform)
+    this.atmosphere.uFarRelief.value = legScapeShare(focusSmp.s)
     this.atmosphere.update(
       Math.max(0.016, this.elapsed),
       this.lastClimate.localSolarTime,
@@ -2717,6 +2720,7 @@ export class Engine {
     const locNow = sampleGlobalLocation(snap.s)
     const landformNow = sampleLandformWeights(snap.s, -35)
     this.lastClimate = this.climateClock.step(dt, locNow, landformNow)
+    this.atmosphere.uFarRelief.value = legScapeShare(focusSmp.s)
     this.atmosphere.update(
       this.elapsed,
       this.lastClimate.localSolarTime,
@@ -3044,6 +3048,7 @@ export class Engine {
     const loc = sampleGlobalLocation(snap.s)
     const landform = sampleLandformWeights(snap.s, -35)
     this.lastClimate = this.climateClock.step(0, loc, landform)
+    this.atmosphere.uFarRelief.value = legScapeShare(smp.s)
     this.atmosphere.update(
       Math.max(0.016, this.elapsed),
       this.lastClimate.localSolarTime,

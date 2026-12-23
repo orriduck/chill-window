@@ -57,6 +57,7 @@ import {
   isCityCover,
   isBelowWaterPlane,
   isSurveyedCorridor,
+  evaluateElevation,
   WorldSpline,
   evaluateTrack2LateralOffset,
   getSegmentLevelCrossingS,
@@ -72,6 +73,7 @@ import { CACHE_HALF_SPAN_S, RING2_HALF_EXTENT_M, UnifiedWorldSurface } from './U
 import { COVER_CEILING_M } from './stations/trackside'
 import { ConcentricTerrainSystem, type ConcentricTerrainStats } from './ConcentricTerrainSystem'
 import { sampleBiomeAt } from './BiomeRegistry'
+import { FENCE_MIN_BUILT, legLakeOverStop, legScapeCover, legScapeStopS } from './legScape'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { ForestLodSystem, type ForestLodStats, type GroundContactAudit } from './ForestLodSystem'
 import { GroundCoverRing } from './GroundCoverRing'
@@ -447,6 +449,11 @@ function extractFirstMeshGeometry(
   }
   return { geometry: buildFallbackCragGeometry(fallbackSeed), owned: true }
 }
+
+const VILLAGE_CHUNKS = 2
+const VILLAGE_LATERAL_M = 40
+const VILLAGE_MAX_STEP_M = 9
+const VILLAGE_MIN_BUILT = 0.45
 
 export class WorldStreamer {
   public readonly group = new THREE.Group()
@@ -1346,6 +1353,16 @@ export class WorldStreamer {
     return mat
   }
 
+  /** Side of a measured line on which houses stand on level ground near the track, 0 without one. */
+  private villageSideAt(smp: SplineSample): -1 | 0 | 1 {
+    const built = [-1, 1].map((side) => {
+      if (Math.abs(this.unifiedSurface.evaluateCorridorPoint(smp, side * VILLAGE_LATERAL_M).height - smp.worldPos.y) > VILLAGE_MAX_STEP_M) return 0
+      return legScapeCover(smp.s, side * 60)?.built ?? 0
+    })
+    if (Math.max(...built) < VILLAGE_MIN_BUILT) return 0
+    return built[1] >= built[0] ? 1 : -1
+  }
+
   private createWaterMesh(): THREE.Mesh {
     const geom = new THREE.PlaneGeometry(10800, 10800, 1, 1)
     geom.rotateX(-Math.PI / 2)
@@ -1893,8 +1910,15 @@ export class WorldStreamer {
       wBehind.coast + wBehind.riverForest + wBehind.marsh,
       biomeNow.fjordWeight * 0.65
     )
-    this.waterMesh.visible = maxCoastRiverMarsh > 0.06 && !isBelowWaterPlane(trainS)
-    this.uWaterActive.value = THREE.MathUtils.clamp(maxCoastRiverMarsh * 1.4, 0, 1)
+    const lake = legLakeOverStop(trainS)
+    if (lake === undefined) {
+      this.waterMesh.visible = maxCoastRiverMarsh > 0.06 && !isBelowWaterPlane(trainS)
+      this.uWaterActive.value = THREE.MathUtils.clamp(maxCoastRiverMarsh * 1.4, 0, 1)
+    } else {
+      this.waterMesh.visible = lake !== null
+      this.waterMesh.position.y = lake === null ? 0 : evaluateElevation(legScapeStopS(trainS)) + lake
+      this.uWaterActive.value = lake === null ? 0 : 1
+    }
     const marshShare =
       wLeft.marsh / Math.max(0.05, wLeft.marsh + wLeft.coast + wLeft.riverForest)
     this.uMarshWater.value = THREE.MathUtils.clamp(marshShare * (wLeft.marsh > 0.14 ? 1.0 : 0.0), 0, 1)
@@ -2396,7 +2420,7 @@ export class WorldStreamer {
       ) {
         for (let step = 1; step < 12 && fenceCount < MAX_SNOW_FENCES; step += 2) {
           const s = sStart + (step / 12) * CHUNK_LENGTH_M
-          if ((this.spline.bostonDeparture && s > THROAT_S) || isTerminusReturnS(s) || isSurveyedCorridor(s)) continue
+          if ((this.spline.bostonDeparture && s > THROAT_S) || isTerminusReturnS(s) || isSurveyedCorridor(s) || (legScapeCover(s, -60)?.built ?? 0) >= FENCE_MIN_BUILT) continue
           const smp = this.spline.sampleLocal(s)
           const lat = -8.4
           const py = this.unifiedSurface.evaluateCorridorPoint(smp, lat).height
@@ -2443,6 +2467,8 @@ export class WorldStreamer {
           if (smp.fjordWeight > 0.25 && y < -0.5) continue
 
           const slopeApprox = groundTri.slope
+          const land = legScapeCover(s, lateral)
+          if (land && (land.lake || slopeApprox < 0.3)) continue
           const isHeadland = smp.fjordWeight > 0.25 && y < 4.5
           if (slopeApprox < 0.14 && !isHeadland && r4 > 0.36) continue
 
@@ -2710,7 +2736,15 @@ export class WorldStreamer {
       }
     }
 
-    if (landW.coast > 0.28 && settlement.zone === 'wilderness' && !settlement.isWildernessCorridor) {
+    const villageSide = chunkIndex % VILLAGE_CHUNKS === 0 && settlement.zone === 'wilderness' && !isBridge && !hasTunnel ? this.villageSideAt(midSample) : 0
+    if (villageSide) {
+      const village = buildSettlementApproachCluster('town', settlement.nearestStation.stationStyle, midSample, villageSide * VILLAGE_LATERAL_M, this.structureMats, this.assets, Math.abs(chunkIndex), 'regional',
+        (lat, ds) => this.unifiedSurface.evaluateCorridorPoint(this.spline.sampleLocal(midSample.s + ds), lat).height)
+      group.add(village)
+      settlementClusters.push(village)
+    }
+
+    if (landW.coast > 0.28 && !legScapeCover(midSample.s, 60) && settlement.zone === 'wilderness' && !settlement.isWildernessCorridor) {
       const coastalPhase = localS % 6000
       if (coastalPhase >= 2400 && coastalPhase < 2460) {
         const lm = buildBiomeLandmark('lighthouse', midSample, 52, this.structureMats, this.assets)

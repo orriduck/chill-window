@@ -218,6 +218,8 @@ export class Atmosphere {
   private readonly uWeatherMistFactor = uniform(0.0)
   private readonly uHorizonBandLight = uniform(new THREE.Color('#ffffff'))
   private readonly uSnowLineWeight = uniform(0.9)
+  /** 1 where the far terrain ring holds measured mountains, which must not fade in front of the horizon band. */
+  readonly uFarRelief = uniform(0.0)
   private readonly uAerialHazeBoost: THREE.UniformNode<'float', number>
 
   private skyMesh: THREE.Mesh
@@ -479,6 +481,7 @@ export class Atmosphere {
       .mul(mix(float(0.10), float(0.24), this.uDaylightFactor))
     // Smoothly dissolve Ring 2's outer mountain horizon (3,200–5,050m) into atmospheric sky perspective
     const horizonMerge = smoothstep(float(2600.0), float(5050.0), viewDist).mul(0.95)
+      .mul(float(1.0).sub(smoothstep(float(60.0), float(300.0), targetY.sub(camY)).mul(this.uFarRelief).mul(0.8)))
     const farFogCeiling = mix(
       this.uMaxFogOpacity,
       float(0.995),

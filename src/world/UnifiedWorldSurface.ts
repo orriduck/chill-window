@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { SOUTH_S } from './boston/BostonDeparture'
+import { applyLegScape } from './legScape'
 import { applyRegionPlainMacro } from './regions/RegionPlain'
 import { regionWeightOf, sampleRegionWeights } from './regions/RegionSampler'
 import { applyStationKitFlatten, trackCrownBelowRail, type LineFoot, type StopWorldPos } from './stations/stationKits'
@@ -659,7 +660,7 @@ export class UnifiedWorldSurface {
     )
 
     if (corridorBlend <= 0.0001) {
-      return applyStationKitFlatten(macroY, proj.s, proj.lateralM, proj.trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
+      return applyStationKitFlatten(applyLegScape(macroY, proj.s, proj.lateralM, proj.trackElev, wx, wz, proj.tunnelFactor, this.cache), proj.s, proj.lateralM, proj.trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
     }
     const corridorY = sampleCorridorTerrainHeight(
       proj.s,
@@ -672,7 +673,7 @@ export class UnifiedWorldSurface {
       proj.frozenLake,
       trackCrownBelowRail(proj.s)
     )
-    return applyStationKitFlatten(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), proj.s, proj.lateralM, proj.trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
+    return applyStationKitFlatten(applyLegScape(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), proj.s, proj.lateralM, proj.trackElev, wx, wz, proj.tunnelFactor, this.cache), proj.s, proj.lateralM, proj.trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
   }
 
   /**
@@ -766,7 +767,7 @@ export class UnifiedWorldSurface {
       )
     }
 
-    const height = applyStationKitFlatten(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), proj.s, proj.lateralM, proj.trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
+    const height = applyStationKitFlatten(applyLegScape(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), proj.s, proj.lateralM, proj.trackElev, wx, wz, proj.tunnelFactor, this.cache), proj.s, proj.lateralM, proj.trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
     const settlementDensity = absLat < 260 ? sampleSettlementDensity(proj.s).density : 0
 
     return {

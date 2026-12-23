@@ -18,6 +18,7 @@ import { WIRE_FADE_END_M, WIRE_FADE_START_M, WIRE_MIN_SCREEN_PX, WIRE_PHYSICAL_H
 import { DOUBLE_TRACK_CENTER_LAT_M, DOUBLE_TRACK_SPACING_M, getLegAtDistance } from '../GlobalRailNetwork'
 import { underYardGantry } from '../stations/stationKits'
 import { TERMINUS_CAR_COUNT, TERMINUS_CAR_PITCH_M } from '../terminus'
+import { FENCE_MIN_BUILT, legScapeCover } from '../legScape'
 import { computeViaductFactor, isSurveyedCorridor, MIN_CURVE_RADIUS_M, type SplineSample } from '../WorldSpline'
 
 export { WIRE_FADE_END_M, WIRE_FADE_START_M, WIRE_MIN_SCREEN_PX, WIRE_PHYSICAL_HALF_WIDTH_M }
@@ -585,6 +586,7 @@ export class RailwayContinuitySystem {
       for (const smp of knots) {
         const s = smp.s
         const lat = side < 0 ? -FENCE_LATERAL_OFFSET_M : ctx.track2LateralM(s) + FENCE_LATERAL_OFFSET_M
+        if ((legScapeCover(s, side * 60)?.built ?? 1) < FENCE_MIN_BUILT) continue
         const wx = smp.worldPos.x + smp.flatRight.x * lat
         const wz = smp.worldPos.z + smp.flatRight.z * lat
         if (ctx.insideCity?.(s, wx, wz)) {

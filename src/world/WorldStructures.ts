@@ -1873,7 +1873,8 @@ export function buildSettlementApproachCluster(
   mats: StructureSharedMaterials,
   assets?: AssetRegistry | null,
   seed = 1,
-  stationTier: StationTier = scale === 'city' ? 'hub' : scale === 'village' ? 'halt' : 'regional'
+  stationTier: StationTier = scale === 'city' ? 'hub' : scale === 'village' ? 'halt' : 'regional',
+  surfaceAt?: (lateralM: number, ds: number) => number
 ): THREE.Group {
   const g = new THREE.Group()
   g.name = `SettlementApproach_${scale}_${style}`
@@ -1883,7 +1884,7 @@ export function buildSettlementApproachCluster(
   const leftFlat = new THREE.Vector3().crossVectors(up, fwdFlat).normalize()
   const basis = new THREE.Matrix4().makeBasis(leftFlat, up, fwdFlat)
 
-  const groundAt = (lat: number, ds: number) =>
+  const groundAt = surfaceAt ?? ((lat: number, ds: number) =>
     sampleCorridorTerrainHeight(
       smp.s + ds,
       lat,
@@ -1893,7 +1894,7 @@ export function buildSettlementApproachCluster(
       smp.fjordWeight,
       smp.tunnelFactor,
       smp.frozenLake
-    )
+    ))
 
   const anchorY = groundAt(lateralM, 0)
   g.position.set(smp.pos.x + smp.flatRight.x * lateralM, anchorY, smp.pos.z + smp.flatRight.z * lateralM)

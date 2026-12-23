@@ -22,6 +22,9 @@ export interface DepartureProfile {
   bridges: readonly (readonly [number, number])[]
 }
 
+/** The survey calls the space under a wide road bridge a tunnel too. No hill lies over anything shorter. */
+const TUNNEL_MIN_M = 60
+
 const PROFILES: Record<string, DepartureProfile> = {
   'zurich-hb': {
     sharedM: 1_170, partM: 520, releaseM: [76_000, 86_000], leadM: 47, lowM: 6_800, cm: ZURICH_DEPARTURE_CM, tunnels: ZURICH_DEPARTURE_TUNNELS, bridges: ZURICH_DEPARTURE_BRIDGES
@@ -47,7 +50,7 @@ export function departureTunnelFactor(p: DepartureProfile, pastFoldM: number): n
   if (pastFoldM > p.releaseM[0]) return 0
   let out = 0
   for (const [a, b] of p.tunnels) {
-    if (a + p.leadM < p.sharedM + p.partM || d < a - 20 || d > b + 20) continue
+    if (b - a < TUNNEL_MIN_M || a + p.leadM < p.sharedM + p.partM || d < a - 20 || d > b + 20) continue
     out = Math.max(out, ramp(a - 20, a + 12, d) * (1 - ramp(b - 12, b + 20, d)))
   }
   return out

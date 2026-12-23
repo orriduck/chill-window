@@ -31,6 +31,22 @@ START_M, END_M, STEP_M = 1_300, 13_800, 10
 OFFSETS = [0, 4, 7.5, 11.5, 18, 28, 42]
 UNIT_M = 0.15
 LINE_UNDERBRIDGE_M = -1.8
+# The open cut of the Zimmerberg base tunnel lies beside the line from here on. The game does not draw that branch,
+# so its cut would be a row of deep holes: ground lower than both ends of a 110 m window is filled.
+PITS_FROM_M, PITS_ROWS = 12_900, 5
+
+
+def fill_pits(codes):
+    from numpy.lib.stride_tricks import sliding_window_view
+    rows = codes.reshape(-1, 2 * (len(OFFSETS) - 1))
+
+    def window(a, pick):
+        return pick(sliding_window_view(np.pad(a, ((PITS_ROWS, PITS_ROWS), (0, 0)), "edge"), 2 * PITS_ROWS + 1, axis=0), axis=-1)
+
+    first = (PITS_FROM_M - START_M) // STEP_M
+    out = rows.copy()
+    out[first:] = window(window(rows, np.max), np.min)[first:]
+    return out.reshape(-1)
 
 
 def load(points):
@@ -88,6 +104,7 @@ def main(path):
             for o in OFFSETS[1:]:
                 out.append(ground(e - dn * o * side, n + de * o * side) - z)
     codes = np.clip(np.rint(np.array(out) / UNIT_M), -127, 127).astype("i1")
+    codes = fill_pits(codes)
 
     # A street that crosses under the line opens the embankment. Keep each opening with its real ends.
     spans, begin = [], None
