@@ -17,7 +17,7 @@
   "platformHeightRealM": 0.55,
   "platformTopGameM": 0.96,
   "heroBoundsLocal": {
-    "alongMinM": -284,
+    "alongMinM": -297,
     "alongMaxM": 168,
     "leftMinM": -68,
     "leftMaxM": 68
@@ -81,28 +81,19 @@
     }
   },
   "trainShed": {
-    "type": "multi-nave-barrel",
-    "name": "5-Nave Cast-Iron & Glass Gleishalle",
-    "alongMinM": -158,
-    "alongMaxM": 34.5,
-    "colonnadeLeftXs": [-58.0, -34.2, -8.58, 14.0, 36.5, 58.5],
-    "naveCount": 5,
-    "springHeightM": 9.6,
-    "crownHeightM": 16.2,
-    "centralNaveCrownM": 17.2,
-    "trussPitchM": 12.0,
-    "skylightGlazingFraction": 0.46,
-    "ironHex": "#323942",
-    "zincHaunchHex": "#525b66",
-    "westPortalFanlightScreen": true
-  },
-  "canopies": {
-    "archetype": "cantilever-glass",
-    "alongMinM": -262,
-    "alongMaxM": -158,
-    "deckHeightAbovePlatformM": 4.5,
-    "postPitchM": 12.0,
-    "platformsCovered": [1, 2, 3]
+    "type": "multi-nave-arch",
+    "name": "Perronhalle (1933), riveted steel arches with ribbed glazing",
+    "source": "Column lines, nave count, west portal and platform edges left of Track 1: OSM and SWISSIMAGE. Heights, rib profile and rib pitch: estimated from photos. Naves right of Track 1 follow the game track pair.",
+    "alongMinM": -291,
+    "alongMaxM": 34.3,
+    "colonnadeLeftXs": [-50.4, -34.7, -21.44, -8.58, 5.0, 18.5, 35.6, 52.5],
+    "naveCount": 7,
+    "gutterHeightM": 7.6,
+    "crownHeightM": 12.6,
+    "ridgeSkylightTopM": 13.55,
+    "ribPitchM": 16.45,
+    "glazingBarPitchM": 0.9,
+    "westGableScreen": true
   },
   "signageAndFurniture": {
     "operator": "SBB",
@@ -115,7 +106,7 @@
       "alignment": "left",
       "typography": "Helvetica / SBB Sans bold"
     },
-    "trackLabels": ["Gleis 3 / 4", "Gleis 5 / 6", "Gleis 7 / 8"],
+    "trackLabels": ["8", "9", "10", "11", "12", "13", "14", "15"],
     "sectorLabels": ["Sektor A", "Sektor B", "Sektor C", "Sektor D"],
     "clockStyle": "swiss-mondaine",
     "furniture": [

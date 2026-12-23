@@ -6,6 +6,7 @@ import {
 } from '../world/GlobalRailNetwork'
 import type { StationDescriptor } from '../world/BiomeRegistry'
 import { buildYardTrackGeometry, rigidYardLine, throughContinuationEndZ, yardTrackGraphFor, type YardLineMap } from './yardTrackGeometry'
+import type { YardTrackGraph } from './yardTrackGraph'
 
 export const YARD_PLATFORM_TOP_Y = 0.96
 export const YARD_RAIL_HALF_GAUGE = 1.435 * 0.5
@@ -272,12 +273,21 @@ export const YARD_PAD_TOP_Y = -0.2
  * approach throat turnouts, and wide multi-track steel truss catenary portal gantries
  * (inspired by `01b-zurich-hb-tracks.jpg`) merged cleanly into `staticRoot`!
  */
+/** Zürich HB tracks 11 and 12 (orthophoto): the hub layout has no tracks left of Platform 1. */
+export const ZURICH_SURVEYED_TRACKS: YardTrackGraph = {
+  sidings: [
+    { x: 7.55, z0: -308, z1: 30.5 },
+    { x: 11.75, z0: -292, z1: 30.5 }
+  ],
+  turnouts: [{ parent: 1, child: 0, zParent: -352, zChild: -308 }]
+}
+
 export function buildStationYardTracksAndGantries(
   staticRoot: THREE.Group,
   layout: StationYardLayout,
   mats: YardArchitectMaterials,
   line?: YardLineMap,
-  options?: { skipBufferStops?: boolean; throughContinuationStartZ?: number }
+  options?: { skipBufferStops?: boolean; throughContinuationStartZ?: number; extraTracks?: YardTrackGraph }
 ): void {
   const endZ = layout.terminusEndZ
   if (endZ !== undefined && !options?.skipBufferStops) buildBufferStops(staticRoot, layout.trackLocalXs, endZ, mats)
@@ -306,6 +316,11 @@ export function buildStationYardTracksAndGantries(
   // through tracks visibly carry on past the stop with zero buffer wall.
   const map = line ?? rigidYardLine(layout)
   const graph = yardTrackGraphFor(layout)
+  if (options?.extraTracks) {
+    const at = graph.sidings.length
+    graph.sidings.push(...options.extraTracks.sidings)
+    graph.turnouts.push(...options.extraTracks.turnouts.map((t) => ({ ...t, parent: t.parent + at, child: t.child + at })))
+  }
   const throughContinuation =
     throughStartZ !== undefined ? { z0: throughStartZ - 2, z1: throughContinuationEndZ(layout, graph) } : undefined
   buildYardTrackGeometry(staticRoot, graph, map, mats, throughContinuation)

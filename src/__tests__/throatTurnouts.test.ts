@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import * as THREE from 'three/webgpu'
 import { afterAll, describe, expect, it } from 'vitest'
-import { computeStationYardLayout, clipPlatformSpan } from '../stations/StationYardArchitect'
+import { computeStationYardLayout, clipPlatformSpan, ZURICH_SURVEYED_TRACKS } from '../stations/StationYardArchitect'
 import { buildYardTrackGeometry, rigidYardLine, yardTrackGraphFor } from '../stations/yardTrackGeometry'
 import {
   KIT_TURNOUT_MIN_SPACING_M,
@@ -101,6 +101,14 @@ describe('procedural throat turnout hardware', () => {
     expect(maxCheckY).toBeGreaterThan(site.toeY + 0.02)
     expect(minCheckS).toBeLessThan(site.frogDistM - 1.5)
     expect(maxCheckS).toBeGreaterThan(site.frogDistM + 1.5)
+  })
+
+  it('keeps the surveyed Zürich HB tracks clear of the platforms they serve', () => {
+    const [track11, track12] = ZURICH_SURVEYED_TRACKS.sidings
+    const halfCar = 1.45
+    expect(track11.x - halfCar).toBeGreaterThan(5.95)
+    expect(track12.x + halfCar).toBeLessThan(13.8)
+    expect(track12.x - track11.x).toBeGreaterThan(3.5)
   })
 
   it('merges yard turnout hardware directly into YardTrackRails with 0 extra draw calls and platform clearance', () => {

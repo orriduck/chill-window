@@ -54,6 +54,8 @@ def get_station_materials():
         'roof_slate': make_pbr_material('roof_slate', '#3a424d', roughness=0.62, metallic=0.08),
         'iron_dark': make_pbr_material('iron_dark', '#2a3038', roughness=0.48, metallic=0.78),
         'steel_brushed': make_pbr_material('steel_brushed', '#9aa4ae', roughness=0.34, metallic=0.82),
+        'steel_painted': make_pbr_material('steel_painted', '#6b6d6b', roughness=0.55, metallic=0.10),
+        'glass_ribbed': make_pbr_material('glass_ribbed', '#c3cac6', roughness=0.42, metallic=0.02),
         'glass_canopy': make_pbr_material('glass_canopy', '#a6c2d8', roughness=0.14, metallic=0.08, alpha=0.42, double_sided=True),
         'window_glow': make_pbr_material('window_glow', '#f8dfaa', roughness=0.22, metallic=0.04, emissive_hex='#ffbc5e', emission_strength=1.8),
         'lamp_glow': make_pbr_material('lamp_glow', '#fff3d6', roughness=0.22, metallic=0.02, emissive_hex='#ffc46b', emission_strength=2.4),
