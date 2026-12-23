@@ -76,7 +76,7 @@ function srgbHexToLinearRgb(hex) {
  * spline, terrain, exclusion, and geometry builders as the client.
  */
 export async function loadBakeModules(server) {
-  const [net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod] = await Promise.all([
+  const [net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod] = await Promise.all([
     server.ssrLoadModule('/src/world/GlobalRailNetwork.ts'),
     server.ssrLoadModule('/src/world/WorldSpline.ts'),
     server.ssrLoadModule('/src/world/UnifiedWorldSurface.ts'),
@@ -87,9 +87,10 @@ export async function loadBakeModules(server) {
     server.ssrLoadModule('/src/world/stations/StationSurroundings.ts'),
     server.ssrLoadModule('/src/world/stations/streetPropGeometry.ts'),
     server.ssrLoadModule('/src/world/stations/railEdges.ts'),
-    server.ssrLoadModule('/src/world/railProfile.ts')
+    server.ssrLoadModule('/src/world/railProfile.ts'),
+    server.ssrLoadModule('/src/world/stations/viaduct.ts')
   ])
-  return { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod }
+  return { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod }
 }
 
 /** Splits an accumulator into near (within radiusM of stop) and outer triangles so near streets keep ~1.8 cm XZ + 1 mm Y precision. */
@@ -283,7 +284,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       return row
     }) }
   }
-  const { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod } = mods
+  const { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod } = mods
   const stationIdx = net.getStationIndexById(id)
   if (!stationIdx || stationIdx < 1) throw new Error(`station ${id} not found in GlobalRailNetwork`)
   const stopS = net.getStationStopS(stationIdx)
@@ -301,7 +302,13 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   const anchor = spline.sampleLocal(stopS).worldPos.clone()
   if (bostonDeparture) anchor.set(0, anchor.y, 0)
   const placer = surrMod.makePlacer(spline, surface, stopS, anchor)
+  if (beside?.rivers) placer.waterY = (a, l) => {
+    const river = kitsMod.riverAt(beside, a, l)
+    return river ? -kitsMod.STATION_KIT_GROUND_BELOW_RAIL_M + river.level : undefined
+  }
+  if (beside?.viaduct) placer.deckY = viaductMod.viaductDeck(beside, placer)
   const ex = surrMod.stationExclusion(id, stopS)
+  const below = beside ? viaductMod.openUnderViaduct(ex, beside) : ex
 
   const placements = []
   const ringA = geomMod.newAcc()
@@ -324,9 +331,9 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   const tileM = kit.tileM
   drain(geomMod.buildWater(kit, placer, streets, reachM))
   const classOf = geomMod.groundClasses(kit)
-  drain(geomMod.buildTrackside(placer, ex, streets, ROAD_MAX_DIST_M, water, classOf, geomMod.railYardAt(kit)))
+  drain(geomMod.buildTrackside(placer, below, streets, ROAD_MAX_DIST_M, water, classOf, geomMod.railYardAt(kit)))
   drain(
-    geomMod.buildGround(placer, ex, streets, ROAD_MAX_DIST_M, water, classOf, {
+    geomMod.buildGround(placer, below, streets, ROAD_MAX_DIST_M, water, classOf, {
       radiusM: reachM,
       keep: (al, lf) => cityTiles.has(kitsMod.builtUpTileKey(Math.floor(al / tileM), Math.floor(lf / tileM)))
     }, geomMod.railYardAt(kit))
@@ -334,14 +341,14 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   const compiledRoadGraph = roadGraph === undefined ? loadStationRoadGraph(id) : roadGraph
   const rampSides = []
   const farCrossings = geomMod.newAcc()
-  const roadSplat = bakeRoadSplat({ kit, placer, ex })
+  const roadSplat = bakeRoadSplat({ kit, placer, ex: below })
   const approach = id === 'beijing-south' && !compiledRoadGraph ? splitBeijingRoads(kit) : null
   if (approach) {
     drain(geomMod.buildRoads(kit, placer, ex, streets, reachM, { roadGraph: approach.roadGraph, omitCorridorRoads: true }))
     addBeijingFronts(approach.input, placements, placer, geomMod, ringA, streets)
   }
   drain(
-    geomMod.buildRoads(approach?.remainder ?? roadKit, placer, ex, streets, reachM, {
+    geomMod.buildRoads(approach?.remainder ?? roadKit, placer, below, streets, reachM, {
       roadGraph: compiledRoadGraph,
       belowGradeRoads,
       surveyedCutting: beside ? along => kitsMod.hasTrackside(beside, along) : undefined,
@@ -356,11 +363,12 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     const chunkOf = k => { if (!edges.has(k)) edges.set(k, geomMod.newAcc()); return edges.get(k) }
     const rimTrees = edgeMod.buildRailEdges(kit, placer, beside, past => splineMod.computeTunnelFactor(fold + past) > 0.05, chunkOf, edgeMod.edgeStyleOf(net.GLOBAL_STATIONS[stationIdx - 1].country), past => profileMod.openSideAt(id, past))
     for (const opening of beside.openings ?? []) geomMod.buildLineBridges(placer, chunkOf(Math.floor((opening[0] - beside.startM) / edgeMod.EDGE_CHUNK_M)), [opening])
+    viaductMod.buildViaduct(placer, beside, (along) => chunkOf(Math.floor((along - beside.startM) / edgeMod.EDGE_CHUNK_M)), edgeMod.EDGE_CHUNK_M)
     for (const { a, b, y } of rampSides) edgeMod.railing(chunkOf(-1), a, b, y, 0x565c60)
     kit = { ...kit, rimTrees }
   }
   if (!compiledRoadGraph) addShenlanApproach(kit, placer, ex, geomMod, streets)
-  drain(geomMod.buildTram(kit, placer, ex, streets, ROAD_MAX_DIST_M))
+  drain(geomMod.buildTram(kit, placer, below, streets, ROAD_MAX_DIST_M))
 
   if (footway) {
     const reserve = { ...ex, boxes: [...ex.boxes, ...ex.ballast, ...(Array.isArray(heroBounds) ? heroBounds : heroBounds ? [heroBounds] : [])] }
@@ -372,7 +380,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   }
 
   const props = { lamps: [], cars: [], bollards: [], signals: [] }
-  drain(geomMod.buildStreetProps(kit, placer, ex, props, { roadGraph: compiledRoadGraph }))
+  drain(geomMod.buildStreetProps(kit, placer, below, props, { roadGraph: compiledRoadGraph }))
 
   const ringC = geomMod.newAcc()
   drain(geomMod.buildRingC(kit, placer, ex, ringC, placements))

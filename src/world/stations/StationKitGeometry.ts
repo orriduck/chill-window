@@ -127,6 +127,10 @@ export interface KitPlacer {
   line(along: number): { x: number; z: number; lx: number; lz: number; y?: number }
   /** True game rail-top height at anchor-relative XZ (resolves inbound vs outbound branch on reversing stations). */
   railY?(x: number, z: number, ga: number): number | undefined
+  /** Rail top on the deck of a viaduct at line coordinates [along, left], undefined beside it. */
+  deckY?(along: number, left: number): number | undefined
+  /** Level of a mapped river at station coordinates. */
+  waterY?(a: number, l: number): number | undefined
   /** The surveyed line by the distances of its `trackside` data, like `line`: past the fold `foldS` of a reversing station, else along from the stop. */
   foldS?: number
   departure?(pastFoldM: number): { x: number; z: number; lx: number; lz: number; y: number }
@@ -3545,7 +3549,7 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, ma
       const base = acc.pos.length / 3
       for (const [a, l] of pts) {
         const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
-        pushVert(acc, x, placer.ground(x, z).high + WATER_LIFT_M, z, 0, 1, 0, c, SURF_GLASS)
+        pushVert(acc, x, (placer.waterY?.(a, l) ?? placer.ground(x, z).high + WATER_LIFT_M), z, 0, 1, 0, c, SURF_GLASS)
       }
       for (const [i, j, k] of tris) upTri(acc, base + i, base + j, base + k)
       yield
@@ -3558,7 +3562,7 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, ma
       let idx = vertCache.get(key)
       if (idx === undefined) {
         const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
-        idx = pushVert(acc, x, placer.ground(x, z).high + WATER_LIFT_M, z, 0, 1, 0, c, SURF_GLASS)
+        idx = pushVert(acc, x, (placer.waterY?.(a, l) ?? placer.ground(x, z).high + WATER_LIFT_M), z, 0, 1, 0, c, SURF_GLASS)
         vertCache.set(key, idx)
       }
       return idx

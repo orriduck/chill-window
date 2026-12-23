@@ -35,6 +35,7 @@ export interface KitTrackPlacer {
   line(along: number): { x: number; z: number; lx: number; lz: number; y?: number }
   /** True game rail-top height at `(x, z)` (resolves inbound vs outbound branch on reversing stations). */
   railY?(x: number, z: number, ga: number): number | undefined
+  deckY?(along: number, left: number): number | undefined
 }
 
 export interface KitTrackExclusion {
@@ -122,6 +123,8 @@ const SWITCH_REACH_M = 1.2
 const FOLD_COS = Math.cos((20 * Math.PI) / 180)
 const LEVEL_NEAR_M = 4
 const LEVEL_FAR_M = 9
+/** The bed of a track on a viaduct ends on its deck. */
+const DECK_TOE_M = -0.5
 const EDGE_TOL_M = KIT_TRACK_STEP_M * 1.5
 /** Two run ends closer than this meet (m). */
 export const JOIN_TOL_M = 0.05
@@ -585,10 +588,11 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       const tracks = gameTracks(p.ga)
       const near = tracks.length ? Math.min(...tracks.map((t) => Math.abs(p.gl - t))) : Infinity
       const railY = near < LEVEL_FAR_M ? (placer.railY ? placer.railY(p.x, p.z, p.ga) : placer.line(p.ga).y) : undefined
-      const w = railY === undefined ? 0 : 1 - smootherstep((near - LEVEL_NEAR_M) / (LEVEL_FAR_M - LEVEL_NEAR_M))
+      const deck = placer.deckY?.(p.ga, p.gl)
+      const w = deck !== undefined ? 1 : railY === undefined ? 0 : 1 - smootherstep((near - LEVEL_NEAR_M) / (LEVEL_FAR_M - LEVEL_NEAR_M))
       const flat = kitFlatY(g, p.gl)
-      const y = w > 0 ? flat + (railY! - RAIL_STACK_M - flat) * w : flat
-      pts.push({ x: p.x, z: p.z, y, toe: Math.min(0, g.low - y) - 0.05, along, ga: p.ga, gl: p.gl })
+      const y = w > 0 ? flat + ((deck ?? railY!) - RAIL_STACK_M - flat) * w : flat
+      pts.push({ x: p.x, z: p.z, y, toe: deck !== undefined ? DECK_TOE_M : Math.min(0, g.low - y) - 0.05, along, ga: p.ga, gl: p.gl })
     }
     pc.run = pts
   }
@@ -623,7 +627,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
           p.x += dx * f
           p.z += dz * f
           p.y += dy * f
-          p.toe = Math.min(0, placer.ground(p.x, p.z).low - p.y) - 0.05
+          p.toe = placer.deckY?.(p.ga, p.gl) !== undefined ? DECK_TOE_M : Math.min(0, placer.ground(p.x, p.z).low - p.y) - 0.05
         }
         for (let k = 1; k < pts.length; k++) pts[k].along = pts[k - 1].along + Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z)
       }

@@ -1,5 +1,5 @@
 import { decodeKitRoad, orientTri, pushVert, rgb, EDGE_CONCRETE_CODE, EDGE_HEDGE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, SURF_PLAIN, type Acc, type KitPlacer, type StationKitData } from './StationKitGeometry'
-import { hasTrackside, openingDepth, type Trackside } from './trackside'
+import { hasTrackside, openingDepth, viaductTracks, type Trackside } from './trackside'
 
 /**
  * What stands between a surveyed line and the land beside it. The kind follows from the measured ground and the
@@ -18,8 +18,11 @@ export interface EdgeStyle {
 /** Swiss main line, after cab views of the Zürich lake line. */
 export const SWISS_EDGES: EdgeStyle = { bankWallM: 1.5, tallWallM: 4.2, noiseWallM: 2, openNoiseWallM: 1.1, rimTreePitchM: 11 }
 
+/** Estimated from photos of the grey metal walls on the Innsbruck viaduct. No cab view was checked. */
+export const AUSTRIAN_EDGES: EdgeStyle = { bankWallM: 1.5, tallWallM: 4.2, noiseWallM: 2.2, openNoiseWallM: 1.1, rimTreePitchM: 14 }
+
 /** By `country` of the station. A country with a surveyed line needs its own entry, after cab views of that line. */
-const EDGE_STYLES: Record<string, EdgeStyle> = { Switzerland: SWISS_EDGES }
+const EDGE_STYLES: Record<string, EdgeStyle> = { Switzerland: SWISS_EDGES, Austria: AUSTRIAN_EDGES }
 
 export function edgeStyleOf(country: string): EdgeStyle {
   const style = EDGE_STYLES[country]
@@ -112,9 +115,11 @@ const hash = (n: number) => { const v = Math.sin(n * 127.1) * 43758.5453; return
 export function buildRailEdges(kit: StationKitData, placer: KitPlacer, side: Trackside, covered: (pastFoldM: number) => boolean, chunkOf: (index: number) => Acc, style: EdgeStyle, openSide: (pastFoldM: number) => -1 | 1 | 0): number[] {
   const first = side.startM, last = side.startM + (side.rows - 1) * side.stepM - 100
   const rows: EdgeRow[] = []
+  /** The yard tracks still fan out in front of a viaduct: an edge there would cross them. */
+  const yardEnd = (past: number) => side.gap !== undefined && side.viaduct !== undefined && past > side.gap[1] - 1 && past < side.viaduct.fromM
   for (let past = first; past <= last; past += ROW_M) {
     const p = placer.departure!(past)
-    rows.push({ past, x: p.x, z: p.z, y: p.y, rx: -p.lx, rz: -p.lz, open: hasTrackside(side, past, 100) && !covered(past) && !covered(past - 6) && !covered(past + 6) && openingDepth(side, past) === null })
+    rows.push({ past, x: p.x, z: p.z, y: p.y, rx: -p.lx, rz: -p.lz, open: hasTrackside(side, past, 100) && !covered(past) && !covered(past - 6) && !covered(past + 6) && openingDepth(side, past) === null && viaductTracks(side, past) === null && !yardEnd(past) })
   }
   const toWorld = (a: number, l: number): [number, number] => [placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l]
   const houses = new PointGrid(20), roads = new PointGrid(20)
