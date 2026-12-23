@@ -1,5 +1,7 @@
 import type { Group } from 'three/webgpu'
-import { trackMaterials, trackMeshSteps, type TrackPathPoint } from '../../trackGeometry'
+import { trackMaterials, type TrackPathPoint } from '../../trackGeometry'
+import { LineJoins } from '../../lineJoins'
+import { trackMeshSteps } from '../../trackMeshes'
 import {
   IRON, PartMesher, bench, car, contains, cupola, lamp, pitchedRoof, rectangles, windows,
   type Point, type Rect, type RoofStyle, type Surface,
@@ -49,6 +51,10 @@ const HALL = { north: 3.45, south: -12.2, height: 6.8 }
 const REACH_M = 138
 const NEAR_M = 70
 const TRACK_STEP_M = 8
+/** A mapped track nearer to a running track than this is that track. */
+const LINE_COPY_M = 3.3
+/** Length of the switch that leads a side track onto the line. */
+const JOIN_M = 40
 const HOUSE = ['#e9e6dc', '#d8d5c8', '#b9c2c6', '#dcd2ae', '#8fa1ad', '#a9b39a', '#f0eee8', '#8c3f35', '#c7b79a']
 const BRICK = ['#8a4636', '#9a5341', '#7b4034', '#a0644c']
 const PALE = ['#c9c4b8', '#b7b9b8', '#d6d1c4', '#a5a7a6']
@@ -67,7 +73,7 @@ export function buildStation(name: string, plan: StationPlan, rail: readonly Rai
 }
 
 /** The same work in small steps, so that a moving train keeps its frame rate. */
-export function* stationSteps(name: string, plan: StationPlan, rail: readonly RailRow[], firstAlong: number): Generator<void, Group> {
+export function* stationSteps(name: string, plan: StationPlan, rail: readonly RailRow[], firstAlong: number, siteS = 0): Generator<void, Group> {
   const plinth = plan.plinth ?? 1.2
   const m = new PartMesher()
   const lastAlong = firstAlong + rail.length - 1
@@ -300,23 +306,43 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
   }
   for (const path of plan.paths) ribbon(points(path), 1.6, () => GROUND + 0.07, 'paint', '#76746d', (x, z) => clearOfRail(x, z, 2.4) && !inBuilding(x, z) && !lots.some(lot => contains(lot, x, z)))
 
+  const onLine = ([x, z]: Point) => { const { left } = toRail(x, z); return Math.min(Math.abs(left), Math.abs(left - TRACK_2)) <= LINE_COPY_M }
+  /** Leads a side track from its last point `b` onto the nearer running track, in the direction it comes from `a`. */
+  function joinLine(a: Point, b: Point): Point[] {
+    const p = toRail(...a), q = toRail(...b), way = Math.sign(q.along - p.along), run = Math.abs(q.along - p.along)
+    const target = Math.abs(q.left) < Math.abs(q.left - TRACK_2) ? 0 : TRACK_2, off = q.left - target
+    if (!way || q.along + way * JOIN_M > lastAlong - 1 || q.along + way * JOIN_M < firstAlong + 1) return []
+    const slope = Math.max(-0.12, Math.min(0.12, run > 1 ? (q.left - p.left) / run : 0))
+    return Array.from({ length: JOIN_M / 4 }, (_, i) => {
+      const t = (i + 1) / (JOIN_M / 4), left = target + off * (2 * t ** 3 - 3 * t ** 2 + 1) + slope * JOIN_M * (t ** 3 - 2 * t ** 2 + t)
+      return fromRail(q.along + way * JOIN_M * t, left)
+    })
+  }
+
   // Yard and branch tracks. The game draws the two running tracks itself.
   const sideTracks: TrackPathPoint[][] = []
   for (const track of plan.tracks) {
     yield
-    const row = points(track)
-    let piece: TrackPathPoint[] = []
-    const add = (x: number, z: number) => {
-      if (clearOfRail(x, z, 3.3)) { piece.push([x, 0, z]); return }
-      if (piece.length > 1) sideTracks.push(piece)
-      piece = []
-    }
+    const row = points(track), steps: Point[] = []
     row.forEach(([x, z], i) => {
       const [px, pz] = row[Math.max(0, i - 1)], n = Math.ceil(Math.hypot(x - px, z - pz) / TRACK_STEP_M)
-      for (let k = 1; k < n; k++) add(px + (x - px) * k / n, pz + (z - pz) * k / n)
-      add(x, z)
+      for (let k = 1; k < n; k++) steps.push([px + (x - px) * k / n, pz + (z - pz) * k / n])
+      steps.push([x, z])
     })
-    if (piece.length > 1) sideTracks.push(piece)
+    let piece: Point[] = [], from = 0
+    const close = (to: number) => {
+      if (piece.length > 1) {
+        const before = from > 0 && onLine(steps[from - 1]) ? joinLine(piece[1], piece[0]) : [], after = to < steps.length && onLine(steps[to]) ? joinLine(piece[piece.length - 2], piece[piece.length - 1]) : []
+        sideTracks.push([...before.reverse(), ...piece, ...after].map(([x, z]) => [x, 0, z]))
+      }
+      piece = []
+    }
+    steps.forEach(([x, z], i) => {
+      if (!clearOfRail(x, z, LINE_COPY_M)) { close(i); return }
+      if (!piece.length) from = i
+      piece.push([x, z])
+    })
+    close(steps.length)
   }
 
   function fenceRow(row: Point[], y: number, h: number, keep = (_x: number, _z: number) => true): void {
@@ -669,8 +695,9 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
   }
   const station = m.build(name)
   if (sideTracks.length) {
-    const { ballast, bed, rail, sleepers } = yield* trackMeshSteps(name, sideTracks, trackMaterials('timber'))
-    station.add(ballast, bed, rail!, sleepers!)
+    const joins = new LineJoins(), side = yield* trackMeshSteps(name, sideTracks, trackMaterials('timber'), { joins, fixedFromS: siteS + firstAlong, fixed: [0, TRACK_2].map((left) => rail.filter((_, i) => i % 6 === 0).map(([x, z, lx, lz]): TrackPathPoint => [x + lx * left, 0, z + lz * left])) })
+    station.userData.joins = joins
+    station.add(side.ballast, side.bed, side.rail!, side.sleepers!)
   }
   station.userData.decks = decks.map(d => [[d.from, d.inner], [d.to, d.inner], [d.to, d.outer], [d.from, d.outer]].flatMap(([along, left]) => fromRail(along, left)))
   return station

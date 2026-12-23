@@ -1,7 +1,3 @@
-import * as THREE from 'three/webgpu'
-import { smootherstep01, type YardTrackGraph, type YardTurnout } from './yardTrackGraph'
-import type { KitTrackGraph, KitTrackPoint } from '../world/stations/kitTrackGraph'
-
 /** Standard railway track gauge (m) and half-gauge (m). */
 export const TURNOUT_GAUGE_M = 1.435
 export const TURNOUT_HALF_GAUGE_M = TURNOUT_GAUGE_M * 0.5
@@ -17,25 +13,7 @@ export const TURNOUT_HALF_GAUGE_M = TURNOUT_GAUGE_M * 0.5
  */
 export const TURNOUT_TRIS_PER_SITE = 158
 
-/** Priority throat radius around station stops (m). */
-export const THROAT_PRIORITY_RADIUS_M = 120
-/** Outer radius around station stop for kit track-graph turnout hardware (m). */
-export const KIT_TURNOUT_MAX_DIST_M = 550
-/** Max lateral distance from the mainline for kit turnout hardware (m, strictly within RAIL_3D_MAX_M = 150 m). */
-export const KIT_TURNOUT_MAX_LATERAL_M = 80
-/** Minimum spacing between emitted kit turnout hardware sites (m) to prevent double-emitting at slip switches. */
-export const KIT_TURNOUT_MIN_SPACING_M = 10
-/** Per-station cap on kit turnout sites so yard (<= 1,264 tris) + kit (<= 4,424 tris) stays within ~2k–6k tris max. */
-export const MAX_KIT_TURNOUT_SITES = 28
-
-/** Diverging angle band (degrees) that separates real kit track switches from collinear OSM way splits. */
-const MIN_JUNCTION_ANGLE_DEG = 2.5
-const MAX_JUNCTION_ANGLE_DEG = 38
-const MIN_FROG_DIST_M = 10
-const MAX_FROG_DIST_M = 30
-
-export type TurnoutSiteKind = 'yard' | 'kit-turnout' | 'kit-junction'
-export type TurnoutPartKind = 'blade' | 'frog' | 'wing' | 'check' | 'rod' | 'box' | 'box-lid'
+export type TurnoutPartKind = 'blade' | 'frog' | 'plate' | 'wing' | 'check' | 'rod' | 'box' | 'box-lid'
 
 export interface TrackFrame {
   x: number
@@ -48,7 +26,6 @@ export interface TrackFrame {
 }
 
 export interface TurnoutSite {
-  kind: TurnoutSiteKind
   /** Switch toe position on parent track centerline (local X, Y at rail top, Z). */
   toeX: number
   toeY: number
@@ -63,12 +40,12 @@ export interface TurnoutSite {
   lz: number
   /** Diverging side: `+1` toward `+left`, `-1` toward `-left`. */
   branchSign: 1 | -1
+  /** Side of the point machine, 0 where tracks on both sides leave no room for it. By default the diverging side. */
+  machineSide?: 1 | -1 | 0
   /** Distance from switch toe to V-frog nose where diverging inner rail crosses parent stock rail (m). */
   frogDistM: number
   /** Switch blade length from toe to heel (m). */
   bladeLenM: number
-  /** Distance from station stop (m), used for priority sorting. */
-  distFromStopM: number
   /** Unsigned diverging centerline offset magnitude `d(s) >= 0` at distance `s` from toe along parent track. */
   offsetAt(s: number): number
   /** Optional curved parent-track centerline frame at distance `s` from the toe (prevents tangent drift on curved throats). */
@@ -86,395 +63,21 @@ export interface TurnoutGeometrySink {
   ): void
 }
 
-export interface YardLineMapperLike {
-  track2X(z: number): number
-  toLocal(z: number, x: number, out: THREE.Vector3): THREE.Vector3
-}
-
 function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v
 }
 
-/** Solve `offsetAt(s) === TURNOUT_GAUGE_M` on `[0, maxS]` via bisection. */
-function solveFrogDistance(offsetAt: (s: number) => number, maxS: number): number {
-  const hiLim = Math.max(MIN_FROG_DIST_M, maxS)
-  if (offsetAt(hiLim) < TURNOUT_GAUGE_M) {
-    return clamp(hiLim * 0.5, MIN_FROG_DIST_M, MAX_FROG_DIST_M)
-  }
+/** Distance from the toe to the crossing of the two inner rails: `offsetAt(s) === TURNOUT_GAUGE_M`. Null where the tracks do not part that far. */
+export function frogDistance(offsetAt: (s: number) => number, maxS: number): number | null {
+  if (offsetAt(maxS) < TURNOUT_GAUGE_M) return null
   let lo = 0
-  let hi = hiLim
-  for (let i = 0; i < 12; i++) {
+  let hi = maxS
+  for (let i = 0; i < 14; i++) {
     const mid = (lo + hi) * 0.5
     if (offsetAt(mid) >= TURNOUT_GAUGE_M) hi = mid
     else lo = mid
   }
-  return clamp((lo + hi) * 0.5, MIN_FROG_DIST_M, MAX_FROG_DIST_M)
-}
-
-/**
- * Derive exact switch-toe turnout sites for every turnout in a station's procedural yard ladder.
- * Uses the exact same `YardLineMap` as `buildYardTrackGeometry` (including curved `frameAt(s)` sampling along the
- * spline), guaranteeing millimetre-accurate alignment on both straight and curved station throats.
- */
-export function detectYardTurnoutSites(
-  graph: YardTrackGraph,
-  map: YardLineMapperLike,
-  bedOffsetY: number
-): TurnoutSite[] {
-  const sites: TurnoutSite[] = []
-  const p0 = new THREE.Vector3()
-  const p1 = new THREE.Vector3()
-  const pMid = new THREE.Vector3()
-
-  for (const t of graph.turnouts) {
-    const site = yardTurnoutToSite(t, graph, map, bedOffsetY, p0, p1, pMid)
-    if (site) sites.push(site)
-  }
-  return sites
-}
-
-function yardTurnoutToSite(
-  t: YardTurnout,
-  graph: YardTrackGraph,
-  map: YardLineMapperLike,
-  bedOffsetY: number,
-  p0: THREE.Vector3,
-  p1: THREE.Vector3,
-  pMid: THREE.Vector3
-): TurnoutSite | null {
-  const child = graph.sidings[t.child]
-  if (!child) return null
-  const L = Math.abs(t.zChild - t.zParent)
-  if (L < 8) return null
-  const dir = t.zChild >= t.zParent ? 1 : -1
-  const parentXAt = (z: number) => (t.parent < 0 ? map.track2X(z) : graph.sidings[t.parent].x)
-  const px0 = parentXAt(t.zParent)
-  const dxTotal = child.x - px0
-  if (Math.abs(dxTotal) < TURNOUT_GAUGE_M * 0.8) return null
-
-  const sampleFrame = (s: number): TrackFrame => {
-    const z = t.zParent + dir * s
-    const px = parentXAt(z)
-    const h = 1.0
-    const za = z - dir * h
-    const zb = z + dir * h
-    map.toLocal(z, px, p0)
-    map.toLocal(za, parentXAt(za), pMid)
-    map.toLocal(zb, parentXAt(zb), p1)
-    const tx = p1.x - pMid.x
-    const tz = p1.z - pMid.z
-    const tl = Math.hypot(tx, tz) || 1
-    const fx = tx / tl
-    const fz = tz / tl
-    return { x: p0.x, y: p0.y, z: p0.z, fx, fz, lx: fz, lz: -fx }
-  }
-
-  const f0 = sampleFrame(0)
-  // Determine exact world-space diverging side using a midpoint sample on the turnout curve relative to the parent frame there.
-  const halfS = L * 0.5
-  const fHalf = sampleFrame(halfS)
-  const zHalf = t.zParent + dir * halfS
-  const xHalf = parentXAt(zHalf) + (child.x - parentXAt(zHalf)) * smootherstep01(0.5)
-  map.toLocal(zHalf, xHalf, pMid)
-  const sideProj = (pMid.x - fHalf.x) * fHalf.lx + (pMid.z - fHalf.z) * fHalf.lz
-  const branchSign: 1 | -1 = sideProj >= 0 ? 1 : -1
-
-  const offsetAt = (s: number) => {
-    const z = t.zParent + dir * clamp(s, 0, L)
-    return Math.abs(child.x - parentXAt(z)) * smootherstep01(clamp(s / L, 0, 1))
-  }
-  const frogDistM = solveFrogDistance(offsetAt, L)
-  const bladeLenM = clamp(frogDistM * 0.36, 4.5, 8.5)
-
-  return {
-    kind: 'yard',
-    toeX: f0.x,
-    toeY: f0.y,
-    toeZ: f0.z,
-    bedY: f0.y + bedOffsetY,
-    fx: f0.fx,
-    fz: f0.fz,
-    lx: f0.lx,
-    lz: f0.lz,
-    branchSign,
-    frogDistM,
-    bladeLenM,
-    distFromStopM: Math.hypot(f0.x, f0.z),
-    offsetAt,
-    frameAt: sampleFrame
-  }
-}
-
-export interface KitTurnoutPlacerLike {
-  line(along: number): { x: number; z: number; lx: number; lz: number; y?: number }
-}
-
-/**
- * Detect authentic throat turnout sites from a compiled `KitTrackGraph`:
- * 1. Kit turnouts (`end === 'turnout'`) where an OSM branch merges onto a game track.
- * 2. True diverging kit junctions (`end === 'junction'`) where an OSM track splits off another run at a switch angle
- *    (`2.5°..38°`), ignoring collinear OSM way splits.
- * Prioritizes sites within `THROAT_PRIORITY_RADIUS_M` (120 m) of the station stop, deduplicates within
- * `KIT_TURNOUT_MIN_SPACING_M`, and caps at `MAX_KIT_TURNOUT_SITES` to stay within the per-station triangle budget.
- */
-export function detectKitTurnoutSites(
-  graph: KitTrackGraph,
-  placer: KitTurnoutPlacerLike,
-  kitRailHeights: (p: KitTrackPoint) => { railTopY: number; bedY: number },
-  maxSites = MAX_KIT_TURNOUT_SITES
-): TurnoutSite[] {
-  const candidates: TurnoutSite[] = []
-
-  // Build lightweight spatial grid over all run segments for fast junction partner lookup.
-  const cellM = 20
-  const grid = new Map<string, { ri: number; segIdx: number; a: KitTrackPoint; b: KitTrackPoint }[]>()
-  for (let ri = 0; ri < graph.runs.length; ri++) {
-    const pts = graph.runs[ri].pts
-    for (let i = 1; i < pts.length; i++) {
-      const a = pts[i - 1]
-      const b = pts[i]
-      const mx = (a.x + b.x) * 0.5
-      const mz = (a.z + b.z) * 0.5
-      const k = `${Math.floor(mx / cellM)},${Math.floor(mz / cellM)}`
-      let list = grid.get(k)
-      if (!list) grid.set(k, (list = []))
-      list.push({ ri, segIdx: i - 1, a, b })
-    }
-  }
-
-  for (let ri = 0; ri < graph.runs.length; ri++) {
-    const run = graph.runs[ri]
-    if (run.pts.length < 2) continue
-    for (const side of [0, 1] as const) {
-      const end = run.ends[side]
-      if (end !== 'turnout' && end !== 'junction') continue
-      const p = side === 0 ? run.pts[0] : run.pts[run.pts.length - 1]
-      const distFromStopM = Math.hypot(p.x, p.z)
-      if (distFromStopM > KIT_TURNOUT_MAX_DIST_M || Math.abs(p.gl) > KIT_TURNOUT_MAX_LATERAL_M) continue
-
-      const ordered = side === 0 ? run.pts : [...run.pts].reverse()
-      const q = ordered[1]
-      const rdx = q.x - p.x
-      const rdz = q.z - p.z
-      const rdl = Math.hypot(rdx, rdz)
-      if (rdl < 0.2) continue
-      const rux = rdx / rdl
-      const ruz = rdz / rdl
-
-      let pfx = 0
-      let pfz = 0
-      let frameAt: ((s: number) => TrackFrame) | undefined
-
-      if (end === 'turnout') {
-        const ln0 = placer.line(p.ga)
-        const lnPlus = placer.line(p.ga + 2)
-        let gx = lnPlus.x - ln0.x
-        let gz = lnPlus.z - ln0.z
-        let gl = Math.hypot(gx, gz)
-        if (gl < 0.1) {
-          gx = -ln0.lz
-          gz = ln0.lx
-          gl = Math.hypot(gx, gz) || 1
-        }
-        gx /= gl
-        gz /= gl
-        const dirAlong = gx * rux + gz * ruz >= 0 ? 1 : -1
-        pfx = gx * dirAlong
-        pfz = gz * dirAlong
-        const { railTopY } = kitRailHeights(p)
-        // Follow the curved game-track centerline offset at `p.gl` when `line(ga)` tracks the local curve.
-        const originCheck = Math.hypot(ln0.x + ln0.lx * p.gl - p.x, ln0.z + ln0.lz * p.gl - p.z)
-        if (originCheck < 1.5) {
-          const latOffset = p.gl
-          frameAt = (s: number) => {
-            const a = p.ga + dirAlong * s
-            const la = placer.line(a)
-            const lb = placer.line(a + dirAlong * 1.5)
-            const px = la.x + la.lx * latOffset
-            const pz = la.z + la.lz * latOffset
-            const nx = lb.x + lb.lx * latOffset - px
-            const nz = lb.z + lb.lz * latOffset - pz
-            const nl = Math.hypot(nx, nz) || 1
-            const fx = nx / nl
-            const fz = nz / nl
-            return { x: px, y: railTopY, z: pz, fx, fz, lx: fz, lz: -fx }
-          }
-        }
-      } else {
-        const cx = Math.floor(p.x / cellM)
-        const cz = Math.floor(p.z / cellM)
-        let bestD = 0.18
-        let bestSeg: { ri: number; segIdx: number; a: KitTrackPoint; b: KitTrackPoint; t: number } | null = null
-        for (let dx = -1; dx <= 1; dx++) {
-          for (let dz = -1; dz <= 1; dz++) {
-            const list = grid.get(`${cx + dx},${cz + dz}`)
-            if (!list) continue
-            for (const seg of list) {
-              if (seg.ri === ri) continue
-              const sx = seg.b.x - seg.a.x
-              const sz = seg.b.z - seg.a.z
-              const sl2 = sx * sx + sz * sz || 1
-              const t = clamp(((p.x - seg.a.x) * sx + (p.z - seg.a.z) * sz) / sl2, 0, 1)
-              const d = Math.hypot(p.x - seg.a.x - sx * t, p.z - seg.a.z - sz * t)
-              if (d < bestD) {
-                bestD = d
-                bestSeg = { ...seg, t }
-              }
-            }
-          }
-        }
-        if (!bestSeg) continue
-        const sx = bestSeg.b.x - bestSeg.a.x
-        const sz = bestSeg.b.z - bestSeg.a.z
-        const sl = Math.hypot(sx, sz)
-        if (sl < 0.2) continue
-        const partnerDir = sx * rux + sz * ruz >= 0 ? 1 : -1
-        const gx = (sx / sl) * partnerDir
-        const gz = (sz / sl) * partnerDir
-        const dot = clamp(gx * rux + gz * ruz, -1, 1)
-        const angDeg = (Math.acos(Math.abs(dot)) * 180) / Math.PI
-        if (angDeg < MIN_JUNCTION_ANGLE_DEG || angDeg > MAX_JUNCTION_ANGLE_DEG) continue
-        pfx = gx
-        pfz = gz
-
-        // Sample curved partner polyline along `partnerDir` starting from the exact join point.
-        const partnerPts = graph.runs[bestSeg.ri].pts
-        const joinAlong = bestSeg.a.along + (bestSeg.b.along - bestSeg.a.along) * bestSeg.t
-        const { railTopY } = kitRailHeights(p)
-        frameAt = (s: number) => {
-          const targetAlong = joinAlong + partnerDir * s
-          if (targetAlong <= partnerPts[0].along) {
-            return { x: p.x + pfx * s, y: railTopY, z: p.z + pfz * s, fx: pfx, fz: pfz, lx: pfz, lz: -pfx }
-          }
-          const last = partnerPts[partnerPts.length - 1]
-          if (targetAlong >= last.along) {
-            return { x: p.x + pfx * s, y: railTopY, z: p.z + pfz * s, fx: pfx, fz: pfz, lx: pfz, lz: -pfx }
-          }
-          for (let k = 1; k < partnerPts.length; k++) {
-            const a = partnerPts[k - 1], b = partnerPts[k]
-            if (targetAlong <= b.along) {
-              const span = b.along - a.along
-              const u = span > 1e-5 ? (targetAlong - a.along) / span : 0
-              const px = a.x + (b.x - a.x) * u
-              const pz = a.z + (b.z - a.z) * u
-              const ddx = (b.x - a.x) * partnerDir
-              const ddz = (b.z - a.z) * partnerDir
-              const ddl = Math.hypot(ddx, ddz) || 1
-              const fx = ddx / ddl
-              const fz = ddz / ddl
-              return { x: px, y: railTopY, z: pz, fx, fz, lx: fz, lz: -fx }
-            }
-          }
-          return { x: p.x + pfx * s, y: railTopY, z: p.z + pfz * s, fx: pfx, fz: pfz, lx: pfz, lz: -pfx }
-        }
-      }
-
-      const site = kitRunToSite(
-        end === 'turnout' ? 'kit-turnout' : 'kit-junction',
-        ordered,
-        pfx,
-        pfz,
-        distFromStopM,
-        kitRailHeights,
-        frameAt
-      )
-      if (site) candidates.push(site)
-    }
-  }
-
-  // Sort: within 120 m throat priority band first, then turnouts before junctions, then closest to stop + mainline.
-  candidates.sort((a, b) => {
-    const aNear = a.distFromStopM <= THROAT_PRIORITY_RADIUS_M ? 0 : 1
-    const bNear = b.distFromStopM <= THROAT_PRIORITY_RADIUS_M ? 0 : 1
-    if (aNear !== bNear) return aNear - bNear
-    const aKind = a.kind === 'kit-turnout' ? 0 : 1
-    const bKind = b.kind === 'kit-turnout' ? 0 : 1
-    if (aKind !== bKind) return aKind - bKind
-    return a.distFromStopM - b.distFromStopM
-  })
-
-  const picked: TurnoutSite[] = []
-  for (const c of candidates) {
-    if (picked.length >= maxSites) break
-    if (picked.some((e) => Math.hypot(e.toeX - c.toeX, e.toeZ - c.toeZ) < KIT_TURNOUT_MIN_SPACING_M)) continue
-    picked.push(c)
-  }
-  return picked
-}
-
-function kitRunToSite(
-  kind: 'kit-turnout' | 'kit-junction',
-  ordered: readonly KitTrackPoint[],
-  fx: number,
-  fz: number,
-  distFromStopM: number,
-  kitRailHeights: (p: KitTrackPoint) => { railTopY: number; bedY: number },
-  frameAt?: (s: number) => TrackFrame
-): TurnoutSite | null {
-  const toe = ordered[0]
-  const lx = fz
-  const lz = -fx
-
-  // Project departing kit run vertices into the local (s along parent centerline, lat along parent left) frame up to 45 m.
-  const samplesS: number[] = [0]
-  const samplesLat: number[] = [0]
-  let sideHint = 0
-  for (let i = 1; i < ordered.length; i++) {
-    const dx = ordered[i].x - toe.x
-    const dz = ordered[i].z - toe.z
-    const sApprox = dx * fx + dz * fz
-    if (sApprox <= samplesS[samplesS.length - 1] + 0.05) continue
-    const fr = frameAt ? frameAt(sApprox) : { x: toe.x + fx * sApprox, y: toe.y, z: toe.z + fz * sApprox, fx, fz, lx, lz }
-    const lat = (ordered[i].x - fr.x) * fr.lx + (ordered[i].z - fr.z) * fr.lz
-    samplesS.push(sApprox)
-    samplesLat.push(lat)
-    if (sideHint === 0 && Math.abs(lat) >= 0.25) sideHint = lat > 0 ? 1 : -1
-    if (sApprox > 45) break
-  }
-  if (samplesS.length < 2 || sideHint === 0) return null
-  const branchSign: 1 | -1 = sideHint > 0 ? 1 : -1
-
-  const absLat = samplesLat.map((l) => Math.max(0, l * branchSign))
-  const maxS = samplesS[samplesS.length - 1]
-  const maxSep = absLat[absLat.length - 1]
-  if (maxSep < 0.8) return null
-
-  const offsetAt = (s: number): number => {
-    if (s <= 0) return 0
-    for (let i = 1; i < samplesS.length; i++) {
-      if (s <= samplesS[i]) {
-        const span = samplesS[i] - samplesS[i - 1]
-        const t = span > 1e-5 ? (s - samplesS[i - 1]) / span : 0
-        return absLat[i - 1] + (absLat[i] - absLat[i - 1]) * t
-      }
-    }
-    const n = samplesS.length
-    const ds = samplesS[n - 1] - samplesS[n - 2]
-    const slope = ds > 1e-5 ? Math.max(0.05, (absLat[n - 1] - absLat[n - 2]) / ds) : 0.1
-    return absLat[n - 1] + (s - samplesS[n - 1]) * slope
-  }
-
-  const frogDistM = solveFrogDistance(offsetAt, Math.max(maxS, MAX_FROG_DIST_M))
-  const bladeLenM = clamp(frogDistM * 0.36, 4.5, 8.5)
-  const { railTopY, bedY } = kitRailHeights(toe)
-
-  return {
-    kind,
-    toeX: toe.x,
-    toeY: railTopY,
-    toeZ: toe.z,
-    bedY,
-    fx,
-    fz,
-    lx,
-    lz,
-    branchSign,
-    frogDistM,
-    bladeLenM,
-    distFromStopM,
-    offsetAt,
-    frameAt
-  }
+  return (lo + hi) * 0.5
 }
 
 /**
@@ -614,7 +217,8 @@ export function emitTurnoutHardware(site: TurnoutSite, sink: TurnoutGeometrySink
   const rodTopDy = bedRelY + 0.062
   emitCrossBar(0.55, 0.045, -bs * (hg - 0.08), bs * (hg - 0.04), rodBotDy, rodTopDy, 'rod')
   emitCrossBar(1.95, 0.045, -bs * (hg - 0.08), bs * (hg - 0.04), rodBotDy, rodTopDy, 'rod')
-  emitCrossBar(0.70, 0.04, bs * (hg - 0.04), bs * (hg + 0.96), rodBotDy, rodTopDy + 0.008, 'rod')
+  const ms = site.machineSide ?? bs
+  if (ms) emitCrossBar(0.70, 0.04, ms * (hg - 0.04), ms * (hg + 0.96), rodBotDy, rodTopDy + 0.008, 'rod')
 
   // 3. Precision V-frog (common crossing) + recessed steel baseplate + flared wing rails (38 tris)
   const sf = frogDistM
@@ -624,7 +228,7 @@ export function emitTurnoutHardware(site: TurnoutSite, sink: TurnoutGeometrySink
   const frogTopDy = 0.003
   const frogBotDy = railBotDy
 
-  const hOuter = bs * (hg + frogSpan)
+  const hOuter = bs * (offsetAt(fS1) - hg + 0.032)
   const hInner = bs * (hg - 0.032)
   const hLo = Math.min(hOuter, hInner), hHi = Math.max(hOuter, hInner)
   const nLo = Math.min(bs * (hg + 0.018), bs * (hg - 0.018)), nHi = Math.max(bs * (hg + 0.018), bs * (hg - 0.018))
@@ -640,17 +244,17 @@ export function emitTurnoutHardware(site: TurnoutSite, sink: TurnoutGeometrySink
   emitQuad(fb10, fb00, ft00, ft10, [-fwrz / fwrl, 0, fwrx / fwrl], 'frog')
   emitQuad(fb11, fb10, ft10, ft11, [fFrog.fx, 0, fFrog.fz], 'frog')
 
-  // Frog steel baseplate sitting flush on sleepers (top + 2 long sides = 6 tris)
-  const bpA0 = bs * (hg - 0.16), bpA1 = bs * (hg + frogSpan + 0.12)
-  const bpLo = Math.min(bpA0, bpA1), bpHi = Math.max(bpA0, bpA1)
+  // Steel baseplate that follows the V on the sleepers (top + 2 long sides = 6 tris)
+  const plate = (s: number): [number, number] => [bs * (hg - 0.1), bs * (Math.max(hg, offsetAt(s) - hg) + 0.1)]
+  const pS0 = sf - 0.5, pS1 = fS1 + 0.05
+  const [p0, p1] = [plate(pS0), plate(pS1)].map(([a, b]) => [Math.min(a, b), Math.max(a, b)])
   const fBp = frameOf(sf + 0.6)
-  const bpt00 = P(sf - 0.9, bpLo, bedRelY + 0.025), bpt01 = P(sf - 0.9, bpHi, bedRelY + 0.025)
-  const bpt11 = P(fS1 + 0.05, bpHi, bedRelY + 0.025), bpt10 = P(fS1 + 0.05, bpLo, bedRelY + 0.025)
-  const bpb00 = P(sf - 0.9, bpLo, bedRelY - 0.015), bpb01 = P(sf - 0.9, bpHi, bedRelY - 0.015)
-  const bpb11 = P(fS1 + 0.05, bpHi, bedRelY - 0.015), bpb10 = P(fS1 + 0.05, bpLo, bedRelY - 0.015)
-  emitQuad(bpt00, bpt01, bpt11, bpt10, [0, 1, 0], 'frog')
-  emitQuad(bpb01, bpb11, bpt11, bpt01, [fBp.lx, 0, fBp.lz], 'frog')
-  emitQuad(bpb10, bpb00, bpt00, bpt10, [-fBp.lx, 0, -fBp.lz], 'frog')
+  const plateTop = bedRelY + 0.012, plateBot = bedRelY - 0.015
+  const bpt00 = P(pS0, p0[0], plateTop), bpt01 = P(pS0, p0[1], plateTop), bpt11 = P(pS1, p1[1], plateTop), bpt10 = P(pS1, p1[0], plateTop)
+  const bpb00 = P(pS0, p0[0], plateBot), bpb01 = P(pS0, p0[1], plateBot), bpb11 = P(pS1, p1[1], plateBot), bpb10 = P(pS1, p1[0], plateBot)
+  emitQuad(bpt00, bpt01, bpt11, bpt10, [0, 1, 0], 'plate')
+  emitQuad(bpb01, bpb11, bpt11, bpt01, [fBp.lx, 0, fBp.lz], 'plate')
+  emitQuad(bpb10, bpb00, bpt00, bpt10, [-fBp.lx, 0, -fBp.lz], 'plate')
 
   // Two slim flared wing rails flanking the V-frog throat (24 tris)
   const wingSs = [sf - 1.35, sf - 0.10, sf + 0.85]
@@ -683,12 +287,13 @@ export function emitTurnoutHardware(site: TurnoutSite, sink: TurnoutGeometrySink
   emitRailBeam(chkSs, chkDiv, chkW, railBotDy, chkTopDy, 'check')
 
   // 5. Trackside point-machine box (Weichenantrieb) + motor cap lid + rodding trunk (30 tris)
-  const boxCenterA = bs * (hg + 1.15)
+  if (!ms) return tris
+  const boxCenterA = ms * (hg + 1.15)
   const boxBotDy = bedRelY - 0.06
   const boxTopDy = 0.04
   emitBox(0.25, 1.15, boxCenterA - 0.24, boxCenterA + 0.24, boxBotDy, boxTopDy, 'box')
   emitBox(0.43, 0.97, boxCenterA - 0.16, boxCenterA + 0.16, boxTopDy, boxTopDy + 0.055, 'box-lid')
-  emitBox(0.60, 0.80, bs * (hg + 0.10), bs * (hg + 0.94), bedRelY - 0.03, -0.025, 'box')
+  emitBox(0.60, 0.80, ms * (hg + 0.10), ms * (hg + 0.94), bedRelY - 0.03, -0.025, 'box')
 
   return tris
 }

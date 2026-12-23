@@ -14,7 +14,7 @@ interface GroundPbrSpec {
 
 /** CC0 Poly Haven scans (see REFERENCES.md); tile size is the scan's real-world width. */
 export const GROUND_PBR_SPECS: Record<GroundPbrSetId, GroundPbrSpec> = {
-  ballast: { file: 'gray-rocks', tileM: 1.8, meanLinear: [0.197, 0.175, 0.1366] },
+  ballast: { file: 'gray-rocks', tileM: 0.6, meanLinear: [0.197, 0.175, 0.1366] },
   cess: { file: 'gravel-ground', tileM: 3.0, meanLinear: [0.2978, 0.2362, 0.1512] },
   ground: { file: 'forest-ground', tileM: 2.0, meanLinear: [0.2934, 0.2497, 0.1215] }
 }

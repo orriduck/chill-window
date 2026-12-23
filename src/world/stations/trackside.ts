@@ -16,6 +16,8 @@ export interface TracksideJson {
   viaduct?: ViaductJson
   /** Rivers in the station frame, as rows of [along, left, half width in m, water level over the terrain datum in dm]. */
   rivers?: readonly (readonly (readonly [number, number, number, number])[])[]
+  /** Ground cut away over a side track (tools/station-packs/trackCuts.mjs): rows of [along, left in dm, ground under the ballast over the stop rail in cm]. */
+  cuts?: readonly (readonly (readonly [number, number, number])[])[]
 }
 
 /** A long bridge of the line. The deck edges are the outer tracks, to each side of the line in decimetres, every `stepM`. */
@@ -53,6 +55,8 @@ const BED_BELOW_RAIL_M = 0.4
 const COVER_M = 0.9
 /** The fill over a bore is level this far from its middle, which lies between the two tracks, then falls to the ground. */
 const COVER_LEVEL_M = 7
+/** Farther in, the level part is this much wider on each side. */
+const COVER_WIDER_M = 2
 const COVER_MIDDLE_M = 2.1
 const COVER_GRADE = 0.6
 
@@ -61,7 +65,7 @@ export const COVER_CEILING_M = 6.3
 export function makeTrackside(meta: TracksideJson, h: Int8Array): Trackside {
   const rows = h.length / (2 * meta.offsets.length)
   if (!Number.isInteger(rows)) throw new Error(`trackside: ${h.length} heights do not fill rows of ${2 * meta.offsets.length}`)
-  return { startM: meta.startM, stepM: meta.stepM, offsets: meta.offsets, unitM: meta.unitM, ...(meta.openings ? { openings: meta.openings } : {}), ...(meta.gap ? { gap: meta.gap } : {}), ...(meta.fadeM ? { fadeM: meta.fadeM } : {}), ...(meta.viaduct ? { viaduct: meta.viaduct } : {}), ...(meta.rivers ? { rivers: meta.rivers } : {}), h, rows }
+  return { startM: meta.startM, stepM: meta.stepM, offsets: meta.offsets, unitM: meta.unitM, ...(meta.openings ? { openings: meta.openings } : {}), ...(meta.gap ? { gap: meta.gap } : {}), ...(meta.fadeM ? { fadeM: meta.fadeM } : {}), ...(meta.viaduct ? { viaduct: meta.viaduct } : {}), ...(meta.rivers ? { rivers: meta.rivers } : {}), ...(meta.cuts ? { cuts: meta.cuts } : {}), h, rows }
 }
 
 export function tracksideFromJson(json: TracksideJson & { h: string }): Trackside {
@@ -121,6 +125,36 @@ export function cutRiver(y: number, river: RiverPoint, datumY: number): number {
   return Math.min(y, water + Math.max(0, y - water) * (river.edge / RIVER_BANK_M))
 }
 
+const CUT_FLOOR_M = 3
+const CUT_SLOPE = 1.5
+const CUT_REACH_M = 9
+const CUT_CELL_M = 50
+interface CutBox { cut: NonNullable<TracksideJson['cuts']>[number]; l0: number; l1: number }
+const cutCells = new WeakMap<object, Map<number, CutBox[]>>()
+
+/** Ground `y` (over the stop rail) cut down to the side tracks that lie in it. */
+export function cutTracks(t: TracksideJson, y: number, along: number, left: number): number {
+  if (!t.cuts) return y
+  let cells = cutCells.get(t.cuts)
+  if (!cells) {
+    cutCells.set(t.cuts, cells = new Map())
+    for (const cut of t.cuts) {
+      const as = cut.map((c) => c[0] / 10), ls = cut.map((c) => c[1] / 10)
+      const box: CutBox = { cut, l0: Math.min(...ls) - CUT_REACH_M, l1: Math.max(...ls) + CUT_REACH_M }
+      for (let k = Math.floor((Math.min(...as) - CUT_REACH_M) / CUT_CELL_M); k <= Math.floor((Math.max(...as) + CUT_REACH_M) / CUT_CELL_M); k++) cells.set(k, [...(cells.get(k) ?? []), box])
+    }
+  }
+  for (const { cut, l0: from, l1: to } of cells.get(Math.floor(along / CUT_CELL_M)) ?? []) {
+    if (left < from || left > to) continue
+    for (let i = 1; i < cut.length; i++) {
+      const [a0, l0, y0] = cut[i - 1], [a1, l1, y1] = cut[i], da = (a1 - a0) / 10, dl = (l1 - l0) / 10, a = along - a0 / 10, l = left - l0 / 10
+      const f = Math.min(1, Math.max(0, (a * da + l * dl) / Math.max(1e-6, da * da + dl * dl))), d = Math.hypot(a - da * f, l - dl * f)
+      if (d < CUT_REACH_M) y = Math.min(y, (y0 + (y1 - y0) * f) / 100 + Math.max(0, d - CUT_FLOOR_M) / CUT_SLOPE)
+    }
+  }
+  return y
+}
+
 const endOf = (t: Trackside) => t.startM + (t.rows - 1) * t.stepM
 
 /** The outer tracks on the viaduct in metres to the left and right of the line, or null beside it. */
@@ -164,7 +198,7 @@ export function applyTrackside(t: Trackside, y: number, pastFoldM: number, later
     return railY + depth + (ground - railY - depth) * u
   }
   if (coverM > 0) {
-    const roof = railY + COVER_CEILING_M + COVER_M - Math.max(0, Math.abs(lateralM - COVER_MIDDLE_M) - COVER_LEVEL_M - coverM) * COVER_GRADE
+    const roof = railY + COVER_CEILING_M + COVER_M - Math.max(0, Math.abs(lateralM - COVER_MIDDLE_M) - COVER_LEVEL_M - Math.min(coverM, COVER_WIDER_M)) * COVER_GRADE
     return y + (Math.max(roof, ground) - y) * share
   }
   const bed = lateralM > 0 ? bedRightM(secondTrackM) : BED_LEFT_M

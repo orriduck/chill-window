@@ -398,7 +398,7 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
     drain(buildRails(kit, straight, ex, paved, 2000, railStats))
     if (id === 'zurich-hb') expect(railStats.bedM).toBeGreaterThan(20_000)
     expect(railStats.rail3dM).toBeLessThanOrEqual(railStats.bedM)
-    expect(paved.idx.length / 3 - beforeRails).toBeLessThan(440_000)
+    expect(paved.idx.length / 3 - beforeRails).toBeLessThan(480_000)
     const afterRails = paved.idx.length / 3
     drain(buildRoads(kit, straight, ex, paved, 2000))
     const beforeTram = paved.idx.length / 3

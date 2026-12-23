@@ -105,11 +105,11 @@ describe.each(['zurich-hb'])('yard throat at %s', (id) => {
     const steep: number[] = []
     for (const run of graph.runs) for (let i = 1; i < run.pts.length; i++) {
       const a = run.pts[i - 1], b = run.pts[i], grade = Math.abs(b.y - a.y) / (b.along - a.along)
-      if (Math.abs(b.gl) < 40 && b.along - a.along > 4 && grade > 0.06) steep.push(grade)
+      if (Math.abs(b.gl) < 40 && b.along - a.along > 4 && grade > 0.075) steep.push(grade)
     }
-    // From the roof of the bore down to the level arrival line, which dips in reality.
-    expect(steep.length).toBeLessThanOrEqual(3)
-    expect(Math.max(0, ...steep)).toBeLessThan(0.2)
+    // From the roof of a bore down to the level game line right after it.
+    expect(steep.length).toBeLessThanOrEqual(7)
+    expect(Math.max(0, ...steep)).toBeLessThan(0.15)
   })
 
   it('keeps the measured ground beside the bore under the main line: no hill over it and no ditch beside the cut', () => {

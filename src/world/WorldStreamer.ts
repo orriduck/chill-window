@@ -66,6 +66,7 @@ import {
   type SplineSample
 } from './WorldSpline'
 import { surveyedSecondTrackDrop } from './surveyedRail'
+import { lineJoined } from './lineJoins'
 import {
   DOUBLE_TRACK_CENTER_LAT_M,
   DOUBLE_TRACK_SPACING_M,
@@ -81,7 +82,7 @@ import { FENCE_MIN_BUILT, legLakeOverStop, legLineAt, legScapeCover, legScapePas
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { ForestLodSystem, type ForestLodStats, type GroundContactAudit } from './ForestLodSystem'
 import { GroundCoverRing } from './GroundCoverRing'
-import { BALLAST_SHOULDER_IN_M, BALLAST_SHOULDER_OUT_M, BALLAST_SHOULDER_RISE_M, BALLAST_TROUGH_HALF_M, BRIDGE_BED_Y, SLEEPER_PITCH_M, sharedSleeperGeometry, sleeper3dOpacity, sleeperCoverage } from './trackBedPattern'
+import { BALLAST_BUMP, BALLAST_SHOULDER_IN_M, BALLAST_SHOULDER_OUT_M, BALLAST_SHOULDER_RISE_M, BALLAST_TROUGH_HALF_M, BRIDGE_BED_Y, SLEEPER_PITCH_M, ballastSurface, sharedSleeperGeometry, sleeper3dOpacity, sleeperCoverage } from './trackBedPattern'
 import {
   buildBiomeLandmark,
   buildCableStayedBridge,
@@ -138,6 +139,7 @@ import { buildBoxGirderBridge, createBoxGirderMaterial } from './regions/BoxGird
 import { dominantRegion, type RegionWeights } from './regions/RegionSampler'
 import type { RegionId } from './regions/RegionSpec'
 import { worldXZ } from '../core/worldAnchor'
+import { shiftYardGround, yardGroundColor, yardGroundShare } from './stations/yardGround'
 import { setDrawnRoadSplat } from './stations/roadSplat'
 
 export const CHUNK_LENGTH_M = 60
@@ -247,6 +249,9 @@ export function visibleSleeperChunks(centerChunk: number): Set<number> {
 }
 
 const MAX_SLEEPERS = 3400
+const TERMINAL_MARGIN_M = 60
+/** Depth that hides the rails of a second track where a model holds that track. */
+const HIDDEN_RAIL_M = 1.5
 const MAX_MASTS = 40
 const CATENARY_NEAR_BAND_M = 270
 /** The track and the land that each leg of the Portland route has past the switch at Worcester. */
@@ -556,7 +561,7 @@ export class WorldStreamer {
   private readonly cragMeshA: THREE.InstancedMesh
   private readonly cragMeshB: THREE.InstancedMesh
   private readonly cragChunkCache = new Map<number, CachedCragItem[]>()
-  private readonly sleeperChunkCache = new Map<number, { count: number; worldXYZ: Float64Array; basis9: Float32Array; concrete: Uint8Array }>()
+  private readonly sleeperChunkCache = new Map<number, { count: number; worldXYZ: Float64Array; basis9: Float32Array; concrete: Uint8Array; single: Uint8Array }>()
   private lastPooledMinChunk = Number.NaN
   private cachedCorridorSamples: SplineSample[] = []
   private cragsNeedRepack = true
@@ -743,12 +748,15 @@ export class WorldStreamer {
     if (groundScans) {
       this.ballastMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.94, metalness: 0.04 })
       const cessW = attribute('aCess', 'float')
-      const ballastScan = groundSurfaceNodes(groundScans.ballast, worldXZ())
+      const ballastScan = ballastSurface(worldXZ(), bedAcross)
       const cessScan = groundSurfaceNodes(groundScans.cess, worldXZ())
-      const bedDry = mix(mix(ballastScan.albedo, cessScan.albedo, cessW), sleeperAlbedo, sleeperCov)
+      const luma = vec3(0.2126, 0.7152, 0.0722)
+      const cessGrain = cessScan.albedo.dot(luma).div(vec3(...GROUND_PBR_SPECS.cess.meanLinear).dot(luma))
+      const cessCol = mix(cessScan.albedo, yardGroundColor(cessGrain), yardGroundShare())
+      const bedDry = mix(mix(ballastScan.albedo, cessCol, cessW), sleeperAlbedo, sleeperCov)
       this.ballastMat.colorNode = mix(bedDry, bedDry.mul(0.60), this.uWetness.mul(0.75))
       const bedNormalTS = vec3(mix(ballastScan.normalTS, cessScan.normalTS, cessW)).normalize()
-      const bedNormalWorld = planarXzNormalWorld(bedNormalTS, normalWorld, mix(float(1.15), float(1.1), cessW))
+      const bedNormalWorld = planarXzNormalWorld(bedNormalTS, normalWorld, mix(float(BALLAST_BUMP), float(1.1), cessW))
       this.ballastMat.normalNode = transformNormalByViewMatrix(bedNormalWorld, cameraViewMatrix).normalize()
       const bedRough = mix(ballastScan.roughness, cessScan.roughness, cessW)
       this.ballastMat.roughnessNode = mix(mix(bedRough, float(0.9), sleeperCov), float(0.26), this.uWetness.mul(0.84))
@@ -1197,6 +1205,9 @@ export class WorldStreamer {
       groundVegetated = mix(groundVegetated, groundVegetated.mul(nearDetail), nearFade.mul(float(1.0).sub(REGION_FIELD_UNIFORMS.uPaddy.mul(0.7))))
     }
 
+    const yardScan = arrays.hasGroundScan ? texture(albedoArray, worldXZ().div(1.9)).depth(groundLayer).rgb.dot(vec3(0.2126, 0.7152, 0.0722)).div(vec3(...groundSpec.meanLinear).dot(vec3(0.2126, 0.7152, 0.0722))) : float(1.0)
+    const yardGrain = mix(float(1.0), yardScan, float(1.6)).clamp(0.35, 2.2)
+
     // Mid and far hills: sharper mid-ground grass/soil scans + macro colour patches, bare soil and rock by slope.
     const midFar = smoothstep(float(40.0), float(145.0), camDist)
     const wideMix = smoothstep(float(220.0), float(760.0), camDist)
@@ -1280,6 +1291,8 @@ export class WorldStreamer {
       col = mix(col, graniteCliffProc.mul(REGION_PALETTE_UNIFORMS.uRockTint).mul(cragDetail), farRock.mul(0.7))
     }
     col = mix(col, wetShoreRock, wetShoreMask.mul(0.90))
+    const yard = yardGroundShare().mul(float(1.0).sub(snowMask.mul(0.7))).toVar()
+    col = mix(col, yardGroundColor(yardGrain), yard)
     // Global weather wetness darkens exposed non-snow terrain rock & earth realistically during rain/mist!
     const rainSurfaceWet = this.uWetness.mul(float(1.0).sub(snowMask.mul(0.85)))
     col = mix(col, col.mul(0.66), rainSurfaceWet.mul(0.58))
@@ -1478,6 +1491,7 @@ export class WorldStreamer {
     this.groundCover.applyOriginShift(delta)
     this.uRoadSplatOrigin.value.x -= dx
     this.uRoadSplatOrigin.value.y -= dz
+    shiftYardGround(dx, dz)
   }
 
   /** Largest boom fraction `<= maxFrac` whose lens point keeps `clearM` from every tree and catenary mast. */
@@ -1566,6 +1580,11 @@ export class WorldStreamer {
   private besideSwitch(s: number): boolean {
     const past = s - (this.spline.portland?.forkS ?? Infinity)
     return past > -SWITCH_SLEEPER_M && past < FORK_FENCE_GAP_M
+  }
+
+  /** The terminal model of Boston South holds the tracks beside the line up to the end of its throat. */
+  private secondTrackInModel(s: number): boolean {
+    return this.spline.bostonDeparture && (!this.spline.portland || s > THROAT_S - TERMINAL_MARGIN_M)
   }
 
   private outsideBostonRail(s: number): boolean {
@@ -2519,7 +2538,7 @@ export class WorldStreamer {
         const totalSleepers = nPairs * 2
         const worldXYZ = new Float64Array(totalSleepers * 3)
         const basis9 = new Float32Array(totalSleepers * 9)
-        const concrete = new Uint8Array(totalSleepers)
+        const concrete = new Uint8Array(totalSleepers), single = new Uint8Array(nPairs)
         let kept = 0
         for (let i = 0; i < nPairs; i++) {
           const s = (firstIndex + i) * SLEEPER_PITCH_M
@@ -2533,6 +2552,7 @@ export class WorldStreamer {
           const t2Drop = surveyedSecondTrackDrop(s)
           // Track 1 (lat = 0) and parallel Track 2 (lat = +t2Lat along flatRight)
           const pairIdx = kept++
+          single[pairIdx] = this.secondTrackInModel(s) ? 1 : 0
           const isConcrete = concreteSleeperWeightAtS(s) > 0.5 ? 1 : 0
           for (let tr = 0; tr < 2; tr++) {
             const outIdx = pairIdx * 2 + tr
@@ -2547,7 +2567,7 @@ export class WorldStreamer {
             basis9[bOff + 6] = smp.tangent.x; basis9[bOff + 7] = smp.tangent.y; basis9[bOff + 8] = smp.tangent.z
           }
         }
-        slCache = { count: kept * 2, worldXYZ, basis9, concrete }
+        slCache = { count: kept * 2, worldXYZ, basis9, concrete, single }
         this.sleeperChunkCache.set(key, slCache)
       })
       if (!slCache) continue
@@ -2555,7 +2575,7 @@ export class WorldStreamer {
       const b9 = slCache.basis9
       for (let i = 0; i < slCache.count; i++) {
         const isConcrete = slCache.concrete[i] === 1
-        if (this.spline.bostonDeparture && i % 2) continue
+        if (i % 2 && slCache.single[i >> 1]) continue
         if (isConcrete ? concreteCount >= MAX_SLEEPERS : sleeperCount >= MAX_SLEEPERS) continue
         const arr = isConcrete ? concreteArr : sleeperArr
         const o = (isConcrete ? concreteCount++ : sleeperCount++) * 16
@@ -3322,7 +3342,7 @@ export class WorldStreamer {
         concreteArr[r * cols + c] = concreteW
         const center = c >= cols / 2 ? t2Lat : 0
         const lat = BALLAST_PROFILE_LAT[c]
-        const h = BALLAST_PROFILE_H[c]
+        const ridge = BALLAST_PROFILE_H[c] === BALLAST_SHOULDER_Y && lineJoined(smp.s, c >= cols / 2, lat < 0), h = ridge ? BALLAST_TROUGH_Y : BALLAST_PROFILE_H[c]
         const nr = BALLAST_PROFILE_NR[c]
         const nu = Math.sqrt(1 - nr * nr)
         positions[pIdx++] = px + smp.flatRight.x * center + rx * lat + ux * h
@@ -3406,12 +3426,12 @@ export class WorldStreamer {
     const rows = samples.length
     const cols = railProfile.length
     // The index layout is static except while passing a reversal.
-    const layoutKey = this.spline.bostonDeparture ? -2 : split
+    const single = this.spline.bostonDeparture && !this.spline.portland, layoutKey = single ? -2 : split
     if (mesh.userData.railLayout !== layoutKey) {
       const index = geom.getIndex()!
       const indices = index.array
       let iPtr = 0
-      for (let railIdx = 0; railIdx < (this.spline.bostonDeparture ? 2 : 4); railIdx++) {
+      for (let railIdx = 0; railIdx < (single ? 2 : 4); railIdx++) {
         const baseVert = railIdx * rows * cols
         for (let r = 0; r < rows - 1; r++) {
           if (r === split) continue
@@ -3453,7 +3473,7 @@ export class WorldStreamer {
         const rx = smp.right.x, ry = smp.right.y, rz = smp.right.z
         const ux = smp.up.x, uy = smp.up.y, uz = smp.up.z
         const center = isTrack2 ? evaluateTrack2LateralOffset(smp.s) : 0
-        const drop = isTrack2 ? surveyedSecondTrackDrop(smp.s) : 0
+        const drop = isTrack2 ? (this.secondTrackInModel(smp.s) ? HIDDEN_RAIL_M : surveyedSecondTrackDrop(smp.s)) : 0
         for (let c = 0; c < cols; c++) {
           const [dx, dy, nr, nu] = railProfile[c]
           const lat = gaugeOff + dx

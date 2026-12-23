@@ -1,13 +1,14 @@
 import * as THREE from 'three/webgpu'
 import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../../atmosphere/seasonalSnow'
-import { ballastAlbedoNode, sleeperCoverage } from '../trackBedPattern'
+import { BALLAST_BUMP, ballastSurface, bedSurfaceNode, sleeperCoverage } from '../trackBedPattern'
 import { SLEEPER_PATTERN_COLOUR } from '../trackGeometry'
-import { getLoadedGroundPbr } from '../../core/groundPbr'
+import { getLoadedGroundPbr, planarXzNormalWorld } from '../../core/groundPbr'
 import { abs, attribute, cameraPosition, cameraViewMatrix, color, dot, float, floor, fract, fwidth, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, positionLocal, positionWorld, screenCoordinate, sin, smoothstep, step, texture, transformNormalByViewMatrix, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { getSharedTslNoiseTexture } from '../../core/tslNoise'
 import { evaluateOffshoreWaterOptics, getSharedWaterOpticsUniforms } from '../waterOptics'
 import { INTERIOR_FACES, INTERIOR_VARIANTS, createFacadeInteriorAtlas } from './facadeInteriorAtlas'
 import { APARTMENT_VARIANTS, APARTMENT_MAX_LEVELS, FACADE_STYLES, ARCH_STYLE, EDGE_CONCRETE_CODE, EDGE_HEDGE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, RAIL_BED_CODE, RAIL_STEEL_CODE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
+import { yardGroundColor, yardGroundShare } from './yardGround'
 import type { ActiveRoadSplat } from './roadSplat'
 import { worldXZ } from '../../core/worldAnchor'
 
@@ -422,7 +423,8 @@ export function createStationKitMaterials(
   const railCov = mix(railSharp, float(0.072).div(acrossPx.mul(2).max(0.072)), smoothstep(0.05, 0.2, acrossPx).mul(step(railD, acrossPx.add(0.036))))
   const stoneGrain = texture(noiseTex, p.xz.mul(2.3)).r
   const shoulder = smoothstep(1.6, 1.9, abs(bAcross))
-  const ballastCol = (getLoadedGroundPbr() ? ballastAlbedoNode() : mix(color('#5e5a55'), color('#8a857d'), stoneGrain.mul(0.7).add(roadNoise.g.mul(0.3)))).mul(float(1).sub(shoulder.mul(0.18)))
+  const bedStones = ballastSurface(bedSurfaceNode(span.xy), bAcross)
+  const ballastCol = getLoadedGroundPbr() ? bedStones.albedo : mix(color('#5e5a55'), color('#8a857d'), stoneGrain.mul(0.7).add(roadNoise.g.mul(0.3)))
 
   // Zero-texture multi-scale procedural detail + live seasonal snow cohesion for kit ground, lawns, and trackside
   // paving aprons (`roadCode === 3`, upward-facing). Reuses `noiseTex` (0 extra textures, 0 extra draw calls) with
@@ -465,7 +467,7 @@ export function createStationKitMaterials(
   const ballastBase = mix(rawGroundLin, color('#524e48'), float(0.65))
   const ballastSpeck = float(0.74).add(aggrG.mul(0.28)).add(speckR.sub(0.5).mul(0.32)).add(speckG.sub(0.5).mul(0.16))
   const ballastOil = smoothstep(0.5, 0.8, kitMid.b.mul(0.6).add(kitMacro.a.mul(0.4))).mul(0.26)
-  const ballastPadCol = (getLoadedGroundPbr() ? ballastAlbedoNode().mul(vec3(0.60, 0.62, 0.66)) : ballastBase.mul(ballastSpeck)).mul(float(1).sub(ballastOil))
+  const ballastPadCol = (getLoadedGroundPbr() ? ballastSurface().albedo.mul(vec3(0.60, 0.62, 0.66)) : ballastBase.mul(ballastSpeck)).mul(float(1).sub(ballastOil))
 
   // 3. Asphalt lots: weathered tarmac aggregate + macro mottling + tire/oil wear.
   const lotBase = mix(rawGroundLin, color('#404245'), float(0.65))
@@ -572,7 +574,8 @@ export function createStationKitMaterials(
   const splatMajorCenter = smoothstep(float(0.76), float(0.92), splatSdf)
     .mul(float(1).sub(smoothstep(float(350.0), float(1400.0), dist)))
     .mul(splatAsphaltMask)
-  const groundPadCol = detailedGroundCol
+  const yard = yardGroundShare().mul(isGroundPlane).mul(float(1).sub(groundSnowAmt.mul(0.7))).toVar()
+  const groundPadCol = mix(detailedGroundCol, yardGroundColor(float(0.35).add(aggrG.mul(0.8)).add(kitSpeckle.r.mul(0.5))), yard)
   const groundWithShoulder = mix(groundPadCol, groundPadCol.mul(vec3(0.74, 0.73, 0.70)), splatShoulderMask.mul(0.5))
   const splatAsphaltCol = mix(asphalt.mul(0.84), vec3(0.16, 0.16, 0.155), splatMajorCenter.mul(0.24))
   const groundWithSplat = mix(groundWithShoulder, mix(splatAsphaltCol, kitSnowCol, activeSnowMask.mul(0.55)), splatAsphaltMask)
@@ -648,7 +651,9 @@ export function createStationKitMaterials(
   const gBumpZ = kitAggr.a.sub(0.5).add(kitSpeckle.g.sub(0.5).mul(microFade)).mul(bareBump)
     .add(snowDriftBand.sub(0.5).mul(snowBump))
     .mul(isGroundPlane)
-  const nonWaterViewN = transformNormalToView(n.add(vec3(gBumpX, float(0), gBumpZ)).normalize())
+  const stonesBare = float(1).sub(sleeperCov).mul(float(1).sub(railCov.min(1))).mul(float(1).sub(activeSnowMask.mul(0.5)))
+  const bedN = planarXzNormalWorld(bedStones.normalTS, mix(vec3(0, 1, 0), n, isBed), stonesBare.mul(BALLAST_BUMP))
+  const nonWaterViewN = transformNormalToView(mix(n.add(vec3(gBumpX, float(0), gBumpZ)), bedN, isBed).normalize())
   const waterViewN = transformNormalByViewMatrix(kitWaterOptics.waterNormal, cameraViewMatrix).normalize()
   road.normalNode = mix(nonWaterViewN, waterViewN, isWater).normalize()
   const props = new THREE.MeshStandardNodeMaterial({ roughness: 0.5, metalness: 0.2 })

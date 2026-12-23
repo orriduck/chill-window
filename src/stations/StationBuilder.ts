@@ -3308,6 +3308,7 @@ export class StationManager {
         yardLayout,
         yardMats,
         {
+          stopS: desc.stopS,
           track2X: (z) => -evaluateTrack2LateralOffset(desc.stopS + z),
           toLocal: (z, x, out) => {
             if (preFoldSample && z > foldMaxZ - 0.5) {

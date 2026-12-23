@@ -19,7 +19,6 @@ import {
   type StationKitData,
   RING_IDS,
   accToGeometry,
-  accTriangles,
   buildRingA,
   buildRingB,
   buildRingBFar,
@@ -28,7 +27,10 @@ import {
   buildGround,
   groundClasses,
   railYardAt,
-  buildRails,
+  emitBufferStops,
+  kitTrackInput,
+  pieceGeometry,
+  takeKitTracks,
   buildRailWorks,
   buildRoads,
   buildTram,
@@ -47,8 +49,10 @@ import {
 } from './StationKitGeometry'
 import { STATION_KIT_B_LOD_M, type StationKitMaterials, createStationKitMaterials } from './StationKitMaterials'
 import terminalTrackPoints from '../boston/terminalTracks.json'
+import { buildTrackMeshes } from '../trackMeshes'
+import { LineJoins, setLineJoins } from '../lineJoins'
 import { setTrackClearance } from '../trackClearance'
-import { SLEEPER_PATTERN_COLOUR, SleeperPoses, buildTrackMeshes, createSleeperField, disposeTracks, trackMaterials, type TrackPathPoint } from '../trackGeometry'
+import { SLEEPER_PATTERN_COLOUR, createSleeperField, disposeTracks, trackMaterials, type TrackPathPoint } from '../trackGeometry'
 import { signalFamilyForCountry } from '../trackside/signalStyles'
 import { sleeperKindForFamily, type SleeperKind } from '../trackside/sleepers'
 import { roadMarkingColours } from './roadMarkingRules'
@@ -63,7 +67,10 @@ import {
 } from './roadSplat'
 import { buildYardCatenary, newYardWires, yardWireGeometry } from './yardCatenary'
 import { type YardTrainBinder, type YardTrainCar, placeYardTrains } from './yardTrains'
-import type { KitLineRow, KitTrackGraph } from './kitTrackGraph'
+import { buildKitTrackGraph, type KitLineRow, type KitTrackGraph } from './kitTrackGraph'
+import { setYardGround, yardGroundTexture } from './yardGround'
+import { startKitTracks } from './kitTrackJob'
+import { viaductDeck } from './viaduct'
 import { WIRE_FADE_END_M, createCatenaryWireMaterial, wirePxScale } from '../trackside/catenaryWire'
 import { createStreetPropGeometries, streetPropColourHex } from './streetPropGeometry'
 import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
@@ -410,7 +417,7 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
   const ring0Memo = new Map<number, number>(), ring1Memo = new Map<number, number>(), ring2Memo = new Map<number, number>()
   const side = terrain?.trackside
   const surveyedRow = side ? departureIndex(spline, surveyS, anchor, side, Number.isFinite(foldAlong)) : null
-  return {
+  const placer: KitPlacer = {
     fx,
     fz,
     ...(side && surveyedRow ? {
@@ -518,6 +525,8 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       return spline.sampleLocal(w.s).worldPos.y - anchor.y
     }
   }
+  if (side?.viaduct) placer.deckY = viaductDeck(side, placer)
+  return placer
 }
 
 interface StreetPropCullCache {
@@ -565,7 +574,8 @@ interface ActiveKit {
   basis: { fx: number; fz: number; lx: number; lz: number }
   frameAnchorS: number
   frameRebaseVersion: number
-  job: Generator<void, void, void> | null
+  /** Yields `true` while it waits for the worker. */
+  job: Generator<boolean | void, void, void> | null
   group: THREE.Group
   bakedRoot: THREE.Group
   heroRoot: THREE.Object3D | null
@@ -576,6 +586,7 @@ interface ActiveKit {
   trainCleanup: (() => void) | null
   roadSplatTexture: THREE.Texture | null
   roadSplatMeta: RoadSplatMeta | null
+  yardGround: THREE.Texture | null
   ringMeshes: Record<KitMeshGroup, THREE.Mesh[]>
   streetPropCaches: StreetPropCullCache[]
   ringStats: Record<KitMeshGroup, StationKitRingStat>
@@ -702,6 +713,7 @@ export class StationSurroundingsSystem {
     if (this.kits.size === 0) {
       this.mats.uReveal.value = 0
       this.mats.setRoadSplat(null)
+      setYardGround(null)
       return
     }
 
@@ -738,6 +750,8 @@ export class StationSurroundingsSystem {
     }
     this.mats.uReveal.value = primaryReveal
     this.mats.setRoadSplat(this.getActiveRoadSplat())
+    const yard = ordered.find((k) => k.yardGround && k.reveal > 0)
+    setYardGround(yard?.yardGround ?? null, yard?.group.position.x, yard?.group.position.z, yard?.reveal)
   }
 
   /**
@@ -928,6 +942,7 @@ export class StationSurroundingsSystem {
       trainCleanup: null,
       roadSplatTexture: null,
       roadSplatMeta: null,
+      yardGround: null,
       ringMeshes: { A: [], B: [], Bfar: [], C: [], D: [], roads: [] },
       streetPropCaches: [],
       ringStats: emptyStats(),
@@ -1189,11 +1204,17 @@ export class StationSurroundingsSystem {
     kit.heroRoot!.add(bed, ballast, sleepers!)
   }
 
-  private *buildJob(kit: ActiveKit): Generator<void, void, void> {
+  private *buildJob(kit: ActiveKit): Generator<boolean | void, void, void> {
     const data = kit.data!
     const baked = new Set(data.bakedRings ?? [])
     const placer = makePlacer(this.spline, this.surface, kit.stopS, kit.anchor)
     const ex = stationExclusion(kit.id, kit.stopS)
+    // The worker lays the tracks while the rest of the kit is built.
+    const graph: KitTrackGraph = { runs: [], buffers: [], stats: null as unknown as KitTrackGraph['stats'] }, joins = new LineJoins()
+    yield* buildKitTrackGraph(data.rails ?? [], placer, ex, data.railM ?? ROAD_MAX_DIST_M, graph, data.railMouths, data.railDecks)
+    const bedCells = baked.has('streets') ? { chunkM: KIT_RAIL_CHUNK_M, far: KIT_RAIL_FAR } : { chunkM: KIT_ROAD_OUTER_CHUNK_M }
+    const tracks = yield* kitTrackInput(graph, placer, ex, { sleepers: true, paint: true, bedCells, railCells: { chunkM: KIT_RAIL_3D_CHUNK_M } }), laidTracks = startKitTracks(tracks.input)
+    yield
     const accs: Record<KitMeshGroup, Acc[]> = { A: [], B: [], Bfar: [], C: [], D: [], roads: [] }
     if (!baked.has('A')) {
       const a = newAcc()
@@ -1210,10 +1231,6 @@ export class StationSurroundingsSystem {
     kit.progress = 0.2
     const paved = newAcc()
     if (kit.id === 'boston-south' && data.harbour) accs.roads.push(yield* buildBostonHarbour(data.harbour, placer))
-    const graph: KitTrackGraph = { runs: [], buffers: [], stats: null as unknown as KitTrackGraph['stats'] }
-    const rail3dAcc = newAcc()
-    const sleepers = new SleeperPoses()
-    const roadDetailSpecs: { acc: Acc; cullM: number; tag: string }[] = []
     if (!baked.has('streets')) {
       const water = kitWater(data)
       const reachM = Math.max(ROAD_MAX_DIST_M, data.rM ?? 0)
@@ -1221,28 +1238,24 @@ export class StationSurroundingsSystem {
       const tileM = data.tileM
       yield* buildWater(data, placer, paved, reachM)
       const classOf = groundClasses(data)
-      yield* buildTrackside(placer, ex, paved, ROAD_MAX_DIST_M, water, classOf, railYardAt(data))
-      yield* buildGround(placer, ex, paved, ROAD_MAX_DIST_M, water, classOf, { radiusM: reachM, keep: (a, l) => cityTiles.has(builtUpTileKey(Math.floor(a / tileM), Math.floor(l / tileM))) }, railYardAt(data))
-      yield* buildRails(data, placer, ex, paved, data.railM ?? ROAD_MAX_DIST_M, undefined, graph, { rail3dAcc, sleepers })
-      yield* buildRailWorks(graph, placer, ex, paved)
-      yield* this.buildYard(kit, data, graph, placer, ex, paved)
+      yield* buildTrackside(placer, ex, paved, ROAD_MAX_DIST_M, water, classOf)
+      yield* buildGround(placer, ex, paved, ROAD_MAX_DIST_M, water, classOf, { radiusM: reachM, keep: (a, l) => cityTiles.has(builtUpTileKey(Math.floor(a / tileM), Math.floor(l / tileM))) })
       yield* buildRoads(data, placer, ex, paved, reachM, { omitCorridorRoads: Boolean(kit.roadSplatTexture) })
       yield* buildTram(data, placer, ex, paved, ROAD_MAX_DIST_M)
-      accs.roads.push(...(yield* splitAccByGridSteps(paved, KIT_ROAD_OUTER_CHUNK_M)))
-    } else {
-      yield* buildRails(data, placer, ex, paved, data.railM ?? ROAD_MAX_DIST_M, undefined, graph, { rail3dAcc, sleepers })
-      yield* buildRailWorks(graph, placer, ex, paved)
-      yield* this.buildYard(kit, data, graph, placer, ex, paved)
-      accs.roads.push(...(yield* splitAccByGridSteps(paved, KIT_RAIL_CHUNK_M, KIT_RAIL_FAR)))
     }
-    for (const chunk of yield* splitAccByGridSteps(rail3dAcc, KIT_RAIL_3D_CHUNK_M)) {
-      roadDetailSpecs.push({ acc: chunk, cullM: KIT_RAIL_3D_CULL_M, tag: 'rails3d' })
-    }
-    if (sleepers.count) {
+    const laid = yield* laidTracks()
+    takeKitTracks(graph, tracks, laid, joins)
+    if (laid.ground) kit.yardGround = yardGroundTexture(laid.ground)
+    emitBufferStops(paved, graph)
+    yield* buildRailWorks(graph, placer, ex, paved)
+    yield* this.buildYard(kit, data, graph, placer, ex, paved)
+    accs.roads.push(...(yield* splitAccByGridSteps(paved, bedCells.chunkM, 'far' in bedCells ? bedCells.far : undefined)))
+    if (laid.sleepers.src.length) {
       yield
-      kit.group.add(createSleeperField(`StationKit_${kit.id}_sleepers`, sleepers, trackMaterials(kit.sleeperKind).sleeper))
+      kit.group.add(createSleeperField(`StationKit_${kit.id}_sleepers`, laid.sleepers, trackMaterials(kit.sleeperKind).sleeper))
     }
     yield
+    setLineJoins(kit.key, joins)
     setTrackClearance(kit.key, kit.anchor, [...graph.runs.map((run) => run.pts.map(({ x, z }) => [x, z] as const)), ...(kit.id === 'boston-south' ? terminalTracks.map((path) => path.map(([x, , z]) => [placer.fx * z + placer.lx * x, placer.fz * z + placer.lz * x] as const)) : [])])
     yield
     kit.progress = 0.5
@@ -1278,47 +1291,38 @@ export class StationSurroundingsSystem {
       accs.D.push(d)
     }
     kit.progress = 0.92
-    for (const ring of MESH_GROUPS) {
-      for (const acc of accs[ring]) {
-        if (acc.idx.length === 0) continue
-        const mat = ring === 'roads' ? this.mats.road : ring === 'B' ? this.mats.facadeNear : ring === 'Bfar' ? this.mats.facadeFar : this.mats.facade
-        const geom = accToGeometry(acc)
-        geom.computeBoundingSphere()
-        geom.computeBoundingBox()
-        const mesh = new THREE.Mesh(geom, mat)
-        mesh.name = `StationKit_${kit.id}_${ring}`
-        mesh.castShadow = false
-        mesh.receiveShadow = ring === 'A' || ring === 'roads'
-        mesh.matrixAutoUpdate = false
-        mesh.updateMatrix()
-        mesh.userData.kitReveal = kit.reveal
-        mesh.userData.kitRoadPaint = kit.roadPaint
-        kit.ringMeshes[ring].push(mesh)
-        kit.ringStats[ring].triangles += accTriangles(acc)
-        kit.ringStats[ring].meshes++
-        kit.group.add(mesh)
-        yield
-      }
-    }
-    for (let di = 0; di < roadDetailSpecs.length; di++) {
-      const spec = roadDetailSpecs[di]
-      if (spec.acc.idx.length === 0) continue
-      const geom = accToGeometry(spec.acc)
-      geom.computeBoundingSphere()
-      geom.computeBoundingBox()
-      const mesh = new THREE.Mesh(geom, this.mats.road)
-      mesh.name = `StationKit_${kit.id}_${spec.tag}_${di}`
+    const add = (ring: KitMeshGroup, geom: THREE.BufferGeometry, mat: THREE.Material, name: string, cullM?: number) => {
+      const mesh = new THREE.Mesh(geom, mat)
+      mesh.name = `StationKit_${kit.id}_${name}`
       mesh.castShadow = false
-      mesh.receiveShadow = true
+      mesh.receiveShadow = ring === 'A' || ring === 'roads'
       mesh.matrixAutoUpdate = false
       mesh.updateMatrix()
       mesh.userData.kitReveal = kit.reveal
       mesh.userData.kitRoadPaint = kit.roadPaint
-      mesh.userData.kitDetailCullM = spec.cullM
-      kit.ringMeshes.roads.push(mesh)
-      kit.ringStats.roads.triangles += accTriangles(spec.acc)
-      kit.ringStats.roads.meshes++
+      if (cullM !== undefined) mesh.userData.kitDetailCullM = cullM
+      kit.ringMeshes[ring].push(mesh)
+      kit.ringStats[ring].triangles += geom.index!.count / 3
+      kit.ringStats[ring].meshes++
       kit.group.add(mesh)
+    }
+    const beds = new Map(laid.beds.map((p) => [p.key, p]))
+    for (const ring of MESH_GROUPS) {
+      const mat = ring === 'roads' ? this.mats.road : ring === 'B' ? this.mats.facadeNear : ring === 'Bfar' ? this.mats.facadeFar : this.mats.facade
+      for (const acc of accs[ring]) {
+        if (acc.idx.length === 0) continue
+        const bed = ring === 'roads' && acc.key !== undefined ? beds.get(acc.key) : undefined
+        if (bed) beds.delete(bed.key)
+        add(ring, bed ? pieceGeometry(bed, acc) : accToGeometry(acc), mat, ring)
+        yield
+      }
+    }
+    for (const bed of beds.values()) {
+      add('roads', pieceGeometry(bed), this.mats.road, 'roads')
+      yield
+    }
+    for (const [i, rails] of laid.rails.entries()) {
+      add('roads', pieceGeometry(rails), this.mats.road, `rails3d_${i}`, KIT_RAIL_3D_CULL_M)
       yield
     }
     for (const p of kit.placements) if (p.ring !== 'A' || p.index >= 0) kit.ringStats[p.ring].buildings++
@@ -1356,7 +1360,9 @@ export class StationSurroundingsSystem {
     let done = false
     while (performance.now() - t0 < budgetMs) {
       const w0 = placerWork.samples
-      done = Boolean(kit.job!.next().done)
+      const step = kit.job!.next()
+      done = Boolean(step.done)
+      if (step.value) break
       kit.worstStepSamples = Math.max(kit.worstStepSamples, placerWork.samples - w0)
       if (done) break
     }
@@ -1658,6 +1664,7 @@ export class StationSurroundingsSystem {
     setYardGantries(key, null)
     setBesideTracks(key, null)
     setTrackClearance(key, null)
+    setLineJoins(key, null)
     disposeTracks(k.group)
     k.trainCleanup?.()
     k.trainCleanup = null
@@ -1689,6 +1696,11 @@ export class StationSurroundingsSystem {
       disposeRoadSplatTexture(tex)
     } else {
       k.roadSplatMeta = null
+    }
+    if (k.yardGround) {
+      setYardGround(null)
+      k.yardGround.dispose()
+      k.yardGround = null
     }
     k.group.removeFromParent()
     if (this.kits.size === 0) this.mats.uReveal.value = 0

@@ -1,11 +1,15 @@
-import { RAIL_BED_HALF_M, TRACKSIDE_HALF_M, TRACKSIDE_STEP_M, YARD_SPLIT_M } from './stationKits'
+import { RAIL_BED_HALF_M, TRACKSIDE_HALF_M, TRACKSIDE_STEP_M } from './stationKits'
 import { TERMINUS_TRACK_SPACING_M } from '../terminus'
 import * as THREE from 'three/webgpu'
 import { inlayFrontages } from './StationFrontage'
-import { SLEEPER_HALF_LENGTH_M, SLEEPER_PITCH_M } from '../trackBedPattern'
-import { GAUGE_HALF_M, TRACK_SLEEPER_TOP_Y, emitTrackBed, emitTrackRails, facesNormal, type SleeperPoses, type TrackNode, type TrackSink } from '../trackGeometry'
-import { KIT_TRACK_STEP_M, RAIL_STACK_M, buildKitTrackGraph, gameTracksAt, kitFlatY, type KitTrackGraph, type KitTrackPoint, type KitLineRow } from './kitTrackGraph'
-import { detectKitTurnoutSites, emitTurnoutHardware, type TurnoutGeometrySink } from '../../stations/turnoutHardware'
+import { SLEEPER_PITCH_M } from '../trackBedPattern'
+import { GAUGE_HALF_M, SLEEPER_POSE, trackNodes, type SleeperPoses, type TrackNode } from '../trackSection'
+import { SHARED_SLEEPER_M, type NetTrack } from '../trackNetwork'
+import { gridKey, layKitTracks, packKitTracks, type KitTrackInput, type KitTrackOptions, type KitTrackResult, type TrackPiece } from './kitTrackLay'
+import { DOUBLE_TRACK_SPACING_M } from '../GlobalRailNetwork'
+import type { LineJoins } from '../lineJoins'
+import { surveyedSecondTrackDrop } from '../surveyedRail'
+import { KIT_TRACK_STEP_M, RAIL_STACK_M, buildKitTrackGraph, gameTracksAt, kitFlatY, type KitTrackGraph, type KitLineRow } from './kitTrackGraph'
 
 /** Kit file v1 (tools/station-refs/lib/kit.mjs). Positions are in the track-local frame [along, left]. */
 export interface StationKitData {
@@ -189,6 +193,8 @@ export interface Acc {
   /** Wall base and eave height per vertex (kit-local metres) so the facade material can place the ground floor and cornice. */
   span: number[]
   idx: number[]
+  /** The cell of a split mesh. */
+  key?: number
 }
 
 export function newAcc(): Acc {
@@ -3118,25 +3124,12 @@ function* placeSignals(kit: StationKitData, placer: KitPlacer, clear: (x: number
   }
 }
 
-/** Tint alpha code of an OSM rail bed vertex; the road material draws ballast, sleepers and rails from [across, along] in `span`. */
-export const RAIL_BED_CODE = 8
-/** Tint alpha code of 3D rail steel (vertex colour, metallic). */
-export const RAIL_STEEL_CODE = 9
+export { RAIL_BED_CODE, RAIL_STEEL_CODE } from './kitTrackLay'
 /** Tint alpha codes of the edges beside a line (railEdges.ts); `span` is [along, height over the rail] in metres. */
 export const EDGE_STONE_CODE = 11
 export const EDGE_RIB_CODE = 12
 export const EDGE_CONCRETE_CODE = 13
 export const EDGE_HEDGE_CODE = 14
-/** Rail foot and head stand out within 150 m (a 72 mm head is about 0.46 px there at 965 px focal length); past it the filtered bed pattern draws them. */
-const RAIL_3D_MAX_M = 150
-/** Solid sleepers past this from the line are out of reach of every camera. */
-const SLEEPER_3D_MAX_M = 300
-const RAIL_RUST: [number, number, number] = rgb(0x7a6252)
-const RAIL_HEAD: [number, number, number] = rgb(0xc9ced2)
-/** Within this of a game track a crossing track rests on long bearers in line with that track's own sleepers. */
-const BEARER_REACH_M = 3.3
-const BEARER_HEIGHT_M = 0.2
-const BEARER_MIN_M = 0.15
 
 export interface KitRailStats {
   bedM: number
@@ -3146,24 +3139,12 @@ export interface KitRailStats {
   turnoutTris?: number
 }
 
-function sideQuad(acc: Acc, a: [number, number, number], b: [number, number, number], c: [number, number, number], d: [number, number, number], n: [number, number, number], col: [number, number, number], code: number): void {
-  const i0 = acc.pos.length / 3
-  for (const v of [a, b, c, d]) pushVert(acc, v[0], v[1], v[2], n[0], n[1], n[2], col, code)
-  const tri = (u: [number, number, number], v: [number, number, number], w: [number, number, number], iu: number, iv: number, iw: number) => {
-    const e1x = v[0] - u[0], e1y = v[1] - u[1], e1z = v[2] - u[2]
-    const e2x = w[0] - u[0], e2y = w[1] - u[1], e2z = w[2] - u[2]
-    const cx = e1y * e2z - e1z * e2y, cy = e1z * e2x - e1x * e2z, cz = e1x * e2y - e1y * e2x
-    if (cx * n[0] + cy * n[1] + cz * n[2] >= 0) acc.idx.push(iu, iv, iw)
-    else acc.idx.push(iu, iw, iv)
-  }
-  tri(a, b, c, i0, i0 + 1, i0 + 2)
-  tri(a, c, d, i0, i0 + 2, i0 + 3)
-}
-
 export interface KitRailDetailAccs {
   /** Optional separate accumulator for 3D rail steel within 150 m (for camera-distance LOD culling). */
   rail3dAcc?: Acc
-  /** Takes the solid sleepers and the switch bearers. */
+  /** Takes the places where a track joins the running line. */
+  joins?: LineJoins
+  /** Takes the solid sleepers and the long ones of the switches. */
   sleepers?: SleeperPoses
 }
 
@@ -3227,17 +3208,15 @@ export function* splitAccByGridSteps(acc: Acc, chunkM: number, far?: { fromM: nu
     dst.span.push(span[s], span[s + 1])
     return ni
   }
-  const near = Math.max(1, chunkM)
+  const cells = { chunkM: Math.max(1, chunkM), far }
   for (let i = 0; i < idx.length; i += 3) {
     if (i % SPLIT_STEP_IDX === 0 && i > 0) yield
     const i0 = idx[i], i1 = idx[i + 1], i2 = idx[i + 2]
     const cx = (pos[i0 * 3] + pos[i1 * 3] + pos[i2 * 3]) / 3
     const cz = (pos[i0 * 3 + 2] + pos[i1 * 3 + 2] + pos[i2 * 3 + 2]) / 3
-    const isFar = far !== undefined && cx * cx + cz * cz > far.fromM * far.fromM
-    const cell = isFar ? far.chunkM : near
-    const key = ((Math.round(cx / cell) + 4096) * 8192 + Math.round(cz / cell) + 4096) * 2 + (isFar ? 1 : 0)
+    const key = gridKey(cx, cz, cells)
     let c = chunks.get(key)
-    if (!c) chunks.set(key, (c = { acc: newAcc(), id: chunks.size, shared: new Map() }))
+    if (!c) chunks.set(key, (c = { acc: { ...newAcc(), key }, id: chunks.size, shared: new Map() }))
     c.acc.idx.push(copyVert(c, i0), copyVert(c, i1), copyVert(c, i2))
   }
   return [...chunks.values()].map((c) => c.acc)
@@ -3443,75 +3422,72 @@ export function splitBakedRoadGeometry(mesh: THREE.Mesh, opts: BakedRoadChunkOpt
 export function* buildRails(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number, stats?: KitRailStats, graphOut?: KitTrackGraph, detail?: KitRailDetailAccs): Generator<void, void, void> {
   const graph: KitTrackGraph = graphOut ?? { runs: [], buffers: [], stats: null as unknown as KitTrackGraph['stats'] }
   yield* buildKitTrackGraph(kit.rails ?? [], placer, ex, maxDistM, graph, kit.railMouths, kit.railDecks)
-  let work = 0
-  const mainLefts = ex.rails.filter((r) => r.along0 === -Infinity).map((r) => r.left)
-  for (const run of graph.runs) {
-    let prev: KitTrackPoint | null = null
-    let prevPerp: [number, number] = [0, 0]
-    for (let i = 0; i < run.pts.length; i++) {
-      if (++work % 32 === 0) yield
-      const p = run.pts[i]
-      const a = run.pts[Math.max(0, i - 1)], b = run.pts[Math.min(run.pts.length - 1, i + 1)]
-      const tx = b.x - a.x, tz = b.z - a.z
-      const tl = Math.hypot(tx, tz) || 1
-      const perp: [number, number] = [tz / tl, -tx / tl]
-      const beside = prev && mainLefts.some((l) => Math.abs(p.gl - l) < BEARER_REACH_M && Math.abs(prev!.gl - l) < BEARER_REACH_M)
-      const onLine = beside && placer.routeS !== undefined
-      if (onLine && detail?.sleepers) emitBearers(detail.sleepers, prev!, p, placer, mainLefts, stats)
-      if (prev) emitTrackSegment(acc, { ...prev, px: prevPerp[0], pz: prevPerp[1], dLine: prev.gl }, { ...p, px: perp[0], pz: perp[1], dLine: p.gl }, stats, detail, onLine === true)
-      prev = p
-      prevPerp = perp
+  const tracks = yield* kitTrackInput(graph, placer, ex, { sleepers: Boolean(detail?.sleepers), ...(detail?.rail3dAcc ? { railCells: { chunkM: Infinity } } : {}) })
+  const laid = yield* layKitTracks(tracks.input)
+  takeKitTracks(graph, tracks, laid, detail?.joins)
+  for (const p of laid.beds) appendPiece(acc, p)
+  for (const p of laid.rails) appendPiece(detail!.rail3dAcc!, p)
+  for (const v of laid.sleepers.src) detail?.sleepers?.data.push(v)
+  emitBufferStops(acc, graph)
+  if (!stats) return
+  stats.bedM += laid.bedM
+  stats.rail3dM += laid.rail3dM
+  stats.sleepers3d += laid.sleepers.src.length / SLEEPER_POSE
+  stats.turnoutSites = laid.sites
+  stats.turnoutTris = laid.siteTris
+}
+
+/** A rail this near to the ground stands on it, and not on a bridge or in a tunnel. */
+const ON_GROUND_M = 2.2
+const ON_GROUND_EVERY = 4
+
+export interface KitTracks { input: KitTrackInput; lines: KitLine[] }
+interface KitLine { s0: number; second: boolean }
+
+/** The tracks of a stitched graph for `layKitTracks`. */
+export function* kitTrackInput(graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion, { paint, ...rest }: KitTrackOptions & { /** Also make the map of the railway ground. */ paint?: boolean }): Generator<void, KitTracks> {
+  const { tracks, runs, lines } = kitTracks(graph, placer, ex)
+  if (paint) {
+    const on: number[] = []
+    let looked = 0
+    for (const { nodes } of tracks) for (let i = 0, last = 0; i < nodes.length; i++) {
+      const n = nodes[i]
+      if (i % ON_GROUND_EVERY === 0) {
+        last = Math.abs(placer.ground(n.x, n.z).mid - n.y) < ON_GROUND_M ? 1 : 0
+        if (++looked % 256 === 0) yield
+      }
+      on.push(last)
     }
+    rest.onGround = Uint8Array.from(on)
   }
+  return { input: packKitTracks(tracks, runs, graph.runs.filter((r) => r.pts.length > 1).flatMap((r) => r.pts.map((p) => Math.abs(p.gl))), rest), lines }
+}
+
+/** Gives the graph the heights of the laid tracks, and the running lines the places where a track joins them. */
+export function takeKitTracks(graph: KitTrackGraph, { lines }: KitTracks, { heights, joins: at }: KitTrackResult, joins?: LineJoins): void {
+  let o = 0
+  for (const { pts } of graph.runs) if (pts.length > 1) for (const p of pts) p.y = heights[o++] - RAIL_STACK_M
+  if (joins) for (let i = 0; i < at.length; i += 3) {
+    const line = lines[at[i]]
+    if (line) joins.add(at[i + 1] + line.s0, line.second, at[i + 2] === 1)
+  }
+}
+
+export function emitBufferStops(acc: Acc, graph: KitTrackGraph): void {
   for (const bs of graph.buffers) emitBufferStop(acc, bs)
-  // Merge throat turnout hardware (switch blades, check rails, V-frogs, wing rails, point machines) into the
-  // existing paved/rail accumulator (0 extra draw calls, 0 new textures).
-  const kitRailHeights = (p: KitTrackPoint) => ({ bedY: p.y + RAIL_STACK_M + TRACK_SLEEPER_TOP_Y, railTopY: p.y + RAIL_STACK_M })
-  const sites = detectKitTurnoutSites(graph, placer, kitRailHeights)
-  const turnoutSink: TurnoutGeometrySink = {
-    quad(a, b, c, d, n, part) {
-      const isTop = n[1] > 0.5
-      let col: [number, number, number]
-      let code: number
-      if (part === 'box') {
-        col = POINT_BOX_BODY
-        code = SURF_PLAIN
-      } else if (part === 'box-lid') {
-        col = POINT_BOX_LID
-        code = RAIL_STEEL_CODE
-      } else if (part === 'rod') {
-        col = POINT_ROD_STEEL
-        code = RAIL_STEEL_CODE
-      } else {
-        col = isTop ? RAIL_HEAD : RAIL_RUST
-        code = RAIL_STEEL_CODE
-      }
-      if (isTop) {
-        const i0 = acc.pos.length / 3
-        for (const v of [a, b, c, d]) pushVert(acc, v[0], v[1], v[2], 0, 1, 0, col, code)
-        upTri(acc, i0, i0 + 1, i0 + 2)
-        upTri(acc, i0, i0 + 2, i0 + 3)
-      } else {
-        sideQuad(acc, a, b, c, d, n, col, code)
-      }
-    }
-  }
-  let turnoutTris = 0
-  for (const site of sites) {
-    turnoutTris += emitTurnoutHardware(site, turnoutSink)
-  }
-  if (stats) {
-    stats.turnoutSites = sites.length
-    stats.turnoutTris = turnoutTris
-  }
+}
+
+function appendPiece(acc: Acc, { pos, nrm, tint, span, idx }: TrackPiece): void {
+  const base = acc.pos.length / 3
+  for (const v of pos) acc.pos.push(v)
+  for (const v of nrm) acc.nrm.push(v)
+  for (const v of tint) acc.tint.push(v / 255)
+  for (const v of span) acc.span.push(v)
+  for (const v of idx) acc.idx.push(base + v)
 }
 
 const BUFFER_RED: [number, number, number] = rgb(0xa8322a)
 const BUFFER_STEEL: [number, number, number] = rgb(0x4a4844)
-const POINT_BOX_BODY: [number, number, number] = rgb(0x464c52)
-const POINT_BOX_LID: [number, number, number] = rgb(0x767d84)
-const POINT_ROD_STEEL: [number, number, number] = rgb(0x6b6f74)
-
 function emitBufferStop(acc: Acc, b: { x: number; z: number; y: number; dx: number; dz: number }): void {
   const railTop = b.y + RAIL_STACK_M
   const ux = -b.dz, uz = b.dx
@@ -3522,64 +3498,36 @@ function emitBufferStop(acc: Acc, b: { x: number; z: number; y: number; dx: numb
   box(acc, b.x - b.dx * 0.2, b.z - b.dz * 0.2, ux, uz, 1.35, 0.16, railTop + 0.35, railTop + 0.95, BUFFER_RED, SURF_PLAIN)
 }
 
-/** Switch bearers: the game track's sleepers, carried on sideways under the track that joins or crosses it. */
-function emitBearers(out: SleeperPoses, p: KitTrackPoint, q: KitTrackPoint, placer: KitPlacer, mainLefts: readonly number[], stats?: KitRailStats): void {
-  const len = q.along - p.along
-  if (len <= 1e-3) return
-  const fx = (q.x - p.x) / len, fz = (q.z - p.z) / len
-  const m = Math.max(-0.4, Math.min(0.4, (q.gl - p.gl) / len)), k = Math.sqrt(1 - m * m)
-  const side = placer.track(p.x + fz * 0.5, p.z - fx * 0.5)[1] > p.gl ? 1 : -1
-  const lx = fz * side * k + fx * m, lz = -fx * side * k + fz * m
-  const s0 = placer.routeS!(p.x, p.z), s1 = placer.routeS!(q.x, q.z)
-  if (Math.abs(Math.abs(s1 - s0) - len) > len * 0.2) return
-  const lo = Math.min(s0, s1), hi = Math.max(s0, s1)
-  for (let n = Math.ceil(lo / SLEEPER_PITCH_M); n * SLEEPER_PITCH_M < hi; n++) {
-    const t = (n * SLEEPER_PITCH_M - s0) / (s1 - s0)
-    const x = p.x + (q.x - p.x) * t, z = p.z + (q.z - p.z) * t, gl = p.gl + (q.gl - p.gl) * t
-    const top = p.y + (q.y - p.y) * t + RAIL_STACK_M + TRACK_SLEEPER_TOP_Y
-    let spans: [number, number][] = [[gl - SLEEPER_HALF_LENGTH_M, gl + SLEEPER_HALF_LENGTH_M]]
-    for (const l of mainLefts) spans = subtract(spans, [l - SLEEPER_HALF_LENGTH_M, l + SLEEPER_HALF_LENGTH_M])
-    for (const [l0, l1] of spans) {
-      if (l1 - l0 < BEARER_MIN_M) continue
-      const mid = (l0 + l1) / 2 - gl
-      out.add(x + lx * mid, top, z + lz * mid, lx, lz, (l1 - l0) / 2, BEARER_HEIGHT_M)
-      if (stats) stats.sleepers3d++
+const LINE_ROW_M = 8
+const FINE_LINE_M = 4
+
+/** The mapped tracks of a kit after the running lines and the game sidings: those are the first `runs` tracks and are drawn elsewhere. */
+export function kitTracks(graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion): { tracks: NetTrack[]; runs: number; lines: KitLine[] } {
+  const fixed: NetTrack[] = [], lines: KitLine[] = []
+  const rows = placer.rows?.(0, LINE_ROW_M) ?? [], s0 = Math.round((rows[0]?.s ?? 0) / SLEEPER_PITCH_M) * SLEEPER_PITCH_M
+  for (const branch of new Set(rows.map((r) => r.branch))) for (const second of [0, 1]) {
+    let open: TrackNode[] = []
+    const close = () => { if (open.length > 1) { fixed.push({ nodes: open, fixed: true }); lines.push({ s0, second: second === 1 }) } open = [] }
+    for (const r of rows) if (r.branch === branch) {
+      const left = second ? -(r.secondTrackM ?? DOUBLE_TRACK_SPACING_M) : 0
+      if (second && (left > -SHARED_SLEEPER_M || surveyedSecondTrackDrop(r.s) > 0)) { close(); continue }
+      open.push({ x: r.x + r.lx * left, y: r.railY, z: r.z + r.lz * left, px: r.lx, pz: r.lz, along: r.s - s0, toeY: r.railY })
     }
+    close()
   }
-}
-
-interface KitTrackEnd { x: number; z: number; px: number; pz: number; y: number; toe: number; along: number; dLine: number }
-
-function emitTrackSegment(acc: Acc, p: KitTrackEnd, q: KitTrackEnd, stats?: KitRailStats, detail?: KitRailDetailAccs, onBearers = false): void {
-  const len = q.along - p.along
-  if (len <= 1e-3) return
-  if (stats) stats.bedM += len
-  const node = (e: KitTrackEnd): TrackNode => ({ ...e, y: e.y + RAIL_STACK_M, toeY: e.y + e.toe + GROUND_LIFT_M + 0.01 })
-  const a = node(p), b = node(q), near = Math.min(Math.abs(p.dLine), Math.abs(q.dLine))
-  emitTrackBed(a, b, kitTrackSink(acc))
-  if (near < RAIL_3D_MAX_M) {
-    if (stats) stats.rail3dM += len
-    emitTrackRails(a, b, kitTrackSink(detail?.rail3dAcc ?? acc))
+  const siding = (along0: number, along1: number, left: (t: number) => number) => {
+    const n = Math.max(1, Math.ceil((along1 - along0) / FINE_LINE_M))
+    fixed.push({ fixed: true, nodes: trackNodes(Array.from({ length: n + 1 }, (_, i) => { const l = placer.line(along0 + ((along1 - along0) * i) / n), o = left(i / n); return [l.x + l.lx * o, l.y ?? 0, l.z + l.lz * o] })) })
   }
-  if (near >= SLEEPER_3D_MAX_M || onBearers || !detail?.sleepers) return
-  const had = detail.sleepers.count
-  detail.sleepers.addSpan(a, b)
-  if (stats) stats.sleepers3d += detail.sleepers.count - had
-}
-
-function kitTrackSink(acc: Acc): TrackSink {
-  return {
-    quad(part, v, n, uv) {
-      const i0 = acc.pos.length / 3, bed = part === 'bed' || part === 'shoulder'
-      const tint = bed ? rgb(0x6a6660) : part === 'railHead' ? RAIL_HEAD : RAIL_RUST
-      for (let i = 0; i < 4; i++) pushVert(acc, v[i][0], v[i][1], v[i][2], n[i][0], n[i][1], n[i][2], tint, bed ? RAIL_BED_CODE : RAIL_STEEL_CODE, uv[i][0], uv[i][1])
-      if (part !== 'railSide') {
-        upTri(acc, i0, i0 + 1, i0 + 2)
-        upTri(acc, i0, i0 + 2, i0 + 3)
-      } else if (facesNormal(v[0], v[1], v[2], n[0])) acc.idx.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3)
-      else acc.idx.push(i0, i0 + 2, i0 + 1, i0, i0 + 3, i0 + 2)
-    }
-  }
+  for (const r of ex.rails) if (Number.isFinite(r.along0) && r.along1 > r.along0) siding(r.along0, r.along1, () => r.left)
+  for (const t of ex.turnouts ?? []) siding(t.along0, Math.min(t.along1, ex.trackEndAlong), (s) => t.left0 + (t.left1 - t.left0) * s * s * s * (s * (s * 6 - 15) + 10))
+  const drawn = graph.runs.filter((r) => r.pts.length > 1).map(({ pts }): NetTrack => ({
+    nodes: pts.map((p, i) => {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1
+      return { x: p.x, y: p.y + RAIL_STACK_M, z: p.z, px: (b.z - a.z) / l, pz: -(b.x - a.x) / l, along: p.along, toeY: p.y + p.toe + GROUND_LIFT_M + 0.01 }
+    })
+  }))
+  return { tracks: [...fixed, ...drawn], runs: fixed.length, lines }
 }
 
 const TRAM_GAUGE_M = 1
@@ -3791,31 +3739,11 @@ const YARD_SHOULDER_M = 6
 /** Tracks closer than this are one track, a crossover or a switch. */
 const YARD_TRACK_GAP_M = 3
 const YARD_MIN_TRACKS = 3
-/** The formation shoulder is convex: narrow strips keep the terrain from showing through yard ballast. */
-/** Yard ballast is filled to just below the sleepers, so the beds of close tracks run into one another. */
-const YARD_FILL_M = 0.14
-/** Neighbouring pieces of yard ballast become one where the ground between them is this flat. */
-const YARD_FLAT_M = 0.06
-/** One tint for the whole yard, so its pieces share their corners in the pack. */
-const YARD_BALLAST = [BALLAST[0]]
-const TRACK_PAIR_MIDDLE_M = 2.1
-const MAIN_BALLAST_HALF_M = 6.4
 
-function spanTouches(l0: number, l1: number, hit: (l: number) => boolean): boolean {
-  const n = Math.max(1, Math.ceil((l1 - l0) / YARD_CELL_M))
-  for (let i = 0; i <= n; i++) if (hit(l0 + ((l1 - l0) * i) / n)) return true
-  return false
-}
-
-export type RailYard = ((a: number, l: number) => boolean) & {
-  /** Radius (m) to which the yard goes on past the city disk. */
-  reachM: number
-  /** False when no track passes near this ground block. */
-  nearBlock(i: number, j: number): boolean
-}
+export type RailYard = (a: number, l: number) => boolean
 
 /** True between, and just outside, at least three surveyed tracks side by side within about 20 m: the ground of a railway yard. */
-export function railYardAt(kit: Pick<StationKitData, 'rails' | 'railM'>): RailYard {
+export function railYardAt(kit: Pick<StationKitData, 'rails'>): RailYard {
   const cells = new Map<string, Set<number>>()
   const segs: [number, number, number, number][] = []
   for (const flat of kit.rails ?? []) {
@@ -3866,7 +3794,7 @@ export function railYardAt(kit: Pick<StationKitData, 'rails' | 'railM'>): RailYa
     return count
   }
   const known = new Map<string, boolean>()
-  const at = (a: number, l: number) => {
+  return (a, l) => {
     const ca = Math.floor(a / YARD_CELL_M), cl = Math.floor(l / YARD_CELL_M)
     if (!blocks.has(`${Math.floor(ca / perBlock)},${Math.floor(cl / perBlock)}`)) return false
     const key = `${ca},${cl}`
@@ -3874,7 +3802,6 @@ export function railYardAt(kit: Pick<StationKitData, 'rails' | 'railM'>): RailYa
     if (yard === undefined) known.set(key, (yard = tracksAcross(ca, cl) >= YARD_MIN_TRACKS))
     return yard
   }
-  return Object.assign(at, { reachM: kit.railM ?? 0, nearBlock: (i: number, j: number) => blocks.has(`${Math.floor(i / 2)},${Math.floor(j / 2)}`) })
 }
 
 const SURVEYED_BED_M = 6
@@ -3884,24 +3811,18 @@ const SURVEYED_BANK_M = 1
 /**
  * Ground beside the game line inside the city: ballast next to and between the tracks, paving out to TRACKSIDE_HALF_M.
  * Rail beds stay clear. With `classOf`, paving farther than TRACKSIDE_YARD_M from any track takes the city ground class
- * instead (open fields keep the terrain), so a small station does not get a 200 m wide paved band. Paving between the
- * tracks of a wide yard (`yardAt`) is ballast. In a small town (`classOf.town`) the ground class starts at the ballast.
+ * instead (open fields keep the terrain), so a small station does not get a 200 m wide paved band. In a small town (`classOf.town`) the ground class starts at the ballast.
  */
-export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, radiusM: number, water?: ReturnType<typeof kitWater>, classOf?: ReturnType<typeof groundClasses>, yardAt?: RailYard): Generator<void, void, void> {
-  const reachM = Math.max(radiusM, yardAt?.reachM ?? 0)
-  const n = Math.ceil(reachM / TRACKSIDE_STEP_M), yardM = classOf?.town ? TOWN_YARD_M : TRACKSIDE_YARD_M
+export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, radiusM: number, water?: ReturnType<typeof kitWater>, classOf?: ReturnType<typeof groundClasses>): Generator<void, void, void> {
+  const n = Math.ceil(radiusM / TRACKSIDE_STEP_M), yardM = classOf?.town ? TOWN_YARD_M : TRACKSIDE_YARD_M
   for (let k = -n; k < n; k++) {
     yield
     const a0 = k * TRACKSIDE_STEP_M
-    const even = placer.line((k & ~1) * TRACKSIDE_STEP_M)
-    const long = Math.hypot(even.x, even.z) > radiusM + 2 * TRACKSIDE_STEP_M
-    if (long && (k & 1)) continue
-    const a1 = Math.min(a0 + (long ? 2 : 1) * TRACKSIDE_STEP_M, ex.trackEndAlong)
+    const a1 = Math.min(a0 + TRACKSIDE_STEP_M, ex.trackEndAlong)
     if (a1 <= a0) continue
     const p0 = placer.line(a0), p1 = placer.line(a1)
     const far = Math.max(Math.hypot(p0.x, p0.z), Math.hypot(p1.x, p1.z))
-    if (far > reachM) continue
-    const yardOnly = far > radiusM
+    if (far > radiusM) continue
     let clear: [number, number][] = [[-TRACKSIDE_HALF_M, TRACKSIDE_HALF_M]]
     for (const r of ex.rails) if (r.along0 < a1 && r.along1 > a0) clear = subtract(clear, [r.left - RAIL_BED_HALF_M, r.left + RAIL_BED_HALF_M])
     let paving = clear
@@ -3954,20 +3875,14 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
     }
     const emit = (spans: [number, number][], colours: readonly number[]) => {
       for (const [l0, l1] of spans) {
-        const yardSpan = yardAt !== undefined && spanTouches(l0, l1, (l) => {
-          const [ma, ml] = local(l)
-          return yardAt(ma, ml)
-        })
-        if (yardOnly && !yardSpan) continue
-        const parts = Math.max(1, Math.ceil((l1 - l0) / (yardSpan ? YARD_SPLIT_M : TRACKSIDE_SPLIT_M)))
+        const parts = Math.max(1, Math.ceil((l1 - l0) / TRACKSIDE_SPLIT_M))
         const edge = (q: number) => {
           const cut = l0 + ((l1 - l0) * q) / parts
           const bed = ex.rails.find((r) => Math.abs(Math.abs(cut - r.left) - RAIL_BED_HALF_M) < 1e-6)
           const l = bed ? cut + Math.sign(bed.left - cut) * RAIL_BED_TUCK_M : cut
           return [p0, p1].map((p) => {
             const x = p.x + p.lx * l, z = p.z + p.lz * l
-            const filled = yardSpan && Math.abs(l + TRACK_PAIR_MIDDLE_M) > MAIN_BALLAST_HALF_M && yardAt(x * placer.fx + z * placer.fz, x * placer.lx + z * placer.lz)
-            return [x, kitFlatY(placer.ground(x, z), l) + (filled ? YARD_FILL_M : GROUND_LIFT_M), z]
+            return [x, kitFlatY(placer.ground(x, z), l) + GROUND_LIFT_M, z]
           })
         }
         const edges: number[][][] = []
@@ -3978,32 +3893,21 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
           const [ma, ml] = local(lm)
           // The committed Boston district is baked with the distance along the line in place of the map position.
           const [ca, cl] = classOf?.town ? [ma, ml] : [(a0 + a1) / 2, lm]
-          const cls = yardSpan && yardAt(ma, ml) ? YARD_BALLAST : yardOnly ? null : colours === PAVING && classOf && !(classOf.town ? nearTrack(lm) : nearTrack(la) || nearTrack(lb)) ? classOf(ca, cl, Math.floor(ca / GROUND_CELL_M), Math.floor(cl / GROUND_CELL_M)) : colours
+          const cls = colours === PAVING && classOf && !(classOf.town ? nearTrack(lm) : nearTrack(la) || nearTrack(lb)) ? classOf(ca, cl, Math.floor(ca / GROUND_CELL_M), Math.floor(cl / GROUND_CELL_M)) : colours
           classes.push(!cls || water?.contains(ma, ml) || overSurveyedCut(la, lb) ? null : cls)
         }
-        for (let q = 0; q < parts; ) {
+        for (let q = 0; q < parts; q++) {
           const cls = classes[q]
-          let r = q + 1
-          if (cls) {
-            edges[q] ??= edge(q)
-            edges[r] ??= edge(r)
-            const level = (to: number): boolean => {
-              for (let m = q + 1; m < to; m++) for (const k of [0, 1]) if (Math.abs(edges[m][k][1] - edges[q][k][1] - ((edges[to][k][1] - edges[q][k][1]) * (m - q)) / (to - q)) > YARD_FLAT_M) return false
-              return true
-            }
-            while (cls === YARD_BALLAST && r < parts && classes[r] === YARD_BALLAST) {
-              edges[r + 1] ??= edge(r + 1)
-              if (!level(r + 1)) break
-              r++
-            }
-            const c = rgb(pick(cls, k * 7 + Math.floor(l0 + ((l1 - l0) * q) / parts)))
-            draped([edges[q][0], edges[q][1], edges[r][1], edges[r][0]], c, !placer.committed && cls !== YARD_BALLAST && cls !== BALLAST)
-          }
-          q = r
+          if (!cls) continue
+          edges[q] ??= edge(q)
+          edges[q + 1] ??= edge(q + 1)
+          const c = rgb(pick(cls, k * 7 + Math.floor(l0 + ((l1 - l0) * q) / parts)))
+          draped([edges[q][0], edges[q][1], edges[q + 1][1], edges[q + 1][0]], c, !placer.committed && cls !== BALLAST)
         }
       }
     }
-    emit(ballast, BALLAST)
+    // Elsewhere the land under and between the tracks is painted (`yardGround.ts`).
+    if (placer.committed) emit(ballast, BALLAST)
     emit(paving, PAVING)
   }
 }
@@ -4079,8 +3983,8 @@ export function groundClasses(kit: Pick<StationKitData, 'green'> & Partial<Pick<
  * open fields or snow. Cells with no building nearby, and cells that reach the game line or the station yard, are left
  * out; the rim thins out at random.
  */
-export function* buildGround(placer: KitPlacer, ex: KitExclusion, acc: Acc, radiusM: number, water?: ReturnType<typeof kitWater>, classOf = groundClasses(null), beyond?: { radiusM: number; keep: (a: number, l: number) => boolean }, yardAt?: RailYard): Generator<void, void, void> {
-  const n = 2 * Math.ceil(Math.max(radiusM, beyond?.radiusM ?? 0, yardAt?.reachM ?? 0) / (2 * GROUND_CELL_M))
+export function* buildGround(placer: KitPlacer, ex: KitExclusion, acc: Acc, radiusM: number, water?: ReturnType<typeof kitWater>, classOf = groundClasses(null), beyond?: { radiusM: number; keep: (a: number, l: number) => boolean }): Generator<void, void, void> {
+  const n = 2 * Math.ceil(Math.max(radiusM, beyond?.radiusM ?? 0) / (2 * GROUND_CELL_M))
   const ys = new Map<string, number>()
   const yAt = (i: number, j: number) => {
     const key = `${i},${j}`
@@ -4093,46 +3997,6 @@ export function* buildGround(placer: KitPlacer, ex: KitExclusion, acc: Acc, radi
     return y
   }
   const exWide: KitExclusion = { trackMinLeft: -TRACKSIDE_HALF_M + 4, trackMaxLeft: TRACKSIDE_HALF_M - 4, trackEndAlong: ex.trackEndAlong, boxes: [], rails: [], ballast: [] }
-  const yardTouches = (i: number, j: number, size: number): boolean => {
-    for (let a = YARD_CELL_M / 2; a < size * GROUND_CELL_M; a += YARD_CELL_M)
-      for (let l = YARD_CELL_M / 2; l < size * GROUND_CELL_M; l += YARD_CELL_M * 2) if (yardAt!(i * GROUND_CELL_M + a, j * GROUND_CELL_M + l)) return true
-    return false
-  }
-  const yardCells = (i: number, j: number, cls: readonly number[] | null): void => {
-    const n = GROUND_CELL_M / YARD_CELL_M, a0 = i * GROUND_CELL_M, l0 = j * GROUND_CELL_M
-    const grid = Array.from({ length: (n + 1) * (n + 1) }, (_, k) => {
-      const a = a0 + Math.floor(k / (n + 1)) * YARD_CELL_M, l = l0 + (k % (n + 1)) * YARD_CELL_M
-      const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
-      return [x, placer.ground(x, z).high + (yardAt!(a, l) ? YARD_FILL_M : GROUND_LIFT_M), z]
-    })
-    const at = (u: number, v: number) => grid[u * (n + 1) + v]
-    const cells = Array.from({ length: n * n }, (_, k) => (yardAt!(a0 + (Math.floor(k / n) + 0.5) * YARD_CELL_M, l0 + ((k % n) + 0.5) * YARD_CELL_M) ? YARD_BALLAST : cls))
-    const flat = (u0: number, v0: number, u1: number, v1: number): boolean => {
-      const colours = cells[u0 * n + v0]
-      for (let u = u0; u < u1; u++) for (let v = v0; v < v1; v++) if (cells[u * n + v] !== colours) return false
-      for (let u = u0; u <= u1; u++)
-        for (let v = v0; v <= v1; v++) {
-          const s = (u - u0) / (u1 - u0), t = (v - v0) / (v1 - v0)
-          const y = (at(u0, v0)[1] * (1 - t) + at(u0, v1)[1] * t) * (1 - s) + (at(u1, v0)[1] * (1 - t) + at(u1, v1)[1] * t) * s
-          if (Math.abs(at(u, v)[1] - y) > YARD_FLAT_M) return false
-        }
-      return true
-    }
-    for (let u = 0; u < n; u++)
-      for (let v = 0; v < n; v++) {
-        const colours = cells[u * n + v]
-        if (!colours) continue
-        let u1 = u + 1, v1 = v + 1
-        while (v1 < n && flat(u, v, u1, v1 + 1)) v1++
-        while (u1 < n && flat(u, v, u1 + 1, v1)) u1++
-        const c = rgb(pick(colours, i * 131 + j * 17))
-        const base = acc.pos.length / 3
-        for (const [x, y, z] of [at(u, v), at(u1, v), at(u1, v1), at(u, v1)]) pushVert(acc, x, y, z, 0, 1, 0, c, SURF_PLAIN)
-        upTri(acc, base, base + 1, base + 2)
-        upTri(acc, base, base + 2, base + 3)
-        for (let k = u; k < u1; k++) for (let m = v; m < v1; m++) cells[k * n + m] = null
-      }
-  }
   const landAt = (a: number, l: number) => placer.ground(placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l).high + GROUND_LIFT_M
   /** Whether the land rises through the flat piece: there the ground of the open country would show as a patch. */
   const bulges = (a0: number, l0: number, sizeM: number, [y00, y10, y11, y01]: number[]): boolean => {
@@ -4162,19 +4026,14 @@ export function* buildGround(placer: KitPlacer, ex: KitExclusion, acc: Acc, radi
     upTri(acc, base, base + 1, base + 2)
     upTri(acc, base, base + 2, base + 3)
   }
-  const quad = (i: number, j: number, size: number, yardOnly = false): boolean => {
+  const quad = (i: number, j: number, size: number): boolean => {
     const corners: [number, number][] = [[i, j], [i + size, j], [i + size, j + size], [i, j + size]]
     const xs = corners.map(([a, b]) => placer.fx * a * GROUND_CELL_M + placer.lx * b * GROUND_CELL_M)
     const zs = corners.map(([a, b]) => placer.fz * a * GROUND_CELL_M + placer.lz * b * GROUND_CELL_M)
     const ca = (i + size / 2) * GROUND_CELL_M, cl = (j + size / 2) * GROUND_CELL_M
     if (water && [[0.5, 0.5], [0.15, 0.15], [0.85, 0.15], [0.15, 0.85], [0.85, 0.85]].some(([fa, fl]) => water.contains((i + size * fa) * GROUND_CELL_M, (j + size * fl) * GROUND_CELL_M))) return size > 1 ? false : true
     if (placedBlocked(placer, xs, zs, placer.fx * ca + placer.lx * cl, placer.fz * ca + placer.lz * cl, exWide)) return false
-    const cls = yardOnly ? null : classOf(ca, cl, i, j)
-    if (yardAt?.nearBlock(i, j) && yardTouches(i, j, size)) {
-      if (size === 1) yardCells(i, j, cls)
-      return size === 1
-    }
-    if (yardOnly) return true
+    const cls = classOf(ca, cl, i, j)
     if (size > 1 && corners.some(([ci, cj]) => classOf((ci + (ci > i ? -0.25 : 0.25)) * GROUND_CELL_M, (cj + (cj > j ? -0.25 : 0.25)) * GROUND_CELL_M, i, j) !== cls)) return false
     if (!cls) return true
     const c = rgb(pick(cls, i * 131 + j * 17))
@@ -4195,10 +4054,10 @@ export function* buildGround(placer: KitPlacer, ex: KitExclusion, acc: Acc, radi
       const r = Math.hypot((i + 1) * GROUND_CELL_M, (j + 1) * GROUND_CELL_M)
       const city = r <= radiusM && !(r > radiusM - rim && hash(i * 917 + j * 31) < (r - radiusM + rim) / rim)
       const built = city || (beyond !== undefined && r > radiusM - rim && r <= beyond.radiusM && beyond.keep((i + 1) * GROUND_CELL_M, (j + 1) * GROUND_CELL_M))
-      if (!built && !(yardAt && r <= yardAt.reachM && yardAt.nearBlock(i, j))) continue
+      if (!built) continue
       if (city) yield
-      if (quad(i, j, 2, !built)) continue
-      for (const [di, dj] of [[0, 0], [1, 0], [0, 1], [1, 1]]) quad(i + di, j + dj, 1, !built)
+      if (quad(i, j, 2)) continue
+      for (const [di, dj] of [[0, 0], [1, 0], [0, 1], [1, 1]]) quad(i + di, j + dj, 1)
     }
   }
 }
@@ -4209,6 +4068,27 @@ export function upTri(acc: Acc, i0: number, i1: number, i2: number): void {
   const bx = p[i2 * 3] - p[i0 * 3], bz = p[i2 * 3 + 2] - p[i0 * 3 + 2]
   if (az * bx - ax * bz >= 0) acc.idx.push(i0, i1, i2)
   else acc.idx.push(i0, i2, i1)
+}
+
+/** One geometry of the laid tracks of a cell and of what else stands there. */
+export function pieceGeometry(piece: TrackPiece, more?: Acc): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry(), n = piece.pos.length / 3
+  const join = <T extends Float32Array | Uint8Array | Uint32Array>(a: T, b: readonly number[] | undefined, map?: (v: number) => number): T => {
+    if (!b?.length) return a
+    const out = new (a.constructor as new (n: number) => T)(a.length + b.length)
+    out.set(a)
+    for (let i = 0; i < b.length; i++) out[a.length + i] = map ? map(b[i]) : b[i]
+    return out
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(join(piece.pos, more?.pos), 3))
+  g.setAttribute('normal', new THREE.BufferAttribute(join(piece.nrm, more?.nrm), 3))
+  g.setAttribute('tint', new THREE.BufferAttribute(join(piece.tint, more?.tint, (v) => Math.round(Math.min(1, Math.max(0, v)) * 255)), 4, true))
+  g.setAttribute('span', new THREE.BufferAttribute(join(piece.span, more?.span), 2))
+  const idx = join(piece.idx, more?.idx, (v) => v + n)
+  g.setIndex(new THREE.BufferAttribute(g.getAttribute('position').count > 65_535 ? idx : Uint16Array.from(idx), 1))
+  g.computeBoundingSphere()
+  g.computeBoundingBox()
+  return g
 }
 
 export function accToGeometry(acc: Acc): THREE.BufferGeometry {

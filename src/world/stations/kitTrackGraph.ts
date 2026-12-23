@@ -153,9 +153,14 @@ const GAME_BED_M = 0.4
 const DECK_GRADE = 0.04
 /** Beside a surveyed line no track is steeper than this, along all tracks that join. The measured ground beside a bank jumps from row to row. */
 const TRACK_GRADE = 0.045
+const STEEPEST = 0.1
 const GRADED_BESIDE_M = 60
 const GRADED_ROUNDS = 40
 const OVER_BORE_M = 9
+/** The base of a track lies at most this far in the ground: the ballast then stands clear of it. */
+const BED_OVER_GROUND_M = 0.32
+/** Ground this far over a track belongs to another track or a road that crosses it. */
+const UNDER_OTHER_M = 1.5
 /** A track this little below a game line beside it lies level with it, and one this close to it never stands over it. */
 const LEVEL_WITH_LINE_M = 0.6
 const BESIDE_GAME_TRACK_M = 4.8
@@ -700,6 +705,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       const w = deck !== undefined ? 1 : railY === undefined ? 0 : 1 - smootherstep((near - LEVEL_NEAR_M) / (LEVEL_FAR_M - LEVEL_NEAR_M))
       const flat = kitFlatY(g, p.gl)
       let y = w > 0 ? flat + ((deck ?? railY!) - RAIL_STACK_M - flat) * w : flat
+      if (w === 0) y = Math.max(y, g.high - BED_OVER_GROUND_M)
       const survey = deck === undefined ? placer.surveyed?.(p.x, p.z) : null
       if (survey) {
         // The bed of the game line is cut free of the bank, and a track in it is level.
@@ -774,15 +780,17 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
   if (placer.surveyed) {
     const graded = new Set(pieces.filter((pc) => pc.run!.some((p) => Math.abs(p.gl) < GRADED_BESIDE_M || placer.surveyed!(p.x, p.z))))
     const from = new Map([...graded].map((pc) => [pc, pc.run!.map((p) => p.y)]))
+    const overBore = (p: KitTrackPoint) => { const v = placer.surveyed!(p.x, p.z); return Boolean(v?.cover) && Math.abs(v!.left) < OVER_BORE_M && v!.over > SURVEYED_ABOVE_M }
     const bore = new Map([...graded].map((pc) => [pc, pc.run!.map((p) => {
-      const v = placer.surveyed!(p.x, p.z)
-      return v?.cover && Math.abs(v.left) < OVER_BORE_M && v.over > SURVEYED_ABOVE_M ? p.y : -Infinity
+      const land = p.rise ? -Infinity : placer.ground(p.x, p.z).high - BED_OVER_GROUND_M
+      const above = overBore(p) ? p.y : -Infinity
+      return land - p.y > UNDER_OTHER_M ? above : Math.max(above, land)
     })]))
     const most = new Map([...graded].map((pc) => [pc, pc.run!.map((p) => {
       const line = gameTracks(p.ga).some((t) => Math.abs(p.gl - t) < BESIDE_GAME_TRACK_M) ? placer.railY?.(p.x, p.z, p.ga) : undefined
       return line === undefined || p.y > line + SURVEYED_ABOVE_M ? Infinity : Math.max(p.y, line - RAIL_STACK_M)
     })]))
-    // First cut what stands too high (`up` -1), then fill what lies too low beside the roof of the bore (`up` 1).
+    // First cut what stands too high (`up` -1), then fill what lies in the ground or too low beside the roof of the bore (`up` 1).
     for (const up of [-1, 1]) {
       if (up === 1) for (const [pc, least] of bore) pc.run!.forEach((p, k) => { p.y = Math.max(p.y, least[k]) })
       for (let round = 0, moved = true; moved && round < GRADED_ROUNDS; round++) {
@@ -809,6 +817,24 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
         if (up === 1) for (const [pc, top] of most) pc.run!.forEach((p, k) => { p.y = Math.min(p.y, top[k]) })
         yield
       }
+    }
+    // Between the roof of a bore and a game line right after it, the fall is spread over all the way that there is.
+    for (const [pc, top] of most) {
+      const pts = pc.run!
+      const ease = (k: number, from: number) => {
+        const floor = overBore(pts[k]) ? pts[k].y : -Infinity
+        pts[k].y = Math.max(floor, Math.min(pts[k].y, pts[from].y + Math.abs(pts[k].along - pts[from].along) * STEEPEST))
+      }
+      if (!top.some(Number.isFinite)) continue
+      for (let k = 1; k < pts.length; k++) ease(k, k - 1)
+      for (let k = pts.length - 2; k >= 0; k--) ease(k, k + 1)
+      const roof = pts.map((p) => (overBore(p) ? p.y : -Infinity))
+      const lift = (k: number, from: number) => {
+        roof[k] = Math.max(roof[k], roof[from] - Math.abs(pts[k].along - pts[from].along) * STEEPEST)
+        if (Math.abs(pts[k].gl) > 1.5 * BESIDE_GAME_TRACK_M) pts[k].y = Math.max(pts[k].y, roof[k])
+      }
+      for (let k = 1; k < pts.length; k++) lift(k, k - 1)
+      for (let k = pts.length - 2; k >= 0; k--) lift(k, k + 1)
     }
     for (const [pc, was] of from) pc.run!.forEach((p, k) => { if (p.toe > DECK_TOE_M || !p.rise) p.toe -= p.y - was[k] })
   }
