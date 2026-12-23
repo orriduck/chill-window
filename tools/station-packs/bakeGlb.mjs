@@ -22,6 +22,7 @@ import { addBeijingFronts, splitBeijingRoads } from './beijingSouth.mjs'
 import { addFootway } from './footway.mjs'
 import { addDistrictDetails } from './districtDetails.mjs'
 import { packKitRows } from './kitRows.mjs'
+import { yardGrassCells } from './yardGrass.mjs'
 import { bakeRoadSplat } from './bakeRoadSplat.mjs'
 
 export const BAKE_GLB_SCHEMA_VERSION = 8
@@ -477,6 +478,11 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
 
   // Trimmed kit JSON: omits station/canopies/a/roads/tram/water/signals (all baked in scene.glb),
   // keeping compact 2D footprints for live-frame Ring B/Bfar, 3D rails, trees, built-up/land-cover and panorama.
+  const grass = yardGrassCells(kit, geomMod, (a, l) => {
+    // Beside the departure line of a terminus buildGround stops short and buildTrackside does not run.
+    const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
+    return placer.routeS(x, z) > stopS + ex.trackEndAlong && Math.abs(placer.track(x, z)[1]) < geomMod.TRACKSIDE_HALF_M - 4
+  })
   const trimmed = {
     v: kit.v,
     id: kit.id,
@@ -502,6 +508,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     ...(kit.rails ? { rails: kit.rails } : {}),
     ...(kit.railUse ? { railUse: kit.railUse } : {}),
     ...(kit.railM ? { railM: kit.railM } : {}),
+    ...(grass ? { grass } : {}),
     ...(kit.e ? { e: kit.e } : {}),
     ...(kit.ef ? { ef: kit.ef } : {}),
     ...(kit.ct ? { ct: kit.ct } : {}),
