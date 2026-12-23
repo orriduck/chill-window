@@ -2,6 +2,7 @@ import React from 'react'
 import { useTrainStore, type CarriageId, type RenderQualityTier } from '../store/trainStore'
 import { APP_VERSION_TAG } from '../core/assetVersion'
 import { moveToCarriage } from './cabinMove'
+import { SelectedShape } from './SelectedShape'
 import { IconCabinMenu, IconDepart, IconHold, IconJournal, IconRouteAtlas } from './HudIcons'
 import {
   IconCarBistro,
@@ -25,7 +26,7 @@ const CARRIAGE_CHIPS: readonly {
 
 /**
  * Monochrome Options Popover anchored above Block 8 of the bottom Solari bar:
- * - Route Atlas & Travel Journal modals
+ * - Itinerary & Travel Journal modals
  * - Station dwell actions (Hold / Depart) strictly while stopped at a platform
  * - Four quick carriage choices
  * - Developer controls (`Display Clarity` & `Cruise Speed`) strictly gated behind `?debug=1` / `Shift+Alt+D`
@@ -65,10 +66,10 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         <button
           className="popover-choice-btn"
           onClick={() => setActiveDrawer('route')}
-          aria-label="Route Atlas"
+          aria-label="Itinerary"
         >
           <IconRouteAtlas size={14} />
-          <span>{serviceEnded ? 'Choose station' : 'Atlas'}</span>
+          <span>{serviceEnded ? 'Choose station' : 'Itinerary'}</span>
         </button>
         <button
           className="popover-choice-btn"
@@ -87,7 +88,7 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
               aria-pressed={stationHold}
             >
               <IconHold size={14} />
-              <span className="popover-choice-label">{stationHold ? 'Held' : 'Hold'}</span>
+              <span key={String(stationHold)} className="popover-choice-label swap-in">{stationHold ? 'Held' : 'Hold'}</span>
             </button>
             <button
               className="popover-choice-btn"
@@ -105,6 +106,7 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
       <div className="popover-section-label">Carriage</div>
       <div className="compact-carriage-grid" role="radiogroup" aria-label="Carriage">
+        <SelectedShape value={activeCarriage} />
         {CARRIAGE_CHIPS.map(({ id, code, label, Icon }) => (
           <button
             key={id}
@@ -114,6 +116,7 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             title={label}
             data-tip={label}
             data-carriage={id}
+            data-pick={id}
             className={`compact-car-chip ${activeCarriage === id ? 'active' : ''}`}
             onClick={() => moveToCarriage(id)}
           >

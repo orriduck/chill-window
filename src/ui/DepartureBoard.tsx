@@ -6,6 +6,8 @@ import { getRegionSpec } from '../world/regions/RegionRegistry'
 import { JourneyCarousel } from './SolariBar'
 import { IconClock, IconHold, IconNextStop, IconRouteAtlas, Svg } from './HudIcons'
 import { formatClock24 } from './nordicFormat'
+import { LoadingCell } from './LoadingCell'
+import { useWidthEase } from './useWidthEase'
 
 export interface DepartureBoardProps {
   station: string
@@ -20,11 +22,13 @@ interface DepartureActions {
   onContinue: () => void
   onChooseStation?: () => void
   audio?: React.ReactNode
+  loading?: number
 }
 
 export function DepartureBoard({
-  station, atStation, country, regionId, timing, primary, onContinue, onChooseStation, audio
+  station, atStation, country, regionId, timing, primary, onContinue, onChooseStation, audio, loading
 }: DepartureBoardProps & DepartureActions) {
+  const choice = useWidthEase<HTMLDivElement>(loading === undefined ? 'choice' : 'loading')
   const zoneText = timing?.zone || 'UTC'
   const clock = useReadingChange<HTMLElement>(zoneText)
   const localTime = timing ? formatClock24(timing.timeOfDay) : ''
@@ -37,7 +41,7 @@ export function DepartureBoard({
         <div className="journey-sign departure-sign">
           <div className="departure-name">
             <JourneyCarousel key={station} station={station} atStation={atStation}
-              region={getRegionSpec(regionId)?.name ?? regionId} country={country} active={false} />
+              region={getRegionSpec(regionId)?.name ?? regionId} country={country} />
           </div>
           <span className="journey-value-announcement">
             Current location <PlaceLine country={country} regionId={regionId} />
@@ -55,7 +59,10 @@ export function DepartureBoard({
             </div>
           )}
         </div>
-        <div className="entry-choice">
+        <div className="entry-choice" ref={choice}>
+          {loading !== undefined ? (
+            <LoadingCell label="Preparing your ride" name="Loading progress" progress={loading} />
+          ) : <>
           <button type="button" className="solari-block entry-btn-primary"
             data-entry-action={timing ? undefined : 'continue'} data-testid={timing ? 'standby-resume' : undefined}
             data-dialog-initial-focus={timing ? true : undefined} autoFocus={!timing}
@@ -72,6 +79,7 @@ export function DepartureBoard({
           <a className="solari-block entry-about" href="/about" title="About & Licenses" aria-label="About & Licenses">
             <Svg size={16}><circle cx="10" cy="10" r="8" /><path d="M10 9v5M10 6v.3" /></Svg>
           </a>
+          </>}
         </div>
       </div>
     </div>

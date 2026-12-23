@@ -42,4 +42,7 @@
   --tracking-label: 0.06em;
   --radius-sheet: 4px;
   --radius-bar: 3px;
+  --radius-pick: 5px;
+  --move-time: 320ms;
+  --fade-time: 160ms;
 }

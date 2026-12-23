@@ -50,6 +50,7 @@ async function bootTo(url) {
   await page.goto(url, { waitUntil: 'domcontentloaded' })
   const entry = page.locator('[data-entry-action="continue"]')
   await entry.waitFor({ state: 'visible', timeout: 180_000 })
+  await page.locator('.hud-shell').waitFor({ state: 'attached', timeout: 180_000 })
   const curtainMs = Date.now() - navAt
   await entry.click()
   return curtainMs

@@ -142,6 +142,7 @@ import { setDrawnRoadSplat } from './stations/roadSplat'
 
 export const CHUNK_LENGTH_M = 60
 /** Brightness the near band carried before the photo scan, so regional palettes keep their tuned level. */
+const CODE_RETRY_MS = 15_000
 const NEAR_GROUND_GAIN = vec3(1.32, 1.36, 1.12)
 const MACRO_RELIEF_FREQ = 0.012
 const FAR_ROCK_SCALE = 1 / 80
@@ -1667,7 +1668,7 @@ export class WorldStreamer {
           this.group.add(this.stationSurroundings.group, this.stationSurroundings.towns.group, this.stationSurroundings.northTowns.group)
         },
         () => {
-          this.stationSurroundingsLoading = false
+          setTimeout(() => { this.stationSurroundingsLoading = false }, CODE_RETRY_MS)
         }
       )
     }
@@ -1721,7 +1722,7 @@ export class WorldStreamer {
           this.group.add(this.hubSkyline.group)
         },
         () => {
-          this.waterTownsLoading = false
+          setTimeout(() => { this.waterTownsLoading = false }, CODE_RETRY_MS)
         }
       )
     } else if (!this.wantWaterTowns && this.waterTowns) {
@@ -1754,7 +1755,7 @@ export class WorldStreamer {
           this.group.add(this.horizonBands.group)
         },
         () => {
-          this.horizonBandsLoading = false
+          setTimeout(() => { this.horizonBandsLoading = false }, CODE_RETRY_MS)
         }
       )
     }

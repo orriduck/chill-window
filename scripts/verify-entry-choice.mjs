@@ -56,12 +56,13 @@ async function waitAtBoard(label, before) {
 async function openDirectory(fromRide) {
   if (fromRide) {
     await activate('[data-solari-block="options"]')
-    await activate('[aria-label="Route Atlas"]')
+    await activate('[aria-label="Itinerary"]')
   } else await activate(picker)
   await find('.atlas-search input').waitFor()
 }
 async function browse(saved) {
   await find(proceed).waitFor({ timeout: 150000 })
+  await find('.hud-shell').waitFor({ state: 'attached', timeout: 150000 })
   await find('.station-scene[data-ready=true]').waitFor()
   await page.waitForTimeout(550)
   const initial = await inspect()
@@ -94,12 +95,12 @@ async function browse(saved) {
 async function select(id, name, label) {
   await find('.atlas-search input').fill(name)
   await activate(`[data-station-row="${id}"]`)
-  await find(board + ':enabled').waitFor({ timeout: 90000 })
+  await find('.boarding-conditions').waitFor({ timeout: 90000 })
   await find('.station-scene[data-ready=true]').waitFor()
   const ready = await inspect()
   assert(ready.ready && ready.covered && ready.waiting && ready.muted)
   assert.equal(ready.station, name)
-  assert.equal(await find('.boarding-place strong').innerText(), name)
+  assert.equal(await find('.boarding-name').innerText(), name)
   if (!touch) await find(board).dispatchEvent('keydown', { key: 'Enter', repeat: true })
   if (label === 'cancel') await page.waitForTimeout(1800)
   else await waitAtBoard(label, ready)

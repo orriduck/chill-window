@@ -718,6 +718,12 @@ export class Soundscape {
     }
   }
 
+  /** Some browsers only open audio inside a click. Do it there and stay silent until the ride starts. */
+  public prime(): void {
+    if (!this.running) this.startGraph()
+    if (this.ctx && shouldResumeAudioContextState(this.ctx.state)) void this.ctx.resume().catch(() => {})
+  }
+
   public async unlockAndUnmute(railsVol = 0.76, radioVol = 0.56): Promise<boolean> {
     this.railsVolume = clamp(railsVol)
     this.radioVolume = clamp(radioVol)

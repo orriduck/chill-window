@@ -1,3 +1,4 @@
+import { framesWhileHidden } from '../core/hiddenFrames'
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { isTerminusReturnS, terminusWindowMinS } from './terminus'
@@ -738,7 +739,7 @@ export class ForestLodSystem {
     if (this.treeJs) return
     const { TreeJsForestLayer } = await import('./treejs/TreeJsForestLayer')
     const layer = new TreeJsForestLayer(SPECIES_LIST, () => this.spline.originOffset)
-    await layer.build()
+    await framesWhileHidden(() => layer.build())
     this.attachTreeJsLayer(layer)
   }
 

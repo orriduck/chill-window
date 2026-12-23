@@ -17,6 +17,7 @@ try {
   await page.goto(preview.url, { waitUntil: 'domcontentloaded' })
   const entry = page.locator('[data-entry-action="continue"]')
   await entry.waitFor({ state: 'visible', timeout: 90_000 })
+  await page.locator('.hud-shell').waitFor({ state: 'attached', timeout: 90_000 })
   await entry.click()
   await page.waitForFunction(() => window.__CHILL_WINDOW_ENGINE__?.getStationSurroundingsDiagnostics?.()?.stations?.[0]?.reveal >= 1, null, { timeout: 60_000 })
   await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.setActiveDrawer('route'))

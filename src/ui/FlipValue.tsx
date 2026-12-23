@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 // A change owns its animation. Cancellation never queues a previous reading for replay.
-function advance(node: HTMLElement, from: Keyframe, finish?: () => void, to: Keyframe = { transform: 'translateY(0)', opacity: 1 }) {
+function advance(node: HTMLElement, from: Keyframe, finish?: () => void, ...to: Keyframe[]) {
   // A tab can be suspended between the CSS colour change and the first motion frame.
   const settleTone = () => {
     for (const effect of node.closest('[data-weather]')?.getAnimations?.({ subtree: true }) ?? []) {
@@ -14,7 +14,7 @@ function advance(node: HTMLElement, from: Keyframe, finish?: () => void, to: Key
     finish?.()
     return
   }
-  const animation = node.animate([from, to], {
+  const animation = node.animate([from, ...(to.length ? to : [{ transform: 'translateY(0)', opacity: 1 }])], {
     duration: 320,
     easing: 'cubic-bezier(.22, 1, .36, 1)'
   })
@@ -75,8 +75,8 @@ export function FlipValue({ flipKey, children, className = '', fade = false }: F
     if (!outgoing || !track.current) return
     if (fade) {
       const [before, after] = track.current.children
-      const leave = advance(before as HTMLElement, { opacity: 1 }, undefined, { opacity: 0 })
-      const enter = advance(after as HTMLElement, { opacity: 0 }, () => setOutgoing(null), { opacity: 1 })
+      const leave = advance(before as HTMLElement, { opacity: 1 }, undefined, { opacity: 0, offset: 0.6 }, { opacity: 0 })
+      const enter = advance(after as HTMLElement, { opacity: 0 }, () => setOutgoing(null), { opacity: 0, offset: 0.6 }, { opacity: 1 })
       return () => { leave?.(); enter?.() }
     }
     return advance(track.current, { transform: 'translateY(100%)', opacity: 1 }, () => setOutgoing(null))

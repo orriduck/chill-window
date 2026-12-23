@@ -6,15 +6,14 @@ import './styles/overlays.css'
 import React from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './ui/App'
+import { onMissingCode } from './core/appVersion'
 import { Engine } from './core/Engine'
 import { useTrainStore } from './store/trainStore'
 
 window.addEventListener('vite:preloadError', (event) => {
-  const last = Number(sessionStorage.getItem('cw-chunk-reload') ?? 0)
-  if (Date.now() - last < 10_000) return
-  sessionStorage.setItem('cw-chunk-reload', String(Date.now()))
-  event.preventDefault()
-  location.reload()
+  onMissingCode(event, {
+    riding: useTrainStore.getState().riding, reload: () => location.reload(), storage: sessionStorage
+  })
 })
 
 const uiRootEl = document.getElementById('ui-root')

@@ -246,6 +246,8 @@ export interface TrainActions {
   resetCamera?: () => void
   toggleAudio?: () => void
   toggleBackgroundTrack?: (channel: RadioChannelId) => void
+  /** Opens the audio device, silent, inside the click that will enter a ride still loading. */
+  primeAudio?: (opts?: { muted?: boolean }) => void
   enterRide?: (opts?: { muted?: boolean }) => void
   enterStandby?: () => void
   resumeFromStandby?: () => void
@@ -267,6 +269,10 @@ export interface TrainState {
   loadingStage: string
   loadingProgress: number
   bootStationName?: string
+  /** The ride that Continue opens is resolved. Its world may still load. */
+  entryKnown: boolean
+  /** The player is on the train. From here on nothing may restart the page. */
+  riding: boolean
   jumpLoading: JumpLoading | null
   backendLabel: string
   debugMode: boolean
@@ -448,6 +454,8 @@ export const INITIAL_TRAIN_STATE = {
   loadingStatus: 'Initializing WebGPU renderer…',
   loadingStage: 'GRAPHICS ENGINE',
   loadingProgress: 4,
+  entryKnown: false,
+  riding: false,
   jumpLoading: null as JumpLoading | null,
   backendLabel: 'WebGPU',
   debugMode: false,
@@ -532,7 +540,11 @@ export const useTrainStore = create<TrainState>((set) => ({
     set((s) => ({
       loadingProgress: Math.max(0, Math.min(100, Math.round(progress))),
       loadingStatus: status ?? s.loadingStatus,
-      loadingStage: stage ?? s.loadingStage
+      loadingStage: stage ?? s.loadingStage,
+      // A station chosen during the start waits for the same work.
+      jumpLoading: s.jumpLoading && !s.ready
+        ? { ...s.jumpLoading, progress: Math.max(s.jumpLoading.progress, Math.min(70, Math.round(progress * 0.7))) }
+        : s.jumpLoading
     })),
   setJumpLoading: (jumpLoading) => set({ jumpLoading }),
   setDebugMode: (debugMode) =>

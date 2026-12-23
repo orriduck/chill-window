@@ -1,4 +1,3 @@
-import { IconRouteAtlas } from './HudIcons'
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AtlasTimetable, timetableKeyIndex } from './AtlasTimetable'
 import { FlipValue, useReadingChange } from './FlipValue'
@@ -118,26 +117,13 @@ function readStationIndexFromTarget(target: EventTarget | null): number | null {
 const AtlasStaticMapBackdrop = memo(function AtlasStaticMapBackdrop() {
   return (
     <>
-      <defs>
-        <linearGradient id="atlas-ocean-grad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#0a121c" />
-          <stop offset="52%" stopColor="#0e1927" />
-          <stop offset="100%" stopColor="#091018" />
-        </linearGradient>
-        <radialGradient id="atlas-beacon-glow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="rgba(240, 194, 122, 0.72)" />
-          <stop offset="55%" stopColor="rgba(240, 194, 122, 0.22)" />
-          <stop offset="100%" stopColor="rgba(240, 194, 122, 0)" />
-        </radialGradient>
-      </defs>
-
       {/* Ocean Canvas */}
       <rect
         x="0"
         y="0"
         width={WORLD_MAP_WIDTH}
         height={WORLD_MAP_HEIGHT}
-        fill="url(#atlas-ocean-grad)"
+        className="atlas-ocean"
       />
 
       {/* Latitude & Longitude Graticules */}
@@ -154,13 +140,7 @@ const AtlasStaticMapBackdrop = memo(function AtlasStaticMapBackdrop() {
                   y1={y}
                   x2={WORLD_MAP_WIDTH}
                   y2={y}
-                  stroke={
-                    isArctic
-                      ? 'rgba(125, 211, 252, 0.26)'
-                      : isEq
-                        ? 'rgba(246, 243, 236, 0.16)'
-                        : 'rgba(246, 243, 236, 0.08)'
-                  }
+                  className={`atlas-graticule ${isArctic ? 'is-arctic' : isEq ? 'is-equator' : ''}`}
                   strokeWidth={isEq ? 0.9 : 0.75}
                   strokeDasharray={isArctic ? '6 5' : isEq ? undefined : '2 6'}
                 />
@@ -182,7 +162,7 @@ const AtlasStaticMapBackdrop = memo(function AtlasStaticMapBackdrop() {
                 y1="0"
                 x2={x}
                 y2={WORLD_MAP_HEIGHT}
-                stroke="rgba(246, 243, 236, 0.07)"
+                className="atlas-graticule"
                 strokeWidth="0.7"
                 strokeDasharray="2 6"
               />
@@ -296,9 +276,7 @@ const AtlasStationsLayer = memo(function AtlasStationsLayer({
                   cx={pt.x}
                   cy={pt.y}
                   r={r + 4.4}
-                  fill="rgba(240, 194, 122, 0.22)"
-                  stroke="rgba(240, 194, 122, 0.78)"
-                  strokeWidth="1.15"
+                  className="atlas-station-halo"
                 />
               )}
               <circle
@@ -361,19 +339,7 @@ const AtlasStationsLayer = memo(function AtlasStationsLayer({
                   cx={pt.x}
                   cy={pt.y}
                   r={r + 5.2}
-                  fill="rgba(240, 194, 122, 0.22)"
-                  stroke="rgba(240, 194, 122, 0.75)"
-                  strokeWidth="1.2"
-                />
-              )}
-              {isStamped && !isHighlighted && (
-                <circle
-                  cx={pt.x}
-                  cy={pt.y}
-                  r={r + 2.6}
-                  fill="none"
-                  stroke="rgba(217, 165, 92, 0.62)"
-                  strokeWidth="1.1"
+                  className="atlas-station-halo"
                 />
               )}
               <circle
@@ -401,7 +367,7 @@ const AtlasStationsLayer = memo(function AtlasStationsLayer({
 })
 
 /**
- * Global Rail Atlas:
+ * Itinerary:
  * Renders a live Natural Earth 110m equirectangular vector world map with the dense 1:1
  * ~190-station OSM global rail network, 23 bright anchor hubs, 15 curated non-overlapping labels,
  * antimeridian-safe polylines, pressurized subsea tunnels, uninhabited wilderness corridors,
@@ -437,6 +403,7 @@ export const RouteAtlasModal: React.FC<{
   const latitudeDeg = useTrainStore((s) => s.latitudeDeg)
   const longitudeDeg = useTrainStore((s) => s.longitudeDeg)
   const timeOfDay = useTrainStore((s) => s.timeOfDay)
+  const night = useTrainStore((s) => s.daylightFactor < 0.25)
   const localZoneLabel = useTrainStore((s) => s.localZoneLabel)
   const timezoneOffsetHours = useTrainStore((s) => s.timezoneOffsetHours)
   const weather = useTrainStore((s) => s.weather)
@@ -490,41 +457,39 @@ export const RouteAtlasModal: React.FC<{
     <div
       className="atlas-backdrop"
       data-entry={onSelect ? true : undefined}
+      data-light={night && !onSelect ? 'night' : 'day'}
       ref={dialogRef}
       onKeyDown={(event) => event.stopPropagation()}
       role="dialog"
       aria-modal="true"
-      aria-label="Global Trans-Continental Rail Atlas"
+      aria-label="Itinerary"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
     >
       <div className="nordic-sheet atlas-modal atlas-modal-global">
         <div className="drawer-header atlas-header">
-          <span className="sign-category"><IconRouteAtlas size={26} /></span>
           <div className="atlas-header-title">
-            <h3 className="drawer-title">Global Rail Atlas</h3>
+            <h3 className="drawer-title">Itinerary</h3>
             <div className="nordic-eyebrow">{GLOBAL_STATION_COUNT} stations · Select to board</div>
           </div>
-          <div className="atlas-header-right">
-            <div className="atlas-live">
-              <FlipValue className="atlas-live-station" flipKey={highlightedStationName}>{highlightedStationName}</FlipValue>
-              <span className="atlas-live-phase">{serviceEnded ? 'End of route · Choose a station' : stationPhase === 'dwelling' ? 'At platform' : 'Next station'}</span>
-              {stationPhase !== 'dwelling' && (
-                <span className="atlas-live-eta">
-                  <JourneyValue value={`${distText} · ETA ${formatEtaShort(nextStationEtaSec)}`} />
-                </span>
-              )}
-            </div>
-            <button
-              className="nordic-close-btn"
-              data-dialog-initial-focus
-              onClick={onClose}
-              aria-label="Close Global Rail Atlas"
-            >
-              ×
-            </button>
+          <div className="atlas-live">
+            <FlipValue className="atlas-live-station" flipKey={highlightedStationName}>{highlightedStationName}</FlipValue>
+            <span className="atlas-live-phase">{serviceEnded ? 'End of route · Choose a station' : stationPhase === 'dwelling' ? 'At platform' : 'Next station'}</span>
+            {stationPhase !== 'dwelling' && (
+              <span className="atlas-live-eta">
+                <JourneyValue value={`${distText} · ETA ${formatEtaShort(nextStationEtaSec)}`} />
+              </span>
+            )}
           </div>
+          <button
+            className="nordic-close-btn"
+            data-dialog-initial-focus
+            onClick={onClose}
+            aria-label="Close Itinerary"
+          >
+            ×
+          </button>
         </div>
 
         {/* Live Planetary Telemetry Strip (100% Read-Only) */}
@@ -541,7 +506,7 @@ export const RouteAtlasModal: React.FC<{
           </div>
           <div className="atlas-stat">
             <span className="nordic-eyebrow">Regional Climate</span>
-            <span ref={climate} data-weather={weather} className="atlas-stat-val">
+            <span ref={climate} className="atlas-stat-val">
               <JourneyValue value={`${formatWeatherLabel(weather)} · ${formatTemperatureC(temperatureC)}`} />
             </span>
           </div>
@@ -586,7 +551,7 @@ export const RouteAtlasModal: React.FC<{
                   transform={`translate(${trainGeo.x.toFixed(1)}, ${trainGeo.y.toFixed(1)})`}
                   aria-label="Live Express Position"
                 >
-                  <circle cx="0" cy="0" r="18" fill="url(#atlas-beacon-glow)" />
+                  <circle cx="0" cy="0" r="16" className="atlas-station-halo" />
                   <circle cx="0" cy="0" r="9.5" className="atlas-beacon-pulse" />
                   <circle cx="0" cy="0" r="4.6" className="atlas-beacon-core" />
                 </g>

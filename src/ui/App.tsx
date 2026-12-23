@@ -1,5 +1,5 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react'
-import { resolveMutedPreviewMode, useTrainStore, type JumpLoading } from '../store/trainStore'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { resolveMutedPreviewMode, useTrainStore, type ActiveDrawer, type JumpLoading } from '../store/trainStore'
 import { DepartureBoard, type DepartureBoardProps } from './DepartureBoard'
 import { ViewpointFadeOverlay } from './ViewpointFadeOverlay'
 import { DitherBackground } from './DitherBackground'
@@ -10,18 +10,15 @@ import { StandbyOverlay } from './StandbyOverlay'
 import { APP_VERSION_TAG } from '../core/assetVersion'
 import { scheduleIdleWork } from '../core/mobileCompat'
 import { resolveShortcutAction } from './keyboardShortcuts'
+import { keepRideCode } from '../core/appVersion'
+import { panel } from './panel'
+import { DrawerStage } from './DrawerStage'
 
-const loadRouteAtlasModal = () =>
-  import('./RouteAtlasModal').then((m) => ({ default: m.RouteAtlasModal }))
-
-const LazyRouteAtlasModal = lazy(loadRouteAtlasModal)
-
-const LazyViewPopover = lazy(() => import('./ViewPopover').then((m) => ({ default: m.ViewPopover })))
-const LazyMenuSheet = lazy(() => import('./NordicDrawers').then((m) => ({ default: m.MenuSheet })))
-const LazySoundPopover = lazy(() => import('./SoundPopover').then((m) => ({ default: m.SoundPopover })))
-const LazyTravelJournalModal = lazy(() =>
-  import('./TravelJournalModal').then((m) => ({ default: m.TravelJournalModal }))
-)
+const atlas = panel(() => import('./RouteAtlasModal').then((m) => m.RouteAtlasModal))
+const view = panel(() => import('./ViewPopover').then((m) => m.ViewPopover))
+const menu = panel(() => import('./NordicDrawers').then((m) => m.MenuSheet))
+const sound = panel(() => import('./SoundPopover').then((m) => m.SoundPopover))
+const journal = panel(() => import('./TravelJournalModal').then((m) => m.TravelJournalModal))
 
 interface EditorialLoadingCurtainProps {
   boardingStation?: string
@@ -32,6 +29,7 @@ interface EditorialLoadingCurtainProps {
   children?: React.ReactNode
   browsing: boolean
   choosing: boolean
+  waiting: boolean
   revealing: boolean
   hasSavedRide: boolean
   journey?: DepartureBoardProps
@@ -48,13 +46,13 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
   children,
   browsing,
   choosing,
+  waiting,
   revealing,
   hasSavedRide,
   journey,
   onContinue,
   onChooseStation
 }) => {
-  const clampedPct = Math.max(0, Math.min(100, Math.round(loadingProgress)))
   const entry = journey && (choosing || revealing)
 
   return (
@@ -78,29 +76,19 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
           )}
         </header>
 
-        {children ?? (entry ? (
+        {children ?? (journey && (entry || waiting) && (
           <div className="entry-ready">
             <DepartureBoard {...journey} primary={hasSavedRide ? 'Continue ride' : 'Start ride'}
-              onContinue={onContinue} onChooseStation={onChooseStation} />
-          </div>
-        ) : (
-          <div className="loading-meter-wrap">
-            {boardingStation && <div className="departure-name">{boardingStation}</div>}
-            <div className="loading-meter-meta">
-              <span>{boardingStation && !journey ? 'Boarding' : 'Preparing your ride'}</span>
-              <span className="loading-pct">{clampedPct}%</span>
-            </div>
-            <div className="loading-meter-track" role="progressbar" aria-label="Loading progress"
-              aria-valuemin={0} aria-valuemax={100} aria-valuenow={clampedPct}>
-              <div className="loading-meter-fill" style={{ width: `${clampedPct}%` }} />
-            </div>
-            {/* Keep boot probes available without announcing compiler events to passengers. */}
-            <div className="loading-diagnostics" hidden={!debugMode} aria-hidden="true">
-              <span className="loading-stage-pill">{loadingStage}</span>
-              {detail && <div className="loading-detail">{detail}</div>}
-            </div>
+              loading={entry ? undefined : loadingProgress} onContinue={onContinue} onChooseStation={onChooseStation} />
           </div>
         ))}
+        {/* Keep boot probes available without announcing compiler events to passengers. */}
+        {!revealing && (
+          <div className="loading-diagnostics" hidden={!debugMode} aria-hidden="true">
+            <span className="loading-stage-pill">{loadingStage}</span>
+            {detail && <div className="loading-detail">{detail}</div>}
+          </div>
+        )}
       </div>
     </div>
   )
@@ -110,6 +98,7 @@ export const App: React.FC = () => {
   const ready = useTrainStore((s) => s.ready)
   const bootError = useTrainStore((s) => s.bootError)
   const bootStationName = useTrainStore((s) => s.bootStationName)
+  const entryKnown = useTrainStore((s) => s.entryKnown)
   const loadingStage = useTrainStore((s) => s.loadingStage)
   const loadingProgress = useTrainStore((s) => s.loadingProgress)
   const loadingStatus = useTrainStore((s) => s.loadingStatus)
@@ -153,24 +142,35 @@ export const App: React.FC = () => {
   const toggleDebugMode = useTrainStore((s) => s.toggleDebugMode)
   const showToast = useTrainStore((s) => s.showToast)
 
+  const closeDrawer = useCallback(() => setActiveDrawer('none'), [setActiveDrawer])
+
   const [entered, setEntered] = useState(false)
   const [showLoadingCurtain, setShowLoadingCurtain] = useState(true)
   const [jumpCurtain, setJumpCurtain] = useState<JumpLoading | null>(null)
   const [browsing, setBrowsing] = useState(false)
+  const [boardWhenReady, setBoardWhenReady] = useState<number | null>(null)
   const committed = useRef(false)
   // The engine publishes jumpLoading synchronously, before moving the train.
   // Cover this very first render too, then retain the last progress during reveal.
   const jump = jumpLoading ?? jumpCurtain
 
   function startRide() {
-    if (committed.current || !actions.enterRide || browsing || jumpLoading) return
+    if (committed.current || browsing || jumpLoading) return
     committed.current = true
-    actions.enterRide({ muted: resolveMutedPreviewMode() })
+    const audio = { muted: resolveMutedPreviewMode() }
+    if (ready) actions.enterRide?.(audio)
+    else actions.primeAudio?.(audio)
     setEntered(true)
   }
 
   function boardSelectedStation() {
-    if (!jumpLoading || !actions.boardStation?.(jumpLoading.request)) return
+    if (!jumpLoading) return
+    if (jumpLoading.progress < 100) {
+      actions.primeAudio?.({ muted: resolveMutedPreviewMode() })
+      setBoardWhenReady(jumpLoading.request)
+      return
+    }
+    if (!actions.boardStation?.(jumpLoading.request)) return
     committed.current = true
     setJumpCurtain(jumpLoading)
     setShowLoadingCurtain(false)
@@ -191,6 +191,14 @@ export const App: React.FC = () => {
     })
   }
 
+  // A click made while the place still loads takes effect as soon as it is ready.
+  useEffect(() => {
+    if (jumpLoading?.progress === 100 && jumpLoading.request === boardWhenReady) boardSelectedStation()
+  })
+  useEffect(() => {
+    if (ready && entered) actions.enterRide?.({ muted: resolveMutedPreviewMode() })
+  }, [ready, entered, actions])
+
   // Local developer convenience shortcut: Shift+Alt+D toggles hidden debug controls
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -207,17 +215,15 @@ export const App: React.FC = () => {
   }, [toggleDebugMode, showToast])
 
   useEffect(() => {
-    if (!ready) return
-    // Warm the lazy Route Atlas chunk during idle time so first open never stalls on chunk parse/eval (0 KB in initial bundle).
+    if (!entryKnown) return
     return scheduleIdleWork(
-      () => {
-        void loadRouteAtlasModal().catch(() => undefined)
-      },
-      { timeoutMs: 2500, fallbackDelayMs: 800 }
+      () => { for (const { load } of [atlas, view, sound, menu, journal]) void load() },
+      { timeoutMs: 1000, fallbackDelayMs: 300 }
     )
-  }, [ready])
+  }, [entryKnown])
 
   const entering = ready && entered
+  useEffect(() => entering ? keepRideCode() : undefined, [entering])
   useEffect(() => {
     if (!entering) {
       setShowLoadingCurtain(true)
@@ -271,23 +277,15 @@ export const App: React.FC = () => {
     ? Math.max(18, hoveredInteractable.screenY - 28)
     : 0
 
-  const activePopover =
-    activeDrawer === 'view' ? (
-      <Suspense fallback={null}>
-        <LazyViewPopover onClose={() => setActiveDrawer('none')} />
-      </Suspense>
-    ) : activeDrawer === 'sound' ? (
-      <Suspense fallback={null}>
-        <LazySoundPopover onClose={() => setActiveDrawer('none')} />
-      </Suspense>
-    ) : activeDrawer === 'menu' ? (
-      <Suspense fallback={null}>
-        <div className="wayfind-options-stack">
-          <LazyMenuSheet
-            onClose={() => setActiveDrawer('none')}
-          />
-        </div>
-      </Suspense>
+  const popover = (drawer: ActiveDrawer) =>
+    drawer === 'view' ? (
+      <view.Panel onClose={closeDrawer} />
+    ) : drawer === 'sound' ? (
+      <sound.Panel onClose={closeDrawer} />
+    ) : drawer === 'menu' ? (
+      <div className="wayfind-options-stack">
+        <menu.Panel onClose={closeDrawer} />
+      </div>
     ) : null
 
   return (
@@ -359,17 +357,8 @@ export const App: React.FC = () => {
           />
           {toastMessage && <div className="toast-banner">{toastMessage}</div>}
 
-          {activeDrawer === 'route' && (
-            <Suspense fallback={null}>
-              <LazyRouteAtlasModal onClose={() => setActiveDrawer('none')} />
-            </Suspense>
-          )}
-
-          {activeDrawer === 'journal' && (
-            <Suspense fallback={null}>
-              <LazyTravelJournalModal onClose={() => setActiveDrawer('none')} />
-            </Suspense>
-          )}
+          {activeDrawer === 'route' && <atlas.Panel onClose={closeDrawer} />}
+          {activeDrawer === 'journal' && <journal.Panel onClose={closeDrawer} />}
 
           {/* Journey telemetry and controls share one sign. */}
           <div className="hud-bottom">
@@ -397,8 +386,7 @@ export const App: React.FC = () => {
               activeDrawer={activeDrawer}
               debugMode={debugMode}
               onToggleDrawer={toggleDrawer}
-              carouselActive={entering && !backgroundPaused}
-              popoverSlot={activePopover}
+              popoverSlot={<DrawerStage drawer={activeDrawer}>{popover}</DrawerStage>}
             />
           </div>
         </div>
@@ -440,7 +428,8 @@ export const App: React.FC = () => {
           loadingStage={jump?.stage ?? loadingStage}
           detail={jump ? jump.detail : (loadingStage === 'TSL PIPELINES' || loadingStage === 'STATION SURROUNDINGS' ? loadingStatus : undefined)}
           browsing={browsing}
-          choosing={ready && !entered && !jump}
+          choosing={entryKnown && !entered && !jump}
+          waiting={entered && !ready}
           revealing={jump ? !jumpLoading : entering}
           hasSavedRide={hasSavedRide}
           journey={jump ? undefined : {
@@ -454,17 +443,16 @@ export const App: React.FC = () => {
           onChooseStation={() => setBrowsing(true)}
         >
           {jump && <StationBoarding key={jump.request} selection={jump}
+            boarding={jump.request === boardWhenReady}
             onBoard={boardSelectedStation} onCancel={cancelSelection} />}
         </EditorialLoadingCurtain>
       )}
       {browsing && (
-        <Suspense fallback={<button className="entry-atlas-cancel" onClick={closeDirectory}
-          autoFocus onKeyDown={(event) => { if (event.key === 'Escape') closeDirectory() }}>Cancel</button>}>
-          <LazyRouteAtlasModal onClose={closeDirectory} onSelect={(index) => {
-            actions.prepareStation?.(index)
-            setBrowsing(false)
-          }} />
-        </Suspense>
+        <atlas.Panel onClose={closeDirectory} onSelect={(index) => {
+          actions.prepareStation?.(index)
+          setBrowsing(false)
+        }} fallback={<button className="entry-atlas-cancel" onClick={closeDirectory}
+          autoFocus onKeyDown={(event) => { if (event.key === 'Escape') closeDirectory() }}>Cancel</button>} />
       )}
     </>
   )

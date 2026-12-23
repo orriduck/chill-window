@@ -83,6 +83,7 @@ async function boot(page, reload = false) {
     await page.screenshot({ path: shot })
   }
   await page.locator('[data-entry-action="continue"]').waitFor({ state: 'visible', timeout: 180_000 })
+  await page.locator('.hud-shell').waitFor({ state: 'attached', timeout: 180_000 })
   const readyMs = Date.now() - t0
   const probe = await page.evaluate(() => {
     const e = window.__CHILL_WINDOW_ENGINE__
@@ -131,6 +132,7 @@ try {
     const scout = await newPage()
     await scout.goto(url, { waitUntil: 'domcontentloaded' })
     await scout.locator('[data-entry-action="continue"]').waitFor({ state: 'visible', timeout: 180_000 })
+    await scout.locator('.hud-shell').waitFor({ state: 'attached', timeout: 180_000 })
     await enter(scout)
     await jumpTo(scout, 'Almaty-2')
     await scout.waitForTimeout(6000)

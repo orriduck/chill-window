@@ -113,6 +113,23 @@ function basisTranscoderPlugin(): Plugin {
   }
 }
 
+/** Lists every code file of this build in index.html, for `keepRideCode`. */
+function rideCodePlugin(): Plugin {
+  return {
+    name: 'chill-window-ride-code',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler: (_html, { bundle }) => [{
+        tag: 'script',
+        attrs: { type: 'application/json', id: 'ride-code' },
+        children: JSON.stringify(Object.keys(bundle ?? {}).filter((file) => file.endsWith('.js')).map((file) => `/${file}`)),
+        injectTo: 'body'
+      }]
+    }
+  }
+}
+
 const pkg = JSON.parse(readFileSync(resolve(__dirname, 'package.json'), 'utf8')) as {
   version?: string
 }
@@ -133,7 +150,7 @@ export default defineConfig({
   },
   // Preserve the package-relative worker URL used by the tree variant generator in dev.
   optimizeDeps: { entries: ['index.html'], exclude: ['@casmo/tree.js'] },
-  plugins: [assetHashManifestPlugin(), basisTranscoderPlugin(), react(), previewGzipPlugin()],
+  plugins: [assetHashManifestPlugin(), basisTranscoderPlugin(), react(), rideCodePlugin(), previewGzipPlugin()],
   test: {
     // Geometry suites and Git subprocess fixtures contend heavily on shared developer hosts.
     maxWorkers: Math.max(1, Math.min(4, availableParallelism() - 1)),

@@ -292,8 +292,8 @@ async function run() {
       { name: 'Close View', selector: '.view-drawer button[aria-label="Close View"]' },
       { name: 'Open Sound', selector: '.solari-bar button[data-solari-block="audio"]' },
       { name: 'Close Sound', selector: '.sound-drawer button[aria-label="Close Sound"]' },
-      { name: 'Open Route Atlas', selector: '.solari-bar button[data-solari-block="next-station"]' },
-      { name: 'Close Route Atlas', selector: '.atlas-modal button.nordic-close-btn' },
+      { name: 'Open Itinerary', selector: '.solari-bar button[data-solari-block="next-station"]' },
+      { name: 'Close Itinerary', selector: '.atlas-modal button.nordic-close-btn' },
       { name: 'Open Options', selector: '.solari-bar button[data-solari-block="options"]' },
       { name: 'Open Travel Journal', selector: '.menu-drawer button[aria-label="Travel Journal"]' },
       { name: 'Close Travel Journal', selector: '.journal-modal button.nordic-close-btn' },
@@ -507,7 +507,7 @@ async function run() {
       { stationDwell: true }
     )
 
-    // 8. Read-only Global Rail Atlas over the moving scene
+    // 8. Read-only Itinerary over the moving scene
     await page.evaluate(() => {
       const e = window.__CHILL_WINDOW_ENGINE__
       e.setRouteDistanceForTest(11 * 3000 + 1500)
@@ -523,7 +523,7 @@ async function run() {
     })
     await captureShot(
       '08-route-atlas-readonly.png',
-      'Read-only Global Rail Atlas over the moving scene'
+      'Read-only Itinerary over the moving scene'
     )
 
     // Verify in live DOM that ZERO manual switch buttons or developer knobs exist in normal mode
