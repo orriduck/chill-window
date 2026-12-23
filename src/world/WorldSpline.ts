@@ -241,6 +241,12 @@ export function isBelowWaterPlane(s: number): boolean {
   return p !== null && s - f!.foldS < p.lowM
 }
 
+/** Beside a surveyed city line the station kit draws the walls and fences. */
+export function isSurveyedCorridor(s: number): boolean {
+  const f = terminusFoldBefore(s, CITY_COVER_REACH_M + 700)
+  return f !== null && foldProfile(f) !== null
+}
+
 function legTunnelFactor(s: number): number {
   const { leg, localS } = getLegAtDistance(s)
   if (!leg.tunnelRangeInLeg) return 0

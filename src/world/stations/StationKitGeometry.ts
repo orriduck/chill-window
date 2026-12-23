@@ -40,6 +40,8 @@ export interface StationKitData {
   green?: number[][]
   /** Street and park trees near the stop: [x0, y0, x1, y1, ...] decimetres. */
   trees?: number[]
+  /** Trees on the rim of a surveyed cutting, added by the pack bake (railEdges.ts); same form as `trees`. */
+  rimTrees?: number[]
   c: number[][]
   d: number[][]
   roads: number[][]
@@ -122,6 +124,7 @@ export interface KitPlacer {
   /** True game rail-top height at anchor-relative XZ (resolves inbound vs outbound branch on reversing stations). */
   railY?(x: number, z: number, ga: number): number | undefined
   /** The departure line of a reversing station by metres past the fold, like `line`. */
+  foldS?: number
   departure?(pastFoldM: number): { x: number; z: number; lx: number; lz: number; y: number }
   /** Cross-sections of every line branch near the stop, at route metres `first + k * pitchM`. */
   rows?(first: number, pitchM: number): KitLineRow[]
@@ -210,11 +213,11 @@ function plasterOf(kit: StationKitData): readonly number[] {
   return list
 }
 
-function rgb(hex: number): [number, number, number] {
+export function rgb(hex: number): [number, number, number] {
   return [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255]
 }
 
-function pushVert(acc: Acc, x: number, y: number, z: number, nx: number, ny: number, nz: number, c: [number, number, number], surf: number, base = y, top = y): number {
+export function pushVert(acc: Acc, x: number, y: number, z: number, nx: number, ny: number, nz: number, c: [number, number, number], surf: number, base = y, top = y): number {
   const i = acc.pos.length / 3
   acc.pos.push(x, y, z)
   acc.nrm.push(nx, ny, nz)
@@ -1120,12 +1123,23 @@ export interface SerializedRoadGraph {
   duals: number[][]
 }
 
+/** One side of a raised road: end points in anchor-relative XZ with their road heights. */
+export interface RampSide {
+  a: [number, number]
+  b: [number, number]
+  y: [number, number]
+}
+
 export interface BuildRoadsOptions {
   roadGraph?: SerializedRoadGraph | null
   /** Road Stage B2: omit > 2 km corridor 3D ribbons when the pack ships a terrain road-splat SDF (`roads.png`). */
   omitCorridorRoads?: boolean
   /** The kit has surveyed ground beside the line: carry bridges from rim to rim of a cutting. */
   surveyedCutting?: boolean
+  /** Receives both sides of every ramp behind a deck, for its railings. */
+  rampSides?: RampSide[]
+  /** Receives the crossings beyond the near graph; `acc` without it. */
+  farCrossings?: Acc
   /** Ungraphed kit rows below the terrain. Keep their junction widths for adjacent arms. */
   belowGradeRoads?: ReadonlySet<number[]>
 }
@@ -1217,6 +1231,7 @@ interface RibbonBand {
 }
 
 interface RibbonOptions {
+  rampSides?: RampSide[]
   corridorStep?: number
   skirts?: boolean
 }
@@ -1259,6 +1274,10 @@ const CUTTING_MIN_RISE_M = 2
 const CUTTING_RIM_REACH_M = 30
 const CUTTING_RAMP_GRADE = 0.08
 const CUTTING_FILL_MIN_M = 1.2
+const RAMP_RAIL_MIN_M = 0.8
+const SERVICE_ROAD_CLS = 9
+/** Past the fold, where the measured ground beside the line starts. */
+const SURVEY_FROM_M = 1_300
 const CUTTING_WALL_COLOUR = 0x85827b
 const BRIDGE_PIER_HALF_M = 0.38
 const BRIDGE_CONCRETE_COLOUR = 0xa8a49c
@@ -1515,6 +1534,9 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
                 orientTri(acc, sL0, sL1, sR1, [0, -1, 0])
               }
             } else {
+              if (floorAt && !isBridge && Math.min(prev.dy, cur.dy) > RAMP_RAIL_MIN_M) {
+                opts?.rampSides?.push({ a: [pb.lx, pb.lz], b: [cb.lx, cb.lz], y: [pb.yL, cb.yL] }, { a: [pb.rx, pb.rz], b: [cb.rx, cb.rz], y: [pb.yR, cb.yR] })
+              }
               const sideCol = floorAt && Math.min(prev.dy, cur.dy) > CUTTING_FILL_MIN_M ? rgb(CUTTING_WALL_COLOUR) : skirtCol
               const dist = Math.hypot(cur.cx, cur.cz)
               const minGap = dist <= 600 ? ROAD_SKIRT_GAP_NEAR_M : ROAD_SKIRT_GAP_OUTER_M
@@ -1600,7 +1622,7 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
 }
 
 /** Emits triangle `(i0, i1, i2)` oriented to face outward along `n`. */
-function orientTri(acc: Acc, i0: number, i1: number, i2: number, n: [number, number, number]): void {
+export function orientTri(acc: Acc, i0: number, i1: number, i2: number, n: [number, number, number]): void {
   const p = acc.pos
   const e1x = p[i1 * 3] - p[i0 * 3], e1y = p[i1 * 3 + 1] - p[i0 * 3 + 1], e1z = p[i1 * 3 + 2] - p[i0 * 3 + 2]
   const e2x = p[i2 * 3] - p[i0 * 3], e2y = p[i2 * 3 + 1] - p[i0 * 3 + 1], e2z = p[i2 * 3 + 2] - p[i0 * 3 + 2]
@@ -2207,7 +2229,7 @@ type RoadFloor = (s: number, totalLen: number) => number
  * keeps only the lift that the clearance over the rail still needs. The roads behind it stay level to the rim;
  * where the ground never gets that high they come down as a ramp, through junctions too.
  */
-function carryDecksOverCuttings(rg: SerializedRoadGraph, edgePts: [number, number][][], edgeDecs: DecodedKitRoad[], endJunctions: [number, number][], placer: KitPlacer): { graph: SerializedRoadGraph; floorAt: Map<number, RoadFloor>; junctionFloor: Map<number, number> } {
+function carryDecksOverCuttings(rg: SerializedRoadGraph, edgePts: [number, number][][], edgeDecs: DecodedKitRoad[], endJunctions: [number, number][], placer: KitPlacer): { graph: SerializedRoadGraph; floorAt: Map<number, RoadFloor>; junctionFloor: Map<number, number>; dropped: Set<number> } {
   const floorAt = new Map<number, RoadFloor>()
   const junctionFloor = new Map<number, number>()
   const xz = (a: number, l: number): [number, number] => [placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l]
@@ -2224,18 +2246,44 @@ function carryDecksOverCuttings(rg: SerializedRoadGraph, edgePts: [number, numbe
   })
   /** By road node: the level deck height, and that height plus the fall over the level part still to come. */
   const nodes = new Map<string, { cap: number; head: number }>()
+  const isService = (ei: number) => edgeDecs[ei].cls >= SERVICE_ROAD_CLS
+  const serviceRamps = new Set<number>()
+  const heading = (ei: number, end: number): [number, number] => {
+    const pts = edgePts[ei], p = endPoint(ei, end), q = end ? pts[pts.length - 2] : pts[1], len = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1
+    return [(p[0] - q[0]) / len, (p[1] - q[1]) / len]
+  }
+  /** The arm that goes on in the direction in which edge `ei` arrives at the node. */
+  const straightOn = (node: string, ei: number, end: number) => {
+    const [da, dl] = heading(ei, end)
+    let best = -1, bestDot = 0.5
+    for (const [arm, armEnd] of arms.get(node) ?? []) {
+      if (arm === ei) continue
+      const [a, l] = heading(arm, armEnd), dot = -(a * da + l * dl)
+      if (dot > bestDot) { bestDot = dot; best = arm }
+    }
+    return best
+  }
   const runDown = (from: number, end: number, cap: number, level: number) => {
-    const queue: [string, number][] = [[nodeOf(from, end), cap + level * CUTTING_RAMP_GRADE]]
+    const queue: [string, number, number, number][] = [[nodeOf(from, end), cap + level * CUTTING_RAMP_GRADE, from, end]]
     for (let next = queue.shift(); next; next = queue.shift()) {
-      const [node, head] = next
+      const [node, head, inEdge, inEnd] = next
       if ((nodes.get(node)?.head ?? -Infinity) >= head) continue
       nodes.set(node, { cap, head })
       for (const [arm, armEnd] of arms.get(node) ?? []) {
         if (edgeDecs[arm].bridge) continue
+        if (isService(arm)) {
+          if (!isService(from) || arm !== straightOn(node, inEdge, inEnd)) continue
+          serviceRamps.add(arm)
+        }
         const left = head - polylineLen2D(edgePts[arm]) * CUTTING_RAMP_GRADE
-        if (left > ground(endPoint(arm, 1 - armEnd)) + 0.15) queue.push([nodeOf(arm, 1 - armEnd), left])
+        if (left > ground(endPoint(arm, 1 - armEnd)) + 0.15) queue.push([nodeOf(arm, 1 - armEnd), left, arm, 1 - armEnd])
       }
     }
+  }
+  const unbanked: number[] = []
+  const besideLine = (p: [number, number]) => {
+    const [x, z] = xz(...p)
+    return Math.abs(placer.track(x, z)[1]) < CUTTING_RIM_REACH_M + 5 && placer.foldS !== undefined && placer.routeS !== undefined && placer.routeS(x, z) - placer.foldS > SURVEY_FROM_M
   }
   const bridges = rg.bridges.map((row) => {
     if (row[1] !== 1 && row[1] !== 3) return row
@@ -2260,22 +2308,41 @@ function carryDecksOverCuttings(rg: SerializedRoadGraph, edgePts: [number, numbe
       return [top, at]
     })
     const [[h0, d0], [h1, d1]] = rims
-    if (rail === -Infinity || Math.min(h0, h1) - low < CUTTING_MIN_RISE_M || Math.min(h0, h1) < rail) return row
+    if (rail === -Infinity || Math.min(h0, h1) - low < CUTTING_MIN_RISE_M || Math.min(h0, h1) < rail) {
+      if (isService(row[0]) && [0, 1].every((end) => besideLine(endPoint(row[0], end)))) unbanked.push(row[0])
+      return row
+    }
     const lift = Math.max(0, rail + CUTTING_CLEAR_M + CUTTING_DECK_DEPTH_M - (h0 + h1) / 2)
     floorAt.set(row[0], (s, L) => h0 + lift + ((h1 - h0) * s) / (L || 1))
     runDown(row[0], 0, h0 + lift, d0)
     runDown(row[0], 1, h1 + lift, d1)
     return [row[0], row[1], 0, 0, Math.round(polylineLen2D(pts) * 10), ...row.slice(5)]
   })
+  // The survey would show the bank of a service road that climbs to a deck. Without one the road cannot be placed: it and the pieces
+  // that only it leads to stay out.
+  const dropped = new Set<number>(unbanked)
+  for (const [node, { cap, head }] of nodes) for (const [arm, armEnd] of arms.get(node)!) {
+    if (!edgeDecs[arm].bridge && isService(arm) && !serviceRamps.has(arm) && Math.min(cap, head) - ground(endPoint(arm, armEnd)) > RAMP_RAIL_MIN_M) dropped.add(arm)
+  }
+  for (const start of [...dropped]) for (const end of [0, 1]) {
+    let ei = start, at = nodeOf(start, end)
+    for (;;) {
+      const next = (arms.get(at) ?? []).filter(([arm]) => arm !== ei)
+      if (next.length !== 1 || !isService(next[0][0]) || floorAt.has(next[0][0]) || dropped.has(next[0][0])) break
+      ei = next[0][0]
+      dropped.add(ei)
+      at = nodeOf(ei, 1 - next[0][1])
+    }
+  }
   for (const [node, { cap, head }] of nodes) {
     if (node[0] === 'j') junctionFloor.set(+node.slice(1), Math.min(cap, head))
     for (const [arm, armEnd] of arms.get(node)!) {
-      if (edgeDecs[arm].bridge) continue
+      if (edgeDecs[arm].bridge || dropped.has(arm)) continue
       const other = floorAt.get(arm)
       floorAt.set(arm, (s, L) => Math.max(other?.(s, L) ?? -Infinity, Math.min(cap, head - (armEnd ? L - s : s) * CUTTING_RAMP_GRADE)))
     }
   }
-  return { graph: { ...rg, bridges }, floorAt, junctionFloor }
+  return { graph: { ...rg, bridges }, floorAt, junctionFloor, dropped }
 }
 
 /** Most of a road that meets a bridge or passes under one is painted on the terrain; this much of it is modelled. */
@@ -2429,7 +2496,7 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   const paths: RibbonPath[] = []
   for (let ei = 0; ei < rg.edges.length; ei++) {
     const rawPts = edgePts[ei]
-    if (rawPts.length < 2) continue
+    if (rawPts.length < 2 || decks?.dropped.has(ei)) continue
     const dec = edgeDecs[ei]
     const isBridge = elev.edgeIsBridge[ei]
     const isRailBridge = elev.edgeIsRailBridge[ei]
@@ -2456,8 +2523,8 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const farDecs = far.edges.map(decodeKitRoad)
     const farDecks = carryDecksOverCuttings(far, farPts, farDecs, [], placer)
     const farElev = solveRoadGraphElevations(farDecks.graph, farPts, farDecs, [])
-    const kept = far.edges.map((_, ei) => ei).filter((ei) => !farDecs[ei].bridge || farDecks.floorAt.has(ei))
-    for (const ei of kept) paths.push({
+    const kept = far.edges.map((_, ei) => ei).filter((ei) => !farDecks.dropped.has(ei) && (!farDecs[ei].bridge || farDecks.floorAt.has(ei)))
+    const farPaths: RibbonPath[] = kept.map((ei) => ({
       pts: farPts[ei],
       bands: [{ half: farDecs[ei].halfWidthM, colour: asphalt, lift: roadLiftM(farDecs[ei].cls), oneway: farDecs[ei].oneway }],
       mark: ROAD_MARK_CODE + farDecs[ei].cls,
@@ -2466,7 +2533,8 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       isBridge: farElev.edgeIsBridge[ei],
       isRailBridge: farElev.edgeIsRailBridge[ei],
       ...(farDecks.floorAt.has(ei) ? { floorAt: farDecks.floorAt.get(ei) } : {})
-    })
+    }))
+    yield* ribbons(placer, ex, opts.farCrossings ?? acc, farPaths, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_NEAR_M, skirts: true, rampSides: opts.rampSides })
   }
 
   // 2. Preserve 2-10.5 km corridor roads from kit.roads outside ROAD_NEAR_MAX_M unless replaced by the Road Stage B2 terrain splat.
@@ -2485,7 +2553,7 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     }
   }
 
-  yield* ribbons(placer, ex, acc, paths, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true })
+  yield* ribbons(placer, ex, acc, paths, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, rampSides: opts?.rampSides })
 
   // 3. Unified non-overlapping CCW junction fill polygons (plain asphalt, zero centreline dashes).
   emitJunctionPolygons(rg, junctionPolys, elev.junctionDy, placer, ex, acc, maxDistM, decks?.junctionFloor)
@@ -2803,6 +2871,11 @@ export const RAIL_BED_CODE = 8
 export const RAIL_STEEL_CODE = 9
 /** Tint alpha code of a 3D sleeper; `span` holds [across, along] metres from its centre. */
 export const RAIL_SLEEPER_CODE = 10
+/** Tint alpha codes of the edges beside a line (railEdges.ts); `span` is [along, height over the rail] in metres. */
+export const EDGE_STONE_CODE = 11
+export const EDGE_RIB_CODE = 12
+export const EDGE_CONCRETE_CODE = 13
+export const EDGE_HEDGE_CODE = 14
 const BED_TOP_HALF_M = 1.7
 const BED_HEIGHT_M = 0.3
 const GAUGE_HALF_M = 0.7175
@@ -3492,7 +3565,7 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, ma
 
 /** Street and park trees from OSM, kept off the ballast: world x, world z, track s and crown scale per tree, for the forest system. */
 export function* collectStreetTrees(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, anchor: { x: number; z: number }, stopS: number, out: number[]): Generator<void, void, void> {
-  const pts = kit.trees ?? []
+  const pts = [...(kit.trees ?? []), ...(kit.rimTrees ?? [])]
   for (let i = 0; i + 1 < pts.length; i += 2) {
     if ((i & 127) === 126) yield
     const a = pts[i] / 10, l = pts[i + 1] / 10

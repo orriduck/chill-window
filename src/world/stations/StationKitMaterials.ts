@@ -6,7 +6,7 @@ import { abs, attribute, cameraPosition, cameraViewMatrix, color, dot, float, fl
 import { getSharedTslNoiseTexture } from '../../core/tslNoise'
 import { evaluateOffshoreWaterOptics, getSharedWaterOpticsUniforms } from '../waterOptics'
 import { INTERIOR_FACES, INTERIOR_VARIANTS, createFacadeInteriorAtlas } from './facadeInteriorAtlas'
-import { APARTMENT_VARIANTS, APARTMENT_MAX_LEVELS, FACADE_STYLES, ARCH_STYLE, RAIL_BED_CODE, RAIL_SLEEPER_CODE, RAIL_STEEL_CODE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
+import { APARTMENT_VARIANTS, APARTMENT_MAX_LEVELS, FACADE_STYLES, ARCH_STYLE, EDGE_CONCRETE_CODE, EDGE_HEDGE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, RAIL_BED_CODE, RAIL_SLEEPER_CODE, RAIL_STEEL_CODE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
 import type { ActiveRoadSplat } from './roadSplat'
 import { worldXZ } from '../../core/worldAnchor'
 
@@ -448,7 +448,7 @@ export function createStationKitMaterials(
   const speckR = mix(float(0.5), kitSpeckle.r, microFade)
   const speckG = mix(float(0.5), kitSpeckle.g, microFade)
 
-  const rawGroundLin = rTint.xyz.pow(2.2)
+  const rawGroundLin = rTint.xyz
 
   // 1. Weathered concrete & compacted-gravel trackside paving aprons (eliminates flat beige slabs & 40 m checkerboards).
   const pavingUnified = mix(rawGroundLin, color('#78746c'), float(0.76))
@@ -604,9 +604,35 @@ export function createStationKitMaterials(
   const isHead = isRunningTop.mul(step(rTint.x.mul(0.9), rTint.z))
   const trackCol = mix(mix(rustCol, headCol, isHead), sleeperCol, isSleeper)
   const nonWaterRoadCol = mix(mix(mix(groundWithSplat, mix(streetCol, paintCol, paint.mul(step(0.35, grit.add(0.4)))), streetish), bedCol, isBed), trackCol, isSteel.max(isSleeper))
+  // Edges beside a surveyed line: `span` is [along, height over the rail]. Joints fade before they get thinner than a pixel.
+  const isCode = (c: number) => step(c - 0.5, roadCode).mul(step(roadCode, c + 0.5))
+  const isStone = isCode(EDGE_STONE_CODE), isRib = isCode(EDGE_RIB_CODE), isCast = isCode(EDGE_CONCRETE_CODE), isHedge = isCode(EDGE_HEDGE_CODE)
+  const isEdge = isStone.max(isRib).max(isCast).max(isHedge)
+  const edgePx = fwidth(span.x).max(fwidth(span.y)).max(0.002)
+  const line = (d: Node, half: number) => smoothstep(float(half).add(edgePx), float(half), d).mul(smoothstep(half * 14, half * 4, edgePx))
+  const edgeMacro = texture(noiseTex, vec2(span.x.mul(0.045), span.y.mul(0.11))).rgba
+  const edgeStreak = texture(noiseTex, vec2(span.x.mul(0.55), span.y.mul(0.035))).g
+  const edgeGrain = texture(noiseTex, vec2(span.x, span.y).mul(1.3)).rgba
+  const stoneCourse = floor(span.y.div(0.32))
+  const blockX = span.x.div(0.62).add(fract(stoneCourse.mul(0.37)))
+  const stoneJoint = line(fract(span.y.div(0.32)).sub(0.5).abs().sub(0.5).abs().mul(0.32), 0.014).max(line(fract(blockX).sub(0.5).abs().sub(0.5).abs().mul(0.62), 0.014))
+  const blockTone = fract(sin(floor(blockX).mul(12.9898).add(stoneCourse.mul(78.233))).mul(43758.5453))
+  const stoneCol = rTint.xyz.mul(float(0.6).add(blockTone.mul(0.55)).add(edgeGrain.g.mul(0.35))).mul(float(1).sub(stoneJoint.mul(0.55)))
+  const panelJoint = line(fract(span.x.div(3)).sub(0.5).abs().sub(0.5).abs().mul(3), 0.02)
+  const castCol = rTint.xyz.mul(float(0.72).add(edgeMacro.g.mul(0.3)).add(edgeGrain.g.mul(0.16))).mul(float(1).sub(panelJoint.mul(0.5)))
+  const ribWave = sin(span.x.mul(Math.PI * 2 / 0.16)).mul(0.5).add(0.5)
+  const rib = mix(float(0.5), ribWave, smoothstep(0.08, 0.02, edgePx))
+  const ribPost = line(fract(span.x.div(4)).sub(0.5).abs().sub(0.5).abs().mul(4), 0.07)
+  const ribCol = mix(rTint.xyz.mul(float(0.62).add(rib.mul(0.62))), vec3(0.16, 0.165, 0.17), ribPost)
+  const leaf = texture(noiseTex, vec2(span.x.mul(0.9), span.y.mul(0.9))).b.mul(0.55).add(edgeGrain.r.mul(0.45))
+  const hedgeCol = rTint.xyz.mul(vec3(0.42, 0.5, 0.36)).mul(float(0.35).add(leaf.mul(1.3))).mul(float(0.6).add(smoothstep(0, 1.2, span.y).mul(0.5)))
+  const stain = smoothstep(0.5, 0.8, edgeStreak.mul(0.6).add(edgeMacro.b.mul(0.4))).mul(0.45)
+  const foot = smoothstep(0.7, -0.2, span.y).mul(0.3)
+  const masonry = mix(stoneCol, castCol, isCast).mul(float(1).sub(stain)).mul(float(1).sub(foot))
+  const edgeCol = mix(mix(masonry, ribCol, isRib), hedgeCol, isHedge).mul(float(1).sub(uWetness.mul(0.3)))
   // Keep a dark marine PBR base on water polygons so scene shadows/fog ground gently without double-lighting our
   // analytical Fresnel sky reflection + Beer-Lambert depth + GGX sunpath radiance emitted on `isWater`.
-  road.colorNode = mix(nonWaterRoadCol, vec3(0.015, 0.032, 0.048), isWater)
+  road.colorNode = mix(mix(nonWaterRoadCol, edgeCol, isEdge), vec3(0.015, 0.032, 0.048), isWater)
   road.emissiveNode = kitWaterOptics.finalWater.mul(isWater)
   const groundDryRough = mix(
     float(0.84).add(aggrG.mul(0.12)).sub(pavingStain.mul(0.35).mul(isPavingPad)),

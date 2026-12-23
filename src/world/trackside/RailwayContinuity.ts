@@ -18,7 +18,7 @@ import { WIRE_FADE_END_M, WIRE_FADE_START_M, WIRE_MIN_SCREEN_PX, WIRE_PHYSICAL_H
 import { DOUBLE_TRACK_CENTER_LAT_M, DOUBLE_TRACK_SPACING_M, getLegAtDistance } from '../GlobalRailNetwork'
 import { underYardGantry } from '../stations/stationKits'
 import { TERMINUS_CAR_COUNT, TERMINUS_CAR_PITCH_M } from '../terminus'
-import { computeViaductFactor, MIN_CURVE_RADIUS_M, type SplineSample } from '../WorldSpline'
+import { computeViaductFactor, isSurveyedCorridor, MIN_CURVE_RADIUS_M, type SplineSample } from '../WorldSpline'
 
 export { WIRE_FADE_END_M, WIRE_FADE_START_M, WIRE_MIN_SCREEN_PX, WIRE_PHYSICAL_HALF_WIDTH_M }
 
@@ -573,7 +573,7 @@ export class RailwayContinuitySystem {
     // while city limits and shoulder height still apply independently per side.
     const knots: SplineSample[] = []
     for (let s = startS; s <= endS; s += FENCE_STEP_M) {
-      if (ctx.isTerminusReturn?.(s) || ctx.nearLevelCrossing?.(s)) continue
+      if (ctx.isTerminusReturn?.(s) || ctx.nearLevelCrossing?.(s) || isSurveyedCorridor(s)) continue
       const smp = ctx.sampleLocal(s)
       if (smp.tunnelFactor > 0.18 || smp.viaductFactor > 0.22 ||
           smp.snowShedFactor > 0.18 || smp.stationFactor > 0.08) continue

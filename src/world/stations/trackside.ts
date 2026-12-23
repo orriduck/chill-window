@@ -24,8 +24,9 @@ const OPENING_OUTER_M = 18
 const FADE_IN_M = 300
 const FADE_OUT_M = 400
 const SIDE_FADE_M = 45
-/** Nothing rises above the bed this close to either track. */
-const BED_HALF_M = 7.5
+/** Nothing rises above the bed this close to the line. The second track lies on the right. */
+const BED_LEFT_M = 7.5
+const BED_RIGHT_M = 11.5
 const COVER_M = 0.9
 
 export const COVER_CEILING_M = 6.3
@@ -81,7 +82,8 @@ export function applyTrackside(t: Trackside, profile: DepartureProfile, y: numbe
     return railY + depth + (ground - railY - depth) * u
   }
   const roof = railY + COVER_CEILING_M + COVER_M
-  const open = lat <= t.offsets[0] ? y : lat <= BED_HALF_M ? y + (Math.min(ground, y) - y) * ((lat - t.offsets[0]) / (BED_HALF_M - t.offsets[0])) : ground
+  const bed = lateralM > 0 ? BED_RIGHT_M : BED_LEFT_M
+  const open = lat <= t.offsets[0] ? y : lat <= bed ? y + (Math.min(ground, y) - y) * ((lat - t.offsets[0]) / (bed - t.offsets[0])) : ground
   const covered = Math.max(roof, ground)
   return y + (open + (covered - open) * cover - y) * share
 }
