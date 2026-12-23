@@ -5,6 +5,7 @@ import { HouseFootprints, setLegHouses, stopGroundNear } from './houseFootprints
 import { buildTownRoad, decodeRoads, roadGround, roadRings, roadsBetween, type RoadData, type TownRoads } from './legRoads'
 import { accToGeometry, buildTownHouse, newAcc, type Acc, type TownLook } from './StationKitGeometry'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
+import type { Leg } from '../boston/portland/track'
 import type { StationSplineLike, StationSurfaceLike } from './StationSurroundings'
 
 /** One tile is one mesh, so the towns cost two or three draw calls in view. */
@@ -40,6 +41,14 @@ export interface TownLine {
   dryM?: number
   /** Houses stand in a slope: up to `share` of the height goes into the hill, the foundation shows at most `footM`, and up to `floorsM` of more floors show below. */
   slope?: { share: number; footM: number; floorsM: number }
+}
+/** One leg of a route that is not at its place on the world loop. `on` runs with the line of the leg. */
+export interface TownLeg {
+  leg: Leg
+  place: (s: number) => TownPlace
+  on: <T>(fn: () => T) => T
+  /** Whether this leg draws the land between two distances for the leg of the caller. */
+  serves: (fromS: number, toS: number) => boolean
 }
 export type TownPlace = { line: TownLine; past: number; toGame: (dataM: number) => number }
 
@@ -117,18 +126,25 @@ export class LegTowns {
     private readonly surface: StationSurfaceLike,
     private readonly material: THREE.Material,
     private readonly roadMaterial: THREE.Material | null = null,
-    /** A route that is not at its place on the world loop. */
-    private readonly ownRoute: () => ((s: number) => TownPlace) | null = () => null
+    /** null for the world loop, and `false` while the route has no use for these houses. */
+    private readonly ownLeg: () => TownLeg | false | null = () => null,
+    private readonly layer: 'line' | 'fork' = 'line'
   ) {
     this.group.name = 'LegTowns'
   }
 
   private placeAt(s: number): TownPlace | null {
-    const own = this.ownRoute()
-    return own ? own(s) : legLineAt(s, TOWN_REACH_M)
+    const own = this.ownLeg()
+    return own ? own.place(s) : own === null ? legLineAt(s, TOWN_REACH_M) : null
   }
 
   update(trainS: number, dt: number, budgetMs: number): void {
+    const own = this.ownLeg()
+    if (own) own.on(() => this.stream(trainS, dt, budgetMs))
+    else this.stream(trainS, dt, budgetMs)
+  }
+
+  private stream(trainS: number, dt: number, budgetMs: number): void {
     const at = this.placeAt(trainS)
     if (!at?.line.towns) {
       this.clear()
@@ -184,14 +200,18 @@ export class LegTowns {
         this.roads = roads ? decodeRoads(roads, toGame) : null
         const houses = decodeTowns(d).map((h) => ({ ...h, past: toGame(h.past) }))
         this.houses = houses
-        setLegHouses((fromS, toS) => this.footprints(houses, fromS, toS), this.roads ? (fromS, toS) => this.grassFree(this.roads!, (fromS + toS) / 2) : null)
+        const served = <T>(find: (fromS: number, toS: number) => T) => (fromS: number, toS: number): T | null => {
+          const own = this.ownLeg()
+          return !own ? find(fromS, toS) : own.serves(fromS, toS) ? own.on(() => find(fromS, toS)) : null
+        }
+        setLegHouses(served((fromS, toS) => this.footprints(houses, fromS, toS)), this.roads ? served((fromS, toS) => this.grassFree(this.roads!, (fromS + toS) / 2)) : null, this.layer)
       },
       () => { if (line === this.line) this.loading = false }
     )
   }
 
   private forget(): void {
-    if (this.houses) setLegHouses(null)
+    if (this.houses) setLegHouses(null, null, this.layer)
     this.line = null
     this.houses = null
     this.roads = null
@@ -255,7 +275,7 @@ export class LegTowns {
   }
 
   private *build(tile: TownTile, k: number, baseS: number): Generator<void, void, void> {
-    const houses = this.houses!, acc = newAcc(), { anchor } = tile, { look, dryM = -Infinity, slope } = this.line!
+    const houses = this.houses!, acc = newAcc(), { anchor } = tile, { look, dryM = -Infinity, slope } = this.line!, leg = (this.ownLeg() || null)?.leg
     for (let i = firstHouse(houses, k * TILE_M); i < houses.length && houses[i].past < (k + 1) * TILE_M; i++) {
       if (i % HOUSES_PER_CLOCK_CHECK === 0) yield
       const h = houses[i]
@@ -264,6 +284,7 @@ export class LegTowns {
       if (legScapeCover(s, h.lateralM)?.lake) continue
       const { x, z, ux, uz } = placeHouse(this.spline, baseS, h)
       const own = this.surface.evaluateWorldSurface(x, z)
+      if (own.leg && own.leg !== leg) continue
       if (Math.abs(own.lateralM) < Math.min(Math.abs(h.lateralM), BED_CLEAR_M)) continue
       if (own.height! < dryM) continue
       let base = own.height!, top = base, floors = 0
@@ -290,7 +311,7 @@ export class LegTowns {
       this.show(tile, acc, this.material, `LegTowns_${k}`)
     }
     if (!this.roads || !this.roadMaterial) return
-    const streets = newAcc(), ground = roadGround(this.surface), world = this.world(baseS), from = k * TILE_M
+    const streets = newAcc(), ground = roadGround(this.surface, leg), world = this.world(baseS), from = k * TILE_M
     for (const [i, road] of roadsBetween(this.roads, from, from + TILE_M).entries()) {
       if (i % ROADS_PER_CLOCK_CHECK === 0) yield
       if (road.from >= from) buildTownRoad(streets, road, world, ground, anchor, dryM)

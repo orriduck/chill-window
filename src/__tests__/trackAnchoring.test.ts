@@ -12,6 +12,7 @@ function pool(s: number) {
   const spline = new WorldSpline(s)
   spline.recenterOriginImmediate(s)
   const w = Object.assign(Object.create(WorldStreamer.prototype), {
+    arms: [], liveRibbonEndS: Infinity,
     spline, pooledRailRibbonGroup: new THREE.Group(), sleeperChunkCache: new Map(),
     sleeperMesh: new THREE.InstancedMesh(sharedSleeperGeometry(), undefined, 3400),
     concreteSleeperMesh: new THREE.InstancedMesh(sharedSleeperGeometry(), undefined, 3400)

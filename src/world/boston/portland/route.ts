@@ -43,6 +43,9 @@ const BALLAST_FOOT_M = 0.58
 /** Track side, foot of the ballast, ditch bed and field side, on columns of the terrain mesh. */
 const DITCHES = [[0, -4, -7.5, -11.5], [4, 7.5, 11.5, 18]]
 
+/** Within this distance of the switch both legs are in the world. */
+export const FORK_REACH_M = 12_000
+
 /** January and July means of 1991–2020 (NOAA), brought to sea level: Boston Logan, Worcester and Portland Jetport. */
 const NORMALS = [[42.3606, -71.0097, -1.18, 23.42], [42.2706, -71.8731, -2.12, 23.58], [43.6497, -70.3002, -4.31, 21.39]]
 
@@ -58,6 +61,17 @@ function newEnglandNormals(lat: number, lon: number) {
 export class PortlandRoute {
   public leg: Leg = 'worcester'
   public distance = 0
+  /** The switch at Worcester where the two legs part. Smaller `s` is the track of both. */
+  readonly forkS = SOUTH_S - rail.toe
+
+  nearFork(): boolean { return Math.abs(this.distance - rail.toe) < FORK_REACH_M }
+
+  /** Runs `fn` with the line of one leg. */
+  onLeg<T>(leg: Leg, fn: () => T): T {
+    const active = this.leg
+    this.leg = leg
+    try { return fn() } finally { this.leg = active }
+  }
 
   get journeyDistance(): number {
     return this.leg === 'north' ? 2 * rail.stop - this.distance : this.distance

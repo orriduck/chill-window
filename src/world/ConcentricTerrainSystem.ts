@@ -83,6 +83,7 @@ export class ConcentricTerrainSystem {
 
   private lastRing0MinS = Number.NaN
   private lastRing0MaxS = Number.NaN
+  private lastArmEnds = Number.NaN
   private lastRing2CacheCenterS = Number.NaN
   private ring2RefreshRow = 0
   private ring2RefreshDirty = false
@@ -301,8 +302,9 @@ export class ConcentricTerrainSystem {
     const r2CX = Math.round(focusWorldPos.x / this.ring2.gridStep) * this.ring2.gridStep
     const r2CZ = Math.round(focusWorldPos.z / this.ring2.gridStep) * this.ring2.gridStep
 
+    const armEnds = Math.max(this.surface.armEndS.worcester, 0) + Math.max(this.surface.armEndS.north, 0) * 2
     const ring0WindowChanged =
-      ring0MinS !== this.lastRing0MinS || ring0MaxS !== this.lastRing0MaxS
+      ring0MinS !== this.lastRing0MinS || ring0MaxS !== this.lastRing0MaxS || armEnds !== this.lastArmEnds
 
     const ring1WantsShift =
       force || !this.ring1.built || r1CX !== this.ring1.centerWX || r1CZ !== this.ring1.centerWZ
@@ -385,6 +387,7 @@ export class ConcentricTerrainSystem {
 
     this.lastRing0MinS = ring0MinS
     this.lastRing0MaxS = ring0MaxS
+    this.lastArmEnds = armEnds
 
     // Keep mesh local positions exact against spline floating-origin offset
     const ox = this.spline.originOffset.x
@@ -425,11 +428,11 @@ export class ConcentricTerrainSystem {
         const surf = this.surface.evaluateWorldSurface(wx, wz)
         if (
           Math.abs(surf.height - rawHeights[vIdx]) > 1e-3 ||
-          Math.abs(surf.nearestS - nearestSArr[vIdx]) > 1e-2 ||
+          Math.abs(this.surface.stripKey(surf) - nearestSArr[vIdx]) > 1e-2 ||
           Math.abs(surf.lateralM - lateralArr[vIdx]) > 1e-2
         ) {
           rawHeights[vIdx] = surf.height
-          nearestSArr[vIdx] = surf.nearestS
+          nearestSArr[vIdx] = this.surface.stripKey(surf)
           lateralArr[vIdx] = surf.lateralM
 
           const bOff = vIdx * 4
@@ -557,7 +560,7 @@ export class ConcentricTerrainSystem {
             const wx = centerWX + (ix - halfCells) * gridStep
             const surf = this.surface.evaluateWorldSurface(wx, wz)
             rawHeights[vDst] = surf.height
-            nearestSArr[vDst] = surf.nearestS
+            nearestSArr[vDst] = this.surface.stripKey(surf)
             lateralArr[vDst] = surf.lateralM
 
             const uvD = vDst * 2
@@ -598,7 +601,7 @@ export class ConcentricTerrainSystem {
           const wx = centerWX + (ix - halfCells) * gridStep
           const surf = this.surface.evaluateWorldSurface(wx, wz)
           rawHeights[vIdx] = surf.height
-          nearestSArr[vIdx] = surf.nearestS
+          nearestSArr[vIdx] = this.surface.stripKey(surf)
           lateralArr[vIdx] = surf.lateralM
 
           const uvOff = vIdx * 2
@@ -660,9 +663,10 @@ export class ConcentricTerrainSystem {
           if (absLat < RING0_MAX_LATERAL_M) {
             const latMask = 1.0 - smoothstep(RING0_MAX_LATERAL_M - 48.0, RING0_MAX_LATERAL_M - 4.0, absLat)
             const ns = nearestSArr[vIdx]
+            const [stripMin, stripMax] = this.surface.stripRange(ns)
             const sInMask =
-              smoothstep(ring0MinS + 8.0, ring0MinS + 56.0, ns) *
-              (1.0 - smoothstep(ring0MaxS - 56.0, ring0MaxS - 8.0, ns))
+              smoothstep(stripMin + 8.0, stripMin + 56.0, ns) *
+              (1.0 - smoothstep(stripMax - 56.0, stripMax - 8.0, ns))
             renderedY -= latMask * sInMask * RING1_INNER_RECESS_M
           }
           if (isOuterX || isOuterZ) {
@@ -692,8 +696,11 @@ export class ConcentricTerrainSystem {
       if (idxAttr) {
         const idxArr = idxAttr.array as Uint16Array | Uint32Array
         const maxMaskLat = RING0_MAX_LATERAL_M - 34.0
-        const minMaskS = ring0MinS + 34.0
-        const maxMaskS = ring0MaxS - 34.0
+        const inside = (i: number): boolean => {
+          if (Math.abs(lateralArr[i]) >= maxMaskLat) return false
+          const [min, max] = this.surface.stripRange(nearestSArr[i])
+          return nearestSArr[i] > min + 34.0 && nearestSArr[i] < max - 34.0
+        }
         let iPtr = 0
         for (let iz = 0; iz < cells; iz++) {
           const row0 = iz * vertsPerSide
@@ -703,19 +710,7 @@ export class ConcentricTerrainSystem {
             const i1 = i0 + 1
             const i2 = row1 + ix
             const i3 = i2 + 1
-            const allInsideRing0 =
-              Math.abs(lateralArr[i0]) < maxMaskLat &&
-              Math.abs(lateralArr[i1]) < maxMaskLat &&
-              Math.abs(lateralArr[i2]) < maxMaskLat &&
-              Math.abs(lateralArr[i3]) < maxMaskLat &&
-              nearestSArr[i0] > minMaskS &&
-              nearestSArr[i0] < maxMaskS &&
-              nearestSArr[i1] > minMaskS &&
-              nearestSArr[i1] < maxMaskS &&
-              nearestSArr[i2] > minMaskS &&
-              nearestSArr[i2] < maxMaskS &&
-              nearestSArr[i3] > minMaskS &&
-              nearestSArr[i3] < maxMaskS
+            const allInsideRing0 = inside(i0) && inside(i1) && inside(i2) && inside(i3)
             if (allInsideRing0) {
               idxArr[iPtr++] = i0
               idxArr[iPtr++] = i0

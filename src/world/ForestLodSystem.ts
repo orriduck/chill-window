@@ -622,6 +622,11 @@ function canopyProfileOf(geoms: readonly THREE.BufferGeometry[]): CanopyProfile 
   return { minY, binH, radii, maxR: Math.max(...radii) }
 }
 const MAX_RETAINED_SLICES_BEHIND = 80
+/** Added to the number of a slice on the north leg of the Portland route, past the switch at Worcester. */
+const NORTH_SLICE = 1e7
+const sliceNumber = (key: number): number => (key > NORTH_SLICE / 2 ? key - NORTH_SLICE : key)
+/** The slices of both legs stay until the switch is this far behind. */
+const FORK_SLICES = 21
 const BUCKETS_PER_SLICE = 4 // 0: farLeft (<-110), 1: nearLeft (-110..0), 2: nearRight (0..110), 3: farRight (>110)
 
 interface CachedTreeBucket {
@@ -755,6 +760,18 @@ export class ForestLodSystem {
   /** Leaf state of the season at the train, in tree.js Season. */
   public setLeaves(leaves: number): void {
     this.leaves = leaves
+  }
+
+  /** The slices around the train, and both legs near the switch at Worcester. */
+  private wantedSlices(minSlice: number, maxSlice: number, centerSlice: number): Set<number> {
+    const wanted = new Set<number>(), route = this.spline.portland, fork = route ? Math.floor(route.forkS / TREE_SLICE_STEP_M) : Infinity
+    const both = route?.nearFork() && centerSlice - fork <= FORK_SLICES
+    for (let sl = minSlice; sl <= maxSlice; sl++) {
+      if (sl < fork) wanted.add(sl)
+      else for (const leg of both ? ['worcester', 'north'] : [route?.leg]) wanted.add(leg === 'north' ? sl + NORTH_SLICE : sl)
+    }
+    if (both && route) for (let sl = fork; sl < fork + FORK_SLICES && maxSlice >= fork + FORK_SLICES; sl++) wanted.add(route.leg === 'north' ? sl : sl + NORTH_SLICE)
+    return wanted
   }
 
   private storeSlice(sl: number, slice: CachedTreeSlice): void {
@@ -1300,7 +1317,7 @@ export class ForestLodSystem {
 
     const maxSlice = this.lastCenterSlice + 19
     const minSlice = forestMinSlice(this.lastCenterSlice - 8, maxSlice)
-    for (let sl = minSlice; sl <= maxSlice; sl++) {
+    for (const sl of this.wantedSlices(minSlice, maxSlice, this.lastCenterSlice)) {
       this.storeSlice(sl, this.buildSlice(sl))
     }
     this.updateShadowBox(trainS, camera)
@@ -1336,7 +1353,7 @@ export class ForestLodSystem {
       this.builtUpVersion = builtVersion
       this.indexKitTrees()
       for (const sl of this.sliceCache.keys()) {
-        if ((all || nearestStationKit(sl * TREE_SLICE_STEP_M, BUILT_UP_REACH_M)) && !this.staleSlices.has(sl)) {
+        if ((all || nearestStationKit(sliceNumber(sl) * TREE_SLICE_STEP_M, BUILT_UP_REACH_M)) && !this.staleSlices.has(sl)) {
           this.staleSlices.add(sl)
           this.pendingSliceQueue.push(sl)
         }
@@ -1348,21 +1365,23 @@ export class ForestLodSystem {
       const maxSlice = centerSlice + 19
       const minSlice = forestMinSlice(centerSlice - 8, maxSlice)
 
-      for (const [sl, slice] of this.sliceCache) {
-        if (sl > maxSlice || (sl < minSlice && !this.sliceReachesFocus(slice, focusPos, centerSlice - sl))) {
-          this.dropSlice(sl)
+      const wanted = this.wantedSlices(minSlice, maxSlice, centerSlice)
+      for (const [key, slice] of this.sliceCache) {
+        const sl = sliceNumber(key)
+        if (!wanted.has(key) && (sl >= minSlice || !this.sliceReachesFocus(slice, focusPos, centerSlice - sl))) {
+          this.dropSlice(key)
           this.needsRepack = true
         }
       }
       // Enqueue missing slices nearest-first so foreground fills immediately
       this.pendingSliceQueue.length = 0
-      for (let sl = minSlice; sl <= maxSlice; sl++) {
+      for (const sl of wanted) {
         if (!this.sliceCache.has(sl) || this.staleSlices.has(sl)) {
           this.pendingSliceQueue.push(sl)
         }
       }
       if (this.pendingSliceQueue.length > 1) {
-        this.pendingSliceQueue.sort((a, b) => Math.abs(a - centerSlice) - Math.abs(b - centerSlice))
+        this.pendingSliceQueue.sort((a, b) => Math.abs(sliceNumber(a) - centerSlice) - Math.abs(sliceNumber(b) - centerSlice))
       }
     }
 
@@ -1460,7 +1479,15 @@ export class ForestLodSystem {
     }
   }
 
-  private buildSlice(sl: number): CachedTreeSlice {
+  private buildSlice(key: number): CachedTreeSlice {
+    const route = this.spline.portland, sl = sliceNumber(key)
+    if (!route) return this.plantSlice(sl)
+    const leg = key !== sl ? 'north' : route.nearFork() ? 'worcester' : route.leg
+    return route.onLeg(leg, () => this.plantSlice(sl))
+  }
+
+  private plantSlice(sl: number): CachedTreeSlice {
+    const route = this.spline.portland
     const sStart = sl * TREE_SLICE_STEP_M
     const sMid = sStart + TREE_SLICE_STEP_M * 0.5
     const biomeMid = sampleBiomeAt(sMid)
@@ -1625,6 +1652,7 @@ export class ForestLodSystem {
       const wz = baseWZ + rz * lateral
 
       const surface = this.surface.evaluateWorldSurface(wx, wz)
+      if (surface.leg && surface.leg !== (s > route!.forkS ? route!.leg : 'worcester')) continue
       const projLat = surface.lateralM
       const land = legScapeCover(surface.nearestS, projLat)
       if (land && (land.lake || hash2D(sl * 1.61 + i * 2.17, 17.9) >= land.forest * LAND_FOREST_FILL + LAND_LONE_TREES + land.built * LAND_GARDEN_TREES)) continue
