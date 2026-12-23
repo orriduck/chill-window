@@ -54,6 +54,8 @@ const LAND_GARDEN_TREES = 0.08
 const FIELD_ROW_CLEAR_M = 34
 const FIELD_ROW_REACH_M = 260
 const LAND_TREELINE_M = 1_300
+/** About 52 degrees: spruce and pine hold the sides of the Arlberg valleys. */
+const STEEP_FOREST_SLOPE = 1.3
 /** Broadleaf species for OSM street trees and for park trees inside a kit city. */
 const CITY_TREE_SPECIES: TreeSpeciesId = 'street-linden'
 import { buildWeepingWillowLeafTexture, buildWeepingWillowMid, buildWeepingWillowNear } from './WeepingWillowGeometry'
@@ -1708,7 +1710,7 @@ export class ForestLodSystem {
       const minGroundY = hasWaterNearby && lw.marsh <= 0.25 ? WATER_LEVEL_Y + 0.95 : WATER_LEVEL_Y + 0.45
       if (anchorY <= minGroundY) continue
       if (anchorY - surface.trackElev > (land ? LAND_TREELINE_M : 142)) continue
-      if (effectiveSlope > 0.94) continue
+      if (effectiveSlope > (land?.steep ? STEEP_FOREST_SLOPE : 0.94)) continue
 
       const regionW = sampleRegionWeights(s, projLat)
       const framing = framedActive ? sampleRegionFraming(regionW) : framingMid

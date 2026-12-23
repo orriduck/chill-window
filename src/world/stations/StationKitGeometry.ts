@@ -3581,7 +3581,7 @@ export function* buildTram(kit: StationKitData, placer: KitPlacer, ex: KitExclus
   yield* ribbons(placer, ex, acc, paths, Math.min(maxDistM, TRAM_DETAIL_MAX_DIST_M), TRAM_STEP_M)
 }
 
-const WATER = 0x2f5a5e
+export const WATER = 0x2f5a5e
 const WATER_MAX_DIST_M = 2_300
 
 interface WaterArea {

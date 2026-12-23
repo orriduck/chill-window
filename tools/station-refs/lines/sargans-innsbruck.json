@@ -2,40 +2,103 @@
   "from": "sargans",
   "to": "innsbruck-hbf",
   "epsg": 31254,
-  "heightDatum": "Adria",
-  "railCredit": "© OpenStreetMap contributors (ODbL), height estimated from the 5 m ground model of Land Tirol (CC BY 4.0)",
+  "heightDatum": "above sea level, mixed national models",
+  "railCredit": "© OpenStreetMap contributors (ODbL), height estimated from AWS Terrain Tiles",
   "openSide": 0,
   "leadM": 0,
   "fieldFence": false,
   "trace": {
-    "stop": "innsbruck-hbf",
-    "source": "tirol",
-    "stopM": 177034,
+    "stop": "sargans",
+    "source": "terrarium",
     "via": [
+      [
+        47.1686,
+        9.4788
+      ],
+      [
+        47.2406,
+        9.6044
+      ],
+      [
+        47.1553,
+        9.8153
+      ],
+      [
+        47.1315,
+        10.118
+      ],
+      [
+        47.128,
+        10.265
+      ],
+      [
+        47.1474,
+        10.5665
+      ],
+      [
+        47.2325,
+        10.74
+      ],
+      [
+        47.2442,
+        10.863
+      ],
+      [
+        47.3065,
+        11.073
+      ],
       [
         47.2637,
         11.2631
       ],
       [
-        47.2433,
-        10.863
+        47.2632,
+        11.4006
       ]
     ]
   },
   "scape": {
-    "fromM": 133034,
-    "toM": 173034,
+    "fromM": 8000,
+    "toM": 191570,
     "box": [
-      32000,
-      225000,
-      89000,
-      249000
-    ]
+      -76000,
+      204000,
+      88000,
+      248000
+    ],
+    "lazy": true
   },
   "towns": {
-    "fromM": 133034,
-    "toM": 168634,
-    "farLeftM": 2500,
-    "farRightM": 2500
-  }
+    "fromM": 8400,
+    "toM": 187170,
+    "farLeftM": 1800,
+    "farRightM": 1800,
+    "rivers": {
+      "Rhein": 80,
+      "Ill": 34,
+      "Alfenz": 10,
+      "Rosanna": 14,
+      "Trisanna": 14,
+      "Sanna": 20,
+      "Inn": 50,
+      "Ötztaler Ache": 22
+    }
+  },
+  "profile": {
+    "path": "OpenStreetMap via Feldkirch and the Arlberg",
+    "reachM": 195570,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 250
+  },
+  "arrive": {
+    "surveyM": 195570,
+    "fitM": [
+      20000,
+      165000
+    ],
+    "easeOutM": 0
+  },
+  "steepForest": true
 }

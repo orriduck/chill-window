@@ -18,7 +18,7 @@ Order of use is top to bottom. The last column lists what you must still change 
 | Edge rule, `src/world/stations/railEdges.ts` (part of the pack bake) | `trackside` block, houses, tracks | Walls, fences, hedges, rim trees | `EdgeStyle` by country. Today Switzerland and Austria have one; the bake stops with an error for any other country. The open side comes from the line settings |
 | Road decks, `carryDecksOverCuttings` (part of the pack bake) | `trackside` block, road graph | Level bridges, ramps at 8 % | Nothing. Runs only with a `trackside` block |
 | `tools/station-refs/farskyline.py ID LAT LON` | AWS height tiles, zoom 10 | `skyline.mountains` in the kit | Nothing. Done for Zürich and Innsbruck. Sargans has the older form, inside `skyline.terrain`. Run `npm test` after it |
-| `uv run tools/station-refs/openline.py LINE RAIL PROFILE` | OSM rail of the leg, 5 m ground model | `PROFILE` for the next two tools when no survey exists. Its rail height is **estimated** | One source today, `tirol/bake.py`. See "Land and houses without a survey" |
+| `uv run tools/station-refs/openline.py LINE RAIL PROFILE` | OSM rail of the leg, ground model or AWS tiles | `PROFILE` for `legscape.py`, `legtowns.py` and `railProfile.mjs` when no survey exists. Its rail height is **estimated** | Sources: `tirol` and `terrarium`. See "Land and houses without a survey" |
 | `python tools/station-refs/legscape.py LINE PROFILE COVER` | Surveyed or traced rail, OSM land areas, AWS height tiles, zoom 12 | `src/generated/lines/<LINE>/scape.ts`, 26 KB for 80 km | Nothing |
 | `python tools/station-refs/legtowns.py LINE PROFILE BUILDINGS` | Surveyed or traced rail, OSM buildings, the kits at both ends | `src/generated/lines/<LINE>/towns.ts`, 227 KB gzip for 41,458 houses | Nothing |
 | `python tools/station-refs/legroads.py LINE PROFILE ROADS` | Surveyed or traced rail, OSM streets, `roads` in the line settings: from, to, reach | `src/generated/lines/<LINE>/roads.ts`, 120 KB gzip for 920 km of streets. 27 s | Nothing. Bake again after it: the painted streets of both kits leave out what it holds |
@@ -138,6 +138,9 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 2. Filter the tracks, the land areas and the buildings from the OSM extract with `osmium`. The head of each script gives the command.
 3. Run `openline.py`, `legscape.py`, `legtowns.py`, `legroads.py`, `lines.mjs` and the bake, in this order. Compare the printed points with the map.
 
+- A whole leg can take its rail height from the estimate. [Sargans to Innsbruck](../../../tools/station-refs/lines/sargans-innsbruck.json) does: `profile`, `arrive` and `railProfile.mjs` as at Zürich. `profile.sigmaM` 250 smooths the noise of the tiles. `arrive.fitM` squeezes a real line that is longer than the game leg. Into a measured stop the line takes over the heights of the stop.
+- `scape.lazy` keeps the land of a long line out of the first script. The game loads it before it builds the land.
+- `towns.rivers` gives river names and widths. `legtowns.py` then takes the OSM river lines as its fourth input. The game draws them flat on the land, in the mesh of the houses.
 - `fieldFence: false` removes the wooden field fence of the general landscape. Set it when the cab video shows open fields.
 - Fields, plots of grass and tree rows come from the land types: `src/world/openFields.ts`. Ground, grass and trees read the same grid. The crops follow `src/atmosphere/season.ts`. The shape of a field is **estimated**.
 - `legtowns.py` keeps small barns and sheds within 250 m of the track. The game draws a house under 40 m² in timber.
@@ -161,5 +164,5 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 
 1. Between 17 and 79 km the map has 25 street bridges over the line to Sargans. They have no model: the street stops on both sides. Boston to Portland has the same gap. One deck builder in `legRoads.ts` can serve both.
 2. The survey lists 33 bridges between 14 and 88 km. The land there is a 320 m grid with no opening under the line, so they have no model. A bridge needs `trackside` ground first.
-3. The land beside a line loads at the start: about 12 KB gzip for each 80 km. The first script has about 17 KB left under its limit with four lines. Load it later before a fifth line.
+3. The land beside a line loads at the start: about 12 KB gzip for each 80 km. Give each new line `scape.lazy`.
 4. Switzerland and Austria have an `EdgeStyle`. Each other country needs one from a cab video.
