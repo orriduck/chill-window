@@ -218,3 +218,16 @@ describe('station panorama terrain albedo and snow alignment', () => {
     }
   })
 })
+
+describe('far mountains of a kit', () => {
+  it.each([['innsbruck-hbf', 1], ['sargans', 0], ['zurich-hb', 17]])('%s keeps a closed horizon', (id, open) => {
+    const { terrain, mountains } = loadKit(id).skyline as { terrain: (number | null)[]; mountains?: (number | null)[] }
+    expect(terrain.filter((deg, i) => Math.max(deg ?? 0, mountains?.[i] ?? 0) < 1.5).length).toBeLessThanOrEqual(open)
+  })
+
+  it('survives a new kit run', async () => {
+    // @ts-expect-error ESM build tool helper without TS declaration
+    const { keepAdded } = await import('../../tools/station-refs/lib/kit.mjs')
+    expect(keepAdded({ skyline: { terrain: [1] } }, { gardenCover: 0.3, skyline: { terrain: [2], mountains: [3] } })).toEqual({ gardenCover: 0.3, skyline: { terrain: [1], mountains: [3] } })
+  })
+})

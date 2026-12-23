@@ -118,3 +118,5 @@ Still to fill: both sides within 50 m, and the heights.
 8. The map has the second running track on the left from Zirl to the yard. The game draws it on the right, so there were three tracks. `rails` now leaves the left one out on the open line.
 9. The view sheet fixed the hour but not the date. Two sheets then had a different sun and grass. `probe-track-joins.mjs` now has a fixed date.
 10. The method did not say who raises the version.
+11. A new `kit` run dropped the far mountains, and the horizon was open again. `TOOLS.md` had a warning, but no test failed. `kit` now keeps them, and a test guards the horizon of Innsbruck.
+12. The wood fence beside the line is sometimes red and sometimes grey in the same view, also on the old code. The cause is not known.

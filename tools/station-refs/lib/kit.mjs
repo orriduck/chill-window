@@ -527,6 +527,13 @@ const isKitRail = (r) => r.local?.length >= 2 && (r.kind === 'rail' || r.kind ==
 /** Use of each `rails` row, in row order. Hand-built districts carry their own tracks and have none. */
 export const railUseOf = (osm) => (osm.rails ?? []).filter(isKitRail).map((r) => (r.service === 'yard' || r.service === 'siding' ? 1 : r.service ? 2 : 0))
 
+/** Fields that other tools or a person add to a finished kit: a new run keeps them. */
+export function keepAdded(kit, before) {
+  if (before?.gardenCover !== undefined) kit.gardenCover = before.gardenCover
+  if (before?.skyline?.mountains && kit.skyline) kit.skyline.mountains = before.skyline.mountains
+  return kit
+}
+
 export function writeKit(id, osmDir, outDir) {
   const osm = JSON.parse(readFileSync(join(osmDir, `${id}.json`), 'utf8'))
   const mPath = join(osmDir, `${id}.massing.json.gz`)
@@ -540,9 +547,11 @@ export function writeKit(id, osmDir, outDir) {
   const kit = districtIds.includes(id) ? buildDistrict(osm, massing, buildKit) : buildKit(osm, massing, streets, palette, corridor)
   if (osm.railsOsmTimestamp) kit.railUse = railUseOf(osm)
   if (osm.railsLineM) kit.railM = osm.railsLineM
+  const out = join(outDir, `${id}.json`)
+  keepAdded(kit, existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : null)
   mkdirSync(outDir, { recursive: true })
   const fronts = join(osmDir, '..', 'frontages', `${id}.json`)
   const body = JSON.stringify(existsSync(fronts) ? joinFrontages(osm, kit, JSON.parse(readFileSync(fronts, 'utf8'))) : kit)
-  writeFileSync(join(outDir, `${id}.json`), body + '\n')
+  writeFileSync(out, body + '\n')
   return { id, bytes: body.length + 1, a: kit.a.length, b: kit.b.length, c: kit.c.length, d: kit.d.length, e: kit.e?.length ?? 0, roads: kit.roads.length, canopies: kit.canopies.length }
 }
