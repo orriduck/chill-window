@@ -66,6 +66,8 @@ First the ride sweep: 0 to 10.7 km (190 km/h is at 9,643 m). Then the seat: 0, 3
 - The kit stops in a circle of 2 km, not after 2 km of line: the cover at 3,850 m is still inside it.
 - `track()` of the placer does not count the covered stretches. Ask `lineSideM()` or `surveyed().cover`, or a street on the roof is cut away.
 - Tracks run through buildings at 600 to 1,440 m. The map has them so: depots F and G, the washing plant, the shops under the viaduct and the Kohlendreieck house. Leave them.
+- The bend of the game is not the bend of the map. At 20 to 22 km the Au peninsula falls on the lake, so its village is not drawn.
+- Seen from 200 m above at 12 km, the water of the kit and the water of the lake meet in a straight line.
 - The general water plane lies at height 0. Hide it where the rail runs near that level.
 
 ## 7. Budget left
