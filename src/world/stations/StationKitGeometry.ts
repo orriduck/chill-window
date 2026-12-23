@@ -68,7 +68,7 @@ export interface StationKitData {
   grass?: { cellM: number; rows: number[][] }
   /** Set when the outline rows are stored as steps (kitRows.ts). */
   delta?: number
-  skyline: { far: (number | null)[]; outer: (number | null)[]; terrain: (number | null)[] }
+  skyline: { far: (number | null)[]; outer: (number | null)[]; terrain: (number | null)[]; mountains?: number[] }
   /** Rings and layers pre-baked into the station pack's meshopt GLB (`scene.glb`). */
   bakedRings?: readonly string[]
   /** Building counts of the rings pre-baked into `scene.glb` (for diagnostics). */

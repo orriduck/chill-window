@@ -1,9 +1,10 @@
-"""Raise the terrain silhouette of a station kit to the real far mountains.
+"""Add the real far mountains to the skyline of a station kit.
 
 usage: farskyline.py STATION_ID LAT LON
 
-`skyline.terrain` of public/stations/<id>.json comes from the 9 km height grid of the kit, so every ridge beyond it is
-missing. This step reads the AWS Terrain Tiles (zoom 10) out to 60 km and keeps the higher angle in each 2-degree bin.
+The kit knows the ground out to 9 or 10 km, so every ridge beyond it is missing. This step reads the AWS Terrain Tiles
+(zoom 10) out to 60 km and writes the highest angle of each 2-degree bin to `skyline.mountains` of
+public/stations/<id>.json. The city ring draws the higher of the ground and the mountains.
 Needs numpy and pillow.
 """
 import io
@@ -50,20 +51,20 @@ def main(station, lat, lon):
     file = ROOT / f"public/stations/{station}.json"
     kit = json.loads(file.read_text())
     base = json.loads((ROOT / f"public/stations/{station}.terrain.json").read_text())["baseM"]
-    old = kit["skyline"]["terrain"]
+    near = kit["skyline"]["terrain"]
     dist = np.arange(FROM_M, TO_M, STEP_M)
     drop = (1 - REFRACTION) * dist ** 2 / (2 * EARTH_M)
     new = []
-    for k, near in enumerate(old):
+    for k in range(len(near)):
         far = -90.0
-        for bearing in np.radians(360 / len(old) * (k + np.array([0.1, 0.3, 0.5, 0.7, 0.9]))):
+        for bearing in np.radians(360 / len(near) * (k + np.array([0.1, 0.3, 0.5, 0.7, 0.9]))):
             la = lat + np.degrees(dist * np.cos(bearing) / EARTH_M)
             lo = lon + np.degrees(dist * np.sin(bearing) / (EARTH_M * np.cos(np.radians(lat))))
             far = max(far, float(np.degrees(np.arctan2(heights(la, lo) - drop - base - EYE_M, dist)).max()))
-        new.append(round(max(near or 0, far), 2))
-    kit["skyline"]["terrain"] = new
+        new.append(round(max(0, far), 2))
+    kit["skyline"]["mountains"] = new
     file.write_text(json.dumps(kit, ensure_ascii=False, separators=(",", ":")) + "\n")
-    print("raised", sum(b > (a or 0) + 0.5 for a, b in zip(old, new)), "of", len(new), "bins; lowest", min(new))
+    print("higher than the kit silhouette in", sum(b > (a or 0) for a, b in zip(near, new)), "of", len(new), "bins")
 
 
 if __name__ == "__main__":

@@ -213,10 +213,27 @@ function buildRidgeDistances(dem: StationKitTerrain | null | undefined, f: Panor
   return out
 }
 
+function silhouetteColumns(bins: readonly (number | null)[] | null | undefined, f: PanoramaFrame, put: (x: number, deg: number) => void): void {
+  const cBins = (bins ?? []).map((v, k) => {
+    const az = ((k + 0.5) * TERRAIN_BIN_DEG - f.travelBearingDeg) * (Math.PI / 180)
+    return { c: col(bearingOf(f, Math.cos(az), -Math.sin(az))), v: v ?? 0 }
+  }).sort((p, q) => p.c - q.c)
+  if (!cBins.length) return
+  for (let x = 0; x < PANORAMA_WIDTH; x++) {
+    let k = cBins.findIndex((b) => b.c > x)
+    if (k < 0) k = 0
+    const p = cBins[(k - 1 + cBins.length) % cBins.length]
+    const q = cBins[k]
+    const span = (q.c - p.c + PANORAMA_WIDTH) % PANORAMA_WIDTH || PANORAMA_WIDTH
+    const t = ((x - p.c + PANORAMA_WIDTH) % PANORAMA_WIDTH) / span
+    put(x, p.v + (q.v - p.v) * (t * t * (3 - 2 * t)))
+  }
+}
+
 /**
  * Shapes of the closed city ring seen from the stop: ring B block hulls beyond 1.1 km, ring C tiles split
  * into buildings, ring D towers and landmarks, and the real terrain silhouette (`skyline.terrain`, 2-degree
- * compass bins) behind them. When `demTerrain` is supplied, each column also stores its effective ridge
+ * compass bins) behind them, raised to `skyline.mountains` where ridges beyond the ground grid stand higher. When `demTerrain` is supplied, each column also stores its effective ridge
  * crest distance so CityRing aligns the live snow line with the 3D DEM mountains.
  */
 export function stationPanoramaShapes(kit: StationKitData, f: PanoramaFrame, demTerrain?: StationKitTerrain | null): StationPanoramaData {
@@ -250,23 +267,13 @@ export function stationPanoramaShapes(kit: StationKitData, f: PanoramaFrame, dem
   shapes.sort((p, q) => q.distM - p.distM)
 
   const terrain = new Float32Array(PANORAMA_WIDTH)
-  const bins = kit.skyline?.terrain ?? []
-  const cBins = bins.map((v, k) => {
-    const az = ((k + 0.5) * TERRAIN_BIN_DEG - f.travelBearingDeg) * (Math.PI / 180)
-    return { c: col(bearingOf(f, Math.cos(az), -Math.sin(az))), v: v ?? 0 }
-  }).sort((p, q) => p.c - q.c)
-  if (cBins.length) {
-    for (let x = 0; x < PANORAMA_WIDTH; x++) {
-      let k = cBins.findIndex((b) => b.c > x)
-      if (k < 0) k = 0
-      const p = cBins[(k - 1 + cBins.length) % cBins.length]
-      const q = cBins[k]
-      const span = (q.c - p.c + PANORAMA_WIDTH) % PANORAMA_WIDTH || PANORAMA_WIDTH
-      const t = ((x - p.c + PANORAMA_WIDTH) % PANORAMA_WIDTH) / span
-      terrain[x] = Math.max(0.15, p.v + (q.v - p.v) * (t * t * (3 - 2 * t)))
-    }
-  }
+  silhouetteColumns(kit.skyline?.terrain, f, (x, deg) => { terrain[x] = Math.max(0.15, deg) })
   const ridgeDistM = buildRidgeDistances(demTerrain, f, terrain)
+  silhouetteColumns(kit.skyline?.mountains, f, (x, deg) => {
+    if (deg <= terrain[x]) return
+    terrain[x] = deg
+    ridgeDistM[x] = TERRAIN_RIDGE_DIST_MAX_M
+  })
   const ridgeTopElevM = new Float32Array(PANORAMA_WIDTH)
   for (let x = 0; x < PANORAMA_WIDTH; x++) {
     ridgeTopElevM[x] = terrain[x] > 0 ? Math.max(0, Math.tan((terrain[x] * Math.PI) / 180) * ridgeDistM[x] + EYE_M) : 0

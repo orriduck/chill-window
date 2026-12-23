@@ -1,6 +1,6 @@
 # Area card: Zürich HB, and the line to Sargans
 
-The filled example. State on 2026-12-23, v2.4.253. The method is in the [`area-design`](../../../.agents/skills/area-design/SKILL.md) skill.
+The filled example. State on 2026-12-23, v2.4.254. The method is in the [`area-design`](../../../.agents/skills/area-design/SKILL.md) skill.
 
 ## 1. Place
 
@@ -22,7 +22,7 @@ The filled example. State on 2026-12-23, v2.4.253. The method is in the [`area-d
 | Ground beside the line | have, 1.3 to 13.8 km | `trackside` block of the same file, every 10 m, out to 42 m | From the 2 m tiles. A second railway in a cut leaves pits |
 | Tracks | have, to 10.5 km | Kit field `railM` | ODbL |
 | Buildings, roads, water | have | `public/stations/zurich-hb.json` | ODbL. Many crossings have no level tag |
-| Mountains beyond 9 km | **missing** | `farskyline.py` was not run: 41 directions under 1.5° | A trial run raises 32 directions and leaves 17 low |
+| Mountains beyond 10 km | have | `skyline.mountains`, from `farskyline.py` | Low directions: 41 before, 17 after. The 17 lie between 272° and 312°, down the Limmat valley |
 | Land beside the open line | have, 8 to 88 km | `src/generated/legScape.ts` | Height tiles are metres off on lakes: levels come from the map |
 | Houses beside the open line | have, 8.4 to 84 km | `src/generated/legTowns.ts` | ODbL. Most heights are estimates |
 | Station building | have | `public/stations/zurich-hb.hero.glb` | |
@@ -75,7 +75,7 @@ Seat: 0, 300, 850 m, 1.8, 2.6, 5.3, 7.6, 11, 20, 50 and 81 km. From above: 11, 1
 | B Ground and tracks | done | Viaduct at 1,363 m is missing |
 | C Roads and edges | done to 13.7 km | Footbridge Negrellisteg (OSM way 39429386); bridge drains and bearings |
 | D Station building | done | |
-| E Hand-over | done | Run `farskyline.py`; gardens and small roads stop at 10.5 km; bridges after 14 km have no model |
+| E Hand-over | done | Gardens and small roads stop at 10.5 km; bridges after 14 km have no model |
 
 ## 9. Record
 
