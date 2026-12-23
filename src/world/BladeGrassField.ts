@@ -169,7 +169,8 @@ export function countVisibleGrassInstances(root: THREE.Object3D, coverShare: num
 
 export interface NearGrassSeason {
   snowCover: number
-  autumn: number
+  dry: number
+  dormant: number
   steppe: number
   marsh: number
   season: number | null
@@ -189,9 +190,12 @@ const PAL = {
   greenBase: new THREE.Color('#25391f'),
   greenTip: new THREE.Color('#4d6535'),
   greenVar: new THREE.Color('#62723f'),
-  autumnBase: new THREE.Color('#462c16'),
-  autumnTip: new THREE.Color('#ad7329'),
-  autumnVar: new THREE.Color('#c49342'),
+  dryBase: new THREE.Color('#3d4224'),
+  dryTip: new THREE.Color('#7f7f41'),
+  dryVar: new THREE.Color('#968f50'),
+  dormantBase: new THREE.Color('#4d3f28'),
+  dormantTip: new THREE.Color('#927b4e'),
+  dormantVar: new THREE.Color('#a8925f'),
   steppeBase: new THREE.Color('#635a33'),
   steppeTip: new THREE.Color('#9d894c'),
   steppeVar: new THREE.Color('#b49c5a'),
@@ -204,13 +208,13 @@ const PAL = {
 }
 
 export function nearGrassPalette(input: NearGrassSeason, out: Palette): Palette {
-  const a = input.autumn
+  const { dry, dormant } = input
   const st = Math.min(1, input.steppe) * 0.86
   const m = Math.min(1, input.marsh) * 0.88
   const sn = Math.min(1, input.snowCover) * 0.88
-  out.base.copy(PAL.greenBase).lerp(PAL.autumnBase, a).lerp(PAL.marshBase, m).lerp(PAL.steppeBase, st).lerp(PAL.winterBase, sn)
-  out.tip.copy(PAL.greenTip).lerp(PAL.autumnTip, a).lerp(PAL.marshTip, m).lerp(PAL.steppeTip, st).lerp(PAL.winterTip, sn)
-  out.variation.copy(PAL.greenVar).lerp(PAL.autumnVar, a).lerp(PAL.marshVar, m).lerp(PAL.steppeVar, st).lerp(PAL.winterVar, sn)
+  out.base.copy(PAL.greenBase).lerp(PAL.dryBase, dry).lerp(PAL.dormantBase, dormant).lerp(PAL.marshBase, m).lerp(PAL.steppeBase, st).lerp(PAL.winterBase, sn)
+  out.tip.copy(PAL.greenTip).lerp(PAL.dryTip, dry).lerp(PAL.dormantTip, dormant).lerp(PAL.marshTip, m).lerp(PAL.steppeTip, st).lerp(PAL.winterTip, sn)
+  out.variation.copy(PAL.greenVar).lerp(PAL.dryVar, dry).lerp(PAL.dormantVar, dormant).lerp(PAL.marshVar, m).lerp(PAL.steppeVar, st).lerp(PAL.winterVar, sn)
   out.heightScale = (1 + m * 0.45 + st * 0.2) * (1 - sn * 0.45)
   return out
 }

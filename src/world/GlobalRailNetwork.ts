@@ -52,7 +52,6 @@ export type LandformWeights = Record<LandformId, number>
 export type BridgeVariant = 'stone-viaduct' | 'steel-truss' | 'cable-stayed' | 'box-girder'
 
 export interface CorridorClimateSpec {
-  baseTempC: number
   /** Real monthly mean air temperature (°C) in January and July at `normalsElevM`, from a reference station's climate normals. */
   janMeanC: number
   julMeanC: number
@@ -270,7 +269,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['nordic-spruce', 0.74], ['tundra-pine', 0.14], ['silver-birch', 0.12]],
     treeDensity: 1.04,
     climate: {
-      baseTempC: -2.0,
       janMeanC: 0.9,
       julMeanC: 19.0,
       normalsElevM: 556,
@@ -302,7 +300,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['silver-birch', 0.36], ['autumn-maple', 0.34], ['scots-pine', 0.30]],
     treeDensity: 0.94,
     climate: {
-      baseTempC: 8.0,
       janMeanC: 1.2,
       julMeanC: 21.3,
       normalsElevM: 198,
@@ -334,7 +331,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['autumn-maple', 0.38], ['scots-pine', 0.34], ['silver-birch', 0.28]],
     treeDensity: 0.88,
     climate: {
-      baseTempC: 11.5,
       janMeanC: 1.4,
       julMeanC: 23.0,
       normalsElevM: 132,
@@ -366,7 +362,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['scots-pine', 0.52], ['tundra-pine', 0.26], ['silver-birch', 0.22]],
     treeDensity: 0.58,
     climate: {
-      baseTempC: 7.0,
       janMeanC: 0.3,
       julMeanC: 23.6,
       normalsElevM: 891,
@@ -398,7 +393,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['scots-pine', 0.44], ['autumn-maple', 0.32], ['silver-birch', 0.24]],
     treeDensity: 0.78,
     climate: {
-      baseTempC: 10.5,
       janMeanC: 2.4,
       julMeanC: 25.1,
       normalsElevM: 490,
@@ -430,7 +424,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['tundra-pine', 0.44], ['silver-birch', 0.34], ['scots-pine', 0.22]],
     treeDensity: 0.34,
     climate: {
-      baseTempC: 11.0,
       janMeanC: -6.5,
       julMeanC: 27.5,
       normalsElevM: 130,
@@ -462,7 +455,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['tundra-pine', 0.48], ['scots-pine', 0.32], ['silver-birch', 0.20]],
     treeDensity: 0.32,
     climate: {
-      baseTempC: 8.5,
       janMeanC: -12.6,
       julMeanC: 23.7,
       normalsElevM: 935,
@@ -494,7 +486,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['autumn-maple', 0.38], ['silver-birch', 0.34], ['scots-pine', 0.28]],
     treeDensity: 0.90,
     climate: {
-      baseTempC: 15.5,
       janMeanC: 4.0,
       julMeanC: 29.7,
       normalsElevM: 23,
@@ -526,7 +517,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['silver-birch', 0.38], ['autumn-maple', 0.34], ['scots-pine', 0.28]],
     treeDensity: 0.82,
     climate: {
-      baseTempC: 12.5,
       janMeanC: 2.0,
       julMeanC: 28.0,
       normalsElevM: 20,
@@ -558,7 +548,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['silver-birch', 0.44], ['nordic-spruce', 0.32], ['tundra-pine', 0.24]],
     treeDensity: 0.86,
     climate: {
-      baseTempC: -3.5,
       janMeanC: -11.0,
       julMeanC: 24.6,
       normalsElevM: 49,
@@ -590,7 +579,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['nordic-spruce', 0.56], ['silver-birch', 0.26], ['tundra-pine', 0.18]],
     treeDensity: 0.96,
     climate: {
-      baseTempC: -4.0,
       janMeanC: -19.5,
       julMeanC: 21.0,
       normalsElevM: 72,
@@ -622,7 +610,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['nordic-spruce', 0.48], ['autumn-maple', 0.28], ['silver-birch', 0.24]],
     treeDensity: 0.98,
     climate: {
-      baseTempC: -1.5,
       janMeanC: -4.5,
       julMeanC: 19.5,
       normalsElevM: 10,
@@ -654,7 +641,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['tundra-pine', 0.56], ['nordic-spruce', 0.30], ['silver-birch', 0.14]],
     treeDensity: 0.52,
     climate: {
-      baseTempC: -10.5,
       janMeanC: -16.0,
       julMeanC: 13.0,
       normalsElevM: 50,
@@ -686,7 +672,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['tundra-pine', 0.64], ['nordic-spruce', 0.28], ['silver-birch', 0.08]],
     treeDensity: 0.34,
     climate: {
-      baseTempC: -13.0,
       janMeanC: -15.0,
       julMeanC: 7.5,
       normalsElevM: 10,
@@ -718,7 +703,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['nordic-spruce', 0.62], ['tundra-pine', 0.22], ['silver-birch', 0.16]],
     treeDensity: 0.86,
     climate: {
-      baseTempC: -7.5,
       janMeanC: -19.0,
       julMeanC: 16.0,
       normalsElevM: 100,
@@ -750,7 +734,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['nordic-spruce', 0.66], ['tundra-pine', 0.20], ['silver-birch', 0.14]],
     treeDensity: 0.94,
     climate: {
-      baseTempC: -6.0,
       janMeanC: -15.2,
       julMeanC: 14.3,
       normalsElevM: 706,
@@ -782,7 +765,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['nordic-spruce', 0.58], ['scots-pine', 0.26], ['silver-birch', 0.16]],
     treeDensity: 1.04,
     climate: {
-      baseTempC: 3.0,
       janMeanC: -7.9,
       julMeanC: 15.6,
       normalsElevM: 676,
@@ -814,7 +796,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['nordic-spruce', 0.48], ['scots-pine', 0.32], ['autumn-maple', 0.20]],
     treeDensity: 0.98,
     climate: {
-      baseTempC: 12.0,
       janMeanC: 5.0,
       julMeanC: 20.5,
       normalsElevM: 10,
@@ -846,7 +827,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['scots-pine', 0.46], ['nordic-spruce', 0.34], ['autumn-maple', 0.20]],
     treeDensity: 0.72,
     climate: {
-      baseTempC: 4.5,
       janMeanC: 1.1,
       julMeanC: 24.0,
       normalsElevM: 1340,
@@ -878,7 +858,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['autumn-maple', 0.42], ['silver-birch', 0.32], ['scots-pine', 0.26]],
     treeDensity: 0.62,
     climate: {
-      baseTempC: 10.0,
       janMeanC: -4.5,
       julMeanC: 23.5,
       normalsElevM: 849,
@@ -910,7 +889,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['autumn-maple', 0.54], ['scots-pine', 0.24], ['silver-birch', 0.22]],
     treeDensity: 0.96,
     climate: {
-      baseTempC: 9.5,
       janMeanC: -2.6,
       julMeanC: 23.3,
       normalsElevM: 200,
@@ -942,7 +920,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['nordic-spruce', 0.46], ['autumn-maple', 0.30], ['silver-birch', 0.24]],
     treeDensity: 0.92,
     climate: {
-      baseTempC: 5.5,
       janMeanC: -5.5,
       julMeanC: 19.5,
       normalsElevM: 50,
@@ -974,7 +951,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['tundra-pine', 0.48], ['silver-birch', 0.30], ['nordic-spruce', 0.22]],
     treeDensity: 0.38,
     climate: {
-      baseTempC: 0.5,
       janMeanC: -3.5,
       julMeanC: 8.5,
       normalsElevM: 20,
@@ -1006,7 +982,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['scots-pine', 0.44], ['silver-birch', 0.38], ['nordic-spruce', 0.18]],
     treeDensity: 0.86,
     climate: {
-      baseTempC: 7.5,
       janMeanC: 4.2,
       julMeanC: 15.5,
       normalsElevM: 20,
@@ -1038,7 +1013,6 @@ const CORRIDOR_PROFILES: Record<ProfileId, CorridorProfile> = {
     treeSpecies: [['silver-birch', 0.38], ['autumn-maple', 0.34], ['scots-pine', 0.28]],
     treeDensity: 0.94,
     climate: {
-      baseTempC: 10.5,
       janMeanC: 4.5,
       julMeanC: 19.5,
       normalsElevM: 50,
@@ -1770,10 +1744,7 @@ export function interpolateLongitude(lonA: number, lonB: number, t: number): num
 
 function blendClimate(a: CorridorClimateSpec, b: CorridorClimateSpec, t: number): CorridorClimateSpec {
   return {
-    baseTempC: lerp(a.baseTempC, b.baseTempC, t),
-    janMeanC: lerp(a.janMeanC, b.janMeanC, t),
-    julMeanC: lerp(a.julMeanC, b.julMeanC, t),
-    normalsElevM: lerp(a.normalsElevM, b.normalsElevM, t),
+    ...a,
     snowTendency: lerp(a.snowTendency, b.snowTendency, t),
     wetTendency: lerp(a.wetTendency, b.wetTendency, t),
     autumnWeight: lerp(a.autumnWeight, b.autumnWeight, t),
@@ -1837,8 +1808,13 @@ export function sampleGlobalLocation(s: number): GlobalLocationSample {
 
   // Strict Arctic aurora latitude gate (|lat| >= 58° -> Yukon, Alaska, Bering, Chukotka, Greenland, Iceland)
   const latAurora = Math.abs(lat) < 58.0 ? 0.0 : smoothstep(58.0, 64.0, Math.abs(lat))
+  const [from, to] = [prevStation.climate, nextStation.climate]
   const effectiveClimate: CorridorClimateSpec = {
     ...corridorClimate,
+    // Air temperature changes over the whole leg, so that snow never starts within a few kilometres.
+    janMeanC: lerp(from.janMeanC, to.janMeanC, legProgress),
+    julMeanC: lerp(from.julMeanC, to.julMeanC, legProgress),
+    normalsElevM: lerp(from.normalsElevM, to.normalsElevM, legProgress),
     auroraFactor: Math.abs(lat) < 58.0 ? 0.0 : Math.max(corridorClimate.auroraFactor, latAurora * 0.95)
   }
 

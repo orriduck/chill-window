@@ -260,7 +260,7 @@ describe('Rendering stability baseline: same seed, same world after re-streaming
       rig.rings.update(s, smp.worldPos, a, b)
       placeWindowCamera(cam, rig.spline, s)
       forest.update(s, s * 0.02, 0.2, smp.pos, SKY, undefined, undefined, 0.85, cam)
-      cover.update(s, s * 0.02, 0.2, 0, smp.pos, cam)
+      cover.update(s, s * 0.02, 0.2, smp.pos, cam)
     }
     expect(rig.spline.originShiftCount).toBeGreaterThan(3)
 

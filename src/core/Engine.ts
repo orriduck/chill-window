@@ -88,6 +88,7 @@ import { seatLabel } from '../train-interior/loungeSeats'
 import { CABIN_PROP_CATALOG } from '../train/cabinThemes'
 import type { CabinPropId } from '../train/cabinThemes'
 import { getBiomeShowcaseS, sampleBiomeAt } from '../world/BiomeRegistry'
+import { updateSeasonUniforms } from '../world/SeasonUniforms'
 import { ensureStationPacksAt, hasStationKit, setStationKitCurtainActive, stationKitPanorama, stationKitsInRange, stationPacksIfReady } from '../world/stations/stationKits'
 import type { StationPackDiagnostics } from '../world/stations/StationPackLoader'
 import {
@@ -98,7 +99,8 @@ import {
   getStationSpecByIndex,
   getStationStopS,
   legRunSeconds,
-  sampleGlobalLocation
+  sampleGlobalLocation,
+  type GlobalLocationSample
 } from '../world/GlobalRailNetwork'
 import {
   formatActiveLandformLabel,
@@ -587,7 +589,7 @@ export class Engine {
   private worldStreamer!: WorldStreamer
   private bladeGrass: BladeGrassField | null = null
   private bladeGrassError: string | null = null
-  private readonly nearGrassSeason: NearGrassSeason = { snowCover: 0, autumn: 0, steppe: 0, marsh: 0, season: null }
+  private readonly nearGrassSeason: NearGrassSeason = { snowCover: 0, dry: 0, dormant: 0, steppe: 0, marsh: 0, season: null }
   private assets!: AssetRegistry
   private pbrLibrary: PbrMaterialLibrary | null = null
   private consist!: TrainConsist
@@ -723,6 +725,14 @@ export class Engine {
 
   private portlandMotionClass: typeof PortlandMotion | null = null
   private portlandLeg: 'worcester' | 'north' | null = null
+
+  /** The real place of the train. The Portland line is not at the same distance on the world loop. */
+  private locationAt(s: number): GlobalLocationSample {
+    const loc = sampleGlobalLocation(s), route = this.spline.portland
+    if (!route) return loc
+    const { lat, lon, elevationM, normals } = route.place(this.spline.sampleLocal(s).worldPos)
+    return { ...loc, lat, lon, elevationM, corridorClimate: { ...loc.corridorClimate, ...normals } }
+  }
 
   private get portlandMotion(): PortlandMotion | null {
     return this.portlandMotionClass && this.stationMotion instanceof this.portlandMotionClass
@@ -1010,9 +1020,10 @@ export class Engine {
     // Initial synchronous world & train placement before PMREM bake + shader warmup
     const snap = this.stationMotion.getSnapshot()
     const focusSmp = this.spline.sampleLocal(snap.s)
-    const initLoc = sampleGlobalLocation(snap.s)
+    const initLoc = this.locationAt(snap.s)
     const initLandform = sampleLandformWeights(snap.s, -35)
     this.lastClimate = this.climateClock.step(0, initLoc, initLandform)
+    updateSeasonUniforms(this.lastClimate.season)
     this.atmosphere.uFarRelief.value = legScapeShare(focusSmp.s)
     this.atmosphere.update(
       0,
@@ -1635,9 +1646,10 @@ export class Engine {
 
     const focusSmp = this.spline.sampleLocal(snap.s)
     this.bladeGrass?.invalidate(focusSmp.pos, focusSmp.tangent)
-    const loc = sampleGlobalLocation(snap.s)
+    const loc = this.locationAt(snap.s)
     const landform = sampleLandformWeights(snap.s, -35)
     this.lastClimate = this.climateClock.step(0, loc, landform)
+    updateSeasonUniforms(this.lastClimate.season)
     this.atmosphere.uFarRelief.value = legScapeShare(focusSmp.s)
     this.atmosphere.update(
       Math.max(0.016, this.elapsed),
@@ -2486,7 +2498,7 @@ export class Engine {
   private syncTelemetryToStore(): void {
     const snap = this.stationMotion.getSnapshot()
     const biome = sampleBiomeAt(snap.s)
-    const loc = sampleGlobalLocation(snap.s)
+    const loc = this.locationAt(snap.s)
     const landform = sampleLandformWeights(snap.s, -35)
     const settlement = sampleSettlementDensity(snap.s)
     const store = useTrainStore.getState()
@@ -2615,9 +2627,10 @@ export class Engine {
       this.elapsed += elapsedSec
     }
     const snap = this.stationMotion.getSnapshot()
-    const loc = sampleGlobalLocation(snap.s)
+    const loc = this.locationAt(snap.s)
     const landform = sampleLandformWeights(snap.s, -35)
     this.lastClimate = this.climateClock.step(elapsedSec, loc, landform)
+    updateSeasonUniforms(this.lastClimate.season)
     this.syncTelemetryToStore()
   }
 
@@ -2756,9 +2769,10 @@ export class Engine {
 
     // 3. Planetary Solar Clock, Regional Stochastic Weather, Atmosphere, IBL, Fog & Dynamic Bloom
     const focusSmp = this.spline.sampleLocal(snap.s)
-    const locNow = sampleGlobalLocation(snap.s)
+    const locNow = this.locationAt(snap.s)
     const landformNow = sampleLandformWeights(snap.s, -35)
     this.lastClimate = this.climateClock.step(dt, locNow, landformNow)
+    updateSeasonUniforms(this.lastClimate.season)
     this.atmosphere.uFarRelief.value = legScapeShare(focusSmp.s)
     this.atmosphere.update(
       this.elapsed,
@@ -2881,11 +2895,12 @@ export class Engine {
       shadowPolicy: rfState.shadowPolicy,
       lodState: rfState.lodState
     })
-    this.worldStreamer.forestLod.setSeason(this.lastClimate.dayOfYear, this.lastClimate.latDeg)
+    this.worldStreamer.forestLod.setLeaves(this.lastClimate.season.leaves)
     if (this.bladeGrass) {
       const season = this.nearGrassSeason
       season.snowCover = this.lastClimate.snowCover
-      season.autumn = sampleBiomeAt(snap.s).autumnWeight
+      season.dry = this.lastClimate.season.grassDry
+      season.dormant = this.lastClimate.season.grassDormant
       season.marsh = Math.min(1, landformNow.marsh * 1.6 + landformNow.riverForest * 0.65)
       season.steppe = Math.min(1, landformNow.steppe * 1.5)
       this.bladeGrass.update(this.elapsed, this.freezeTimeForTest ? 0 : dt, focusSmp.tangent, season)
@@ -3084,9 +3099,10 @@ export class Engine {
     const s = useTrainStore.getState()
     const snap = this.stationMotion.getSnapshot()
     const smp = this.spline.sampleLocal(snap.s)
-    const loc = sampleGlobalLocation(snap.s)
+    const loc = this.locationAt(snap.s)
     const landform = sampleLandformWeights(snap.s, -35)
     this.lastClimate = this.climateClock.step(0, loc, landform)
+    updateSeasonUniforms(this.lastClimate.season)
     this.atmosphere.uFarRelief.value = legScapeShare(smp.s)
     this.atmosphere.update(
       Math.max(0.016, this.elapsed),
@@ -3663,7 +3679,7 @@ export class Engine {
         }
       },
       setTimeOfDay: (hour: number) => {
-        const loc = sampleGlobalLocation(this.stationMotion.s)
+        const loc = this.locationAt(this.stationMotion.s)
         this.climateClock.setOverride({ localSolarTime: hour, freezeClock: true }, loc)
         this.applyTestClimateImmediate()
       },
@@ -3672,7 +3688,7 @@ export class Engine {
         this.applyTestClimateImmediate()
       },
       setWeather: (weather: WeatherPreset) => {
-        const loc = sampleGlobalLocation(this.stationMotion.s)
+        const loc = this.locationAt(this.stationMotion.s)
         this.climateClock.setOverride({ weather, freezeClock: true }, loc)
         this.applyTestClimateImmediate()
       },
@@ -3691,7 +3707,7 @@ export class Engine {
         if (time !== undefined) this.freezeTimeForTest = time
       },
       setClimateForTest: (patch: ClimateTestOverride | null, ease = false) => {
-        const loc = sampleGlobalLocation(this.stationMotion.s)
+        const loc = this.locationAt(this.stationMotion.s)
         this.climateClock.setOverride(patch, loc)
         this.applyTestClimateImmediate(ease)
       },

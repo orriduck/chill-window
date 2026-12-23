@@ -59,7 +59,7 @@ describe('late blade grass refresh', () => {
     expect(a.proxy.position.clone().add(delta).toArray()).toEqual([0, 0, 0])
     expect(a.grass.terrainData.bounds.min.clone().add(delta).toArray()).toEqual([-288, 0, -288])
     expect(job.shiftDelta).toBeNull()
-    const tick = (dt: number) => field.update(1, dt, new Vector3(0, 0, -1), { autumn: 0, marsh: 0, steppe: 0, snowCover: 0, season: null })
+    const tick = (dt: number) => field.update(1, dt, new Vector3(0, 0, -1), { dry: 0, dormant: 0, marsh: 0, steppe: 0, snowCover: 0, season: null })
     const age = () => field['buffers'][1].admission!.elapsed.value
     tick(1 / 45)
     expect(age()).toBe(1)

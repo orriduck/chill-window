@@ -15,7 +15,6 @@ import { birch, elm, maple, pine, spruce } from '@casmo/tree.js/species'
 import { sceneSnow, snowCoverHooks } from '@casmo/tree.js/weather'
 import { withAssetVersion } from '../../core/assetVersion'
 import type { TreeSpeciesId } from '../FoliageLibrary'
-import { treeJsSeason } from './treeJsSeason'
 
 export interface TreeJsSpeciesSpec {
   id: TreeSpeciesId
@@ -113,6 +112,8 @@ export const TREEJS_LOD_CONFIG = {
 const REBASE_M = 4_000
 const FLUSH_S = 0.75
 const SEASON_STEP = 0.01
+/** Trees and leaves differ in timing by up to twice this value. More of it leaves no winter day on which all of them are bare. */
+export const TREE_TIMING_SPREAD = 0.04
 const FRUSTUM_PAD_M = 18
 /** Snow holds on flat tops only and never whitens a whole crown. */
 const SNOW_LOOK = { slope: 48, softness: 30, strength: { bark: 0.6, leaves: 0.55, fruit: 0.3, flowers: 0.5 } }
@@ -365,7 +366,7 @@ export class TreeJsForestLayer {
       const rawDef = realistic.apply(grp.src.species as Parameters<typeof realistic.apply>[0], undefined, {
         targetHeight: [grp.canonicalHeightM * 0.92, grp.canonicalHeightM * 1.08]
       })
-      const def = withMaterialFeatures(stripFruitAndFlowers(rawDef), MATERIAL_FEATURES)
+      const def = withMaterialFeatures(stripFruitAndFlowers({ ...rawDef, variation: { ...rawDef.variation, season: TREE_TIMING_SPREAD } }), MATERIAL_FEATURES)
       jobs.push(
         createForestAsync(def, [], {
           variants: grp.src.variants ?? VARIANTS,
@@ -605,8 +606,8 @@ export class TreeJsForestLayer {
     void camera
   }
 
-  public update(dayOfYear: number, latDeg: number, snow: number, elapsed: number, camera?: THREE.Camera): void {
-    const season = Math.round(treeJsSeason(dayOfYear, latDeg) / SEASON_STEP) * SEASON_STEP
+  public update(leaves: number, snow: number, elapsed: number, camera?: THREE.Camera): void {
+    const season = Math.round(leaves / SEASON_STEP) * SEASON_STEP
     if (this.queued.size > 0 && (this.flushNow || elapsed - this.lastFlush >= FLUSH_S || elapsed < this.lastFlush)) {
       this.flush()
       this.flushNow = false

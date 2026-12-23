@@ -195,9 +195,9 @@ proven (seen in a real render) or inferred (code reading), as in `~/.claude/rule
 - **Near conifer trunks tapered to a spike at the ground.** The GLB trunk narrows to almost nothing at its base, so
   from the seat a spruce stood on a point (Chen's dusk screenshot, 2026-12-17). A flared base cylinder merged into
   the near trunk geometry, from 0.8 m under the ground, fixes the contact and stays buried on slopes.
-- **Orange trees in June come from a fixed species palette, not the date.** `autumn-maple` and `silver-birch` carry
-  autumn leaf colours all year and the region's `autumnWeight` picks them; the open-line scorer renders 21 June.
-  The fix is one season model from date, latitude and hemisphere that feeds leaves, grass, ground and snow.
+- **Orange trees in June come from a fixed species palette, not the date.** `autumn-maple` and `silver-birch` carried
+  autumn leaf colours all year and the region's `autumnWeight` picked them; the open-line scorer renders 21 June.
+  Fixed with one season from date, latitude and height for leaves, grass, ground and snow (`src/atmosphere/season.ts`).
 - **Tree shade was blue paint too.** The crown shade in `ForestLodSystem` mixed 44 % toward `#4e6e8f`, so every
   shaded leaf went grey-blue on top of the sky fill. Use a neutral dark green; measure leaf colour per class first.
 - **Open-line photo boxes must be checked on the centre crop.** The scorer centre-crops each photo to 480 × 300;
