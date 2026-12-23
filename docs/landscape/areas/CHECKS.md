@@ -1,6 +1,6 @@
 # Checks before a PR
 
-Each check comes from a fault that the reviewer saw, or that the worker saw late. Run them all in Round 0, and again after the last bake before you open the PR. A check that passed before the last bake proves nothing: at Innsbruck a later `kit` run opened the horizon again.
+Each check comes from a fault that the reviewer saw, or that the worker saw late. The table "Which tests" in [`area-design`](../../../.agents/skills/area-design/SKILL.md) says when each one is necessary. This file says how to run it. Run them all once in Round 0. A check that passed before the last bake proves nothing: at Innsbruck a later `kit` run opened the horizon again.
 
 ## One sheet of views
 
@@ -47,6 +47,10 @@ node scripts/ride-sweep.mjs --station <id> --s <route metre of its stop> --from 
 ```
 
 - A terminus has two legs. Sweep the way in too: `--s <route metre of the next arrival> --ranges "-1500--500:50"`. At Zürich the fix of the way out put a ramp of ballast across the way in.
+- The sweep waits for the station, not for the houses and streets of the open line. After 11 km they can be speckled: they fade in for 1.6 s after each jump. In a moving ride they are ready 4 km ahead (seen at 150 m/s, 12 to 21 km).
+- `--jobs 1` is enough beside other work. 32 places take about 5 minutes on a busy Mac.
+- The ride to Portland is not on the world loop, so this script does not reach it. Start from a saved ride: the brief [Boston to Portland](brief-boston-portland.md) has the format.
+- **A real ride video:** open it, mute it and pause it before you jump to a time. Take a still, close the tab. A reload turns the sound on again. An advert is a video too.
 - `--to` is the distance at 190 km/h plus 1 km. `--near` adds a picture every 5 m from 60 m before to 60 m after each place: tunnel mouths, covers, bridges, streets over the line.
 - Four views at each place: above, front, left window, right window. Look at **every** sheet in `.verify/ride-sweep/<id>/`. A sheet that nobody opened proves nothing.
 - Without `--url` the script serves `dist`, the built site. Use `--url` with the live site for "before". Keep `--hour` and `--date` equal.
@@ -144,3 +148,4 @@ node -e 'const k=require("./public/stations/"+process.argv[1]+".json").skyline;c
 - A survey calls the space under a wide road bridge a tunnel. Under 60 m, put no hill on it.
 - Compare heights on one spline only. Two splines have two origins: the difference looked like 1,000 m.
 - Count draw calls from the moving seat. A parked view shows about 35 fewer or more.
+- Frame rate: production build, 1440 x 900 at 2x, moving train, 20 s for each place, a browser without a window on the real GPU. First check that an empty page runs at the full rate of the display. Write the machine, the average and the slowest frame.

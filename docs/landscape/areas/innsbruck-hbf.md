@@ -1,6 +1,6 @@
 # Area card: Innsbruck Hbf
 
-In work. State on 2026-12-23. The method is in the [`area-design`](../../../.agents/skills/area-design/SKILL.md) skill.
+State on 2026-12-23, v2.4.278. Packages A, B, C and E are done. **D is on hold and ready to start:** [brief](brief-alpine-stations.md). The method is in the [`area-design`](../../../.agents/skills/area-design/SKILL.md) skill.
 
 ## 1. Place
 
@@ -28,6 +28,7 @@ Why the pins of this station exist: [`NOTES.md`](../stations/NOTES.md).
 | Buildings, roads, water | have | `public/stations/innsbruck-hbf.json` | ODbL. 51 % of the heights are tagged |
 | Mountains beyond 9 km | have | `skyline.mountains`, from `farskyline.py innsbruck-hbf 47.263831 11.4011382` | Low directions: 19 before, 1 after (66°, down the Inn valley) |
 | Land beside the open line | have, 8 to 43 km out and 4 to 44 km in | `src/generated/lines/{sargans-innsbruck,innsbruck-salzburg}/scape.ts`, from `openline.py` and `legscape.py` ([`TOOLS.md`](TOOLS.md)) | Track and land areas ODbL, ground Land Tirol 5 m and AWS tiles. The rail height under it is **estimated** |
+| Streets beside the open line | **missing** | `legroads.py`, `roads` in both line files | Needs the Austrian OSM extract |
 | Houses beside the open line | have, 34,486 houses, barns and sheds, to 43 km on both sides | `towns.ts` in the same folders, from `legtowns.py` | ODbL. Needs the Austrian OSM extract (818 MB) |
 | Viaduct and rivers | have | `viaduct` and `rivers` in the same block. Deck edges, streets and river banks from OSM. Water level from the ground model | Arch pitch 9.3 m, the arch shape and the three spans over the Inn are **estimated** |
 | Station building | have, parametric | `public/stations/innsbruck-hbf.hero.glb`, [`arch` file](../stations/arch/innsbruck-hbf.arch.json) | OSM has one level for the hall. Do not trust 4 m as its height |
@@ -106,7 +107,7 @@ Height of the ground against the rail in metres, from the laser scan, 20 m to ea
 
 ## 7. Budget left
 
-- Pack: 1,469 of 1,536 KB gzip after package E (1,421 before). 67 KB are left for the station building (D).
+- Pack: 1,436 of 1,536 KB gzip (sum of the files, v2.4.278). 100 KB are left for the station building (D).
 - First script: 533 of 550 KB gzip.
 - Draw calls from the seat, with the private grass, ten places from -11 to 20 km: 174 to 208 on a parked train, from 197 to 234 before the grass tiles were drawn in blocks. Up to 217 on the moving train. Without the grass library the numbers are lower, so counts before package E were too low. Triangles: up to 2.95 million. Frame rate on the moving train at -9.5, 0, 4, 9.5, 11 and 20 km, 20 s each: 45 fps (the cap), slowest frame 50 ms (production build, 1440 x 900 at 2x, off screen, M4 Max).
 
@@ -118,7 +119,7 @@ Height of the ground against the rail in metres, from the laser scan, 20 m to ea
 | A Data | done |  |
 | B Ground and tracks | done | |
 | C Roads and edges | done | Left: the small side arches at the streets, the station Innsbruck Messe |
-| D Station building | can start now | Compare the hall with the photos |
+| D Station building | on hold, ready | Seen on 2026-12-23: the hall is a flat grey box, 175 m long, with one dark glass wall to the tracks. A dark band crosses its roof. [Brief](brief-alpine-stations.md) |
 | E Line to the next stop | done near the city | Real land and houses to 43 km on both sides. After that the general landscape goes on. The stops Sargans and Salzburg have no real rail height on this side |
 
 ## 9. Record

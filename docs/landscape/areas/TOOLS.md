@@ -149,6 +149,12 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 - The map calls a short passage under the line a tunnel. The tool keeps it. It leaves out each other street tunnel.
 - A street of class tertiary or higher loses its paint where another one joins.
 
+## Rules for data
+
+- **A river needs its own bed.** A 75 m grid cannot hold one. Give a centre line, a width and a water level from the ground model, and cut the ground down to it.
+- **Join two data sets by footprint, not by distance.** A distance rule drew houses twice at the seam.
+- **Count things on the ground, not rows in the map.** One track that the map cuts into three ways is one track. Counted as three, it became a yard and took the grass of the open line.
+
 ## Still open
 
 1. Between 17 and 79 km the map has 25 street bridges over the line to Sargans. They have no model: the street stops on both sides. Boston to Portland has the same gap. One deck builder in `legRoads.ts` can serve both.

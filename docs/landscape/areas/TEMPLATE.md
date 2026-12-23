@@ -26,6 +26,7 @@ Copy this file to `<station-id>.md`. The method is in the [`area-design`](../../
 | Mountains beyond 9 km | | `farskyline.py` | |
 | Land beside the open line | | `legscape.py` | |
 | Houses beside the open line | | `legtowns.py` | |
+| Streets beside the open line | | `legroads.py` | |
 | Station building | | `public/stations/<id>.hero.glb` | |
 
 ## 3. Videos and pictures
@@ -46,7 +47,7 @@ Five or more fixed cameras, each with a real picture. Give the JSON for `--shots
 
 ## 7. Budget left
 
-Pack size, draw calls from the moving seat, triangles.
+Pack size (limit 1,536 KB gzip), draw calls from the moving seat, frame rate with the machine named.
 
 ## 8. Work packages
 
@@ -56,7 +57,7 @@ Pack size, draw calls from the moving seat, triangles.
 | B Ground and tracks | | |
 | C Roads and edges | | |
 | D Station building | | |
-| E Hand-over | | |
+| E Line to the next stop | | |
 
 ## 9. Record
 
