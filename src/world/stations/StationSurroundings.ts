@@ -135,7 +135,7 @@ const MAIN_BALLAST_LEFT: [number, number] = [-DOUBLE_TRACK_SPACING_M - 4.8, 4.5]
 export interface StationSplineLike {
   readonly bostonDeparture?: boolean
   readonly portland?: { leg: 'worcester' | 'north' } | null
-  sampleLocal(s: number): { worldPos: THREE.Vector3; tangent: THREE.Vector3; flatLeft: THREE.Vector3 }
+  sampleLocal(s: number): { worldPos: THREE.Vector3; tangent: THREE.Vector3; flatLeft: THREE.Vector3; stationFactor?: number }
   readonly originOffset: THREE.Vector3
   getAnchorS(): number
   getRebaseVersion?(): number
@@ -587,7 +587,7 @@ export class StationSurroundingsSystem {
       uElevDatumM: uniforms.uElevDatumM,
       uFreshSnow: uniforms.uFreshSnow
     })
-    this.towns = new LegTowns(spline, surface, this.mats.facade, () => spline.portland ? portlandTowns(spline.portland.leg) : null)
+    this.towns = new LegTowns(spline, surface, this.mats.facade, this.mats.road, () => spline.portland ? portlandTowns(spline.portland.leg) : null)
     this.bindHero = bindHero
   }
 

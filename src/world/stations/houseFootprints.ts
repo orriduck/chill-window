@@ -107,6 +107,9 @@ function near(part: 'houses' | 'ground', fromS: number, toS: number): Outlines |
   return a && b ? { near: (x, y, m) => a.near(x, y, m) || b.near(x, y, m), cover: (x, y) => Math.max(a.cover?.(x, y) ?? 0, b.cover?.(x, y) ?? 0) } : a ?? b ?? null
 }
 
+/** What a stop with its own ground keeps free of grass. */
+export const stopGroundNear = (fromS: number, toS: number): Outlines | null => layers.stops.ground?.(fromS, toS) ?? null
+
 export const legHousesVersion = (): number => legVersion
 export const legGroundNear = (fromS: number, toS: number): Outlines | null => near('ground', fromS, toS)
 export const legHousesNear = (fromS: number, toS: number): Outlines | null => near('houses', fromS, toS)

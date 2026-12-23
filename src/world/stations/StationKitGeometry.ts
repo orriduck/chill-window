@@ -1182,6 +1182,7 @@ export function* buildRingD(kit: StationKitData, placer: KitPlacer, ex: KitExclu
 }
 
 const ROAD_WIDTH_M = [16, 13, 11, 9.5, 8, 6.5, 6, 5, 6, 4, 6]
+export const ROAD_HALF_WIDTH_M = ROAD_WIDTH_M.map((w) => w / 2)
 export const KIT_ROAD_FLAG_BRIDGE = 1
 export const KIT_ROAD_FLAG_ONEWAY = 2
 export const KIT_ROAD_FLAG_NO_BALLAST_CUT = 32
@@ -4115,7 +4116,7 @@ export function* buildGround(placer: KitPlacer, ex: KitExclusion, acc: Acc, radi
   }
 }
 
-function upTri(acc: Acc, i0: number, i1: number, i2: number): void {
+export function upTri(acc: Acc, i0: number, i1: number, i2: number): void {
   const p = acc.pos
   const ax = p[i1 * 3] - p[i0 * 3], az = p[i1 * 3 + 2] - p[i0 * 3 + 2]
   const bx = p[i2 * 3] - p[i0 * 3], bz = p[i2 * 3 + 2] - p[i0 * 3 + 2]

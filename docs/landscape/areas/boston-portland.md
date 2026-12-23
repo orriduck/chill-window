@@ -79,13 +79,14 @@ The table above is the state before the fixes.
 - **C (v2.4.270).** The real houses up to 750 m from the line stand on both legs, 55,000 in all ([`towns.mjs`](../../../tools/station-refs/portland/towns.mjs), OpenStreetMap by the state files of Geofabrik). They are boxes with the real place, size and direction, drawn by the shared [`LegTowns.ts`](../../../src/world/stations/LegTowns.ts). A stop keeps its own houses, and the towns start where these end. Trees are thinner between the houses.
   - Measured: place, outline size and direction. Estimated: colours, roof shapes and most heights.
   - Left out: sheds and garages, houses under 45 m² (under 90 m² beyond 300 m), and in cities all but the 420 nearest and largest houses of each km. A house on a very steep slope is not drawn.
-  - No streets lie between these houses. The map has few houses between Durham and Saco outside the towns, so the woods there have few too.
+  - **Streets (v2.4.272).** The streets between the houses, 2,400 km from motorway to residential, lie on the drawn land in the asphalt and paint of the station kits ([`legRoads.ts`](../../../src/world/stations/legRoads.ts)). Another line needs only its own data file. Widths come from the road class. Streets end before the bed, so a street that crosses the line has no bridge or level crossing yet. Driveways, car parks and footpaths are left out.
+  - The map has few houses between Durham and Saco outside the towns, so the woods there have few too.
 - The single faults (Ayer, the lighthouse at Wells) are open. The photos at Exeter, Southborough and Lawrence show trees close to the track; the game keeps them 44 m away at a stop.
 
 ## 6. Still missing
 
 - **Far hills in winter.** They stay green and show in every winter picture. They must take the season first.
 - **Frozen lakes** ignore the date.
-- Streets between the houses of the towns.
+- Road bridges and level crossings where a street of the towns crosses the line.
 - Photos of Bradford and Haverhill.
 - Rail height and ground: the line is level at the height of South Station. Cuttings at Newtonville, West Newton, Auburndale and Wellesley need a survey (package A of the method).
