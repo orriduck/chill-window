@@ -29,4 +29,4 @@ Chill Window 2.0 is a 3D globe-trotting scenic railway focus experience built wi
 
 ## Verification reporting
 
-Report verification results directly in chat. Do not record screenshots or comparison videos, or commit generated verification media, scorecards, timing dumps or review attachments. Preserve production assets, real reference/geographic inputs, design specifications and required test fixtures. This reporting policy supersedes older attachment instructions in the craft skills and verification guides.
+Report verification results directly in chat. Do not record screenshots or comparison videos, or commit generated verification media, scorecards, timing dumps or review attachments. Preserve production assets (including the README product screenshots in `docs/media/`), real reference/geographic inputs, design specifications and required test fixtures. This reporting policy supersedes older attachment instructions in the craft skills and verification guides.

@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { syncAboutPage } from './generate-about-page.mjs'
 import { checkSkillsStatic } from './ci/check-skill-loop.mjs'
 
-export const DOC_FILES = ['README.md', 'AGENTS.md']
+export const DOC_FILES = ['README.md', 'AGENTS.md', 'CONTRIBUTING.md']
 
 export const SCRIPT_DESCRIPTIONS = {
   predev: 'Bake station packs before the dev server',
@@ -25,8 +25,8 @@ export const SCRIPT_DESCRIPTIONS = {
   'check:release': 'Static release guard on dist/: cache-busting headers, shipped asset hashes, visible version',
   'smoke:deploy': 'Post-deploy check of the live Worker: version in shipped JS, 200s and _headers cache headers',
   'smoke:live': 'Local real-time WebGPU load of the live site (`-- --preview` for dist/): passes once the loading screen clears and a non-black frame renders',
-  'docs:sync': 'Regenerate the marked README.md / AGENTS.md sections from code',
-  'docs:check': 'Fail when README.md / AGENTS.md drift from code',
+  'docs:sync': 'Regenerate the marked README.md / AGENTS.md / CONTRIBUTING.md sections from code',
+  'docs:check': 'Fail when README.md / AGENTS.md / CONTRIBUTING.md drift from code',
   'version:bump': 'Auto-increment the patch version in package.json, package-lock.json and synced docs (--dry-run to preview)',
   'merge:pr': 'Rebase onto origin/main, auto-bump patch version, sync docs, verify release gates and fast-forward push to main (--dry-run / --no-push)',
   'verify:release': 'One-command release guard: every gate plus the WebGPU player baseline, visual and region checks (`-- --ci` skips the browser)',
@@ -285,7 +285,7 @@ if (isDirectRun) {
   } else if (!check) {
     console.log(changed.length ? `[docs] updated ${changed.join(', ')}` : '[docs] already up to date')
   } else {
-    console.log('[docs] README.md, AGENTS.md and public/about/index.html match the code')
+    console.log('[docs] README.md, AGENTS.md, CONTRIBUTING.md and public/about/index.html match the code')
   }
   if (problems.length > 0 || (check && changed.length > 0)) process.exit(1)
 }
