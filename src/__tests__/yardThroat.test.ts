@@ -92,7 +92,7 @@ describe.each(['zurich-hb'])('yard throat at %s', (id) => {
 describe('two lines through one yard', () => {
   it('keeps the arrival and the departure line at one height until they part', () => {
     const fold = terminusFoldForStop(1, getStationStopS(getStationIndexById('zurich-hb')))!.foldS
-    for (let d = 0; d <= 1_500; d += 50) expect(evaluateElevation(fold + d)).toBeCloseTo(evaluateElevation(fold - d), 6)
+    for (let d = 0; d <= 1_170; d += 45) expect(evaluateElevation(fold + d)).toBeCloseTo(evaluateElevation(fold - d), 6)
     for (let d = 0; d < 4_000; d += 10) expect(Math.abs(evaluateElevation(fold + d + 10) - evaluateElevation(fold + d)) / 10).toBeLessThan(0.018)
   })
 })

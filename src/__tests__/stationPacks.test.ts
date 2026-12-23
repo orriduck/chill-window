@@ -41,7 +41,8 @@ describe('station packs', () => {
     const terrain = new Int16Array(tBuf.buffer.slice(tBuf.byteOffset, tBuf.byteOffset + tBuf.length))
     const legacy = decodeStationKitTerrain(JSON.parse(readFileSync('public/stations/zurich-hb.terrain.json', 'utf8')))
     expect(zurich.files.terrain.n).toBe(legacy.n)
-    expect(Array.from(terrain)).toEqual(Array.from(legacy.h))
+    expect(Array.from(terrain.subarray(0, legacy.h.length))).toEqual(Array.from(legacy.h))
+    expect(Array.from(new Int8Array(terrain.buffer, legacy.h.byteLength))).toEqual(Array.from(legacy.trackside!.h))
     const kBuf = baked.files.get(zurich.path + 'track.bin')!
     const track = Array.from(new Int16Array(kBuf.buffer.slice(kBuf.byteOffset, kBuf.byteOffset + kBuf.length)))
     const line = realTrackLine('zurich-hb')!

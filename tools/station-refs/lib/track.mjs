@@ -18,7 +18,7 @@ const MAX_KAPPA_RATE = 7.5e-5
 
 /** Where a line must head when the next station's bearing alone does not pick it (e.g. a terminus that leaves backwards). */
 const LINE_VIA = {
-  'zurich-hb': { outbound: [47.2766, 8.5786] },
+  'zurich-hb': { outbound: [[47.37241, 8.52213], [47.36521, 8.53008], [47.32715, 8.547], [47.29778, 8.56238], [47.2766, 8.5786]], outboundEndM: 14_000 },
   sargans: { outbound: [47.13847, 9.48932] },
   'innsbruck-hbf': { inbound: [47.2637, 11.2629] },
   gyor: { inbound: [47.7158, 17.496] },
@@ -144,21 +144,22 @@ function stopTrackL(nodes) {
 
 /**
  * Cheapest rail path that leaves the stop heading `startSign` along the axis, never turns more than 12° at a node, and
- * ends at the via point or at the blend radius. It starts on a track segment that crosses the start's along position
+ * ends at the last via point (passing the others in order) or at the blend radius. It starts on a track segment that crosses the start's along position
  * (a node further along drew a chord across other tracks), on the stop track itself when it leads on. Past the buffers of
  * a terminus, or on a stub with no way out, it starts at the track node ahead within 200 m whose whole path costs least:
  * picking the nearest buffer end first sent Zürich through crossovers onto another line 10 km out. Ways in `avoid` cost
  * more, so a terminus leaves on another track.
  */
 function tracePath(nodes, { start, startSign, goal, via, avoid = new Set(), maxTurnDeg = 12 }) {
-  let viaNode = null
-  if (via) {
+  const vias = via?.map((v) => {
+    let node = null
     let best = Infinity
     for (const n of nodes.values()) {
-      const d = Math.hypot(n.a - via[0], n.l - via[1])
-      if (d < best && n.out.some((e) => e.f < 2)) (best = d), (viaNode = n)
+      const d = Math.hypot(n.a - v[0], n.l - v[1])
+      if (d < best && n.out.some((e) => e.f < 2)) (best = d), (node = n)
     }
-  }
+    return node
+  }) ?? []
   const startSeeds = [
     () => crossingSeeds(nodes, start, startSign, avoid, 1),
     () => crossingSeeds(nodes, start, startSign, avoid, 12),
@@ -166,10 +167,26 @@ function tracePath(nodes, { start, startSign, goal, via, avoid = new Set(), maxT
   ]
   const cosLim = Math.cos((maxTurnDeg * Math.PI) / 180)
   for (const seeds of startSeeds) {
-    const found = search(seeds(), { goal, viaNode, avoid, cosLim })
+    const found = searchThrough(seeds(), vias, { goal, avoid, cosLim })
     if (found) return { ...found, pts: [[start[0], found.l ?? start[1]], ...found.pts] }
   }
   return null
+}
+
+/** One search per via point; each starts on the edge that reached the point before it. */
+function searchThrough(seeds, vias, opts) {
+  let leg = search(seeds, { ...opts, viaNode: vias[0] ?? null })
+  const first = leg
+  let pts = leg?.pts
+  const ways = new Set(leg?.ways)
+  for (const viaNode of vias.slice(1)) {
+    if (!leg) return null
+    leg = search([{ ...leg.end, c: 0, trail: null }], { ...opts, viaNode })
+    if (!leg) return null
+    pts = [...pts, ...leg.pts.slice(1)]
+    for (const w of leg.ways) ways.add(w)
+  }
+  return leg && { pts, ways, l: first.l }
 }
 
 function crossingSeeds(nodes, start, startSign, avoid, reach) {
@@ -204,7 +221,7 @@ function search(seeds, { goal, viaNode, avoid, cosLim }) {
       const pts = []
       const ways = new Set()
       for (let x = trail; x; x = x.prev) pts.push([x.n.a, x.n.l]), x.way && ways.add(x.way)
-      return { pts: pts.reverse(), ways, l: trail.l }
+      return { pts: pts.reverse(), ways, l: trail.l, end: { n: s.n, from: s.from, v: s.v, way: s.way } }
     }
     for (const e of s.n.out) {
       if (e.to === s.from) continue
@@ -244,7 +261,7 @@ const smootherstep = (e0, e1, x) => {
  * Pure-pursuit steering from the stop onto the real line: returns the curvature (left positive, per metre of travel
  * away from the stop) that keeps a 4 m-step path on the line, capped at 190 m radius, straight along the platform and ramped in after it.
  */
-function pursue(line, start, heading, straightM, lead = null) {
+function pursue(line, start, heading, straightM, lead = null, endM = REAL_BLEND_END_M) {
   const leadEnd = lead?.endM ?? straightM
   let leadK = 0
   const P = resample(line, 2)
@@ -255,7 +272,7 @@ function pursue(line, start, heading, straightM, lead = null) {
   let j = 0
   const kappa = []
   const err = []
-  for (let d = 0; d < REAL_BLEND_END_M; d += PURSUIT_STEP_M) {
+  for (let d = 0; d < endM; d += PURSUIT_STEP_M) {
     let best = Infinity
     for (let i = j; i < Math.min(P.length, j + 200); i++) {
       const dd = Math.hypot(P[i][0] - x, P[i][1] - y)
@@ -289,7 +306,7 @@ function pursue(line, start, heading, straightM, lead = null) {
     for (let q = 0; q < per; q++) s += kappa[i + q]
     out.push(s / per)
   }
-  const zoneErr = err.slice(0, REAL_ZONE_M / PURSUIT_STEP_M)
+  const zoneErr = err.slice(0, (endM - REAL_BLEND_END_M + REAL_ZONE_M) / PURSUIT_STEP_M)
   return { kappa: out, raw: kappa, maxErrM: Math.max(...zoneErr), p90ErrM: zoneErr.sort((a, b) => a - b)[Math.floor(zoneErr.length * 0.9)] }
 }
 
@@ -326,7 +343,7 @@ export async function buildRealLine(st, { refresh = false, terminus = false } = 
   const frame = makeFrame(lat, lon, osm.frame.travelBearingDeg)
   const nodes = buildGraph(raw, frame)
   const via = LINE_VIA[st.id] ?? {}
-  const toLocal = (ll) => (ll ? frame.toTrack(ll[0], ll[1]) : null)
+  const toLocal = (via) => (via ? (Array.isArray(via[0]) ? via : [via]).map((ll) => frame.toTrack(ll[0], ll[1])) : null)
   const stopL = stopTrackL(nodes)
   const inbound = tracePath(nodes, { start: [0, stopL], startSign: -1, goal: [-1, 0], via: toLocal(via.inbound), maxTurnDeg: via.maxTurnDeg })
   if (!inbound) throw new Error(`${st.id}: no real inbound line from a track within 12 m of the stop; rederive the card so its origin snaps onto a track`)
@@ -341,13 +358,14 @@ export async function buildRealLine(st, { refresh = false, terminus = false } = 
   })
   if (!outbound) throw new Error(`${st.id}: no real outbound line from a track within 12 m of the stop; rederive the card so its origin snaps onto a track`)
   const legIn = pursue(inbound.pts, [0, 0], Math.PI, -PLATFORM_SPAN_M[0], terminus ? straightLead(TERMINUS_CROSSOVER_START_M + TERMINUS_CROSSOVER_M - fold) : null)
-  const legOut = pursue(outbound.pts, [fold, 0], terminus ? Math.PI : 0, PLATFORM_SPAN_M[1], terminus ? terminusStub(legIn.raw, fold) : null)
+  const legOut = pursue(outbound.pts, [fold, 0], terminus ? Math.PI : 0, PLATFORM_SPAN_M[1], terminus ? terminusStub(legIn.raw, fold) : null, via.outboundEndM)
   const round = (p) => p.map(([a, l]) => [Math.round(a * 10) / 10, Math.round(l * 10) / 10])
   const out = {
     id: st.id,
     attribution: '© OpenStreetMap contributors',
     license: 'ODbL 1.0',
-    osmBase: raw.osmBase,
+    // Some Overpass mirrors answer with a sequence number instead of a time.
+    osmBase: /^\d{4}-/.test(raw.osmBase ?? '') ? raw.osmBase : new Date().toISOString().slice(0, 10),
     frame: osm.frame,
     terminus,
     stepM: REAL_STEP_M,

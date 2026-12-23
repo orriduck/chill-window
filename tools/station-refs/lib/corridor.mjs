@@ -22,7 +22,7 @@ export const CORRIDOR_MINOR_ROAD_HALF_M = 400
 export const CORRIDOR_GREEN_HALF_M = 900
 export const CORRIDOR_WATER_HALF_M = 1_800
 /** Water stops where the kit's real terrain (STATION_KIT_TERRAIN_FULL_M) blends back to the procedural one. */
-export const CORRIDOR_WATER_RADIUS_M = 7_400
+export const CORRIDOR_WATER_RADIUS_M = 10_000
 export const CORRIDOR_TILE_M = 250
 /** Card roads are clipped to this circle (derive.mjs encodeLines); corridor roads start where they stop. */
 const CARD_ROAD_RADIUS_M = RADIUS_M * 1.02

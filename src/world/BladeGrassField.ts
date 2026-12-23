@@ -58,6 +58,9 @@ const OCCUPANCY_N = FIELD_SIZE_M / OCCUPANCY_CELL_M
 /** The vendor draws no blade under 5 % cover. */
 const BLADE_GATE = 0.05
 const EMPTY_TILE_LAYER = 31
+/** Between city streets a blade past this distance is smaller than a pixel. The ground texture carries the green there. */
+const CITY_REACH_M = 130
+const CITY_FIELD_SHARE = 0.15
 const TILE_SIZE_M = 16
 const RECENTER_AFTER_M = 48
 const LEAD_M = 72
@@ -286,6 +289,8 @@ interface FieldBuffer {
   coverShare: number
   /** Mask cells of OCCUPANCY_CELL_M that hold any blade. */
   occupied: Uint8Array
+  /** Part of the field lies between the streets of a kit city. */
+  city: boolean
 }
 
 interface FieldJob {
@@ -426,7 +431,7 @@ export class BladeGrassField {
       group.name = `BladeGrassBuffer${i}`
       group.visible = false
       field.root.add(group)
-      const buf = { group, proxy, canvas, ctx: c2d, mask, heightTexture: null, chain: Promise.resolve(), centerX: cx, centerZ: cz, coverShare: 0, occupied: new Uint8Array(OCCUPANCY_N * OCCUPANCY_N) } as unknown as FieldBuffer
+      const buf = { group, proxy, canvas, ctx: c2d, mask, heightTexture: null, chain: Promise.resolve(), centerX: cx, centerZ: cz, coverShare: 0, occupied: new Uint8Array(OCCUPANCY_N * OCCUPANCY_N), city: false } as unknown as FieldBuffer
       const job = field.startJob(buf, cx, cz, null)
       field.runJobSync(job)
       buf.grass = await mod.default.create({
@@ -664,10 +669,11 @@ export class BladeGrassField {
   /** The vendor submits every tile in view. Tiles without a blade move to a layer that no camera draws. */
   private skipEmptyTiles(buf: FieldBuffer): void {
     const x0 = buf.centerX - FIELD_SIZE_M / 2, z0 = buf.centerZ - FIELD_SIZE_M / 2, reach = TILE_SIZE_M / 2 + 1
+    const cam = this.ctx.camera.position, far = buf.city ? CITY_REACH_M : Infinity
     for (const tile of buf.group.children) {
       if (!tile.visible || !(tile as THREE.Mesh).isMesh) continue
       const { x, z } = tile.position
-      tile.layers.set(tileHoldsBlades(buf.occupied, x - x0 - reach, x - x0 + reach, z - z0 - reach, z - z0 + reach) ? 0 : EMPTY_TILE_LAYER)
+      tile.layers.set(Math.hypot(x - cam.x, z - cam.z) < far && tileHoldsBlades(buf.occupied, x - x0 - reach, x - x0 + reach, z - z0 - reach, z - z0 + reach) ? 0 : EMPTY_TILE_LAYER)
     }
   }
 
@@ -985,6 +991,7 @@ export class BladeGrassField {
     if (vEnd < MASK_RES) return false
     let covered = 0
     const occupied = job.target.occupied.fill(0)
+    job.target.city = job.city.reduce((n, c) => n + c, 0) > job.city.length * CITY_FIELD_SHARE
     const toCell = OCCUPANCY_N / MASK_RES
     for (let o = 0; o < px.length; o += 4) {
       if (px[o] < 250) covered++

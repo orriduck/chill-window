@@ -2,6 +2,7 @@ import type { RealTrackLine } from '../../generated/realTrack'
 import { GLOBAL_LOOP_LENGTH_M } from '../GlobalRailNetwork'
 import { decodeRealTrackBin, setRealTrackLine } from '../realTrack'
 import type { RoadSplatAsset, RoadSplatMeta } from './roadSplat'
+import { makeTrackside, type TracksideJson } from './trackside'
 import { STATION_KIT_RELEASE_M, activeStationKitIds, setStationKitTerrain, stationKitStops, type StationKitTerrain } from './stationKits'
 
 /** One file of a station pack (tools/station-packs/bake.mjs). */
@@ -12,6 +13,7 @@ export interface StationPackFile {
   n?: number
   cellM?: number
   trackDatum?: boolean
+  trackside?: TracksideJson
   terminus?: boolean
   inbound?: number
   outbound?: number
@@ -401,8 +403,12 @@ export class StationPackLoader {
       .then((res) => res.arrayBuffer())
       .then((buf) => {
         const expected = n * n * 2
-        if (buf.byteLength !== expected) throw new Error(`terrain.bin is ${buf.byteLength} bytes, expected ${expected}`)
-        const terrain: StationKitTerrain = { cellM, n, h: new Int16Array(buf), ...(f.trackDatum ? { trackDatum: true } : {}) }
+        if (f.trackside ? buf.byteLength <= expected : buf.byteLength !== expected) throw new Error(`terrain.bin is ${buf.byteLength} bytes, expected ${expected}`)
+        const terrain: StationKitTerrain = {
+          cellM, n, h: new Int16Array(buf, 0, n * n),
+          ...(f.trackDatum ? { trackDatum: true } : {}),
+          ...(f.trackside ? { trackside: makeTrackside(f.trackside, new Int8Array(buf, expected)) } : {})
+        }
         if (slot.terrainPromise === p) {
           slot.terrainLoaded = true
           setStationKitTerrain(slot.entry.id, terrain)

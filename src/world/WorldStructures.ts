@@ -541,6 +541,8 @@ export function buildSteelTrussBridge(
   return g
 }
 
+const CITY_PORTAL_HALF_M = 13.5
+
 /**
  * Carved Granite Mountain Tunnel with sculpted Blender cut-stone arched portals (`tunnel-portal.glb`),
  * vaulted dark interior lining & glowing amber wall sconces!
@@ -549,7 +551,9 @@ export function buildMountainTunnelSegment(
   samples: SplineSample[],
   mats: StructureSharedMaterials,
   assets?: AssetRegistry | null,
-  urbanCover = false
+  urbanCover = false,
+  /** Clear height of a covered city cutting that shows a concrete headwall at each end. */
+  cityCeilingM = 0
 ): THREE.Group {
   const g = new THREE.Group()
   g.name = urbanCover ? 'NEC_Cover' : 'MountainTunnel'
@@ -574,8 +578,8 @@ export function buildMountainTunnelSegment(
   if (urbanCover) {
     // A neutral cut-and-cover clearance envelope at mapped covered intervals.
     // Retain the existing game bore clearance. No invented masonry portals.
-    archPts.splice(0, archPts.length, [boreCenterLeftX-boreHalfW, -.3], [boreCenterLeftX-boreHalfW, 6.8],
-      [boreCenterLeftX+boreHalfW, 6.8], [boreCenterLeftX+boreHalfW, -.3])
+    archPts.splice(0, archPts.length, [boreCenterLeftX-boreHalfW, -.3], [boreCenterLeftX-boreHalfW, cityCeilingM || 6.8],
+      [boreCenterLeftX+boreHalfW, cityCeilingM || 6.8], [boreCenterLeftX+boreHalfW, -.3])
   }
   const rows = samples.length
   const cols = archPts.length
@@ -656,7 +660,7 @@ export function buildMountainTunnelSegment(
     const exiting = smpA.tunnelFactor >= 0.45 && smpB.tunnelFactor < 0.45
     if (!entering && !exiting) continue
 
-    if (urbanCover) continue
+    if (urbanCover && !cityCeilingM) continue
     const portalSmp = entering ? smpB : smpA
     tmpFwd.set(portalSmp.tangent.x, 0, portalSmp.tangent.z).normalize()
     if (entering) tmpFwd.negate()
@@ -664,7 +668,20 @@ export function buildMountainTunnelSegment(
     basis.makeBasis(tmpLeft, up, tmpFwd)
     const portalCenter = portalSmp.pos.clone().addScaledVector(portalSmp.flatRight, DOUBLE_TRACK_CENTER_LAT_M)
 
-    if (assets && assets.hasModel('tunnel-portal')) {
+    if (cityCeilingM) {
+      const wing = CITY_PORTAL_HALF_M - boreHalfW, top = cityCeilingM + 2.2
+      for (const [w, h, d, x, y] of [
+        [wing, top + 0.8, 0.9, -(boreHalfW + wing / 2), (top - 0.8) / 2],
+        [wing, top + 0.8, 0.9, boreHalfW + wing / 2, (top - 0.8) / 2],
+        [boreHalfW * 2, top - cityCeilingM, 0.9, 0, (top + cityCeilingM) / 2],
+        [CITY_PORTAL_HALF_M * 2 + 0.3, 0.32, 1.3, 0, top + 0.16]
+      ]) {
+        const part = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats.concreteMat)
+        part.position.copy(portalCenter).addScaledVector(tmpLeft, x).addScaledVector(up, y)
+        part.quaternion.setFromRotationMatrix(basis)
+        g.add(part)
+      }
+    } else if (assets && assets.hasModel('tunnel-portal')) {
       const portal = assets.cloneModel('tunnel-portal', { cloneMaterials: false })
       bindWorldGlbMaterials(portal, mats, { hideSnow: portalSmp.snowCover < 0.3, castShadow: false })
       consolidateUntexturedStaticMeshes(portal)
