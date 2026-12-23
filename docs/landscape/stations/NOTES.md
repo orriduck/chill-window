@@ -73,7 +73,6 @@ node --input-type=module -e "import {writeKit} from './tools/station-refs/lib/ki
 node tools/asset-studio/build-station-hero.mjs --only boston-south
 node tools/station-refs/boston-entry/bake.mjs
 npm run assets:hashes && npm run packs:bake && npm run check:station-heroes
-node_modules/.bin/vitest run src/__tests__/bostonTerminal.test.ts src/__tests__/stationDistricts.test.ts --maxWorkers=1 -t 'Boston|boston-south'
 ```
 
 `src/world/boston/boston-district.glb` is baked from the shared kit code. A shared fix can change it: then keep the old way for Boston, or ask first.

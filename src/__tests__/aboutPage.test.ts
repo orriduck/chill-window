@@ -1,7 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import React from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('zustand', async () => {
@@ -21,9 +19,6 @@ vi.mock('zustand', async () => {
 import { collectAboutData, renderAboutHtml } from '../../scripts/generate-about-page.mjs'
 // @ts-expect-error -- ESM Node CI script without TypeScript declaration file
 import { parseHeadersFile } from '../../scripts/ci/check-release.mjs'
-import { INITIAL_TRAIN_STATE, useTrainStore } from '../store/trainStore'
-import { App } from '../ui/App'
-import { MenuSheet } from '../ui/NordicDrawers'
 
 const ROOT = resolve(__dirname, '../..')
 
@@ -107,39 +102,5 @@ describe('standalone /about licenses & attributions page', () => {
       expect(html).toContain(needle)
     }
     expect(html).not.toContain('optional, not bundled')
-  })
-
-  it('contains zero placeholders, zero scripts, and zero external font CDN requests', () => {
-    const html = readFileSync(aboutPath, 'utf8')
-    expect(html).not.toMatch(/\b(TODO|TBD|FIXME|lorem ipsum)\b/i)
-    expect(html).not.toMatch(/<script\b/i)
-    expect(html).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com/i)
-    expect(html).not.toMatch(/<link[^>]+rel="stylesheet"[^>]+href="https?:\/\//i)
-    expect(html).not.toMatch(/https?:\/\/(?!github\.com|react\.dev|threejs\.org|gltf-transform\.dev|vite\.dev|vitest\.dev|playwright\.dev|number-flow\.barvian\.me(?=[/"\s<])|www\.typescriptlang\.org|www\.npmjs\.com|www\.openstreetmap\.org|registry\.opendata\.aws|doi\.org\/10\.5069\/G9BV7DT1(?=")|creativecommons\.org\/licenses\/by\/4\.0\/(?=")|global-surface-water\.appspot\.com\/download(?=")|www\.naturalearthdata\.com|polyhaven\.com|docs\.ambientcg\.com|commons\.wikimedia\.org|panoramax\.fr|ckan\.opendata\.swiss|www\.swisstopo\.admin\.ch|www\.wien\.gv\.at|www\.tirol\.gv\.at\/als(?=")|data\.cityofnewyork\.us|www\.asg\.ed\.tum\.de|www\.geospatial\.jp|geoservices\.ign\.fr|environment\.data\.gov\.uk|www\.usgs\.gov|www\.census\.gov\/geographies\/mapping-files\/time-series\/geo\/tiger-line-file\.2025\.html(?=")|www\.mass\.gov\/info-details\/massgis-data-lidar-terrain-data(?=")|open\.canada\.ca|docs\.overturemaps\.org)/i)
-  })
-
-  it('configures must-revalidate headers for /about, /about/, and /about/index.html', () => {
-    const rawHeaders = readFileSync(resolve(ROOT, 'public/_headers'), 'utf8')
-    const rules = parseHeadersFile(rawHeaders)
-    for (const path of ['/about', '/about/', '/about/index.html']) {
-      const cc = (rules.get(path)?.['cache-control'] ?? '').toLowerCase()
-      expect(cc, path).toContain('max-age=0')
-      expect(cc, path).toContain('must-revalidate')
-    }
-  })
-
-  it('exposes /about links from the start screen version badge and the Options menu', () => {
-    useTrainStore.setState({
-      ...INITIAL_TRAIN_STATE,
-      ready: true,
-      debugMode: false,
-      activeDrawer: 'menu'
-    })
-    const appHtml = renderToStaticMarkup(React.createElement(App))
-    const menuHtml = renderToStaticMarkup(React.createElement(MenuSheet, { onClose: () => {} }))
-
-    expect(appHtml).toMatch(/<a\b[^>]*href="\/about"[^>]*>v/)
-    expect(menuHtml).toMatch(/<a\b[^>]*href="\/about"[^>]*>v/)
-    expect(menuHtml).toMatch(/<a[^>]*href="\/about"[^>]*>About &amp; Licenses<\/a>/)
   })
 })

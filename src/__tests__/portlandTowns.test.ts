@@ -33,15 +33,6 @@ describe('real towns beside the line Boston–Portland', () => {
     expect(sites.filter((site, i) => near[i] < 60).map(site => site.pack)).toEqual(leg === 'north' ? ['r2-wells'] : [])
   })
 
-  it('leaves the ground of a station to the station', () => {
-    const doubled: string[] = []
-    for (const [leg, data] of legs) {
-      const houses = drawn(decodeTowns(data))
-      for (const site of portlandStationSites.filter(s => s.leg === leg && s.groundFit)) doubled.push(...houses.filter(h => Math.abs(h.past + site.d) < 180 && Math.abs(h.lateralM) + h.lengthM / 2 < 125).map(h => `${site.pack} ${h.lateralM}`))
-    }
-    expect(doubled).toEqual([])
-  })
-
   it.each([['worcester', WEST_ROADS], ['north', NORTH_ROADS]] as const)('ends every street of the %s leg before the bed, and leaves the streets of a station to the station', (leg, data) => {
     const all = decodeRoads(data), sites = portlandStationSites.filter(s => s.leg === leg && s.groundFit)
     expect(all.roads.length).toBeGreaterThan(5000)

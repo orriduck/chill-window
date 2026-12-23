@@ -22,7 +22,3 @@ export function anchoredXZ(xz: any): any {
 export function setWorldAnchor(originX: number, originZ: number): void {
   uWorldAnchor.value.set(wrap(originX), wrap(originZ))
 }
-
-export function worldAnchorValue(): THREE.Vector2 {
-  return uWorldAnchor.value
-}

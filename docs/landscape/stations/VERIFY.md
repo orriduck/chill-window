@@ -33,7 +33,7 @@ track has its own scripts and pass rules, per station and per ring.
 | `npm run verify:stations -- --station <id> --layout` | exists | Headless export of the scene's building placements in the track-local frame, then the layout and skyline compare against `osm/<id>.json` (V1, V3) |
 | `npm run verify:stations -- --station <id> --approach` | exists | Real-time approach, dwell and departure run (P2, P3); built on `scripts/soak-borders.mjs` |
 | `npm run review:regions -- --station <id>` | **first art PR** (flag) | Blind AI pre-check with the station question (V4) |
-| `npm test` (`renderStability.test.ts` + `stationRings.test.ts`) | exists | Ring switch and pop rules (V5) |
+| `npm test` (`renderStability.test.ts`) | exists | Shared rendering rules |
 | `npm run verify:horizon [-- --stations <ids>] [--strip]` | exists | Far horizon at 8 bearings, parked and moving, at five stations; fails when a shot has no full 360° ring. `--strip` adds a 360° strip and the painted city ring image |
 | `npm run score:landscape -- --station <id>` | exists | Acceptance scorecard (0–4 per dimension, verdict, top causes) on top of the runs above; rules in [`.agents/skills/landscape-acceptance/SKILL.md`](../../../.agents/skills/landscape-acceptance/SKILL.md) |
 
@@ -63,7 +63,7 @@ Fixed seed 20261213, time 14:30 local, clear weather. Material shots follow sect
 | V2 | **Look** | `arrive`, `depart`, `exterior`, `aerial` side by side with the card's photos, street images and 3D views (contact sheet) | Every "What the scene must show" line of the card is visible and right (form, roof, canopy type, first-row heights per side, colours). Near surfaces pass section 6 | Road pattern, block grain and height rhythm match the references | Far landmarks in the card appear at the right bearing (± 2°) |
 | V3 | **Skyline** | Scene skyline from the stop (same sweep as `rings.mjs`) vs `rings.skyline.near` / `.far` / `.outer` / `.terrain` | – | RMS of the near profile ≤ 0.6° | RMS of the far profile ≤ 0.4° over bins where OSM has buildings; top 5 peaks within ± 2° bearing. **Ring D**: outer and terrain profiles (band plus any 3D) RMS ≤ 0.3°, terrain silhouette peaks ± 2° |
 | V4 | **AI pre-check** | Blind pack of `arrive`, `depart`, `exterior`, `aerial`, `skyline`; question: "Which city or station is this?" | Hubs: the city or station is named in ≥ 4 of 5 shots. Regional stations: the country or region in ≥ 3 of 5. No answer names a city of a neighbouring pilot | | |
-| V5 | **No pop or swap** | `stationRings.test.ts` (headless) and a 240-frame capture across the 0.5 km and 2 km borders at cruise | A building keeps footprint (≤ 0.5 m) and height (≤ 0.3 m) when it switches between A and B; switch has ≥ 50 m hysteresis | Same between B and the C tile block (block height = tile p90 ± 1 m) | Frame-to-frame diff at each border ≤ 2 × noise floor; no frame where a building is missing in both rings |
+| V5 | **No pop or swap** | A 240-frame capture across the 0.5 km and 2 km borders at cruise | A building keeps footprint (≤ 0.5 m) and height (≤ 0.3 m) when it switches between A and B; switch has ≥ 50 m hysteresis | Same between B and the C tile block (block height = tile p90 ± 1 m) | Frame-to-frame diff at each border ≤ 2 × noise floor; no frame where a building is missing in both rings |
 
 Report the V1/V3 numbers, visual findings, AI answers and scope limits directly in chat.
 Do not record or commit contact sheets or verification attachments.

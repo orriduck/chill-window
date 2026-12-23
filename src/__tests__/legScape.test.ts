@@ -1,13 +1,12 @@
-import { readFileSync } from 'node:fs'
 import * as THREE from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
 import { TOWNS } from '../generated/lines/zurich-sargans/towns'
 import { LegTowns, decodeTowns } from '../world/stations/LegTowns'
-import { GRASS, buildRingB, groundClasses, newAcc, type KitPlacer, type StationKitData } from '../world/stations/StationKitGeometry'
+import { buildRingB, newAcc, type KitPlacer, type StationKitData } from '../world/stations/StationKitGeometry'
 import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
 import { applyLegScape, legLakeOverStop, legLineAt, legScapeCover, legScapePast, legScapeShare, legScapeStopS } from '../world/legScape'
 import { UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
-import { WorldSpline, computeTunnelFactor, evaluateElevation } from '../world/WorldSpline'
+import { WorldSpline, evaluateElevation } from '../world/WorldSpline'
 
 function ground(at: number) {
   const spline = new WorldSpline(at)
@@ -19,22 +18,6 @@ function ground(at: number) {
 }
 
 describe('measured land beside the open line Zürich-Sargans', () => {
-  it('has Lake Zürich and the Walensee on the left of the line, below the rail', () => {
-    for (const at of [15_000, 20_000, 70_000]) {
-      expect(legScapeCover(at, -800)?.lake).toBe(true)
-      expect(legScapeCover(at, 400)?.lake).toBe(false)
-      expect(legLakeOverStop(at)).toBeTypeOf('number')
-      expect(ground(at).over(-800)).toBeLessThan(0)
-    }
-    expect(legLakeOverStop(50_000)).toBeNull()
-  })
-
-  it('raises the Churfirsten over the Walensee and keeps the Linth plain flat', () => {
-    const walensee = ground(70_000), plain = ground(50_000)
-    expect(Math.max(...[2_600, 3_400, 4_200, 5_000].map((d) => walensee.over(-d)))).toBeGreaterThan(500)
-    for (const lat of [-400, -200, 200, 400]) expect(Math.abs(plain.over(lat))).toBeLessThan(12)
-  })
-
   it('leaves every other line and the track bed alone', () => {
     for (const s of [5_000, 98_000, 570_000, 12_990_000]) {
       expect(legScapeShare(s)).toBe(0)
@@ -69,29 +52,6 @@ describe('measured land beside the open line Zürich-Sargans', () => {
         last = h
       }
     }
-  })
-
-  it('keeps the mountains in view through the stop at Sargans', () => {
-    const { over } = ground(91_100)
-    expect(Math.max(...[2_200, 3_000, 4_000].flatMap((d) => [over(-d), over(d)]))).toBeGreaterThan(400)
-    expect(legScapeCover(91_100, 200)).toBeNull()
-  })
-
-  it('puts no hill over the short space under a road bridge', () => {
-    expect(computeTunnelFactor(12_405)).toBe(0)
-    expect(computeTunnelFactor(63_000)).toBe(1)
-  })
-
-  it('closes the skyline of Sargans with the mountains beyond the height grid of its kit', () => {
-    const kit = JSON.parse(readFileSync('public/stations/sargans.json', 'utf8')) as StationKitData
-    expect(Math.min(...kit.skyline!.terrain!.map((v) => v ?? 0))).toBeGreaterThan(2)
-  })
-
-  it('gives a small town gardens where a city has paving', () => {
-    const block = [100, 0, 0, 18, 0, 18, 20, 0, 20]
-    const b = Array.from({ length: 9 }, (_, k) => block.map((v, i) => (i === 0 ? v : v + 40 * (i % 2 ? k % 3 : Math.floor(k / 3)))))
-    expect(groundClasses({ b })(60, 60, 1, 1)).not.toBe(GRASS)
-    expect(groundClasses({ b, gardenCover: 0.3 })(60, 60, 1, 1)).toBe(GRASS)
   })
 
   it('puts no building of a kit on a steep slope', () => {

@@ -98,10 +98,6 @@ export function createDebugCamera(ctx: DebugCameraContext): ChillDebugCamera {
   return api
 }
 
-export function debugCameraRequested(search: string): boolean {
-  return new URLSearchParams(search).get('debugCamera') === '1'
-}
-
 declare global {
   interface Window {
     __chillDebug?: { camera: ChillDebugCamera }

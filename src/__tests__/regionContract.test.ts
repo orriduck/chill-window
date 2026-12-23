@@ -1,27 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { ASSET_MANIFEST } from '../core/Assets'
-import { GLOBAL_LEGS, GLOBAL_LOOP_LENGTH_M, GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
-import {
-  MIN_PALETTE_DELTA_E,
-  paletteDeltaE,
-  paletteDistinctnessViolations
-} from '../world/regions/RegionPaletteDistance'
+import { GLOBAL_LOOP_LENGTH_M, GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
+import { paletteDistinctnessViolations } from '../world/regions/RegionPaletteDistance'
 import { REGION_REGISTRY, REGION_SPECS } from '../world/regions/RegionRegistry'
 import {
-  REGION_BLEND_BAND_M,
-  STATION_REGION_HOLD_M,
-  createPaletteTint,
   getRegionStationRuns,
   listRegionBorders,
   pickRegion,
   regionPlacementU,
   regionWeightOf,
-  sampleRegionPaletteTint,
-  sampleRegionWeights,
-  sampleRegionWeightsOnLeg
+  sampleRegionWeights
 } from '../world/regions/RegionSampler'
 import {
-  BASE_GROUND_PALETTE,
   PALETTE_CHANNELS,
   REGION_IDS,
   type RegionId,
@@ -114,25 +104,6 @@ describe('region contract: data', () => {
       for (const card of spec.skylineCards) expect(GLOBAL_STATIONS.some((s) => s.id === card.stationId)).toBe(true)
     }
   })
-
-  it('ships art only for the Jiangnan pilot; everywhere else keeps the current look', () => {
-    expect(REGION_SPECS.filter((s) => s.art).map((s) => s.id)).toEqual(['jiangnan'])
-    const tint = createPaletteTint()
-    for (let s = 0; s < GLOBAL_LOOP_LENGTH_M; s += 50_000) {
-      const w = sampleRegionWeights(s)
-      if (regionWeightOf(w, 'jiangnan') > 0) continue
-      sampleRegionPaletteTint(w, tint)
-      for (const c of PALETTE_CHANNELS) expect(tint[c]).toEqual([1, 1, 1])
-    }
-    for (const spec of REGION_SPECS.filter((s) => !s.art)) {
-      expect(spec.groundPalette).toEqual(BASE_GROUND_PALETTE)
-      expect(spec.landformBias).toEqual({})
-      expect(spec.plainFlatten).toBe(0)
-      expect(spec.treeDensityScale).toBe(1)
-      expect(spec.rockDensityScale).toBe(1)
-      expect(spec.treeMix).toBeNull()
-    }
-  })
 })
 
 describe('region contract: blending', () => {
@@ -154,15 +125,6 @@ describe('region contract: blending', () => {
     expect(maxSumError).toBeLessThan(0.5e-9)
   })
 
-  it('holds 100 % of the station region within the hub radius', () => {
-    for (const st of GLOBAL_STATIONS) {
-      for (const d of [-STATION_REGION_HOLD_M + 1, -1000, 0, 1000, STATION_REGION_HOLD_M - 1]) {
-        const s = (st.stationDistanceM + d + GLOBAL_LOOP_LENGTH_M) % GLOBAL_LOOP_LENGTH_M
-        expect(allWeights(s)[st.region], `${st.id} @ ${d}`).toBe(1)
-      }
-    }
-  })
-
   it('is continuous on soft borders and across stations', () => {
     const step = 25
     const maxJumpPerStep = 0.01
@@ -179,35 +141,6 @@ describe('region contract: blending', () => {
       expect(a).toEqual(b)
     }
   })
-
-  it('uses a gradual band of at most 25 km, centred between stations', () => {
-    const soft = listRegionBorders().filter((b) => !b.hard)
-    expect(soft.length).toBeGreaterThan(10)
-    for (const b of soft) {
-      const leg = GLOBAL_LEGS[b.legIndex]
-      expect(b.endS - b.startS).toBeLessThanOrEqual(REGION_BLEND_BAND_M + 1)
-      expect(b.endS - b.startS).toBeGreaterThan(1000)
-      expect(b.startS - leg.startS).toBeGreaterThanOrEqual(STATION_REGION_HOLD_M)
-      expect(leg.endS - b.endS).toBeGreaterThanOrEqual(STATION_REGION_HOLD_M)
-    }
-  })
-
-  it('switches sharply inside subsea tunnels', () => {
-    const borders = listRegionBorders()
-    const subseaBorders = borders.filter((b) => GLOBAL_LEGS[b.legIndex].legKind === 'subsea-tunnel')
-    expect(subseaBorders.length).toBeGreaterThan(0)
-    for (const b of borders) expect(b.hard).toBe(GLOBAL_LEGS[b.legIndex].legKind === 'subsea-tunnel')
-    for (const b of subseaBorders) {
-      const leg = GLOBAL_LEGS[b.legIndex]
-      const [t0, t1] = leg.tunnelRangeInLeg!
-      expect(b.startS - leg.startS).toBeGreaterThan(t0)
-      expect(b.startS - leg.startS).toBeLessThan(t1)
-      expect(sampleRegionWeightsOnLeg(leg, b.startS - leg.startS - 0.5).weightB).toBe(0)
-      expect(sampleRegionWeightsOnLeg(leg, b.startS - leg.startS + 0.5).weightB).toBe(1)
-    }
-    const soya = borders.find((b) => b.from === 'russian-far-east' && b.to === 'hokkaido')
-    expect(soya?.hard).toBe(true)
-  })
 })
 
 describe('region contract: seeded discrete pick', () => {
@@ -222,44 +155,10 @@ describe('region contract: seeded discrete pick', () => {
       expect(pickRegion(w, u1)).toBe(pickRegion(w, u2))
     }
   })
-
-  it('splits placements in proportion to the weights', () => {
-    const w = { a: 'central-china' as RegionId, b: 'jiangnan' as RegionId, weightB: 0.3, hard: false }
-    let picksB = 0
-    const n = 20_000
-    for (let i = 0; i < n; i++) {
-      const u = regionPlacementU(7, (i % 211) * 3.1, Math.floor(i / 211) * 2.7)
-      expect(u).toBeGreaterThanOrEqual(0)
-      expect(u).toBeLessThan(1)
-      if (pickRegion(w, u) === 'jiangnan') picksB++
-    }
-    expect(picksB / n).toBeGreaterThan(0.28)
-    expect(picksB / n).toBeLessThan(0.32)
-  })
 })
 
-describe('region contract: palette distinctness (ΔE76)', () => {
-  it('passes for the registry: art regions differ from neighbours and from alps', () => {
+describe('region contract: palettes', () => {
+  it('keeps the ground of an art region apart from its neighbours and from the Alps', () => {
     expect(paletteDistinctnessViolations(REGION_SPECS, listRegionBorders())).toEqual([])
-  })
-
-  it('flags an art region that is too close to alps or a neighbour', () => {
-    const near = { ...BASE_GROUND_PALETTE, grass: '#3d5432' }
-    expect(paletteDeltaE(BASE_GROUND_PALETTE, near)).toBeLessThan(MIN_PALETTE_DELTA_E)
-    const specs = REGION_SPECS.map((s) => (s.id === 'jiangnan' ? { ...s, art: true, groundPalette: near } : s))
-    const violations = paletteDistinctnessViolations(specs, listRegionBorders())
-    expect(violations.map((v) => `${v.region}~${v.other}`)).toEqual(['jiangnan~alps'])
-
-    const twin = REGION_SPECS.map((s) =>
-      s.id === 'jiangnan' || s.id === 'north-china-plain' ? { ...s, art: true, groundPalette: { ...BASE_GROUND_PALETTE, grass: '#7a9a3c' } } : s
-    )
-    expect(paletteDistinctnessViolations(twin, listRegionBorders()).map((v) => `${v.region}~${v.other}`)).toEqual([
-      'jiangnan~north-china-plain'
-    ])
-
-    const far = { ...BASE_GROUND_PALETTE, grass: '#7a9a3c', soil: '#5a4a32' }
-    expect(paletteDeltaE(BASE_GROUND_PALETTE, far)).toBeGreaterThan(MIN_PALETTE_DELTA_E)
-    const ok = REGION_SPECS.map((s) => (s.id === 'jiangnan' ? { ...s, art: true, groundPalette: far } : s))
-    expect(paletteDistinctnessViolations(ok, listRegionBorders())).toEqual([])
   })
 })

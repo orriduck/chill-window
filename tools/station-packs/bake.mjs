@@ -158,6 +158,7 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
     .sort()
   const files = new Map()
   const packs = []
+  const used = new Set()
   for (const id of ids) {
     const facts = stations[id]
     if (!facts) throw new Error(`kit ${id} is not a station of the network`)
@@ -209,6 +210,7 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
         ])
       )
       const cacheEntryDir = cacheDir ? join(cacheDir, `${id}-${inputHash}`) : null
+      used.add(`${id}-${inputHash}`)
       const cachedGlb = cacheEntryDir ? join(cacheEntryDir, 'scene.glb') : null
       const cachedKit = cacheEntryDir ? join(cacheEntryDir, 'kit.json') : null
       const cachedRoads = cacheEntryDir ? join(cacheEntryDir, 'roads.png') : null
@@ -316,7 +318,7 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
   }
   const index = { v: PACK_FORMAT_VERSION, shared: [], packs }
   files.set('index.json', Buffer.from(JSON.stringify(index) + '\n'))
-  return { index, files }
+  return { index, files, used }
 }
 
 /** Writes the packs to `outDir`. A reader at the same time always finds a complete set: new files first, then the index, then the stale ones go. */
@@ -427,7 +429,7 @@ async function main() {
   }
   const facts = await loadNetworkFacts(root, { withBakeModules: true })
   try {
-    const { index, files } = await buildPacks({
+    const { index, files, used } = await buildPacks({
       stationsDir: join(root, 'public/stations'),
       stations: facts.stations,
       tracks: facts.tracks,
@@ -438,6 +440,7 @@ async function main() {
     })
     if (only) return
     writePacks(outDir, files)
+    if (process.env.CI) for (const entry of readdirSync(cacheDir)) if (!used.has(entry)) rmSync(join(cacheDir, entry), { recursive: true, force: true })
     const total = index.packs.reduce((n, p) => n + p.bytes, 0)
     console.log(`station packs: ${index.packs.length} packs, ${(total / 1024 / 1024).toFixed(2)} MB -> ${outDir} (${Math.round(performance.now() - t0)} ms)`)
     if (args.includes('--report')) console.table(sizeReport(index, files))

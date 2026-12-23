@@ -10,23 +10,6 @@ export const PARKED_TRAIN_START_Z = -18.0
 /** Camera distance (m) beyond which a parked regional express swaps from full LOD0 to sculpted `coach-lounge-lod.glb`. */
 export const PARKED_TRAIN_LOD_DIST_M = 120.0
 
-/** Shortest Euclidean distance (m) from a world camera position to the 6-car parked consist centerline segment. */
-export function computeParkedTrainLodDistance(
-  cameraWorldPos: THREE.Vector3,
-  headWorldPos: THREE.Vector3,
-  tailWorldPos: THREE.Vector3
-): number {
-  const vx = tailWorldPos.x - headWorldPos.x
-  const vy = tailWorldPos.y - headWorldPos.y
-  const vz = tailWorldPos.z - headWorldPos.z
-  const lenSq = vx * vx + vy * vy + vz * vz
-  const px = cameraWorldPos.x - headWorldPos.x
-  const py = cameraWorldPos.y - headWorldPos.y
-  const pz = cameraWorldPos.z - headWorldPos.z
-  const t = lenSq > 1e-6 ? Math.max(0, Math.min(1, (px * vx + py * vy + pz * vz) / lenSq)) : 0
-  return Math.hypot(px - vx * t, py - vy * t, pz - vz * t)
-}
-
 export interface ParkedNeighborTrainResult {
   group: THREE.Group
   shape: string

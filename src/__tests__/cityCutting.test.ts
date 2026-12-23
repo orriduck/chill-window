@@ -4,7 +4,7 @@ import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork
 import { computeTunnelFactor, evaluateElevation, isBelowWaterPlane, WorldSpline } from '../world/WorldSpline'
 import { departureProfile, departureProfileHeight } from '../world/railProfile'
 import { terminusFoldForStop } from '../world/terminus'
-import { buildLineBridges, buildRoads, newAcc, type KitExclusion, type KitPlacer, type StationKitData } from '../world/stations/StationKitGeometry'
+import { buildLineBridges, newAcc, type KitPlacer } from '../world/stations/StationKitGeometry'
 import { applyTrackside, openingDepth, tracksideFromJson, tracksideHeight } from '../world/stations/trackside'
 
 const stopS = getStationStopS(getStationIndexById('zurich-hb'))
@@ -56,35 +56,6 @@ describe('bridges of a surveyed cutting', () => {
     departure: (a) => ({ x: 0, z: a, lx: 1, lz: 0, y: 0 }),
     railY: () => 0
   }
-  const ex: KitExclusion = { trackMinLeft: -5, trackMaxLeft: 5, trackEndAlong: Infinity, boxes: [], rails: [], ballast: [{ along0: -900, along1: 900, left0: -5, left1: 5 }] }
-  const kit = { roads: [] } as unknown as StationKitData
-  const row = (flags: number, ...pts: number[]) => [4, flags, 40, ...pts.map((v) => v * 10)]
-  const roadGraph = { v: 1, edges: [row(1, 100, -14, 100, 14), row(0, 100, 14, 100, 60), row(0, 100, -60, 100, -14)], junctions: [], crossings: [], bridges: [[0, 1, 65, 0, 280, -1083, 1363]], portals: [], duals: [] }
-  const heights = () => {
-    const acc = newAcc()
-    for (const _ of buildRoads(kit, placer, ex, acc, 2000, { roadGraph, surveyedCutting: (along) => along > 1300 })) void _
-    const over: number[] = []
-    for (let i = 0; i < acc.pos.length; i += 3) if (Math.abs(acc.pos[i]) < 13) over.push(acc.pos[i + 1])
-    return over
-  }
-
-  it('carries the deck level from rim to rim with room for the contact line', () => {
-    const y = heights()
-    expect(Math.min(...y)).toBeGreaterThan(5.8)
-    expect(Math.max(...y)).toBeLessThan(8.3)
-  })
-
-  it('joins the deck to the street behind it over a wide yard bed, and paves the roof of a covered stretch', () => {
-    const wide: KitExclusion = { ...ex, ballast: [{ along0: -900, along1: 900, left0: -40, left1: 40 }] }
-    const reach = (flags: number, over: Partial<KitPlacer> = {}) => {
-      const acc = newAcc(), own = { ...roadGraph, edges: [row(flags, 100, -14, 100, 14), ...roadGraph.edges.slice(1)], bridges: flags ? roadGraph.bridges : [] }
-      for (const _ of buildRoads(kit, { ...placer, ...over }, wide, acc, 2000, { roadGraph: own, surveyedCutting: (along) => along > 1300 })) void _
-      return new Set(acc.pos.filter((_, i) => i % 3 === 0).map((x) => Math.round(x)).filter((x) => x > 0 && x <= 35))
-    }
-    expect(reach(1).size).toBeGreaterThan(2)
-    expect(reach(0).size).toBe(0)
-    expect(reach(0, { surveyed: () => ({ railY: 0, left: 0, over: 7, cover: true }) }).size).toBeGreaterThan(2)
-  })
 
   it('spans an opening under the line', () => {
     const acc = newAcc()

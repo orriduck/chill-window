@@ -143,9 +143,8 @@ The parapets, 1.93 m box depth, end returns and short kit tapers are visual
 approximations. The structure has no conjectural piers. Road elevations do
 not determine the rail grade beyond the fitted track 4 segment. Test the
 decoded joints, face orientation, overhead gaps and rear lounge sightlines
-with `node_modules/.bin/vitest run src/__tests__/{bostonCover,bostonSnell}.test.ts --maxWorkers=1`.
-Use +640, +667 and +693 m after release for a same-seat check. These
-geometry tests cannot resolve dynamic foliage, rain or lighting.
+in the game.
+Use +640, +667 and +693 m after release for a same-seat check.
 
 ## Eastbound connector edge
 
@@ -361,7 +360,6 @@ ground field or raising the street.
 1.21 m to the [footway centreline](https://www.openstreetmap.org/way/1352446657/history/1)
 and 17.39 m to the nearer [Orange Line track](https://www.openstreetmap.org/way/682368505/history/8).
 These are plan distances. No pavement width or connection is inferred.
-The focused geometry check is `node_modules/.bin/vitest run src/__tests__/bostonSnell.test.ts`.
 
 ## Track 3 crossing
 
@@ -377,9 +375,7 @@ No changes to track 4, buffer locations, or the 466 m transition are implied.
 
 Use `node scripts/ci/check-station-heroes.mjs` for the banked 1.62 m half-width,
 0.05–5.80 m triangle clearance sweep. Set `CW_TRACE_CLEARANCE=1` for triangle
-indices and coordinates on failure. `node_modules/.bin/vitest run
-src/__tests__/bostonTerminal.test.ts` checks both running heads and flange
-paths every centimetre across the junction and the two rails at every stop.
+indices and coordinates on failure.
 
 ## Local use
 
@@ -423,8 +419,7 @@ alone leaves white in that slot and the paint in the discarded `COLOR_1`.
 The sandstone and concrete hero materials each apply vertex color in
 `StationBuilder` and again in Three's `NodeMaterial`. Read Blender's linear
 `.color` and store the square root of each RGB component on float corners.
-Keep alpha unchanged. If either factor changes, revisit this encoding and
-the bound-material face checks in `src/__tests__/bostonSnell.test.ts`.
+Keep alpha unchanged. If either factor changes, revisit this encoding.
 
 ## Lamartine park edge
 
@@ -435,8 +430,7 @@ only 5680–5745 m from release. It does not add a street-level crossing, a
 fence, a new route or a bridge.
 
 Rebuild from [the measured sections](lamartine.json) with
-`node tools/station-refs/boston-entry/terminal.mjs`, then run
-`node_modules/.bin/vitest run src/__tests__/bostonSnell.test.ts`.
+`node tools/station-refs/boston-entry/terminal.mjs`.
 Only the local Boston terminal GLB receives the mesh.
 
 ### Survey controls

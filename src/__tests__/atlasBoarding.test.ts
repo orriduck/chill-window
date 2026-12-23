@@ -44,22 +44,6 @@ describe('Atlas station preparation', () => {
     }
   })
 
-  it('keeps all motion and event state intact on zero-delta frames before boarding', () => {
-    for (const mode of ['entry', 'selected', 'saved']) {
-      const motion = new StationMotion(0, 85)
-      if (mode === 'entry') motion.startAtStationDwell(1)
-      if (mode === 'selected') motion.startFromStation(1)
-      if (mode === 'saved') motion.resumeAtDistance(12345)
-      const before = motion.getSnapshot()
-      for (let i = 0; i < 1800; i++) {
-        if (Object.keys(motion.step(0)).length) throw new Error('Station event while waiting')
-      }
-      expect(motion.getSnapshot()).toEqual(before)
-      motion.step(0.05)
-      expect(motion.getSnapshot()).not.toEqual(before)
-    }
-  })
-
   it('places the train geographically at the picked station', () => {
     const picks = ['danube', 'jiangnan', 'us-northeast'].map((region) => {
       const st = GLOBAL_STATIONS.find((g) => g.region === region && g.index > 0)

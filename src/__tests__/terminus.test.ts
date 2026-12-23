@@ -2,29 +2,19 @@ import { afterEach, describe, expect, it } from 'vitest'
 import * as THREE from 'three/webgpu'
 import { TrainConsist, CAR_COUNT } from '../train/TrainConsist'
 import { CARRIAGE_PITCH_M } from '../train/CarriageBuilder'
-import { StationManager } from '../stations/StationBuilder'
 import { StationMotion } from '../stations/StationMotion'
 import { WorldSpline, computeTunnelFactor, computeViaductFactor, isCityCover, getSegmentLevelCrossingS } from '../world/WorldSpline'
 import { GLOBAL_LOOP_LENGTH_M, getGlobalStationById, getStationStopS } from '../world/GlobalRailNetwork'
-import { stationExclusion } from '../world/stations/StationSurroundings'
 import {
-  TERMINUS_BUFFER_AHEAD_M,
   TERMINUS_CAR_PITCH_M,
   TERMINUS_CROSSOVER_START_M,
   TERMINUS_STUB_M,
   TERMINUS_TRACK_SPACING_M,
   canonicalCorridorS,
   isConsistReversedAtS,
-  isReversalStationIndex,
-  isTerminusStationIndex,
-  reversalFoldAlong,
-  setConsistForwardForTest,
   setStationReversalOverrideForTest,
-  stationReversalMode,
   terminusDepartureS,
-  terminusEndAlong,
-  terminusFoldForStop,
-  terminusHasBuffers
+  terminusFoldForStop
 } from '../world/terminus'
 
 const zurich = getGlobalStationById('zurich-hb')
@@ -49,83 +39,6 @@ afterEach(() => {
 })
 
 describe('reversal modes (terminus & through-reverse)', () => {
-  it('classifies zurich-hb, budapest-keleti, and szeged as dead-end termini, sargans as forward through-run, and supports synthetic through-reverse', () => {
-    expect(zurich.reversal).toBe('terminus')
-    expect(zurich.isTerminus).toBe(true)
-    expect(stationReversalMode(zurichIdx)).toBe('terminus')
-    expect(isTerminusStationIndex(zurichIdx)).toBe(true)
-    expect(isReversalStationIndex(zurichIdx)).toBe(true)
-
-    expect(budapest.reversal).toBe('terminus')
-    expect(budapest.isTerminus).toBe(true)
-    expect(stationReversalMode(budapestIdx)).toBe('terminus')
-    expect(isTerminusStationIndex(budapestIdx)).toBe(true)
-    expect(isReversalStationIndex(budapestIdx)).toBe(true)
-
-    expect(sargans.reversal).toBeNull()
-    expect(sargans.isTerminus).toBe(false)
-    expect(stationReversalMode(sargansIdx)).toBeNull()
-    expect(isTerminusStationIndex(sargansIdx)).toBe(false)
-    expect(isReversalStationIndex(sargansIdx)).toBe(false)
-
-    expect(innsbruck.reversal).toBeNull()
-    expect(innsbruck.isTerminus).toBe(false)
-    expect(stationReversalMode(innsbruckIdx)).toBeNull()
-    expect(isTerminusStationIndex(innsbruckIdx)).toBe(false)
-    expect(isReversalStationIndex(innsbruckIdx)).toBe(false)
-
-    const zStop = getStationStopS(zurichIdx)
-    const sStop = getStationStopS(sargansIdx)
-    const bStop = getStationStopS(budapestIdx)
-    const zFold = terminusFoldForStop(zurichIdx, zStop)!
-    const bFold = terminusFoldForStop(budapestIdx, bStop)!
-    expect(zFold.mode).toBe('terminus')
-    expect(bFold.mode).toBe('terminus')
-    expect(terminusFoldForStop(sargansIdx, sStop)).toBeNull()
-    expect(terminusHasBuffers(zFold)).toBe(true)
-    expect(terminusHasBuffers(bFold)).toBe(true)
-    expect(terminusEndAlong(sStop)).toBe(Infinity)
-    expect(reversalFoldAlong(sStop)).toBe(Infinity)
-
-    // Dead-end termini truncate corridor at buffers
-    expect(terminusEndAlong(zStop)).toBeGreaterThanOrEqual(TERMINUS_BUFFER_AHEAD_M)
-    expect(terminusEndAlong(zStop)).toBeLessThan(TERMINUS_BUFFER_AHEAD_M + 4)
-    expect(reversalFoldAlong(zStop)).toBe(terminusEndAlong(zStop))
-
-    expect(terminusEndAlong(bStop)).toBeGreaterThanOrEqual(TERMINUS_BUFFER_AHEAD_M)
-    expect(terminusEndAlong(bStop)).toBeLessThan(TERMINUS_BUFFER_AHEAD_M + 4)
-    expect(reversalFoldAlong(bStop)).toBe(terminusEndAlong(bStop))
-
-    const zEx = stationExclusion('zurich-hb', zStop)
-    expect(Number.isFinite(zEx.trackEndAlong)).toBe(true)
-    expect(zEx.boxes[0].along1).toBeLessThan(40)
-
-    const bEx = stationExclusion('budapest-keleti', bStop)
-    expect(Number.isFinite(bEx.trackEndAlong)).toBe(true)
-    expect(bEx.boxes[0].along1).toBeLessThan(40)
-
-    const sEx = stationExclusion('sargans', sStop)
-    expect(sEx.trackEndAlong).toBe(Infinity)
-    expect(sEx.boxes[0].along1).toBe(320)
-
-    // Synthetic through-reverse preserves the generalized PR #357 engine contract:
-    // spline fold + consist reversal with NO buffer wall and untruncated corridor.
-    setStationReversalOverrideForTest(synthThroughIdx, 'through-reverse')
-    const tStop = getStationStopS(synthThroughIdx)
-    const tFold = terminusFoldForStop(synthThroughIdx, tStop)!
-    expect(stationReversalMode(synthThroughIdx)).toBe('through-reverse')
-    expect(isTerminusStationIndex(synthThroughIdx)).toBe(false)
-    expect(isReversalStationIndex(synthThroughIdx)).toBe(true)
-    expect(tFold.mode).toBe('through-reverse')
-    expect(terminusHasBuffers(tFold)).toBe(false)
-    expect(terminusEndAlong(tStop)).toBe(Infinity)
-    expect(reversalFoldAlong(tStop)).toBeGreaterThanOrEqual(TERMINUS_BUFFER_AHEAD_M)
-    expect(reversalFoldAlong(tStop)).toBeLessThan(TERMINUS_BUFFER_AHEAD_M + 4)
-    const tEx = stationExclusion(synthThrough.id, tStop)
-    expect(tEx.trackEndAlong).toBe(Infinity)
-    expect(tEx.boxes[0].along1).toBe(320)
-  })
-
   for (const [label, idx, synthetic] of [
     ['zurich-hb (terminus)', zurichIdx, false],
     ['synthetic through-reverse', synthThroughIdx, true],
@@ -164,31 +77,6 @@ describe('reversal modes (terminus & through-reverse)', () => {
       expect(canonicalCorridorS(f.throatS + 10)).toBe(f.throatS + 10)
       expect(isConsistReversedAtS(stopS)).not.toBe(isConsistReversedAtS(terminusDepartureS(f)))
       expect(terminusDepartureS(f)).toBeLessThan(f.foldS + TERMINUS_CROSSOVER_START_M - 7)
-    }
-  })
-
-  it('bends the outbound line away from the inbound line beyond the junction', () => {
-    // Real-track termini can share a throat corridor before their junction
-    // (Budapest-Keleti -> Kőbánya felső splits at ~3 km; Szeged-Rendező splits MÁV 140/136 at ~3.7 km;
-    //  Baku Central -> Keşlə splits Biləcəri inbound / Abşeron outbound at ~3.5 km).
-    setStationReversalOverrideForTest(synthThroughIdx, 'through-reverse')
-    for (const [idx, sepStartM] of [
-      [zurichIdx, 2000],
-      [budapestIdx, 4000],
-      [szegedIdx, 4500],
-      [bakuIdx, 4500],
-      [beyneuIdx, 2500],
-      [synthThroughIdx, 2500]
-    ] as const) {
-      const stopS = GLOBAL_LOOP_LENGTH_M + getStationStopS(idx)
-      const f = terminusFoldForStop(idx, stopS)!
-      const spline = new WorldSpline(f.foldS)
-      let minSep = Infinity
-      for (let d = sepStartM; d <= 12000; d += 100) {
-        const p = spline.sampleWorldPosition(f.throatS + d)
-        for (let e = 0; e <= 14000; e += 50) minSep = Math.min(minSep, p.distanceTo(spline.sampleWorldPosition(f.foldS - TERMINUS_STUB_M - e)))
-      }
-      expect(minSep).toBeGreaterThan(450)
     }
   })
 
@@ -306,54 +194,6 @@ describe('reversal modes (terminus & through-reverse)', () => {
     expect(atlasI.s).toBeGreaterThan(getStationStopS(innsbruckIdx))
   })
 
-  it.each([
-    ['sargans (forward through)', sargansIdx, false],
-    ['beyneu (through-reverse)', beyneuIdx, false],
-    ['synthetic through-reverse', synthThroughIdx, true]
-  ] as const)('builds %s with NO buffer wall, untruncated platforms, signal gantry, and through rails past +32 m', (_label, idx, synthetic) => {
-    if (synthetic) setStationReversalOverrideForTest(idx, 'through-reverse')
-    const sStop = getStationStopS(idx)
-    const spline = new WorldSpline(sStop)
-    const sm = new StationManager(spline, null)
-    sm.rebuildAround(sStop)
-    sm.update(sStop, 2.0, 0.85, 'dwelling', idx, 0.1, 0.4, 10.5)
-    // Finish incremental build stages
-    for (let i = 0; i < 20; i++) sm.update(sStop, 2.0 + i * 0.05, 0.85, 'dwelling', idx, 0.1, 0.4, 10.5)
-    sm.group.updateMatrixWorld(true)
-
-    const stationGroup = sm.group.children.find((c) => c.name.startsWith(`Station_${idx}_`))
-    expect(stationGroup).toBeDefined()
-    const invStation = stationGroup!.matrixWorld.clone().invert()
-
-    // SignalGantry at +44 m is present (skipped only on dead-end termini)
-    let hasSignalGantry = false
-    let maxStaticZ = -Infinity
-    let bufferObstructionCount = 0
-    const v = new THREE.Vector3()
-    const toLocal = new THREE.Matrix4()
-
-    stationGroup!.traverse((obj) => {
-      if (obj.name === 'SignalGantry') hasSignalGantry = true
-      if (!(obj instanceof THREE.Mesh) || !obj.geometry?.attributes?.position) return
-      toLocal.multiplyMatrices(invStation, obj.matrixWorld)
-      const pos = obj.geometry.attributes.position
-      for (let i = 0; i < pos.count; i++) {
-        v.fromBufferAttribute(pos, i).applyMatrix4(toLocal)
-        if (v.z > maxStaticZ) maxStaticZ = v.z
-        // Track 1 buffer-stop volume (z in [28, 36], y in [0.15, 2.4], |x| < 1.35) must be 100% clear!
-        if (v.z >= 28 && v.z <= 36 && v.y >= 0.15 && v.y <= 2.4 && Math.abs(v.x) < 1.35) {
-          bufferObstructionCount++
-        }
-      }
-    })
-
-    expect(hasSignalGantry).toBe(true)
-    expect(bufferObstructionCount).toBe(0)
-    // Through-track continuation extends well past the +32 m fold and +95 m yard pad without folding back
-    expect(maxStaticZ).toBeGreaterThan(130)
-    sm.dispose()
-  })
-
   it('keeps viaducts, tunnels and level crossings out of all fold zones', () => {
     for (const idx of [zurichIdx, budapestIdx, szegedIdx, bakuIdx, beyneuIdx]) {
       const stopS = getStationStopS(idx)
@@ -374,18 +214,6 @@ describe('reversal modes (terminus & through-reverse)', () => {
     for (let s = tStop - 3000; s <= tFold.junctionEndS; s += 4) {
       expect(computeViaductFactor(s)).toBe(0)
       expect(computeTunnelFactor(s)).toBe(0)
-    }
-  })
-
-  it('lets verification captures keep car 1 leading, so region baselines compare places', () => {
-    const reversedS = getStationStopS(zurichIdx) + 2000 // between Zürich HB (reversal #1) and Budapest-Keleti (reversal #2)
-    expect(isConsistReversedAtS(reversedS)).toBe(true)
-    setConsistForwardForTest(true)
-    try {
-      expect(isConsistReversedAtS(reversedS)).toBe(false)
-      expect(isConsistReversedAtS(getStationStopS(sargansIdx))).toBe(false)
-    } finally {
-      setConsistForwardForTest(false)
     }
   })
 

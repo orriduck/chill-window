@@ -46,24 +46,6 @@ export interface StationKitSnowUniforms {
   uFreshSnow?: Node
 }
 
-/** CPU mirror of the kit ground/roof live snow mask (matches WorldStreamer.ts PR #350 & HorizonBandSystem PR #367). */
-export function evaluateKitSnowMask(
-  realElevM: number,
-  snowLineM: number,
-  freshSnow = 0,
-  macroNoise = 0.5,
-  midRidged = 0.5
-): number {
-  const smooth = (edge0: number, edge1: number, x: number) => {
-    const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)))
-    return t * t * (3 - 2 * t)
-  }
-  const elevPerturbed = realElevM + (macroNoise * 140 - 70) + (midRidged * 40 - 20)
-  const lying = smooth(snowLineM - SNOW_BAND_BELOW_M, snowLineM + SNOW_BAND_ABOVE_M, elevPerturbed)
-  const eff = Math.max(0, Math.min(1, Math.max(lying, freshSnow) + (macroNoise * 0.28 - 0.14)))
-  return smooth(0.32, 0.66, eff)
-}
-
 /** Kit-local height below which walls show shopfronts instead of storey windows (kit ground is near y = 0). */
 /** Paving beside a track is as rough as the railway ground for this much more. */
 const PAVED_MORE_M = 11

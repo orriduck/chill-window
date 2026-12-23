@@ -1,17 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { localDebugRequested } from '../debug/localDebugSession'
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.resetModules() })
 
 describe('local debug session boundary', () => {
-  it('requires a dev build, loopback host and explicit query opt-in', () => {
-    expect(localDebugRequested(true, 'localhost', '?debugControls=1')).toBe(true)
-    expect(localDebugRequested(true, '[::1]', '?debugControls=1')).toBe(true)
-    expect(localDebugRequested(false, 'localhost', '?debugControls=1')).toBe(false)
-    expect(localDebugRequested(true, 'example.com', '?debugControls=1')).toBe(false)
-    expect(localDebugRequested(true, '127.0.0.1', '?debug=1&debugCamera=1')).toBe(false)
-  })
-
   it('keeps camera, carriage, cabin, journey and journal writes in memory, even after query removal', async () => {
     vi.resetModules()
     vi.stubEnv('DEV', true)

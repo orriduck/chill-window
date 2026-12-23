@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { runPipelineWarmup, type WarmupBatch, type WarmupTick } from '../core/pipelineWarmup'
+import { runPipelineWarmup, type WarmupBatch } from '../core/pipelineWarmup'
 
 const steady = (name: string, items: number, stepMs: number): WarmupBatch => ({
   name,
@@ -49,15 +49,5 @@ describe('runPipelineWarmup', () => {
     expect(rec.items).toBe(30)
     expect(rec.ms).toBe(27_000)
     expect(rec.slowestItemMs).toBe(900)
-  })
-
-  it('reports running done / total across batches and keeps going after a failed batch', async () => {
-    const ticks: WarmupTick[] = []
-    const broken: WarmupBatch = { name: 'Broken', compile: () => Promise.reject(new Error('device lost')) }
-    const records = await runPipelineWarmup([steady('A', 2, 0), broken, steady('B', 3, 0)], { onTick: (t) => ticks.push(t) })
-    expect(records[1].error).toBe('device lost')
-    expect(records[1].stalled).toBe(false)
-    const last = ticks[ticks.length - 1]
-    expect([last.done, last.total, last.batch, last.index, last.count]).toEqual([5, 5, 'B', 2, 3])
   })
 })

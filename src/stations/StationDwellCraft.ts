@@ -54,41 +54,6 @@ export const RAIN_PUDDLE_CONFIG = {
   maxSkyReflEmissive: 0.13
 } as const
 
-export interface PuddleEvalResult {
-  wetDrive: number
-  puddleMask: number
-  colorScale: number
-  roughness: number
-}
-
-/** CPU mirror of the world-anchored TSL rain puddle shader math for unit testing and calibration. */
-export function evaluatePlatformPuddle(
-  wetness: number,
-  macroNoise: number,
-  midNoise: number,
-  upNormalY = 1,
-  dryRoughness = 0.78
-): PuddleEvalResult {
-  const smooth = (e0: number, e1: number, x: number) => {
-    const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)))
-    return t * t * (3 - 2 * t)
-  }
-  const wet = Math.max(0, Math.min(1, wetness))
-  const wetDrive = smooth(RAIN_PUDDLE_CONFIG.wetnessOnset, RAIN_PUDDLE_CONFIG.wetnessFull, wet)
-  const upFace = smooth(0.75, 0.96, upNormalY)
-  const basin = macroNoise * 0.62 + midNoise * 0.38
-  const threshold = 0.88 + (0.55 - 0.88) * wetDrive
-  const puddleMask =
-    smooth(threshold - RAIN_PUDDLE_CONFIG.edgeSoftLow, threshold + RAIN_PUDDLE_CONFIG.edgeSoftHigh, basin) *
-    wetDrive *
-    upFace
-  const dampScale = 1 + (RAIN_PUDDLE_CONFIG.dampDarken - 1) * (wet * 0.68)
-  const colorScale = dampScale * (1 + (RAIN_PUDDLE_CONFIG.puddleDarken - 1) * puddleMask)
-  const dampRough = dryRoughness + (RAIN_PUDDLE_CONFIG.dampRoughnessMin - dryRoughness) * (wet * 0.78)
-  const roughness = dampRough + (RAIN_PUDDLE_CONFIG.puddleRoughness - dampRough) * puddleMask
-  return { wetDrive, puddleMask, colorScale, roughness }
-}
-
 /**
  * World-anchored TSL procedural rain puddle nodes for horizontal platform asphalt/concrete surfaces.
  * Reuses `getSharedTslNoiseTexture()` (ZERO extra textures, ZERO extra draw calls) and `worldXZ()`.
@@ -135,21 +100,6 @@ export function createPlatformPuddleNodes(
     .mul(puddleMask)
 
   return { puddleMask, dampScale, roughnessNode, skyReflEmissive }
-}
-
-/** CPU mirror of the warm canopy luminaire downward pool falloff directly below each overhead fixture. */
-export function evaluateCanopyPoolFalloff(
-  px: number,
-  pz: number,
-  lx: number,
-  lz: number,
-  radiusM = CANOPY_POOL_LIGHT_CONFIG.poolRadiusM
-): number {
-  const dx = px - lx
-  const dz = pz - lz
-  const d2 = dx * dx + dz * dz
-  const inv2r2 = 1 / (2 * radiusM * radiusM)
-  return Math.exp(-d2 * inv2r2)
 }
 
 /**

@@ -113,9 +113,9 @@ npx wrangler deploy --dry-run   # Verify Cloudflare Workers Static Assets packag
 - **Visual, ground contact & FPS**: 8 reference shots with zero floating trees; a 120-tick cruise per camera mode at a steady 45 FPS with even frame pacing; a repeated cruise with no GPU geometry or texture growth; every HUD control clicked without a frame over 50 ms.
 - **Regions**: fixed shots per audited region (window seats, dusk, bridge, hub approach, both borders, plus low-sun water, window glass and night cabin) within the frame budget, zero floating trees, and an image diff against `src/__tests__/baselines/regions/` (`-- --update-baseline` to approve a change).
 
-GitHub Actions (`.github/workflows/ci.yml`) runs `npm run verify:release -- --ci` on every pull request and push to `main`: all gates, the rendering-stability tests, `check:release` and `docs:check`, without a GPU. The browser checks and `npm run bench:lighting` need real WebGPU, so run them locally before a release and before and after lighting changes (`npm run bench:lighting -- --label before`, then `-- --label after --compare before`).
+GitHub Actions (`.github/workflows/ci.yml`) runs the gates of `npm run verify:release -- --ci` on every pull request and push to `main`, without a GPU, in two jobs side by side: `tests` (the test suite) and `build` (every other gate, and the bake of the station packs when their inputs change). The job `release-guard` passes only when both pass. The browser checks and `npm run bench:lighting` need real WebGPU, so run them locally before a release and before and after lighting changes.
 
-A weekly workflow (`.github/workflows/audit-loop.yml`) runs `npm run audit:loop`: the headless world audit every 2 km around the whole loop.
+A weekly workflow (`.github/workflows/audit-loop.yml`) runs `npm run audit:loop`, the headless world audit every 2 km around the whole loop, and the test suite with `AUDIT_ALL=1`. Some tests look at a sample of the stations in CI; with `AUDIT_ALL=1` they look at all of them.
 
 `npm run docs:sync` regenerates the marked sections of `README.md`, `AGENTS.md` and this file from code; CI fails when they drift.
 

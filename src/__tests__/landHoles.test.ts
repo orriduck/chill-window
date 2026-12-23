@@ -28,3 +28,20 @@ it('has land under the return of a terminus when the train has left it', () => {
     rings.dispose()
   }
 }, 60_000)
+
+it('has land on the line before and behind the near ground', () => {
+  for (const s of [60_000, 2_000_040, 20_000_040]) {
+    const min = s - 720, max = s + 1440, spline = new WorldSpline(s), surface = new UnifiedWorldSurface(spline)
+    surface.ensureCacheAround(s)
+    const rings = new ConcentricTerrainSystem(spline, surface, new THREE.MeshStandardMaterial())
+    rings.rebuildAround(s, spline.sampleLocal(s).worldPos, min, max)
+    rings.group.updateMatrixWorld(true)
+    const down = new THREE.Vector3(0, -1, 0)
+    for (const at of [min - 300, min - 30, max + 30, max + 300, max + 900]) for (const lat of [-120, 0, 120]) {
+      const { pos, flatRight } = spline.sampleLocal(at)
+      const ray = new THREE.Raycaster(new THREE.Vector3(pos.x + flatRight.x * lat, pos.y + 3000, pos.z + flatRight.z * lat), down)
+      expect(ray.intersectObject(rings.group, true).length, `train ${s} m, land ${at - s} m, ${lat} m beside`).toBeGreaterThan(0)
+    }
+    rings.dispose()
+  }
+}, 60_000)

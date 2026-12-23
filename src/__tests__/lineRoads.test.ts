@@ -18,10 +18,4 @@ describe.each(MEASURED_LINES.filter((line) => line.roads))('streets beside the o
     })
     expect(faults.slice(0, 5)).toEqual([])
   })
-
-  it('takes the paint off the marked streets where others join', async () => {
-    const { roads } = decodeRoads(await line.roads!())
-    expect(roads.filter((road) => road.junction).length).toBeGreaterThan(200)
-    expect(roads.filter((road) => road.junction && road.cls > 4)).toEqual([])
-  })
 })

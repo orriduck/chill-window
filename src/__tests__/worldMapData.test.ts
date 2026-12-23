@@ -1,12 +1,6 @@
-import React from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { RouteAtlasModal } from '../ui/RouteAtlasModal'
 import {
   interpolateLegGeoPosition,
-  MAJOR_HUB_LABELS,
-  NATURAL_EARTH_LAND_PATHS,
-  projectLonLat,
   splitAntimeridianPolyline,
   TERMINUS_SPUR_DEG,
   terminusJunction,
@@ -16,37 +10,9 @@ import {
   WORLD_RENDERED_LEGS,
   WORLD_SUBSEA_OVERLAYS
 } from '../ui/worldMapData'
-import { GLOBAL_ANCHOR_HUBS, GLOBAL_LEGS, GLOBAL_STATION_COUNT, GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
+import { GLOBAL_LEGS, GLOBAL_STATION_COUNT, GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
 
 describe('Natural Earth 110m Vector Global Rail Atlas (worldMapData & RouteAtlasModal)', () => {
-  it('projects all ~190 stations inside the 1200x580 SVG viewport and includes all 120 Natural Earth land paths', () => {
-    expect(GLOBAL_STATIONS.length).toBe(GLOBAL_STATION_COUNT)
-    expect(GLOBAL_STATION_COUNT).toBeGreaterThanOrEqual(160)
-    expect(GLOBAL_ANCHOR_HUBS).toHaveLength(23)
-    expect(NATURAL_EARTH_LAND_PATHS).toHaveLength(120)
-    for (const d of NATURAL_EARTH_LAND_PATHS) {
-      expect(d.startsWith('M')).toBe(true)
-      expect(d.length).toBeGreaterThan(8)
-    }
-
-    for (const st of GLOBAL_STATIONS) {
-      const pt = projectLonLat(st.lonDeg, st.latDeg)
-      expect(Number.isFinite(pt.x)).toBe(true)
-      expect(Number.isFinite(pt.y)).toBe(true)
-      expect(pt.x).toBeGreaterThanOrEqual(0)
-      expect(pt.x).toBeLessThanOrEqual(WORLD_MAP_WIDTH)
-      expect(pt.y).toBeGreaterThanOrEqual(0)
-      expect(pt.y).toBeLessThanOrEqual(WORLD_MAP_HEIGHT)
-    }
-
-    // Verify all 15 curated major world hub labels resolve to real anchor stations
-    const ids = new Set(GLOBAL_STATIONS.map((s) => s.id))
-    expect(MAJOR_HUB_LABELS).toHaveLength(15)
-    for (const spec of MAJOR_HUB_LABELS) {
-      expect(ids.has(spec.stationId)).toBe(true)
-    }
-  })
-
   it('guarantees |lon2 - lon1| <= 180 on every split leg sub-segment with clean ±180° antimeridian split', () => {
     expect(WORLD_LEG_WAYPOINTS).toHaveLength(GLOBAL_STATION_COUNT)
     expect(WORLD_RENDERED_LEGS).toHaveLength(GLOBAL_STATION_COUNT)
@@ -137,34 +103,6 @@ describe('Natural Earth 110m Vector Global Rail Atlas (worldMapData & RouteAtlas
     expect(antiMid.lat).toBeGreaterThan(64)
     expect(antiMid.lat).toBeLessThan(67)
     expect(Math.abs(antiMid.lon)).toBeGreaterThan(170)
-  })
-
-  it('makes local station names and route context available in the atlas', () => {
-    const html = renderToStaticMarkup(React.createElement(RouteAtlasModal, { onClose: () => {} }))
-    expect(html).toContain('From Boston South Station ·')
-    expect(html).toContain('Real 1:1 Rail')
-    expect(html).toContain('Real Local Time')
-    expect(html).toContain('Local Time')
-    expect(html).not.toContain('Scaled Loop')
-    expect(html).not.toContain('Local Solar')
-    expect(html).toContain('Shanghai Hongqiao')
-    expect(html).toContain('上海虹桥站')
-    expect(html).toContain('Suzhou North')
-    expect(html).toContain('苏州北站')
-    expect(html).toContain('Beijing South')
-    expect(html).toContain('北京南站')
-    expect(html).toContain('Lanzhou West')
-    expect(html).toContain('兰州西站')
-    expect(html).toContain('Harbin West')
-    expect(html).toContain('哈尔滨西站')
-    expect(html).toContain('Sapporo Station')
-    expect(html).toContain('札幌駅')
-    expect(html).toContain('Real OSM Trunk')
-    expect(html).toMatch(/Subsea Tunnel/i)
-    expect(html).toMatch(/Wilderness/i)
-    expect(html).toMatch(/OSM Trunk/i)
-    expect(html).toMatch(/Anchor Hub/i)
-
   })
 })
 

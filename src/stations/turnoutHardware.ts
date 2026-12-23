@@ -2,17 +2,6 @@
 export const TURNOUT_GAUGE_M = 1.435
 export const TURNOUT_HALF_GAUGE_M = TURNOUT_GAUGE_M * 0.5
 
-/**
- * Exact triangle count emitted per turnout hardware assembly:
- * - 2 tapered switch blades (36 tris)
- * - 2 stretcher bars + 1 drive rod (18 tris)
- * - 1 V-frog wedge + baseplate (14 tris)
- * - 2 flared wing rails (24 tris)
- * - 2 check rails opposite the frog (36 tris)
- * - 1 trackside point-machine box + cap lid + rodding housing (30 tris)
- */
-export const TURNOUT_TRIS_PER_SITE = 158
-
 export type TurnoutPartKind = 'blade' | 'frog' | 'plate' | 'wing' | 'check' | 'rod' | 'box' | 'box-lid'
 
 export interface TrackFrame {

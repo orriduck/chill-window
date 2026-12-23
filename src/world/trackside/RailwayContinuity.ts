@@ -29,8 +29,7 @@ export { WIRE_FADE_END_M, WIRE_FADE_START_M, WIRE_MIN_SCREEN_PX, WIRE_PHYSICAL_H
 
 /** Near hero catenary band: full sculpted 27-box Warren lattice portals around the train. */
 export const CATENARY_NEAR_AHEAD_M = 270
-/** Minimum guaranteed continuous reach of the far ultra-low-poly catenary mast queue ahead of the train. */
-export const CATENARY_FAR_MIN_AHEAD_M = 800
+
 /** Maximum continuous catenary mast queue reach matching the adaptive rail spine. */
 export const CATENARY_FAR_MAX_AHEAD_M = 2400
 /** Longitudinal spacing between double-track catenary portals (s mod 60 = 15, 45). */
@@ -71,115 +70,6 @@ const bridgeArc = bendDiameter * Math.asin((GUARDRAIL_AHEAD_M + 4 + 14) / bendDi
 // WorldStreamer retires rear structures one chunk before pooled props refresh.
 const BRIDGE_BACK_M = 960 - 60
 const BRIDGE_AHEAD_M = Math.ceil((350 + 72 + bridgeArc) / GUARDRAIL_STEP_M) * GUARDRAIL_STEP_M + GUARDRAIL_STEP_M
-
-function clamp01(v: number): number {
-  return v <= 0 ? 0 : v >= 1 ? 1 : v
-}
-
-function smoothstepCpu(edge0: number, edge1: number, x: number): number {
-  const t = clamp01((x - edge0) / Math.max(1e-6, edge1 - edge0))
-  return t * t * (3 - 2 * t)
-}
-
-/** Classify whether a mast at signed offset `dsFromCenterM` uses near sculpted or far low-poly geometry. */
-export function classifyCatenaryMastTier(dsFromCenterM: number): 'near' | 'far' | 'none' {
-  if (!Number.isFinite(dsFromCenterM)) return 'none'
-  if (Math.abs(dsFromCenterM) <= CATENARY_NEAR_AHEAD_M) return 'near'
-  if (dsFromCenterM >= -960 && dsFromCenterM <= CATENARY_FAR_MAX_AHEAD_M) return 'far'
-  return 'none'
-}
-
-export interface WireContinuityEval {
-  halfWidthM: number
-  screenPx: number
-  coverage: number
-  distanceFade: number
-  alpha: number
-}
-
-/**
- * Pure CPU mirror of the WebGPU/TSL overhead wire shader (`PooledCatenaryWire`):
- * - Enforces a screen-space `>= 1 px` width floor (`WIRE_MIN_SCREEN_PX = 1.25 px`)
- * - Applies energy-conserving coverage attenuation when expanded
- * - Applies strictly monotonic distance alpha fade across `180..340 m` (zero hard cutoff before `380 m`)
- */
-export function evaluateWireContinuity(
-  distanceM: number,
-  metersPerPxAt1m = 0.00075
-): WireContinuityEval {
-  const d = Math.max(0.1, Number.isFinite(distanceM) ? distanceM : 0.1)
-  const pxScale = Math.max(1e-6, metersPerPxAt1m)
-  const minHalfW = d * pxScale * (WIRE_MIN_SCREEN_PX * 0.5)
-  const halfWidthM = Math.max(WIRE_PHYSICAL_HALF_WIDTH_M, minHalfW)
-  const screenPx = (halfWidthM * 2) / (d * pxScale)
-  const coverage = Math.max(0.34, Math.min(1.0, Math.pow(WIRE_PHYSICAL_HALF_WIDTH_M / halfWidthM, 0.35)))
-  const distanceFade = 1.0 - smoothstepCpu(WIRE_FADE_START_M, WIRE_FADE_END_M, d)
-  return {
-    halfWidthM,
-    screenPx,
-    coverage,
-    distanceFade,
-    alpha: coverage * distanceFade
-  }
-}
-
-export interface FenceContinuityEval {
-  /** 1 near (< 24 m), smoothly dropping to 0 by 40 m. */
-  diamondWeight: number
-  /** 0 near (< 24 m), smoothly reaching 1 at 40 m+ (translucent grey continuous ribbon). */
-  ribbonWeight: number
-  /** Effective opacity of the non-cutout translucent grey ribbon. */
-  ribbonOpacity: number
-  /** Far fade multiplier (1 up to 260 m, 0 at 420 m). */
-  farFade: number
-  /** Always false: zero alphaTest cutout aliasing/moiré. */
-  usesAlphaTestCutout: false
-}
-
-/**
- * Pure CPU mirror of the WebGPU/TSL chain-link fence shader:
- * Smoothly transitions from anti-aliased diamond mesh (`< 40 m`) to a non-cutout translucent grey
- * continuous ribbon (`>= 40 m`) that blends softly into the ballast/embankment without moiré flash.
- */
-export function evaluateFenceContinuity(distanceM: number): FenceContinuityEval {
-  const d = Math.max(0, Number.isFinite(distanceM) ? distanceM : 0)
-  const ribbonWeight = smoothstepCpu(FENCE_MESH_FADE_START_M, FENCE_RIBBON_SOLID_M, d)
-  const diamondWeight = 1.0 - ribbonWeight
-  const farFade = 1.0 - smoothstepCpu(FENCE_FADE_OUT_START_M, FENCE_FADE_OUT_END_M, d)
-  const ribbonOpacity = 0.46 * ribbonWeight * farFade
-  return {
-    diamondWeight,
-    ribbonWeight,
-    ribbonOpacity,
-    farFade,
-    usesAlphaTestCutout: false
-  }
-}
-
-export interface GuardrailContinuityEval {
-  /** Longitudinal handrail remains unbroken across the entire visible bridge/embankment span. */
-  handrailContinuous: boolean
-  /** Solid continuous longitudinal handrail visibility in [0, 1]. */
-  handrailOpacity: number
-  /** Near-only vertical stanchion weight (1 close up, 0 beyond 58 m -> zero post pop-in ahead!). */
-  postDetailWeight: number
-}
-
-/**
- * Pure CPU mirror of the bridge & embankment guardrail continuity contract:
- * Keeps the longitudinal handrail line continuous out to `620 m` while dissolving dense vertical
- * stanchion posts smoothly across `32..58 m` so posts never pop in ahead of the train.
- */
-export function evaluateGuardrailContinuity(distanceM: number): GuardrailContinuityEval {
-  const d = Math.max(0, Number.isFinite(distanceM) ? distanceM : 0)
-  const handrailContinuous = d <= GUARDRAIL_AHEAD_M
-  const postDetailWeight = 1.0 - smoothstepCpu(GUARDRAIL_POST_FADE_START_M, GUARDRAIL_POST_FADE_END_M, d)
-  return {
-    handrailContinuous,
-    handrailOpacity: handrailContinuous ? 1.0 : 0.0,
-    postDetailWeight
-  }
-}
 
 // ── Runtime WebGPU/TSL Continuity Context & Geometry Builders ──────────────────────────────────
 

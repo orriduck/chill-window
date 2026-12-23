@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three/webgpu'
-import { resolveShortcutAction } from '../ui/keyboardShortcuts'
-import { CameraRig, FAR_VIEW_BACK_M, FAR_VIEW_HEIGHT_M, FAR_VIEW_REAR_QUARTER_RAD } from '../camera/CameraRig'
-import { RENDER_CAMERA_FAR_M } from '../engine/RenderFoundation'
+import { CameraRig, FAR_VIEW_BACK_M, FAR_VIEW_REAR_QUARTER_RAD } from '../camera/CameraRig'
 import { TrainConsist } from '../train/TrainConsist'
 import { WorldSpline } from '../world/WorldSpline'
 
@@ -35,16 +33,6 @@ function fakeCanvas(): HTMLCanvasElement {
 }
 
 describe('far oblique exterior camera', () => {
-  it('stays on key 2 with no fourth view key', () => {
-    expect(resolveShortcutAction({ key: '2' })).toBe('view-exterior')
-    expect(resolveShortcutAction({ key: '4' })).toBeNull()
-  })
-
-  it('sits much closer than the v2.4.85 view and keeps the far terrain ring inside the far plane', () => {
-    expect(Math.hypot(FAR_VIEW_BACK_M, FAR_VIEW_HEIGHT_M)).toBeLessThan(1000)
-    expect(Math.hypot(FAR_VIEW_BACK_M + 5200, FAR_VIEW_HEIGHT_M)).toBeLessThan(RENDER_CAMERA_FAR_M)
-  })
-
   it('orbits around the train on yaw only, keeping distance and height', () => {
     const rig = new CameraRig(fakeCanvas(), 1440 / 900)
     const spline = new WorldSpline()

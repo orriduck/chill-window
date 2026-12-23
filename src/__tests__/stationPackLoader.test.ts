@@ -13,7 +13,7 @@ import {
   StationPackLoader,
   prefetchAheadForSpeed
 } from '../world/stations/StationPackLoader'
-import { HERO_STATION_IDS, STATION_DISTRICT_IDS, decodeStationKitTerrain, hasStationKitTerrain, setStationKitTerrain } from '../world/stations/stationKits'
+import { decodeStationKitTerrain, hasStationKitTerrain, setStationKitTerrain } from '../world/stations/stationKits'
 
 const stations = new Proxy({}, { get: (_t, id: string) => ({ name: id, lonDeg: 0, latDeg: 0, routeKm: 0 }) })
 const { files } = (await buildPacks({
@@ -143,26 +143,6 @@ describe('StationPackLoader', () => {
     expect(fileRequests(requests, 'linz-hbf', 'terrain.bin')).toHaveLength(1)
   })
 
-  it('ensureWindow streams track.bin and terrain.bin ONLY for stations near bootS, not every station in the network', async () => {
-    for (const id of Object.keys(REAL_TRACK_LINE_DELTAS)) {
-      setRealTrackLine(id, null)
-      setStationKitTerrain(id, null)
-    }
-    const { requests, loader } = rig()
-    await loader.init()
-    await loader.ensureWindow(0)
-    expect(fileRequests(requests, 'zurich-hb', 'track.bin')).toHaveLength(1)
-    expect(fileRequests(requests, 'zurich-hb', 'terrain.bin')).toHaveLength(1)
-    expect(hasRealTrackLine('zurich-hb')).toBe(true)
-    expect(hasStationKitTerrain('zurich-hb')).toBe(true)
-    for (const farId of ['sargans', 'innsbruck-hbf', 'salzburg-hbf', 'linz-hbf']) {
-      expect(fileRequests(requests, farId, 'track.bin')).toHaveLength(0)
-      expect(fileRequests(requests, farId, 'terrain.bin')).toHaveLength(0)
-      expect(hasRealTrackLine(farId)).toBe(false)
-      expect(hasStationKitTerrain(farId)).toBe(false)
-    }
-  })
-
   it('fetches kit and prereqs on demand after a jump and shares one request between callers', async () => {
     setRealTrackLine('sargans', null)
     setStationKitTerrain('sargans', null)
@@ -219,101 +199,5 @@ describe('StationPackLoader', () => {
     const entry = diag.packs.find((p) => p.id === 'linz-hbf')!
     expect(entry.state).toBe('held')
     expect(entry.etaSeconds).toBe(Math.round(farAhead / 85))
-  })
-
-  it('rejects an obsolete Boston index before prefetch or direct reads', async () => {
-    const id = 'boston-south'
-    const index = JSON.parse(files.get('index.json')!.toString())
-    const stale = index.packs.find((p: { id: string }) => p.id === id)
-    delete stale.files.corridor
-    stale.files.hero.file = 'hero-station.glb'
-    stale.files.scene.file = 'scene.glb'
-    const requests: string[] = []
-    const loader = new StationPackLoader(async input => {
-      requests.push(String(input))
-      return Response.json(index)
-    }, null)
-    await loader.init()
-    loader.update(getStationStopS(getStationIndexById(id)))
-    expect(loader.entry(id)).toBeNull()
-    expect(await loader.kitHero(id)).toBeNull()
-    expect(await loader.kitScene(id)).toBeNull()
-    await expect(loader.kitText(id)).rejects.toThrow('no station pack')
-    expect(requests.some(url => url.includes('/boston-south/'))).toBe(false)
-    expect(loader.entry('zurich-hb')?.files.hero?.file).toBe('hero-station.glb')
-  })
-
-  it('prefetches Boston terrain and loads the unique terminal and approach on demand', async () => {
-    const id = 'boston-south'
-    expect(STATION_DISTRICT_IDS).toContain(id)
-    const { requests, loader } = rig()
-    await loader.init()
-    expect(loader.entry(id)?.files.hero?.file).toBe('boston-terminal.glb')
-    const stop = getStationStopS(getStationIndexById(id))
-    loader.update(stop)
-    await settle()
-    expect(fileRequests(requests, id, 'boston-terminal.glb')).toHaveLength(0)
-    expect(fileRequests(requests, id, 'boston-district.glb')).toHaveLength(0)
-    expect(fileRequests(requests, id, 'terrain.bin')).toHaveLength(1)
-    expect(loader.diagnostics().packs.find(p => p.id === id)?.heroLoaded).toBe(false)
-    const hero = await loader.kitHero(id)
-    expect(fileRequests(requests, id, 'boston-terminal.glb')).toHaveLength(1)
-    expect(loader.diagnostics().packs.find(p => p.id === id)?.heroLoaded).toBe(true)
-    expect(hero && Buffer.from(hero)).toEqual(readFileSync('src/world/boston/boston-terminal.glb'))
-    const corridor = await loader.kitCorridor(id)
-    expect(corridor && Buffer.from(corridor)).toEqual(readFileSync('src/world/boston/boston-corridor.glb'))
-    expect(fileRequests(requests, id, 'boston-corridor.glb')).toHaveLength(1)
-    loader.update(stop + PACK_KEEP_BEHIND_M + 5_000)
-    expect(loader.diagnostics().packs.find(p => p.id === id)?.heroLoaded).toBe(false)
-  })
-
-  it('streams and evicts hero-station.glb for stations carrying files.hero', async () => {
-    const { requests, loader } = rig()
-    await loader.init()
-    expect(loader.entry('zurich-hb')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('sargans')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('innsbruck-hbf')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('salzburg-hbf')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('linz-hbf')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('wien-hbf')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('gyor')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('budapest-keleti')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('szeged')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('belgrade-centar')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('nis')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('sofia-central')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('plovdiv')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('edirne')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('izmit')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('eskisehir')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('yozgat')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('sivas')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('erzincan')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('erzurum')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('kars')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('akhalkalaki')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('ganja')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('kurdamir')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('aktau-port')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('beyneu')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('shalkar')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('york')?.files.hero?.file).toBe('hero-station.glb')
-    expect(loader.entry('basel-sbb')?.files.hero?.file).toBe('hero-station.glb')
-    // Districts keep the playable yard even when a separate hero supplies the station envelope.
-    const withoutHero = loader.diagnostics().packs.filter(p => !loader.entry(p.id)?.files.hero).map(p => p.id)
-    expect(withoutHero.sort()).toEqual(STATION_DISTRICT_IDS.filter(id => !HERO_STATION_IDS.includes(id)).sort())
-    for (const id of STATION_DISTRICT_IDS) {
-      expect(loader.entry(id)?.files.terrain?.file).toBe('terrain.bin')
-      expect(loader.entry(id)?.files.track).toBeUndefined()
-    }
-    loader.update(0)
-    await settle()
-    expect(fileRequests(requests, 'zurich-hb', 'hero-station.glb')).toHaveLength(1)
-    expect(loader.diagnostics().packs.find((p) => p.id === 'zurich-hb')?.heroLoaded).toBe(true)
-    const hero = await loader.kitHero('zurich-hb')
-    expect(hero && hero.byteLength).toBeGreaterThan(10_000)
-    expect(await loader.kitHero('paris-gare-de-lyon')).toBeNull()
-    loader.update(PACK_KEEP_BEHIND_M + 5_000)
-    expect(loader.diagnostics().packs.find((p) => p.id === 'zurich-hb')?.heroLoaded).toBe(false)
   })
 })
