@@ -24,7 +24,7 @@ npm run score:landscape -- --station <id> --skip-capture --baseline <last scorec
 ```
 
 Output: `docs/landscape/stations/evidence/<version>/<id>/score/scorecard.{md,json}` with the side-by-sides.
-Commit that folder with the art PR. Use real WebGPU renders only, never fakes.
+Do not commit that folder: report the result in chat. Use real WebGPU renders only, never fakes.
 
 ## 2. Scale (0–4 per dimension)
 
@@ -148,6 +148,13 @@ Lead with the verdict and the top three causes. Report the scorecard results in 
 proven (seen in a real render) or inferred (code reading), as in `~/.claude/rules/review-evidence-standard.md`.
 
 ## Gotchas
+
+- **Compare like with like.** Scores from different judges, or with another set of photos, are not comparable: a station can drop when its first photos arrive. Compare the measured parts.
+- **Frame rate tests pass on a black or frozen view.** Run `npm run verify:visual` too, and check that the pictures differ. Time pictures by frames that the engine drew, not by page ticks.
+- **The scorer serves `dist/`.** Build after each code change. It clicks the entry button, which starts the train sound: use `scripts/probe-track-joins.mjs` when the work must stay muted.
+- **Set pictures at 44° field of view, or hold another one:** the camera eases back to 44°.
+- **One GPU run at a time.** With other workers, use the shared lock, start the run first, and do CPU work while it waits. A start that waits over 60 s is a busy GPU, not a broken build. `/tmp` is empty after a restart: keep results in `.verify/`.
+- **Headless and normal Chrome can differ.** Check both before you claim a render result.
 
 - **An ID render must match the real frame, so check it side by side once.** Three traps in the frame-share mask:
   WebGPU applies the renderer's tone mapping on the canvas output even with `toneMapped = false` (set

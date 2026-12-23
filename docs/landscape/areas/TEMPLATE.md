@@ -11,14 +11,14 @@ Copy this file to `<station-id>.md`. The method is in the [`area-design`](../../
 | Travel bearing, open side of the train | |
 | Line in, line out (railway names and end points at 10 km as lat/lon) | |
 | Stops before and after, distance | |
-| Reference card | `docs/landscape/stations/<id>.md` |
+| Reference card, station notes | `docs/landscape/stations/<id>.md`, row in [`NOTES.md`](../stations/NOTES.md) |
 
 ## 2. Inputs
 
 | Input | State | File or source | Height datum, licence, trap |
 | --- | --- | --- | --- |
 | Traced line | | `docs/landscape/stations/osm/<id>.line.json` | |
-| Rail height | | | |
+| Rail height, surveyed or estimated | | | |
 | Ground, whole disk | | `public/stations/<id>.terrain.json` | |
 | Ground beside the line, 2 m or finer | | | |
 | Tracks of the yard and beside the line | | kit field `railM` | |
@@ -60,4 +60,4 @@ Pack size, draw calls from the moving seat, triangles.
 
 ## 9. Record
 
-PRs, rounds, top gap left, measured values, estimated values.
+PRs, rounds, top gap left, measured values, estimated values. No diary: a fault that can come back becomes a check.

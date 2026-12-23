@@ -1,108 +1,22 @@
-# Landscape Plan — Per-Region Art Along the Global Loop
+# Landscape regions
 
-Status: phase 0 (foundation) built (v2.3.0–v2.3.3); phase 1 (Jiangnan pilot) next. Decisions in section 6. Source: the art row "跨洲核心城市与区域地貌精细化" in
-[issue #204](https://github.com/orriduck/chill-window/issues/204).
+A rider looks out of the window and can tell the country or region from the scenery alone: the shape of the land, the trees, the houses, the bridges and the skyline. This page holds the region model, the station table, the budgets of region art and its checks.
 
-**Goal.** A rider looks out of the window and can tell the country or region from the scenery alone:
-the shape of the land, the trees and their colours, the houses, the bridges and the city skyline.
-Examples from #204: Jiangnan and the North China Plain, Hokkaido snow towns, the Pacific Northwest
-rainforest, and the US East Coast cities.
+It is **not** a building method. Order of work, proof and parallel work are in the [`area-design`](../.agents/skills/area-design/SKILL.md) skill. A measured area (real ground, real houses, real land cover) always wins over a region rule: the region only fills what no data gives.
 
-**Approach in one paragraph.** Add one new data layer, the *region*. Every station belongs to one
-region. A region chooses the land shapes, the ground and plant colours, the tree species, the
-building kit, the bridge kit, the far skyline and the weather bias. Regions blend into each other
-over a wide band, so there is no visible seam. The work starts with one pilot region end to end
-(recommended: **Jiangnan**), with the verification tools built *before* the art, so every later
-region reuses the same checks.
+State on 2026-12-23: all 25 regions are mapped, and `jiangnan` is the only one with its own art. Hokkaido has its own houses. Source of the plan: [issue #204](https://github.com/orriduck/chill-window/issues/204).
 
----
+The numbers of the sections are fixed: scripts and tests refer to them.
 
-## 1. Current state
+## 1. Region and corridor profile
 
-### 1.1 How the world is chosen today
-
-All landscape choices come from one table of **25 corridor profiles** in
-[`src/world/GlobalRailNetwork.ts`](../src/world/GlobalRailNetwork.ts) (`CORRIDOR_PROFILES`). Each of the
-190 station rows names one profile (`COMPACT_STATIONS[].profile`). A profile sets:
-
-| Field | What it drives | Where it is used |
-| --- | --- | --- |
-| `landformAffinity` (6 weights) | Mix of `woodland`, `mountain`, `marsh`, `riverForest`, `steppe`, `coast` | `TerrainPatchField.sampleLandformWeights()` → `UnifiedWorldSurface.evaluateMacroWorldHeight()` |
-| `treeSpecies`, `treeDensity` | Which of the 6 tree GLBs grow, and how many | `ForestLodSystem` |
-| `climate` | Snow, wetness, autumn tint, frozen water, aurora, weather odds | `GlobalClimateClock`, terrain/foliage uniforms |
-| `stationStyle` (8 values) | Station building, canopy, platforms | `StationBuilder`, `StationYardArchitect` |
-| `bridgeVariant` (3 values) | `stone-viaduct`, `steel-truss`, `cable-stayed` | `WorldStreamer`, `WorldStructures` |
-| `houseColorHex`, `baseTrackElevationM`, `hillAmplitudeM`, `sinuosity` | House tint, terrain height, curve count | several |
-
-How the pieces are picked along the track:
-
-- **Blend between stations.** Each leg holds the previous station's values for 480 m
-  (`STATION_CORRIDOR_HOLD_M`), then blends to the next station's values over 3.6 km
-  (`CORRIDOR_TRANSITION_M`). Seeded noise then makes patches on both sides of the track.
-- **Settlements.** `sampleSettlementDensity()` sets a zone (`station-core`, `approach`, `outskirts`,
-  `wilderness`) from the distance to the nearest station and its tier (`hub`, `regional`, `halt`).
-  The two wilderness corridors are forced to density 0.
-- **Settlement buildings.** `buildSettlementApproachCluster()` in
-  [`WorldStructures.ts`](../src/world/WorldStructures.ts) places `city-block-a/b/c.glb` near hubs,
-  `chalet-a/b.glb` near towns and halts, and box-built sheds for `arctic-hub`. The station style only
-  swaps one facade material among 4 buckets.
-- **Hub skyline.** `StationBuilder` adds a near "skyline flank" of the same city blocks beside the
-  6-track yard. There is no far skyline.
-- **Landmarks.** Lighthouse and boathouse on coastal legs, observatory, farmhouse (`chalet-b`).
-- **Weather.** Fixed per profile (`weatherWeights`). The sun follows the real date and place, but snow
-  and autumn tint do not follow the real season.
-
-### 1.2 What is still a generic European look
-
-| Element | Today, everywhere on the loop |
-| --- | --- |
-| Village and town houses | Alpine chalets (`chalet-a/b`), also in China, Japan and the USA |
-| City approach and hub flank | Three contemporary mid-rise blocks (`city-block-a/b/c`), 4 facade tints |
-| Trees | 6 European/boreal species: spruce, Scots pine, maple, birch, tundra pine, willow. No bamboo, camphor, poplar, Douglas fir, cedar or palm |
-| Ground | Nordic forest duff, alpine granite, snow, heather/grass tufts, reeds |
-| Land shapes | 6 generic landforms. No paddy terraces, loess, karst, mesas, prairie grid or volcano cones |
-| Bridges | Stone viaduct, steel truss, cable-stayed, chosen per profile. China HSR rides on stone viaducts or steel trusses, not on concrete box-girder viaducts |
-| Trackside | European lattice catenary gantries, Nordic level crossing with snow stakes and a Nordic car |
-| Coast landmarks | Red-and-white Nordic lighthouse and timber boathouse |
-| Far horizon | Ring 2 terrain only. No city towers, no named peaks |
-
-Two structural problems sit under the art problem:
-
-1. **Profiles do not match cultural regions.** Shanghai Hongqiao and Hangzhou East are in the
-   "Qinling Foothills & Yangtze Delta" profile. Suzhou North to Beijing South is one profile, so
-   Jiangnan canals and the North China Plain share everything.
-2. **Every choice is a smooth number blend.** That works for colours and heights. It does not work for
-   "which house kit" or "which tree species", which need a seeded discrete choice.
-
-The 8 station styles are the one place where the look already changes by country. The plan keeps them
-and extends the same idea to the land around the stations.
-
----
+The **corridor profile** (`CORRIDOR_PROFILES` in [`GlobalRailNetwork.ts`](../src/world/GlobalRailNetwork.ts)) holds railway facts: name of the line, curves, tunnels, height, climate. It holds for 480 m after a station and then changes over 3.6 km. The **region** (`src/world/regions/`) holds the look.
 
 ## 2. Region model
 
-### 2.1 Region versus corridor profile
-
-Keep the corridor profile for railway facts (operator, trunk name, sinuosity, tunnels, elevation).
-Add a **region** for the look. Each station row gets an explicit `region` field. A default comes from
-the profile, so the first change is pure data with no visual change.
-
-```mermaid
-flowchart LR
-  S[route distance s] --> L[leg + local s]
-  L --> RW[sampleRegionWeights s, lateral]
-  RW --> C[Continuous blend<br/>palette, landform bias,<br/>fog, weather odds]
-  RW --> D[Seeded discrete pick<br/>tree species, house kit,<br/>ground cover kind]
-  L --> B[Per-structure pick<br/>bridge kit, tunnel portal,<br/>catenary style]
-  C --> T[Terrain + foliage uniforms]
-  D --> P[Placement: ForestLod, GroundCover,<br/>settlement clusters]
-  B --> W[WorldStructures]
-  RW --> K[Far skyline cards at hubs]
-```
-
 ### 2.2 What a region sets
 
-| Group | Fields (proposed `RegionSpec`) | Notes |
+| Group | Fields (`RegionSpec`) | Notes |
 | --- | --- | --- |
 | Land shapes | `landformBias` (adds to the 6 weights), optional new landform ids | New landforms only where the shape is the identity: `paddy` (flat flooded field grid), `loess` (terraced yellow hills), `mesa`, `prairie` |
 | Ground | `groundPalette` (grass, soil, rock, field tints), `fieldPattern` (none, paddy grid, strip fields, prairie section grid) | Done in the terrain TSL shader with uniforms and a procedural mask, not new textures |
@@ -111,13 +25,13 @@ flowchart LR
 | Bridges | `bridgeKit` (`stone-viaduct`, `steel-truss`, `cable-stayed`, new `box-girder`, `canal-arch`) | One kit per leg, picked at the leg's destination region |
 | Trackside | `catenaryStyle`, `fenceStyle`, `crossingKit` | China HSR has no level crossings; Japan has narrow lanes and utility poles |
 | Skyline | `skylineCards` for hubs: 1–3 silhouette cards placed at 2–5 km | Cheap far-field identity (Shanghai, NYC, Seattle + Mt Rainier) |
-| Weather | `weatherBias`, optional `seasonCurve` | Real season is a separate #204 PM row; see open questions |
+| Weather | `weatherBias` | Season comes from date, latitude and height, never from the region |
 
 ### 2.3 How regions blend at borders
 
 - **Region weight along s.** Each station has one region. Between two stations of different regions
   the weight moves from 0 to 1 over a long band: 25 km or 40 % of the leg, whichever is shorter,
-  centred on the leg middle. The band is much wider than the current 3.6 km, because a change of
+  centred on the leg middle. The band is much wider than the 3.6 km of the corridor profile, because a change of
   country should feel gradual from the window.
 - **Continuous values** (colours, landform bias, fog, weather odds) are a plain weighted mix.
 - **Discrete choices** (which tree species, which house) use a seeded per-placement random number `u`.
@@ -125,16 +39,15 @@ flowchart LR
   rendering-stability tests stay valid. At the border, kits mix like real towns do.
 - **Hard borders** only inside the 11 subsea tunnels (decision 4). Example: Sakhalin to Hokkaido
   changes inside the Soya Strait tunnel.
-- **Palette uniforms (phase 0).** `REGION_PALETTE_UNIFORMS` holds one linear-space tint per channel
+- **Palette uniforms.** `REGION_PALETTE_UNIFORMS` holds one linear-space tint per channel
   (grass, soil, rock, foliage), set each frame from the region weights at the train. The tint is the
   region palette divided by `BASE_GROUND_PALETTE`, so the current look gives exactly `1.0` and no
   visual change. A per-vertex region weight can replace the per-train value when art regions need it.
 - **Stations never blend.** A station and its 4.5 km hub radius take 100 % of their own region.
 
-### 2.4 Candidate regions
+### 2.4 Regions and stations
 
-All 190 stations get a region in phase 0, so the system covers the whole loop. In phase 0 every region
-still renders the current look. Only regions marked **Wave** get new art, in that order.
+Every station has one region. **Wave** is the planned order of the art. `regionContract.test.ts` checks this table.
 
 | # | Region id | Stations | Hubs | Ride (approx.) | Identity from the window | Wave |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -166,9 +79,7 @@ still renders the current look. Only regions marked **Wave** get new art, in tha
 
 Ride times assume 180 km/h. Station numbers match `GLOBAL_STATIONS[].stationNumber`.
 
----
-
-## 3. Asset pipeline
+## 3. Assets
 
 ### 3.1 Principles
 
@@ -188,35 +99,15 @@ Ride times assume 180 km/h. Station numbers match `GLOBAL_STATIONS[].stationNumb
    uniforms and procedural masks. New textures only where no shader trick works (bamboo leaf card,
    tile roof normal).
 
-### 3.2 Budget today
+### 3.2 Budgets
 
-| Budget | Limit | Used (v2.2.1) | Headroom |
-| --- | --- | --- | --- |
-| GLB total | 10.00 MB | 6.64 MB (59 GLBs) | 3.36 MB |
-| Texture total | 4.00 MB | 2.43 MB (60 maps) | 1.57 MB |
-| Initial JS gzip | 550 KB | ~544 KB (last figure in `ROADMAP.md`) | ~6 KB |
-| Draw calls | 220 | avg ~165–195, max ~217 (`ROADMAP.md` phases 4–10) | ~3–50 |
-| Frame time | 22.2 ms (45 fps cap) | ~2.6–2.9 ms uncapped on the dev Mac (v2.3.0) | ~19 ms |
-
-Textures, initial JS and draw calls are the tight ones. Region specs are small data and can ship in
-the initial chunk, but region-only code (skyline cards, new landform shaders' setup, review tooling)
-must stay out of it or load with a dynamic `import()`.
-
-### 3.3 Per-region asset list and budget share
-
-Planned split of the headroom, with **+0 steady draw calls** per region (kits replace the generic
-kit; they do not add to it):
-
-| Pool | GLB | Texture |
+| Budget | Limit | Checked by |
 | --- | --- | --- |
-| Shared kits (slab tower, box-girder viaduct, HSR mast, building atlas, skyline card atlas) | 1.00 MB | 0.50 MB |
-| Each of 24 art regions | 90 KB | 40 KB |
-| Total if every region gets art | 3.16 MB of 3.36 MB | 1.46 MB of 1.57 MB |
+| One region | 90 KB GLB, 40 KB textures | `check:regions`. A waiver needs a reason in `scripts/ci/region-budget-waivers.json` |
+| Shared kit | 1 MB GLB, 0.5 MB textures | `check:regions` |
+| All models, all textures, first script | See [`AGENTS.md`](../AGENTS.md). Region files count | `check:budgets` |
 
-This fits, but with almost nothing left for later work. Decision 2 keeps these per-region shares and
-loads them lazily, so the shares are what each region may add on top of the boot set.
-
-**Layout and loading (built in phase 0).**
+### 3.3 Layout and loading
 
 ```
 public/models/regions/<region-id>/<kit>-<name>.glb      kit = building, bridge, tree, skyline, prop, mast
@@ -232,15 +123,7 @@ public/textures/regions/shared/*.webp
   textures, or the shared kit over 1 MB / 0.5 MB, without a waiver in
   `scripts/ci/region-budget-waivers.json` (each waiver needs a reason); any source file that names a
   region URL (so nothing loads at boot); and the GLB rules of section 4.1 check 2.
-- The global `<= 10 MB` GLB and `<= 4 MB` texture totals still count region files.
-
-| Region | New GLBs (examples) | New textures | Shared from other kits |
-| --- | --- | --- | --- |
-| Jiangnan (pilot) | 2 white-wall dark-tile houses, 1 three-storey shop house, 1 slab tower, 1 HSR box-girder span + T-pier, 1 canal stone arch bridge, HSR catenary mast, 2 trees (camphor, bamboo clump), 1 skyline card set (Shanghai, Hangzhou) | bamboo leaf card, dark tile roof normal | willow (existing), slab tower (reused by R10–R12) |
-| North China Plain | brick courtyard house, poplar tree, tower cluster | poplar leaf card | slab tower, box-girder viaduct, HSR mast |
-| Hokkaido | 2 metal-roof houses, snow fence, utility pole line, Japanese mast, volcano skyline card | none (palette only) | spruce, birch, snow (existing) |
-| Pacific Northwest | Douglas fir, western red cedar, sword fern clump, 2 wood-frame houses, Rainier skyline card | moss bark, fern card | steel truss (existing) |
-| US Northeast | brick row house strip, clapboard house, steel-truss variant, NYC + Boston skyline cards | brick facade island in atlas | maple (existing) |
+- The global `<= 10 MB` GLB and `<= 8 MB` texture totals still count region files.
 
 ### 3.4 Draw-call rules
 
@@ -251,12 +134,7 @@ public/textures/regions/shared/*.webp
 - Skyline cards: one instanced draw call for all cards on screen.
 - Target: max draw calls at the busiest hub of each region ≤ 210 (10 below the limit as safety).
 
----
-
 ## 4. Verification
-
-This is the core of the plan. Build it in phase 0, before any region art, and run it on the current
-look first to get a "before" baseline.
 
 ### 4.1 Layers of checks
 
@@ -299,18 +177,17 @@ windows of 4 km, every bridge and tunnel in the region, and the two region borde
 | Same seed, same world | Re-stream 2 km away and back in each region; identical placements and kit picks |
 | Disposal | After leaving a region, geometry and texture deltas return to 0 (`geoΔ = 0`, `texΔ = 0`) |
 
-CI time: the transect list keeps this under about 60 s. A full-loop transect (every 2 km over
-44,771 km) runs as `npm run audit:loop` locally and in a weekly scheduled CI job, not on every PR.
+A full-loop transect (every 2 km over 44,771 km) runs with `npm run audit:loop`,
+and once a week in CI (`audit-loop.yml`).
 
 ### 4.3 Per-region shot pack (local, WebGPU)
 
-New script `scripts/verify-regions.mjs`, built on `scripts/lib/browser.mjs` like
-`verify-player-baseline.mjs`. It uses the existing test handle on `window.__CHILL_WINDOW_ENGINE__`:
+`scripts/verify-regions.mjs` uses the existing test handle on `window.__CHILL_WINDOW_ENGINE__`:
 `setTerrainSeedForTest`, `setClimateForTest`, `setRouteDistanceForTest`, `jumpToStationDwell`,
 `setCameraMode`, `setSeatIndex`, `setWindowLookForTest`, `captureFrame`.
 
 Every shot is fixed: seed, route distance, local time, weather, camera mode, seat and yaw.
-`src/world/regions/RegionShots.ts` builds the 12 shots for any region from the network data (only
+`src/world/regions/RegionShots.ts` builds the fixed shots for any region from the network data (only
 points fully inside the region for the in-region shots); a region spec can pin a shot with
 `verificationShots`. The capture pins the train at the shot's route distance for 30 frames before
 `captureFrame`, so the frame does not depend on timing.
@@ -353,8 +230,8 @@ neighbours of each), then builds `.verify/review/pack/`: the window, bridge and 
 (not the border shots), shuffled under
 neutral names, with a multiple-choice list. The answer key stays in `.verify/review/key/`.
 `-- --serve` opens `review.html` on a local server; Chen submits and the page writes
-`review-result.json`, which is scored at once. The PR for a region attaches the score and the
-confusion pairs.
+`review-result.json`, which is scored at once. Report the score and the confusion pairs
+in chat.
 
 Pass for the pilot: ≥ 80 % correct on its shots, and 0 confusions with `alps`. Later regions also
 need ≥ 80 % against both neighbours.
@@ -381,85 +258,9 @@ is the only review that approves a region. No API SDK or key is needed in the re
 4. Then hold 3 minutes at the region's busiest hub (the HUD hold button) in `window` view, with
    tighter growth limits. For the pilot this is Shanghai Hongqiao.
 
-### 4.6 How it plugs into the release guard
+## 5. Order of the regions
 
-| Command | Adds | CI |
-| --- | --- | --- |
-| `npm test` | Region contract, palette distinctness, headless world audits | yes (already in CI) |
-| `npm run check:budgets` | Per-region asset rows | yes (already in CI) |
-| `npm run check:regions` (new, wired into `check:budgets` like `check-interiors.mjs`) | Socket and footprint gates for region GLBs | yes |
-| `npm run docs:check` | Region count and region-to-station table in README/AGENTS markers | yes |
-| `npm run verify:regions` (new) | Shot pack + image diff for all art regions | no (WebGPU); added to the non-`--ci` part of `verify:release` |
-| `npm run soak:borders` (new) | Border soak + hub perf | no; run before a release that changes a region |
-| `npm run audit:loop` (new) | Full-loop headless transect | weekly scheduled CI job |
-| `npm run review:regions` (new) | Blind review page | no; Chen, per art PR |
-
----
-
-## 5. Phased order
-
-### 5.1 Pilot region: Jiangnan (stations 61–66)
-
-Recommended because:
-
-- **Biggest proof.** It is the furthest from the current European look (white walls, dark tiles,
-  canals, paddies, concrete HSR viaducts). If the blind review can tell Jiangnan from the Alps, the
-  system works.
-- **Stress test included.** It has three hubs in 460 km (Hangzhou East, Shanghai Hongqiao,
-  Nanjing South). The hub perf check meets the hardest case first.
-- **Simple land, rich kit.** The land is flat (delta plain), so terrain risk is low and the work
-  focuses on the kit: houses, bridge, trees, ground pattern, skyline.
-- **High reuse.** The slab tower, box-girder viaduct and HSR mast carry over to North China,
-  Central China and Manchuria (27 more stations).
-- **Named first in #204.** It answers the issue directly.
-
-Alternative if Chen wants a smaller first step: **Hokkaido (stations 90–93)**. It reuses snow,
-spruce and birch, so it is cheaper, but it is also closer to the current Nordic look and proves less.
-
-### 5.2 Phases
-
-| Phase | Scope | Main outputs | Size |
-| --- | --- | --- | --- |
-| 0. Foundation | Region data + blending, all 25 regions mapped with the current look; verification tools; "before" baselines | `src/world/regions/` (`RegionSpec`, `REGION_REGISTRY`, `sampleRegionWeights`), station `region` field, TSL palette uniforms, contract + audit tests, `verify-regions.mjs`, `review:regions`, `soak:borders`, `check-regions.mjs` | M, 2–3 PRs, no visual change |
-| 1. Pilot: Jiangnan | Full kit end to end, through every check in section 4 | ~8 GLBs, 2 textures, `paddy` landform, field-pattern shader, skyline cards, box-girder bridge | L, 3–4 PRs |
-| 2. China and Japan | North China Plain, Central China, Hokkaido | Reuses pilot kit; poplar, brick courtyard house, loess landform, Japanese house kit | M per region |
-| 3. North America showcase | Pacific Northwest, US Northeast, Great Lakes, Canadian Rockies | Rainforest trees and moss, brick and clapboard kits, NYC/Boston/Seattle cards | L |
-| 4. Long wild and steppe legs | Kazakh steppe, Hexi desert, Manchuria, Russian Far East, subarctic, California, Great Basin, Plains, Maritimes, North Atlantic | Mostly palette + landform + 1–2 species each; few buildings | L overall, S–M each |
-| 5. Europe split | Danube, Balkans, Anatolia, Caucasus, Britain, France; Alps stays the baseline | Red-tile, stone terrace, Haussmann kits, hedgerow fields | L |
-
-Order rule after phase 2: pick the next region by (stations × distinctness gain) ÷ asset cost, and
-always run the blind review against its neighbours before moving on.
-
-### 5.3 Planned files (phase 0 and 1)
-
-```
-docs/
-  LANDSCAPE_PLAN.md                 this plan
-  landscape/jiangnan.md             reference links, "must read as" points, approved shots
-src/world/regions/
-  RegionSpec.ts                     types
-  RegionRegistry.ts                 25 region specs, station -> region map
-  RegionSampler.ts                  sampleRegionWeights(), seeded discrete pick
-  RegionShots.ts                    fixed 8-shot plan per region
-  RegionTransects.ts, RegionWorldAudit.ts   headless audit transects and checks
-  RegionAssetStreamer.ts            per-region lazy asset loading
-src/__tests__/
-  regionContract.test.ts
-  regionWorldAudit.test.ts
-  regionAssetGate.test.ts, regionShots.test.ts
-scripts/
-  verify-regions.mjs
-  review-regions.mjs
-  soak-borders.mjs
-  audit-loop.mjs
-  lib/reviewScore.mjs, lib/imageDiff.mjs, lib/ssr.mjs
-  ci/check-regions.mjs
-tools/asset-studio/blender/
-  build_region_assets.py
-tests/baselines/regions/<region>/*.webp
-```
-
----
+The waves are in table 2.4: China and Japan (2), North America (3), long wild and steppe legs (4), the rest of Europe (5). After wave 2, take the next region by (stations × how much clearer it reads) ÷ asset cost. Run the blind review against its neighbours before you go on.
 
 ## 6. Decisions (Chen, 2026-12-14)
 
@@ -468,7 +269,7 @@ These replace the open questions of the first draft.
 1. **Pilot region: Jiangnan** (stations 61–66).
 2. **Size budget: per-region lazy loading.** Each region loads its own assets when the train gets near
    and releases them after it leaves. The initial boot (`<= 550 KB` JS gzip, the boot GLB set) and the
-   global totals (`<= 10 MB` GLB, `<= 4 MB` textures) stay within today's budgets. Each region also has
+   global totals (`<= 10 MB` GLB, `<= 8 MB` textures; textures were 4 MB until 2026-12-18) hold. Each region also has
    its own budget (section 3.3), and `check:regions` fails the build when a region goes over it.
 3. **Review: an AI image pre-check first, then Chen as the only blind reviewer.** The pre-check is a
    cheap early signal on the same shuffled page; it never replaces Chen's answers.
@@ -481,4 +282,4 @@ These replace the open questions of the first draft.
    not be copied into textures. Openly licensed sources (for example Mapillary CC-BY-SA or Wikimedia
    Commons) may be used only within their licence. Every source is listed in `REFERENCES.md` and in
    `docs/landscape/<region>.md`.
-6. **Real seasons wait until after the pilot.** Regions keep the fixed per-profile climate until then.
+6. **Real seasons waited for the pilot. Replaced:** snow and tree leaves now follow date, latitude and height (`src/atmosphere/seasonalSnow.ts`, `src/world/treejs/treeJsSeason.ts`). The ground still reads a fixed `autumnWeight` per corridor profile. Do not add to it.

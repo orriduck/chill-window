@@ -4,25 +4,71 @@ Order of use is top to bottom. The last column lists what you must still change 
 
 | Script or rule | Input | Output | Still fixed to one place |
 | --- | --- | --- | --- |
-| `npm run refs:stations -- osm\|streets\|corridor\|kit --only <id>` | OSM extract | `osm/<id>*.json`, `public/stations/<id>.json` | Nothing. A new `kit` run keeps `gardenCover` and the far mountains. Run check 1 of [`CHECKS.md`](CHECKS.md) after it |
+| `npm run refs:stations -- osm\|streets\|corridor\|kit --only <id>` | OSM extract | `osm/<id>*.json`, `public/stations/<id>.json` | Order and traps: "Start a station" below. A new `kit` run keeps `gardenCover` and the far mountains. Run check 1 of [`CHECKS.md`](CHECKS.md) after it |
 | `npm run refs:stations -- track --only <id>` | OSM rail | `osm/<id>.line.json` | `LINE_VIA` in `tools/station-refs/lib/track.mjs` pins the branch at a junction |
-| `npm run refs:stations -- rails --only <id>` | OSM rail | Surveyed yard tracks, kit fields `railUse` and `railM` | Nothing. Needs `line.json`. Run `kit` after it. Takes about 5 minutes. `--line-m <m>` stops the tracks nearer to the stop |
+| `npm run refs:stations -- rails --only <id>` | OSM rail | Surveyed yard tracks, kit fields `railUse` and `railM` | Nothing. Needs `line.json`. Run `kit` after it. Takes about 5 minutes. `--line-m <m>` stops the tracks nearer to the stop. Take new tracks and fine ground in one step: on coarse ground the yard at Hall lay on a false hill |
 | `node tools/station-refs/lib/railProfile.mjs LINE PROFILE.json.gz` | Surveyed rail with heights (Git LFS, branch `data/global-rail-network`) | `src/generated/lines/<LINE>/profile.ts` | Nothing. A hole in the survey gets a straight grade |
 | `uv run tools/station-refs/swissalti3d/bake.py ID` | 2 m tiles, list with hashes `<ID>.tiles` | `public/stations/<ID>.terrain.json`, 75 m grid | Swiss tiles. Sisters for other countries: `3dep`, `massgis`, `ign-mnt`, `gedtm30` |
+| `uv run tools/station-refs/tirol/bake.py ID` | Land Tirol 5 m ground model, from its WCS service | `public/stations/<ID>.terrain.json`, 75 m grid to 10 km | Tirol only |
+| `uv run tools/station-refs/stoprail.py ID`, then `node tools/station-refs/lib/stops.mjs` | `tools/station-refs/stops/<ID>.json`, `line.json`, fine ground and surface tiles | `src/generated/stops/<ID>.ts`: **estimated** rail height on both sides of a stop | One source today, `tirol/tiles.py`. See "Rail height without a survey" |
 | `uv run tools/station-refs/trackside.py LINE PROFILE.json.gz [arrive]` | Fine ground tiles, surveyed rail | `trackside` block in the terrain file: ground beside the line. Without `arrive` it measures behind the first station, with it before the last one | One source today, `swissalti3d/tiles.py`. A new source needs its own folder with a `tiles.py` |
 | `tools/station-packs/yardGrass.mjs` (part of the pack bake) | Kit with `railM` | Grass cells between tracks | Nothing |
 | Edge rule, `src/world/stations/railEdges.ts` (part of the pack bake) | `trackside` block, houses, tracks | Walls, fences, hedges, rim trees | `EdgeStyle` by country. Today only Switzerland has one; the bake stops with an error for any other country. The open side comes from the line settings |
 | Road decks, `carryDecksOverCuttings` (part of the pack bake) | `trackside` block, road graph | Level bridges, ramps at 8 % | Nothing. Runs only with a `trackside` block |
-| `tools/station-refs/farskyline.py ID LAT LON` | AWS height tiles, zoom 10 | `skyline.mountains` in the kit | Nothing. Done for Zürich. Sargans has the older form, inside `skyline.terrain`. Innsbruck: a trial run works, not kept |
+| `tools/station-refs/farskyline.py ID LAT LON` | AWS height tiles, zoom 10 | `skyline.mountains` in the kit | Nothing. Done for Zürich and Innsbruck. Sargans has the older form, inside `skyline.terrain`. Run `npm test` after it |
 | `python tools/station-refs/legscape.py LINE PROFILE COVER` | Surveyed rail, OSM land areas, AWS height tiles, zoom 12 | `src/generated/lines/<LINE>/scape.ts`, 26 KB for 80 km | Nothing |
 | `python tools/station-refs/legtowns.py LINE PROFILE BUILDINGS` | Surveyed rail, OSM buildings, the kits at both ends | `src/generated/lines/<LINE>/towns.ts`, 227 KB gzip for 41,458 houses | Nothing |
 | `node tools/station-refs/lib/lines.mjs` | Line settings, the three files above | `src/generated/lines/index.ts`. The game reads this index | Nothing. Run it after each change |
-| `gardenCover` in `public/stations/<id>.json` | Your eye | Open ground of a small town is garden, not paving | Set by hand. Sargans has 0.3 |
-| `maxSlope` in `makePlacer` (`StationSurroundings.ts`) | Ground of the kit | No house of a kit on a cliff | On for each station with a ground grid coarser than 75 m. A 75 m survey shows real slopes, so its houses stay |
-| `node tools/station-packs/bake.mjs` | Kits, terrain files, lines | `public/packs/stations/<id>/` | Nothing. It bakes every station and keeps the ones that did not change. The output is not committed; the build runs it |
+| `gardenCover` in `public/stations/<id>.json` | Your eye | Open ground of a small town is garden, not paving | Set by hand, from the built share of the blocks. Innsbruck: 0.35 at the median within 800 m of the stop, 0.14 at 2 km; with 0.35 only the dense centre keeps its paving. Sargans has 0.3 |
+| `maxSlope` in `makePlacer` (`StationSurroundings.ts`) | Ground of the kit | No house of a kit on a cliff | On for each station with a ground grid coarser than 75 m. A 75 m survey shows real slopes, so its real houses stay. The boxes of ring C stand at made-up places: they follow the rule on each grid |
+| `node tools/station-packs/bake.mjs` | Kits, terrain files, lines | `public/packs/stations/<id>/` | Nothing. Same as `npm run packs:bake`. After a change of shared code add `--jobs 6`: 27 s in place of 98 s. It bakes every station and keeps the ones that did not change. The output is not committed; the build runs it |
 | `node scripts/probe-track-joins.mjs --shots FILE` | Dev server | One sheet of views | Nothing. See [`CHECKS.md`](CHECKS.md) |
 
 `LINE` is the name of a file in [`tools/station-refs/lines/`](../../../tools/station-refs/lines/zurich-sargans.json).
+
+## Start a station
+
+```sh
+npm run refs:stations -- streets --only <id> --keep-extracts
+npm run refs:stations -- osm --rederive --only <id> --keep-extracts
+npm run refs:stations -- track --only <id>          # then rails, for the yard
+npm run refs:stations -- visual --only <id>         # needed before palette
+npm run refs:stations -- palette --only <id>
+npm run refs:stations -- viewpoints --only <id>
+npm run refs:stations -- corridor --only <id>
+npm run refs:stations -- kit --only <id>
+npm run packs:bake
+```
+
+- Add the id to `STATION_KIT_IDS` in `src/world/stations/stationKits.ts`. The pack and its index entry come from the bake.
+- **After `osm --rederive`, run `track`, `corridor` and `kit` again.** The rederive can move the origin and the axis, and all of them read that frame. Then read `resolved.snap`: the origin must be on a track.
+- Without `--keep-extracts` each step deletes the map extract and loads it again (Austria: 818 MB). A border station needs the extract of each country. Never let two processes continue the same `.part` file.
+- `rails` takes about 5 minutes: it waits for the public map server.
+- `london-st-pancras` and `paris-gare-de-lyon` need `NODE_OPTIONS=--max-old-space-size=14000` for `osm --rederive`.
+- `palette` needs 3 ground photos or more; else the region colours apply. Remove photos from aircraft and from orbit first: they turned villages blue.
+- Commons answers a busy search with HTTP 200 and an error in the body. Delete that cache file and run again.
+- Real 3D building data beats OSM heights where it exists. Sources and licences: `tools/station-refs/catalog/open-3d.json`.
+- `npm run refs:stations -- qa-overlay --only <id> --manifest` lists open aerial and street pictures to compare with. It blocks sources whose licence does not allow it.
+- Pins for one station (`LINE_VIA`, `STOP_ALONG_M`, `overrides.json`) are in [`railway-craft`](../../../.agents/skills/railway-craft/SKILL.md), section 1. Their values and reasons are in [`NOTES.md`](../stations/NOTES.md).
+- `npm ci` fails when the registry of the Mac does not have a version of the lockfile. Copy `node_modules` from a worktree with the same lockfile (`cp -cR`). Do not link it: `vite` fails on a link. Never commit a registry change.
+
+### Ground height
+
+Without a survey the kit uses AWS height tiles, zoom 12, on a 150 m grid. Look at the lowest and highest value after each run: single tiles had a hole of 190 m. The surveys in use, all at 75 m:
+
+| Station | Source | Height datum |
+| --- | --- | --- |
+| Zürich HB | swissALTI3D, 2 m | LN02 |
+| Innsbruck Hbf | Land Tirol, 5 m | Gebrauchshöhen Adria (EPSG:5778), not LN02 |
+| Boston South | MassGIS 2021, 0.5 m | NAVD88, GEOID18 |
+| New York Penn | USGS 3DEP, 1/3 arc-second | NAVD88 |
+| Paris Gare de Lyon | IGN LiDAR HD, 0.5 m | NGF-IGN69 |
+
+Mask water by polygon before you average: a coarse mask takes islands and wharves for sea. Check two tiles where they overlap. A new outer height can shift the rounding of the whole pack and move near houses by 0.15 m: keep the old vertical origin.
+
+A new source needs an entry in four places: `tools/station-refs/lib/terrainGrid.mjs`, `REFERENCES.md`, `scripts/generate-about-page.mjs`, and the list of allowed addresses in `src/__tests__/aboutPage.test.ts`.
+
+The game line follows the real line for 9.8 km only. At 11.6 km it can be more than 1 km off. Let real ground end before that: at Innsbruck it gives way between 8.6 and 9.9 km. Without this the train stood between two cliffs at 11 km.
 
 ## Start a new line
 
@@ -49,6 +95,23 @@ For a grid outside Switzerland, Python needs `pyproj`: `uv run --with numpy --wi
 - One station keeps one `trackside` block. The tool joins the two sides and leaves a `gap` for the yard.
 - End `trackside` outside the 2,000 m of the kit ground. Inside it the two grounds cut through one another.
 - The general land, its rivers and its water plane move up with the rail (`evaluateSurveyLift`). Measured land, houses and forest follow the stretch.
+
+## Rail height without a survey
+
+A line file needs a survey for the whole leg. A stop file needs only fine ground on both sides of one stop. Innsbruck is the first use. Write `tools/station-refs/stops/<id>.json`:
+
+| Field | Meaning |
+| --- | --- |
+| `source`, `epsg`, `heightDatum`, `credit` | The folder with `tiles.py`, its grid, its heights, its licence line |
+| `fromM`, `toM` | Range on the traced line |
+| `overM` | Height of the stop over the general line. The general water must stay under the rail |
+| `easeM` | Distance back to the general line on each side. Keep the grade under 12.5 ‰ |
+| `openSide` | As in a line file |
+
+- Where the rail lies on the ground, its height is the ground model.
+- On a bridge the ground model gives the street. Take the low part of the **surface** model there: the deck without trains and wires. A bridge under 120 m gets a straight grade.
+- A new source needs `ground_at(station, points, layer)` with the layers `dgm` (ground) and `dom` (surface).
+- The result is **estimated**. Write so in the card, with the difference between raw and smoothed height. A survey replaces it later.
 
 ## Still open
 

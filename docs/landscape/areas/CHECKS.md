@@ -1,6 +1,6 @@
 # Checks before a PR
 
-Five faults on the way from Zürich to Sargans were seen by the reviewer or late. Each one is now a check. Run them all before you open the PR, and once in Round 0: most areas have these faults today.
+Each check comes from a fault that the reviewer saw, or that the worker saw late. Run them all in Round 0, and again after the last bake before you open the PR. A check that passed before the last bake proves nothing: at Innsbruck a later `kit` run opened the horizon again.
 
 ## One sheet of views
 
@@ -26,6 +26,16 @@ Run `node tools/station-packs/bake.mjs` after each change of a kit or a pack too
 
 Repeat the first view at -10, -6, -3, -1, -0.4, 0.4, 1, 3, 6, 10 and 11.6 km. The camera stays outside. Look from the seat in the game as well.
 
+### Before you trust a picture
+
+- **Warm up.** Put the first view twice and judge the second. After a jump the old scene stays until the kit is ready: about 10 seconds.
+- **Same light.** Keep `hour` and `--date` equal in both sheets. Two sheets with different dates had another sun and another grass.
+- **Same state.** Bake both sides new. A forced bake of one station can leave an old cache entry: compare the hash of the served pack. A changed hash is a reason to look, never a saving.
+- **The train moves with the camera.** At a terminus the train can stay at the stop for `at` near 0. If two views look the same, move the camera with `along`. Parked trains far from the train are low-poly.
+- **The view moves.** A frozen view passes the frame rate, draw call and blank tests. Check that the pictures differ from each other.
+- **Restart** `vite preview` after each bake: it keeps the old pack list. Never bake or change the branch while a picture run uses the folder. Use a second worktree for "before".
+- Do not write `&` in a label: the sheet fails.
+
 ## 1. The horizon is closed
 
 *Fault:* at Sargans the horizon was flat and open, like a sea. The kit knew no mountain beyond 9 km. The fault was old, and the worker found it only after a question.
@@ -34,7 +44,7 @@ Repeat the first view at -10, -6, -3, -1, -0.4, 0.4, 1, 3, 6, 10 and 11.6 km. Th
 node -e 'const k=require("./public/stations/"+process.argv[1]+".json").skyline;const t=k.terrain;const b=t.flatMap((x,i)=>Math.max(x??0,k.mountains?.[i]??0)<1.5?[i*2]:[]);console.log(b.length,"of 180 directions under 1.5 degrees:",b.join(" "))' <id>
 ```
 
-- Low directions before and after the fix: Sargans 34 and 0, Zürich 41 and 17. Innsbruck has 19 today.
+- Low directions before and after the fix: Sargans 34 and 0, Zürich 41 and 17, Innsbruck 19 and 1.
 - If there are low directions near mountains, run `farskyline.py` ([`TOOLS.md`](TOOLS.md)).
 - **Pass:** each direction that stays low is really open on the map. Look in that direction in the game, within 3 km of the stop: the ring fades out from 3 to 7 km.
 - The number alone is not proof. At Zürich the first fix changed the number and not the picture, because a station with a 10 km ground file does not read `skyline.terrain`.
@@ -46,7 +56,7 @@ node -e 'const k=require("./public/stations/"+process.argv[1]+".json").skyline;c
 - Take the "slopes" view to both sides. Take it again at each place where a hill comes closer than 1 km.
 - Look for pale boxes on a mountain side, and for a wall that ends above the ground.
 - **Pass:** no box on a slope without a road or neighbours in the aerial photo.
-- *Fix:* the `maxSlope` ratio of the kit. It is on for each coarse ground grid. Do not use a limit in metres: it also removed a real village.
+- *Fix:* the `maxSlope` ratio of the kit. It is on for each coarse ground grid, and for ring C on each grid. Do not use a limit in metres: it also removed a real village.
 
 ## 3. The city does not end at a line
 
@@ -81,10 +91,17 @@ node -e 'const k=require("./public/stations/"+process.argv[1]+".json").skyline;c
 *Fault:* at Innsbruck the new tracks turned the open line at 4 km into a bare strip of ballast without a fence.
 
 - Take the seat view to both sides at 3, 4, 6 and 8 km, before and after the change, on each leg. Use a second worktree with the old commit for "before".
-- Keep the same `hour` and `--date` for both sheets. The sun and the grass follow the date.
 - **Pass:** yard ballast only where three or more tracks lie side by side. No third track beside the two running tracks.
 
-## 7. What else cost rounds
+## 7. The path is free and the tracks join
+
+- `npx vitest run src/__tests__/stationRings.test.ts src/__tests__/realTrack.test.ts src/__tests__/trackConnections.test.ts src/__tests__/yardTrackGraph.test.ts` passes. It walks the whole path to 10.5 km on both sides, and at a terminus the way in and the way out.
+- Run the full `npm test` after `track`, `rails`, `farskyline.py` or `kit`. New data broke tests that used the same station as their example.
+- Look for a tree on a new track, and for a building within 6 m of the track.
+- Keep each test file under 60 seconds. A longer one fails at random with "Timeout calling onTaskUpdate", although every test passed.
+- **Pass:** no footprint on the path, no open track end, no tree on a track.
+
+## 8. What else cost rounds
 
 | Work | Rounds | Why | Do this instead |
 | --- | --- | --- | --- |

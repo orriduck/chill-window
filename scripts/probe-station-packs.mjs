@@ -1,4 +1,4 @@
-// Muted real-browser probe of station pack streaming (.agents/skills/scale-out/SKILL.md "Station packs and streaming").
+// Muted real-browser probe of station pack streaming (.agents/skills/station-surroundings-10km/SKILL.md "Station packs and streaming").
 //   node scripts/probe-station-packs.mjs <scenario> [--url http://127.0.0.1:8791/] [--out .verify/packs]
 // Scenarios:
 //   cold-zurich   fresh visit at Zurich HB, then a reload (second visit must take the packs from Cache Storage)

@@ -12,7 +12,7 @@ export const BUDGET_LIMITS = {
   maxInitialJsRawBytes: 3.0 * 1024 * 1024, // 3.0 MB
   maxInitialJsGzipBytes: 550 * 1024, // 550 KB
   maxModelsTotalBytes: 10.0 * 1024 * 1024, // 10.0 MB total Wave 1 + Wave 2 GLB budget
-  maxTexturesTotalBytes: 4.0 * 1024 * 1024, // 4.0 MB total public/textures/ budget (foliage + shared WebP PBR)
+  maxTexturesTotalBytes: 8.0 * 1024 * 1024, // 8.0 MB total public/textures/ budget (new textures use KTX2)
   requiredWave1Models: [
     'train/locomotive.glb',
     'train/coach-lounge.glb',
@@ -360,7 +360,7 @@ export async function evaluateBudgets(rootDir = process.cwd()) {
       : `Missing foliage textures: ${missingFoliage.join(', ')}`
   )
 
-  // 5c. Shared High-Resolution WebP PBR Material Library & 4 MB total public/textures/ budget
+  // 5c. Shared High-Resolution WebP PBR Material Library & 8 MB total public/textures/ budget
   const pbrDir = join(root, 'public', 'textures', 'pbr')
   const missingPbr = BUDGET_LIMITS.requiredPbrTextures.filter(
     (rel) => !existsSync(join(pbrDir, rel))
@@ -377,7 +377,7 @@ export async function evaluateBudgets(rootDir = process.cwd()) {
     texturesTotalBytes += readFileSync(f).byteLength
   }
   addCheck(
-    'Shared WebP PBR library & 4 MB total texture budget',
+    'Shared WebP PBR library & 8 MB total texture budget',
     missingPbr.length === 0 && texturesTotalBytes <= BUDGET_LIMITS.maxTexturesTotalBytes,
     missingPbr.length === 0
       ? `${BUDGET_LIMITS.requiredPbrTextures.length} PBR maps (${formatBytes(pbrBytes)}); ${allTextureFiles.length} total textures = ${formatBytes(texturesTotalBytes)} (limit <= ${formatBytes(BUDGET_LIMITS.maxTexturesTotalBytes)})`

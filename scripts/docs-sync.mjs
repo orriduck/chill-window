@@ -20,7 +20,7 @@ export const SCRIPT_DESCRIPTIONS = {
   'packs:bake': 'Bake content-hashed station packs (public/packs/) and print the size report',
   'check:interiors': 'Static GLB socket, ground-contact and duplicate-mesh gate',
   'check:regions': 'Per-region lazy asset budgets, boot-set exclusion and region GLB socket / footprint gate',
-  'check:skills': 'Domain skill loop validator: core sections, repo path hygiene, bloat cap, and optional --diff gate',
+  'check:skills': 'Domain skill validator: core sections, repo path hygiene and bloat cap',
   'test:changed': 'Run only Vitest tests affected by current git changes',
   'check:release': 'Static release guard on dist/: cache-busting headers, shipped asset hashes, visible version',
   'smoke:deploy': 'Post-deploy check of the live Worker: version in shipped JS, 200s and _headers cache headers',

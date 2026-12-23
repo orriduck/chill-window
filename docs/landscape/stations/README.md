@@ -4,7 +4,8 @@ Goal of the art track: station by station, make the land within 5 km of each sta
 building and the nearby buildings and roads look close to what OpenStreetMap and photos say is there.
 This folder holds the references. Collection reaches 10 km; detail follows view distance (four rings). Verification:
 [`VERIFY.md`](VERIFY.md). Hand collection: [`COLLECTING.md`](COLLECTING.md). All stations:
-[`INDEX.md`](INDEX.md).
+[`INDEX.md`](INDEX.md). Hand notes per station: [`NOTES.md`](NOTES.md). How to build an area:
+[`area-design`](../../../.agents/skills/area-design/SKILL.md).
 
 ## Rings
 
@@ -30,7 +31,7 @@ AWS Terrain Tiles to 10 km and buildings as occluders, and a cost estimate (tria
 
 ```text
 docs/landscape/stations/
-├── README.md, COLLECTING.md, VERIFY.md, INDEX.md
+├── README.md, COLLECTING.md, VERIFY.md, INDEX.md, NOTES.md
 ├── manifest.json            station table (id, name, lat/lon, region, tier, style, platform side, bearings)
 ├── run-log.json             last run per station and Overpass mirror results
 ├── <id>.md                  station card
@@ -55,8 +56,8 @@ A station gets real surroundings when its id is in `src/world/stations/stationKi
 1. `npm run refs:stations -- kit` packs `osm/<id>.json` and the ring B massing into `public/stations/<id>.json`
    (`tools/station-refs/lib/kit.mjs`). `npm run packs:bake` (also run before `vite` and `vite build`) copies it into
    a content-hashed station pack under `public/packs/` with the terrain grid and the real-track line, so it is
-   fetched, never bundled ([scale-out section 8](../../../.agents/skills/scale-out/SKILL.md#8-station-packs-and-streaming)).
-2. `StationPackLoader` downloads the kit when the stop is 60 km ahead. Within 30 km of the stop, `WorldStreamer`
+   fetched, never bundled ([station packs](../../../.agents/skills/station-surroundings-10km/SKILL.md#4-station-packs-and-streaming)).
+2. `StationPackLoader` downloads the kit when the stop is 60 km ahead, or 20 minutes ahead on a faster train. Within 30 km of the stop, `WorldStreamer`
    imports the `StationSurroundings` chunk, which takes the held kit and builds rings A–D and the roads 3 ms per frame, compiles them off the frame and fades them in (screen dither,
    the meshes stay opaque). It frees them beyond 32 km.
 3. The kit lays the OSM frame rigidly on the stop (origin and heading of the track there), so every building
@@ -75,7 +76,7 @@ A station gets real surroundings when its id is in `src/world/stations/stationKi
    engine fetches before the world is built. The ground shader drops its altitude snow line there (real heights are
    far above the game's compressed snow line); weather snow cover still applies. Every drivable street within 2 km is kept
    (`derive.mjs`) and drawn in dark asphalt on a paved grid. Beside the line: ballast next to and between the
-   tracks, then paving to ±104 m; OSM railway tracks draw the track field; OSM water areas draw the rivers and
+   tracks, then paving only near the tracks and in built-up ground; OSM railway tracks draw the track field; OSM water areas draw the rivers and
    lakes. OSM trees within 1.2 km grow in the forest system as broadleaf trees (`stationKitTrees`), with the
    same near/mid/far LOD as other trees; park trees inside the city use the same species. Canopies stand on posts.
 5. Near the line inside the city there is no grass, snow fence or rock. Forest trees stay out of the city except in
@@ -83,7 +84,7 @@ A station gets real surroundings when its id is in `src/world/stations/stationKi
 6. Ring B draws per building (pitched or flat roofs, 16 window styles) within about 1.5 km of the camera and as
    merged block hulls (`bf`) beyond it, crossfading by screen dither between 1.3 and 1.7 km.
 7. One shared material set (facade with procedural windows, road) serves every station. Ring A, streets and
-   paving, rings C and D are one draw each; ring B is one draw per 1 km chunk near and per 2 km chunk far.
+   paving, rings C and D are one draw each; ring B is one draw per chunk (`RING_B_CHUNK_M`, `RING_B_FAR_CHUNK_M`).
 8. `verify:stations -- --earth-view '@lat,lon,<alt>a,<range>d,<fov>y,<heading>h,<tilt>t'` adds a drone shot from
    the same viewpoint as a Google Earth 3D view, to compare side by side. Earth is only looked at, never copied.
 9. When the kit loads, `StationPanorama.ts` paints a closed 360° city ring seen from the stop (ring B blocks beyond
@@ -115,7 +116,7 @@ region that is still downloading. Raw downloads stay in
 | Wikimedia Commons and Wikidata APIs | Work |
 | Panoramax API | Works |
 | Mapillary Graph API | Needs an access token (`MAPILLARY_ACCESS_TOKEN`) |
-| KartaView API (`api.openstreetcam.org`) | No answer (connection fails) |
+| KartaView API (`api.openstreetcam.org`) | No answer. The code uses `api.kartaview.org` now; not measured here |
 | Sketchfab search API | Works (licence needs a second call per model) |
 | Geofabrik downloads (`download.geofabrik.de`) | Works; used for the 10 km collection |
 | YouTube search and watch pages | Work (no API key; links and chapters only) |

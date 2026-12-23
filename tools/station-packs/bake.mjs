@@ -1,5 +1,5 @@
 // Offline bake of station packs: one content-hashed folder per kit station under public/packs/, plus a small
-// public/packs/index.json the client reads first. See .agents/skills/scale-out/SKILL.md "Station packs and streaming".
+// public/packs/index.json the client reads first. See .agents/skills/station-surroundings-10km/SKILL.md "Station packs and streaming".
 //   node tools/station-packs/bake.mjs [--out <dir>] [--report] [--force] [--jobs <n>]
 // `--jobs` fills the cache with n processes first: a change of shared code then takes 25 s in place of 100 s.
 // Runs before `vite` and `vite build` (package.json predev / prebuild). Output is deterministic and gitignored.

@@ -7,7 +7,7 @@ baseline are in [`../jiangnan.md`](../jiangnan.md).
 
 This folder holds links, licence notes and small derived data only. No photo is copied into the repo.
 Photos used for study stay outside git. A photo may become part of a texture only within its licence
-(attribution; share-alike for CC BY-SA) and only after it is listed in [`REFERENCES.md`](../../REFERENCES.md).
+(attribution; share-alike for CC BY-SA) and only after it is listed in [`REFERENCES.md`](../../../REFERENCES.md).
 Google Street View and Google Maps imagery is never copied ([terms](https://www.google.com/help/terms_maps/)).
 
 | File | What it holds | Licence of the data |
