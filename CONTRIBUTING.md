@@ -6,6 +6,7 @@ Thanks for helping. This file is the way in for code, art and data. The rules th
 | --- | --- |
 | Know the hard rules (rendering, budgets, 45 fps, UI) | [`AGENTS.md`](AGENTS.md) |
 | Build or improve a station, its surroundings or the line to the next stop | [`area-design`](.agents/skills/area-design/SKILL.md), the one building method |
+| Add or change any track, switch, siding or yard | [`track-tool`](.agents/skills/track-tool/SKILL.md), which lays every track |
 | Work on the train or a carriage | [`rolling-stock-craft`](.agents/skills/rolling-stock-craft/SKILL.md), judged with [`train-acceptance`](.agents/skills/train-acceptance/SKILL.md) |
 | Understand the engine layers | [`ARCHITECTURE.md`](ARCHITECTURE.md) |
 | Debug the scene | [`docs/DEBUG.md`](docs/DEBUG.md) |
@@ -39,9 +40,10 @@ Debugging: `?debugCamera=1` adds a free camera API (`window.__chillDebug.camera`
 ## Before you open a pull request
 
 1. Keep the change to one subject. Edit only files that belong to it.
-2. Run `npm run verify:release`. Without a WebGPU machine, run `npm run verify:release -- --ci` and say so in the PR.
-3. Report numbers and what you looked at in the PR text. Do not commit screenshots, videos, scorecards or other verification output.
-4. One PR alone raises the version in its last commit (`npm run version:bump`). When several PRs are in flight, `npm run merge:pr` sets the version at the merge.
+2. Follow the test rule in [`AGENTS.md`](AGENTS.md).
+3. Run `npm run verify:release`. Without a WebGPU machine, run `npm run verify:release -- --ci` and say so in the PR.
+4. Report numbers and what you looked at in the PR text. Do not commit screenshots, videos, scorecards or other verification output.
+5. One PR alone raises the version in its last commit (`npm run version:bump`). When several PRs are in flight, `npm run merge:pr` sets the version at the merge.
 
 The [pull request template](.github/pull_request_template.md) asks for the same.
 

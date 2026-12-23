@@ -22,7 +22,7 @@ This skill governs everything **outside the station building/platforms** within 
 | Road Stage B2 (2–10.5 km SDF splat) | `tools/station-packs/bakeRoadSplat.mjs` (`roads.png`, 4-bit gray PNG) | `src/world/stations/roadSplat.ts`, `WorldStreamer.ts` (terrain), `StationKitMaterials.ts` (kit pads) |
 | Coastline sea/bay polygonization | `tools/station-refs/lib/coastline.mjs` (called by `derive.mjs` & `corridor.mjs`) | `buildWater` (`StationKitGeometry.ts`) |
 | Station DEM (`terrain.bin`) | `tools/station-refs/lib/terrain.mjs`, `terrainGrid.mjs` (`121×121 @ 150 m`, or `309×309 @ 75 m` with a survey, Int16 dm) | `applyStationKitFlatten` (`stationKits.ts`), `UnifiedWorldSurface.ts` |
-| Seasonal snowline & apron micro-detail | Zero extra textures (reuses `SharedSeamlessTslNoiseLUT`) | `src/world/stations/StationKitMaterials.ts` (`evaluateKitSnowMask`, `groundWithSplat`) |
+| Seasonal snowline & apron micro-detail | Zero extra textures (reuses `SharedSeamlessTslNoiseLUT`) | `src/world/stations/StationKitMaterials.ts` (`groundWithSplat`) |
 | Pack v2 bundler & cache streaming | `tools/station-packs/bake.mjs`, `bakeGlb.mjs` | `src/world/stations/StationPackLoader.ts` (`chill-window-packs-v1`) |
 
 ### Ring & Corridor Radii
@@ -46,7 +46,7 @@ npm run refs:stations -- kit --only <id>
 npm run packs:bake
 
 # Static & unit verification (no GPU)
-npx vitest run src/__tests__/stationRings.test.ts src/__tests__/roadMetrics.test.ts src/__tests__/roadTerrainConformance.test.ts src/__tests__/stationKitSnowApron.test.ts
+npx vitest run src/__tests__/stationRings.test.ts src/__tests__/stationKitTerrain.test.ts
 npm run check:packs
 
 # Muted WebGPU visual & streaming verification (wrap in GPU lock when concurrent workers run)
@@ -57,7 +57,7 @@ npm run score:landscape -- --station <id> --runs 3 --approach
 
 ### Hard Budgets & Invariants
 
-- **Pack v2 size (`scripts/ci/check-packs.mjs`):** `<= 4.0 MiB` raw and `<= 1.50 MiB` gzip per station pack; `public/packs/index.json <= 32 KB` gzip.
+- **Pack size:** the limits are in `scripts/ci/check-packs.mjs`.
 - **WebGPU Fragment sampled-texture cap (`WorldStreamer.ts`):** the limit is 16. `terrainMat` used 10 after its maps were packed in arrays (`terrainTextureArray.ts`), `roads.png` included. Count again before you add one, and derive roughness/detail from existing albedo or `SharedSeamlessTslNoiseLUT`.
 - **Zero floating buildings on steep DEM (`StationKitGeometry.ts`):** `buildRingB`, `buildRingBFar`, `buildRingC`, and `buildRingD` sample all footprint corners (`<= 16` verts) for minimum base height (`floating > 0.5 m === 0`, proven on `istanbul-marmaray` Üsküdar and `tbilisi-central` Kura canyon).
 - **Exact reserve-box exclusion (`placedBlocked()`):** uses Liang-Barsky segment-vs-AABB intersection so diagonal building edges never clip yard or track reserve boxes even when all 4 corners lie outside.
@@ -69,17 +69,17 @@ npm run score:landscape -- --station <id> --runs 3 --approach
 ## 3. Domain-Specific Gotchas (File-Cited)
 
 **Joins and paint.** Check the baked mesh, not the source: quantisation moves edges.
-- Keep the original setback until the GLB is quantised. Ends that were rounded apart missed their junction by up to 9.1 cm ([Beijing South](../../../tools/station-packs/beijingSouth.test.mjs)). Keep the original grade below clipped frontage caps ([frontages](../../../docs/landscape/stations/FRONTAGES.md)).
-- To remove a buried or lifted road, skip its asphalt and paint at emission. Removing it from the junction inputs moved a crossing 2.5 m. When you raise a crossing, remove its flat source rows ([Boston cover](../../../src/__tests__/bostonCover.test.ts)).
+- Keep the original setback until the GLB is quantised. Ends that were rounded apart missed their junction by up to 9.1 cm. Keep the original grade below clipped frontage caps ([frontages](../../../docs/landscape/stations/FRONTAGES.md)).
+- To remove a buried or lifted road, skip its asphalt and paint at emission. Removing it from the junction inputs moved a crossing 2.5 m. When you raise a crossing, remove its flat source rows.
 - Probe each join of two decks at its own height. A ray from above hits the upper road and misses the gap below.
 - Check whole stripe rectangles against the lane triangles. A mapped centre does not keep the paint on the road ([Paris Bercy](../../../docs/landscape/stations/footways/paris-gare-de-lyon.json)).
 - A detached walk has no lane edge: take its direction from the map and its edges from the aerial photo. Drop a part that overlaps lanes or rail clearance ([Zollstrasse](../../../docs/landscape/stations/footways/zurich-hb.json)).
-- Simplify an outer junction only by points on a straight edge. A free collapse to three or four corners cut the roads off (`src/__tests__/roadJunctionAttachments.test.ts`).
+- Simplify an outer junction only by points on a straight edge. A free collapse to three or four corners cut the roads off.
 
 **Ground and origin.**
 - A changed outer height moves the shared quantisation origin: near houses moved by up to 0.15 m. Keep the old vertical origin and compare decoded positions inside 2.8 km ([Hongqiao](../../../tools/station-refs/gedtm30/shanghai-hongqiao.md)).
 - Apply `alignDistrict` before you project a survey. Filter water and dry ground apart across tile joins ([IGN](../../../tools/station-refs/ign-mnt/bake.py), [3DEP](../../../tools/station-refs/3dep/README.md)).
-- In a test, sync the surface cache to the stop and check that a point outside the core changes: the cache starts at route zero, so unchanged heights can be a false pass. On a bend, search the streamed section before you apply the radial limit ([Penn](../../../src/__tests__/pennTerrain.test.ts), [kit terrain](../../../src/__tests__/stationKitTerrain.test.ts)).
+- In a test, sync the surface cache to the stop and check that a point outside the core changes: the cache starts at route zero, so unchanged heights can be a false pass. On a bend, search the streamed section before you apply the radial limit ([kit terrain](../../../src/__tests__/stationKitTerrain.test.ts)).
 - When a station point misses the platforms, move buildings, streets, water, green, far landmarks and heights together, and drop the visibility tiles of the old origin ([six cities](../../../docs/landscape/stations/studies/six-city.md)).
 - Ground follows building cover: no building near keeps the land, under 10 % cover is garden, more is paving. `gardenCover` changes that limit for a small town.
 - Four buildings and no trees left a bare field at -1,790 m under the 2 km city mask. Keep the regional land beyond the first row ([Jinghu](../../../docs/landscape/stations/studies/jinghu.md)).

@@ -7,10 +7,12 @@ description: The one automatic tool for all railway track in Chill Window - rail
 
 One input, one output, no exceptions: a station or a line gives the tool a graph, and the tool draws the track. Never draw a rail, a sleeper or ballast anywhere else, and never repair one station by hand. Change the tool.
 
-Status: the tool lays every track of the game: the running lines, the station kits, the station yards and the Boston to Portland line. [`station-track`](../station-track/SKILL.md) describes the graph builders that feed the tool.
+Status: the tool lays every track of the game: the running lines, the station kits, the station yards and the Boston to Portland line. Three builders feed it: the station yard, the station kit and the running lines.
 
 | File | Holds |
 | --- | --- |
+| `src/stations/yardTrackGraph.ts`, `yardTrackGeometry.ts` | Builder of a station without a kit: Track 2, the sidings and their switches |
+| `src/world/stations/kitTrackGraph.ts` | Builder of a kit station: the map tracks out to the kit radius |
 | `src/world/trackNetwork.ts` | The graph: shared bed, borders, heights at joints, sleepers |
 | `src/world/trackSection.ts`, `trackMeshes.ts` | Dimensions; meshes from the laid pieces |
 | `src/stations/trackSwitches.ts`, `turnoutHardware.ts` | Where a switch lies; blades, frog, check rails, drive |
@@ -83,8 +85,7 @@ Running lines: while the train rides, about 1 ms per frame, 1 ms for a tile. The
 
 ## 5. Limits
 
-- 45 fps with a moving train on the target Mac, no frame above 50 ms from the tool.
-- Pack 4 MB raw and 1,536 KB gzip. Initial JS 550 KB gzip.
+- The frame rate and size limits are in [`AGENTS.md`](../../../AGENTS.md). The tool causes no frame above 50 ms.
 - At most four draw calls per station for the tool: bed, ballast, rails and sleepers. Four more for the running lines.
 
 ## 6. Checks in the bake
@@ -99,7 +100,7 @@ Running lines: while the train rides, about 1 ms per frame, 1 ms for a tile. The
 | In the ground | The land stands more than 0.42 m over the base of a track |
 | End in the air | A dead end hangs more than 1.5 m over the land |
 
-`trackAnchoring.test.ts` lays the running lines at every stop of the game and fails on a crossed sleeper, a step or a bed over a rail.
+`trackAnchoring.test.ts` lays the running lines at every tenth stop, and at all stops in the weekly run. It fails on a crossed sleeper, a step or a bed over a rail.
 
 A fault that is not in `tools/station-packs/trackKnown.json` stops the bake. The list may get shorter, never longer. `node tools/station-packs/trackCheck.mjs` prints all faults in about 45 s; `--write` writes the list anew, so use it only after you have removed a fault.
 
@@ -114,25 +115,44 @@ Causes of the rows that are left:
 
 At York, Paris, Beijing and Istanbul the line crosses water on a bank, not on a bridge. The input has no bridge there. Read the mapped bridges into the graph (track type "bridge"), report each crossing of water without one, and give the bed a clean end at both abutments.
 
-## 7. Known traps
+## 7. The builders
 
-- Two beds drawn over each other flicker, and the sleepers of one stick out of the other. Lifting one bed by 1 cm only hides it from far away.
-- A centre line simplified to 2 m misses its switch. Stitch the ends first (`kitTrackGraph.ts`).
+**Yard** (`solveYardTrackGraph`). Each siding leaves its parent by a switch of `clamp(10 m x |dx|, 42, 90)`. The switches of one throat follow each other with a gap of 6 m and stay 3 m clear of a platform. A terminus has one throat; its sidings end at the buffers. The yard bends with the line.
+
+**Kit** (`buildKitTrackGraph`), in this order:
+
+1. Snap each open end within 3 m to another track. The compiler simplifies at 2 m, so ends miss their switch.
+2. Cut where a track runs on the game bed or leaves the kit radius. Drop open pieces under 30 m.
+3. An end without a partner becomes a switch (within 40 m of a game track) or a dead end with a buffer stop.
+4. Ease a switch onto the nearest game track. Find the join by inverting `placer.track()` (`shiftLateral`), never with `placer.line()`: at a terminus the two disagree by up to 56 m.
+5. Set each flat surface to `kitFlatY`; beds on `ground.high` floated up to 2.5 m. Within 4 to 9 m of a game track the bed takes the rail height.
+6. Snap the joints again: a switch can move its partner (York: 11 m).
+
+Look at a join: `node scripts/probe-track-joins.mjs --url <dev server> --station <id> --shots FILE` ([`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md)). It waits for the kit and makes no sound.
+
+## 8. Known traps
+
+- Two beds over each other flicker. Lifting one by 1 cm only hides it from far away.
 - On a reversing station the line has two branches. Ask for the branch, not only for the nearest point.
 - Boston track is canted. A bed without the cant cuts the lower sleeper ends.
-- Terrain has three detail rings. The foot of the slope must reach the lowest one, or the bed floats.
+- The foot of the slope must reach the lowest of the three terrain rings, or the bed floats. The ground under the ballast stays below the crown (`trackCrownY`), or grass shows between the sleepers.
 - Grass and yard plants need the new track lines too (`trackClearance.ts`).
-- The rail in a kit and the rail of the game line meet at the switch. Compare height and direction there, not only position.
-- A picture from above hides steps. Look from the ground, from the seat and from the front too.
-- A pad of ballast can hide a hole in the terrain. The pads at Zürich hid 90 m without land behind the return of the terminus. Look at the land itself after you remove ground geometry.
-- Tracks that meet must have one height at the joint. A track that is levelled alone leaves sleepers in the air there.
-- The world position of the line changes on a jump and on a recentre of the origin. Compare `getRebaseVersion` and the pose before you reuse a tile, or the track lies beside its place.
-- At a terminus the two branches run beside each other: 0.9 km at Zürich, 2.8 km at Budapest, 3.8 km at Szeged. There the other branch is the right-hand track of the rider. Where the branches part, the second track of the travelled branch takes over in the same place (`sharedWay` in `secondTrack.ts`), so the rider always has two tracks. Without a survey, the other branch takes the height of the travelled one and is not drawn past that place, because the land follows the travelled branch.
-- Two pieces can each expect the other to draw a track, and then nobody draws it. The test "draw both tracks of the branch that the train uses" looks at the drawn tracks, not at the rule.
-- The bed ends at its own foot. A tunnel needs a floor from wall to wall, with its own corner points, or the light of the floor climbs the wall.
-- The railway ground colour follows the line. Leave it out above a tunnel, or a brown strip lies on the grass.
-- A track can start in the middle of a segment of its neighbour. Split the neighbour there first, then look for the places where the shape changes. Without this, 41 more small holes stood in the bed.
-- three.js sends only the listed ranges of a buffer when there is one. When a whole buffer changes, list it as a range too. Without this, old tracks stayed in view after a move of the origin.
-- 3D sleepers of the running lines end 320 m from the middle of the train. A test camera farther ahead sees none.
-- A street that goes under or over a yard must stop at the first track (`betweenTracks`). A piece between two tracks shows as a grey plate.
-- The place in the check list is measured along the axis of the stop, not along the line. On a curve the two differ.
+- Where a kit rail meets the game rail, compare height and direction, not only position. A track that ends on the game track at an angle keeps that angle (`bendAtSwitch`).
+- A track steeper than 1 : 4 against the line passes over or under it. Do not draw it level.
+- Tracks that all stop on one line are the edge of the data. The `rails` command keeps the tracks near the real line out to 10.5 km (`railM`).
+- A new kit field is missing in the game until `bakeGlb.mjs` lists it. Read a pack kit through `unpackKitRows`.
+- The bake and the game must read one line height. The two lines of a reversing station keep one height for 1.17 km past the fold (`evaluateElevation`), or the land buries the yard.
+- A measured line needs plan, rail height and ground that agree. Move the general land with the rail (`evaluateSurveyLift`), hide the general water below it (`lowM`), and carry bridges from rim to rim (`carryDecksOverCuttings`).
+- Boston South keeps its old level ground (`LEVEL_APRON_KIT_IDS`): its paving was fitted to it.
+- A picture from above hides steps. Look from the ground, the seat and the front, every 100 m of a yard.
+- A pad of ballast can hide a hole in the land. Look at the land after you remove ground geometry.
+- Tracks that meet have one height at the joint.
+- The world position of the line changes on a jump and on a move of the origin. Compare `getRebaseVersion` and the pose before you reuse a tile.
+- At a terminus the two branches run beside each other for up to 3.8 km (Szeged). Where they part, the second track of the travelled branch takes over in the same place (`sharedWay` in `secondTrack.ts`), so the rider always has two tracks. Without a survey, the other branch takes the height of the travelled one and ends there.
+- Two pieces can each expect the other to draw a track. Check the drawn tracks, not the rule.
+- A tunnel needs a floor from wall to wall, with its own corner points. Leave out the railway ground colour above a tunnel.
+- A track can start in the middle of a segment of its neighbour. Split the neighbour there first.
+- When a whole three.js buffer changes, list it as a range too, or old tracks stay in view.
+- 3D sleepers of the running lines end 320 m from the middle of the train. A camera farther ahead sees none.
+- A street under or over a yard stops at the first track (`betweenTracks`).
+- The check list measures along the axis of the stop, not along the line. On a curve the two differ.
