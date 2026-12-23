@@ -31,7 +31,7 @@ const MINOR = new Set(['unclassified', 'residential', 'living_street', 'road'])
 const GREEN_MIN_M2 = 3_000
 const WATER_MIN_M2 = 2_000
 
-function lineWithin(line, maxM) {
+export function lineWithin(line, maxM) {
   const out = [line[0]]
   let len = 0
   for (let i = 1; i < line.length && len < maxM; i++) {

@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { uniform } from 'three/tsl'
 import { buildBostonHarbour, type BostonHarbour } from './BostonHarbour'
 import { pennWestGallery } from './PennWestGallery'
 import { computeStationYardLayout } from '../../stations/StationYardArchitect'
@@ -50,10 +51,15 @@ import {
   disposeRoadSplatTexture,
   stationKitRoadSplat
 } from './roadSplat'
+import { buildYardCatenary, newYardWires, yardWireGeometry } from './yardCatenary'
+import { type YardTrainBinder, type YardTrainCar, placeYardTrains } from './yardTrains'
+import type { KitLineRow, KitTrackGraph } from './kitTrackGraph'
+import { WIRE_FADE_END_M, createCatenaryWireMaterial, wirePxScale } from '../trackside/catenaryWire'
 import { createStreetPropGeometries, streetPropColourHex } from './streetPropGeometry'
 import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
-import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitPanoramaFor, setStationKitTreesFor, stationKitCorridor, stationKitHero, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
+import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitPanoramaFor, setStationKitTreesFor, setYardGantries, stationKitCorridor, stationKitHero, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
+import { unpackKitRows } from './kitRows'
 
 type Node = any
 
@@ -86,6 +92,8 @@ const CORRIDOR_NEAR_CHUNK_M = 2_000
 const CORRIDOR_FAR_CHUNK_M = 4_000
 /** Spatial chunk size (m) for runtime OSM rail beds & turnouts (enables frustum culling of behind-camera corridors). */
 export const KIT_RAIL_CHUNK_M = 1_400
+/** The tracks along the line reach 10 km out; a few wide chunks hold the far ones. */
+const KIT_RAIL_FAR = { fromM: 2 * KIT_RAIL_CHUNK_M, chunkM: 4 * KIT_RAIL_CHUNK_M }
 const KIT_RAIL_3D_CHUNK_M = 1_000
 const KIT_RAIL_SLEEPER_CHUNK_M = 600
 /** Number of radial wedges inside 2 km for baked `roads_outer` (<= 5 total meshes across 10 km kits). */
@@ -109,6 +117,10 @@ const TERMINUS_STRAIGHT_M = 2_000
 /** `along` given to points near a terminus's departure line beyond the junction: before the yard, so only the line corridor applies. */
 const DEPARTURE_ALONG_M = 100_000
 const YARD_MARGIN_M = 6
+/** The main platform's outer end; surveyed tracks stop this far before platforms and sidings. */
+const PLATFORM_ALONG_M = -300
+const PLATFORM_END_ALONG_M = 40
+const THROAT_CLEAR_M = 12
 const MAIN_TRACK_LEFTS = [0, -DOUBLE_TRACK_SPACING_M]
 const MAIN_BALLAST_LEFT: [number, number] = [-DOUBLE_TRACK_SPACING_M - 4.8, 4.5]
 
@@ -214,6 +226,10 @@ export function stationExclusion(stationId: string, stopS: number): KitExclusion
   const mainEnd = Number.isFinite(end) ? end : Number.isFinite(foldAlong) ? throughContinuationEndZ(yard, yardGraph) : Infinity
   const all: [number, number] = [-Infinity, mainEnd]
   const yardAlong: [number, number] = [YARD_ALONG[0], Math.min(YARD_ALONG[1], end + TERMINUS_HALL_AHEAD_M)]
+  // Platforms and straight sidings own their ballast. In the throat before them the surveyed tracks join in.
+  const throat = Math.max(yardAlong[0], Math.min(...yardGraph.sidings.map((sd) => sd.z0), ...yard.extraPlatforms.map((p) => p.centerZ - p.length / 2), PLATFORM_ALONG_M) - THROAT_CLEAR_M)
+  const farThroat = Math.max(...yardGraph.sidings.map((sd) => sd.z1), ...yard.extraPlatforms.map((p) => p.centerZ + p.length / 2), PLATFORM_END_ALONG_M) + THROAT_CLEAR_M
+  const yardLeft = { left0: yard.yardMinX - 2.5, left1: Math.max(yard.yardMaxX, MAIN_BALLAST_LEFT[1]) }
   return {
     trackMinLeft: TRACK_MIN_LEFT,
     trackMaxLeft: TRACK_MAX_LEFT,
@@ -224,15 +240,22 @@ export function stationExclusion(stationId: string, stopS: number): KitExclusion
       ...yardGraph.sidings.map((sd) => ({ along0: sd.z0, along1: Math.min(sd.z1, end), left: sd.x }))
     ],
     ballast: [
-      { along0: all[0], along1: all[1], left0: MAIN_BALLAST_LEFT[0], left1: MAIN_BALLAST_LEFT[1] },
-      { along0: yardAlong[0], along1: Math.min(yardAlong[1], mainEnd), left0: yard.yardMinX - 2.5, left1: Math.max(yard.yardMaxX, MAIN_BALLAST_LEFT[1]) }
-    ]
+      { along0: all[0], along1: all[1], left0: MAIN_BALLAST_LEFT[0], left1: MAIN_BALLAST_LEFT[1], shared: true },
+      { along0: yardAlong[0], along1: throat, ...yardLeft, shared: true },
+      { along0: throat, along1: Math.min(yardAlong[1], mainEnd, farThroat), ...yardLeft },
+      ...(farThroat < Math.min(yardAlong[1], mainEnd) ? [{ along0: farThroat, along1: yardAlong[1], ...yardLeft, shared: true }] : [])
+    ],
+    turnouts: yardGraph.turnouts.map((t) => {
+      const parent = t.parent < 0 ? MAIN_TRACK_LEFTS[1] : yardGraph.sidings[t.parent].x, child = yardGraph.sidings[t.child].x
+      return t.zParent < t.zChild ? { along0: t.zParent, along1: t.zChild, left0: parent, left1: child } : { along0: t.zChild, along1: t.zParent, left0: child, left1: parent }
+    })
   }
 }
 
 /** Terrain and track samples taken by kit placers: a machine-independent measure of build work. */
 const placerWork = { samples: 0 }
 
+const YARD_ROW_REACH_M = 1_950
 const PATH_REACH_M = 10_600
 const PATH_STEP_M = 8
 const PATH_CELL_M = 250
@@ -364,6 +387,21 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       const p = spline.sampleLocal(stopS + along)
       return { x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z, y: p.worldPos.y - anchor.y }
     },
+    routeS: (x: number, z: number) => path(x, z).s,
+    rows(first: number, pitchM: number) {
+      const out: KitLineRow[] = []
+      const ranges: [number, number][] = Number.isFinite(foldAlong)
+        ? [[-YARD_ROW_REACH_M, foldAlong], [foldAlong + TERMINUS_STUB_M, foldAlong + TERMINUS_STUB_M + YARD_ROW_REACH_M]]
+        : [[-YARD_ROW_REACH_M, YARD_ROW_REACH_M]]
+      ranges.forEach(([a0, a1], branch) => {
+        for (let s = Math.ceil((stopS + a0 - first) / pitchM) * pitchM + first; s <= stopS + a1; s += pitchM) {
+          placerWork.samples++
+          const p = spline.sampleLocal(s)
+          out.push({ s, branch, x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z, railY: p.worldPos.y - anchor.y })
+        }
+      })
+      return out
+    },
     railY(x: number, z: number, ga: number) {
       placerWork.samples++
       const a = fx * x + fz * z
@@ -428,6 +466,8 @@ interface ActiveKit {
   heroDetailGroup: THREE.Object3D | null
   heroMeshes: THREE.Mesh[]
   heroCleanup: (() => void) | null
+  yardTrains: YardTrainCar[]
+  trainCleanup: (() => void) | null
   roadSplatTexture: THREE.Texture | null
   roadSplatMeta: RoadSplatMeta | null
   ringMeshes: Record<KitMeshGroup, THREE.Mesh[]>
@@ -471,6 +511,9 @@ export class StationSurroundingsSystem {
   private booting = false
   private jumpCurtainActive = false
   private bindHero: ((id: string, heroRoot: THREE.Object3D) => () => void) | null
+  private bindYardTrains: YardTrainBinder | null = null
+  private readonly uWirePxScale = uniform(0.00075)
+  private readonly wireMat = createCatenaryWireMaterial(this.uWirePxScale)
 
   constructor(
     private readonly spline: StationSplineLike,
@@ -508,6 +551,11 @@ export class StationSurroundingsSystem {
     this.bindHero = binder
   }
 
+  public setYardTrainBinder(binder: YardTrainBinder | null): void {
+    this.bindYardTrains = binder
+    for (const k of this.kits.values()) if (k.state === 'ready') this.bindTrains(k)
+  }
+
   private kitKey(id: string, stopS: number): string {
     const terminal = id === 'boston-south' && this.spline.bostonDeparture
     return `${id}@${Math.round(stopS)}${terminal ? ':south-nec-v1' : ''}`
@@ -519,7 +567,8 @@ export class StationSurroundingsSystem {
       k.key === this.kitKey(k.id, k.stopS)
   }
 
-  update(trainS: number, dt: number, cameraPos: THREE.Vector3 | null = null): void {
+  update(trainS: number, dt: number, cameraPos: THREE.Vector3 | null = null, camera?: THREE.Camera): void {
+    if (camera instanceof THREE.PerspectiveCamera) this.uWirePxScale.value = wirePxScale(camera)
     this.lastTrainS = trainS
     for (const k of [...this.kits.values()]) {
       if (!this.matchesFrame(k)) this.freeKit(k.key)
@@ -703,6 +752,7 @@ export class StationSurroundingsSystem {
   dispose(): void {
     for (const key of [...this.kits.keys()]) this.freeKit(key)
     this.mats.dispose()
+    this.wireMat.dispose()
     this.group.removeFromParent()
   }
 
@@ -755,6 +805,8 @@ export class StationSurroundingsSystem {
       heroDetailGroup: null,
       heroMeshes: [],
       heroCleanup: null,
+      yardTrains: [],
+      trainCleanup: null,
       roadSplatTexture: null,
       roadSplatMeta: null,
       ringMeshes: { A: [], B: [], Bfar: [], C: [], D: [], roads: [] },
@@ -782,7 +834,7 @@ export class StationSurroundingsSystem {
         kit.bytes = text.length + (sceneBuf?.byteLength ?? 0) + (heroBuf?.byteLength ?? 0) + (corridorBuf?.byteLength ?? 0) + (roadSplat?.bytes.byteLength ?? 0)
         const t0 = performance.now()
         kit.fetchMs = t0 - kit.fetchStart
-        const data = JSON.parse(text) as NonNullable<ActiveKit['data']>
+        const data = unpackKitRows(JSON.parse(text) as NonNullable<ActiveKit['data']>)
         if (id === 'boston-south' && data.harbour) data.lc ??= data.harbour.lc
         kit.data = data
         this.registerBuiltUp(kit, data)
@@ -1033,6 +1085,7 @@ export class StationSurroundingsSystem {
     kit.progress = 0.2
     const paved = newAcc()
     if (kit.id === 'boston-south' && data.harbour) accs.roads.push(yield* buildBostonHarbour(data.harbour, placer))
+    const graph: KitTrackGraph = { runs: [], buffers: [], stats: null as unknown as KitTrackGraph['stats'] }
     const rail3dAcc = newAcc()
     const sleeper3dAcc = newAcc()
     const roadDetailSpecs: { acc: Acc; cullM: number; tag: string }[] = []
@@ -1043,15 +1096,17 @@ export class StationSurroundingsSystem {
       const tileM = data.tileM
       yield* buildWater(data, placer, paved, reachM)
       const classOf = groundClasses(data)
-      yield* buildTrackside(placer, ex, paved, ROAD_MAX_DIST_M, water, classOf, kit.id === 'zurich-hb' ? railYardAt(data) : undefined)
-      yield* buildGround(placer, ex, paved, ROAD_MAX_DIST_M, water, classOf, { radiusM: reachM, keep: (a, l) => cityTiles.has(builtUpTileKey(Math.floor(a / tileM), Math.floor(l / tileM))) })
-      yield* buildRails(data, placer, ex, paved, ROAD_MAX_DIST_M, undefined, undefined, { rail3dAcc, sleeper3dAcc })
+      yield* buildTrackside(placer, ex, paved, ROAD_MAX_DIST_M, water, classOf, railYardAt(data))
+      yield* buildGround(placer, ex, paved, ROAD_MAX_DIST_M, water, classOf, { radiusM: reachM, keep: (a, l) => cityTiles.has(builtUpTileKey(Math.floor(a / tileM), Math.floor(l / tileM))) }, railYardAt(data))
+      yield* buildRails(data, placer, ex, paved, data.railM ?? ROAD_MAX_DIST_M, undefined, graph, { rail3dAcc, sleeper3dAcc })
+      yield* this.buildYard(kit, data, graph, placer, ex, paved)
       yield* buildRoads(data, placer, ex, paved, reachM, { omitCorridorRoads: Boolean(kit.roadSplatTexture) })
       yield* buildTram(data, placer, ex, paved, ROAD_MAX_DIST_M)
       accs.roads.push(...splitAccByGrid(paved, KIT_ROAD_OUTER_CHUNK_M))
     } else {
-      yield* buildRails(data, placer, ex, paved, ROAD_MAX_DIST_M, undefined, undefined, { rail3dAcc, sleeper3dAcc })
-      accs.roads.push(...splitAccByGrid(paved, KIT_RAIL_CHUNK_M))
+      yield* buildRails(data, placer, ex, paved, data.railM ?? ROAD_MAX_DIST_M, undefined, graph, { rail3dAcc, sleeper3dAcc })
+      yield* this.buildYard(kit, data, graph, placer, ex, paved)
+      accs.roads.push(...splitAccByGrid(paved, KIT_RAIL_CHUNK_M, KIT_RAIL_FAR))
     }
     for (const chunk of splitAccByGrid(rail3dAcc, KIT_RAIL_3D_CHUNK_M)) {
       roadDetailSpecs.push({ acc: chunk, cullM: KIT_RAIL_3D_CULL_M, tag: 'rails3d' })
@@ -1138,6 +1193,29 @@ export class StationSurroundingsSystem {
     for (const p of kit.placements) if (p.ring !== 'A' || p.index >= 0) kit.ringStats[p.ring].buildings++
   }
 
+  /** Gantries and wires over the yard tracks, and the trains that stand on them. */
+  private *buildYard(kit: ActiveKit, data: StationKitData, graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion, steel: Acc): Generator<void, void, void> {
+    const wires = newYardWires()
+    const portals = new Set<number>()
+    yield* buildYardCatenary(graph, placer, ex, steel, wires, portals)
+    setYardGantries(kit.key, portals)
+    if (wires.side.length > 0) {
+      const mesh = new THREE.Mesh(yardWireGeometry(wires), this.wireMat)
+      mesh.name = `StationKit_${kit.id}_wires`
+      mesh.matrixAutoUpdate = false
+      mesh.userData.kitDetailCullM = WIRE_FADE_END_M
+      kit.ringMeshes.roads.push(mesh)
+      kit.group.add(mesh)
+    }
+    yield
+    kit.yardTrains = yield* placeYardTrains(data.railUse ?? [], graph, ex)
+  }
+
+  private bindTrains(kit: ActiveKit): void {
+    kit.trainCleanup?.()
+    kit.trainCleanup = kit.yardTrains.length && this.bindYardTrains ? this.bindYardTrains(kit.id, kit.yardTrains, kit.group) : null
+  }
+
   private stepBuild(kit: ActiveKit, budgetMs: number): number {
     const t0 = performance.now()
     let done = false
@@ -1173,6 +1251,7 @@ export class StationSurroundingsSystem {
     kit.progress = 1
     if (this.booting || this.isCurtainActive()) kit.reveal = 1
     this.syncKitReveal(kit)
+    this.bindTrains(kit)
     this.group.add(kit.group)
     const o = this.spline.originOffset
     kit.group.position.set(kit.anchor.x - o.x, kit.anchor.y - o.y, kit.anchor.z - o.z)
@@ -1413,7 +1492,7 @@ export class StationSurroundingsSystem {
       for (let i = 0; i + 1 < flat.length; i += 2) ring.push([flat[i] / 10, flat[i + 1] / 10])
       return { ring, a0: Math.min(...ring.map((p) => p[0])), a1: Math.max(...ring.map((p) => p[0])), l0: Math.min(...ring.map((p) => p[1])), l1: Math.max(...ring.map((p) => p[1])) }
     })
-    setStationKitBuiltUpFor(kit.key, { originX: kit.anchor.x, originZ: kit.anchor.z, fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, tileM: data.tileM, cover, green, ...(corridor.size ? { corridor } : {}), landCover: data.lc ? decodeLandCover(data.lc) : undefined })
+    setStationKitBuiltUpFor(kit.key, { originX: kit.anchor.x, originZ: kit.anchor.z, fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, tileM: data.tileM, cover, green, yardAt: railYardAt(data), ...(corridor.size ? { corridor } : {}), landCover: data.lc ? decodeLandCover(data.lc) : undefined })
   }
 
   private *registerPanorama(kit: ActiveKit, data: StationKitData): Generator<void, void, void> {
@@ -1441,6 +1520,9 @@ export class StationSurroundingsSystem {
     setStationKitBuiltUpFor(key, null)
     setStationKitTreesFor(key, null)
     setStationKitPanoramaFor(key, null)
+    setYardGantries(key, null)
+    k.trainCleanup?.()
+    k.trainCleanup = null
     k.aborted = true
     k.job = null
     k.data = null

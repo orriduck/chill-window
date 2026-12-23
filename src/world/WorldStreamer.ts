@@ -71,7 +71,7 @@ import { sampleBiomeAt } from './BiomeRegistry'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { ForestLodSystem, type ForestLodStats, type GroundContactAudit } from './ForestLodSystem'
 import { GroundCoverRing } from './GroundCoverRing'
-import { BRIDGE_BED_Y, SLEEPER_PITCH_M, sharedSleeperGeometry, sleeper3dOpacity, sleeperCoverage } from './trackBedPattern'
+import { BALLAST_SHOULDER_IN_M, BALLAST_SHOULDER_OUT_M, BALLAST_SHOULDER_RISE_M, BALLAST_TROUGH_HALF_M, BRIDGE_BED_Y, SLEEPER_PITCH_M, sharedSleeperGeometry, sleeper3dOpacity, sleeperCoverage } from './trackBedPattern'
 import {
   buildBiomeLandmark,
   buildCableStayedBridge,
@@ -92,6 +92,7 @@ import { paddyFieldNodes } from './regions/FieldPatternNodes'
 import { sampleRegionScalar, sampleRegionWeights } from './regions/RegionSampler'
 import { RegionAssetStreamer, regionsWantedAt, type RegionAssetStats } from './regions/RegionAssetStreamer'
 import type { HubSkylineStats, HubSkylineSystem, WaterTownStats, WaterTownSystem } from './regions/jiangnan/WaterTownKit'
+import type { YardTrainBinder } from './stations/yardTrains'
 import type { StationLayoutExport, StationSurroundingsDiagnostics, StationSurroundingsSystem } from './stations/StationSurroundings'
 import type { RingId } from './stations/StationKitGeometry'
 import {
@@ -105,7 +106,9 @@ import {
   nearestStationKit,
   stationKitPanorama,
   stationKitTerrainVersion,
-  stationPacksIfReady
+  stationPacksIfReady,
+  underYardGantry,
+  yardGantriesVersion
 } from './stations/stationKits'
 import type { HorizonBandAtmosphereNodes, HorizonBandStat, HorizonBandSystem } from './regions/horizons/HorizonBandSystem'
 import { REGION_REGISTRY } from './regions/RegionRegistry'
@@ -181,10 +184,28 @@ export function buildAdaptiveRailOffsets(): number[] {
 const ADAPTIVE_RAIL_OFFSETS: readonly number[] = buildAdaptiveRailOffsets()
 const ADAPTIVE_RAIL_ROWS = ADAPTIVE_RAIL_OFFSETS.length
 // Each crown banks about its own centre. Join the two just outside the 1.3 m sleeper ends.
-const BALLAST_PROFILE_LAT = [-4.45, -3.06, -3.0, -2.2, 1.4, -1.4, 2.2, 3.0, 3.06, 4.45]
-const BALLAST_PROFILE_H = [-0.42, -0.4, -0.4, -0.15, -0.15, -0.15, -0.15, -0.4, -0.4, -0.42]
-const BALLAST_PROFILE_NR = [-0.02, -0.02, -0.3, -0.16, 0, 0, 0.16, 0.3, 0.02, 0.02]
-const BALLAST_PROFILE_CESS = [1, 1, 0, 0, 0, 0, 0, 0, 1, 1]
+const BALLAST_TROUGH_Y = -0.2
+const BALLAST_SHOULDER_Y = BALLAST_TROUGH_Y + BALLAST_SHOULDER_RISE_M
+/** Outer side of one track: [distance from its centre, height, outward lean of the normal, cess]. */
+const BALLAST_OUTER_SIDE: readonly (readonly [number, number, number, number])[] = [
+  [4.45, -0.52, 0.02, 1],
+  [3.12, -0.5, 0.02, 1],
+  [3.06, -0.5, 0.3, 0],
+  [BALLAST_SHOULDER_OUT_M, BALLAST_SHOULDER_Y, 0.16, 0],
+  [BALLAST_SHOULDER_IN_M, BALLAST_SHOULDER_Y, -0.2, 0],
+  [BALLAST_TROUGH_HALF_M, BALLAST_TROUGH_Y, -0.2, 0]
+]
+const BALLAST_INNER_SIDE = BALLAST_OUTER_SIDE.slice(4)
+const BALLAST_PROFILE = [
+  ...BALLAST_OUTER_SIDE.map(([d, h, n, c]) => [-d, h, -n, c]),
+  ...[...BALLAST_INNER_SIDE].reverse(),
+  ...BALLAST_INNER_SIDE.map(([d, h, n, c]) => [-d, h, -n, c]),
+  ...[...BALLAST_OUTER_SIDE].reverse()
+]
+const BALLAST_PROFILE_LAT = BALLAST_PROFILE.map((p) => p[0])
+const BALLAST_PROFILE_H = BALLAST_PROFILE.map((p) => p[1])
+const BALLAST_PROFILE_NR = BALLAST_PROFILE.map((p) => p[2])
+const BALLAST_PROFILE_CESS = BALLAST_PROFILE.map((p) => p[3])
 const BALLAST_UV_SCALE = 0.42
 const BALLAST_UV_ORIGIN_STEP_M = 600
 
@@ -560,6 +581,7 @@ export class WorldStreamer {
   private stationSurroundings: StationSurroundingsSystem | null = null
   private stationSurroundingsLoading = false
   private heroStationBinder: ((id: string, heroRoot: THREE.Object3D) => () => void) | null = null
+  private yardTrainBinder: YardTrainBinder | null = null
   private stationKitBooting = false
   private stationRingFlags: Partial<Record<RingId, boolean>> = {}
   private asyncCompile: ((obj: THREE.Object3D, distinct?: boolean) => Promise<void>) | null = null
@@ -583,6 +605,7 @@ export class WorldStreamer {
   private readonly tmpMastClosest = new THREE.Vector3()
   private readonly tmpMastPoint = new THREE.Vector3()
   private lastCenterChunk = Number.NaN
+  private yardGantryVersion = yardGantriesVersion()
   private pendingCorridorStage: 0 | 1 | 2 | 3 | 4 = 0
   private pendingCorridorMeta: {
     centerChunk: number
@@ -1476,6 +1499,11 @@ export class WorldStreamer {
     this.stationSurroundings?.setHeroBinder(binder)
   }
 
+  public setYardTrainBinder(binder: YardTrainBinder | null): void {
+    this.yardTrainBinder = binder
+    this.stationSurroundings?.setYardTrainBinder(binder)
+  }
+
   public getStationSurroundingsDiagnostics(): StationSurroundingsDiagnostics | null {
     return this.stationSurroundings?.getDiagnostics() ?? null
   }
@@ -1518,7 +1546,7 @@ export class WorldStreamer {
   }
 
   /** Loads the station surroundings chunk near a kit station (docs/landscape/stations) and frees it far from all of them. */
-  private updateStationSurroundings(trainS: number, elapsed: number, cameraPos: THREE.Vector3 | null, speedMs = 0): void {
+  private updateStationSurroundings(trainS: number, elapsed: number, cameraPos: THREE.Vector3 | null, speedMs = 0, camera?: THREE.Camera): void {
     if (elapsed < this.lastKitElapsed) this.stationSurroundings?.dropUnlessNear(trainS)
     const dt = this.lastKitElapsed >= 0 ? Math.min(0.1, Math.max(0, elapsed - this.lastKitElapsed)) : 0
     this.lastKitElapsed = elapsed
@@ -1552,6 +1580,7 @@ export class WorldStreamer {
             undefined,
             (tex) => this.releaseTerrainRoadSplat(tex)
           )
+          this.stationSurroundings.setYardTrainBinder(this.yardTrainBinder)
           this.stationSurroundings.setRingVisible(this.stationRingFlags)
           this.stationSurroundings.setBooting(this.stationKitBooting)
           this.group.add(this.stationSurroundings.group)
@@ -1561,7 +1590,7 @@ export class WorldStreamer {
         }
       )
     }
-    this.stationSurroundings?.update(trainS, dt, cameraPos)
+    this.stationSurroundings?.update(trainS, dt, cameraPos, camera)
     this.syncTerrainRoadSplat()
   }
 
@@ -1792,7 +1821,7 @@ export class WorldStreamer {
     const trainSmp = this.spline.sampleLocal(trainS)
     this.uElevDatumM.value = (atmosphereInfo.trackElevationM ?? 0) - trainSmp.pos.y
     this.updateRegionKits(trainS)
-    this.updateStationSurroundings(trainS, elapsed, atmosphereInfo.cameraPos ?? null, atmosphereInfo.speedMs ?? 0)
+    this.updateStationSurroundings(trainS, elapsed, atmosphereInfo.cameraPos ?? null, atmosphereInfo.speedMs ?? 0, atmosphereInfo.camera)
     this.uTrainCenter.value.copy(trainSmp.pos)
     this.uTrainForward.value.set(trainSmp.tangent.x, 0, trainSmp.tangent.z).normalize()
     const aheadBridgeSmp = this.spline.sampleLocal(trainS + 90)
@@ -2051,6 +2080,9 @@ export class WorldStreamer {
         if (meta.landmarksChanged) this.onChunksChanged?.()
       }
       this.lastTimings.chunkRebuildMs = performance.now() - tChunk0
+    } else if (this.yardGantryVersion !== yardGantriesVersion()) {
+      this.yardGantryVersion = yardGantriesVersion()
+      this.rebuildPooledInstancesOnly(centerChunk, centerChunk - CHUNK_BACK_COUNT, centerChunk + CHUNK_AHEAD_COUNT, atmosphereInfo.camera)
     } else if (atmosphereInfo.camera) {
       atmosphereInfo.camera.getWorldDirection(this.tmpCragCamDir)
       if (
@@ -2441,7 +2473,7 @@ export class WorldStreamer {
       if (mastCount >= MAX_MASTS) break
       if (Math.abs(ms - centerS) > CATENARY_NEAR_BAND_M || (this.spline.bostonDeparture && ms > THROAT_S) || isTerminusReturnS(ms)) continue
       const smp = this.spline.sampleLocal(ms)
-      if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08) continue
+      if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08 || underYardGantry(ms)) continue
       if (smp.viaductFactor > 0.35 && (smp.bridgeVariant === 'steel-truss' || smp.bridgeVariant === 'cable-stayed')) continue
       pos.set(smp.pos.x, smp.pos.y - 0.3, smp.pos.z)
       fwdFlat.set(smp.tangent.x, 0, smp.tangent.z).normalize()

@@ -21,7 +21,7 @@ import { getStationIndexById, getStationPlatformSide, getStationStopS } from '..
 import { createAuditRig, settleAuditRig } from '../world/regions/RegionWorldAudit'
 import { buildRails, newAcc, type KitRailStats } from '../world/stations/StationKitGeometry'
 import { makePlacer, stationExclusion } from '../world/stations/StationSurroundings'
-import { RAIL_STACK_M, buildKitTrackGraph, type KitTrackGraph } from '../world/stations/kitTrackGraph'
+import { RAIL_STACK_M, buildKitTrackGraph, gameTracksAt, type KitTrackGraph } from '../world/stations/kitTrackGraph'
 import { terminusFoldForStop } from '../world/terminus'
 
 function drain(gen: Generator<void, void, void>): void {
@@ -171,6 +171,7 @@ describe('procedural throat turnout hardware', () => {
 
   it('ignores collinear OSM way splits and deduplicates close kit junctions', () => {
     const straightRunA = {
+      way: 0,
       pts: [
         { x: 0, z: 0, y: 0, toe: -0.1, along: 0, ga: 0, gl: 0 },
         { x: 0, z: 40, y: 0, toe: -0.1, along: 40, ga: 40, gl: 0 }
@@ -178,6 +179,7 @@ describe('procedural throat turnout hardware', () => {
       ends: ['dead-end', 'junction'] as ['dead-end', 'junction']
     }
     const straightRunB = {
+      way: 0,
       pts: [
         { x: 0, z: 40, y: 0, toe: -0.1, along: 0, ga: 40, gl: 0 },
         { x: 0, z: 80, y: 0, toe: -0.1, along: 40, ga: 80, gl: 0 }
@@ -185,6 +187,7 @@ describe('procedural throat turnout hardware', () => {
       ends: ['junction', 'dead-end'] as ['junction', 'dead-end']
     }
     const divergingBranch = {
+      way: 0,
       pts: [
         { x: 0, z: 20, y: 0, toe: -0.1, along: 0, ga: 20, gl: 0 },
         { x: 3.5, z: 40, y: 0, toe: -0.1, along: 20.3, ga: 40, gl: 3.5 },
@@ -292,7 +295,7 @@ describe('kit throat turnouts and beyneu SE wye regression', () => {
         if (r.ends[side] !== 'turnout') continue
         const p = side === 0 ? r.pts[0] : r.pts[r.pts.length - 1]
         const [ga, gl] = placer.track(p.x, p.z)
-        const tracks = ex.rails.filter((rr) => ga >= rr.along0 && ga <= rr.along1).map((rr) => rr.left)
+        const tracks = gameTracksAt(ex, ga)
         expect(Math.min(...tracks.map((t) => Math.abs(gl - t)))).toBeLessThan(0.05)
         const trueRailY = placer.railY!(p.x, p.z, ga)!
         expect(Math.abs(p.y + RAIL_STACK_M - trueRailY)).toBeLessThan(0.05)

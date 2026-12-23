@@ -101,6 +101,27 @@ export function buildParkedNeighborTrain(
   assets: AssetRegistry,
   liveryMats: PassingLiveryMaterials
 ): ParkedNeighborTrainResult | null {
+  const cars: ParkedCar[] = []
+  for (let i = 0; i < PARKED_TRAIN_CAR_COUNT; i++) {
+    const matrix = i === PARKED_TRAIN_CAR_COUNT - 1 ? new THREE.Matrix4().makeRotationY(Math.PI) : new THREE.Matrix4()
+    cars.push({ matrix: matrix.setPosition(trackLocalX, 0, PARKED_TRAIN_START_Z - i * PARKED_TRAIN_PITCH_M), power: i === 0 || i === PARKED_TRAIN_CAR_COUNT - 1 })
+  }
+  return buildParkedCars(cars, spec, assets, liveryMats)
+}
+
+/** One standing car: rail-top centre, nose along +Z. `power` cars carry the cab. */
+export interface ParkedCar {
+  matrix: THREE.Matrix4
+  power: boolean
+}
+
+/** Any number of standing trains of one type in one set of instanced meshes. */
+export function buildParkedCars(
+  cars: readonly ParkedCar[],
+  spec: ParkedTrainModelSpec,
+  assets: AssetRegistry,
+  liveryMats: PassingLiveryMaterials
+): ParkedNeighborTrainResult | null {
   const keys = PASSING_SHAPE_MODELS[spec.passingShape]
   if (!assets.hasModel(keys.loco) || !assets.hasModel(keys.coach)) {
     return null
@@ -117,34 +138,22 @@ export function buildParkedNeighborTrain(
   group.userData.parkedShape = spec.passingShape
   group.userData.parkedModelId = spec.id
 
-  const carCount = PARKED_TRAIN_CAR_COUNT
-  const coachCount = carCount - 2
-  const mat4 = new THREE.Matrix4()
-  const rotYPi = new THREE.Matrix4().makeRotationY(Math.PI)
-
-  // Canonical per-car transforms (single source of truth shared identically by LOD0 & sculpted LOD-far pools).
-  const carMatrices: THREE.Matrix4[] = []
-  for (let i = 0; i < carCount; i++) {
-    const z = PARKED_TRAIN_START_Z - i * PARKED_TRAIN_PITCH_M
-    const m = new THREE.Matrix4()
-    if (i === carCount - 1) m.copy(rotYPi).setPosition(trackLocalX, 0, z)
-    else m.makeTranslation(trackLocalX, 0, z)
-    carMatrices.push(m)
-  }
+  // One car order for LOD0 and the far pool.
+  const carCount = cars.length
+  const carMatrices = cars.map((c) => c.matrix)
+  const powerIdx = cars.flatMap((c, i) => (c.power ? [i] : []))
+  const coachIdx = cars.flatMap((c, i) => (c.power ? [] : [i]))
 
   const locoMeshes: THREE.InstancedMesh[] = []
   const coachMeshes: THREE.InstancedMesh[] = []
   for (let pi = 0; pi < locoParts.length; pi++) {
     const part = locoParts[pi]
-    const im = new THREE.InstancedMesh(part.geometry, part.material, 2)
+    const im = new THREE.InstancedMesh(part.geometry, part.material, powerIdx.length)
     im.name = `ParkedLoco_${spec.passingShape}_${pi}`
     im.userData.sharedAssetGeom = false
     im.castShadow = false
     im.receiveShadow = true
-    // Lead power car (i = 0): nose facing +Z toward the platform headhouse / buffer stops
-    im.setMatrixAt(0, carMatrices[0])
-    // Tail power car (i = carCount - 1): mirrored 180 deg around Y, nose facing -Z toward approach throat
-    im.setMatrixAt(1, carMatrices[carCount - 1])
+    powerIdx.forEach((ci, k) => im.setMatrixAt(k, carMatrices[ci]))
     im.instanceMatrix.needsUpdate = true
     im.computeBoundingSphere()
     im.frustumCulled = true
@@ -153,14 +162,12 @@ export function buildParkedNeighborTrain(
 
   for (let pi = 0; pi < coachParts.length; pi++) {
     const part = coachParts[pi]
-    const im = new THREE.InstancedMesh(part.geometry, part.material, coachCount)
+    const im = new THREE.InstancedMesh(part.geometry, part.material, coachIdx.length)
     im.name = `ParkedCoach_${spec.passingShape}_${pi}`
     im.userData.sharedAssetGeom = false
     im.castShadow = false
     im.receiveShadow = true
-    for (let ci = 0; ci < coachCount; ci++) {
-      im.setMatrixAt(ci, carMatrices[ci + 1])
-    }
+    coachIdx.forEach((ci, k) => im.setMatrixAt(k, carMatrices[ci]))
     im.instanceMatrix.needsUpdate = true
     im.computeBoundingSphere()
     im.frustumCulled = true
@@ -195,14 +202,11 @@ export function buildParkedNeighborTrain(
         lodFarGroup.add(im)
       }
 
-      const localCarCenters = Array.from(
-        { length: carCount },
-        (_, i) => new THREE.Vector3(trackLocalX, 2.0, PARKED_TRAIN_START_Z - i * PARKED_TRAIN_PITCH_M)
-      )
+      const localCarCenters = carMatrices.map((m) => new THREE.Vector3().setFromMatrixPosition(m).setY(m.elements[13] + 2))
       const tmpCam = new THREE.Vector3()
       const tmpCar = new THREE.Vector3()
       const lodDistSq = PARKED_TRAIN_LOD_DIST_M * PARKED_TRAIN_LOD_DIST_M
-      let lastFarMask = 0 // bitmask of cars currently routed to sculpted LOD-far (0 = all LOD0)
+      const isFar = new Uint8Array(carCount)
 
       const lodController = new THREE.LOD()
       lodController.name = 'ParkedTrainLodController'
@@ -210,28 +214,28 @@ export function buildParkedNeighborTrain(
       lodController.update = (camera: THREE.Camera) => {
         if ((camera as THREE.OrthographicCamera).isOrthographicCamera) return
         tmpCam.setFromMatrixPosition(camera.matrixWorld)
-        let farMask = 0
+        let changed = false
         for (let i = 0; i < carCount; i++) {
           tmpCar.copy(localCarCenters[i]).applyMatrix4(group.matrixWorld)
-          if (tmpCar.distanceToSquared(tmpCam) > lodDistSq) {
-            farMask |= 1 << i
+          const far = tmpCar.distanceToSquared(tmpCam) > lodDistSq ? 1 : 0
+          if (far !== isFar[i]) {
+            isFar[i] = far
+            changed = true
           }
         }
-        if (farMask === lastFarMask) return
-        lastFarMask = farMask
+        if (!changed) return
 
         let locoNearCount = 0
         let coachNearCount = 0
         let farCount = 0
         for (let i = 0; i < carCount; i++) {
-          const isFar = (farMask & (1 << i)) !== 0
           const m = carMatrices[i]
-          if (isFar) {
+          if (isFar[i]) {
             for (let pi = 0; pi < lodFarMeshes.length; pi++) {
               lodFarMeshes[pi].setMatrixAt(farCount, m)
             }
             farCount++
-          } else if (i === 0 || i === carCount - 1) {
+          } else if (cars[i].power) {
             for (let pi = 0; pi < locoMeshes.length; pi++) {
               locoMeshes[pi].setMatrixAt(locoNearCount, m)
             }
@@ -267,7 +271,6 @@ export function buildParkedNeighborTrain(
       for (const im of locoMeshes) group.add(im)
       for (const im of coachMeshes) group.add(im)
       group.add(lodFarGroup)
-      void mat4
       return {
         group,
         shape: spec.passingShape,
@@ -279,7 +282,6 @@ export function buildParkedNeighborTrain(
 
   for (const im of locoMeshes) group.add(im)
   for (const im of coachMeshes) group.add(im)
-  void mat4
 
   return {
     group,
@@ -287,4 +289,13 @@ export function buildParkedNeighborTrain(
     spec,
     drawCallCount: locoParts.length + coachParts.length
   }
+}
+
+/** Frees the station-owned geometries of standing cars. The livery materials are shared and stay. */
+export function disposeParkedCars(group: THREE.Object3D): void {
+  group.traverse((obj) => {
+    if (!(obj instanceof THREE.InstancedMesh)) return
+    obj.geometry.dispose()
+    obj.dispose()
+  })
 }

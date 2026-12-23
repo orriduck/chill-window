@@ -108,7 +108,7 @@ def bake():
     grid[valid] = dm
     data = dict(v=1, id=ID, source="swissALTI3D 2 m LV95/LN02", attribution="© swisstopo",
                 origin=frame["origin"], travelBearingDeg=frame["travelBearingDeg"],
-                baseM=round(base, 1), cellM=CELL, n=len(axis), h=base64.b64encode(grid).decode())
+                baseM=round(base, 1), cellM=CELL, trackDatum=True, n=len(axis), h=base64.b64encode(grid).decode())
     (ROOT / f"public/stations/{ID}.terrain.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
     print(ID, len(keys), "tiles,", valid.sum(), "samples, base", base, "range", heights.min(), heights.max())
 

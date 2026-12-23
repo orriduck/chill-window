@@ -14,8 +14,17 @@ export const SLEEPER_WIDTH_M = 0.26
 export const SLEEPER_HALF_LENGTH_M = 1.3
 export const SLEEPER_FILL = SLEEPER_WIDTH_M / SLEEPER_PITCH_M
 
+/**
+ * One ballast section for every track: a flat trough that holds the sleepers, a raised shoulder past their ends, then
+ * the slope down. Offsets are metres from the track centre; the shoulder stands level with the sleeper tops.
+ */
+export const BALLAST_TROUGH_HALF_M = 1.36
+export const BALLAST_SHOULDER_IN_M = 1.55
+export const BALLAST_SHOULDER_OUT_M = 1.95
+export const BALLAST_SHOULDER_RISE_M = 0.08
+
 /** Height a sleeper top stands above the ballast between sleepers; at grazing views it hides the ballast behind it. */
-export const SLEEPER_RELIEF_M = 0.05
+export const SLEEPER_RELIEF_M = 0.09
 
 /**
  * Share of the bed a viewer sees as sleeper along a track: the top width plus the ballast each sleeper hides

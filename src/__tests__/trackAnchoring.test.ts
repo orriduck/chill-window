@@ -71,7 +71,7 @@ describe('Physical track anchoring', () => {
       const sample = spline.sampleLocal(25821)
       const ray = new THREE.Raycaster(sample.pos.clone().addScaledVector(sample.flatRight, lat), new THREE.Vector3(0, -1, 0))
       const hit = ray.intersectObject(bed)[0]
-      expect(hit.distance).toBeCloseTo(0.15, 2)
+      expect(hit.distance).toBeCloseTo(0.2, 2)
     }
   })
 

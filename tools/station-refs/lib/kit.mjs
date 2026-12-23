@@ -15,6 +15,8 @@
 //   green: parks, woods and cemeteries [x0, y0, ...] decimetres (outer ring); trees may stand there inside the city
 //   trees: street and park trees within STREET_TREE_RADIUS_M [x0, y0, x1, y1, ...] decimetres
 //   rails: OSM railway tracks (not tram, not disused) [x0, y0, ...] decimetres
+//   railUse: per rails row 0 running line, 1 yard or siding (trains may stand there), 2 crossover or spur
+//   railM: radius (m) to which the tracks beside the real line go on past the city disk
 //   tram: OSM tram lines outside tunnels, from streets/<id>.json [x0, y0, ...] decimetres
 //   pal: facade palette measured from reference photos (palettes/<id>.json) [0xRRGGBB, share per mille, ...]
 //   lc: OSM land cover 0-10 km {cellM, n, rle} (outer.mjs landCoverGrid); the forest grows only on wooded cells
@@ -481,7 +483,7 @@ export function buildKit(osm, massing, streets = null, palette = null, corridor 
   const trees = (osm.trees ?? []).filter(([x, y]) => Math.hypot(x, y) <= STREET_TREE_RADIUS_M).flatMap(([x, y]) => [dm(x), dm(y)])
   const rails = []
   for (const r of osm.rails ?? []) {
-    if (!r.local || r.local.length < 2 || (r.kind !== 'rail' && r.kind !== 'narrow_gauge')) continue
+    if (!isKitRail(r)) continue
     rails.push(r.local.flatMap(([x, y]) => [dm(x), dm(y)]))
   }
   const e = (corridor?.buildings ?? []).map(([h, ...pts]) => [dm(h), ...simplifyRing(pts, RING_B_SIMPLIFY_M)]).filter((row) => row.length >= 7)
@@ -520,6 +522,11 @@ export function buildKit(osm, massing, streets = null, palette = null, corridor 
   }
 }
 
+const isKitRail = (r) => r.local?.length >= 2 && (r.kind === 'rail' || r.kind === 'narrow_gauge')
+
+/** Use of each `rails` row, in row order. Hand-built districts carry their own tracks and have none. */
+export const railUseOf = (osm) => (osm.rails ?? []).filter(isKitRail).map((r) => (r.service === 'yard' || r.service === 'siding' ? 1 : r.service ? 2 : 0))
+
 export function writeKit(id, osmDir, outDir) {
   const osm = JSON.parse(readFileSync(join(osmDir, `${id}.json`), 'utf8'))
   const mPath = join(osmDir, `${id}.massing.json.gz`)
@@ -531,6 +538,8 @@ export function writeKit(id, osmDir, outDir) {
   const cPath = join(osmDir, `${id}.corridor.json.gz`)
   const corridor = existsSync(cPath) ? JSON.parse(gunzipSync(readFileSync(cPath)).toString('utf8')) : null
   const kit = districtIds.includes(id) ? buildDistrict(osm, massing, buildKit) : buildKit(osm, massing, streets, palette, corridor)
+  if (osm.railsOsmTimestamp) kit.railUse = railUseOf(osm)
+  if (osm.railsLineM) kit.railM = osm.railsLineM
   mkdirSync(outDir, { recursive: true })
   const fronts = join(osmDir, '..', 'frontages', `${id}.json`)
   const body = JSON.stringify(existsSync(fronts) ? joinFrontages(osm, kit, JSON.parse(readFileSync(fronts, 'utf8'))) : kit)

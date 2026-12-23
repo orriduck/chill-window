@@ -57,8 +57,8 @@ it('keeps the opposite shoulder stable with the other end leading near Lanzhou',
 })
 
 it.each([
-  [26460, 284, 260, 366, 396],
-  [142440, 36, 6, 572, 572],
+  [26460, 286, 262, 366, 396],
+  [142440, 38, 8, 572, 572],
   [45000, 0, 0, 572, 572],
   [570000, 0, 0, 572, 572]
 ])('keeps the original deck and fence limits in both directions at %i m', (center, r0, r1, f0, f1) => {

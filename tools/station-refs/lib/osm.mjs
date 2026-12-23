@@ -40,8 +40,9 @@ export const endpointLog = []
 
 export async function overpass(query, country) {
   const errors = []
-  for (const ep of ENDPOINTS) {
-    if (ep.countries && !ep.countries.includes(country)) continue
+  // A national mirror is the least busy one: ask it before the worldwide servers.
+  const usable = ENDPOINTS.filter((ep) => !ep.countries || ep.countries.includes(country)).sort((a, b) => Number(!a.countries) - Number(!b.countries))
+  for (const ep of usable) {
     const res = await fetchJson(ep.url, {
       method: 'POST',
       body: new URLSearchParams({ data: query }),

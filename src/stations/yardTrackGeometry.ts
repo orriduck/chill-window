@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { DOUBLE_TRACK_SPACING_M } from '../world/GlobalRailNetwork'
-import { SLEEPER_PITCH_M, sharedSleeperGeometry, sleeperAlongM } from '../world/trackBedPattern'
+import { BALLAST_SHOULDER_IN_M, BALLAST_SHOULDER_OUT_M, BALLAST_SHOULDER_RISE_M, BALLAST_TROUGH_HALF_M, SLEEPER_PITCH_M, sharedSleeperGeometry, sleeperAlongM } from '../world/trackBedPattern'
 import { solveYardTrackGraph, yardTrackPaths, type YardTrackGraph } from './yardTrackGraph'
 import { detectYardTurnoutSites, emitTurnoutHardware, type TurnoutGeometrySink } from './turnoutHardware'
 
@@ -50,9 +50,10 @@ export function yardTrackGraphFor(layout: YardLayoutLike): YardTrackGraph {
 }
 
 const YARD_RAIL_HALF_GAUGE = 1.435 * 0.5
-const YARD_BED_HALF_M = 1.45
-const YARD_BED_Y = -0.17
-const YARD_SHOULDER_HALF_M = 2.5
+const YARD_BED_HALF_M = BALLAST_TROUGH_HALF_M
+const YARD_BED_Y = -0.2
+const YARD_SLEEPER_Y = -0.17
+const YARD_SHOULDER_HALF_M = 2.7
 const YARD_SHOULDER_Y = -0.55
 const YARD_RAIL_W = 0.09
 const YARD_RAIL_H = 0.16
@@ -131,8 +132,13 @@ export function buildYardTrackGeometry(
     const col = (across: number, dy: number) => P.map((p, i) => [p[0] + left[i][0] * across, p[1] + dy, p[2] + left[i][1] * across])
     const uvs = (across: number) => along.map((s) => [across, s])
     strip(bed, col(-YARD_BED_HALF_M, YARD_BED_Y), col(YARD_BED_HALF_M, YARD_BED_Y), uvs(-YARD_BED_HALF_M), uvs(YARD_BED_HALF_M))
-    strip(shoulder, col(-YARD_SHOULDER_HALF_M, YARD_SHOULDER_Y), col(-YARD_BED_HALF_M, YARD_BED_Y - 0.01), uvs(-YARD_SHOULDER_HALF_M), uvs(-YARD_BED_HALF_M))
-    strip(shoulder, col(YARD_BED_HALF_M, YARD_BED_Y - 0.01), col(YARD_SHOULDER_HALF_M, YARD_SHOULDER_Y), uvs(YARD_BED_HALF_M), uvs(YARD_SHOULDER_HALF_M))
+    const crest = YARD_BED_Y + BALLAST_SHOULDER_RISE_M
+    const section = [[YARD_BED_HALF_M, YARD_BED_Y], [BALLAST_SHOULDER_IN_M, crest], [BALLAST_SHOULDER_OUT_M, crest], [YARD_SHOULDER_HALF_M, YARD_SHOULDER_Y]]
+    for (let k = 1; k < section.length; k++) {
+      const [d0, y0] = section[k - 1], [d1, y1] = section[k]
+      strip(shoulder, col(-d1, y1), col(-d0, y0), uvs(-d1), uvs(-d0))
+      strip(shoulder, col(d0, y0), col(d1, y1), uvs(d0), uvs(d1))
+    }
     for (const side of [-1, 1]) {
       const c = side * YARD_RAIL_HALF_GAUGE
       const w = YARD_RAIL_W / 2
@@ -146,7 +152,7 @@ export function buildYardTrackGeometry(
       const s = sleeperAlongM(k)
       while (i < n - 2 && along[i + 1] < s) i++
       const t = (s - along[i]) / Math.max(1e-6, along[i + 1] - along[i])
-      v.set(P[i][0] + (P[i + 1][0] - P[i][0]) * t, P[i][1] + (P[i + 1][1] - P[i][1]) * t + YARD_BED_Y, P[i][2] + (P[i + 1][2] - P[i][2]) * t)
+      v.set(P[i][0] + (P[i + 1][0] - P[i][0]) * t, P[i][1] + (P[i + 1][1] - P[i][1]) * t + YARD_SLEEPER_Y, P[i][2] + (P[i + 1][2] - P[i][2]) * t)
       q.setFromAxisAngle(up, Math.atan2(P[i + 1][0] - P[i][0], P[i + 1][2] - P[i][2]))
       sleepers.push(new THREE.Matrix4().compose(v, q, one))
     }

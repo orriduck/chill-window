@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { buildPacks, loadNetworkFacts, sizeReport } from './bake.mjs'
 import { bakeStationGlb } from './bakeGlb.mjs'
+import { unpackKitRows } from './kitRows.mjs'
 import * as geometry from '../../src/world/stations/StationKitGeometry'
 import { addBeijingFronts, splitBeijingRoads } from './beijingSouth.mjs'
 
@@ -106,7 +107,7 @@ test('cold and cached Beijing packs preserve all twelve attachments and the runt
     const warm = await buildPacks({ ...args, bakeScene: () => assert.fail('cache miss') })
     assert.deepEqual(warm.files, cold.files)
     const [pack] = cold.index.packs
-    const trimmed = JSON.parse(cold.files.get(pack.path + 'kit.json'))
+    const trimmed = unpackKitRows(JSON.parse(cold.files.get(pack.path + 'kit.json')))
     for (const key of ['b', 'bf', 'c', 'd', 'trees', 'rails']) assert.deepEqual(trimmed[key], kit[key])
     const glb = cold.files.get(pack.path + 'scene.glb')
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)

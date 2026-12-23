@@ -11,6 +11,7 @@ export interface StationPackFile {
   hash: string
   n?: number
   cellM?: number
+  trackDatum?: boolean
   terminus?: boolean
   inbound?: number
   outbound?: number
@@ -401,7 +402,7 @@ export class StationPackLoader {
       .then((buf) => {
         const expected = n * n * 2
         if (buf.byteLength !== expected) throw new Error(`terrain.bin is ${buf.byteLength} bytes, expected ${expected}`)
-        const terrain: StationKitTerrain = { cellM, n, h: new Int16Array(buf) }
+        const terrain: StationKitTerrain = { cellM, n, h: new Int16Array(buf), ...(f.trackDatum ? { trackDatum: true } : {}) }
         if (slot.terrainPromise === p) {
           slot.terrainLoaded = true
           setStationKitTerrain(slot.entry.id, terrain)

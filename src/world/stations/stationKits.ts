@@ -1,3 +1,4 @@
+import { TRACK_CROWN_BELOW_RAIL_M } from '../WorldSpline'
 import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../GlobalRailNetwork'
 import type { StationPackLoader } from './StationPackLoader'
 
@@ -181,6 +182,8 @@ export interface StationKitTerrain {
   cellM: number
   n: number
   h: Int16Array
+  /** Beside the line the ground keeps its real height against the real track, not against the stop. */
+  trackDatum?: boolean
 }
 
 /** The real terrain replaces the procedural one out to the full radius, then blends back by the outer one. */
@@ -200,6 +203,12 @@ export function stationTerrainProjectionRange(radius: number): number {
 
 const TERRAIN_LAT_INNER_M = 60
 const TERRAIN_LAT_OUTER_M = 240
+/** Beside the line the real ground keeps its height against the real track, out to here; farther out it keeps its height against the stop. */
+const TRACK_DATUM_INNER_M = 400
+const TRACK_DATUM_OUTER_M = 1_400
+/** The game line leaves the real one by more than this in the mountains: there the stop stays the datum. */
+const TRACK_DATUM_FULL_M = 15
+const TRACK_DATUM_MAX_M = 30
 
 const kitTerrains = new Map<string, StationKitTerrain>()
 let terrainVersion = 0
@@ -232,11 +241,11 @@ export function stationKitTerrainVersion(id?: string): number {
   return id === undefined ? terrainVersion : terrainLoadedAt.get(id) ?? 0
 }
 
-export function decodeStationKitTerrain(json: { cellM: number; n: number; h: string }): StationKitTerrain {
+export function decodeStationKitTerrain(json: { cellM: number; n: number; h: string; trackDatum?: boolean }): StationKitTerrain {
   const bin = atob(json.h)
   const bytes = new Uint8Array(bin.length)
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-  return { cellM: json.cellM, n: json.n, h: new Int16Array(bytes.buffer) }
+  return { cellM: json.cellM, n: json.n, h: new Int16Array(bytes.buffer), ...(json.trackDatum ? { trackDatum: true } : {}) }
 }
 
 let packLoader: Promise<StationPackLoader> | null = null
@@ -330,13 +339,50 @@ export const STATION_KIT_FLAT_OUTER_M = 2_800
 export const STATION_KIT_GROUND_BELOW_RAIL_M = 0.4
 const FLAT_BED_INNER_M = 8
 const FLAT_BED_OUTER_M = 16
+/** Level ground drops to the foot of the ballast this far from the middle of the track pair, so the next track's bed stands clear of it. */
+const BALLAST_FOOT_INNER_M = 4.4
+const BALLAST_FOOT_OUTER_M = 6.4
+const BALLAST_FOOT_RISE_M = 0.3
+const TRACK_PAIR_MIDDLE_M = 2.1
+
+/** Nearest point of the game line, and how far it lies in the open there (0 on a viaduct or in a tunnel). */
+export interface LineFoot {
+  x: number
+  z: number
+  open: number
+}
+
+const ease = (t: number): number => {
+  const c = Math.min(1, Math.max(0, t))
+  return c * c * (3 - 2 * c)
+}
+
+/** Surveyed stations whose streets and tunnel rims were fitted to the ground beside the track before the ballast stood on its own foot. */
+const LEVEL_APRON_KIT_IDS: readonly string[] = ['boston-south']
+const LEVEL_APRON_BELOW_RAIL_M = 0.22
+const LEVEL_APRON_REACH_M = 20
+
+/** Ground beside the bed, below the rail top: the shared ballast foot, or the old level apron at a surveyed station. */
+export function trackCrownBelowRail(s: number, lateralM: number): number {
+  const d = Math.abs(lateralM - TRACK_PAIR_MIDDLE_M)
+  if (d < BALLAST_FOOT_INNER_M || d > LEVEL_APRON_REACH_M) return TRACK_CROWN_BELOW_RAIL_M
+  const kit = nearestStationKit(s, STATION_KIT_LOAD_M)
+  if (!kit || !LEVEL_APRON_KIT_IDS.includes(kit.id)) return TRACK_CROWN_BELOW_RAIL_M
+  return TRACK_CROWN_BELOW_RAIL_M + (LEVEL_APRON_BELOW_RAIL_M - TRACK_CROWN_BELOW_RAIL_M) * Math.min(1, (d - BALLAST_FOOT_INNER_M) / (BALLAST_FOOT_OUTER_M - BALLAST_FOOT_INNER_M))
+}
+
+function dropToBallastFoot(level: number, ground: number, lateralM: number, weight: number): number {
+  if (level <= ground || level > ground + BALLAST_FOOT_RISE_M) return level
+  const f = Math.min(1, Math.max(0, (Math.abs(lateralM - TRACK_PAIR_MIDDLE_M) - BALLAST_FOOT_INNER_M) / (BALLAST_FOOT_OUTER_M - BALLAST_FOOT_INNER_M)))
+  return level + (ground - level) * weight * f
+}
 
 /**
  * Real station cities stand on level ground: within the flat radius of a kit stop, terrain more than FLAT_BED_OUTER_M
  * from the line is pulled to the local track height, so streets and squares meet the line without cuttings or
  * embankments. The rail bed itself keeps its grading. `y` is the final terrain height at (wx, wz).
  */
-export function applyStationKitFlatten(y: number, s: number, lateralM: number, trackElev: number, wx: number, wz: number, stopPos: StopWorldPos): number {
+export function applyStationKitFlatten(y: number, s: number, lateralM: number, trackElev: number, wx: number, wz: number, stopPos: StopWorldPos, foot?: LineFoot): number {
   // A point 9.5 km from Zurich HB can project to route km 19.7 after the turn.
   // Search the streamed window, then clip against the actual station disk.
   const k = nearestStationKit(s, STATION_KIT_LOAD_M)
@@ -348,19 +394,32 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
   const dx = wx - p.x
   const dz = wz - p.z
   const r = Math.hypot(dx, dz)
+  const ground = trackElev - STATION_KIT_GROUND_BELOW_RAIL_M
+  const toFoot = (level: number, weight: number) => (LEVEL_APRON_KIT_IDS.includes(k.id) ? level : dropToBallastFoot(level, ground, lateralM, weight))
+  let datum = 0
   if (terrain && p.fx !== undefined && r < outer) {
-    const rel = sampleStationKitTerrain(terrain, dx * p.fx + dz * (p.fz ?? 0), dx * (p.lx ?? 0) + dz * (p.lz ?? 0))
-    const t = Math.min(1, Math.max(0, (r - (outer - TERRAIN_FADE_M)) / TERRAIN_FADE_M))
-    const l = Math.min(1, Math.max(0, (Math.abs(lateralM) - TERRAIN_LAT_INNER_M) / (TERRAIN_LAT_OUTER_M - TERRAIN_LAT_INNER_M)))
-    const w = (1 - t * t * (3 - 2 * t)) * l * l * (3 - 2 * l)
-    y += (p.y - STATION_KIT_GROUND_BELOW_RAIL_M + rel - y) * w
+    const at = (x: number, z: number) => sampleStationKitTerrain(terrain, x * p.fx! + z * (p.fz ?? 0), x * (p.lx ?? 0) + z * (p.lz ?? 0))
+    const rel = at(dx, dz)
+    const atStop = p.y - STATION_KIT_GROUND_BELOW_RAIL_M
+    const radial = 1 - ease((r - (outer - TERRAIN_FADE_M)) / TERRAIN_FADE_M)
+    const lat = Math.abs(lateralM)
+    let w = ease((lat - TERRAIN_LAT_INNER_M) / (TERRAIN_LAT_OUTER_M - TERRAIN_LAT_INNER_M))
+    let target = atStop + rel
+    if (foot && terrain.trackDatum) {
+      const lineRel = at(foot.x - p.x, foot.z - p.z)
+      datum = foot.open * (1 - ease((Math.abs(atStop + lineRel - ground) - TRACK_DATUM_FULL_M) / (TRACK_DATUM_MAX_M - TRACK_DATUM_FULL_M)))
+      const near = datum * (1 - ease((lat - TRACK_DATUM_INNER_M) / (TRACK_DATUM_OUTER_M - TRACK_DATUM_INNER_M)))
+      target += (ground + rel - lineRel - target) * near
+      w += (ease((lat - FLAT_BED_INNER_M) / (FLAT_BED_OUTER_M - FLAT_BED_INNER_M)) - w) * datum
+    }
+    datum *= radial
+    y += (target - y) * w * radial
   }
-  if (r >= STATION_KIT_FLAT_OUTER_M) return y
+  if (r >= STATION_KIT_FLAT_OUTER_M) return toFoot(y, datum)
   const t = Math.min(1, Math.max(0, (r - STATION_KIT_FLAT_INNER_M) / (STATION_KIT_FLAT_OUTER_M - STATION_KIT_FLAT_INNER_M)))
   const radial = 1 - t * t * t * (t * (t * 6 - 15) + 10)
-  const b = Math.min(1, Math.max(0, (Math.abs(lateralM) - FLAT_BED_INNER_M) / (FLAT_BED_OUTER_M - FLAT_BED_INNER_M)))
-  const w = radial * b * b * (3 - 2 * b)
-  return y + (trackElev - STATION_KIT_GROUND_BELOW_RAIL_M - y) * w
+  const w = radial * ease((Math.abs(lateralM) - FLAT_BED_INNER_M) / (FLAT_BED_OUTER_M - FLAT_BED_INNER_M))
+  return toFoot(y + (ground - y) * w, Math.max(radial, datum))
 }
 
 /**
@@ -372,6 +431,7 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
 export function insideStationKitCity(s: number, wx: number, wz: number, stopPos: StopWorldPos, jitter = 0): boolean {
   const k = nearestStationKit(s, STATION_KIT_CORRIDOR_RANGE_M)
   if (!k) return false
+  if (insideStationKitYard(wx, wz)) return true
   const p = stopPosition(k.stopS, stopPos)
   const r = Math.hypot(wx - p.x, wz - p.z)
   // Suzhou North has only four mapped buildings in rings A/B and no street
@@ -401,6 +461,8 @@ export interface StationKitBuiltUp {
   green: { ring: [number, number][]; a0: number; a1: number; l0: number; l1: number }[]
   /** Footprint cover (0..1) of the corridor tiles, where the kit draws the real buildings along the line. */
   corridor?: Map<number, number>
+  /** True on the ballast between the surveyed tracks of a railway yard. */
+  yardAt?: (along: number, left: number) => boolean
   /** OSM land cover 0-10 km in the same frame: `n` x `n` cells of `cellM`, row = along, column = left. */
   landCover?: { cellM: number; n: number; codes: Uint8Array }
 }
@@ -451,6 +513,15 @@ export function stationKitTreeKeep(wx: number, wz: number): number {
   return out
 }
 
+/** Railway yard of a loaded kit: no trees, shrubs, rocks or line fences stand between its tracks. */
+function insideStationKitYard(wx: number, wz: number): boolean {
+  for (const b of builtUps.values()) {
+    const dx = wx - b.originX, dz = wz - b.originZ
+    if (b.yardAt?.(dx * b.fx + dz * b.fz, dx * b.lx + dz * b.lz)) return true
+  }
+  return false
+}
+
 const DEFAULT_KIT_KEY = '__default__'
 const builtUps = new Map<string, StationKitBuiltUp>()
 let builtUpVersion = 0
@@ -473,6 +544,25 @@ export function setStationKitBuiltUp(next: StationKitBuiltUp | null): void {
     return
   }
   setStationKitBuiltUpFor(DEFAULT_KIT_KEY, next)
+}
+
+const yardGantries = new Map<string, ReadonlySet<number>>()
+let yardGantryVersion = 0
+
+/** Route metres of the double-track portals that the wide yard gantries of a loaded kit replace. */
+export function setYardGantries(key: string, portals: ReadonlySet<number> | null): void {
+  if (portals?.size) yardGantries.set(key, portals)
+  else if (!yardGantries.delete(key)) return
+  yardGantryVersion++
+}
+
+export function underYardGantry(portalS: number): boolean {
+  for (const set of yardGantries.values()) if (set.has(Math.round(portalS))) return true
+  return false
+}
+
+export function yardGantriesVersion(): number {
+  return yardGantryVersion
 }
 
 const kitTreesMap = new Map<string, Float64Array>()
