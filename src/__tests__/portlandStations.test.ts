@@ -47,7 +47,7 @@ describe('Boston–Portland stations', () => {
 
   it('ships a layout for each station and a model for Worcester only', () => {
     expect(readdirSync(plans).sort()).toEqual(sites.map(({ pack }) => `${pack}.json`).sort())
-    expect(readdirSync(new URL('../stationModels/', plans))).toEqual(['r2-worcester-union.hero.glb'])
+    expect(readdirSync(new URL('../stationModels/', plans))).toEqual(['r2-worcester-union.hero.glb', 'r2-worcester-union.tracks.json'])
   })
 
   it('marks the two stations without a photo and keeps both platform heights below the car floor', () => {

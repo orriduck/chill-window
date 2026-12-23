@@ -9,6 +9,9 @@ import { portlandStationSites } from './route'
 import type { Leg } from './track'
 import type { RailRow, StationPlan } from './stationPlan'
 
+/** Side tracks of a station model, as x, z points in its frame. */
+const modelTracks = import.meta.glob<number[][]>('./stationModels/*.tracks.json', { import: 'default' })
+const MODEL_REACH_M = 400
 const models = import.meta.glob<string>('./stationModels/*.glb', {
   eager: true,
   query: '?url',
@@ -122,7 +125,10 @@ async function load(site: Site, spline: WorldSpline): Promise<{ root: Group } & 
   ])
   await MeshoptDecoder.ready
   const root = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)).scene
-  return { root, ...modelFootprints(site, root, spline) }
+  const prints = modelFootprints(site, root, spline), tracks = (await modelTracks[`./stationModels/${id}.tracks.json`]?.()) ?? []
+  const { rows, first } = stationRail(site, MODEL_REACH_M), { addSideTracks } = await import('./stationPlan')
+  for (const _ of addSideTracks(root, id, tracks, rows, first, SOUTH_S - site.d)) void _
+  return { root, tracks, ...prints }
 }
 
 function release(root: Group, sharedMaterials: boolean): void {
