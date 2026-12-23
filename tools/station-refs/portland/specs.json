@@ -1,0 +1,247 @@
+{
+  "r2-back-bay-7": {
+    "high": true,
+    "keep": [296577153, 837464573, 236579332, 750964309, 750964310],
+    "buildings": {
+      "296577153": { "kind": "shop", "h": 13, "wall": "stone", "color": "#b5aa98" },
+      "837464573": { "kind": "shop", "h": 6, "wall": "stone", "color": "#b5aa98" }
+    }
+  },
+  "r2-lansdowne": {
+    "high": true,
+    "drop": [327673958, 1356936247, 1304174747],
+    "parts": [
+      { "part": "shelter", "side": -1, "from": -60, "to": -8, "width": 3.6, "roof": "flat", "color": "#3f5a55", "post": "#8d9398" },
+      { "part": "shelter", "side": 1, "from": 30, "to": 75, "width": 3.6, "roof": "flat", "color": "#3f5a55", "post": "#8d9398" },
+      { "part": "footbridge", "at": 20, "ends": [ 7.6, -11.8 ], "style": "mesh", "tower": "#9aa1a6", "frame": "#70787e", "stairs": true }
+    ],
+    "platforms": [
+      {
+        "side": 1,
+        "from": -55,
+        "to": 84,
+        "width": 4
+      }
+    ]
+  },
+  "r2-boston-landing": {
+    "high": true,
+    "parts": [
+      { "part": "footbridge", "at": -48, "ends": [ -8.8, -16.8 ], "style": "mesh", "tower": "#c9c2ac", "frame": "#b9b196" },
+      { "part": "shelter", "side": -1, "from": -42, "to": -14, "width": 4, "roof": "flat", "color": "#b4cbc4", "post": "#8d9398" },
+      { "part": "shelter", "side": -1, "from": 96, "to": 126, "width": 4, "roof": "flat", "color": "#b4cbc4", "post": "#8d9398" }
+    ]
+  },
+  "r2-newtonville": {
+    "parts": [
+      { "part": "backFence", "side": -1 }
+    ]
+  },
+  "r2-west-newton": {
+    "parts": [
+      { "part": "backFence", "side": -1 }
+    ]
+  },
+  "r2-auburndale": {
+    "parts": [
+      { "part": "backFence", "side": -1 }
+    ]
+  },
+  "r2-wellesley-farms": {
+    "buildings": {
+      "712928573": { "roof": "hip", "h": 3, "roofColor": "#6e6a68", "post": "#5c4636", "color": "#7d6f60", "wall": "stone" }
+    },
+    "parts": [
+      { "part": "trackFence", "from": -215, "to": -12 }
+    ]
+  },
+  "r2-wellesley-hills": {
+    "buildings": {
+      "217053564": { "kind": "depot", "h": 3.8, "wall": "stone", "color": "#8d7f6d", "roof": "hip", "roofColor": "#7a4034", "eave": 1.5 },
+      "85631694": { "wall": "brick" }
+    },
+    "parts": [
+      { "part": "shelter", "side": -1, "from": -2, "to": 22, "width": 3, "roof": "flat", "color": "#3b4148", "post": "#33383d" },
+      { "part": "trackFence", "from": -120, "to": 110 },
+      { "part": "roundSign", "side": -1, "at": -14 }
+    ]
+  },
+  "r2-wellesley-square": {
+    "buildings": {
+      "137757468": { "wall": "brick" }
+    },
+    "parts": [
+      { "part": "trackFence", "from": -230, "to": 60 },
+      { "part": "shelter", "side": 1, "from": -141, "to": -114, "width": 3, "roof": "flat", "color": "#6d757b", "post": "#4a5055" },
+      { "part": "shelter", "side": -1, "from": -235, "to": -209, "width": 3, "roof": "flat", "color": "#6d757b", "post": "#4a5055" }
+    ]
+  },
+  "r2-natick-center": {
+    "high": true,
+    "parts": [
+      { "part": "shelter", "side": 1, "from": -32, "to": 48, "width": 3.4, "roof": "flat", "color": "#3f444a", "post": "#2c3035" },
+      { "part": "shelter", "side": -1, "from": -32, "to": 48, "width": 3.4, "roof": "flat", "color": "#3f444a", "post": "#2c3035" },
+      { "part": "footbridge", "at": -39, "ends": [ 8.8, -12.6 ], "style": "mesh", "tower": "#4b5157", "frame": "#33383d" }
+    ]
+  },
+  "r2-west-natick": {
+    "parts": [
+      { "part": "shelter", "side": -1, "from": -14, "to": 18, "width": 4.2, "roof": "gable", "color": "#4d4841", "post": "#4a3b30" },
+      { "part": "trackFence", "from": -150, "to": 16 }
+    ]
+  },
+  "r2-framingham": {
+    "buildings": {
+      "213259270": { "kind": "canopy", "roof": "vault", "color": "#d3d9dc", "post": "#30363c" },
+      "213259607": { "kind": "canopy", "roof": "vault", "color": "#d3d9dc", "post": "#30363c" }
+    },
+    "drop": [969954128, 969954129],
+    "parts": [
+      { "part": "footbridge", "at": 1, "ends": [ 8.5, -10.2 ], "style": "solid", "tower": "#9b968c", "frame": "#59616a", "stairs": true },
+      { "part": "trackFence", "from": -110, "to": 120 },
+      { "part": "roundSign", "side": 1, "at": 58 }
+    ]
+  },
+  "r2-ashland": {
+    "drop": [217229126],
+    "buildings": {
+      "217228974": { "kind": "canopy", "roof": "gable", "color": "#5f86a3", "post": "#5a6168" },
+      "217228976": { "kind": "canopy", "roof": "gable", "color": "#5f86a3", "post": "#5a6168" }
+    },
+    "parts": [
+      { "part": "footbridge", "at": -33, "ends": [ 7.6, -11.6 ], "style": "mesh", "tower": "#6b5443", "frame": "#4c4038" },
+      { "part": "trackFence", "from": -45, "to": 170 }
+    ]
+  },
+  "r2-southborough": {
+    "parts": [
+      { "part": "shelter", "side": 1, "from": 128, "to": 150, "width": 3.6, "roof": "gable", "color": "#6d8597", "post": "#6d8ba0" },
+      { "part": "shelter", "side": -1, "from": 128, "to": 150, "width": 3.6, "roof": "gable", "color": "#6d8597", "post": "#6d8ba0" },
+      { "part": "trackFence", "from": -50, "to": 150 }
+    ]
+  },
+  "r2-westborough": {
+    "drop": [137621744],
+    "parts": [
+      { "part": "footbridge", "at": -37, "ends": [ 7.6, -12 ], "style": "mesh", "tower": "#7a5a42", "frame": "#62666a" },
+      { "part": "shelter", "side": 1, "from": -28, "to": -12, "width": 3.4, "roof": "gable", "color": "#5f86a3", "post": "#62666a" },
+      { "part": "shelter", "side": -1, "from": -28, "to": -12, "width": 3.4, "roof": "gable", "color": "#5f86a3", "post": "#62666a" },
+      { "part": "trackFence", "from": -30, "to": 165 }
+    ]
+  },
+  "r2-grafton": {
+    "buildings": {
+      "1165519770": { "kind": "canopy", "roof": "gable", "color": "#5d84a6", "post": "#40403c" },
+      "1165519771": { "kind": "canopy", "roof": "gable", "color": "#5d84a6", "post": "#40403c" }
+    },
+    "parts": [
+      { "part": "footbridge", "at": 91, "ends": [ 7.6, -11.8 ], "style": "mesh", "tower": "#4b4f4f", "frame": "#3a3e40" },
+      { "part": "trackFence", "from": -75, "to": 140 }
+    ]
+  },
+  "r2-ayer": {
+    "buildings": {
+      "322604711": { "color": "#3d4247" },
+      "211940168": { "kind": "depot", "h": 6.6, "wall": "brick", "roof": "hip" }
+    }
+  },
+  "r2-lowell": {
+    "buildings": {
+      "734316121": { "kind": "garage", "h": 14, "color": "#c6c0b1" },
+      "734316122": { "kind": "garage", "h": 14, "base": 6.4, "color": "#c6c0b1" },
+      "27782209": { "kind": "shop", "h": 9.6, "wall": "brick", "color": "#7e3b33" },
+      "734316120": { "kind": "canopy", "roof": "flat", "color": "#454b50" }
+    },
+    "parts": [
+      { "part": "footbridge", "at": -126, "ends": [ 8.4, -11.4 ], "style": "solid", "tower": "#8b8d8b", "frame": "#4f4a44", "stairs": true }
+    ]
+  },
+  "r2-ballardvale": {
+    "buildings": {
+      "211828045": { "kind": "depot", "h": 2.7, "wall": "siding", "color": "#6d2f2a", "roof": "gable", "roofColor": "#5b5450" },
+      "211828088": { "kind": "canopy", "roof": "gable", "color": "#5b5450", "post": "#4a3b30" }
+    }
+  },
+  "r2-andover": {
+    "buildings": {
+      "211825391": { "roof": "hip", "h": 2.9, "roofColor": "#c3c9cd", "post": "#4c4f52", "color": "#5d6a66" },
+      "211825297": { "kind": "canopy", "roof": "flat", "color": "#4d5358" },
+      "211825358": { "kind": "depot", "h": 4, "wall": "brick", "color": "#7d4535", "roof": "gable" }
+    },
+    "parts": [
+      { "part": "trackFence", "from": -80, "to": 160 }
+    ]
+  },
+  "r2-lawrence": {
+    "high": true,
+    "buildings": {
+      "81344507": { "kind": "office", "h": 17, "wall": "stone", "color": "#d9dddd" }
+    },
+    "parts": [
+      { "part": "shelter", "side": 1, "from": -52, "to": -14, "width": 4.4, "roof": "flat", "color": "#e6e8e8", "post": "#dfe2e2" }
+    ]
+  },
+  "r2-bradford": {
+    "estimated": true,
+    "buildings": {
+      "252077692": { "kind": "canopy", "roof": "flat", "color": "#5c646c" },
+      "252077693": { "kind": "canopy", "roof": "flat", "color": "#5c646c" }
+    },
+    "parts": []
+  },
+  "r2-haverhill": {
+    "estimated": true,
+    "buildings": {
+      "252077691": { "kind": "canopy", "roof": "flat", "color": "#5c646c" },
+      "252077694": { "kind": "canopy", "roof": "flat", "color": "#5c646c" },
+      "199289634": { "kind": "garage", "h": 14, "color": "#bdb6a7" }
+    },
+    "parts": []
+  },
+  "r2-exeter": {
+    "buildings": {
+      "262117631": { "roof": "hip", "h": 3.4, "post": "#8c2f2a" }
+    }
+  },
+  "r2-durham-unh": {
+    "buildings": {
+      "28762100": { "kind": "depot", "h": 4.2, "wall": "brick", "color": "#9a6647", "roof": "hip", "eave": 1.4 }
+    }
+  },
+  "r2-dover": {
+    "high": true,
+    "buildings": {
+      "980663037": { "kind": "depot", "h": 4, "wall": "siding", "color": "#3a5045", "roof": "hip", "eave": 1, "gable": "#a3abb3" },
+      "220678568": { "kind": "canopy", "roof": "gable", "color": "#5a6064", "post": "#33463d" }
+    }
+  },
+  "r2-wells": {
+    "high": true,
+    "buildings": {
+      "262116833": { "kind": "depot", "h": 3.4, "wall": "brick", "color": "#bfa273", "roof": "hip", "roofColor": "#2f7356", "eave": 1.6, "tier": true, "cupolas": 1 }
+    }
+  },
+  "r2-saco": {
+    "high": true,
+    "buildings": {
+      "262116440": { "kind": "depot", "h": 3.8, "wall": "brick", "color": "#84402f", "roof": "hip", "eave": 1.2, "tower": 11.5 }
+    }
+  },
+  "r2-old-orchard-beach": {
+    "buildings": {
+      "545552815": { "kind": "depot", "h": 4, "wall": "siding", "roof": "gable" }
+    },
+    "parts": [
+      { "part": "shelter", "side": 1, "from": 2, "to": 20, "width": 3.6, "roof": "gable", "color": "#4a4643", "post": "#26282b" },
+      { "part": "backFence", "side": 1 }
+    ]
+  },
+  "r2-portland-transportation-center": {
+    "high": true,
+    "buildings": {
+      "30765961": { "kind": "depot", "h": 3.6, "wall": "brick", "roof": "hip", "eave": 0.8, "cupolas": 2, "gable": "#d9cdb8", "color": "#6b3529" },
+      "856423936": { "kind": "shed", "h": 3.2 },
+      "1556158009": { "kind": "canopy", "roof": "gable", "color": "#5c646c", "post": "#59493c" }
+    }
+  }
+}

@@ -55,21 +55,23 @@ function build() {
       .divideScalar(0.01),
   )
   const mark = (id: number) => toe - arm.find((a) => a.id === id)!.s
-  const end = mark(data.ptc)
+  const site = mark(data.ptc)
   const position = (leg: Leg, d: number) => {
     if (leg === 'north' && d < toe) return branch(toe - d)
     return d <= join.s ? commonTrack(d) : main(d)
   }
   for (const a of out) assert(position('worcester', a.s).distanceTo(a.p) < 1e-6)
   for (const a of arm) assert(position('north', toe - a.s).distanceTo(a.p) < 1e-6)
-  assert(Math.abs(2 * stop - end - 311051.717) < 0.002)
+  assert(Math.abs(2 * stop - site - 311051.717) < 0.002)
   return {
     out,
     arm,
     position,
     stop,
     toe,
-    end,
+    // The reference coach stops at the middle of the 122 m platform.
+    end: site + 60,
+    site,
     mark,
     join: join.s,
     union: out.find((a) => a.id === 13140195639)!.s,

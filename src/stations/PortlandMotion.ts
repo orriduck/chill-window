@@ -65,6 +65,10 @@ export class PortlandMotion extends Regular {
       if (Math.abs(this.d - saved.d) < 0.00001) this.carry = saved.carry
       return
     }
+    // Rides saved before v2.4.263 can stand past the stop of today, up to the map point of the station.
+    if (north && saved.d >= rail.site - 0.05 && saved.d < rail.end && saved.next === SOUTH + 2) {
+      saved = { ...saved, stage: 'end', d: rail.end, speedMs: 0, carry: 0, phase: 'dwelling', dwell: 0, hold: true }
+    }
     const parked = saved.stage === 'secured' || saved.stage === 'changed' || saved.stage === 'end'
     const parkedAt = saved.stage === 'end' ? rail.end : rail.stop
     const validPosition = parked
