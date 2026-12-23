@@ -103,7 +103,7 @@ describe('station panorama terrain albedo and snow alignment', () => {
     const frameOf = (deg: number) => ({ fx: 1, fz: 0, lx: 0, lz: -1, travelBearingDeg: deg })
     const innsbruck = stationPanoramaShapes(ibKit, frameOf(ibKit.travelBearingDeg), loadTerrain('innsbruck-hbf'))
     const zurich = stationPanoramaShapes(zhKit, frameOf(zhKit.travelBearingDeg), loadTerrain('zurich-hb'))
-    const fallback = stationPanoramaShapes(ibKit, frameOf(ibKit.travelBearingDeg))
+    const fallback = stationPanoramaShapes({ ...ibKit, skyline: { ...ibKit.skyline!, mountains: undefined } }, frameOf(ibKit.travelBearingDeg))
 
     const ibMaxM = Math.max(...innsbruck.ridgeTopElevM)
     const zhMaxM = Math.max(...zurich.ridgeTopElevM)

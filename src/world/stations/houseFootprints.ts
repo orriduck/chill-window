@@ -48,13 +48,24 @@ function nearRing(ring: number[], x: number, y: number, marginM: number): boolea
   return inside
 }
 
-/** Outlines of the buildings that a kit draws one by one, in metres along and left of the stop. */
-export function kitFootprints(kit: Pick<StationKitData, 'a' | 'b' | 'e' | 'station'>): HouseFootprints {
+/** Half width of the sleepers of a kit track. */
+const TRACK_HALF_M = 1.3
+
+/** Outlines of the buildings that a kit draws one by one and of its tracks, in metres along and left of the stop. */
+export function kitFootprints(kit: Pick<StationKitData, 'a' | 'b' | 'e' | 'station'> & Partial<Pick<StationKitData, 'rails'>>): HouseFootprints {
   const out = new HouseFootprints()
   const add = (row: number[], from: number, scale: number) => { if (row.length - from >= 6) out.add(row.slice(from).map((v) => v * scale)) }
   for (const row of kit.a ?? []) add(row, 5, 0.1)
   for (const rows of [kit.b, kit.e]) for (const row of rows ?? []) add(row, 1, 1)
   if (kit.station) add(kit.station.pts, 0, 0.1)
+  for (const flat of kit.rails ?? []) {
+    for (let k = 0; k + 3 < flat.length; k += 2) {
+      const [a0, l0, a1, l1] = flat.slice(k, k + 4).map((v) => v / 10), len = Math.hypot(a1 - a0, l1 - l0)
+      if (!len) continue
+      const da = (-(l1 - l0) / len) * TRACK_HALF_M, dl = ((a1 - a0) / len) * TRACK_HALF_M
+      out.add([a0 + da, l0 + dl, a1 + da, l1 + dl, a1 - da, l1 - dl, a0 - da, l0 - dl])
+    }
+  }
   return out
 }
 
