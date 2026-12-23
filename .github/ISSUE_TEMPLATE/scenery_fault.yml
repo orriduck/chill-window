@@ -1,0 +1,41 @@
+name: Scenery fault
+description: A place on the line does not look like the real one - a station, a bridge, a crossing, houses, ground.
+labels: [scenery]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: The station before and after, and the distance from the last stop if you know it.
+      placeholder: Between Zürich HB and Sargans, about 3.3 km after Zürich HB
+    validations:
+      required: true
+  - type: dropdown
+    id: view
+    attributes:
+      label: Seen from
+      options:
+        - Window seat, left side
+        - Window seat, right side
+        - Exterior view
+        - Several views
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What is wrong
+      description: What stands there in the game, and what stands there in reality.
+      placeholder: A street ends at the track bed. In reality it goes under the line through an opening.
+    validations:
+      required: true
+  - type: textarea
+    id: reference
+    attributes:
+      label: Reference
+      description: A link to a map, a photo with a free licence, or a time in a cab-view video. Links only; do not paste copyrighted images.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown at the bottom of the screen.

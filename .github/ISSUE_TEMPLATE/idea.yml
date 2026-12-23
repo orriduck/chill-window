@@ -1,0 +1,20 @@
+name: Idea
+description: Suggest a change to the ride.
+labels: [idea]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Chill Window has no switches for place, time or weather: they follow the real world. Ideas that add such a switch will be closed.
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What would you like to see or hear, and why does it make the ride better?
+    validations:
+      required: true
+  - type: textarea
+    id: reference
+    attributes:
+      label: Reference
+      description: Links to real places, trains or sounds, if any.
