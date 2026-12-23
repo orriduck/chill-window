@@ -1,19 +1,10 @@
 """
-Chill Window 2.0 — Zürich HB (`zurich-hb`) Sculpted Hero Station Foundry (`zurich_hb.py`).
+Zürich HB (`zurich-hb`) sculpted hero station. Runs headless in Blender 5.3 via `build-station-hero.mjs`.
 
-Driven by `docs/landscape/stations/arch/zurich-hb.arch.json`, OSM `relation/5708936` (1871 Wanner
-Neo-Renaissance Hauptbau + Bahnhofplatz Triumphal Arch), and Zürich HB's 5-nave cast-iron & glass
-Gleishalle. Runs headless in Blender 5.3 via `tools/asset-studio/build-station-hero.mjs`.
-
-Strict Invariants:
-  - Track-local coordinates: +X = left (north/Landesmuseum), +Y = up, +Z = forward (east/Bahnhofplatz)
-  - Track 1 (x=0) & Track 2 (x=-4.20) kinematic envelope ([-1.68,+1.68] & [-5.88,-2.52], y in [0,6.2])
-    100% clear up to terminusEndZ = 30.5 m.
-  - Platform 1/2/3 boarding decks at exact PLATFORM_TOP_Y = 0.96 m (Swiss dark asphalt + granite coping
-    + SBB white tactile safety strip; ZERO timber planks).
-  - Headhouse plinth plunges to y = -1.8 m (>= 1.0 m below y = 0).
-  - Shared canonical PBR material names only (0 embedded textures, <= 12 draw calls total).
-  - Named `socket_*` Empties as the single source of truth for signs, clocks, 2 canopy lights, and 4 travelers.
+Track-local frame: +X = left (north, Museumstrasse), +Y = up, +Z = forward (east, Bahnhofquai).
+Measured (OSM, SWISSIMAGE orthophoto): platform edges and tracks left of Track 1, west portal, nave count, wings.
+Estimated from photos: every height, the rib profile, the rib pitch, parapets, signs and small furniture.
+The game buffers stand 40 m east of the real ones, so the hall is longer and the concourse shorter than in reality.
 """
 
 import json
@@ -30,20 +21,10 @@ if _BLENDER_DIR not in sys.path:
 from station_common import (  # noqa: E402
     PLATFORM_TOP_Y,
     add_arch_opening_strip,
-    add_beam_between,
     add_buffer_stop,
-    add_glass_windbreak,
     add_mansard_roof,
     add_mondaine_clock,
-    add_open_canopy_run,
-    add_parabolic_truss_bay,
-    add_platform_deck,
     add_quad_box,
-    add_sbb_hanging_sign,
-    add_slatted_bench,
-    add_underpass_kiosk,
-    add_vault_roof_strip,
-    add_west_fanlight_screen,
     export_glb,
     finish_bm_mesh,
     get_station_materials,
@@ -54,6 +35,10 @@ from station_common import (  # noqa: E402
 )
 
 TERMINUS_END_Z = 30.5
+HALL_Z0 = -291.0
+HALL_Z1 = 34.3
+RIB_PITCH = 16.45
+COLUMN_XS = (-50.4, -34.7, -21.44, -8.58, 5.0, 18.5, 35.6, 52.5)
 ACTIVE_TRACK_XS = (0.0, -4.20, -12.96, -17.16, -25.72, -29.92)
 
 
@@ -61,7 +46,7 @@ def build_headhouse(bm_sand, bm_stone, bm_slate, bm_glass, bm_glow, bm_iron):
     """
     1871 Jakob Friedrich Wanner Neo-Renaissance Hauptbau:
       - Central Wannerhalle (z in [34.5, 148.0], x in [-20.0, 24.0], eave 20 m, mansard 24.8 m)
-      - North Wing / Nordtrakt (z in [16.0, 148.0], x in [24.0, 63.0], eave 16.5 m, mansard 19.6 m)
+      - North Wing / Nordtrakt (z in [34.5, 148.0], x in [24.0, 63.0], eave 16.5 m, mansard 19.6 m)
       - South Wing / Südtrakt (z in [34.5, 148.0] x [-62,-20] + west return z in [16.0, 34.5] x [-62,-34.2])
       - 4 Corner Pavilions rising to 22.8 m with steep pyramidal slate caps
       - Iconic Bahnhofplatz Triumphal Arch Portal (east facade at z = 148..155.2 m, x = +2 m)
@@ -86,7 +71,7 @@ def build_headhouse(bm_sand, bm_stone, bm_slate, bm_glass, bm_glow, bm_iron):
     add_quad_box(bm_slate, -7.2, 11.2, 26.1, 26.6, 48.5, 133.5)
 
     # --- 2. North Wing (Nordtrakt, facing Landesmuseum / Museumstrasse) ---
-    nx0, nx1, nz0, nz1 = 24.0, 63.0, 16.0, 148.0
+    nx0, nx1, nz0, nz1 = 24.0, 63.0, 34.5, 148.0
     add_quad_box(bm_stone, nx0, nx1 + 0.35, plinth_y0, plinth_y1, nz0 - 0.35, nz1 + 0.35)
     add_quad_box(bm_sand, nx0, nx1, plinth_y1, 16.5, nz0, nz1)
     for by, bh, bo in ((5.4, 0.48, 0.45), (11.2, 0.42, 0.40), (15.9, 0.72, 0.65)):
@@ -110,7 +95,7 @@ def build_headhouse(bm_sand, bm_stone, bm_slate, bm_glass, bm_glow, bm_iron):
     # --- 4. Four Corner Pavilions (signature Wanner skyline silhouette) ---
     pavilions = [
         (50.0, 64.2, 136.0, 149.2),   # NE (Bahnhofplatz / Landesmuseum)
-        (50.0, 64.2, 15.2, 28.4),     # NW (Landesmuseum / Sihlquai)
+        (50.0, 64.2, 34.5, 47.7),     # NW (Landesmuseum / Sihlquai)
         (-63.2, -49.0, 136.0, 149.2), # SE (Bahnhofplatz / Bahnhofstrasse)
         (-63.2, -49.0, 15.2, 28.4),   # SW (Südtrakt / Sihlpost)
     ]
@@ -191,142 +176,278 @@ def build_headhouse(bm_sand, bm_stone, bm_slate, bm_glass, bm_glow, bm_iron):
     add_quad_box(bm_stone, -16.0, 20.0, -0.28, 0.12, 154.0, 158.2)
 
 
-def build_gleishalle(bm_iron_gnd, bm_stone, bm_iron_oh, bm_glass_oh, bm_slate_oh, bm_glow_oh):
-    """
-    5-Nave Cast-Iron & Glass Gleishalle (z in [-158.0, +34.5]):
-      Colonnade rows at x = [-58.0, -34.2, -8.58, +14.0, +36.5, +58.5]
-      Every column sits cleanly on a platform or outside the 6-track active yard.
-      All overhead arches, purlins, vault cladding, skylights, and fanlight screens keep y >= 7.2 m!
-    """
-    rows = (-58.0, -34.2, -8.58, 14.0, 36.5, 58.5)
-    z0, z1 = -158.0, 34.5
-    y_spring = 9.6
-    truss_zs = [z for z in range(-156, 32, 20)]  # 10 monumental truss bays (-156 .. +24) + +32
+# sRGB vertex colours
+STEEL = (0.42, 0.425, 0.42, 1.0)
+ROOF_BOARDS = (0.21, 0.20, 0.19, 1.0)
+IRON = (0.17, 0.18, 0.20, 1.0)
+FURNITURE = (0.40, 0.41, 0.42, 1.0)
+CONCRETE = (0.86, 0.87, 0.88, 1.0)
+CONCRETE_WALL = (0.70, 0.70, 0.70, 1.0)
+DARK_VOID = (0.16, 0.16, 0.17, 1.0)
 
-    # 1. Cast-iron colonnade columns + stone plinths + longitudinal spandrel girders
-    for rx in rows:
-        for z in truss_zs + [32.0]:
-            # Octagonal-profile stone plinth resting cleanly on platform / ground
-            plinth_base = PLATFORM_TOP_Y if rx in (-8.58, 14.0) else -0.40
-            add_quad_box(bm_stone, rx - 0.38, rx + 0.38, plinth_base, PLATFORM_TOP_Y + 0.92, z - 0.38, z + 0.38)
-            add_quad_box(bm_iron_gnd, rx - 0.24, rx + 0.24, PLATFORM_TOP_Y + 0.90, y_spring, z - 0.24, z + 0.24)
-            # Decorative capital collar
-            add_quad_box(bm_iron_gnd, rx - 0.40, rx + 0.40, y_spring - 0.45, y_spring + 0.08, z - 0.40, z + 0.40)
-        # Longitudinal cast-iron eaves girder (overhead, y >= 8.9 m)
-        add_quad_box(bm_iron_oh, rx - 0.28, rx + 0.28, y_spring - 0.65, y_spring + 0.15, z0, z1)
-
-    # 2. Five arched naves (central hero nave over Tracks 1 & 2 rises 1.0 m prouder!)
-    for ni in range(len(rows) - 1):
-        nx0, nx1 = rows[ni], rows[ni + 1]
-        crown = 17.2 if ni == 2 else 16.2
-        t_segs = 8 if ni in (1, 2, 3) else 6
-        use_lattice = ni in (1, 2)
-        for tz in truss_zs:
-            add_parabolic_truss_bay(bm_iron_oh, nx0, nx1, tz, y_spring, crown, depth=0.72, segs=t_segs, lattice=use_lattice)
-        add_vault_roof_strip(bm_slate_oh, bm_glass_oh, bm_iron_oh, nx0, nx1, z0, z1, y_spring, crown, skylight_frac=0.58, segs=8)
-        add_west_fanlight_screen(bm_iron_oh, bm_glass_oh, nx0, nx1, z0, y_spring, crown, segs=8)
-
-    # 3. Suspended linear warm-LED Gleishalle platform luminaires over Platforms 1, 2, 3
-    for lx in (4.5, -8.58, -21.44):
-        for lz in range(-150, 26, 12):
-            add_quad_box(bm_iron_oh, lx - 0.16, lx + 0.16, 6.95, 7.12, lz - 2.4, lz + 2.4)
-            add_quad_box(bm_glow_oh, lx - 0.12, lx + 0.12, 6.86, 6.96, lz - 2.3, lz + 2.3)
-            for dz in (-2.0, 2.0):
-                add_quad_box(bm_iron_oh, lx - 0.025, lx + 0.025, 7.12, 9.75, lz + dz - 0.025, lz + dz + 0.025)
+# Half-nave rib, column centre to crown: (top edge x, y, bottom edge x, y) for a half span of 8.7 m.
+RIB = (
+    (0.0, 0.96, 0.27, 0.96),
+    (0.0, 4.20, 0.36, 4.20),
+    (0.0, 6.00, 0.64, 5.70),
+    (0.0, 7.50, 1.20, 6.95),
+    (1.4, 8.45, 2.15, 8.05),
+    (3.0, 9.65, 3.55, 9.02),
+    (4.6, 10.85, 5.05, 10.08),
+    (6.7, 12.05, 6.85, 11.28),
+    (8.7, 12.55, 8.70, 11.85),
+)
 
 
-def build_platforms_and_canopies(bm_asphalt, bm_stone, bm_tactile, bm_iron_gnd, bm_iron_oh, bm_glass_oh, bm_glow_oh):
-    """
-    Swiss dark poured-asphalt platforms with dressed granite coping & SBB white tactile lines,
-    Querbahnsteig cross-concourse, outer visual flank platforms, open-platform canopies, and friction buffers.
-    """
-    # Active Game Yard Platforms 1, 2, 3 (exact PLATFORM_TOP_Y = 0.96 m!)
-    # Platform 1: player boarding platform (+X side, generous Zurich promenade out to +13.6 m)
-    add_platform_deck(bm_asphalt, bm_stone, bm_tactile, 1.68, 13.60, -277.0, 34.5, coping_edges=('neg',), ramp_z0=True)
-    # Platform 2: Island between Track 2 (-4.20) & Track 3 (-12.96)
-    add_platform_deck(bm_asphalt, bm_stone, bm_tactile, -11.28, -5.88, -258.0, 34.5, coping_edges=('neg', 'pos'), ramp_z0=True)
-    # Platform 3: Island between Track 4 (-17.16) & Track 5 (-25.72)
-    add_platform_deck(bm_asphalt, bm_stone, bm_tactile, -24.04, -18.84, -238.0, 34.5, coping_edges=('neg', 'pos'), ramp_z0=True)
-
-    # Querbahnsteig cross-platform concourse joining all platforms to the Wannerhalle portals (past terminusEndZ = 30.5!)
-    add_quad_box(bm_stone, -59.0, 59.5, -0.65, PLATFORM_TOP_Y - 0.04, 31.6, 37.8)
-    add_quad_box(bm_asphalt, -59.0, 59.5, PLATFORM_TOP_Y - 0.045, PLATFORM_TOP_Y, 31.6, 37.8)
-    add_quad_box(bm_tactile, -33.0, 14.0, PLATFORM_TOP_Y, PLATFORM_TOP_Y + 0.012, 31.8, 32.1)
-
-    # Outer flank platforms under Naves 1, 4, 5 (visual multi-platform Zurich HB realism in aerial/exterior views)
-    add_platform_deck(bm_asphalt, bm_stone, bm_tactile, -36.5, -32.2, -196.0, 34.5, coping_edges=('pos',), ramp_z0=True)
-    add_platform_deck(bm_asphalt, bm_stone, bm_tactile, -58.5, -45.5, -162.0, 34.5, coping_edges=('pos',), ramp_z0=True)
-    add_platform_deck(bm_asphalt, bm_stone, bm_tactile, 22.0, 34.0, -196.0, 34.5, coping_edges=('neg', 'pos'), ramp_z0=True)
-    add_platform_deck(bm_asphalt, bm_stone, bm_tactile, 43.0, 58.8, -162.0, 34.5, coping_edges=('neg',), ramp_z0=True)
-
-    # Open-platform glass & steel canopy extensions beyond Gleishalle (z in [-262, -158])
-    add_open_canopy_run(bm_iron_gnd, bm_glass_oh, bm_glow_oh, 5.20, 2.30, 8.20, -262.0, -158.0, pitch=16.0)
-    add_open_canopy_run(bm_iron_gnd, bm_glass_oh, bm_glow_oh, -8.58, -10.85, -6.30, -246.0, -158.0, pitch=16.0)
-    add_open_canopy_run(bm_iron_gnd, bm_glass_oh, bm_glow_oh, -21.44, -23.60, -19.28, -226.0, -158.0, pitch=16.0)
-
-    # Sculpted SBB Friction Buffer Stops on all 6 active tracks at terminusEndZ = 30.5 m
-    for tx in ACTIVE_TRACK_XS:
-        add_buffer_stop(bm_iron_gnd, bm_tactile, tx, TERMINUS_END_Z)
+def quad(bm, a, b, c, d):
+    bm.faces.new([bm.verts.new(p) for p in (a, b, c, d)])
 
 
-def build_furniture_and_signage(bm_furn_iron, bm_furn_glass, bm_furn_glow, bm_sign, uv_sign, bm_clock, uv_clock, bm_iron_oh):
-    """
-    SBB slatted benches, frameless glass windbreaks, ShopVille underpass stair kiosks,
-    SBB cobalt-blue hanging signs, and SBB Mondaine station clocks.
-    All resting platform furniture starts at exact PLATFORM_TOP_Y = 0.96 m!
-    """
-    # 1. SBB Slatted Benches (Platform 1, 2, 3)
-    for bz in (-185.0, -135.0, -82.0, -40.0, -14.0, 6.0, 20.0):
-        add_slatted_bench(bm_furn_iron, 5.65, bz, yaw_deg=0.0)
-    for bz in (-145.0, -86.0, -22.0, 16.0):
-        add_slatted_bench(bm_furn_iron, -8.58, bz, yaw_deg=0.0)
-    for bz in (-120.0, -40.0, 10.0):
-        add_slatted_bench(bm_furn_iron, -21.44, bz, yaw_deg=0.0)
+def quad_facing(bm, pts, toward):
+    """Quad wound so its normal points along `toward`."""
+    a, b, c = pts[0], pts[1], pts[2]
+    u = [b[i] - a[i] for i in range(3)]
+    v = [c[i] - a[i] for i in range(3)]
+    n = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
+    quad(bm, *(pts if sum(n[i] * toward[i] for i in range(3)) >= 0 else pts[::-1]))
 
-    # 2. Frameless Glass Waiting Windbreaks (Platform 1 & 2)
-    for wz in (-56.0, -112.0, -196.0):
-        add_glass_windbreak(bm_furn_iron, bm_furn_glass, 5.65, wz, length_z=5.6, width_x=1.55)
-    for wz in (-52.0, -118.0):
-        add_glass_windbreak(bm_furn_iron, bm_furn_glass, -8.58, wz, length_z=5.2, width_x=1.40)
 
-    # 3. ShopVille Underpass Stair / Escalator Kiosks (Platform 1 & 2)
-    add_underpass_kiosk(bm_furn_iron, bm_furn_glass, bm_furn_glow, 8.60, -28.0, width_x=3.2, length_z=11.0)
-    add_underpass_kiosk(bm_furn_iron, bm_furn_glass, bm_furn_glow, 8.60, -102.0, width_x=3.2, length_z=11.0)
-    add_underpass_kiosk(bm_furn_iron, bm_furn_glass, bm_furn_glow, -8.58, -36.0, width_x=2.4, length_z=9.6)
+def two_sided(bm, a, b, c, d):
+    quad(bm, a, b, c, d)
+    quad(bm, d, c, b, a)
 
-    # 4. SBB Cobalt-Blue Hanging Platform & Sector Signs (both window-facing & platform-axis!)
-    # Window-facing signs on Platform 1 (z = -17.5 and z = -1.5 sit cleanly in Car 02 / Car 01 window views!)
-    for sz in (-124.0, -68.0, -34.0, -17.5, -1.5, 14.0):
-        add_sbb_hanging_sign(bm_sign, uv_sign, bm_iron_oh, 5.20, 3.02, sz, width=2.45, height=0.58, rod_top_y=9.6, facing='x')
-    # Cross-platform sector signs (directly readable in platform eye-level shot looking +Z!)
-    for sz in (-42.0, -10.0, 18.0):
-        add_sbb_hanging_sign(bm_sign, uv_sign, bm_iron_oh, 5.10, 4.05, sz, width=2.55, height=0.62, rod_top_y=9.6, facing='z')
-    for sz in (-74.0, -18.0, 10.0):
-        add_sbb_hanging_sign(bm_sign, uv_sign, bm_iron_oh, -8.58, 3.95, sz, width=2.35, height=0.58, rod_top_y=9.6, facing='z')
 
-    # 5. SBB Mondaine Station Clocks (double-sided circular dials!)
-    add_mondaine_clock(bm_clock, uv_clock, bm_iron_oh, 4.15, 3.95, 7.4, radius=0.46, rod_top_y=9.6, facing='z')
-    add_mondaine_clock(bm_clock, uv_clock, bm_iron_oh, 4.15, 3.65, -14.2, radius=0.46, rod_top_y=9.6, facing='x')
-    add_mondaine_clock(bm_clock, uv_clock, bm_iron_oh, -8.58, 4.05, 6.0, radius=0.46, rod_top_y=9.6, facing='z')
-    # Monumental West Concourse Wall Clock Medallion facing down the Gleishalle
-    add_mondaine_clock(bm_clock, uv_clock, bm_iron_oh, 2.0, 9.8, 34.10, radius=1.18, rod_top_y=None, facing='z')
+def add_half_rib(bm, x0, xc, z, full):
+    """Riveted plate arm from the column at x0 to the crown at xc, with a flange along its lower edge."""
+    k = (xc - x0) / 8.7
+    side = 1 if k > 0 else -1
+    rows = RIB if full else (RIB[0], RIB[2], RIB[3], RIB[5], RIB[7], RIB[8])
+    web, flange = 0.11, 0.30
+    for (ta, ya, ba, wa), (tb, yb, bb, wb) in zip(rows, rows[1:]):
+        t0, t1, b0, b1 = x0 + ta * k, x0 + tb * k, x0 + ba * k, x0 + bb * k
+        for dz in (-web, web):
+            quad_facing(bm, [(t0, ya, z + dz), (t1, yb, z + dz), (b1, wb, z + dz), (b0, wa, z + dz)], (0, 0, dz))
+        quad_facing(bm, [(b0, wa, z - flange), (b1, wb, z - flange), (b1, wb, z + flange), (b0, wa, z + flange)], (side, -1.2, 0))
+        if full:
+            for dz in (-flange, flange):
+                quad_facing(bm, [(b0, wa, z + dz), (b1, wb, z + dz), (b1, wb + 0.09, z + dz), (b0, wa + 0.09, z + dz)], (0, 0, dz))
+
+
+def add_nave_cladding(bm_steel, bm_glazing, bm_boards, bm_roof, xa, xb, z0, z1):
+    """Glazed lower slopes, dark roof boards and the raised ridge skylight of one nave."""
+    xc = 0.5 * (xa + xb)
+    for x0 in (xa, xb):
+        k = (xc - x0) / 8.7
+
+        def strip(bm, o0, y0, o1, y1):
+            two_sided(bm, (x0 + o0 * k, y0, z0), (x0 + o1 * k, y1, z0), (x0 + o1 * k, y1, z1), (x0 + o0 * k, y0, z1))
+
+        strip(bm_glazing, 0.55, 7.98, 4.7, 11.08)
+        for bm, lift, up in ((bm_boards, 0.0, -1), (bm_roof, 0.10, 1)):
+            for oa, ya, ob, yb in ((0.5, 7.96, 4.7, 11.08), (4.7, 11.08, 7.1, 12.42)):
+                if up > 0 or oa > 1:
+                    ends = ((oa, ya, z0), (ob, yb, z0), (ob, yb, z1), (oa, ya, z1))
+                    quad_facing(bm, [(x0 + o * k, y + lift, z) for o, y, z in ends], (0, up, 0))
+        strip(bm_steel, 7.1, 12.42, 7.1, 12.95)
+        strip(bm_glazing, 7.1, 12.95, 8.7, 13.55)
+        for o, y in ((0.75, 7.95), (4.7, 10.95), (7.1, 12.30)):
+            x = x0 + o * k
+            add_quad_box(bm_steel, x - 0.13, x + 0.13, y - 0.24, y + 0.04, z0, z1)
+
+
+def add_gable_screen(bm_steel, bm_glazing, xa, xb, z, sill=7.6):
+    """Glazed end wall between the eaves tie and the roof line of one nave."""
+    xc = 0.5 * (xa + xb)
+    line = ((0.55, 7.98), (2.6, 9.51), (4.7, 11.08), (7.1, 12.42), (8.7, 13.4))
+    for x0 in (xa, xb):
+        k = (xc - x0) / 8.7
+        for (oa, ya), (ob, yb) in zip(line, line[1:]):
+            two_sided(bm_glazing, (x0 + oa * k, sill, z), (x0 + ob * k, sill, z), (x0 + ob * k, yb, z), (x0 + oa * k, ya, z))
+            x = x0 + ob * k
+            add_quad_box(bm_steel, x - 0.07, x + 0.07, sill, yb, z - 0.09, z + 0.09)
+    add_quad_box(bm_steel, xa, xb, sill - 0.28, sill, z - 0.12, z + 0.12)
+
+
+def build_platform_hall(bm_steel, bm_glazing, bm_boards, bm_roof, bm_glow):
+    """Six-nave Perronhalle of 1933. A seventh, narrower nave covers the game's own track pair."""
+    ribs = [HALL_Z0 + 0.4 + RIB_PITCH * i for i in range(int((HALL_Z1 - HALL_Z0) / RIB_PITCH) + 1)]
+    for i, (xa, xb) in enumerate(zip(COLUMN_XS, COLUMN_XS[1:])):
+        z1 = 15.6 if i == 0 else HALL_Z1
+        xc = 0.5 * (xa + xb)
+        add_nave_cladding(bm_steel, bm_glazing, bm_boards, bm_roof, xa, xb, HALL_Z0, z1)
+        add_gable_screen(bm_steel, bm_glazing, xa, xb, HALL_Z0)
+        for z in ribs:
+            if z < z1:
+                add_half_rib(bm_steel, xa, xc, z, 2 <= i <= 5)
+                add_half_rib(bm_steel, xb, xc, z, 2 <= i <= 5)
+        for z in range(-280, 24, 11):
+            add_quad_box(bm_steel, xc - 3.05, xc - 2.95, 9.4, 11.6, z - 0.05, z + 0.05)
+            add_quad_box(bm_glow, xc - 3.2, xc - 2.8, 9.1, 9.4, z - 0.2, z + 0.2)
+    for x in COLUMN_XS:
+        z1 = 15.6 if x == COLUMN_XS[0] else HALL_Z1
+        add_quad_box(bm_steel, x - 0.55, x + 0.55, 7.45, 7.75, HALL_Z0, z1)
+
+
+# (x0, x1, z0, z1, edges, detailed): left platforms sit at their surveyed edges.
+PLATFORMS = (
+    (1.68, 5.95, -277.0, HALL_Z1, ('neg', 'pos'), True),
+    (13.8, 23.1, -300.0, HALL_Z1, ('neg', 'pos'), True),
+    (30.8, 40.4, -300.0, HALL_Z1, ('neg', 'pos'), False),
+    (48.1, 57.0, -300.0, HALL_Z1, ('neg', 'pos'), False),
+    (-11.28, -5.88, -258.0, HALL_Z1, ('neg', 'pos'), True),
+    (-24.04, -18.84, -238.0, HALL_Z1, ('neg', 'pos'), True),
+    (-37.8, -31.7, -300.0, HALL_Z1, ('neg', 'pos'), False),
+    (-55.1, -45.7, -300.0, 15.6, ('neg', 'pos'), False),
+)
+
+
+def build_platforms(bm_asphalt, bm_concrete, bm_wall, bm_tactile, bm_iron):
+    top = PLATFORM_TOP_Y
+    for x0, x1, z0, z1, edges, detailed in PLATFORMS:
+        add_quad_box(bm_wall, x0 + 0.10, x1 - 0.10, -0.65, top - 0.16, z0, z1)
+        add_quad_box(bm_asphalt, x0 + 0.34, x1 - 0.34, top - 0.05, top, z0, z1)
+        for edge in edges:
+            s = 1 if edge == 'neg' else -1
+            x = x0 if edge == 'neg' else x1
+            xa, xb = sorted((x, x + s * 0.34))
+            add_quad_box(bm_concrete, xa, xb, top - 0.18, top + 0.003, z0, z1)
+            lines = [0.62 + 0.085 * i for i in range(4)] if detailed else [0.66]
+            for o in lines:
+                xa, xb = sorted((x + s * o, x + s * (o + (0.04 if detailed else 0.24))))
+                quad_facing(bm_tactile, [(xa, top + 0.008, z0 + 1), (xb, top + 0.008, z0 + 1), (xb, top + 0.008, z1 - 7), (xa, top + 0.008, z1 - 7)], (0, 1, 0))
+        quad_facing(bm_asphalt, [(x0, top, z0), (x1, top, z0), (x1, 0.05, z0 - 5.4), (x0, 0.05, z0 - 5.4)], (0, 1, 0))
+        add_quad_box(bm_wall, x0, x1, -0.65, 0.06, z0 - 5.4, z0)
+    # Cross-platform behind the buffers, with its own guide line
+    add_quad_box(bm_wall, -45.0, 60.0, -0.65, top - 0.06, 32.2, HALL_Z1)
+    add_quad_box(bm_asphalt, -45.0, 60.0, top - 0.06, top + 0.001, 32.2, HALL_Z1)
+    for i in range(4):
+        z = 34.2 + 0.085 * i
+        quad_facing(bm_tactile, [(-44, top + 0.008, z), (59, top + 0.008, z), (59, top + 0.008, z + 0.04), (-44, top + 0.008, z + 0.04)], (0, 1, 0))
+    # Track bed under the whole hall: the kit ground shows lawn and the culverted Sihl here
+    add_quad_box(bm_asphalt, -62.0, 66.0, -0.62, -0.40, HALL_Z0 - 9.0, 34.0)
+    for tx in ACTIVE_TRACK_XS + (7.5, 11.75, 24.45, 29.45, 41.9, 46.6):
+        add_buffer_stop(bm_iron, bm_tactile, tx, TERMINUS_END_Z)
+
+
+def add_stair_parapet(bm_concrete, bm_void, bm_sign, uv_sign, x, z, half=1.75):
+    """Concrete stair walls of the ShopVille and Sihlquai passages: a portal frame that slopes down to a parapet."""
+    y0 = PLATFORM_TOP_Y
+    side = ((0.0, 0.0), (0.35, 3.05), (1.55, 3.05), (2.7, 1.75), (9.2, 1.30), (9.7, 0.0))
+    t = 0.26
+    for s in (-1, 1):
+        xo, xi = x + s * half, x + s * (half - t)
+        for xs, face in ((xo, s), (xi, -s)):
+            pts = [(xs, y0 + y, z + dz) for dz, y in side]
+            for i in range(1, len(pts) - 1):
+                a, b, c = pts[0], pts[i], pts[i + 1]
+                n = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1])
+                bm_concrete.faces.new([bm_concrete.verts.new(p) for p in ((a, b, c) if n * face > 0 else (a, c, b))])
+        for (za, ya), (zb, yb) in zip(side, side[1:]):
+            quad_facing(bm_concrete, [(xo, y0 + ya, z + za), (xo, y0 + yb, z + zb), (xi, y0 + yb, z + zb), (xi, y0 + ya, z + za)], (0, 1, (yb - ya) * -1e-3 - (0.5 if za == 0.0 else 0.0)))
+    add_quad_box(bm_concrete, x - half, x + half, y0 + 2.55, y0 + 3.05, z + 0.32, z + 1.55)
+    add_quad_box(bm_concrete, x - half, x + half, y0, y0 + 1.30, z + 9.2, z + 9.5)
+    quad_facing(bm_void, [(x - half + t, y0 + 0.01, z + 0.3), (x + half - t, y0 + 0.01, z + 0.3), (x + half - t, y0 + 0.01, z + 9.2), (x - half + t, y0 + 0.01, z + 9.2)], (0, 1, 0))
+    add_sign_cell(bm_sign, uv_sign, x, y0 + 2.8, z + 0.29, 2.9, 0.40, 'z', -1, 14, span=2)
+
+
+def add_sign_cell(bm_sign, uv_sign, x, y, z, w, h, axis, facing, cell, span=1):
+    """One face of a square SBB sign: cells 0-15 fill the lower half of the Zürich sign atlas, 8 to a row."""
+    u0, v0 = (cell % 8) / 8, 0.5 + (cell // 8) * 0.25
+    u1, v1 = u0 + span / 8, v0 + 0.25
+    hw, hh = w / 2, h / 2
+    if axis == 'x':
+        left, right = (z - hw, z + hw) if facing < 0 else (z + hw, z - hw)
+        p = [(x, y - hh, left), (x, y - hh, right), (x, y + hh, right), (x, y + hh, left)]
+    else:
+        left, right = (x + hw, x - hw) if facing < 0 else (x - hw, x + hw)
+        p = [(left, y - hh, z), (right, y - hh, z), (right, y + hh, z), (left, y + hh, z)]
+    f = bm_sign.faces.new([bm_sign.verts.new(q) for q in p])
+    for loop, uv in zip(f.loops, ((u0, 1 - v1), (u1, 1 - v1), (u1, 1 - v0), (u0, 1 - v0))):
+        loop[uv_sign].uv = uv
+
+
+def add_track_signs(bm_sign, uv_sign, bm_steel, x, z, left, right, sector):
+    """Paired square signs on the column row: track number and sector for each platform side."""
+    y = PLATFORM_TOP_Y + 3.35
+    add_quad_box(bm_steel, x - 0.05, x + 0.05, y - 0.05, y + 0.05, z - 2.3, z + 2.3)
+    for face in (-1, 1):
+        order = (left, sector) if face < 0 else (right, sector)
+        for i, cell in enumerate(order):
+            for side in (-1, 1):
+                dz = side * (0.95 + 0.72 * i)
+                add_sign_cell(bm_sign, uv_sign, x + face * 0.09, y, z + dz, 0.66, 0.66, 'x', face, cell)
+    for dz in (-1.67, -0.95, 0.95, 1.67):
+        add_quad_box(bm_steel, x - 0.07, x + 0.07, y - 0.35, y + 0.35, z + dz - 0.35, z + dz + 0.35)
+
+
+def add_bench(bm, x, z):
+    """Steel bench with seat and back slats."""
+    y = PLATFORM_TOP_Y
+    for dz in (-0.95, 0.95):
+        add_quad_box(bm, x - 0.27, x + 0.27, y, y + 0.42, z + dz - 0.03, z + dz + 0.03)
+        add_quad_box(bm, x - 0.03, x + 0.03, y + 0.42, y + 0.86, z + dz - 0.03, z + dz + 0.03)
+    for ox in (-0.20, -0.07, 0.07, 0.20):
+        add_quad_box(bm, x + ox - 0.05, x + ox + 0.05, y + 0.42, y + 0.455, z - 1.15, z + 1.15)
+    for oy in (0.60, 0.72, 0.84):
+        add_quad_box(bm, x - 0.02, x + 0.02, y + oy - 0.045, y + oy + 0.045, z - 1.15, z + 1.15)
+
+
+def build_furniture(bm_furn, bm_concrete, bm_void, bm_steel, bm_sign, uv_sign, bm_clock, uv_clock, bm_iron):
+    y0 = PLATFORM_TOP_Y
+    ribs = [HALL_Z0 + 0.4 + RIB_PITCH * i for i in range(21)]
+    mid = lambda i: ribs[i] + RIB_PITCH * 0.5
+    # Platform 12/13 faces the seat across tracks 11 and 12
+    for z in (-172.0, -106.0, -57.0, -22.0, 9.0):
+        add_stair_parapet(bm_concrete, bm_void, bm_sign, uv_sign, 18.5, z)
+    for z in (-150.0, -84.0, -20.0):
+        add_stair_parapet(bm_concrete, bm_void, bm_sign, uv_sign, 35.6, z)
+    for z in (-120.0, -46.0):
+        add_stair_parapet(bm_concrete, bm_void, bm_sign, uv_sign, -8.58, z, half=1.35)
+    for i in range(1, 20, 2):
+        sector = 8 + min(3, (19 - i) // 5)
+        add_track_signs(bm_sign, uv_sign, bm_steel, 18.5, mid(i), 4, 5, sector)
+        add_track_signs(bm_sign, uv_sign, bm_steel, -8.58, mid(i), 1, 0, sector)
+        add_track_signs(bm_sign, uv_sign, bm_steel, 5.0, mid(i), 2, 3, sector)
+        if i % 4 == 1:
+            add_track_signs(bm_sign, uv_sign, bm_steel, 35.6, mid(i), 6, 7, sector)
+    for x, zs in ((18.5, (-190.0, -128.0, -72.0, -36.0, -6.0)), (4.6, (-176.0, -112.0, -62.0, -30.5, 9.8)), (-8.58, (-140.0, -74.0, -10.0)), (-21.44, (-120.0, -40.0, 8.0)), (35.6, (-60.0, 6.0))):
+        for z in zs:
+            add_bench(bm_furn, x, z)
+    # Recycling stations and ticket pillars
+    for x, z in ((16.2, -38.5), (16.2, -3.0), (20.6, -70.0), (16.2, -101.0), (-7.4, -30.0), (4.7, -48.0), (4.7, 15.0)):
+        add_quad_box(bm_furn, x - 0.32, x + 0.32, y0, y0 + 1.12, z - 0.9, z + 0.9)
+    for x, z in ((21.0, -12.0), (16.0, 20.0), (-9.6, -22.0)):
+        add_quad_box(bm_furn, x - 0.2, x + 0.2, y0, y0 + 2.1, z - 0.5, z + 0.5)
+    # Station name boards (upper half of the atlas) and clocks
+    for x, z, face in ((14.6, -46.5, -1), (14.6, -13.6, -1), (14.6, 3.0, -1), (-11.0, -13.6, 1)):
+        add_name_board(bm_sign, uv_sign, bm_steel, x, y0 + 2.75, z, face)
+    for x, i in ((18.5, 17), (18.5, 11), (5.0, 18), (-8.58, 17)):
+        add_mondaine_clock(bm_clock, uv_clock, bm_iron, x, y0 + 3.9, ribs[i] + 1.3, radius=0.42, rod_top_y=7.5, facing='x')
+        add_mondaine_clock(bm_clock, uv_clock, bm_iron, x, y0 + 3.9, ribs[i] - 1.3, radius=0.42, rod_top_y=7.5, facing='z')
+
+
+def add_name_board(bm_sign, uv_sign, bm_steel, x, y, z, face, w=2.6, h=0.65):
+    for dz in (-w * 0.36, w * 0.36):
+        add_quad_box(bm_steel, x - 0.04, x + 0.04, PLATFORM_TOP_Y, y + h / 2, z + dz - 0.04, z + dz + 0.04)
+    add_quad_box(bm_steel, x - 0.05, x + 0.05, y - h / 2 - 0.03, y + h / 2 + 0.03, z - w / 2 - 0.03, z + w / 2 + 0.03)
+    for f in (-1, 1):
+        xs = x + f * 0.07
+        left, right = (z - w / 2, z + w / 2) if f < 0 else (z + w / 2, z - w / 2)
+        q = bm_sign.faces.new([bm_sign.verts.new(p) for p in ((xs, y - h / 2, left), (xs, y - h / 2, right), (xs, y + h / 2, right), (xs, y + h / 2, left))])
+        for loop, uv in zip(q.loops, ((0, 0.5), (1, 0.5), (1, 1), (0, 1))):
+            loop[uv_sign].uv = uv
 
 
 def create_sockets(root):
     """Named socket_* Empties as the single coordinate source of truth for runtime wiring & CI."""
     sock_grp = make_group('station_sockets', (0.0, 0.0, 0.0), parent=root)
 
-    # Signage sockets
-    make_socket('socket_sign_0', (3.95, 3.85, 0.6), rot_y=0.0, parent=sock_grp, extras={'kind': 'sbb_station_sign'})
-    make_socket('socket_sign_1', (3.95, 3.85, 14.0), rot_y=0.0, parent=sock_grp, extras={'kind': 'sbb_station_sign'})
-    make_socket('socket_sign_2', (-8.58, 3.95, 10.0), rot_y=0.0, parent=sock_grp, extras={'kind': 'sbb_sector_sign'})
-
-    # Mondaine clock sockets
-    make_socket('socket_clock_0', (4.15, 4.10, 7.4), rot_y=0.0, parent=sock_grp, extras={'kind': 'sbb_mondaine'})
-    make_socket('socket_clock_1', (-8.58, 4.10, 6.0), rot_y=0.0, parent=sock_grp, extras={'kind': 'sbb_mondaine'})
-
-    # Departure board socket
-    make_socket('socket_departure_board_0', (5.10, 4.15, 18.0), rot_y=0.0, parent=sock_grp, extras={'kind': 'sbb_departure'})
+    make_socket('socket_sign_0', (5.0, 4.31, 13.7), rot_y=0.0, parent=sock_grp, extras={'kind': 'sbb_track_sign'})
+    make_socket('socket_sign_1', (5.0, 4.31, -19.2), rot_y=0.0, parent=sock_grp, extras={'kind': 'sbb_track_sign'})
+    make_socket('socket_sign_2', (-8.58, 4.31, 13.7), rot_y=0.0, parent=sock_grp, extras={'kind': 'sbb_track_sign'})
+    make_socket('socket_clock_0', (5.0, 4.86, 6.8), rot_y=0.0, parent=sock_grp, extras={'kind': 'sbb_mondaine'})
+    make_socket('socket_clock_1', (-8.58, 4.86, -9.6), rot_y=0.0, parent=sock_grp, extras={'kind': 'sbb_mondaine'})
+    make_socket('socket_departure_board_0', (5.0, 4.15, 18.0), rot_y=0.0, parent=sock_grp, extras={'kind': 'sbb_departure'})
 
     # Permanent 2-PointLight canopy pool sockets (strictly <= 2!)
     make_socket('socket_canopy_light_0', (4.35, 4.60, -17.0), parent=sock_grp, extras={'kind': 'canopy_light'})
@@ -339,8 +460,8 @@ def create_sockets(root):
     make_socket('socket_traveler_3', (-7.45, PLATFORM_TOP_Y, -4.0), rot_y=1.45, parent=sock_grp, extras={'kind': 'traveler'})
 
     # Ground footprint corner sockets (for exclusion & CI bounds audit)
-    make_socket('socket_ground_footprint_0', (-64.0, 0.0, -284.0), parent=sock_grp)
-    make_socket('socket_ground_footprint_1', (65.0, 0.0, -284.0), parent=sock_grp)
+    make_socket('socket_ground_footprint_0', (-64.0, 0.0, -297.0), parent=sock_grp)
+    make_socket('socket_ground_footprint_1', (65.0, 0.0, -297.0), parent=sock_grp)
     make_socket('socket_ground_footprint_2', (65.0, 0.0, 167.0), parent=sock_grp)
     make_socket('socket_ground_footprint_3', (-64.0, 0.0, 167.0), parent=sock_grp)
 
@@ -352,49 +473,35 @@ def build_zurich_hb(out_path):
     grp_struct = make_group('hero_structure', parent=root)
     grp_detail = make_group('hero_detail', parent=root)
 
-    # Pre-bucketed bmeshes -> guarantees <= 10 draw calls AND exact overhead/furniture separation!
-    bm_sand = bmesh.new()
-    bm_stone = bmesh.new()
-    bm_asphalt = bmesh.new()
-    bm_slate = bmesh.new()
-    bm_iron = bmesh.new()
-    bm_glass = bmesh.new()
-    bm_glow = bmesh.new()
-    bm_tactile = bmesh.new()
+    names = 'sand stone asphalt slate iron steel boards glazing glow tactile concrete wall void furn sign clock'
+    bm = {name: bmesh.new() for name in names.split()}
+    uv_sign = bm['sign'].loops.layers.uv.verify()
+    uv_clock = bm['clock'].loops.layers.uv.verify()
 
-    # Detail furniture bmeshes (checked directly by CI for minY == PLATFORM_TOP_Y = 0.96 m!)
-    bm_furn_iron = bmesh.new()
+    build_headhouse(bm['sand'], bm['stone'], bm['slate'], bm['glazing'], bm['glow'], bm['iron'])
+    build_platform_hall(bm['steel'], bm['glazing'], bm['boards'], bm['slate'], bm['glow'])
+    build_platforms(bm['asphalt'], bm['concrete'], bm['wall'], bm['tactile'], bm['iron'])
+    build_furniture(bm['furn'], bm['concrete'], bm['void'], bm['steel'], bm['sign'], uv_sign, bm['clock'], uv_clock, bm['iron'])
 
-    # UV-mapped live CanvasTexture signage & clocks
-    bm_sign = bmesh.new()
-    uv_sign = bm_sign.loops.layers.uv.verify()
-    bm_clock = bmesh.new()
-    uv_clock = bm_clock.loops.layers.uv.verify()
-
-    build_headhouse(bm_sand, bm_stone, bm_slate, bm_glass, bm_glow, bm_iron)
-    build_gleishalle(bm_iron, bm_stone, bm_iron, bm_glass, bm_slate, bm_glow)
-    build_platforms_and_canopies(bm_asphalt, bm_stone, bm_tactile, bm_iron, bm_iron, bm_glass, bm_glow)
-    build_furniture_and_signage(bm_furn_iron, bm_glass, bm_glow, bm_sign, uv_sign, bm_clock, uv_clock, bm_iron)
-
-    # Merge warm sandstone & cool granite stone with vertex color tinting -> 1 draw call for all masonry!
-    bm_masonry = merge_bmeshes_with_colors([
-        (bm_sand, (1.00, 0.94, 0.80, 1.0)),   # Sunlit 1871 Swiss sandstone (#cdbf9f over mineral PBR)
-        (bm_stone, (0.68, 0.66, 0.63, 1.0)),  # Dressed granite plinths, coping & Bahnhofplatz paving
+    masonry = merge_bmeshes_with_colors([
+        (bm['sand'], (0.97, 0.95, 0.90, 1.0)),
+        (bm['stone'], (0.82, 0.81, 0.79, 1.0)),
     ])
+    concrete = merge_bmeshes_with_colors([(bm['concrete'], CONCRETE), (bm['wall'], CONCRETE_WALL), (bm['void'], DARK_VOID)])
+    steel = merge_bmeshes_with_colors([(bm['steel'], STEEL), (bm['boards'], ROOF_BOARDS), (bm['iron'], IRON)])
+    furniture = merge_bmeshes_with_colors([(bm['furn'], FURNITURE)])
 
-    # Finalize structural meshes (7 draw calls)
-    finish_bm_mesh('headhouse_and_plinth_stone', bm_masonry, mats['sandstone_warm'], grp_struct, uv_scale=0.35)
-    finish_bm_mesh('platforms_asphalt', bm_asphalt, mats['asphalt_platform'], grp_struct, uv_scale=0.25)
-    finish_bm_mesh('roofs_and_haunches_slate', bm_slate, mats['roof_slate'], grp_struct, uv_scale=0.30)
-    finish_bm_mesh('gleishalle_and_canopies_iron', bm_iron, mats['iron_dark'], grp_struct, uv_scale=0.50)
-    finish_bm_mesh('skylights_and_canopies_glass', bm_glass, mats['glass_canopy'], grp_struct, uv_scale=0.30)
-    finish_bm_mesh('windows_and_luminaires_glow', bm_glow, mats['window_glow'], grp_struct, uv_scale=0.40)
-    finish_bm_mesh('platforms_safety_tactile', bm_tactile, mats['safety_tactile'], grp_struct, uv_scale=0.50)
-
-    # Finalize detail furniture & live CanvasTexture meshes (3 draw calls -> 10 draw calls total!)
-    finish_bm_mesh('furniture_benches_kiosks', bm_furn_iron, mats['iron_dark'], grp_detail, uv_scale=0.60)
-    finish_bm_mesh('sbb_station_signs', bm_sign, mats['sign_board'], grp_detail, uv_mode='keep')
-    finish_bm_mesh('sbb_mondaine_clocks', bm_clock, mats['clock_face'], grp_detail, uv_mode='keep')
+    finish_bm_mesh('headhouse_and_plinth_stone', masonry, mats['sandstone_warm'], grp_struct, uv_scale=0.35)
+    finish_bm_mesh('platforms_asphalt', bm['asphalt'], mats['asphalt_platform'], grp_struct, uv_scale=0.25)
+    finish_bm_mesh('platforms_concrete', concrete, mats['concrete_arch'], grp_struct, uv_scale=0.25)
+    finish_bm_mesh('roofs_slate', bm['slate'], mats['roof_slate'], grp_struct, uv_scale=0.30)
+    finish_bm_mesh('gleishalle_steel', steel, mats['steel_painted'], grp_struct, uv_scale=0.50)
+    finish_bm_mesh('gleishalle_glazing', bm['glazing'], mats['glass_ribbed'], grp_struct, uv_scale=0.30)
+    finish_bm_mesh('windows_and_luminaires_glow', bm['glow'], mats['window_glow'], grp_struct, uv_scale=0.40)
+    finish_bm_mesh('platforms_safety_tactile', bm['tactile'], mats['safety_tactile'], grp_struct, uv_scale=0.50)
+    finish_bm_mesh('furniture_benches_bins', furniture, mats['steel_painted'], grp_detail, uv_scale=0.60)
+    finish_bm_mesh('sbb_station_signs', bm['sign'], mats['sign_board'], grp_detail, uv_mode='keep')
+    finish_bm_mesh('sbb_mondaine_clocks', bm['clock'], mats['clock_face'], grp_detail, uv_mode='keep')
 
     create_sockets(root)
     export_glb(out_path, merge_by_material=False)

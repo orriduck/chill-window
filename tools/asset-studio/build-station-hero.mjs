@@ -64,11 +64,13 @@ async function optimizeHeroGlb(rawPath, outPath) {
 
   const doc = await io.read(rawPath)
   // Keep planar [0..1] TEXCOORD_0 on CanvasTexture signage/clocks; strip redundant out-of-range
-  // TEXCOORD_0 from structural meshes (which use seamless TSL positionLocal metric UVs) & Blender's duplicate COLOR_1.
+  // TEXCOORD_0 from structural meshes (which use seamless TSL positionLocal metric UVs). Blender 5.3 writes an all-white COLOR_0
+  // when no shader node reads the colours, and the painted ones as COLOR_1.
   for (const mesh of doc.getRoot().listMeshes()) {
     const keepUv = /sign|clock|board/i.test(mesh.getName() || '')
     for (const prim of mesh.listPrimitives()) {
-      if (prim.getAttribute('COLOR_1')) prim.setAttribute('COLOR_1', null)
+      const painted = prim.getAttribute('COLOR_1')
+      if (painted) prim.setAttribute('COLOR_0', painted).setAttribute('COLOR_1', null)
       if (!keepUv && prim.getAttribute('TEXCOORD_0')) prim.setAttribute('TEXCOORD_0', null)
     }
   }

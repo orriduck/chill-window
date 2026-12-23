@@ -4,6 +4,7 @@ import {
   color,
   cos,
   float,
+  fract,
   mix,
   normalLocal,
   normalView,
@@ -42,6 +43,7 @@ import {
   buildStationYardTracksAndGantries,
   computeStationYardLayout,
   createSapporoDepartureBoardTexture,
+  ZURICH_SURVEYED_TRACKS,
   type StationYardLayout,
   type YardArchitectMaterials,
   clipPlatformSpan
@@ -871,6 +873,33 @@ interface PendingStationBuild {
   chaletSmokeGeom: THREE.PlaneGeometry
 }
 
+/** Name board (upper half) over two rows of eight square platform signs, as laid out by `zurich_hb.py`. */
+function createZurichSignAtlas(desc: StationDescriptor): THREE.CanvasTexture | null {
+  const board = createStationSignTexture(desc)
+  if (!board) return null
+  const canvas = document.createElement('canvas')
+  canvas.width = 1024
+  canvas.height = 512
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return board
+  ctx.drawImage(board.image as HTMLCanvasElement, 0, 0)
+  ctx.fillStyle = '#193670'
+  ctx.fillRect(0, 256, 1024, 256)
+  ctx.fillStyle = '#f5f7fa'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  const cells = ['9', '8', '10', '11', '12', '13', '14', '15', 'A', 'B', 'C', 'D', 'i', '']
+  cells.forEach((label, i) => {
+    ctx.font = `700 ${i < 8 ? 84 : 72}px "Helvetica Neue", Helvetica, Arial, sans-serif`
+    ctx.fillText(label, (i % 8) * 128 + 64, 256 + Math.floor(i / 8) * 128 + 68)
+  })
+  ctx.font = '700 40px "Helvetica Neue", Helvetica, Arial, sans-serif'
+  ctx.fillText('↓ ShopVille', 896, 450)
+  board.image = canvas
+  board.needsUpdate = true
+  return board
+}
+
 function createStationSignTexture(desc: StationDescriptor): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null
   const canvas = document.createElement('canvas')
@@ -1672,6 +1701,8 @@ export class StationManager {
   private readonly heroWindowMat: THREE.MeshStandardNodeMaterial
   private readonly heroIronMat: THREE.MeshStandardNodeMaterial
   private readonly heroSteelMat: THREE.MeshStandardNodeMaterial
+  private readonly heroPaintedSteelMat: THREE.MeshStandardNodeMaterial
+  private readonly heroRibbedGlassMat: THREE.MeshStandardNodeMaterial
   private readonly roadMat: THREE.MeshStandardNodeMaterial
   private readonly swissRedMat: THREE.MeshStandardNodeMaterial
   private readonly sapporoBoardMat: THREE.MeshStandardNodeMaterial
@@ -2070,7 +2101,7 @@ export class StationManager {
     const aspGrain = tslFbm3(metricLocal.xz.mul(26))
     const aspWear = tslFbm3(metricLocal.xz.mul(0.45))
     const aspStain = smoothstep(float(0.52), float(0.74), tslFbm3(metricLocal.xz.mul(0.14)))
-    const aspBase = color('#444443')
+    const aspBase = color('#424548')
       .rgb.mul(mix(float(0.72), float(1.28), aspGrain))
       .mul(mix(float(0.92), float(1.08), aspWear))
       .mul(mix(float(1), float(0.88), aspStain))
@@ -2133,6 +2164,16 @@ export class StationManager {
       roughness: 0.34,
       metalness: 0.62
     })
+
+    // 8. Painted plate steel of riveted train sheds; vertex colours carry the paint
+    this.heroPaintedSteelMat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.1 })
+
+    // 9. Milky ribbed roof glazing: daylight comes through it, glazing bars every 0.9 m
+    this.heroRibbedGlassMat = new THREE.MeshStandardNodeMaterial({ roughness: 0.42, metalness: 0.02 })
+    const barPhase = abs(fract(metricLocal.z.div(0.9)).sub(0.5))
+    const paneTone = mix(color('#59605f'), color('#c3cac6'), smoothstep(float(0.03), float(0.07), barPhase))
+    this.heroRibbedGlassMat.colorNode = paneTone
+    this.heroRibbedGlassMat.emissiveNode = paneTone.mul(this.uDaylight).mul(0.75)
 
     // Regional wool-coat palettes for the 4-instance animated station traveler pool (pre-warmed at boot!)
     // vertexColors: true lets coat vertices stay white (full coat color) while hat/boots/luggage bake charcoal -> 1 draw call per traveler!
@@ -2291,6 +2332,8 @@ export class StationManager {
       this.heroWindowMat,
       this.heroIronMat,
       this.heroSteelMat,
+      this.heroPaintedSteelMat,
+      this.heroRibbedGlassMat,
       ...this.chaletPalettes,
       ...this.urbanRegionalMats,
       ...this.travelerCoatMats,
@@ -2644,7 +2687,7 @@ export class StationManager {
     const curveBend = desc
       ? bendHeroStationAlongSpline(stationId, heroRoot, this.spline, desc.stopS, desc.index)
       : null
-    const signTex = desc ? createStationSignTexture(desc) : null
+    const signTex = !desc ? null : desc.stationId === 'zurich-hb' ? createZurichSignAtlas(desc) : createStationSignTexture(desc)
     if (signTex) {
       signTex.flipY = false // glTF planar UVs expect flipY=false so SBB signs read right-side up!
       signTex.needsUpdate = true
@@ -2697,6 +2740,8 @@ export class StationManager {
       else if (key === 'roof_slate' || key === 'roof_zinc') bound = this.heroSlateMat
       else if (key === 'iron_dark') bound = this.heroIronMat
       else if (key === 'steel_brushed') bound = this.heroSteelMat
+      else if (key === 'steel_painted') bound = this.heroPaintedSteelMat
+      else if (key === 'glass_ribbed') bound = this.heroRibbedGlassMat
       else if (key === 'glass_canopy') bound = this.glassCanopyMat
       else if (key === 'window_glow') bound = this.heroWindowMat
       else if (key === 'lamp_glow') bound = this.lampBulbMat
@@ -2713,12 +2758,14 @@ export class StationManager {
       obj.castShadow = false
       obj.receiveShadow =
         bound !== this.glassCanopyMat &&
+        bound !== this.heroRibbedGlassMat &&
         bound !== this.villageWindowMat &&
         bound !== this.heroWindowMat &&
         bound !== this.lampBulbMat
       if (
         bound === this.heroIronMat ||
         bound === this.heroSteelMat ||
+        bound === this.heroPaintedSteelMat ||
         bound === this.heroConcreteMat ||
         bound === this.heroSlateMat ||
         bound === this.heroSandstoneMat
@@ -3218,6 +3265,7 @@ export class StationManager {
         },
         {
           skipBufferStops: isHero || isThroughReverse,
+          extraTracks: desc.stationId === 'zurich-hb' ? ZURICH_SURVEYED_TRACKS : undefined,
           throughContinuationStartZ: isThroughReverse ? foldMaxZ : undefined
         }
       )
@@ -3808,6 +3856,8 @@ export class StationManager {
       this.heroWindowMat,
       this.heroIronMat,
       this.heroSteelMat,
+      this.heroPaintedSteelMat,
+      this.heroRibbedGlassMat,
       ...this.chaletPalettes,
       ...this.urbanRegionalMats,
       ...this.travelerCoatMats,
