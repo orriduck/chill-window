@@ -62,7 +62,7 @@ describe('region shot plan (plan 4.1)', () => {
   it('has a checked-in baseline for every shot of every audited region', () => {
     for (const region of auditedRegions()) {
       for (const shot of REGION_SHOT_IDS) {
-        const p = resolve(process.cwd(), 'tests/baselines/regions', region, `${shot}.webp`)
+        const p = resolve(process.cwd(), 'src/__tests__/baselines/regions', region, `${shot}.webp`)
         expect(existsSync(p), `missing baseline ${region}/${shot}; run npm run verify:regions -- --update-baseline`).toBe(true)
       }
     }

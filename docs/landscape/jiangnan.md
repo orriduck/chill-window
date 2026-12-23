@@ -36,7 +36,7 @@ CC BY-SA). List every source used in an asset here and in [`REFERENCES.md`](../.
 ## Shots
 
 `npm run verify:regions -- --region jiangnan` renders these 12 shots (seed 20261213, clear, 14:30 or
-18:36 local, lounge car). Baselines: [`tests/baselines/regions/jiangnan/`](../../tests/baselines/regions/jiangnan/).
+18:36 local, lounge car). Baselines: [`src/__tests__/baselines/regions/jiangnan/`](../../src/__tests__/baselines/regions/jiangnan/).
 
 | Shot | Where |
 | --- | --- |

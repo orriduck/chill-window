@@ -214,7 +214,7 @@ GPU resource counts, region weights) under `.verify/regions/<region>/`.
 links to real-world reference photos (Wikimedia Commons or similar; links only, no copied photos),
 3–5 written "must read as" points (for Jiangnan: white walls with dark tile roofs, water next to
 houses, flat paddies, HSR on long viaducts, towers on the horizon near hubs), and the approved shots.
-Approved shots are stored in `tests/baselines/regions/<region>/` as compressed WebP to stay small.
+Approved shots are stored in `src/__tests__/baselines/regions/<region>/` as compressed WebP to stay small.
 
 **Image diff.** The script compares each new shot to its approved baseline in the browser (canvas,
 no new npm dependency), on a down-scaled 320 px image to ignore foliage noise. Above the threshold
