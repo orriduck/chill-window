@@ -15,7 +15,7 @@ Chill Window 2.0 is a 3D globe-trotting scenic railway focus experience built wi
 
 ## Performance & Verification Gates
 
-- **Steady 45 FPS Cap**: The render loop is capped at a steady 45 FPS on every device and refresh rate (`src/core/FrameLimiter.ts`, accumulator paced against rAF timestamps) to cut GPU/CPU load and heat; never raise the cap. All motion must stay time-based (`dt`), and skipped rAF ticks do no simulation or render work. Maintain `<= 220` active draw calls, zero UI/mode-switch WebGPU stalls, zero console/page errors, and a steady 45 FPS cruise with even frame pacing verified via `npm run verify:visual` (part of `npm run verify:release`).
+- **Steady 45 FPS Cap**: The render loop is capped at a steady 45 FPS on every device and refresh rate (`src/core/FrameLimiter.ts`, accumulator paced against rAF timestamps) to cut GPU/CPU load and heat; never raise the cap. All motion must stay time-based (`dt`), and skipped rAF ticks do no simulation or render work. A steady 45 FPS on a named machine is the limit; 220 active draw calls is a guide: above it, look for the cause and let the frame rate decide. Maintain zero UI/mode-switch WebGPU stalls, zero console/page errors, and a steady 45 FPS cruise with even frame pacing verified via `npm run verify:visual` (part of `npm run verify:release`).
 - **Mandatory Gates Before Commit/Push**: run `npm run verify:release` (one command; `-- --ci` skips the WebGPU browser checks, which CI also skips). It covers:
   - `npm run typecheck`
   - `npm run build`

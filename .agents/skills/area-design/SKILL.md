@@ -25,7 +25,7 @@ One area is one station and the line to the next stop. This skill is the only me
 
 - The line follows the real track. Never move a building to make room for the line: a building on the path is a track fault.
 - Never lower the detail of anything near the camera. The player's train stays at full detail. Save cost far away or out of view.
-- A steady 45 fps on a named machine decides. 220 draw calls is a guide: above it, look for the cause and let the frame rate decide. `AGENTS.md` still names it as a limit; this line wins.
+- A steady 45 fps on a named machine decides. 220 draw calls is a guide: above it, look for the cause and let the frame rate decide.
 - The first 150 m beside the train need cover: grass, fields, trees, fences. True ground alone looks empty (#511).
 - One season model: date, latitude and height set leaves, grass and snow. No season or snow rule for one place.
 - Limits are in [`AGENTS.md`](../../../AGENTS.md) and the CI scripts. A pack has at most 4 MB raw and 1.5 MB gzip.

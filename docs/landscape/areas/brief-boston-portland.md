@@ -1,10 +1,10 @@
 # Brief: Boston to Portland, the rest
 
-**State:** on hold, ready to start after #525. Written on 2026-12-23. Method: [`area-design`](../../../.agents/skills/area-design/SKILL.md). The [area card](boston-portland.md) holds the history. Its section 6 is the list of open points: read it first, because it is newer than this brief. This brief gives the order, the proof and the end.
+**State:** on hold, ready to start. Written on 2026-12-23. Method: [`area-design`](../../../.agents/skills/area-design/SKILL.md). The [area card](boston-portland.md) holds the history. Its section 6 is the list of open points: read it first, because it is newer than this brief. This brief gives the order, the proof and the end.
 
 ## Goal
 
-The owner rides from Boston South to Portland and wants no picture that is wrong for the date or for the place. The stations, towns, streets and the change of ends are done. Five faults are left. Two of them are in shared code, so each line gains.
+The owner rides from Boston South to Portland and wants no picture that is wrong for the date or for the place. The stations, towns, streets, the change of ends, and the smooth track at 160 to 200 km/h are done. Five faults are left. Two of them are in shared code, so each line gains.
 
 ## Work, in this order
 
@@ -19,6 +19,8 @@ The owner rides from Boston South to Portland and wants no picture that is wrong
 **PR 2 serves Zürich too.** 25 streets over the line between 17 and 79 km have no deck there: the street stops on both sides. Build the deck once for both lines. The decks near a stop come from `buildLineBridges` in [`StationKitGeometry.ts`](../../../src/world/stations/StationKitGeometry.ts): take its shape and materials. Also open there: a street tunnel without a mouth near 3,300 m.
 
 ## Limits
+
+The train runs at up to 200 km/h on the open line and at 160 km/h past platforms (#525). That is 56 m in one second: judge what a rider sees at this speed, and measure the frame rate at it. Do not change the speed or the track plan.
 
 The clearance box of the train: 1.62 m to each side, 0.12 to 5.6 m over the rail, on both tracks. The bake does not see `legRoads`, so PR 2 needs its own test for it. Steady 45 fps; Newtonville is the heaviest place (215 draw calls, 44.9 fps). First script at most 550 KB gzip. No rule for one place. Sound off.
 
@@ -57,7 +59,8 @@ The three dates look right at three places on two lines. No street ends in front
 - #522 looked only near Worcester and left holes 100 km away. After a change of terrain look at three far places.
 - Without the private grass library the ground looks empty and the draw calls are too low.
 - The map has one track at many stops and the game has two. A deck must span both.
-- A change of the track plan moves houses and streets: run `towns.mjs` and `strips.mjs` again.
+- The tilt of the cars and the cant of the track in curves are not part of this brief.
+- A change of the track plan ([`railPlan.ts`](../../../src/world/railPlan.ts)) moves houses and streets: run `towns.mjs` and `strips.mjs` again.
 
 ## Open questions for the owner
 
