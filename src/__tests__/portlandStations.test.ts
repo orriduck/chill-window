@@ -78,6 +78,18 @@ describe('Boston–Portland stations', () => {
     expect(route.stationFence(SOUTH_S - auburndale.d, 1)).toBe(false)
   })
 
+  it('covers the line at Back Bay as the map does, and leaves the hall to the station', () => {
+    const route = new PortlandRoute(), site = sites.find(candidate => candidate.pack === 'r2-back-bay-7')!, s = SOUTH_S - site.d
+    for (const along of site.hall!) expect(Math.abs((s + along) / 60 - Math.round((s + along) / 60))).toBeLessThan(1e-3)
+    expect(site.hall).toEqual((JSON.parse(readFileSync(new URL('r2-back-bay-7.json', plans), 'utf8')) as StationPlan).hall)
+    expect([-810, -800, 0, 170, 180].map(along => route.tunnel(s + along))).toEqual([0, 1, 1, 1, 0])
+    expect([-60, 0, 125, 135].map(along => route.hall(s + along))).toEqual([false, true, true, false])
+    // No hill over the cover.
+    expect(route.stationSurface(s - 600, 60, 10, 38)).toBeCloseTo(9.78, 2)
+    route.leg = 'north'
+    expect(route.tunnel(s)).toBe(0)
+  })
+
   it('stops at Portland with the reference coach beside the platform', () => {
     const site = portlandStationSites.at(-1)!
     expect(portlandGeometry.site).toBeCloseTo(site.d, 2)

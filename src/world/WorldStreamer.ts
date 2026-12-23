@@ -2639,7 +2639,7 @@ export class WorldStreamer {
     const hasTunnel = samples.some((sp) => sp.tunnelFactor > 0.32)
     let hasSubseaTunnel = false
     let isTunnelPortalChunk = false
-    if (hasTunnel) {
+    if (hasTunnel && !this.spline.portland?.hall(midSample.s)) {
       const isSubseaTunnel = samples.some((sp) => sp.tunnelStyle === 'subsea')
       hasSubseaTunnel = isSubseaTunnel
       isTunnelPortalChunk = samples.some((sp) => sp.tunnelFactor < 0.45)

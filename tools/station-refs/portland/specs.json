@@ -1,7 +1,7 @@
 {
-  "r2-back-bay-7": {
+  "r2-back-bay-7": { "hall": [-50.837, 129.163], "platforms": [{ "side": -1, "from": -44, "to": 122, "width": 5 }],
     "high": true,
-    "keep": [296577153, 837464573, 236579332, 750964309, 750964310],
+    "keep": [296577153, 837464573, 750964309, 750964310],
     "buildings": {
       "296577153": { "kind": "shop", "h": 13, "wall": "stone", "color": "#b5aa98" },
       "837464573": { "kind": "shop", "h": 6, "wall": "stone", "color": "#b5aa98" }
