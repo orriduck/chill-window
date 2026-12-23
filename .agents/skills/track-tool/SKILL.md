@@ -69,7 +69,7 @@ A measured centre line always wins over a table value.
 
 **Textures.** Ballast follows the world position, so it has no seam. The stones have one real size (3 to 6 cm) on every bed. Where a stone gets smaller than a pixel, clumps of the same scan take over, so the bed stays rough and does not turn into sand. Rust lies beside the rails, oil between them, clean stones on the shoulder. Sleepers and rails follow the track. A change of ballast colour takes at least 20 m. Use only licensed sets that are in the repo or listed in `REFERENCES.md`.
 
-**Ground.** The land within 3.8 m of a track, and between two tracks up to 14 m apart, is painted as grit by a map (`yardGround.ts`). It is not extra geometry, so it has no hard edge. Banks steeper than about 15 degrees keep their grass. Where the measured ground stands over a bed, `trackCuts.mjs` writes a cut into the `trackside` block. Run it again after a change of rails, ground or grades, then bake.
+**Ground.** The land within 3.8 m of a track, and between two tracks up to 18 m apart, is painted as grit by a map (`yardGround.ts`). It is not extra geometry, so it has no hard edge. Banks steeper than about 15 degrees keep their grass. Where the measured ground stands over a bed, `trackCuts.mjs` writes a cut into the `trackside` block. Run it again after a change of rails, ground or grades, then bake.
 
 **Distance.** 3D sleepers fade to the bed pattern between 60 and 90 m. Never show less than that near the camera.
 

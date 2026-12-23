@@ -2,7 +2,7 @@
 export const YARD_MAP_N = 2048
 export const YARD_MAP_CELL_M = 5
 /** Two tracks nearer than this have railway ground between them. */
-const BETWEEN_M = 14
+const BETWEEN_M = 18
 /** The cess outside the last track. */
 const CESS_M = 3.8
 /** The stored value runs from -VALUE_M to VALUE_M metres: positive inside the railway ground. */
