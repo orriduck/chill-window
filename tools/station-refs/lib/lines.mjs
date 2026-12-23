@@ -31,6 +31,7 @@ export function linesIndex() {
       row.push(`scape: { ...scape${i}, lakes: ${JSON.stringify((c.scape.lakes ?? []).map((l) => [l.fromM, l.toM, l.overStopM]))} }`)
     }
     if (has('towns')) row.push(`towns: () => import('./${id}/towns').then((m) => m.TOWNS)`)
+    if (has('roads')) row.push(`roads: () => import('./${id}/roads').then((m) => m.ROADS)`)
     if (c.fieldFence === false) row.push('fieldFence: false')
     rows.push(`  {\n    ${row.join(',\n    ')}\n  }`)
   })

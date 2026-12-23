@@ -1,3 +1,5 @@
+import type { RoadData } from './stations/legRoads'
+
 /** Survey data of one open line, from `from` to `to` (tools/station-refs/lines/<id>.json). Distances count from the stop or the fold of `from`. */
 export interface MeasuredLine {
   id: string
@@ -44,6 +46,8 @@ export interface MeasuredLine {
     lakes: readonly (readonly [number, number, number])[]
   }
   towns?: () => Promise<TownData>
+  /** Streets between the houses (tools/station-refs/legroads.py). */
+  roads?: () => Promise<RoadData>
   /** False where cab views show no fence between the line and the fields. */
   fieldFence?: false
 }

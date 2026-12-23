@@ -17,7 +17,9 @@ export const PACK_FORMAT_VERSION = 2
 const HASH_LEN = 12
 const __dirname = resolve(fileURLToPath(new URL('.', import.meta.url)))
 const measuredLines = ['lines', 'stops'].map((part) => join(__dirname, '../../src/generated', part)).flatMap((dir) =>
-  readdirSync(dir, { recursive: true }).map(String).filter((f) => f.endsWith('.ts') && !f.endsWith('towns.ts')).sort().map((f) => readFileSync(join(dir, f), 'utf8'))).join('')
+  readdirSync(dir, { recursive: true }).map(String).filter((f) => f.endsWith('.ts') && !/(towns|roads)\.ts$/.test(f)).sort().map((f) => readFileSync(join(dir, f), 'utf8'))).join('')
+const roadReach = readdirSync(join(__dirname, '../station-refs/lines')).filter((f) => f.endsWith('.json')).sort()
+  .map((f) => JSON.stringify(JSON.parse(readFileSync(join(__dirname, '../station-refs/lines', f), 'utf8')).roads ?? null)).join('')
 const BAKE_GLB_SOURCE_HASH = createHash('sha256')
   .update(readFileSync(join(__dirname, 'bakeGlb.mjs')))
   .update(readFileSync(join(__dirname, 'bakeRoadSplat.mjs')))
@@ -42,6 +44,7 @@ const BAKE_GLB_SOURCE_HASH = createHash('sha256')
   .update(readFileSync(join(__dirname, '../../src/world/stations/viaduct.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/legScape.ts')))
   .update(measuredLines)
+  .update(roadReach)
   .update(readFileSync(join(__dirname, '../../src/world/WorldSpline.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/UnifiedWorldSurface.ts')))
   .digest('hex')

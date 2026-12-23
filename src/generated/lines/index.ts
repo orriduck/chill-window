@@ -38,6 +38,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     secondTrackUnder: [1226,1596],
     trackside: { fromM: 900, toM: 13800 },
     scape: { ...scape2, lakes: [[10600,45000,-2],[58600,75500,11]] },
-    towns: () => import('./zurich-sargans/towns').then((m) => m.TOWNS)
+    towns: () => import('./zurich-sargans/towns').then((m) => m.TOWNS),
+    roads: () => import('./zurich-sargans/roads').then((m) => m.ROADS)
   }
 ]

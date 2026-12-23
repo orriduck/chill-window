@@ -491,6 +491,7 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       return { x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z, y: p.worldPos.y - anchor.y }
     },
     routeS: (x: number, z: number) => path(x, z).s,
+    lineSideM: (x: number, z: number) => Math.abs(path(x, z).left),
     committed: spline.bostonDeparture === true,
     rows(first: number, pitchM: number) {
       const out: KitLineRow[] = []

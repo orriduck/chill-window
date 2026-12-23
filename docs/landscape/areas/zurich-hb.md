@@ -25,6 +25,7 @@ The filled example. State on 2026-12-23, after the ride of the owner to 190 km/h
 | Mountains beyond 10 km | have | `skyline.mountains`, from `farskyline.py` | Low directions: 41 before, 17 after. The 17 lie between 272° and 312°, down the Limmat valley |
 | Land beside the open line | have, 8 to 88 km | `src/generated/lines/zurich-sargans/scape.ts` | Height tiles are metres off on lakes: levels come from the map |
 | Houses beside the open line | have, 8.4 to 84 km | `src/generated/lines/zurich-sargans/towns.ts` | ODbL. Most heights are estimates |
+| Streets beside the open line | have, 2 to 89 km | `src/generated/lines/zurich-sargans/roads.ts`, from `legroads.py` | ODbL, Geofabrik extract of Switzerland (554 MB). 1.5 km to each side up to 10 km, then 0.7 km |
 | Station building | have | `public/stations/zurich-hb.hero.glb` | |
 
 ## 3. Videos
@@ -62,13 +63,16 @@ First the ride sweep: 0 to 10.7 km (190 km/h is at 9,643 m). Then the seat: 0, 3
 - The line out bends round the station head at the fold. A builder that only knows the straight station axis puts streets on it: ask `onDeparture()`.
 - The way out dips under the main line at 1,226 to 1,340 m. In reality the way in dips too; in the game it stays level. So the ground over the bore is lower than the survey (`trackside.roof`), and one track falls steeply beside the way in at -1,275 m.
 - The covers are at 2,688 to 3,544 m and 3,841 to 4,753 m. The headwall stands up to 5 m before the surveyed end.
+- The kit stops in a circle of 2 km, not after 2 km of line: the cover at 3,850 m is still inside it.
+- `track()` of the placer does not count the covered stretches. Ask `lineSideM()` or `surveyed().cover`, or a street on the roof is cut away.
+- Tracks run through buildings at 600 to 1,440 m. The map has them so: depots F and G, the washing plant, the shops under the viaduct and the Kohlendreieck house. Leave them.
 - The general water plane lies at height 0. Hide it where the rail runs near that level.
 
 ## 7. Budget left
 
-- Pack: 1,496 of 1,536 KB gzip. It is almost full.
+- Pack: 1,466 of 1,536 KB gzip. It is almost full.
 - Draw calls from the moving seat, limit 220: 236 at 5.3 km, 254 at 7.6 km, 233 at 11 km, 235 at 20 km, 214 at 50 km.
-- Frame rate: **not run** since the open line went live. The display was off.
+- Frame rate on a MacBook Pro M4 Max, 1440 x 900 at 2x: 44.3 fps at the stop (one long frame at departure), 45.0 at 1.2, 2.7, 5.3, 7.6, 9 and 20 km.
 
 ## 8. Work packages
 
@@ -76,13 +80,13 @@ First the ride sweep: 0 to 10.7 km (190 km/h is at 9,643 m). Then the seat: 0, 3
 | --- | --- | --- |
 | A Data | done | |
 | B Ground and tracks | done | Left: concrete walls beside the ramp at 1,000 to 1,230 m, where we have grass banks; the island platform at Wollishofen, 5.4 to 5.7 km. Heights of the two railway bridges at 1,390 m are estimated |
-| C Roads and edges | **not done** | Beyond 2 km roads are only paint, without edge or kerb. Bridge ends that miss the street. Footbridge Negrellisteg (OSM way 39429386); bridge drains and bearings |
+| C Roads and edges | done to 10.7 km | Left: 25 street bridges between 17 and 79 km have no deck; two mouths of a street tunnel near 3,300 m; no pavement or kerb stone beside a street. Footbridge Negrellisteg (OSM way 39429386); bridge drains and bearings |
 | D Station building | done | |
-| E Hand-over | **not done** | The ride sweep to 10.7 km must pass first ([`CHECKS.md`](CHECKS.md), check 0). Gardens and small roads stop at 10.5 km; bridges after 14 km have no model |
+| E Hand-over | **not done** | The ride sweep to 10.7 km must pass first ([`CHECKS.md`](CHECKS.md), check 0). Gardens stop at 10.5 km; bridges after 14 km have no model |
 
 ## 9. Record
 
 - PRs #493 to #499, 25 rounds. The station hall came before that, in #490.
 - **Measured:** line, rail height to Sargans, ground beside the line, lake levels, house positions and ground sizes.
 - **Estimated:** most house heights, wall heights, colours. The survey is stretched by 1,023 m between 76 and 80.6 km.
-- **Top gap left:** roads beyond 2 km are paint without an edge.
+- **Top gap left:** the street bridges over the line after 17 km.

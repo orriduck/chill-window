@@ -1,0 +1,223 @@
+"""Real streets beside an open line, as rows of points in line coordinates.
+
+usage: legroads.py LINE PROFILE.json.gz ROADS.geojsonl
+
+LINE and PROFILE are those of legscape.py; the result is src/generated/lines/<LINE>/roads.ts in the format of src/world/stations/legRoads.ts. ROADS holds the OSM streets of the same extract:
+  osmium tags-filter leg.osm.pbf w/highway -o roads.osm.pbf
+  osmium export roads.osm.pbf --geometry-types=linestring -f geojsonseq -o ROADS.geojsonl
+The station kits draw their own streets within KIT_M of a stop, and the bridges over the line with KIT_APPROACH_M of street behind each end.
+Over a tunnel and under a bridge of the line a street goes on; at every other place it stops at the bed. Needs numpy, and pyproj outside Switzerland.
+Then run node tools/station-refs/lib/lines.mjs, and bake the packs of both stops: their painted streets leave out what this file holds.
+"""
+import base64
+import gzip
+import json
+import math
+import sys
+from collections import Counter, defaultdict
+
+import numpy as np
+
+from line import ROOT, load_line, map_coordinates, output
+
+# Class of the station kits (ROAD_CODES in lib/kit.mjs). A ramp is a narrow street in one direction.
+CLASSES = {"motorway": 0, "trunk": 1, "primary": 2, "secondary": 3, "tertiary": 4, "unclassified": 5, "residential": 6, "living_street": 7, "pedestrian": 8, "service": 9,
+           "motorway_link": 5, "trunk_link": 5, "primary_link": 5, "secondary_link": 5, "tertiary_link": 5}
+WIDTH_M = [16, 13, 11, 9.5, 8, 6.5, 6, 5, 6, 4]
+SERVICE, SERVICE_WITHIN_M, SERVICE_SKIP = 9, 260, {"parking_aisle", "drive-through"}
+MARKED_CLASS = 4
+ONEWAY, JUNCTION = 16, 32
+KIT_M, KIT_LINE_M, KIT_APPROACH_M = 1986, 10450, 56
+CLEAR_LEFT_M, CLEAR_RIGHT_M = 7, 11
+PORTAL_M, BRIDGE_M, UNDER_M = 1, 12, 45
+SEARCH = 60
+STEP_M, KEEP_M, FLAT_M, UNIT_M, MIN_M = 4, 60, 0.6, 0.5, 12
+
+
+def key(p):
+    return round(p[0], 6), round(p[1], 6)
+
+
+def simplify(p):
+    """Drops points on the line between their neighbours. A point stays every KEEP_M."""
+    out, i = [0], 0
+    while i < len(p) - 1:
+        j = i + 1
+        for k in range(i + 2, len(p)):
+            d = p[k] - p[i]
+            n = math.hypot(*d)
+            q = p[i + 1:k] - p[i]
+            if n > KEEP_M or (np.abs(q[:, 0] * d[1] - q[:, 1] * d[0]) > FLAT_M * n).any():
+                break
+            j = k
+        out.append(j)
+        i = j
+    return out
+
+
+def runs(keep):
+    edges = np.flatnonzero(np.diff(np.concatenate([[0], keep.astype(int), [0]])))
+    return zip(edges[::2], edges[1::2])
+
+
+def main(name, profile, roads):
+    line = load_line(name)
+    cfg, lead = line["roads"], line["leadM"]
+    _, to_map = map_coordinates(line["epsg"])
+    data = json.load(gzip.open(profile))
+    s = [r for r in data["samples"] if r[5] is not None]
+    dist, e, n = (np.array([r[k] for r in s], float) for k in (0, 3, 4))
+    at = np.arange(0, dist[-1], 5.0)
+    le, ln = np.interp(at, dist, e), np.interp(at, dist, n)
+    te, tn = np.gradient(le), np.gradient(ln)
+    norm = np.hypot(te, tn)
+    te, tn = te / norm, tn / norm
+    stops = []
+    for stop in (line["from"], line["to"]):
+        lat, lon = json.loads((ROOT / f"docs/landscape/stations/osm/{stop}.json").read_text())["frame"]["origin"]
+        stops.append(to_map(lon, lat))
+    text = (output(name, "profile")).read_text()
+    spans = {k: json.loads(text.split(f"export const {k}")[1].split("=", 1)[1].split("\n")[0]) for k in ("TUNNELS", "BRIDGES")}
+    reach = np.interp(at, *zip(*cfg["reachM"]))
+
+    ways, seen = [], set()
+    for row in open(roads):
+        f = json.loads(row.lstrip("\x1e"))
+        tags, g = f["properties"], f["geometry"]
+        cls = CLASSES.get(tags.get("highway"))
+        if cls is None or tags.get("area") == "yes" or tags.get("service") in SERVICE_SKIP or tags.get("covered") == "yes":
+            continue
+        c = np.array(g["coordinates"], float)
+        x, y = to_map(c[:, 0], c[:, 1])
+        near = np.hypot(le[::40] - x[len(x) // 2], ln[::40] - y[len(y) // 2]).min()
+        if near > reach.max() + 3000:
+            continue
+        ident = (key(c[0]), key(c[-1]), len(c))
+        if ident in seen:
+            continue
+        seen.add(ident)
+        ways.append({"cls": cls, "oneway": tags.get("oneway") in ("yes", "1") or tags["highway"].startswith("motorway"), "bridge": tags.get("bridge", "no") != "no", "tunnel": tags.get("tunnel", "no") != "no",
+                     "ll": c, "p": np.column_stack([x, y])})
+
+    # Where three or more arms meet, a marked street loses its paint for the width of the widest other arm.
+    arms, widest = Counter(), defaultdict(list)
+    for w in ways:
+        for i, c in enumerate(w["ll"]):
+            arms[key(c)] += 1 if i in (0, len(w["ll"]) - 1) else 2
+            widest[key(c)].append(w)
+
+    def place(p):
+        k = [int(np.hypot(le - p[0][0], ln - p[0][1]).argmin())]
+        for q in p[1:]:
+            i = max(0, k[-1] - SEARCH)
+            k.append(i + int(np.hypot(le[i:k[-1] + SEARCH] - q[0], ln[i:k[-1] + SEARCH] - q[1]).argmin()))
+        k = np.array(k)
+        d = p - np.column_stack([le[k], ln[k]])
+        return k, at[k] + d[:, 0] * te[k] + d[:, 1] * tn[k] + lead, d[:, 0] * tn[k] - d[:, 1] * te[k]
+
+    prepared, approach, passages, under_past = [], {}, [], []
+    for w in ways:
+        p, node = [w["p"][0]], [0]
+        for a, b in zip(w["p"], w["p"][1:]):
+            m = max(1, math.ceil(math.hypot(*(b - a)) / STEP_M))
+            p += [a + (b - a) * k / m for k in range(1, m + 1)]
+            node.append(len(p) - 1)
+        p = np.array(p)
+        k, along, side = place(p)
+        keep = (np.abs(side) < reach[k]) & (k > 0) & (k < len(at) - 1) & (along > cfg["fromM"]) & (along < cfg["toM"])
+        if not keep.any():
+            continue
+        half = WIDTH_M[w["cls"]] / 2
+        radius = [np.hypot(p[:, 0] - sx, p[:, 1] - sy) for sx, sy in stops]
+        for r in radius:
+            keep &= r > KIT_M
+        if w["cls"] == SERVICE:
+            keep &= np.abs(side) < SERVICE_WITHIN_M
+        past = at[k] + lead
+        free = np.zeros(len(p), bool)
+        for a, b in spans["TUNNELS"]:
+            free |= (past > a + lead + PORTAL_M) & (past < b + lead - PORTAL_M)
+        in_kit = min(r[len(r) // 2] for r in radius) < KIT_LINE_M
+        run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+        under = [] if w["bridge"] else [i for i in np.flatnonzero(side[:-1] * side[1:] <= 0) if abs(side[i]) < 8 and any(a + lead - BRIDGE_M < past[i] < b + lead + BRIDGE_M for a, b in spans["BRIDGES"])]
+        # The map calls a short passage under the line a tunnel. Every other tunnel is out of sight.
+        if w["tunnel"] and (not under or run[-1] > 2 * UNDER_M):
+            continue
+        passages += [p[i] for i in under]
+        w["bed"] = bed = (side < CLEAR_RIGHT_M + half) & (side > -CLEAR_LEFT_M - half) & ~free
+        w.update(pts=p, run=run, node=node, along=along, side=side, keep=keep)
+        under_past += [(round(past[i]), w["tunnel"]) for i in under]
+        crosses = w["bridge"] and bed.any() and side.min() < 0 < side.max()
+        if crosses:
+            if in_kit:
+                for q in (w["ll"][0], w["ll"][-1]):
+                    approach[key(q)] = True
+            w["keep"][:] = False
+        prepared.append(w)
+
+    # The map can split a street in the middle of a passage.
+    for w in prepared:
+        if not w["bridge"]:
+            for q in passages:
+                w["bed"] &= np.hypot(*(w["pts"] - q).T) > UNDER_M
+        w["keep"] &= ~w["bed"]
+
+    rows, km = [], 0
+    for w in prepared:
+        p = w["pts"]
+        run = w["run"]
+        if not w["bridge"]:
+            if key(w["ll"][0]) in approach:
+                w["keep"] &= run > KIT_APPROACH_M
+            if key(w["ll"][-1]) in approach:
+                w["keep"] &= run < run[-1] - KIT_APPROACH_M
+        plain = np.zeros(len(p), bool)
+        if w["cls"] <= MARKED_CLASS:
+            for i, c in zip(w["node"], w["ll"]):
+                others = [WIDTH_M[o["cls"]] / 2 for o in widest[key(c)] if o is not w and o["cls"] < SERVICE]
+                if arms[key(c)] > 2 and others:
+                    plain |= np.abs(run - run[i]) <= max(others) + 2
+        for a, b in runs(w["keep"]):
+            if run[b - 1] - run[a] < MIN_M:
+                continue
+            cuts = [a, *(i for i in range(a + 1, b - 1) if plain[i] != plain[i + 1 if plain[i] else i - 1]), b - 1]
+            cuts = sorted(set(cuts))
+            for i, j in zip(cuts, cuts[1:]):
+                part = np.arange(i, j + 1)
+                pick = part[simplify(p[part])]
+                head = w["cls"] + (ONEWAY if w["oneway"] else 0) + (JUNCTION if plain[(i + j) // 2] else 0)
+                rows.append((head, [(round(w["along"][q] / UNIT_M), round(w["side"][q] / UNIT_M)) for q in pick]))
+            km += (run[b - 1] - run[a]) / 1000
+
+    parts = []
+    for head, pts in rows:
+        out = [[pts[0]]]
+        for a, b in zip(pts, pts[1:]):
+            # On the inner side of a bend two near points can lie far apart along the line: a new row starts there.
+            if max(abs(b[0] - a[0]), abs(b[1] - a[1])) > 127:
+                out.append([b])
+                continue
+            if len(out[-1]) == 255:
+                out.append([a])
+            out[-1].append(b)
+        parts += [(head, q) for q in out if len(q) > 1]
+    parts.sort(key=lambda q: q[1][0][0])
+    first = last = parts[0][1][0][0]
+    raw = bytearray()
+    for head, pts in parts:
+        gap, last = pts[0][0] - last, pts[0][0]
+        raw += bytes([head, len(pts)]) + gap.to_bytes(2, "little") + pts[0][1].to_bytes(2, "little", signed=True)
+        for a, b in zip(pts, pts[1:]):
+            raw += bytes([(b[0] - a[0]) & 255, (b[1] - a[1]) & 255])
+    ts = f"""// Generated by tools/station-refs/legroads.py. Rail: {line["railCredit"]}. Streets: © OpenStreetMap contributors, ODbL 1.0.
+export const ROADS = {{
+  firstM: {first * UNIT_M:.1f}, alongM: {UNIT_M}, sideM: {UNIT_M},
+  data: '{base64.b64encode(raw).decode()}'
+}} as const
+"""
+    output(name, "roads").write_text(ts)
+    print(len(parts), "rows,", round(km), "km,", len(ts) // 1024, "KB,", len(gzip.compress(ts.encode())) // 1024, "KB gzip;", len(approach) // 2, "bridges left to the kits; streets under the line at", sorted(under_past))
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])

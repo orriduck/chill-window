@@ -203,6 +203,25 @@ function clipOutsideRadius(pts, minRadiusM) {
   return out
 }
 
+const STRIP_STEP_M = 15
+
+/** The parts of a road that the open line does not draw as a model. */
+function outsideStrip(poly, modelled, { fx, fz, lx, lz }) {
+  const out = []
+  let run = []
+  const close = () => { if (run.length > 1) out.push(run); run = [] }
+  poly.forEach(([a, l], i) => {
+    const [b, m] = poly[i + 1] ?? [a, l], n = i + 1 < poly.length ? Math.max(1, Math.ceil(Math.hypot(b - a, m - l) / STRIP_STEP_M)) : 1
+    for (let k = 0; k < n; k++) {
+      const p = [a + ((b - a) * k) / n, l + ((m - l) * k) / n]
+      if (modelled(fx * p[0] + lx * p[1], fz * p[0] + lz * p[1])) close()
+      else run.push(p)
+    }
+  })
+  close()
+  return out
+}
+
 /** A road that runs beside the track is cut by the rail mask: what is left of it in pieces shorter than this goes too. */
 const ROAD_PATCH_MIN_M = 150
 const ROAD_EDGE_V4 = 8
@@ -239,6 +258,7 @@ function dropPatches(data4, w, h, minPx, joined) {
 
 /**
  * Rasterizes `2–10.5 km` corridor roads from `kit.roads` into a compact 4-bit grayscale SDF PNG (`roads.png`).
+ * `modelled(x, z)` leaves out the roads that the open line draws as models.
  * Returns `null` when the station has no corridor reach (`kit.rM <= 2000`) or zero qualifying outer road segments.
  *
  * SDF nibble convention (`val ∈ [0..15]`, normalized to `[0..1]` on GPU):
@@ -247,7 +267,7 @@ function dropPatches(data4, w, h, minPx, joined) {
  * - `~7.5` (`0.50` in shader): exact asphalt carriageway edge (`sd = 0`)
  * - `8..15`: inside carriageway (`sd <= 0`; wide motorways/arterials reach `15`)
  */
-export function bakeRoadSplat({ kit, placer, ex, maxDim = ROAD_SPLAT_MAX_DIM }) {
+export function bakeRoadSplat({ kit, placer, ex, modelled = null, maxDim = ROAD_SPLAT_MAX_DIM }) {
   const reachM = kit?.rM ?? 0
   if (reachM <= 2_000 || !Array.isArray(kit?.roads) || kit.roads.length === 0) return null
 
@@ -264,7 +284,7 @@ export function bakeRoadSplat({ kit, placer, ex, maxDim = ROAD_SPLAT_MAX_DIM }) 
     for (let i = dec.coordOffset; i + 1 < row.length; i += 2) {
       pts.push([row[i] / 10, row[i + 1] / 10])
     }
-    const clipped = clipOutsideRadius(pts, ROAD_SPLAT_INNER_RADIUS_M)
+    const clipped = clipOutsideRadius(pts, ROAD_SPLAT_INNER_RADIUS_M).flatMap((poly) => (modelled ? outsideStrip(poly, modelled, placer) : [poly]))
     for (const poly of clipped) {
       for (let i = 0; i + 1 < poly.length; i++) {
         const [a0, l0] = poly[i]

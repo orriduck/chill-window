@@ -3,7 +3,7 @@ import type { Leg } from '../boston/portland/track'
 import { RING0_MAX_LATERAL_M, RING1_GRID_STEP_M } from '../UnifiedWorldSurface'
 import { ROAD_HALF_WIDTH_M, ROAD_MARK_CODE, pushVert, roadLiftM, upTri, type Acc } from './StationKitGeometry'
 
-/** Streets beside an open line. A street is `class + 16 if one way, count, gap to the start of the street before (2 bytes), side (2 bytes)`, then steps along and to the right. */
+/** Streets beside an open line. A street is `class + 16 if one way + 32 without paint in a junction, count, gap to the start of the street before (2 bytes), side (2 bytes)`, then steps along and to the right. */
 export interface RoadData {
   firstM: number
   alongM: number
@@ -15,6 +15,7 @@ export interface TownRoad {
   /** Class of the station kits: 0 motorway to 10 busway. */
   cls: number
   oneway: boolean
+  junction?: boolean
   halfM: number
   /** Metres along the line and metres right of it. */
   points: [past: number, lateralM: number][]
@@ -31,7 +32,7 @@ export function decodeRoads(d: RoadData, toGame: (dataM: number) => number = (m)
   const signed = (v: number, bits: number) => (v << (32 - bits)) >> (32 - bits)
   let start = 0
   for (let i = 0; i < b.length;) {
-    const cls = b[i] & 15, oneway = b[i] >= 16, count = b[i + 1]
+    const cls = b[i] & 15, oneway = (b[i] & 16) > 0, junction = (b[i] & 32) > 0, count = b[i + 1]
     start += b[i + 2] | (b[i + 3] << 8)
     let along = start, side = signed(b[i + 4] | (b[i + 5] << 8), 16)
     i += 6
@@ -42,7 +43,7 @@ export function decodeRoads(d: RoadData, toGame: (dataM: number) => number = (m)
       points.push([toGame(d.firstM + along * d.alongM), side * d.sideM])
     }
     const pasts = points.map((p) => p[0])
-    roads.push({ cls, oneway, halfM: ROAD_HALF_WIDTH_M[cls], points, from: Math.min(...pasts), to: Math.max(...pasts) })
+    roads.push({ cls, oneway, junction, halfM: ROAD_HALF_WIDTH_M[cls], points, from: Math.min(...pasts), to: Math.max(...pasts) })
   }
   roads.sort((a, c) => a.from - c.from)
   return { roads, longestM: roads.reduce((m, r) => Math.max(m, r.to - r.from), 0) }
@@ -91,7 +92,7 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
     const n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / STEP_M))
     for (let k = 0; k < n; k++) line.push({ x: p.x + ((q.x - p.x) * k) / n, z: p.z + ((q.z - p.z) * k) / n })
   })
-  const lift = roadLiftM(road.cls), tint: [number, number, number] = [road.halfM / 16, road.oneway ? 1 : 0, 0], code = ROAD_MARK_CODE + road.cls
+  const lift = roadLiftM(road.cls), tint: [number, number, number] = [road.halfM / 16, road.oneway ? 1 : 0, road.junction ? 1 : 0], code = ROAD_MARK_CODE + road.cls
   let along = 0, before: [number, number] | null = null
   line.forEach((p, i) => {
     const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], n = Math.hypot(b.x - a.x, b.z - a.z) || 1
