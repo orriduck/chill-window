@@ -6,13 +6,14 @@ import common from './common.json'
 import plan from './plan.json'
 import sites from './sites.json'
 import strips from './strips.json'
+import elevation from './elevation.json'
 
 const last = rail.toe - rail.arm.at(-1)!.s
 const first = rail.out.at(-1)!.s
 const scale = (coords: number[][], controls: typeof west, origin: number, sign: number) =>
   coords.map(([, lat, lon], i) => ({ lat, lon, journey: origin + sign * controls[i].s }))
-const westMap = [...scale(common.west.points, west, 0, 1).slice(0, -1), ...scale(plan.west, rail.out, 0, 1)]
-const northMap = scale(plan.north, rail.arm, 2 * rail.stop - rail.toe, 1)
+export const westMap = [...scale(common.west.points, west, 0, 1).slice(0, -1), ...scale(plan.west, rail.out, 0, 1)]
+export const northMap = scale(plan.north, rail.arm, 2 * rail.stop - rail.toe, 1)
 function interpolate(points: typeof westMap, j: number) {
   let a = 0,
     b = points.length - 1
@@ -41,6 +42,18 @@ const DITCH_M = 0.75
 const BALLAST_FOOT_M = 0.58
 /** Track side, foot of the ballast, ditch bed and field side, on columns of the terrain mesh. */
 const DITCHES = [[0, -4, -7.5, -11.5], [4, 7.5, 11.5, 18]]
+
+/** January and July means of 1991–2020 (NOAA), brought to sea level: Boston Logan, Worcester and Portland Jetport. */
+const NORMALS = [[42.3606, -71.0097, -1.18, 23.42], [42.2706, -71.8731, -2.12, 23.58], [43.6497, -70.3002, -4.31, 21.39]]
+
+/** The plane through the three stations gives the climate of every place on the line. */
+function newEnglandNormals(lat: number, lon: number) {
+  const [[y0, x0, ...a], [y1, x1, ...b], [y2, x2, ...c]] = NORMALS
+  const area = (y1 - y0) * (x2 - x0) - (y2 - y0) * (x1 - x0)
+  const v = ((lat - y0) * (x2 - x0) - (y2 - y0) * (lon - x0)) / area, w = ((y1 - y0) * (lon - x0) - (lat - y0) * (x1 - x0)) / area
+  const [janMeanC, julMeanC] = [0, 1].map(k => a[k] + (b[k] - a[k]) * v + (c[k] - a[k]) * w)
+  return { janMeanC, julMeanC, normalsElevM: 0 }
+}
 
 export class PortlandRoute {
   public leg: Leg = 'worcester'
@@ -85,6 +98,16 @@ export class PortlandRoute {
   geo(position: { x: number; z: number }) {
     if (this.leg === 'north' && this.distance < rail.toe) return interpolate(northMap, this.journeyDistance)
     return this.distance <= split ? bostonGeo(position) : interpolate(westMap, this.distance)
+  }
+
+  /** Real place and climate of the train. */
+  place(position: { x: number; z: number }) {
+    const { lat, lon } = this.geo(position), north = this.leg === 'north' && this.distance < rail.toe
+    const rows = elevation[north ? 'north' : 'west'], j = north ? this.journeyDistance : this.distance
+    let k = 1
+    while (k < rows.length - 1 && rows[k][0] < j) k++
+    const [[a, low], [b, high]] = [rows[k - 1], rows[k]], u = Math.min(1, Math.max(0, (j - a) / (b - a)))
+    return { lat, lon, elevationM: low + (high - low) * u, normals: newEnglandNormals(lat, lon) }
   }
 
   overhead(s: number): boolean { return this.leg === 'worcester' && SOUTH_S - s <= split }

@@ -282,4 +282,4 @@ These replace the open questions of the first draft.
    not be copied into textures. Openly licensed sources (for example Mapillary CC-BY-SA or Wikimedia
    Commons) may be used only within their licence. Every source is listed in `REFERENCES.md` and in
    `docs/landscape/<region>.md`.
-6. **Real seasons waited for the pilot. Replaced:** snow and tree leaves now follow date, latitude and height (`src/atmosphere/seasonalSnow.ts`, `src/world/treejs/treeJsSeason.ts`). The ground still reads a fixed `autumnWeight` per corridor profile. Do not add to it.
+6. **Real seasons waited for the pilot. Replaced:** snow, air temperature, tree leaves, grass and forest floor read one season from date, latitude and height (`src/atmosphere/season.ts`). `autumnWeight` per corridor profile only says how much of the ground is forest floor with leaves.

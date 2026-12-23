@@ -5,7 +5,8 @@ import {
   type LandformWeights
 } from '../world/GlobalRailNetwork'
 import { computeEquationOfTimeMinutes, getUtcDayOfYear } from './atmosphereOptics'
-import { lyingSnowFraction, seasonalSnowLineM } from './seasonalSnow'
+import { seasonAt, type Season } from './season'
+import { seasonalSnowLineM } from './seasonalSnow'
 
 export const WEATHER_TRANSITION_DURATION_SEC = 16.0
 
@@ -59,6 +60,7 @@ export interface PlanetaryClimateSnapshot {
   trackElevationM: number
   /** Lying-snow fraction at the train's real elevation for today's date (0..1), before weather. */
   seasonSnow: number
+  season: Season
   temperatureC: number
   auroraBoost: number
   marshHumidity: number
@@ -370,8 +372,8 @@ export class GlobalClimateClock {
     const nowMs = typeof this.override?.nowMs === 'number' ? this.override.nowMs : this.clockProvider()
     const { utcHours: realUtcHour, dayOfYear } = getRealUtcTimeInfo(nowMs)
     this.lastDayOfYear = dayOfYear
-    const snowLineM = seasonalSnowLineM(loc.corridorClimate, dayOfYear)
-    const seasonSnow = lyingSnowFraction(loc.elevationM, snowLineM)
+    const season = seasonAt({ latDeg: loc.lat, elevationM: loc.elevationM, normals: loc.corridorClimate }, dayOfYear)
+    const { snowLineM, lyingSnow: seasonSnow } = season
     const firstStep = !this.primed
     if (firstStep) {
       this.primed = true
@@ -463,7 +465,7 @@ export class GlobalClimateClock {
     const diurnalPhase = Math.cos(((localSolarTime - 14.5) / 24.0) * Math.PI * 2)
     const diurnalSwing = diurnalPhase * 3.8
     const weatherCooling = weatherMix.snow * -2.8 + weatherMix.rain * -1.4 + weatherMix.mist * -0.8
-    const temperatureC = Math.round((loc.corridorClimate.baseTempC + diurnalSwing + weatherCooling) * 10) / 10
+    const temperatureC = Math.round((season.meanTempC + diurnalSwing + weatherCooling) * 10) / 10
 
     // 4. Smooth weather-reactive surface wetness & snow blanket uniforms
     const marshHumidity = landform ? clamp01(landform.marsh * 0.9 + landform.riverForest * 0.45) : 0
@@ -520,6 +522,7 @@ export class GlobalClimateClock {
       snowLineM,
       trackElevationM: loc.elevationM,
       seasonSnow,
+      season,
       temperatureC,
       auroraBoost,
       marshHumidity

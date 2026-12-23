@@ -75,6 +75,7 @@ import { CACHE_HALF_SPAN_S, RING2_HALF_EXTENT_M, UnifiedWorldSurface } from './U
 import { COVER_CEILING_M } from './stations/trackside'
 import { ConcentricTerrainSystem, type ConcentricTerrainStats } from './ConcentricTerrainSystem'
 import { sampleBiomeAt } from './BiomeRegistry'
+import { SEASON_UNIFORMS } from './SeasonUniforms'
 import { FENCE_MIN_BUILT, legLakeOverStop, legScapeCover, legScapePast, legScapeStopS } from './legScape'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { ForestLodSystem, type ForestLodStats, type GroundContactAudit } from './ForestLodSystem'
@@ -966,7 +967,9 @@ export class WorldStreamer {
     const patchAttr = attribute('aPatchData', 'vec4')
     const snowCover = this.uGlobalSnowBoost
     const coastWeight = biomeAttr.y
-    const autumnWeight = biomeAttr.z
+    const { uDry, uDormant, uLitter } = SEASON_UNIFORMS
+    const autumnWeight = biomeAttr.z.mul(uLitter)
+    const seasonGrass = (green: THREE.Node<'vec3'>, dry: THREE.Node<'vec3'>, dormant: THREE.Node<'vec3'>) => mix(mix(green, dry, uDry), dormant, uDormant)
     const marshWeight = biomeAttr.w
     const riverWeight = patchAttr.x
     const steppeWeight = patchAttr.y
@@ -1078,8 +1081,16 @@ export class WorldStreamer {
           .rgb.div(vec3(...GROUND_PBR_SPECS.ground.meanLinear))
           .clamp(0.68, 1.32)
       : vec3(1.0, 1.0, 1.0)
-    const pineDuff = mix(color('#1d2d1a'), color('#3a4d2a'), midNoise.mul(0.60).add(microFleck.mul(0.40))).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
-    const mossyHeather = mix(color('#34502b'), color('#62723f'), detailNoise.mul(0.58).add(microFleck.mul(0.42))).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
+    const pineDuff = seasonGrass(
+      mix(color('#1d2d1a'), color('#3a4d2a'), midNoise.mul(0.60).add(microFleck.mul(0.40))).mul(REGION_PALETTE_UNIFORMS.uGrassTint),
+      mix(color('#333a1f'), color('#5c5f34'), midNoise),
+      mix(color('#3f3322'), color('#665437'), midNoise)
+    )
+    const mossyHeather = seasonGrass(
+      mix(color('#34502b'), color('#62723f'), detailNoise.mul(0.58).add(microFleck.mul(0.42))).mul(REGION_PALETTE_UNIFORMS.uGrassTint),
+      mix(color('#5f6636'), color('#8b8549'), detailNoise),
+      mix(color('#6c5a39'), color('#96804f'), detailNoise)
+    )
     const coastalMeadow = mix(
       mix(pineDuff, mossyHeather, smoothstep(float(0.22), float(0.76), macroNoise)),
       color('#3e4750'),
@@ -1090,8 +1101,8 @@ export class WorldStreamer {
     // deep emerald boreal moss patches & exposed mossy slate rock outcrops (ZERO flat tan-beige clay!)
     const humusDuff = mix(color('#23160f'), color('#3e2315'), midNoise.mul(0.65).add(litterSpeck.mul(0.35))).mul(REGION_PALETTE_UNIFORMS.uSoilTint)
     const leafLitter = mix(
-      mix(color('#6b1f10'), color('#a33f14'), microFleck),
-      color('#be721e'),
+      mix(mix(color('#6b1f10'), color('#a33f14'), microFleck), color('#4a3322'), uDormant.mul(0.75)),
+      mix(color('#be721e'), color('#7a5a38'), uDormant.mul(0.75)),
       smoothstep(float(0.42), float(0.82), litterSpeck)
     )
     const borealMoss = mix(color('#1a301a'), color('#2f4b27'), detailNoise)
@@ -1895,7 +1906,6 @@ export class WorldStreamer {
       trainS,
       elapsed,
       liveSnow,
-      biomeNow.autumnWeight,
       atmosphereInfo.focusPos,
       atmosphereInfo.camera
     )

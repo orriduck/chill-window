@@ -65,7 +65,7 @@ describe('Wave 2D Perf: Initial JS lazy chunk boundaries, 240 m grass continuity
 
     it('matches grass base/tip/variation palette closely to WorldStreamer terrain PBR meadow greens', () => {
       const pal = nearGrassPalette(
-        { snowCover: 0, autumn: 0, steppe: 0, marsh: 0, season: null },
+        { snowCover: 0, dry: 0, dormant: 0, steppe: 0, marsh: 0, season: null },
         { base: new THREE.Color(), tip: new THREE.Color(), variation: new THREE.Color(), heightScale: 1 }
       )
       expect(`#${pal.base.getHexString()}`).toBe('#25391f')
@@ -136,7 +136,7 @@ describe('Wave 2D Perf: Initial JS lazy chunk boundaries, 240 m grass continuity
         cam.lookAt(cam.position.clone().addScaledVector(smp.flatRight, -120).addScaledVector(smp.tangent, 25))
         cam.updateMatrixWorld(true)
 
-        ring.update(s, 1.0, 0, 0, smp.pos, cam)
+        ring.update(s, 1.0, 0, smp.pos, cam)
         const culledCount = ring.getInstanceCount()
         expect(culledCount).toBeGreaterThan(500)
         expect(culledCount).toBeLessThan(unculledCount * 0.65)

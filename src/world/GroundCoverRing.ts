@@ -34,6 +34,7 @@ import {
 import { UnifiedWorldSurface } from './UnifiedWorldSurface'
 import { REED_NEAR_LATERAL_M, buildReedFarGeometry } from './ReedLod'
 import { insideStationKitCity } from './stations/stationKits'
+import { SEASON_UNIFORMS } from './SeasonUniforms'
 import { legGroundNear, legHousesVersion } from './stations/houseFootprints'
 import { worldXZ } from '../core/worldAnchor'
 
@@ -261,7 +262,6 @@ export class GroundCoverRing {
   private readonly uWindTime = uniform(0.0)
   private readonly uFocusPos = uniform(new THREE.Vector3())
   private readonly uSnowCover = uniform(0.85)
-  private readonly uAutumnWeight = uniform(0.0)
   private readonly uMarshReed = uniform(0.0)
   private readonly uSteppeGold = uniform(0.0)
 
@@ -427,10 +427,13 @@ export class GroundCoverRing {
         : mix(color('#3d572d'), color('#62723f'), patchNoise)
     ).mul(REGION_PALETTE_UNIFORMS.uGrassTint)
 
-    const autumnBase = isShrub ? color('#3b1f11') : color('#462c16')
-    const autumnTip = isShrub
-      ? mix(color('#963419'), color('#bf541d'), patchNoise)
-      : mix(color('#a86622'), color('#cf8c32'), patchNoise)
+    const { uDry, uDormant, uColour } = SEASON_UNIFORMS
+    const dryBase = isShrub ? color('#22351f') : color('#3d4224')
+    const dryTip = isShrub ? color('#4c5a35') : mix(color('#75783c'), color('#928c4c'), patchNoise)
+    const dormantBase = isShrub ? color('#33281e') : color('#4d3f28')
+    const dormantTip = isShrub
+      ? mix(color('#574636'), color('#6b5540'), patchNoise)
+      : mix(color('#8a7448'), color('#a48d5c'), patchNoise)
 
     // Soft frost-tipped winter sedge (bleached wheat-gold, muted sage & heather-taupe) + frosted rime tips!
     const winterBase = isShrub
@@ -442,8 +445,9 @@ export class GroundCoverRing {
     const frostTipMask = smoothstep(float(0.56), float(0.96), hFrac.add(microHue.mul(0.18).sub(0.08)))
     const winterTip = mix(winterBodyTip, color('#dce7f2'), frostTipMask.mul(isShrub ? 0.58 : 0.72))
 
-    const vegBase = mix(coastalBase, autumnBase, this.uAutumnWeight)
-    const vegTip = mix(coastalTip, autumnTip, this.uAutumnWeight)
+    const vegBase = mix(mix(coastalBase, dryBase, uDry), dormantBase, uDormant)
+    const seasonTip = mix(mix(coastalTip, dryTip, uDry), dormantTip, uDormant)
+    const vegTip = isShrub ? mix(seasonTip, mix(color('#963419'), color('#bf541d'), patchNoise), uColour.mul(0.8)) : seasonTip
 
     // Marsh reeds & sedge + golden steppe grass aligned with WorldStreamer terrain tones
     const marshBase = color('#1d281a')
@@ -550,13 +554,11 @@ export class GroundCoverRing {
     trainS: number,
     elapsed: number,
     snowCover: number,
-    autumnWeight: number,
     focusPos: THREE.Vector3,
     camera?: THREE.Camera
   ): void {
     this.uWindTime.value = elapsed
     this.uSnowCover.value = snowCover
-    this.uAutumnWeight.value = autumnWeight
     const centerS = this.resolveCenter(trainS, focusPos, camera)
     this.syncHeading(centerS)
     this.uFocusPos.value.copy(this.resolvedCenter)

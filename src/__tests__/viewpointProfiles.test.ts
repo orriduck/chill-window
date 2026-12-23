@@ -300,7 +300,7 @@ describe('HARD INVARIANT — Single Source of Truth for World Placement Metadata
 
       // Step every world & train subsystem under this viewpoint profile
       forest.update(s, 1.0, 0.25, focus, SKY, undefined, undefined, 0.85)
-      cover.update(s, 1.0, 0.25, 0.1, focus)
+      cover.update(s, 1.0, 0.25, focus)
       stations.update(s, 1.0, 0.85, 'cruising', 1, 0.1, 0.25, 14.0)
       consist.update(spline, s, {
         dt: 0,

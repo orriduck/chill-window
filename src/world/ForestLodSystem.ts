@@ -699,8 +699,7 @@ export class ForestLodSystem {
   private readonly packCounters: { nearS: number; nearU: number; nearT: number; mid: number; far: number }[] = []
   private treeJs: TreeJsForestLayer | null = null
   private treeJsHandled: boolean[] = []
-  private treeJsDay = 172
-  private treeJsLat = 45
+  private leaves = 0.25
 
   constructor(
     spline: WorldSpline,
@@ -748,10 +747,9 @@ export class ForestLodSystem {
   }
 
 
-  /** Day of year and latitude for tree.js Season (leaf colour and leaf drop follow the real calendar). */
-  public setSeason(dayOfYear: number, latDeg: number): void {
-    this.treeJsDay = dayOfYear
-    this.treeJsLat = latDeg
+  /** Leaf state of the season at the train, in tree.js Season. */
+  public setLeaves(leaves: number): void {
+    this.leaves = leaves
   }
 
   private storeSlice(sl: number, slice: CachedTreeSlice): void {
@@ -1391,7 +1389,7 @@ export class ForestLodSystem {
         this.treeJs.clear()
         for (const [sl, slice] of this.sliceCache) this.treeJs.setSlice(sl, slice.buckets)
       }
-      this.treeJs.update(this.treeJsDay, this.treeJsLat, snowCover, elapsed, camera)
+      this.treeJs.update(this.leaves, snowCover, elapsed, camera)
     }
   }
 

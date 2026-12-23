@@ -237,7 +237,7 @@ export function driveAndCompare(
     if (system instanceof ForestLodSystem) {
       system.update(s, s * 0.02, 0.2, smp.pos, SKY, undefined, undefined, 0.85, cam)
     } else {
-      system.update(s, s * 0.02, 0.2, 0, smp.pos, cam)
+      system.update(s, s * 0.02, 0.2, smp.pos, cam)
     }
 
     const next = snapshotInstances(system.group, spline, classify)
