@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
-import { bostonStops, SOUTH } from '../world/boston/BostonDeparture'
+import { SOUTH } from '../world/boston/BostonService'
+import { portlandStops } from '../world/boston/portlandStops'
 import { PROVIDENCE } from '../world/boston/BostonService'
 import { GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
 import type { StationPhase } from '../store/trainStore'
@@ -11,7 +12,7 @@ export function pidItinerary(anchor: number, local: boolean) {
   const index = ((anchor - 1) % count + count) % count
   const remaining = (PROVIDENCE - 1 - index + count) % count
   const route = local || index === SOUTH - 1
-    ? bostonStops.slice(index - (SOUTH - 1))
+    ? portlandStops.slice(index - (SOUTH - 1))
     : Array.from({ length: 1 + Math.min(4, remaining) }, (_, i) => GLOBAL_STATIONS[(index + i) % count])
   return { headerStation: route[0], stops: route.slice(1, -1), terminus: route[route.length - 1], atEnd: route.length === 1 }
 }

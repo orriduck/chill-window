@@ -292,6 +292,19 @@ export class UnifiedWorldSurface {
     }
     return this.stopWorldPosFn
   }
+  private stationHeight(y: number, wx: number, wz: number, proj: {
+    s: number; lateralM: number; trackElev: number; tunnelFactor: number
+    footX: number; footZ: number; viaductFactor: number
+  }): number {
+    const { s, lateralM, trackElev, tunnelFactor } = proj
+    const route = this.spline.portland
+    if (route && (route.leg === 'north' || s < SOUTH_S - 1_250)) {
+      return route.stationSurface(s, lateralM, trackElev, y)
+    }
+    return applyStationKitFlatten(applyLegScape(y, s, lateralM, trackElev, wx, wz, tunnelFactor, this.cache),
+      s, lateralM, trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
+  }
+
   private cache: SplineCacheState | null = null
 
   // Active terrain ring bounds synced from WorldStreamer & ConcentricTerrainSystem
@@ -662,7 +675,7 @@ export class UnifiedWorldSurface {
     ) + lift
 
     if (corridorBlend <= 0.0001) {
-      return applyStationKitFlatten(applyLegScape(macroY, proj.s, proj.lateralM, proj.trackElev, wx, wz, proj.tunnelFactor, this.cache), proj.s, proj.lateralM, proj.trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
+      return this.stationHeight(macroY, wx, wz, proj)
     }
     const corridorY = sampleCorridorTerrainHeight(
       proj.s,
@@ -675,7 +688,7 @@ export class UnifiedWorldSurface {
       proj.frozenLake,
       trackCrownBelowRail(proj.s)
     )
-    return applyStationKitFlatten(applyLegScape(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), proj.s, proj.lateralM, proj.trackElev, wx, wz, proj.tunnelFactor, this.cache), proj.s, proj.lateralM, proj.trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
+    return this.stationHeight(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), wx, wz, proj)
   }
 
   /**
@@ -770,7 +783,7 @@ export class UnifiedWorldSurface {
       )
     }
 
-    const height = applyStationKitFlatten(applyLegScape(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), proj.s, proj.lateralM, proj.trackElev, wx, wz, proj.tunnelFactor, this.cache), proj.s, proj.lateralM, proj.trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
+    const height = this.stationHeight(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), wx, wz, proj)
     const settlementDensity = absLat < 260 ? sampleSettlementDensity(proj.s).density : 0
 
     return {

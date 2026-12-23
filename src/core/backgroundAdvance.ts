@@ -1,4 +1,5 @@
 import { APPROACH_TRIGGER_M, type StationMotion } from '../stations/StationMotion'
+import type { PortlandMotion } from '../stations/PortlandMotion'
 
 const MAX_BACKGROUND_GAP_SEC = 24 * 3600
 const MAX_STEP_ITERATIONS = 12_000
@@ -25,6 +26,11 @@ export function advanceMotionInBackground(
     return { movedM: 0, stationsPassed: 0 }
   }
 
+  if ('portlandRoute' in motion) {
+    const startS = motion.s
+    const event = (motion as PortlandMotion).step(Math.min(MAX_BACKGROUND_GAP_SEC, elapsedSec))
+    return { movedM: Math.abs(motion.s - startS), stationsPassed: Number(Boolean(event.arrivedAtStation)) }
+  }
   let remaining = Math.min(MAX_BACKGROUND_GAP_SEC, elapsedSec)
   const startS = motion.s
   let stationsPassed = 0

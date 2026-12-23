@@ -65,7 +65,7 @@ export const AtlasTimetable = memo(function AtlasTimetable({
     <section className="atlas-timetable-col" aria-label="Planetary Timetable">
       <div className="atlas-timetable-head">
         <h4>Timetable</h4>
-        {bostonDeparture && <span>Boston South → Back Bay → Route 128</span>}
+        {bostonDeparture && <span>Boston South → Worcester → Portland</span>}
       </div>
       <label className="atlas-search">
         <span>Find a station or country</span>
@@ -98,7 +98,7 @@ export const AtlasTimetable = memo(function AtlasTimetable({
                 {localSuffix && <span className="atlas-row-local">{localSuffix}</span>}
                 <span className="atlas-row-sub">{st.country} · {st.operator}</span>
                 <span className="atlas-leg-meta">{st.id === 'boston-south'
-                  ? 'Track 4 · Back Bay → Route 128'
+                  ? 'Track 4 · Worcester → Portland'
                   : st.id === 'portland-me' ? 'Separate departure · Board here'
                   : st.id === 'providence' ? 'End of route · Choose another station'
                   : `From ${previous} · ${legMeta}`}</span>
