@@ -1,20 +1,67 @@
 import { Mesh, type Group, type Object3D } from 'three/webgpu'
 import type { WorldSpline } from '../../WorldSpline'
+import { HouseFootprints, setLegHouses } from '../../stations/houseFootprints'
 import { SOUTH_S } from '../BostonService'
+import { portlandGeometry } from './geometry'
 import { portlandStationSites } from './route'
+import type { RailRow, StationPlan } from './stationPlan'
 
 const models = import.meta.glob<string>('./stationModels/*.glb', {
   eager: true,
   query: '?url',
   import: 'default',
 })
+const plans = import.meta.glob<StationPlan>('./stationPlans/*.json', { import: 'default' })
+const AZIMUTH = 20.321733 * Math.PI / 180
+const BUILD_SLICE_MS = 3
 const LOAD_DISTANCE_M = 760
 const KEEP_DISTANCE_M = 870
 type Site = (typeof portlandStationSites)[number]
-type Slot = { site: Site; root?: Group; unbind?: () => void }
+type Slot = { site: Site; root?: Group; unbind?: () => void; footprints?: HouseFootprints }
 type Bind = (id: string, root: Object3D) => () => void
 
-async function load(id: string) {
+/** The rail beside a station in the frame of its model: x west, z north. */
+export function stationRail(site: Site, reach = 330): { rows: RailRow[]; first: number } {
+  const leg = site.leg as 'worcester' | 'north', c = Math.cos(AZIMUTH), s = Math.sin(AZIMUTH), origin = portlandGeometry.position(leg, site.d)
+  const end = leg === 'north' ? portlandGeometry.toe - portlandGeometry.arm.at(-1)!.s : 0
+  const first = -reach, last = Math.floor(Math.min(reach, site.d - end - 1))
+  const at = (along: number): [number, number] => {
+    const p = portlandGeometry.position(leg, site.d - along), x = p.x - origin.x, z = p.z - origin.z
+    return [x * c - z * s, x * s + z * c]
+  }
+  const rows = Array.from({ length: last - first + 1 }, (_, i): RailRow => {
+    const [x, z] = at(first + i), [a, b] = at(first + i - 0.5), [e, f] = at(first + i + 0.5), n = Math.hypot(e - a, f - b)
+    return [x, z, (f - b) / n, -(e - a) / n]
+  })
+  return { rows, first }
+}
+
+/** Ground that forest trees keep free, in world x and z. */
+function footprints(site: Site, plan: StationPlan, spline: WorldSpline): HouseFootprints {
+  const out = new HouseFootprints(), c = Math.cos(AZIMUTH), s = Math.sin(AZIMUTH), origin = spline.sampleWorldPosition(SOUTH_S - site.d)
+  const add = (ring: number[]) => out.add(ring.map((v, i) => i % 2 ? origin.z - ring[i - 1] * s + v * c : origin.x + v * c + ring[i + 1] * s))
+  for (const { p } of plan.buildings) add(p)
+  for (const p of plan.parking) add(p)
+  for (const { p, w } of plan.roads) for (let i = 2; i < p.length; i += 2) {
+    const [a, b, e, f] = p.slice(i - 2, i + 2), n = Math.hypot(e - a, f - b) || 1, x = (f - b) / n * w / 2, z = (a - e) / n * w / 2
+    add([a + x, b + z, e + x, f + z, e - x, f - z, a - x, b - z])
+  }
+  return out
+}
+
+async function load(site: Site, spline: WorldSpline): Promise<{ root: Group; footprints?: HouseFootprints }> {
+  const id = site.pack!, plan = plans[`./stationPlans/${id}.json`]
+  if (plan) {
+    const [{ stationSteps }, layout] = await Promise.all([import('./stationPlan'), plan()]), { rows, first } = stationRail(site)
+    const steps = stationSteps(id, layout, rows, first)
+    let step = steps.next()
+    for (let until = performance.now() + BUILD_SLICE_MS; !step.done; step = steps.next()) {
+      if (performance.now() < until) continue
+      await new Promise(resolve => setTimeout(resolve, 12))
+      until = performance.now() + BUILD_SLICE_MS
+    }
+    return { root: step.value, footprints: footprints(site, layout, spline) }
+  }
   const url = models[`./stationModels/${id}.hero.glb`]
   if (!url) throw new Error(`Missing station model for ${id}`)
   const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
@@ -22,7 +69,7 @@ async function load(id: string) {
     import('three/addons/libs/meshopt_decoder.module.js'),
   ])
   await MeshoptDecoder.ready
-  return (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)).scene
+  return { root: (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)).scene }
 }
 
 function release(root: Group, sharedMaterials: boolean): void {
@@ -30,7 +77,7 @@ function release(root: Group, sharedMaterials: boolean): void {
   root.traverse(object => {
     if (!(object instanceof Mesh)) return
     object.geometry.dispose()
-    if (!sharedMaterials) for (const material of [object.material].flat()) material.dispose()
+    if (!sharedMaterials) for (const material of [object.material].flat()) if (!material.userData.shared) material.dispose()
   })
 }
 
@@ -54,7 +101,7 @@ export class PortlandStationScenes {
           this.slots.has(id) || (this.retryAt.get(id) ?? 0) > performance.now()) continue
       const slot: Slot = { site }
       this.slots.set(id, slot)
-      void load(id).then(root => {
+      void load(site, spline).then(({ root, footprints }) => {
         if (this.slots.get(id) !== slot || spline.portland !== route ||
             route.leg !== site.leg || Math.abs(route.distance - site.d) > KEEP_DISTANCE_M) {
           release(root, false)
@@ -62,11 +109,15 @@ export class PortlandStationScenes {
           return
         }
         root.name = `StationHero_${id}`
-        root.rotation.y = 20.321733 * Math.PI / 180
+        root.rotation.y = AZIMUTH
         root.position.copy(spline.sampleLocal(SOUTH_S - site.d).pos)
         slot.unbind = bind(id, root)
         slot.root = root
         parent.add(root)
+        if (footprints) {
+          slot.footprints = footprints
+          this.clearTrees()
+        }
         this.retryAt.delete(id)
       }).catch(error => {
         if (this.slots.get(id) !== slot) return
@@ -81,6 +132,13 @@ export class PortlandStationScenes {
     this.slots.delete(id)
     slot.unbind?.()
     if (slot.root) release(slot.root, true)
+    if (slot.footprints) this.clearTrees()
+  }
+
+  private clearTrees(): void {
+    const near = [...this.slots.values()].filter(slot => slot.footprints)
+    setLegHouses(near.length ? (from, to) =>
+      near.find(({ site }) => SOUTH_S - site.d > from - 400 && SOUTH_S - site.d < to + 400)?.footprints ?? null : null)
   }
 
   dispose(): void {

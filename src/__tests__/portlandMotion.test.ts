@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { readFileSync, readdirSync } from 'node:fs'
-import { gzipSync } from 'node:zlib'
 import { Vector3 } from 'three/webgpu'
 import { advanceMotionInBackground } from '../core/backgroundAdvance'
 import { PortlandMotion } from '../stations/PortlandMotion'
 import { PORTLAND_ROUTE_ID, loadPersistedJourneyProgress, savePersistedJourneyProgress } from '../store/trainStore'
 import { SOUTH, SOUTH_S } from '../world/boston/BostonService'
-import { portlandStationSites } from '../world/boston/portland/route'
+import { portlandGeometry as rail } from '../world/boston/portland/geometry'
 import { PORTLAND_MAX_MS, portlandLimitMs } from '../world/boston/portland/speed'
 import { WorldSpline } from '../world/WorldSpline'
 import { TERMINUS_CAR_PITCH_M } from '../world/terminus'
@@ -21,21 +19,6 @@ function reload(motion: PortlandMotion) {
 }
 
 describe('Boston–Portland in the normal ride', () => {
-  it('ships one bounded station model per mapped asset', () => {
-    const dir = new URL('../world/boston/portland/stationModels/', import.meta.url)
-    const names = portlandStationSites.map(({ pack }) => `${pack}.hero.glb`).sort()
-    expect(readdirSync(dir).sort()).toEqual(names)
-    for (const name of names) {
-      const bytes = readFileSync(new URL(name, dir))
-      expect(bytes.length, name).toBeLessThanOrEqual(400 * 1024)
-      expect(gzipSync(bytes).length, name).toBeLessThanOrEqual(160 * 1024)
-      const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString())
-      const draws = gltf.meshes.reduce((n: number, mesh: { primitives: unknown[] }) => n + mesh.primitives.length, 0)
-      expect(draws, name).toBeLessThanOrEqual(12)
-      expect(gltf.images ?? [], name).toHaveLength(0)
-    }
-  })
-
   it('departs track 4, requires a stationary cab change, and ends at the mapped Portland site', () => {
     let motion = new PortlandMotion(SOUTH_S, 192)
     expect(motion.getNextStation().stationId).toBe('boston-south')
@@ -76,10 +59,9 @@ describe('Boston–Portland in the normal ride', () => {
     advanceMotionInBackground(motion, 24 * 3600)
     expect(motion.atServiceEnd()).toBe(true)
     expect(motion.getSnapshot().doorsOpen).toBe(false)
-    expect(motion.portlandRoute.journeyDistance).toBeCloseTo(311_051.717, 2)
+    expect(motion.portlandRoute.journeyDistance).toBeCloseTo(311_051.717 - 60, 2)
     const geo = motion.portlandRoute.geo(new Vector3())
-    expect(geo.lat).toBeCloseTo(43.6533124, 6)
-    expect(geo.lon).toBeCloseTo(-70.2913568, 6)
+    expect(Math.hypot(geo.lat - 43.6533124, (geo.lon + 70.2913568) * Math.cos(43.65 * Math.PI / 180)) * 111_195).toBeCloseTo(60, 0)
     const finalS = motion.s
     motion.departNow()
     expect(reload(motion).s).toBe(finalS)
@@ -123,6 +105,17 @@ describe('Boston–Portland in the normal ride', () => {
     expect(mph('north', -13_500)).toBeLessThanOrEqual(30)
     expect(mph('worcester', 71_500)).toBeLessThanOrEqual(30)
   }, 30_000)
+
+  it('moves a ride saved past the new Portland stop back to it', () => {
+    for (const [stage, d, speedMs] of [['end', rail.site, 0], ['north', rail.site + 20.5, 3]] as const) {
+      const motion = new PortlandMotion(SOUTH_S - d, 192, { route: PORTLAND_ROUTE_ID, stage, d, direction: -1, next: SOUTH + 2,
+        carry: 0, phase: stage === 'end' ? 'dwelling' : 'braking', speedMs, dwell: 0, hold: stage === 'end' })
+      expect(motion.atServiceEnd()).toBe(true)
+      expect(motion.portlandRoute.distance).toBe(rail.end)
+      expect(motion.speedMs).toBe(0)
+      expect(reload(motion).s).toBe(motion.s)
+    }
+  })
 
   it('keeps the place of a ride saved under the old 10 mph cap', () => {
     for (const [stage, d, direction, next] of [

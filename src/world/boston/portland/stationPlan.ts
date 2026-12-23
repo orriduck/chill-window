@@ -1,0 +1,570 @@
+import type { Group } from 'three/webgpu'
+import {
+  IRON, PartMesher, bench, car, contains, cupola, lamp, pitchedRoof, rectangles, windows,
+  type Point, type Rect, type RoofStyle, type Surface,
+} from './stationParts'
+
+type BuildingKind = 'garage' | 'house' | 'shed' | 'church' | 'plant' | 'office' | 'flats' | 'shop' | 'depot' | 'roof' | 'canopy'
+interface Building {
+  p: number[]; kind: BuildingKind; h: number
+  wall?: Surface; color?: string; roof?: string; roofColor?: string; eave?: number; cupolas?: number; gable?: string; post?: string
+  /** Height of the underside of a building over the tracks. */
+  base?: number
+  /** Height of a corner tower, or a second smaller storey under its own roof. */
+  tower?: number; tier?: boolean
+}
+type Part =
+  | { part: 'shelter'; side: 1 | -1; from: number; to: number; width: number; roof: string; color: string; post?: string }
+  | { part: 'trackFence'; from: number; to: number }
+  | { part: 'roundSign'; side: 1 | -1; at: number }
+  | { part: 'backFence'; side: 1 | -1 }
+  /** `ends` are the tower centres, in metres to the left of the track. */
+  | Footbridge
+interface Footbridge { part: 'footbridge'; at: number; ends: [number, number]; style: 'solid' | 'mesh'; tower: string; frame: string; stairs?: boolean }
+export interface StationPlan {
+  source: string; high: boolean; estimated?: boolean
+  /** Depth of the walls below the rail where the ground is not level. */
+  plinth?: number
+  buildings: Building[]; parts: Part[]
+  roads: { p: number[]; w: number; main?: boolean; h?: number[]; bridge?: boolean }[]
+  paths: number[][]; parking: number[][]; water: number[][]; tracks: number[][]; fences: number[][]
+  platforms: { p: number[]; line?: boolean }[]
+  /** Platforms that the map does not show as an outline. */
+  decks?: { side: 1 | -1; from: number; to: number; width: number }[]
+}
+/** One row per metre along the line: x, z and the unit direction to the left of increasing game distance. */
+export type RailRow = readonly [x: number, z: number, lx: number, lz: number]
+
+const TRACK_2 = -4.2
+/** Half of the swept width of a train is 1.62 m. */
+export const PLATFORM_EDGE_M = 1.72
+export const PLATFORM_HIGH_M = 0.96
+export const PLATFORM_LOW_M = 0.2
+const GROUND = -0.2
+const REACH_M = 138
+const NEAR_M = 70
+const HOUSE = ['#e9e6dc', '#d8d5c8', '#b9c2c6', '#dcd2ae', '#8fa1ad', '#a9b39a', '#f0eee8', '#8c3f35', '#c7b79a']
+const BRICK = ['#8a4636', '#9a5341', '#7b4034', '#a0644c']
+const PALE = ['#c9c4b8', '#b7b9b8', '#d6d1c4', '#a5a7a6']
+
+const points = (p: number[]): Point[] => Array.from({ length: p.length / 2 }, (_, i) => [p[2 * i], p[2 * i + 1]])
+const hash = (a: number, b: number) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v) }
+const pick = <T,>(list: readonly T[], seed: number): T => list[Math.floor(seed * list.length) % list.length]
+
+/** Builds one station from its layout. `rail[0]` is `firstAlong` metres from the site. */
+export function buildStation(name: string, plan: StationPlan, rail: readonly RailRow[], firstAlong: number): Group {
+  const steps = stationSteps(name, plan, rail, firstAlong)
+  for (;;) {
+    const step = steps.next()
+    if (step.done) return step.value
+  }
+}
+
+/** The same work in small steps, so that a moving train keeps its frame rate. */
+export function* stationSteps(name: string, plan: StationPlan, rail: readonly RailRow[], firstAlong: number): Generator<void, Group> {
+  const plinth = plan.plinth ?? 1.2
+  const m = new PartMesher()
+  const lastAlong = firstAlong + rail.length - 1
+
+  function toRail(x: number, z: number): { along: number; left: number } {
+    let best = Infinity, k = 0
+    for (let i = 0; i < rail.length; i += 4) {
+      const d = (rail[i][0] - x) ** 2 + (rail[i][1] - z) ** 2
+      if (d < best) { best = d; k = i }
+    }
+    for (let i = Math.max(0, k - 3), end = Math.min(rail.length - 1, k + 3); i <= end; i++) {
+      const d = (rail[i][0] - x) ** 2 + (rail[i][1] - z) ** 2
+      if (d < best) { best = d; k = i }
+    }
+    const r = rail[k]
+    return { along: firstAlong + k, left: (x - r[0]) * r[2] + (z - r[1]) * r[3] }
+  }
+  function fromRail(along: number, left: number): Point {
+    const f = Math.min(rail.length - 1.001, Math.max(0, along - firstAlong)), i = Math.floor(f), t = f - i, a = rail[i], b = rail[i + 1]
+    const lx = a[2] + (b[2] - a[2]) * t, lz = a[3] + (b[3] - a[3]) * t
+    return [a[0] + (b[0] - a[0]) * t + lx * left, a[1] + (b[1] - a[1]) * t + lz * left]
+  }
+  const direction = (along: number): Point => {
+    const r = rail[Math.min(rail.length - 1, Math.max(0, Math.round(along - firstAlong)))]
+    return [-r[3], r[2]]
+  }
+  const gap = (left: number) => Math.min(Math.abs(left), Math.abs(left - TRACK_2))
+  const inReach = (x: number, z: number) => {
+    const { along, left } = toRail(x, z)
+    return Math.abs(left) < REACH_M && along > firstAlong && along < lastAlong
+  }
+
+  // Platforms first: the paths, fences and cars keep off them.
+  type Deck = { side: 1 | -1; from: number; to: number; inner: number; outer: number }
+  const decks: Deck[] = []
+  const addDeck = (deck: Deck) => {
+    const same = decks.findIndex(d => d.side === deck.side && d.from < deck.to + 1 && d.to > deck.from - 1)
+    if (same < 0) { decks.push(deck); return }
+    const [d] = decks.splice(same, 1)
+    addDeck({ ...deck, from: Math.min(d.from, deck.from), to: Math.max(d.to, deck.to), outer: Math.abs(d.outer) > Math.abs(deck.outer) ? d.outer : deck.outer })
+  }
+  const top = plan.high ? PLATFORM_HIGH_M : PLATFORM_LOW_M
+  for (const { p, line } of plan.platforms) {
+    const at = points(p).map(([x, z]) => toRail(x, z))
+    const near = at.reduce((a, b) => gap(b.left) < gap(a.left) ? b : a)
+    if (gap(near.left) > 7) {
+      if (!line && at.every(q => Math.abs(q.left) < REACH_M)) solid(points(p), 'asphalt_platform', '#8f8d86', top)
+      continue
+    }
+    const side = at.reduce((sum, q) => sum + q.left, 0) > 0 ? 1 : -1, inner = side > 0 ? PLATFORM_EDGE_M : TRACK_2 - PLATFORM_EDGE_M
+    const lefts = at.map(q => Math.abs(q.left)).sort((a, b) => a - b)
+    const width = line ? 3.6 : Math.min(7, Math.max(2.6, lefts[Math.floor(lefts.length * 0.8)] - lefts[Math.floor(lefts.length * 0.2)]))
+    const from = Math.max(firstAlong + 2, Math.min(...at.map(q => q.along))), to = Math.min(lastAlong - 2, Math.max(...at.map(q => q.along)))
+    if (to - from > 8) addDeck({ side, from, to, inner, outer: inner + side * width })
+  }
+  for (const { side, from, to, width } of plan.decks ?? []) {
+    const inner = side > 0 ? PLATFORM_EDGE_M : TRACK_2 - PLATFORM_EDGE_M
+    addDeck({ side, from, to, inner, outer: inner + side * width })
+  }
+  function solid(ring: Point[], surface: Surface, side: string, y: number): void {
+    const r = orient(ring)
+    m.cap(surface, r, y)
+    r.forEach((q, i) => m.wall('paint', q, r[(i + 1) % r.length], GROUND - 0.6, y, side))
+  }
+  for (const d of decks) {
+    yield
+    const steps = Math.max(1, Math.round((d.to - d.from) / 6)), s = d.side
+    const y = top
+    for (let i = 0; i < steps; i++) {
+      const a = d.from + (d.to - d.from) * i / steps, b = d.from + (d.to - d.from) * (i + 1) / steps
+      const strip = (surface: Surface, l0: number, l1: number, h: number, hex?: string) =>
+        m.cap(surface, [fromRail(a, l0), fromRail(b, l0), fromRail(b, l1), fromRail(a, l1)], h, hex)
+      strip('paint', d.inner, d.inner + s * 0.12, y, '#c4c0b6')
+      strip('paint', d.inner + s * 0.12, d.inner + s * 0.72, y + 0.01, '#d9a92c')
+      strip('asphalt_platform', d.inner + s * 0.72, d.outer, y)
+      const face = (left: number, flip: boolean) => {
+        const p = fromRail(a, left), q = fromRail(b, left)
+        if (flip) m.wall('paint', q, p, GROUND - 0.6, y, '#aaa69c')
+        else m.wall('paint', p, q, GROUND - 0.6, y, '#aaa69c')
+      }
+      face(d.inner, s > 0)
+      face(d.outer, s < 0)
+      if (plan.high) for (const h of [0.55, 1.05]) {
+        const p = fromRail(a, d.outer - s * 0.12), q = fromRail(b, d.outer - s * 0.12)
+        m.bar('paint', [p[0], y + h, p[1]], [q[0], y + h, q[1]], 0.05, IRON)
+      }
+    }
+    for (const [along, flip] of [[d.from, s > 0], [d.to, s < 0]] as const) {
+      const p = fromRail(along, d.inner), q = fromRail(along, d.outer)
+      if (flip) m.wall('paint', p, q, GROUND - 0.6, y, '#aaa69c')
+      else m.wall('paint', q, p, GROUND - 0.6, y, '#aaa69c')
+    }
+    for (let a = d.from + 9; a < d.to - 4; a += 22) {
+      const back = d.outer - s * 0.35, [x, z] = fromRail(a, back), r = rail[Math.round(a - firstAlong)]
+      lamp(m, x, y, z, [-r[2] * s, -r[3] * s])
+      const u = direction(a)
+      if (Math.round(a / 22) % 2) { const [bx, bz] = fromRail(a + 7, back - s * 0.2); bench(m, bx, y, bz, s > 0 ? u : [-u[0], -u[1]]) }
+      else {
+        const [bx, bz] = fromRail(a + 6, back)
+        for (const l of [-1.1, 1.1]) m.box('paint', bx + u[0] * l, y, bz + u[1] * l, u, 0.08, 2.5, 0.08, IRON)
+        m.box('paint', bx, y + 1.9, bz, u, 2.4, 0.55, 0.06, '#5b2a6e')
+        m.box('paint', bx, y + 2.05, bz, u, 1.7, 0.16, 0.08, '#f2f2ee')
+      }
+    }
+    // A low platform has one short high part for step-free boarding.
+    if (!plan.high && d.to - d.from > 90) {
+      const a = Math.abs(d.from) > Math.abs(d.to) ? d.from + 6 : d.to - 20, u = direction(a + 7), c = fromRail(a + 7, d.inner + s * 1.5)
+      m.box('paint', c[0], y, c[1], u, 14, PLATFORM_HIGH_M - y, 2.6, '#b3aea2')
+      for (const h of [0.5, 1]) {
+        const p = fromRail(a, d.inner + s * 2.75), q = fromRail(a + 14, d.inner + s * 2.75)
+        m.bar('paint', [p[0], PLATFORM_HIGH_M + h, p[1]], [q[0], PLATFORM_HIGH_M + h, q[1]], 0.05, IRON)
+      }
+    }
+  }
+  const onDeck = (along: number, left: number, spare = 0.4) => decks.some(d =>
+    along > d.from - spare && along < d.to + spare && left > Math.min(d.inner, d.outer) - spare && left < Math.max(d.inner, d.outer) + spare)
+
+  function ribbon(row: Point[], width: number, y: (i: number) => number, surface: Surface, hex: string | undefined, keep: (x: number, z: number, y: number) => boolean): void {
+    for (let i = 1; i < row.length; i++) {
+      const [p, q] = [row[i - 1], row[i]], length = Math.hypot(q[0] - p[0], q[1] - p[1]), parts = Math.max(1, Math.ceil(length / 6))
+      if (length < 0.2) continue
+      const u: Point = [(q[0] - p[0]) / length, (q[1] - p[1]) / length], w = width / 2
+      for (let k = 0; k < parts; k++) {
+        const at = (t: number): Point => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]
+        const a = at(k / parts), b = at((k + 1) / parts), mid = at((k + 0.5) / parts)
+        const ya = y(i - 1) + (y(i) - y(i - 1)) * k / parts, yb = y(i - 1) + (y(i) - y(i - 1)) * (k + 1) / parts
+        if (!keep(...mid, Math.min(ya, yb))) continue
+        const o = 0.15
+        m.quad(surface,
+          [a[0] - u[0] * o - u[1] * w, ya, a[1] - u[1] * o + u[0] * w], [b[0] + u[0] * o - u[1] * w, yb, b[1] + u[1] * o + u[0] * w],
+          [b[0] + u[0] * o + u[1] * w, yb, b[1] + u[1] * o - u[0] * w], [a[0] - u[0] * o + u[1] * w, ya, a[1] - u[1] * o - u[0] * w], hex)
+      }
+    }
+  }
+
+  const lots = plan.parking.map(points)
+  const buildings = plan.buildings.map(b => ({ ...b, ring: orient(points(b.p)) }))
+  for (const b of buildings) {
+    // The game has two tracks everywhere. A depot beside a single track moves out behind the platform.
+    if (b.kind === 'depot' || b.kind === 'roof' && b.roof) {
+      const at = b.ring.map(([x, z]) => toRail(x, z)), s = at.reduce((sum, q) => sum + q.left, 0) > 0 ? 1 : -1
+      const from = Math.min(...at.map(q => q.along)), to = Math.max(...at.map(q => q.along))
+      const edge = decks.filter(d => d.side === s && d.from < to && d.to > from).reduce((most, d) => Math.max(most, d.outer * s), s > 0 ? 3.6 : 7.8)
+      const move = edge + 0.5 - Math.min(...at.map(q => q.left * s))
+      if (move > 0 && move < 16) {
+        const u = direction((from + to) / 2)
+        b.ring = b.ring.map(([x, z]): Point => [x + u[1] * s * move, z - u[0] * s * move])
+      }
+    }
+  }
+  const inBuilding = (x: number, z: number) => buildings.some(b => b.kind !== 'roof' && b.kind !== 'canopy' && contains(b.ring, x, z))
+  const clearOfRail = (x: number, z: number, spare: number) => {
+    const { along, left } = toRail(x, z)
+    return Math.abs(left) < REACH_M && along > firstAlong && along < lastAlong && gap(left) > spare && !(left < 0 && left > TRACK_2) && !onDeck(along, left)
+  }
+
+  for (const lot of lots) {
+    yield
+    if (!lot.every(([x, z]) => clearOfRail(x, z, 2.6))) continue
+    m.cap('asphalt_platform', lot, GROUND + 0.05)
+    park(lot)
+  }
+  function park(lot: Point[]): void {
+    let u: Point = [1, 0], longest = 0
+    lot.forEach(([x, z], i) => { const [a, b] = lot[(i + 1) % lot.length], l = Math.hypot(a - x, b - z); if (l > longest) { longest = l; u = [(a - x) / l, (b - z) / l] } })
+    const v: Point = [u[1], -u[0]], us = lot.map(([x, z]) => x * u[0] + z * u[1]), vs = lot.map(([x, z]) => x * v[0] + z * v[1])
+    let cars = 0
+    for (let row = Math.min(...vs) + 3, n = 0; row < Math.max(...vs) - 2; row += n++ % 2 ? 6 + 5.2 : 5.2) {
+      for (let l = Math.min(...us) + 2; l < Math.max(...us) - 1.4; l += 2.7) {
+        const at = (a: number, b: number): Point => [u[0] * a + v[0] * b, u[1] * a + v[1] * b], [x, z] = at(l, row)
+        if (!contains(lot, ...at(l - 1.4, row - 2.5)) || !contains(lot, ...at(l + 1.4, row + 2.5)) || inBuilding(x, z)) continue
+        const [sx, sz] = at(l - 1.35, row)
+        m.cap('paint', [[-0.05, -2.4], [0.05, -2.4], [0.05, 2.4], [-0.05, 2.4]].map(([a, b]): Point => [sx + u[0] * a + v[0] * b, sz + u[1] * a + v[1] * b]), GROUND + 0.07, '#d8d8d2')
+        const seed = hash(x, z)
+        if (seed < 0.5 && cars < 34) { car(m, x, GROUND + 0.05, z, v, seed * 2); cars++ }
+      }
+    }
+  }
+
+  for (const road of plan.roads) {
+    yield
+    const row = points(road.p), h = road.h, lift = (i: number) => GROUND + 0.09 + (h?.[i] ?? 0)
+    const raised = h?.some(v => v > 0.4)
+    const keep = raised
+      ? (x: number, z: number, y: number) => inReach(x, z) && (y > 6.25 || clearOfRail(x, z, road.w / 2 + 4.5))
+      : (x: number, z: number) => clearOfRail(x, z, road.w / 2 + 1.7) && !inBuilding(x, z)
+    ribbon(row, road.w, lift, 'asphalt_platform', undefined, keep)
+    if (road.main) ribbon(row, 0.16, i => lift(i) + 0.02, 'paint', '#c9a233', keep)
+    if (!raised) continue
+    for (let i = 1; i < row.length; i++) {
+      const [p, q] = [row[i - 1], row[i]], length = Math.hypot(q[0] - p[0], q[1] - p[1])
+      if (length < 0.5 || !inReach((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)) continue
+      const u: Point = [(q[0] - p[0]) / length, (q[1] - p[1]) / length], w = road.w / 2 + 0.3, parts = Math.ceil(length / 5)
+      for (let k = 0; k < parts; k++) {
+        const a: Point = [p[0] + u[0] * length * k / parts, p[1] + u[1] * length * k / parts], b: Point = [p[0] + u[0] * length * (k + 1) / parts, p[1] + u[1] * length * (k + 1) / parts]
+        const ya = lift(i - 1) + (lift(i) - lift(i - 1)) * k / parts, yb = lift(i - 1) + (lift(i) - lift(i - 1)) * (k + 1) / parts
+        const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, near = gap(toRail(mx, mz).left), open = near < (road.bridge ? 9 : 5) || !clearOfRail(mx, mz, w + 6)
+        if (Math.max(ya, yb) < 0.5 || !keep(mx, mz, Math.min(ya, yb))) continue
+        for (const s of [1, -1]) {
+          const A: Point = [a[0] + u[1] * w * s, a[1] - u[0] * w * s], B: Point = [b[0] + u[1] * w * s, b[1] - u[0] * w * s]
+          const [f, g, yf, yg] = s > 0 ? [A, B, ya, yb] : [B, A, yb, ya], foot = (y: number) => open ? y - 0.8 : GROUND - 0.6
+          m.quad('stone', [g[0], foot(yg), g[1]], [f[0], foot(yf), f[1]], [f[0], yf + 0.02, f[1]], [g[0], yg + 0.02, g[1]], open ? '#6f7f6a' : '#9c978b')
+          m.bar('paint', [A[0], ya + 0.95, A[1]], [B[0], yb + 0.95, B[1]], 0.1, '#6f7f6a')
+          m.bar('paint', [A[0], ya, A[1]], [A[0], ya + 0.95, A[1]], 0.1, '#6f7f6a')
+        }
+        if (open) m.quad('paint', [a[0] + u[1] * w, ya - 0.8, a[1] - u[0] * w], [b[0] + u[1] * w, yb - 0.8, b[1] - u[0] * w], [b[0] - u[1] * w, yb - 0.8, b[1] + u[0] * w], [a[0] - u[1] * w, ya - 0.8, a[1] + u[0] * w], '#55594f')
+      }
+    }
+  }
+  for (const path of plan.paths) ribbon(points(path), 1.6, () => GROUND + 0.07, 'paint', '#76746d', (x, z) => clearOfRail(x, z, 2.4) && !inBuilding(x, z) && !lots.some(lot => contains(lot, x, z)))
+
+  // Yard and branch tracks. The game draws the two running tracks itself.
+  for (const track of plan.tracks) {
+    yield
+    const row = points(track), free = (x: number, z: number) => clearOfRail(x, z, 3.3)
+    ribbon(row, 3, () => GROUND + 0.06, 'paint', '#7d776d', free)
+    for (const s of [0.75, -0.75]) for (let i = 1; i < row.length; i++) {
+      const [p, q] = [row[i - 1], row[i]], length = Math.hypot(q[0] - p[0], q[1] - p[1]), u: Point = [(q[0] - p[0]) / length, (q[1] - p[1]) / length]
+      for (let l = 0; l < length; l += 8) {
+        const e = Math.min(length, l + 8), at = (t: number): Point => [p[0] + u[0] * t + u[1] * s, p[1] + u[1] * t - u[0] * s]
+        const a = at(l), b = at(e)
+        if (free((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) m.bar('paint', [a[0], -0.03, a[1]], [b[0], -0.03, b[1]], 0.09, '#6e5a4c')
+        if (s < 0 || Math.abs(toRail(...a).left) > 45) continue
+        for (let t = l; t < e; t += 0.7) {
+          const c: Point = [p[0] + u[0] * t, p[1] + u[1] * t]
+          if (free(...c)) m.cap('paint', [[-1.25, -0.11], [1.25, -0.11], [1.25, 0.11], [-1.25, 0.11]].map(([a, b]): Point => [c[0] + u[1] * a + u[0] * b, c[1] - u[0] * a + u[1] * b]), GROUND + 0.1, '#4a3b2f')
+        }
+      }
+    }
+  }
+
+  function fenceRow(row: Point[], y: number, h: number, keep = (_x: number, _z: number) => true): void {
+    for (let i = 1; i < row.length; i++) {
+      const [p, q] = [row[i - 1], row[i]], n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / 2.6))
+      for (let k = 0; k < n; k++) {
+        const a: Point = [p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n], b: Point = [p[0] + (q[0] - p[0]) * (k + 1) / n, p[1] + (q[1] - p[1]) * (k + 1) / n]
+        if (!keep(...a) || !keep(...b)) continue
+        m.box('paint', a[0], y - 0.3, a[1], [1, 0], 0.07, h + 0.3, 0.07, IRON)
+        for (const f of [0.12, 0.55, 0.98]) m.bar('paint', [a[0], y + h * f, a[1]], [b[0], y + h * f, b[1]], 0.035, IRON)
+      }
+    }
+  }
+  for (const fence of plan.fences) {
+    yield
+    const row = points(fence)
+    if (row.some(([x, z]) => Math.abs(toRail(x, z).left) < NEAR_M)) fenceRow(row, GROUND, 1.3, (x, z) => clearOfRail(x, z, 2.4))
+  }
+
+  for (const b of buildings) {
+    yield
+    const at = b.ring.map(([x, z]) => toRail(x, z)), closest = at.reduce((x, y) => gap(y.left) < gap(x.left) ? y : x)
+    if (at.some(q => Math.abs(q.left) > REACH_M || q.along <= firstAlong + 1 || q.along >= lastAlong - 1)) continue
+    if (b.kind === 'canopy' || b.kind === 'roof') {
+      const from = Math.min(...at.map(q => q.along)), to = Math.max(...at.map(q => q.along))
+      const lefts = at.map(q => q.left), width = Math.max(...lefts) - Math.min(...lefts)
+      if (gap(closest.left) < 8 && to - from > width) {
+        canopy({ side: lefts.reduce((sum, l) => sum + l, 0) > 0 ? 1 : -1, from, to, width: Math.min(5, width), roof: b.roof ?? 'gable', color: b.color ?? '#5b626a', post: b.post ?? '#33383d' })
+      } else if (b.roof && gap(closest.left) > 1.8) pavilion(b)
+      else if (clearOfRail(...b.ring[0], 2.4)) freeRoof(b.ring, b.h, b.color ?? '#d5d5d0')
+      continue
+    }
+    if (!b.base && at.some(q => gap(q.left) < 3.4 || q.left < 0 && q.left > TRACK_2) || !b.base && at.some(q => onDeck(q.along, q.left, 0))) continue
+    house(b, Math.abs(closest.left) < NEAR_M)
+  }
+
+  function freeRoof(ring: Point[], h: number, color: string): void {
+    m.cap('paint', ring, h + 0.3, color)
+    m.cap('paint', ring, h, '#c5c5bf', true)
+    ring.forEach((q, i) => m.wall('paint', q, ring[(i + 1) % ring.length], h, h + 0.3, color))
+    const cx = ring.reduce((s, q) => s + q[0], 0) / ring.length, cz = ring.reduce((s, q) => s + q[1], 0) / ring.length
+    for (const [x, z] of ring.length > 8 ? ring.filter((_, i) => i % 3 === 0) : ring) m.box('paint', x + (cx - x) * 0.12, GROUND, z + (cz - z) * 0.12, [1, 0], 0.2, h - GROUND, 0.2, '#8a8f93')
+  }
+
+  /** Hipped or gabled roof on posts, over a raised floor. `color` closes the core with walls. */
+  function pavilion(b: Building & { ring: Point[] }): void {
+    const [r] = rectangles(b.ring, true), L = r.length / 2 - 0.5, W = r.width / 2 - 0.5
+    const at = (l: number, w: number): Point => [r.x + r.u[0] * l - r.u[1] * w, r.z + r.u[1] * l + r.u[0] * w]
+    pitchedRoof(m, { ...r, length: r.length - 1, width: r.width - 1 }, b.h, { shape: b.roof === 'gable' ? 'gable' : 'hip', pitch: 0.62, eave: 0.6, color: b.roofColor, wall: 'siding', wallColor: b.post ?? '#6b5a48', trim: '#e2ded4' })
+    m.box('paint', r.x, GROUND - 0.4, r.z, r.u, r.length - 0.6, top + 0.42 - GROUND, r.width - 0.6, '#aaa69c')
+    const n = Math.max(1, Math.round(L / 2))
+    for (let i = 0; i <= n; i++) for (const w of [-W, W]) {
+      const [x, z] = at(-L + 2 * L * i / n, w)
+      m.box('paint', x, top, z, r.u, 0.24, b.h - top, 0.24, b.post ?? '#6b5a48')
+    }
+    if (!b.color) return
+    const ring = [at(-L * 0.55, -W * 0.6), at(L * 0.55, -W * 0.6), at(L * 0.55, W * 0.6), at(-L * 0.55, W * 0.6)]
+    ring.forEach((q, i) => {
+      const next = ring[(i + 1) % 4]
+      m.wall(b.wall ?? 'siding', q, next, top, b.h, b.color)
+      windows(m, q, next, top, { width: 0.9, height: 1.2, pitch: 2.2, sill: 0.9, frame: '#e2ded4', detail: true })
+    })
+  }
+
+  function house(b: Building & { ring: Point[] }, detail: boolean): void {
+    const [cx, cz] = b.ring.reduce((s, q) => [s[0] + q[0] / b.ring.length, s[1] + q[1] / b.ring.length], [0, 0]), seed = hash(cx, cz)
+    const small = b.kind === 'house' || b.kind === 'shed'
+    const wall: Surface = b.wall ?? (b.kind === 'garage' ? 'paint' : small || b.kind === 'church' ? 'siding' : b.kind === 'plant' ? 'siding' : seed < 0.62 ? 'brick' : 'stone')
+    const color = b.color ?? pick(small || b.kind === 'church' ? HOUSE : wall === 'brick' ? BRICK : PALE, seed * 5 % 1), trim = small && color === '#f0eee8' ? '#c9cdd0' : '#ece9e1'
+    const rects = b.kind === 'plant' || b.kind === 'garage' || b.kind === 'office' || b.kind === 'flats' ? [] : rectangles(b.ring, b.roof !== undefined)
+    const pitched = rects.length > 0 && (small || b.kind === 'depot' || b.kind === 'church' || rects.every(r => r.width < 12) && seed > 0.5)
+    const h = b.h, wallTop = pitched ? h : h + 0.5
+    b.ring.forEach((q, i) => m.wall(wall, q, b.ring[(i + 1) % b.ring.length], b.base ?? GROUND - plinth, wallTop, color))
+    if (b.base) m.cap('paint', b.ring, b.base, '#77756f', true)
+    const base = b.base ?? 0, floors = Math.max(1, Math.floor((h - base - 0.2) / 2.8)), floorH = (h - base - 0.1) / floors
+    const style = {
+      garage: { width: 6.6, height: 1.3, pitch: 7.4, sill: 1.05 },
+      house: { width: 0.95, height: 1.4, pitch: 2.9, sill: 0.8 }, shed: { width: 0.8, height: 0.8, pitch: 5, sill: 1.1 }, church: { width: 1, height: 3.4, pitch: 3.6, sill: 1.6 },
+      plant: { width: 2.2, height: 1, pitch: 6.5, sill: 1.6 }, office: { width: 2.2, height: 1.9, pitch: 2.7, sill: 0.7 }, flats: { width: 1.3, height: 1.5, pitch: 3.2, sill: 0.8 },
+      shop: { width: 1.4, height: 1.6, pitch: 3, sill: 0.8 }, depot: { width: 1.2, height: 1.9, pitch: 2.7, sill: 0.7 },
+    }[b.kind as Exclude<BuildingKind, 'roof' | 'canopy'>]
+    const tall = b.kind === 'church' ? 1 : floors
+    b.ring.forEach((q, i) => {
+      const next = b.ring[(i + 1) % b.ring.length], length = Math.hypot(next[0] - q[0], next[1] - q[1])
+      if (length < 2.4 || b.kind === 'shed' && length < 5) return
+      for (let f = 0; f < tall; f++) {
+        const ground = f === 0 && b.kind === 'shop' && length > 7
+        windows(m, q, next, base + f * floorH, ground
+          ? { width: 2.6, height: Math.min(2, floorH - 1), pitch: 3.4, sill: 0.45, frame: '#3a3f44', detail }
+          : { ...style, height: Math.min(style.height, floorH - style.sill - 0.35), frame: trim, detail: detail && f < 3 }, f === 0 && !base && b.kind !== 'garage' && length > 6 ? Math.floor(length / style.pitch / 2) : -1)
+      }
+    })
+    if (!pitched) {
+      m.cap('paint', b.ring, h, pick(['#4b4e50', '#6b6d6c', '#595a58'], seed * 3 % 1))
+      b.ring.forEach((q, i) => {
+        const n = b.ring[(i + 1) % b.ring.length]
+        m.wall('paint', n, q, h, wallTop, '#8a8780')
+        m.bar('paint', [q[0], wallTop, q[1]], [n[0], wallTop, n[1]], 0.26, wall === 'brick' ? '#c9c2b2' : '#77797a')
+      })
+      const top = rects[0]
+      if (top && top.width > 9) m.box('paint', top.x, h, top.z, top.u, 3, 1.3, 2, '#a7aaab')
+      return
+    }
+    const roof: RoofStyle = { shape: b.roof === 'hip' || !b.roof && seed > 0.8 ? 'hip' : 'gable', pitch: b.kind === 'church' ? 1.1 : b.kind === 'depot' ? 0.55 : 0.75, eave: b.eave ?? 0.4, color: b.roofColor, wall, wallColor: color, trim }
+    const tops = rects.map(r => pitchedRoof(m, r, h, roof)), main = rects[0]
+    if (b.kind === 'church') {
+      const end = main.length / 2 - 1.8, x = main.x + main.u[0] * end, z = main.z + main.u[1] * end
+      m.box(wall, x, GROUND, z, main.u, 3.6, h + 6, 3.6, color)
+      pitchedRoof(m, { x, z, u: main.u, length: 3.6, width: 3.6 }, h + 5.8, { ...roof, shape: 'hip', pitch: 3.2, eave: 0.15 })
+    } else if (b.kind === 'house' && main.length > 7) {
+      m.box('brick', main.x + main.u[0] * main.length * 0.22 + main.u[1] * 0.6, tops[0] - 1.4, main.z + main.u[1] * main.length * 0.22 - main.u[0] * 0.6, main.u, 0.7, 2.1, 0.6, '#7d4436')
+    }
+    if (b.gable) {
+      // The entrance gable is on the face that looks away from the track.
+      const { left } = toRail(main.x, main.z), out = main.u
+      const v: Point = [out[1], -out[0]], away = Math.sign(toRail(main.x + v[0] * 5, main.z + v[1] * 5).left - left) * Math.sign(left)
+      const reach = main.width / 2 - 1, r: Rect = { x: main.x + v[0] * away * reach, z: main.z + v[1] * away * reach, u: v, length: main.width / 2 + 5, width: 10 }
+      pitchedRoof(m, r, h, { ...roof, shape: 'gable', wall: 'siding', wallColor: b.gable })
+      const face: Point[] = [-1, 1].map(side => [r.x + v[0] * away * (r.length / 2 - 1.5) + out[0] * 4 * side * away, r.z + v[1] * away * (r.length / 2 - 1.5) + out[1] * 4 * side * away])
+      m.wall('paint', face[1], face[0], GROUND, h, IRON)
+      windows(m, face[1], face[0], GROUND, { width: 1.35, height: h - 0.6, pitch: 1.5, sill: 0.25, frame: IRON, detail: true })
+      for (const l of [-4.6, 4.6]) m.box('brick', r.x + v[0] * away * (r.length / 2 - 0.4) + out[0] * l, GROUND, r.z + v[1] * away * (r.length / 2 - 0.4) + out[1] * l, v, 0.6, h - GROUND, 0.6, color)
+    }
+    if (b.tower) {
+      const l = main.length * 0.12, w = main.width / 2 - 1.2, x = main.x + main.u[0] * l + main.u[1] * w, z = main.z + main.u[1] * l - main.u[0] * w, lit = b.tower - 2.4
+      m.box(wall, x, GROUND, z, main.u, 4, lit - GROUND, 4, color)
+      m.box('window_glow', x, lit, z, main.u, 3.3, 2, 3.3)
+      for (const a of [-1.7, 1.7]) for (const d of [-1.7, 1.7]) m.box('paint', x + main.u[0] * a + main.u[1] * d, lit, z + main.u[1] * a - main.u[0] * d, main.u, 0.3, 2, 0.3, trim)
+      pitchedRoof(m, { x, z, u: main.u, length: 3.8, width: 3.8 }, lit + 2, { ...roof, shape: 'hip', pitch: 0.5, eave: 0.7 })
+    }
+    if (b.tier) {
+      const r: Rect = { ...main, length: main.length * 0.62, width: main.width * 0.62 }, y = h + 0.4, H = 3
+      m.box(wall, r.x, y, r.z, r.u, r.length, H, r.width, color)
+      const at = (l: number, w: number): Point => [r.x + r.u[0] * l + r.u[1] * w, r.z + r.u[1] * l - r.u[0] * w], L = r.length / 2, W = r.width / 2
+      const ring = [at(-L, W), at(L, W), at(L, -W), at(-L, -W)]
+      ring.forEach((q, i) => windows(m, q, ring[(i + 1) % 4], y, { width: 1.1, height: 0.6, pitch: 1.8, sill: 1.9, frame: trim, detail: true }))
+      tops[0] = pitchedRoof(m, r, y + H, { ...roof, eave: 1.1, pitch: 0.4 })
+    }
+    for (let i = 0; i < (b.cupolas ?? 0); i++) {
+      const l = main.length * ((i + 0.5) / (b.cupolas ?? 1) - 0.5)
+      cupola(m, main.x + main.u[0] * l, tops[0] - 0.7, main.z + main.u[1] * l, main.u, b.gable ?? '#e6e1d4')
+    }
+  }
+
+  function canopy(c: { side: 1 | -1; from: number; to: number; width: number; roof: string; color: string; post: string }): void {
+    const s = c.side, inner = s > 0 ? PLATFORM_EDGE_M + 0.35 : TRACK_2 - PLATFORM_EDGE_M - 0.35, half = c.width / 2, mid = inner + s * half, y = top + 3
+    const profile = c.roof === 'vault' ? [[-1, 0.15], [-0.4, 0.62], [0.3, 0.66], [1, 0.1]] : c.roof === 'gable' ? [[-1, 0], [0, 0.95], [1, 0]] : c.roof === 'butterfly' ? [[-1, 0.6], [0, 0], [1, 0.6]] : [[-1, 0.12], [1, 0.12]]
+    const n = Math.max(1, Math.round((c.to - c.from) / 5.5))
+    for (let i = 0; i <= n; i++) {
+      const a = c.from + (c.to - c.from) * i / n
+      if (i < n) {
+        const b = c.from + (c.to - c.from) * (i + 1) / n
+        for (let k = 1; k < profile.length; k++) {
+          const [l0, h0] = profile[k - 1], [l1, h1] = profile[k]
+          const P = (al: number, l: number, h: number, d: number) => { const [x, z] = fromRail(al, mid + l * half); return [x, y + h + d, z] as const }
+          m.quad('paint', P(a, l0, h0, 0.12), P(b, l0, h0, 0.12), P(b, l1, h1, 0.12), P(a, l1, h1, 0.12), c.color)
+          m.quad('paint', P(a, l0, h0, 0), P(a, l1, h1, 0), P(b, l1, h1, 0), P(b, l0, h0, 0), '#8d8f8e')
+        }
+        for (const l of [-1, 1]) {
+          const [p, q] = [fromRail(a, mid + l * half), fromRail(b, mid + l * half)], h = l < 0 ? profile[0][1] : profile.at(-1)![1]
+          m.bar('paint', [p[0], y + h, p[1]], [q[0], y + h, q[1]], 0.2, c.post)
+        }
+      }
+      if (i === n) continue
+      const post = a + (c.to - c.from) / n / 2
+      for (const l of c.width > 3.4 ? [-0.1, 0.62] : [0.5]) {
+        const [x, z] = fromRail(post, mid + s * l * half), u = direction(post)
+        m.box('paint', x, top, z, u, 0.2, 3.25, 0.2, c.post)
+      }
+      const [p, q] = [fromRail(post, mid - half * 0.95), fromRail(post, mid + half * 0.95)]
+      m.bar('paint', [p[0], y + 0.05, p[1]], [q[0], y + 0.05, q[1]], 0.16, c.post)
+      const [lx, lz] = fromRail(post, mid)
+      m.box('lamp_glow', lx, y - 0.1, lz, direction(post), 1.2, 0.06, 0.16)
+    }
+  }
+
+  function footbridge(c: Footbridge): void {
+    const u = direction(c.at), deck = 6.3, size = c.style === 'solid' ? 3 : 5.4
+    for (const [i, left] of c.ends.entries()) {
+      const [x, z] = fromRail(c.at, left), s = i ? -1 : 1
+      if (c.style === 'solid') {
+        m.box('paint', x, GROUND - 0.6, z, u, 3, 10.4 - GROUND, 3, c.tower)
+        for (const h of [3.4, 6.2, 9]) m.box('paint', x, h, z, u, 3.03, 0.06, 3.03, '#77746c')
+        m.box('paint', x, top + 0.02, z, u, 1.7, 2.5, 3.04, IRON)
+        m.box('window_glow', x, top + 0.02, z, u, 1.5, 2.3, 3.08)
+        m.box('paint', x, top, z, u, 0.08, 2.4, 3.12, IRON)
+      } else {
+        const half = size / 2 - 0.15
+        m.box('paint', x, GROUND - 0.6, z, u, size + 0.2, 1.4, size + 0.2, '#a29d92')
+        for (const l of [-half, 0, half]) for (const w of [-half, half]) {
+          const [px, pz] = fromRail(c.at + l, left + w)
+          m.box('paint', px, GROUND, pz, u, 0.28, 10 - GROUND, 0.28, c.frame)
+        }
+        for (const h of [0.8, 3.5, deck, 9.6]) {
+          for (const w of [-half, half]) m.bar('paint', [x + u[0] * -half + u[1] * w, h, z + u[1] * -half - u[0] * w], [x + u[0] * half + u[1] * w, h, z + u[1] * half - u[0] * w], 0.22, c.frame)
+          for (const l of [-half, half]) m.bar('paint', [x + u[0] * l + u[1] * -half, h, z + u[1] * l + u[0] * half], [x + u[0] * l + u[1] * half, h, z + u[1] * l - u[0] * half], 0.22, c.frame)
+        }
+        m.box('paint', x, 0.8, z, u, size - 0.5, 8.2, size - 0.5, c.tower)
+        m.box('paint', x, 10, z, u, size + 1.6, 0.3, size + 1.6, '#4d5358')
+      }
+      if (c.stairs) flight(c, left, s, deck)
+    }
+    const step = size / 2, L0 = Math.max(...c.ends) - step, L1 = Math.min(...c.ends) + step, bays = Math.max(2, Math.round((L0 - L1) / 2.4))
+    for (const w of [-1.3, 1.3]) {
+      const P = (t: number, y: number) => { const [x, z] = fromRail(c.at + w, L0 + (L1 - L0) * t); return [x, y, z] as const }
+      for (const y of [deck, deck + 1.1, deck + 2.7]) m.bar('paint', P(0, y), P(1, y), 0.18, c.frame)
+      for (let k = 0; k <= bays; k++) {
+        m.bar('paint', P(k / bays, deck), P(k / bays, deck + 2.7), 0.12, c.frame)
+        if (k < bays) m.bar('paint', P(k / bays, k % 2 ? deck + 2.7 : deck), P((k + 1) / bays, k % 2 ? deck : deck + 2.7), 0.1, c.frame)
+      }
+    }
+    const [x, z] = fromRail(c.at, (L0 + L1) / 2), across: Point = [u[1], -u[0]], span = L0 - L1
+    m.box('paint', x, deck - 0.3, z, across, span, 0.3, 2.7, '#8e928f')
+    m.box('paint', x, deck + 2.75, z, across, span, 0.12, 2.9, '#c3c9cc')
+  }
+
+  /** Closed stairs with side beams, rails and a roof, from the bridge deck to the platform. */
+  function flight(c: Footbridge, left: number, s: number, deck: number): void {
+    const from = c.at + 1.5 * s, run = 11.5, steps = 34, y0 = top, half = 1.05
+    const P = (t: number, w: number, y: number) => { const [x, z] = fromRail(from + run * t * s, left + w); return [x, y, z] as const }
+    const line = (t: number) => deck + (y0 - deck) * t
+    const quad = (a: readonly [number, number, number], b: readonly [number, number, number], d: readonly [number, number, number], e: readonly [number, number, number], hex: string) => {
+      m.quad('paint', a, b, d, e, hex)
+      m.quad('paint', e, d, b, a, hex)
+    }
+    for (let k = 0; k < steps; k++) {
+      const t0 = k / steps, t1 = (k + 1) / steps, y = line(t1), up = line(t0)
+      quad(P(t0, -half, y), P(t1, -half, y), P(t1, half, y), P(t0, half, y), '#a8a49a')
+      quad(P(t0, -half, y), P(t0, half, y), P(t0, half, up), P(t0, -half, up), '#8b877e')
+    }
+    quad(P(0, -half, line(0) - 0.45), P(1, -half, y0 - 0.1), P(1, half, y0 - 0.1), P(0, half, line(0) - 0.45), '#7d7a73')
+    for (const w of [-half, half]) {
+      quad(P(0, w, line(0) - 0.5), P(1, w, line(1) - 0.2), P(1, w, line(1) + 0.18), P(0, w, line(0) + 0.18), c.frame)
+      for (const h of [0.6, 1.05]) m.bar('paint', P(0, w, line(0) + h), P(1, w, line(1) + h), 0.07, c.frame)
+      for (let k = 0; k <= 8; k++) m.bar('paint', P(k / 8, w, line(k / 8)), P(k / 8, w, line(k / 8) + (k % 4 ? 1.05 : 2.6)), 0.08, c.frame)
+      for (const t of [0.5, 0.98]) {
+        const [x, , z] = P(t, w, 0)
+        m.box('paint', x, GROUND, z, direction(c.at), 0.16, line(t) - GROUND, 0.16, c.frame)
+      }
+    }
+    quad(P(0, -half - 0.2, line(0) + 2.6), P(1, -half - 0.2, line(1) + 2.6), P(1, half + 0.2, line(1) + 2.6), P(0, half + 0.2, line(0) + 2.6), '#cfd5d8')
+  }
+
+  for (const part of plan.parts) {
+    if (part.part === 'footbridge') footbridge(part)
+    else if (part.part === 'shelter') canopy({ post: '#33383d', ...part })
+    else if (part.part === 'backFence') {
+      for (const d of decks.filter(q => q.side === part.side)) {
+        const row: Point[] = []
+        for (let a = d.from; a <= d.to; a += 6) row.push(fromRail(a, d.outer - d.side * 0.1))
+        fenceRow(row, top, 1.7)
+      }
+    }
+    else if (part.part === 'trackFence') {
+      const row: Point[] = []
+      for (let a = Math.max(firstAlong, part.from); a <= Math.min(lastAlong, part.to); a += 6) row.push(fromRail(a, TRACK_2 / 2))
+      fenceRow(row, 0, 1.15)
+    } else {
+      const deck = decks.find(d => d.side === part.side), [x, z] = fromRail(part.at, (deck?.outer ?? part.side * 5) - part.side * 0.5), u = direction(part.at)
+      m.box('paint', x, top, z, u, 0.1, 3.2, 0.1, IRON)
+      for (let k = 0; k < 12; k++) {
+        const a = k / 6 * Math.PI, b = (k + 1) / 6 * Math.PI, P = (t: number) => [x + u[0] * Math.cos(t) * 0.5, top + 3.6 + Math.sin(t) * 0.5, z + u[1] * Math.cos(t) * 0.5] as const, c = [x, top + 3.6, z] as const
+        m.tri('paint', c, P(a), P(b), '#f4f4f0')
+        m.tri('paint', c, P(b), P(a), '#f4f4f0')
+      }
+      m.box('paint', x, top + 3.72, z, u, 0.56, 0.13, 0.05, '#16181a')
+      m.box('paint', x, top + 3.3, z, u, 0.13, 0.45, 0.05, '#16181a')
+    }
+  }
+  return m.build(name)
+}
+
+/** The outline with its outside on the right of each edge. */
+function orient(ring: Point[]): Point[] {
+  const area = ring.reduce((sum, [x, z], i) => { const [a, b] = ring[(i + 1) % ring.length]; return sum + x * b - a * z }, 0)
+  return area > 0 ? ring : ring.toReversed()
+}
