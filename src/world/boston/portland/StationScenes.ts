@@ -5,6 +5,7 @@ import { setTrackClearance } from '../../trackClearance'
 import { SOUTH_S } from '../BostonService'
 import { portlandGeometry } from './geometry'
 import { portlandStationSites } from './route'
+import type { Leg } from './track'
 import type { RailRow, StationPlan } from './stationPlan'
 
 const models = import.meta.glob<string>('./stationModels/*.glb', {
@@ -17,6 +18,10 @@ const AZIMUTH = 20.321733 * Math.PI / 180
 const BUILD_SLICE_MS = 3
 const LOAD_DISTANCE_M = 760
 const KEEP_DISTANCE_M = 870
+/** A stop this close to the switch at Worcester stays while the train changes ends and leaves on the other leg. */
+const FORK_SITE_M = 1_500
+const FORK_LOAD_M = 1_900
+const FORK_KEEP_M = 2_600
 type Site = (typeof portlandStationSites)[number]
 type Footprints = { footprints: HouseFootprints; ground: HouseFootprints; tracks?: number[][] }
 type Slot = { site: Site; root?: Group; unbind?: () => void; footprints?: HouseFootprints; ground?: HouseFootprints }
@@ -46,7 +51,7 @@ function inWorldAxes(flat: number[]): [number, number][] {
 
 /** What trees keep free of, and what grass keeps free of, in world x and z. */
 function clearings(site: Site, spline: WorldSpline) {
-  const houses = new HouseFootprints(), ground = new HouseFootprints(1), c = Math.cos(AZIMUTH), s = Math.sin(AZIMUTH), origin = spline.sampleWorldPosition(SOUTH_S - site.d)
+  const houses = new HouseFootprints(), ground = new HouseFootprints(1), c = Math.cos(AZIMUTH), s = Math.sin(AZIMUTH), origin = spline.portland!.onLeg(site.leg as Leg, () => spline.sampleWorldPosition(SOUTH_S - site.d))
   const add = (ring: number[], trees: boolean) => {
     const world = ring.map((v, i) => i % 2 ? origin.z - ring[i - 1] * s + v * c : origin.x + v * c + ring[i + 1] * s)
     ground.add(world)
@@ -129,43 +134,51 @@ function release(root: Group, sharedMaterials: boolean): void {
   })
 }
 
+type Route = NonNullable<WorldSpline['portland']>
+function within(site: Site, route: Route, loadM: number, forkM: number): boolean {
+  const past = portlandGeometry.toe - site.d
+  if (past > FORK_SITE_M || past < 0) return site.leg === route.leg && Math.abs(route.distance - site.d) <= loadM
+  return (site.leg === route.leg ? Math.abs(route.distance - site.d) : Math.abs(route.distance - portlandGeometry.toe) + past) <= forkM
+}
+const siteAnchor = (site: Site, route: Route, spline: WorldSpline) => route.onLeg(site.leg as Leg, () => spline.sampleLocal(SOUTH_S - site.d).pos)
+
 export class PortlandStationScenes {
   private readonly slots = new Map<string, Slot>()
   private readonly retryAt = new Map<string, number>()
+  private route: Route | null = null
 
   update(parent: Group, spline: WorldSpline, bind: Bind | null): void {
     const route = spline.portland
     for (const [id, slot] of this.slots) {
-      if (!route || route.leg !== slot.site.leg || Math.abs(route.distance - slot.site.d) > KEEP_DISTANCE_M) {
+      if (!route || !within(slot.site, route, KEEP_DISTANCE_M, FORK_KEEP_M)) {
         this.remove(id, slot)
       } else if (slot.root) {
-        slot.root.position.copy(spline.sampleLocal(SOUTH_S - slot.site.d).pos)
+        slot.root.position.copy(siteAnchor(slot.site, route, spline))
       }
     }
     if (!route || !bind) return
     for (const site of portlandStationSites) {
       const id = site.pack
-      if (!id || site.leg !== route.leg || Math.abs(route.distance - site.d) > LOAD_DISTANCE_M ||
+      if (!id || !within(site, route, LOAD_DISTANCE_M, FORK_LOAD_M) ||
           this.slots.has(id) || (this.retryAt.get(id) ?? 0) > performance.now()) continue
       const slot: Slot = { site }
       this.slots.set(id, slot)
       void load(site, spline).then(({ root, footprints, ground, tracks }) => {
-        if (this.slots.get(id) !== slot || spline.portland !== route ||
-            route.leg !== site.leg || Math.abs(route.distance - site.d) > KEEP_DISTANCE_M) {
+        if (this.slots.get(id) !== slot || spline.portland !== route || !within(site, route, KEEP_DISTANCE_M, FORK_KEEP_M)) {
           release(root, false)
           if (this.slots.get(id) === slot) this.slots.delete(id)
           return
         }
         root.name = `StationHero_${id}`
         root.rotation.y = AZIMUTH
-        root.position.copy(spline.sampleLocal(SOUTH_S - site.d).pos)
+        root.position.copy(siteAnchor(site, route, spline))
         slot.unbind = bind(id, root)
         slot.root = root
         parent.add(root)
         slot.footprints = footprints
         slot.ground = ground
-        if (tracks) setTrackClearance(`stop:${id}`, spline.sampleWorldPosition(SOUTH_S - site.d), tracks.map(inWorldAxes))
-        this.clearTrees()
+        if (tracks) setTrackClearance(`stop:${id}`, route.onLeg(site.leg as Leg, () => spline.sampleWorldPosition(SOUTH_S - site.d)), tracks.map(inWorldAxes))
+        this.clearTrees(route)
         this.retryAt.delete(id)
       }).catch(error => {
         if (this.slots.get(id) !== slot) return
@@ -181,12 +194,13 @@ export class PortlandStationScenes {
     slot.unbind?.()
     setTrackClearance(`stop:${id}`, null)
     if (slot.root) release(slot.root, true)
-    if (slot.footprints) this.clearTrees()
+    if (slot.footprints) this.clearTrees(this.route)
   }
 
-  private clearTrees(): void {
+  private clearTrees(route: Route | null): void {
+    this.route = route
     const near = [...this.slots.values()].filter(slot => slot.footprints)
-    const at = (from: number, to: number) => near.find(({ site }) => SOUTH_S - site.d > from - 400 && SOUTH_S - site.d < to + 400)
+    const at = (from: number, to: number) => near.find(({ site }) => site.leg === route?.leg && SOUTH_S - site.d > from - 400 && SOUTH_S - site.d < to + 400)
     setLegHouses(near.length ? (from, to) => at(from, to)?.footprints ?? null : null,
       near.length ? (from, to) => at(from, to)?.ground ?? null : null, 'stops')
   }

@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { SOUTH_S } from './boston/BostonDeparture'
+import type { Leg } from './boston/portland/track'
 import { applyLegScape } from './legScape'
 import { applyRegionPlainMacro } from './regions/RegionPlain'
 import { regionWeightOf, sampleRegionWeights } from './regions/RegionSampler'
@@ -54,6 +55,8 @@ export interface WorldSurfaceSample {
   steppe: number
   coast: number
   settlementDensity: number
+  /** The nearest leg, where both legs of the Portland route are in the world. The track of both counts as `worcester`. */
+  leg?: Leg
 }
 
 export interface RenderedTerrainSample {
@@ -224,6 +227,7 @@ export function evaluateMacroWorldHeight(
 }
 
 interface SplineCacheState {
+  leg: Leg | null
   rebaseVersion: number
   centerS: number
   anchorS: number
@@ -255,6 +259,11 @@ export const CACHE_GRID_SNAP_S = CACHE_STEP_S * CACHE_COARSE_STRIDE * 2 // 384 m
 export const CACHE_HALF_SPAN_S = 13824 // 36 * 384 m
 const CACHE_REBUILD_DRIFT_S = 768 // 2 * 384 m
 
+/** Ground rows this close before the switch already count both legs. */
+const FORK_LEAD_M = 700
+/** Share of the distance between two legs over which their land joins. */
+const FORK_JOIN = 0.35
+
 const footScratch: LineFoot = { x: 0, z: 0, open: 1 }
 
 function lineFoot(proj: { footX: number; footZ: number; viaductFactor: number; tunnelFactor: number }): LineFoot {
@@ -266,6 +275,9 @@ function lineFoot(proj: { footX: number; footZ: number; viaductFactor: number; t
 
 /** Row stride of a terrain grid vertex key. */
 const GRID_KEY_ROW = 2 ** 24
+const NORTH_KEY = 2 ** 44
+/** Longer than the world loop. */
+const NORTH_S = 1e9
 
 /**
  * Single Authoritative Continuous World Surface (`UnifiedWorldSurface`):
@@ -306,10 +318,15 @@ export class UnifiedWorldSurface {
   }
 
   private cache: SplineCacheState | null = null
+  /** The other leg of the Portland route near the switch. */
+  private other: SplineCacheState | null = null
 
   // Active terrain ring bounds synced from WorldStreamer & ConcentricTerrainSystem
   public ring0MinS = -720
   public ring0MaxS = 1440
+  /** End of the fixed strip of land that each leg has at the switch. */
+  private readonly stripScratch: [number, number] = [0, 0]
+  public readonly armEndS: Record<Leg, number> = { worcester: -Infinity, north: -Infinity }
   public ring1CenterWX = 0
   public ring1CenterWZ = 0
   public ring2CenterWX = 0
@@ -377,17 +394,32 @@ export class UnifiedWorldSurface {
     return old
   }
 
-  public ensureCacheAround(focusS: number): void {
-    const splineAnchor = this.spline.getAnchorS()
-    if (
-      this.cache &&
+  private get forkS(): number {
+    return this.spline.portland?.forkS ?? Infinity
+  }
+
+  private cacheFits(cache: SplineCacheState | null, focusS: number, leg: Leg | null): boolean {
+    return cache !== null &&
+      cache.leg === leg &&
       // A streamed track can replace the curve at the same station without moving the anchor.
-      this.cache.rebaseVersion === this.spline.getRebaseVersion() &&
-      this.cache.anchorS === splineAnchor &&
-      Math.abs(focusS - this.cache.centerS) <= CACHE_REBUILD_DRIFT_S
-    ) {
+      cache.rebaseVersion === this.spline.getRebaseVersion() &&
+      cache.anchorS === this.spline.getAnchorS() &&
+      Math.abs(focusS - cache.centerS) <= CACHE_REBUILD_DRIFT_S
+  }
+
+  public ensureCacheAround(focusS: number): void {
+    const route = this.spline.portland, leg = route?.leg ?? null
+    if (this.other?.leg === leg && this.cache?.leg !== leg) [this.cache, this.other] = [this.other, this.cache]
+    if (!this.cacheFits(this.cache, focusS, leg)) this.cache = this.buildCache(focusS)
+    if (!route?.nearFork()) {
+      this.other = null
       return
     }
+    const otherLeg = leg === 'north' ? 'worcester' : 'north'
+    if (!this.cacheFits(this.other, focusS, otherLeg)) this.other = route.onLeg(otherLeg, () => this.buildCache(focusS))
+  }
+
+  private buildCache(focusS: number): SplineCacheState {
     // Strictly snapped to fixed global 384m modulo grid (s = 0 origin) so coarse scan & spline projection never drift across rebuilds!
     const centerS = Math.floor(focusS / CACHE_GRID_SNAP_S) * CACHE_GRID_SNAP_S
     const minS = centerS - CACHE_HALF_SPAN_S
@@ -442,7 +474,8 @@ export class UnifiedWorldSurface {
       autumnArr[i] = biome.autumnWeight
     }
 
-    this.cache = {
+    return {
+      leg: this.spline.portland?.leg ?? null,
       rebaseVersion: this.spline.getRebaseVersion(),
       centerS,
       anchorS: this.spline.getAnchorS(),
@@ -522,10 +555,9 @@ export class UnifiedWorldSurface {
       snowCover: number
       autumnWeight: number
     }
-  >(wx: number, wz: number, out: T, drawnOnly = false): T {
-    const c = this.cache!
+  >(wx: number, wz: number, out: T, drawnOnly = false, c = this.cache!): T {
     let first = 0, n = c.count
-    if (drawnOnly) {
+    if (drawnOnly && !this.other) {
       while (first < n - 2 && c.sArr[first] < this.ring0MinS) first++
       while (n > first + 2 && c.sArr[n - 1] > this.ring0MaxS) n--
     }
@@ -654,6 +686,7 @@ export class UnifiedWorldSurface {
    */
   public sampleTerrainHeight(wx: number, wz: number): number {
     if (!this.cache) this.ensureCacheAround(0)
+    if (this.other) return this.evaluateWorldSurface(wx, wz).height
     const proj = this.projectWorldXZToSplineInto(wx, wz, this.tmpProjScratch)
     const absLat = Math.abs(proj.lateralM)
     const clampedLat = clamp(proj.lateralM, -220, 220)
@@ -703,7 +736,25 @@ export class UnifiedWorldSurface {
    */
   public evaluateWorldSurface(wx: number, wz: number): WorldSurfaceSample {
     const proj = this.projectWorldXZToSpline(wx, wz)
-    return this.evaluateSurfaceFromCorridorCoords(wx, wz, proj)
+    return this.other ? this.evaluateFork(wx, wz, proj) : this.evaluateSurfaceFromCorridorCoords(wx, wz, proj)
+  }
+
+  /** The land between the two legs. It does not depend on the leg of the train. */
+  private evaluateFork(wx: number, wz: number, own: ReturnType<UnifiedWorldSurface['projectWorldXZToSpline']>): WorldSurfaceSample {
+    const second = this.projectWorldXZToSplineInto(wx, wz, { ...own }, false, this.other!)
+    const [west, north] = this.cache!.leg === 'north' ? [second, own] : [own, second]
+    const on = (leg: Leg, proj: typeof own) => this.spline.portland!.onLeg(leg, () => this.evaluateSurfaceFromCorridorCoords(wx, wz, proj))
+    if (west.s <= this.forkS && north.s <= this.forkS) return { ...on('worcester', west), leg: 'worcester' }
+    const toWest = Math.hypot(wx - west.footX, wz - west.footZ), toNorth = Math.hypot(wx - north.footX, wz - north.footZ)
+    const share = smoothstep(-FORK_JOIN, FORK_JOIN, (toNorth - toWest) / (toNorth + toWest + 1e-3))
+    if (share === 1) return { ...on('worcester', west), leg: 'worcester' }
+    if (share === 0) return { ...on('north', north), leg: 'north' }
+    const a = on('worcester', west), b = on('north', north), near = toWest <= toNorth ? a : b
+    const mix = (key: 'height' | 'macroY' | 'corridorY' | 'coast' | 'marsh' | 'riverForest' | 'steppe' | 'woodland' | 'mountain') => b[key] + (a[key] - b[key]) * share
+    return {
+      ...near, leg: near === a ? 'worcester' : 'north', height: mix('height'), macroY: mix('macroY'), corridorY: mix('corridorY'),
+      coast: mix('coast'), marsh: mix('marsh'), riverForest: mix('riverForest'), steppe: mix('steppe'), woodland: mix('woodland'), mountain: mix('mountain')
+    }
   }
 
   /**
@@ -713,6 +764,7 @@ export class UnifiedWorldSurface {
   public evaluateCorridorPoint(smp: SplineSample, lateralM: number): WorldSurfaceSample {
     const wx = smp.worldPos.x + smp.flatRight.x * lateralM
     const wz = smp.worldPos.z + smp.flatRight.z * lateralM
+    if (this.other && smp.s > this.forkS - FORK_LEAD_M) return this.evaluateWorldSurface(wx, wz)
     return this.evaluateSurfaceFromCorridorCoords(wx, wz, {
       s: smp.s,
       footX: smp.worldPos.x,
@@ -867,8 +919,12 @@ export class UnifiedWorldSurface {
   public sampleRing0TriangleHeight(
     s: number,
     lateralM: number,
-    memo?: Map<number, number>
+    memo?: Map<number, number>,
+    leg?: Leg
   ): { y: number; slope: number } {
+    const route = this.spline.portland
+    if (route && leg && s > this.forkS && leg !== route.leg) return route.onLeg(leg, () => this.sampleRing0TriangleHeight(s, lateralM, memo))
+    const northKey = route?.leg === 'north' ? NORTH_KEY : 0
     const offs = TERRAIN_LATERAL_OFFSETS
     const lastCol = offs.length - 1
     const clampedLat = clamp(lateralM, offs[0], offs[lastCol])
@@ -893,7 +949,7 @@ export class UnifiedWorldSurface {
     let smp0: SplineSample | null = null
     let smp1: SplineSample | null = null
     const vertexY = (row: number, col: number): number => {
-      const key = row * 256 + col
+      const key = row * 256 + col + northKey
       const hit = memo?.get(key)
       if (hit !== undefined) return hit
       const smp = row === row0 ? (smp0 ??= this.spline.sampleCorridor(s0)) : (smp1 ??= this.spline.sampleCorridor(s1))
@@ -918,6 +974,28 @@ export class UnifiedWorldSurface {
       const y = y11 + (y01 - y11) * (1.0 - u) + (y10 - y11) * (1.0 - v)
       return { y, slope: Math.hypot(dhdu, dhdv) }
     }
+  }
+
+  /** `nearestS`, moved by `NORTH_S` on the north leg past the switch. */
+  public stripKey({ nearestS, leg }: Pick<WorldSurfaceSample, 'nearestS' | 'leg'>): number {
+    return leg === 'north' && nearestS > this.forkS ? nearestS + NORTH_S : nearestS
+  }
+
+  /** Ends of the strip of land beside the line at a `stripKey`, in the same measure. */
+  public stripRange(key: number): readonly [min: number, max: number] {
+    const { ring0MinS: min, ring0MaxS: max, forkS, armEndS } = this, range = this.stripScratch
+    const north = key > NORTH_S / 2, s = north ? key - NORTH_S : key, shift = north ? NORTH_S : 0
+    if (s <= forkS) {
+      range[0] = min
+      range[1] = Math.max(max, armEndS.worcester, armEndS.north)
+    } else if ((north ? 'north' : 'worcester') === this.cache?.leg && max > forkS || forkS === Infinity) {
+      range[0] = min + shift
+      range[1] = max + shift
+    } else {
+      range[0] = (min < forkS ? min : forkS) + shift
+      range[1] = armEndS[north ? 'north' : 'worcester'] + shift
+    }
+    return range
   }
 
   /**
@@ -945,13 +1023,13 @@ export class UnifiedWorldSurface {
     }
 
     // Ring 0 active footprint (corridor mesh ±220m lateral inside active chunk S-window)
+    const stripS = this.stripKey(surface), [stripMin, stripMax] = this.stripRange(stripS)
     const inRing0 =
       Math.abs(surface.lateralM) <= RING0_MAX_LATERAL_M - 4.0 &&
-      surface.nearestS >= this.ring0MinS + 4.0 &&
-      surface.nearestS <= this.ring0MaxS - 4.0
+      stripS > stripMin + 4.0 && stripS < stripMax - 4.0
 
     if (inRing0) {
-      const tri0 = this.sampleRing0TriangleHeight(surface.nearestS, surface.lateralM)
+      const tri0 = this.sampleRing0TriangleHeight(surface.nearestS, surface.lateralM, undefined, surface.leg)
       // At the narrow Ring 0 outer seam (196..216m), clamp to min(Ring 0, Ring 1) so no root can ever hover across the seam
       if (Math.abs(surface.lateralM) >= 196.0) {
         const tri1 = this.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M)

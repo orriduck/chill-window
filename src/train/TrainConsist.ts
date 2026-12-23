@@ -472,7 +472,10 @@ export class TrainConsist {
 
     // 1. Independently articulate ALL 16 cars bogie-by-bogie along the continuous 3D railway spline
     this.decreasingS = spline.portland ? spline.portland.leg === 'worcester' : spline.bostonDeparture
-    this.reversed = this.decreasingS || (!spline.portland && isConsistReversedAtS(trainS))
+    const reversed = this.decreasingS || (!spline.portland && isConsistReversedAtS(trainS))
+    // The wheels keep their place when the train changes ends.
+    if (reversed !== this.reversed) this.wheelAngle *= -1
+    this.reversed = reversed
     const bogieSign = this.reversed && !this.decreasingS ? -1 : 1
     for (let i = 0; i < CAR_COUNT; i++) {
       const carS = this.carArcS(trainS, i)

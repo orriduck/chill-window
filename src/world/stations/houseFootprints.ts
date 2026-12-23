@@ -88,9 +88,11 @@ export function kitFootprints(kit: Pick<StationKitData, 'a' | 'b' | 'e' | 'stati
 export type Outlines = Pick<HouseFootprints, 'near'> & Partial<Pick<HouseFootprints, 'cover'>>
 export type LegHouses = (fromS: number, toS: number) => Outlines | null
 
-/** The houses beside the open line, and those of the stops of a line that brings its own. */
-type Layer = 'line' | 'stops'
-const layers: Record<Layer, { houses: LegHouses | null; ground: LegHouses | null }> = { line: { houses: null, ground: null }, stops: { houses: null, ground: null } }
+/** The houses beside the open line, those of its second leg, the beds at its switch, and those of the stops of a line that brings its own. */
+type Layer = 'line' | 'fork' | 'switch' | 'stops'
+type Outline = { houses: LegHouses | null; ground: LegHouses | null }
+const empty = (): Outline => ({ houses: null, ground: null })
+const layers: Record<Layer, Outline> = { line: empty(), fork: empty(), switch: empty(), stops: empty() }
 let legVersion = 0
 
 /** `ground` holds everything that grass must not grow through. With it, the ground around a stop gets grass. */
@@ -103,8 +105,9 @@ export function setLegHouses(next: LegHouses | null, ground: LegHouses | null = 
 }
 
 function near(part: 'houses' | 'ground', fromS: number, toS: number): Outlines | null {
-  const a = layers.line[part]?.(fromS, toS), b = layers.stops[part]?.(fromS, toS)
-  return a && b ? { near: (x, y, m) => a.near(x, y, m) || b.near(x, y, m), cover: (x, y) => Math.max(a.cover?.(x, y) ?? 0, b.cover?.(x, y) ?? 0) } : a ?? b ?? null
+  const all = Object.values(layers).flatMap((own) => own[part]?.(fromS, toS) ?? [])
+  if (all.length < 2) return all[0] ?? null
+  return { near: (x, y, m) => all.some((o) => o.near(x, y, m)), cover: (x, y) => Math.max(...all.map((o) => o.cover?.(x, y) ?? 0)) }
 }
 
 /** What a stop with its own ground keeps free of grass. */

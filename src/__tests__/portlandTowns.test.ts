@@ -67,7 +67,7 @@ describe('real towns beside the line Boston–Portland', () => {
     surface.ensureCacheAround(at)
     const place = portlandTowns('north'), { line, past, toGame } = place(at)
     const houses = decodeTowns(NORTH).map(h => ({ ...h, past: toGame(h.past) })).filter(h => Math.abs(h.past - past) < 400)
-    const towns = new LegTowns(spline, surface, new THREE.MeshStandardNodeMaterial(), new THREE.MeshStandardNodeMaterial(), () => place)
+    const towns = new LegTowns(spline, surface, new THREE.MeshStandardNodeMaterial(), new THREE.MeshStandardNodeMaterial(), () => ({ leg: 'north', place, on: fn => fn(), serves: () => true }))
     Object.assign(towns, { line, houses, roads: decodeRoads(NORTH_ROADS, toGame) })
     towns.update(at, 1, 60_000)
     let vertices = 0

@@ -1,4 +1,5 @@
 import type { WorldSurfaceSample } from '../UnifiedWorldSurface'
+import type { Leg } from '../boston/portland/track'
 import { RING0_MAX_LATERAL_M, RING1_GRID_STEP_M } from '../UnifiedWorldSurface'
 import { ROAD_HALF_WIDTH_M, ROAD_MARK_CODE, pushVert, roadLiftM, upTri, type Acc } from './StationKitGeometry'
 
@@ -62,18 +63,21 @@ export function roadsBetween({ roads, longestM }: TownRoads, from: number, to: n
 interface RoadGround {
   evaluateWorldSurface(x: number, z: number): Partial<WorldSurfaceSample> & { nearestS: number; lateralM: number }
   sampleGridTriangleHeight(x: number, z: number, step: number, memo?: Map<number, number>): { y: number }
-  sampleRing0TriangleHeight?(s: number, lateralM: number, memo?: Map<number, number>): { y: number }
+  sampleRing0TriangleHeight?(s: number, lateralM: number, memo?: Map<number, number>, leg?: Leg): { y: number }
 }
 
 const STEP_M = 8
 const SEAM_M = 24
+/** Half width of the ballast of the second leg at a switch. */
+const BED_HALF_M = 6
 
-/** Height of the drawn land: the strip beside the line, and the grid outside it. */
-export function roadGround(surface: RoadGround): (x: number, z: number) => number {
+/** Height of the drawn land: the strip beside the line, and the grid outside it. Land of the other leg and the beds of both have none. */
+export function roadGround(surface: RoadGround, leg?: Leg): (x: number, z: number) => number {
   const strip = new Map<number, number>(), grid = new Map<number, number>()
   return (x, z) => {
     const at = surface.evaluateWorldSurface(x, z), off = Math.abs(at.lateralM)
-    const near = off <= RING0_MAX_LATERAL_M && surface.sampleRing0TriangleHeight ? surface.sampleRing0TriangleHeight(at.nearestS, at.lateralM, strip).y : -Infinity
+    if (at.leg && (at.leg !== leg || off < BED_HALF_M)) return -Infinity
+    const near = off <= RING0_MAX_LATERAL_M && surface.sampleRing0TriangleHeight ? surface.sampleRing0TriangleHeight(at.nearestS, at.lateralM, strip, at.leg).y : -Infinity
     return off <= RING0_MAX_LATERAL_M - SEAM_M ? near : Math.max(near, surface.sampleGridTriangleHeight(x, z, RING1_GRID_STEP_M, grid).y)
   }
 }
@@ -94,7 +98,7 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
     if (i > 0) along += Math.hypot(p.x - a.x, p.z - a.z)
     const px = ((b.z - a.z) / n) * road.halfM, pz = (-(b.x - a.x) / n) * road.halfM
     const left = ground(p.x + px, p.z + pz), right = ground(p.x - px, p.z - pz), mid = ground(p.x, p.z)
-    if (mid < dryM) { before = null; return }
+    if (mid < dryM || Math.min(left, right) === -Infinity) { before = null; return }
     // The crown of a hill between the two edges would show through the street.
     const crown = Math.max(0, mid - (left + right) / 2)
     const pair: [number, number] = [

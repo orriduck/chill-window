@@ -2727,7 +2727,10 @@ export class Engine {
       store.showToast(`Departing ${events.departedFromStation.name}`)
     }
 
-    if (this.portlandMotion && this.portlandMotion.portlandRoute.leg !== this.portlandLeg) this.syncAfterJump()
+    if (this.portlandMotion && this.portlandMotion.portlandRoute.leg !== this.portlandLeg) {
+      if (this.portlandMotion.portlandRoute.nearFork()) this.portlandLeg = this.portlandMotion.portlandRoute.leg
+      else this.syncAfterJump()
+    }
     const snap = this.stationMotion.getSnapshot()
 
     // If a streamed track.bin landed after a synchronous jump into its zone, rebase the spline onto the real line.

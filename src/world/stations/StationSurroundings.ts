@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu'
-import { portlandTowns } from '../boston/portland/towns'
+import type { PortlandRoute } from '../boston/portland/route'
+import type { Leg } from '../boston/portland/track'
+import { portlandLeg } from '../boston/portland/towns'
 import { LegTowns } from './LegTowns'
 import { uniform } from 'three/tsl'
 import { buildBostonHarbour, type BostonHarbour } from './BostonHarbour'
@@ -140,7 +142,7 @@ const MAIN_BALLAST_LEFT: [number, number] = [-DOUBLE_TRACK_SPACING_M - 4.8, 4.5]
 
 export interface StationSplineLike {
   readonly bostonDeparture?: boolean
-  readonly portland?: { leg: 'worcester' | 'north' } | null
+  readonly portland?: PortlandRoute | null
   sampleLocal(s: number): { worldPos: THREE.Vector3; tangent: THREE.Vector3; flatLeft: THREE.Vector3; stationFactor?: number }
   readonly originOffset: THREE.Vector3
   getAnchorS(): number
@@ -150,8 +152,8 @@ export interface StationSplineLike {
 export interface StationSurfaceLike {
   sampleTerrainHeight(wx: number, wz: number): number
   sampleGridTriangleHeight(wx: number, wz: number, gridStep: number, memo?: Map<number, number>): { y: number }
-  sampleRing0TriangleHeight?(s: number, lateralM: number, memo?: Map<number, number>): { y: number; slope: number }
-  evaluateWorldSurface(wx: number, wz: number): { nearestS: number; lateralM: number; height?: number }
+  sampleRing0TriangleHeight?(s: number, lateralM: number, memo?: Map<number, number>, leg?: Leg): { y: number; slope: number }
+  evaluateWorldSurface(wx: number, wz: number): { nearestS: number; lateralM: number; height?: number; leg?: Leg }
   swapCache?(next: unknown): unknown
   ensureCacheAround?(focusS: number): void
 }
@@ -610,6 +612,8 @@ export class StationSurroundingsSystem {
   private readonly ringOn: Record<RingId, boolean> = { A: true, B: true, C: true, D: true }
   private cameraPos: THREE.Vector3 | null = null
   readonly towns: LegTowns
+  /** The houses of the leg to Portland. Near Worcester both legs have theirs. */
+  readonly northTowns: LegTowns
   private lastTrainS = 0
   private readonly tmpCentre = new THREE.Vector3()
   private roadIsolation: 0 | 1 | 2 = 0
@@ -649,7 +653,8 @@ export class StationSurroundingsSystem {
       uElevDatumM: uniforms.uElevDatumM,
       uFreshSnow: uniforms.uFreshSnow
     })
-    this.towns = new LegTowns(spline, surface, this.mats.facade, this.mats.road, () => spline.portland ? portlandTowns(spline.portland.leg) : null)
+    this.towns = new LegTowns(spline, surface, this.mats.facade, this.mats.road, () => portlandLeg(spline.portland, 'worcester'))
+    this.northTowns = new LegTowns(spline, surface, this.mats.facade, this.mats.road, () => portlandLeg(spline.portland, 'north') ?? false, 'fork')
     this.bindHero = bindHero
   }
 
@@ -691,6 +696,7 @@ export class StationSurroundingsSystem {
     }
 
     this.towns.update(trainS, dt, this.getBuildBudgetMs())
+    this.northTowns.update(trainS, dt, this.getBuildBudgetMs())
 
     if (this.kits.size === 0) {
       this.mats.uReveal.value = 0
@@ -860,6 +866,7 @@ export class StationSurroundingsSystem {
   dispose(): void {
     for (const key of [...this.kits.keys()]) this.freeKit(key)
     this.towns.dispose()
+    this.northTowns.dispose()
     this.mats.dispose()
     this.wireMat.dispose()
     this.group.removeFromParent()
