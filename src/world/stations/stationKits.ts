@@ -9,7 +9,7 @@ import { applyTrackside, cutRiver, riverAt, tracksideFromJson, tracksideShare, v
 
 /**
  * Stations that have a surroundings kit (`public/stations/<id>.json`, built by `npm run refs:stations -- kit`, served from
- * its station pack). Adding a station: add its id here, run the kit command, then follow docs/landscape/stations/VERIFY.md.
+ * its station pack). Adding a station: add its id here, run the kit command, then follow .agents/skills/area-design/SKILL.md.
  */
 export const STATION_KIT_IDS: readonly string[] = [
   'zurich-hb',

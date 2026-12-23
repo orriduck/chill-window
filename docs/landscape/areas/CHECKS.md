@@ -118,7 +118,7 @@ node -e 'const k=require("./public/stations/"+process.argv[1]+".json").skyline;c
 *Fault:* at Innsbruck the new tracks turned the open line at 4 km into a bare strip of ballast without a fence.
 
 - Take the seat view to both sides at 3, 4, 6 and 8 km, before and after the change, on each leg. Use a second worktree with the old commit for "before".
-- **Pass:** yard ballast only where three or more tracks lie side by side. No third track beside the two running tracks.
+- **Pass:** yard ballast only where three or more tracks lie side by side. No third track where the map has two.
 
 ## 7. The path is free and the tracks join
 

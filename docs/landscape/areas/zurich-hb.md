@@ -82,7 +82,7 @@ First the ride sweep: 0 to 10.7 km (190 km/h is at 9,643 m). Then the seat: 0, 3
 | --- | --- | --- |
 | A Data | done | |
 | B Ground and tracks | done | Left: concrete walls beside the ramp at 1,000 to 1,230 m, where we have grass banks; the island platform at Wollishofen, 5.4 to 5.7 km. Heights of the two railway bridges at 1,390 m are estimated |
-| C Roads and edges | done to 10.7 km | Left: 25 street bridges between 17 and 79 km have no deck; two mouths of a street tunnel near 3,300 m; no pavement or kerb stone beside a street. Footbridge Negrellisteg (OSM way 39429386); bridge drains and bearings |
+| C Roads and edges | **open** | Done to 10.7 km. Open: the lines that join on the way have no tracks after the kit; 33 railway bridges of the survey after 14 km have no opening; 25 street bridges between 17 and 79 km have no deck; two mouths of a street tunnel near 3,300 m; no pavement or kerb stone beside a street. Footbridge Negrellisteg (OSM way 39429386); bridge drains and bearings |
 | D Station building | done | |
 | E Hand-over | **not done** | The ride sweep to 10.7 km must pass first ([`CHECKS.md`](CHECKS.md), check 0). Gardens stop at 10.5 km; bridges after 14 km have no model |
 
@@ -91,4 +91,4 @@ First the ride sweep: 0 to 10.7 km (190 km/h is at 9,643 m). Then the seat: 0, 3
 - PRs #493 to #499, 25 rounds. The station hall came before that, in #490.
 - **Measured:** line, rail height to Sargans, ground beside the line, lake levels, house positions and ground sizes.
 - **Estimated:** most house heights, wall heights, colours. The survey is stretched by 1,023 m between 76 and 80.6 km.
-- **Top gap left:** the street bridges over the line after 17 km.
+- **Top gap left:** the crossings after the kit: street bridges, railway bridges and the lines that join.
