@@ -21,10 +21,10 @@ The earlier kit work and its lessons: [`scale-out`](../../../.agents/skills/scal
 | Input | State | File or source | Height datum, licence, trap |
 | --- | --- | --- | --- |
 | Traced line | have | [`osm/innsbruck-hbf.line.json`](../stations/osm/innsbruck-hbf.line.json) | ODbL. The tool reports 2.7 m largest error in, 2.5 m out. Confirm the line out with the map |
-| Rail height | **missing** | No survey found yet. The game uses its general profile | Without it, do not start package C. The game can read it on both sides of a through station ([`TOOLS.md`](TOOLS.md), "Rail height at a through station") |
-| Ground, whole disk | have, coarse | `public/stations/innsbruck-hbf.terrain.json`, 150 m | AWS height tiles, zoom 12. It blurs every bank and viaduct |
-| Ground beside the line | **have, not downloaded** | [Digitales Geländemodell Tirol](https://www.data.gv.at/api/hub/search/datasets/0454f5f3-1d8c-464e-847d-541901eb021a): [50 cm sheets](https://www.tirol.gv.at/als) of 1.25 km², or free cut-outs at 50 cm and 5 m from the WCS service | CC BY 4.0. Write "Datenquelle: Land Tirol - data.tirol.gv.at" in `REFERENCES.md` when you use it ([terms](https://tirol.gv.at/data/nutzungsbedingungen)). Grid: MGI GK West, EPSG:31254 (Central: 31255). Heights: Gebrauchshöhen Adria, EPSG:5778. This is not the Swiss LN02: never mix the two without a correction |
-| Tracks of the yard and beside the line | have | Kit fields `rails`, `railUse`, `railM` | ODbL. 699 rows, 388 before. Out to 6.5 km along the line; the yard at Hall (7.4 to 9.0 km) waits for the fine ground |
+| Rail height | have, **estimated**, ±11.5 km | `src/generated/stops/innsbruck-hbf.ts`, from `stoprail.py` | Land Tirol, Adria. Ground model on open ground, deck of the surface model on the viaduct. Raw against smoothed: 6 cm at p90, 1.1 m at most |
+| Ground, whole disk | have, to 10 km | `public/stations/innsbruck-hbf.terrain.json`, 75 m | Land Tirol 5 m model, Adria |
+| Ground beside the line | have, not in the game | `tools/station-refs/tirol/tiles.py`, 124 cut-outs of 500 m at 1 m, pinned in `innsbruck-hbf.tiles`. Source: [Digitales Geländemodell Tirol](https://www.data.gv.at/api/hub/search/datasets/0454f5f3-1d8c-464e-847d-541901eb021a), WCS coverage 7 (ground, 50 cm), 8 (surface, 50 cm) and 1 (ground, 5 m) | CC BY 4.0. Write "Datenquelle: Land Tirol - data.tirol.gv.at" in `REFERENCES.md` when you use it ([terms](https://tirol.gv.at/data/nutzungsbedingungen)). Grid: MGI GK West, EPSG:31254 (Central: 31255). Heights: Gebrauchshöhen Adria, EPSG:5778. This is not the Swiss LN02: never mix the two without a correction |
+| Tracks of the yard and beside the line | have | Kit fields `rails`, `railUse`, `railM` | ODbL. 848 rows, 388 before. Out to 9.5 km along the line, with the yard at Hall (7.4 to 9.0 km) |
 | Buildings, roads, water | have | `public/stations/innsbruck-hbf.json` | ODbL. 51 % of the heights are tagged |
 | Mountains beyond 9 km | have | `skyline.mountains`, from `farskyline.py innsbruck-hbf 47.263831 11.4011382` | Low directions: 19 before, 1 after (66°, down the Inn valley) |
 | Land beside the open line | **missing** | `legscape.py` ([`TOOLS.md`](TOOLS.md)) | Needs a rail height for each leg |
@@ -70,13 +70,26 @@ Computed from OSM: roads that cross the traced line. **Level** is only what the 
 | -2,509 | Residential road | Road in a tunnel |
 | -1,307 | Tertiary road | Bridge |
 | -1,136, -743 | Primary roads | Bridge |
-| **265 to 2,112** | **The railway itself is on a viaduct.** Roads pass under it at 279, 293, 527, 726, 961, 1,184 and 1,578 m | Rail: bridge and viaduct |
+| **265 to 2,150** | **The railway itself is on a viaduct**, 5.3 to 7 m over the streets (surface model against ground model). Roads pass under it at 279, 293, 527, 726, 961, 1,184 and 1,578 m | Rail: bridge and viaduct |
 | 2,132 | Primary road | None |
 | 2,789 | Residential road | Bridge |
 | 6,262, 6,265 | Primary ramp, tertiary road | Bridge |
 | 7,169, 8,932 | Primary road | Bridge |
 
-Still to fill: both sides within 50 m, and the heights.
+Height of the ground against the rail in metres, from the laser scan, 20 m to each side:
+
+| At (m) | Left | Right | What it is |
+| --- | --- | --- | --- |
+| -10,000 to -8,000 | -2 | -2 | Low bank |
+| -6,000 | 2 | 1 | Level |
+| -3,000 | 0 | 7 | Foot of the hill on the right |
+| -1,300 to -900 | 4 to 6 | 6 to 7 | Cutting |
+| -600 to 200 | 0 | 0 | Yard |
+| 265 to 2,150 | -5 to -7 | -5 to -7 | Viaduct over the streets |
+| 2,300 to 2,700 | 6 to 11 | 0 to -6 | Hillside: cut on the left, fall on the right |
+| 3,000 to 4,000 | -5 | -5 | Bank |
+| 4,500 | 10 | 4 | Cutting |
+| 6,000 to 9,000 | -1 to 1 | -2 to 1 | Level |
 
 ## 6. Known traps
 
@@ -96,13 +109,11 @@ Still to fill: both sides within 50 m, and the heights.
 | Package | State | Next step |
 | --- | --- | --- |
 | Shared step | done, v2.4.256 | Line file with `arrive`, when a rail height exists ([`TOOLS.md`](TOOLS.md)) |
-| A Data | in work | `rails`, `kit` and `farskyline.py` are done. Next: Land Tirol ground model with a `tiles.py`, then rail height |
+| A Data | done | Only the ground beside the line is not in the game yet: it needs the viaduct and an `EdgeStyle` |
 | B Ground and tracks | first part done | Yard grass and ballast come from `railM`. The viaduct needs package C |
 | C Roads and edges | waits for A | **Top gap:** the viaduct from 265 to 2,112 m. It needs an Austrian `EdgeStyle` |
 | D Station building | can start now | Compare the hall with the photos |
 | E Hand-over | waits for A | A line file for each side: `sargans-innsbruck` and `innsbruck-salzburg` |
-
-**If the rail height stays missing:** take the ground height from the laser scan on the open line, where the rail lies on the ground. Do not do this on the viaduct. Mark the result as estimated.
 
 ## 9. Record
 
@@ -120,3 +131,25 @@ Still to fill: both sides within 50 m, and the heights.
 10. The method did not say who raises the version.
 11. A new `kit` run dropped the far mountains, and the horizon was open again. `TOOLS.md` had a warning, but no test failed. `kit` now keeps them, and a test guards the horizon of Innsbruck.
 12. The wood fence beside the line is sometimes red and sometimes grey in the same view, also on the old code. The cause is not known.
+13. The card asks for a line file for each side. A line file needs a survey for the whole leg: 165 km to Sargans. The new file for one stop does not.
+14. The method says "no rail height on the viaduct". The surface model of the same scan shows the deck, so the height exists there too. The card did not name the surface model.
+15. `TOOLS.md` did not say that the real line ends 9.8 km from the stop. True ground at 11 km put the train between two cliffs.
+16. The rule "a 75 m survey shows real slopes, so its houses stay" is wrong for ring C. Its boxes stand at made-up places. They now follow the slope rule on each grid.
+17. A new source needs entries in four places that no document lists: `terrainGrid.mjs`, `REFERENCES.md`, `generate-about-page.mjs`, and the list of allowed addresses in `aboutPage.test.ts`.
+18. `gardenCover` is "set by hand, your eye". A number helps: the built share of the blocks is 0.35 at the median within 800 m of the stop and 0.14 at 2 km. With 0.35 only the dense centre keeps its paving.
+19. The ground beside the track looked up its class by the distance along the line and not by its place on the map. In the curve at -0.9 km it was the class of another block. Fixed for each kit with `gardenCover`. The other kits keep the old way, because the fix changes `boston-district.glb`. The card should say which shared code goes into that file.
+20. Real yards need real ground. The yard at Hall lay on a false hill with the coarse grid. Take new tracks and new ground in one step, or stop the tracks before the first false hill.
+
+### Tools made here, for the tool list
+
+| Step | Input | Output | Limits |
+| --- | --- | --- | --- |
+| `uv run tools/station-refs/tirol/bake.py ID` | Land Tirol 5 m ground model, from its WCS service | `public/stations/<ID>.terrain.json`, 75 m grid to 10 km | Tirol only |
+| `uv run tools/station-refs/stoprail.py ID`, then `node tools/station-refs/lib/stops.mjs` | `stops/<ID>.json`, `line.json`, fine ground and surface tiles | `src/generated/stops/<ID>.ts`: estimated rail height on both sides of a stop | One source today. A new one needs `ground_at(station, points, layer)` with `dgm` and `dom` |
+| `node tools/station-packs/bake.mjs --jobs 6` | As before | As before | 27 s in place of 98 s after a change of shared code |
+
+`stops/<id>.json` has four settings. `fromM` and `toM` give the range on the traced line. `overM` is the height of the stop over the general line: the general water lies 21 m under the stop, and the valley falls by 22 m after it. `easeM` is the distance to go back to the general line, at a grade under 12.5 ‰. `openSide` is as in a line file.
+
+- On the ground, the rail height is the ground model. On a bridge the ground model gives the street, so the height is the low part of the surface model: the deck. A bridge under 120 m gets a straight grade.
+- The game line follows the real one for 9.8 km only. At 11.6 km it is 1.4 km off. The true ground gives way between 8.6 and 9.9 km along the line.
+- A 75 m grid does not stop the made-up boxes of ring C on a cliff. The slope limit is now on for ring C at each station.

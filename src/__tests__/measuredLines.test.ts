@@ -39,8 +39,9 @@ describe('measured lines', () => {
         setStationKitTerrain(id, null)
       }
     }
-    expect(slope('innsbruck-hbf')).toBe(0.36)
+    expect(slope('salzburg-hbf')).toBe(0.36)
     expect(slope('sargans')).toBe(0.36)
     expect(slope('zurich-hb')).toBeUndefined()
+    expect(slope('innsbruck-hbf')).toBeUndefined()
   })
 })
