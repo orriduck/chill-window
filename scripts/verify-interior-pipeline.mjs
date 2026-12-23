@@ -9,7 +9,7 @@ function parseArgs(argv) {
   const opts = {
     outDir:
       process.env.CHILL_INTERIOR_OUT_DIR ||
-      '/Users/ruyyi/Library/Application Support/orca/chat-scratch/9b705c0e99f48b64cb72c10775e0b590/v2.1.1-verify',
+      resolve('.verify/interior-pipeline'),
     port: 4192
   }
   for (let i = 0; i < argv.length; i++) {
@@ -26,8 +26,7 @@ function parseArgs(argv) {
 function findChromeExecutable() {
   const candidates = [
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/Users/ruyyi/Library/Caches/ms-playwright/chromium-1255/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing',
-    '/Users/ruyyi/Library/Caches/ms-playwright/chromium-1255/chrome-mac/Chromium.app/Contents/MacOS/Chromium'
+    chromium.executablePath()
   ]
   for (const p of candidates) {
     if (existsSync(p)) return p

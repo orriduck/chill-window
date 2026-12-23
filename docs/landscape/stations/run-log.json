@@ -2570,7 +2570,7 @@
   },
   "portland-union": {
    "ok": false,
-   "error": "Command failed: osmium extract -b -122.866145,45.399599,-122.493855,45.660401 -s smart --overwrite -o /Users/chen.liang/orca/workspaces/chill-window/seapen-cards/.cache/station-refs/extracts/stations/portland-union.1.cut.pbf /Users/chen.liang/orca/workspaces/chill-window/seapen-cards/.cache/station-refs/extracts/us_washington.osm.pbf\nPBF error: unexpected EOF\n"
+   "error": "Command failed: osmium extract -b -122.866145,45.399599,-122.493855,45.660401 -s smart --overwrite -o .cache/station-refs/extracts/stations/portland-union.1.cut.pbf .cache/station-refs/extracts/us_washington.osm.pbf\nPBF error: unexpected EOF\n"
   },
   "eugene": {
    "ok": true,
@@ -2680,15 +2680,15 @@
   },
   "bellingham": {
    "ok": false,
-   "error": "Command failed: osmium extract -b -122.707656,48.589599,-122.312344,48.850401 -s smart --overwrite -o /Users/chen.liang/orca/workspaces/chill-window/seapen-cards/.cache/station-refs/extracts/stations/bellingham.0.cut.pbf /Users/chen.liang/orca/workspaces/chill-window/seapen-cards/.cache/station-refs/extracts/us_washington.osm.pbf\nPBF error: unexpected EOF\n"
+   "error": "Command failed: osmium extract -b -122.707656,48.589599,-122.312344,48.850401 -s smart --overwrite -o .cache/station-refs/extracts/stations/bellingham.0.cut.pbf .cache/station-refs/extracts/us_washington.osm.pbf\nPBF error: unexpected EOF\n"
   },
   "seattle-king-street": {
    "ok": false,
-   "error": "Command failed: osmium extract -b -122.523387,47.469599,-122.136613,47.730401 -s smart --overwrite -o /Users/chen.liang/orca/workspaces/chill-window/seapen-cards/.cache/station-refs/extracts/stations/seattle-king-street.0.cut.pbf /Users/chen.liang/orca/workspaces/chill-window/seapen-cards/.cache/station-refs/extracts/us_washington.osm.pbf\nPBF error: unexpected EOF\n"
+   "error": "Command failed: osmium extract -b -122.523387,47.469599,-122.136613,47.730401 -s smart --overwrite -o .cache/station-refs/extracts/stations/seattle-king-street.0.cut.pbf .cache/station-refs/extracts/us_washington.osm.pbf\nPBF error: unexpected EOF\n"
   },
   "centralia": {
    "ok": false,
-   "error": "Command failed: osmium extract -b -123.140210,46.589599,-122.759790,46.850401 -s smart --overwrite -o /Users/chen.liang/orca/workspaces/chill-window/seapen-cards/.cache/station-refs/extracts/stations/centralia.0.cut.pbf /Users/chen.liang/orca/workspaces/chill-window/seapen-cards/.cache/station-refs/extracts/us_washington.osm.pbf\nPBF error: unexpected EOF\n"
+   "error": "Command failed: osmium extract -b -123.140210,46.589599,-122.759790,46.850401 -s smart --overwrite -o .cache/station-refs/extracts/stations/centralia.0.cut.pbf .cache/station-refs/extracts/us_washington.osm.pbf\nPBF error: unexpected EOF\n"
   },
   "altynkol-khorgos": {
    "ok": true,
