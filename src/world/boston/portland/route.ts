@@ -5,6 +5,7 @@ import { portlandGeometry as rail } from './geometry'
 import common from './common.json'
 import plan from './plan.json'
 import sites from './sites.json'
+import strips from './strips.json'
 
 const last = rail.toe - rail.arm.at(-1)!.s
 const first = rail.out.at(-1)!.s
@@ -31,6 +32,15 @@ export function portlandMapLines() {
 }
 
 export const portlandStationSites = sites.filter(site => site.pack)
+
+/** The stretches beside a stop, in metres along the line, where a part stands in the ditch or the fence. Sides without a fence are absent. */
+export type StationStrip = Record<'ditch' | 'fence', Partial<Record<'-1' | '1', number[][]>>>
+const stationStrips = strips as unknown as Record<string, StationStrip>
+const DITCH_M = 0.75
+/** The ground at the foot of the ballast, below the rail. It leaves the whole shoulder of both tracks in view. */
+const BALLAST_FOOT_M = 0.58
+/** Track side, foot of the ballast, ditch bed and field side, on columns of the terrain mesh. */
+const DITCHES = [[0, -4, -7.5, -11.5], [4, 7.5, 11.5, 18]]
 
 export class PortlandRoute {
   public leg: Leg = 'worcester'
@@ -67,9 +77,28 @@ export class PortlandRoute {
     return Math.max(SOUTH_S - first, Math.min(s, this.leg === 'north' ? SOUTH_S - last : SOUTH_S + 34 - 466))
   }
 
-  stationFactor(s: number): number {
-    const site = portlandStationSites.find(candidate =>
+  private siteAt(s: number) {
+    return portlandStationSites.find(candidate =>
       candidate.groundFit && candidate.leg === this.leg && Math.abs(SOUTH_S - s - candidate.d) < 430)
+  }
+
+  /** Share of the ditch that a stop leaves free on one side of the line. */
+  private ditchShare(s: number, side: -1 | 1): number {
+    const site = this.siteAt(s), blocked = site && stationStrips[site.pack!]?.ditch[side]
+    if (!blocked) return 1
+    const along = site.d - (SOUTH_S - s)
+    return blocked.reduce((free, [from, to]) => Math.min(free, Math.max(0, from - 6 - along, along - to - 6) / 6), 1)
+  }
+
+  stationFence(s: number, side: -1 | 1): boolean {
+    const site = this.siteAt(s), blocked = site && stationStrips[site.pack!]?.fence[side]
+    if (!blocked) return false
+    const along = site.d - (SOUTH_S - s)
+    return !blocked.some(([from, to]) => along > from - 2 && along < to + 2)
+  }
+
+  stationFactor(s: number): number {
+    const site = this.siteAt(s)
     if (!site) return 0
     const f = Math.min(1, (430 - Math.abs(SOUTH_S - s - site.d)) / 155)
     return f * f * (3 - 2 * f)
@@ -77,6 +106,14 @@ export class PortlandRoute {
 
   stationSurface(s: number, lateralM: number, trackElev: number, original: number): number {
     const blend = this.stationFactor(s) * Math.min(1, Math.max(0, (148 - Math.abs(lateralM)) / 25))
-    return original + (trackElev - 0.22 - original) * blend
+    const ground = original + (trackElev - 0.22 - original) * blend
+    const [track, foot, bed, field] = DITCHES[lateralM < 0 ? 0 : 1], between = (a: number, b: number) => (lateralM - a) / (b - a)
+    // An embankment sheds its water without a ditch.
+    const level = Math.min(1, Math.max(0, ground - trackElev + 2))
+    if (between(track, field) <= 0 || between(track, field) >= 1 || level === 0 || this.tunnel(s) > 0) return ground
+    const shoulder = Math.max(0, ground - trackElev + BALLAST_FOOT_M)
+    const drop = between(track, foot) < 1 ? shoulder * between(track, foot)
+      : between(foot, bed) < 1 ? shoulder + (DITCH_M - shoulder) * between(foot, bed) : DITCH_M * between(field, bed)
+    return ground - drop * level * this.ditchShare(s, lateralM < 0 ? -1 : 1)
   }
 }

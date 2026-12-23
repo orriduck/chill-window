@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import { Mesh } from 'three/webgpu'
 import { portlandGeometry } from '../world/boston/portland/geometry'
-import { portlandStationSites } from '../world/boston/portland/route'
+import { PortlandRoute, portlandStationSites } from '../world/boston/portland/route'
+import { SOUTH_S } from '../world/boston/BostonService'
+import { measureStrips } from '../world/boston/portland/stationStrips'
+import strips from '../world/boston/portland/strips.json'
 import { stationRail } from '../world/boston/portland/StationScenes'
 import { PLATFORM_HIGH_M, PLATFORM_LOW_M, buildStation, type StationPlan } from '../world/boston/portland/stationPlan'
 
@@ -49,6 +52,30 @@ describe('Boston–Portland stations', () => {
     expect(estimated.map(site => site.pack)).toEqual(['r2-bradford', 'r2-haverhill'])
     expect(PLATFORM_LOW_M).toBeLessThan(PLATFORM_HIGH_M)
     expect(PLATFORM_HIGH_M).toBeLessThan(1.2)
+  })
+
+  it('keeps ditches and fences off every part of a station', () => {
+    const measured = measureStrips(pack => JSON.parse(readFileSync(new URL(`${pack}.json`, plans), 'utf8')), pack =>
+      Object.keys((strips as Record<string, { fence: object }>)[pack].fence).map(Number))
+    // On a difference run: node tools/station-refs/portland/strips.mjs
+    expect(measured).toEqual(strips)
+  })
+
+  it('cuts the ditch beside the track and leaves platforms, embankments and other ground level', () => {
+    const route = new PortlandRoute(), wells = sites.find(site => site.pack === 'r2-wells')!, auburndale = sites.find(site => site.pack === 'r2-auburndale')!
+    route.leg = 'north'
+    const at = (along: number, lateral: number, ground = 9.8) => route.stationSurface(SOUTH_S - wells.d + along, lateral, 10, ground)
+    expect(at(0, -7.5)).toBeCloseTo(9.78, 2)
+    for (const bed of [-7.5, 11.5]) {
+      expect(at(1200, bed)).toBeCloseTo(9.05, 2)
+      expect(at(1200, bed, 7.5)).toBe(7.5)
+    }
+    for (const foot of [-4, 7.5]) expect(at(1200, foot)).toBeCloseTo(9.42, 2)
+    for (const flat of [-11.5, 0, 4, 18, 40]) expect(at(1200, flat)).toBeCloseTo(9.8, 2)
+    expect(route.stationFence(SOUTH_S - wells.d + 200, -1)).toBe(false)
+    route.leg = 'worcester'
+    expect(route.stationFence(SOUTH_S - auburndale.d + 230, 1)).toBe(true)
+    expect(route.stationFence(SOUTH_S - auburndale.d, 1)).toBe(false)
   })
 
   it('stops at Portland with the reference coach beside the platform', () => {

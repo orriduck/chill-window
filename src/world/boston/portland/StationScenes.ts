@@ -17,7 +17,7 @@ const BUILD_SLICE_MS = 3
 const LOAD_DISTANCE_M = 760
 const KEEP_DISTANCE_M = 870
 type Site = (typeof portlandStationSites)[number]
-type Slot = { site: Site; root?: Group; unbind?: () => void; footprints?: HouseFootprints }
+type Slot = { site: Site; root?: Group; unbind?: () => void; footprints?: HouseFootprints; ground?: HouseFootprints }
 type Bind = (id: string, root: Object3D) => () => void
 
 /** The rail beside a station in the frame of its model: x west, z north. */
@@ -36,20 +36,30 @@ export function stationRail(site: Site, reach = 330): { rows: RailRow[]; first: 
   return { rows, first }
 }
 
-/** Ground that forest trees keep free, in world x and z. */
-function footprints(site: Site, plan: StationPlan, spline: WorldSpline): HouseFootprints {
-  const out = new HouseFootprints(), c = Math.cos(AZIMUTH), s = Math.sin(AZIMUTH), origin = spline.sampleWorldPosition(SOUTH_S - site.d)
-  const add = (ring: number[]) => out.add(ring.map((v, i) => i % 2 ? origin.z - ring[i - 1] * s + v * c : origin.x + v * c + ring[i + 1] * s))
-  for (const { p } of plan.buildings) add(p)
-  for (const p of plan.parking) add(p)
-  for (const { p, w } of plan.roads) for (let i = 2; i < p.length; i += 2) {
-    const [a, b, e, f] = p.slice(i - 2, i + 2), n = Math.hypot(e - a, f - b) || 1, x = (f - b) / n * w / 2, z = (a - e) / n * w / 2
-    add([a + x, b + z, e + x, f + z, e - x, f - z, a - x, b - z])
+/** What trees keep free of, and what grass keeps free of, in world x and z. */
+function footprints(site: Site, plan: StationPlan, decks: number[][], spline: WorldSpline): { footprints: HouseFootprints; ground: HouseFootprints } {
+  const houses = new HouseFootprints(), ground = new HouseFootprints(1), c = Math.cos(AZIMUTH), s = Math.sin(AZIMUTH), origin = spline.sampleWorldPosition(SOUTH_S - site.d)
+  const add = (ring: number[], trees: boolean) => {
+    const world = ring.map((v, i) => i % 2 ? origin.z - ring[i - 1] * s + v * c : origin.x + v * c + ring[i + 1] * s)
+    ground.add(world)
+    if (trees) houses.add(world)
   }
-  return out
+  const line = (p: number[], w: number, trees: boolean) => {
+    for (let i = 2; i < p.length; i += 2) {
+      const [a, b, e, f] = p.slice(i - 2, i + 2), n = Math.hypot(e - a, f - b) || 1, x = (f - b) / n * w / 2, z = (a - e) / n * w / 2
+      add([a + x, b + z, e + x, f + z, e - x, f - z, a - x, b - z], trees)
+    }
+  }
+  for (const { p } of plan.buildings) add(p, true)
+  for (const p of plan.parking) add(p, true)
+  for (const p of decks) add(p, false)
+  for (const { p, w } of plan.roads) line(p, w, true)
+  for (const p of plan.paths) line(p, 1.6, false)
+  for (const p of plan.tracks) line(p, 3, false)
+  return { footprints: houses, ground }
 }
 
-async function load(site: Site, spline: WorldSpline): Promise<{ root: Group; footprints?: HouseFootprints }> {
+async function load(site: Site, spline: WorldSpline): Promise<{ root: Group; footprints?: HouseFootprints; ground?: HouseFootprints }> {
   const id = site.pack!, plan = plans[`./stationPlans/${id}.json`]
   if (plan) {
     const [{ stationSteps }, layout] = await Promise.all([import('./stationPlan'), plan()]), { rows, first } = stationRail(site)
@@ -60,7 +70,7 @@ async function load(site: Site, spline: WorldSpline): Promise<{ root: Group; foo
       await new Promise(resolve => setTimeout(resolve, 12))
       until = performance.now() + BUILD_SLICE_MS
     }
-    return { root: step.value, footprints: footprints(site, layout, spline) }
+    return { root: step.value, ...footprints(site, layout, step.value.userData.decks, spline) }
   }
   const url = models[`./stationModels/${id}.hero.glb`]
   if (!url) throw new Error(`Missing station model for ${id}`)
@@ -101,7 +111,7 @@ export class PortlandStationScenes {
           this.slots.has(id) || (this.retryAt.get(id) ?? 0) > performance.now()) continue
       const slot: Slot = { site }
       this.slots.set(id, slot)
-      void load(site, spline).then(({ root, footprints }) => {
+      void load(site, spline).then(({ root, footprints, ground }) => {
         if (this.slots.get(id) !== slot || spline.portland !== route ||
             route.leg !== site.leg || Math.abs(route.distance - site.d) > KEEP_DISTANCE_M) {
           release(root, false)
@@ -116,6 +126,7 @@ export class PortlandStationScenes {
         parent.add(root)
         if (footprints) {
           slot.footprints = footprints
+          slot.ground = ground
           this.clearTrees()
         }
         this.retryAt.delete(id)
@@ -137,8 +148,9 @@ export class PortlandStationScenes {
 
   private clearTrees(): void {
     const near = [...this.slots.values()].filter(slot => slot.footprints)
-    setLegHouses(near.length ? (from, to) =>
-      near.find(({ site }) => SOUTH_S - site.d > from - 400 && SOUTH_S - site.d < to + 400)?.footprints ?? null : null)
+    const at = (from: number, to: number) => near.find(({ site }) => SOUTH_S - site.d > from - 400 && SOUTH_S - site.d < to + 400)
+    setLegHouses(near.length ? (from, to) => at(from, to)?.footprints ?? null : null,
+      near.length ? (from, to) => at(from, to)?.ground ?? null : null)
   }
 
   dispose(): void {

@@ -73,13 +73,17 @@ export function kitFootprints(kit: Pick<StationKitData, 'a' | 'b' | 'e' | 'stati
 export type LegHouses = (fromS: number, toS: number) => HouseFootprints | null
 
 let legHouses: LegHouses | null = null
+let legGround: LegHouses | null = null
 let legVersion = 0
 
-export function setLegHouses(next: LegHouses | null): void {
-  if (next === legHouses) return
+/** `ground` holds everything that grass must not grow through. With it, the ground around a stop gets grass. */
+export function setLegHouses(next: LegHouses | null, ground: LegHouses | null = null): void {
+  if (next === legHouses && ground === legGround) return
   legHouses = next
+  legGround = ground
   legVersion++
 }
 
 export const legHousesVersion = (): number => legVersion
+export const legGroundNear = (fromS: number, toS: number): HouseFootprints | null => legGround?.(fromS, toS) ?? null
 export const legHousesNear = (fromS: number, toS: number): HouseFootprints | null => legHouses?.(fromS, toS) ?? null
