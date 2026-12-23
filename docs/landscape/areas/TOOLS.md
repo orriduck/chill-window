@@ -4,7 +4,7 @@ Order of use is top to bottom. The last column lists what you must still change 
 
 | Script or rule | Input | Output | Still fixed to one place |
 | --- | --- | --- | --- |
-| `npm run refs:stations -- osm\|streets\|corridor\|kit --only <id>` | OSM extract | `osm/<id>*.json`, `public/stations/<id>.json` | Nothing. A new `kit` run writes the file again: it drops `gardenCover` and the far mountains, so set them again |
+| `npm run refs:stations -- osm\|streets\|corridor\|kit --only <id>` | OSM extract | `osm/<id>*.json`, `public/stations/<id>.json` | Nothing. A new `kit` run keeps `gardenCover` and the far mountains. Run check 1 of [`CHECKS.md`](CHECKS.md) after it |
 | `npm run refs:stations -- track --only <id>` | OSM rail | `osm/<id>.line.json` | `LINE_VIA` in `tools/station-refs/lib/track.mjs` pins the branch at a junction |
 | `npm run refs:stations -- rails --only <id>` | OSM rail | Surveyed yard tracks, kit fields `railUse` and `railM` | Nothing. Needs `line.json`. Run `kit` after it. Takes about 5 minutes. `--line-m <m>` stops the tracks nearer to the stop |
 | `node tools/station-refs/lib/railProfile.mjs LINE PROFILE.json.gz` | Surveyed rail with heights (Git LFS, branch `data/global-rail-network`) | `src/generated/lines/<LINE>/profile.ts` | Nothing. A hole in the survey gets a straight grade |
