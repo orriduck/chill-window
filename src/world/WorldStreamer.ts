@@ -1756,6 +1756,7 @@ export class WorldStreamer {
       sm.urbanAccentMat,
       sm.pierFoamMat,
       sm.beaconConeMat,
+      ...sm.plasterMats,
       ...sm.chaletWallMats
     ]
   }

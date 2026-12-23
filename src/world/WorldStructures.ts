@@ -1,4 +1,5 @@
 import { BRIDGE_BED_Y } from './trackBedPattern'
+import { legScapeShare } from './legScape'
 import * as THREE from 'three/webgpu'
 import {
   abs,
@@ -66,6 +67,7 @@ export interface StructureSharedMaterials {
   beaconConeMat: THREE.MeshBasicNodeMaterial
   chaletWallMats: THREE.MeshStandardNodeMaterial[]
   cnTileMat: THREE.MeshStandardNodeMaterial
+  plasterMats: THREE.MeshStandardNodeMaterial[]
   uWetness: THREE.UniformNode<'float', number>
   uSnowCover: THREE.UniformNode<'float', number>
 }
@@ -335,6 +337,8 @@ export function createStructureMaterials(
     metalness: 0.02
   })
 
+  const plasterMats = ['#e6dfd0', '#d9c9a6', '#cfd1cc'].map((hex) => new THREE.MeshStandardNodeMaterial({ color: hex, roughness: 0.88, metalness: 0.02 }))
+
   const chaletWallMats = [
     makeClap('#8c382c'),
     makeClap('#be8846'),
@@ -379,6 +383,7 @@ export function createStructureMaterials(
     beaconConeMat,
     chaletWallMats,
     cnTileMat,
+    plasterMats,
     uWetness,
     uSnowCover
   }
@@ -1991,6 +1996,7 @@ export function buildSettlementApproachCluster(
     const count = stationTier === 'halt' ? 1 : 3
     const jiangnan = isJiangnanAt(smp, lateralM)
     const hokkaido = !jiangnan && isHokkaidoAt(smp, lateralM)
+    const walls = legScapeShare(smp.s) > 0.5 ? mats.plasterMats : mats.chaletWallMats
     for (let i = 0; i < count; i++) {
       const dz = (i - (count - 1) * 0.5) * 15.5
       const dx = (i % 2 === 0 ? 0 : -6.8) * Math.sign(lateralM)
@@ -2021,7 +2027,7 @@ export function buildSettlementApproachCluster(
       if (assets && assets.hasModel(key)) {
         const ch = assets.cloneModel(key, { cloneMaterials: false })
         bindWorldGlbMaterials(ch, mats, {
-          wallMat: mats.chaletWallMats[(seed + i) % mats.chaletWallMats.length],
+          wallMat: walls[(seed + i) % walls.length],
           hideSnow,
           castShadow: false
         })
