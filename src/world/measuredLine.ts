@@ -42,6 +42,22 @@ export interface MeasuredLine {
   towns?: () => Promise<TownData>
 }
 
+/** Rail height on both sides of a stop whose legs have no survey (tools/station-refs/stops/<id>.json). Distances are metres along from the stop. */
+export interface MeasuredStop {
+  id: string
+  /** Distance of the first height; there is one every 100 m. */
+  fromM: number
+  /** Rail height over the stop. */
+  cm: readonly number[]
+  /** How far the stop stands over the general line, so that the lower end of the valley stays above the general water plane. */
+  overM: number
+  /** Before the first height and after the last one the rail returns to the general line over these distances. */
+  easeM: readonly [number, number]
+  openSide: -1 | 1 | 0
+  /** Ground beside the line. */
+  trackside?: { fromM: number; toM: number }
+}
+
 export interface TownData {
   firstM: number
   alongM: number

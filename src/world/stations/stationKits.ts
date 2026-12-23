@@ -3,7 +3,7 @@ import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../G
 import type { StationPackLoader } from './StationPackLoader'
 import type { YardGrass } from './yardGrass'
 import { terminusFoldForStop } from '../terminus'
-import { departureProfile, departureProfileHeight } from '../railProfile'
+import { departureProfile, departureProfileHeight, isMeasuredStop } from '../railProfile'
 import type { HouseFootprints } from './houseFootprints'
 import { applyTrackside, tracksideFromJson, type Trackside, type TracksideJson } from './trackside'
 
@@ -213,6 +213,9 @@ export interface StationKitTerrain {
 /** The real terrain replaces the procedural one out to the full radius, then blends back by the outer one. */
 export const STATION_KIT_TERRAIN_FULL_M = 10_000
 const TERRAIN_FADE_M = 1_500
+/** The game line follows the real one up to here. Beyond it runs free, so without measured land of its own the disk gives way along the line too. */
+const REAL_LINE_FROM_M = 8_600
+const REAL_LINE_END_M = 9_900
 export const STATION_KIT_TERRAIN_OUTER_M = STATION_KIT_TERRAIN_FULL_M + TERRAIN_FADE_M
 
 /** Use only the inscribed disk. Legacy 121 × 150 m grids still fade from 7.5 to 9 km. */
@@ -428,7 +431,8 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
     const at = (x: number, z: number) => sampleStationKitTerrain(terrain, x * p.fx! + z * (p.fz ?? 0), x * (p.lx ?? 0) + z * (p.lz ?? 0))
     const rel = at(dx, dz)
     const atStop = p.y - STATION_KIT_GROUND_BELOW_RAIL_M
-    const radial = 1 - ease((r - (outer - TERRAIN_FADE_M)) / TERRAIN_FADE_M)
+    const line = isMeasuredStop(k.id) ? 1 - ease((Math.abs(k.along) - REAL_LINE_FROM_M) / (REAL_LINE_END_M - REAL_LINE_FROM_M)) : 1
+    const radial = (1 - ease((r - (outer - TERRAIN_FADE_M)) / TERRAIN_FADE_M)) * line
     const lat = Math.abs(lateralM)
     let w = ease((lat - TERRAIN_LAT_INNER_M) / (TERRAIN_LAT_OUTER_M - TERRAIN_LAT_INNER_M))
     let target = atStop + rel

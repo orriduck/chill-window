@@ -1,0 +1,11 @@
+{
+  "source": "tirol",
+  "epsg": 31254,
+  "heightDatum": "Adria",
+  "credit": "Datenquelle: Land Tirol - data.tirol.gv.at, CC BY 4.0",
+  "fromM": -11500,
+  "toM": 11500,
+  "overM": 30,
+  "easeM": [14000, 12000],
+  "openSide": 0
+}

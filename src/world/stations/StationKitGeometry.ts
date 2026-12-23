@@ -674,7 +674,10 @@ export function placedBlocked(placer: KitPlacer, xs: number[], zs: number[], cx:
   return false
 }
 
-const tooSteep = (placer: KitPlacer, g: { base: number; top: number }, radius: number) => g.top - g.base - 1.2 > (placer.maxSlope ?? Infinity) * radius
+const tooSteep = (placer: KitPlacer, g: { base: number; top: number }, radius: number, limit = Infinity) => g.top - g.base - 1.2 > (placer.maxSlope ?? limit) * radius
+
+/** The boxes of ring C stand at made-up places in their tile, so even true ground does not prove a house on a cliff. */
+const TILE_BOX_MAX_SLOPE = 0.36
 
 function groundSpan(placer: KitPlacer, xs: number[], zs: number[], cx: number, cz: number, corners: boolean): { base: number; top: number } {
   const g = placer.ground(cx, cz)
@@ -1124,7 +1127,7 @@ export function* buildRingC(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
       const h = Math.max(4, (k === 0 ? p90Dm : meanDm) / 10)
       const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
-      if (tooSteep(placer, g, p.radius)) continue
+      if (tooSteep(placer, g, p.radius, TILE_BOX_MAX_SLOPE)) continue
       box(acc, p.cx, p.cz, placer.fx, placer.fz, side / 2, side / 2, g.base - 1.8, g.top + h, rgb(pick(plasterOf(kit), i * 5 + k)), SURF_WALL)
       out.push({ ring: 'C', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
     }
@@ -3800,7 +3803,9 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
           const la = l0 + ((l1 - l0) * q) / parts, lb = l0 + ((l1 - l0) * (q + 1)) / parts
           const lm = (la + lb) / 2
           const [ma, ml] = local(lm)
-          const cls = yardSpan && yardAt(ma, ml) ? YARD_BALLAST : yardOnly ? null : colours === PAVING && classOf && !(classOf.town ? nearTrack(lm) : nearTrack(la) || nearTrack(lb)) ? classOf((a0 + a1) / 2, lm, Math.floor((a0 + a1) / 2 / GROUND_CELL_M), Math.floor(lm / GROUND_CELL_M)) : colours
+          // The committed Boston district is baked with the distance along the line in place of the map position.
+          const [ca, cl] = classOf?.town ? [ma, ml] : [(a0 + a1) / 2, lm]
+          const cls = yardSpan && yardAt(ma, ml) ? YARD_BALLAST : yardOnly ? null : colours === PAVING && classOf && !(classOf.town ? nearTrack(lm) : nearTrack(la) || nearTrack(lb)) ? classOf(ca, cl, Math.floor(ca / GROUND_CELL_M), Math.floor(cl / GROUND_CELL_M)) : colours
           classes.push(!cls || water?.contains(ma, ml) ? null : cls)
         }
         for (let q = 0; q < parts; ) {

@@ -202,6 +202,13 @@ export function collectAboutData(rootDir = process.cwd()) {
       detail: '© swisstopo. Bare-earth elevation grid and horizon around Zürich HB, resampled from the 2 m LV95/LN02 terrain model.'
     },
     {
+      name: 'Digitales Geländemodell Tirol',
+      license: 'CC BY 4.0',
+      url: 'https://www.tirol.gv.at/als',
+      licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+      detail: 'Datenquelle: Land Tirol - data.tirol.gv.at. Ground and rail height around Innsbruck Hbf, averaged and resampled from the laser scan models (EPSG:31254, Adria heights).'
+    },
+    {
       name: 'IGN LiDAR HD MNT and BD TOPO',
       license: 'Licence Ouverte 2.0',
       detail: '© IGN. Paris Gare de Lyon terrain and horizon derived from the 0.5 m Lambert-93 / NGF-IGN69 terrain model (6 June 2025) and BD TOPO surface water (latest feature update 29 May 2026, retrieved 22 December 2026).'
