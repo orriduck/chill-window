@@ -200,6 +200,15 @@ export function legLakeOverStop(s: number): number | null | undefined {
   return scape.lakes.find(([a, b]) => past > a && past < b)?.[2] ?? null
 }
 
+/** Metres along the measured land's line at a route distance, from `leadM` before the land to `leadM` past it, else null. */
+export function legScapePast(s: number, leadM: number): number | null {
+  for (const c of allScapes()) {
+    const past = (((s - c.baseS) % GLOBAL_LOOP_LENGTH_M) + GLOBAL_LOOP_LENGTH_M) % GLOBAL_LOOP_LENGTH_M
+    if (past > c.startM - leadM && past < c.startM + (c.rows - 1) * c.stepM + leadM) return past
+  }
+  return null
+}
+
 /** Route distance of the stop at which a measured line starts. */
 export function legScapeStopS(s: number): number {
   const { scape, past } = locate(s)

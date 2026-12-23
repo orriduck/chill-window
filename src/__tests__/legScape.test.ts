@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
-import type { AssetRegistry } from '../core/Assets'
-import { buildSettlementApproachCluster, createStructureMaterials } from '../world/WorldStructures'
+import { ZURICH_SARGANS_TOWNS } from '../generated/legTowns'
+import { LegTowns, decodeTowns } from '../world/stations/LegTowns'
 import { GRASS, buildRingB, groundClasses, newAcc, type KitPlacer, type StationKitData } from '../world/stations/StationKitGeometry'
-import { applyLegScape, legLakeOverStop, legScapeCover, legScapeShare } from '../world/legScape'
+import { applyLegScape, legLakeOverStop, legScapeCover, legScapePast, legScapeShare } from '../world/legScape'
 import { UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
 import { WorldSpline, computeTunnelFactor } from '../world/WorldSpline'
 
@@ -93,23 +93,27 @@ describe('measured land beside the open line Zürich-Sargans', () => {
     expect(count(0.7)).toBe(1)
   })
 
-  it('builds light plaster villages on this line and keeps the timber ones elsewhere', () => {
-    const mats = createStructureMaterials(null, new THREE.MeshStandardNodeMaterial(), new THREE.MeshStandardNodeMaterial())
-    const used = (at: number) => {
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(8, 6, 8), new THREE.MeshStandardNodeMaterial({ name: 'wall_primary' }))
-      const bound = new Set<THREE.Material>()
-      const assets = {
-        hasModel: () => true,
-        cloneModel: () => {
-          const g = new THREE.Group(), m = wall.clone()
-          Object.defineProperty(m, 'material', { get: () => wall.material, set: (v: THREE.Material) => void bound.add(v) })
-          return g.add(m)
-        }
-      } as unknown as AssetRegistry
-      buildSettlementApproachCluster('town', 'swiss-gleishalle', new WorldSpline(at).sampleLocal(at), 40, mats, assets, 1, 'regional')
-      return bound
-    }
-    expect([...used(50_000)].every((m) => mats.plasterMats.includes(m as never))).toBe(true)
-    expect([...used(570_000)].some((m) => mats.chaletWallMats.includes(m as never))).toBe(true)
-  })
+  it('stands the real houses on the ground beside the track, thinning out only where the towns do', () => {
+    const houses = decodeTowns(ZURICH_SARGANS_TOWNS)
+    const near = (from: number, to: number) => houses.filter((h) => h.past >= from && h.past < to && Math.abs(h.lateralM) < 750).length
+    expect(houses.every((h, i) => i === 0 || h.past >= houses[i - 1].past)).toBe(true)
+    expect(houses.every((h) => (h.lateralM > 0 ? h.lateralM - 12.5 : -h.lateralM - 8.5) >= Math.min(h.widthM, h.lengthM) / 2)).toBe(true)
+    for (let k = 11_000; k < 26_000; k += 2_000) expect(near(k, k + 2_000)).toBeGreaterThan(250)
+
+    const at = 13_000 + 13_000 - legScapePast(13_000, 0)!
+    const spline = new WorldSpline(at), surface = new UnifiedWorldSurface(spline)
+    surface.ensureCacheAround(at)
+    const towns = new LegTowns(spline, surface, new THREE.MeshStandardNodeMaterial()), { group } = towns
+    ;(towns as unknown as { houses: unknown }).houses = houses.filter((h) => h.past > 12_000 && h.past < 13_000)
+    towns.update(at, 1, 60_000)
+    const meshes: THREE.Mesh[] = []
+    group.traverse((o) => { if (o instanceof THREE.Mesh) meshes.push(o) })
+    expect(meshes).toHaveLength(1)
+    expect(meshes[0].geometry.getAttribute('position').count).toBeGreaterThan(5_000)
+    const m = meshes[0].geometry.boundingBox!, y = meshes[0].parent!.position.y + spline.originOffset.y - spline.sampleLocal(at).worldPos.y
+    expect(m.min.y + y).toBeGreaterThan(-120)
+    expect(m.max.y + y).toBeLessThan(260)
+    towns.update(at + 200_000, 1, 1)
+    expect(group.children).toHaveLength(0)
+  }, 60_000)
 })

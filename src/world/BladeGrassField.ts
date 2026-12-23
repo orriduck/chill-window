@@ -7,6 +7,7 @@ import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchFi
 import { isTerminusReturnS } from './terminus'
 import { legScapeCover, legScapeShare } from './legScape'
 import { insideStationKitCity, insideStationKitYard, stationKitGrassVersion, stationKitGrassAt, stationKitGrassNear } from './stations/stationKits'
+import { type RoadSplatPatch, drawnRoadSplatVersion, readRoadSplatPatch, roadSplatGrassShare } from './stations/roadSplat'
 
 interface VendorClock {
   getElapsed(): number
@@ -314,6 +315,7 @@ interface FieldJob {
   refY: number
   memo: Map<number, number>
   img: ImageData | null
+  roads: RoadSplatPatch | null
   maskRow: number
   phase: 'grid' | 'mask' | 'refresh' | 'ready'
 }
@@ -642,10 +644,10 @@ export class BladeGrassField {
       const tz = snapToWorldGrid(cam.z + this.forward.z * LEAD_M, origin.z)
       const moved = tx !== act.centerX || tz !== act.centerZ
       const snowChanged = Math.abs(this.snowCover - this.bakedSnow) > 0.1
-      const kitsChanged = this.bakedKits !== stationKitGrassVersion()
+      const kitsChanged = this.bakedKits !== stationKitGrassVersion() + drawnRoadSplatVersion()
       if (this.lost || snowChanged || kitsChanged || (moved && Math.hypot(dx, dz) > RECENTER_AFTER_M)) {
         this.bakedSnow = this.snowCover
-        this.bakedKits = stationKitGrassVersion()
+        this.bakedKits = stationKitGrassVersion() + drawnRoadSplatVersion()
         const target = this.lost ? act : this.buffers[1 - this.active]
         this.job = this.startJob(target, tx, tz, null)
       }
@@ -780,6 +782,7 @@ export class BladeGrassField {
       refY: Number.NaN,
       memo: new Map(),
       img: null,
+      roads: null,
       maskRow: 0,
       phase: 'grid'
     }
@@ -935,6 +938,7 @@ export class BladeGrassField {
       for (let i = 0; i < N * N; i++) if (job.cover[i] < 0) job.cover[i] = 0
       job.img = job.target.ctx.createImageData(MASK_RES, MASK_RES)
       job.maskRow = 0
+      job.roads = readRoadSplatPatch(job.centerX + job.originX, job.centerZ + job.originZ, FIELD_SIZE_M)
     }
     const px = job.img.data
     const scale = (N - 1) / (MASK_RES - 1)
@@ -979,10 +983,11 @@ export class BladeGrassField {
             const beyond = (lat < 0 ? -lat - SHOULDER_EDGE_M : lat - re) + (inCity ? CITY_SHOULDER_M : 0)
             const shoulder = beyond <= 0 ? 0 : smooth01(0, 0.35, beyond) * (0.3 + 0.7 * smooth01(0, SHOULDER_RAMP_M, beyond))
             h = cov * shoulder * farTaper
-            if (h > 0 && inCity) {
+            if (h > 0 && (inCity || job.roads)) {
               const gx = job.centerX - halfField + u * pxStepM + job.originX
               const gz = job.centerZ - halfField + v * pxStepM + job.originZ
-              h *= stationKitGrassAt(gx, gz, valueNoise(gx, gz, 6) + 0.3 * (1 - smooth01(2.5, 6, beyond)))
+              if (job.roads) h *= roadSplatGrassShare(job.roads, gx, gz)
+              if (inCity) h *= stationKitGrassAt(gx, gz, valueNoise(gx, gz, 6) + 0.3 * (1 - smooth01(2.5, 6, beyond)))
             }
           }
         }

@@ -73,7 +73,7 @@ import { CACHE_HALF_SPAN_S, RING2_HALF_EXTENT_M, UnifiedWorldSurface } from './U
 import { COVER_CEILING_M } from './stations/trackside'
 import { ConcentricTerrainSystem, type ConcentricTerrainStats } from './ConcentricTerrainSystem'
 import { sampleBiomeAt } from './BiomeRegistry'
-import { FENCE_MIN_BUILT, legLakeOverStop, legScapeCover, legScapeStopS } from './legScape'
+import { FENCE_MIN_BUILT, legLakeOverStop, legScapeCover, legScapePast, legScapeStopS } from './legScape'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { ForestLodSystem, type ForestLodStats, type GroundContactAudit } from './ForestLodSystem'
 import { GroundCoverRing } from './GroundCoverRing'
@@ -129,6 +129,7 @@ import { buildBoxGirderBridge, createBoxGirderMaterial } from './regions/BoxGird
 import { dominantRegion, type RegionWeights } from './regions/RegionSampler'
 import type { RegionId } from './regions/RegionSpec'
 import { worldXZ } from '../core/worldAnchor'
+import { setDrawnRoadSplat } from './stations/roadSplat'
 
 export const CHUNK_LENGTH_M = 60
 /** Brightness the near band carried before the photo scan, so regional palettes keep their tuned level. */
@@ -450,10 +451,6 @@ function extractFirstMeshGeometry(
   return { geometry: buildFallbackCragGeometry(fallbackSeed), owned: true }
 }
 
-const VILLAGE_CHUNKS = 2
-const VILLAGE_LATERAL_M = 40
-const VILLAGE_MAX_STEP_M = 9
-const VILLAGE_MIN_BUILT = 0.45
 
 export class WorldStreamer {
   public readonly group = new THREE.Group()
@@ -1353,16 +1350,6 @@ export class WorldStreamer {
     return mat
   }
 
-  /** Side of a measured line on which houses stand on level ground near the track, 0 without one. */
-  private villageSideAt(smp: SplineSample): -1 | 0 | 1 {
-    const built = [-1, 1].map((side) => {
-      if (Math.abs(this.unifiedSurface.evaluateCorridorPoint(smp, side * VILLAGE_LATERAL_M).height - smp.worldPos.y) > VILLAGE_MAX_STEP_M) return 0
-      return legScapeCover(smp.s, side * 60)?.built ?? 0
-    })
-    if (Math.max(...built) < VILLAGE_MIN_BUILT) return 0
-    return built[1] >= built[0] ? 1 : -1
-  }
-
   private createWaterMesh(): THREE.Mesh {
     const geom = new THREE.PlaneGeometry(10800, 10800, 1, 1)
     geom.rotateX(-Math.PI / 2)
@@ -1572,7 +1559,7 @@ export class WorldStreamer {
     const dt = this.lastKitElapsed >= 0 ? Math.min(0.1, Math.max(0, elapsed - this.lastKitElapsed)) : 0
     this.lastKitElapsed = elapsed
     stationPacksIfReady()?.update(trainS, speedMs)
-    const wanted = nearestStationKit(trainS, STATION_KIT_LOAD_M) !== null
+    const wanted = nearestStationKit(trainS, STATION_KIT_LOAD_M) !== null || legScapePast(trainS, 0) !== null
     if (wanted && !this.stationSurroundings && !this.stationSurroundingsLoading) {
       this.stationSurroundingsLoading = true
       void import('./stations/StationSurroundings').then(
@@ -1604,7 +1591,7 @@ export class WorldStreamer {
           this.stationSurroundings.setYardTrainBinder(this.yardTrainBinder)
           this.stationSurroundings.setRingVisible(this.stationRingFlags)
           this.stationSurroundings.setBooting(this.stationKitBooting)
-          this.group.add(this.stationSurroundings.group)
+          this.group.add(this.stationSurroundings.group, this.stationSurroundings.towns.group)
         },
         () => {
           this.stationSurroundingsLoading = false
@@ -1624,6 +1611,7 @@ export class WorldStreamer {
     if (this.activeRoadSplatTex !== active.texture) {
       this.activeRoadSplatTex = active.texture
       if (this.roadSplatTexNode) this.roadSplatTexNode.value = active.texture
+      setDrawnRoadSplat(active, this.spline.originOffset)
     }
     this.uRoadSplatOrigin.value.set(active.originX, active.originZ)
     this.uRoadSplatAxisU.value.set(active.axisUx, active.axisUz)
@@ -1635,6 +1623,7 @@ export class WorldStreamer {
   private releaseTerrainRoadSplat(releasedTex?: THREE.Texture): void {
     if (releasedTex && this.activeRoadSplatTex !== releasedTex) return
     this.activeRoadSplatTex = null
+    setDrawnRoadSplat(null)
     if (this.roadSplatTexNode) this.roadSplatTexNode.value = this.roadSplatPlaceholder
     this.uRoadSplatActive.value = 0
   }
@@ -1756,7 +1745,6 @@ export class WorldStreamer {
       sm.urbanAccentMat,
       sm.pierFoamMat,
       sm.beaconConeMat,
-      ...sm.plasterMats,
       ...sm.chaletWallMats
     ]
   }
@@ -2735,14 +2723,6 @@ export class WorldStreamer {
         }
         // Tier 1 halt outskirts stay strictly natural wilderness (0 urban blocks!)
       }
-    }
-
-    const villageSide = chunkIndex % VILLAGE_CHUNKS === 0 && settlement.zone === 'wilderness' && !isBridge && !hasTunnel ? this.villageSideAt(midSample) : 0
-    if (villageSide) {
-      const village = buildSettlementApproachCluster('town', settlement.nearestStation.stationStyle, midSample, villageSide * VILLAGE_LATERAL_M, this.structureMats, this.assets, Math.abs(chunkIndex), 'regional',
-        (lat, ds) => this.unifiedSurface.evaluateCorridorPoint(this.spline.sampleLocal(midSample.s + ds), lat).height)
-      group.add(village)
-      settlementClusters.push(village)
     }
 
     if (landW.coast > 0.28 && !legScapeCover(midSample.s, 60) && settlement.zone === 'wilderness' && !settlement.isWildernessCorridor) {
