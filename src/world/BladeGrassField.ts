@@ -6,6 +6,7 @@ import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { isTerminusReturnS } from './terminus'
 import { legScapeCover, legScapeShare } from './legScape'
+import { legGroundNear } from './stations/houseFootprints'
 import { insideStationKitCity, insideStationKitYard, stationKitGrassVersion, stationKitGrassAt, stationKitGrassNear } from './stations/stationKits'
 import { type RoadSplatPatch, drawnRoadSplatVersion, readRoadSplatPatch, roadSplatGrassShare } from './stations/roadSplat'
 
@@ -892,7 +893,9 @@ export class BladeGrassField {
     const absLat = Math.abs(lateral)
     if (proj.viaductFactor > 0.22 && absLat < 32) return 0
     if (proj.tunnelFactor > 0.14 && absLat < 22) return 0
-    if (proj.stationFactor > 0.1) {
+    const ground = legGroundNear(s, s)
+    if (ground?.near(gx, gz, 0.35)) return 0
+    if (!ground && proj.stationFactor > 0.1) {
       const platLat = lateral * -getStationPlatformSideAtS(s)
       if (absLat < 44 || (platLat > -42 && platLat < 78)) return 0
     }

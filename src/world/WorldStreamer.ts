@@ -510,6 +510,7 @@ export class WorldStreamer {
       Boolean(insideStationKitCity(s, wx, wz, this.unifiedSurface.getStopWorldPos()) || stationKitCorridorCover(wx, wz)),
     isTerminusReturn: (s: number) => this.outsideBostonRail(s) || (!this.spline.portland && isTerminusReturnS(s)),
     hasOverhead: (s: number) => this.spline.portland?.overhead(s) ?? true,
+    stationFence: (s: number, side: -1 | 1) => this.spline.portland?.stationFence(s, side) ?? false,
     catenarySteelMat: undefined as THREE.Material | undefined
   }
   private tracksideRange: [number, number, number] | null = null

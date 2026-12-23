@@ -34,6 +34,7 @@ import {
 import { UnifiedWorldSurface } from './UnifiedWorldSurface'
 import { REED_NEAR_LATERAL_M, buildReedFarGeometry } from './ReedLod'
 import { insideStationKitCity } from './stations/stationKits'
+import { legGroundNear, legHousesVersion } from './stations/houseFootprints'
 import { worldXZ } from '../core/worldAnchor'
 
 function seededRand(seed: number): () => number {
@@ -266,6 +267,7 @@ export class GroundCoverRing {
 
   private readonly stepCache = new Map<number, CachedCoverStep>()
   private readonly farStepCache = new Map<number, CachedCoverStep>()
+  private housesVersion = legHousesVersion()
   private lastRingStep = Number.NaN
   private lastFarRingStep = Number.NaN
   private activeCount = 0
@@ -562,6 +564,11 @@ export class GroundCoverRing {
     this.uMarshReed.value = Math.min(1, lwNow.marsh * 1.6 + lwNow.riverForest * 0.65)
     this.uSteppeGold.value = Math.min(1, lwNow.steppe * 1.5)
 
+    if (this.housesVersion !== legHousesVersion()) {
+      this.housesVersion = legHousesVersion()
+      this.dropStationSteps()
+    }
+
     const centerStep = Math.floor(centerS / RING_STEP_M)
     if (centerStep !== this.lastRingStep) {
       this.lastRingStep = centerStep
@@ -616,8 +623,18 @@ export class GroundCoverRing {
     }
   }
 
+  /** A stop that loads its ground after a boarding gets its grass. On a ride the ground comes first. */
+  private dropStationSteps(): void {
+    for (const [cache, step] of [[this.stepCache, RING_STEP_M], [this.farStepCache, FAR_STEP_M]] as const) {
+      for (const k of cache.keys()) if (this.spline.sampleLocal((k + 0.5) * step).stationFactor > 0.05) cache.delete(k)
+    }
+    this.lastRingStep = this.lastFarRingStep = Number.NaN
+    this.needsRepack = true
+  }
+
   private buildStep(st: number): CachedCoverStep {
     const s0 = st * RING_STEP_M
+    const ground = legGroundNear(s0, s0 + RING_STEP_M)
     const grassPerStep = 480
     const nearPerStep = 640
     const shrubPerStep = 68
@@ -693,7 +710,7 @@ export class GroundCoverRing {
       if (viaductFactor > 0.22 && Math.abs(lateral) < 32) continue
       if (tunnelFactor > 0.14 && Math.abs(lateral) < 22) continue
       if (snowShedFactor > 0.14 && Math.abs(lateral) < 18) continue
-      if (stationFactor > 0.10 && (Math.abs(lateral) < 44 || (platLat > -42 && platLat < 78))) continue
+      if (!ground && stationFactor > 0.10 && (Math.abs(lateral) < 44 || (platLat > -42 && platLat < 78))) continue
       if (crS !== null && Math.abs(s - crS) < 12 && Math.abs(lateral) < 56) continue
 
       const clumpField =
@@ -723,6 +740,7 @@ export class GroundCoverRing {
       const wx = kWX[k0] + (kWX[k0 + 1] - kWX[k0]) * kt + rx * lateral
       const wz = kWZ[k0] + (kWZ[k0 + 1] - kWZ[k0]) * kt + rz * lateral
       if (insideStationKitCity(s, wx, wz, this.surface.getStopWorldPos())) continue
+      if (ground?.near(wx, wz, 0.35)) continue
 
       normal.set(-rx * slopeApprox * 0.28, 1.0, -rz * slopeApprox * 0.28).normalize()
       tiltQ.setFromUnitVectors(up, normal)
@@ -803,6 +821,7 @@ export class GroundCoverRing {
    */
   private buildFarStep(fst: number): CachedCoverStep {
     const s0 = fst * FAR_STEP_M
+    const ground = legGroundNear(s0, s0 + FAR_STEP_M)
     const farCount = 192
     const segIdx = getLegAtDistance(s0 + FAR_STEP_M * 0.5).segIndex
     const crS = getSegmentLevelCrossingS(segIdx)
@@ -868,7 +887,7 @@ export class GroundCoverRing {
       if (viaductFactor > 0.22 && Math.abs(lateral) < 32) continue
       if (tunnelFactor > 0.14 && Math.abs(lateral) < 22) continue
       if (snowShedFactor > 0.14 && Math.abs(lateral) < 18) continue
-      if (stationFactor > 0.10 && (Math.abs(lateral) < 44 || (platLat > -42 && platLat < 78))) continue
+      if (!ground && stationFactor > 0.10 && (Math.abs(lateral) < 44 || (platLat > -42 && platLat < 78))) continue
       if (crS !== null && Math.abs(s - crS) < 12 && Math.abs(lateral) < 56) continue
       if (snowCover > 0.82 && r4 > 0.42) continue
 
@@ -891,6 +910,7 @@ export class GroundCoverRing {
       const wx = kWX[k0] + (kWX[k0 + 1] - kWX[k0]) * kt + rx * lateral
       const wz = kWZ[k0] + (kWZ[k0 + 1] - kWZ[k0]) * kt + rz * lateral
       if (insideStationKitCity(s, wx, wz, this.surface.getStopWorldPos())) continue
+      if (ground?.near(wx, wz, 0.35)) continue
 
       normal.set(-rx * groundTri.slope * 0.28, 1.0, -rz * groundTri.slope * 0.28).normalize()
       tiltQ.setFromUnitVectors(up, normal)

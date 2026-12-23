@@ -24,7 +24,7 @@
       }
     ]
   },
-  "r2-boston-landing": {
+  "r2-boston-landing": { "lineFence": [-1],
     "high": true,
     "parts": [
       { "part": "footbridge", "at": -48, "ends": [ -8.8, -16.8 ], "style": "mesh", "tower": "#c9c2ac", "frame": "#b9b196" },
@@ -32,17 +32,17 @@
       { "part": "shelter", "side": -1, "from": 96, "to": 126, "width": 4, "roof": "flat", "color": "#b4cbc4", "post": "#8d9398" }
     ]
   },
-  "r2-newtonville": {
+  "r2-newtonville": { "lineFence": [1],
     "parts": [
       { "part": "backFence", "side": -1 }
     ]
   },
-  "r2-west-newton": {
+  "r2-west-newton": { "lineFence": [1],
     "parts": [
       { "part": "backFence", "side": -1 }
     ]
   },
-  "r2-auburndale": {
+  "r2-auburndale": { "lineFence": [-1, 1],
     "parts": [
       { "part": "backFence", "side": -1 }
     ]

@@ -560,7 +560,9 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
       m.box('paint', x, top + 3.3, z, u, 0.13, 0.45, 0.05, '#16181a')
     }
   }
-  return m.build(name)
+  const station = m.build(name)
+  station.userData.decks = decks.map(d => [[d.from, d.inner], [d.to, d.inner], [d.to, d.outer], [d.from, d.outer]].flatMap(([along, left]) => fromRail(along, left)))
+  return station
 }
 
 /** The outline with its outside on the right of each edge. */
