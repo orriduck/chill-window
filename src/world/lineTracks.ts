@@ -3,8 +3,7 @@ import { emitTurnoutHardware } from '../stations/turnoutHardware'
 import { networkSwitches } from '../stations/trackSwitches'
 import type { PortlandRoute } from './boston/portland/route'
 import { lineJoined, lineJoinsVersion } from './lineJoins'
-import { ONE_TRACK_M, SHARED_WAY_M, besideBranch, secondTrackAt } from './secondTrack'
-import { surveyedLineAt } from './surveyedRail'
+import { APART_M, ONE_TRACK_M, SHARED_WAY_M, besideBranch, levelledAt, secondTrackAt, sharedWay } from './secondTrack'
 import { terminusFoldNear, type TerminusFold } from './terminus'
 import { BRIDGE_BED_Y, sharedSleeperGeometry } from './trackBedPattern'
 import { SLEEPER_POSE, writeSleeper } from './trackGeometry'
@@ -43,6 +42,7 @@ const SLEEPERS_M = 320
 const HALF_TRAIN_M = 140
 const MAX_SLEEPERS = 4_800
 const STEP_M = 2
+const END_M = 0.01
 /** A centre line may leave its true place by this much between two nodes. */
 const TRUE_M = 0.003
 const NODE_GAP_M = 20
@@ -65,7 +65,7 @@ const MOVED_M = 0.002
 const floorTile = (s: number): number => Math.floor(s / TILE_M) * TILE_M
 const ceilTile = (s: number): number => Math.ceil(s / TILE_M) * TILE_M
 
-interface Row { s: number; x: number; y: number; z: number; px: number; pz: number; cant: number; toe: number; second: number | null; flat: number; far: boolean }
+interface Row { s: number; x: number; y: number; z: number; px: number; pz: number; cant: number; toe: number; second: number | null; up: number; flat: number; far: boolean }
 
 /** The land follows the branch of the train, so the other branch takes that height up to the first distance from it, its own at the second, and is not drawn farther away. */
 const LEVEL_WITH_M = [14, 24] as const
@@ -81,29 +81,51 @@ export class LineLayer {
 
   private row(s: number, fold?: number, other?: Other): Row {
     const p = this.source.spline.sampleLocal(s === fold ? s - 0.001 : s), across = Math.hypot(p.left.x, p.left.z)
-    const second = this.source.secondElsewhere(s) ? null : secondTrackAt(this.source.spline, s)
+    const t2 = this.source.secondElsewhere(s) ? null : secondTrackAt(this.source.spline, s)
+    let second = t2 && t2.m
     const flat = [0, 1, 2, 3].reduce((m, k) => m | (lineJoined(s, k > 1, k % 2 === 1) ? 1 << k : 0), 0)
     let y = p.worldPos.y, far = false
     if (other && (s > other.fold.foldS) !== other.out && Math.abs(s - other.fold.foldS) > other.fold.throatS - other.fold.foldS) {
-      const b = besideBranch(this.source.spline, other.fold, s, p.worldPos.x, p.worldPos.z), t = Math.min(1, Math.max(0, (Math.abs(b.left) - LEVEL_WITH_M[0]) / (LEVEL_WITH_M[1] - LEVEL_WITH_M[0])))
-      y = b.y + (y - b.y) * t * t * (3 - 2 * t)
-      far = t === 1 && Math.abs(s - other.fold.foldS) > PART_MAX_M + other.fold.throatS - other.fold.foldS
+      const { spline } = this.source, way = sharedWay(spline, other.fold), b = besideBranch(spline, other.fold, s, p.worldPos.x, p.worldPos.z)
+      if (levelledAt(other.fold)) {
+        const t = Math.min(1, Math.max(0, (Math.abs(b.left) - LEVEL_WITH_M[0]) / (LEVEL_WITH_M[1] - LEVEL_WITH_M[0])))
+        y = b.y + (y - b.y) * t * t * (3 - 2 * t)
+        far = t === 1 && Math.abs(s - other.fold.foldS) > PART_MAX_M + other.fold.throatS - other.fold.foldS
+      }
+      // The other branch is the second track of the travelled one up to there. Past it only a survey knows the land under it.
+      if (way && Math.abs(b.at - other.fold.foldS) >= way.from) {
+        const off = -b.left - (secondTrackAt(spline, b.at)?.m ?? 0)
+        far ||= way.level || off < APART_M
+        if (second !== null && off - second < APART_M) second = null
+      }
     }
-    return { s, far, x: p.worldPos.x, y, z: p.worldPos.z, px: p.flatLeft.x, pz: p.flatLeft.z, cant: p.left.y / across, toe: p.viaductFactor > BRIDGE ? BRIDGE_TOE_Y : TOE_Y, second, flat }
+    return { s, far, x: p.worldPos.x, y, z: p.worldPos.z, px: p.flatLeft.x, pz: p.flatLeft.z, cant: p.left.y / across, toe: p.viaductFactor > BRIDGE ? BRIDGE_TOE_Y : TOE_Y, second, up: t2?.up ?? 0, flat }
   }
 
   /** Rows of one strand, as few as keep the line in its true place; `keep` always stays. */
   private rows(from: number, to: number, keep: readonly number[], fold?: number, other?: Other): Row[] {
     const all: Row[] = []
-    for (let s = from; s < to - 1e-6; s += STEP_M) all.push(this.row(s, fold, other))
-    all.push(this.row(to, fold, other))
-    const out = [all[0]], hold = new Set(keep.map((s) => Math.round((s - from) / STEP_M)))
+    const shown = (r: Row) => (r.far ? 0 : r.second === null ? 1 : 2)
+    const add = (r: Row) => {
+      const p = all[all.length - 1]
+      if (p && shown(p) !== shown(r)) {
+        // A track that starts or ends between two rows does so in its true place: another track goes on there.
+        let a = p, b = r
+        while (b.s - a.s > END_M) { const m = this.row((a.s + b.s) / 2, fold, other); if (shown(m) === shown(p)) a = m; else b = m }
+        if (a !== p) all.push(a)
+        if (b !== r) all.push(b)
+      }
+      all.push(r)
+    }
+    for (let s = from; s < to - 1e-6; s += STEP_M) add(this.row(s, fold, other))
+    add(this.row(to, fold, other))
+    const out = [all[0]], hold = new Set(all.flatMap((r, k) => (keep.some((s) => Math.abs(s - r.s) < STEP_M / 2) ? [k] : [])))
     const bends = (a: number, b: number): boolean => {
       const p = all[a], q = all[b]
       for (let k = a + 1; k < b; k++) {
         const r = all[k], t = (r.s - p.s) / (q.s - p.s), off = (u: number, v: number, w: number, m = TRUE_M) => Math.abs(u + (v - u) * t - w) > m
         if (hold.has(k) || (r.second === null) !== (p.second === null) || (r.second === null) !== (q.second === null) || r.far !== p.far || r.far !== q.far || r.flat !== p.flat || r.flat !== q.flat || r.toe !== p.toe || r.toe !== q.toe
-          || off(p.x, q.x, r.x) || off(p.y, q.y, r.y) || off(p.z, q.z, r.z) || off(p.cant, q.cant, r.cant, 5e-4) || off(p.second ?? 0, q.second ?? 0, r.second ?? 0)) return true
+          || off(p.x, q.x, r.x) || off(p.y, q.y, r.y) || off(p.z, q.z, r.z) || off(p.cant, q.cant, r.cant, 5e-4) || off(p.second ?? 0, q.second ?? 0, r.second ?? 0) || off(p.up, q.up, r.up)) return true
       }
       return false
     }
@@ -130,7 +152,8 @@ export class LineLayer {
             nodes: at.map(({ r, x, z }, i): TrackNode => {
               const a = at[Math.max(0, i - 1)], b = at[Math.min(at.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1
               const own = second && Math.abs((b.r.second ?? 0) - (a.r.second ?? 0)) > 1e-4
-              return { x: x - origin[0], y: r.y - origin[1], z: z - origin[2], px: own ? (b.z - a.z) / l : r.px, pz: own ? -(b.x - a.x) / l : r.pz, along: r.s - s0, toeY: r.y + r.toe - origin[1], cant: r.cant }
+              const y = second ? r.y + r.up : r.y
+              return { x: x - origin[0], y: y - origin[1], z: z - origin[2], px: own ? (b.z - a.z) / l : r.px, pz: own ? -(b.x - a.x) / l : r.pz, along: r.s - s0, toeY: y + r.toe - origin[1], cant: r.cant }
             })
           })
         }
@@ -151,7 +174,7 @@ export class LineLayer {
   /** Metres from a point of the outbound branch to the nearest inbound track. */
   private inbound(fold: TerminusFold, s: number, x: number, z: number): number {
     const { left, at } = besideBranch(this.source.spline, fold, s, x, z), second = secondTrackAt(this.source.spline, at)
-    return Math.min(Math.abs(left), second === null ? Infinity : Math.abs(left + second))
+    return Math.min(Math.abs(left), second === null ? Infinity : Math.abs(left + second.m))
   }
 
   private readonly partedAt = new Map<string, number>()
@@ -169,7 +192,7 @@ export class LineLayer {
   private foldTile(fold: TerminusFold): Tile {
     const { foldS, throatS } = fold, { spline } = this.source
     const end = this.parted(`fold${foldS}`, throatS, (s) => {
-      const p = spline.sampleLocal(s), t2 = secondTrackAt(spline, s) ?? 0
+      const p = spline.sampleLocal(s), t2 = secondTrackAt(spline, s)?.m ?? 0
       return Math.min(...[0, t2].map((l) => this.inbound(fold, s, p.worldPos.x - p.flatLeft.x * l, p.worldPos.z - p.flatLeft.z * l)))
     })
     return { key: `fold${foldS}`, fold, near: 0, strands: [{ leg: null, from: floorTile(2 * foldS - end), to: ceilTile(foldS - 330) }, { leg: null, from: foldS + 340, to: end }] }
@@ -211,14 +234,14 @@ export class LineLayer {
       add(s, route ? (forked ? leg : 'worcester') : null)
       if (route && forked && other) add(s, leg === 'north' ? 'worcester' : 'north')
       // Beside the train the other branch of a folded line lies at the same distance from the fold.
-      if (fold && near(s, s + TILE_M) < BRANCH_M) for (const m of [2 * fold.foldS - s, 2 * fold.foldS - s - TILE_M]) if ((m < fold.foldS) !== (s < fold.foldS)) add(floorTile(m), null, near(s, s + TILE_M))
+      if (fold && near(s, s + TILE_M) < BRANCH_M && (!levelledAt(fold) || Math.abs(s - fold.foldS) < SHARED_WAY_M - 3 * TILE_M)) for (const m of [2 * fold.foldS - s, 2 * fold.foldS - s - TILE_M]) if ((m < fold.foldS) !== (s < fold.foldS)) add(floorTile(m), null, near(s, s + TILE_M))
     }
     return [...out.values()].map((t) => (fold ? { ...t, out: at > fold.foldS } : t))
   }
 
   /** Where the line lies at the ends of a piece. It moves when the route is laid out anew or a measured line arrives. */
   poseOf({ strands }: Tile): number[] {
-    return strands.flatMap(({ leg, from, to }) => this.onLeg(leg, () => [from, to].flatMap((s) => { const p = this.source.spline.sampleWorldPosition(s, new THREE.Vector3()); return [p.x, p.y, p.z, this.source.secondElsewhere(s) ? 0 : secondTrackAt(this.source.spline, s) ?? 0] })))
+    return strands.flatMap(({ leg, from, to }) => this.onLeg(leg, () => [from, to].flatMap((s) => { const p = this.source.spline.sampleWorldPosition(s, new THREE.Vector3()); return [p.x, p.y, p.z, this.source.secondElsewhere(s) ? 0 : secondTrackAt(this.source.spline, s)?.m ?? 0] })))
   }
 
   forget(): void { this.partedAt.clear() }
@@ -243,14 +266,14 @@ export class LineLayer {
   network(tile: Tile): { net: TrackNetwork; origin: V3; own: (track: number, along: number) => boolean; sAt: (track: number, along: number) => number } {
     const { fold, strands } = tile, near = fold ?? (this.source.spline.bostonDeparture ? null : terminusFoldNear(strands[0].from, SHARED_WAY_M)), foldS = near?.foldS
     const p = this.onLeg(strands[0].leg, () => this.source.spline.sampleWorldPosition(strands[0].from, new THREE.Vector3())), origin: V3 = [p.x, p.y, p.z]
-    const other = near && tile.out !== undefined && !surveyedLineAt(near.throatS + 1) ? { fold: near, out: tile.out } : undefined
-    const tracks: (NetTrack & { s0: number })[] = [], range: (Strand | null)[] = []
+    const other = near && tile.out !== undefined ? { fold: near, out: tile.out } : undefined
+    const tracks: (NetTrack & { s0: number })[] = [], range: (Strand | null)[] = [], shared = (other && sharedWay(this.source.spline, other.fold)?.from) ?? Infinity
     const lay = (strand: Strand, branch: boolean, drawn: boolean) => {
       const { leg, from, to } = strand, s0 = floorTile(from)
       const hi = to === foldS ? to : to + BESIDE_M, lo = branch ? from : from - BESIDE_M
       this.onLeg(leg, () => {
         const rows = this.rows(lo, hi, [from, to], foldS, other)
-        const made = branch && fold ? this.tracks(rows, s0, origin, (s, x, z) => this.inbound(fold, s, x, z) < ONE_TRACK_M, fold.throatS) : this.tracks(rows, s0, origin)
+        const made = branch && fold ? this.tracks(rows, s0, origin, (s, x, z) => s - fold.foldS < shared && this.inbound(fold, s, x, z) < ONE_TRACK_M, fold.throatS) : this.tracks(rows, s0, origin)
         for (const t of made) { tracks.push({ ...t, rank: tracks.length }); range.push(drawn ? strand : null) }
       })
     }

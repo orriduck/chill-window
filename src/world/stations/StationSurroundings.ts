@@ -509,8 +509,8 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       ranges.forEach(([a0, a1], branch) => {
         for (let s = Math.ceil((stopS + a0 - first) / pitchM) * pitchM + first; s <= stopS + a1; s += pitchM) {
           placerWork.samples++
-          const p = spline.sampleLocal(s)
-          out.push({ s, branch, x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z, railY: p.worldPos.y - anchor.y, secondTrackM: secondTrackAt(spline as LinePoints, s) ?? 0 })
+          const p = spline.sampleLocal(s), t2 = secondTrackAt(spline as LinePoints, s)
+          out.push({ s, branch, x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z, railY: p.worldPos.y - anchor.y, secondTrackM: t2?.m ?? 0, secondUpM: t2?.up ?? 0 })
         }
       })
       return out

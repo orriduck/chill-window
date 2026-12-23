@@ -25,6 +25,8 @@ export interface KitLineRow {
   railY: number
   /** Metres to the second track on the right of the departure line. */
   secondTrackM?: number
+  /** How much higher that track lies. */
+  secondUpM?: number
 }
 
 export interface KitTrackPlacer {

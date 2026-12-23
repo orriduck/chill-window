@@ -16,6 +16,7 @@ import {
 } from 'three/tsl'
 import { WIRE_FADE_END_M, WIRE_FADE_START_M, WIRE_MIN_SCREEN_PX, WIRE_PHYSICAL_HALF_WIDTH_M, createCatenaryWireMaterial, wirePxScale } from './catenaryWire'
 import { DOUBLE_TRACK_CENTER_LAT_M, DOUBLE_TRACK_SPACING_M, getLegAtDistance } from '../GlobalRailNetwork'
+import { trackGrassShare } from '../trackClearance'
 import { onStationKitViaduct, underYardGantry } from '../stations/stationKits'
 import { SINGLE_TRACK_M, surveyedSecondTrackDrop } from '../surveyedRail'
 import { TERMINUS_CAR_COUNT, TERMINUS_CAR_PITCH_M } from '../terminus'
@@ -598,7 +599,7 @@ export class RailwayContinuitySystem {
         if ((legScapeCover(s, side * 60)?.built ?? 1) < FENCE_MIN_BUILT) continue
         const wx = smp.worldPos.x + smp.flatRight.x * lat
         const wz = smp.worldPos.z + smp.flatRight.z * lat
-        if (ctx.insideCity?.(s, wx, wz)) {
+        if (ctx.insideCity?.(s, wx, wz) || trackGrassShare(wx, wz) === 0) {
           continue
         }
         const gy = ctx.sampleGroundY ? ctx.sampleGroundY(smp, lat) : smp.pos.y - 0.42

@@ -3533,7 +3533,7 @@ export function kitTracks(graph: KitTrackGraph, placer: KitPlacer, ex: KitExclus
     for (const r of rows) if (r.branch === branch) {
       const left = second ? -(r.secondTrackM ?? DOUBLE_TRACK_SPACING_M) : 0
       if (second && left > -0.1) { close(); continue }
-      open.push({ x: r.x + r.lx * left, y: r.railY, z: r.z + r.lz * left, px: r.lx, pz: r.lz, along: r.s - s0, toeY: r.railY })
+      open.push({ x: r.x + r.lx * left, y: r.railY + (second ? r.secondUpM ?? 0 : 0), z: r.z + r.lz * left, px: r.lx, pz: r.lz, along: r.s - s0, toeY: r.railY })
     }
     close()
   }
