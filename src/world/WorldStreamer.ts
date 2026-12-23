@@ -56,6 +56,7 @@ import {
   TERRAIN_LATERAL_OFFSETS,
   isCityCover,
   isBelowWaterPlane,
+  isSurveyedCorridor,
   WorldSpline,
   evaluateTrack2LateralOffset,
   getSegmentLevelCrossingS,
@@ -2395,7 +2396,7 @@ export class WorldStreamer {
       ) {
         for (let step = 1; step < 12 && fenceCount < MAX_SNOW_FENCES; step += 2) {
           const s = sStart + (step / 12) * CHUNK_LENGTH_M
-          if ((this.spline.bostonDeparture && s > THROAT_S) || isTerminusReturnS(s)) continue
+          if ((this.spline.bostonDeparture && s > THROAT_S) || isTerminusReturnS(s) || isSurveyedCorridor(s)) continue
           const smp = this.spline.sampleLocal(s)
           const lat = -8.4
           const py = this.unifiedSurface.evaluateCorridorPoint(smp, lat).height

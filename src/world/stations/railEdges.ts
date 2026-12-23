@@ -1,0 +1,346 @@
+import { decodeKitRoad, orientTri, pushVert, rgb, EDGE_CONCRETE_CODE, EDGE_HEDGE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, SURF_PLAIN, type Acc, type KitPlacer, type StationKitData } from './StationKitGeometry'
+import { openingDepth, type Trackside } from './trackside'
+
+/**
+ * What stands between a surveyed line and the land beside it. The kind follows from the measured ground and the
+ * houses nearby: a wall at the foot of a cutting with a fence and trees on its rim, a noise wall where houses
+ * stand level with the line, a rail on posts elsewhere.
+ */
+export interface EdgeStyle {
+  bankWallM: number
+  tallWallM: number
+  noiseWallM: number
+  /** Side with the open view: lower walls there keep it over the sill of the window. */
+  openSide: -1 | 1 | 0
+  openNoiseWallM: number
+  rimTreePitchM: number
+}
+
+/** Swiss main line, after cab views of the Zürich lake line. */
+export const SWISS_EDGES: EdgeStyle = { bankWallM: 1.5, tallWallM: 4.2, noiseWallM: 2, openSide: -1, openNoiseWallM: 1.1, rimTreePitchM: 11 }
+
+export type EdgeKind = 'none' | 'bank' | 'noise' | 'rail'
+
+const ROW_M = 10
+export const EDGE_CHUNK_M = 1_200
+/** Clear of the masts of the game line, and of the bed of a surveyed track. */
+const GAME_TRACK_CLEAR_M = 5.2
+const KIT_TRACK_CLEAR_M = 3.4
+const TRACK_REACH_M = 24
+const BANK_NEAR_M = 1.6
+const BANK_FAR_M = 3.2
+const HOUSE_REACH_M = 40
+const MIN_RUN_ROWS = 6
+const RIM_MIN_M = 3
+const RIM_REACH_M = 40
+/** Terrain columns beside the line; a wall on one of them stands at the foot of the bank. */
+const TERRAIN_COLUMNS_M = [7.5, 11.5, 18, 28]
+const FOOT_RISE_M = 0.7
+const FOOT_REACH_M = 7
+
+/** Kind of edge for ground `near` (6 m behind the edge) and `far` (14 m behind it) over the rail. */
+export function edgeKind(near: number, far: number, houses: boolean): EdgeKind {
+  if (near > BANK_NEAR_M || far > BANK_FAR_M) return 'bank'
+  return houses && near > -3.5 ? 'noise' : 'rail'
+}
+
+/** Where the wall of a bank stands: the last terrain column still level with the bed, never nearer than `clear`. */
+export function footOf(over: (lat: number) => number, clear: number): number {
+  let foot = clear
+  for (const lat of TERRAIN_COLUMNS_M) if (lat > clear && lat <= clear + FOOT_REACH_M && over(lat) < FOOT_RISE_M) foot = lat
+  return foot
+}
+
+/** Top of the wall of a bank, from the ground `behind` it: a low wall under a gentle slope, up to `tallWallM` under a steep one. */
+export function wallTop(behind: (m: number) => number, style: EdgeStyle): number {
+  const slope = (behind(6) - behind(0)) / 6, steep = Math.min(1, Math.max(0, (slope - 0.6) / 0.4))
+  return Math.min(style.tallWallM, Math.max(style.bankWallM, behind(1.2 + 2.3 * steep) + 0.35))
+}
+
+/** Runs shorter than `minRows` take the kind of the run before them. Gaps (`none`) stay. */
+export function mergeShortRuns(kinds: EdgeKind[], minRows: number): EdgeKind[] {
+  const out = [...kinds]
+  for (let i = 0; i < out.length; ) {
+    let j = i
+    while (j < out.length && out[j] === out[i]) j++
+    if (out[i] !== 'none' && j - i < minRows && i > 0 && out[i - 1] !== 'none') out.fill(out[i - 1], i, j)
+    i = j
+  }
+  return out
+}
+
+interface EdgeRow { past: number; x: number; z: number; y: number; rx: number; rz: number; open: boolean }
+
+class PointGrid {
+  private readonly cells = new Map<string, number[]>()
+  constructor(private readonly size: number) {}
+  add(x: number, z: number, r = 0): void {
+    const k = `${Math.floor(x / this.size)},${Math.floor(z / this.size)}`
+    const list = this.cells.get(k)
+    if (list) list.push(x, z, r)
+    else this.cells.set(k, [x, z, r])
+  }
+  within(x: number, z: number, reach: number): boolean {
+    const n = Math.ceil(reach / this.size), cx = Math.floor(x / this.size), cz = Math.floor(z / this.size)
+    for (let i = cx - n; i <= cx + n; i++) for (let j = cz - n; j <= cz + n; j++) {
+      const list = this.cells.get(`${i},${j}`)
+      if (list) for (let k = 0; k < list.length; k += 3) if (Math.hypot(list[k] - x, list[k + 1] - z) < reach + list[k + 2]) return true
+    }
+    return false
+  }
+}
+
+function pointsAlong(flat: readonly number[], offset: number, step: number, visit: (a: number, l: number) => void): void {
+  for (let i = offset; i + 3 < flat.length; i += 2) {
+    const a = flat[i] / 10, l = flat[i + 1] / 10, da = flat[i + 2] / 10 - a, dl = flat[i + 3] / 10 - l
+    const n = Math.max(1, Math.ceil(Math.hypot(da, dl) / step))
+    for (let k = 0; k <= n; k++) visit(a + (da * k) / n, l + (dl * k) / n)
+  }
+}
+
+const hash = (n: number) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v) }
+
+/** Builds the edges into one accumulator per stretch of `EDGE_CHUNK_M` and returns the trees of the rims as [along, left] in decimetres. */
+export function buildRailEdges(kit: StationKitData, placer: KitPlacer, side: Trackside, covered: (pastFoldM: number) => boolean, chunkOf: (index: number) => Acc, style: EdgeStyle = SWISS_EDGES): number[] {
+  const first = side.startM, last = side.startM + (side.rows - 1) * side.stepM - 100
+  const rows: EdgeRow[] = []
+  for (let past = first; past <= last; past += ROW_M) {
+    const p = placer.departure!(past)
+    rows.push({ past, x: p.x, z: p.z, y: p.y, rx: -p.lx, rz: -p.lz, open: !covered(past) && !covered(past - 6) && !covered(past + 6) && openingDepth(side, past) === null })
+  }
+  const toWorld = (a: number, l: number): [number, number] => [placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l]
+  const houses = new PointGrid(20), roads = new PointGrid(20)
+  for (const ring of [kit.b, kit.c, kit.d, kit.e]) for (const row of ring ?? []) pointsAlong([...row, row[1], row[2]], 1, 8, (a, l) => houses.add(...toWorld(a, l)))
+  for (const row of kit.roads) {
+    const dec = decodeKitRoad(row)
+    pointsAlong(row, dec.coordOffset, 4, (a, l) => roads.add(...toWorld(a, l), dec.halfWidthM))
+  }
+
+  const outer = [rows.map(() => 0), rows.map(() => 0)]
+  const near = new Map<string, number[]>()
+  rows.forEach((r, i) => { const k = `${Math.floor(r.x / 40)},${Math.floor(r.z / 40)}`; near.set(k, [...(near.get(k) ?? []), i]) })
+  for (const rail of kit.rails ?? []) pointsAlong(rail, 0, 5, (a, l) => {
+    const [x, z] = toWorld(a, l)
+    let best = -1, bestD = TRACK_REACH_M + 2
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const k of near.get(`${Math.floor(x / 40) + i},${Math.floor(z / 40) + j}`) ?? []) {
+      const d = Math.hypot(rows[k].x - x, rows[k].z - z)
+      if (d < bestD) { bestD = d; best = k }
+    }
+    if (best < 0) return
+    const r = rows[best], lat = (x - r.x) * r.rx + (z - r.z) * r.rz
+    if (lat < 0) outer[0][best] = Math.max(outer[0][best], -lat)
+    else outer[1][best] = Math.max(outer[1][best], lat)
+  })
+
+  const trees: number[] = []
+  for (const s of [0, 1]) {
+    const sign = s ? 1 : -1
+    const own = GAME_TRACK_CLEAR_M + (s ? 4.2 : 0)
+    const tracks = outer[s]
+    const edge = rows.map((_, i) => {
+      let m = 0
+      for (let k = Math.max(0, i - 3); k <= Math.min(rows.length - 1, i + 3); k++) m = Math.max(m, tracks[k])
+      return Math.max(own, m + KIT_TRACK_CLEAR_M)
+    })
+    const eased = edge.map((_, i) => { let v = 0, n = 0; for (let k = Math.max(0, i - 3); k <= Math.min(rows.length - 1, i + 3); k++) { v += edge[k]; n++ } return Math.max(v / n, tracks[i] ? tracks[i] + KIT_TRACK_CLEAR_M - 0.5 : own) })
+    const at = (i: number, lat: number): [number, number] => [rows[i].x + rows[i].rx * lat * sign, rows[i].z + rows[i].rz * lat * sign]
+    const over = (i: number, lat: number) => placer.ground(...at(i, lat)).mid - rows[i].y
+    const kinds = mergeShortRuns(rows.map((r, i) => {
+      if (!r.open || eased[i] > TRACK_REACH_M) return 'none'
+      return edgeKind(over(i, eased[i] + 6), over(i, eased[i] + 14), houses.within(...at(i, eased[i] + 12), HOUSE_REACH_M - 12))
+    }), MIN_RUN_ROWS)
+    const noiseTop = style.openSide === sign ? style.openNoiseWallM : style.noiseWallM
+    const raw = rows.map((_, i) => (kinds[i] === 'bank' ? footOf((lat) => over(i, lat), eased[i]) : eased[i]))
+    const foot = raw.map((_, i) => { let v = 0, n = 0; for (let k = Math.max(0, i - 2); k <= Math.min(rows.length - 1, i + 2); k++) { v += Math.min(raw[k], raw[i] + 1); n++ } return Math.max(v / n, eased[i]) })
+    const strips = new StripSet(chunkOf)
+    const point = (i: number, lat: number, lo: number, hi: number): StripPoint => {
+      const [x, z] = at(i, lat)
+      return { x, z, base: rows[i].y, lo, hi, u: (rows[i].past - first) % EDGE_CHUNK_M }
+    }
+
+    for (let i = 0; i + 1 < rows.length; i++) {
+      const kind = kinds[i]
+      if (kind === 'none' || kinds[i + 1] === 'none') continue
+      const chunk = Math.floor((rows[i].past - first) / EDGE_CHUNK_M)
+      const both = (f: (k: number) => StripPoint): [StripPoint, StripPoint] => {
+        const p = f(i), q = f(i + 1)
+        if (q.u < p.u) q.u += EDGE_CHUNK_M
+        return [p, q]
+      }
+      const low = (k: number) => Math.min(over(k, foot[k]), 0) - 0.5
+      if (kind === 'bank') {
+        const top = (k: number) => wallTop((lat) => over(k, foot[k] + lat), style)
+        const tall = Math.max(top(i), top(i + 1)) > TALL_WALL_M
+        strips.add('bank', tall ? 1 : 0, chunk, i, both((k) => point(k, foot[k], low(k), top(k))), (acc, pts) => bankWall(acc, pts, sign, tall))
+      } else if (kind === 'noise' && !roads.within(...at(i, foot[i]), 1)) {
+        strips.add('noise', 0, chunk, i, both((k) => point(k, foot[k], low(k), noiseTop)), (acc, pts) => noiseWall(acc, pts, sign))
+      } else if (kind === 'rail') {
+        strips.add('rail', 0, chunk, i, both((k) => { const g = over(k, foot[k]); return point(k, foot[k], g, g + RAIL_TOP_M) }), (acc, pts) => pipeRail(acc, pts, RAIL_COLOUR))
+        const patch = Math.floor(i / 4)
+        if (hash(patch * 2 + s) > 0.45 && !roads.within(...at(i, foot[i] + 1.6), 2)) {
+          strips.add('shrubs', patch, chunk, i, both((k) => { const g = over(k, foot[k] + 1.4); return point(k, foot[k] + 1.4, g, g + 0.7 + hash(k + 9) * 0.8) }), (acc, pts) => hedge(acc, pts, 1.5))
+        }
+      }
+      if (kind !== 'bank') continue
+      const rim = [i, i + 1].map((k) => rimOf((lat) => over(k, lat), foot[k] + 3))
+      if (!rim[0] || !rim[1] || Math.abs(rim[0] - rim[1]) > 7) continue
+      const ra = at(i, rim[0]), rb = at(i + 1, rim[1])
+      const mid: [number, number] = [(ra[0] + rb[0]) / 2, (ra[1] + rb[1]) / 2]
+      if (roads.within(...ra, 0.8) || roads.within(...rb, 0.8) || roads.within(...mid, 0.8) || houses.within(...mid, 3)) continue
+      const onRim = (h: (k: number) => number) => both((k) => { const lat = rim[k - i], g = over(k, lat); return point(k, lat, g, g + h(k)) })
+      if (s) strips.add('rim', 0, chunk, i, onRim((k) => 1.05 + 0.3 * hash(k)), (acc, pts) => hedge(acc, pts, 0.9))
+      else strips.add('rim', 0, chunk, i, onRim(() => 1.7), (acc, pts) => panelFence(acc, pts))
+      if (hash(rows[i].past + s * 7) < ROW_M / style.rimTreePitchM) {
+        const t = at(i, rim[0] + 2 + hash(i + 3) * 1.5)
+        if (!roads.within(...t, 1) && !houses.within(...t, 4)) trees.push(Math.round((t[0] * placer.fx + t[1] * placer.fz) * 10), Math.round((t[0] * placer.lx + t[1] * placer.lz) * 10))
+      }
+    }
+    strips.flush()
+  }
+  return trees
+}
+
+/** Distance from the track at which a bank reaches its top, or 0 without a real rim. */
+export function rimOf(over: (lat: number) => number, from: number): number {
+  const h: number[] = []
+  for (let lat = from; lat <= RIM_REACH_M; lat += 2) h.push(over(lat))
+  const top = Math.max(...h)
+  if (top < RIM_MIN_M) return 0
+  const k = h.findIndex((v, i) => v > top - 1.2 && (i + 1 >= h.length || h[i + 1] - v < 0.7))
+  return k < 0 ? 0 : from + k * 2
+}
+
+type P3 = [number, number, number]
+
+const TALL_WALL_M = 2.6
+const RAIL_TOP_M = 1.05
+const RAIL_COLOUR = 0x5a5048
+const POST_PITCH_M = 3
+
+/** A point of a strip: `lo` and `hi` are heights over the rail `base`, `u` runs along the line. */
+export interface StripPoint { x: number; z: number; base: number; lo: number; hi: number; u: number }
+
+const STRIP_MAX_M = 40
+const STRIP_SIDE_TOL_M = 0.16
+const STRIP_HEIGHT_TOL_M = 0.2
+
+/** Drops the points that a straight piece passes within the tolerances. */
+export function simplifyStrip(pts: StripPoint[]): StripPoint[] {
+  const fits = (i: number, j: number) => {
+    const a = pts[i], b = pts[j]
+    for (let k = i + 1; k < j; k++) {
+      const p = pts[k], t = (p.u - a.u) / (b.u - a.u)
+      if (Math.hypot(a.x + (b.x - a.x) * t - p.x, a.z + (b.z - a.z) * t - p.z) > STRIP_SIDE_TOL_M) return false
+      for (const h of ['lo', 'hi'] as const) if (Math.abs(a.base + a[h] + (b.base + b[h] - a.base - a[h]) * t - p.base - p[h]) > STRIP_HEIGHT_TOL_M) return false
+    }
+    return true
+  }
+  const out = [pts[0]]
+  for (let i = 0; i < pts.length - 1; ) {
+    let j = i + 1
+    while (j + 1 < pts.length && pts[j + 1].u - pts[i].u <= STRIP_MAX_M && fits(i, j + 1)) j++
+    out.push(pts[j])
+    i = j
+  }
+  return out
+}
+
+/** Joins the pieces of each kind of edge into strips that share their points. */
+class StripSet {
+  private readonly open = new Map<string, { key: string; chunk: number; row: number; pts: StripPoint[]; emit: (acc: Acc, pts: StripPoint[]) => void }>()
+  constructor(private readonly chunkOf: (index: number) => Acc) {}
+  add(kind: string, variant: number, chunk: number, row: number, [a, b]: [StripPoint, StripPoint], emit: (acc: Acc, pts: StripPoint[]) => void): void {
+    const key = `${variant}:${chunk}`, held = this.open.get(kind)
+    if (held && held.key === key && held.row === row) {
+      held.pts.push(b)
+      held.row = row + 1
+      return
+    }
+    if (held) held.emit(this.chunkOf(held.chunk), simplifyStrip(held.pts))
+    this.open.set(kind, { key, chunk, row: row + 1, pts: [a, b], emit })
+  }
+  flush(): void {
+    for (const held of this.open.values()) held.emit(this.chunkOf(held.chunk), simplifyStrip(held.pts))
+    this.open.clear()
+  }
+}
+
+/** Right-hand normal of the strip at each point. */
+function normals(pts: StripPoint[]): [number, number][] {
+  return pts.map((_, i) => {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], len = Math.hypot(b.x - a.x, b.z - a.z) || 1
+    return [-(b.z - a.z) / len, (b.x - a.x) / len]
+  })
+}
+
+/** One face along a strip between two lines, each at a side offset and a height over the rail. `out` and `up` make the normal. */
+function band(acc: Acc, pts: StripPoint[], from: [number, (p: StripPoint) => number], to: [number, (p: StripPoint) => number], out: number, up: number, colour: number, code: number, v?: [number, number]): void {
+  const nrm = normals(pts), c = rgb(colour), len = Math.hypot(out, up)
+  let prev: [number, number] | null = null
+  pts.forEach((p, i) => {
+    const [nx, nz] = nrm[i], y0 = from[1](p), y1 = to[1](p), n: P3 = [(nx * out) / len, up / len, (nz * out) / len]
+    const put = (off: number, y: number, t: number) => pushVert(acc, p.x + nx * off, p.base + y, p.z + nz * off, ...n, c, code, p.u, t)
+    const cur: [number, number] = [put(from[0], y0, v ? v[0] : y0), put(to[0], y1, v ? v[1] : y1)]
+    if (prev) {
+      orientTri(acc, prev[0], cur[0], cur[1], n)
+      orientTri(acc, prev[0], cur[1], prev[1], n)
+    }
+    prev = cur
+  })
+}
+
+/** `side` is the side of the line the wall stands on; its face looks back at the track. */
+function bankWall(acc: Acc, pts: StripPoint[], side: number, tall: boolean): void {
+  const f = -side, top = (p: StripPoint) => p.hi
+  band(acc, pts, [f * 0.2, (p) => p.lo], [f * 0.2, top], f, 0, tall ? 0x8b8880 : 0x5f5c55, tall ? EDGE_CONCRETE_CODE : EDGE_STONE_CODE)
+  coping(acc, pts, f, 0.27, top)
+}
+
+function coping(acc: Acc, pts: StripPoint[], f: number, half: number, y: (p: StripPoint) => number): void {
+  band(acc, pts, [f * half, y], [f * half, (p) => y(p) + 0.14], f, 0, 0xa09c93, EDGE_CONCRETE_CODE)
+  band(acc, pts, [f * half, (p) => y(p) + 0.14], [-f * half, (p) => y(p) + 0.14], 0, 1, 0xa09c93, EDGE_CONCRETE_CODE, [2, 2.4])
+}
+
+function noiseWall(acc: Acc, pts: StripPoint[], side: number): void {
+  for (const f of [-side, side]) {
+    band(acc, pts, [f * 0.15, (p) => p.lo], [f * 0.15, () => 0.1], f, 0, 0x8b8880, EDGE_CONCRETE_CODE)
+    band(acc, pts, [f * 0.07, () => 0.1], [f * 0.07, (p) => p.hi], f, 0, 0x565e62, EDGE_RIB_CODE)
+  }
+  band(acc, pts, [-0.07, (p) => p.hi], [0.07, (p) => p.hi], 0, 1, 0x565e62, EDGE_CONCRETE_CODE, [2, 2.1])
+}
+
+function panelFence(acc: Acc, pts: StripPoint[]): void {
+  for (const f of [1, -1]) band(acc, pts, [f * 0.04, (p) => p.lo - 0.4], [f * 0.04, (p) => p.hi], f, 0, 0x8a8f92, EDGE_RIB_CODE)
+}
+
+/** Two pipes on posts. The pipes and posts have three faces: enough for 5 cm of steel. */
+function pipeRail(acc: Acc, pts: StripPoint[], colour: number): void {
+  for (const h of [0.5, RAIL_TOP_M]) for (const f of [1, -1]) band(acc, pts, [f * 0.03, (p) => p.lo + h - 0.06], [0, (p) => p.lo + h], f, 0.5, colour, SURF_PLAIN)
+  const c = rgb(colour)
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i], b = pts[i + 1], len = Math.hypot(b.x - a.x, b.z - a.z) || 1, n = Math.max(1, Math.round(len / POST_PITCH_M))
+    for (let k = 0; k < n; k++) {
+      const t = k / n, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, y = a.base + a.lo + (b.base + b.lo - a.base - a.lo) * t
+      for (let m = 0; m < 3; m++) {
+        const q = [m, m + 1].map((e) => [x + Math.cos((e * Math.PI * 2) / 3) * 0.045, z + Math.sin((e * Math.PI * 2) / 3) * 0.045])
+        const w = ((m + 0.5) * Math.PI * 2) / 3, nn: P3 = [Math.cos(w), 0, Math.sin(w)]
+        const v = [[q[0], y - 0.3], [q[1], y - 0.3], [q[1], y + RAIL_TOP_M], [q[0], y + RAIL_TOP_M]].map(([xz, h]) => pushVert(acc, (xz as number[])[0], h as number, (xz as number[])[1], ...nn, c, SURF_PLAIN))
+        orientTri(acc, v[0], v[1], v[2], nn)
+        orientTri(acc, v[0], v[2], v[3], nn)
+      }
+    }
+  }
+}
+
+/** The railing of a raised road, between two points with their road heights. */
+export function railing(acc: Acc, a: [number, number], b: [number, number], ground: [number, number], colour: number): void {
+  pipeRail(acc, [{ x: a[0], z: a[1], base: ground[0], lo: 0, hi: RAIL_TOP_M, u: 0 }, { x: b[0], z: b[1], base: ground[1], lo: 0, hi: RAIL_TOP_M, u: Math.hypot(b[0] - a[0], b[1] - a[1]) }], colour)
+}
+
+/** A clipped hedge: two leaning faces and an uneven top. */
+function hedge(acc: Acc, pts: StripPoint[], width: number): void {
+  for (const f of [1, -1]) band(acc, pts, [f * width * 0.5, (p) => p.lo - 0.2], [f * width * 0.34, (p) => p.hi], f, 0.3, HEDGE_COLOUR, EDGE_HEDGE_CODE, [0, 1.1])
+  band(acc, pts, [width * 0.34, (p) => p.hi], [-width * 0.34, (p) => p.hi], 0, 1, HEDGE_COLOUR, EDGE_HEDGE_CODE, [1.2, 1.8])
+}
+
+const HEDGE_COLOUR = 0x39492a

@@ -403,6 +403,7 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
     },
     ...(Number.isFinite(foldAlong)
       ? {
+          foldS: stopS + foldAlong,
           departure(pastFoldM: number) {
             const p = spline.sampleLocal(stopS + foldAlong + pastFoldM)
             return { x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z, y: p.worldPos.y - anchor.y }

@@ -76,7 +76,7 @@ function srgbHexToLinearRgb(hex) {
  * spline, terrain, exclusion, and geometry builders as the client.
  */
 export async function loadBakeModules(server) {
-  const [net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod] = await Promise.all([
+  const [net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod] = await Promise.all([
     server.ssrLoadModule('/src/world/GlobalRailNetwork.ts'),
     server.ssrLoadModule('/src/world/WorldSpline.ts'),
     server.ssrLoadModule('/src/world/UnifiedWorldSurface.ts'),
@@ -85,9 +85,10 @@ export async function loadBakeModules(server) {
     server.ssrLoadModule('/src/world/stations/stationKits.ts'),
     server.ssrLoadModule('/src/world/stations/StationKitGeometry.ts'),
     server.ssrLoadModule('/src/world/stations/StationSurroundings.ts'),
-    server.ssrLoadModule('/src/world/stations/streetPropGeometry.ts')
+    server.ssrLoadModule('/src/world/stations/streetPropGeometry.ts'),
+    server.ssrLoadModule('/src/world/stations/railEdges.ts')
   ])
-  return { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod }
+  return { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod }
 }
 
 /** Splits an accumulator into near (within radiusM of stop) and outer triangles so near streets keep ~1.8 cm XZ + 1 mm Y precision. */
@@ -281,7 +282,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       return row
     }) }
   }
-  const { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod } = mods
+  const { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod } = mods
   const stationIdx = net.getStationIndexById(id)
   if (!stationIdx || stationIdx < 1) throw new Error(`station ${id} not found in GlobalRailNetwork`)
   const stopS = net.getStationStopS(stationIdx)
@@ -330,6 +331,8 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     }, geomMod.railYardAt(kit))
   )
   const compiledRoadGraph = roadGraph === undefined ? loadStationRoadGraph(id) : roadGraph
+  const rampSides = []
+  const farCrossings = geomMod.newAcc()
   const roadSplat = bakeRoadSplat({ kit, placer, ex })
   const approach = id === 'beijing-south' && !compiledRoadGraph ? splitBeijingRoads(kit) : null
   if (approach) {
@@ -341,10 +344,21 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       roadGraph: compiledRoadGraph,
       belowGradeRoads,
       surveyedCutting: Boolean(side),
+      rampSides,
+      farCrossings,
       omitCorridorRoads: Boolean(roadSplat)
     })
   )
-  if (side?.meta.openings) geomMod.buildLineBridges(placer, streets, side.meta.openings.filter(([a]) => a < reachM))
+  const edges = new Map(farCrossings.idx.length ? [['far', farCrossings]] : [])
+  if (side) {
+    const fold = placer.foldS
+    const chunkOf = k => { if (!edges.has(k)) edges.set(k, geomMod.newAcc()); return edges.get(k) }
+    const track = kitsMod.makeTrackside(side.meta, side.h)
+    const rimTrees = edgeMod.buildRailEdges(kit, placer, track, past => splineMod.computeTunnelFactor(fold + past) > 0.05, chunkOf)
+    for (const opening of track.openings ?? []) geomMod.buildLineBridges(placer, chunkOf(Math.floor((opening[0] - track.startM) / edgeMod.EDGE_CHUNK_M)), [opening])
+    for (const { a, b, y } of rampSides) edgeMod.railing(chunkOf(-1), a, b, y, 0x565c60)
+    kit = { ...kit, rimTrees }
+  }
   if (!compiledRoadGraph) addShenlanApproach(kit, placer, ex, geomMod, streets)
   drain(geomMod.buildTram(kit, placer, ex, streets, ROAD_MAX_DIST_M))
 
@@ -379,6 +393,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   const { near: streetsNear, outer: streetsOuter } = splitAccByRadius(streets, NEAR_STREET_RADIUS_M, geomMod.newAcc)
   addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_roads_near`, ring: 'roads', acc: streetsNear, nonUniformY: true, wrapSpanY: true })
   addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_roads_outer`, ring: 'roads', acc: streetsOuter, nonUniformY: true, wrapSpanY: true, spanScale: 0.1, normalSnap: 8 })
+  for (const [k, acc] of edges) addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_edges_${k}`, ring: 'roads', acc, spanScale: 0.04 })
   // Preserve each original Ring C lattice (33ce2a44, Hongqiao f92a885e2086,
   // Beijing South 1f1084505a4d) when extending the terrain disk.
   // A changed distant ground extreme otherwise moves buildings inside the preserved city.
@@ -505,6 +520,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     ...(kit.lc ? { lc: kit.lc } : {}),
     ...(kit.green ? { green: kit.green } : {}),
     ...(kit.trees ? { trees: kit.trees } : {}),
+    ...(kit.rimTrees ? { rimTrees: kit.rimTrees } : {}),
     c: kit.c ?? [],
     d: kit.d ?? [],
     roads: [],
