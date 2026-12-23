@@ -60,6 +60,39 @@ for id, station in stations.items():
     if station['countQuality'] != 'unknown':
         yard_sources['one-or-more-sourced-counts'] += 1
 
+audit_name = manifest['independentLayers'].get('stationAerialCountAudit')
+if audit_name:
+    audit = read(audit_name)
+    rows = audit['counts']
+    assert set(rows) <= set(stations)
+    assert len(rows) == manifest['aerialStationAudit']['reviewed']
+    observed = 0
+    for id, row in rows.items():
+        brief = stations[id]['aerialCounts']
+        assert brief['path'] == audit_name and brief['status'] == row['reviewStatus']
+        assert brief['platforms'] == row['platformsObserved']
+        assert brief['platformAdjacentTracks'] == row['platformAdjacentTracksObserved']
+        assert row['facilityTrackCount'] is None
+        ll(row['imageReview']['anchorLonLat'])
+        assert row['imageReview']['nativeResolutionM'] > 0
+        if row['reviewStatus'] == 'observed-passenger-layout':
+            observed += 1
+            assert row['platformsObserved'] > 0 and row['platformAdjacentTracksObserved'] > 0
+            card = read(stations[id]['path'])['map']
+            rail_ids = {int(r['id'].split('/')[-1]) for r in card['rails'] if r['kind'] == 'rail'}
+            platform_ids = {int(p['id'].split('/')[-1]) for p in card['station']['platforms']}
+            assert set(row['adjacentOsmWaysConfirmed']) <= rail_ids, id
+            assert set(row['platformOsmFeatures']) <= platform_ids, id
+            section = row['openCrossSection']
+            if section:
+                assert section['tracksObserved'] == len(set(section['correspondingOsmWays']))
+                assert set(section['correspondingOsmWays']) <= rail_ids, id
+        else:
+            assert row['reviewStatus'] == 'unresolved'
+            assert row['platformsObserved'] is None and row['platformAdjacentTracksObserved'] is None
+    assert manifest['aerialStationAudit']['observed'] == observed
+    assert manifest['aerialStationAudit']['unresolved'] == len(rows) - observed
+
 graph = read('route-graph.json.gz')
 routes = graph['legs']
 assert len(routes) == len(route_features) == manifest['legCount']

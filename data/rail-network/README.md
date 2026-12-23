@@ -17,6 +17,7 @@ python3 tools/rail-network/check.py
 | `routes.geojson.gz` | 全部区间的地图线或显式换乘。按 `kind` 着色，跨日期线的线已拆开。 |
 | `route-graph.json.gz` | 有向 OSM way 片段，精确节点 ID、原始坐标与标签，站内过轨或换端提示。负 way ID 表示逆向。 |
 | `stations/<id>.json.gz` | 站场与周边地图，含站台、站房、道路、水面和绿地。可用时附 10.5 km 检索范围的原始铁路节点、接点和结构标签。 |
+| `aerial/station-count-audit.json.gz` | 航片补核。逐站列可见站台、贴台股道、局部横断面和影像日期。 |
 | `boston-portland.json.gz` | 波士顿南站 4 道、Worcester 停稳换端、PTC 实站的已复用原型。包含支线连接点、方向、原线路输入和限制。 |
 | `boston-portland-stations.json.gz` | 原型沿途站区与铁路位置索引，区分贴台、旁经和终点。 |
 | `narn/north-america.geojson.gz`、`narn/arcs.json.gz` | 美国交通部独立的北美铁路走廊图层及有向 FRA arc 原始几何。接点偏差单列。 |
@@ -39,6 +40,12 @@ python3 tools/rail-network/check.py
 - `junctions` 包含分支候选、标签节点和止挡。每个 arm 为 `[way ID, 邻接 node ID]`。几何走法为 `[来 way, 来 node, 去 way, 去 node, 转角（度）]`，只表示连通形状。主走线、岔型和许可分别保留，缺证留空。线路严格通过共享节点连接。
 - `counts.platforms` 是实物站台，`tracks` 是轨道，`faces` 是可服务站台面。三项需独立核对。来源为项目站卡、历史官方资料或空值。周边 OSM 要素数只代表地图收录量。站芯模板供渲染参考。苏黎世站卡的 8 台 16 线只覆盖地面大厅。
 - 苏黎世和虹桥保存站芯附近候选运行线的 2 m 水平重采样，原始 OSM 折线未再简化。限值只是取样间距。缺少实测轨顶、坡度和横坡时保留空值。瑞士官方三维轴先独立存档，轨轴高度与逐股钢轨顶高须核对应关系后再赋值。道路高度、地表模型和城市建筑高度各自有用途。
+
+### 航片补核
+
+`manifest.json` 中的 `aerialCounts` 带到逐站复核记录。以车站建筑、步道和站台边缘定位客运区，再在无遮挡的一段数钢轨中心线。把实体站台、紧贴上客边的轨道、横断面内可见的其他轨道各自记录。横断面位置用现有的 `along` 米数，左右范围另列。原站场总线数继续用 `counts.tracks`，满场细节需要完整可见范围或站场图。树影、列车和顶棚挡住的观测记录为 `unresolved`。
+
+影像来自 [Esri World Imagery](https://www.arcgis.com/home/item.html?id=2a060171c43e44888911e0d89145fd0c)。逐站记录影像服务的来源、参考点日期、分辨率、照片覆盖和可复查请求。轨道已配准时附 OSM ID。Rochester 和 Albany-Rensselaer 另附运营方或州交通厅的轨道说明。交付物为计数、文字与来源记录。
 
 ## 来源与复跑
 
