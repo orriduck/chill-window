@@ -9,7 +9,7 @@
 // +y = up, +z = forward along the straight platform). At runtime `StationSurroundings` positions `kit.group` at
 // `anchor - originOffset` and sets `rotation.y = atan2(fx, fz)`.
 
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Document, NodeIO } from '@gltf-transform/core'
@@ -48,6 +48,23 @@ export function loadStationRoadGraph(id, rootDir = REPO_ROOT) {
   const osmPath = join(rootDir, 'docs/landscape/stations/osm', `${id}.json`)
   const osm = existsSync(osmPath) ? JSON.parse(readFileSync(osmPath, 'utf8')) : null
   return serializeRoadGraph(compileRoadGraph({ streets, osm }))
+}
+
+/** Whether a point (track-local metres) lies in the strip beside an open line whose streets are models (tools/station-refs/legroads.py). */
+function modelledStreets(id, placer, stopS) {
+  const dir = join(REPO_ROOT, 'tools/station-refs/lines')
+  const lines = readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8'))).filter((l) => l.roads)
+  const out = lines.find((l) => l.from === id)?.roads, back = lines.find((l) => l.to === id)?.roads
+  if (!out && !back) return null
+  const [near, far] = [out?.reachM ?? [[0, 0]], back?.reachM.at(-1)[1] ?? 0]
+  return (x, z) => {
+    const past = placer.routeS(x, z) - placer.foldS, left = Math.abs(placer.track(x, z)[1])
+    if (placer.routeS(x, z) < stopS) return left < far
+    const i = near.findIndex(([m]) => m > past)
+    if (i <= 0) return left < near.at(i)[1]
+    const [a, b] = [near[i - 1], near[i]]
+    return left < a[1] + ((b[1] - a[1]) * (past - a[0])) / (b[0] - a[0])
+  }
 }
 
 let ioPromise = null
@@ -332,6 +349,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
 
   addDistrictDetails(kit, placements, placer, geomMod, ringA)
   record('ring A', ringA)
+  const modelled = modelledStreets(id, placer, stopS)
   const streets = geomMod.newAcc()
   const water = geomMod.kitWater(kit)
   const reachM = Math.max(ROAD_MAX_DIST_M, kit.rM ?? 0)
@@ -349,14 +367,15 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   drain(
     geomMod.buildGround(placer, below, streets, ROAD_MAX_DIST_M, water, classOf, {
       radiusM: reachM,
-      keep: (al, lf) => cityTiles.has(kitsMod.builtUpTileKey(Math.floor(al / tileM), Math.floor(lf / tileM)))
+      // Square paving with cut edges filled the gaps between painted streets. The modelled ones need none.
+      keep: (al, lf) => !modelled?.(placer.fx * al + placer.lx * lf, placer.fz * al + placer.lz * lf) && cityTiles.has(kitsMod.builtUpTileKey(Math.floor(al / tileM), Math.floor(lf / tileM)))
     }, geomMod.railYardAt(kit))
   )
   record('city ground', streets)
   const compiledRoadGraph = roadGraph === undefined ? loadStationRoadGraph(id) : roadGraph
   const rampSides = []
   const farCrossings = geomMod.newAcc()
-  const roadSplat = bakeRoadSplat({ kit, placer, ex: below })
+  const roadSplat = bakeRoadSplat({ kit, placer, ex: below, modelled })
   const approach = id === 'beijing-south' && !compiledRoadGraph ? splitBeijingRoads(kit) : null
   if (approach) {
     drain(geomMod.buildRoads(kit, placer, ex, streets, reachM, { roadGraph: approach.roadGraph, omitCorridorRoads: true }))
@@ -369,7 +388,8 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       surveyedCutting: beside ? along => kitsMod.hasTrackside(beside, along) : undefined,
       rampSides,
       farCrossings,
-      omitCorridorRoads: Boolean(roadSplat)
+      omitCorridorRoads: Boolean(roadSplat),
+      modelledStreets: modelled ?? undefined
     })
   )
   record('roads', streets)

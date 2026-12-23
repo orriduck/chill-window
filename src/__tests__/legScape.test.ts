@@ -5,9 +5,9 @@ import { TOWNS } from '../generated/lines/zurich-sargans/towns'
 import { LegTowns, decodeTowns } from '../world/stations/LegTowns'
 import { GRASS, buildRingB, groundClasses, newAcc, type KitPlacer, type StationKitData } from '../world/stations/StationKitGeometry'
 import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
-import { applyLegScape, legLakeOverStop, legLineAt, legScapeCover, legScapePast, legScapeShare } from '../world/legScape'
+import { applyLegScape, legLakeOverStop, legLineAt, legScapeCover, legScapePast, legScapeShare, legScapeStopS } from '../world/legScape'
 import { UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
-import { WorldSpline, computeTunnelFactor } from '../world/WorldSpline'
+import { WorldSpline, computeTunnelFactor, evaluateElevation } from '../world/WorldSpline'
 
 function ground(at: number) {
   const spline = new WorldSpline(at)
@@ -130,5 +130,24 @@ describe('measured land beside the open line Zürich-Sargans', () => {
     expect(m.max.y + y).toBeLessThan(260)
     towns.update(at + 200_000, 1, 1)
     expect(group.children).toHaveLength(0)
+  }, 60_000)
+
+  it('puts no house in Lake Zürich where the bend of the game carries a village over the water', () => {
+    const at = 21_600, { spline, surface } = ground(at), { line, past, toGame } = legLineAt(at, 0)!
+    const houses = decodeTowns(TOWNS).map((h) => ({ ...h, past: toGame(h.past) })).filter((h) => Math.abs(h.past - past) < 500 && h.lateralM < 0)
+    const towns = new LegTowns(spline, surface, new THREE.MeshStandardNodeMaterial()), lake = evaluateElevation(legScapeStopS(at)) + legLakeOverStop(at)!
+    Object.assign(towns, { line, houses })
+    towns.update(at, 1, 60_000)
+    let corners = 0, wet = 0
+    towns.group.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return
+      const p = o.geometry.getAttribute('position'), base = o.parent!.position
+      for (let i = 0; i < p.count; i += 5) {
+        corners++
+        if (surface.evaluateWorldSurface(p.getX(i) + base.x + spline.originOffset.x, p.getZ(i) + base.z + spline.originOffset.z).height < lake - 0.5) wet++
+      }
+    })
+    expect(corners).toBeGreaterThan(500)
+    expect(wet / corners).toBeLessThan(0.01)
   }, 60_000)
 })

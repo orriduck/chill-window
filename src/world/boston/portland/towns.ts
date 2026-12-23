@@ -12,10 +12,9 @@ const look = {
 }
 const dryM = 0.8
 const roadPaint = roadMarkingColours('USA')
-const slope = { share: 0.4, footM: 3, floorsM: 9 }
 const LINES: Record<Leg, TownLine> = {
-  worcester: { towns: () => import('./towns/west').then(m => m.TOWNS), roads: () => import('./towns/westRoads').then(m => m.ROADS), look, dryM, slope, roadPaint },
-  north: { towns: () => import('./towns/north').then(m => m.TOWNS), roads: () => import('./towns/northRoads').then(m => m.ROADS), look, dryM, slope, roadPaint }
+  worcester: { towns: () => import('./towns/west').then(m => m.TOWNS), roads: () => import('./towns/westRoads').then(m => m.ROADS), look, dryM, roadPaint },
+  north: { towns: () => import('./towns/north').then(m => m.TOWNS), roads: () => import('./towns/northRoads').then(m => m.ROADS), look, dryM, roadPaint }
 }
 /** Brings the start of both legs, 72.5 km before Boston South, to a positive distance. */
 const LEAD_M = 74_000

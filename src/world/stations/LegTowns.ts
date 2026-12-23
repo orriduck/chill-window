@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
-import { legLineAt, legScapeCover } from '../legScape'
+import { legLakeOverStop, legLineAt, legScapeCover, legScapeStopS } from '../legScape'
+import { evaluateElevation } from '../WorldSpline'
 import type { TownData } from '../measuredLine'
 import { HouseFootprints, setLegHouses, stopGroundNear } from './houseFootprints'
 import { buildTownRoad, decodeRoads, roadGround, roadRings, roadsBetween, type RoadData, type TownRoads } from './legRoads'
@@ -12,11 +13,15 @@ import type { StationSplineLike, StationSurfaceLike } from './StationSurrounding
 const TILE_M = 3_000
 const SHOW_M = 5_000
 export const TOWN_REACH_M = 6_500
+/** The streets of a line start 2 km from its stop, and its measured land up to 8 km: the data load at the stop. */
+const LINE_LEAD_M = 8_100
 /** Outside this distance from the line a house stands on one height sample. */
 const CORNERS_WITHIN_M = 750
 const BED_CLEAR_M = 13
 /** A house does not stand on ground that falls more than this share of its length. */
 const MAX_FALL = 0.45
+/** Houses stand in a slope: up to `share` of the height goes into the hill, the foundation shows at most `footM`, and up to `floorsM` of more floors show below. */
+const SLOPE = { share: 0.4, footM: 3, floorsM: 9 }
 const FOOT_M = 1.6
 const FAR_FOOT_M = 5
 const REVEAL_SECONDS = 1.6
@@ -39,8 +44,6 @@ export interface TownLine {
   look?: TownLook
   /** No house stands on lower ground: water covers it. */
   dryM?: number
-  /** Houses stand in a slope: up to `share` of the height goes into the hill, the foundation shows at most `footM`, and up to `floorsM` of more floors show below. */
-  slope?: { share: number; footM: number; floorsM: number }
 }
 /** One leg of a route that is not at its place on the world loop. `on` runs with the line of the leg. */
 export interface TownLeg {
@@ -90,6 +93,12 @@ function firstHouse(houses: TownHouse[], past: number): number {
   return lo
 }
 
+/** World height of the lake beside the line. */
+function lakeY(s: number): number {
+  const over = legLakeOverStop(s)
+  return over == null ? -Infinity : evaluateElevation(legScapeStopS(s)) + over
+}
+
 /** World centre of a house and its long axis. */
 function placeHouse(spline: StationSplineLike, baseS: number, h: TownHouse): { x: number; z: number; ux: number; uz: number } {
   const p = spline.sampleLocal(baseS + h.past)
@@ -135,7 +144,7 @@ export class LegTowns {
 
   private placeAt(s: number): TownPlace | null {
     const own = this.ownLeg()
-    return own ? own.place(s) : own === null ? legLineAt(s, TOWN_REACH_M) : null
+    return own ? own.place(s) : own === null ? legLineAt(s, LINE_LEAD_M) : null
   }
 
   update(trainS: number, dt: number, budgetMs: number): void {
@@ -275,20 +284,19 @@ export class LegTowns {
   }
 
   private *build(tile: TownTile, k: number, baseS: number): Generator<void, void, void> {
-    const houses = this.houses!, acc = newAcc(), { anchor } = tile, { look, dryM = -Infinity, slope } = this.line!, leg = (this.ownLeg() || null)?.leg
+    const houses = this.houses!, acc = newAcc(), { anchor } = tile, { look, dryM = -Infinity } = this.line!, leg = (this.ownLeg() || null)?.leg
     for (let i = firstHouse(houses, k * TILE_M); i < houses.length && houses[i].past < (k + 1) * TILE_M; i++) {
       if (i % HOUSES_PER_CLOCK_CHECK === 0) yield
       const h = houses[i]
       if (!h.lengthM) continue
-      const s = baseS + h.past
-      if (legScapeCover(s, h.lateralM)?.lake) continue
       const { x, z, ux, uz } = placeHouse(this.spline, baseS, h)
       const own = this.surface.evaluateWorldSurface(x, z)
       if (own.leg && own.leg !== leg) continue
       if (Math.abs(own.lateralM) < Math.min(Math.abs(h.lateralM), BED_CLEAR_M)) continue
-      if (own.height! < dryM) continue
+      const waterY = Math.max(dryM, lakeY(own.nearestS))
+      if (own.height! < waterY || legScapeCover(own.nearestS, own.lateralM)?.lake) continue
       let base = own.height!, top = base, floors = 0
-      const near = Math.abs(h.lateralM) < CORNERS_WITHIN_M
+      const near = Math.abs(own.lateralM) < CORNERS_WITHIN_M
       if (near) {
         for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
           const du = (a * h.lengthM) / 2, dv = (b * h.widthM) / 2
@@ -296,13 +304,11 @@ export class LegTowns {
           base = Math.min(base, y)
           top = Math.max(top, y)
         }
-        if (top - base > MAX_FALL * h.lengthM) continue
-        if (slope) {
-          const sunk = Math.max(base, top - slope.share * h.heightM)
-          top = Math.min(sunk, base + slope.footM)
-          floors = sunk - top
-          if (floors > slope.floorsM) continue
-        }
+        if (base < waterY || top - base > MAX_FALL * h.lengthM) continue
+        const sunk = Math.max(base, top - SLOPE.share * h.heightM)
+        top = Math.min(sunk, base + SLOPE.footM)
+        floors = sunk - top
+        if (floors > SLOPE.floorsM) continue
       }
       buildTownHouse(acc, i, x - anchor.x, z - anchor.z, ux, uz, h.lengthM / 2, h.widthM / 2, base - anchor.y - (near ? FOOT_M : FAR_FOOT_M), top - anchor.y, h.heightM + floors, look)
     }
@@ -314,7 +320,7 @@ export class LegTowns {
     const streets = newAcc(), ground = roadGround(this.surface, leg), world = this.world(baseS), from = k * TILE_M
     for (const [i, road] of roadsBetween(this.roads, from, from + TILE_M).entries()) {
       if (i % ROADS_PER_CLOCK_CHECK === 0) yield
-      if (road.from >= from) buildTownRoad(streets, road, world, ground, anchor, dryM)
+      if (road.from >= from) buildTownRoad(streets, road, world, ground, anchor, Math.max(dryM, lakeY(baseS + road.from)))
     }
     if (streets.idx.length === 0) return
     yield

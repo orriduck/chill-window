@@ -19,7 +19,8 @@ Order of use is top to bottom. The last column lists what you must still change 
 | `uv run tools/station-refs/openline.py LINE RAIL PROFILE` | OSM rail of the leg, 5 m ground model | `PROFILE` for the next two tools when no survey exists. Its rail height is **estimated** | One source today, `tirol/bake.py`. See "Land and houses without a survey" |
 | `python tools/station-refs/legscape.py LINE PROFILE COVER` | Surveyed or traced rail, OSM land areas, AWS height tiles, zoom 12 | `src/generated/lines/<LINE>/scape.ts`, 26 KB for 80 km | Nothing |
 | `python tools/station-refs/legtowns.py LINE PROFILE BUILDINGS` | Surveyed or traced rail, OSM buildings, the kits at both ends | `src/generated/lines/<LINE>/towns.ts`, 227 KB gzip for 41,458 houses | Nothing |
-| `node tools/station-refs/lib/lines.mjs` | Line settings, the three files above | `src/generated/lines/index.ts`. The game reads this index | Nothing. Run it after each change |
+| `python tools/station-refs/legroads.py LINE PROFILE ROADS` | Surveyed or traced rail, OSM streets, `roads` in the line settings: from, to, reach | `src/generated/lines/<LINE>/roads.ts`, 120 KB gzip for 920 km of streets. 27 s | Nothing. Bake again after it: the painted streets of both kits leave out what it holds |
+| `node tools/station-refs/lib/lines.mjs` | Line settings, the four files above | `src/generated/lines/index.ts`. The game reads this index | Nothing. Run it after each change |
 | `gardenCover` in `public/stations/<id>.json` | Your eye | Open ground of a small town is garden, not paving | Set by hand, from the built share of the blocks. Innsbruck: 0.35 at the median within 800 m of the stop, 0.14 at 2 km; with 0.35 only the dense centre keeps its paving. Sargans has 0.3 |
 | `maxSlope` in `makePlacer` (`StationSurroundings.ts`) | Ground of the kit | No house of a kit on a cliff | On for each station with a ground grid coarser than 75 m. A 75 m survey shows real slopes, so its real houses stay. The boxes of ring C stand at made-up places: they follow the rule on each grid |
 | `node tools/station-packs/bake.mjs` | Kits, terrain files, lines | `public/packs/stations/<id>/` | Nothing. Same as `npm run packs:bake`. After a change of shared code add `--jobs 6`: 27 s in place of 98 s. It bakes every station and keeps the ones that did not change. The output is not committed; the build runs it |
@@ -133,15 +134,24 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 
 1. Copy `innsbruck-salzburg.json`. Set `trace`: the stop, the ground source, and points on the real line. Put the last point behind the end of the land. A line that arrives at the stop also needs `stopM`, the length of the game leg.
 2. Filter the tracks, the land areas and the buildings from the OSM extract with `osmium`. The head of each script gives the command.
-3. Run `openline.py`, `legscape.py`, `legtowns.py`, `lines.mjs` and the bake, in this order. Compare the printed points with the map.
+3. Run `openline.py`, `legscape.py`, `legtowns.py`, `legroads.py`, `lines.mjs` and the bake, in this order. Compare the printed points with the map.
 
 - `fieldFence: false` removes the wooden field fence of the general landscape. Set it when the cab video shows open fields.
 - Fields, plots of grass and tree rows come from the land types: `src/world/openFields.ts`. Ground, grass and trees read the same grid. The crops follow `src/atmosphere/season.ts`. The shape of a field is **estimated**.
 - `legtowns.py` keeps small barns and sheds within 250 m of the track. The game draws a house under 40 m² in timber.
 - Start the land before the kit ends, so that the two overlap: at Innsbruck 8.0 km against 10.5 km.
 
+## Streets beside the open line
+
+- The kit draws the streets within 2 km of the stop. `legroads.py` starts 14 m inside that circle, so the two overlap.
+- A street goes on over a tunnel and under a bridge of the line. At every other place it stops at the bed.
+- Up to 10.5 km the kit draws the bridges over the line, with 60 m of street behind each end. The tool leaves out 56 m there.
+- The map calls a short passage under the line a tunnel. The tool keeps it. It leaves out each other street tunnel.
+- A street of class tertiary or higher loses its paint where another one joins.
+
 ## Still open
 
-1. The survey lists 33 bridges between 14 and 88 km. The land there is a 320 m grid with no opening under the line, so they have no model. A bridge needs `trackside` ground first.
-2. The land beside a line loads at the start: about 12 KB gzip for each 80 km. The first script has about 17 KB left under its limit with four lines. Load it later before a fifth line.
-3. Switzerland and Austria have an `EdgeStyle`. Each other country needs one from a cab video.
+1. Between 17 and 79 km the map has 25 street bridges over the line to Sargans. They have no model: the street stops on both sides. Boston to Portland has the same gap. One deck builder in `legRoads.ts` can serve both.
+2. The survey lists 33 bridges between 14 and 88 km. The land there is a 320 m grid with no opening under the line, so they have no model. A bridge needs `trackside` ground first.
+3. The land beside a line loads at the start: about 12 KB gzip for each 80 km. The first script has about 17 KB left under its limit with four lines. Load it later before a fifth line.
+4. Switzerland and Austria have an `EdgeStyle`. Each other country needs one from a cab video.

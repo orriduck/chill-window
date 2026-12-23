@@ -74,6 +74,18 @@ describe('bridges of a surveyed cutting', () => {
     expect(Math.max(...y)).toBeLessThan(8.3)
   })
 
+  it('joins the deck to the street behind it over a wide yard bed, and paves the roof of a covered stretch', () => {
+    const wide: KitExclusion = { ...ex, ballast: [{ along0: -900, along1: 900, left0: -40, left1: 40 }] }
+    const reach = (flags: number, over: Partial<KitPlacer> = {}) => {
+      const acc = newAcc(), own = { ...roadGraph, edges: [row(flags, 100, -14, 100, 14), ...roadGraph.edges.slice(1)], bridges: flags ? roadGraph.bridges : [] }
+      for (const _ of buildRoads(kit, { ...placer, ...over }, wide, acc, 2000, { roadGraph: own, surveyedCutting: (along) => along > 1300 })) void _
+      return new Set(acc.pos.filter((_, i) => i % 3 === 0).map((x) => Math.round(x)).filter((x) => x > 0 && x <= 35))
+    }
+    expect(reach(1).size).toBeGreaterThan(2)
+    expect(reach(0).size).toBe(0)
+    expect(reach(0, { surveyed: () => ({ railY: 0, left: 0, over: 7, cover: true }) }).size).toBeGreaterThan(2)
+  })
+
   it('spans an opening under the line', () => {
     const acc = newAcc()
     buildLineBridges(placer, acc, [[100, 120, -5]])
