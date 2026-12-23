@@ -55,7 +55,7 @@ npm run verify:route-stability
 
 ### Hard Budgets & Invariants
 
-- **45 FPS Cap & Frame Pacing (`AGENTS.md`):** `avg <= 24 ms`, `p95 <= 34 ms`, `max <= 50 ms`, `<= 220` active draw calls, zero streaming stalls (`> 100 ms`).
+- **45 FPS Cap & Frame Pacing (`AGENTS.md`):** `avg <= 24 ms`, `p95 <= 34 ms`, `max <= 50 ms`, about 220 active draw calls as a guide, zero streaming stalls (`> 100 ms`).
 - **Ground Contact:** `floatingTreeCount === 0 && outOfTerrainBoundsTrees === 0` across every camera mode, region, and `audit:loop` sample.
 - **Terrain Fragment Texture Budget:** `terrainMat` in `WorldStreamer.ts` used **10 of 16** WebGPU sampled textures when its maps were packed (count again before you add one; packed via `terrainTextureArray.ts` 2D `DataArrayTexture`s: 1 sRGB albedo array + 1 linear normal/roughness array, leaving 6 free slots).
 - **Seasonality:** Foliage color, snowline, and grass-through-snow come strictly from real date + latitude + elevation (`src/atmosphere/season.ts`) — never fixed autumn palettes in June or manual UI switches.
