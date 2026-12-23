@@ -324,7 +324,8 @@ export async function evaluateBudgets(rootDir = process.cwd()) {
 
   // 5. Public Blender GLB asset presence (Wave 1 + Wave 2) & 10 MB total budget
   const modelsDir = join(root, 'public', 'models')
-  const glbFiles = walkFiles(modelsDir).filter((f) => f.endsWith('.glb'))
+  const portlandModelsDir = join(root, 'src', 'world', 'boston', 'portland', 'stationModels')
+  const glbFiles = [modelsDir, portlandModelsDir].flatMap(walkFiles).filter((f) => f.endsWith('.glb'))
   let modelsTotalBytes = 0
   for (const f of glbFiles) {
     modelsTotalBytes += readFileSync(f).byteLength

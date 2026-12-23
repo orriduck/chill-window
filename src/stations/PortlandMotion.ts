@@ -6,7 +6,8 @@ import {
 import { getStationDescriptor } from '../world/BiomeRegistry'
 import { PORTLAND_ROUTE_ID, type BostonProgress, type PortlandStage } from '../store/trainStore'
 import { SOUTH, SOUTH_S } from '../world/boston/BostonService'
-import { PORTLAND_CRUISE_MS as cap, PortlandRoute } from '../world/boston/portland/route'
+import { PortlandRoute } from '../world/boston/portland/route'
+import { LINE_BRAKE_MPS2, PORTLAND_MAX_MS, portlandLimitMs, portlandSecondsLeft } from '../world/boston/portland/speed'
 import { portlandGeometry as rail } from '../world/boston/portland/geometry'
 import { portlandStops } from '../world/boston/portlandStops'
 
@@ -28,7 +29,6 @@ const stops = [
 // The world coordinate always has the same orientation. Only the leading end changes.
 export class PortlandMotion extends Regular {
   readonly portlandRoute = new PortlandRoute()
-  readonly cruiseMs = cap
   stage: PortlandStage = 'launch'
   private d = 0
   private carry = 0
@@ -51,7 +51,7 @@ export class PortlandMotion extends Regular {
   private restore(s: number, saved: Extract<BostonProgress, { route: typeof PORTLAND_ROUTE_ID }>): void {
     if (!Number.isFinite(saved.d) || Math.abs(s - (SOUTH_S - saved.d)) > 0.051 ||
         !(saved.carry >= 0 && saved.carry < 1) ||
-        !(saved.speedMs >= 0 && saved.speedMs <= cap + 1e-6) ||
+        !(saved.speedMs >= 0 && saved.speedMs <= PORTLAND_MAX_MS + 1e-6) ||
         typeof saved.hold !== 'boolean' ||
         !['departing', 'approaching', 'braking', 'cruising', 'dwelling'].includes(saved.phase) ||
         !(saved.dwell >= 0 && saved.dwell <= 28)) return
@@ -99,6 +99,10 @@ export class PortlandMotion extends Regular {
   override getCurrentStation() {
     if (this.phase === 'dwelling') return this.getNextStation()
     return this.phase === 'departing' ? stops[this.nextStationIndex - SOUTH - 1] : null
+  }
+  secondsToNextStation(): number {
+    if (this.hold) return 0
+    return portlandSecondsLeft(this.portlandRoute.leg, this.d, this.speedMs)
   }
   override atServiceEnd() {
     return this.stage === 'end'
@@ -170,18 +174,10 @@ export class PortlandMotion extends Regular {
       const north = this.stage === 'north',
         sign = north ? -1 : 1
       const goal = north ? rail.end : rail.stop
-      const distanceLeft = (goal - this.d) * sign
-      if (this.speedMs === cap && distanceLeft > 225) {
-        const skip = Math.min(wholeTicks - i, Math.floor((distanceLeft - 225) / (cap * dt)))
-        if (skip > 1) {
-          this.d += sign * cap * dt * skip
-          i += skip - 1
-          continue
-        }
-      }
-      const left = distanceLeft,
+      const left = (goal - this.d) * sign,
         h = brake * dt,
-        v = this.speedMs
+        v = this.speedMs,
+        limit = portlandLimitMs(north ? 'north' : 'worcester', this.d)
       const envelope = (Math.sqrt(Math.max(0, h * h + 8 * brake * left - 4 * h * v)) - h) / 2
       if (envelope <= 0) {
         if (left > h * dt + 1e-7 || v > h + 1e-6) throw Error('Brake envelope')
@@ -200,12 +196,17 @@ export class PortlandMotion extends Regular {
         break
       }
       this.dragDecelMps2 = computeDavisDragMps2(v)
-      this.speedMs = Math.min(cap, envelope, v + dt * (0.42 - this.dragDecelMps2))
+      this.speedMs = Math.min(
+        Math.max(limit, v - LINE_BRAKE_MPS2 * dt),
+        envelope,
+        v + dt * (0.42 - this.dragDecelMps2),
+      )
       this.accelerationMs2 = (this.speedMs - v) / dt
       if (this.accelerationMs2 < -brake - 0.00005) throw Error('Brake limit')
-      this.effectiveTargetKmh = cap * 3.6
+      this.effectiveTargetKmh = limit * 3.6
       this.tractionEffort = this.accelerationMs2 > 0 ? 0.42 : 0
-      this.phase = this.accelerationMs2 < 0 ? 'braking' : this.speedMs < cap ? 'departing' : 'cruising'
+      if (this.speedMs === envelope) this.phase = 'braking'
+      else if (this.phase !== 'departing' || this.speedMs >= limit) this.phase = 'cruising'
       this.d += (sign * (v + this.speedMs) * dt) / 2
     }
     this.publish()
