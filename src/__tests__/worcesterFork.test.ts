@@ -66,4 +66,23 @@ describe('the change of ends at Worcester', () => {
     expect(trees()).toBe(before)
     expect(JSON.parse(before).some(([key, count]: number[]) => key > 1e6 && count > 0)).toBe(true)
   }, 60_000)
+
+  it('leaves no hole in the land when only one leg is near', () => {
+    for (const [leg, d] of [['north', 20_000], ['north', -95_063], ['worcester', 40_000]] as const) {
+      const line = new WorldSpline(SOUTH_S - d), s = SOUTH_S - d
+      line.bostonDeparture = true
+      line.portland = new PortlandRoute()
+      line.portland.leg = leg
+      line.portland.distance = d
+      line.recenterOriginImmediate(s)
+      const land = new UnifiedWorldSurface(line)
+      land.ensureCacheAround(s)
+      const terrain = new ConcentricTerrainSystem(line, land, new THREE.MeshStandardMaterial())
+      terrain.rebuildAround(s, line.sampleLocal(s).worldPos, s - 720, s + 1440)
+      terrain.group.traverse(object => {
+        if (object instanceof THREE.Mesh) expect((object.geometry.attributes.position.array as Float32Array).every(Number.isFinite)).toBe(true)
+      })
+      terrain.dispose()
+    }
+  }, 60_000)
 })
