@@ -1588,7 +1588,7 @@ export class WorldStreamer {
     this.lastKitElapsed = elapsed
     stationPacksIfReady()?.update(trainS, speedMs)
     this.portlandStations.update(this.group, this.spline, this.heroStationBinder)
-    const wanted = nearestStationKit(trainS, STATION_KIT_LOAD_M) !== null || legScapePast(trainS, 0) !== null
+    const wanted = nearestStationKit(trainS, STATION_KIT_LOAD_M) !== null || legScapePast(trainS, 0) !== null || this.spline.portland !== null
     if (wanted && !this.stationSurroundings && !this.stationSurroundingsLoading) {
       this.stationSurroundingsLoading = true
       void import('./stations/StationSurroundings').then(

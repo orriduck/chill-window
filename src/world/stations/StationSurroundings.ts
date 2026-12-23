@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { portlandTowns } from '../boston/portland/towns'
 import { LegTowns } from './LegTowns'
 import { uniform } from 'three/tsl'
 import { buildBostonHarbour, type BostonHarbour } from './BostonHarbour'
@@ -133,6 +134,7 @@ const MAIN_BALLAST_LEFT: [number, number] = [-DOUBLE_TRACK_SPACING_M - 4.8, 4.5]
 
 export interface StationSplineLike {
   readonly bostonDeparture?: boolean
+  readonly portland?: { leg: 'worcester' | 'north' } | null
   sampleLocal(s: number): { worldPos: THREE.Vector3; tangent: THREE.Vector3; flatLeft: THREE.Vector3 }
   readonly originOffset: THREE.Vector3
   getAnchorS(): number
@@ -585,7 +587,7 @@ export class StationSurroundingsSystem {
       uElevDatumM: uniforms.uElevDatumM,
       uFreshSnow: uniforms.uFreshSnow
     })
-    this.towns = new LegTowns(spline, surface, this.mats.facade)
+    this.towns = new LegTowns(spline, surface, this.mats.facade, () => spline.portland ? portlandTowns(spline.portland.leg) : null)
     this.bindHero = bindHero
   }
 

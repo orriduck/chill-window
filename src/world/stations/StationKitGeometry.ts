@@ -1089,20 +1089,28 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
 const TOWN_BARN_M2 = 40
 const BARN_TIMBER = 0x6a513a
 
+/** Building colours of a country, for the houses beside an open line. */
+export interface TownLook {
+  walls: readonly number[]
+  roofs: readonly number[]
+  /** Share of gable roofs with a hip. */
+  hipped: number
+}
+
 /** A house beside the open line in the walls and roofs of ring B: a box with a gable, a hip or a flat roof. */
-export function buildTownHouse(acc: Acc, i: number, cx: number, cz: number, ux: number, uz: number, hu: number, hv: number, foot: number, ground: number, h: number): void {
+export function buildTownHouse(acc: Acc, i: number, cx: number, cz: number, ux: number, uz: number, hu: number, hv: number, foot: number, ground: number, h: number, look?: TownLook): void {
   const xs: number[] = [], zs: number[] = []
   for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
     xs.push(cx + ux * hu * a - uz * hv * b)
     zs.push(cz + uz * hu * a + ux * hv * b)
   }
-  const barn = 4 * hu * hv < TOWN_BARN_M2
-  const wallC = rgb(barn ? BARN_TIMBER : pick(SWISS_PLASTER, i * 7 + 3))
+  const barn = !look && 4 * hu * hv < TOWN_BARN_M2
+  const wallC = rgb(barn ? BARN_TIMBER : pick(look?.walls ?? SWISS_PLASTER, i * 7 + 3))
   const pitched = barn || (hv > 2 && hv < 14 && hash(i * 1.31 + 5) < TOWN_PITCHED_SHARE)
   const roofH = pitched ? Math.min(hv * 0.75, Math.max(2.2, h * 0.36)) : 0
   const eave = ground + h - roofH
   walls(acc, xs, zs, foot, () => eave, wallC, h < 4.5 ? SURF_PLAIN : wallSurf(i), ground)
-  if (pitched) pitchedRoof(acc, { cx, cz, ux, uz, hu, hv, fill: 1 }, eave, eave + roofH, hash(i * 2.7 + 1) < 0.2, rgb(hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC)
+  if (pitched) pitchedRoof(acc, { cx, cz, ux, uz, hu, hv, fill: 1 }, eave, eave + roofH, hash(i * 2.7 + 1) < (look?.hipped ?? 0.2), rgb(look ? pick(look.roofs, i * 3 + 1) : hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC)
   else cap(acc, xs, zs, eave, rgb(pick(ROOF_FLAT_GREY, i)), SURF_ROOF)
 }
 

@@ -76,9 +76,16 @@ The table above is the state before the fixes.
   - Grass is green in early summer, dry in August and brown from late October. It stays green where January is mild, as at Zürich.
 - **B (v2.4.267).** The pictures of the audit were made without the private grass library. With it the stops have grass, but it grew over streets, paths, car parks and side tracks. Around the 30 stops both kinds of grass now keep off the real outlines of platforms, buildings, roads, paths and tracks. The ground beside the bed is lower: both tracks show their full ballast shoulder and gravel path, and a ditch 0.75 m deep follows. Correction: the second track had ballast before, but the ground covered its shoulder. The line fence runs past Boston Landing, Newtonville, West Newton and Auburndale, where the photos show one. [`strips.mjs`](../../../tools/station-refs/portland/strips.mjs) measures the finished stations, so that no ditch or fence meets a platform or a road. A test repeats the measurement. Other lines keep their old rules.
 - **Points from the review of v2.4.265.** Back Bay stands in a covered cut: the map covers the line from 172 m before the stop to 804 m after it. The stop has walls, columns, ceiling lights and a dark platform, and the shared cover closes the rest. The map shows an island platform between the two Worcester tracks. The game has no room for it, so the platform stands beside track 2. Road bridges have beams and closed abutments (the loose roof at Wellesley Farms was such a bridge). Trees keep off the Worcester hall and platform. Shops and works take their use, floors and material from the map or vary by place, and a side without a street has few openings, a loading door and pipes. Floors without a map value are estimates.
-- C and the single faults (Ayer, the lighthouse at Wells) are open. The photos at Exeter, Southborough and Lawrence show trees close to the track; the game keeps them 44 m away at a stop.
+- **C (v2.4.270).** The real houses up to 750 m from the line stand on both legs, 55,000 in all ([`towns.mjs`](../../../tools/station-refs/portland/towns.mjs), OpenStreetMap by the state files of Geofabrik). They are boxes with the real place, size and direction, drawn by the shared [`LegTowns.ts`](../../../src/world/stations/LegTowns.ts). A stop keeps its own houses, and the towns start where these end. Trees are thinner between the houses.
+  - Measured: place, outline size and direction. Estimated: colours, roof shapes and most heights.
+  - Left out: sheds and garages, houses under 45 m² (under 90 m² beyond 300 m), and in cities all but the 420 nearest and largest houses of each km. A house on a very steep slope is not drawn.
+  - No streets lie between these houses. The map has few houses between Durham and Saco outside the towns, so the woods there have few too.
+- The single faults (Ayer, the lighthouse at Wells) are open. The photos at Exeter, Southborough and Lawrence show trees close to the track; the game keeps them 44 m away at a stop.
 
 ## 6. Still missing
 
+- **Far hills in winter.** They stay green and show in every winter picture. They must take the season first.
+- **Frozen lakes** ignore the date.
+- Streets between the houses of the towns.
 - Photos of Bradford and Haverhill.
 - Rail height and ground: the line is level at the height of South Station. Cuttings at Newtonville, West Newton, Auburndale and Wellesley need a survey (package A of the method).

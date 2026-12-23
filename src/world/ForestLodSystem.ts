@@ -1652,7 +1652,7 @@ export class ForestLodSystem {
       if (insideActiveTown(surface.nearestS, projLat)) continue
       const inKitCity = insideStationKitCity(surface.nearestS, wx, wz, this.surface.getStopWorldPos(), hash2D(sl * 1.73 + i * 3.07, 21.7))
       if (inKitCity && !stationKitGreenAt(wx, wz)) continue
-      const builtCover = stationKitBuiltUpCover(wx, wz)
+      const builtCover = Math.max(stationKitBuiltUpCover(wx, wz), legHouses?.cover?.(wx, wz) ?? 0)
       if (builtCover > 0 && hash2D(sl * 2.11 + i * 1.37, 9.1) < Math.min(BUILT_UP_MAX_THIN, builtCover * BUILT_UP_THIN_PER_COVER)) continue
       const treeKeep = stationKitTreeKeep(wx, wz)
       if (treeKeep < 1 && hash2D(sl * 1.29 + i * 2.53, 13.3) >= treeKeep) continue

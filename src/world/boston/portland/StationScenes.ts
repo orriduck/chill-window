@@ -179,7 +179,7 @@ export class PortlandStationScenes {
     const near = [...this.slots.values()].filter(slot => slot.footprints)
     const at = (from: number, to: number) => near.find(({ site }) => SOUTH_S - site.d > from - 400 && SOUTH_S - site.d < to + 400)
     setLegHouses(near.length ? (from, to) => at(from, to)?.footprints ?? null : null,
-      near.length ? (from, to) => at(from, to)?.ground ?? null : null)
+      near.length ? (from, to) => at(from, to)?.ground ?? null : null, 'stops')
   }
 
   dispose(): void {
