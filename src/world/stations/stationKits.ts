@@ -378,15 +378,11 @@ const ease = (t: number): number => {
 /** Surveyed stations whose streets and tunnel rims were fitted to the ground beside the track before the ballast stood on its own foot. */
 const LEVEL_APRON_KIT_IDS: readonly string[] = ['boston-south']
 const LEVEL_APRON_BELOW_RAIL_M = 0.22
-const LEVEL_APRON_REACH_M = 20
 
-/** Ground beside the bed, below the rail top: the shared ballast foot, or the old level apron at a surveyed station. */
-export function trackCrownBelowRail(s: number, lateralM: number): number {
-  const d = Math.abs(lateralM - TRACK_PAIR_MIDDLE_M)
-  if (d < BALLAST_FOOT_INNER_M || d > LEVEL_APRON_REACH_M) return TRACK_CROWN_BELOW_RAIL_M
+/** Ground at the track, below the rail top: the shared ballast foot, or the old level ground at a surveyed station. */
+export function trackCrownBelowRail(s: number): number {
   const kit = nearestStationKit(s, STATION_KIT_LOAD_M)
-  if (!kit || !LEVEL_APRON_KIT_IDS.includes(kit.id)) return TRACK_CROWN_BELOW_RAIL_M
-  return TRACK_CROWN_BELOW_RAIL_M + (LEVEL_APRON_BELOW_RAIL_M - TRACK_CROWN_BELOW_RAIL_M) * Math.min(1, (d - BALLAST_FOOT_INNER_M) / (BALLAST_FOOT_OUTER_M - BALLAST_FOOT_INNER_M))
+  return kit && LEVEL_APRON_KIT_IDS.includes(kit.id) ? LEVEL_APRON_BELOW_RAIL_M : TRACK_CROWN_BELOW_RAIL_M
 }
 
 function dropToBallastFoot(level: number, ground: number, lateralM: number, weight: number): number {

@@ -670,7 +670,7 @@ export class UnifiedWorldSurface {
       proj.fjordWeight,
       proj.tunnelFactor,
       proj.frozenLake,
-      trackCrownBelowRail(proj.s, proj.lateralM)
+      trackCrownBelowRail(proj.s)
     )
     return applyStationKitFlatten(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), proj.s, proj.lateralM, proj.trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
   }
@@ -762,7 +762,7 @@ export class UnifiedWorldSurface {
         proj.fjordWeight,
         proj.tunnelFactor,
         proj.frozenLake,
-        trackCrownBelowRail(proj.s, proj.lateralM)
+        trackCrownBelowRail(proj.s)
       )
     }
 
