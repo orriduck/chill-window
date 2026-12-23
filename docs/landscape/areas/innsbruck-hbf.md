@@ -14,7 +14,7 @@ In work. State on 2026-12-23. The method is in the [`area-design`](../../../.age
 | Stops before and after | Sargans, 177 km before. Salzburg Hbf, 163 km after |
 | Reference card | [`stations/innsbruck-hbf.md`](../stations/innsbruck-hbf.md) |
 
-The earlier kit work and its lessons: [`scale-out`](../../../.agents/skills/scale-out/SKILL.md), "Innsbruck Hbf (station 3)".
+Why the pins of this station exist: [`NOTES.md`](../stations/NOTES.md).
 
 ## 2. Inputs
 
@@ -95,7 +95,7 @@ Height of the ground against the rail in metres, from the laser scan, 20 m to ea
 
 - The tracer first took the Brenner line to the south. `LINE_VIA` pins the line in. Check the end points again after each `track` run.
 - The stop slides 60 m along a curved platform. Another value moves the stop to another track.
-- A new `kit` run drops the far mountains. Run `farskyline.py` after it.
+- A `kit` run keeps the far mountains since v2.4.258. Run check 1 after it all the same.
 - Lake code does not apply: there is no lake, and the Inn needs its own level.
 - The mountains rise to 17.4° from the stop. Look up from the seat, not only ahead.
 
@@ -140,16 +140,4 @@ Height of the ground against the rail in metres, from the laser scan, 20 m to ea
 19. The ground beside the track looked up its class by the distance along the line and not by its place on the map. In the curve at -0.9 km it was the class of another block. Fixed for each kit with `gardenCover`. The other kits keep the old way, because the fix changes `boston-district.glb`. The card should say which shared code goes into that file.
 20. Real yards need real ground. The yard at Hall lay on a false hill with the coarse grid. Take new tracks and new ground in one step, or stop the tracks before the first false hill.
 
-### Tools made here, for the tool list
-
-| Step | Input | Output | Limits |
-| --- | --- | --- | --- |
-| `uv run tools/station-refs/tirol/bake.py ID` | Land Tirol 5 m ground model, from its WCS service | `public/stations/<ID>.terrain.json`, 75 m grid to 10 km | Tirol only |
-| `uv run tools/station-refs/stoprail.py ID`, then `node tools/station-refs/lib/stops.mjs` | `stops/<ID>.json`, `line.json`, fine ground and surface tiles | `src/generated/stops/<ID>.ts`: estimated rail height on both sides of a stop | One source today. A new one needs `ground_at(station, points, layer)` with `dgm` and `dom` |
-| `node tools/station-packs/bake.mjs --jobs 6` | As before | As before | 27 s in place of 98 s after a change of shared code |
-
-`stops/<id>.json` has four settings. `fromM` and `toM` give the range on the traced line. `overM` is the height of the stop over the general line: the general water lies 21 m under the stop, and the valley falls by 22 m after it. `easeM` is the distance to go back to the general line, at a grade under 12.5 ‰. `openSide` is as in a line file.
-
-- On the ground, the rail height is the ground model. On a bridge the ground model gives the street, so the height is the low part of the surface model: the deck. A bridge under 120 m gets a straight grade.
-- The game line follows the real one for 9.8 km only. At 11.6 km it is 1.4 km off. The true ground gives way between 8.6 and 9.9 km along the line.
-- A 75 m grid does not stop the made-up boxes of ring C on a cliff. The slope limit is now on for ring C at each station.
+The tools made here are in [`TOOLS.md`](TOOLS.md): `tirol/bake.py`, `stoprail.py`, `stops.mjs` and `--jobs`.

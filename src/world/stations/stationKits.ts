@@ -54,8 +54,8 @@ export const STATION_DISTRICT_IDS: readonly string[] = [
 ]
 
 /**
- * Compiled kits (scale-out prototype) that load only with `?kits=<id>,...` in the page URL.
- * Built by `npm run refs:stations -- kit --only <id>`; see .agents/skills/scale-out/SKILL.md.
+ * Compiled kits that load only with `?kits=<id>,...` in the page URL.
+ * Built by `npm run refs:stations -- kit --only <id>`; see docs/landscape/areas/TOOLS.md.
  */
 export const STATION_KIT_PREVIEW_IDS: readonly string[] = []
 

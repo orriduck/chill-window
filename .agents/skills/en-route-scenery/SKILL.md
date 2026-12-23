@@ -5,6 +5,8 @@ description: Author, tune, and verify Chill Window en-route open-line scenery �
 
 # En-Route Scenery (Open-Line Forests, Terrain, Horizons, Regions & Water)
 
+> The order of work, the proof and the checks are in [`area-design`](../area-design/SKILL.md). This skill only says how this part is built.
+
 This skill governs everything the passenger sees **between stations** across the `44,771 km` planetary loop: foreground-framed forests (`ForestFraming` + `@casmo/tree.js`), 3-ring concentric terrain, 2.5D single-sided inward horizon bands, near-field grass/reeds, regional architecture/biomes (`25` regions), water optics, and viewpoint-profile consistency.
 
 > **Scope boundary:** Inside `0–10 km` station kits use [`station-surroundings-10km`](../station-surroundings-10km/SKILL.md); for station buildings use [`station-craft`](../station-craft/SKILL.md); for rails/signals/bridges/kinematics use [`railway-craft`](../railway-craft/SKILL.md).
@@ -55,7 +57,7 @@ npm run verify:route-stability
 
 - **45 FPS Cap & Frame Pacing (`AGENTS.md`):** `avg <= 24 ms`, `p95 <= 34 ms`, `max <= 50 ms`, `<= 220` active draw calls, zero streaming stalls (`> 100 ms`).
 - **Ground Contact:** `floatingTreeCount === 0 && outOfTerrainBoundsTrees === 0` across every camera mode, region, and `audit:loop` sample.
-- **Terrain Fragment Texture Budget:** `terrainMat` in `WorldStreamer.ts` uses **10 / 16** WebGPU sampled textures (packed via `terrainTextureArray.ts` 2D `DataArrayTexture`s: 1 sRGB albedo array + 1 linear normal/roughness array, leaving 6 free slots).
+- **Terrain Fragment Texture Budget:** `terrainMat` in `WorldStreamer.ts` used **10 of 16** WebGPU sampled textures when its maps were packed (count again before you add one; packed via `terrainTextureArray.ts` 2D `DataArrayTexture`s: 1 sRGB albedo array + 1 linear normal/roughness array, leaving 6 free slots).
 - **Seasonality:** Foliage color, snowline, and grass-through-snow come strictly from real date + latitude + elevation (`seasonalSnow.ts`, `treeJsSeason.ts`) — never fixed autumn palettes in June or manual UI switches.
 
 ---
@@ -82,7 +84,7 @@ npm run verify:route-stability
 
 | Neighbour Skill | Interface Contract | Who Owns What |
 | --- | --- | --- |
-| [`station-surroundings-10km`](../station-surroundings-10km/SKILL.md) | `insideStationKitCity`, `stationKitTreeKeep` (`lc`), `stationKitPanorama`, `uSnowLineM`/`uElevDatumM`, `terrainMat` `15/16` texture cap | `en-route-scenery` defers to loaded station kits inside `0–2 km` and `>= 20%` corridor tiles, modulates open-line trees via `lc`, and shares `terrainMat` + snowline uniforms seamlessly. |
+| [`station-surroundings-10km`](../station-surroundings-10km/SKILL.md) | `insideStationKitCity`, `stationKitTreeKeep` (`lc`), `stationKitPanorama`, `uSnowLineM`/`uElevDatumM`, `terrainMat` texture limit (16) | `en-route-scenery` defers to loaded station kits inside `0–2 km` and `>= 20%` corridor tiles, modulates open-line trees via `lc`, and shares `terrainMat` + snowline uniforms seamlessly. |
 | [`railway-craft`](../railway-craft/SKILL.md) | `signalClearanceSitesInRange`, `WorldSpline` viaduct/tunnel/crossing/station factors, `evaluateTrack2LateralOffset` | `en-route-scenery` keeps all trees, grass, reeds, and regional houses strictly outside track, signal, bridge, and crossing envelopes. |
 | [`station-craft`](../station-craft/SKILL.md) | `ViewpointProfile` (`window`/`exterior`/`platform`), `HERO_DETAIL_CULL_M = 450` | `en-route-scenery` owns the 238 ms cross-viewpoint fade & CSM shadow split profiles without disturbing station hero placement. |
 | [`landscape-acceptance`](../landscape-acceptance/SKILL.md) | `score:open-line`, `score:frame-share`, `verify:regions`, `verify:horizon` | Acceptance scorers evaluate open-line ground/tree realism (`seatShare` = 29% near ground, 15% trees) and regional baselines. |

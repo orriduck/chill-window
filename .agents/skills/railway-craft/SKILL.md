@@ -5,6 +5,8 @@ description: Author, debug, and verify Chill Window railway geometry and tracksi
 
 # Railway Craft (Real Track, Routing, Trackside & Kinematics)
 
+> The order of work, the proof and the checks are in [`area-design`](../area-design/SKILL.md). This skill only says how this part is built.
+
 This skill governs the **railway itself** — how the 1:1 continuous line follows real OSM tracks near stations, how termini and junctions reverse or loop, how rails/ballast/sleepers/catenary/signals/bridges/crossings are constructed, and how train kinematics respond to physical railway infrastructure.
 
 > **Scope boundary:** For yard-ladder turnout solvers and `kitTrackGraph.ts` OSM rail stitching math, also load [`station-track`](../station-track/SKILL.md). For station buildings/platforms use [`station-craft`](../station-craft/SKILL.md); for 0–10 km urban rings use [`station-surroundings-10km`](../station-surroundings-10km/SKILL.md); for forests/horizons use [`en-route-scenery`](../en-route-scenery/SKILL.md).
@@ -28,7 +30,7 @@ Near every kit station, the continuous spline follows the real OSM main-line tra
 | --- | --- | --- |
 | **`overrides.json`** | `tools/station-refs/overrides.json` (honored by `extract.mjs` `cutStation()`) | Rounded route-table lat/lon sits `> 4.5 km` from the real passenger station (`yozgat` `5.45 km`, `akhalkalaki` `9.89 km`) or points to a cargo-only quay (`aktau-port` -> `Mangistau` `+13.09 km`). |
 | **`ALLOW_TUNNEL_SNAP`** | `tools/station-refs/lib/derive.mjs` | Deep bored-tunnel passenger line sits below a dead-end historic surface terminal (`istanbul-marmaray` beneath Sirkeci Garı). |
-| **`STOP_ALONG_M`** | `tools/station-refs/lib/derive.mjs` | Station OSM node sits near a throat curve inside the `330 m` straight platform; slide along the straight track while keeping `[-277, +33]` m on real platforms (`salzburg-hbf: 220`, `wien-hbf: 210`, `budapest-keleti: 27`, `szeged: 50`, `baku-central: -86`). |
+| **`STOP_ALONG_M`** | `tools/station-refs/lib/derive.mjs` | Station OSM node sits near a throat curve inside the `330 m` straight platform; slide along the straight track while keeping `[-277, +33]` m on real platforms (values and reasons: [`NOTES.md`](../../../docs/landscape/stations/NOTES.md)). |
 | **`LINE_VIA` & `maxTurnDeg`** | `tools/station-refs/lib/track.mjs` | Branching throats where bearing alone picks the wrong line (`innsbruck-hbf`, `gyor`, `nis`, `budapest-keleti`, `szeged`, `sivas`, `baku-central`) or coarse OSM digitization kinks exceed the default `12°` turn cap (`ganja: 14`, `nis`/`sivas`/`kars`/`akhalkalaki: 15`, `istanbul-marmaray: 16`, `erzincan`/`erzurum: 17`). **Always print endpoint lat/lon** — never trust low `max`/`p90` alone! |
 
 ---
@@ -47,7 +49,7 @@ Near every kit station, the continuous spline follows the real OSM main-line tra
 
 | Element | Code Location | Key Constants & Visual Rules |
 | --- | --- | --- |
-| **Yard Ladder & Kit Rails** | `src/stations/yardTrackGraph.ts`, `yardTrackGeometry.ts`, `src/world/stations/kitTrackGraph.ts` | See [`station-track`](../station-track/SKILL.md). Main ballast envelope `MAIN_BALLAST_LEFT = [-DOUBLE_TRACK_SPACING_M - 4.8, 4.5]`; road overpasses set `KIT_ROAD_FLAG_NO_BALLAST_CUT = 32` (`RAIL_CLEARANCE_M = 6.5 m`) so bridges do not cut ballast or get cut by it. Kit 3D rails `< 270 m` (`metalness = 0.3`), 3D sleepers `< 25 m`. |
+| **Yard Ladder & Kit Rails** | `src/stations/yardTrackGraph.ts`, `yardTrackGeometry.ts`, `src/world/stations/kitTrackGraph.ts` | See [`station-track`](../station-track/SKILL.md). Main ballast envelope `MAIN_BALLAST_LEFT = [-DOUBLE_TRACK_SPACING_M - 4.8, 4.5]`; road overpasses set `KIT_ROAD_FLAG_NO_BALLAST_CUT = 32` (`RAIL_CLEARANCE_M = 6.5 m`) so bridges do not cut ballast or get cut by it. Kit 3D rails `< 150 m` (`RAIL_3D_MAX_M`) (`metalness = 0.3`), 3D sleepers `< 25 m`. |
 | **Ballast & Sleepers** | `src/world/trackBedPattern.ts`, `src/world/trackside/sleepers.ts`, `WorldStreamer.ts` | Neutral grey ballast `#48474a`–`#77767a` (never blue-grey), flat cess strip `+5 cm` above corridor ground for a clean toe line. `SLEEPER_PITCH_M = 0.6`, `SLEEPER_WIDTH_M = 0.26`, `SLEEPER_HALF_LENGTH_M = 1.3`, `MAX_SLEEPERS = 3400`; 3D sleepers fade `60–90 m` into `fwidth`-filtered bed pattern. Offset the parallel track horizontally before banking either bed about its own centre. Keep both beds above the bridge deck and preserve sleeper phase through a reversal. North America (`us`) uses timber (`#4e3b2e`), all others concrete (`#aeaeaa`). |
 | **Signals & Signs** | `src/world/trackside/TracksideSignals.ts`, `signalStyles.ts`, `TracksideSigns.ts` | `BLOCK_SIGNAL_SPACING_M = 1500`, `SIGNAL_PHASE_M = 30` (midway between `30 m` catenary portals), `MAST_LAT_M = 3.1`, home `-630 m`, distant `-1830 m`, starter `+330 m`, station block clear `2400 m`. Shared pooled `InstancedMesh` per signal family + 1 emissive lamp mesh (`toneMapped = false`). |
 | **Bridges, Tunnels & Crossings** | `src/world/WorldStructures.ts`, `WorldSpline.ts`, `GlobalRailNetwork.ts` | Animated level-crossing gates + alternating lamps (`AnimatedCrossing`), masonry/steel viaducts, box-girder bridges (`BoxGirderBridge.ts` in Jiangnan), mountain & subsea tunnels (`subsea-tunnel` legs), snow sheds. |

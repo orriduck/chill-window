@@ -62,7 +62,7 @@ npm run assets:build        # Blender 5.3 export -> Meshopt/WebP optimize -> aut
 npm run typecheck           # 0 TypeScript errors
 npm test                    # Vitest suite (socket contracts, SHA-256 coverage, ground contact, UX)
 npm run build               # Production bundle (initial JS gzip <= 550.0 KB)
-npm run check:budgets       # Budgets (GLBs <= 10 MB, textures <= 4 MB), SHA-256 freshness,
+npm run check:budgets       # Budgets (GLBs <= 10 MB, textures <= 8 MB), SHA-256 freshness,
                             # 0 unhashed static URLs, & static GLB socket/contact/duplicate-ID gate
 npx wrangler deploy --dry-run
 ```

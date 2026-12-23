@@ -1,6 +1,6 @@
 ---
 name: station-track
-description: How station track joins up in Chill Window - the game yard ladder (sidings and turnouts) and the compiled OSM track graph of a station kit (stitching, turnouts onto the game line, buffer stops, bed heights). Load before you change station yards, kit rails, track beds or anything that must meet the game rails, and before you judge a "broken rail" report. Add what your task learned to the Gotchas.
+description: How station track joins up in Chill Window - the game yard ladder (sidings and turnouts) and the compiled OSM track graph of a station kit (stitching, turnouts onto the game line, buffer stops, bed heights). Load before you change station yards, kit rails, track beds or anything that must meet the game rails, and before you judge a "broken rail" report.
 ---
 
 # Station track
@@ -60,7 +60,7 @@ A shots file is a list of debug-camera poses: `{at, hour, label, position: {alon
 
 ## 5. Gotchas
 
-- The compiler dropped every yard, siding and crossover track more than 600 m from the station, so all throats were empty. Refresh a card with `npm run refs:stations -- rails --only <id>`: tracks only, 0.3 m tolerance, shared switch nodes kept. Only Zürich HB has them so far.
+- The compiler dropped every yard, siding and crossover track more than 600 m from the station, so all throats were empty. Refresh a card with `npm run refs:stations -- rails --only <id>`: tracks only, 0.3 m tolerance, shared switch nodes kept.
 - On `shared` ballast only a copy of a game track is left out. A track steeper than 1:4 against the line passes over or under it; do not draw it level.
 - A way that ends on the game track at an angle keeps that angle (`bendAtSwitch`). Forcing it parallel in 24 m made a zigzag.
 - Sleepers stand 9-10 cm proud of the ballast on every track. The ground under the ballast must stay below the crown (`trackCrownY`), or grass shows between them.
@@ -81,7 +81,6 @@ A shots file is a list of debug-camera poses: `{at, hour, label, position: {alon
 - At a terminus the inbound and outbound game lines run side by side, so `placer.line(along)` and `placer.track(x, z)` disagree by up to 56 m. Find join points by inverting `track()` (`shiftLateral`), never through `line()` (v2.4.102).
 - Shots taken before the kit builds show the base scene only; the probe waits for every station to be ready with reveal 1 (v2.4.102).
 - A turnout pass can move a partner of a junction (York: 11 m gap); re-stitch junctions after the turnouts (v2.4.102).
-- Only Zürich HB has a production kit and a real-track line; the other stations draw the yard ladder only (v2.4.102).
 - The real-track tracer (`tools/station-refs/lib/track.mjs`) started a leg on any track node within 200 m of the stop, so the line opened with a straight chord across other tracks (Linz: a node 116 m out on both legs; Sargans: 151 m ahead, then back). It now starts on the stop track where it crosses the stop, then a buffer end, then a node ahead; a card whose origin is not on a track fails with a clear error. The 330 m straight platform still sets the error near the stop: fix that in the card axis, not the tracer (v2.4.103).
 - Yard grass is baked as 4 m cells (`tools/station-packs/yardGrass.mjs`: land, or gap between tracks) and drawn by the Grassworks field, not by the kit. The runtime keeps blades 2.7 to 4.4 m clear of every drawn track, and tiles with no blades move out of the draw layer, which took the view at 1.3 km from 326 draws to about 205 (v2.4.248).
 - Count draws from the moving seat, not from a parked view: at 0.3 km the own train bends into the window and adds about 35. City meshes in 1 to 2 km chunks cost more there than they saved, so each ring is now one mesh centred on the stop (254 to 217 draws, v2.4.248).

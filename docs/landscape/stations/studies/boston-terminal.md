@@ -83,23 +83,4 @@ leaves from North Station. A faithful Portland continuation would require a
 passenger transfer, separate station geometry, track and timetable.
 The playable global service stops at Providence. Portland remains a separate Atlas choice.
 
-## Rebuild the station pack
-
-The kit compiler can run independently of terrain generation. From the repository
-root, use the checked-in OSM card and massing, then the Blender station source.
-
-```sh
-node --input-type=module -e "import {writeKit} from './tools/station-refs/lib/kit.mjs'; writeKit('boston-south', 'docs/landscape/stations/osm', 'public/stations')"
-node tools/asset-studio/build-station-hero.mjs --only boston-south
-node tools/station-refs/boston-entry/bake.mjs
-npm run assets:hashes
-npm run packs:bake
-npm run check:station-heroes
-```
-
-The standard pack builder reads the kit and hero together. To check the supplied
-assets without rebuilding them, run the station-specific geometry and streaming tests.
-
-```sh
-node_modules/.bin/vitest run src/__tests__/bostonTerminal.test.ts src/__tests__/stationDistricts.test.ts --maxWorkers=1 -t 'Boston|boston-south'
-```
+How to rebuild the pack: [`NOTES.md`](../NOTES.md#build-of-boston-south).
