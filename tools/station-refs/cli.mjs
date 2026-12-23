@@ -219,7 +219,7 @@ if (cmd === 'prefetch') {
 if (cmd === 'osm' || cmd === 'all') await runOsm(manifest)
 if (cmd === 'rails') {
   const { writeYardRails } = await import('./lib/yardRails.mjs')
-  for (const st of selectStations(manifest, { defaultPilot: true })) console.log('rails', JSON.stringify(await writeYardRails(st, OSM_DIR)))
+  for (const st of selectStations(manifest, { defaultPilot: true })) console.log('rails', JSON.stringify(await writeYardRails(st, OSM_DIR, Number(opt('line-m') ?? 10_500))))
 }
 if (cmd === 'streets') {
   for (const st of selectStations(manifest, { defaultPilot: true })) {

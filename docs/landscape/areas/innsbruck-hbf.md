@@ -24,7 +24,7 @@ The earlier kit work and its lessons: [`scale-out`](../../../.agents/skills/scal
 | Rail height | **missing** | No survey found yet. The game uses its general profile | Without it, do not start package C. The game can read it on both sides of a through station ([`TOOLS.md`](TOOLS.md), "Rail height at a through station") |
 | Ground, whole disk | have, coarse | `public/stations/innsbruck-hbf.terrain.json`, 150 m | AWS height tiles, zoom 12. It blurs every bank and viaduct |
 | Ground beside the line | **have, not downloaded** | [Digitales Geländemodell Tirol](https://www.data.gv.at/api/hub/search/datasets/0454f5f3-1d8c-464e-847d-541901eb021a): [50 cm sheets](https://www.tirol.gv.at/als) of 1.25 km², or free cut-outs at 50 cm and 5 m from the WCS service | CC BY 4.0. Write "Datenquelle: Land Tirol - data.tirol.gv.at" in `REFERENCES.md` when you use it ([terms](https://tirol.gv.at/data/nutzungsbedingungen)). Grid: MGI GK West, EPSG:31254 (Central: 31255). Heights: Gebrauchshöhen Adria, EPSG:5778. This is not the Swiss LN02: never mix the two without a correction |
-| Tracks of the yard and beside the line | have | Kit fields `rails`, `railUse`, `railM` | ODbL. 872 rows, 388 before |
+| Tracks of the yard and beside the line | have | Kit fields `rails`, `railUse`, `railM` | ODbL. 699 rows, 388 before. Out to 6.5 km along the line; the yard at Hall (7.4 to 9.0 km) waits for the fine ground |
 | Buildings, roads, water | have | `public/stations/innsbruck-hbf.json` | ODbL. 51 % of the heights are tagged |
 | Mountains beyond 9 km | have | `skyline.mountains`, from `farskyline.py innsbruck-hbf 47.263831 11.4011382` | Low directions: 19 before, 1 after (66°, down the Inn valley) |
 | Land beside the open line | **missing** | `legscape.py` ([`TOOLS.md`](TOOLS.md)) | Needs a rail height for each leg |
@@ -114,3 +114,7 @@ Still to fill: both sides within 50 m, and the heights.
 4. `CHECKS.md` has no check for a tree on a track. New tracks from `rails` at -10 km had a tree on them. The tracks of a kit now keep trees away, at each station.
 5. A new `skyline.mountains` broke a unit test that used the Innsbruck kit as its case without far data. `TOOLS.md` should say: run the tests after `farskyline.py`.
 6. The view sheet has no views to the horizon at 5 km and more. The city ring fades out from 3 to 7 km, so -10, -6, 6 and 10 km stay flat and blue. `farskyline.py` alone cannot fix them.
+7. No check compared the seat view of the open line before and after. Two tracks that the map splits into several ways counted as a yard: ballast took the grass and the fence at 4 km. The yard rule now counts tracks side by side, not ways.
+8. The map has the second running track on the left from Zirl to the yard. The game draws it on the right, so there were three tracks. `rails` now leaves the left one out on the open line.
+9. The view sheet fixed the hour but not the date. Two sheets then had a different sun and grass. `probe-track-joins.mjs` now has a fixed date.
+10. The method did not say who raises the version.

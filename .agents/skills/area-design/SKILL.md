@@ -82,7 +82,7 @@ Each PR body has three lines: top gap before, top gap after, rounds used.
 - A shared code change lands first and alone. Look at two other areas before the merge.
 - After that, an area worker changes only the data, card and models of the area.
 - Data and models run side by side. Frame rate runs and merges go one at a time.
-- The version number is set at the merge, not at the start.
+- With one worker at a time, the PR raises the version in its last commit (`npm run version:bump`): the merge script finds the live site by its version. With more workers, the version is set at the merge.
 - Files that collide: `StationKitGeometry.ts`, `bakeGlb.mjs`, `WorldStreamer.ts`, `src/generated/*`, `package.json`.
 
 Surveyed rail height works behind a reversing station and on both sides of a through station ([`TOOLS.md`](../../../docs/landscape/areas/TOOLS.md), "Rail height at a through station").

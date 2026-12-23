@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 // @ts-expect-error build tool without types
 import { makeFrame } from '../../tools/station-refs/lib/geo.mjs'
 // @ts-expect-error build tool without types
-import { yardRails } from '../../tools/station-refs/lib/yardRails.mjs'
+import { withoutLeftPair, yardRails } from '../../tools/station-refs/lib/yardRails.mjs'
 import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
 import { createAuditRig, settleAuditRig } from '../world/regions/RegionWorldAudit'
 import { makePlacer, stationExclusion } from '../world/stations/StationSurroundings'
@@ -112,5 +112,18 @@ describe('yard helpers', () => {
     const rails = yardRails([way(1, [1, 2, 3], [at(47, 8), shared, at(47.002, 8)]), way(2, [2, 4], [shared, at(47.002, 8.0004)])], makeFrame(47, 8, 0))
     expect(rails).toHaveLength(2)
     expect(rails[0].local).toContainEqual(rails[1].local[0])
+  })
+
+  it('leaves out the second running track on the left of the open line, and keeps it in the yard', () => {
+    const row = (id: string, l: number, a0: number, a1: number) => ({ id, local: [[a0, l], [a1, l]] })
+    const inbound = [[0, 0], [-3000, 0]], outbound = [[0, 0], [3000, 0]]
+    const rails = [row('line', 0, -3000, 3000), row('left', 4, -3000, 0), row('right', -4, 0, 3000), row('siding', 9, -1000, 0)]
+    const out = withoutLeftPair(rails, [inbound, outbound]) as typeof rails
+    expect(out.filter((r) => r.id !== 'left')).toEqual(rails.filter((r) => r.id !== 'left'))
+    const left = out.filter((r) => r.id === 'left').flatMap((r) => r.local)
+    expect(left.filter(([a]) => a > -1000).every(([, l]) => l === 4)).toBe(true)
+    const open = left.filter(([a]) => a < -1100 && a > -2900)
+    expect(open).toEqual([])
+    expect(Math.min(...left.map(([, l]) => l))).toBeLessThan(0.3)
   })
 })

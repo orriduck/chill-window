@@ -3646,6 +3646,9 @@ function subtract(spans: [number, number][], cut: [number, number]): [number, nu
 
 const YARD_CELL_M = 8
 const YARD_REACH_CELLS = 2
+const YARD_REACH_M = 20
+/** Tracks closer than this are one track, a crossover or a switch. */
+const YARD_TRACK_GAP_M = 3
 const YARD_MIN_TRACKS = 3
 /** The formation shoulder is convex: narrow strips keep the terrain from showing through yard ballast. */
 const YARD_SPLIT_M = 5
@@ -3671,31 +3674,64 @@ export type RailYard = ((a: number, l: number) => boolean) & {
   nearBlock(i: number, j: number): boolean
 }
 
-/** True where at least three surveyed tracks run within about 16 m: the ground of a railway yard. */
+/** True where at least three surveyed tracks lie side by side within about 20 m: the ground of a railway yard. */
 export function railYardAt(kit: Pick<StationKitData, 'rails' | 'railM'>): RailYard {
   const cells = new Map<string, Set<number>>()
-  ;(kit.rails ?? []).forEach((flat, id) => {
+  const segs: [number, number, number, number][] = []
+  for (const flat of kit.rails ?? []) {
     for (let k = 0; k + 3 < flat.length; k += 2) {
       const a0 = flat[k] / 10, l0 = flat[k + 1] / 10, a1 = flat[k + 2] / 10, l1 = flat[k + 3] / 10
       const n = Math.max(1, Math.ceil(Math.hypot(a1 - a0, l1 - l0) / (YARD_CELL_M / 2)))
       for (let i = 0; i <= n; i++) {
         const key = `${Math.floor((a0 + ((a1 - a0) * i) / n) / YARD_CELL_M)},${Math.floor((l0 + ((l1 - l0) * i) / n) / YARD_CELL_M)}`
         const ids = cells.get(key) ?? new Set<number>()
-        cells.set(key, ids.add(id))
+        cells.set(key, ids.add(segs.length))
       }
+      segs.push([a0, l0, a1, l1])
     }
-  })
+  }
   const blocks = new Set<string>()
   const perBlock = (2 * GROUND_CELL_M) / YARD_CELL_M
   for (const key of cells.keys()) {
     const [ca, cl] = key.split(',').map(Number)
     for (const da of [-1, 1]) for (const dl of [-YARD_REACH_CELLS, YARD_REACH_CELLS]) blocks.add(`${Math.floor((ca + da) / perBlock)},${Math.floor((cl + dl) / perBlock)}`)
   }
+  /** Tracks cut by the line across the nearest track: a way that the map splits, or a crossover, adds none. */
+  const tracksAcross = (ca: number, cl: number) => {
+    const near = new Set<number>()
+    for (let i = -YARD_REACH_CELLS; i <= YARD_REACH_CELLS; i++) for (let j = -YARD_REACH_CELLS; j <= YARD_REACH_CELLS; j++) for (const id of cells.get(`${ca + i},${cl + j}`) ?? []) near.add(id)
+    if (near.size < YARD_MIN_TRACKS) return 0
+    const a = (ca + 0.5) * YARD_CELL_M, l = (cl + 0.5) * YARD_CELL_M
+    let best = Infinity, ua = 1, ul = 0
+    for (const id of near) {
+      const [a0, l0, a1, l1] = segs[id]
+      const da = a1 - a0, dl = l1 - l0, len2 = da * da + dl * dl
+      if (len2 < 1e-6) continue
+      const t = Math.max(0, Math.min(1, ((a - a0) * da + (l - l0) * dl) / len2))
+      const d = Math.hypot(a0 + da * t - a, l0 + dl * t - l)
+      if (d < best) [best, ua, ul] = [d, da / Math.sqrt(len2), dl / Math.sqrt(len2)]
+    }
+    const cuts: number[] = []
+    for (const id of near) {
+      const [a0, l0, a1, l1] = segs[id]
+      const s0 = (a0 - a) * ua + (l0 - l) * ul, s1 = (a1 - a) * ua + (l1 - l) * ul
+      if (s0 === s1 || s0 * s1 > 0) continue
+      const t = s0 / (s0 - s1)
+      const left = (a0 + (a1 - a0) * t - a) * -ul + (l0 + (l1 - l0) * t - l) * ua
+      if (Math.abs(left) <= YARD_REACH_M) cuts.push(left)
+    }
+    let count = 0, last = -Infinity
+    for (const left of cuts.sort((p, q) => p - q)) if (left - last >= YARD_TRACK_GAP_M) [count, last] = [count + 1, left]
+    return count
+  }
+  const known = new Map<string, boolean>()
   const at = (a: number, l: number) => {
     const ca = Math.floor(a / YARD_CELL_M), cl = Math.floor(l / YARD_CELL_M)
-    const near = new Set<number>()
-    for (let i = -1; i <= 1; i++) for (let j = -YARD_REACH_CELLS; j <= YARD_REACH_CELLS; j++) for (const id of cells.get(`${ca + i},${cl + j}`) ?? []) near.add(id)
-    return near.size >= YARD_MIN_TRACKS
+    if (!blocks.has(`${Math.floor(ca / perBlock)},${Math.floor(cl / perBlock)}`)) return false
+    const key = `${ca},${cl}`
+    let yard = known.get(key)
+    if (yard === undefined) known.set(key, (yard = tracksAcross(ca, cl) >= YARD_MIN_TRACKS))
+    return yard
   }
   return Object.assign(at, { reachM: kit.railM ?? 0, nearBlock: (i: number, j: number) => blocks.has(`${Math.floor(i / 2)},${Math.floor(j / 2)}`) })
 }
