@@ -61,14 +61,14 @@ describe('Physical track anchoring', () => {
   })
 
   it('keeps both textured sleeper bands over the bridge after the near boxes fade', () => {
-    const { w, spline } = pool(25820)
-    const samples = [25820, 25822].map(s => spline.sampleLocal(s))
+    const { w, spline } = pool(141020)
+    const samples = [141020, 141022].map(s => spline.sampleLocal(s))
     expect(samples.every(p => p.viaductFactor > 0.42)).toBe(true)
-    w.updateTrackRibbons(samples, 25820)
+    w.updateTrackRibbons(samples, 141020)
     const bed = w.pooledBallastMesh
     expect(bed.visible).toBe(true)
     for (const lat of [0, 4.2]) {
-      const sample = spline.sampleLocal(25821)
+      const sample = spline.sampleLocal(141021)
       const ray = new THREE.Raycaster(sample.pos.clone().addScaledVector(sample.flatRight, lat), new THREE.Vector3(0, -1, 0))
       const hit = ray.intersectObject(bed)[0]
       expect(hit.distance).toBeCloseTo(0.2, 2)

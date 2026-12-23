@@ -136,7 +136,7 @@ describe('Near-ground railway continuity contracts', () => {
     expect(danubeDiag.fenceUsesAlphaTest).toBe(false)
 
     // Swiss Alps stone-arch viaduct: unbroken longitudinal bridge handrail
-    sys.rebuild(25820, ctx)
+    sys.rebuild(141020, ctx)
     const alpsDiag = sys.getDiagnosticsForTest()
     expect(alpsDiag.farMastCount).toBeGreaterThanOrEqual(18)
     expect(alpsDiag.wireDrawCount).toBeGreaterThan(0)
@@ -172,26 +172,26 @@ describe('Bridge deck handrail residency', () => {
   }
 
   it('holds both Swiss bridge edges through the reversed lounge and far orbit', () => {
-    const { sys, rebuild, rail } = sample(25800)
+    const { sys, rebuild, rail } = sample(141000)
     try {
-      const full = rebuild(25500)
-      expect(full).toHaveLength(284)
+      const full = rebuild(140700)
+      expect(full).toHaveLength(420)
       expect((rail.material as import('three/webgpu').MeshStandardNodeMaterial).maskNode).toBeNull()
-      for (const s of [25740, 25800, 25860, 25800, 25500]) expect(rebuild(s)).toEqual(full)
+      for (const s of [140940, 141000, 141060, 141000, 140700]) expect(rebuild(s)).toEqual(full)
     } finally { sys.dispose() }
   })
 
   it('preserves world positions and post phase when the pooled strip changes kilometre', () => {
-    const { sys, rebuild } = sample(26280)
+    const { sys, rebuild } = sample(141480)
     try {
-      const before = rebuild(26220)
+      const before = rebuild(141420)
       expect(before.length).toBeGreaterThan(0)
-      expect(rebuild(26280)).toEqual(before)
+      expect(rebuild(141480)).toEqual(before)
     } finally { sys.dispose() }
   })
 
   it('skips distant ground and never joins the remote deck to a separate embankment', () => {
-    const center = 26880
+    const center = 142080
     const spline = new WorldSpline(center)
     const sys = new RailwayContinuitySystem()
     const ground: number[] = []
@@ -204,7 +204,7 @@ describe('Bridge deck handrail residency', () => {
         sampleGroundY: p => { ground.push(p.s); return p.pos.y - 2 }
       })
       // One real shoulder query per side at the deck end. Never sample the intervening gap.
-      expect(ground.filter(s => s < center - 260)).toEqual([26084, 26084])
+      expect(ground.filter(s => s < center - 260)).toEqual([141556, 141556])
       expect(Math.max(...ground)).toBeLessThanOrEqual(center + 620)
       const posts = sys.group.getObjectByName('TracksideGuardrailPosts') as import('three/webgpu').Mesh
       const uv = posts.geometry.getAttribute('uv') as import('three/webgpu').BufferAttribute

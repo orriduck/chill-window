@@ -5,6 +5,7 @@ import { WorldSpline, evaluateTrack2LateralOffset, getSegmentLevelCrossingS } fr
 import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { isTerminusReturnS } from './terminus'
+import { legScapeCover, legScapeShare } from './legScape'
 import { insideStationKitCity, insideStationKitYard, stationKitGrassVersion, stationKitGrassAt, stationKitGrassNear } from './stations/stationKits'
 
 interface VendorClock {
@@ -60,6 +61,8 @@ const BLADE_GATE = 0.05
 const EMPTY_TILE_LAYER = 31
 /** Between city streets a blade past this distance is smaller than a pixel. The ground texture carries the green there. */
 const CITY_REACH_M = 130
+/** Beside a measured open line trees and houses fill the distance, so the blades end sooner there too. */
+const LAND_REACH_M = 160
 const CITY_FIELD_SHARE = 0.15
 const TILE_SIZE_M = 16
 const RECENTER_AFTER_M = 48
@@ -291,6 +294,7 @@ interface FieldBuffer {
   occupied: Uint8Array
   /** Part of the field lies between the streets of a kit city. */
   city: boolean
+  land: boolean
 }
 
 interface FieldJob {
@@ -431,7 +435,7 @@ export class BladeGrassField {
       group.name = `BladeGrassBuffer${i}`
       group.visible = false
       field.root.add(group)
-      const buf = { group, proxy, canvas, ctx: c2d, mask, heightTexture: null, chain: Promise.resolve(), centerX: cx, centerZ: cz, coverShare: 0, occupied: new Uint8Array(OCCUPANCY_N * OCCUPANCY_N), city: false } as unknown as FieldBuffer
+      const buf = { group, proxy, canvas, ctx: c2d, mask, heightTexture: null, chain: Promise.resolve(), centerX: cx, centerZ: cz, coverShare: 0, occupied: new Uint8Array(OCCUPANCY_N * OCCUPANCY_N), city: false, land: false } as unknown as FieldBuffer
       const job = field.startJob(buf, cx, cz, null)
       field.runJobSync(job)
       buf.grass = await mod.default.create({
@@ -669,7 +673,7 @@ export class BladeGrassField {
   /** The vendor submits every tile in view. Tiles without a blade move to a layer that no camera draws. */
   private skipEmptyTiles(buf: FieldBuffer): void {
     const x0 = buf.centerX - FIELD_SIZE_M / 2, z0 = buf.centerZ - FIELD_SIZE_M / 2, reach = TILE_SIZE_M / 2 + 1
-    const cam = this.ctx.camera.position, far = buf.city ? CITY_REACH_M : Infinity
+    const cam = this.ctx.camera.position, far = buf.city ? CITY_REACH_M : buf.land ? LAND_REACH_M : Infinity
     for (const tile of buf.group.children) {
       if (!tile.visible || !(tile as THREE.Mesh).isMesh) continue
       const { x, z } = tile.position
@@ -859,7 +863,10 @@ export class BladeGrassField {
         job.heights[i] = tri.y + (insideStationKitYard(gx, gz) ? YARD_FILL_M : 0)
         job.lat[i] = proj.lateralM
         job.rightEdge[i] = evaluateTrack2LateralOffset(proj.s) + SHOULDER_EDGE_M
-        if (Number.isNaN(job.refY) && r >= GRID_VERTS >> 1) job.refY = proj.trackElev
+        if (Number.isNaN(job.refY) && r >= GRID_VERTS >> 1) {
+          job.refY = proj.trackElev
+          job.target.land = legScapeShare(proj.s) > 0.5
+        }
         const city = insideStationKitCity(proj.s, gx, gz, surface.getStopWorldPos())
         job.city[i] = city ? 1 : 0
         job.cover[i] = city && !stationKitGrassNear(gx, gz) ? 0 : this.coverAt(proj, tri.y, tri.slope, gx, gz)
@@ -888,7 +895,7 @@ export class BladeGrassField {
     }
     const crS = getSegmentLevelCrossingS(getLegAtDistance(s).segIndex)
     if (crS !== null && Math.abs(s - crS) < 12 && absLat < 56) return 0
-    if (slope > 0.78 || y < 0.04) return 0
+    if (slope > 0.78 || y < 0.04 || legScapeCover(s, lateral)?.lake) return 0
     if (y < 1.4) {
       const lw = sampleLandformWeights(s, lateral)
       const wet = lw.marsh + lw.riverForest > 0.26

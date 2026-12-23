@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { legScapeShare } from '../legScape'
 import { uniform } from 'three/tsl'
 import { buildBostonHarbour, type BostonHarbour } from './BostonHarbour'
 import { pennWestGallery } from './PennWestGallery'
@@ -349,6 +350,7 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
   return {
     fx,
     fz,
+    ...(legScapeShare(stopS) > 0 ? { maxSlope: 0.36 } : {}),
     lx: smp.flatLeft.x,
     lz: smp.flatLeft.z,
     track(x: number, z: number): [number, number] {

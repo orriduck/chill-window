@@ -34,6 +34,7 @@ import { disposeObject3D } from '../core/disposeUtils'
 import type { TreeSpeciesId } from './FoliageLibrary'
 import { sampleBiomeAt } from './BiomeRegistry'
 import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
+import { legScapeCover } from './legScape'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { insideActiveTown } from './regions/WaterTownLayout'
 import { insideStationKitCity, nearestStationKit, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitGreenAt, stationKitTreeKeep, stationKitTrees } from './stations/stationKits'
@@ -42,6 +43,10 @@ import { insideStationKitCity, nearestStationKit, stationKitBuiltUpCover, statio
 const BUILT_UP_THIN_PER_COVER = 3
 const BUILT_UP_MAX_THIN = 0.92
 const BUILT_UP_REACH_M = 6_000
+/** Beside a measured line the forest share of the land decides; meadows keep a few single trees. */
+const LAND_FOREST_FILL = 1.1
+const LAND_LONE_TREES = 0.05
+const LAND_TREELINE_M = 1_300
 /** Broadleaf species for OSM street trees and for park trees inside a kit city. */
 const CITY_TREE_SPECIES: TreeSpeciesId = 'street-linden'
 import { buildWeepingWillowLeafTexture, buildWeepingWillowMid, buildWeepingWillowNear } from './WeepingWillowGeometry'
@@ -1611,6 +1616,8 @@ export class ForestLodSystem {
 
       const surface = this.surface.evaluateWorldSurface(wx, wz)
       const projLat = surface.lateralM
+      const land = legScapeCover(surface.nearestS, projLat)
+      if (land && (land.lake || hash2D(sl * 1.61 + i * 2.17, 17.9) >= land.forest * LAND_FOREST_FILL + LAND_LONE_TREES)) continue
       const absProjLat = Math.abs(projLat)
 
       // Double-guard spline exclusion using projected nearest spline coordinates (catches curved loops, Track 2 & signals!)
@@ -1657,7 +1664,7 @@ export class ForestLodSystem {
       const hasWaterNearby = lw.coast + lw.riverForest + lw.marsh > 0.16
       const minGroundY = hasWaterNearby && lw.marsh <= 0.25 ? WATER_LEVEL_Y + 0.95 : WATER_LEVEL_Y + 0.45
       if (anchorY <= minGroundY) continue
-      if (anchorY - surface.trackElev > 142) continue
+      if (anchorY - surface.trackElev > (land ? LAND_TREELINE_M : 142)) continue
       if (effectiveSlope > 0.94) continue
 
       const regionW = sampleRegionWeights(s, projLat)

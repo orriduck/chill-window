@@ -119,8 +119,8 @@ describe('Wave 1 High-Speed 160–200 km/h Kinematics, Coasting Drag & 1:1 Real-
     expect(repoweredAfterCoast).toBe(true)
 
     // Verify tunnel & curve moderation keeps target speed smoothly inside 145–175 km/h
-    const [t0, t1] = GLOBAL_LEGS[0].tunnelRangeInLeg!
-    const tunnelMidS = (t0 + t1) * 0.5
+    const [t0, t1] = GLOBAL_LEGS[1].tunnelRangeInLeg!
+    const tunnelMidS = GLOBAL_LEGS[1].startS + (t0 + t1) * 0.5
     const tunMotion = new StationMotion(tunnelMidS, DEFAULT_CRUISE_KMH)
     expect(tunMotion.getSnapshot().effectiveTargetKmh).toBeLessThanOrEqual(162)
     expect(tunMotion.getSnapshot().effectiveTargetKmh).toBeGreaterThanOrEqual(145)
@@ -264,8 +264,8 @@ describe('Wave 1 Smooth Camera Transitions & Mountain/Tunnel Obstacle Avoidance'
     }
 
     // The fixed far exterior view flies high above a tunnel portal instead of diving into it
-    const [t0] = GLOBAL_LEGS[0].tunnelRangeInLeg!
-    const prePortalS = t0 - 110
+    const [t0] = GLOBAL_LEGS[1].tunnelRangeInLeg!
+    const prePortalS = GLOBAL_LEGS[1].startS + t0 - 110
     spline.recenterOriginImmediate(prePortalS)
     const realSurface = new UnifiedWorldSurface(spline)
     realSurface.ensureCacheAround(prePortalS)

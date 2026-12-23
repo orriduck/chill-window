@@ -147,12 +147,13 @@ describe('WorldSpline continuous C2 3D curved railway & floating origin', () => 
     expect(midTransition.snowCover).toBeGreaterThan(0.2)
     expect(midTransition.snowCover).toBeLessThan(0.86)
 
-    // Zürich Alps (leg 0: Zürich -> Sargans) features carved mountain tunnel & snow-shed
-    const [zurichT0, zurichT1] = GLOBAL_LEGS[0].tunnelRangeInLeg!
-    const [zurichS0, zurichS1] = GLOBAL_LEGS[0].snowShedRangeInLeg!
-    expect(computeTunnelFactor((zurichT0 + zurichT1) * 0.5)).toBeGreaterThan(0.95)
-    expect(computeTunnelStyle((zurichT0 + zurichT1) * 0.5)).toBe('mountain')
-    expect(computeSnowShedFactor((zurichS0 + zurichS1) * 0.5)).toBeGreaterThan(0.95)
+    // Arlberg (leg 1: Sargans -> Innsbruck) features carved mountain tunnel & snow-shed
+    const alpine = GLOBAL_LEGS[1]
+    const [alpT0, alpT1] = alpine.tunnelRangeInLeg!
+    const [alpS0, alpS1] = alpine.snowShedRangeInLeg!
+    expect(computeTunnelFactor(alpine.startS + (alpT0 + alpT1) * 0.5)).toBeGreaterThan(0.95)
+    expect(computeTunnelStyle(alpine.startS + (alpT0 + alpT1) * 0.5)).toBe('mountain')
+    expect(computeSnowShedFactor(alpine.startS + (alpS0 + alpS1) * 0.5)).toBeGreaterThan(0.95)
 
     // Bering Strait subsea leg features pressurized subsea tunnel above 65°N with gentle <= 1.8% coastal dive!
     const beringLeg = GLOBAL_LEGS.find((l) => l.toStationId === 'wales-nome-portal')!

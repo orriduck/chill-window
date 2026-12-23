@@ -278,8 +278,8 @@ describe('Rendering stability baseline: same seed, same world after re-streaming
     expectSamePlacements(before.trees, again.trees, 'trees (fresh session)')
     expectSamePlacements(before.cover, again.cover, 'ground cover (fresh session)')
 
-    // Open-line point outside every kit station's 10.5–12 km deterministic seed-lock band.
-    const sOpenLine = 18_500
+    // Open-line point outside every kit station's deterministic seed-lock band and off the measured land of Zürich-Sargans.
+    const sOpenLine = 160_000
     const openRef = placementsAt(rig, forest, cover, sOpenLine)
     const other = makeStreamRig(SEED + 1)
     const forest3 = new ForestLodSystem(other.spline, null, other.surface)
