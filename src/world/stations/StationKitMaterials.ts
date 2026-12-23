@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../../atmosphere/seasonalSnow'
 import { BALLAST_BUMP, ballastSurface, bedSurfaceNode, sleeperCoverage } from '../trackBedPattern'
 import { SLEEPER_PATTERN_COLOUR } from '../trackGeometry'
-import { getLoadedGroundPbr, planarXzNormalWorld } from '../../core/groundPbr'
+import { GROUND_PBR_SPECS, getLoadedGroundPbr, groundSurfaceNodes, planarXzNormalWorld } from '../../core/groundPbr'
 import { abs, attribute, cameraPosition, cameraViewMatrix, color, dot, float, floor, fract, fwidth, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, positionLocal, positionWorld, screenCoordinate, sin, smoothstep, step, texture, transformNormalByViewMatrix, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { getSharedTslNoiseTexture } from '../../core/tslNoise'
 import { evaluateOffshoreWaterOptics, getSharedWaterOpticsUniforms } from '../waterOptics'
@@ -575,7 +575,11 @@ export function createStationKitMaterials(
     .mul(float(1).sub(smoothstep(float(350.0), float(1400.0), dist)))
     .mul(splatAsphaltMask)
   const yard = yardGroundShare().mul(isGroundPlane).mul(float(1).sub(groundSnowAmt.mul(0.7))).toVar()
-  const groundPadCol = mix(detailedGroundCol, yardGroundColor(float(0.35).add(aggrG.mul(0.8)).add(kitSpeckle.r.mul(0.5))), yard)
+  const scans = getLoadedGroundPbr(), luma = vec3(0.2126, 0.7152, 0.0722)
+  const yardGrain = scans
+    ? mix(float(1), groundSurfaceNodes(scans.cess, worldXZ()).albedo.dot(luma).div(vec3(...GROUND_PBR_SPECS.cess.meanLinear).dot(luma)), float(1.6)).clamp(0.35, 2.2)
+    : float(0.35).add(aggrG.mul(0.8)).add(kitSpeckle.r.mul(0.5))
+  const groundPadCol = mix(detailedGroundCol, yardGroundColor(yardGrain), yard)
   const groundWithShoulder = mix(groundPadCol, groundPadCol.mul(vec3(0.74, 0.73, 0.70)), splatShoulderMask.mul(0.5))
   const splatAsphaltCol = mix(asphalt.mul(0.84), vec3(0.16, 0.16, 0.155), splatMajorCenter.mul(0.24))
   const groundWithSplat = mix(groundWithShoulder, mix(splatAsphaltCol, kitSnowCol, activeSnowMask.mul(0.55)), splatAsphaltMask)
