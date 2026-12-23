@@ -27,7 +27,7 @@ export interface MapLayerContract {
 }
 
 /**
- * Strictly lazy-loaded Global Rail Atlas modal loader (keeps Natural Earth vector map
+ * Strictly lazy-loaded Itinerary modal loader (keeps Natural Earth vector map
  * isolated in its own code-split chunk so initial boot JS stays under CI gzip budgets).
  */
 export function createLazyRouteAtlasLoader(): RouteAtlasModalLoader {

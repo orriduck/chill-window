@@ -2,6 +2,7 @@ import React from 'react'
 import { useTrainStore } from '../store/trainStore'
 import { RADIO_CHANNELS, type RadioChannelId } from '../audio/radioChannels'
 import { IconAudio, IconAudioMuted } from './HudIcons'
+import { SelectedShape } from './SelectedShape'
 import {
   IconClose,
   IconMusic,
@@ -52,8 +53,10 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
           aria-label={audioMuted ? 'Unmute Audio' : 'Mute Audio'}
           title={audioMuted ? 'Audio Muted' : 'Audio Active'}
         >
-          {audioMuted ? <IconAudioMuted size={14} /> : <IconAudio size={14} />}
-          <span>{audioMuted ? 'Muted' : 'Sound On'}</span>
+          <span key={String(audioMuted)} className="swap-in">
+            {audioMuted ? <IconAudioMuted size={14} /> : <IconAudio size={14} />}
+            {audioMuted ? 'Muted' : 'Sound On'}
+          </span>
         </button>
         <button className="compact-close-btn" onClick={onClose} aria-label="Close Sound">
           <IconClose size={14} />
@@ -100,6 +103,7 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
 
       <div className="popover-section-label">Background Music</div>
       <div className="compact-radio-grid" role="group" aria-label="Background Music">
+        <SelectedShape value={radioChannel} />
         {RADIO_CHANNELS.map((ch) => {
           const on = radioChannel === ch.id
           const TrackIcon = TRACK_ICONS[ch.id]
@@ -110,6 +114,7 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
               aria-label={ch.label}
               title={`${ch.label} · ${ch.tagline}`}
               data-track={ch.id}
+              data-pick={ch.id}
               className={`compact-chip-btn compact-track-btn ${on ? 'active' : ''}`}
               onClick={() => actions.toggleBackgroundTrack?.(ch.id)}
             >

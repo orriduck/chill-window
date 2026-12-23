@@ -114,15 +114,10 @@
 .departure-board.solari-bar { width: 100%; }
 .departure-sign .departure-name { display: flex; flex: 1 1 auto; min-width: 0; }
 .departure-board .journey-carousel {
-  flex: 1 1 auto;
-  width: max-content;
-  max-width: 270px;
-  padding-inline: 12px 9px;
-  gap: 9px;
+  padding-inline: 14px;
   border-radius: 0;
 }
 .departure-board .journey-carousel-name { flex-basis: auto; }
-.loading-meter-wrap .departure-name { font: var(--station-type); overflow-wrap: anywhere; }
 .departure-line { display: flex; align-items: center; gap: 10px; padding: 0 12px; }
 .departure-line > div { display: flex; gap: 4px; align-items: center; }
 .departure-line svg { flex: none; width: 14px; height: 14px; }
@@ -145,11 +140,10 @@
 .departure-audio[aria-pressed="false"] svg { opacity: .6; }
 .standby-card .entry-choice { border-left: var(--seam); }
 .entry-choice .solari-block:hover { background-color: var(--housing-hover); }
-.entry-choice .solari-block:focus-visible { outline: none; box-shadow: inset 0 -2px currentColor; }
+.entry-choice .solari-block:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 .entry-btn-primary svg { transition: transform 180ms var(--sign-easing); }
 .entry-btn-primary:hover svg { transform: translateX(3px); }
 .photo-byline:hover, .start-version-tag:hover { text-decoration: underline; text-underline-offset: 4px; }
-.loading-meter-meta { color: #eff3f6; font: 400 16px/1.5 var(--font-sans); }
 
 @media (max-width: 860px) {
   .loading-screen:has(.entry-ready, .boarding-panel), .standby-overlay {
@@ -158,8 +152,6 @@
   .loading-screen:has(.entry-ready, .boarding-panel) .departure-header, .standby-card .departure-header { padding-left: 2px; }
   .departure-anchor.solari-bar-anchor { max-width: min(100%, 340px); }
   .departure-board.solari-bar { grid-template-columns: minmax(0, 1fr); }
-  .departure-board .journey-carousel { max-width: none; padding-inline: 9px 6px; gap: 5px; }
-  .departure-board .journey-carousel-pages { width: 9px; }
   .departure-line { padding: 0 7px; gap: 6px; }
   .departure-line > div { gap: 3px; }
   .departure-line strong { font-size: 12px; }
@@ -173,8 +165,6 @@
   .photo-byline { top: max(2dvh, env(safe-area-inset-top)); }
 }
 @media (max-width: 390px) {
-  .departure-board .journey-carousel .solari-text-face:has(.is-long-place) { font-size: 13px; }
-  .departure-board .journey-carousel-pages { width: 8px; }
   .departure-header { gap: 6px; }
   .standby-title span { margin-left: 3px; font-size: 12px; }
   .start-version-tag, .photo-byline { font-size: 11px; }
@@ -186,52 +176,47 @@
   .entry-btn-primary svg { transition: none; }
 }
 
-.boarding-panel {
-  align-self: center;
+.boarding-name {
   display: flex;
-  flex-wrap: wrap;
-  align-items: stretch;
-  max-width: 100%;
-  border-radius: var(--radius-bar);
-  overflow: hidden;
-  background: #000;
-  color: #fff;
-}
-.boarding-place {
+  align-items: center;
   flex: 1 1 auto;
-  display: grid;
-  align-content: center;
-  gap: 4px;
-  padding: 9px 14px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px 18px 6px 14px;
+  border-radius: inherit;
+  background: var(--ink);
+  color: var(--paper);
+  font: var(--station-type);
+  letter-spacing: var(--station-tracking);
   overflow-wrap: anywhere;
-  font: 400 12px/1.2 var(--font-sans);
-  font-variant-numeric: tabular-nums;
 }
-.boarding-place strong { font: 500 19px/1.1 var(--font-display); }
-.boarding-actions { flex: 1 0 auto; display: flex; }
-.boarding-actions button {
-  flex: 1 0 auto;
-  min-height: 44px;
-  padding-inline: 16px;
-  border: 0;
-  font: 500 14px/1.2 var(--font-sans);
-  color: #111;
-  background: #fff;
-  cursor: pointer;
+.entry-choice :is(.loading-cell, .boarding-status) { cursor: default; font-variant-numeric: tabular-nums; }
+.entry-choice .boarding-status { white-space: normal; }
+.entry-choice :is(.loading-cell, .boarding-status):hover { background: none; }
+.entry-choice .loading-cell {
+  justify-content: space-between;
+  gap: 14px;
+  isolation: isolate;
+  animation: backdropFade var(--fade-time) ease-out;
 }
-.boarding-actions button:first-child { background: #ececec; }
-.boarding-actions button:disabled { color: #747474; cursor: wait; }
-.boarding-actions button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
-@media (max-width: 620px) {
-  .boarding-panel { width: min(100%, 300px); flex-direction: column; }
+.loading-cell::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 4px;
+  background: color-mix(in srgb, var(--ink) 12%, var(--paper));
+  clip-path: inset(0 calc(100% - var(--load)) 0 0 round var(--radius-pick));
+  transition: clip-path var(--move-time) var(--sign-easing);
+}
+.loading-pct { min-width: 4ch; text-align: right; font-weight: 500; }
+.entry-choice .solari-block:disabled { color: color-mix(in srgb, var(--ink) 55%, var(--paper)); cursor: wait; }
+@media (max-width: 860px) {
+  .boarding-name { min-height: 48px; font-size: 18px; }
+  .boarding-panel .entry-choice { flex-wrap: wrap; }
+  .boarding-panel .entry-choice > div { flex: 1 0 100%; box-shadow: inset 0 -1px color-mix(in srgb, var(--ink) 12%, transparent); }
+  .boarding-panel .entry-choice > div + button { border-left: 0; }
 }
 
-.loading-meter-wrap { width: min(100%, 340px); padding-bottom: 14px; }
-.loading-meter-meta { display: flex; justify-content: space-between; align-items: baseline; }
-.loading-pct { font-variant-numeric: tabular-nums; }
-.loading-meter-track { height: 2px; margin-top: 12px; background: #ffffff35; }
-.loading-meter-fill { height: 100%; background: var(--signal-amber); transition: width 180ms ease; }
-.loading-meter-wrap .departure-name { margin-bottom: 18px; font-size: clamp(24px, 2.5vw, 34px); }
 .loading-diagnostics { margin-top: 14px; color: var(--ink-secondary); font-size: 13px; overflow-wrap: anywhere; }
 .loading-eyebrow { color: var(--signal-amber); font-size: 14px; }
 
@@ -498,12 +483,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .entry-ready,
+  .entry-ready, .entry-choice .loading-cell,
   .standby-overlay {
     animation: none;
   }
 
-  .loading-meter-fill,
+  .loading-cell::before,
   .loading-screen,
   .viewpoint-fade-veil,
   .viewpoint-fade-veil.active,

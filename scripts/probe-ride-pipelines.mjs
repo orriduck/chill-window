@@ -50,6 +50,7 @@ try {
     page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') errors.push(`${m.type()}: ${m.text().slice(0, 200)}`) })
     await page.goto(url, { waitUntil: 'domcontentloaded' })
     await page.locator('[data-entry-action="continue"]').waitFor({ state: 'visible', timeout: 180_000 })
+    await page.locator('.hud-shell').waitFor({ state: 'attached', timeout: 180_000 })
     await page.locator('[data-entry-action="continue"]').click()
     await page.waitForFunction(() => document.querySelector('.loading-screen') === null, null, { timeout: 90_000 })
     const segs = []

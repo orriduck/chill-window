@@ -99,24 +99,14 @@ body {
   transition: color 0.16s ease;
 }
 
-.nordic-link:hover,
-.nordic-link:focus-visible {
-  color: var(--ink-primary);
-  outline: none;
-}
+.nordic-link:not(.active):hover { color: var(--ink-primary); }
+.nordic-link:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
 
 .nordic-link.active {
-  color: var(--signal-amber);
-}
-
-.nordic-link.active::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 1.5px;
-  background: var(--signal-amber);
+  padding-inline: 8px;
+  border-radius: var(--radius-pick);
+  background: var(--ink, var(--signal-amber));
+  color: var(--paper, var(--ink-on-signal));
 }
 
 /* Backlit Hairline Range Slider */

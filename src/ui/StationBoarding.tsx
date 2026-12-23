@@ -1,12 +1,16 @@
 import { useEffect, useRef } from 'react'
 import { useTrainStore, type JumpLoading } from '../store/trainStore'
 import { useDialogFocus } from './useDialogFocus'
+import { IconNextStop } from './HudIcons'
+import { LoadingCell } from './LoadingCell'
+import { useWidthEase } from './useWidthEase'
 import { JourneyValue } from './JourneyValue'
 import { formatClock24, formatTemperatureC, formatWeatherLabel } from './nordicFormat'
 
-/** Preparation can complete on its own. Only a new gesture on the ready board commits a ride. */
-export function StationBoarding({ selection, onCancel, onBoard }: {
+/** Preparation can complete on its own. Only the board button commits a ride; an early click waits for the rest. */
+export function StationBoarding({ selection, boarding = false, onCancel, onBoard }: {
   selection: JumpLoading
+  boarding?: boolean
   onCancel: () => void
   onBoard: () => void
 }) {
@@ -22,29 +26,35 @@ export function StationBoarding({ selection, onCancel, onBoard }: {
     if (ready) board.current?.focus({ preventScroll: true })
   }, [ready])
 
+  const unavailable = selection.stage === 'Terminal unavailable'
+  const choice = useWidthEase<HTMLDivElement>(ready ? 'ready' : unavailable ? 'unavailable' : 'loading')
+
   return (
-    <div ref={dialog} className="boarding-panel" role="dialog" aria-modal="true"
+    <div ref={dialog} className="solari-bar-anchor departure-anchor boarding-panel" data-light="day" role="dialog" aria-modal="true"
       aria-label={selection.stationName} onKeyDown={event => {
         event.stopPropagation()
         if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
       }}>
-      <div className="boarding-place">
-        <strong>{selection.stationName}</strong>
-        {ready ? (
-          <span className="boarding-conditions">
-            <JourneyValue value={formatClock24(time)} /> {zone} · {formatWeatherLabel(weather)} {formatTemperatureC(temperature)}
-          </span>
-        ) : selection.stage === 'Terminal unavailable' ? (
-          <span role="alert">Track 4 unavailable. Cancel to keep your ride.</span>
-        ) : (
-          <span role="progressbar" aria-label="Preparing station" aria-valuemin={0} aria-valuemax={100}
-            aria-valuenow={selection.progress}>Preparing · {selection.progress}%</span>
-        )}
-      </div>
-      <div className="boarding-actions">
-        <button type="button" data-entry-action="cancel" onClick={onCancel}>Cancel</button>
-        <button type="button" ref={board} data-entry-action="board" disabled={!ready}
-          onClick={event => { if (event.detail <= 1) onBoard() }}>Board train</button>
+      <div className="solari-bar departure-board">
+        <div className="journey-sign departure-sign">
+          <strong className="boarding-name">{selection.stationName}</strong>
+        </div>
+        <div className="entry-choice" ref={choice}>
+          {ready ? (
+            <div className="solari-block boarding-status boarding-conditions">
+              <span><JourneyValue value={formatClock24(time)} /> {zone} · {formatWeatherLabel(weather)} {formatTemperatureC(temperature)}</span>
+            </div>
+          ) : unavailable ? (
+            <div className="solari-block boarding-status" role="alert">Track 4 unavailable. Cancel to keep your ride.</div>
+          ) : (
+            <LoadingCell label="Preparing" name="Preparing station" progress={selection.progress} />
+          )}
+          <button type="button" className="solari-block" data-entry-action="cancel" onClick={onCancel}>Cancel</button>
+          <button type="button" className="solari-block entry-btn-primary" ref={board} data-entry-action="board"
+            disabled={boarding || unavailable} onClick={event => { if (event.detail <= 1) onBoard() }}>
+            Board train<IconNextStop size={17} />
+          </button>
+        </div>
       </div>
     </div>
   )

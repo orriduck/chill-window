@@ -77,7 +77,7 @@ export const RETIRED = [
   },
   {
     name: 'Manual biome / time-of-day / weather controls',
-    note: 'zero-switch immersion; the Global Rail Atlas only boards a clicked station'
+    note: 'zero-switch immersion; the Itinerary only boards a clicked station'
   },
   {
     name: 'Synthetic accelerated day/night cycle',

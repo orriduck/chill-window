@@ -373,7 +373,7 @@ export class StationMotion {
   }
 
   /**
-   * Board at a station picked on the Global Rail Atlas (`stationZeroIndex` = `GLOBAL_STATIONS[i].index`):
+   * Board at a station picked on the Itinerary (`stationZeroIndex` = `GLOBAL_STATIONS[i].index`):
    * docked and dwelling at its first-lap platform exactly as after a normal arrival.
    */
   public startFromStation(stationZeroIndex: number): StationDescriptor {

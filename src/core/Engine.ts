@@ -117,6 +117,7 @@ import {
   type BiomeId,
   type CameraMode,
   type CarriageId,
+  type TrainActions,
   type WeatherPreset
 } from '../store/trainStore'
 import { setWorldAnchor } from './worldAnchor'
@@ -691,9 +692,14 @@ export class Engine {
   private bootRevealed = false
   private enteredRide = false
   private bootStartMs = 0
+  private worldReady = false
+  private tickTimer = 0
+  private readonly hiddenTick = new MessageChannel()
   private jumpRequest = 0
+  /** A station chosen while the engine still starts: it replaces the saved ride as soon as the world exists. */
+  private bootPick: { request: number; index: number } | null = null
   private jumpSettle: {
-    request: number; name: string; startMs: number; steady: number; jumped: boolean; ready: boolean
+    request: number; name: string; startMs: number; from: number; steady: number; jumped: boolean; ready: boolean; failed: boolean
     origin: StationMotion; initialStartS: number
   } | null = null
   private compilesPending = 0
@@ -746,16 +752,22 @@ export class Engine {
     this.stationMotion.jumpToCruisingS(targetS)
   }
 
-  private initializeJourney(savedJourney: ReturnType<typeof loadPersistedJourneyProgress>, bootS: number): void {
-    const store = useTrainStore.getState()
+  private initializeJourney(bootS: number): void {
     this.spline = new WorldSpline(bootS)
+    this.spline.portland = this.portlandMotion?.portlandRoute ?? null
+    this.portlandLeg = this.spline.portland?.leg ?? null
+    if (this.stationMotion.bostonDeparture) this.spline.bostonDeparture = true
+    this.initialStartS = this.stationMotion.bostonDeparture ? SOUTH_S : this.stationMotion.s
+    this.spline.recenterOriginImmediate(this.stationMotion.s)
+  }
+
+  /** Resolves the saved or fresh ride before anything heavy loads, so the start screen can name it at once. */
+  private resolveJourney(savedJourney: ReturnType<typeof loadPersistedJourneyProgress>, bootS: number): void {
+    const store = useTrainStore.getState()
     this.stationMotion = this.portlandMotionClass && (!savedJourney || savedJourney.boston || savedJourney.restoredAtBoston || retiredBostonDistance(bootS))
       ? new this.portlandMotionClass(bootS, store.targetCruiseKmh, savedJourney?.boston)
       : new StationMotion(bootS, store.targetCruiseKmh, savedJourney?.boston)
-    this.spline.portland = this.portlandMotion?.portlandRoute ?? null
-    this.portlandLeg = this.spline.portland?.leg ?? null
     if (this.stationMotion.bostonDeparture) {
-      this.spline.bostonDeparture = true
       store.setVisitedStationIds(savedJourney?.visitedStationIds ?? ['boston-south'])
       useTrainStore.setState({ hasSavedRide: !!savedJourney })
     } else if (savedJourney && savedJourney.routeDistanceM > 25) {
@@ -769,17 +781,45 @@ export class Engine {
         store.setVisitedStationIds(savedJourney.visitedStationIds)
       }
     }
-    // Use the resolved stop after restoring the ride, before the first telemetry frame.
-    useTrainStore.setState({ bootStationName: this.stationMotion.getNextStation().name })
-    this.initialStartS = this.stationMotion.bostonDeparture ? SOUTH_S : this.stationMotion.s
-    this.spline.recenterOriginImmediate(this.stationMotion.s)
+    const snap = this.stationMotion.getSnapshot()
+    const loc = sampleGlobalLocation(snap.s)
+    const { corridorStation } = loc
+    const landform = sampleLandformWeights(snap.s, -35)
+    const climate = this.climateClock.step(0, loc, landform)
+    useTrainStore.setState({
+      ...(this.stationMotion.bostonDeparture ? {} : { latitudeDeg: loc.lat, longitudeDeg: loc.lon, currentLegIndex: loc.currentLeg }),
+      distanceM: Math.round(snap.s),
+      timeOfDay: climate.localCivilTime,
+      localTimeLabel: climate.localTimeLabel,
+      localZoneLabel: climate.localZoneLabel,
+      ianaTimeZone: climate.ianaTimeZone,
+      timezoneOffsetHours: climate.timezoneOffsetHours,
+      weather: climate.dominantWeather,
+      temperatureC: climate.temperatureC,
+      activeLandformLabel: formatActiveLandformLabel(landform),
+      bootStationName: snap.nextStation.name,
+      entryKnown: true,
+      stationPhase: snap.phase,
+      currentStationName: snap.currentStation?.name ?? null,
+      nextStationName: snap.nextStation.name,
+      currentCountry: corridorStation.country,
+      currentRegionId: corridorStation.region
+    })
   }
 
   public async init(): Promise<void> {
     if (this.disposed) return
-    const portlandModule = import('../stations/PortlandMotion')
     const store = useTrainStore.getState()
-    const soundscapeModulePromise = import('../audio/Soundscape')
+    store.registerActions(this.entryActions)
+    const soundscapeReady = import('../audio/Soundscape').then(({ Soundscape: SoundscapeCtor }) => {
+      if (this.disposed) return
+      this.soundscape = new SoundscapeCtor()
+      this.audioControl = createEngineAudioController({
+        soundscape: this.soundscape,
+        getStore: () => useTrainStore.getState(),
+        persistJourneySnapshot: () => this.persistJourneySnapshot()
+      })
+    })
     const passingTrainModulePromise = import('../train/PassingTrainSystem')
     const stationBuilderModulePromise = import('../stations/StationBuilder')
     const consistModulePromise = import('../train/TrainConsist')
@@ -806,6 +846,12 @@ export class Engine {
         bostonDeparture: true
       })
     }
+    // The first click must find the sound code loaded: browsers only open audio inside a click.
+    const journeyReady = Promise.all([import('../stations/PortlandMotion'), soundscapeReady]).then(([m]) => {
+      if (this.disposed) return
+      this.portlandMotionClass = m.PortlandMotion
+      this.resolveJourney(savedJourney, bootS)
+    })
     store.setLoadingProgress(6, 'Initializing WebGPU renderer…', 'GRAPHICS ENGINE')
 
     let hasWebGPUAdapter = false
@@ -912,9 +958,9 @@ export class Engine {
     if (this.disposed) return
     this.atmosphere = new AtmosphereCtor(this.scene, this.renderFoundation.uniforms)
 
-    this.portlandMotionClass = (await portlandModule).PortlandMotion
+    await journeyReady
     if (this.disposed) return
-    this.initializeJourney(savedJourney, bootS)
+    this.initializeJourney(bootS)
 
     this.contactAo = new ContactAOSystemCtor()
     this.scene.add(this.contactAo.group)
@@ -1351,14 +1397,8 @@ export class Engine {
     if (this.disposed) return
 
     // Render one clean warmed frame, then let 3 steady RAF frames settle before dissolving the loading curtain
-    const { Soundscape: SoundscapeCtor } = await soundscapeModulePromise
+    await soundscapeReady
     if (this.disposed) return
-    this.soundscape = new SoundscapeCtor()
-    this.audioControl = createEngineAudioController({
-      soundscape: this.soundscape,
-      getStore: () => useTrainStore.getState(),
-      persistJourneySnapshot: () => this.persistJourneySnapshot()
-    })
     this.audioControl.prewarmIfAllowed()
     this.renderFrame()
     this.registerStoreActionsAndSubscriptions()
@@ -1388,7 +1428,11 @@ export class Engine {
     this.syncStationKitCurtainBudget()
     this.lastFrameMs = performance.now()
     this.frameLimiter.reset()
-    this.rafId = requestAnimationFrame(this.tick)
+    this.worldReady = true
+    const pick = this.bootPick
+    this.bootPick = null
+    if (pick) this.startJump(pick.index, pick.request)
+    this.scheduleTick()
   }
 
   private buildRenderPipeline(msaaSamples: number, useFxaa: boolean): boolean {
@@ -1592,7 +1636,8 @@ export class Engine {
     // The terminal GLB carries the running rails. A scenery timeout cannot
     // authorize boarding without them. Cancel remains available throughout.
     if (kit.terminalError) {
-      if (store.jumpLoading?.stage !== 'Terminal unavailable') {
+      if (!jump.failed) {
+        jump.failed = true
         store.setJumpLoading({ request: jump.request, stationName: jump.name, progress: 0, stage: 'Terminal unavailable' })
       }
       return
@@ -1607,12 +1652,15 @@ export class Engine {
     jump.steady = settled ? jump.steady + 1 : 0
     if (jump.steady >= 3) {
       jump.ready = true
-      this.syncTelemetryToStore()
+      if (this.bootRevealed) this.syncTelemetryToStore()
+      else this.revealBoot(`${jump.name} · Boarding open`)
       store.setJumpLoading({ request: jump.request, stationName: jump.name, progress: 100, stage: 'Ready' })
+      if (document.hidden) this.setBackgroundPaused(true)
       return
     }
     const prev = store.jumpLoading?.progress ?? 0
-    const pct = settled ? 99 : kit.pending ? 10 + kit.progress * 80 : Math.min(94, 10 + (84 * elapsedMs) / JUMP_MIN_CURTAIN_MS)
+    const share = kit.pending ? kit.progress : Math.min(1, elapsedMs / JUMP_MIN_CURTAIN_MS)
+    const pct = settled ? 99 : jump.from + (94 - jump.from) * share
     const stage = kit.pending ? 'Building the station…' : 'Settling the scenery…'
     const next = Math.max(prev, Math.floor(pct))
     const detail = this.curtainDetail(jump.startMs)
@@ -2192,6 +2240,126 @@ export class Engine {
     }
   }
 
+  /** Usable from the first frame of the start screen, long before the world exists. */
+  private readonly entryActions: TrainActions = {
+    prepareStation: (stationZeroIndex) => {
+      if (this.jumpSettle || this.bootPick) return
+      const request = ++this.jumpRequest
+      if (this.worldReady) return this.startJump(stationZeroIndex, request)
+      this.bootPick = { request, index: stationZeroIndex }
+      const { name } = getStationSpecByIndex(Math.max(0, Math.floor(stationZeroIndex)) + 1)
+      useTrainStore.getState().setJumpLoading({ request, stationName: name, progress: 4, stage: 'Preparing station' })
+    },
+    boardStation: (request) => {
+      const jump = this.jumpSettle
+      if (jump?.request !== request || !jump.ready) return false
+      this.jumpSettle = null
+      this.lastFrameMs = performance.now()
+      const store = useTrainStore.getState()
+      if (!this.enteredRide) store.actions.enterRide?.()
+      else if (!store.audioMuted && !this.audioControl.forceMuted) this.soundscape.setMuted(false)
+      this.syncStationKitCurtainBudget()
+      store.recordVisitedStation(this.stationMotion.getNextStation().stationId)
+      this.persistJourneySnapshot()
+      store.setJumpLoading(null)
+      store.illuminatePlace(6000)
+      return true
+    },
+    cancelStation: (request) => {
+      const store = useTrainStore.getState()
+      if (this.bootPick?.request === request) {
+        this.bootPick = null
+        store.setJumpLoading(null)
+        return true
+      }
+      const jump = this.jumpSettle
+      if (jump?.request !== request) return false
+      this.jumpSettle = null
+      this.lastFrameMs = performance.now()
+      if (!jump.jumped) {
+        // An interrupted prepare can already have evicted the origin's packs.
+        void ensureStationPacksAt(jump.origin.s).catch(() => {})
+      } else {
+        this.stationMotion = jump.origin
+        this.initialStartS = jump.initialStartS
+        this.syncAfterJump()
+        if (!this.enteredRide) this.settleEntryAgain()
+      }
+      this.syncStationKitCurtainBudget()
+      if (this.enteredRide && !store.audioMuted && !this.audioControl.forceMuted) this.soundscape.setMuted(false)
+      store.setJumpLoading(null)
+      return true
+    },
+    primeAudio: (opts) => this.audioControl?.prime(opts),
+    enterRide: (opts) => {
+      if (this.enteredRide || this.jumpSettle || !this.bootRevealed) return
+      this.enteredRide = true
+      useTrainStore.setState({ riding: true })
+      this.lastFrameMs = performance.now()
+      this.syncStationKitCurtainBudget()
+      this.audioControl.enterRide(opts)
+    }
+  }
+
+  private startJump(stationZeroIndex: number, request: number): void {
+    const store = useTrainStore.getState()
+    const stationNumber = Math.max(0, Math.floor(stationZeroIndex)) + 1
+    const name = getStationSpecByIndex(stationNumber).name
+    const targetS = getStationStopS(stationNumber)
+    const packsReady = ensureStationPacksAt(targetS).catch(() => {})
+    const from = store.jumpLoading?.progress ?? 4
+    // Keep the original motion object intact, including elapsed dwell and hold.
+    const jump = {
+      request, name, startMs: performance.now(), from, steady: 0, jumped: false, ready: false, failed: false,
+      origin: this.stationMotion, initialStartS: this.initialStartS
+    }
+    if (this.enteredRide && !store.audioMuted) this.soundscape.setMuted(true)
+    this.compileDone = this.compileTotal = 0
+    this.jumpSettle = jump
+    this.syncStationKitCurtainBudget()
+    store.showToast(null)
+    store.setActiveDrawer('none')
+    store.setJumpLoading({ request, stationName: name, progress: from, stage: 'Preparing station' })
+    // Two frames let the curtain paint first. A hidden page has no frames, so do not wait for them there.
+    const painted = new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+      window.setTimeout(resolve, 250)
+    })
+    void Promise.all([painted, packsReady]).then(() => {
+      if (this.jumpSettle !== jump || this.disposed) return
+      const portland = stationNumber === SOUTH && this.portlandMotionClass
+        ? new this.portlandMotionClass(SOUTH_S, store.targetCruiseKmh)
+        : null
+      this.stationMotion = portland ?? new StationMotion(targetS, store.targetCruiseKmh)
+      const st = portland ? portland.getNextStation() : this.stationMotion.startFromStation(stationZeroIndex)
+      if (this.stationMotion.bostonDeparture) this.initialStartS = SOUTH_S
+      else if (jump.origin.bostonDeparture) this.initialStartS = this.stationMotion.s - (SOUTH_S - jump.origin.s)
+      else this.initialStartS += this.stationMotion.s - jump.origin.s
+      this.syncAfterJump(true, true)
+      jump.name = st.name
+      jump.jumped = true
+    })
+  }
+
+  /** After a cancelled choice on the start screen, the saved place loads again behind it. */
+  private settleEntryAgain(): void {
+    this.bootRevealed = false
+    this.bootSteadyFrames = 0
+    this.bootStartMs = performance.now()
+    this.worldStreamer.setStationKitBooting(true)
+    useTrainStore.setState({ ready: false, loadingProgress: BOOT_STATION_PROGRESS_FROM })
+  }
+
+  private revealBoot(status: string): void {
+    this.syncTelemetryToStore()
+    this.bootRevealed = true
+    this.worldStreamer.setStationKitBooting(false)
+    const store = useTrainStore.getState()
+    store.setLoadingProgress(100, status, 'READY FOR BOARDING')
+    store.setReady(true, this.backendLabel)
+    store.illuminatePlace(5000)
+  }
+
   private registerStoreActionsAndSubscriptions(): void {
     const store = useTrainStore.getState()
     store.registerActions({
@@ -2224,78 +2392,7 @@ export class Engine {
           this.syncTelemetryToStore()
         }
       },
-      prepareStation: (stationZeroIndex: number) => {
-        if (this.jumpSettle) return
-        const store = useTrainStore.getState()
-        const stationNumber = Math.max(0, Math.floor(stationZeroIndex)) + 1
-        const name = getStationSpecByIndex(stationNumber).name
-        const targetS = getStationStopS(stationNumber)
-        const packsReady = ensureStationPacksAt(targetS).catch(() => {})
-        // Keep the original motion object intact, including elapsed dwell and hold.
-        const jump = {
-          request: ++this.jumpRequest, name, startMs: performance.now(), steady: 0, jumped: false, ready: false,
-          origin: this.stationMotion, initialStartS: this.initialStartS
-        }
-        if (this.enteredRide && !store.audioMuted) this.soundscape.setMuted(true)
-        this.compileDone = this.compileTotal = 0
-        this.jumpSettle = jump
-        this.syncStationKitCurtainBudget()
-        store.showToast(null)
-        store.setActiveDrawer('none')
-        store.setJumpLoading({ request: jump.request, stationName: name, progress: 4, stage: 'Preparing station' })
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => {
-            void packsReady.then(() => {
-              if (this.jumpSettle !== jump || this.disposed) return
-              const portland = stationNumber === SOUTH && this.portlandMotionClass
-                ? new this.portlandMotionClass(SOUTH_S, store.targetCruiseKmh)
-                : null
-              this.stationMotion = portland ?? new StationMotion(targetS, store.targetCruiseKmh)
-              const st = portland ? portland.getNextStation() : this.stationMotion.startFromStation(stationZeroIndex)
-              if (this.stationMotion.bostonDeparture) this.initialStartS = SOUTH_S
-              else if (jump.origin.bostonDeparture) this.initialStartS = this.stationMotion.s - (SOUTH_S - jump.origin.s)
-              else this.initialStartS += this.stationMotion.s - jump.origin.s
-              this.syncAfterJump(true, true)
-              jump.name = st.name
-              jump.jumped = true
-            })
-          })
-        )
-      },
-      boardStation: (request) => {
-        const jump = this.jumpSettle
-        if (jump?.request !== request || !jump.ready) return false
-        this.jumpSettle = null
-        this.lastFrameMs = performance.now()
-        const store = useTrainStore.getState()
-        if (!this.enteredRide) store.actions.enterRide?.()
-        else if (!store.audioMuted && !this.audioControl.forceMuted) this.soundscape.setMuted(false)
-        this.syncStationKitCurtainBudget()
-        store.recordVisitedStation(this.stationMotion.getNextStation().stationId)
-        this.persistJourneySnapshot()
-        store.setJumpLoading(null)
-        store.illuminatePlace(6000)
-        return true
-      },
-      cancelStation: (request) => {
-        const jump = this.jumpSettle
-        if (jump?.request !== request) return false
-        this.jumpSettle = null
-        this.lastFrameMs = performance.now()
-        if (!jump.jumped) {
-          // An interrupted prepare can already have evicted the origin's packs.
-          void ensureStationPacksAt(jump.origin.s).catch(() => {})
-        } else {
-          this.stationMotion = jump.origin
-          this.initialStartS = jump.initialStartS
-          this.syncAfterJump()
-        }
-        this.syncStationKitCurtainBudget()
-        const store = useTrainStore.getState()
-        if (this.enteredRide && !store.audioMuted && !this.audioControl.forceMuted) this.soundscape.setMuted(false)
-        store.setJumpLoading(null)
-        return true
-      },
+      ...this.entryActions,
       resetCamera: () => {
         this.cameraRig.resetCamera(
           this.consist,
@@ -2306,13 +2403,6 @@ export class Engine {
       },
       toggleAudio: () => {
         this.audioControl.toggleAudio()
-      },
-      enterRide: (opts?: { muted?: boolean }) => {
-        if (this.enteredRide || this.jumpSettle) return
-        this.enteredRide = true
-        this.lastFrameMs = performance.now()
-        this.syncStationKitCurtainBudget()
-        this.audioControl.enterRide(opts)
       },
       toggleBackgroundTrack: (channel: RadioChannelId) => {
         this.audioControl.toggleBackgroundTrack(channel)
@@ -2630,14 +2720,18 @@ export class Engine {
   private setBackgroundPaused(paused: boolean): void {
     if (this.disposed) return
     if (this.backgroundPaused === paused) return
+    if (paused && this.loadingPlace) {
+      if (this.worldReady) {
+        this.stopTick()
+        this.scheduleTick()
+      }
+      return
+    }
     this.backgroundPaused = paused
     const store = useTrainStore.getState()
 
     if (paused) {
-      if (this.rafId) {
-        cancelAnimationFrame(this.rafId)
-        this.rafId = 0
-      }
+      this.stopTick()
       this.backgroundPausedAtMs = Date.now()
       this.backgroundStartS = this.stationMotion.s
 
@@ -2688,10 +2782,40 @@ export class Engine {
     }
   }
 
-  private tick = (nowMs: number): void => {
-    if (this.disposed || this.backgroundPaused) return
+  /** The curtain covers a place that still loads. */
+  private get loadingPlace(): boolean {
+    const jump = this.jumpSettle
+    return jump ? !jump.ready && !jump.failed : !this.bootRevealed
+  }
+
+  /** Frames stop in a hidden page and slow down in a covered one. Loading must go on in both. */
+  private scheduleTick(): void {
+    if (this.loadingPlace) {
+      if (document.hidden) {
+        this.hiddenTick.port1.onmessage = () => this.tick(performance.now())
+        this.hiddenTick.port2.postMessage(null)
+        return
+      }
+      this.tickTimer = window.setTimeout(() => {
+        cancelAnimationFrame(this.rafId)
+        this.tick(performance.now())
+      }, 100)
+    }
     this.rafId = requestAnimationFrame(this.tick)
-    if (!this.frameLimiter.shouldRender(nowMs)) return
+  }
+
+  private stopTick(): void {
+    cancelAnimationFrame(this.rafId)
+    window.clearTimeout(this.tickTimer)
+    this.hiddenTick.port1.onmessage = null
+    this.rafId = 0
+  }
+
+  private tick = (nowMs: number): void => {
+    window.clearTimeout(this.tickTimer)
+    if (this.disposed || this.backgroundPaused) return
+    this.scheduleTick()
+    if (!document.hidden && !this.frameLimiter.shouldRender(nowMs)) return
 
     const tickStartMs = performance.now()
     const rawDeltaMs = Math.max(0.01, nowMs - this.lastFrameMs)
@@ -3010,10 +3134,10 @@ export class Engine {
     // While the opaque initial loading screen is still building the start station kit, skip redundant
     // invisible 3D renders so StationSurroundings finishes 3-4x faster on mobile GPUs; once settled,
     // render all 3 steady frames before revealing the ride.
-    const bootKit = !this.bootRevealed ? this.worldStreamer.getStationKitBootState(snap.s) : null
+    const bootKit = !this.bootRevealed && !this.jumpSettle ? this.worldStreamer.getStationKitBootState(snap.s) : null
     if (bootKit?.terminalError) {
       store.setBootError('Boston South track 4 could not be loaded. Please retry.')
-      cancelAnimationFrame(this.rafId)
+      this.stopTick()
       return
     }
     const bootSettled =
@@ -3037,14 +3161,9 @@ export class Engine {
         if (pct !== store.loadingProgress || detail) store.setLoadingProgress(pct, detail ?? store.loadingStatus, 'STATION SURROUNDINGS')
       }
       if (this.bootSteadyFrames >= 3) {
-        this.syncTelemetryToStore()
-        this.bootRevealed = true
-        this.worldStreamer.setStationKitBooting(false)
-        const liveStore = useTrainStore.getState()
-        liveStore.setLoadingProgress(100, this.stationMotion.bostonDeparture && snap.s === SOUTH_S
-          ? 'Track 4 · Boarding open' : 'Platform 01 · Boarding open', 'READY FOR BOARDING')
-        liveStore.setReady(true, this.backendLabel)
-        liveStore.illuminatePlace(5000)
+        this.revealBoot(this.stationMotion.bostonDeparture && snap.s === SOUTH_S
+          ? 'Track 4 · Boarding open' : 'Platform 01 · Boarding open')
+        if (document.hidden) this.setBackgroundPaused(true)
       }
     }
     if (this.jumpSettle) this.stepJumpSettle(snap.s)
@@ -4410,7 +4529,7 @@ export class Engine {
     this.bladeGrass = null
     if (this.disposed) return
     this.disposed = true
-    cancelAnimationFrame(this.rafId)
+    this.stopTick()
     if (this.backgroundTimerId !== null) {
       window.clearInterval(this.backgroundTimerId)
       this.backgroundTimerId = null

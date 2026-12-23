@@ -121,7 +121,7 @@ export function evaluateRelease(rootDir = process.cwd()) {
 
   const app = readFileSync(join(root, 'src/ui/App.tsx'), 'utf8')
   const drawers = readFileSync(join(root, 'src/ui/NordicDrawers.tsx'), 'utf8')
-  const hasHudBottom = app.includes('className="hud-bottom"') && app.includes('<LazyMenuSheet')
+  const hasHudBottom = app.includes('className="hud-bottom"') && app.includes('<menu.Panel')
   const hasMenuVersionTag = /data-testid="app-version"[^>]*>\s*\{APP_VERSION_TAG\}/.test(drawers)
   add(
     'Version tag renders inside the Options menu',

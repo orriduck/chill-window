@@ -61,11 +61,12 @@ try {
   const activate = (locator) => mobile ? locator.tap() : locator.click()
   await page.goto(preview.url, { waitUntil: 'domcontentloaded' })
   await page.locator('[data-entry-action="continue"]').waitFor({ timeout: 90000 })
+  await page.locator('.hud-shell').waitFor({ state: 'attached', timeout: 90000 })
   results.start = await page.evaluate(() => ({
     version: document.querySelector('[data-testid="start-version"]')?.textContent,
     station: document.querySelector('.loading-screen .departure-name')?.innerText,
     entryCovered: (() => { const el = document.querySelector('[data-entry-action="continue"]'); const r = el.getBoundingClientRect(); return !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) })(),
-    loadingMeterPresent: !!document.querySelector('.loading-meter-wrap'),
+    loadingMeterPresent: !!document.querySelector('.loading-cell'),
     ua: navigator.userAgent, touch: matchMedia('(pointer: coarse)').matches
   }))
   check('ready entry has no overlapping progress meter', !results.start.loadingMeterPresent && !results.start.entryCovered)
@@ -114,12 +115,11 @@ try {
     check('mobile controls have no visible text labels', await page.locator('.wayfind-pill-controls button').evaluateAll((buttons) => buttons.every((button) => button.innerText.trim() === '')))
   }
   const carousel = page.locator('.journey-carousel')
-  const layouts = async () => page.locator('.journey-carousel, [data-solari-block="next-station"], [data-solari-block="speed"]').evaluateAll((elements) =>
-    elements.map((element) => {
-      const { x, y, width, height } = element.getBoundingClientRect()
-      return [x, y, width, height]
-    })
-  )
+  const barBox = () => page.locator('.solari-bar').evaluate(bar => {
+    const box = bar.getBoundingClientRect()
+    const name = bar.querySelector('.solari-text-face:not(.is-leaving)')
+    return { width: box.width, offset: box.x + box.width / 2 - innerWidth / 2, cut: name.scrollWidth > name.clientWidth + 1 }
+  })
   async function checkMobileJoint(label, selector) {
     if (!mobile) return
     const panel = page.locator(selector)
@@ -133,18 +133,19 @@ try {
     results.checks.push(label + ' shares both edges and has no gap')
   }
   async function verifyCarousel() {
-    const initial = await layouts()
+    const initial = await barBox()
     const first = await carousel.getAttribute('data-face')
-    const other = first === 'station' ? 'region' : 'station'
-    await activate(carousel)
-    await page.locator(`.journey-carousel[data-face="${other}"]`).waitFor()
-    await page.waitForTimeout(180)
-    assert.deepEqual(await layouts(), initial, 'the alternate view keeps all three controls anchored')
-    await activate(carousel)
-    await page.locator(`.journey-carousel[data-face="${first}"]`).waitFor()
-    await page.waitForTimeout(180)
-    assert.deepEqual(await layouts(), initial, 'returning to the initial view keeps all three controls anchored')
-    results.checks.push('station and region carousel keeps the station area, ETA and speed stable')
+    for (const face of [first === 'station' ? 'region' : 'station', first]) {
+      await activate(carousel)
+      await page.locator(`.journey-carousel[data-face="${face}"]`).waitFor()
+      for (let i = 0; i < 6; i++) {
+        assert(Math.abs((await barBox()).offset) <= 1, 'the bar stays centred while its width changes')
+        await page.waitForTimeout(80)
+      }
+      assert.equal((await barBox()).cut, false, `the ${face} view shows its full text`)
+    }
+    assert(Math.abs((await barBox()).width - initial.width) < 1, 'returning to the first view restores the width')
+    results.checks.push('station and region views stay centred and show their full text')
   }
   await verifyCarousel()
   const time = page.locator('[data-solari-block="time"]')
@@ -206,7 +207,7 @@ try {
   if (mobile) await activate(page.locator('[data-station-row="sargans"]'))
   else { await page.locator('[data-station-row="sargans"]').focus(); await page.keyboard.press('Enter') }
   const board = page.locator('[data-entry-action="board"]')
-  await page.waitForFunction(() => document.querySelector('[data-entry-action="board"]:enabled'), null, { timeout: 60_000 })
+  await page.waitForFunction(() => document.querySelector('.boarding-conditions'), null, { timeout: 60_000 })
   await page.waitForTimeout(1600)
   check('Sargans stays behind the ready board until confirmed', await board.isVisible() && await page.locator('.hud-shell').evaluate(el => el.inert))
   await activate(board)
@@ -247,7 +248,6 @@ try {
   check('standby keeps view shortcuts inside the dialog', (await diagnostic()).cameraMode === standbyCamera)
   await page.keyboard.press('Shift+Tab')
   check('standby sound preference defaults On', await page.locator('[data-testid="standby-audio-toggle"]').getAttribute('aria-pressed') === 'true')
-  check('muted ride is clearly identified', await page.locator('.standby-audio-note').isVisible())
   await shot('standby')
   const beforePause = await page.evaluate(() => { const e = window.__CHILL_WINDOW_ENGINE__; e.resetPerfProfile(); return e.getMotionDiagnostics().s })
   await page.waitForTimeout(3200)
@@ -273,7 +273,6 @@ try {
   await shot('resumed')
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  const beforeSwitch = await layouts()
   const beforeFace = await carousel.getAttribute('data-face')
   assert.ok(beforeFace === 'station' || beforeFace === 'region')
   await activate(carousel)
@@ -284,7 +283,7 @@ try {
   }))
   check('reduced motion shows the new face immediately', results.reducedMotion.face === (beforeFace === 'station' ? 'region' : 'station')
     && results.reducedMotion.outgoing === 0 && results.reducedMotion.animations === 0)
-  assert.deepEqual(await layouts(), beforeSwitch, 'reduced motion keeps instruments anchored')
+  check('reduced motion keeps the bar centred with its full text', Math.abs((await barBox()).offset) <= 1 && !(await barBox()).cut)
   await activate(carousel)
   if (perf) {
     // Five sequential ordinary cruise windows. No frame-cap override, freeze, profiler or debug isolation.

@@ -58,6 +58,7 @@ try {
   await page.goto(url, { waitUntil: 'domcontentloaded' })
   const btn = page.locator('[data-entry-action="continue"]')
   await btn.waitFor({ state: 'visible', timeout: 90_000 })
+  await page.locator('.hud-shell').waitFor({ state: 'attached', timeout: 90_000 })
   out.readyMs = Date.now() - tStart
   const atEntry = await evalT(() => window.__CHILL_WINDOW_ENGINE__?.getStationSurroundingsDiagnostics?.().stations?.[0] ?? null)
   out.kitAtEntry = atEntry.v ? { state: atEntry.v.state, reveal: atEntry.v.reveal } : null

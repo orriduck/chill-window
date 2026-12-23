@@ -31,8 +31,6 @@ function parseArgs(argv) {
 const readState = (page) =>
   page.evaluate(() => {
     const loading = document.querySelector('.loading-screen')
-    const fill = document.querySelector('.loading-meter-fill')
-    const track = document.querySelector('.loading-meter-track')
     const engine = window.__CHILL_WINDOW_ENGINE__
     let frames = null
     try {
@@ -44,7 +42,6 @@ const readState = (page) =>
       loadingVisible: Boolean(loading && !loading.classList.contains('is-revealing') && !loading.classList.contains('is-choosing')),
       stage: document.querySelector('.loading-stage-pill')?.textContent ?? null,
       pctText: document.querySelector('.loading-pct')?.textContent ?? null,
-      fillPct: fill && track ? Math.round((fill.getBoundingClientRect().width / track.getBoundingClientRect().width) * 100) : null,
       engine: Boolean(engine),
       hud: Boolean(document.querySelector('.hud-shell')),
       frames,
@@ -118,7 +115,7 @@ export async function smokeLive({ url, outDir, timeoutS = 120, shots = [], video
       if (Math.floor(s.t / 5) !== lastLog) {
         lastLog = Math.floor(s.t / 5)
         timeline.push(s)
-        log(`[${s.t.toFixed(1)}s] loading=${s.loadingVisible} ${s.stage ?? ''} ${s.pctText ?? ''} fill=${s.fillPct ?? '-'}% engine=${s.engine} hud=${s.hud} frames=${s.frames}`)
+        log(`[${s.t.toFixed(1)}s] loading=${s.loadingVisible} ${s.stage ?? ''} ${s.pctText ?? ''} engine=${s.engine} hud=${s.hud} frames=${s.frames}`)
       }
       if (result.firstFrameS == null && s.engine && s.hud && !s.loadingVisible && s.frames > 0) {
         result.firstFrameS = s.t

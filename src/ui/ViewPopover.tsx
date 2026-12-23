@@ -2,6 +2,7 @@ import React from 'react'
 import { moveToCarriage } from './cabinMove'
 import { useTrainStore, type CameraMode, type CarriageId } from '../store/trainStore'
 import { IconExteriorTrain, IconRecenter, IconSeatSwitch, IconWindowView } from './HudIcons'
+import { SelectedShape } from './SelectedShape'
 import { IconCarBistro, IconCarDeluxe, IconCarLounge, IconCarSleeper, IconClose } from './PanelIcons'
 
 const VIEW_OPTIONS: readonly {
@@ -54,6 +55,7 @@ export const ViewPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       </div>
 
       <div className="view-mode-grid view-switcher-row" role="tablist" aria-label="Camera Views">
+        <SelectedShape value={cameraMode} />
         {VIEW_OPTIONS.map(({ id, label, Icon }) => {
           const active = cameraMode === id
           return (
@@ -63,6 +65,7 @@ export const ViewPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
               aria-selected={active}
               aria-label={label}
               data-camera-mode={id}
+              data-pick={id}
               className={`popover-choice-btn ${active ? 'active' : ''}`}
               onClick={() => setCameraMode(id)}
             >
@@ -73,16 +76,18 @@ export const ViewPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
         })}
       </div>
 
-      {(showSeat || showRecenter) && (
-        <>
+      <div className="fold" data-open={showSeat || showRecenter} inert={!showSeat && !showRecenter}>
+        <div>
           <div className="compact-divider" />
           <div className="popover-action-list">
-            {showSeat && seatLabels.map((label, index) => (
+            {seatCount > 1 && <SelectedShape value={String(activeSeatIndex)} />}
+            {seatCount > 1 && seatLabels.map((label, index) => (
               <button
                 key={index}
                 className="popover-list-btn"
                 aria-pressed={activeSeatIndex === index}
                 data-seat-index={index}
+                data-pick={index}
                 onClick={() => {
                   if (index !== activeSeatIndex) actions.setSeatIndex?.(index)
                   onClose()
@@ -105,13 +110,14 @@ export const ViewPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
               </button>
             )}
           </div>
-        </>
-      )}
+        </div>
+      </div>
 
       <div className="compact-divider" />
 
       <div className="popover-section-label">Carriage</div>
       <div className="compact-carriage-grid" role="radiogroup" aria-label="Switch Carriage">
+        <SelectedShape value={activeCarriage} />
         {CARRIAGE_QUICK_OPTIONS.map(({ id, code, name, Icon }) => (
           <button
             key={id}
@@ -120,6 +126,7 @@ export const ViewPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             aria-label={`Car ${code} · ${name}`}
             title={`Car ${code} · ${name}`}
             data-carriage={id}
+            data-pick={id}
             className={`compact-car-chip ${activeCarriage === id ? 'active' : ''}`}
             onClick={() => moveToCarriage(id)}
           >

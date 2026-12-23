@@ -7,6 +7,8 @@ import { getRegionSpec } from '../world/regions/RegionRegistry'
 import { countryPlate } from './PlacePanel'
 import { FlipValue, useReadingChange } from './FlipValue'
 import { JourneyValue } from './JourneyValue'
+import { SelectedShape } from './SelectedShape'
+import { useSignWidth } from './useSignWidth'
 import { formatClock24, formatSolariEta } from './nordicFormat'
 import {
   IconAudio,
@@ -72,6 +74,8 @@ export interface SolariBlockProps {
   /** Semantic face, independent of numeric ticks. */
   flipKey: string
   icon: React.ReactNode
+  /** Changes when the icon shows another state. */
+  iconKey?: string
   /** Compact resting value (number or 2-char code), or omitted for pure icon menu slots. */
   compactValue?: React.ReactNode
   /** Optional extra detail shown on disclosure. */
@@ -89,6 +93,7 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
   id,
   flipKey,
   icon,
+  iconKey,
   compactValue,
   expandLabel,
   unit,
@@ -121,7 +126,7 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
   }, [detailsOpen])
   const inner = (
     <span ref={reading} className="wayfind-slot-core">
-      <span className="wayfind-icon" aria-hidden="true">{icon}</span>
+      <span key={iconKey} className="wayfind-icon swap-in" aria-hidden="true">{icon}</span>
       {compactValue !== undefined && (
         typeof compactValue === 'string' || typeof compactValue === 'number' ? (
           <span className="wayfind-value-wrap wayfind-value solari-mono-num">
@@ -155,6 +160,7 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
         type="button"
         className={sharedClasses}
         data-solari-block={id}
+        data-pick={id}
         aria-label={ariaLabel}
         aria-expanded={ariaExpanded}
         onClick={onClick}
@@ -194,12 +200,11 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
 
 const stationCountries = new Map(GLOBAL_STATIONS.map(({ name, country }) => [name, country]))
 
-export function JourneyCarousel({ station, atStation, region, country, active }: {
+export function JourneyCarousel({ station, atStation, region, country }: {
   station: string
   atStation: boolean
   region: string
   country: string
-  active: boolean
 }) {
   const [showRegion, setShowRegion] = useState(false)
   const face = showRegion ? 'region' : 'station'
@@ -209,42 +214,25 @@ export function JourneyCarousel({ station, atStation, region, country, active }:
   const next = !showRegion && !atStation
   const reading = next ? `Next station ${label}` : label
 
-  // A tap, a new reading or returning to the ride starts a full five seconds.
-  useEffect(() => {
-    if (!active) return
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let timer: number | undefined
-    const schedule = () => {
-      window.clearTimeout(timer)
-      if (!document.hidden && !reduced.matches) {
-        timer = window.setTimeout(() => setShowRegion(value => !value), 5000)
-      }
-    }
-    schedule()
-    document.addEventListener('visibilitychange', schedule)
-    reduced.addEventListener('change', schedule)
-    return () => {
-      window.clearTimeout(timer)
-      document.removeEventListener('visibilitychange', schedule)
-      reduced.removeEventListener('change', schedule)
-    }
-  }, [active, face, reading])
+  const { sign, sizer } = useSignWidth(reading)
+  const text = <>
+    {next && <span className="journey-next">Next</span>}
+    {place}{label !== place && <>, <span className="journey-country">{nation}</span></>}
+  </>
 
   return (
     <button
       type="button"
+      ref={sign}
       className="journey-carousel"
       data-face={face}
       aria-label={`${reading}. Show ${showRegion ? 'station' : 'region'}`}
       onClick={() => setShowRegion(value => !value)}
     >
       <FlipValue flipKey={`${face}:${reading}`} className="journey-carousel-name" fade>
-        <span className={label.length > (next ? 19 : 23) ? 'is-long-place' : undefined}>
-          {next && <span className="journey-next">Next</span>}
-          {place}{label !== place && <>, <span className="journey-country">{nation}</span></>}
-        </span>
+        {text}
       </FlipValue>
-      <span className="journey-carousel-pages" aria-hidden="true"><i /></span>
+      <span ref={sizer} className="journey-sizer" aria-hidden="true">{text}</span>
     </button>
   )
 }
@@ -273,7 +261,6 @@ export interface SolariBarProps {
   activeDrawer: ActiveDrawer
   debugMode: boolean
   onToggleDrawer: (drawer: Exclude<ActiveDrawer, 'none'>) => void
-  carouselActive?: boolean
   popoverSlot?: React.ReactNode
 }
 
@@ -301,7 +288,6 @@ export const SolariBar: React.FC<SolariBarProps> = ({
   activeDrawer,
   debugMode,
   onToggleDrawer,
-  carouselActive = true,
   popoverSlot
 }) => {
   const clockText = formatClock24(timeOfDay)
@@ -351,11 +337,11 @@ export const SolariBar: React.FC<SolariBarProps> = ({
             atStation={nextStopFull.atStation}
             region={regionName}
             country={currentCountry}
-            active={carouselActive && activeDrawer === 'none'}
           />
           <SolariBlock
             id="next-station"
             flipKey={nextStopFull.name}
+            iconKey={departureHeld ? 'hold' : 'next'}
             icon={departureHeld ? <IconHold size={17} /> : <IconNextStop size={17} />}
             compactValue={serviceEnded ? 'Transfer' : minutes ? `ETA ${minutes[1]}` : nextStopFull.eta}
             unit={minutes ? 'min' : undefined}
@@ -364,8 +350,8 @@ export const SolariBar: React.FC<SolariBarProps> = ({
             active={activeDrawer === 'route'}
             ariaLabel={
               nextStopFull.atStation
-                ? `At ${nextStopFull.name}, ${serviceEnded ? 'end of route' : nextStopFull.eta}. Open Route Atlas`
-                : `Next station ${nextStopFull.name}, ${nextStopFull.eta}. Open Route Atlas`
+                ? `At ${nextStopFull.name}, ${serviceEnded ? 'end of route' : nextStopFull.eta}. Open Itinerary`
+                : `Next station ${nextStopFull.name}, ${nextStopFull.eta}. Open Itinerary`
             }
             ariaExpanded={activeDrawer === 'route'}
             onClick={() => onToggleDrawer('route')}
@@ -404,9 +390,11 @@ export const SolariBar: React.FC<SolariBarProps> = ({
         </div>
 
         <div className="wayfind-pill wayfind-pill-controls" data-testid="wayfind-pill-controls">
+          <SelectedShape value={activeDrawer === 'sound' ? 'audio' : activeDrawer === 'menu' ? 'options' : activeDrawer === 'view' ? 'view' : null} />
           <SolariBlock
             id="view"
             flipKey={`view|${cameraMode}`}
+            iconKey={cameraMode}
             icon={<ViewIcon size={18} />}
             expandLabel={`View · ${viewModeLabel}`}
             interactive
@@ -419,6 +407,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
           <SolariBlock
             id="audio"
             flipKey={`audio|${audioMuted ? 'off' : radioChannel ?? 'rails'}`}
+            iconKey={audioMuted ? 'muted' : 'on'}
             icon={<AudioIcon size={18} />}
             expandLabel={`Audio · ${audioStateText}`}
             interactive

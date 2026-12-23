@@ -3,6 +3,7 @@ import { resolveMutedPreviewMode } from '../store/trainStore'
 
 export interface AudioEntrySoundscape {
   prewarmAudioDevice(): void
+  prime?(): void
   setRadioChannel(channel: RadioChannelId | null): void
   unlockAndUnmute(railsVol?: number, radioVol?: number): Promise<boolean>
   setMuted(muted: boolean): void
@@ -23,6 +24,7 @@ export interface AudioEntryStoreSnapshot {
 export interface EngineAudioController {
   readonly forceMuted: boolean
   prewarmIfAllowed(): void
+  prime(opts?: { muted?: boolean }): void
   enterRide(opts?: { muted?: boolean }): void
   toggleAudio(): void
   toggleBackgroundTrack(channel: RadioChannelId): void
@@ -64,6 +66,9 @@ export function createEngineAudioController(deps: {
     forceMuted,
     prewarmIfAllowed: () => {
       if (!forceMuted) deps.soundscape.prewarmAudioDevice()
+    },
+    prime: (opts?: { muted?: boolean }) => {
+      if (!forceMuted && !opts?.muted) deps.soundscape.prime?.()
     },
     enterRide: (opts?: { muted?: boolean }) => {
       if (forceMuted || opts?.muted) return
