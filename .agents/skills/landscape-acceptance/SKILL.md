@@ -111,7 +111,7 @@ diagnostics, to find the cause of a hitch; they do not set the score. `npm run c
   scorecard (`--baseline`). Fidelity, detail, richness and material below 3 do not block a merge that raises them;
   they block calling the station done.
 - **The heuristic is wrong** when the scorecard disagrees with what Chen sees on the same build. Fix the rule in
-  `landscapeScore.mjs` (and its test) before you report. Calibration: v2.4.15 Zürich HB must score completeness and detail
+  `landscapeScore.mjs` before you report. Calibration: v2.4.15 Zürich HB must score completeness and detail
   well under 3 (horizon gaps, flat walls, diamond trees); v2.4.34 Zürich HB must score roads under 3 (no traffic
 signals at 168 signalised junctions, none of 75 km of tram track, 38 % of junctions notched or seamed).
 
@@ -145,7 +145,7 @@ blind judge pack in `.verify/open-line/judge/pack/` (scores `ground` and `trees`
 ## 5. Report
 
 Lead with the verdict and the top three causes. Report the scorecard results in chat. Classify each finding as
-proven (seen in a real render) or inferred (code reading), as in `~/.claude/rules/review-evidence-standard.md`.
+proven or inferred, as in [`area-design`](../area-design/SKILL.md), "Proof".
 
 ## Gotchas
 

@@ -12,6 +12,7 @@ Chill Window 2.0 is a 3D globe-trotting scenic railway focus experience built wi
 6. **Rolling-Stock Craft Skill**: Load [`.agents/skills/rolling-stock-craft/SKILL.md`](.agents/skills/rolling-stock-craft/SKILL.md) whenever authoring, upgrading, fixing, or auditing any exterior rolling-stock model or carriage interior. Judge the result with [`.agents/skills/train-acceptance/SKILL.md`](.agents/skills/train-acceptance/SKILL.md) (`npm run score:landscape -- --train`) and report the scorecard results in chat.
 7. **Landscape Acceptance Skill**: Load [`.agents/skills/landscape-acceptance/SKILL.md`](.agents/skills/landscape-acceptance/SKILL.md) before starting, reviewing, or merging any station, region, ring, or horizon art; score it with `npm run score:landscape` and report the scorecard results in chat.
 8. **Building Method**: Load [`.agents/skills/area-design/SKILL.md`](.agents/skills/area-design/SKILL.md) before building or improving any station, its surroundings, the open line or a region, and before choosing the next scenery task. It is the only method: it holds the order of work, the proof, the checks and what may run in parallel. The craft skills only say how to build one part.
+9. **Track Tool**: Load [`.agents/skills/track-tool/SKILL.md`](.agents/skills/track-tool/SKILL.md) before you add, change or judge any track, switch, siding, yard or track bed. The tool lays every track; no other code draws a rail, a sleeper or ballast.
 
 ## Performance & Verification Gates
 
@@ -24,6 +25,7 @@ Chill Window 2.0 is a 3D globe-trotting scenic railway focus experience built wi
   - `npm run check:release`
   - `npm run docs:check` (run `npm run docs:sync` after changing stations, cars, scripts, shortcuts or the version)
   - `npx wrangler deploy --dry-run`
+- **Test Rule**: Write a test for a result that a rider or contributor would notice, never for the implementation. One fault, one test. No skill or doc asks for more tests than this.
 - **Lighting Changes**: run `npm run bench:lighting -- --label before` before and `-- --label after --compare before` after; report the numbers and visual findings in chat without recording or committing media.
 - **Scope & Hygiene**: Edit only files relevant to the current task. Document major architectural or visual references in [`REFERENCES.md`](REFERENCES.md). Do not reintroduce retired libraries (`howler`, `@react-three/*`, `three-stdlib`, `tailwindcss`).
 

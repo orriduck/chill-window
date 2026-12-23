@@ -34,7 +34,7 @@ Use this 7-stage pipeline whenever adding, upgrading, or auditing a train model 
 
 - **Blender 5.3 Asset Foundry (`tools/asset-studio/blender/`)**: Author sculpted geometry with `1 m` metric UVs (`foundry_common.py`, `build_train.py`, `build_interior.py`).
 - **Train-Sim Exterior Anatomy**: Model rooftop pantographs, HVAC fairings, HV busbars, corrugated Jacobs gangway bellows, railhead-seated air-suspension bogies with animated `wheel_axle_*` pivots, beveled window gaskets, recessed door tracks/ready LEDs, and distance-tiered exterior LODs (`LOD0`–`LOD2`).
-- **Solid Opaque Interiors**: Keep carriage roofs and walls permanently solid and opaque across strictly 3 immersive camera modes (`Window`, `Exterior`, `Platform`) — never add a dollhouse cutaway mode.
+- **Solid Opaque Interiors**: Keep carriage roofs and walls permanently solid and opaque in both camera modes (`window`, `exterior`) — never add a dollhouse cutaway mode.
 - **Corridor-Parallel Privacy Curtains**: Mount sleeper/suite privacy curtains strictly parallel to the corridor partition along the `Z` axis (`slideAxis: 'z'`), tucked tight when open so they never cut perpendicularly across horizontal beds or block `0°`/`180°` sightlines.
 - **Named Blender `socket_*` Empties (Single Source of Truth)**:
   - Export named Blender `Empty` socket nodes via `make_socket()` inside both coach shells (`interior_sockets` group at `y = FLOOR_Y`) and modular furniture GLBs (`lounge-table.glb`, `armchair.glb`, `bistro-bench.glb`, `sleeper-berth.glb`, `sleeper-deluxe.glb`, `cafe-counter.glb`): `socket_tea_service`, `socket_journal`, `socket_speaker`, `socket_lantern`, `socket_fern`, `socket_laptop`, `socket_throw`, `socket_table_lamp`, `socket_corridor_curtain`.
@@ -55,19 +55,12 @@ Verify every selectable carriage wires its declared capabilities via `CabinInter
 
 ## Stage 6 — Build, Content-Hash & Static CI Gates
 
-Run all build and static verification gates before visual testing or committing:
-
 ```sh
 npm run assets:build        # Blender 5.3 export -> Meshopt/WebP optimize -> auto-refresh SHA-256 manifest
-npm run typecheck           # 0 TypeScript errors
-npm test                    # Vitest suite (socket contracts, SHA-256 coverage, ground contact, UX)
-npm run build               # Production bundle (initial JS gzip <= 550.0 KB)
-npm run check:budgets       # Budgets (GLBs <= 10 MB, textures <= 8 MB), SHA-256 freshness,
-                            # 0 unhashed static URLs, & static GLB socket/contact/duplicate-ID gate
-npx wrangler deploy --dry-run
+npm run check:interiors     # Sockets, floor contact and duplicate meshes
 ```
 
-Every `/models/*.glb` and `/textures/*.webp` URL must flow through `withAssetVersion()` backed by `src/generated/assetHashes.ts` (`?h=<8-char-sha256>`) so 1-year `immutable` CDN/browser caches bust automatically on any asset change.
+Then run the gates of [`AGENTS.md`](../../../AGENTS.md), which also holds the size limits and the rule for asset URLs.
 
 ## Stage 7 — Multi-Angle 360° & Multi-Zoom WebGPU Evaluation
 

@@ -19,14 +19,14 @@ lists the differences. The tool is `npm run score:landscape -- --train`; every n
 ```sh
 npm run build
 npm run refs:stations -- train                           # resolve docs/landscape/train/refs/manual.json picks (once)
-python3 /tmp/gpu-flock.py /tmp/chill-window-gpu.lock npm run score:landscape -- --train --runs 3 --baseline <last scorecard.json>
+npm run score:landscape -- --train --runs 3 --baseline <last scorecard.json>
 # then the blind judges (landscape-acceptance section 4) on .verify/train/judge/pack/, then rescore:
 npm run score:landscape -- --train --skip-capture --baseline <last scorecard.json>
 # --shots seat-day,table recaptures only those shots while you iterate
 ```
 
 Output: `docs/landscape/train/evidence/<version>/score/scorecard.{md,json}`, the renders and the render/photo
-side-by-sides. Commit that folder with the train PR. Real WebGPU renders only.
+side-by-sides. Do not commit that folder. Real WebGPU renders only.
 
 ## 2. Shots
 
@@ -63,7 +63,7 @@ both frames; exterior photos are judged by the judges, not by pixels.
 - **Completeness (blocks merge):** the static interior gate (`check-interiors`: floating or buried props, sockets), the
   0.55 m camera clearance in every window shot. Gaps, seams, z-fighting and light leaks are judged; the measured score
   stops at 3.
-- **Stability (blocks merge):** `renderStability`, `rollingStock` and `doubleTrackAndStations` tests, and a live sweep:
+- **Stability (blocks merge):** `renderStability` and `rollingStock` tests, and a live sweep:
   the visible part list of the player's train from 15 m to 1.6 km (day and night) and of the passing train from 30 m
   must not change. A change is a LOD swap and caps stability at 1. The player's train never uses a reduced LOD.
 - **Performance (blocks merge):** per shot over the runs, the landscape limits (850 k triangles, 220 draws, 24 / 34 /
@@ -74,7 +74,7 @@ both frames; exterior photos are judged by the judges, not by pixels.
 
 As in landscape-acceptance: lead with the verdict and the top three causes, report scorecard results in chat,
 classify each finding as proven or inferred. **Calibration:** v2.4.27 (the first baseline) must show what the shots
-plainly show; if the card disagrees with the renders, fix the rule in `trainScore.mjs` and its test before you report.
+plainly show; if the card disagrees with the renders, fix the rule in `trainScore.mjs` before you report.
 
 ## Gotchas
 
