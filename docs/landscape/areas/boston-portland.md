@@ -77,7 +77,7 @@ Seen in the test rides of 2026-12-23 (13:00, clear). The pictures are proven. Th
 
 The table above is the state before the fixes.
 
-- **A, D and E (v2.4.263).** 30 stations are built from shared parts ([`stationParts.ts`](../../../src/world/boston/portland/stationParts.ts)) and one layout each ([`stationPlans/`](../../../src/world/boston/portland/stationPlans)). [`bake.mjs`](../../../tools/station-refs/portland/bake.mjs) writes a layout from OpenStreetMap and the hand-made entry in [`specs.json`](../../../tools/station-refs/portland/specs.json). Bradford and Haverhill are marked as estimated. The train stops 60 m earlier at Portland, beside the platform. A test keeps all parts out of the space of the trains.
+- **A, D and E (v2.4.265).** 30 stations are built from shared parts ([`stationParts.ts`](../../../src/world/boston/portland/stationParts.ts)) and one layout each ([`stationPlans/`](../../../src/world/boston/portland/stationPlans)). [`bake.mjs`](../../../tools/station-refs/portland/bake.mjs) writes a layout from OpenStreetMap and the hand-made entry in [`specs.json`](../../../tools/station-refs/portland/specs.json). Bradford and Haverhill are marked as estimated. The train stops 60 m earlier at Portland, beside the platform. A test keeps all parts out of the space of the trains.
 - The map shows one track at the Downeaster stops and the game has two. There the platform and the depot stand up to 8 m further out than on the map.
 - B, C and the single faults (Ayer, the lighthouse at Wells, the trees at Worcester) are open. F and G are open and need a shared fix.
 
