@@ -6,7 +6,6 @@ import common from './common.json'
 import plan from './plan.json'
 import sites from './sites.json'
 
-export const PORTLAND_CRUISE_MS = 10 * 0.44704
 const last = rail.toe - rail.arm.at(-1)!.s
 const first = rail.out.at(-1)!.s
 const scale = (coords: number[][], controls: typeof west, origin: number, sign: number) =>

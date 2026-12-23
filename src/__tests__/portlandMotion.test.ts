@@ -6,7 +6,8 @@ import { advanceMotionInBackground } from '../core/backgroundAdvance'
 import { PortlandMotion } from '../stations/PortlandMotion'
 import { PORTLAND_ROUTE_ID, loadPersistedJourneyProgress, savePersistedJourneyProgress } from '../store/trainStore'
 import { SOUTH, SOUTH_S } from '../world/boston/BostonService'
-import { PORTLAND_CRUISE_MS, portlandStationSites } from '../world/boston/portland/route'
+import { portlandStationSites } from '../world/boston/portland/route'
+import { PORTLAND_MAX_MS, portlandLimitMs } from '../world/boston/portland/speed'
 import { WorldSpline } from '../world/WorldSpline'
 import { TERMINUS_CAR_PITCH_M } from '../world/terminus'
 
@@ -70,7 +71,7 @@ describe('Boston–Portland in the normal ride', () => {
     expect(motion.getNextStation().stationId).toBe('ptc')
     motion.step(90)
     expect(motion.s).toBeGreaterThan(changeS)
-    expect(motion.speedMs).toBeCloseTo(PORTLAND_CRUISE_MS, 5)
+    expect(motion.speedMs).toBeCloseTo(portlandLimitMs('north', motion.portlandRoute.distance), 1)
     motion = reload(motion)
     advanceMotionInBackground(motion, 24 * 3600)
     expect(motion.atServiceEnd()).toBe(true)
@@ -90,6 +91,53 @@ describe('Boston–Portland in the normal ride', () => {
     const reloaded = new PortlandMotion(finalS, 192, crossRuntimeSave)
     expect(reloaded.atServiceEnd()).toBe(true)
     expect(reloaded.s).toBe(finalS)
+  })
+
+  it('runs at line speed, slows for curves and junctions, and stops smoothly in under four hours', () => {
+    const motion = new PortlandMotion(SOUTH_S, 192)
+    let seconds = 0
+    for (const leg of ['worcester', 'north'] as const) {
+      let fastest = 0
+      let arrived = false
+      while (!arrived && seconds < 5 * 3600) {
+        arrived = Boolean(motion.step(1 / 45).arrivedAtStation)
+        seconds += 1 / 45
+        fastest = Math.max(fastest, motion.speedMs)
+        if (motion.stage === 'launch') continue
+        if (motion.accelerationMs2 < -0.5201) throw new Error(`Hard brake at ${motion.portlandRoute.distance}`)
+        if (motion.speedMs > portlandLimitMs(leg, motion.portlandRoute.distance) + 0.05) {
+          throw new Error(`Over the limit at ${motion.portlandRoute.distance}`)
+        }
+      }
+      expect(arrived).toBe(true)
+      expect(fastest).toBeCloseTo(PORTLAND_MAX_MS, 3)
+      motion.departNow()
+      motion.departNow()
+    }
+    expect(motion.atServiceEnd()).toBe(true)
+    expect(seconds / 3600).toBeGreaterThan(3)
+    expect(seconds / 3600).toBeLessThan(4)
+    const mph = (leg: 'worcester' | 'north', d: number) => portlandLimitMs(leg, d) / 0.44704
+    expect(mph('north', -156_000)).toBeCloseTo(79, 3)
+    expect(mph('north', 26_147)).toBeLessThanOrEqual(25)
+    expect(mph('north', -13_500)).toBeLessThanOrEqual(30)
+    expect(mph('worcester', 71_500)).toBeLessThanOrEqual(30)
+  }, 30_000)
+
+  it('keeps the place of a ride saved under the old 10 mph cap', () => {
+    for (const [stage, d, direction, next] of [
+      ['west', 40_000.25, 1, SOUTH + 1], ['north', -100_000.5, -1, SOUTH + 2],
+    ] as const) {
+      const motion = new PortlandMotion(SOUTH_S - d, 192, { route: PORTLAND_ROUTE_ID, stage, d, direction, next,
+        carry: 0.25, phase: 'cruising', speedMs: 10 * 0.44704, dwell: 0, hold: false })
+      expect(motion.portlandRoute.distance).toBe(d)
+      expect(motion.stage).toBe(stage)
+      const eta = motion.secondsToNextStation()
+      motion.step(120)
+      expect(motion.speedMs).toBeGreaterThan(10 * 0.44704)
+      expect(eta - motion.secondsToNextStation()).toBeGreaterThan(110)
+      expect(eta - motion.secondsToNextStation()).toBeLessThan(130)
+    }
   })
 
   it('restores a save on the shared approach and restarts a retired departure beyond the fork', () => {

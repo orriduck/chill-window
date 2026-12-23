@@ -2551,7 +2551,7 @@ export class Engine {
       settlementZone: settlement.zone,
       nextStationName: snap.nextStation.name,
       nextStationDistanceM: Math.round(snap.distanceToNextStationM),
-      nextStationEtaSec: portland ? Math.ceil(snap.distanceToNextStationM / portland.cruiseMs)
+      nextStationEtaSec: portland ? Math.ceil(portland.secondsToNextStation())
         : local ? bostonEta(snap.s, snap.nextStation.stopS, snap.speedMs, store.targetCruiseKmh) : etaSec,
       currentStationName: snap.currentStation?.name ?? null,
       inTunnel: smp.tunnelFactor > 0.45,
