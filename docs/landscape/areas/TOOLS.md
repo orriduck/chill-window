@@ -6,7 +6,7 @@ Order of use is top to bottom. The last column lists what you must still change 
 | --- | --- | --- | --- |
 | `npm run refs:stations -- osm\|streets\|corridor\|kit --only <id>` | OSM extract | `osm/<id>*.json`, `public/stations/<id>.json` | Nothing. A new `kit` run writes the file again: it drops `gardenCover` and the far mountains, so set them again |
 | `npm run refs:stations -- track --only <id>` | OSM rail | `osm/<id>.line.json` | `LINE_VIA` in `tools/station-refs/lib/track.mjs` pins the branch at a junction |
-| `npm run refs:stations -- rails --only <id>` | OSM rail | Surveyed yard tracks, kit fields `railUse` and `railM` | Nothing. Needs `line.json`. Run `kit` after it |
+| `npm run refs:stations -- rails --only <id>` | OSM rail | Surveyed yard tracks, kit fields `railUse` and `railM` | Nothing. Needs `line.json`. Run `kit` after it. Takes about 5 minutes. `--line-m <m>` stops the tracks nearer to the stop |
 | `node tools/station-refs/lib/railProfile.mjs LINE PROFILE.json.gz` | Surveyed rail with heights (Git LFS, branch `data/global-rail-network`) | `src/generated/lines/<LINE>/profile.ts` | Nothing. A hole in the survey gets a straight grade |
 | `uv run tools/station-refs/swissalti3d/bake.py ID` | 2 m tiles, list with hashes `<ID>.tiles` | `public/stations/<ID>.terrain.json`, 75 m grid | Swiss tiles. Sisters for other countries: `3dep`, `massgis`, `ign-mnt`, `gedtm30` |
 | `uv run tools/station-refs/trackside.py LINE PROFILE.json.gz [arrive]` | Fine ground tiles, surveyed rail | `trackside` block in the terrain file: ground beside the line. Without `arrive` it measures behind the first station, with it before the last one | One source today, `swissalti3d/tiles.py`. A new source needs its own folder with a `tiles.py` |

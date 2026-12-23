@@ -6,6 +6,7 @@
  *   node scripts/probe-track-joins.mjs --station sargans --from -3000 --to 3000 --step 600 --up 220 --hour 18.4
  *   node scripts/probe-track-joins.mjs --station sargans --shots shots.json   # [{ "at": 120, "hour": 13, "position": {...}, "lookAt": {...}, "label": "..." }] debug-camera poses
  *   node scripts/probe-track-joins.mjs --station sargans --left -12 --side -24      # centre the tiles on the yard, ground views from the yard side
+ *   node scripts/probe-track-joins.mjs --station sargans --date 2026-01-15       # one fixed day for all sheets (default 2026-07-01)
  *
  * Writes <out>/<station>/<label>-top.jpg (top-down strip) and <label>-ground.jpg (ground level at the same points).
  */
@@ -16,7 +17,7 @@ import sharp from 'sharp'
 import { launchWebGpuBrowser, startPreview, waitFrames, withMutedQuery } from './lib/browser.mjs'
 
 function parseArgs(argv) {
-  const o = { station: 'zurich-hb', from: -2000, to: 2000, step: 500, up: 160, hour: 13, label: 'probe', out: '.verify/track-joins', url: null, port: 4233, cell: 480, ground: true, s: null, left: 0, side: 14, shots: null }
+  const o = { station: 'zurich-hb', from: -2000, to: 2000, step: 500, up: 160, hour: 13, label: 'probe', out: '.verify/track-joins', url: null, port: 4233, cell: 480, ground: true, s: null, left: 0, side: 14, shots: null, date: '2026-07-01' }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '--station') o.station = argv[++i]
@@ -33,6 +34,7 @@ function parseArgs(argv) {
     else if (a === '--s') o.s = Number(argv[++i])
     else if (a === '--left') o.left = Number(argv[++i])
     else if (a === '--shots') o.shots = JSON.parse(readFileSync(argv[++i], 'utf8'))
+    else if (a === '--date') o.date = argv[++i]
     else if (a === '--side') o.side = Number(argv[++i])
   }
   return o
@@ -73,18 +75,18 @@ async function main() {
   const routeS = (along) => (((o.s ?? stop) + along) % loop + loop) % loop
   // Jump, then wait until every station kit near the train is built and faded in, so the tiles show it.
   const place = (along, hour) =>
-    page.evaluate(async ({ s, hour }) => {
+    page.evaluate(async ({ s, hour, nowMs }) => {
       const e = window.__CHILL_WINDOW_ENGINE__
       e.setActiveDrawer('none')
       e.setRouteDistanceForTest(s)
-      e.setClimateForTest({ localSolarTime: hour, weather: 'clear', freezeClock: true })
+      e.setClimateForTest({ localSolarTime: hour, weather: 'clear', wetness: 0.1, freezeClock: true, nowMs })
       const t0 = performance.now()
       while (performance.now() - t0 < 30_000) {
         await new Promise((r) => setTimeout(r, 250))
         const st = e.getStationSurroundingsDiagnostics?.().stations ?? []
         if (st.every((k) => k.state === 'ready' && (k.reveal ?? 1) >= 1)) break
       }
-    }, { s: routeS(along), hour })
+    }, { s: routeS(along), hour, nowMs: Date.parse(`${o.date}T12:00:00Z`) })
   if (o.shots) {
     const cells = []
     for (const shot of o.shots) {

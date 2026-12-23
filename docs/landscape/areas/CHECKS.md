@@ -76,7 +76,15 @@ node -e 'const k=require("./public/stations/"+process.argv[1]+".json").skyline;c
 - **Pass:** no trunk is in a house. Forest trees stand 3 m from each wall. Mapped street trees keep their place and stand 1 m from it.
 - *Rule:* a new kind of house gives its outlines to `houseFootprints.ts`. A new system that places trees reads them there.
 
-## 6. What else cost rounds
+## 6. The open line keeps its bed, grass and fence
+
+*Fault:* at Innsbruck the new tracks turned the open line at 4 km into a bare strip of ballast without a fence.
+
+- Take the seat view to both sides at 3, 4, 6 and 8 km, before and after the change, on each leg. Use a second worktree with the old commit for "before".
+- Keep the same `hour` and `--date` for both sheets. The sun and the grass follow the date.
+- **Pass:** yard ballast only where three or more tracks lie side by side. No third track beside the two running tracks.
+
+## 7. What else cost rounds
 
 | Work | Rounds | Why | Do this instead |
 | --- | --- | --- | --- |
