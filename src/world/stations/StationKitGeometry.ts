@@ -1016,7 +1016,7 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const p = placeOutline(local, placer)
     if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
     const [ca, cl] = centroid(local)
-    const key = `${Math.floor(ca / chunkM)},${Math.floor(cl / chunkM)}`
+    const key = `${Math.round(ca / chunkM)},${Math.round(cl / chunkM)}`
     let acc = accs.get(key)
     if (!acc) accs.set(key, (acc = newAcc()))
     const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
@@ -1044,7 +1044,7 @@ export function* buildRingBFar(kit: StationKitData, placer: KitPlacer, ex: KitEx
     const p = placeOutline(local, placer)
     if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
     const [ca, cl] = centroid(local)
-    const key = `${Math.floor(ca / chunkM)},${Math.floor(cl / chunkM)}`
+    const key = `${Math.round(ca / chunkM)},${Math.round(cl / chunkM)}`
     let acc = accs.get(key)
     if (!acc) accs.set(key, (acc = newAcc()))
     const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
@@ -2638,7 +2638,7 @@ export interface BakedRoadChunkResult {
 
 const SPLIT_STEP_IDX = 3 * 2_048
 
-/** Splits a runtime `Acc` into spatial grid chunks of `chunkM` m (kit-local XZ) for tight frustum & LOD culling; past `far.fromM` from the stop the chunks are `far.chunkM` wide. */
+/** Splits a runtime `Acc` into spatial grid chunks of `chunkM` m (kit-local XZ, one centred on the stop) for tight frustum & LOD culling; past `far.fromM` from the stop the chunks are `far.chunkM` wide. */
 export function* splitAccByGridSteps(acc: Acc, chunkM: number, far?: { fromM: number; chunkM: number }): Generator<void, Acc[], void> {
   if (acc.idx.length === 0) return []
   interface Chunk { acc: Acc; id: number; shared: Map<number, number> }
@@ -2670,7 +2670,7 @@ export function* splitAccByGridSteps(acc: Acc, chunkM: number, far?: { fromM: nu
     const cz = (pos[i0 * 3 + 2] + pos[i1 * 3 + 2] + pos[i2 * 3 + 2]) / 3
     const isFar = far !== undefined && cx * cx + cz * cz > far.fromM * far.fromM
     const cell = isFar ? far.chunkM : near
-    const key = ((Math.floor(cx / cell) + 4096) * 8192 + Math.floor(cz / cell) + 4096) * 2 + (isFar ? 1 : 0)
+    const key = ((Math.round(cx / cell) + 4096) * 8192 + Math.round(cz / cell) + 4096) * 2 + (isFar ? 1 : 0)
     let c = chunks.get(key)
     if (!c) chunks.set(key, (c = { acc: newAcc(), id: chunks.size, shared: new Map() }))
     c.acc.idx.push(copyVert(c, i0), copyVert(c, i1), copyVert(c, i2))
@@ -2781,7 +2781,7 @@ export function splitBakedRoadGeometry(mesh: THREE.Mesh, opts: BakedRoadChunkOpt
       key = cx >= 0 ? 'half_pos' : 'half_neg'
     } else if (opts.quadrantsOnly) {
       key = `${cx >= 0 ? 1 : 0},${cz >= 0 ? 1 : 0}`
-    } else if (opts.angularSectors && opts.angularSectors > 1) {
+    } else if (opts.angularSectors) {
       const innerR = opts.innerRadiusM ?? ROAD_NEAR_MAX_M
       const cr = Math.hypot(cx, cz)
       if (cr > innerR) {
@@ -3249,6 +3249,8 @@ export function* collectStreetTrees(kit: StationKitData, placer: KitPlacer, ex: 
 
 export const TRACKSIDE_HALF_M = 104
 const RAIL_BED_HALF_M = 2.2
+/** Ground reaches this far under the shoulder of the bed, so no terrain shows between them. */
+const RAIL_BED_TUCK_M = 0.2
 const TRACKSIDE_STEP_M = 16
 const TRACKSIDE_SPLIT_M = 20
 /** Trackside paving within this distance of a track bed is railway ground whatever the city around it. */
@@ -3372,7 +3374,9 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
         if (yardOnly && !yardSpan) continue
         const parts = Math.max(1, Math.ceil((l1 - l0) / (yardSpan ? YARD_SPLIT_M : TRACKSIDE_SPLIT_M)))
         const edge = (q: number) => {
-          const l = l0 + ((l1 - l0) * q) / parts
+          const cut = l0 + ((l1 - l0) * q) / parts
+          const bed = ex.rails.find((r) => Math.abs(Math.abs(cut - r.left) - RAIL_BED_HALF_M) < 1e-6)
+          const l = bed ? cut + Math.sign(bed.left - cut) * RAIL_BED_TUCK_M : cut
           return [p0, p1].map((p) => {
             const x = p.x + p.lx * l, z = p.z + p.lz * l
             const filled = yardSpan && Math.abs(l + TRACK_PAIR_MIDDLE_M) > MAIN_BALLAST_HALF_M && yardAt(x * placer.fx + z * placer.fz, x * placer.lx + z * placer.lz)

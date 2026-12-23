@@ -1641,6 +1641,7 @@ export class StationManager {
   private readonly spline: WorldSpline
   private readonly assets: AssetRegistry | null
   private readonly trainPalette: TrainMaterialPalette | null
+  private readonly trainsInYard = new Set<string>()
   private readonly parkedLiveryMats = new Map<TrainModelId, PassingLiveryMaterials>()
   private disposed = false
   private readonly stations = new Map<number, BuiltStation>()
@@ -2383,6 +2384,7 @@ export class StationManager {
         if (this.disposed || stationGroup.userData.disposed) return
         const parked = buildParkedNeighborTrain(trackLocalX, spec, assets, liveryMats)
         if (!parked) return
+        parked.group.visible = !this.trainsInYard.has(stationGroup.userData.stationId)
         stationGroup.add(parked.group)
         if (this.asyncCompile && !stationGroup.userData.skipPrecompile) {
           void this.asyncCompile(parked.group, true).catch(() => undefined)
@@ -2391,11 +2393,21 @@ export class StationManager {
       .catch(() => undefined)
   }
 
+  /** A station whose mapped yard holds trains needs no generic neighbour train. */
+  private syncNeighborTrain(stationId: string): void {
+    for (const st of this.group.children) {
+      if (st.userData.stationId !== stationId) continue
+      for (const o of st.children) if (o.userData.parkedShape) o.visible = !this.trainsInYard.has(stationId)
+    }
+  }
+
   /** Standing trains on the mapped yard tracks around a kit station (yardTrains.ts). */
   public bindYardTrains(stationId: string, cars: readonly YardTrainCar[], group: THREE.Group): () => void {
     const assets = this.assets
     const st = GLOBAL_STATIONS[getStationIndexById(stationId) - 1]
     if (!assets || !st || typeof assets.loadModel !== 'function') return () => undefined
+    this.trainsInYard.add(stationId)
+    this.syncNeighborTrain(stationId)
     const model = resolveYardTrainModel(st.country, st.continentBand)
     let trains: THREE.Group | null = null
     let released = false
@@ -2419,6 +2431,8 @@ export class StationManager {
       .catch(() => undefined)
     return () => {
       released = true
+      this.trainsInYard.delete(stationId)
+      this.syncNeighborTrain(stationId)
       if (!trains?.parent) return
       trains.removeFromParent()
       disposeParkedCars(trains)
@@ -2984,6 +2998,7 @@ export class StationManager {
     const smp = this.spline.sampleLocal(desc.stopS)
     const group = new THREE.Group()
     group.name = `Station_${desc.index}_${desc.name.replace(/\s+/g, '')}`
+    group.userData.stationId = desc.stationId
 
     const up = new THREE.Vector3(0, 1, 0)
     const fwdFlat = new THREE.Vector3(smp.tangent.x, 0, smp.tangent.z).normalize()
@@ -3327,6 +3342,7 @@ export class StationManager {
           liveryMats
         )
         if (parked) {
+          parked.group.visible = !this.trainsInYard.has(desc.stationId)
           group.add(parked.group)
         } else if (typeof this.assets.loadModel === 'function') {
           this.attachParkedTrainAsync(group, yardLayout.parkedTrainTrackLocalX, parkedSpec, liveryMats)

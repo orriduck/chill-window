@@ -28,7 +28,7 @@ import {
   placedBlocked,
   splitByCorridor
 } from '../world/stations/StationKitGeometry'
-import { StationSurroundingsSystem, makePlacer, stationExclusion } from '../world/stations/StationSurroundings'
+import { RING_B_CHUNK_M, StationSurroundingsSystem, makePlacer, stationExclusion } from '../world/stations/StationSurroundings'
 import {
   STATION_KIT_GROUND_BELOW_RAIL_M,
   STATION_KIT_IDS,
@@ -293,7 +293,7 @@ describe.each(STATION_KIT_IDS)('station kit %s geometry', (id) => {
     drain(buildRingA(kit, straight, ex, a, outA, { stationBuilding: true }))
     const bChunks = new Map<string, ReturnType<typeof newAcc>>()
     const outB: KitPlacement[] = []
-    drain(buildRingB(kit, straight, ex, 1000, bChunks, outB))
+    drain(buildRingB(kit, straight, ex, RING_B_CHUNK_M, bChunks, outB))
     return { a, outA, bChunks, outB }
   }
   let buildings: ReturnType<typeof generateBuildings>

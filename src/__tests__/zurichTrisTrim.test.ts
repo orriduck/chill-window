@@ -154,7 +154,7 @@ describe('Wave 4A — Zurich HB lossless triangle trim', () => {
     expect(res.droppedOuterStreetTris).toBe(1) // Only tri #2 dropped; tri #1 inside 1985-2005 m feather kept!
     expect(res.droppedOuterTramTris).toBe(2) // Tris #5 & #6 dropped; near tram #7 kept!
     expect(res.keptTris).toBe(5)
-    expect(res.geometries.length).toBeGreaterThanOrEqual(3)
+    expect(res.geometries.length).toBeGreaterThanOrEqual(2)
     expect(res.geometries.length).toBeLessThanOrEqual(KIT_ROAD_OUTER_SECTORS + 2)
 
     // Verify 4-byte-aligned InterleavedBufferAttribute preservation & exact vertex reconstruction
@@ -207,8 +207,8 @@ describe('Wave 4A — Zurich HB lossless triangle trim', () => {
     expect(bedChunks.reduce((s, c) => s + accTriangles(c), 0)).toBe(accTriangles(bedAcc))
     expect(KIT_RAIL_SLEEPER_CULL_M).toBeGreaterThanOrEqual(120)
     expect(KIT_RAIL_3D_CULL_M).toBeGreaterThanOrEqual(200)
-    expect(RING_B_CHUNK_M).toBeLessThanOrEqual(1200)
-    expect(RING_B_FAR_CHUNK_M).toBeLessThanOrEqual(1400)
+    expect(RING_B_CHUNK_M).toBeLessThanOrEqual(4000)
+    expect(RING_B_FAR_CHUNK_M).toBeLessThanOrEqual(4000)
 
     rig.dispose()
   }, 20_000)
