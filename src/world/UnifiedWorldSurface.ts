@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import { SOUTH_S } from './boston/BostonDeparture'
 import { applyRegionPlainMacro } from './regions/RegionPlain'
 import { regionWeightOf, sampleRegionWeights } from './regions/RegionSampler'
-import { applyStationKitFlatten, type StopWorldPos } from './stations/stationKits'
+import { applyStationKitFlatten, trackCrownBelowRail, type LineFoot, type StopWorldPos } from './stations/stationKits'
 import { canonicalCorridorS } from './terminus'
 import {
   TERRAIN_LATERAL_OFFSETS,
@@ -253,6 +253,15 @@ export const CACHE_GRID_SNAP_S = CACHE_STEP_S * CACHE_COARSE_STRIDE * 2 // 384 m
 export const CACHE_HALF_SPAN_S = 13824 // 36 * 384 m
 const CACHE_REBUILD_DRIFT_S = 768 // 2 * 384 m
 
+const footScratch: LineFoot = { x: 0, z: 0, open: 1 }
+
+function lineFoot(proj: { footX: number; footZ: number; viaductFactor: number; tunnelFactor: number }): LineFoot {
+  footScratch.x = proj.footX
+  footScratch.z = proj.footZ
+  footScratch.open = 1 - Math.max(proj.viaductFactor, proj.tunnelFactor)
+  return footScratch
+}
+
 /**
  * Single Authoritative Continuous World Surface (`UnifiedWorldSurface`):
  * Provides ONE canonical world-space height & biome/landform evaluator `evaluateWorldSurface(wx, wz)`
@@ -293,6 +302,8 @@ export class UnifiedWorldSurface {
   private readonly tmpNext = new THREE.Vector3()
   private readonly tmpProjScratch = {
     s: 0,
+    footX: 0,
+    footZ: 0,
     lateralM: 0,
     trackElev: 0,
     viaductFactor: 0,
@@ -445,6 +456,8 @@ export class UnifiedWorldSurface {
    */
   public projectWorldXZToSpline(wx: number, wz: number): {
     s: number
+    footX: number
+    footZ: number
     lateralM: number
     trackElev: number
     viaductFactor: number
@@ -458,6 +471,8 @@ export class UnifiedWorldSurface {
   } {
     const res = this.projectWorldXZToSplineInto(wx, wz, {
       s: 0,
+      footX: 0,
+      footZ: 0,
       lateralM: 0,
       trackElev: 0,
       viaductFactor: 0,
@@ -475,6 +490,8 @@ export class UnifiedWorldSurface {
   private projectWorldXZToSplineInto<
     T extends {
       s: number
+      footX: number
+      footZ: number
       lateralM: number
       trackElev: number
       viaductFactor: number
@@ -592,6 +609,8 @@ export class UnifiedWorldSurface {
     const rx = c.rxArr[i0] + (c.rxArr[i1] - c.rxArr[i0]) * segT
     const rz = c.rzArr[i0] + (c.rzArr[i1] - c.rzArr[i0]) * segT
     const rLen = Math.hypot(rx, rz) || 1
+    out.footX = px
+    out.footZ = pz
     out.lateralM = ((wx - px) * rx + (wz - pz) * rz) / rLen
     out.s = c.sArr[i0] + (c.sArr[i1] - c.sArr[i0]) * segT
     out.trackElev = c.elevArr[i0] + (c.elevArr[i1] - c.elevArr[i0]) * segT
@@ -637,7 +656,7 @@ export class UnifiedWorldSurface {
     )
 
     if (corridorBlend <= 0.0001) {
-      return applyStationKitFlatten(macroY, proj.s, proj.lateralM, proj.trackElev, wx, wz, this.getStopWorldPos())
+      return applyStationKitFlatten(macroY, proj.s, proj.lateralM, proj.trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
     }
     const corridorY = sampleCorridorTerrainHeight(
       proj.s,
@@ -647,9 +666,10 @@ export class UnifiedWorldSurface {
       proj.stationFactor,
       proj.fjordWeight,
       proj.tunnelFactor,
-      proj.frozenLake
+      proj.frozenLake,
+      trackCrownBelowRail(proj.s, proj.lateralM)
     )
-    return applyStationKitFlatten(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), proj.s, proj.lateralM, proj.trackElev, wx, wz, this.getStopWorldPos())
+    return applyStationKitFlatten(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), proj.s, proj.lateralM, proj.trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
   }
 
   /**
@@ -671,6 +691,8 @@ export class UnifiedWorldSurface {
     const wz = smp.worldPos.z + smp.flatRight.z * lateralM
     return this.evaluateSurfaceFromCorridorCoords(wx, wz, {
       s: smp.s,
+      footX: smp.worldPos.x,
+      footZ: smp.worldPos.z,
       lateralM,
       trackElev: smp.elevation,
       viaductFactor: smp.viaductFactor,
@@ -689,6 +711,8 @@ export class UnifiedWorldSurface {
     wz: number,
     proj: {
       s: number
+      footX: number
+      footZ: number
       lateralM: number
       trackElev: number
       viaductFactor: number
@@ -734,11 +758,12 @@ export class UnifiedWorldSurface {
         proj.stationFactor,
         proj.fjordWeight,
         proj.tunnelFactor,
-        proj.frozenLake
+        proj.frozenLake,
+        trackCrownBelowRail(proj.s, proj.lateralM)
       )
     }
 
-    const height = applyStationKitFlatten(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), proj.s, proj.lateralM, proj.trackElev, wx, wz, this.getStopWorldPos())
+    const height = applyStationKitFlatten(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), proj.s, proj.lateralM, proj.trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
     const settlementDensity = absLat < 260 ? sampleSettlementDensity(proj.s).density : 0
 
     return {

@@ -60,6 +60,20 @@ A shots file is a list of debug-camera poses: `{at, hour, label, position: {alon
 
 ## 5. Gotchas
 
+- The compiler dropped every yard, siding and crossover track more than 600 m from the station, so all throats were empty. Refresh a card with `npm run refs:stations -- rails --only <id>`: tracks only, 0.3 m tolerance, shared switch nodes kept. Only Zürich HB has them so far.
+- On `shared` ballast only a copy of a game track is left out. A track steeper than 1:4 against the line passes over or under it; do not draw it level.
+- A way that ends on the game track at an angle keeps that angle (`bendAtSwitch`). Forcing it parallel in 24 m made a zigzag.
+- Sleepers stand 9-10 cm proud of the ballast on every track. The ground under the ballast must stay below the crown (`trackCrownY`), or grass shows between them.
+- A track that joins or crosses the main line rests on bearers in line with the main sleepers (`emitBearers`). Without them it reads as bare lines.
+- `bakeGlb.mjs` lists the kit fields that reach the pack. A new kit field is missing at runtime until it is added there (`railUse`, v2.4.247).
+- Tracks that all stop on one line are the data edge, not a fault of the graph. With `osm/<id>.line.json` the `rails` command keeps every track within 120 m of the real line out to 10.5 km (`railM`), and the yard ballast follows it.
+- The baked ground and the runtime rails must read the same line height. Zürich HB is at route km 0, so the bake asked for `s = -2300` and the game for the end of the loop; the profile gave two heights and the ballast covered the rails. `evaluateElevation` now folds `s` into one lap.
+- The game line stays nearly level where the real one falls 12 m, so real terrain heights against the stop leave a hill beside the track. `trackDatum` in `<id>.terrain.json` keeps the ground at its real height against the real track (Zürich HB only so far).
+- The two lines leave a reversing station through one yard, so `evaluateElevation` keeps them at one height for 1.5 km past the fold and parts them after that. They stood up to 1.5 m apart, the terrain took the height of the wrong line, and a 100 m stretch of yard tracks was under grass (v2.4.247). Look at the yard from the seat every 100 m, not only at the usual view points.
+- The ground beside the bed drops to the ballast foot. Boston South keeps the old level apron (`LEVEL_APRON_KIT_IDS`), because its surveyed streets and tunnel rims were fitted to it.
+- The pack stores outline rows as steps from point to point (`kitRows.mjs`, `kitRows.ts`). Read a pack kit through `unpackKitRows`.
+- The track bed is flat in the middle with a raised shoulder at both ends. The section is shared (`trackBedPattern.ts`): main line, station yard and surveyed tracks all read it.
+- `vite preview` lists its files at start. Restart it after a new bake, or the old pack or the index page comes back.
 - On reversing departures the first coordinate from `placer.track()` can be the station-axis projection while the second follows the curved branch. Shift a turnout along the local signed-distance gradient and refresh its along coordinate. Pinning the station projection folded a Zürich turnout back on itself and shrank it below 30 m.
 
 - The old yard joined each siding to Track 2 with one lone diagonal box rail: no second rail, no bed, outer sidings crossing inner ones. It showed as a single rail in the grass (v2.4.101; fixed by the ladder, v2.4.102).

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Station reference pipeline. Usage: npm run refs:stations -- <command> [--only a,b] [--pilot] [--refresh]
-// Commands: manifest | osm | streets | road-graph | qa-overlay | visual | viewpoints | cards | kit | track | corridor | train | all | status
+// Commands: manifest | osm | rails | streets | road-graph | qa-overlay | visual | viewpoints | cards | kit | track | corridor | train | all | status
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { readManifest, writeManifest } from './lib/manifest.mjs'
@@ -217,6 +217,10 @@ if (cmd === 'prefetch') {
   await prefetch([...regions.values()], Number(opt('jobs') ?? 3))
 }
 if (cmd === 'osm' || cmd === 'all') await runOsm(manifest)
+if (cmd === 'rails') {
+  const { writeYardRails } = await import('./lib/yardRails.mjs')
+  for (const st of selectStations(manifest, { defaultPilot: true })) console.log('rails', JSON.stringify(await writeYardRails(st, OSM_DIR)))
+}
 if (cmd === 'streets') {
   for (const st of selectStations(manifest, { defaultPilot: true })) {
     const regions = regionsFor(st)

@@ -2,11 +2,11 @@ import * as THREE from 'three/webgpu'
 import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../../atmosphere/seasonalSnow'
 import { ballastAlbedoNode, sleeperCoverage } from '../trackBedPattern'
 import { getLoadedGroundPbr } from '../../core/groundPbr'
-import { abs, attribute, cameraPosition, cameraViewMatrix, color, dot, float, floor, fract, fwidth, mix, modelWorldMatrixInverse, normalLocal, positionLocal, positionWorld, screenCoordinate, sin, smoothstep, step, texture, transformNormalByViewMatrix, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { abs, attribute, cameraPosition, cameraViewMatrix, color, dot, float, floor, fract, fwidth, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, positionLocal, positionWorld, screenCoordinate, sin, smoothstep, step, texture, transformNormalByViewMatrix, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { getSharedTslNoiseTexture } from '../../core/tslNoise'
 import { evaluateOffshoreWaterOptics, getSharedWaterOpticsUniforms } from '../waterOptics'
 import { INTERIOR_FACES, INTERIOR_VARIANTS, createFacadeInteriorAtlas } from './facadeInteriorAtlas'
-import { APARTMENT_VARIANTS, APARTMENT_MAX_LEVELS, FACADE_STYLES, ARCH_STYLE, RAIL_BED_CODE, RAIL_STEEL_CODE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
+import { APARTMENT_VARIANTS, APARTMENT_MAX_LEVELS, FACADE_STYLES, ARCH_STYLE, RAIL_BED_CODE, RAIL_SLEEPER_CODE, RAIL_STEEL_CODE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
 import type { ActiveRoadSplat } from './roadSplat'
 import { worldXZ } from '../../core/worldAnchor'
 
@@ -408,6 +408,8 @@ export function createStationKitMaterials(
   const streetish = isStreet.max(isZebra)
   const isBed = step(RAIL_BED_CODE - 0.5, roadCode).mul(step(roadCode, RAIL_BED_CODE + 0.5))
   const isSteel = step(RAIL_STEEL_CODE - 0.5, roadCode).mul(step(roadCode, RAIL_STEEL_CODE + 0.5))
+  const isSleeper = step(RAIL_SLEEPER_CODE - 0.5, roadCode).mul(step(roadCode, RAIL_SLEEPER_CODE + 0.5))
+  const isRunningTop = isSteel.mul(step(0.5, normalGeometry.y))
   // Rail beds carry [across, along] metres in `span`: sleepers every 0.6 m and two rails, box-filtered by the pixel footprint.
   const bAcross = span.x
   const bAlong = span.y
@@ -588,7 +590,20 @@ export function createStationKitMaterials(
     coastalBayProfile: true
   })
 
-  const nonWaterRoadCol = mix(mix(groundWithSplat, mix(streetCol, paintCol, paint.mul(step(0.35, grit.add(0.4)))), streetish), bedCol, isBed)
+  // Cast concrete: a lengthwise streak, fine pores, a pale worn edge and rust-stained seats under both rails.
+  const slStreak = texture(noiseTex, vec2(span.x.mul(0.35), span.y.mul(2.6)).add(p.xz.mul(0.31))).g
+  const slPore = texture(noiseTex, p.xz.mul(3.1)).r
+  const slSeat = float(1).sub(smoothstep(0.1, 0.2, abs(abs(span.x).sub(0.7175))))
+  const slBase = rTint.xyz.mul(float(0.62).add(slStreak.mul(0.5)).add(slPore.mul(0.3)))
+  const slWorn = mix(slBase, slBase.mul(vec3(0.62, 0.5, 0.42)), slSeat.mul(0.75))
+  const sleeperTop = step(0.5, normalGeometry.y)
+  const sleeperCol = mix(slWorn.mul(0.72), slWorn, sleeperTop).mul(float(1).sub(uWetness.mul(0.35)))
+  const rlGrain = texture(noiseTex, p.xz.mul(0.9).add(p.y.mul(2.3))).g
+  const rustCol = mix(vec3(0.085, 0.05, 0.034), vec3(0.24, 0.135, 0.08), rlGrain)
+  const headCol = color('#b4bec9').mul(float(0.82).add(texture(noiseTex, p.xz.mul(1.7)).r.mul(0.3)))
+  const isHead = isRunningTop.mul(step(rTint.x.mul(0.9), rTint.z))
+  const trackCol = mix(mix(rustCol, headCol, isHead), sleeperCol, isSleeper)
+  const nonWaterRoadCol = mix(mix(mix(groundWithSplat, mix(streetCol, paintCol, paint.mul(step(0.35, grit.add(0.4)))), streetish), bedCol, isBed), trackCol, isSteel.max(isSleeper))
   // Keep a dark marine PBR base on water polygons so scene shadows/fog ground gently without double-lighting our
   // analytical Fresnel sky reflection + Beer-Lambert depth + GGX sunpath radiance emitted on `isWater`.
   road.colorNode = mix(nonWaterRoadCol, vec3(0.015, 0.032, 0.048), isWater)
@@ -603,8 +618,8 @@ export function createStationKitMaterials(
   const effectiveRoadWet = uWetness.mul(float(1).sub(groundSnowAmt.mul(isGroundPlane).mul(0.85)))
   const dryRoughPlusPuddle = mix(dryRough, float(0.045), kitPuddleMask)
   const wetRough = mix(mix(dryRoughPlusPuddle, float(0.22).add(roadNoise.b.mul(0.2)), effectiveRoadWet.mul(0.85)), float(0.46), isWater)
-  road.roughnessNode = mix(wetRough, float(0.45).sub(uWetness.mul(0.15)), isSteel)
-  road.metalnessNode = isSteel.mul(0.3)
+  road.roughnessNode = mix(mix(wetRough, float(0.85).sub(uWetness.mul(0.35)), isSteel), mix(float(0.26), float(0.12), uWetness), isHead)
+  road.metalnessNode = isHead.mul(0.85)
   const bareBump = float(1).sub(groundSnowAmt.mul(0.7)).mul(aggrFade.mul(0.24).add(microFade.mul(0.14)))
   const snowBump = groundSnowAmt.mul(0.14)
   const gBumpX = kitAggr.g.sub(0.5).add(kitSpeckle.r.sub(0.5).mul(microFade)).mul(bareBump)

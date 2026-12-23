@@ -14,6 +14,17 @@
  * - Ends: every end is a junction, a turnout, a crossing, the kit edge or a real dead end (it gets a buffer stop).
  */
 
+/** A cross-section of the game line at route distance `s`. A terminus has two branches: arrival 0, departure 1. */
+export interface KitLineRow {
+  s: number
+  branch: number
+  x: number
+  z: number
+  lx: number
+  lz: number
+  railY: number
+}
+
 export interface KitTrackPlacer {
   readonly fx: number
   readonly fz: number
@@ -29,7 +40,18 @@ export interface KitTrackPlacer {
 export interface KitTrackExclusion {
   trackEndAlong: number
   rails: { along0: number; along1: number; left: number }[]
-  ballast: { along0: number; along1: number; left0: number; left1: number }[]
+  /** Game ballast. `shared` ballast also carries surveyed tracks: only a copy of a game track is left out there. */
+  ballast: { along0: number; along1: number; left0: number; left1: number; shared?: boolean }[]
+  /** Game turnouts: the lateral offset eases from `left0` at `along0` to `left1` at `along1`. */
+  turnouts?: { along0: number; along1: number; left0: number; left1: number }[]
+}
+
+/** Lateral offsets of every game track at route distance `ga` from the stop, turnouts included. */
+export function gameTracksAt(ex: Pick<KitTrackExclusion, 'trackEndAlong' | 'rails' | 'turnouts'>, ga: number): number[] {
+  if (ga >= ex.trackEndAlong) return []
+  const tracks = ex.rails.filter((r) => ga >= r.along0 && ga <= r.along1).map((r) => r.left)
+  for (const t of ex.turnouts ?? []) if (ga > t.along0 && ga < t.along1) tracks.push(t.left0 + (t.left1 - t.left0) * smootherstep((ga - t.along0) / (t.along1 - t.along0)))
+  return tracks
 }
 
 export type KitTrackEnd = 'junction' | 'turnout' | 'crossing' | 'kit-edge' | 'dead-end' | 'cut'
@@ -49,6 +71,8 @@ export interface KitTrackPoint {
 }
 
 export interface KitTrackRun {
+  /** Index of the kit `rails` row it was cut from. */
+  way: number
   pts: KitTrackPoint[]
   ends: [KitTrackEnd, KitTrackEnd]
 }
@@ -79,10 +103,21 @@ export const RAIL_STACK_M = 0.62
 const SNAP_M = 3
 const SNAP_FADE_M = 16
 const MIN_RUN_M = 30
+/** On shared ballast a surveyed track this close to a game track, and running along it, is that game track. */
+const SAME_TRACK_M = 2.4
+/** Below this slope (about 1:20) a track runs along the game track; the flattest switches diverge at 1:14. */
+const SAME_TRACK_SLOPE = 0.05
+/** No diamond is steeper than about 1:4: a steeper track passes over or under the game line and stays cut there. */
+const LEVEL_CROSSING_SLOPE = 0.25
 const CROSSING_MAX_M = 40
 const TURNOUT_M_PER_M = 10
 const TURNOUT_MIN_M = 24
 const TURNOUT_MAX_M = 90
+/** A way that already reaches the game track at an angle keeps that angle; this much of it on each side is curved. */
+const SWITCH_TANGENT_M = 14
+const SWITCH_REACH_M = 1.2
+/** A taper that turns more than this in one step was folded by a fork of the game line. */
+const FOLD_COS = Math.cos((20 * Math.PI) / 180)
 const LEVEL_NEAR_M = 4
 const LEVEL_FAR_M = 9
 const EDGE_TOL_M = KIT_TRACK_STEP_M * 1.5
@@ -90,6 +125,8 @@ const EDGE_TOL_M = KIT_TRACK_STEP_M * 1.5
 export const JOIN_TOL_M = 0.05
 /** A junction end left without a partner within this of a game track bends onto it; farther out it is a dead end. */
 const JOIN_REACH_M = 40
+/** A piece too short to reach the game track at this slope is what is left of a longer track: it is dropped. */
+const JOIN_MAX_SLOPE = 0.3
 /**
  * A disconnected open end (e.g. an OSM wye/branch whose connecting crossover was simplified or dropped) that lies
  * within `CONVERGE_REACH_M` laterally of a game track and aims directly into the game ballast within `CONVERGE_RAY_M`
@@ -225,6 +262,7 @@ export function shiftLateral(placer: KitTrackPlacer, x: number, z: number, ga: n
 }
 
 interface Piece {
+  way: number
   S: Sample[]
   ends: [KitTrackEnd, KitTrackEnd]
   /** Sample beyond each end inside the cover (the way runs on into the game ballast there), if any. */
@@ -255,15 +293,30 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
   out.runs = []
   out.buffers = []
   out.stats = stats
-  const onBallast = (ga: number, gl: number) => ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && gl - BED_TOE_HALF_M < b.left1 + 0.5 && gl + BED_TOE_HALF_M > b.left0 - 0.5)
-  const gameTracks = (ga: number) => {
-    if (ga >= ex.trackEndAlong) return []
-    const tracks = ex.rails.filter((r) => ga >= r.along0 && ga <= r.along1).map((r) => r.left)
-    return tracks
+  const besideLine = (ga: number, gl: number) => ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && gl - BED_TOE_HALF_M < b.left1 + 0.5 && gl + BED_TOE_HALF_M > b.left0 - 0.5)
+  const onBallast = (ga: number, gl: number, slope = 0, along = 0) => ex.ballast.some((b) =>
+    ga > b.along0 && ga < b.along1 && gl - BED_TOE_HALF_M < b.left1 + 0.5 && gl + BED_TOE_HALF_M > b.left0 - 0.5 &&
+    (!b.shared || slope > LEVEL_CROSSING_SLOPE || runsAlong(ga, gl, along)))
+  const gameTracks = (ga: number) => gameTracksAt(ex, ga)
+  /** A copy of a game track: beside it and with the same lateral slope (a ladder turnout has one of its own). */
+  const runsAlong = (ga: number, gl: number, along: number) => {
+    const here = gameTracks(ga), next = gameTracks(ga + 1)
+    return here.some((t, i) => Math.abs(t - gl) < SAME_TRACK_M && Math.abs(along - (here.length === next.length ? next[i] - t : 0)) < SAME_TRACK_SLOPE)
   }
   const nearestTrack = (ga: number, gl: number): number | null => {
     const t = gameTracks(ga)
     return t.length ? t.reduce((b, x) => (Math.abs(x - gl) < Math.abs(b - gl) ? x : b), t[0]) : null
+  }
+  /** How fast a way leaves the game track beside it: change of lateral offset per metre. */
+  const slopeAt = (S: readonly { x: number; z: number; ga: number; gl: number }[], i: number): number => {
+    const p = S[Math.max(0, i - 1)], q = S[Math.min(S.length - 1, i + 1)]
+    const d = Math.hypot(q.x - p.x, q.z - p.z)
+    return d < 0.1 ? 0 : Math.abs(q.gl - p.gl) / d
+  }
+  /** The same with its sign, per metre towards the stop. */
+  const alongSlope = (S: readonly { x: number; z: number; ga: number; gl: number }[], i: number): number => {
+    const v = slopeAt(S, i), p = S[Math.max(0, i - 1)], q = S[Math.min(S.length - 1, i + 1)]
+    return (q.gl - p.gl) * (q.ga - p.ga) < 0 ? -v : v
   }
   const atEdge = (p: Sample) => Math.hypot(p.a, p.l) > maxDistM - EDGE_TOL_M
   const { ways, endDegree, snapped } = stitch(rows)
@@ -283,9 +336,9 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       const x = placer.fx * a + placer.lx * l
       const z = placer.fz * a + placer.lz * l
       const [ga, gl] = placer.track(x, z)
-      const state = Math.hypot(a, l) > maxDistM ? 'out' : onBallast(ga, gl) ? 'cover' : 'draw'
-      S.push({ a, l, x, z, ga, gl, s, state })
+      S.push({ a, l, x, z, ga, gl, s, state: 'draw' })
     }
+    for (let i = 0; i < S.length; i++) S[i].state = Math.hypot(S[i].a, S[i].l) > maxDistM ? 'out' : onBallast(S[i].ga, S[i].gl, slopeAt(S, i), alongSlope(S, i)) ? 'cover' : 'draw'
     for (let i = 0; i < S.length; ) {
       if (S[i].state !== 'draw') {
         i++
@@ -309,18 +362,19 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       }
       const [e0, n0] = endKind(0)
       const [e1, n1] = endKind(1)
-      pieces.push({ S: S.slice(i0, i1 + 1), ends: [e0, e1], next: [n0, n1], link: [null, null] })
+      pieces.push({ way: wi, S: S.slice(i0, i1 + 1), ends: [e0, e1], next: [n0, n1], link: [null, null] })
     }
   }
 
   // 2. Topology: drop short pieces with an open end, and check that every junction meets another piece. A junction
   //    whose partner was covered or dropped runs into the ballast (a turnout) or, away from the line, ends (dead end).
   const length = (pc: Piece) => pc.S[pc.S.length - 1].s - pc.S[0].s
+  const stubs = new Set<Piece>()
   for (let iter = 0; iter < 6; iter++) {
     const before = pieces.length
     pieces = pieces.filter((pc) => {
       const open = pc.ends.some((e) => e === 'turnout' || e === 'cut' || e === 'crossing')
-      if (open && length(pc) < MIN_RUN_M) {
+      if (open && (length(pc) < MIN_RUN_M || stubs.has(pc))) {
         stats.droppedSlivers++
         return false
       }
@@ -356,7 +410,9 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
           pc.link[side] = link
           if (link) continue
           const t = nearestTrack(p.ga, p.gl)
-          pc.ends[side] = t !== null && Math.abs(p.gl - t) < JOIN_REACH_M ? 'turnout' : 'dead-end'
+          const lat = t === null ? Infinity : Math.abs(p.gl - t)
+          if (lat < JOIN_REACH_M && lat > length(pc) * JOIN_MAX_SLOPE) stubs.add(pc)
+          pc.ends[side] = lat < JOIN_REACH_M ? 'turnout' : 'dead-end'
           changed = true
           continue
         }
@@ -379,7 +435,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
         for (let d = 2; d <= CONVERGE_RAY_M; d += 2) {
           const [gaH, glH] = placer.track(p.x + ux * d, p.z + uz * d)
           if (Math.abs(gaH - p.ga) > d * 2.5) break
-          if (onBallast(gaH, glH)) {
+          if (besideLine(gaH, glH)) {
             hitD = d
             break
           }
@@ -415,6 +471,48 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
   }
 
   // 3. Turnouts, heights and buffer stops.
+  const folded = (run: readonly Sample[], side: 0 | 1): boolean => {
+    for (let k = 1; k < run.length - 1; k++) {
+      const p = run[k]
+      if (Math.abs(p.s - run[side === 0 ? 0 : run.length - 1].s) > TURNOUT_MAX_M) continue
+      const ax = p.x - run[k - 1].x, az = p.z - run[k - 1].z, bx = run[k + 1].x - p.x, bz = run[k + 1].z - p.z
+      if (ax * bx + az * bz < FOLD_COS * Math.hypot(ax, az) * Math.hypot(bx, bz)) return true
+    }
+    return false
+  }
+  /** Join a way that ends on the game track at an angle: a parabola from one tangent to the other, node in the middle. */
+  const bendAtSwitch = (run: Sample[], side: 0 | 1, target: number): boolean => {
+    const at = (k: number) => run[side === 0 ? k : run.length - 1 - k]
+    const end = { ...at(0) }
+    const T = Math.min(SWITCH_TANGENT_M, Math.abs(at(run.length - 1).s - end.s) * 0.6)
+    let far = 1
+    while (far < run.length - 1 && Math.abs(at(far).s - end.s) < T) far++
+    const q = at(far), reach = Math.abs(q.s - end.s)
+    const slope = (q.gl - end.gl) / reach
+    if ([-T, T].some((d) => !gameTracks(end.ga + d).some((t) => Math.abs(t - target) < 0.01))) return false
+    if (T < 4 || Math.abs(slope) > LEVEL_CROSSING_SLOPE || Math.abs(Math.abs(q.ga - end.ga) - reach) > reach * 0.2) return false
+    const shift = target - end.gl
+    for (let k = 0; k < run.length; k++) {
+      const p = at(k), d = Math.abs(p.s - end.s)
+      if (d > SNAP_FADE_M * 2) break
+      const base = p.gl + shift * (1 - d / (SNAP_FADE_M * 2))
+      const gl = d < T ? target + (slope * (d + T) ** 2) / (4 * T) : base
+      ;[p.x, p.z] = shiftLateral(placer, p.x, p.z, p.ga, gl)
+      p.ga = placer.track(p.x, p.z)[0]
+      p.gl = gl
+    }
+    const ln = [at(0).x - at(1).x, at(0).z - at(1).z], ll = Math.hypot(ln[0], ln[1]) || 1
+    const dir = side === 0 ? -1 : 1
+    for (const d of [T / 2, T]) {
+      const gl = target + (slope * (T - d) ** 2) / (4 * T)
+      const p: Sample = { ...end, s: end.s + dir * d, gl }
+      ;[p.x, p.z] = shiftLateral(placer, end.x + (ln[0] / ll) * d, end.z + (ln[1] / ll) * d, end.ga, gl)
+      p.ga = placer.track(p.x, p.z)[0]
+      if (side === 0) run.unshift(p)
+      else run.push(p)
+    }
+    return true
+  }
   for (const pc of pieces) {
     const ends = pc.ends
     pc.offset = 0
@@ -428,6 +526,13 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
         ends[side] = 'cut'
         continue
       }
+      if (!pc.next[side] && Math.abs(endP.gl - target) < SWITCH_REACH_M && bendAtSwitch(run, side, target)) {
+        if (side === 0) pc.offset = 2
+        const e = run[side === 0 ? 0 : run.length - 1]
+        stats.maxTurnoutErrM = Math.max(stats.maxTurnoutErrM, Math.abs(placer.track(e.x, e.z)[1] - target))
+        continue
+      }
+      const raw = run.map((p) => ({ ...p }))
       const extMid = pc.ext?.[side]?.map((p) => ({ ...p })) ?? []
       const extSpan = pc.next[side] ? Math.abs(pc.next[side]!.s - endP.s) : 0
       const len = Math.min(length(pc) + extSpan, Math.min(TURNOUT_MAX_M, Math.max(TURNOUT_MIN_M, Math.abs(endP.gl - target) * TURNOUT_M_PER_M)))
@@ -451,6 +556,12 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
         ;[p.x, p.z] = shiftLateral(placer, p.x, p.z, p.ga, gl)
         p.ga = placer.track(p.x, p.z)[0]
         p.gl = gl
+      }
+      if (folded(run, side) && !folded(raw, side)) {
+        run.splice(0, run.length, ...raw)
+        if (side === 0) pc.offset = 0
+        ends[side] = 'crossing'
+        continue
       }
       const [, glBack] = placer.track(join.x, join.z)
       stats.maxTurnoutErrM = Math.max(stats.maxTurnoutErrM, Math.abs(glBack - target))
@@ -515,9 +626,10 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
     const pts = pc.run!
     const ends = pc.ends
     const total = pts[pts.length - 1].along
-    for (const p of pts) {
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i]
       const inTaper = ends.some((e, side) => e === 'turnout' && (side === 0 ? p.along : total - p.along) <= TURNOUT_MAX_M + KIT_TRACK_STEP_M)
-      if (!inTaper && onBallast(p.ga, p.gl)) stats.ballastOverlaps++
+      if (!inTaper && onBallast(p.ga, p.gl, slopeAt(pts, i), alongSlope(pts, i))) stats.ballastOverlaps++
     }
     for (const side of [0, 1] as const) {
       if (ends[side] !== 'dead-end') continue
@@ -525,7 +637,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       const dl = Math.hypot(a.x - b.x, a.z - b.z) || 1
       out.buffers.push({ x: a.x, z: a.z, y: a.y, dx: (a.x - b.x) / dl, dz: (a.z - b.z) / dl })
     }
-    out.runs.push({ pts, ends })
+    out.runs.push({ way: pc.way, pts, ends })
     stats.runs++
   }
 }

@@ -21,6 +21,7 @@ import { addShenlanApproach } from './shenlanRoad.mjs'
 import { addBeijingFronts, splitBeijingRoads } from './beijingSouth.mjs'
 import { addFootway } from './footway.mjs'
 import { addDistrictDetails } from './districtDetails.mjs'
+import { packKitRows } from './kitRows.mjs'
 import { bakeRoadSplat } from './bakeRoadSplat.mjs'
 
 export const BAKE_GLB_SCHEMA_VERSION = 8
@@ -319,12 +320,12 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   const tileM = kit.tileM
   drain(geomMod.buildWater(kit, placer, streets, reachM))
   const classOf = geomMod.groundClasses(kit)
-  drain(geomMod.buildTrackside(placer, ex, streets, ROAD_MAX_DIST_M, water, classOf, id === 'zurich-hb' ? geomMod.railYardAt(kit) : undefined))
+  drain(geomMod.buildTrackside(placer, ex, streets, ROAD_MAX_DIST_M, water, classOf, geomMod.railYardAt(kit)))
   drain(
     geomMod.buildGround(placer, ex, streets, ROAD_MAX_DIST_M, water, classOf, {
       radiusM: reachM,
       keep: (al, lf) => cityTiles.has(kitsMod.builtUpTileKey(Math.floor(al / tileM), Math.floor(lf / tileM)))
-    })
+    }, geomMod.railYardAt(kit))
   )
   const compiledRoadGraph = roadGraph === undefined ? loadStationRoadGraph(id) : roadGraph
   const roadSplat = bakeRoadSplat({ kit, placer, ex })
@@ -499,6 +500,8 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     d: kit.d ?? [],
     roads: [],
     ...(kit.rails ? { rails: kit.rails } : {}),
+    ...(kit.railUse ? { railUse: kit.railUse } : {}),
+    ...(kit.railM ? { railM: kit.railM } : {}),
     ...(kit.e ? { e: kit.e } : {}),
     ...(kit.ef ? { ef: kit.ef } : {}),
     ...(kit.ct ? { ct: kit.ct } : {}),
@@ -510,7 +513,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
 
   return {
     glb,
-    trimmedKit: Buffer.from(JSON.stringify(trimmed)),
+    trimmedKit: Buffer.from(JSON.stringify(packKitRows(trimmed))),
     roadSplat: roadSplat ? { png: roadSplat.png, meta: roadSplat.meta } : null,
     stats: {
       bakedBuildings,

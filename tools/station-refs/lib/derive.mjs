@@ -23,6 +23,7 @@ import { PLATFORM_SPAN_M, clipLineToCircle, clipRingToSquare, principalAxisDeg }
 import { OUTER_MIN_HEIGHT_M, analyseRings, buildingHeight, buildingsFromFeatures, farBuildings, farLandmarks, landmarksFromFeatures } from './rings.mjs'
 import { deriveOuter } from './outer.mjs'
 import { coastlineWaterPolygons } from './coastline.mjs'
+import { YARD_RAIL_TOLERANCE_M } from './yardRails.mjs'
 
 const LATLON_M = 300
 const TALL_M = 25
@@ -608,8 +609,7 @@ export function derive(st, resolved, src, ground = null) {
       const len = f.lines.reduce((s, l) => s + lineLengthInsideCircle(l, RADIUS_M), 0)
       if (len > 0) bump(railKm, t.railway + (t.service ? `:${t.service}` : ''), len / 1000)
       if (t.tunnel === 'yes' || ['tram', 'subway'].includes(t.railway)) continue
-      if (['yard', 'siding', 'spur', 'crossover'].includes(t.service) && Math.hypot(...featureCentre(f)) > 600) continue
-      for (const enc of f.lines.flatMap((l) => encodeLines(l, frame, 2))) rails.push({ id: f.id, kind: t.railway, service: t.service, usage: t.usage, gauge: t.gauge, electrified: t.electrified, bridge: t.bridge, tunnel: t.tunnel, layer: t.layer, ...enc })
+      for (const enc of f.lines.flatMap((l) => encodeLines(l, frame, YARD_RAIL_TOLERANCE_M))) rails.push({ id: f.id, kind: t.railway, service: t.service, usage: t.usage, gauge: t.gauge, electrified: t.electrified, bridge: t.bridge, tunnel: t.tunnel, layer: t.layer, ...enc })
     }
     if (f.kind !== 'point' && (t.railway === 'platform' || (t.public_transport === 'platform' && (t.train === 'yes' || t.railway))) && Math.hypot(...featureCentre(f)) <= 800) {
       const enc = f.kind === 'area' ? encodeRings(f.rings, frame, 0.5) : encodeLine(f.lines[0], frame, 0.5)

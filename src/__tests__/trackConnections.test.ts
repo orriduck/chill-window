@@ -5,7 +5,7 @@ import { createAuditRig, settleAuditRig } from '../world/regions/RegionWorldAudi
 import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
 import { makePlacer, stationExclusion } from '../world/stations/StationSurroundings'
 import { STATION_KIT_IDS, STATION_KIT_PREVIEW_IDS } from '../world/stations/stationKits'
-import { BED_TOE_HALF_M, JOIN_TOL_M, RAIL_STACK_M, buildKitTrackGraph, type KitTrackGraph } from '../world/stations/kitTrackGraph'
+import { BED_TOE_HALF_M, JOIN_TOL_M, RAIL_STACK_M, buildKitTrackGraph, gameTracksAt, type KitTrackGraph } from '../world/stations/kitTrackGraph'
 
 /**
  * Track connection gate for every station kit (the fan-out relies on it): each drawn OSM track ends at a junction with
@@ -61,7 +61,7 @@ describe.each(KIT_IDS)('track connections at %s', (id) => {
   it('lands every turnout on a game track centre line at the game rail height', () => {
     for (const e of ends.filter((x) => x.kind === 'turnout')) {
       const [ga, gl] = placer.track(e.p.x, e.p.z)
-      const tracks = ex.rails.filter((r) => ga >= r.along0 && ga <= r.along1).map((r) => r.left)
+      const tracks = gameTracksAt(ex, ga)
       const off = Math.min(...tracks.map((t) => Math.abs(gl - t)))
       expect(off, `turnout at ga ${ga.toFixed(0)} gl ${gl.toFixed(2)}`).toBeLessThan(TURNOUT_TOL_M)
       const railY = placer.railY ? placer.railY(e.p.x, e.p.z, ga)! : placer.line(ga).y!

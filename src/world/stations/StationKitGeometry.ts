@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { inlayFrontages } from './StationFrontage'
-import { SLEEPER_HALF_LENGTH_M, SLEEPER_PITCH_M } from '../trackBedPattern'
-import { BED_TOE_HALF_M, RAIL_STACK_M, buildKitTrackGraph, kitFlatY, type KitTrackGraph, type KitTrackPoint } from './kitTrackGraph'
+import { BALLAST_SHOULDER_IN_M, BALLAST_SHOULDER_OUT_M, BALLAST_SHOULDER_RISE_M, BALLAST_TROUGH_HALF_M, SLEEPER_HALF_LENGTH_M, SLEEPER_PITCH_M } from '../trackBedPattern'
+import { BED_TOE_HALF_M, RAIL_STACK_M, buildKitTrackGraph, kitFlatY, type KitTrackGraph, type KitTrackPoint, type KitLineRow } from './kitTrackGraph'
 import { detectKitTurnoutSites, emitTurnoutHardware, type TurnoutGeometrySink } from '../../stations/turnoutHardware'
 
 /** Kit file v1 (tools/station-refs/lib/kit.mjs). Positions are in the track-local frame [along, left]. */
@@ -43,6 +43,10 @@ export interface StationKitData {
   d: number[][]
   roads: number[][]
   rails?: number[][]
+  /** Per `rails` row: 0 running line, 1 yard or siding, 2 crossover or spur. */
+  railUse?: number[]
+  /** Radius (m) to which the tracks beside the line go on past the city disk. */
+  railM?: number
   /** OSM tram lines outside tunnels: [x0, y0, ...] decimetres. */
   tram?: number[][]
   /** OSM traffic signal nodes: [x0, y0, x1, y1, ...] decimetres. */
@@ -55,6 +59,8 @@ export interface StationKitData {
   ct?: number[][]
   /** Radius (m) to which roads, water and city ground are drawn; 2 km when absent. */
   rM?: number
+  /** Set when the outline rows are stored as steps (kitRows.ts). */
+  delta?: number
   skyline: { far: (number | null)[]; outer: (number | null)[]; terrain: (number | null)[] }
   /** Rings and layers pre-baked into the station pack's meshopt GLB (`scene.glb`). */
   bakedRings?: readonly string[]
@@ -112,6 +118,10 @@ export interface KitPlacer {
   line(along: number): { x: number; z: number; lx: number; lz: number; y?: number }
   /** True game rail-top height at anchor-relative XZ (resolves inbound vs outbound branch on reversing stations). */
   railY?(x: number, z: number, ga: number): number | undefined
+  /** Cross-sections of every line branch near the stop, at route metres `first + k * pitchM`. */
+  rows?(first: number, pitchM: number): KitLineRow[]
+  /** Route metre of the nearest point of the game line. */
+  routeS?(x: number, z: number): number
 }
 
 /** Corridor the kit never builds into, in game-line coordinates [route distance from the stop, left offset] (metres). */
@@ -125,8 +135,10 @@ export interface KitExclusion {
   boxes: { along0: number; along1: number; left0: number; left1: number }[]
   /** Track centre lines whose sleepers stay clear of kit ground (main line everywhere, yard tracks in the yard). */
   rails: { along0: number; along1: number; left: number }[]
-  /** Ballast beside and between the tracks: no paving or streets there. */
-  ballast: { along0: number; along1: number; left0: number; left1: number }[]
+  /** Ballast beside and between the tracks: no paving or streets there. Surveyed tracks cross `shared` ballast. */
+  ballast: { along0: number; along1: number; left0: number; left1: number; shared?: boolean }[]
+  /** Game turnouts between the tracks of `rails` (kitTrackGraph.ts). */
+  turnouts?: { along0: number; along1: number; left0: number; left1: number }[]
 }
 
 export interface KitPlacement {
@@ -423,7 +435,54 @@ function castleTowers(acc: Acc, xs: number[], zs: number[], ground: number, eave
   })
 }
 
-function pitchedRoof(acc: Acc, ob: ReturnType<typeof orientedBox>, y0: number, y1: number, hipped: boolean, c: [number, number, number], gableC: [number, number, number]): void {
+/** An outline that fills its box at least this much gets the plain box roof. */
+const ROOF_BOX_FILL = 0.985
+
+/** The same roof cut to an outline that does not fill its box; the walls rise to meet it, so no edge hangs in the air. */
+function outlineRoof(acc: Acc, ob: ReturnType<typeof orientedBox>, y0: number, y1: number, hipped: boolean, c: [number, number, number], gableC: [number, number, number], xs: number[], zs: number[]): void {
+  const { cx, cz, ux, uz, hu, hv } = ob
+  type P2 = [number, number]
+  const r = Math.max(0, hu - hv)
+  const pts = xs.map((x, i): P2 => [(x - cx) * ux + (zs[i] - cz) * uz, -(x - cx) * uz + (zs[i] - cz) * ux])
+  const at = ([u, v]: P2, y: number) => [cx + ux * u - uz * v, y, cz + uz * u + ux * v]
+  const roofY = ([u, v]: P2) => y0 + (y1 - y0) * Math.max(0, Math.min(1, (hv - Math.abs(v)) / hv, hipped ? (hu - Math.abs(u)) / hv : 1))
+  const v0 = (p: P2) => p[1], d0 = (p: P2) => p[0] - r - p[1], d1 = (p: P2) => p[0] - r + p[1], d2 = (p: P2) => p[0] + r + p[1], d3 = (p: P2) => p[0] + r - p[1]
+  const neg = (f: (p: P2) => number) => (p: P2) => -f(p)
+  const faces = hipped ? [[v0, neg(d0), d2], [neg(v0), neg(d1), d3], [d0, d1], [neg(d2), neg(d3)]] : [[v0], [neg(v0)]]
+  const cross = (a: P2, b: P2, fa: number, fb: number): P2 => [a[0] + ((b[0] - a[0]) * fa) / (fa - fb), a[1] + ((b[1] - a[1]) * fa) / (fa - fb)]
+  const cut = (poly: P2[], f: (p: P2) => number) => poly.flatMap((a, i): P2[] => {
+    const b = poly[(i + 1) % poly.length], fa = f(a), fb = f(b)
+    return [...(fa >= 0 ? [a] : []), ...(fa * fb < 0 ? [cross(a, b, fa, fb)] : [])]
+  })
+  const inside = [cx, y0 - 1000, cz]
+  const turns = pts.map((q, i) => {
+    const a = pts[(i + pts.length - 1) % pts.length], b = pts[(i + 1) % pts.length]
+    return Math.sign((q[0] - a[0]) * (b[1] - q[1]) - (q[1] - a[1]) * (b[0] - q[0]))
+  })
+  const convex = !(turns.includes(1) && turns.includes(-1))
+  const pieces = convex ? [pts] : THREE.ShapeUtils.triangulateShape(pts.map(([u, v]) => new THREE.Vector2(u, v)), []).map((t) => t.map((i) => pts[i]))
+  for (const piece of pieces)
+    for (const face of faces) {
+      const poly = face.reduce(cut, piece)
+      for (let k = 2; k < poly.length; k++) tri(acc, [poly[0], poly[k - 1], poly[k]].map((q) => at(q, roofY(q))), c, SURF_ROOF, inside)
+    }
+  const out = signedArea(pts.map((q) => q[0]), pts.map((q) => q[1])) > 0 ? 1 : -1
+  pts.forEach((a, i) => {
+    const b = pts[(i + 1) % pts.length], len = Math.hypot(b[0] - a[0], b[1] - a[1])
+    if (len < 0.01) return
+    const on = (t: number): P2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+    const stops = [0, 1, ...(hipped ? [v0, d0, d1, d2, d3] : [v0]).flatMap((f) => (f(a) * f(b) < 0 ? [f(a) / (f(a) - f(b))] : []))].sort((x, y) => x - y)
+    for (let k = 1; k < stops.length; k++) {
+      const p = on(stops[k - 1]), q = on(stops[k]), yp = roofY(p), yq = roofY(q)
+      const behind = at([(p[0] + q[0]) / 2 - (out * (b[1] - a[1])) / len, (p[1] + q[1]) / 2 + (out * (b[0] - a[0])) / len], y0)
+      if (yq - y0 > 0.02) tri(acc, [at(p, y0), at(q, y0), at(q, yq)], gableC, SURF_PLAIN, behind)
+      if (yp - y0 > 0.02) tri(acc, [at(p, y0), at(q, yq), at(p, yp)], gableC, SURF_PLAIN, behind)
+    }
+  })
+}
+
+function pitchedRoof(acc: Acc, ob: ReturnType<typeof orientedBox>, y0: number, y1: number, hipped: boolean, c: [number, number, number], gableC: [number, number, number], xs?: number[], zs?: number[]): void {
+  if (xs && zs && ob.fill < ROOF_BOX_FILL) return outlineRoof(acc, ob, y0, y1, hipped, c, gableC, xs, zs)
   const { cx, cz, ux, uz, hu, hv } = ob
   const vx = -uz, vz = ux
   const P = (u: number, v: number, y: number) => [cx + ux * u + vx * v, y, cz + uz * u + vz * v]
@@ -687,9 +746,8 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       : apartment === null ? wallSurf(i) : SURF_WALL + 4 * apartment
     walls(acc, p.xs, p.zs, g.base, () => eave, wallC, surf, g.top)
     if (pitched) {
-      cap(acc, p.xs, p.zs, eave, rgb(pick(ROOF_FLAT_GREY, i)), SURF_ROOF)
       const roofHex = roof === 4 || (untaggedPitch && hash(i * 4.1 + 2) < SLATE_SHARE) ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)
-      pitchedRoof(acc, ob, eave, eave + roofH, ROOF_HIPPED.has(roof), rgb(roofHex), wallC)
+      pitchedRoof(acc, ob, eave, eave + roofH, ROOF_HIPPED.has(roof), rgb(roofHex), wallC, p.xs, p.zs)
     } else {
       cap(acc, p.xs, p.zs, eave, rgb(pick(ROOF_FLAT_GREY, i)), SURF_ROOF)
     }
@@ -724,7 +782,7 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
         walls(acc, p.xs, p.zs, sp.minH > 0 ? g.top + sp.minH : g.base, () => eave, stone, SURF_ARCH_WALL, g.top)
         if (sp.minH > 0) capDown(acc, p.xs, p.zs, g.top + sp.minH, stone, SURF_PLAIN)
         cap(acc, p.xs, p.zs, eave, slate, SURF_ROOF)
-        if (pitched) pitchedRoof(acc, hall, eave, eave + roofH, ROOF_HIPPED.has(sp.roof), slate, stone)
+        if (pitched) pitchedRoof(acc, hall, eave, eave + roofH, ROOF_HIPPED.has(sp.roof), slate, stone, p.xs, p.zs)
         else if (vaulted) shedSpans(acc, placer, part, eave + shedWingRise(sp.h), shedWingRise(sp.h), kit.station.roof ?? -1)
         out.push({ ring: 'A', index: -1, local: part, heightM: sp.h, xz: flatXZ(p.xs, p.zs) })
       }
@@ -966,7 +1024,7 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const roofH = pitched ? Math.min(ob!.hv * 0.7, Math.max(2.2, h * 0.28)) : 0
     const eave = g.top + h - roofH
     walls(acc, p.xs, p.zs, g.base - p.radius * 0.15, () => eave, wallC, h < 4.5 ? SURF_PLAIN : wallSurf(i), g.top)
-    if (pitched) pitchedRoof(acc, ob!, eave, eave + roofH, hash(i * 2.7 + 1) < 0.35, rgb(hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC)
+    if (pitched) pitchedRoof(acc, ob!, eave, eave + roofH, hash(i * 2.7 + 1) < 0.35, rgb(hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC, p.xs, p.zs)
     else cap(acc, p.xs, p.zs, eave, rgb(pick(h < 14 ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
     out.push({ ring: 'B', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
     if ((i & 15) === 15) yield
@@ -2485,6 +2543,8 @@ function* placeSignals(kit: StationKitData, placer: KitPlacer, clear: (x: number
 export const RAIL_BED_CODE = 8
 /** Tint alpha code of 3D rail steel (vertex colour, metallic). */
 export const RAIL_STEEL_CODE = 9
+/** Tint alpha code of a 3D sleeper; `span` holds [across, along] metres from its centre. */
+export const RAIL_SLEEPER_CODE = 10
 const BED_TOP_HALF_M = 1.7
 const BED_HEIGHT_M = 0.3
 const GAUGE_HALF_M = 0.7175
@@ -2499,7 +2559,17 @@ const RAIL_3D_MAX_M = 150
 const SLEEPER_3D_MAX_M = 25
 const RAIL_RUST: [number, number, number] = rgb(0x7a6252)
 const RAIL_HEAD: [number, number, number] = rgb(0xc9ced2)
-const SLEEPER_CONCRETE: [number, number, number] = rgb(0x8b877f)
+const SLEEPER_CONCRETE: [number, number, number] = rgb(0x38342b)
+/** Sleeper ends and the rail foot show only on the first tracks beside the window. */
+const TRACK_CLOSE_M = 13
+const RAIL_FOOT_HALF_M = 0.075
+const RAIL_FOOT_H_M = 0.03
+/** Within this of a game track a crossing track rests on long bearers in line with that track's own sleepers. */
+const BEARER_REACH_M = 3.3
+/** Bearer tops stand level with the game's sleepers, this far below the rail top. */
+const BEARER_BELOW_RAIL_M = 0.112
+const BEARER_HEIGHT_M = 0.2
+const BEARER_MIN_M = 0.15
 
 export interface KitRailStats {
   bedM: number
@@ -2564,8 +2634,8 @@ export interface BakedRoadChunkResult {
   keptTris: number
 }
 
-/** Splits a runtime `Acc` into spatial grid chunks of `chunkM` m (kit-local XZ) for tight frustum & LOD culling. */
-export function splitAccByGrid(acc: Acc, chunkM: number): Acc[] {
+/** Splits a runtime `Acc` into spatial grid chunks of `chunkM` m (kit-local XZ) for tight frustum & LOD culling; past `far.fromM` from the stop the chunks are `far.chunkM` wide. */
+export function splitAccByGrid(acc: Acc, chunkM: number, far?: { fromM: number; chunkM: number }): Acc[] {
   if (acc.idx.length === 0) return []
   const chunks = new Map<string, { acc: Acc; vmap: Map<number, number> }>()
   const copyVert = (dst: Acc, vmap: Map<number, number>, vi: number): number => {
@@ -2584,7 +2654,9 @@ export function splitAccByGrid(acc: Acc, chunkM: number): Acc[] {
     const i0 = acc.idx[i], i1 = acc.idx[i + 1], i2 = acc.idx[i + 2]
     const cx = (acc.pos[i0 * 3] + acc.pos[i1 * 3] + acc.pos[i2 * 3]) / 3
     const cz = (acc.pos[i0 * 3 + 2] + acc.pos[i1 * 3 + 2] + acc.pos[i2 * 3 + 2]) / 3
-    const key = `${Math.floor(cx * inv)},${Math.floor(cz * inv)}`
+    const key = far && Math.hypot(cx, cz) > far.fromM
+      ? `far${Math.floor(cx / far.chunkM)},${Math.floor(cz / far.chunkM)}`
+      : `${Math.floor(cx * inv)},${Math.floor(cz * inv)}`
     let entry = chunks.get(key)
     if (!entry) chunks.set(key, (entry = { acc: newAcc(), vmap: new Map() }))
     entry.acc.idx.push(
@@ -2791,6 +2863,7 @@ export function* buildRails(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   const graph: KitTrackGraph = graphOut ?? { runs: [], buffers: [], stats: null as unknown as KitTrackGraph['stats'] }
   yield* buildKitTrackGraph(kit.rails ?? [], placer, ex, maxDistM, graph)
   let work = 0
+  const mainLefts = ex.rails.filter((r) => r.along0 === -Infinity).map((r) => r.left)
   for (const run of graph.runs) {
     let prev: KitTrackPoint | null = null
     let prevPerp: [number, number] = [0, 0]
@@ -2801,7 +2874,10 @@ export function* buildRails(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       const tx = b.x - a.x, tz = b.z - a.z
       const tl = Math.hypot(tx, tz) || 1
       const perp: [number, number] = [tz / tl, -tx / tl]
-      if (prev) emitTrackSegment(acc, { ...prev, px: prevPerp[0], pz: prevPerp[1], dLine: prev.gl }, { ...p, px: perp[0], pz: perp[1], dLine: p.gl }, stats, detail)
+      const beside = prev && mainLefts.some((l) => Math.abs(p.gl - l) < BEARER_REACH_M && Math.abs(prev!.gl - l) < BEARER_REACH_M)
+      const onLine = beside && placer.routeS !== undefined
+      if (onLine) emitBearers(detail?.sleeper3dAcc ?? acc, prev!, p, placer, mainLefts, stats)
+      if (prev) emitTrackSegment(acc, { ...prev, px: prevPerp[0], pz: prevPerp[1], dLine: prev.gl }, { ...p, px: perp[0], pz: perp[1], dLine: p.gl }, stats, detail, onLine === true)
       prev = p
       prevPerp = perp
     }
@@ -2869,12 +2945,57 @@ function emitBufferStop(acc: Acc, b: { x: number; z: number; y: number; dx: numb
   box(acc, b.x - b.dx * 0.2, b.z - b.dz * 0.2, ux, uz, 1.35, 0.16, railTop + 0.35, railTop + 0.95, BUFFER_RED, SURF_PLAIN)
 }
 
+/** A sleeper from `a0` to `a1` across the track: top, both long sides and both ends. `centre` is where its rails are centred. */
+function sleeperBox(acc: Acc, x: number, z: number, px: number, pz: number, fx: number, fz: number, a0: number, a1: number, lo: number, hi: number, centre: number, ends = true): void {
+  const h = SLEEPER_DEPTH_M / 2
+  const face = (pts: readonly (readonly [number, number, number])[], n: [number, number, number]) => {
+    const i0 = acc.pos.length / 3
+    sideQuad(acc, ...(pts.map(([a, f, y]) => [x + px * a + fx * f, y, z + pz * a + fz * f]) as [[number, number, number], [number, number, number], [number, number, number], [number, number, number]]), n, SLEEPER_CONCRETE, RAIL_SLEEPER_CODE)
+    pts.forEach(([a, f], k) => {
+      acc.span[(i0 + k) * 2] = a - centre
+      acc.span[(i0 + k) * 2 + 1] = f
+    })
+  }
+  face([[a0, -h, hi], [a1, -h, hi], [a1, h, hi], [a0, h, hi]], [0, 1, 0])
+  face([[a0, -h, lo], [a1, -h, lo], [a1, -h, hi], [a0, -h, hi]], [-fx, 0, -fz])
+  face([[a0, h, lo], [a1, h, lo], [a1, h, hi], [a0, h, hi]], [fx, 0, fz])
+  if (!ends) return
+  face([[a0, -h, lo], [a0, h, lo], [a0, h, hi], [a0, -h, hi]], [-px, 0, -pz])
+  face([[a1, -h, lo], [a1, h, lo], [a1, h, hi], [a1, -h, hi]], [px, 0, pz])
+}
+
+/** Switch bearers: the game track's sleepers, carried on sideways under the track that joins or crosses it. */
+function emitBearers(acc: Acc, p: KitTrackPoint, q: KitTrackPoint, placer: KitPlacer, mainLefts: readonly number[], stats?: KitRailStats): void {
+  const len = q.along - p.along
+  if (len <= 1e-3) return
+  const fx = (q.x - p.x) / len, fz = (q.z - p.z) / len
+  const m = Math.max(-0.4, Math.min(0.4, (q.gl - p.gl) / len)), k = Math.sqrt(1 - m * m)
+  const side = placer.track(p.x + fz * 0.5, p.z - fx * 0.5)[1] > p.gl ? 1 : -1
+  const lx = fz * side * k + fx * m, lz = -fx * side * k + fz * m
+  const s0 = placer.routeS!(p.x, p.z), s1 = placer.routeS!(q.x, q.z)
+  if (Math.abs(Math.abs(s1 - s0) - len) > len * 0.2) return
+  const lo = Math.min(s0, s1), hi = Math.max(s0, s1)
+  for (let n = Math.ceil(lo / SLEEPER_PITCH_M); n * SLEEPER_PITCH_M < hi; n++) {
+    const t = (n * SLEEPER_PITCH_M - s0) / (s1 - s0)
+    const x = p.x + (q.x - p.x) * t, z = p.z + (q.z - p.z) * t, gl = p.gl + (q.gl - p.gl) * t
+    const top = p.y + (q.y - p.y) * t + RAIL_STACK_M - BEARER_BELOW_RAIL_M
+    let spans: [number, number][] = [[gl - SLEEPER_HALF_M, gl + SLEEPER_HALF_M]]
+    for (const l of mainLefts) spans = subtract(spans, [l - SLEEPER_HALF_M, l + SLEEPER_HALF_M])
+    for (const [l0, l1] of spans) {
+      if (l1 - l0 < BEARER_MIN_M) continue
+      sleeperBox(acc, x, z, lx, lz, -lz, lx, l0 - gl, l1 - gl, top - BEARER_HEIGHT_M, top, 0)
+      if (stats) stats.sleepers3d++
+    }
+  }
+}
+
 function emitTrackSegment(
   acc: Acc,
   p: { x: number; z: number; px: number; pz: number; y: number; toe: number; along: number; dLine: number },
   q: { x: number; z: number; px: number; pz: number; y: number; toe: number; along: number; dLine: number },
   stats?: KitRailStats,
-  detail?: KitRailDetailAccs
+  detail?: KitRailDetailAccs,
+  onBearers = false
 ): void {
   const len = q.along - p.along
   if (len <= 1e-3) return
@@ -2895,26 +3016,32 @@ function emitTrackSegment(
   }
   const toe = (s: typeof p) => s.toe
   const crown = () => top
-  bedBand(-BED_TOE_HALF_M, toe, -BED_TOP_HALF_M, crown)
-  bedBand(-BED_TOP_HALF_M, crown, BED_TOP_HALF_M, crown)
-  bedBand(BED_TOP_HALF_M, crown, BED_TOE_HALF_M, toe)
-
   const near = Math.min(Math.abs(p.dLine), Math.abs(q.dLine))
+  if (near < SLEEPER_3D_MAX_M) {
+    const crest = () => top + BALLAST_SHOULDER_RISE_M
+    bedBand(-BED_TOE_HALF_M, toe, -BALLAST_SHOULDER_OUT_M, crest)
+    bedBand(-BALLAST_SHOULDER_OUT_M, crest, -BALLAST_SHOULDER_IN_M, crest)
+    bedBand(-BALLAST_SHOULDER_IN_M, crest, -BALLAST_TROUGH_HALF_M, crown)
+    bedBand(-BALLAST_TROUGH_HALF_M, crown, BALLAST_TROUGH_HALF_M, crown)
+    bedBand(BALLAST_TROUGH_HALF_M, crown, BALLAST_SHOULDER_IN_M, crest)
+    bedBand(BALLAST_SHOULDER_IN_M, crest, BALLAST_SHOULDER_OUT_M, crest)
+    bedBand(BALLAST_SHOULDER_OUT_M, crest, BED_TOE_HALF_M, toe)
+  } else {
+    bedBand(-BED_TOE_HALF_M, toe, -BED_TOP_HALF_M, crown)
+    bedBand(-BED_TOP_HALF_M, crown, BED_TOP_HALF_M, crown)
+    bedBand(BED_TOP_HALF_M, crown, BED_TOE_HALF_M, toe)
+  }
+
   const base = top + lift + SLEEPER_TOP_M
   const sleeperDst = detail?.sleeper3dAcc ?? acc
-  if (near < SLEEPER_3D_MAX_M) {
+  if (near < SLEEPER_3D_MAX_M && !onBearers) {
     const first = Math.ceil(p.along / SLEEPER_PITCH_M)
     const last = Math.floor((q.along - 1e-6) / SLEEPER_PITCH_M)
     for (let n = first; n <= last; n++) {
       const t = (n * SLEEPER_PITCH_M - p.along) / len
       const c = { x: p.x + (q.x - p.x) * t, z: p.z + (q.z - p.z) * t, px: p.px, pz: p.pz, y: p.y + (q.y - p.y) * t }
       const fx = (q.x - p.x) / len, fz = (q.z - p.z) / len
-      const h = SLEEPER_DEPTH_M / 2
-      const corner = (across: number, f: number, y: number): [number, number, number] => [c.x + c.px * across + fx * f, c.y + y, c.z + c.pz * across + fz * f]
-      const lo = top + lift, hi = base
-      sideQuad(sleeperDst, corner(-SLEEPER_HALF_M, -h, hi), corner(SLEEPER_HALF_M, -h, hi), corner(SLEEPER_HALF_M, h, hi), corner(-SLEEPER_HALF_M, h, hi), [0, 1, 0], SLEEPER_CONCRETE, SURF_PLAIN)
-      sideQuad(sleeperDst, corner(-SLEEPER_HALF_M, -h, lo), corner(SLEEPER_HALF_M, -h, lo), corner(SLEEPER_HALF_M, -h, hi), corner(-SLEEPER_HALF_M, -h, hi), [-fx, 0, -fz], SLEEPER_CONCRETE, SURF_PLAIN)
-      sideQuad(sleeperDst, corner(-SLEEPER_HALF_M, h, lo), corner(SLEEPER_HALF_M, h, lo), corner(SLEEPER_HALF_M, h, hi), corner(-SLEEPER_HALF_M, h, hi), [fx, 0, fz], SLEEPER_CONCRETE, SURF_PLAIN)
+      sleeperBox(sleeperDst, c.x, c.z, c.px, c.pz, fx, fz, -SLEEPER_HALF_M, SLEEPER_HALF_M, c.y + top + lift, c.y + base, 0, near < TRACK_CLOSE_M)
       if (stats) stats.sleepers3d++
     }
   }
@@ -2927,6 +3054,7 @@ function emitTrackSegment(
       const w = RAIL_HEAD_M / 2
       const y0 = railBase, y1 = railBase + RAIL_HEIGHT_M
       sideQuad(railDst, at(p, c - w, y1), at(p, c + w, y1), at(q, c + w, y1), at(q, c - w, y1), [0, 1, 0], RAIL_HEAD, RAIL_STEEL_CODE)
+      if (near < TRACK_CLOSE_M) for (const [e, f] of [[c - RAIL_FOOT_HALF_M, c - w], [c + w, c + RAIL_FOOT_HALF_M]]) sideQuad(railDst, at(p, e, y0 + RAIL_FOOT_H_M), at(p, f, y0 + RAIL_FOOT_H_M), at(q, f, y0 + RAIL_FOOT_H_M), at(q, e, y0 + RAIL_FOOT_H_M), [0, 1, 0], RAIL_RUST, RAIL_STEEL_CODE)
       sideQuad(railDst, at(p, c - w, y0), at(q, c - w, y0), at(q, c - w, y1), at(p, c - w, y1), [-p.px, 0, -p.pz], RAIL_RUST, RAIL_STEEL_CODE)
       sideQuad(railDst, at(p, c + w, y0), at(q, c + w, y0), at(q, c + w, y1), at(p, c + w, y1), [p.px, 0, p.pz], RAIL_RUST, RAIL_STEEL_CODE)
     }
@@ -3127,9 +3255,30 @@ const YARD_REACH_CELLS = 2
 const YARD_MIN_TRACKS = 3
 /** The formation shoulder is convex: narrow strips keep the terrain from showing through yard ballast. */
 const YARD_SPLIT_M = 5
+/** Yard ballast is filled to just below the sleepers, so the beds of close tracks run into one another. */
+const YARD_FILL_M = 0.14
+/** Neighbouring pieces of yard ballast become one where the ground between them is this flat. */
+const YARD_FLAT_M = 0.06
+/** One tint for the whole yard, so its pieces share their corners in the pack. */
+const YARD_BALLAST = [BALLAST[0]]
+const TRACK_PAIR_MIDDLE_M = 2.1
+const MAIN_BALLAST_HALF_M = 6.4
+
+function spanTouches(l0: number, l1: number, hit: (l: number) => boolean): boolean {
+  const n = Math.max(1, Math.ceil((l1 - l0) / YARD_CELL_M))
+  for (let i = 0; i <= n; i++) if (hit(l0 + ((l1 - l0) * i) / n)) return true
+  return false
+}
+
+export type RailYard = ((a: number, l: number) => boolean) & {
+  /** Radius (m) to which the yard goes on past the city disk. */
+  reachM: number
+  /** False when no track passes near this ground block. */
+  nearBlock(i: number, j: number): boolean
+}
 
 /** True where at least three surveyed tracks run within about 16 m: the ground of a railway yard. */
-export function railYardAt(kit: Pick<StationKitData, 'rails'>): (a: number, l: number) => boolean {
+export function railYardAt(kit: Pick<StationKitData, 'rails' | 'railM'>): RailYard {
   const cells = new Map<string, Set<number>>()
   ;(kit.rails ?? []).forEach((flat, id) => {
     for (let k = 0; k + 3 < flat.length; k += 2) {
@@ -3142,12 +3291,19 @@ export function railYardAt(kit: Pick<StationKitData, 'rails'>): (a: number, l: n
       }
     }
   })
-  return (a, l) => {
+  const blocks = new Set<string>()
+  const perBlock = (2 * GROUND_CELL_M) / YARD_CELL_M
+  for (const key of cells.keys()) {
+    const [ca, cl] = key.split(',').map(Number)
+    for (const da of [-1, 1]) for (const dl of [-YARD_REACH_CELLS, YARD_REACH_CELLS]) blocks.add(`${Math.floor((ca + da) / perBlock)},${Math.floor((cl + dl) / perBlock)}`)
+  }
+  const at = (a: number, l: number) => {
     const ca = Math.floor(a / YARD_CELL_M), cl = Math.floor(l / YARD_CELL_M)
     const near = new Set<number>()
     for (let i = -1; i <= 1; i++) for (let j = -YARD_REACH_CELLS; j <= YARD_REACH_CELLS; j++) for (const id of cells.get(`${ca + i},${cl + j}`) ?? []) near.add(id)
     return near.size >= YARD_MIN_TRACKS
   }
+  return Object.assign(at, { reachM: kit.railM ?? 0, nearBlock: (i: number, j: number) => blocks.has(`${Math.floor(i / 2)},${Math.floor(j / 2)}`) })
 }
 
 /**
@@ -3156,14 +3312,21 @@ export function railYardAt(kit: Pick<StationKitData, 'rails'>): (a: number, l: n
  * instead (open fields keep the terrain), so a small station does not get a 200 m wide paved band. Paving between the
  * tracks of a wide yard (`yardAt`) is ballast.
  */
-export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, radiusM: number, water?: ReturnType<typeof kitWater>, classOf?: ReturnType<typeof groundClasses>, yardAt?: (a: number, l: number) => boolean): Generator<void, void, void> {
-  const n = Math.ceil(radiusM / TRACKSIDE_STEP_M)
+export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, radiusM: number, water?: ReturnType<typeof kitWater>, classOf?: ReturnType<typeof groundClasses>, yardAt?: RailYard): Generator<void, void, void> {
+  const reachM = Math.max(radiusM, yardAt?.reachM ?? 0)
+  const n = Math.ceil(reachM / TRACKSIDE_STEP_M)
   for (let k = -n; k < n; k++) {
     if ((k & 3) === 3) yield
-    const a0 = k * TRACKSIDE_STEP_M, a1 = Math.min(a0 + TRACKSIDE_STEP_M, ex.trackEndAlong)
+    const a0 = k * TRACKSIDE_STEP_M
+    const even = placer.line((k & ~1) * TRACKSIDE_STEP_M)
+    const long = Math.hypot(even.x, even.z) > radiusM + 2 * TRACKSIDE_STEP_M
+    if (long && (k & 1)) continue
+    const a1 = Math.min(a0 + (long ? 2 : 1) * TRACKSIDE_STEP_M, ex.trackEndAlong)
     if (a1 <= a0) continue
     const p0 = placer.line(a0), p1 = placer.line(a1)
-    if (Math.hypot(p0.x, p0.z) > radiusM || Math.hypot(p1.x, p1.z) > radiusM) continue
+    const far = Math.max(Math.hypot(p0.x, p0.z), Math.hypot(p1.x, p1.z))
+    if (far > reachM) continue
+    const yardOnly = far > radiusM
     let clear: [number, number][] = [[-TRACKSIDE_HALF_M, TRACKSIDE_HALF_M]]
     for (const r of ex.rails) if (r.along0 < a1 && r.along1 > a0) clear = subtract(clear, [r.left - RAIL_BED_HALF_M, r.left + RAIL_BED_HALF_M])
     let paving = clear
@@ -3179,25 +3342,57 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
     }
     const tracks: [number, number][] = [...ex.rails.filter((r) => r.along0 < a1 && r.along1 > a0).map((r): [number, number] => [r.left - RAIL_BED_HALF_M, r.left + RAIL_BED_HALF_M]), ...ballast]
     const nearTrack = (l: number) => tracks.some(([t0, t1]) => l > t0 - TRACKSIDE_YARD_M && l < t1 + TRACKSIDE_YARD_M)
+    const local = (l: number): [number, number] => {
+      const x = (p0.x + p1.x) / 2 + ((p0.lx + p1.lx) / 2) * l, z = (p0.z + p1.z) / 2 + ((p0.lz + p1.lz) / 2) * l
+      return [x * placer.fx + z * placer.fz, x * placer.lx + z * placer.lz]
+    }
     const emit = (spans: [number, number][], colours: readonly number[]) => {
       for (const [l0, l1] of spans) {
-        const parts = Math.max(1, Math.ceil((l1 - l0) / (yardAt ? YARD_SPLIT_M : TRACKSIDE_SPLIT_M)))
+        const yardSpan = yardAt !== undefined && spanTouches(l0, l1, (l) => {
+          const [ma, ml] = local(l)
+          return yardAt(ma, ml)
+        })
+        if (yardOnly && !yardSpan) continue
+        const parts = Math.max(1, Math.ceil((l1 - l0) / (yardSpan ? YARD_SPLIT_M : TRACKSIDE_SPLIT_M)))
+        const edge = (q: number) => {
+          const l = l0 + ((l1 - l0) * q) / parts
+          return [p0, p1].map((p) => {
+            const x = p.x + p.lx * l, z = p.z + p.lz * l
+            const filled = yardSpan && Math.abs(l + TRACK_PAIR_MIDDLE_M) > MAIN_BALLAST_HALF_M && yardAt(x * placer.fx + z * placer.fz, x * placer.lx + z * placer.lz)
+            return [x, kitFlatY(placer.ground(x, z), l) + (filled ? YARD_FILL_M : GROUND_LIFT_M), z]
+          })
+        }
+        const edges: number[][][] = []
+        const classes: (readonly number[] | null)[] = []
         for (let q = 0; q < parts; q++) {
           const la = l0 + ((l1 - l0) * q) / parts, lb = l0 + ((l1 - l0) * (q + 1)) / parts
           const lm = (la + lb) / 2
-          const mx = (p0.x + p1.x) / 2 + ((p0.lx + p1.lx) / 2) * lm, mz = (p0.z + p1.z) / 2 + ((p0.lz + p1.lz) / 2) * lm
-          const ma = mx * placer.fx + mz * placer.fz, ml = mx * placer.lx + mz * placer.lz
-          const cls = colours === PAVING && yardAt?.(ma, ml) ? BALLAST : colours === PAVING && classOf && !nearTrack(la) && !nearTrack(lb) ? classOf((a0 + a1) / 2, lm, Math.floor((a0 + a1) / 2 / GROUND_CELL_M), Math.floor(lm / GROUND_CELL_M)) : colours
-          if (!cls) continue
-          if (water?.contains(ma, ml)) continue
-          const c = rgb(pick(cls, k * 7 + Math.floor(la)))
-          const base = acc.pos.length / 3
-          for (const [p, l] of [[p0, la], [p1, la], [p1, lb], [p0, lb]] as const) {
-            const x = p.x + p.lx * l, z = p.z + p.lz * l
-            pushVert(acc, x, kitFlatY(placer.ground(x, z), l) + GROUND_LIFT_M, z, 0, 1, 0, c, SURF_PLAIN)
+          const [ma, ml] = local(lm)
+          const cls = yardSpan && yardAt(ma, ml) ? YARD_BALLAST : yardOnly ? null : colours === PAVING && classOf && !nearTrack(la) && !nearTrack(lb) ? classOf((a0 + a1) / 2, lm, Math.floor((a0 + a1) / 2 / GROUND_CELL_M), Math.floor(lm / GROUND_CELL_M)) : colours
+          classes.push(!cls || water?.contains(ma, ml) ? null : cls)
+        }
+        for (let q = 0; q < parts; ) {
+          const cls = classes[q]
+          let r = q + 1
+          if (cls) {
+            edges[q] ??= edge(q)
+            edges[r] ??= edge(r)
+            const level = (to: number): boolean => {
+              for (let m = q + 1; m < to; m++) for (const k of [0, 1]) if (Math.abs(edges[m][k][1] - edges[q][k][1] - ((edges[to][k][1] - edges[q][k][1]) * (m - q)) / (to - q)) > YARD_FLAT_M) return false
+              return true
+            }
+            while (cls === YARD_BALLAST && r < parts && classes[r] === YARD_BALLAST) {
+              edges[r + 1] ??= edge(r + 1)
+              if (!level(r + 1)) break
+              r++
+            }
+            const c = rgb(pick(cls, k * 7 + Math.floor(l0 + ((l1 - l0) * q) / parts)))
+            const base = acc.pos.length / 3
+            for (const [x, y, z] of [edges[q][0], edges[q][1], edges[r][1], edges[r][0]]) pushVert(acc, x, y, z, 0, 1, 0, c, SURF_PLAIN)
+            upTri(acc, base, base + 1, base + 2)
+            upTri(acc, base, base + 2, base + 3)
           }
-          upTri(acc, base, base + 1, base + 2)
-          upTri(acc, base, base + 2, base + 3)
+          q = r
         }
       }
     }
@@ -3268,8 +3463,8 @@ export function groundClasses(kit: Pick<StationKitData, 'green'> & Partial<Pick<
  * open fields or snow. Cells with no building nearby, and cells that reach the game line or the station yard, are left
  * out; the rim thins out at random.
  */
-export function* buildGround(placer: KitPlacer, ex: KitExclusion, acc: Acc, radiusM: number, water?: ReturnType<typeof kitWater>, classOf = groundClasses(null), beyond?: { radiusM: number; keep: (a: number, l: number) => boolean }): Generator<void, void, void> {
-  const n = 2 * Math.ceil(Math.max(radiusM, beyond?.radiusM ?? 0) / (2 * GROUND_CELL_M))
+export function* buildGround(placer: KitPlacer, ex: KitExclusion, acc: Acc, radiusM: number, water?: ReturnType<typeof kitWater>, classOf = groundClasses(null), beyond?: { radiusM: number; keep: (a: number, l: number) => boolean }, yardAt?: RailYard): Generator<void, void, void> {
+  const n = 2 * Math.ceil(Math.max(radiusM, beyond?.radiusM ?? 0, yardAt?.reachM ?? 0) / (2 * GROUND_CELL_M))
   const ys = new Map<string, number>()
   const yAt = (i: number, j: number) => {
     const key = `${i},${j}`
@@ -3282,14 +3477,59 @@ export function* buildGround(placer: KitPlacer, ex: KitExclusion, acc: Acc, radi
     return y
   }
   const exWide: KitExclusion = { trackMinLeft: -TRACKSIDE_HALF_M + 4, trackMaxLeft: TRACKSIDE_HALF_M - 4, trackEndAlong: ex.trackEndAlong, boxes: [], rails: [], ballast: [] }
-  const quad = (i: number, j: number, size: number): boolean => {
+  const yardTouches = (i: number, j: number, size: number): boolean => {
+    for (let a = YARD_CELL_M / 2; a < size * GROUND_CELL_M; a += YARD_CELL_M)
+      for (let l = YARD_CELL_M / 2; l < size * GROUND_CELL_M; l += YARD_CELL_M * 2) if (yardAt!(i * GROUND_CELL_M + a, j * GROUND_CELL_M + l)) return true
+    return false
+  }
+  const yardCells = (i: number, j: number, cls: readonly number[] | null): void => {
+    const n = GROUND_CELL_M / YARD_CELL_M, a0 = i * GROUND_CELL_M, l0 = j * GROUND_CELL_M
+    const grid = Array.from({ length: (n + 1) * (n + 1) }, (_, k) => {
+      const a = a0 + Math.floor(k / (n + 1)) * YARD_CELL_M, l = l0 + (k % (n + 1)) * YARD_CELL_M
+      const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
+      return [x, placer.ground(x, z).high + (yardAt!(a, l) ? YARD_FILL_M : GROUND_LIFT_M), z]
+    })
+    const at = (u: number, v: number) => grid[u * (n + 1) + v]
+    const cells = Array.from({ length: n * n }, (_, k) => (yardAt!(a0 + (Math.floor(k / n) + 0.5) * YARD_CELL_M, l0 + ((k % n) + 0.5) * YARD_CELL_M) ? YARD_BALLAST : cls))
+    const flat = (u0: number, v0: number, u1: number, v1: number): boolean => {
+      const colours = cells[u0 * n + v0]
+      for (let u = u0; u < u1; u++) for (let v = v0; v < v1; v++) if (cells[u * n + v] !== colours) return false
+      for (let u = u0; u <= u1; u++)
+        for (let v = v0; v <= v1; v++) {
+          const s = (u - u0) / (u1 - u0), t = (v - v0) / (v1 - v0)
+          const y = (at(u0, v0)[1] * (1 - t) + at(u0, v1)[1] * t) * (1 - s) + (at(u1, v0)[1] * (1 - t) + at(u1, v1)[1] * t) * s
+          if (Math.abs(at(u, v)[1] - y) > YARD_FLAT_M) return false
+        }
+      return true
+    }
+    for (let u = 0; u < n; u++)
+      for (let v = 0; v < n; v++) {
+        const colours = cells[u * n + v]
+        if (!colours) continue
+        let u1 = u + 1, v1 = v + 1
+        while (v1 < n && flat(u, v, u1, v1 + 1)) v1++
+        while (u1 < n && flat(u, v, u1 + 1, v1)) u1++
+        const c = rgb(pick(colours, i * 131 + j * 17))
+        const base = acc.pos.length / 3
+        for (const [x, y, z] of [at(u, v), at(u1, v), at(u1, v1), at(u, v1)]) pushVert(acc, x, y, z, 0, 1, 0, c, SURF_PLAIN)
+        upTri(acc, base, base + 1, base + 2)
+        upTri(acc, base, base + 2, base + 3)
+        for (let k = u; k < u1; k++) for (let m = v; m < v1; m++) cells[k * n + m] = null
+      }
+  }
+  const quad = (i: number, j: number, size: number, yardOnly = false): boolean => {
     const corners: [number, number][] = [[i, j], [i + size, j], [i + size, j + size], [i, j + size]]
     const xs = corners.map(([a, b]) => placer.fx * a * GROUND_CELL_M + placer.lx * b * GROUND_CELL_M)
     const zs = corners.map(([a, b]) => placer.fz * a * GROUND_CELL_M + placer.lz * b * GROUND_CELL_M)
     const ca = (i + size / 2) * GROUND_CELL_M, cl = (j + size / 2) * GROUND_CELL_M
     if (water && [[0.5, 0.5], [0.15, 0.15], [0.85, 0.15], [0.15, 0.85], [0.85, 0.85]].some(([fa, fl]) => water.contains((i + size * fa) * GROUND_CELL_M, (j + size * fl) * GROUND_CELL_M))) return size > 1 ? false : true
     if (placedBlocked(placer, xs, zs, placer.fx * ca + placer.lx * cl, placer.fz * ca + placer.lz * cl, exWide)) return false
-    const cls = classOf(ca, cl, i, j)
+    const cls = yardOnly ? null : classOf(ca, cl, i, j)
+    if (yardAt?.nearBlock(i, j) && yardTouches(i, j, size)) {
+      if (size === 1) yardCells(i, j, cls)
+      return size === 1
+    }
+    if (yardOnly) return true
     if (size > 1 && corners.some(([ci, cj]) => classOf((ci + (ci > i ? -0.25 : 0.25)) * GROUND_CELL_M, (cj + (cj > j ? -0.25 : 0.25)) * GROUND_CELL_M, i, j) !== cls)) return false
     if (!cls) return true
     const c = rgb(pick(cls, i * 131 + j * 17))
@@ -3305,9 +3545,10 @@ export function* buildGround(placer: KitPlacer, ex: KitExclusion, acc: Acc, radi
       if ((j & 7) === 6) yield
       const r = Math.hypot((i + 1) * GROUND_CELL_M, (j + 1) * GROUND_CELL_M)
       const city = r <= radiusM && !(r > radiusM - rim && hash(i * 917 + j * 31) < (r - radiusM + rim) / rim)
-      if (!city && !(beyond && r > radiusM - rim && r <= beyond.radiusM && beyond.keep((i + 1) * GROUND_CELL_M, (j + 1) * GROUND_CELL_M))) continue
-      if (quad(i, j, 2)) continue
-      for (const [di, dj] of [[0, 0], [1, 0], [0, 1], [1, 1]]) quad(i + di, j + dj, 1)
+      const built = city || (beyond !== undefined && r > radiusM - rim && r <= beyond.radiusM && beyond.keep((i + 1) * GROUND_CELL_M, (j + 1) * GROUND_CELL_M))
+      if (!built && !(yardAt && r <= yardAt.reachM && yardAt.nearBlock(i, j))) continue
+      if (quad(i, j, 2, !built)) continue
+      for (const [di, dj] of [[0, 0], [1, 0], [0, 1], [1, 1]]) quad(i + di, j + dj, 1, !built)
     }
   }
 }

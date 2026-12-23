@@ -925,6 +925,7 @@ export class Engine {
     this.stationManager.onStationsChanged = () => this.refreshContactAo()
     this.stationManager.setAsyncCompiler(asyncCompile)
     this.worldStreamer.setHeroStationBinder((id, root) => this.stationManager.bindHeroStationGlb(id, root))
+    this.worldStreamer.setYardTrainBinder((id, cars, group) => this.stationManager.bindYardTrains(id, cars, group))
     this.scene.add(this.stationManager.group)
 
     const { PassingTrainSystem: PassingTrainCtor } = await passingTrainModulePromise

@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { PACK_FORMAT_VERSION, encodeTerrain, encodeTrack } from '../../tools/station-packs/bake.mjs'
+import { unpackKitRows } from '../../tools/station-packs/kitRows.mjs'
 
 export const PACK_LIMITS = {
   maxPackRawBytes: 4 * 1024 * 1024,
@@ -55,10 +56,10 @@ function listDirs(dir) {
 }
 
 function kitMatchesSource(packKitBuf, srcKitBuf) {
-  const packed = JSON.parse(packKitBuf.toString('utf8'))
+  const packed = unpackKitRows(JSON.parse(packKitBuf.toString('utf8')))
   const src = JSON.parse(srcKitBuf.toString('utf8'))
   if (!Array.isArray(packed.bakedRings) || packed.bakedRings.length === 0) return packKitBuf.equals(srcKitBuf)
-  for (const key of ['id', 'travelBearingDeg', 'tileM', 'b', 'bf', 'bt', 'lc', 'green', 'trees', 'c', 'd', 'rails', 'e', 'ef', 'ct', 'rM', 'skyline']) {
+  for (const key of ['id', 'travelBearingDeg', 'tileM', 'b', 'bf', 'bt', 'lc', 'green', 'trees', 'c', 'd', 'rails', 'railUse', 'railM', 'e', 'ef', 'ct', 'rM', 'skyline']) {
     if (JSON.stringify(packed[key] ?? null) !== JSON.stringify(src[key] ?? null)) return false
   }
   return true

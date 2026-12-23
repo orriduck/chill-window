@@ -33,7 +33,7 @@ import {
   type StationDescriptor
 } from '../world/BiomeRegistry'
 import { terminusFoldForStop } from '../world/terminus'
-import { getNearestStationAtDistance, getStationIndexById } from '../world/GlobalRailNetwork'
+import { GLOBAL_STATIONS, getNearestStationAtDistance, getStationIndexById } from '../world/GlobalRailNetwork'
 import { hasHeroStation, hasStationKit, usesStreetStation } from '../world/stations/stationKits'
 import { WorldSpline, evaluateTrack2LateralOffset, sampleCorridorTerrainHeight } from '../world/WorldSpline'
 import {
@@ -59,7 +59,8 @@ import {
   type PidAvoidSocket
 } from './StationDwellCraft'
 import { metricLocal, metricWallUv } from './metricUv'
-import { buildParkedNeighborTrain } from './ParkedTrainBuilder'
+import { buildParkedCars, buildParkedNeighborTrain, disposeParkedCars } from './ParkedTrainBuilder'
+import type { YardTrainCar } from '../world/stations/yardTrains'
 import {
   PASSING_SHAPE_MODELS,
   TRAIN_MODEL_REGISTRY,
@@ -2387,6 +2388,41 @@ export class StationManager {
         }
       })
       .catch(() => undefined)
+  }
+
+  /** Standing trains on the mapped yard tracks around a kit station (yardTrains.ts). */
+  public bindYardTrains(stationId: string, cars: readonly YardTrainCar[], group: THREE.Group): () => void {
+    const assets = this.assets
+    const st = GLOBAL_STATIONS[getStationIndexById(stationId) - 1]
+    if (!assets || !st || typeof assets.loadModel !== 'function') return () => undefined
+    const spec = resolveRegionalParkedTrainSpec(st.country, st.continentBand)
+    const keys = PASSING_SHAPE_MODELS[spec.passingShape]
+    let trains: THREE.Group | null = null
+    let released = false
+    void Promise.all([assets.loadModel(keys.loco), assets.loadModel(keys.coach)])
+      .then(async () => {
+        if (released || this.disposed) return
+        const up = new THREE.Vector3(0, 1, 0)
+        const built = buildParkedCars(
+          cars.map((c) => ({ matrix: new THREE.Matrix4().makeRotationAxis(up, c.yaw).setPosition(c.x, c.y, c.z), power: c.power })),
+          spec,
+          assets,
+          this.getParkedLiveryMaterials(spec)
+        )
+        if (!built) return
+        trains = built.group
+        trains.name = `YardTrains_${stationId}`
+        if (this.asyncCompile) await this.asyncCompile(trains, true).catch(() => undefined)
+        if (released || this.disposed) disposeParkedCars(trains)
+        else group.add(trains)
+      })
+      .catch(() => undefined)
+    return () => {
+      released = true
+      if (!trains?.parent) return
+      trains.removeFromParent()
+      disposeParkedCars(trains)
+    }
   }
 
   public applyOriginShift(delta: THREE.Vector3): void {

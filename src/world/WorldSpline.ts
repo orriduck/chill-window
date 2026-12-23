@@ -25,6 +25,8 @@ import { sampleLandformWeights } from './TerrainPatchField'
 import {
   TERMINUS_CROSSOVER_M,
   TERMINUS_CROSSOVER_START_M,
+  TERMINUS_JUNCTION_M,
+  TERMINUS_STUB_M,
   TERMINUS_TRACK_SPACING_M,
   canonicalCorridorS,
   terminusFoldNear
@@ -269,6 +271,11 @@ export function getSegmentLevelCrossingS(segIdx: number): number | null {
   return lap * GLOBAL_LOOP_LENGTH_M + leg.startS + leg.levelCrossingLocalS
 }
 
+/** The same place has one route distance here, whatever the lap: the waves of the profile do not repeat with the loop. */
+function loopS(s: number): number {
+  return ((s % GLOBAL_LOOP_LENGTH_M) + GLOBAL_LOOP_LENGTH_M) % GLOBAL_LOOP_LENGTH_M
+}
+
 /**
  * Strictly C2-continuous mainline railway curvature `kappa(s)`:
  * - Generous realistic curve radii (`R >= 480m`, `|kappa| <= MAX_CURVATURE`)
@@ -297,6 +304,7 @@ function evaluateBaseCurvature(s: number): number {
  * - Dead-level station platforms across `[-300m .. +300m]`
  */
 function evaluateBaseElevation(s: number): number {
+  s = loopS(s)
   const biome = sampleBiomeAt(s)
   const baseElev =
     biome.primary.baseTrackElevationM * (1 - biome.blend) +
@@ -364,14 +372,18 @@ function curvatureOnSide(s: number, side: number, f = terminusFoldNear(s, 0)): n
   return real ? junction + (real.k - junction) * real.w : junction
 }
 
-/** Track height of the drawn path: the return range takes the mirrored inbound height, the junction blends back. */
+/** The two lines leave a reversing station through one yard: they keep one height this far past the fold, then part over the next stretch. */
+const TERMINUS_SHARED_HEIGHT_M = 1_500
+const TERMINUS_HEIGHT_PART_M = 1_300
+
+/** Track height of the drawn path: the return range and the shared yard take the mirrored inbound height. */
 export function evaluateElevation(s: number): number {
-  const f = terminusFoldNear(s, 0)
-  if (!f || s <= f.foldS || s >= f.junctionEndS) return evaluateBaseElevation(s)
+  const reach = TERMINUS_SHARED_HEIGHT_M + TERMINUS_HEIGHT_PART_M
+  const f = terminusFoldNear(s, reach - TERMINUS_STUB_M - TERMINUS_JUNCTION_M)
+  if (!f || s <= f.foldS || s >= f.foldS + reach) return evaluateBaseElevation(s)
   const mirrored = evaluateBaseElevation(2 * f.foldS - s)
-  if (s < f.throatS) return mirrored
-  const w = smootherstep(f.throatS, f.junctionEndS, s)
-  return mirrored * (1 - w) + evaluateBaseElevation(s) * w
+  const w = smootherstep(f.foldS + TERMINUS_SHARED_HEIGHT_M, f.foldS + reach, s)
+  return w > 0 ? mirrored * (1 - w) + evaluateBaseElevation(s) * w : mirrored
 }
 
 function terminusFoldAtKnot(s: number): boolean {
@@ -649,6 +661,9 @@ export class WorldSpline {
   }
 }
 
+/** Ground under the ballast, below the rail top. */
+export const TRACK_CROWN_BELOW_RAIL_M = 0.42
+
 /**
  * Multi-patch organic corridor terrain heightfield blending all 6 natural landforms
  * (`woodland`, `mountain`, `marsh`, `riverForest`, `steppe`, `coast`) continuously along AND
@@ -663,7 +678,8 @@ export function sampleCorridorTerrainHeight(
   stationFactor: number,
   fjordWeight: number,
   tunnelFactor = 0,
-  frozenLake = 0
+  frozenLake = 0,
+  crownBelowRailM = TRACK_CROWN_BELOW_RAIL_M
 ): number {
   const absLat = Math.abs(lateralM)
   const w = sampleLandformWeights(s, lateralM)
@@ -758,7 +774,7 @@ export function sampleCorridorTerrainHeight(
   const tunnelBoreRoofClose = smoothstep(0.36, 0.46, tunnelFactor)
   const roadbedFlat =
     (1.0 - smoothstep(4.8, 14.5, latFromDoubleTrack)) * (1.0 - viaductFactor) * (1.0 - tunnelBoreRoofClose)
-  const trackCrownY = trackElev - 0.22
+  const trackCrownY = trackElev - crownBelowRailM
 
   // Mountain / coastal headland massif hood rising cleanly above tunnel portal cornice (+8.2m mountain, +9.1m subsea)
   if (tunnelFactor > 0.001) {
