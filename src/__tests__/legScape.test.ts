@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { TOWNS } from '../generated/lines/zurich-sargans/towns'
 import { LegTowns, decodeTowns } from '../world/stations/LegTowns'
 import { GRASS, buildRingB, groundClasses, newAcc, type KitPlacer, type StationKitData } from '../world/stations/StationKitGeometry'
+import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
 import { applyLegScape, legLakeOverStop, legLineAt, legScapeCover, legScapePast, legScapeShare } from '../world/legScape'
 import { UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
 import { WorldSpline, computeTunnelFactor } from '../world/WorldSpline'
@@ -53,6 +54,20 @@ describe('measured land beside the open line Zürich-Sargans', () => {
       const h = surface.evaluateWorldSurface(x, z).height
       if (last !== null) expect(Math.abs(h - last)).toBeLessThan(45)
       last = h
+    }
+  })
+
+  it('makes no cliff where the line curls and comes near again 10 km farther on', () => {
+    const at = getStationStopS(getStationIndexById('innsbruck-hbf')) - 11_000
+    const { spline, surface } = ground(at), p = spline.sampleLocal(at)
+    for (const yaw of [15, 20, 25, 30]) {
+      const c = Math.cos((yaw * Math.PI) / 180), q = Math.sin((yaw * Math.PI) / 180)
+      let last: number | null = null
+      for (let d = 1_600; d <= 5_000; d += 50) {
+        const h = surface.sampleTerrainHeight(p.worldPos.x + (p.tangent.x * c + p.flatRight.x * q) * d, p.worldPos.z + (p.tangent.z * c + p.flatRight.z * q) * d)
+        if (last !== null) expect(Math.abs(h - last), `${yaw} deg, ${d} m`).toBeLessThan(110)
+        last = h
+      }
     }
   })
 

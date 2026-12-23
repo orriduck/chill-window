@@ -13,7 +13,7 @@
 //   bt: built-up 250 m tiles 2-5 km out [i, j, footprintPct] (tile i along, j left; trees thin with cover)
 //   water: water areas [[outer x0, y0, ...], [hole x0, y0, ...], ...] decimetres
 //   green: parks, woods and cemeteries [x0, y0, ...] decimetres (outer ring); trees may stand there inside the city
-//   trees: street and park trees within STREET_TREE_RADIUS_M [x0, y0, x1, y1, ...] decimetres
+//   trees: street and park trees within STREET_TREE_RADIUS_M, and those beside the tracks as far as the source goes [x0, y0, x1, y1, ...] decimetres
 //   rails: OSM railway tracks (not tram, not disused) [x0, y0, ...] decimetres
 //   railUse: per rails row 0 running line, 1 yard or siding (trains may stand there), 2 crossover or spur
 //   railM: radius (m) to which the tracks beside the real line go on past the city disk
@@ -269,6 +269,8 @@ export function simplifyRing(pts, tol) {
 const BUILT_TILE_MIN_PCT = 4
 const CORRIDOR_TILE_M = 250
 const STREET_TREE_RADIUS_M = 1200
+/** Farther out the passenger still sees every tree that stands this close to a track. */
+const LINE_TREE_M = 60
 const FAR_JOIN_M = 2
 const FAR_MAX_SPAN_M = 220
 const FAR_MAX_HULL_RATIO = 2.2
@@ -480,12 +482,13 @@ export function buildKit(osm, massing, streets = null, palette = null, corridor 
     for (const r of extra) water.push([ringPts(r, dm)])
   }
   const green = osmGreen.filter((g) => g.local?.[0]?.length >= 3).map((g) => ringPts(g.local[0], dm))
-  const trees = (osm.trees ?? []).filter(([x, y]) => Math.hypot(x, y) <= STREET_TREE_RADIUS_M).flatMap(([x, y]) => [dm(x), dm(y)])
   const rails = []
   for (const r of osm.rails ?? []) {
     if (!isKitRail(r)) continue
     rails.push(r.local.flatMap(([x, y]) => [dm(x), dm(y)]))
   }
+  const besideTrack = nearRails(rails, LINE_TREE_M)
+  const trees = (osm.trees ?? []).filter(([x, y]) => Math.hypot(x, y) <= STREET_TREE_RADIUS_M || besideTrack(x, y)).flatMap(([x, y]) => [dm(x), dm(y)])
   const e = (corridor?.buildings ?? []).map(([h, ...pts]) => [dm(h), ...simplifyRing(pts, RING_B_SIMPLIFY_M)]).filter((row) => row.length >= 7)
   const ctile = corridor?.params?.tileM ?? CORRIDOR_TILE_M
   const ct = (corridor?.tiles ?? []).map(([i, j, , foot]) => [i, j, Math.round((foot / (ctile * ctile)) * 100)]).filter(([, , pct]) => pct >= BUILT_TILE_MIN_PCT)
@@ -528,6 +531,26 @@ const isKitRail = (r) => r.local?.length >= 2 && (r.kind === 'rail' || r.kind ==
 export const railUseOf = (osm) => (osm.rails ?? []).filter(isKitRail).map((r) => (r.service === 'yard' || r.service === 'siding' ? 1 : r.service ? 2 : 0))
 
 /** Fields that other tools or a person add to a finished kit: a new run keeps them. */
+/** Whether a point (m) lies within `reachM` of one of the tracks (decimetres). */
+export function nearRails(rails, reachM) {
+  const cells = new Map()
+  for (const r of rails)
+    for (let k = 0; k + 3 < r.length; k += 2) {
+      const [a0, l0, a1, l1] = [r[k], r[k + 1], r[k + 2], r[k + 3]].map((v) => v / 10)
+      const n = Math.max(1, Math.ceil(Math.hypot(a1 - a0, l1 - l0) / 10))
+      for (let i = 0; i <= n; i++) {
+        const a = a0 + ((a1 - a0) * i) / n, l = l0 + ((l1 - l0) * i) / n, key = `${Math.floor(a / reachM)},${Math.floor(l / reachM)}`
+        if (!cells.has(key)) cells.set(key, [])
+        cells.get(key).push([a, l])
+      }
+    }
+  return (a, l) => {
+    const ca = Math.floor(a / reachM), cl = Math.floor(l / reachM)
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [p, q] of cells.get(`${ca + i},${cl + j}`) ?? []) if (Math.hypot(p - a, q - l) <= reachM) return true
+    return false
+  }
+}
+
 export function keepAdded(kit, before) {
   if (before?.gardenCover !== undefined) kit.gardenCover = before.gardenCover
   if (before?.skyline?.mountains && kit.skyline) kit.skyline.mountains = before.skyline.mountains

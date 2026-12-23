@@ -35,6 +35,7 @@ Repeat the first view at -10, -6, -3, -1, -0.4, 0.4, 1, 3, 6, 10 and 11.6 km. Th
 - **The view moves.** A frozen view passes the frame rate, draw call and blank tests. Check that the pictures differ from each other.
 - **Restart** `vite preview` after each bake: it keeps the old pack list. Never bake or change the branch while a picture run uses the folder. Use a second worktree for "before".
 - Do not write `&` in a label: the sheet fails.
+- **Delete the old sheet first.** When the script stops early, the old picture stays and looks like a new one. Read `errors=0` in the last line.
 
 ## 0. Ride the line, not only the places
 
@@ -48,7 +49,7 @@ node scripts/ride-sweep.mjs --station <id> --s <route metre of its stop> --from 
 - `--to` is the distance at 190 km/h plus 1 km. `--near` adds a picture every 5 m from 60 m before to 60 m after each place: tunnel mouths, covers, bridges, streets over the line.
 - Four views at each place: above, front, left window, right window. Look at **every** sheet in `.verify/ride-sweep/<id>/`. A sheet that nobody opened proves nothing.
 - Without `--url` the script serves `dist`, the built site. Use `--url` with the live site for "before". Keep `--hour` and `--date` equal.
-- The near grass is a private library. Without `vendor/grassworks` a local build shows no blades, and the live site does.
+- The near grass is a private library. A workspace without `vendor/grassworks` shows less grass than the live site, so link it before you judge the ground. Git ignores the link: never commit it.
 
 **The box of the train is free.** `node tools/station-packs/bake.mjs` cuts all kit geometry with a box of 1.62 m to each side and 0.12 to 5.6 m over the rail, on both running tracks. It stops with an error on a new hit and names the builder and the distance. Faults that were there before are in `tools/station-packs/clearanceKnown.json`. Remove a row when you fix it. Never add a row to pass.
 
@@ -86,6 +87,7 @@ node -e 'const k=require("./public/stations/"+process.argv[1]+".json").skyline;c
 - Compare houses, ground colour, trees, walls and roads. Name each layer that changes.
 - **Pass:** no layer stops within 500 m, unless the map shows the same.
 - Look for doubles too: two roofs in one another at the seam.
+- Look at the ground on both sides 500 m after each end. Where the line curls, a stretch 10 km further on can lie beside this one: at Innsbruck two levels met in a cliff at -9.5 km. `legScape.test.ts` guards it.
 
 ## 4. No grass on a path
 
@@ -120,7 +122,14 @@ node -e 'const k=require("./public/stations/"+process.argv[1]+".json").skyline;c
 - Keep each test file under 60 seconds. A longer one fails at random with "Timeout calling onTaskUpdate", although every test passed.
 - **Pass:** no footprint on the path, no open track end, no tree on a track.
 
-## 8. What else cost rounds
+## 8. A viaduct and a river are right from below
+
+*Fault:* the seat view passed, but from the street the houses had windows in the ground, and the river had no bed.
+
+- Take one view from the street to each side of a viaduct, and one from each bank of a river, at 2 to 8 m over the ground.
+- **Pass:** arches stand on the ground, streets go through, the water is flat and stays between its banks, and no window is cut by the ground.
+
+## 9. What else cost rounds
 
 | Work | Rounds | Why | Do this instead |
 | --- | --- | --- | --- |

@@ -1,0 +1,41 @@
+{
+  "from": "sargans",
+  "to": "innsbruck-hbf",
+  "epsg": 31254,
+  "heightDatum": "Adria",
+  "railCredit": "© OpenStreetMap contributors (ODbL), height estimated from the 5 m ground model of Land Tirol (CC BY 4.0)",
+  "openSide": 0,
+  "leadM": 0,
+  "fieldFence": false,
+  "trace": {
+    "stop": "innsbruck-hbf",
+    "source": "tirol",
+    "stopM": 177034,
+    "via": [
+      [
+        47.2637,
+        11.2631
+      ],
+      [
+        47.2433,
+        10.863
+      ]
+    ]
+  },
+  "scape": {
+    "fromM": 133034,
+    "toM": 173034,
+    "box": [
+      32000,
+      225000,
+      89000,
+      249000
+    ]
+  },
+  "towns": {
+    "fromM": 133034,
+    "toM": 168634,
+    "farLeftM": 2500,
+    "farRightM": 2500
+  }
+}

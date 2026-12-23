@@ -76,7 +76,7 @@ import { COVER_CEILING_M } from './stations/trackside'
 import { ConcentricTerrainSystem, type ConcentricTerrainStats } from './ConcentricTerrainSystem'
 import { sampleBiomeAt } from './BiomeRegistry'
 import { SEASON_UNIFORMS } from './SeasonUniforms'
-import { FENCE_MIN_BUILT, legLakeOverStop, legScapeCover, legScapePast, legScapeStopS } from './legScape'
+import { FENCE_MIN_BUILT, legLakeOverStop, legLineAt, legScapeCover, legScapePast, legScapeStopS } from './legScape'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { ForestLodSystem, type ForestLodStats, type GroundContactAudit } from './ForestLodSystem'
 import { GroundCoverRing } from './GroundCoverRing'
@@ -98,6 +98,7 @@ import {
 import type { LodState, RenderFoundationUniforms, ZoomShadowPolicy } from '../engine/RenderFoundation'
 import { REGION_FIELD_UNIFORMS, REGION_PALETTE_UNIFORMS, updateRegionPaletteUniforms } from './regions/RegionPaletteUniforms'
 import { paddyFieldNodes } from './regions/FieldPatternNodes'
+import { openFieldColor, openFieldShare } from './openFields'
 import { sampleRegionScalar, sampleRegionWeights } from './regions/RegionSampler'
 import { RegionAssetStreamer, regionsWantedAt, type RegionAssetStats } from './regions/RegionAssetStreamer'
 import type { HubSkylineStats, HubSkylineSystem, WaterTownStats, WaterTownSystem } from './regions/jiangnan/WaterTownKit'
@@ -962,7 +963,7 @@ export class WorldStreamer {
     })
 
     // aBiomeData: x=snowCover, y=coastWeight, z=autumnWeight, w=marshWeight
-    // aPatchData: x=riverForestWeight, y=steppeWeight, z=settlementDensity, w=mountainWeight
+    // aPatchData: x=riverForestWeight, y=steppeWeight, z=settlementDensity, w=share of open fields
     const biomeAttr = attribute('aBiomeData', 'vec4')
     const patchAttr = attribute('aPatchData', 'vec4')
     const snowCover = this.uGlobalSnowBoost
@@ -1211,6 +1212,9 @@ export class WorldStreamer {
       .mul(float(1.0).sub(smoothstep(float(0.02), float(0.06), slope)))
       .mul(float(1.0).sub(smoothstep(float(0.25), float(0.6), patchAttr.z)))
     groundVegetated = mix(groundVegetated, paddy.color, paddyMask)
+
+    const fieldMask = abs(patchAttr.w).mul(float(1.0).sub(smoothstep(float(0.03), float(0.09), slope)))
+    groundVegetated = mix(groundVegetated, openFieldColor(groundVegetated, patchAttr.w, camDist), fieldMask)
 
     const realElevM = worldY.add(this.uElevDatumM).add(macroNoise.mul(140.0).sub(70.0)).add(rockRidges.mul(60.0))
     const lyingSnow = smoothstep(this.uSnowLineM.sub(SNOW_BAND_BELOW_M), this.uSnowLineM.add(SNOW_BAND_ABOVE_M), realElevM)
@@ -2440,7 +2444,7 @@ export class WorldStreamer {
       ) {
         for (let step = 1; step < 12 && fenceCount < MAX_SNOW_FENCES; step += 2) {
           const s = sStart + (step / 12) * CHUNK_LENGTH_M
-          if ((this.outsideBostonRail(s)) || isTerminusReturnS(s) || isSurveyedCorridor(s) || (legScapeCover(s, -60)?.built ?? 0) >= FENCE_MIN_BUILT) continue
+          if ((this.outsideBostonRail(s)) || isTerminusReturnS(s) || isSurveyedCorridor(s) || (legScapeCover(s, -60)?.built ?? 0) >= FENCE_MIN_BUILT || legLineAt(s, 1)?.line.fieldFence === false) continue
           const smp = this.spline.sampleLocal(s)
           const lat = -8.4
           const py = this.unifiedSurface.evaluateCorridorPoint(smp, lat).height
@@ -2902,7 +2906,7 @@ export class WorldStreamer {
         patchData[paIdx++] = surf.riverForest
         patchData[paIdx++] = surf.steppe
         patchData[paIdx++] = settleD
-        patchData[paIdx++] = surf.mountain
+        patchData[paIdx++] = openFieldShare(smp.s, lat)
       }
     }
 

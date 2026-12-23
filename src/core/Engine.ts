@@ -740,6 +740,12 @@ export class Engine {
       : null
   }
 
+  /** A ride without a save starts on the Boston line, which knows its own stops only: a test jump leaves it as boarding does. */
+  private jumpToCruisingForTest(targetS: number): void {
+    if (this.portlandMotion && !retiredBostonDistance(targetS)) this.stationMotion = new StationMotion(targetS, useTrainStore.getState().targetCruiseKmh)
+    this.stationMotion.jumpToCruisingS(targetS)
+  }
+
   private initializeJourney(savedJourney: ReturnType<typeof loadPersistedJourneyProgress>, bootS: number): void {
     const store = useTrainStore.getState()
     this.spline = new WorldSpline(bootS)
@@ -3694,7 +3700,7 @@ export class Engine {
       },
       setRouteDistanceForTest: (targetS: number) => {
         useTrainStore.getState().showToast(null)
-        this.stationMotion.jumpToCruisingS(targetS)
+        this.jumpToCruisingForTest(targetS)
         this.syncAfterJump(true)
         this.renderFrame()
       },
@@ -4089,12 +4095,14 @@ export class Engine {
       },
       getStationStreetPropsForTest: () => this.worldStreamer.getStationSurroundingsForTest()?.streetPropsForTest() ?? {},
       jumpToStationApproach: (stationIndex?: number) => {
+        if (this.portlandMotion && stationIndex !== undefined && stationIndex !== SOUTH) this.stationMotion = new StationMotion(0, useTrainStore.getState().targetCruiseKmh)
         this.stationMotion.jumpToStationApproach(stationIndex)
         this.syncAfterJump(true)
         this.renderFrame()
       },
       jumpToStationDwell: (stationIndex?: number) => {
         useTrainStore.getState().showToast(null)
+        if (this.portlandMotion && stationIndex !== undefined && stationIndex !== SOUTH) this.stationMotion = new StationMotion(0, useTrainStore.getState().targetCruiseKmh)
         this.stationMotion.jumpToStationDwell(stationIndex)
         this.syncAfterJump(true)
         this.renderFrame()
@@ -4102,13 +4110,13 @@ export class Engine {
       jumpToBiome: (biomeId: BiomeId, viaduct = false) => {
         useTrainStore.getState().showToast(null)
         const targetS = getBiomeShowcaseS(biomeId, viaduct)
-        this.stationMotion.jumpToCruisingS(targetS)
+        this.jumpToCruisingForTest(targetS)
         this.syncAfterJump(true)
         this.renderFrame()
       },
       jumpToS: (targetS: number) => {
         useTrainStore.getState().showToast(null)
-        this.stationMotion.jumpToCruisingS(targetS)
+        this.jumpToCruisingForTest(targetS)
         this.syncAfterJump(true)
         this.renderFrame()
       },

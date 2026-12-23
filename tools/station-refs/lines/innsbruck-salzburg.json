@@ -1,0 +1,40 @@
+{
+  "from": "innsbruck-hbf",
+  "to": "salzburg-hbf",
+  "epsg": 31254,
+  "heightDatum": "Adria",
+  "railCredit": "© OpenStreetMap contributors (ODbL), height estimated from the 5 m ground model of Land Tirol (CC BY 4.0)",
+  "openSide": 0,
+  "leadM": 0,
+  "fieldFence": false,
+  "trace": {
+    "stop": "innsbruck-hbf",
+    "source": "tirol",
+    "via": [
+      [
+        47.2821,
+        11.5391
+      ],
+      [
+        47.4377,
+        11.8785
+      ]
+    ]
+  },
+  "scape": {
+    "fromM": 8000,
+    "toM": 43000,
+    "box": [
+      73000,
+      229000,
+      125000,
+      264000
+    ]
+  },
+  "towns": {
+    "fromM": 8400,
+    "toM": 43000,
+    "farLeftM": 2500,
+    "farRightM": 2500
+  }
+}

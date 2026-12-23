@@ -40,6 +40,8 @@ export interface MeasuredLine {
     lakes: readonly (readonly [number, number, number])[]
   }
   towns?: () => Promise<TownData>
+  /** False where cab views show no fence between the line and the fields. */
+  fieldFence?: false
 }
 
 /** Rail height on both sides of a stop whose legs have no survey (tools/station-refs/stops/<id>.json). Distances are metres along from the stop. */

@@ -7,6 +7,7 @@ import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchFi
 import { isTerminusReturnS } from './terminus'
 import { legScapeCover, legScapeShare } from './legScape'
 import { legGroundNear } from './stations/houseFootprints'
+import { fieldGrass, openFieldShare } from './openFields'
 import { insideStationKitCity, insideStationKitYard, stationKitGrassVersion, stationKitGrassAt, stationKitGrassNear } from './stations/stationKits'
 import { type RoadSplatPatch, drawnRoadSplatVersion, readRoadSplatPatch, roadSplatGrassShare } from './stations/roadSplat'
 
@@ -64,7 +65,7 @@ const EMPTY_TILE_LAYER = 31
 /** Between city streets a blade past this distance is smaller than a pixel. The ground texture carries the green there. */
 const CITY_REACH_M = 130
 /** Beside a measured open line trees and houses fill the distance, so the blades end sooner there too. */
-const LAND_REACH_M = 160
+const LAND_REACH_M = 130
 const CITY_FIELD_SHARE = 0.15
 const TILE_SIZE_M = 16
 const RECENTER_AFTER_M = 48
@@ -913,7 +914,7 @@ export class BladeGrassField {
     }
     let cover = (1 - smooth01(0.6, 0.78, slope) * 0.6) * grassThroughSnow(this.snowCover, gx, gz)
     if (absLat < 42 && sampleSettlementDensity(s).zone === 'approach') cover *= 0.55
-    return cover
+    return cover * fieldGrass(openFieldShare(s, lateral), gx, gz)
   }
 
   private paintMask(job: FieldJob, rows: number): boolean {

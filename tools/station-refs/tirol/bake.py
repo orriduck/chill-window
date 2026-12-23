@@ -44,6 +44,18 @@ def block(key):
     return key, h
 
 
+def heights_at(e, n):
+    """Bilinear height of the 5 m model, for a line of points in EPSG:31254."""
+    x, y = np.asarray(e) / PIXEL_M - 0.5, np.asarray(n) / PIXEL_M - 0.5
+    i, j = np.floor(x).astype(int), np.floor(y).astype(int)
+    keys = {(u, v) for a in (0, 1) for b in (0, 1) for u, v in zip(((i + a) // BLOCK).tolist(), ((j + b) // BLOCK).tolist())}
+    with ThreadPoolExecutor(4) as pool:
+        blocks = dict(pool.map(block, sorted(keys)))
+    at = lambda i, j: np.array([blocks[u // BLOCK, v // BLOCK][v % BLOCK, u % BLOCK] for u, v in zip(i.tolist(), j.tolist())])
+    u, v = x - i, y - j
+    return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v
+
+
 def bake(station):
     frame = json.loads((ROOT / f"docs/landscape/stations/osm/{station}.json").read_text())["frame"]
     (lat, lon), bearing = frame["origin"], np.radians(frame["travelBearingDeg"])

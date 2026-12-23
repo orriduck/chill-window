@@ -203,6 +203,40 @@ function clipOutsideRadius(pts, minRadiusM) {
   return out
 }
 
+/** A road that runs beside the track is cut by the rail mask: what is left of it in pieces shorter than this goes too. */
+const ROAD_PATCH_MIN_M = 150
+const ROAD_EDGE_V4 = 8
+
+/** `joined(x, y)` keeps the short piece that goes on as a road of the kit. */
+function dropPatches(data4, w, h, minPx, joined) {
+  const seen = new Uint8Array(w * h)
+  for (let start = 0; start < data4.length; start++) {
+    if (data4[start] < ROAD_EDGE_V4 || seen[start]) continue
+    const patch = [start]
+    seen[start] = 1
+    let x0 = w, x1 = 0, y0 = h, y1 = 0
+    for (let k = 0; k < patch.length; k++) {
+      const x = patch[k] % w, y = (patch[k] - x) / w
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y)
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx, ny = y + dy, n = ny * w + nx
+          if (nx < 0 || ny < 0 || nx >= w || ny >= h || data4[n] < ROAD_EDGE_V4 || seen[n]) continue
+          seen[n] = 1
+          patch.push(n)
+        }
+    }
+    if (Math.hypot(x1 - x0, y1 - y0) >= minPx || patch.some((i) => joined(i % w, Math.floor(i / w)))) continue
+    for (const i of patch)
+      for (let dy = -2; dy <= 2; dy++)
+        for (let dx = -2; dx <= 2; dx++) {
+          const x = (i % w) + dx, y = Math.floor(i / w) + dy
+          if (x >= 0 && y >= 0 && x < w && y < h && !seen[y * w + x]) data4[y * w + x] = 0
+        }
+    for (const i of patch) data4[i] = 0
+  }
+}
+
 /**
  * Rasterizes `2–10.5 km` corridor roads from `kit.roads` into a compact 4-bit grayscale SDF PNG (`roads.png`).
  * Returns `null` when the station has no corridor reach (`kit.rM <= 2000`) or zero qualifying outer road segments.
@@ -377,6 +411,8 @@ export function bakeRoadSplat({ kit, placer, ex, maxDim = ROAD_SPLAT_MAX_DIM }) 
       }
     }
   }
+
+  if (maskedPixels > 0) dropPatches(data4, w, h, ROAD_PATCH_MIN_M / pxScale, (x, y) => Math.hypot(minA + (x + 0.5) * mPerPxA, minL + (y + 0.5) * mPerPxL) < ROAD_SPLAT_INNER_RADIUS_M + 2 * pxScale)
 
   let nonzero = 0
   for (let i = 0; i < data4.length; i++) if (data4[i] > 0) nonzero++

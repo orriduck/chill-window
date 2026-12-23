@@ -26,6 +26,8 @@ interface LegScape {
 }
 
 const FADE_IN_M = 700
+/** Land that starts farther from its first stop than this does not start under a station kit: it comes in as slowly as it goes. */
+const OPEN_START_M = 20_000
 const FADE_OUT_M = 4_000
 /** Past the last row its mountains stay in view through the next stop; only the land near the line gives way before. */
 const FAR_HOLD_M = 4_000
@@ -82,7 +84,7 @@ function locate(s: number): typeof hit {
     if (past <= scape.startM || past >= end + FAR_HOLD_M + FADE_OUT_M) continue
     hit.scape = scape
     hit.past = past
-    const start = ease((past - scape.startM) / FADE_IN_M)
+    const start = ease((past - scape.startM) / (scape.startM > OPEN_START_M ? FADE_OUT_M : FADE_IN_M))
     hit.share = start * ease((end - past) / FADE_OUT_M)
     hit.farShare = start * ease((end + FAR_HOLD_M + FADE_OUT_M - past) / FADE_OUT_M)
     break
@@ -125,8 +127,6 @@ function heightAt(c: LegScape, past: number, lateralM: number): { h: number; slo
 /** Samples of the drawn line at even steps, as the terrain projection keeps them. */
 export interface LineSamples {
   count: number
-  minS: number
-  stepS: number
   sArr: ArrayLike<number>
   wxArr: ArrayLike<number>
   wzArr: ArrayLike<number>
@@ -138,19 +138,16 @@ export interface LineSamples {
 const SPREAD_FROM_M = 380
 const SPREAD_FULL_M = 900
 const SPREAD_STRIDE = 16
-const SPREAD_REACH = 18
 
 /**
  * Level of the land far from the line. On the inner side of a bend the nearest point of the line jumps from one
- * stretch to another, which would cut a cliff through the hills: every stretch about as near as the nearest one counts.
+ * stretch to another, 10 km along the line where it curls, which would cut a cliff through the hills: every stretch about
+ * as near as the nearest one counts.
  */
-function spreadLevel(line: LineSamples, s: number, dist: number, wx: number, wz: number): number | null {
-  const mid = Math.round((s - line.minS) / line.stepS / SPREAD_STRIDE)
+function spreadLevel(line: LineSamples, dist: number, wx: number, wz: number): number | null {
   const soft = dist * 0.1 + 20
   let sum = 0, total = 0
-  for (let k = mid - SPREAD_REACH; k <= mid + SPREAD_REACH; k++) {
-    const i = k * SPREAD_STRIDE
-    if (i < 0 || i >= line.count) continue
+  for (let i = 0; i < line.count; i += SPREAD_STRIDE) {
     const dx = wx - line.wxArr[i], dz = wz - line.wzArr[i], d = Math.hypot(dx, dz), over = (d - dist) / soft
     if (over > 3) continue
     const { scape, past } = locate(line.sArr[i])
@@ -173,7 +170,7 @@ export function applyLegScape(y: number, s: number, lateralM: number, trackElev:
   const w = share * ease((lat - bed) / BED_FADE_M) * (1 - tunnel * (1 - ease((lat - 60) / 160)))
   if (w <= 0) return y
   const own = heightAt(scape, past, lateralM), slope = own.slope
-  const spread = line && lat > SPREAD_FROM_M ? spreadLevel(line, s, lat, wx, wz) : null
+  const spread = line && lat > SPREAD_FROM_M ? spreadLevel(line, lat, wx, wz) : null
   const h = spread === null ? own.h : own.h + (spread - trackElev - own.h) * ease((lat - SPREAD_FROM_M) / (SPREAD_FULL_M - SPREAD_FROM_M))
   const crag = Math.min(CRAG_MAX_M, Math.max(0, slope - CRAG_FROM_SLOPE) * 70) * ease((lat - 60) / 200)
   const rough = crag > 0

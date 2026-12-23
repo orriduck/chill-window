@@ -23,6 +23,8 @@ export interface Season {
   colour: number
   /** Fallen leaves on the forest floor, 0 to 1. */
   litter: number
+  /** Fields, 0 to 1. What no crop covers is ploughed earth. */
+  crops: { rootLeaf: number; grainGreen: number; grainRipe: number; stubble: number }
 }
 
 /** The mean day temperature that opens the leaves in spring and ends the growth in autumn. */
@@ -42,6 +44,12 @@ const LEAVES: Curve = [[0, 0.87], [100, 0.87], [105, 1], [135, 1.1], [268, 1.52]
 const GRASS_DRY: Curve = [[188, 0], [222, 1], [255, 1], [284, 0.5], [304, 0]]
 const GRASS_DORMANT: Curve = [[0, 1], [92, 1], [122, 0], [282, 0], [302, 1], [366, 1]]
 const COLOUR: Curve = [[262, 0], [286, 1], [298, 1], [318, 0]]
+/** Maize and potatoes: up in May, off the field by mid October. */
+const ROOT_LEAF: Curve = [[125, 0], [170, 0.7], [195, 1], [262, 1], [285, 0]]
+/** Winter grain: sown in October, ripe in early July, cut in late July, ploughed in September. */
+const GRAIN_GREEN: Curve = [[0, 0.5], [90, 0.6], [125, 1], [205, 1], [215, 0], [292, 0], [330, 0.5], [366, 0.5]]
+const GRAIN_RIPE: Curve = [[160, 0], [188, 1], [206, 1], [210, 0]]
+const STUBBLE: Curve = [[206, 0], [210, 1], [255, 1], [272, 0]]
 const LITTER: Curve = [[0, 0.8], [60, 0.6], [125, 0], [280, 0], [312, 1], [366, 0.8]]
 
 function at(curve: Curve, day: number): number {
@@ -88,6 +96,7 @@ export function seasonAt({ latDeg, elevationM, normals }: SeasonPlace, dayOfYear
     grassDry: at(GRASS_DRY, day) * smoothstep(17, 23, warmC),
     grassDormant: at(GRASS_DORMANT, day) * smoothstep(2.5, -1.5, coldC),
     colour: at(COLOUR, day) * smoothstep(5, -1, coldC),
-    litter: at(LITTER, day)
+    litter: at(LITTER, day),
+    crops: { rootLeaf: at(ROOT_LEAF, day), grainGreen: at(GRAIN_GREEN, day), grainRipe: at(GRAIN_RIPE, day), stubble: at(STUBBLE, day) }
   }
 }

@@ -35,6 +35,7 @@ import type { TreeSpeciesId } from './FoliageLibrary'
 import { sampleBiomeAt } from './BiomeRegistry'
 import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
 import { legScapeCover } from './legScape'
+import { fieldRowTrees, openFieldShare } from './openFields'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { insideActiveTown } from './regions/WaterTownLayout'
 import { MAPPED_TREE_HOUSE_CLEAR_M, TREE_HOUSE_CLEAR_M, legHousesNear, legHousesVersion } from './stations/houseFootprints'
@@ -47,6 +48,10 @@ const BUILT_UP_REACH_M = 6_000
 /** Beside a measured line the forest share of the land decides; meadows keep a few single trees. */
 const LAND_FOREST_FILL = 1.1
 const LAND_LONE_TREES = 0.05
+const LAND_GARDEN_TREES = 0.08
+/** Tree rows between fields: not beside the track, so the view stays open. */
+const FIELD_ROW_CLEAR_M = 34
+const FIELD_ROW_REACH_M = 260
 const LAND_TREELINE_M = 1_300
 /** Broadleaf species for OSM street trees and for park trees inside a kit city. */
 const CITY_TREE_SPECIES: TreeSpeciesId = 'street-linden'
@@ -1622,7 +1627,7 @@ export class ForestLodSystem {
       const surface = this.surface.evaluateWorldSurface(wx, wz)
       const projLat = surface.lateralM
       const land = legScapeCover(surface.nearestS, projLat)
-      if (land && (land.lake || hash2D(sl * 1.61 + i * 2.17, 17.9) >= land.forest * LAND_FOREST_FILL + LAND_LONE_TREES)) continue
+      if (land && (land.lake || hash2D(sl * 1.61 + i * 2.17, 17.9) >= land.forest * LAND_FOREST_FILL + LAND_LONE_TREES + land.built * LAND_GARDEN_TREES)) continue
       const absProjLat = Math.abs(projLat)
 
       // Double-guard spline exclusion using projected nearest spline coordinates (catches curved loops, Track 2 & signals!)
@@ -1765,17 +1770,12 @@ export class ForestLodSystem {
       bBasis9[bIdx].push(cy * sx, 0, -syaw * sx, 0, sy, 0, syaw * sz, 0, cy * sz)
     }
 
-    const kitTrees = stationKitTrees()
     const cityIdx = this.speciesIndexById.get(CITY_TREE_SPECIES) ?? 0
-    for (const t of kitTrees ? this.kitTreesBySlice.get(sl) ?? [] : []) {
-      const wx = kitTrees![t], wz = kitTrees![t + 1], scale = kitTrees![t + 3]
-      if (nearStationKitHouse(wx, wz, MAPPED_TREE_HOUSE_CLEAR_M)) continue
-      const surface = this.surface.evaluateWorldSurface(wx, wz)
-      const projLat = surface.lateralM
+    const plant = (wx: number, wz: number, scale: number, projLat: number, nearestS: number) => {
       const tri1 = this.surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M)
       const tri2 = this.surface.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M)
       let anchorY = Math.min(tri1.y, tri2.y)
-      if (Math.abs(projLat) <= 220.0) anchorY = Math.min(anchorY, this.surface.sampleRing0TriangleHeight(surface.nearestS, projLat).y)
+      if (Math.abs(projLat) <= 220.0) anchorY = Math.min(anchorY, this.surface.sampleRing0TriangleHeight(nearestS, projLat).y)
       const yaw = hash2D(wx * 0.37, wz * 0.53) * Math.PI * 2
       const cy = Math.cos(yaw)
       const syaw = Math.sin(yaw)
@@ -1783,6 +1783,20 @@ export class ForestLodSystem {
       bSpecies[bIdx].push(cityIdx)
       bWorldXYZ[bIdx].push(wx, anchorY - 0.58, wz)
       bBasis9[bIdx].push(cy * scale, 0, -syaw * scale, 0, scale, 0, syaw * scale, 0, cy * scale)
+    }
+    const kitTrees = stationKitTrees()
+    for (const t of kitTrees ? this.kitTreesBySlice.get(sl) ?? [] : []) {
+      const wx = kitTrees![t], wz = kitTrees![t + 1]
+      if (nearStationKitHouse(wx, wz, MAPPED_TREE_HOUSE_CLEAR_M)) continue
+      const surface = this.surface.evaluateWorldSurface(wx, wz)
+      plant(wx, wz, kitTrees![t + 3], surface.lateralM, surface.nearestS)
+    }
+    const midK = KNOTS / 2
+    for (const [wx, wz] of legScapeCover(sMid, -60) ? fieldRowTrees(kWX[midK], kWZ[midK], FIELD_ROW_REACH_M) : []) {
+      const { nearestS, lateralM } = this.surface.evaluateWorldSurface(wx, wz)
+      if (Math.floor(nearestS / TREE_SLICE_STEP_M) !== sl || Math.abs(lateralM) < FIELD_ROW_CLEAR_M || Math.abs(openFieldShare(nearestS, lateralM)) < 0.6) continue
+      if (legHouses?.near(wx, wz, TREE_HOUSE_CLEAR_M) || nearStationKitHouse(wx, wz, TREE_HOUSE_CLEAR_M)) continue
+      plant(wx, wz, 0.75 + 0.5 * hash2D(wx * 0.19, wz * 0.71), lateralM, nearestS)
     }
 
     const finalizeBucket = (bIdx: number): CachedTreeBucket => {
