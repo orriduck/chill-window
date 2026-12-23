@@ -1,6 +1,7 @@
-import { Mesh, Vector3, type Group, type Object3D } from 'three/webgpu'
+import { InstancedMesh, Mesh, Vector3, type Group, type Object3D } from 'three/webgpu'
 import type { WorldSpline } from '../../WorldSpline'
 import { HouseFootprints, setLegHouses } from '../../stations/houseFootprints'
+import { setTrackClearance } from '../../trackClearance'
 import { SOUTH_S } from '../BostonService'
 import { portlandGeometry } from './geometry'
 import { portlandStationSites } from './route'
@@ -17,7 +18,7 @@ const BUILD_SLICE_MS = 3
 const LOAD_DISTANCE_M = 760
 const KEEP_DISTANCE_M = 870
 type Site = (typeof portlandStationSites)[number]
-type Footprints = { footprints: HouseFootprints; ground: HouseFootprints }
+type Footprints = { footprints: HouseFootprints; ground: HouseFootprints; tracks?: number[][] }
 type Slot = { site: Site; root?: Group; unbind?: () => void; footprints?: HouseFootprints; ground?: HouseFootprints }
 type Bind = (id: string, root: Object3D) => () => void
 
@@ -35,6 +36,12 @@ export function stationRail(site: Site, reach = 330): { rows: RailRow[]; first: 
     return [x, z, (f - b) / n, -(e - a) / n]
   })
   return { rows, first }
+}
+
+/** Points of a station model, turned to the axes of the world. */
+function inWorldAxes(flat: number[]): [number, number][] {
+  const c = Math.cos(AZIMUTH), s = Math.sin(AZIMUTH)
+  return Array.from({ length: flat.length / 2 }, (_, i) => [flat[2 * i] * c + flat[2 * i + 1] * s, flat[2 * i + 1] * c - flat[2 * i] * s])
 }
 
 /** What trees keep free of, and what grass keeps free of, in world x and z. */
@@ -61,7 +68,6 @@ function planFootprints(site: Site, plan: StationPlan, decks: number[][], spline
   for (const p of decks) add(p, false)
   for (const { p, w } of plan.roads) line(p, w, true)
   for (const p of plan.paths) line(p, 1.6, false)
-  for (const p of plan.tracks) line(p, 3, false)
   return out
 }
 
@@ -100,7 +106,7 @@ async function load(site: Site, spline: WorldSpline): Promise<{ root: Group } & 
       await new Promise(resolve => setTimeout(resolve, 12))
       until = performance.now() + BUILD_SLICE_MS
     }
-    return { root: step.value, ...planFootprints(site, layout, step.value.userData.decks, spline) }
+    return { root: step.value, tracks: layout.tracks, ...planFootprints(site, layout, step.value.userData.decks, spline) }
   }
   const url = models[`./stationModels/${id}.hero.glb`]
   if (!url) throw new Error(`Missing station model for ${id}`)
@@ -117,6 +123,7 @@ function release(root: Group, sharedMaterials: boolean): void {
   root.removeFromParent()
   root.traverse(object => {
     if (!(object instanceof Mesh)) return
+    if (object instanceof InstancedMesh) { object.dispose(); return }
     object.geometry.dispose()
     if (!sharedMaterials) for (const material of [object.material].flat()) if (!material.userData.shared) material.dispose()
   })
@@ -142,7 +149,7 @@ export class PortlandStationScenes {
           this.slots.has(id) || (this.retryAt.get(id) ?? 0) > performance.now()) continue
       const slot: Slot = { site }
       this.slots.set(id, slot)
-      void load(site, spline).then(({ root, footprints, ground }) => {
+      void load(site, spline).then(({ root, footprints, ground, tracks }) => {
         if (this.slots.get(id) !== slot || spline.portland !== route ||
             route.leg !== site.leg || Math.abs(route.distance - site.d) > KEEP_DISTANCE_M) {
           release(root, false)
@@ -157,6 +164,7 @@ export class PortlandStationScenes {
         parent.add(root)
         slot.footprints = footprints
         slot.ground = ground
+        if (tracks) setTrackClearance(`stop:${id}`, spline.sampleWorldPosition(SOUTH_S - site.d), tracks.map(inWorldAxes))
         this.clearTrees()
         this.retryAt.delete(id)
       }).catch(error => {
@@ -171,6 +179,7 @@ export class PortlandStationScenes {
   private remove(id: string, slot: Slot): void {
     this.slots.delete(id)
     slot.unbind?.()
+    setTrackClearance(`stop:${id}`, null)
     if (slot.root) release(slot.root, true)
     if (slot.footprints) this.clearTrees()
   }

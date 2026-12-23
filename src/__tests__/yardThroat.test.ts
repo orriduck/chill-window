@@ -10,7 +10,8 @@ import { makePlacer, stationExclusion } from '../world/stations/StationSurroundi
 import { surveyedSecondTrack, surveyedSecondTrackDrop } from '../world/surveyedRail'
 import { evaluateElevation } from '../world/WorldSpline'
 import { terminusFoldForStop } from '../world/terminus'
-import { RAIL_SLEEPER_CODE, buildRails, newAcc, railYardAt } from '../world/stations/StationKitGeometry'
+import { SleeperPoses } from '../world/trackGeometry'
+import { buildRails, newAcc, railYardAt } from '../world/stations/StationKitGeometry'
 import { type KitTrackGraph, gameTracksAt } from '../world/stations/kitTrackGraph'
 import { buildYardCatenary, mastOffsets, newYardWires } from '../world/stations/yardCatenary'
 import { besideTrackRows, clearOfTracks, decodeStationKitTerrain, setBesideTracks, setStationKitTerrain } from '../world/stations/stationKits'
@@ -27,7 +28,7 @@ const FOLD_DEG = 30
 describe.each(['zurich-hb'])('yard throat at %s', (id) => {
   const kit = JSON.parse(readFileSync(`public/stations/${id}.json`, 'utf8'))
   const graph = { runs: [], buffers: [], stats: null } as unknown as KitTrackGraph
-  const sleepers = newAcc()
+  const sleepers = new SleeperPoses()
   let placer: ReturnType<typeof makePlacer>
   let ex: ReturnType<typeof stationExclusion>
   let cars: YardTrainCar[]
@@ -42,7 +43,7 @@ describe.each(['zurich-hb'])('yard throat at %s', (id) => {
     settleAuditRig(rig, stop)
     placer = makePlacer(rig.spline, rig.surface, stop, rig.spline.sampleLocal(stop).worldPos.clone())
     ex = stationExclusion(id, stop)
-    finish(buildRails(kit, placer, ex, newAcc(), 2000, undefined, graph, { rail3dAcc: newAcc(), sleeper3dAcc: sleepers }))
+    finish(buildRails(kit, placer, ex, newAcc(), 2000, undefined, graph, { rail3dAcc: newAcc(), sleepers }))
     cars = finish(placeYardTrains(kit.railUse, graph, ex))
   })
 
@@ -128,16 +129,6 @@ describe.each(['zurich-hb'])('yard throat at %s', (id) => {
     ;[surface.ring0MinS, surface.ring0MaxS] = drawn
     expect(at.s - stop).toBeCloseTo(1240, -1)
     expect(Math.abs(at.lateralM)).toBeLessThan(1)
-  })
-
-  it('gives sleepers a real height with their own surface code', () => {
-    const tops: number[] = [], sides: number[] = []
-    for (let i = 0; i < sleepers.pos.length / 3; i++) {
-      if (Math.round(sleepers.tint[i * 4 + 3] * 255) !== RAIL_SLEEPER_CODE) continue
-      ;(sleepers.nrm[i * 3 + 1] > 0.5 ? tops : sides).push(i)
-    }
-    expect(tops.length).toBeGreaterThan(1000)
-    expect(sides.length).toBeGreaterThanOrEqual(tops.length * 2)
   })
 })
 

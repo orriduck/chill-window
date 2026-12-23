@@ -1,12 +1,13 @@
 import * as THREE from 'three/webgpu'
 import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../../atmosphere/seasonalSnow'
 import { ballastAlbedoNode, sleeperCoverage } from '../trackBedPattern'
+import { SLEEPER_PATTERN_COLOUR } from '../trackGeometry'
 import { getLoadedGroundPbr } from '../../core/groundPbr'
 import { abs, attribute, cameraPosition, cameraViewMatrix, color, dot, float, floor, fract, fwidth, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, positionLocal, positionWorld, screenCoordinate, sin, smoothstep, step, texture, transformNormalByViewMatrix, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { getSharedTslNoiseTexture } from '../../core/tslNoise'
 import { evaluateOffshoreWaterOptics, getSharedWaterOpticsUniforms } from '../waterOptics'
 import { INTERIOR_FACES, INTERIOR_VARIANTS, createFacadeInteriorAtlas } from './facadeInteriorAtlas'
-import { APARTMENT_VARIANTS, APARTMENT_MAX_LEVELS, FACADE_STYLES, ARCH_STYLE, EDGE_CONCRETE_CODE, EDGE_HEDGE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, RAIL_BED_CODE, RAIL_SLEEPER_CODE, RAIL_STEEL_CODE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
+import { APARTMENT_VARIANTS, APARTMENT_MAX_LEVELS, FACADE_STYLES, ARCH_STYLE, EDGE_CONCRETE_CODE, EDGE_HEDGE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, RAIL_BED_CODE, RAIL_STEEL_CODE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
 import type { ActiveRoadSplat } from './roadSplat'
 import { worldXZ } from '../../core/worldAnchor'
 
@@ -357,7 +358,7 @@ export function createStationKitMaterials(
   const uZebraColour = uniform(new THREE.Color(0xe2e2da))
   const uCentreColour = uniform(new THREE.Color(0xe2e2da))
   const uLaneColour = uniform(new THREE.Color(0xe2e2da))
-  const bindRoadPaint = (u: THREE.UniformNode<'color', THREE.Color>, key: 'zebra' | 'centre' | 'lane') => {
+  const bindRoadPaint = (u: THREE.UniformNode<'color', THREE.Color>, key: 'zebra' | 'centre' | 'lane' | 'sleeper') => {
     ;(u as unknown as { onObjectUpdate: (fn: (frame: { object?: THREE.Object3D }, self: THREE.UniformNode<'color', THREE.Color>) => void) => unknown }).onObjectUpdate(({ object }, self) => {
       const hex = object?.userData?.kitRoadPaint?.[key]
       if (typeof hex === 'number') self.value.setHex(hex)
@@ -366,6 +367,8 @@ export function createStationKitMaterials(
   bindRoadPaint(uZebraColour, 'zebra')
   bindRoadPaint(uCentreColour, 'centre')
   bindRoadPaint(uLaneColour, 'lane')
+  const uSleeperColour = uniform(new THREE.Color(SLEEPER_PATTERN_COLOUR.concrete))
+  bindRoadPaint(uSleeperColour, 'sleeper')
   const rTint = attribute('tint', 'vec4')
   const roadCode = floor(rTint.w.mul(255).add(0.5))
   const isWater = step(1.5, roadCode).mul(step(roadCode, 2.5))
@@ -408,7 +411,6 @@ export function createStationKitMaterials(
   const streetish = isStreet.max(isZebra)
   const isBed = step(RAIL_BED_CODE - 0.5, roadCode).mul(step(roadCode, RAIL_BED_CODE + 0.5))
   const isSteel = step(RAIL_STEEL_CODE - 0.5, roadCode).mul(step(roadCode, RAIL_STEEL_CODE + 0.5))
-  const isSleeper = step(RAIL_SLEEPER_CODE - 0.5, roadCode).mul(step(roadCode, RAIL_SLEEPER_CODE + 0.5))
   const isRunningTop = isSteel.mul(step(0.5, normalGeometry.y))
   // Rail beds carry [across, along] metres in `span`: sleepers every 0.6 m and two rails, box-filtered by the pixel footprint.
   const bAcross = span.x
@@ -531,7 +533,7 @@ export function createStationKitMaterials(
   // Subtle winter snow dusting on plowed street gutters and rail ballast shoulders (zero change in warm/no-snow seasons).
   const streetSnowEdge = gutter.mul(0.55).add(kitMid.g.mul(0.16)).mul(activeSnowMask)
   streetCol = mix(streetCol, kitSnowCol, streetSnowEdge.clamp(0.0, 0.72))
-  const bedBaseCol = mix(mix(ballastCol, color('#85817a'), sleeperCov), color('#6b5d52'), railCov.min(1))
+  const bedBaseCol = mix(mix(ballastCol, uSleeperColour, sleeperCov), color('#6b5d52'), railCov.min(1))
   const bedSnowAmt = shoulder.mul(0.55).add(float(1).sub(railCov.min(1)).mul(0.22)).mul(activeSnowMask)
   const bedCol = mix(bedBaseCol, kitSnowCol, bedSnowAmt.clamp(0.0, 0.65))
 
@@ -590,20 +592,12 @@ export function createStationKitMaterials(
     coastalBayProfile: true
   })
 
-  // Cast concrete: a lengthwise streak, fine pores, a pale worn edge and rust-stained seats under both rails.
-  const slStreak = texture(noiseTex, vec2(span.x.mul(0.35), span.y.mul(2.6)).add(p.xz.mul(0.31))).g
-  const slPore = texture(noiseTex, p.xz.mul(3.1)).r
-  const slSeat = float(1).sub(smoothstep(0.1, 0.2, abs(abs(span.x).sub(0.7175))))
-  const slBase = rTint.xyz.mul(float(0.62).add(slStreak.mul(0.5)).add(slPore.mul(0.3)))
-  const slWorn = mix(slBase, slBase.mul(vec3(0.62, 0.5, 0.42)), slSeat.mul(0.75))
-  const sleeperTop = step(0.5, normalGeometry.y)
-  const sleeperCol = mix(slWorn.mul(0.72), slWorn, sleeperTop).mul(float(1).sub(uWetness.mul(0.35)))
   const rlGrain = texture(noiseTex, p.xz.mul(0.9).add(p.y.mul(2.3))).g
   const rustCol = mix(vec3(0.085, 0.05, 0.034), vec3(0.24, 0.135, 0.08), rlGrain)
   const headCol = color('#b4bec9').mul(float(0.82).add(texture(noiseTex, p.xz.mul(1.7)).r.mul(0.3)))
   const isHead = isRunningTop.mul(step(rTint.x.mul(0.9), rTint.z))
-  const trackCol = mix(mix(rustCol, headCol, isHead), sleeperCol, isSleeper)
-  const nonWaterRoadCol = mix(mix(mix(groundWithSplat, mix(streetCol, paintCol, paint.mul(step(0.35, grit.add(0.4)))), streetish), bedCol, isBed), trackCol, isSteel.max(isSleeper))
+  const trackCol = mix(rustCol, headCol, isHead)
+  const nonWaterRoadCol = mix(mix(mix(groundWithSplat, mix(streetCol, paintCol, paint.mul(step(0.35, grit.add(0.4)))), streetish), bedCol, isBed), trackCol, isSteel)
   // Edges beside a surveyed line: `span` is [along, height over the rail]. Joints fade before they get thinner than a pixel.
   const isCode = (c: number) => step(c - 0.5, roadCode).mul(step(roadCode, c + 0.5))
   const isStone = isCode(EDGE_STONE_CODE), isRib = isCode(EDGE_RIB_CODE), isCast = isCode(EDGE_CONCRETE_CODE), isHedge = isCode(EDGE_HEDGE_CODE)

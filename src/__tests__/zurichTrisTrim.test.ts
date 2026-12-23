@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { SLEEPER_REPACK_STEP_M, SleeperPoses } from '../world/trackGeometry'
 import * as THREE from 'three/webgpu'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
@@ -17,7 +18,6 @@ import {
 import { computeStationYardLayout } from '../stations/StationYardArchitect'
 import { TURNOUT_TRIS_PER_SITE, detectYardTurnoutSites } from '../stations/turnoutHardware'
 import {
-  YARD_SLEEPER_REPACK_STEP_M,
   buildYardTrackGeometry,
   rigidYardLine,
   yardTrackGraphFor
@@ -42,7 +42,6 @@ import {
 } from '../world/stations/StationKitGeometry'
 import {
   KIT_RAIL_3D_CULL_M,
-  KIT_RAIL_SLEEPER_CULL_M,
   KIT_ROAD_OUTER_SECTORS,
   RING_B_CHUNK_M,
   RING_B_FAR_CHUNK_M,
@@ -189,23 +188,23 @@ describe('Wave 4A — Zurich HB lossless triangle trim', () => {
     // Split detail buildRails (as used by StationSurroundings)
     const bedAcc = newAcc()
     const rail3dAcc = newAcc()
-    const sleeper3dAcc = newAcc()
+    const sleepers = new SleeperPoses()
     const splitStats: KitRailStats = { bedM: 0, rail3dM: 0, sleepers3d: 0 }
-    drain(buildRails(kit, placer, ex, bedAcc, 2000, splitStats, undefined, { rail3dAcc, sleeper3dAcc }))
+    drain(buildRails(kit, placer, ex, bedAcc, 2000, splitStats, undefined, { rail3dAcc, sleepers }))
 
     // 100% PR #423 turnout preservation & exact triangle conservation
     expect(splitStats.turnoutSites).toBe(singleStats.turnoutSites)
     expect(splitStats.turnoutSites).toBeGreaterThan(0)
     expect(splitStats.turnoutTris).toBe(singleStats.turnoutTris)
-    expect(accTriangles(bedAcc) + accTriangles(rail3dAcc) + accTriangles(sleeper3dAcc)).toBe(accTriangles(singleAcc))
-    expect(accTriangles(sleeper3dAcc)).toBeGreaterThan(50_000)
+    expect(accTriangles(bedAcc) + accTriangles(rail3dAcc)).toBe(accTriangles(singleAcc))
+    expect(sleepers.count).toBeGreaterThan(5_000)
+    expect(splitStats.sleepers3d).toBe(sleepers.count)
     expect(accTriangles(rail3dAcc)).toBeGreaterThan(20_000)
 
     // Spatial chunking preserves 100% of triangles across chunks
     const bedChunks = splitAccByGrid(bedAcc, 1200)
     expect(bedChunks.length).toBeGreaterThanOrEqual(2)
     expect(bedChunks.reduce((s, c) => s + accTriangles(c), 0)).toBe(accTriangles(bedAcc))
-    expect(KIT_RAIL_SLEEPER_CULL_M).toBeGreaterThanOrEqual(120)
     expect(KIT_RAIL_3D_CULL_M).toBeGreaterThanOrEqual(200)
     expect(RING_B_CHUNK_M).toBeLessThanOrEqual(4000)
     expect(RING_B_FAR_CHUNK_M).toBeLessThanOrEqual(4000)
@@ -327,7 +326,7 @@ describe('Wave 4A — Zurich HB lossless triangle trim', () => {
   })
 
   it('frustum-culls off-screen YardSleepers with zero distance popout while preserving exact 4-mesh contract & PR #423 turnouts', () => {
-    expect(YARD_SLEEPER_REPACK_STEP_M).toBeGreaterThan(0)
+    expect(SLEEPER_REPACK_STEP_M).toBeGreaterThan(0)
     const mat = new THREE.MeshBasicMaterial()
     const mats = {
       yardBallastMat: mat,

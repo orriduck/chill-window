@@ -243,9 +243,9 @@ export interface YardArchitectMaterials {
   stoneMat: THREE.MeshStandardNodeMaterial
   safetyYellowMat: THREE.MeshStandardNodeMaterial
   timberDarkMat: THREE.MeshStandardNodeMaterial
-  yardSleeperMat: THREE.MeshStandardNodeMaterial
-  yardTrackBedMat: THREE.MeshStandardNodeMaterial
-  yardBallastMat: THREE.MeshStandardNodeMaterial
+  yardSleeperMat: THREE.Material
+  yardTrackBedMat: THREE.Material
+  yardBallastMat: THREE.Material
   cedarSlatMat: THREE.MeshStandardNodeMaterial
   limestoneMat: THREE.MeshStandardNodeMaterial
   concreteArchMat: THREE.MeshStandardNodeMaterial

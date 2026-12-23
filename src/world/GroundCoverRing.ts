@@ -37,6 +37,7 @@ import { REED_NEAR_LATERAL_M, buildReedFarGeometry } from './ReedLod'
 import { insideStationKitCity } from './stations/stationKits'
 import { SEASON_UNIFORMS } from './SeasonUniforms'
 import { legGroundNear, legHousesVersion } from './stations/houseFootprints'
+import { trackClearanceVersion, trackGrassShare } from './trackClearance'
 import { worldXZ } from '../core/worldAnchor'
 
 function seededRand(seed: number): () => number {
@@ -268,7 +269,7 @@ export class GroundCoverRing {
 
   private readonly stepCache = new Map<number, CachedCoverStep>()
   private readonly farStepCache = new Map<number, CachedCoverStep>()
-  private housesVersion = legHousesVersion()
+  private groundVersion = legHousesVersion() + trackClearanceVersion()
   private lastRingStep = Number.NaN
   private lastFarRingStep = Number.NaN
   private activeCount = 0
@@ -567,8 +568,9 @@ export class GroundCoverRing {
     this.uMarshReed.value = Math.min(1, lwNow.marsh * 1.6 + lwNow.riverForest * 0.65)
     this.uSteppeGold.value = Math.min(1, lwNow.steppe * 1.5)
 
-    if (this.housesVersion !== legHousesVersion()) {
-      this.housesVersion = legHousesVersion()
+    const groundVersion = legHousesVersion() + trackClearanceVersion()
+    if (this.groundVersion !== groundVersion) {
+      this.groundVersion = groundVersion
       this.dropStationSteps()
     }
 
@@ -743,7 +745,7 @@ export class GroundCoverRing {
       const wx = kWX[k0] + (kWX[k0 + 1] - kWX[k0]) * kt + rx * lateral
       const wz = kWZ[k0] + (kWZ[k0 + 1] - kWZ[k0]) * kt + rz * lateral
       if (insideStationKitCity(s, wx, wz, this.surface.getStopWorldPos())) continue
-      if (ground?.near(wx, wz, 0.35)) continue
+      if (ground?.near(wx, wz, 0.35) || trackGrassShare(wx, wz) < 1) continue
       if (r3 >= fieldGrass(openFieldShare(s, lateral), wx, wz)) continue
 
       normal.set(-rx * slopeApprox * 0.28, 1.0, -rz * slopeApprox * 0.28).normalize()
@@ -914,7 +916,7 @@ export class GroundCoverRing {
       const wx = kWX[k0] + (kWX[k0 + 1] - kWX[k0]) * kt + rx * lateral
       const wz = kWZ[k0] + (kWZ[k0 + 1] - kWZ[k0]) * kt + rz * lateral
       if (insideStationKitCity(s, wx, wz, this.surface.getStopWorldPos())) continue
-      if (ground?.near(wx, wz, 0.35)) continue
+      if (ground?.near(wx, wz, 0.35) || trackGrassShare(wx, wz) < 1) continue
       if (r3 >= fieldGrass(openFieldShare(s, lateral), wx, wz)) continue
 
       normal.set(-rx * groundTri.slope * 0.28, 1.0, -rz * groundTri.slope * 0.28).normalize()

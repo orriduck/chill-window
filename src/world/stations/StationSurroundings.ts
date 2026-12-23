@@ -44,6 +44,11 @@ import {
   splitBakedRoadGeometry
 } from './StationKitGeometry'
 import { STATION_KIT_B_LOD_M, type StationKitMaterials, createStationKitMaterials } from './StationKitMaterials'
+import terminalTrackPoints from '../boston/terminalTracks.json'
+import { setTrackClearance } from '../trackClearance'
+import { SLEEPER_PATTERN_COLOUR, SleeperPoses, buildTrackMeshes, createSleeperField, disposeTracks, trackMaterials, type TrackPathPoint } from '../trackGeometry'
+import { signalFamilyForCountry } from '../trackside/signalStyles'
+import { sleeperKindForFamily, type SleeperKind } from '../trackside/sleepers'
 import { roadMarkingColours } from './roadMarkingRules'
 import {
   type ActiveRoadSplat,
@@ -102,14 +107,13 @@ const CORRIDOR_FAR_CHUNK_M = 10_000
 export const KIT_RAIL_CHUNK_M = 5_600
 /** The tracks along the line reach 10 km out; a few wide chunks hold the far ones. */
 const KIT_RAIL_FAR = { fromM: KIT_RAIL_CHUNK_M / 2, chunkM: 2 * KIT_RAIL_CHUNK_M }
+/** Centre lines of the 13 terminal tracks in the frame of the station, as [x, rail height, z, cant]. */
+const terminalTracks = terminalTrackPoints as unknown as TrackPathPoint[][]
 const KIT_RAIL_3D_CHUNK_M = 1_000
-const KIT_RAIL_SLEEPER_CHUNK_M = 600
 /** Number of radial wedges inside 2 km for baked `roads_outer` (one mesh for the city, one for the corridor). */
 export const KIT_ROAD_OUTER_SECTORS = 1
 /** Spatial chunk size (m) for unbaked fallback street geometry. */
 export const KIT_ROAD_OUTER_CHUNK_M = 1_500
-/** Distance beyond which sub-pixel 3D kit rail sleepers (< 0.35 px) defer to `StationKitMaterials`'s `sleeperCoverage` shader. */
-export const KIT_RAIL_SLEEPER_CULL_M = 160
 /** Distance beyond which sub-pixel 3D kit rail heads (< 0.35 px) defer to `StationKitMaterials`'s `railCov` shader. */
 export const KIT_RAIL_3D_CULL_M = 280
 /** Distance beyond which instanced city street furniture (`lamps`/`cars`/`bollards`/`signals`) culls cleanly. */
@@ -573,7 +577,8 @@ interface ActiveKit {
   streetPropCaches: StreetPropCullCache[]
   ringStats: Record<KitMeshGroup, StationKitRingStat>
   placements: KitPlacement[]
-  roadPaint: { zebra: number; centre: number; lane: number }
+  roadPaint: { zebra: number; centre: number; lane: number; sleeper: number }
+  sleeperKind: SleeperKind
   reveal: number
   releasing: boolean
   error?: string
@@ -884,7 +889,9 @@ export class StationSurroundingsSystem {
     bakedRoot.updateMatrix()
     group.add(bakedRoot)
     const key = this.kitKey(id, stopS)
-    const roadPaint = roadMarkingColours(GLOBAL_STATIONS[getStationIndexById(id) - 1]?.country)
+    const country = GLOBAL_STATIONS[getStationIndexById(id) - 1]?.country
+    const sleeperKind = sleeperKindForFamily(signalFamilyForCountry(country))
+    const roadPaint = { ...roadMarkingColours(country), sleeper: new THREE.Color(SLEEPER_PATTERN_COLOUR[sleeperKind]).getHex() }
     const kit: ActiveKit = {
       key,
       id,
@@ -918,6 +925,7 @@ export class StationSurroundingsSystem {
       ringStats: emptyStats(),
       placements: [],
       roadPaint,
+      sleeperKind,
       reveal: 0,
       releasing: false,
       aborted: false,
@@ -1002,6 +1010,7 @@ export class StationSurroundingsSystem {
             }
           }
           this.mountHeroScene(kit, gltf.scene)
+          if (id === 'boston-south') this.addTerminalTracks(kit)
         }
         kit.parseMs = performance.now() - t0
         kit.job = this.buildJob(kit)
@@ -1166,6 +1175,12 @@ export class StationSurroundingsSystem {
     kit.bakedRoot.add(scene)
   }
 
+  /** The terminal model has the rails of its tracks; their ballast and ties are the shared ones. */
+  private addTerminalTracks(kit: ActiveKit): void {
+    const { bed, ballast, sleepers } = buildTrackMeshes('BostonSouth', terminalTracks, trackMaterials(kit.sleeperKind), { rails: false })
+    kit.heroRoot!.add(bed, ballast, sleepers!)
+  }
+
   private *buildJob(kit: ActiveKit): Generator<void, void, void> {
     const data = kit.data!
     const baked = new Set(data.bakedRings ?? [])
@@ -1189,7 +1204,7 @@ export class StationSurroundingsSystem {
     if (kit.id === 'boston-south' && data.harbour) accs.roads.push(yield* buildBostonHarbour(data.harbour, placer))
     const graph: KitTrackGraph = { runs: [], buffers: [], stats: null as unknown as KitTrackGraph['stats'] }
     const rail3dAcc = newAcc()
-    const sleeper3dAcc = newAcc()
+    const sleepers = new SleeperPoses()
     const roadDetailSpecs: { acc: Acc; cullM: number; tag: string }[] = []
     if (!baked.has('streets')) {
       const water = kitWater(data)
@@ -1200,14 +1215,14 @@ export class StationSurroundingsSystem {
       const classOf = groundClasses(data)
       yield* buildTrackside(placer, ex, paved, ROAD_MAX_DIST_M, water, classOf, railYardAt(data))
       yield* buildGround(placer, ex, paved, ROAD_MAX_DIST_M, water, classOf, { radiusM: reachM, keep: (a, l) => cityTiles.has(builtUpTileKey(Math.floor(a / tileM), Math.floor(l / tileM))) }, railYardAt(data))
-      yield* buildRails(data, placer, ex, paved, data.railM ?? ROAD_MAX_DIST_M, undefined, graph, { rail3dAcc, sleeper3dAcc })
+      yield* buildRails(data, placer, ex, paved, data.railM ?? ROAD_MAX_DIST_M, undefined, graph, { rail3dAcc, sleepers })
       yield* buildRailWorks(graph, placer, ex, paved)
       yield* this.buildYard(kit, data, graph, placer, ex, paved)
       yield* buildRoads(data, placer, ex, paved, reachM, { omitCorridorRoads: Boolean(kit.roadSplatTexture) })
       yield* buildTram(data, placer, ex, paved, ROAD_MAX_DIST_M)
       accs.roads.push(...(yield* splitAccByGridSteps(paved, KIT_ROAD_OUTER_CHUNK_M)))
     } else {
-      yield* buildRails(data, placer, ex, paved, data.railM ?? ROAD_MAX_DIST_M, undefined, graph, { rail3dAcc, sleeper3dAcc })
+      yield* buildRails(data, placer, ex, paved, data.railM ?? ROAD_MAX_DIST_M, undefined, graph, { rail3dAcc, sleepers })
       yield* buildRailWorks(graph, placer, ex, paved)
       yield* this.buildYard(kit, data, graph, placer, ex, paved)
       accs.roads.push(...(yield* splitAccByGridSteps(paved, KIT_RAIL_CHUNK_M, KIT_RAIL_FAR)))
@@ -1215,9 +1230,13 @@ export class StationSurroundingsSystem {
     for (const chunk of yield* splitAccByGridSteps(rail3dAcc, KIT_RAIL_3D_CHUNK_M)) {
       roadDetailSpecs.push({ acc: chunk, cullM: KIT_RAIL_3D_CULL_M, tag: 'rails3d' })
     }
-    for (const chunk of yield* splitAccByGridSteps(sleeper3dAcc, KIT_RAIL_SLEEPER_CHUNK_M)) {
-      roadDetailSpecs.push({ acc: chunk, cullM: KIT_RAIL_SLEEPER_CULL_M, tag: 'sleepers3d' })
+    if (sleepers.count) {
+      yield
+      kit.group.add(createSleeperField(`StationKit_${kit.id}_sleepers`, sleepers, trackMaterials(kit.sleeperKind).sleeper))
     }
+    yield
+    setTrackClearance(kit.key, kit.anchor, [...graph.runs.map((run) => run.pts.map(({ x, z }) => [x, z] as const)), ...(kit.id === 'boston-south' ? terminalTracks.map((path) => path.map(([x, , z]) => [placer.fx * z + placer.lx * x, placer.fz * z + placer.lz * x] as const)) : [])])
+    yield
     kit.progress = 0.5
     this.mats.uZebraColour.value.setHex(kit.roadPaint.zebra)
     this.mats.uCentreColour.value.setHex(kit.roadPaint.centre)
@@ -1630,6 +1649,8 @@ export class StationSurroundingsSystem {
     setStationKitPanoramaFor(key, null)
     setYardGantries(key, null)
     setBesideTracks(key, null)
+    setTrackClearance(key, null)
+    disposeTracks(k.group)
     k.trainCleanup?.()
     k.trainCleanup = null
     k.aborted = true
