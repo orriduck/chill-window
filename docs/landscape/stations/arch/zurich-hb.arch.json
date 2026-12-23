@@ -63,7 +63,7 @@
     "ridgeSkylightTopM": 13.55,
     "ribPitchM": 16.45,
     "glazingBarPitchM": 0.9,
-    "westGableScreen": true
+    "westEnd": "open below the arches"
   },
   "signageAndFurniture": {
     "operator": "SBB",

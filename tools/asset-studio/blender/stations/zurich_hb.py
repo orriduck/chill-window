@@ -347,6 +347,9 @@ VAULT = (0.40, 0.385, 0.37, 1.0)
 PIER = (0.86, 0.86, 0.84, 1.0)
 COPPER = (0.36, 0.50, 0.44, 1.0)
 TILE = (0.52, 0.37, 0.27, 1.0)
+BIN = (0.84, 0.84, 0.80, 1.0)
+YELLOW = (0.92, 0.70, 0.10, 1.0)
+SCREEN = (0.10, 0.36, 0.72, 1.0)
 FLAG_RED = (0.80, 0.10, 0.12, 1.0)
 FLAG_BLUE = (0.20, 0.52, 0.80, 1.0)
 IRON = (0.17, 0.18, 0.20, 1.0)
@@ -425,19 +428,6 @@ def add_nave_cladding(bm_steel, bm_glazing, bm_boards, bm_roof, xa, xb, z0, z1):
             add_quad_box(bm_steel, x - 0.13, x + 0.13, y - 0.24, y + 0.04, z0, z1)
 
 
-def add_gable_screen(bm_steel, bm_glazing, xa, xb, z, sill=7.6):
-    """Glazed end wall between the eaves tie and the roof line of one nave."""
-    xc = 0.5 * (xa + xb)
-    line = ((0.55, 7.98), (2.6, 9.51), (4.7, 11.08), (7.1, 12.42), (8.7, 13.4))
-    for x0 in (xa, xb):
-        k = (xc - x0) / 8.7
-        for (oa, ya), (ob, yb) in zip(line, line[1:]):
-            two_sided(bm_glazing, (x0 + oa * k, sill, z), (x0 + ob * k, sill, z), (x0 + ob * k, yb, z), (x0 + oa * k, ya, z))
-            x = x0 + ob * k
-            add_quad_box(bm_steel, x - 0.07, x + 0.07, sill, yb, z - 0.09, z + 0.09)
-    add_quad_box(bm_steel, xa, xb, sill - 0.28, sill, z - 0.12, z + 0.12)
-
-
 def build_platform_hall(bm_steel, bm_glazing, bm_boards, bm_roof, bm_glow):
     """Six-nave Perronhalle of 1933. A seventh, narrower nave covers the game's own track pair."""
     ribs = [HALL_Z0 + 0.4 + RIB_PITCH * i for i in range(int((HALL_Z1 - HALL_Z0) / RIB_PITCH) + 1)]
@@ -445,7 +435,6 @@ def build_platform_hall(bm_steel, bm_glazing, bm_boards, bm_roof, bm_glow):
         z1 = HALL_Z1
         xc = 0.5 * (xa + xb)
         add_nave_cladding(bm_steel, bm_glazing, bm_boards, bm_roof, xa, xb, HALL_Z0, z1)
-        add_gable_screen(bm_steel, bm_glazing, xa, xb, HALL_Z0)
         for z in ribs:
             if z < z1:
                 add_half_rib(bm_steel, xa, xc, z, 2 <= i <= 5)
@@ -537,17 +526,15 @@ def add_sign_cell(bm_sign, uv_sign, x, y, z, w, h, axis, facing, cell, span=1):
 
 
 def add_track_signs(bm_sign, uv_sign, bm_steel, x, z, left, right, sector):
-    """Paired square signs on the column row: track number and sector for each platform side."""
-    y = PLATFORM_TOP_Y + 3.35
-    add_quad_box(bm_steel, x - 0.05, x + 0.05, y - 0.05, y + 0.05, z - 2.3, z + 2.3)
-    for face in (-1, 1):
-        order = (left, sector) if face < 0 else (right, sector)
-        for i, cell in enumerate(order):
-            for side in (-1, 1):
-                dz = side * (0.95 + 0.72 * i)
-                add_sign_cell(bm_sign, uv_sign, x + face * 0.09, y, z + dz, 0.66, 0.66, 'x', face, cell)
-    for dz in (-1.67, -0.95, 0.95, 1.67):
-        add_quad_box(bm_steel, x - 0.07, x + 0.07, y - 0.35, y + 0.35, z + dz - 0.35, z + dz + 0.35)
+    """Square signs on both sides of a column, facing along the track: number towards its track, sector inside."""
+    y, size = PLATFORM_TOP_Y + 3.35, 0.62
+    add_quad_box(bm_steel, x - 1.75, x + 1.75, y - 0.04, y + 0.04, z - 0.04, z + 0.04)
+    for side, track in ((-1, left), (1, right)):
+        for off, cell in ((0.72, sector), (1.38, track)):
+            cx = x + side * off
+            add_quad_box(bm_steel, cx - 0.32, cx + 0.32, y - 0.32, y + 0.32, z - 0.07, z + 0.07)
+            for face in (-1, 1):
+                add_sign_cell(bm_sign, uv_sign, cx, y, z + face * 0.09, size, size, 'z', face, cell)
 
 
 def add_bench(bm, x, z):
@@ -562,10 +549,9 @@ def add_bench(bm, x, z):
         add_quad_box(bm, x - 0.02, x + 0.02, y + oy - 0.045, y + oy + 0.045, z - 1.15, z + 1.15)
 
 
-def build_furniture(bm_furn, bm_concrete, bm_void, bm_steel, bm_sign, uv_sign, bm_clock, uv_clock, bm_iron):
+def build_furniture(bm_furn, bm_white, bm_yellow, bm_blue, bm_concrete, bm_void, bm_steel, bm_sign, uv_sign, bm_clock, uv_clock, bm_iron):
     y0 = PLATFORM_TOP_Y
     ribs = [HALL_Z0 + 0.4 + RIB_PITCH * i for i in range(21)]
-    mid = lambda i: ribs[i] + RIB_PITCH * 0.5
     # Platform 12/13 faces the seat across tracks 11 and 12
     for z in (-172.0, -106.0, -57.0, -22.0, 9.0):
         add_stair_parapet(bm_concrete, bm_void, bm_sign, uv_sign, 18.5, z)
@@ -575,19 +561,24 @@ def build_furniture(bm_furn, bm_concrete, bm_void, bm_steel, bm_sign, uv_sign, b
         add_stair_parapet(bm_concrete, bm_void, bm_sign, uv_sign, -8.58, z, half=1.35)
     for i in range(1, 20, 2):
         sector = 8 + min(3, (19 - i) // 5)
-        add_track_signs(bm_sign, uv_sign, bm_steel, 18.5, mid(i), 4, 5, sector)
-        add_track_signs(bm_sign, uv_sign, bm_steel, -8.58, mid(i), 1, 0, sector)
-        add_track_signs(bm_sign, uv_sign, bm_steel, 5.0, mid(i), 2, 3, sector)
+        add_track_signs(bm_sign, uv_sign, bm_steel, 18.5, ribs[i], 4, 5, sector)
+        add_track_signs(bm_sign, uv_sign, bm_steel, -8.58, ribs[i], 1, 0, sector)
+        add_track_signs(bm_sign, uv_sign, bm_steel, 5.0, ribs[i], 2, 3, sector)
         if i % 4 == 1:
-            add_track_signs(bm_sign, uv_sign, bm_steel, 35.6, mid(i), 6, 7, sector)
+            add_track_signs(bm_sign, uv_sign, bm_steel, 35.6, ribs[i], 6, 7, sector)
     for x, zs in ((18.5, (-190.0, -128.0, -72.0, -36.0, -6.0)), (4.6, (-176.0, -112.0, -62.0, -30.5, 9.8)), (-8.58, (-140.0, -74.0, -10.0)), (-21.44, (-120.0, -40.0, 8.0)), (35.6, (-60.0, 6.0))):
         for z in zs:
             add_bench(bm_furn, x, z)
-    # Recycling stations and ticket pillars
-    for x, z in ((16.2, -38.5), (16.2, -3.0), (20.6, -70.0), (16.2, -101.0), (-7.4, -30.0), (4.7, -48.0), (4.7, 15.0)):
-        add_quad_box(bm_furn, x - 0.32, x + 0.32, y0, y0 + 1.12, z - 0.9, z + 0.9)
-    for x, z in ((21.0, -12.0), (16.0, 20.0), (-9.6, -22.0)):
-        add_quad_box(bm_furn, x - 0.2, x + 0.2, y0, y0 + 2.1, z - 0.5, z + 0.5)
+    # Recycling stations, timetable stands and hanging departure screens (positions estimated from a cab video)
+    for x, z in ((16.2, -38.5), (16.2, -3.0), (20.6, -70.0), (16.2, -101.0), (-7.4, -30.0), (4.7, -48.0), (4.7, 15.0), (4.7, -88.0), (4.7, -140.0)):
+        add_quad_box(bm_white, x - 0.32, x + 0.32, y0, y0 + 1.12, z - 0.9, z + 0.9)
+    for x, z in ((21.0, -12.0), (16.0, 20.0), (-9.6, -22.0), (4.6, -25.5), (4.6, -75.0), (16.4, -88.0)):
+        add_quad_box(bm_yellow, x - 0.4, x + 0.4, y0, y0 + 1.5, z - 0.35, z + 0.35)
+    for x in (5.0, 18.5, -8.58):
+        for i in (4, 8, 12, 16):
+            z = ribs[i] + 5.0
+            add_quad_box(bm_blue, x - 0.85, x + 0.85, y0 + 3.1, y0 + 3.65, z - 0.08, z + 0.08)
+            add_quad_box(bm_steel, x - 0.04, x + 0.04, y0 + 3.65, 7.5, z - 0.04, z + 0.04)
     # Station name boards (upper half of the atlas) and clocks
     for x, z, face in ((14.6, -46.5, -1), (14.6, -13.6, -1), (14.6, 3.0, -1), (-11.0, -13.6, 1)):
         add_name_board(bm_sign, uv_sign, bm_steel, x, y0 + 2.75, z, face)
@@ -643,7 +634,7 @@ def build_zurich_hb(out_path):
     grp_struct = make_group('hero_structure', parent=root)
     grp_detail = make_group('hero_detail', parent=root)
 
-    names = 'sand stone asphalt slate iron steel boards zinc vault pier copper tile flag_red flag_blue glazing glow tactile concrete wall void furn sign clock'
+    names = 'sand stone asphalt slate iron steel boards zinc vault pier copper tile flag_red flag_blue glazing glow tactile concrete wall void furn bin yellow screen sign clock'
     bm = {name: bmesh.new() for name in names.split()}
     uv_sign = bm['sign'].loops.layers.uv.verify()
     uv_clock = bm['clock'].loops.layers.uv.verify()
@@ -651,7 +642,7 @@ def build_zurich_hb(out_path):
     build_headhouse(bm, uv_sign, uv_clock)
     build_platform_hall(bm['steel'], bm['glazing'], bm['boards'], bm['slate'], bm['glow'])
     build_platforms(bm['asphalt'], bm['concrete'], bm['wall'], bm['tactile'], bm['iron'])
-    build_furniture(bm['furn'], bm['concrete'], bm['void'], bm['steel'], bm['sign'], uv_sign, bm['clock'], uv_clock, bm['iron'])
+    build_furniture(bm['furn'], bm['bin'], bm['yellow'], bm['screen'], bm['concrete'], bm['void'], bm['steel'], bm['sign'], uv_sign, bm['clock'], uv_clock, bm['iron'])
 
     masonry = merge_bmeshes_with_colors([
         (bm['sand'], (0.80, 0.80, 0.79, 1.0)),
@@ -660,8 +651,8 @@ def build_zurich_hb(out_path):
     concrete = merge_bmeshes_with_colors([(bm['concrete'], CONCRETE), (bm['wall'], CONCRETE_WALL), (bm['void'], DARK_VOID)])
     steel = merge_bmeshes_with_colors([(bm['steel'], STEEL), (bm['boards'], ROOF_BOARDS), (bm['iron'], IRON),
         (bm['zinc'], ZINC), (bm['vault'], VAULT), (bm['pier'], PIER), (bm['copper'], COPPER), (bm['tile'], TILE),
-        (bm['flag_red'], FLAG_RED), (bm['flag_blue'], FLAG_BLUE)])
-    furniture = merge_bmeshes_with_colors([(bm['furn'], FURNITURE)])
+        (bm['screen'], SCREEN), (bm['flag_red'], FLAG_RED), (bm['flag_blue'], FLAG_BLUE)])
+    furniture = merge_bmeshes_with_colors([(bm['furn'], FURNITURE), (bm['bin'], BIN), (bm['yellow'], YELLOW)])
 
     finish_bm_mesh('headhouse_and_plinth_stone', masonry, mats['sandstone_warm'], grp_struct, uv_scale=0.35)
     finish_bm_mesh('platforms_asphalt', bm['asphalt'], mats['asphalt_platform'], grp_struct, uv_scale=0.25)
