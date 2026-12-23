@@ -1,7 +1,7 @@
 {
   "name": "chill-window",
   "private": true,
-  "version": "2.4.273",
+  "version": "2.4.274",
   "type": "module",
   "description": "Chill Window 2.0 — Serene globe-trotting 3D scenic railway with complete warm living train interiors, infinite curved world, and live station stops",
   "scripts": {
