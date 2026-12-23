@@ -2,8 +2,9 @@ import { RAIL_BED_HALF_M, TRACKSIDE_HALF_M, TRACKSIDE_STEP_M, YARD_SPLIT_M } fro
 import { TERMINUS_TRACK_SPACING_M } from '../terminus'
 import * as THREE from 'three/webgpu'
 import { inlayFrontages } from './StationFrontage'
-import { BALLAST_SHOULDER_IN_M, BALLAST_SHOULDER_OUT_M, BALLAST_SHOULDER_RISE_M, BALLAST_TROUGH_HALF_M, SLEEPER_HALF_LENGTH_M, SLEEPER_PITCH_M } from '../trackBedPattern'
-import { BED_TOE_HALF_M, KIT_TRACK_STEP_M, RAIL_STACK_M, buildKitTrackGraph, gameTracksAt, kitFlatY, type KitTrackGraph, type KitTrackPoint, type KitLineRow } from './kitTrackGraph'
+import { SLEEPER_HALF_LENGTH_M, SLEEPER_PITCH_M } from '../trackBedPattern'
+import { GAUGE_HALF_M, TRACK_SLEEPER_TOP_Y, emitTrackBed, emitTrackRails, facesNormal, type SleeperPoses, type TrackNode, type TrackSink } from '../trackGeometry'
+import { KIT_TRACK_STEP_M, RAIL_STACK_M, buildKitTrackGraph, gameTracksAt, kitFlatY, type KitTrackGraph, type KitTrackPoint, type KitLineRow } from './kitTrackGraph'
 import { detectKitTurnoutSites, emitTurnoutHardware, type TurnoutGeometrySink } from '../../stations/turnoutHardware'
 
 /** Kit file v1 (tools/station-refs/lib/kit.mjs). Positions are in the track-local frame [along, left]. */
@@ -3105,36 +3106,19 @@ function* placeSignals(kit: StationKitData, placer: KitPlacer, clear: (x: number
 export const RAIL_BED_CODE = 8
 /** Tint alpha code of 3D rail steel (vertex colour, metallic). */
 export const RAIL_STEEL_CODE = 9
-/** Tint alpha code of a 3D sleeper; `span` holds [across, along] metres from its centre. */
-export const RAIL_SLEEPER_CODE = 10
 /** Tint alpha codes of the edges beside a line (railEdges.ts); `span` is [along, height over the rail] in metres. */
 export const EDGE_STONE_CODE = 11
 export const EDGE_RIB_CODE = 12
 export const EDGE_CONCRETE_CODE = 13
 export const EDGE_HEDGE_CODE = 14
-const BED_TOP_HALF_M = 1.7
-const BED_HEIGHT_M = 0.3
-const GAUGE_HALF_M = 0.7175
-const RAIL_HEAD_M = 0.072
-const RAIL_HEIGHT_M = 0.17
-const SLEEPER_TOP_M = 0.1
-const SLEEPER_HALF_M = SLEEPER_HALF_LENGTH_M
-const SLEEPER_DEPTH_M = 0.26
-/** 3D rails within 150 m (a 72 mm head is about 0.46 px there at 965 px focal length); past it the filtered bed pattern draws them. */
+/** Rail foot and head stand out within 150 m (a 72 mm head is about 0.46 px there at 965 px focal length); past it the filtered bed pattern draws them. */
 const RAIL_3D_MAX_M = 150
-/** Sleepers stand out in relief only close to the window; past this they are the bed pattern. */
-const SLEEPER_3D_MAX_M = 25
+/** Solid sleepers past this from the line are out of reach of every camera. */
+const SLEEPER_3D_MAX_M = 300
 const RAIL_RUST: [number, number, number] = rgb(0x7a6252)
 const RAIL_HEAD: [number, number, number] = rgb(0xc9ced2)
-const SLEEPER_CONCRETE: [number, number, number] = rgb(0x38342b)
-/** Sleeper ends and the rail foot show only on the first tracks beside the window. */
-const TRACK_CLOSE_M = 13
-const RAIL_FOOT_HALF_M = 0.075
-const RAIL_FOOT_H_M = 0.03
 /** Within this of a game track a crossing track rests on long bearers in line with that track's own sleepers. */
 const BEARER_REACH_M = 3.3
-/** Bearer tops stand level with the game's sleepers, this far below the rail top. */
-const BEARER_BELOW_RAIL_M = 0.112
 const BEARER_HEIGHT_M = 0.2
 const BEARER_MIN_M = 0.15
 
@@ -3163,8 +3147,8 @@ function sideQuad(acc: Acc, a: [number, number, number], b: [number, number, num
 export interface KitRailDetailAccs {
   /** Optional separate accumulator for 3D rail steel within 150 m (for camera-distance LOD culling). */
   rail3dAcc?: Acc
-  /** Optional separate accumulator for 3D concrete sleepers within 25 m (for camera-distance LOD culling). */
-  sleeper3dAcc?: Acc
+  /** Takes the solid sleepers and the switch bearers. */
+  sleepers?: SleeperPoses
 }
 
 export interface BakedRoadChunkOptions {
@@ -3435,9 +3419,8 @@ export function splitBakedRoadGeometry(mesh: THREE.Mesh, opts: BakedRoadChunkOpt
 }
 
 /**
- * Every OSM railway track in the kit (not tram, not disused) as real track: a ballast bed with sloped shoulders whose
- * top carries the sleeper and rail pattern (filtered by the material, so it holds at any distance), 3D rails within the
- * 0.25 px distance of the line and 3D sleepers next to it. All of it goes into the road mesh: no extra draw calls.
+ * Every OSM railway track in the kit (not tram, not disused) in the shape of `trackGeometry.ts`. The bed also carries
+ * the sleeper and rail pattern (filtered by the material, so it holds at any distance).
  * The ways are stitched into one graph against the game line first (`kitTrackGraph.ts`): tracks on the game's own
  * ballast are left to the game line, tracks that run into it end in a turnout, and real dead ends get a buffer stop.
  */
@@ -3458,7 +3441,7 @@ export function* buildRails(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       const perp: [number, number] = [tz / tl, -tx / tl]
       const beside = prev && mainLefts.some((l) => Math.abs(p.gl - l) < BEARER_REACH_M && Math.abs(prev!.gl - l) < BEARER_REACH_M)
       const onLine = beside && placer.routeS !== undefined
-      if (onLine) emitBearers(detail?.sleeper3dAcc ?? acc, prev!, p, placer, mainLefts, stats)
+      if (onLine && detail?.sleepers) emitBearers(detail.sleepers, prev!, p, placer, mainLefts, stats)
       if (prev) emitTrackSegment(acc, { ...prev, px: prevPerp[0], pz: prevPerp[1], dLine: prev.gl }, { ...p, px: perp[0], pz: perp[1], dLine: p.gl }, stats, detail, onLine === true)
       prev = p
       prevPerp = perp
@@ -3467,11 +3450,7 @@ export function* buildRails(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   for (const bs of graph.buffers) emitBufferStop(acc, bs)
   // Merge throat turnout hardware (switch blades, check rails, V-frogs, wing rails, point machines) into the
   // existing paved/rail accumulator (0 extra draw calls, 0 new textures).
-  const lift = GROUND_LIFT_M + 0.01
-  const kitRailHeights = (p: KitTrackPoint) => {
-    const bedTop = BED_HEIGHT_M + lift + (Math.abs(p.gl) < SLEEPER_3D_MAX_M ? SLEEPER_TOP_M : 0)
-    return { bedY: p.y + bedTop, railTopY: p.y + bedTop + RAIL_HEIGHT_M }
-  }
+  const kitRailHeights = (p: KitTrackPoint) => ({ bedY: p.y + RAIL_STACK_M + TRACK_SLEEPER_TOP_Y, railTopY: p.y + RAIL_STACK_M })
   const sites = detectKitTurnoutSites(graph, placer, kitRailHeights)
   const turnoutSink: TurnoutGeometrySink = {
     quad(a, b, c, d, n, part) {
@@ -3527,27 +3506,8 @@ function emitBufferStop(acc: Acc, b: { x: number; z: number; y: number; dx: numb
   box(acc, b.x - b.dx * 0.2, b.z - b.dz * 0.2, ux, uz, 1.35, 0.16, railTop + 0.35, railTop + 0.95, BUFFER_RED, SURF_PLAIN)
 }
 
-/** A sleeper from `a0` to `a1` across the track: top, both long sides and both ends. `centre` is where its rails are centred. */
-function sleeperBox(acc: Acc, x: number, z: number, px: number, pz: number, fx: number, fz: number, a0: number, a1: number, lo: number, hi: number, centre: number, ends = true): void {
-  const h = SLEEPER_DEPTH_M / 2
-  const face = (pts: readonly (readonly [number, number, number])[], n: [number, number, number]) => {
-    const i0 = acc.pos.length / 3
-    sideQuad(acc, ...(pts.map(([a, f, y]) => [x + px * a + fx * f, y, z + pz * a + fz * f]) as [[number, number, number], [number, number, number], [number, number, number], [number, number, number]]), n, SLEEPER_CONCRETE, RAIL_SLEEPER_CODE)
-    pts.forEach(([a, f], k) => {
-      acc.span[(i0 + k) * 2] = a - centre
-      acc.span[(i0 + k) * 2 + 1] = f
-    })
-  }
-  face([[a0, -h, hi], [a1, -h, hi], [a1, h, hi], [a0, h, hi]], [0, 1, 0])
-  face([[a0, -h, lo], [a1, -h, lo], [a1, -h, hi], [a0, -h, hi]], [-fx, 0, -fz])
-  face([[a0, h, lo], [a1, h, lo], [a1, h, hi], [a0, h, hi]], [fx, 0, fz])
-  if (!ends) return
-  face([[a0, -h, lo], [a0, h, lo], [a0, h, hi], [a0, -h, hi]], [-px, 0, -pz])
-  face([[a1, -h, lo], [a1, h, lo], [a1, h, hi], [a1, -h, hi]], [px, 0, pz])
-}
-
 /** Switch bearers: the game track's sleepers, carried on sideways under the track that joins or crosses it. */
-function emitBearers(acc: Acc, p: KitTrackPoint, q: KitTrackPoint, placer: KitPlacer, mainLefts: readonly number[], stats?: KitRailStats): void {
+function emitBearers(out: SleeperPoses, p: KitTrackPoint, q: KitTrackPoint, placer: KitPlacer, mainLefts: readonly number[], stats?: KitRailStats): void {
   const len = q.along - p.along
   if (len <= 1e-3) return
   const fx = (q.x - p.x) / len, fz = (q.z - p.z) / len
@@ -3560,85 +3520,48 @@ function emitBearers(acc: Acc, p: KitTrackPoint, q: KitTrackPoint, placer: KitPl
   for (let n = Math.ceil(lo / SLEEPER_PITCH_M); n * SLEEPER_PITCH_M < hi; n++) {
     const t = (n * SLEEPER_PITCH_M - s0) / (s1 - s0)
     const x = p.x + (q.x - p.x) * t, z = p.z + (q.z - p.z) * t, gl = p.gl + (q.gl - p.gl) * t
-    const top = p.y + (q.y - p.y) * t + RAIL_STACK_M - BEARER_BELOW_RAIL_M
-    let spans: [number, number][] = [[gl - SLEEPER_HALF_M, gl + SLEEPER_HALF_M]]
-    for (const l of mainLefts) spans = subtract(spans, [l - SLEEPER_HALF_M, l + SLEEPER_HALF_M])
+    const top = p.y + (q.y - p.y) * t + RAIL_STACK_M + TRACK_SLEEPER_TOP_Y
+    let spans: [number, number][] = [[gl - SLEEPER_HALF_LENGTH_M, gl + SLEEPER_HALF_LENGTH_M]]
+    for (const l of mainLefts) spans = subtract(spans, [l - SLEEPER_HALF_LENGTH_M, l + SLEEPER_HALF_LENGTH_M])
     for (const [l0, l1] of spans) {
       if (l1 - l0 < BEARER_MIN_M) continue
-      sleeperBox(acc, x, z, lx, lz, -lz, lx, l0 - gl, l1 - gl, top - BEARER_HEIGHT_M, top, 0)
+      const mid = (l0 + l1) / 2 - gl
+      out.add(x + lx * mid, top, z + lz * mid, lx, lz, (l1 - l0) / 2, BEARER_HEIGHT_M)
       if (stats) stats.sleepers3d++
     }
   }
 }
 
-function emitTrackSegment(
-  acc: Acc,
-  p: { x: number; z: number; px: number; pz: number; y: number; toe: number; along: number; dLine: number },
-  q: { x: number; z: number; px: number; pz: number; y: number; toe: number; along: number; dLine: number },
-  stats?: KitRailStats,
-  detail?: KitRailDetailAccs,
-  onBearers = false
-): void {
+interface KitTrackEnd { x: number; z: number; px: number; pz: number; y: number; toe: number; along: number; dLine: number }
+
+function emitTrackSegment(acc: Acc, p: KitTrackEnd, q: KitTrackEnd, stats?: KitRailStats, detail?: KitRailDetailAccs, onBearers = false): void {
   const len = q.along - p.along
   if (len <= 1e-3) return
   if (stats) stats.bedM += len
-  const at = (s: typeof p, across: number, h: number): [number, number, number] => [s.x + s.px * across, s.y + h, s.z + s.pz * across]
-  const top = BED_HEIGHT_M
-  const lift = GROUND_LIFT_M + 0.01
-  const bedBand = (a0: number, h0: (s: typeof p) => number, a1: number, h1: (s: typeof p) => number) => {
-    const i0 = acc.pos.length / 3
-    for (const [s, across, h] of [[p, a0, h0(p)], [p, a1, h1(p)], [q, a1, h1(q)], [q, a0, h0(q)]] as const) {
-      const slope = (h1(s) - h0(s)) / (a1 - a0 || 1)
-      const nl = Math.hypot(slope, 1)
-      const v = at(s, across, h + lift)
-      pushVert(acc, v[0], v[1], v[2], (-s.px * slope) / nl, 1 / nl, (-s.pz * slope) / nl, rgb(0x6a6660), RAIL_BED_CODE, across, s.along)
-    }
-    upTri(acc, i0, i0 + 1, i0 + 2)
-    upTri(acc, i0, i0 + 2, i0 + 3)
-  }
-  const toe = (s: typeof p) => s.toe
-  const crown = () => top
-  const near = Math.min(Math.abs(p.dLine), Math.abs(q.dLine))
-  if (near < SLEEPER_3D_MAX_M) {
-    const crest = () => top + BALLAST_SHOULDER_RISE_M
-    bedBand(-BED_TOE_HALF_M, toe, -BALLAST_SHOULDER_OUT_M, crest)
-    bedBand(-BALLAST_SHOULDER_OUT_M, crest, -BALLAST_SHOULDER_IN_M, crest)
-    bedBand(-BALLAST_SHOULDER_IN_M, crest, -BALLAST_TROUGH_HALF_M, crown)
-    bedBand(-BALLAST_TROUGH_HALF_M, crown, BALLAST_TROUGH_HALF_M, crown)
-    bedBand(BALLAST_TROUGH_HALF_M, crown, BALLAST_SHOULDER_IN_M, crest)
-    bedBand(BALLAST_SHOULDER_IN_M, crest, BALLAST_SHOULDER_OUT_M, crest)
-    bedBand(BALLAST_SHOULDER_OUT_M, crest, BED_TOE_HALF_M, toe)
-  } else {
-    bedBand(-BED_TOE_HALF_M, toe, -BED_TOP_HALF_M, crown)
-    bedBand(-BED_TOP_HALF_M, crown, BED_TOP_HALF_M, crown)
-    bedBand(BED_TOP_HALF_M, crown, BED_TOE_HALF_M, toe)
-  }
-
-  const base = top + lift + SLEEPER_TOP_M
-  const sleeperDst = detail?.sleeper3dAcc ?? acc
-  if (near < SLEEPER_3D_MAX_M && !onBearers) {
-    const first = Math.ceil(p.along / SLEEPER_PITCH_M)
-    const last = Math.floor((q.along - 1e-6) / SLEEPER_PITCH_M)
-    for (let n = first; n <= last; n++) {
-      const t = (n * SLEEPER_PITCH_M - p.along) / len
-      const c = { x: p.x + (q.x - p.x) * t, z: p.z + (q.z - p.z) * t, px: p.px, pz: p.pz, y: p.y + (q.y - p.y) * t }
-      const fx = (q.x - p.x) / len, fz = (q.z - p.z) / len
-      sleeperBox(sleeperDst, c.x, c.z, c.px, c.pz, fx, fz, -SLEEPER_HALF_M, SLEEPER_HALF_M, c.y + top + lift, c.y + base, 0, near < TRACK_CLOSE_M)
-      if (stats) stats.sleepers3d++
-    }
-  }
-  const railDst = detail?.rail3dAcc ?? acc
+  const node = (e: KitTrackEnd): TrackNode => ({ ...e, y: e.y + RAIL_STACK_M, toeY: e.y + e.toe + GROUND_LIFT_M + 0.01 })
+  const a = node(p), b = node(q), near = Math.min(Math.abs(p.dLine), Math.abs(q.dLine))
+  emitTrackBed(a, b, kitTrackSink(acc))
   if (near < RAIL_3D_MAX_M) {
     if (stats) stats.rail3dM += len
-    const railBase = near < SLEEPER_3D_MAX_M ? base : top + lift
-    for (const side of [-1, 1]) {
-      const c = side * GAUGE_HALF_M
-      const w = RAIL_HEAD_M / 2
-      const y0 = railBase, y1 = railBase + RAIL_HEIGHT_M
-      sideQuad(railDst, at(p, c - w, y1), at(p, c + w, y1), at(q, c + w, y1), at(q, c - w, y1), [0, 1, 0], RAIL_HEAD, RAIL_STEEL_CODE)
-      if (near < TRACK_CLOSE_M) for (const [e, f] of [[c - RAIL_FOOT_HALF_M, c - w], [c + w, c + RAIL_FOOT_HALF_M]]) sideQuad(railDst, at(p, e, y0 + RAIL_FOOT_H_M), at(p, f, y0 + RAIL_FOOT_H_M), at(q, f, y0 + RAIL_FOOT_H_M), at(q, e, y0 + RAIL_FOOT_H_M), [0, 1, 0], RAIL_RUST, RAIL_STEEL_CODE)
-      sideQuad(railDst, at(p, c - w, y0), at(q, c - w, y0), at(q, c - w, y1), at(p, c - w, y1), [-p.px, 0, -p.pz], RAIL_RUST, RAIL_STEEL_CODE)
-      sideQuad(railDst, at(p, c + w, y0), at(q, c + w, y0), at(q, c + w, y1), at(p, c + w, y1), [p.px, 0, p.pz], RAIL_RUST, RAIL_STEEL_CODE)
+    emitTrackRails(a, b, kitTrackSink(detail?.rail3dAcc ?? acc))
+  }
+  if (near >= SLEEPER_3D_MAX_M || onBearers || !detail?.sleepers) return
+  const had = detail.sleepers.count
+  detail.sleepers.addSpan(a, b)
+  if (stats) stats.sleepers3d += detail.sleepers.count - had
+}
+
+function kitTrackSink(acc: Acc): TrackSink {
+  return {
+    quad(part, v, n, uv) {
+      const i0 = acc.pos.length / 3, bed = part === 'bed' || part === 'shoulder'
+      const tint = bed ? rgb(0x6a6660) : part === 'railHead' ? RAIL_HEAD : RAIL_RUST
+      for (let i = 0; i < 4; i++) pushVert(acc, v[i][0], v[i][1], v[i][2], n[i][0], n[i][1], n[i][2], tint, bed ? RAIL_BED_CODE : RAIL_STEEL_CODE, uv[i][0], uv[i][1])
+      if (part !== 'railSide') {
+        upTri(acc, i0, i0 + 1, i0 + 2)
+        upTri(acc, i0, i0 + 2, i0 + 3)
+      } else if (facesNormal(v[0], v[1], v[2], n[0])) acc.idx.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3)
+      else acc.idx.push(i0, i0 + 2, i0 + 1, i0, i0 + 3, i0 + 2)
     }
   }
 }

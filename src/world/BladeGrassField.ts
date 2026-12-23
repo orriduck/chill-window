@@ -7,6 +7,7 @@ import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchFi
 import { isTerminusReturnS, terminusFoldNear } from './terminus'
 import { legScapeCover, legScapeShare } from './legScape'
 import { legGroundNear } from './stations/houseFootprints'
+import { trackClearanceVersion, trackGrassShare } from './trackClearance'
 import { fieldGrass, openFieldShare } from './openFields'
 import { GrassTileGroups } from './grassTileGroups'
 import { insideStationKitCity, insideStationKitYard, stationKitGrassVersion, stationKitGrassAt, stationKitGrassNear, toTracksidePieceMiddle } from './stations/stationKits'
@@ -654,10 +655,10 @@ export class BladeGrassField {
       const tz = snapToWorldGrid(cam.z + this.forward.z * LEAD_M, origin.z)
       const moved = tx !== act.centerX || tz !== act.centerZ
       const snowChanged = Math.abs(this.snowCover - this.bakedSnow) > 0.1
-      const kitsChanged = this.bakedKits !== stationKitGrassVersion() + drawnRoadSplatVersion()
+      const kitsChanged = this.bakedKits !== stationKitGrassVersion() + drawnRoadSplatVersion() + trackClearanceVersion()
       if (this.lost || snowChanged || kitsChanged || (moved && Math.hypot(dx, dz) > RECENTER_AFTER_M)) {
         this.bakedSnow = this.snowCover
-        this.bakedKits = stationKitGrassVersion() + drawnRoadSplatVersion()
+        this.bakedKits = stationKitGrassVersion() + drawnRoadSplatVersion() + trackClearanceVersion()
         const target = this.lost ? act : this.buffers[1 - this.active]
         this.job = this.startJob(target, tx, tz, null)
       }
@@ -1006,9 +1007,10 @@ export class BladeGrassField {
             const beyond = (lat < 0 ? -lat - SHOULDER_EDGE_M : lat - re) + (inCity ? CITY_SHOULDER_M : 0)
             const shoulder = beyond <= 0 ? 0 : smooth01(0, 0.35, beyond) * (0.3 + 0.7 * smooth01(0, SHOULDER_RAMP_M, beyond))
             h = cov * shoulder * farTaper
-            if (h > 0 && (inCity || job.roads)) {
+            if (h > 0) {
               const gx = job.centerX - halfField + u * pxStepM + job.originX
               const gz = job.centerZ - halfField + v * pxStepM + job.originZ
+              h *= trackGrassShare(gx, gz)
               if (job.roads) h *= roadSplatGrassShare(job.roads, gx, gz)
               if (inCity) h *= stationKitGrassAt(gx, gz, valueNoise(gx, gz, 6) + 0.3 * (1 - smooth01(2.5, 6, beyond)))
             }

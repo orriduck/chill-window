@@ -722,7 +722,7 @@ def terminal():
         crossing = running if i == 3 else None
         for side in (-1, 1):
             strip(steel, rail, .07, .17, side*(1.435+.07)/2, crossing)
-        strip(asphalt, [(z, x, h-.17, *axis) for z, x, h, *axis in rail], 2.75, .46, crossing=crossing)
+        # The game lays the ballast and the ties (src/world/trackGeometry.ts).
         # All 13 shoes belong to their own mapped rail ends. No barrier across a throat.
         z, x = path[0]
         for side in (-1, 1):

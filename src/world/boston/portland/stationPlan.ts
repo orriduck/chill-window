@@ -1,4 +1,5 @@
 import type { Group } from 'three/webgpu'
+import { trackMaterials, trackMeshSteps, type TrackPathPoint } from '../../trackGeometry'
 import {
   IRON, PartMesher, bench, car, contains, cupola, lamp, pitchedRoof, rectangles, windows,
   type Point, type Rect, type RoofStyle, type Surface,
@@ -47,6 +48,7 @@ const GROUND = -0.2
 const HALL = { north: 3.45, south: -12.2, height: 6.8 }
 const REACH_M = 138
 const NEAR_M = 70
+const TRACK_STEP_M = 8
 const HOUSE = ['#e9e6dc', '#d8d5c8', '#b9c2c6', '#dcd2ae', '#8fa1ad', '#a9b39a', '#f0eee8', '#8c3f35', '#c7b79a']
 const BRICK = ['#8a4636', '#9a5341', '#7b4034', '#a0644c']
 const PALE = ['#c9c4b8', '#b7b9b8', '#d6d1c4', '#a5a7a6']
@@ -299,23 +301,22 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
   for (const path of plan.paths) ribbon(points(path), 1.6, () => GROUND + 0.07, 'paint', '#76746d', (x, z) => clearOfRail(x, z, 2.4) && !inBuilding(x, z) && !lots.some(lot => contains(lot, x, z)))
 
   // Yard and branch tracks. The game draws the two running tracks itself.
+  const sideTracks: TrackPathPoint[][] = []
   for (const track of plan.tracks) {
     yield
-    const row = points(track), free = (x: number, z: number) => clearOfRail(x, z, 3.3)
-    ribbon(row, 3, () => GROUND + 0.06, 'paint', '#7d776d', free)
-    for (const s of [0.75, -0.75]) for (let i = 1; i < row.length; i++) {
-      const [p, q] = [row[i - 1], row[i]], length = Math.hypot(q[0] - p[0], q[1] - p[1]), u: Point = [(q[0] - p[0]) / length, (q[1] - p[1]) / length]
-      for (let l = 0; l < length; l += 8) {
-        const e = Math.min(length, l + 8), at = (t: number): Point => [p[0] + u[0] * t + u[1] * s, p[1] + u[1] * t - u[0] * s]
-        const a = at(l), b = at(e)
-        if (free((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) m.bar('paint', [a[0], -0.03, a[1]], [b[0], -0.03, b[1]], 0.09, '#6e5a4c')
-        if (s < 0 || Math.abs(toRail(...a).left) > 45) continue
-        for (let t = l; t < e; t += 0.7) {
-          const c: Point = [p[0] + u[0] * t, p[1] + u[1] * t]
-          if (free(...c)) m.cap('paint', [[-1.25, -0.11], [1.25, -0.11], [1.25, 0.11], [-1.25, 0.11]].map(([a, b]): Point => [c[0] + u[1] * a + u[0] * b, c[1] - u[0] * a + u[1] * b]), GROUND + 0.1, '#4a3b2f')
-        }
-      }
+    const row = points(track)
+    let piece: TrackPathPoint[] = []
+    const add = (x: number, z: number) => {
+      if (clearOfRail(x, z, 3.3)) { piece.push([x, 0, z]); return }
+      if (piece.length > 1) sideTracks.push(piece)
+      piece = []
     }
+    row.forEach(([x, z], i) => {
+      const [px, pz] = row[Math.max(0, i - 1)], n = Math.ceil(Math.hypot(x - px, z - pz) / TRACK_STEP_M)
+      for (let k = 1; k < n; k++) add(px + (x - px) * k / n, pz + (z - pz) * k / n)
+      add(x, z)
+    })
+    if (piece.length > 1) sideTracks.push(piece)
   }
 
   function fenceRow(row: Point[], y: number, h: number, keep = (_x: number, _z: number) => true): void {
@@ -667,6 +668,10 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     }
   }
   const station = m.build(name)
+  if (sideTracks.length) {
+    const { ballast, bed, rail, sleepers } = yield* trackMeshSteps(name, sideTracks, trackMaterials('timber'))
+    station.add(ballast, bed, rail!, sleepers!)
+  }
   station.userData.decks = decks.map(d => [[d.from, d.inner], [d.to, d.inner], [d.to, d.outer], [d.from, d.outer]].flatMap(([along, left]) => fromRail(along, left)))
   return station
 }

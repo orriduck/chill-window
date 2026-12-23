@@ -1,4 +1,4 @@
-import type { Group, Mesh } from 'three/webgpu'
+import { InstancedMesh, type BufferAttribute, type Group, type Mesh } from 'three/webgpu'
 import { portlandStationSites, type StationStrip } from './route'
 import { stationRail } from './StationScenes'
 import { buildStation, type StationPlan } from './stationPlan'
@@ -13,12 +13,15 @@ const LOW_M = 2.5
 
 type Rows = ReturnType<typeof stationRail>['rows']
 
+/** Corners of all triangles of a station, mesh by mesh. The ties lie inside the ballast of their track. */
+export const stationTriangles = (station: Group): BufferAttribute[] => (station.children as Mesh[]).filter(mesh => !(mesh instanceof InstancedMesh))
+  .map(({ geometry }) => (geometry.index ? geometry.toNonIndexed() : geometry).getAttribute('position') as BufferAttribute)
+
 /** Measures a finished station, so that no part can hang over a ditch or stand in a fence. */
 export function measureStation(station: Group, rows: Rows, first: number, fence: readonly number[]): StationStrip {
   const taken = BANDS.map(() => new Set<number>())
   const near: number[] = []
-  for (const { geometry } of station.children as Mesh[]) {
-    const p = geometry.getAttribute('position')
+  for (const p of stationTriangles(station)) {
     for (let i = 0; i < p.count; i += 3) {
       if (Math.min(p.getY(i), p.getY(i + 1), p.getY(i + 2)) > LOW_M) continue
       const ax = p.getX(i), az = p.getZ(i), bx = p.getX(i + 1), bz = p.getZ(i + 1), cx = p.getX(i + 2), cz = p.getZ(i + 2)

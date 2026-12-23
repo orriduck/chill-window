@@ -4,7 +4,7 @@ import { Mesh } from 'three/webgpu'
 import { portlandGeometry } from '../world/boston/portland/geometry'
 import { PortlandRoute, portlandStationSites, type StationStrip } from '../world/boston/portland/route'
 import { SOUTH_S } from '../world/boston/BostonService'
-import { measureStation } from '../world/boston/portland/stationStrips'
+import { measureStation, stationTriangles } from '../world/boston/portland/stationStrips'
 import strips from '../world/boston/portland/strips.json'
 import { stationRail } from '../world/boston/portland/StationScenes'
 import { PLATFORM_HIGH_M, PLATFORM_LOW_M, buildStation, type StationPlan } from '../world/boston/portland/stationPlan'
@@ -23,8 +23,7 @@ describe('Boston–Portland stations', () => {
     const station = buildStation(pack, plan, rows, first)
     let triangles = 0
     const hits = new Set<string>()
-    for (const mesh of station.children as Mesh[]) {
-      const p = mesh.geometry.getAttribute('position')
+    for (const p of stationTriangles(station)) {
       triangles += p.count / 3
       for (let i = 0; i < p.count; i += 3) {
         const corners = [0, 1, 2].map(k => toRail(rows, p.getX(i + k), p.getZ(i + k), p.getY(i + k)))
@@ -32,7 +31,7 @@ describe('Boston–Portland stations', () => {
         // Samples on the triangle find a face that crosses the track with all its corners outside.
         for (let a = 0; a <= 4; a++) for (let b = 0; a + b <= 4; b++) {
           const [along, left, y] = [0, 1, 2].map(k => (corners[0][k] * a + corners[1][k] * b + corners[2][k] * (4 - a - b)) / 4)
-          if (y > 0.05 && y < TOP_M && TRACKS.some(track => Math.abs(left - track) < HALF_M)) hits.add(`${mesh.name} at ${(first + along).toFixed(0)} m, ${left.toFixed(1)} m left, ${y.toFixed(1)} m up`)
+          if (y > 0.05 && y < TOP_M && TRACKS.some(track => Math.abs(left - track) < HALF_M)) hits.add(`${p.count / 3} triangles at ${(first + along).toFixed(0)} m, ${left.toFixed(1)} m left, ${y.toFixed(1)} m up`)
         }
       }
     }
