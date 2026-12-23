@@ -244,3 +244,25 @@ it('puts the Broadway ramp and I-93 NB behind the rear lounge glass at successiv
     expect(Math.abs(hit.distance - depth)).toBeLessThan(1)
   }
 })
+
+it('puts the exposed eastbound connector edge behind the default lounge pane across the curve', async () => {
+  const { spline, scene } = await campusScene()
+  const road = scene.getObjectByName('Frontage_Road')!
+  const ray = new T.Raycaster()
+  // Distances after release at +169, +170, +171 and +175 s. The road below
+  // the lip is not a sight target. These are geometry checks only.
+  for (const [d, x, y, depth] of [
+    [724.73, 204, 208, 28.36], [729.20, 300, 196, 31.12],
+    [733.67, 372, 214, 34.35], [751.55, 580, 190, 47.73],
+  ]) {
+    const { camera, glass } = await loungeWindow(spline, d)
+    ray.setFromCamera(new T.Vector2((x + .5) / 640 - 1, 1 - (y + .5) / 400), camera)
+    expect(ray.intersectObjects(glass)[0].distance).toBeLessThan(1.3)
+    const hit = ray.intersectObject(road)[0]
+    expect(Math.abs(hit.distance - depth)).toBeLessThan(.75)
+    const p = scene.worldToLocal(hit.point)
+    expect(p.y).toBeGreaterThan(.5)
+    expect(p.y).toBeLessThan(2.4)
+    expect(.97041582 * (p.x - 146.04861) - .24143971 * (p.z + 536.038)).toBeCloseTo(-1, 0)
+  }
+})

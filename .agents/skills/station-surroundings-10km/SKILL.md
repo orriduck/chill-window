@@ -72,6 +72,8 @@ npm run score:landscape -- --station <id> --runs 3 --approach
 
 ## 3. Domain-Specific Gotchas (File-Cited)
 
+- [2026-12-22, I-90 east](../../../src/__tests__/bostonCover.test.ts) — Check carriageway direction against route membership and the official axis. Removing a recessed ribbon from the junction inputs moved an adjacent crossing 2.5 m. Skip its asphalt and paint at emission while preserving neighbouring setbacks.
+
 - [2026-12-22, South Bay](../../../src/__tests__/bostonCover.test.ts) — A ray from above the interchange can hit the upper road while missing a gap below. Probe each join at its own height across the skewed edges of both decoded meshes. Check normals on isolated paint quads after export.
 
 - [2026-12-22, Zürich Zollstrasse](../../../docs/landscape/stations/footways/zurich-hb.json) — A detached walk has no lane edge to snap to. Use the mapped axis for direction, trace the paving seam and verge separately and reject any section that overlaps baked lanes or rail clearance.
