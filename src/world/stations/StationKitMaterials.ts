@@ -461,7 +461,7 @@ export function createStationKitMaterials(
   const ballastBase = mix(rawGroundLin, color('#524e48'), float(0.65))
   const ballastSpeck = float(0.74).add(aggrG.mul(0.28)).add(speckR.sub(0.5).mul(0.32)).add(speckG.sub(0.5).mul(0.16))
   const ballastOil = smoothstep(0.5, 0.8, kitMid.b.mul(0.6).add(kitMacro.a.mul(0.4))).mul(0.26)
-  const ballastPadCol = ballastBase.mul(ballastSpeck).mul(float(1).sub(ballastOil))
+  const ballastPadCol = (getLoadedGroundPbr() ? ballastAlbedoNode().mul(vec3(0.60, 0.62, 0.66)) : ballastBase.mul(ballastSpeck)).mul(float(1).sub(ballastOil))
 
   // 3. Asphalt lots: weathered tarmac aggregate + macro mottling + tire/oil wear.
   const lotBase = mix(rawGroundLin, color('#404245'), float(0.65))

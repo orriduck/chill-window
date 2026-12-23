@@ -22,6 +22,7 @@ import {
   buildRoads,
   buildStreetProps,
   buildTrackside,
+  railYardAt,
   buildTram,
   newAcc,
   placedBlocked,
@@ -108,6 +109,18 @@ function footprintBlocked(local: [number, number][], ex: ReturnType<typeof stati
     return local.some((p, i) => corners.some((c, k) => cross(p, local[(i + 1) % local.length], c, corners[(k + 1) % 4])))
   })
 }
+
+describe('railYardAt', () => {
+  const track = (l: number) => [0, l * 10, 1000, l * 10]
+
+  it('is yard between three close tracks and not beside a lone pair', () => {
+    const yard = railYardAt({ rails: [track(0), track(5), track(14)] })
+    expect(yard(50, 9)).toBe(true)
+    expect(yard(50, 60)).toBe(false)
+    expect(yard(150, 9)).toBe(false)
+    expect(railYardAt({ rails: [track(0), track(5)] })(50, 3)).toBe(false)
+  })
+})
 
 describe('station kits', () => {
   it('replaces forest and settlements only inside the city radius', () => {

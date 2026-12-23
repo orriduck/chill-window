@@ -319,7 +319,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   const tileM = kit.tileM
   drain(geomMod.buildWater(kit, placer, streets, reachM))
   const classOf = geomMod.groundClasses(kit)
-  drain(geomMod.buildTrackside(placer, ex, streets, ROAD_MAX_DIST_M, water, classOf))
+  drain(geomMod.buildTrackside(placer, ex, streets, ROAD_MAX_DIST_M, water, classOf, id === 'zurich-hb' ? geomMod.railYardAt(kit) : undefined))
   drain(
     geomMod.buildGround(placer, ex, streets, ROAD_MAX_DIST_M, water, classOf, {
       radiusM: reachM,
