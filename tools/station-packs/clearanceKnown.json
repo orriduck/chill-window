@@ -1,0 +1,21 @@
+{
+  "akhalkalaki": [["water", -2904, -2860]],
+  "basel-sbb": [["roads", -2278, -2270], ["roads", -752, -740], ["roads", -1172, -1170], ["roads", 1684, 1708], ["water", 2682, 2708]],
+  "budapest-keleti": [["roads", 1138, 1140], ["water", -8646, -8538]],
+  "edirne": [["roads", 1552, 1556], ["water", -3498, -3460]],
+  "erzincan": [["roads", -444, -434]],
+  "erzurum": [["roads", 1292, 1314]],
+  "gyor": [["water", -6490, -6470]],
+  "istanbul-marmaray": [["water", 2426, 2558], ["water", 2620, 2838]],
+  "izmit": [["roads", -1560, -1552], ["water", 3530, 3578]],
+  "linz-hbf": [["roads", 2792, 2798], ["water", 4596, 4608], ["water", 4724, 4880]],
+  "new-york-penn": [["ring D", -10944, -10938]],
+  "nis": [["water", -4146, -4120]],
+  "salzburg-hbf": [["water", -5888, -5810], ["water", 8942, 8952], ["water", 9142, 9160]],
+  "sargans": [["roads", -1296, -1272], ["roads", 1020, 1028], ["roads", -1258, -1250]],
+  "sivas": [["roads", -984, -968], ["water", 3578, 3590]],
+  "sofia-central": [["roads", -1048, -1034], ["water", 5544, 5544]],
+  "tbilisi-central": [["roads", 1598, 1602]],
+  "wien-hbf": [["ring D", -13248, -13212], ["water", -13096, -13074], ["water", -13792, -13738]],
+  "york": [["roads", 614, 622], ["water", -5368, -5346]]
+}

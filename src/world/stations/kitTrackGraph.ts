@@ -83,6 +83,8 @@ export interface KitTrackGraphStats {
   runs: number
   snapped: number
   droppedSlivers: number
+  /** Dead ends without a buffer stop, because it would stand in the clearance of a running track. */
+  blockedBuffers: number
   ends: Record<KitTrackEnd, number>
   /** Largest distance between a turnout end and its game track centre line (m). */
   maxTurnoutErrM: number
@@ -105,6 +107,8 @@ const SNAP_M = 3
 /** Past the city disk the terrain grid is far wider than the track step: every second point takes the mean of its neighbours. */
 const COARSE_GROUND_FROM_M = 2_000
 const SNAP_FADE_M = 16
+/** A buffer stop nearer to a running track than this would stand in the way of its trains. */
+const BUFFER_GAUGE_M = 3.2
 const MIN_RUN_M = 30
 /** On shared ballast a surveyed track this close to a game track, and running along it, is that game track. */
 const SAME_TRACK_M = 2.4
@@ -291,6 +295,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
     runs: 0,
     snapped: 0,
     droppedSlivers: 0,
+    blockedBuffers: 0,
     ends: { junction: 0, turnout: 0, crossing: 0, 'kit-edge': 0, 'dead-end': 0, cut: 0 },
     maxTurnoutErrM: 0,
     ballastOverlaps: 0
@@ -647,6 +652,11 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       if (ends[side] !== 'dead-end') continue
       const a = pts[side === 0 ? 0 : pts.length - 1], b = pts[side === 0 ? Math.min(1, pts.length - 1) : Math.max(0, pts.length - 2)]
       const dl = Math.hypot(a.x - b.x, a.z - b.z) || 1
+      const t = nearestTrack(a.ga, a.gl)
+      if (t !== null && Math.abs(a.gl - t) < BUFFER_GAUGE_M) {
+        stats.blockedBuffers++
+        continue
+      }
       out.buffers.push({ x: a.x, z: a.z, y: a.y, dx: (a.x - b.x) / dl, dz: (a.z - b.z) / dl })
     }
     out.runs.push({ way: pc.way, pts, ends })

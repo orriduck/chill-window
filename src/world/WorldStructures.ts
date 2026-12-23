@@ -565,7 +565,8 @@ export function buildMountainTunnelSegment(
 
   // Double-track vaulted granite tunnel bore centered at localX = -2.10 m (+2.10 m flatRight), 11.1 m clear span!
   const boreCenterLeftX = -DOUBLE_TRACK_CENTER_LAT_M
-  const boreHalfW = 5.55
+  // The wall of a city cover stands inside the terrain column at 7.5 m, so no ground shows in the bore.
+  const boreHalfW = cityCeilingM ? 5.35 : 5.55
   const archPts: [number, number][] = []
   const segs = 14
   archPts.push([boreCenterLeftX - boreHalfW, -0.3])

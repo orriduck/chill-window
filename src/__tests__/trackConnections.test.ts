@@ -70,7 +70,7 @@ describe.each(KIT_IDS)('track connections at %s', (id) => {
   })
 
   it('puts a buffer stop on every dead end and draws no bed on the game ballast outside a turnout', () => {
-    expect(g.buffers.length).toBe(ends.filter((e) => e.kind === 'dead-end').length)
+    expect(g.buffers.length + g.stats.blockedBuffers).toBe(ends.filter((e) => e.kind === 'dead-end').length)
     expect(g.stats.ballastOverlaps).toBe(0)
     for (const r of g.runs) {
       const len = r.pts[r.pts.length - 1].along

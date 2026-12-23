@@ -36,6 +36,25 @@ Repeat the first view at -10, -6, -3, -1, -0.4, 0.4, 1, 3, 6, 10 and 11.6 km. Th
 - **Restart** `vite preview` after each bake: it keeps the old pack list. Never bake or change the branch while a picture run uses the folder. Use a second worktree for "before".
 - Do not write `&` in a label: the sheet fails.
 
+## 0. Ride the line, not only the places
+
+*Fault:* the owner rode from Zürich to 190 km/h and saw streets and walls inside the tunnel mouths. Our pictures stood at eleven fixed distances and missed all of them.
+
+```sh
+npm run build
+node scripts/ride-sweep.mjs --station <id> --s <route metre of its stop> --from 0 --to <m> --step 50 --near <cover and bridge distances, with commas> --label before
+```
+
+- `--to` is the distance at 190 km/h plus 1 km. `--near` adds a picture every 5 m from 60 m before to 60 m after each place: tunnel mouths, covers, bridges, streets over the line.
+- Four views at each place: above, front, left window, right window. Look at **every** sheet in `.verify/ride-sweep/<id>/`. A sheet that nobody opened proves nothing.
+- Without `--url` the script serves `dist`, the built site. Use `--url` with the live site for "before". Keep `--hour` and `--date` equal.
+- The near grass is a private library. Without `vendor/grassworks` a local build shows no blades, and the live site does.
+
+**The box of the train is free.** `node tools/station-packs/bake.mjs` cuts all kit geometry with a box of 1.62 m to each side and 0.12 to 5.6 m over the rail, on both running tracks. It stops with an error on a new hit and names the builder and the distance. Faults that were there before are in `tools/station-packs/clearanceKnown.json`. Remove a row when you fix it. Never add a row to pass.
+
+- The bake does not see the terrain, the bores and the masts, because the game builds them. `src/__tests__/coverMouths.test.ts` guards the ground at the mouths. For the rest, use the front view.
+- **Pass:** no hit, no hole beside a portal, no wall that ends before the headwall, and the contact wire goes on through the cover.
+
 ## 1. The horizon is closed
 
 *Fault:* at Sargans the horizon was flat and open, like a sea. The kit knew no mountain beyond 9 km. The fault was old, and the worker found it only after a question.

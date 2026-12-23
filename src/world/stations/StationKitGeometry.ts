@@ -1286,6 +1286,8 @@ interface RibbonBand {
 
 interface RibbonOptions {
   rampSides?: RampSide[]
+  /** True where the road passes over a track: a carried road is a deck there, with no fill or abutment. */
+  overTrack?: (x: number, z: number) => boolean
   corridorStep?: number
   skirts?: boolean
 }
@@ -1398,7 +1400,7 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
     }
     interface RibbonStation {
       cx: number; cz: number; px: number; pz: number; gl: number; tx: number; tz: number; along: number; dy: number; orig: boolean
-      cut: boolean; bands: RibbonBandSample[]
+      cut: boolean; over: boolean; deck: boolean; bands: RibbonBandSample[]
     }
 
     const stations: RibbonStation[] = []
@@ -1424,7 +1426,7 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
       const cut = crosses || Math.hypot(a, l) > maxDistM || (!skipBallast && ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && gl - w < b.left1 + 1 && gl + w > b.left0 - 1))
       if (cut) {
         prevGl = null
-        stations.push({ cx, cz, px: 0, pz: 0, gl, tx: 0, tz: 0, along, dy: 0, orig: isOrig[i], cut: true, bands: [] })
+        stations.push({ cx, cz, px: 0, pz: 0, gl, tx: 0, tz: 0, along, dy: 0, orig: isOrig[i], cut: true, over: false, deck: false, bands: [] })
         continue
       }
       prevGl = gl
@@ -1453,8 +1455,10 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
         }
       })
       if (floorAt) dy = Math.max(...curBands.map((b, bi) => Math.max(b.yL - b.lowL, b.yR - b.lowR) - bands[bi].lift))
-      stations.push({ cx, cz, px, pz, gl, tx, tz, along, dy, orig: isOrig[i], cut: false, bands: curBands })
+      const over = floorAt !== undefined && opts?.overTrack !== undefined && [-w, 0, w].some((q) => opts.overTrack!(cx + px * q, cz + pz * q))
+      stations.push({ cx, cz, px, pz, gl, tx, tz, along, dy, orig: isOrig[i], cut: false, over, deck: Boolean(isBridge) || over, bands: curBands })
     }
+    const deckEnd = (i: number) => stations[i].deck !== stations[i - 1]?.deck || stations[i].deck !== stations[i + 1]?.deck
 
     // Height-aware RDP along straight OSM segments: drops redundant collinear flat vertices while preserving
     // every 10 m / 16 m sample wherever elevation or skirt depth deviates > 2 cm from a straight chord.
@@ -1494,12 +1498,13 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
       let segStart = -1
       for (let i = 0; i < stations.length; i++) {
         if (stations[i].cut) { segStart = -1; continue }
-        const endOfSeg = i === stations.length - 1 || stations[i + 1].cut || stations[i].orig
+        const pinned = stations[i].orig || deckEnd(i)
+        const endOfSeg = i === stations.length - 1 || stations[i + 1].cut || pinned
         if (segStart < 0) {
           segStart = i
         } else if (endOfSeg) {
           rdp(segStart, i)
-          segStart = stations[i].orig && i + 1 < stations.length && !stations[i + 1].cut ? i : -1
+          segStart = pinned && i + 1 < stations.length && !stations[i + 1].cut ? i : -1
         }
       }
     }
@@ -1543,10 +1548,10 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
           nextTop[bi] = { l: cL, r: cR, nx, ny, nz }
 
           if (emitSkirts) {
-            const elevatedDeck = Boolean(isBridge) && Math.max(prev.dy, cur.dy) >= BRIDGE_PARAPET_MIN_DY_M
+            const elevatedDeck = (prev.deck || cur.deck) && Math.max(prev.dy, cur.dy) >= BRIDGE_PARAPET_MIN_DY_M
             if (elevatedDeck) {
               const segDist = Math.hypot(cur.cx, cur.cz)
-              const fullDetail = segDist <= ROAD_DETAIL_MAX_M || Boolean(isRailBridge)
+              const fullDetail = segDist <= ROAD_DETAIL_MAX_M || Boolean(isRailBridge) || !isBridge
               const pN: [number, number, number] = [cur.px, 0, cur.pz]
               const mN: [number, number, number] = [-cur.px, 0, -cur.pz]
               // Left outer deck fascia + parapet wall
@@ -1640,11 +1645,12 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
       prev = cur
     }
 
-    if (floorAt && isBridge) {
-      const drawn = stations.filter((st) => !st.cut)
-      for (const [st, out] of [[drawn[0], 1], [drawn[drawn.length - 1], -1]] as const) {
-        const b = st?.bands[0]
-        if (!b || st.dy < CUTTING_FILL_MIN_M) continue
+    if (floorAt) {
+      const carried = (i: number) => i > 0 && i < stations.length && !stations[i - 1].cut && !stations[i].cut && (stations[i - 1].deck || stations[i].deck)
+      for (let i = 0; i < stations.length; i++) {
+        const st = stations[i], b = st.bands[0]
+        if (!b || st.over || st.dy < CUTTING_FILL_MIN_M || carried(i) === carried(i + 1)) continue
+        const out = carried(i + 1) ? 1 : -1
         const n: [number, number, number] = [st.tx * out, 0, st.tz * out]
         const v = [[b.lx, b.lowL - 0.5, b.lz], [b.rx, b.lowR - 0.5, b.rz], [b.rx, b.yR, b.rz], [b.lx, b.yL, b.lz]].map(([x, y, z]) => pushSkirtVert(acc, x, y, z, n[0], 0, n[2], rgb(CUTTING_WALL_COLOUR)))
         orientTri(acc, v[0], v[1], v[2], n)
@@ -2343,11 +2349,17 @@ function carryDecksOverCuttings(rg: SerializedRoadGraph, edgePts: [number, numbe
     const pts = edgePts[row[0]]
     let low = Infinity
     let rail = -Infinity
+    const crossed: [number, number][] = []
+    let run = 0, last: [number, number] | null = null
     walkPolyline(pts, 2, (a, l) => {
+      if (last) run += Math.hypot(a - last[0], l - last[1])
+      last = [a, l]
       const [x, z] = xz(a, l)
       const [ga, gl] = placer.track(x, z)
       low = Math.min(low, placer.ground(x, z).mid)
-      if (Math.abs(gl) < 6) rail = Math.max(rail, placer.railY?.(x, z, ga) ?? -Infinity)
+      if (Math.abs(gl) >= 8) return
+      crossed.push([run, placer.railY?.(x, z, ga) ?? -Infinity])
+      if (Math.abs(gl) < 6) rail = Math.max(rail, crossed[crossed.length - 1][1])
     })
     const rims = [0, 1].map((end) => {
       const p = end ? pts[pts.length - 1] : pts[0]
@@ -2365,7 +2377,7 @@ function carryDecksOverCuttings(rg: SerializedRoadGraph, edgePts: [number, numbe
       if (isService(row[0]) && [0, 1].every((end) => besideLine(endPoint(row[0], end)))) unbanked.push(row[0])
       return row
     }
-    const lift = Math.max(0, rail + CUTTING_CLEAR_M + CUTTING_DECK_DEPTH_M - (h0 + h1) / 2)
+    const lift = Math.max(0, ...crossed.map(([s, y]) => y + CUTTING_CLEAR_M + CUTTING_DECK_DEPTH_M - h0 - ((h1 - h0) * s) / (run || 1)))
     floorAt.set(row[0], (s, L) => h0 + lift + ((h1 - h0) * s) / (L || 1))
     runDown(row[0], 0, h0 + lift, d0)
     runDown(row[0], 1, h1 + lift, d1)
@@ -2402,7 +2414,8 @@ function carryDecksOverCuttings(rg: SerializedRoadGraph, edgePts: [number, numbe
 const CROSSING_ROAD_M = 60
 
 /** Roads beyond the near graph that cross the game line on a bridge or through an opening under it, as a small road graph. */
-function corridorCrossings(kit: StationKitData, placer: KitPlacer): SerializedRoadGraph {
+function corridorCrossings(kit: StationKitData, placer: KitPlacer): { graph: SerializedRoadGraph; bridgeOf: Map<number, number> } {
+  const bridgeOf = new Map<number, number>()
   const edges: number[][] = []
   const bridges: number[][] = []
   const flat = (row: number[], off: number, pts: [number, number][]) => [...row.slice(0, off), ...pts.flatMap(([a, l]) => [Math.round(a * 10), Math.round(l * 10)])]
@@ -2431,18 +2444,20 @@ function corridorCrossings(kit: StationKitData, placer: KitPlacer): SerializedRo
       edges.push(flat(road.row, 3, aroundPoint(road.pts, hit, CROSSING_ROAD_M / 2)))
       continue
     }
-    bridges.push([edges.length, 1, 65, 0, Math.round(polylineLen2D(road.pts) * 10), -1083, Math.round(polylineLen2D(road.pts) * 10) + 1083])
+    const bridge = edges.length
+    bridges.push([bridge, 1, 65, 0, Math.round(polylineLen2D(road.pts) * 10), -1083, Math.round(polylineLen2D(road.pts) * 10) + 1083])
     edges.push(road.row)
     for (const p of [road.pts[0], road.pts[road.pts.length - 1]]) {
       for (const next of rows) {
         if (next === road || next.dec.bridge || taken.has(next)) continue
         if (![next.pts[0], next.pts[next.pts.length - 1]].some((e) => Math.hypot(e[0] - p[0], e[1] - p[1]) < 0.3)) continue
         taken.add(next)
+        bridgeOf.set(edges.length, bridge)
         edges.push(flat(next.row, 3, aroundPoint(next.pts, p, CROSSING_ROAD_M)))
       }
     }
   }
-  return { v: 1, edges, junctions: [], crossings: [], bridges, portals: [], duals: [] }
+  return { graph: { v: 1, edges, junctions: [], crossings: [], bridges, portals: [], duals: [] }, bridgeOf }
 }
 
 /** The part of a polyline within `reachM` along it of the place nearest to `at`. */
@@ -2457,6 +2472,29 @@ function aroundPoint(pts: [number, number][], at: [number, number], reachM: numb
     return i
   }
   return dense.slice(run(-1), run(1) + 1)
+}
+
+const GAUGE_ROAD_M = 3
+const GAUGE_CELL_M = 20
+/** Mapped tracks farther than this from the game line belong to other lines. */
+const GAUGE_LINE_M = 30
+
+/** Whether a point lies within the clearance of a running track or of a mapped track beside it. */
+function trackGauge(kit: StationKitData, placer: KitPlacer): (x: number, z: number) => boolean {
+  const cells = new Map<string, [number, number][]>()
+  for (const rail of kit.rails ?? []) walkPolyline(outlineFromFlat(rail, 0, 0.1), 2, (a, l) => {
+    const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l, key = `${Math.floor(x / GAUGE_CELL_M)},${Math.floor(z / GAUGE_CELL_M)}`
+    if (!cells.has(key)) cells.set(key, [])
+    cells.get(key)!.push([x, z])
+  })
+  return (x, z) => {
+    const left = placer.track(x, z)[1]
+    if (left < GAUGE_ROAD_M && left > -TERMINUS_TRACK_SPACING_M - GAUGE_ROAD_M) return true
+    if (Math.abs(left) > GAUGE_LINE_M) return false
+    const i = Math.floor(x / GAUGE_CELL_M), j = Math.floor(z / GAUGE_CELL_M)
+    for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) if (cells.get(`${i + u},${j + v}`)?.some(([a, b]) => Math.hypot(a - x, b - z) < GAUGE_ROAD_M)) return true
+    return false
+  }
 }
 
 /** Deck half width outside each track, and the drawn bed the beams must hide. */
@@ -2545,6 +2583,8 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   const decks = opts?.surveyedCutting ? carryDecksOverCuttings(rg, edgePts, edgeDecs, solveRoadGraphElevations(rg, edgePts, edgeDecs, junctionPolys).edgeEndJunc, placer, opts.surveyedCutting) : null
   const elev = solveRoadGraphElevations(decks?.graph ?? rg, edgePts, edgeDecs, junctionPolys)
 
+  const overTrack = opts?.surveyedCutting ? trackGauge(kit, placer) : undefined
+
   // 1. Setback-trimmed near road edges (0-2 km) with bridge clearance profiles & noBallastCut preservation.
   const paths: RibbonPath[] = []
   for (let ei = 0; ei < rg.edges.length; ei++) {
@@ -2571,12 +2611,12 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   }
 
   if (opts?.surveyedCutting && omitCorridor) {
-    const far = corridorCrossings(kit, placer)
+    const { graph: far, bridgeOf } = corridorCrossings(kit, placer)
     const farPts = far.edges.map((row) => outlineFromFlat(row, 3, 0.1))
     const farDecs = far.edges.map(decodeKitRoad)
     const farDecks = carryDecksOverCuttings(far, farPts, farDecs, [], placer, opts.surveyedCutting)
     const farElev = solveRoadGraphElevations(farDecks.graph, farPts, farDecs, [])
-    const kept = far.edges.map((_, ei) => ei).filter((ei) => !farDecks.dropped.has(ei) && (!farDecs[ei].bridge || farDecks.floorAt.has(ei)))
+    const kept = far.edges.map((_, ei) => ei).filter((ei) => !farDecks.dropped.has(ei) && (farDecks.floorAt.has(ei) || (!farDecs[ei].bridge && farDecks.floorAt.has(bridgeOf.get(ei) ?? ei) === bridgeOf.has(ei))))
     const farPaths: RibbonPath[] = kept.map((ei) => ({
       pts: farPts[ei],
       bands: [{ half: farDecs[ei].halfWidthM, colour: asphalt, lift: roadLiftM(farDecs[ei].cls), oneway: farDecs[ei].oneway }],
@@ -2587,7 +2627,7 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       isRailBridge: farElev.edgeIsRailBridge[ei],
       ...(farDecks.floorAt.has(ei) ? { floorAt: farDecks.floorAt.get(ei) } : {})
     }))
-    yield* ribbons(placer, ex, opts.farCrossings ?? acc, farPaths, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_NEAR_M, skirts: true, rampSides: opts.rampSides })
+    yield* ribbons(placer, ex, opts.farCrossings ?? acc, farPaths, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_NEAR_M, skirts: true, rampSides: opts.rampSides, overTrack })
   }
 
   // 2. Preserve 2-10.5 km corridor roads from kit.roads outside ROAD_NEAR_MAX_M unless replaced by the Road Stage B2 terrain splat.
@@ -2606,7 +2646,7 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     }
   }
 
-  yield* ribbons(placer, ex, acc, paths, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, rampSides: opts?.rampSides })
+  yield* ribbons(placer, ex, acc, paths, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, rampSides: opts?.rampSides, overTrack })
 
   // 3. Unified non-overlapping CCW junction fill polygons (plain asphalt, zero centreline dashes).
   emitJunctionPolygons(rg, junctionPolys, elev.junctionDy, placer, ex, acc, maxDistM, decks?.junctionFloor)

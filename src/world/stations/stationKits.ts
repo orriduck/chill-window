@@ -3,7 +3,7 @@ import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../G
 import type { StationPackLoader } from './StationPackLoader'
 import type { YardGrass } from './yardGrass'
 import { terminusFoldForStop } from '../terminus'
-import { departureProfile, departureProfileHeight, isMeasuredStop } from '../railProfile'
+import { departureCover, departureProfile, departureProfileHeight, isMeasuredStop } from '../railProfile'
 import type { HouseFootprints } from './houseFootprints'
 import { applyTrackside, cutRiver, riverAt, tracksideFromJson, viaductTracks, type Trackside, type TracksideJson } from './trackside'
 
@@ -473,7 +473,7 @@ function besideLine(y: number, s: number, k: NonNullable<ReturnType<typeof neare
   if (fold === null) return applyTrackside(terrain.trackside, y, k.along, lateralM, trackElev, trackElev, 0)
   const past = s - fold
   const profile = departureProfile(k.id)
-  return profile && past > 0 ? applyTrackside(terrain.trackside, y, past, lateralM, trackElev, stopY + departureProfileHeight(profile, past), foot ? ease((1 - foot.open - 0.36) / 0.1) : 0) : y
+  return profile && past > 0 ? applyTrackside(terrain.trackside, y, past, lateralM, trackElev, stopY + departureProfileHeight(profile, past), foot ? departureCover(profile, past) : 0) : y
 }
 
 /** Whether the line stands on the masonry viaduct of a kit, which has its own parapets. */

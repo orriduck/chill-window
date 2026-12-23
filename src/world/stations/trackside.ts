@@ -46,7 +46,12 @@ const SIDE_FADE_M = 45
 /** Nothing rises above the bed this close to the line. The second track lies on the right. */
 const BED_LEFT_M = 7.5
 const BED_RIGHT_M = 11.5
+const BED_BELOW_RAIL_M = 0.4
 const COVER_M = 0.9
+/** The fill over a bore is level this far from its middle, which lies between the two tracks, then falls to the ground. */
+const COVER_LEVEL_M = 7
+const COVER_MIDDLE_M = 2.1
+const COVER_GRADE = 0.6
 
 export const COVER_CEILING_M = 6.3
 
@@ -141,9 +146,10 @@ export function tracksideShare(t: Trackside, pastFoldM: number, lateralM: number
 
 /**
  * Terrain height beside the line. `y` is the height without the survey, `railY` the drawn rail,
- * `surveyRailY` the surveyed one. Inside a covered stretch (`cover` 0..1) the ground closes over the bore.
+ * `surveyRailY` the surveyed one. The ground closes over the bore `coverM` metres inside a covered stretch (0 outside).
+ * The fill is narrow at the headwall and wider farther in.
  */
-export function applyTrackside(t: Trackside, y: number, pastFoldM: number, lateralM: number, railY: number, surveyRailY: number, cover: number): number {
+export function applyTrackside(t: Trackside, y: number, pastFoldM: number, lateralM: number, railY: number, surveyRailY: number, coverM: number): number {
   const share = tracksideShare(t, pastFoldM, lateralM)
   if (share <= 0) return y
   const lat = Math.abs(lateralM)
@@ -154,9 +160,12 @@ export function applyTrackside(t: Trackside, y: number, pastFoldM: number, later
     const u = Math.max(0, (lat - OPENING_HALF_M) / (OPENING_OUTER_M - OPENING_HALF_M))
     return railY + depth + (ground - railY - depth) * u
   }
-  const roof = railY + COVER_CEILING_M + COVER_M
+  if (coverM > 0) {
+    const roof = railY + COVER_CEILING_M + COVER_M - Math.max(0, Math.abs(lateralM - COVER_MIDDLE_M) - COVER_LEVEL_M - coverM) * COVER_GRADE
+    return y + (Math.max(roof, ground) - y) * share
+  }
   const bed = lateralM > 0 ? BED_RIGHT_M : BED_LEFT_M
-  const open = lat <= t.offsets[0] ? y : lat <= bed ? y + (Math.min(ground, y) - y) * ((lat - t.offsets[0]) / (bed - t.offsets[0])) : ground
-  const covered = Math.max(roof, ground)
-  return y + (open + (covered - open) * cover - y) * share
+  const level = Math.min(y, railY - BED_BELOW_RAIL_M)
+  const open = lat <= t.offsets[0] ? level : lat <= bed ? level + (Math.min(ground, level) - level) * ((lat - t.offsets[0]) / (bed - t.offsets[0])) : ground
+  return y + (open - y) * share
 }

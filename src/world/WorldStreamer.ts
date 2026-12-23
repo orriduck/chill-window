@@ -57,6 +57,7 @@ import {
   isCityCover,
   isBelowWaterPlane,
   isSurveyedCorridor,
+  isSurveyedCover,
   evaluateElevation,
   evaluateSurveyLift,
   WorldSpline,
@@ -2909,7 +2910,10 @@ export class WorldStreamer {
         const tfB = samples[r + 1].tunnelFactor
         const isSubseaRow = samples[r].tunnelStyle === 'subsea' || samples[r + 1].tunnelStyle === 'subsea'
         // Open strictly the portal transition row-pair framed by tunnel portal (zero sagging snow veil inside arch!)
-        const openPortal = (tfA < 0.46 && tfB >= 0.36) || (tfA >= 0.36 && tfB < 0.46)
+        const city = (tfA > 0.3 || tfB > 0.3) && isCityCover(samples[r].s)
+        const openPortal = city
+          ? isSurveyedCover(samples[r].s) !== isSurveyedCover(samples[r + 1].s)
+          : (tfA < 0.46 && tfB >= 0.36) || (tfA >= 0.36 && tfB < 0.46)
         const portalCols = isSubseaRow
           ? [cCenterLeft, cCenterRight, cTrack2Right, cSubseaRight]
           : [cCenterLeft, cCenterRight, cTrack2Right]

@@ -19,7 +19,7 @@ import { DOUBLE_TRACK_CENTER_LAT_M, DOUBLE_TRACK_SPACING_M, getLegAtDistance } f
 import { onStationKitViaduct, underYardGantry } from '../stations/stationKits'
 import { TERMINUS_CAR_COUNT, TERMINUS_CAR_PITCH_M } from '../terminus'
 import { FENCE_MIN_BUILT, legScapeCover } from '../legScape'
-import { computeViaductFactor, isSurveyedCorridor, MIN_CURVE_RADIUS_M, type SplineSample } from '../WorldSpline'
+import { computeViaductFactor, isCityCover, isSurveyedCorridor, MIN_CURVE_RADIUS_M, type SplineSample } from '../WorldSpline'
 
 export { WIRE_FADE_END_M, WIRE_FADE_START_M, WIRE_MIN_SCREEN_PX, WIRE_PHYSICAL_HALF_WIDTH_M }
 
@@ -34,6 +34,8 @@ export const CATENARY_FAR_MAX_AHEAD_M = 2400
 /** Longitudinal spacing between double-track catenary portals (s mod 60 = 15, 45). */
 export const CATENARY_MAST_PITCH_M = 30
 
+/** The upper wire under the ceiling of a covered cutting. */
+const BORE_MESSENGER_M = 6.05
 /** Wire geometry spans strictly past WIRE_FADE_END_M so wires never snap off abruptly in mid-air. */
 export const WIRE_GEOM_BACK_M = 360
 export const WIRE_GEOM_AHEAD_M = 380
@@ -501,7 +503,8 @@ export class RailwayContinuitySystem {
     const stepM = 4
     const startS = Math.floor((centerS - WIRE_GEOM_BACK_M) / stepM) * stepM
     const endS = Math.ceil((centerS + WIRE_GEOM_AHEAD_M) / stepM) * stepM
-    const messengerY = (s: number, baseY: number): number => {
+    const messengerY = (s: number, baseY: number, bore: boolean): number => {
+      if (bore) return baseY + BORE_MESSENGER_M
       const spanU = ((((s - 15) % 30) + 30) % 30) / 15 - 1
       return baseY + 6.38 - 0.18 * (1 - spanU * spanU)
     }
@@ -532,7 +535,7 @@ export class RailwayContinuitySystem {
       const smp = ctx.sampleLocal(s)
       if (prevSmp) {
         const isSteelTruss = prevSmp.viaductFactor > 0.35 && prevSmp.bridgeVariant === 'steel-truss'
-        if (ctx.hasOverhead?.(s) !== false && ctx.hasOverhead?.(prevSmp.s) !== false && prevSmp.tunnelFactor <= 0.28 && smp.tunnelFactor <= 0.28 && !isSteelTruss) {
+        if (ctx.hasOverhead?.(s) !== false && ctx.hasOverhead?.(prevSmp.s) !== false && (isCityCover(s) || (prevSmp.tunnelFactor <= 0.28 && smp.tunnelFactor <= 0.28)) && !isSteelTruss) {
           const t2A = ctx.track2LateralM(prevSmp.s)
           const t2B = ctx.track2LateralM(smp.s)
           for (let ti = 0; ti < 2; ti++) {
@@ -543,7 +546,7 @@ export class RailwayContinuitySystem {
             const bx = smp.pos.x + smp.flatRight.x * latB
             const bz = smp.pos.z + smp.flatRight.z * latB
             pushWireQuad(ax, prevSmp.pos.y + 5.65, az, bx, smp.pos.y + 5.65, bz)
-            pushWireQuad(ax, messengerY(prevSmp.s, prevSmp.pos.y), az, bx, messengerY(smp.s, smp.pos.y), bz)
+            pushWireQuad(ax, messengerY(prevSmp.s, prevSmp.pos.y, prevSmp.tunnelFactor > 0.28), az, bx, messengerY(smp.s, smp.pos.y, smp.tunnelFactor > 0.28), bz)
           }
         }
       }

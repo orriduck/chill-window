@@ -58,6 +58,7 @@ import type { KitLineRow, KitTrackGraph } from './kitTrackGraph'
 import { WIRE_FADE_END_M, createCatenaryWireMaterial, wirePxScale } from '../trackside/catenaryWire'
 import { createStreetPropGeometries, streetPropColourHex } from './streetPropGeometry'
 import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
+import { isSurveyedCover } from '../WorldSpline'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
 import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitGrass, setStationKitPanoramaFor, setStationKitTreesFor, setYardGantries, stationKitCorridor, stationKitHero, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
 import { kitFootprints } from './houseFootprints'
@@ -120,6 +121,8 @@ const TERMINUS_HALL_AHEAD_M = 4
 const TERMINUS_STRAIGHT_M = 2_000
 /** `along` given to points near a terminus's departure line beyond the junction: before the yard, so only the line corridor applies. */
 const DEPARTURE_ALONG_M = 100_000
+/** Farther than the ground the kit keeps clear beside a line. */
+const DEPARTURE_SIDE_M = 120
 const YARD_MARGIN_M = 6
 /** The main platform's outer end; surveyed tracks stop this far before platforms and sidings. */
 const PLATFORM_ALONG_M = -300
@@ -351,6 +354,11 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
   const terrain = stationKitTerrain(stationKitsInRange(stopS, 1)[0]?.id ?? '')
   const fx = smp.tangent.x / fl, fz = smp.tangent.z / fl
   const path = kitGamePath(spline, stopS, anchor)
+  /** The departure line of a terminus can bend round the head of the station, into the ground ahead of the buffers. */
+  const onDeparture = (x: number, z: number): { s: number; left: number } | null => {
+    const w = path(x, z)
+    return Math.abs(w.left) < DEPARTURE_SIDE_M && alongFromStop(w.s, stopS) > foldAlong + TERMINUS_STUB_M + TERMINUS_JUNCTION_M && !isSurveyedCover(w.s) ? w : null
+  }
   // Neighbouring points share the corners of one terrain triangle.
   const ring0Memo = new Map<number, number>(), ring1Memo = new Map<number, number>(), ring2Memo = new Map<number, number>()
   return {
@@ -363,7 +371,10 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       placerWork.samples++
       const a = fx * x + fz * z
       const straight = smp.flatLeft.x * x + smp.flatLeft.z * z
-      if (a > foldAlong && Math.hypot(x, z) < TERMINUS_STRAIGHT_M) return [a, straight]
+      if (a > foldAlong && Math.hypot(x, z) < TERMINUS_STRAIGHT_M) {
+        const w = onDeparture(x, z)
+        return w ? [-DEPARTURE_ALONG_M, w.left] : [a, straight]
+      }
       const w = path(x, z)
       const along = alongFromStop(w.s, stopS)
       if (along < foldAlong) return [along, w.left]
@@ -433,7 +444,8 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       placerWork.samples++
       const a = fx * x + fz * z
       if (Number.isFinite(foldAlong) && ((a > foldAlong && Math.hypot(x, z) < TERMINUS_STRAIGHT_M) || ga > foldAlong)) {
-        return 0
+        const d = a > foldAlong ? onDeparture(x, z) : null
+        return d ? spline.sampleLocal(d.s).worldPos.y - anchor.y : 0
       }
       const w = path(x, z)
       return spline.sampleLocal(w.s).worldPos.y - anchor.y

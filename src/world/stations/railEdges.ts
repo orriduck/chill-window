@@ -111,15 +111,30 @@ function pointsAlong(flat: readonly number[], offset: number, step: number, visi
 
 const hash = (n: number) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v) }
 
+/** Rows every `ROW_M`, and one more just before each end of a cover: a wall runs on to the headwall, which hides that row. */
+export function rowsToCovers(first: number, last: number, covered: (pastFoldM: number) => boolean): number[] {
+  const out: number[] = []
+  for (let past = first; past <= last; past += ROW_M) {
+    out.push(past)
+    if (past + ROW_M > last || covered(past) === covered(past + ROW_M)) continue
+    let lo = past, hi = past + ROW_M
+    const inside = covered(lo)
+    while (hi - lo > 0.05) { const mid = (lo + hi) / 2; if (covered(mid) === inside) lo = mid; else hi = mid }
+    const end = inside ? hi : lo
+    if (end - past > 0.5 && past + ROW_M - end > 0.5) out.push(end)
+  }
+  return out
+}
+
 /** Builds the edges into one accumulator per stretch of `EDGE_CHUNK_M` and returns the trees of the rims as [along, left] in decimetres. */
 export function buildRailEdges(kit: StationKitData, placer: KitPlacer, side: Trackside, covered: (pastFoldM: number) => boolean, chunkOf: (index: number) => Acc, style: EdgeStyle, openSide: (pastFoldM: number) => -1 | 1 | 0): number[] {
   const first = side.startM, last = side.startM + (side.rows - 1) * side.stepM - 100
   const rows: EdgeRow[] = []
   /** The yard tracks still fan out in front of a viaduct: an edge there would cross them. */
   const yardEnd = (past: number) => side.gap !== undefined && side.viaduct !== undefined && past > side.gap[1] - 1 && past < side.viaduct.fromM
-  for (let past = first; past <= last; past += ROW_M) {
+  for (const past of rowsToCovers(first, last, covered)) {
     const p = placer.departure!(past)
-    rows.push({ past, x: p.x, z: p.z, y: p.y, rx: -p.lx, rz: -p.lz, open: hasTrackside(side, past, 100) && !covered(past) && !covered(past - 6) && !covered(past + 6) && openingDepth(side, past) === null && viaductTracks(side, past) === null && !yardEnd(past) })
+    rows.push({ past, x: p.x, z: p.z, y: p.y, rx: -p.lx, rz: -p.lz, open: hasTrackside(side, past, 100) && !covered(past) && openingDepth(side, past) === null && viaductTracks(side, past) === null && !yardEnd(past) })
   }
   const toWorld = (a: number, l: number): [number, number] => [placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l]
   const houses = new PointGrid(20), roads = new PointGrid(20)
