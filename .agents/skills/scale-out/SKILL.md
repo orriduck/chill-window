@@ -12,6 +12,7 @@ This skill is the **master index and router**. Load the specialized modular doma
 
 | Domain | Skill | Owns |
 | --- | --- | --- |
+| **A whole area (station + line)** | [`area-design`](../area-design/SKILL.md) | Order of work, area cards, checks before a PR, many areas at once |
 | **Station surroundings (0–10 km)** | [`station-surroundings-10km`](../station-surroundings-10km/SKILL.md) | OSM Rings A/B/C/D + corridor, `streets.mjs`, Road Stages A1–B2 (`roadGraph` + `roads.png` SDF), `coastline.mjs`, steep-slope grounding, seasonal snowline & zero-texture apron detail, Pack v2 |
 | **Station craft** | [`station-craft`](../station-craft/SKILL.md) | Tier 1 sculpted Blender 5.3 hubs & Tier 2 parametric `station_tier2.py` + `arch/*.arch.json`, `PLATFORM_TOP_Y = 0.96 m`, shared PBR, operator signage/clocks/sockets, `check-station-heroes`, legacy-asset audit |
 | **Railway craft** | [`railway-craft`](../railway-craft/SKILL.md) | `realTrack` tracing, `overrides.json`, `LINE_VIA`/`maxTurnDeg`, `ALLOW_TUNNEL_SNAP`, terminus/through-reverse/Schleife routing, ballast clearance, trackside furniture/signals/sleepers/bridges, Border Neutral Section hook |

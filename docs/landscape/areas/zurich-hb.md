@@ -1,0 +1,85 @@
+# Area card: Zürich HB, and the line to Sargans
+
+The filled example. State on 2026-12-23, v2.4.253. The method is in the [`area-design`](../../../.agents/skills/area-design/SKILL.md) skill.
+
+## 1. Place
+
+| Field | Value |
+| --- | --- |
+| Station | `zurich-hb`, Switzerland, hub, terminus |
+| Stop and range | Route 0 m. Kit to 10.5 km, open line to Sargans at 91,152 m |
+| Travel bearing, open side | 111.8°. The lake is on the left; the default seat looks to the right |
+| Line out | Surface line through Wiedikon and Enge, then the left shore of the lake. **Not** the tunnel to Thalwil |
+| Reference card | [`stations/zurich-hb.md`](../stations/zurich-hb.md) |
+
+## 2. Inputs
+
+| Input | State | File or source | Height datum, licence, trap |
+| --- | --- | --- | --- |
+| Traced line | have | [`osm/zurich-hb.line.json`](../stations/osm/zurich-hb.line.json) | ODbL. 3 to 6.4 m off the map up to 9.9 km |
+| Rail height | have, departure only | `data/rail-network/swiss/zurich-wiedikon-sargans-profile.json.gz` on branch `data/global-rail-network` (Git LFS; never commit it to `main`) | swissTLM3D, LN02, © swisstopo. The first metre is the buffer stop, 47 m from the fold of the game line |
+| Ground, whole disk | have | `public/stations/zurich-hb.terrain.json`, 75 m | swissALTI3D, LN02, © swisstopo |
+| Ground beside the line | have, 1.3 to 13.8 km | `trackside` block of the same file, every 10 m, out to 42 m | From the 2 m tiles. A second railway in a cut leaves pits |
+| Tracks | have, to 10.5 km | Kit field `railM` | ODbL |
+| Buildings, roads, water | have | `public/stations/zurich-hb.json` | ODbL. Many crossings have no level tag |
+| Mountains beyond 9 km | **missing** | `farskyline.py` was not run: 41 directions under 1.5° | A trial run raises 32 directions and leaves 17 low |
+| Land beside the open line | have, 8 to 88 km | `src/generated/legScape.ts` | Height tiles are metres off on lakes: levels come from the map |
+| Houses beside the open line | have, 8.4 to 84 km | `src/generated/legTowns.ts` | ODbL. Most heights are estimates |
+| Station building | have | `public/stations/zurich-hb.hero.glb` | |
+
+## 3. Videos
+
+Watch only. Copy nothing.
+
+| Link | Shows | Valid |
+| --- | --- | --- |
+| [IC3 to Chur](https://www.youtube.com/watch?v=KImLOHR2NyQ) | Cab view, leaves from Track 10 | 0 to about 2.5 km. Then it takes the tunnel |
+| [S25 to Ziegelbrücke](https://www.youtube.com/watch?v=r7sL9khwHiE) | Cab view, left shore of the lake | Used for the walls and fences to 13.7 km |
+| [S8 to Pfäffikon SZ](https://www.youtube.com/watch?v=4AWYyeRmQN8) | Cab view, left shore of the lake | Used for the walls and fences to 13.7 km |
+
+## 4. Views
+
+Seat: 0, 300, 850 m, 1.8, 2.6, 5.3, 7.6, 11, 20, 50 and 81 km. From above: 11, 11.6, 13, 17, 25, 88 and 89 km. Night: 2.25, 7 and 13 km.
+
+## 5. Strip list (short form)
+
+| From, to (m) | Left | Right | Level | Source |
+| --- | --- | --- | --- | --- |
+| 0, 400 | Hall, platforms | Hall, platforms | Level | OSM, photos |
+| 400, 1,200 | Yard, parked trains | Yard | Level | OSM, video |
+| 1,300, 2,900 | Wall, planted slope | Stone wall, street above | Rail about 7 m deep, streets over it | Survey, video |
+| 2,900, 5,000 | Two covered stretches | Same | Rail in concrete boxes | Survey |
+| 5,000, 10,500 | Lake, low noise walls | Houses, walls | Shore up to 21 m under the rail; 13 openings under the line | Survey, video |
+| 10,500, 45,000 | Lake, towns | Towns, hills | On the shore | legScape, legTowns |
+| 45,000, 58,000 | Linth plain | Plain, hills | Flat | legScape |
+| 58,000, 75,500 | Walensee, Churfirsten behind it | Steep hills | On the shore | legScape |
+| 75,500, 91,152 | Seez valley | Seez valley | Rail height eases to the general line from 76 to 86 km | legScape |
+
+## 6. Known traps
+
+- The front once faced the wrong street. Put the footprint and the aerial photo in the station frame first.
+- The arrival and departure lines run side by side for 1.4 km. Give both one height.
+- The general water plane lies at height 0. Hide it where the rail runs near that level.
+
+## 7. Budget left
+
+- Pack: 1,496 of 1,536 KB gzip. It is almost full.
+- Draw calls from the moving seat, limit 220: 236 at 5.3 km, 254 at 7.6 km, 233 at 11 km, 235 at 20 km, 214 at 50 km.
+- Frame rate: **not run** since the open line went live. The display was off.
+
+## 8. Work packages
+
+| Package | State | Next step |
+| --- | --- | --- |
+| A Data | done | |
+| B Ground and tracks | done | Viaduct at 1,363 m is missing |
+| C Roads and edges | done to 13.7 km | Footbridge Negrellisteg (OSM way 39429386); bridge drains and bearings |
+| D Station building | done | |
+| E Hand-over | done | Run `farskyline.py`; gardens and small roads stop at 10.5 km; bridges after 14 km have no model |
+
+## 9. Record
+
+- PRs #493 to #499, 25 rounds. The station hall came before that, in #490.
+- **Measured:** line, rail height to 76 km, ground beside the line, lake levels, house positions and ground sizes.
+- **Estimated:** most house heights, wall heights, colours, and the rail between 76 and 91 km.
+- **Top gap left:** gardens, small roads and parked cars stop where the kit ends.

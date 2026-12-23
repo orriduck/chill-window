@@ -1,0 +1,110 @@
+# Area card: Innsbruck Hbf
+
+Ready to start. It holds only the inputs that we have on 2026-12-23. The method is in the [`area-design`](../../../.agents/skills/area-design/SKILL.md) skill. Nobody has built this area with the method yet.
+
+## 1. Place
+
+| Field | Value |
+| --- | --- |
+| Station | `innsbruck-hbf`, Austria, regional, through station |
+| Stop and range | Route 268,186 m. Area 257,686 to 278,686 m |
+| Travel bearing | 10.9° at the platform. In game the platform is on the left |
+| Line in | Arlbergbahn from the west: 47.2637, 11.2631 at 11.8 km before the stop |
+| Line out | Lower Inn valley to the east: 47.2821, 11.5391 at 11.5 km after the stop |
+| Stops before and after | Sargans, 177 km before. Salzburg Hbf, 163 km after |
+| Reference card | [`stations/innsbruck-hbf.md`](../stations/innsbruck-hbf.md) |
+
+The earlier kit work and its lessons: [`scale-out`](../../../.agents/skills/scale-out/SKILL.md), "Innsbruck Hbf (station 3)".
+
+## 2. Inputs
+
+| Input | State | File or source | Height datum, licence, trap |
+| --- | --- | --- | --- |
+| Traced line | have | [`osm/innsbruck-hbf.line.json`](../stations/osm/innsbruck-hbf.line.json) | ODbL. The tool reports 2.7 m largest error in, 2.5 m out. Confirm the line out with the map |
+| Rail height | **missing** | No survey found yet. The game uses its general profile | Without it, do not start package C |
+| Ground, whole disk | have, coarse | `public/stations/innsbruck-hbf.terrain.json`, 150 m | AWS height tiles, zoom 12. It blurs every bank and viaduct |
+| Ground beside the line | **missing** | Candidate: [laser scan of Land Tirol](https://tirol.gv.at/sicherheit/geoinformation/geodaten-tiris/laserscandaten), 0.5 m GeoTIFF | Confirm the licence of this product first. The [general terms](https://tirol.gv.at/data/nutzungsbedingungen) name CC BY 4.0 with extra conditions. Confirm the height datum |
+| Tracks of the yard and beside the line | **missing** | Run `rails`, then `kit` | The kit holds 388 older, simplified track rows and no `railM`. So there is no yard grass |
+| Buildings, roads, water | have | `public/stations/innsbruck-hbf.json` | ODbL. 51 % of the heights are tagged |
+| Mountains beyond 9 km | **missing** | `farskyline.py innsbruck-hbf 47.263831 11.4011382` | 19 directions under 1.5°: 60° to 82° and 258° to 270°, both along the valley. A trial run leaves 1 |
+| Land beside the open line | **missing** | `legscape.py`, after it is freed ([`TOOLS.md`](TOOLS.md)) | Needs a rail height for each leg |
+| Houses beside the open line | **missing** | `legtowns.py`, after it is freed | Needs the Austrian OSM extract (818 MB) |
+| Station building | have, parametric | `public/stations/innsbruck-hbf.hero.glb`, [`arch` file](../stations/arch/innsbruck-hbf.arch.json) | OSM has one level for the hall. Do not trust 4 m as its height |
+| Track survey of the data branch | have, not opened | `data/rail-network/stations/innsbruck-hbf.json.gz` on branch `data/global-rail-network` (Git LFS) | The content is not checked here |
+
+## 3. Videos and pictures
+
+| Link | Shows | Valid |
+| --- | --- | --- |
+| [Cab ride Innsbruck to Salzburg](https://www.youtube.com/watch?v=eT4PZ663qbU) | Line out | **Not checked.** Confirm the line first |
+| [Cab ride Innsbruck Hbf to Schwarzach-St. Veit](https://www.youtube.com/watch?v=5RBCCqstLsY) | Line out | **Not checked.** It may leave the line of the game later |
+| Line in, from Landeck | **Missing.** One search found no video | |
+| 35 photos | [`refs/innsbruck-hbf.json`](../stations/refs/innsbruck-hbf.json) | Station and city |
+
+There is no matched picture yet for arrival, departure, skyline or horizon. The five known camera points all show the station square.
+
+## 4. Views
+
+Use the sheet of [`CHECKS.md`](CHECKS.md) with its 12 distances. Taken on 2026-12-23, it shows:
+
+| Fault today | Where | Check |
+| --- | --- | --- |
+| Pale houses hang on the mountain side | -0.4, 0.4 and 1 km, looking north | 2 |
+| The horizon is flat and blue, like a sea | -10, -6 and 6 km | 1 |
+| The city stops, then only forest | Between 10 and 11.6 km, both sides | 3 |
+| The line runs on flat ground where the map has a viaduct | 0.4 and 1 km | Strip list |
+| Bare brown ground beside the tracks | -1 to 1 km | |
+
+## 5. Strip list (start)
+
+Computed from OSM: roads that cross the traced line. **Level** is only what the tags say. Footpaths are left out. No tag means that the level is not known.
+
+| At (m) | What crosses | Level by tag |
+| --- | --- | --- |
+| -6,478 | Residential road | None |
+| -5,909 | Secondary road | Bridge |
+| -4,587 | Small road | None |
+| -3,407, -3,392 | Secondary road | Bridge |
+| -3,096 to -2,976 | Motorway and ramp | Bridge |
+| -2,509 | Residential road | Road in a tunnel |
+| -1,307 | Tertiary road | Bridge |
+| -1,136, -743 | Primary roads | Bridge |
+| **265 to 2,112** | **The railway itself is on a viaduct.** Roads pass under it at 279, 293, 527, 726, 961, 1,184 and 1,578 m | Rail: bridge and viaduct |
+| 2,132 | Primary road | None |
+| 2,789 | Residential road | Bridge |
+| 6,262, 6,265 | Primary ramp, tertiary road | Bridge |
+| 7,169, 8,932 | Primary road | Bridge |
+
+Still to fill: both sides within 50 m, and the heights.
+
+## 6. Known traps
+
+- The tracer first took the Brenner line to the south. `LINE_VIA` pins the line in. Check the end points again after each `track` run.
+- The stop slides 60 m along a curved platform. Another value moves the stop to another track.
+- A new `kit` run drops the far mountains. Run `farskyline.py` after it.
+- Lake code does not apply: there is no lake, and the Inn needs its own level.
+- The mountains rise to 17.4° from the stop. Look up from the seat, not only ahead.
+
+## 7. Budget left
+
+- Pack: 889 of 1,536 KB gzip. 647 KB are left. At Zürich the finished area needed 1,496 KB.
+- Draw calls and frame rate: **not measured** for this area.
+
+## 8. Work packages
+
+| Package | State | Next step |
+| --- | --- | --- |
+| Shared step | open | Free the tools ([`TOOLS.md`](TOOLS.md), last section). One PR, alone |
+| A Data | open | 1. `rails` and `kit`. 2. `farskyline.py`. 3. Land Tirol laser scan: licence, datum, tiles. 4. Rail height |
+| B Ground and tracks | waits for A | Yard grass and ballast come from `railM` |
+| C Roads and edges | waits for A | **Top gap:** the viaduct from 265 to 2,112 m. It needs an Austrian `EdgeStyle` |
+| D Station building | can start now | Compare the hall with the photos |
+| E Hand-over | waits for A and the shared step | `maxSlope` first: it is small and removes the houses on the mountain |
+
+**If the rail height stays missing:** take the ground height from the laser scan on the open line, where the rail lies on the ground. Do not do this on the viaduct. Mark the result as estimated.
+
+**First PR:** `rails`, `kit`, `farskyline.py` and `maxSlope`. It needs no new source and removes two of the five faults.
+
+## 9. Record
+
+Not started.
