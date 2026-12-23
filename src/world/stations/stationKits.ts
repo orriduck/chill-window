@@ -1,6 +1,7 @@
 import { TRACK_CROWN_BELOW_RAIL_M } from '../WorldSpline'
 import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../GlobalRailNetwork'
 import type { StationPackLoader } from './StationPackLoader'
+import type { YardGrass } from './yardGrass'
 
 /**
  * Stations that have a surroundings kit (`public/stations/<id>.json`, built by `npm run refs:stations -- kit`, served from
@@ -480,6 +481,8 @@ export interface StationKitBuiltUp {
   corridor?: Map<number, number>
   /** True on the ballast between the surveyed tracks of a railway yard. */
   yardAt?: (along: number, left: number) => boolean
+  /** Blade grass between and beside the surveyed tracks. */
+  grass?: YardGrass
   /** OSM land cover 0-10 km in the same frame: `n` x `n` cells of `cellM`, row = along, column = left. */
   landCover?: { cellM: number; n: number; codes: Uint8Array }
 }
@@ -531,12 +534,45 @@ export function stationKitTreeKeep(wx: number, wz: number): number {
 }
 
 /** Railway yard of a loaded kit: no trees, shrubs, rocks or line fences stand between its tracks. */
-function insideStationKitYard(wx: number, wz: number): boolean {
+export function insideStationKitYard(wx: number, wz: number): boolean {
   for (const b of builtUps.values()) {
     const dx = wx - b.originX, dz = wz - b.originZ
     if (b.yardAt?.(dx * b.fx + dz * b.fz, dx * b.lx + dz * b.lz)) return true
   }
   return false
+}
+
+let grassVersion = 0
+
+export function setStationKitGrass(key: string, grass: YardGrass | undefined): void {
+  const kit = builtUps.get(key)
+  if (!kit || !grass) return
+  kit.grass = grass
+  grassVersion++
+}
+
+/** Changes whenever the kit cities or their grass change. */
+export function stationKitGrassVersion(): number {
+  return builtUpVersion + grassVersion
+}
+
+/** Grass that a loaded kit city keeps at world (wx, wz) beside its tracks. */
+export function stationKitGrassNear(wx: number, wz: number): boolean {
+  for (const b of builtUps.values()) {
+    const dx = wx - b.originX, dz = wz - b.originZ
+    if (b.grass?.near(dx * b.fx + dz * b.fz, dx * b.lx + dz * b.lz)) return true
+  }
+  return false
+}
+
+export function stationKitGrassAt(wx: number, wz: number, noise: number): number {
+  let share = 0
+  for (const b of builtUps.values()) {
+    if (!b.grass) continue
+    const dx = wx - b.originX, dz = wz - b.originZ
+    share = Math.max(share, b.grass.at(dx * b.fx + dz * b.fz, dx * b.lx + dz * b.lz, noise))
+  }
+  return share
 }
 
 const DEFAULT_KIT_KEY = '__default__'

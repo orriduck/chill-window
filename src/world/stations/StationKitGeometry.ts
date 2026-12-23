@@ -59,6 +59,8 @@ export interface StationKitData {
   ct?: number[][]
   /** Radius (m) to which roads, water and city ground are drawn; 2 km when absent. */
   rM?: number
+  /** Cells beside the surveyed tracks where blade grass may stand (tools/station-packs/yardGrass.mjs). */
+  grass?: { cellM: number; rows: number[][] }
   /** Set when the outline rows are stored as steps (kitRows.ts). */
   delta?: number
   skyline: { far: (number | null)[]; outer: (number | null)[]; terrain: (number | null)[] }
@@ -3116,7 +3118,7 @@ interface WaterArea {
   l1: number
 }
 
-function ringContains(ring: [number, number][], a: number, l: number): boolean {
+export function ringContains(ring: [number, number][], a: number, l: number): boolean {
   let inside = false
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const [ai, li] = ring[i]
@@ -3416,10 +3418,10 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
   }
 }
 
-const GROUND_CELL_M = 40
+export const GROUND_CELL_M = 40
 const PAVING = [0x8e8a81, 0x87847c, 0x938f86, 0x8a877f]
 /** Open ground classes under the city: OSM green (parks, woods, cemeteries) and gardens are grass; built-up blocks are paving or asphalt lots. */
-const GRASS = [0x5b6a3c, 0x55643a, 0x637042, 0x5f6b45]
+export const GRASS = [0x5b6a3c, 0x55643a, 0x637042, 0x5f6b45]
 const LOT_ASPHALT = [0x4c4d4f, 0x47484a, 0x515254]
 const LOT_BLOCK_CELLS = 3
 const LOT_SHARE = 0.4

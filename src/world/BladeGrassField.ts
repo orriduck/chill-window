@@ -5,7 +5,7 @@ import { WorldSpline, evaluateTrack2LateralOffset, getSegmentLevelCrossingS } fr
 import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { isTerminusReturnS } from './terminus'
-import { insideStationKitCity } from './stations/stationKits'
+import { insideStationKitCity, insideStationKitYard, stationKitGrassVersion, stationKitGrassAt, stationKitGrassNear } from './stations/stationKits'
 
 interface VendorClock {
   getElapsed(): number
@@ -43,6 +43,9 @@ interface VendorGrassModule {
   create(config: Record<string, unknown>): Promise<VendorGrass>
 }
 
+/** Height of the yard ballast over the terrain (`YARD_FILL_M` of the station kit). */
+const YARD_FILL_M = 0.14
+
 const vendorModules = import.meta.glob<{ default: VendorGrassModule }>('/vendor/grassworks/src/index.js')
 
 const FIELD_SIZE_M = 576
@@ -50,6 +53,11 @@ const GRID_VERTS = 145
 const GRID_STEP_M = FIELD_SIZE_M / (GRID_VERTS - 1)
 const MASK_RES = 512
 const MAX_DISTANCE_M = 240
+const OCCUPANCY_CELL_M = 4
+const OCCUPANCY_N = FIELD_SIZE_M / OCCUPANCY_CELL_M
+/** The vendor draws no blade under 5 % cover. */
+const BLADE_GATE = 0.05
+const EMPTY_TILE_LAYER = 31
 const TILE_SIZE_M = 16
 const RECENTER_AFTER_M = 48
 const LEAD_M = 72
@@ -59,6 +67,8 @@ const BEHIND_CULL_START_M = 52
 const BEHIND_CULL_END_M = 96
 const SHOULDER_EDGE_M = 4.5
 const SHOULDER_RAMP_M = 2.6
+/** In a kit city the grass cells clear the tracks, so grass may come this much closer to the bed. */
+const CITY_SHOULDER_M = 1.3
 const BLADE_HEIGHT_M = 0.36
 const HEIGHT_WINDOW_BELOW_M = 14
 const HEIGHT_WINDOW_ABOVE_M = 16
@@ -274,6 +284,8 @@ interface FieldBuffer {
   originX: number
   originZ: number
   coverShare: number
+  /** Mask cells of OCCUPANCY_CELL_M that hold any blade. */
+  occupied: Uint8Array
 }
 
 interface FieldJob {
@@ -286,6 +298,8 @@ interface FieldJob {
   row: number
   heights: Float32Array
   cover: Float32Array
+  /** Grid points inside a kit city, where the kit's own grass cells decide. */
+  city: Uint8Array
   lat: Float32Array
   rightEdge: Float32Array
   refY: number
@@ -310,6 +324,13 @@ export function snapToWorldGrid(local: number, origin: number, step = CENTER_SNA
 function cellHash(ix: number, iz: number): number {
   const h = Math.sin(ix * 127.1 + iz * 311.7) * 43758.5453
   return h - Math.floor(h)
+}
+
+export function tileHoldsBlades(occupied: Uint8Array, x0: number, x1: number, z0: number, z1: number): boolean {
+  const cell = (v: number) => Math.min(OCCUPANCY_N - 1, Math.max(0, Math.floor(v / OCCUPANCY_CELL_M)))
+  if (x1 < 0 || z1 < 0 || x0 > FIELD_SIZE_M || z0 > FIELD_SIZE_M) return false
+  for (let r = cell(z0); r <= cell(z1); r++) for (let c = cell(x0); c <= cell(x1); c++) if (occupied[r * OCCUPANCY_N + c]) return true
+  return false
 }
 
 /** Smooth value noise in [0, 1] on a `cellM` world grid. */
@@ -366,6 +387,7 @@ export class BladeGrassField {
   private readonly forward = new THREE.Vector3(0, 0, -1)
   private snowCover = 0
   private bakedSnow = 0
+  private bakedKits = 0
   private recenters = 0
   private readonly timing = { rowMs: 0, rows: 0, maskMs: 0, refreshMs: 0 }
   private lastBake = { coverShare: 0, minY: 0, maxY: 0, refY: 0, centerX: 0, centerZ: 0 }
@@ -404,7 +426,7 @@ export class BladeGrassField {
       group.name = `BladeGrassBuffer${i}`
       group.visible = false
       field.root.add(group)
-      const buf = { group, proxy, canvas, ctx: c2d, mask, heightTexture: null, chain: Promise.resolve(), centerX: cx, centerZ: cz, coverShare: 0 } as unknown as FieldBuffer
+      const buf = { group, proxy, canvas, ctx: c2d, mask, heightTexture: null, chain: Promise.resolve(), centerX: cx, centerZ: cz, coverShare: 0, occupied: new Uint8Array(OCCUPANCY_N * OCCUPANCY_N) } as unknown as FieldBuffer
       const job = field.startJob(buf, cx, cz, null)
       field.runJobSync(job)
       buf.grass = await mod.default.create({
@@ -611,8 +633,10 @@ export class BladeGrassField {
       const tz = snapToWorldGrid(cam.z + this.forward.z * LEAD_M, origin.z)
       const moved = tx !== act.centerX || tz !== act.centerZ
       const snowChanged = Math.abs(this.snowCover - this.bakedSnow) > 0.1
-      if (this.lost || snowChanged || (moved && Math.hypot(dx, dz) > RECENTER_AFTER_M)) {
+      const kitsChanged = this.bakedKits !== stationKitGrassVersion()
+      if (this.lost || snowChanged || kitsChanged || (moved && Math.hypot(dx, dz) > RECENTER_AFTER_M)) {
         this.bakedSnow = this.snowCover
+        this.bakedKits = stationKitGrassVersion()
         const target = this.lost ? act : this.buffers[1 - this.active]
         this.job = this.startJob(target, tx, tz, null)
       }
@@ -634,6 +658,17 @@ export class BladeGrassField {
     if (!this.lost) act.grass.update(this.clock)
     const nowAct = this.buffers[this.active]
     if (nowAct !== act && !this.lost) nowAct.grass.update(this.clock)
+    this.skipEmptyTiles(nowAct)
+  }
+
+  /** The vendor submits every tile in view. Tiles without a blade move to a layer that no camera draws. */
+  private skipEmptyTiles(buf: FieldBuffer): void {
+    const x0 = buf.centerX - FIELD_SIZE_M / 2, z0 = buf.centerZ - FIELD_SIZE_M / 2, reach = TILE_SIZE_M / 2 + 1
+    for (const tile of buf.group.children) {
+      if (!tile.visible || !(tile as THREE.Mesh).isMesh) continue
+      const { x, z } = tile.position
+      tile.layers.set(tileHoldsBlades(buf.occupied, x - x0 - reach, x - x0 + reach, z - z0 - reach, z - z0 + reach) ? 0 : EMPTY_TILE_LAYER)
+    }
   }
 
   public getStats(): Record<string, unknown> {
@@ -729,6 +764,7 @@ export class BladeGrassField {
       row: 0,
       heights: new Float32Array(n),
       cover: new Float32Array(n),
+      city: new Uint8Array(n),
       lat: new Float32Array(n),
       rightEdge: new Float32Array(n),
       refY: Number.NaN,
@@ -814,11 +850,13 @@ export class BladeGrassField {
         const proj = surface.projectWorldXZToSpline(gx, gz)
         const tri = surface.sampleRing0TriangleHeight(proj.s, proj.lateralM, job.memo)
         const i = r * GRID_VERTS + c
-        job.heights[i] = tri.y
+        job.heights[i] = tri.y + (insideStationKitYard(gx, gz) ? YARD_FILL_M : 0)
         job.lat[i] = proj.lateralM
         job.rightEdge[i] = evaluateTrack2LateralOffset(proj.s) + SHOULDER_EDGE_M
         if (Number.isNaN(job.refY) && r >= GRID_VERTS >> 1) job.refY = proj.trackElev
-        job.cover[i] = this.coverAt(proj, tri.y, tri.slope, gx, gz)
+        const city = insideStationKitCity(proj.s, gx, gz, surface.getStopWorldPos())
+        job.city[i] = city ? 1 : 0
+        job.cover[i] = city && !stationKitGrassNear(gx, gz) ? 0 : this.coverAt(proj, tri.y, tri.slope, gx, gz)
       }
     }
     job.row = rowEnd
@@ -850,7 +888,6 @@ export class BladeGrassField {
       const wet = lw.marsh + lw.riverForest > 0.26
       if (!wet && lw.coast > 0.2) return 0
     }
-    if (insideStationKitCity(s, gx, gz, this.ctx.surface.getStopWorldPos())) return 0
     let cover = (1 - smooth01(0.6, 0.78, slope) * 0.6) * grassThroughSnow(this.snowCover, gx, gz)
     if (absLat < 42 && sampleSettlementDensity(s).zone === 'approach') cover *= 0.55
     return cover
@@ -925,9 +962,15 @@ export class BladeGrassField {
             const cov = k00 * w00 + k01 * w01 + k10 * w10 + k11 * w11
             const lat = job.lat[i00] * w00 + job.lat[i01] * w01 + job.lat[i10] * w10 + job.lat[i11] * w11
             const re = job.rightEdge[i00] * w00 + job.rightEdge[i01] * w01 + job.rightEdge[i10] * w10 + job.rightEdge[i11] * w11
-            const beyond = lat < 0 ? -lat - SHOULDER_EDGE_M : lat - re
+            const inCity = Boolean(job.city[i00] || job.city[i01] || job.city[i10] || job.city[i11])
+            const beyond = (lat < 0 ? -lat - SHOULDER_EDGE_M : lat - re) + (inCity ? CITY_SHOULDER_M : 0)
             const shoulder = beyond <= 0 ? 0 : smooth01(0, 0.35, beyond) * (0.3 + 0.7 * smooth01(0, SHOULDER_RAMP_M, beyond))
             h = cov * shoulder * farTaper
+            if (h > 0 && inCity) {
+              const gx = job.centerX - halfField + u * pxStepM + job.originX
+              const gz = job.centerZ - halfField + v * pxStepM + job.originZ
+              h *= stationKitGrassAt(gx, gz, valueNoise(gx, gz, 6) + 0.3 * (1 - smooth01(2.5, 6, beyond)))
+            }
           }
         }
         const o = (v * MASK_RES + u) * 4
@@ -941,7 +984,14 @@ export class BladeGrassField {
     job.maskRow = vEnd
     if (vEnd < MASK_RES) return false
     let covered = 0
-    for (let o = 0; o < px.length; o += 4) if (px[o] < 250) covered++
+    const occupied = job.target.occupied.fill(0)
+    const toCell = OCCUPANCY_N / MASK_RES
+    for (let o = 0; o < px.length; o += 4) {
+      if (px[o] < 250) covered++
+      if (px[o] >= 255 * (1 - BLADE_GATE)) continue
+      const k = o / 4
+      occupied[Math.floor(Math.floor(k / MASK_RES) * toCell) * OCCUPANCY_N + Math.floor((k % MASK_RES) * toCell)] = 1
+    }
     let minY = Infinity
     let maxY = -Infinity
     for (let i = 0; i < N * N; i++) {

@@ -58,8 +58,9 @@ import { WIRE_FADE_END_M, createCatenaryWireMaterial, wirePxScale } from '../tra
 import { createStreetPropGeometries, streetPropColourHex } from './streetPropGeometry'
 import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
-import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitPanoramaFor, setStationKitTreesFor, setYardGantries, stationKitCorridor, stationKitHero, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
+import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitGrass, setStationKitPanoramaFor, setStationKitTreesFor, setYardGantries, stationKitCorridor, stationKitHero, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
 import { unpackKitRows } from './kitRows'
+import { yardGrassOf } from './yardGrass'
 
 type Node = any
 
@@ -1219,6 +1220,8 @@ export class StationSurroundingsSystem {
       kit.ringMeshes.roads.push(mesh)
       kit.group.add(mesh)
     }
+    yield
+    setStationKitGrass(kit.key, yardGrassOf(data, graph.runs.map((run) => run.pts.map(({ x, z }) => [x * placer.fx + z * placer.fz, x * placer.lx + z * placer.lz] as const))))
     yield
     kit.yardTrains = yield* placeYardTrains(data.railUse ?? [], graph, ex)
   }
