@@ -113,6 +113,8 @@ Whenever a station upgrades from procedural/OSM box to `hero-station.glb`, verif
 
 ## 6. Iteration Log & Open Gaps
 
+- 2026-12-22, Zürich HB. `positionLocal` is not metres in a hero GLB: 16-bit quantization stores [-1, 1] under a 100–230× node scale, so every stone and asphalt texture was one smeared texel. Use `metricLocal` / `metricWallUv` from `src/stations/metricUv.ts`, and check a material at 2 m from the wall before you tune its colour.
+
 - [2026-12-22, Jinghu windows](../../../docs/landscape/stations/studies/jinghu.md) — A baked hall can replace a roadside house without a hero GLB. Remove the house and avenue together but retain the yard exclusion. All 15 shared station GLBs remain registered.
 
 - [2026-12-22, Penn west approach](../../../docs/landscape/stations/studies/penn-west.md) — With the rail datum unchanged, add a street deck before extending the roof. The 170 m extension meets the old soffit at Ninth and keeps the 24 service bays on the live curve.
