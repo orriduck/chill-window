@@ -71,14 +71,21 @@ export function appendUniqueStationStamp(
   return [...visitedIds, stationId]
 }
 
-export interface BostonProgress {
-  route: 'south-nec-v1'
+export const PORTLAND_ROUTE_ID = 'worcester-barber-ptc-v1'
+export type PortlandStage = 'launch' | 'west' | 'secured' | 'changed' | 'north' | 'end'
+
+interface BostonMotionProgress {
   next: number
   phase: StationPhase
   speedMs: number
   dwell: number
   hold: boolean
 }
+
+export type BostonProgress = BostonMotionProgress & (
+  | { route: 'south-nec-v1' }
+  | { route: typeof PORTLAND_ROUTE_ID; stage: PortlandStage; d: number; direction: 1 | -1; carry: number }
+)
 
 export interface PersistedJourneyProgress {
   /** Transient only. Browsing and cancelling at entry must not rewrite storage. */
@@ -105,10 +112,15 @@ export function loadPersistedJourneyProgress(
     const visited = Array.isArray(parsed.visitedStationIds)
       ? parsed.visitedStationIds.filter((id): id is string => typeof id === 'string' && id.length > 0)
       : ['zurich-hb']
-    const restore = parsed.boston?.route !== 'south-nec-v1' && retiredBostonDistance(parsed.routeDistanceM)
+    const boston = parsed.boston?.route === 'south-nec-v1' || parsed.boston?.route === PORTLAND_ROUTE_ID
+      ? parsed.boston
+      : undefined
+    const oldBostonPastSharedApproach = boston?.route === 'south-nec-v1' &&
+      (parsed.routeDistanceM > SOUTH_S || SOUTH_S - parsed.routeDistanceM >= 850)
+    const restore = oldBostonPastSharedApproach || (!boston && retiredBostonDistance(parsed.routeDistanceM))
     return {
       ...(restore ? { restoredAtBoston: true } : {}),
-      ...(parsed.boston?.route === 'south-nec-v1' ? { boston: parsed.boston } : {}),
+      ...(boston && !restore ? { boston } : {}),
       routeDistanceM: restore ? SOUTH_S : parsed.routeDistanceM,
       visitedStationIds: visited.length > 0 ? Array.from(new Set(visited)) : ['zurich-hb'],
       backgroundTrack: typeof parsed.backgroundTrack === 'string' ? resolveRadioChannelId(parsed.backgroundTrack) : null
@@ -288,6 +300,7 @@ export interface TrainState {
   totalJourneyKm: number
   stationPhase: StationPhase
   serviceEnded: boolean
+  canChangeEnds: boolean
   restoredAtBoston: boolean
   stationHold: boolean
   dwellRemainingSec: number
@@ -373,6 +386,7 @@ export interface TrainState {
         | 'totalJourneyKm'
         | 'stationPhase'
         | 'serviceEnded'
+        | 'canChangeEnds'
         | 'stationHold'
         | 'dwellRemainingSec'
         | 'currentBiomeId'
@@ -464,6 +478,7 @@ export const INITIAL_TRAIN_STATE = {
   totalJourneyKm: 0,
   stationPhase: 'dwelling' as StationPhase,
   serviceEnded: false,
+  canChangeEnds: false,
   restoredAtBoston: !!persistedJourney?.restoredAtBoston,
   stationHold: false,
   dwellRemainingSec: 16,

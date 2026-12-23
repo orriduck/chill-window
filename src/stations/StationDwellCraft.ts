@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import { abs, color, exp, float, mix, normalLocal, normalView, normalWorld, positionLocal, positionViewDirection, pow, smoothstep, texture } from 'three/tsl'
 import { getSharedTslNoiseTexture } from '../core/tslNoise'
 import { worldXZ } from '../core/worldAnchor'
-import { bostonStops } from '../world/boston/BostonDeparture'
+import { portlandStops } from '../world/boston/portlandStops'
 import type { StationDescriptor } from '../world/BiomeRegistry'
 import { GLOBAL_STATION_COUNT, ISLAND_PLATFORM_TRACK2_LAT_M, getStationSpecByIndex } from '../world/GlobalRailNetwork'
 
@@ -485,8 +485,8 @@ export function resolvePlatformPidSpec(desc: StationDescriptor, localSolarTime =
     platformLabel: local ? 'Track 4' : 'Plat 1',
     footerLabel: `${desc.operator} · ${desc.name}`,
     rows: local ? [
-      { service: 'Next', destination: bostonStops[1].name, timeLabel: '', trackLabel: '4', highlight: true },
-      { service: 'End', destination: bostonStops[2].name, timeLabel: '', trackLabel: '4' }
+      { service: 'Next', destination: portlandStops[1].name, timeLabel: '', trackLabel: '4', highlight: true },
+      { service: 'End', destination: portlandStops[2].name, timeLabel: '', trackLabel: '4' }
     ] : end ? [
       { service: 'Atlas', destination: 'Choose a station', timeLabel: '', trackLabel: '' }
     ] : next1.id === 'providence' ? base.rows.slice(0, 1) : base.rows

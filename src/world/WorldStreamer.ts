@@ -122,6 +122,7 @@ import { REGION_REGISTRY } from './regions/RegionRegistry'
 import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../atmosphere/seasonalSnow'
 import { batchBostonCovers } from './boston/BostonCoverBatches'
 import { THROAT_S } from './boston/BostonDeparture'
+import { PortlandStationScenes } from './boston/portland/StationScenes'
 import { TERMINUS_CAR_PITCH_M as CARRIAGE_PITCH_M, isConsistReversedAtS, isTerminusReturnS, terminusFoldNear } from './terminus'
 import type { Trackside } from './trackside'
 import { trainWindowSpillNode, uTrainCenter, uTrainForward, uTrainSpill, uTrainSpillShiftM } from './trainWindowSpill'
@@ -506,7 +507,8 @@ export class WorldStreamer {
     },
     insideCity: (s: number, wx: number, wz: number) =>
       Boolean(insideStationKitCity(s, wx, wz, this.unifiedSurface.getStopWorldPos()) || stationKitCorridorCover(wx, wz)),
-    isTerminusReturn: (s: number) => (this.spline.bostonDeparture && s > THROAT_S) || isTerminusReturnS(s),
+    isTerminusReturn: (s: number) => this.outsideBostonRail(s) || (!this.spline.portland && isTerminusReturnS(s)),
+    hasOverhead: (s: number) => this.spline.portland?.overhead(s) ?? true,
     catenarySteelMat: undefined as THREE.Material | undefined
   }
   private tracksideRange: [number, number, number] | null = null
@@ -589,6 +591,7 @@ export class WorldStreamer {
   private readonly regionAssets: RegionAssetStreamer | null
   private waterTowns: WaterTownSystem | null = null
   private hubSkyline: HubSkylineSystem | null = null
+  private readonly portlandStations = new PortlandStationScenes()
   private stationSurroundings: StationSurroundingsSystem | null = null
   private stationSurroundingsLoading = false
   private heroStationBinder: ((id: string, heroRoot: THREE.Object3D) => () => void) | null = null
@@ -1505,6 +1508,11 @@ export class WorldStreamer {
   }
 
   /** Connects StationManager's shared PBR material & socket binder to streamed Pack v2 `hero-station.glb` assets. */
+  private outsideBostonRail(s: number): boolean {
+    const route = this.spline.portland
+    return route ? route.railExtent(s) !== s : this.spline.bostonDeparture && s > THROAT_S
+  }
+
   public setHeroStationBinder(binder: ((id: string, heroRoot: THREE.Object3D) => () => void) | null): void {
     this.heroStationBinder = binder
     this.stationSurroundings?.setHeroBinder(binder)
@@ -1562,6 +1570,7 @@ export class WorldStreamer {
     const dt = this.lastKitElapsed >= 0 ? Math.min(0.1, Math.max(0, elapsed - this.lastKitElapsed)) : 0
     this.lastKitElapsed = elapsed
     stationPacksIfReady()?.update(trainS, speedMs)
+    this.portlandStations.update(this.group, this.spline, this.heroStationBinder)
     const wanted = nearestStationKit(trainS, STATION_KIT_LOAD_M) !== null || legScapePast(trainS, 0) !== null
     if (wanted && !this.stationSurroundings && !this.stationSurroundingsLoading) {
       this.stationSurroundingsLoading = true
@@ -1583,7 +1592,9 @@ export class WorldStreamer {
             (obj) => (this.asyncCompile ? this.asyncCompile(obj) : Promise.resolve()),
             undefined,
             undefined,
-            (s, radius) => stationKitsInRange(s, radius).filter(k => k.id !== 'boston-south' || this.spline.bostonDeparture),
+            (s, radius) => stationKitsInRange(s, radius).filter(k => this.spline.portland
+              ? this.spline.portland.leg === 'worcester' && k.id === 'boston-south'
+              : k.id !== 'boston-south' || this.spline.bostonDeparture),
             undefined,
             undefined,
             this.heroStationBinder,
@@ -2093,7 +2104,7 @@ export class WorldStreamer {
         if (chunk.group.children.length > 0) meta.landmarksChanged = true
         this.chunks.set(nextIdx, chunk)
         this.chunksGroup.add(chunk.group)
-        if (this.spline.bostonDeparture) batchBostonCovers(this.chunks, nextIdx)
+        if (this.spline.bostonDeparture && this.spline.portland?.leg !== 'north') batchBostonCovers(this.chunks, nextIdx)
         void this.asyncCompile?.(chunk.group, true)
       }
       if (meta.pendingBuildChunks.length === 0) {
@@ -2167,7 +2178,7 @@ export class WorldStreamer {
       this.updateSettlementVisibility(chunk, dChunk, camera)
       this.chunks.set(idx, chunk)
       this.chunksGroup.add(chunk.group)
-      if (this.spline.bostonDeparture) batchBostonCovers(this.chunks, idx)
+      if (this.spline.bostonDeparture && this.spline.portland?.leg !== 'north') batchBostonCovers(this.chunks, idx)
     }
 
     void this.asyncCompile?.(this.chunksGroup, true)
@@ -2266,8 +2277,11 @@ export class WorldStreamer {
   private updateTrackRibbons(samples: SplineSample[], anchor: number): void {
     if (this.spline.bostonDeparture) {
       // The 13 terminal roads, including the running rails, are already in the surveyed GLB.
-      const throat = this.spline.sampleLocal(THROAT_S)
-      samples = samples.map(sample => sample.s > THROAT_S ? throat : sample)
+      const route = this.spline.portland
+      samples = samples.map(sample => {
+        const s = route ? route.railExtent(sample.s) : Math.min(sample.s, THROAT_S)
+        return s === sample.s ? sample : this.spline.sampleLocal(s)
+      })
     }
     // Return rows retrace the inbound road in reverse. Order them by physical chainage
     // so their faces point up. Never stretch a triangle from the buffers to the throat.
@@ -2311,7 +2325,7 @@ export class WorldStreamer {
         let kept = 0
         for (let i = 0; i < nPairs; i++) {
           const s = (firstIndex + i) * SLEEPER_PITCH_M
-          if (this.spline.bostonDeparture && s > THROAT_S) continue
+          if (this.outsideBostonRail(s)) continue
           if (fold && s > fold.foldS && s < fold.throatS) continue
           const smp = this.spline.sampleLocal(s === fold?.foldS ? s - 0.001 : s)
           const t2Lat = evaluateTrack2LateralOffset(s)
@@ -2414,7 +2428,7 @@ export class WorldStreamer {
       ) {
         for (let step = 1; step < 12 && fenceCount < MAX_SNOW_FENCES; step += 2) {
           const s = sStart + (step / 12) * CHUNK_LENGTH_M
-          if ((this.spline.bostonDeparture && s > THROAT_S) || isTerminusReturnS(s) || isSurveyedCorridor(s) || (legScapeCover(s, -60)?.built ?? 0) >= FENCE_MIN_BUILT) continue
+          if ((this.outsideBostonRail(s)) || isTerminusReturnS(s) || isSurveyedCorridor(s) || (legScapeCover(s, -60)?.built ?? 0) >= FENCE_MIN_BUILT) continue
           const smp = this.spline.sampleLocal(s)
           const lat = -8.4
           const py = this.unifiedSurface.evaluateCorridorPoint(smp, lat).height
@@ -2447,7 +2461,7 @@ export class WorldStreamer {
           const lateral = side * (minLat + Math.pow(r3, 1.32) * 125.0)
 
           if (r4 >= sampleRegionScalar(sampleRegionWeights(s, lateral), 'rockDensityScale')) continue
-          if ((this.spline.bostonDeparture && s > THROAT_S) || isTerminusReturnS(s)) continue
+          if ((this.outsideBostonRail(s)) || isTerminusReturnS(s)) continue
           const smp = this.spline.sampleLocal(s)
           const platLat = lateral * -getStationPlatformSideAtS(s)
           if (smp.stationFactor > 0.10 && (Math.abs(lateral) < 42 || (platLat > -24 && platLat < 78))) continue
@@ -2495,7 +2509,7 @@ export class WorldStreamer {
     const nearEndS = centerS + CATENARY_NEAR_BAND_M
     for (let ms = nearStartS; ms <= nearEndS; ms += 30) {
       if (mastCount >= MAX_MASTS) break
-      if (Math.abs(ms - centerS) > CATENARY_NEAR_BAND_M || (this.spline.bostonDeparture && ms > THROAT_S) || isTerminusReturnS(ms)) continue
+      if (Math.abs(ms - centerS) > CATENARY_NEAR_BAND_M || (this.outsideBostonRail(ms) || (this.spline.portland && !this.spline.portland.overhead(ms))) || isTerminusReturnS(ms)) continue
       const smp = this.spline.sampleLocal(ms)
       if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08 || underYardGantry(ms)) continue
       if (smp.viaductFactor > 0.35 && (smp.bridgeVariant === 'steel-truss' || smp.bridgeVariant === 'cable-stayed')) continue
@@ -3406,6 +3420,7 @@ export class WorldStreamer {
     this.hubSkyline?.dispose()
     this.hubSkyline = null
     this.releaseTerrainRoadSplat()
+    this.portlandStations.dispose()
     this.stationSurroundings?.dispose()
     this.stationSurroundings = null
     this.roadSplatPlaceholder.dispose()

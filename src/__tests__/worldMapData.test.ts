@@ -143,7 +143,7 @@ describe('Natural Earth 110m Vector Global Rail Atlas (worldMapData & RouteAtlas
     const html = renderToStaticMarkup(React.createElement(RouteAtlasModal, { onClose: () => {} }))
     expect(html).not.toContain('From Boston South')
     expect(html).toContain('Separate departure · Board here')
-    expect(html).toContain('Track 4 · Back Bay → Route 128')
+    expect(html).toContain('Track 4 · Worcester → Portland')
     expect(html).toContain('Real 1:1 Rail')
     expect(html).toContain('Real Local Time')
     expect(html).toContain('Local Time')
