@@ -24,6 +24,7 @@ import { addDistrictDetails } from './districtDetails.mjs'
 import { packKitRows } from './kitRows.mjs'
 import { yardGrassCells } from './yardGrass.mjs'
 import { bakeRoadSplat } from './bakeRoadSplat.mjs'
+import { checkTracks } from './trackCheck.mjs'
 import { clearanceStretches, clearanceSweep, gameTracks, newClearanceHits } from './clearance.mjs'
 
 export const BAKE_GLB_SCHEMA_VERSION = 8
@@ -96,7 +97,7 @@ function srgbHexToLinearRgb(hex) {
  * spline, terrain, exclusion, and geometry builders as the client.
  */
 export async function loadBakeModules(server) {
-  const [net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod, yardMod, railMod] = await Promise.all([
+  const [net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod, yardMod, railMod, netMod, auditMod] = await Promise.all([
     server.ssrLoadModule('/src/world/GlobalRailNetwork.ts'),
     server.ssrLoadModule('/src/world/WorldSpline.ts'),
     server.ssrLoadModule('/src/world/UnifiedWorldSurface.ts'),
@@ -110,9 +111,11 @@ export async function loadBakeModules(server) {
     server.ssrLoadModule('/src/world/railProfile.ts'),
     server.ssrLoadModule('/src/world/stations/viaduct.ts'),
     server.ssrLoadModule('/src/world/stations/yardCatenary.ts'),
-    server.ssrLoadModule('/src/world/surveyedRail.ts')
+    server.ssrLoadModule('/src/world/surveyedRail.ts'),
+    server.ssrLoadModule('/src/world/trackNetwork.ts'),
+    server.ssrLoadModule('/src/world/trackAudit.ts')
   ])
-  return { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod, yardMod, railMod }
+  return { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod, yardMod, railMod, netMod, auditMod }
 }
 
 /** Splits an accumulator into near (within radiusM of stop) and outer triangles so near streets keep ~1.8 cm XZ + 1 mm Y precision. */
@@ -328,7 +331,6 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     const river = kitsMod.riverAt(beside, a, l)
     return river ? -kitsMod.STATION_KIT_GROUND_BELOW_RAIL_M + river.level : undefined
   }
-  if (beside?.viaduct) placer.deckY = viaductMod.viaductDeck(beside, placer)
   const ex = surrMod.stationExclusion(id, stopS)
   const below = beside ? viaductMod.openUnderViaduct(ex, beside) : ex
 
@@ -362,14 +364,14 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   drain(geomMod.buildWater(kit, placer, streets, reachM))
   record('water', streets)
   const classOf = geomMod.groundClasses(kit)
-  drain(geomMod.buildTrackside(placer, below, streets, ROAD_MAX_DIST_M, water, classOf, geomMod.railYardAt(kit)))
+  drain(geomMod.buildTrackside(placer, below, streets, ROAD_MAX_DIST_M, water, classOf))
   record('trackside ground', streets)
   drain(
     geomMod.buildGround(placer, below, streets, ROAD_MAX_DIST_M, water, classOf, {
       radiusM: reachM,
       // Square paving with cut edges filled the gaps between painted streets. The modelled ones need none.
       keep: (al, lf) => !modelled?.(placer.fx * al + placer.lx * lf, placer.fz * al + placer.lz * lf) && cityTiles.has(kitsMod.builtUpTileKey(Math.floor(al / tileM), Math.floor(lf / tileM)))
-    }, geomMod.railYardAt(kit))
+    })
   )
   record('city ground', streets)
   const compiledRoadGraph = roadGraph === undefined ? loadStationRoadGraph(id) : roadGraph
@@ -442,6 +444,8 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   const clearance = bostonDeparture ? [] : ledger.flatMap(({ name, acc, from, to }) => clearanceStretches(sweep(acc, from, to)).map((hit) => ({ name, ...hit })))
   const fouled = checkClearance ? newClearanceHits(id, clearance) : []
   if (fouled.length) throw new Error(`${id}: baked objects inside the clearance of the train:\n${fouled.join('\n')}`)
+
+  if (checkClearance && kit.rails?.length) checkTracks(mods, id, kit, placer, ex)
 
   kitsMod.setStationKitTerrain(id, null)
   kitsMod.setBakePreviewKitId?.(null)

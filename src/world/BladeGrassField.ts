@@ -10,7 +10,7 @@ import { legGroundNear } from './stations/houseFootprints'
 import { trackClearanceVersion, trackGrassShare } from './trackClearance'
 import { fieldGrass, openFieldShare } from './openFields'
 import { GrassTileGroups } from './grassTileGroups'
-import { insideStationKitCity, insideStationKitYard, stationKitGrassVersion, stationKitGrassAt, stationKitGrassNear, toTracksidePieceMiddle } from './stations/stationKits'
+import { insideStationKitCity, stationKitGrassVersion, stationKitGrassAt, stationKitGrassNear } from './stations/stationKits'
 import { type RoadSplatPatch, drawnRoadSplatVersion, readRoadSplatPatch, roadSplatGrassShare } from './stations/roadSplat'
 
 interface VendorClock {
@@ -49,8 +49,6 @@ interface VendorGrassModule {
   create(config: Record<string, unknown>): Promise<VendorGrass>
 }
 
-/** Height of the yard ballast over the terrain (`YARD_FILL_M` of the station kit). */
-const YARD_FILL_M = 0.14
 
 const vendorModules = import.meta.glob<{ default: VendorGrassModule }>('/vendor/grassworks/src/index.js')
 
@@ -876,7 +874,7 @@ export class BladeGrassField {
         const proj = surface.projectWorldXZToSpline(gx, gz, besideFold)
         const tri = surface.sampleRing0TriangleHeight(proj.s, proj.lateralM, job.memo)
         const i = r * GRID_VERTS + c
-        job.heights[i] = tri.y + (insideStationKitYard(gx, gz) ? YARD_FILL_M : 0)
+        job.heights[i] = tri.y
         job.lat[i] = proj.lateralM
         job.rightEdge[i] = evaluateTrack2LateralOffset(proj.s) + SHOULDER_EDGE_M
         if (Number.isNaN(job.refY) && r >= GRID_VERTS >> 1) {
@@ -885,20 +883,11 @@ export class BladeGrassField {
         }
         const city = insideStationKitCity(proj.s, gx, gz, surface.getStopWorldPos())
         job.city[i] = city ? 1 : 0
-        job.cover[i] = (city && !stationKitGrassNear(gx, gz)) || this.onYardPiece(proj.s, proj.lateralM, gx, gz) ? 0 : this.coverAt(proj, tri.y, tri.slope, gx, gz)
+        job.cover[i] = city && !stationKitGrassNear(gx, gz) ? 0 : this.coverAt(proj, tri.y, tri.slope, gx, gz)
       }
     }
     job.row = rowEnd
     if (job.row >= GRID_VERTS) job.phase = 'mask'
-  }
-
-  /** Yard ballast beside the line is drawn in whole pieces, by the ground at their middle, so it can end past the yard cells. */
-  private onYardPiece(s: number, lateralM: number, gx: number, gz: number): boolean {
-    const track2 = evaluateTrack2LateralOffset(s)
-    const to = toTracksidePieceMiddle(s, lateralM, lateralM < track2 / 2 ? -lateralM : lateralM - track2)
-    if (!to || (!to.clean && insideStationKitYard(gx, gz))) return false
-    const { x, z } = this.forward, right = lateralM < 0 ? -to.outM : to.outM
-    return insideStationKitYard(gx + x * to.forwardM - z * right, gz + z * to.forwardM + x * right)
   }
 
   private coverAt(

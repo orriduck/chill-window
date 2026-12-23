@@ -16,7 +16,6 @@ import {
   computeParkedTrainLodDistance
 } from '../stations/ParkedTrainBuilder'
 import { computeStationYardLayout } from '../stations/StationYardArchitect'
-import { TURNOUT_TRIS_PER_SITE, detectYardTurnoutSites } from '../stations/turnoutHardware'
 import {
   buildYardTrackGeometry,
   rigidYardLine,
@@ -347,7 +346,6 @@ describe('Wave 4A — Zurich HB lossless triangle trim', () => {
       'YardTrackRails',
       'YardSleepers'
     ])
-    expect(detectYardTurnoutSites(graph, line, -0.17).length * TURNOUT_TRIS_PER_SITE).toBe(1264)
 
     const sleepers = root.getObjectByName('YardSleepers') as THREE.InstancedMesh
     const lod = sleepers.getObjectByName('YardSleepersLodController') as THREE.LOD

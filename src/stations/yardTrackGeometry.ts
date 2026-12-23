@@ -1,11 +1,13 @@
 import * as THREE from 'three/webgpu'
 import { DOUBLE_TRACK_SPACING_M } from '../world/GlobalRailNetwork'
-import { TRACK_BED_Y, buildTrackMeshes } from '../world/trackGeometry'
+import { LineJoins, setLineJoins } from '../world/lineJoins'
+import { buildTrackMeshes } from '../world/trackMeshes'
 import { solveYardTrackGraph, yardTrackPaths, type YardTrackGraph } from './yardTrackGraph'
-import { detectYardTurnoutSites, emitTurnoutHardware, type TurnoutGeometrySink } from './turnoutHardware'
 
 /** Where yard line coordinates (z along the line from the stop, x left of Track 1) land in the station group. */
 export interface YardLineMap {
+  /** Route distance of the stop (z = 0). */
+  stopS?: number
   /** Track 2 centre line, metres left of Track 1, at z. */
   track2X(z: number): number
   /** Station-local point of line coordinates (z, x); y is the rail top. */
@@ -50,14 +52,35 @@ export function yardTrackGraphFor(layout: YardLayoutLike): YardTrackGraph {
 }
 
 const YARD_PATH_STEP_M = 2
-/** No sleeper stands within this of the end of a yard track, where it runs into another one. */
-const YARD_SLEEPER_END_M = 2
+const YARD_LINE_STEP_M = 4
+/** The running lines reach this far past the yard tracks that join them. */
+const YARD_LINE_MARGIN_M = 1
 
 export interface YardTrackMaterials {
   yardBallastMat: THREE.Material
   yardTrackBedMat: THREE.Material
   brushedSteelMat: THREE.Material
   yardSleeperMat: THREE.Material
+}
+
+type YardRun = [number, number, number][]
+
+/** Rail-top points of the yard tracks, and of the two running lines they join from `from` metres along the line. */
+export function yardTrackRuns(graph: YardTrackGraph, map: YardLineMap, throughContinuation?: { z0: number; z1: number }): { paths: YardRun[]; fixed: YardRun[]; from: number } {
+  const v = new THREE.Vector3(), line = [() => 0, (z: number) => map.track2X(z)]
+  const at = (z: number, x: number): [number, number, number] => { const p = map.toLocal(z, x, v); return [p.x, p.y, p.z] }
+  const lines = (z0: number, z1: number, stepM: number): YardRun[] => {
+    const n = Math.max(1, Math.ceil((z1 - z0) / stepM))
+    return line.map((x) => Array.from({ length: n + 1 }, (_, i) => { const z = z0 + ((z1 - z0) * i) / n; return at(z, x(z)) }))
+  }
+  const yard = yardTrackPaths(graph, (z) => map.track2X(z), YARD_PATH_STEP_M), on = throughContinuation && throughContinuation.z1 > throughContinuation.z0 ? throughContinuation : null
+  const zs = yard.flatMap(({ pts }) => [pts[0][0], pts[pts.length - 1][0]]), from = Math.min(...zs) - YARD_LINE_MARGIN_M
+  const to = Math.min(Math.max(...zs) + YARD_LINE_MARGIN_M, on?.z0 ?? Infinity)
+  return {
+    paths: [...yard.map(({ pts }) => pts.map(([z, x]) => at(z, x))), ...(on ? lines(on.z0, on.z1, YARD_PATH_STEP_M) : [])],
+    fixed: to > from ? lines(from, to, YARD_LINE_STEP_M) : [],
+    from: Number.isFinite(from) ? from : 0
+  }
 }
 
 /** Every siding and turnout (plus optional through-reverse main-track continuations): three meshes and one instanced mesh. */
@@ -68,34 +91,15 @@ export function buildYardTrackGeometry(
   mats: YardTrackMaterials,
   throughContinuation?: { z0: number; z1: number }
 ): void {
-  const paths = yardTrackPaths(graph, (z) => map.track2X(z), YARD_PATH_STEP_M)
-  if (throughContinuation && throughContinuation.z1 > throughContinuation.z0) {
-    const { z0, z1 } = throughContinuation
-    const n = Math.max(1, Math.ceil((z1 - z0) / YARD_PATH_STEP_M))
-    const track1Pts: [number, number][] = []
-    const track2Pts: [number, number][] = []
-    for (let i = 0; i <= n; i++) {
-      const z = z0 + ((z1 - z0) * i) / n
-      track1Pts.push([z, 0])
-      track2Pts.push([z, map.track2X(z)])
-    }
-    paths.push({ kind: 'siding', pts: track1Pts }, { kind: 'siding', pts: track2Pts })
-  }
+  const { paths, fixed, from } = yardTrackRuns(graph, map, throughContinuation), joins = new LineJoins()
   if (!paths.length) return
-  const v = new THREE.Vector3()
   const { ballast, bed, rail, sleepers } = buildTrackMeshes(
     'Yard',
-    paths.map(({ pts }) => pts.map(([z, x]): [number, number, number] => { const p = map.toLocal(z, x, v); return [p.x, p.y, p.z] })),
+    paths,
     { ballast: mats.yardBallastMat, bed: mats.yardTrackBedMat, rail: mats.brushedSteelMat, sleeper: mats.yardSleeperMat },
-    {
-      sleepersFromM: YARD_SLEEPER_END_M,
-      rangeM: Infinity,
-      more: (sink) => {
-        const steel: TurnoutGeometrySink = { quad: (a, b, c, d, n) => sink.quad('railSide', [a, b, c, d], [n, n, n, n], [[0, 0], [0, 0], [0, 0], [0, 0]]) }
-        for (const site of detectYardTurnoutSites(graph, map, TRACK_BED_Y)) emitTurnoutHardware(site, steel)
-      }
-    }
+    { joins, fixed, fixedFromS: (map.stopS ?? 0) + from, rangeM: Infinity }
   )
+  if (map.stopS !== undefined) setLineJoins(`yard:${map.stopS}`, joins)
   staticRoot.add(ballast, bed, rail!)
   if (sleepers) staticRoot.add(sleepers)
 }

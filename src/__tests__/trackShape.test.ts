@@ -5,7 +5,9 @@ import { describe, expect, it } from 'vitest'
 import { buildStation, type RailRow, type StationPlan } from '../world/boston/portland/stationPlan'
 import terminalTracks from '../world/boston/terminalTracks.json'
 import { setTrackClearance, trackGrassShare } from '../world/trackClearance'
-import { SleeperPoses, TRACK_FOOT_HALF_M, buildTrackMeshes, createSleeperField, trackMaterials, trackNodes } from '../world/trackGeometry'
+import { SleeperPoses, TRACK_FOOT_HALF_M, createSleeperField, trackMaterials, trackNodes, type TrackPathPoint } from '../world/trackGeometry'
+import { TrackNetwork } from '../world/trackNetwork'
+import { buildTrackMeshes } from '../world/trackMeshes'
 import { SLEEPER_PITCH_M } from '../world/trackBedPattern'
 import { BED_TOE_HALF_M } from '../world/stations/kitTrackGraph'
 
@@ -15,10 +17,16 @@ import { terminalTracks as fromSurvey } from '../../tools/station-refs/boston-en
 const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
   e.isDirectory() ? (e.name === '__tests__' ? [] : files(join(dir, e.name))) : e.name.endsWith('.ts') ? [join(dir, e.name)] : [])
 
+const lay = (paths: TrackPathPoint[][]): SleeperPoses => {
+  const poses = new SleeperPoses()
+  for (const _ of new TrackNetwork(paths.map((p) => ({ nodes: trackNodes(p) }))).lay({ sink: () => null, sleepers: () => poses })) void _
+  return poses
+}
+
 describe('one shape for every track', () => {
   it('lets no other file draw sleepers, ballast or rails', () => {
     // The running lines, the material patterns, the switches, and the rails set in a street are the only other places.
-    const own = new Set(['trackGeometry.ts', 'trackBedPattern.ts', 'WorldStreamer.ts'].map((f) => join('src/world', f)))
+    const own = new Set(['trackGeometry.ts', 'trackSection.ts', 'trackNetwork.ts', 'trackMeshes.ts', 'trackAudit.ts', 'trackBedPattern.ts', 'WorldStreamer.ts'].map((f) => join('src/world', f)))
     const section = /\b(sharedSleeperGeometry|createSleeperMaterial|createTrackBedMaterial|BALLAST_(TROUGH|SHOULDER)_\w+)\b/
     const loops = /\bSLEEPER_PITCH_M\b/
     const bearers = join('src/world/stations', 'StationKitGeometry.ts')
@@ -27,8 +35,8 @@ describe('one shape for every track', () => {
       return section.test(code) || (loops.test(code) && f !== bearers)
     })
     expect(wrong).toEqual([])
-    const users = files('src').filter((f) => /\b(emitTrackBed|buildTrackMeshes|trackMeshSteps)\(/.test(readFileSync(f, 'utf8'))).map((f) => f.split('/').pop()).sort()
-    expect(users).toEqual(['StationKitGeometry.ts', 'StationSurroundings.ts', 'stationPlan.ts', 'trackGeometry.ts', 'yardTrackGeometry.ts'])
+    const users = files('src').filter((f) => /\b(new TrackNetwork|buildTrackMeshes|trackMeshSteps)\(/.test(readFileSync(f, 'utf8'))).map((f) => f.split('/').pop()).sort()
+    expect(users).toEqual(['StationSurroundings.ts', 'kitTrackLay.ts', 'stationPlan.ts', 'trackMeshes.ts', 'yardTrackGeometry.ts'])
     // A layout that maps tracks must hand them to the shared part, not to the painted parts of a station.
     const plan = readFileSync('src/world/boston/portland/stationPlan.ts', 'utf8')
     const block = plan.slice(plan.indexOf('of plan.tracks'), plan.indexOf('function fenceRow('))
@@ -50,8 +58,7 @@ describe('one shape for every track', () => {
   })
 
   it('tilts the ties of a banked track with its bed', () => {
-    const poses = new SleeperPoses(), [p, q] = trackNodes([[0, 0, 0, 0.05], [0, 0, 6, 0.05]])
-    poses.addSpan(p, q)
+    const poses = lay([[[0, 0, 0, 0.05], [0, 0, 6, 0.05]]]), [p] = trackNodes([[0, 0, 0, 0.05], [0, 0, 6, 0.05]])
     const m = new THREE.Matrix4()
     createSleeperField('T', poses, trackMaterials('timber').sleeper).getMatrixAt(0, m)
     const end = new THREE.Vector3(1, 0, 0).applyMatrix4(m), mid = new THREE.Vector3().applyMatrix4(m)
@@ -60,8 +67,7 @@ describe('one shape for every track', () => {
   })
 
   it('packs every sleeper within reach of the camera and none behind it', () => {
-    const poses = new SleeperPoses()
-    for (let x = 0; x < 20; x++) { const n = trackNodes([[x * 5, 0, -600], [x * 5, 0, 600]]); poses.addSpan(n[0], n[1]) }
+    const poses = lay(Array.from({ length: 20 }, (_, x) => [[x * 5, 0, -600], [x * 5, 0, 600]]))
     const field = createSleeperField('T', poses, trackMaterials('concrete').sleeper)
     const cam = new THREE.PerspectiveCamera(60, 1.6, 0.1, 5000), lod = field.children[0] as THREE.LOD
     cam.position.set(50, 8, 0)

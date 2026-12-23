@@ -1,6 +1,7 @@
 import { InstancedMesh, Mesh, Vector3, type Group, type Object3D } from 'three/webgpu'
 import type { WorldSpline } from '../../WorldSpline'
 import { HouseFootprints, setLegHouses } from '../../stations/houseFootprints'
+import { setLineJoins } from '../../lineJoins'
 import { setTrackClearance } from '../../trackClearance'
 import { SOUTH_S } from '../BostonService'
 import { portlandGeometry } from './geometry'
@@ -104,7 +105,7 @@ async function load(site: Site, spline: WorldSpline): Promise<{ root: Group } & 
   const id = site.pack!, plan = plans[`./stationPlans/${id}.json`]
   if (plan) {
     const [{ stationSteps }, layout] = await Promise.all([import('./stationPlan'), plan()]), { rows, first } = stationRail(site)
-    const steps = stationSteps(id, layout, rows, first)
+    const steps = stationSteps(id, layout, rows, first, SOUTH_S - site.d)
     let step = steps.next()
     for (let until = performance.now() + BUILD_SLICE_MS; !step.done; step = steps.next()) {
       if (performance.now() < until) continue
@@ -177,6 +178,7 @@ export class PortlandStationScenes {
         parent.add(root)
         slot.footprints = footprints
         slot.ground = ground
+        setLineJoins(`stop:${id}`, root.userData.joins ?? null)
         if (tracks) setTrackClearance(`stop:${id}`, route.onLeg(site.leg as Leg, () => spline.sampleWorldPosition(SOUTH_S - site.d)), tracks.map(inWorldAxes))
         this.clearTrees(route)
         this.retryAt.delete(id)
@@ -193,6 +195,7 @@ export class PortlandStationScenes {
     this.slots.delete(id)
     slot.unbind?.()
     setTrackClearance(`stop:${id}`, null)
+    setLineJoins(`stop:${id}`, null)
     if (slot.root) release(slot.root, true)
     if (slot.footprints) this.clearTrees(this.route)
   }

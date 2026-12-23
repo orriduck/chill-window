@@ -5,7 +5,7 @@ import type { YardGrass } from './yardGrass'
 import { terminusFoldForStop } from '../terminus'
 import { departureCover, departureProfile, departureProfileHeight, isMeasuredStop } from '../railProfile'
 import type { HouseFootprints } from './houseFootprints'
-import { applyTrackside, cutRiver, riverAt, tracksideFromJson, tracksideShare, viaductTracks, type Trackside, type TracksideJson } from './trackside'
+import { applyTrackside, cutRiver, cutTracks, riverAt, tracksideFromJson, tracksideShare, viaductTracks, type Trackside, type TracksideJson } from './trackside'
 
 /**
  * Stations that have a surroundings kit (`public/stations/<id>.json`, built by `npm run refs:stations -- kit`, served from
@@ -459,12 +459,17 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
   if (r < flatOut) {
     const t = Math.min(1, Math.max(0, (r - flatIn) / (flatOut - flatIn)))
     const radial = 1 - t * t * t * (t * (t * 6 - 15) + 10)
+    // A line that falls into its tunnel here does not take the station ground down with it.
+    const own = terrain ? surveyedShare(k, terrain, s) : 0
+    const level = ground + (p.y - STATION_KIT_GROUND_BELOW_RAIL_M - ground) * own
     const w = radial * ease((Math.abs(lateralM) - FLAT_BED_INNER_M) / (FLAT_BED_OUTER_M - FLAT_BED_INNER_M))
-    y = toFoot(y + (ground - y) * w, Math.max(radial, datum))
+    y = toFoot(y + (level - y) * w, Math.max(radial, datum))
   } else y = toFoot(y, datum)
   y = besideLine(y, s, k, terrain, lateralM, trackElev, p.y, foot)
-  if (!terrain?.trackside?.rivers || p.fx === undefined || r >= outer) return y
-  const river = riverAt(terrain.trackside, dx * p.fx + dz * (p.fz ?? 0), dx * (p.lx ?? 0) + dz * (p.lz ?? 0))
+  if (!terrain?.trackside || p.fx === undefined || r >= outer) return y
+  const along = dx * p.fx + dz * (p.fz ?? 0), left = dx * (p.lx ?? 0) + dz * (p.lz ?? 0)
+  if (terrain.trackside.cuts) y = p.y + cutTracks(terrain.trackside, y - p.y, along, left)
+  const river = terrain.trackside.rivers && riverAt(terrain.trackside, along, left)
   return river ? cutRiver(y, river, p.y - STATION_KIT_GROUND_BELOW_RAIL_M) : y
 }
 
@@ -538,7 +543,7 @@ export interface StationKitBuiltUp {
   green: { ring: [number, number][]; a0: number; a1: number; l0: number; l1: number }[]
   /** Footprint cover (0..1) of the corridor tiles, where the kit draws the real buildings along the line. */
   corridor?: Map<number, number>
-  /** True on the ballast between the surveyed tracks of a railway yard. */
+  /** True between the surveyed tracks of a railway yard. */
   yardAt?: (along: number, left: number) => boolean
   /** Blade grass between and beside the surveyed tracks. */
   grass?: YardGrass
@@ -594,27 +599,10 @@ export function stationKitTreeKeep(wx: number, wz: number): number {
   return out
 }
 
-/** The ground beside the line is built in pieces of this length, and in double pieces past `TRACKSIDE_FINE_M` from the stop. */
+/** The ground beside the line is built in pieces of this length. */
 export const TRACKSIDE_STEP_M = 16
 export const TRACKSIDE_HALF_M = 104
 export const RAIL_BED_HALF_M = 2.2
-export const YARD_SPLIT_M = 5
-const TRACKSIDE_FINE_M = 2_032
-
-/**
- * From a point beside the open line to the middle of its piece of trackside ground: metres forward and metres away from
- * the tracks. `besideM` is the distance from the centre of the nearest game track. Away from the station the piece next
- * to the running line is `clean`: no weeds on its ballast. Null outside that ground.
- */
-export function toTracksidePieceMiddle(s: number, lateralM: number, besideM: number): { forwardM: number; outM: number; clean: boolean } | null {
-  const widthM = TRACKSIDE_HALF_M - (Math.abs(lateralM) - besideM) - RAIL_BED_HALF_M, outM = besideM - RAIL_BED_HALF_M
-  if (outM < 0 || outM > widthM) return null
-  const kit = nearestStationKit(s, STATION_KIT_CORRIDOR_RANGE_M)
-  if (!kit) return null
-  const middle = (at: number, piece: number) => (Math.floor(at / piece) + 0.5) * piece - at
-  const long = Math.abs(kit.along) > TRACKSIDE_FINE_M, pieceM = widthM / Math.ceil(widthM / YARD_SPLIT_M)
-  return { forwardM: middle(kit.along, long ? 2 * TRACKSIDE_STEP_M : TRACKSIDE_STEP_M), outM: middle(outM, pieceM), clean: long && outM < pieceM }
-}
 
 /** Railway yard of a loaded kit: no trees, shrubs, rocks or line fences stand between its tracks. */
 export function insideStationKitYard(wx: number, wz: number): boolean {

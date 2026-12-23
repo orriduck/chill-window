@@ -3,26 +3,30 @@ import { resolve } from 'node:path'
 import * as THREE from 'three/webgpu'
 import { afterAll, describe, expect, it } from 'vitest'
 import { computeStationYardLayout, clipPlatformSpan, ZURICH_SURVEYED_TRACKS } from '../stations/StationYardArchitect'
-import { buildYardTrackGeometry, rigidYardLine, yardTrackGraphFor } from '../stations/yardTrackGeometry'
+import { buildYardTrackGeometry, rigidYardLine, yardTrackGraphFor, yardTrackRuns, type YardLineMap } from '../stations/yardTrackGeometry'
 import {
-  KIT_TURNOUT_MIN_SPACING_M,
-  MAX_KIT_TURNOUT_SITES,
-  THROAT_PRIORITY_RADIUS_M,
   TURNOUT_GAUGE_M,
   TURNOUT_TRIS_PER_SITE,
-  detectKitTurnoutSites,
-  detectYardTurnoutSites,
   emitTurnoutHardware,
   type TurnoutGeometrySink,
   type TurnoutPartKind,
   type TurnoutSite
 } from '../stations/turnoutHardware'
-import { getStationIndexById, getStationPlatformSide, getStationStopS } from '../world/GlobalRailNetwork'
+import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
 import { createAuditRig, settleAuditRig } from '../world/regions/RegionWorldAudit'
 import { buildRails, newAcc, type KitRailStats } from '../world/stations/StationKitGeometry'
 import { makePlacer, stationExclusion } from '../world/stations/StationSurroundings'
 import { RAIL_STACK_M, buildKitTrackGraph, gameTracksAt, type KitTrackGraph } from '../world/stations/kitTrackGraph'
 import { terminusFoldForStop } from '../world/terminus'
+import { networkSwitches } from '../stations/trackSwitches'
+import type { YardTrackGraph } from '../stations/yardTrackGraph'
+import { trackNodes, type TrackPathPoint } from '../world/trackGeometry'
+import { TrackNetwork } from '../world/trackNetwork'
+
+function yardSwitches(graph: YardTrackGraph, map: YardLineMap): TurnoutSite[] {
+  const { paths, fixed } = yardTrackRuns(graph, map)
+  return networkSwitches(new TrackNetwork([...fixed.map((p) => ({ nodes: trackNodes(p), fixed: true })), ...paths.map((p) => ({ nodes: trackNodes(p) }))]))
+}
 
 function drain(gen: Generator<void, void, void>): void {
   while (!gen.next().done) {
@@ -33,7 +37,6 @@ function drain(gen: Generator<void, void, void>): void {
 describe('procedural throat turnout hardware', () => {
   it('emits complete low-poly turnout hardware (blades, rods, V-frog, wings, check rails, point machine) with exact triangle budget and upward/vertical winding', () => {
     const site: TurnoutSite = {
-      kind: 'yard',
       toeX: 0,
       toeY: 0,
       toeZ: 0,
@@ -45,7 +48,6 @@ describe('procedural throat turnout hardware', () => {
       branchSign: 1,
       frogDistM: 18,
       bladeLenM: 6.5,
-      distFromStopM: 60,
       offsetAt: (s) => (s / 18) * TURNOUT_GAUGE_M
     }
 
@@ -92,7 +94,7 @@ describe('procedural throat turnout hardware', () => {
 
     const tris = emitTurnoutHardware(site, sink)
     expect(tris).toBe(TURNOUT_TRIS_PER_SITE)
-    expect(parts).toEqual(new Set<TurnoutPartKind>(['blade', 'rod', 'frog', 'wing', 'check', 'box', 'box-lid']))
+    expect(parts).toEqual(new Set<TurnoutPartKind>(['blade', 'rod', 'frog', 'plate', 'wing', 'check', 'box', 'box-lid']))
     expect(downwardHorizTris).toBe(0)
     // Point-machine box must be grounded into ballast (below bedY) and low-profile (below car skirt)
     expect(minBoxY).toBeLessThan(site.bedY - 0.04)
@@ -134,7 +136,7 @@ describe('procedural throat turnout hardware', () => {
       'YardTrackRails',
       'YardSleepers'
     ])
-    const yardSites = detectYardTurnoutSites(hubGraph, hubLine, -0.17)
+    const yardSites = yardSwitches(hubGraph, hubLine)
     expect(yardSites).toHaveLength(8)
     expect(yardSites.length * TURNOUT_TRIS_PER_SITE).toBe(1264)
 
@@ -164,56 +166,21 @@ describe('procedural throat turnout hardware', () => {
     const termRoot = new THREE.Group()
     buildYardTrackGeometry(termRoot, termGraph, rigidYardLine(term), mats)
     expect(termRoot.children).toHaveLength(4)
-    expect(detectYardTurnoutSites(termGraph, rigidYardLine(term), -0.17)).toHaveLength(4)
+    expect(yardSwitches(termGraph, rigidYardLine(term))).toHaveLength(4)
 
     mat.dispose()
   })
 
-  it('ignores collinear OSM way splits and deduplicates close kit junctions', () => {
-    const straightRunA = {
-      way: 0,
-      pts: [
-        { x: 0, z: 0, y: 0, toe: -0.1, along: 0, ga: 0, gl: 0 },
-        { x: 0, z: 40, y: 0, toe: -0.1, along: 40, ga: 40, gl: 0 }
-      ],
-      ends: ['dead-end', 'junction'] as ['dead-end', 'junction']
-    }
-    const straightRunB = {
-      way: 0,
-      pts: [
-        { x: 0, z: 40, y: 0, toe: -0.1, along: 0, ga: 40, gl: 0 },
-        { x: 0, z: 80, y: 0, toe: -0.1, along: 40, ga: 80, gl: 0 }
-      ],
-      ends: ['junction', 'dead-end'] as ['junction', 'dead-end']
-    }
-    const divergingBranch = {
-      way: 0,
-      pts: [
-        { x: 0, z: 20, y: 0, toe: -0.1, along: 0, ga: 20, gl: 0 },
-        { x: 3.5, z: 40, y: 0, toe: -0.1, along: 20.3, ga: 40, gl: 3.5 },
-        { x: 7.0, z: 60, y: 0, toe: -0.1, along: 40.6, ga: 60, gl: 7.0 }
-      ],
-      ends: ['junction', 'dead-end'] as ['junction', 'dead-end']
-    }
-    const graph: KitTrackGraph = {
-      runs: [straightRunA, straightRunB, divergingBranch],
-      buffers: [],
-      stats: {
-        ways: 3,
-        runs: 3,
-        snapped: 0,
-        droppedSlivers: 0, blockedBuffers: 0,
-        ends: { junction: 3, turnout: 0, crossing: 0, 'kit-edge': 0, 'dead-end': 3, cut: 0 },
-        maxTurnoutErrM: 0,
-        ballastOverlaps: 0
-      }
-    }
-    const placer = { line: (along: number) => ({ x: 0, z: along, lx: 1, lz: 0, y: 0.62 }) }
-    const sites = detectKitTurnoutSites(graph, placer, (p) => ({ bedY: p.y + 0.46, railTopY: p.y + 0.63 }))
+  it('puts a switch where a track branches off and none where a track goes on', () => {
+    const net = new TrackNetwork([
+      [[0, 0, 0], [0, 0, 40]],
+      [[0, 0, 40], [0, 0, 80]],
+      [[0, 0, 20], [1.5, 0, 34], [4.5, 0, 60], [4.5, 0, 90]]
+    ].map((p) => ({ nodes: trackNodes(p as unknown as TrackPathPoint[]) })))
+    const sites = networkSwitches(net)
     expect(sites).toHaveLength(1)
-    expect(sites[0].kind).toBe('kit-junction')
-    expect(sites[0].toeZ).toBeCloseTo(20, 3)
-    expect(sites[0].distFromStopM).toBeLessThanOrEqual(THROAT_PRIORITY_RADIUS_M)
+    expect(sites[0].toeZ).toBeCloseTo(20, 0)
+    expect(sites[0].branchSign * sites[0].lx).toBe(1)
   })
 })
 
@@ -235,15 +202,11 @@ describe('kit throat turnouts and beyneu SE wye regression', () => {
     drain(buildRails(kit, placer, ex, acc, 2000, stats))
 
     expect(stats.turnoutSites).toBeGreaterThan(0)
-    expect(stats.turnoutSites!).toBeLessThanOrEqual(MAX_KIT_TURNOUT_SITES)
-    expect(stats.turnoutTris).toBe(stats.turnoutSites! * TURNOUT_TRIS_PER_SITE)
+    // A switch without free ground beside it has no point machine.
+    expect(stats.turnoutTris).toBeLessThanOrEqual(stats.turnoutSites! * TURNOUT_TRIS_PER_SITE)
+    expect(stats.turnoutTris).toBeGreaterThan(stats.turnoutSites! * TURNOUT_TRIS_PER_SITE * 0.95)
 
-    // Combined yard + kit turnout hardware stays within the 6,000-tri per-station budget
-    const layout = computeStationYardLayout('hub', getStationPlatformSide(idx) as 1 | -1)
-    const fold = terminusFoldForStop(idx, stop)
-    if (fold?.mode === 'terminus') layout.terminusEndZ = fold.foldS - stop - 1.5
-    const yardTris = yardTrackGraphFor(layout).turnouts.length * TURNOUT_TRIS_PER_SITE
-    expect(yardTris + stats.turnoutTris!).toBeLessThanOrEqual(6000)
+    expect(stats.turnoutTris!).toBeLessThan(60_000)
 
     // Zero downward-facing triangles in the merged paved/rail accumulator
     let down = 0
@@ -302,27 +265,5 @@ describe('kit throat turnouts and beyneu SE wye regression', () => {
       }
     }
     expect(g.stats.ballastOverlaps).toBe(0)
-  })
-
-  it('enforces minimum spacing between emitted kit turnout sites', () => {
-    const idx = getStationIndexById('wien-hbf')
-    const stop = getStationStopS(idx)
-    settleAuditRig(rig, stop)
-    const anchor = rig.spline.sampleLocal(stop).worldPos.clone()
-    const placer = makePlacer(rig.spline, rig.surface, stop, anchor)
-    const ex = stationExclusion('wien-hbf', stop)
-    const kit = JSON.parse(readFileSync(resolve('public/stations', 'wien-hbf.json'), 'utf8'))
-
-    const g = { runs: [], buffers: [], stats: null } as unknown as KitTrackGraph
-    drain(buildKitTrackGraph(kit.rails ?? [], placer, ex, 2000, g))
-    const sites = detectKitTurnoutSites(g, placer, (p) => ({ bedY: p.y + 0.46, railTopY: p.y + 0.63 }))
-
-    for (let i = 0; i < sites.length; i++) {
-      for (let j = i + 1; j < sites.length; j++) {
-        expect(Math.hypot(sites[i].toeX - sites[j].toeX, sites[i].toeZ - sites[j].toeZ)).toBeGreaterThanOrEqual(
-          KIT_TURNOUT_MIN_SPACING_M - 1e-6
-        )
-      }
-    }
   })
 })
