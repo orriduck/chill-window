@@ -2,13 +2,12 @@
 
 > Report results in chat. Do not record screenshots or videos or commit generated verification attachments. See the repository AGENTS.md verification reporting policy.
 
-Written before any station art. Every station art PR brings the evidence below for each station it
-touches. References: [`README.md`](README.md) (pipeline), [`INDEX.md`](INDEX.md) (all stations),
+Written before any station art. It describes the `verify:stations` runs; which check a PR needs is in
+[`area-design`](../../../.agents/skills/area-design/SKILL.md). References: [`README.md`](README.md) (pipeline), [`INDEX.md`](INDEX.md) (all stations),
 one card per station (`<id>.md`). Collection reaches 10 km; rendering follows view distance. Model: [`../jiangnan/VERIFY.md`](../jiangnan/VERIFY.md).
 
 Detail follows view distance. The plan has two separate tracks, **visual** and **performance**. Each
-track has its own scripts and pass rules, per station and per ring. A PR passes only when both tracks
-pass for every station it touches.
+track has its own scripts and pass rules, per station and per ring.
 
 ## 1. Terms
 

@@ -36,7 +36,7 @@ One area is one station and the line to the next stop. This skill is the only me
 1. **Fix the line.** Print the traced line as lat/lon at 0, 5 and 10 km on both sides. Compare it with the map. A small error number is no proof: the tracer can follow the wrong branch well.
 2. **Find a cab video of the same line.** Write down where the video and the game part. Beyond that point the video proves nothing.
 3. **Ride the whole area in the game before the first fix**: step 2 of the loop below. Link the private grass library first ([`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md)).
-4. **Make the strip list.** One row per 100 m to 3 km, then one per 500 m. For each side: ground height against the rail, what stands within 50 m, what crosses and at which level. A long bridge also needs its deck width, the pitch of its arches or piers, each street or river under it, and a photo from below.
+4. **Make the strip list.** One row per 100 m to 3 km, then one per 500 m. For each side: ground height against the rail, what stands within 50 m, what crosses and at which level: one row for each street, motorway ramp, other railway and river that meets the line. A long bridge also needs its deck width, the pitch of its arches or piers, each street or river under it, and a photo from below.
 5. **Fill the card.** Mark each input: have, missing, or not needed. Do not guess a missing input.
 
 Heights come from a survey, not from map tags. A tag says that a road crosses. It often does not say if the road is above or below.
@@ -48,8 +48,8 @@ Do them in this order. Each one is one PR that can go live alone.
 | Package | Input | Output | Done when |
 | --- | --- | --- | --- |
 | **A. Data** | Card, open data | Line, rail height, ground beside the line, tracks, roads | Line, rail height and ground agree, in one height datum |
-| **B. Ground and tracks** | A | Yard, beds, ballast, grass | No track ends in the open, no bed floats, the open line keeps two tracks |
-| **C. Roads and edges** | A, B | Bridges, cuttings, walls, fences | No road is pressed to rail height, no bare bank beside the seat |
+| **B. Ground and tracks** | A | Yard, beds, ballast, grass | No track ends in the open, no bed floats, the line has the tracks of the map: two where it has two, and each junction and flyover |
+| **C. Roads and edges** | A, B | Bridges, cuttings, walls, fences | Each crossing of the strip list stands at its level: deck, opening or level crossing. No street ends at the bed, no bare bank beside the seat |
 | **D. Station building** | A, photos | Hall, front, platforms | Each front faces the right street |
 | **E. Line to the next stop** | A, C | Open line, towns, horizon | The end of the city data cannot be seen, and the next stop is reached at its real height |
 
@@ -64,7 +64,7 @@ If D is good enough today, do B, C and E first. The rider sees the throat longer
 5. **Fix the cause.** Do other stations have it? If yes, change the shared step and look at two other places. If no, change the data of this area. Never add code for one station, and never hide a fault by deleting a real thing.
 6. **Prove.** Take the same places again on the built site: same date, hour and weather. Keep the change only if the picture is closer to the real one. Go to step 2 with the next cause.
 
-**The loop ends** when a full sweep shows no fault that a rider sees from the seat, or after three rounds in one package, or after two rounds with no closer view. Report the gap that is left.
+**The loop ends** when a full sweep shows no fault that a rider sees from the seat, or after three rounds in one package, or after two rounds with no closer view. Report the gap that is left. A package is done only when its "done when" holds; a loop that ends on rounds leaves it open.
 
 **Why a sweep.** At Zürich we judged pictures at fixed distances (#495 to #499). They missed the streets and walls inside four tunnel mouths, and a paved street over both tracks at 3.8 km. The owner met them on a ride, and the first sweep showed them all (#512). A later sweep showed a village in the lake at 22 km (#523).
 
