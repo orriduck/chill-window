@@ -6,11 +6,13 @@ export const TREE_HOUSE_CLEAR_M = 3
 export const MAPPED_TREE_HOUSE_CLEAR_M = 1
 
 const CELL_M = 32
+const TOWN_CELL_M = 60
 const cellKey = (i: number, j: number) => (i + 32_768) * 65_536 + (j + 32_768)
 
 /** House outlines in one flat frame, in cells that also hold the ground within `reachM` of a wall. */
 export class HouseFootprints {
   private readonly cells = new Map<number, number[][]>()
+  private readonly built = new Map<number, number>()
   constructor(private readonly reachM = TREE_HOUSE_CLEAR_M) {}
 
   /** `ring` is x0, y0, x1, y1, ... in metres. */
@@ -28,6 +30,19 @@ export class HouseFootprints {
         else this.cells.set(key, [ring])
       }
     }
+  }
+
+  /** Counts a house as part of a town. */
+  addTown(ring: number[], areaM2: number): void {
+    this.add(ring)
+    const key = cellKey(Math.floor(ring[0] / TOWN_CELL_M), Math.floor(ring[1] / TOWN_CELL_M))
+    this.built.set(key, (this.built.get(key) ?? 0) + areaM2 / TOWN_CELL_M ** 2)
+  }
+
+  /** Share of the ground around a point that lies under the houses of a town. */
+  cover(x: number, y: number): number {
+    const i = Math.floor(x / TOWN_CELL_M - 0.5), j = Math.floor(y / TOWN_CELL_M - 0.5)
+    return [[0, 0], [1, 0], [0, 1], [1, 1]].reduce((sum, [a, b]) => sum + (this.built.get(cellKey(i + a, j + b)) ?? 0), 0) / 4
   }
 
   /** Whether a point stands in a house or less than `marginM` (up to `reachM`) from its wall. */
@@ -70,20 +85,28 @@ export function kitFootprints(kit: Pick<StationKitData, 'a' | 'b' | 'e' | 'stati
 }
 
 /** Houses beside a measured open line around a stretch of the route, in world x and z; null away from one. */
-export type LegHouses = (fromS: number, toS: number) => HouseFootprints | null
+export type Outlines = Pick<HouseFootprints, 'near'> & Partial<Pick<HouseFootprints, 'cover'>>
+export type LegHouses = (fromS: number, toS: number) => Outlines | null
 
-let legHouses: LegHouses | null = null
-let legGround: LegHouses | null = null
+/** The houses beside the open line, and those of the stops of a line that brings its own. */
+type Layer = 'line' | 'stops'
+const layers: Record<Layer, { houses: LegHouses | null; ground: LegHouses | null }> = { line: { houses: null, ground: null }, stops: { houses: null, ground: null } }
 let legVersion = 0
 
 /** `ground` holds everything that grass must not grow through. With it, the ground around a stop gets grass. */
-export function setLegHouses(next: LegHouses | null, ground: LegHouses | null = null): void {
-  if (next === legHouses && ground === legGround) return
-  legHouses = next
-  legGround = ground
+export function setLegHouses(next: LegHouses | null, ground: LegHouses | null = null, layer: Layer = 'line'): void {
+  const own = layers[layer]
+  if (next === own.houses && ground === own.ground) return
+  own.houses = next
+  own.ground = ground
   legVersion++
 }
 
+function near(part: 'houses' | 'ground', fromS: number, toS: number): Outlines | null {
+  const a = layers.line[part]?.(fromS, toS), b = layers.stops[part]?.(fromS, toS)
+  return a && b ? { near: (x, y, m) => a.near(x, y, m) || b.near(x, y, m), cover: (x, y) => Math.max(a.cover?.(x, y) ?? 0, b.cover?.(x, y) ?? 0) } : a ?? b ?? null
+}
+
 export const legHousesVersion = (): number => legVersion
-export const legGroundNear = (fromS: number, toS: number): HouseFootprints | null => legGround?.(fromS, toS) ?? null
-export const legHousesNear = (fromS: number, toS: number): HouseFootprints | null => legHouses?.(fromS, toS) ?? null
+export const legGroundNear = (fromS: number, toS: number): Outlines | null => near('ground', fromS, toS)
+export const legHousesNear = (fromS: number, toS: number): Outlines | null => near('houses', fromS, toS)

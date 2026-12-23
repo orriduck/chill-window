@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu'
 import { legLineAt, legScapeCover } from '../legScape'
-import type { MeasuredLine, TownData } from '../measuredLine'
+import type { TownData } from '../measuredLine'
 import { HouseFootprints, setLegHouses } from './houseFootprints'
-import { accToGeometry, buildTownHouse, newAcc } from './StationKitGeometry'
+import { accToGeometry, buildTownHouse, newAcc, type TownLook } from './StationKitGeometry'
 import type { StationSplineLike, StationSurfaceLike } from './StationSurroundings'
 
 /** One tile is one mesh, so the towns cost two or three draw calls in view. */
@@ -21,6 +21,17 @@ const HOUSES_PER_CLOCK_CHECK = 8
 /** Trees reach 700 m from the line, and a house reaches beyond its centre. */
 const TREE_REACH_M = 760
 const HOUSE_REACH_ALONG_M = 150
+
+/** A line with houses. It is the same object for the whole ride. */
+export interface TownLine {
+  towns?: () => Promise<TownData>
+  look?: TownLook
+  /** No house stands on lower ground: water covers it. */
+  dryM?: number
+  /** Houses stand in a slope: up to `share` of the height goes into the hill, the foundation shows at most `footM`, and up to `floorsM` of more floors show below. */
+  slope?: { share: number; footM: number; floorsM: number }
+}
+export type TownPlace = { line: TownLine; past: number; toGame: (dataM: number) => number }
 
 export interface TownHouse {
   past: number
@@ -85,20 +96,27 @@ export class LegTowns {
   readonly group = new THREE.Group()
   private readonly tiles = new Map<number, TownTile>()
   private houses: TownHouse[] | null = null
-  private line: MeasuredLine | null = null
+  private line: TownLine | null = null
   private loading = false
   private frame = ''
 
   constructor(
     private readonly spline: StationSplineLike,
     private readonly surface: StationSurfaceLike,
-    private readonly material: THREE.Material
+    private readonly material: THREE.Material,
+    /** A route that is not at its place on the world loop. */
+    private readonly ownRoute: () => ((s: number) => TownPlace) | null = () => null
   ) {
     this.group.name = 'LegTowns'
   }
 
+  private placeAt(s: number): TownPlace | null {
+    const own = this.ownRoute()
+    return own ? own(s) : legLineAt(s, TOWN_REACH_M)
+  }
+
   update(trainS: number, dt: number, budgetMs: number): void {
-    const at = legLineAt(trainS, TOWN_REACH_M)
+    const at = this.placeAt(trainS)
     if (!at?.line.towns) {
       this.clear()
       this.forget()
@@ -141,11 +159,11 @@ export class LegTowns {
     this.group.removeFromParent()
   }
 
-  private load(line: MeasuredLine, toGame: (surveyPastM: number) => number): void {
+  private load(line: TownLine, toGame: (surveyPastM: number) => number): void {
     if (this.loading) return
     this.loading = true
     void line.towns!().then(
-      (d) => { 
+      (d) => {
         if (line !== this.line) return
         const houses = decodeTowns(d).map((h) => ({ ...h, past: toGame(h.past) }))
         this.houses = houses
@@ -163,14 +181,16 @@ export class LegTowns {
   }
 
   private footprints(houses: TownHouse[], fromS: number, toS: number): HouseFootprints | null {
-    const past = legLineAt(fromS, TOWN_REACH_M)?.past
+    const past = this.placeAt(fromS)?.past
     if (past === undefined) return null
     const out = new HouseFootprints(), baseS = fromS - past, end = past + (toS - fromS) + HOUSE_REACH_ALONG_M
     for (let i = firstHouse(houses, past - HOUSE_REACH_ALONG_M); i < houses.length && houses[i].past < end; i++) {
       const h = houses[i]
-      if (Math.abs(h.lateralM) > TREE_REACH_M) continue
+      if (!h.lengthM || Math.abs(h.lateralM) > TREE_REACH_M) continue
       const { x, z, ux, uz } = placeHouse(this.spline, baseS, h), hu = h.lengthM / 2, hv = h.widthM / 2
-      out.add([[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => [x + ux * hu * a - uz * hv * b, z + uz * hu * a + ux * hv * b]))
+      const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => [x + ux * hu * a - uz * hv * b, z + uz * hu * a + ux * hv * b])
+      if (this.line?.look) out.addTown(ring, h.lengthM * h.widthM)
+      else out.add(ring)
     }
     return out
   }
@@ -194,15 +214,18 @@ export class LegTowns {
   }
 
   private *build(tile: TownTile, k: number, baseS: number): Generator<void, void, void> {
-    const houses = this.houses!, acc = newAcc(), { anchor } = tile
+    const houses = this.houses!, acc = newAcc(), { anchor } = tile, { look, dryM = -Infinity, slope } = this.line!
     for (let i = firstHouse(houses, k * TILE_M); i < houses.length && houses[i].past < (k + 1) * TILE_M; i++) {
       if (i % HOUSES_PER_CLOCK_CHECK === 0) yield
-      const h = houses[i], s = baseS + h.past
+      const h = houses[i]
+      if (!h.lengthM) continue
+      const s = baseS + h.past
       if (legScapeCover(s, h.lateralM)?.lake) continue
       const { x, z, ux, uz } = placeHouse(this.spline, baseS, h)
       const own = this.surface.evaluateWorldSurface(x, z)
       if (Math.abs(own.lateralM) < Math.min(Math.abs(h.lateralM), BED_CLEAR_M)) continue
-      let base = own.height!, top = base
+      if (own.height! < dryM) continue
+      let base = own.height!, top = base, floors = 0
       const near = Math.abs(h.lateralM) < CORNERS_WITHIN_M
       if (near) {
         for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
@@ -212,8 +235,14 @@ export class LegTowns {
           top = Math.max(top, y)
         }
         if (top - base > MAX_FALL * h.lengthM) continue
+        if (slope) {
+          const sunk = Math.max(base, top - slope.share * h.heightM)
+          top = Math.min(sunk, base + slope.footM)
+          floors = sunk - top
+          if (floors > slope.floorsM) continue
+        }
       }
-      buildTownHouse(acc, i, x - anchor.x, z - anchor.z, ux, uz, h.lengthM / 2, h.widthM / 2, base - anchor.y - (near ? FOOT_M : FAR_FOOT_M), top - anchor.y, h.heightM)
+      buildTownHouse(acc, i, x - anchor.x, z - anchor.z, ux, uz, h.lengthM / 2, h.widthM / 2, base - anchor.y - (near ? FOOT_M : FAR_FOOT_M), top - anchor.y, h.heightM + floors, look)
     }
     if (acc.idx.length === 0) return
     yield
