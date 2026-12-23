@@ -325,6 +325,7 @@ def build_platforms(bm_asphalt, bm_concrete, bm_wall, bm_tactile, bm_iron):
         quad_facing(bm_tactile, [(-44, top + 0.008, z), (59, top + 0.008, z), (59, top + 0.008, z + 0.04), (-44, top + 0.008, z + 0.04)], (0, 1, 0))
     # Track bed under the whole hall: the kit ground shows lawn and the culverted Sihl here
     add_quad_box(bm_asphalt, -62.0, 66.0, -0.62, -0.40, HALL_Z0 - 9.0, 34.0)
+    add_quad_box(bm_wall, 5.9, 13.9, -0.62, -0.19, HALL_Z0 - 9.0, 34.0)
     for tx in ACTIVE_TRACK_XS + (7.5, 11.75, 24.45, 29.45, 41.9, 46.6):
         add_buffer_stop(bm_iron, bm_tactile, tx, TERMINUS_END_Z)
 
