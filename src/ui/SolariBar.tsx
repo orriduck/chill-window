@@ -200,6 +200,9 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
 
 const stationCountries = new Map(GLOBAL_STATIONS.map(({ name, country }) => [name, country]))
 
+/** The place sign turns between station and region every 10 s; a click turns it at once and starts the 10 s again. */
+export const JOURNEY_CAROUSEL_MS = 10_000
+
 export function JourneyCarousel({ station, atStation, region, country }: {
   station: string
   atStation: boolean
@@ -207,6 +210,10 @@ export function JourneyCarousel({ station, atStation, region, country }: {
   country: string
 }) {
   const [showRegion, setShowRegion] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setShowRegion(value => !value), JOURNEY_CAROUSEL_MS)
+    return () => window.clearTimeout(timer)
+  }, [showRegion])
   const face = showRegion ? 'region' : 'station'
   const place = showRegion ? region : station
   const nation = countryPlate(showRegion ? country : stationCountries.get(station) ?? country).name
