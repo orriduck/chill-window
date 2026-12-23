@@ -15,6 +15,8 @@ import {
 export const RING1_INNER_RECESS_M = 22.0 // Deep recess inside Ring 0 footprint -> ZERO snow pokethrough on track cuts, Loco, or Car 16 Tail!
 /** Pitch of the Ring 0 centre line in `maskArraysAtFold`. */
 const FOLD_MASK_PITCH_M = 16
+/** Ring 1 stays level over the first rows of Ring 0 after the return, so the join has no gap. */
+const FOLD_OVERLAP_M = 42
 const RING2_REFRESH_ROWS_PER_FRAME = 3 // ~603 verts/frame (~0.8–1.1 ms) on idle frames -> full 201-row sweep in ~1.5 s at 45 fps
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
@@ -129,19 +131,24 @@ export class ConcentricTerrainSystem {
     const fold = terminusFoldNear((ring0MinS + ring0MaxS) / 2)
     if (!fold) return { s: ring.nearestSArr, lat: ring.lateralArr }
     const { vertsPerSide: n, gridStep, centerWX, centerWZ, nearestSArr } = ring, half = ring.cells * 0.5, reach = Math.ceil(RING0_MAX_LATERAL_M / gridStep)
+    const { worldPos: first, tangent: out } = this.spline.sampleLocal(fold.throatS)
     this.foldMaskS.set(nearestSArr)
     this.foldMaskLat.set(ring.lateralArr)
-    const outside = (s: number) => s <= ring0MinS || s >= ring0MaxS
+    // Ring 0 does not draw the return over the inbound line a second time.
+    const outside = (s: number) => s <= ring0MinS || s >= ring0MaxS || (s > fold.foldS && s < fold.throatS + FOLD_OVERLAP_M)
     for (let i = 0; i < nearestSArr.length; i++) if (outside(nearestSArr[i])) this.foldMaskLat[i] = RING0_MAX_LATERAL_M
     for (let s = ring0MinS + FOLD_MASK_PITCH_M; s < ring0MaxS; s += FOLD_MASK_PITCH_M) {
       if (s > fold.foldS && s < fold.throatS) continue
-      const p = this.spline.sampleLocal(s).worldPos
+      const { worldPos: p, tangent: t } = this.spline.sampleLocal(s), flat = Math.hypot(t.x, t.z) || 1
       const cx = Math.round((p.x - centerWX) / gridStep + half), cz = Math.round((p.z - centerWZ) / gridStep + half)
       for (let iz = Math.max(0, cz - reach); iz <= Math.min(n - 1, cz + reach); iz++) {
         for (let ix = Math.max(0, cx - reach); ix <= Math.min(n - 1, cx + reach); ix++) {
           const i = iz * n + ix
           if (!outside(nearestSArr[i])) continue
-          const d = Math.hypot(centerWX + (ix - half) * gridStep - p.x, centerWZ + (iz - half) * gridStep - p.z)
+          const dx = centerWX + (ix - half) * gridStep - p.x, dz = centerWZ + (iz - half) * gridStep - p.z, ahead = (dx * t.x + dz * t.z) / flat
+          if (Math.abs(ahead) > FOLD_MASK_PITCH_M) continue
+          if (s >= fold.throatS && s < fold.throatS + RING0_MAX_LATERAL_M && (dx + p.x - first.x) * out.x + (dz + p.z - first.z) * out.z < FOLD_OVERLAP_M) continue
+          const d = Math.hypot(dx, dz)
           if (d < this.foldMaskLat[i]) {
             this.foldMaskLat[i] = d
             this.foldMaskS[i] = s
