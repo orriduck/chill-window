@@ -18,7 +18,7 @@ const MAX_KAPPA_RATE = 7.5e-5
 
 /** Where a line must head when the next station's bearing alone does not pick it (e.g. a terminus that leaves backwards). */
 const LINE_VIA = {
-  'zurich-hb': { outbound: [[47.37241, 8.52213], [47.36521, 8.53008], [47.32715, 8.547], [47.29778, 8.56238], [47.2766, 8.5786]], outboundEndM: 14_000 },
+  'zurich-hb': { outbound: [[47.37202, 8.52274], [47.36521, 8.53008], [47.32715, 8.547], [47.29778, 8.56238], [47.2766, 8.5786]], outboundEndM: 14_000 },
   sargans: { outbound: [47.13847, 9.48932] },
   'innsbruck-hbf': { inbound: [47.2637, 11.2629] },
   gyor: { inbound: [47.7158, 17.496] },
@@ -334,9 +334,9 @@ function terminusStub(inboundRaw, fold) {
  * Real main line within 10 km of a kit stop (OSM `railway=rail`), and the curvature the game track needs to run on it.
  * Any reversing station (`'terminus'` — east-end like Zürich HB or west-end like Budapest-Keleti — or `'through-reverse'`)
  * passes `terminus: true` so the outbound leg leaves backwards (`startSign: -1`) from `fold = 32` along the same throat
- * using `LINE_VIA[st.id].outbound`.
+ * using `LINE_VIA[st.id].outbound`. With `settle` (lib/settle.mjs) the tables are corrected against the game's own spline.
  */
-export async function buildRealLine(st, { refresh = false, terminus = false } = {}) {
+export async function buildRealLine(st, { refresh = false, terminus = false, settle = null } = {}) {
   const osm = JSON.parse(readFileSync(join(OSM_DIR, `${st.id}.json`), 'utf8'))
   const [lat, lon] = osm.frame.origin
   const raw = await rawTrack(st, lat, lon, refresh)
@@ -372,6 +372,7 @@ export async function buildRealLine(st, { refresh = false, terminus = false } = 
     inbound: { line: round(resample(inbound.pts, 25)), maxErrM: +legIn.maxErrM.toFixed(1), p90ErrM: +legIn.p90ErrM.toFixed(1), kappa: legIn.kappa.map((k) => Math.round(k * 1e6)) },
     outbound: { line: round(resample(outbound.pts, 25)), maxErrM: +legOut.maxErrM.toFixed(1), p90ErrM: +legOut.p90ErrM.toFixed(1), kappa: legOut.kappa.map((k) => Math.round(k * 1e6)) }
   }
+  if (settle) out.settled = settle(out, { inbound: inbound.pts, outbound: outbound.pts }, REAL_MAX_CURVATURE)
   writeFileSync(join(OSM_DIR, `${st.id}.line.json`), JSON.stringify(out) + '\n')
   return out
 }

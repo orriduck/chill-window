@@ -27,6 +27,8 @@ const BAKE_GLB_SOURCE_HASH = createHash('sha256')
   .update(readFileSync(join(__dirname, 'yardGrass.mjs')))
   // Shared runtime road/ring builders are also used by bakeStationGlb via loadBakeModules.
   .update(readFileSync(join(__dirname, '../../src/world/stations/StationKitGeometry.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/stations/kitTrackGraph.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/stations/yardCatenary.ts')))
   // The ballast and yard exclusions of stationExclusion() cut the baked ground.
   .update(readFileSync(join(__dirname, '../../src/world/stations/StationSurroundings.ts')))
   // The baked ground lies on the terrain that applyStationKitFlatten() levels.

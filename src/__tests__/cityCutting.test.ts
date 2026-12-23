@@ -21,7 +21,7 @@ describe('surveyed departure line', () => {
 
   it('covers the line under the city and leaves the shared yard open', () => {
     for (const d of [3000, 3300, 4000, 4600]) expect(computeTunnelFactor(fold + d)).toBeGreaterThan(0.99)
-    for (const d of [1220, 2300, 3650, 5200]) expect(computeTunnelFactor(fold + d)).toBe(0)
+    for (const d of [1100, 2300, 3650, 5200]) expect(computeTunnelFactor(fold + d)).toBe(0)
     expect(isBelowWaterPlane(fold + 1900)).toBe(true)
     expect(isBelowWaterPlane(fold + 7800)).toBe(false)
   })

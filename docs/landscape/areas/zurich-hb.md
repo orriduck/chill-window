@@ -16,7 +16,7 @@ The filled example. State on 2026-12-23, after the ride of the owner to 190 km/h
 
 | Input | State | File or source | Height datum, licence, trap |
 | --- | --- | --- | --- |
-| Traced line | have | [`osm/zurich-hb.line.json`](../stations/osm/zurich-hb.line.json) | ODbL. 3 to 6.4 m off the map up to 9.9 km |
+| Traced line | have | [`osm/zurich-hb.line.json`](../stations/osm/zurich-hb.line.json) | ODbL. On the left track of the real pair, at most 0.9 m off. Before: 5.3 m |
 | Rail height | have, to the stop at Sargans | `data/rail-network/swiss/zurich-wiedikon-sargans-profile.json.gz` on branch `data/global-rail-network` (Git LFS; never commit it to `main`) | swissTLM3D, LN02, © swisstopo. The first metre is the buffer stop, 47 m from the fold of the game line |
 | Ground, whole disk | have | `public/stations/zurich-hb.terrain.json`, 75 m | swissALTI3D, LN02, © swisstopo |
 | Ground beside the line | have, 1.3 to 13.8 km | `trackside` block of the same file, every 10 m, out to 42 m | From the 2 m tiles. A second railway in a cut leaves pits |
@@ -34,8 +34,8 @@ Watch only. Copy nothing.
 | Link | Shows | Valid |
 | --- | --- | --- |
 | [IC3 to Chur](https://www.youtube.com/watch?v=KImLOHR2NyQ) | Cab view, leaves from Track 10 | 0 to about 2.5 km. Then it takes the tunnel |
-| [S25 to Ziegelbrücke](https://www.youtube.com/watch?v=r7sL9khwHiE) | Cab view, left shore of the lake | Used for the walls and fences to 13.7 km |
-| [S8 to Pfäffikon SZ](https://www.youtube.com/watch?v=4AWYyeRmQN8) | Cab view, left shore of the lake | Used for the walls and fences to 13.7 km |
+| [S25 to Ziegelbrücke](https://www.youtube.com/watch?v=r7sL9khwHiE) | Cab view | 0 to about 2 km. Then it takes the Zimmerberg base tunnel |
+| [S8 to Pfäffikon SZ](https://www.youtube.com/watch?v=4AWYyeRmQN8) | Cab view, left shore of the lake | It starts at Winterthur and leaves Zürich HB from the underground platforms (25:00). Our line from about 26:00: Wiedikon 28:00, Enge 30:00, Wollishofen 31:40 |
 
 ## 4. Views
 
@@ -60,6 +60,7 @@ First the ride sweep: 0 to 10.7 km (190 km/h is at 9,643 m). Then the seat: 0, 3
 - The front once faced the wrong street. Put the footprint and the aerial photo in the station frame first.
 - The arrival and departure lines run side by side for 1.4 km. Give both one height.
 - The line out bends round the station head at the fold. A builder that only knows the straight station axis puts streets on it: ask `onDeparture()`.
+- The way out dips under the main line at 1,226 to 1,340 m. In reality the way in dips too; in the game it stays level. So the ground over the bore is lower than the survey (`trackside.roof`), and one track falls steeply beside the way in at -1,275 m.
 - The covers are at 2,688 to 3,544 m and 3,841 to 4,753 m. The headwall stands up to 5 m before the surveyed end.
 - The general water plane lies at height 0. Hide it where the rail runs near that level.
 
@@ -74,7 +75,7 @@ First the ride sweep: 0 to 10.7 km (190 km/h is at 9,643 m). Then the seat: 0, 3
 | Package | State | Next step |
 | --- | --- | --- |
 | A Data | done | |
-| B Ground and tracks | **not done** | Tunnel mouths are free. Open: the line runs in the middle of the real pair, up to 4.4 m off, so a second copy of the running track comes and goes beside the train; extra tracks rise and fall; tracks end in the open; the viaduct at 1,363 m is missing |
+| B Ground and tracks | done | Left: concrete walls beside the ramp at 1,000 to 1,230 m, where we have grass banks; the island platform at Wollishofen, 5.4 to 5.7 km. Heights of the two railway bridges at 1,390 m are estimated |
 | C Roads and edges | **not done** | Beyond 2 km roads are only paint, without edge or kerb. Bridge ends that miss the street. Footbridge Negrellisteg (OSM way 39429386); bridge drains and bearings |
 | D Station building | done | |
 | E Hand-over | **not done** | The ride sweep to 10.7 km must pass first ([`CHECKS.md`](CHECKS.md), check 0). Gardens and small roads stop at 10.5 km; bridges after 14 km have no model |

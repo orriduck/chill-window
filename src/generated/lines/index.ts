@@ -31,10 +31,12 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     from: 'zurich-hb',
     to: 'sargans',
     openSide: -1,
-    leadM: 47,
-    profile: { sharedM: 1170, partM: 520, lowM: 6800, cm: profile2.CM, tunnels: profile2.TUNNELS, bridges: profile2.BRIDGES },
+    leadM: 42,
+    profile: { sharedM: 600, partM: 300, lowM: 6800, cm: profile2.CM, tunnels: profile2.TUNNELS, bridges: profile2.BRIDGES },
     arrive: { surveyM: 90050, fitM: [76000,80600], easeOutM: 24000, trackside: { fromM: -9600, toM: -2050 } },
-    trackside: { fromM: 1300, toM: 13800 },
+    secondTrack: [[700,4.2],[818,4.5],[918,4.7],[968,4.9],[1043,5.1],[1093,5.6],[1118,6.1],[1143,6.8],[1168,7.4],[1193,7.8],[1218,8.4],[1230,8.7],[1280,0],[1584,0],[1592,3.9],[1604,3.6],[1640,3.6],[1668,4.4],[1768,4.2],[5100,4.2],[5140,4.5],[5218,5.7],[5268,7.1],[5318,8.2],[5368,9.1],[5418,9.8],[5468,10.1],[5518,9.9],[5568,9.2],[5618,8.2],[5668,7.1],[5718,6],[5768,4.8],[5818,4.2]],
+    secondTrackUnder: [1226,1596],
+    trackside: { fromM: 900, toM: 13800 },
     scape: { ...scape2, lakes: [[10600,45000,-2],[58600,75500,11]] },
     towns: () => import('./zurich-sargans/towns').then((m) => m.TOWNS)
   }

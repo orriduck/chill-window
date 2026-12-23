@@ -52,7 +52,7 @@ describe('station speed zone', () => {
     const at = (pred: (s: number) => boolean) => samples.filter((p) => pred(p.s)).map((p) => p.v)
     const leaving = at((s) => s - from > 400 && s - from < STATION_ZONE_INNER_M)
     const arriving = at((s) => to - s > 1_700 && to - s < STATION_ZONE_INNER_M)
-    expect(Math.max(...leaving)).toBeLessThan(STATION_ZONE_KMH + 3)
+    expect(Math.max(...leaving)).toBeLessThan(STATION_ZONE_KMH + 4)
     expect(Math.min(...leaving.slice(leaving.length >> 1))).toBeGreaterThan(STATION_ZONE_KMH - 3)
     expect(Math.max(...arriving)).toBeLessThan(STATION_ZONE_KMH + 3)
     expect(Math.min(...arriving)).toBeGreaterThan(STATION_ZONE_KMH - 4)

@@ -79,7 +79,7 @@ function srgbHexToLinearRgb(hex) {
  * spline, terrain, exclusion, and geometry builders as the client.
  */
 export async function loadBakeModules(server) {
-  const [net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod] = await Promise.all([
+  const [net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod, yardMod, railMod] = await Promise.all([
     server.ssrLoadModule('/src/world/GlobalRailNetwork.ts'),
     server.ssrLoadModule('/src/world/WorldSpline.ts'),
     server.ssrLoadModule('/src/world/UnifiedWorldSurface.ts'),
@@ -91,9 +91,11 @@ export async function loadBakeModules(server) {
     server.ssrLoadModule('/src/world/stations/streetPropGeometry.ts'),
     server.ssrLoadModule('/src/world/stations/railEdges.ts'),
     server.ssrLoadModule('/src/world/railProfile.ts'),
-    server.ssrLoadModule('/src/world/stations/viaduct.ts')
+    server.ssrLoadModule('/src/world/stations/viaduct.ts'),
+    server.ssrLoadModule('/src/world/stations/yardCatenary.ts'),
+    server.ssrLoadModule('/src/world/surveyedRail.ts')
   ])
-  return { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod }
+  return { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod, yardMod, railMod }
 }
 
 /** Splits an accumulator into near (within radiusM of stop) and outer triangles so near streets keep ~1.8 cm XZ + 1 mm Y precision. */
@@ -287,7 +289,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       return row
     }) }
   }
-  const { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod } = mods
+  const { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod, yardMod, railMod } = mods
   const stationIdx = net.getStationIndexById(id)
   if (!stationIdx || stationIdx < 1) throw new Error(`station ${id} not found in GlobalRailNetwork`)
   const stopS = net.getStationStopS(stationIdx)
@@ -406,7 +408,17 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   record('footway', streets)
   record('ring C', ringC)
   record('ring D', ringD)
-  const sweep = clearanceSweep(gameTracks(spline, splineMod.evaluateTrack2LateralOffset, stopS, anchor, CLEARANCE_REACH_M))
+  // The runtime builds these from the mapped tracks, so they are swept here and not written.
+  if (kit.railMouths) {
+    const graph = { runs: [], buffers: [], stats: null }, works = geomMod.newAcc(), masts = geomMod.newAcc()
+    drain(geomMod.buildRails(kit, placer, ex, geomMod.newAcc(), kit.railM ?? ROAD_MAX_DIST_M, undefined, graph))
+    drain(geomMod.buildRailWorks(graph, placer, ex, works))
+    // The rows keep their phase on the route, and the loop is no multiple of their pitch: they stand elsewhere on each lap.
+    for (const phase of [0, 10, 20, 30, 40, 50]) drain(yardMod.buildYardCatenary(graph, { ...placer, rows: (first, pitch) => placer.rows(first + phase, pitch) }, ex, masts, yardMod.newYardWires(), new Set()))
+    record('rail works', works)
+    record('yard masts', masts)
+  }
+  const sweep = clearanceSweep(gameTracks(spline, splineMod.evaluateTrack2LateralOffset, stopS, anchor, CLEARANCE_REACH_M, 2, railMod.surveyedSecondTrackDrop))
   const clearance = bostonDeparture ? [] : ledger.flatMap(({ name, acc, from, to }) => clearanceStretches(sweep(acc, from, to)).map((hit) => ({ name, ...hit })))
   const fouled = checkClearance ? newClearanceHits(id, clearance) : []
   if (fouled.length) throw new Error(`${id}: baked objects inside the clearance of the train:\n${fouled.join('\n')}`)
@@ -558,6 +570,8 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     roads: [],
     ...(kit.rails ? { rails: kit.rails } : {}),
     ...(kit.railUse ? { railUse: kit.railUse } : {}),
+    ...(kit.railMouths ? { railMouths: kit.railMouths } : {}),
+    ...(kit.railDecks ? { railDecks: kit.railDecks } : {}),
     ...(kit.railM ? { railM: kit.railM } : {}),
     ...(grass ? { grass } : {}),
     ...(kit.e ? { e: kit.e } : {}),

@@ -46,6 +46,7 @@ npm run build
 node scripts/ride-sweep.mjs --station <id> --s <route metre of its stop> --from 0 --to <m> --step 50 --near <cover and bridge distances, with commas> --label before
 ```
 
+- A terminus has two legs. Sweep the way in too: `--s <route metre of the next arrival> --ranges "-1500--500:50"`. At Zürich the fix of the way out put a ramp of ballast across the way in.
 - `--to` is the distance at 190 km/h plus 1 km. `--near` adds a picture every 5 m from 60 m before to 60 m after each place: tunnel mouths, covers, bridges, streets over the line.
 - Four views at each place: above, front, left window, right window. Look at **every** sheet in `.verify/ride-sweep/<id>/`. A sheet that nobody opened proves nothing.
 - Without `--url` the script serves `dist`, the built site. Use `--url` with the live site for "before". Keep `--hour` and `--date` equal.
@@ -53,7 +54,8 @@ node scripts/ride-sweep.mjs --station <id> --s <route metre of its stop> --from 
 
 **The box of the train is free.** `node tools/station-packs/bake.mjs` cuts all kit geometry with a box of 1.62 m to each side and 0.12 to 5.6 m over the rail, on both running tracks. It stops with an error on a new hit and names the builder and the distance. Faults that were there before are in `tools/station-packs/clearanceKnown.json`. Remove a row when you fix it. Never add a row to pass.
 
-- The bake does not see the terrain, the bores and the masts, because the game builds them. `src/__tests__/coverMouths.test.ts` guards the ground at the mouths. For the rest, use the front view.
+- For a kit with `railMouths` the check also builds the tunnel mouths, the railway bridges and the yard masts. It moves the mast rows in steps of 10 m, because their places change on each lap.
+- The bake does not see the terrain, the bores, the portals of the open line, the signs and the signals, because the game builds them. `src/__tests__/coverMouths.test.ts` guards the ground at the mouths. For the rest, use the front view.
 - **Pass:** no hit, no hole beside a portal, no wall that ends before the headwall, and the contact wire goes on through the cover.
 
 ## 1. The horizon is closed
@@ -120,7 +122,8 @@ node -e 'const k=require("./public/stations/"+process.argv[1]+".json").skyline;c
 - Run the full `npm test` after `track`, `rails`, `farskyline.py` or `kit`. New data broke tests that used the same station as their example.
 - Look for a tree on a new track, and for a building within 6 m of the track.
 - Keep each test file under 60 seconds. A longer one fails at random with "Timeout calling onTaskUpdate", although every test passed.
-- **Pass:** no footprint on the path, no open track end, no tree on a track.
+- A track must not rise and fall with the ground beside it. `yardThroat.test.ts` limits the grade of the mapped tracks near the line.
+- **Pass:** no footprint on the path, no open track end, no tree on a track, no second copy of a running track beside the train.
 
 ## 8. A viaduct and a river are right from below
 

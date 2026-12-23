@@ -5,13 +5,13 @@ Order of use is top to bottom. The last column lists what you must still change 
 | Script or rule | Input | Output | Still fixed to one place |
 | --- | --- | --- | --- |
 | `npm run refs:stations -- osm\|streets\|corridor\|kit --only <id>` | OSM extract | `osm/<id>*.json`, `public/stations/<id>.json` | Order and traps: "Start a station" below. A new `kit` run keeps `gardenCover` and the far mountains. Run check 1 of [`CHECKS.md`](CHECKS.md) after it |
-| `npm run refs:stations -- track --only <id>` | OSM rail | `osm/<id>.line.json` | `LINE_VIA` in `tools/station-refs/lib/track.mjs` pins the branch at a junction |
+| `npm run refs:stations -- track --only <id>` | OSM rail | `osm/<id>.line.json` | `LINE_VIA` in `tools/station-refs/lib/track.mjs` pins the branch at a junction. The last step, `lib/settle.mjs`, moves the line from the middle of the pair onto its left track. Read `settled` in the output: the largest error before and after, in metres |
 | `npm run refs:stations -- rails --only <id>` | OSM rail | Surveyed yard tracks, kit fields `railUse` and `railM` | Nothing. Needs `line.json`. Run `kit` after it. Takes about 5 minutes. `--line-m <m>` stops the tracks nearer to the stop. Take new tracks and fine ground in one step: on coarse ground the yard at Hall lay on a false hill |
 | `node tools/station-refs/lib/railProfile.mjs LINE PROFILE.json.gz` | Surveyed rail with heights (Git LFS, branch `data/global-rail-network`) | `src/generated/lines/<LINE>/profile.ts` | Nothing. A hole in the survey gets a straight grade |
 | `uv run tools/station-refs/swissalti3d/bake.py ID` | 2 m tiles, list with hashes `<ID>.tiles` | `public/stations/<ID>.terrain.json`, 75 m grid | Swiss tiles. Sisters for other countries: `3dep`, `massgis`, `ign-mnt`, `gedtm30` |
 | `uv run tools/station-refs/tirol/bake.py ID` | Land Tirol 5 m ground model, from its WCS service | `public/stations/<ID>.terrain.json`, 75 m grid to 10 km | Tirol only |
 | `uv run tools/station-refs/stoprail.py ID`, then `node tools/station-refs/lib/stops.mjs` | `tools/station-refs/stops/<ID>.json`, `line.json`, fine ground and surface tiles | `src/generated/stops/<ID>.ts`: **estimated** rail height on both sides of a stop | One source today, `tirol/tiles.py`. See "Rail height without a survey" |
-| `uv run tools/station-refs/trackside.py LINE PROFILE.json.gz [arrive]` | Fine ground tiles, surveyed rail | `trackside` block in the terrain file: ground beside the line. Without `arrive` it measures behind the first station, with it before the last one | One source today, `swissalti3d/tiles.py`. A new source needs its own folder with a `tiles.py` |
+| `uv run tools/station-refs/trackside.py LINE PROFILE.json.gz [arrive]` | Fine ground tiles, surveyed rail, `line.json` (it measures across the traced track) | `trackside` block in the terrain file: ground beside the line. Without `arrive` it measures behind the first station, with it before the last one | One source today, `swissalti3d/tiles.py`. A new source needs its own folder with a `tiles.py` |
 | `tools/station-packs/yardGrass.mjs` (part of the pack bake) | Kit with `railM` | Grass cells between tracks | Nothing |
 | Edge rule, `src/world/stations/railEdges.ts` (part of the pack bake) | `trackside` block, houses, tracks | Walls, fences, hedges, rim trees | `EdgeStyle` by country. Today Switzerland and Austria have one; the bake stops with an error for any other country. The open side comes from the line settings |
 | Road decks, `carryDecksOverCuttings` (part of the pack bake) | `trackside` block, road graph | Level bridges, ramps at 8 % | Nothing. Runs only with a `trackside` block |
@@ -76,7 +76,18 @@ The game line follows the real line for 9.8 km only. At 11.6 km it can be more t
 1. Copy `zurich-sargans.json` to `<from>-<to>.json`. Set the stations, the map grid (`epsg`), the height datum and the ranges.
 2. Leave out `trackside`, `lakes`, `plain` or `pitsFromM` when you do not need them. `leadM` is 0 at a through station.
 3. Run the tools in the order of the table, then `lines.mjs`.
-4. All heights of one line must use one datum. `farskyline.py` and `legscape.py` read tiles that are only good to some metres.
+
+Optional fields where the real tracks are not a pair at the usual distance:
+
+| Field | Meaning |
+| --- | --- |
+| `secondTrack` | Rows of [metres past the fold, distance of the second track]. 0 is a single track |
+| `secondTrackUnder` | Range where the second track runs in a tunnel of its own. The game does not draw it there |
+| `trackside.fadeM` | Metres until the measured ground has full use at its start |
+| `trackside.roof` | Highest ground over a bore, by offset. Use it where the arrival line is level and the real one dips |
+
+The kit tool writes `railMouths` (track ends at a mapped tunnel) and `railDecks` (long railway bridges with `layer` 2 or more). The height of a deck is **estimated**.
+All heights of one line must use one datum. `farskyline.py` and `legscape.py` read tiles that are only good to some metres.
 
 For a grid outside Switzerland, Python needs `pyproj`: `uv run --with numpy --with pillow --with pyproj python tools/station-refs/legscape.py ...`. The conversion for Tirol (EPSG:31254) was tried on one point only.
 

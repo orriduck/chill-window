@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu'
 import { type Acc, type KitExclusion, type KitPlacer, SURF_PLAIN, box } from './StationKitGeometry'
-import { type KitTrackGraph, RAIL_STACK_M, gameTracksAt } from './kitTrackGraph'
+import { DOUBLE_TRACK_SPACING_M } from '../GlobalRailNetwork'
+import { besideTrackRows } from './stationKits'
+import { type KitLineRow, type KitTrackGraph, RAIL_STACK_M, gameTracksAt } from './kitTrackGraph'
 
 /**
  * Overhead line of a wide yard, laid out from the tracks themselves. Every second portal position of the open line
@@ -15,6 +17,16 @@ const PORTAL_PITCH_M = 30
 const ROW_HALF_M = 110
 const MIN_TRACKS = 3
 const CLUSTER_GAP_M = 12
+/** Neighbouring tracks with a wall or a bank between them have masts of their own. */
+const LEVEL_GAP_M = 1.6
+const GAME_LINE_PITCH_M = 10
+/** From this height difference the other leg of a terminus is no longer one of the game tracks of the row. */
+const OTHER_LEG_M = 0.3
+/** A mast keeps this far from every track of the row, also from those of another level. */
+const MAST_TRACK_M = 2.2
+const MAST_SHIFT_M = 14
+/** Footings on the roof of a bore stay above this height over its rail. */
+const ROOF_FOOT_M = 6.4
 /** A mast needs this gap between two track centres. */
 const MAST_GAP_M = 5.6
 const MAX_SPAN_M = 36
@@ -89,7 +101,7 @@ interface Crossing {
   own: boolean
 }
 
-export function* buildYardCatenary(graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion, steel: Acc, wires: YardWires, portals: Set<number>): Generator<void, void, void> {
+export function* buildYardCatenary(graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion, steel: Acc, wires: YardWires, portals: Set<number>, beside?: Map<number, number[]>): Generator<void, void, void> {
   if (!placer.rows) return
   const cellM = 40
   const cells = new Map<string, [number, number][]>()
@@ -102,17 +114,36 @@ export function* buildYardCatenary(graph: KitTrackGraph, placer: KitPlacer, ex: 
     }
   })
   yield
+  if (beside) {
+    let n = 0
+    for (const row of placer.rows(0, besideTrackRows.stepM)) {
+      if (++n % 40 === 0) yield
+      const cx = Math.floor(row.x / cellM), cz = Math.floor(row.z / cellM), at: number[] = []
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [r, k] of cells.get(`${cx + i},${cz + j}`) ?? []) {
+        const a = graph.runs[r].pts[k - 1], b = graph.runs[r].pts[k]
+        const ta = (a.x - row.x) * row.lz - (a.z - row.z) * row.lx, tb = (b.x - row.x) * row.lz - (b.z - row.z) * row.lx
+        if (ta > 0 === tb > 0) continue
+        const t = ta / (ta - tb), l = (a.x + (b.x - a.x) * t - row.x) * row.lx + (a.z + (b.z - a.z) * t - row.z) * row.lz
+        if (Math.abs(l) <= besideTrackRows.reachM + 2) at.push(-l)
+      }
+      if (at.length) beside.set(Math.round(row.s / besideTrackRows.stepM), at)
+    }
+    yield
+  }
   const solid = (ga: number) => ex.ballast.some((b) => !b.shared && ga > b.along0 && ga < b.along1)
   const standing: { x: number; z: number }[] = []
+  const gameLines = new Map<number, KitLineRow[]>()
+  for (const p of placer.rows(0, GAME_LINE_PITCH_M)) gameLines.set(p.branch, [...(gameLines.get(p.branch) ?? []), p])
+  yield
   for (const row of placer.rows(PORTAL_PHASE_M, YARD_ROW_PITCH_M)) {
     yield
     const [ga, off] = placer.track(row.x, row.z)
     if (row.branch === 0 && solid(ga)) continue
     // Where a departure branch still shares the yard with the arrival line, the arrival rows already span it.
-    if (row.branch > 0 && (solid(ga) || Math.abs(off) > 0.5 || standing.some((q) => Math.hypot(q.x - row.x, q.z - row.z) < YARD_ROW_PITCH_M * 0.75))) continue
+    if (row.branch > 0 && (solid(ga) || (Math.abs(off) > 0.5 && !placer.surveyed?.(row.x, row.z)) || standing.some((q) => Math.hypot(q.x - row.x, q.z - row.z) < YARD_ROW_PITCH_M * 0.75))) continue
     const seen = new Set<string>()
     const hits: Crossing[] = gameTracksAt(ex, row.branch === 0 ? ga : -Infinity).map((l) => ({ l, y: row.railY, own: true }))
-    if (row.branch > 0) for (const r of ex.rails) if (r.along0 === -Infinity) hits.push({ l: r.left, y: row.railY, own: true })
+    if (row.branch > 0) for (const r of ex.rails) if (r.along0 === -Infinity) hits.push({ l: r.left === 0 ? 0 : -(row.secondTrackM ?? -r.left), y: row.railY, own: true })
     for (let d = -ROW_HALF_M; d <= ROW_HALF_M; d += cellM / 2) {
       const cx = Math.floor((row.x + row.lx * d) / cellM), cz = Math.floor((row.z + row.lz * d) / cellM)
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
@@ -131,14 +162,29 @@ export function* buildYardCatenary(graph: KitTrackGraph, placer: KitPlacer, ex: 
         }
       }
     }
+    // The other leg of a reversing station can pass here at a height of its own.
+    for (const [branch, line] of gameLines) {
+      if (branch === row.branch) continue
+      for (let k = 1; k < line.length; k++) {
+        const a = line[k - 1], b = line[k]
+        if (Math.abs(a.x - row.x) > ROW_HALF_M * 2 || Math.abs(a.z - row.z) > ROW_HALF_M * 2 || b.s - a.s > GAME_LINE_PITCH_M * 1.5) continue
+        const ta = (a.x - row.x) * row.lz - (a.z - row.z) * row.lx, tb = (b.x - row.x) * row.lz - (b.z - row.z) * row.lx
+        if (ta > 0 === tb > 0) continue
+        const t = ta / (ta - tb), y = a.railY + (b.railY - a.railY) * t
+        const l = (a.x + (b.x - a.x) * t - row.x) * row.lx + (a.z + (b.z - a.z) * t - row.z) * row.lz
+        if (Math.abs(l) <= ROW_HALF_M && Math.abs(y - row.railY) >= OTHER_LEG_M) for (const side of [0, a.lx * row.lx + a.lz * row.lz > 0 ? -DOUBLE_TRACK_SPACING_M : DOUBLE_TRACK_SPACING_M]) hits.push({ l: l + side, y, own: false })
+      }
+    }
+    const cover = row.branch > 0 && placer.surveyed?.(row.x, row.z)?.cover
+    if (cover) hits.splice(0, hits.length, ...hits.filter((h) => !h.own))
     hits.sort((p, q) => p.l - q.l)
     for (let i = 0; i < hits.length; ) {
       let j = i
-      while (j + 1 < hits.length && hits[j + 1].l - hits[j].l <= CLUSTER_GAP_M) j++
+      while (j + 1 < hits.length && hits[j + 1].l - hits[j].l <= CLUSTER_GAP_M && Math.abs(hits[j + 1].y - hits[j].y) < LEVEL_GAP_M) j++
       const group = hits.slice(i, j + 1)
       i = j + 1
       if (group.length < MIN_TRACKS || group[group.length - 1].l - group[0].l < 7) continue
-      emitRow(steel, row, group)
+      emitRow(steel, row, group, hits, placer)
       if (group.some((h) => h.own)) standing.push({ x: row.x, z: row.z })
     }
   }
@@ -165,16 +211,22 @@ export function* buildYardCatenary(graph: KitTrackGraph, placer: KitPlacer, ex: 
   }
 }
 
-function emitRow(acc: Acc, row: { x: number; z: number; lx: number; lz: number }, group: readonly Crossing[]): void {
+function emitRow(acc: Acc, row: { x: number; z: number; lx: number; lz: number }, group: readonly Crossing[], all: readonly Crossing[], placer: KitPlacer): void {
   const { lx, lz } = row
   const at = (l: number): [number, number] => [row.x + lx * l, row.z + lz * l]
-  const y = group.reduce((s, h) => s + h.y, 0) / group.length
+  const y = Math.max(...group.map((h) => h.y))
   const masts = mastOffsets(group.map((h) => h.l))
+  const taken = (m: number) => all.some((h) => Math.abs(h.l - m) < MAST_TRACK_M && (h.y > y - ROOF_FOOT_M || !placer.surveyed?.(...at(h.l))?.cover))
+  masts.forEach((m, i) => {
+    for (let d = 0; d <= MAST_SHIFT_M && taken(masts[i]); d += 0.4) masts[i] = i === 0 ? m - d : i === masts.length - 1 || taken(m - d) ? m + d : m - d
+  })
   for (const m of masts) {
     const [x, z] = at(m)
-    for (const side of [-0.13, 0.13]) box(acc, x + lx * side, z + lz * side, lx, lz, 0.03, 0.14, y - 0.6, y + MAST_TOP_M, STEEL, SURF_PLAIN)
-    box(acc, x, z, lx, lz, 0.11, 0.02, y - 0.6, y + MAST_TOP_M, STEEL, SURF_PLAIN)
-    box(acc, x, z, lx, lz, 0.45, 0.45, y - 1.2, y - 0.05, FOOTING, SURF_PLAIN)
+    const survey = placer.surveyed?.(x, z)
+    const foot = Math.max(survey?.cover ? survey.railY + ROOF_FOOT_M + 0.6 : -Infinity, Math.min(y - 0.6, survey ? placer.ground(x, z).low + 0.1 : y))
+    for (const side of [-0.13, 0.13]) box(acc, x + lx * side, z + lz * side, lx, lz, 0.03, 0.14, foot, y + MAST_TOP_M, STEEL, SURF_PLAIN)
+    box(acc, x, z, lx, lz, 0.11, 0.02, foot, y + MAST_TOP_M, STEEL, SURF_PLAIN)
+    box(acc, x, z, lx, lz, 0.45, 0.45, foot - 0.6, foot + 0.55, FOOTING, SURF_PLAIN)
   }
   for (let i = 1; i < masts.length; i++) {
     const mid = (masts[i] + masts[i - 1]) / 2, half = (masts[i] - masts[i - 1]) / 2
@@ -189,8 +241,8 @@ function emitRow(acc: Acc, row: { x: number; z: number; lx: number; lz: number }
   }
   let prev = -Infinity
   for (const h of group) {
-    // Two tracks that meet at a switch share one support.
-    if (h.l - prev < 1.2) continue
+    // Two tracks that meet at a switch share one support. Where the two legs of a terminus share a track, the higher one has it.
+    if (h.l - prev < 1.2 || group.some((o) => Math.abs(o.l - h.l) < MAST_TRACK_M / 2 && o.y > h.y + OTHER_LEG_M / 2)) continue
     prev = h.l
     const [tx, tz] = at(h.l + 0.75)
     box(acc, tx, tz, lx, lz, 0.035, 0.035, h.y + CONTACT_M + 0.18, y + BEAM_LOW_M, STEEL, SURF_PLAIN)

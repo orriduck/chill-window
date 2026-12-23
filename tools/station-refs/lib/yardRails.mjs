@@ -20,13 +20,14 @@ const KINDS = new Set(['rail', 'narrow_gauge'])
 
 /**
  * Open-air tracks of the city disk, and of the band along the real line past it, in the station frame. Nodes shared by two ways (switches, diamonds) are kept
- * through the simplification, so the ways still meet.
+ * through the simplification, so the ways still meet. `mouths` lists the ends that go on in a tunnel (0 first, 1 last point).
  */
 export function yardRails(elements, frame, beside = () => false) {
   const ways = elements.filter((e) => e.type === 'way' && KINDS.has(e.tags?.railway) && e.tags.tunnel !== 'yes' && e.geometry?.length > 1)
   const key = (g) => `${g.lat},${g.lon}`
   const uses = new Map()
   for (const w of ways) for (const g of w.geometry) uses.set(key(g), (uses.get(key(g)) ?? 0) + 1)
+  const tunnelNodes = new Set(elements.filter((e) => e.type === 'way' && KINDS.has(e.tags?.railway) && e.tags.tunnel === 'yes').flatMap((w) => [w.geometry[0], w.geometry.at(-1)].map(key)))
   const rails = []
   for (const w of ways) {
     const en = w.geometry.map((g) => frame.toEN(g.lat, g.lon))
@@ -40,7 +41,8 @@ export function yardRails(elements, frame, beside = () => false) {
     }
     const t = w.tags
     const local = [...keep].sort((a, b) => a - b).map((i) => frame.enToTrack(...en[i]).map((v) => round(v, 1)))
-    rails.push({ id: `way/${w.id}`, kind: t.railway, service: t.service, usage: t.usage, gauge: t.gauge, electrified: t.electrified, bridge: t.bridge, layer: t.layer, local })
+    const mouths = [w.geometry[0], w.geometry.at(-1)].flatMap((g, end) => (tunnelNodes.has(key(g)) ? [end] : []))
+    rails.push({ id: `way/${w.id}`, kind: t.railway, service: t.service, usage: t.usage, gauge: t.gauge, electrified: t.electrified, bridge: t.bridge, layer: t.layer, ...(mouths.length ? { mouths } : {}), local })
   }
   return rails.sort((a, b) => Number(a.id.slice(4)) - Number(b.id.slice(4)))
 }

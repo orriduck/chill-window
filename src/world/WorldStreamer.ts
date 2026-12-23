@@ -65,6 +65,7 @@ import {
   getSegmentLevelCrossingS,
   type SplineSample
 } from './WorldSpline'
+import { surveyedSecondTrackDrop } from './surveyedRail'
 import {
   DOUBLE_TRACK_CENTER_LAT_M,
   DOUBLE_TRACK_SPACING_M,
@@ -2345,6 +2346,7 @@ export class WorldStreamer {
           if (fold && s > fold.foldS && s < fold.throatS) continue
           const smp = this.spline.sampleLocal(s === fold?.foldS ? s - 0.001 : s)
           const t2Lat = evaluateTrack2LateralOffset(s)
+          const t2Drop = surveyedSecondTrackDrop(s)
           // Track 1 (lat = 0) and parallel Track 2 (lat = +t2Lat along flatRight)
           const pairIdx = kept++
           const isConcrete = concreteSleeperWeightAtS(s) > 0.5 ? 1 : 0
@@ -2353,7 +2355,7 @@ export class WorldStreamer {
             concrete[outIdx] = isConcrete
             const lat = tr === 0 ? 0 : t2Lat
             worldXYZ[outIdx * 3] = smp.worldPos.x + smp.flatRight.x * lat - smp.up.x * 0.17
-            worldXYZ[outIdx * 3 + 1] = smp.worldPos.y - smp.up.y * 0.17
+            worldXYZ[outIdx * 3 + 1] = smp.worldPos.y - smp.up.y * 0.17 - (tr ? t2Drop : 0)
             worldXYZ[outIdx * 3 + 2] = smp.worldPos.z + smp.flatRight.z * lat - smp.up.z * 0.17
             const bOff = outIdx * 9
             basis9[bOff] = smp.left.x; basis9[bOff + 1] = smp.left.y; basis9[bOff + 2] = smp.left.z
@@ -3109,6 +3111,7 @@ export class WorldStreamer {
       const rx = smp.right.x, ry = smp.right.y, rz = smp.right.z
       const ux = smp.up.x, uy = smp.up.y, uz = smp.up.z
       const t2Lat = evaluateTrack2LateralOffset(smp.s)
+      const t2Drop = surveyedSecondTrackDrop(smp.s)
       const concreteW = concreteSleeperWeightAtS(smp.s)
 
       for (let c = 0; c < cols; c++) {
@@ -3119,7 +3122,7 @@ export class WorldStreamer {
         const nr = BALLAST_PROFILE_NR[c]
         const nu = Math.sqrt(1 - nr * nr)
         positions[pIdx++] = px + smp.flatRight.x * center + rx * lat + ux * h
-        positions[pIdx++] = py + ry * lat + uy * h
+        positions[pIdx++] = py + ry * lat + uy * h - (c >= cols / 2 ? t2Drop : 0)
         positions[pIdx++] = pz + smp.flatRight.z * center + rz * lat + uz * h
         normals[nIdx++] = rx * nr + ux * nu
         normals[nIdx++] = ry * nr + uy * nu
@@ -3135,7 +3138,8 @@ export class WorldStreamer {
     for (let r = 0; r < rows - 1; r++) {
       if (r === split) continue
       const inset = samples[r].viaductFactor > 0.42 && samples[r + 1].viaductFactor > 0.42 ? 2 : 0
-      for (let c = inset; c < cols - 1 - inset; c++) {
+      const end = surveyedSecondTrackDrop(samples[r].s) > 0 || surveyedSecondTrackDrop(samples[r + 1].s) > 0 ? cols / 2 : cols
+      for (let c = inset; c < end - 1 - inset; c++) {
         const i0 = r * cols + c
         const i1 = i0 + 1
         const i2 = i0 + cols
@@ -3247,11 +3251,12 @@ export class WorldStreamer {
         const rx = smp.right.x, ry = smp.right.y, rz = smp.right.z
         const ux = smp.up.x, uy = smp.up.y, uz = smp.up.z
         const center = isTrack2 ? evaluateTrack2LateralOffset(smp.s) : 0
+        const drop = isTrack2 ? surveyedSecondTrackDrop(smp.s) : 0
         for (let c = 0; c < cols; c++) {
           const [dx, dy, nr, nu] = railProfile[c]
           const lat = gaugeOff + dx
           positions[pIdx++] = smp.pos.x + smp.flatRight.x * center + rx * lat + ux * dy
-          positions[pIdx++] = smp.pos.y + ry * lat + uy * dy
+          positions[pIdx++] = smp.pos.y + ry * lat + uy * dy - drop
           positions[pIdx++] = smp.pos.z + smp.flatRight.z * center + rz * lat + uz * dy
           normals[nIdx++] = rx * nr + ux * nu
           normals[nIdx++] = ry * nr + uy * nu

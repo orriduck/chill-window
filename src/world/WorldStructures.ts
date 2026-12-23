@@ -29,7 +29,8 @@ import {
   type StationTier
 } from './GlobalRailNetwork'
 import type { SplineSample } from './WorldSpline'
-import { sampleCorridorTerrainHeight, sampleTerrainMeshSurfaceHeight } from './WorldSpline'
+import { evaluateTrack2LateralOffset, sampleCorridorTerrainHeight, sampleTerrainMeshSurfaceHeight } from './WorldSpline'
+import { SINGLE_TRACK_M, surveyedSecondTrackDrop } from './surveyedRail'
 import { worldXZ } from '../core/worldAnchor'
 import { regionWeightOf, sampleRegionWeights } from './regions/RegionSampler'
 
@@ -542,6 +543,11 @@ export function buildSteelTrussBridge(
 }
 
 const CITY_PORTAL_HALF_M = 13.5
+const CITY_SINGLE_BORE_HALF_M = 3.3
+const CITY_SINGLE_PORTAL_HALF_M = 7.2
+const CITY_SINGLE_FLOOR_M = -0.45
+const CITY_SECOND_BORE_HALF_M = 2.9
+const CITY_SECOND_BORE_DEPTH_M = 14
 
 /**
  * Carved Granite Mountain Tunnel with sculpted Blender cut-stone arched portals (`tunnel-portal.glb`),
@@ -564,9 +570,11 @@ export function buildMountainTunnelSegment(
   const basis = new THREE.Matrix4()
 
   // Double-track vaulted granite tunnel bore centered at localX = -2.10 m (+2.10 m flatRight), 11.1 m clear span!
-  const boreCenterLeftX = -DOUBLE_TRACK_CENTER_LAT_M
+  // A city cover over a line whose second track has its own tunnel holds one track.
+  const single = cityCeilingM > 0 && samples.some((smp) => smp.tunnelFactor >= 0.45 && (surveyedSecondTrackDrop(smp.s) > 0 || evaluateTrack2LateralOffset(smp.s) < SINGLE_TRACK_M))
+  const boreCenterLeftX = single ? 0 : -DOUBLE_TRACK_CENTER_LAT_M
   // The wall of a city cover stands inside the terrain column at 7.5 m, so no ground shows in the bore.
-  const boreHalfW = cityCeilingM ? 5.35 : 5.55
+  const boreHalfW = single ? CITY_SINGLE_BORE_HALF_M : cityCeilingM ? 5.35 : 5.55
   const archPts: [number, number][] = []
   const segs = 14
   archPts.push([boreCenterLeftX - boreHalfW, -0.3])
@@ -580,7 +588,12 @@ export function buildMountainTunnelSegment(
     // A neutral cut-and-cover clearance envelope at mapped covered intervals.
     // Retain the existing game bore clearance. No invented masonry portals.
     archPts.splice(0, archPts.length, [boreCenterLeftX-boreHalfW, -.3], [boreCenterLeftX-boreHalfW, cityCeilingM || 6.8],
-      [boreCenterLeftX+boreHalfW, cityCeilingM || 6.8], [boreCenterLeftX+boreHalfW, -.3])
+      [boreCenterLeftX+boreHalfW, cityCeilingM || 6.8], [boreCenterLeftX+boreHalfW, single ? CITY_SINGLE_FLOOR_M : -.3])
+    // The bed of the second track is not there to close the floor.
+    if (single) {
+      archPts[0][1] = CITY_SINGLE_FLOOR_M
+      archPts.push([boreCenterLeftX - boreHalfW, CITY_SINGLE_FLOOR_M])
+    }
   }
   const rows = samples.length
   const cols = archPts.length
@@ -667,18 +680,31 @@ export function buildMountainTunnelSegment(
     if (entering) tmpFwd.negate()
     tmpLeft.crossVectors(up, tmpFwd).normalize()
     basis.makeBasis(tmpLeft, up, tmpFwd)
-    const portalCenter = portalSmp.pos.clone().addScaledVector(portalSmp.flatRight, DOUBLE_TRACK_CENTER_LAT_M)
+    const portalCenter = portalSmp.pos.clone().addScaledVector(portalSmp.flatRight, -boreCenterLeftX)
 
     if (cityCeilingM) {
-      const wing = CITY_PORTAL_HALF_M - boreHalfW, top = cityCeilingM + 2.2
-      for (const [w, h, d, x, y] of [
-        [wing, top + 0.8, 0.9, -(boreHalfW + wing / 2), (top - 0.8) / 2],
-        [wing, top + 0.8, 0.9, boreHalfW + wing / 2, (top - 0.8) / 2],
-        [boreHalfW * 2, top - cityCeilingM, 0.9, 0, (top + cityCeilingM) / 2],
-        [CITY_PORTAL_HALF_M * 2 + 0.3, 0.32, 1.3, 0, top + 0.16]
-      ]) {
+      const half = single ? CITY_SINGLE_PORTAL_HALF_M : CITY_PORTAL_HALF_M, top = cityCeilingM + 2.2, second = evaluateTrack2LateralOffset(portalSmp.s)
+      // Openings from left to right as seen by `tmpLeft`, which points right of travel at an entrance and left at an exit.
+      const openings: [number, number][] = [[-boreHalfW, boreHalfW]]
+      let from = -half, to = half
+      if (single && entering && second > boreHalfW + CITY_SECOND_BORE_HALF_M) {
+        openings.push([second - CITY_SECOND_BORE_HALF_M, second + CITY_SECOND_BORE_HALF_M])
+        to = second + CITY_SECOND_BORE_HALF_M + 2.4
+      }
+      const parts: [number, number, number, number, number, number][] = [[to - from + 0.3, 0.32, 1.3, (from + to) / 2, top + 0.16, 0]]
+      let at = from
+      for (const [a, b] of openings) {
+        parts.push([a - at, top + 0.8, 0.9, (at + a) / 2, (top - 0.8) / 2, 0], [b - a, top - cityCeilingM, 0.9, (a + b) / 2, (top + cityCeilingM) / 2, 0])
+        at = b
+      }
+      parts.push([to - at, top + 0.8, 0.9, (at + to) / 2, (top - 0.8) / 2, 0])
+      for (const [a, b] of openings.slice(1)) {
+        for (const x of [a - 0.1, b + 0.1]) parts.push([0.2, cityCeilingM + 0.8, CITY_SECOND_BORE_DEPTH_M, x, (cityCeilingM - 0.8) / 2, -CITY_SECOND_BORE_DEPTH_M / 2])
+        parts.push([b - a, 0.2, CITY_SECOND_BORE_DEPTH_M, (a + b) / 2, cityCeilingM + 0.1, -CITY_SECOND_BORE_DEPTH_M / 2], [b - a, cityCeilingM + 0.8, 0.2, (a + b) / 2, (cityCeilingM - 0.8) / 2, -CITY_SECOND_BORE_DEPTH_M])
+      }
+      for (const [w, h, d, x, y, z] of parts) {
         const part = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats.concreteMat)
-        part.position.copy(portalCenter).addScaledVector(tmpLeft, x).addScaledVector(up, y)
+        part.position.copy(portalCenter).addScaledVector(tmpLeft, x).addScaledVector(up, y).addScaledVector(tmpFwd, z)
         part.quaternion.setFromRotationMatrix(basis)
         g.add(part)
       }

@@ -11,7 +11,7 @@ export interface TracksideJson {
   openings?: readonly (readonly [number, number, number])[]
   /** Not measured: the yard of a through station that has data on both sides. */
   gap?: readonly [number, number]
-  /** Metres to full use of the measured ground at the gap. The ground on both sides is level there. */
+  /** Metres to full use of the measured ground at its start or at the gap, where the ground on both sides is level. */
   fadeM?: number
   viaduct?: ViaductJson
   /** Rivers in the station frame, as rows of [along, left, half width in m, water level over the terrain datum in dm]. */
@@ -43,9 +43,12 @@ const OPENING_OUTER_M = 18
 const FADE_IN_M = 300
 const FADE_OUT_M = 400
 const SIDE_FADE_M = 45
-/** Nothing rises above the bed this close to the line. The second track lies on the right. */
+/** Nothing rises above the bed this close to the line. The second track lies on the right; a single track in a cut has its wall there. */
 const BED_LEFT_M = 7.5
-const BED_RIGHT_M = 11.5
+const BED_BESIDE_SECOND_M = 7.3
+const BED_SINGLE_M = 4.1
+const PAIR_M = 4.2
+const bedRightM = (secondTrackM: number) => secondTrackM >= PAIR_M ? secondTrackM + BED_BESIDE_SECOND_M : BED_SINGLE_M + (PAIR_M + BED_BESIDE_SECOND_M - BED_SINGLE_M) * (secondTrackM / PAIR_M)
 const BED_BELOW_RAIL_M = 0.4
 const COVER_M = 0.9
 /** The fill over a bore is level this far from its middle, which lies between the two tracks, then falls to the ground. */
@@ -140,16 +143,16 @@ export function tracksideShare(t: Trackside, pastFoldM: number, lateralM: number
   const ease = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c) }
   if (!hasTrackside(t, pastFoldM)) return 0
   const before = t.gap && pastFoldM <= t.gap[0], from = t.gap && !before ? t.gap[1] : t.startM, to = before ? t.gap![0] : endOf(t)
-  const fadeIn = t.gap && !before && t.fadeM ? t.fadeM : FADE_IN_M, fadeOut = before && t.fadeM ? t.fadeM : FADE_OUT_M
+  const fadeIn = !before && t.fadeM ? t.fadeM : FADE_IN_M, fadeOut = before && t.fadeM ? t.fadeM : FADE_OUT_M
   return ease((pastFoldM - from) / fadeIn) * ease((to - pastFoldM) / fadeOut) * (1 - ease((lat - far) / SIDE_FADE_M))
 }
 
 /**
  * Terrain height beside the line. `y` is the height without the survey, `railY` the drawn rail,
  * `surveyRailY` the surveyed one. The ground closes over the bore `coverM` metres inside a covered stretch (0 outside).
- * The fill is narrow at the headwall and wider farther in.
+ * The fill is narrow at the headwall and wider farther in. `secondTrackM` is the distance to the second track, 0 for a single one.
  */
-export function applyTrackside(t: Trackside, y: number, pastFoldM: number, lateralM: number, railY: number, surveyRailY: number, coverM: number): number {
+export function applyTrackside(t: Trackside, y: number, pastFoldM: number, lateralM: number, railY: number, surveyRailY: number, coverM: number, secondTrackM = PAIR_M): number {
   const share = tracksideShare(t, pastFoldM, lateralM)
   if (share <= 0) return y
   const lat = Math.abs(lateralM)
@@ -164,7 +167,7 @@ export function applyTrackside(t: Trackside, y: number, pastFoldM: number, later
     const roof = railY + COVER_CEILING_M + COVER_M - Math.max(0, Math.abs(lateralM - COVER_MIDDLE_M) - COVER_LEVEL_M - coverM) * COVER_GRADE
     return y + (Math.max(roof, ground) - y) * share
   }
-  const bed = lateralM > 0 ? BED_RIGHT_M : BED_LEFT_M
+  const bed = lateralM > 0 ? bedRightM(secondTrackM) : BED_LEFT_M
   const level = Math.min(y, railY - BED_BELOW_RAIL_M)
   const open = lat <= t.offsets[0] ? level : lat <= bed ? level + (Math.min(ground, level) - level) * ((lat - t.offsets[0]) / (bed - t.offsets[0])) : ground
   return y + (open - y) * share
