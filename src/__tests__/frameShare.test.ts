@@ -101,7 +101,7 @@ describe('frame share', () => {
     expect(classifyMesh('terrain', 'WorldStreamer/HorizonBands/HorizonBand_city-ring')).toBe('far-terrain')
     expect(classifyMesh('terrain', 'StationSurroundings/StationKit_zurich-hb/StationKit_zurich-hb_A StationKitFacade')).toBe('buildings')
     expect(classifyMesh('terrain', 'WorldStreamer/JiangnanWaterTowns/WaterTown_canals')).toBe('water')
-    expect(classifyMesh('terrain', 'WorldStreamer/PooledRailRibbon/PooledBallast')).toBe('track')
+    expect(classifyMesh('terrain', 'WorldStreamer/LineTracks/LineTrackBallast')).toBe('track')
     expect(classifyMesh('terrain', 'WorldStreamer/ConcentricTerrainSystem/TerrainRing1_MidField')).toBe('near-ground')
   })
 

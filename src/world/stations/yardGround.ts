@@ -40,14 +40,14 @@ export function shiftYardGround(dx: number, dz: number): void {
   uOrigin.value.y -= dz
 }
 
-/** 0 on the land, 1 on the railway ground. The edge is ragged, as weeds and dirt make it. */
-export function yardGroundShare(): FloatNode {
-  const inside = mapNode.r.sub(0.5).mul(2 * YARD_VALUE_M)
+/** 0 on the land, 1 on the railway ground. The edge is ragged, as weeds and dirt make it. `lineM`: metres inside the path beside a running line. `moreM`: extra width. */
+export function yardGroundShare(lineM: FloatNode = float(-YARD_VALUE_M), moreM: FloatNode = float(0)): FloatNode {
+  const edge = uvOf.sub(0.5).abs(), onMap = smoothstep(float(0.5), float(0.47), edge.x.max(edge.y)).mul(uShare)
+  const inside = mix(float(-YARD_VALUE_M), mapNode.r.sub(0.5).mul(2 * YARD_VALUE_M).add(moreM), onMap).max(lineM)
   const ragged = tslFbm3(worldXZ().mul(0.16)).sub(0.5).mul(3.2).add(tslFbm3(worldXZ().mul(1.1)).sub(0.5).mul(1.4))
-  const edge = uvOf.sub(0.5).abs()
   // A bank between two tracks at different heights keeps its grass.
   const level = smoothstep(BANK_NORMAL_Y[0], BANK_NORMAL_Y[1], normalWorldGeometry.y)
-  return level.mul(smoothstep(float(-0.9), float(0.9), inside.add(ragged))).mul(smoothstep(float(0.5), float(0.47), edge.x.max(edge.y))).mul(uShare)
+  return level.mul(smoothstep(float(-0.9), float(0.9), inside.add(ragged)))
 }
 
 /** Crushed stone, ash and dust, with darker damp and lighter dry places. `grain`: brightness of the ground scan around 1. */

@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { abs, cameraPosition, cameraViewMatrix, clamp, color, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, log2, mix, normalWorld, normalWorldGeometry, positionWorld, pow, screenCoordinate, sin, smoothstep, step, texture, transformNormalByViewMatrix, uv, vec2, vec3 } from 'three/tsl'
+import { abs, cameraPosition, cameraViewMatrix, clamp, color, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, log2, mix, normalWorld, normalWorldGeometry, positionWorld, pow, screenCoordinate, sin, smoothstep, step, texture, transformNormalByViewMatrix, uniform, uv, vec2, vec3 } from 'three/tsl'
 import { GROUND_PBR_SPECS, getLoadedGroundPbr, groundSurfaceNodes, planarXzNormalWorld } from '../core/groundPbr'
 import { tslFbm3 } from '../core/tslNoise'
 import { worldXZ } from '../core/worldAnchor'
@@ -148,22 +148,27 @@ export function ballastNormalNode(normalTS: FloatNode, share: FloatNode = float(
 }
 export const BALLAST_BUMP = 1.2
 
+/** 0 on dry track, 1 in heavy rain. */
+export const uTrackWet = uniform(0.05)
+const wetStone = (c: FloatNode): FloatNode => mix(c, c.mul(0.6), uTrackWet.mul(0.75))
+const wetSheen = (r: FloatNode): FloatNode => mix(r, float(0.26), uTrackWet.mul(0.84))
+
 /** Ballast bed with the filtered sleeper pattern; geometry uv = [across, along] in metres from the track centre. Without a sleeper colour it is plain ballast around tracks, and the uv is not used. */
-export function createTrackBedMaterial(sleeperColor: string | null): THREE.MeshStandardNodeMaterial {
-  const patterned = sleeperColor !== null
-  const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.94, metalness: 0.04, polygonOffset: patterned, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
+export function createTrackBedMaterial(sleeper: string | FloatNode | null, onLine = false): THREE.MeshStandardNodeMaterial {
+  const patterned = sleeper !== null
+  const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.94, metalness: 0.04, polygonOffset: patterned && !onLine, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
   mat.name = 'TrackBedPattern'
   const { albedo: ballast, normalTS, roughness } = patterned ? ballastSurface(bedSurfaceNode(uv()), uv().x) : ballastSurface()
-  if (sleeperColor === null) {
+  if (sleeper === null) {
     mat.name = 'TrackBallast'
-    mat.colorNode = ballast
-    mat.roughnessNode = roughness
+    mat.colorNode = wetStone(ballast)
+    mat.roughnessNode = wetSheen(roughness)
     mat.normalNode = ballastNormalNode(normalTS)
     return mat
   }
   const cov = sleeperCoverage(uv().x, uv().y)
-  mat.colorNode = mix(ballast, color(sleeperColor), cov)
-  mat.roughnessNode = mix(roughness, float(0.9), cov)
+  mat.colorNode = wetStone(mix(ballast, typeof sleeper === 'string' ? color(sleeper) : sleeper, cov))
+  mat.roughnessNode = wetSheen(mix(roughness, float(0.9), cov))
   mat.normalNode = ballastNormalNode(normalTS, float(1).sub(cov))
   return mat
 }

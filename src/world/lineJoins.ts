@@ -11,10 +11,14 @@ export class LineJoins {
 }
 
 let all = new Set<number>()
+let version = 0
+/** Rises when a track joins or leaves a running line. */
+export const lineJoinsVersion = (): number => version
 
 export function setLineJoins(id: string, joins: LineJoins | null): void {
   if (joins?.cells.size) sets.set(id, joins.cells)
   else if (!sets.delete(id)) return
+  version++
   all = new Set([...sets.values()].flatMap((set) => [...set]))
 }
 

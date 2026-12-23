@@ -7,13 +7,15 @@ description: The one automatic tool for all railway track in Chill Window - rail
 
 One input, one output, no exceptions: a station or a line gives the tool a graph, and the tool draws the track. Never draw a rail, a sleeper or ballast anywhere else, and never repair one station by hand. Change the tool.
 
-Status: the tool lays every track of the station kits, the station yards and the second Boston to Portland track. The bed of the running lines (`WorldStreamer.ts`) comes next. [`station-track`](../station-track/SKILL.md) describes the graph builders that feed the tool.
+Status: the tool lays every track of the game: the running lines, the station kits, the station yards and the Boston to Portland line. [`station-track`](../station-track/SKILL.md) describes the graph builders that feed the tool.
 
 | File | Holds |
 | --- | --- |
 | `src/world/trackNetwork.ts` | The graph: shared bed, borders, heights at joints, sleepers |
 | `src/world/trackSection.ts`, `trackMeshes.ts` | Dimensions; meshes from the laid pieces |
 | `src/stations/trackSwitches.ts`, `turnoutHardware.ts` | Where a switch lies; blades, frog, check rails, drive |
+| `src/world/lineTracks.ts` | The running lines around the train, in tiles of 60 m |
+| `src/world/secondTrack.ts` | Where the running line has a second track, and how far it lies from the first |
 | `src/world/lineJoins.ts` | Places where a track joins a running line |
 | `src/world/trackBedPattern.ts` | Look of ballast and sleepers, near and far |
 | `src/world/stations/kitTrackLay.ts`, `kitTrackWorker.ts`, `kitTrackJob.ts` | Lays the tracks of one kit in a web worker |
@@ -31,7 +33,7 @@ Status: the tool lays every track of the station kits, the station yards and the
 | Country style | Sleeper, shoulder and slope (table below) | Take the country of the station |
 | Switch | Main edge, branch edge, side, length or frog number | Fit the length to the centre lines and report it as estimated |
 
-The running lines are edges too. The game line keeps its own position: other tracks join it, it never moves to them.
+The running lines are edges too. The game line keeps its own position: other tracks join it, it never moves to them. Take the distance of its second track from `secondTrackAt`, never from a constant: it is 4.2 m on the open line and up to 8.76 m beside an island platform.
 
 ## 2. Dimensions
 
@@ -69,19 +71,21 @@ A measured centre line always wins over a table value.
 
 **Textures.** Ballast follows the world position, so it has no seam. The stones have one real size (3 to 6 cm) on every bed. Where a stone gets smaller than a pixel, clumps of the same scan take over, so the bed stays rough and does not turn into sand. Rust lies beside the rails, oil between them, clean stones on the shoulder. Sleepers and rails follow the track. A change of ballast colour takes at least 20 m. Use only licensed sets that are in the repo or listed in `REFERENCES.md`.
 
-**Ground.** The land within 3.8 m of a track, and between two tracks up to 18 m apart, is painted as grit by a map (`yardGround.ts`). It is not extra geometry, so it has no hard edge. Banks steeper than about 15 degrees keep their grass. Where the measured ground stands over a bed, `trackCuts.mjs` writes a cut into the `trackside` block. Run it again after a change of rails, ground or grades, then bake.
+**Ground.** The land beside a track, and between two tracks up to 18 m apart, is painted as grit by a map (`yardGround.ts`): 5.5 m from a side track, 3.6 m from the open line. Paving beside a line gets the same rough grain. It is not extra geometry, so it has no hard edge. Banks steeper than about 15 degrees keep their grass. Where the measured ground stands over a bed, `trackCuts.mjs` writes a cut into the `trackside` block. Run it again after a change of rails, ground or grades, then bake.
 
 **Distance.** 3D sleepers fade to the bed pattern between 60 and 90 m. Never show less than that near the camera.
 
 ## 4. Where the shapes are made
 
-On load, in a web worker, while the page builds the rest of the station. The pack holds centre lines only: the Zürich pack has about 100 KB gzip left and full shapes would not fit, and the position of the game line is known only on load. The bake runs the same code to check the result.
+Station tracks: on load, in a web worker, while the page builds the rest of the station. The pack holds centre lines only: the Zürich pack has about 100 KB gzip left and full shapes would not fit, and the position of the game line is known only on load. The bake runs the same code to check the result.
+
+Running lines: while the train rides, about 1 ms per frame, 1 ms for a tile. The line is 44,771 km long, so it cannot be baked. A tile is laid again when a side track joins it, when the train passes the fold of a terminus, or when the origin of the line moves.
 
 ## 5. Limits
 
 - 45 fps with a moving train on the target Mac, no frame above 50 ms from the tool.
 - Pack 4 MB raw and 1,536 KB gzip. Initial JS 550 KB gzip.
-- At most four draw calls per station for the tool: bed, ballast, rails and sleepers.
+- At most four draw calls per station for the tool: bed, ballast, rails and sleepers. Four more for the running lines.
 
 ## 6. Checks in the bake
 
@@ -95,13 +99,15 @@ On load, in a web worker, while the page builds the rest of the station. The pac
 | In the ground | The land stands more than 0.42 m over the base of a track |
 | End in the air | A dead end hangs more than 1.5 m over the land |
 
+`trackAnchoring.test.ts` lays the running lines at every stop of the game and fails on a crossed sleeper, a step or a bed over a rail.
+
 A fault that is not in `tools/station-packs/trackKnown.json` stops the bake. The list may get shorter, never longer. `node tools/station-packs/trackCheck.mjs` prints all faults in about 45 s; `--write` writes the list anew, so use it only after you have removed a fault.
 
 Causes of the rows that are left:
 
 - **Hole**: a gap of a few centimetres where three or more borders meet in a crossing of two tracks. No picture shows one.
 - **Step, bed over sleepers**: tracks that cross at different heights (Zürich: flyovers), or a track that the map holds twice.
-- **Crossed sleepers**: a branch starts up to 0.4 m beside its parent in the map, so one sleeper of each stands at the start.
+- **Crossed sleepers**: one place at Zürich: a branch starts beside its parent in the map, so one sleeper of each stands at the start.
 - **In the ground**: short places where a track passes under a bank. The 19 rows of Szeged are false: past about 1.5 km the check reads coarser land than the game draws, and the track is in full view there.
 
 ## 7. Known traps
@@ -116,4 +122,10 @@ Causes of the rows that are left:
 - A picture from above hides steps. Look from the ground, from the seat and from the front too.
 - A pad of ballast can hide a hole in the terrain. The pads at Zürich hid 90 m without land behind the return of the terminus. Look at the land itself after you remove ground geometry.
 - Tracks that meet must have one height at the joint. A track that is levelled alone leaves sleepers in the air there.
+- The world position of the line changes on a jump and on a recentre of the origin. Compare `getRebaseVersion` and the pose before you reuse a tile, or the track lies beside its place.
+- At Zürich, Budapest and Szeged the two branches of the terminus run beside each other for 3 to 4 km at different heights. Each branch has one track there. The branch that the train does not use takes the height of the other one, or it lies in the ground.
+- A track can start in the middle of a segment of its neighbour. Split the neighbour there first, then look for the places where the shape changes. Without this, 41 more small holes stood in the bed.
+- three.js sends only the listed ranges of a buffer when there is one. When a whole buffer changes, list it as a range too. Without this, old tracks stayed in view after a move of the origin.
+- 3D sleepers of the running lines end 320 m from the middle of the train. A test camera farther ahead sees none.
+- A street that goes under or over a yard must stop at the first track (`betweenTracks`). A piece between two tracks shows as a grey plate.
 - The place in the check list is measured along the axis of the stop, not along the line. On a curve the two differ.

@@ -63,9 +63,6 @@ export {
 } from '../world/WorldStructures'
 
 export {
-  ADAPTIVE_RAIL_AHEAD_M,
-  ADAPTIVE_RAIL_BACK_M,
-  ADAPTIVE_RAIL_TOTAL_SPAN_M,
   CHUNK_AHEAD_COUNT,
   CHUNK_BACK_COUNT,
   CHUNK_LENGTH_M,
@@ -74,7 +71,6 @@ export {
   RING0_AHEAD_CHUNKS,
   RING0_BACK_CHUNKS,
   WorldStreamer,
-  buildAdaptiveRailOffsets,
   isLevelCrossingActiveForConsist
 } from '../world/WorldStreamer'
 

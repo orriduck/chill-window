@@ -4,11 +4,10 @@ import * as THREE from 'three/webgpu'
 import { inlayFrontages } from './StationFrontage'
 import { SLEEPER_PITCH_M } from '../trackBedPattern'
 import { GAUGE_HALF_M, SLEEPER_POSE, trackNodes, type SleeperPoses, type TrackNode } from '../trackSection'
-import { SHARED_SLEEPER_M, type NetTrack } from '../trackNetwork'
+import { type NetTrack } from '../trackNetwork'
 import { gridKey, layKitTracks, packKitTracks, type KitTrackInput, type KitTrackOptions, type KitTrackResult, type TrackPiece } from './kitTrackLay'
 import { DOUBLE_TRACK_SPACING_M } from '../GlobalRailNetwork'
 import type { LineJoins } from '../lineJoins'
-import { surveyedSecondTrackDrop } from '../surveyedRail'
 import { KIT_TRACK_STEP_M, RAIL_STACK_M, buildKitTrackGraph, gameTracksAt, kitFlatY, type KitTrackGraph, type KitLineRow } from './kitTrackGraph'
 
 /** Kit file v1 (tools/station-refs/lib/kit.mjs). Positions are in the track-local frame [along, left]. */
@@ -1332,6 +1331,8 @@ interface RibbonOptions {
   rampSides?: RampSide[]
   /** True where the road passes over a track: a carried road is a deck there, with no fill or abutment. */
   overTrack?: (x: number, z: number) => boolean
+  /** True between two tracks: a street at ground level ends there, also when it goes on under or over the yard. */
+  inYard?: (x: number, z: number) => boolean
   corridorStep?: number
   skirts?: boolean
 }
@@ -1474,7 +1475,7 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
       const cz = placer.fz * a + placer.lz * l
       const [ga, gl] = streetTrack(placer, cx, cz)
       const crosses = !skipBallast && prevGl !== null && ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && Math.min(prevGl!, gl) < b.left1 + 1 + w && Math.max(prevGl!, gl) > b.left0 - 1 - w)
-      const cut = crosses || Math.hypot(a, l) > maxDistM || (!skipBallast && ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && gl - w < b.left1 + 1 && gl + w > b.left0 - 1))
+      const cut = crosses || Math.hypot(a, l) > maxDistM || (!skipBallast && ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && gl - w < b.left1 + 1 && gl + w > b.left0 - 1)) || (!skipBallast && !isBridge && opts?.inYard?.(cx, cz) === true)
       if (cut) {
         prevGl = null
         stations.push({ cx, cz, px: 0, pz: 0, gl, tx: 0, tz: 0, along, dy: 0, orig: isOrig[i], cut: true, over: false, deck: false, bands: [] })
@@ -2657,6 +2658,27 @@ function trackGauge(kit: StationKitData, placer: KitPlacer): (x: number, z: numb
   }
 }
 
+const YARD_GAP_M = 18
+
+/** Whether a point lies between two mapped tracks that share their ground. */
+function betweenTracks(kit: StationKitData, placer: KitPlacer): (x: number, z: number) => boolean {
+  const cells = new Map<string, [number, number][]>(), key = (i: number, j: number) => `${i},${j}`, at = (v: number) => Math.floor(v / YARD_GAP_M)
+  for (const rail of kit.rails ?? []) walkPolyline(outlineFromFlat(rail, 0, 0.1), 2, (a, l) => {
+    const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l, k = key(at(x), at(z)), list = cells.get(k)
+    if (list) list.push([x, z])
+    else cells.set(k, [[x, z]])
+  })
+  return (x, z) => {
+    const near: [number, number, number][] = []
+    for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) for (const [a, b] of cells.get(key(at(x) + u, at(z) + v)) ?? []) {
+      const d = Math.hypot(a - x, b - z)
+      if (d < YARD_GAP_M) near.push([a - x, b - z, d])
+    }
+    const first = near.reduce((m, p) => (p[2] < m[2] ? p : m), near[0])
+    return near.some(([a, b, d]) => d + first[2] < YARD_GAP_M && a * first[0] + b * first[1] < -0.9 * d * first[2])
+  }
+}
+
 /** Deck half width outside each track, and the drawn bed the beams must hide. */
 const LINE_DECK_SIDE_M = 4.7
 const LINE_DECK_TOP_M = -0.62
@@ -2716,7 +2738,7 @@ function walkPolyline(pts: [number, number][], step: number, visit: (a: number, 
 
 export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number, opts?: BuildRoadsOptions): Generator<void, void, void> {
   const asphalt = rgb(ASPHALT)
-  const rg = opts?.roadGraph ?? null
+  const rg = opts?.roadGraph ?? null, inYard = betweenTracks(kit, placer)
   const omitCorridor = Boolean(opts?.omitCorridorRoads)
   if (!rg) {
     const effMaxDist = omitCorridor ? Math.min(maxDistM, ROAD_NEAR_MAX_M) : maxDistM
@@ -2730,8 +2752,8 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
         mark: ROAD_MARK_CODE + dec.cls
       }
     })
-    yield* ribbons(placer, ex, acc, paths, effMaxDist, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true })
-    yield* ribbons(placer, ex, acc, crossingPaths(kit, roadJunctions(kit), belowGrade), effMaxDist, ROAD_STEP_NEAR_M)
+    yield* ribbons(placer, ex, acc, paths, effMaxDist, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, inYard })
+    yield* ribbons(placer, ex, acc, crossingPaths(kit, roadJunctions(kit), belowGrade), effMaxDist, ROAD_STEP_NEAR_M, { inYard })
     return
   }
 
@@ -2812,14 +2834,14 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     }
   }
 
-  yield* ribbons(placer, ex, acc, paths, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, rampSides: opts?.rampSides, overTrack })
+  yield* ribbons(placer, ex, acc, paths, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, rampSides: opts?.rampSides, overTrack, inYard })
 
   // 3. Unified non-overlapping CCW junction fill polygons (plain asphalt, zero centreline dashes).
   emitJunctionPolygons(rg, junctionPolys, elev.junctionDy, placer, ex, acc, maxDistM, decks?.junctionFloor)
   yield
 
   // 4. Exact setback & mid-block crossings from roadGraph.crossings.
-  yield* ribbons(placer, ex, acc, roadGraphCrossingPaths(rg, maxDistM), maxDistM, ROAD_STEP_NEAR_M)
+  yield* ribbons(placer, ex, acc, roadGraphCrossingPaths(rg, maxDistM), maxDistM, ROAD_STEP_NEAR_M, { inYard })
 
   // 5. Subtle tunnel portal headwalls / recessed mouths.
   emitTunnelPortals(rg, placer, ex, acc, maxDistM)
@@ -3510,7 +3532,7 @@ export function kitTracks(graph: KitTrackGraph, placer: KitPlacer, ex: KitExclus
     const close = () => { if (open.length > 1) { fixed.push({ nodes: open, fixed: true }); lines.push({ s0, second: second === 1 }) } open = [] }
     for (const r of rows) if (r.branch === branch) {
       const left = second ? -(r.secondTrackM ?? DOUBLE_TRACK_SPACING_M) : 0
-      if (second && (left > -SHARED_SLEEPER_M || surveyedSecondTrackDrop(r.s) > 0)) { close(); continue }
+      if (second && left > -0.1) { close(); continue }
       open.push({ x: r.x + r.lx * left, y: r.railY, z: r.z + r.lz * left, px: r.lx, pz: r.lz, along: r.s - s0, toeY: r.railY })
     }
     close()

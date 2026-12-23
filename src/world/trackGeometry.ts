@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu'
-import { float, mix, normalLocal, smoothstep, color } from 'three/tsl'
+import { attribute, float, mix, normalLocal, smoothstep, color } from 'three/tsl'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary } from '../core/pbrLibrary'
-import { SLEEPER_3D_FADE_END_M, createSleeperMaterial, createTrackBedMaterial, sharedSleeperGeometry } from './trackBedPattern'
+import { SLEEPER_3D_FADE_END_M, createSleeperMaterial, createTrackBedMaterial, sharedSleeperGeometry, uTrackWet } from './trackBedPattern'
 import { SLEEPER_BOX_H_M, SLEEPER_POSE as POSE, SLEEPER_CELL_M, sleeperGrid, type SleeperGrid, type SleeperPoses } from './trackSection'
+import { trainWindowSpillNode } from './trainWindowSpill'
 import { CONCRETE_SLEEPER_TINT, TIMBER_SLEEPER_TINT, type SleeperKind } from './trackside/sleepers'
 
 export * from './trackSection'
@@ -10,6 +11,15 @@ export * from './trackSection'
 /** Camera movement (m) before the sleepers in view are packed again. */
 export const SLEEPER_REPACK_STEP_M = 4
 const CELL_REACH_M = 2
+
+/** Matrix of the sleeper pose at `o` of `src`, moved by (x, y, z). */
+export function writeSleeper(src: ArrayLike<number>, o: number, dst: Float32Array, d: number, x = 0, y = 0, z = 0): void {
+  const s = src[o + 3], c = src[o + 4], len = src[o + 5], h = src[o + 6]
+  dst[d] = c * len; dst[d + 1] = src[o + 7] * len; dst[d + 2] = -s * len; dst[d + 3] = 0
+  dst[d + 4] = 0; dst[d + 5] = h; dst[d + 6] = 0; dst[d + 7] = 0
+  dst[d + 8] = s; dst[d + 9] = 0; dst[d + 10] = c; dst[d + 11] = 0
+  dst[d + 12] = src[o] + x; dst[d + 13] = src[o + 1] - (h * SLEEPER_BOX_H_M) / 2 + y; dst[d + 14] = src[o + 2] + z; dst[d + 15] = 1
+}
 
 /**
  * One draw call for any number of sleepers: the cells in view and within `rangeM` of the camera are packed into the
@@ -35,13 +45,7 @@ export function createSleeperField(name: string, poses: SleeperPoses | SleeperGr
   mesh.name = name
   mesh.receiveShadow = true
   mesh.userData.totalSleepers = total
-  const write = (from: number, slot: number) => {
-    const o = from * POSE, d = slot * 16, s = src[o + 3], c = src[o + 4], len = src[o + 5], h = src[o + 6]
-    dst[d] = c * len; dst[d + 1] = src[o + 7] * len; dst[d + 2] = -s * len; dst[d + 3] = 0
-    dst[d + 4] = 0; dst[d + 5] = h; dst[d + 6] = 0; dst[d + 7] = 0
-    dst[d + 8] = s; dst[d + 9] = 0; dst[d + 10] = c; dst[d + 11] = 0
-    dst[d + 12] = src[o]; dst[d + 13] = src[o + 1] - (h * SLEEPER_BOX_H_M) / 2; dst[d + 14] = src[o + 2]; dst[d + 15] = 1
-  }
+  const write = (from: number, slot: number) => writeSleeper(src, from * POSE, dst, slot * 16)
   for (let k = 0; k < Math.min(total, capacity); k++) write(k, k)
   mesh.count = Math.min(total, capacity)
   const bounds = new THREE.Box3()
@@ -82,17 +86,31 @@ export interface TrackMaterials { bed: THREE.Material; ballast: THREE.Material; 
 export const SLEEPER_PATTERN_COLOUR: Record<SleeperKind, string> = { timber: '#3a2c22', concrete: '#85817a' }
 const materials = new Map<SleeperKind, TrackMaterials>()
 
+function createRailMaterial(): THREE.MeshStandardNodeMaterial {
+  const rail = new THREE.MeshStandardNodeMaterial({ roughness: 0.4, metalness: 0.7 }), head = smoothstep(float(0.5), float(0.9), normalLocal.y)
+  rail.name = 'TrackRail'
+  rail.colorNode = mix(color('#5b4334'), color('#b4bec9'), head)
+  rail.roughnessNode = mix(float(0.85), mix(float(0.24), float(0.09), uTrackWet.mul(0.85)), head)
+  rail.metalnessNode = mix(float(0.2), float(0.9), head)
+  return rail
+}
+
+/** The materials of the running lines: one bed for both kinds of sleeper, and the light of the train windows on it. */
+export function lineMaterials(): { bed: THREE.Material; rail: THREE.Material; timber: THREE.Material; concrete: THREE.Material } {
+  const bed = createTrackBedMaterial(mix(color(SLEEPER_PATTERN_COLOUR.timber), color(SLEEPER_PATTERN_COLOUR.concrete), attribute('aConcrete', 'float')), true), rail = createRailMaterial()
+  bed.name = 'LineTrackBed'
+  rail.name = 'LineTrackRail'
+  bed.emissiveNode = trainWindowSpillNode(4.6, 0.44)
+  rail.emissiveNode = trainWindowSpillNode(3.2, 0.56)
+  return { bed, rail, timber: trackMaterials('timber').sleeper, concrete: trackMaterials('concrete').sleeper }
+}
+
 /** The materials of all tracks with this kind of sleeper; they live as long as the page. */
 export function trackMaterials(kind: SleeperKind): TrackMaterials {
   const known = materials.get(kind)
   if (known) return known
   const library = getLoadedPbrLibrary(), set = clonePbrSetWithRepeat(kind === 'timber' ? library?.smokedWalnut : library?.archConcrete, 0.8, 0.8)
-  const rail = new THREE.MeshStandardNodeMaterial({ roughness: 0.4, metalness: 0.7 })
-  const head = smoothstep(float(0.5), float(0.9), normalLocal.y)
-  rail.name = 'TrackRail'
-  rail.colorNode = mix(color('#5b4334'), color('#b4bec9'), head)
-  rail.roughnessNode = mix(float(0.85), float(0.24), head)
-  rail.metalnessNode = mix(float(0.2), float(0.9), head)
+  const rail = createRailMaterial()
   const made: TrackMaterials = {
     bed: createTrackBedMaterial(SLEEPER_PATTERN_COLOUR[kind]),
     ballast: createTrackBedMaterial(null),

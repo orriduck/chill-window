@@ -16,12 +16,6 @@ import {
   getSegmentLevelCrossingS
 } from '../world/WorldSpline'
 import {
-  ADAPTIVE_RAIL_AHEAD_M,
-  ADAPTIVE_RAIL_BACK_M,
-  ADAPTIVE_RAIL_TOTAL_SPAN_M,
-  buildAdaptiveRailOffsets
-} from '../world/WorldStreamer'
-import {
   BIOME_REGISTRY,
   getStationDescriptor,
   sampleBiomeAt
@@ -36,24 +30,8 @@ import {
 } from '../world/GlobalRailNetwork'
 
 describe('WorldSpline continuous C2 3D curved railway & floating origin', () => {
-  it('enforces minimum curve radius R >= 480m, gentle grades <= 1.8%, C2 smoothness, and 3.39 km adaptive rail span', () => {
+  it('enforces minimum curve radius R >= 480m, gentle grades <= 1.8% and C2 smoothness', () => {
     expect(MIN_CURVE_RADIUS_M).toBeGreaterThanOrEqual(480)
-    expect(ADAPTIVE_RAIL_BACK_M).toBeGreaterThanOrEqual(950)
-    expect(ADAPTIVE_RAIL_AHEAD_M).toBeGreaterThanOrEqual(2400)
-    expect(ADAPTIVE_RAIL_TOTAL_SPAN_M).toBeGreaterThanOrEqual(3350)
-
-    const offsets = buildAdaptiveRailOffsets()
-    expect(offsets[0]).toBe(-ADAPTIVE_RAIL_BACK_M)
-    expect(offsets[offsets.length - 1]).toBe(ADAPTIVE_RAIL_AHEAD_M)
-    // Verify 2.0m fine longitudinal step throughout [-320..+420] around the 301m train!
-    for (let i = 1; i < offsets.length; i++) {
-      const mid = (offsets[i - 1] + offsets[i]) * 0.5
-      const step = offsets[i] - offsets[i - 1]
-      if (mid > -320 && mid < 420) {
-        expect(step).toBeCloseTo(2.0, 5)
-      }
-    }
-
     // Check C2 smoothness & grade <= 1.8% across a full 70 km span including viaducts, tunnels & station approaches
     const ds = 10
     let prevK = evaluateCurvature(0)
