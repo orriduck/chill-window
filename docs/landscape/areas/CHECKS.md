@@ -46,7 +46,7 @@ node -e 'const k=require("./public/stations/"+process.argv[1]+".json").skyline;c
 - Take the "slopes" view to both sides. Take it again at each place where a hill comes closer than 1 km.
 - Look for pale boxes on a mountain side, and for a wall that ends above the ground.
 - **Pass:** no box on a slope without a road or neighbours in the aerial photo.
-- *Fix:* the `maxSlope` ratio of the kit. Do not use a limit in metres: it also removed a real village.
+- *Fix:* the `maxSlope` ratio of the kit. It is on for each coarse ground grid. Do not use a limit in metres: it also removed a real village.
 
 ## 3. The city does not end at a line
 

@@ -10,14 +10,22 @@ export interface EdgeStyle {
   bankWallM: number
   tallWallM: number
   noiseWallM: number
-  /** Side with the open view: lower walls there keep it over the sill of the window. */
-  openSide: -1 | 1 | 0
+  /** Noise wall on the side with the open view: it stays under the sill of the window. */
   openNoiseWallM: number
   rimTreePitchM: number
 }
 
 /** Swiss main line, after cab views of the Zürich lake line. */
-export const SWISS_EDGES: EdgeStyle = { bankWallM: 1.5, tallWallM: 4.2, noiseWallM: 2, openSide: -1, openNoiseWallM: 1.1, rimTreePitchM: 11 }
+export const SWISS_EDGES: EdgeStyle = { bankWallM: 1.5, tallWallM: 4.2, noiseWallM: 2, openNoiseWallM: 1.1, rimTreePitchM: 11 }
+
+/** By `country` of the station. A country with a surveyed line needs its own entry, after cab views of that line. */
+const EDGE_STYLES: Record<string, EdgeStyle> = { Switzerland: SWISS_EDGES }
+
+export function edgeStyleOf(country: string): EdgeStyle {
+  const style = EDGE_STYLES[country]
+  if (!style) throw new Error(`railEdges.ts: add an EdgeStyle for ${country}`)
+  return style
+}
 
 export type EdgeKind = 'none' | 'bank' | 'noise' | 'rail'
 
@@ -101,7 +109,7 @@ function pointsAlong(flat: readonly number[], offset: number, step: number, visi
 const hash = (n: number) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v) }
 
 /** Builds the edges into one accumulator per stretch of `EDGE_CHUNK_M` and returns the trees of the rims as [along, left] in decimetres. */
-export function buildRailEdges(kit: StationKitData, placer: KitPlacer, side: Trackside, covered: (pastFoldM: number) => boolean, chunkOf: (index: number) => Acc, style: EdgeStyle = SWISS_EDGES): number[] {
+export function buildRailEdges(kit: StationKitData, placer: KitPlacer, side: Trackside, covered: (pastFoldM: number) => boolean, chunkOf: (index: number) => Acc, style: EdgeStyle, openSide: -1 | 1 | 0): number[] {
   const first = side.startM, last = side.startM + (side.rows - 1) * side.stepM - 100
   const rows: EdgeRow[] = []
   for (let past = first; past <= last; past += ROW_M) {
@@ -149,7 +157,7 @@ export function buildRailEdges(kit: StationKitData, placer: KitPlacer, side: Tra
       if (!r.open || eased[i] > TRACK_REACH_M) return 'none'
       return edgeKind(over(i, eased[i] + 6), over(i, eased[i] + 14), houses.within(...at(i, eased[i] + 12), HOUSE_REACH_M - 12))
     }), MIN_RUN_ROWS)
-    const noiseTop = style.openSide === sign ? style.openNoiseWallM : style.noiseWallM
+    const noiseTop = openSide === sign ? style.openNoiseWallM : style.noiseWallM
     const raw = rows.map((_, i) => (kinds[i] === 'bank' ? footOf((lat) => over(i, lat), eased[i]) : eased[i]))
     const foot = raw.map((_, i) => { let v = 0, n = 0; for (let k = Math.max(0, i - 2); k <= Math.min(rows.length - 1, i + 2); k++) { v += Math.min(raw[k], raw[i] + 1); n++ } return Math.max(v / n, eased[i]) })
     const strips = new StripSet(chunkOf)

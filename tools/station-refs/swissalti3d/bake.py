@@ -2,21 +2,22 @@
 # requires-python = ">=3.12"
 # dependencies = ["numpy==2.5.5", "pyproj==3.8.0", "rasterio==1.5.2"]
 # ///
-"""Bake the Zurich Pack v2 grid with uv run tools/station-refs/swissalti3d/bake.py.
+"""Bake the 75 m ground grid of a Swiss station: uv run tools/station-refs/swissalti3d/bake.py <station>
 
 © swisstopo. The manifest pins LV95 kilometre tile, issue year and SHA-256
 from the 2 m COG assets of the federal STAC collection (2026-12-22).
 https://data.geo.admin.ch/api/stac/v1/collections/ch.swisstopo.swissalti3d
 https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices
 
-The full 10 km disk uses the 2026 issue. Nine 2021 tiles contribute only
-to the outer blend. All heights are LN02 metres before stop subtraction.
+<station>.tiles is the manifest. At Zürich the full 10 km disk uses the 2026
+issue, and nine 2021 tiles contribute only to the outer blend. All heights are LN02 metres before stop subtraction.
 The unused square corners are zero padding beyond the interpolation halo.
 """
 import base64
 import hashlib
 import json
 import os
+import sys
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -27,7 +28,6 @@ from pyproj import Transformer
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 CACHE = Path(os.environ.get("CHILL_REFS_CACHE_DIR", Path.home() / ".cache/chill-window/station-refs")) / "swissalti3d"
-ID = "zurich-hb"
 CELL = 75
 HALF = 154
 OUTER = 11_500
@@ -55,9 +55,9 @@ def read_tile(key, year, digest):
     return raw[::-1].reshape(100, 5, 100, 5).mean(axis=(1, 3), dtype=np.float64)
 
 
-def bake():
+def bake(station):
     CACHE.mkdir(parents=True, exist_ok=True)
-    frame = json.loads((ROOT / f"docs/landscape/stations/osm/{ID}.json").read_text())["frame"]
+    frame = json.loads((ROOT / f"docs/landscape/stations/osm/{station}.json").read_text())["frame"]
     lat, lon = frame["origin"]
     bearing = np.deg2rad(frame["travelBearingDeg"])
     axis = np.arange(-HALF, HALF + 1) * CELL
@@ -80,7 +80,7 @@ def bake():
     mosaic = np.full(((y1 - y0) * 100, (x1 - x0) * 100), np.nan)
     keys = {f"{u}-{v}" for dx in (-3, 4) for dy in (-3, 4)
             for u, v in zip((i + dx) // 100, (j + dy) // 100)}
-    records = [line.split() for line in (HERE / f"{ID}.tiles").read_text().splitlines()]
+    records = [line.split() for line in (HERE / f"{station}.tiles").read_text().splitlines()]
     if keys != {rec[0] for rec in records}:
         raise ValueError("Station frame or source footprint changed. Refresh the tile manifest.")
     for key, year, digest in records:
@@ -106,12 +106,12 @@ def bake():
         raise ValueError("Missing or unrepresentable elevation in DEM")
     grid = np.zeros(a.shape, dtype="<i2")
     grid[valid] = dm
-    data = dict(v=1, id=ID, source="swissALTI3D 2 m LV95/LN02", attribution="© swisstopo",
+    data = dict(v=1, id=station, source="swissALTI3D 2 m LV95/LN02", attribution="© swisstopo",
                 origin=frame["origin"], travelBearingDeg=frame["travelBearingDeg"],
                 baseM=round(base, 1), cellM=CELL, trackDatum=True, n=len(axis), h=base64.b64encode(grid).decode())
-    (ROOT / f"public/stations/{ID}.terrain.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
-    print(ID, len(keys), "tiles,", valid.sum(), "samples, base", base, "range", heights.min(), heights.max())
+    (ROOT / f"public/stations/{station}.terrain.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+    print(station, len(keys), "tiles,", valid.sum(), "samples, base", base, "range", heights.min(), heights.max())
 
 
 if __name__ == "__main__":
-    bake()
+    bake(sys.argv[1])

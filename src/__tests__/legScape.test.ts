@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'
 import * as THREE from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
-import { ZURICH_SARGANS_TOWNS } from '../generated/legTowns'
+import { TOWNS } from '../generated/lines/zurich-sargans/towns'
 import { LegTowns, decodeTowns } from '../world/stations/LegTowns'
 import { GRASS, buildRingB, groundClasses, newAcc, type KitPlacer, type StationKitData } from '../world/stations/StationKitGeometry'
-import { applyLegScape, legLakeOverStop, legScapeCover, legScapePast, legScapeShare } from '../world/legScape'
+import { applyLegScape, legLakeOverStop, legLineAt, legScapeCover, legScapePast, legScapeShare } from '../world/legScape'
 import { UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
 import { WorldSpline, computeTunnelFactor } from '../world/WorldSpline'
 
@@ -94,7 +94,7 @@ describe('measured land beside the open line Zürich-Sargans', () => {
   })
 
   it('stands the real houses on the ground beside the track, thinning out only where the towns do', () => {
-    const houses = decodeTowns(ZURICH_SARGANS_TOWNS)
+    const houses = decodeTowns(TOWNS)
     const near = (from: number, to: number) => houses.filter((h) => h.past >= from && h.past < to && Math.abs(h.lateralM) < 750).length
     expect(houses.every((h, i) => i === 0 || h.past >= houses[i - 1].past)).toBe(true)
     expect(houses.every((h) => (h.lateralM > 0 ? h.lateralM - 12.5 : -h.lateralM - 8.5) >= Math.min(h.widthM, h.lengthM) / 2)).toBe(true)
@@ -104,7 +104,7 @@ describe('measured land beside the open line Zürich-Sargans', () => {
     const spline = new WorldSpline(at), surface = new UnifiedWorldSurface(spline)
     surface.ensureCacheAround(at)
     const towns = new LegTowns(spline, surface, new THREE.MeshStandardNodeMaterial()), { group } = towns
-    ;(towns as unknown as { houses: unknown }).houses = houses.filter((h) => h.past > 12_000 && h.past < 13_000)
+    ;Object.assign(towns, { line: legLineAt(at, 0)!.line, houses: houses.filter((h) => h.past > 12_000 && h.past < 13_000) })
     towns.update(at, 1, 60_000)
     const meshes: THREE.Mesh[] = []
     group.traverse((o) => { if (o instanceof THREE.Mesh) meshes.push(o) })

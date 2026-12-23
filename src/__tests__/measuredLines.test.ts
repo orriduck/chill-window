@@ -1,0 +1,46 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { MEASURED_LINES } from '../generated/lines'
+import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
+import { UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
+import { WorldSpline } from '../world/WorldSpline'
+import { legLineAt } from '../world/legScape'
+import { departureProfile } from '../world/railProfile'
+import { makePlacer } from '../world/stations/StationSurroundings'
+import { edgeStyleOf } from '../world/stations/railEdges'
+import { setStationKitTerrain, decodeStationKitTerrain } from '../world/stations/stationKits'
+// @ts-expect-error plain JS tool
+import { LINES_INDEX, linesIndex } from '../../tools/station-refs/lib/lines.mjs'
+
+describe('measured lines', () => {
+  it('have an index that matches their settings', () => {
+    expect(readFileSync(LINES_INDEX, 'utf8')).toBe(linesIndex())
+  })
+
+  it('are found by their own land and nothing else', () => {
+    const line = MEASURED_LINES[0], stop = getStationStopS(getStationIndexById(line.from))
+    expect(legLineAt(stop + 20_000, 0)?.line).toBe(line)
+    expect(legLineAt(getStationStopS(getStationIndexById('innsbruck-hbf')), 6_500)).toBeNull()
+    expect(departureProfile(line.from)?.leadM).toBe(line.leadM)
+  })
+
+  it('need an edge style of their own country', () => {
+    expect(edgeStyleOf('Switzerland').tallWallM).toBeGreaterThan(0)
+    expect(() => edgeStyleOf('Austria')).toThrow(/Austria/)
+  })
+
+  it('keep the houses of a kit off false cliffs only where its ground grid is coarse', () => {
+    const slope = (id: string) => {
+      const stop = getStationStopS(getStationIndexById(id)), spline = new WorldSpline(stop)
+      setStationKitTerrain(id, decodeStationKitTerrain(JSON.parse(readFileSync(`public/stations/${id}.terrain.json`, 'utf8'))))
+      try {
+        return makePlacer(spline, new UnifiedWorldSurface(spline), stop, spline.sampleLocal(stop).worldPos.clone()).maxSlope
+      } finally {
+        setStationKitTerrain(id, null)
+      }
+    }
+    expect(slope('innsbruck-hbf')).toBe(0.36)
+    expect(slope('sargans')).toBe(0.36)
+    expect(slope('zurich-hb')).toBeUndefined()
+  })
+})

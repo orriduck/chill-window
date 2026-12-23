@@ -1,6 +1,6 @@
 # Area card: Zürich HB, and the line to Sargans
 
-The filled example. State on 2026-12-23, v2.4.254. The method is in the [`area-design`](../../../.agents/skills/area-design/SKILL.md) skill.
+The filled example. State on 2026-12-23, v2.4.255. The method is in the [`area-design`](../../../.agents/skills/area-design/SKILL.md) skill.
 
 ## 1. Place
 
@@ -23,8 +23,8 @@ The filled example. State on 2026-12-23, v2.4.254. The method is in the [`area-d
 | Tracks | have, to 10.5 km | Kit field `railM` | ODbL |
 | Buildings, roads, water | have | `public/stations/zurich-hb.json` | ODbL. Many crossings have no level tag |
 | Mountains beyond 10 km | have | `skyline.mountains`, from `farskyline.py` | Low directions: 41 before, 17 after. The 17 lie between 272° and 312°, down the Limmat valley |
-| Land beside the open line | have, 8 to 88 km | `src/generated/legScape.ts` | Height tiles are metres off on lakes: levels come from the map |
-| Houses beside the open line | have, 8.4 to 84 km | `src/generated/legTowns.ts` | ODbL. Most heights are estimates |
+| Land beside the open line | have, 8 to 88 km | `src/generated/lines/zurich-sargans/scape.ts` | Height tiles are metres off on lakes: levels come from the map |
+| Houses beside the open line | have, 8.4 to 84 km | `src/generated/lines/zurich-sargans/towns.ts` | ODbL. Most heights are estimates |
 | Station building | have | `public/stations/zurich-hb.hero.glb` | |
 
 ## 3. Videos

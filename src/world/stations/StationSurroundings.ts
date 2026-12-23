@@ -1,5 +1,4 @@
 import * as THREE from 'three/webgpu'
-import { legScapeShare } from '../legScape'
 import { LegTowns } from './LegTowns'
 import { uniform } from 'three/tsl'
 import { buildBostonHarbour, type BostonHarbour } from './BostonHarbour'
@@ -339,11 +338,15 @@ export function kitGamePath(spline: StationSplineLike, stopS: number, anchor: TH
   }
 }
 
+/** A coarser ground grid turns a bank into a false cliff. No house of the kit may stand on it. */
+const SURVEYED_CELL_M = 75
+
 /** Placer for a kit anchored at the stop's world position (geometry is built relative to it). */
 export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLike, stopS: number, anchor: THREE.Vector3): KitPlacer {
   const smp = spline.sampleLocal(stopS)
   const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
   const foldAlong = reversalFoldAlong(stopS)
+  const terrain = stationKitTerrain(stationKitsInRange(stopS, 1)[0]?.id ?? '')
   const fx = smp.tangent.x / fl, fz = smp.tangent.z / fl
   const path = kitGamePath(spline, stopS, anchor)
   // Neighbouring points share the corners of one terrain triangle.
@@ -351,7 +354,7 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
   return {
     fx,
     fz,
-    ...(legScapeShare(stopS) > 0 ? { maxSlope: 0.36 } : {}),
+    ...(terrain && terrain.cellM > SURVEYED_CELL_M ? { maxSlope: 0.36 } : {}),
     lx: smp.flatLeft.x,
     lz: smp.flatLeft.z,
     track(x: number, z: number): [number, number] {

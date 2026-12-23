@@ -1,6 +1,6 @@
 import { departureProfileHeight, type DepartureProfile } from '../railProfile'
 
-/** Ground beside a surveyed departure line (`trackside` of the terrain file, swissalti3d/trackside.py). */
+/** Ground beside a surveyed departure line (`trackside` of the terrain file, tools/station-refs/trackside.py). */
 export interface TracksideJson {
   startM: number
   stepM: number
