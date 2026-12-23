@@ -4,7 +4,7 @@ import {
   type Point, type Rect, type RoofStyle, type Surface,
 } from './stationParts'
 
-type BuildingKind = 'garage' | 'house' | 'shed' | 'church' | 'plant' | 'office' | 'flats' | 'shop' | 'depot' | 'roof' | 'canopy'
+type BuildingKind = 'works' | 'garage' | 'house' | 'shed' | 'church' | 'plant' | 'office' | 'flats' | 'shop' | 'depot' | 'roof' | 'canopy'
 interface Building {
   p: number[]; kind: BuildingKind; h: number
   wall?: Surface; color?: string; roof?: string; roofColor?: string; eave?: number; cupolas?: number; gable?: string; post?: string
@@ -26,6 +26,8 @@ export interface StationPlan {
   /** Depth of the walls below the rail where the ground is not level. */
   plinth?: number
   buildings: Building[]; parts: Part[]
+  /** Hall over both tracks and the platform at the right, in metres along the line. */
+  hall?: [number, number]
   roads: { p: number[]; w: number; main?: boolean; h?: number[]; bridge?: boolean }[]
   paths: number[][]; parking: number[][]; water: number[][]; tracks: number[][]; fences: number[][]
   platforms: { p: number[]; line?: boolean }[]
@@ -41,6 +43,8 @@ export const PLATFORM_EDGE_M = 1.72
 export const PLATFORM_HIGH_M = 0.96
 export const PLATFORM_LOW_M = 0.2
 const GROUND = -0.2
+/** Inside faces of the covered cut. They meet the cover on the open line. */
+const HALL = { north: 3.45, south: -12.2, height: 6.8 }
 const REACH_M = 138
 const NEAR_M = 70
 const HOUSE = ['#e9e6dc', '#d8d5c8', '#b9c2c6', '#dcd2ae', '#8fa1ad', '#a9b39a', '#f0eee8', '#8c3f35', '#c7b79a']
@@ -136,7 +140,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
         m.cap(surface, [fromRail(a, l0), fromRail(b, l0), fromRail(b, l1), fromRail(a, l1)], h, hex)
       strip('paint', d.inner, d.inner + s * 0.12, y, '#c4c0b6')
       strip('paint', d.inner + s * 0.12, d.inner + s * 0.72, y + 0.01, '#d9a92c')
-      strip('asphalt_platform', d.inner + s * 0.72, d.outer, y)
+      strip(plan.hall ? 'paint' : 'asphalt_platform', d.inner + s * 0.72, d.outer, y, plan.hall ? '#4a4845' : undefined)
       const face = (left: number, flip: boolean) => {
         const p = fromRail(a, left), q = fromRail(b, left)
         if (flip) m.wall('paint', q, p, GROUND - 0.6, y, '#aaa69c')
@@ -144,7 +148,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
       }
       face(d.inner, s > 0)
       face(d.outer, s < 0)
-      if (plan.high) for (const h of [0.55, 1.05]) {
+      if (plan.high && !plan.hall) for (const h of [0.55, 1.05]) {
         const p = fromRail(a, d.outer - s * 0.12), q = fromRail(b, d.outer - s * 0.12)
         m.bar('paint', [p[0], y + h, p[1]], [q[0], y + h, q[1]], 0.05, IRON)
       }
@@ -156,7 +160,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     }
     for (let a = d.from + 9; a < d.to - 4; a += 22) {
       const back = d.outer - s * 0.35, [x, z] = fromRail(a, back), r = rail[Math.round(a - firstAlong)]
-      lamp(m, x, y, z, [-r[2] * s, -r[3] * s])
+      if (!plan.hall) lamp(m, x, y, z, [-r[2] * s, -r[3] * s])
       const u = direction(a)
       if (Math.round(a / 22) % 2) { const [bx, bz] = fromRail(a + 7, back - s * 0.2); bench(m, bx, y, bz, s > 0 ? u : [-u[0], -u[1]]) }
       else {
@@ -197,6 +201,14 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     }
   }
 
+  /** Driveways and car park lanes are no street. */
+  const lanes = plan.roads.filter(r => r.w > 6 && !r.h?.some(v => v > 0.4)).map(r => points(r.p))
+  const nearRoad = (x: number, z: number) => lanes.some(row => row.some(([a, b], i) => {
+    if (!i) return false
+    const [c, d] = row[i - 1], ex = a - c, ez = b - d, t = Math.min(1, Math.max(0, ((x - c) * ex + (z - d) * ez) / (ex * ex + ez * ez || 1)))
+    return Math.hypot(c + ex * t - x, d + ez * t - z) < 9
+  }))
+
   const lots = plan.parking.map(points)
   const buildings = plan.buildings.map(b => ({ ...b, ring: orient(points(b.p)) }))
   for (const b of buildings) {
@@ -215,6 +227,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
   const inBuilding = (x: number, z: number) => buildings.some(b => b.kind !== 'roof' && b.kind !== 'canopy' && contains(b.ring, x, z))
   const clearOfRail = (x: number, z: number, spare: number) => {
     const { along, left } = toRail(x, z)
+    if (plan.hall && along > plan.hall[0] - 250 && left < HALL.north + spare && left > HALL.south - spare) return false
     return Math.abs(left) < REACH_M && along > firstAlong && along < lastAlong && gap(left) > spare && !(left < 0 && left > TRACK_2) && !onDeck(along, left)
   }
 
@@ -251,6 +264,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     ribbon(row, road.w, lift, 'asphalt_platform', undefined, keep)
     if (road.main) ribbon(row, 0.16, i => lift(i) + 0.02, 'paint', '#c9a233', keep)
     if (!raised) continue
+    let open: boolean | undefined
     for (let i = 1; i < row.length; i++) {
       const [p, q] = [row[i - 1], row[i]], length = Math.hypot(q[0] - p[0], q[1] - p[1])
       if (length < 0.5 || !inReach((p[0] + q[0]) / 2, (p[1] + q[1]) / 2)) continue
@@ -258,11 +272,22 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
       for (let k = 0; k < parts; k++) {
         const a: Point = [p[0] + u[0] * length * k / parts, p[1] + u[1] * length * k / parts], b: Point = [p[0] + u[0] * length * (k + 1) / parts, p[1] + u[1] * length * (k + 1) / parts]
         const ya = lift(i - 1) + (lift(i) - lift(i - 1)) * k / parts, yb = lift(i - 1) + (lift(i) - lift(i - 1)) * (k + 1) / parts
-        const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, near = gap(toRail(mx, mz).left), open = near < (road.bridge ? 9 : 5) || !clearOfRail(mx, mz, w + 6)
-        if (Math.max(ya, yb) < 0.5 || !keep(mx, mz, Math.min(ya, yb))) continue
+        const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, near = gap(toRail(mx, mz).left), was = open
+        if (Math.max(ya, yb) < 0.5 || !keep(mx, mz, Math.min(ya, yb))) { open = undefined; continue }
+        open = near < (road.bridge ? 9 : 5) || !clearOfRail(mx, mz, w + 6)
+        // The closed end of each approach, and the beams between the two.
+        if (was !== undefined && was !== open && gap(toRail(...a).left) > w * 0.5 + 2.4) {
+          const [f, g]: Point[] = [1, -1].map(s => [a[0] + u[1] * w * s, a[1] - u[0] * w * s])
+          m.wall('stone', f, g, GROUND - 0.6, ya, '#9c978b')
+          m.wall('stone', g, f, GROUND - 0.6, ya, '#9c978b')
+        }
+        if (open && Math.min(ya, yb) > 6.6) for (const s of [-0.9, -0.3, 0.3, 0.9]) {
+          const o = w * s
+          m.bar('paint', [a[0] + u[1] * o, ya - 0.95, a[1] - u[0] * o], [b[0] + u[1] * o, yb - 0.95, b[1] - u[0] * o], 0.34, '#5f6e5b')
+        }
         for (const s of [1, -1]) {
           const A: Point = [a[0] + u[1] * w * s, a[1] - u[0] * w * s], B: Point = [b[0] + u[1] * w * s, b[1] - u[0] * w * s]
-          const [f, g, yf, yg] = s > 0 ? [A, B, ya, yb] : [B, A, yb, ya], foot = (y: number) => open ? y - 0.8 : GROUND - 0.6
+          const [f, g, yf, yg] = s > 0 ? [A, B, ya, yb] : [B, A, yb, ya], foot = (y: number) => open ? Math.max(y - 1.05, Math.min(5.6, y - 0.8)) : GROUND - 0.6
           m.quad('stone', [g[0], foot(yg), g[1]], [f[0], foot(yf), f[1]], [f[0], yf + 0.02, f[1]], [g[0], yg + 0.02, g[1]], open ? '#6f7f6a' : '#9c978b')
           m.bar('paint', [A[0], ya + 0.95, A[1]], [B[0], yb + 0.95, B[1]], 0.1, '#6f7f6a')
           m.bar('paint', [A[0], ya, A[1]], [A[0], ya + 0.95, A[1]], 0.1, '#6f7f6a')
@@ -355,10 +380,39 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     })
   }
 
+  /** A side without a street: few openings, a loading door, pipes and vents. */
+  function rear(b: Building, q: Point, next: Point, length: number, out: Point, wall: Surface, seed: number, s: { floors: number; floorH: number; base: number; frame: string; detail: boolean }): void {
+    const u: Point = [(next[0] - q[0]) / length, (next[1] - q[1]) / length], at = (l: number, off = 0): Point => [q[0] + u[0] * l + out[0] * off, q[1] + u[1] * l + out[1] * off]
+    const pitch = 4.6 + 3 * (seed * 7 % 1), slots = Math.floor((length - 1.6) / pitch), size = pick([[1, 0.8], [0.9, 1.3], [1.5, 0.9]], seed * 13 % 1)
+    // Older sheds have a painted or rendered lower part.
+    if (wall !== 'siding' && seed > 0.45) m.wall('paint', at(0, 0.04), at(length, 0.04), s.base + GROUND - 0.1, s.base + 1.1 + seed, pick(['#8f8b82', '#a39e92', '#6f7376', '#7c6b5c'], seed * 23 % 1))
+    for (let i = 0; i < slots; i++) {
+      const l = length / 2 + (i - (slots - 1) / 2) * pitch, a = at(l - size[0] / 2 - 0.4), c = at(l + size[0] / 2 + 0.4)
+      for (let f = 0; f < s.floors; f++) {
+        const r = hash(seed * 91 + i, f + 3)
+        if (f === 0 && b.kind === 'works' && r > 0.72 && s.floorH > 2.7) {
+          const [x, z] = at(l, 0.02), H = Math.min(3, s.floorH - 0.4)
+          m.box('paint', x, s.base + GROUND, z, u, 3.2, H, 0.12, '#565b5e')
+          m.box('paint', x, s.base + GROUND, z, u, 2.9, H - 0.15, 0.2, pick(['#a9adab', '#7d8a90', '#b7b2a4'], r * 31 % 1))
+          continue
+        }
+        if (r > (f ? 0.6 : 0.34)) continue
+        windows(m, a, c, s.base + f * s.floorH, { width: size[0], height: Math.min(size[1], s.floorH - 1.9), pitch: size[0], sill: 1.5, frame: s.frame, detail: s.detail && f < 3 })
+      }
+    }
+    if (!s.detail || length < 8) return
+    for (let k = 1; k < slots; k += Math.ceil(13 / pitch)) {
+      const [x, z] = at(length / 2 + (k - slots / 2) * pitch, 0.12)
+      m.box('paint', x, GROUND, z, u, 0.13, b.h - GROUND, 0.13, '#5f6467')
+    }
+    const [x, z] = at(length * (0.3 + 0.4 * seed), 0.45)
+    if (clearOfRail(x, z, 3)) m.box('paint', x, GROUND, z, u, 1.5, 1.2, 0.8, '#9aa09f')
+  }
+
   function house(b: Building & { ring: Point[] }, detail: boolean): void {
     const [cx, cz] = b.ring.reduce((s, q) => [s[0] + q[0] / b.ring.length, s[1] + q[1] / b.ring.length], [0, 0]), seed = hash(cx, cz)
     const small = b.kind === 'house' || b.kind === 'shed'
-    const wall: Surface = b.wall ?? (b.kind === 'garage' ? 'paint' : small || b.kind === 'church' ? 'siding' : b.kind === 'plant' ? 'siding' : seed < 0.62 ? 'brick' : 'stone')
+    const wall: Surface = b.wall ?? (b.kind === 'garage' ? 'paint' : small || b.kind === 'church' ? 'siding' : b.kind === 'plant' || b.kind === 'works' && seed > 0.72 ? 'siding' : seed < 0.5 ? 'brick' : seed < 0.62 ? 'paint' : 'stone')
     const color = b.color ?? pick(small || b.kind === 'church' ? HOUSE : wall === 'brick' ? BRICK : PALE, seed * 5 % 1), trim = small && color === '#f0eee8' ? '#c9cdd0' : '#ece9e1'
     const rects = b.kind === 'plant' || b.kind === 'garage' || b.kind === 'office' || b.kind === 'flats' ? [] : rectangles(b.ring, b.roof !== undefined)
     const pitched = rects.length > 0 && (small || b.kind === 'depot' || b.kind === 'church' || rects.every(r => r.width < 12) && seed > 0.5)
@@ -366,21 +420,34 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     b.ring.forEach((q, i) => m.wall(wall, q, b.ring[(i + 1) % b.ring.length], b.base ?? GROUND - plinth, wallTop, color))
     if (b.base) m.cap('paint', b.ring, b.base, '#77756f', true)
     const base = b.base ?? 0, floors = Math.max(1, Math.floor((h - base - 0.2) / 2.8)), floorH = (h - base - 0.1) / floors
+    const trade = b.kind === 'shop' || b.kind === 'works'
+    const panes = pick([{ width: 1.4, height: 1.6, pitch: 3, sill: 0.8 }, { width: 1, height: 1.9, pitch: 2.3, sill: 0.6 }, { width: 2.3, height: 1.3, pitch: 3.9, sill: 0.95 }, { width: 1.2, height: 1.2, pitch: 4.4, sill: 1 }], seed * 11 % 1)
+    const frame = trade ? pick([trim, '#3c4043', '#5b4a3c', '#dcd8cc'], seed * 17 % 1) : trim
     const style = {
       garage: { width: 6.6, height: 1.3, pitch: 7.4, sill: 1.05 },
       house: { width: 0.95, height: 1.4, pitch: 2.9, sill: 0.8 }, shed: { width: 0.8, height: 0.8, pitch: 5, sill: 1.1 }, church: { width: 1, height: 3.4, pitch: 3.6, sill: 1.6 },
       plant: { width: 2.2, height: 1, pitch: 6.5, sill: 1.6 }, office: { width: 2.2, height: 1.9, pitch: 2.7, sill: 0.7 }, flats: { width: 1.3, height: 1.5, pitch: 3.2, sill: 0.8 },
-      shop: { width: 1.4, height: 1.6, pitch: 3, sill: 0.8 }, depot: { width: 1.2, height: 1.9, pitch: 2.7, sill: 0.7 },
+      shop: panes, works: panes, depot: { width: 1.2, height: 1.9, pitch: 2.7, sill: 0.7 },
     }[b.kind as Exclude<BuildingKind, 'roof' | 'canopy'>]
     const tall = b.kind === 'church' ? 1 : floors
-    b.ring.forEach((q, i) => {
+    const faces = b.ring.map((q, i) => {
       const next = b.ring[(i + 1) % b.ring.length], length = Math.hypot(next[0] - q[0], next[1] - q[1])
+      const out: Point = [(next[1] - q[1]) / length, (q[0] - next[0]) / length], x = (q[0] + next[0]) / 2, z = (q[1] + next[1]) / 2
+      return { q, next, length, out, street: trade && length > 5 && nearRoad(x + out[0] * 9, z + out[1] * 9) }
+    })
+    if (trade && !faces.some(f => f.street)) {
+      const far = (f: (typeof faces)[number]) => f.length < 5 ? -1 : Math.abs(toRail((f.q[0] + f.next[0]) / 2 + f.out[0] * 3, (f.q[1] + f.next[1]) / 2 + f.out[1] * 3).left)
+      faces.reduce((x, y) => far(y) > far(x) ? y : x).street = true
+    }
+    faces.forEach(({ q, next, length, street, out }, i) => {
       if (length < 2.4 || b.kind === 'shed' && length < 5) return
+      if (trade && !street) { rear(b, q, next, length, out, wall, hash(seed + i, cz), { floors, floorH, base, frame, detail }); return }
+      if (trade && detail && length > 7) m.wall('paint', [q[0] + out[0] * 0.05, q[1] + out[1] * 0.05], [next[0] + out[0] * 0.05, next[1] + out[1] * 0.05], base + floorH - 0.35, base + floorH, frame)
       for (let f = 0; f < tall; f++) {
         const ground = f === 0 && b.kind === 'shop' && length > 7
         windows(m, q, next, base + f * floorH, ground
           ? { width: 2.6, height: Math.min(2, floorH - 1), pitch: 3.4, sill: 0.45, frame: '#3a3f44', detail }
-          : { ...style, height: Math.min(style.height, floorH - style.sill - 0.35), frame: trim, detail: detail && f < 3 }, f === 0 && !base && b.kind !== 'garage' && length > 6 ? Math.floor(length / style.pitch / 2) : -1)
+          : { ...style, height: Math.min(style.height, floorH - style.sill - 0.35), frame, detail: detail && f < 3 }, f === 0 && !base && b.kind !== 'garage' && length > 6 ? Math.floor(length / style.pitch / 2) : -1)
       }
     })
     if (!pitched) {
@@ -532,6 +599,45 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
       }
     }
     quad(P(0, -half - 0.2, line(0) + 2.6), P(1, -half - 0.2, line(1) + 2.6), P(1, half + 0.2, line(1) + 2.6), P(0, half + 0.2, line(0) + 2.6), '#cfd5d8')
+  }
+
+  if (plan.hall) {
+    const [from, to] = plan.hall, n = Math.round((to - from) / 9), { north, south, height } = HALL, deck = decks[0]
+    const row = (left: number) => Array.from({ length: n + 1 }, (_, i) => fromRail(from + (to - from) * i / n, left))
+    const N = row(north), S = row(south), roofN = row(north + 0.4), roofS = row(south - 0.4)
+    const both = (p: Point, q: Point, y0: number, y1: number, hex: string) => { m.wall('paint', p, q, y0, y1, hex); m.wall('paint', q, p, y0, y1, hex) }
+    const band = row(south + 0.06)
+    for (const [i, end] of [[0, -7.65], [n, -7.65]] as const) both(fromRail(from + (to - from) * i / n, end), S[i], GROUND - 0.6, height, '#8b8880')
+    for (let i = 0; i < n; i++) {
+      yield
+      const a = from + (to - from) * i / n, mid = a + (to - from) / n / 2, u = direction(mid), across: Point = [u[1], -u[0]]
+      both(N[i], N[i + 1], GROUND - 0.6, height, '#8b8880')
+      both(S[i], S[i + 1], GROUND - 0.6, height, '#8b8880')
+      m.wall('paint', band[i], band[i + 1], 1.9, 2.5, '#6b2f2c')
+      m.wall('paint', band[i + 1], band[i], 1.9, 2.5, '#6b2f2c')
+      for (const l of [-3, 0, 3]) for (const left of [north - 0.02, south + 0.02]) {
+        const [jx, jz] = fromRail(mid + l, left)
+        m.box('paint', jx, GROUND, jz, u, 0.07, height - GROUND, 0.06, '#5f5c55')
+      }
+      m.cap('paint', [N[i], N[i + 1], S[i + 1], S[i]], height, '#5d5b57', true)
+      m.cap('paint', [roofN[i], roofN[i + 1], roofS[i + 1], roofS[i]], height + 0.5, '#8d8a82')
+      for (const [p, q] of [[roofN[i], roofN[i + 1]], [roofS[i + 1], roofS[i]]]) m.wall('paint', p, q, height, height + 0.5, '#8d8a82')
+      const [bx, bz] = fromRail(mid, (north + south) / 2)
+      m.box('paint', bx, height - 0.75, bz, across, north - south, 0.75, 0.7, '#6d6a64')
+      if (deck && mid > deck.from + 2 && mid < deck.to - 2) {
+        const [cx, cz] = fromRail(mid, (deck.inner + deck.outer) / 2 - 0.4)
+        m.box('paint', cx, top, cz, u, 0.75, height - top - 0.7, 0.75, '#77736b')
+        m.box('paint', cx, top, cz, u, 0.79, 1.1, 0.79, '#5b2a26')
+        for (const left of [deck.inner - 0.9, deck.outer + 0.9]) for (const l of [-2.6, 2.6]) {
+          const [x, z] = fromRail(mid + l, left)
+          m.box('lamp_glow', x, 4.55, z, u, 2.6, 0.09, 0.22)
+          for (const e of [-1, 1]) m.box('paint', x + u[0] * e, 4.64, z + u[1] * e, u, 0.04, height - 4.64, 0.04, IRON)
+        }
+      }
+      for (const h of [3.3, 3.55, 4.1]) m.box('paint', ...fromRail(mid, north - 0.09).flatMap((v, k) => k ? [h, v] : [v]) as [number, number, number], u, (to - from) / n, 0.09, 0.1, '#4a4844')
+      const [x, z] = fromRail(mid, north - 0.08)
+      m.box('lamp_glow', x, 2.6, z, u, 0.9, 0.16, 0.12)
+    }
   }
 
   for (const part of plan.parts) {

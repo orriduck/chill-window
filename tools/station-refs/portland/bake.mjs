@@ -41,7 +41,7 @@ const closed = p => p.length > 3 && p[0][0] === p.at(-1)[0] && p[0][1] === p.at(
 const key = ([x, z]) => `${x.toFixed(2)},${z.toFixed(2)}`
 
 /** Kind and wall height. Map values win; else an estimate from use and size. */
-function building(tags, sizeM2) {
+function building(tags, sizeM2, id) {
   const b = tags.building
   const levels = Number.parseFloat(tags['building:levels'])
   const tagged = Number.parseFloat(tags.height) || (levels > 0 ? levels * 3.2 : 0)
@@ -50,12 +50,13 @@ function building(tags, sizeM2) {
   else if (/garage|shed|hut/.test(b) || (b === 'yes' && sizeM2 < 45)) kind = 'shed'
   else if (/church|chapel/.test(b)) kind = 'church'
   else if (/industrial|warehouse|hangar/.test(b)) kind = 'plant'
-  else if (/office|hospital|parking|university/.test(b)) kind = 'office'
-  else if (/apartments|dormitory|hotel/.test(b)) kind = 'flats'
+  else if (b === 'parking' || tags.parking === 'multi-storey') kind = 'garage'
+  else if (/office|hospital|university/.test(b)) kind = 'office'
+  else if (/apartments|dormitory|hotel/.test(b) || (tags['addr:unit'] ?? '').includes(';')) kind = 'flats'
   else if (/retail|commercial|supermarket|school|civic|public|fire_station|train_station|transportation/.test(b) || tags.shop || tags.amenity) kind = 'shop'
   else if (sizeM2 > 1500) kind = 'plant'
-  else if (sizeM2 > 330) kind = 'shop'
-  const h = tagged || { house: 5.6, roof: 3.4, shed: 2.6, church: 7.5, plant: 7, office: 13, flats: 9.6, shop: sizeM2 > 900 ? 6.5 : 7.2 }[kind]
+  else if (sizeM2 > 330) kind = tags['addr:housenumber'] ? 'shop' : 'works'
+  const h = tagged || { house: 5.6, roof: 3.4, shed: 2.6, church: 7.5, plant: 7, office: 13, flats: 9.6, garage: 10, works: [4.4, 5.6, 7.6][id % 3], shop: [4.2, 7.2, 9.9][id % 3] }[kind]
   return { kind, h: Math.min(60, Math.round(h * 10) / 10) }
 }
 
@@ -65,7 +66,7 @@ function bake(site, elements) {
   const lat0 = site.trackLat, lon0 = site.trackLon, kx = 111195 * Math.cos(lat0 * Math.PI / 180)
   const local = g => g.filter(Boolean).map(p => [-(p.lon - lon0) * kx, (p.lat - lat0) * 111195])
   const spec = specs[site.pack] ?? {}
-  const plan = { source: 'OpenStreetMap contributors, ODbL 1.0', buildings: [], roads: [], paths: [], parking: [], water: [], tracks: [], platforms: [], fences: [], high: spec.high ?? false, parts: spec.parts ?? [], ...(spec.platforms ? { decks: spec.platforms } : {}), ...(spec.estimated ? { estimated: true } : {}) }
+  const plan = { source: 'OpenStreetMap contributors, ODbL 1.0', buildings: [], roads: [], paths: [], parking: [], water: [], tracks: [], platforms: [], fences: [], high: spec.high ?? false, parts: spec.parts ?? [], ...(spec.platforms ? { decks: spec.platforms } : {}), ...(spec.hall ? { hall: spec.hall } : {}), ...(spec.estimated ? { estimated: true } : {}) }
   const roads = []
   for (const e of elements) {
     const t = e.tags ?? {}
@@ -79,7 +80,7 @@ function bake(site, elements) {
       const ring = p.slice(0, -1), size = Math.abs(area(ring))
       if (size < 8) continue
       const own = spec.buildings?.[e.id]
-      plan.buildings.push({ p: flat(ring), ...building(t, size), ...(t['building:material'] === 'brick' ? { wall: 'brick' } : {}), ...own })
+      plan.buildings.push({ p: flat(ring), ...building(t, size, e.id), ...(t['building:material'] === 'brick' ? { wall: 'brick' } : {}), ...own })
     } else if (t.railway === 'platform') plan.platforms.push({ p: flat(closed(p) ? p.slice(0, -1) : p), ...(closed(p) ? {} : { line: true }) })
     else if (t.railway === 'rail') plan.tracks.push(flat(p))
     else if (t.amenity === 'parking' && closed(p) && !/underground|multi-storey/.test(t.parking ?? '')) plan.parking.push(flat(p.slice(0, -1)))

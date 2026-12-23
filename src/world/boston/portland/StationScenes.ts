@@ -1,4 +1,4 @@
-import { Mesh, type Group, type Object3D } from 'three/webgpu'
+import { Mesh, Vector3, type Group, type Object3D } from 'three/webgpu'
 import type { WorldSpline } from '../../WorldSpline'
 import { HouseFootprints, setLegHouses } from '../../stations/houseFootprints'
 import { SOUTH_S } from '../BostonService'
@@ -17,6 +17,7 @@ const BUILD_SLICE_MS = 3
 const LOAD_DISTANCE_M = 760
 const KEEP_DISTANCE_M = 870
 type Site = (typeof portlandStationSites)[number]
+type Footprints = { footprints: HouseFootprints; ground: HouseFootprints }
 type Slot = { site: Site; root?: Group; unbind?: () => void; footprints?: HouseFootprints; ground?: HouseFootprints }
 type Bind = (id: string, root: Object3D) => () => void
 
@@ -37,13 +38,18 @@ export function stationRail(site: Site, reach = 330): { rows: RailRow[]; first: 
 }
 
 /** What trees keep free of, and what grass keeps free of, in world x and z. */
-function footprints(site: Site, plan: StationPlan, decks: number[][], spline: WorldSpline): { footprints: HouseFootprints; ground: HouseFootprints } {
+function clearings(site: Site, spline: WorldSpline) {
   const houses = new HouseFootprints(), ground = new HouseFootprints(1), c = Math.cos(AZIMUTH), s = Math.sin(AZIMUTH), origin = spline.sampleWorldPosition(SOUTH_S - site.d)
   const add = (ring: number[], trees: boolean) => {
     const world = ring.map((v, i) => i % 2 ? origin.z - ring[i - 1] * s + v * c : origin.x + v * c + ring[i + 1] * s)
     ground.add(world)
     if (trees) houses.add(world)
   }
+  return { add, footprints: houses, ground }
+}
+
+function planFootprints(site: Site, plan: StationPlan, decks: number[][], spline: WorldSpline): Footprints {
+  const { add, ...out } = clearings(site, spline)
   const line = (p: number[], w: number, trees: boolean) => {
     for (let i = 2; i < p.length; i += 2) {
       const [a, b, e, f] = p.slice(i - 2, i + 2), n = Math.hypot(e - a, f - b) || 1, x = (f - b) / n * w / 2, z = (a - e) / n * w / 2
@@ -56,10 +62,34 @@ function footprints(site: Site, plan: StationPlan, decks: number[][], spline: Wo
   for (const { p, w } of plan.roads) line(p, w, true)
   for (const p of plan.paths) line(p, 1.6, false)
   for (const p of plan.tracks) line(p, 3, false)
-  return { footprints: houses, ground }
+  return out
 }
 
-async function load(site: Site, spline: WorldSpline): Promise<{ root: Group; footprints?: HouseFootprints; ground?: HouseFootprints }> {
+const CELL_M = 4
+/** The outline of a finished model, in square cells. */
+function modelFootprints(site: Site, root: Object3D, spline: WorldSpline): Footprints {
+  const { add, ...out } = clearings(site, spline), cells = new Set<string>(), v = [new Vector3(), new Vector3(), new Vector3()]
+  root.updateMatrixWorld(true)
+  root.traverse(object => {
+    if (!(object instanceof Mesh)) return
+    const { index, attributes: { position } } = object.geometry
+    for (let i = 0, count = index?.count ?? position.count; i < count; i += 3) {
+      v.forEach((p, k) => p.fromBufferAttribute(position, index ? index.getX(i + k) : i + k).applyMatrix4(object.matrixWorld))
+      const n = Math.max(1, Math.ceil(Math.max(v[0].distanceTo(v[1]), v[1].distanceTo(v[2]), v[2].distanceTo(v[0])) / CELL_M))
+      for (let a = 0; a <= n; a++) for (let b = 0; a + b <= n; b++) {
+        const at = (key: 'x' | 'z') => Math.floor((v[0][key] * a + v[1][key] * b + v[2][key] * (n - a - b)) / n / CELL_M)
+        cells.add(`${at('x')},${at('z')}`)
+      }
+    }
+  })
+  for (const cell of cells) {
+    const [x, z] = cell.split(',').map(c => Number(c) * CELL_M)
+    add([x, z, x + CELL_M, z, x + CELL_M, z + CELL_M, x, z + CELL_M], true)
+  }
+  return out
+}
+
+async function load(site: Site, spline: WorldSpline): Promise<{ root: Group } & Footprints> {
   const id = site.pack!, plan = plans[`./stationPlans/${id}.json`]
   if (plan) {
     const [{ stationSteps }, layout] = await Promise.all([import('./stationPlan'), plan()]), { rows, first } = stationRail(site)
@@ -70,7 +100,7 @@ async function load(site: Site, spline: WorldSpline): Promise<{ root: Group; foo
       await new Promise(resolve => setTimeout(resolve, 12))
       until = performance.now() + BUILD_SLICE_MS
     }
-    return { root: step.value, ...footprints(site, layout, step.value.userData.decks, spline) }
+    return { root: step.value, ...planFootprints(site, layout, step.value.userData.decks, spline) }
   }
   const url = models[`./stationModels/${id}.hero.glb`]
   if (!url) throw new Error(`Missing station model for ${id}`)
@@ -79,7 +109,8 @@ async function load(site: Site, spline: WorldSpline): Promise<{ root: Group; foo
     import('three/addons/libs/meshopt_decoder.module.js'),
   ])
   await MeshoptDecoder.ready
-  return { root: (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)).scene }
+  const root = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)).scene
+  return { root, ...modelFootprints(site, root, spline) }
 }
 
 function release(root: Group, sharedMaterials: boolean): void {
@@ -124,11 +155,9 @@ export class PortlandStationScenes {
         slot.unbind = bind(id, root)
         slot.root = root
         parent.add(root)
-        if (footprints) {
-          slot.footprints = footprints
-          slot.ground = ground
-          this.clearTrees()
-        }
+        slot.footprints = footprints
+        slot.ground = ground
+        this.clearTrees()
         this.retryAt.delete(id)
       }).catch(error => {
         if (this.slots.get(id) !== slot) return

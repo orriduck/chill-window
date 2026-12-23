@@ -62,7 +62,23 @@ export class PortlandRoute {
 
   bank(s: number): number { return this.leg === 'north' ? 0 : bostonBank(s) }
 
+  /** `cover` and `hall` are metres along the line. The map gives the cover, and the hall holds its platform. */
+  private inside(s: number, part: 'cover' | 'hall', spare = 0): number {
+    let most = 0
+    for (const site of portlandStationSites) {
+      const range = site[part]
+      if (!range || site.leg !== this.leg) continue
+      const along = site.d - (SOUTH_S - s)
+      most = Math.max(most, Math.min(1, Math.min(along - range[0], range[1] - along) / (spare || 1e-3) + (spare ? 1 : 0)))
+    }
+    return most
+  }
+
+  /** The stop draws the walls and the roof here. */
+  hall(s: number): boolean { return this.inside(s, 'hall') > 0 }
+
   tunnel(s: number): number {
+    if (this.inside(s, 'cover') > 0) return 1
     return this.leg === 'north' || SOUTH_S - s > split ? 0 : bostonTunnel(s)
   }
 
@@ -105,7 +121,7 @@ export class PortlandRoute {
   }
 
   stationSurface(s: number, lateralM: number, trackElev: number, original: number): number {
-    const blend = this.stationFactor(s) * Math.min(1, Math.max(0, (148 - Math.abs(lateralM)) / 25))
+    const blend = Math.max(this.stationFactor(s), this.inside(s, 'cover', 90)) * Math.min(1, Math.max(0, (148 - Math.abs(lateralM)) / 25))
     const ground = original + (trackElev - 0.22 - original) * blend
     const [track, foot, bed, field] = DITCHES[lateralM < 0 ? 0 : 1], between = (a: number, b: number) => (lateralM - a) / (b - a)
     // An embankment sheds its water without a ditch.
