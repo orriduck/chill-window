@@ -101,6 +101,8 @@ export const BED_TOE_HALF_M = 2.6
 /** Bed base to rail top: lift 0.05, bed 0.3, sleeper 0.1, rail 0.17. */
 export const RAIL_STACK_M = 0.62
 const SNAP_M = 3
+/** Past the city disk the terrain grid is far wider than the track step: every second point takes the mean of its neighbours. */
+const COARSE_GROUND_FROM_M = 2_000
 const SNAP_FADE_M = 16
 const MIN_RUN_M = 30
 /** On shared ballast a surveyed track this close to a game track, and running along it, is that game track. */
@@ -569,14 +571,20 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
     for (const e of ends) stats.ends[e]++
     const pts: KitTrackPoint[] = []
     let along = 0
+    const ground: { mid: number; high: number; low: number }[] = []
+    const groundAt = (k: number) => (ground[k] ??= placer.ground(run[k].x, run[k].z))
+    const between = (k: number) => {
+      const a = groundAt(k - 1), b = groundAt(k + 1)
+      return { low: (a.low + b.low) / 2, mid: (a.mid + b.mid) / 2, high: (a.high + b.high) / 2 }
+    }
     for (let k = 0; k < run.length; k++) {
       if (++work % 16 === 0) yield
       const p = run[k]
       if (k > 0) along += Math.hypot(p.x - run[k - 1].x, p.z - run[k - 1].z)
-      const g = placer.ground(p.x, p.z)
+      const g = k % 2 === 1 && k < run.length - 1 && Math.hypot(p.x, p.z) > COARSE_GROUND_FROM_M ? between(k) : groundAt(k)
       const tracks = gameTracks(p.ga)
       const near = tracks.length ? Math.min(...tracks.map((t) => Math.abs(p.gl - t))) : Infinity
-      const railY = tracks.length ? (placer.railY ? placer.railY(p.x, p.z, p.ga) : placer.line(p.ga).y) : undefined
+      const railY = near < LEVEL_FAR_M ? (placer.railY ? placer.railY(p.x, p.z, p.ga) : placer.line(p.ga).y) : undefined
       const w = railY === undefined ? 0 : 1 - smootherstep((near - LEVEL_NEAR_M) / (LEVEL_FAR_M - LEVEL_NEAR_M))
       const flat = kitFlatY(g, p.gl)
       const y = w > 0 ? flat + (railY! - RAIL_STACK_M - flat) * w : flat

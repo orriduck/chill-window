@@ -65,9 +65,10 @@ import {
   PASSING_SHAPE_MODELS,
   TRAIN_MODEL_REGISTRY,
   resolveRegionalParkedTrainSpec,
+  resolveYardTrainModel,
   type ParkedTrainModelSpec
 } from '../rolling-stock/TrainModelRegistry'
-import type { PassingShapeId } from '../rolling-stock/TrainModelSpec'
+import type { TrainModelId, TrainModelSpec } from '../rolling-stock/TrainModelSpec'
 import {
   createParkedLiveryMaterials,
   disposePassingLiveryMaterials,
@@ -1640,7 +1641,7 @@ export class StationManager {
   private readonly spline: WorldSpline
   private readonly assets: AssetRegistry | null
   private readonly trainPalette: TrainMaterialPalette | null
-  private readonly parkedLiveryMats = new Map<PassingShapeId, PassingLiveryMaterials>()
+  private readonly parkedLiveryMats = new Map<TrainModelId, PassingLiveryMaterials>()
   private disposed = false
   private readonly stations = new Map<number, BuiltStation>()
   private pendingBuild: PendingStationBuild | null = null
@@ -1731,7 +1732,7 @@ export class StationManager {
     if (this.trainPalette) {
       for (const id of ['sncf-tgv-m', 'cr220j-fuxing', 'amtrak-avelia-liberty'] as const) {
         const spec = TRAIN_MODEL_REGISTRY[id] as ParkedTrainModelSpec
-        this.parkedLiveryMats.set(spec.passingShape, createParkedLiveryMaterials(spec, this.trainPalette))
+        this.parkedLiveryMats.set(spec.id, createParkedLiveryMaterials(spec, this.trainPalette))
       }
     }
     const pbr = getProceduralTextureLibrary()
@@ -2351,11 +2352,11 @@ export class StationManager {
     ]
   }
 
-  private getParkedLiveryMaterials(spec: ParkedTrainModelSpec): PassingLiveryMaterials {
-    let mats = this.parkedLiveryMats.get(spec.passingShape)
+  private getParkedLiveryMaterials(spec: TrainModelSpec): PassingLiveryMaterials {
+    let mats = this.parkedLiveryMats.get(spec.id)
     if (!mats) {
       mats = createParkedLiveryMaterials(spec, this.trainPalette)
-      this.parkedLiveryMats.set(spec.passingShape, mats)
+      this.parkedLiveryMats.set(spec.id, mats)
     }
     return mats
   }
@@ -2395,19 +2396,18 @@ export class StationManager {
     const assets = this.assets
     const st = GLOBAL_STATIONS[getStationIndexById(stationId) - 1]
     if (!assets || !st || typeof assets.loadModel !== 'function') return () => undefined
-    const spec = resolveRegionalParkedTrainSpec(st.country, st.continentBand)
-    const keys = PASSING_SHAPE_MODELS[spec.passingShape]
+    const model = resolveYardTrainModel(st.country, st.continentBand)
     let trains: THREE.Group | null = null
     let released = false
-    void Promise.all([assets.loadModel(keys.loco), assets.loadModel(keys.coach)])
+    void Promise.all([assets.loadModel(model.loco), assets.loadModel(model.coach)])
       .then(async () => {
         if (released || this.disposed) return
         const up = new THREE.Vector3(0, 1, 0)
         const built = buildParkedCars(
           cars.map((c) => ({ matrix: new THREE.Matrix4().makeRotationAxis(up, c.yaw).setPosition(c.x, c.y, c.z), power: c.power })),
-          spec,
+          model,
           assets,
-          this.getParkedLiveryMaterials(spec)
+          this.getParkedLiveryMaterials(model.spec)
         )
         if (!built) return
         trains = built.group

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { mergeStaticMeshesByMaterial, type AssetRegistry, type ModelKey } from '../core/Assets'
-import { PASSING_SHAPE_MODELS, type ParkedTrainModelSpec } from '../rolling-stock/TrainModelRegistry'
-import type { PassingShapeId } from '../rolling-stock/TrainModelSpec'
+import { PASSING_SHAPE_MODELS, type ParkedTrainModelSpec, type YardTrainModel } from '../rolling-stock/TrainModelRegistry'
+import type { TrainModelSpec } from '../rolling-stock/TrainModelSpec'
 import { ensurePaintLiftAttribute, type PassingLiveryMaterials } from '../train-exterior/PassingTrainLivery'
 
 export const PARKED_TRAIN_CAR_COUNT = 6 // Lead power car + 4 coaches + mirrored rear power car
@@ -29,8 +29,8 @@ export function computeParkedTrainLodDistance(
 
 export interface ParkedNeighborTrainResult {
   group: THREE.Group
-  shape: PassingShapeId
-  spec: ParkedTrainModelSpec
+  shape: string
+  spec: TrainModelSpec
   drawCallCount: number
 }
 
@@ -48,29 +48,36 @@ function isInsideWindowNode(obj: THREE.Object3D, stopAt: THREE.Object3D): boolea
   return false
 }
 
+/** Cabin fittings of the passenger coach: hidden behind the opaque windows of a standing train. */
+const isCabinMaterial = (key: string): boolean =>
+  key.startsWith('theme_') || key === 'frosted_glass' || key === 'glass_clear' || key === 'cove_led_warm' || key === 'floor_led_dot'
+
 function extractParkedCarParts(
   assets: AssetRegistry,
   modelKey: ModelKey,
   liveryMats: PassingLiveryMaterials
 ): ExtractedPart[] {
   const clone = assets.cloneModel(modelKey, { cloneMaterials: false })
+  const cabin: THREE.Object3D[] = []
   clone.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return
     obj.userData.sharedAssetGeom = true
     const src = Array.isArray(obj.material) ? obj.material[0] : obj.material
     const key = (src?.name || '').toLowerCase().replace(/\.\d+$/, '')
+    if (modelKey !== 'coach-lounge-lod' && isCabinMaterial(key)) cabin.push(obj)
     if (isInsideWindowNode(obj, clone) || key.includes('glass') || key.includes('window')) {
       obj.material = liveryMats.windows
     } else if (key === 'ext_swiss_red') {
       obj.material = liveryMats.accent
     } else if (key === 'headlamp_lens') {
       obj.material = liveryMats.headlamp
-    } else if (key === 'ext_slate' || key === 'ext_ivory') {
+    } else if (key === 'ext_slate' || key === 'ext_ivory' || key === 'ext_swiss_white') {
       obj.material = liveryMats.body
     } else {
       obj.material = liveryMats.dark
     }
   })
+  for (const obj of cabin) obj.removeFromParent()
 
   mergeStaticMeshesByMaterial(clone)
   clone.updateMatrixWorld(true)
@@ -106,7 +113,7 @@ export function buildParkedNeighborTrain(
     const matrix = i === PARKED_TRAIN_CAR_COUNT - 1 ? new THREE.Matrix4().makeRotationY(Math.PI) : new THREE.Matrix4()
     cars.push({ matrix: matrix.setPosition(trackLocalX, 0, PARKED_TRAIN_START_Z - i * PARKED_TRAIN_PITCH_M), power: i === 0 || i === PARKED_TRAIN_CAR_COUNT - 1 })
   }
-  return buildParkedCars(cars, spec, assets, liveryMats)
+  return buildParkedCars(cars, { spec, ...PASSING_SHAPE_MODELS[spec.passingShape] }, assets, liveryMats)
 }
 
 /** One standing car: rail-top centre, nose along +Z. `power` cars carry the cab. */
@@ -118,11 +125,12 @@ export interface ParkedCar {
 /** Any number of standing trains of one type in one set of instanced meshes. */
 export function buildParkedCars(
   cars: readonly ParkedCar[],
-  spec: ParkedTrainModelSpec,
+  model: YardTrainModel,
   assets: AssetRegistry,
   liveryMats: PassingLiveryMaterials
 ): ParkedNeighborTrainResult | null {
-  const keys = PASSING_SHAPE_MODELS[spec.passingShape]
+  const { spec, ...keys } = model
+  const shape = spec.passingShape ?? spec.id
   if (!assets.hasModel(keys.loco) || !assets.hasModel(keys.coach)) {
     return null
   }
@@ -134,8 +142,8 @@ export function buildParkedCars(
   }
 
   const group = new THREE.Group()
-  group.name = `ParkedNeighborTrain_${spec.passingShape}`
-  group.userData.parkedShape = spec.passingShape
+  group.name = `ParkedNeighborTrain_${shape}`
+  group.userData.parkedShape = shape
   group.userData.parkedModelId = spec.id
 
   // One car order for LOD0 and the far pool.
@@ -149,7 +157,7 @@ export function buildParkedCars(
   for (let pi = 0; pi < locoParts.length; pi++) {
     const part = locoParts[pi]
     const im = new THREE.InstancedMesh(part.geometry, part.material, powerIdx.length)
-    im.name = `ParkedLoco_${spec.passingShape}_${pi}`
+    im.name = `ParkedLoco_${shape}_${pi}`
     im.userData.sharedAssetGeom = false
     im.castShadow = false
     im.receiveShadow = true
@@ -163,7 +171,7 @@ export function buildParkedCars(
   for (let pi = 0; pi < coachParts.length; pi++) {
     const part = coachParts[pi]
     const im = new THREE.InstancedMesh(part.geometry, part.material, coachIdx.length)
-    im.name = `ParkedCoach_${spec.passingShape}_${pi}`
+    im.name = `ParkedCoach_${shape}_${pi}`
     im.userData.sharedAssetGeom = false
     im.castShadow = false
     im.receiveShadow = true
@@ -182,13 +190,13 @@ export function buildParkedCars(
     const lodParts = extractParkedCarParts(assets, 'coach-lounge-lod', liveryMats)
     if (lodParts.length > 0) {
       const lodFarGroup = new THREE.Group()
-      lodFarGroup.name = `ParkedTrainLodFar_${spec.passingShape}`
+      lodFarGroup.name = `ParkedTrainLodFar_${shape}`
       lodFarGroup.visible = false
       const lodFarMeshes: THREE.InstancedMesh[] = []
       for (let pi = 0; pi < lodParts.length; pi++) {
         const part = lodParts[pi]
         const im = new THREE.InstancedMesh(part.geometry, part.material, carCount)
-        im.name = `ParkedLod_${spec.passingShape}_${pi}`
+        im.name = `ParkedLod_${shape}_${pi}`
         im.userData.sharedAssetGeom = false
         im.castShadow = false
         im.receiveShadow = true
@@ -273,7 +281,7 @@ export function buildParkedCars(
       group.add(lodFarGroup)
       return {
         group,
-        shape: spec.passingShape,
+        shape,
         spec,
         drawCallCount: locoParts.length + coachParts.length
       }
@@ -285,7 +293,7 @@ export function buildParkedCars(
 
   return {
     group,
-    shape: spec.passingShape,
+    shape,
     spec,
     drawCallCount: locoParts.length + coachParts.length
   }

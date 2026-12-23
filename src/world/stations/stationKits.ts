@@ -143,13 +143,30 @@ export function stationKitsInRange(s: number, rangeM: number): { id: string; sto
 
 /** The kit stop nearest to route distance `s`, with the signed distance from it, or `null` when none is within `rangeM`. */
 export function nearestStationKit(s: number, rangeM: number): { id: string; stopS: number; along: number } | null {
-  let best: { id: string; stopS: number; along: number } | null = null
-  for (const k of stationKitStops()) {
-    const along = alongFromStop(s, k.stopS)
-    if (Math.abs(along) <= rangeM && (!best || Math.abs(along) < Math.abs(best.along))) best = { id: k.id, stopS: s - along, along }
+  const list = stationKitStops()
+  if (lastNearest?.list === list) {
+    const along = alongFromStop(s, lastNearest.stop.stopS)
+    if (Math.abs(along) < lastNearest.ownM) return Math.abs(along) <= rangeM ? { id: lastNearest.stop.id, stopS: s - along, along } : null
   }
-  return best
+  let stop: StationKitStop | null = null
+  let best = Infinity
+  for (const k of list) {
+    const along = alongFromStop(s, k.stopS)
+    if (Math.abs(along) < Math.abs(best)) {
+      best = along
+      stop = k
+    }
+  }
+  if (!stop) return null
+  const nearest = stop
+  let gapM = Infinity
+  for (const k of list) if (k !== nearest) gapM = Math.min(gapM, Math.abs(alongFromStop(k.stopS, nearest.stopS)))
+  lastNearest = { list, stop: nearest, ownM: gapM / 2 }
+  return Math.abs(best) <= rangeM ? { id: nearest.id, stopS: s - best, along: best } : null
 }
+
+/** The last answer of `nearestStationKit`: it holds within half the way to the next kit stop. */
+let lastNearest: { list: readonly StationKitStop[]; stop: StationKitStop; ownM: number } | null = null
 
 /** World position of a stop; `fx/fz` (direction of travel) and `lx/lz` (left) are the horizontal axes of the kit frame. */
 export interface StopPose {
