@@ -4,6 +4,7 @@ import type { StationPackLoader } from './StationPackLoader'
 import type { YardGrass } from './yardGrass'
 import { terminusFoldForStop } from '../terminus'
 import { departureProfile, departureProfileHeight } from '../railProfile'
+import type { HouseFootprints } from './houseFootprints'
 import { applyTrackside, tracksideFromJson, type Trackside, type TracksideJson } from './trackside'
 
 /**
@@ -508,6 +509,8 @@ export interface StationKitBuiltUp {
   yardAt?: (along: number, left: number) => boolean
   /** Blade grass between and beside the surveyed tracks. */
   grass?: YardGrass
+  /** Buildings of the kit in the same frame (metres). */
+  houses?: HouseFootprints
   /** OSM land cover 0-10 km in the same frame: `n` x `n` cells of `cellM`, row = along, column = left. */
   landCover?: { cellM: number; n: number; codes: Uint8Array }
 }
@@ -563,6 +566,15 @@ export function insideStationKitYard(wx: number, wz: number): boolean {
   for (const b of builtUps.values()) {
     const dx = wx - b.originX, dz = wz - b.originZ
     if (b.yardAt?.(dx * b.fx + dz * b.fz, dx * b.lx + dz * b.lz)) return true
+  }
+  return false
+}
+
+/** Whether a loaded kit draws a building within `marginM` of world (wx, wz). */
+export function nearStationKitHouse(wx: number, wz: number, marginM: number): boolean {
+  for (const b of builtUps.values()) {
+    const dx = wx - b.originX, dz = wz - b.originZ
+    if (b.houses?.near(dx * b.fx + dz * b.fz, dx * b.lx + dz * b.lz, marginM)) return true
   }
   return false
 }
