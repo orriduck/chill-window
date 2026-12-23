@@ -110,6 +110,10 @@ Causes of the rows that are left:
 - **Crossed sleepers**: one place at Zürich: a branch starts beside its parent in the map, so one sleeper of each stands at the start.
 - **In the ground**: short places where a track passes under a bank. The 19 rows of Szeged are false: past about 1.5 km the check reads coarser land than the game draws, and the track is in full view there.
 
+## Next step: lines over water
+
+At York, Paris, Beijing and Istanbul the line crosses water on a bank, not on a bridge. The input has no bridge there. Read the mapped bridges into the graph (track type "bridge"), report each crossing of water without one, and give the bed a clean end at both abutments.
+
 ## 7. Known traps
 
 - Two beds drawn over each other flicker, and the sleepers of one stick out of the other. Lifting one bed by 1 cm only hides it from far away.
@@ -123,7 +127,10 @@ Causes of the rows that are left:
 - A pad of ballast can hide a hole in the terrain. The pads at Zürich hid 90 m without land behind the return of the terminus. Look at the land itself after you remove ground geometry.
 - Tracks that meet must have one height at the joint. A track that is levelled alone leaves sleepers in the air there.
 - The world position of the line changes on a jump and on a recentre of the origin. Compare `getRebaseVersion` and the pose before you reuse a tile, or the track lies beside its place.
-- At Zürich, Budapest and Szeged the two branches of the terminus run beside each other for 3 to 4 km at different heights. Each branch has one track there. The branch that the train does not use takes the height of the other one, or it lies in the ground.
+- At a terminus the two branches run beside each other: 0.9 km at Zürich, 2.8 km at Budapest, 3.8 km at Szeged. There the other branch is the right-hand track of the rider. Where the branches part, the second track of the travelled branch takes over in the same place (`sharedWay` in `secondTrack.ts`), so the rider always has two tracks. Without a survey, the other branch takes the height of the travelled one and is not drawn past that place, because the land follows the travelled branch.
+- Two pieces can each expect the other to draw a track, and then nobody draws it. The test "draw both tracks of the branch that the train uses" looks at the drawn tracks, not at the rule.
+- The bed ends at its own foot. A tunnel needs a floor from wall to wall, with its own corner points, or the light of the floor climbs the wall.
+- The railway ground colour follows the line. Leave it out above a tunnel, or a brown strip lies on the grass.
 - A track can start in the middle of a segment of its neighbour. Split the neighbour there first, then look for the places where the shape changes. Without this, 41 more small holes stood in the bed.
 - three.js sends only the listed ranges of a buffer when there is one. When a whole buffer changes, list it as a range too. Without this, old tracks stayed in view after a move of the origin.
 - 3D sleepers of the running lines end 320 m from the middle of the train. A test camera farther ahead sees none.

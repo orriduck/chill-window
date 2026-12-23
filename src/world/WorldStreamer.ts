@@ -76,6 +76,7 @@ import { COVER_CEILING_M } from './stations/trackside'
 import { ConcentricTerrainSystem, type ConcentricTerrainStats } from './ConcentricTerrainSystem'
 import { sampleBiomeAt } from './BiomeRegistry'
 import { SEASON_UNIFORMS } from './SeasonUniforms'
+import { trackClearanceVersion } from './trackClearance'
 import { FENCE_MIN_BUILT, legLakeOverStop, legLineAt, legScapeCover, legScapePast, legScapeStopS } from './legScape'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { ForestLodSystem, type ForestLodStats, type GroundContactAudit } from './ForestLodSystem'
@@ -461,6 +462,8 @@ export class WorldStreamer {
     catenarySteelMat: undefined as THREE.Material | undefined
   }
   private tracksideRange: [number, number, number] | null = null
+  /** The tracks of a stop arrive after the fence, which may not stand on them. */
+  private fencedVersion = -1
   private tracksideDisposed = false
   private readonly fenceGeom: THREE.BufferGeometry
   private readonly fenceMesh: THREE.InstancedMesh
@@ -804,9 +807,7 @@ export class WorldStreamer {
       if (this.tracksideDisposed) return
       this.trackside = new Trackside()
       this.pooledPropsGroup.add(...this.trackside.groups)
-      if (this.tracksideRange) {
-        this.trackside.rebuild(this.tracksideRange[0], this.tracksideRange[1], this.tracksideCtx, this.tracksideRange[2])
-      }
+      this.rebuildTrackside()
     })
     this.pooledTerrainGroup.add(this.pooledTerrainMesh)
 
@@ -1798,6 +1799,7 @@ export class WorldStreamer {
     this.lastTimings.groundCoverMs = t3 - t2
     this.lastTimings.chunkRebuildMs = 0
     this.lineTracks.step(LINE_TRACK_MS)
+    if (this.tracksideRange && this.trackside && this.fencedVersion !== trackClearanceVersion()) this.rebuildTrackside()
 
     // Never over the lower land that is still in view.
     const waterY = Math.min(evaluateSurveyLift(trainS), evaluateSurveyLift(trainS - WATER_VIEW_M), evaluateSurveyLift(trainS + WATER_VIEW_M))
@@ -2403,10 +2405,17 @@ export class WorldStreamer {
     if (fenceCount > 0) this.fenceMesh.instanceMatrix.needsUpdate = true
 
     this.tracksideRange = [minChunk * CHUNK_LENGTH_M, (maxChunk + 1) * CHUNK_LENGTH_M, centerS]
-    this.trackside?.rebuild(this.tracksideRange[0], this.tracksideRange[1], this.tracksideCtx, centerS)
+    this.rebuildTrackside()
 
     this.cragsNeedRepack = true
     this.packVisibleCrags(camera)
+  }
+
+  private rebuildTrackside(): void {
+    if (!this.trackside || !this.tracksideRange) return
+    const [from, to, centerS] = this.tracksideRange
+    this.trackside.rebuild(from, to, this.tracksideCtx, centerS)
+    this.fencedVersion = trackClearanceVersion()
   }
 
   private packVisibleCrags(camera?: THREE.Camera): void {
@@ -2751,7 +2760,7 @@ export class WorldStreamer {
         positions[pIdx++] = py
         positions[pIdx++] = pz
 
-        uvs[uvIdx++] = LINE_CESS_M - Math.max(-lat, lat - track2M)
+        uvs[uvIdx++] = smp.tunnelFactor >= 0.45 ? -99 : LINE_CESS_M - Math.max(-lat, lat - track2M)
         uvs[uvIdx++] = (smp.s - Math.floor(samples[0].s / 1000) * 1000) * 0.24
 
         biomeData[bIdx++] = surf.snowCover

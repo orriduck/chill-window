@@ -545,7 +545,7 @@ export function buildSteelTrussBridge(
 const CITY_PORTAL_HALF_M = 13.5
 const CITY_SINGLE_BORE_HALF_M = 3.3
 const CITY_SINGLE_PORTAL_HALF_M = 7.2
-const CITY_SINGLE_FLOOR_M = -0.45
+const BORE_FLOOR_M = -0.45
 const CITY_SECOND_BORE_HALF_M = 2.9
 const CITY_SECOND_BORE_DEPTH_M = 14
 
@@ -577,24 +577,21 @@ export function buildMountainTunnelSegment(
   const boreHalfW = single ? CITY_SINGLE_BORE_HALF_M : cityCeilingM ? 5.35 : 5.55
   const archPts: [number, number][] = []
   const segs = 14
-  archPts.push([boreCenterLeftX - boreHalfW, -0.3])
+  archPts.push([boreCenterLeftX - boreHalfW, BORE_FLOOR_M])
   for (let k = 0; k <= segs; k++) {
     const a = Math.PI - (k / segs) * Math.PI
     archPts.push([boreCenterLeftX + Math.cos(a) * boreHalfW, 2.75 + Math.sin(a) * 4.05])
   }
-  archPts.push([boreCenterLeftX + boreHalfW, -0.3])
+  archPts.push([boreCenterLeftX + boreHalfW, BORE_FLOOR_M])
 
   if (urbanCover) {
     // A neutral cut-and-cover clearance envelope at mapped covered intervals.
     // Retain the existing game bore clearance. No invented masonry portals.
-    archPts.splice(0, archPts.length, [boreCenterLeftX-boreHalfW, -.3], [boreCenterLeftX-boreHalfW, cityCeilingM || 6.8],
-      [boreCenterLeftX+boreHalfW, cityCeilingM || 6.8], [boreCenterLeftX+boreHalfW, single ? CITY_SINGLE_FLOOR_M : -.3])
-    // The bed of the second track is not there to close the floor.
-    if (single) {
-      archPts[0][1] = CITY_SINGLE_FLOOR_M
-      archPts.push([boreCenterLeftX - boreHalfW, CITY_SINGLE_FLOOR_M])
-    }
+    archPts.splice(0, archPts.length, [boreCenterLeftX-boreHalfW, BORE_FLOOR_M], [boreCenterLeftX-boreHalfW, cityCeilingM || 6.8],
+      [boreCenterLeftX+boreHalfW, cityCeilingM || 6.8], [boreCenterLeftX+boreHalfW, BORE_FLOOR_M])
   }
+  // The bed ends at its own foot, so the bore closes the floor from wall to wall. The corner stands twice, or the light of the floor climbs the wall.
+  archPts.push([boreCenterLeftX + boreHalfW, BORE_FLOOR_M], [boreCenterLeftX - boreHalfW, BORE_FLOOR_M])
   const rows = samples.length
   const cols = archPts.length
   const surfaceVerts = rows * cols
@@ -755,8 +752,7 @@ export function buildSubseaTunnelSegment(
   const boreCenterY = 2.35
   const ringSegs = 20
   const archPts: [number, number][] = []
-  // Horseshoe/circular precast bore spanning cleanly down to -0.58m invert beneath double-track ballast
-  archPts.push([boreCenterLeftX - boreRadius, -0.58])
+  archPts.push([boreCenterLeftX - boreRadius, BORE_FLOOR_M])
   for (let k = 0; k <= ringSegs; k++) {
     const a = Math.PI - (k / ringSegs) * Math.PI
     archPts.push([
@@ -764,7 +760,7 @@ export function buildSubseaTunnelSegment(
       boreCenterY + Math.sin(a) * boreRadius
     ])
   }
-  archPts.push([boreCenterLeftX + boreRadius, -0.58])
+  archPts.push([boreCenterLeftX + boreRadius, BORE_FLOOR_M], [boreCenterLeftX + boreRadius, BORE_FLOOR_M], [boreCenterLeftX - boreRadius, BORE_FLOOR_M])
 
   const rows = samples.length
   const cols = archPts.length

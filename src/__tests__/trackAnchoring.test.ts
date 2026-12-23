@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { getStationStopS, GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
 import { setLineJoins, LineJoins } from '../world/lineJoins'
 import { LineLayer, LineTracks } from '../world/lineTracks'
-import { secondTrackAt } from '../world/secondTrack'
+import { besideBranch, secondTrackAt, sharedWay } from '../world/secondTrack'
 import { terminusFoldForStop, terminusFoldNear } from '../world/terminus'
 import { auditTrackNetwork } from '../world/trackAudit'
 import { WorldSpline, evaluateTrack2LateralOffset } from '../world/WorldSpline'
@@ -95,11 +95,53 @@ describe('the running lines', () => {
 
   it('leave the second track out where the other branch lies there at another height', () => {
     const f = terminusFoldNear(0)!, spline = new WorldSpline(f.foldS)
-    expect(secondTrackAt(spline, 2 * f.foldS - f.throatS - 400)).toBeNull()
-    expect(secondTrackAt(spline, f.throatS + 400)).toBeNull()
-    expect(secondTrackAt(spline, f.foldS - 200)).toBeCloseTo(4.2, 5)
-    expect(secondTrackAt(spline, 2 * f.foldS - f.throatS - 1_500)).toBeCloseTo(4.2, 5)
+    expect(secondTrackAt(spline, 2 * f.foldS - f.throatS - 300)).toBeNull()
+    expect(secondTrackAt(spline, f.throatS + 300)).toBeNull()
+    expect(secondTrackAt(spline, f.foldS - 200)!.m).toBeCloseTo(4.2, 5)
+    expect(secondTrackAt(spline, 2 * f.foldS - f.throatS - 1_500)!.m).toBeCloseTo(4.2, 5)
   })
+
+  it('keep a track on the right all the way where the branches part', () => {
+    for (const st of GLOBAL_STATIONS.filter((x) => x.reversal)) {
+      const f = terminusFoldForStop(st.stationNumber, getStationStopS(st.stationNumber))!, spline = new WorldSpline(f.foldS), way = sharedWay(spline, f)
+      if (!way) continue
+      for (const dir of [1, -1]) for (let d = way.from - 60, last = NaN, up = NaN; d < way.from + 280; d += 5) {
+        const s = f.foldS + dir * d, p = spline.sampleLocal(s), b = besideBranch(spline, f, s, p.worldPos.x, p.worldPos.z), t = d < way.from ? { m: -b.left, up: way.level ? 0 : b.y - p.worldPos.y } : secondTrackAt(spline, s)!
+        expect(t, `${st.id} ${dir * d}`).not.toBeNull()
+        if (last === last) expect(Math.abs(t.m - last), `${st.id} ${dir * d}`).toBeLessThan(0.45)
+        if (up === up) expect(Math.abs(t.up - up), `${st.id} ${dir * d}`).toBeLessThan(0.06)
+        last = t.m
+        up = t.up
+      }
+    }
+  })
+
+  it('draw both tracks of the branch that the train uses, without a gap', () => {
+    const gaps: string[] = []
+    for (const st of GLOBAL_STATIONS.filter((x) => x.reversal)) {
+      const f = terminusFoldForStop(st.stationNumber, getStationStopS(st.stationNumber))!, spline = new WorldSpline(f.foldS), layer = new LineLayer(source(spline)), way = sharedWay(spline, f)
+      if (!way) continue
+      for (const dir of [1, -1]) {
+        const at = f.foldS + dir * way.from
+        const drawn = layer.tiles(f.foldS - way.from - 400, f.foldS + way.from + 400, at, false).filter((t) => t.strands.some((k) => [k.from, k.to].some((s) => Math.abs(Math.abs(s - f.foldS) - way.from) < 500) || t.fold)).flatMap((t) => {
+          const { net, origin, own } = layer.network(t)
+          return net.tracks.flatMap((k, i) => k.nodes.slice(1).flatMap((q, j) => (own(i, (q.along + k.nodes[j].along) / 2) ? [[k.nodes[j].x + origin[0], k.nodes[j].z + origin[2], q.x + origin[0], q.z + origin[2]]] : [])))
+        })
+        for (let d = way.from - 300; d < way.from + 280; d += 1.7) {
+          const s = f.foldS + dir * d, p = spline.sampleLocal(s), b = besideBranch(spline, f, s, p.worldPos.x, p.worldPos.z)
+          for (const m of [0, d < way.from ? -b.left : secondTrackAt(spline, s)!.m]) {
+            const x = p.worldPos.x - p.flatLeft.x * m, z = p.worldPos.z - p.flatLeft.z * m
+            const near = drawn.reduce((least, [x0, z0, x1, z1]) => {
+              const dx = x1 - x0, dz = z1 - z0, t = Math.min(1, Math.max(0, ((x - x0) * dx + (z - z0) * dz) / (dx * dx + dz * dz || 1)))
+              return Math.min(least, Math.hypot(x - x0 - dx * t, z - z0 - dz * t))
+            }, Infinity)
+            if (near > 0.15) gaps.push(`${st.id} ${(dir * d).toFixed(0)} ${m.toFixed(1)} ${near.toFixed(2)}`)
+          }
+        }
+      }
+    }
+    expect(gaps).toEqual([])
+  }, 60_000)
 
   it('have no crossed sleepers, steps or beds over a rail in the whole game', () => {
     const faults: string[] = []
