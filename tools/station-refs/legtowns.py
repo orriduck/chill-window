@@ -24,6 +24,8 @@ NEAR_M = 750
 NEAR_AREA_M2, FAR_AREA_M2 = 45, 130
 CLEAR_LEFT_M, CLEAR_RIGHT_M = 9, 13
 ALONG_M, SIDE_M, SIZE_M, HEIGHT_M = 1.25, 0.25, 0.5, 0.5
+# Barns and sheds stand in the fields beside the track: small ones count there. The game draws a house under 40 m2 in timber.
+BARNS, BARN_AREA_M2, BARN_WITHIN_M = {"barn", "farm_auxiliary", "shed", "hut", "cabin"}, 12, 250
 SKIP = {"no", "roof", "greenhouse", "carport", "bridge", "ruins", "construction"}
 
 
@@ -114,7 +116,8 @@ def main(name, profile, buildings):
         side = abs(lat)
         if not first_m < along < last_m or side > (far_right if lat > 0 else far_left):
             continue
-        if area < (NEAR_AREA_M2 if side < NEAR_M else FAR_AREA_M2):
+        barn = tags["building"] in BARNS and side < BARN_WITHIN_M
+        if area < (BARN_AREA_M2 if barn else NEAR_AREA_M2 if side < NEAR_M else FAR_AREA_M2):
             continue
         if (int(cx / KIT_CELL_M), int(cy / KIT_CELL_M)) in taken:
             twice += 1

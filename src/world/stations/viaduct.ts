@@ -1,4 +1,5 @@
 import { EDGE_CONCRETE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, orientTri, pushVert, rgb, SURF_PLAIN, type Acc, type KitExclusion, type KitPlacer } from './StationKitGeometry'
+import { NOISE_RED } from './railEdges'
 import { tracksideHeight, viaductTracks, type Trackside } from './trackside'
 
 /** Masonry viaduct of the line (`viaduct` of the terrain file): closed arches, open ones over streets, long ones over a river. */
@@ -66,7 +67,7 @@ const RING_M = 0.5
 const STEPS: Record<BayKind, number> = { arch: 8, street: 10, river: 12, solid: 0 }
 const PIER_HALF_M: Record<BayKind, number> = { arch: 0.95, street: 0.7, river: 1.6, solid: 0 }
 
-const STONE = rgb(0x8f8474), RING = rgb(0xaaa08e), VAULT = rgb(0x5d564c), METAL = rgb(0x6d7478), DECK = rgb(0x5f5a52), DOOR = rgb(0x3d3a37), GLASS = rgb(0x2a3136)
+const STONE = rgb(0x8f8474), RING = rgb(0xaaa08e), VAULT = rgb(0x5d564c), METAL = rgb(0x6d7478), NOISE = rgb(NOISE_RED), DECK = rgb(0x5f5a52), DOOR = rgb(0x3d3a37), GLASS = rgb(0x2a3136)
 const INFILL = [0xb9b2a3, 0xa8a49a, 0x6f726f, 0x8a6a48, 0xc4bdae, 0x55605a, 0x94867a].map(rgb)
 
 const hash = (n: number) => { const v = Math.sin(n * 91.7) * 43758.5453; return v - Math.floor(v) }
@@ -135,7 +136,7 @@ export function buildViaduct(placer: KitPlacer, t: Trackside, chunkOf: (along: n
     for (const s of [-1, 1]) {
       const base = Math.min(grounds[s], low + 3) - 0.8
       face(s, PARAPET_OUT_M, from, to, [WALL_TOP_M - 0.1, PARAPET_TOP_M], [WALL_TOP_M - 0.1, PARAPET_TOP_M], METAL, EDGE_RIB_CODE)
-      face(s, PARAPET_OUT_M - 0.12, from, to, [DECK_TOP_M, PARAPET_TOP_M], [DECK_TOP_M, PARAPET_TOP_M], METAL, EDGE_RIB_CODE, true)
+      face(s, PARAPET_OUT_M - 0.12, from, to, [DECK_TOP_M, PARAPET_TOP_M], [DECK_TOP_M, PARAPET_TOP_M], NOISE, EDGE_RIB_CODE, true)
       across([from, PARAPET_TOP_M], [to, PARAPET_TOP_M], [[s, PARAPET_OUT_M - 0.12], [s, PARAPET_OUT_M]], [0, 1, 0], METAL, SURF_PLAIN)
       across([from, WALL_TOP_M - 0.1], [to, WALL_TOP_M - 0.1], [[s, WALL_OUT_M - 0.2], [s, PARAPET_OUT_M]], [0, -1, 0], VAULT, EDGE_CONCRETE_CODE)
       if (kind === 'solid') {

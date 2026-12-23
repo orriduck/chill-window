@@ -121,6 +121,12 @@ describe('railYardAt', () => {
     expect(railYardAt({ rails: [track(0), track(5)] })(50, 3)).toBe(false)
   })
 
+  it('ends its ballast just outside the outer track', () => {
+    const yard = railYardAt({ rails: [track(0), track(5), track(10)] })
+    expect(yard(50, 14)).toBe(true)
+    for (const l of [-12, 20, 28]) expect(yard(50, l)).toBe(false)
+  })
+
   it('counts tracks and not map ways: a split pair with a crossover is open line', () => {
     const part = (a0: number, a1: number, l: number) => [a0 * 10, l * 10, a1 * 10, l * 10]
     const pair = [part(0, 48, 0), part(48, 52, 0), part(52, 100, 0), part(0, 50, 4), part(50, 100, 4), [400, 0, 600, 40]]

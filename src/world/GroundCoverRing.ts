@@ -26,6 +26,7 @@ import { consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial, type As
 import { disposeObject3D } from '../core/disposeUtils'
 import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
+import { fieldGrass, openFieldShare } from './openFields'
 import {
   WorldSpline,
   evaluateTrack2LateralOffset,
@@ -743,6 +744,7 @@ export class GroundCoverRing {
       const wz = kWZ[k0] + (kWZ[k0 + 1] - kWZ[k0]) * kt + rz * lateral
       if (insideStationKitCity(s, wx, wz, this.surface.getStopWorldPos())) continue
       if (ground?.near(wx, wz, 0.35)) continue
+      if (r3 >= fieldGrass(openFieldShare(s, lateral), wx, wz)) continue
 
       normal.set(-rx * slopeApprox * 0.28, 1.0, -rz * slopeApprox * 0.28).normalize()
       tiltQ.setFromUnitVectors(up, normal)
@@ -913,6 +915,7 @@ export class GroundCoverRing {
       const wz = kWZ[k0] + (kWZ[k0 + 1] - kWZ[k0]) * kt + rz * lateral
       if (insideStationKitCity(s, wx, wz, this.surface.getStopWorldPos())) continue
       if (ground?.near(wx, wz, 0.35)) continue
+      if (r3 >= fieldGrass(openFieldShare(s, lateral), wx, wz)) continue
 
       normal.set(-rx * groundTri.slope * 0.28, 1.0, -rz * groundTri.slope * 0.28).normalize()
       tiltQ.setFromUnitVectors(up, normal)

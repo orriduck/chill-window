@@ -377,8 +377,12 @@ class ProceduralRing {
     const elevFrac = y.max(float(0)).div(activeLine).clamp(0, 1)
 
     // 2.5D faceted alpine arête / gully relief shading relative to live sun direction
-    const spurField = (a: Node): Node => {
-      const c = vec2(cos(a), sin(a))
+    const tall = smoothstep(float(PROCEDURAL_RELIEF_MAX_M), float(RIDGE_CAP_M * 0.6), relief)
+    const heightArc = y.max(float(0)).div(PROCEDURAL_RADIUS_M)
+    const spurWander = tslNoise2D(circle.mul(heightArc.add(1)).mul(17.0).add(vec2(8.9, 27.3))).sub(0.5).mul(tall).mul(0.09)
+    const spurField = (bearing: Node): Node => {
+      const a = bearing.add(spurWander)
+      const c = vec2(cos(a), sin(a)).mul(heightArc.mul(tall).add(1))
       const broad = ridged2D(c.mul(9.5).add(vec2(elevFrac.mul(1.1), float(4.3))))
       const ribs = ridged2D(c.mul(24.0).add(vec2(elevFrac.mul(2.3), float(19.7))))
       const fine = ridged2D(c.mul(52.0).add(vec2(elevFrac.mul(4.2), float(31.1))))
@@ -387,7 +391,7 @@ class ProceduralRing {
     const spurVal = spurField(ang)
     const spurSlopeAz = spurField(angP).sub(spurField(angM)).div(PROCEDURAL_SLOPE_DANG * 2)
     const crestSlopeAz = mix(farSlopeCrest, nearSlopeCrest, nearMask)
-    const slopeAz = crestSlopeAz.mul(0.65).add(spurSlopeAz.mul(0.85)).clamp(-2.0, 2.0)
+    const slopeAz = crestSlopeAz.mul(0.65).add(spurSlopeAz.mul(mix(float(0.85), float(0.5), tall))).clamp(-2.0, 2.0)
     const nIn = vec3(sin(ang).negate(), float(0), cos(ang).negate())
     const tAz = vec3(cos(ang), float(0), sin(ang).negate())
     const slopeUp = mix(float(0.30), float(0.56), elevFrac)

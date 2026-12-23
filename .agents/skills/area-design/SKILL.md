@@ -34,8 +34,8 @@ One area is one station and the line to the next stop. This skill is the only me
 
 1. **Fix the line.** Print the traced line as lat/lon at 0, 5 and 10 km on both sides. Compare it with the map. A small error number is no proof: the tracer can follow the wrong branch well.
 2. **Find a cab video of the same line.** Write down where the video and the game part. Beyond that point the video proves nothing.
-3. **Ride the whole area in the game before the first fix.** Take the sheet of [`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md) and run every check once. Look from above and from the seat.
-4. **Make the strip list.** One row per 100 m to 3 km, then one per 500 m. For each side: ground height against the rail, what stands within 50 m, what crosses and at which level.
+3. **Ride the whole area in the game before the first fix.** Take the sheet of [`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md) and run every check once. Look from above and from the seat. At a viaduct or a high bank, look from the street too: from the seat a viaduct is only a parapet.
+4. **Make the strip list.** One row per 100 m to 3 km, then one per 500 m. For each side: ground height against the rail, what stands within 50 m, what crosses and at which level. A long bridge also needs its deck width, the pitch of its arches or piers, each street or river under it, and a photo from below.
 5. **Fill the card.** Mark each input: have, missing, or not needed. Do not guess a missing input.
 
 Heights come from a survey, not from map tags. A tag says that a road crosses. It often does not say if the road is above or below.
@@ -70,6 +70,7 @@ Two matched pictures per change are enough. Run the full scorer once, at the end
 - **Take the real thing before you tune a copy.** The real houses took one script. A scatter of houses would need tuning for each town.
 - **All layers read the same land.** Ground, forest, grass, houses, fences, water, fog and skyline use one source. The layer that does not is the visible edge.
 - **Use a rule, not a list of places. Use a ratio, not a size.** "Falls more than 0.36 of its length" removes a house on a cliff. "Falls more than 5 m" also removed a real village.
+- **A river needs its own bed.** A 75 m grid cannot hold one. Give a centre line, a width and a water level from the ground model, and cut the ground down to it.
 - **Join two data sets by footprint, not by distance.** A distance rule drew houses twice at the seam.
 - **Count things on the ground, not rows in the map.** One track that the map cuts into three ways is one track. Counted as three, it became a yard and took the grass of the open line.
 - **A tool run can undo older work.** A new `kit` run once dropped the far mountains. Run the checks again after the **last** bake, not only after the change you looked at.

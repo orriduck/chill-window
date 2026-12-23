@@ -10,16 +10,20 @@ export interface EdgeStyle {
   bankWallM: number
   tallWallM: number
   noiseWallM: number
+  noiseWallColour: number
   /** Noise wall on the side with the open view: it stays under the sill of the window. */
   openNoiseWallM: number
   rimTreePitchM: number
 }
 
 /** Swiss main line, after cab views of the Zürich lake line. */
-export const SWISS_EDGES: EdgeStyle = { bankWallM: 1.5, tallWallM: 4.2, noiseWallM: 2, openNoiseWallM: 1.1, rimTreePitchM: 11 }
+export const SWISS_EDGES: EdgeStyle = { bankWallM: 1.5, tallWallM: 4.2, noiseWallM: 2, noiseWallColour: 0x565e62, openNoiseWallM: 1.1, rimTreePitchM: 11 }
 
-/** Estimated from photos of the grey metal walls on the Innsbruck viaduct. No cab view was checked. */
-export const AUSTRIAN_EDGES: EdgeStyle = { bankWallM: 1.5, tallWallM: 4.2, noiseWallM: 2.2, openNoiseWallM: 1.1, rimTreePitchM: 14 }
+/** Red-brown on the side of the tracks, as cab views show it on both sides of Innsbruck Hbf. */
+export const NOISE_RED = 0x552a25
+
+/** Heights estimated from photos of the Innsbruck viaduct; the colour is from cab views. */
+export const AUSTRIAN_EDGES: EdgeStyle = { bankWallM: 1.5, tallWallM: 4.2, noiseWallM: 2.2, noiseWallColour: NOISE_RED, openNoiseWallM: 1.1, rimTreePitchM: 14 }
 
 /** By `country` of the station. A country with a surveyed line needs its own entry, after cab views of that line. */
 const EDGE_STYLES: Record<string, EdgeStyle> = { Switzerland: SWISS_EDGES, Austria: AUSTRIAN_EDGES }
@@ -201,7 +205,7 @@ export function buildRailEdges(kit: StationKitData, placer: KitPlacer, side: Tra
         const tall = Math.max(top(i), top(i + 1)) > TALL_WALL_M
         strips.add('bank', tall ? 1 : 0, chunk, i, both((k) => point(k, foot[k], low(k), top(k))), (acc, pts) => bankWall(acc, pts, sign, tall))
       } else if (kind === 'noise' && !roads.within(...at(i, foot[i]), 1)) {
-        strips.add('noise', 0, chunk, i, both((k) => point(k, foot[k], low(k), noiseTop(k))), (acc, pts) => noiseWall(acc, pts, sign))
+        strips.add('noise', 0, chunk, i, both((k) => point(k, foot[k], low(k), noiseTop(k))), (acc, pts) => noiseWall(acc, pts, sign, style.noiseWallColour))
       } else if (kind === 'rail') {
         strips.add('rail', 0, chunk, i, both((k) => { const g = over(k, foot[k]); return point(k, foot[k], g, g + RAIL_TOP_M) }), (acc, pts) => pipeRail(acc, pts, RAIL_COLOUR))
         const patch = Math.floor(i / 4)
@@ -329,12 +333,12 @@ function coping(acc: Acc, pts: StripPoint[], f: number, half: number, y: (p: Str
   band(acc, pts, [f * half, (p) => y(p) + 0.14], [-f * half, (p) => y(p) + 0.14], 0, 1, 0xa09c93, EDGE_CONCRETE_CODE, [2, 2.4])
 }
 
-function noiseWall(acc: Acc, pts: StripPoint[], side: number): void {
+function noiseWall(acc: Acc, pts: StripPoint[], side: number, colour: number): void {
   for (const f of [-side, side]) {
     band(acc, pts, [f * 0.15, (p) => p.lo], [f * 0.15, () => 0.1], f, 0, 0x8b8880, EDGE_CONCRETE_CODE)
-    band(acc, pts, [f * 0.07, () => 0.1], [f * 0.07, (p) => p.hi], f, 0, 0x565e62, EDGE_RIB_CODE)
+    band(acc, pts, [f * 0.07, () => 0.1], [f * 0.07, (p) => p.hi], f, 0, colour, EDGE_RIB_CODE)
   }
-  band(acc, pts, [-0.07, (p) => p.hi], [0.07, (p) => p.hi], 0, 1, 0x565e62, EDGE_CONCRETE_CODE, [2, 2.1])
+  band(acc, pts, [-0.07, (p) => p.hi], [0.07, (p) => p.hi], 0, 1, colour, EDGE_CONCRETE_CODE, [2, 2.1])
 }
 
 function panelFence(acc: Acc, pts: StripPoint[]): void {

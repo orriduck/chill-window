@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { openFieldShare } from './openFields'
 import { disposeObject3D } from '../core/disposeUtils'
 import { WorldSpline } from './WorldSpline'
 import {
@@ -402,7 +403,7 @@ export class ConcentricTerrainSystem {
           patchData[bOff] = surf.riverForest
           patchData[bOff + 1] = surf.steppe
           patchData[bOff + 2] = surf.settlementDensity
-          patchData[bOff + 3] = surf.mountain
+          patchData[bOff + 3] = openFieldShare(surf.nearestS, surf.lateralM)
 
           this.ring2RefreshDirty = true
         }
@@ -534,7 +535,7 @@ export class ConcentricTerrainSystem {
             patchData[bD] = surf.riverForest
             patchData[bD + 1] = surf.steppe
             patchData[bD + 2] = surf.settlementDensity
-            patchData[bD + 3] = surf.mountain
+            patchData[bD + 3] = openFieldShare(surf.nearestS, surf.lateralM)
           }
         }
       }
@@ -575,7 +576,7 @@ export class ConcentricTerrainSystem {
           patchData[bOff] = surf.riverForest
           patchData[bOff + 1] = surf.steppe
           patchData[bOff + 2] = surf.settlementDensity
-          patchData[bOff + 3] = surf.mountain
+          patchData[bOff + 3] = openFieldShare(surf.nearestS, surf.lateralM)
           vIdx++
         }
       }

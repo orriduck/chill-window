@@ -136,6 +136,8 @@ export interface KitPlacer {
   departure?(pastFoldM: number): { x: number; z: number; lx: number; lz: number; y: number }
   /** Cross-sections of every line branch near the stop, at route metres `first + k * pitchM`. */
   rows?(first: number, pitchM: number): KitLineRow[]
+  /** The kit is a committed file (Boston): house feet and ground pieces stay as they are in it. */
+  readonly committed?: boolean
   /** Route metre of the nearest point of the game line. */
   routeS?(x: number, z: number): number
 }
@@ -244,7 +246,7 @@ function signedArea(xs: number[], zs: number[]): number {
 }
 
 /** Vertical walls between y0 and y1(i) around a closed outline (any winding); normals point outward. */
-function walls(acc: Acc, xs: number[], zs: number[], y0: number, y1: (i: number) => number, c: [number, number, number], surf: number, street = y0): void {
+function walls(acc: Acc, xs: number[], zs: number[], y0: number, y1: (i: number) => number, c: [number, number, number], surf: number, street: number | ((i: number, j: number) => number) = y0): void {
   const n = xs.length
   const ccw = signedArea(xs, zs) > 0
   for (let i = 0; i < n; i++) {
@@ -258,14 +260,15 @@ function walls(acc: Acc, xs: number[], zs: number[], y0: number, y1: (i: number)
     const nx = (s * ez) / len
     const nz = (-s * ex) / len
     const top = Math.min(y1(i), y1(j))
+    const foot = typeof street === 'number' ? street : street(i, j)
     const strip = (from: number, to: number, code: number) => {
       if (to <= from) return
       const x0 = xs[i] + ex * from, z0 = zs[i] + ez * from
       const x1 = to === 1 ? xs[j] : xs[i] + ex * to, z1 = to === 1 ? zs[j] : zs[i] + ez * to
-      const a = pushVert(acc, x0, y0, z0, nx, 0, nz, c, code, street, top)
-      const b = pushVert(acc, x1, y0, z1, nx, 0, nz, c, code, street, top)
-      const t1 = pushVert(acc, x1, y1(j), z1, nx, 0, nz, c, code, street, top)
-      const t0 = pushVert(acc, x0, y1(i), z0, nx, 0, nz, c, code, street, top)
+      const a = pushVert(acc, x0, y0, z0, nx, 0, nz, c, code, foot, top)
+      const b = pushVert(acc, x1, y0, z1, nx, 0, nz, c, code, foot, top)
+      const t1 = pushVert(acc, x1, y1(j), z1, nx, 0, nz, c, code, foot, top)
+      const t0 = pushVert(acc, x0, y1(i), z0, nx, 0, nz, c, code, foot, top)
       if (ccw) acc.idx.push(a, t1, b, a, t0, t1)
       else acc.idx.push(a, b, t1, a, t1, t0)
     }
@@ -683,6 +686,15 @@ const tooSteep = (placer: KitPlacer, g: { base: number; top: number }, radius: n
 /** The boxes of ring C stand at made-up places in their tile, so even true ground does not prove a house on a cliff. */
 const TILE_BOX_MAX_SLOPE = 0.36
 
+/** Window sills stand this far over the floor: ground may rise so much along a wall before it covers glass. */
+const SILL_M = 0.7
+
+/** Floor of the ground storey per wall: on a slope each side of a house has its windows over its own ground. */
+const wallFoot = (placer: KitPlacer, xs: number[], zs: number[], top: number) => placer.committed ? top : (i: number, j: number) =>
+  Math.max(top - FOOT_DROP_M, Math.min(top + FOOT_RISE_M, Math.max(placer.ground(xs[i], zs[i]).high, placer.ground(xs[j], zs[j]).high) - SILL_M))
+const FOOT_DROP_M = 6
+const FOOT_RISE_M = 3
+
 function groundSpan(placer: KitPlacer, xs: number[], zs: number[], cx: number, cz: number, corners: boolean): { base: number; top: number } {
   const g = placer.ground(cx, cz)
   let low = g.low
@@ -765,7 +777,7 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const apartment = kind === 4 ? apartmentStyle(kit.apartmentFronts?.[i]) : null
     const surf = glass ? SURF_GLASS : h < 4.5 ? SURF_PLAIN : kind === KIND_MUSEUM ? SURF_ARCH_WALL
       : apartment === null ? wallSurf(i) : SURF_WALL + 4 * apartment
-    walls(acc, p.xs, p.zs, g.base, () => eave, wallC, surf, g.top)
+    walls(acc, p.xs, p.zs, g.base, () => eave, wallC, surf, wallFoot(placer, p.xs, p.zs, g.top))
     if (pitched) {
       const roofHex = roof === 4 || (untaggedPitch && hash(i * 4.1 + 2) < SLATE_SHARE) ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)
       pitchedRoof(acc, ob, eave, eave + roofH, ROOF_HIPPED.has(roof), rgb(roofHex), wallC, p.xs, p.zs)
@@ -1065,13 +1077,17 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const pitched = ob !== null && ob.fill > 0.72 && ob.hv > 2.5 && ob.hv < 14 && hash(i * 1.31 + 5) < RING_B_PITCHED_SHARE
     const roofH = pitched ? Math.min(ob!.hv * 0.7, Math.max(2.2, h * 0.28)) : 0
     const eave = g.top + h - roofH
-    walls(acc, p.xs, p.zs, g.base - p.radius * 0.15, () => eave, wallC, h < 4.5 ? SURF_PLAIN : wallSurf(i), g.top)
+    walls(acc, p.xs, p.zs, g.base - p.radius * 0.15, () => eave, wallC, h < 4.5 ? SURF_PLAIN : wallSurf(i), wallFoot(placer, p.xs, p.zs, g.top))
     if (pitched) pitchedRoof(acc, ob!, eave, eave + roofH, hash(i * 2.7 + 1) < 0.35, rgb(hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC, p.xs, p.zs)
     else cap(acc, p.xs, p.zs, eave, rgb(pick(h < 14 && outlineArea(local) < LARGE_FLAT_ROOF_M2 ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
     out.push({ ring: 'B', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
     if ((i & 15) === 15) yield
   }
 }
+
+/** The house list has no kind: legtowns.py keeps smaller outlines only for barns and sheds. */
+const TOWN_BARN_M2 = 40
+const BARN_TIMBER = 0x6a513a
 
 /** A house beside the open line in the walls and roofs of ring B: a box with a gable, a hip or a flat roof. */
 export function buildTownHouse(acc: Acc, i: number, cx: number, cz: number, ux: number, uz: number, hu: number, hv: number, foot: number, ground: number, h: number): void {
@@ -1080,8 +1096,9 @@ export function buildTownHouse(acc: Acc, i: number, cx: number, cz: number, ux: 
     xs.push(cx + ux * hu * a - uz * hv * b)
     zs.push(cz + uz * hu * a + ux * hv * b)
   }
-  const wallC = rgb(pick(SWISS_PLASTER, i * 7 + 3))
-  const pitched = hv > 2 && hv < 14 && hash(i * 1.31 + 5) < TOWN_PITCHED_SHARE
+  const barn = 4 * hu * hv < TOWN_BARN_M2
+  const wallC = rgb(barn ? BARN_TIMBER : pick(SWISS_PLASTER, i * 7 + 3))
+  const pitched = barn || (hv > 2 && hv < 14 && hash(i * 1.31 + 5) < TOWN_PITCHED_SHARE)
   const roofH = pitched ? Math.min(hv * 0.75, Math.max(2.2, h * 0.36)) : 0
   const eave = ground + h - roofH
   walls(acc, xs, zs, foot, () => eave, wallC, h < 4.5 ? SURF_PLAIN : wallSurf(i), ground)
@@ -3694,6 +3711,8 @@ function subtract(spans: [number, number][], cut: [number, number]): [number, nu
 const YARD_CELL_M = 8
 const YARD_REACH_CELLS = 2
 const YARD_REACH_M = 20
+/** The ballast of a yard ends this far outside its outermost track. */
+const YARD_SHOULDER_M = 6
 /** Tracks closer than this are one track, a crossover or a switch. */
 const YARD_TRACK_GAP_M = 3
 const YARD_MIN_TRACKS = 3
@@ -3721,7 +3740,7 @@ export type RailYard = ((a: number, l: number) => boolean) & {
   nearBlock(i: number, j: number): boolean
 }
 
-/** True where at least three surveyed tracks lie side by side within about 20 m: the ground of a railway yard. */
+/** True between, and just outside, at least three surveyed tracks side by side within about 20 m: the ground of a railway yard. */
 export function railYardAt(kit: Pick<StationKitData, 'rails' | 'railM'>): RailYard {
   const cells = new Map<string, Set<number>>()
   const segs: [number, number, number, number][] = []
@@ -3767,6 +3786,7 @@ export function railYardAt(kit: Pick<StationKitData, 'rails' | 'railM'>): RailYa
       const left = (a0 + (a1 - a0) * t - a) * -ul + (l0 + (l1 - l0) * t - l) * ua
       if (Math.abs(left) <= YARD_REACH_M) cuts.push(left)
     }
+    if (Math.min(...cuts) > YARD_SHOULDER_M || Math.max(...cuts) < -YARD_SHOULDER_M) return 0
     let count = 0, last = -Infinity
     for (const left of cuts.sort((p, q) => p - q)) if (left - last >= YARD_TRACK_GAP_M) [count, last] = [count + 1, left]
     return count
@@ -3793,7 +3813,7 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
   const reachM = Math.max(radiusM, yardAt?.reachM ?? 0)
   const n = Math.ceil(reachM / TRACKSIDE_STEP_M), yardM = classOf?.town ? TOWN_YARD_M : TRACKSIDE_YARD_M
   for (let k = -n; k < n; k++) {
-    if ((k & 3) === 3) yield
+    yield
     const a0 = k * TRACKSIDE_STEP_M
     const even = placer.line((k & ~1) * TRACKSIDE_STEP_M)
     const long = Math.hypot(even.x, even.z) > radiusM + 2 * TRACKSIDE_STEP_M
@@ -3822,6 +3842,24 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
     const local = (l: number): [number, number] => {
       const x = (p0.x + p1.x) / 2 + ((p0.lx + p1.lx) / 2) * l, z = (p0.z + p1.z) / 2 + ((p0.lz + p1.lz) / 2) * l
       return [x * placer.fx + z * placer.fz, x * placer.lx + z * placer.lz]
+    }
+    /** A piece of ground on four corners, cut in four again wherever the land rises through it. */
+    const draped = (at: number[][], c: [number, number, number], open: boolean, depth = 0): void => {
+      const mix = (u: number, v: number) => [0, 2].map((k) => (at[0][k] * (1 - u) + at[1][k] * u) * (1 - v) + (at[3][k] * (1 - u) + at[2][k] * u) * v)
+      const on = (u: number, v: number) => {
+        const [x, z] = mix(u, v)
+        return [x, kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + GROUND_LIFT_M, z]
+      }
+      const planeY = (u: number, v: number) => (u > v ? at[0][1] + (at[1][1] - at[0][1]) * u + (at[2][1] - at[1][1]) * v : at[0][1] + (at[3][1] - at[0][1]) * v + (at[2][1] - at[3][1]) * u)
+      if (open && depth < 2 && [0, 0.25, 0.5, 0.75, 1].some((u) => [0, 0.25, 0.5, 0.75, 1].some((v) => on(u, v)[1] > planeY(u, v) + TRACKSIDE_BULGE_M))) {
+        const m = [0, 0.5, 1].map((u) => [0, 0.5, 1].map((v) => ((u === 0 || u === 1) && (v === 0 || v === 1) ? at[u === 0 ? (v === 0 ? 0 : 3) : v === 0 ? 1 : 2] : on(u, v))))
+        for (const i of [0, 1]) for (const j of [0, 1]) draped([m[i][j], m[i + 1][j], m[i + 1][j + 1], m[i][j + 1]], c, true, depth + 1)
+        return
+      }
+      const base = acc.pos.length / 3
+      for (const [x, y, z] of at) pushVert(acc, x, y, z, 0, 1, 0, c, SURF_PLAIN)
+      upTri(acc, base, base + 1, base + 2)
+      upTri(acc, base, base + 2, base + 3)
     }
     const emit = (spans: [number, number][], colours: readonly number[]) => {
       for (const [l0, l1] of spans) {
@@ -3868,10 +3906,7 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
               r++
             }
             const c = rgb(pick(cls, k * 7 + Math.floor(l0 + ((l1 - l0) * q) / parts)))
-            const base = acc.pos.length / 3
-            for (const [x, y, z] of [edges[q][0], edges[q][1], edges[r][1], edges[r][0]]) pushVert(acc, x, y, z, 0, 1, 0, c, SURF_PLAIN)
-            upTri(acc, base, base + 1, base + 2)
-            upTri(acc, base, base + 2, base + 3)
+            draped([edges[q][0], edges[q][1], edges[r][1], edges[r][0]], c, !placer.committed && cls !== YARD_BALLAST && cls !== BALLAST)
           }
           q = r
         }
@@ -3883,6 +3918,11 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
 }
 
 export const GROUND_CELL_M = 40
+const GROUND_PROBE_M = 10
+const GROUND_BULGE_M = 0.12
+const TRACKSIDE_BULGE_M = 0.08
+/** Farther from the line a patch of open ground between the houses is too small to see. */
+const GROUND_FINE_M = 260
 const PAVING = [0x8e8a81, 0x87847c, 0x938f86, 0x8a877f]
 /** Open ground classes under the city: OSM green (parks, woods, cemeteries) and gardens are grass; built-up blocks are paving or asphalt lots. */
 export const GRASS = [0x5b6a3c, 0x55643a, 0x637042, 0x5f6b45]
@@ -4002,6 +4042,33 @@ export function* buildGround(placer: KitPlacer, ex: KitExclusion, acc: Acc, radi
         for (let k = u; k < u1; k++) for (let m = v; m < v1; m++) cells[k * n + m] = null
       }
   }
+  const landAt = (a: number, l: number) => placer.ground(placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l).high + GROUND_LIFT_M
+  /** Whether the land rises through the flat piece: there the ground of the open country would show as a patch. */
+  const bulges = (a0: number, l0: number, sizeM: number, [y00, y10, y11, y01]: number[]): boolean => {
+    if (placer.committed) return false
+    const am = a0 + sizeM / 2, lm = l0 + sizeM / 2
+    if (Math.abs(placer.track(placer.fx * am + placer.lx * lm, placer.fz * am + placer.lz * lm)[1]) > GROUND_FINE_M + sizeM / 2) return false
+    const n = Math.min(8, Math.round(sizeM / GROUND_PROBE_M))
+    for (let u = 0; u <= n; u++)
+      for (let v = 0; v <= n; v++) {
+        const s = u / n, t = v / n
+        const y = s > t ? y00 + (y10 - y00) * s + (y11 - y10) * t : y00 + (y01 - y00) * t + (y11 - y01) * s
+        if (landAt(a0 + sizeM * s, l0 + sizeM * t) > y + GROUND_BULGE_M) return true
+      }
+    return false
+  }
+  const pieces = (a0: number, l0: number, sizeM: number, c: [number, number, number]): void => {
+    const at = [[a0, l0], [a0 + sizeM, l0], [a0 + sizeM, l0 + sizeM], [a0, l0 + sizeM]]
+    const ys = at.map(([a, l]) => landAt(a, l))
+    if (sizeM > GROUND_PROBE_M && bulges(a0, l0, sizeM, ys)) {
+      for (const da of [0, 0.5]) for (const dl of [0, 0.5]) pieces(a0 + da * sizeM, l0 + dl * sizeM, sizeM / 2, c)
+      return
+    }
+    const base = acc.pos.length / 3
+    at.forEach(([a, l], k) => pushVert(acc, placer.fx * a + placer.lx * l, ys[k], placer.fz * a + placer.lz * l, 0, 1, 0, c, SURF_PLAIN))
+    upTri(acc, base, base + 1, base + 2)
+    upTri(acc, base, base + 2, base + 3)
+  }
   const quad = (i: number, j: number, size: number, yardOnly = false): boolean => {
     const corners: [number, number][] = [[i, j], [i + size, j], [i + size, j + size], [i, j + size]]
     const xs = corners.map(([a, b]) => placer.fx * a * GROUND_CELL_M + placer.lx * b * GROUND_CELL_M)
@@ -4018,6 +4085,10 @@ export function* buildGround(placer: KitPlacer, ex: KitExclusion, acc: Acc, radi
     if (size > 1 && corners.some(([ci, cj]) => classOf((ci + (ci > i ? -0.25 : 0.25)) * GROUND_CELL_M, (cj + (cj > j ? -0.25 : 0.25)) * GROUND_CELL_M, i, j) !== cls)) return false
     if (!cls) return true
     const c = rgb(pick(cls, i * 131 + j * 17))
+    if (bulges(i * GROUND_CELL_M, j * GROUND_CELL_M, size * GROUND_CELL_M, corners.map(([a, b]) => yAt(a, b)))) {
+      if (size === 1) pieces(i * GROUND_CELL_M, j * GROUND_CELL_M, GROUND_CELL_M, c)
+      return size === 1
+    }
     const base = acc.pos.length / 3
     for (let k = 0; k < 4; k++) pushVert(acc, xs[k], yAt(corners[k][0], corners[k][1]), zs[k], 0, 1, 0, c, SURF_PLAIN)
     upTri(acc, base, base + 1, base + 2)
@@ -4032,6 +4103,7 @@ export function* buildGround(placer: KitPlacer, ex: KitExclusion, acc: Acc, radi
       const city = r <= radiusM && !(r > radiusM - rim && hash(i * 917 + j * 31) < (r - radiusM + rim) / rim)
       const built = city || (beyond !== undefined && r > radiusM - rim && r <= beyond.radiusM && beyond.keep((i + 1) * GROUND_CELL_M, (j + 1) * GROUND_CELL_M))
       if (!built && !(yardAt && r <= yardAt.reachM && yardAt.nearBlock(i, j))) continue
+      if (city) yield
       if (quad(i, j, 2, !built)) continue
       for (const [di, dj] of [[0, 0], [1, 0], [0, 1], [1, 1]]) quad(i + di, j + dj, 1, !built)
     }

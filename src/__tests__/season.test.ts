@@ -28,6 +28,15 @@ const world = (s: number) => {
 }
 
 describe('one season from date, latitude and height', () => {
+  it('takes the fields through ripe grain, stubble, ploughed earth and winter grain', () => {
+    const crops = (day: number) => seasonAt(world(getGlobalStationById('innsbruck-hbf').stationDistanceM), day).crops
+    expect(crops(JUL_1).grainRipe).toBeGreaterThan(0.5)
+    expect(crops(AUG_15)).toMatchObject({ stubble: 1, grainRipe: 0, rootLeaf: 1 })
+    const ploughed = crops(OCT_15 + 2)
+    expect(Math.max(...Object.values(ploughed))).toBeLessThan(0.2)
+    expect(crops(DEC_23).grainGreen).toBeGreaterThan(0.3)
+  })
+
   it('follows the NOAA normals at the real places of the Portland line', () => {
     expect(worcester.elevationM).toBeGreaterThan(130)
     expect(wells.elevationM).toBeLessThan(70)

@@ -27,8 +27,8 @@ Why the pins of this station exist: [`NOTES.md`](../stations/NOTES.md).
 | Tracks of the yard and beside the line | have | Kit fields `rails`, `railUse`, `railM` | ODbL. 848 rows, 388 before. Out to 9.5 km along the line, with the yard at Hall (7.4 to 9.0 km) |
 | Buildings, roads, water | have | `public/stations/innsbruck-hbf.json` | ODbL. 51 % of the heights are tagged |
 | Mountains beyond 9 km | have | `skyline.mountains`, from `farskyline.py innsbruck-hbf 47.263831 11.4011382` | Low directions: 19 before, 1 after (66°, down the Inn valley) |
-| Land beside the open line | **missing** | `legscape.py` ([`TOOLS.md`](TOOLS.md)) | Needs a rail height for each leg |
-| Houses beside the open line | **missing** | `legtowns.py` | Needs the Austrian OSM extract (818 MB) |
+| Land beside the open line | have, 8 to 43 km out and 4 to 44 km in | `src/generated/lines/{sargans-innsbruck,innsbruck-salzburg}/scape.ts`, from `openline.py` and `legscape.py` ([`TOOLS.md`](TOOLS.md)) | Track and land areas ODbL, ground Land Tirol 5 m and AWS tiles. The rail height under it is **estimated** |
+| Houses beside the open line | have, 34,486 houses, barns and sheds, to 43 km on both sides | `towns.ts` in the same folders, from `legtowns.py` | ODbL. Needs the Austrian OSM extract (818 MB) |
 | Viaduct and rivers | have | `viaduct` and `rivers` in the same block. Deck edges, streets and river banks from OSM. Water level from the ground model | Arch pitch 9.3 m, the arch shape and the three spans over the Inn are **estimated** |
 | Station building | have, parametric | `public/stations/innsbruck-hbf.hero.glb`, [`arch` file](../stations/arch/innsbruck-hbf.arch.json) | OSM has one level for the hall. Do not trust 4 m as its height |
 | Track survey of the data branch | have, not opened | `data/rail-network/stations/innsbruck-hbf.json.gz` on branch `data/global-rail-network` (Git LFS) | The content is not checked here |
@@ -37,9 +37,9 @@ Why the pins of this station exist: [`NOTES.md`](../stations/NOTES.md).
 
 | Link | Shows | Valid |
 | --- | --- | --- |
-| [Cab ride Innsbruck to Salzburg](https://www.youtube.com/watch?v=eT4PZ663qbU) | Line out | **Not checked.** Confirm the line first |
+| [Cab ride Innsbruck to Salzburg](https://www.youtube.com/watch?v=eT4PZ663qbU) | Line out: 2:00 yard end, 2:30 to 3:00 viaduct, 6:20 open valley | Yes, looked at to 6:20. Red-brown noise walls on both sides of the viaduct, single concrete masts, fields without a fence |
 | [Cab ride Innsbruck Hbf to Schwarzach-St. Veit](https://www.youtube.com/watch?v=5RBCCqstLsY) | Line out | **Not checked.** It may leave the line of the game later |
-| Line in, from Landeck | **Missing.** One search found no video | |
+| [Cab ride Bregenz to Innsbruck](https://www.youtube.com/watch?v=Z0QdYUBzCLI) | Line in: 2:08:20 to 2:15:00, the last 15 km | Yes, looked at five places. Flat green valley, a road beside the line on the right, a steep wall on the left before Zirl, no field fence |
 | Wikimedia Commons: "Bahnhof Innsbruck Messe (IMG 20220318 …)", "Innsbruck Messe station 2021 2", "Ing.-Etzel-Straße (IMG 0428)", "Innsbruck, Bahnunterführung Dreiheiligenstr, 1", "Graffiti in Innsbruck (IMG 20231110 140635 …)" | Viaduct: stone arches with closing walls, grey metal parapet on brackets, street arches | Yes. Used for package C |
 | [Viaduct arches](https://www.discover-innsbruck.at/en/?p=67064) | Text: built 1855 to 1858, 1.8 km, bars and workshops in the arches | Yes |
 | River bridge | **Missing.** No photo found. A search result of Structurae gives a segmental arch bridge of 1857, 102 m long; the page itself did not open | |
@@ -54,10 +54,13 @@ Use the sheet of [`CHECKS.md`](CHECKS.md) with its 12 distances. Taken on 2026-1
 | Fault today | Where | Check |
 | --- | --- | --- |
 | Some pale houses still stand alone on the mountain side. Since v2.4.255 the slope rule removes most of them | -3, 0 and 3 km, both sides | 2 |
-| The far ridge has a vertical step, like a cut-out | -3 km right, 3 km right | 1 |
-| The horizon is flat and blue, like a sea | -10, -6 and 6 km | 1 |
-| The city stops, then only forest | Between 10 and 11.6 km, both sides | 3 |
+| Short pieces of road beside the line: the real road is cut where it comes near the tracks | 9.55 km right | 3 |
+| Portals over the tracks. The real line has a single concrete mast at each side | Whole line | |
+| Faint stripes on the far ridge | -9.5 km left | 1 |
+| A thin dark line in the grass where two ground layers meet | 1.5 km left, river path | |
 | Bare brown ground beside the tracks | -1 to 1 km | |
+| Grass blades on the last tip of the ballast | 9.5 km left | 4 |
+| Shape and crop of each field are made up. The map gives only forest, building land and open land | Open line | |
 
 ## 5. Strip list (start)
 
@@ -104,8 +107,9 @@ Height of the ground against the rail in metres, from the laser scan, 20 m to ea
 
 ## 7. Budget left
 
-- Pack: 1,421 of 1,536 KB gzip after package C. Only 115 KB are left. Edges and viaduct take 145,000 vertices. The station building (D) and the hand-over (E) need some of this back.
-- Draw calls from the moving seat: 166 to 199 at six places from -3 to 4 km (159 to 193 before package C). Frame rate: **not run**, the display was off.
+- Pack: 1,469 of 1,536 KB gzip after package E (1,421 before). 67 KB are left for the station building (D).
+- First script: 533 of 550 KB gzip.
+- Draw calls from the seat, with the private grass: 197 to 234 at ten places from -11 to 20 km (195 to 238 before package E). **Over the limit of 220** at 0.4, 4, 9.5, 11 and 20 km. All but 20 km were over it before. Without the grass library the numbers are 30 to 50 lower, so earlier counts on this card were too low. Triangles: up to 2.9 million. Frame rate: **not run**, the display was off.
 
 ## 8. Work packages
 
@@ -114,9 +118,9 @@ Height of the ground against the rail in metres, from the laser scan, 20 m to ea
 | Shared step | done, v2.4.256 | Line file with `arrive`, when a rail height exists ([`TOOLS.md`](TOOLS.md)) |
 | A Data | done |  |
 | B Ground and tracks | done | |
-| C Roads and edges | done | Left: the small side arches at the streets, the station Innsbruck Messe, trees along the viaduct |
+| C Roads and edges | done | Left: the small side arches at the streets, the station Innsbruck Messe |
 | D Station building | can start now | Compare the hall with the photos |
-| E Hand-over | waits for A | A line file for each side: `sargans-innsbruck` and `innsbruck-salzburg` |
+| E Line to the next stop | done near the city | Real land and houses to 43 km on both sides. After that the general landscape goes on. The stops Sargans and Salzburg have no real rail height on this side |
 
 ## 9. Record
 
@@ -149,5 +153,14 @@ Height of the ground against the rail in metres, from the laser scan, 20 m to ea
 25. The rules for edges do not know the end of a yard. A wall crossed the tracks at 240 m. Edges now start after the viaduct.
 26. Two systems draw a railing on a bank: the area edges and the shared `RailwayContinuity`. On the viaduct both appeared. The card should list the shared layers that see a drop beside the track.
 27. No check looks at the line from the street. The seat view shows a viaduct only as a parapet and as lower houses. Take two views from below.
+28. The card and the method said that E needs a survey for the whole leg (question 13). It does not: the track of the map and a ground model are enough for land and houses. `openline.py` does this.
+29. The new start of the ride (Boston to Portland) broke the test jumps of the picture scripts. The script stopped, the old pictures stayed, and I judged them as new. The test jumps now leave that ride first, and `CHECKS.md` says to delete the old sheet.
+30. No rule says what the land does when the line curls back near itself. Two stretches 10 km apart had two heights and met in a cliff. The level now looks at all stretches near a point.
+31. Nothing says that a country has its own field fence. The wooden fence came from the general landscape. A line file can now turn it off.
+32. Street photos show the outside of the noise walls (grey metal), the cab video shows the track side (red-brown). Use both.
+33. `boston-district.glb` is in git and must not change, but it is baked from the shared kit code. A shared fix needs a switch for it (`committed` in `KitPlacer`). A better rule: bake that file again in one planned PR.
+34. True land was empty land: a flat valley filled half of the window with one green. No rule asks for cover beside the open line. `openFields.ts` now draws fields, and tree rows stand between them.
+35. At 9.5 and 11 km on the left the map has building land, not fields. The open ground there gets plots of grass and garden trees. Look at the land type before you judge an empty view.
+36. A count of draw calls without the private grass library is too low. The method should ask for the library first.
 
-The tools made here are in [`TOOLS.md`](TOOLS.md): `tirol/bake.py`, `stoprail.py`, `stops.mjs` and `--jobs`.
+The tools made here are in [`TOOLS.md`](TOOLS.md): `tirol/bake.py`, `stoprail.py`, `openline.py`, `stops.mjs` and `--jobs`.
