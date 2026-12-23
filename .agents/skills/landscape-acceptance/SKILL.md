@@ -100,13 +100,13 @@ diagnostics, to find the cause of a hitch; they do not set the score. `npm run c
 - **How much worse:** the scorecard gives the gap to 3 per dimension, the total gap, and the top three causes,
   ordered by points lost and then by size. Each cause is a measured fact ("facades sample no texture on 100 % of their
   triangles"), not an opinion. Fix the top cause first.
-- **Order of work: frame share × gap.** `npm run score:frame-share` renders an object-ID mask (one flat colour per
+- **Rank of causes: frame share × gap.** `npm run score:frame-share` renders an object-ID mask (one flat colour per
   class: sky, far terrain, near ground, track, trees, buildings, roads, water, station, cabin parts, glass) at the
   seat view and at the left-window shot of ten regions, and writes `docs/landscape/frame-share/route.json`. Both
   scorers read that file, add `classes`, `seatShare`, `routeShare` and `rank` = route share × points lost to every
   cause, and sort by rank. Judged dimensions with no measured cause get one cause per class the judges name.
-  The locally generated frame-share ranking combines the newest train and station scorecards. Start
-  each round with the top rank. Rerun it when the cabin or the camera changes; scenery changes rarely move it.
+  The locally generated frame-share ranking combines the newest train and station scorecards. The rank
+  feeds step 4 of the loop in [`area-design`](../area-design/SKILL.md). Rerun it when the cabin or the camera changes; scenery changes rarely move it.
 - **Blocks the merge:** completeness, stability or performance below 3, or any dimension lower than the baseline
   scorecard (`--baseline`). Fidelity, detail, richness and material below 3 do not block a merge that raises them;
   they block calling the station done.
