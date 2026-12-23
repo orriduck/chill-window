@@ -23,6 +23,13 @@ describe('ground that trees leave to houses', () => {
     expect(f.near(30, 5, 3)).toBe(false)
   })
 
+  it('keeps trees off the tracks of a kit', () => {
+    const f = kitFootprints({ a: [], b: [], e: [], station: null, rails: [[0, 0, 1000, 1000]] })
+    expect(f.near(50, 50, 0)).toBe(true)
+    expect(f.near(50, 55, 3)).toBe(true)
+    expect(f.near(50, 60, 3)).toBe(false)
+  })
+
   it('finds the houses of the open line where the game draws them', async () => {
     const spline = new WorldSpline(78_000)
     const towns = new LegTowns(spline as never, {} as never, {} as never)
