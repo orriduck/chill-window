@@ -76,7 +76,7 @@ function srgbHexToLinearRgb(hex) {
  * spline, terrain, exclusion, and geometry builders as the client.
  */
 export async function loadBakeModules(server) {
-  const [net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod] = await Promise.all([
+  const [net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod] = await Promise.all([
     server.ssrLoadModule('/src/world/GlobalRailNetwork.ts'),
     server.ssrLoadModule('/src/world/WorldSpline.ts'),
     server.ssrLoadModule('/src/world/UnifiedWorldSurface.ts'),
@@ -86,9 +86,10 @@ export async function loadBakeModules(server) {
     server.ssrLoadModule('/src/world/stations/StationKitGeometry.ts'),
     server.ssrLoadModule('/src/world/stations/StationSurroundings.ts'),
     server.ssrLoadModule('/src/world/stations/streetPropGeometry.ts'),
-    server.ssrLoadModule('/src/world/stations/railEdges.ts')
+    server.ssrLoadModule('/src/world/stations/railEdges.ts'),
+    server.ssrLoadModule('/src/world/railProfile.ts')
   ])
-  return { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod }
+  return { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod }
 }
 
 /** Splits an accumulator into near (within radiusM of stop) and outer triangles so near streets keep ~1.8 cm XZ + 1 mm Y precision. */
@@ -282,7 +283,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       return row
     }) }
   }
-  const { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod } = mods
+  const { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod } = mods
   const stationIdx = net.getStationIndexById(id)
   if (!stationIdx || stationIdx < 1) throw new Error(`station ${id} not found in GlobalRailNetwork`)
   const stopS = net.getStationStopS(stationIdx)
@@ -354,7 +355,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     const fold = placer.foldS
     const chunkOf = k => { if (!edges.has(k)) edges.set(k, geomMod.newAcc()); return edges.get(k) }
     const track = kitsMod.makeTrackside(side.meta, side.h)
-    const rimTrees = edgeMod.buildRailEdges(kit, placer, track, past => splineMod.computeTunnelFactor(fold + past) > 0.05, chunkOf)
+    const rimTrees = edgeMod.buildRailEdges(kit, placer, track, past => splineMod.computeTunnelFactor(fold + past) > 0.05, chunkOf, edgeMod.edgeStyleOf(net.GLOBAL_STATIONS[stationIdx - 1].country), profileMod.departureProfile(id).openSide)
     for (const opening of track.openings ?? []) geomMod.buildLineBridges(placer, chunkOf(Math.floor((opening[0] - track.startM) / edgeMod.EDGE_CHUNK_M)), [opening])
     for (const { a, b, y } of rampSides) edgeMod.railing(chunkOf(-1), a, b, y, 0x565c60)
     kit = { ...kit, rimTrees }

@@ -14,6 +14,8 @@ import { BAKE_GLB_SCHEMA_VERSION, bakeStationGlb, loadBakeModules } from './bake
 export const PACK_FORMAT_VERSION = 2
 const HASH_LEN = 12
 const __dirname = resolve(fileURLToPath(new URL('.', import.meta.url)))
+const linesDir = join(__dirname, '../../src/generated/lines')
+const measuredLines = readdirSync(linesDir, { recursive: true }).map(String).filter((f) => /(index|profile|scape)\.ts$/.test(f)).sort().map((f) => readFileSync(join(linesDir, f), 'utf8')).join('')
 const BAKE_GLB_SOURCE_HASH = createHash('sha256')
   .update(readFileSync(join(__dirname, 'bakeGlb.mjs')))
   .update(readFileSync(join(__dirname, 'bakeRoadSplat.mjs')))
@@ -28,11 +30,10 @@ const BAKE_GLB_SOURCE_HASH = createHash('sha256')
   // bakeStationGlb places geometry against the runtime spline, even with identical track.bin bytes.
   .update(readFileSync(join(__dirname, '../../src/world/realTrack.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/railProfile.ts')))
-  .update(readFileSync(join(__dirname, '../../src/generated/railProfile.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/stations/trackside.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/stations/railEdges.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/legScape.ts')))
-  .update(readFileSync(join(__dirname, '../../src/generated/legScape.ts')))
+  .update(measuredLines)
   .update(readFileSync(join(__dirname, '../../src/world/WorldSpline.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/UnifiedWorldSurface.ts')))
   .digest('hex')

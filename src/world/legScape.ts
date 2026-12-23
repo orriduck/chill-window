@@ -1,12 +1,15 @@
-import { ZURICH_SARGANS_SCAPE } from '../generated/legScape'
+import { MEASURED_LINES } from '../generated/lines'
 import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from './GlobalRailNetwork'
-import { TERMINUS_BUFFER_AHEAD_M } from './terminus'
+import type { MeasuredLine } from './measuredLine'
+import { TERMINUS_BUFFER_AHEAD_M, isReversalStationIndex } from './terminus'
 
 /**
  * The real land beside an open line, as cross-sections over the surveyed rail (tools/station-refs/legscape.py):
  * height, lake, forest and houses. It takes over where the 10 km of the station kit end.
  */
 interface LegScape {
+  line: MeasuredLine
+  stopS: number
   /** Route distance of the point from which `startM` counts. */
   baseS: number
   startM: number
@@ -46,10 +49,14 @@ function bytes(b64: string): Uint8Array {
 let scapes: LegScape[] | null = null
 
 function allScapes(): LegScape[] {
-  return (scapes ??= [ZURICH_SARGANS_SCAPE].map((d) => {
-    const cover = bytes(d.cover)
-    return {
-      baseS: getStationStopS(getStationIndexById('zurich-hb')) + TERMINUS_BUFFER_AHEAD_M,
+  return (scapes ??= MEASURED_LINES.flatMap((line) => {
+    const d = line.scape
+    if (!d) return []
+    const cover = bytes(d.cover), index = getStationIndexById(line.from), stopS = getStationStopS(index)
+    return [{
+      line,
+      stopS,
+      baseS: stopS + (isReversalStationIndex(index) ? TERMINUS_BUFFER_AHEAD_M : 0),
       startM: d.startM,
       stepM: d.stepM,
       unitM: d.unitM,
@@ -57,8 +64,8 @@ function allScapes(): LegScape[] {
       rows: cover.length / (2 * d.offsets.length),
       heights: new Int16Array(bytes(d.heights).buffer),
       cover,
-      lakes: [[10_600, 45_000, -2], [58_600, 75_500, 11]]
-    }
+      lakes: d.lakes
+    }]
   }))
 }
 
@@ -200,17 +207,25 @@ export function legLakeOverStop(s: number): number | null | undefined {
   return scape.lakes.find(([a, b]) => past > a && past < b)?.[2] ?? null
 }
 
-/** Metres along the measured land's line at a route distance, from `leadM` before the land to `leadM` past it, else null. */
-export function legScapePast(s: number, leadM: number): number | null {
+/** The measured line whose land is nearest along the route, up to `leadM` before or past it, with the metres along it. */
+export function legLineAt(s: number, leadM: number): { line: MeasuredLine; past: number } | null {
+  let best: { line: MeasuredLine; past: number } | null = null, near = leadM
   for (const c of allScapes()) {
     const past = (((s - c.baseS) % GLOBAL_LOOP_LENGTH_M) + GLOBAL_LOOP_LENGTH_M) % GLOBAL_LOOP_LENGTH_M
-    if (past > c.startM - leadM && past < c.startM + (c.rows - 1) * c.stepM + leadM) return past
+    const away = Math.max(c.startM - past, past - c.startM - (c.rows - 1) * c.stepM)
+    if (away >= near) continue
+    near = away
+    best = { line: c.line, past }
   }
-  return null
+  return best
+}
+
+/** Metres along the measured land's line at a route distance, from `leadM` before the land to `leadM` past it, else null. */
+export function legScapePast(s: number, leadM: number): number | null {
+  return legLineAt(s, leadM)?.past ?? null
 }
 
 /** Route distance of the stop at which a measured line starts. */
 export function legScapeStopS(s: number): number {
-  const { scape, past } = locate(s)
-  return scape ? s - past - TERMINUS_BUFFER_AHEAD_M : s
+  return locate(s).scape?.stopS ?? s
 }

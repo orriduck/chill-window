@@ -1,28 +1,26 @@
 """Real houses beside an open line, as oriented boxes in line coordinates.
 
-usage: legtowns.py PROFILE.json.gz BUILDINGS.geojsonl OUT.ts
+usage: legtowns.py LINE PROFILE.json.gz BUILDINGS.geojsonl
 
-PROFILE is the surveyed rail of legscape.py. BUILDINGS holds the OSM building outlines of the same extract:
+LINE and PROFILE are those of legscape.py; the result is src/generated/lines/<LINE>/towns.ts. BUILDINGS holds the OSM building outlines of the same extract:
   osmium tags-filter leg.osm.pbf a/building -o bld.osm.pbf
   osmium export bld.osm.pbf --geometry-types=polygon -f geojsonseq -o BUILDINGS.geojsonl
-Close to the line every house stays. Far from it only the larger ones do. Houses of the station kits are left out. Needs numpy and pillow.
+Close to the line every house stays. Far from it only the larger ones do. Houses of the station kits are left out. Needs numpy and pillow, and pyproj outside Switzerland.
+Then run node tools/station-refs/lib/lines.mjs.
 """
 import base64
 import gzip
 import json
 import math
 import sys
-from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
 
-from legscape import LEAD_M, to_lv95
+from line import ROOT, load_line, map_coordinates, output
 
-FIRST_M, LAST_M = 8400, 84000
-ROOT = Path(__file__).resolve().parents[2]
-KITS, KIT_CELL_M = ("zurich-hb", "sargans"), 4
-NEAR_M, FAR_LEFT_M, FAR_RIGHT_M = 750, 3800, 1800
+KIT_CELL_M = 4
+NEAR_M = 750
 NEAR_AREA_M2, FAR_AREA_M2 = 45, 130
 CLEAR_LEFT_M, CLEAR_RIGHT_M = 9, 13
 ALONG_M, SIDE_M, SIZE_M, HEIGHT_M = 1.25, 0.25, 0.5, 0.5
@@ -46,7 +44,7 @@ def height(tags, area):
     return 3.5 if area < 70 else 8.5 if area < 260 else 11 if area < 900 else 9
 
 
-def kit_cells(name):
+def kit_cells(name, to_map):
     """Ground cells under the houses that the kit of a stop already draws."""
     kit = json.loads((ROOT / f"public/stations/{name}.json").read_text())
     lat, lon = json.loads((ROOT / f"docs/landscape/stations/osm/{name}.json").read_text())["frame"]["origin"]
@@ -56,7 +54,7 @@ def kit_cells(name):
     for row in kit["b"] + kit["e"]:
         p = np.array(row[1:], float).reshape(-1, 2)
         east, north = p[:, 0] * math.sin(b) - p[:, 1] * math.cos(b), p[:, 0] * math.cos(b) + p[:, 1] * math.sin(b)
-        x, y = to_lv95(lon + east / kx, lat + north / ky)
+        x, y = to_map(lon + east / kx, lat + north / ky)
         x, y = x / KIT_CELL_M, y / KIT_CELL_M
         x0, y0 = int(x.min()), int(y.min())
         img = Image.new("1", (int(x.max()) - x0 + 2, int(y.max()) - y0 + 2))
@@ -86,22 +84,26 @@ def box(x, y):
     return um * ux - vm * uy, um * uy + vm * ux, math.atan2(uy, ux), lu, lv * max(0.45, area / size), area
 
 
-def main(profile, buildings, out):
+def main(name, profile, buildings):
+    line = load_line(name)
+    cfg, lead = line["towns"], line["leadM"]
+    first_m, last_m, far_left, far_right = cfg["fromM"], cfg["toM"], cfg["farLeftM"], cfg["farRightM"]
+    _, to_map = map_coordinates(line["epsg"])
     s = [r for r in json.load(gzip.open(profile))["samples"] if r[5] is not None]
     dist, e, n = (np.array([r[k] for r in s], float) for k in (0, 3, 4))
     at = np.arange(0, dist[-1], 10.0)
     le, ln = np.interp(at, dist, e), np.interp(at, dist, n)
     te, tn = np.gradient(le), np.gradient(ln)
-    rows, twice, taken = [], 0, set().union(*map(kit_cells, KITS))
+    rows, twice, taken = [], 0, set().union(*(kit_cells(k, to_map) for k in (line["from"], line["to"])))
     for text in open(buildings):
         f = json.loads(text.lstrip("\x1e"))
         tags, g = f["properties"], f["geometry"]
         if tags.get("building", "no") in SKIP:
             continue
         ring = np.array(g["coordinates"][0][0] if g["type"] == "MultiPolygon" else g["coordinates"][0])
-        x, y = to_lv95(ring[:, 0], ring[:, 1])
+        x, y = to_map(ring[:, 0], ring[:, 1])
         r = np.hypot(le - x[0], ln - y[0])
-        if r.min() > FAR_LEFT_M or not (b := box(x, y)):
+        if r.min() > max(far_left, far_right) or not (b := box(x, y)):
             continue
         cx, cy, angle, lu, lv, area = b
         k = int(np.hypot(le - cx, ln - cy).argmin())
@@ -110,7 +112,7 @@ def main(profile, buildings, out):
         dx, dy = cx - le[k], cy - ln[k]
         along, lat = at[k] + dx * ux + dy * uy, dx * uy - dy * ux
         side = abs(lat)
-        if not FIRST_M < along < LAST_M or side > (FAR_RIGHT_M if lat > 0 else FAR_LEFT_M):
+        if not first_m < along < last_m or side > (far_right if lat > 0 else far_left):
             continue
         if area < (NEAR_AREA_M2 if side < NEAR_M else FAR_AREA_M2):
             continue
@@ -122,7 +124,7 @@ def main(profile, buildings, out):
         reach = abs(math.sin(turn)) * lu / 2 + abs(math.cos(turn)) * lv / 2
         if side - reach < (CLEAR_RIGHT_M if lat > 0 else CLEAR_LEFT_M):
             continue
-        rows.append((along + LEAD_M, lat, turn, lu, lv, height(tags, area)))
+        rows.append((along + lead, lat, turn, lu, lv, height(tags, area)))
     a = np.array(sorted(rows))
     first = a[0, 0]
     small = lambda v, unit: np.clip(np.round(v / unit), 1, 255).astype("u1")
@@ -131,15 +133,15 @@ def main(profile, buildings, out):
     parts = [step.astype("u1"), np.round(a[:, 1] / SIDE_M).astype("<i2").view("u1").reshape(-1, 2).T.ravel(),
              np.floor(a[:, 2] / math.pi * 256).astype("u1"), small(a[:, 3], SIZE_M), small(a[:, 4], SIZE_M), small(a[:, 5], HEIGHT_M)]
     text = base64.b64encode(b"".join(p.tobytes() for p in parts)).decode()
-    ts = f"""// Generated by tools/station-refs/legtowns.py. Rail: © swisstopo (swissTLM3D). Buildings: © OpenStreetMap contributors, ODbL 1.0.
-export const ZURICH_SARGANS_TOWNS = {{
+    ts = f"""// Generated by tools/station-refs/legtowns.py. Rail: {line["railCredit"]}. Buildings: © OpenStreetMap contributors, ODbL 1.0.
+export const TOWNS = {{
   firstM: {first:.2f}, alongM: {ALONG_M}, sideM: {SIDE_M}, sizeM: {SIZE_M}, heightM: {HEIGHT_M}, count: {len(a)},
   data: '{text}'
 }} as const
 """
-    Path(out).write_text(ts)
+    output(name, "towns").write_text(ts)
     near = np.abs(a[:, 1]) < NEAR_M
-    for k in range(8, 85, 4):
+    for k in range(first_m // 1000, last_m // 1000 + 1, 4):
         m = (a[:, 0] >= k * 1000) & (a[:, 0] < k * 1000 + 4000)
         print(k, "near", (m & near).sum(), "far left", (m & ~near & (a[:, 1] < 0)).sum(), "far right", (m & ~near & (a[:, 1] > 0)).sum())
     print(len(a), "houses", len(ts), "bytes,", twice, "left to the kits,", len(gzip.compress(ts.encode())), "gzip")

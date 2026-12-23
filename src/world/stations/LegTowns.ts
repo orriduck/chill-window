@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
-import type { ZURICH_SARGANS_TOWNS } from '../../generated/legTowns'
-import { legScapeCover, legScapePast } from '../legScape'
+import { legLineAt, legScapeCover } from '../legScape'
+import type { MeasuredLine, TownData } from '../measuredLine'
 import { accToGeometry, buildTownHouse, newAcc } from './StationKitGeometry'
 import type { StationSplineLike, StationSurfaceLike } from './StationSurroundings'
 
@@ -17,8 +17,6 @@ const FOOT_M = 1.6
 const FAR_FOOT_M = 5
 const REVEAL_SECONDS = 1.6
 const HOUSES_PER_CLOCK_CHECK = 8
-
-type TownData = typeof ZURICH_SARGANS_TOWNS
 
 export interface TownHouse {
   past: number
@@ -61,6 +59,7 @@ export class LegTowns {
   readonly group = new THREE.Group()
   private readonly tiles = new Map<number, TownTile>()
   private houses: TownHouse[] | null = null
+  private line: MeasuredLine | null = null
   private loading = false
   private frame = ''
 
@@ -73,13 +72,20 @@ export class LegTowns {
   }
 
   update(trainS: number, dt: number, budgetMs: number): void {
-    const past = legScapePast(trainS, TOWN_REACH_M)
-    if (past === null) {
+    const at = legLineAt(trainS, TOWN_REACH_M)
+    if (!at?.line.towns) {
       this.clear()
       return
     }
+    const { line, past } = at
+    if (line !== this.line) {
+      this.clear()
+      this.line = line
+      this.houses = null
+      this.loading = false
+    }
     if (!this.houses) {
-      this.load()
+      this.load(line)
       return
     }
     const frame = `${this.spline.getAnchorS()}:${this.spline.getRebaseVersion?.() ?? 0}`
@@ -108,12 +114,12 @@ export class LegTowns {
     this.group.removeFromParent()
   }
 
-  private load(): void {
+  private load(line: MeasuredLine): void {
     if (this.loading) return
     this.loading = true
-    void import('../../generated/legTowns').then(
-      (m) => { this.houses = decodeTowns(m.ZURICH_SARGANS_TOWNS) },
-      () => { this.loading = false }
+    void line.towns!().then(
+      (d) => { if (line === this.line) this.houses = decodeTowns(d) },
+      () => { if (line === this.line) this.loading = false }
     )
   }
 

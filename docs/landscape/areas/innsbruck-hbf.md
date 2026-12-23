@@ -21,14 +21,14 @@ The earlier kit work and its lessons: [`scale-out`](../../../.agents/skills/scal
 | Input | State | File or source | Height datum, licence, trap |
 | --- | --- | --- | --- |
 | Traced line | have | [`osm/innsbruck-hbf.line.json`](../stations/osm/innsbruck-hbf.line.json) | ODbL. The tool reports 2.7 m largest error in, 2.5 m out. Confirm the line out with the map |
-| Rail height | **missing** | No survey found yet. The game uses its general profile | Without it, do not start package C |
+| Rail height | **missing** | No survey found yet. The game uses its general profile | Without it, do not start package C. The game reads a surveyed rail height only behind a reversing station, and Innsbruck is a through station ([`TOOLS.md`](TOOLS.md), "Still open") |
 | Ground, whole disk | have, coarse | `public/stations/innsbruck-hbf.terrain.json`, 150 m | AWS height tiles, zoom 12. It blurs every bank and viaduct |
-| Ground beside the line | **missing** | Candidate: [laser scan of Land Tirol](https://tirol.gv.at/sicherheit/geoinformation/geodaten-tiris/laserscandaten), 0.5 m GeoTIFF | Confirm the licence of this product first. The [general terms](https://tirol.gv.at/data/nutzungsbedingungen) name CC BY 4.0 with extra conditions. Confirm the height datum |
+| Ground beside the line | **have, not downloaded** | [Digitales Geländemodell Tirol](https://www.data.gv.at/api/hub/search/datasets/0454f5f3-1d8c-464e-847d-541901eb021a): [50 cm sheets](https://www.tirol.gv.at/als) of 1.25 km², or free cut-outs at 50 cm and 5 m from the WCS service | CC BY 4.0. Write "Datenquelle: Land Tirol - data.tirol.gv.at" in `REFERENCES.md` when you use it ([terms](https://tirol.gv.at/data/nutzungsbedingungen)). Grid: MGI GK West, EPSG:31254 (Central: 31255). Heights: Gebrauchshöhen Adria, EPSG:5778. This is not the Swiss LN02: never mix the two without a correction |
 | Tracks of the yard and beside the line | **missing** | Run `rails`, then `kit` | The kit holds 388 older, simplified track rows and no `railM`. So there is no yard grass |
 | Buildings, roads, water | have | `public/stations/innsbruck-hbf.json` | ODbL. 51 % of the heights are tagged |
 | Mountains beyond 9 km | **missing** | `farskyline.py innsbruck-hbf 47.263831 11.4011382` | 19 directions under 1.5°: 60° to 82° and 258° to 270°, both along the valley. A trial run leaves 1 |
-| Land beside the open line | **missing** | `legscape.py`, after it is freed ([`TOOLS.md`](TOOLS.md)) | Needs a rail height for each leg |
-| Houses beside the open line | **missing** | `legtowns.py`, after it is freed | Needs the Austrian OSM extract (818 MB) |
+| Land beside the open line | **missing** | `legscape.py` ([`TOOLS.md`](TOOLS.md)) | Needs a rail height for each leg |
+| Houses beside the open line | **missing** | `legtowns.py` | Needs the Austrian OSM extract (818 MB) |
 | Station building | have, parametric | `public/stations/innsbruck-hbf.hero.glb`, [`arch` file](../stations/arch/innsbruck-hbf.arch.json) | OSM has one level for the hall. Do not trust 4 m as its height |
 | Track survey of the data branch | have, not opened | `data/rail-network/stations/innsbruck-hbf.json.gz` on branch `data/global-rail-network` (Git LFS) | The content is not checked here |
 
@@ -49,7 +49,8 @@ Use the sheet of [`CHECKS.md`](CHECKS.md) with its 12 distances. Taken on 2026-1
 
 | Fault today | Where | Check |
 | --- | --- | --- |
-| Pale houses hang on the mountain side | -0.4, 0.4 and 1 km, looking north | 2 |
+| Some pale houses still stand alone on the mountain side. Since v2.4.255 the slope rule removes most of them | -3, 0 and 3 km, both sides | 2 |
+| The far ridge has a vertical step, like a cut-out | -3 km right, 3 km right | 1 |
 | The horizon is flat and blue, like a sea | -10, -6 and 6 km | 1 |
 | The city stops, then only forest | Between 10 and 11.6 km, both sides | 3 |
 | The line runs on flat ground where the map has a viaduct | 0.4 and 1 km | Strip list |
@@ -94,16 +95,16 @@ Still to fill: both sides within 50 m, and the heights.
 
 | Package | State | Next step |
 | --- | --- | --- |
-| Shared step | open | Free the tools ([`TOOLS.md`](TOOLS.md), last section). One PR, alone |
-| A Data | open | 1. `rails` and `kit`. 2. `farskyline.py`. 3. Land Tirol laser scan: licence, datum, tiles. 4. Rail height |
+| Shared step | done, v2.4.255 | Open: rail height at a through station ([`TOOLS.md`](TOOLS.md), "Still open") |
+| A Data | open | 1. `rails` and `kit`. 2. `farskyline.py`. 3. Land Tirol ground model: write a `tiles.py`. 4. Rail height |
 | B Ground and tracks | waits for A | Yard grass and ballast come from `railM` |
-| C Roads and edges | waits for A | **Top gap:** the viaduct from 265 to 2,112 m. It needs an Austrian `EdgeStyle` |
+| C Roads and edges | waits for A and the open shared step | **Top gap:** the viaduct from 265 to 2,112 m. It needs an Austrian `EdgeStyle` |
 | D Station building | can start now | Compare the hall with the photos |
-| E Hand-over | waits for A and the shared step | `maxSlope` first: it is small and removes the houses on the mountain |
+| E Hand-over | waits for A | A line file for each side: `sargans-innsbruck` and `innsbruck-salzburg` |
 
 **If the rail height stays missing:** take the ground height from the laser scan on the open line, where the rail lies on the ground. Do not do this on the viaduct. Mark the result as estimated.
 
-**First PR:** `rails`, `kit`, `farskyline.py` and `maxSlope`. It needs no new source and removes two of the five faults.
+**First PR:** `rails`, `kit` and `farskyline.py`. It needs no new source and closes the horizon.
 
 ## 9. Record
 

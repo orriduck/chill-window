@@ -1,9 +1,7 @@
-import {
-  RAIL_PROFILE_STEP_M,
-  ZURICH_DEPARTURE_BRIDGES,
-  ZURICH_DEPARTURE_CM,
-  ZURICH_DEPARTURE_TUNNELS
-} from '../generated/railProfile'
+import { MEASURED_LINES } from '../generated/lines'
+
+/** PROFILE_STEP_M of tools/station-refs/lib/railProfile.mjs. */
+const RAIL_PROFILE_STEP_M = 100
 
 export interface DepartureProfile {
   /** Past the fold the two lines share one height up to here, where their tracks are 8 m apart. */
@@ -14,6 +12,7 @@ export interface DepartureProfile {
   releaseM: readonly [number, number]
   /** Distance past the fold minus surveyed distance from the buffer stop. */
   leadM: number
+  openSide: -1 | 1 | 0
   /** Up to here past the fold the line runs near or below the general water level. The map draws the lake there. */
   lowM: number
   cm: readonly number[]
@@ -25,11 +24,9 @@ export interface DepartureProfile {
 /** The survey calls the space under a wide road bridge a tunnel too. No hill lies over anything shorter. */
 const TUNNEL_MIN_M = 60
 
-const PROFILES: Record<string, DepartureProfile> = {
-  'zurich-hb': {
-    sharedM: 1_170, partM: 520, releaseM: [76_000, 86_000], leadM: 47, lowM: 6_800, cm: ZURICH_DEPARTURE_CM, tunnels: ZURICH_DEPARTURE_TUNNELS, bridges: ZURICH_DEPARTURE_BRIDGES
-  }
-}
+const PROFILES: Record<string, DepartureProfile> = Object.fromEntries(
+  MEASURED_LINES.flatMap((l) => (l.profile ? [[l.from, { ...l.profile, leadM: l.leadM, openSide: l.openSide }]] : []))
+)
 
 export function departureProfile(stationId: string): DepartureProfile | null {
   return PROFILES[stationId] ?? null
