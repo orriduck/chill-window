@@ -89,7 +89,7 @@ The table above is the state before the fixes.
 
 ## 6. Still missing
 
-- **Far hills in winter.** They stay green and show in every winter picture. Cause: the hill colour in [`HorizonBandSystem.ts`](../../../src/world/HorizonBandSystem.ts) (`forestBase` of the ring, and the land of the city ring) and three floor colours in `WorldStreamer.ts` (`borealMoss`, `riverLoam`, `marshMoss`) do not read the season. Way: one more value "bare wood" in `SEASON_UNIFORMS`, used by all of them.
+- **Far hills in winter.** They stay green and show in every winter picture. Cause: the hill colour in [`HorizonBandSystem.ts`](../../../src/world/regions/horizons/HorizonBandSystem.ts) (`forestBase` of the ring, and the land of the city ring) and three floor colours in `WorldStreamer.ts` (`borealMoss`, `riverLoam`, `marshMoss`) do not read the season. Way: one more value "bare wood" in `SEASON_UNIFORMS`, used by all of them.
 - **Frozen lakes** ignore the date. `uFrozenLake` in `WorldStreamer.ts` takes the value of the region alone. Way: multiply it by a share of ice from `season.ts`, from the mean temperature of the 20 days before.
 - **Steep slopes have no houses.** `LegTowns.ts` drops a house when the land under it falls by more than 0.45 m per metre. Way: a stepped foundation for these houses. The land of the game is not the real land, so some slopes are too steep in the game only.
 - **At most 420 houses for each km** (`MAX_PER_KM` in `towns.mjs`). The map has up to 1,342. Before a higher cap, measure the frame rate at Newtonville and the size of the two files.
