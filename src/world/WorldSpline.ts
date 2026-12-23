@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { bostonBank, bostonPosition, bostonTunnel } from './boston/BostonDeparture'
+import { bostonBank, SOUTH_S, bostonPosition, bostonTunnel } from './boston/BostonDeparture'
 import { applyRegionPlainCorridor } from './regions/RegionPlain'
 import { regionBridgeVariantForLeg } from './regions/RegionBridges'
 import {
@@ -469,6 +469,7 @@ const AUTO_REBASE_JUMP_M = 120_000
 
 export class WorldSpline {
   public bostonDeparture = false
+  public portland: import('./boston/portland/route').PortlandRoute | null = null
   private readonly positiveKnots = new KnotArray(2048)
   private readonly negativeKnots = new KnotArray(1024)
   private anchorS = 0
@@ -586,6 +587,7 @@ export class WorldSpline {
    * eliminates any piecewise-linear tangent jitter and guarantees silky C2 track motion even at s > 40,000 km!
    */
   public sampleWorldPosition(s: number, out = new THREE.Vector3()): THREE.Vector3 {
+    if (this.portland) return this.portland.position(s, out)
     if (this.bostonDeparture) return bostonPosition(s, out)
     this.ensureCoverage(s - STEP_M * 2, s + STEP_M * 2)
     const relS = s - this.anchorS
@@ -662,7 +664,7 @@ export class WorldSpline {
     const curvature = this.bostonDeparture ? 0 : evaluateCurvature(s)
     const maxBank = THREE.MathUtils.degToRad(4.2)
     // Smooth cant/banking strictly proportional to C2 curvature (R >= 480m -> maxBank <= 4.2 deg)
-    const bankRad = this.bostonDeparture ? bostonBank(s) : THREE.MathUtils.clamp(-curvature * 32.0, -maxBank, maxBank)
+    const bankRad = this.bostonDeparture ? this.portland?.bank(s) ?? bostonBank(s) : THREE.MathUtils.clamp(-curvature * 32.0, -maxBank, maxBank)
 
     const cosB = Math.cos(bankRad)
     const sinB = Math.sin(bankRad)
@@ -675,10 +677,12 @@ export class WorldSpline {
     const viaductFactor = this.bostonDeparture ? 0 : computeViaductFactor(s)
     const bridgeVariant = computeBridgeVariant(s)
     const isMegaBridge = computeIsMegaBridge(s)
-    const tunnelFactor = this.bostonDeparture ? bostonTunnel(s) : computeTunnelFactor(s)
+    const tunnelFactor = this.bostonDeparture ? this.portland?.tunnel(s) ?? bostonTunnel(s) : computeTunnelFactor(s)
     const tunnelStyle = tunnelFactor > 0.001 ? computeTunnelStyle(s) : null
     const snowShedFactor = computeSnowShedFactor(s)
-    const stationFactor = computeStationFactor(s)
+    const stationFactor = this.portland
+      ? Math.max(this.portland.stationFactor(s), this.portland.leg === 'worcester' && s > SOUTH_S - 1000 ? computeStationFactor(s) : 0)
+      : computeStationFactor(s)
     const landformWeights = sampleLandformWeights(s, 0)
 
     return {

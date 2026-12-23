@@ -63,7 +63,10 @@ import type { ConcentricTerrainStats } from '../world/ConcentricTerrainSystem'
 import type { TrainConsist, ConsistMetrics } from '../train/TrainConsist'
 import type { PassingTrainSystem, PassingTrainStateSnapshot } from '../train/PassingTrainSystem'
 import type { SbbPidRouteState } from '../train/SbbPidDisplay'
-import { SOUTH_S, SOUTH, bostonGeo, bostonStops, bostonEta } from '../world/boston/BostonDeparture'
+import { SOUTH_S, SOUTH, bostonGeo, bostonEta } from '../world/boston/BostonDeparture'
+import { portlandStops } from '../world/boston/portlandStops'
+import { retiredBostonDistance } from '../world/boston/BostonService'
+import type { PortlandMotion } from '../stations/PortlandMotion'
 import { INITIAL_BOOT_DWELL_SEC, StationMotion, type StationMotionSnapshot } from '../stations/StationMotion'
 import type { StationManager } from '../stations/StationBuilder'
 import type { CameraRig, CameraRigDiagnostics } from '../camera/CameraRig'
@@ -718,10 +721,23 @@ export class Engine {
     this.cameraRig?.resize(w, h)
   }
 
+  private portlandMotionClass: typeof PortlandMotion | null = null
+  private portlandLeg: 'worcester' | 'north' | null = null
+
+  private get portlandMotion(): PortlandMotion | null {
+    return this.portlandMotionClass && this.stationMotion instanceof this.portlandMotionClass
+      ? this.stationMotion
+      : null
+  }
+
   private initializeJourney(savedJourney: ReturnType<typeof loadPersistedJourneyProgress>, bootS: number): void {
     const store = useTrainStore.getState()
     this.spline = new WorldSpline(bootS)
-    this.stationMotion = new StationMotion(bootS, store.targetCruiseKmh, savedJourney?.boston)
+    this.stationMotion = this.portlandMotionClass && (!savedJourney || savedJourney.boston || savedJourney.restoredAtBoston || retiredBostonDistance(bootS))
+      ? new this.portlandMotionClass(bootS, store.targetCruiseKmh, savedJourney?.boston)
+      : new StationMotion(bootS, store.targetCruiseKmh, savedJourney?.boston)
+    this.spline.portland = this.portlandMotion?.portlandRoute ?? null
+    this.portlandLeg = this.spline.portland?.leg ?? null
     if (this.stationMotion.bostonDeparture) {
       this.spline.bostonDeparture = true
       store.setVisitedStationIds(savedJourney?.visitedStationIds ?? ['boston-south'])
@@ -745,6 +761,7 @@ export class Engine {
 
   public async init(): Promise<void> {
     if (this.disposed) return
+    const portlandModule = import('../stations/PortlandMotion')
     const store = useTrainStore.getState()
     const soundscapeModulePromise = import('../audio/Soundscape')
     const passingTrainModulePromise = import('../train/PassingTrainSystem')
@@ -766,7 +783,7 @@ export class Engine {
     if (!savedJourney || savedJourney.boston || savedJourney.restoredAtBoston) {
       const south = getStationSpecByIndex(SOUTH)
       useTrainStore.setState({
-        bootStationName: bostonStops[(savedJourney?.boston?.next ?? SOUTH) - SOUTH]?.name ?? south.name,
+        bootStationName: portlandStops[(savedJourney?.boston?.route === 'worcester-barber-ptc-v1' ? savedJourney.boston.next : SOUTH) - SOUTH]?.name ?? south.name,
         currentCountry: south.country, currentRegionId: south.region, currentLegIndex: south.index,
         latitudeDeg: south.latDeg, longitudeDeg: south.lonDeg, ianaTimeZone: south.ianaTimeZone,
         currentStationName: south.name, nextStationName: south.name, distanceM: bootS,
@@ -879,6 +896,8 @@ export class Engine {
     if (this.disposed) return
     this.atmosphere = new AtmosphereCtor(this.scene, this.renderFoundation.uniforms)
 
+    this.portlandMotionClass = (await portlandModule).PortlandMotion
+    if (this.disposed) return
     this.initializeJourney(savedJourney, bootS)
 
     this.contactAo = new ContactAOSystemCtor()
@@ -1595,7 +1614,11 @@ export class Engine {
   private syncAfterJump(immediateCamera = true, easeWeather = false): void {
     const snap = this.stationMotion.getSnapshot()
     const store = useTrainStore.getState()
-    if (this.spline.bostonDeparture !== this.stationMotion.bostonDeparture ||
+    const portland = this.portlandMotion?.portlandRoute ?? null
+    const routeChanged = this.spline.portland !== portland || this.portlandLeg !== (portland?.leg ?? null)
+    this.spline.portland = portland
+    this.portlandLeg = portland?.leg ?? null
+    if (routeChanged || this.spline.bostonDeparture !== this.stationMotion.bostonDeparture ||
         Math.abs(snap.s - this.spline.getAnchorS()) > 40_000) {
       this.spline.bostonDeparture = this.stationMotion.bostonDeparture
       this.spline.rebaseToS(snap.s)
@@ -2169,13 +2192,21 @@ export class Engine {
       },
       toggleStationHold: () => {
         if (this.stationMotion.atServiceEnd()) return store.setActiveDrawer('route')
+        if (this.portlandMotion?.stage === 'secured' || this.portlandMotion?.stage === 'changed') return
         const holding = this.stationMotion.toggleHold()
         this.syncTelemetryToStore()
         useTrainStore.getState().showToast(holding ? 'Holding at platform' : 'Dwell timer resumed')
       },
       departNow: () => {
         if (this.stationMotion.atServiceEnd()) return store.setActiveDrawer('route')
+        const changeEnds = this.portlandMotion?.stage === 'secured'
         const ev = this.stationMotion.departNow()
+        if (changeEnds) {
+          this.syncAfterJump()
+          this.syncTelemetryToStore()
+          this.persistJourneySnapshot()
+          return
+        }
         if (ev.departedFromStation) {
           this.soundscape.playStationChime('departure')
           this.soundscape.playAirBrakeRelease(0.11)
@@ -2206,8 +2237,11 @@ export class Engine {
           requestAnimationFrame(() => {
             void packsReady.then(() => {
               if (this.jumpSettle !== jump || this.disposed) return
-              this.stationMotion = new StationMotion(targetS, store.targetCruiseKmh)
-              const st = this.stationMotion.startFromStation(stationZeroIndex)
+              const portland = stationNumber === SOUTH && this.portlandMotionClass
+                ? new this.portlandMotionClass(SOUTH_S, store.targetCruiseKmh)
+                : null
+              this.stationMotion = portland ?? new StationMotion(targetS, store.targetCruiseKmh)
+              const st = portland ? portland.getNextStation() : this.stationMotion.startFromStation(stationZeroIndex)
               if (this.stationMotion.bostonDeparture) this.initialStartS = SOUTH_S
               else if (jump.origin.bostonDeparture) this.initialStartS = this.stationMotion.s - (SOUTH_S - jump.origin.s)
               else this.initialStartS += this.stationMotion.s - jump.origin.s
@@ -2479,8 +2513,11 @@ export class Engine {
                 (2 * brakeFromM) / (STATION_ZONE_KMH / 3.6)
             )
     const local = this.stationMotion.bostonDeparture
-    const geo = local ? bostonGeo(smp.worldPos) : loc
-    const totalJourneyKm = Math.max(0, Math.round((local ? SOUTH_S - snap.s : snap.s - this.initialStartS) / 100) / 10)
+    const portland = this.portlandMotion
+    const geo = portland?.portlandRoute.geo(smp.worldPos) ?? (local ? bostonGeo(smp.worldPos) : loc)
+    const traveled = portland?.portlandRoute.journeyDistance
+      ?? (local ? SOUTH_S - snap.s : snap.s - this.initialStartS)
+    const totalJourneyKm = Math.max(0, Math.round(traveled / 100) / 10)
     if (store.bostonDeparture !== local) useTrainStore.setState({ bostonDeparture: local })
 
     store.updateTelemetry({
@@ -2499,6 +2536,7 @@ export class Engine {
       totalJourneyKm,
       stationPhase: snap.phase,
       serviceEnded: this.stationMotion.atServiceEnd(),
+      canChangeEnds: portland?.stage === 'secured',
       stationHold: snap.hold,
       dwellRemainingSec: Math.ceil(snap.dwellRemainingSec),
       currentBiomeId: biome.primary.id,
@@ -2513,7 +2551,8 @@ export class Engine {
       settlementZone: settlement.zone,
       nextStationName: snap.nextStation.name,
       nextStationDistanceM: Math.round(snap.distanceToNextStationM),
-      nextStationEtaSec: local ? bostonEta(snap.s, snap.nextStation.stopS, snap.speedMs, store.targetCruiseKmh) : etaSec,
+      nextStationEtaSec: portland ? Math.ceil(snap.distanceToNextStationM / portland.cruiseMs)
+        : local ? bostonEta(snap.s, snap.nextStation.stopS, snap.speedMs, store.targetCruiseKmh) : etaSec,
       currentStationName: snap.currentStation?.name ?? null,
       inTunnel: smp.tunnelFactor > 0.45,
       cameraPannedAway: this.cameraRig.isWindowPannedAway()

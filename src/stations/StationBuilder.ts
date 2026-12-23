@@ -2675,6 +2675,8 @@ export class StationManager {
     const keepIndices = new Set<number>()
     for (let idx = Math.max(1, nearestIdx - 1); idx <= nearestIdx + 1; idx++) {
       const desc = getStationDescriptor(idx)
+      const portland = this.spline.portland
+      if (portland && (portland.leg === 'north' || desc.stationId !== 'boston-south')) continue
       if (Math.abs(desc.stopS - trainS) <= 2200) {
         keepIndices.add(idx)
       }
@@ -2741,7 +2743,7 @@ export class StationManager {
    * Returns a cleanup callback invoked when `StationSurroundings` evicts the station pack.
    */
   public bindHeroStationGlb(stationId: string, heroRoot: THREE.Object3D): () => void {
-    const idx1 = getStationIndexById(stationId)
+    const idx1 = stationId.startsWith('r2-') ? -1 : getStationIndexById(stationId)
     const desc = idx1 >= 1 ? getStationDescriptor(idx1) : null
     const curveBend = desc
       ? bendHeroStationAlongSpline(stationId, heroRoot, this.spline, desc.stopS, desc.index)
