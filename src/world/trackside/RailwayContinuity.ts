@@ -16,7 +16,7 @@ import {
 } from 'three/tsl'
 import { WIRE_FADE_END_M, WIRE_FADE_START_M, WIRE_MIN_SCREEN_PX, WIRE_PHYSICAL_HALF_WIDTH_M, createCatenaryWireMaterial, wirePxScale } from './catenaryWire'
 import { DOUBLE_TRACK_CENTER_LAT_M, DOUBLE_TRACK_SPACING_M, getLegAtDistance } from '../GlobalRailNetwork'
-import { underYardGantry } from '../stations/stationKits'
+import { onStationKitViaduct, underYardGantry } from '../stations/stationKits'
 import { TERMINUS_CAR_COUNT, TERMINUS_CAR_PITCH_M } from '../terminus'
 import { FENCE_MIN_BUILT, legScapeCover } from '../legScape'
 import { computeViaductFactor, isSurveyedCorridor, MIN_CURVE_RADIUS_M, type SplineSample } from '../WorldSpline'
@@ -657,7 +657,7 @@ export class RailwayContinuitySystem {
     }
 
     // 2. High/steep open-line embankments where outer ground drops sharply below the ballast shoulder
-    if (ctx.nearLevelCrossing?.(s)) return null
+    if (ctx.nearLevelCrossing?.(s) || onStationKitViaduct(s)) return null
     const lat = side < 0 ? -4.55 : ctx.track2LateralM(s) + 4.55
     const gy = ctx.sampleGroundY ? ctx.sampleGroundY(smp, lat) : smp.pos.y - 0.42
     if (smp.pos.y - gy <= EMBANKMENT_GUARDRAIL_MIN_DROP_M) return null

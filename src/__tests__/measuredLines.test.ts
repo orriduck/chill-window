@@ -26,7 +26,8 @@ describe('measured lines', () => {
 
   it('need an edge style of their own country', () => {
     expect(edgeStyleOf('Switzerland').tallWallM).toBeGreaterThan(0)
-    expect(() => edgeStyleOf('Austria')).toThrow(/Austria/)
+    expect(edgeStyleOf('Austria').tallWallM).toBeGreaterThan(0)
+    expect(() => edgeStyleOf('Italy')).toThrow(/Italy/)
   })
 
   it('keep the houses of a kit off false cliffs only where its ground grid is coarse', () => {

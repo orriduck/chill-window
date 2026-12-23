@@ -5,7 +5,7 @@ import type { YardGrass } from './yardGrass'
 import { terminusFoldForStop } from '../terminus'
 import { departureProfile, departureProfileHeight, isMeasuredStop } from '../railProfile'
 import type { HouseFootprints } from './houseFootprints'
-import { applyTrackside, tracksideFromJson, type Trackside, type TracksideJson } from './trackside'
+import { applyTrackside, cutRiver, riverAt, tracksideFromJson, viaductTracks, type Trackside, type TracksideJson } from './trackside'
 
 /**
  * Stations that have a surroundings kit (`public/stations/<id>.json`, built by `npm run refs:stations -- kit`, served from
@@ -238,6 +238,9 @@ const SURVEYED_DATUM_INNER_M = 40
 const SURVEYED_DATUM_OUTER_M = 200
 const SURVEYED_FLAT_INNER_M = 900
 const SURVEYED_FLAT_OUTER_M = 1_400
+/** At a measured stop the rail and the ground have one datum: only the platforms need level ground. */
+const MEASURED_FLAT_INNER_M = 120
+const MEASURED_FLAT_OUTER_M = 260
 /** The game line leaves the real one by more than this in the mountains: there the stop stays the datum. */
 const TRACK_DATUM_FULL_M = 15
 const TRACK_DATUM_MAX_M = 30
@@ -280,7 +283,7 @@ export function decodeStationKitTerrain(json: { cellM: number; n: number; h: str
   return { cellM: json.cellM, n: json.n, h: new Int16Array(bytes.buffer), ...(json.trackDatum ? { trackDatum: true } : {}), ...(json.trackside ? { trackside: tracksideFromJson(json.trackside) } : {}) }
 }
 
-export { hasTrackside, makeTrackside } from './trackside'
+export { hasTrackside, makeTrackside, riverAt } from './trackside'
 
 let packLoader: Promise<StationPackLoader> | null = null
 let packLoaderReady: StationPackLoader | null = null
@@ -427,6 +430,7 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
   const ground = trackElev - STATION_KIT_GROUND_BELOW_RAIL_M
   const toFoot = (level: number, weight: number) => (LEVEL_APRON_KIT_IDS.includes(k.id) ? level : dropToBallastFoot(level, ground, lateralM, weight))
   let datum = 0
+  const measured = isMeasuredStop(k.id) && terrain?.trackside !== undefined
   if (terrain && p.fx !== undefined && r < outer) {
     const at = (x: number, z: number) => sampleStationKitTerrain(terrain, x * p.fx! + z * (p.fz ?? 0), x * (p.lx ?? 0) + z * (p.lz ?? 0))
     const rel = at(dx, dz)
@@ -436,7 +440,10 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
     const lat = Math.abs(lateralM)
     let w = ease((lat - TERRAIN_LAT_INNER_M) / (TERRAIN_LAT_OUTER_M - TERRAIN_LAT_INNER_M))
     let target = atStop + rel
-    if (foot && terrain.trackDatum) {
+    if (measured) {
+      w = ease((lat - FLAT_BED_INNER_M) / (FLAT_BED_OUTER_M - FLAT_BED_INNER_M))
+      datum = 1
+    } else if (foot && terrain.trackDatum) {
       const lineRel = at(foot.x - p.x, foot.z - p.z)
       datum = foot.open * (1 - ease((Math.abs(atStop + lineRel - ground) - TRACK_DATUM_FULL_M) / (TRACK_DATUM_MAX_M - TRACK_DATUM_FULL_M)))
       const [inner, outerM] = terrain.trackside && terrain.trackDatum ? [SURVEYED_DATUM_INNER_M, SURVEYED_DATUM_OUTER_M] : [TRACK_DATUM_INNER_M, TRACK_DATUM_OUTER_M]
@@ -447,19 +454,34 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
     datum *= radial
     y += (target - y) * w * radial
   }
-  const [flatIn, flatOut] = terrain?.trackside && terrain.trackDatum ? [SURVEYED_FLAT_INNER_M, SURVEYED_FLAT_OUTER_M] : [STATION_KIT_FLAT_INNER_M, STATION_KIT_FLAT_OUTER_M]
+  const [flatIn, flatOut] = measured ? [MEASURED_FLAT_INNER_M, MEASURED_FLAT_OUTER_M] : terrain?.trackside && terrain.trackDatum ? [SURVEYED_FLAT_INNER_M, SURVEYED_FLAT_OUTER_M] : [STATION_KIT_FLAT_INNER_M, STATION_KIT_FLAT_OUTER_M]
   if (r < flatOut) {
     const t = Math.min(1, Math.max(0, (r - flatIn) / (flatOut - flatIn)))
     const radial = 1 - t * t * t * (t * (t * 6 - 15) + 10)
     const w = radial * ease((Math.abs(lateralM) - FLAT_BED_INNER_M) / (FLAT_BED_OUTER_M - FLAT_BED_INNER_M))
     y = toFoot(y + (ground - y) * w, Math.max(radial, datum))
   } else y = toFoot(y, datum)
+  y = besideLine(y, s, k, terrain, lateralM, trackElev, p.y, foot)
+  if (!terrain?.trackside?.rivers || p.fx === undefined || r >= outer) return y
+  const river = riverAt(terrain.trackside, dx * p.fx + dz * (p.fz ?? 0), dx * (p.lx ?? 0) + dz * (p.lz ?? 0))
+  return river ? cutRiver(y, river, p.y - STATION_KIT_GROUND_BELOW_RAIL_M) : y
+}
+
+function besideLine(y: number, s: number, k: NonNullable<ReturnType<typeof nearestStationKit>>, terrain: StationKitTerrain | undefined, lateralM: number, trackElev: number, stopY: number, foot?: LineFoot): number {
   if (!terrain?.trackside || Math.abs(lateralM) > 90) return y
   const fold = foldOf(k.id, k.stopS)
   if (fold === null) return applyTrackside(terrain.trackside, y, k.along, lateralM, trackElev, trackElev, 0)
   const past = s - fold
   const profile = departureProfile(k.id)
-  return profile && past > 0 ? applyTrackside(terrain.trackside, y, past, lateralM, trackElev, p.y + departureProfileHeight(profile, past), foot ? ease((1 - foot.open - 0.36) / 0.1) : 0) : y
+  return profile && past > 0 ? applyTrackside(terrain.trackside, y, past, lateralM, trackElev, stopY + departureProfileHeight(profile, past), foot ? ease((1 - foot.open - 0.36) / 0.1) : 0) : y
+}
+
+/** Whether the line stands on the masonry viaduct of a kit, which has its own parapets. */
+export function onStationKitViaduct(s: number): boolean {
+  const k = nearestStationKit(s, STATION_KIT_LOAD_M), side = k && kitTerrains.get(k.id)?.trackside
+  if (!side?.viaduct) return false
+  const fold = foldOf(k!.id, k!.stopS)
+  return viaductTracks(side, fold === null ? k!.along : s - fold) !== null
 }
 
 let lastFold: { stopS: number; foldS: number | null } | null = null

@@ -3,5 +3,5 @@ import type { MeasuredStop } from '../../world/measuredLine'
 import * as stop0 from './innsbruck-hbf'
 
 export const MEASURED_STOPS: readonly MeasuredStop[] = [
-  { id: 'innsbruck-hbf', fromM: -11500, overM: 30, easeM: [14000,12000], openSide: 0, cm: stop0.CM }
+  { id: 'innsbruck-hbf', fromM: -11500, overM: 30, easeM: [14000,12000], openSide: 0, cm: stop0.CM, trackside: { fromM: -8500, toM: 8500 } }
 ]

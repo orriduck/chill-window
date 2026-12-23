@@ -7,5 +7,11 @@
   "toM": 11500,
   "overM": 30,
   "easeM": [14000, 12000],
-  "openSide": 0
+  "openSide": 0,
+  "trackside": {
+    "fromM": -8500,
+    "toM": 8500,
+    "gap": [-800, 230],
+    "fadeM": 30
+  }
 }

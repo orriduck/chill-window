@@ -11,6 +11,22 @@ export interface TracksideJson {
   openings?: readonly (readonly [number, number, number])[]
   /** Not measured: the yard of a through station that has data on both sides. */
   gap?: readonly [number, number]
+  /** Metres to full use of the measured ground at the gap. The ground on both sides is level there. */
+  fadeM?: number
+  viaduct?: ViaductJson
+  /** Rivers in the station frame, as rows of [along, left, half width in m, water level over the terrain datum in dm]. */
+  rivers?: readonly (readonly (readonly [number, number, number, number])[])[]
+}
+
+/** A long bridge of the line. The deck edges are the outer tracks, to each side of the line in decimetres, every `stepM`. */
+export interface ViaductJson {
+  fromM: number
+  toM: number
+  left: readonly number[]
+  right: readonly number[]
+  /** Streets under it and the banks of a river, along the line. */
+  streets: readonly number[]
+  river?: readonly [number, number]
 }
 
 export interface Trackside extends TracksideJson {
@@ -37,7 +53,7 @@ export const COVER_CEILING_M = 6.3
 export function makeTrackside(meta: TracksideJson, h: Int8Array): Trackside {
   const rows = h.length / (2 * meta.offsets.length)
   if (!Number.isInteger(rows)) throw new Error(`trackside: ${h.length} heights do not fill rows of ${2 * meta.offsets.length}`)
-  return { startM: meta.startM, stepM: meta.stepM, offsets: meta.offsets, unitM: meta.unitM, ...(meta.openings ? { openings: meta.openings } : {}), ...(meta.gap ? { gap: meta.gap } : {}), h, rows }
+  return { startM: meta.startM, stepM: meta.stepM, offsets: meta.offsets, unitM: meta.unitM, ...(meta.openings ? { openings: meta.openings } : {}), ...(meta.gap ? { gap: meta.gap } : {}), ...(meta.fadeM ? { fadeM: meta.fadeM } : {}), ...(meta.viaduct ? { viaduct: meta.viaduct } : {}), ...(meta.rivers ? { rivers: meta.rivers } : {}), h, rows }
 }
 
 export function tracksideFromJson(json: TracksideJson & { h: string }): Trackside {
@@ -63,7 +79,49 @@ export function openingDepth(t: Trackside, pastFoldM: number): number | null {
   return null
 }
 
+const RIVER_BANK_M = 14
+const RIVER_DEPTH_M = 1.4
+
+export interface RiverPoint { /** Metres from the water edge, negative in the river. */ edge: number; level: number }
+const riverBounds = new WeakMap<object, [number, number, number, number]>()
+
+/** The nearest river within `reachM` of its edge at station coordinates, with the water level over the terrain datum. */
+export function riverAt(t: TracksideJson, along: number, left: number, reachM = RIVER_BANK_M): RiverPoint | null {
+  let best: RiverPoint | null = null
+  for (const river of t.rivers ?? []) {
+    let box = riverBounds.get(river)
+    if (!box) {
+      box = [Infinity, -Infinity, Infinity, -Infinity]
+      for (const [a, l, half] of river) box = [Math.min(box[0], a - half), Math.max(box[1], a + half), Math.min(box[2], l - half), Math.max(box[3], l + half)]
+      riverBounds.set(river, box)
+    }
+    if (along < box[0] - reachM || along > box[1] + reachM || left < box[2] - reachM || left > box[3] + reachM) continue
+    for (let i = 1; i < river.length; i++) {
+      const [a0, l0, h0, y0] = river[i - 1], [a1, l1, h1, y1] = river[i], da = a1 - a0, dl = l1 - l0
+      const f = Math.min(1, Math.max(0, ((along - a0) * da + (left - l0) * dl) / Math.max(1e-6, da * da + dl * dl)))
+      const edge = Math.hypot(along - a0 - da * f, left - l0 - dl * f) - h0 - (h1 - h0) * f
+      if (edge < reachM && (!best || edge < best.edge)) best = { edge, level: (y0 + (y1 - y0) * f) / 10 }
+    }
+  }
+  return best
+}
+
+/** Ground cut down to the bed of a river. The measured grid is too wide to hold its banks. */
+export function cutRiver(y: number, river: RiverPoint, datumY: number): number {
+  const water = datumY + river.level
+  if (river.edge <= 0) return Math.min(y, water - RIVER_DEPTH_M * Math.min(1, -river.edge / 6))
+  return Math.min(y, water + Math.max(0, y - water) * (river.edge / RIVER_BANK_M))
+}
+
 const endOf = (t: Trackside) => t.startM + (t.rows - 1) * t.stepM
+
+/** The outer tracks on the viaduct in metres to the left and right of the line, or null beside it. */
+export function viaductTracks(t: TracksideJson, along: number): [number, number] | null {
+  const v = t.viaduct
+  if (!v || along < v.fromM || along > v.toM) return null
+  const u = Math.min(v.left.length - 1.001, (along - v.fromM) / t.stepM), i = Math.floor(u), f = u - i
+  return [(v.left[i] * (1 - f) + v.left[i + 1] * f) / 10, (v.right[i] * (1 - f) + v.right[i + 1] * f) / 10]
+}
 
 /** Whether the ground is measured there, at least `marginM` before the end of a measured part. */
 export function hasTrackside(t: Trackside, pastFoldM: number, marginM = 0): boolean {
@@ -77,7 +135,8 @@ export function tracksideShare(t: Trackside, pastFoldM: number, lateralM: number
   const ease = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c) }
   if (!hasTrackside(t, pastFoldM)) return 0
   const before = t.gap && pastFoldM <= t.gap[0], from = t.gap && !before ? t.gap[1] : t.startM, to = before ? t.gap![0] : endOf(t)
-  return ease((pastFoldM - from) / FADE_IN_M) * ease((to - pastFoldM) / FADE_OUT_M) * (1 - ease((lat - far) / SIDE_FADE_M))
+  const fadeIn = t.gap && !before && t.fadeM ? t.fadeM : FADE_IN_M, fadeOut = before && t.fadeM ? t.fadeM : FADE_OUT_M
+  return ease((pastFoldM - from) / fadeIn) * ease((to - pastFoldM) / fadeOut) * (1 - ease((lat - far) / SIDE_FADE_M))
 }
 
 /**
@@ -89,6 +148,7 @@ export function applyTrackside(t: Trackside, y: number, pastFoldM: number, later
   if (share <= 0) return y
   const lat = Math.abs(lateralM)
   const ground = surveyRailY + tracksideHeight(t, pastFoldM, lateralM)
+  if (t.viaduct && pastFoldM > t.viaduct.fromM && pastFoldM < t.viaduct.toM) return y + (ground - y) * share
   const depth = lat < OPENING_OUTER_M ? openingDepth(t, pastFoldM) : null
   if (depth !== null) {
     const u = Math.max(0, (lat - OPENING_HALF_M) / (OPENING_OUTER_M - OPENING_HALF_M))
