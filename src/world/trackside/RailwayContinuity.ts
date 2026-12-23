@@ -189,6 +189,8 @@ export interface RailwayContinuityContext {
   insideCity?(s: number, wx: number, wz: number): boolean
   isTerminusReturn?(s: number): boolean
   hasOverhead?(s: number): boolean
+  /** Whether the line fence also runs past the stop at `s`. */
+  stationFence?(s: number, side: -1 | 1): boolean
   catenarySteelMat?: THREE.Material
 }
 
@@ -581,7 +583,7 @@ export class RailwayContinuitySystem {
       if (ctx.isTerminusReturn?.(s) || ctx.nearLevelCrossing?.(s) || isSurveyedCorridor(s)) continue
       const smp = ctx.sampleLocal(s)
       if (smp.tunnelFactor > 0.18 || smp.viaductFactor > 0.22 ||
-          smp.snowShedFactor > 0.18 || smp.stationFactor > 0.08) continue
+          smp.snowShedFactor > 0.18 || (smp.stationFactor > 0.08 && !ctx.stationFence)) continue
       knots.push(smp)
     }
     let quadCount = 0
@@ -589,6 +591,7 @@ export class RailwayContinuitySystem {
       let px = 0, py0 = 0, py1 = 0, pz = 0, ps = -Infinity
       for (const smp of knots) {
         const s = smp.s
+        if (smp.stationFactor > 0.08 && !ctx.stationFence?.(s, side)) continue
         const lat = side < 0 ? -FENCE_LATERAL_OFFSET_M : ctx.track2LateralM(s) + FENCE_LATERAL_OFFSET_M
         if ((legScapeCover(s, side * 60)?.built ?? 1) < FENCE_MIN_BUILT) continue
         const wx = smp.worldPos.x + smp.flatRight.x * lat
