@@ -2634,38 +2634,53 @@ export interface BakedRoadChunkResult {
   keptTris: number
 }
 
+const SPLIT_STEP_IDX = 3 * 2_048
+
 /** Splits a runtime `Acc` into spatial grid chunks of `chunkM` m (kit-local XZ) for tight frustum & LOD culling; past `far.fromM` from the stop the chunks are `far.chunkM` wide. */
-export function splitAccByGrid(acc: Acc, chunkM: number, far?: { fromM: number; chunkM: number }): Acc[] {
+export function* splitAccByGridSteps(acc: Acc, chunkM: number, far?: { fromM: number; chunkM: number }): Generator<void, Acc[], void> {
   if (acc.idx.length === 0) return []
-  const chunks = new Map<string, { acc: Acc; vmap: Map<number, number> }>()
-  const copyVert = (dst: Acc, vmap: Map<number, number>, vi: number): number => {
-    let ni = vmap.get(vi)
-    if (ni !== undefined) return ni
-    ni = dst.pos.length / 3
-    vmap.set(vi, ni)
-    dst.pos.push(acc.pos[vi * 3], acc.pos[vi * 3 + 1], acc.pos[vi * 3 + 2])
-    dst.nrm.push(acc.nrm[vi * 3], acc.nrm[vi * 3 + 1], acc.nrm[vi * 3 + 2])
-    dst.tint.push(acc.tint[vi * 4], acc.tint[vi * 4 + 1], acc.tint[vi * 4 + 2], acc.tint[vi * 4 + 3])
-    dst.span.push(acc.span[vi * 2], acc.span[vi * 2 + 1])
+  interface Chunk { acc: Acc; id: number; shared: Map<number, number> }
+  const chunks = new Map<number, Chunk>()
+  const { pos, nrm, tint, span, idx } = acc
+  // Nearly every vertex belongs to one chunk: its first owner and place there need no map.
+  const owner = new Int32Array(pos.length / 3).fill(-1), place = new Int32Array(pos.length / 3)
+  const copyVert = (c: Chunk, vi: number): number => {
+    if (owner[vi] === c.id) return place[vi]
+    const known = owner[vi] >= 0 ? c.shared.get(vi) : undefined
+    if (known !== undefined) return known
+    const dst = c.acc, ni = dst.pos.length / 3
+    if (owner[vi] < 0) {
+      owner[vi] = c.id
+      place[vi] = ni
+    } else c.shared.set(vi, ni)
+    const p = vi * 3, t = vi * 4, s = vi * 2
+    dst.pos.push(pos[p], pos[p + 1], pos[p + 2])
+    dst.nrm.push(nrm[p], nrm[p + 1], nrm[p + 2])
+    dst.tint.push(tint[t], tint[t + 1], tint[t + 2], tint[t + 3])
+    dst.span.push(span[s], span[s + 1])
     return ni
   }
-  const inv = 1 / Math.max(1, chunkM)
-  for (let i = 0; i < acc.idx.length; i += 3) {
-    const i0 = acc.idx[i], i1 = acc.idx[i + 1], i2 = acc.idx[i + 2]
-    const cx = (acc.pos[i0 * 3] + acc.pos[i1 * 3] + acc.pos[i2 * 3]) / 3
-    const cz = (acc.pos[i0 * 3 + 2] + acc.pos[i1 * 3 + 2] + acc.pos[i2 * 3 + 2]) / 3
-    const key = far && Math.hypot(cx, cz) > far.fromM
-      ? `far${Math.floor(cx / far.chunkM)},${Math.floor(cz / far.chunkM)}`
-      : `${Math.floor(cx * inv)},${Math.floor(cz * inv)}`
-    let entry = chunks.get(key)
-    if (!entry) chunks.set(key, (entry = { acc: newAcc(), vmap: new Map() }))
-    entry.acc.idx.push(
-      copyVert(entry.acc, entry.vmap, i0),
-      copyVert(entry.acc, entry.vmap, i1),
-      copyVert(entry.acc, entry.vmap, i2)
-    )
+  const near = Math.max(1, chunkM)
+  for (let i = 0; i < idx.length; i += 3) {
+    if (i % SPLIT_STEP_IDX === 0 && i > 0) yield
+    const i0 = idx[i], i1 = idx[i + 1], i2 = idx[i + 2]
+    const cx = (pos[i0 * 3] + pos[i1 * 3] + pos[i2 * 3]) / 3
+    const cz = (pos[i0 * 3 + 2] + pos[i1 * 3 + 2] + pos[i2 * 3 + 2]) / 3
+    const isFar = far !== undefined && cx * cx + cz * cz > far.fromM * far.fromM
+    const cell = isFar ? far.chunkM : near
+    const key = ((Math.floor(cx / cell) + 4096) * 8192 + Math.floor(cz / cell) + 4096) * 2 + (isFar ? 1 : 0)
+    let c = chunks.get(key)
+    if (!c) chunks.set(key, (c = { acc: newAcc(), id: chunks.size, shared: new Map() }))
+    c.acc.idx.push(copyVert(c, i0), copyVert(c, i1), copyVert(c, i2))
   }
-  return [...chunks.values()].map((e) => e.acc)
+  return [...chunks.values()].map((c) => c.acc)
+}
+
+export function splitAccByGrid(acc: Acc, chunkM: number, far?: { fromM: number; chunkM: number }): Acc[] {
+  const steps = splitAccByGridSteps(acc, chunkM, far)
+  let r = steps.next()
+  while (!r.done) r = steps.next()
+  return r.value
 }
 
 type AnyVertexAttr = THREE.BufferAttribute | THREE.InterleavedBufferAttribute

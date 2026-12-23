@@ -262,6 +262,9 @@ function lineFoot(proj: { footX: number; footZ: number; viaductFactor: number; t
   return footScratch
 }
 
+/** Row stride of a terrain grid vertex key. */
+const GRID_KEY_ROW = 2 ** 24
+
 /**
  * Single Authoritative Continuous World Surface (`UnifiedWorldSurface`):
  * Provides ONE canonical world-space height & biome/landform evaluator `evaluateWorldSurface(wx, wz)`
@@ -799,24 +802,35 @@ export class UnifiedWorldSurface {
   public sampleGridTriangleHeight(
     wx: number,
     wz: number,
-    gridStep: number
+    gridStep: number,
+    memo?: Map<number, number>
   ): { y: number; slope: number; dhdx: number; dhdz: number } {
     const gx = Math.floor(wx / gridStep) * gridStep
     const gz = Math.floor(wz / gridStep) * gridStep
     const u = clamp((wx - gx) / gridStep, 0, 1)
     const v = clamp((wz - gz) / gridStep, 0, 1)
 
-    const y10 = this.evaluateWorldSurface(gx + gridStep, gz).height
-    const y01 = this.evaluateWorldSurface(gx, gz + gridStep).height
+    const col = Math.round(gx / gridStep), row = Math.round(gz / gridStep)
+    const vertexY = (i: number, j: number): number => {
+      const key = (row + j) * GRID_KEY_ROW + col + i
+      const hit = memo?.get(key)
+      if (hit !== undefined) return hit
+      const y = this.evaluateWorldSurface(gx + i * gridStep, gz + j * gridStep).height
+      memo?.set(key, y)
+      return y
+    }
+
+    const y10 = vertexY(1, 0)
+    const y01 = vertexY(0, 1)
 
     if (u + v <= 1.0) {
-      const y00 = this.evaluateWorldSurface(gx, gz).height
+      const y00 = vertexY(0, 0)
       const dhdx = (y10 - y00) / gridStep
       const dhdz = (y01 - y00) / gridStep
       const y = y00 + (y10 - y00) * u + (y01 - y00) * v
       return { y, slope: Math.hypot(dhdx, dhdz), dhdx, dhdz }
     } else {
-      const y11 = this.evaluateWorldSurface(gx + gridStep, gz + gridStep).height
+      const y11 = vertexY(1, 1)
       const dhdx = (y11 - y01) / gridStep
       const dhdz = (y11 - y10) / gridStep
       const y = y11 + (y01 - y11) * (1.0 - u) + (y10 - y11) * (1.0 - v)

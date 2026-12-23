@@ -37,7 +37,7 @@ import {
   ROAD_LIFT_M,
   ROAD_SPLAT_HANDOFF_CUTOFF_M,
   TRAM_DETAIL_MAX_DIST_M,
-  splitAccByGrid,
+  splitAccByGridSteps,
   splitBakedRoadGeometry
 } from './StationKitGeometry'
 import { STATION_KIT_B_LOD_M, type StationKitMaterials, createStationKitMaterials } from './StationKitMaterials'
@@ -134,7 +134,7 @@ export interface StationSplineLike {
 
 export interface StationSurfaceLike {
   sampleTerrainHeight(wx: number, wz: number): number
-  sampleGridTriangleHeight(wx: number, wz: number, gridStep: number): { y: number }
+  sampleGridTriangleHeight(wx: number, wz: number, gridStep: number, memo?: Map<number, number>): { y: number }
   sampleRing0TriangleHeight?(s: number, lateralM: number, memo?: Map<number, number>): { y: number; slope: number }
   evaluateWorldSurface(wx: number, wz: number): { nearestS: number; lateralM: number; height?: number }
   swapCache?(next: unknown): unknown
@@ -282,6 +282,8 @@ export function kitGamePath(spline: StationSplineLike, stopS: number, anchor: TH
       brk.push(s === s0)
     }
   }
+  let branch = 0
+  const run = brk.map((b) => (b ? ++branch : branch))
   const cells = new Map<number, number[]>()
   const key = (i: number, j: number) => (i + 4096) * 8192 + (j + 4096)
   for (let k = 1; k < xs.length; k++) {
@@ -308,7 +310,8 @@ export function kitGamePath(spline: StationSplineLike, stopS: number, anchor: TH
   return (x, z) => {
     const list = cells.get(key(Math.floor(x / PATH_CELL_M), Math.floor(z / PATH_CELL_M))) ?? far(x, z)
     let best = Infinity, bs = stopS, bl = 0
-    for (const k of list) {
+    for (let i = 0; i < list.length; i++) {
+      const k = list[i]
       const ax = xs[k - 1], az = zs[k - 1], dx = xs[k] - ax, dz = zs[k] - az
       const q = dx * dx + dz * dz
       const t = q > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / q)) : 0
@@ -319,6 +322,13 @@ export function kitGamePath(spline: StationSplineLike, stopS: number, anchor: TH
         bs = ss[k - 1] + (ss[k] - ss[k - 1]) * t
         const len = Math.sqrt(q) || 1
         bl = (px * dz - pz * dx) / len
+      } else {
+        // Points lie at most PATH_STEP_M apart, so the next few segments cannot come closer than the best one.
+        const skip = Math.floor((Math.sqrt(d) - Math.sqrt(best)) / PATH_STEP_M) - 1
+        if (skip > 0) {
+          const end = Math.min(list.length - 1, i + skip)
+          if (list[end] - k === end - i && run[list[end]] === run[k]) i = end
+        }
       }
     }
     return { s: bs, left: bl }
@@ -332,6 +342,8 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
   const foldAlong = reversalFoldAlong(stopS)
   const fx = smp.tangent.x / fl, fz = smp.tangent.z / fl
   const path = kitGamePath(spline, stopS, anchor)
+  // Neighbouring points share the corners of one terrain triangle.
+  const ring0Memo = new Map<number, number>(), ring1Memo = new Map<number, number>(), ring2Memo = new Map<number, number>()
   return {
     fx,
     fz,
@@ -356,11 +368,11 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       const sample = () => {
         const ev = surface.evaluateWorldSurface(wx, wz)
         const mid = typeof ev.height === 'number' ? ev.height : surface.sampleTerrainHeight(wx, wz)
-        const t1 = surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M).y
-        const t2 = surface.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M).y
+        const t1 = surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M, ring1Memo).y
+        const t2 = surface.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M, ring2Memo).y
         const absLat = Math.abs(ev.lateralM)
         const inRing0 = absLat <= RING0_MAX_LATERAL_M && Boolean(surface.sampleRing0TriangleHeight)
-        const t0 = inRing0 ? surface.sampleRing0TriangleHeight!(ev.nearestS, ev.lateralM).y : mid
+        const t0 = inRing0 ? surface.sampleRing0TriangleHeight!(ev.nearestS, ev.lateralM, ring0Memo).y : mid
         if (inRing0) placerWork.samples++
         // Match the actual rendered concentric ring rather than lifting Ring 1 valleys up to coarse Ring 2 triangles.
         let rendered = t1
@@ -1102,16 +1114,16 @@ export class StationSurroundingsSystem {
       yield* this.buildYard(kit, data, graph, placer, ex, paved)
       yield* buildRoads(data, placer, ex, paved, reachM, { omitCorridorRoads: Boolean(kit.roadSplatTexture) })
       yield* buildTram(data, placer, ex, paved, ROAD_MAX_DIST_M)
-      accs.roads.push(...splitAccByGrid(paved, KIT_ROAD_OUTER_CHUNK_M))
+      accs.roads.push(...(yield* splitAccByGridSteps(paved, KIT_ROAD_OUTER_CHUNK_M)))
     } else {
       yield* buildRails(data, placer, ex, paved, data.railM ?? ROAD_MAX_DIST_M, undefined, graph, { rail3dAcc, sleeper3dAcc })
       yield* this.buildYard(kit, data, graph, placer, ex, paved)
-      accs.roads.push(...splitAccByGrid(paved, KIT_RAIL_CHUNK_M, KIT_RAIL_FAR))
+      accs.roads.push(...(yield* splitAccByGridSteps(paved, KIT_RAIL_CHUNK_M, KIT_RAIL_FAR)))
     }
-    for (const chunk of splitAccByGrid(rail3dAcc, KIT_RAIL_3D_CHUNK_M)) {
+    for (const chunk of yield* splitAccByGridSteps(rail3dAcc, KIT_RAIL_3D_CHUNK_M)) {
       roadDetailSpecs.push({ acc: chunk, cullM: KIT_RAIL_3D_CULL_M, tag: 'rails3d' })
     }
-    for (const chunk of splitAccByGrid(sleeper3dAcc, KIT_RAIL_SLEEPER_CHUNK_M)) {
+    for (const chunk of yield* splitAccByGridSteps(sleeper3dAcc, KIT_RAIL_SLEEPER_CHUNK_M)) {
       roadDetailSpecs.push({ acc: chunk, cullM: KIT_RAIL_SLEEPER_CULL_M, tag: 'sleepers3d' })
     }
     kit.progress = 0.5

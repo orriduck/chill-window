@@ -16,6 +16,8 @@ export {
   getPlayerFlagshipSpec,
   getTrainModelSpec,
   resolveRegionalParkedTrainSpec,
+  resolveYardTrainModel,
   resolveRegionalPassingTrainSpec,
-  type ParkedTrainModelSpec
+  type ParkedTrainModelSpec,
+  type YardTrainModel
 } from './TrainModelRegistry'

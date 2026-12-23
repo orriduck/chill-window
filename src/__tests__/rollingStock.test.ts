@@ -13,6 +13,7 @@ import {
   getPlayerFlagshipSpec,
   getTrainModelSpec,
   resolveRegionalParkedTrainSpec,
+  resolveYardTrainModel,
   resolveRegionalPassingTrainSpec,
   type PassingShapeId,
   type TrainModelId
@@ -182,6 +183,12 @@ describe('Layer 2 Rolling Stock Registry & Multi-Country National Specs', () => 
     passing.setModelForTest('cr400bf-fuxing')
     expect(visibleNames().every((n) => !/_(cr220j|avelia-liberty|tgv-m)$/.test(n))).toBe(true)
     passing.dispose()
+  })
+
+  it('fills Swiss yards with the Giruno and every other yard with its regional parked shape', () => {
+    expect(resolveYardTrainModel('Switzerland', 'Europe')).toMatchObject({ spec: { id: 'sbb-giruno-rabe501' }, loco: 'locomotive', coach: 'coach-lounge' })
+    expect(resolveYardTrainModel('Austria', 'Central Europe')).toMatchObject({ spec: { id: 'sncf-tgv-m' }, loco: 'passing-tgv-m-power' })
+    expect(resolveYardTrainModel('USA', 'North America').coach).toBe('passing-avelia-liberty-coach')
   })
 
   it('resolves every global station region to a valid dedicated parked GLB shape whose files exist on disk', () => {

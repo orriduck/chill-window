@@ -447,3 +447,20 @@ export function resolveRegionalParkedTrainSpec(
 
   return TRAIN_MODEL_REGISTRY['sncf-tgv-m'] as ParkedTrainModelSpec
 }
+
+/** Models and livery of the trains that stand in a mapped yard. */
+export interface YardTrainModel {
+  spec: TrainModelSpec
+  loco: ModelKey
+  coach: ModelKey
+}
+
+/** A yard in the home country of the Giruno holds Giruno trains; every other yard holds the regional parked shape. */
+export function resolveYardTrainModel(stationCountry?: string | null, continentBand?: string | null): YardTrainModel {
+  const giruno = TRAIN_MODEL_REGISTRY['sbb-giruno-rabe501']
+  if (stationCountry === giruno.country) {
+    return { spec: giruno, loco: giruno.assetPack.locomotiveModel, coach: giruno.assetPack.saloonModel }
+  }
+  const spec = resolveRegionalParkedTrainSpec(stationCountry, continentBand)
+  return { spec, ...PASSING_SHAPE_MODELS[spec.passingShape] }
+}
