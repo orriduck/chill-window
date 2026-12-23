@@ -1,6 +1,7 @@
-import { departureProfileHeight, type DepartureProfile } from '../railProfile'
-
-/** Ground beside a surveyed departure line (`trackside` of the terrain file, tools/station-refs/trackside.py). */
+/**
+ * Ground beside a surveyed line (`trackside` of the terrain file, tools/station-refs/trackside.py). Distances along it are
+ * metres past the fold of a reversing station, or metres along from the stop of a through station (negative on the arrival side).
+ */
 export interface TracksideJson {
   startM: number
   stepM: number
@@ -8,6 +9,8 @@ export interface TracksideJson {
   unitM: number
   /** Streets and streams under the line: [start, end] past the fold and their ground over the rail. */
   openings?: readonly (readonly [number, number, number])[]
+  /** Not measured: the yard of a through station that has data on both sides. */
+  gap?: readonly [number, number]
 }
 
 export interface Trackside extends TracksideJson {
@@ -34,7 +37,7 @@ export const COVER_CEILING_M = 6.3
 export function makeTrackside(meta: TracksideJson, h: Int8Array): Trackside {
   const rows = h.length / (2 * meta.offsets.length)
   if (!Number.isInteger(rows)) throw new Error(`trackside: ${h.length} heights do not fill rows of ${2 * meta.offsets.length}`)
-  return { startM: meta.startM, stepM: meta.stepM, offsets: meta.offsets, unitM: meta.unitM, ...(meta.openings ? { openings: meta.openings } : {}), h, rows }
+  return { startM: meta.startM, stepM: meta.stepM, offsets: meta.offsets, unitM: meta.unitM, ...(meta.openings ? { openings: meta.openings } : {}), ...(meta.gap ? { gap: meta.gap } : {}), h, rows }
 }
 
 export function tracksideFromJson(json: TracksideJson & { h: string }): Trackside {
@@ -60,22 +63,32 @@ export function openingDepth(t: Trackside, pastFoldM: number): number | null {
   return null
 }
 
+const endOf = (t: Trackside) => t.startM + (t.rows - 1) * t.stepM
+
+/** Whether the ground is measured there, at least `marginM` before the end of a measured part. */
+export function hasTrackside(t: Trackside, pastFoldM: number, marginM = 0): boolean {
+  if (pastFoldM < t.startM || pastFoldM > endOf(t) - marginM) return false
+  return !t.gap || pastFoldM <= t.gap[0] - marginM || pastFoldM >= t.gap[1]
+}
+
 /** Share of the surveyed ground at a point: 0 at the bed and outside the measured stretch. */
 export function tracksideShare(t: Trackside, pastFoldM: number, lateralM: number): number {
-  const lat = Math.abs(lateralM), far = t.offsets[t.offsets.length - 1], endM = t.startM + (t.rows - 1) * t.stepM
+  const lat = Math.abs(lateralM), far = t.offsets[t.offsets.length - 1]
   const ease = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c) }
-  return ease((pastFoldM - t.startM) / FADE_IN_M) * ease((endM - pastFoldM) / FADE_OUT_M) * (1 - ease((lat - far) / SIDE_FADE_M))
+  if (!hasTrackside(t, pastFoldM)) return 0
+  const before = t.gap && pastFoldM <= t.gap[0], from = t.gap && !before ? t.gap[1] : t.startM, to = before ? t.gap![0] : endOf(t)
+  return ease((pastFoldM - from) / FADE_IN_M) * ease((to - pastFoldM) / FADE_OUT_M) * (1 - ease((lat - far) / SIDE_FADE_M))
 }
 
 /**
- * Terrain height beside the departure line. `y` is the height without the survey, `railY` the drawn rail,
- * `stopRailY` the rail at the stop. Inside a covered stretch (`cover` 0..1) the ground closes over the bore.
+ * Terrain height beside the line. `y` is the height without the survey, `railY` the drawn rail,
+ * `surveyRailY` the surveyed one. Inside a covered stretch (`cover` 0..1) the ground closes over the bore.
  */
-export function applyTrackside(t: Trackside, profile: DepartureProfile, y: number, pastFoldM: number, lateralM: number, railY: number, stopRailY: number, cover: number): number {
+export function applyTrackside(t: Trackside, y: number, pastFoldM: number, lateralM: number, railY: number, surveyRailY: number, cover: number): number {
   const share = tracksideShare(t, pastFoldM, lateralM)
   if (share <= 0) return y
   const lat = Math.abs(lateralM)
-  const ground = stopRailY + departureProfileHeight(profile, pastFoldM) + tracksideHeight(t, pastFoldM, lateralM)
+  const ground = surveyRailY + tracksideHeight(t, pastFoldM, lateralM)
   const depth = lat < OPENING_OUTER_M ? openingDepth(t, pastFoldM) : null
   if (depth !== null) {
     const u = Math.max(0, (lat - OPENING_HALF_M) / (OPENING_OUTER_M - OPENING_HALF_M))

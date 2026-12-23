@@ -10,11 +10,24 @@ import { LINES_INDEX, lineOutput, lineSettings, linesIndex } from './lines.mjs'
 
 export const PROFILE_STEP_M = 100
 const SMOOTH_M = 60
+const GAP_FILL_M = 25
 const REACH_M = 87_000
+
+/** A straight grade across each hole of the survey that is wider than the smoothing: without it the rail makes a step there. */
+function fillGaps(pts) {
+  return pts.flatMap((a, i) => {
+    const b = pts[i + 1], n = b ? Math.round((b[0] - a[0]) / GAP_FILL_M) : 0
+    if (!b || b[0] - a[0] <= SMOOTH_M * 1.5) return [a]
+    return [a, ...Array.from({ length: n - 1 }, (_, k) => {
+      const t = (k + 1) / n
+      return [a[0] + (b[0] - a[0]) * t, null, null, null, null, a[5] + (b[5] - a[5]) * t]
+    })]
+  })
+}
 
 /** Heights over the buffer stop in cm, every PROFILE_STEP_M, smoothed along the line. */
 export function smoothProfile(samples, { stepM = PROFILE_STEP_M, sigmaM = SMOOTH_M, reachM = REACH_M } = {}) {
-  const pts = samples.filter((s) => s[5] !== null && s[5] !== undefined)
+  const pts = fillGaps(samples.filter((s) => s[5] !== null && s[5] !== undefined))
   const zero = pts[0][5]
   const out = []
   let lo = 0

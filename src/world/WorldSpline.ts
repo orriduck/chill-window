@@ -32,8 +32,9 @@ import {
   terminusFoldNear,
   type TerminusFold
 } from './terminus'
-import { departureProfile, departureProfileHeight, departureTunnelFactor, type DepartureProfile } from './railProfile'
+import { departureProfile, departureTunnelFactor, type DepartureProfile } from './railProfile'
 import { realTrackCurvatureAt } from './realTrack'
+import { isThroughTrackside, surveyLift, surveyPast, surveyedElevation, surveyedLineAt } from './surveyedRail'
 
 export const MIN_CURVE_RADIUS_M = 480
 export const MAX_CURVATURE = 1 / MIN_CURVE_RADIUS_M
@@ -41,8 +42,8 @@ export const MAX_TRACK_GRADE = 0.018
 export const STATION_STRAIGHT_HALF_M = 340
 export const FLOATING_ORIGIN_THRESHOLD_M = 400
 
-/** Longest reach of a surveyed departure profile past the fold. */
-const PROFILE_REACH_M = 86_000
+/** The two lines of a reversing station share one height, then part, within this distance past the fold. */
+const FOLD_HEIGHT_REACH_M = 3_000
 const CITY_COVER_REACH_M = 13_000
 
 const STEP_M = 4.0 // RK4 + cubic Hermite at 4.0m on R >= 480m has <0.01mm error and 2x faster coverage across 420 km!
@@ -221,11 +222,10 @@ export function computeTunnelFactor(s: number): number {
   return Math.max(legTunnelFactor(s), surveyedTunnelFactor(s))
 }
 
-/** Tunnels of a surveyed departure line. */
+/** Tunnels of a surveyed line. */
 export function surveyedTunnelFactor(s: number): number {
-  const f = terminusFoldBefore(s, PROFILE_REACH_M)
-  const p = f && foldProfile(f)
-  return p ? departureTunnelFactor(p, s - f.foldS) : 0
+  const at = surveyedLineAt(s)
+  return at ? departureTunnelFactor(at.l.profile!, surveyPast(at.l, at.past)) : 0
 }
 
 /** Under the streets of a kit city the line runs in a concrete box, in the mountains in a rock bore. */
@@ -244,7 +244,7 @@ export function isBelowWaterPlane(s: number): boolean {
 /** Beside a surveyed city line the station kit draws the walls and fences. */
 export function isSurveyedCorridor(s: number): boolean {
   const f = terminusFoldBefore(s, CITY_COVER_REACH_M + 700)
-  return f !== null && foldProfile(f) !== null
+  return (f !== null && foldProfile(f) !== null) || isThroughTrackside(s)
 }
 
 function legTunnelFactor(s: number): number {
@@ -418,23 +418,20 @@ function foldProfile(f: TerminusFold): DepartureProfile | null {
   return departureProfile(GLOBAL_STATIONS[f.stationIndex1Based - 1].id)
 }
 
-/** Height of the departure line beyond the shared yard: the surveyed profile where the station has one. */
-function departureElevation(s: number, f: TerminusFold, p: DepartureProfile): number {
-  const d = s - f.foldS
-  const w = smootherstep(p.releaseM[0], p.releaseM[1], d)
-  const real = w < 1 ? evaluateBaseElevation(f.stopS) + departureProfileHeight(p, d) : 0
-  return w > 0 ? real * (1 - w) + evaluateBaseElevation(s) * w : real
+/** How far the drawn rail and the general land stand over the general line, after a survey that ends at a stop. */
+export function evaluateSurveyLift(s: number): number {
+  return surveyLift(s, evaluateBaseElevation)
 }
 
 /** Track height of the drawn path: the return range and the shared yard take the mirrored inbound height. */
 export function evaluateElevation(s: number): number {
-  const f = terminusFoldBefore(s, PROFILE_REACH_M)
-  if (!f) return evaluateBaseElevation(s)
+  const f = terminusFoldBefore(s, FOLD_HEIGHT_REACH_M)
+  const own = () => surveyedElevation(s, evaluateBaseElevation)
+  if (!f) return own()
   const profile = foldProfile(f)
   const shared = profile?.sharedM ?? TERMINUS_SHARED_HEIGHT_M
   const part = profile?.partM ?? TERMINUS_HEIGHT_PART_M
   const d = s - f.foldS
-  const own = () => (profile ? departureElevation(s, f, profile) : evaluateBaseElevation(s))
   if (d >= shared + part) return own()
   const mirrored = evaluateBaseElevation(2 * f.foldS - s)
   const w = smootherstep(shared, shared + part, d)
@@ -737,6 +734,8 @@ export function sampleCorridorTerrainHeight(
   crownBelowRailM = TRACK_CROWN_BELOW_RAIL_M
 ): number {
   const absLat = Math.abs(lateralM)
+  const surveyLiftM = evaluateSurveyLift(s)
+  trackElev -= surveyLiftM
   const w = sampleLandformWeights(s, lateralM)
 
   // Domain-warped craggy multi-octave ridges (eliminates smooth clay hills!)
@@ -885,7 +884,7 @@ export function sampleCorridorTerrainHeight(
     naturalY = naturalY * (1 - blendStation) + stationGradeY * blendStation
   }
 
-  return naturalY * (1 - roadbedFlat) + trackCrownY * roadbedFlat
+  return naturalY * (1 - roadbedFlat) + trackCrownY * roadbedFlat + surveyLiftM
 }
 
 /**

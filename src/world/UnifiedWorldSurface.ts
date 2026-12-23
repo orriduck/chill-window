@@ -13,6 +13,7 @@ import {
   computeTunnelFactor,
   computeViaductFactor,
   evaluateElevation,
+  evaluateSurveyLift,
   sampleCorridorTerrainHeight,
   type SplineSample
 } from './WorldSpline'
@@ -641,12 +642,13 @@ export class UnifiedWorldSurface {
     const lw = sampleLandformWeightsInto(proj.s, clampedLat, this.tmpLandformScratch)
     const corridorBlend = 1.0 - smoothstep(CORRIDOR_BLEND_INNER_M, CORRIDOR_BLEND_OUTER_M, absLat)
 
+    const lift = evaluateSurveyLift(proj.s)
     const macroY = applyRegionPlainMacro(
       evaluateMacroWorldHeight(
         wx,
         wz,
         proj.lateralM,
-        proj.trackElev,
+        proj.trackElev - lift,
         lw,
         proj.isMegaBridge,
         proj.frozenLake,
@@ -657,7 +659,7 @@ export class UnifiedWorldSurface {
       proj.lateralM,
       wx,
       wz
-    )
+    ) + lift
 
     if (corridorBlend <= 0.0001) {
       return applyStationKitFlatten(applyLegScape(macroY, proj.s, proj.lateralM, proj.trackElev, wx, wz, proj.tunnelFactor, this.cache), proj.s, proj.lateralM, proj.trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
@@ -734,12 +736,13 @@ export class UnifiedWorldSurface {
     const lw = sampleLandformWeights(proj.s, clampedLat)
     const corridorBlend = 1.0 - smoothstep(CORRIDOR_BLEND_INNER_M, CORRIDOR_BLEND_OUTER_M, absLat)
 
+    const lift = evaluateSurveyLift(proj.s)
     const macroY = applyRegionPlainMacro(
       evaluateMacroWorldHeight(
         wx,
         wz,
         proj.lateralM,
-        proj.trackElev,
+        proj.trackElev - lift,
         lw,
         proj.isMegaBridge,
         proj.frozenLake,
@@ -750,7 +753,7 @@ export class UnifiedWorldSurface {
       proj.lateralM,
       wx,
       wz
-    )
+    ) + lift
 
     let corridorY = macroY
     if (corridorBlend > 0.0001) {

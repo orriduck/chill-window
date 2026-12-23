@@ -9,7 +9,7 @@ export interface DepartureProfile {
   /** Length over which the departure line then takes the surveyed height. */
   partM: number
   /** The surveyed height gives way to the general line between these distances past the fold. */
-  releaseM: readonly [number, number]
+  releaseM?: readonly [number, number]
   /** Distance past the fold minus surveyed distance from the buffer stop. */
   leadM: number
   openSide: -1 | 1 | 0
@@ -32,6 +32,11 @@ export function departureProfile(stationId: string): DepartureProfile | null {
   return PROFILES[stationId] ?? null
 }
 
+/** Side with the open view on the surveyed line beside a station: the one that arrives at negative distances, else the one that departs. */
+export function openSideAt(stationId: string, along: number): -1 | 1 | 0 {
+  return MEASURED_LINES.find((l) => (along < 0 ? l.to : l.from) === stationId)?.openSide ?? 0
+}
+
 /** Surveyed height over the stop in metres, `pastFoldM` past the fold. A cubic B-spline keeps the grade free of kinks. */
 export function departureProfileHeight(p: DepartureProfile, pastFoldM: number): number {
   const u = Math.max(0, (pastFoldM - p.leadM) / RAIL_PROFILE_STEP_M)
@@ -44,7 +49,7 @@ export function departureProfileHeight(p: DepartureProfile, pastFoldM: number): 
 /** 0..1 inside a surveyed tunnel, over the same ramps as the tunnels of the general line. */
 export function departureTunnelFactor(p: DepartureProfile, pastFoldM: number): number {
   const d = pastFoldM - p.leadM
-  if (pastFoldM > p.releaseM[0]) return 0
+  if (p.releaseM && pastFoldM > p.releaseM[0]) return 0
   let out = 0
   for (const [a, b] of p.tunnels) {
     if (b - a < TUNNEL_MIN_M || a + p.leadM < p.sharedM + p.partM || d < a - 20 || d > b + 20) continue

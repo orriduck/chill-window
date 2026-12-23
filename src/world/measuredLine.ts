@@ -10,12 +10,25 @@ export interface MeasuredLine {
   profile?: {
     sharedM: number
     partM: number
-    releaseM: readonly [number, number]
+    releaseM?: readonly [number, number]
     lowM: number
     cm: readonly number[]
     tunnels: readonly (readonly [number, number])[]
     bridges: readonly (readonly [number, number])[]
   }
+  /** Set when the survey reaches the stop at `to`: the rail then keeps its real height into that station. */
+  arrive?: {
+    /** Surveyed distance of the stop. */
+    surveyM: number
+    /** Here the survey is stretched to the length of the game leg. */
+    fitM: readonly [number, number]
+    /** After the stop the rail returns to the general line over this distance. */
+    easeOutM: number
+    /** Ground beside the line, in metres along from the stop. */
+    trackside?: { fromM: number; toM: number }
+  }
+  /** Ground beside the line behind `from`. */
+  trackside?: { fromM: number; toM: number }
   scape?: {
     startM: number
     stepM: number

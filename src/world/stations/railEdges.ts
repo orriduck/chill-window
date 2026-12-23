@@ -1,5 +1,5 @@
 import { decodeKitRoad, orientTri, pushVert, rgb, EDGE_CONCRETE_CODE, EDGE_HEDGE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, SURF_PLAIN, type Acc, type KitPlacer, type StationKitData } from './StationKitGeometry'
-import { openingDepth, type Trackside } from './trackside'
+import { hasTrackside, openingDepth, type Trackside } from './trackside'
 
 /**
  * What stands between a surveyed line and the land beside it. The kind follows from the measured ground and the
@@ -109,12 +109,12 @@ function pointsAlong(flat: readonly number[], offset: number, step: number, visi
 const hash = (n: number) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v) }
 
 /** Builds the edges into one accumulator per stretch of `EDGE_CHUNK_M` and returns the trees of the rims as [along, left] in decimetres. */
-export function buildRailEdges(kit: StationKitData, placer: KitPlacer, side: Trackside, covered: (pastFoldM: number) => boolean, chunkOf: (index: number) => Acc, style: EdgeStyle, openSide: -1 | 1 | 0): number[] {
+export function buildRailEdges(kit: StationKitData, placer: KitPlacer, side: Trackside, covered: (pastFoldM: number) => boolean, chunkOf: (index: number) => Acc, style: EdgeStyle, openSide: (pastFoldM: number) => -1 | 1 | 0): number[] {
   const first = side.startM, last = side.startM + (side.rows - 1) * side.stepM - 100
   const rows: EdgeRow[] = []
   for (let past = first; past <= last; past += ROW_M) {
     const p = placer.departure!(past)
-    rows.push({ past, x: p.x, z: p.z, y: p.y, rx: -p.lx, rz: -p.lz, open: !covered(past) && !covered(past - 6) && !covered(past + 6) && openingDepth(side, past) === null })
+    rows.push({ past, x: p.x, z: p.z, y: p.y, rx: -p.lx, rz: -p.lz, open: hasTrackside(side, past, 100) && !covered(past) && !covered(past - 6) && !covered(past + 6) && openingDepth(side, past) === null })
   }
   const toWorld = (a: number, l: number): [number, number] => [placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l]
   const houses = new PointGrid(20), roads = new PointGrid(20)
@@ -157,7 +157,7 @@ export function buildRailEdges(kit: StationKitData, placer: KitPlacer, side: Tra
       if (!r.open || eased[i] > TRACK_REACH_M) return 'none'
       return edgeKind(over(i, eased[i] + 6), over(i, eased[i] + 14), houses.within(...at(i, eased[i] + 12), HOUSE_REACH_M - 12))
     }), MIN_RUN_ROWS)
-    const noiseTop = openSide === sign ? style.openNoiseWallM : style.noiseWallM
+    const noiseTop = (k: number) => (openSide(rows[k].past) === sign ? style.openNoiseWallM : style.noiseWallM)
     const raw = rows.map((_, i) => (kinds[i] === 'bank' ? footOf((lat) => over(i, lat), eased[i]) : eased[i]))
     const foot = raw.map((_, i) => { let v = 0, n = 0; for (let k = Math.max(0, i - 2); k <= Math.min(rows.length - 1, i + 2); k++) { v += Math.min(raw[k], raw[i] + 1); n++ } return Math.max(v / n, eased[i]) })
     const strips = new StripSet(chunkOf)
@@ -181,7 +181,7 @@ export function buildRailEdges(kit: StationKitData, placer: KitPlacer, side: Tra
         const tall = Math.max(top(i), top(i + 1)) > TALL_WALL_M
         strips.add('bank', tall ? 1 : 0, chunk, i, both((k) => point(k, foot[k], low(k), top(k))), (acc, pts) => bankWall(acc, pts, sign, tall))
       } else if (kind === 'noise' && !roads.within(...at(i, foot[i]), 1)) {
-        strips.add('noise', 0, chunk, i, both((k) => point(k, foot[k], low(k), noiseTop)), (acc, pts) => noiseWall(acc, pts, sign))
+        strips.add('noise', 0, chunk, i, both((k) => point(k, foot[k], low(k), noiseTop(k))), (acc, pts) => noiseWall(acc, pts, sign))
       } else if (kind === 'rail') {
         strips.add('rail', 0, chunk, i, both((k) => { const g = over(k, foot[k]); return point(k, foot[k], g, g + RAIL_TOP_M) }), (acc, pts) => pipeRail(acc, pts, RAIL_COLOUR))
         const patch = Math.floor(i / 4)

@@ -50,7 +50,7 @@ describe('edges along a line', () => {
   const side = makeTrackside({ startM: 0, stepM: 10, offsets: [4, 45], unitM: 0.1 }, new Int8Array(61 * 4))
   const build = (kit: Partial<StationKitData>, covered = false) => {
     const acc = newAcc()
-    const trees = buildRailEdges({ roads: [], ...kit } as StationKitData, placer, side, () => covered, () => acc, SWISS_EDGES, -1)
+    const trees = buildRailEdges({ roads: [], ...kit } as StationKitData, placer, side, () => covered, () => acc, SWISS_EDGES, () => -1)
     return { acc, trees }
   }
 

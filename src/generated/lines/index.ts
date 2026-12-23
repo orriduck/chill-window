@@ -10,7 +10,9 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     to: 'sargans',
     openSide: -1,
     leadM: 47,
-    profile: { sharedM: 1170, partM: 520, releaseM: [76000,86000], lowM: 6800, cm: profile0.CM, tunnels: profile0.TUNNELS, bridges: profile0.BRIDGES },
+    profile: { sharedM: 1170, partM: 520, lowM: 6800, cm: profile0.CM, tunnels: profile0.TUNNELS, bridges: profile0.BRIDGES },
+    arrive: { surveyM: 90050, fitM: [76000,80600], easeOutM: 24000, trackside: { fromM: -9600, toM: -2050 } },
+    trackside: { fromM: 1300, toM: 13800 },
     scape: { ...scape0, lakes: [[10600,45000,-2],[58600,75500,11]] },
     towns: () => import('./zurich-sargans/towns').then((m) => m.TOWNS)
   }

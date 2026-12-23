@@ -17,8 +17,13 @@ export function linesIndex() {
     if (has('profile')) {
       const { sharedM, partM, releaseM, lowM } = c.profile
       imports.push(`import * as profile${i} from './${id}/profile'`)
-      row.push(`profile: { sharedM: ${sharedM}, partM: ${partM}, releaseM: ${JSON.stringify(releaseM)}, lowM: ${lowM}, cm: profile${i}.CM, tunnels: profile${i}.TUNNELS, bridges: profile${i}.BRIDGES }`)
+      row.push(`profile: { sharedM: ${sharedM}, partM: ${partM}, ${releaseM ? `releaseM: ${JSON.stringify(releaseM)}, ` : ''}lowM: ${lowM}, cm: profile${i}.CM, tunnels: profile${i}.TUNNELS, bridges: profile${i}.BRIDGES }`)
     }
+    if (c.arrive) {
+      const { surveyM, fitM, easeOutM, trackside: t } = c.arrive
+      row.push(`arrive: { surveyM: ${surveyM}, fitM: ${JSON.stringify(fitM)}, easeOutM: ${easeOutM}${t ? `, trackside: { fromM: ${t.fromM}, toM: ${t.toM} }` : ''} }`)
+    }
+    if (c.trackside) row.push(`trackside: { fromM: ${c.trackside.fromM}, toM: ${c.trackside.toM} }`)
     if (has('scape')) {
       imports.push(`import { SCAPE as scape${i} } from './${id}/scape'`)
       row.push(`scape: { ...scape${i}, lakes: ${JSON.stringify((c.scape.lakes ?? []).map((l) => [l.fromM, l.toM, l.overStopM]))} }`)

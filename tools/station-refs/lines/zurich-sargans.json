@@ -8,11 +8,20 @@
   "leadM": 47,
   "profile": {
     "path": "OpenStreetMap via Wiedikon",
-    "reachM": 87000,
+    "reachM": 90060,
     "sharedM": 1170,
     "partM": 520,
-    "releaseM": [76000, 86000],
     "lowM": 6800
+  },
+  "arrive": {
+    "surveyM": 90050,
+    "fitM": [76000, 80600],
+    "easeOutM": 24000,
+    "trackside": {
+      "source": "swissalti3d",
+      "fromM": -9600,
+      "toM": -2050
+    }
   },
   "trackside": {
     "source": "swissalti3d",
@@ -25,10 +34,25 @@
     "toM": 88000,
     "box": [2674000, 1200000, 2762000, 1260000],
     "lakes": [
-      { "names": ["Zürichsee", "Obersee"], "levelM": 406, "fromM": 10600, "toM": 45000, "overStopM": -2 },
-      { "names": ["Walensee"], "levelM": 419, "fromM": 58600, "toM": 75500, "overStopM": 11 }
+      {
+        "names": ["Zürichsee", "Obersee"],
+        "levelM": 406,
+        "fromM": 10600,
+        "toM": 45000,
+        "overStopM": -2
+      },
+      {
+        "names": ["Walensee"],
+        "levelM": 419,
+        "fromM": 58600,
+        "toM": 75500,
+        "overStopM": 11
+      }
     ],
-    "plain": { "fromM": 54500, "floorM": 419.6 }
+    "plain": {
+      "fromM": 54500,
+      "floorM": 419.6
+    }
   },
   "towns": {
     "fromM": 8400,

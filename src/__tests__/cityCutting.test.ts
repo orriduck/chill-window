@@ -13,12 +13,9 @@ const profile = departureProfile('zurich-hb')!
 const side = tracksideFromJson(JSON.parse(readFileSync('public/stations/zurich-hb.terrain.json', 'utf8')).trackside)
 
 describe('surveyed departure line', () => {
-  it('follows the surveyed rail from the end of the shared yard to the release', () => {
-    for (let d = profile.sharedM + profile.partM; d < profile.releaseM[0]; d += 250) {
+  it('follows the surveyed rail from the end of the shared yard', () => {
+    for (let d = profile.sharedM + profile.partM; d < 75_500; d += 250) {
       expect(evaluateElevation(fold + d) - evaluateElevation(stopS)).toBeCloseTo(departureProfileHeight(profile, d), 3)
-    }
-    for (let d = profile.releaseM[0]; d < profile.releaseM[1]; d += 50) {
-      expect(Math.abs(evaluateElevation(fold + d + 50) - evaluateElevation(fold + d)) / 50).toBeLessThan(0.01)
     }
   })
 
@@ -38,7 +35,7 @@ describe('surveyed departure line', () => {
 
 describe('ground beside the line', () => {
   it('stays below the bed, rises at the cutting and opens under bridges', () => {
-    const at = (d: number, lat: number) => applyTrackside(side, profile, -0.6, d, lat, departureProfileHeight(profile, d), 0, 0) - departureProfileHeight(profile, d)
+    const at = (d: number, lat: number) => applyTrackside(side, -0.6, d, lat, departureProfileHeight(profile, d), departureProfileHeight(profile, d), 0) - departureProfileHeight(profile, d)
     expect(at(2200, 28)).toBeGreaterThan(5)
     expect(at(2200, 28)).toBeCloseTo(tracksideHeight(side, 2200, 28), 5)
     const [a, b, depth] = side.openings![0]
@@ -65,7 +62,7 @@ describe('bridges of a surveyed cutting', () => {
   const roadGraph = { v: 1, edges: [row(1, 100, -14, 100, 14), row(0, 100, 14, 100, 60), row(0, 100, -60, 100, -14)], junctions: [], crossings: [], bridges: [[0, 1, 65, 0, 280, -1083, 1363]], portals: [], duals: [] }
   const heights = () => {
     const acc = newAcc()
-    for (const _ of buildRoads(kit, placer, ex, acc, 2000, { roadGraph, surveyedCutting: true })) void _
+    for (const _ of buildRoads(kit, placer, ex, acc, 2000, { roadGraph, surveyedCutting: (along) => along > 1300 })) void _
     const over: number[] = []
     for (let i = 0; i < acc.pos.length; i += 3) if (Math.abs(acc.pos[i]) < 13) over.push(acc.pos[i + 1])
     return over

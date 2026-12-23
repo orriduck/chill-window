@@ -1,14 +1,14 @@
-import { MEASURED_LINES } from '../generated/lines'
-import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from './GlobalRailNetwork'
+import { GLOBAL_LOOP_LENGTH_M } from './GlobalRailNetwork'
 import type { MeasuredLine } from './measuredLine'
-import { TERMINUS_BUFFER_AHEAD_M, isReversalStationIndex } from './terminus'
+import { gamePast, surveyPast, surveyedLines, type SurveyedLine } from './surveyedRail'
+import { TERMINUS_BUFFER_AHEAD_M } from './terminus'
 
 /**
  * The real land beside an open line, as cross-sections over the surveyed rail (tools/station-refs/legscape.py):
  * height, lake, forest and houses. It takes over where the 10 km of the station kit end.
  */
 interface LegScape {
-  line: MeasuredLine
+  l: SurveyedLine
   stopS: number
   /** Route distance of the point from which `startM` counts. */
   baseS: number
@@ -49,14 +49,14 @@ function bytes(b64: string): Uint8Array {
 let scapes: LegScape[] | null = null
 
 function allScapes(): LegScape[] {
-  return (scapes ??= MEASURED_LINES.flatMap((line) => {
-    const d = line.scape
+  return (scapes ??= surveyedLines().flatMap((l) => {
+    const d = l.line.scape
     if (!d) return []
-    const cover = bytes(d.cover), index = getStationIndexById(line.from), stopS = getStationStopS(index)
+    const cover = bytes(d.cover)
     return [{
-      line,
-      stopS,
-      baseS: stopS + (isReversalStationIndex(index) ? TERMINUS_BUFFER_AHEAD_M : 0),
+      l,
+      stopS: l.stopS,
+      baseS: l.stopS + (l.reversal ? TERMINUS_BUFFER_AHEAD_M : 0),
       startM: d.startM,
       stepM: d.stepM,
       unitM: d.unitM,
@@ -77,7 +77,7 @@ const hit = { scape: null as LegScape | null, past: 0, share: 0, farShare: 0 }
 function locate(s: number): typeof hit {
   hit.scape = null
   for (const scape of allScapes()) {
-    const past = (((s - scape.baseS) % GLOBAL_LOOP_LENGTH_M) + GLOBAL_LOOP_LENGTH_M) % GLOBAL_LOOP_LENGTH_M
+    const past = surveyPast(scape.l, (((s - scape.baseS) % GLOBAL_LOOP_LENGTH_M) + GLOBAL_LOOP_LENGTH_M) % GLOBAL_LOOP_LENGTH_M)
     const end = scape.startM + (scape.rows - 1) * scape.stepM
     if (past <= scape.startM || past >= end + FAR_HOLD_M + FADE_OUT_M) continue
     hit.scape = scape
@@ -208,14 +208,14 @@ export function legLakeOverStop(s: number): number | null | undefined {
 }
 
 /** The measured line whose land is nearest along the route, up to `leadM` before or past it, with the metres along it. */
-export function legLineAt(s: number, leadM: number): { line: MeasuredLine; past: number } | null {
-  let best: { line: MeasuredLine; past: number } | null = null, near = leadM
+export function legLineAt(s: number, leadM: number): { line: MeasuredLine; past: number; toGame: (surveyPastM: number) => number } | null {
+  let best: ReturnType<typeof legLineAt> = null, near = leadM
   for (const c of allScapes()) {
     const past = (((s - c.baseS) % GLOBAL_LOOP_LENGTH_M) + GLOBAL_LOOP_LENGTH_M) % GLOBAL_LOOP_LENGTH_M
-    const away = Math.max(c.startM - past, past - c.startM - (c.rows - 1) * c.stepM)
+    const land = surveyPast(c.l, past), away = Math.max(c.startM - land, land - c.startM - (c.rows - 1) * c.stepM)
     if (away >= near) continue
     near = away
-    best = { line: c.line, past }
+    best = { line: c.l.line, past, toGame: (m) => gamePast(c.l, m) }
   }
   return best
 }

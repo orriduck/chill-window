@@ -292,8 +292,8 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   realTrackMod.clearRealTrackLines()
   if (track) realTrackMod.setRealTrackLine(id, track)
   kitsMod.setBakePreviewKitId?.(id)
-  const side = terrain?.trackside
-  kitsMod.setStationKitTerrain(id, terrain ? { ...terrain, ...(side ? { trackside: kitsMod.makeTrackside(side.meta, side.h) } : {}) } : null)
+  const side = terrain?.trackside, beside = side ? kitsMod.makeTrackside(side.meta, side.h) : null
+  kitsMod.setStationKitTerrain(id, terrain ? { ...terrain, ...(beside ? { trackside: beside } : {}) } : null)
 
   const spline = new splineMod.WorldSpline(stopS)
   spline.bostonDeparture = bostonDeparture
@@ -344,19 +344,18 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     geomMod.buildRoads(approach?.remainder ?? roadKit, placer, ex, streets, reachM, {
       roadGraph: compiledRoadGraph,
       belowGradeRoads,
-      surveyedCutting: Boolean(side),
+      surveyedCutting: beside ? along => kitsMod.hasTrackside(beside, along) : undefined,
       rampSides,
       farCrossings,
       omitCorridorRoads: Boolean(roadSplat)
     })
   )
   const edges = new Map(farCrossings.idx.length ? [['far', farCrossings]] : [])
-  if (side) {
+  if (beside) {
     const fold = placer.foldS
     const chunkOf = k => { if (!edges.has(k)) edges.set(k, geomMod.newAcc()); return edges.get(k) }
-    const track = kitsMod.makeTrackside(side.meta, side.h)
-    const rimTrees = edgeMod.buildRailEdges(kit, placer, track, past => splineMod.computeTunnelFactor(fold + past) > 0.05, chunkOf, edgeMod.edgeStyleOf(net.GLOBAL_STATIONS[stationIdx - 1].country), profileMod.departureProfile(id).openSide)
-    for (const opening of track.openings ?? []) geomMod.buildLineBridges(placer, chunkOf(Math.floor((opening[0] - track.startM) / edgeMod.EDGE_CHUNK_M)), [opening])
+    const rimTrees = edgeMod.buildRailEdges(kit, placer, beside, past => splineMod.computeTunnelFactor(fold + past) > 0.05, chunkOf, edgeMod.edgeStyleOf(net.GLOBAL_STATIONS[stationIdx - 1].country), past => profileMod.openSideAt(id, past))
+    for (const opening of beside.openings ?? []) geomMod.buildLineBridges(placer, chunkOf(Math.floor((opening[0] - beside.startM) / edgeMod.EDGE_CHUNK_M)), [opening])
     for (const { a, b, y } of rampSides) edgeMod.railing(chunkOf(-1), a, b, y, 0x565c60)
     kit = { ...kit, rimTrees }
   }

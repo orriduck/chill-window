@@ -3,7 +3,7 @@ import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../G
 import type { StationPackLoader } from './StationPackLoader'
 import type { YardGrass } from './yardGrass'
 import { terminusFoldForStop } from '../terminus'
-import { departureProfile } from '../railProfile'
+import { departureProfile, departureProfileHeight } from '../railProfile'
 import { applyTrackside, tracksideFromJson, type Trackside, type TracksideJson } from './trackside'
 
 /**
@@ -276,7 +276,7 @@ export function decodeStationKitTerrain(json: { cellM: number; n: number; h: str
   return { cellM: json.cellM, n: json.n, h: new Int16Array(bytes.buffer), ...(json.trackDatum ? { trackDatum: true } : {}), ...(json.trackside ? { trackside: tracksideFromJson(json.trackside) } : {}) }
 }
 
-export { makeTrackside } from './trackside'
+export { hasTrackside, makeTrackside } from './trackside'
 
 let packLoader: Promise<StationPackLoader> | null = null
 let packLoaderReady: StationPackLoader | null = null
@@ -434,7 +434,7 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
     if (foot && terrain.trackDatum) {
       const lineRel = at(foot.x - p.x, foot.z - p.z)
       datum = foot.open * (1 - ease((Math.abs(atStop + lineRel - ground) - TRACK_DATUM_FULL_M) / (TRACK_DATUM_MAX_M - TRACK_DATUM_FULL_M)))
-      const [inner, outerM] = terrain.trackside ? [SURVEYED_DATUM_INNER_M, SURVEYED_DATUM_OUTER_M] : [TRACK_DATUM_INNER_M, TRACK_DATUM_OUTER_M]
+      const [inner, outerM] = terrain.trackside && terrain.trackDatum ? [SURVEYED_DATUM_INNER_M, SURVEYED_DATUM_OUTER_M] : [TRACK_DATUM_INNER_M, TRACK_DATUM_OUTER_M]
       const near = datum * (1 - ease((lat - inner) / (outerM - inner)))
       target += (ground + rel - lineRel - target) * near
       w += (ease((lat - FLAT_BED_INNER_M) / (FLAT_BED_OUTER_M - FLAT_BED_INNER_M)) - w) * datum
@@ -442,7 +442,7 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
     datum *= radial
     y += (target - y) * w * radial
   }
-  const [flatIn, flatOut] = terrain?.trackside ? [SURVEYED_FLAT_INNER_M, SURVEYED_FLAT_OUTER_M] : [STATION_KIT_FLAT_INNER_M, STATION_KIT_FLAT_OUTER_M]
+  const [flatIn, flatOut] = terrain?.trackside && terrain.trackDatum ? [SURVEYED_FLAT_INNER_M, SURVEYED_FLAT_OUTER_M] : [STATION_KIT_FLAT_INNER_M, STATION_KIT_FLAT_OUTER_M]
   if (r < flatOut) {
     const t = Math.min(1, Math.max(0, (r - flatIn) / (flatOut - flatIn)))
     const radial = 1 - t * t * t * (t * (t * 6 - 15) + 10)
@@ -450,15 +450,18 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
     y = toFoot(y + (ground - y) * w, Math.max(radial, datum))
   } else y = toFoot(y, datum)
   if (!terrain?.trackside || Math.abs(lateralM) > 90) return y
-  const past = s - foldOf(k.id, k.stopS)
+  const fold = foldOf(k.id, k.stopS)
+  if (fold === null) return applyTrackside(terrain.trackside, y, k.along, lateralM, trackElev, trackElev, 0)
+  const past = s - fold
   const profile = departureProfile(k.id)
-  return profile && past > 0 ? applyTrackside(terrain.trackside, profile, y, past, lateralM, trackElev, p.y, foot ? ease((1 - foot.open - 0.36) / 0.1) : 0) : y
+  return profile && past > 0 ? applyTrackside(terrain.trackside, y, past, lateralM, trackElev, p.y + departureProfileHeight(profile, past), foot ? ease((1 - foot.open - 0.36) / 0.1) : 0) : y
 }
 
-let lastFold: { stopS: number; foldS: number } | null = null
+let lastFold: { stopS: number; foldS: number | null } | null = null
 
-function foldOf(id: string, stopS: number): number {
-  if (lastFold?.stopS !== stopS) lastFold = { stopS, foldS: terminusFoldForStop(getStationIndexById(id), stopS)?.foldS ?? Infinity }
+/** The fold of a reversing station, null at a through station. */
+function foldOf(id: string, stopS: number): number | null {
+  if (lastFold?.stopS !== stopS) lastFold = { stopS, foldS: terminusFoldForStop(getStationIndexById(id), stopS)?.foldS ?? null }
   return lastFold.foldS
 }
 

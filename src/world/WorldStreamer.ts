@@ -58,6 +58,7 @@ import {
   isBelowWaterPlane,
   isSurveyedCorridor,
   evaluateElevation,
+  evaluateSurveyLift,
   WorldSpline,
   evaluateTrack2LateralOffset,
   getSegmentLevelCrossingS,
@@ -451,6 +452,8 @@ function extractFirstMeshGeometry(
   return { geometry: buildFallbackCragGeometry(fallbackSeed), owned: true }
 }
 
+
+const WATER_VIEW_M = 4_000
 
 export class WorldStreamer {
   public readonly group = new THREE.Group()
@@ -1889,7 +1892,9 @@ export class WorldStreamer {
     this.lastTimings.groundCoverMs = t3 - t2
     this.lastTimings.chunkRebuildMs = 0
 
-    this.waterMesh.position.set(atmosphereInfo.focusPos.x, 0.0, atmosphereInfo.focusPos.z)
+    // Never over the lower land that is still in view.
+    const waterY = Math.min(evaluateSurveyLift(trainS), evaluateSurveyLift(trainS - WATER_VIEW_M), evaluateSurveyLift(trainS + WATER_VIEW_M))
+    this.waterMesh.position.set(atmosphereInfo.focusPos.x, waterY, atmosphereInfo.focusPos.z)
     const wLeft = sampleLandformWeights(trainS, -45)
     const wAhead = sampleLandformWeights(trainS + 320, -45)
     const wBehind = sampleLandformWeights(Math.max(0, trainS - 200), -45)
@@ -1905,7 +1910,7 @@ export class WorldStreamer {
       this.uWaterActive.value = THREE.MathUtils.clamp(maxCoastRiverMarsh * 1.4, 0, 1)
     } else {
       this.waterMesh.visible = lake !== null
-      this.waterMesh.position.y = lake === null ? 0 : evaluateElevation(legScapeStopS(trainS)) + lake
+      this.waterMesh.position.y = lake === null ? waterY : evaluateElevation(legScapeStopS(trainS)) + lake
       this.uWaterActive.value = lake === null ? 0 : 1
     }
     const marshShare =
