@@ -17,6 +17,13 @@ export const PID_MIN_CLEARANCE_ABOVE_PLATFORM_M = 2.10
 export const PID_MIN_SIGN_SEPARATION_M = 2.4
 export const PID_MIN_TRACK_CLEARANCE_M = 0.32
 
+/** Station window glow: dark glass in full daylight, fully lit after dusk. */
+export function stationWindowGlow(daylightFactor: number): number {
+  const dusk = Math.min(1, Math.max(0, (0.88 - daylightFactor) / 0.72))
+  const lit = 0.45 + 0.99 * Math.max(dusk, 0.25)
+  return lit * Math.min(1, dusk / 0.25)
+}
+
 /** Calibrated permanent 2-PointLight canopy pool parameters (zero runtime light add/remove, zero bloom blowout). */
 export const CANOPY_POOL_LIGHT_CONFIG = {
   colorHex: 0xffbe66,
