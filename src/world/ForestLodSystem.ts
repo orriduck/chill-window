@@ -763,6 +763,12 @@ export class ForestLodSystem {
   }
 
   /** The slices around the train, and both legs near the switch at Worcester. */
+  /** The long side of the window lies ahead. The west leg runs toward smaller `s`, and near its switch both sides are ahead. */
+  private sliceWindow(centerSlice: number): [min: number, max: number] {
+    const route = this.spline.portland, west = route?.leg === 'worcester', max = centerSlice + (west && !route.nearFork() ? 8 : 19)
+    return [forestMinSlice(centerSlice - (west || route?.nearFork() ? 19 : 8), max), max]
+  }
+
   private wantedSlices(minSlice: number, maxSlice: number, centerSlice: number): Set<number> {
     const wanted = new Set<number>(), route = this.spline.portland, fork = route ? Math.floor(route.forkS / TREE_SLICE_STEP_M) : Infinity
     const both = route?.nearFork() && centerSlice - fork <= FORK_SLICES
@@ -1315,8 +1321,7 @@ export class ForestLodSystem {
     this.lastCenterSlice = Math.floor(trainS / TREE_SLICE_STEP_M)
     this.surface.ensureCacheAround(trainS)
 
-    const maxSlice = this.lastCenterSlice + 19
-    const minSlice = forestMinSlice(this.lastCenterSlice - 8, maxSlice)
+    const [minSlice, maxSlice] = this.sliceWindow(this.lastCenterSlice)
     for (const sl of this.wantedSlices(minSlice, maxSlice, this.lastCenterSlice)) {
       this.storeSlice(sl, this.buildSlice(sl))
     }
@@ -1362,9 +1367,7 @@ export class ForestLodSystem {
     if (centerSlice !== this.lastCenterSlice) {
       this.lastCenterSlice = centerSlice
       this.surface.ensureCacheAround(trainS)
-      const maxSlice = centerSlice + 19
-      const minSlice = forestMinSlice(centerSlice - 8, maxSlice)
-
+      const [minSlice, maxSlice] = this.sliceWindow(centerSlice)
       const wanted = this.wantedSlices(minSlice, maxSlice, centerSlice)
       for (const [key, slice] of this.sliceCache) {
         const sl = sliceNumber(key)

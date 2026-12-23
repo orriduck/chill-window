@@ -100,6 +100,9 @@ export class PortlandMotion extends Regular {
   private get turning() {
     return this.stage === 'secured' || this.stage === 'changed'
   }
+  protected override departureLimitKmh(atS: number) {
+    return portlandLimitMs('worcester', SOUTH_S - atS) * 3.6
+  }
   private publish() {
     this.portlandRoute.leg = this.north ? 'north' : 'worcester'
     this.portlandRoute.distance = this.d
