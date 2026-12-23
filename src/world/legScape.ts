@@ -23,7 +23,12 @@ interface LegScape {
   cover: Uint8Array
   /** [from, to, level over the rail at the stop]: where the water plane shows a lake. It would flood lower land outside. */
   lakes: readonly (readonly [number, number, number])[]
+  /** `s` is the route distance of the middle, `reachM` the half width of the gorge along the line. */
+  gorges: readonly { s: number; reachM: number; depthM: number }[]
 }
+
+/** The sides of a gorge go on to here beside the line and then give way to the measured land. */
+const GORGE_SIDE_M = 300
 
 const FADE_IN_M = 700
 /** Land that starts farther from its first stop than this does not start under a station kit: it comes in as slowly as it goes. */
@@ -66,7 +71,12 @@ function allScapes(): LegScape[] {
       rows: cover.length / (2 * d.offsets.length),
       heights: new Int16Array(bytes(d.heights).buffer),
       cover,
-      lakes: d.lakes
+      lakes: d.lakes,
+      gorges: (l.line.greatBridges ?? []).map((b) => ({
+        s: l.stopS + (l.reversal ? TERMINUS_BUFFER_AHEAD_M : 0) + gamePast(l, b.midM),
+        reachM: b.spanM / 2 + Math.max(b.beforeM, b.afterM),
+        depthM: b.depthM
+      }))
     }]
   }))
 }
@@ -168,8 +178,25 @@ function spreadLevel(line: LineSamples, dist: number, wx: number, wz: number): n
   return total > 0 ? sum / total : null
 }
 
+/** The measured land is a mean over 320 m and would fill the gorge under a great bridge: it is cut here, under the bed too. */
+function cutGorge(c: LegScape, y: number, s: number, lat: number, trackElev: number): number {
+  for (const g of c.gorges) {
+    const d = Math.abs(((((s - g.s) % GLOBAL_LOOP_LENGTH_M) + GLOBAL_LOOP_LENGTH_M * 1.5) % GLOBAL_LOOP_LENGTH_M) - GLOBAL_LOOP_LENGTH_M / 2) / g.reachM
+    if (d >= 1) continue
+    const floor = trackElev - 1.5 - g.depthM * (1 - d ** 1.5)
+    return y > floor ? y + (floor - y) * (1 - ease((lat - GORGE_SIDE_M) / GORGE_SIDE_M)) : y
+  }
+  return y
+}
+
 /** World height with the measured land in place of the general one. `tunnel` keeps the hill over a bore. */
 export function applyLegScape(y: number, s: number, lateralM: number, trackElev: number, wx: number, wz: number, tunnel: number, line?: LineSamples | null): number {
+  const { scape } = locate(s)
+  const land = landOfLeg(y, s, lateralM, trackElev, wx, wz, tunnel, line)
+  return scape ? cutGorge(scape, land, s, Math.abs(lateralM), trackElev) : land
+}
+
+function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx: number, wz: number, tunnel: number, line?: LineSamples | null): number {
   const { scape, past } = locate(s), lat = Math.abs(lateralM)
   if (!scape) return y
   const share = shareAt(hit, lat)

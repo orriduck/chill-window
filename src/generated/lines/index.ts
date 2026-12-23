@@ -28,7 +28,8 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadScape: () => import('./sargans-innsbruck/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),
     towns: () => import('./sargans-innsbruck/towns').then((m) => m.TOWNS),
     fieldFence: false,
-    steepForest: true
+    steepForest: true,
+    greatBridges: [{"midM":113232,"spanM":120,"riseM":15,"beforeM":50,"afterM":45,"depthM":86}]
   },
   {
     id: 'zurich-sargans',
