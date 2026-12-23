@@ -35,7 +35,6 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const activeCarriage = useTrainStore((s) => s.activeCarriage)
   const stationPhase = useTrainStore((s) => s.stationPhase)
   const stationHold = useTrainStore((s) => s.stationHold)
-  const canChangeEnds = useTrainStore((s) => s.canChangeEnds)
   const debugMode = useTrainStore((s) => s.debugMode)
   const renderQuality = useTrainStore((s) => s.renderQuality)
   const targetCruiseKmh = useTrainStore((s) => s.targetCruiseKmh)
@@ -93,10 +92,10 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             <button
               className="popover-choice-btn"
               onClick={() => actions.departNow?.()}
-              aria-label={canChangeEnds ? 'Change ends' : 'Depart Station'}
+              aria-label="Depart Station"
             >
               <IconDepart size={14} />
-              <span className="popover-choice-label">{canChangeEnds ? 'Change ends' : 'Depart'}</span>
+              <span className="popover-choice-label">Depart</span>
             </button>
           </>
         )}

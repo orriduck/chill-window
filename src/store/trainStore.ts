@@ -300,8 +300,6 @@ export interface TrainState {
   totalJourneyKm: number
   stationPhase: StationPhase
   serviceEnded: boolean
-  canChangeEnds: boolean
-  restoredAtBoston: boolean
   stationHold: boolean
   dwellRemainingSec: number
   currentBiomeId: BiomeId
@@ -386,7 +384,6 @@ export interface TrainState {
         | 'totalJourneyKm'
         | 'stationPhase'
         | 'serviceEnded'
-        | 'canChangeEnds'
         | 'stationHold'
         | 'dwellRemainingSec'
         | 'currentBiomeId'
@@ -478,8 +475,6 @@ export const INITIAL_TRAIN_STATE = {
   totalJourneyKm: 0,
   stationPhase: 'dwelling' as StationPhase,
   serviceEnded: false,
-  canChangeEnds: false,
-  restoredAtBoston: !!persistedJourney?.restoredAtBoston,
   stationHold: false,
   dwellRemainingSec: 16,
   currentBiomeId: 'nordic-alpine' as BiomeId,

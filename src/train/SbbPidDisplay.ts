@@ -5,8 +5,7 @@ import { PROVIDENCE } from '../world/boston/BostonService'
 import { GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
 import type { StationPhase } from '../store/trainStore'
 
-// Motion supplies one-based, lap-aware station numbers. Local stop numbers
-// overlap Portland and Bangor, so resolve their branch before global lookahead.
+// Motion supplies one-based, lap-aware station numbers.
 export function pidItinerary(anchor: number, local: boolean) {
   const count = GLOBAL_STATIONS.length
   const index = ((anchor - 1) % count + count) % count
@@ -25,6 +24,8 @@ export interface SbbPidRouteState {
   speedMs: number
   localSolarTime: number
   phase: StationPhase
+  /** Minutes to the next stop of the timetable, where the line has one. */
+  rideMin?: number
 }
 
 /**
@@ -152,18 +153,18 @@ export class SbbPidDisplay {
     const etaMin =
       state.phase === 'dwelling'
         ? 0
-        : Math.max(1, Math.round(state.nextStationDistanceM / speedEst / 60))
+        : state.rideMin ?? Math.max(1, Math.round(state.nextStationDistanceM / speedEst / 60))
 
     const anchorIdx =
       state.phase === 'dwelling' && state.currentStationIndex !== null
         ? state.currentStationIndex
         : state.nextStationIndex
 
-    const key = `${state.bostonDeparture}|${anchorIdx}|${state.nextStationIndex}|${state.phase}|${totalMinutes}|${etaMin}`
+    const key = `${state.bostonDeparture}|${anchorIdx}|${state.nextStationIndex}|${state.phase}|${totalMinutes}|${etaMin}|${state.rideMin}`
     if (key === this.lastRenderKey) return
     this.lastRenderKey = key
 
-    this.paint(anchorIdx, totalMinutes, etaMin, state.phase, state.bostonDeparture)
+    this.paint(anchorIdx, totalMinutes, etaMin, state.phase, state.bostonDeparture, state.rideMin)
     this.texture.needsUpdate = true
   }
 
@@ -174,7 +175,7 @@ export class SbbPidDisplay {
     return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`
   }
 
-  private paint(anchorIdx: number, totalMinutes: number, etaMin: number, phase: StationPhase, local = false): void {
+  private paint(anchorIdx: number, totalMinutes: number, etaMin: number, phase: StationPhase, local = false, legStepMin = 24): void {
     const ctx = this.ctx!
     const W = 512
     const H = 256
@@ -211,7 +212,7 @@ export class SbbPidDisplay {
         ? `Abfahrt ${this.formatClock24(totalMinutes + 1)}  ·  1. Klasse  ·  SBB CFF FFS`
         : `Nächster Halt in ${etaMin} min  ·  1. Klasse  ·  SBB CFF FFS`
     const subtitle = atEnd && phase === 'dwelling' ? 'End of route · Choose a station in the Atlas'
-      : local ? 'Northeast Corridor' : subText
+      : subText
     ctx.fillText(subtitle, 90, 49)
 
     // 3. Vertical Route Timeline & Next 3 Stops (`03-seat-giruno-1st-class.jpg` & `04-seat-giruno-2nd-class.jpg`!)
@@ -224,7 +225,6 @@ export class SbbPidDisplay {
     ctx.stroke()
 
     const baseMinute = totalMinutes + etaMin
-    const legStepMin = 24
     for (let i = 0; i < stops.length; i++) {
       const y = 92 + i * 36
       const stopMin = baseMinute + (i + 1) * legStepMin
@@ -233,7 +233,7 @@ export class SbbPidDisplay {
       ctx.fillStyle = '#1a2740'
       ctx.font = '600 18px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif'
       ctx.textAlign = 'left'
-      if (!local) ctx.fillText(this.formatClock24(stopMin), 18, y)
+      ctx.fillText(this.formatClock24(stopMin), 18, y)
 
       // Crisp white-filled navy stop ring on vertical timeline
       ctx.fillStyle = '#ffffff'
@@ -261,7 +261,7 @@ export class SbbPidDisplay {
     ctx.fillStyle = '#111a2b'
     ctx.font = 'bold 20px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif'
     ctx.textAlign = 'left'
-    if (!local && !atEnd) ctx.fillText(this.formatClock24(termMin), 18, termY)
+    if (!atEnd) ctx.fillText(this.formatClock24(termMin), 18, termY)
 
     ctx.fillStyle = '#ffffff'
     ctx.beginPath()

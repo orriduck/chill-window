@@ -1,4 +1,5 @@
 import {
+  APPROACH_TRIGGER_M,
   StationMotion as Regular,
   computeDavisDragMps2,
   type StationMotionEvents,
@@ -13,10 +14,11 @@ import { portlandStops } from '../world/boston/portlandStops'
 
 const dt = 1 / 45,
   brake = 0.52
+/** Stand at Worcester while the driver walks to the other cab. */
+export const TURN_SEC = 45
 const stops = [
   { ...portlandStops[0], stopS: SOUTH_S, latDeg: 42.352271, lonDeg: -71.055242 },
-  { ...portlandStops[1], stopS: SOUTH_S - rail.stop, latDeg: 42.2606, lonDeg: -71.8165 },
-  { ...portlandStops[2], stopS: SOUTH_S - rail.end, latDeg: 43.6533124, lonDeg: -70.2913568 },
+  { ...portlandStops[1], stopS: SOUTH_S - rail.end, latDeg: 43.6533124, lonDeg: -70.2913568 },
 ].map((s, i) => ({
   ...getStationDescriptor(SOUTH),
   ...s,
@@ -33,6 +35,7 @@ export class PortlandMotion extends Regular {
   private d = 0
   private carry = 0
   private regularStep = false
+  private announced = false
   constructor(s: number, kmh: number, saved?: BostonProgress) {
     super(SOUTH_S, kmh)
     this.startFromStation(SOUTH - 1)
@@ -54,7 +57,7 @@ export class PortlandMotion extends Regular {
         !(saved.speedMs >= 0 && saved.speedMs <= PORTLAND_MAX_MS + 1e-6) ||
         typeof saved.hold !== 'boolean' ||
         !['departing', 'approaching', 'braking', 'cruising', 'dwelling'].includes(saved.phase) ||
-        !(saved.dwell >= 0 && saved.dwell <= 28)) return
+        !(saved.dwell >= 0 && saved.dwell <= TURN_SEC)) return
     const north = saved.stage === 'changed' || saved.stage === 'north' || saved.stage === 'end'
     if (saved.direction !== (north ? -1 : 1)) return
     if (saved.stage === 'launch') {
@@ -66,7 +69,7 @@ export class PortlandMotion extends Regular {
       return
     }
     // Rides saved before v2.4.265 can stand past the stop of today, up to the map point of the station.
-    if (north && saved.d >= rail.site - 0.05 && saved.d < rail.end && saved.next === SOUTH + 2) {
+    if (north && saved.d >= rail.site - 0.05 && saved.d < rail.end && saved.next > SOUTH) {
       saved = { ...saved, stage: 'end', d: rail.end, speedMs: 0, carry: 0, phase: 'dwelling', dwell: 0, hold: true }
     }
     const parked = saved.stage === 'secured' || saved.stage === 'changed' || saved.stage === 'end'
@@ -76,20 +79,26 @@ export class PortlandMotion extends Regular {
       : (saved.stage === 'west' || saved.stage === 'north') &&
         saved.d < rail.stop + (saved.stage === 'north' ? 0.00001 : 0) &&
         saved.d >= (saved.stage === 'west' ? 850 : rail.end)
-    if (!validPosition || parked !== saved.hold || parked !== (saved.phase === 'dwelling') ||
-        saved.next !== SOUTH + (saved.stage === 'north' || saved.stage === 'end' ? 2 : 1)) return
+    // Rides saved before v2.4.273 count Worcester as a stop and wait there on hold.
+    if (!validPosition || (saved.hold && !parked) || parked !== (saved.phase === 'dwelling') ||
+        saved.next < SOUTH + 1 || saved.next > SOUTH + 2) return
     this.stage = saved.stage
     this.d = parked ? parkedAt : saved.d
     this.carry = saved.carry
     this.speedMs = saved.speedMs
     this.phase = saved.phase
-    this.hold = parked
-    this.dwellRemainingSec = 0
-    this.nextStationIndex = saved.next
+    this.hold = saved.stage === 'end'
+    this.dwellRemainingSec = saved.stage === 'secured' || saved.stage === 'changed'
+      ? saved.hold ? TURN_SEC / (saved.stage === 'secured' ? 1 : 2) : saved.dwell
+      : 0
+    this.nextStationIndex = SOUTH + 1
   }
 
   get north() {
     return this.stage === 'changed' || this.stage === 'north' || this.stage === 'end'
+  }
+  private get turning() {
+    return this.stage === 'secured' || this.stage === 'changed'
   }
   private publish() {
     this.portlandRoute.leg = this.north ? 'north' : 'worcester'
@@ -101,12 +110,15 @@ export class PortlandMotion extends Regular {
     return stops[this.nextStationIndex - SOUTH]
   }
   override getCurrentStation() {
-    if (this.phase === 'dwelling') return this.getNextStation()
-    return this.phase === 'departing' ? stops[this.nextStationIndex - SOUTH - 1] : null
+    if (this.phase === 'dwelling') return this.turning ? null : this.getNextStation()
+    return this.phase === 'departing' && !this.north ? stops[0] : null
   }
-  secondsToNextStation(): number {
-    if (this.hold) return 0
-    return portlandSecondsLeft(this.portlandRoute.leg, this.d, this.speedMs)
+  secondsToPortland(): number {
+    if (this.stage === 'end') return 0
+    if (this.stage === 'north') return portlandSecondsLeft('north', this.d, this.speedMs)
+    const north = portlandSecondsLeft('north', rail.stop, 0)
+    return this.turning ? this.dwellRemainingSec + north
+      : portlandSecondsLeft('worcester', this.d, this.speedMs) + TURN_SEC + north
   }
   override atServiceEnd() {
     return this.stage === 'end'
@@ -116,7 +128,10 @@ export class PortlandMotion extends Regular {
     // Reuse the published first 850 m acceleration curve without announcing a NEC stop.
     if (this.stage === 'launch' && (snap.phase === 'approaching' || snap.phase === 'braking'))
       snap.phase = 'cruising'
-    snap.distanceToNextStationM = Math.abs(snap.nextStation.stopS - snap.s)
+    // The stop at Worcester is no station of the ride: for the passenger the train only stands.
+    if (this.turning) snap.phase = 'cruising'
+    snap.distanceToNextStationM = snap.phase === 'dwelling' ? 0
+      : 2 * rail.stop - rail.end - this.portlandRoute.journeyDistance
     return snap
   }
   override bostonProgress(): BostonProgress {
@@ -133,26 +148,14 @@ export class PortlandMotion extends Regular {
     return this.stage === 'launch' && this.phase === 'dwelling' ? super.toggleHold() : this.hold
   }
   override departNow(): StationMotionEvents {
-    if (this.stage === 'launch') return super.departNow()
-    if (this.speedMs !== 0 || this.d !== rail.stop || this.phase !== 'dwelling') return {}
-    if (this.stage === 'secured') {
-      this.stage = 'changed'
-      this.publish()
-      return {}
-    }
-    if (this.stage !== 'changed') return {}
-    const event = super.departNow()
-    this.stage = 'north'
-    return event
+    return this.stage === 'launch' ? super.departNow() : {}
   }
   override step(seconds: number): StationMotionEvents {
     const events: StationMotionEvents = {}
     if (
       !Number.isFinite(seconds) ||
       seconds <= 0 ||
-      this.stage === 'end' ||
-      this.stage === 'secured' ||
-      this.stage === 'changed'
+      this.stage === 'end'
     )
       return events
     if (this.phase === 'dwelling' && this.hold) {
@@ -175,7 +178,18 @@ export class PortlandMotion extends Regular {
         if (this.d >= 850) this.stage = 'west'
         continue
       }
-      const north = this.stage === 'north',
+      if (this.turning) {
+        this.dwellRemainingSec = Math.max(0, this.dwellRemainingSec - dt)
+        this.dwellElapsedSec += dt
+        if (this.dwellRemainingSec <= TURN_SEC / 2) this.stage = 'changed'
+        if (this.dwellRemainingSec === 0) {
+          this.stage = 'north'
+          this.phase = 'departing'
+          this.dwellElapsedSec = 0
+        }
+        continue
+      }
+      const north: boolean = this.stage === 'north',
         sign = north ? -1 : 1
       const goal = north ? rail.end : rail.stop
       const left = (goal - this.d) * sign,
@@ -189,15 +203,20 @@ export class PortlandMotion extends Regular {
         this.speedMs =
           this.accelerationMs2 =
           this.tractionEffort =
-          this.dwellRemainingSec =
           this.dwellElapsedSec =
-          this.carry =
             0
         this.phase = 'dwelling'
-        this.hold = true
+        this.dwellRemainingSec = north ? 0 : TURN_SEC
         this.stage = north ? 'end' : 'secured'
+        if (!north) continue
+        this.carry = 0
+        this.hold = true
         events.arrivedAtStation = this.getNextStation()
         break
+      }
+      if (north && !this.announced && left <= APPROACH_TRIGGER_M) {
+        this.announced = true
+        events.approachingStation = this.getNextStation()
       }
       this.dragDecelMps2 = computeDavisDragMps2(v)
       this.speedMs = Math.min(
