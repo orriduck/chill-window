@@ -111,7 +111,7 @@ npx wrangler deploy --dry-run   # Verify Cloudflare Workers Static Assets packag
 - **Every car, every seat**: each selectable carriage and seat is swept through 8 yaw angles (360°) with a near-lens occlusion raycast, socket-mounted props, no duplicate props and zero floating trees; exterior views run along all cars.
 - **Version tag**: the bottom HUD shows the `package.json` version, visible and uncovered.
 - **Visual, ground contact & FPS**: 8 reference shots with zero floating trees; a 120-tick cruise per camera mode at a steady 45 FPS with even frame pacing; a repeated cruise with no GPU geometry or texture growth; every HUD control clicked without a frame over 50 ms.
-- **Regions**: fixed shots per audited region (window seats, dusk, bridge, hub approach, both borders, plus low-sun water, window glass and night cabin) within the frame budget, zero floating trees, and an image diff against `tests/baselines/regions/` (`-- --update-baseline` to approve a change).
+- **Regions**: fixed shots per audited region (window seats, dusk, bridge, hub approach, both borders, plus low-sun water, window glass and night cabin) within the frame budget, zero floating trees, and an image diff against `src/__tests__/baselines/regions/` (`-- --update-baseline` to approve a change).
 
 GitHub Actions (`.github/workflows/ci.yml`) runs `npm run verify:release -- --ci` on every pull request and push to `main`: all gates, the rendering-stability tests, `check:release` and `docs:check`, without a GPU. The browser checks and `npm run bench:lighting` need real WebGPU, so run them locally before a release and before and after lighting changes (`npm run bench:lighting -- --label before`, then `-- --label after --compare before`).
 

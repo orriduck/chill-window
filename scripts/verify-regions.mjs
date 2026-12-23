@@ -1,7 +1,7 @@
 /**
  * Per-region WebGPU shot pack (docs/LANDSCAPE_PLAN.md 4.1). For each audited region (art regions plus the
  * pilot) it renders the 12 fixed shots, checks frame budgets and ground contact, and diffs each shot against
- * tests/baselines/regions/<region>/<shot>.webp.
+ * src/__tests__/baselines/regions/<region>/<shot>.webp.
  *
  *   npm run verify:regions                              # audited regions, diff against baselines
  *   npm run verify:regions -- --region jiangnan
@@ -30,7 +30,7 @@ const SAMPLE_FRAMES = 120
 const PIN_FRAMES = 30
 const NOW_MS = Date.UTC(2026, 5, 21, 12, 0, 0)
 const ELAPSED_S = 120
-const BASELINE_ROOT = resolve('tests/baselines/regions')
+const BASELINE_ROOT = resolve('src/__tests__/baselines/regions')
 
 function parseArgs(argv) {
   const opts = { regions: [], shots: [], review: false, updateBaseline: false, outDir: resolve('.verify/regions'), port: 4187 }
