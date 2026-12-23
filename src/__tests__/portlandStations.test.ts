@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import { Mesh } from 'three/webgpu'
 import { portlandGeometry } from '../world/boston/portland/geometry'
-import { PortlandRoute, portlandStationSites } from '../world/boston/portland/route'
+import { PortlandRoute, portlandStationSites, type StationStrip } from '../world/boston/portland/route'
 import { SOUTH_S } from '../world/boston/BostonService'
-import { measureStrips } from '../world/boston/portland/stationStrips'
+import { measureStation } from '../world/boston/portland/stationStrips'
 import strips from '../world/boston/portland/strips.json'
 import { stationRail } from '../world/boston/portland/StationScenes'
 import { PLATFORM_HIGH_M, PLATFORM_LOW_M, buildStation, type StationPlan } from '../world/boston/portland/stationPlan'
@@ -17,7 +17,7 @@ const TRACKS = [0, -4.2]
 
 describe('Boston–Portland stations', () => {
   const sites = portlandStationSites.filter(site => site.pack !== 'r2-worcester-union')
-  it.each(sites.map(site => [site.pack!, site] as const))('%s stays clear of both tracks', (pack, site) => {
+  it.each(sites.map(site => [site.pack!, site] as const))('%s stays clear of both tracks, and its ditches and fences keep off every part', (pack, site) => {
     const plan = JSON.parse(readFileSync(new URL(`${pack}.json`, plans), 'utf8')) as StationPlan
     const { rows, first } = stationRail(site)
     const station = buildStation(pack, plan, rows, first)
@@ -40,6 +40,10 @@ describe('Boston–Portland stations', () => {
     expect([...hits].slice(0, 5)).toEqual([])
     expect(station.children.length).toBeLessThanOrEqual(12)
     expect(triangles).toBeLessThan(90_000)
+    const strip = (strips as unknown as Record<string, StationStrip>)[pack]
+    // On a difference run: node tools/station-refs/portland/strips.mjs
+    expect(measureStation(station, rows, first, Object.keys(strip.fence).map(Number))).toEqual(strip)
+    for (const mesh of station.children as Mesh[]) mesh.geometry.dispose()
   })
 
   it('ships a layout for each station and a model for Worcester only', () => {
@@ -54,11 +58,8 @@ describe('Boston–Portland stations', () => {
     expect(PLATFORM_HIGH_M).toBeLessThan(1.2)
   })
 
-  it('keeps ditches and fences off every part of a station', () => {
-    const measured = measureStrips(pack => JSON.parse(readFileSync(new URL(`${pack}.json`, plans), 'utf8')), pack =>
-      Object.keys((strips as Record<string, { fence: object }>)[pack].fence).map(Number))
-    // On a difference run: node tools/station-refs/portland/strips.mjs
-    expect(measured).toEqual(strips)
+  it('measures the ditch and the fence of each station', () => {
+    expect(Object.keys(strips).sort()).toEqual(sites.map(site => site.pack!).sort())
   })
 
   it('cuts the ditch beside the track and leaves platforms, embankments and other ground level', () => {
