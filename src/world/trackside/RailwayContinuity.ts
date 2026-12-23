@@ -186,6 +186,7 @@ export interface RailwayContinuityContext {
   nearLevelCrossing?(s: number): boolean
   insideCity?(s: number, wx: number, wz: number): boolean
   isTerminusReturn?(s: number): boolean
+  hasOverhead?(s: number): boolean
   catenarySteelMat?: THREE.Material
 }
 
@@ -471,7 +472,7 @@ export class RailwayContinuitySystem {
     for (let ms = firstS; ms <= endS; ms += CATENARY_MAST_PITCH_M) {
       if (farCount >= MAX_FAR_MASTS) break
       if (Math.abs(ms - centerS) <= CATENARY_NEAR_AHEAD_M) continue
-      if (ctx.isTerminusReturn?.(ms)) continue
+      if (ctx.hasOverhead?.(ms) === false || ctx.isTerminusReturn?.(ms)) continue
       const smp = ctx.sampleLocal(ms)
       if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08 || underYardGantry(ms)) continue
       if (smp.viaductFactor > 0.35 && (smp.bridgeVariant === 'steel-truss' || smp.bridgeVariant === 'cable-stayed')) continue
@@ -531,7 +532,7 @@ export class RailwayContinuitySystem {
       const smp = ctx.sampleLocal(s)
       if (prevSmp) {
         const isSteelTruss = prevSmp.viaductFactor > 0.35 && prevSmp.bridgeVariant === 'steel-truss'
-        if (prevSmp.tunnelFactor <= 0.28 && smp.tunnelFactor <= 0.28 && !isSteelTruss) {
+        if (ctx.hasOverhead?.(s) !== false && ctx.hasOverhead?.(prevSmp.s) !== false && prevSmp.tunnelFactor <= 0.28 && smp.tunnelFactor <= 0.28 && !isSteelTruss) {
           const t2A = ctx.track2LateralM(prevSmp.s)
           const t2B = ctx.track2LateralM(smp.s)
           for (let ti = 0; ti < 2; ti++) {

@@ -1,5 +1,5 @@
 import { IconRouteAtlas } from './HudIcons'
-import React, { memo, useCallback, useMemo, useRef, useState } from 'react'
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AtlasTimetable, timetableKeyIndex } from './AtlasTimetable'
 import { FlipValue, useReadingChange } from './FlipValue'
 import { JourneyValue } from './JourneyValue'
@@ -418,6 +418,19 @@ export const RouteAtlasModal: React.FC<{
   const totalJourneyKm = useTrainStore((s) => s.totalJourneyKm)
   const serviceEnded = useTrainStore(s => s.serviceEnded)
   const bostonDeparture = useTrainStore((s) => s.bostonDeparture)
+  const [portlandPaths, setPortlandPaths] = useState<string[]>([])
+  useEffect(() => {
+    if (!bostonDeparture) return
+    let active = true
+    void import('../world/boston/portland/route').then(({ portlandMapLines }) => {
+      if (!active) return
+      setPortlandPaths(portlandMapLines().map(line => line.map(({ lat, lon }, i) => {
+        const point = projectLonLat(lon, lat)
+        return `${i ? 'L' : 'M'}${point.x.toFixed(2)},${point.y.toFixed(2)}`
+      }).join('')))
+    })
+    return () => { active = false }
+  }, [bostonDeparture])
   const currentLegIndex = useTrainStore((s) => s.currentLegIndex)
   const latitudeDeg = useTrainStore((s) => s.latitudeDeg)
   const longitudeDeg = useTrainStore((s) => s.longitudeDeg)
@@ -558,7 +571,12 @@ export const RouteAtlasModal: React.FC<{
                 aria-label={`Natural Earth 110m ${GLOBAL_STATION_COUNT}-Station 1:1 Global Railway Map`}
               >
                 <AtlasStaticMapBackdrop />
-                {!bostonDeparture && <AtlasActiveLegOverlay activeLegIndex={activeLegIndex} />}
+                {bostonDeparture
+                  ? portlandPaths.map((path, index) => <path
+                      key={index} d={path} stroke="var(--signal-yellow, #ffc563)" strokeWidth={1.5}
+                      fill="none" pointerEvents="none" aria-label="Boston to Portland"
+                    />)
+                  : <AtlasActiveLegOverlay activeLegIndex={activeLegIndex} />}
                 <AtlasStationsLayer
                   highlightedIndex={highlightedIndex}
                   visitedSet={visitedSet}

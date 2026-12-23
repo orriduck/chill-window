@@ -1,0 +1,214 @@
+import {
+  StationMotion as Regular,
+  computeDavisDragMps2,
+  type StationMotionEvents,
+} from './StationMotion'
+import { getStationDescriptor } from '../world/BiomeRegistry'
+import { PORTLAND_ROUTE_ID, type BostonProgress, type PortlandStage } from '../store/trainStore'
+import { SOUTH, SOUTH_S } from '../world/boston/BostonService'
+import { PORTLAND_CRUISE_MS as cap, PortlandRoute } from '../world/boston/portland/route'
+import { portlandGeometry as rail } from '../world/boston/portland/geometry'
+import { portlandStops } from '../world/boston/portlandStops'
+
+const dt = 1 / 45,
+  brake = 0.52
+const stops = [
+  { ...portlandStops[0], stopS: SOUTH_S, latDeg: 42.352271, lonDeg: -71.055242 },
+  { ...portlandStops[1], stopS: SOUTH_S - rail.stop, latDeg: 42.2606, lonDeg: -71.8165 },
+  { ...portlandStops[2], stopS: SOUTH_S - rail.end, latDeg: 43.6533124, lonDeg: -70.2913568 },
+].map((s, i) => ({
+  ...getStationDescriptor(SOUTH),
+  ...s,
+  index: SOUTH + i,
+  signTitle: s.name,
+  localName: s.name,
+  trunkName: 'Boston–Portland',
+}))
+
+// The world coordinate always has the same orientation. Only the leading end changes.
+export class PortlandMotion extends Regular {
+  readonly portlandRoute = new PortlandRoute()
+  readonly cruiseMs = cap
+  stage: PortlandStage = 'launch'
+  private d = 0
+  private carry = 0
+  private regularStep = false
+  constructor(s: number, kmh: number, saved?: BostonProgress) {
+    super(SOUTH_S, kmh)
+    this.startFromStation(SOUTH - 1)
+    if (saved?.route === PORTLAND_ROUTE_ID) {
+      this.restore(s, saved)
+    } else if (saved?.route === 'south-nec-v1' && SOUTH_S - s >= 0 && SOUTH_S - s < 850) {
+      // Positions on the shared approach can continue. Beyond it the old
+      // NEC ride has no corresponding location on the Worcester branch.
+      this.s = s
+      super.startBoston(saved)
+      this.d = SOUTH_S - this.s
+    }
+    this.publish()
+  }
+
+  private restore(s: number, saved: Extract<BostonProgress, { route: typeof PORTLAND_ROUTE_ID }>): void {
+    if (!Number.isFinite(saved.d) || Math.abs(s - (SOUTH_S - saved.d)) > 0.051 ||
+        !(saved.carry >= 0 && saved.carry < 1) ||
+        !(saved.speedMs >= 0 && saved.speedMs <= cap + 1e-6) ||
+        typeof saved.hold !== 'boolean' ||
+        !['departing', 'approaching', 'braking', 'cruising', 'dwelling'].includes(saved.phase) ||
+        !(saved.dwell >= 0 && saved.dwell <= 28)) return
+    const north = saved.stage === 'changed' || saved.stage === 'north' || saved.stage === 'end'
+    if (saved.direction !== (north ? -1 : 1)) return
+    if (saved.stage === 'launch') {
+      if (saved.d < 0 || saved.d >= 850 || saved.next < SOUTH || saved.next > SOUTH + 1) return
+      this.s = SOUTH_S - saved.d
+      super.startBoston(saved)
+      this.d = SOUTH_S - this.s
+      if (Math.abs(this.d - saved.d) < 0.00001) this.carry = saved.carry
+      return
+    }
+    const parked = saved.stage === 'secured' || saved.stage === 'changed' || saved.stage === 'end'
+    const parkedAt = saved.stage === 'end' ? rail.end : rail.stop
+    const validPosition = parked
+      ? Math.abs(saved.d - parkedAt) < 0.05 && saved.speedMs === 0
+      : (saved.stage === 'west' || saved.stage === 'north') &&
+        saved.d < rail.stop + (saved.stage === 'north' ? 0.00001 : 0) &&
+        saved.d >= (saved.stage === 'west' ? 850 : rail.end)
+    if (!validPosition || parked !== saved.hold || parked !== (saved.phase === 'dwelling') ||
+        saved.next !== SOUTH + (saved.stage === 'north' || saved.stage === 'end' ? 2 : 1)) return
+    this.stage = saved.stage
+    this.d = parked ? parkedAt : saved.d
+    this.carry = saved.carry
+    this.speedMs = saved.speedMs
+    this.phase = saved.phase
+    this.hold = parked
+    this.dwellRemainingSec = 0
+    this.nextStationIndex = saved.next
+  }
+
+  get north() {
+    return this.stage === 'changed' || this.stage === 'north' || this.stage === 'end'
+  }
+  private publish() {
+    this.portlandRoute.leg = this.north ? 'north' : 'worcester'
+    this.portlandRoute.distance = this.d
+    this.s = SOUTH_S - this.d
+  }
+  override getNextStation() {
+    if (!this.stage || this.regularStep) return super.getNextStation()
+    return stops[this.nextStationIndex - SOUTH]
+  }
+  override getCurrentStation() {
+    if (this.phase === 'dwelling') return this.getNextStation()
+    return this.phase === 'departing' ? stops[this.nextStationIndex - SOUTH - 1] : null
+  }
+  override atServiceEnd() {
+    return this.stage === 'end'
+  }
+  override getSnapshot() {
+    const snap = super.getSnapshot()
+    // Reuse the published first 850 m acceleration curve without announcing a NEC stop.
+    if (this.stage === 'launch' && (snap.phase === 'approaching' || snap.phase === 'braking'))
+      snap.phase = 'cruising'
+    snap.distanceToNextStationM = Math.abs(snap.nextStation.stopS - snap.s)
+    return snap
+  }
+  override bostonProgress(): BostonProgress {
+    return {
+      ...super.bostonProgress()!,
+      route: PORTLAND_ROUTE_ID,
+      stage: this.stage,
+      d: this.d,
+      direction: this.north ? (-1 as const) : (1 as const),
+      carry: this.carry,
+    }
+  }
+  override toggleHold() {
+    return this.stage === 'launch' && this.phase === 'dwelling' ? super.toggleHold() : this.hold
+  }
+  override departNow(): StationMotionEvents {
+    if (this.stage === 'launch') return super.departNow()
+    if (this.speedMs !== 0 || this.d !== rail.stop || this.phase !== 'dwelling') return {}
+    if (this.stage === 'secured') {
+      this.stage = 'changed'
+      this.publish()
+      return {}
+    }
+    if (this.stage !== 'changed') return {}
+    const event = super.departNow()
+    this.stage = 'north'
+    return event
+  }
+  override step(seconds: number): StationMotionEvents {
+    const events: StationMotionEvents = {}
+    if (
+      !Number.isFinite(seconds) ||
+      seconds <= 0 ||
+      this.stage === 'end' ||
+      this.stage === 'secured' ||
+      this.stage === 'changed'
+    )
+      return events
+    if (this.phase === 'dwelling' && this.hold) {
+      this.dwellElapsedSec += seconds
+      return events
+    }
+    const ticks = this.carry + seconds * 45
+    this.carry = ticks - Math.floor(ticks)
+    const wholeTicks = Math.floor(ticks)
+    for (let i = 0; i < wholeTicks; i++) {
+      if (this.stage === 'launch') {
+        this.regularStep = true
+        try {
+          Object.assign(events, super.step(dt))
+        } finally {
+          this.regularStep = false
+        }
+        delete events.approachingStation
+        this.d = SOUTH_S - this.s
+        if (this.d >= 850) this.stage = 'west'
+        continue
+      }
+      const north = this.stage === 'north',
+        sign = north ? -1 : 1
+      const goal = north ? rail.end : rail.stop
+      const distanceLeft = (goal - this.d) * sign
+      if (this.speedMs === cap && distanceLeft > 225) {
+        const skip = Math.min(wholeTicks - i, Math.floor((distanceLeft - 225) / (cap * dt)))
+        if (skip > 1) {
+          this.d += sign * cap * dt * skip
+          i += skip - 1
+          continue
+        }
+      }
+      const left = distanceLeft,
+        h = brake * dt,
+        v = this.speedMs
+      const envelope = (Math.sqrt(Math.max(0, h * h + 8 * brake * left - 4 * h * v)) - h) / 2
+      if (envelope <= 0) {
+        if (left > h * dt + 1e-7 || v > h + 1e-6) throw Error('Brake envelope')
+        this.d = goal
+        this.speedMs =
+          this.accelerationMs2 =
+          this.tractionEffort =
+          this.dwellRemainingSec =
+          this.dwellElapsedSec =
+          this.carry =
+            0
+        this.phase = 'dwelling'
+        this.hold = true
+        this.stage = north ? 'end' : 'secured'
+        events.arrivedAtStation = this.getNextStation()
+        break
+      }
+      this.dragDecelMps2 = computeDavisDragMps2(v)
+      this.speedMs = Math.min(cap, envelope, v + dt * (0.42 - this.dragDecelMps2))
+      this.accelerationMs2 = (this.speedMs - v) / dt
+      if (this.accelerationMs2 < -brake - 0.00005) throw Error('Brake limit')
+      this.effectiveTargetKmh = cap * 3.6
+      this.tractionEffort = this.accelerationMs2 > 0 ? 0.42 : 0
+      this.phase = this.accelerationMs2 < 0 ? 'braking' : this.speedMs < cap ? 'departing' : 'cruising'
+      this.d += (sign * (v + this.speedMs) * dt) / 2
+    }
+    this.publish()
+    return events
+  }
+}

@@ -60,6 +60,11 @@ describe('Boston departure, independent of the global circuit', () => {
       savePersistedJourneyProgress({routeDistanceM: m.s, boston: m.bostonProgress(), visitedStationIds: ['boston-south']},
         {setItem: (k, v) => disk.set(k, v)})
       const saved = loadPersistedJourneyProgress({ getItem: k => disk.get(k) ?? null })!
+      if (SOUTH_S - m.s >= 850) {
+        expect(saved).toMatchObject({ restoredAtBoston: true, routeDistanceM: SOUTH_S })
+        expect(saved.boston).toBeUndefined()
+        continue
+      }
       const restored = new StationMotion(saved.routeDistanceM, undefined, saved.boston)
       expect(restored.bostonProgress()).toEqual(m.bostonProgress())
       expect(Math.abs(restored.s - m.s)).toBeLessThan(.051)
@@ -132,7 +137,7 @@ describe('Boston departure, independent of the global circuit', () => {
     }
   })
 
-  it('stops PID lookahead at the service boundary and never advertises Boston to Portland', () => {
+  it('stops global PID lookahead at Providence and shows Portland on the Boston service', () => {
     for (const lap of [0, GLOBAL_STATION_COUNT]) {
       for (let n = 0; n <= 4; n++) {
         const view = pidItinerary(PROVIDENCE - n + lap, false)
@@ -142,13 +147,13 @@ describe('Boston departure, independent of the global circuit', () => {
       }
       expect(pidItinerary(PORTLAND + lap, false).headerStation.name).toBe('Portland (ME)')
     }
-    expect(pidItinerary(SOUTH, true).stops.map(x => x.name)).toEqual(['Back Bay'])
-    expect(pidItinerary(SOUTH + 1, true).terminus.name).toBe('Route 128')
+    expect(pidItinerary(SOUTH, true).stops.map(x => x.name)).toEqual(['Worcester · change ends'])
+    expect(pidItinerary(SOUTH + 1, true).terminus.name).toBe('Portland Transportation Center')
     expect(pidItinerary(SOUTH + 2, true).atEnd).toBe(true)
     const destinations = (i: number) => resolvePlatformPidSpec(getStationDescriptor(i)).rows.map(r => r.destination)
     expect(destinations(PROVIDENCE - 1)).toEqual(['Providence'])
     expect(destinations(PROVIDENCE)).toEqual(['Choose a station'])
-    expect(destinations(SOUTH)).toEqual(['Back Bay', 'Route 128'])
+    expect(destinations(SOUTH)).toEqual(['Worcester · change ends', 'Portland Transportation Center'])
     expect(resolvePlatformPidSpec(getStationDescriptor(SOUTH)).platformLabel).toBe('Track 4')
   })
 
