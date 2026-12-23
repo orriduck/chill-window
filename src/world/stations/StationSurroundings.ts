@@ -60,6 +60,7 @@ import { createStreetPropGeometries, streetPropColourHex } from './streetPropGeo
 import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
 import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitGrass, setStationKitPanoramaFor, setStationKitTreesFor, setYardGantries, stationKitCorridor, stationKitHero, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
+import { kitFootprints } from './houseFootprints'
 import { unpackKitRows } from './kitRows'
 import { yardGrassOf } from './yardGrass'
 
@@ -1159,9 +1160,9 @@ export class StationSurroundingsSystem {
     const corridorNear = new Map<string, Acc>()
     if (data.e?.length) yield* buildRingB(data, placer, ex, CORRIDOR_NEAR_CHUNK_M, corridorNear, kit.placements, data.e, data.b.length)
     const farChunks = new Map<string, Acc>()
-    yield* buildRingBFar(data, placer, ex, RING_B_FAR_CHUNK_M, farChunks)
+    yield* buildRingBFar(data, placer, ex, RING_B_FAR_CHUNK_M, farChunks, data.bf, 0, data.b)
     const corridorFar = new Map<string, Acc>()
-    if (data.ef?.length) yield* buildRingBFar(data, placer, ex, CORRIDOR_FAR_CHUNK_M, corridorFar, data.ef, data.bf?.length ?? 0)
+    if (data.ef?.length) yield* buildRingBFar(data, placer, ex, CORRIDOR_FAR_CHUNK_M, corridorFar, data.ef, data.bf?.length ?? 0, data.e)
     accs.B.push(...bChunks.values(), ...corridorNear.values())
     accs.Bfar.push(...farChunks.values(), ...corridorFar.values())
     kit.progress = 0.88
@@ -1523,7 +1524,7 @@ export class StationSurroundingsSystem {
       for (let i = 0; i + 1 < flat.length; i += 2) ring.push([flat[i] / 10, flat[i + 1] / 10])
       return { ring, a0: Math.min(...ring.map((p) => p[0])), a1: Math.max(...ring.map((p) => p[0])), l0: Math.min(...ring.map((p) => p[1])), l1: Math.max(...ring.map((p) => p[1])) }
     })
-    setStationKitBuiltUpFor(kit.key, { originX: kit.anchor.x, originZ: kit.anchor.z, fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, tileM: data.tileM, cover, green, yardAt: railYardAt(data), ...(corridor.size ? { corridor } : {}), landCover: data.lc ? decodeLandCover(data.lc) : undefined })
+    setStationKitBuiltUpFor(kit.key, { originX: kit.anchor.x, originZ: kit.anchor.z, fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, tileM: data.tileM, cover, green, houses: kitFootprints(data), yardAt: railYardAt(data), ...(corridor.size ? { corridor } : {}), landCover: data.lc ? decodeLandCover(data.lc) : undefined })
   }
 
   private *registerPanorama(kit: ActiveKit, data: StationKitData): Generator<void, void, void> {

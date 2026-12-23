@@ -37,7 +37,8 @@ import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork
 import { legScapeCover } from './legScape'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { insideActiveTown } from './regions/WaterTownLayout'
-import { insideStationKitCity, nearestStationKit, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitGreenAt, stationKitTreeKeep, stationKitTrees } from './stations/stationKits'
+import { MAPPED_TREE_HOUSE_CLEAR_M, TREE_HOUSE_CLEAR_M, legHousesNear, legHousesVersion } from './stations/houseFootprints'
+import { insideStationKitCity, nearStationKitHouse, nearestStationKit, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitGreenAt, stationKitTreeKeep, stationKitTrees } from './stations/stationKits'
 
 /** Built-up kit tiles beyond the city: share of trees dropped per unit footprint cover, and the cap (city centres keep few trees). */
 const BUILT_UP_THIN_PER_COVER = 3
@@ -674,6 +675,7 @@ export class ForestLodSystem {
 
   private readonly sliceCache = new Map<number, CachedTreeSlice>()
   private builtUpVersion = stationKitBuiltUpVersion()
+  private housesVersion = legHousesVersion()
   private readonly staleSlices = new Set<number>()
   private kitTreesBySlice = new Map<number, number[]>()
   private pendingSliceQueue: number[] = []
@@ -1288,6 +1290,7 @@ export class ForestLodSystem {
     this.pendingSliceQueue.length = 0
     this.staleSlices.clear()
     this.builtUpVersion = stationKitBuiltUpVersion()
+    this.housesVersion = legHousesVersion()
     this.indexKitTrees()
     this.lastCenterSlice = Math.floor(trainS / TREE_SLICE_STEP_M)
     this.surface.ensureCacheAround(trainS)
@@ -1323,12 +1326,14 @@ export class ForestLodSystem {
     this.updateShadowBox(trainS, camera)
 
     const centerSlice = Math.floor(trainS / TREE_SLICE_STEP_M)
-    const builtVersion = stationKitBuiltUpVersion()
-    if (builtVersion !== this.builtUpVersion) {
+    const builtVersion = stationKitBuiltUpVersion(), housesVersion = legHousesVersion()
+    if (builtVersion !== this.builtUpVersion || housesVersion !== this.housesVersion) {
+      const all = housesVersion !== this.housesVersion
+      this.housesVersion = housesVersion
       this.builtUpVersion = builtVersion
       this.indexKitTrees()
       for (const sl of this.sliceCache.keys()) {
-        if (nearestStationKit(sl * TREE_SLICE_STEP_M, BUILT_UP_REACH_M) && !this.staleSlices.has(sl)) {
+        if ((all || nearestStationKit(sl * TREE_SLICE_STEP_M, BUILT_UP_REACH_M)) && !this.staleSlices.has(sl)) {
           this.staleSlices.add(sl)
           this.pendingSliceQueue.push(sl)
         }
@@ -1469,6 +1474,8 @@ export class ForestLodSystem {
       sStart - TRACK_CLEAR_M.signalAlongClearM,
       sStart + TREE_SLICE_STEP_M + TRACK_CLEAR_M.signalAlongClearM
     )
+
+    const legHouses = legHousesNear(sStart, sStart + TREE_SLICE_STEP_M)
 
     // Pre-sample spline 31 times (every 2m) along this 60m slice -> 12x fewer spline allocations!
     const KNOTS = 30
@@ -1646,6 +1653,7 @@ export class ForestLodSystem {
       if (builtCover > 0 && hash2D(sl * 2.11 + i * 1.37, 9.1) < Math.min(BUILT_UP_MAX_THIN, builtCover * BUILT_UP_THIN_PER_COVER)) continue
       const treeKeep = stationKitTreeKeep(wx, wz)
       if (treeKeep < 1 && hash2D(sl * 1.29 + i * 2.53, 13.3) >= treeKeep) continue
+      if (legHouses?.near(wx, wz, TREE_HOUSE_CLEAR_M) || nearStationKitHouse(wx, wz, TREE_HOUSE_CLEAR_M)) continue
 
       // Unconditionally anchor against min(tri1, tri2) (and tri0 inside |lat| <= 220m)!
       // Guarantees 100% mathematically ZERO floating trees across ALL 3 rings & all 420 km!
@@ -1763,6 +1771,7 @@ export class ForestLodSystem {
     const cityIdx = this.speciesIndexById.get(CITY_TREE_SPECIES) ?? 0
     for (const t of kitTrees ? this.kitTreesBySlice.get(sl) ?? [] : []) {
       const wx = kitTrees![t], wz = kitTrees![t + 1], scale = kitTrees![t + 3]
+      if (nearStationKitHouse(wx, wz, MAPPED_TREE_HOUSE_CLEAR_M)) continue
       const surface = this.surface.evaluateWorldSurface(wx, wz)
       const projLat = surface.lateralM
       const tri1 = this.surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M)

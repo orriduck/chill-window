@@ -1017,6 +1017,25 @@ const SLATE_SHARE = 0.45
 /** Share of low, boxy ring B buildings with a gabled or hipped roof (Zurich card: about 6 in 10 tagged roofs are pitched). */
 const RING_B_PITCHED_SHARE = 0.6
 const TOWN_PITCHED_SHARE = 0.85
+/** A flat roof this large is a hall or a mall: gravel or sheet metal, never tiles. */
+export const LARGE_FLAT_ROOF_M2 = 800
+
+const outlineArea = (p: [number, number][]) => Math.abs(p.reduce((s, [a, l], i) => { const [b, m] = p[(i + 1) % p.length]; return s + a * m - b * l }, 0)) / 2
+
+function inOutline(p: [number, number][], [a, l]: [number, number]): boolean {
+  let inside = false
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > l !== p[j][1] > l && a < p[i][0] + ((p[j][0] - p[i][0]) * (l - p[i][1])) / (p[j][1] - p[i][1])) inside = !inside
+  return inside
+}
+
+/** A far hull takes the grey of a large flat roof when such buildings fill most of it, not when it joins many houses. */
+function largeRoofShare(near: number[][]): (hull: [number, number][]) => boolean {
+  const large = near.flatMap((row) => { const p = outlineFromFlat(row, 1, 1), areaM2 = outlineArea(p); return areaM2 >= LARGE_FLAT_ROOF_M2 ? [{ at: centroid(p), areaM2 }] : [] })
+  return (hull) => {
+    const area = outlineArea(hull)
+    return area >= LARGE_FLAT_ROOF_M2 && large.reduce((s, b) => (inOutline(hull, b.at) ? s + b.areaM2 : s), 0) > area / 2
+  }
+}
 
 /** Ring B: per-building massing, pitched or flat roofs. Split into square chunks so each chunk frustum-culls on its own. */
 export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, chunkM: number, accs: Map<string, Acc>, out: KitPlacement[], rows = kit.b, indexBase = 0): Generator<void, void, void> {
@@ -1041,7 +1060,7 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const eave = g.top + h - roofH
     walls(acc, p.xs, p.zs, g.base - p.radius * 0.15, () => eave, wallC, h < 4.5 ? SURF_PLAIN : wallSurf(i), g.top)
     if (pitched) pitchedRoof(acc, ob!, eave, eave + roofH, hash(i * 2.7 + 1) < 0.35, rgb(hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC, p.xs, p.zs)
-    else cap(acc, p.xs, p.zs, eave, rgb(pick(h < 14 ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
+    else cap(acc, p.xs, p.zs, eave, rgb(pick(h < 14 && outlineArea(local) < LARGE_FLAT_ROOF_M2 ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
     out.push({ ring: 'B', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
     if ((i & 15) === 15) yield
   }
@@ -1064,7 +1083,8 @@ export function buildTownHouse(acc: Acc, i: number, cx: number, cz: number, ux: 
 }
 
 /** Ring B far blocks: merged hulls in the same chunks as the near massing, drawn beyond STATION_KIT_B_LOD_M. */
-export function* buildRingBFar(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, chunkM: number, accs: Map<string, Acc>, rows = kit.bf ?? [], indexBase = 0): Generator<void, void, void> {
+export function* buildRingBFar(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, chunkM: number, accs: Map<string, Acc>, rows = kit.bf ?? [], indexBase = 0, near: number[][] = []): Generator<void, void, void> {
+  const largeRoof = largeRoofShare(near)
   for (let n = 0; n < rows.length; n++) {
     const row = rows[n]
     const i = n + indexBase
@@ -1081,7 +1101,7 @@ export function* buildRingBFar(kit: StationKitData, placer: KitPlacer, ex: KitEx
     if (tooSteep(placer, g, p.radius)) continue
     const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : pick(plasterOf(kit), i * 5 + 1))
     walls(acc, p.xs, p.zs, g.base - p.radius * 0.1, () => g.top + h, wallC, wallSurf(i + 7), g.top)
-    cap(acc, p.xs, p.zs, g.top + h, rgb(h < 16 ? pick(ROOF_TILE, i) : pick(ROOF_FLAT_GREY, i)), SURF_ROOF)
+    cap(acc, p.xs, p.zs, g.top + h, rgb(pick(h < 16 && !largeRoof(local) ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
     if ((i & 15) === 15) yield
   }
 }

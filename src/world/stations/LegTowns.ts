@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { legLineAt, legScapeCover } from '../legScape'
 import type { MeasuredLine, TownData } from '../measuredLine'
+import { HouseFootprints, setLegHouses } from './houseFootprints'
 import { accToGeometry, buildTownHouse, newAcc } from './StationKitGeometry'
 import type { StationSplineLike, StationSurfaceLike } from './StationSurroundings'
 
@@ -17,6 +18,9 @@ const FOOT_M = 1.6
 const FAR_FOOT_M = 5
 const REVEAL_SECONDS = 1.6
 const HOUSES_PER_CLOCK_CHECK = 8
+/** Trees reach 700 m from the line, and a house reaches beyond its centre. */
+const TREE_REACH_M = 760
+const HOUSE_REACH_ALONG_M = 150
 
 export interface TownHouse {
   past: number
@@ -44,6 +48,28 @@ export function decodeTowns(d: TownData): TownHouse[] {
     })
   }
   return out
+}
+
+function firstHouse(houses: TownHouse[], past: number): number {
+  let lo = 0, hi = houses.length
+  while (lo < hi) {
+    const m = (lo + hi) >> 1
+    if (houses[m].past < past) lo = m + 1
+    else hi = m
+  }
+  return lo
+}
+
+/** World centre of a house and its long axis. */
+function placeHouse(spline: StationSplineLike, baseS: number, h: TownHouse): { x: number; z: number; ux: number; uz: number } {
+  const p = spline.sampleLocal(baseS + h.past)
+  const rx = -p.flatLeft.x, rz = -p.flatLeft.z, fx = rz, fz = -rx
+  return {
+    x: p.worldPos.x + rx * h.lateralM,
+    z: p.worldPos.z + rz * h.lateralM,
+    ux: fx * Math.cos(h.turn) + rx * Math.sin(h.turn),
+    uz: fz * Math.cos(h.turn) + rz * Math.sin(h.turn)
+  }
 }
 
 interface TownTile {
@@ -75,14 +101,14 @@ export class LegTowns {
     const at = legLineAt(trainS, TOWN_REACH_M)
     if (!at?.line.towns) {
       this.clear()
+      this.forget()
       return
     }
     const { line, past, toGame } = at
     if (line !== this.line) {
       this.clear()
+      this.forget()
       this.line = line
-      this.houses = null
-      this.loading = false
     }
     if (!this.houses) {
       this.load(line, toGame)
@@ -111,6 +137,7 @@ export class LegTowns {
 
   dispose(): void {
     this.clear()
+    this.forget()
     this.group.removeFromParent()
   }
 
@@ -118,9 +145,34 @@ export class LegTowns {
     if (this.loading) return
     this.loading = true
     void line.towns!().then(
-      (d) => { if (line === this.line) this.houses = decodeTowns(d).map((h) => ({ ...h, past: toGame(h.past) })) },
+      (d) => { 
+        if (line !== this.line) return
+        const houses = decodeTowns(d).map((h) => ({ ...h, past: toGame(h.past) }))
+        this.houses = houses
+        setLegHouses((fromS, toS) => this.footprints(houses, fromS, toS))
+      },
       () => { if (line === this.line) this.loading = false }
     )
+  }
+
+  private forget(): void {
+    if (this.houses) setLegHouses(null)
+    this.line = null
+    this.houses = null
+    this.loading = false
+  }
+
+  private footprints(houses: TownHouse[], fromS: number, toS: number): HouseFootprints | null {
+    const past = legLineAt(fromS, TOWN_REACH_M)?.past
+    if (past === undefined) return null
+    const out = new HouseFootprints(), baseS = fromS - past, end = past + (toS - fromS) + HOUSE_REACH_ALONG_M
+    for (let i = firstHouse(houses, past - HOUSE_REACH_ALONG_M); i < houses.length && houses[i].past < end; i++) {
+      const h = houses[i]
+      if (Math.abs(h.lateralM) > TREE_REACH_M) continue
+      const { x, z, ux, uz } = placeHouse(this.spline, baseS, h), hu = h.lengthM / 2, hv = h.widthM / 2
+      out.add([[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => [x + ux * hu * a - uz * hv * b, z + uz * hu * a + ux * hv * b]))
+    }
+    return out
   }
 
   private clear(): void {
@@ -143,20 +195,11 @@ export class LegTowns {
 
   private *build(tile: TownTile, k: number, baseS: number): Generator<void, void, void> {
     const houses = this.houses!, acc = newAcc(), { anchor } = tile
-    let lo = 0, hi = houses.length
-    while (lo < hi) {
-      const m = (lo + hi) >> 1
-      if (houses[m].past < k * TILE_M) lo = m + 1
-      else hi = m
-    }
-    for (let i = lo; i < houses.length && houses[i].past < (k + 1) * TILE_M; i++) {
+    for (let i = firstHouse(houses, k * TILE_M); i < houses.length && houses[i].past < (k + 1) * TILE_M; i++) {
       if (i % HOUSES_PER_CLOCK_CHECK === 0) yield
       const h = houses[i], s = baseS + h.past
       if (legScapeCover(s, h.lateralM)?.lake) continue
-      const p = this.spline.sampleLocal(s)
-      const rx = -p.flatLeft.x, rz = -p.flatLeft.z, fx = rz, fz = -rx
-      const x = p.worldPos.x + rx * h.lateralM, z = p.worldPos.z + rz * h.lateralM
-      const ux = fx * Math.cos(h.turn) + rx * Math.sin(h.turn), uz = fz * Math.cos(h.turn) + rz * Math.sin(h.turn)
+      const { x, z, ux, uz } = placeHouse(this.spline, baseS, h)
       const own = this.surface.evaluateWorldSurface(x, z)
       if (Math.abs(own.lateralM) < Math.min(Math.abs(h.lateralM), BED_CLEAR_M)) continue
       let base = own.height!, top = base

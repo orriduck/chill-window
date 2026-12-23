@@ -1,6 +1,6 @@
 # Checks before a PR
 
-Four faults on the way from Zürich to Sargans were seen by the reviewer and not by the worker. Each one is now a check. Run them all before you open the PR, and once in Round 0: most areas have these faults today.
+Five faults on the way from Zürich to Sargans were seen by the reviewer or late. Each one is now a check. Run them all before you open the PR, and once in Round 0: most areas have these faults today.
 
 ## One sheet of views
 
@@ -67,7 +67,16 @@ node -e 'const k=require("./public/stations/"+process.argv[1]+".json").skyline;c
 - **Pass:** roads, paths, gravel, platforms and floors have no blades. The grass beside them has.
 - *Rule:* when a system paints or places something on the ground, all systems that stand things on the ground must read it.
 
-## 5. What else cost rounds
+## 5. No tree in a house
+
+*Fault:* at 78 km a forest tree grew through a roof beside the seat. The forest read a coarse map of the built land, not the houses.
+
+- Look from the seat and from 45 m above the line, once beside the open line (`legTowns`) and once beside the kit houses. At Sargans: 78 and 89 km.
+- Look for a crown on a roof, and for a branch on a wall with no trunk below it.
+- **Pass:** no trunk is in a house. Forest trees stand 3 m from each wall. Mapped street trees keep their place and stand 1 m from it.
+- *Rule:* a new kind of house gives its outlines to `houseFootprints.ts`. A new system that places trees reads them there.
+
+## 6. What else cost rounds
 
 | Work | Rounds | Why | Do this instead |
 | --- | --- | --- | --- |
