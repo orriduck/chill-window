@@ -16,7 +16,7 @@ One area is one station and the line to the next stop. This skill is the only me
 | Scripts, their order, and what is fixed to one place | [`TOOLS.md`](../../../docs/landscape/areas/TOOLS.md) |
 | The checks, and how to run them | [`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md) |
 | Work that is ready to start | Briefs: [lake-side seat](../../../docs/landscape/areas/brief-lake-seat.md), [Innsbruck, Salzburg and Sargans stations](../../../docs/landscape/areas/brief-alpine-stations.md), [Boston to Portland, the rest](../../../docs/landscape/areas/brief-boston-portland.md) |
-| Line, reversal, signals; yard and turnouts | [`railway-craft`](../railway-craft/SKILL.md); [`station-track`](../station-track/SKILL.md) |
+| Line, reversal, signals; yard and turnouts | [`railway-craft`](../railway-craft/SKILL.md); every track: [`track-tool`](../track-tool/SKILL.md); yard sources: [`station-track`](../station-track/SKILL.md) |
 | City, roads, water, packs; station building | [`station-surroundings-10km`](../station-surroundings-10km/SKILL.md); [`station-craft`](../station-craft/SKILL.md) |
 | Open line, forest, far land | [`en-route-scenery`](../en-route-scenery/SKILL.md) |
 | Scoring; the look of a region | [`landscape-acceptance`](../landscape-acceptance/SKILL.md); [`LANDSCAPE_PLAN.md`](../../../docs/LANDSCAPE_PLAN.md) |

@@ -58,6 +58,8 @@ node scripts/ride-sweep.mjs --station <id> --s <route metre of its stop> --from 
 
 **The box of the train is free.** `node tools/station-packs/bake.mjs` cuts all kit geometry with a box of 1.62 m to each side and 0.12 to 5.6 m over the rail, on both running tracks. It stops with an error on a new hit and names the builder and the distance. Faults that were there before are in `tools/station-packs/clearanceKnown.json`. Remove a row when you fix it. Never add a row to pass.
 
+**The tracks are whole.** The same bake looks for crossed sleepers, steps and holes in the bed, buried tracks and ends in the air. Old faults are in `tools/station-packs/trackKnown.json`; causes and commands are in [`track-tool`](../../../.agents/skills/track-tool/SKILL.md).
+
 - For a kit with `railMouths` the check also builds the tunnel mouths, the railway bridges and the yard masts. It moves the mast rows in steps of 10 m, because their places change on each lap.
 - The bake does not see the terrain, the bores, the portals of the open line, the signs and the signals, because the game builds them. `src/__tests__/coverMouths.test.ts` guards the ground at the mouths. For the rest, use the front view.
 - **Pass:** no hit, no hole beside a portal, no wall that ends before the headwall, and the contact wire goes on through the cover.
