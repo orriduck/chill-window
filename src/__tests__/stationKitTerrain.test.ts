@@ -44,11 +44,11 @@ describe('station kit terrain grid', () => {
     }
     // The nearest point on the curling departure is well beyond the radial limit.
     expect(applyStationKitFlatten(-100, 19656, 300, 7.4, -1975, 9292, stop)).toBeCloseTo(sampleStationKitTerrain(t, -1975, -9292))
-    expect(at(0, 2100)).toBeCloseTo(7)
+    expect(at(0, 850)).toBeCloseTo(7)
     expect(at(0, 9000, 60)).toBe(-100)
     expect(at(0, 10750)).toBeCloseTo((sampleStationKitTerrain(t, 0, 10750) - 100) / 2)
     expect(at(0, 11500)).toBe(-100)
-    for (const r of [2100, 2800, 10000, 11500]) expect(Math.abs(at(0, r - 0.01) - at(0, r + 0.01))).toBeLessThan(0.05)
+    for (const r of [900, 1400, 10000, 11500]) expect(Math.abs(at(0, r - 0.01) - at(0, r + 0.01))).toBeLessThan(0.05)
   })
 
   it('lays the grid away from the line and leaves the rail corridor and the far land alone', () => {

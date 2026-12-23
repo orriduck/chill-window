@@ -1,0 +1,59 @@
+import {
+  RAIL_PROFILE_STEP_M,
+  ZURICH_DEPARTURE_BRIDGES,
+  ZURICH_DEPARTURE_CM,
+  ZURICH_DEPARTURE_TUNNELS
+} from '../generated/railProfile'
+
+export interface DepartureProfile {
+  /** Past the fold the two lines share one height up to here, where their tracks are 8 m apart. */
+  sharedM: number
+  /** Length over which the departure line then takes the surveyed height. */
+  partM: number
+  /** The surveyed height gives way to the general line between these distances past the fold. */
+  releaseM: readonly [number, number]
+  /** Distance past the fold minus surveyed distance from the buffer stop. */
+  leadM: number
+  /** Up to here past the fold the line runs near or below the general water level. The map draws the lake there. */
+  lowM: number
+  cm: readonly number[]
+  /** [start, end] from the buffer stop. A tunnel inside the shared yard height has no depth and stays open. */
+  tunnels: readonly (readonly [number, number])[]
+  bridges: readonly (readonly [number, number])[]
+}
+
+const PROFILES: Record<string, DepartureProfile> = {
+  'zurich-hb': {
+    sharedM: 1_170, partM: 520, releaseM: [76_000, 86_000], leadM: 47, lowM: 6_800, cm: ZURICH_DEPARTURE_CM, tunnels: ZURICH_DEPARTURE_TUNNELS, bridges: ZURICH_DEPARTURE_BRIDGES
+  }
+}
+
+export function departureProfile(stationId: string): DepartureProfile | null {
+  return PROFILES[stationId] ?? null
+}
+
+/** Surveyed height over the stop in metres, `pastFoldM` past the fold. A cubic B-spline keeps the grade free of kinks. */
+export function departureProfileHeight(p: DepartureProfile, pastFoldM: number): number {
+  const u = Math.max(0, (pastFoldM - p.leadM) / RAIL_PROFILE_STEP_M)
+  const i = Math.floor(u), t = u - i
+  const at = (k: number) => p.cm[Math.min(p.cm.length - 1, Math.max(0, k))]
+  const w0 = (1 - t) ** 3, w1 = 3 * t ** 3 - 6 * t * t + 4, w3 = t ** 3
+  return (w0 * at(i - 1) + w1 * at(i) + (6 - w0 - w1 - w3) * at(i + 1) + w3 * at(i + 2)) / 600
+}
+
+/** 0..1 inside a surveyed tunnel, over the same ramps as the tunnels of the general line. */
+export function departureTunnelFactor(p: DepartureProfile, pastFoldM: number): number {
+  const d = pastFoldM - p.leadM
+  if (pastFoldM > p.releaseM[0]) return 0
+  let out = 0
+  for (const [a, b] of p.tunnels) {
+    if (a + p.leadM < p.sharedM + p.partM || d < a - 20 || d > b + 20) continue
+    out = Math.max(out, ramp(a - 20, a + 12, d) * (1 - ramp(b - 12, b + 20, d)))
+  }
+  return out
+}
+
+function ramp(e0: number, e1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)))
+  return t * t * t * (t * (t * 6 - 15) + 10)
+}

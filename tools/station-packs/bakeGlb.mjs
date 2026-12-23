@@ -290,7 +290,8 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   realTrackMod.clearRealTrackLines()
   if (track) realTrackMod.setRealTrackLine(id, track)
   kitsMod.setBakePreviewKitId?.(id)
-  kitsMod.setStationKitTerrain(id, terrain ?? null)
+  const side = terrain?.trackside
+  kitsMod.setStationKitTerrain(id, terrain ? { ...terrain, ...(side ? { trackside: kitsMod.makeTrackside(side.meta, side.h) } : {}) } : null)
 
   const spline = new splineMod.WorldSpline(stopS)
   spline.bostonDeparture = bostonDeparture
@@ -339,9 +340,11 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     geomMod.buildRoads(approach?.remainder ?? roadKit, placer, ex, streets, reachM, {
       roadGraph: compiledRoadGraph,
       belowGradeRoads,
+      surveyedCutting: Boolean(side),
       omitCorridorRoads: Boolean(roadSplat)
     })
   )
+  if (side?.meta.openings) geomMod.buildLineBridges(placer, streets, side.meta.openings.filter(([a]) => a < reachM))
   if (!compiledRoadGraph) addShenlanApproach(kit, placer, ex, geomMod, streets)
   drain(geomMod.buildTram(kit, placer, ex, streets, ROAD_MAX_DIST_M))
 

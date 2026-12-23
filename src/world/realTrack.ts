@@ -231,16 +231,22 @@ function anchored(table: Table, d: number, reversal = false): number {
   return i >= k.length - 1 ? k[k.length - 1] : k[i] + (k[i + 1] - k[i]) * (t - i)
 }
 
-function blendWeight(d: number): number {
-  const t = Math.min(1, Math.max(0, (d - REAL_TRACK_ZONE_M) / (REAL_TRACK_BLEND_END_M - REAL_TRACK_ZONE_M)))
-  return 1 - smooth(t)
+/** A traced line gives way to the general line over its last stretch. */
+const BLEND_M = REAL_TRACK_BLEND_END_M - REAL_TRACK_ZONE_M
+
+export function tableEndM(table: Table): number {
+  return Math.max(REAL_TRACK_BLEND_END_M, table.length * REAL_TRACK_STEP_M)
+}
+
+function blendWeight(d: number, endM: number): number {
+  return 1 - smooth(Math.min(1, Math.max(0, (d - endM + BLEND_M) / BLEND_M)))
 }
 
 const wrap = (x: number): number => ((x % GLOBAL_LOOP_LENGTH_M) + GLOBAL_LOOP_LENGTH_M) % GLOBAL_LOOP_LENGTH_M
 
 /**
  * Curvature that keeps the drawn path on the real railway near a kit station (OSM main line, see
- * `npm run refs:stations -- track`): `w` is 1 out to 9.6 km from the stop and fades to 0 at 10 km. Reversing stations
+ * `npm run refs:stations -- track`): `w` is 1 out to 400 m before the end of the traced table (10 km for most stations) and fades to 0 there. Reversing stations
  * (`'terminus'` or `'through-reverse'`) keep their stub (the return retraces the platform track and crosses over) and
  * join the real outbound line at the throat once their reversed outbound line (`line.terminus === true`) is traced.
  */
@@ -248,13 +254,14 @@ export function realTrackCurvatureAt(s: number): { k: number; w: number } | null
   if (!Number.isFinite(s)) return null
   for (const st of realTrackStops()) {
     const dIn = wrap(st.stopS - s)
-    if (dIn < REAL_TRACK_BLEND_END_M) return { k: -anchored(st.line.inbound, dIn, st.outSkipM > 0), w: blendWeight(dIn) }
+    const inEnd = tableEndM(st.line.inbound)
+    if (dIn < inEnd) return { k: -anchored(st.line.inbound, dIn, st.outSkipM > 0), w: blendWeight(dIn, inEnd) }
     if (!st.hasOutbound) continue
     const dOut = wrap(s - st.outStartS)
-    if (dOut >= st.outSkipM && dOut < REAL_TRACK_BLEND_END_M) {
+    if (dOut >= st.outSkipM && dOut < tableEndM(st.line.outbound)) {
       // A reversed outbound is anchored by the analytical crossover instead of a straight lead.
       const k = st.outSkipM ? sampleKappa(st.line.outbound, dOut, st.outSkipM) : anchored(st.line.outbound, dOut)
-      return { k, w: blendWeight(dOut) }
+      return { k, w: blendWeight(dOut, tableEndM(st.line.outbound)) }
     }
   }
   return null

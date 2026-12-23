@@ -115,6 +115,22 @@ export function terminusFoldNear(s: number, marginM = TERMINUS_STUB_M + TERMINUS
   return null
 }
 
+/** The last reversal fold before `s`, if it lies within `reachM`. */
+export function terminusFoldBefore(s: number, reachM: number): TerminusFold | null {
+  if (!REVERSAL_STATIONS.length || !Number.isFinite(s)) return null
+  const lap = Math.floor(s / GLOBAL_LOOP_LENGTH_M)
+  let best: TerminusFold | null = null
+  for (let k = lap - 1; k <= lap; k++) {
+    for (const { idx, mode } of REVERSAL_STATIONS) {
+      const stopS = k * GLOBAL_LOOP_LENGTH_M + getStationStopS(idx)
+      if (s <= stopS || s - stopS > reachM + 2 * TERMINUS_BUFFER_AHEAD_M || (best && stopS < best.stopS)) continue
+      const f = foldForStop(idx, stopS, mode)
+      if (s > f.foldS && s - f.foldS < reachM) best = f
+    }
+  }
+  return best
+}
+
 /** Reversal fold for any reversing stop (`'terminus'` or `'through-reverse'`), else `null`. */
 export function terminusFoldForStop(stationIndex1Based: number, stopS: number): TerminusFold | null {
   const mode = stationReversalMode(stationIndex1Based)

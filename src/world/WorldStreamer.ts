@@ -54,6 +54,8 @@ import {
 } from '../core/Assets'
 import {
   TERRAIN_LATERAL_OFFSETS,
+  isCityCover,
+  isBelowWaterPlane,
   WorldSpline,
   evaluateTrack2LateralOffset,
   getSegmentLevelCrossingS,
@@ -66,6 +68,7 @@ import {
   getStationPlatformSideAtS
 } from './GlobalRailNetwork'
 import { CACHE_HALF_SPAN_S, RING2_HALF_EXTENT_M, UnifiedWorldSurface } from './UnifiedWorldSurface'
+import { COVER_CEILING_M } from './stations/trackside'
 import { ConcentricTerrainSystem, type ConcentricTerrainStats } from './ConcentricTerrainSystem'
 import { sampleBiomeAt } from './BiomeRegistry'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
@@ -1889,7 +1892,7 @@ export class WorldStreamer {
       wBehind.coast + wBehind.riverForest + wBehind.marsh,
       biomeNow.fjordWeight * 0.65
     )
-    this.waterMesh.visible = maxCoastRiverMarsh > 0.06
+    this.waterMesh.visible = maxCoastRiverMarsh > 0.06 && !isBelowWaterPlane(trainS)
     this.uWaterActive.value = THREE.MathUtils.clamp(maxCoastRiverMarsh * 1.4, 0, 1)
     const marshShare =
       wLeft.marsh / Math.max(0.05, wLeft.marsh + wLeft.coast + wLeft.riverForest)
@@ -2606,7 +2609,7 @@ export class WorldStreamer {
       group.add(
         isSubseaTunnel
           ? buildSubseaTunnelSegment(samples, this.structureMats)
-          : buildMountainTunnelSegment(samples, this.structureMats, this.assets, this.spline.bostonDeparture)
+          : buildMountainTunnelSegment(samples, this.structureMats, this.assets, this.spline.bostonDeparture || isCityCover(midSample.s), this.spline.bostonDeparture || !isCityCover(midSample.s) ? 0 : COVER_CEILING_M)
       )
     }
     const hasSnowShed = samples.some((sp) => sp.snowShedFactor > 0.35)

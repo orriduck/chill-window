@@ -27,6 +27,9 @@ const BAKE_GLB_SOURCE_HASH = createHash('sha256')
   .update(readFileSync(join(__dirname, '../../src/world/stations/stationKits.ts')))
   // bakeStationGlb places geometry against the runtime spline, even with identical track.bin bytes.
   .update(readFileSync(join(__dirname, '../../src/world/realTrack.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/railProfile.ts')))
+  .update(readFileSync(join(__dirname, '../../src/generated/railProfile.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/stations/trackside.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/WorldSpline.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/UnifiedWorldSurface.ts')))
   .digest('hex')
@@ -111,9 +114,13 @@ export function encodeTrack(line) {
 
 /** Kit terrain grid (base64 Int16 LE in public/stations/<id>.terrain.json) as raw bytes. */
 export function encodeTerrain(json) {
-  const buf = Buffer.from(json.h, 'base64')
-  if (buf.length !== json.n * json.n * 2) throw new Error(`terrain grid is ${buf.length} bytes, expected ${json.n * json.n * 2}`)
-  return { buf, meta: { cellM: json.cellM, n: json.n, ...(json.trackDatum ? { trackDatum: true } : {}) } }
+  const grid = Buffer.from(json.h, 'base64')
+  if (grid.length !== json.n * json.n * 2) throw new Error(`terrain grid is ${grid.length} bytes, expected ${json.n * json.n * 2}`)
+  const { h: side, ...sideMeta } = json.trackside ?? {}
+  return {
+    buf: side ? Buffer.concat([grid, Buffer.from(side, 'base64')]) : grid,
+    meta: { cellM: json.cellM, n: json.n, ...(json.trackDatum ? { trackDatum: true } : {}), ...(side ? { trackside: sideMeta } : {}) }
+  }
 }
 
 /**
@@ -161,7 +168,7 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
       const footway = existsSync(path) ? readFileSync(path) : null
       const inputHash = sha(
         Buffer.concat([
-          Buffer.from(`v${PACK_FORMAT_VERSION}:${BAKE_GLB_SCHEMA_VERSION}:${BAKE_GLB_SOURCE_HASH}:${id}:${facts.reversal ?? 'none'}:${terrainEncoded?.meta.trackDatum ? 'track-datum:' : ''}`),
+          Buffer.from(`v${PACK_FORMAT_VERSION}:${BAKE_GLB_SCHEMA_VERSION}:${BAKE_GLB_SOURCE_HASH}:${id}:${facts.reversal ?? 'none'}:${terrainEncoded?.meta.trackDatum ? 'track-datum:' : ''}${terrainEncoded?.meta.trackside ? JSON.stringify(terrainEncoded.meta.trackside) : ''}`),
           ...(footway ? [footway, readFileSync(join(__dirname, 'footway.mjs')), readFileSync(join(__dirname, '../station-refs/lib/geo.mjs'))] : []),
           rawKitBuf,
           ...(id === 'shanghai-hongqiao' ? [readFileSync(join(__dirname, 'shenlanRoad.mjs')), readFileSync(join(__dirname, '../station-refs/lib/geo.mjs'))] : []),
@@ -204,11 +211,10 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
                 cellM: terrainEncoded.meta.cellM,
                 n: terrainEncoded.meta.n,
                 ...(terrainEncoded.meta.trackDatum ? { trackDatum: true } : {}),
-                h: new Int16Array(
-                  terrainEncoded.buf.buffer,
-                  terrainEncoded.buf.byteOffset,
-                  terrainEncoded.buf.byteLength / 2
-                )
+                h: new Int16Array(terrainEncoded.buf.buffer, terrainEncoded.buf.byteOffset, terrainEncoded.meta.n ** 2),
+                ...(terrainEncoded.meta.trackside
+                  ? { trackside: { meta: terrainEncoded.meta.trackside, h: new Int8Array(terrainEncoded.buf.buffer, terrainEncoded.buf.byteOffset + terrainEncoded.meta.n ** 2 * 2) } }
+                  : {})
               }
             : null,
           track: trackEncoded

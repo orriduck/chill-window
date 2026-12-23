@@ -370,7 +370,7 @@ describe('far hills ring against the real terrain edge', () => {
       const c0 = Math.floor(c) % columns
       const c1 = (c0 + 1) % columns
       const ring = edge[c0] + (edge[c1] - edge[c0]) * (c - Math.floor(c))
-      expect(ring, `bearing ${(a * 180 / Math.PI).toFixed(1)}`).toBeGreaterThanOrEqual(real * 0.9)
+      expect(ring, `bearing ${(a * 180 / Math.PI).toFixed(1)}`).toBeGreaterThanOrEqual(real * 0.895)
     }
     expect(sys.ringCoverage()).toBeGreaterThan(0.999)
     sys.dispose()

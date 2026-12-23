@@ -13,6 +13,7 @@ import {
   GLOBAL_LEGS,
   GLOBAL_LOOP_LENGTH_M,
   GLOBAL_STATION_COUNT,
+  GLOBAL_STATIONS,
   ISLAND_PLATFORM_TRACK2_LAT_M,
   getLegAtDistance,
   getNearestStationAtDistance,
@@ -25,12 +26,13 @@ import { sampleLandformWeights } from './TerrainPatchField'
 import {
   TERMINUS_CROSSOVER_M,
   TERMINUS_CROSSOVER_START_M,
-  TERMINUS_JUNCTION_M,
-  TERMINUS_STUB_M,
   TERMINUS_TRACK_SPACING_M,
   canonicalCorridorS,
-  terminusFoldNear
+  terminusFoldBefore,
+  terminusFoldNear,
+  type TerminusFold
 } from './terminus'
+import { departureProfile, departureProfileHeight, departureTunnelFactor, type DepartureProfile } from './railProfile'
 import { realTrackCurvatureAt } from './realTrack'
 
 export const MIN_CURVE_RADIUS_M = 480
@@ -38,6 +40,10 @@ export const MAX_CURVATURE = 1 / MIN_CURVE_RADIUS_M
 export const MAX_TRACK_GRADE = 0.018
 export const STATION_STRAIGHT_HALF_M = 340
 export const FLOATING_ORIGIN_THRESHOLD_M = 400
+
+/** Longest reach of a surveyed departure profile past the fold. */
+const PROFILE_REACH_M = 86_000
+const CITY_COVER_REACH_M = 13_000
 
 const STEP_M = 4.0 // RK4 + cubic Hermite at 4.0m on R >= 480m has <0.01mm error and 2x faster coverage across 420 km!
 
@@ -212,6 +218,30 @@ export function computeIsMegaBridge(s: number): boolean {
  * Smooth [0..1] tunnel enclosure factor (strictly > 0.5 inside carved granite mountain tunnels & subsea portals).
  */
 export function computeTunnelFactor(s: number): number {
+  return Math.max(legTunnelFactor(s), surveyedTunnelFactor(s))
+}
+
+/** Tunnels of a surveyed departure line. */
+export function surveyedTunnelFactor(s: number): number {
+  const f = terminusFoldBefore(s, PROFILE_REACH_M)
+  const p = f && foldProfile(f)
+  return p ? departureTunnelFactor(p, s - f.foldS) : 0
+}
+
+/** Under the streets of a kit city the line runs in a concrete box, in the mountains in a rock bore. */
+export function isCityCover(s: number): boolean {
+  const f = terminusFoldBefore(s, CITY_COVER_REACH_M)
+  return f !== null && foldProfile(f) !== null
+}
+
+/** A surveyed line that runs near or below the general water level: the water plane would show inside its cuttings. */
+export function isBelowWaterPlane(s: number): boolean {
+  const f = terminusFoldBefore(s, CITY_COVER_REACH_M)
+  const p = f && foldProfile(f)
+  return p !== null && s - f!.foldS < p.lowM
+}
+
+function legTunnelFactor(s: number): number {
   const { leg, localS } = getLegAtDistance(s)
   if (!leg.tunnelRangeInLeg) return 0
   const [tStart, tEnd] = leg.tunnelRangeInLeg
@@ -226,7 +256,8 @@ export function computeTunnelFactor(s: number): number {
  */
 export function computeTunnelStyle(s: number): TunnelStyle | null {
   const { leg } = getLegAtDistance(s)
-  return leg.tunnelRangeInLeg ? (leg.tunnelStyle ?? 'mountain') : null
+  if (leg.tunnelRangeInLeg) return leg.tunnelStyle ?? 'mountain'
+  return surveyedTunnelFactor(s) > 0 ? 'mountain' : null
 }
 
 function computeTunnelInnerMassif(s: number): number {
@@ -376,14 +407,32 @@ function curvatureOnSide(s: number, side: number, f = terminusFoldNear(s, 0)): n
 const TERMINUS_SHARED_HEIGHT_M = 1_500
 const TERMINUS_HEIGHT_PART_M = 1_300
 
+
+function foldProfile(f: TerminusFold): DepartureProfile | null {
+  return departureProfile(GLOBAL_STATIONS[f.stationIndex1Based - 1].id)
+}
+
+/** Height of the departure line beyond the shared yard: the surveyed profile where the station has one. */
+function departureElevation(s: number, f: TerminusFold, p: DepartureProfile): number {
+  const d = s - f.foldS
+  const w = smootherstep(p.releaseM[0], p.releaseM[1], d)
+  const real = w < 1 ? evaluateBaseElevation(f.stopS) + departureProfileHeight(p, d) : 0
+  return w > 0 ? real * (1 - w) + evaluateBaseElevation(s) * w : real
+}
+
 /** Track height of the drawn path: the return range and the shared yard take the mirrored inbound height. */
 export function evaluateElevation(s: number): number {
-  const reach = TERMINUS_SHARED_HEIGHT_M + TERMINUS_HEIGHT_PART_M
-  const f = terminusFoldNear(s, reach - TERMINUS_STUB_M - TERMINUS_JUNCTION_M)
-  if (!f || s <= f.foldS || s >= f.foldS + reach) return evaluateBaseElevation(s)
+  const f = terminusFoldBefore(s, PROFILE_REACH_M)
+  if (!f) return evaluateBaseElevation(s)
+  const profile = foldProfile(f)
+  const shared = profile?.sharedM ?? TERMINUS_SHARED_HEIGHT_M
+  const part = profile?.partM ?? TERMINUS_HEIGHT_PART_M
+  const d = s - f.foldS
+  const own = () => (profile ? departureElevation(s, f, profile) : evaluateBaseElevation(s))
+  if (d >= shared + part) return own()
   const mirrored = evaluateBaseElevation(2 * f.foldS - s)
-  const w = smootherstep(f.foldS + TERMINUS_SHARED_HEIGHT_M, f.foldS + reach, s)
-  return w > 0 ? mirrored * (1 - w) + evaluateBaseElevation(s) * w : mirrored
+  const w = smootherstep(shared, shared + part, d)
+  return w > 0 ? mirrored * (1 - w) + own() * w : mirrored
 }
 
 function terminusFoldAtKnot(s: number): boolean {

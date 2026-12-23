@@ -401,6 +401,14 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       const p = spline.sampleLocal(stopS + along)
       return { x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z, y: p.worldPos.y - anchor.y }
     },
+    ...(Number.isFinite(foldAlong)
+      ? {
+          departure(pastFoldM: number) {
+            const p = spline.sampleLocal(stopS + foldAlong + pastFoldM)
+            return { x: p.worldPos.x - anchor.x, z: p.worldPos.z - anchor.z, lx: p.flatLeft.x, lz: p.flatLeft.z, y: p.worldPos.y - anchor.y }
+          }
+        }
+      : {}),
     routeS: (x: number, z: number) => path(x, z).s,
     rows(first: number, pitchM: number) {
       const out: KitLineRow[] = []

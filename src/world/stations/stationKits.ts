@@ -2,6 +2,9 @@ import { TRACK_CROWN_BELOW_RAIL_M } from '../WorldSpline'
 import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../GlobalRailNetwork'
 import type { StationPackLoader } from './StationPackLoader'
 import type { YardGrass } from './yardGrass'
+import { terminusFoldForStop } from '../terminus'
+import { departureProfile } from '../railProfile'
+import { applyTrackside, tracksideFromJson, type Trackside, type TracksideJson } from './trackside'
 
 /**
  * Stations that have a surroundings kit (`public/stations/<id>.json`, built by `npm run refs:stations -- kit`, served from
@@ -202,6 +205,8 @@ export interface StationKitTerrain {
   h: Int16Array
   /** Beside the line the ground keeps its real height against the real track, not against the stop. */
   trackDatum?: boolean
+  /** Surveyed ground right beside the departure line. */
+  trackside?: Trackside
 }
 
 /** The real terrain replaces the procedural one out to the full radius, then blends back by the outer one. */
@@ -224,6 +229,11 @@ const TERRAIN_LAT_OUTER_M = 240
 /** Beside the line the real ground keeps its height against the real track, out to here; farther out it keeps its height against the stop. */
 const TRACK_DATUM_INNER_M = 400
 const TRACK_DATUM_OUTER_M = 1_400
+/** Where the departure line has its surveyed height, the correction of the arrival line must end before it reaches that line. */
+const SURVEYED_DATUM_INNER_M = 40
+const SURVEYED_DATUM_OUTER_M = 200
+const SURVEYED_FLAT_INNER_M = 900
+const SURVEYED_FLAT_OUTER_M = 1_400
 /** The game line leaves the real one by more than this in the mountains: there the stop stays the datum. */
 const TRACK_DATUM_FULL_M = 15
 const TRACK_DATUM_MAX_M = 30
@@ -259,12 +269,14 @@ export function stationKitTerrainVersion(id?: string): number {
   return id === undefined ? terrainVersion : terrainLoadedAt.get(id) ?? 0
 }
 
-export function decodeStationKitTerrain(json: { cellM: number; n: number; h: string; trackDatum?: boolean }): StationKitTerrain {
+export function decodeStationKitTerrain(json: { cellM: number; n: number; h: string; trackDatum?: boolean; trackside?: TracksideJson & { h: string } }): StationKitTerrain {
   const bin = atob(json.h)
   const bytes = new Uint8Array(bin.length)
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-  return { cellM: json.cellM, n: json.n, h: new Int16Array(bytes.buffer), ...(json.trackDatum ? { trackDatum: true } : {}) }
+  return { cellM: json.cellM, n: json.n, h: new Int16Array(bytes.buffer), ...(json.trackDatum ? { trackDatum: true } : {}), ...(json.trackside ? { trackside: tracksideFromJson(json.trackside) } : {}) }
 }
+
+export { makeTrackside } from './trackside'
 
 let packLoader: Promise<StationPackLoader> | null = null
 let packLoaderReady: StationPackLoader | null = null
@@ -422,18 +434,32 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
     if (foot && terrain.trackDatum) {
       const lineRel = at(foot.x - p.x, foot.z - p.z)
       datum = foot.open * (1 - ease((Math.abs(atStop + lineRel - ground) - TRACK_DATUM_FULL_M) / (TRACK_DATUM_MAX_M - TRACK_DATUM_FULL_M)))
-      const near = datum * (1 - ease((lat - TRACK_DATUM_INNER_M) / (TRACK_DATUM_OUTER_M - TRACK_DATUM_INNER_M)))
+      const [inner, outerM] = terrain.trackside ? [SURVEYED_DATUM_INNER_M, SURVEYED_DATUM_OUTER_M] : [TRACK_DATUM_INNER_M, TRACK_DATUM_OUTER_M]
+      const near = datum * (1 - ease((lat - inner) / (outerM - inner)))
       target += (ground + rel - lineRel - target) * near
       w += (ease((lat - FLAT_BED_INNER_M) / (FLAT_BED_OUTER_M - FLAT_BED_INNER_M)) - w) * datum
     }
     datum *= radial
     y += (target - y) * w * radial
   }
-  if (r >= STATION_KIT_FLAT_OUTER_M) return toFoot(y, datum)
-  const t = Math.min(1, Math.max(0, (r - STATION_KIT_FLAT_INNER_M) / (STATION_KIT_FLAT_OUTER_M - STATION_KIT_FLAT_INNER_M)))
-  const radial = 1 - t * t * t * (t * (t * 6 - 15) + 10)
-  const w = radial * ease((Math.abs(lateralM) - FLAT_BED_INNER_M) / (FLAT_BED_OUTER_M - FLAT_BED_INNER_M))
-  return toFoot(y + (ground - y) * w, Math.max(radial, datum))
+  const [flatIn, flatOut] = terrain?.trackside ? [SURVEYED_FLAT_INNER_M, SURVEYED_FLAT_OUTER_M] : [STATION_KIT_FLAT_INNER_M, STATION_KIT_FLAT_OUTER_M]
+  if (r < flatOut) {
+    const t = Math.min(1, Math.max(0, (r - flatIn) / (flatOut - flatIn)))
+    const radial = 1 - t * t * t * (t * (t * 6 - 15) + 10)
+    const w = radial * ease((Math.abs(lateralM) - FLAT_BED_INNER_M) / (FLAT_BED_OUTER_M - FLAT_BED_INNER_M))
+    y = toFoot(y + (ground - y) * w, Math.max(radial, datum))
+  } else y = toFoot(y, datum)
+  if (!terrain?.trackside || Math.abs(lateralM) > 90) return y
+  const past = s - foldOf(k.id, k.stopS)
+  const profile = departureProfile(k.id)
+  return profile && past > 0 ? applyTrackside(terrain.trackside, profile, y, past, lateralM, trackElev, p.y, foot ? ease((1 - foot.open - 0.36) / 0.1) : 0) : y
+}
+
+let lastFold: { stopS: number; foldS: number } | null = null
+
+function foldOf(id: string, stopS: number): number {
+  if (lastFold?.stopS !== stopS) lastFold = { stopS, foldS: terminusFoldForStop(getStationIndexById(id), stopS)?.foldS ?? Infinity }
+  return lastFold.foldS
 }
 
 /**
