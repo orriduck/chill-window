@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { MEASURED_STOPS } from '../generated/stops'
 import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
+import { surveyedLines } from '../world/surveyedRail'
 import { evaluateElevation, evaluateSurveyLift } from '../world/WorldSpline'
 // @ts-expect-error plain JS tool
 import { STOPS_INDEX, stopsIndex } from '../../tools/station-refs/lib/stops.mjs'
@@ -30,7 +31,9 @@ describe('stops with a rail height on both sides', () => {
   it('moves the general land with the rail and nothing else', () => {
     const m = MEASURED_STOPS[0], stop = getStationStopS(getStationIndexById(m.id))
     expect(evaluateSurveyLift(stop)).toBeCloseTo(m.overM, 3)
-    const out = stop + m.fromM + (m.cm.length - 1) * 100 + m.easeM[1]
+    // The line that leaves the stop holds its own heights to the next one, and gives the general land back after it.
+    const next = surveyedLines().find((l) => l.line.from === m.id)!
+    const out = next.startS + next.lengthM + next.line.arrive!.easeOutM
     expect(evaluateSurveyLift(out + 10)).toBe(0)
     expect(Math.abs(evaluateSurveyLift(out - 100))).toBeLessThan(0.05)
   })

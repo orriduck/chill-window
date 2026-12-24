@@ -170,9 +170,16 @@ export function surveyedElevation(s: number, base: (s: number) => number): numbe
     const start = stopLevel(l.line.from, base)
     let y = start + departureProfileHeight(p, surveyPast(l, past))
     if (!l.reversal) y = start + (y - start) * ease(...LEVEL_M, past)
+    const stop = measuredStopAt(s)
+    // The measured stop the line leaves keeps its heights to their end.
+    if (stop?.m.id === l.line.from && stop.along < stop.toM + HANDOVER_M) {
+      if (stop.along <= stop.toM) return stopElevation(stop, s, base)
+      const w = ease(stop.toM, stop.toM + HANDOVER_M, stop.along)
+      const last = stop.stopS + stop.toM
+      y = stopElevation({ ...stop, along: stop.toM }, last, base) * (1 - w) + y * w
+    }
     if (l.line.arrive) {
       const end = stopLevel(l.line.to, base)
-      const stop = measuredStopAt(s)
       if (stop?.m.id === l.line.to) {
         // The measured stop has its own heights: the line has taken them over where they start.
         const w = ease(stop.m.fromM - HANDOVER_M, stop.m.fromM, stop.along)

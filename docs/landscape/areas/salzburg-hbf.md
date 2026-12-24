@@ -1,6 +1,6 @@
 # Area card: Salzburg Hbf
 
-State on 2026-12-23, v2.4.278. Only the last 43 km of land and houses on the way in are real. The method is in the [`area-design`](../../../.agents/skills/area-design/SKILL.md) skill. **Next work:** [brief](brief-alpine-stations.md), part 2.
+State on 2026-12-23. The whole leg from Innsbruck has real rail height, land and houses ([card](innsbruck-salzburg.md)). The method is in the [`area-design`](../../../.agents/skills/area-design/SKILL.md) skill. **Next work:** [brief](brief-alpine-stations.md), part 2.
 
 ## 1. Place
 
@@ -18,13 +18,13 @@ State on 2026-12-23, v2.4.278. Only the last 43 km of land and houses on the way
 | Input | State | File or source | Height datum, licence, trap |
 | --- | --- | --- | --- |
 | Traced line | have, with **drift** | [`osm/salzburg-hbf.line.json`](../stations/osm/salzburg-hbf.line.json) | The drawn line is 1.0 to 3.0 m off the mapped track at the median. Budapest, Baku, Belgrade, York and Niš have the same. The `track` tool settles it, as at Zürich (#520) |
-| Rail height | **missing** | | Estimate it with `stoprail.py`, as at Innsbruck. Source to find: a fine ground model of Land Salzburg, and one of Bavaria for the west side. Check licence, grid and height datum first |
+| Rail height | have on the way in, **estimated** | `src/generated/lines/innsbruck-salzburg/profile.ts` | AWS Terrain Tiles. A fine ground model of Land Salzburg and of Bavaria would replace it. The way out to Linz has none |
 | Ground, whole disk | have, coarse | `public/stations/salzburg-hbf.terrain.json`, 150 m | AWS tiles, zoom 12 |
 | Ground beside the line | **missing** | | Comes with the rail height |
 | Tracks | have, 449 rows, old form | `rails` in the kit, no `railM` | Run `rails` |
 | Buildings, roads, water | have | `public/stations/salzburg-hbf.json` | ODbL. 45 % of the heights are tagged |
 | Mountains beyond 9 km | **missing** | `farskyline.py` | 72 of 180 directions are open. Some are really flat (north) |
-| Land, houses beside the line in | have, 4 to 44 km before the stop | `src/generated/lines/innsbruck-salzburg/` | Rail height under it is estimated |
+| Land, houses beside the line in | have, the whole leg to 4 km before the stop | `src/generated/lines/innsbruck-salzburg/` | Heights under it are estimated |
 | Line out, streets | **missing** | `legscape.py`, `legtowns.py`, `legroads.py` | |
 | Station building | have, parametric | `salzburg-hbf.hero.glb`, [`arch` file](../stations/arch/salzburg-hbf.arch.json) | Historic front pavilions, and a modern roof over the platforms (2009 to 2014) |
 

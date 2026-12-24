@@ -2,14 +2,14 @@
   "from": "innsbruck-hbf",
   "to": "salzburg-hbf",
   "epsg": 31254,
-  "heightDatum": "Adria",
-  "railCredit": "© OpenStreetMap contributors (ODbL), height estimated from the 5 m ground model of Land Tirol (CC BY 4.0)",
+  "heightDatum": "above sea level, mixed national models",
+  "railCredit": "© OpenStreetMap contributors (ODbL), height estimated from AWS Terrain Tiles",
   "openSide": 0,
   "leadM": 0,
   "fieldFence": false,
   "trace": {
     "stop": "innsbruck-hbf",
-    "source": "tirol",
+    "source": "terrarium",
     "via": [
       [
         47.2821,
@@ -18,23 +18,100 @@
       [
         47.4377,
         11.8785
+      ],
+      [
+        47.4895,
+        12.063
+      ],
+      [
+        47.5838,
+        12.1716
+      ],
+      [
+        47.788,
+        12.11
+      ],
+      [
+        47.856,
+        12.347
+      ],
+      [
+        47.869,
+        12.639
+      ],
+      [
+        47.837,
+        12.975
+      ],
+      [
+        47.8149215,
+        13.0468598
       ]
-    ]
+    ],
+    "maxGrade": 10
   },
   "scape": {
     "fromM": 8000,
-    "toM": 43000,
+    "toM": 191800,
     "box": [
       73000,
       229000,
-      125000,
-      264000
+      211000,
+      317000
+    ],
+    "lazy": true,
+    "lakes": [
+      {
+        "names": [
+          "Simssee"
+        ],
+        "levelM": 470,
+        "fromM": 113000,
+        "toM": 121000,
+        "overStopM": -112
+      },
+      {
+        "names": [
+          "Chiemsee"
+        ],
+        "levelM": 518,
+        "fromM": 123000,
+        "toM": 150000,
+        "overStopM": -64
+      }
     ]
   },
   "towns": {
     "fromM": 8400,
-    "toM": 43000,
-    "farLeftM": 2500,
-    "farRightM": 2500
+    "toM": 187400,
+    "farLeftM": 1800,
+    "farRightM": 1800,
+    "rivers": {
+      "Inn": 70,
+      "Ziller": 18,
+      "Brixentaler Ache": 14,
+      "Mangfall": 18,
+      "Prien": 8,
+      "Alz": 25,
+      "Traun": 22,
+      "Salzach": 60,
+      "Saalach": 40
+    }
+  },
+  "profile": {
+    "path": "OpenStreetMap via Kufstein, Rosenheim and Traunstein",
+    "reachM": 195810,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 250
+  },
+  "arrive": {
+    "surveyM": 195810,
+    "fitM": [
+      14000,
+      150000
+    ],
+    "easeOutM": 30000
   }
 }

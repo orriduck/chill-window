@@ -101,6 +101,18 @@ npm run verify:route-stability
   - The towns on a measured line are the real OSM houses (`legtowns.py`, `LegTowns.ts`) in the facade material of the kits, one mesh per 3 km. The city then thins out as the map does, at fewer draw calls than the model villages it replaced.
   - Blade grass must read what the terrain shader paints (`roadSplatGrassShare`), else it grows on the roads. After a jump wait for the kit (about 10 s) before you judge the grass.
   - Sample far points with `evaluateWorldSurface`, not `evaluateCorridorPoint`: the second one trusts the given lateral.
+- **Traps of a measured line** (Sargans to Innsbruck #534, #535, Innsbruck to Salzburg):
+  - **No trees and no grass** means the rail is under game height 0, where the game expects water. A line that falls a long way needs a higher `overM` on the stop at its top. Print the lowest rail of the leg first; keep it over 12 m.
+  - The game line does not bend like the real one. A river or house 1.5 km out can fold onto the track, also from 3 km further on. Anything placed by distance along and to the side must check its side distance in the game.
+  - A strange shape: hide one layer at a time with `__CHILL_WINDOW_ENGINE__.setDebugIsolation({ forest: false })` and so on. Rivers are in the mesh of the houses, so `water: false` leaves them.
+  - In Germany the height tiles carry tree tops: false grades of 50 per mille. Set `trace.maxGrade`. A squeeze of the line multiplies the grade (195.8 km into 163 km: times 1.3).
+  - A line into a station without a measured stop needs `arrive.easeOutM`. With 0 the rail steps over 100 m behind the platform.
+  - A far end lake needs its own `lakes` row with its map level. Each row of the land shows one lake only.
+  - Two map extracts of different days give `Way ID twice`: run `osmium time-filter` on the merged file.
+  - Bake a whole leg in one run. A part-leg run removes the real land of the rest.
+  - The land is a mean over 320 m and fills a gorge: give the bridge a `greatBridges` row. A wider blend with the general tunnel hill changed nothing: do not try it again.
+  - `profile.ts` of each line is in the first script (about 540 of 550 KB gzip). The next line must load its rail height late.
+  - Before and after: `ride-sweep.mjs` with `--url` of the live site is "before". It serves `dist`, so build first and do not build while it runs.
 - **Rejected libraries:** `WateryJS` and `three-fluid-fx` use the legacy `ShaderMaterial`. Water, rain streaks and steam are native TSL (`waterOptics.ts`, `src/train/windowWeatherFx.ts`).
 - **Open gap, triangles in a station city:** at Zürich `s=280` the window view draws about 1.35 million. The largest parts are the unchunked kit roads (229 k), the parked TGV-M (110 k) and the near chunks of Ring B (164 k). Drop `roads_outer` where the road picture draws them, chunk the inner roads, and give trains parked beyond 120 m a lower LOD.
 - **Open gap, regional art:** houses, barns, fences and hedges for the regions of Wave 2 to 5 under `RegionAssetStreamer.ts`.
