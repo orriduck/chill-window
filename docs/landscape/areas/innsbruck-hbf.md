@@ -28,7 +28,7 @@ Why the pins of this station exist: [`NOTES.md`](../stations/NOTES.md).
 | Buildings, roads, water | have | `public/stations/innsbruck-hbf.json` | ODbL. 51 % of the heights are tagged |
 | Mountains beyond 9 km | have | `skyline.mountains`, from `farskyline.py innsbruck-hbf 47.263831 11.4011382` | Low directions: 19 before, 1 after (66°, down the Inn valley) |
 | Land beside the open line | have, from 8 km out to Salzburg and 4 to 44 km in | `src/generated/lines/{sargans-innsbruck,innsbruck-salzburg}/scape.ts`, from `openline.py` and `legscape.py` ([`TOOLS.md`](TOOLS.md)) | Track and land areas ODbL, ground Land Tirol 5 m and AWS tiles. The rail height under it is **estimated** |
-| Streets beside the open line | **missing** | `legroads.py`, `roads` in both line files | Needs the Austrian OSM extract |
+| Streets beside the open line | have, both sides | `legroads.py`, `roads` in both line files | ODbL. From the Geofabrik extracts for Austria and Oberbayern |
 | Houses beside the open line | have, 34,486 houses, barns and sheds, to 43 km on both sides | `towns.ts` in the same folders, from `legtowns.py` | ODbL. Needs the Austrian OSM extract (818 MB) |
 | Viaduct and rivers | have | `viaduct` and `rivers` in the same block. Deck edges, streets and river banks from OSM. Water level from the ground model | Arch pitch 9.3 m, the arch shape and the three spans over the Inn are **estimated** |
 | Station building | have, parametric | `public/stations/innsbruck-hbf.hero.glb`, [`arch` file](../stations/arch/innsbruck-hbf.arch.json) | OSM has one level for the hall. Do not trust 4 m as its height |

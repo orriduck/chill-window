@@ -20,11 +20,11 @@ State on 2026-12-23. The method is in the [`area-design`](../../../.agents/skill
 | Rail height at Innsbruck | have, **estimated**, to 11.5 km | `src/generated/stops/innsbruck-hbf.ts` | Land Tirol 5 m model, Adria. It differs from the tiles by up to 2 m |
 | Height over the game water | have | `overM` 155 in `stops/innsbruck-hbf.json` | The line falls 158 m. With less, Salzburg lies under the water level of the game, and no tree or grass grows there |
 | Land, lakes, houses, rivers | have | `legscape.py`, `legtowns.py` | ODbL 1.0. River widths and most house heights are **estimated** |
-| Streets beside the line | missing | `legroads.py` | |
+| Streets beside the line | have | `legroads.py`, `roads.ts` | ODbL 1.0. 1.5 km to each side up to 10 km from a stop, 0.7 km between |
 
 ## 3. Left over
 
-- Streets beside the line.
+- A street that passes under the line shows as paint across the bed, like a level crossing: 88 places. A real opening needs `legcrossings.py` and fine ground tiles.
 - Station buildings and platforms of the stations on the way.
 - Fine ground beside the line, and models for the bridges and tunnel mouths.
 - The squeeze of 30 km between 14 and 150 km of the game leg makes the grades up to 12 per mille.
