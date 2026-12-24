@@ -15,6 +15,12 @@ const PX_PER_DEG = PANORAMA_WIDTH / 360
 const BELOW_ROWS = PANORAMA_HEIGHT * (1 - PANORAMA_GROUND_V)
 /** Buildings nearer than this stay 3D only; the ring shows what lies beyond. */
 const PANORAMA_MIN_DIST_M = 1100
+/**
+ * The ring turns with the camera, 4.6 km away. A near tower or block that stands higher than this (height by distance) has its own mesh
+ * and would show a second time behind it, too large. Low blocks stay: they close the skyline.
+ */
+const TWICE_SEEN = 0.025
+const RING_STANDS_M = 4600
 const EYE_M = 4
 const TERRAIN_BIN_DEG = 2
 const TERRAIN_BIN_COUNT = Math.round(360 / TERRAIN_BIN_DEG)
@@ -246,6 +252,7 @@ export function stationPanoramaShapes(kit: StationKitData, f: PanoramaFrame, dem
     sa /= n; sl /= n
     for (let k = 1; k + 1 < row.length; k += 2) r = Math.max(r, Math.hypot(row[k] - sa, row[k + 1] - sl))
     const h = Math.max(3, row[0] / 10)
+    if (h > Math.hypot(sa, sl) * TWICE_SEEN) continue
     pushShape(shapes, f, sa, sl, r * 0.8, h, h > 30 ? OFFICES[i % OFFICES.length] : FACADES[i % FACADES.length], ROOFS[i % 2])
   }
   const tile = kit.tileM
@@ -261,7 +268,8 @@ export function stationPanoramaShapes(kit: StationKitData, f: PanoramaFrame, dem
     }
   }
   for (let i = 0; i < kit.d.length; i++) {
-    const [a, l, h, area] = kit.d[i]
+    const [a, l, h, area] = kit.d[i], dist = Math.hypot(a, l)
+    if (dist < RING_STANDS_M && h > dist * TWICE_SEEN) continue
     pushShape(shapes, f, a, l, Math.max(4, Math.min(30, Math.sqrt(area || 200) / 2)), h, OFFICES[i % OFFICES.length], ROOFS[2 + (i % 2)])
   }
   shapes.sort((p, q) => q.distM - p.distM)

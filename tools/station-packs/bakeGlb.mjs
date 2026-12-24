@@ -35,7 +35,7 @@ const REPO_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const ROAD_MAX_DIST_M = 2_000
 const NEAR_STREET_RADIUS_M = 600
 /** The rows of the measured ground beside a surveyed line end at 14 km. */
-const CLEARANCE_REACH_M = 14_500
+export const CLEARANCE_REACH_M = 14_500
 
 /**
  * Compiles the offline Road Stage B1 graph in memory from committed `docs/landscape/stations/streets/<id>.json`
@@ -97,7 +97,7 @@ function srgbHexToLinearRgb(hex) {
  * spline, terrain, exclusion, and geometry builders as the client.
  */
 export async function loadBakeModules(server) {
-  const [net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod, yardMod, railMod, netMod, auditMod] = await Promise.all([
+  const [net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod, yardMod, railMod, netMod, auditMod, levelsMod, portlandMod, southMod] = await Promise.all([
     server.ssrLoadModule('/src/world/GlobalRailNetwork.ts'),
     server.ssrLoadModule('/src/world/WorldSpline.ts'),
     server.ssrLoadModule('/src/world/UnifiedWorldSurface.ts'),
@@ -113,11 +113,14 @@ export async function loadBakeModules(server) {
     server.ssrLoadModule('/src/world/stations/yardCatenary.ts'),
     server.ssrLoadModule('/src/world/surveyedRail.ts'),
     server.ssrLoadModule('/src/world/trackNetwork.ts'),
-    server.ssrLoadModule('/src/world/trackAudit.ts')
+    server.ssrLoadModule('/src/world/trackAudit.ts'),
+    server.ssrLoadModule('/src/world/stations/roadLevels.ts'),
+    server.ssrLoadModule('/src/world/boston/portland/route.ts'),
+    server.ssrLoadModule('/src/world/boston/ProvidenceApproach.ts')
   ])
   const { loadScapes } = await server.ssrLoadModule('/src/world/legScape.ts')
   await loadScapes()
-  return { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod, yardMod, railMod, netMod, auditMod }
+  return { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod, yardMod, railMod, netMod, auditMod, levelsMod, portlandMod, southMod }
 }
 
 /** Splits an accumulator into near (within radiusM of stop) and outer triangles so near streets keep ~1.8 cm XZ + 1 mm Y precision. */
@@ -155,7 +158,7 @@ function splitAccByRadius(acc, radiusM, newAcc) {
  * unchanged; independent Y scale on flat upward-facing streets so 0.02 m ground-to-road lift keeps ~1 mm Y precision),
  * Int8 normalized normals, Uint8 normalized `_TINT`, and Int16 `_SPAN`.
  */
-function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, centerY, nonUniformY = false, wrapSpanY = false, spanScale = BAKED_SPAN_SCALE, normalSnap = 0 }) {
+function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, centerY, nonUniformY = false, spanScale = BAKED_SPAN_SCALE, normalSnap = 0 }) {
   if (!acc.idx.length) return
   const vc = acc.pos.length / 3
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity
@@ -246,7 +249,7 @@ function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, centerY, non
     if (ring === 'roads' && code >= 16 && tint[i * 4 + 2] >= 128) continue
     if (ring === 'roads' && isOuterRoad && code >= 21) continue
     const s0 = acc.span[i * 2]
-    const s1 = ring === 'roads' && code >= 21 ? 0 : wrapSpanY ? (((acc.span[i * 2 + 1] % 9) + 9) % 9) : acc.span[i * 2 + 1]
+    const s1 = ring === 'roads' && code >= 21 ? 0 : acc.span[i * 2 + 1]
     spanQ[i * 2] = Math.max(-32767, Math.min(32767, Math.round(s0 * localSpanInv)))
     spanQ[i * 2 + 1] = Math.max(-32767, Math.min(32767, Math.round(s1 * localSpanInv)))
   }
@@ -271,6 +274,69 @@ function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, centerY, non
 }
 
 /**
+ * Boston South serves two lines from one kit: the approach from Providence and the way to Portland.
+ * Both in the frame of the kit, `d` metres from the stop.
+ */
+export function southLines({ splineMod, portlandMod, southMod }, stopS, reachM, stepM = 2) {
+  const arriving = new splineMod.WorldSpline(stopS), stop = arriving.sampleLocal(stopS), at = southMod.southOrigin(stop.worldPos, stop.flatLeft)
+  const leaving = new splineMod.WorldSpline(stopS)
+  leaving.bostonDeparture = true
+  leaving.portland = new portlandMod.PortlandRoute()
+  const datum = leaving.sampleLocal(stopS).worldPos.y, providence = [], portland = []
+  for (let d = -reachM; d <= 0; d += stepM) {
+    const from = arriving.sampleLocal(stopS + d), to = leaving.sampleLocal(stopS + d), p = from.worldPos.clone().sub(at)
+    providence.push({ x: p.dot(stop.flatLeft), y: p.y, z: p.dot(stop.tangent), d, covered: from.tunnelFactor > 0.5 })
+    portland.push({ x: to.worldPos.x, y: to.worldPos.y - datum, z: to.worldPos.z, d, covered: to.tunnelFactor > 0.5 })
+  }
+  return { providence, portland }
+}
+
+const OPEN_BED_HALF_M = 6, OPEN_BED_M = 0.45, OPEN_BANK = 1.5, OPEN_REACH_M = 24, LINE_HOUSE_CLEAR_M = 7
+
+/** Nearest point of the lines in the frame of the kit: { m, y } within `reachM`, else null. */
+function nearLine(lines, reachM, keep = () => true) {
+  const cells = new Map(), key = (i, j) => `${i},${j}`
+  for (const p of lines.flat()) if (keep(p)) {
+    const at = key(Math.floor(p.x / reachM), Math.floor(p.z / reachM))
+    if (!cells.has(at)) cells.set(at, [])
+    cells.get(at).push(p)
+  }
+  return (x, z) => {
+    let best = null
+    const i = Math.floor(x / reachM), j = Math.floor(z / reachM)
+    for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) for (const p of cells.get(key(i + u, j + v)) ?? []) {
+      const m = Math.hypot(p.x - x, p.z - z)
+      if (m < reachM && (!best || m < best.m)) best = { m, y: p.y }
+    }
+    return best
+  }
+}
+
+/** The ground of the kit stays under every open track of every line, also where the land lies over the cover of the other line. */
+function groundUnderLines(placer, lines) {
+  const open = nearLine(lines, OPEN_REACH_M, p => !p.covered)
+  return { ...placer, ground(x, z) {
+    const g = placer.ground(x, z), track = open(x, z)
+    if (!track) return g
+    const most = track.y - OPEN_BED_M + Math.max(0, track.m - OPEN_BED_HALF_M) * OPEN_BANK
+    return { low: Math.min(g.low, most), mid: Math.min(g.mid, most), high: Math.min(g.high, most) }
+  } }
+}
+
+/** Houses that keep off every line; a kit is built once and serves them all. */
+export function housesClearOf(rows, lines) {
+  const near = nearLine(lines, 12)
+  return rows.filter(row => {
+    for (let i = 1; i + 1 < row.length; i += 2) {
+      const last = i + 3 >= row.length, a0 = row[i], l0 = row[i + 1], a1 = last ? row[1] : row[i + 2], l1 = last ? row[2] : row[i + 3]
+      const n = Math.max(1, Math.ceil(Math.hypot(a1 - a0, l1 - l0) / 2))
+      for (let k = 0; k < n; k++) if ((near(l0 + ((l1 - l0) * k) / n, a0 + ((a1 - a0) * k) / n)?.m ?? Infinity) < LINE_HOUSE_CLEAR_M) return false
+    }
+    return true
+  })
+}
+
+/**
  * Bakes one station kit into `{ glb: Buffer, trimmedKit: Buffer, stats }`.
  * - `glb`: Ring A, C, D, near/outer streets (water, trackside, ground, roads, tram) compressed with
  *   `EXT_meshopt_compression` + `KHR_mesh_quantization`, plus street props (lamps, cars, bollards, signals)
@@ -278,40 +344,9 @@ function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, centerY, non
  * - `trimmedKit`: compact kit JSON keeping only the data still built in the live spline frame (Ring B/Bfar,
  *   3D rails/turnouts, street trees, built-up/land-cover tiles, and panorama inputs).
  */
-export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false, heroBounds = null, roadGraph = undefined, footway, checkClearance = true, mods }) {
-  let roadKit = kit
-  let belowGradeRoads
+export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false, heroBounds = null, roadGraph = undefined, footway, levels = null, checkClearance = true, mods }) {
   const bostonDeparture = id === 'boston-south'
-  if (bostonDeparture) {
-    // Preserve the previous Frontage Road exclusions and the source kit.
-    const match = new Set(['-6861,1075,-2841,422', '-7283,1293,-6861,1075', '-2841,422,-1967,469'])
-    const roads = kit.roads.filter(row =>
-      !match.delete([row[3], row[4], ...row.slice(-2)].join(',')))
-    if (match.size) throw new Error('Review Frontage Road joins after the district refresh')
-    // Keep prop seeds stable. The Blender spans replace only the pavement
-    // ribbons. Mark their approaches as elevated for the ground-prop pass.
-    const spans = new Set([
-      '-7283,1293,-6828,1151', '-6828,1151,-6125,933', '-6125,933,-4197,740', '-4197,740,-3430,702',
-      '-13198,1767,-4206,843', '-4206,843,-3124,655'
-    ])
-    const owned = new Set(roads.filter(row => spans.delete([row[3], row[4], ...row.slice(-2)].join(','))))
-    const approach = roads.find(row => row[3] === -17436 && row.at(-2) === -13198 && row.at(-1) === 1767)
-    const fork = roads.find(row => row[3] === -8163 && row[4] === 1528 && row.at(-2) === -7283 && row.at(-1) === 1293)
-    // Eastbound I-90 descends well below the flat kit surface. Omit only
-    // its spurious asphalt strip, keeping the ramp at the shared fork and
-    // the ground beside the tracks. Never punch a hole through that ground.
-    const recessed = roads.filter(row => row.join(',') === '0,0,55,-5642,3384,-5535,2247,-5361,1461')
-    if (recessed.length !== 1) throw new Error('Review the I-90 eastbound approach after the district refresh')
-    belowGradeRoads = new Set(recessed)
-    if (spans.size || !approach || !fork || roadGraph) throw new Error('Review South Bay joins after the district refresh')
-    kit = { ...kit, roads: roads.map(row => owned.has(row) ? [row[0], row[1] | mods.geomMod.KIT_ROAD_FLAG_BRIDGE, ...row.slice(2)] : row) }
-    roadKit = { ...kit, roads: roads.filter(row => !owned.has(row)).map(row => {
-      if (row === approach) return [...row.slice(0, -2), -14100, 1785]
-      if (row === fork) return [...row.slice(0, -2), -8000, 1484]
-      return row
-    }) }
-  }
-  const { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod, yardMod, railMod } = mods
+  const { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod, yardMod, railMod, levelsMod } = mods
   const stationIdx = net.getStationIndexById(id)
   if (!stationIdx || stationIdx < 1) throw new Error(`station ${id} not found in GlobalRailNetwork`)
   const stopS = net.getStationStopS(stationIdx)
@@ -321,14 +356,23 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   if (track) realTrackMod.setRealTrackLine(id, track)
   kitsMod.setBakePreviewKitId?.(id)
   const side = terrain?.trackside, beside = side ? kitsMod.makeTrackside(side.meta, side.h) : null
-  kitsMod.setStationKitTerrain(id, terrain ? { ...terrain, ...(beside ? { trackside: beside } : {}) } : null)
+  const levelGround = terrain?.levels ? kitsMod.makeLevelGround(terrain.levels.meta, terrain.levels.h) : null
+  if (Boolean(levels) !== Boolean(levelGround)) throw new Error(`${id}: run tools/station-refs/roadlevels.py, the levels and their ground grid belong together`)
+  // The flat streets stop where the surveyed ones begin.
+  if (levels) kit = { ...kit, roads: levelsMod.streetsOutside(kit.roads, levelGround) }
+  kitsMod.setStationKitTerrain(id, terrain ? { ...terrain, ...(beside ? { trackside: beside } : {}), ...(levelGround ? { levels: levelGround } : {}) } : null)
 
   const spline = new splineMod.WorldSpline(stopS)
   spline.bostonDeparture = bostonDeparture
   const surface = new surfMod.UnifiedWorldSurface(spline)
   const anchor = spline.sampleLocal(stopS).worldPos.clone()
   if (bostonDeparture) anchor.set(0, anchor.y, 0)
-  const placer = surrMod.makePlacer(spline, surface, stopS, anchor)
+  const lines = bostonDeparture ? southLines(mods, stopS, CLEARANCE_REACH_M) : null
+  let placer = surrMod.makePlacer(spline, surface, stopS, anchor)
+  if (lines) {
+    placer = groundUnderLines(placer, Object.values(lines))
+    if (housesClearOf(kit.b, Object.values(lines)).length !== kit.b.length) throw new Error(`${id}: a house stands on a line, run tools/station-refs/portland/cropCorridor.mjs`)
+  }
   if (beside?.rivers) placer.waterY = (a, l) => {
     const river = kitsMod.riverAt(beside, a, l)
     return river ? -kitsMod.STATION_KIT_GROUND_BELOW_RAIL_M + river.level : undefined
@@ -366,10 +410,11 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   // The ground raster over the Woonasquatucket contains the bridge deck.
   // The adjacent USGS 1 m cells put the river 2.5 m below the approach.
   const waterPlacer = id === 'providence' ? { ...placer, waterY: (a, l) =>
-    a > -390 && a < -220 && l > -87 && l < 115 ? -2.5 : undefined } : placer
+    a > -390 && a < -220 && l > -87 && l < 115 ? -2.5 : undefined } : levels ? { ...placer, ground: placer.openGround } : placer
   drain(geomMod.buildWater(kit, waterPlacer, streets, reachM))
   record('water', streets)
   const classOf = geomMod.groundClasses(kit)
+  const flatFrom = streets.idx.length
   drain(geomMod.buildTrackside(placer, below, streets, ROAD_MAX_DIST_M, water, classOf))
   record('trackside ground', streets)
   drain(
@@ -380,6 +425,13 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     })
   )
   record('city ground', streets)
+  if (levels) {
+    const yard = lines ? JSON.parse(readFileSync(join(REPO_ROOT, 'src/world/boston/terminalTracks.json'), 'utf8')).map(t => t.map(([left, y, along]) => [along, left, y])) : []
+    const levelTracks = [...Object.values(lines ?? { line: gameTracks(spline, splineMod.evaluateTrack2LateralOffset, stopS, anchor, ROAD_MAX_DIST_M).main }).map(rows => rows.map(p => [placer.fx * p.x + placer.fz * p.z, placer.lx * p.x + placer.lz * p.z, p.y])), ...yard]
+    levelsMod.dropInsideLevels(streets, flatFrom, placer, levelGround)
+    drain(levelsMod.buildRoadLevels(levels, placer, levelGround, levelTracks, streets))
+    record('road levels', streets)
+  }
   const compiledRoadGraph = roadGraph === undefined ? loadStationRoadGraph(id) : roadGraph
   const rampSides = []
   const farCrossings = geomMod.newAcc()
@@ -390,9 +442,8 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     addBeijingFronts(approach.input, placements, placer, geomMod, ringA, streets)
   }
   drain(
-    geomMod.buildRoads(approach?.remainder ?? roadKit, placer, below, streets, reachM, {
+    geomMod.buildRoads(approach?.remainder ?? kit, placer, below, streets, reachM, {
       roadGraph: compiledRoadGraph,
-      belowGradeRoads,
       surveyedCutting: beside ? along => kitsMod.hasTrackside(beside, along) : undefined,
       rampSides,
       farCrossings,
@@ -446,8 +497,8 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     record('rail works', works)
     record('yard masts', masts)
   }
-  const sweep = clearanceSweep(gameTracks(spline, splineMod.evaluateTrack2LateralOffset, stopS, anchor, CLEARANCE_REACH_M, 2, railMod.surveyedSecondTrackDrop))
-  const clearance = bostonDeparture ? [] : ledger.flatMap(({ name, acc, from, to }) => clearanceStretches(sweep(acc, from, to)).map((hit) => ({ name, ...hit })))
+  const sweep = clearanceSweep(lines ?? gameTracks(spline, splineMod.evaluateTrack2LateralOffset, stopS, anchor, CLEARANCE_REACH_M, 2, railMod.surveyedSecondTrackDrop))
+  const clearance = ledger.flatMap(({ name, acc, from, to }) => clearanceStretches(sweep(acc, from, to)).map((hit) => ({ name, ...hit })))
   const fouled = checkClearance ? newClearanceHits(id, clearance) : []
   if (fouled.length) throw new Error(`${id}: baked objects inside the clearance of the train:\n${fouled.join('\n')}`)
 
@@ -465,8 +516,8 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
 
   addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_A`, ring: 'A', acc: ringA })
   const { near: streetsNear, outer: streetsOuter } = splitAccByRadius(streets, NEAR_STREET_RADIUS_M, geomMod.newAcc)
-  addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_roads_near`, ring: 'roads', acc: streetsNear, nonUniformY: true, wrapSpanY: true })
-  addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_roads_outer`, ring: 'roads', acc: streetsOuter, nonUniformY: true, wrapSpanY: true, spanScale: 0.1, normalSnap: 8 })
+  addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_roads_near`, ring: 'roads', acc: streetsNear, nonUniformY: true })
+  addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_roads_outer`, ring: 'roads', acc: streetsOuter, nonUniformY: true, spanScale: 0.1, normalSnap: 8 })
   for (const [k, acc] of edges) addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_edges_${k}`, ring: 'roads', acc, spanScale: 0.04 })
   // Preserve each original Ring C lattice (33ce2a44, Hongqiao f92a885e2086,
   // Beijing South 1f1084505a4d) when extending the terrain disk.

@@ -64,6 +64,8 @@ export const portlandStationSites = sites.filter(site => site.pack)
 /** The stretches beside a stop, in metres along the line, where a part stands in the ditch or the fence. Sides without a fence are absent. */
 export type StationStrip = Record<'ditch' | 'fence', Partial<Record<'-1' | '1', number[][]>>>
 const stationStrips = strips as unknown as Record<string, StationStrip>
+/** Up to here the kit of Boston South draws the walls beside the line (tools/station-refs/levels/boston-south.json). */
+const CITY_WALLS_M = 2020
 const DITCH_M = 0.75
 /** The ground at the foot of the ballast, below the rail. It leaves the whole shoulder of both tracks in view. */
 const BALLAST_FOOT_M = 0.58
@@ -185,6 +187,7 @@ export class PortlandRoute {
 
   stationFence(s: number, side: -1 | 1): boolean {
     if (this.coast && crossingWeight(SOUTH_S - s)) return false
+    if (this.alignment === 'worcester' && SOUTH_S - s < CITY_WALLS_M) return false
     const site = this.siteAt(s), blocked = site && stationStrips[site.pack!]?.fence[side]
     if (!blocked) return false
     const along = site.d - (SOUTH_S - s)

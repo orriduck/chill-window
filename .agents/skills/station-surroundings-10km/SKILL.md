@@ -69,6 +69,7 @@ npm run score:landscape -- --station <id> --runs 3 --approach
 ## 3. Domain-Specific Gotchas (File-Cited)
 
 **Joins and paint.** Check the baked mesh, not the source: quantisation moves edges.
+- Never take the distance along a road modulo the paint pitch at each vertex: a long segment then loses its dashes. Reset it by a whole number of pitches on a doubled row.
 - Keep the original setback until the GLB is quantised. Ends that were rounded apart missed their junction by up to 9.1 cm. Keep the original grade below clipped frontage caps ([frontages](../../../docs/landscape/stations/FRONTAGES.md)).
 - To remove a buried or lifted road, skip its asphalt and paint at emission. Removing it from the junction inputs moved a crossing 2.5 m. When you raise a crossing, remove its flat source rows.
 - Probe each join of two decks at its own height. A ray from above hits the upper road and misses the gap below.
@@ -93,6 +94,18 @@ npm run score:landscape -- --station <id> --runs 3 --approach
 - Kit tints are sRGB. The road material converts them; without that, all paving reads near white.
 - Raw photo colours carry the exposure. `palette` scales each photo to 0.9 at its 90th percentile and drops saturation over 0.5.
 - `tools/station-refs/apartment-fronts.mjs` reads levels and entrances for Ring A. It says nothing about window sizes or shops. Keep "unknown" apart from "absent" ([frontages](../../../docs/landscape/stations/FRONTAGES.md)).
+
+**Road interchanges at real levels.** `tools/station-refs/roadlevels.py` builds one from map tags, a point cloud and the rail; `src/world/stations/roadLevels.ts` draws it. First use: [Boston South](../../../docs/landscape/areas/providence-boston.md#d-south-bay-and-back-bay).
+- The map gives the order of the roads (`layer`, `bridge`, `tunnel`), never a height. Take decks from lidar class 17 and ground from class 2. Under a deck there is no ground return: carry the low land on, do not fill it from the bank.
+- The drawn rail is not the surveyed rail. Move the survey by the difference, or a deck comes down on the train. Measure that difference on open track only: over a covered line the cloud shows the roof.
+- One kit can serve two lines. Give `levelRails.mjs` every line, and check the finished mesh with `clearanceSweep` on each: ground that is clear of one line rose into the car on the other.
+- Two models of one place fight. Take the old hand-made spans, the flat street rows and the plans of the next stop out of the surveyed area (`cropCorridor.mjs`), or a bridge shows twice.
+- When you raise a deck for the train, raise the street before and behind it and the land beside it too. Else there is a step at both ends of the bridge.
+- A wall cap or a parapet that crosses a street stands in the roadway. End it under the street. Walk along the street in a test: more than 0.2 m between two points is a fault. Never close a gap in a parapet where another road joins at an angle.
+- Extend the surveyed area to the next cover or station. A short area ends in a flat rim, and the cut beside the line stops in the open.
+- A street the map does not call a bridge can still cross the cut: where the road is 2.5 m over the ground, draw a deck.
+- The terrain runs below the surveyed land. What the terrain plants (trees) must ask `stationKitLandAt` for its height, or it is buried.
+- A near tower must not also stand on the panorama ring. The ring turns with the camera, so the second one looks huge. Leave low blocks on the ring: without them 24 stations lost their skyline.
 
 1. **Frame drift between `streets/<id>.json` and `osm/<id>.json` (`kit.mjs` Stage A1):** Rederiving `osm` shifts the snapped frame (`sargans`: `43 m / 13.3°`). `kit.mjs` transforms `streets` into `osm.frame` via `makeFrame` and indexes surface ways (`!tunnel && layer >= 0`) separately from subsurface ways; never allow a surface road touching a tunnel portal (`ankara-yht`) to inherit `meta.layer = -1`.
 2. **Ring 0 phantom spikes during offline bake (`StationSurroundings.ts` / `bakeGlb.mjs` Stage A2):** `kitGamePath()` clamps `s` at `±10.6 km`; always project with `surface.evaluateWorldSurface(wx, wz)` when sampling Ring 0 heights. Zero unused `_SPAN` on `code < 8` vertices and apply `spanScale: 0.1` / `normalSnap: 8` on `roads_outer` (`> 200 KB` gzip saved).

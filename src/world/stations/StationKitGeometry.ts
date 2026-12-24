@@ -132,6 +132,8 @@ export interface KitPlacer {
   track(x: number, z: number): [number, number]
   /** Height of the drawn terrain at anchor-relative XZ: `low` never above any terrain ring, `high` never below one, `mid` the analytic surface. */
   ground(x: number, z: number): { low: number; mid: number; high: number }
+  /** The same without the surveyed levels of an interchange. */
+  openGround?(x: number, z: number): { low: number; mid: number; high: number }
   /** Anchor-relative XZ of the game line `along` metres from the stop, its flat left direction and rail top height there. */
   line(along: number): { x: number; z: number; lx: number; lz: number; y?: number }
   /** True game rail-top height at anchor-relative XZ (resolves inbound vs outbound branch on reversing stations). */
@@ -1237,8 +1239,6 @@ export interface BuildRoadsOptions {
   rampSides?: RampSide[]
   /** Receives the crossings beyond the near graph; `acc` without it. */
   farCrossings?: Acc
-  /** Ungraphed kit rows below the terrain. Keep their junction widths for adjacent arms. */
-  belowGradeRoads?: ReadonlySet<number[]>
 }
 
 export interface BuildStreetPropsOptions {
@@ -1342,7 +1342,7 @@ const ROAD_CHORD_TOL_NEAR_M = 0.02
 const ROAD_CHORD_TOL_CORRIDOR_M = 0.16
 
 /** Pushes a road-skirt vertex with zeroed _SPAN (unused by SURF_PLAIN) so meshopt + gzip compress cleanly. */
-function pushSkirtVert(acc: Acc, x: number, y: number, z: number, nx: number, ny: number, nz: number, c: [number, number, number]): number {
+export function pushSkirtVert(acc: Acc, x: number, y: number, z: number, nx: number, ny: number, nz: number, c: [number, number, number]): number {
   return pushVert(acc, x, y, z, nx, ny, nz, c, SURF_PLAIN, 0, 0)
 }
 
@@ -1770,7 +1770,7 @@ export function roadJunctions(kit: StationKitData): Map<string, number[]> {
 }
 
 /** Zebra strips on each street arm at a junction with a busier street, set back by the other street's half width. */
-function crossingPaths(kit: StationKitData, junctions: Map<string, number[]>, belowGradeRoads?: ReadonlySet<number[]>): { pts: [number, number][]; bands: RibbonBand[]; mark: number }[] {
+function crossingPaths(kit: StationKitData, junctions: Map<string, number[]>): { pts: [number, number][]; bands: RibbonBand[]; mark: number }[] {
   const out: { pts: [number, number][]; bands: RibbonBand[]; mark: number }[] = []
   const decoded = kit.roads.map(decodeKitRoad)
   for (const [key, rows] of junctions) {
@@ -1779,7 +1779,6 @@ function crossingPaths(kit: StationKitData, junctions: Map<string, number[]>, be
     const [jx, jy] = key.split(',').map((v) => Number(v) / 10)
     for (const r of usable) {
       const row = kit.roads[r]
-      if (belowGradeRoads?.has(row)) continue
       const dec = decoded[r]
       const otherHalf = Math.max(...usable.filter((o) => o !== r).map((o) => decoded[o].halfWidthM))
       const half = dec.halfWidthM
@@ -2783,9 +2782,7 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   const omitCorridor = Boolean(opts?.omitCorridorRoads)
   if (!rg) {
     const effMaxDist = omitCorridor ? Math.min(maxDistM, ROAD_NEAR_MAX_M) : maxDistM
-    const belowGrade = opts?.belowGradeRoads
-    const rows = belowGrade ? kit.roads.filter(row => !belowGrade.has(row)) : kit.roads
-    const paths: RibbonPath[] = rows.map((row) => {
+    const paths: RibbonPath[] = kit.roads.map((row) => {
       const dec = decodeKitRoad(row)
       return {
         pts: outlineFromFlat(row, dec.coordOffset, 0.1),
@@ -2794,7 +2791,7 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       }
     })
     yield* ribbons(placer, ex, acc, paths, effMaxDist, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, inYard })
-    yield* ribbons(placer, ex, acc, crossingPaths(kit, roadJunctions(kit), belowGrade), effMaxDist, ROAD_STEP_NEAR_M, { inYard })
+    yield* ribbons(placer, ex, acc, crossingPaths(kit, roadJunctions(kit)), effMaxDist, ROAD_STEP_NEAR_M, { inYard })
     return
   }
 

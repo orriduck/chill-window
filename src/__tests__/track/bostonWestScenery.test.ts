@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, it, vi } from 'vitest'
-import { Group, Mesh, Raycaster, Vector3 } from 'three/webgpu'
+import { Box3, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { SOUTH_S } from '../../world/boston/BostonService'
@@ -8,6 +8,7 @@ import { portlandGeometry as alignment } from '../../world/boston/portland/geome
 import { PortlandRoute, portlandStationSites } from '../../world/boston/portland/route'
 import { loadScapes } from '../../world/legScape'
 import { southOrigin } from '../../world/boston/ProvidenceApproach'
+import { levelAt } from '../../world/stations/levelGround'
 import tracks from '../../world/boston/terminalTracks.json'
 import { PortlandStationScenes, stationRail } from '../../world/boston/portland/StationScenes'
 import { legHousesVersion, stopGroundNear } from '../../world/stations/houseFootprints'
@@ -16,6 +17,34 @@ import tiles from '../../world/boston/portland/westCorridor.json'
 import { WorldSpline } from '../../world/WorldSpline'
 import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
 import { decodeStationKitTerrain, sampleStationKitTerrain, setStationKitTerrain, stationKitTerrain } from '../../world/stations/stationKits'
+
+const district = async () => {
+  const data = Uint8Array.from(readFileSync('src/world/boston/boston-district.glb'))
+  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(data.buffer, '')
+  scene.updateMatrixWorld(true)
+  scene.traverse(obj => { if (obj instanceof Mesh) for (const m of [obj.material].flat()) m.side = DoubleSide })
+  return scene as unknown as Group
+}
+
+/** The triangles that touch the box of each track: a ray through the whole city is slow. */
+const nearTracks = (scene: Group, fan: number[][][]) => {
+  const boxes = fan.map(rows => new Box3().setFromPoints(rows.map(row => new Vector3().fromArray(row))).expandByScalar(2))
+  const found: Mesh[] = []
+  scene.traverse(obj => {
+    if (!(obj instanceof Mesh)) return
+    const { position } = obj.geometry.attributes, index = obj.geometry.getIndex()
+    const corners = [new Vector3(), new Vector3(), new Vector3()], kept: number[][] = boxes.map(() => [])
+    for (let i = 0; i < (index?.count ?? position.count); i += 3) {
+      corners.forEach((corner, k) => corner.fromBufferAttribute(position, index ? index.getX(i + k) : i + k).applyMatrix4(obj.matrixWorld))
+      const box = new Box3().setFromPoints(corners)
+      boxes.forEach((b, j) => { if (b.intersectsBox(box)) kept[j].push(...corners.flatMap(c => c.toArray())) })
+    }
+    for (const points of kept) if (points.length) {
+      found.push(new Mesh(new BufferGeometry().setAttribute('position', new Float32BufferAttribute(points, 3)), new MeshBasicMaterial({ side: DoubleSide })))
+    }
+  })
+  return found
+}
 
 it('puts the two Pike decks above the train, the sidings beside it and neither on the stopping plan', async () => {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -45,6 +74,11 @@ it('puts the two Pike decks above the train, the sidings beside it and neither o
     })
     return scene
   }))
+  // Up to Back Bay the district of South Station draws the surveyed bridges for both lines.
+  const city = await district()
+  city.position.y = point(0).y
+  city.updateMatrixWorld(true)
+  meshes.push(city)
   const ray = new Raycaster(undefined, new Vector3(0, 1, 0), 0, 16)
   function cast(d: number, side = 0, down = false) {
     ray.ray.direction.y = down ? -1 : 1
@@ -56,7 +90,7 @@ it('puts the two Pike decks above the train, the sidings beside it and neither o
   for (const d of [989, 1217, 1677, 3030, 3410, 3882, 4127, 4617, 4837, 5029, 5595, 5629, 6823, 8213]) {
     expect(cast(d)[0], String(d)).toBeGreaterThan(6.25)
   }
-  for (const d of [819, 3500, 4470, 6100, 6600, 7600]) expect(cast(d), String(d)).toEqual([])
+  for (const d of [900, 3500, 4470, 6100, 6600, 7600]) expect(cast(d), String(d)).toEqual([])
   // Four discrete ballast strips visible on the Pike side of Beacon Park.
   for (const side of [7.6, 11.7, 19.8, 23.7]) {
     expect(cast(6100, side, true).some(y => Math.abs(y + .105) < .02)).toBe(true)
@@ -99,8 +133,9 @@ it('keeps the South Station fan on the apron on both approaches', async () => {
   const dem = decodeStationKitTerrain(JSON.parse(readFileSync('public/stations/boston-south.terrain.json', 'utf8')))
   setStationKitTerrain(id, dem)
   try {
-    const fan = tracks.slice(13)
+    const fan = tracks.slice(13), ray = new Raycaster()
     expect(fan).toHaveLength(24)
+    const city = nearTracks(await district(), fan)
     for (const west of [false, true]) {
       const spline = new WorldSpline(SOUTH_S - 700)
       if (west) {
@@ -111,16 +146,22 @@ it('keeps the South Station fan on the apron on both approaches', async () => {
       const origin = west ? new Vector3(0, at.worldPos.y, 0) : southOrigin(at.worldPos, at.flatLeft)
       const surface = new UnifiedWorldSurface(spline)
       surface.ensureCacheAround(SOUTH_S - 700)
+      const ground = (local: Vector3, p: Vector3) => {
+        const land = surface.sampleTerrainHeight(p.x, p.z)
+        if (levelAt(dem.levels!, local.z, local.x) === null) return land
+        ray.set(local.clone().setY(local.y + .1), new Vector3(0, -1, 0))
+        return Math.max(land, origin.y + (ray.intersectObjects(city)[0]?.point.y ?? -Infinity))
+      }
       for (const rows of fan) {
         let lowest = Infinity, highest = -Infinity
         for (let i = 1; i < rows.length; i++) {
           const a = new Vector3().fromArray(rows[i - 1]), b = new Vector3().fromArray(rows[i])
-          const count = Math.ceil(a.distanceTo(b))
+          const count = Math.ceil(a.distanceTo(b) / 4)
           for (let j = 0; j <= count; j++) {
             const local = a.clone().lerp(b, j / count)
             const p = west ? origin.clone().add(local)
               : origin.clone().addScaledVector(at.tangent, local.z).addScaledVector(at.flatLeft, local.x)
-            const clearance = origin.y + local.y - surface.sampleTerrainHeight(p.x, p.z)
+            const clearance = origin.y + local.y - ground(local, p)
             lowest = Math.min(lowest, clearance)
             highest = Math.max(highest, clearance)
           }

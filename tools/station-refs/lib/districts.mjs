@@ -130,8 +130,6 @@ export function buildDistrict(card, mass, buildKit) {
     const metres = typeof p.h === 'string' && p.h.endsWith("'") ? parseFloat(p.h) * 0.3048 : p.hEst
     p.h = metres
   }
-  // Keep a full first row, then favour the tall shapes visible above it.
-  mass.rows = mass.rows.filter(([h, , x, y]) => Math.hypot(x, y) < 850 || h >= 25 || Math.abs(y) < 210)
   const kit = buildKit(card, mass)
   kit.pal = colours[id].flatMap((c) => [parseInt(c, 16), 250])
   kit.districtWays = Object.fromEntries(

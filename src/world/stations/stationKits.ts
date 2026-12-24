@@ -5,6 +5,7 @@ import type { YardGrass } from './yardGrass'
 import { terminusFoldForStop } from '../terminus'
 import { departureCover, departureProfile, departureProfileHeight, isMeasuredStop } from '../railProfile'
 import type { HouseFootprints } from './houseFootprints'
+import { levelAt, makeLevelGround, underLevels, type LevelGround, type LevelsMeta } from './levelGround'
 import { applyTrackside, cutRiver, cutTracks, riverAt, tracksideFromJson, tracksideShare, viaductTracks, type Trackside, type TracksideJson } from './trackside'
 
 /**
@@ -219,6 +220,8 @@ export interface StationKitTerrain {
   trackDatum?: boolean
   /** Surveyed ground right beside the departure line. */
   trackside?: Trackside
+  /** Surveyed land of a road interchange, in the frame of the kit. */
+  levels?: LevelGround
 }
 
 /** The real terrain replaces the procedural one out to the full radius, then blends back by the outer one. */
@@ -287,13 +290,14 @@ export function stationKitTerrainVersion(id?: string): number {
   return id === undefined ? terrainVersion : terrainLoadedAt.get(id) ?? 0
 }
 
-export function decodeStationKitTerrain(json: { cellM: number; n: number; h: string; trackDatum?: boolean; trackside?: TracksideJson & { h: string } }): StationKitTerrain {
+export function decodeStationKitTerrain(json: { cellM: number; n: number; h: string; trackDatum?: boolean; trackside?: TracksideJson & { h: string }; levels?: LevelsMeta & { h: string } }): StationKitTerrain {
   const bin = atob(json.h)
   const bytes = new Uint8Array(bin.length)
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-  return { cellM: json.cellM, n: json.n, h: new Int16Array(bytes.buffer), ...(json.trackDatum ? { trackDatum: true } : {}), ...(json.trackside ? { trackside: tracksideFromJson(json.trackside) } : {}) }
+  return { cellM: json.cellM, n: json.n, h: new Int16Array(bytes.buffer), ...(json.trackDatum ? { trackDatum: true } : {}), ...(json.trackside ? { trackside: tracksideFromJson(json.trackside) } : {}), ...(json.levels ? { levels: makeLevelGround(json.levels, Int8Array.from(atob(json.levels.h), (c) => c.charCodeAt(0))) } : {}) }
 }
 
+export { levelAt, makeLevelGround } from './levelGround'
 export { hasTrackside, makeTrackside, riverAt } from './trackside'
 
 let packLoader: Promise<StationPackLoader> | null = null
@@ -421,6 +425,15 @@ function dropToBallastFoot(level: number, ground: number, lateralM: number, weig
   return level + (ground - level) * weight * f
 }
 
+/** Height of the surveyed land that a kit draws itself at (wx, wz), null elsewhere: the terrain runs below it there. */
+export function stationKitLandAt(s: number, wx: number, wz: number, stopPos: StopWorldPos): number | null {
+  const k = nearestStationKit(s, STATION_KIT_LOAD_M), levels = k && kitTerrains.get(k.id)?.levels
+  if (!k || !levels) return null
+  const p = stopPosition(k.stopS, stopPos), dx = wx - p.x, dz = wz - p.z
+  const y = levelAt(levels, dx * (p.fx ?? 0) + dz * (p.fz ?? 0), dx * (p.lx ?? 0) + dz * (p.lz ?? 0))
+  return y === null ? null : p.y + y
+}
+
 /**
  * Real station cities stand on level ground: within the flat radius of a kit stop, terrain more than FLAT_BED_OUTER_M
  * from the line is pulled to the local track height, so streets and squares meet the line without cuttings or
@@ -477,6 +490,7 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
     y = toFoot(y + (level - y) * w, Math.max(radial, datum))
   } else y = toFoot(y, datum)
   y = besideLine(y, s, k, terrain, lateralM, trackElev, p.y, foot)
+  if (terrain?.levels && p.fx !== undefined) y = p.y + underLevels(terrain.levels, y - p.y, dx * p.fx + dz * (p.fz ?? 0), dx * (p.lx ?? 0) + dz * (p.lz ?? 0), lateralM)
   if (!terrain?.trackside || p.fx === undefined || r >= outer) return y
   const along = dx * p.fx + dz * (p.fz ?? 0), left = dx * (p.lx ?? 0) + dz * (p.lz ?? 0)
   if (terrain.trackside.cuts) y = p.y + cutTracks(terrain.trackside, y - p.y, along, left)

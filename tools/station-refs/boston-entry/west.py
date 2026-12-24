@@ -14,7 +14,9 @@ axis = LineString(rail)
 theta = math.radians(20.321733)
 c, s = math.cos(theta), math.sin(theta)
 metre = math.radians(6371008.8)
-origins = [730, 1310, 1780, 3080, 3660, 4240, 4820, 5400, 5980, 6560, 7140, 7720, 8210]
+# The kit of Boston South draws everything up to Back Bay (tools/station-refs/levels/boston-south.json).
+START = 2430
+origins = [3080, 3660, 4240, 4820, 5400, 5980, 6560, 7140, 7720, 8210]
 parts = {d: [] for d in origins}
 footprints = {d: [] for d in origins}
 viaduct = []
@@ -43,7 +45,7 @@ def side(d):
 
 
 def beam(d, a, b, y, w, h, colour, end=None, edges=None, bridge=False):
-    if np.linalg.norm(a-b) < .005:
+    if np.linalg.norm(a-b) < .005 or (not bridge and d < START):
         return
     tile = 5500 if bridge else min(origins, key=lambda v: abs(d-v))
 
