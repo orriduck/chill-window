@@ -10,7 +10,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve))
 
 function ride(motion: StationMotion, leg: LegDownload, seconds: number): void {
   for (let t = 0; t < seconds; t += 0.1) {
-    leg.update(motion.getNextStation().stationId, getStationDescriptor(motion.stopAfterNext()).stationId, motion.phase === 'dwelling')
+    leg.update('', motion.getNextStation().stationId, getStationDescriptor(motion.stopAfterNext()).stationId, motion.phase === 'dwelling')
     motion.legReady = leg.ready
     motion.step(0.1)
   }
@@ -44,26 +44,41 @@ describe('the download of the next leg', () => {
   it('lets the train go when a file fails, and tries again at the next platform', async () => {
     const asked: string[] = []
     const leg = new LegDownload(async (from, to) => { asked.push(`${from}>${to}`); throw new Error('offline') })
-    leg.update('sargans', 'innsbruck-hbf', false)
+    leg.update('', 'zurich-hb', 'sargans', true)
+    asked.length = 0
+    leg.update('zurich-hb', 'sargans', 'innsbruck-hbf', false)
     await settle()
     expect(leg.ready).toBe(true)
-    leg.update('sargans', 'innsbruck-hbf', true)
+    leg.update('zurich-hb', 'sargans', 'innsbruck-hbf', true)
     expect(asked).toEqual(['sargans>innsbruck-hbf', 'sargans>innsbruck-hbf'])
     await settle()
-    leg.update('sargans', 'innsbruck-hbf', true)
+    leg.update('zurich-hb', 'sargans', 'innsbruck-hbf', true)
     expect(leg.ready).toBe(true)
     expect(asked).toHaveLength(2)
+  })
+
+  it('loads the leg it is on and the leg ahead when a saved ride continues between two stops', () => {
+    const asked: string[] = []
+    const leg = new LegDownload(async (from, to) => { asked.push(`${from}>${to}`); return [] })
+    leg.update('zurich-hb', 'sargans', 'innsbruck-hbf', false)
+    leg.update('zurich-hb', 'sargans', 'innsbruck-hbf', false)
+    expect(asked.sort()).toEqual(['sargans>innsbruck-hbf', 'zurich-hb>sargans'])
+    leg.update('innsbruck-hbf', 'sargans', 'zurich-hb', true)
+    expect(asked).toHaveLength(3)
   })
 
   it('names the leg the train then runs, over the whole Northeast line and back', () => {
     const motion = new PortlandMotion(getStationStopS(getStationIndexById('new-york-penn')), 192)
     motion.resumeAtDistance(motion.s)
-    const planned: string[] = [], run: string[] = []
+    const planned: string[] = [], run: string[] = [], cameFrom: string[] = []
     let at = ''
     for (let i = 0; i < 20_000 && run.length < 13; i++) {
       const next = motion.getNextStation().stationId
       if (next !== at) {
-        if (at) run.push(next)
+        if (at) {
+          run.push(next)
+          cameFrom.push(getStationDescriptor(motion.stopBefore()).stationId)
+        }
         at = next
         planned.push(getStationDescriptor(motion.stopAfterNext()).stationId)
       }
@@ -74,5 +89,6 @@ describe('the download of the next leg', () => {
       'freeport', 'portland-me', 'boston-south', 'providence', 'new-haven-union', 'new-york-penn', 'new-haven-union'
     ])
     expect(planned.slice(0, run.length)).toEqual(run)
+    expect(cameFrom).toEqual(['new-york-penn', ...run.slice(0, -1)])
   }, 60_000)
 })

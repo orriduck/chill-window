@@ -39,12 +39,18 @@ export class LegDownload {
     return this.total ? Math.floor((100 * this.done) / this.total) : 0
   }
 
-  /** Call it every frame. A leg that failed on the way gets one more try at the platform. */
-  update(from: string, to: string, standing: boolean): void {
+  /**
+   * Call it every frame. A leg that failed on the way gets one more try at the platform. `before` is the stop the train
+   * comes from: a ride that starts between two stops needs that leg too.
+   */
+  update(before: string, from: string, to: string, standing: boolean): void {
     const leg = `${from}>${to}`
     const retry = this.state === 'failed' && standing && !this.standing
     this.standing = standing
     if (leg === this.leg && !retry) return
+    if (!standing && !retry && this.leg !== `${before}>${from}`) {
+      void this.filesOf(before, from).then((files) => Promise.allSettled(files)).catch(() => {})
+    }
     this.leg = leg
     this.state = 'loading'
     this.done = this.total = 0

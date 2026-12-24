@@ -6,7 +6,7 @@ function missing(riding: boolean, lastReload?: number) {
   const reload = vi.fn()
   const preventDefault = vi.fn()
   onMissingCode({ preventDefault }, {
-    riding, reload, now: 100_000,
+    riding, reload, now: 1_000_000,
     storage: { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => void saved.set(key, value) }
   })
   return { reload, preventDefault }
@@ -21,6 +21,6 @@ describe('a menu click after a new version', () => {
 
   it('takes the new version once before the ride', () => {
     expect(missing(false).reload).toHaveBeenCalledOnce()
-    expect(missing(false, 95_000).reload).not.toHaveBeenCalled()
+    expect(missing(false, 940_000).reload).not.toHaveBeenCalled()
   })
 })

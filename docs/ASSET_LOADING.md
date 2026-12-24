@@ -7,8 +7,9 @@
 | Shared | Used everywhere: trains, seats, trees, generic buildings, road and ground materials. All of `public/models` and `public/textures` | At the first load, behind the progress bar | 20 MB |
 | Leg | Used by one leg or its stations: landmark models, station packs, station pictures, line data | One leg ahead of the train | 40 MB for each leg |
 
-The first script keeps its own limit (550 KB gzip), and the frame rate rules do not change. Station packs, regions and
-station models keep their smaller limits too (`check:packs`, `check:regions`, `check:station-heroes`).
+The first script keeps its own limit (550 KB gzip), and the frame rate rules do not change. One station
+pack has at most 8 MB raw and 3 MB gzip (`check:packs`). Regions and station models keep their smaller limits
+(`check:regions`, `check:station-heroes`).
 
 ## What is counted
 
@@ -24,6 +25,7 @@ KTX2, PNG and `.bin` files as they are, so these count at file size.
 
 `src/world/legDownload.ts` handles the leg that starts at the next stop. It starts when the train leaves the stop before,
 so the slow exit, the run and the dwell all give it time. At the start of a ride it starts at the platform.
+A ride that continues between two stops also downloads the leg it is on.
 
 1. The files go to the browser cache. The existing loaders take them from there near the place.
 2. While the train stands, `StationMotion.waitsForLeg()` stops the countdown at 5 s and holds "Depart".
@@ -39,8 +41,12 @@ so the slow exit, the run and the dwell all give it time. At the start of a ride
 - Keep `legDownload.ts` out of the first script: only `WorldStreamer` imports it.
 - Line data is code (`import()`). The browser keeps a loaded code file in memory until the page closes; only the decoded
   houses and streets are released.
-- `keepRideCode` downloads all code files in the background when the ride starts, also the line data of far legs. It is
-  there because a deploy removes the old files.
+- `keepRideCode` downloads the code of the ride in the background, because a deploy removes the old files. The houses,
+  streets and station plans of the lines are not in it (`LINE_DATA` in `vite.config.ts`): only the current leg and the
+  leg ahead load. A leg farther on can be gone after a deploy. The train then runs without its houses,
+  and `LegTowns` tries again every 15 s.
+- The cross-sections and crossings of all lines (`loadScapes`, about 250 KB) still load before the first terrain. The
+  map and the terrain read them for every line, and land that is built does not change later.
 - The terminal of Boston South carries the rails, so it has no simple form.
 - To see the wait, slow the network in the browser tools and clear the `chill-window-packs-v1` cache.
 

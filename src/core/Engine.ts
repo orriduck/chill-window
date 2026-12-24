@@ -2716,7 +2716,8 @@ export class Engine {
 
   private updateLegDownload(): void {
     const motion = this.stationMotion, leg = this.worldStreamer.legDownload
-    leg.update(motion.getNextStation().stationId, getStationDescriptor(motion.stopAfterNext()).stationId, motion.phase === 'dwelling')
+    const id = (index: number) => getStationDescriptor(Math.max(1, index)).stationId
+    leg.update(id(motion.stopBefore()), motion.getNextStation().stationId, id(motion.stopAfterNext()), motion.phase === 'dwelling')
     motion.legReady = leg.ready
   }
 

@@ -245,6 +245,13 @@ export class PortlandMotion extends Regular {
     return this.turning ? this.dwellRemainingSec + afterTurn
       : portlandSecondsLeft(this.portlandRoute.leg, this.d, this.speedMs, this.back) + TURN_SEC + afterTurn
   }
+  override stopBefore() {
+    const next = this.nextStationIndex
+    if (!this.bostonDeparture) return super.stopBefore()
+    if (next === SOUTH) return PORTLAND
+    if (next === PORTLAND) return this.onCoast ? FREEPORT : SOUTH
+    return next === FREEPORT && this.east ? BRUNSWICK : next - 1
+  }
   override stopAfterNext() {
     const next = this.nextStationIndex
     if (!this.bostonDeparture) return super.stopAfterNext()

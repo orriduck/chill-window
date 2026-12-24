@@ -113,7 +113,10 @@ function basisTranscoderPlugin(): Plugin {
   }
 }
 
-/** Lists every code file of this build in index.html, for `keepRideCode`. */
+/** Data of one leg: `legDownload.ts` loads it one leg ahead. */
+const LINE_DATA = /\/src\/(generated\/lines\/[^/]+\/(towns|roads)\.ts|world\/boston\/portland\/(towns|stationPlans)\/)/
+
+/** Lists the code files of this build in index.html, for `keepRideCode`. */
 function rideCodePlugin(): Plugin {
   return {
     name: 'chill-window-ride-code',
@@ -123,7 +126,9 @@ function rideCodePlugin(): Plugin {
       handler: (_html, { bundle }) => [{
         tag: 'script',
         attrs: { type: 'application/json', id: 'ride-code' },
-        children: JSON.stringify(Object.keys(bundle ?? {}).filter((file) => file.endsWith('.js')).map((file) => `/${file}`)),
+        children: JSON.stringify(Object.values(bundle ?? {})
+          .filter((f) => f.fileName.endsWith('.js') && !(f.type === 'chunk' && LINE_DATA.test(f.facadeModuleId ?? '')))
+          .map((f) => `/${f.fileName}`)),
         injectTo: 'body'
       }]
     }

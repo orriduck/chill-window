@@ -174,6 +174,11 @@ export class StationMotion {
     return this.nextStationIndex + (this.bostonDeparture ? 1 : headingFrom(this.nextStationIndex - 1, this.heading))
   }
 
+  /** The stop the train comes from while it runs. */
+  public stopBefore(): number {
+    return this.nextStationIndex - (this.bostonDeparture ? 1 : this.heading)
+  }
+
   public waitsForLeg(): boolean {
     return this.phase === 'dwelling' && !this.legReady && this.dwellElapsedSec < LEG_WAIT_LIMIT_SEC
   }

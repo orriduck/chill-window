@@ -29,6 +29,7 @@ const FAR_FOOT_M = 5
 /** From the centre of a stair house to a house. */
 const STAIR_CLEAR_M = 3
 const REVEAL_SECONDS = 1.6
+const RETRY_MS = 15_000
 const HOUSES_PER_CLOCK_CHECK = 8
 /** Trees reach 700 m from the line, and a house reaches beyond its centre. */
 const TREE_REACH_M = 760
@@ -186,6 +187,7 @@ export class LegTowns {
   private readonly grassPieces = new Map<number, HouseFootprints>()
   private line: TownLine | null = null
   private loading = false
+  private retryAt = 0
   private frame = ''
 
   constructor(
@@ -259,7 +261,7 @@ export class LegTowns {
   }
 
   private load(line: TownLine, toGame: (surveyPastM: number) => number): void {
-    if (this.loading) return
+    if (this.loading || performance.now() < this.retryAt) return
     this.loading = true
     void Promise.all([line.towns!(), line.roads?.(), line.crossings && import('./legCrossings')]).then(
       ([d, roads, builder]) => {
@@ -282,7 +284,11 @@ export class LegTowns {
         }
         setLegHouses(served((fromS, toS) => this.footprints(houses, fromS, toS)), this.clearings ? served((fromS, toS) => this.grassFree(this.clearings!, (fromS + toS) / 2)) : null, this.layer)
       },
-      () => { if (line === this.line) this.loading = false }
+      () => {
+        if (line !== this.line) return
+        this.loading = false
+        this.retryAt = performance.now() + RETRY_MS
+      }
     )
   }
 
@@ -298,6 +304,7 @@ export class LegTowns {
     this.bridges = []
     this.grassPieces.clear()
     this.loading = false
+    this.retryAt = 0
   }
 
   private footprints(houses: TownHouse[], fromS: number, toS: number): HouseFootprints | null {
