@@ -33,9 +33,8 @@ const stops = [
   { ...portlandStops[2], stopS: SOUTH_S - freeport, latDeg: 43.8551113, lonDeg: -70.1021295 },
   { ...portlandStops[3], stopS: SOUTH_S - brunswick, latDeg: 43.9116329, lonDeg: -69.9653832 },
 ].map((s, i) => ({
-  ...getStationDescriptor(SOUTH),
+  ...getStationDescriptor(SOUTH + i),
   ...s,
-  index: SOUTH + i,
   signTitle: s.name,
   localName: s.name,
   trunkName: 'Boston–Brunswick',

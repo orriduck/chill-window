@@ -176,7 +176,7 @@ export interface GlobalLegSpec {
  * - `-1` (-X right side, matching Car 02 Opposite Bay & Car 04 Sleeper Berths, island platform!)
  */
 export function getStationPlatformSide(stationIndex1Based: number): 1 | -1 {
-  const safe = Math.max(1, Math.floor(stationIndex1Based))
+  const safe = (Math.max(1, Math.floor(stationIndex1Based)) - 1) % COMPACT_STATIONS.length + 1
   // Brunswick and Moncton both board on the right. Keep the surveyed
   // platform sides of the remaining Atlantic and European stations fixed.
   return (safe > BRUNSWICK_INDEX ? safe - 1 : safe) % 2 === 1 ? 1 : -1

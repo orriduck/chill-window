@@ -3,7 +3,7 @@ import { Vector3 } from 'three/webgpu'
 import { advanceMotionInBackground } from '../core/backgroundAdvance'
 import { PortlandMotion, TURN_SEC } from '../stations/PortlandMotion'
 import { openJourney, PORTLAND_ROUTE_ID, loadPersistedJourneyProgress, savePersistedJourneyProgress } from '../store/trainStore'
-import { sceneryShift, LEG_GRID_M } from '../world/GlobalRailNetwork'
+import { sceneryShift, LEG_GRID_M, GLOBAL_STATION_COUNT, getStationPlatformSide } from '../world/GlobalRailNetwork'
 import { BRUNSWICK_S, FREEPORT_S, MONCTON_S, PORTLAND_S, SOUTH, SOUTH_S } from '../world/boston/BostonService'
 import { portlandGeometry as rail } from '../world/boston/portland/geometry'
 import { PORTLAND_MAX_MS, portlandLimitMs } from '../world/boston/portland/speed'
@@ -275,7 +275,11 @@ describe('Downeaster', () => {
       return Math.abs(f.at - at) - f.width! / 2
     }
     const west = edge(13064520343), east = edge(7118363306)
-    expect(m.getCurrentStation()?.stationId).toBe('brunswick')
+    const station = m.getCurrentStation()!
+    expect(station).toMatchObject({ stationId: 'brunswick', platformSide: -1, operator: 'Amtrak Downeaster' })
+    for (const i of [1, station.index - 1, station.index, station.index + 1, GLOBAL_STATION_COUNT]) {
+      expect(getStationPlatformSide(i + GLOBAL_STATION_COUNT)).toBe(getStationPlatformSide(i))
+    }
     expect(m.heading).toBe(-1)
     expect(west - ((TERMINUS_CAR_COUNT - 2) * TERMINUS_CAR_PITCH_M + nose)).toBeGreaterThan(6)
     expect(east - eastReach).toBeGreaterThan(99)
