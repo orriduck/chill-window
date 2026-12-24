@@ -124,7 +124,7 @@ function bake(site, elements) {
       if (['r2-lansdowne', 'r2-boston-landing'].includes(site.pack) && t.ref === 'I 90' && t.highway === 'motorway') continue
       if (t.tunnel || Number(t.layer) < 0 || t.highway === 'construction' || t.indoor === 'yes') continue
       const kind = t.highway.replace('_link', '')
-      if (ROAD_W[kind]) roads.push({ p, w: t.service === 'parking_aisle' ? 5.5 : ROAD_W[kind], bridge: Boolean(t.bridge), kind })
+      if (ROAD_W[kind]) roads.push({ p, w: t.service === 'parking_aisle' ? 5.5 : ROAD_W[kind], bridge: Boolean(t.bridge), span: t.bridge && spec.spans?.[e.id], kind })
       else if (/footway|path|cycleway|pedestrian/.test(kind) && !t.bridge) plan.paths.push(flat(p))
     }
   }
@@ -140,7 +140,7 @@ function bake(site, elements) {
   }
   for (const r of roads) {
     const h = r.p.map(q => Math.round((up.get(key(q)) ?? 0) * 10) / 10)
-    plan.roads.push({ p: flat(r.p), w: r.w, ...(/primary|secondary|tertiary|trunk|motorway/.test(r.kind) ? { main: true } : {}), ...(h.some(Boolean) ? { h } : {}), ...(r.bridge ? { bridge: true } : {}) })
+    plan.roads.push({ p: flat(r.p), w: r.w, ...(/primary|secondary|tertiary|trunk|motorway/.test(r.kind) ? { main: true } : {}), ...(h.some(Boolean) ? { h } : {}), ...(r.bridge ? { bridge: true } : {}), ...(r.span ? { span: r.span } : {}) })
   }
   return plan
 }

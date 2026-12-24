@@ -55,3 +55,9 @@ mkdir -p .cache
 blender --background --factory-startup --python-exit-code 1 --python tools/asset-studio/blender/stations/_boston_landing.py -- .cache/landing.glb
 node --input-type=module -e "import { optimizeHeroGlb } from './tools/asset-studio/build-station-hero.mjs'; await optimizeHeroGlb('.cache/landing.glb','src/world/boston/portland/stationModels/r2-boston-landing.frontage.glb',{flatFaces:true})"
 ```
+
+### Everett Street at Boston Landing
+
+At 7.40 km the road crosses the tracks, **both** Pike carriageways and Lincoln Street. A rail-only opening sealed the three road passages. Use the [mapped deck and photographs](../../../REFERENCES.md#everett-street-over-the-boston-landing-cut). From south to north the 130 m OSM way crosses the two motorway axes at 82.8 and 100.2 m, then Lincoln Street at 122.3 m. Interior normals to the road intersect the deck at −6.56 to −6.25 m and +7.30 to +7.66 m. Use representative offsets −6.45 and +7.50 m around the existing 8 m carriageway. Keep the top at the approach's estimated +6.69 m above rail. The 1.02 m structure, rail and screen sizes and the support at 112 m are estimates. Other supports and stair connections remain unresolved.
+
+For another multi-road crossing, measure the outline and locate **every** lower route before adding a span in `tools/station-refs/portland/specs.json`. A bridge tag alone supplies neither a support location nor a clear opening. Probe along each lower street in both directions, then up to the underside and down to the road.
