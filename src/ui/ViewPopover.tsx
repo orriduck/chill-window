@@ -1,9 +1,9 @@
 import React from 'react'
-import { moveToCarriage } from './cabinMove'
-import { useTrainStore, type CameraMode, type CarriageId } from '../store/trainStore'
+import { useTrainStore, type CameraMode } from '../store/trainStore'
 import { IconExteriorTrain, IconRecenter, IconSeatSwitch, IconWindowView } from './HudIcons'
 import { SelectedShape } from './SelectedShape'
-import { IconCarBistro, IconCarDeluxe, IconCarLounge, IconCarSleeper, IconClose } from './PanelIcons'
+import { CarriageChips } from './CarriageChips'
+import { IconClose } from './PanelIcons'
 
 const VIEW_OPTIONS: readonly {
   id: CameraMode
@@ -14,25 +14,12 @@ const VIEW_OPTIONS: readonly {
   { id: 'exterior', label: 'Exterior', Icon: IconExteriorTrain }
 ] as const
 
-const CARRIAGE_QUICK_OPTIONS: readonly {
-  id: CarriageId
-  code: string
-  name: string
-  Icon: React.FC<{ size?: number }>
-}[] = [
-  { id: 'lounge', code: '02', name: '1st Class', Icon: IconCarLounge },
-  { id: 'sleeper', code: '04', name: 'Sleeper', Icon: IconCarSleeper },
-  { id: 'deluxe', code: '05', name: 'Deluxe', Icon: IconCarDeluxe },
-  { id: 'bistro', code: '07', name: 'Bistro', Icon: IconCarBistro }
-] as const
-
 export const ViewPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const cameraMode = useTrainStore((s) => s.cameraMode)
   const activeSeatIndex = useTrainStore((s) => s.activeSeatIndex)
   const seatLabels = useTrainStore((s) => s.seatLabels)
   const seatCount = useTrainStore((s) => s.seatCount)
   const cameraPannedAway = useTrainStore((s) => s.cameraPannedAway)
-  const activeCarriage = useTrainStore((s) => s.activeCarriage)
   const setCameraMode = useTrainStore((s) => s.setCameraMode)
   const actions = useTrainStore((s) => s.actions)
 
@@ -115,26 +102,7 @@ export const ViewPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
       <div className="compact-divider" />
 
-      <div className="popover-section-label">Carriage</div>
-      <div className="compact-carriage-grid" role="radiogroup" aria-label="Switch Carriage">
-        <SelectedShape value={activeCarriage} />
-        {CARRIAGE_QUICK_OPTIONS.map(({ id, code, name, Icon }) => (
-          <button
-            key={id}
-            role="radio"
-            aria-checked={activeCarriage === id}
-            aria-label={`Car ${code} · ${name}`}
-            title={`Car ${code} · ${name}`}
-            data-carriage={id}
-            data-pick={id}
-            className={`compact-car-chip ${activeCarriage === id ? 'active' : ''}`}
-            onClick={() => moveToCarriage(id)}
-          >
-            <Icon size={14} />
-            <span className="compact-car-code">{code}</span>
-          </button>
-        ))}
-      </div>
+      <CarriageChips />
     </div>
   )
 }

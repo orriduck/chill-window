@@ -32,8 +32,8 @@ import {
   type LegWays
 } from './worldMapData'
 import { MAP_LAT_MIN, mapRadius, turned } from './worldProjection'
-import { LEG_COUNTRIES, ROUTE_COUNTRIES } from '../generated/countryLabels'
-import { BORDER_PATH, DISPUTED_BORDER_PATH, LAND_PATH, SHAPE_UNITS } from '../generated/worldShapes'
+import { LEG_COUNTRIES, LEG_TOWNS, ROUTE_COUNTRIES } from '../generated/mapNames'
+import { BORDER_PATH, DISPUTED_BORDER_PATH, LAKE_PATH, LAND_PATH, RIVER_PATH, SHAPE_UNITS } from '../generated/worldShapes'
 import { IconNextStop } from './HudIcons'
 import { useMapView } from './useMapView'
 
@@ -97,7 +97,7 @@ function readStationIndexFromTarget(target: EventTarget | null): number | null {
   return Number.isInteger(idx) ? idx : null
 }
 
-/** Static SVG map backdrop (graticules, Natural Earth land, country borders and the whole route). */
+/** Static SVG map backdrop (graticules, Natural Earth land and water, country borders and the whole route). */
 const AtlasStaticMapBackdrop = memo(function AtlasStaticMapBackdrop() {
   const route = useMemo(() => {
     const ways = GLOBAL_LEGS.map((_, i) => legWays(i))
@@ -125,6 +125,8 @@ const AtlasStaticMapBackdrop = memo(function AtlasStaticMapBackdrop() {
 
       <g transform={`scale(${1 / SHAPE_UNITS})`}>
         <path d={LAND_PATH} className="atlas-land-poly" />
+        <path d={RIVER_PATH} className="atlas-river" />
+        <path d={LAKE_PATH} className="atlas-lake" />
         <path d={BORDER_PATH} className="atlas-border" />
         <path d={DISPUTED_BORDER_PATH} className="atlas-border is-disputed" />
       </g>
@@ -154,6 +156,24 @@ const AtlasCountries = memo(function AtlasCountries({ names }: { names: readonly
         return (
           <g key={`${name}${lon}`} transform={`translate(${x}, ${y})`}>
             <text y="4" textAnchor="middle" className="atlas-country atlas-steady">{name}</text>
+          </g>
+        )
+      })}
+    </g>
+  )
+})
+
+const AtlasTowns = memo(function AtlasTowns({ legIndex }: { legIndex: number }) {
+  return (
+    <g className="atlas-towns" aria-hidden="true">
+      {LEG_TOWNS[legIndex].map(([name, lon, lat, side]) => {
+        const { x, y } = projectLonLat(lon, lat)
+        return (
+          <g key={name} transform={`translate(${x}, ${y})`}>
+            <g className="atlas-steady">
+              <circle r="2" className="atlas-town-dot" />
+              <text x={7 * side} y="3.5" textAnchor={side > 0 ? 'start' : 'end'} className="atlas-country is-town">{name}</text>
+            </g>
           </g>
         )
       })}
@@ -467,6 +487,7 @@ export const RouteAtlasModal: React.FC<{
                   <g ref={worldRef}>
                     <AtlasStaticMapBackdrop />
                     <AtlasCountries names={wholeRoute ? ROUTE_COUNTRIES : LEG_COUNTRIES[shownLeg]} />
+                    {!wholeRoute && <AtlasTowns legIndex={shownLeg} />}
                     <AtlasShownLeg ways={shownLeg === BOSTON_INDEX && portlandWays ? portlandWays : shownWays} />
                     <AtlasStationsLayer
                       highlightedIndex={selectedIndex ?? highlightedIndex}
