@@ -59,7 +59,8 @@ export function mergeStructures(structures, tag, reachM = REACH_M) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [, , id, file] = process.argv
-  const line = lineSettings(id), { reachM, path, sigmaM } = line.profile
+  // `skewCovers`: [start, end] of roofs that tracks cross at an angle. The survey gives their length on the middle line only.
+  const line = lineSettings(id), { reachM, path, sigmaM, skewCovers = [] } = line.profile
   const raw = readFileSync(file)
   const data = JSON.parse(gunzipSync(raw).toString())
   const cm = smoothProfile(data.samples, { reachM, sigmaM })
@@ -77,7 +78,7 @@ ${rows.join(',\n')}
 ]
 
 /** Tunnels and bridges of the same line, [start, end] in surveyed metres. */
-export const TUNNELS: readonly (readonly [number, number])[] = ${JSON.stringify(mergeStructures(data.structures, 'tunnel', reachM))}
+export const TUNNELS: readonly (readonly [number, number])[] = ${JSON.stringify(mergeStructures(data.structures, 'tunnel', reachM).map(([a, b]) => skewCovers.find(([c, d]) => c <= a && d >= b) ?? [a, b]))}
 export const BRIDGES: readonly (readonly [number, number])[] = ${JSON.stringify(mergeStructures(data.structures, 'bridge', reachM))}
 `)
   writeFileSync(LINES_INDEX, linesIndex())

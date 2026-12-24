@@ -403,7 +403,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     const fold = placer.foldS
     const chunkOf = k => { if (!edges.has(k)) edges.set(k, geomMod.newAcc()); return edges.get(k) }
     const rimTrees = edgeMod.buildRailEdges(kit, placer, beside, past => splineMod.isSurveyedCover(fold + past), chunkOf, edgeMod.edgeStyleOf(net.GLOBAL_STATIONS[stationIdx - 1].country), past => profileMod.openSideAt(id, past))
-    for (const opening of beside.openings ?? []) geomMod.buildLineBridges(placer, chunkOf(Math.floor((opening[0] - beside.startM) / edgeMod.EDGE_CHUNK_M)), [opening])
+    for (const opening of beside.openings ?? []) geomMod.buildLineBridges(placer, chunkOf(Math.floor((opening[0] - beside.startM) / edgeMod.EDGE_CHUNK_M)), [opening], kit.rails)
     viaductMod.buildViaduct(placer, beside, (along) => chunkOf(Math.floor((along - beside.startM) / edgeMod.EDGE_CHUNK_M)), edgeMod.EDGE_CHUNK_M)
     for (const { a, b, y } of rampSides) edgeMod.railing(chunkOf(-1), a, b, y, 0x565c60)
     kit = { ...kit, rimTrees }

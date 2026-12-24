@@ -38,7 +38,7 @@ DECK_MIN_M, DECK_RAMP_M = 6.75, 70
 # The ends of a deck stand outside the bed of both tracks.
 DECK_LEFT_M, DECK_RIGHT_M = -8, 12.5
 # A footbridge that ends lower than this has stairs, whose shape the ground model does not show.
-STAIRS_M, STAIRS_REACH_M = 4.5, 16
+STAIRS_M, STAIRS_REACH_M, STAIR_TRACK_M = 4.5, 16, 3.4
 # A culvert or passage with less height than this is not drawn.
 UNDER_MIN_M = 1.6
 # Height from a street under the line to the rail: the deck of the bridge and the headroom of a van.
@@ -52,6 +52,11 @@ STAIR_LEFT_M, STAIR_RIGHT_M, STAIR_CLEAR_M = -12, 16, 5
 # A street tunnel has a mouth where the ground rises this much within this distance behind it.
 MOUTH_RISE_M, MOUTH_BACK_M, MOUTH_SIDE_M = 3.5, 8, 350
 WATER_HALF_M = {"river": 5, "canal": 3, "stream": 1.5}
+# Tracks of a station kit this far beside a running track, over this length, share its bridge.
+YARD_FROM_M, YARD_TO_M, YARD_ALONG_M, TRACK_2_M = 1.5, 9, 25, 4.2
+# A pier stands this far from the middle of a yard track and of a running track, this far from the ends of its deck, and at most this far from the next one.
+PIER_TRACK_M, PIER_LINE_M, PIER_END_M, PIER_PITCH_M = 2.1, 5.4, 5, 21
+EARTH_DEGREE_M = math.radians(6371008.8)
 UNIT_M, HEIGHT_M, HALF_UNIT_M = 0.5, 0.1, 0.25
 # A point on the line between its neighbours is left out, up to this error in the plan and in the height, and this distance.
 FLAT_M, EVEN_M, KEEP_M = 0.35, 0.12, 60
@@ -257,8 +262,8 @@ def subway_ends(line, c, ground, streets, kits):
 
 
 def kit_outlines(line):
-    """Edges of the houses and tracks that the kits of both stops draw: [end a, end b] in map metres, and the ring of each."""
-    edges, rings = [], []
+    """Edges of the houses and tracks that the kits of both stops draw: [end a, end b] in map metres, the ring of each, and whether it is a track."""
+    edges, rings, tracks = [], [], []
     to_map = map_coordinates(line.cfg["epsg"])[1]
     for stop in (line.cfg["from"], line.cfg["to"]):
         kit = json.loads((ROOT / f"public/stations/{stop}.json").read_text())
@@ -268,17 +273,59 @@ def kit_outlines(line):
         for n, r in enumerate(rows):
             a, l = r[: len(r) // 2 * 2].reshape(-1, 2).T
             east, north = a * math.sin(turn) - l * math.cos(turn), a * math.cos(turn) + l * math.sin(turn)
-            p = np.column_stack(to_map(lon + east / (111320 * math.cos(math.radians(lat))), lat + north / 111195))
+            p = np.column_stack(to_map(lon + east / (EARTH_DEGREE_M * math.cos(math.radians(lat))), lat + north / EARTH_DEGREE_M))
             if n < len(rows) - len(kit.get("rails", [])):
                 p = np.vstack([p, p[:1]])
             edges.append(np.hstack([p[:-1], p[1:]]))
             rings.append(np.full(len(p) - 1, len(rings)))
-    return np.vstack(edges), np.concatenate(rings)
+            tracks.append(np.full(len(p) - 1, n >= len(rows) - len(kit.get("rails", []))))
+    return np.vstack(edges), np.concatenate(rings), np.concatenate(tracks)
+
+
+def yard_sides(line, s, kits):
+    """Sides of the line (-1 left, 1 right) where a track of a station kit runs over the same bridge."""
+    k = int(np.abs(line.at - s).argmin())
+    edges = kits[0][kits[2]]
+    t = np.linspace(0, 1, 60)[:, None, None]
+    p = (edges[:, :2] + (edges[:, 2:] - edges[:, :2]) * t).reshape(-1, 2) - [line.e[k], line.n[k]]
+    along, side = p @ [line.te[k], line.tn[k]], p @ [line.tn[k], -line.te[k]]
+    side = side[np.abs(along) < YARD_ALONG_M]
+    return [f for f, near in ((-1, (side < -YARD_FROM_M) & (side > -YARD_TO_M)), (1, (side > TRACK_2_M + YARD_FROM_M) & (side < TRACK_2_M + YARD_TO_M))) if near.any()]
+
+
+def track_gap(q, kits):
+    """Metres from each map point to the middle of the nearest kit track."""
+    edges = kits[0][kits[2]]
+    a, d = edges[:, :2], edges[:, 2:] - edges[:, :2]
+    size = np.maximum((d**2).sum(1), 1e-9)
+    return np.array([np.hypot(*(a + d * np.clip(((p - a) * d).sum(1) / size, 0, 1)[:, None] - p).T).min() for p in q])
+
+
+def pier_sides(line, r, kits):
+    """Metres right of the line where the piers of a deck stand between the tracks of a station kit, or None where it crosses none."""
+    pts = r["pts"][r["lo"] : r["hi"] + 1]
+    run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(pts[:, :2], axis=0).T))])
+    at = np.arange(0, run[-1], 0.5)
+    s, side = (np.interp(at, run, pts[:, i]) for i in (0, 1))
+    k = np.clip(np.round(s / 5).astype(int), 0, len(line.at) - 1)
+    q = np.column_stack([line.e[k] + line.te[k] * (s - line.at[k]) + line.tn[k] * side, line.n[k] + line.tn[k] * (s - line.at[k]) - line.te[k] * side])
+    kit = track_gap(q, kits)
+    own = np.minimum(np.abs(side), np.abs(side - TRACK_2_M))
+    if not ((kit < PIER_TRACK_M) & (own > PIER_TRACK_M)).any():
+        return None
+    free = at[(kit >= PIER_TRACK_M) & (own >= PIER_LINE_M) & (at > PIER_END_M) & (at < run[-1] - PIER_END_M)]
+    out, last = [], 0
+    while run[-1] - last > PIER_PITCH_M and (free > last + PIER_END_M).any():
+        near = free[(free > last + PIER_END_M) & (free <= last + PIER_PITCH_M)]
+        # The widest gap counts more than a long span.
+        last = near[np.argmax(np.minimum(np.interp(near, at, kit), 3) * PIER_PITCH_M + near)] if len(near) else free[free > last + PIER_END_M].min()
+        out.append(round(float(np.interp(last, at, side)), 1))
+    return out
 
 
 def clearance(q, streets, kits):
     """Metres from a map point to the nearest street, kit house or kit track, 0 inside a house."""
-    edges, rings = kits
+    edges, rings, _ = kits
     near = np.abs(edges[:, :2] - q).max(1) < 200
     e, ring = edges[near] - np.tile(q, 2), rings[near]
     best = math.inf
@@ -322,7 +369,7 @@ def deck_settings(line, c):
     return next((d for d in line.cfg["crossings"].get("decks", []) if abs(d["atM"] - c["s"]) < 20), None)
 
 
-def shape(line, c, ground):
+def shape(line, c, ground, kits):
     """The row of one crossing: points of (surveyed distance, metres to the right, height over the rail) and the ends of its deck, or None."""
     p, m, kind = c["p"], c["mid"], c["kind"]
     k0 = int(np.hypot(line.e - p[m][0], line.n - p[m][1]).argmin())
@@ -346,10 +393,12 @@ def shape(line, c, ground):
             inside = np.flatnonzero((side > deck["sideM"][0]) & (side < deck["sideM"][1]))
             lo, hi = inside[0], inside[-1]
         elif c["way"]["path"]:
-            stairs = [e < STAIRS_M for e in ends]
+            stairs, clear = [e < STAIRS_M for e in ends], track_gap(p, kits) > STAIR_TRACK_M
             for end in (0, 1):
                 if stairs[end]:
-                    near = [i for i in (range(lo, m) if end == 0 else range(hi, m, -1)) if outside[i] and off[i] <= STAIRS_REACH_M]
+                    # Nearest to the line last. Beyond the tracks of a yard where they leave no room.
+                    room = [i for i in (range(lo, m) if end == 0 else range(hi, m, -1)) if outside[i] and clear[i]]
+                    near = [i for i in room if off[i] <= STAIRS_REACH_M] or room[-1:]
                     if near:
                         lo, hi = (near[0], hi) if end == 0 else (lo, near[0])
                     ends[end] = DECK_MIN_M
@@ -444,7 +493,7 @@ def main(name, profile, roads, water):
             print(f"{c['s']:7.0f} subway, open ends {c['low']}, stair houses at", *(f"{e[1]:.0f}" for e in houses))
             if not any(c["low"]):
                 continue
-        r = shape(line, c, ground)
+        r = shape(line, c, ground, kits)
         label = f"{c['s']:7.0f} {'over under level water'.split()[c['kind']]:5} {c['way']['name'][:22]:22} class {c['way']['cls']:2}"
         if r is None:
             print(label, "too low, not drawn")
@@ -458,6 +507,8 @@ export const CROSSINGS = {{
   firstM: {first:.1f}, alongM: {UNIT_M}, sideM: {UNIT_M}, heightM: {HEIGHT_M}, halfM: {HALF_UNIT_M},
   data: '{base64.b64encode(raw).decode()}',
   piers: {json.dumps([[round(c["s"] + line.cfg["leadM"]), *d["piersM"]] for c, _ in rows if c["kind"] == OVER and (d := deck_settings(line, c))], separators=(",", ":"))},
+  legs: {json.dumps([[round(c["s"] + line.cfg["leadM"]), *legs] for c, r in rows if c["kind"] == OVER and not deck_settings(line, c) and (legs := pier_sides(line, r, kits)) is not None], separators=(",", ":"))},
+  yards: {json.dumps([[round(m + line.cfg["leadM"]), *f] for m in (c["s"] for c, _ in rows if c["kind"] != LEVEL) if (f := yard_sides(line, m, kits))], separators=(",", ":"))},
   mouths: {json.dumps([[round(s + line.cfg["leadM"]), round(side, 1), round(turn), round(half, 2), kind] for s, side, turn, half, kind in sorted(mouths)], separators=(",", ":"))}
 }} as const
 """

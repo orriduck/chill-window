@@ -91,6 +91,11 @@ export function openingDepth(t: Trackside, pastFoldM: number): number | null {
   return null
 }
 
+/** Distance to the nearest opening along the line, 0 in it. */
+export function openingAway(t: Trackside, pastFoldM: number): number {
+  return Math.min(Infinity, ...(t.openings ?? []).map(([a, b]) => Math.max(0, a - pastFoldM, pastFoldM - b)))
+}
+
 const RIVER_BANK_M = 14
 const RIVER_DEPTH_M = 1.4
 
@@ -155,6 +160,11 @@ export function cutTracks(t: TracksideJson, y: number, along: number, left: numb
   return y
 }
 
+/** The fill over a bore, over its rail. The map has no height for a roof that carries tracks across the line. */
+export function coverRoof(lateralM: number, coverM = 0): number {
+  return COVER_CEILING_M + COVER_M - Math.max(0, Math.abs(lateralM - COVER_MIDDLE_M) - COVER_LEVEL_M - Math.min(coverM, COVER_WIDER_M)) * COVER_GRADE
+}
+
 const endOf = (t: Trackside) => t.startM + (t.rows - 1) * t.stepM
 
 /** The outer tracks on the viaduct in metres to the left and right of the line, or null beside it. */
@@ -198,7 +208,7 @@ export function applyTrackside(t: Trackside, y: number, pastFoldM: number, later
     return railY + depth + (ground - railY - depth) * u
   }
   if (coverM > 0) {
-    const roof = railY + COVER_CEILING_M + COVER_M - Math.max(0, Math.abs(lateralM - COVER_MIDDLE_M) - COVER_LEVEL_M - Math.min(coverM, COVER_WIDER_M)) * COVER_GRADE
+    const roof = railY + coverRoof(lateralM, coverM)
     return y + (Math.max(roof, ground) - y) * share
   }
   const bed = lateralM > 0 ? bedRightM(secondTrackM) : BED_LEFT_M

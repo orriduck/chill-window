@@ -15,6 +15,9 @@ export interface CrossingData {
   data: string
   /** Places with room for a pier: metres along the line, then metres to the right of it. */
   piers?: readonly (readonly number[])[]
+  legs?: readonly (readonly number[])[]
+  /** Bridges with tracks of a station beside the line, on or under them: metres along the line, then the sides (-1 left, 1 right). */
+  yards?: readonly (readonly number[])[]
   /** Metres along the line and right of it, degrees from the line into the tunnel, half the width, index in `MOUTHS`. */
   mouths?: readonly (readonly number[])[]
 }
@@ -45,6 +48,10 @@ export interface Crossing {
   low: -1 | 1 | null
   /** Sides of the line where the piers of a bridge stand. The builder places them itself without this. */
   piers?: readonly number[]
+  /** The same for a plain bridge over the tracks of a station. */
+  legs?: readonly number[]
+  /** Sides where other tracks of a station lie beside the line, on the same bridge or under it. */
+  yard?: readonly number[]
 }
 export interface CrossingPoint { past: number; lat: number; h: number; run: number }
 
@@ -110,6 +117,8 @@ function all(): { data: CrossingData; at: LineCrossings }[] {
     const list = decodeCrossings(data, (m) => gamePast(l, m)), cells = new Map<number, Crossing[]>()
     for (const c of list) for (let k = Math.floor((c.from - REACH_M) / CELL_M); k <= Math.floor((c.to + REACH_M) / CELL_M); k++) cells.set(k, [...(cells.get(k) ?? []), c])
     for (const [past, ...piers] of data.piers ?? []) for (const c of list) if (c.kind === 'over' && Math.abs(c.points[c.mid].past - gamePast(l, past)) < 3) c.piers = piers
+    for (const [past, ...legs] of data.legs ?? []) for (const c of list) if (c.kind === 'over' && Math.abs(c.points[c.mid].past - gamePast(l, past)) < 3) c.legs = legs
+    for (const [past, ...sides] of data.yards ?? []) for (const c of list) if (c.kind !== 'level' && Math.abs(c.points[c.mid].past - gamePast(l, past)) < 3) c.yard = sides
     const mouths = (data.mouths ?? []).map(([past, lat, turn, halfM, kind]): TunnelMouth => ({ past: gamePast(l, past), lat, turn: (turn * Math.PI) / 180, halfM, kind: MOUTHS[kind] }))
     return [{ data, at: { baseS: l.stopS + (l.reversal ? TERMINUS_BUFFER_AHEAD_M : 0), lengthM: l.lengthM, list, mouths, cells } }]
   }))
@@ -175,6 +184,8 @@ export function applyCrossings(y: number, s: number, lat: number, railY: number)
       continue
     }
     const p = c.points, end = p[p.length - 1].run
+    // No bank up to a deck that still crosses tracks: its abutment is a wall.
+    if (c.kind === 'over' && c.yard?.includes(Math.sign(lat)) && (lat - p[c.lo].lat) * (lat - p[c.hi].lat) < 0) continue
     let best = Infinity, h = 0, run = 0
     for (let i = 0; i + 1 < p.length; i++) {
       if (c.kind === 'over' && i >= c.lo && i < c.hi) continue

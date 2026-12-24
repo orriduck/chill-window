@@ -77,7 +77,7 @@ import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './S
 import { evaluateTrack2LateralOffset, isSurveyedCover } from '../WorldSpline'
 import { secondTrackAt, type LinePoints } from '../secondTrack'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
-import { hasTrackside, openingDepth, tracksideHeight, type Trackside } from './trackside'
+import { coverRoof, hasTrackside, openingAway, tracksideHeight, type Trackside } from './trackside'
 import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitGrass, setStationKitPanoramaFor, setStationKitTreesFor, setBesideTracks, setYardGantries, stationKitCorridor, stationKitHero, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
 import { kitFootprints } from './houseFootprints'
 import { unpackKitRows } from './kitRows'
@@ -294,10 +294,10 @@ const PATH_COARSE_STRIDE = 8
  * kit reach (inbound, and for a terminus the departure line past the throat) whatever the train's position,
  * unlike the terrain cache, which only covers a window around the train.
  */
-export function kitGamePath(spline: StationSplineLike, stopS: number, anchor: THREE.Vector3): (x: number, z: number) => { s: number; left: number } {
+export function kitGamePath(spline: StationSplineLike, stopS: number, anchor: THREE.Vector3, departureM = PATH_REACH_M): (x: number, z: number) => { s: number; left: number } {
   const foldAlong = reversalFoldAlong(stopS)
   const ranges: [number, number][] = Number.isFinite(foldAlong)
-    ? [[stopS - PATH_REACH_M, stopS + foldAlong], [stopS + foldAlong + TERMINUS_STUB_M, stopS + foldAlong + TERMINUS_STUB_M + PATH_REACH_M]]
+    ? [[stopS - PATH_REACH_M, stopS + foldAlong], [stopS + foldAlong + TERMINUS_STUB_M, stopS + foldAlong + TERMINUS_STUB_M + departureM]]
     : [[stopS - PATH_REACH_M, stopS + PATH_REACH_M]]
   const xs: number[] = [], zs: number[] = [], ss: number[] = [], brk: boolean[] = []
   for (const [s0, s1] of ranges) {
@@ -402,7 +402,8 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
   const surveyS = Number.isFinite(foldAlong) ? stopS + foldAlong : stopS
   const terrain = stationKitTerrain(stationKitsInRange(stopS, 1)[0]?.id ?? '')
   const fx = smp.tangent.x / fl, fz = smp.tangent.z / fl
-  const path = kitGamePath(spline, stopS, anchor)
+  const side = terrain?.trackside, surveyedM = side ? side.startM + (side.rows - 1) * side.stepM : 0
+  const path = kitGamePath(spline, stopS, anchor, Math.max(PATH_REACH_M, surveyedM))
   /** The departure line of a terminus can bend round the head of the station, into the ground ahead of the buffers. */
   const onDeparture = (x: number, z: number): { s: number; left: number } | null => {
     const w = path(x, z)
@@ -416,7 +417,6 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
   }
   // Neighbouring points share the corners of one terrain triangle.
   const ring0Memo = new Map<number, number>(), ring1Memo = new Map<number, number>(), ring2Memo = new Map<number, number>()
-  const side = terrain?.trackside
   const surveyedRow = side ? departureIndex(spline, surveyS, anchor, side, Number.isFinite(foldAlong)) : null
   const placer: KitPlacer = {
     fx,
@@ -425,8 +425,9 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       surveyed(x: number, z: number) {
         const w = surveyedRow(x, z)
         if (!w || Math.abs(w.left) > side.offsets[side.offsets.length - 1] || !hasTrackside(side, w.past, SURVEYED_END_M)) return null
-        const over = openingDepth(side, w.past) === null ? tracksideHeight(side, w.past, -w.left) : 0
-        return { railY: w.railY, left: w.left, over, cover: isSurveyedCover(surveyS + w.past) }
+        const cover = isSurveyedCover(surveyS + w.past)
+        const openM = openingAway(side, w.past), over = openM > 0 ? tracksideHeight(side, w.past, -w.left) : 0
+        return { railY: w.railY, left: w.left, over: cover && coverRoof(-w.left) === coverRoof(0) ? Math.max(over, coverRoof(0)) : over, cover, openM }
       }
     } : {}),
     ...(terrain && terrain.cellM > SURVEYED_CELL_M ? { maxSlope: 0.36 } : {}),
@@ -504,7 +505,7 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
     rows(first: number, pitchM: number) {
       const out: KitLineRow[] = []
       const ranges: [number, number][] = Number.isFinite(foldAlong)
-        ? [[-YARD_ROW_REACH_M, foldAlong], [foldAlong + TERMINUS_STUB_M, foldAlong + TERMINUS_STUB_M + (side ? SURVEYED_ROW_REACH_M : YARD_ROW_REACH_M)]]
+        ? [[-YARD_ROW_REACH_M, foldAlong], [foldAlong + TERMINUS_STUB_M, foldAlong + TERMINUS_STUB_M + (side ? Math.max(SURVEYED_ROW_REACH_M, surveyedM) : YARD_ROW_REACH_M)]]
         : [[-YARD_ROW_REACH_M, YARD_ROW_REACH_M]]
       ranges.forEach(([a0, a1], branch) => {
         for (let s = Math.ceil((stopS + a0 - first) / pitchM) * pitchM + first; s <= stopS + a1; s += pitchM) {

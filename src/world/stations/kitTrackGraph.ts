@@ -40,8 +40,8 @@ export interface KitTrackPlacer {
   /** True game rail-top height at `(x, z)` (resolves inbound vs outbound branch on reversing stations). */
   railY?(x: number, z: number, ga: number): number | undefined
   deckY?(along: number, left: number): number | undefined
-  /** Beside a surveyed line: its rail top and how far the measured ground stands over it. A track there keeps that height. */
-  surveyed?(x: number, z: number): { railY: number; left: number; over: number; cover: boolean } | null
+  /** Beside a surveyed line: its rail top and how far the measured ground stands over it. A track there keeps that height. `openM`: metres to a street or stream under the line. */
+  surveyed?(x: number, z: number): { railY: number; left: number; over: number; cover: boolean; openM?: number } | null
 }
 
 export interface KitTrackExclusion {
@@ -77,6 +77,10 @@ export interface KitTrackPoint {
   gl: number
   /** Metres over the ground line on a railway bridge. */
   rise?: number
+  /** On a bridge over a street or stream, beside the bridge of the line. */
+  span?: boolean
+  /** Side with a retaining wall: 1 where the direction turned right by 90 degrees points, else -1. */
+  wall?: 1 | -1
 }
 
 export interface KitTrackRun {
@@ -124,6 +128,9 @@ const BUFFER_GAUGE_M = 3.2
 /** A mapped tunnel gets a mouth where the ground behind the track end rises this far. Ramps under a station do not. */
 const MOUTH_MIN_RISE_M = 2
 const MOUTH_TRACK_CLEAR_M = 2.6
+const MOUTH_LINE_CLEAR_M = 6
+const MOUTH_STEP_M = 4
+const MOUTH_LATER_M = 24
 const MOUTH_LOOK_M = [6, 12, 20, 28] as const
 const MIN_RUN_M = 30
 /** On shared ballast a surveyed track this close to a game track, and running along it, is that game track. */
@@ -148,6 +155,16 @@ const LEVEL_FAR_M = 24
 /** Beside a surveyed line a track is level with the rail where the ground differs from it by less than the first value, and on the ground from the second. */
 const SURVEYED_LEVEL_M = [0.9, 1.7] as const
 const SURVEYED_SMOOTH_PTS = 3
+/** The measured rows (10 m) fall towards an opening this far before it. */
+const ABUTMENT_M = 30
+/** There a deck carries the track where the ground lies this much lower. */
+const SPAN_GROUND_M = 1.2
+/** A track high beside the line has a retaining wall where the ground at the edge of its bed, towards the line, lies this much lower. */
+const WALL_REACH_M = 14
+const WALL_RISE_M = 1.2
+const WALL_LINE_M = 5.5
+const WALL_EDGE_M = 3.3
+const WALL_GROUND_M = 1
 const SURVEYED_SWITCH_M = 90
 /** Rail top of the game line over the ground of its bed. */
 const GAME_BED_M = 0.4
@@ -158,6 +175,10 @@ const TRACK_GRADE = 0.045
 const STEEPEST = 0.1
 const GRADED_BESIDE_M = 60
 const GRADED_ROUNDS = 40
+/** Tracks nearer than this share sleepers, where their heights differ less than `TWIN_LEVEL_M`. */
+const TWIN_M = 1.9
+const TWIN_CELL_M = 12
+const TWIN_LEVEL_M = 1.6
 const OVER_BORE_M = 9
 /** The base of a track lies at most this far in the ground: the ballast then stands clear of it. */
 const BED_OVER_GROUND_M = 0.32
@@ -420,6 +441,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
     const v = placer.surveyed?.(p.x, p.z)
     return Boolean(v?.cover) && v!.over > SURVEYED_ABOVE_M && v!.railY + v!.over > (placer.railY?.(p.x, p.z, p.ga) ?? -Infinity) + GAME_BED_M
   }
+  const onBridge = (v: { openM?: number }) => v.openM !== undefined && v.openM < ABUTMENT_M
   const atEdge = (p: Sample) => Math.hypot(p.a, p.l) > maxDistM - EDGE_TOL_M
   const { ways, endDegree, snapped } = stitch(rows)
   stats.snapped = snapped
@@ -441,7 +463,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       S.push({ a, l, x, z, ga, gl, s, state: 'draw' })
     }
     wayLength.set(wi, s)
-    for (let i = 0; i < S.length; i++) S[i].state = Math.hypot(S[i].a, S[i].l) > maxDistM ? 'out' : onBallast(S[i].ga, S[i].gl, slopeAt(S, i), alongSlope(S, i)) && !above(S[i]) && !((deckAt(wi, S[i].s)?.rise ?? 0) > SURVEYED_ABOVE_M) ? 'cover' : 'draw'
+    for (let i = 0; i < S.length; i++) S[i].state = Math.hypot(S[i].a, S[i].l) > maxDistM ? 'out' : onBallast(S[i].ga, S[i].gl, slopeAt(S, i), alongSlope(S, i)) && (!above(S[i]) || runsAlong(S[i].ga, S[i].gl, alongSlope(S, i))) && !((deckAt(wi, S[i].s)?.rise ?? 0) > SURVEYED_ABOVE_M) ? 'cover' : 'draw'
     for (let i = 0; i < S.length; ) {
       if (S[i].state !== 'draw') {
         i++
@@ -711,15 +733,17 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       const survey = deck === undefined ? placer.surveyed?.(p.x, p.z) : null
       if (survey) {
         // The bed of the game line is cut free of the bank, and a track in it is level.
-        const over = Math.min(survey.over, g.high - survey.railY + GAME_BED_M)
+        // On the bridge over a street and at its abutments it is level with the line.
+        const over = onBridge(survey) ? Math.max(0, survey.over) : Math.min(survey.over, g.high - survey.railY + GAME_BED_M)
         y = survey.railY - RAIL_STACK_M + over * smootherstep((Math.abs(over) - SURVEYED_LEVEL_M[0]) / (SURVEYED_LEVEL_M[1] - SURVEYED_LEVEL_M[0]))
       }
       if (survey && railY !== undefined && railY - RAIL_STACK_M - y > 0 && railY - RAIL_STACK_M - y < LEVEL_WITH_LINE_M) y = railY - RAIL_STACK_M
       const bridge = deckAt(pc.way, p.s)
       if (bridge) y = bridge.base + bridge.rise
       onSurvey.push(Boolean(survey) && !bridge)
-      overs.push(survey && !bridge ? g.high - survey.railY : 0)
-      pts.push({ x: p.x, z: p.z, y, ...(bridge ? { rise: bridge.rise } : {}), toe: deck !== undefined || (bridge && bridge.rise > 1) ? DECK_TOE_M : Math.min(0, g.low - y) - 0.05, along, ga: p.ga, gl: p.gl })
+      overs.push(survey && !bridge && !onBridge(survey) ? g.high - survey.railY : 0)
+      const span = Boolean(survey && !bridge && (survey.openM === 0 || (onBridge(survey) && y - g.low > SPAN_GROUND_M)))
+      pts.push({ x: p.x, z: p.z, y, ...(bridge ? { rise: bridge.rise } : {}), ...(span ? { span } : {}), toe: deck !== undefined || (bridge && bridge.rise > 1) || span ? DECK_TOE_M : Math.min(0, g.low - y) - 0.05, along, ga: p.ga, gl: p.gl })
     }
     if (onSurvey.some(Boolean)) {
       const ys = pts.map((p) => p.y)
@@ -792,6 +816,23 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       const line = gameTracks(p.ga).some((t) => Math.abs(p.gl - t) < BESIDE_GAME_TRACK_M) ? placer.railY?.(p.x, p.z, p.ga) : undefined
       return line === undefined || p.y > line + SURVEYED_ABOVE_M ? Infinity : Math.max(p.y, line - RAIL_STACK_M)
     })]))
+    // Tracks that share sleepers at a switch climb together, or the higher one steps down where they part.
+    const segs = new Map<string, { a: KitTrackPoint; b: KitTrackPoint; pts: readonly KitTrackPoint[] }[]>(), cell = (v: number) => Math.floor(v / TWIN_CELL_M)
+    for (const pc of graded) pc.run!.forEach((b, k, pts) => {
+      if (k === 0) return
+      const a = pts[k - 1], key = `${cell((a.x + b.x) / 2)},${cell((a.z + b.z) / 2)}`
+      segs.set(key, [...(segs.get(key) ?? []), { a, b, pts }])
+    })
+    yield
+    const twins: { p: KitTrackPoint; a: KitTrackPoint; b: KitTrackPoint; t: number }[] = []
+    for (const pc of graded) for (const p of pc.run!) {
+      if (p.rise || Math.abs(p.gl) > GRADED_BESIDE_M) continue
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const { a, b, pts } of segs.get(`${cell(p.x) + i},${cell(p.z) + j}`) ?? []) {
+        if (pts === pc.run) continue
+        const dx = b.x - a.x, dz = b.z - a.z, t = ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)
+        if (t >= 0 && t <= 1 && Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t) < TWIN_M && Math.abs(a.y + (b.y - a.y) * t - p.y) < TWIN_LEVEL_M) twins.push({ p, a, b, t })
+      }
+    }
     // First cut what stands too high (`up` -1), then fill what lies in the ground or too low beside the roof of the bore (`up` 1).
     for (const up of [-1, 1]) {
       if (up === 1) for (const [pc, least] of bore) pc.run!.forEach((p, k) => { p.y = Math.max(p.y, least[k]) })
@@ -816,6 +857,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
             pull(b, b.y + step)
           }
         }
+        if (up === 1) for (const { p, a, b, t } of twins) pull(p, a.y + (b.y - a.y) * t)
         if (up === 1) for (const [pc, top] of most) pc.run!.forEach((p, k) => { p.y = Math.min(p.y, top[k]) })
         yield
       }
@@ -838,7 +880,21 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       for (let k = 1; k < pts.length; k++) lift(k, k - 1)
       for (let k = pts.length - 2; k >= 0; k--) lift(k, k + 1)
     }
-    for (const [pc, was] of from) pc.run!.forEach((p, k) => { if (p.toe > DECK_TOE_M || !p.rise) p.toe -= p.y - was[k] })
+    for (const [pc, was] of from) pc.run!.forEach((p, k) => { if (!p.span && (p.toe > DECK_TOE_M || !p.rise)) p.toe -= p.y - was[k] })
+    // The roof carries the ballast. Down to the ground beside the headwall it would hang in the mouth of the bore.
+    for (const [pc] of from) for (const p of pc.run!) if (gameTracks(p.ga).some((t) => Math.abs(p.gl - t) < OVER_BORE_M) && p.y - (placer.railY?.(p.x, p.z, p.ga) ?? Infinity) > SURVEYED_ABOVE_M) p.toe = Math.max(p.toe, DECK_TOE_M)
+    for (const [pc] of from) pc.run!.forEach((p, k, pts) => {
+      const t = nearestTrack(p.ga, p.gl), v = placer.surveyed!(p.x, p.z)
+      if (p.span || p.rise || t === null || !v || Math.abs(p.gl - t) > WALL_REACH_M || p.y - v.railY < WALL_RISE_M) return
+      if (v.cover) { p.toe = Math.max(p.toe, DECK_TOE_M); return }
+      const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1
+      const edge = (f: number) => ({ x: p.x + ((b.z - a.z) / l) * f * WALL_EDGE_M, z: p.z - ((b.x - a.x) / l) * f * WALL_EDGE_M })
+      const f = ([1, -1] as const).reduce((m, n) => { const off = (q: { x: number; z: number }) => Math.abs(placer.track(q.x, q.z)[1] - t); return off(edge(n)) < off(edge(m)) ? n : m }), q = edge(f)
+      const [ga, gl] = placer.track(q.x, q.z)
+      if (p.y - placer.ground(q.x, q.z).low < WALL_GROUND_M || gameTracks(ga).some((m) => Math.abs(gl - m) < WALL_LINE_M)) return
+      p.wall = f
+      p.toe = Math.max(p.toe, DECK_TOE_M)
+    })
   }
 
   // 5. Buffer stops, tunnel mouths and checks. Tracks side by side into one tunnel end at one headwall.
@@ -888,9 +944,20 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       const other = twin.get(pc), beside = other && intoTunnel.find((m) => m.pc === other)
       const rise = Math.max(mouthRise(end), beside ? mouthRise({ ...headOf(beside), y: end.y }) : 0)
       if (isMouth.has(`${pc.way},${side}`) && rise > MOUTH_MIN_RISE_M && !underArrival(end)) {
+        // Beside the game line the tunnel starts farther in, where its headwall is clear of the train.
+        const clear = () => { const [ga, gl] = placer.track(end.x, end.z), t = nearestTrack(ga, gl); return t === null || Math.abs(gl - t) > MOUTH_LINE_CLEAR_M }
+        const add = side === 0 ? 'unshift' : 'push', sign = side === 0 ? -1 : 1
+        for (let d = MOUTH_STEP_M; d <= MOUTH_LATER_M && !clear(); d += MOUTH_STEP_M) {
+          end.x = a.x + end.dx * d
+          end.z = a.z + end.dz * d
+          const [ga, gl] = placer.track(end.x, end.z)
+          pts[add]({ ...a, x: end.x, z: end.z, along: a.along + sign * d, ga, gl })
+        }
+        const from = pts[0].along
+        for (const q of pts) q.along -= from
         const room: [number, number] = [Infinity, Infinity]
         for (const [i, f] of [[0, 1], [1, -1]] as const) for (const d of [2, 4, 6, 8, 10, 12]) {
-          const x = a.x + end.dz * f * d, z = a.z - end.dx * f * d, [ga, gl] = placer.track(x, z), near = nearestTrack(ga, gl)
+          const x = end.x + end.dz * f * d, z = end.z - end.dx * f * d, [ga, gl] = placer.track(x, z), near = nearestTrack(ga, gl)
           if (near !== null && Math.abs(gl - near) < MOUTH_TRACK_CLEAR_M) { room[i] = d - 1; break }
         }
         out.mouths!.push({ ...end, room })
