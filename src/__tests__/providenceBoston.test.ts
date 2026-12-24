@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { Vector3 } from 'three/webgpu'
+import { COVERS, NODES, POINTS } from '../generated/lines/providence-boston/approach'
+import survey from '../world/boston/nec.json'
 import frontage from '../../tools/station-refs/boston-entry/frontage.json'
 import bay from '../../tools/station-refs/boston-entry/south-bay.json'
 import { GLOBAL_LOOP_LENGTH_M } from '../world/GlobalRailNetwork'
@@ -87,4 +89,10 @@ it('opens the bed at both abutments on all seven river crossings, including the 
     expect(Math.abs(c.points[c.mid].past + c.span![1] - end)).toBeLessThan(0.6)
     for (const at of [start, end]) expect(applyCrossings(0, line.stopS + at, 0, 0)).toBeLessThan(-2)
   }
+})
+
+it('restores the complete Boston survey exactly, including cant, stop controls and covers', () => {
+  expect(POINTS).toEqual(survey.points)
+  expect(NODES).toEqual(survey.nodes)
+  expect(COVERS).toEqual(survey.legs.flatMap(([a, , , , t], i) => t ? [[a, survey.legs[i + 1][0]]] : []))
 })

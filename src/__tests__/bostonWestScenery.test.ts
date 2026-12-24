@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
-import { expect, it } from 'vitest'
-import { Mesh, Raycaster, Vector3 } from 'three/webgpu'
+import { expect, it, vi } from 'vitest'
+import { Group, Mesh, Raycaster, Vector3 } from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { SOUTH_S } from '../world/boston/BostonService'
@@ -9,6 +9,8 @@ import { PortlandRoute, portlandStationSites } from '../world/boston/portland/ro
 import { loadScapes } from '../world/legScape'
 import { southOrigin } from '../world/boston/ProvidenceApproach'
 import tracks from '../world/boston/terminalTracks.json'
+import { PortlandStationScenes } from '../world/boston/portland/StationScenes'
+import { legHousesVersion, stopGroundNear } from '../world/stations/houseFootprints'
 import { corridorSteps } from '../world/boston/portland/stationPlan'
 import tiles from '../world/boston/portland/westCorridor.json'
 import { WorldSpline } from '../world/WorldSpline'
@@ -130,4 +132,35 @@ it('keeps the South Station fan on the apron on both approaches', async () => {
   } finally {
     setStationKitTerrain(id, previous)
   }
+})
+
+it('keeps the same vegetation exclusions when the two road tiles change at Boston Landing', async () => {
+  const spline = new WorldSpline(SOUTH_S - 7300)
+  spline.bostonDeparture = true
+  const route = spline.portland = new PortlandRoute()
+  const parent = new Group(), scenes = new PortlandStationScenes()
+  const move = (d: number) => {
+    route.distance = d
+    scenes.update(parent, spline, () => () => {})
+  }
+  try {
+    move(7300)
+    await vi.waitFor(() => expect(parent.children.map(c => c.name)).toEqual(expect.arrayContaining([
+      'StationHero_r2-boston-landing', 'StationHero_r2-pike-6560', 'StationHero_r2-pike-7140'
+    ])), { timeout: 3000 })
+    const before = legHousesVersion()
+    const at = SOUTH_S - 6100, q = spline.sampleLocal(at)
+    const ballast = q.worldPos.clone().addScaledVector(q.flatRight, -19.8)
+    const covered = () => stopGroundNear(at - 1, at + 1)?.near(ballast.x, ballast.z, 0)
+    expect(covered()).toBe(true)
+    move(7435)
+    expect(parent.getObjectByName('StationHero_r2-pike-6560')).toBeUndefined()
+    move(7460)
+    await vi.waitFor(() => expect(parent.getObjectByName('StationHero_r2-pike-8210')).toBeDefined())
+    expect(legHousesVersion()).toBe(before)
+    expect(covered()).toBe(true)
+  } finally {
+    scenes.dispose()
+  }
+  expect(stopGroundNear(SOUTH_S - 6110, SOUTH_S - 6090)).toBeNull()
 })

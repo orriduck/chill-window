@@ -107,7 +107,7 @@ function modelFootprints(site: Site, root: Object3D, spline: WorldSpline): Footp
   return out
 }
 
-async function load(site: Site, spline: WorldSpline): Promise<{ root: Group } & Footprints> {
+async function load(site: Site, spline: WorldSpline): Promise<{ root: Group; corridor?: Record<string, number[][]> } & Partial<Footprints>> {
   const id = site.pack!, plan = plans[`./stationPlans/${id}.json`]
   if (plan) {
     const [{ stationSteps, corridorSteps }, layout] = await Promise.all([import('./stationPlan'), plan()])
@@ -121,11 +121,7 @@ async function load(site: Site, spline: WorldSpline): Promise<{ root: Group } & 
       await new Promise(resolve => setTimeout(resolve, 12))
       until = performance.now() + BUILD_SLICE_MS
     }
-    if ('beams' in layout) {
-      const { add, ...prints } = clearings(site, spline)
-      for (const ring of layout.ground) add(ring, true)
-      return { root: step.value, ...prints }
-    }
+    if ('beams' in layout) return { root: step.value, corridor: (await import('./westGround.json')).default }
     return { root: step.value, tracks: layout.tracks, ...planFootprints(site, layout, step.value.userData.decks, spline) }
   }
   const url = models[`./stationModels/${id}.hero.glb`]
@@ -136,6 +132,8 @@ async function load(site: Site, spline: WorldSpline): Promise<{ root: Group } & 
   ])
   await MeshoptDecoder.ready
   const root = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)).scene
+  // The viaduct sits over the same road plan, which owns the full deck footprint.
+  if (id === 'r2-allston-viaduct') return { root }
   const prints = modelFootprints(site, root, spline), tracks = (await modelTracks[`./stationModels/${id}.tracks.json`]?.()) ?? []
   const { rows, first } = stationRail(site, MODEL_REACH_M), { addSideTracks } = await import('./stationPlan')
   for (const _ of addSideTracks(root, id, tracks, rows, first, SOUTH_S - site.d)) void _
@@ -164,9 +162,14 @@ export class PortlandStationScenes {
   private readonly slots = new Map<string, Slot>()
   private readonly retryAt = new Map<string, number>()
   private route: Route | null = null
+  private corridor: Slot[] = []
 
   update(parent: Group, spline: WorldSpline, bind: Bind | null): void {
     const route = spline.portland
+    if (this.corridor.length && route !== this.route) {
+      this.corridor = []
+      this.clearTrees(route)
+    }
     for (const [id, slot] of this.slots) {
       if (!route || !within(slot.site, route, KEEP_DISTANCE_M, FORK_KEEP_M)) {
         this.remove(id, slot)
@@ -181,7 +184,7 @@ export class PortlandStationScenes {
           this.slots.has(id) || (this.retryAt.get(id) ?? 0) > performance.now()) continue
       const slot: Slot = { site }
       this.slots.set(id, slot)
-      void load(site, spline).then(({ root, footprints, ground, tracks }) => {
+      void load(site, spline).then(({ root, footprints, ground, tracks, corridor }) => {
         if (this.slots.get(id) !== slot || spline.portland !== route || !within(site, route, KEEP_DISTANCE_M, FORK_KEEP_M)) {
           release(root, false)
           if (this.slots.get(id) === slot) this.slots.delete(id)
@@ -197,7 +200,16 @@ export class PortlandStationScenes {
         slot.ground = ground
         setLineJoins(`stop:${id}`, root.userData.joins ?? null)
         if (tracks) setTrackClearance(`stop:${id}`, route.onLeg(site.leg as Leg, () => spline.sampleWorldPosition(SOUTH_S - site.d)), tracks.map(inWorldAxes))
-        this.clearTrees(route)
+        // The cut does not move when a neighbouring tile leaves view. Publish
+        // its outlines once so crossing a tile edge never replants the forest.
+        if (corridor && !this.corridor.length) {
+          this.corridor = westCorridor.filter(site => corridor[site.pack]).map(site => {
+            const { add, ...prints } = clearings(site, spline)
+            for (const ring of corridor[site.pack]) add(ring, true)
+            return { site, ...prints }
+          })
+          this.clearTrees(route)
+        } else if (footprints) this.clearTrees(route)
         this.retryAt.delete(id)
       }).catch(error => {
         if (this.slots.get(id) !== slot) return
@@ -220,7 +232,7 @@ export class PortlandStationScenes {
 
   private clearTrees(route: Route | null): void {
     this.route = route
-    const near = [...this.slots.values()].filter(slot => slot.footprints)
+    const near = [...this.corridor, ...this.slots.values()].filter(slot => slot.footprints)
     // A station and the roads on either side can occupy the same tree block.
     const at = (key: 'footprints' | 'ground') => (from: number, to: number) => {
       const hits = near.filter(({ site }) => site.leg === route?.leg && SOUTH_S - site.d > from - 400 && SOUTH_S - site.d < to + 400)
@@ -236,6 +248,10 @@ export class PortlandStationScenes {
 
   dispose(): void {
     for (const [id, slot] of this.slots) this.remove(id, slot)
+    if (this.corridor.length) {
+      this.corridor = []
+      this.clearTrees(null)
+    }
     this.retryAt.clear()
   }
 }

@@ -1,7 +1,7 @@
 import type { Vector3 } from 'three/webgpu'
 import { SOUTH, SOUTH_S } from './BostonService'
 import { BOSTON_SURVEY_CAR_COUNT, TERMINUS_CAR_PITCH_M as pitch } from '../terminus'
-import nec from './nec.json'
+import { COVERS, NODES, POINTS } from '../../generated/lines/providence-boston/approach'
 
 // This branch runs toward decreasing global station chainage. Only its origin
 // coincides with a global stop. Never infer membership from a saved distance.
@@ -11,8 +11,8 @@ export const THROAT_S = BUFFER_S - 466
 const consistMid = ((BOSTON_SURVEY_CAR_COUNT - 1) / 2 - 1) * pitch // offsets +1 .. -14, car 16 leads toward Back Bay
 const stops = [
   34,
-  (nec.nodes[3003747608] + nec.nodes[7105898930]) / 2 - consistMid,
-  nec.nodes[905287969] - consistMid
+  (NODES[3003747608] + NODES[7105898930]) / 2 - consistMid,
+  NODES[905287969] - consistMid
 ]
 export const bostonStops = stops.map((d,i) => ({
   stopS: BUFFER_S - d, stationId: ['boston-south', 'back-bay', 'route-128'][i],
@@ -21,19 +21,17 @@ export const bostonStops = stops.map((d,i) => ({
 export const LAST = SOUTH + bostonStops.length - 1
 // The fitted GLB ends 1 m short of switch 989097026 with a 0.52 m
 // lateral residual. Use the existing rail tangent, not a one-metre dogleg.
-const rows = nec.points.filter(p => p[0] <= 466 || p[0] > 468)
+const rows = POINTS.filter(p => p[0] <= 466 || p[0] > 468)
 const endY = rows[233][3]
-const covered = nec.legs.flatMap(([a, , , , t], i) =>
-  t ? [[Number(a),Number(nec.legs[i+1][0])]] : [])
 export function bostonTunnel(s: number) {
   const d = BUFFER_S - s
-  return covered.some(([a,b]) => d >= a && d < b) ? 1 : 0
+  return COVERS.some(([a,b]) => d >= a && d < b) ? 1 : 0
 }
 // Wait until the trailing cab clears the restriction. The nominal 10 m
 // overhang conservatively includes the 9.84 m nose.
 const speedZones = [
-  { until: BUFFER_S - nec.nodes[7105898915] - pitch - 10, mph: 10 },
-  { until: BUFFER_S - nec.nodes[3003727269] - pitch - 10, mph: 30 },
+  { until: BUFFER_S - NODES[7105898915] - pitch - 10, mph: 10 },
+  { until: BUFFER_S - NODES[3003727269] - pitch - 10, mph: 30 },
   { until: -Infinity, mph: 60 }
 ]
 export function bostonLimit(s: number) {

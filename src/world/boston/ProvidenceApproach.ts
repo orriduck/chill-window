@@ -4,10 +4,10 @@ import { GLOBAL_LOOP_LENGTH_M } from '../GlobalRailNetwork'
 import { surveyPast, surveyedLineAt } from '../surveyedRail'
 import { bostonPosition, BUFFER_S, SOUTH_S } from './BostonDeparture'
 import { PROVIDENCE_S } from './BostonService'
-import nec from './nec.json'
+import { POINTS } from '../../generated/lines/providence-boston/approach'
 
 /** The NEC survey measures from the buffer. The train stops 34 m short of it. */
-const entry = BUFFER_S - nec.points[nec.points.length - 1][0]
+const entry = BUFFER_S - POINTS[POINTS.length - 1][0]
 const buffer = BUFFER_S - SOUTH_S
 const a = new Vector3(), b = new Vector3(), p = new Vector3(), q = new Vector3()
 const platform = bostonPosition(SOUTH_S, new Vector3())

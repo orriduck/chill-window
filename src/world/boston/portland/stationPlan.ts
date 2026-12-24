@@ -148,7 +148,6 @@ export function* addSideTracks(station: Group, name: string, tracks: readonly (r
 export interface CorridorPlan {
   colours: string[]
   beams: number[][]
-  ground: number[][]
 }
 
 export function* corridorSteps(name: string, plan: CorridorPlan): Generator<void, Group> {

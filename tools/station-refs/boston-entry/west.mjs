@@ -28,6 +28,7 @@ try {
     if (pack === 'r2-allston-viaduct') await optimizeHeroGlb(join(temp, pack + '.glb'), join(out, 'stationModels', pack + '.hero.glb'), { flatFaces: true })
     else copyFileSync(join(temp, pack + '.json'), join(out, 'stationPlans', pack + '.json'))
   }
+  copyFileSync(join(temp, 'westGround.json'), join(out, 'westGround.json'))
   writeFileSync(join(out, 'westCorridor.json'), JSON.stringify(tiles) + '\n')
 } finally {
   rmSync(temp, { recursive: true, force: true })
