@@ -1261,8 +1261,8 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
   { id: 'boston-south', name: 'Boston South Station', country: 'USA', lat: 42.35, lon: -71.06, tz: -5, iana: 'America/New_York', elevM: 6, profile: 'great-lakes-nec', region: 'us-northeast', tier: 'hub', anchor: true, hasPier: true },
 
   // ── 15. North Atlantic Island-Hopped Subsea Corridor (Boston -> Edinburgh) ──────────────────
-  { id: 'portland-me', name: 'Portland (ME)', country: 'USA', lat: 43.65, lon: -70.29, tz: -5, iana: 'America/New_York', elevM: 12, profile: 'maritime-atlantic', tier: 'regional', hasPier: true },
-  { id: 'bangor', name: 'Bangor', country: 'USA', lat: 44.80, lon: -68.77, tz: -5, iana: 'America/New_York', elevM: 36, profile: 'maritime-atlantic', tier: 'regional' },
+  { id: 'portland-me', operator: 'Amtrak Downeaster', trunk: 'Downeaster', name: 'Portland (ME)', country: 'USA', lat: 43.6533124, lon: -70.2913568, tz: -5, iana: 'America/New_York', elevM: 12, profile: 'maritime-atlantic', tier: 'regional', hasPier: true },
+  { id: 'freeport', operator: 'Amtrak Downeaster', trunk: 'Downeaster', name: 'Freeport', country: 'USA', lat: 43.8551113, lon: -70.1021295, tz: -5, iana: 'America/New_York', elevM: 39.4, profile: 'maritime-atlantic', tier: 'regional' },
   { id: 'moncton', name: 'Moncton', country: 'Canada', lat: 46.09, lon: -64.78, tz: -4, iana: 'America/Halifax', elevM: 15, profile: 'maritime-atlantic', tier: 'regional' },
   { id: 'halifax', name: 'Halifax', country: 'Canada', lat: 44.64, lon: -63.57, tz: -4, iana: 'America/Halifax', elevM: 14, profile: 'maritime-atlantic', tier: 'regional', hasPier: true },
   { id: 'sydney-ns', name: 'Sydney (NS)', country: 'Canada', lat: 46.14, lon: -60.19, tz: -4, iana: 'America/Halifax', elevM: 12, profile: 'maritime-atlantic', tier: 'regional', hasPier: true },
@@ -1395,7 +1395,11 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
           : toProfile.sinuosity
 
     const rawKm = haversineDistanceKm(fromRow.lat, fromRow.lon, toRow.lat, toRow.lon)
-    const sceneryM = Math.max(12_000, Math.round(rawKm * sinuosity * 1000))
+    // Keep the existing scenery origin at Portland and Moncton. These two
+    // controls also keep saved journeys and terrain seeds past Maine fixed.
+    const sceneryM = fromRow.id === 'boston-south' ? 176435
+      : toRow.id === 'moncton' ? 36_461_986 - sceneryStartS
+      : Math.max(12_000, Math.round(rawKm * sinuosity * 1000))
     const legM = measuredLegM(fromRow.id, toRow.id)
     const lengthM = legM === null ? sceneryM : sceneryM + Math.round((legM - sceneryM) / LEG_GRID_M) * LEG_GRID_M
     const startS = cumulativeDistancesM[i]

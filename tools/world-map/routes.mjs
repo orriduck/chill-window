@@ -128,6 +128,21 @@ export function needsRails(dir, stations, legs) {
   return legs.filter((leg) => leg.legKind !== 'wilderness-overland' && !fits(traceOf(trace, stations, leg), leg) && !fits(federal(stations, leg), leg) && lengthKm([spot(stations[leg.fromStationIndex]), spot(stations[leg.toStationIndex])]) < MAX_RAIL_KM)
 }
 
+/** The branch doubles back south of the Portland platform before taking the main line. */
+export function downeaster() {
+  const data = name => JSON.parse(readFileSync(new URL(`../../src/world/boston/portland/${name}.json`, import.meta.url)))
+  const coast = data('coast').points
+  const locate = (line, id) => line.findIndex(p => p[0] === id)
+  const north = data('plan').north
+  const fork = locate(north, coast[0][0])
+  const ptc = north.slice(fork - 1, locate(north, 2702922008) + 1).reverse()
+  const [,lat,lon] = north[fork], [,y,x] = north[fork - 2]
+  const u = 55 / (111195 * Math.hypot(y - lat, (x - lon) * Math.cos(lat * Math.PI / 180)))
+  const change = [0, lat + (y - lat) * u, lon + (x - lon) * u]
+  return [...ptc, change, ptc.at(-1), ...coast.slice(0, locate(coast, 2446574840) + 1)]
+    .map(([, lat, lon]) => [lon, lat])
+}
+
 /** `measured`: first stations of the legs whose traced track the game has surveyed. */
 export function legRoutes(dir, stations, legs, measured) {
   const trace = readTraces(dir), read = (name) => JSON.parse(readFileSync(join(dir, name), 'utf8'))
@@ -137,6 +152,7 @@ export function legRoutes(dir, stations, legs, measured) {
     .flatMap(({ geometry: g }) => (!g ? [] : g.type === 'LineString' ? [g.coordinates] : g.coordinates))
   return legs.map((leg, i) => {
     const n = stations.length, from = stations[leg.fromStationIndex], to = stations[leg.toStationIndex], a = spot(from), b = spot(to)
+    if (from.id === 'portland-me') return { source: 'traced', points: downeaster() }
     const traced = traceOf(trace, stations, leg)
     if (traced && (measured.has(from.id) || fits(traced, leg))) return { source: 'traced', points: traced }
     const official = federal(stations, leg)

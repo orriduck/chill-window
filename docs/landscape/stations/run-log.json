@@ -2873,6 +2873,21 @@
    "committedBytes": 355660,
    "bytes": 301328,
    "png": 34601
+  },
+  "freeport": {
+   "ok": true,
+   "endpoint": "geofabrik:us/maine",
+   "method": "name-match",
+   "offsetFromTableM": 8,
+   "buildings": 558,
+   "rings": {
+    "A": 193,
+    "B": 365,
+    "C": 332
+   },
+   "committedBytes": 266751,
+   "bytes": 232469,
+   "png": 23720
   }
  },
  "visual": {

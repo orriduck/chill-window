@@ -9,10 +9,11 @@ import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork
 import { headingFrom } from '../world/openStations'
 import { getStationDescriptor } from '../world/BiomeRegistry'
 import { PORTLAND_ROUTE_ID, type BostonProgress, type PortlandStage } from '../store/trainStore'
-import { PORTLAND, PORTLAND_S, SOUTH, SOUTH_S, retiredBostonDistance } from '../world/boston/BostonService'
+import { FREEPORT, FREEPORT_S, PORTLAND, PORTLAND_S, SOUTH, SOUTH_S, retiredBostonDistance } from '../world/boston/BostonService'
 import { PortlandRoute } from '../world/boston/portland/route'
 import { LINE_BRAKE_MPS2, PORTLAND_MAX_MS, portlandLimitMs, portlandSecondsLeft } from '../world/boston/portland/speed'
 import { portlandGeometry as rail } from '../world/boston/portland/geometry'
+import { coastLimit, coastSeconds } from '../world/boston/portland/coastSpeed'
 import { portlandStops } from '../world/boston/portlandStops'
 
 const penn = getStationStopS(getStationIndexById('new-york-penn'))
@@ -20,22 +21,26 @@ const dt = 1 / 45,
   brake = 0.52
 /** Stand at Worcester while the driver walks to the other cab. */
 export const TURN_SEC = 45
+// The reference coach stands 20 m beyond the stop marker to keep the last
+// power car of the surveyed 16-car consist clear of the southern crossing.
+const freeport = rail.freeport - 20
 const stops = [
   { ...portlandStops[0], stopS: SOUTH_S, latDeg: 42.352271, lonDeg: -71.055242 },
   { ...portlandStops[1], stopS: SOUTH_S - rail.end, latDeg: 43.6533124, lonDeg: -70.2913568 },
+  { ...portlandStops[2], stopS: SOUTH_S - freeport, latDeg: 43.8551113, lonDeg: -70.1021295 },
 ].map((s, i) => ({
   ...getStationDescriptor(SOUTH),
   ...s,
   index: SOUTH + i,
   signTitle: s.name,
   localName: s.name,
-  trunkName: 'Boston–Portland',
+  trunkName: 'Boston–Freeport',
 }))
 
 // The world coordinate always has the same orientation. Only the leading end changes.
 export class PortlandMotion extends Regular {
   static serves(s: number) {
-    return s >= penn && s <= PORTLAND_S
+    return s >= penn && s <= FREEPORT_S
   }
   readonly portlandRoute = new PortlandRoute()
   stage: PortlandStage = 'launch'
@@ -45,11 +50,16 @@ export class PortlandMotion extends Regular {
   private announced = false
   private back = false
   constructor(s: number, kmh: number, saved?: BostonProgress, goesBack = false) {
-    const branch = saved || retiredBostonDistance(s) || (s === SOUTH_S && !goesBack) || s === PORTLAND_S
+    const branch = saved || retiredBostonDistance(s) || (s === SOUTH_S && !goesBack) || s === PORTLAND_S || s === FREEPORT_S
     super(branch ? SOUTH_S : s, kmh)
     if (!branch) return
     this.startBoston()
-    if (!saved && s === PORTLAND_S) {
+    if (!saved && s === FREEPORT_S) {
+      this.stage = 'freeport'
+      this.nextStationIndex = FREEPORT
+      this.d = freeport
+      this.dwellRemainingSec = this.dwellDurationSec
+    } else if (!saved && s === PORTLAND_S) {
       this.stage = 'end'
       this.nextStationIndex = PORTLAND
       this.d = rail.end
@@ -88,6 +98,27 @@ export class PortlandMotion extends Regular {
         typeof saved.hold !== 'boolean' ||
         !['departing', 'approaching', 'braking', 'cruising', 'dwelling'].includes(saved.phase) ||
         !(saved.dwell >= 0 && saved.dwell <= TURN_SEC)) return
+    if (['spur', 'coastTurn', 'coast', 'freeport', 'ptcBack'].includes(saved.stage)) {
+      const inbound = saved.next === PORTLAND
+      const parked = saved.stage === 'freeport' || saved.stage === 'ptcBack' || saved.stage === 'coastTurn'
+      const goal = saved.stage === 'freeport' ? freeport : saved.stage === 'ptcBack' ? rail.end : rail.change
+      if ((!inbound && saved.next !== FREEPORT) || parked !== (saved.phase === 'dwelling') ||
+          (saved.hold && (!parked || saved.stage === 'coastTurn')) ||
+          (saved.stage === 'freeport' && inbound) || (saved.stage === 'ptcBack' && !inbound) ||
+          (parked && (saved.speedMs !== 0 || Math.abs(saved.d - goal) > .05)) ||
+          (!parked && (saved.d > rail.change || saved.d < (saved.stage === 'spur' ? rail.end : freeport)))) return
+      const direction = saved.stage === 'coastTurn' || parked ? 1 : (saved.stage === 'spur') !== inbound ? 1 : -1
+      if (saved.direction !== direction) return
+      this.stage = saved.stage
+      this.nextStationIndex = saved.next
+      this.d = parked ? goal : saved.d
+      this.phase = saved.phase
+      this.speedMs = saved.speedMs
+      this.hold = saved.hold
+      this.carry = saved.carry
+      this.dwellRemainingSec = saved.dwell
+      return
+    }
     const back = saved.next === SOUTH && saved.stage !== 'launch'
     const second = saved.stage === 'changed' || saved.stage === (back ? 'west' : 'north') || saved.stage === 'end'
     if (saved.direction !== (second ? -1 : 1)) return
@@ -126,7 +157,19 @@ export class PortlandMotion extends Regular {
     this.nextStationIndex = back ? SOUTH : PORTLAND
   }
 
+  get legIndex() {
+    return this.onCoast || this.stage === 'end' ? PORTLAND - 1 : SOUTH - 1
+  }
+  private get onCoast() {
+    return this.stage === 'spur' || this.stage === 'coastTurn' || this.stage === 'coast' ||
+      this.stage === 'freeport' || this.stage === 'ptcBack'
+  }
+  private get shoreTrack() {
+    return this.stage === 'coast' || this.stage === 'freeport' ||
+      (this.stage === 'coastTurn' && this.nextStationIndex === PORTLAND)
+  }
   get north() {
+    if (this.onCoast) return true
     return this.turning ? (this.stage === 'changed') !== this.back : this.stage === 'north' || this.stage === 'end'
   }
   private get turning() {
@@ -136,8 +179,8 @@ export class PortlandMotion extends Regular {
     return portlandLimitMs('worcester', SOUTH_S - atS) * 3.6
   }
   private publish() {
-    this.heading = this.stage !== 'end' && this.north !== this.back ? 1 : -1
-    this.portlandRoute.leg = this.north ? 'north' : 'worcester'
+    this.heading = this.onCoast ? (this.coastDirection === 1 ? -1 : 1) : this.stage !== 'end' && this.north !== this.back ? 1 : -1
+    this.portlandRoute.leg = this.north && !this.shoreTrack ? 'north' : 'worcester'
     this.portlandRoute.distance = this.d
     this.s = SOUTH_S - this.d
   }
@@ -147,10 +190,27 @@ export class PortlandMotion extends Regular {
   }
   override getCurrentStation() {
     if (!this.bostonDeparture) return super.getCurrentStation()
-    if (this.phase === 'dwelling') return this.turning ? null : this.getNextStation()
+    if (this.phase === 'dwelling') return this.turning || this.stage === 'coastTurn' ? null : this.getNextStation()
+    if (this.onCoast) return this.phase === 'departing' && this.coastDirection === 1
+      ? stops[this.nextStationIndex === FREEPORT ? 1 : 2] : null
     return this.phase === 'departing' && this.north === this.back ? stops[this.back ? 1 : 0] : null
   }
+  private get coastDirection(): 1 | -1 {
+    return this.stage === 'coast' ? this.nextStationIndex === PORTLAND ? 1 : -1
+      : this.stage === 'spur' && this.nextStationIndex === PORTLAND ? -1 : 1
+  }
+  private get coastGoal() { return this.nextStationIndex === PORTLAND ? rail.end : freeport }
+  private get coastRemaining() {
+    return this.coastDirection > 0 ? 2 * rail.change - this.d - this.coastGoal : this.d - this.coastGoal
+  }
   secondsToDestination(): number {
+    if (this.onCoast) {
+      if (this.phase === 'dwelling' && this.stage !== 'coastTurn') return 0
+      const inbound = this.nextStationIndex === PORTLAND
+      return this.coastDirection < 0 ? coastSeconds(this.d, this.coastGoal, !inbound) :
+        coastSeconds(this.d, rail.change, inbound) + (this.stage === 'coastTurn' ? this.dwellRemainingSec : TURN_SEC) +
+        coastSeconds(rail.change, this.coastGoal, !inbound)
+    }
     if (this.stage === 'end') return 0
     const last = this.back ? 'worcester' : 'north'
     if (!this.turning && this.portlandRoute.leg === last) return portlandSecondsLeft(last, this.d, this.speedMs, this.back)
@@ -168,9 +228,9 @@ export class PortlandMotion extends Regular {
     if (this.stage === 'launch' && (snap.phase === 'approaching' || snap.phase === 'braking'))
       snap.phase = 'cruising'
     // The stop at Worcester is no station of the ride: for the passenger the train only stands.
-    if (this.turning) snap.phase = 'cruising'
+    if (this.turning || this.stage === 'coastTurn') snap.phase = 'cruising'
     snap.distanceToNextStationM = snap.phase === 'dwelling' ? 0
-      : this.back ? this.portlandRoute.journeyDistance : 2 * rail.stop - rail.end - this.portlandRoute.journeyDistance
+      : this.onCoast ? this.coastRemaining : this.back ? this.portlandRoute.journeyDistance : 2 * rail.stop - rail.end - this.portlandRoute.journeyDistance
     return snap
   }
   override bostonProgress(): BostonProgress | undefined {
@@ -180,25 +240,25 @@ export class PortlandMotion extends Regular {
       route: PORTLAND_ROUTE_ID,
       stage: this.stage,
       d: this.d,
-      direction: this.north !== this.back ? (-1 as const) : (1 as const),
+      direction: this.onCoast ? this.coastDirection : this.north !== this.back ? (-1 as const) : (1 as const),
       carry: this.carry,
     }
   }
   override toggleHold() {
-    return !this.bostonDeparture || (!this.turning && this.phase === 'dwelling') ? super.toggleHold() : this.hold
+    return !this.bostonDeparture || (!this.turning && this.stage !== 'coastTurn' && this.phase === 'dwelling') ? super.toggleHold() : this.hold
   }
   override departNow(): StationMotionEvents {
     if (!this.bostonDeparture || this.stage === 'launch') return super.departNow()
-    if (this.stage !== 'end') return {}
-    this.hold = false
-    this.back = true
-    this.announced = false
-    this.stage = 'north'
+    if (this.stage !== 'end' && this.stage !== 'freeport' && this.stage !== 'ptcBack') return {}
+    const from = this.getNextStation()
+    this.hold = this.announced = false
+    this.back = this.stage === 'ptcBack'
+    this.nextStationIndex = this.back ? SOUTH : this.stage === 'end' ? FREEPORT : PORTLAND
+    this.stage = this.back ? 'north' : this.stage === 'end' ? 'spur' : 'coast'
     this.phase = 'departing'
     this.dwellRemainingSec = this.dwellElapsedSec = 0
-    this.nextStationIndex = SOUTH
     this.publish()
-    return { departedFromStation: stops[1] }
+    return { departedFromStation: from }
   }
   override step(seconds: number): StationMotionEvents {
     if (!this.bostonDeparture) {
@@ -219,12 +279,20 @@ export class PortlandMotion extends Regular {
     this.carry = ticks - Math.floor(ticks)
     const wholeTicks = Math.floor(ticks)
     for (let i = 0; i < wholeTicks; i++) {
-      if (this.stage === 'end') {
+      if (this.stage === 'coastTurn') {
+        this.dwellRemainingSec = Math.max(0, this.dwellRemainingSec - dt)
+        if (!this.dwellRemainingSec) {
+          this.stage = this.nextStationIndex === FREEPORT ? 'coast' : 'spur'
+          this.phase = 'departing'
+        }
+        continue
+      }
+      if (this.stage === 'end' || this.stage === 'freeport' || this.stage === 'ptcBack') {
         this.dwellElapsedSec += dt
         const before = this.dwellRemainingSec
         this.dwellRemainingSec = Math.max(0, before - dt)
         if (before > DEPARTURE_CHIME_LEAD_SEC && this.dwellRemainingSec <= DEPARTURE_CHIME_LEAD_SEC)
-          events.departureChimeFor = stops[1]
+          events.departureChimeFor = this.getNextStation()
         if (!this.dwellRemainingSec) Object.assign(events, this.departNow())
         continue
       }
@@ -252,15 +320,15 @@ export class PortlandMotion extends Regular {
         }
         continue
       }
-      const north: boolean = this.stage === 'north',
-        finalLeg = north !== this.back, sign = finalLeg ? -1 : 1
-      const goal = finalLeg ? (this.back ? 0 : rail.end) : rail.stop
+      const shore = this.onCoast, north: boolean = this.stage === 'north',
+        finalLeg = shore ? this.coastDirection < 0 : north !== this.back, sign = finalLeg ? -1 : 1
+      const goal = shore ? (finalLeg ? this.coastGoal : rail.change) : finalLeg ? (this.back ? 0 : rail.end) : rail.stop
       const left = (goal - this.d) * sign,
         h = brake * dt,
         v = this.speedMs,
         leg = north ? 'north' : 'worcester',
         // On return, brake before entering the tighter limit at Tower 1.
-        limit = this.back
+        limit = shore ? coastLimit(this.d + sign * v * dt, this.shoreTrack, sign) : this.back
           ? Math.min(portlandLimitMs(leg, this.d, true), portlandLimitMs(leg, this.d + sign * v * dt, true))
           : portlandLimitMs(leg, this.d)
       const envelope = (Math.sqrt(Math.max(0, h * h + 8 * brake * left - 4 * h * v)) - h) / 2
@@ -276,10 +344,14 @@ export class PortlandMotion extends Regular {
         this.phase = 'dwelling'
         this.dwellRemainingSec = finalLeg ? this.dwellDurationSec : TURN_SEC
         if (!finalLeg) {
-          this.stage = 'secured'
+          this.stage = shore ? 'coastTurn' : 'secured'
           continue
         }
         events.arrivedAtStation = this.getNextStation()
+        if (shore) {
+          this.stage = this.nextStationIndex === FREEPORT ? 'freeport' : 'ptcBack'
+          continue
+        }
         if (this.back) {
           this.bostonDeparture = false
           super.startAtStationDwell(SOUTH, this.dwellDurationSec)

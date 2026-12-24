@@ -1,4 +1,6 @@
 import plan from './plan.json'
+import coast from './coast.json'
+import profile from './coastGround.json'
 import { Vector3 } from 'three/webgpu'
 import sites from './sites.json'
 import { smoothPlan } from '../../railPlan'
@@ -61,9 +63,38 @@ function build() {
     if (leg === 'north' && d < toe) return branch(toe - d)
     return d <= split ? commonTrack(d) : main(d)
   }
+  // The two arms of the Mountain Branch meet south of the platform. A
+  // southbound move clears both switches before the other cab takes over.
+  const junction = mark(coast.points[0][0])
+  const change = junction + 55
+  const coastRows = controls(coast.points as Row[], 0, position('north', junction))
+  const coastLine = smoothPlan(coastRows, LEAD_M.map(m => ({ s: -m, p: position('north', junction + m) })), () => 0.6)
+  const shoreMark = (id: number) => junction - coastRows.find(r => r.id === id)!.s
+  const freeport = shoreMark(2446574840)
+  const coastEnd = junction - coastRows.at(-1)!.s
+  const section = (d: number) => Math.max(0, Math.min(profile.rail.length - 1.00001, (junction - d) / profile.step))
+  const blend = (a: number, b: number, u: number) => a + u * (b - a)
+  const altitude = (d: number) => {
+    const f = section(d), i = Math.floor(f)
+    return blend(profile.rail[i], profile.rail[i + 1], f - i) / 10
+  }
+  const coastPosition = (d: number) => {
+    if (d >= junction) return position('north', d)
+    const p = coastLine(junction - d)
+    p.y += (altitude(d) - altitude(junction)) * Math.min(1, (junction - d) / 120)
+    return p
+  }
+  const ground = (d: number, left: number) => {
+    const f = section(d), i = Math.floor(f), x = profile.offsets
+    let j = 1
+    while (j < x.length - 1 && x[j] < left) j++
+    const sample = (r: number[]) => blend(r[j-1], r[j], (left - x[j-1]) / (x[j] - x[j-1]))
+    return blend(sample(profile.ground[i]), sample(profile.ground[i + 1]), f - i) / 10 - altitude(d)
+  }
   assert(Math.abs(2 * stop - site - 311051.717) < 0.002)
   return {
     out,
+    junction, change, coastRows, coastPosition, altitude, ground, freeport, coastEnd, shoreMark,
     arm,
     position,
     stop,

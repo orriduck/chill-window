@@ -8,6 +8,7 @@ import {
   routeView,
   WORLD_LEG_WAYPOINTS
 } from '../ui/worldMapData'
+import { LEG_COUNTRIES, LEG_TOWNS } from '../generated/mapNames'
 import { GLOBAL_LEGS, GLOBAL_STATION_COUNT, GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
 
 describe('the train on the map', () => {
@@ -53,10 +54,13 @@ describe('the leg in view', () => {
   const at = (id: string) => GLOBAL_STATIONS.findIndex((st) => st.id === id)
 
   it('shows the leg to the next station, and the arriving leg where the route ends', () => {
+    expect(LEG_TOWNS).toHaveLength(GLOBAL_STATION_COUNT)
+    expect(LEG_COUNTRIES).toHaveLength(GLOBAL_STATION_COUNT)
     expect(legShownFor(at('sargans'))).toBe(at('sargans'))
     expect(legShownFor(at('providence'))).toBe(at('new-haven-union'))
     expect(legShownFor(at('boston-south'))).toBe(at('boston-south'))
-    expect(legShownFor(at('portland-me'))).toBe(at('boston-south'))
+    expect(legShownFor(at('portland-me'))).toBe(at('portland-me'))
+    expect(legShownFor(at('freeport'))).toBe(at('portland-me'))
     for (const leg of GLOBAL_LEGS) {
       const { w, h, turn } = legView(leg.index), whole = routeView(turn)
       expect(Math.max(w, h), leg.fromStationId).toBeLessThan(Math.max(whole.w, whole.h) / 3)
@@ -64,7 +68,7 @@ describe('the leg in view', () => {
   })
 
   it('draws a leg as real only as far as its measured land reaches', () => {
-    for (const id of ['zurich-hb', 'sargans', 'innsbruck-hbf']) expect(realPart(at(id)).share).toBe(1)
+    for (const id of ['zurich-hb', 'sargans', 'innsbruck-hbf', 'portland-me']) expect(realPart(at(id)).share).toBe(1)
     expect(legWays(at('innsbruck-hbf')).generated).toBe('')
     expect(legWays(at('salzburg-hbf')).real).toBe('')
   })

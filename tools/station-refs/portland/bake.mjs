@@ -15,7 +15,7 @@ import { join, resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
 
 const ROOT = resolve(import.meta.dirname, '../../..')
-const CACHE = join(ROOT, '.cache/portland-stations/osm.json')
+const CACHE = join(ROOT, '.cache/portland-stations', process.argv.includes('--local') ? process.argv[process.argv.indexOf('--only') + 1] + '.json' : 'osm.json')
 const OUT = join(ROOT, 'src/world/boston/portland/stationPlans')
 const RADIUS_M = 320
 const sites = JSON.parse(readFileSync(join(ROOT, 'src/world/boston/portland/sites.json'))).filter(s => s.groundFit !== undefined)

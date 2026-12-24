@@ -846,7 +846,7 @@ export class Engine {
     if (!savedJourney || savedJourney.boston || savedJourney.restoredAtBoston) {
       const south = getStationSpecByIndex(SOUTH)
       useTrainStore.setState({
-        bootStationName: portlandStops[savedJourney?.boston && savedJourney.boston.next > SOUTH ? 1 : 0].name,
+        bootStationName: (portlandStops[(savedJourney?.boston?.next ?? SOUTH) - SOUTH] ?? portlandStops[0]).name,
         currentCountry: south.country, currentRegionId: south.region, currentLegIndex: south.index,
         latitudeDeg: south.latDeg, longitudeDeg: south.lonDeg, ianaTimeZone: south.ianaTimeZone,
         currentStationName: south.name, nextStationName: south.name, distanceM: bootS,
@@ -2659,7 +2659,7 @@ export class Engine {
       currentRegionSubtitle: loc.corridorStation.corridorSubtitle,
       currentCountry: loc.corridorStation.country,
       currentRegionId: loc.corridorStation.region,
-      currentLegIndex: local ? SOUTH - 1 : loc.currentLeg,
+      currentLegIndex: portland ? portland.legIndex : local ? SOUTH - 1 : loc.currentLeg,
       currentStationStyle: loc.nearestStation.stationStyle,
       latitudeDeg: geo.lat,
       longitudeDeg: geo.lon,
