@@ -34,3 +34,17 @@ export function turned({ x, y }: MapPoint2D, turn: number): MapPoint2D {
   const s = Math.sin(turn * RAD), c = Math.cos(turn * RAD)
   return { x: x * c - y * s, y: x * s + y * c }
 }
+
+/**
+ * The part of a parallel (radius `r`) within `reach` of a point, as an SVG path; empty where the parallel stays out of reach.
+ * A browser draws a circle whole even where nearly all of it is out of view, and close to a short leg that is
+ * hundreds of thousands of pixels.
+ */
+export function parallelNear(r: number, { x, y }: MapPoint2D, reach: number): string {
+  const d = Math.hypot(x, y)
+  if (Math.abs(d - r) > reach) return ''
+  if (reach >= d) return `M${r},0A${r},${r} 0 0 1 ${-r},0A${r},${r} 0 0 1 ${r},0`
+  const middle = Math.atan2(x, y), half = Math.asin(reach / d)
+  const at = (a: number) => `${r * Math.sin(a)},${r * Math.cos(a)}`
+  return `M${at(middle - half)}A${r},${r} 0 0 0 ${at(middle + half)}`
+}

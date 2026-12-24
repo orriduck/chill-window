@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import type { MapView } from './worldMapData'
+import { parallelNear } from './worldProjection'
 
 const MOVE_MS = 900
 /** Dots and labels are this much smaller where the whole route is in view, and full size from this many times closer. */
@@ -22,6 +23,7 @@ const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2)
 /**
  * Moves the map to `view` and keeps it in view when the panel changes size. `world` is the group that moves and turns
  * inside the SVG. The SVG gets `--k` and `--turn`, which give dots and labels a steady size and keep them upright.
+ * Each path with `data-parallel` (its radius) gets the part of that parallel in view.
  */
 export function useMapView(ref: RefObject<SVGSVGElement | null>, world: RefObject<SVGGElement | null>, view: MapView): void {
   const camera = useRef<Camera | null>(null)
@@ -36,6 +38,9 @@ export function useMapView(ref: RefObject<SVGSVGElement | null>, world: RefObjec
     const zoom = Math.min(1, Math.max(0, Math.log(WHOLE_MAP / w / next.k) / Math.log(FULL_SIZE_ZOOM)))
     svg.setAttribute('viewBox', `${(-next.k * w) / 2} ${(-next.k * h) / 2} ${next.k * w} ${next.k * h}`)
     world.current?.setAttribute('transform', `rotate(${next.turn}) translate(${-next.x} ${-next.y})`)
+    const reach = (next.k * Math.hypot(w, h)) / 2
+    for (const path of svg.querySelectorAll<SVGPathElement>('[data-parallel]'))
+      path.setAttribute('d', parallelNear(Number(path.dataset.parallel), next, reach))
     svg.style.setProperty('--k', String(next.k * (FAR_SIZE + (1 - FAR_SIZE) * zoom)))
     svg.style.setProperty('--turn', `${-next.turn}deg`)
   }).current

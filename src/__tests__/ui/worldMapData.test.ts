@@ -9,6 +9,7 @@ import {
   WORLD_LEG_WAYPOINTS
 } from '../../ui/worldMapData'
 import { LEG_COUNTRIES, LEG_TOWNS } from '../../generated/mapNames'
+import { mapRadius, parallelNear } from '../../ui/worldProjection'
 import { GLOBAL_LEGS, GLOBAL_STATION_COUNT, GLOBAL_STATIONS } from '../../world/GlobalRailNetwork'
 
 describe('the train on the map', () => {
@@ -72,6 +73,24 @@ describe('the leg in view', () => {
     for (const id of ['zurich-hb', 'sargans', 'innsbruck-hbf', 'portland-me']) expect(realPart(at(id)).share).toBe(1)
     expect(legWays(at('innsbruck-hbf')).generated).toBe('')
     expect(legWays(at('salzburg-hbf')).real).toBe('')
+  })
+})
+
+describe('the parallels on the map', () => {
+  it('are drawn only near the view, so that the map does not stutter close to a short leg', () => {
+    let arcs = 0
+    for (const leg of GLOBAL_LEGS) {
+      const view = legView(leg.index), reach = Math.hypot(view.w, view.h) / 2
+      for (const lat of [66.5, 60, 30, 0]) {
+        const r = mapRadius(lat), path = parallelNear(r, view, reach)
+        const inView = Math.abs(Math.hypot(view.x, view.y) - r) <= reach
+        expect(path !== '', `${leg.fromStationId} ${lat}°`).toBe(inView)
+        const ends = [...path.matchAll(/(-?[\d.e-]+),(-?[\d.e-]+)(?=A|$)/g)].map(([, x, y]) => Math.hypot(Number(x) - view.x, Number(y) - view.y))
+        for (const end of ends) expect(end, `${leg.fromStationId} ${lat}°`).toBeLessThan(2 * reach)
+        arcs += ends.length / 2
+      }
+    }
+    expect(arcs).toBeGreaterThan(0)
   })
 })
 
