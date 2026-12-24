@@ -6,7 +6,7 @@ export type AssetCategory = 'train' | 'interior' | 'prop' | 'station' | 'world' 
 
 export interface AssetManifestEntry {
   url: string
-  wave: 1 | 2
+  wave: 1 | 2 | 'train'
   category: AssetCategory
   optional?: boolean
 }

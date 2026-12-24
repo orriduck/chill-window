@@ -550,29 +550,6 @@ function genPerforatedCeiling(size) {
   return { albedo, normal: bakeNormalRgb(height, size, 2.7), roughness: bakeRoughnessRgb(rough, size) }
 }
 
-/** 8. SBB Giruno livery paint (seamless two-pack clearcoat over a filled aluminium extrusion: no panel seams, fine orange peel) */
-function genExteriorComposite(size) {
-  const albedo = new Uint8Array(size * size * 3)
-  const height = new Float32Array(size * size)
-  const rough = new Float32Array(size * size)
-
-  for (let y = 0; y < size; y++) {
-    const v = y / size
-    for (let x = 0; x < size; x++) {
-      const u = x / size
-      const orangePeel = periodicFbm(u, v, 48, 48, 3, 503)
-      const sheenCloud = periodicFbm(u, v, 5, 5, 3, 521)
-      const polishWipe = periodicFbm(u, v, 3, 22, 2, 547)
-      const val = 0.94 + (sheenCloud - 0.5) * 0.03 + (orangePeel - 0.5) * 0.012
-
-      setRgb(albedo, (y * size + x) * 3, clamp(val * 0.995, 0, 1), clamp(val, 0, 1), clamp(val * 1.004, 0, 1))
-      height[y * size + x] = 0.5 + (orangePeel - 0.5) * 0.05 + (sheenCloud - 0.5) * 0.015
-      rough[y * size + x] = clamp(0.24 + (1.0 - sheenCloud) * 0.05 + (1.0 - polishWipe) * 0.04, 0.22, 0.36)
-    }
-  }
-  return { albedo, normal: bakeNormalRgb(height, size, 1.6), roughness: bakeRoughnessRgb(rough, size) }
-}
-
 /** 6. Weathered European & Alpine Ashlar Stone Masonry (1024px crisp recessed mortar + dressed faces) */
 function genAshlarStone(size) {
   const albedo = new Uint8Array(size * size * 3)
@@ -782,7 +759,6 @@ const FAMILIES = [
   { id: 'kvadrat-wool', size: 512, gen: genKvadratWool },
   { id: 'sbb-dotted-fabric', size: 512, gen: genSbbDottedFabric },
   { id: 'perforated-ceiling', size: 512, gen: genPerforatedCeiling },
-  { id: 'exterior-composite', size: 1024, gen: genExteriorComposite },
   // Regional World, Station & Terrain PBR Families (preserved intact)
   { id: 'scandi-oak', size: 512, gen: genScandiOak },
   { id: 'smoked-walnut', size: 512, gen: genSmokedWalnut },

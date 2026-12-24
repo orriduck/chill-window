@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { color, float, fract, mix, normalWorld, positionWorld, smoothstep, step, vec2 } from 'three/tsl'
 import { tslNoise2D } from '../../core/tslNoise'
 import type { SplineSample } from '../WorldSpline'
-import { mergeStaticMeshesByMaterial } from '../../core/Assets'
+import { mergeStaticMeshesByMaterial } from '../../core/staticMerge'
 import { worldXZ } from '../../core/worldAnchor'
 
 /**

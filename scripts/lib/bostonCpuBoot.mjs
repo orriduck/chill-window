@@ -24,7 +24,7 @@ export async function boot(e) {
   const saved = loadPersistedJourneyProgress()
   const origin = saved?.routeDistanceM ?? SOUTH_S
   e.assets = new AssetRegistry()
-  await Promise.all(['locomotive','coach-lounge','coach-sleeper','coach-deluxe','coach-cafe',
+  await Promise.all(['giruno-power','coach-lounge','coach-sleeper','coach-deluxe','coach-cafe',
     'avelia-coach','avelia-power'].map(k => e.assets.loadModel(k)))
   await (await stationPacks()).ensureWindow(origin)
   e.scene = new T.Scene()

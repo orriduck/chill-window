@@ -10,17 +10,6 @@ export type TrainModelId =
   | 'amtrak-avelia-liberty'
   | 'sncf-tgv-m'
 
-/** Paint split by height above the rail, in the car's own frame. */
-export interface LiveryPaintBands {
-  /** Body colour below `splitHeightM`; `bodyHex` is the colour above it, roof included */
-  lowerHex: string
-  splitHeightM: number
-  /** One waist stripe; width 0 for none */
-  stripeHex: string
-  stripeCenterM: number
-  stripeWidthM: number
-}
-
 export interface ExteriorLiveryPalette {
   /** Primary fuselage / composite body hex color */
   bodyHex: string
@@ -30,34 +19,21 @@ export interface ExteriorLiveryPalette {
   windowBandHex: string
   /** Rooftop equipment shroud & pantograph well hex */
   roofHex: string
-  /** Under-frame chassis & bogie steel hex */
-  underframeHex: string
-  /** Forward LED headlamp / DRL tint hex */
-  headlampHex: string
   /** Metallic response for hull paint (higher on brushed stainless / silver liveries) */
   bodyMetalness: number
-  /** Surface roughness for hull composite / clearcoat */
-  bodyRoughness: number
-  /** Metallic response for signature accent stripe (e.g. Fuxing metallic gold) */
-  accentMetalness: number
-  /** Only for a type that wears its colours on the Giruno model; doors and nose follow the bands */
-  paintBands?: LiveryPaintBands
 }
 
 export interface InteriorPaletteSpec {
   wallHex: string
   upholsteryHex: string
+  /** Second class, when its cloth is another colour */
+  secondUpholsteryHex?: string
   headrestAccentHex: string
   floorHex: string
+  rugHex?: string
   trimMetalHex: string
-}
-
-export interface TractionProfile {
-  voltageSystem: string
-  accelMs2: number
-  brakeMs2: number
-  pantographCount: number
-  articulatedJacobs: boolean
+  /** Wood parts show their grain */
+  woodVeneer?: boolean
 }
 
 export interface RollingStockAssetPack {
@@ -76,13 +52,9 @@ export interface TrainModelSpec {
   displayName: string
   operator: string
   country: string
-  regionCorridors: readonly string[]
   carCount: number
-  carLengthM: number
-  topSpeedKmh: number
   exteriorLivery: ExteriorLiveryPalette
   interiorPalette: InteriorPaletteSpec
-  tractionProfile: TractionProfile
+  articulatedJacobs: boolean
   assetPack: RollingStockAssetPack
-  isPlayerFlagship?: boolean
 }

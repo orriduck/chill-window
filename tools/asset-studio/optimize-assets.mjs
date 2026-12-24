@@ -10,7 +10,7 @@
  *
  * Usage:
  *   node tools/asset-studio/optimize-assets.mjs --all
- *   node tools/asset-studio/optimize-assets.mjs public/models/train/locomotive.glb ...
+ *   node tools/asset-studio/optimize-assets.mjs public/models/train/giruno-power.glb ...
  */
 
 import { spawnSync } from 'node:child_process'

@@ -20,7 +20,7 @@ import {
 } from 'three/tsl'
 import { tslFbm3 } from '../core/tslNoise'
 import type { AssetRegistry, ModelKey } from '../core/Assets'
-import { consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial } from '../core/Assets'
+import { consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial } from '../core/staticMerge'
 import type { ProceduralTextureLibrary } from '../core/proceduralPbr'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary } from '../core/pbrLibrary'
 import {

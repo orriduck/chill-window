@@ -15,27 +15,8 @@ export {
   type TextureSamplingOptions
 } from './AssetFoundation'
 
-export {
-  ALL_MODEL_KEYS,
-  ASSET_MANIFEST,
-  AssetRegistry,
-  SharedTextureCache,
-  WAVE1_MODEL_KEYS,
-  WAVE2_MODEL_KEYS,
-  classifyStaticTrimMaterial,
-  consolidateUntexturedStaticMeshes,
-  dequantizeLoadedScene,
-  getAllSharedConsolidatedTrimMaterials,
-  getSharedConsolidatedTrimMaterial,
-  mergeStaticMeshesByMaterial,
-  normalizeSharedTextureUrl,
-  type AssetRegistryStats,
-  type CustomModelLoadFn,
-  type ModelKey,
-  type SharedTextureCacheStats,
-  type StaticTrimMaterialClass,
-  type TextureLoadFn
-} from '../core/Assets'
+export { ALL_MODEL_KEYS, ASSET_MANIFEST, AssetRegistry, SharedTextureCache, WAVE1_MODEL_KEYS, WAVE2_MODEL_KEYS, dequantizeLoadedScene, normalizeSharedTextureUrl, type AssetRegistryStats, type CustomModelLoadFn, type ModelKey, type SharedTextureCacheStats, type TextureLoadFn } from '../core/Assets'
+export { classifyStaticTrimMaterial, consolidateUntexturedStaticMeshes, getAllSharedConsolidatedTrimMaterials, getSharedConsolidatedTrimMaterial, mergeStaticMeshesByMaterial, type StaticTrimMaterialClass } from '../core/staticMerge'
 
 export {
   PBR_FAMILY_IDS,

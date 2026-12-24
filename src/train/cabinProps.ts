@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
-import { mergeStaticMeshesByMaterial, type AssetRegistry, type ModelKey } from '../core/Assets'
+import { type AssetRegistry, type ModelKey } from '../core/Assets'
+import { mergeStaticMeshesByMaterial } from '../core/staticMerge'
 import { CABIN_PROP_CATALOG, type CabinPropCatalogItem, type CabinPropId } from './cabinThemes'
 import type { TrainMaterialPalette } from './TrainMaterials'
 import { CARRIAGE_FLOOR_Y } from './CarriageBuilder'

@@ -97,6 +97,7 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
 
 export const App: React.FC = () => {
   const ready = useTrainStore((s) => s.ready)
+  const trainReady = useTrainStore((s) => s.trainReady)
   const bootError = useTrainStore((s) => s.bootError)
   const bootStationName = useTrainStore((s) => s.bootStationName)
   const entryKnown = useTrainStore((s) => s.entryKnown)
@@ -159,14 +160,14 @@ export const App: React.FC = () => {
     if (committed.current || browsing || jumpLoading) return
     committed.current = true
     const audio = { muted: resolveMutedPreviewMode() }
-    if (ready) actions.enterRide?.(audio)
+    if (ready && trainReady) actions.enterRide?.(audio)
     else actions.primeAudio?.(audio)
     setEntered(true)
   }
 
   function boardSelectedStation() {
     if (!jumpLoading) return
-    if (jumpLoading.progress < 100) {
+    if (jumpLoading.progress < 100 || !trainReady) {
       actions.primeAudio?.({ muted: resolveMutedPreviewMode() })
       setBoardWhenReady(jumpLoading.request)
       return
@@ -194,11 +195,11 @@ export const App: React.FC = () => {
 
   // A click made while the place still loads takes effect as soon as it is ready.
   useEffect(() => {
-    if (jumpLoading?.progress === 100 && jumpLoading.request === boardWhenReady) boardSelectedStation()
+    if (jumpLoading?.progress === 100 && trainReady && jumpLoading.request === boardWhenReady) boardSelectedStation()
   })
   useEffect(() => {
-    if (ready && entered) actions.enterRide?.({ muted: resolveMutedPreviewMode() })
-  }, [ready, entered, actions])
+    if (ready && trainReady && entered) actions.enterRide?.({ muted: resolveMutedPreviewMode() })
+  }, [ready, trainReady, entered, actions])
 
   // Local developer convenience shortcut: Shift+Alt+D toggles hidden debug controls
   useEffect(() => {
@@ -223,7 +224,7 @@ export const App: React.FC = () => {
     )
   }, [entryKnown])
 
-  const entering = ready && entered
+  const entering = ready && trainReady && entered
   useEffect(() => entering ? keepRideCode() : undefined, [entering])
   useEffect(() => {
     if (!entering) {

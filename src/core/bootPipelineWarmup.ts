@@ -2,7 +2,8 @@ import * as THREE from 'three/webgpu'
 import type { PassNode } from 'three/webgpu'
 import { array, vec4, vertexIndex } from 'three/tsl'
 import type BloomNode from 'three/addons/tsl/display/BloomNode.js'
-import { type AssetRegistry, type ModelKey, getAllSharedConsolidatedTrimMaterials } from './Assets'
+import { type AssetRegistry, type ModelKey } from './Assets'
+import { getAllSharedConsolidatedTrimMaterials } from './staticMerge'
 import { runPipelineWarmup, watchBatch, type WarmupBatch, type WarmupBatchRecord } from './pipelineWarmup'
 
 /** Runs one compile under the 10 s no-progress watch; a stalled compile is logged and left to finish in the background. */

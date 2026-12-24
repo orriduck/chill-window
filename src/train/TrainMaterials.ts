@@ -1,4 +1,4 @@
-import { DEFAULT_PLAYER_TRAIN_ID } from '../rolling-stock/playerFleet'
+import { cabinLayout, DEFAULT_PLAYER_TRAIN_ID } from '../rolling-stock/playerFleet'
 import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
 import { getTrainModelSpec } from '../rolling-stock/TrainModelRegistry'
 import * as THREE from 'three/webgpu'
@@ -32,6 +32,7 @@ import { tslFbm3, tslNoise2D } from '../core/tslNoise'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary } from '../core/pbrLibrary'
 
 import { CANONICAL_CABIN_STYLE } from './cabinThemes'
+import { applyPaintFinish, createSkyReflectionUniforms, type SkyReflectionUniforms } from './paintFinish'
 import {
   buildBeverageSteamMaterial,
   buildWetWindowRainEffect,
@@ -40,13 +41,16 @@ import {
 
 export const HEADLIGHT_BEAM_LENGTH_M = 30.0
 
+const LACQUERED = /^(ext_(slate|slate_dark|swiss_red|swiss_white|champagne)|liv_(?!collector).*)$/
+const CAB_GLASS = /^(driver_glass|cab_night_glass)$/
+
 export interface CutawayPartUniforms {
   roof: THREE.UniformNode<'float', number>
   wallLeft: THREE.UniformNode<'float', number>
   wallRight: THREE.UniformNode<'float', number>
 }
 
-export interface TrainSharedUniforms {
+export interface TrainSharedUniforms extends SkyReflectionUniforms {
   uTime: THREE.UniformNode<'float', number>
   uInteriorGlow: THREE.UniformNode<'float', number>
   uStoveGlow: THREE.UniformNode<'float', number>
@@ -313,25 +317,6 @@ export function createWindowGlazingMaterial(
   return mat
 }
 
-export function createLiveryLetteringMaterial(
-  uOpacity?: THREE.UniformNode<'float', number>
-): THREE.MeshStandardNodeMaterial | null {
-  const tex = getLoadedPbrLibrary()?.liveryLettering
-  if (!tex) return null
-  const mat = new THREE.MeshStandardNodeMaterial({
-    map: tex,
-    roughness: 0.3,
-    metalness: 0.0,
-    alphaTest: 0.5,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2
-  })
-  mat.name = 'ext_livery_lettering'
-  if (uOpacity) mat.opacityNode = texture(tex).a.mul(uOpacity)
-  return mat
-}
-
 /**
  * Create a cutaway-capable PBR material bound to a specific structural opacity uniform.
  * Starts strictly opaque (`transparent: false, depthWrite: true`).
@@ -362,6 +347,7 @@ export function createCutawayStandardMaterial(
  */
 export class TrainMaterialPalette {
   public readonly shared: TrainSharedUniforms
+  private readonly lacquers = new Map<string, THREE.MeshStandardNodeMaterial>()
 
   // Exterior & mechanical materials (non-cutaway structural parts)
   public readonly bodySlate: THREE.MeshStandardNodeMaterial
@@ -421,6 +407,9 @@ export class TrainMaterialPalette {
   public readonly headlampLens: THREE.MeshStandardNodeMaterial
   public readonly tailLampLens: THREE.MeshStandardNodeMaterial
   public readonly headlampTopBar: THREE.MeshStandardNodeMaterial
+  /** Red lamps that are dark at the front of the train */
+  public readonly tailOnlyLead: THREE.MeshStandardNodeMaterial
+  public readonly tailOnlyRear: THREE.MeshStandardNodeMaterial
   public readonly rearTopBar: THREE.MeshStandardNodeMaterial
   public readonly stoveEmber: THREE.MeshStandardNodeMaterial
   public readonly steamMat: THREE.MeshBasicNodeMaterial
@@ -438,6 +427,7 @@ export class TrainMaterialPalette {
   private readonly uCoveGlow = uniform(new THREE.Color(CANONICAL_CABIN_STYLE.coveGlow))
 
   get spec() { return getTrainModelSpec(this.modelId) }
+  get cabin() { return cabinLayout(this.modelId) }
   get swiss() { return this.modelId === DEFAULT_PLAYER_TRAIN_ID }
 
   constructor(public readonly modelId: TrainModelId = DEFAULT_PLAYER_TRAIN_ID, shared?: TrainSharedUniforms) {
@@ -458,12 +448,12 @@ export class TrainMaterialPalette {
       uConsistReversed: uniform(0.0),
       uSteamBoost: uniform(0.0),
       uCozySteam: uniform(0.0),
+      ...createSkyReflectionUniforms(),
       uSkyHorizon: uniform(new THREE.Color('#d8b48e')),
       uDaylight: uniform(0.75)
     }
 
     const pbr = getLoadedPbrLibrary()
-    const extPbr = clonePbrSetWithRepeat(pbr?.exteriorComposite, 0.55, 0.55)
     const aluPbr = clonePbrSetWithRepeat(pbr?.brushedAluminum, 1.6, 1.6)
     const mineralPbr = clonePbrSetWithRepeat(pbr?.mineralComposite, 1.0, 1.0)
     const ceilingPbr = clonePbrSetWithRepeat(pbr?.perforatedCeiling, 1.4, 1.4)
@@ -473,25 +463,9 @@ export class TrainMaterialPalette {
     const privacyLinenPbr = clonePbrSetWithRepeat(pbr?.kvadratWool, 4.2, 4.2)
 
     // Authentic SBB Giruno Glacier-White Aluminum Composite Hull (`01-ext-giruno-rabe501.jpg`)
-    this.bodySlate = new THREE.MeshStandardNodeMaterial({
-      color: '#eef2f6',
-      map: extPbr.albedo,
-      normalMap: extPbr.normal,
-      normalScale: new THREE.Vector2(0.45, 0.45),
-      roughnessMap: extPbr.roughness,
-      roughness: extPbr.roughness ? 0.92 : 0.22,
-      metalness: 0.0
-    })
+    this.bodySlate = this.lacquer('#eef2f6', this.spec.exteriorLivery.bodyMetalness)
     // Jet-Black Continuous Panoramic Window Band, Ceramic Frit & Roof Shroud
-    this.bodySlateDark = new THREE.MeshStandardNodeMaterial({
-      color: '#14181e',
-      map: extPbr.albedo,
-      normalMap: extPbr.normal,
-      normalScale: new THREE.Vector2(0.38, 0.38),
-      roughnessMap: extPbr.roughness,
-      roughness: extPbr.roughness ? 0.7 : 0.18,
-      metalness: 0.0
-    })
+    this.bodySlateDark = this.lacquer('#14181e')
     // Brushed Satin Anodized Aluminum Exterior Trim
     this.bodyIvory = new THREE.MeshStandardNodeMaterial({
       color: '#cfd7df',
@@ -503,21 +477,9 @@ export class TrainMaterialPalette {
       metalness: 0.82
     })
     // Iconic SBB Signal Red (#DF001B) Roof-to-Nose Smile & Full-Height Plug Doors!
-    this.swissRed = new THREE.MeshStandardNodeMaterial({
-      color: '#df001b',
-      map: extPbr.albedo,
-      normalMap: extPbr.normal,
-      normalScale: new THREE.Vector2(0.32, 0.32),
-      roughnessMap: extPbr.roughness,
-      roughness: extPbr.roughness ? 0.88 : 0.22,
-      metalness: 0.0
-    })
+    this.swissRed = this.lacquer('#df001b')
     // Pure White Swiss Cross Nose Emblem & Crisp White `1` Headrest Class Numeral
-    this.swissWhite = new THREE.MeshStandardNodeMaterial({
-      color: '#f7f9fb',
-      roughness: 0.24,
-      metalness: 0.04
-    })
+    this.swissWhite = this.lacquer('#f7f9fb')
     // Interior Brushed Satin Anodized Aluminum Trim (canonical SBB Giruno palette)
     this.brass = new THREE.MeshStandardNodeMaterial({
       color: CANONICAL_CABIN_STYLE.metalTrim,
@@ -985,6 +947,14 @@ export class TrainMaterialPalette {
     this.rearTopBar = new THREE.MeshStandardNodeMaterial({ color: '#2a2f36', roughness: 0.10, metalness: 0.10 })
     this.rearTopBar.colorNode = mix(color('#2a2f36'), color('#f6f9ff'), rev)
     this.rearTopBar.emissiveNode = whiteLamp.mul(rev)
+    const tailOnly = (lit: THREE.Node<'float'>) => {
+      const lens = new THREE.MeshStandardNodeMaterial({ color: '#5c1518', roughness: 0.14, metalness: 0.10 })
+      lens.colorNode = mix(color('#5c1518'), color('#c22026'), lit)
+      lens.emissiveNode = redLamp.mul(lit)
+      return lens
+    }
+    this.tailOnlyLead = tailOnly(rev)
+    this.tailOnlyRear = tailOnly(float(1.0).sub(rev))
 
     // Warm pulsing architectural vapor/linear ambient light console glow
     this.stoveEmber = new THREE.MeshStandardNodeMaterial({
@@ -1090,19 +1060,24 @@ export class TrainMaterialPalette {
     if (!this.swiss) {
       const { exteriorLivery: paint, interiorPalette: cabin } = this.spec
       this.bodySlate.color.set(paint.bodyHex)
-      this.bodySlate.metalness = paint.bodyMetalness
       this.bodySlateDark.color.set(paint.windowBandHex)
       this.swissRed.color.set(paint.accentStripeHex)
       this.headrestAccent.color.set(cabin.headrestAccentHex)
+      this.brass.color.set(cabin.trimMetalHex)
+      // The perforated ceiling belongs to the Giruno. The other saloons have smooth panels.
+      this.creamCeiling.color.set(cabin.wallHex)
+      this.creamCeiling.map = this.creamCeiling.normalMap = this.creamCeiling.roughnessMap = null
+      this.creamCeiling.roughness = 0.5
+      this.creamCeiling.metalness = 0
       this.velvetTerracotta.color.set(cabin.upholsteryHex)
-      this.velvetForest.color.set(modelId === 'sncf-tgv-m' ? '#677c92' : cabin.upholsteryHex).multiplyScalar(.84)
+      this.velvetForest.color.set(cabin.secondUpholsteryHex ?? cabin.upholsteryHex).multiplyScalar(.84)
       this.bistroBenchAnthracite.color.set(cabin.upholsteryHex)
       this.bistroAubergine.color.set(paint.accentStripeHex)
       this.uMineralLight.value.set(cabin.wallHex)
       this.uMineralDark.value.set(cabin.wallHex).multiplyScalar(.8)
       this.uFloorDark.value.set(cabin.floorHex)
       this.uFloorLight.value.set(cabin.floorHex).multiplyScalar(1.5)
-      this.uRugDark.value.set(modelId === 'sncf-tgv-m' ? '#703342' : cabin.floorHex)
+      this.uRugDark.value.set(cabin.rugHex ?? cabin.floorHex)
       this.uRugLight.value.copy(this.uRugDark.value).multiplyScalar(1.6)
     }
 
@@ -1155,7 +1130,7 @@ export class TrainMaterialPalette {
       if (!src) return
       const key = (src.name || '').toLowerCase().replace(/\.\d+$/, '')
 
-      if (key === 'theme_wood' && this.modelId === 'cr220j-fuxing') {
+      if (key === 'theme_wood' && this.spec.interiorPalette.woodVeneer) {
         obj.material = this.seatVeneer
         obj.castShadow = false
       } else if (key === 'theme_wood' || key === 'theme_wainscot') {
@@ -1239,6 +1214,12 @@ export class TrainMaterialPalette {
       } else if (key === 'headlamp_lens') {
         obj.material = this.headlampLens
         obj.castShadow = false
+      } else if (key === 'headlamp_white') {
+        obj.material = this.headlampTopBar
+        obj.castShadow = false
+      } else if (key === 'taillamp_red') {
+        obj.material = this.tailOnlyLead
+        obj.castShadow = false
       } else if (key === 'taillamp_lens') {
         obj.material = this.tailLampLens
         obj.castShadow = false
@@ -1305,10 +1286,45 @@ export class TrainMaterialPalette {
       } else if (key === 'glass_clear') {
         obj.material = this.clearPartitionGlass
         obj.castShadow = false
+      } else if (key.startsWith('endwall_')) {
+        obj.material = this.trimOf(src as THREE.MeshStandardMaterial, key)
+        obj.castShadow = false
       } else {
+        if (LACQUERED.test(key) || CAB_GLASS.test(key)) obj.material = this.lacquerOf(src as THREE.MeshStandardMaterial, key)
         obj.castShadow = false
       }
     })
+  }
+
+  private lacquer(hex: string, flake = 0): THREE.MeshStandardNodeMaterial {
+    const mat = new THREE.MeshStandardNodeMaterial({ color: hex })
+    applyPaintFinish(mat, this.shared, { flake })
+    return mat
+  }
+
+  /** Cabin trim that keeps the colour of its model file. */
+  private trimOf(src: THREE.MeshStandardMaterial, key: string): THREE.MeshStandardNodeMaterial {
+    let mat = this.lacquers.get(key)
+    if (!mat) {
+      mat = new THREE.MeshStandardNodeMaterial({ color: src.color, roughness: src.roughness })
+      mat.name = src.name
+      applyCabinCeilingFill(mat, this.shared)
+      this.lacquers.set(key, mat)
+    }
+    return mat
+  }
+
+  /** The finish for a paint or a cab glass that keeps the colour of its model file. */
+  private lacquerOf(src: THREE.MeshStandardMaterial, key: string): THREE.MeshStandardNodeMaterial {
+    let mat = this.lacquers.get(key)
+    if (!mat) {
+      const glass = CAB_GLASS.test(key)
+      mat = new THREE.MeshStandardNodeMaterial({ color: glass ? '#0a0e12' : src.color })
+      mat.name = src.name
+      applyPaintFinish(mat, this.shared, { glass })
+      this.lacquers.set(key, mat)
+    }
+    return mat
   }
 
   /**
@@ -1402,18 +1418,7 @@ export class TrainMaterialPalette {
 
       // Attach shared non-wood Swiss/Nordic WebP PBR maps onto cutaway structural walls, roofs, baffles & sunshades!
       if (pbr) {
-        if (key === 'ext_slate' || key === 'ext_slate_dark' || key === 'ext_swiss_red' || key === 'ext_champagne') {
-          const s = clonePbrSetWithRepeat(pbr.exteriorComposite, 0.55, 0.55)
-          cutMat.map = s.albedo
-          cutMat.normalMap = s.normal
-          cutMat.normalScale = new THREE.Vector2(0.45, 0.45)
-          cutMat.roughnessMap = s.roughness
-          if (s.roughness) cutMat.roughness = key === 'ext_slate_dark' ? 0.7 : key === 'ext_swiss_red' ? 0.88 : 0.92
-          cutMat.metalness = 0.0
-          if (key === 'ext_swiss_red' || key === 'ext_champagne') cutMat.color.copy(this.swissRed.color)
-          if (key === 'ext_slate') cutMat.color.copy(this.bodySlate.color)
-          if (key === 'ext_slate_dark') cutMat.color.copy(this.bodySlateDark.color)
-        } else if (key === 'ext_ivory' || key === 'ext_dark_steel' || key === 'theme_brass') {
+        if (key === 'ext_ivory' || key === 'ext_dark_steel' || key === 'theme_brass') {
           const s = clonePbrSetWithRepeat(pbr.brushedAluminum, 1.6, 1.6)
           if (key === 'ext_ivory' || key === 'theme_brass') cutMat.map = s.albedo
           cutMat.normalMap = s.normal
@@ -1421,7 +1426,7 @@ export class TrainMaterialPalette {
           cutMat.roughnessMap = s.roughness
           if (s.roughness) cutMat.roughness = 1.0
           cutMat.metalness = 0.84
-        } else if (key === 'theme_wainscot' || key === 'theme_wood') {
+        } else if (this.swiss && (key === 'theme_wainscot' || key === 'theme_wood')) {
           const s = clonePbrSetWithRepeat(pbr.mineralComposite, 1.0, 1.0)
           cutMat.map = s.albedo
           cutMat.normalMap = s.normal
@@ -1437,7 +1442,7 @@ export class TrainMaterialPalette {
           cutMat.roughnessMap = s.roughness
           if (s.roughness) cutMat.roughness = 1.0
           cutMat.metalness = 0.0
-        } else if (key === 'theme_ceiling') {
+        } else if (this.swiss && key === 'theme_ceiling') {
           const s = clonePbrSetWithRepeat(pbr.perforatedCeiling, 1.4, 1.4)
           cutMat.map = s.albedo
           cutMat.normalMap = s.normal
@@ -1456,7 +1461,15 @@ export class TrainMaterialPalette {
         }
       }
 
-      if (key === 'cove_led_warm') {
+      const lacquer = LACQUERED.test(key)
+      if (lacquer || CAB_GLASS.test(key)) {
+        if (key === 'ext_slate') cutMat.color.copy(this.bodySlate.color)
+        else if (key === 'ext_slate_dark') cutMat.color.copy(this.bodySlateDark.color)
+        else if (key === 'ext_swiss_red' || key === 'ext_champagne') cutMat.color.copy(this.swissRed.color)
+        else if (key === 'ext_swiss_white') cutMat.color.copy(this.swissWhite.color)
+        else if (!lacquer) cutMat.color.set('#0a0e12')
+        applyPaintFinish(cutMat, this.shared, { glass: !lacquer, flake: key === 'ext_slate' ? this.spec.exteriorLivery.bodyMetalness : 0 })
+      } else if (key === 'cove_led_warm') {
         const cutCoveBoost = float(0.68).add(this.shared.uStoveGlow.mul(0.45))
         cutMat.emissiveNode = this.uCoveGlow.mul(
           this.shared.uInteriorGlow.mul(cutCoveBoost).mul(mix(float(2.4), float(0.95), this.shared.uDaylight))
@@ -1468,10 +1481,10 @@ export class TrainMaterialPalette {
       } else if (key === 'door_ready_led') {
         cutMat.emissiveNode = color('#7cf2a8').mul(float(1.8))
       } else if (key === 'theme_wainscot' || key === 'theme_wood') {
-        cutMat.color.set(CANONICAL_CABIN_STYLE.wallComposite)
+        cutMat.color.set(this.swiss ? CANONICAL_CABIN_STYLE.wallComposite : this.spec.interiorPalette.wallHex)
         applyCabinCeilingFill(cutMat, this.shared)
       } else if (key === 'theme_brass') {
-        cutMat.color.set(CANONICAL_CABIN_STYLE.metalTrim)
+        cutMat.color.set(this.swiss ? CANONICAL_CABIN_STYLE.metalTrim : this.spec.interiorPalette.trimMetalHex)
         applyCabinCeilingFill(cutMat, this.shared)
       } else if (key === 'theme_curtain') {
         cutMat.color.set(CANONICAL_CABIN_STYLE.shade)
@@ -1480,7 +1493,7 @@ export class TrainMaterialPalette {
         cutMat.color.set(CANONICAL_CABIN_STYLE.acousticPanel)
         applyCabinCeilingFill(cutMat, this.shared)
       } else if (key === 'theme_ceiling') {
-        cutMat.color.set(CANONICAL_CABIN_STYLE.ceilingPanel)
+        cutMat.color.set(this.swiss ? CANONICAL_CABIN_STYLE.ceilingPanel : this.spec.interiorPalette.wallHex)
         applyCabinCeilingFill(cutMat, this.shared)
       }
       cache.set(key || src.uuid, cutMat)

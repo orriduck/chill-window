@@ -7,6 +7,8 @@ description: Single-train-model craft, upgrade, and iteration workflow for Chill
 
 Use this 7-stage pipeline whenever adding, upgrading, or auditing a train model (exterior shell or carriage interior). Do not skip stages or eyeball proportions from memory.
 
+**To build or rebuild a train, follow [`TRAIN_HANDBOOK.md`](TRAIN_HANDBOOK.md) step by step.** It holds the method for the body, the paint, the lettering and the cabin plan. The stages below hold the contracts with the game.
+
 ---
 
 ## Stage 1 — Collect Multi-Angle References

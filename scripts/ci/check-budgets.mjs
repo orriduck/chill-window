@@ -13,7 +13,7 @@ export const BUDGET_LIMITS = {
   maxInitialJsRawBytes: 3.0 * 1024 * 1024, // 3.0 MB
   maxInitialJsGzipBytes: 550 * 1024, // 550 KB
   requiredWave1Models: [
-    'train/locomotive.glb',
+    'train/giruno-power.glb',
     'train/coach-lounge.glb',
     'train/coach-sleeper.glb',
     'train/coach-deluxe.glb',
@@ -107,9 +107,6 @@ export const BUDGET_LIMITS = {
     'perforated-ceiling_albedo.webp',
     'perforated-ceiling_normal.webp',
     'perforated-ceiling_roughness.webp',
-    'exterior-composite_albedo.webp',
-    'exterior-composite_normal.webp',
-    'exterior-composite_roughness.webp',
     'scandi-oak_albedo.webp',
     'scandi-oak_normal.webp',
     'scandi-oak_roughness.webp',

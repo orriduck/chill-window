@@ -27,7 +27,7 @@ import type { AssetRegistry, ModelKey } from '../core/Assets'
 import { trackMaterials } from '../world/trackGeometry'
 import { signalFamilyForCountry } from '../world/trackside/signalStyles'
 import { sleeperKindForFamily } from '../world/trackside/sleepers'
-import { beginStaticMerge, consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial, stepStaticMerge, type StaticMergeJob } from '../core/Assets'
+import { beginStaticMerge, consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial, stepStaticMerge, type StaticMergeJob } from '../core/staticMerge'
 import { disposeObject3D } from '../core/disposeUtils'
 import { getProceduralTextureLibrary } from '../core/proceduralPbr'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary } from '../core/pbrLibrary'
@@ -65,7 +65,8 @@ import { metricLocal, metricWallUv } from './metricUv'
 import { buildParkedCars, buildParkedNeighborTrain, disposeParkedCars } from './ParkedTrainBuilder'
 import type { YardTrainCar } from '../world/stations/yardTrains'
 import { resolveRegionalParkedTrainSpec, resolveYardTrainSpec } from '../rolling-stock/TrainModelRegistry'
-import type { TrainExteriors } from '../train/TrainExteriors'
+import type { TrainModelSpec } from '../rolling-stock/TrainModelSpec'
+import type { TrainExterior, TrainExteriors } from '../train/TrainExteriors'
 
 export const PLATFORM_INNER_EDGE_X = -1.68 // Legacy -X edge reference (0.16m clear of 1.52m carriage half-width)
 export const PLATFORM_INNER_EDGE_ABS_X = 1.68
@@ -2343,8 +2344,42 @@ export class StationManager {
     const st = GLOBAL_STATIONS[getStationIndexById(stationId) - 1]
     if (!st) return () => undefined
     const spec = resolveYardTrainSpec(st.country, st.continentBand)
-    const exterior = this.trainExteriors?.getParked(spec)
-    if (!exterior) return () => undefined
+    let released = false
+    let trains: THREE.Group | null = null
+    this.withParkedTrain(spec, (exterior) => {
+      if (released) return
+      trains = this.standYardTrains(stationId, cars, group, spec, exterior, () => released)
+    })
+    return () => {
+      released = true
+      this.trainsInYard.delete(stationId)
+      this.syncNeighborTrain(stationId)
+      if (!trains) return
+      trains.removeFromParent()
+      disposeParkedCars(trains)
+    }
+  }
+
+  /** Runs `place` at once, or after the models of the type have loaded. */
+  private withParkedTrain(spec: TrainModelSpec, place: (exterior: TrainExterior) => void): void {
+    const exteriors = this.trainExteriors
+    if (!exteriors) return
+    const run = () => {
+      const exterior = this.disposed ? null : exteriors.getParked(spec)
+      if (exterior) place(exterior)
+    }
+    if (exteriors.hasModels(spec)) run()
+    else void exteriors.load(spec).then(run)
+  }
+
+  private standYardTrains(
+    stationId: string,
+    cars: readonly YardTrainCar[],
+    group: THREE.Group,
+    spec: TrainModelSpec,
+    exterior: TrainExterior,
+    isReleased: () => boolean
+  ): THREE.Group {
     const up = new THREE.Vector3(0, 1, 0)
     const trains = buildParkedCars(
       cars.map((c) => ({ matrix: new THREE.Matrix4().makeRotationAxis(up, c.yaw).setPosition(c.x, c.y, c.z), part: c.part })),
@@ -2354,19 +2389,12 @@ export class StationManager {
     trains.name = `YardTrains_${stationId}`
     this.trainsInYard.add(stationId)
     this.syncNeighborTrain(stationId)
-    let released = false
     const show = () => {
-      if (!released && !this.disposed) group.add(trains)
+      if (!isReleased() && !this.disposed) group.add(trains)
     }
     if (this.asyncCompile) this.asyncCompile(trains, true).then(show, show)
     else show()
-    return () => {
-      released = true
-      this.trainsInYard.delete(stationId)
-      this.syncNeighborTrain(stationId)
-      trains.removeFromParent()
-      disposeParkedCars(trains)
-    }
+    return trains
   }
 
   public applyOriginShift(delta: THREE.Vector3): void {
@@ -3268,12 +3296,19 @@ export class StationManager {
       }
       if (!surveyedYard && yardLayout.parkedTrainTrackLocalX !== null) {
         const spec = resolveRegionalParkedTrainSpec(desc.country, desc.continentBand)
-        const exterior = this.trainExteriors?.getParked(spec)
-        if (exterior) {
-          const parked = buildParkedNeighborTrain(yardLayout.parkedTrainTrackLocalX, spec, exterior)
-          parked.visible = !this.trainsInYard.has(desc.stationId)
-          group.add(parked)
-        }
+        const trackX = yardLayout.parkedTrainTrackLocalX
+        const now = this.trainExteriors?.hasModels(spec)
+        this.withParkedTrain(spec, (exterior) => {
+          if (group.userData.disposed) return
+          const parked = buildParkedNeighborTrain(trackX, spec, exterior)
+          const show = () => {
+            if (group.userData.disposed) return disposeParkedCars(parked)
+            parked.visible = !this.trainsInYard.has(desc.stationId)
+            group.add(parked)
+          }
+          if (!now && this.asyncCompile) this.asyncCompile(parked, true).then(show, show)
+          else show()
+        })
       }
 
       // Backlit Japanese bilingual departure boards (`1 | 2` + yellow wayfinding + central clock) at Sapporo JR Hokkaido hub!

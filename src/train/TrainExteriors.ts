@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
-import { abs, color, float, mix, positionGeometry, smoothstep, texture, uniform } from 'three/tsl'
-import type { AssetRegistry } from '../core/Assets'
+import { uniform } from 'three/tsl'
+import type { AssetRegistry, ModelKey } from '../core/Assets'
 import type { TrainModelSpec, TrainModelId } from '../rolling-stock/TrainModelSpec'
 import {
   extractInstancedCab,
@@ -12,23 +12,9 @@ import { TrainMaterialPalette } from './TrainMaterials'
 export type TrainCarPart = 'lead' | 'coach' | 'rear'
 export type TrainExterior = Readonly<Record<TrainCarPart, readonly InstancedCoachExteriorPart[]>>
 
-const PAINT_MAPS = ['bodySlate', 'bodySlateDark', 'bodyIvory', 'swissRed', 'brass', 'darkSteel', 'wheelSteel'] as const
+const PAINT_MAPS = ['bodyIvory', 'brass', 'darkSteel', 'wheelSteel'] as const
 
-/** Another operator's colours on the Giruno shell: paint bands by height above the rail. */
-function paintBands(palette: TrainMaterialPalette): void {
-  const { bodyHex, paintBands: bands } = palette.spec.exteriorLivery
-  if (!bands) return
-  const y = positionGeometry.y
-  const edge = float(0.006)
-  const lower = color(bands.lowerHex)
-  let paint = mix(lower, color(bodyHex), smoothstep(float(bands.splitHeightM).sub(edge), float(bands.splitHeightM).add(edge), y))
-  const half = float(bands.stripeWidthM / 2)
-  const off = abs(y.sub(bands.stripeCenterM))
-  paint = mix(color(bands.stripeHex), paint, smoothstep(half.sub(edge), half.add(edge), off))
-  for (const mat of [palette.bodySlate, palette.swissRed, palette.swissWhite]) {
-    mat.colorNode = mat.map ? paint.mul(texture(mat.map).rgb) : paint
-  }
-}
+const outsideKeys = ({ assetPack }: TrainModelSpec): ModelKey[] => [assetPack.locomotiveModel, assetPack.saloonModel, 'coach-lounge']
 
 /**
  * The outside of every train type, built from the one model set the player rides (`assetPack`).
@@ -37,6 +23,7 @@ function paintBands(palette: TrainMaterialPalette): void {
 export class TrainExteriors {
   private readonly built = new Map<TrainModelId, TrainExterior>()
   private readonly building = new Map<TrainModelId, Generator<void, TrainExterior>>()
+  private readonly requests = new Map<TrainModelId, Promise<boolean>>()
   private readonly palettes: TrainMaterialPalette[] = []
 
   constructor(
@@ -53,12 +40,20 @@ export class TrainExteriors {
 
   /** Builds one kind of car per call, so a frame of the ride can carry it. Null until all are there. */
   public prepare(spec: TrainModelSpec): TrainExterior | null {
-    return this.hasModels(spec) ? this.buildStep(spec) : null
+    if (this.hasModels(spec)) return this.buildStep(spec)
+    void this.load(spec)
+    return null
   }
 
-  private hasModels(spec: TrainModelSpec): boolean {
-    const { locomotiveModel, saloonModel } = spec.assetPack
-    return [locomotiveModel, saloonModel, 'coach-lounge' as const].every((key) => this.assets?.hasModel(key))
+  /** Loads the models of a type once. The passing, parked and yard trains of that type wait for it. */
+  public load(spec: TrainModelSpec): Promise<boolean> {
+    let request = this.requests.get(spec.id)
+    if (!request) this.requests.set(spec.id, (request = this.assets?.loadModels(outsideKeys(spec)) ?? Promise.resolve(false)))
+    return request
+  }
+
+  public hasModels(spec: TrainModelSpec): boolean {
+    return this.assets?.hasModels(outsideKeys(spec)) ?? false
   }
 
   private buildStep(spec: TrainModelSpec): TrainExterior | null {
@@ -84,7 +79,6 @@ export class TrainExteriors {
       palette[key].normalMap = this.base[key].normalMap
       palette[key].roughnessMap = this.base[key].roughnessMap
     }
-    paintBands(palette)
     this.palettes.push(palette)
     yield
     const { common, lod0 } = extractInstancedCoachExteriorPools(palette, assets)
@@ -99,7 +93,7 @@ export class TrainExteriors {
     const moving = this.get(spec)
     if (!moving) return null
     const red = new Map<THREE.Material, THREE.Material>()
-    for (const p of this.palettes) red.set(p.headlampLens, p.tailLampLens).set(p.headlampTopBar, p.rearTopBar)
+    for (const p of this.palettes) red.set(p.headlampLens, p.tailLampLens).set(p.headlampTopBar, p.rearTopBar).set(p.tailOnlyLead, p.tailOnlyRear)
     return { ...moving, lead: moving.lead.map((part) => ({ ...part, material: red.get(part.material) ?? part.material })) }
   }
 
