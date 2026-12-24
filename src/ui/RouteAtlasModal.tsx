@@ -99,10 +99,8 @@ function readStationIndexFromTarget(target: EventTarget | null): number | null {
 
 /** Static SVG map backdrop (graticules, Natural Earth land and water, country borders and the whole route). */
 const AtlasStaticMapBackdrop = memo(function AtlasStaticMapBackdrop() {
-  const route = useMemo(() => {
-    const ways = GLOBAL_LEGS.map((_, i) => legWays(i))
-    return { real: ways.map((w) => w.real).join(''), generated: ways.map((w) => w.generated).join('') }
-  }, [])
+  // One path for each leg: a browser skips a path out of view, but dashes a path round the world whole.
+  const ways = useMemo(() => GLOBAL_LEGS.map((_, i) => legWays(i)), [])
   return (
     <>
       <g className="atlas-graticule-layer" aria-hidden="true">
@@ -114,7 +112,7 @@ const AtlasStaticMapBackdrop = memo(function AtlasStaticMapBackdrop() {
           const { x, y } = projectLonLat(PARALLEL_LABEL_LON, lat), isArctic = lat === 66.5
           return (
             <g key={lat}>
-              <circle r={mapRadius(lat)} className={`atlas-graticule ${isArctic ? 'is-arctic' : ''}`} strokeWidth="0.75" strokeDasharray={isArctic ? '6 5' : '2 6'} />
+              <path data-parallel={mapRadius(lat)} className={`atlas-graticule ${isArctic ? 'is-arctic' : ''}`} strokeWidth="0.75" strokeDasharray={isArctic ? '6 5' : '2 6'} />
               <g transform={`translate(${x}, ${y})`}>
                 <text y="-4" className="atlas-grat-label atlas-steady">{lat ? `${lat}°N` : '0°'}</text>
               </g>
@@ -131,8 +129,8 @@ const AtlasStaticMapBackdrop = memo(function AtlasStaticMapBackdrop() {
         <path d={DISPUTED_BORDER_PATH} className="atlas-border is-disputed" />
       </g>
 
-      <path d={route.real} className="atlas-leg-path is-real" />
-      <path d={route.generated} className="atlas-leg-path" />
+      {ways.map(({ real }, i) => real && <path key={i} d={real} className="atlas-leg-path is-real" />)}
+      {ways.map(({ generated }, i) => generated && <path key={i} d={generated} className="atlas-leg-path" />)}
     </>
   )
 })

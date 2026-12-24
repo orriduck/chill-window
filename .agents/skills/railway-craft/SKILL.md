@@ -94,6 +94,7 @@ node scripts/probe-track-joins.mjs --url http://127.0.0.1:5297/ --station <id> -
 7. **Via points of `LINE_VIA`:** take exact nodes of the surveyed track. A node of the track beside it gives "no real outbound line", or a plan 10 m off through a station.
 8. **Order after a retrace:** `track --only` > `rails` > `kit` > `trackside.py` > `trackCuts.mjs` > `legcrossings.py` > `legroads.py` > `lines.mjs` > `bake.mjs --jobs 6`. A step left out shows as tracks beside their own ground.
 9. **A retrace turns the world behind it.** Far pictures can shift a little. Compare the near things: rail height, shore, houses, crossings.
+10. **A short leg zooms the Itinerary map very far in (`useMapView.ts`, `RouteAtlasModal.tsx`).** Freeport to Brunswick (14 km) shows the world at about 1,000 px per map unit. The GPU then draws a whole circle, or dashes a whole path, even where only a piece of it is in view, and the map stutters while the main thread is idle. Draw a parallel with `parallelNear`, and give each leg its own path. After you open a short leg or add a map layer, take a browser profile of a click between its stations: the `GPUTask` time for each frame must be about that of Sargans to Innsbruck.
 
 ---
 
