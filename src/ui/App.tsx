@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { resolveMutedPreviewMode, useTrainStore, type ActiveDrawer, type JumpLoading } from '../store/trainStore'
 import { DepartureBoard, type DepartureBoardProps } from './DepartureBoard'
 import { ViewpointFadeOverlay } from './ViewpointFadeOverlay'
-import { DitherBackground } from './DitherBackground'
+const DitherBackground = React.lazy(() => import('./DitherBackground').then(m => ({ default: m.DitherBackground })))
 import { StationBoarding } from './StationBoarding'
 import { StationScene } from './StationScene'
 import { SolariBar } from './SolariBar'
