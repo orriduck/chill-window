@@ -1,0 +1,48 @@
+{
+  "from": "new-haven-union",
+  "to": "providence",
+  "lengthM": 182019,
+  "epsg": 32618,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "new-haven-union",
+    "continueFrom": "penn-new-haven",
+    "source": "terrarium",
+    "via": [[41.3540232, -72.0929368], [41.3850063, -71.8133001], [41.502745, -71.531331], [41.8292851, -71.4132227]]
+  },
+  "profile": {
+    "path": "OpenStreetMap via New London, Westerly and Kingston",
+    "reachM": 182019,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 250
+  },
+  "arrive": {"surveyM": 182019, "fitM": [12000, 144000], "easeOutM": 10000},
+  "scape": {
+    "lazy": true,
+    "fromM": 1280,
+    "toM": 181120,
+    "box": [666000, 4563000, 806000, 4645000],
+    "stepM": 80,
+    "lakes": [
+      {"names": ["Connecticut River"], "crossingM": 55869, "levelM": -1.16, "overStopM": -4.26, "fromM": 52800, "toM": 58900},
+      {"names": ["Thames River"], "crossingM": 83539, "levelM": -1.16, "overStopM": -4.26, "fromM": 78900, "toM": 86500,
+       "coastBox": [-72.14, 41.32, -72.03, 41.4], "coastPoint": [-72.087, 41.348]}
+    ]
+  },
+  "towns": {"fromM": 2000, "toM": 180000, "farLeftM": 580, "farRightM": 580, "rivers": {"Fourmile River": 29.7, "Woonasquatucket River": 23.8, "Lieutenant River": 25.0, "West River": 18.9, "Anguilla Brook": 25.6, "Jordan Brook": 18.6, "Branford River": 18.3, "Menunketesuck River": 10.4, "Quinnipiac River": 50.7, "Pawcatuck River": 29.5, "Pawtuxet River": 22.0, "Poquonock River": 17.4, "Mill River": 36.3, "East River": 23.3}},
+  "crossings": {
+    "source": "3dep",
+    "groundCredit": "USGS 3DEP 1 m, NAVD88",
+    "over": [[2100, 179930]],
+    "under": [[2100, 179930]],
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {"fromM": 2000, "toM": 180000, "reachM": [[0, 260], [180000, 260]]}
+}

@@ -18,6 +18,10 @@ const MAX_KAPPA_RATE = 7.5e-5
 
 /** Where a line must head when the next station's bearing alone does not pick it (e.g. a terminus that leaves backwards). */
 const LINE_VIA = {
+  // The straight portions of the two covered platforms end before both
+  // curves. Keep the eight-car loading area straight between these points.
+  providence: { straightM: [188, 28], rampM: 48 },
+  'new-haven-union': { inbound: [41.2314079, -73.0222471] },
   'zurich-hb': { outbound: [[47.37202, 8.52274], [47.36521, 8.53008], [47.3512642, 8.5332307], [47.32715, 8.547], [47.303164, 8.5574785], [47.301714, 8.5586617], [47.299219, 8.5609248], [47.2963096, 8.5639422], [47.2949506, 8.5654535], [47.2876457, 8.5738017], [47.2721653, 8.5832926]], outboundEndM: 14_000 },
   sargans: { outbound: [47.13847, 9.48932] },
   'innsbruck-hbf': { inbound: [47.2637, 11.2629] },
@@ -261,7 +265,7 @@ const smootherstep = (e0, e1, x) => {
  * Pure-pursuit steering from the stop onto the real line: returns the curvature (left positive, per metre of travel
  * away from the stop) that keeps a 4 m-step path on the line, capped at 190 m radius, straight along the platform and ramped in after it.
  */
-function pursue(line, start, heading, straightM, lead = null, endM = REAL_BLEND_END_M) {
+function pursue(line, start, heading, straightM, lead = null, endM = REAL_BLEND_END_M, rampM = START_RAMP_M) {
   const leadEnd = lead?.endM ?? straightM
   let leadK = 0
   const P = resample(line, 2)
@@ -288,7 +292,7 @@ function pursue(line, start, heading, straightM, lead = null, endM = REAL_BLEND_
     let k = (2 * sa) / Math.max(30, Math.hypot(P[t][0] - x, P[t][1] - y))
     k = Math.max(-REAL_MAX_CURVATURE, Math.min(REAL_MAX_CURVATURE, k))
     if (d < leadEnd) k = leadK = lead ? lead.kappa(d) : 0
-    else k = leadK + (k - leadK) * smootherstep(leadEnd, leadEnd + START_RAMP_M, d)
+    else k = leadK + (k - leadK) * smootherstep(leadEnd, leadEnd + rampM, d)
     if (d >= leadEnd && kappa.length) {
       const prev = kappa[kappa.length - 1]
       k = Math.max(prev - MAX_KAPPA_RATE * PURSUIT_STEP_M, Math.min(prev + MAX_KAPPA_RATE * PURSUIT_STEP_M, k))
@@ -357,8 +361,8 @@ export async function buildRealLine(st, { refresh = false, terminus = false, set
     maxTurnDeg: via.maxTurnDeg
   })
   if (!outbound) throw new Error(`${st.id}: no real outbound line from a track within 12 m of the stop; rederive the card so its origin snaps onto a track`)
-  const legIn = pursue(inbound.pts, [0, 0], Math.PI, -PLATFORM_SPAN_M[0], terminus ? straightLead(TERMINUS_CROSSOVER_START_M + TERMINUS_CROSSOVER_M - fold) : null)
-  const legOut = pursue(outbound.pts, [fold, 0], terminus ? Math.PI : 0, PLATFORM_SPAN_M[1], terminus ? terminusStub(legIn.raw, fold) : null, via.outboundEndM)
+  const legIn = pursue(inbound.pts, [0, 0], Math.PI, via.straightM?.[0] ?? -PLATFORM_SPAN_M[0], terminus ? straightLead(TERMINUS_CROSSOVER_START_M + TERMINUS_CROSSOVER_M - fold) : null, undefined, via.rampM)
+  const legOut = pursue(outbound.pts, [fold, 0], terminus ? Math.PI : 0, via.straightM?.[1] ?? PLATFORM_SPAN_M[1], terminus ? terminusStub(legIn.raw, fold) : null, via.outboundEndM, via.rampM)
   const round = (p) => p.map(([a, l]) => [Math.round(a * 10) / 10, Math.round(l * 10) / 10])
   const out = {
     id: st.id,

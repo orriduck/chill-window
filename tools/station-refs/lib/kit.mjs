@@ -602,6 +602,23 @@ export function keepAdded(kit, before) {
 
 export function writeKit(id, osmDir, outDir) {
   const osm = JSON.parse(readFileSync(join(osmDir, `${id}.json`), 'utf8'))
+  // The Amtrak pair on the east curve is already drawn by the moving
+  // line. Counting it again as yard sidings puts masts between the rails.
+  if (id === 'providence') {
+    // At the west cut, the 150 m ground grid covers the last switch
+    // between tracks 3 and 5 and the end of 7. Stop the visible side
+    // rails at the bank without moving the real portals or adding buffers.
+    const omitted = new Set(['way/162976174', 'way/562892834', 'way/1022339032', 'way/94666931'])
+    osm.rails = osm.rails.filter((r) => !omitted.has(r.id))
+    for (const r of osm.rails) {
+      if (r.id !== 'way/1022339031' && r.id !== 'way/760608290') continue
+      const [[a, l], [b, m]] = r.local
+      const edge = -447
+      if (!(b < edge && edge < a)) throw new Error('Check the Providence west cut against the new rails')
+      r.local[0] = [edge, l + (m - l) * (edge - a) / (b - a)]
+      delete r.mouths
+    }
+  }
   const mPath = join(osmDir, `${id}.massing.json.gz`)
   const massing = existsSync(mPath) ? JSON.parse(gunzipSync(readFileSync(mPath)).toString('utf8')) : null
   const sPath = join(osmDir, '..', 'streets', `${id}.json`)

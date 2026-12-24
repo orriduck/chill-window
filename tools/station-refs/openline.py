@@ -109,11 +109,23 @@ def main(name, rail, profile):
     xy = np.array([at[k] for k in keys])
     lat, lon = json.loads((ROOT / f"docs/landscape/stations/osm/{cfg['stop']}.json").read_text())["frame"]["origin"]
     marks = [keys[int(np.hypot(*(xy - to_map(lo, la)).T).argmin())] for la, lo in [[lat, lon], *cfg["via"]]]
+    # At a through station the nearest node to the platform origin can be
+    # on a different track. Both surveys must use the same mapped handoff.
+    if "continueFrom" in cfg:
+        previous = load_line(cfg["continueFrom"])
+        if previous["to"] != line["from"]:
+            raise ValueError("The preceding trace ends at another station")
+        la, lo = previous["trace"]["via"][-1]
+        if (lo, la) not in at:
+            raise ValueError("The shared station node is missing from this extract")
+        marks[0] = (lo, la)
     row = [marks[0]]
     for a, b in zip(marks, marks[1:]):
         row += path(edges, a, b)[1:]
     p, tags = onward(np.array([at[k] for k in row]), [kinds.get(pair) for pair in zip(row, row[1:])])
     d = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
+    if "lengthM" in line and round(d[-1]) != line["lengthM"]:
+        raise ValueError(f"{name}: mapped length {d[-1]:.3f} m differs from the configured length")
     x = np.arange(0, d[-1], STEP_M)
     e, n = np.interp(x, d, p[:, 0]), np.interp(x, d, p[:, 1])
     to_wgs = map_coordinates(line["epsg"])[0]

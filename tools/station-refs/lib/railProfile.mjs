@@ -64,6 +64,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const raw = readFileSync(file)
   const data = JSON.parse(gunzipSync(raw).toString())
   const cm = smoothProfile(data.samples, { reachM, sigmaM })
+  // A mapped tunnel can include the entire underground station. The station
+  // pack already encloses its tracks and platforms up to the throat.
+  const kitEnd = line.profile.kitCoverM ?? 0
+  const tunnels = mergeStructures(data.structures, 'tunnel', reachM)
+    .map(([a, b]) => skewCovers.find(([c, d]) => c <= a && d >= b) ?? [a, b])
+    .filter(([, end]) => end > kitEnd)
+    .map(([start, end]) => [Math.max(start, kitEnd), end])
   const rows = []
   for (let i = 0; i < cm.length; i += 25) rows.push(`  ${cm.slice(i, i + 25).join(', ')}`)
   const out = lineOutput(id, 'profile')
@@ -78,7 +85,7 @@ ${rows.join(',\n')}
 ]
 
 /** Tunnels and bridges of the same line, [start, end] in surveyed metres. */
-export const TUNNELS: readonly (readonly [number, number])[] = ${JSON.stringify(mergeStructures(data.structures, 'tunnel', reachM).map(([a, b]) => skewCovers.find(([c, d]) => c <= a && d >= b) ?? [a, b]))}
+export const TUNNELS: readonly (readonly [number, number])[] = ${JSON.stringify(tunnels)}
 export const BRIDGES: readonly (readonly [number, number])[] = ${JSON.stringify(mergeStructures(data.structures, 'bridge', reachM))}
 `)
   writeFileSync(LINES_INDEX, linesIndex())

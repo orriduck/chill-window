@@ -28,6 +28,10 @@ export const DEFAULT_DUAL_MAX_SEP_M = 18.0
 export const DEFAULT_DUAL_MIN_SEP_M = 1.5
 export const DEFAULT_SETBACK_MARGIN_M = 1.5
 export const RAIL_CLEARANCE_M = 6.5
+// Bridge rise above the approach terrain, in metres. On Chapel, Olive and Orms
+// the 0.55 m deck over the lowered rail bed needs another 0.3 m to keep
+// the 5.6 m envelope clear. Design allowance, not a surveyed road height.
+const RAIL_DECK_RISE_M = new Map([[94003135, 6.8], [216999486, 6.8], [579235147, 6.8]])
 export const WATER_CLEARANCE_M = 3.0
 export const ROAD_OVERPASS_CLEARANCE_M = 5.0
 export const DEFAULT_BRIDGE_CLEARANCE_M = 3.0
@@ -1583,7 +1587,7 @@ export function buildGradeSeparation(edges, subsurfaceWays, { rails = [], water 
               : 'terrain'
 
     const clearanceM = crossesRail
-      ? RAIL_CLEARANCE_M
+      ? RAIL_DECK_RISE_M.get(e.osmId) ?? RAIL_CLEARANCE_M
       : crossesWater
         ? WATER_CLEARANCE_M
         : crossesRoad

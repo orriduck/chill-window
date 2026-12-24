@@ -12,6 +12,31 @@ export function addPennWest({ box, solid }, deck, world, geom, acc, ground) {
 
   box(-68, 81, -600, -437, 11.5, top, 0x99948c)
   box(-46, 46, -437, -430, 11.5, top, 0x99948c)
+  // The reversed lounge looks towards this return on departure. Carry the
+  // existing wall services past the last passenger bay to the Ninth join.
+  box(-44, -40.6, -430, -306, -1.7, 0.74, 0x33383a)
+  box(-44, -40.5, -430, -306, 0.74, 0.86, 0x807769)
+  for (let a = -426; a < -306; a += 12) {
+    for (const z of [a - 0.45, a + 0.45]) box(-39.72, -38.28, z - 0.08, z + 0.08, 1.04, 8.32, 0x525b5c)
+    box(-39.75, -38.25, a - 0.55, a + 0.55, 1.13, 1.48, 0xb49152)
+    for (const z of [a + 1, a + 6]) box(-41.12, -40.98, z - 0.08, z + 0.08, 4.52, 9.16, 0x37444a)
+    box(-41.36, -40.74, a + 0.7, a + 6.3, 4.49, 4.69, 0x22282c)
+    box(-41.29, -40.81, a + 0.82, a + 6.18, 4.34, 4.5, 0xffefd2)
+  }
+  // Seventh Avenue to the last mapped JO connection. The open sides
+  // continue the station grid without assigning a tube or inventing a portal.
+  const steel = 0x0c0f11, concrete = 0x201e1c
+  box(-44, 14, 120.94, 320, 9.15, 9.65, concrete)
+  box(-14, 14, 320, 371.1, 9.15, 9.65, concrete)
+  for (let a = 126; a < 371.1; a += 12) {
+    const right = a < 320 ? -42 : -12.8
+    box(right - 1, 13, a - 0.43, a + 0.43, 8.32, 9.16, steel)
+    box(right - 1, 13, a - 0.57, a + 0.57, 8.18, 8.38, concrete)
+    for (const l of [right, 12]) {
+      box(l - 0.78, l + 0.78, a - 0.78, a + 0.78, -1.6, 1.05, concrete)
+      box(l - 0.48, l + 0.48, a - 0.48, a + 0.48, 1.05, 8.32, steel)
+    }
+  }
   const [, , halfDm, a0, l0, a1, l1] = deck.ninth
   // Compress the tie-ins outside the railway. The surrounding street grid
   // still uses the original terrain surface at both ends of way 350726030.
