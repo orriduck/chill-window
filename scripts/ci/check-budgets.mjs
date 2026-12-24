@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { computeAssetHashes, parseGeneratedAssetHashes } from '../generate-asset-hashes.mjs'
+import { evaluateAssetClasses } from './check-asset-classes.mjs'
 import { evaluateInteriors } from './check-interiors.mjs'
 import { evaluatePacks } from './check-packs.mjs'
 import { evaluateRegions } from './check-regions.mjs'
@@ -11,8 +12,6 @@ import { evaluateStationHeroes } from './check-station-heroes.mjs'
 export const BUDGET_LIMITS = {
   maxInitialJsRawBytes: 3.0 * 1024 * 1024, // 3.0 MB
   maxInitialJsGzipBytes: 550 * 1024, // 550 KB
-  maxModelsTotalBytes: 10.0 * 1024 * 1024, // 10.0 MB total Wave 1 + Wave 2 GLB budget
-  maxTexturesTotalBytes: 8.0 * 1024 * 1024, // 8.0 MB total public/textures/ budget (new textures use KTX2)
   requiredWave1Models: [
     'train/locomotive.glb',
     'train/coach-lounge.glb',
@@ -322,24 +321,19 @@ export async function evaluateBudgets(rootDir = process.cwd()) {
       : `Found forbidden patterns: ${leakedPatterns.join('; ')}`
   )
 
-  // 5. Public Blender GLB asset presence (Wave 1 + Wave 2) & 10 MB total budget
+  // 5. Public Blender GLB asset presence (Wave 1 + Wave 2). Sizes: check-asset-classes.mjs
   const modelsDir = join(root, 'public', 'models')
-  const portlandModelsDir = join(root, 'src', 'world', 'boston', 'portland', 'stationModels')
-  const glbFiles = [modelsDir, portlandModelsDir].flatMap(walkFiles).filter((f) => f.endsWith('.glb'))
-  let modelsTotalBytes = 0
-  for (const f of glbFiles) {
-    modelsTotalBytes += readFileSync(f).byteLength
-  }
+  const glbCount = walkFiles(modelsDir).filter((f) => f.endsWith('.glb')).length
   const allRequiredModels = [
     ...BUDGET_LIMITS.requiredWave1Models,
     ...BUDGET_LIMITS.requiredWave2Models
   ]
   const missingModels = allRequiredModels.filter((rel) => !existsSync(join(modelsDir, rel)))
   addCheck(
-    'Wave 1 + Wave 2 Blender GLB assets & 10 MB model budget',
-    missingModels.length === 0 && modelsTotalBytes <= BUDGET_LIMITS.maxModelsTotalBytes,
+    'Wave 1 + Wave 2 Blender GLB assets',
+    missingModels.length === 0,
     missingModels.length === 0
-      ? `${glbFiles.length} GLBs totaling ${formatBytes(modelsTotalBytes)} (limit <= ${formatBytes(BUDGET_LIMITS.maxModelsTotalBytes)})`
+      ? `${glbCount} GLBs`
       : `Missing required GLBs: ${missingModels.join(', ')}`
   )
 
@@ -361,7 +355,7 @@ export async function evaluateBudgets(rootDir = process.cwd()) {
       : `Missing foliage textures: ${missingFoliage.join(', ')}`
   )
 
-  // 5c. Shared High-Resolution WebP PBR Material Library & 8 MB total public/textures/ budget
+  // 5c. Shared High-Resolution WebP PBR Material Library
   const pbrDir = join(root, 'public', 'textures', 'pbr')
   const missingPbr = BUDGET_LIMITS.requiredPbrTextures.filter(
     (rel) => !existsSync(join(pbrDir, rel))
@@ -371,17 +365,11 @@ export async function evaluateBudgets(rootDir = process.cwd()) {
     const p = join(pbrDir, rel)
     if (existsSync(p)) pbrBytes += readFileSync(p).byteLength
   }
-  const texturesDir = join(root, 'public', 'textures')
-  const allTextureFiles = walkFiles(texturesDir).filter((f) => /\.(webp|png|jpg|jpeg|ktx2)$/i.test(f))
-  let texturesTotalBytes = 0
-  for (const f of allTextureFiles) {
-    texturesTotalBytes += readFileSync(f).byteLength
-  }
   addCheck(
-    'Shared WebP PBR library & 8 MB total texture budget',
-    missingPbr.length === 0 && texturesTotalBytes <= BUDGET_LIMITS.maxTexturesTotalBytes,
+    'Shared WebP PBR library',
+    missingPbr.length === 0,
     missingPbr.length === 0
-      ? `${BUDGET_LIMITS.requiredPbrTextures.length} PBR maps (${formatBytes(pbrBytes)}); ${allTextureFiles.length} total textures = ${formatBytes(texturesTotalBytes)} (limit <= ${formatBytes(BUDGET_LIMITS.maxTexturesTotalBytes)})`
+      ? `${BUDGET_LIMITS.requiredPbrTextures.length} PBR maps (${formatBytes(pbrBytes)})`
       : `Missing PBR textures: ${missingPbr.join(', ')}`
   )
 
@@ -476,6 +464,10 @@ export async function evaluateBudgets(rootDir = process.cwd()) {
     addCheck(`Region assets · ${rc.name}`, rc.ok, rc.detail)
   }
 
+  for (const ac of evaluateAssetClasses(root).checks) {
+    addCheck(`Asset classes · ${ac.name}`, ac.ok, ac.detail)
+  }
+
   for (const pc of evaluatePacks(root).checks) {
     addCheck(`Station packs · ${pc.name}`, pc.ok, pc.detail)
   }
@@ -492,10 +484,8 @@ export async function evaluateBudgets(rootDir = process.cwd()) {
       initialJsRawBytes,
       initialJsGzipBytes,
       initialJsChunks,
-      modelsTotalBytes,
-      glbCount: glbFiles.length,
-      pbrBytes,
-      texturesTotalBytes
+      glbCount,
+      pbrBytes
     }
   }
 }

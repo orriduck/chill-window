@@ -124,8 +124,17 @@ export function usesStreetStation(id: string): boolean {
   return !kitDrawsStationHouse(id) && id !== 'boston-south' && id !== 'new-york-penn' && id !== 'shanghai-hongqiao' && id !== 'suzhou-north'
 }
 
+const simpleStations = new Set<string>()
+
+/** A station whose pack did not load gets the simple platform and house. The Boston terminal carries the rails, so it has no simple form. */
+export function setSimpleStation(id: string, simple: boolean): void {
+  if (simple && id !== 'boston-south') simpleStations.add(id)
+  else simpleStations.delete(id)
+}
+
 /** True when a station streams a Blender-sculpted `hero-station.glb` via Pack v2 (replaces procedural house/shed/platforms/canopies). */
 export function hasHeroStation(id: string): boolean {
+  if (simpleStations.has(id)) return false
   const packs = stationPacksIfReady()
   if (packs) return Boolean(packs.entry(id)?.files.hero)
   return HERO_STATION_IDS.includes(id)

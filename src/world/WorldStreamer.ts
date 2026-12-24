@@ -135,6 +135,7 @@ import { THROAT_S, SOUTH_S } from './boston/BostonDeparture'
 import { HouseFootprints, setLegHouses } from './stations/houseFootprints'
 import type { PortlandRoute } from './boston/portland/route'
 import type { Leg } from './boston/portland/track'
+import { LegDownload } from './legDownload'
 import { PortlandStationScenes } from './boston/portland/StationScenes'
 import { TERMINUS_CAR_COUNT, TERMINUS_CAR_PITCH_M as CARRIAGE_PITCH_M, isConsistReversedAtS, isTerminusReturnS } from './terminus'
 import type { Trackside } from './trackside'
@@ -552,6 +553,7 @@ export class WorldStreamer {
   private readonly regionAssets: RegionAssetStreamer | null
   private waterTowns: WaterTownSystem | null = null
   private hubSkyline: HubSkylineSystem | null = null
+  readonly legDownload = new LegDownload()
   private readonly portlandStations = new PortlandStationScenes()
   private stationSurroundings: StationSurroundingsSystem | null = null
   private stationSurroundingsLoading = false

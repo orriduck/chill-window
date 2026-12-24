@@ -119,6 +119,7 @@ public/packs/stations/<id>/<hash>/       manifest.json, kit.json, scene.glb, ter
 
 | Step | When |
 | --- | --- |
+| Put the files in the browser cache | One leg ahead; "Depart" waits for them. Caps, the wait and the traps: [`docs/ASSET_LOADING.md`](../../../docs/ASSET_LOADING.md) |
 | Load the bytes | The stop is `max(60 km, 20 minutes at this speed)` ahead, at most 250 km |
 | Build the kit | Within 30 km, in slices of 3 ms per frame, compiled off-scene, then faded in |
 | Free it | More than 32 km behind |

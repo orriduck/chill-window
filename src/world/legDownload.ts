@@ -1,0 +1,60 @@
+import { MEASURED_LINES } from '../generated/lines'
+import { stationPacks } from './stations/stationKits'
+
+const COAST_STATIONS = ['portland-me', 'freeport', 'brunswick']
+
+/** Every file that only the leg `from` - `to` needs: the pack of the stop it runs to, and the land along its line. */
+async function legFiles(from: string, to: string): Promise<Promise<unknown>[]> {
+  const line = MEASURED_LINES.find((l) => (l.from === from && l.to === to) || (l.from === to && l.to === from))
+  const packs = await stationPacks()
+  const files = [...packs.downloads(to)]
+  if (line?.towns) files.push(line.towns())
+  if (line?.roads) files.push(line.roads())
+  if (COAST_STATIONS.includes(from) || COAST_STATIONS.includes(to)) {
+    files.push(...(await import('./boston/portland/legFiles')).coastFiles())
+  }
+  return files
+}
+
+/**
+ * Downloads one leg ahead: the leg that starts at the next stop, while the train runs to that stop and stands there.
+ * The files go to the browser cache. The loaders take them from there near the place and release them behind it.
+ */
+export class LegDownload {
+  private leg = ''
+  private run = 0
+  private done = 0
+  private total = 0
+  private state: 'loading' | 'ready' | 'failed' = 'ready'
+  private standing = false
+
+  constructor(private readonly filesOf = legFiles) {}
+
+  /** A failed leg counts as ready: the train then runs with the simple models. */
+  get ready(): boolean {
+    return this.state !== 'loading'
+  }
+
+  get percent(): number {
+    return this.total ? Math.floor((100 * this.done) / this.total) : 0
+  }
+
+  /** Call it every frame. A leg that failed on the way gets one more try at the platform. */
+  update(from: string, to: string, standing: boolean): void {
+    const leg = `${from}>${to}`
+    const retry = this.state === 'failed' && standing && !this.standing
+    this.standing = standing
+    if (leg === this.leg && !retry) return
+    this.leg = leg
+    this.state = 'loading'
+    this.done = this.total = 0
+    const run = ++this.run
+    void this.filesOf(from, to).then((files) => {
+      if (run === this.run) this.total = files.length
+      return Promise.all(files.map((file) => file.then(() => { if (run === this.run) this.done++ })))
+    }).then(
+      () => { if (run === this.run) this.state = 'ready' },
+      () => { if (run === this.run) this.state = 'failed' }
+    )
+  }
+}

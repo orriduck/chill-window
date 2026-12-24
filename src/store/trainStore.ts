@@ -333,6 +333,8 @@ export interface TrainState {
   stationPhase: StationPhase
   serviceEnded: boolean
   stationHold: boolean
+  /** How much of the next leg is here while the train waits for it, else null. */
+  legLoadingPercent: number | null
   dwellRemainingSec: number
   currentBiomeId: BiomeId
   currentRegionSubtitle: string
@@ -417,6 +419,7 @@ export interface TrainState {
         | 'stationPhase'
         | 'serviceEnded'
         | 'stationHold'
+        | 'legLoadingPercent'
         | 'dwellRemainingSec'
         | 'currentBiomeId'
         | 'currentRegionSubtitle'
@@ -511,6 +514,7 @@ export const INITIAL_TRAIN_STATE = {
   stationPhase: 'dwelling' as StationPhase,
   serviceEnded: false,
   stationHold: false,
+  legLoadingPercent: null,
   dwellRemainingSec: 16,
   currentBiomeId: 'nordic-alpine' as BiomeId,
   currentRegionSubtitle: freshOrigin?.corridorSubtitle ?? 'TGV Lyria · Alpine Spruce Valleys',

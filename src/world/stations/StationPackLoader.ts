@@ -124,6 +124,7 @@ const forward = (from: number, to: number): number => (((to - from) % GLOBAL_LOO
 export class StationPackLoader {
   private index: StationPackIndex | null = null
   private readonly slots = new Map<string, PackSlot>()
+  private readonly inFlight = new Map<string, Promise<Response>>()
   private lastCheckS = Number.NaN
   private lastHeading: 1 | -1 = 1
   private lastPrefetchAheadM = PACK_PREFETCH_AHEAD_M
@@ -173,6 +174,12 @@ export class StationPackLoader {
 
   entry(id: string): StationPackEntry | null {
     return this.slots.get(id)?.entry ?? null
+  }
+
+  /** Puts every file of a pack in the browser cache. Nothing stays in memory. */
+  downloads(id: string): Promise<unknown>[] {
+    const entry = this.entry(id)
+    return entry ? Object.values(entry.files).map((f) => this.get(this.url(entry, f)).then((res) => res.arrayBuffer())) : []
   }
 
   /** Call every frame with the train's route distance and speed (m/s); cheap until the train moved RING_CHECK_STEP_M. */
@@ -512,10 +519,18 @@ export class StationPackLoader {
       return hit
     }
     if (slot) slot.fetches++
-    const res = await this.fetchFn(url)
-    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`)
-    if (cache) await cache.put(url, res.clone()).catch(() => {})
-    return res
+    let pending = this.inFlight.get(url)
+    if (!pending) {
+      pending = this.fetchFn(url).then(async (res) => {
+        if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`)
+        if (cache) await cache.put(url, res.clone()).catch(() => {})
+        return res
+      })
+      this.inFlight.set(url, pending)
+      const forget = () => void this.inFlight.delete(url)
+      pending.then(forget, forget)
+    }
+    return (await pending).clone()
   }
 
   /** Drops cached files of packs no longer in the index (an older bake). */
