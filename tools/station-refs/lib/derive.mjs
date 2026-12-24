@@ -222,10 +222,10 @@ const STOP_ALONG_M = {
 const TERMINUS_IDS = new Set(['zurich-hb', 'budapest-keleti', 'szeged', 'baku-central'])
 
 /**
- * Stations whose real through main line runs in a deep bored tunnel beneath the historic surface terminal
+ * Stations whose real through main line runs beneath a terminal or a station deck
  * (e.g. İstanbul Marmaray beneath Sirkeci Garı).
  */
-const ALLOW_TUNNEL_SNAP = new Set(['istanbul-marmaray'])
+const ALLOW_TUNNEL_SNAP = new Set(['istanbul-marmaray', 'providence'])
 
 function orientTerminusAxis(feats, lat, lon, axis) {
   const frame = makeFrame(lat, lon, axis.bearingDeg)
@@ -261,7 +261,16 @@ function orientTerminusAxis(feats, lat, lon, axis) {
 export function snapToTrack(st, resolved0, raw) {
   const frameN = makeFrame(resolved0.lat, resolved0.lon, 0)
   const featsN = toFeatures(raw, frameN)
-  const rawAxis = travelAxis(featsN, st)
+  let rawAxis = travelAxis(featsN, st)
+  // The 450 m window at Providence includes both sharp curves. Use the
+  // covered Amtrak track at the platforms, also the endpoint of the NEC trace.
+  if (st.id === 'providence') {
+    const platform = featsN.find((f) => f.id === 'way/94667142')
+    if (!platform) throw new Error('Providence platform track is missing')
+    const bearing = principalAxisDeg([platform.lines[0].slice(0, 4)])
+    if (!Number.isFinite(bearing)) throw new Error('Providence platform bearing is missing')
+    rawAxis = { ...rawAxis, bearingDeg: (bearing + 180) % 180, source: 'Amtrak platform track 94667142' }
+  }
   const axis = TERMINUS_IDS.has(st.id) ? orientTerminusAxis(featsN, resolved0.lat, resolved0.lon, rawAxis) : rawAxis
   const alongM = STOP_ALONG_M[st.id] ?? 0
   const b0 = (axis.bearingDeg * Math.PI) / 180
@@ -299,13 +308,13 @@ export function snapToTrack(st, resolved0, raw) {
   // Prefer a main through track within PLATFORM_TRACK_LEFT_M of the nearest through track so the stop
   // aligns with track.mjs stopTrackL() when a siding sits slightly closer to the station node (Plovdiv).
   const mainNear = nearThrough && nearest(throughList.filter((c) => c.usage === 'main' && Math.abs(c.l - nearThrough.l) <= PLATFORM_TRACK_LEFT_M))
-  const best = mainNear ?? nearThrough ?? nearest(here)
+  const best = st.id === 'providence' ? here.find((c) => c.id === 'way/94667142') : mainNear ?? nearThrough ?? nearest(here)
   if (!best) return resolved
   const moved = Math.abs(best.l) >= 0.5
   const b = (axis.bearingDeg * Math.PI) / 180
   const [lat, lon] = moved ? frame.fromEN(-best.l * Math.cos(b), best.l * Math.sin(b)).map((v) => round(v, 7)) : [resolved.lat, resolved.lon]
   const out = { ...resolved, lat, lon, axis: platformAxis(raw, lat, lon, axis, best.id, allowTunnel) }
-  if (moved) out.snap = { from: [resolved.lat, resolved.lon], leftM: round(best.l, 1), track: best.id, service: best.service, usage: best.usage, rule: `nearest ${allowTunnel ? 'through (tunnel-allowed)' : 'open-air through'} rail across the travel axis within ${SNAP_MAX_M} m`, through: through(best) }
+  if (moved) out.snap = { from: [resolved.lat, resolved.lon], leftM: round(best.l, 1), track: best.id, service: best.service, usage: best.usage, rule: st.id === 'providence' ? 'NEC trace endpoint at the covered Amtrak platform' : `nearest ${allowTunnel ? 'through (tunnel-allowed)' : 'open-air through'} rail across the travel axis within ${SNAP_MAX_M} m`, through: through(best) }
   return out
 }
 

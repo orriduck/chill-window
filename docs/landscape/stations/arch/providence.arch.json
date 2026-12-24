@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "providence",
+  "name": "Providence",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 162,
+  "travelBearingDeg": 44,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {"alongMinM": -305, "alongMaxM": 38, "leftMinM": -25, "leftMaxM": 32},
+  "platforms": [
+    {"name": "island", "role": "player", "leftMin": -7.08, "leftMax": -1.68, "alongMin": -188, "alongMax": 28},
+    {"name": "outer", "role": "island", "leftMin": -24.04, "leftMax": -18.84, "alongMin": -188, "alongMax": 28}
+  ],
+  "sources": [
+    "https://www.openstreetmap.org/way/94667142",
+    "https://www.openstreetmap.org/way/121496419",
+    "https://www.greatamericanstations.com/stations/providence-ri-pvd/"
+  ]
+}

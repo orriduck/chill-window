@@ -157,7 +157,7 @@ export function card(st, osm, refs) {
   L.push('')
   const res = osm.resolved
   L.push(
-    `OSM station: ${res.osm ? link(`${res.osmName ?? st.name} (${res.osm})`, `https://www.openstreetmap.org/${res.osm}`) : 'not found'} at ${res.snap ? res.snap.from.join(', ') : `${res.lat}, ${res.lon}`}; ${res.method}, ${res.offsetFromTableM} m from the route-table point.${res.snap ? ` The stop sits on the nearest open-air track, ${Math.abs(res.snap.leftM)} m to the ${res.snap.leftM > 0 ? 'left' : 'right'} (${res.snap.track}).` : ''}` +
+    `OSM station: ${res.osm ? link(`${res.osmName ?? st.name} (${res.osm})`, `https://www.openstreetmap.org/${res.osm}`) : 'not found'} at ${res.snap ? res.snap.from.join(', ') : `${res.lat}, ${res.lon}`}; ${res.method}, ${res.offsetFromTableM} m from the route-table point.${res.snap ? ` The stop sits on the ${st.id === 'providence' ? 'covered Amtrak platform track' : 'nearest open-air track'}, ${Math.abs(res.snap.leftM)} m to the ${res.snap.leftM > 0 ? 'left' : 'right'} (${res.snap.track}).` : ''}` +
       ` Views: ${link('OSM', refs?.links?.osm ?? `https://www.openstreetmap.org/#map=16/${res.lat}/${res.lon}`)}` +
       (refs ? `, ${link('Google Earth 3D', refs.links.googleEarth3d)}, ${link('Overture', refs.links.overture)}, ${link('Mapillary', refs.links.mapillary)}, ${link('Commons map', refs.links.commonsMap)}` : '')
   )

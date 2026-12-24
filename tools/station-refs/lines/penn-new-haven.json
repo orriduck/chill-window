@@ -1,0 +1,52 @@
+{
+  "from": "new-york-penn",
+  "to": "new-haven-union",
+  "lengthM": 120774,
+  "epsg": 32618,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "new-york-penn",
+    "source": "terrarium",
+    "via": [[40.9111321, -73.7840577], [41.2971068, -72.9259646]]
+  },
+  "profile": {
+    "path": "OpenStreetMap via Harold and New Rochelle",
+    "reachM": 120774,
+    "sharedM": 0,
+    "partM": 0,
+    "kitCoverM": 371,
+    "lowM": 0,
+    "sigmaM": 250,
+    "releaseM": [110000, 118400]
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 3520,
+    "toM": 120320,
+    "box": [578000, 4503000, 681000, 4581000],
+    "stepM": 80,
+    "lakes": [
+      {"names": ["East River"], "crossingM": 11563, "levelM": -1.62, "overStopM": -6.32, "fromM": 8400, "toM": 14600},
+      {"names": ["Housatonic River"], "crossingM": 101798, "levelM": -1.35, "overStopM": -6.05, "fromM": 98800, "toM": 104800}
+    ]
+  },
+  "towns": {
+    "fromM": 4030,
+    "toM": 118600,
+    "farLeftM": 580,
+    "farRightM": 580,
+    "rivers": {"Bronx River": 24.6, "Wepawaug River": 20.5, "Indian River": 9.6}
+  },
+  "crossings": {
+    "source": "3dep",
+    "groundCredit": "USGS 3DEP 1 m, NAVD88",
+    "over": [[4100, 110000]],
+    "under": [[14800, 110000]],
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true
+  },
+  "roads": {"fromM": 4030, "toM": 120200, "reachM": [[0, 260], [120200, 260]]}
+}

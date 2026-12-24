@@ -40,7 +40,7 @@ import { fieldRowTrees, openFieldShare } from './openFields'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { insideActiveTown } from './regions/WaterTownLayout'
 import { MAPPED_TREE_HOUSE_CLEAR_M, TREE_HOUSE_CLEAR_M, legHousesNear, legHousesVersion } from './stations/houseFootprints'
-import { insideStationKitCity, nearStationKitHouse, nearestStationKit, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitGreenAt, stationKitTreeKeep, stationKitTrees } from './stations/stationKits'
+import { STATION_KIT_LOAD_M, insideStationKitCity, nearStationKitHouse, nearestStationKit, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitGreenAt, stationKitTreeKeep, stationKitTrees } from './stations/stationKits'
 
 /** Built-up kit tiles beyond the city: share of trees dropped per unit footprint cover, and the cap (city centres keep few trees). */
 const BUILT_UP_THIN_PER_COVER = 3
@@ -1496,6 +1496,8 @@ export class ForestLodSystem {
     const route = this.spline.portland
     const sStart = sl * TREE_SLICE_STEP_M, seed = sceneryIndex(sl, TREE_SLICE_STEP_M)
     const sMid = sStart + TREE_SLICE_STEP_M * 0.5
+    // Worcester shares numeric distances with Providence. Only South Station belongs to both routes.
+    const usesKit = !route || (route.leg === 'worcester' && nearestStationKit(sMid, STATION_KIT_LOAD_M)?.id === 'boston-south')
     const biomeMid = sampleBiomeAt(sMid)
     const regionMidW = sampleRegionWeights(sMid)
     const framingMid = sampleRegionFraming(regionMidW)
@@ -1661,7 +1663,7 @@ export class ForestLodSystem {
       const surface = this.surface.evaluateWorldSurface(wx, wz)
       if (surface.leg && surface.leg !== (s > route!.forkS ? route!.leg : 'worcester')) continue
       const projLat = surface.lateralM
-      const land = legScapeCover(surface.nearestS, projLat)
+      const land = route ? null : legScapeCover(surface.nearestS, projLat)
       if (land && (land.lake || hash2D(seed * 1.61 + i * 2.17, 17.9) >= land.forest * LAND_FOREST_FILL + LAND_LONE_TREES + land.built * LAND_GARDEN_TREES)) continue
       const absProjLat = Math.abs(projLat)
 
@@ -1685,7 +1687,7 @@ export class ForestLodSystem {
         continue
       }
       if (insideActiveTown(surface.nearestS, projLat)) continue
-      const inKitCity = insideStationKitCity(surface.nearestS, wx, wz, this.surface.getStopWorldPos(), hash2D(seed * 1.73 + i * 3.07, 21.7))
+      const inKitCity = usesKit && insideStationKitCity(surface.nearestS, wx, wz, this.surface.getStopWorldPos(), hash2D(seed * 1.73 + i * 3.07, 21.7))
       if (inKitCity && !stationKitGreenAt(wx, wz)) continue
       const builtCover = Math.max(stationKitBuiltUpCover(wx, wz), legHouses?.cover?.(wx, wz) ?? 0)
       if (builtCover > 0 && hash2D(seed * 2.11 + i * 1.37, 9.1) < Math.min(BUILT_UP_MAX_THIN, builtCover * BUILT_UP_THIN_PER_COVER)) continue

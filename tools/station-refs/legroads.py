@@ -100,8 +100,12 @@ def main(name, profile, roads):
     for stop in (line["from"], line["to"]):
         lat, lon = json.loads((ROOT / f"docs/landscape/stations/osm/{stop}.json").read_text())["frame"]["origin"]
         stops.append(to_map(lon, lat))
-    text = (output(name, "profile")).read_text()
+    text = output(name, "profile").read_text()
     spans = {k: json.loads(text.split(f"export const {k}")[1].split("=", 1)[1].split("\n")[0]) for k in ("TUNNELS", "BRIDGES")}
+    if line.get("crossings", {}).get("gradeSeparatedRoadsOnly"):
+        # Only the separately baked underpasses cut through the bed. A bridge
+        # tag alone cannot establish clearance for a street painted at grade.
+        spans["BRIDGES"] = []
     reach = np.interp(at, *zip(*cfg["reachM"]))
 
     ways, seen, crossings = [], set(), []

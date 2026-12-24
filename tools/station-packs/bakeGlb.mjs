@@ -363,7 +363,11 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       .map(([i, j]) => kitsMod.builtUpTileKey(i, j))
   )
   const tileM = kit.tileM
-  drain(geomMod.buildWater(kit, placer, streets, reachM))
+  // The ground raster over the Woonasquatucket contains the bridge deck.
+  // The adjacent USGS 1 m cells put the river 2.5 m below the approach.
+  const waterPlacer = id === 'providence' ? { ...placer, waterY: (a, l) =>
+    a > -390 && a < -220 && l > -87 && l < 115 ? -2.5 : undefined } : placer
+  drain(geomMod.buildWater(kit, waterPlacer, streets, reachM))
   record('water', streets)
   const classOf = geomMod.groundClasses(kit)
   drain(geomMod.buildTrackside(placer, below, streets, ROAD_MAX_DIST_M, water, classOf))

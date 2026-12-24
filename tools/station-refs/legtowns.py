@@ -55,7 +55,7 @@ def kit_cells(name, to_map):
     b, ky = math.radians(kit["travelBearingDeg"]), 6371008.8 * math.pi / 180
     kx = ky * math.cos(math.radians(lat))
     cells = set()
-    for row in kit["b"] + kit["e"]:
+    for row in kit["b"] + kit.get("e", []):
         p = np.array(row[1:], float).reshape(-1, 2)
         east, north = p[:, 0] * math.sin(b) - p[:, 1] * math.cos(b), p[:, 0] * math.cos(b) + p[:, 1] * math.sin(b)
         x, y = to_map(lon + east / kx, lat + north / ky)
