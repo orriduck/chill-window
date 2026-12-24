@@ -18,6 +18,21 @@ The rail trace follows connected main-line ways from the switch. It carries the 
 
 [Platform 665883474](https://www.openstreetmap.org/way/665883474) projects to −81.1 through +42.6 m relative to stop 2446574840. The fitted high deck is 124 m long. Parking the reference coach at +20 m leaves the surveyed 16-car envelope at approximately −253.7 through +48.7 m. The nearest crossing centres are West Street at −281.6 m and Bow Street at +180.0 m. Both stay clear, even with half a road width allowed. The platform serves only part of the train. Do not stretch it to the train length.
 
+### Freeport shelter and forecourt
+
+The December 23 Maine extract places the [shelter](https://www.openstreetmap.org/way/665883476)
+between −15 and +6 m and about 3–10.6 m left of the line. [Two](https://www.openstreetmap.org/way/665883478)
+[fence runs](https://www.openstreetmap.org/way/665883480) stop at −25 and +6 m. The
+[footpath](https://www.openstreetmap.org/way/665883482) starts at the street side of the shelter,
+then runs through [crossing 6233306599](https://www.openstreetmap.org/node/6233306599) on the car park lane.
+The [street view](https://commons.wikimedia.org/wiki/File:Freeport_station_2026.jpg) shows steps
+opposite that crossing and a ramp rising along the platform. A continuous back fence cut off both.
+
+Leave a 4.9 m opening for the stairs and the level turn. Take the street posts down to the
+apron and keep grass outside the walk. The seven treads, rail heights, ramp run and post
+positions are photo estimates fitted to the existing deck. The crossing follows the path
+through the mapped node. The track, stop marker and platform length stay fixed.
+
 ## D. Scenery
 
 © OpenStreetMap contributors, [ODbL 1.0](https://www.openstreetmap.org/copyright), [Geofabrik Maine](https://download.geofabrik.de/north-america/us/maine.html), 2026-12-23. Start in the Portland street grid, cross the Presumpscot, then pass through the wooded Falmouth and Cumberland corridor, Royal River and the shopping district at Freeport. The corridor bake keeps 2,428 mapped buildings and 1,086 street sections. The station plan owns its local roads, parking, paths, platform and buildings. Of 40 mapped crossings, 39 have an adjoining road or path. Node 101563015 lacks a matching road in this extract. The eleven water sections use clipped polygons and ground estimates. Road widths, span sections, railings, facade heights and colours are approximations. Far vegetation and skyline use the existing maritime region.

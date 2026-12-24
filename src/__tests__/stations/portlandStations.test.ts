@@ -86,6 +86,34 @@ describe('Boston–Portland stations', () => {
     for (const mesh of scene.children as Mesh[]) mesh.geometry.dispose()
   })
 
+  it('connects the Freeport crossing to the high platform by steps and a continuous ramp', () => {
+    const site = sites.find(s => s.pack === 'r2-freeport')!
+    const plan = JSON.parse(readFileSync(new URL(site.pack + '.json', plans), 'utf8')) as StationPlan
+    const { rows, first } = stationRail(site)
+    const scene = buildStation(site.pack!, plan, rows, first)
+    const down = new Raycaster(undefined, new Vector3(0, -1, 0), 0, 1.65)
+    const surface = (a: number, l: number) => {
+      const [x, z, lx, lz] = rows[a - first]
+      down.ray.origin.set(x + l * lx, 1.3, z + l * lz)
+      return down.intersectObject(scene)[0]?.point.y ?? -Infinity
+    }
+    const stairs = Array.from({ length: 27 }, (_, i) => surface(-13, 5 + i * .2))
+    expect(stairs[0]).toBeCloseTo(.96)
+    expect(stairs.at(-1)).toBeCloseTo(-.1)
+    for (let i = 1; i < stairs.length; i++) expect(stairs[i - 1] - stairs[i]).toBeLessThan(.18)
+    let previous = surface(-11, 6.4)
+    expect(previous).toBeCloseTo(.96)
+    for (let a = -10; a <= 5; a++) {
+      const y = surface(a, 6.4)
+      expect(Math.abs(previous - y)).toBeLessThan(.085)
+      previous = y
+    }
+    expect(previous).toBeCloseTo(-.1, 1)
+    const [x, z, lx, lz] = rows[-13 - first]
+    const across = new Raycaster(new Vector3(x + 3 * lx, 1.51, z + 3 * lz), new Vector3(lx, 0, lz), 0, 6)
+    expect(across.intersectObject(scene)).toHaveLength(0)
+  })
+
   it('covers the line at Back Bay as the map does, and leaves the hall to the station', () => {
     const route = new PortlandRoute(), site = sites.find(candidate => candidate.pack === 'r2-back-bay-7')!, s = SOUTH_S - site.d
     for (const along of site.hall!) expect(Math.abs((s + along) / 60 - Math.round((s + along) / 60))).toBeLessThan(1e-3)
