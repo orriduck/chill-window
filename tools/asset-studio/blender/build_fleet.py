@@ -210,8 +210,9 @@ def cab_fittings(model, hull, mats, tip):
             cap_end=False,
             material=mats[mat],
             parent=hull,
-            u_scale=1.8,
-            v_scale=outline[-1][0] - outline[0][0],
+            # The window shader draws the black border from pane UVs of 0 to 1.
+            u_scale=1.0 if mat == "driver_glass" else 1.8,
+            v_scale=1.0 if mat == "driver_glass" else outline[-1][0] - outline[0][0],
         )
 
     def mask(name, rows, mat, offset):

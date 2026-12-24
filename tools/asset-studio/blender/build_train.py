@@ -306,7 +306,8 @@ def build_locomotive(out_dir):
         y,l,r = rows[-1]
         grid.append([surface(y,l+(r-l)*i/n,depth) for i in range(n+1)])
         add_loft(name,grid,closed_ring=False,material=mat,parent=chassis,
-                 u_scale=abs(r-l)*1.5,v_scale=y-rows[0][0])
+                 u_scale=1.0 if name.startswith('pane_') else abs(r-l)*1.5,
+                 v_scale=1.0 if name.startswith('pane_') else y-rows[0][0])
 
     def face(name, rows, mat, depth):
         patch(name,[(y,-a,a) for y,a in rows],mat,depth,48)
