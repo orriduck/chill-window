@@ -14,6 +14,11 @@ import { regionsWantedAt } from '../world/regions/RegionAssetStreamer'
 
 describe('Atlas station preparation', () => {
   it('docks every pick with its platform door policy and correct departing service', () => {
+    const departures: Record<string, string> = {
+      'boston-south': 'back-bay',
+      providence: 'new-haven-union',
+      'salzburg-hbf': 'innsbruck-hbf'
+    }
     for (const st of GLOBAL_STATIONS) {
       const motion = new StationMotion(12_345, 85)
       motion.setHold(true)
@@ -24,7 +29,7 @@ describe('Atlas station preparation', () => {
       expect(motion.s).toBe(getStationStopS(st.index + 1))
       expect(motion.phase).toBe('dwelling')
       expect(motion.speedMs).toBe(0)
-      expect(motion.hold).toBe(st.id === 'providence')
+      expect(motion.hold).toBe(false)
       expect(motion.dwellRemainingSec).toBeGreaterThan(0)
 
       const snap = motion.getSnapshot()
@@ -40,7 +45,7 @@ describe('Atlas station preparation', () => {
 
       motion.departNow()
       expect(motion.getNextStation().stationId).toBe(
-        terminal ? 'back-bay' : st.id === 'providence' ? 'providence' : st.id === 'salzburg-hbf' ? 'innsbruck-hbf' : GLOBAL_STATIONS[(st.index + 1) % GLOBAL_STATION_COUNT].id
+        departures[st.id] ?? GLOBAL_STATIONS[(st.index + 1) % GLOBAL_STATION_COUNT].id
       )
     }
   })

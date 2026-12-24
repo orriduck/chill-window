@@ -124,7 +124,7 @@ def main(name, rail, profile):
         row += path(edges, a, b)[1:]
     p, tags = onward(np.array([at[k] for k in row]), [kinds.get(pair) for pair in zip(row, row[1:])])
     d = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
-    if "lengthM" in line and round(d[-1]) != line["lengthM"]:
+    if "legM" in line and round(d[-1]) != line["legM"]:
         raise ValueError(f"{name}: mapped length {d[-1]:.3f} m differs from the configured length")
     x = np.arange(0, d[-1], STEP_M)
     e, n = np.interp(x, d, p[:, 0]), np.interp(x, d, p[:, 1])

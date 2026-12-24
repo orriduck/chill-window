@@ -79,30 +79,38 @@ describe('Boston departure, independent of the global circuit', () => {
     }
   })
 
-  it('brakes at Providence and cannot leave by timer, hold, manual departure or background time', () => {
+  it('brakes and turns at Providence without entering the closed Boston leg', () => {
     for (const lap of [0, GLOBAL_LOOP_LENGTH_M]) for (const background of [false, true]) {
       const stop = PROVIDENCE_S + lap
       const m = new StationMotion(stop - 12000)
       const arrivals: string[] = []
-      if (background) {
-        advanceMotionInBackground(m, 86400, id => arrivals.push(id))
-      } else {
-        let braking = false
-        for (let i = 0; i < 12000; i++) {
-          const e = m.step(.1)
-          if (m.phase === 'braking') braking = true
-          if (e.arrivedAtStation) arrivals.push(e.arrivedAtStation.stationId)
-          if (m.s > stop || e.departedFromStation) throw Error('crossed Providence')
-        }
-        expect(braking).toBe(true)
+      let braking = false
+      for (let i = 0; i < 12000 && !arrivals.length; i++) {
+        const event = m.step(.1)
+        if (m.phase === 'braking') braking = true
+        if (event.arrivedAtStation) arrivals.push(event.arrivedAtStation.stationId)
+        if (m.s > stop) throw Error('crossed Providence')
       }
+      expect(braking).toBe(true)
       expect(arrivals).toEqual(['providence'])
-      expect(m.getSnapshot()).toMatchObject({ s: stop, phase: 'dwelling', speedMs: 0, hold: true })
-      m.setHold(false)
+      expect(m.getSnapshot()).toMatchObject({ s: stop, phase: 'dwelling', speedMs: 0, hold: false })
       expect(m.toggleHold()).toBe(true)
-      expect(m.departNow()).toEqual({})
       expect(advanceMotionInBackground(m, 3600).movedM).toBe(0)
       expect(m.s).toBe(stop)
+      m.setHold(false)
+      if (background) advanceMotionInBackground(m, 90)
+      else {
+        expect(m.departNow().departedFromStation?.stationId).toBe('providence')
+        m.step(.1)
+      }
+      expect(m.s).toBeLessThan(stop)
+      expect(m.getNextStation().stationId).toBe('new-haven-union')
+      for (const heading of [-1, 1] as const) {
+        m.jumpToCruisingS(stop, heading)
+        expect(m.s).toBe(stop)
+        expect(m.departNow().departedFromStation?.stationId).toBe('providence')
+        expect(m.getNextStation().stationId).toBe('new-haven-union')
+      }
       expect(m.startFromStation(SOUTH - 1).stationId).toBe('boston-south')
       expect(m.hold).toBe(false)
       expect(m.bostonDeparture).toBe(true)

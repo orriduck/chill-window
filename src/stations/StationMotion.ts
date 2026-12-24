@@ -160,7 +160,8 @@ export class StationMotion {
 
   public atServiceEnd(): boolean {
     if (this.bostonDeparture) return this.atBostonEnd()
-    return this.phase === 'dwelling' && (this.nextStationIndex - 1) % GLOBAL_STATION_COUNT === PROVIDENCE - 1
+    // The open shuttle turns here. Only forward travel into the closed Boston leg must stop.
+    return this.heading > 0 && this.phase === 'dwelling' && (this.nextStationIndex - 1) % GLOBAL_STATION_COUNT === PROVIDENCE - 1
   }
 
   private stationAt(index: number): StationDescriptor {
@@ -422,7 +423,7 @@ export class StationMotion {
     this.heading = heading
     this.nextStationIndex = findNextStationIndexAtS(this.s) - (heading < 0 ? 1 : 0)
     if (this.s % GLOBAL_LOOP_LENGTH_M === PROVIDENCE_S) {
-      this.startAtStationDwell(this.nextStationIndex - 1)
+      this.startAtStationDwell(findNextStationIndexAtS(this.s) - 1)
       return
     }
     const ctx = this.sampleTrackContext(this.s)
