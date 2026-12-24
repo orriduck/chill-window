@@ -1,4 +1,5 @@
-import { stationTrain, type PlayerTrainId } from '../rolling-stock/playerFleet'
+import { DEFAULT_PLAYER_TRAIN_ID, stationTrain, type PlayerTrainId } from '../rolling-stock/playerFleet'
+import { getTrainModelSpec, trainModelKeys } from '../rolling-stock/TrainModelRegistry'
 import type { BladeGrassField, NearGrassSeason } from '../world/BladeGrassField'
 import * as THREE from 'three/webgpu'
 import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
@@ -1013,7 +1014,14 @@ export class Engine {
     )
     const { TrainConsist: TrainConsistCtor } = await consistModulePromise
     if (this.disposed) return
-    this.consist = new TrainConsistCtor(this.assets, useTrainStore.getState().playerTrain)
+    const firstTrain = useTrainStore.getState().playerTrain
+    const firstTrainLoaded = await this.assets.loadModels(trainModelKeys(getTrainModelSpec(firstTrain)))
+    if (this.disposed) return
+    this.consist = new TrainConsistCtor(this.assets, firstTrainLoaded ? firstTrain : DEFAULT_PLAYER_TRAIN_ID)
+    this.unsubscribeTrain = useTrainStore.subscribe((state, prev) => {
+      if (state.playerTrain !== prev.playerTrain) void this.loadPlayerTrain(state.playerTrain)
+    })
+    void this.loadPlayerTrain(useTrainStore.getState().playerTrain)
     this.scene.add(this.consist.group)
 
     const { StationManager: StationManagerCtor } = await stationBuilderModulePromise
@@ -2261,6 +2269,25 @@ export class Engine {
   }
 
   private returnTrain?: PlayerTrainId
+  private unsubscribeTrain?: () => void
+
+  /** The ride waits for the chosen train (`trainReady`). If it cannot load, the choice goes back to the built one. */
+  private async loadPlayerTrain(id: PlayerTrainId): Promise<void> {
+    const keys = trainModelKeys(getTrainModelSpec(id))
+    if (this.assets.hasModels(keys)) {
+      useTrainStore.setState({ trainReady: true })
+      return
+    }
+    useTrainStore.setState({ trainReady: false })
+    const loaded = await this.assets.loadModels(keys)
+    if (this.disposed || useTrainStore.getState().playerTrain !== id) return
+    if (loaded) {
+      useTrainStore.setState({ trainReady: true })
+      return
+    }
+    useTrainStore.getState().showToast('This train could not load. Try again.')
+    useTrainStore.setState({ playerTrain: this.consist.getConsistMetrics().modelId as PlayerTrainId })
+  }
 
   private commitTrain(): void {
     const state = useTrainStore.getState()
@@ -2285,7 +2312,7 @@ export class Engine {
     },
     boardStation: (request) => {
       const jump = this.jumpSettle
-      if (jump?.request !== request || !jump.ready) return false
+      if (jump?.request !== request || !jump.ready || !useTrainStore.getState().trainReady) return false
       this.jumpSettle = null
       this.lastFrameMs = performance.now()
       const store = useTrainStore.getState()
@@ -2329,7 +2356,7 @@ export class Engine {
     },
     primeAudio: (opts) => this.audioControl?.prime(opts),
     enterRide: (opts) => {
-      if (this.enteredRide || this.jumpSettle || !this.bootRevealed) return
+      if (this.enteredRide || this.jumpSettle || !this.bootRevealed || !useTrainStore.getState().trainReady) return
       this.commitTrain()
       this.enteredRide = true
       useTrainStore.setState({ riding: true })
@@ -2981,6 +3008,7 @@ export class Engine {
     this.pidRouteScratch.localSolarTime = this.lastClimate.localCivilTime
     this.pidRouteScratch.phase = snap.phase
     this.pidRouteScratch.rideMin = this.portlandMotion ? Math.ceil(this.portlandMotion.secondsToDestination() / 60) : undefined
+    this.consist.setSky(this.atmosphere)
     this.consist.update(this.spline, snap.s, {
       dt,
       elapsed: this.elapsed,
@@ -4606,6 +4634,7 @@ export class Engine {
     this.assets?.dispose()
     this.worldStreamer?.dispose()
     this.stationManager?.dispose()
+    this.unsubscribeTrain?.()
     this.trainExteriors?.dispose()
     this.valleyMist?.dispose()
     this.contactAo?.dispose()

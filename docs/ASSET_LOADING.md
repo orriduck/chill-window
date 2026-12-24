@@ -4,7 +4,7 @@
 
 | Class | What | When it downloads | Cap |
 | --- | --- | --- | --- |
-| Shared | Used everywhere: trains, seats, trees, generic buildings, road and ground materials. All of `public/models` and `public/textures` | At the first load, behind the progress bar | 20 MB |
+| Shared | Used everywhere: trains, seats, trees, generic buildings, road and ground materials. All of `public/models` and `public/textures` | At the first load, behind the progress bar. A train other than the Giruno loads when it is needed | 20 MB |
 | Leg | Used by one leg or its stations: landmark models, station packs, station pictures, line data | One leg ahead of the train | 40 MB for each leg |
 
 The first script keeps its own limit (550 KB gzip), and the frame rate rules do not change. One station

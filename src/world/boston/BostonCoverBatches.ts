@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { mergeStaticMeshesByMaterial } from '../../core/Assets'
+import { mergeStaticMeshesByMaterial } from '../../core/staticMerge'
 import { SOUTH_S } from './BostonDeparture'
 import { disposeChunkOwnedResources } from '../../core/disposeUtils'
 

@@ -20,7 +20,6 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { optimizeGlbFile } from './optimize-assets.mjs'
 import { buildPbrLibrary } from './build-pbr-library.mjs'
-import { buildLiveryDecals } from './build-livery-decals.mjs'
 import { generateAssetHashesFile } from '../../scripts/generate-asset-hashes.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -28,12 +27,12 @@ const ROOT = resolve(__dirname, '../..')
 const MODELS_DIR = resolve(ROOT, 'public/models')
 const BLENDER_DIR = resolve(__dirname, 'blender')
 
-const WAVE1_TRAIN_FILES = [
-  'train/locomotive.glb',
-  'train/coach-lounge.glb',
-  'train/coach-sleeper.glb',
-  'train/coach-deluxe.glb',
-  'train/coach-cafe.glb'
+const PLAYER_FLEET = ['giruno', 'cr400bf', 'e5', 'lyria', 'acela', 'cr220j', 'avelia', 'inoui']
+const TRAIN_FILES = [
+  ...['lounge', 'sleeper', 'deluxe', 'cafe'].map(saloon => `train/coach-${saloon}.glb`),
+  'train/compartment-wall.glb',
+  ...PLAYER_FLEET.map(id => `train/${id}-power.glb`),
+  ...PLAYER_FLEET.slice(1).map(id => `train/${id}-coach.glb`)
 ]
 
 const WAVE1_INTERIOR_FILES = [
@@ -195,12 +194,12 @@ async function main() {
 
   if (!onlyArg || onlyArg === 'pbr') {
     buildPbrLibrary()
-    await buildLiveryDecals()
   }
   if (!onlyArg || onlyArg === 'train') {
     runBlenderScript(blenderBin, resolve(BLENDER_DIR, 'build_train.py'), [MODELS_DIR])
-    toOptimizeRel.push(...WAVE1_TRAIN_FILES)
-    verifyRel.push(...WAVE1_TRAIN_FILES)
+    runBlenderScript(blenderBin, resolve(BLENDER_DIR, 'train_fleet.py'), [MODELS_DIR])
+    toOptimizeRel.push(...TRAIN_FILES)
+    verifyRel.push(...TRAIN_FILES)
   }
   if (!onlyArg || onlyArg === 'interior') {
     runBlenderScript(blenderBin, resolve(BLENDER_DIR, 'build_interior.py'), [MODELS_DIR])
@@ -210,11 +209,9 @@ async function main() {
   if (!onlyArg || onlyArg === 'fleet') {
     runBlenderScript(blenderBin, resolve(BLENDER_DIR, 'build_fleet.py'), [MODELS_DIR])
     const fleet = [
-      ...['avelia', 'inoui', 'cr220j'].flatMap(id => ['power', 'coach'].map(part => 'train/' + id + '-' + part + '.glb')),
-      ...['avelia', 'inoui', 'cr220j'].flatMap(id => [`interior/seat-${id}-standard.glb`, `interior/cafe-${id}.glb`]),
-      'interior/cr200j-wy.glb', 'interior/cr200j-we.glb',
-      'train/compartment-wall.glb', 'interior/sleeper-six.glb', 'interior/cabin-modules.glb',
-      ...['avelia', 'inoui', 'cr220j', 'quiet', 'family', 'second'].map(id => 'interior/seat-' + id + '.glb')
+      ...PLAYER_FLEET.slice(1).flatMap(id => [`interior/seat-${id}.glb`, `interior/seat-${id}-standard.glb`, `interior/cafe-${id}.glb`]),
+      'interior/cr200j-wy.glb', 'interior/cr200j-we.glb', 'interior/sleeper-six.glb', 'interior/cabin-modules.glb',
+      ...['quiet', 'family', 'second'].map(id => 'interior/seat-' + id + '.glb')
     ]
     for (const file of fleet) fleetFiles.add(file)
     toOptimizeRel.push(...fleet)
@@ -261,7 +258,7 @@ async function main() {
         'meshopt.encoder': MeshoptEncoder
       })
     for (const rel of toOptimizeRel) {
-      const r = await optimizeGlbFile(resolve(MODELS_DIR, rel), { io, level: fleetFiles.has(rel) || WAVE1_TRAIN_FILES.includes(rel) ? 'high' : 'medium' })
+      const r = await optimizeGlbFile(resolve(MODELS_DIR, rel), { io, level: fleetFiles.has(rel) || TRAIN_FILES.includes(rel) ? 'high' : 'medium' })
       const pct = r.beforeBytes > 0 ? (100 * (1 - r.afterBytes / r.beforeBytes)).toFixed(1) : '0.0'
       console.log(
         `  [opt] ${r.file.padEnd(32)} ${(r.beforeBytes / 1024).toFixed(1).padStart(7)} KB -> ${(r.afterBytes / 1024).toFixed(1).padStart(6)} KB (-${pct}%)`

@@ -1,3 +1,4 @@
+import { cabinLayout } from '../rolling-stock/playerFleet'
 import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
 import { LOUNGE_SEATS } from './loungeSeats'
 import type { CarriageId } from '../store/trainStore'
@@ -160,7 +161,7 @@ export const CAR_INTERIOR_REGISTRY: Readonly<Record<CarriageId, CarInteriorSpec>
   },
   second: {
     ...original.lounge, id: 'second', consistIndex: 7, carNumber: 7,
-    title: 'Car 07 · 2nd Class', subtitle: 'Two pairs of facing seats on each side of the aisle'
+    title: 'Car 07 · 2nd Class', subtitle: 'Facing seats on each side of the aisle'
   },
   family: {
     ...original.lounge, id: 'family', consistIndex: 8, carNumber: 8,
@@ -179,6 +180,19 @@ const titles: Partial<Record<TrainModelId, Partial<Record<CarriageId, string>>>>
     lounge: '1re · Upper deck', quiet: '1re · Lower deck',
     second: '2de · Lower deck', bistro: 'Le Bistro · Upper deck'
   },
+  'amtrak-acela': {
+    lounge: 'First Class', second: 'Business Class', quiet: 'Quiet Car', bistro: 'Café Acela'
+  },
+  'tgv-lyria': {
+    lounge: '1re · Upper deck', quiet: '1re · Lower deck',
+    second: '2de · Lower deck', bistro: 'Le Bar · Upper deck'
+  },
+  'e5-shinkansen': {
+    lounge: 'Green Car', second: 'Ordinary Car', bistro: 'Café'
+  },
+  'cr400bf-fuxing': {
+    lounge: '一等座', second: '二等座', bistro: '餐吧车', quiet: '静音车厢', family: '家庭房'
+  },
   'cr220j-fuxing': {
     lounge: '一等座', second: '二等座', bistro: '餐吧车', sleeper: '一等卧 · 4 berths',
     couchette: '二等卧 · 6 berths', family: '家庭房', quiet: '静音车厢'
@@ -191,18 +205,19 @@ export function getCarInteriorSpec(id: CarriageId, train?: TrainModelId): CarInt
   if (!train) return spec
   const imagined = id === 'deluxe' || (train === 'cr220j-fuxing'
     ? id === 'family'
-    : id === 'sleeper' || id === 'couchette')
+    : id === 'sleeper' || id === 'couchette' || (train === 'cr400bf-fuxing' && id === 'family') || (train === 'e5-shinkansen' && id === 'bistro'))
   const base = name ? 'Car ' + String(spec.carNumber).padStart(2, '0') + ' · ' + name : spec.title
   const title = imagined ? base + '*' : base
-  if (train === 'cr220j-fuxing' && id === 'couchette') {
+  const berths = cabinLayout(train) === 'chinese'
+  if (berths && id === 'couchette') {
     return {
-      ...spec, title, subtitle: 'Open six-berth bays with corridor seats',
+      ...spec, title, imagined, subtitle: 'Open six-berth bays with corridor seats',
       capabilities: { ...spec.capabilities, compartmentDoor: false, berthCurtain: false },
       interactiveFixtures: spec.interactiveFixtures.filter(kind => kind !== 'compartmentDoor' && kind !== 'berthCurtain')
     }
   }
-  if (train === 'cr220j-fuxing' && id === 'sleeper') {
-    return { ...spec, title, subtitle: 'Four-berth compartments with sliding doors and a side corridor' }
+  if (berths && id === 'sleeper') {
+    return { ...spec, title, imagined, subtitle: 'Four-berth compartments with sliding doors and a side corridor' }
   }
   return { ...spec, title, imagined, subtitle: name ?? spec.subtitle }
 }

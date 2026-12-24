@@ -13,7 +13,6 @@ export const PBR_FAMILY_IDS = [
   'kvadrat-wool',
   'sbb-dotted-fabric',
   'perforated-ceiling',
-  'exterior-composite',
   'scandi-oak',
   'smoked-walnut',
   'ashlar-stone',
@@ -38,21 +37,17 @@ export interface PbrMaterialLibrary {
   kvadratWool: PbrTextureSet
   sbbDottedFabric: PbrTextureSet
   perforatedCeiling: PbrTextureSet
-  exteriorComposite: PbrTextureSet
   scandiOak: PbrTextureSet
   smokedWalnut: PbrTextureSet
   /** Alias to `kvadratWool` for shared callers */
   woolFelt: PbrTextureSet
   /** Alias to `brushedAluminum` for shared world/station steel callers */
   brushedMetal: PbrTextureSet
-  /** Alias to `exteriorComposite` for shared callers */
-  satinTrainPaint: PbrTextureSet
   ashlarStone: PbrTextureSet
   archConcrete: PbrTextureSet
   platformDeck: PbrTextureSet
   alpineGranite: PbrTextureSet
   snowSastrugi: PbrTextureSet
-  liveryLettering: THREE.Texture | null
   byId: Record<PbrFamilyId, PbrTextureSet>
   dispose: () => void
 }
@@ -141,17 +136,6 @@ async function loadFamily(
   }
 }
 
-async function loadLiveryLettering(cache: SharedTextureCache, anisotropy: number): Promise<THREE.Texture | null> {
-  try {
-    const tex = await cache.getOrLoad(withAssetVersion('/textures/livery/giruno-sbb-lettering.webp'))
-    applyTextureSamplingDiscipline(tex, { isColor: true, anisotropy, wrapRepeat: false })
-    return tex
-  } catch (err) {
-    console.warn('[PBR] Failed to load Giruno livery lettering:', err)
-    return null
-  }
-}
-
 /**
  * Preload all shared tileable WebP PBR material families ONCE through `SharedTextureCache`
  * with renderer-capped anisotropic filtering & trilinear mipmap discipline.
@@ -164,10 +148,7 @@ export async function loadSharedPbrLibrary(
 
   const targetAniso = resolveTargetAnisotropy(cache.getTargetAnisotropy())
   activePbrAnisotropy = targetAniso
-  const [loaded, liveryLettering] = await Promise.all([
-    Promise.all(PBR_FAMILY_IDS.map((id) => loadFamily(cache, id, targetAniso))),
-    loadLiveryLettering(cache, targetAniso)
-  ])
+  const loaded = await Promise.all(PBR_FAMILY_IDS.map((id) => loadFamily(cache, id, targetAniso)))
   const byId = {} as Record<PbrFamilyId, PbrTextureSet>
   for (const set of loaded) {
     if (!set) return null
@@ -180,18 +161,15 @@ export async function loadSharedPbrLibrary(
     kvadratWool: byId['kvadrat-wool'],
     sbbDottedFabric: byId['sbb-dotted-fabric'],
     perforatedCeiling: byId['perforated-ceiling'],
-    exteriorComposite: byId['exterior-composite'],
     scandiOak: byId['scandi-oak'],
     smokedWalnut: byId['smoked-walnut'],
     woolFelt: byId['kvadrat-wool'],
     brushedMetal: byId['brushed-aluminum'],
-    satinTrainPaint: byId['exterior-composite'],
     ashlarStone: byId['ashlar-stone'],
     archConcrete: byId['arch-concrete'],
     platformDeck: byId['platform-deck'],
     alpineGranite: byId['alpine-granite'],
     snowSastrugi: byId['snow-sastrugi'],
-    liveryLettering,
     byId,
     dispose: () => {
       if (activePbrLibrary === lib) activePbrLibrary = null

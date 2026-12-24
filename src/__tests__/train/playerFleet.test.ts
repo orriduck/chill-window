@@ -5,7 +5,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { AssetRegistry } from '../../core/Assets'
 import { stripAssetQuery } from '../../core/assetVersion'
-import { stationTrain, PLAYER_TRAINS } from '../../rolling-stock/playerFleet'
+import { cabinLayout, stationTrain, PLAYER_TRAINS } from '../../rolling-stock/playerFleet'
+import { getTrainModelSpec, trainModelKeys } from '../../rolling-stock/TrainModelRegistry'
 import { getCarInteriorSpec } from '../../train-interior/CarInteriorSpec'
 import { TrainConsist } from '../../train/TrainConsist'
 import { GLOBAL_STATIONS } from '../../world/GlobalRailNetwork'
@@ -19,6 +20,7 @@ it('offers the local train at departure, with Giruno as the fallback', () => {
     expect(local(id), id).toBe('cr220j-fuxing')
   }
   expect(local('paris-gare-de-lyon')).toBe('sncf-tgv-m')
+  expect(local('sapporo-station')).toBe('e5-shinkansen')
   for (const id of ['zurich-hb', 'wien-hbf', 'unknown']) expect(local(id)).toBe('sbb-giruno-rabe501')
 })
 
@@ -39,6 +41,7 @@ it('can board all eight coaches after changing trains with the real compressed a
     return (await loader.parseAsync(Uint8Array.from(bytes).buffer, '')).scene
   } })
   await assets.loadWave1()
+  await assets.loadModels(PLAYER_TRAINS.flatMap(({ id }) => trainModelKeys(getTrainModelSpec(id))))
   const train = new TrainConsist(assets)
   try {
     for (const { id } of PLAYER_TRAINS) {
@@ -53,7 +56,18 @@ it('can board all eight coaches after changing trains with the real compressed a
         expect(doors.filter(door => door.pane).map(door => door.side).sort(), id + ' ' + car).toEqual([-1, 1])
         expect(train.getCutawayDiagnostics(car).minLightFloorClearanceM).toBeGreaterThan(0)
       }
-      if (id === 'sncf-tgv-m') {
+      // In second class the aisle is wide enough to walk in, and it ends at the door.
+      const { interiorGroup } = train.carriages[train.getCarriageIndex('second')]
+      interiorGroup!.updateMatrixWorld(true)
+      const ahead = (x: number, far: number) => new Raycaster(
+        interiorGroup!.localToWorld(new Vector3(x, .7, 1.4)), new Vector3(0, 0, 1), 0, far).intersectObject(interiorGroup!)[0]
+      const clear = Array.from({ length: 31 }, (_, i) => i * .04 - .6).filter(x => !ahead(x, 5.4))
+      expect(clear.at(-1)! - clear[0], id).toBeGreaterThan(.46)
+      for (const x of id === 'sbb-giruno-rabe501' ? [] : [clear[0], clear.at(-1)!]) {
+        const { material } = ahead(x, 7).object as Mesh
+        expect((material as { name: string }).name, id).toMatch(/^(endwall_door|endwall_frame|glass_clear)$/)
+      }
+      if (cabinLayout(id) === 'duplex') {
         for (const car of coaches) {
           const coach = train.carriages[train.getCarriageIndex(car)]
           coach.root.updateMatrixWorld(true)
@@ -88,7 +102,7 @@ it('can board all eight coaches after changing trains with the real compressed a
 
 it('keeps the view clear through the edges of each passenger window, including offset bed bays', async () => {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  for (const model of ['avelia', 'cr220j', 'inoui']) {
+  for (const model of ['avelia', 'cr220j', 'inoui', 'cr400bf', 'e5', 'lyria', 'acela']) {
     const bytes = await readFile('public/models/train/' + model + '-coach.glb')
     const { scene } = await loader.parseAsync(Uint8Array.from(bytes).buffer, '')
     scene.updateMatrixWorld(true)
@@ -113,7 +127,7 @@ it('keeps the view clear through the edges of each passenger window, including o
 
 it('keeps the cab skin closed across paint and skirt boundaries after compression', async () => {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  for (const model of ['avelia', 'inoui']) {
+  for (const model of ['avelia', 'inoui', 'cr400bf', 'e5', 'lyria', 'acela']) {
     const bytes = await readFile('public/models/train/' + model + '-power.glb')
     const { scene } = await loader.parseAsync(Uint8Array.from(bytes).buffer, '')
     scene.updateMatrixWorld(true)

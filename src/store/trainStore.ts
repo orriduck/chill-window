@@ -305,6 +305,8 @@ export interface TrainState {
   // Camera, Carriage & In-Seat Posture
   cameraMode: CameraMode
   playerTrain: PlayerTrainId
+  /** False while the models of the chosen train load */
+  trainReady: boolean
   activeCarriage: CarriageId
   activeSeatIndex: number
   activeSeatLabel: string
@@ -490,6 +492,7 @@ export const INITIAL_TRAIN_STATE = {
   debugMode: false,
   cameraMode: 'window' as CameraMode,
   playerTrain: DEFAULT_PLAYER_TRAIN_ID as PlayerTrainId,
+  trainReady: true,
   activeCarriage: persistedCarriage,
   ...cabins.read(persistedCarriage),
   activeSeatLabel: '',

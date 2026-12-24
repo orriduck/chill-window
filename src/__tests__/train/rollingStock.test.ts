@@ -12,10 +12,10 @@ describe('Layer 2 Rolling Stock Registry & Multi-Country National Specs', () => 
     expect(resolveRegionalParkedTrainSpec('Austria', 'Central Europe').id).toBe('sncf-tgv-m')
     expect(resolveRegionalParkedTrainSpec('Hungary', 'Central Europe').id).toBe('sncf-tgv-m')
     expect(resolveRegionalParkedTrainSpec('Serbia', 'Southeast Europe').id).toBe('sncf-tgv-m')
-    expect(resolveRegionalParkedTrainSpec('UK', 'Europe').id).toBe('sncf-tgv-m')
+    expect(resolveRegionalParkedTrainSpec('UK', 'Europe').id).toBe('tgv-lyria')
     expect(resolveRegionalParkedTrainSpec('Türkiye', 'Southeast Europe').id).toBe('sncf-tgv-m')
     expect(resolveRegionalParkedTrainSpec('China', 'East Asia').id).toBe('cr220j-fuxing')
-    expect(resolveRegionalParkedTrainSpec('Japan', 'East Asia').id).toBe('cr220j-fuxing')
+    expect(resolveRegionalParkedTrainSpec('Japan', 'East Asia').id).toBe('e5-shinkansen')
     expect(resolveRegionalParkedTrainSpec('Kazakhstan', 'Central Asia').id).toBe('cr220j-fuxing')
     expect(resolveRegionalParkedTrainSpec('Russia', 'Russian Far East').id).toBe('cr220j-fuxing')
     expect(resolveRegionalParkedTrainSpec('USA', 'North America').id).toBe('amtrak-avelia-liberty')
@@ -23,7 +23,7 @@ describe('Layer 2 Rolling Stock Registry & Multi-Country National Specs', () => 
 
     const seen = new Set<TrainModelId>()
     for (const st of GLOBAL_STATIONS) seen.add(resolveRegionalParkedTrainSpec(st.country, st.continentBand).id)
-    expect(seen).toEqual(new Set<TrainModelId>(['sncf-tgv-m', 'cr220j-fuxing', 'amtrak-avelia-liberty']))
+    expect(seen).toEqual(new Set<TrainModelId>(['sncf-tgv-m', 'tgv-lyria', 'cr220j-fuxing', 'e5-shinkansen', 'amtrak-avelia-liberty']))
   })
 })
 

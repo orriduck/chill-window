@@ -1,4 +1,4 @@
-import { DEFAULT_PLAYER_TRAIN_ID, type PlayerTrainId } from '../rolling-stock/playerFleet'
+import { DEFAULT_PLAYER_TRAIN_ID, cabinLayout, type PlayerTrainId } from '../rolling-stock/playerFleet'
 import { SELECTABLE_CAR_INTERIOR_SPECS } from '../train-interior/CarInteriorSpec'
 import * as THREE from 'three/webgpu'
 import { setsOutTailFirst } from '../world/openStations'
@@ -120,7 +120,7 @@ const MAX_INSTANCED_COACHES = COACH_COUNT
 // These cars have different glazing from the day saloon. Keep their own
 // shells mounted in exterior views even when the rider is sitting elsewhere.
 function hasNightShell(index: number, train: TrainModelId): boolean {
-  if (train === 'sncf-tgv-m') return false
+  if (cabinLayout(train) === 'duplex') return false
   return index === SELECTABLE_CAR_INDICES.deluxe ||
     index === SELECTABLE_CAR_INDICES.sleeper || index === SELECTABLE_CAR_INDICES.couchette
 }
@@ -234,6 +234,14 @@ export class TrainConsist {
     this.assemble(model, assets)
   }
 
+  /** The sky that the paint and the cab glass of every train mirror. */
+  public setSky(sky: { sunDirection: THREE.Vector3; skyZenithColor: THREE.Color; sunLightColor: THREE.Color }): void {
+    const { uSunDir, uSkyZenith, uSunColor } = this.palette.shared
+    uSunDir.value.copy(sky.sunDirection)
+    uSkyZenith.value.copy(sky.skyZenithColor)
+    uSunColor.value.copy(sky.sunLightColor)
+  }
+
   /** Replace the rolling stock behind the departure board. Keep the light rigs, shared
    * uniforms and interaction root mounted, including when switching after boot warmup. */
   public changeTrain(model: PlayerTrainId, assets?: AssetRegistry | null): boolean {
@@ -275,7 +283,7 @@ export class TrainConsist {
       second: buildPanoramaLoungeCar(this.stock, assets, 'second'),
       family: buildPanoramaLoungeCar(this.stock, assets, 'family')
     }
-    if (model === 'sncf-tgv-m') {
+    if (cabinLayout(model) === 'duplex') {
       // The reading rooms share the lower lounge before any camera moves.
       for (const id of ['deluxe', 'sleeper', 'couchette'] as const) {
         fitTgvNightDecks(this.selectableCars[id], this.selectableCars.lounge)
@@ -305,7 +313,10 @@ export class TrainConsist {
     if (loco.headlightSpot) {
       loco.headlightSpot.removeFromParent()
       loco.headlightSpot.target.removeFromParent()
-      if (previous) loco.headlightSpot = previous.headlightSpot
+      if (previous) {
+        previous.headlightSpot!.position.y = loco.headlightSpot.position.y
+        loco.headlightSpot = previous.headlightSpot
+      }
       else this.locoHeadlightRig.add(loco.headlightSpot, loco.headlightSpot.target)
     }
     if (previous?.headlightCones.length) {

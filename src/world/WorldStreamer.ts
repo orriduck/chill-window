@@ -47,11 +47,8 @@ import {
   terrainCloudShadowNode
 } from './terrainCloudShadows'
 import { disposeChunkOwnedResources, disposeObject3D } from '../core/disposeUtils'
-import {
-  mergeStaticMeshesByMaterial,
-  type AssetRegistry,
-  type ModelKey
-} from '../core/Assets'
+import { type AssetRegistry, type ModelKey } from '../core/Assets'
+import { mergeStaticMeshesByMaterial } from '../core/staticMerge'
 import {
   TERRAIN_LATERAL_OFFSETS,
   isCityCover,

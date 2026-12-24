@@ -4,7 +4,7 @@ Reviewed 2026-12-24. The photos are visual references for original Blender meshe
 
 ## CR220J · China Railway
 
-The playable set follows the blue and white CR220J3 prototype with its FXD3D power car. [CRRC's data sheet](https://www.crrcgc.cc/crrcgc/2026-05/08/article_2026050816353394144.html) gives a Co-Co power car and a typical 1Mc + 7T + 1Tc formation. The game keeps its eight selectable intermediate cars and two driving ends. The power end follows the [CRRC FXD3D photograph and drawing](https://www.crrcgc.cc/crrcgc/2026-05/09/article_2026050911372170658.html). The [Guiyang side view](https://commons.wikimedia.org/wiki/File:FXD3D-J0001_hauled_by_HXD3D-0120_at_Guiyang_Railway_Station_(Jun_2025).jpg) gives the nose slope, quarter lights and height of the side band. The CARS photographs show the related CR220J1. They inform the livery only. The [CARS and Mile–Mengzi reference catalogue](passing/cr220j/refs.json) gives the three-quarter views below. The passing and parked models are separate assets.
+The playable set follows the blue and white CR220J3 prototype with its FXD3D power car. [CRRC's data sheet](https://www.crrcgc.cc/crrcgc/2026-05/08/article_2026050816353394144.html) gives a Co-Co power car and a typical 1Mc + 7T + 1Tc formation. The game keeps its eight selectable intermediate cars and two driving ends. The power end follows the [CRRC FXD3D photograph and drawing](https://www.crrcgc.cc/crrcgc/2026-05/09/article_2026050911372170658.html). The [Guiyang side view](https://commons.wikimedia.org/wiki/File:FXD3D-J0001_hauled_by_HXD3D-0120_at_Guiyang_Railway_Station_(Jun_2025).jpg) gives the nose slope, quarter lights and height of the side band. The CARS photographs show the related CR220J1. They inform the livery only. The [CARS and Mile–Mengzi reference catalogue](passing/cr220j/refs.json) gives the three-quarter views below. All uses of the train draw one model.
 
 [CIT500 and 小铁迷's CR220J gallery](https://www.trainfanz.com/h-col-1524.html) shows both ends and both bogie types. The control car has passenger glazing, a cab door and no collector. The cab tooling is common. The window count, intermediate doors, underfloor equipment and wheelbase are fitted to the game's shorter vehicles. The gallery includes a different power-car variant, FXD1D. Its equipment layout and serial numbers are excluded from the FXD3D.
 
@@ -17,7 +17,7 @@ The playable set follows the blue and white CR220J3 prototype with its FXD3D pow
 
 ### CR220J cabin evidence and substitutions
 
-No authenticated walk-through of this blue set was available. Seat widths, bolsters, overhead racks and service counter are estimates using related China Railway fittings. [The prototype seating diagram](https://www.china-emu.cn/Trains/Model/CR220J3-0/) is secondary evidence. The game uses 2+2 and 3+2 seating. Dedicated CR220J shell openings follow each bed or seat bay on both sides. The two overnight fittings below are explicit substitutions. Their existing menu titles are unchanged.
+No authenticated walk-through of this blue set was available. Seat widths, bolsters, overhead racks and service counter are estimates using related China Railway fittings. [The prototype seating diagram](https://www.china-emu.cn/Trains/Model/CR220J3-0/) is secondary evidence. The game uses 2+2 and 3+2 seats. Dedicated CR220J shell openings follow each bed or seat bay on both sides. The two overnight fittings below are explicit substitutions. Their existing menu titles are unchanged.
 
 [Akira’s CR200J photographs on TrainFanz](https://www.trainfanz.com/h-col-499.html) show the corridor, berth bays, seats and service area. The four-berth rooms have sliding doors. The six-berth bays open onto the side corridor. The screened family room, activity table and library are an imagined addition.
 
@@ -59,16 +59,11 @@ Cars 01–03 are game adaptations. Each has sleeping accommodation above a readi
 - [Second class upholstery](https://www.sncf-voyageurs.com/medias-publics/styles/original/public/2025-03/inoui-250306-tgv34296-seconde-serv.jpg.webp?itok=HjYVuDoP)
 - [First class headrests](https://www.sncf-voyageurs.com/medias-publics/styles/original/public/2025-03/inoui-250306-tgv34566-premiere-serv.jpg.webp?itok=KKifZ0vF)
 
-### Cab profile registration
+### Cab and body profiles
 
-The American and French cabs share a lofting tool. The two sets of sections in `build_fleet.py` come from different side views. Coordinates start at the upper left of each scaled image.
+All eight trains use one body tool, `tools/asset-studio/blender/train_body.py`. The sections of each cab are in `CABS`. They come from the side views and front views in this file. The [train handbook](../../../../.agents/skills/rolling-stock-craft/TRAIN_HANDBOOK.md) gives the method. The front photo of the Avelia at South Station is oblique, so it guides shapes only and no size.
 
-| Source | Image width | Nose x | Rail y | Roof y | Model roof above rail |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Amtrak 2103, “Power car and livery” above | 1,350 px | 113 | 620 | 360 | 3.58 m |
-| SNCF 1005, side view above | 1,150 px | 1,026 | 358 | 28 | 4.28 m |
-
-The upper and lower edges set the longitudinal sections. The side glazing uses the same image coordinates. Each section interpolates to its neighbours at a shared tangent. The glass, seals, marker lights and hatch follow the underlying surface. The lower edge follows the skirt over the bogies and excludes the wheels. Perspective, the rail datum, the assumed body height, the estimated half-widths and the shoulder curvature all limit the accuracy of the fit. Neither side view establishes the shape of the front in plan.
+Perspective, the assumed body height and the shoulder curve limit the accuracy of each fit. No drawing of a full cross-section was available.
 
 ## SBB Giruno · RABe 501
 
@@ -77,6 +72,75 @@ The upper and lower edges set the longitudinal sections. The side glazing uses t
 - [EC250 "Giruno" on test run.jpg](https://commons.wikimedia.org/wiki/File:EC250_%22Giruno%22_on_test_run.jpg) by Daniel Wipf · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - [SBB 501 First Class Interior.jpg](https://commons.wikimedia.org/wiki/File:SBB_501_First_Class_Interior.jpg) by Superalbs · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - [Inside the new Giruno train 2019-05-13 1.jpg](https://commons.wikimedia.org/wiki/File:Inside_the_new_Giruno_train_2019-05-13_1.jpg) by Gefyrotes · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
+
+## CR400BF · 复兴号
+
+The model follows the standard eight-car CR400BF with the gold band. The nose, the lamp strips, the skirt and the band come from the exterior photos. The name 复兴号 is in Kai script, as on the train.
+
+- [20230325 CR400BF-5072 at ZAF 02.jpg](https://commons.wikimedia.org/wiki/File:20230325_CR400BF-5072_at_ZAF_02.jpg) by Windmemories · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0): side
+- [CR400BF-5018@SHQ (20180102084411).jpg](https://commons.wikimedia.org/wiki/File:CR400BF-5018%40SHQ_%2820180102084411%29.jpg) by N509FZ · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0): nose and side
+- [CR400BF-3088 near Waihuanlu Metro Station in Shanghai, China 20260405.jpg](https://commons.wikimedia.org/wiki/File:CR400BF-3088_near_Waihuanlu_Metro_Station_in_Shanghai,_China_20260405.jpg) by 4084470 0.smil · [CC0](https://creativecommons.org/publicdomain/zero/1.0/): three-quarter view
+- [CR400BF & CR300BF trains at Depot near Nanjing South Railway Station, Dec 11 2022.jpg](https://commons.wikimedia.org/wiki/File:CR400BF_%26_CR300BF_trains_at_Depot_near_Nanjing_South_Railway_Station,_Dec_11_2022.jpg) by A Chinese ID · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0): roof
+- [201706 First Class Interior of CR400BF.jpg](https://commons.wikimedia.org/wiki/File:201706_First_Class_Interior_of_CR400BF.jpg) by MNXANL · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0): first class, end wall and screens
+- [CR400BF Second Class 20190203.jpg](https://commons.wikimedia.org/wiki/File:CR400BF_Second_Class_20190203.jpg) by Tyg728 · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0): 3+2 seats, aisle, ceiling television
+- [Dining car interior of CR400BF-0503 (20170307110521).jpg](https://commons.wikimedia.org/wiki/File:Dining_car_interior_of_CR400BF-0503_%2820170307110521%29.jpg) by N509FZ · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0): bar car
+
+Inferred: the family room, the text on the screens and the room behind the end door.
+
+## Series E5
+
+The model follows a production E5 of JR East with the pink band. The nose is 15 m long on the real train. The game cab is shorter, so the nose keeps its shape and loses length at the root.
+
+- [E5 S11 Sendai 20090725.JPG](https://commons.wikimedia.org/wiki/File:E5_S11_Sendai_20090725.JPG) by DAJF · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0): side
+- [JRE E523-1.jpg](https://commons.wikimedia.org/wiki/File:JRE_E523-1.jpg) by Rsa · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0): cab side
+- [E515-1.jpg](https://commons.wikimedia.org/wiki/File:E515-1.jpg) by Rsa · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0): coach side and door
+- [Series-E5-U2 Hayabusa-30.jpg](https://commons.wikimedia.org/wiki/File:Series-E5-U2_Hayabusa-30.jpg) by MaedaAkihiko · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0): nose
+- [E5kei PS208.jpg](https://commons.wikimedia.org/wiki/File:E5kei_PS208.jpg) by Toshinori baba · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0): pantograph and roof
+- [E5 All-laps-gangway-bellows.jpg](https://commons.wikimedia.org/wiki/File:E5_All-laps-gangway-bellows.jpg) by Rsa · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0): full bellows
+- [E5 Shinkansen Ordinary Class Interior.jpg](https://commons.wikimedia.org/wiki/File:E5_Shinkansen_Ordinary_Class_Interior.jpg): 3+2 seats, end wall and text sign
+- [JR East seat widths](https://jprail.com/travel-informations/tips-for-japan-rail-pass/jr-train-seat-guide-worthwhile-buying-green-ordinary.html): 430 mm to 460 mm in the ordinary cars
+
+Inferred: the café. The real E5 has none.
+
+## TGV Lyria · Euroduplex
+
+The model follows the Euroduplex sets in the Lyria livery of 2019. It has two decks in all eight coaches, as the TGV M has.
+
+- [20221002 SNCF 4727.jpg](https://commons.wikimedia.org/wiki/File:20221002_SNCF_4727.jpg) by Alex Noble · [CC0](https://creativecommons.org/publicdomain/zero/1.0/): side
+- [SBB CFF FFS SNCF LYRIA (46351248324).jpg](https://commons.wikimedia.org/wiki/File:SBB_CFF_FFS_SNCF_LYRIA_%2846351248324%29.jpg) by Markus Eigenheer from Genève, Schweiz · [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0): side and nose
+- [TGV Euroduplex Trainset TGV Lyria.jpg](https://commons.wikimedia.org/wiki/File:TGV_Euroduplex_Trainset_TGV_Lyria.jpg) by Samson Ng . D201@EAL · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0): three-quarter view
+- [TGV Lyria 4721 in Zürich HB.jpg](https://commons.wikimedia.org/wiki/File:TGV_Lyria_4721_in_Z%C3%BCrich_HB.jpg) by OpenCatMap · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0): nose and lamps
+- [TGV-Lyria-entrant-à-Prilly-Malley.jpg](https://commons.wikimedia.org/wiki/File:TGV-Lyria-entrant-%C3%A0-Prilly-Malley.jpg) by Remontees · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0): whole set
+- [TGV Euroduplex 3UA - 1ère classe - Salle haute (1).jpg](https://commons.wikimedia.org/wiki/File:TGV_Euroduplex_3UA_-_1%C3%A8re_classe_-_Salle_haute_%281%29.jpg) by Métroën · [CC0](https://creativecommons.org/publicdomain/zero/1.0/): upper saloon, end door and screen
+- [TGV Euroduplex 3UA - 1ère classe - Salle basse (1).jpg](https://commons.wikimedia.org/wiki/File:TGV_Euroduplex_3UA_-_1%C3%A8re_classe_-_Salle_basse_%281%29.jpg) by Métroën · [CC0](https://creativecommons.org/publicdomain/zero/1.0/): lower saloon and stairs
+- [2024-12-27 TGV Euroduplex interior (1).jpg](https://commons.wikimedia.org/wiki/File:2024-12-27_TGV_Euroduplex_interior_%281%29.jpg) by RAIL P (RAIL.PHOTOGRAPHY) · [CC0](https://creativecommons.org/publicdomain/zero/1.0/): second class
+
+Inferred: the end wall and its screen. No open photo of a Lyria saloon was found. They come from other Euroduplex sets.
+
+## Acela Express
+
+The model follows the first Acela sets of 2000, with the blue nose band and the stainless coaches.
+
+- [Acelasideview.jpg](https://commons.wikimedia.org/wiki/File:Acelasideview.jpg) by Derek Yu · [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0): side
+- [Acela 2031 (cropped).jpg](https://commons.wikimedia.org/wiki/File:Acela_2031_%28cropped%29.jpg) by Ryan Stavely · [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0): nose
+- [Acela Express 2034 - BWI Amtrak.jpg](https://commons.wikimedia.org/wiki/File:Acela_Express_2034_-_BWI_Amtrak.jpg) by Han Zheng · [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0): three-quarter view
+- [Acela crosses Little Hell Gate SB fr under TBB jeh cropped.jpg](https://commons.wikimedia.org/wiki/File:Acela_crosses_Little_Hell_Gate_SB_fr_under_TBB_jeh_cropped.jpg) by Jim.henderson · [CC0](https://creativecommons.org/publicdomain/zero/1.0/): roof
+- [Acela Express business class coach.jpg](https://commons.wikimedia.org/wiki/File:Acela_Express_business_class_coach.jpg) by Ben Schumin · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0): business class, overhead bins
+- [Acela First Class.jpg](https://commons.wikimedia.org/wiki/File:Acela_First_Class.jpg) by Len Edgerly · [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0): 2+1 seats and text sign
+- [Acela Express cafe car with attendant at counter.jpg](https://commons.wikimedia.org/wiki/File:Acela_Express_cafe_car_with_attendant_at_counter.jpg) by Ben Schumin · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0): café
+
+Inferred: the pages of the text sign.
+
+## Saloon end walls and passenger screens
+
+Each train has its own end wall, door and screen. They are in `tools/asset-studio/blender/cabin_ends.py` and `src/train/CabinScreens.ts`. The SBB screen is only in the Giruno.
+
+| Train | Reference |
+| --- | --- |
+| CR400BF, E5, TGV Lyria, Acela | The interior photos above |
+| Avelia Liberty | [First class](https://commons.wikimedia.org/wiki/File:Acela_Avelia_Liberty_-_first_class_car.jpg), [café](https://commons.wikimedia.org/wiki/File:Acela_Avelia_Liberty_-_cafe_car.jpg), [quiet car](https://commons.wikimedia.org/wiki/File:Acela_Avelia_Liberty_-_quiet_car.jpg) by Aude and [business class](https://commons.wikimedia.org/wiki/File:Acela_Avelia_Liberty_business_class.agr.jpg) by ArnoldReinhold · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) |
+| TGV M | [Déplacements Pros visit](https://www.deplacementspros.com/transport/sncf-on-a-visite-linterieur-du-tgv-m), [Que Choisir visit](https://www.quechoisir.org/actualite-tgv-nouvelle-generation-premieres-impressions-a-bord-n179306/) |
+| CR220J | [Akira's CR200J photographs](https://www.trainfanz.com/h-col-499.html). Inferred from this older train |
 
 ## Night accommodation and other substitutions
 
