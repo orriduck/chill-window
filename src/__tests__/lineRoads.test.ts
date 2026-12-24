@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { MEASURED_LINES } from '../generated/lines'
+import { applyCrossings, crossingAt, crossingsOf } from '../world/crossings'
+import { surveyedLines } from '../world/surveyedRail'
+import { TERMINUS_BUFFER_AHEAD_M } from '../world/terminus'
+import { buildCrossing } from '../world/stations/legCrossings'
 import { decodeRoads } from '../world/stations/legRoads'
+import { newAcc } from '../world/stations/StationKitGeometry'
 
 const PORTAL_M = 6
 const PASSAGE_M = 50
@@ -17,5 +22,34 @@ describe.each(MEASURED_LINES.filter((line) => line.roads))('streets beside the o
       if (near && !inside(tunnels, past, PORTAL_M) && !inside(bridges, past, PASSAGE_M)) faults.push(`${Math.round(past)} m, ${side} m to the side`)
     })
     expect(faults.slice(0, 5)).toEqual([])
+  })
+})
+
+/** Track 2 on its right, half the width of a car with its sway, and the contact wire. */
+const TRACK2_M = 4.2
+const CAR_HALF_M = 1.7
+const WIRE_M = 5.65
+
+describe.each(surveyedLines().filter(({ line }) => line.crossings))('crossings of the open line $line.id', ({ line, stopS, reversal }) => {
+  const baseS = stopS + (reversal ? TERMINUS_BUFFER_AHEAD_M : 0), list = crossingsOf(line.crossings)
+  const land = (lat: number, past: number) => applyCrossings(-0.6, baseS + past, lat, 0)
+  const place = { world: (past: number, lat: number) => ({ x: lat, z: -past }), railY: () => 0, track2: () => TRACK2_M, ground: land, anchor: { x: 0, y: 0, z: 0 }, dryM: -Infinity }
+
+  it('leaves room for the trains and for the traffic below them', () => {
+    expect(list.length).toBeGreaterThan(50)
+    const faults: string[] = []
+    for (const c of list) {
+      const acc = newAcc(), at = `${c.kind} at ${Math.round(c.points[c.mid].past)} m`
+      buildCrossing(acc, c, list, place)
+      for (let i = 0; i < acc.pos.length; i += 3) {
+        const [x, y] = [acc.pos[i], acc.pos[i + 1]]
+        if (Math.min(Math.abs(x), Math.abs(x - TRACK2_M)) < CAR_HALF_M && y > 0.05 && y < WIRE_M + 0.1) { faults.push(`${at} stands in the way of a train`); break }
+      }
+      if (c.kind === 'under') for (const lat of [-4, 2, 8]) {
+        const street = crossingAt(c, lat)
+        if (street.h > -2.5 || land(lat, street.past) > street.h + 0.05) faults.push(`${at} is closed ${lat} m to the side`)
+      }
+    }
+    expect(faults).toEqual([])
   })
 })

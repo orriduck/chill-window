@@ -23,7 +23,7 @@ export interface DepartureProfile {
 }
 
 /** The survey calls the space under a wide road bridge a tunnel too. No hill lies over anything shorter. */
-const TUNNEL_MIN_M = 60
+const TUNNEL_MIN_M = 45
 
 const PROFILES: Record<string, DepartureProfile> = Object.fromEntries(
   MEASURED_LINES.flatMap((l) => (l.profile ? [[l.from, { ...l.profile, leadM: l.leadM, openSide: l.openSide }]] : []))

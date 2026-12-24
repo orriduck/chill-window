@@ -1,3 +1,4 @@
+import type { CrossingData } from './crossings'
 import type { RoadData } from './stations/legRoads'
 
 /** Survey data of one open line, from `from` to `to` (tools/station-refs/lines/<id>.json). Distances count from the stop or the fold of `from`. */
@@ -47,6 +48,8 @@ export interface MeasuredLine {
   }
   /** Fills `scape` (world/legScape.ts, loadScapes). */
   loadScape?: () => Promise<NonNullable<MeasuredLine['scape']>>
+  /** Streets, paths and streams that cross the line (tools/station-refs/legcrossings.py). */
+  crossings?: CrossingData
   towns?: () => Promise<TownData>
   /** Streets between the houses (tools/station-refs/legroads.py). */
   roads?: () => Promise<RoadData>

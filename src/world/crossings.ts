@@ -1,0 +1,202 @@
+import { GLOBAL_LOOP_LENGTH_M } from './GlobalRailNetwork'
+import { gamePast, surveyedLines } from './surveyedRail'
+import { TERMINUS_BUFFER_AHEAD_M } from './terminus'
+
+/**
+ * Streets, paths and streams that cross a measured line (tools/station-refs/legcrossings.py), with their surveyed height over the rail.
+ * The land follows them here: a cut down to a street under the line, a bank up to a bridge. src/world/stations/legCrossings.ts builds the rest.
+ */
+export interface CrossingData {
+  firstM: number
+  alongM: number
+  sideM: number
+  heightM: number
+  halfM: number
+  data: string
+}
+
+export type CrossingKind = 'over' | 'under' | 'level' | 'water'
+
+export interface Crossing {
+  kind: CrossingKind
+  /** Class of the station kits, or `PATH_CLS` for a path. */
+  cls: number
+  halfM: number
+  oneway: boolean
+  /** Pavement on the side of the lower and of the higher distance. */
+  pave: readonly [boolean, boolean]
+  /** Stairs behind the first and the last point. */
+  stairs: readonly [boolean, boolean]
+  /** Metres along the game line, metres right of it, height over the rail there, and metres along the street. */
+  points: readonly CrossingPoint[]
+  /** Points at the line and at the two ends of the deck. */
+  mid: number
+  lo: number
+  hi: number
+  /** Surveyed ends of the railway bridge over it, in metres along the line from the crossing. */
+  span: readonly [number, number] | null
+  from: number
+  to: number
+}
+export interface CrossingPoint { past: number; lat: number; h: number; run: number }
+
+export const PATH_CLS = 11
+const KINDS: readonly CrossingKind[] = ['over', 'under', 'level', 'water']
+const HEAD_BYTES = 15
+
+export function decodeCrossings(d: CrossingData, toGame: (dataM: number) => number = (m) => m): Crossing[] {
+  const b = Uint8Array.from(atob(d.data), (c) => c.charCodeAt(0)), view = new DataView(b.buffer), out: Crossing[] = []
+  let start = 0
+  for (let i = 0; i < b.length;) {
+    const head = b[i], count = b[i + 3], [mid, lo, hi] = [b[i + 4], b[i + 5], b[i + 6]]
+    const span: [number, number] = [view.getInt8(i + 7) * d.alongM, view.getInt8(i + 8) * d.alongM]
+    start += view.getUint16(i + 9, true)
+    let along = start, side = view.getInt16(i + 11, true), h = view.getInt16(i + 13, true), run = 0
+    const points: CrossingPoint[] = [{ past: toGame(d.firstM + along * d.alongM), lat: side * d.sideM, h: h * d.heightM, run }]
+    const cls = b[i + 1], halfM = b[i + 2] * d.halfM
+    i += HEAD_BYTES
+    for (let k = 1; k < count; k++, i += 3) {
+      along += view.getInt8(i)
+      side += view.getInt8(i + 1)
+      h += view.getInt8(i + 2)
+      const p = { past: toGame(d.firstM + along * d.alongM), lat: side * d.sideM, h: h * d.heightM }, q = points[k - 1]
+      run += Math.hypot(p.past - q.past, p.lat - q.lat)
+      points.push({ ...p, run })
+    }
+    const pasts = points.map((p) => p.past)
+    out.push({
+      kind: KINDS[head & 3], cls, halfM, oneway: (head & 4) > 0, pave: [(head & 8) > 0, (head & 16) > 0], stairs: [(head & 64) > 0, (head & 128) > 0],
+      points, mid, lo, hi, span: span[0] || span[1] ? span : null, from: Math.min(...pasts), to: Math.max(...pasts)
+    })
+  }
+  return out
+}
+
+/** Beside the line the bed keeps its own shape, from the left track to the second one on the right. */
+export const BED_LEFT_M = 8.5
+export const BED_RIGHT_M = 12.7
+/** Level ground beside a street, wide enough for the rows of the land mesh, and the grade of the bank behind it. */
+const VERGE_M = 4
+const BANK_GRADE = 0.75
+export const WATER_DEPTH_M = 1.3
+/** The land takes its own height again over this distance at the far end of a street. */
+const FADE_M = 45
+/** The ground under a bridge of the line goes on behind the front of the abutment, out of sight. */
+const BEHIND_FRONT_M = 4
+const CELL_M = 64
+const REACH_M = 34
+
+export interface LineCrossings { baseS: number; lengthM: number; list: Crossing[]; cells: Map<number, Crossing[]> }
+let lines: { data: CrossingData; at: LineCrossings }[] | null = null
+
+function all(): { data: CrossingData; at: LineCrossings }[] {
+  return (lines ??= surveyedLines().flatMap((l) => {
+    const data = l.line.crossings
+    if (!data) return []
+    const list = decodeCrossings(data, (m) => gamePast(l, m)), cells = new Map<number, Crossing[]>()
+    for (const c of list) for (let k = Math.floor((c.from - REACH_M) / CELL_M); k <= Math.floor((c.to + REACH_M) / CELL_M); k++) cells.set(k, [...(cells.get(k) ?? []), c])
+    return [{ data, at: { baseS: l.stopS + (l.reversal ? TERMINUS_BUFFER_AHEAD_M : 0), lengthM: l.lengthM, list, cells } }]
+  }))
+}
+
+export const crossingsOf = (data: CrossingData | undefined): readonly Crossing[] => (data && all().find((l) => l.data === data)?.at.list) || []
+
+function near(s: number): { past: number; list: readonly Crossing[] } | null {
+  for (const { at } of all()) {
+    const past = (((s - at.baseS) % GLOBAL_LOOP_LENGTH_M) + GLOBAL_LOOP_LENGTH_M) % GLOBAL_LOOP_LENGTH_M
+    if (past > at.lengthM) continue
+    const list = at.cells.get(Math.floor(past / CELL_M))
+    if (list) return { past, list }
+  }
+  return null
+}
+
+const ease = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c) }
+
+/** Where a street lies at a distance to the side of the line, near the line. */
+export function crossingAt(c: Crossing, lat: number): { past: number; h: number } {
+  const p = c.points, up = p[p.length - 1].lat > p[0].lat || p[c.hi].lat > p[c.lo].lat
+  let i = Math.min(p.length - 2, c.mid)
+  while (i > 0 && (up ? p[i].lat > lat : p[i].lat < lat)) i--
+  while (i < p.length - 2 && (up ? p[i + 1].lat < lat : p[i + 1].lat > lat)) i++
+  const a = p[i], b = p[i + 1], d = b.lat - a.lat, t = Math.abs(d) < 0.01 ? 0 : Math.min(1.5, Math.max(-0.5, (lat - a.lat) / d))
+  return { past: a.past + (b.past - a.past) * t, h: a.h + (b.h - a.h) * t }
+}
+
+/** How many metres of the line one metre across the street takes. */
+export function crossingSkew(c: Crossing): number {
+  const a = c.points[Math.max(0, Math.min(c.lo, c.mid - 1))], b = c.points[Math.min(c.points.length - 1, Math.max(c.hi, c.mid + 1))]
+  return Math.min(3, Math.hypot(b.past - a.past, b.lat - a.lat) / Math.max(0.1, Math.abs(b.lat - a.lat)))
+}
+
+const FRONT_M = 0.9
+/** The two fronts of the abutments of a railway bridge, in metres along the line from the street. */
+export function openingOf(c: Crossing): [number, number] {
+  const half = (c.halfM + FRONT_M) * crossingSkew(c)
+  return c.span ? [Math.min(-half, c.span[0]), Math.max(half, c.span[1])] : [-half, half]
+}
+
+/** Height of the land with the streets that cross the line cut in or banked up. */
+export function applyCrossings(y: number, s: number, lat: number, railY: number): number {
+  const at = near(s)
+  if (!at) return y
+  const { past, list } = at, inBed = lat > -BED_LEFT_M && lat < BED_RIGHT_M
+  let low = -Infinity, high = Infinity
+  for (const c of list) {
+    if (past < c.from - REACH_M || past > c.to + REACH_M) continue
+    const cut = c.kind === 'under' || c.kind === 'water', deep = c.kind === 'water' ? WATER_DEPTH_M : 0
+    if (inBed) {
+      if (!cut) continue
+      const o = openingOf(c), street = crossingAt(c, lat)
+      if (past > street.past + o[0] - BEHIND_FRONT_M && past < street.past + o[1] + BEHIND_FRONT_M) high = Math.min(high, railY + street.h - deep)
+      continue
+    }
+    const p = c.points, end = p[p.length - 1].run
+    let best = Infinity, h = 0, run = 0
+    for (let i = 0; i + 1 < p.length; i++) {
+      if (c.kind === 'over' && i >= c.lo && i < c.hi) continue
+      const a = p[i], b = p[i + 1], dp = b.past - a.past, dl = b.lat - a.lat
+      const t = Math.min(1, Math.max(0, ((past - a.past) * dp + (lat - a.lat) * dl) / Math.max(1e-6, dp * dp + dl * dl)))
+      const d = Math.hypot(past - a.past - dp * t, lat - a.lat - dl * t)
+      if (d < best) { best = d; h = a.h + (b.h - a.h) * t; run = a.run + (b.run - a.run) * t }
+    }
+    if (best > REACH_M) continue
+    const mid = p[c.mid].run, arm = run < mid ? mid : end - mid, left = run < mid ? run : end - run
+    const w = ease(left / Math.min(FADE_M, arm * 0.7)), level = y + (railY + h - deep - y) * w
+    const bank = Math.max(0, best - c.halfM - (deep ? 0 : VERGE_M)) * BANK_GRADE
+    if (!deep) low = Math.max(low, level - bank)
+    high = Math.min(high, level + bank)
+  }
+  return Math.min(Math.max(y, low), high)
+}
+
+/** Whether a fence or railing beside the line has a gap here: a level crossing, or a bridge of the line with its own railing. */
+export function crossingBreaksFence(s: number): boolean {
+  const at = near(s)
+  return at !== null && at.list.some((c) => {
+    if (c.kind === 'over') return false
+    const [a, b] = c.kind === 'level' ? [-1, 1].map((f) => f * (c.halfM + 1.5) * crossingSkew(c)) : openingOf(c)
+    return [-BED_LEFT_M, BED_RIGHT_M].some((lat) => { const d = at.past - crossingAt(c, lat).past; return d > a - 2 && d < b + 2 })
+  })
+}
+
+const MAST_CLEAR_M = 1.5
+/** Sides of the line where the legs of a portal stand. */
+const MAST_LEGS_M = [-2.85, 7.05]
+/** Whether a portal of the overhead line has room here: not in a deck, and not on the street of a level crossing. */
+export function roomForMast(s: number): boolean {
+  const at = near(s)
+  return !at || (deckOverLine(s) >= MAST_CLEAR_M && !at.list.some((c) =>
+    c.kind === 'level' && MAST_LEGS_M.some((lat) => Math.abs(at.past - crossingAt(c, lat).past) < (c.halfM + 0.5) * crossingSkew(c))))
+}
+
+/** Metres along the line to the nearest deck over it, 0 below one. */
+export function deckOverLine(s: number): number {
+  let d = Infinity
+  for (const c of near(s)?.list ?? []) if (c.kind === 'over') {
+    const half = (c.halfM + 2) * crossingSkew(c), at = near(s)!.past
+    const a = crossingAt(c, -2).past, b = crossingAt(c, 6).past
+    d = Math.min(d, Math.max(0, Math.min(a, b) - half - at, at - Math.max(a, b) - half))
+  }
+  return d
+}

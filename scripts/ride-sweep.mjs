@@ -81,7 +81,8 @@ async function ride(o, url, list, outDir) {
       const t0 = performance.now()
       while (performance.now() - t0 < 60_000) {
         const kits = e.getStationSurroundingsDiagnostics?.().stations ?? []
-        if (kits.length && kits.every((k) => k.state === 'ready' && (k.reveal ?? 1) >= 1)) break
+        // No kit stands on the open line: its houses and streets need a moment.
+        if (kits.length ? kits.every((k) => k.state === 'ready' && (k.reveal ?? 1) >= 1) : performance.now() - t0 > 5_000) break
         await new Promise((r) => setTimeout(r, 100))
       }
     }, { s: Math.max(0, o.s + d - AHEAD_M), hour: o.hour, nowMs: Date.parse(`${o.date}T12:00:00Z`) })

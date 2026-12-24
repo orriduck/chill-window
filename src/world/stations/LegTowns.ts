@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu'
 import { legLakeOverStop, legLineAt, legScapeCover, legScapeStopS } from '../legScape'
-import { evaluateElevation } from '../WorldSpline'
 import type { TownData } from '../measuredLine'
+import { crossingsOf, type Crossing, type CrossingData } from '../crossings'
+import { evaluateElevation, evaluateTrack2LateralOffset } from '../WorldSpline'
 import { HouseFootprints, setLegHouses, stopGroundNear } from './houseFootprints'
-import { buildTownRoad, decodeRoads, roadGround, roadRings, roadsBetween, type RoadData, type TownRoads } from './legRoads'
+import { buildTownRoad, decodeRoads, roadGround, roadRings, roadsBetween, type RoadData, type TownRoad, type TownRoads } from './legRoads'
 import { SURF_GLASS, WATER, accToGeometry, buildTownHouse, newAcc, pushVert, rgb, upTri, type Acc, type TownLook } from './StationKitGeometry'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
 import type { Leg } from '../boston/portland/track'
@@ -40,6 +41,8 @@ export interface TownLine {
   towns?: () => Promise<TownData>
   /** Streets between the houses. */
   roads?: () => Promise<RoadData>
+  /** Bridges, underpasses and level crossings of the streets. */
+  crossings?: CrossingData
   roadPaint?: RoadMarkingColours
   look?: TownLook
   /** No house stands on lower ground: water covers it. */
@@ -146,6 +149,12 @@ function placeHouse(spline: StationSplineLike, baseS: number, h: TownHouse): { x
   }
 }
 
+const DECK_SIDE_M = 2
+function withCrossings({ roads, longestM }: TownRoads, crossings: readonly Crossing[]): TownRoads {
+  const more = crossings.map((c): TownRoad => ({ cls: c.cls, oneway: c.oneway, halfM: c.halfM + (c.kind === 'over' ? DECK_SIDE_M : 0), points: c.points.map((p) => [p.past, p.lat]), from: c.from, to: c.to }))
+  return { roads: [...roads, ...more].sort((a, b) => a.from - b.from), longestM: more.reduce((m, r) => Math.max(m, r.to - r.from), longestM) }
+}
+
 interface TownTile {
   /** World position of the group. */
   anchor: THREE.Vector3
@@ -161,6 +170,10 @@ export class LegTowns {
   private houses: TownHouse[] | null = null
   private roads: TownRoads | null = null
   private rivers: River[] = []
+  private crossings: readonly Crossing[] = []
+  private buildCrossing: typeof import('./legCrossings').buildCrossing | null = null
+  /** Trees and grass keep off the streets and off their crossings. */
+  private clearings: TownRoads | null = null
   private readonly grassPieces = new Map<number, HouseFootprints>()
   private line: TownLine | null = null
   private loading = false
@@ -239,10 +252,13 @@ export class LegTowns {
   private load(line: TownLine, toGame: (surveyPastM: number) => number): void {
     if (this.loading) return
     this.loading = true
-    void Promise.all([line.towns!(), line.roads?.()]).then(
-      ([d, roads]) => {
+    void Promise.all([line.towns!(), line.roads?.(), line.crossings && import('./legCrossings')]).then(
+      ([d, roads, builder]) => {
         if (line !== this.line) return
         this.roads = roads ? decodeRoads(roads, toGame) : null
+        this.crossings = crossingsOf(line.crossings)
+        this.buildCrossing = builder?.buildCrossing ?? null
+        this.clearings = this.roads && withCrossings(this.roads, this.crossings)
         const houses = decodeTowns(d).map((h) => ({ ...h, past: toGame(h.past) }))
         this.houses = houses
         this.rivers = (d.rivers ?? []).map(([halfM, ...v]) => {
@@ -253,7 +269,7 @@ export class LegTowns {
           const own = this.ownLeg()
           return !own ? find(fromS, toS) : own.serves(fromS, toS) ? own.on(() => find(fromS, toS)) : null
         }
-        setLegHouses(served((fromS, toS) => this.footprints(houses, fromS, toS)), this.roads ? served((fromS, toS) => this.grassFree(this.roads!, (fromS + toS) / 2)) : null, this.layer)
+        setLegHouses(served((fromS, toS) => this.footprints(houses, fromS, toS)), this.clearings ? served((fromS, toS) => this.grassFree(this.clearings!, (fromS + toS) / 2)) : null, this.layer)
       },
       () => { if (line === this.line) this.loading = false }
     )
@@ -265,6 +281,8 @@ export class LegTowns {
     this.houses = null
     this.roads = null
     this.rivers = []
+    this.crossings = []
+    this.clearings = null
     this.grassPieces.clear()
     this.loading = false
   }
@@ -282,7 +300,7 @@ export class LegTowns {
       else out.add(ring)
     }
     const reach = [past - HOUSE_REACH_ALONG_M, end] as const
-    if (this.roads) for (const road of roadsBetween(this.roads, ...reach)) for (const ring of roadRings(road, ...reach, TREE_REACH_M, this.world(baseS))) out.add(ring)
+    if (this.clearings) for (const road of roadsBetween(this.clearings, ...reach)) for (const ring of roadRings(road, ...reach, TREE_REACH_M, this.world(baseS))) out.add(ring)
     return out
   }
 
@@ -366,6 +384,13 @@ export class LegTowns {
     for (const [i, road] of roadsBetween(this.roads, from, from + TILE_M).entries()) {
       if (i % ROADS_PER_CLOCK_CHECK === 0) yield
       if (road.from >= from) buildTownRoad(streets, road, world, ground, anchor, Math.max(dryM, lakeY(baseS + road.from)))
+    }
+    const railY = (past: number) => this.spline.sampleLocal(baseS + past).worldPos.y, track2 = (past: number) => evaluateTrack2LateralOffset(baseS + past)
+    for (const c of this.crossings) {
+      const { past } = c.points[c.mid]
+      if (past < from || past >= from + TILE_M) continue
+      yield
+      this.buildCrossing?.(streets, c, this.crossings, { world, railY, track2, ground, anchor, dryM: Math.max(dryM, lakeY(baseS + past)) })
     }
     if (streets.idx.length === 0) return
     yield
