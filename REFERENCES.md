@@ -73,3 +73,8 @@ The [area card](docs/landscape/areas/portland-freeport.md) records the Downeaste
 ### Freeport – Brunswick, Maine (2026-12-24)
 
 The [area card](docs/landscape/areas/freeport-brunswick.md) links the Downeaster and Amtrak guides, platform and depot photos, OSM/Geofabrik rail and street geometry and public USGS 3DEP elevations. It distinguishes the ten-unit stopping envelope from the 301 m survey train. The station illustration and meshes are original.
+
+### Everett Street over the Boston Landing cut
+
+- © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. [Road centre](https://www.openstreetmap.org/way/26428915), [beam deck outline](https://www.openstreetmap.org/way/1474615836), [east walk](https://www.openstreetmap.org/way/840757585) and [west walk](https://www.openstreetmap.org/way/841780140). Massachusetts extract checked 2026-12-24, SHA-256 `bfcb03bf5db20842340c83ff6c5f151a9aec568b29c3456e61ef5da243a67852`.
+- [Ethan Long, bridge top](https://commons.wikimedia.org/wiki/File:Everett_St_Bridge_over_Mass_Pike_near_Boston_Landing,_Allston_(53233078275).jpg) and [Lincoln Street underside](https://commons.wikimedia.org/wiki/File:Serpentine_wall_along_Mass_Pike_with_Everett_St_Bridge2.agr.jpg), Wikimedia Commons. Viewed only for rail courses, screen return, green beams and the support between highway and street. No photograph redistributed.

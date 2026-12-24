@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { InstancedMesh, Mesh } from 'three/webgpu'
+import { InstancedMesh, Mesh, Raycaster, Vector3 } from 'three/webgpu'
 import { portlandGeometry } from '../world/boston/portland/geometry'
 import { PortlandRoute, portlandStationSites, type StationStrip } from '../world/boston/portland/route'
 import { measuredLegM } from '../world/railProfile'
@@ -65,6 +65,25 @@ describe('Boston–Portland stations', () => {
     // On a difference run: node tools/station-refs/portland/strips.mjs
     expect(measureStation(station, rows, first, Object.keys(strip.fence).map(Number))).toEqual(strip)
     for (const mesh of station.children as Mesh[]) mesh.geometry.dispose()
+  })
+
+  it('keeps both carriageways of the Pike and Lincoln Street open beneath Everett Street', () => {
+    const site = sites.find(s => s.pack === 'r2-boston-landing')!
+    const plan: StationPlan = JSON.parse(readFileSync(new URL('r2-boston-landing.json', plans), 'utf8'))
+    const { rows, first } = stationRail(site)
+    const scene = buildStation(site.pack!, plan, rows, first)
+    // OSM crossings in the station frame. Look both ways so a one-sided wall cannot pass.
+    for (const [x, z] of [[-145.5, -6.5], [-150.8, 10.2], [-157.7, 31]]) {
+      for (const sign of [-1, 1]) {
+        const through = new Raycaster(new Vector3(x - sign * 10, 2, z - sign * 1.8), new Vector3(sign, 0, sign * .18).normalize(), 0, 20)
+        expect(through.intersectObject(scene).length, `road at ${x}, ${z}`).toBe(0)
+      }
+      const up = new Raycaster(new Vector3(x, 0, z), new Vector3(0, 1, 0))
+      expect(up.intersectObject(scene)[0]?.distance).toBeGreaterThan(5.6)
+      const down = new Raycaster(new Vector3(x, 10, z), new Vector3(0, -1, 0))
+      expect(down.intersectObject(scene)[0]?.distance).toBeCloseTo(3.31, 1)
+    }
+    for (const mesh of scene.children as Mesh[]) mesh.geometry.dispose()
   })
 
   it('covers the line at Back Bay as the map does, and leaves the hall to the station', () => {

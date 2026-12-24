@@ -44,6 +44,7 @@
     ]
   },
   "r2-boston-landing": { "lineFence": [-1],
+    "spans": { "26428915": { "edges": [-6.45, 7.5], "piers": [112] } },
     "high": true,
     "parts": [
       { "part": "footbridge", "at": -48, "ends": [ -8.8, -16.8 ], "style": "mesh", "tower": "#c9c2ac", "frame": "#b9b196" },

@@ -1,4 +1,5 @@
 import type { Group } from 'three/webgpu'
+import { buildStreetSpan, type StreetSpan } from './streetSpan'
 import { trackMaterials, type TrackPathPoint } from '../../trackGeometry'
 import { LineJoins } from '../../lineJoins'
 import { trackMeshSteps } from '../../trackMeshes'
@@ -31,7 +32,7 @@ export interface StationPlan {
   buildings: Building[]; parts: Part[]
   /** Hall over both tracks and the platform at the right, in metres along the line. */
   hall?: [number, number]
-  roads: { p: number[]; w: number; main?: boolean; h?: number[]; bridge?: boolean }[]
+  roads: { p: number[]; w: number; main?: boolean; h?: number[]; bridge?: boolean; span?: StreetSpan }[]
   paths: number[][]; parking: number[][]; water: number[][]; tracks: number[][]; fences: number[][]
   platforms: { p: number[]; line?: boolean }[]
   /** Platforms that the map does not show as an outline. */
@@ -351,6 +352,10 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
   for (const road of plan.roads) {
     yield
     const row = points(road.p), h = road.h, lift = (i: number) => GROUND + 0.09 + (h?.[i] ?? 0)
+    if (road.span) {
+      buildStreetSpan(m, row, road.w, lift(0), road.span)
+      continue
+    }
     const raised = h?.some(v => v > 0.4)
     const keep = raised
       ? (x: number, z: number, y: number) => inReach(x, z) && (y > 6.25 || clearOfRail(x, z, road.w / 2 + 4.5))
