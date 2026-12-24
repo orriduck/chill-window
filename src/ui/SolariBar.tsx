@@ -196,6 +196,26 @@ const stationCountries = new Map(GLOBAL_STATIONS.map(({ name, country }) => [nam
 /** The place sign turns between station and region every 10 s; a click turns it at once and starts the 10 s again. */
 export const JOURNEY_CAROUSEL_MS = 10_000
 
+/** Crossing into another country or region interrupts the sign for 10 s, then the turns resume. */
+export const JOURNEY_CROSSING_MS = 10_000
+
+/** How long the clock stays inverted after the train enters another time zone. */
+export const ZONE_CHANGE_MS = 4_000
+
+/** True for `ms` after `key` changes; never on the first render. */
+function useBriefly(key: string, ms: number) {
+  const [on, setOn] = useState(false)
+  const last = useRef(key)
+  useEffect(() => {
+    if (last.current === key) return
+    last.current = key
+    setOn(true)
+    const timer = window.setTimeout(() => setOn(false), ms)
+    return () => window.clearTimeout(timer)
+  }, [key, ms])
+  return on
+}
+
 export function JourneyCarousel({ station, atStation, region, country }: {
   station: string
   atStation: boolean
@@ -203,20 +223,31 @@ export function JourneyCarousel({ station, atStation, region, country }: {
   country: string
 }) {
   const [showRegion, setShowRegion] = useState(false)
+  const [crossing, setCrossing] = useState(false)
+  const placeKey = `${region}|${country}`
+  const lastPlace = useRef(placeKey)
   useEffect(() => {
-    const timer = window.setTimeout(() => setShowRegion(value => !value), JOURNEY_CAROUSEL_MS)
+    if (lastPlace.current === placeKey) return
+    lastPlace.current = placeKey
+    setCrossing(true)
+  }, [placeKey])
+  useEffect(() => {
+    const timer = crossing
+      ? window.setTimeout(() => setCrossing(false), JOURNEY_CROSSING_MS)
+      : window.setTimeout(() => setShowRegion(value => !value), JOURNEY_CAROUSEL_MS)
     return () => window.clearTimeout(timer)
-  }, [showRegion])
-  const face = showRegion ? 'region' : 'station'
-  const place = showRegion ? region : station
-  const nation = countryPlate(showRegion ? country : stationCountries.get(station) ?? country).name
+  }, [showRegion, crossing, placeKey])
+  const face = crossing ? 'crossing' : showRegion ? 'region' : 'station'
+  const place = crossing || showRegion ? region : station
+  const nation = countryPlate(crossing || showRegion ? country : stationCountries.get(station) ?? country).name
   const label = nation && nation !== place ? `${place}, ${nation}` : place
-  const next = !showRegion && !atStation
-  const reading = next ? `Next station ${label}` : label
+  const next = face === 'station' && !atStation
+  const reading = crossing ? `Entering ${label}` : next ? `Next station ${label}` : label
 
   const { sign, sizer } = useSignWidth(reading)
   const text = <>
     {next && <span className="journey-next">Next</span>}
+    {crossing && <span className="journey-next">Entering</span>}
     {place}{label !== place && <>, <span className="journey-country">{nation}</span></>}
   </>
 
@@ -226,8 +257,8 @@ export function JourneyCarousel({ station, atStation, region, country }: {
       ref={sign}
       className="journey-carousel"
       data-face={face}
-      aria-label={`${reading}. Show ${showRegion ? 'station' : 'region'}`}
-      onClick={() => setShowRegion(value => !value)}
+      aria-label={`${reading}. Show ${showRegion === crossing ? 'region' : 'station'}`}
+      onClick={() => crossing ? setCrossing(false) : setShowRegion(value => !value)}
     >
       <FlipValue flipKey={`${face}:${reading}`} className="journey-carousel-name" fade>
         {text}
@@ -292,6 +323,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
 }) => {
   const clockText = formatClock24(timeOfDay)
   const zoneText = localZoneLabel || 'UTC'
+  const zoneChanged = useBriefly(zoneText, ZONE_CHANGE_MS)
   const roundedTemp = Math.round(temperatureC)
   const weatherWord = WEATHER_LABELS[weather] ?? 'Clear'
 
@@ -376,6 +408,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
             compactValue={clockText}
             expandLabel={zoneText}
             ariaLabel={`Local time ${clockText} ${zoneText}`}
+            className={zoneChanged ? 'is-zone-change' : undefined}
           />
 
           <SolariBlock

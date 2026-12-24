@@ -248,6 +248,11 @@
 
 /* Reserve the cell, including space for a minus sign and three speed digits. */
 .solari-block-time { width: 94px; }
+/* A new time zone inverts the clock for a few seconds, then it fades back. */
+.solari-block.solari-block-time { transition: background-color 900ms var(--sign-easing), color 900ms var(--sign-easing); }
+.solari-block-time.is-zone-change { background: var(--ink); color: var(--paper); transition-duration: var(--move-time); }
+.solari-block-time.is-zone-change:hover { background: var(--ink); }
+.solari-block-time.is-zone-change .wayfind-detail { color: inherit; }
 .solari-block-weather { width: 84px; }
 .solari-block-speed { width: 98px; }
 .solari-block.is-telemetry { padding-inline: 0; }
@@ -1138,7 +1143,7 @@
     animation: none !important;
   }
 
-  .journey-carousel, .solari-block, .selected-shape, .fold, .fold > div,
+  .journey-carousel, .solari-block, .solari-block.solari-block-time, .selected-shape, .fold, .fold > div,
   .drawer-stage > *, .compact-drawer button { transition: none; }
 }
 
