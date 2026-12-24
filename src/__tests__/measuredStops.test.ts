@@ -30,7 +30,8 @@ describe('stops with a rail height on both sides', () => {
   it('moves the general land with the rail and nothing else', () => {
     const m = MEASURED_STOPS[0], stop = getStationStopS(getStationIndexById(m.id))
     expect(evaluateSurveyLift(stop)).toBeCloseTo(m.overM, 3)
-    expect(evaluateSurveyLift(stop + m.fromM - m.easeM[0] - 10)).toBe(0)
-    expect(Math.abs(evaluateSurveyLift(stop + m.fromM - m.easeM[0] + 100))).toBeLessThan(0.05)
+    const out = stop + m.fromM + (m.cm.length - 1) * 100 + m.easeM[1]
+    expect(evaluateSurveyLift(out + 10)).toBe(0)
+    expect(Math.abs(evaluateSurveyLift(out - 100))).toBeLessThan(0.05)
   })
 })

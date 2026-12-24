@@ -54,7 +54,7 @@ import type { ValleyMistSystem } from '../atmosphere/ValleyMist'
 import type { ContactAOSystem } from '../atmosphere/ContactAO'
 import { WorldSpline, getSegmentLevelCrossingS } from '../world/WorldSpline'
 import { REAL_TRACK_BLEND_END_M } from '../generated/realTrack'
-import { legScapeShare } from '../world/legScape'
+import { legScapeShare, loadScapes } from '../world/legScape'
 import { hasRealTrackLine, realTrackVersion } from '../world/realTrack'
 import { setConsistForwardForTest } from '../world/terminus'
 import type { WorldStreamer } from '../world/WorldStreamer'
@@ -834,6 +834,7 @@ export class Engine {
     const valleyMistModulePromise = import('../atmosphere/ValleyMist')
     const contactAoModulePromise = import('../atmosphere/ContactAO')
     const cabinInteractionModulePromise = import('../train/CabinInteraction')
+    const scapesReady = loadScapes()
     const savedJourney = loadPersistedJourneyProgress()
     const bootS = savedJourney ? savedJourney.routeDistanceM % GLOBAL_LOOP_LENGTH_M : SOUTH_S
     if (!savedJourney || savedJourney.boston || savedJourney.restoredAtBoston) {
@@ -968,7 +969,7 @@ export class Engine {
     this.valleyMist = new ValleyMistSystemCtor(this.spline)
     this.scene.add(this.valleyMist.group)
 
-    const { WorldStreamer: WorldStreamerCtor } = await worldStreamerModulePromise
+    const [{ WorldStreamer: WorldStreamerCtor }] = await Promise.all([worldStreamerModulePromise, scapesReady])
     if (this.disposed) return
     const terrainArraySize = resolveTerrainArraySize({
       viewportWidth: initViewport.width,

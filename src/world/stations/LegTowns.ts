@@ -4,7 +4,7 @@ import { evaluateElevation } from '../WorldSpline'
 import type { TownData } from '../measuredLine'
 import { HouseFootprints, setLegHouses, stopGroundNear } from './houseFootprints'
 import { buildTownRoad, decodeRoads, roadGround, roadRings, roadsBetween, type RoadData, type TownRoads } from './legRoads'
-import { accToGeometry, buildTownHouse, newAcc, type Acc, type TownLook } from './StationKitGeometry'
+import { SURF_GLASS, WATER, accToGeometry, buildTownHouse, newAcc, pushVert, rgb, upTri, type Acc, type TownLook } from './StationKitGeometry'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
 import type { Leg } from '../boston/portland/track'
 import type { StationSplineLike, StationSurfaceLike } from './StationSurroundings'
@@ -93,6 +93,41 @@ function firstHouse(houses: TownHouse[], past: number): number {
   return lo
 }
 
+interface River { halfM: number; points: [past: number, lateralM: number][] }
+
+const RIVER_LIFT_M = 0.5
+/** A river does not climb. Far out, the bends of the game carry it up a hill: that piece is left out. */
+const RIVER_MAX_FALL = 0.05
+const RIVER_NEAR_M = 300
+/** No water on the bed: the line passes over it. */
+const RIVER_CLEAR_M = 16
+
+/** A river as a flat ribbon on the land, in the water of the station kits and in the mesh of the houses. */
+function buildTownRiver(acc: Acc, river: River, fromM: number, toM: number, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, anchor: THREE.Vector3): void {
+  const tint = rgb(WATER)
+  let before: [number, number] | null = null
+  for (let i = 1; i < river.points.length; i++) {
+    const [a0, l0] = river.points[i - 1], [a1, l1] = river.points[i]
+    if (a0 < fromM || a0 >= toM || Math.min(Math.abs(l0), Math.abs(l1)) < RIVER_CLEAR_M + river.halfM) { before = null; continue }
+    const p = world(a0, l0), q = world(a1, l1), n = Math.hypot(q.x - p.x, q.z - p.z) || 1
+    const px = ((q.z - p.z) / n) * river.halfM, pz = (-(q.x - p.x) / n) * river.halfM
+    const level = (at: { x: number; z: number }) => Math.max(ground(at.x, at.z), Math.min(ground(at.x + px, at.z + pz), ground(at.x - px, at.z - pz))) + RIVER_LIFT_M
+    const y0 = level(p), y1 = level(q)
+    if (!(Math.abs(l0) < RIVER_NEAR_M || Math.abs(y1 - y0) < RIVER_MAX_FALL * n)) { before = null; continue }
+    const cross = (at: { x: number; z: number }, height: number): [number, number] => {
+      const y = height - anchor.y
+      return [
+        pushVert(acc, at.x + px - anchor.x, y, at.z + pz - anchor.z, 0, 1, 0, tint, SURF_GLASS),
+        pushVert(acc, at.x - px - anchor.x, y, at.z - pz - anchor.z, 0, 1, 0, tint, SURF_GLASS)
+      ]
+    }
+    const start = before ?? cross(p, y0), end = cross(q, y1)
+    upTri(acc, start[0], start[1], end[1])
+    upTri(acc, start[0], end[1], end[0])
+    before = end
+  }
+}
+
 /** World height of the lake beside the line. */
 function lakeY(s: number): number {
   const over = legLakeOverStop(s)
@@ -125,6 +160,7 @@ export class LegTowns {
   private readonly tiles = new Map<number, TownTile>()
   private houses: TownHouse[] | null = null
   private roads: TownRoads | null = null
+  private rivers: River[] = []
   private readonly grassPieces = new Map<number, HouseFootprints>()
   private line: TownLine | null = null
   private loading = false
@@ -209,6 +245,10 @@ export class LegTowns {
         this.roads = roads ? decodeRoads(roads, toGame) : null
         const houses = decodeTowns(d).map((h) => ({ ...h, past: toGame(h.past) }))
         this.houses = houses
+        this.rivers = (d.rivers ?? []).map(([halfM, ...v]) => {
+          const points = Array.from({ length: v.length / 2 }, (_, i): [number, number] => [toGame(v[2 * i]), v[2 * i + 1]])
+          return { halfM, points }
+        })
         const served = <T>(find: (fromS: number, toS: number) => T) => (fromS: number, toS: number): T | null => {
           const own = this.ownLeg()
           return !own ? find(fromS, toS) : own.serves(fromS, toS) ? own.on(() => find(fromS, toS)) : null
@@ -224,6 +264,7 @@ export class LegTowns {
     this.line = null
     this.houses = null
     this.roads = null
+    this.rivers = []
     this.grassPieces.clear()
     this.loading = false
   }
@@ -311,6 +352,10 @@ export class LegTowns {
         if (floors > SLOPE.floorsM) continue
       }
       buildTownHouse(acc, i, x - anchor.x, z - anchor.z, ux, uz, h.lengthM / 2, h.widthM / 2, base - anchor.y - (near ? FOOT_M : FAR_FOOT_M), top - anchor.y, h.heightM + floors, look)
+    }
+    for (const river of this.rivers) {
+      buildTownRiver(acc, river, k * TILE_M, (k + 1) * TILE_M, this.world(baseS), roadGround(this.surface, leg), anchor)
+      yield
     }
     if (acc.idx.length > 0) {
       yield

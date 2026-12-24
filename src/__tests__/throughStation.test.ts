@@ -29,7 +29,6 @@ describe('surveyed rail into a through station', () => {
   it('carries the land beside the line up with the rail', () => {
     expect(evaluateSurveyLift(75_000)).toBe(0)
     expect(evaluateSurveyLift(stop)).toBeCloseTo(evaluateElevation(stop) - 21, 0)
-    expect(evaluateSurveyLift(stop + 25_000)).toBe(0)
     for (const at of [82_000, 88_000, stop + 3_000, stop + 9_000]) {
       const spline = new WorldSpline(at), surface = new UnifiedWorldSurface(spline)
       surface.ensureCacheAround(at)
@@ -39,6 +38,20 @@ describe('surveyed rail into a through station', () => {
         expect(Math.abs(over)).toBeLessThan(6)
       }
     }
+  })
+})
+
+describe('surveyed rail over the Arlberg', () => {
+  it('climbs 800 m from Sargans, comes down to Innsbruck, and has no step', () => {
+    const end = getStationStopS(getStationIndexById('innsbruck-hbf')), y0 = evaluateElevation(stop)
+    let top = y0, steepest = 0
+    for (let s = stop, y = y0; s < end + 500; s += 50) {
+      const next = evaluateElevation(s + 50)
+      steepest = Math.max(steepest, Math.abs(next - y) / 50)
+      top = Math.max(top, (y = next))
+    }
+    expect(top - y0).toBeGreaterThan(750)
+    expect(steepest).toBeLessThan(0.04)
   })
 })
 

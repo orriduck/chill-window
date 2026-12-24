@@ -1,15 +1,17 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
 import { UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
 import { WorldSpline } from '../world/WorldSpline'
-import { legLineAt, legScapeShare } from '../world/legScape'
+import { legLineAt, legScapeShare, loadScapes } from '../world/legScape'
 import { makePlacer } from '../world/stations/StationSurroundings'
 import { setStationKitTerrain, decodeStationKitTerrain } from '../world/stations/stationKits'
 // @ts-expect-error plain JS tool
 import { LINES_INDEX, linesIndex } from '../../tools/station-refs/lib/lines.mjs'
 
 describe('measured lines', () => {
+  beforeAll(loadScapes)
+
   it('have an index that matches their settings', () => {
     expect(readFileSync(LINES_INDEX, 'utf8')).toBe(linesIndex())
   })

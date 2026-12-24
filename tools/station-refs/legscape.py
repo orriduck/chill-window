@@ -18,6 +18,7 @@ import io
 import json
 import math
 import sys
+import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -43,8 +44,15 @@ def tile(key):
     path = CACHE / "{}-{}-{}.png".format(*key)
     if not path.exists():
         CACHE.mkdir(parents=True, exist_ok=True)
-        with urllib.request.urlopen(urllib.request.Request(TILE.format(*key), headers=AGENT), timeout=60) as r:
-            path.write_bytes(r.read())
+        for attempt in range(4):
+            try:
+                with urllib.request.urlopen(urllib.request.Request(TILE.format(*key), headers=AGENT), timeout=60) as r:
+                    path.write_bytes(r.read())
+                break
+            except OSError:
+                if attempt == 3:
+                    raise
+                time.sleep(2 ** attempt)
     a = np.asarray(Image.open(io.BytesIO(path.read_bytes())).convert("RGB")).astype(float)
     return key, a[..., 0] * 256 + a[..., 1] + a[..., 2] / 256 - 32768
 
@@ -52,12 +60,15 @@ def tile(key):
 def height_grid(near, box, to_wgs):
     E0, N0, E1, N1 = box
     e, n = np.meshgrid(np.arange(E0, E1, CELL) + CELL / 2, np.arange(N0, N1, CELL) + CELL / 2)
-    lon, lat = to_wgs(e, n)
-    size = 256 * 2 ** ZOOM
+    return sample_heights(*to_wgs(e, n), near)
+
+
+def sample_heights(lon, lat, near=..., zoom=ZOOM):
+    size = 256 * 2 ** zoom
     px = (lon + 180) / 360 * size - 0.5
     r = np.radians(lat)
     py = (1 - np.log(np.tan(r) + 1 / np.cos(r)) / math.pi) / 2 * size - 0.5
-    keys = sorted({(ZOOM, int(x), int(y)) for dx in (0, 1) for dy in (0, 1)
+    keys = sorted({(zoom, int(x), int(y)) for dx in (0, 1) for dy in (0, 1)
                    for x, y in zip(((px[near] + dx) // 256), ((py[near] + dy) // 256))})
     x0, y0 = min(k[1] for k in keys), min(k[2] for k in keys)
     mosaic = np.zeros(((max(k[2] for k in keys) - y0 + 1) * 256, (max(k[1] for k in keys) - x0 + 1) * 256))

@@ -45,11 +45,15 @@ export interface MeasuredLine {
     /** [from, to, level over the rail at the stop]: where the water plane shows a lake. It would flood lower land outside. */
     lakes: readonly (readonly [number, number, number])[]
   }
+  /** Fills `scape` (world/legScape.ts, loadScapes). */
+  loadScape?: () => Promise<NonNullable<MeasuredLine['scape']>>
   towns?: () => Promise<TownData>
   /** Streets between the houses (tools/station-refs/legroads.py). */
   roads?: () => Promise<RoadData>
   /** False where cab views show no fence between the line and the fields. */
   fieldFence?: false
+  /** True where the mapped forests stand on the steep sides of a mountain valley. */
+  steepForest?: true
 }
 
 /** Rail height on both sides of a stop whose legs have no survey (tools/station-refs/stops/<id>.json). Distances are metres along from the stop. */
@@ -76,4 +80,6 @@ export interface TownData {
   heightM: number
   count: number
   data: string
+  /** Rivers beside the line: [half width, along, right of the line, along, right, ...] in metres. */
+  rivers?: readonly (readonly number[])[]
 }

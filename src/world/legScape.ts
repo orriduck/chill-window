@@ -71,6 +71,14 @@ function allScapes(): LegScape[] {
   }))
 }
 
+/** Loads the land that is not part of the first script. Call it before the first terrain is built. */
+export async function loadScapes(): Promise<void> {
+  await Promise.all(surveyedLines().map(async ({ line }) => {
+    if (line.loadScape) line.scape ??= await line.loadScape()
+  }))
+  scapes = null
+}
+
 const ease = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c) }
 
 const hit = { scape: null as LegScape | null, past: 0, share: 0, farShare: 0 }
@@ -181,7 +189,7 @@ export function applyLegScape(y: number, s: number, lateralM: number, trackElev:
 }
 
 /** Forest and houses at a point as shares 0..1, or null where no measured land applies. */
-export function legScapeCover(s: number, lateralM: number): { forest: number; built: number; lake: boolean } | null {
+export function legScapeCover(s: number, lateralM: number): { forest: number; built: number; lake: boolean; steep?: true } | null {
   const { scape: c, past } = locate(s)
   if (!c || shareAt(hit, Math.abs(lateralM)) < 0.5) return null
   const n = c.offsets.length, [k, u] = column(c, Math.abs(lateralM))
@@ -194,7 +202,7 @@ export function legScapeCover(s: number, lateralM: number): { forest: number; bu
     built += (((code >> 3) & 3) / 3) * w
     if (code & LAKE_COVER) lake += w
   }
-  return { forest, built, lake: lake > 0.5 }
+  return { forest, built, lake: lake > 0.5, steep: c.l.line.steepForest }
 }
 
 /** Level of the lake in view, in metres over the rail at the stop: null without a lake, undefined away from a measured line. */

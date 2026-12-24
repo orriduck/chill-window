@@ -39,7 +39,7 @@ function ramp(x: number): number {
 }
 
 /**
- * The game leg is longer than the surveyed one. Between `fitM` the survey is stretched, so that it starts at one stop
+ * The game leg and the surveyed one differ in length. Between `fitM` the survey is stretched or squeezed, so that it starts at one stop
  * and ends at the other. Survey data count from the start: this gives their distance for a distance along the game line.
  */
 export function surveyPast(l: SurveyedLine, past: number): number {
@@ -52,7 +52,8 @@ export function surveyPast(l: SurveyedLine, past: number): number {
 export function gamePast(l: SurveyedLine, survey: number): number {
   const a = l.line.arrive
   if (!a || survey <= a.fitM[0]) return survey
-  let lo = survey, hi = survey + Math.max(0, l.lengthM - a.surveyM - l.line.leadM)
+  const longer = l.lengthM - a.surveyM - l.line.leadM
+  let lo = survey + Math.min(0, longer), hi = survey + Math.max(0, longer)
   for (let i = 0; i < 40; i++) {
     const mid = (lo + hi) / 2
     if (surveyPast(l, mid) < survey) lo = mid
@@ -147,11 +148,18 @@ const levels = new Map<string, number>()
 export function stopLevel(id: string, base: (s: number) => number): number {
   let y = levels.get(id)
   if (y === undefined) {
-    const l = arrivalAt(id)
-    y = l ? stopLevel(l.line.from, base) + departureProfileHeight(l.profile!, surveyPast(l, l.lengthM)) : base(getStationStopS(getStationIndexById(id)))
+    const stop = MEASURED_STOPS.find((m) => m.id === id), l = stop ? null : arrivalAt(id)
+    y = l ? stopLevel(l.line.from, base) + departureProfileHeight(l.profile!, surveyPast(l, l.lengthM)) : base(getStationStopS(getStationIndexById(id))) + (stop?.overM ?? 0)
     levels.set(id, y)
   }
   return y
+}
+
+const HANDOVER_M = 2_500
+/** The survey does not rise by exactly what lies between the two stops of the game: the rest goes over `fitM`. */
+function meet(l: SurveyedLine, past: number, y: number, rise: number): number {
+  const { fitM, surveyM } = l.line.arrive!
+  return y + (rise - departureProfileHeight(l.profile!, surveyM)) * ramp((past - fitM[0]) / (fitM[1] - fitM[0]))
 }
 
 /** Rail height of a surveyed line, and of the way back to the general line (`base`) after its last stop. */
@@ -164,6 +172,14 @@ export function surveyedElevation(s: number, base: (s: number) => number): numbe
     if (!l.reversal) y = start + (y - start) * ease(...LEVEL_M, past)
     if (l.line.arrive) {
       const end = stopLevel(l.line.to, base)
+      const stop = measuredStopAt(s)
+      if (stop?.m.id === l.line.to) {
+        // The measured stop has its own heights: the line has taken them over where they start.
+        const w = ease(stop.m.fromM - HANDOVER_M, stop.m.fromM, stop.along)
+        if (stop.along >= stop.m.fromM) return stopElevation(stop, s, base)
+        if (w > 0) return meet(l, past, y, end - start) * (1 - w) + (end + heightAlong(stop.m.cm, 0)) * w
+      }
+      if (MEASURED_STOPS.some((m) => m.id === l.line.to)) return meet(l, past, y, end - start)
       return end + (y - end) * ease(...LEVEL_M, l.lengthM - past)
     }
     const w = p.releaseM ? ease(p.releaseM[0], p.releaseM[1], past) : 0
@@ -191,18 +207,19 @@ export function surveyLift(s: number, base: (s: number) => number): number {
   for (const l of surveyedLines()) {
     const a = l.line.arrive
     if (!a || !l.profile) continue
-    const past = pastOf(l, s)
-    if (past <= a.fitM[0] || past >= l.lengthM + a.easeOutM) continue
+    // A line that leaves a surveyed arrival is high over the general line from its first metre.
+    const past = pastOf(l, s), on = !l.reversal && arrivalAt(l.line.from) !== null, fromM = on ? 0 : a.fitM[0]
+    if (past <= fromM || past >= l.lengthM + a.easeOutM) continue
     let table = lifts.get(l)
-    if (!table) lifts.set(l, (table = new Float32Array(Math.ceil((l.lengthM + a.easeOutM - a.fitM[0]) / LIFT_STEP_M) + 2).fill(NaN)))
+    if (!table) lifts.set(l, (table = new Float32Array(Math.ceil((l.lengthM + a.easeOutM - fromM) / LIFT_STEP_M) + 2).fill(NaN)))
     const at = (i: number) => {
       if (Number.isNaN(table![i])) {
-        const p = a.fitM[0] + i * LIFT_STEP_M, x = l.startS + p
-        table![i] = (surveyedElevation(x, base) - base(x)) * ease(a.fitM[0], a.fitM[1], p)
+        const p = fromM + i * LIFT_STEP_M, x = l.startS + p
+        table![i] = (surveyedElevation(x, base) - base(x)) * (on ? 1 : ease(a.fitM[0], a.fitM[1], p))
       }
       return table![i]
     }
-    const u = (past - a.fitM[0]) / LIFT_STEP_M, i = Math.floor(u)
+    const u = (past - fromM) / LIFT_STEP_M, i = Math.floor(u)
     return at(i) + (at(i + 1) - at(i)) * (u - i)
   }
   const stop = measuredStopAt(s)

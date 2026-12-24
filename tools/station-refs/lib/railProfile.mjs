@@ -59,10 +59,10 @@ export function mergeStructures(structures, tag, reachM = REACH_M) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const [, , id, file] = process.argv
-  const line = lineSettings(id), { reachM, path } = line.profile
+  const line = lineSettings(id), { reachM, path, sigmaM } = line.profile
   const raw = readFileSync(file)
   const data = JSON.parse(gunzipSync(raw).toString())
-  const cm = smoothProfile(data.samples, { reachM })
+  const cm = smoothProfile(data.samples, { reachM, sigmaM })
   const rows = []
   for (let i = 0; i < cm.length; i += 25) rows.push(`  ${cm.slice(i, i + 25).join(', ')}`)
   const out = lineOutput(id, 'profile')

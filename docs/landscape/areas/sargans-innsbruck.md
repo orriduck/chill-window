@@ -1,0 +1,44 @@
+# Area card: the open line Sargans to Innsbruck
+
+State on 2026-12-23. The method is in the [`area-design`](../../../.agents/skills/area-design/SKILL.md) skill. Stops: [Sargans](sargans.md), [Innsbruck Hbf](innsbruck-hbf.md).
+
+## 1. Place
+
+| Field | Value |
+| --- | --- |
+| Line | Sargans, Buchs, Feldkirch, Bludenz, Arlberg tunnel, St. Anton, Landeck, Innsbruck (Buchs line, Vorarlbergbahn, Arlbergbahn) |
+| Range on the route | 91,152 to 268,186 m. The game leg is 177,034 m; the real line is longer |
+| Open side | None: both sides are valley |
+| Sections | 1: Sargans to the east portal of the Arlberg tunnel. 2: St. Anton to Innsbruck, with the Trisanna bridge |
+
+## 2. Inputs
+
+| Input | State | File or source | Height datum, licence, trap |
+| --- | --- | --- | --- |
+| Traced line | have | OSM tracks of the Geofabrik extracts for Switzerland, Liechtenstein and Austria (2026-12-22) | ODbL 1.0. `openline.py` traces it through the points in `sargans-innsbruck.json` |
+| Rail height, whole leg | **estimated** | [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/), zoom 14, straight grades in tunnels and on bridges | Heights above sea level. The tiles mix the national models (Austria: [DGM Österreich](https://github.com/tilezen/joerd/blob/master/docs/attribution.md), Switzerland: swisstopo). The national datums differ by less than 1 m. [Attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) |
+| Land beside the line | see section 3 | `legscape.py`, AWS Terrain Tiles zoom 12, OSM land areas | As above, ODbL 1.0 |
+| Houses beside the line | see section 3 | `legtowns.py`, OSM buildings | ODbL 1.0. Heights of most houses are **estimated** |
+| Rivers | see section 3 | OSM river centre lines | ODbL 1.0. The widths are **estimated** |
+| Streets beside the line | missing | `legroads.py` | Left over |
+
+## 3. Record
+
+2026-12-23, one round. Views with the camera above and behind the train at eight places, before and after.
+
+| Value | Measured or estimated |
+| --- | --- |
+| Real length 195.6 km, game leg 177.0 km. The survey is squeezed between 20 and 165 km of the game leg | Measured on the OSM track |
+| Rail height: Buchs 446 m, Feldkirch 451 m, Bludenz 554 m, Innsbruck 582 m. Steepest 33 per mille over 500 m | **Estimated** from the terrain tiles |
+| Arlberg tunnel 83.2 to 93.9 km of the real line | OSM tags |
+| Land every 320 m to 5.6 km on each side, 64,000 houses, river centre lines | OSM and terrain tiles |
+| River widths, most house heights | **Estimated** |
+
+**Top gap before:** general forest from Sargans to 44 km before Innsbruck. **Top gap after:** the Trisanna bridge has no model, and the ground at its gorge is closed.
+
+## 4. Left over
+
+- The Trisanna bridge and its gorge.
+- Streets beside the line (`legroads.py`), station buildings and platforms of the stations on the way.
+- Fine ground beside the line: the cuttings and galleries of the Arlberg ramps are a 320 m estimate.
+- Other bridges of the line have no model.
