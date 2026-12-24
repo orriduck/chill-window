@@ -115,13 +115,13 @@ jobs:
             echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.secrets.outputs.ready == 'true'
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-      - if: steps.secrets.outputs.ready == 'true'
         uses: actions/download-artifact@v8
         with:
           name: deploy-dist
+      - if: steps.secrets.outputs.ready == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
       - if: steps.secrets.outputs.ready == 'true'
         run: npx --yes wrangler@4 deploy
       - if: steps.secrets.outputs.ready == 'true'
