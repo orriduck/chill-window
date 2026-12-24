@@ -162,8 +162,7 @@ export class TrainConsist {
     return reversed && !this.decreasingS ? trainS - (CAR_COUNT - 1) * CARRIAGE_PITCH_M - this.carArcOffsets[index] : trainS + this.carArcOffsets[index]
   }
 
-  // One exterior per day car at all distances. The parked-train mesh has
-  // a different wheelbase and window layout and must not replace it on zoom.
+  // One exterior per day car at all distances.
   private readonly instancedExteriorGroup = new THREE.Group()
   private instancedCommonParts: InstancedCoachExteriorPart[] = []
   private readonly instancedCommonMeshes: THREE.InstancedMesh[] = []
@@ -263,7 +262,6 @@ export class TrainConsist {
   }
 
   private assemble(model: PlayerTrainId, assets?: AssetRegistry | null): void {
-    // Parked and passing trains retain the original, neutral material bindings.
     this.stock = new TrainMaterialPalette(model, this.palette.shared)
     const loco = buildLocomotive(this.stock, assets)
     const rearLoco = buildRearLocomotive(this.stock, assets)

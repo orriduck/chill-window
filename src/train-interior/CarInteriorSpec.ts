@@ -1,4 +1,4 @@
-import type { PlayerTrainId } from '../rolling-stock/playerFleet'
+import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
 import { LOUNGE_SEATS } from './loungeSeats'
 import type { CarriageId } from '../store/trainStore'
 import type { ModelKey } from '../core/Assets'
@@ -171,7 +171,7 @@ export const CAR_INTERIOR_REGISTRY: Readonly<Record<CarriageId, CarInteriorSpec>
 export const SELECTABLE_CAR_INTERIOR_SPECS = Object.values(CAR_INTERIOR_REGISTRY)
   .sort((a, b) => a.consistIndex - b.consistIndex)
 
-const titles: Partial<Record<PlayerTrainId, Partial<Record<CarriageId, string>>>> = {
+const titles: Partial<Record<TrainModelId, Partial<Record<CarriageId, string>>>> = {
   'amtrak-avelia-liberty': {
     lounge: 'First Class', second: 'Business Class', bistro: 'Café Acela'
   },
@@ -185,7 +185,7 @@ const titles: Partial<Record<PlayerTrainId, Partial<Record<CarriageId, string>>>
   }
 }
 
-export function getCarInteriorSpec(id: CarriageId, train?: PlayerTrainId): CarInteriorSpec {
+export function getCarInteriorSpec(id: CarriageId, train?: TrainModelId): CarInteriorSpec {
   const spec = CAR_INTERIOR_REGISTRY[id]
   const name = train && titles[train]?.[id]
   if (!train) return spec

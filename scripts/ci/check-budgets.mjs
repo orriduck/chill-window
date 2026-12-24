@@ -15,7 +15,6 @@ export const BUDGET_LIMITS = {
   requiredWave1Models: [
     'train/locomotive.glb',
     'train/coach-lounge.glb',
-    'train/coach-lounge-lod.glb',
     'train/coach-sleeper.glb',
     'train/coach-deluxe.glb',
     'train/coach-cafe.glb',

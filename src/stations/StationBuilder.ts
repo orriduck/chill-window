@@ -64,20 +64,8 @@ import {
 import { metricLocal, metricWallUv } from './metricUv'
 import { buildParkedCars, buildParkedNeighborTrain, disposeParkedCars } from './ParkedTrainBuilder'
 import type { YardTrainCar } from '../world/stations/yardTrains'
-import {
-  PASSING_SHAPE_MODELS,
-  TRAIN_MODEL_REGISTRY,
-  resolveRegionalParkedTrainSpec,
-  resolveYardTrainModel,
-  type ParkedTrainModelSpec
-} from '../rolling-stock/TrainModelRegistry'
-import type { TrainModelId, TrainModelSpec } from '../rolling-stock/TrainModelSpec'
-import {
-  createParkedLiveryMaterials,
-  disposePassingLiveryMaterials,
-  type PassingLiveryMaterials
-} from '../train-exterior/PassingTrainLivery'
-import type { TrainMaterialPalette } from '../train/TrainMaterials'
+import { resolveRegionalParkedTrainSpec, resolveYardTrainSpec } from '../rolling-stock/TrainModelRegistry'
+import type { TrainExteriors } from '../train/TrainExteriors'
 
 export const PLATFORM_INNER_EDGE_X = -1.68 // Legacy -X edge reference (0.16m clear of 1.52m carriage half-width)
 export const PLATFORM_INNER_EDGE_ABS_X = 1.68
@@ -1643,9 +1631,8 @@ export class StationManager {
   public readonly group = new THREE.Group()
   private readonly spline: WorldSpline
   private readonly assets: AssetRegistry | null
-  private readonly trainPalette: TrainMaterialPalette | null
+  private readonly trainExteriors: TrainExteriors | null
   private readonly trainsInYard = new Set<string>()
-  private readonly parkedLiveryMats = new Map<TrainModelId, PassingLiveryMaterials>()
   private disposed = false
   private readonly stations = new Map<number, BuiltStation>()
   private pendingBuild: PendingStationBuild | null = null
@@ -1725,17 +1712,11 @@ export class StationManager {
   private readonly clockSize: number
   private lastClockMinuteKey = -1
 
-  constructor(spline: WorldSpline, assets?: AssetRegistry | null, trainPalette?: TrainMaterialPalette | null) {
+  constructor(spline: WorldSpline, assets?: AssetRegistry | null, trainExteriors?: TrainExteriors | null) {
     this.spline = spline
     this.assets = assets ?? null
-    this.trainPalette = trainPalette ?? null
+    this.trainExteriors = trainExteriors ?? null
     this.group.name = 'StationManager'
-    if (this.trainPalette) {
-      for (const id of ['sncf-tgv-m', 'cr220j-fuxing', 'amtrak-avelia-liberty'] as const) {
-        const spec = TRAIN_MODEL_REGISTRY[id] as ParkedTrainModelSpec
-        this.parkedLiveryMats.set(spec.id, createParkedLiveryMaterials(spec, this.trainPalette))
-      }
-    }
     const pbr = getProceduralTextureLibrary()
     const webp = getLoadedPbrLibrary()
     const ashlarPbr = clonePbrSetWithRepeat(webp?.ashlarStone, 0.36, 0.36)
@@ -2345,92 +2326,44 @@ export class StationManager {
       this.heroRibbedGlassMat,
       ...this.chaletPalettes,
       ...this.urbanRegionalMats,
-      ...this.travelerCoatMats,
-      ...this.getAllParkedLiveryMaterials()
+      ...this.travelerCoatMats
     ]
-  }
-
-  private getParkedLiveryMaterials(spec: TrainModelSpec): PassingLiveryMaterials {
-    let mats = this.parkedLiveryMats.get(spec.id)
-    if (!mats) {
-      mats = createParkedLiveryMaterials(spec, this.trainPalette)
-      this.parkedLiveryMats.set(spec.id, mats)
-    }
-    return mats
-  }
-
-  private getAllParkedLiveryMaterials(): THREE.Material[] {
-    const out: THREE.Material[] = []
-    for (const m of this.parkedLiveryMats.values()) {
-      out.push(m.body, m.accent, m.dark, m.headlamp, m.windows)
-    }
-    return out
-  }
-
-  private attachParkedTrainAsync(
-    stationGroup: THREE.Group,
-    trackLocalX: number,
-    spec: ParkedTrainModelSpec,
-    liveryMats: PassingLiveryMaterials
-  ): void {
-    const assets = this.assets
-    if (!assets) return
-    const keys = PASSING_SHAPE_MODELS[spec.passingShape]
-    void Promise.all([assets.loadModel(keys.loco), assets.loadModel(keys.coach)])
-      .then(() => {
-        if (this.disposed || stationGroup.userData.disposed) return
-        const parked = buildParkedNeighborTrain(trackLocalX, spec, assets, liveryMats)
-        if (!parked) return
-        parked.group.visible = !this.trainsInYard.has(stationGroup.userData.stationId)
-        stationGroup.add(parked.group)
-        if (this.asyncCompile && !stationGroup.userData.skipPrecompile) {
-          void this.asyncCompile(parked.group, true).catch(() => undefined)
-        }
-      })
-      .catch(() => undefined)
   }
 
   /** A station whose mapped yard holds trains needs no generic neighbour train. */
   private syncNeighborTrain(stationId: string): void {
     for (const st of this.group.children) {
       if (st.userData.stationId !== stationId) continue
-      for (const o of st.children) if (o.userData.parkedShape) o.visible = !this.trainsInYard.has(stationId)
+      for (const o of st.children) if (o.userData.parkedModelId) o.visible = !this.trainsInYard.has(stationId)
     }
   }
 
   /** Standing trains on the mapped yard tracks around a kit station (yardTrains.ts). */
   public bindYardTrains(stationId: string, cars: readonly YardTrainCar[], group: THREE.Group): () => void {
-    const assets = this.assets
     const st = GLOBAL_STATIONS[getStationIndexById(stationId) - 1]
-    if (!assets || !st || typeof assets.loadModel !== 'function') return () => undefined
+    if (!st) return () => undefined
+    const spec = resolveYardTrainSpec(st.country, st.continentBand)
+    const exterior = this.trainExteriors?.getParked(spec)
+    if (!exterior) return () => undefined
+    const up = new THREE.Vector3(0, 1, 0)
+    const trains = buildParkedCars(
+      cars.map((c) => ({ matrix: new THREE.Matrix4().makeRotationAxis(up, c.yaw).setPosition(c.x, c.y, c.z), part: c.part })),
+      spec,
+      exterior
+    )
+    trains.name = `YardTrains_${stationId}`
     this.trainsInYard.add(stationId)
     this.syncNeighborTrain(stationId)
-    const model = resolveYardTrainModel(st.country, st.continentBand)
-    let trains: THREE.Group | null = null
     let released = false
-    void Promise.all([assets.loadModel(model.loco), assets.loadModel(model.coach)])
-      .then(async () => {
-        if (released || this.disposed) return
-        const up = new THREE.Vector3(0, 1, 0)
-        const built = buildParkedCars(
-          cars.map((c) => ({ matrix: new THREE.Matrix4().makeRotationAxis(up, c.yaw).setPosition(c.x, c.y, c.z), power: c.power })),
-          model,
-          assets,
-          this.getParkedLiveryMaterials(model.spec)
-        )
-        if (!built) return
-        trains = built.group
-        trains.name = `YardTrains_${stationId}`
-        if (this.asyncCompile) await this.asyncCompile(trains, true).catch(() => undefined)
-        if (released || this.disposed) disposeParkedCars(trains)
-        else group.add(trains)
-      })
-      .catch(() => undefined)
+    const show = () => {
+      if (!released && !this.disposed) group.add(trains)
+    }
+    if (this.asyncCompile) this.asyncCompile(trains, true).then(show, show)
+    else show()
     return () => {
       released = true
       this.trainsInYard.delete(stationId)
       this.syncNeighborTrain(stationId)
-      if (!trains?.parent) return
       trains.removeFromParent()
       disposeParkedCars(trains)
     }
@@ -3333,20 +3266,13 @@ export class StationManager {
       if (!isHero) {
         buildGrandTrainShed(staticRoot, desc, yardLayout, yardMats)
       }
-      if (!surveyedYard && yardLayout.parkedTrainTrackLocalX !== null && this.assets) {
-        const parkedSpec = resolveRegionalParkedTrainSpec(desc.country, desc.continentBand)
-        const liveryMats = this.getParkedLiveryMaterials(parkedSpec)
-        const parked = buildParkedNeighborTrain(
-          yardLayout.parkedTrainTrackLocalX,
-          parkedSpec,
-          this.assets,
-          liveryMats
-        )
-        if (parked) {
-          parked.group.visible = !this.trainsInYard.has(desc.stationId)
-          group.add(parked.group)
-        } else if (typeof this.assets.loadModel === 'function') {
-          this.attachParkedTrainAsync(group, yardLayout.parkedTrainTrackLocalX, parkedSpec, liveryMats)
+      if (!surveyedYard && yardLayout.parkedTrainTrackLocalX !== null) {
+        const spec = resolveRegionalParkedTrainSpec(desc.country, desc.continentBand)
+        const exterior = this.trainExteriors?.getParked(spec)
+        if (exterior) {
+          const parked = buildParkedNeighborTrain(yardLayout.parkedTrainTrackLocalX, spec, exterior)
+          parked.visible = !this.trainsInYard.has(desc.stationId)
+          group.add(parked)
         }
       }
 
@@ -3923,11 +3849,11 @@ export class StationManager {
       this.heroRibbedGlassMat,
       ...this.chaletPalettes,
       ...this.urbanRegionalMats,
-      ...this.travelerCoatMats,
-      ...this.getAllParkedLiveryMaterials()
+      ...this.travelerCoatMats
     ])
     const disposedGeoms = new Set<THREE.BufferGeometry>()
     const disposedMats = new Set<THREE.Material>()
+    for (const o of st.group.children) if (o.userData.parkedModelId) disposeParkedCars(o)
     st.group.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
         if (obj.geometry && !obj.userData?.sharedAssetGeom && !disposedGeoms.has(obj.geometry)) {
@@ -3959,10 +3885,6 @@ export class StationManager {
       this.disposeStation(st)
     }
     this.stations.clear()
-    for (const mats of this.parkedLiveryMats.values()) {
-      disposePassingLiveryMaterials(mats)
-    }
-    this.parkedLiveryMats.clear()
     this.clockTex?.dispose()
     this.sapporoBoardTex?.dispose()
     disposeObject3D(this.group)

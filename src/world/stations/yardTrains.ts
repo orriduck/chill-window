@@ -8,7 +8,7 @@ export interface YardTrainCar {
   y: number
   z: number
   yaw: number
-  power: boolean
+  part: 'lead' | 'coach' | 'rear'
 }
 
 /** Draws the standing trains of a kit into its group and returns the cleanup. */
@@ -68,15 +68,15 @@ export function* placeYardTrains(railUse: readonly number[], graph: KitTrackGrap
         continue
       }
       const a = at(run, s - 7), b = at(run, s + 7)
-      train.push({ x: p.x, y: p.y + RAIL_STACK_M, z: p.z, yaw: Math.atan2(b.x - a.x, b.z - a.z), power: false })
+      train.push({ x: p.x, y: p.y + RAIL_STACK_M, z: p.z, yaw: Math.atan2(b.x - a.x, b.z - a.z), part: 'coach' })
     }
     if (train.length < MIN_CARS) continue
     const stretch = Math.floor(gameAlong(run) / STRETCH_M)
     if (spread && stretches.has(stretch)) continue
     stretches.add(stretch)
-    train[0].power = true
+    train[0].part = 'rear'
     train[0].yaw += Math.PI
-    train[train.length - 1].power = true
+    train[train.length - 1].part = 'lead'
     cars.push(...train)
     trains++
   }

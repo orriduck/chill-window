@@ -7,6 +7,7 @@ import { projectLonLat } from '../../src/ui/worldMapData'
 import { AssetRegistry } from '../../src/core/Assets'
 import { TrainConsist } from '../../src/train/TrainConsist'
 import { PassingTrainSystem } from '../../src/train/PassingTrainSystem'
+import { TrainExteriors } from '../../src/train/TrainExteriors'
 import { StationManager } from '../../src/stations/StationBuilder'
 import { CameraRig } from '../../src/camera/CameraRig'
 import { Soundscape } from '../../src/audio/Soundscape'
@@ -23,8 +24,8 @@ export async function boot(e) {
   const saved = loadPersistedJourneyProgress()
   const origin = saved?.routeDistanceM ?? SOUTH_S
   e.assets = new AssetRegistry()
-  await Promise.all(['locomotive','coach-lounge','coach-lounge-lod','coach-sleeper','coach-deluxe','coach-cafe',
-    'passing-avelia-liberty-coach','passing-avelia-liberty-power'].map(k => e.assets.loadModel(k)))
+  await Promise.all(['locomotive','coach-lounge','coach-sleeper','coach-deluxe','coach-cafe',
+    'avelia-coach','avelia-power'].map(k => e.assets.loadModel(k)))
   await (await stationPacks()).ensureWindow(origin)
   e.scene = new T.Scene()
   e.renderer = new T.WebGPURenderer({ canvas: e.canvas })
@@ -38,14 +39,15 @@ export async function boot(e) {
   e.valleyMist = new ValleyMistSystem(e.spline)
   const w = e.worldStreamer = new WorldStreamer(e.spline, null, e.renderFoundation.uniforms)
   e.consist = new TrainConsist(e.assets)
-  const manager = e.stationManager = new StationManager(e.spline, e.assets, e.consist.palette)
+  const exteriors = new TrainExteriors(e.consist.palette, e.assets)
+  const manager = e.stationManager = new StationManager(e.spline, e.assets, exteriors)
   w.setHeroStationBinder((id, root) => manager.bindHeroStationGlb(id, root))
   e.cameraRig = new CameraRig(e.canvas, 1.6)
   e.atmosphere.setShadowCamera(e.cameraRig.camera)
   e.soundscape = new Soundscape()
   e.audioControl = createEngineAudioController({ soundscape: e.soundscape, getStore: store,
     persistJourneySnapshot: () => e.persistJourneySnapshot(), search: '?mute=1' })
-  e.passingTrain = new PassingTrainSystem(e.consist.palette, e.assets)
+  e.passingTrain = new PassingTrainSystem(exteriors)
   e.registerStoreActionsAndSubscriptions()
   e.bootStartMs = performance.now()
   w.setStationKitBooting(true)

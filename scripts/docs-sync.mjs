@@ -57,8 +57,6 @@ export const SCRIPT_DESCRIPTIONS = {
   'assets:build': 'Rebuild Blender GLBs, WebP PBR maps and foliage textures',
   'assets:optimize': 'Meshopt / dedup / prune every GLB',
   'assets:horizons': 'Fill the colour under transparent horizon band texels (no dark fringe)',
-  'assets:passing': 'Rebuild the CR220J, Avelia Liberty and TGV M passing-train GLBs (pure Node, no Blender)',
-  'assets:passing-fit': 'Silhouette IoU and outline error of the passing power cars against traced Commons photos'
 }
 
 export const RETIRED = [

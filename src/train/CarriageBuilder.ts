@@ -993,6 +993,15 @@ function mountCoachShellFromGlb(
   }
 }
 
+function bindEndLamps(cab: THREE.Object3D, palette: TrainMaterialPalette, end: 'lead' | 'rear'): void {
+  cab.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh) || obj.material !== palette.headlampLens) return
+    const top = /top_led_bar/i.test(obj.name || '')
+    if (end === 'lead') obj.material = top ? palette.headlampTopBar : palette.headlampLens
+    else obj.material = top ? palette.rearTopBar : palette.tailLampLens
+  })
+}
+
 /**
  * 1. Lead Streamlined Locomotive — Sculpted Blender Snowpiercer-meets-Orient-Express Grand Locomotive
  */
@@ -1016,11 +1025,7 @@ export function buildLocomotive(
   if (assets && assets.hasModel(powerKey)) {
     const locoGlb = exteriorModel(assets, powerKey, true)
     palette.bindGlbMaterials(locoGlb)
-    locoGlb.traverse((obj) => {
-      if (obj instanceof THREE.Mesh && obj.material === palette.headlampLens && /top_led_bar/i.test(obj.name || '')) {
-        obj.material = palette.headlampTopBar
-      }
-    })
+    bindEndLamps(locoGlb, palette, 'lead')
     const isWheelNode = (o: THREE.Object3D) => /^wheel_axle_\d+$/i.test(o.name || '')
     const bogiesNode = locoGlb.getObjectByName('bogies') ?? null
     const pantographNode = locoGlb.getObjectByName('pantograph') ?? null
@@ -1588,7 +1593,8 @@ function extractCoachShellPartsFromModel(
   palette: TrainMaterialPalette,
   instGlassMat: THREE.Material,
   instSkylightMat: THREE.Material,
-  ownGlassMaterials: boolean
+  ownGlassMaterials: boolean,
+  end?: 'lead' | 'rear'
 ): InstancedCoachExteriorPart[] {
   const parts: InstancedCoachExteriorPart[] = []
 
@@ -1617,6 +1623,7 @@ function extractCoachShellPartsFromModel(
   }
 
   palette.bindGlbMaterials(shell)
+  if (end) bindEndLamps(shell, palette, end)
 
   shell.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh)) return
@@ -1740,8 +1747,6 @@ export function extractInstancedCoachExteriorPools(
       instSkylightMat,
       true
     )
-    // The parked set still uses the low-detail asset. The player's coach keeps its
-    // windows, running gear and lettering throughout the entire zoom range.
     return { common, lod0 }
   }
 
@@ -1769,6 +1774,17 @@ export function extractInstancedCoachExteriorPools(
       }
     ]
   }
+}
+
+/** A driving car of the player's model as instanced parts, nose along +Z. */
+export function extractInstancedCab(
+  palette: TrainMaterialPalette,
+  assets: AssetRegistry,
+  end: 'lead' | 'rear'
+): InstancedCoachExteriorPart[] {
+  const glass = createWindowGlazingMaterial(palette.shared, uniform(1.0), false)
+  const cab = exteriorModel(assets, palette.spec.assetPack.locomotiveModel, end === 'lead')
+  return extractCoachShellPartsFromModel(cab, `InstancedCab_${end}`, palette, glass, glass, true, end)
 }
 
 /**
@@ -3122,18 +3138,7 @@ export function buildRearLocomotive(
     const rearLocoGlb = exteriorModel(assets, powerKey)
     palette.bindGlbMaterials(rearLocoGlb)
 
-    // Convert forward white LED headlamps to authentic subtle red LED rear tail-lights (darkening upper brow headlight!)
-    rearLocoGlb.traverse((obj) => {
-      if (!(obj instanceof THREE.Mesh)) return
-      const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material
-      if (mat === palette.headlampLens) {
-        if (/top_led_bar/i.test(obj.name || '')) {
-          obj.material = palette.rearTopBar
-        } else {
-          obj.material = palette.tailLampLens
-        }
-      }
-    })
+    bindEndLamps(rearLocoGlb, palette, 'rear')
 
     const isWheelNode = (o: THREE.Object3D) => /^wheel_axle_\d+$/i.test(o.name || '')
     const bogiesNode = rearLocoGlb.getObjectByName('bogies') ?? null
