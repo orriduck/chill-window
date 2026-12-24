@@ -28,55 +28,122 @@ from foundry_common import (
     make_pbr_material,
 )
 
-# Stationed sections (metres aft of tip, crown, chin, half breadth). The first two are
-# sampled from the side traces in docs/landscape/train/refs/passing. Fit the common
-# 18 m underframe without scaling wheels, sockets or the pantograph contact height.
-SECTIONS = {
-    "avelia": [
-        (0, 1.21, 0.86, 0.12),
-        (0.035, 1.32, 0.67, 0.35),
-        (0.13, 1.40, 0.54, 0.59),
-        (0.35, 1.52, 0.48, 0.81),
-        (0.68, 1.69, 0.47, 0.998),
-        (1.0, 1.85, 0.47, 1.138),
-        (1.52, 2.09, 0.52, 1.317),
-        (2.19, 2.42, 0.64, 1.44),
-        (2.91, 2.91, 0.814, 1.49),
-        (3.34, 3.22, 0.925, 1.51),
-        (3.94, 3.49, 0.96, 1.52),
-        (4.68, 3.58, 0.96, 1.52),
-    ],
-    "inoui": [
-        (0, 1.34, 0.89, 0.23),
-        (0.052, 1.49, 0.70, 0.489),
-        (0.14, 1.602, 0.632, 0.691),
-        (0.38, 1.727, 0.593, 0.89),
-        (0.754, 1.932, 0.591, 1.061),
-        (1.25, 2.17, 0.634, 1.251),
-        (1.84, 2.52, 0.72, 1.39),
-        (2.57, 3.08, 0.80, 1.474),
-        (3.22, 3.682, 0.955, 1.512),
-        (3.67, 3.99, 0.96, 1.52),
-        (4.21, 4.196, 0.96, 1.52),
-        (5.275, 4.28, 0.96, 1.52),
-    ],
-    # The FXD3D has a dedicated horizontal-section loft below.
-    "cr220j": [(0, 3.95, 0.98, 1.52)],
+# Broadside picks in source pixels: X, top, bottom of the nose, fitted half-width
+# in metres. See player-fleet.md for the exact photographs, raster sizes and
+# the limits of fitting a silhouette without camera calibration.
+PROFILE_TRACES = {
+    "avelia": (
+        620,
+        360,
+        3.58,
+        [
+            (113, 548, 579, 0.29),
+            (114, 545, 581, 0.46),
+            (117, 542, 582, 0.592),
+            (124, 537, 583, 0.705),
+            (140, 527, 585, 0.866),
+            (158, 518, 591, 1.009),
+            (184, 507, 600, 1.139),
+            (207, 496, 601, 1.247),
+            (233, 484, 601, 1.332),
+            (259, 473, 596, 1.392),
+            (285, 460, 592, 1.438),
+            (316, 442, 586, 1.47),
+            (353, 420, 581, 1.49),
+            (392, 398, 579, 1.506),
+            (423, 384, 579, 1.515),
+            (454, 373, 580, 1.52),
+            (485, 365, 581, 1.52),
+            (517, 361, 582, 1.52),
+            (534, 360, 582, 1.52),
+        ],
+    ),
+    "inoui": (
+        358,
+        28,
+        4.28,
+        [
+            (1026, 282, 312, 0.382),
+            (1025, 278, 315, 0.520),
+            (1021, 272, 318, 0.64),
+            (1014, 266, 320, 0.76),
+            (999, 257, 323, 0.907),
+            (978, 245, 330, 1.043),
+            (955, 234, 348, 1.166),
+            (925, 219, 349, 1.28),
+            (892, 203, 348, 1.363),
+            (859, 186, 344, 1.414),
+            (822, 166, 333, 1.454),
+            (778, 141, 331, 1.485),
+            (741, 122, 330, 1.498),
+            (707, 104, 330, 1.51),
+            (670, 85, 330, 1.515),
+            (635, 68, 330, 1.52),
+            (600, 54, 330, 1.52),
+            (565, 42, 330, 1.52),
+            (527, 33, 330, 1.52),
+            (482, 28, 330, 1.52),
+            (455, 28, 330, 1.52),
+        ],
+    ),
 }
+SECTIONS = {"cr220j": [(0, 3.95, 0.98, 1.52)]}
+for name, (rail, roof_y, height, picks) in PROFILE_TRACES.items():
+    scale = height / (rail - roof_y)
+    SECTIONS[name] = [
+        (abs(x - picks[0][0]) * scale, (rail - y) * scale, (rail - bottom) * scale, w)
+        for x, y, bottom, w in picks
+    ]
 
 
 def section_at(model, u):
+    """Monotone Hermite interpolation. Suppress overshoot at skirt and roof extrema."""
     keys = SECTIONS[model]
-    for a, b in zip(keys, keys[1:]):
-        if u <= b[0]:
-            return tuple(v + (w - v) * (u - a[0]) / (b[0] - a[0]) for v, w in zip(a[1:], b[1:]))
+    for i, (a, b) in enumerate(zip(keys, keys[1:])):
+        if u > b[0]:
+            continue
+        span = b[0] - a[0]
+        t = (u - a[0]) / span
+
+        def slope(j, k):
+            left, mid = keys[max(0, j - 1)], keys[j]
+            if j == len(keys) - 1:
+                return 0
+            right = keys[j + 1]
+            after = (right[k] - mid[k]) / (right[0] - mid[0])
+            if j == 0:
+                return after
+            before = (mid[k] - left[k]) / (mid[0] - left[0])
+            return 2 * before * after / (before + after) if before * after > 0 else 0
+
+        return tuple(
+            a[k]
+            + (b[k] - a[k]) * t * t * (3 - 2 * t)
+            + span * t * (1 - t) * ((1 - t) * slope(i, k) - t * slope(i + 1, k))
+            for k in (1, 2, 3)
+        )
     return keys[-1][1:]
 
 
-def lettering(model, parent, side, x, y, z, size, material):
+def cab_surface(model, u, angle, offset=0):
+    """One continuous surface for the skin, its glass, the seals and the access panels."""
+    crown, base, breadth = section_at(model, u)
+    blend = min(1, u / 2.2)
+    blend = blend * blend * (3 - 2 * blend)
+    exponent = (0.405 + 0.225 * blend) if model == "avelia" else (0.36 + 0.18 * blend)
+
+    def corner(t):
+        return math.copysign(abs(t) ** exponent, t)
+
+    rise = corner(math.cos(angle))
+    x = (breadth + offset) * corner(math.sin(angle)) * (1 - 0.11 * max(0, rise) ** 3)
+    return x, base + (1 + rise) * 0.5 * (crown - base) + offset * rise
+
+
+def lettering(model, parent, side, x, y, z, size, material, text=None):
     """Flat factory-applied service mark with metric UVs on the flank."""
     font = bpy.data.curves.new("service", "FONT")
-    font.body = {"inoui": "inOUI", "avelia": "acela", "cr220j": "CR"}[model]
+    font.body = text or {"inoui": "inOUI", "avelia": "acela", "cr220j": "CR"}[model]
     font.resolution_u = 3
     font.align_x, font.align_y = "CENTER", "CENTER"
     font.shear = 0.18 if model == "cr220j" else 0
@@ -95,21 +162,33 @@ def lettering(model, parent, side, x, y, z, size, material):
 
 def cab_fittings(model, hull, mats, tip):
     """Conform the glazing, bezels, light lenses and seals to the individual cab cross sections."""
-    exponent = {"avelia": 0.63, "inoui": 0.54}[model]
 
     def point(u, angle, offset):
-        crown, base, breadth = section_at(model, u)
-        sx = math.sin(angle)
-        sy = math.cos(angle)
-        rise = math.copysign(abs(sy) ** exponent, sy)
-        h = (1 + rise) / 2
-        x = (breadth + offset) * math.copysign(abs(sx) ** exponent, sx) * (1 - 0.11 * max(0, rise) ** 3)
-        return (x, base + h * (crown - base) + offset * rise, tip - u + offset * 0.3)
+        x, y = cab_surface(model, u, angle, offset)
+        return x, y, tip - u
+
+    def side_outline(pixels):
+        # Side glazing and panel lines use the same registration as the loft.
+        rail, roof, height, picks = PROFILE_TRACES[model]
+        scale = height / (rail - roof)
+        curve = []
+        for x, upper, lower in pixels:
+            u = abs(x - picks[0][0]) * scale
+            top, base, _ = section_at(model, u)
+
+            def angle(y):
+                rise = 2 * ((rail - y) * scale - base) / (top - base) - 1
+                return math.acos(
+                    math.copysign(abs(rise) ** (1 / (0.63 if model == "avelia" else 0.54)), rise)
+                )
+
+            curve.append((u, angle(upper), angle(lower)))
+        return curve
 
     def patch(name, outline, mat, offset, side=1, n=18):
         rows = []
         for (a, l, r), (b, ll, rr) in zip(outline, outline[1:]):
-            steps = 1 if a > 4.2 else max(1, math.ceil((b - a) / 0.115))
+            steps = max(1, math.ceil((b - a) / 0.144))
             for j in range(steps):
                 t = j / steps
                 left, right = (1 - t) * l + t * ll, (1 - t) * r + t * rr
@@ -142,40 +221,80 @@ def cab_fittings(model, hull, mats, tip):
     if model == "avelia":
         mask(
             "blue_visor",
-            [(1.89, 0.19), (2.22, 0.666), (2.46, 1.03), (2.88, 1.11), (3.54, 1.09), (4.46, 0.91)],
+            [
+                (1.91, 0.125),
+                (2.29, 0.554),
+                (2.72, 0.928),
+                (3.19, 1.11),
+                (3.62, 1.064),
+                (4.34, 0.978),
+                (5.10, 0.901),
+            ],
             "ext_swiss_red",
             0.010,
         )
         mask(
             "black_chevron",
-            [(1.615, 0.061), (1.725, 0.295), (2.225, 0.74), (3.0, 0.732), (3.58, 0.632)],
+            [(1.83, 0.048), (2.04, 0.297), (2.63, 0.71), (3.6, 0.688), (4.34, 0.626)],
             "ext_slate_dark",
             0.018,
         )
-        glazing = [(2.09, 0.412), (2.23, 0.623), (3.17, 0.604), (3.33, 0.53)]
-        lamp = [(0.882, 0.743, 0.855), (0.994, 0.629, 0.986), (1.30, 0.725, 1.058), (1.972, 1.007, 1.094)]
-        quarter = [(3.12, 1.225, 1.32), (3.49, 1.076, 1.391), (4.18, 1.02, 1.386), (4.23, 1.08, 1.321)]
-        mask("upper_signal", [(3.672, 0.132), (3.766, 0.179), (3.87, 0.14)], "ext_slate_dark", 0.037)
-        mask("upper_lamp", [(3.714, 0.107), (3.785, 0.121)], "headlamp_lens", 0.052)
+        glazing = [(2.49, 0.445), (2.67, 0.626), (3.91, 0.59), (4.14, 0.506)]
+        lamp = [(0.85, 0.742, 0.798), (0.998, 0.61, 0.961), (1.32, 0.727, 1.018), (2.17, 1.036, 1.085)]
+        quarter = side_outline(
+            [
+                (345, 444, 448),
+                (349, 439, 453),
+                (358, 435, 460),
+                (394, 424, 469),
+                (405, 424, 469),
+                (411, 429, 465),
+            ]
+        )
+        mask("upper_signal", [(4.53, 0.109), (4.78, 0.163), (4.96, 0.122)], "ext_slate_dark", 0.037)
+        mask("upper_lamp", [(4.6, 0.107), (4.72, 0.121)], "headlamp_lens", 0.052)
     else:
         mask(
             "black_brow",
-            [(1.571, 0.09), (1.725, 0.386), (2.196, 0.709), (3.153, 0.709), (3.514, 0.643)],
+            [(1.698, 0.077), (1.88, 0.382), (2.884, 0.753), (4.78, 0.68), (5.114, 0.627)],
             "ext_slate_dark",
             0.017,
         )
-        glazing = [(2.137, 0.453), (2.286, 0.614), (3.209, 0.583), (3.41, 0.519)]
-        lamp = [(0.87, 0.677, 0.751), (0.99, 0.599, 0.897), (1.316, 0.71, 0.957), (1.986, 0.951, 1.03)]
-        quarter = [(3.52, 1.22, 1.251), (3.85, 1.072, 1.326), (4.544, 0.962, 1.349), (4.62, 1.042, 1.292)]
-        mask("high_light_cowl", [(3.697, 0.292), (3.813, 0.241), (3.889, 0.107)], "ext_dark_steel", 0.026)
-        mask("upper_lamp", [(3.729, 0.228), (3.785, 0.211)], "headlamp_lens", 0.039)
+        glazing = [(2.704, 0.542), (2.855, 0.66), (4.72, 0.596), (4.875, 0.52)]
+        lamp = [(1.035, 0.656, 0.706), (1.185, 0.537, 0.864), (1.61, 0.701, 0.961), (2.699, 1.016, 1.069)]
+        quarter = side_outline(
+            [
+                (706, 143, 153),
+                (701, 137, 160),
+                (687, 130, 166),
+                (625, 115, 175),
+                (611, 116, 174),
+                (602, 122, 169),
+                (595, 133, 160),
+            ]
+        )
+        mask(
+            "high_light_cowl",
+            [(5.21, 0.282), (5.45, 0.314), (5.65, 0.266), (5.69, 0.171)],
+            "ext_dark_steel",
+            0.026,
+        )
+        mask("upper_lamp", [(5.303, 0.234), (5.419, 0.213)], "headlamp_lens", 0.039)
     mask("windscreen_seal", glazing, "ext_rubber", 0.026)
-    mask("windscreen", [(u, w - 0.04) for u, w in glazing], "glass_window", 0.047)
+    mask("windscreen", [(u, w - 0.04) for u, w in glazing], "driver_glass", 0.041)
     # Rounded coupler hatch. Its top seam crosses the crown ahead of the lamps.
-    hatch = 0.65 if model == "avelia" else 0.61
+    hatch = 0.513 if model == "avelia" else 0.585
     mask("hatch_top", [(hatch, 0.803), (hatch + 0.018, 0.803)], "ext_rubber", 0.018)
     for side in (-1, 1):
-        patch("cab_quarter", quarter, "ext_slate_dark", 0.016, side, 10)
+        patch("cab_quarter", quarter, "ext_rubber", 0.019, side, 10)
+        patch(
+            "quarter_light",
+            [(u, l + (r - l) * 0.13, r - (r - l) * 0.13) for u, l, r in quarter],
+            "driver_glass",
+            0.031,
+            side,
+            8,
+        )
         patch("headlight_pocket", lamp, "ext_rubber", 0.026, side, 10)
         patch(
             "fairing_lens", [(u, l + 0.025, r - 0.025) for u, l, r in lamp], "ext_dark_steel", 0.036, side, 8
@@ -183,7 +302,11 @@ def cab_fittings(model, hull, mats, tip):
         add_tube(
             "service_joint",
             [
-                point(2.14 + 0.34 * math.sin(t), side * t, 0.023)
+                point(
+                    (1.425 if model == "avelia" else 1.911) + 0.291 * math.sin(t) + 0.255 * (t - 1.3),
+                    side * t,
+                    0.018,
+                )
                 for t in (0.87, 1.02, 1.24, 1.49, 1.57, 1.72, 1.98, 2.21)
             ],
             radius=0.006,
@@ -221,7 +344,7 @@ def cab_fittings(model, hull, mats, tip):
         )
         add_tube(
             "blade",
-            [point(u0 + j * 0.072, side * (0.07 + 0.035 * j), 0.061) for j in range(11)],
+            [point(u0 + j * 0.109, side * (0.07 + 0.035 * j), 0.061) for j in range(11)],
             radius=0.012,
             radial_segments=6,
             material=mats["ext_rubber"],
@@ -249,6 +372,55 @@ def cab_fittings(model, hull, mats, tip):
         )
 
 
+def tgv_power_flank(wall, side, mats):
+    """SNCF production 1005 broadside. The service door is blind and the inlet follows the roof."""
+    rot = (0, side * math.pi / 2, 0)
+    steel, dark = mats["ext_dark_steel"], mats["ext_slate_dark"]
+
+    def strip(name, x, y, z, w, h, length, mat):
+        add_box(name, (w, h, length), (side * x, y, z), material=mat, parent=wall, bevel=0)
+
+    def frame(name, x, y, z, length, h, mat):
+        add_rounded_frame(
+            name, length, h, 0.019, 0.024, min(0.082, h * 0.20), 3, (side * x, y, z), rot, mat, wall, 0
+        )
+
+    frame("service_door", 1.519, 2.29, 2.54, 0.623, 1.968, steel)
+    for z in [2.09, 2.985]:
+        strip("handhold_gutter", 1.523, 2.32, z, 0.019, 1.66, 0.077, steel)
+        add_tube(
+            "vertical_grip",
+            [(side * x, y, z) for x, y in [(1.519, 1.52), (1.578, 1.6), (1.578, 3.04), (1.519, 3.12)]],
+            radius=0.021,
+            radial_segments=6,
+            material=mats["ext_ivory"],
+            parent=wall,
+        )
+    for y in [1.58, 2.48]:
+        strip("lock", 1.543, y, 2.42, 0.036, 0.052, 0.183, dark)
+    for y in [1.148, 0.897, 0.655]:
+        strip("well", 1.38, y, 2.54, 0.10, 0.18, 0.575, dark)
+        strip("step", 1.41, y - 0.08, 2.54, 0.132, 0.045, 0.571, mats["ext_ivory"])
+    # A shallow charcoal sill with removable access panels below the white flank.
+    strip("skirt", 1.344, 0.965, -2.34, 0.136, 0.511, 13.20, steel)
+    strip("sill_joint", 1.435, 1.218, -2.34, 0.023, 0.023, 13.20, dark)
+    for z in (-8.42, -6.43, -4.44, -2.45, -0.46, 1.53, 2.76):
+        strip("break", 1.415, 0.965, z, 0.013, 0.501, 0.021, dark)
+    for z in (-7.3, -5.4, -3.4, -1.36, 0.67, 2.13):
+        strip("catch", 1.417, 1.053, z, 0.015, 0.033, 0.095, dark)
+    # A single high register with regularly spaced aluminium louvres.
+    for z in (-7.47, -4.95, -2.43, 0.09):
+        length = 2.464
+        for r in range(10):
+            y = 3.592 + r * 0.050
+            h = (y - 0.713) / (4.28 - 0.713)
+            a = 2 * h - 1
+            x = 1.52 * (1 - a ** (2 / 0.54)) ** (0.54 / 2) * (1 - 0.11 * a**3)
+            strip("intake", x + 0.016, y, z, 0.031, 0.028, length, steel)
+    lettering("inoui", wall, side, 1.534, 2.276, -0.79, 1.26, mats["ext_swiss_red"], "inOui")
+    lettering("inoui", wall, side, 1.535, 2.83, -0.79 + side * 0.918, 0.412, mats["ext_swiss_red"], "TGV")
+
+
 def power(model, root, mats):
     hull = make_group("chassis", parent=root)
     roof = make_group("roof", parent=root)
@@ -260,7 +432,7 @@ def power(model, root, mats):
 
         build_fxd3d(root, hull, roof, panto, mats)
         return
-    build_power_roof(mats, roof, panto)
+    build_power_roof(mats, roof, panto, giruno_shroud=False)
     crown = SECTIONS[model][-1][1]
     if crown > 3.58:
         roof.location.z = crown - 3.58
@@ -274,28 +446,76 @@ def power(model, root, mats):
     count = 56
     rings = []
     tip = 9.55
+    mats["driver_glass"] = make_pbr_material(
+        "driver_glass", "#34404b", roughness=0.204, metallic=0.27, coat_weight=0.56
+    )
     cab_fittings(model, hull, mats, tip)
-    us = sorted({i * 0.18 for i in range(31)} | {s[0] for s in SECTIONS[model]} | {6.35, 6.42, 17.25, 18.51})
+    # The auxiliary equipment lives between the power bogies. Each sloping skirt
+    # is part of the cab itself, clear of the running gear and its central well.
+    for side in (-1, 1):
+        for i in range(5):
+            add_box(
+                "equipment_case",
+                (0.56, 0.451, 1.042),
+                (side * 1.105, 0.583, -2.27 + i * 1.073),
+                material=mats["pinstripe" if model == "avelia" else "ext_dark_steel"],
+                parent=hull,
+                bevel=0.024,
+                bevel_segments=1,
+            )
+            add_box(
+                "handle",
+                (0.015, 0.028, 0.167),
+                (side * 1.39, 0.555, -2.27 + i * 1.073),
+                material=mats["ext_ivory"],
+                parent=hull,
+                bevel=0,
+            )
+    # Keep the shaped end under the rubber diaphragm on curves and on straight track.
+    joint = make_group("rear_collar", parent=hull)
+    scale_y = crown / 3.58
+    add_box(
+        "seal",
+        (2.55, 2.58 * scale_y, 0.715),
+        (0, 2.236 * scale_y, -9.163),
+        material=mats["ext_rubber"],
+        parent=joint,
+        bevel=0.097,
+    )
+    for i in range(5):
+        add_rounded_frame(
+            "diaphragm",
+            2.42,
+            2.2 * scale_y,
+            0.145,
+            0.064,
+            0.282,
+            3,
+            (0, 2.26 * scale_y, -8.962 - i * 0.104),
+            material=mats["ext_rubber"],
+            parent=joint,
+            bevel=0,
+        )
+    key_stations = {s[0] for s in SECTIONS[model]}
+    # Avoid quantising adjacent rings onto each other in the Meshopt export.
+    us = sorted(
+        key_stations
+        | {u for u in (i * 0.174 for i in range(42)) if min(abs(k - u) for k in key_stations) > 0.041}
+        | {7.5, 17.25, 18.51}
+    )
     for u in us:
-        top, base, width = section_at(model, u)
         ring = []
         for i in range(count):
-            a = math.tau * i / count
-
-            def curve(t):
-                return math.copysign(abs(t) ** ({"avelia": 0.63, "inoui": 0.54}[model]), t)
-
-            h = (1 + curve(math.sin(a))) / 2
-            x = width * curve(math.cos(a)) * (1 - 0.11 * max(0, 2 * h - 1) ** 3)
-            ring.append(skin.verts.new((x, base + h * (top - base), tip - u)))
+            x, y = cab_surface(model, u, math.pi / 2 - math.tau * i / count)
+            ring.append(skin.verts.new((x, y, tip - u)))
         rings.append(ring)
     for j, (front, back) in enumerate(zip(rings, rings[1:])):
         u = (us[j] + us[j + 1]) / 2
         for i in range(count):
             n = (i + 1) % count
             face = skin.faces.new((front[i], back[i], back[n], front[n]))
-            x, y, z = face.calc_center_median()
-            top, base, w = section_at(model, u)
+            y = face.calc_center_median().y
+            top, base, _ = section_at(model, u)
             h = (y - base) / (top - base)
             trim = 0
             # Follow a single strip of the loft around the chin. A horizontal
@@ -303,13 +523,13 @@ def power(model, root, mats):
             if h < 0.084 and u > 0.69:
                 trim = 1
             if model == "avelia":
-                if h > 0.80 and u >= 3.27:
+                if h > 0.80 and u >= 4.34:
                     trim = 2
-                if 0.073 < h < 0.11 and u > 5.52:
+                if h < 0.071 and u > 5.23:
                     trim = 5
             elif model == "inoui":
-                if h < 0.119 and u > 0.56:
-                    trim = 3
+                if h < 0.159 and u > 0.56:
+                    trim = 1
             face.material_index = trim
     skin.faces.new(rings[0])
     skin.faces.new(list(reversed(rings[-1])))
@@ -319,6 +539,9 @@ def power(model, root, mats):
     for side in (-1, 1):
         wall = make_group("wall_left" if side > 0 else "wall_right", parent=root)
         glass = make_group("window_left" if side > 0 else "window_right", parent=root)
+        if model == "inoui":
+            tgv_power_flank(wall, side, mats)
+            continue
         # Sealed service door, framed cab quarter light and ventilation louvers.
         rot = (0, side * math.pi / 2, 0)
         add_rounded_frame(
@@ -355,41 +578,53 @@ def power(model, root, mats):
             wall,
             side,
             1.526,
-            1.91 if model == "avelia" else 2.18,
-            -0.73 if model == "avelia" else 1.37,
-            1.04 if model == "avelia" else 0.64,
+            1.91,
+            -0.73,
+            1.04,
             mats["ext_swiss_red"],
         )
-        if model == "avelia":
-            for i in range(3):
-                add_tube(
-                    "acela_fin",
-                    [
-                        (side * 1.538, 2.53 - i * 0.185 - 0.48 * t, 1.52 - 0.21 * i - 0.80 * t + 0.24 * t * t)
-                        for t in (0, 0.25, 0.50, 0.75, 1)
-                    ],
-                    radius=0.047,
-                    radial_segments=6,
-                    material=mats["ext_swiss_red"],
-                    parent=wall,
-                )
-            add_box(
-                "red_keyline",
-                (0.023, 0.042, 11.64),
-                (side * 1.507, 1.495, -2.56),
-                material=mats["pinstripe"],
+        # Three separate tapered vanes. They sit ahead of the word on both sides.
+        for i in range(3):
+            vane = []
+            for k in range(13):
+                t = k / 12
+                z = -0.73 + side * (1.22 + 0.89 * t)
+                y = 2.76 - i * 0.25 - (0.59 - i * 0.11) * t - 0.29 * t * t
+                half = 0.108 * math.sin(math.pi * t) ** 0.55 + 0.005
+                vane.append([(side * 1.534, y + dy, z) for dy in (-half, half)])
+            add_loft(
+                "acela_fin",
+                vane,
+                closed_ring=False,
+                cap_start=False,
+                cap_end=False,
+                material=mats["ext_swiss_red"],
                 parent=wall,
+                u_scale=0.21,
+                v_scale=1.15,
             )
-        else:
-            for i in range(18):
-                add_box(
-                    "upper_grille",
-                    (0.045, 0.29, 0.032),
-                    (side * 1.392, 3.905, -6.71 + i * 0.308),
-                    rot=(0, 0, side * 0.38),
-                    material=mats["ext_dark_steel"],
-                    parent=wall,
-                )
+        for y, h, z, length, key, x in [
+            (1.067, 0.055, -2.99, 11.8, "pinstripe", 1.482),
+            (0.649, 0.185, -3.00, 11.82, "pinstripe", 1.288),
+            (1.602, 0.447, -7.22, 3.41, "ext_swiss_red", 1.492),
+        ]:
+            add_box("rocker", (0.061, h, length), (side * x, y, z), material=mats[key], parent=wall)
+        # Flush, framed service hatches on the tapered snout.
+        for z, y, w, h, x in [(6.31, 1.462, 0.437, 0.243, 1.472), (5.57, 1.442, 0.447, 0.534, 1.487)]:
+            add_rounded_frame(
+                "service_access",
+                w,
+                h,
+                0.011,
+                0.016,
+                0.042,
+                3,
+                (side * x, y, z),
+                rot,
+                mats["ext_dark_steel"],
+                wall,
+                0,
+            )
         for k in range(3):
             add_box(
                 "recess",
@@ -397,10 +632,9 @@ def power(model, root, mats):
                 (side * 1.50, 0.72 + k * 0.16, 3.34),
                 material=mats["ext_dark_steel"],
                 parent=wall,
+                bevel=0,
             )
-        # Different equipment bays and ventilation paths along the two power cars.
-        vents = {"avelia": (-6.4, -4.1, -1.8, 0.5), "inoui": (-6.15, -1.24)}
-        for z in vents[model]:
+        for z in (-6.4, -4.1, -1.8, 0.5):
             add_box(
                 "intake",
                 (0.055, 0.48, 2.08),
@@ -408,6 +642,7 @@ def power(model, root, mats):
                 material=mats["ext_slate_dark"],
                 parent=wall,
                 bevel=0.02,
+                bevel_segments=1,
             )
             for row in range(6):
                 add_box(
@@ -417,7 +652,67 @@ def power(model, root, mats):
                     rot=(0, 0, side * 0.27),
                     material=mats["ext_dark_steel"],
                     parent=wall,
+                    bevel=0,
                 )
+
+
+# Fitted to the reference sections. Heights are metres above the rail head.
+# The door threshold and the lower saloon floor are two different levels.
+TGV_LOWER, TGV_UPPER = 0.30, 2.25
+TGV_STEP, TGV_ENTRY = 0.617, 6.93
+
+
+def tgv_underbody(root, mats):
+    """Suspended trough between the two Jacobs trucks. Both ends rise clear of the axle boxes."""
+    tub = make_group("lower_tub", parent=root)
+    profile = [
+        (-1.516, 0.30),
+        (-1.498, 0.267),
+        (-1.424, 0.219),
+        (-1.272, 0.197),
+        (1.272, 0.197),
+        (1.424, 0.219),
+        (1.498, 0.267),
+        (1.516, 0.30),
+    ]
+    rings = []
+    for z, rise in [
+        (-8.99, 0.80),
+        (-7.72, 0.80),
+        (-7.52, 0.38),
+        (-7.32, 0),
+        (7.32, 0),
+        (7.52, 0.38),
+        (7.72, 0.80),
+        (8.99, 0.80),
+    ]:
+        rings.append([(x, y + rise, z) for x, y in profile])
+    add_loft(
+        "well", rings, material=mats["ext_dark_steel"], parent=tub, u_scale=3.12, v_scale=18, closed_ring=True
+    )
+    for s in (-1, 1):
+        add_box(
+            "step_nosing",
+            (0.16, 0.044, 0.92),
+            (s * 1.457, TGV_STEP - 0.022, TGV_ENTRY),
+            material=mats["ext_ivory"],
+            parent=tub,
+        )
+        add_box(
+            "step_nosing",
+            (0.16, 0.044, 0.92),
+            (s * 1.457, TGV_STEP - 0.022, -TGV_ENTRY),
+            material=mats["ext_ivory"],
+            parent=tub,
+        )
+        add_box(
+            "solebar",
+            (0.038, 0.18, 14.74),
+            (s * 1.51, 0.38, 0),
+            material=mats["ext_dark_steel"],
+            parent=tub,
+            bevel=0.016,
+        )
 
 
 def coach(model, root, mats):
@@ -475,26 +770,46 @@ def coach(model, root, mats):
                 (0, crown + 0.062, z - 1.1 + i * 0.20),
                 material=mats["ext_slate_dark"],
                 parent=roof,
+                bevel=0 if duplex else 0.008,
             )
     if duplex:
-        add_box("interdeck", (2.9, 0.06, 17.9), (0, 2.26, 0), material=mats["ext_dark_steel"], parent=floor)
+        tgv_underbody(root, mats)
+        add_box(
+            "interdeck",
+            (2.9, 0.06, 17.9),
+            (0, TGV_UPPER - 0.03, 0),
+            material=mats["ext_dark_steel"],
+            parent=floor,
+        )
     rows = {
-        "inoui": [(1.44, 0.64, 1.24), (3.32, 0.73, 1.32)],
+        "inoui": [(TGV_LOWER + 1.07, 0.64, 1.24), (TGV_UPPER + 1.07, 0.73, 1.32)],
         "avelia": [(2.34, 0.84, 1.83)],
         "cr220j": [(2.34, 0.91, 1.48)],
     }[model]
     make_group("window_right", parent=root)
     make_group("wall_right", parent=root)
     centres = [2.2 * i for i in range(-3, 4)]
-    day = [(y, h, [(z, w) for z in centres]) for y, h, w in rows]
+    day = [(y, h, [(z, w) for z in centres if not duplex or y > 2 or abs(z) < 6]) for y, h, w in rows]
     coach_flank(model, root, mats, shoulder, day, "left")
-    if model == "cr220j":
+    if model in ("cr220j", "avelia"):
         # Keep the same cantrail, door tooling and belt line. Berth and
         # suite openings are sized and centred on the actual roller blinds.
         kits = make_group("night_kit", parent=root)
         coach_flank(model, kits, mats, shoulder, [(2.13, 0.66, [(z, 1.08) for z in centres])], "berth")
         suite = [(z + dz, w) for z in (-5, 0, 5) for dz, w in ((-1.35, 1.88), (0.72, 1.62))]
         coach_flank(model, kits, mats, shoulder, [(2.32, 1.04, suite)], "suite")
+        if model == "avelia":
+            # The right wall rotates through pi at assembly. Mirror the
+            # asymmetric openings so the two short rows meet the pod blinds.
+            pods = [(-z + 0.14, 0.44) for z in (2.2, 4.4, 6.6)]
+            coach_flank(
+                model,
+                kits,
+                mats,
+                shoulder,
+                [(2.13, 0.66, [(-z, 1.08) for z in (-4.4, -2.2, 0)]), (1.82, 0.48, pods), (2.80, 0.48, pods)],
+                "pods",
+            )
     cabin_kit(model, root, mats, rows)
 
 
@@ -504,35 +819,65 @@ def coach_flank(model, root, mats, shoulder, rows, layout):
     wall = make_group("wall_" + layout, parent=root)
     glass = make_group("window_" + layout, parent=root)
     rot = (0, math.pi / 2, 0)
-    bottom = 0.34 if duplex else 0.89
+    bottom = TGV_LOWER if duplex else 0.89
+    door_z = TGV_ENTRY if duplex else 8.30
+    door_y = TGV_STEP + 0.95 if duplex else 2.09
     mid = (shoulder + bottom) / 2
-    holes = [(z, y - mid, w, h) for y, h, bays in rows for z, w in bays]
-    holes += [(z, 2.09 - mid, 0.84, 1.90) for z in (-8.3, 8.3)]
+    # +90° around Y maps the wall builder's local X to negative car Z.
+    holes = [(-z, y - mid, w, h) for y, h, bays in rows for z, w in bays]
+    holes += [(z, door_y - mid, 0.84, 1.90) for z in (-door_z, door_z)]
+    if duplex:
+        # Open the two lower corners to the articulated running gear.
+        holes += [(s * 8.235, 0.622 - mid, 1.53, 0.644) for s in (-1, 1)]
     add_wall_with_openings(
-        "side", 18, shoulder - bottom, 0.09, holes, (1.47, mid, 0), rot, mats["ext_slate"], wall, 1, 0.003
+        "side",
+        18,
+        shoulder - bottom,
+        0.09,
+        holes,
+        (1.47, mid, 0),
+        rot,
+        mats["ext_slate"],
+        wall,
+        1,
+        0 if model == "avelia" else 0.003,
     )
-    for row, (y, h, bays) in enumerate(rows):
-        band_y, band_h = (2.32, 1.10) if model == "cr220j" else (y, h + 0.11)
+    if model == "avelia" and layout != "left":
         add_wall_with_openings(
-            "mask",
-            15.38,
-            band_h,
-            0.022,
-            [(z, y - band_y, w, h) for z, w in bays],
-            (1.519, band_y, 0),
+            "liner",
+            15.52,
+            2.08,
+            0.054,
+            [(-z, y - 2.12, w, h) for y, h, bays in rows for z, w in bays],
+            (1.393, 2.12, 0),
             rot,
-            mats["ext_slate_dark"],
+            mats["theme_wainscot"],
             wall,
             1,
-            0.002,
+            0,
         )
+    for row, (y, h, bays) in enumerate(rows):
+        band_y, band_h = (2.32, 1.10) if model == "cr220j" else (y, h + 0.11)
         if model == "cr220j":
+            add_wall_with_openings(
+                "mask",
+                15.38,
+                band_h,
+                0.022,
+                [(-z, y - band_y, w, h) for z, w in bays],
+                (1.519, band_y, 0),
+                rot,
+                mats["ext_slate_dark"],
+                wall,
+                1,
+                0.002,
+            )
             add_wall_with_openings(
                 "liner",
                 15.52,
                 2.11,
                 0.054,
-                [(z, y - 2.135, w, h) for z, w in bays],
+                [(-z, y - 2.135, w, h) for z, w in bays],
                 (1.393, 2.135, 0),
                 rot,
                 mats["theme_wainscot"],
@@ -556,7 +901,7 @@ def coach_flank(model, root, mats, shoulder, rows, layout):
                 0.037,
                 0.056,
                 0.093,
-                3,
+                2 if model == "avelia" else 3,
                 (1.505, y, z),
                 rot,
                 mats["ext_rubber"],
@@ -574,31 +919,28 @@ def coach_flank(model, root, mats, shoulder, rows, layout):
                 mats["glass_window"],
                 glass,
             )
-    if duplex:
-        add_box(
-            "silver_waist",
-            (0.018, 0.54, 15.42),
-            (side * 1.519, 2.23, 0),
-            material=mats["ext_ivory"],
-            parent=wall,
-        )
-    stripe_y = {"avelia": 3.01, "inoui": 2.59, "cr220j": 1.73}[model]
-    add_box(
-        "ribbon",
-        (0.027, 0.28 if model == "avelia" else 0.135, 18),
-        (side * 1.519, stripe_y, 0),
-        material=mats["ext_swiss_red"],
-        parent=wall,
-    )
     if model == "avelia":
-        add_box(
-            "pinstripe",
-            (0.02, 0.055, 18),
-            (side * 1.519, 1.38, 0),
-            material=make_pbr_material("pinstripe", "#c8102e", roughness=0.26),
-            parent=wall,
-        )
+        # Amtrak's production band runs below the individual windows.
+        red = make_pbr_material("pinstripe", "#d51b30", roughness=0.26)
+        for y, h, length, coat in [
+            (3.05, 0.224, 15.62, mats["ext_swiss_red"]),
+            (1.53, 0.467, 15.62, mats["ext_swiss_red"]),
+            (1.36, 0.048, 15.62, red),
+            (1.005, 0.23, 17.98, red),
+        ]:
+            # The sleeper has stacked capsule lights that cross both blue bands.
+            cuts = [
+                (-z, cy - y, w + 0.045, wh + 0.045)
+                for cy, wh, bays in rows
+                if abs(cy - y) < (h + wh + 0.045) / 2
+                for z, w in bays
+            ]
+            if cuts:
+                add_wall_with_openings("belt", length, h, 0.022, cuts, (1.524, y, 0), rot, coat, wall, 1, 0)
+            else:
+                add_box("belt", (0.022, h, length), (1.524, y, 0), material=coat, parent=wall)
     if model == "cr220j":
+        add_box("ribbon", (0.027, 0.135, 18), (1.519, 1.73, 0), material=mats["ext_swiss_red"], parent=wall)
         add_box(
             "blue_cant",
             (0.023, 0.35, 18),
@@ -606,27 +948,28 @@ def coach_flank(model, root, mats, shoulder, rows, layout):
             material=mats["ext_swiss_red"],
             parent=wall,
         )
-    lettering(
-        model,
-        wall,
-        side,
-        1.54,
-        {"inoui": 2.23, "cr220j": 1.41, "avelia": 1.66}[model],
-        4.4,
-        0.33,
-        mats["ext_swiss_red"],
-    )
-    for i, z in enumerate((-8.30, 8.30)):
+    if model != "avelia":
+        lettering(
+            model,
+            wall,
+            side,
+            1.54,
+            {"inoui": 2.23, "cr220j": 1.41}[model],
+            4.4,
+            0.33,
+            mats["ext_swiss_red"],
+        )
+    for i, z in enumerate((-door_z, door_z)):
         # Body-coloured doors and individual glazed lights. The leaf is a
         # separate moving object, including its surround and window.
-        coat = "ext_swiss_red" if duplex else "ext_slate"
+        coat = "ext_slate"
         leaf = make_group(f"vest_door_leaf_{layout}_{i}", parent=wall)
         add_box(
-            "panel", (0.075, 1.905, 0.848), (1.509, 2.09, z), material=mats[coat], parent=leaf, bevel=0.015
+            "panel", (0.075, 1.905, 0.848), (1.509, door_y, z), material=mats[coat], parent=leaf, bevel=0.015
         )
         w, h = {"avelia": (0.425, 0.67), "inoui": (0.30, 0.86), "cr220j": (0.45, 0.64)}[model]
         add_rounded_frame(
-            "seal", 0.85, 1.91, 0.021, 0.063, 0.049, 3, (1.53, 2.09, z), rot, mats["ext_rubber"], wall, 0
+            "seal", 0.85, 1.91, 0.021, 0.063, 0.049, 3, (1.53, door_y, z), rot, mats["ext_rubber"], wall, 0
         )
         add_rounded_pane(
             f"pane_vest_door_{layout}_{i}",
@@ -634,7 +977,7 @@ def coach_flank(model, root, mats, shoulder, rows, layout):
             h,
             0.085,
             5,
-            (1.55, 2.39, z),
+            (1.55, door_y + 0.3, z),
             rot,
             mats["ext_slate_dark"],
             glass,
@@ -643,7 +986,7 @@ def coach_flank(model, root, mats, shoulder, rows, layout):
             "release",
             0.033,
             0.02,
-            (1.552, 1.83, z + 0.29),
+            (1.552, door_y - 0.26, z + 0.29),
             rot=(0, 0, math.pi / 2),
             segments=12,
             material=mats["door_ready_led"],
@@ -656,16 +999,18 @@ def cabin_kit(model, root, mats, rows):
     kit = make_group("cabin_kit", parent=root)
     duplex = model == "inoui"
     for index, (cy, height, width) in enumerate(rows):
-        base = (0.37 + index * 1.88) if duplex else 1.08
+        base = (TGV_LOWER, TGV_UPPER)[index] if duplex else 1.08
         head = base + (1.82 if duplex else 2.10)
         for side in (-1, 1):
             rot = (0, side * math.pi / 2, 0)
             mid = (head + base) / 2
-            holes = [(i * 2.2, cy - mid, width, height) for i in range(-3, 4)]
+            entry = duplex and index == 0
+            span = 2 if entry else 3
+            holes = [(i * 2.2, cy - mid, width, height) for i in range(-span, span + 1)]
             if model != "cr220j":
                 add_wall_with_openings(
                     "liner",
-                    15.52,
+                    12.26 if entry else 15.52,
                     head - base,
                     0.054,
                     holes,
@@ -676,7 +1021,7 @@ def cabin_kit(model, root, mats, rows):
                     1,
                     0.003,
                 )
-                if duplex:
+                if duplex and not entry:
                     for end in (-1, 1):
                         add_box(
                             "vestibule_return",
@@ -687,7 +1032,7 @@ def cabin_kit(model, root, mats, rows):
                         )
                 add_box(
                     "sill",
-                    (0.126, 0.029, 15.5),
+                    (0.126, 0.029, 12.24 if entry else 15.5),
                     (side * 1.36, cy - height / 2 - 0.019, 0),
                     material=mats["theme_brass"],
                     parent=kit,
@@ -755,58 +1100,74 @@ def cabin_kit(model, root, mats, rows):
             continue
         if index == 0:
             add_box(
-                "floor", (2.91, 0.068, 17.98), (0, base - 0.034, 0), material=mats["theme_floor"], parent=kit
+                "floor", (2.91, 0.068, 14.70), (0, base - 0.034, 0), material=mats["theme_floor"], parent=kit
             )
             for side in (-1, 1):
-                add_box(
-                    "lower_skirt",
-                    (0.11, 0.57, 17.94),
-                    (side * 1.469, 0.63, 0),
-                    material=mats["theme_wainscot"],
-                    parent=kit,
-                )
+                for z in (-TGV_ENTRY, TGV_ENTRY):
+                    add_box(
+                        "landing_step",
+                        (0.37, TGV_STEP - base, 0.91),
+                        (side * 1.235, (base + TGV_STEP) / 2, z),
+                        material=mats["theme_floor"],
+                        parent=kit,
+                    )
+                    add_box(
+                        "lower_step",
+                        (0.268, (TGV_STEP - base) / 2, 0.91),
+                        (side * 0.916, base + (TGV_STEP - base) / 4, z),
+                        material=mats["theme_floor"],
+                        parent=kit,
+                    )
                 add_box(
                     "end_wall",
-                    (2.92, 3.70, 0.048),
-                    (0, 2.22, side * 8.965),
+                    (2.92, 3.075, 0.048),
+                    (0, 2.535, side * 8.965),
                     material=mats["theme_wainscot"],
                     parent=kit,
                 )
                 # The lower saloon ends before the articulated wheel housing.
                 add_box(
+                    "well_front",
+                    (2.89, 0.91, 0.056),
+                    (0, 0.75, side * 7.332),
+                    material=mats["theme_wainscot"],
+                    parent=kit,
+                    bevel=0.006,
+                )
+                add_box(
                     "wheel_housing",
-                    (2.84, 0.74, 1.10),
-                    (0, 0.74, side * 8.405),
+                    (2.84, 0.165, 1.64),
+                    (0, 1.116, side * 8.175),
                     material=mats["theme_wainscot"],
                     parent=kit,
                     bevel=0.035,
                 )
-                for deck in (0.37, 2.25):
-                    for leaf in (-1, 1):
-                        add_box(
-                            "intercar_door",
-                            (0.438, 1.775, 0.046),
-                            (leaf * 0.227, deck + 0.894, side * 8.909),
-                            material=mats["theme_ceiling"],
-                            parent=kit,
-                            bevel=0.018,
-                        )
-                        add_box(
-                            "door_light",
-                            (0.315, 0.82, 0.024),
-                            (leaf * 0.227, deck + 1.175, side * 8.876),
-                            material=mats["frosted_glass"],
-                            parent=kit,
-                            bevel=0.011,
-                        )
-                        add_box(
-                            "door_pull",
-                            (0.022, 0.33, 0.05),
-                            (leaf * 0.089, deck + 0.94, side * 8.849),
-                            material=mats["ext_dark_steel"],
-                            parent=kit,
-                            bevel=0.009,
-                        )
+                deck = TGV_UPPER
+                for leaf in (-1, 1):
+                    add_box(
+                        "intercar_door",
+                        (0.438, 1.775, 0.046),
+                        (leaf * 0.227, deck + 0.894, side * 8.909),
+                        material=mats["theme_ceiling"],
+                        parent=kit,
+                        bevel=0.018,
+                    )
+                    add_box(
+                        "door_light",
+                        (0.315, 0.82, 0.024),
+                        (leaf * 0.227, deck + 1.175, side * 8.876),
+                        material=mats["frosted_glass"],
+                        parent=kit,
+                        bevel=0.011,
+                    )
+                    add_box(
+                        "door_pull",
+                        (0.022, 0.33, 0.05),
+                        (leaf * 0.089, deck + 0.94, side * 8.849),
+                        material=mats["ext_dark_steel"],
+                        parent=kit,
+                        bevel=0.009,
+                    )
             continue
         # Opening on the left, treads ascending towards the end vestibule.
         for kind, z in [("saloon", 6.54), ("bar", -5.5)]:
@@ -842,7 +1203,7 @@ def cabin_kit(model, root, mats, rows):
                 )
             for j in range(10):
                 sz = z - 1.116 + j * 0.248
-                y = 0.37 + (j + 1) * 0.188
+                y = TGV_LOWER + (j + 1) * (TGV_UPPER - TGV_LOWER) / 10
                 add_box(
                     "tread",
                     (0.879, 0.043, 0.25),
@@ -893,7 +1254,7 @@ def cabin_kit(model, root, mats, rows):
                 add_box(
                     "checkout",
                     (0.69, 0.959, 2.84),
-                    (0.97, 0.85, z),
+                    (0.97, 0.78, z),
                     material=mats["bistro_aubergine"],
                     parent=stair,
                     bevel=0.043,
@@ -901,7 +1262,7 @@ def cabin_kit(model, root, mats, rows):
                 add_box(
                     "bistro_top",
                     (0.81, 0.045, 2.91),
-                    (0.96, 1.352, z),
+                    (0.96, 1.282, z),
                     material=mats["bistro_table_white"],
                     parent=stair,
                     bevel=0.02,
@@ -910,18 +1271,82 @@ def cabin_kit(model, root, mats, rows):
                     add_box(
                         "display",
                         (0.3, 0.026, 1.92),
-                        (1.225, 1.43 + 0.242 * j, z),
+                        (1.225, 1.36 + 0.242 * j, z),
                         material=mats["theme_brass"],
                         parent=stair,
+                        bevel=0,
                     )
+                    shelf = 1.373 + 0.242 * j
                     for k in range(8):
-                        add_box(
-                            "stock",
-                            (0.18, 0.151, 0.15),
-                            (1.18, 1.52 + 0.242 * j, z - 0.8 + 0.22 * k),
-                            material=mats["pastry_golden" if (j + k) % 2 else "ceramic_cream"],
-                            parent=stair,
-                        )
+                        x, depth = 1.175, z - 0.784 + 0.224 * k
+                        if j == 0 or (j == 2 and k < 4):
+                            for part, r, r2, h, y, finish in (
+                                ("bottle", 0.041, 0.041, 0.143, 0.0715, "frosted_glass"),
+                                ("shoulder", 0.041, 0.017, 0.034, 0.16, "frosted_glass"),
+                                ("cap", 0.018, 0.018, 0.019, 0.1865, "bistro_aubergine"),
+                                (
+                                    "label",
+                                    0.042,
+                                    0.042,
+                                    0.056,
+                                    0.084,
+                                    "ceramic_cream" if k < 4 else "pastry_golden",
+                                ),
+                            ):
+                                add_cylinder(
+                                    part,
+                                    r,
+                                    h,
+                                    (x, shelf + y, depth),
+                                    radius_top=r2,
+                                    segments=8,
+                                    material=mats[finish],
+                                    parent=stair,
+                                )
+                        else:
+                            height = 0.108 if k < 5 else 0.143
+                            add_box(
+                                "packet",
+                                (0.112, height, 0.15),
+                                (x, shelf + height / 2, depth),
+                                material=mats["pastry_golden" if k < 5 else "bistro_aubergine"],
+                                parent=stair,
+                                bevel=0.009,
+                                bevel_segments=1,
+                            )
+                            add_box(
+                                "label",
+                                (0.003, height * 0.49, 0.097),
+                                (x - 0.056, shelf + height * 0.51, depth),
+                                material=mats["ceramic_cream"],
+                                parent=stair,
+                                bevel=0,
+                            )
+                add_box(
+                    "till_base",
+                    (0.243, 0.039, 0.21),
+                    (0.809, 1.324, z - 1.113),
+                    material=mats["ext_dark_steel"],
+                    parent=stair,
+                    bevel=0.012,
+                )
+                add_box(
+                    "till",
+                    (0.06, 0.22, 0.261),
+                    (0.843, 1.422, z - 1.113),
+                    rot=(0, 0, -0.419),
+                    material=mats["ext_dark_steel"],
+                    parent=stair,
+                    bevel=0.016,
+                )
+                add_box(
+                    "till_screen",
+                    (0.008, 0.185, 0.226),
+                    (0.814, 1.438, z - 1.113),
+                    rot=(0, 0, -0.419),
+                    material=mats["glass_window"],
+                    parent=stair,
+                )
 
 
 def cabin_modules(out_dir):

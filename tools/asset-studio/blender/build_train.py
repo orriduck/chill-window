@@ -376,20 +376,21 @@ def build_locomotive(out_dir):
     export_glb(os.path.join(out_dir, 'train', 'locomotive.glb'))
 
 
-def build_power_roof(mats, chassis, pantograph):
+def build_power_roof(mats, chassis, pantograph, *, giruno_shroud=True):
     hull_white, graphite = mats['ext_slate'], mats['ext_slate_dark']
     alu, steel, ceramic = mats['ext_ivory'], mats['ext_dark_steel'], mats['ext_ceramic']
-    # 7. Flush Low-Profile Aerodynamic Roof Shroud (EXACT 2.02m width & 3.62m profile matching ALL coaches!)
-    # Terminates cleanly at `z = +3.60` with a tapered front nose-ramp blending flush into the roof brow at `z = +4.40`
-    # so ZERO square overhang EVER sticks out over the sloped windshield (`z = 4.75..8.18`)!
-    add_box('roof_shroud', (2.02, 0.12, 12.25), (0, 3.55, -2.55), material=graphite, parent=chassis, bevel=0.036, bevel_segments=2)
-    # Tapered front aerodynamic transition cap blending roof shroud smoothly down into the windshield canopy brow
-    add_box('roof_shroud_front_ramp', (1.96, 0.08, 0.95), (0, 3.54, 3.92), rot=(0.09, 0, 0), material=graphite, parent=chassis, bevel=0.026, bevel_segments=2)
-    for s in (-1, 1):
-        add_box(f'loco_roof_fairing_wall_{s:+.0f}', (0.11, 0.095, 12.15), (s * 1.01, 3.595, -2.55), rot=(0, 0, s * -0.24), material=hull_white, parent=chassis, bevel=0.020)
-        add_box(f'loco_roof_fairing_lip_{s:+.0f}', (0.024, 0.018, 12.10), (s * 1.07, 3.555, -2.55), material=alu, parent=chassis, bevel=0.003)
+    if giruno_shroud:
+        # 7. Flush Low-Profile Aerodynamic Roof Shroud (EXACT 2.02m width & 3.62m profile matching ALL coaches!)
+        # Terminates cleanly at `z = +3.60` with a tapered front nose-ramp blending flush into the roof brow at `z = +4.40`
+        # so ZERO square overhang EVER sticks out over the sloped windshield (`z = 4.75..8.18`)!
+        add_box('roof_shroud', (2.02, 0.12, 12.25), (0, 3.55, -2.55), material=graphite, parent=chassis, bevel=0.036, bevel_segments=2)
+        # Tapered front aerodynamic transition cap blending roof shroud smoothly down into the windshield canopy brow
+        add_box('roof_shroud_front_ramp', (1.96, 0.08, 0.95), (0, 3.54, 3.92), rot=(0.09, 0, 0), material=graphite, parent=chassis, bevel=0.026, bevel_segments=2)
+        for s in (-1, 1):
+            add_box(f'loco_roof_fairing_wall_{s:+.0f}', (0.11, 0.095, 12.15), (s * 1.01, 3.595, -2.55), rot=(0, 0, s * -0.24), material=hull_white, parent=chassis, bevel=0.020)
+            add_box(f'loco_roof_fairing_lip_{s:+.0f}', (0.024, 0.018, 12.10), (s * 1.07, 3.555, -2.55), material=alu, parent=chassis, bevel=0.003)
     # Compact recessed rooftop HVAC condenser pods strictly inside the flat equipment bay (`z = -1.35 .. +2.75`)
-    for fz in (-1.0, 0.95, 2.65):
+    for fz in ((-1.0, 0.95, 2.65) if giruno_shroud else (-1.0, 0.65)):
         add_box(f'roof_hvac_pod_{fz:+.1f}', (1.50, 0.075, 1.38), (0, 3.615, fz), material=graphite, parent=chassis, bevel=0.018)
         add_box(f'roof_grille_{fz:+.1f}', (1.32, 0.024, 1.14), (0, 3.652, fz), material=steel, parent=chassis, bevel=0.006)
         for fan_x in (-0.36, 0.36):

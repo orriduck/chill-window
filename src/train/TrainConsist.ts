@@ -18,6 +18,8 @@ import {
   buildRearLocomotive,
   buildSleeperBerthCar,
   extractInstancedCoachExteriorPools,
+  fitTgvNightDecks,
+  tgvDeckShift,
   type BuiltCarriage,
   type CarriageSeatPose,
   type InstancedCoachExteriorPart
@@ -116,7 +118,8 @@ export interface ConsistVisualOptions {
 const MAX_INSTANCED_COACHES = COACH_COUNT
 // These cars have different glazing from the day saloon. Keep their own
 // shells mounted in exterior views even when the rider is sitting elsewhere.
-function hasNightShell(index: number): boolean {
+function hasNightShell(index: number, train: TrainModelId): boolean {
+  if (train === 'sncf-tgv-m') return false
   return index === SELECTABLE_CAR_INDICES.deluxe ||
     index === SELECTABLE_CAR_INDICES.sleeper || index === SELECTABLE_CAR_INDICES.couchette
 }
@@ -271,12 +274,14 @@ export class TrainConsist {
       family: buildPanoramaLoungeCar(this.stock, assets, 'family')
     }
     if (model === 'sncf-tgv-m') {
-      // Window centres match the two exterior rows (1.44 / 3.32 m above rail).
+      // The reading rooms share the lower lounge before any camera moves.
+      for (const id of ['deluxe', 'sleeper', 'couchette'] as const) {
+        fitTgvNightDecks(this.selectableCars[id], this.selectableCars.lounge)
+      }
+      // Window centres match the two exterior rows (1.37 / 3.32 m above rail).
       for (const { id } of SELECTABLE_CAR_INTERIOR_SPECS) {
         const car = this.selectableCars[id]
-        // The separately identified Nightjet accommodation has one floor.
-        if (id === 'sleeper' || id === 'couchette' || id === 'deluxe') continue
-        const dy = id === 'lounge' || id === 'bistro' ? 1.17 : -.71
+        const dy = tgvDeckShift(id !== 'quiet' && id !== 'second' && id !== 'family')
         for (const child of car.root.children) child.position.y += dy
         for (const pose of [car.windowPose, ...car.seatPoses]) {
           pose.eye.y += dy
@@ -336,7 +341,7 @@ export class TrainConsist {
     const backing = exteriorPools.common.find(part => part.name === 'InstancedCoach_WarmInteriorLiner')
     if (backing) {
       for (const [index, car] of this.heroByCarIndex) {
-        if (!hasNightShell(index)) continue
+        if (!hasNightShell(index, this.modelId)) continue
         const liner = new THREE.Mesh(backing.geometry, backing.material)
         liner.name = backing.name
         car.root.add(liner)
@@ -616,7 +621,7 @@ export class TrainConsist {
     let totalInstancedLogical = 0
     let visibleCount = 0
     for (let i = 1; i <= CAR_COUNT - 2; i++) {
-      if (isInteriorView ? i === activeCarIndex : hasNightShell(i)) continue
+      if (isInteriorView ? i === activeCarIndex : hasNightShell(i, this.modelId)) continue
       totalInstancedLogical++
 
       const cp = this.carPositions[i]
@@ -851,12 +856,17 @@ export class TrainConsist {
 
       const isSelected = car === activeCar
 
-      car.root.visible = isInteriorView ? isSelected : hasNightShell(carIdx)
+      car.root.visible = isInteriorView ? isSelected : hasNightShell(carIdx, this.modelId)
       if (car.exteriorLiner) car.exteriorLiner.visible = !isInteriorView
 
       // Update sliding plug doors on this hero car (only active car's platform side opens!)
       const activeDoorSide = this.lastDoorPlatformSide
       const p = isSelected ? this.doorOpenProgress : 0.0
+      if (car.nightShell) {
+        const closed = !isInteriorView && p === 0
+        car.nightShell.cabin.visible = !closed
+        car.nightShell.exterior.visible = closed
+      }
       for (let di = 0; di < car.slidingDoors.length; di++) {
         const door = car.slidingDoors[di]
         const dp = door.side === activeDoorSide ? p : 0.0
@@ -1026,6 +1036,10 @@ export class TrainConsist {
     void mode
     for (const car of this.carriages) {
       car.root.visible = true
+      if (car.nightShell) {
+        car.nightShell.cabin.visible = true
+        car.nightShell.exterior.visible = true
+      }
       if (car.interiorGroup) car.interiorGroup.visible = true
       if (car.propsRoot) car.propsRoot.visible = true
       for (let ci = 0; ci < car.curtainPanels.length; ci++) {
