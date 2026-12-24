@@ -42,7 +42,8 @@ export const TravelJournalModal: React.FC<{ onClose: () => void }> = ({ onClose 
   const zoneStamp = localZoneLabel || formatUtcOffset(timezoneOffsetHours)
   const coordsStamp = formatLatLon(latitudeDeg, longitudeDeg)
   const weatherStamp = `${formatWeatherLabel(weather)} · ${formatTemperatureC(temperatureC)}`
-  const carriageTitle = getCarInteriorSpec(activeCarriage).title
+  const train = useTrainStore(s => s.playerTrain)
+  const carriageTitle = getCarInteriorSpec(activeCarriage, train).title
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()

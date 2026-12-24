@@ -1,3 +1,4 @@
+import type { PlayerTrainId } from '../rolling-stock/playerFleet'
 import { LOUNGE_SEATS } from './loungeSeats'
 import type { CarriageId } from '../store/trainStore'
 import type { ModelKey } from '../core/Assets'
@@ -29,6 +30,7 @@ export interface CarInteriorSpec {
   readonly consistIndex: number
   readonly title: string
   readonly subtitle: string
+  readonly imagined?: boolean
   readonly shellModelKey: Extract<ModelKey, 'coach-lounge' | 'coach-sleeper' | 'coach-deluxe' | 'coach-cafe'>
   readonly seatCount: number
   readonly windowBayPitchM: number
@@ -45,9 +47,9 @@ export interface CarInteriorSpec {
 }
 
 /**
- * Layer 3B Interior Registry — the 4 coaches of the consist that a rider can enter.
+ * Layer 3B Interior Registry — the 8 coaches of the consist that a rider can enter.
  */
-export const CAR_INTERIOR_REGISTRY: Readonly<Record<CarriageId, CarInteriorSpec>> = {
+const original: Record<'lounge' | 'sleeper' | 'deluxe' | 'bistro', CarInteriorSpec> = {
   lounge: {
     id: 'lounge',
     carNumber: 6,
@@ -146,13 +148,61 @@ export const CAR_INTERIOR_REGISTRY: Readonly<Record<CarriageId, CarInteriorSpec>
   }
 }
 
-export const SELECTABLE_CAR_INTERIOR_SPECS: readonly CarInteriorSpec[] = [
-  CAR_INTERIOR_REGISTRY.deluxe,
-  CAR_INTERIOR_REGISTRY.sleeper,
-  CAR_INTERIOR_REGISTRY.bistro,
-  CAR_INTERIOR_REGISTRY.lounge
-]
+export const CAR_INTERIOR_REGISTRY: Readonly<Record<CarriageId, CarInteriorSpec>> = {
+  ...original,
+  couchette: {
+    ...original.sleeper, id: 'couchette', consistIndex: 3, carNumber: 3,
+    title: 'Car 03 · Couchette', subtitle: 'Six berths per compartment and a side corridor'
+  },
+  quiet: {
+    ...original.lounge, id: 'quiet', consistIndex: 4, carNumber: 4,
+    title: 'Car 04 · Quiet Saloon', subtitle: 'High-backed seats with felt privacy wings'
+  },
+  second: {
+    ...original.lounge, id: 'second', consistIndex: 7, carNumber: 7,
+    title: 'Car 07 · 2nd Class', subtitle: 'Two pairs of facing seats on each side of the aisle'
+  },
+  family: {
+    ...original.lounge, id: 'family', consistIndex: 8, carNumber: 8,
+    title: 'Car 08 · Family Saloon', subtitle: 'Facing family seating with shared tables'
+  }
+}
 
-export function getCarInteriorSpec(id: CarriageId): CarInteriorSpec {
-  return CAR_INTERIOR_REGISTRY[id]
+export const SELECTABLE_CAR_INTERIOR_SPECS = Object.values(CAR_INTERIOR_REGISTRY)
+  .sort((a, b) => a.consistIndex - b.consistIndex)
+
+const titles: Partial<Record<PlayerTrainId, Partial<Record<CarriageId, string>>>> = {
+  'amtrak-avelia-liberty': {
+    lounge: 'First Class', second: 'Business Class', bistro: 'Café Acela'
+  },
+  'sncf-tgv-m': {
+    lounge: '1re · Upper deck', quiet: '1re · Lower deck',
+    second: '2de · Lower deck', bistro: 'Le Bistro · Upper deck'
+  },
+  'cr220j-fuxing': {
+    lounge: '一等座', second: '二等座', bistro: '餐吧车', sleeper: '一等卧 · 4 berths',
+    couchette: '二等卧 · 6 berths', family: '家庭房', quiet: '静音车厢'
+  }
+}
+
+export function getCarInteriorSpec(id: CarriageId, train?: PlayerTrainId): CarInteriorSpec {
+  const spec = CAR_INTERIOR_REGISTRY[id]
+  const name = train && titles[train]?.[id]
+  if (!train) return spec
+  const imagined = id === 'deluxe' || (train === 'cr220j-fuxing'
+    ? id === 'family'
+    : id === 'sleeper' || id === 'couchette')
+  const base = name ? 'Car ' + String(spec.carNumber).padStart(2, '0') + ' · ' + name : spec.title
+  const title = imagined ? base + '*' : base
+  if (train === 'cr220j-fuxing' && id === 'couchette') {
+    return {
+      ...spec, title, subtitle: 'Open six-berth bays with corridor seats',
+      capabilities: { ...spec.capabilities, compartmentDoor: false, berthCurtain: false },
+      interactiveFixtures: spec.interactiveFixtures.filter(kind => kind !== 'compartmentDoor' && kind !== 'berthCurtain')
+    }
+  }
+  if (train === 'cr220j-fuxing' && id === 'sleeper') {
+    return { ...spec, title, subtitle: 'Four-berth compartments with sliding doors and a side corridor' }
+  }
+  return { ...spec, title, imagined, subtitle: name ?? spec.subtitle }
 }

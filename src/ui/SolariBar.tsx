@@ -58,13 +58,6 @@ const TRACK_SHORT_LABELS: Record<RadioChannelId, string> = {
   'minimalist-pulse': 'Pulse'
 }
 
-const CARRIAGE_SHORT_CODES: Record<CarriageId, string> = {
-  deluxe: 'Car 01',
-  sleeper: 'Car 02',
-  bistro: 'Car 05',
-  lounge: 'Car 06'
-}
-
 export function resolveSpeedFlipKey(speedKmh: number): string {
   return String(Math.max(0, Math.round(speedKmh)))
 }
@@ -331,7 +324,17 @@ export const SolariBar: React.FC<SolariBarProps> = ({
       : 'On'
   const AudioIcon = audioMuted ? IconAudioMuted : IconAudio
 
-  const optionsDetail = debugMode ? 'Debug' : CARRIAGE_SHORT_CODES[activeCarriage]
+  const CARRIAGE_NUMBERS: Record<CarriageId, string> = {
+  deluxe: 'Car 01',
+  sleeper: 'Car 02',
+  couchette: 'Car 03',
+  quiet: 'Car 04',
+  bistro: 'Car 05',
+  lounge: 'Car 06',
+  second: 'Car 07',
+  family: 'Car 08'
+}
+  const optionsDetail = debugMode ? 'Debug' : CARRIAGE_NUMBERS[activeCarriage] ?? 'Car 01'
 
   return (
     <div className="solari-bar-anchor" data-light={night ? 'night' : 'day'}>

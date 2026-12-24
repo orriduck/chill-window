@@ -51,7 +51,7 @@ export class SbbPidDisplay {
   private readonly screenMat: THREE.MeshBasicNodeMaterial
   private lastRenderKey = ''
 
-  constructor(bezelMat: THREE.Material, aluMat: THREE.Material) {
+  constructor(bezelMat: THREE.Material, aluMat: THREE.Material, private readonly operator = 'SBB CFF FFS', private readonly cabin = '1st Class') {
     this.group.name = 'SbbCeilingPidDisplay'
 
     if (typeof document !== 'undefined') {
@@ -199,7 +199,7 @@ export class SbbPidDisplay {
     ctx.font = 'bold 24px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillText('EC', 45, 31)
+    ctx.fillText(this.operator === 'Amtrak' ? 'AC' : this.operator.startsWith('SNCF') ? 'TGV' : this.operator === 'China Railway' ? 'CR' : 'EC', 45, 31)
 
     // Header Station Name (bold crisp white)
     ctx.textAlign = 'left'
@@ -212,11 +212,11 @@ export class SbbPidDisplay {
     ctx.fillStyle = '#bcd3f5'
     const subText =
       phase === 'dwelling'
-        ? `Abfahrt ${this.formatClock24(totalMinutes + 1)}  ·  1. Klasse  ·  SBB CFF FFS`
-        : `Nächster Halt in ${etaMin} min  ·  1. Klasse  ·  SBB CFF FFS`
+        ? `Departure ${this.formatClock24(totalMinutes + 1)}  ·  ${this.cabin}  ·  ${this.operator}`
+        : `Next stop in ${etaMin} min  ·  ${this.cabin}  ·  ${this.operator}`
     const subtitle = atEnd && phase === 'dwelling' ? 'End of route · Choose a station in the Atlas'
       : subText
-    ctx.fillText(subtitle, 90, 49)
+    ctx.fillText(subtitle, 90, 49, W - 100)
 
     // 3. Vertical Route Timeline & Next 3 Stops (`03-seat-giruno-1st-class.jpg` & `04-seat-giruno-2nd-class.jpg`!)
     const lineX = 104

@@ -1,3 +1,4 @@
+import { DEFAULT_PLAYER_TRAIN_ID } from './playerFleet'
 import type { ModelKey } from '../core/Assets'
 import type { PassingShapeId, RollingStockAssetPack, TrainModelId, TrainModelSpec } from './TrainModelSpec'
 
@@ -11,6 +12,7 @@ export const PASSING_SHAPE_MODELS: Readonly<Record<PassingShapeId, { loco: Model
 }
 
 const SHARED_EXPRESS_ASSET_PACK: RollingStockAssetPack = {
+  seatModel: 'armchair',
   locomotiveModel: 'locomotive',
   saloonModel: 'coach-lounge',
   sleeperModel: 'coach-sleeper',
@@ -18,7 +20,7 @@ const SHARED_EXPRESS_ASSET_PACK: RollingStockAssetPack = {
   bistroModel: 'coach-cafe'
 }
 
-export const DEFAULT_PLAYER_TRAIN_ID: TrainModelId = 'sbb-giruno-rabe501'
+export { DEFAULT_PLAYER_TRAIN_ID }
 
 /**
  * Layer 2 Composable Rolling Stock Registry:
@@ -258,7 +260,12 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       pantographCount: 1,
       articulatedJacobs: false
     },
-    assetPack: SHARED_EXPRESS_ASSET_PACK,
+    assetPack: {
+      ...SHARED_EXPRESS_ASSET_PACK,
+      locomotiveModel: 'cr220j-power',
+      saloonModel: 'cr220j-coach',
+      seatModel: 'seat-cr220j'
+    },
     passingShape: 'cr220j'
   },
   'amtrak-avelia-liberty': {
@@ -284,8 +291,8 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
     },
     interiorPalette: {
       wallHex: '#e2e6eb',
-      upholsteryHex: '#26405f',
-      headrestAccentHex: '#c8102e',
+      upholsteryHex: '#687789',
+      headrestAccentHex: '#31516e',
       floorHex: '#2a313b',
       trimMetalHex: '#b9c3cd'
     },
@@ -296,12 +303,17 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       pantographCount: 2,
       articulatedJacobs: true
     },
-    assetPack: SHARED_EXPRESS_ASSET_PACK,
+    assetPack: {
+      ...SHARED_EXPRESS_ASSET_PACK,
+      locomotiveModel: 'avelia-power',
+      saloonModel: 'avelia-coach',
+      seatModel: 'seat-avelia'
+    },
     passingShape: 'avelia-liberty'
   },
   'sncf-tgv-m': {
     id: 'sncf-tgv-m',
-    displayName: 'SNCF TGV M (Avelia Horizon)',
+    displayName: 'SNCF TGV inOUI (TGV M)',
     operator: 'SNCF Voyageurs',
     country: 'France',
     regionCorridors: ['LGV Sud-Est', 'Paris–Lyon–Marseille'],
@@ -322,8 +334,8 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
     },
     interiorPalette: {
       wallHex: '#e6e8eb',
-      upholsteryHex: '#3a3f4a',
-      headrestAccentHex: '#b0153a',
+      upholsteryHex: '#a65462',
+      headrestAccentHex: '#b3a5a9',
       floorHex: '#2b2f36',
       trimMetalHex: '#c0c6cd'
     },
@@ -334,7 +346,12 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       pantographCount: 2,
       articulatedJacobs: true
     },
-    assetPack: SHARED_EXPRESS_ASSET_PACK,
+    assetPack: {
+      ...SHARED_EXPRESS_ASSET_PACK,
+      locomotiveModel: 'inoui-power',
+      saloonModel: 'inoui-coach',
+      seatModel: 'seat-inoui'
+    },
     passingShape: 'tgv-m'
   }
 }

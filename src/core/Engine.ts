@@ -1,3 +1,4 @@
+import { stationTrain, type PlayerTrainId } from '../rolling-stock/playerFleet'
 import type { BladeGrassField, NearGrassSeason } from '../world/BladeGrassField'
 import * as THREE from 'three/webgpu'
 import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
@@ -786,6 +787,7 @@ export class Engine {
     const snap = this.stationMotion.getSnapshot()
     const loc = sampleGlobalLocation(snap.s)
     const { corridorStation } = loc
+    const departure = snap.currentStation ?? snap.nextStation
     const landform = sampleLandformWeights(snap.s, -35)
     const climate = this.climateClock.step(0, loc, landform)
     useTrainStore.setState({
@@ -801,6 +803,7 @@ export class Engine {
       activeLandformLabel: formatActiveLandformLabel(landform),
       bootStationName: snap.nextStation.name,
       entryKnown: true,
+      playerTrain: stationTrain({ id: departure.stationId, country: departure.country }),
       stationPhase: snap.phase,
       currentStationName: snap.currentStation?.name ?? null,
       nextStationName: snap.nextStation.name,
@@ -996,12 +999,12 @@ export class Engine {
 
     store.setLoadingProgress(
       56,
-      'Assembling SBB Giruno consist…',
+      'Assembling train…',
       'ROLLING STOCK'
     )
     const { TrainConsist: TrainConsistCtor } = await consistModulePromise
     if (this.disposed) return
-    this.consist = new TrainConsistCtor(this.assets)
+    this.consist = new TrainConsistCtor(this.assets, useTrainStore.getState().playerTrain)
     this.scene.add(this.consist.group)
 
     const { StationManager: StationManagerCtor } = await stationBuilderModulePromise
@@ -2244,10 +2247,23 @@ export class Engine {
     }
   }
 
+  private returnTrain?: PlayerTrainId
+
+  private commitTrain(): void {
+    const state = useTrainStore.getState()
+    if (this.consist.changeTrain(state.playerTrain, this.assets)) {
+      this.syncSeatMetadata(state.activeCarriage, state.activeSeatIndex)
+      this.applyAtomicViewpointSwitch(this.activeViewpointProfileId, { renderNow: false })
+    }
+    this.returnTrain = undefined
+  }
+
   /** Usable from the first frame of the start screen, long before the world exists. */
   private readonly entryActions: TrainActions = {
     prepareStation: (stationZeroIndex) => {
       if (this.jumpSettle || this.bootPick) return
+      this.returnTrain = useTrainStore.getState().playerTrain
+      useTrainStore.setState({ playerTrain: stationTrain(getStationSpecByIndex(stationZeroIndex + 1)) })
       const request = ++this.jumpRequest
       if (this.worldReady) return this.startJump(stationZeroIndex, request)
       this.bootPick = { request, index: stationZeroIndex }
@@ -2260,6 +2276,7 @@ export class Engine {
       this.jumpSettle = null
       this.lastFrameMs = performance.now()
       const store = useTrainStore.getState()
+      this.commitTrain()
       if (!this.enteredRide) store.actions.enterRide?.()
       else if (!store.audioMuted && !this.audioControl.forceMuted) this.soundscape.setMuted(false)
       this.syncStationKitCurtainBudget()
@@ -2271,6 +2288,9 @@ export class Engine {
     },
     cancelStation: (request) => {
       const store = useTrainStore.getState()
+      if (this.bootPick?.request !== request && this.jumpSettle?.request !== request) return false
+      if (this.returnTrain) useTrainStore.setState({ playerTrain: this.returnTrain })
+      this.returnTrain = undefined
       if (this.bootPick?.request === request) {
         this.bootPick = null
         store.setJumpLoading(null)
@@ -2297,6 +2317,7 @@ export class Engine {
     primeAudio: (opts) => this.audioControl?.prime(opts),
     enterRide: (opts) => {
       if (this.enteredRide || this.jumpSettle || !this.bootRevealed) return
+      this.commitTrain()
       this.enteredRide = true
       useTrainStore.setState({ riding: true })
       this.lastFrameMs = performance.now()

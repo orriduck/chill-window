@@ -1,4 +1,4 @@
-import type { CarriageId, StationPhase, WeatherPreset } from '../store/trainStore'
+import type { StationPhase, WeatherPreset } from '../store/trainStore'
 
 export function formatClock12(hourFloat: number): string {
   const norm = ((hourFloat % 24) + 24) % 24
@@ -122,9 +122,3 @@ export function formatEtaShort(etaSec: number): string {
   return secs > 0 && mins < 5 ? `${mins}M ${secs}S` : `${mins} MIN`
 }
 
-export const CARRIAGE_OPTIONS: readonly { id: CarriageId; label: string }[] = [
-  { id: 'deluxe', label: 'Car 01 · Deluxe Suite' },
-  { id: 'sleeper', label: 'Car 02 · Private Sleeper' },
-  { id: 'bistro', label: 'Car 05 · SBB Restaurant' },
-  { id: 'lounge', label: 'Car 06 · 1st Class' }
-] as const

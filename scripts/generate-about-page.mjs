@@ -572,11 +572,23 @@ export function renderAboutHtml(rootDir = process.cwd()) {
       <header class="hero">
         <h1>Chill Window</h1>
         <p class="lead">
-          Software, data and licenses for the railway.
+          The railway, its sources and licenses.
         </p>
       </header>
 
       <main>
+        <section id="railway" aria-labelledby="railway-heading">
+          <div class="section-head">
+            <h2 id="railway-heading">Trains &amp; routes</h2>
+          </div>
+          <div class="list">
+            <div class="row row-stack">
+              <p class="row-desc"><strong>*</strong> An asterisk marks a room imagined for Chill Window. These include the suites, the night coaches on Giruno, Avelia Liberty and TGV inOUI, and the CR220J family room. The CR220J sleeping compartments follow the four- and six-berth layouts of the CR200J.</p>
+              <p class="row-desc">Real trains, stations and maps inspired this railway. We adapted train lengths and interiors for the ride, and imagined parts of the route and scenery. Some trains run on lines they do not serve in real life.</p>
+            </div>
+          </div>
+        </section>
+
         <section id="software" aria-labelledby="software-heading">
           <div class="section-head">
             <h2 id="software-heading">Runtime Software</h2>

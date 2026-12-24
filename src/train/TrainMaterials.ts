@@ -1,3 +1,5 @@
+import { DEFAULT_PLAYER_TRAIN_ID, type PlayerTrainId } from '../rolling-stock/playerFleet'
+import { getTrainModelSpec } from '../rolling-stock/TrainModelRegistry'
 import * as THREE from 'three/webgpu'
 import {
   abs,
@@ -434,8 +436,11 @@ export class TrainMaterialPalette {
   private readonly uRugLight = uniform(new THREE.Color(CANONICAL_CABIN_STYLE.rugLight))
   private readonly uCoveGlow = uniform(new THREE.Color(CANONICAL_CABIN_STYLE.coveGlow))
 
-  constructor() {
-    this.shared = {
+  get spec() { return getTrainModelSpec(this.modelId) }
+  get swiss() { return this.modelId === DEFAULT_PLAYER_TRAIN_ID }
+
+  constructor(public readonly modelId: PlayerTrainId = DEFAULT_PLAYER_TRAIN_ID, shared?: TrainSharedUniforms) {
+    this.shared = shared ?? {
       uTime: uniform(0.0),
       uInteriorGlow: uniform(1.0),
       uStoveGlow: uniform(1.0),
@@ -1081,6 +1086,25 @@ export class TrainMaterialPalette {
       .mul(0.42)
       .clamp(0.0, 0.55)
 
+    if (!this.swiss) {
+      const { exteriorLivery: paint, interiorPalette: cabin } = this.spec
+      this.bodySlate.color.set(paint.bodyHex)
+      this.bodySlate.metalness = paint.bodyMetalness
+      this.bodySlateDark.color.set(paint.windowBandHex)
+      this.swissRed.color.set(paint.accentStripeHex)
+      this.headrestAccent.color.set(cabin.headrestAccentHex)
+      this.velvetTerracotta.color.set(cabin.upholsteryHex)
+      this.velvetForest.color.set(modelId === 'sncf-tgv-m' ? '#677c92' : cabin.upholsteryHex).multiplyScalar(.84)
+      this.bistroBenchAnthracite.color.set(cabin.upholsteryHex)
+      this.bistroAubergine.color.set(paint.accentStripeHex)
+      this.uMineralLight.value.set(cabin.wallHex)
+      this.uMineralDark.value.set(cabin.wallHex).multiplyScalar(.8)
+      this.uFloorDark.value.set(cabin.floorHex)
+      this.uFloorLight.value.set(cabin.floorHex).multiplyScalar(1.5)
+      this.uRugDark.value.set(modelId === 'sncf-tgv-m' ? '#703342' : cabin.floorHex)
+      this.uRugLight.value.copy(this.uRugDark.value).multiplyScalar(1.6)
+    }
+
     for (const mat of [
       this.walnut,
       this.seatVeneer,
@@ -1382,9 +1406,9 @@ export class TrainMaterialPalette {
           cutMat.roughnessMap = s.roughness
           if (s.roughness) cutMat.roughness = key === 'ext_slate_dark' ? 0.7 : key === 'ext_swiss_red' ? 0.88 : 0.92
           cutMat.metalness = 0.0
-          if (key === 'ext_swiss_red' || key === 'ext_champagne') cutMat.color.set('#df001b')
-          if (key === 'ext_slate') cutMat.color.set('#eef2f6')
-          if (key === 'ext_slate_dark') cutMat.color.set('#14181e')
+          if (key === 'ext_swiss_red' || key === 'ext_champagne') cutMat.color.copy(this.swissRed.color)
+          if (key === 'ext_slate') cutMat.color.copy(this.bodySlate.color)
+          if (key === 'ext_slate_dark') cutMat.color.copy(this.bodySlateDark.color)
         } else if (key === 'ext_ivory' || key === 'ext_dark_steel' || key === 'theme_brass') {
           const s = clonePbrSetWithRepeat(pbr.brushedAluminum, 1.6, 1.6)
           if (key === 'ext_ivory' || key === 'theme_brass') cutMat.map = s.albedo

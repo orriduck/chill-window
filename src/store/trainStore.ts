@@ -1,3 +1,4 @@
+import { DEFAULT_PLAYER_TRAIN_ID, type PlayerTrainId } from '../rolling-stock/playerFleet'
 import { retiredBostonDistance, SOUTH, SOUTH_S } from '../world/boston/BostonService'
 import { isRideOpen, isStationOpen } from '../world/openStations'
 import { rideStorage } from '../debug/localDebugSession'
@@ -18,7 +19,7 @@ export interface HoveredInteractableState {
 }
 
 export type CameraMode = 'window' | 'exterior'
-export type CarriageId = 'lounge' | 'sleeper' | 'deluxe' | 'bistro'
+export type CarriageId = 'lounge' | 'sleeper' | 'deluxe' | 'bistro' | 'couchette' | 'quiet' | 'second' | 'family'
 
 const ACTIVE_CARRIAGE_STORAGE_KEY = 'chill-window:active-carriage:v1'
 const CAMERA_MODE_STORAGE_KEY = 'chill-window:camera-mode:v1'
@@ -170,11 +171,12 @@ export function savePersistedJourneyProgress(
 }
 
 /**
- * Safely resolve any persisted or programmatic carriage ID into one of the 4 authentic SBB/Nightjet
- * selectable carriages (`lounge`, `sleeper`, `deluxe`, `bistro`), cleanly migrating legacy `'tail'` -> `'lounge'`
+ * Safely resolve any persisted or programmatic carriage ID into one of the eight
+ * selectable carriages, cleanly migrating legacy `'tail'` -> `'lounge'`
  * and `'cafe'` -> `'bistro'`.
  */
 export function resolveCarriageId(raw: unknown): CarriageId {
+  if (raw === 'quiet' || raw === 'family' || raw === 'second' || raw === 'couchette') return raw
   if (raw === 'sleeper') return 'sleeper'
   if (raw === 'deluxe') return 'deluxe'
   if (raw === 'bistro' || raw === 'cafe') return 'bistro'
@@ -295,6 +297,7 @@ export interface TrainState {
 
   // Camera, Carriage & In-Seat Posture
   cameraMode: CameraMode
+  playerTrain: PlayerTrainId
   activeCarriage: CarriageId
   activeSeatIndex: number
   activeSeatLabel: string
@@ -476,6 +479,7 @@ export const INITIAL_TRAIN_STATE = {
   backendLabel: 'WebGPU',
   debugMode: false,
   cameraMode: 'window' as CameraMode,
+  playerTrain: DEFAULT_PLAYER_TRAIN_ID as PlayerTrainId,
   activeCarriage: persistedCarriage,
   ...cabins.read(persistedCarriage),
   activeSeatLabel: '',
