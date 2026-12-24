@@ -109,7 +109,8 @@ describe('reversal modes (terminus & through-reverse)', () => {
         [bakuIdx, true],
         [beyneuIdx, false]
       ] as const) {
-        const expectedBefore = flip ? !baseBefore : baseBefore
+        // The open section starts at Zürich, on each lap with car 1 in front.
+        const expectedBefore = flip && idx !== zurichIdx ? !baseBefore : baseBefore
         const motion = new StationMotion(0)
         motion.startAtStationDwell(lap * GLOBAL_STATION_COUNT + idx, 1)
         const stopS = motion.s

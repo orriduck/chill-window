@@ -23,6 +23,8 @@ export const LAST = SOUTH + bostonStops.length - 1
 // lateral residual. Use the existing rail tangent, not a one-metre dogleg.
 const rows = POINTS.filter(p => p[0] <= 466 || p[0] > 468)
 const endY = rows[233][3]
+/** The height of the platform on the line from Providence: a train that changes to the branch stays level. */
+const PLATFORM_Y = 9.421625933333335
 export function bostonTunnel(s: number) {
   const d = BUFFER_S - s
   return COVERS.some(([a,b]) => d >= a && d < b) ? 1 : 0
@@ -97,7 +99,7 @@ export function bostonPosition(s: number, out: Vector3) {
   // No grade survey beyond the hero section. Keep its last elevation as a
   // temporary datum rather than substituting the transatlantic profile.
   const y = (a[3] ?? endY)*(1-t) + (b[3] ?? endY)*t
-  return out.set(coordinate(2),10.8+y,coordinate(1))
+  return out.set(coordinate(2),PLATFORM_Y+y,coordinate(1))
 }
 export function bostonGeo({x,z}: {x:number; z:number}) {
   const az = 20.321733 * Math.PI / 180, deg = 180 / (Math.PI * 6371008.8)

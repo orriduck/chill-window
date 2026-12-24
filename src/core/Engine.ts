@@ -739,8 +739,13 @@ export class Engine {
   private locationAt(s: number): GlobalLocationSample {
     const loc = sampleGlobalLocation(s), route = this.spline.portland
     if (!route) return loc
-    const { lat, lon, elevationM, normals } = route.place(this.spline.sampleLocal(s).worldPos)
+    const { lat, lon, elevationM, normals } = route.place(this.surveyAt(s))
     return { ...loc, lat, lon, elevationM, corridorClimate: { ...loc.corridorClimate, ...normals } }
+  }
+
+  private surveyAt(s: number): { x: number; z: number } {
+    const p = this.spline.sampleWorldPosition(s)
+    return this.spline.toSurvey(p.x, p.z)
   }
 
   private get portlandMotion(): PortlandMotion | null {
@@ -2632,7 +2637,7 @@ export class Engine {
             )
     const local = this.stationMotion.bostonDeparture
     const portland = this.portlandMotion
-    const geo = portland?.portlandRoute.geo(smp.worldPos) ?? (local ? bostonGeo(smp.worldPos) : loc)
+    const geo = portland?.portlandRoute.geo(this.surveyAt(snap.s)) ?? (local ? bostonGeo(this.surveyAt(snap.s)) : loc)
     const traveled = local && !portland ? SOUTH_S - snap.s : snap.s - this.initialStartS + 2 * this.stationMotion.backM
     const totalJourneyKm = Math.max(0, Math.round(traveled / 100) / 10)
     if (store.bostonDeparture !== local) useTrainStore.setState({ bostonDeparture: local })
@@ -2883,8 +2888,13 @@ export class Engine {
       store.showToast(`Departing ${events.departedFromStation.name}`)
     }
 
-    if (this.spline.portland !== (this.portlandMotion?.portlandRoute ?? null)) {
-      this.syncAfterJump(false)
+    if (this.spline.follow(this.stationMotion)) {
+      const { s } = this.stationMotion
+      this.portlandLeg = this.spline.portland?.leg ?? null
+      this.lastRealTrackVersion = realTrackVersion()
+      this.appliedNearRealTracks = this.loadedNearRealTracksKey(s)
+      this.worldStreamer.rebuildAround(s, this.cameraRig.camera)
+      this.valleyMist.rebuildAround(s)
     } else if (this.portlandMotion && this.portlandMotion.portlandRoute.leg !== this.portlandLeg) {
       if (this.portlandMotion.portlandRoute.nearFork()) this.portlandLeg = this.portlandMotion.portlandRoute.leg
       else this.syncAfterJump()

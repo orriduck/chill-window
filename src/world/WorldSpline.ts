@@ -498,6 +498,9 @@ export class WorldSpline {
   private readonly negativeKnots = new KnotArray(1024)
   private anchorS = 0
   private rebaseVersion = 0
+  private frameVersion = 0
+  /** Turn and shift from the survey of the Boston branch, or from the knots, to this world. */
+  private frame = { x: 0, z: 0, turn: 0, cos: 1, sin: 0 }
   public readonly originOffset = new THREE.Vector3(0, 0, 0)
   public originShiftCount = 0
 
@@ -511,8 +514,15 @@ export class WorldSpline {
    * with zero float32 drift!
    */
   public rebaseToS(targetS: number): void {
-    const safeTarget = Number.isFinite(targetS) ? targetS : 0
-    this.anchorS = Math.floor(safeTarget / STEP_M) * STEP_M
+    this.startKnots(Number.isFinite(targetS) ? targetS : 0)
+    this.frameVersion++
+    // The parts of the branch that are in the world keep their turn.
+    if (!this.bostonDeparture) this.frame = { x: 0, z: 0, turn: 0, cos: 1, sin: 0 }
+    this.originOffset.set(0, 0, 0)
+  }
+
+  private startKnots(s: number): void {
+    this.anchorS = Math.floor(s / STEP_M) * STEP_M
     this.rebaseVersion++
     this.positiveKnots.reset()
     this.negativeKnots.reset()
@@ -520,16 +530,53 @@ export class WorldSpline {
     const startIn = terminusFoldAtKnot(this.anchorS) ? -Math.PI : 0
     this.positiveKnots.push(this.anchorS, 0, startElev, 0, 0, startIn)
     this.negativeKnots.push(this.anchorS, 0, startElev, 0, 0, startIn)
-    this.originOffset.set(0, 0, 0)
     this.ensureCoverage(this.anchorS - 1400, this.anchorS + 4200)
+  }
+
+  /**
+   * Takes the line that the train takes. The lines meet at Boston South, on the same rails, so the train and the
+   * station keep their place in the world there. Returns true when the line changed: the land farther on is new.
+   */
+  public follow(motion: { s: number; bostonDeparture: boolean; portlandRoute?: WorldSpline['portland'] }): boolean {
+    const { s, bostonDeparture } = motion, portland = (bostonDeparture && motion.portlandRoute) || null
+    if (portland === this.portland) return false
+    const pose = () => {
+      const p = this.sampleWorldPosition(s), a = this.sampleWorldPosition(s - 0.25), b = this.sampleWorldPosition(s + 0.25)
+      return { x: p.x, z: p.z, heading: Math.atan2(b.x - a.x, b.z - a.z) }
+    }
+    const was = pose()
+    this.bostonDeparture = bostonDeparture
+    this.portland = portland
+    this.frame = { x: 0, z: 0, turn: 0, cos: 1, sin: 0 }
+    this.startKnots(s)
+    const is = pose(), turn = was.heading - is.heading, cos = Math.cos(turn), sin = Math.sin(turn)
+    this.frame = { x: was.x - is.x * cos - is.z * sin, z: was.z - is.z * cos + is.x * sin, turn, cos, sin }
+    return true
+  }
+
+  /** How far the survey of the Boston branch is turned in this world (radians, as `rotation.y`). */
+  public get surveyTurn(): number {
+    return this.frame.turn
+  }
+
+  /** A place in this world, in the survey of the Boston branch. */
+  public toSurvey(x: number, z: number): { x: number; z: number } {
+    const f = this.frame, dx = x - f.x, dz = z - f.z
+    return { x: dx * f.cos - dz * f.sin, z: dz * f.cos + dx * f.sin }
   }
 
   public getAnchorS(): number {
     return this.anchorS
   }
 
+  /** Changes with the line. */
   public getRebaseVersion(): number {
     return this.rebaseVersion
+  }
+
+  /** Changes when the places in the world change. */
+  public getFrameVersion(): number {
+    return this.frameVersion
   }
 
   public ensureCoverage(minS: number, maxS: number): void {
@@ -541,6 +588,7 @@ export class WorldSpline {
 
     if (minS > curPosMax + AUTO_REBASE_JUMP_M || maxS < curNegMin - AUTO_REBASE_JUMP_M) {
       const center = (minS + maxS) * 0.5
+      this.frameVersion++
       this.anchorS = Math.floor(center / STEP_M) * STEP_M
       pos.reset()
       neg.reset()
@@ -611,6 +659,13 @@ export class WorldSpline {
    * eliminates any piecewise-linear tangent jitter and guarantees silky C2 track motion even at s > 40,000 km!
    */
   public sampleWorldPosition(s: number, out = new THREE.Vector3()): THREE.Vector3 {
+    const { x, z, turn, cos, sin } = this.frame
+    this.sampleLine(s, out)
+    if (turn === 0 && x === 0 && z === 0) return out
+    return out.set(out.x * cos + out.z * sin + x, out.y, out.z * cos - out.x * sin + z)
+  }
+
+  private sampleLine(s: number, out: THREE.Vector3): THREE.Vector3 {
     if (this.portland) return this.portland.position(s, out)
     if (this.bostonDeparture) return bostonPosition(s, out)
     this.ensureCoverage(s - STEP_M * 2, s + STEP_M * 2)

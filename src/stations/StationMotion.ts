@@ -656,7 +656,7 @@ export class StationMotion {
     } else if (this.phase === 'braking') {
       this.isCoasting = false
       // Exact S-curve regenerative braking envelope targeting v = 0 at exact dist = 0 with zero overshoot!
-      if (dist <= 0.12) {
+      if (dist <= this.speedMs * dt) {
         this.standAtStop()
         this.speedMs = 0
         this.accelerationMs2 = 0

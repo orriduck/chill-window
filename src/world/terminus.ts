@@ -1,4 +1,5 @@
 import { GLOBAL_LOOP_LENGTH_M, GLOBAL_STATIONS, getStationStopS, type ReversalMode } from './GlobalRailNetwork'
+import { sectionStartS } from './openStations'
 
 /**
  * Reversing stations: dead-end termini (`mode === 'terminus'`, e.g. Zürich HB, future Budapest-Keleti) and
@@ -169,8 +170,9 @@ export function setConsistForwardForTest(on: boolean): void {
   forwardForTest = on
 }
 
+/** Counts from the start of the open section, so the parity of the closed stops before it does not turn the train. */
 export function isConsistReversedAtS(s: number): boolean {
-  return !forwardForTest && terminusReversalsBefore(s) % 2 === 1
+  return !forwardForTest && Math.abs(terminusReversalsBefore(s) - terminusReversalsBefore(sectionStartS(s))) % 2 === 1
 }
 
 /** Lead-car distance just after the reversal at the stop: the old tail car becomes the lead, mirrored past the fold. */

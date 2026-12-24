@@ -63,15 +63,17 @@ export function stationRail(site: Site, reach = 330): { rows: RailRow[]; first: 
   return { rows, first }
 }
 
+const modelTurn = (spline: WorldSpline) => AZIMUTH + spline.surveyTurn
+
 /** Points of a station model, turned to the axes of the world. */
-function inWorldAxes(flat: number[]): [number, number][] {
-  const c = Math.cos(AZIMUTH), s = Math.sin(AZIMUTH)
+function inWorldAxes(flat: number[], turn: number): [number, number][] {
+  const c = Math.cos(turn), s = Math.sin(turn)
   return Array.from({ length: flat.length / 2 }, (_, i) => [flat[2 * i] * c + flat[2 * i + 1] * s, flat[2 * i + 1] * c - flat[2 * i] * s])
 }
 
 /** What trees keep free of, and what grass keeps free of, in world x and z. */
 function clearings(site: Site, spline: WorldSpline) {
-  const houses = new HouseFootprints(), ground = new HouseFootprints(1), c = Math.cos(AZIMUTH), s = Math.sin(AZIMUTH), origin = spline.portland!.onLeg(armOf(site), () => spline.sampleWorldPosition(SOUTH_S - site.d))
+  const houses = new HouseFootprints(), ground = new HouseFootprints(1), turn = modelTurn(spline), c = Math.cos(turn), s = Math.sin(turn), origin = spline.portland!.onLeg(armOf(site), () => spline.sampleWorldPosition(SOUTH_S - site.d))
   const add = (ring: number[], trees: boolean) => {
     const world = ring.map((v, i) => i % 2 ? origin.z - ring[i - 1] * s + v * c : origin.x + v * c + ring[i + 1] * s)
     ground.add(world)
@@ -245,7 +247,7 @@ export class PortlandStationScenes {
           return
         }
         root.name = `StationHero_${id}`
-        root.rotation.y = AZIMUTH
+        root.rotation.y = modelTurn(spline)
         root.position.copy(siteAnchor(site, route, spline))
         slot.unbind = bind(id, root)
         slot.root = root
@@ -253,7 +255,7 @@ export class PortlandStationScenes {
         slot.footprints = footprints
         slot.ground = ground
         setLineJoins(`stop:${id}`, root.userData.joins ?? null)
-        if (tracks) setTrackClearance(`stop:${id}`, route.onLeg(armOf(site), () => spline.sampleWorldPosition(SOUTH_S - site.d)), tracks.map(inWorldAxes))
+        if (tracks) setTrackClearance(`stop:${id}`, route.onLeg(armOf(site), () => spline.sampleWorldPosition(SOUTH_S - site.d)), tracks.map((flat) => inWorldAxes(flat, modelTurn(spline))))
         // The cut does not move when a neighbouring tile leaves view. Publish
         // its outlines once so crossing a tile edge never replants the forest.
         if (corridor && !this.corridor.length) {

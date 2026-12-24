@@ -156,6 +156,7 @@ export interface StationSplineLike {
   readonly originOffset: THREE.Vector3
   getAnchorS(): number
   getRebaseVersion?(): number
+  getFrameVersion?(): number
 }
 
 export interface StationSurfaceLike {
@@ -575,8 +576,7 @@ interface ActiveKit {
   worstStepSamples: number
   anchor: THREE.Vector3
   basis: { fx: number; fz: number; lx: number; lz: number }
-  frameAnchorS: number
-  frameRebaseVersion: number
+  frameVersion: number | undefined
   /** Yields `true` while it waits for the worker. */
   job: Generator<boolean | void, void, void> | null
   group: THREE.Group
@@ -683,14 +683,11 @@ export class StationSurroundingsSystem {
   }
 
   private kitKey(id: string, stopS: number): string {
-    const terminal = id === 'boston-south' && this.spline.bostonDeparture
-    return `${id}@${Math.round(stopS)}${terminal ? ':south-nec-v1' : ''}`
+    return `${id}@${Math.round(stopS)}`
   }
 
   private matchesFrame(k: ActiveKit): boolean {
-    return k.frameAnchorS === this.spline.getAnchorS() &&
-      k.frameRebaseVersion === (this.spline.getRebaseVersion?.() ?? 0) &&
-      k.key === this.kitKey(k.id, k.stopS)
+    return k.frameVersion === this.spline.getFrameVersion?.()
   }
 
   update(trainS: number, dt: number, cameraPos: THREE.Vector3 | null = null, camera?: THREE.Camera): void {
@@ -932,8 +929,7 @@ export class StationSurroundingsSystem {
       worstStepSamples: 0,
       anchor: local ? southOrigin(smp.worldPos, smp.flatLeft) : smp.worldPos.clone(),
       basis: { fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z },
-      frameAnchorS: this.spline.getAnchorS(),
-      frameRebaseVersion: this.spline.getRebaseVersion?.() ?? 0,
+      frameVersion: this.spline.getFrameVersion?.(),
       job: null,
       group,
       bakedRoot,

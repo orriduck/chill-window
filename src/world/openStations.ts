@@ -1,18 +1,18 @@
-import { GLOBAL_STATIONS, GLOBAL_STATION_COUNT, getLegAtDistance } from './GlobalRailNetwork'
+import { GLOBAL_LOOP_LENGTH_M, GLOBAL_STATIONS, GLOBAL_STATION_COUNT, getLegAtDistance, getStationStopS } from './GlobalRailNetwork'
 
 /**
  * The finished stations, one list for each section of the route, in travel order. The train runs to and fro inside a
  * section. To open a station, add its id: it must follow or precede a station that is already in the list.
  * The Northeast Corridor starts at Penn and turns at the last open station.
  */
-const SECTIONS: readonly (readonly string[])[] = [
+export const OPEN_SECTIONS: readonly (readonly string[])[] = [
   ['zurich-hb', 'sargans', 'innsbruck-hbf', 'salzburg-hbf'],
   ['new-york-penn', 'new-haven-union', 'providence', 'boston-south', 'portland-me', 'freeport', 'brunswick']
 ]
 
 /** `?stations=all` opens every station and lets the train go round the world, for work on the closed ones. */
 const everyStation = typeof location !== 'undefined' && new URLSearchParams(location.search).get('stations') === 'all'
-const open = new Set(SECTIONS.flat().map((id) => GLOBAL_STATIONS.findIndex((st) => st.id === id)))
+const open = new Set(OPEN_SECTIONS.flat().map((id) => GLOBAL_STATIONS.findIndex((st) => st.id === id)))
 const inLap = (index: number) => ((index % GLOBAL_STATION_COUNT) + GLOBAL_STATION_COUNT) % GLOBAL_STATION_COUNT
 
 export const OPEN_STATION_COUNT = everyStation ? GLOBAL_STATION_COUNT : open.size
@@ -25,6 +25,20 @@ export function isStationOpen(stationIndex: number): boolean {
 export function headingFrom(stationIndex: number, heading: 1 | -1): 1 | -1 {
   if (everyStation || !open.has(inLap(stationIndex)) || open.has(inLap(stationIndex + heading))) return heading
   return open.has(inLap(stationIndex - heading)) ? (-heading as 1 | -1) : heading
+}
+
+/** On the Northeast Corridor car 10 sets out in front: the rider's window then shows the platform at most stops. */
+export function setsOutTailFirst(s: number): boolean {
+  return GLOBAL_STATIONS[getLegAtDistance(sectionStartS(s) + 1).leg.index].id === 'new-york-penn'
+}
+
+/** Where the open section around `s` starts, or 0 outside the sections. */
+export function sectionStartS(s: number): number {
+  const { leg, lap } = getLegAtDistance(s + 1)
+  if (everyStation || !open.has(leg.index)) return 0
+  let first = leg.index
+  while (open.has(first - 1)) first--
+  return lap * GLOBAL_LOOP_LENGTH_M + getStationStopS(first + 1)
 }
 
 /** The stations still to come from here to the end of the section, this one first. Null outside the sections. */
