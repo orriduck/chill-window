@@ -744,7 +744,7 @@ export class Engine {
   }
 
   private get portlandMotion(): PortlandMotion | null {
-    return this.portlandMotionClass && this.stationMotion instanceof this.portlandMotionClass
+    return this.stationMotion.bostonDeparture && this.portlandMotionClass && this.stationMotion instanceof this.portlandMotionClass
       ? this.stationMotion
       : null
   }
@@ -761,15 +761,15 @@ export class Engine {
     this.portlandLeg = this.spline.portland?.leg ?? null
     if (this.stationMotion.bostonDeparture) this.spline.bostonDeparture = true
     this.spline.heading = this.stationMotion.heading
-    this.initialStartS = this.stationMotion.bostonDeparture ? SOUTH_S : this.stationMotion.s
+    this.initialStartS = this.stationMotion.s
     this.spline.recenterOriginImmediate(this.stationMotion.s)
   }
 
   /** Resolves the saved or fresh ride before anything heavy loads, so the start screen can name it at once. */
   private resolveJourney(savedJourney: ReturnType<typeof loadPersistedJourneyProgress>, bootS: number): void {
     const store = useTrainStore.getState()
-    this.stationMotion = this.portlandMotionClass && (!savedJourney || savedJourney.boston || savedJourney.restoredAtBoston || retiredBostonDistance(bootS))
-      ? new this.portlandMotionClass(bootS, store.targetCruiseKmh, savedJourney?.boston)
+    this.stationMotion = this.portlandMotionClass && (savedJourney?.boston || this.portlandMotionClass.serves(bootS))
+      ? new this.portlandMotionClass(bootS, store.targetCruiseKmh, savedJourney?.boston, savedJourney?.goesBack)
       : new StationMotion(bootS, store.targetCruiseKmh, savedJourney?.boston)
     if (this.stationMotion.bostonDeparture) {
       store.setVisitedStationIds(savedJourney?.visitedStationIds ?? ['boston-south'])
@@ -2353,14 +2353,11 @@ export class Engine {
     })
     void Promise.all([painted, packsReady]).then(() => {
       if (this.jumpSettle !== jump || this.disposed) return
-      const portland = stationNumber === SOUTH && isStationOpen(PORTLAND - 1) && this.portlandMotionClass
-        ? new this.portlandMotionClass(SOUTH_S, store.targetCruiseKmh)
-        : null
-      this.stationMotion = portland ?? new StationMotion(targetS, store.targetCruiseKmh)
-      const st = portland ? portland.getNextStation() : this.stationMotion.startFromStation(stationZeroIndex)
-      if (this.stationMotion.bostonDeparture) this.initialStartS = SOUTH_S
-      else if (jump.origin.bostonDeparture) this.initialStartS = this.stationMotion.s - (SOUTH_S - jump.origin.s)
-      else this.initialStartS += this.stationMotion.s - jump.origin.s - 2 * jump.origin.backM
+      this.stationMotion = this.portlandMotionClass?.serves(targetS) && isStationOpen(PORTLAND - 1)
+        ? new this.portlandMotionClass(targetS, store.targetCruiseKmh)
+        : new StationMotion(targetS, store.targetCruiseKmh)
+      const st = this.portlandMotion?.getNextStation() ?? this.stationMotion.startFromStation(stationZeroIndex)
+      this.initialStartS += this.stationMotion.s - jump.origin.s - 2 * jump.origin.backM
       this.syncAfterJump(true, true)
       jump.name = st.name
       jump.jumped = true
@@ -2636,8 +2633,7 @@ export class Engine {
     const local = this.stationMotion.bostonDeparture
     const portland = this.portlandMotion
     const geo = portland?.portlandRoute.geo(smp.worldPos) ?? (local ? bostonGeo(smp.worldPos) : loc)
-    const traveled = portland?.portlandRoute.journeyDistance
-      ?? (local ? SOUTH_S - snap.s : snap.s - this.initialStartS + 2 * this.stationMotion.backM)
+    const traveled = local && !portland ? SOUTH_S - snap.s : snap.s - this.initialStartS + 2 * this.stationMotion.backM
     const totalJourneyKm = Math.max(0, Math.round(traveled / 100) / 10)
     if (store.bostonDeparture !== local) useTrainStore.setState({ bostonDeparture: local })
 
@@ -2671,7 +2667,7 @@ export class Engine {
       settlementZone: settlement.zone,
       nextStationName: snap.nextStation.name,
       nextStationDistanceM: Math.round(snap.distanceToNextStationM),
-      nextStationEtaSec: portland ? Math.ceil(portland.secondsToPortland())
+      nextStationEtaSec: portland ? Math.ceil(portland.secondsToDestination())
         : local ? bostonEta(snap.s, snap.nextStation.stopS, snap.speedMs, store.targetCruiseKmh) : etaSec,
       currentStationName: snap.currentStation?.name ?? null,
       inTunnel: smp.tunnelFactor > 0.45,
@@ -2877,7 +2873,9 @@ export class Engine {
       store.showToast(`Departing ${events.departedFromStation.name}`)
     }
 
-    if (this.portlandMotion && this.portlandMotion.portlandRoute.leg !== this.portlandLeg) {
+    if (this.spline.portland !== (this.portlandMotion?.portlandRoute ?? null)) {
+      this.syncAfterJump(false)
+    } else if (this.portlandMotion && this.portlandMotion.portlandRoute.leg !== this.portlandLeg) {
       if (this.portlandMotion.portlandRoute.nearFork()) this.portlandLeg = this.portlandMotion.portlandRoute.leg
       else this.syncAfterJump()
     }
@@ -2955,7 +2953,7 @@ export class Engine {
     this.pidRouteScratch.speedMs = snap.speedMs
     this.pidRouteScratch.localSolarTime = this.lastClimate.localCivilTime
     this.pidRouteScratch.phase = snap.phase
-    this.pidRouteScratch.rideMin = this.portlandMotion ? Math.ceil(this.portlandMotion.secondsToPortland() / 60) : undefined
+    this.pidRouteScratch.rideMin = this.portlandMotion ? Math.ceil(this.portlandMotion.secondsToDestination() / 60) : undefined
     this.consist.update(this.spline, snap.s, {
       dt,
       elapsed: this.elapsed,

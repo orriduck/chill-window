@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { advanceMotionInBackground } from '../core/backgroundAdvance'
+import { PortlandMotion } from '../stations/PortlandMotion'
 import { StationMotion } from '../stations/StationMotion'
 import { openJourney } from '../store/trainStore'
 import { TrainConsist, CAR_COUNT } from '../train/TrainConsist'
@@ -16,12 +17,16 @@ describe('Shuttle between the open stations', () => {
     expect(calls).toEqual(['sargans', 'innsbruck-hbf', 'salzburg-hbf', 'innsbruck-hbf', 'sargans', 'zurich-hb', 'sargans'])
   })
 
-  it('returns from South Station through Providence and New Haven to Penn, then heads out again without calling at a closed station', () => {
-    const motion = new StationMotion(0)
-    motion.startFromStation(GLOBAL_STATIONS.findIndex((st) => st.id === 'new-york-penn'))
+  it('runs Penn to Portland via South, returns to Penn and keeps going without calling at Worcester', () => {
+    const from = GLOBAL_STATIONS.findIndex((st) => st.id === 'new-york-penn')
+    const motion = new PortlandMotion(getStationStopS(from + 1), 192)
+    motion.startFromStation(from)
     const calls: string[] = []
-    for (let i = 0; i < 6_000 && calls.length < 7; i++) advanceMotionInBackground(motion, 10, (id) => calls.push(id))
-    expect(calls).toEqual(['new-haven-union', 'providence', 'boston-south', 'providence', 'new-haven-union', 'new-york-penn', 'new-haven-union'])
+    // A single elapsed interval must cross both service boundaries, even after many stops.
+    const day = advanceMotionInBackground(motion, 24 * 3600, id => calls.push(id))
+    expect(day.stationsPassed).toBe(calls.length)
+    expect(day.movedM).toBeGreaterThan(1_367_577)
+    expect(calls).toEqual(['new-haven-union', 'providence', 'boston-south', 'portland-me', 'boston-south', 'providence', 'new-haven-union', 'new-york-penn', 'new-haven-union'])
   })
 
   it('goes on the same way when a ride back is loaded again', () => {
