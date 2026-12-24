@@ -4,6 +4,9 @@ import type { PortlandRoute } from '../boston/portland/route'
 import type { Leg } from '../boston/portland/track'
 import { portlandLeg } from '../boston/portland/towns'
 import { LegTowns } from './LegTowns'
+import type { River } from '../rivers'
+import { takeKitWater } from '../water/kitWater'
+import { waterMesh, type WaterKind } from '../water/waterMaterial'
 import { uniform } from 'three/tsl'
 import { buildBostonHarbour, type BostonHarbour } from './BostonHarbour'
 import { pennWestGallery } from './PennWestGallery'
@@ -80,7 +83,7 @@ import { secondTrackAt, type LinePoints } from '../secondTrack'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
 import { levelAt } from './levelGround'
 import { coverRoof, hasTrackside, openingAway, tracksideHeight, type Trackside } from './trackside'
-import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitGrass, setStationKitPanoramaFor, setStationKitTreesFor, setBesideTracks, setSimpleStation, setYardGantries, stationKitCorridor, stationKitHero, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
+import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitGrass, setStationKitPanoramaFor, setStationKitTreesFor, setStationKitWater, setBesideTracks, setSimpleStation, setYardGantries, stationKitCorridor, stationKitCorridorCover, stationKitHero, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
 import { kitFootprints } from './houseFootprints'
 import { unpackKitRows } from './kitRows'
 import { yardGrassOf } from './yardGrass'
@@ -165,9 +168,15 @@ export interface StationSurfaceLike {
   sampleGridTriangleHeight(wx: number, wz: number, gridStep: number, memo?: Map<number, number>): { y: number }
   sampleRing0TriangleHeight?(s: number, lateralM: number, memo?: Map<number, number>, leg?: Leg): { y: number; slope: number }
   evaluateWorldSurface(wx: number, wz: number): { nearestS: number; lateralM: number; height?: number; leg?: Leg }
+  riverY?(river: River, at: number, baseS: number): number
+  riverNear?(wx: number, wz: number): { out: number; y: number } | null
   swapCache?(next: unknown): unknown
   ensureCacheAround?(focusS: number): void
 }
+
+const HARBOUR_WALLS_M = 1_900
+/** Water at a stop that is not a river or a harbour between walls. */
+const KIT_WATER: Partial<Record<string, WaterKind>> = { 'boston-south': 'sea', 'new-haven-union': 'sea', sargans: 'river', 'innsbruck-hbf': 'river', 'salzburg-hbf': 'river', providence: 'creek' }
 
 /** `withCacheFocus` keeps the live window when the point is this far inside its edge. */
 const FOCUS_EDGE_M = 1_500
@@ -595,6 +604,9 @@ interface ActiveKit {
   roadSplatTexture: THREE.Texture | null
   roadSplatMeta: RoadSplatMeta | null
   yardGround: THREE.Texture | null
+  /** Tests for the mapped water of the kit. */
+  waters: ((x: number, z: number) => boolean)[]
+  banks: number[][]
   ringMeshes: Record<KitMeshGroup, THREE.Mesh[]>
   streetPropCaches: StreetPropCullCache[]
   ringStats: Record<KitMeshGroup, StationKitRingStat>
@@ -947,6 +959,8 @@ export class StationSurroundingsSystem {
       roadSplatTexture: null,
       roadSplatMeta: null,
       yardGround: null,
+      waters: [],
+      banks: [],
       ringMeshes: { A: [], B: [], Bfar: [], C: [], D: [], roads: [] },
       streetPropCaches: [],
       ringStats: emptyStats(),
@@ -1052,6 +1066,32 @@ export class StationSurroundingsSystem {
     })
   }
 
+  /** Moves the mapped water out of a street mesh into the water of the game. */
+  private addWater(kit: ActiveKit, streets: THREE.BufferGeometry, matrix: THREE.Matrix4, name: string): void {
+    const bedded = kit.id === 'boston-south' || Boolean(stationKitTerrain(kit.id)?.trackside?.rivers)
+    const built = (x: number, z: number) => stationKitCorridorCover(kit.anchor.x + x, kit.anchor.z + z) >= STATION_KIT_CITY_TILE_COVER
+    // The harbour of Boston stands between granite walls, the Inn and the Sill between earth banks.
+    const own = takeKitWater(streets, matrix, !bedded, !bedded ? built : (x, z) => kit.id === 'boston-south' && (Math.hypot(x, z) < HARBOUR_WALLS_M || built(x, z)))
+    if (!own) return
+    kit.waters.push(own.contains)
+    kit.banks.push(own.banks)
+    setStationKitWater(kit.key, { originX: kit.anchor.x, originY: kit.anchor.y, originZ: kit.anchor.z, contains: kit.waters, banks: kit.banks })
+    const add = (mesh: THREE.Mesh) => {
+      mesh.matrixAutoUpdate = false
+      mesh.userData.kitReveal = kit.reveal
+      mesh.userData.kitRoadPaint = kit.roadPaint
+      kit.ringMeshes.roads.push(mesh)
+      kit.group.add(mesh)
+    }
+    add(waterMesh(own.water, KIT_WATER[kit.id] ?? 'city', `${name.replace(/_water$/, '')}_water`, bedded ? 'laid' : 'quay'))
+    if (own.slopes) add(own.slopes)
+    if (!own.walls) return
+    const walls = new THREE.Mesh(own.walls, this.mats.road)
+    walls.name = `${name}_quays`
+    walls.receiveShadow = true
+    add(walls)
+  }
+
   private registerStreetPropCache(kit: ActiveKit, mesh: THREE.InstancedMesh, inBakedRoot: boolean): void {
     const n = mesh.count
     mesh.userData.totalInstances = n
@@ -1121,6 +1161,9 @@ export class StationSurroundingsSystem {
       // redundant >= 2005 m street ribbons already drawn by Road Stage B2 `roads.png` SDF) so frustum culling
       // discards behind-camera & off-screen road triangles with bit-for-bit identical quantization & shading.
       const isOuterRoad = !isInst && ring === 'roads' && mesh.name.endsWith('_roads_outer')
+      mesh.updateMatrix()
+      if (!isInst && ring === 'roads') this.addWater(kit, geom, kit.bakedRoot.matrix.clone().multiply(mesh.matrix), mesh.name)
+      if (geom.index?.count === 0) { geom.dispose(); continue }
       if (isOuterRoad) {
         const split = splitBakedRoadGeometry(mesh, {
           chunkM: KIT_ROAD_OUTER_CHUNK_M,
@@ -1300,6 +1343,7 @@ export class StationSurroundingsSystem {
     const add = (ring: KitMeshGroup, geom: THREE.BufferGeometry, mat: THREE.Material, name: string, cullM?: number) => {
       const mesh = new THREE.Mesh(geom, mat)
       mesh.name = `StationKit_${kit.id}_${name}`
+      if (mat === this.mats.road) this.addWater(kit, geom, mesh.matrix, mesh.name)
       mesh.castShadow = false
       mesh.receiveShadow = ring === 'A' || ring === 'roads'
       mesh.matrixAutoUpdate = false
@@ -1666,6 +1710,7 @@ export class StationSurroundingsSystem {
     this.kits.delete(key)
     setStationKitBuiltUpFor(key, null)
     setStationKitTreesFor(key, null)
+    setStationKitWater(key, null)
     setStationKitPanoramaFor(key, null)
     setYardGantries(key, null)
     setBesideTracks(key, null)

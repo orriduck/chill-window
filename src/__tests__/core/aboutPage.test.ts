@@ -94,10 +94,6 @@ describe('standalone /about licenses & attributions page', () => {
       'Basis Universal Transcoder',
       'Three.js Grassworks (v1.3.0)',
       'included in the deployed build, source not in this repo',
-      'WateryJS',
-      'maxliebscher/WateryJS',
-      'Copyright (c) 2026 Max Liebscher and WateryJS contributors',
-      'https://github.com/maxliebscher/WateryJS',
       'CC0 1.0',
       'Apache-2.0'
     ]) {

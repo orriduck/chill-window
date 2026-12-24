@@ -32,7 +32,7 @@ import {
   sceneryIndex
 } from './GlobalRailNetwork'
 import type { SplineSample } from './WorldSpline'
-import { evaluateTrack2LateralOffset, sampleCorridorTerrainHeight, sampleTerrainMeshSurfaceHeight } from './WorldSpline'
+import { isCityCover, evaluateTrack2LateralOffset, sampleCorridorTerrainHeight, sampleTerrainMeshSurfaceHeight } from './WorldSpline'
 import { SINGLE_TRACK_M, surveyedSecondTrackDrop } from './surveyedRail'
 import { worldXZ } from '../core/worldAnchor'
 import { regionWeightOf, sampleRegionWeights } from './regions/RegionSampler'
@@ -68,7 +68,6 @@ export interface StructureSharedMaterials {
   urbanFacadeMat: THREE.MeshStandardNodeMaterial
   urbanRegionalMats: THREE.MeshStandardNodeMaterial[]
   urbanAccentMat: THREE.MeshStandardNodeMaterial
-  pierFoamMat: THREE.MeshBasicNodeMaterial
   beaconConeMat: THREE.MeshBasicNodeMaterial
   chaletWallMats: THREE.MeshStandardNodeMaterial[]
   cnTileMat: THREE.MeshStandardNodeMaterial
@@ -213,21 +212,6 @@ export function createStructureMaterials(
     m.roughnessNode = mix(urbanBaseRough, float(0.26), uWetness.mul(0.78))
     return m
   })
-
-  // Subtle waterline contact foam collar around river/fjord bridge piers (y = 0.06m)
-  const pierFoamMat = new THREE.MeshBasicNodeMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide
-  })
-  const foamUv = uv().sub(0.5).mul(2.0)
-  const foamR = foamUv.length()
-  const foamNoise = tslFbm3(worldXZ().mul(0.65))
-  const foamBand = smoothstep(float(0.32), float(0.62), foamR).mul(
-    float(1.0).sub(smoothstep(float(0.68), float(0.98), foamR))
-  )
-  pierFoamMat.colorNode = color('#dbe9f4')
-  pierFoamMat.opacityNode = foamBand.mul(foamNoise.mul(0.55).add(0.45)).mul(0.42).clamp(0.0, 0.45)
 
   const urbanAccentMat = new THREE.MeshStandardNodeMaterial({
     color: '#465460',
@@ -386,7 +370,6 @@ export function createStructureMaterials(
     urbanFacadeMat,
     urbanRegionalMats,
     urbanAccentMat,
-    pierFoamMat,
     beaconConeMat,
     chaletWallMats,
     cnTileMat,
@@ -527,16 +510,12 @@ export function buildSteelTrussBridge(
       pier.castShadow = false
       pier.receiveShadow = true
       seg.add(pier)
-      // Cutwater waterline footing & subtle contact foam ring right at y = 0 when crossing water!
+      // Cutwater waterline footing at y = 0 when crossing water!
       if (midPos.y > 1.2) {
         const waterlineLocalY = -midPos.y
         const cutwater = new THREE.Mesh(new THREE.BoxGeometry(10.8, 2.4, 3.4), mats.stoneMat)
         cutwater.position.set(0, waterlineLocalY + 0.15, -2.4)
         seg.add(cutwater)
-        const foam = new THREE.Mesh(new THREE.PlaneGeometry(13.2, 5.6), mats.pierFoamMat)
-        foam.rotation.x = -Math.PI * 0.5
-        foam.position.set(0, waterlineLocalY + 0.08, -2.4)
-        seg.add(foam)
       }
     }
     g.add(seg)
@@ -558,6 +537,45 @@ const CITY_SINGLE_PORTAL_HALF_M = 7.2
 const BORE_FLOOR_M = -0.45
 const CITY_SECOND_BORE_HALF_M = 2.9
 const CITY_SECOND_BORE_DEPTH_M = 14
+const FREE_WALL_M = 0.9
+const FREE_ROOF_M = 1.3
+const FREE_FOOT_M = -2
+const FREE_BUTTRESS_STEP_M = 8
+const PORTAL_APRON_M = 8
+
+function freeCoverShell(samples: SplineSample[], center: number, half: number, top: number, mat: THREE.Material): THREE.Mesh[] {
+  const profile: [number, number][] = [[-half, FREE_FOOT_M], [-half, top], [-half, top], [half, top], [half, top], [half, FREE_FOOT_M]]
+  const pos: number[] = [], uv: number[] = [], idx: number[] = [], out: THREE.Mesh[] = []
+  samples.forEach((smp, r) => {
+    let across = 0
+    profile.forEach(([lat, y], c) => {
+      if (c > 0) across += Math.hypot(lat - profile[c - 1][0], y - profile[c - 1][1])
+      pos.push(smp.pos.x + smp.flatLeft.x * (center + lat), smp.pos.y + y, smp.pos.z + smp.flatLeft.z * (center + lat))
+      uv.push((smp.s - samples[0].s) * 0.22, across * 0.22)
+    })
+    if (r === 0 || samples[r - 1].tunnelFactor < 0.45 || smp.tunnelFactor < 0.45) return
+    for (const c of [0, 2, 4]) {
+      const a = (r - 1) * profile.length + c, b = a + profile.length
+      idx.push(a, b, a + 1, a + 1, b, b + 1)
+    }
+    const prev = samples[r - 1], steps = Math.max(1, Math.round((smp.s - prev.s) / FREE_BUTTRESS_STEP_M))
+    for (let k = 0; k < steps; k++) for (const side of [-1, 1]) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.5, top - FREE_FOOT_M - 0.5, 0.7), mat)
+      rib.position.lerpVectors(prev.pos, smp.pos, (k + 0.5) / steps).addScaledVector(smp.flatLeft, center + side * (half + 0.2))
+      rib.position.y += (top - 0.5 + FREE_FOOT_M) / 2
+      rib.rotation.y = Math.atan2(smp.tangent.x, smp.tangent.z)
+      out.push(rib)
+    }
+  })
+  if (idx.length === 0) return out
+  const shell = new THREE.BufferGeometry()
+  shell.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  shell.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  shell.setIndex(idx)
+  shell.computeVertexNormals()
+  out.push(new THREE.Mesh(shell, mat))
+  return out
+}
 
 /**
  * Carved Granite Mountain Tunnel with sculpted Blender cut-stone arched portals (`tunnel-portal.glb`),
@@ -569,7 +587,9 @@ export function buildMountainTunnelSegment(
   assets?: AssetRegistry | null,
   urbanCover = false,
   /** Clear height of a covered city cutting that shows a concrete headwall at each end. */
-  cityCeilingM = 0
+  cityCeilingM = 0,
+  /** The cover stands on open ground: it shows its walls and its roof. */
+  free = false
 ): THREE.Group {
   const g = new THREE.Group()
   g.name = urbanCover ? 'NEC_Cover' : 'MountainTunnel'
@@ -654,6 +674,8 @@ export function buildMountainTunnelSegment(
     g.add(new THREE.Mesh(vaultGeom, urbanCover ? mats.dryConcreteMat : mats.tunnelRockMat))
   }
 
+  if (free) for (const part of freeCoverShell(samples, boreCenterLeftX, boreHalfW + FREE_WALL_M, cityCeilingM + FREE_ROOF_M, mats.dryConcreteMat)) g.add(part)
+
   const sconceGeom = new THREE.BoxGeometry(0.18, 0.34, 0.14)
   for (let i = 2; i < rows - 1; i += 4) {
     const smp = samples[i]
@@ -690,7 +712,7 @@ export function buildMountainTunnelSegment(
     const portalCenter = portalSmp.pos.clone().addScaledVector(portalSmp.flatRight, -boreCenterLeftX)
 
     if (cityCeilingM) {
-      const half = single ? CITY_SINGLE_PORTAL_HALF_M : CITY_PORTAL_HALF_M, top = cityCeilingM + 2.2, second = evaluateTrack2LateralOffset(portalSmp.s)
+      const half = free ? boreHalfW + FREE_WALL_M + 0.4 : single ? CITY_SINGLE_PORTAL_HALF_M : CITY_PORTAL_HALF_M, top = cityCeilingM + 2.2, second = evaluateTrack2LateralOffset(portalSmp.s)
       // Openings from left to right as seen by `tmpLeft`, which points right of travel at an entrance and left at an exit.
       const openings: [number, number][] = [[-boreHalfW, boreHalfW]]
       let from = -half, to = half
@@ -699,6 +721,8 @@ export function buildMountainTunnelSegment(
         to = second + CITY_SECOND_BORE_HALF_M + 2.4
       }
       const parts: [number, number, number, number, number, number][] = [[to - from + 0.3, 0.32, 1.3, (from + to) / 2, top + 0.16, 0]]
+      // The land is left open in front of a bank: this apron closes it beside the bed.
+      if (!isCityCover(portalSmp.s) && !free) parts.push([2 * half, 0.4, PORTAL_APRON_M, 0, -0.75, PORTAL_APRON_M / 2])
       let at = from
       for (const [a, b] of openings) {
         parts.push([a - at, top + 0.8, 0.9, (at + a) / 2, (top - 0.8) / 2, 0], [b - a, top - cityCeilingM, 0.9, (a + b) / 2, (top + cityCeilingM) / 2, 0])
@@ -1773,17 +1797,13 @@ export function buildCableStayedBridge(
       const marineCollar = new THREE.Mesh(new THREE.BoxGeometry(15.8, 2.6, 5.4), mats.concreteMat)
       marineCollar.position.set(0, waterlineLocalY + 0.25, 0)
       pylonGroup.add(marineCollar)
-      const marineFoam = new THREE.Mesh(new THREE.PlaneGeometry(19.6, 8.8), mats.pierFoamMat)
-      marineFoam.rotation.x = -Math.PI * 0.5
-      marineFoam.position.set(0, waterlineLocalY + 0.08, 0)
-      pylonGroup.add(marineFoam)
     }
 
     g.add(pylonGroup)
   }
 
   consolidateUntexturedStaticMeshes(g, {
-    preserveMaterials: new Set([mats.concreteMat, mats.steelBridgeMat, mats.warmLampMat, mats.pierFoamMat])
+    preserveMaterials: new Set([mats.concreteMat, mats.steelBridgeMat, mats.warmLampMat])
   })
   mergeStaticMeshesByMaterial(g)
   deckGeom.dispose()

@@ -79,8 +79,8 @@ export class ConcentricTerrainSystem {
 
   private readonly spline: WorldSpline
   private readonly surface: UnifiedWorldSurface
-  private readonly ring1: ConcentricRingBuffer
-  private readonly ring2: ConcentricRingBuffer
+  public readonly ring1: ConcentricRingBuffer
+  public readonly ring2: ConcentricRingBuffer
 
   private lastRing0MinS = Number.NaN
   private lastRing0MaxS = Number.NaN

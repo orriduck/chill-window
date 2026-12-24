@@ -59,7 +59,7 @@ If D is good enough today, do B, C and E first. The rider sees the throat longer
 
 1. **Make.** Shared parts before single places. For many similar things (stops, houses, bridges), build three samples, put each beside its photo, correct the shared part, then build the rest. The 30 stops to Portland were made so (#513).
 2. **Look.** Run the ride sweep of the whole stretch: above, front, left, right, every 50 m, and every 5 m at tunnel mouths, covers and bridges. Open each sheet. Then take stills from one real ride video at the same places, muted and paused. At a viaduct look from the street too.
-3. **List all faults** before you fix one. Write place, side, and share of the picture x seconds in view.
+3. **List all faults** before you fix one. Write place, side, and share of the picture x seconds in view. At a station `suspects.mjs` flags the odd places: compare each one with its satellite picture and write down what is really there before you change it ([`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md), "Suspect places").
 4. **Sort by cause**, not by place. The first cause is the one with the largest share. When two tie: height and openness, ground and tracks, edges near the line, buildings, furniture.
 5. **Fix the cause.** Do other stations have it? If yes, change the shared step and look at two other places. If no, change the data of this area. Never add code for one station, and never hide a fault by deleting a real thing.
 6. **Prove.** Take the same places again on the built site: same date, hour and weather. Keep the change only if the picture is closer to the real one. Go to step 2 with the next cause.

@@ -32,14 +32,15 @@ const ease = (a: number, b: number, v: number) => { const c = Math.min(1, Math.m
 
 /**
  * Share of fields at a point beside a measured line: not in forest, on a lake or on the bed. Below zero it is the open
- * ground of a village: plots of grass and no crops.
+ * ground of a village, or land without strip fields as on the coast of New England: plots of grass and no crops.
  */
 export function openFieldShare(s: number, lateralM: number): number {
   const lat = Math.abs(lateralM)
   if (lat < FIELD_FROM_M || lat > FIELD_END_M) return 0
   const land = legScapeCover(s, lateralM)
   if (!land || land.lake) return 0
-  return Math.max(0, 1 - 2 * land.forest) * Math.max(-1, Math.min(1, 2 - 4 * land.built)) * ease(FIELD_FROM_M, FIELD_FULL_M, lat)
+  const open = Math.max(-1, Math.min(1, 2 - 4 * land.built))
+  return Math.max(0, 1 - 2 * land.forest) * (land.crops ? open : -Math.abs(open)) * ease(FIELD_FROM_M, FIELD_FULL_M, lat)
 }
 
 export type FieldKind = 'meadow' | 'mown' | 'root' | 'grain'

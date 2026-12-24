@@ -1,0 +1,142 @@
+import { legLineAt } from './legScape'
+import type { GreatBridge, MeasuredLine } from './measuredLine'
+
+/**
+ * Rivers beside a measured line. The measured land is a mean over 320 m and has no river beds, so each river cuts its own:
+ * one water level across, a bed with bars, and a bank that rises to the land. The land, the water mesh, the forest, the
+ * grass and the houses all ask here.
+ */
+export interface River {
+  halfM: number
+  alpine: boolean
+  /** Metres along the line from its first stop, metres to its right; downstream. */
+  points: readonly (readonly [past: number, lateralM: number])[]
+}
+
+export interface RiverSpot {
+  river: River
+  /** Segment from point `i` to the next one, and the share along it. */
+  i: number
+  t: number
+  /** Metres from the edge of the water, negative in the river. */
+  out: number
+  /** Route distance at which `points` count from 0. */
+  baseS: number
+  /** The river passes under the line here. */
+  bridged: boolean
+}
+
+const CELL_M = 50
+/** The banks end here, measured from the edge of the water. */
+export const RIVER_BANK_M = 30
+/** No water on the bed of the line. */
+export const RIVER_CLEAR_M = 16
+/** Out here the land grid gets too wide for a bed: the water lies on the land. */
+const BED_FULL_M = 160
+const BED_END_M = 212
+
+/** A river goes on this far past its ends, so that it meets the mapped water of a station. */
+const RIVER_JOIN_M = 45
+
+function lengthen(points: [number, number][]): [number, number][] {
+  const past = ([a, l]: [number, number], [b, m]: [number, number]): [number, number] => {
+    const k = RIVER_JOIN_M / (Math.hypot(a - b, l - m) || 1)
+    return [a + (a - b) * k, l + (l - m) * k]
+  }
+  const n = points.length
+  return n < 2 ? points : [past(points[0], points[1]), ...points, past(points[n - 1], points[n - 2])]
+}
+
+/** What a line says about its rivers. */
+type RiverLine = Pick<MeasuredLine, 'rivers' | 'alpine'> & { greatBridges?: readonly GreatBridge[] }
+
+interface LineRivers { rivers: River[]; cells: Map<number, [river: number, i: number, bridged: boolean][]> }
+const byLine = new WeakMap<object, LineRivers>()
+
+function riversOf(line: RiverLine, toGame: (m: number) => number): LineRivers {
+  let own = byLine.get(line)
+  if (own) return own
+  const under = (line.greatBridges ?? []).map((b) => [toGame(b.midM), b.spanM / 2] as const)
+  const rivers = (line.rivers ?? []).map(([halfM, ...v]): River => ({
+    halfM,
+    alpine: line.alpine === true,
+    points: lengthen(Array.from({ length: v.length / 2 }, (_, k): [number, number] => [toGame(v[2 * k]), v[2 * k + 1]]))
+  }))
+  const cells: LineRivers['cells'] = new Map()
+  rivers.forEach((r, k) => {
+    for (let i = 0; i + 1 < r.points.length; i++) {
+      const [a0, l0] = r.points[i], [a1, l1] = r.points[i + 1], reach = r.halfM + RIVER_BANK_M
+      const bridged = under.some(([mid, half]) => Math.abs(a0 - mid) < half)
+      if (!bridged && (l0 * l1 < 0 || Math.min(Math.abs(l0), Math.abs(l1)) < RIVER_CLEAR_M + r.halfM * 0.6)) continue
+      for (let c = Math.floor((Math.min(a0, a1) - reach) / CELL_M); c <= Math.floor((Math.max(a0, a1) + reach) / CELL_M); c++) {
+        const list = cells.get(c)
+        if (list) list.push([k, i, bridged])
+        else cells.set(c, [[k, i, bridged]])
+      }
+    }
+  })
+  byLine.set(line, (own = { rivers, cells }))
+  return own
+}
+
+/** All rivers of a measured line, with the distances of the game. */
+export function riversOfLine(line: RiverLine, toGame: (surveyPastM: number) => number): readonly River[] {
+  return line.rivers ? riversOf(line, toGame).rivers : []
+}
+
+/** The river nearest to a point beside the line, up to `RIVER_BANK_M` from its water. */
+export function riverSpot(s: number, lateralM: number): RiverSpot | null {
+  const at = legLineAt(s, 0)
+  if (!at?.line.rivers) return null
+  const { rivers, cells } = riversOf(at.line, at.toGame), list = cells.get(Math.floor(at.past / CELL_M))
+  if (!list) return null
+  let best: RiverSpot | null = null
+  for (const [k, i, bridged] of list) {
+    if (!bridged && Math.abs(lateralM) < RIVER_CLEAR_M - 4) continue
+    const river = rivers[k], [a0, l0] = river.points[i], [a1, l1] = river.points[i + 1], da = a1 - a0, dl = l1 - l0
+    const t = Math.min(1, Math.max(0, ((at.past - a0) * da + (lateralM - l0) * dl) / Math.max(1e-6, da * da + dl * dl)))
+    const out = Math.hypot(at.past - a0 - da * t, lateralM - l0 - dl * t) - river.halfM
+    if (out < RIVER_BANK_M && (!best || out < best.out)) best = { river, i, t, out, baseS: s - at.past, bridged }
+  }
+  return best
+}
+
+const ease = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c) }
+
+/** How far a river is let into the land at this distance from the line. */
+export const riverBedShare = (lateralM: number) => ease((BED_END_M - Math.abs(lateralM)) / (BED_END_M - BED_FULL_M))
+
+/** Uneven edges and bars, 0 on average, about -1 to 1. */
+export function shoreNoise(x: number, z: number): number {
+  return (Math.sin(x * 0.093 + z * 0.061 + 1.3) * Math.cos(z * 0.087 - x * 0.039) + 0.6 * Math.sin(x * 0.21 - z * 0.27 + 0.4) * Math.cos(x * 0.31 + z * 0.17) + 0.35 * Math.sin(x * 0.61 + z * 0.53)) * 0.72
+}
+
+/** Height of the land with the river let in. `level` is the height of the water at the spot. */
+export function cutRiverBed(y: number, spot: RiverSpot, level: number, lateralM: number, x: number, z: number): number {
+  const { halfM, alpine } = spot.river, share = riverBedShare(lateralM) * (spot.bridged ? 1 : ease((Math.abs(lateralM) - RIVER_CLEAR_M + 4) / 6))
+  if (share <= 0) return y
+  const out = spot.out + shoreNoise(x, z) * Math.min(3.2, halfM * 0.3)
+  let cut: number
+  if (out <= 0) {
+    const bar = alpine ? Math.max(0, Math.sin(x * 0.021 + z * 0.017) * Math.cos(z * 0.019 - x * 0.013) - 0.35) * 2.6 : 0
+    cut = level - Math.min(-out * 0.32, halfM * 0.12 + 0.7) + bar * ease((halfM + out * 1.4) / halfM)
+  } else cut = level + (out < 2.6 ? out * 0.24 : 0.62 + (out - 2.6) * 0.58)
+  cut += Math.max(0, y - cut) * ease((spot.out - RIVER_BANK_M * 0.5) / (RIVER_BANK_M * 0.5))
+  // The far bank of a river on a slope would stand lower than its water.
+  const held = out > 0 && out < 9 ? Math.max(y, level + Math.min(0.5, out * 0.24)) : y
+  return y + (Math.min(held, cut) - y) * share
+}
+
+const VIEW_M = 100
+/** True between the line and a river or on its bank: few trees stand here, so that the water shows from the seat. */
+export function beforeRiver(s: number, lateralM: number): boolean {
+  const at = legLineAt(s, 0)
+  if (!at?.line.rivers || Math.abs(lateralM) > VIEW_M + 30) return false
+  const { rivers, cells } = riversOf(at.line, at.toGame)
+  for (const [k, i] of cells.get(Math.floor(at.past / CELL_M)) ?? []) {
+    const l = rivers[k].points[i][1]
+    if (l * lateralM > 0 && Math.abs(l) - rivers[k].halfM < VIEW_M && Math.abs(l) > Math.abs(lateralM)) return true
+  }
+  return false
+}
+

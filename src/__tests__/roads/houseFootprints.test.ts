@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { TOWNS } from '../../generated/lines/zurich-sargans/towns'
+import { loadScapes } from '../../world/legScape'
 import { WorldSpline } from '../../world/WorldSpline'
 import { kitFootprints, legHousesNear, setLegHouses } from '../../world/stations/houseFootprints'
 import { LegTowns } from '../../world/stations/LegTowns'
@@ -15,6 +16,7 @@ describe('ground that trees leave to houses', () => {
   })
 
   it('finds the houses of the open line where the game draws them', async () => {
+    await loadScapes()
     const spline = new WorldSpline(78_000)
     const towns = new LegTowns(spline as never, {} as never, {} as never)
     towns.update(78_000, 0, 0)

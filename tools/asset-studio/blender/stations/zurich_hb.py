@@ -316,8 +316,11 @@ def build_east_block(bm):
 def build_forecourt(bm):
     """Paving round the station and the Alfred Escher fountain on Bahnhofplatz."""
     y = 0.10
-    for x0, x1, z0, z1 in ((-76.0, 112.0, 128.0, 214.0), (-76.0, -58.0, -20.0, 128.0), (-58.0, -47.0, 80.0, 88.4), (62.0, 80.0, 36.0, 128.0), (80.0, 112.0, 112.0, 128.0)):
+    for x0, x1, z0, z1 in ((-76.0, -58.0, -20.0, 128.0), (-58.0, -47.0, 80.0, 88.4), (62.0, 80.0, 36.0, 128.0), (80.0, 112.0, 112.0, 128.0)):
         quad_facing(bm['asphalt'], [(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)], (0, 1, 0))
+    # The bank of the Limmat runs across the far corner.
+    quad_facing(bm['asphalt'], [(-76.0, y, 128.0), (112.0, y, 128.0), (112.0, y, 148.0), (-76.0, y, 214.0)], (0, 1, 0))
+    quad_facing(bm['asphalt'], [(112.0, y, 148.0), (34.0, y, 210.0), (-21.0, y, 212.0), (-76.0, y, 214.0)], (0, 1, 0))
     x, z = -81.0, 84.2
     add_prism_xz(bm['stone'], [(x + 4.6 * math.cos(t), z + 4.6 * math.sin(t)) for t in [-math.tau * i / 16 for i in range(16)]], -0.6, 0.85)
     for h0, h1, r in ((0.85, 2.2, 1.9), (2.2, 5.6, 1.15), (5.6, 6.0, 1.45)):

@@ -8,6 +8,13 @@ export const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 export const lineSettings = (id) => JSON.parse(readFileSync(resolve(ROOT, `tools/station-refs/lines/${id}.json`), 'utf8'))
 export const lineOutput = (id, part) => resolve(ROOT, `src/generated/lines/${id}/${part}.ts`)
 
+/** Where the mapped land of a line ends, for the map of the journey: it is drawn before the land is loaded. */
+function scapeEnd(id) {
+  const text = readFileSync(lineOutput(id, 'scape'), 'utf8'), number = (key) => Number(text.match(new RegExp(`${key}: (-?[\\d.]+)`))[1])
+  const columns = text.match(/offsets: \[([^\]]*)\]/)[1].split(',').length, cells = Buffer.from(text.match(/cover: '([^']*)'/)[1], 'base64').length
+  return number('startM') + (cells / (2 * columns) - 1) * number('stepM')
+}
+
 export function linesIndex() {
   const ids = readdirSync(resolve(ROOT, 'tools/station-refs/lines')).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort()
   const imports = [], rows = []
@@ -30,7 +37,7 @@ export function linesIndex() {
     if (has('scape')) {
       const lakes = JSON.stringify((c.scape.lakes ?? []).map((l) => [l.fromM, l.toM, l.overStopM]))
       // A lazy scape stays out of the first script: the game loads it before it builds the land.
-      if (c.scape.lazy) row.push(`loadScape: () => import('./${id}/scape').then((m) => ({ ...m.SCAPE, lakes: ${lakes} }))`)
+      if (c.scape.lazy) row.push(`scapeToM: ${scapeEnd(id)}`, `loadScape: () => import('./${id}/scape').then((m) => ({ ...m.SCAPE, lakes: ${lakes} }))`)
       else {
         imports.push(`import { SCAPE as scape${i} } from './${id}/scape'`)
         row.push(`scape: { ...scape${i}, lakes: ${lakes} }`)
@@ -39,6 +46,8 @@ export function linesIndex() {
     if (has('crossings')) {
       row.push(`loadCrossings: () => import('./${id}/crossings').then((m) => m.CROSSINGS)`)
     }
+    if (has('rivers')) row.push(`loadRivers: () => import('./${id}/rivers').then((m) => m.RIVERS)`)
+    if (c.alpine) row.push('alpine: true')
     if (has('towns')) row.push(`towns: () => import('./${id}/towns').then((m) => m.TOWNS)`)
     if (has('roads')) row.push(`roads: () => import('./${id}/roads').then((m) => m.ROADS)`)
     if (c.fieldFence === false) row.push('fieldFence: false')

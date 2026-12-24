@@ -1,3 +1,4 @@
+import { waterGeometry, waterMesh } from '../../water/waterMaterial'
 import * as THREE from 'three/webgpu'
 import {
   abs,
@@ -438,7 +439,7 @@ export class WaterTownSystem {
   private lastS = Number.NaN
   private stats: WaterTownStats = { towns: 0, houses: 0, quays: 0, bridges: 0, nearestHouseM: Infinity }
 
-  constructor(surface: WaterTownSurface, spline: WaterTownSpline, uDaylight: Node, waterMaterial?: THREE.Material) {
+  constructor(surface: WaterTownSurface, spline: WaterTownSpline, uDaylight: Node) {
     this.surface = surface
     this.spline = spline
     this.group.name = 'JiangnanWaterTowns'
@@ -479,10 +480,7 @@ export class WaterTownSystem {
     this.bridges.castShadow = true
     this.bridges.receiveShadow = true
     this.group.add(this.bridges)
-    const waterMat = waterMaterial ?? new THREE.MeshStandardNodeMaterial({ color: '#4f5f58', roughness: 0.12, metalness: 0 })
-    if (!waterMaterial) this.mats.push(waterMat)
-    this.water = new THREE.Mesh(new THREE.BufferGeometry(), waterMat)
-    this.water.name = 'WaterTown_canals'
+    this.water = waterMesh(new THREE.BufferGeometry(), 'still', 'WaterTown_canals')
     this.water.frustumCulled = false
     this.group.add(this.water)
   }
@@ -609,12 +607,8 @@ export class WaterTownSystem {
         }
       }
     }
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(new Array(pos.length).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)), 3))
-    g.setIndex(idx)
     const old = this.water.geometry
-    this.water.geometry = g
+    this.water.geometry = waterGeometry(pos, idx)
     old.dispose()
   }
 

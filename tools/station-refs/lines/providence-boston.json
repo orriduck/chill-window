@@ -37,7 +37,7 @@
     "toM": 67600,
     "farLeftM": 580,
     "farRightM": 580,
-    "rivers": {
+    "riversFromM": 10500, "rivers": {
       "Neponset River": 20.0,
       "Blackstone River": 63.8
     }

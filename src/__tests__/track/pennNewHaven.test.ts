@@ -3,6 +3,7 @@ import { GLOBAL_LEGS, GLOBAL_STATIONS, LEG_GRID_M, getStationStopS, sceneryS } f
 import { isRideOpen, isStationOpen, sectionAhead } from '../../world/openStations'
 import { gamePast, surveyPast, surveyedLines } from '../../world/surveyedRail'
 import { applyLegScape, legLakeOverStop, legScapeCover, loadScapes } from '../../world/legScape'
+import { riverSpot } from '../../world/rivers'
 import { evaluateElevation, isSurveyedCover, surveyedTunnelFactor } from '../../world/WorldSpline'
 
 const penn = GLOBAL_STATIONS.findIndex((s) => s.id === 'new-york-penn')
@@ -87,6 +88,7 @@ describe('Penn to Providence via New Haven', () => {
           for (const off of offsets) {
             if (off < 32 || off > 750) continue
             for (const side of [-off, off]) {
+              if (riverSpot(s, side)) continue
               const ground = applyLegScape(rail - 0.6, s, side, rail, 0, 0, 0)
               if ((ground < water) !== legScapeCover(s, side)?.lake) errors.push([m, side])
             }

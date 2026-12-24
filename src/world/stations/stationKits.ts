@@ -629,8 +629,32 @@ export const TRACKSIDE_STEP_M = 16
 export const TRACKSIDE_HALF_M = 104
 export const RAIL_BED_HALF_M = 2.2
 
-/** Railway yard of a loaded kit: no trees, shrubs, rocks or line fences stand between its tracks. */
+type KitWaterTest = { originX: number; originY: number; originZ: number; contains: readonly ((x: number, z: number) => boolean)[]; banks: readonly (readonly number[])[] }
+const kitWaters = new Map<string, KitWaterTest>()
+
+/** The mapped water of a loaded kit (world/water/kitWater.ts), in metres around the stop. */
+export function setStationKitWater(key: string, water: KitWaterTest | null): void {
+  if (water ? kitWaters.set(key, water) : kitWaters.delete(key)) builtUpVersion++
+}
+
+/** Rows of x, y, z and the way to the land in x and z on the water line of the natural banks, in the world. */
+export function* stationKitBanks(): Generator<readonly [number, number, number, number, number]> {
+  for (const w of kitWaters.values()) for (const b of w.banks) for (let i = 0; i < b.length; i += 5) yield [b[i] + w.originX, b[i + 1] + w.originY, b[i + 2] + w.originZ, b[i + 3], b[i + 4]]
+}
+
+/** Land beside mapped water. */
+export function besideStationKitWater(wx: number, wz: number, reachM: number): boolean {
+  return kitWaters.size > 0 && !insideStationKitWater(wx, wz) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([x, z]) => insideStationKitWater(wx + x * reachM, wz + z * reachM))
+}
+
+export function insideStationKitWater(wx: number, wz: number): boolean {
+  for (const w of kitWaters.values()) if (w.contains.some((test) => test(wx - w.originX, wz - w.originZ))) return true
+  return false
+}
+
+/** Railway yard or water of a loaded kit: no trees, shrubs, rocks or line fences stand there. */
 export function insideStationKitYard(wx: number, wz: number): boolean {
+  if (insideStationKitWater(wx, wz)) return true
   for (const b of builtUps.values()) {
     const dx = wx - b.originX, dz = wz - b.originZ
     if (b.yardAt?.(dx * b.fx + dz * b.fz, dx * b.lx + dz * b.lz)) return true

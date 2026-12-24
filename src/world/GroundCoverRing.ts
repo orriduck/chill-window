@@ -34,8 +34,10 @@ import {
   getSegmentLevelCrossingS
 } from './WorldSpline'
 import { UnifiedWorldSurface } from './UnifiedWorldSurface'
+import { BEACH_M, RIVER_BARE_M, legWaterY } from './legScape'
+import { riverSpot } from './rivers'
 import { REED_NEAR_LATERAL_M, buildReedFarGeometry } from './ReedLod'
-import { insideStationKitCity } from './stations/stationKits'
+import { insideStationKitCity, insideStationKitWater } from './stations/stationKits'
 import { SEASON_UNIFORMS } from './SeasonUniforms'
 import { legGroundNear, legHousesVersion } from './stations/houseFootprints'
 import { trackClearanceVersion, trackGrassShare } from './trackClearance'
@@ -732,6 +734,7 @@ export class GroundCoverRing {
 
       const groundTri = this.surface.sampleRing0TriangleHeight(s, lateral)
       const y = groundTri.y
+      if (y < legWaterY(s) + BEACH_M || (riverSpot(s, lateral)?.out ?? Infinity) < RIVER_BARE_M) continue
       const isWetlandEdge = lw.marsh + lw.riverForest > 0.26
       if (isWetlandEdge) {
         if (y < 0.04) continue
@@ -746,7 +749,7 @@ export class GroundCoverRing {
       const rz = kRZ[k0] + (kRZ[k0 + 1] - kRZ[k0]) * kt
       const wx = kWX[k0] + (kWX[k0 + 1] - kWX[k0]) * kt + rx * lateral
       const wz = kWZ[k0] + (kWZ[k0 + 1] - kWZ[k0]) * kt + rz * lateral
-      if (insideStationKitCity(s, wx, wz, this.surface.getStopWorldPos())) continue
+      if (insideStationKitWater(wx, wz) || insideStationKitCity(s, wx, wz, this.surface.getStopWorldPos())) continue
       if (ground?.near(wx, wz, 0.35) || trackGrassShare(wx, wz) < 1) continue
       if (r3 >= fieldGrass(openFieldShare(s, lateral), wx, wz)) continue
 
@@ -905,6 +908,7 @@ export class GroundCoverRing {
 
       const groundTri = this.surface.sampleRing0TriangleHeight(s, lateral)
       const y = groundTri.y
+      if (y < legWaterY(s) + BEACH_M || (riverSpot(s, lateral)?.out ?? Infinity) < RIVER_BARE_M) continue
       const isWetlandEdge = lw.marsh + lw.riverForest > 0.26
       if (isWetlandEdge) {
         if (y < 0.04) continue
@@ -917,7 +921,7 @@ export class GroundCoverRing {
       const rz = kRZ[k0] + (kRZ[k0 + 1] - kRZ[k0]) * kt
       const wx = kWX[k0] + (kWX[k0 + 1] - kWX[k0]) * kt + rx * lateral
       const wz = kWZ[k0] + (kWZ[k0 + 1] - kWZ[k0]) * kt + rz * lateral
-      if (insideStationKitCity(s, wx, wz, this.surface.getStopWorldPos())) continue
+      if (insideStationKitWater(wx, wz) || insideStationKitCity(s, wx, wz, this.surface.getStopWorldPos())) continue
       if (ground?.near(wx, wz, 0.35) || trackGrassShare(wx, wz) < 1) continue
       if (r3 >= fieldGrass(openFieldShare(s, lateral), wx, wz)) continue
 

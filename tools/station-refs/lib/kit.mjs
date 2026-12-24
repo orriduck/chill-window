@@ -212,6 +212,20 @@ function ringPts(ring, scale) {
   return out
 }
 
+const ringArea = (r) => Math.abs(r.reduce((t, [x, y], i) => { const [u, v] = r[(i + 1) % r.length]; return t + x * v - u * y }, 0)) / 2
+
+/** The rings of one mapped water as areas [outer, ...islands]. A river has many outer rings, and an island can touch its bank: one corner decides nothing. */
+export function waterAreas(rings) {
+  const areas = []
+  for (const r of rings.filter((ring) => ring.length >= 3).map((ring) => [ringArea(ring), ring]).sort((x, y) => y[0] - x[0]).map(([, ring]) => ring)) {
+    const within = (ring) => r.filter(([x, y], i) => { const [u, v] = r[(i + 1) % r.length]; return pointInRing([(x + u) / 2, (y + v) / 2], ring) }).length > r.length / 2
+    const home = areas.findLast(([outer, ...islands]) => within(outer) && !islands.some(within))
+    if (home) home.push(r)
+    else areas.push([r])
+  }
+  return areas
+}
+
 function pointInRing([x, y], ring) {
   let inside = false
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -476,12 +490,7 @@ export function buildKit(osm, massing, streets = null, palette = null, corridor 
   const water = []
   for (const w of osmWater) {
     if (!w.local?.length || !Array.isArray(w.local[0][0])) continue
-    const [outer, ...rest] = w.local
-    if (outer.length < 3) continue
-    const holes = rest.filter((r) => r.length >= 3 && pointInRing(r[0], outer))
-    const extra = rest.filter((r) => r.length >= 3 && !pointInRing(r[0], outer))
-    water.push([ringPts(outer, dm), ...holes.map((h) => ringPts(h, dm))])
-    for (const r of extra) water.push([ringPts(r, dm)])
+    for (const rings of waterAreas(w.local)) water.push(rings.map((r) => ringPts(r, dm)))
   }
   const green = osmGreen.filter((g) => g.local?.[0]?.length >= 3).map((g) => ringPts(g.local[0], dm))
   const rails = []

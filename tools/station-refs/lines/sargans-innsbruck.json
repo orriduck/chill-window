@@ -1,4 +1,5 @@
 {
+  "alpine": true,
   "from": "sargans",
   "to": "innsbruck-hbf",
   "epsg": 31254,

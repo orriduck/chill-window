@@ -36,11 +36,12 @@ import type { TreeSpeciesId } from './FoliageLibrary'
 import { sampleBiomeAt } from './BiomeRegistry'
 import { getLegAtDistance, getStationPlatformSideAtS, sceneryIndex, sceneryS } from './GlobalRailNetwork'
 import { legScapeCover } from './legScape'
+import { beforeRiver } from './rivers'
 import { fieldRowTrees, openFieldShare } from './openFields'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { insideActiveTown } from './regions/WaterTownLayout'
 import { MAPPED_TREE_HOUSE_CLEAR_M, TREE_HOUSE_CLEAR_M, legHousesNear, legHousesVersion } from './stations/houseFootprints'
-import { STATION_KIT_LOAD_M, insideStationKitCity, nearStationKitHouse, nearestStationKit, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitGreenAt, stationKitLandAt, stationKitTreeKeep, stationKitTrees } from './stations/stationKits'
+import { STATION_KIT_LOAD_M, besideStationKitWater, insideStationKitCity, nearStationKitHouse, nearestStationKit, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitGreenAt, stationKitLandAt, stationKitTreeKeep, stationKitTrees } from './stations/stationKits'
 
 /** Built-up kit tiles beyond the city: share of trees dropped per unit footprint cover, and the cap (city centres keep few trees). */
 const BUILT_UP_THIN_PER_COVER = 3
@@ -48,6 +49,10 @@ const BUILT_UP_MAX_THIN = 0.92
 const BUILT_UP_REACH_M = 6_000
 /** Beside a measured line the forest share of the land decides; meadows keep a few single trees. */
 const LAND_FOREST_FILL = 1.1
+/** Trees line the banks of a mapped river this far from its water. */
+const BANK_TREES_M = 9
+/** Share of the trees that stay between the line and a river, so that the water shows. */
+const RIVER_VIEW_TREES = 0.18
 const LAND_LONE_TREES = 0.05
 const LAND_GARDEN_TREES = 0.08
 /** Tree rows between fields: not beside the track, so the view stays open. */
@@ -1664,7 +1669,9 @@ export class ForestLodSystem {
       if (surface.leg && surface.leg !== (s > route!.forkS ? route!.leg : 'worcester')) continue
       const projLat = surface.lateralM
       const land = route ? null : legScapeCover(surface.nearestS, projLat)
-      if (land && (land.lake || hash2D(seed * 1.61 + i * 2.17, 17.9) >= land.forest * LAND_FOREST_FILL + LAND_LONE_TREES + land.built * LAND_GARDEN_TREES)) continue
+      const onBank = usesKit && besideStationKitWater(wx, wz, BANK_TREES_M)
+      if (land && !onBank && (land.lake || hash2D(seed * 1.61 + i * 2.17, 17.9) >= land.forest * LAND_FOREST_FILL + LAND_LONE_TREES + land.built * LAND_GARDEN_TREES)) continue
+      if (land && beforeRiver(surface.nearestS, projLat) && hash2D(seed * 2.77 + i * 1.91, 4.3) > RIVER_VIEW_TREES) continue
       const absProjLat = Math.abs(projLat)
 
       // Double-guard spline exclusion using projected nearest spline coordinates (catches curved loops, Track 2 & signals!)
