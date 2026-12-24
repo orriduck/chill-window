@@ -27,7 +27,9 @@ import {
   DOUBLE_TRACK_CENTER_LAT_M,
   type SettlementScale,
   type StationStyle,
-  type StationTier
+  type StationTier,
+  sceneryFloor,
+  sceneryIndex
 } from './GlobalRailNetwork'
 import type { SplineSample } from './WorldSpline'
 import { evaluateTrack2LateralOffset, sampleCorridorTerrainHeight, sampleTerrainMeshSurfaceHeight } from './WorldSpline'
@@ -777,7 +779,7 @@ export function buildSubseaTunnelSegment(
   const indices: number[] = []
   let pIdx = 0
   let uvIdx = 0
-  const sOriginUv = Math.floor((samples[0]?.s ?? 0) / 1000) * 1000
+  const sOriginUv = sceneryFloor(samples[0]?.s ?? 0, 1000)
   for (let r = 0; r < rows; r++) {
     const smp = samples[r]
     for (let c = 0; c < cols; c++) {
@@ -923,7 +925,7 @@ export function buildSubseaTunnelSegment(
     }
 
     // Emerald-green illuminated emergency cross-passage exit alcove every ~180 m (3 chunks)!
-    const chunkIdx = Math.floor(midSmp.s / 60)
+    const chunkIdx = sceneryIndex(Math.floor(midSmp.s / 60), 60)
     if (Math.abs(chunkIdx) % 3 === 0) {
       const alcoveFrameGeom = trackGeom(new THREE.BoxGeometry(0.52, 2.75, 2.65))
       const pressureDoorGeom = trackGeom(new THREE.BoxGeometry(0.18, 2.28, 1.56))
@@ -1688,7 +1690,7 @@ export function buildCableStayedBridge(
 
   // Place one monumental architectural H-pylon every ~120m (so every 2nd bridge chunk gets a soaring tower!)
   const midSmp = samples[Math.floor(rows / 2)]
-  const pylonChunk = Math.floor(midSmp.s / 60) % 2 === 0
+  const pylonChunk = sceneryIndex(Math.floor(midSmp.s / 60), 60) % 2 === 0
 
   for (let i = 0; i < rows - 1; i++) {
     const a = samples[i]

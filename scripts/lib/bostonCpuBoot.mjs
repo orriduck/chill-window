@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { bostonGeo, SOUTH, SOUTH_S, BUFFER_S } from '../../src/world/boston/BostonDeparture'
 import { PORTLAND_S, PROVIDENCE_S } from '../../src/world/boston/BostonService'
+import { sceneryShift } from '../../src/world/GlobalRailNetwork'
 import { projectLonLat } from '../../src/ui/worldMapData'
 import { AssetRegistry } from '../../src/core/Assets'
 import { TrainConsist } from '../../src/train/TrainConsist'
@@ -82,7 +83,7 @@ export async function boot(e) {
     committed: () => e.rideActive,
     prefs: () => ({ seat: store().activeSeatIndex, rails: store().railsVolume, radio: store().radioVolume }),
     adjustVolume: () => { store().setRailsVolume(.42); store().setRadioVolume(.37) },
-    initial, limits: { south: SOUTH_S, portland: PORTLAND_S, providence: PROVIDENCE_S },
+    initial, limits: { south: SOUTH_S, savedSouth: SOUTH_S - sceneryShift(SOUTH_S), portland: PORTLAND_S, providence: PROVIDENCE_S },
     seedLegacy: routeDistanceM => savePersistedJourneyProgress({ routeDistanceM,
       visitedStationIds: ['zurich-hb', 'boston-south'], backgroundTrack: 'alpine-rhodes' }),
     state: () => {

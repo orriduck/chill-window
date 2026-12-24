@@ -5,7 +5,7 @@ import { create } from 'zustand'
 import { CABIN_PROP_CATALOG, type CabinPropId } from '../train/cabinThemes'
 import { cabinMemory } from '../train-interior/cabinState'
 import { resolveRadioChannelId, type RadioChannelId } from '../audio/radioChannels'
-import { getGlobalStationById, type StationStyle } from '../world/GlobalRailNetwork'
+import { getGlobalStationById, routeS, sceneryS, sceneryShift, type StationStyle } from '../world/GlobalRailNetwork'
 import type { RegionId } from '../world/regions/RegionSpec'
 import type { SettlementZone } from '../world/TerrainPatchField'
 import type { ViewpointProfileId } from '../core/viewpointProfiles'
@@ -100,6 +100,10 @@ export interface PersistedJourneyProgress {
   backgroundTrack?: RadioChannelId | null
 }
 
+/** Saves count in the scenery distance, so they stay at their place when a leg gets another length. The Boston lines count from Boston South. */
+const toSavedM = (s: number, boston: boolean): number => (boston ? s - sceneryShift(SOUTH_S) : sceneryS(s))
+const fromSavedM = (m: number, boston: boolean): number => (boston ? m + sceneryShift(SOUTH_S) : routeS(m))
+
 export function loadPersistedJourneyProgress(
   storage?: Pick<Storage, 'getItem'> | null
 ): PersistedJourneyProgress | null {
@@ -118,14 +122,15 @@ export function loadPersistedJourneyProgress(
     const boston = parsed.boston?.route === 'south-nec-v1' || parsed.boston?.route === PORTLAND_ROUTE_ID
       ? parsed.boston
       : undefined
+    const routeDistanceM = Math.round(fromSavedM(parsed.routeDistanceM, boston !== undefined) * 10) / 10
     const oldBostonPastSharedApproach = boston?.route === 'south-nec-v1' &&
-      (parsed.routeDistanceM > SOUTH_S || SOUTH_S - parsed.routeDistanceM >= 850)
-    const restore = oldBostonPastSharedApproach || (!boston && retiredBostonDistance(parsed.routeDistanceM))
+      (routeDistanceM > SOUTH_S || SOUTH_S - routeDistanceM >= 850)
+    const restore = oldBostonPastSharedApproach || (!boston && retiredBostonDistance(routeDistanceM))
     return {
       ...(restore ? { restoredAtBoston: true } : {}),
       ...(boston && !restore ? { boston } : {}),
       ...(parsed.goesBack === true && !restore ? { goesBack: true } : {}),
-      routeDistanceM: restore ? SOUTH_S : parsed.routeDistanceM,
+      routeDistanceM: restore ? SOUTH_S : routeDistanceM,
       visitedStationIds: visited.length > 0 ? Array.from(new Set(visited)) : ['zurich-hb'],
       backgroundTrack: typeof parsed.backgroundTrack === 'string' ? resolveRadioChannelId(parsed.backgroundTrack) : null
     }
@@ -154,7 +159,7 @@ export function savePersistedJourneyProgress(
       JSON.stringify({
         ...(progress.boston ? { boston: progress.boston } : {}),
         ...(progress.goesBack ? { goesBack: true } : {}),
-        routeDistanceM: Math.round(progress.routeDistanceM * 10) / 10,
+        routeDistanceM: Math.round(toSavedM(progress.routeDistanceM, progress.boston !== undefined) * 10) / 10,
         visitedStationIds: Array.from(new Set(progress.visitedStationIds)),
         backgroundTrack: progress.backgroundTrack ?? null
       })

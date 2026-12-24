@@ -9,6 +9,7 @@
  * which the corridor terrain columns are too coarse to carve) both read this one layout. Callers gate it on the region plain weight with `townIsActive`.
  */
 
+import { sceneryShift } from '../GlobalRailNetwork'
 import { regionPlainFlatten } from './RegionPlain'
 
 export const TOWN_SLOT_M = 520
@@ -96,8 +97,8 @@ function smoothstep(e0: number, e1: number, x: number): number {
   return t * t * (3 - 2 * t)
 }
 
-/** The town of track slot `k` on `side`, or `null` (regions not applied). */
-export function townSiteAt(k: number, side: 1 | -1): TownSite | null {
+/** The town of track slot `k` on `side`, or `null` (regions not applied). `shiftM`: `sceneryShift` there. */
+export function townSiteAt(k: number, side: 1 | -1, shiftM = 0): TownSite | null {
   if (hash2(k, side, 1) >= TOWN_SHARE) return null
   const halfLengthM = 70 + hash2(k, side, 4) * 80
   const hasSide = hash2(k, side, 6) < 0.55
@@ -105,7 +106,7 @@ export function townSiteAt(k: number, side: 1 | -1): TownSite | null {
   if (halfLengthM > 105) bridgeUs.push(bridgeUs[0] + (bridgeUs[0] > 0 ? -1 : 1) * (45 + hash2(k, side, 15) * 30))
   return {
     key: `${k}:${side}`,
-    s0: (k + 0.5) * TOWN_SLOT_M + (hash2(k, side, 2) - 0.5) * 2 * TOWN_JITTER_M,
+    s0: shiftM + (k + 0.5) * TOWN_SLOT_M + (hash2(k, side, 2) - 0.5) * 2 * TOWN_JITTER_M,
     lat0: side * (95 + Math.pow(hash2(k, side, 3), 1.4) * 330),
     side,
     halfLengthM,
@@ -127,10 +128,10 @@ export function townIsActive(t: TownSite): boolean {
 
 function townsAround(s: number, lat: number): TownSite[] {
   const side: 1 | -1 = lat >= 0 ? 1 : -1
-  const k = Math.floor(s / TOWN_SLOT_M)
+  const shift = sceneryShift(s), k = Math.floor((s - shift) / TOWN_SLOT_M)
   const out: TownSite[] = []
   for (let i = k - 1; i <= k + 1; i++) {
-    const t = townSiteAt(i, side)
+    const t = townSiteAt(i, side, shift)
     if (t) out.push(t)
   }
   return out
@@ -195,11 +196,11 @@ export function insideActiveTown(s: number, lat: number, marginM = 4): boolean {
 /** Towns whose canal centre lies within `rangeM` of route distance `s` (both sides, before gating). */
 export function townsNearS(s: number, rangeM: number): TownSite[] {
   const out: TownSite[] = []
-  const k0 = Math.floor((s - rangeM) / TOWN_SLOT_M) - 1
-  const k1 = Math.floor((s + rangeM) / TOWN_SLOT_M) + 1
+  const shift = sceneryShift(s), k0 = Math.floor((s - shift - rangeM) / TOWN_SLOT_M) - 1
+  const k1 = Math.floor((s - shift + rangeM) / TOWN_SLOT_M) + 1
   for (let k = k0; k <= k1; k++) {
     for (const side of [-1, 1] as const) {
-      const t = townSiteAt(k, side)
+      const t = townSiteAt(k, side, shift)
       if (t && Math.abs(t.s0 - s) <= rangeM) out.push(t)
     }
   }

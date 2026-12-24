@@ -1,5 +1,5 @@
 import type { TreeSpeciesId } from './FoliageLibrary'
-import { getNearestStationAtDistance, type LandformWeights } from './GlobalRailNetwork'
+import { getNearestStationAtDistance, sceneryMarks, sceneryS, type LandformWeights } from './GlobalRailNetwork'
 import type { RegionId } from './regions/RegionSpec'
 import type { RegionWeights } from './regions/RegionSampler'
 import type { SettlementZone } from './TerrainPatchField'
@@ -95,9 +95,7 @@ export function signalClearanceSitesInRange(minS: number, maxS: number): SignalC
     add(stop - SIGNAL_STARTER_AFTER_STOP_M, 2)
     add(stop + SIGNAL_HOME_BEFORE_STOP_M + SIGNAL_DISTANT_BEFORE_HOME_M, 2)
   }
-  const firstBlock = Math.ceil((minS - SIGNAL_PHASE_M) / SIGNAL_BLOCK_SPACING_M)
-  for (let k = firstBlock; k * SIGNAL_BLOCK_SPACING_M + SIGNAL_PHASE_M <= maxS; k++) {
-    const s = k * SIGNAL_BLOCK_SPACING_M + SIGNAL_PHASE_M
+  for (const { s } of sceneryMarks(minS, maxS, SIGNAL_BLOCK_SPACING_M, SIGNAL_PHASE_M)) {
     if (getNearestStationAtDistance(s).distanceM < SIGNAL_STATION_BLOCK_CLEAR_M) continue
     sites.push({ s, track: 1 })
     sites.push({ s: s + SIGNAL_SNAP_M * 2, track: 2 })
@@ -340,13 +338,14 @@ export function sampleRegionFraming(weights: RegionWeights): RegionFramingProfil
  * Deterministic multi-harmonic along-track scenic clearing wave in [0, 1].
  * Produces a natural Glacier Express / Bernina Express "semi-veiled, semi-open" rhythm:
  * ~65% tall staggered foreground framing alternating with ~35% open meadow/vista clearings.
- * Pure function of global route distance `s` and track side (`-1` left, `+1` right), completely
+ * Pure function of the scenery distance at `s` and track side (`-1` left, `+1` right), completely
  * invariant under floating-origin shifts and session streaming.
  */
 export function alongTrackClearingWave(s: number, side: -1 | 1, clearingBias = 0): number {
+  const at = sceneryS(s)
   const sidePhase = side < 0 ? 4.0 : 1.7
-  const macro = 0.5 + 0.5 * Math.sin(s * 0.0076 + sidePhase + 0.42 * Math.sin(s * 0.0027))
-  const meso = 0.5 + 0.5 * Math.cos(s * 0.0185 - sidePhase * 0.72)
+  const macro = 0.5 + 0.5 * Math.sin(at * 0.0076 + sidePhase + 0.42 * Math.sin(at * 0.0027))
+  const meso = 0.5 + 0.5 * Math.cos(at * 0.0185 - sidePhase * 0.72)
   const raw = macro * 0.72 + meso * 0.28 + clearingBias
   return smoothstep(0.57, 0.79, raw)
 }

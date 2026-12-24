@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
 import { loadPersistedJourneyProgress, savePersistedJourneyProgress } from '../store/trainStore'
 
 function storage() {
@@ -26,6 +27,16 @@ describe('saved journey compatibility', () => {
       .toEqual({ routeDistanceM: 2400, visitedStationIds: ['sargans'], backgroundTrack: 'alpine-rhodes' })
     for (const value of [null, {}, { routeDistanceM: -1 }, { routeDistanceM: '2400' }]) expect(read(value)).toBeNull()
     expect(loadPersistedJourneyProgress({ getItem: () => '{' })).toBeNull()
+  })
+
+  it('puts a ride from before the measured leg lengths at its station, and a new one at its place', () => {
+    const disk = storage(), innsbruck = getStationStopS(getStationIndexById('innsbruck-hbf'))
+    disk.setItem('chill-window:journey-progress:v2', JSON.stringify({ routeDistanceM: 268_186 }))
+    expect(loadPersistedJourneyProgress(disk)?.routeDistanceM).toBe(innsbruck)
+    for (const routeDistanceM of [innsbruck - 90_000, innsbruck - 5_000, innsbruck + 20_000]) {
+      savePersistedJourneyProgress({ routeDistanceM, visitedStationIds: [] }, disk)
+      expect(loadPersistedJourneyProgress(disk)?.routeDistanceM).toBeCloseTo(routeDistanceM, 0)
+    }
   })
 
   it('does not overwrite the last valid save with an invalid distance', () => {

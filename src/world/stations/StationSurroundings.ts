@@ -8,7 +8,7 @@ import { buildBostonHarbour, type BostonHarbour } from './BostonHarbour'
 import { pennWestGallery } from './PennWestGallery'
 import { computeStationYardLayout } from '../../stations/StationYardArchitect'
 import { throughContinuationEndZ, yardTrackGraphFor } from '../../stations/yardTrackGeometry'
-import { DOUBLE_TRACK_SPACING_M, GLOBAL_STATIONS, getStationIndexById, getStationPlatformSideAtS } from '../GlobalRailNetwork'
+import { DOUBLE_TRACK_SPACING_M, GLOBAL_STATIONS, getStationIndexById, getStationPlatformSideAtS, sceneryFloor } from '../GlobalRailNetwork'
 import { CACHE_GRID_SNAP_S, CACHE_HALF_SPAN_S, RING0_MAX_LATERAL_M, RING1_GRID_STEP_M, RING1_HALF_EXTENT_M, RING2_GRID_STEP_M } from '../UnifiedWorldSurface'
 import {
   type Acc,
@@ -185,7 +185,7 @@ function withCacheFocus<T>(surface: StationSurfaceLike, anchorS: number, rebaseV
   }
   let byKey = focusCaches.get(surface)
   if (!byKey) focusCaches.set(surface, (byKey = new Map()))
-  const key = Math.floor(focusS / CACHE_GRID_SNAP_S)
+  const key = sceneryFloor(focusS, CACHE_GRID_SNAP_S)
   let c = byKey.get(key)
   if (!c || c.anchorS !== anchorS || c.rebaseVersion !== rebaseVersion) {
     surface.ensureCacheAround(focusS)

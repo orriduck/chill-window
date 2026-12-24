@@ -7,7 +7,7 @@ State on 2026-12-23. The method is in the [`area-design`](../../../.agents/skill
 | Field | Value |
 | --- | --- |
 | Line | Sargans, Buchs, Feldkirch, Bludenz, Arlberg tunnel, St. Anton, Landeck, Innsbruck (Buchs line, Vorarlbergbahn, Arlbergbahn) |
-| Range on the route | 91,152 to 268,186 m. The game leg is 177,034 m; the real line is longer |
+| Range on the route | From the stop at Sargans to the stop at Innsbruck: 190,114 m in the game, 190,150 m on the real line |
 | Open side | None: both sides are valley |
 | Sections | 1: Sargans to the east portal of the Arlberg tunnel. 2: St. Anton to Innsbruck, with the Trisanna bridge |
 
@@ -29,7 +29,7 @@ State on 2026-12-23. The method is in the [`area-design`](../../../.agents/skill
 
 | Value | Measured or estimated |
 | --- | --- |
-| Real length 190.2 km, game leg 177.0 km. The survey is squeezed between 20 and 165 km of the game leg | Measured on the OSM track |
+| Real length 190,150 m, game leg 190,114 m. The 36 m are the rest of the 120 m grid ([legM](TOOLS.md#length-of-a-leg)) | Measured on the OSM track |
 | Rail height: Buchs 446 m, Feldkirch 451 m, Bludenz 554 m, Innsbruck 582 m. Steepest 33 per mille over 500 m | **Estimated** from the terrain tiles |
 | Arlberg tunnel 80.3 to 91.0 km of the real line | OSM tags |
 | Land every 320 m to 5.6 km on each side, 63,700 houses, river centre lines | OSM and terrain tiles |

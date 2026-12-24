@@ -6,6 +6,7 @@
   "railCredit": "© OpenStreetMap contributors (ODbL), height estimated from AWS Terrain Tiles",
   "openSide": 0,
   "leadM": 0,
+  "legM": 190150,
   "fieldFence": false,
   "trace": {
     "stop": "sargans",

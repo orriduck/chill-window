@@ -1,7 +1,7 @@
 import type { WeatherPreset } from '../store/trainStore'
 import type { TreeSpeciesId } from './FoliageLibrary'
 import type { RegionId } from './regions/RegionSpec'
-import { departureProfile } from './railProfile'
+import { departureProfile, measuredLegM } from './railProfile'
 
 export const CORRIDOR_TRANSITION_M = 3600
 export const STATION_CORRIDOR_HOLD_M = 480
@@ -153,6 +153,9 @@ export interface GlobalLegSpec {
   startS: number
   endS: number
   lengthM: number
+  /** Start and length of the leg in the scenery distance, see `sceneryS`. */
+  sceneryStartS: number
+  sceneryM: number
   realDistanceKm: number
   estimatedMinutes: number
   sinuosity: number
@@ -1356,6 +1359,12 @@ function buildLegStructures(
   }
 }
 
+/**
+ * A measured leg differs from the formula by a whole number of these. The chunks, tree slices, masts, signals and fence
+ * posts of all later stops then keep their place beside their station: their steps divide it.
+ */
+export const LEG_GRID_M = 120
+
 interface BuiltGlobalNetwork {
   stations: readonly GlobalStationSpec[]
   legs: readonly GlobalLegSpec[]
@@ -1370,6 +1379,7 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
   const legs: GlobalLegSpec[] = new Array(n)
   const cumulativeDistancesM = new Float64Array(n + 1)
   cumulativeDistancesM[0] = 0
+  let sceneryStartS = 0
 
   for (let i = 0; i < n; i++) {
     const fromRow = COMPACT_STATIONS[i]
@@ -1385,7 +1395,9 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
           : toProfile.sinuosity
 
     const rawKm = haversineDistanceKm(fromRow.lat, fromRow.lon, toRow.lat, toRow.lon)
-    const lengthM = Math.max(12_000, Math.round(rawKm * sinuosity * 1000))
+    const sceneryM = Math.max(12_000, Math.round(rawKm * sinuosity * 1000))
+    const legM = measuredLegM(fromRow.id, toRow.id)
+    const lengthM = legM === null ? sceneryM : sceneryM + Math.round((legM - sceneryM) / LEG_GRID_M) * LEG_GRID_M
     const startS = cumulativeDistancesM[i]
     const endS = startS + lengthM
     cumulativeDistancesM[i + 1] = endS
@@ -1408,6 +1420,8 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
       startS,
       endS,
       lengthM,
+      sceneryStartS,
+      sceneryM,
       realDistanceKm,
       estimatedMinutes,
       sinuosity,
@@ -1417,6 +1431,7 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
       bridgeVariant: toProfile.bridgeVariant,
       ...structs
     }
+    sceneryStartS += sceneryM
   }
 
   const totalLoopLengthM = cumulativeDistancesM[n]
@@ -1544,6 +1559,71 @@ export function findLegIndexAtLoopS(loopS: number): number {
     }
   }
   return Math.max(0, Math.min(n - 1, lo))
+}
+
+export const SCENERY_LOOP_M = GLOBAL_LEGS.reduce((sum, leg) => sum + leg.sceneryM, 0)
+/** Out to here from both stops of a measured leg the scenery is not stretched. */
+const SCENERY_HOLD_M = 20_000
+const sceneryHoldM = (leg: GlobalLegSpec): number => Math.min(SCENERY_HOLD_M, leg.lengthM * 0.3)
+
+/**
+ * Route distance as if no leg had a measured length. Everything that is made up from a distance (hills, trees, bends,
+ * marks at even distances, saved rides) reads this one, so a leg can get its real length and the scenery of all other
+ * legs stays. The difference goes over the middle of the measured leg.
+ */
+export function sceneryS(s: number): number {
+  const lap = Math.floor(s / GLOBAL_LOOP_LENGTH_M), loopS = s - lap * GLOBAL_LOOP_LENGTH_M, leg = GLOBAL_LEGS[findLegIndexAtLoopS(loopS)]
+  const longer = leg.lengthM - leg.sceneryM, hold = sceneryHoldM(leg)
+  const base = s - lap * (GLOBAL_LOOP_LENGTH_M - SCENERY_LOOP_M) - (leg.startS - leg.sceneryStartS)
+  return longer === 0 ? base : base - longer * smootherstep((loopS - leg.startS - hold) / (leg.lengthM - 2 * hold))
+}
+
+/** Metres of scenery distance per metre of route. A bend made from `sceneryS` takes this factor, or a longer leg turns too far and folds onto itself. */
+export function sceneryRate(s: number): number {
+  const loopS = s - Math.floor(s / GLOBAL_LOOP_LENGTH_M) * GLOBAL_LOOP_LENGTH_M, leg = GLOBAL_LEGS[findLegIndexAtLoopS(loopS)]
+  const longer = leg.lengthM - leg.sceneryM, hold = sceneryHoldM(leg), span = leg.lengthM - 2 * hold
+  const t = Math.min(1, Math.max(0, (loopS - leg.startS - hold) / span))
+  return 1 - (longer / span) * 30 * t * t * (1 - t) * (1 - t)
+}
+
+/** The inverse of `sceneryS`. */
+export function routeS(scenery: number): number {
+  const lap = Math.floor(scenery / SCENERY_LOOP_M), d = scenery - lap * SCENERY_LOOP_M
+  const leg = GLOBAL_LEGS.find((l) => d < l.sceneryStartS + l.sceneryM) ?? GLOBAL_LEGS[GLOBAL_LEGS.length - 1]
+  const longer = leg.lengthM - leg.sceneryM, hold = sceneryHoldM(leg), past = d - leg.sceneryStartS
+  const from = scenery + lap * (GLOBAL_LOOP_LENGTH_M - SCENERY_LOOP_M) + leg.startS - leg.sceneryStartS
+  if (past <= hold || longer === 0) return from
+  if (leg.sceneryM - past <= hold) return from + longer
+  let lo = Math.min(from, from + longer), hi = Math.max(from, from + longer)
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2
+    if (sceneryS(mid) < scenery) lo = mid
+    else hi = mid
+  }
+  return (lo + hi) / 2
+}
+
+/** Whole metres between route and scenery distance: the measured legs before `s`, a leg counts from its middle on. Things on a grid use it. */
+export function sceneryShift(s: number): number {
+  const lap = Math.floor(s / GLOBAL_LOOP_LENGTH_M), loopS = s - lap * GLOBAL_LOOP_LENGTH_M, leg = GLOBAL_LEGS[findLegIndexAtLoopS(loopS)]
+  const past = loopS - leg.startS > leg.lengthM / 2 ? leg.lengthM - leg.sceneryM : 0
+  return lap * (GLOBAL_LOOP_LENGTH_M - SCENERY_LOOP_M) + leg.startS - leg.sceneryStartS + past
+}
+
+/** The last grid point at or before `s`, on a grid of `stepM` that stays with the stations. */
+export function sceneryFloor(s: number, stepM: number): number {
+  const shift = sceneryShift(s)
+  return Math.floor((s - shift) / stepM) * stepM + shift
+}
+
+/** Number of the piece `index` of a route cut into `stepM` (a divisor of `LEG_GRID_M`) that stays with the stations: a seed. */
+export const sceneryIndex = (index: number, stepM: number): number => index - sceneryShift((index + 0.5) * stepM) / stepM
+
+/** Marks every `stepM` within [minS, maxS] that stay with the stations: route distance and number. */
+export function* sceneryMarks(minS: number, maxS: number, stepM: number, phaseM = 0): Generator<{ s: number; k: number }, void, void> {
+  for (const shift of new Set([sceneryShift(minS), sceneryShift(maxS)])) {
+    for (let k = Math.ceil((minS - shift - phaseM) / stepM), s; (s = k * stepM + phaseM + shift) <= maxS; k++) if (sceneryShift(s) === shift) yield { s, k }
+  }
 }
 
 export interface LegDistanceLookup {
@@ -1720,6 +1800,11 @@ export interface GlobalLocationSample {
   legTunnelStyle: TunnelStyle | null
   stationTier: StationTier
   settlementScale: SettlementScale
+}
+
+function smootherstep(x: number): number {
+  const t = Math.max(0, Math.min(1, x))
+  return t * t * t * (t * (t * 6 - 15) + 10)
 }
 
 function smoothstep(edge0: number, edge1: number, x: number): number {

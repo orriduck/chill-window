@@ -81,7 +81,7 @@ A measured centre line always wins over a table value.
 
 Station tracks: on load, in a web worker, while the page builds the rest of the station. The pack holds centre lines only: the Zürich pack has about 100 KB gzip left and full shapes would not fit, and the position of the game line is known only on load. The bake runs the same code to check the result.
 
-Running lines: while the train rides, about 1 ms per frame, 1 ms for a tile. The line is 44,771 km long, so it cannot be baked. A tile is laid again when a side track joins it, when the train passes the fold of a terminus, or when the origin of the line moves.
+Running lines: while the train rides, about 1 ms per frame, 1 ms for a tile. The line is 44,784 km long, so it cannot be baked. A tile is laid again when a side track joins it, when the train passes the fold of a terminus, or when the origin of the line moves.
 
 ## 5. Limits
 

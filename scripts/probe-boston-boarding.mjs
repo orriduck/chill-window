@@ -157,7 +157,7 @@ try {
     assert.deepEqual(await page.evaluate(() => window.boarding.prefs()), { seat: 2, rails: .42, radio: .37 })
     const written = JSON.parse(await disk())
     assert.equal(written.boston.route, 'south-nec-v1')
-    assert.equal(written.routeDistanceM, limits.south)
+    assert.equal(written.routeDistanceM, limits.savedSouth)
     assert.equal(written.backgroundTrack, 'alpine-rhodes')
     assert.deepEqual(written.visitedStationIds, ['zurich-hb', 'boston-south'])
     await page.reload()

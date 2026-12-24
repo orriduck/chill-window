@@ -7,11 +7,11 @@ State on 2026-12-23, v2.4.278. Packages A, B, C and E are done. **D is on hold a
 | Field | Value |
 | --- | --- |
 | Station | `innsbruck-hbf`, Austria, regional, through station |
-| Stop and range | Route 268,186 m. Area 257,686 to 278,686 m |
+| Stop and range | Route 281,266 m (`GLOBAL_STATIONS`). Area 10,500 m on both sides of the stop |
 | Travel bearing | 10.9° at the platform. In game the platform is on the left |
 | Line in | Arlbergbahn from the west: 47.2637, 11.2631 at 11.8 km before the stop |
 | Line out | Lower Inn valley to the east: 47.2821, 11.5391 at 11.5 km after the stop |
-| Stops before and after | Sargans, 177 km before. Salzburg Hbf, 163 km after |
+| Stops before and after | Sargans, 190 km before. Salzburg Hbf, 163 km after |
 | Reference card | [`stations/innsbruck-hbf.md`](../stations/innsbruck-hbf.md) |
 
 Why the pins of this station exist: [`NOTES.md`](../stations/NOTES.md).

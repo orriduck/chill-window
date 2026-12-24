@@ -33,6 +33,9 @@ export function departureProfile(stationId: string): DepartureProfile | null {
   return PROFILES[stationId] ?? null
 }
 
+/** Real length of a leg, where its line file gives it. */
+export const measuredLegM = (from: string, to: string): number | null => MEASURED_LINES.find((l) => l.from === from && l.to === to)?.legM ?? null
+
 /** A through station whose own legs have a measured height near the stop only. */
 export const isMeasuredStop = (stationId: string): boolean => MEASURED_STOPS.some((m) => m.id === stationId)
 

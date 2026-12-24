@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { GLOBAL_LOOP_LENGTH_M, getNearestStationAtDistance } from '../GlobalRailNetwork'
+import { SCENERY_LOOP_M, getNearestStationAtDistance, sceneryMarks } from '../GlobalRailNetwork'
 import { clearOfTracks } from '../stations/stationKits'
 import type { SplineSample } from '../WorldSpline'
 import { familyHasDistantSignal, signalFamilyForCountry, type SignalFamily } from './signalStyles'
@@ -105,12 +105,11 @@ function snap(s: number): number {
 export function signSitesInRange(minS: number, maxS: number): SignSite[] {
   const sites: SignSite[] = []
   for (const unit of [1000, MILE_M]) {
-    for (let k = Math.ceil(minS / unit); k * unit <= maxS; k++) {
-      const s = k * unit
+    for (const { s, k } of sceneryMarks(minS, maxS, unit)) {
       const near = getNearestStationAtDistance(s)
       const family = signalFamilyForCountry(near.station.country)
       if (distanceUnitM(family) !== unit) continue
-      const loopS = ((s % GLOBAL_LOOP_LENGTH_M) + GLOBAL_LOOP_LENGTH_M) % GLOBAL_LOOP_LENGTH_M
+      const loopS = (((k * unit) % SCENERY_LOOP_M) + SCENERY_LOOP_M) % SCENERY_LOOP_M
       const n = Math.round(loopS / unit) % 1000
       sites.push({ s: snap(s), track: 1, kind: 'distance', family, label: String(n) })
     }
@@ -162,11 +161,9 @@ export function microDetailSitesInRange(minS: number, maxS: number): MicroSignSi
   }
 
   // 2. 200 m intermediate hectometre / cess reflector bollards on open line (skips km posts)
-  const firstHm = Math.ceil(minS / HECTOMETRE_STEP_M)
-  for (let k = firstHm; k * HECTOMETRE_STEP_M <= maxS; k++) {
+  for (const { s, k } of sceneryMarks(minS, maxS, HECTOMETRE_STEP_M)) {
     const mod5 = ((k % 5) + 5) % 5
     if (mod5 === 0) continue // km post already stands here
-    const s = k * HECTOMETRE_STEP_M
     const near = getNearestStationAtDistance(s)
     if (near.distanceM < 420) continue
     const family = signalFamilyForCountry(near.station.country)

@@ -34,7 +34,7 @@ import type { AssetRegistry, ModelKey } from '../core/Assets'
 import { disposeObject3D } from '../core/disposeUtils'
 import type { TreeSpeciesId } from './FoliageLibrary'
 import { sampleBiomeAt } from './BiomeRegistry'
-import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
+import { getLegAtDistance, getStationPlatformSideAtS, sceneryIndex, sceneryS } from './GlobalRailNetwork'
 import { legScapeCover } from './legScape'
 import { fieldRowTrees, openFieldShare } from './openFields'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
@@ -1494,7 +1494,7 @@ export class ForestLodSystem {
 
   private plantSlice(sl: number): CachedTreeSlice {
     const route = this.spline.portland
-    const sStart = sl * TREE_SLICE_STEP_M
+    const sStart = sl * TREE_SLICE_STEP_M, seed = sceneryIndex(sl, TREE_SLICE_STEP_M)
     const sMid = sStart + TREE_SLICE_STEP_M * 0.5
     const biomeMid = sampleBiomeAt(sMid)
     const regionMidW = sampleRegionWeights(sMid)
@@ -1553,12 +1553,12 @@ export class ForestLodSystem {
     for (let i = 0; i < totalCandidates; i++) {
       const isFarFill = i >= candidates && i < farEndIdx
       const isForegroundPass = i >= farEndIdx
-      const r1 = hash2D(sl * 3.17 + i * 0.73, 1.91)
-      const r2 = hash2D(sl * 5.71 + i * 1.13, 4.33)
-      const r3 = hash2D(sl * 2.31 + i * 1.97, 8.71)
-      const r4 = hash2D(sl * 7.13 + i * 0.41, 13.17)
-      const rSp = hash2D(sl * 11.3 + i * 2.17, 5.13)
-      const rClear = hash2D(sl * 4.91 + i * 1.63, 17.53)
+      const r1 = hash2D(seed * 3.17 + i * 0.73, 1.91)
+      const r2 = hash2D(seed * 5.71 + i * 1.13, 4.33)
+      const r3 = hash2D(seed * 2.31 + i * 1.97, 8.71)
+      const r4 = hash2D(seed * 7.13 + i * 0.41, 13.17)
+      const rSp = hash2D(seed * 11.3 + i * 2.17, 5.13)
+      const rClear = hash2D(seed * 4.91 + i * 1.63, 17.53)
 
       const s = sStart + r1 * TREE_SLICE_STEP_M
       if (isTerminusReturnS(s)) continue
@@ -1577,10 +1577,11 @@ export class ForestLodSystem {
         if (rClear > edgeFade) continue
       }
 
+      const at = sceneryS(s)
       const grove =
         0.56 +
-        0.26 * Math.sin(s * 0.011 + lateral * 0.017) +
-        0.18 * Math.cos(s * 0.023 - lateral * 0.029)
+        0.26 * Math.sin(at * 0.011 + lateral * 0.017) +
+        0.18 * Math.cos(at * 0.023 - lateral * 0.029)
       if (!isForegroundPass && r4 > grove + (isFarFill && framedActive ? 0.36 : 0.28)) continue
       if (isForegroundPass && r4 > grove + 0.34) continue
 
@@ -1661,7 +1662,7 @@ export class ForestLodSystem {
       if (surface.leg && surface.leg !== (s > route!.forkS ? route!.leg : 'worcester')) continue
       const projLat = surface.lateralM
       const land = legScapeCover(surface.nearestS, projLat)
-      if (land && (land.lake || hash2D(sl * 1.61 + i * 2.17, 17.9) >= land.forest * LAND_FOREST_FILL + LAND_LONE_TREES + land.built * LAND_GARDEN_TREES)) continue
+      if (land && (land.lake || hash2D(seed * 1.61 + i * 2.17, 17.9) >= land.forest * LAND_FOREST_FILL + LAND_LONE_TREES + land.built * LAND_GARDEN_TREES)) continue
       const absProjLat = Math.abs(projLat)
 
       // Double-guard spline exclusion using projected nearest spline coordinates (catches curved loops, Track 2 & signals!)
@@ -1684,12 +1685,12 @@ export class ForestLodSystem {
         continue
       }
       if (insideActiveTown(surface.nearestS, projLat)) continue
-      const inKitCity = insideStationKitCity(surface.nearestS, wx, wz, this.surface.getStopWorldPos(), hash2D(sl * 1.73 + i * 3.07, 21.7))
+      const inKitCity = insideStationKitCity(surface.nearestS, wx, wz, this.surface.getStopWorldPos(), hash2D(seed * 1.73 + i * 3.07, 21.7))
       if (inKitCity && !stationKitGreenAt(wx, wz)) continue
       const builtCover = Math.max(stationKitBuiltUpCover(wx, wz), legHouses?.cover?.(wx, wz) ?? 0)
-      if (builtCover > 0 && hash2D(sl * 2.11 + i * 1.37, 9.1) < Math.min(BUILT_UP_MAX_THIN, builtCover * BUILT_UP_THIN_PER_COVER)) continue
+      if (builtCover > 0 && hash2D(seed * 2.11 + i * 1.37, 9.1) < Math.min(BUILT_UP_MAX_THIN, builtCover * BUILT_UP_THIN_PER_COVER)) continue
       const treeKeep = stationKitTreeKeep(wx, wz)
-      if (treeKeep < 1 && hash2D(sl * 1.29 + i * 2.53, 13.3) >= treeKeep) continue
+      if (treeKeep < 1 && hash2D(seed * 1.29 + i * 2.53, 13.3) >= treeKeep) continue
       if (legHouses?.near(wx, wz, TREE_HOUSE_CLEAR_M) || nearStationKitHouse(wx, wz, TREE_HOUSE_CLEAR_M)) continue
 
       // Unconditionally anchor against min(tri1, tri2) (and tri0 inside |lat| <= 220m)!
@@ -1739,7 +1740,7 @@ export class ForestLodSystem {
 
       const biome = sampleBiomeAt(s).primary
       let chosen: TreeSpeciesId = biome.treeSpecies[0][0]
-      const regionMix = REGION_REGISTRY[pickRegion(regionW, hash2D(sl * 3.71 + i * 1.93, 29.3))].treeMix
+      const regionMix = REGION_REGISTRY[pickRegion(regionW, hash2D(seed * 3.71 + i * 1.93, 29.3))].treeMix
       if (regionMix) {
         let acc = 0
         chosen = regionMix[0][0]
@@ -1767,7 +1768,7 @@ export class ForestLodSystem {
         }
       }
       if (!regionMix && !inKitCity) {
-        chosen = pickFramingSpecies(chosen, biome.treeSpecies, framing, isForegroundPass, hash2D(sl * 9.17 + i * 1.43, 23.1))
+        chosen = pickFramingSpecies(chosen, biome.treeSpecies, framing, isForegroundPass, hash2D(seed * 9.17 + i * 1.43, 23.1))
       }
       if (chosen === 'riparian-willow' && regionGrowsSpecies(regionW, 'weeping-willow')) chosen = 'weeping-willow'
       if (inKitCity) chosen = CITY_TREE_SPECIES
