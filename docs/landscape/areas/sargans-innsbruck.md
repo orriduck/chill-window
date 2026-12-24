@@ -34,11 +34,14 @@ State on 2026-12-23. The method is in the [`area-design`](../../../.agents/skill
 | Arlberg tunnel 83.2 to 93.9 km of the real line | OSM tags |
 | Land every 320 m to 5.6 km on each side, 64,000 houses, river centre lines | OSM and terrain tiles |
 | River widths, most house heights | **Estimated** |
+| Sides next to the line: laid back to 0.7 up to 50 m out, the measured side again from 140 m | **Estimated**, so that no bare wall stands at the window |
 
-**Top gap before:** general forest from Sargans to 44 km before Innsbruck. **Top gap after:** no streets beside the line, and the cuttings of the Arlberg ramps are one bare slope.
+**Top gap before:** general forest from Sargans to 44 km before Innsbruck. **Top gap after:** no streets beside the line, and a smooth grey hill stands over a tunnel mouth at km 94 of the real line.
 
 ## 4. Left over
 
+- The smooth grey hill over the tunnel mouth at km 94.0 to 94.2 of the real line, and its grey side toward the valley. It is the general tunnel hill, not the measured land. A wider blend between the two changed nothing.
+- Far steep faces, also in the Trisanna gorge, show the plain grey rock surface.
 - Wiesberg castle beside the Trisanna bridge. It is a plain house today.
 - Streets beside the line (`legroads.py`), station buildings and platforms of the stations on the way.
 - Fine ground beside the line: the cuttings and galleries of the Arlberg ramps are a 320 m estimate.

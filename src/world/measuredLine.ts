@@ -57,7 +57,7 @@ export interface MeasuredLine {
   fieldFence?: false
   /** Bridges with a model of their own, over a gorge that the measured land is too coarse to hold. */
   greatBridges?: readonly GreatBridge[]
-  /** True where the mapped forests stand on the steep sides of a mountain valley. */
+  /** True where the mapped forests stand on the steep sides of a mountain valley. The sides next to the line are laid back for them. */
   steepForest?: true
 }
 

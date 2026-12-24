@@ -196,6 +196,15 @@ export function applyLegScape(y: number, s: number, lateralM: number, trackElev:
   return scape ? cutGorge(scape, land, s, Math.abs(lateralM), trackElev) : land
 }
 
+/** Where the line says `steepForest`, the sides next to it are laid back to this slope, so that grass and trees hold them. */
+const CUT_SLOPE = 0.7
+
+/** The measured side of the mountain, but no bare wall at the window: it comes in again from 50 m out. */
+function layBack(h: number, outM: number): number {
+  const most = Math.max(0, outM) * CUT_SLOPE, over = Math.abs(h) - most
+  return over > 0 ? Math.sign(h) * (most + over * ease((outM - 50) / 90)) : h
+}
+
 function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx: number, wz: number, tunnel: number, line?: LineSamples | null): number {
   const { scape, past } = locate(s), lat = Math.abs(lateralM)
   if (!scape) return y
@@ -206,7 +215,8 @@ function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx
   if (w <= 0) return y
   const own = heightAt(scape, past, lateralM), slope = own.slope
   const spread = line && lat > SPREAD_FROM_M ? spreadLevel(line, lat, wx, wz) : null
-  const h = spread === null ? own.h : own.h + (spread - trackElev - own.h) * ease((lat - SPREAD_FROM_M) / (SPREAD_FULL_M - SPREAD_FROM_M))
+  const measured = spread === null ? own.h : own.h + (spread - trackElev - own.h) * ease((lat - SPREAD_FROM_M) / (SPREAD_FULL_M - SPREAD_FROM_M))
+  const h = scape.l.line.steepForest ? layBack(measured, lat - bed) : measured
   const crag = Math.min(CRAG_MAX_M, Math.max(0, slope - CRAG_FROM_SLOPE) * 70) * ease((lat - 60) / 200)
   const rough = crag > 0
     ? (1 - Math.abs(Math.sin(wx * 0.0091 + wz * 0.0067 + 0.8)) * 1.25 + (0.5 - Math.abs(Math.cos(wx * 0.0213 - wz * 0.0177))) * 0.6) * crag
