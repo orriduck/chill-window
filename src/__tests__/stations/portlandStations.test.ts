@@ -84,6 +84,8 @@ describe('Boston–Portland stations', () => {
       expect(down.intersectObject(scene)[0]?.distance).toBeCloseTo(3.31, 1)
     }
     for (const mesh of scene.children as Mesh[]) mesh.geometry.dispose()
+  })
+
   it('connects the Freeport crossing to the high platform by steps and a continuous ramp', () => {
     const site = sites.find(s => s.pack === 'r2-freeport')!
     const plan = JSON.parse(readFileSync(new URL(site.pack + '.json', plans), 'utf8')) as StationPlan
