@@ -394,7 +394,6 @@
   gap: 1px;
   background: var(--paper);
 }
-
 .compact-carriage-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .compact-drawer :is(.popover-choice-btn, .popover-list-btn, .compact-car-chip, .compact-chip-btn) {
   display: flex;
@@ -696,17 +695,22 @@
 .atlas-world-frame { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--sea); }
 .atlas-world-svg { position: absolute; inset: 0; width: 100%; height: 100%; cursor: zoom-out; }
 .atlas-world-svg[data-whole="true"] { cursor: zoom-in; }
-.atlas-graticule, .atlas-border, .atlas-leg-path, .atlas-leg-glow { vector-effect: non-scaling-stroke; }
+.atlas-graticule, .atlas-border, .atlas-river, .atlas-leg-path, .atlas-leg-glow { vector-effect: non-scaling-stroke; }
 .atlas-steady { transform: rotate(var(--turn, 0deg)) scale(var(--k, 1)); }
 
 .atlas-graticule { fill: none; stroke: color-mix(in srgb, var(--ink) 9%, transparent); }
 .atlas-graticule.is-arctic { stroke: color-mix(in srgb, var(--ink) 20%, transparent); }
 .atlas-grat-label { font: 400 8.5px var(--font-sans); fill: color-mix(in srgb, var(--ink) 50%, var(--paper)); pointer-events: none; }
 .atlas-land-poly { fill: color-mix(in srgb, var(--ink) 15%, var(--paper)); }
+.atlas-lake { fill: var(--sea); }
+.atlas-river { fill: none; stroke: var(--sea); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.atlas-world-svg[data-whole="true"] .atlas-river { display: none; }
 .atlas-country {
   font: 400 11px var(--font-sans); fill: color-mix(in srgb, var(--ink) 62%, var(--paper)); pointer-events: none;
   paint-order: stroke; stroke: color-mix(in srgb, var(--ink) 15%, var(--paper)); stroke-width: 3px; stroke-linejoin: round;
 }
+.atlas-country.is-town { font-size: 10px; fill: color-mix(in srgb, var(--ink) 78%, var(--paper)); }
+.atlas-town-dot { fill: var(--paper); stroke: color-mix(in srgb, var(--ink) 78%, var(--paper)); stroke-width: 1; }
 .atlas-border { fill: none; stroke: color-mix(in srgb, var(--ink) 38%, var(--paper)); stroke-width: 0.9; stroke-linejoin: round; }
 .atlas-border.is-disputed { stroke-dasharray: 3 3; }
 .atlas-leg-path {
@@ -886,6 +890,8 @@
   grid-auto-columns: minmax(0, 1fr);
   gap: 0;
 }
+.menu-drawer .compact-carriage-grid { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.compact-drawer .compact-car-chip:disabled { background: none; opacity: 0.38; cursor: default; }
 .menu-drawer .menu-actions .popover-choice-btn,
 .menu-drawer .compact-carriage-grid .compact-car-chip {
   flex-direction: row;

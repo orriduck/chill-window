@@ -1,39 +1,19 @@
 import React from 'react'
-import { useTrainStore, type CarriageId, type RenderQualityTier } from '../store/trainStore'
+import { useTrainStore, type RenderQualityTier } from '../store/trainStore'
 import { APP_VERSION_TAG } from '../core/assetVersion'
-import { moveToCarriage } from './cabinMove'
-import { SelectedShape } from './SelectedShape'
 import { IconCabinMenu, IconDepart, IconHold, IconJournal, IconRouteAtlas } from './HudIcons'
-import {
-  IconCarBistro,
-  IconCarDeluxe,
-  IconCarLounge,
-  IconCarSleeper,
-  IconClose
-} from './PanelIcons'
-
-const CARRIAGE_CHIPS: readonly {
-  id: CarriageId
-  code: string
-  label: string
-  Icon: React.FC<{ size?: number }>
-}[] = [
-  { id: 'deluxe', code: '01', label: 'Car 01 · Deluxe Suite', Icon: IconCarDeluxe },
-  { id: 'sleeper', code: '02', label: 'Car 02 · Private Sleeper', Icon: IconCarSleeper },
-  { id: 'bistro', code: '05', label: 'Car 05 · SBB Restaurant', Icon: IconCarBistro },
-  { id: 'lounge', code: '06', label: 'Car 06 · 1st Class', Icon: IconCarLounge }
-] as const
+import { CarriageChips } from './CarriageChips'
+import { IconClose } from './PanelIcons'
 
 /**
  * Monochrome Options Popover anchored above Block 8 of the bottom Solari bar:
  * - Itinerary & Travel Journal modals
  * - Station dwell actions (Hold / Depart) strictly while stopped at a platform
- * - Four quick carriage choices
+ * - The eight coaches; those without an interior are disabled
  * - Developer controls (`Display Clarity` & `Cruise Speed`) strictly gated behind `?debug=1` / `Shift+Alt+D`
  * - Discreet `/about` link & version tag
  */
 export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
-  const activeCarriage = useTrainStore((s) => s.activeCarriage)
   const stationPhase = useTrainStore((s) => s.stationPhase)
   const stationHold = useTrainStore((s) => s.stationHold)
   const debugMode = useTrainStore((s) => s.debugMode)
@@ -104,27 +84,7 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
       <div className="compact-divider" />
 
-      <div className="popover-section-label">Carriage</div>
-      <div className="compact-carriage-grid" role="radiogroup" aria-label="Carriage">
-        <SelectedShape value={activeCarriage} />
-        {CARRIAGE_CHIPS.map(({ id, code, label, Icon }) => (
-          <button
-            key={id}
-            role="radio"
-            aria-checked={activeCarriage === id}
-            aria-label={label}
-            title={label}
-            data-tip={label}
-            data-carriage={id}
-            data-pick={id}
-            className={`compact-car-chip ${activeCarriage === id ? 'active' : ''}`}
-            onClick={() => moveToCarriage(id)}
-          >
-            <Icon size={15} />
-            <span className="compact-car-code">{code}</span>
-          </button>
-        ))}
-      </div>
+      <CarriageChips />
 
       {debugMode && (
         <div className="drawer-section developer-section" data-testid="developer-section">
