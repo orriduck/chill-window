@@ -91,7 +91,7 @@ function allScapes(): LegScape[] {
 export async function loadScapes(): Promise<void> {
   await Promise.all(surveyedLines().map(async ({ line }) => {
     if (line.loadScape) line.scape ??= await line.loadScape()
-    if (line.loadRivers) line.rivers ??= await line.loadRivers()
+    if (line.loadRivers) line.rivers ??= await line.loadRivers().catch(() => [])
     if (line.loadCrossings) line.crossings ??= await line.loadCrossings()
   }))
   scapes = null

@@ -45,8 +45,11 @@ A ride that continues between two stops also downloads the leg it is on.
   streets and station plans of the lines are not in it (`LINE_DATA` in `vite.config.ts`): only the current leg and the
   leg ahead load. A leg farther on can be gone after a deploy. The train then runs without its houses,
   and `LegTowns` tries again every 15 s.
-- The cross-sections and crossings of all lines (`loadScapes`, about 250 KB) still load before the first terrain. The
-  map and the terrain read them for every line, and land that is built does not change later.
+- The cross-sections, crossings and rivers of all lines (`loadScapes`, about 310 KB) still load before the first
+  terrain. The terrain reads them for every line (a river has a bed), and land that is built does not change later.
+  A leg counts its own part. Without its rivers a line runs through dry land.
+- Water and shores add no files. The code draws banks and stones, the plants use the shared birch map, and the water of
+  a station is in its pack. A station without its pack has no city water; lakes, coasts and rivers of the line stay.
 - The terminal of Boston South carries the rails, so it has no simple form.
 - To see the wait, slow the network in the browser tools and clear the `chill-window-packs-v1` cache.
 
