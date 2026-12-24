@@ -4,7 +4,7 @@ import { HouseFootprints, setLegHouses } from '../../stations/houseFootprints'
 import { setLineJoins } from '../../lineJoins'
 import { setTrackClearance } from '../../trackClearance'
 import { SOUTH_S } from '../BostonService'
-import { portlandGeometry } from './geometry'
+import { crossingPoint, portlandGeometry } from './geometry'
 import { portlandStationSites } from './route'
 import type { Leg } from './track'
 import type { CorridorPlan, RailRow, StationPlan } from './stationPlan'
@@ -117,6 +117,7 @@ async function load(site: Site, spline: WorldSpline): Promise<{ root: Group; cor
   if (site.feature) {
     const { buildCoastStructure } = await import('./coastStructures')
     const { root, clear } = buildCoastStructure(id, site.d, site.feature)
+    if (site.feature.width) return { root }
     const { add, ...prints } = clearings(site, spline)
     for (const ring of clear) add(ring, true)
     return { root, ...prints }
@@ -183,11 +184,27 @@ export class PortlandStationScenes {
   private readonly retryAt = new Map<string, number>()
   private route: Route | null = null
   private corridor: Slot[] = []
+  private crossings: Slot[] = []
 
   update(parent: Group, spline: WorldSpline, bind: Bind | null): void {
     const route = spline.portland
     if (this.corridor.length && route !== this.route) {
       this.corridor = []
+      this.clearTrees(route)
+    }
+    // Road footprints remain fixed as their meshes enter and leave view.
+    // Publishing each one separately rebuilt the entire station grass ring.
+    if (route?.atPortlandFork && (!this.crossings.length || route !== this.route)) {
+      this.crossings = coastSites.flatMap(site => {
+        if (!site.feature.width) return []
+        const { add, ...prints } = clearings(site, spline)
+        const at = crossingPoint(site.feature.angle), half = site.feature.width / 2
+        add([...at(-24, half), ...at(24, half), ...at(24, -half), ...at(-24, -half)], true)
+        return [{ site, ...prints }]
+      })
+      this.clearTrees(route)
+    } else if (!route?.atPortlandFork && this.crossings.length) {
+      this.crossings = []
       this.clearTrees(route)
     }
     for (const [id, slot] of this.slots) {
@@ -252,7 +269,7 @@ export class PortlandStationScenes {
 
   private clearTrees(route: Route | null): void {
     this.route = route
-    const near = [...this.corridor, ...this.slots.values()].filter(slot => slot.footprints)
+    const near = [...this.corridor, ...this.crossings, ...this.slots.values()].filter(slot => slot.footprints)
     // A station and the roads on either side can occupy the same tree block.
     const at = (key: 'footprints' | 'ground') => (from: number, to: number) => {
       const hits = near.filter(({ site }) => armOf(site) === route?.leg && SOUTH_S - site.d > from - 400 && SOUTH_S - site.d < to + 400)
@@ -268,8 +285,9 @@ export class PortlandStationScenes {
 
   dispose(): void {
     for (const [id, slot] of this.slots) this.remove(id, slot)
-    if (this.corridor.length) {
+    if (this.corridor.length || this.crossings.length) {
       this.corridor = []
+      this.crossings = []
       this.clearTrees(null)
     }
     this.retryAt.clear()

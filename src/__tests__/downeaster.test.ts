@@ -1,3 +1,7 @@
+import { Group } from 'three/webgpu'
+import { WorldSpline } from '../world/WorldSpline'
+import { PortlandStationScenes } from '../world/boston/portland/StationScenes'
+import { legHousesVersion, stopGroundNear } from '../world/stations/houseFootprints'
 import { expect, it } from 'vitest'
 import { portlandGeometry as rail } from '../world/boston/portland/geometry'
 import { PortlandRoute } from '../world/boston/portland/route'
@@ -39,5 +43,28 @@ it('keeps decks at mapped spans and leaves a clear crossing at each connected hi
       expect(route.stationFence(s, -1)).toBe(false)
       for (const x of [-12, 0, 12]) expect(route.stationSurface(s, x, 10, 35)).toBeCloseTo(9.78, 4)
     }
+  }
+})
+
+it('keeps the Brunswick crossing clear before its mesh arrives and releases it with the branch', () => {
+  const route = new PortlandRoute(), scene = new PortlandStationScenes(), parent = new Group()
+  const spline = new WorldSpline(SOUTH_S)
+  spline.portland = route
+  const crossing = features.find(f => f.node === 2597870982)!
+  const s = SOUTH_S - rail.junction + crossing.at
+  route.distance = rail.brunswick - 12
+  try {
+    scene.update(parent, spline, null)
+    const p = spline.sampleWorldPosition(s), version = legHousesVersion()
+    expect(stopGroundNear(s - 2, s + 2)?.near(p.x, p.z, 1)).toBe(true)
+    route.distance += 122
+    scene.update(parent, spline, null)
+    expect(legHousesVersion()).toBe(version)
+    expect(stopGroundNear(s - 2, s + 2)?.near(p.x, p.z, 1)).toBe(true)
+    route.distance = 0
+    scene.update(parent, spline, null)
+    expect(stopGroundNear(s - 2, s + 2)).toBeNull()
+  } finally {
+    scene.dispose()
   }
 })

@@ -109,3 +109,9 @@ function build() {
   }
 }
 export const portlandGeometry = build()
+
+/** Both the approach slabs and the vegetation cut use this road axis. */
+export function crossingPoint(angle: number) {
+  const u = Math.cos(angle), v = Math.sin(angle)
+  return (l: number, w: number): [number, number] => [l * u + w * v, l * v - w * u]
+}

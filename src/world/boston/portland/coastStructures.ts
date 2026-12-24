@@ -1,5 +1,5 @@
 import { PartMesher, type Point } from './stationParts'
-import { portlandGeometry as rail } from './geometry'
+import { crossingPoint, portlandGeometry as rail } from './geometry'
 import type features from './coastFeatures.json'
 
 /** Local x points west, z north. Dimensions other than span and road heading are estimates. */
@@ -25,11 +25,7 @@ export function buildCoastStructure(id: string, d: number, feature: typeof featu
       }
     }
   } else if (feature.width) {
-    const u = Math.cos(feature.angle), v = Math.sin(feature.angle)
-    const at = (l: number, w: number): Point => [l * u + w * v, l * v - w * u]
-    const half = feature.width / 2
-    const ring = [at(-24, half), at(24, half), at(24, -half), at(-24, -half)]
-    clear.push(ring.flat())
+    const at = crossingPoint(feature.angle), half = feature.width / 2
     // Keep the running surfaces exposed. Approach slabs drop to meet the street.
     for (const side of [-1, 1]) {
       const edge = (l: number, w: number, y: number): [number, number, number] => {
