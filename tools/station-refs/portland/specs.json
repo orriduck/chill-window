@@ -14,7 +14,8 @@
     "high": true,
     "drop": [665883476],
     "parts": [
-      { "part": "shelter", "side": 1, "from": -15, "to": 5, "width": 5.8, "roof": "gable", "color": "#475653", "post": "#fdfbf2" },
+      { "part": "shelter", "side": 1, "from": -15, "to": 5, "width": 7.5, "roof": "gable", "color": "#475653", "post": "#fdfbf2",
+        "entry": { "opening": [-14.4, -9.5], "rampEnd": 4.8, "walk": 10.6, "crossing": [16.3, -1.5, 22.4, 4.4] } },
       { "part": "backFence", "side": 1 }
     ]
   },

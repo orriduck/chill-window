@@ -1,3 +1,4 @@
+import { buildPlatformEntry, type PlatformEntry } from './platformEntry'
 import type { Group } from 'three/webgpu'
 import { buildStreetSpan, type StreetSpan } from './streetSpan'
 import { trackMaterials, type TrackPathPoint } from '../../trackGeometry'
@@ -20,7 +21,7 @@ interface Building {
   tower?: number; tier?: boolean
 }
 type Part =
-  | { part: 'shelter'; side: 1 | -1; from: number; to: number; width: number; roof: string; color: string; post?: string }
+  | { part: 'shelter'; side: 1 | -1; from: number; to: number; width: number; roof: string; color: string; post?: string; entry?: PlatformEntry }
   | { part: 'trackFence'; from: number; to: number }
   | { part: 'roundSign'; side: 1 | -1; at: number }
   | { part: 'backFence'; side: 1 | -1 }
@@ -197,7 +198,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
 
   // Platforms first: the paths, fences and cars keep off them.
   type Deck = { side: 1 | -1; from: number; to: number; inner: number; outer: number }
-  const decks: Deck[] = []
+  const decks: Deck[] = [], walks: number[][] = []
   const addDeck = (deck: Deck) => {
     const same = decks.findIndex(d => d.side === deck.side && d.from < deck.to + 1 && d.to > deck.from - 1)
     if (same < 0) { decks.push(deck); return }
@@ -222,6 +223,10 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     const inner = side > 0 ? PLATFORM_EDGE_M : track2 - PLATFORM_EDGE_M
     addDeck({ side, from, to, inner, outer: inner + side * width })
   }
+  function accessFor(side: number) {
+    const shelter = plan.parts.find(p => p.part === 'shelter' && p.side === side && p.entry)
+    return shelter?.part === 'shelter' ? shelter.entry : undefined
+  }
   function solid(ring: Point[], surface: Surface, side: string, y: number): void {
     const r = orient(ring)
     m.cap(surface, r, y)
@@ -231,6 +236,8 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     yield
     const steps = Math.max(1, Math.round((d.to - d.from) / 6)), s = d.side
     const y = top
+    const access = accessFor(s)
+    if (access) walks.push(...buildPlatformEntry(m, fromRail, access, d.outer, y, GROUND))
     for (let i = 0; i < steps; i++) {
       const a = d.from + (d.to - d.from) * i / steps, b = d.from + (d.to - d.from) * (i + 1) / steps
       const strip = (surface: Surface, l0: number, l1: number, h: number, hex?: string) =>
@@ -245,7 +252,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
       }
       face(d.inner, s > 0)
       face(d.outer, s < 0)
-      if (plan.high && !plan.hall) for (const h of [0.55, 1.05]) {
+      if (plan.high && !plan.hall && !access) for (const h of [0.55, 1.05]) {
         const p = fromRail(a, d.outer - s * 0.12), q = fromRail(b, d.outer - s * 0.12)
         m.bar('paint', [p[0], y + h, p[1]], [q[0], y + h, q[1]], 0.05, IRON)
       }
@@ -256,6 +263,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
       else m.wall('paint', q, p, GROUND - 0.6, y, '#aaa69c')
     }
     for (let a = d.from + 9; a < d.to - 4; a += 22) {
+      if (access && a + 9 > access.opening[0] && a < access.rampEnd) continue
       const back = d.outer - s * 0.35, [x, z] = fromRail(a, back), r = rail[Math.round(a - firstAlong)]
       if (!plan.hall) lamp(m, x, y, z, [-r[2] * s, -r[3] * s])
       const u = direction(a)
@@ -585,8 +593,10 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     }
   }
 
-  function canopy(c: { side: 1 | -1; from: number; to: number; width: number; roof: string; color: string; post: string }): void {
-    const s = c.side, inner = s > 0 ? PLATFORM_EDGE_M + 0.35 : track2 - PLATFORM_EDGE_M - 0.35, half = c.width / 2, mid = inner + s * half, y = top + 3
+  function canopy(c: { side: 1 | -1; from: number; to: number; width: number; roof: string; color: string; post: string; entry?: PlatformEntry }): void {
+    const s = c.side, half = c.width / 2, y = top + 3
+    const inner = c.entry ? c.entry.walk - c.width : s > 0 ? PLATFORM_EDGE_M + .35 : track2 - PLATFORM_EDGE_M - .35
+    const mid = inner + s * half
     const profile = c.roof === 'vault' ? [[-1, 0.15], [-0.4, 0.62], [0.3, 0.66], [1, 0.1]] : c.roof === 'gable' ? [[-1, 0], [0, 0.95], [1, 0]] : c.roof === 'butterfly' ? [[-1, 0.6], [0, 0], [1, 0.6]] : [[-1, 0.12], [1, 0.12]]
     const n = Math.max(1, Math.round((c.to - c.from) / 5.5))
     for (let i = 0; i <= n; i++) {
@@ -604,11 +614,21 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
           m.bar('paint', [p[0], y + h, p[1]], [q[0], y + h, q[1]], 0.2, c.post)
         }
       }
-      if (i === n) continue
-      const post = a + (c.to - c.from) / n / 2
-      for (const l of c.width > 3.4 ? [-0.1, 0.62] : [0.5]) {
+      if (c.entry && c.roof === 'gable' && (i === 0 || i === n)) {
+        const [x, z] = fromRail(a, mid)
+        const [ax, az] = fromRail(a, mid - half), [bx, bz] = fromRail(a, mid + half)
+        // Close the two ends of the gable above the end beams.
+        const ends = [[ax, y, az], [bx, y, bz]] as const
+        m.tri('paint', ends[i === 0 ? 1 : 0], ends[i === 0 ? 0 : 1], [x, y + .95, z], c.post)
+      }
+      if (i === n && !c.entry) continue
+      let post = c.entry ? a : a + (c.to - c.from) / n / 2
+      if (c.entry && post > c.entry.opening[0] && post < c.entry.opening[1]) post = c.entry.opening[1] + .35
+      for (const l of c.entry ? [-.86, .86] : c.width > 3.4 ? [-0.1, 0.62] : [0.5]) {
         const [x, z] = fromRail(post, mid + s * l * half), u = direction(post)
-        m.box('paint', x, top, z, u, 0.2, 3.25, 0.2, c.post)
+        const base = c.entry && l > 0 ? GROUND : top
+        m.box('paint', x, base, z, u, .2, c.entry ? y + .08 - base : 3.25, .2, c.post)
+        if (c.entry && l > 0) m.box('paint', x, base, z, u, .48, .72, .48, '#b0ada6')
       }
       const [p, q] = [fromRail(post, mid - half * 0.95), fromRail(post, mid + half * 0.95)]
       m.bar('paint', [p[0], y + 0.05, p[1]], [q[0], y + 0.05, q[1]], 0.16, c.post)
@@ -728,9 +748,18 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     else if (part.part === 'shelter') canopy({ post: '#33383d', ...part })
     else if (part.part === 'backFence') {
       for (const d of decks.filter(q => q.side === part.side)) {
-        const row: Point[] = []
-        for (let a = d.from; a <= d.to; a += 6) row.push(fromRail(a, d.outer - d.side * 0.1))
-        fenceRow(row, top, 1.7)
+        const opening = accessFor(d.side)?.opening
+        const runs = opening ? [[d.from, opening[0]], [opening[1], d.to]] : [[d.from, d.to]]
+        for (const [start, end] of runs) {
+          const row: Point[] = []
+          for (let a = start; a <= end; a += 6) row.push(fromRail(a, d.outer - d.side * .1))
+          if (opening && (end - start) % 6) row.push(fromRail(end, d.outer - d.side * .1))
+          fenceRow(row, top, opening ? 1.14 : 1.7)
+          if (opening) {
+            const [x, z] = row.at(-1)!
+            m.box('paint', x, top, z, [1, 0], .07, 1.14, .07, IRON)
+          }
+        }
       }
     }
     else if (part.part === 'trackFence') {
@@ -752,7 +781,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
   const station = m.build(name)
   if (frontage) station.add(frontage)
   yield* addSideTracks(station, name, plan.tracks, rail, firstAlong, siteS, (x, z) => clearOfRail(x, z, LINE_COPY_M), plan.singleTrack)
-  station.userData.decks = decks.map(d => [[d.from, d.inner], [d.to, d.inner], [d.to, d.outer], [d.from, d.outer]].flatMap(([along, left]) => fromRail(along, left)))
+  station.userData.decks = decks.map(d => [[d.from, d.inner], [d.to, d.inner], [d.to, d.outer], [d.from, d.outer]].flatMap(([along, left]) => fromRail(along, left))).concat(walks)
   return station
 }
 
