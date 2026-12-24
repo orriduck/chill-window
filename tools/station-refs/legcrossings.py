@@ -144,6 +144,10 @@ def trace(line, roads, water):
         if np.hypot(*(coarse - p[len(p) // 2]).T).min() > 8000:
             continue
         half = float(tags["width"]) / 2 if tags.get("width", "").replace(".", "", 1).isdigit() else WATER_HALF_M[tags["waterway"]]
+        if cfg.get("mappedRiverBridges"):
+            width = line.cfg["towns"]["rivers"].get(tags.get("name"))
+            if width is not None:
+                half = width / 2
         streams.append({"p": p, "ll": ll, "path": False, "cls": 0, "half": half, "name": tags.get("name", ""), "oneway": False, "bridge": False, "tunnel": tags.get("tunnel", "no") != "no", "water": True})
 
     def walk(way, i, t, step):
@@ -192,7 +196,7 @@ def trace(line, roads, water):
                 kind = WATER if span and not w["tunnel"] else None
             else:
                 kind = OVER if w["bridge"] else UNDER if span or w["tunnel"] else LEVEL
-            if cfg.get("gradeSeparatedRoadsOnly"):
+            if cfg.get("gradeSeparatedRoadsOnly") and not (kind == WATER and cfg.get("mappedRiverBridges")):
                 # An untagged intersection does not establish a level crossing.
                 # Long viaducts exceed the signed half-metre bridge offsets.
                 if kind != OVER and (kind != UNDER or not span or max(abs(s - end) for end in span) > 63):
@@ -457,7 +461,7 @@ def shape(line, c, ground, kits):
 
 def encode(rows, lead):
     """The format of src/world/crossings.ts."""
-    raw, last, first = bytearray(), None, None
+    raw, last, first, wide = bytearray(), None, None, []
     for c, r in sorted(rows, key=lambda x: x[1]["pts"][0][0]):
         q = np.rint((r["pts"] + [lead, 0, 0]) / [UNIT_M, UNIT_M, HEIGHT_M]).astype(int)
         first = q[0][0] if first is None else first
@@ -465,6 +469,10 @@ def encode(rows, lead):
         w, pave = c["way"], c.get("pave", 0)
         head = c["kind"] | w["oneway"] << 2 | (pave & 1) << 3 | (pave >> 1) << 4 | w["path"] << 5 | r["stairs"][0] << 6 | r["stairs"][1] << 7
         span = [round((e - c["s"]) / UNIT_M) for e in c["span"]] if c["span"] and c["kind"] in (UNDER, WATER) else [0, 0]
+        # Preserve both surveyed abutments when an offset would overflow an Int8.
+        if min(span) < -128 or max(span) > 127:
+            wide.append([round(c["s"] + lead, 1), *[v + lead for v in c["span"]]])
+            span = [0, 0]
         raw += bytes([head, w["cls"], round(w["half"] / HALF_UNIT_M), len(q), r["mid"], r["lo"], r["hi"], span[0] & 255, span[1] & 255])
         raw += int(q[0][0] - last).to_bytes(2, "little") + int(q[0][1]).to_bytes(2, "little", signed=True) + int(q[0][2]).to_bytes(2, "little", signed=True)
         last = q[0][0]
@@ -472,7 +480,7 @@ def encode(rows, lead):
             if np.abs(d).max() > 127:
                 raise ValueError(f"step too long at {c['s']:.0f} m")
             raw += bytes(int(v) & 255 for v in d)
-    return first * UNIT_M, bytes(raw)
+    return first * UNIT_M, bytes(raw), wide
 
 
 def held(name):
@@ -523,7 +531,8 @@ def main(name, profile, roads, water):
         h = r["pts"][:, 2]
         print(label, f"at the line {h[r['mid']]:5.1f} m, deck ends {h[r['lo']]:5.1f} {h[r['hi']]:5.1f}, far ends {h[0]:5.1f} {h[-1]:5.1f}", "stairs" if any(r["stairs"]) else "")
         rows.append((c, r))
-    first, raw = encode(rows, line.cfg["leadM"])
+    first, raw, wide = encode(rows, line.cfg["leadM"])
+    extra = f"  wideSpans: {json.dumps(wide)},\n" if wide else ""
     credit = f'Rail and ground: {line.cfg["railCredit"]}'
     if "groundCredit" in line.cfg["crossings"]:
         credit = f'Rail: {line.cfg["railCredit"]}. Ground: {line.cfg["crossings"]["groundCredit"]}'
@@ -531,7 +540,7 @@ def main(name, profile, roads, water):
 export const CROSSINGS = {{
   firstM: {first:.1f}, alongM: {UNIT_M}, sideM: {UNIT_M}, heightM: {HEIGHT_M}, halfM: {HALF_UNIT_M},
   data: '{base64.b64encode(raw).decode()}',
-  piers: {json.dumps([[round(c["s"] + line.cfg["leadM"]), *d["piersM"]] for c, _ in rows if c["kind"] == OVER and (d := deck_settings(line, c))], separators=(",", ":"))},
+{extra}  piers: {json.dumps([[round(c["s"] + line.cfg["leadM"]), *d["piersM"]] for c, _ in rows if c["kind"] == OVER and (d := deck_settings(line, c))], separators=(",", ":"))},
   legs: {json.dumps([[round(c["s"] + line.cfg["leadM"]), *legs] for c, r in rows if c["kind"] == OVER and not deck_settings(line, c) and (legs := pier_sides(line, r, kits)) is not None], separators=(",", ":"))},
   yards: {json.dumps([[round(m + line.cfg["leadM"]), *f] for m in (c["s"] for c, _ in rows if c["kind"] != LEVEL) if (f := yard_sides(line, m, kits))], separators=(",", ":"))},
   mouths: {json.dumps([[round(s + line.cfg["leadM"]), round(side, 1), round(turn), round(half, 2), kind] for s, side, turn, half, kind in sorted(mouths)], separators=(",", ":"))}

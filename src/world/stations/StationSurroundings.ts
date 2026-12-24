@@ -1,3 +1,4 @@
+import { southOrigin } from '../boston/ProvidenceApproach'
 import * as THREE from 'three/webgpu'
 import type { PortlandRoute } from '../boston/portland/route'
 import type { Leg } from '../boston/portland/track'
@@ -901,7 +902,7 @@ export class StationSurroundingsSystem {
   }
 
   private start(id: string, stopS: number): void {
-    const local = id === 'boston-south' && this.spline.bostonDeparture
+    const local = id === 'boston-south'
     const smp = this.spline.sampleLocal(stopS)
     const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
     const group = new THREE.Group()
@@ -929,7 +930,7 @@ export class StationSurroundingsSystem {
       buildMs: 0,
       worstStepMs: 0,
       worstStepSamples: 0,
-      anchor: local ? new THREE.Vector3(0, smp.worldPos.y, 0) : smp.worldPos.clone(),
+      anchor: local ? southOrigin(smp.worldPos, smp.flatLeft) : smp.worldPos.clone(),
       basis: { fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z },
       frameAnchorS: this.spline.getAnchorS(),
       frameRebaseVersion: this.spline.getRebaseVersion?.() ?? 0,

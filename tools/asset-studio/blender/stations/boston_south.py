@@ -36,7 +36,7 @@ def edges(ring):
     return zip(ring, ring[1:] + ring[:1])
 
 
-def branch_sections(rows, running, width):
+def branch_sections(rows, running, width, turnout=False):
     """Last two spans of 947132374 meet 947132373 at node 408467486.
 
     Keep the original horizontal edges. Carry track 4's bank through the shared
@@ -64,7 +64,11 @@ def branch_sections(rows, running, width):
             result = []
             for side, t in enumerate(times):
                 x, y, z = edge(side, t)
-                _, height = section(z, x)
+                left, height = section(z, x)
+                # The two long turnouts sit on their own level ties. Propagating
+                # track 4 cant across the whole throat buries the opposite rail.
+                if turnout:
+                    height *= max(0, min(1, (2.6-abs(left))/1.4))
                 # Preserve the bed underside and its original ground contact.
                 # Only the crown follows the rail seat. Steel keeps its web.
                 if width == 2.75 and side >= 2:
@@ -96,7 +100,8 @@ def branch_sections(rows, running, width):
                         times.append((lo+hi)/2)
                     if len(times) == 2:
                         cuts.append(times)
-        assert len(cuts) in (0, 2)
+        # One long chord can cross both flanges. Every groove still needs two complete edges.
+        assert len(cuts) in (0, 2, 4)
         spans = [[0, 0], *sorted(cuts), [1, 1]]
         for j, (start, end) in enumerate(zip(spans, spans[1:])):
             steps = max(1, math.ceil(math.dist(edge(0, start[0]), edge(0, end[0]))/4))
@@ -104,10 +109,10 @@ def branch_sections(rows, running, width):
                 if i == -2 and j == k == 0:
                     continue
                 a, b = (u+(v-u)*k/steps for u, v in zip(start, end))
-                yield row((a, b, b, a), .034+.009 if j == 1 else 0)
+                yield row((a, b, b, a), .034+.009 if j % 2 else 0)
 
 
-def strip(mesh, path, width, depth, offset=0, crossing=None):
+def strip(mesh, path, width, depth, offset=0, crossing=None, turnout=False):
     """Shared sections keep both the road and its soffit closed through the bends."""
     rows = []
     for i, (a, l, y, *axis) in enumerate(path):
@@ -120,7 +125,7 @@ def strip(mesh, path, width, depth, offset=0, crossing=None):
                             (offset+width/2, y-depth), (offset-width/2, y-depth)]])
     last = None
     previous = None
-    for points in branch_sections(rows, crossing, width) if crossing else rows:
+    for points in branch_sections(rows, crossing, width, turnout) if crossing else rows:
         row = [mesh.verts.new(p) for p in points]
         if previous and previous[2:] == points[2:]:
             # Vertical step at a groove lip. Only the upper edge moved.
@@ -697,6 +702,18 @@ def terminal():
         for z in (35, 90):
             add_sbb_hanging_sign(signs, uv, iron, x, 3.6, z, rod_top_y=8.85)
     running = json.loads(TRACK.read_text())
+    # The shared station track mesh supplies ballast and sleepers from these same sections.
+    throat = json.loads(TRACK.with_name('throat.json').read_text())
+    for path in throat[:2]:
+        # Both crossovers from the first two tracks share track 4's rail seat at their tips.
+        if len(path) == 2:
+            path.insert(1, [(a + b) / 2 for a, b in zip(*path)])
+        path = [(z, x, 0) for z, x, _ in path]
+        for side in (-1, 1):
+            strip(steel, path, .07, .17, side*(1.435+.07)/2, running, turnout=True)
+    for path in throat[2:]:
+        for side in (-1, 1):
+            strip(steel, path, .07, .17, side*(1.435+.07)/2)
     for i, ids in enumerate(fold['tracks'], 1):
         path = list(points(ids[0]))
         if path[-1] in fold["buffers"].values():

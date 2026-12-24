@@ -51,7 +51,7 @@ describe('Boston departure, independent of the global circuit', () => {
       const load = (s: number) => loadPersistedJourneyProgress({ getItem: () => JSON.stringify({
         routeDistanceM: sceneryS(lap + s), visitedStationIds: ['zurich-hb', 'providence']
       }) })!
-      for (const s of [PROVIDENCE_S + .1, SOUTH_S - 400, SOUTH_S, SOUTH_S + 100, SOUTH_S + 350.8, PORTLAND_S - .1]) {
+      for (const s of [SOUTH_S + 100, SOUTH_S + 350.8, PORTLAND_S - .1]) {
         expect(load(s)).toMatchObject({ routeDistanceM: SOUTH_S, restoredAtBoston: true,
           visitedStationIds: ['zurich-hb', 'providence'] })
         const m = new StationMotion(lap + s)
@@ -65,7 +65,7 @@ describe('Boston departure, independent of the global circuit', () => {
           expect(m.getNextStation().stationId).toBe('back-bay')
         }
       }
-      for (const s of [PROVIDENCE_S - 500, PROVIDENCE_S, PORTLAND_S, PORTLAND_S + 500]) {
+      for (const s of [PROVIDENCE_S - 500, PROVIDENCE_S, PROVIDENCE_S + 100, SOUTH_S - 400, SOUTH_S, PORTLAND_S, PORTLAND_S + 500]) {
         expect(load(s).restoredAtBoston).toBeUndefined()
         const m = new StationMotion(lap + s)
         m.resumeAtDistance(lap + s)
@@ -79,9 +79,9 @@ describe('Boston departure, independent of the global circuit', () => {
     }
   })
 
-  it('brakes and turns at Providence without entering the closed Boston leg', () => {
+  it('brakes and turns at Boston without entering the closed Portland leg', () => {
     for (const lap of [0, GLOBAL_LOOP_LENGTH_M]) for (const background of [false, true]) {
-      const stop = PROVIDENCE_S + lap
+      const stop = SOUTH_S + lap
       const m = new StationMotion(stop - 12000)
       const arrivals: string[] = []
       let braking = false
@@ -89,10 +89,10 @@ describe('Boston departure, independent of the global circuit', () => {
         const event = m.step(.1)
         if (m.phase === 'braking') braking = true
         if (event.arrivedAtStation) arrivals.push(event.arrivedAtStation.stationId)
-        if (m.s > stop) throw Error('crossed Providence')
+        if (m.s > stop) throw Error('crossed South Station')
       }
       expect(braking).toBe(true)
-      expect(arrivals).toEqual(['providence'])
+      expect(arrivals).toEqual(['boston-south'])
       expect(m.getSnapshot()).toMatchObject({ s: stop, phase: 'dwelling', speedMs: 0, hold: false })
       expect(m.toggleHold()).toBe(true)
       expect(advanceMotionInBackground(m, 3600).movedM).toBe(0)
@@ -100,20 +100,20 @@ describe('Boston departure, independent of the global circuit', () => {
       m.setHold(false)
       if (background) advanceMotionInBackground(m, 90)
       else {
-        expect(m.departNow().departedFromStation?.stationId).toBe('providence')
+        expect(m.departNow().departedFromStation?.stationId).toBe('boston-south')
         m.step(.1)
       }
       expect(m.s).toBeLessThan(stop)
-      expect(m.getNextStation().stationId).toBe('new-haven-union')
+      expect(m.getNextStation().stationId).toBe('providence')
       for (const heading of [-1, 1] as const) {
         m.jumpToCruisingS(stop, heading)
         expect(m.s).toBe(stop)
-        expect(m.departNow().departedFromStation?.stationId).toBe('providence')
-        expect(m.getNextStation().stationId).toBe('new-haven-union')
+        expect(m.departNow().departedFromStation?.stationId).toBe('boston-south')
+        expect(m.getNextStation().stationId).toBe('providence')
       }
       expect(m.startFromStation(SOUTH - 1).stationId).toBe('boston-south')
       expect(m.hold).toBe(false)
-      expect(m.bostonDeparture).toBe(true)
+      expect(m.bostonDeparture).toBe(false)
       expect(m.startFromStation(PORTLAND - 1).stationId).toBe('portland-me')
       expect(m.bostonDeparture).toBe(false)
     }

@@ -131,8 +131,12 @@ def main(name, profile, cover):
     if tides:
         # Water is relative to the stop. Use the same smoothed 100 m profile
         # as the train so a local crest in the raw estimates cannot flood a quay.
-        data = output(name, "profile").read_text().split("export const CM:", 1)[1].split("=", 1)[1].split("]", 1)[0]
+        encoded = line_set["profile"].get("secondDifferences", False)
+        key = "const D2_CM" if encoded else "export const CM:"
+        data = output(name, "profile").read_text().split(key, 1)[1].split("=", 1)[1].split("]", 1)[0]
         cm = np.fromstring(data.strip().lstrip("[").strip().rstrip(","), sep=",")
+        if encoded:
+            cm = cm.cumsum().cumsum()
         grade = np.interp(at, np.arange(len(cm)) * 100, cm / 100)
     te = np.interp(at + 250, dist, e) - np.interp(at - 250, dist, e)
     tn = np.interp(at + 250, dist, n) - np.interp(at - 250, dist, n)

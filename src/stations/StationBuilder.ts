@@ -1,3 +1,4 @@
+import { southOrigin } from '../world/boston/ProvidenceApproach'
 import * as THREE from 'three/webgpu'
 import {
   abs,
@@ -3148,8 +3149,8 @@ export class StationManager {
       canopyLightLocalPositions: [],
       // Track 4's stop is ~82 m along the local GLB. Its canopy and
       // traveler sockets are measured from the kit origin, not the train.
-      worldAnchor: this.spline.bostonDeparture && desc.stationId === 'boston-south'
-        ? new THREE.Vector3(0, smp.worldPos.y, 0).sub(this.spline.originOffset)
+      worldAnchor: desc.stationId === 'boston-south'
+        ? southOrigin(smp.worldPos, smp.flatLeft).sub(this.spline.originOffset)
         : smp.pos.clone(),
       basisQuat: group.quaternion.clone(),
       yardLayout,
@@ -3302,7 +3303,7 @@ export class StationManager {
       const isThroughReverse = reversalFold?.mode === 'through-reverse'
       const foldMaxZ = isThroughReverse ? reversalFold.foldS - desc.stopS : Infinity
       const preFoldSample = isThroughReverse ? this.spline.sampleLocal(reversalFold.foldS - 0.5) : null
-      const surveyedYard = this.spline.bostonDeparture && desc.stationId === 'boston-south'
+      const surveyedYard = desc.stationId === 'boston-south'
       if (!surveyedYard) buildStationYardTracksAndGantries(
         staticRoot,
         yardLayout,

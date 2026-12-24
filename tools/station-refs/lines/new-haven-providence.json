@@ -14,6 +14,7 @@
     "via": [[41.3540232, -72.0929368], [41.3850063, -71.8133001], [41.502745, -71.531331], [41.8292851, -71.4132227]]
   },
   "profile": {
+    "secondDifferences": true,
     "path": "OpenStreetMap via New London, Westerly and Kingston",
     "reachM": 182019,
     "sharedM": 0,

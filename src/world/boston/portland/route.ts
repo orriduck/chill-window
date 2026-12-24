@@ -167,6 +167,18 @@ export class PortlandRoute {
   }
 
   stationSurface(s: number, lateralM: number, trackElev: number, original: number): number {
+    // The Pike and the adjoining yard occupy a common cut, not countryside with trackside ditches.
+    // Measured lateral envelope, in the same station frame as the fixed assets.
+    const d = SOUTH_S - s
+    if (this.leg === 'worcester' && d >= 1250 && d < 8380 && (d <= 1870 || d >= 2840)) {
+      // The viaduct swings inland at Grand Junction. Leave the Charles bank
+      // beyond Soldiers Field Road on its measured grade.
+      const yard = Math.max(0, Math.min(1, (d - 5700) / 95, (7010 - d) / 350))
+      const width = lateralM > 0 ? (d < 1870 ? 30 : 19) : 54 + 64 * yard
+      const mix = Math.min(1, (8380 - d) / 50, Math.max(0, (width + 20 - Math.abs(lateralM)) / 20))
+      if (mix > 0) original += (trackElev - .22 - original) * mix
+      if (mix === 1) return original
+    }
     const blend = Math.max(this.stationFactor(s), this.inside(s, 'cover', 90)) * Math.min(1, Math.max(0, (148 - Math.abs(lateralM)) / 25))
     const ground = original + (trackElev - 0.22 - original) * blend
     const [track, foot, bed, field] = DITCHES[lateralM < 0 ? 0 : 1], between = (a: number, b: number) => (lateralM - a) / (b - a)

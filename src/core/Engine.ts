@@ -66,7 +66,8 @@ import type { PassingTrainSystem, PassingTrainStateSnapshot } from '../train/Pas
 import type { SbbPidRouteState } from '../train/SbbPidDisplay'
 import { SOUTH_S, SOUTH, bostonGeo, bostonEta } from '../world/boston/BostonDeparture'
 import { portlandStops } from '../world/boston/portlandStops'
-import { retiredBostonDistance } from '../world/boston/BostonService'
+import { PORTLAND, retiredBostonDistance } from '../world/boston/BostonService'
+import { isStationOpen } from '../world/openStations'
 import type { PortlandMotion } from '../stations/PortlandMotion'
 import { INITIAL_BOOT_DWELL_SEC, StationMotion, type StationMotionSnapshot } from '../stations/StationMotion'
 import type { StationManager } from '../stations/StationBuilder'
@@ -2352,7 +2353,7 @@ export class Engine {
     })
     void Promise.all([painted, packsReady]).then(() => {
       if (this.jumpSettle !== jump || this.disposed) return
-      const portland = stationNumber === SOUTH && this.portlandMotionClass
+      const portland = stationNumber === SOUTH && isStationOpen(PORTLAND - 1) && this.portlandMotionClass
         ? new this.portlandMotionClass(SOUTH_S, store.targetCruiseKmh)
         : null
       this.stationMotion = portland ?? new StationMotion(targetS, store.targetCruiseKmh)

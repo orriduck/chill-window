@@ -38,7 +38,7 @@ export class PortlandMotion extends Regular {
   private announced = false
   constructor(s: number, kmh: number, saved?: BostonProgress) {
     super(SOUTH_S, kmh)
-    this.startFromStation(SOUTH - 1)
+    this.startBoston()
     if (saved?.route === PORTLAND_ROUTE_ID) {
       this.restore(s, saved)
     } else if (saved?.route === 'south-nec-v1' && SOUTH_S - s >= 0 && SOUTH_S - s < 850) {

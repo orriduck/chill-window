@@ -1,5 +1,5 @@
 import { SOUTH, LAST, bostonStops, bostonLimit, bostonTunnel, bostonGeo, bostonPosition } from '../world/boston/BostonDeparture'
-import { PROVIDENCE, PROVIDENCE_S, retiredBostonDistance } from '../world/boston/BostonService'
+import { SOUTH_S, retiredBostonDistance } from '../world/boston/BostonService'
 import { Vector3 } from 'three/webgpu'
 import type { BostonProgress, StationPhase } from '../store/trainStore'
 import {
@@ -159,9 +159,7 @@ export class StationMotion {
   }
 
   public atServiceEnd(): boolean {
-    if (this.bostonDeparture) return this.atBostonEnd()
-    // The open shuttle turns here. Only forward travel into the closed Boston leg must stop.
-    return this.heading > 0 && this.phase === 'dwelling' && (this.nextStationIndex - 1) % GLOBAL_STATION_COUNT === PROVIDENCE - 1
+    return this.atBostonEnd()
   }
 
   private stationAt(index: number): StationDescriptor {
@@ -185,10 +183,9 @@ export class StationMotion {
     this.speedMs = this.targetCruiseKmh / 3.6
     this.effectiveTargetKmh = this.targetCruiseKmh
     this.nextStationIndex = findNextStationIndexAtS(this.s)
-    // A route tag takes precedence over chainage. Unmarked legacy positions
-    // in either removed leg must never exist as a moving global train.
+    // The main line and the Boston branch overlap numerically.
     if (savedBoston || retiredBostonDistance(this.s)) this.startBoston(savedBoston)
-    else if (this.s % GLOBAL_LOOP_LENGTH_M === PROVIDENCE_S) this.startAtStationDwell(this.nextStationIndex - 1)
+    else if (this.s % GLOBAL_LOOP_LENGTH_M === SOUTH_S) this.startAtStationDwell(this.nextStationIndex - 1)
     else this.refreshTrackTelemetry()
   }
 
@@ -277,6 +274,10 @@ export class StationMotion {
       MAX_CRUISE_KMH
     )
 
+    const south = atS % GLOBAL_LOOP_LENGTH_M
+    if (south <= SOUTH_S && south > SOUTH_S - 2_000) {
+      return { grade, tunnelFactor, viaductFactor, localTargetKmh: Math.min(localTargetKmh, bostonLimit(south)) }
+    }
     return { grade, tunnelFactor, viaductFactor, localTargetKmh }
   }
 
@@ -378,7 +379,7 @@ export class StationMotion {
    */
   public startAtStationDwell(stationIndex = 1, dwellSec = INITIAL_BOOT_DWELL_SEC): StationDescriptor {
     const index = Math.max(1, Math.floor(stationIndex))
-    this.bostonDeparture = (index - 1) % GLOBAL_STATION_COUNT === SOUTH - 1
+    this.bostonDeparture = this.bostonDeparture && (index - 1) % GLOBAL_STATION_COUNT === SOUTH - 1
     this.nextStationIndex = this.bostonDeparture ? SOUTH : index
     const st = this.getNextStation()
     this.heading = 1
@@ -422,7 +423,7 @@ export class StationMotion {
     this.s = Math.max(0, targetS)
     this.heading = heading
     this.nextStationIndex = findNextStationIndexAtS(this.s) - (heading < 0 ? 1 : 0)
-    if (this.s % GLOBAL_LOOP_LENGTH_M === PROVIDENCE_S) {
+    if (this.s % GLOBAL_LOOP_LENGTH_M === SOUTH_S) {
       this.startAtStationDwell(findNextStationIndexAtS(this.s) - 1)
       return
     }
