@@ -36,15 +36,22 @@ export function DepartureBoard({
   const localTime = timing ? formatClock24(timing.timeOfDay) : ''
   const timeLabel = `Local time ${localTime} ${zoneText}`
   const eventLabel = timing ? `${timing.event} ${timing.countdown}` : ''
+  const canChooseTrain = !timing && loading === undefined
+  const region = getRegionSpec(regionId)?.name ?? regionId
   const phase = atStation ? 'At platform' : 'Next station'
   return (
     <div className="solari-bar-anchor departure-anchor" data-light="day">
-      {!timing && loading === undefined && <Suspense fallback={null}><TrainPicker /></Suspense>}
       <div className="solari-bar departure-board" role="group" aria-label={`${phase} · ${station}`}>
         <div className="journey-sign departure-sign">
           <div className="departure-name">
             <JourneyCarousel key={station} station={station} atStation={atStation}
-              region={getRegionSpec(regionId)?.name ?? regionId} country={country} />
+              region={region} country={country} />
+            {canChooseTrain && (
+              <span className="departure-short" aria-hidden="true">
+                <span data-long={station.length > 20 || undefined}>{station}</span>
+                <span>{region}</span>
+              </span>
+            )}
           </div>
           <span className="journey-value-announcement">
             Current location <PlaceLine country={country} regionId={regionId} />
@@ -62,6 +69,7 @@ export function DepartureBoard({
             </div>
           )}
         </div>
+        {canChooseTrain && <Suspense fallback={<div className="train-picker" />}><TrainPicker /></Suspense>}
         <div className="entry-choice" ref={choice}>
           {loading !== undefined ? (
             <LoadingCell label="Preparing your ride" name="Loading progress" progress={loading} />

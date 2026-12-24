@@ -37,11 +37,11 @@ export function StationBoarding({ selection, boarding = false, onCancel, onBoard
         event.stopPropagation()
         if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
       }}>
-      {!unavailable && !boarding && <Suspense fallback={null}><TrainPicker /></Suspense>}
       <div className="solari-bar departure-board">
         <div className="journey-sign departure-sign">
-          <strong className="boarding-name">{selection.stationName}</strong>
+          <strong className="boarding-name" data-long={selection.stationName.length > 20 || undefined}>{selection.stationName}</strong>
         </div>
+        {!unavailable && !boarding && <Suspense fallback={<div className="train-picker" />}><TrainPicker /></Suspense>}
         <div className="entry-choice" ref={choice}>
           {ready ? (
             <div className="solari-block boarding-status boarding-conditions">
