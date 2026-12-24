@@ -14,6 +14,8 @@ export const SCRIPT_DESCRIPTIONS = {
   preview: 'Serve the production bundle locally',
   typecheck: 'TypeScript strict check',
   test: 'Vitest unit suite, including the rendering-stability benchmark (no GPU)',
+  'test:ci': 'Only the core behaviour tests, as CI runs them',
+  'test:areas': 'The core tests plus the groups of your changed files (`-- --list` only prints them)',
   'check:budgets': 'Bundle, GLB, texture, asset-hash, interior GLB and station pack budgets',
   'check:packs': 'Station pack gate: index present, files match hashes and sources, per-pack size cap',
   'check:station-heroes': 'Static GLB gate for Pack v2 sculpted hero stations: meshopt, 0 embedded images, sockets, Track 1/2 clearance and platform contact',

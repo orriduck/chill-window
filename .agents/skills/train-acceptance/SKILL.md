@@ -63,7 +63,7 @@ both frames; exterior photos are judged by the judges, not by pixels.
 - **Completeness (blocks merge):** the static interior gate (`check-interiors`: floating or buried props, sockets), the
   0.55 m camera clearance in every window shot. Gaps, seams, z-fighting and light leaks are judged; the measured score
   stops at 3.
-- **Stability (blocks merge):** `renderStability` and `rollingStock` tests, and a live sweep:
+- **Stability (blocks merge):** `core/renderStability` and `train/rollingStock` tests, and a live sweep:
   the visible part list of the player's train from 15 m to 1.6 km (day and night) and of the passing train from 30 m
   must not change. A change is a LOD swap and caps stability at 1. The player's train never uses a reduced LOD.
 - **Performance (blocks merge):** per shot over the runs, the landscape limits (850 k triangles, 220 draws, 24 / 34 /

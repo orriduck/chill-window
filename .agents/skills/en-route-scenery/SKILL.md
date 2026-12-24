@@ -32,11 +32,7 @@ This skill governs everything the passenger sees **between stations** across the
 
 ```sh
 # Static & unit verification (no GPU)
-npx vitest run \
-  src/__tests__/horizonBands.test.ts \
-  src/__tests__/regionContract.test.ts \
-  src/__tests__/unifiedTerrainAndConsist.test.ts \
-  src/__tests__/renderStability.test.ts
+npx vitest run src/__tests__/land/ src/__tests__/core/renderStability.test.ts
 npm run check:regions
 
 # Headless full-loop ground-contact & clearance audit (every 2 km, no GPU)

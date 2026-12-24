@@ -10,7 +10,7 @@ uv run tools/station-refs/massgis/bake.py chip
 uv run tools/station-refs/massgis/bake.py bake
 uv run --offline tools/station-refs/massgis/bake.py check
 CHILL_PACK_CACHE_DIR="$PWD/.cache/boston118/packs" npm run build
-npm test -- bostonTerrain
+npx vitest run src/__tests__/track/
 ```
 
 ## Sources checked 2026-12-22

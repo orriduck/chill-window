@@ -1,0 +1,114 @@
+import React from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { filterTimetableRows } from '../../ui/AtlasTimetable'
+import { StandbyOverlay, type StandbyOverlayProps } from '../../ui/StandbyOverlay'
+import { formatClock24, formatSolariEta } from '../../ui/nordicFormat'
+import { GLOBAL_STATIONS } from '../../world/GlobalRailNetwork'
+
+const standby: StandbyOverlayProps = {
+  visible: true, timeOfDay: 22.5, localZoneLabel: 'CET', currentCountry: 'Switzerland', currentRegionId: 'alps',
+  stationPhase: 'cruising', stationHold: false, dwellRemainingSec: 13, nextStationName: 'Sargans',
+  nextStationDistanceM: 22_000, nextStationEtaSec: 840, currentStationName: null,
+  audioMuted: false, backgroundAudioEnabled: true, onToggleBackgroundAudio: () => {}, onResume: () => {}
+}
+
+describe('24-hour civil time', () => {
+  it('displays every exact civil minute without floating-point underflow', () => {
+    for (let hour = 0; hour < 24; hour++) {
+      for (let minute = 0; minute < 60; minute++) {
+        expect(formatClock24(hour + minute / 60)).toBe(`${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`)
+      }
+    }
+  })
+
+  it('wraps midnight and retains the previous minute before its boundary', () => {
+    expect(formatClock24(24 + 1 / 60)).toBe('00:01')
+    expect(formatClock24(-1 / 60)).toBe('23:59')
+    expect(formatClock24(1 / 60 - 0.001 / 3600)).toBe('00:00')
+    const html = renderToStaticMarkup(React.createElement(StandbyOverlay, { ...standby, timeOfDay: 1 / 60 }))
+    expect(html).toContain('00:01')
+  })
+})
+
+describe('wayfinding station directory', () => {
+  it('finds countries and local names, ignoring accents and case without changing route order', () => {
+    const zurich = filterTimetableRows(' ZURICH ')
+    expect(zurich.map(({ st }) => st.id)).toContain('zurich-hb')
+    const swiss = filterTimetableRows('Switzerland')
+    expect(swiss.length).toBeGreaterThan(1)
+    expect(swiss.every(({ st }) => st.country.includes('Switzerland'))).toBe(true)
+    expect(filterTimetableRows('not-a-station-xyz')).toEqual([])
+    const local = GLOBAL_STATIONS.find((st) => st.localName !== st.name && /[^\x00-\x7F]/.test(st.localName))!
+    expect(filterTimetableRows(local.localName).some(({ st }) => st.id === local.id)).toBe(true)
+    expect(filterTimetableRows('').map(({ st }) => st.index)).toEqual(GLOBAL_STATIONS.map((st) => st.index))
+  })
+})
+
+describe('standby presentation and telemetry', () => {
+  it('shows local time, country and a labelled ETA, and distinguishes departure and hold', () => {
+    const html = renderToStaticMarkup(React.createElement(StandbyOverlay, standby))
+    expect(html).toContain('22:30')
+    expect(html).toContain('Switzerland')
+    expect(html).toContain('Next station')
+    expect(html).toContain('aria-label="ETA ')
+    expect(html).toContain('aria-label="Local time 22:30')
+    expect(html).toContain('aria-modal="true"')
+    expect(html).toContain('aria-label="Background audio: On')
+    const dwelling = renderToStaticMarkup(React.createElement(StandbyOverlay, { ...standby, stationPhase: 'dwelling', currentStationName: 'Zürich HB' }))
+    expect(dwelling).toContain('Departs in')
+    expect(dwelling).toContain('0:13')
+    const held = renderToStaticMarkup(React.createElement(StandbyOverlay, { ...standby, stationPhase: 'dwelling', stationHold: true }))
+    expect(held).toContain('At platform')
+    expect(held).toContain('HOLD')
+  })
+
+  it('keeps the background sound preference On while making a muted ride explicit', () => {
+    const html = renderToStaticMarkup(React.createElement(StandbyOverlay, { ...standby, audioMuted: true }))
+    expect(html).toContain('aria-label="Background audio: On')
+    expect(html).toContain('title="Background audio: On (sound muted)"')
+    expect(html).not.toContain('>Ride muted<')
+    expect(html).toContain('aria-pressed="true"')
+    expect(renderToStaticMarkup(React.createElement(StandbyOverlay, { ...standby, visible: false }))).toBe('')
+  })
+})
+
+describe('journey ETA', () => {
+  it('formats ETA and held-platform status', () => {
+    expect(
+      formatSolariEta({
+        phase: 'cruising',
+        hold: false,
+        dwellRemainingSec: 0,
+        nextStationName: 'Sargans',
+        nextStationDistanceM: 12_000,
+        nextStationEtaSec: 18 * 60,
+        currentStationName: null
+      })
+    ).toEqual({ name: 'Sargans', eta: 'ETA 18m', atStation: false })
+
+    expect(
+      formatSolariEta({
+        phase: 'cruising',
+        hold: false,
+        dwellRemainingSec: 0,
+        nextStationName: 'Innsbruck Hbf',
+        nextStationDistanceM: 90_000,
+        nextStationEtaSec: 74 * 60,
+        currentStationName: null
+      })
+    ).toEqual({ name: 'Innsbruck Hbf', eta: 'ETA 1h 14m', atStation: false })
+
+    expect(
+      formatSolariEta({
+        phase: 'dwelling',
+        hold: true,
+        dwellRemainingSec: 12,
+        nextStationName: 'Zürich HB',
+        nextStationDistanceM: 0,
+        nextStationEtaSec: 0,
+        currentStationName: 'Zürich HB'
+      })
+    ).toEqual({ name: 'Zürich HB', eta: 'Held', atStation: true })
+  })
+})

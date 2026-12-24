@@ -73,12 +73,8 @@ npm run refs:stations -- kit --only <id>
 npm run packs:bake
 
 # Mandatory rail & routing test suite (pure Node / Vitest, no GPU)
-npx vitest run \
-  src/__tests__/realTrack.test.ts \
-  src/__tests__/terminus.test.ts \
-  src/__tests__/worldSpline.test.ts \
-  src/__tests__/stationRings.test.ts \
-  src/__tests__/worldMapData.test.ts
+npx vitest run src/__tests__/track/ src/__tests__/core/terminus.test.ts \
+  src/__tests__/stations/stationRings.test.ts src/__tests__/ui/worldMapData.test.ts
 
 # Muted visual verification of track joins (dev server required for /src imports)
 npx vite --port 5297 &

@@ -155,7 +155,7 @@ async function capture(opts, st, osm, work, prev) {
   let stability = prev?.stability ?? null
   let budgetsRow = prev?.budgets ?? null
   if (want('tests')) {
-    const stab = spawnSync('npx', ['vitest', 'run', 'src/__tests__/renderStability.test.ts', 'src/__tests__/stationRings.test.ts'], { encoding: 'utf8' })
+    const stab = spawnSync('npx', ['vitest', 'run', 'src/__tests__/core/renderStability.test.ts', 'src/__tests__/stations/stationRings.test.ts'], { encoding: 'utf8' })
     const stabOut = `${stab.stdout}\n${stab.stderr}`
     const failedLine = stabOut.split('\n').find((l) => /Tests .*failed/.test(l))
     stability = { ok: stab.status === 0, tests: ['renderStability.test.ts', 'stationRings.test.ts'], failed: failedLine?.trim() ?? null }

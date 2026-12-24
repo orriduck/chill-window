@@ -74,7 +74,7 @@ If D is good enough today, do B, C and E first. The rider sees the throat longer
 | --- | --- | --- |
 | Ride sweep, before and after | Each PR that changes a picture: the changed stretch. Whole stretch at the start and the end of a package | Found what fixed pictures missed (#512, #520, #523) |
 | Clearance check in the bake | Always: the bake runs it | Costs nothing extra and found old hits at 19 stations (#512) |
-| Full unit tests, types, budgets, release, docs | Once, before the PR. While you work, only the test files of the code you touch | GitHub runs them again. Data changes broke tests far away (#503, #505) |
+| Test groups, types, budgets, release, docs | Once, before the PR: `npm run test:areas`, or `verify:release` for all groups. While you work, only the test files of the code you touch | GitHub runs only `core` ([rule](../../../AGENTS.md#tests)). Data changes broke tests far away (#503, #505) |
 | Frame rate on the moving train, machine named | Before the PR when you add geometry, material or draw calls | Four places had more than 220 draw calls (#497), and the number did not say if a rider sees it. The frame rate does (#517, #521) |
 | Photo beside the picture | Each new building or structure type | The map gives an outline, not walls, roof or platform height (#513) |
 | Two other places | Only when shared code changed | Gravel at Boston sank after a Zürich change (#493, repaired in #494) |
