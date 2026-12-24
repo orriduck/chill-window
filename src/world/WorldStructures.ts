@@ -15,7 +15,8 @@ import {
   texture,
   uniform,
   uv,
-  vec2
+  vec2,
+  vec3
 } from 'three/tsl'
 import { tslFbm3 } from '../core/tslNoise'
 import type { AssetRegistry, ModelKey } from '../core/Assets'
@@ -49,6 +50,8 @@ export interface AnimatedBeacon {
 export interface StructureSharedMaterials {
   stoneMat: THREE.MeshStandardNodeMaterial
   concreteMat: THREE.MeshStandardNodeMaterial
+  /** The same concrete without the tide band: inland structures at a low world height stay dry. */
+  dryConcreteMat: THREE.MeshStandardNodeMaterial
   steelBridgeMat: THREE.MeshStandardNodeMaterial
   timberMat: THREE.MeshStandardNodeMaterial
   snowCapMat: THREE.MeshStandardNodeMaterial
@@ -131,6 +134,10 @@ export function createStructureMaterials(
     float(0.14),
     concWetBand.mul(0.92)
   )
+
+  const dryConcreteMat = concreteMat.clone()
+  dryConcreteMat.colorNode = mix(concRain.mul(vec3(2.3, 2.1, 1.85)), color('#e6eef6'), concSnowTop)
+  dryConcreteMat.roughnessNode = mix(mix(concBaseRough, float(0.24), uWetness.mul(0.85)), float(0.70), concSnowTop)
 
   const timberMat = new THREE.MeshStandardNodeMaterial({
     color: '#886044',
@@ -362,6 +369,7 @@ export function createStructureMaterials(
   return {
     stoneMat,
     concreteMat,
+    dryConcreteMat,
     steelBridgeMat,
     timberMat,
     snowCapMat,
@@ -641,7 +649,7 @@ export function buildMountainTunnelSegment(
     vaultGeom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2))
     vaultGeom.setIndex(indices)
     vaultGeom.computeVertexNormals()
-    g.add(new THREE.Mesh(vaultGeom, urbanCover ? mats.concreteMat : mats.tunnelRockMat))
+    g.add(new THREE.Mesh(vaultGeom, urbanCover ? mats.dryConcreteMat : mats.tunnelRockMat))
   }
 
   const sconceGeom = new THREE.BoxGeometry(0.18, 0.34, 0.14)
@@ -700,7 +708,7 @@ export function buildMountainTunnelSegment(
         parts.push([b - a, 0.2, CITY_SECOND_BORE_DEPTH_M, (a + b) / 2, cityCeilingM + 0.1, -CITY_SECOND_BORE_DEPTH_M / 2], [b - a, cityCeilingM + 0.8, 0.2, (a + b) / 2, (cityCeilingM - 0.8) / 2, -CITY_SECOND_BORE_DEPTH_M])
       }
       for (const [w, h, d, x, y, z] of parts) {
-        const part = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats.concreteMat)
+        const part = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats.dryConcreteMat)
         part.position.copy(portalCenter).addScaledVector(tmpLeft, x).addScaledVector(up, y).addScaledVector(tmpFwd, z)
         part.quaternion.setFromRotationMatrix(basis)
         g.add(part)

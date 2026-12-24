@@ -11,7 +11,8 @@ LINE, PROFILE and ROADS are those of legroads.py. WATER holds the streams of the
   osmium export water.osm.pbf --geometry-types=linestring -f geojsonseq -o WATER.geojsonl
 The result is src/generated/lines/<LINE>/crossings.ts in the format of src/world/crossings.ts. The map says what crosses; fine ground tiles
 (`crossings` in lines/<LINE>.json: source, fromM, toM) say how high. A deck lies on a straight line between its two ends, because the ground
-model leaves bridges out. Run legroads.py after it: it leaves out the streets that this file holds, then lines.mjs.
+model leaves bridges out. `subways` holds the ranges with foot tunnels that have no bridge in the survey, `streetMouths` those with street
+tunnels beside the line (and the way from there, along the line and to the right, to the street of the station kit): where the ground does not fall to them, they get a mouth in the slope or a stair house (MOUTHS). Run legroads.py after it: it leaves out the streets that this file holds, then lines.mjs.
 """
 import base64
 import gzip
@@ -24,7 +25,7 @@ from collections import defaultdict
 import numpy as np
 
 from legroads import CLASSES, WIDTH_M, key
-from line import load_line, map_coordinates, output
+from line import ROOT, load_line, map_coordinates, output
 
 OVER, UNDER, LEVEL, WATER = 0, 1, 2, 3
 PATHS = {"footway": 1.5, "cycleway": 1.75, "path": 1.25, "track": 1.75, "steps": 1.25}
@@ -44,6 +45,12 @@ UNDER_MIN_M = 1.6
 PASSAGE_M = 3.3
 # A street falls at most this much from one side of the bed to the other.
 UNDER_FALL_M = 1.2
+# A foot tunnel comes out in the open where its end lies this low, this near the bed, and the path stays below the rail behind it.
+LOW_M, LOW_AFTER_M, LOW_REACH_M, LOW_RUN_M = 1.6, 1.2, 12, 8
+STREET_MOUTH, STAIR_HOUSE = 0, 1
+STAIR_LEFT_M, STAIR_RIGHT_M, STAIR_CLEAR_M = -12, 16, 5
+# A street tunnel has a mouth where the ground rises this much within this distance behind it.
+MOUTH_RISE_M, MOUTH_BACK_M, MOUTH_SIDE_M = 3.5, 8, 350
 WATER_HALF_M = {"river": 5, "canal": 3, "stream": 1.5}
 UNIT_M, HEIGHT_M, HALF_UNIT_M = 0.5, 0.1, 0.25
 # A point on the line between its neighbours is left out, up to this error in the plan and in the height, and this distance.
@@ -176,8 +183,9 @@ def trace(line, roads, water):
                 kind = WATER if span and not w["tunnel"] else None
             else:
                 kind = OVER if w["bridge"] else UNDER if span or w["tunnel"] else LEVEL
-            if kind is not None and any(a <= s <= b for a, b in cfg["over" if kind == OVER else "under"]) and not (w["path"] and (kind == LEVEL and not w["farm"] or kind == UNDER and not span)):
-                found.append({"s": s, "i": i, "t": t, "way": w, "kind": kind, "span": span})
+            subway = w["path"] and kind == UNDER and not span
+            if kind is not None and any(a <= s <= b for a, b in cfg["over" if kind == OVER else "subways" if subway else "under"]) and not (w["path"] and kind == LEVEL and not w["farm"]):
+                found.append({"s": s, "i": i, "t": t, "way": w, "kind": kind, "span": span, "subway": subway})
     found.sort(key=lambda c: c["s"])
 
     # Pavements and cycle lanes beside a street belong to it.
@@ -185,6 +193,8 @@ def trace(line, roads, water):
     crossings = []
     for c in found:
         beside = [o for o in streets if o["kind"] == c["kind"] and abs(o["s"] - c["s"]) < SAME_M + o["way"]["half"]] if c["way"]["path"] else []
+        if beside and c["subway"]:
+            continue
         if beside:
             o = min(beside, key=lambda o: abs(o["s"] - c["s"]))
             o["pave"] = o.get("pave", 0) | (1 if c["s"] < o["s"] else 2)
@@ -197,7 +207,96 @@ def trace(line, roads, water):
         c["mid"] = len(a)
         c["p"] = np.array([p for p, _ in reversed(a)] + [here] + [p for p, _ in b])
         c["ways"] = [q for _, q in reversed(a)] + [w] + [q for _, q in b]
-    return crossings
+    return crossings, [w for w in ways if not w["path"]], nodes
+
+
+def street_mouths(line, streets, nodes):
+    """Ends of the street tunnels beside the line, as map points: the mouth and MOUTH_BACK_M behind it."""
+    out = []
+    for w in streets:
+        for end, q in ((0, w["p"]), (-1, w["p"][::-1])) if w["tunnel"] else ():
+            if any(o["tunnel"] for o, _ in nodes[key(w["ll"][end])] if o is not w):
+                continue
+            s, side, _ = line.place(q[:1])[0]
+            run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q, axis=0).T))])
+            shift = next((d for a, b, *d in line.cfg["crossings"].get("streetMouths", []) if a <= s <= b), None)
+            if abs(side) < MOUTH_SIDE_M and shift is not None:
+                out.append((w, shift, q[0], np.array([np.interp(MOUTH_BACK_M, run, q[:, k]) for k in (0, 1)])))
+    return out
+
+
+def subway_ends(line, c, ground, streets, kits):
+    """Which ends of a foot tunnel come out in the open, and the stair houses at the others."""
+    p, m = c["p"], c["mid"]
+    k0 = int(np.hypot(line.e - p[m][0], line.n - p[m][1]).argmin())
+    at = np.vstack([line.place(p[m::-1], k0)[::-1][:-1], line.place(p[m:], k0)])
+    h = np.array([ground(*q) for q in p]) - at[:, 2]
+    ends = []
+    for step in (-1, 1):
+        i = m
+        while 0 < i < len(p) - 1 and c["ways"][i + step]["tunnel"]:
+            i += step
+        after = [i + step * k for k in range(1, round(LOW_RUN_M / STEP_M) + 2) if 0 <= i + step * k < len(p)]
+        side = at[i, 1]
+        low = h[i] <= -LOW_M and all(h[k] <= -LOW_AFTER_M for k in after) and DECK_LEFT_M - LOW_REACH_M < side < DECK_RIGHT_M + LOW_REACH_M
+        ends.append((bool(low), i))
+    out = []
+    for (low, i), step in zip(ends, (-1, 1)):
+        if low:
+            continue
+        right = at[min(len(p) - 1, max(0, i + step)), 1] > at[m, 1]
+        side = max(at[i, 1], STAIR_RIGHT_M) if right else min(at[i, 1], STAIR_LEFT_M)
+        for shift in (0, 6, -6, 12, -12, 18, -18, 24, -24):
+            s = at[i, 0] + shift
+            k = min(len(line.at) - 1, max(0, round(s / 5)))
+            q = np.array([line.e[k] + line.tn[k] * side, line.n[k] - line.te[k] * side])
+            if clearance(q, streets, kits) > STAIR_CLEAR_M:
+                out.append((s, side, 0, max(1.25, c["way"]["half"]), STAIR_HOUSE))
+                break
+    return [low for low, _ in ends], out
+
+
+def kit_outlines(line):
+    """Edges of the houses and tracks that the kits of both stops draw: [end a, end b] in map metres, and the ring of each."""
+    edges, rings = [], []
+    to_map = map_coordinates(line.cfg["epsg"])[1]
+    for stop in (line.cfg["from"], line.cfg["to"]):
+        kit = json.loads((ROOT / f"public/stations/{stop}.json").read_text())
+        frame = json.loads((ROOT / f"docs/landscape/stations/osm/{stop}.json").read_text())["frame"]
+        (lat, lon), turn = frame["origin"], math.radians(frame["travelBearingDeg"])
+        rows = [np.array(r[5:]) / 10 for r in kit.get("a", [])] + [np.array(r[1:], float) for k in "be" for r in kit.get(k) or []] + [np.array(r) / 10 for r in kit.get("rails", [])]
+        for n, r in enumerate(rows):
+            a, l = r[: len(r) // 2 * 2].reshape(-1, 2).T
+            east, north = a * math.sin(turn) - l * math.cos(turn), a * math.cos(turn) + l * math.sin(turn)
+            p = np.column_stack(to_map(lon + east / (111320 * math.cos(math.radians(lat))), lat + north / 111195))
+            if n < len(rows) - len(kit.get("rails", [])):
+                p = np.vstack([p, p[:1]])
+            edges.append(np.hstack([p[:-1], p[1:]]))
+            rings.append(np.full(len(p) - 1, len(rings)))
+    return np.vstack(edges), np.concatenate(rings)
+
+
+def clearance(q, streets, kits):
+    """Metres from a map point to the nearest street, kit house or kit track, 0 inside a house."""
+    edges, rings = kits
+    near = np.abs(edges[:, :2] - q).max(1) < 200
+    e, ring = edges[near] - np.tile(q, 2), rings[near]
+    best = math.inf
+    if len(e):
+        d = e[:, 2:] - e[:, :2]
+        t = np.clip(-(e[:, :2] * d).sum(1) / np.maximum((d**2).sum(1), 1e-9), 0, 1)
+        best = np.hypot(*(e[:, :2] + d * t[:, None]).T).min()
+        over = (e[:, 1] > 0) != (e[:, 3] > 0)
+        right = e[over, 0] - e[over, 1] * d[over, 0] / d[over, 1] > 0
+        if (np.bincount(ring[over][right], minlength=1) % 2).any():
+            return 0
+    for w in streets:
+        if w["tunnel"] or np.hypot(*(w["p"].mean(0) - q)) > 1000:
+            continue
+        a, d = w["p"][:-1], np.diff(w["p"], axis=0)
+        t = np.clip(((q - a) * d).sum(1) / np.maximum((d**2).sum(1), 1e-9), 0, 1)
+        best = min(best, np.hypot(*(a + d * t[:, None] - q).T).min() - w["half"])
+    return best
 
 
 def thin(q, fixed):
@@ -218,6 +317,11 @@ def thin(q, fixed):
     return out
 
 
+def deck_settings(line, c):
+    """A long footbridge over a yard: its height over the rail, its two ends, and the sides of the line with room for a pier."""
+    return next((d for d in line.cfg["crossings"].get("decks", []) if abs(d["atM"] - c["s"]) < 20), None)
+
+
 def shape(line, c, ground):
     """The row of one crossing: points of (surveyed distance, metres to the right, height over the rail) and the ends of its deck, or None."""
     p, m, kind = c["p"], c["mid"], c["kind"]
@@ -234,9 +338,14 @@ def shape(line, c, ground):
     while hi < last and (not outside[hi] or tag and c["ways"][hi + 1][tag]):
         hi += 1
     stairs = [False, False]
+    deck = kind == OVER and deck_settings(line, c)
     if kind == OVER:
         ends = [h[max(0, lo - 2):lo + 1].max(), h[hi:hi + 3].max()]
-        if c["way"]["path"]:
+        if deck:
+            ends, stairs = [deck["overM"]] * 2, [True, True]
+            inside = np.flatnonzero((side > deck["sideM"][0]) & (side < deck["sideM"][1]))
+            lo, hi = inside[0], inside[-1]
+        elif c["way"]["path"]:
             stairs = [e < STAIRS_M for e in ends]
             for end in (0, 1):
                 if stairs[end]:
@@ -255,6 +364,9 @@ def shape(line, c, ground):
             p, at, h, run, side, off = (v[:hi + 1] for v in (p, at, h, run, side, off))
     elif kind in (UNDER, WATER):
         ends = [h[max(0, lo - 1):lo + 1].min(), h[hi:hi + 2].min()]
+        if c.get("low") and not all(c["low"]):
+            # One end lies under level ground: there the crossing ends below the line.
+            ends, stairs = [ends[c["low"].index(True)]] * 2, [not low for low in c["low"]]
         ends = [min(e, min(ends) + UNDER_FALL_M) for e in ends]
         h[lo:hi + 1] = np.interp(run[lo:hi + 1], [run[lo], run[hi]], ends)
         if h[m] > -UNDER_MIN_M:
@@ -314,10 +426,24 @@ def held(name):
 
 def main(name, profile, roads, water):
     line = Line(name, profile)
-    crossings = trace(line, roads, water)
-    ground = importlib.import_module(f"{line.cfg['crossings']['source']}.tiles").ground_at(name, [tuple(p) for c in crossings for p in c["p"]])
-    rows = []
+    crossings, streets, nodes = trace(line, roads, water)
+    tunnels = street_mouths(line, streets, nodes)
+    ground = importlib.import_module(f"{line.cfg['crossings']['source']}.tiles").ground_at(name, [tuple(p) for c in crossings for p in c["p"]] + [tuple(p) for _, _, *q in tunnels for p in q])
+    rows, mouths, kits = [], [], kit_outlines(line)
+    for w, shift, a, b in tunnels:
+        if ground(*b) - ground(*a) >= MOUTH_RISE_M:
+            (s, side, _), (s1, side1, _) = line.place(np.array([a, b]))
+            mouths.append((s + shift[0], side + shift[1], math.degrees(math.atan2(side1 - side, s1 - s)), w["half"] * (0.9 if w["oneway"] else 1), STREET_MOUTH))
+    for i, (s, side, _, half, _) in enumerate(mouths):
+        gap = min([math.hypot(s - o[0], side - o[1]) for k, o in enumerate(mouths) if k != i], default=math.inf)
+        mouths[i] = (*mouths[i][:3], min(half, gap / 2 - 0.2), STREET_MOUTH)
     for c in crossings:
+        if c["subway"]:
+            c["low"], houses = subway_ends(line, c, ground, streets, kits)
+            mouths += houses
+            print(f"{c['s']:7.0f} subway, open ends {c['low']}, stair houses at", *(f"{e[1]:.0f}" for e in houses))
+            if not any(c["low"]):
+                continue
         r = shape(line, c, ground)
         label = f"{c['s']:7.0f} {'over under level water'.split()[c['kind']]:5} {c['way']['name'][:22]:22} class {c['way']['cls']:2}"
         if r is None:
@@ -330,11 +456,13 @@ def main(name, profile, roads, water):
     ts = f"""// Generated by tools/station-refs/legcrossings.py. Rail and ground: {line.cfg["railCredit"]}. Streets and streams: © OpenStreetMap contributors, ODbL 1.0.
 export const CROSSINGS = {{
   firstM: {first:.1f}, alongM: {UNIT_M}, sideM: {UNIT_M}, heightM: {HEIGHT_M}, halfM: {HALF_UNIT_M},
-  data: '{base64.b64encode(raw).decode()}'
+  data: '{base64.b64encode(raw).decode()}',
+  piers: {json.dumps([[round(c["s"] + line.cfg["leadM"]), *d["piersM"]] for c, _ in rows if c["kind"] == OVER and (d := deck_settings(line, c))], separators=(",", ":"))},
+  mouths: {json.dumps([[round(s + line.cfg["leadM"]), round(side, 1), round(turn), round(half, 2), kind] for s, side, turn, half, kind in sorted(mouths)], separators=(",", ":"))}
 }} as const
 """
     output(name, "crossings").write_text(ts)
-    print(len(rows), "crossings,", len(ts), "bytes,", len(gzip.compress(ts.encode())), "gzip")
+    print(len(rows), "crossings,", len(mouths), "mouths,", len(ts), "bytes,", len(gzip.compress(ts.encode())), "gzip")
 
 
 if __name__ == "__main__":

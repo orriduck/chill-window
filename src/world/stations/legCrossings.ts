@@ -1,4 +1,4 @@
-import { crossingAt, crossingSkew, openingOf, PATH_CLS, WATER_DEPTH_M, type Crossing } from '../crossings'
+import { crossingAt, crossingSkew, openingOf, PATH_CLS, WATER_DEPTH_M, type Crossing, type TunnelMouth } from '../crossings'
 import { EDGE_CONCRETE_CODE, ROAD_LIFT_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
 
 /** What a crossing needs to know about its place. Heights are world heights, `x` and `z` are metres from `anchor`. */
@@ -142,7 +142,7 @@ function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], at: CrossingPl
   // The side of the higher distance is on the left of a street that runs to the right of the line.
   const paved = up ? [c.pave[1], c.pave[0]] : [c.pave[0], c.pave[1]]
   const edge = [1, -1].map((f, k) => ({ f, out: c.halfM + (isPath ? 0.2 : paved[k] ? 2 : 0.6), walk: paved[k] }))
-  const t2 = at.track2(line[Math.floor(line.length / 2)].past), overWires = line.filter((s) => s.lat > -4.5 && s.lat < t2 + 4.5)
+  const t2 = at.track2(line[Math.floor(line.length / 2)].past), overWires = c.piers ? line : line.filter((s) => s.lat > -4.5 && s.lat < t2 + 4.5)
   strip(acc, line, (s) => [-edge[1].out, top(s) - depth], (s) => [edge[0].out, top(s) - depth], [0, -1], SOFFIT, SURF_PLAIN)
   for (const { f, out, walk } of edge) {
     const kerb = (s: Sample) => top(s) + KERB_M, inner = out - 0.3
@@ -169,8 +169,8 @@ function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], at: CrossingPl
   }
   supports.push(r1)
   supports.sort((a, b) => a - b)
-  const piers = supports.slice(1, -1), inside = (lat: number) => lat > -5.2 && lat < t2 + 5.2
-  for (let i = 1; i < supports.length; i++) {
+  const piers = c.piers ? c.piers.map((lat) => runAt(line, lat).run) : supports.slice(1, -1), inside = (lat: number) => lat > -5.2 && lat < t2 + 5.2
+  if (!c.piers) for (let i = 1; i < supports.length; i++) {
     const n = Math.ceil((supports[i] - supports[i - 1]) / PIER_PITCH_M)
     for (let k = 1; k < n; k++) piers.push(supports[i - 1] + ((supports[i] - supports[i - 1]) * k) / n)
   }
@@ -185,7 +185,8 @@ function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], at: CrossingPl
       boxOn(acc, s, 0.5, wide - 0.02, shift, Math.min(y, top(s) - 2) - 1.5, top(s) - 0.35, CONCRETE, EDGE_CONCRETE_CODE)
       continue
     }
-    stairs(acc, s, c.halfM, top(s), at)
+    if (c.piers) spiralStairs(acc, s, end ? 1 : -1, c.halfM, top(s), ground)
+    else stairs(acc, s, c.halfM, top(s), at)
   }
 }
 
@@ -212,6 +213,22 @@ function stairs(acc: Acc, end: Sample, half: number, topY: number, at: CrossingP
     }
     for (let d = 0; d <= run; d += 1.8) { const p = place(first + d, lat + f * half), h = topY - (d / Math.max(0.1, run)) * (topY - y); block(acc, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => ({ x: p.x + u * 0.03, z: p.z + v * 0.03 })), h, h + RAIL_TOP_M, STEEL, SURF_PLAIN) }
   }
+}
+
+const SPIRAL_STEPS = 14
+/** Round stairs behind the end of a high footbridge. `out` is 1 where the street leaves the deck in its own direction. */
+function spiralStairs(acc: Acc, end: Sample, out: number, half: number, topY: number, ground: (s: Sample) => number): void {
+  const r1 = 2 * half + 0.25, cx = end.x + end.uz * (half + 0.25), cz = end.z - end.ux * (half + 0.25), foot = ground(end)
+  const from = Math.atan2(end.ux, -end.uz), turn = -out
+  const at = (a: number, r: number) => ({ x: cx + Math.cos(a) * r, z: cz + Math.sin(a) * r }), step = (Math.PI * 2) / SPIRAL_STEPS
+  const n = Math.min(40, Math.round((topY - foot) / RISER_M))
+  for (let k = 0; k < n; k++) {
+    const a = from + turn * step * k, b = a + turn * step * 1.02, y = topY - RISER_M * k
+    block(acc, [at(a, 0.22), at(a, r1), at(b, r1), at(b, 0.22)], y - 0.3, y, FASCIA, SURF_PLAIN)
+    for (const [y0, y1] of [[RAIL_TOP_M - 0.06, RAIL_TOP_M], [0.5, 0.55]]) block(acc, [at(a, r1 - 0.05), at(a, r1), at(b, r1), at(b, r1 - 0.05)], y + y0, y + y1, STEEL, SURF_PLAIN)
+    block(acc, [at(a, r1 - 0.05), at(a, r1), at(a + 0.012, r1), at(a + 0.012, r1 - 0.05)], y, y + RAIL_TOP_M, STEEL, SURF_PLAIN)
+  }
+  block(acc, Array.from({ length: 8 }, (_, i) => at((i * Math.PI) / 4, 0.24)), foot - 1, topY + RAIL_TOP_M, STEEL, SURF_PLAIN)
 }
 
 const DECK_SIDE_M = 4.7
@@ -304,11 +321,85 @@ function buildLevel(acc: Acc, c: Crossing, line: readonly Sample[], at: Crossing
   }
 }
 
+const DARK = rgb(0x0b0c0d), GLASS = rgb(0x4a5b61), ROOF = rgb(0x5c6163)
+const MOUTH = {
+  street: { highM: 4.7, wallM: 1.1, sideM: 0.7, outM: 0.7, backM: 9 },
+  foot: { highM: 2.4, wallM: 0.45, sideM: 0.4, outM: 0.6, backM: 0 }
+} as const
+const BED_EDGE_M = { left: -7.6, right: 11.8 }
+const FOOT_NEAR_M = 0.3
+const FOOT_SCAN_M = 14
+const STAIR_LONG_M = 7
+
+/** A box in the frame of a mouth: `a` runs into the tunnel, `b` across it. */
+function mouthBox(acc: Acc, at: CrossingPlace, m: TunnelMouth) {
+  const cos = Math.cos(m.turn), sin = Math.sin(m.turn), point = (a: number, b: number) => at.world(m.past + a * cos - b * sin, m.lat + a * sin + b * cos)
+  return {
+    ground: (a: number, b: number) => { const w = point(a, b); return at.ground(w.x, w.z) - at.anchor.y },
+    box: (a0: number, a1: number, b0: number, b1: number, y0: number, y1: number, colour: Vec3, code: number = SURF_PLAIN) =>
+      block(acc, [[a0, b0], [a1, b0], [a1, b1], [a0, b1]].map(([a, b]) => { const w = point(a, b); return { x: w.x - at.anchor.x, z: w.z - at.anchor.z } }), y0, y1, colour, code)
+  }
+}
+
+/** The end of a tunnel beside the line: a concrete mouth in the slope, or a stair house on level ground. */
+export function buildMouth(acc: Acc, m: TunnelMouth, at: CrossingPlace): void {
+  if (m.kind === 'stairs') stairHouse(acc, m, at)
+  else concreteMouth(acc, m, at, 0)
+}
+
+/** The open end of a foot tunnel in the bank of the line. */
+function footMouth(acc: Acc, c: Crossing, side: -1 | 1, at: CrossingPlace): void {
+  const edge = side > 0 ? BED_EDGE_M.right : BED_EDGE_M.left
+  for (let d = 0.5; d <= FOOT_SCAN_M; d += 0.5) {
+    const lat = edge + side * d, street = crossingAt(c, lat), w = at.world(street.past, lat)
+    if (at.ground(w.x, w.z) > at.railY(street.past) + street.h + FOOT_NEAR_M) continue
+    concreteMouth(acc, { past: street.past, lat, turn: (-side * Math.PI) / 2, halfM: c.halfM, kind: 'street' }, at, d + 1)
+    return
+  }
+}
+
+/** `backM` is the way from a foot mouth to the bed of the line, 0 for a street. */
+function concreteMouth(acc: Acc, m: TunnelMouth, at: CrossingPlace, backM: number): void {
+  const size = backM ? MOUTH.foot : MOUTH.street, rail = at.railY(m.past) - at.anchor.y
+  const { ground, box } = mouthBox(acc, at, m), half = m.halfM, wide = half + size.sideM
+  const foot = Math.min(...[-half, 0, half].map((b) => ground(-size.outM, b)))
+  if (!Number.isFinite(foot) || foot + at.anchor.y < at.dryM) return
+  const open = backM ? Math.min(size.highM, rail - foot - size.wallM) : size.highM, top = foot + open + size.wallM
+  box(0, backM || size.backM, -wide, wide, foot - 1, top - 0.1, CONCRETE, EDGE_CONCRETE_CODE)
+  box(-0.03, 0.1, -half, half, foot - 0.5, foot + open, DARK)
+  for (const f of [-1, 1]) {
+    const [b0, b1] = f < 0 ? [-wide, -half] : [half, wide]
+    box(-size.outM, 0.1, b0, b1, foot - 1, top, FASCIA, EDGE_CONCRETE_CODE)
+  }
+  box(-size.outM, 0.1, -half, half, foot + open, top, FASCIA, EDGE_CONCRETE_CODE)
+}
+
+/** Stairs to a foot tunnel under level ground: low walls with glass on three sides, a roof, and the dark way down. */
+function stairHouse(acc: Acc, m: TunnelMouth, at: CrossingPlace): void {
+  const { ground, box } = mouthBox(acc, at, m), l = STAIR_LONG_M / 2, w = m.halfM + 0.2
+  const corners = [[-l, -w], [l, -w], [l, w], [-l, w]].map(([a, b]) => ground(a, b)), low = Math.min(...corners), y = Math.max(...corners)
+  if (!Number.isFinite(low) || low + at.anchor.y < at.dryM || y - low > 1.2) return
+  const sides = [[-l, l, -w, -w + 0.2], [-l, l, w - 0.2, w], [l - 0.2, l, -w + 0.2, w - 0.2]] as const
+  for (const [a0, a1, b0, b1] of sides) {
+    box(a0, a1, b0, b1, low - 0.5, y + 0.95, FASCIA, EDGE_CONCRETE_CODE)
+    box(a0 + 0.07, a1 - 0.07, b0 + 0.07, b1 - 0.07, y + 0.95, y + 2.3, GLASS)
+  }
+  for (let a = -l + 0.05; a < l; a += (STAIR_LONG_M - 0.1) / 4) for (const f of [-1, 1]) box(a - 0.05, a + 0.05, f * (w - 0.1) - 0.06, f * (w - 0.1) + 0.06, y + 0.95, y + 2.3, STEEL)
+  box(-l - 0.5, l + 0.2, -w - 0.25, w + 0.25, y + 2.3, y + 2.5, ROOF)
+  box(-l + 1, l - 0.2, -w + 0.2, w - 0.2, y - 0.2, y + 2.29, DARK)
+  box(-l + 0.1, -l + 1, -w + 0.2, w - 0.2, y - 0.2, y + 0.05, PANEL)
+}
+
 const sameBridge = (a: Crossing, b: Crossing) => a.span !== null && b.span !== null && Math.abs(a.points[a.mid].past + a.span[0] - b.points[b.mid].past - b.span[0]) < 2
 
 /** Everything above the land where a street, path or stream crosses a measured line. `list` are all crossings of the line. */
 export function buildCrossing(acc: Acc, c: Crossing, list: readonly Crossing[], at: CrossingPlace): void {
   const line = sampleStreet(c, at)
+  if (c.low) {
+    paveStreet(acc, c, line.filter((s) => s.lat * c.low! > 9), at)
+    footMouth(acc, c, c.low, at)
+    return
+  }
   if (c.kind === 'water') buildWater(acc, c, line, at)
   else paveStreet(acc, c, line, at)
   if (c.kind === 'over') buildDeck(acc, c, line, at)

@@ -63,6 +63,7 @@ First the ride sweep: 0 to 10.7 km (190 km/h is at 9,643 m). Then the seat: 0, 3
 - The arrival and departure lines run side by side for 1.4 km. Give both one height.
 - The line out bends round the station head at the fold. A builder that only knows the straight station axis puts streets on it: ask `onDeparture()`.
 - The way out dips under the main line at 1,226 to 1,340 m. In reality the way in dips too; in the game it stays level. So the ground over the bore is lower than the survey (`trackside.roof`), and one track falls steeply beside the way in at -1,275 m.
+- **The plan of the line follows the wrong line past Thalwil.** `osm/zurich-hb.line.json` goes on with line 660 to Zug: 12 m beside the line to Sargans at 12.35 km, 58 m at 12.65 km, 229 m at 13.85 km. Heights, land and crossings are those of the line to Sargans, in metres along and beside the track, so the ride looks right. Map tracks do not fit there: the two tracks on the cover at 12.4 km would lie on our own. Trace the plan to Sargans first (`track`), then run `rails -- --line-m 13300`.
 - The covers are at 2,688 to 3,544 m, 3,841 to 4,753 m and 12,406 to 12,454 m. The last one carries the line to Zug. The headwall stands up to 5 m before the surveyed end.
 - The kit stops in a circle of 2 km, not after 2 km of line: the cover at 3,850 m is still inside it.
 - `track()` of the placer does not count the covered stretches. Ask `lineSideM()` or `surveyed().cover`, or a street on the roof is cut away.
@@ -83,7 +84,7 @@ First the ride sweep: 0 to 10.7 km (190 km/h is at 9,643 m). Then the seat: 0, 3
 | --- | --- | --- |
 | A Data | done | |
 | B Ground and tracks | done | Left: concrete walls beside the ramp at 1,000 to 1,230 m, where we have grass banks; the island platform at Wollishofen, 5.4 to 5.7 km. Heights of the two railway bridges at 1,390 m are estimated |
-| C Roads and edges | **open** | Crossings done to Sargans: 112 between 8.4 and 80.7 km (37 decks, 16 level crossings, 50 streets and paths and 9 streams under the line). Open: the lines that join on the way have no tracks after the kit, so the cover at 12.4 km carries none; foot subways of stops without a surveyed bridge are not drawn; two mouths of a street tunnel near 3,300 m; no pavement or kerb stone beside a street. Footbridge Negrellisteg (OSM way 39429386); bridge drains and bearings |
+| C Roads and edges | **open** | Crossings done to Sargans: 151 between 0.6 and 80.7 km (38 decks with the footbridge Negrellisteg, 16 level crossings, 88 streets and paths and 9 streams under the line), and 49 stair houses of foot subways. Open: the cover at 12.4 km carries no tracks (see the trap about the plan past Thalwil); a stair house is left out where a mapped house, track or street stands in its place; no pavement or kerb stone beside a street; bridge drains and bearings |
 | D Station building | done | |
 | E Hand-over | **not done** | The ride sweep to 10.7 km must pass first ([`CHECKS.md`](CHECKS.md), check 0). Gardens stop at 10.5 km |
 
@@ -92,5 +93,5 @@ First the ride sweep: 0 to 10.7 km (190 km/h is at 9,643 m). Then the seat: 0, 3
 - PRs #493 to #499, 25 rounds. The station hall came before that, in #490.
 - **Measured:** line, rail height to Sargans, ground beside the line, lake levels, house positions and ground sizes.
 - **Estimated:** most house heights, wall heights, colours. The survey is stretched by 1,023 m between 76 and 80.6 km.
-- **Estimated at the crossings:** the shape of decks, piers, stairs and barriers. Decks lie up to 1.3 m higher than the survey, because our wires hang higher than the Swiss ones.
+- **Estimated at the crossings:** the shape of decks, piers, stairs, tunnel mouths, stair houses and barriers. The deck of the Negrellisteg is 8.6 m over the rail, clear of our wires; its piers stand in gaps between the mapped tracks. Decks lie up to 1.3 m higher than the survey, because our wires hang higher than the Swiss ones.
 - **Top gap left:** the tracks of the lines that join.

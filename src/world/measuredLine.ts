@@ -50,6 +50,8 @@ export interface MeasuredLine {
   loadScape?: () => Promise<NonNullable<MeasuredLine['scape']>>
   /** Streets, paths and streams that cross the line (tools/station-refs/legcrossings.py). */
   crossings?: CrossingData
+  /** Fills `crossings` (world/legScape.ts, loadScapes). */
+  loadCrossings?: () => Promise<CrossingData>
   towns?: () => Promise<TownData>
   /** Streets between the houses (tools/station-refs/legroads.py). */
   roads?: () => Promise<RoadData>
