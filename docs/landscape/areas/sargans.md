@@ -27,7 +27,7 @@ State on 2026-12-23, v2.4.278. The arrival from Zürich is done, the station is 
 | Buildings, roads, water | have | `public/stations/sargans.json` | ODbL. 1.3 % of the heights are tagged |
 | Mountains beyond 9 km | have | `skyline.terrain`, older form | No low direction |
 | Land, houses beside the open line | have on both sides | `src/generated/lines/{zurich-sargans,sargans-innsbruck}/` | ODbL |
-| Streets beside the open line | have to 89 km; departure **missing** | `roads.ts` | |
+| Streets beside the open line | have on both sides | `roads.ts` of both lines | ODbL |
 | Station building | have, parametric | `sargans.hero.glb`, [`arch` file](../stations/arch/sargans.arch.json) | Compact concrete and glass wedge between the two lines |
 
 ## 3. Videos and pictures
@@ -69,7 +69,7 @@ Pack: 577 of 1,536 KB gzip. Draw calls from the seat, 74 to 93 km: 161 to 184.
 | B Ground and tracks | old form | `rails` in the new form, one bed in the throat |
 | C Roads and edges | arrival done | The three clearance hits |
 | D Station building | good enough | Light pass only |
-| E Line to the next stop | land and houses done | Streets with `legroads.py` |
+| E Line to the next stop | land, houses and streets done | |
 
 ## 9. Record
 

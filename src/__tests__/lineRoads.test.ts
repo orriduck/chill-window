@@ -12,15 +12,17 @@ const PORTAL_M = 6
 const PASSAGE_M = 50
 
 describe.each(MEASURED_LINES.filter((line) => line.roads))('streets beside the open line $id', (line) => {
-  it('keeps off the tracks, except over a tunnel and under a bridge', async () => {
-    const { roads } = decodeRoads(await line.roads!()), { tunnels, bridges } = line.profile!
+  it('keeps off the tracks, except over a tunnel and at a crossing', async () => {
+    const data = await line.roads!(), { roads } = decodeRoads(data), { tunnels, bridges } = line.profile!
     expect(roads.length).toBeGreaterThan(1000)
     const inside = (spans: readonly (readonly [number, number])[], past: number, marginM: number) => spans.some(([a, b]) => past > a + line.leadM - marginM && past < b + line.leadM + marginM)
     const faults: string[] = []
     for (const road of roads) road.points.forEach(([past, side], i) => {
       const before = road.points[i - 1]
       const near = Math.abs(side) - road.halfM < (side > 0 ? 10 : 6) || (before && before[1] * side < 0)
-      if (near && !inside(tunnels, past, PORTAL_M) && !inside(bridges, past, PASSAGE_M)) faults.push(`${Math.round(past)} m, ${side} m to the side`)
+      // A line without the list was baked when a street under a bridge of the line still crossed the bed.
+      const crossing = data.levelM ? data.levelM.some((m) => Math.abs(past - m) < PASSAGE_M) : inside(bridges, past, PASSAGE_M)
+      if (near && !inside(tunnels, past, PORTAL_M) && !crossing) faults.push(`${Math.round(past)} m, ${side} m to the side`)
     })
     expect(faults.slice(0, 5)).toEqual([])
   })

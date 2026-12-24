@@ -9,6 +9,8 @@ export interface RoadData {
   alongM: number
   sideM: number
   data: string
+  /** Level crossings, in data metres. */
+  levelM?: readonly number[]
 }
 
 export interface TownRoad {
