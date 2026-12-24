@@ -3,6 +3,9 @@
   "private": true,
   "version": "2.4.298",
   "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
   "description": "Chill Window 2.0 — Serene globe-trotting 3D scenic railway with complete warm living train interiors, infinite curved world, and live station stops",
   "scripts": {
     "predev": "node tools/station-packs/bake.mjs",
@@ -12,6 +15,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:ci": "vitest run src/__tests__/core/",
+    "test:areas": "node scripts/test-areas.mjs",
     "test:changed": "vitest run --changed",
     "check:budgets": "node scripts/ci/check-budgets.mjs",
     "check:packs": "node scripts/ci/check-packs.mjs",

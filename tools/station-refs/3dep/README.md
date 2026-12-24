@@ -1,6 +1,6 @@
 # New York Penn terrain
 
-Run `npm test -- pennTerrain` against the shipped grid. To rebuild from the
+Run `npx vitest run src/__tests__/track/` against the shipped grid. To rebuild from the
 [pinned inputs](new-york-penn.sha256), use a private cache outside Git.
 
 ```sh

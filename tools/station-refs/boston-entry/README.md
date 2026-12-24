@@ -393,7 +393,7 @@ and re-selection. Both cases must keep the old save until boarding. This checks
 scene state, not rendered pixels or performance.
 
 For the boundary, timetable and storage checks run
-`node_modules/.bin/vitest run src/__tests__/{bostonDeparture,atlasBoarding,worldMapData,journeyPersistence,stationPackLoader}.test.ts`
+`node_modules/.bin/vitest run src/__tests__/{core/bostonDeparture,core/atlasBoarding,ui/worldMapData,core/journeyPersistence,core/stationPackLoader}.test.ts`
 in Bash or Zsh. The previous station pack remains a reproducible source for
 the district and loader tests. The terminal and district GLBs under
 `src/world/boston` are the only playable Boston pair.

@@ -21,7 +21,7 @@ npm install
 npm run dev
 ```
 
-Node 24 (as in CI). WebGPU needs a recent Chrome, Edge or Safari; other browsers fall back to WebGL2.
+Node 26 (`.nvmrc`, as in CI). WebGPU needs a recent Chrome, Edge or Safari; other browsers fall back to WebGL2.
 
 The near grass uses Three.js Grassworks, a commercial library that loads only from a private `vendor/grassworks/` checkout and is never committed. Without it (CI and forks) the built-in grass cards draw the grass.
 
@@ -40,8 +40,8 @@ Debugging: `?debugCamera=1` adds a free camera API (`window.__chillDebug.camera`
 ## Before you open a pull request
 
 1. Keep the change to one subject. Edit only files that belong to it.
-2. Follow the test rule in [`AGENTS.md`](AGENTS.md).
-3. Run `npm run verify:release`. Without a WebGPU machine, run `npm run verify:release -- --ci` and say so in the PR.
+2. Follow the [test rules in `AGENTS.md`](AGENTS.md#tests). CI runs only the `core` tests, so run the groups of your change with `npm run test:areas` and name them in the PR.
+3. Run `npm run verify:release` (all test groups and every gate). Without a WebGPU machine, run `npm run verify:release -- --ci` and say so in the PR.
 4. Report numbers and what you looked at in the PR text. Do not commit screenshots, videos, scorecards or other verification output.
 5. One PR alone raises the version in its last commit (`npm run version:bump`). When several PRs are in flight, `npm run merge:pr` sets the version at the merge.
 
@@ -58,6 +58,8 @@ npm run build                   # Production Vite bundle (regenerates the asset 
 npm run preview                 # Serve the production bundle locally
 npm run typecheck               # TypeScript strict check
 npm run test                    # Vitest unit suite, including the rendering-stability benchmark (no GPU)
+npm run test:ci                 # Only the core behaviour tests, as CI runs them
+npm run test:areas              # The core tests plus the groups of your changed files (`-- --list` only prints them)
 npm run test:changed            # Run only Vitest tests affected by current git changes
 npm run check:budgets           # Bundle, GLB, texture, asset-hash, interior GLB and station pack budgets
 npm run check:packs             # Station pack gate: index present, files match hashes and sources, per-pack size cap
@@ -115,9 +117,9 @@ npx wrangler deploy --dry-run   # Verify Cloudflare Workers Static Assets packag
 - **Visual, ground contact & FPS**: 8 reference shots with zero floating trees; a 120-tick cruise per camera mode at a steady 45 FPS with even frame pacing; a repeated cruise with no GPU geometry or texture growth; every HUD control clicked without a frame over 50 ms.
 - **Regions**: fixed shots per audited region (window seats, dusk, bridge, hub approach, both borders, plus low-sun water, window glass and night cabin) within the frame budget, zero floating trees, and an image diff against `src/__tests__/baselines/regions/` (`-- --update-baseline` to approve a change).
 
-GitHub Actions (`.github/workflows/ci.yml`) runs the gates of `npm run verify:release -- --ci` on every pull request and push to `main`, without a GPU, in two jobs side by side: `tests` (the test suite) and `build` (every other gate, and the bake of the station packs when their inputs change). The job `release-guard` passes only when both pass. The browser checks and `npm run bench:lighting` need real WebGPU, so run them locally before a release and before and after lighting changes.
+GitHub Actions (`.github/workflows/ci.yml`) runs the gates of `npm run verify:release -- --ci` on every pull request and push to `main`, without a GPU, in two jobs side by side: `tests` (only the `core` group, `npm run test:ci`) and `build` (every other gate, and the bake of the station packs when their inputs change). The job `release-guard` passes only when both pass. The browser checks and `npm run bench:lighting` need real WebGPU, so run them locally before a release and before and after lighting changes.
 
-A weekly workflow (`.github/workflows/audit-loop.yml`) runs `npm run audit:loop`, the headless world audit every 2 km around the whole loop, and the test suite with `AUDIT_ALL=1`. Some tests look at a sample of the stations in CI; with `AUDIT_ALL=1` they look at all of them.
+A weekly workflow (`.github/workflows/audit-loop.yml`) runs `npm run audit:loop`, the headless world audit every 2 km around the whole loop, and every test group with `AUDIT_ALL=1`. Some tests look at a sample of the stations; with `AUDIT_ALL=1` they look at all of them.
 
 `npm run docs:sync` regenerates the marked sections of `README.md`, `AGENTS.md` and this file from code; CI fails when they drift.
 

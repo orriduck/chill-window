@@ -46,7 +46,7 @@ npm run refs:stations -- kit --only <id>
 npm run packs:bake
 
 # Static & unit verification (no GPU)
-npx vitest run src/__tests__/stationRings.test.ts src/__tests__/stationKitTerrain.test.ts
+npx vitest run src/__tests__/stations/
 npm run check:packs
 
 # Muted WebGPU visual & streaming verification (wrap in GPU lock when concurrent workers run)
@@ -79,7 +79,7 @@ npm run score:landscape -- --station <id> --runs 3 --approach
 **Ground and origin.**
 - A changed outer height moves the shared quantisation origin: near houses moved by up to 0.15 m. Keep the old vertical origin and compare decoded positions inside 2.8 km ([Hongqiao](../../../tools/station-refs/gedtm30/shanghai-hongqiao.md)).
 - Apply `alignDistrict` before you project a survey. Filter water and dry ground apart across tile joins ([IGN](../../../tools/station-refs/ign-mnt/bake.py), [3DEP](../../../tools/station-refs/3dep/README.md)).
-- In a test, sync the surface cache to the stop and check that a point outside the core changes: the cache starts at route zero, so unchanged heights can be a false pass. On a bend, search the streamed section before you apply the radial limit ([kit terrain](../../../src/__tests__/stationKitTerrain.test.ts)).
+- In a test, sync the surface cache to the stop and check that a point outside the core changes: the cache starts at route zero, so unchanged heights can be a false pass. On a bend, search the streamed section before you apply the radial limit ([kit terrain](../../../src/__tests__/stations/stationKitTerrain.test.ts)).
 - When a station point misses the platforms, move buildings, streets, water, green, far landmarks and heights together, and drop the visibility tiles of the old origin ([six cities](../../../docs/landscape/stations/studies/six-city.md)).
 - Ground follows building cover: no building near keeps the land, under 10 % cover is garden, more is paving. `gardenCover` changes that limit for a small town.
 - Four buildings and no trees left a bare field at -1,790 m under the 2 km city mask. Keep the regional land beyond the first row ([Jinghu](../../../docs/landscape/stations/studies/jinghu.md)).

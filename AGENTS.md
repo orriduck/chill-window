@@ -20,14 +20,34 @@ Chill Window 2.0 is a 3D globe-trotting scenic railway focus experience built wi
 - **Mandatory Gates Before Commit/Push**: run `npm run verify:release` (one command; `-- --ci` skips the WebGPU browser checks, which CI also skips). It covers:
   - `npm run typecheck`
   - `npm run build`
-  - `npm test` (includes `src/__tests__/renderStability.test.ts`, the rendering-stability baseline)
+  - `npm test` (every test group, with `src/__tests__/core/renderStability.test.ts`, the rendering-stability baseline)
   - `npm run check:budgets`
   - `npm run check:release`
   - `npm run docs:check` (run `npm run docs:sync` after changing stations, cars, scripts, shortcuts or the version)
   - `npx wrangler deploy --dry-run`
-- **Test Rule**: Write a test for a result that a rider or contributor would notice, never for the implementation. One fault, one test. No skill or doc asks for more tests than this.
 - **Lighting Changes**: run `npm run bench:lighting -- --label before` before and `-- --label after --compare before` after; report the numbers and visual findings in chat without recording or committing media.
 - **Scope & Hygiene**: Edit only files relevant to the current task. Document major architectural or visual references in [`REFERENCES.md`](REFERENCES.md). Do not reintroduce retired libraries (`howler`, `@react-three/*`, `three-stdlib`, `tailwindcss`).
+
+## Tests
+
+- **Test Rule**: Write a test for a result that a rider or contributor would notice, never for the implementation. One fault, one test. No skill or doc asks for more tests than this.
+- **CI runs only `src/__tests__/core/`** (`npm run test:ci`): saves, the ride and its stops, boarding, holes in the land, stable rendering, silence before the entry click, station pack loading and release files.
+- **Every other group runs on your machine.** Before you open a PR, run `npm run test:areas` and name the groups that ran in the PR. It runs `core`, the groups of your changed files and every group whose tests import one (`-- --list` only prints them). One group: `npx vitest run src/__tests__/<group>/`.
+
+| Group | Run it when you touch |
+| --- | --- |
+| `train` | `src/train*/`, `src/rolling-stock/`, `src/camera/`, `public/models/`, `tools/asset-studio/` |
+| `track` | rail, route and terminus code in `src/world/`, `src/world/boston/`, `src/generated/`, `tools/station-refs/` |
+| `roads` | streets, crossings, towns, `StationKitGeometry.ts` |
+| `land` | terrain, vegetation and regions in `src/world/`, `src/atmosphere/`, `public/textures/` |
+| `stations` | `src/stations/`, `src/world/stations/`, `public/stations/`, `tools/station-packs/` |
+| `ui` | `src/ui/`, `src/store/` |
+| `tools` | `scripts/` |
+
+A change to `package.json`, the Vite or TypeScript config, the test setup, or a `src/` file that no group claims runs every group. The exact map is in `scripts/test-areas.mjs`.
+
+- **A new test goes in the folder of its area.** Put it in `core` only if a rider would notice the fault after a change anywhere, and it runs in seconds. A test outside these folders never runs in CI.
+- The weekly audit runs every group with `AUDIT_ALL=1`.
 
 ## Verification reporting
 

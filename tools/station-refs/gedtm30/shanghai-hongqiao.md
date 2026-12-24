@@ -72,5 +72,5 @@ in place of the first command.
 uv run tools/station-refs/gedtm30/bake.py --station shanghai-hongqiao
 npm run assets:hashes
 node scripts/generate-about-page.mjs
-node_modules/.bin/vitest run --maxWorkers=1 src/__tests__/aboutPage.test.ts
+node_modules/.bin/vitest run --maxWorkers=1 src/__tests__/core/aboutPage.test.ts
 ```

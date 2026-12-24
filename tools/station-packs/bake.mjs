@@ -418,28 +418,37 @@ async function main() {
     process.env.CHILL_PACK_CACHE_DIR ??
     (process.env.CI ? resolve(root, '.cache/station-packs') : join(homedir(), '.cache/chill-window/station-packs'))
   const t0 = performance.now()
-  const warmAt = args.indexOf('--warm'), jobsAt = args.indexOf('--jobs')
-  const only = warmAt >= 0 ? args[warmAt + 1].split(',') : null
+  const worker = args.includes('--worker'), jobsAt = args.indexOf('--jobs')
   const jobs = jobsAt >= 0 && !force ? Number(args[jobsAt + 1]) : 1
   if (jobs > 1) {
     const ids = readdirSync(join(root, 'public/stations')).filter((f) => f.endsWith('.json') && !f.endsWith('.terrain.json')).map((f) => f.slice(0, -5)).sort()
-    await Promise.all(Array.from({ length: jobs }, (_, k) => new Promise((done, fail) => {
-      const mine = ids.filter((_, i) => i % jobs === k).join(',')
-      spawn(process.execPath, [fileURLToPath(import.meta.url), '--warm', mine], { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] }).on('exit', (code) => (code ? fail(new Error(`bake of ${mine} failed`)) : done()))
+    await Promise.all(Array.from({ length: jobs }, () => new Promise((done, fail) => {
+      // Each process takes the next station when it is free: kits differ a lot in cost.
+      const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--worker'], { cwd: root, stdio: ['ignore', 'ignore', 'inherit', 'ipc'] })
+      child.on('message', () => (ids.length ? child.send(ids.shift()) : child.disconnect()))
+      child.on('exit', (code) => (code === 0 ? done() : fail(new Error(`bake worker exited ${code}`))))
     })))
   }
   const facts = await loadNetworkFacts(root, { withBakeModules: true })
+  const build = (only) => buildPacks({
+    stationsDir: join(root, 'public/stations'),
+    stations: facts.stations,
+    tracks: facts.tracks,
+    bakeScene: (opts) => bakeStationGlb({ ...opts, mods: facts.mods }),
+    cacheDir,
+    force,
+    only
+  })
   try {
-    const { index, files, used } = await buildPacks({
-      stationsDir: join(root, 'public/stations'),
-      stations: facts.stations,
-      tracks: facts.tracks,
-      bakeScene: (opts) => bakeStationGlb({ ...opts, mods: facts.mods }),
-      cacheDir,
-      force,
-      only
-    })
-    if (only) return
+    if (worker) {
+      await new Promise((done, fail) => {
+        process.on('message', (id) => build([id]).then(() => process.send('next'), fail))
+        process.once('disconnect', done)
+        process.send('next')
+      })
+      return
+    }
+    const { index, files, used } = await build(null)
     writePacks(outDir, files)
     if (process.env.CI) for (const entry of readdirSync(cacheDir)) if (!used.has(entry)) rmSync(join(cacheDir, entry), { recursive: true, force: true })
     const total = index.packs.reduce((n, p) => n + p.bytes, 0)

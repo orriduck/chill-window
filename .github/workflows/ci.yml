@@ -7,8 +7,6 @@ on:
 
 permissions:
   contents: read
-  checks: read
-  actions: read
 
 jobs:
   tests:
@@ -18,25 +16,14 @@ jobs:
       group: ci-tests-${{ github.event_name }}-${{ github.head_ref || github.ref }}
       cancel-in-progress: true
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          fetch-depth: 2
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci --registry=https://registry.npmjs.org/ --replace-registry-host=always
-      - id: verified-tests
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node scripts/ci/check-verified-tests.mjs
-      - name: Run targeted tests (verified full suite or auto-bump)
-        if: steps.verified-tests.outputs.fast_path == 'true'
-        run: npx vitest run src/__tests__/versionBump.test.ts src/__tests__/aboutPage.test.ts
-      - name: Run full test suite
-        if: steps.verified-tests.outputs.fast_path != 'true'
-        run: npm test
+      - name: Run core behaviour tests
+        run: npm run test:ci
 
   build:
     runs-on: ubuntu-latest
@@ -45,30 +32,29 @@ jobs:
       group: ci-build-${{ github.event_name }}-${{ github.head_ref || github.ref }}
       cancel-in-progress: true
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - id: grassworks
         env:
           GRASSWORKS_DEPLOY_KEY: ${{ secrets.GRASSWORKS_DEPLOY_KEY }}
         run: if [ -n "$GRASSWORKS_DEPLOY_KEY" ]; then echo "ready=true" >> "$GITHUB_OUTPUT"; fi
       - if: steps.grassworks.outputs.ready == 'true'
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           repository: orriduck/grassworks
           ssh-key: ${{ secrets.GRASSWORKS_DEPLOY_KEY }}
           path: vendor/grassworks
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: npm
       - id: packs
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: .cache/station-packs
-          key: station-packs-v3-${{ hashFiles('tools/station-packs/**', 'tools/station-refs/lines/*.json', 'tools/station-refs/lib/**', 'public/stations/**', 'docs/landscape/stations/footways/**', 'docs/landscape/stations/studies/**', 'src/generated/realTrackLines.ts', 'src/generated/lines/**', 'src/generated/stops/**', 'src/world/*.ts', 'src/world/boston/*.glb', 'src/world/stations/**') }}
+          key: station-packs-v4-${{ hashFiles('tools/station-packs/**', 'tools/station-refs/lines/*.json', 'tools/station-refs/lib/**', 'public/stations/**', 'docs/landscape/stations/footways/**', 'docs/landscape/stations/studies/**', 'src/generated/realTrackLines.ts', 'src/generated/lines/**', 'src/generated/stops/**', 'src/world/*.ts', 'src/world/boston/*.glb', 'src/world/stations/**') }}
           restore-keys: |
-            station-packs-v3-
-            station-packs-v2-
+            station-packs-v4-
       - run: npm ci --registry=https://registry.npmjs.org/ --replace-registry-host=always
       - run: npm run typecheck
       - if: steps.packs.outputs.cache-hit != 'true'
@@ -80,11 +66,13 @@ jobs:
       - run: npx --yes wrangler@4 deploy --dry-run
       - name: Upload deploy artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: deploy-dist
           retention-days: 1
           compression-level: 1
+          # .nvmrc is a dotfile.
+          include-hidden-files: true
           if-no-files-found: error
           path: |
             dist/
@@ -94,6 +82,7 @@ jobs:
             scripts/ci/check-release.mjs
             scripts/generate-asset-hashes.mjs
             package.json
+            .nvmrc
             public/_headers
             src/generated/assetHashes.ts
 
@@ -126,11 +115,11 @@ jobs:
             echo "ready=false" >> "$GITHUB_OUTPUT"
           fi
       - if: steps.secrets.outputs.ready == 'true'
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version-file: .nvmrc
       - if: steps.secrets.outputs.ready == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: deploy-dist
       - if: steps.secrets.outputs.ready == 'true'

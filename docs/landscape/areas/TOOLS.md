@@ -71,7 +71,7 @@ Without a survey the kit uses AWS height tiles, zoom 12, on a 150 m grid. Look a
 
 Mask water by polygon before you average: a coarse mask takes islands and wharves for sea. Check two tiles where they overlap. A new outer height can shift the rounding of the whole pack and move near houses by 0.15 m: keep the old vertical origin.
 
-A new source needs an entry in four places: `tools/station-refs/lib/terrainGrid.mjs`, `REFERENCES.md`, `scripts/generate-about-page.mjs`, and the list of allowed addresses in `src/__tests__/aboutPage.test.ts`.
+A new source needs an entry in four places: `tools/station-refs/lib/terrainGrid.mjs`, `REFERENCES.md`, `scripts/generate-about-page.mjs`, and the list of allowed addresses in `src/__tests__/core/aboutPage.test.ts`.
 
 The game line follows the real line for 9.8 km only. At 11.6 km it can be more than 1 km off. Let real ground end before that: at Innsbruck it gives way between 8.6 and 9.9 km. Without this the train stood between two cliffs at 11 km.
 

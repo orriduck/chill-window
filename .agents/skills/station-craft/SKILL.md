@@ -96,7 +96,7 @@ node tools/asset-studio/build-station-hero.mjs --only <id>
 npm run check:station-heroes
 npm run packs:bake
 npm run check:packs
-npx vitest run src/__tests__/stationPackLoader.test.ts src/__tests__/stationRings.test.ts
+npx vitest run src/__tests__/core/stationPackLoader.test.ts src/__tests__/stations/
 
 # Muted 8-shot day/dusk/night contact sheet (GPU-locked)
 npm run build

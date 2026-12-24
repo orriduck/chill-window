@@ -61,7 +61,7 @@ node scripts/ride-sweep.mjs --station <id> --s <route metre of its stop> --from 
 **The tracks are whole.** The same bake looks for crossed sleepers, steps and holes in the bed, buried tracks and ends in the air. Old faults are in `tools/station-packs/trackKnown.json`; causes and commands are in [`track-tool`](../../../.agents/skills/track-tool/SKILL.md).
 
 - For a kit with `railMouths` the check also builds the tunnel mouths, the railway bridges and the yard masts. It moves the mast rows in steps of 10 m, because their places change on each lap.
-- The bake does not see the terrain, the bores, the portals of the open line, the signs and the signals, because the game builds them. `src/__tests__/coverMouths.test.ts` guards the ground at the mouths. For the rest, use the front view.
+- The bake does not see the terrain, the bores, the portals of the open line, the signs and the signals, because the game builds them. `src/__tests__/track/coverMouths.test.ts` guards the ground at the mouths. For the rest, use the front view.
 - **Pass:** no hit, no hole beside a portal, no wall that ends before the headwall, and the contact wire goes on through the cover.
 
 ## 1. The horizon is closed
@@ -124,7 +124,7 @@ node -e 'const k=require("./public/stations/"+process.argv[1]+".json").skyline;c
 
 ## 7. The path is free and the tracks join
 
-- The bake passes: it checks the clearance of both running tracks to 14.5 km and the side tracks near the line. `npx vitest run src/__tests__/realTrack.test.ts src/__tests__/terminus.test.ts` passes: the line follows the map.
+- The bake passes: it checks the clearance of both running tracks to 14.5 km and the side tracks near the line. `npx vitest run src/__tests__/track/realTrack.test.ts src/__tests__/core/terminus.test.ts` passes: the line follows the map.
 - Run the full `npm test` after `track`, `rails`, `farskyline.py` or `kit`. New data broke tests that used the same station as their example.
 - Look for a tree on a new track, and for a building within 6 m of the track.
 - Keep each test file under 60 seconds. A longer one fails at random with "Timeout calling onTaskUpdate", although every test passed.

@@ -114,6 +114,6 @@ Run `node tools/station-refs/lib/lines.mjs`, then
 
 Check the ordinary lounge window at departure, +3.85, +9.8, +58.6 and +118.7 km,
 then arrival at New Haven and departure for Providence. Use the original camera orientation in both directions.
-The [shuttle tests](../../../src/__tests__/shuttle.test.ts) check the stop sequence and
-[coverage tests](../../../src/__tests__/pennNewHaven.test.ts) check the boundaries.
+The [shuttle tests](../../../src/__tests__/core/shuttle.test.ts) check the stop sequence and
+[coverage tests](../../../src/__tests__/track/pennNewHaven.test.ts) check the boundaries.
 A moving sample cannot establish visual fidelity over the entire leg.
