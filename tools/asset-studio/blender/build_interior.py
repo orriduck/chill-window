@@ -91,37 +91,35 @@ def build_armchair(out_dir, style='giruno'):
     # 3. Plush Contoured Dotted-Grey Wool Seat Cushion (top y=0.43m) & Tall Ergonomic Backrest (`01` & `02`!)
     add_box('seat_cushion_pan', (0.47, 0.112, 0.48), (0, 0.382, 0.042), rot=(-0.04, 0, 0), material=uph, parent=root, bevel=0.030, bevel_segments=2)
     add_box('seat_cushion_front_roll', (0.46, 0.095, 0.11), (0, 0.372, 0.258), rot=(0.14, 0, 0), material=uph, parent=root, bevel=0.032, bevel_segments=2)
-    add_box('back_cushion_main', (0.44, 0.62, 0.088), (0, 0.69, -0.152), rot=(back_tilt, 0, 0), material=uph, parent=root, bevel=0.024, bevel_segments=2)
-    for sx in (-1, 1):
-        add_box(f'back_bolster_{sx:+.0f}', (0.062, 0.56, 0.072), (sx * 0.194, 0.68, -0.130), rot=(back_tilt, 0, 0), material=uph, parent=root, bevel=0.016, bevel_segments=1)
-
+    # The lumbar crown projects beyond the sides, then recedes below the
+    # headrest. First class has a broader shoulder and split side bolsters.
+    from fleet_furniture import fittings
+    _, tube, pad = fittings(root, mats)
+    width = .220 if style == 'giruno' else .202
+    pad('lumbar',[(.39,.183,-.124,.038),(.482,width,-.113,.061),
+        (.591,width,-.121,.067),(.83,width-.014,-.166,.047),
+        (.948,width,-.181,.049),(.992,width-.018,-.185,.034)],'theme_upholstery_primary')
+    for side in (-1, 1):
+        if style == 'giruno':
+            add_box('bolster',(.053,.49,.071),(side*.196,.684,-.116),
+                    rot=(back_tilt,side*.24,0),material=uph,parent=root,bevel=.022,bevel_segments=3)
+        tube('edge_welt',[(side*(width-.027),.454,-.067),(side*(width-.024),.565,-.065),
+                         (side*(width-.034),.83,-.127),(side*(width-.019),.944,-.144)],.004,'matte_slate')
     if style != 'giruno':
-        # Wings wrap forward around the head, leaving the window sight line open.
-        quiet = style == 'quiet'
-        pad = swiss_white if style == 'cr220j' else headrest_red
-        span = .20 if style == 'inoui' else .15
-        add_box('padded_headrest', (span*2,.185,.092), (0,1.063,-.145),
-                rot=(-.09,0,0), material=pad, parent=root, bevel=.043, bevel_segments=3)
-        for side in (-1,1):
-            if style in ('avelia','quiet','inoui'):
-                add_box('wraparound_wing', (.064,.29 if quiet else .19,.245 if quiet else .145),
-                        (side*.204,1.036,-.083), rot=(-.10,side*.25,0), material=uph,
-                        parent=root, bevel=.031, bevel_segments=3)
-            if quiet:
-                add_box('felt_screen', (.032,.52,.35), (side*.252,.949,-.072),
-                        material=mats['theme_acoustic_panel'], parent=root, bevel=.015)
-            if style == 'avelia':
-                add_tube('piping',[(side*.171,.467,-.07),(side*.171,.82,-.123),(side*.167,.924,-.146)],
-                         radius=.005,radial_segments=6,material=pad,parent=root)
-        if style == 'cr220j':
-            add_box('linen_fold', (.36,.215,.024),(0,1.062,-.292),rot=(-.09,0,0),
-                    material=swiss_white,parent=root,bevel=.009)
+        add_box('padded_headrest',(.30,.185,.092),(0,1.063,-.145),
+                rot=(-.09,0,0),material=headrest_red,parent=root,bevel=.043,bevel_segments=3)
+        if style == 'quiet':
+            for side in (-1,1):
+                add_box('wraparound_wing',(.064,.29,.245),(side*.204,1.036,-.083),
+                        rot=(-.10,side*.25,0),material=uph,parent=root,bevel=.031,bevel_segments=3)
+                add_box('felt_screen',(.032,.52,.35),(side*.252,.949,-.072),
+                        material=mats['theme_acoustic_panel'],parent=root,bevel=.015)
         if style == 'family':
             # Three mountain silhouettes woven into the seat backs.
             for idx in range(3):
                 x = (idx-1)*.104
                 add_tube('alpine_stitch',[(x-.047,.83,-.265),(x,.90,-.274),(x+.047,.83,-.265)],
-                         radius=.009,radial_segments=6,material=pad,parent=root)
+                         radius=.009,radial_segments=6,material=headrest_red,parent=root)
         add_box('folding_tray',(.37,.224,.028),(0,.675,-.228),rot=(-.16,0,0),
                 material=shell_comp,parent=root,bevel=.011)
         add_box('tray_latch',(.068,.042,.024),(0,.792,-.264),material=trim_alu,parent=root,bevel=.008)

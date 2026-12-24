@@ -53,7 +53,7 @@ CAR_HALF_W = CAR_WIDTH * 0.5
 FLOOR_Y = 1.08
 WHEEL_R = 0.44
 BOGIE_OFFSET_Z = 6.2
-AXLE_SPREAD = 1.05
+AXLE_SPREAD = 1.35  # half the 2700 mm SMILE trailer wheelbase
 
 
 def build_modern_air_bogies(mats, parent, bogie_zs=(-BOGIE_OFFSET_Z, BOGIE_OFFSET_Z)):
@@ -96,7 +96,7 @@ def build_modern_air_bogies(mats, parent, bogie_zs=(-BOGIE_OFFSET_Z, BOGIE_OFFSE
                 (-0.68, 0.36), (-0.84, 0.52), (-1.18, 0.52), (-1.18, 0.37),
             ]
             add_extruded_polygon_x(
-                f'sideframe_{b_idx}_{side_s:+.0f}', sf_poly, 0.125,
+                f'sideframe_{b_idx}_{side_s:+.0f}', [(z*AXLE_SPREAD/1.05,y) for z,y in sf_poly], 0.125,
                 pos=(fx, 0, 0), material=steel, parent=b_node, bevel=0.012, bevel_segments=1
             )
 
@@ -250,312 +250,147 @@ def build_aero_underframe(mats, parent, length_m):
     add_box('underbody_belly_pan', (2.38, 0.36, center_span - 0.25), (0, 0.66, 0), material=steel, parent=parent, bevel=0.025)
 
 
-def _giruno_cross_section(z, half_w, y_bot, y_belt, y_shoulder, y_roof, prow_curve=0.0, taper_top=1.0):
-    """
-    16-point closed aerodynamic cross-section ring matching real SBB RABe 501 Giruno (`01-ext-giruno-rabe501.jpg`).
-    Strictly monotonic Y progression from y_bot -> y_belt -> y_shoulder -> y_roof with planar Z sections
-    on the bullet nose so the white lower chin forms a silky-smooth rounded ellipsoid dome with ZERO pinch crease!
-    """
-    w_bot = half_w * (0.92 - 0.14 * prow_curve)
-    w_mid = half_w
-    w_sh = half_w * (0.97 - 0.06 * prow_curve)
-    w_cant = half_w * (0.87 * taper_top)
-    w_crown = half_w * (0.56 * taper_top)
-
-    dy_low = max(0.02, y_belt - y_bot)
-    dy_mid = max(0.02, y_shoulder - y_belt)
-    dy_top = max(0.02, y_roof - y_shoulder)
-
-    y_ch1 = y_bot + dy_low * 0.08
-    y_ch2 = y_bot + dy_low * 0.28
-    y_ch3 = y_bot + dy_low * 0.64
-    y_sh_lo = y_belt + dy_mid * 0.80
-    y_cant_y = y_shoulder + dy_top * 0.34
-    y_crown_y = y_roof - dy_top * 0.14
-
-    return [
-        (0.0, y_bot, z),
-        (w_bot * 0.50, y_ch1, z),
-        (w_bot * 0.88, y_ch2, z),
-        (w_mid, y_ch3, z),
-        (w_mid + 0.008 * (1.0 - prow_curve), y_belt, z),
-        (w_sh, y_sh_lo, z),
-        (w_cant, y_cant_y, z),
-        (w_crown, y_crown_y, z),
-        (0.0, y_roof, z),
-        (-w_crown, y_crown_y, z),
-        (-w_cant, y_cant_y, z),
-        (-w_sh, y_sh_lo, z),
-        (-(w_mid + 0.008 * (1.0 - prow_curve)), y_belt, z),
-        (-w_mid, y_ch3, z),
-        (-w_bot * 0.88, y_ch2, z),
-        (-w_bot * 0.50, y_ch1, z),
-    ]
-
-
 def build_locomotive(out_dir):
-    """
-    Build `public/models/train/locomotive.glb` matching `01-ext-giruno-rabe501.jpg`:
-      - Crisp glacier-white aerodynamic body, jet-black recessed window band, dark charcoal roof & underbody skirt
-      - Iconic SBB Signal Red (#DF001B) upper roof-edge cant stripe curving smoothly down both sides
-        of the black wraparound windshield and meeting across the front prow in the iconic red smile nose!
-      - Crisp white Swiss cross emblem centered on the red nose prow above the white lower chin
-      - Sharp angled trapezoidal recessed LED headlamp clusters flanking the red nose fascia
-      - Modern single-arm high-speed pantograph & dark recessed HVAC roof bays
-    """
+    """RABe 501 driving trailer. Horizontal stations share one surface for paint and glass."""
     reset_scene()
-    mats = get_foundry_materials()
+    m = get_foundry_materials()
+    root = make_group('LocomotiveRoot')
+    chassis = make_group('chassis', parent=root)
+    pantograph = make_group('pantograph', parent=root)
+    build_modern_air_bogies(m, root, bogie_zs=(-9.425, 6.2))
+    build_aero_underframe(m, chassis, 16.6)
+    build_articulated_gangway(m, chassis, -8.92, 'loco_rear', span_m=.52)
+    white, dark, red = m['ext_slate'], m['ext_slate_dark'], m['ext_swiss_red']
+    steel, lens = m['ext_dark_steel'], m['headlamp_lens']
 
-    root = make_group('LocomotiveRoot', (0, 0, 0))
-    chassis = make_group('chassis', (0, 0, 0), parent=root)
-    pantograph = make_group('pantograph', (0, 0, 0), parent=root)
-
-    build_modern_air_bogies(mats, root, bogie_zs=(-BOGIE_OFFSET_Z, BOGIE_OFFSET_Z))
-    build_aero_underframe(mats, chassis, 17.5)
-    build_articulated_gangway(mats, chassis, -8.92, 'loco_rear', span_m=0.52)
-
-    hull_white = mats['ext_slate']
-    graphite = mats['ext_slate_dark']
-    alu = mats['ext_ivory']
-    swiss_red = mats['ext_swiss_red']
-    swiss_white = mats['ext_swiss_white']
-    steel = mats['ext_dark_steel']
-    ceramic = mats['ext_ceramic']
-    glass = mats['glass_window']
-    headlamp = mats['headlamp_lens']
-    console_glow = mats['cab_console_glow']
-
-    # 1. Single Continuous Glacier-White SBB Giruno Swept Aerodynamic Fuselage & Bullet Prow
-    # Unified crown height (`y_roof = 3.58m`) matching every coach (`coach_vault_roof` crown = 3.58m!),
-    # smoothly sloping down forward of `z = 4.40` into the sculpted jet-black panoramic windshield canopy!
-    fuselage_stations = [
-        _giruno_cross_section(-8.96, 1.50, 1.04, 1.78, 3.16, 3.56, 0.00, 1.00),
-        _giruno_cross_section(-8.78, 1.52, 1.04, 1.78, 3.18, 3.58, 0.00, 1.00),
-        _giruno_cross_section(4.35, 1.52, 1.04, 1.78, 3.18, 3.58, 0.00, 1.00),
-        _giruno_cross_section(4.95, 1.51, 1.03, 1.76, 3.06, 3.44, 0.04, 0.97),
-        _giruno_cross_section(5.55, 1.49, 1.02, 1.72, 2.86, 3.18, 0.10, 0.92),
-        _giruno_cross_section(6.30, 1.46, 1.00, 1.66, 2.50, 2.74, 0.20, 0.86),
-        _giruno_cross_section(7.15, 1.40, 0.98, 1.56, 2.08, 2.24, 0.36, 0.78),
-        _giruno_cross_section(7.95, 1.32, 0.96, 1.48, 1.76, 1.88, 0.52, 0.72),
-        _giruno_cross_section(8.55, 1.20, 0.96, 1.42, 1.58, 1.68, 0.64, 0.68),
-        _giruno_cross_section(9.00, 1.04, 0.97, 1.36, 1.49, 1.56, 0.74, 0.66),
-        _giruno_cross_section(9.35, 0.84, 0.99, 1.30, 1.41, 1.47, 0.82, 0.64),
-        _giruno_cross_section(9.60, 0.60, 1.02, 1.24, 1.34, 1.39, 0.89, 0.64),
-        _giruno_cross_section(9.76, 0.36, 1.07, 1.20, 1.27, 1.31, 0.95, 0.64),
-        _giruno_cross_section(9.84, 0.16, 1.13, 1.18, 1.22, 1.25, 1.00, 0.64),
+    # Height, half width, tangent point on the flank, centreline. The upper
+    # windscreen recedes much faster than the almost upright coupler hatch.
+    stations = [
+        (.39, 1.20, 7.58, 9.30), (.52, 1.35, 7.73, 9.53),
+        (.75, 1.42, 7.90, 9.68), (1.05, 1.47, 7.97, 9.77),
+        (1.41, 1.50, 8.02, 9.82), (1.62, 1.51, 8.00, 9.83),
+        (1.83, 1.52, 7.97, 9.78), (2.04, 1.52, 7.87, 9.66),
+        (2.24, 1.52, 7.68, 9.46), (2.57, 1.51, 7.32, 9.01),
+        (2.94, 1.49, 6.94, 8.47), (3.16, 1.46, 6.61, 8.07),
+        (3.34, 1.37, 6.26, 7.66), (3.48, 1.18, 5.94, 7.18),
+        (3.55, .91, 5.54, 6.78), (3.58, .49, 5.32, 6.28),
     ]
-    add_loft(
-        'loco_main_hull', fuselage_stations, closed_ring=True, cap_start=True, cap_end=True,
-        material=hull_white, parent=chassis, smooth=True, smooth_angle_deg=85.0
-    )
 
-    # 2. Iconic SBB Giruno Exterior Livery (`01-ext-giruno-rabe501.jpg`):
-    #    - Continuous jet-black window/equipment band on rear power car section
-    #    - Continuous SBB Signal Red upper roof-edge cant stripe sweeping smoothly down both cheeks
-    #      of the jet-black wraparound windshield and joining seamlessly into the bold red smile prow!
-    for s in (-1, 1):
-        add_box(f'livery_black_window_band_{s:+.0f}', (0.044, 1.08, 11.6), (s * 1.506, 2.48, -2.60), material=graphite, parent=chassis, bevel=0.008)
-        for bay_idx, lz in enumerate((-6.2, -3.6, -1.0, 1.4)):
-            for sl in range(4):
-                sy = 2.22 + sl * 0.14
-                add_box(f'slat_{s:+.0f}_{bay_idx}_{sl}', (0.042, 0.020, 2.05), (s * 1.522, sy, lz), rot=(0, 0, s * 0.16), material=steel, parent=chassis, bevel=0.003)
+    def surface(y, t, stand=.0):
+        for a, b in zip(stations, stations[1:]):
+            if y <= b[0]:
+                w, flank, tip = [p+(q-p)*(y-a[0])/(b[0]-a[0]) for p,q in zip(a[1:],b[1:])]
+                return ((w+stand)*math.sin(t), y, flank+(tip-flank+stand)*math.cos(t)**.70)
+        raise ValueError(y)
 
-        # Crisp SBB Signal Red upper roof-edge cant stripe (exact y=3.18 alignment with all 15 coaches!)
-        add_box(
-            f'livery_cant_red_straight_{s:+.0f}', (0.068, 0.185, 13.35),
-            (s * 1.455, 3.165, -1.85), rot=(0, 0, s * 0.28),
-            material=swiss_red, parent=chassis, bevel=0.008
-        )
+    def ring(y, width, flank, tip):
+        # Keep the area behind the first axle open to expose the wheelset.
+        back = -8.96 if y >= 1.05 else 7.48
+        return [(-width, y, back)] + [surface(y, i*math.pi/48) for i in range(-24,25)] + [(width,y,back)]
 
-        # Sweeping SBB Signal Red cheek arch framing the black windshield canopy cleanly down to the nose smile!
-        cheek_arc = [
-            (s * 1.455, 3.165, 4.78, 0.18),
-            (s * 1.442, 3.040, 5.45, 0.19),
-            (s * 1.405, 2.740, 6.22, 0.20),
-            (s * 1.350, 2.380, 7.02, 0.21),
-            (s * 1.275, 2.040, 7.80, 0.22),
-            (s * 1.140, 1.760, 8.48, 0.23),
-            (s * 0.900, 1.540, 9.02, 0.24),
-            (s * 0.540, 1.420, 9.38, 0.24),
-        ]
-        ribbon_secs = []
-        for cx, cy, cz, h_band in cheek_arc:
-            inset_x = cx - s * 0.11
-            ribbon_secs.append([
-                (cx + s * 0.032, cy + h_band * 0.50, cz + 0.03),
-                (cx + s * 0.036, cy - h_band * 0.50, cz + 0.05),
-                (inset_x, cy - h_band * 0.50, cz - 0.02),
-                (inset_x, cy + h_band * 0.50, cz - 0.02),
-            ])
-        add_loft(
-            f'giruno_red_cheek_smile_{s:+.0f}', ribbon_secs, closed_ring=True, cap_start=True, cap_end=True,
-            material=swiss_red, parent=chassis, smooth=True, smooth_angle_deg=55.0
-        )
+    # Separate the fairing from the saloon so the floor line does not slope down over the bogies.
+    body = [ring(*s) for s in stations[3:]]
+    chin = [ring(*s) for s in stations[:4]]
+    chin[-1][0], chin[-1][-1] = (-1.47,1.05,7.48), (1.47,1.05,7.48)
+    add_loft('loco_main_hull', body, material=white, parent=chassis, u_scale=40, v_scale=2.6)
+    add_loft('coupler_fairing', chin, material=white, parent=chassis, u_scale=6, v_scale=.7)
 
-        # Small flush trapezoidal black cab side window (`01-ext-giruno-rabe501.jpg`)
-        add_box(f'cab_side_frit_{s:+.0f}', (0.048, 0.54, 0.72), (s * 1.498, 2.52, 4.88), rot=(0, s * -0.04, 0), material=graphite, parent=chassis, bevel=0.010)
-        add_rounded_pane(
-            f'pane_cab_side_{s:+.0f}', 0.52, 0.40, corner_r=0.05, corner_seg=3,
-            pos=(s * 1.526, 2.52, 4.88), rot=(0, (math.pi * 0.5 if s > 0 else -math.pi * 0.5) - s * 0.04, 0),
-            material=glass, parent=chassis
-        )
-        add_box(f'cab_door_pull_{s:+.0f}', (0.024, 0.34, 0.036), (s * 1.525, 1.88, 3.95), material=alu, parent=chassis, bevel=0.004)
+    def patch(name, rows, mat, depth, n=28):
+        # Interpolate through the hull stations to prevent paint cutting the convex shell.
+        grid = []
+        for (y0,l0,r0),(y1,l1,r1) in zip(rows,rows[1:]):
+            for y in [y0]+[a[0] for a in stations if y0 < a[0] < y1]:
+                t = (y-y0)/(y1-y0)
+                l, r = l0+(l1-l0)*t, r0+(r1-r0)*t
+                grid.append([surface(y,l+(r-l)*i/n,depth) for i in range(n+1)])
+        y,l,r = rows[-1]
+        grid.append([surface(y,l+(r-l)*i/n,depth) for i in range(n+1)])
+        add_loft(name,grid,closed_ring=False,material=mat,parent=chassis,
+                 u_scale=abs(r-l)*1.5,v_scale=y-rows[0][0])
 
-    # 3. Sculpted Jet-Black Wraparound SBB Giruno Windshield Canopy Mask (smooth arched loft, ZERO white poke-through!)
-    #    Spans seamlessly from roof brow (z=4.75, y=3.54) down the raked cockpit hood to the red smile arch (z=8.05, y=1.96)!
-    canopy_specs = [
-        (4.75, 1.24, 3.30, 3.55, 0.06),
-        (5.40, 1.28, 3.06, 3.44, 0.14),
-        (6.20, 1.26, 2.66, 3.08, 0.24),
-        (7.05, 1.20, 2.26, 2.62, 0.32),
-        (7.85, 1.10, 1.94, 2.22, 0.36),
-        (8.18, 1.00, 1.84, 2.04, 0.36),
-    ]
-    canopy_secs = []
-    for cz, hw, y_edge, y_top, z_bow in canopy_specs:
-        ring = []
-        n_u = 10
-        for i in range(n_u + 1):
-            t = -1.0 + 2.0 * (i / n_u)
-            px = t * hw
-            arch = math.cos(t * math.pi * 0.5)
-            py = y_edge + (y_top - y_edge) * (arch ** 0.75)
-            pz = cz + (1.0 - t * t) * z_bow
-            ring.append((px, py, pz))
-        # Close smoothly underneath inside the lowered hull
-        for i in range(n_u, -1, -1):
-            t = -1.0 + 2.0 * (i / n_u)
-            px = t * (hw * 0.90)
-            ring.append((px, y_edge - 0.14, cz + (1.0 - t * t) * (z_bow - 0.10)))
-        canopy_secs.append(ring)
-    add_loft(
-        'giruno_black_windshield_canopy', canopy_secs, closed_ring=True, cap_start=True, cap_end=True,
-        material=graphite, parent=chassis, smooth=True, smooth_angle_deg=55.0
-    )
+    def face(name, rows, mat, depth):
+        patch(name,[(y,-a,a) for y,a in rows],mat,depth,48)
 
-    # Flush smoked curved panoramic windshield glass panel gliding cleanly across the upper black canopy!
-    glass_specs = [
-        (5.65, 1.06, 2.98, 3.34, 0.18),
-        (6.45, 1.04, 2.58, 2.94, 0.28),
-        (7.25, 0.98, 2.22, 2.54, 0.35),
-        (7.88, 0.88, 1.98, 2.24, 0.38),
-    ]
-    glass_secs = []
-    for cz, hw, y_edge, y_top, z_bow in glass_specs:
-        row = []
-        n_u = 10
-        for i in range(n_u + 1):
-            t = -1.0 + 2.0 * (i / n_u)
-            px = t * hw
-            arch = math.cos(t * math.pi * 0.5)
-            py = y_edge + (y_top - y_edge) * (arch ** 0.75) + 0.028
-            pz = cz + (1.0 - t * t) * z_bow + 0.032
-            row.append((px, py, pz))
-        glass_secs.append(row)
-    add_loft(
-        'pane_windshield_main', glass_secs, closed_ring=False, cap_start=False, cap_end=False,
-        material=glass, parent=chassis, smooth=True, smooth_angle_deg=180.0
-    )
-    add_box('wiper_center', (0.024, 0.58, 0.022), (0.0, 2.38, 7.62), rot=(-0.62, 0, 0.24), material=steel, parent=chassis, bevel=0.003)
-
-    # 4. Iconic Bold SBB Signal Red Front Nose Smile Fascia Cap (completely flush with rounded white lower chin!)
-    smile_z_specs = [
-        (7.85, 1.14, 2.08, 1.84, 0.34),
-        (8.35, 1.10, 1.92, 1.65, 0.36),
-        (8.85, 0.94, 1.74, 1.48, 0.36),
-        (9.20, 0.68, 1.58, 1.38, 0.30),
-        (9.38, 0.36, 1.46, 1.32, 0.22),
-    ]
-    smile_secs = []
-    for sz, hw, y_top, y_bot, z_bow in smile_z_specs:
-        ring = []
-        n_u = 10
-        for i in range(n_u + 1):
-            t = -1.0 + 2.0 * (i / n_u)
-            px = t * hw
-            arch = math.cos(t * math.pi * 0.5)
-            py = y_bot + (y_top - y_bot) * (0.35 + 0.65 * (arch ** 0.65))
-            pz = sz + (1.0 - t * t) * z_bow + 0.025
-            ring.append((px, py, pz))
-        for i in range(n_u, -1, -1):
-            t = -1.0 + 2.0 * (i / n_u)
-            px = t * (hw * 0.88)
-            pz = sz + (1.0 - t * t) * (z_bow - 0.14)
-            ring.append((px, y_bot - 0.08, pz))
-        smile_secs.append(ring)
-    add_loft(
-        'giruno_red_nose_smile_cap', smile_secs, closed_ring=True, cap_start=True, cap_end=True,
-        material=swiss_red, parent=chassis, smooth=True, smooth_angle_deg=55.0
-    )
-
-    # Crisp Pure-White Swiss Cross Emblem proud on the center of the SBB Signal Red nose fascia!
-    emblem_rot = (-0.46, 0, 0)
-    add_box('swiss_cross_h', (0.20, 0.056, 0.042), (0, 1.78, 9.21), rot=emblem_rot, material=swiss_white, parent=chassis, bevel=0.004)
-    add_box('swiss_cross_v', (0.056, 0.20, 0.042), (0, 1.78, 9.21), rot=emblem_rot, material=swiss_white, parent=chassis, bevel=0.004)
-
-    # 5. Sharp Angled Recessed Dark LED Headlamp Clusters Flanking the Red Nose Smile (`01-ext-giruno-rabe501.jpg`!)
-    for s in (-1, 1):
-        hx = s * 0.86
-        add_box(
-            f'led_cluster_housing_{s:+.0f}', (0.44, 0.18, 0.24),
-            (hx, 1.66, 8.96), rot=(-0.38, s * 0.44, s * -0.22),
-            material=graphite, parent=chassis, bevel=0.018
-        )
-        add_box(
-            f'led_drl_blade_{s:+.0f}', (0.38, 0.032, 0.06),
-            (hx + s * 0.04, 1.72, 9.05), rot=(-0.38, s * 0.44, s * -0.22),
-            material=headlamp, parent=chassis, bevel=0.004
-        )
-        add_box(
-            f'led_main_proj_{s:+.0f}', (0.24, 0.068, 0.065),
-            (hx + s * 0.04, 1.63, 9.08), rot=(-0.36, s * 0.44, s * -0.22),
-            material=headlamp, parent=chassis, bevel=0.006
-        )
-
-    # Upper roof-brow 3rd LED headlight integrated cleanly into the black windshield canopy
-    add_box('top_led_housing', (0.72, 0.12, 0.16), (0, 3.40, 5.75), rot=(-0.48, 0, 0), material=graphite, parent=chassis, bevel=0.014)
-    add_box('top_led_bar', (0.48, 0.048, 0.055), (0, 3.41, 5.82), rot=(-0.48, 0, 0), material=headlamp, parent=chassis, bevel=0.005)
-
-    # 6. Sleek White Lower Nose Chin + Flush Dark Snow-Deflector Under-Skirt & Recessed Coupler Panel Seam
-    plow_s0 = [
-        (0.0, 0.24, 9.66), (0.58, 0.24, 9.42), (1.16, 0.24, 8.86), (1.44, 0.24, 8.00),
-        (-1.44, 0.24, 8.00), (-1.16, 0.24, 8.86), (-0.58, 0.24, 9.42),
-    ]
-    plow_s1 = [
-        (0.0, 0.62, 9.62), (0.60, 0.62, 9.38), (1.20, 0.62, 8.80), (1.46, 0.62, 7.96),
-        (-1.46, 0.62, 7.96), (-1.20, 0.62, 8.80), (-0.60, 0.62, 9.38),
-    ]
-    plow_s2 = [
-        (0.0, 0.98, 9.48), (0.62, 0.98, 9.24), (1.24, 0.98, 8.68), (1.46, 0.98, 7.92),
-        (-1.46, 0.98, 7.92), (-1.24, 0.98, 8.68), (-0.62, 0.98, 9.24),
-    ]
-    add_loft('snowplow_blade', [plow_s0, plow_s1, plow_s2], closed_ring=True, cap_start=True, cap_end=True, material=graphite, parent=chassis, smooth=True, smooth_angle_deg=55.0)
-
-    # Flush recessed front automatic Scharfenberg coupler fairing seam & aerodynamic hatch on white lower chin
-    add_box('coupler_seam_top', (0.76, 0.016, 0.024), (0.0, 1.32, 9.52), rot=(-0.24, 0, 0), material=graphite, parent=chassis, bevel=0.002)
-    add_box('coupler_seam_bot', (0.64, 0.016, 0.024), (0.0, 1.05, 9.65), rot=(0.14, 0, 0), material=graphite, parent=chassis, bevel=0.002)
-    for cs in (-1, 1):
-        add_box(f'coupler_seam_side_{cs:+.0f}', (0.016, 0.27, 0.028), (cs * 0.36, 1.19, 9.56), rot=(0, cs * 0.32, cs * -0.14), material=graphite, parent=chassis, bevel=0.002)
-    add_box('coupler_center_split', (0.014, 0.26, 0.022), (0.0, 1.19, 9.75), material=graphite, parent=chassis, bevel=0.002)
-
-    build_power_roof(mats, chassis, pantograph)
+    face('signal_red',[(1.33,.19),(1.37,.39),(1.49,.57),(1.73,.77),(2.04,1.03),
+         (2.57,1.18),(2.94,1.32),(3.16,1.57),(3.34,1.56),(3.48,1.30)],red,.012)
+    face('black_mask',[(2.09,.24),(2.15,.59),(2.26,.78),(2.94,.94),(3.27,1.10),
+         (3.41,1.44),(3.48,1.57),(3.55,1.57),(3.58,1.57)],dark,.026)
+    face('pane_windshield_main',[(2.27,.50),(2.32,.66),(2.45,.70),(3.07,.77),
+         (3.18,.72),(3.21,.65)],m['glass_window'],.044)
+    face('top_led_bar',[(3.29,.105),(3.34,.095)],lens,.052)
+    face('deflector',[(.40,1.54),(.52,1.55),(.59,1.53)],steel,.017)
+    # The lower service socket, crest and three columns of vents sit on the centreline.
+    face('service_socket',[(.627,.056),(.702,.058),(.757,.038),(.77,.012)],dark,.041)
+    add_tube('socket_cover',[surface(.68,0,.05),(.0,.638,9.81)],radius=.029,
+             radial_segments=8,material=steel,parent=chassis)
+    face('crest_plate',[(1.656,.054),(1.694,.115),(1.734,.055)],steel,.049)
+    face('crest_bar',[(1.686,.082),(1.700,.082)],white,.058)
+    face('windscreen_filter',[(2.975,.738),(3.034,.756)],steel,.059)
+    for a in (-.065,.065):
+        for slope in (-1,1):
+            add_tube('crest_arrow',[surface(1.692,a,.063),surface(1.692+.031*slope,a*.62,.063)],
+                     radius=.009,radial_segments=5,material=white,parent=chassis)
+    for s in (-1,1):
+        def side_patch(name, rows, mat, depth):
+            patch(name,[(y,min(s*l,s*r),max(s*l,s*r)) for y,l,r in rows],mat,depth,10)
+        side_patch('teardrop_bezel',[(1.65,.52,.60),(1.70,.49,.73),(1.97,.64,.94),
+                   (2.04,.69,.90),(2.06,.72,.84)],dark,.035)
+        side_patch('led_main_proj',[(1.73,.56,.65),(1.78,.57,.72),(1.93,.72,.83),
+                   (1.97,.76,.81)],lens,.052)
+        side_patch('led_drl_blade',[(1.74,.68,.71),(1.94,.86,.89)],lens,.055)
+        add_tube('wiper', [surface(2.29,s*.09,.072),surface(2.37,s*.52,.074),
+                 surface(2.84,s*.60,.074)],radius=.013,radial_segments=6,material=steel,parent=chassis)
+        add_tube('hatch_joint',[surface(y,s*a,.024) for y,a in
+                 [(.66,.04),(.68,.66),(.76,.75),(1.05,.76),(1.41,.74),(1.62,.63)]],
+                 radius=.009,radial_segments=5,material=dark,parent=chassis)
+        add_tube('body_join',[surface(y,s*r,.027) for y,r in
+                 [(.68,.72),(.78,.91),(.92,1.18),(1.02,1.49),(1.30,1.40),(1.74,1.24),(2.04,1.05)]],
+                 radius=.006,radial_segments=5,material=steel,parent=chassis)
+        add_box('cant_red',(.045,.16,15.62),(s*1.458,3.17,-1.09),rot=(0,0,s*.30),material=red,parent=chassis)
+        add_box('saloon_band',(.042,1.05,12.68),(s*1.507,2.34,-2.36),material=dark,parent=chassis)
+        # Door interrupts the Swiss window band, with a yellow first-class header.
+        rot = (0,s*math.pi/2,0)
+        add_box('plug_door',(.032,2.28,1.11),(s*1.54,1.98,-3.06),material=red,parent=chassis,bevel=.012)
+        add_box('door_header',(.032,.081,1.11),(s*1.54,3.07,-3.06),material=m['theme_brass'],parent=chassis)
+        for dz in (-.26,.26):
+            add_rounded_pane('plug_light',.39,.94,.059,4,(s*1.561,2.34,-3.06+dz),rot,dark,chassis)
+        add_box('door_split',(.02,2.17,.021),(s*1.554,1.94,-3.06),material=dark,parent=chassis)
+        add_box('access_tread',(.13,.067,1.15),(s*1.47,.816,-3.06),material=steel,parent=chassis)
+        add_box('crest_tile',(.015,.259,.51),(s*1.529,1.51,-6.83),material=red,parent=chassis)
+        add_box('crest_line',(.016,.031,.375),(s*1.541,1.51,-6.83),material=white,parent=chassis)
+        for z in (-7.46,-5.26,-.86,1.34,3.1):
+            add_rounded_pane('pane_saloon',1.56 if z < 3 else 1.20,.91,.065,4,
+                             (s*1.532,2.34,z),(0,s*math.pi/2,0),m['glass_window'],chassis)
+        add_box('cab_hatch',(.036,1.95,.86),(s*1.509,2.08,4.78),material=steel,parent=chassis,bevel=.016)
+        add_box('cab_door',(.036,1.91,.823),(s*1.517,2.08,4.78),material=white,parent=chassis,bevel=.015)
+        add_box('door_pull',(.046,.29,.041),(s*1.55,1.88,4.51),material=steel,parent=chassis,bevel=.012)
+        add_box('side_frit',(.05,.53,.62),(s*1.494,2.63,5.79),material=dark,parent=chassis,bevel=.022)
+        add_rounded_pane('pane_cab_side',.52,.43,.055,4,(s*1.522,2.63,5.79),
+                         (0,s*math.pi/2,0),m['glass_window'],chassis)
+    for j in range(3):
+        for i in (-1,0,1):
+            y = 1.792+.069*j
+            patch('air_intake',[(y,.112*i-.039,.112*i+.039),(y+.025,.112*i-.036,.112*i+.036)],steel,.033,4)
+    face('hatch_reveal',[(1.621,.62),(1.634,.63)],dark,.036)
+    build_power_roof(m, chassis, pantograph)
     export_glb(os.path.join(out_dir, 'train', 'locomotive.glb'))
 
 
-def build_power_roof(mats, chassis, pantograph):
+def build_power_roof(mats, chassis, pantograph, *, giruno_shroud=True):
     hull_white, graphite = mats['ext_slate'], mats['ext_slate_dark']
     alu, steel, ceramic = mats['ext_ivory'], mats['ext_dark_steel'], mats['ext_ceramic']
-    # 7. Flush Low-Profile Aerodynamic Roof Shroud (EXACT 2.02m width & 3.62m profile matching ALL coaches!)
-    # Terminates cleanly at `z = +3.60` with a tapered front nose-ramp blending flush into the roof brow at `z = +4.40`
-    # so ZERO square overhang EVER sticks out over the sloped windshield (`z = 4.75..8.18`)!
-    add_box('roof_shroud', (2.02, 0.12, 12.25), (0, 3.55, -2.55), material=graphite, parent=chassis, bevel=0.036, bevel_segments=2)
-    # Tapered front aerodynamic transition cap blending roof shroud smoothly down into the windshield canopy brow
-    add_box('roof_shroud_front_ramp', (1.96, 0.08, 0.95), (0, 3.54, 3.92), rot=(0.09, 0, 0), material=graphite, parent=chassis, bevel=0.026, bevel_segments=2)
-    for s in (-1, 1):
-        add_box(f'loco_roof_fairing_wall_{s:+.0f}', (0.11, 0.095, 12.15), (s * 1.01, 3.595, -2.55), rot=(0, 0, s * -0.24), material=hull_white, parent=chassis, bevel=0.020)
-        add_box(f'loco_roof_fairing_lip_{s:+.0f}', (0.024, 0.018, 12.10), (s * 1.07, 3.555, -2.55), material=alu, parent=chassis, bevel=0.003)
+    if giruno_shroud:
+        # 7. Flush Low-Profile Aerodynamic Roof Shroud (EXACT 2.02m width & 3.62m profile matching ALL coaches!)
+        # Terminates cleanly at `z = +3.60` with a tapered front nose-ramp blending flush into the roof brow at `z = +4.40`
+        # so ZERO square overhang EVER sticks out over the sloped windshield (`z = 4.75..8.18`)!
+        add_box('roof_shroud', (2.02, 0.12, 12.25), (0, 3.55, -2.55), material=graphite, parent=chassis, bevel=0.036, bevel_segments=2)
+        # Tapered front aerodynamic transition cap blending roof shroud smoothly down into the windshield canopy brow
+        add_box('roof_shroud_front_ramp', (1.96, 0.08, 0.95), (0, 3.54, 3.92), rot=(0.09, 0, 0), material=graphite, parent=chassis, bevel=0.026, bevel_segments=2)
+        for s in (-1, 1):
+            add_box(f'loco_roof_fairing_wall_{s:+.0f}', (0.11, 0.095, 12.15), (s * 1.01, 3.595, -2.55), rot=(0, 0, s * -0.24), material=hull_white, parent=chassis, bevel=0.020)
+            add_box(f'loco_roof_fairing_lip_{s:+.0f}', (0.024, 0.018, 12.10), (s * 1.07, 3.555, -2.55), material=alu, parent=chassis, bevel=0.003)
     # Compact recessed rooftop HVAC condenser pods strictly inside the flat equipment bay (`z = -1.35 .. +2.75`)
-    for fz in (-1.0, 0.95, 2.65):
+    for fz in ((-1.0, 0.95, 2.65) if giruno_shroud else (-1.0, 0.65)):
         add_box(f'roof_hvac_pod_{fz:+.1f}', (1.50, 0.075, 1.38), (0, 3.615, fz), material=graphite, parent=chassis, bevel=0.018)
         add_box(f'roof_grille_{fz:+.1f}', (1.32, 0.024, 1.14), (0, 3.652, fz), material=steel, parent=chassis, bevel=0.006)
         for fan_x in (-0.36, 0.36):
@@ -623,23 +458,25 @@ def _add_sbb_plug_door(mats, w_node, win_node, side_s, d_i, dz, outer_x, class_m
     amber_led = mats['cove_led_warm']
     inward_z = -1.0 if dz > 0 else 1.0
 
-    # Full-height SBB Signal Red plug door leaf!
+    # Group the moving panel and its push button before material batching.
+    # The fixed rear leaf can still join the wall. The glazing slides separately.
+    door = make_group(f'vest_door_leaf_{side_s:+.0f}_{d_i}', parent=w_node) if d_i == 1 else w_node
     add_box(
-        f'vest_door_leaf_{side_s:+.0f}_{d_i}', (0.058, 1.90, 0.84),
-        (outer_x + side_s * 0.008, 2.09, dz), material=swiss_red, parent=w_node, bevel=0.006
+        'plug_panel', (0.058, 1.90, 0.84),
+        (outer_x + side_s * 0.008, 2.09, dz), material=swiss_red, parent=door, bevel=0.006
     )
     # Crisp anodized silver-aluminum perimeter surround & neoprene seal framing the red plug door
     add_rounded_frame(
         f'vest_door_frame_{side_s:+.0f}_{d_i}', inner_w=0.85, inner_h=1.91,
         frame_w=0.026, depth=0.068, corner_r=0.032, corner_seg=3,
         pos=(outer_x + side_s * 0.014, 2.09, dz), rot=(0, math.pi * 0.5, 0),
-        material=alu_ext, parent=w_node, bevel=0.003
+        material=alu_ext, parent=w_node, bevel=0.0
     )
     add_rounded_frame(
         f'vest_door_seal_{side_s:+.0f}_{d_i}', inner_w=0.83, inner_h=1.89,
         frame_w=0.014, depth=0.072, corner_r=0.028, corner_seg=3,
         pos=(outer_x + side_s * 0.016, 2.09, dz), rot=(0, math.pi * 0.5, 0),
-        material=graphite, parent=w_node, bevel=0.002
+        material=graphite, parent=w_node, bevel=0.0
     )
     # Recessed upper & lower stainless plug-door sliding guide tracks extending toward car interior
     track_z = dz + inward_z * 0.42
@@ -656,8 +493,8 @@ def _add_sbb_plug_door(mats, w_node, win_node, side_s, d_i, dz, outer_x, class_m
     )
     # Illuminated green door-ready status bar + circular green-ring LED push-button bezel
     add_box(f'vest_status_led_{side_s:+.0f}_{d_i}', (0.016, 0.020, 0.56), (outer_x + side_s * 0.038, 3.08, dz), material=door_led, parent=w_node, bevel=0.002)
-    add_cylinder(f'vest_btn_ring_{side_s:+.0f}_{d_i}', 0.036, 0.016, (outer_x + side_s * 0.040, 1.68, dz + 0.28), rot=(0, 0, math.pi * 0.5), segments=12, material=door_led, parent=w_node)
-    add_cylinder(f'vest_btn_{side_s:+.0f}_{d_i}', 0.022, 0.022, (outer_x + side_s * 0.043, 1.68, dz + 0.28), rot=(0, 0, math.pi * 0.5), segments=12, material=graphite, parent=w_node)
+    add_cylinder(f'vest_btn_ring_{side_s:+.0f}_{d_i}', 0.036, 0.016, (outer_x + side_s * 0.040, 1.68, dz + 0.28), rot=(0, 0, math.pi * 0.5), segments=12, material=door_led, parent=door)
+    add_cylinder(f'vest_btn_{side_s:+.0f}_{d_i}', 0.022, 0.022, (outer_x + side_s * 0.043, 1.68, dz + 0.28), rot=(0, 0, math.pi * 0.5), segments=12, material=graphite, parent=door)
 
     # Exterior side LED destination display strip & crisp class numeral (`1` / `2` / `B`) proud beside the boarding door!
     sign_z = dz + inward_z * 0.66
@@ -737,8 +574,12 @@ def build_coach_shell(out_dir, filename, variant='giruno-saloon'):
     door_class_mark = '1' if (is_saloon or is_deluxe) else ('2' if is_sleeper else 'B')
 
     # 1. Modern Air-Suspension Bogies & Dark Charcoal Underframe
-    build_modern_air_bogies(mats, root, bogie_zs=(-BOGIE_OFFSET_Z, BOGIE_OFFSET_Z))
-    build_aero_underframe(mats, floor_chassis, CAR_LENGTH)
+    # Only the saloon stores the chassis kit. Other shells mount it by name at load.
+    if is_saloon:
+        build_modern_air_bogies(mats, root)
+        build_aero_underframe(mats, floor_chassis, CAR_LENGTH)
+    else:
+        make_group('bogies', parent=root)
 
     # Dark matte-charcoal SBB interior floor slab (strictly solid opaque to block downward light leak)
     add_box('interior_terrazzo_floor', (CAR_WIDTH - 0.16, 0.08, CAR_LENGTH - 0.24), (0, FLOOR_Y - 0.04, 0), material=terrazzo_floor, parent=floor_chassis, bevel=0.0)
@@ -775,8 +616,9 @@ def build_coach_shell(out_dir, filename, variant='giruno-saloon'):
         # Subtle recessed stainless vestibule entry mat grid at each boarding doorway
         add_box(f'vest_door_mat_{vz_end:+.2f}', (CAR_WIDTH - 0.44, 0.008, 0.88), (0, FLOOR_Y + 0.004, vz_end), material=graphite, parent=floor_chassis, bevel=0.001)
 
-    build_articulated_gangway(mats, gangway_bellows, CAR_HALF_L - 0.02, 'front', span_m=0.48)
-    build_articulated_gangway(mats, gangway_bellows, -(CAR_HALF_L - 0.02), 'rear', span_m=0.48)
+    if is_saloon:
+        build_articulated_gangway(mats, gangway_bellows, CAR_HALF_L - 0.02, 'front', span_m=0.48)
+        build_articulated_gangway(mats, gangway_bellows, -(CAR_HALF_L - 0.02), 'rear', span_m=0.48)
 
     # 2. Split Cutaway Side Walls (`wall_left`, `wall_right`) & Windows (`window_left`, `window_right`)
     # Strict 1-to-1 SBB Giruno Window-to-Bay Pitch (`2.20m` pitch = `1.62m` rectangular glass + `0.58m` solid white pier!)
@@ -1189,6 +1031,15 @@ def build_coach_shell(out_dir, filename, variant='giruno-saloon'):
             # Subtle slatted glass deck, brushed-aluminum longitudinal rails, seat-number rail plaques,
             # and recessed warm circular reading spotlight bezels underneath every seat!
             rack_len = CAR_LENGTH - 2.6
+            for z in inner_pier_zs:
+                add_tube('swept_rack_bracket', [(side_s*x,y,z) for x,y in
+                         [(1.34,3.13),(1.21,3.10),(1.05,3.02),(.983,2.925)]],
+                         radius=.014, radial_segments=6, material=trim_alu, parent=w_node)
+                add_box('reservation_housing',(.027,.071,.30),(side_s*.99,2.927,z),
+                        material=graphite,parent=w_node,bevel=.006)
+                for dz in (-.09,.09):
+                    add_box('seat_reservation',(.01,.012,.045),(side_s*.973,2.93,z+dz),
+                            material=ceramic,parent=w_node)
             add_box(f'luggage_glass_shelf_{side_s:+.0f}', (0.34, 0.014, rack_len), (inner_x - side_s * 0.22, 2.912, 0), material=frosted, parent=w_node, bevel=0.002)
             # Continuous brushed-aluminum longitudinal deck slats on top of the frosted glass shelf
             for sx_off in (0.12, 0.22, 0.32):
@@ -1542,7 +1393,7 @@ def _build_lod_bogies(mats, parent, bogie_zs=(-BOGIE_OFFSET_Z, BOGIE_OFFSET_Z)):
         for side_s in (-1, 1):
             fx = side_s * (HALF_GAUGE + 0.26)
             add_extruded_polygon_x(
-                f'sideframe_{b_idx}_{side_s:+.0f}', sf_poly, 0.125,
+                f'sideframe_{b_idx}_{side_s:+.0f}', [(z*AXLE_SPREAD/1.05,y) for z,y in sf_poly], 0.125,
                 pos=(fx, 0, 0), material=steel, parent=b_node, bevel=0.0
             )
             add_cylinder(f'air_bellows_{b_idx}_{side_s:+.0f}', 0.165, 0.26, (fx, 0.65, 0.0), segments=8, material=rubber, parent=b_node)
@@ -1783,7 +1634,6 @@ def main():
         return
     build_locomotive(out_dir)
     build_coach_shell(out_dir, 'coach-lounge.glb', variant='giruno-saloon')
-    build_coach_exterior_lod(out_dir, 'coach-lounge-lod.glb')
     build_coach_shell(out_dir, 'coach-sleeper.glb', variant='sleeper')
     build_coach_shell(out_dir, 'coach-deluxe.glb', variant='deluxe')
     build_coach_shell(out_dir, 'coach-cafe.glb', variant='bistro')
