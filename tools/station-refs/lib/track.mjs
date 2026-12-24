@@ -18,7 +18,7 @@ const MAX_KAPPA_RATE = 7.5e-5
 
 /** Where a line must head when the next station's bearing alone does not pick it (e.g. a terminus that leaves backwards). */
 const LINE_VIA = {
-  'zurich-hb': { outbound: [[47.37202, 8.52274], [47.36521, 8.53008], [47.32715, 8.547], [47.29778, 8.56238], [47.2766, 8.5786]], outboundEndM: 14_000 },
+  'zurich-hb': { outbound: [[47.37202, 8.52274], [47.36521, 8.53008], [47.3512642, 8.5332307], [47.32715, 8.547], [47.303164, 8.5574785], [47.301714, 8.5586617], [47.299219, 8.5609248], [47.2963096, 8.5639422], [47.2949506, 8.5654535], [47.2876457, 8.5738017], [47.2721653, 8.5832926]], outboundEndM: 14_000 },
   sargans: { outbound: [47.13847, 9.48932] },
   'innsbruck-hbf': { inbound: [47.2637, 11.2629] },
   gyor: { inbound: [47.7158, 17.496] },

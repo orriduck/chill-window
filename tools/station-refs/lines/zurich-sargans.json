@@ -11,7 +11,7 @@
     "reachM": 90060,
     "sharedM": 600,
     "partM": 300,
-    "lowM": 6800
+    "lowM": 6800, "skewCovers": [[12290, 12410]]
   },
   "arrive": {
     "surveyM": 90050,

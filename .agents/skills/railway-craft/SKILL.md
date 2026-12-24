@@ -94,6 +94,10 @@ node scripts/probe-track-joins.mjs --url http://127.0.0.1:5297/ --station <id> -
 3. **Never trust low `max`/`p90` without checking lat/lon endpoints:** At `nis` and `innsbruck-hbf`, tracing the wrong branch still reported `~2 m` max error because the tracer hugged the wrong rail cleanly!
 4. **Consecutive termini (`budapest-keleti` -> `szeged`):** Create 4-waypoint atlas legs (`[from, fromJunction, toJunction, to]`) and share throat corridors out to `~3.7–4.5 km` (`sepStartM` in `terminus.test.ts`).
 5. **XML-safe shot labels (`probe-track-joins.mjs`):** Avoid `&` in `--shots` labels; labels embed directly into an SVG string parsed by `sharp`.
+6. **A measured line is right only where the plan lies on the surveyed track.** A small `max` in the trace does not show this: Zürich ran 229 m beside the survey with a clean trace, and the ride looked right. Compare plan and survey every 100 m, with the frame of `tools/station-refs/lib/geo.mjs`. A flat 111,320 m per degree is 3.5 m off at 13 km.
+7. **Via points of `LINE_VIA`:** take exact nodes of the surveyed track. A node of the track beside it gives "no real outbound line", or a plan 10 m off through a station.
+8. **Order after a retrace:** `track --only` > `rails` > `kit` > `trackside.py` > `trackCuts.mjs` > `legcrossings.py` > `legroads.py` > `lines.mjs` > `bake.mjs --jobs 6`. A step left out shows as tracks beside their own ground.
+9. **A retrace turns the world behind it.** Far pictures can shift a little. Compare the near things: rail height, shore, houses, crossings.
 
 ---
 

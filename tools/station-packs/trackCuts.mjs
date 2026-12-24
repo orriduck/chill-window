@@ -20,7 +20,9 @@ const BURIED_M = 0.42
 const server = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom', optimizeDeps: { noDiscovery: true } })
 const load = (p) => server.ssrLoadModule(p)
 const [net, audit, surr, kits, geom] = [await load('/src/world/GlobalRailNetwork.ts'), await load('/src/world/regions/RegionWorldAudit.ts'), await load('/src/world/stations/StationSurroundings.ts'), await load('/src/world/stations/stationKits.ts'), await load('/src/world/stations/StationKitGeometry.ts')]
-await load('/src/__tests__/setup/realTrack.ts')
+// The traced lines themselves: the packs hold the old ones until the next bake.
+const realTrack = await load('/src/world/realTrack.ts'), undelta = (t) => { let v = 0; return t.split(',').map((d) => (v += Number(d))) }
+for (const [id, l] of Object.entries((await load('/src/generated/realTrackLines.ts')).REAL_TRACK_LINE_DELTAS)) realTrack.setRealTrackLine(id, { terminus: l.terminus, inbound: undelta(l.inbound), outbound: undelta(l.outbound) })
 await (await load('/src/world/legScape.ts')).loadScapes()
 for (const id of process.argv.slice(2)) {
   const path = `public/stations/${id}.terrain.json`, terrain = JSON.parse(readFileSync(path, 'utf8')), kit = JSON.parse(readFileSync(`public/stations/${id}.json`, 'utf8'))

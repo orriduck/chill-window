@@ -139,7 +139,7 @@ export interface KitPlacer {
   /** Rail top on the deck of a viaduct at line coordinates [along, left], undefined beside it. */
   deckY?(along: number, left: number): number | undefined
   /** Beside a surveyed line: its rail top, metres to its left, how far the measured ground stands over the rail, and whether the line is in a cover. */
-  surveyed?(x: number, z: number): { railY: number; left: number; over: number; cover: boolean } | null
+  surveyed?(x: number, z: number): { railY: number; left: number; over: number; cover: boolean; openM?: number } | null
   /** Level of a mapped river at station coordinates. */
   waterY?(a: number, l: number): number | undefined
   /** The surveyed line by the distances of its `trackside` data, like `line`: past the fold `foldS` of a reversing station, else along from the stop. */
@@ -2383,16 +2383,43 @@ const RAIL_PIER_CLEAR_M = 3.4
 export function* buildRailWorks(graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion, acc: Acc): Generator<void, void, void> {
   for (const m of graph.mouths ?? []) emitRailMouth(acc, m, placer)
   yield
+  emitRailWalls(acc, graph, placer)
+  yield
   emitRailDecks(acc, graph, placer, ex)
+}
+
+/** Retaining walls beside tracks that run high over the line. */
+function emitRailWalls(acc: Acc, graph: KitTrackGraph, placer: KitPlacer): void {
+  const face = rgb(CAST_WALL_COLOUR), cap = rgb(BRIDGE_CONCRETE_COLOUR), out = RAIL_DECK_HALF_M + 0.6
+  for (const { pts } of graph.runs) {
+    const at = (k: number, f: number) => {
+      const p = pts[k], a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = ((b.z - a.z) / l) * f, nz = (-(b.x - a.x) / l) * f
+      return { p, nx, nz, foot: placer.ground(p.x + nx * out, p.z + nz * out).low - 0.6, top: p.y + 0.15 }
+    }
+    for (let k = 1; k < pts.length; k++) {
+      const f = pts[k].wall ?? pts[k - 1].wall
+      if (!f) continue
+      const a = at(k - 1, f), b = at(k, f)
+      const quad = (off: readonly [number, number], y: readonly [number, number, number, number], n: [number, number, number], c: [number, number, number], cast: boolean) => {
+        const v = ([[a, off[0], y[0]], [b, off[0], y[1]], [b, off[1], y[2]], [a, off[1], y[3]]] as const).map(([e, l, h]) => pushVert(acc, e.p.x + e.nx * l, h, e.p.z + e.nz * l, ...n, c, cast ? EDGE_CONCRETE_CODE : SURF_PLAIN, cast ? e.p.along : 0, cast ? h - e.p.y + 2 : 0))
+        orientTri(acc, v[0], v[1], v[2], n)
+        orientTri(acc, v[0], v[2], v[3], n)
+      }
+      quad([out, out], [a.foot, b.foot, b.top, a.top], [a.nx, 0, a.nz], face, true)
+      quad([out, out - 0.35], [a.top, b.top, b.top, a.top], [0, 1, 0], cap, false)
+      quad([out - 0.35, out - 0.35], [a.top - 0.6, b.top - 0.6, b.top, a.top], [-a.nx, 0, -a.nz], cap, false)
+    }
+  }
 }
 
 /** Concrete deck and piers under the tracks of a railway bridge. */
 function emitRailDecks(acc: Acc, graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion): void {
-  const runs = graph.runs.filter((r) => r.pts.some((p) => (p.rise ?? 0) > RAIL_DECK_MIN_RISE_M))
+  const onDeck = (p: { rise?: number; span?: boolean }) => p.span || (p.rise ?? 0) > RAIL_DECK_MIN_RISE_M
+  const runs = graph.runs.filter((r) => r.pts.some(onDeck))
   if (!runs.length) return
   const cell = (v: number) => Math.floor(v / KIT_TRACK_STEP_M), low = new Map<string, [number, number][]>()
   for (const r of graph.runs) for (const p of r.pts) {
-    if ((p.rise ?? 0) > RAIL_DECK_MIN_RISE_M) continue
+    if (onDeck(p)) continue
     const k = `${cell(p.x)},${cell(p.z)}`
     low.set(k, [...(low.get(k) ?? []), [p.x, p.z]])
   }
@@ -2409,7 +2436,7 @@ function emitRailDecks(acc: Acc, graph: KitTrackGraph, placer: KitPlacer, ex: Ki
     let next = RAIL_PIER_PITCH_M / 2
     for (let k = 1; k < run.pts.length; k++) {
       const a = run.pts[k - 1], b = run.pts[k]
-      if (Math.max(a.rise ?? 0, b.rise ?? 0) <= RAIL_DECK_MIN_RISE_M) continue
+      if (!onDeck(a) && !onDeck(b)) continue
       const perp = (i: number): [number, number] => {
         const p = run.pts[Math.max(0, i - 1)], q = run.pts[Math.min(run.pts.length - 1, i + 1)], l = Math.hypot(q.x - p.x, q.z - p.z) || 1
         return [(q.z - p.z) / l, -(q.x - p.x) / l]
@@ -2420,7 +2447,8 @@ function emitRailDecks(acc: Acc, graph: KitTrackGraph, placer: KitPlacer, ex: Ki
         orientTri(acc, v[0], v[1], v[2], n)
         orientTri(acc, v[0], v[2], v[3], n)
       }
-      const h = RAIL_DECK_HALF_M, top = 0.45, foot = -RAIL_DECK_DEPTH_M
+      // Beside other tracks a parapet would stand in their ballast.
+      const h = RAIL_DECK_HALF_M, top = a.span || b.span ? 0 : 0.45, foot = -RAIL_DECK_DEPTH_M
       for (const f of [-1, 1]) {
         quad(f * h, foot, f * h, top, [f * pa[0], 0, f * pa[1]], rgb(CAST_WALL_COLOUR), true)
         quad(f * (h - 0.25), 0, f * (h - 0.25), top, [-f * pa[0], 0, -f * pa[1]], colour)
@@ -2685,11 +2713,23 @@ const LINE_DECK_TOP_M = -0.62
 const LINE_DECK_DEPTH_M = 1.1
 const LINE_DECK_RAIL_M = 1.1
 const LINE_PIER_PITCH_M = 20
+/** Less than from a running track to the edge of its deck. */
+const LINE_DECK_SHARED_M = 4.2
 /** The wing wall beside an abutment holds the bank. It ends lower than the deck. */
 const LINE_WING_M = 2.3
 
-/** Bridges of the game line over the streets and streams of `openings` ([start, end, ground over the rail], along the line). */
-export function buildLineBridges(placer: KitPlacer, acc: Acc, openings: readonly (readonly [number, number, number])[]): void {
+/** Bridges of the game line over the streets and streams of `openings` ([start, end, ground over the rail], along the line). No railing stands where a mapped track of `rails` shares the bridge. */
+export function buildLineBridges(placer: KitPlacer, acc: Acc, openings: readonly (readonly [number, number, number])[], rails: StationKitData['rails'] = []): void {
+  const beside = (x: number, z: number) => {
+    const a = (x * placer.fx + z * placer.fz) * 10, l = (x * placer.lx + z * placer.lz) * 10
+    return rails.some((r) => {
+      for (let i = 2; i < r.length; i += 2) {
+        const da = r[i] - r[i - 2], dl = r[i + 1] - r[i - 1], t = Math.min(1, Math.max(0, ((a - r[i - 2]) * da + (l - r[i - 1]) * dl) / (da * da + dl * dl || 1)))
+        if (Math.hypot(a - r[i - 2] - da * t, l - r[i - 1] - dl * t) < LINE_DECK_SHARED_M * 10) return true
+      }
+      return false
+    })
+  }
   const concrete = rgb(CAST_WALL_COLOUR), steel = rgb(0x4d555a)
   const right = TERMINUS_TRACK_SPACING_M + LINE_DECK_SIDE_M
   const mid = (right - LINE_DECK_SIDE_M) / 2, half = (right + LINE_DECK_SIDE_M) / 2
@@ -2705,6 +2745,7 @@ export function buildLineBridges(placer: KitPlacer, acc: Acc, openings: readonly
       box(acc, c.x, c.z, c.dx, c.dz, len / 2 + 0.25, half, c.y + LINE_DECK_TOP_M - LINE_DECK_DEPTH_M, c.y + LINE_DECK_TOP_M, concrete, EDGE_CONCRETE_CODE)
       for (const side of [-LINE_DECK_SIDE_M, right]) {
         const e = at(a + (k + 0.5) * len, side)
+        if ([0, 0.5, 1].some((f) => { const q = at(a + (k + f) * len, side); return beside(q.x, q.z) })) continue
         box(acc, e.x, e.z, e.dx, e.dz, len / 2 + 0.25, 0.18, e.y + LINE_DECK_TOP_M, e.y - 0.1, concrete, EDGE_CONCRETE_CODE)
         for (const h of [0.45, LINE_DECK_RAIL_M]) box(acc, e.x, e.z, e.dx, e.dz, len / 2 + 0.25, 0.03, e.y + h - 0.16, e.y + h - 0.1, steel, SURF_PLAIN)
         for (let u = 0; u < len; u += 2) {

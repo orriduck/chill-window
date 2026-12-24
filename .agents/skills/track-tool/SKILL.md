@@ -139,7 +139,7 @@ Look at a join: `node scripts/probe-track-joins.mjs --url <dev server> --station
 - Grass and yard plants need the new track lines too (`trackClearance.ts`).
 - Where a kit rail meets the game rail, compare height and direction, not only position. A track that ends on the game track at an angle keeps that angle (`bendAtSwitch`).
 - A track steeper than 1 : 4 against the line passes over or under it. Do not draw it level.
-- Tracks that all stop on one line are the edge of the data. The `rails` command keeps the tracks near the real line out to 10.5 km (`railM`).
+- Tracks that all stop on one line are the edge of the data. The `rails` command keeps the tracks near the real line out to 10.5 km (`railM`; Zürich 13.3 km, `--line-m`).
 - A new kit field is missing in the game until `bakeGlb.mjs` lists it. Read a pack kit through `unpackKitRows`.
 - The bake and the game must read one line height. The two lines of a reversing station keep one height for 1.17 km past the fold (`evaluateElevation`), or the land buries the yard.
 - A measured line needs plan, rail height and ground that agree. Move the general land with the rail (`evaluateSurveyLift`), hide the general water below it (`lowM`), and carry bridges from rim to rim (`carryDecksOverCuttings`).
@@ -156,3 +156,11 @@ Look at a join: `node scripts/probe-track-joins.mjs --url <dev server> --station
 - 3D sleepers of the running lines end 320 m from the middle of the train. A camera farther ahead sees none.
 - A street under or over a yard stops at the first track (`betweenTracks`).
 - The check list measures along the axis of the stop, not along the line. On a curve the two differ.
+- New tracks beside a finished line meet things made for an empty bank: deck ends, banks up to a deck, stairs, masts, railings, tunnel mouths. Look at each one, from the seat and from above.
+- A railing beside the line has two builders: `buildLineBridges` in the bake and the guardrail in `RailwayContinuity`. Change both.
+- The ground model has no roofs and no bridges. Over a cover or a street it gives the lower level, and the tracks sink. Take the roof (`coverRoof`), or the line height at an opening (`onBridge`).
+- A picture hides a pier that ends 1 m over the ground. Measure in the running game: the foot of each wall against the drawn land, a road or bed without an underside, a pier inside a track. Solid abutments and yard masts give false hits.
+- Ballast down to low ground beside the line hangs as a thin sheet. A deck (`span`) or a retaining wall (`wall`) must carry it.
+- `gl` and the kit placer count left of the train as positive. `lat` in crossings and trackside counts right as positive.
+- Keep the old `trees` of the kit after a `kit` run that is only about tracks. Else thousands of trees move.
+- A step at a switch comes from the levelling of the graph, not from the cuts. Do not tune `GRADE` or `MAX_CUT` in `trackCuts.mjs` for it.

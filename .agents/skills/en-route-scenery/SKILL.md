@@ -100,6 +100,17 @@ npm run verify:route-stability
   - A small town needs `gardenCover` (0.3) in its kit file, else its open ground is paving.
   - The towns on a measured line are the real OSM houses (`legtowns.py`, `LegTowns.ts`) in the facade material of the kits, one mesh per 3 km. The city then thins out as the map does, at fewer draw calls than the model villages it replaced.
   - Blade grass must read what the terrain shader paints (`roadSplatGrassShare`), else it grows on the roads. After a jump wait for the kit (about 10 s) before you judge the grass.
+  - Crossings (`legcrossings.py`): first read the printed heights. Level crossings near 0 m prove the datum. If they are off, stop there.
+  - The survey has no bridge for a foot subway. Its place comes from the map, as a range in `subways`.
+  - A street under the line can meet a steep far side. Limit its fall (`UNDER_FALL_M`), or it dives into a pit.
+  - One bridge over several streets belongs to the widest. Else two decks lie in one place.
+  - The tide band of the concrete is for water. A cover in a city needs the dry concrete.
+  - A foot takes the lowest ground below its whole width, and of the stream beside it, not the ground at its middle. Else it hangs over a slope or over water.
+  - Samples of a street are 3 m apart. Interpolate the place of a pier: the nearest sample put one on the sleepers.
+  - A pier stands along the track. Across a skewed street it reaches into the track.
+  - Put a stair house only where no mapped house, track or street stands.
+  - Look at a crossing from the front view about 80 m before it, and from above. The side window passes it too fast to show a fault.
+  - After a rebuild start the preview again: it keeps the old file list, and the new files give 404.
   - Sample far points with `evaluateWorldSurface`, not `evaluateCorridorPoint`: the second one trusts the given lateral.
 - **Traps of a measured line** (Sargans to Innsbruck #534, #535, Innsbruck to Salzburg):
   - **No trees and no grass** means the rail is under game height 0, where the game expects water. A line that falls a long way needs a higher `overM` on the stop at its top. Print the lowest rail of the leg first; keep it over 12 m.
