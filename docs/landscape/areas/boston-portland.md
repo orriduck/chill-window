@@ -98,3 +98,11 @@ The table above is the state before the fixes.
 - **One frame of 50 ms now and then.** Seen in 6 of 8 runs near Worcester (at km 70.9, 71.1 and 71.3; one of the six was 83 ms) and at km 41 and 48. The traced frames had only 6 to 10 ms of work on the processor. Four later runs of 24 s, at km 47.6 and 70.6 and at two places on the world loop, had none. So it does not belong to one place. The cause is not found; other programs also loaded the machine.
 - Photos of Bradford and Haverhill.
 - Rail height and ground: the line is level at the height of South Station. Cuttings at Newtonville, West Newton, Auburndale and Wellesley need a survey (package A of the method).
+
+## Portland platform access and distance, 2026-12-24
+
+The walk from the depot to the train was absent. [OSM way 660608296](https://www.openstreetmap.org/way/660608296) is a covered footway with layer −1. The station compiler dropped it with the underground paths. [NNEPRA's location plan and platform photos, pages 35–39](https://www.nnepra.com/wp-content/uploads/2025/06/RFQ25-PTC-Platform-Rehab-12.pdf#page=35), show an above-ground passage with an open apron leading to the platform. The path shares node 6184979930 with platform 262115373. The parallel uncovered path 1448461660 stays separate.
+
+Only the identified way gets a roof. The compiler uses the seven mapped points and joins the bays at each bend. The existing station parts represent the cover with pale panels and posts. Width 3.2 m and underside height 3.35 m are estimates. The last 16 m of the map line stay open to account for the apron and the platform's offset around the game's second track. The plan does not resolve the enclosed walls, ramp gradient or exact support positions. All pre-existing footprints remain in place.
+
+The station sequence counts the full run via Worcester. From the existing [rail geometry](../../../src/world/boston/portland/geometry.ts) the two arms measure 72,144.177 m and 238,847.540 m to the coach stop, 60 m short of the Portland map point. Their sum sets the line file to 310,992 m. The shared 120 m grid yields 310,955 m on the circuit. Neither the train stop nor the survey moves. These data alone do not connect the two motion systems at Boston.

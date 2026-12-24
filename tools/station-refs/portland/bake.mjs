@@ -62,6 +62,35 @@ function building(tags, sizeM2, id) {
 
 const ROAD_W = { motorway: 11, trunk: 9, primary: 9, secondary: 8.5, tertiary: 8, residential: 7, unclassified: 6.5, busway: 7, service: 4.5 }
 
+// At Portland the enclosed approach is tagged layer=-1 under the roof. NNEPRA's
+// platform figures 1 and 2 show the path above ground and an open entrance slab.
+// Only this mapped walk is included. Keep other below-grade ways out of the plan.
+function coveredWalk(plan, row, { widthM, heightM, openEndM }) {
+  plan.paths.push(flat(row))
+  // Leave the slab and the approach to the platform clear. The game has a second
+  // track here, so the platform and the start of its canopy sit further inland.
+  const length = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1])
+  const run = row.slice(1).map((b, i) => length(row[i], b))
+  const unit = run.map((m, i) => row[i + 1].map((x, k) => (x - row[i][k]) / m))
+  let remaining = run.reduce((sum, m) => sum + m, 0) - openEndM
+  // The two bays at a bend share one mitre, including at the turn outside the depot.
+  function edge([x, z], [dx, dz], [ex, ez] = [dx, dz]) {
+    const w = widthM / (2 * (1 + dx * ex + dz * ez))
+    return [-1, 1].map(side => [x - side * (dz + ez) * w, z + side * (dx + ex) * w])
+  }
+  let a = edge(row[0], unit[0])
+  for (let i = 0; i < run.length && remaining > 0; i++) {
+    const m = Math.min(run[i], remaining), bays = Math.ceil(m / 6)
+    for (let k = 1; k <= bays; k++) {
+      const at = row[i].map((x, j) => x + unit[i][j] * m * k / bays)
+      const b = edge(at, unit[i], k === bays && m === run[i] ? unit[i + 1] : undefined)
+      plan.buildings.push({ p: flat([a[0], b[0], b[1], a[1]]), kind: 'roof', h: heightM, color: '#d8dcd9' })
+      a = b
+    }
+    remaining -= m
+  }
+}
+
 function bake(site, elements) {
   const lat0 = site.trackLat, lon0 = site.trackLon, kx = 111195 * Math.cos(lat0 * Math.PI / 180)
   const local = g => g.filter(Boolean).map(p => [-(p.lon - lon0) * kx, (p.lat - lat0) * 111195])
@@ -87,6 +116,10 @@ function bake(site, elements) {
     else if (t.natural === 'water' && closed(p)) plan.water.push(flat(p.slice(0, -1)))
     else if (/^(fence|wall|retaining_wall)$/.test(t.barrier ?? '')) plan.fences.push(flat(p))
     else if (t.highway) {
+      if (spec.coveredWalk?.way === e.id && t.highway === 'footway' && t.covered === 'yes' && !t.tunnel) {
+        coveredWalk(plan, p, spec.coveredWalk)
+        continue
+      }
       // The Framingham cut carries both directions of the Pike in the same grade-separated model.
       if (['r2-lansdowne', 'r2-boston-landing'].includes(site.pack) && t.ref === 'I 90' && t.highway === 'motorway') continue
       if (t.tunnel || Number(t.layer) < 0 || t.highway === 'construction' || t.indoor === 'yes') continue
