@@ -13,6 +13,8 @@ export const PASSING_SHAPE_MODELS: Readonly<Record<PassingShapeId, { loco: Model
 
 const SHARED_EXPRESS_ASSET_PACK: RollingStockAssetPack = {
   seatModel: 'armchair',
+  standardSeatModel: 'seat-second',
+  counterModel: 'cafe-counter',
   locomotiveModel: 'locomotive',
   saloonModel: 'coach-lounge',
   sleeperModel: 'coach-sleeper',
@@ -264,7 +266,9 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       ...SHARED_EXPRESS_ASSET_PACK,
       locomotiveModel: 'cr220j-power',
       saloonModel: 'cr220j-coach',
-      seatModel: 'seat-cr220j'
+      seatModel: 'seat-cr220j',
+      standardSeatModel: 'seat-cr220j-standard',
+      counterModel: 'cafe-cr220j'
     },
     passingShape: 'cr220j'
   },
@@ -307,7 +311,9 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       ...SHARED_EXPRESS_ASSET_PACK,
       locomotiveModel: 'avelia-power',
       saloonModel: 'avelia-coach',
-      seatModel: 'seat-avelia'
+      seatModel: 'seat-avelia',
+      standardSeatModel: 'seat-avelia-standard',
+      counterModel: 'cafe-avelia'
     },
     passingShape: 'avelia-liberty'
   },
@@ -350,7 +356,9 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       ...SHARED_EXPRESS_ASSET_PACK,
       locomotiveModel: 'inoui-power',
       saloonModel: 'inoui-coach',
-      seatModel: 'seat-inoui'
+      seatModel: 'seat-inoui',
+      standardSeatModel: 'seat-inoui-standard',
+      counterModel: 'cafe-inoui'
     },
     passingShape: 'tgv-m'
   }

@@ -1154,7 +1154,10 @@ export class TrainMaterialPalette {
       if (!src) return
       const key = (src.name || '').toLowerCase().replace(/\.\d+$/, '')
 
-      if (key === 'theme_wood' || key === 'theme_wainscot') {
+      if (key === 'theme_wood' && this.modelId === 'cr220j-fuxing') {
+        obj.material = this.seatVeneer
+        obj.castShadow = false
+      } else if (key === 'theme_wood' || key === 'theme_wainscot') {
         obj.material = this.walnut
         obj.castShadow = false
       } else if (key === 'theme_floor') {

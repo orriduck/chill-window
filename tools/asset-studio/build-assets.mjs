@@ -211,6 +211,8 @@ async function main() {
     runBlenderScript(blenderBin, resolve(BLENDER_DIR, 'build_fleet.py'), [MODELS_DIR])
     const fleet = [
       ...['avelia', 'inoui', 'cr220j'].flatMap(id => ['power', 'coach'].map(part => 'train/' + id + '-' + part + '.glb')),
+      ...['avelia', 'inoui', 'cr220j'].flatMap(id => [`interior/seat-${id}-standard.glb`, `interior/cafe-${id}.glb`]),
+      'interior/cr200j-wy.glb', 'interior/cr200j-we.glb',
       'train/compartment-wall.glb', 'interior/sleeper-six.glb', 'interior/cabin-modules.glb',
       ...['avelia', 'inoui', 'cr220j', 'quiet', 'family', 'second'].map(id => 'interior/seat-' + id + '.glb')
     ]
@@ -259,7 +261,7 @@ async function main() {
         'meshopt.encoder': MeshoptEncoder
       })
     for (const rel of toOptimizeRel) {
-      const r = await optimizeGlbFile(resolve(MODELS_DIR, rel), { io, level: fleetFiles.has(rel) ? 'high' : 'medium' })
+      const r = await optimizeGlbFile(resolve(MODELS_DIR, rel), { io, level: fleetFiles.has(rel) || WAVE1_TRAIN_FILES.includes(rel) ? 'high' : 'medium' })
       const pct = r.beforeBytes > 0 ? (100 * (1 - r.afterBytes / r.beforeBytes)).toFixed(1) : '0.0'
       console.log(
         `  [opt] ${r.file.padEnd(32)} ${(r.beforeBytes / 1024).toFixed(1).padStart(7)} KB -> ${(r.afterBytes / 1024).toFixed(1).padStart(6)} KB (-${pct}%)`
