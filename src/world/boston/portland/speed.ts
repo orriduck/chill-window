@@ -1,5 +1,6 @@
+import { bostonLimit, SOUTH_S } from '../BostonDeparture'
 import { curveSpeeds } from '../../curveSpeed'
-import { eastReach, westReach, type Leg } from './track'
+import { eastReach, split, westReach, type Leg } from './track'
 import { portlandGeometry as rail } from './geometry'
 import { portlandStationSites } from './route'
 
@@ -42,7 +43,22 @@ function build(leg: Leg) {
     }
     i = j + 1
   }
-  const order = Array.from({ length: count }, (_, i) => leg === 'north' ? i : count - 1 - i)
+  // Curves and train clearance are shared. Braking and time to go depend on the leading cab.
+  const out = envelope(start, squared, leg === 'north')
+  // On the way back start braking before the shared Tower 1 throat.
+  if (leg === 'worcester') {
+    for (let i = 0; i * STEP_M <= split; i++)
+      squared[i] = Math.min(squared[i], (bostonLimit(SOUTH_S - i * STEP_M) / 3.6) ** 2)
+  }
+  return {
+    out,
+    back: envelope(start, squared, leg !== 'north'),
+  }
+}
+
+function envelope(start: number, limits: Float64Array, decreasing: boolean) {
+  const squared = limits.slice(), count = squared.length
+  const order = Array.from({ length: count }, (_, i) => decreasing ? i : count - 1 - i)
   for (let k = 1; k < count; k++) {
     squared[order[k]] = Math.min(squared[order[k]], squared[order[k - 1]] + 2 * LINE_BRAKE_MPS2 * STEP_M)
   }
@@ -63,19 +79,19 @@ function build(leg: Leg) {
 
 const profiles = { worcester: build('worcester'), north: build('north') }
 
-function sample(leg: Leg, d: number, values: 'squared' | 'seconds'): number {
-  const profile = profiles[leg]
+function sample(leg: Leg, d: number, values: 'squared' | 'seconds', back: boolean): number {
+  const profile = profiles[leg][back ? 'back' : 'out']
   const x = Math.min(profile.count - 1, Math.max(0, (d - profile.start) / STEP_M))
   const i = Math.min(profile.count - 2, Math.floor(x))
   const row = profile[values]
   return row[i] + (row[i + 1] - row[i]) * (x - i)
 }
 
-export const portlandLimitMs = (leg: Leg, d: number): number => Math.sqrt(sample(leg, d, 'squared'))
+export const portlandLimitMs = (leg: Leg, d: number, back = false): number => Math.sqrt(sample(leg, d, 'squared', back))
 
-export function portlandSecondsLeft(leg: Leg, d: number, speedMs: number): number {
-  const limit = portlandLimitMs(leg, d)
-  const left = leg === 'north' ? d - rail.end : rail.stop - d
+export function portlandSecondsLeft(leg: Leg, d: number, speedMs: number, back = false): number {
+  const limit = portlandLimitMs(leg, d, back)
+  const left = (leg === 'north') !== back ? d - (back ? 0 : rail.end) : rail.stop - d
   if (left <= limit * limit / (2 * STOP_BRAKE_MPS2)) return 2 * left / Math.max(0.5, speedMs)
-  return sample(leg, d, 'seconds') + Math.max(0, limit - speedMs) ** 2 / (2 * LINE_PULL_MPS2 * limit)
+  return sample(leg, d, 'seconds', back) + Math.max(0, limit - speedMs) ** 2 / (2 * LINE_PULL_MPS2 * limit)
 }

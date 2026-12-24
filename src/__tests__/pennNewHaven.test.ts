@@ -8,18 +8,22 @@ import { evaluateElevation, isSurveyedCover, surveyedTunnelFactor } from '../wor
 const penn = GLOBAL_STATIONS.findIndex((s) => s.id === 'new-york-penn')
 const haven = GLOBAL_STATIONS.findIndex((s) => s.id === 'new-haven-union')
 const providence = GLOBAL_STATIONS.findIndex((s) => s.id === 'providence')
+const boston = GLOBAL_STATIONS.findIndex((s) => s.id === 'boston-south')
+const portland = GLOBAL_STATIONS.findIndex((s) => s.id === 'portland-me')
 const stop = getStationStopS(penn + 1)
 
 describe('Penn to Providence via New Haven', () => {
   it('offers both directions and keeps unfinished legs closed', () => {
-    expect(sectionAhead(penn, 1)).toEqual([penn, haven, providence, providence + 1])
+    expect(sectionAhead(penn, 1)).toEqual([penn, haven, providence, boston, portland])
     expect(sectionAhead(haven, -1)).toEqual([haven, penn])
     expect(isStationOpen(penn - 1)).toBe(false)
     expect(sectionAhead(providence, -1)).toEqual([providence, haven, penn])
-    expect(isStationOpen(providence + 2)).toBe(false)
+    expect(sectionAhead(portland, -1)).toEqual([portland, boston, providence, haven, penn])
+    expect(isStationOpen(portland + 1)).toBe(false)
     expect(isRideOpen(stop + 40_000)).toBe(true)
     expect(isRideOpen(getStationStopS(haven + 1) + 1_000)).toBe(true)
-    expect(isRideOpen(getStationStopS(providence + 2) + 1_000)).toBe(false)
+    expect(isRideOpen(getStationStopS(boston + 1) + 1_000)).toBe(true)
+    expect(isRideOpen(getStationStopS(portland + 1) + 1_000)).toBe(false)
   })
 
   it('keeps survey distances without shortening the Boston approach', () => {

@@ -3,7 +3,8 @@ import { Vector3 } from 'three/webgpu'
 import { advanceMotionInBackground } from '../core/backgroundAdvance'
 import { PortlandMotion, TURN_SEC } from '../stations/PortlandMotion'
 import { PORTLAND_ROUTE_ID, loadPersistedJourneyProgress, savePersistedJourneyProgress } from '../store/trainStore'
-import { SOUTH, SOUTH_S } from '../world/boston/BostonService'
+import { sceneryShift, LEG_GRID_M } from '../world/GlobalRailNetwork'
+import { PORTLAND_S, SOUTH, SOUTH_S } from '../world/boston/BostonService'
 import { portlandGeometry as rail } from '../world/boston/portland/geometry'
 import { PORTLAND_MAX_MS, portlandLimitMs } from '../world/boston/portland/speed'
 import { WorldSpline } from '../world/WorldSpline'
@@ -26,7 +27,7 @@ describe('Boston–Portland in the normal ride', () => {
     motion.step(240)
     expect(motion.s).toBeLessThan(SOUTH_S)
     motion = reload(motion)
-    expect(motion.bostonProgress().route).toBe(PORTLAND_ROUTE_ID)
+    expect(motion.bostonProgress()?.route).toBe(PORTLAND_ROUTE_ID)
     while (motion.stage !== 'secured') expect(motion.step(1).arrivedAtStation).toBeUndefined()
     const spline = new WorldSpline(motion.s)
     spline.bostonDeparture = true
@@ -54,30 +55,33 @@ describe('Boston–Portland in the normal ride', () => {
     expect(motion.speedMs).toBeGreaterThan(15)
     expect(motion.speedMs).toBeLessThanOrEqual(portlandLimitMs('north', motion.portlandRoute.distance) + 0.05)
     motion = reload(motion)
-    const visited = advanceMotionInBackground(motion, 24 * 3600)
-    expect(visited.stationsPassed).toBe(1)
-    expect(motion.atServiceEnd()).toBe(true)
+    const visits: string[] = []
+    for (let i = 0; i < 900 && !visits.length; i++) advanceMotionInBackground(motion, 10, id => visits.push(id))
+    expect(visits).toEqual(['portland-me'])
+    expect(motion.atServiceEnd()).toBe(false)
     expect(motion.getSnapshot().doorsOpen).toBe(false)
     expect(motion.portlandRoute.journeyDistance).toBeCloseTo(311_051.717 - 60, 2)
     const geo = motion.portlandRoute.geo(new Vector3())
     expect(Math.hypot(geo.lat - 43.6533124, (geo.lon + 70.2913568) * Math.cos(43.65 * Math.PI / 180)) * 111_195).toBeCloseTo(60, 0)
     const finalS = motion.s
-    motion.departNow()
+    expect(motion.toggleHold()).toBe(true)
     expect(reload(motion).s).toBe(finalS)
-    const roundoff = motion.bostonProgress()
+    const roundoff = motion.bostonProgress()!
     expect(roundoff.route).toBe(PORTLAND_ROUTE_ID)
     if (roundoff.route !== PORTLAND_ROUTE_ID) throw new Error('Missing Portland save')
     // Browser and Node may round the long surveyed path at different final bits.
     const crossRuntimeSave = { ...roundoff, d: roundoff.d + 0.000001 }
     const reloaded = new PortlandMotion(finalS, 192, crossRuntimeSave)
-    expect(reloaded.atServiceEnd()).toBe(true)
+    expect(reloaded.hold).toBe(true)
+    expect(reloaded.departNow().departedFromStation?.stationId).toBe('portland-me')
+    expect(reloaded.getNextStation().stationId).toBe('boston-south')
     expect(reloaded.s).toBe(finalS)
   })
 
   it('shows one ride from Boston to Portland, at line speed, with one arrival', () => {
     const motion = new PortlandMotion(SOUTH_S, 192)
     motion.departNow()
-    const total = motion.secondsToPortland()
+    const total = motion.secondsToDestination()
     let seconds = 0, last = Infinity, worst = 0, arrived: string | undefined
     const fastest = { worcester: 0, north: 0 }, approaching: string[] = []
     while (!arrived && seconds < 5 * 3600) {
@@ -92,7 +96,7 @@ describe('Boston–Portland in the normal ride', () => {
         throw new Error(`Another stop is on show at ${motion.portlandRoute.distance}`)
       }
       last = snap.distanceToNextStationM
-      worst = Math.max(worst, Math.abs(total - seconds - motion.secondsToPortland()))
+      worst = Math.max(worst, Math.abs(total - seconds - motion.secondsToDestination()))
       if (motion.stage === 'launch') continue
       if (motion.accelerationMs2 < -0.5201) throw new Error(`Hard brake at ${motion.portlandRoute.distance}`)
       if (motion.speedMs > portlandLimitMs(leg, motion.portlandRoute.distance) + 0.05) {
@@ -121,7 +125,7 @@ describe('Boston–Portland in the normal ride', () => {
     for (const [stage, d, speedMs] of [['end', rail.site, 0], ['north', rail.site + 20.5, 3]] as const) {
       const motion = new PortlandMotion(SOUTH_S - d, 192, { route: PORTLAND_ROUTE_ID, stage, d, direction: -1, next: SOUTH + 2,
         carry: 0, phase: stage === 'end' ? 'dwelling' : 'braking', speedMs, dwell: 0, hold: stage === 'end' })
-      expect(motion.atServiceEnd()).toBe(true)
+      expect(motion.atServiceEnd()).toBe(false)
       expect(motion.portlandRoute.distance).toBe(rail.end)
       expect(motion.speedMs).toBe(0)
       expect(reload(motion).s).toBe(motion.s)
@@ -136,11 +140,11 @@ describe('Boston–Portland in the normal ride', () => {
         carry: 0.25, phase: 'cruising', speedMs: 10 * 0.44704, dwell: 0, hold: false })
       expect(motion.portlandRoute.distance).toBe(d)
       expect(motion.stage).toBe(stage)
-      const eta = motion.secondsToPortland()
+      const eta = motion.secondsToDestination()
       motion.step(120)
       expect(motion.speedMs).toBeGreaterThan(10 * 0.44704)
-      expect(eta - motion.secondsToPortland()).toBeGreaterThan(110)
-      expect(eta - motion.secondsToPortland()).toBeLessThan(130)
+      expect(eta - motion.secondsToDestination()).toBeGreaterThan(110)
+      expect(eta - motion.secondsToDestination()).toBeLessThan(130)
     }
   })
 
@@ -162,4 +166,68 @@ describe('Boston–Portland in the normal ride', () => {
     expect(new PortlandMotion(SOUTH_S - 500, 192, old).s).toBe(SOUTH_S - 500)
     expect(new PortlandMotion(SOUTH_S - 4_000, 192, old).s).toBe(SOUTH_S)
   })
+})
+
+describe('Return from Portland Transportation Center', () => {
+  it('counts the full line and saves both arms from Boston even where other legs overlap', () => {
+    const motion = new PortlandMotion(PORTLAND_S, 192)
+    expect(Math.abs(PORTLAND_S - SOUTH_S - (2 * rail.stop - rail.end))).toBeLessThanOrEqual(LEG_GRID_M / 2)
+    expect(motion.s).toBe(SOUTH_S - rail.end)
+    for (const d of [rail.stop, 10_000, 0, -78_000, rail.end]) {
+      const s = SOUTH_S - d
+      let stored = ''
+      savePersistedJourneyProgress({ routeDistanceM: s, boston: motion.bostonProgress(), visitedStationIds: [] },
+        { setItem: (_, value) => { stored = value } })
+      expect(JSON.parse(stored).routeDistanceM).toBeCloseTo(s - sceneryShift(SOUTH_S), 1)
+      expect(loadPersistedJourneyProgress({ getItem: () => stored })?.routeDistanceM).toBeCloseTo(s, 1)
+    }
+  })
+
+  it('boards Portland, changes ends twice and brakes into South before leaving for Providence', () => {
+    let motion = new PortlandMotion(PORTLAND_S, 192)
+    expect(motion.getCurrentStation()?.stationId).toBe('portland-me')
+    expect(motion.heading).toBe(-1)
+    expect(motion.hold).toBe(false)
+    motion = reload(motion)
+    expect(motion.step(motion.dwellDurationSec + 1).departedFromStation?.stationId).toBe('portland-me')
+    const eta = motion.secondsToDestination()
+    const calls: string[] = [], approaches: string[] = [], stages: string[] = []
+    let last = Infinity, worst = 0, sec = 0
+    while (motion.bostonDeparture && sec < 12_000) {
+      const event = motion.step(1 / 45)
+      sec += 1 / 45
+      if (event.arrivedAtStation) calls.push(event.arrivedAtStation.stationId)
+      if (event.approachingStation) approaches.push(event.approachingStation.stationId)
+      if (!motion.bostonDeparture) break
+      const { leg, distance } = motion.portlandRoute
+      if (motion.stage !== stages.at(-1)) {
+        stages.push(motion.stage)
+        motion = reload(motion)
+        expect(motion.portlandRoute.distance).toBeCloseTo(distance, 6)
+        expect(motion.getNextStation().stationId).toBe('boston-south')
+        expect(motion.heading).toBe(leg === 'north' ? -1 : 1)
+      }
+      const snap = motion.getSnapshot()
+      if (snap.distanceToNextStationM > last || snap.phase === 'dwelling') throw Error('Unexpected stop or distance')
+      last = snap.distanceToNextStationM
+      if (snap.accelerationMs2 < -0.5201 || snap.speedMs > portlandLimitMs(leg, distance, true) + 0.05)
+        throw Error('Brake or curve limit at ' + distance)
+      worst = Math.max(worst, Math.abs(eta - sec - motion.secondsToDestination()))
+    }
+    expect(stages).toEqual(['north', 'secured', 'changed', 'west'])
+    expect(approaches).toEqual(['boston-south'])
+    expect(calls).toEqual(['boston-south'])
+    expect(worst).toBeLessThan(180)
+    expect(motion.getSnapshot()).toMatchObject({ s: SOUTH_S, speedMs: 0, phase: 'dwelling' })
+    expect(motion.bostonProgress()).toBeUndefined()
+    expect(motion.heading).toBe(-1)
+    const resume = new PortlandMotion(SOUTH_S, 192, undefined, true)
+    resume.resumeAtDistance(SOUTH_S, 16, -1)
+    for (const m of [motion, resume]) {
+      expect(m.departNow().departedFromStation?.stationId).toBe('boston-south')
+      expect(m.getNextStation().stationId).toBe('providence')
+      m.step(0.1)
+      expect(m.s).toBeLessThan(SOUTH_S)
+    }
+  }, 30_000)
 })

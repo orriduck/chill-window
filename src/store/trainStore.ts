@@ -142,8 +142,8 @@ export function loadPersistedJourneyProgress(
 
 /** A saved ride at a closed station starts again at the first station, with its stamps. */
 export function openJourney(saved: PersistedJourneyProgress | null): PersistedJourneyProgress | null {
-  const boston = !saved || saved.boston || saved.restoredAtBoston
-  if (boston ? isStationOpen(PORTLAND - 1) : isRideOpen(saved.routeDistanceM)) return saved
+  // Opening a second section does not move the first station for new riders.
+  if (saved && (saved.boston || saved.restoredAtBoston ? isStationOpen(PORTLAND - 1) : isRideOpen(saved.routeDistanceM))) return saved
   return { routeDistanceM: 0, visitedStationIds: saved?.visitedStationIds ?? ['zurich-hb'], backgroundTrack: saved?.backgroundTrack ?? null }
 }
 

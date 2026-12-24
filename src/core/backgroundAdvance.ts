@@ -1,5 +1,4 @@
 import { APPROACH_TRIGGER_M, type StationMotion } from '../stations/StationMotion'
-import type { PortlandMotion } from '../stations/PortlandMotion'
 
 const MAX_BACKGROUND_GAP_SEC = 24 * 3600
 const MAX_STEP_ITERATIONS = 12_000
@@ -26,19 +25,26 @@ export function advanceMotionInBackground(
     return { movedM: 0, stationsPassed: 0 }
   }
 
-  if ('portlandRoute' in motion) {
-    const startS = motion.s
-    const event = (motion as PortlandMotion).step(Math.min(MAX_BACKGROUND_GAP_SEC, elapsedSec))
-    return { movedM: Math.abs(motion.s - startS), stationsPassed: Number(Boolean(event.arrivedAtStation)) }
-  }
   let remaining = Math.min(MAX_BACKGROUND_GAP_SEC, elapsedSec)
-  const startS = motion.s
+  const startS = motion.s + 2 * motion.backM
   let stationsPassed = 0
   let iterations = 0
 
   while (remaining > 0.001 && iterations < MAX_STEP_ITERATIONS) {
     iterations++
 
+    // The Worcester cab change and the Portland turn both happen off the global spline.
+    if (motion.bostonDeparture && 'portlandRoute' in motion) {
+      const span = motion.hold ? remaining : Math.min(10, remaining)
+      const ev = motion.step(span)
+      remaining -= span
+      if (ev.arrivedAtStation) {
+        iterations = 0
+        stationsPassed++
+        onVisitedStation?.(ev.arrivedAtStation.stationId)
+      }
+      continue
+    }
     if (motion.phase === 'dwelling') {
       if (motion.hold) {
         motion.dwellElapsedSec += remaining
@@ -82,13 +88,16 @@ export function advanceMotionInBackground(
     const ev = motion.step(stepDt)
     remaining -= stepDt
     if (ev.arrivedAtStation) {
+      // A single long absence can span several complete NEC runs. Bound work
+      // between stops, without dropping the remaining time on a later leg.
+      if ('portlandRoute' in motion) iterations = 0
       stationsPassed++
-      if (!motion.bostonDeparture) onVisitedStation?.(ev.arrivedAtStation.stationId)
+      if (!motion.bostonDeparture || 'portlandRoute' in motion) onVisitedStation?.(ev.arrivedAtStation.stationId)
     }
   }
 
   return {
-    movedM: Math.abs(motion.s - startS),
+    movedM: Math.abs(motion.s + 2 * motion.backM - startS),
     stationsPassed
   }
 }

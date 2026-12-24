@@ -73,13 +73,13 @@ describe('Boston departure, independent of the global circuit', () => {
         expect(m.bostonDeparture).toBe(false)
         if (s === PORTLAND_S) {
           expect(m.departNow().departedFromStation?.stationId).toBe('portland-me')
-          expect(m.getNextStation().stationId).toBe('bangor')
+          expect(m.getNextStation().stationId).toBe('boston-south')
         }
       }
     }
   })
 
-  it('brakes and turns at Boston without entering the closed Portland leg', () => {
+  it('keeps a main-line-only train out of the unused global spline beyond the Boston buffer', () => {
     for (const lap of [0, GLOBAL_LOOP_LENGTH_M]) for (const background of [false, true]) {
       const stop = SOUTH_S + lap
       const m = new StationMotion(stop - 12000)

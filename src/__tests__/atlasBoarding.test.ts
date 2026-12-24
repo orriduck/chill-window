@@ -15,7 +15,8 @@ import { regionsWantedAt } from '../world/regions/RegionAssetStreamer'
 describe('Atlas station preparation', () => {
   it('docks every pick with its platform door policy and correct departing service', () => {
     const departures: Record<string, string> = {
-      'boston-south': 'providence',
+      'boston-south': 'providence', // Main-line motion alone ends at the buffer.
+      'portland-me': 'boston-south',
       'salzburg-hbf': 'innsbruck-hbf'
     }
     for (const st of GLOBAL_STATIONS) {

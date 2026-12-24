@@ -504,7 +504,7 @@ export class TrainConsist {
     // 1. Independently articulate all cars bogie-by-bogie along the continuous 3D railway spline
     this.decreasingS = spline.portland ? spline.portland.leg === 'worcester' : spline.bostonDeparture
     const reversed = this.decreasingS || (!spline.portland && isConsistReversedAtS(trainS))
-    const tailLeads = reversed !== (!this.decreasingS && spline.heading < 0)
+    const tailLeads = spline.portland ? spline.heading < 0 : reversed !== (!this.decreasingS && spline.heading < 0)
     // The wheels keep their place when the train changes ends.
     if (tailLeads !== this.reversed) this.wheelAngle *= -1
     this.flipped = reversed
