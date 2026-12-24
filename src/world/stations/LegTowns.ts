@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { legLakeOverStop, legLineAt, legScapeCover, legScapeStopS } from '../legScape'
 import type { GreatBridge, TownData } from '../measuredLine'
-import { crossingsOf, type Crossing, type CrossingData } from '../crossings'
+import { crossingsOf, mouthsOf, type Crossing, type CrossingData, type TunnelMouth } from '../crossings'
 import { evaluateElevation, evaluateTrack2LateralOffset } from '../WorldSpline'
 import { HouseFootprints, setLegHouses, stopGroundNear } from './houseFootprints'
 import { buildGreatBridge } from './greatBridge'
@@ -26,6 +26,8 @@ const MAX_FALL = 0.45
 const SLOPE = { share: 0.4, footM: 3, floorsM: 9 }
 const FOOT_M = 1.6
 const FAR_FOOT_M = 5
+/** From the centre of a stair house to a house. */
+const STAIR_CLEAR_M = 3
 const REVEAL_SECONDS = 1.6
 const HOUSES_PER_CLOCK_CHECK = 8
 /** Trees reach 700 m from the line, and a house reaches beyond its centre. */
@@ -173,7 +175,8 @@ export class LegTowns {
   private roads: TownRoads | null = null
   private rivers: River[] = []
   private crossings: readonly Crossing[] = []
-  private buildCrossing: typeof import('./legCrossings').buildCrossing | null = null
+  private mouths: readonly TunnelMouth[] = []
+  private builder: typeof import('./legCrossings') | null = null
   /** Trees and grass keep off the streets and off their crossings. */
   private clearings: TownRoads | null = null
   private bridges: (GreatBridge & { past: number })[] = []
@@ -260,7 +263,8 @@ export class LegTowns {
         if (line !== this.line) return
         this.roads = roads ? decodeRoads(roads, toGame) : null
         this.crossings = crossingsOf(line.crossings)
-        this.buildCrossing = builder?.buildCrossing ?? null
+        this.mouths = mouthsOf(line.crossings)
+        this.builder = builder ?? null
         this.clearings = this.roads && withCrossings(this.roads, this.crossings)
         const houses = decodeTowns(d).map((h) => ({ ...h, past: toGame(h.past) }))
         this.houses = houses
@@ -286,6 +290,7 @@ export class LegTowns {
     this.roads = null
     this.rivers = []
     this.crossings = []
+    this.mouths = []
     this.clearings = null
     this.bridges = []
     this.grassPieces.clear()
@@ -404,7 +409,12 @@ export class LegTowns {
       const { past } = c.points[c.mid]
       if (past < from || past >= from + TILE_M) continue
       yield
-      this.buildCrossing?.(streets, c, this.crossings, { world, railY, track2, ground, anchor, dryM: Math.max(dryM, lakeY(baseS + past)) })
+      this.builder?.buildCrossing(streets, c, this.crossings, { world, railY, track2, ground, anchor, dryM: Math.max(dryM, lakeY(baseS + past)) })
+    }
+    for (const m of this.mouths) {
+      if (m.past < from || m.past >= from + TILE_M || (m.kind === 'stairs' && houses.some((h) => Math.hypot(h.past - m.past, h.lateralM - m.lat) < Math.max(h.lengthM, h.widthM) / 2 + STAIR_CLEAR_M))) continue
+      yield
+      this.builder?.buildMouth(streets, m, { world, railY, track2, ground, anchor, dryM: Math.max(dryM, lakeY(baseS + m.past)) })
     }
     if (streets.idx.length === 0) return
     yield

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { MEASURED_LINES } from '../generated/lines'
-import { applyCrossings, crossingAt, crossingsOf } from '../world/crossings'
+import { applyCrossings, crossingAt, crossingsOf, mouthsOf } from '../world/crossings'
+import { loadScapes } from '../world/legScape'
 import { surveyedLines } from '../world/surveyedRail'
 import { TERMINUS_BUFFER_AHEAD_M } from '../world/terminus'
-import { buildCrossing } from '../world/stations/legCrossings'
+import { buildCrossing, buildMouth } from '../world/stations/legCrossings'
 import { decodeRoads } from '../world/stations/legRoads'
 import { newAcc } from '../world/stations/StationKitGeometry'
 
@@ -30,6 +31,7 @@ const TRACK2_M = 4.2
 const CAR_HALF_M = 1.7
 const WIRE_M = 5.65
 
+await loadScapes()
 describe.each(surveyedLines().filter(({ line }) => line.crossings))('crossings of the open line $line.id', ({ line, stopS, reversal }) => {
   const baseS = stopS + (reversal ? TERMINUS_BUFFER_AHEAD_M : 0), list = crossingsOf(line.crossings)
   const land = (lat: number, past: number) => applyCrossings(-0.6, baseS + past, lat, 0)
@@ -38,14 +40,19 @@ describe.each(surveyedLines().filter(({ line }) => line.crossings))('crossings o
   it('leaves room for the trains and for the traffic below them', () => {
     expect(list.length).toBeGreaterThan(50)
     const faults: string[] = []
-    for (const c of list) {
-      const acc = newAcc(), at = `${c.kind} at ${Math.round(c.points[c.mid].past)} m`
-      buildCrossing(acc, c, list, place)
+    const clear = (at: string, build: (acc: ReturnType<typeof newAcc>) => void) => {
+      const acc = newAcc()
+      build(acc)
       for (let i = 0; i < acc.pos.length; i += 3) {
         const [x, y] = [acc.pos[i], acc.pos[i + 1]]
         if (Math.min(Math.abs(x), Math.abs(x - TRACK2_M)) < CAR_HALF_M && y > 0.05 && y < WIRE_M + 0.1) { faults.push(`${at} stands in the way of a train`); break }
       }
-      if (c.kind === 'under') for (const lat of [-4, 2, 8]) {
+    }
+    for (const m of mouthsOf(line.crossings)) clear(`tunnel mouth at ${Math.round(m.past)} m`, (acc) => buildMouth(acc, m, place))
+    for (const c of list) {
+      const at = `${c.kind} at ${Math.round(c.points[c.mid].past)} m`
+      clear(at, (acc) => buildCrossing(acc, c, list, place))
+      if (c.kind === 'under' && !c.low) for (const lat of [-4, 2, 8]) {
         const street = crossingAt(c, lat)
         if (street.h > -2.5 || land(lat, street.past) > street.h + 0.05) faults.push(`${at} is closed ${lat} m to the side`)
       }

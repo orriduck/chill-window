@@ -1636,6 +1636,7 @@ export class WorldStreamer {
     return [
       this.viaductStoneMat,
       sm.concreteMat,
+      sm.dryConcreteMat,
       sm.steelBridgeMat,
       sm.timberMat,
       sm.snowCapMat,

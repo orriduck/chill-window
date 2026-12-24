@@ -13,6 +13,10 @@ export interface CrossingData {
   heightM: number
   halfM: number
   data: string
+  /** Places with room for a pier: metres along the line, then metres to the right of it. */
+  piers?: readonly (readonly number[])[]
+  /** Metres along the line and right of it, degrees from the line into the tunnel, half the width, index in `MOUTHS`. */
+  mouths?: readonly (readonly number[])[]
 }
 
 export type CrossingKind = 'over' | 'under' | 'level' | 'water'
@@ -37,8 +41,16 @@ export interface Crossing {
   span: readonly [number, number] | null
   from: number
   to: number
+  /** A foot tunnel that comes out in the open on one side only: 1 on the right of the line, -1 on the left. */
+  low: -1 | 1 | null
+  /** Sides of the line where the piers of a bridge stand. The builder places them itself without this. */
+  piers?: readonly number[]
 }
 export interface CrossingPoint { past: number; lat: number; h: number; run: number }
+
+const MOUTHS = ['street', 'stairs'] as const
+/** The end of a tunnel that crosses the line or runs beside it: a mouth in the slope, or a stair house. */
+export interface TunnelMouth { past: number; lat: number; turn: number; halfM: number; kind: (typeof MOUTHS)[number] }
 
 export const PATH_CLS = 11
 const KINDS: readonly CrossingKind[] = ['over', 'under', 'level', 'water']
@@ -63,9 +75,11 @@ export function decodeCrossings(d: CrossingData, toGame: (dataM: number) => numb
       run += Math.hypot(p.past - q.past, p.lat - q.lat)
       points.push({ ...p, run })
     }
+    const kind = KINDS[head & 3], stairs: [boolean, boolean] = [(head & 64) > 0, (head & 128) > 0]
+    const low = kind !== 'under' || stairs[0] === stairs[1] ? null : points[stairs[0] ? hi : lo].lat > points[mid].lat ? 1 : -1
     const pasts = points.map((p) => p.past)
     out.push({
-      kind: KINDS[head & 3], cls, halfM, oneway: (head & 4) > 0, pave: [(head & 8) > 0, (head & 16) > 0], stairs: [(head & 64) > 0, (head & 128) > 0],
+      kind, cls, halfM, oneway: (head & 4) > 0, pave: [(head & 8) > 0, (head & 16) > 0], stairs, low,
       points, mid, lo, hi, span: span[0] || span[1] ? span : null, from: Math.min(...pasts), to: Math.max(...pasts)
     })
   }
@@ -86,7 +100,7 @@ const BEHIND_FRONT_M = 4
 const CELL_M = 64
 const REACH_M = 34
 
-export interface LineCrossings { baseS: number; lengthM: number; list: Crossing[]; cells: Map<number, Crossing[]> }
+export interface LineCrossings { baseS: number; lengthM: number; list: Crossing[]; mouths: TunnelMouth[]; cells: Map<number, Crossing[]> }
 let lines: { data: CrossingData; at: LineCrossings }[] | null = null
 
 function all(): { data: CrossingData; at: LineCrossings }[] {
@@ -95,10 +109,18 @@ function all(): { data: CrossingData; at: LineCrossings }[] {
     if (!data) return []
     const list = decodeCrossings(data, (m) => gamePast(l, m)), cells = new Map<number, Crossing[]>()
     for (const c of list) for (let k = Math.floor((c.from - REACH_M) / CELL_M); k <= Math.floor((c.to + REACH_M) / CELL_M); k++) cells.set(k, [...(cells.get(k) ?? []), c])
-    return [{ data, at: { baseS: l.stopS + (l.reversal ? TERMINUS_BUFFER_AHEAD_M : 0), lengthM: l.lengthM, list, cells } }]
+    for (const [past, ...piers] of data.piers ?? []) for (const c of list) if (c.kind === 'over' && Math.abs(c.points[c.mid].past - gamePast(l, past)) < 3) c.piers = piers
+    const mouths = (data.mouths ?? []).map(([past, lat, turn, halfM, kind]): TunnelMouth => ({ past: gamePast(l, past), lat, turn: (turn * Math.PI) / 180, halfM, kind: MOUTHS[kind] }))
+    return [{ data, at: { baseS: l.stopS + (l.reversal ? TERMINUS_BUFFER_AHEAD_M : 0), lengthM: l.lengthM, list, mouths, cells } }]
   }))
 }
 
+/** Call it when the data of a line has loaded. */
+export function resetCrossings(): void {
+  lines = null
+}
+
+export const mouthsOf = (data: CrossingData | undefined): readonly TunnelMouth[] => (data && all().find((l) => l.data === data)?.at.mouths) || []
 export const crossingsOf = (data: CrossingData | undefined): readonly Crossing[] => (data && all().find((l) => l.data === data)?.at.list) || []
 
 function near(s: number): { past: number; list: readonly Crossing[] } | null {
@@ -144,6 +166,7 @@ export function applyCrossings(y: number, s: number, lat: number, railY: number)
   let low = -Infinity, high = Infinity
   for (const c of list) {
     if (past < c.from - REACH_M || past > c.to + REACH_M) continue
+    if (c.low && (inBed || Math.sign(lat) !== c.low)) continue
     const cut = c.kind === 'under' || c.kind === 'water', deep = c.kind === 'water' ? WATER_DEPTH_M : 0
     if (inBed) {
       if (!cut) continue
@@ -174,7 +197,7 @@ export function applyCrossings(y: number, s: number, lat: number, railY: number)
 export function crossingBreaksFence(s: number): boolean {
   const at = near(s)
   return at !== null && at.list.some((c) => {
-    if (c.kind === 'over') return false
+    if (c.kind === 'over' || c.low) return false
     const [a, b] = c.kind === 'level' ? [-1, 1].map((f) => f * (c.halfM + 1.5) * crossingSkew(c)) : openingOf(c)
     return [-BED_LEFT_M, BED_RIGHT_M].some((lat) => { const d = at.past - crossingAt(c, lat).past; return d > a - 2 && d < b + 2 })
   })

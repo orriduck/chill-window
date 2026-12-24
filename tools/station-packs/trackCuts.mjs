@@ -21,6 +21,7 @@ const server = await createServer({ logLevel: 'error', server: { middlewareMode:
 const load = (p) => server.ssrLoadModule(p)
 const [net, audit, surr, kits, geom] = [await load('/src/world/GlobalRailNetwork.ts'), await load('/src/world/regions/RegionWorldAudit.ts'), await load('/src/world/stations/StationSurroundings.ts'), await load('/src/world/stations/stationKits.ts'), await load('/src/world/stations/StationKitGeometry.ts')]
 await load('/src/__tests__/setup/realTrack.ts')
+await (await load('/src/world/legScape.ts')).loadScapes()
 for (const id of process.argv.slice(2)) {
   const path = `public/stations/${id}.terrain.json`, terrain = JSON.parse(readFileSync(path, 'utf8')), kit = JSON.parse(readFileSync(`public/stations/${id}.json`, 'utf8'))
   delete terrain.trackside.cuts

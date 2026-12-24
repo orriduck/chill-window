@@ -1,3 +1,4 @@
+import { resetCrossings } from './crossings'
 import { GLOBAL_LOOP_LENGTH_M } from './GlobalRailNetwork'
 import type { MeasuredLine } from './measuredLine'
 import { gamePast, surveyPast, surveyedLines, type SurveyedLine } from './surveyedRail'
@@ -85,8 +86,10 @@ function allScapes(): LegScape[] {
 export async function loadScapes(): Promise<void> {
   await Promise.all(surveyedLines().map(async ({ line }) => {
     if (line.loadScape) line.scape ??= await line.loadScape()
+    if (line.loadCrossings) line.crossings ??= await line.loadCrossings()
   }))
   scapes = null
+  resetCrossings()
 }
 
 const ease = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c) }

@@ -115,6 +115,8 @@ export async function loadBakeModules(server) {
     server.ssrLoadModule('/src/world/trackNetwork.ts'),
     server.ssrLoadModule('/src/world/trackAudit.ts')
   ])
+  const { loadScapes } = await server.ssrLoadModule('/src/world/legScape.ts')
+  await loadScapes()
   return { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod, yardMod, railMod, netMod, auditMod }
 }
 
