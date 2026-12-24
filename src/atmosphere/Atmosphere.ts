@@ -239,6 +239,8 @@ export class Atmosphere {
   }
   private envPmremA: ReturnType<typeof pmremTexture> | null = null
   private envPmremB: ReturnType<typeof pmremTexture> | null = null
+  /** three redraws an unmoved object with new environment maps only when `scene.environment` changes; `environmentNode` alone is not watched. */
+  private readonly envChangeSignal = new THREE.Texture()
   public envBakeDurationMs = 0
   public activeIblState: IblBlendState = {
     primary: 'noon',
@@ -778,7 +780,7 @@ export class Atmosphere {
           this.envPmremB,
           this.uEnvBlend
         )
-        this.scene.environment = null
+        this.scene.environment = this.envChangeSignal
       }
       this.envBakeDurationMs =
         typeof performance !== 'undefined' ? Math.round((performance.now() - t0) * 100) / 100 : 0
@@ -1014,11 +1016,10 @@ export class Atmosphere {
     if (this.envPmremA && this.envPmremB) {
       const rtA = this.envRTs[nextIbl.primary]
       const rtB = this.envRTs[nextIbl.secondary]
-      if (rtA && this.envPmremA.value !== rtA.texture) {
+      if (rtA && rtB && (this.envPmremA.value !== rtA.texture || this.envPmremB.value !== rtB.texture)) {
         this.envPmremA.value = rtA.texture
-      }
-      if (rtB && this.envPmremB.value !== rtB.texture) {
         this.envPmremB.value = rtB.texture
+        this.envChangeSignal.dispose()
       }
     }
     this.scene.environmentIntensity = profile.envIntensity
