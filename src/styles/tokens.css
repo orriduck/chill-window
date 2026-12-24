@@ -40,9 +40,8 @@
 
   --tracking-eyebrow: 0.12em;
   --tracking-label: 0.06em;
-  --radius-sheet: 4px;
-  --radius-bar: 3px;
-  --radius-pick: 5px;
+  --radius-sheet: 0px;
+  --radius-bar: 0px;
   --move-time: 320ms;
   --fade-time: 160ms;
 }

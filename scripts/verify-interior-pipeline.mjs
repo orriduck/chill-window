@@ -162,7 +162,7 @@ async function run() {
       await document.getElementById('scene-canvas').activeViewTransition?.finished
     })
     if (await coach('lounge').getAttribute('aria-checked') !== 'true') {
-      throw new Error('Rapid Car 04 → 02 clicks lost the return to Car 02')
+      throw new Error('Rapid sleeper → lounge clicks lost the return to the lounge')
     }
     await page.locator('.view-drawer [aria-label="Close View"]').click()
 
@@ -247,12 +247,12 @@ async function run() {
     const matrixResults = []
     const matrixFailures = []
     const keyShotMap = new Map([
-      ['lounge:2:0', { file: '06-car02-reverse.png', label: 'Car 02 · Facing window chair' }],
-      ['lounge:0:0', { file: '01-car02-0deg.png', label: 'Car 02 · 1st Class Saloon (Seat 0 · 0°)' }],
-      ['sleeper:0:0', { file: '02-car04-bunk-0deg.png', label: 'Car 04 · Nightjet Sleeper Compartment (Seat 0 · 0°)' }],
-      ['deluxe:0:0', { file: '03-car05-bed-0deg.png', label: 'Car 05 · Deluxe Suite Window Bed (Seat 0 · 0°)' }],
-      ['deluxe:1:180', { file: '04-car05-lounge-180deg.png', label: 'Car 05 · Deluxe Suite Lounge Armchair Lookback (Seat 1 · 180°)' }],
-      ['bistro:0:0', { file: '05-car07-bistro-0deg.png', label: 'Car 07 · SBB Restaurant Dining Booth (Seat 0 · 0°)' }]
+      ['lounge:2:0', { file: '06-car02-reverse.png', label: 'Car 06 · Facing window chair' }],
+      ['lounge:0:0', { file: '01-car02-0deg.png', label: 'Car 06 · 1st Class Saloon (Seat 0 · 0°)' }],
+      ['sleeper:0:0', { file: '02-car04-bunk-0deg.png', label: 'Car 02 · Private Sleeper Compartment (Seat 0 · 0°)' }],
+      ['deluxe:0:0', { file: '03-car05-bed-0deg.png', label: 'Car 01 · Deluxe Suite Window Bed (Seat 0 · 0°)' }],
+      ['deluxe:1:180', { file: '04-car05-lounge-180deg.png', label: 'Car 01 · Deluxe Suite Lounge Armchair Lookback (Seat 1 · 180°)' }],
+      ['bistro:0:0', { file: '05-car07-bistro-0deg.png', label: 'Car 05 · SBB Restaurant Dining Booth (Seat 0 · 0°)' }]
     ])
 
     console.log('\n=== 4-Carriage × All-Seat 0°/180° Matrix Sweep ===')
@@ -358,7 +358,7 @@ async function run() {
     await waitFrames(6)
     const car05InteractDiag = await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.getVisualDiagnostics())
     if (car05InteractDiag.interiorInteractables.berthCurtainProgress < 0.95) {
-      matrixFailures.push(`Car 05 berthCurtainProgress expected ~1, got ${car05InteractDiag.interiorInteractables.berthCurtainProgress}`)
+      matrixFailures.push(`Deluxe berthCurtainProgress expected ~1, got ${car05InteractDiag.interiorInteractables.berthCurtainProgress}`)
     }
     await page.evaluate(() => {
       window.__CHILL_WINDOW_ENGINE__.setCabinState({ berthCurtains: false, compartmentDoorOpen: false })

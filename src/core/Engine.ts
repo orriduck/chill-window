@@ -110,6 +110,7 @@ import {
 } from '../world/TerrainPatchField'
 import {
   loadPersistedJourneyProgress,
+  openJourney,
   resolveCameraMode,
   savePersistedJourneyProgress,
   useTrainStore,
@@ -757,6 +758,7 @@ export class Engine {
     this.spline.portland = this.portlandMotion?.portlandRoute ?? null
     this.portlandLeg = this.spline.portland?.leg ?? null
     if (this.stationMotion.bostonDeparture) this.spline.bostonDeparture = true
+    this.spline.heading = this.stationMotion.heading
     this.initialStartS = this.stationMotion.bostonDeparture ? SOUTH_S : this.stationMotion.s
     this.spline.recenterOriginImmediate(this.stationMotion.s)
   }
@@ -771,7 +773,7 @@ export class Engine {
       store.setVisitedStationIds(savedJourney?.visitedStationIds ?? ['boston-south'])
       useTrainStore.setState({ hasSavedRide: !!savedJourney })
     } else if (savedJourney && savedJourney.routeDistanceM > 25) {
-      this.stationMotion.resumeAtDistance(bootS, INITIAL_BOOT_DWELL_SEC)
+      this.stationMotion.resumeAtDistance(bootS, INITIAL_BOOT_DWELL_SEC, savedJourney.goesBack ? -1 : 1)
       useTrainStore.setState({ hasSavedRide: true })
       store.setVisitedStationIds(savedJourney.visitedStationIds)
     } else {
@@ -835,7 +837,7 @@ export class Engine {
     const contactAoModulePromise = import('../atmosphere/ContactAO')
     const cabinInteractionModulePromise = import('../train/CabinInteraction')
     const scapesReady = loadScapes()
-    const savedJourney = loadPersistedJourneyProgress()
+    const savedJourney = openJourney(loadPersistedJourneyProgress())
     const bootS = savedJourney ? savedJourney.routeDistanceM % GLOBAL_LOOP_LENGTH_M : SOUTH_S
     if (!savedJourney || savedJourney.boston || savedJourney.restoredAtBoston) {
       const south = getStationSpecByIndex(SOUTH)
@@ -994,7 +996,7 @@ export class Engine {
 
     store.setLoadingProgress(
       56,
-      'Assembling 16-car SBB Giruno consist…',
+      'Assembling SBB Giruno consist…',
       'ROLLING STOCK'
     )
     const { TrainConsist: TrainConsistCtor } = await consistModulePromise
@@ -1689,6 +1691,7 @@ export class Engine {
       this.spline.bostonDeparture = this.stationMotion.bostonDeparture
       this.spline.rebaseToS(snap.s)
     }
+    this.spline.heading = this.stationMotion.heading
     this.lastRealTrackVersion = realTrackVersion()
     this.appliedNearRealTracks = this.loadedNearRealTracksKey(snap.s)
     void stationPacksIfReady()?.ensureWindow(snap.s).catch(() => {})
@@ -2335,7 +2338,7 @@ export class Engine {
       const st = portland ? portland.getNextStation() : this.stationMotion.startFromStation(stationZeroIndex)
       if (this.stationMotion.bostonDeparture) this.initialStartS = SOUTH_S
       else if (jump.origin.bostonDeparture) this.initialStartS = this.stationMotion.s - (SOUTH_S - jump.origin.s)
-      else this.initialStartS += this.stationMotion.s - jump.origin.s
+      else this.initialStartS += this.stationMotion.s - jump.origin.s - 2 * jump.origin.backM
       this.syncAfterJump(true, true)
       jump.name = st.name
       jump.jumped = true
@@ -2401,9 +2404,6 @@ export class Engine {
           this.stationMotion.s,
           this.worldStreamer.unifiedSurface
         )
-      },
-      toggleAudio: () => {
-        this.audioControl.toggleAudio()
       },
       toggleBackgroundTrack: (channel: RadioChannelId) => {
         this.audioControl.toggleBackgroundTrack(channel)
@@ -2493,9 +2493,11 @@ export class Engine {
       }
       if (state.railsVolume !== prev.railsVolume) {
         this.soundscape.setRailsVolume(state.railsVolume)
+        if (this.enteredRide) this.audioControl.volumeMoved()
       }
       if (state.radioVolume !== prev.radioVolume) {
         this.soundscape.setRadioVolume(state.radioVolume)
+        if (this.enteredRide) this.audioControl.volumeMoved()
       }
       if (state.radioChannel !== prev.radioChannel) {
         this.soundscape.setRadioChannel(state.radioChannel)
@@ -2513,6 +2515,7 @@ export class Engine {
     savePersistedJourneyProgress({
       routeDistanceM: wrappedS,
       boston: this.stationMotion.bostonProgress(),
+      ...(this.stationMotion.heading < 0 ? { goesBack: true as const } : {}),
       visitedStationIds: store.visitedStationIds,
       backgroundTrack: store.radioChannel
     })
@@ -2574,7 +2577,6 @@ export class Engine {
         else if (action === 'seat-prev') s.actions.cycleSeat?.(-1)
         else if (action === 'seat-next') s.actions.cycleSeat?.(1)
         else if (action === 'recenter') s.actions.resetCamera?.()
-        else if (action === 'toggle-sound') s.actions.toggleAudio?.()
       },
       { signal }
     )
@@ -2606,14 +2608,14 @@ export class Engine {
         : distM <= brakeFromM
           ? Math.round((2 * distM) / Math.max(1, snap.speedMs))
           : Math.round(
-              legRunSeconds(etaLeg.leg.lengthM, etaLeg.localS, etaLeg.leg.lengthM - brakeFromM, store.targetCruiseKmh * 0.93) +
+              legRunSeconds(etaLeg.leg.lengthM, etaLeg.leg.lengthM - distM, etaLeg.leg.lengthM - brakeFromM, store.targetCruiseKmh * 0.93) +
                 (2 * brakeFromM) / (STATION_ZONE_KMH / 3.6)
             )
     const local = this.stationMotion.bostonDeparture
     const portland = this.portlandMotion
     const geo = portland?.portlandRoute.geo(smp.worldPos) ?? (local ? bostonGeo(smp.worldPos) : loc)
     const traveled = portland?.portlandRoute.journeyDistance
-      ?? (local ? SOUTH_S - snap.s : snap.s - this.initialStartS)
+      ?? (local ? SOUTH_S - snap.s : snap.s - this.initialStartS + 2 * this.stationMotion.backM)
     const totalJourneyKm = Math.max(0, Math.round(traveled / 100) / 10)
     if (store.bostonDeparture !== local) useTrainStore.setState({ bostonDeparture: local })
 
@@ -2833,6 +2835,7 @@ export class Engine {
     // Keep the entry platform and saved journey stationary until the rider commits.
     const tMotion0 = performance.now()
     const events = this.stationMotion.step(this.freezeMotionForTest || !this.bootRevealed || !this.rideActive ? 0 : dt)
+    this.spline.heading = this.stationMotion.heading
     if (events.approachingStation) {
       store.showToast(`Approaching ${events.approachingStation.name}`)
       store.illuminatePlace(5500)
@@ -2841,7 +2844,7 @@ export class Engine {
       if (!this.stationMotion.bostonDeparture || this.portlandMotion) store.recordVisitedStation(events.arrivedAtStation.stationId)
       this.soundscape.playStationChime('arrival')
       this.soundscape.playAirBrakeRelease(0.12)
-      store.showToast(this.stationMotion.atServiceEnd() ? 'End of route · Choose a station in the Atlas' : `Arrived at ${events.arrivedAtStation.name}`)
+      store.showToast(this.stationMotion.atServiceEnd() ? 'End of route · Choose a station in the Itinerary' : `Arrived at ${events.arrivedAtStation.name}`)
       store.illuminatePlace(6000)
     }
     if (events.departureChimeFor) {
@@ -2925,6 +2928,7 @@ export class Engine {
     this.pidRouteScratch.bostonDeparture = this.stationMotion.bostonDeparture
     this.pidRouteScratch.currentStationIndex = snap.currentStation?.index ?? null
     this.pidRouteScratch.nextStationIndex = snap.nextStation.index
+    this.pidRouteScratch.heading = this.stationMotion.heading
     this.pidRouteScratch.nextStationDistanceM = snap.distanceToNextStationM
     this.pidRouteScratch.speedMs = snap.speedMs
     this.pidRouteScratch.localSolarTime = this.lastClimate.localCivilTime

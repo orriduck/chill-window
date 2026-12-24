@@ -124,7 +124,7 @@ export const App: React.FC = () => {
   const nextStationDistanceM = useTrainStore((s) => s.nextStationDistanceM)
   const nextStationEtaSec = useTrainStore((s) => s.nextStationEtaSec)
   const currentStationName = useTrainStore((s) => s.currentStationName)
-  const audioMuted = useTrainStore((s) => s.audioMuted)
+  const audioMuted = useTrainStore((s) => s.railsVolume < 0.01 && (!s.radioChannel || s.radioVolume < 0.01))
   const radioChannel = useTrainStore((s) => s.radioChannel)
   const activeDrawer = useTrainStore((s) => s.activeDrawer)
   const toastMessage = useTrainStore((s) => s.toastMessage)

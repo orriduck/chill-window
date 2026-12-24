@@ -59,10 +59,10 @@ const TRACK_SHORT_LABELS: Record<RadioChannelId, string> = {
 }
 
 const CARRIAGE_SHORT_CODES: Record<CarriageId, string> = {
-  lounge: 'Car 02',
-  sleeper: 'Car 04',
-  deluxe: 'Car 05',
-  bistro: 'Car 07'
+  deluxe: 'Car 01',
+  sleeper: 'Car 02',
+  bistro: 'Car 05',
+  lounge: 'Car 06'
 }
 
 export function resolveSpeedFlipKey(speedKmh: number): string {
@@ -325,7 +325,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
   const ViewIcon = cameraMode === 'exterior' ? IconExteriorTrain : IconWindowView
 
   const audioStateText = audioMuted
-    ? 'Muted'
+    ? 'Off'
     : radioChannel
       ? TRACK_SHORT_LABELS[radioChannel]
       : 'On'
@@ -419,7 +419,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
             expandLabel={`Audio · ${audioStateText}`}
             interactive
             active={activeDrawer === 'sound'}
-            ariaLabel={audioMuted ? 'Sound (Muted)' : 'Sound (Active)'}
+            ariaLabel={audioMuted ? 'Sound (Off)' : 'Sound (Active)'}
             ariaExpanded={activeDrawer === 'sound'}
             onClick={() => onToggleDrawer('sound')}
           />

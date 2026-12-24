@@ -1,6 +1,6 @@
 import type { Vector3 } from 'three/webgpu'
 import { SOUTH, SOUTH_S } from './BostonService'
-import { TERMINUS_CAR_COUNT, TERMINUS_CAR_PITCH_M as pitch } from '../terminus'
+import { BOSTON_SURVEY_CAR_COUNT, TERMINUS_CAR_PITCH_M as pitch } from '../terminus'
 import nec from './nec.json'
 
 // This branch runs toward decreasing global station chainage. Only its origin
@@ -8,7 +8,7 @@ import nec from './nec.json'
 export { SOUTH, SOUTH_S }
 export const BUFFER_S = SOUTH_S + 34
 export const THROAT_S = BUFFER_S - 466
-const consistMid = ((TERMINUS_CAR_COUNT - 1) / 2 - 1) * pitch // offsets +1 .. -14, car 16 leads toward Back Bay
+const consistMid = ((BOSTON_SURVEY_CAR_COUNT - 1) / 2 - 1) * pitch // offsets +1 .. -14, car 16 leads toward Back Bay
 const stops = [
   34,
   (nec.nodes[3003747608] + nec.nodes[7105898930]) / 2 - consistMid,

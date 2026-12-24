@@ -22,7 +22,10 @@ import { GLOBAL_LOOP_LENGTH_M, GLOBAL_STATIONS, getStationStopS, type ReversalMo
  * and reverse out along `-along` with the exact same math.
  */
 
-export const TERMINUS_CAR_COUNT = 16
+/** The eight coaches and a power car at each end. */
+export const TERMINUS_CAR_COUNT = 10
+/** The Boston lines keep the stops that were surveyed for a train of 16 cars. The shorter train stands inside them. */
+export const BOSTON_SURVEY_CAR_COUNT = 16
 /** Same as `CARRIAGE_PITCH_M` (kept here so the world layer does not load the train builder). */
 export const TERMINUS_CAR_PITCH_M = 18.85
 /** Stop point to the fold/buffers, clear of the lead car nose (car 1 centre is one pitch ahead of the stop). */

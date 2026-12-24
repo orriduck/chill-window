@@ -1,0 +1,44 @@
+import { GLOBAL_STATIONS, GLOBAL_STATION_COUNT, getLegAtDistance } from './GlobalRailNetwork'
+
+/**
+ * The finished stations, one list for each section of the route, in travel order. The train runs to and fro inside a
+ * section. To open a station, add its id: it must follow or precede a station that is already in the list.
+ * The second list is for the Boston section, where no station is open yet.
+ */
+const SECTIONS: readonly (readonly string[])[] = [
+  ['zurich-hb', 'sargans', 'innsbruck-hbf', 'salzburg-hbf'],
+  []
+]
+
+/** `?stations=all` opens every station and lets the train go round the world, for work on the closed ones. */
+const everyStation = typeof location !== 'undefined' && new URLSearchParams(location.search).get('stations') === 'all'
+const open = new Set(SECTIONS.flat().map((id) => GLOBAL_STATIONS.findIndex((st) => st.id === id)))
+const inLap = (index: number) => ((index % GLOBAL_STATION_COUNT) + GLOBAL_STATION_COUNT) % GLOBAL_STATION_COUNT
+
+export const OPEN_STATION_COUNT = everyStation ? GLOBAL_STATION_COUNT : open.size
+
+export function isStationOpen(stationIndex: number): boolean {
+  return everyStation || open.has(inLap(stationIndex))
+}
+
+/** The way out of a station: a train at the end of its section goes back. */
+export function headingFrom(stationIndex: number, heading: 1 | -1): 1 | -1 {
+  if (everyStation || !open.has(inLap(stationIndex)) || open.has(inLap(stationIndex + heading))) return heading
+  return open.has(inLap(stationIndex - heading)) ? (-heading as 1 | -1) : heading
+}
+
+/** The stations still to come from here to the end of the section, this one first. Null outside the sections. */
+export function sectionAhead(stationIndex: number, heading: 1 | -1): number[] | null {
+  if (everyStation || !open.has(inLap(stationIndex))) return null
+  const way: number[] = []
+  for (let i = inLap(stationIndex); open.has(i) && !way.includes(i); i = inLap(i + heading)) way.push(i)
+  return way
+}
+
+const PLATFORM_M = 26
+
+/** False where a saved ride stands at, or runs to, a closed station. */
+export function isRideOpen(s: number): boolean {
+  const { leg, localS } = getLegAtDistance(s)
+  return isStationOpen(leg.fromStationIndex) && (isStationOpen(leg.toStationIndex) || localS < PLATFORM_M)
+}

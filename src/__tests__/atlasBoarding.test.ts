@@ -9,6 +9,7 @@ import {
   getStationStopS,
   sampleGlobalLocation
 } from '../world/GlobalRailNetwork'
+import { isStationOpen } from '../world/openStations'
 import { regionsWantedAt } from '../world/regions/RegionAssetStreamer'
 
 describe('Atlas station preparation', () => {
@@ -39,7 +40,7 @@ describe('Atlas station preparation', () => {
 
       motion.departNow()
       expect(motion.getNextStation().stationId).toBe(
-        terminal ? 'back-bay' : st.id === 'providence' ? 'providence' : GLOBAL_STATIONS[(st.index + 1) % GLOBAL_STATION_COUNT].id
+        terminal ? 'back-bay' : st.id === 'providence' ? 'providence' : st.id === 'salzburg-hbf' ? 'innsbruck-hbf' : GLOBAL_STATIONS[(st.index + 1) % GLOBAL_STATION_COUNT].id
       )
     }
   })
@@ -63,17 +64,11 @@ describe('Atlas station preparation', () => {
     expect(motion.startFromStation(-4).stationId).toBe(GLOBAL_STATIONS[0].id)
   })
 
-  it('picks the station drawn nearest a map click, even in the dense China corridor', () => {
+  it('picks an open station on the map and leaves the closed ones alone', () => {
     for (const st of GLOBAL_STATIONS) {
       const pt = projectLonLat(st.lonDeg, st.latDeg)
-      const picked = pickAtlasStationAt(pt.x, pt.y)
-      const hit = GLOBAL_STATIONS[picked!]
-      const hitPt = projectLonLat(hit.lonDeg, hit.latDeg)
-      expect(Math.hypot(hitPt.x - pt.x, hitPt.y - pt.y), st.id).toBe(0)
+      if (isStationOpen(st.index)) expect(pickAtlasStationAt(pt.x + 0.5, pt.y + 0.5), st.id).toBe(st.index)
+      else expect(pickAtlasStationAt(pt.x, pt.y, 1), st.id).toBeNull()
     }
-    const suzhou = GLOBAL_STATIONS.find((g) => g.id === 'suzhou-north')!
-    const pt = projectLonLat(suzhou.lonDeg, suzhou.latDeg)
-    expect(pickAtlasStationAt(pt.x + 0.5, pt.y + 0.5)).toBe(suzhou.index)
-    expect(pickAtlasStationAt(-500, -500)).toBeNull()
   })
 })

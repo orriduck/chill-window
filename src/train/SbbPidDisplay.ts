@@ -3,21 +3,24 @@ import { SOUTH } from '../world/boston/BostonService'
 import { portlandStops } from '../world/boston/portlandStops'
 import { PROVIDENCE } from '../world/boston/BostonService'
 import { GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
+import { sectionAhead } from '../world/openStations'
 import type { StationPhase } from '../store/trainStore'
 
 // Motion supplies one-based, lap-aware station numbers.
-export function pidItinerary(anchor: number, local: boolean) {
+export function pidItinerary(anchor: number, local: boolean, heading: 1 | -1 = 1) {
   const count = GLOBAL_STATIONS.length
   const index = ((anchor - 1) % count + count) % count
   const remaining = (PROVIDENCE - 1 - index + count) % count
   const route = local || index === SOUTH - 1
     ? portlandStops.slice(index - (SOUTH - 1))
-    : Array.from({ length: 1 + Math.min(4, remaining) }, (_, i) => GLOBAL_STATIONS[(index + i) % count])
+    : sectionAhead(index, heading)?.slice(0, 5).map((i) => GLOBAL_STATIONS[i])
+      ?? Array.from({ length: 1 + Math.min(4, remaining) }, (_, i) => GLOBAL_STATIONS[(index + i) % count])
   return { headerStation: route[0], stops: route.slice(1, -1), terminus: route[route.length - 1], atEnd: route.length === 1 }
 }
 
 export interface SbbPidRouteState {
   bostonDeparture?: boolean
+  heading?: 1 | -1
   currentStationIndex: number | null
   nextStationIndex: number
   nextStationDistanceM: number
@@ -160,11 +163,11 @@ export class SbbPidDisplay {
         ? state.currentStationIndex
         : state.nextStationIndex
 
-    const key = `${state.bostonDeparture}|${anchorIdx}|${state.nextStationIndex}|${state.phase}|${totalMinutes}|${etaMin}|${state.rideMin}`
+    const key = `${state.bostonDeparture}|${state.heading}|${anchorIdx}|${state.nextStationIndex}|${state.phase}|${totalMinutes}|${etaMin}|${state.rideMin}`
     if (key === this.lastRenderKey) return
     this.lastRenderKey = key
 
-    this.paint(anchorIdx, totalMinutes, etaMin, state.phase, state.bostonDeparture, state.rideMin)
+    this.paint(anchorIdx, totalMinutes, etaMin, state.phase, state.bostonDeparture, state.rideMin, state.heading)
     this.texture.needsUpdate = true
   }
 
@@ -175,11 +178,11 @@ export class SbbPidDisplay {
     return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`
   }
 
-  private paint(anchorIdx: number, totalMinutes: number, etaMin: number, phase: StationPhase, local = false, legStepMin = 24): void {
+  private paint(anchorIdx: number, totalMinutes: number, etaMin: number, phase: StationPhase, local = false, legStepMin = 24, heading: 1 | -1 = 1): void {
     const ctx = this.ctx!
     const W = 512
     const H = 256
-    const { headerStation, stops, terminus, atEnd } = pidItinerary(anchorIdx, local)
+    const { headerStation, stops, terminus, atEnd } = pidItinerary(anchorIdx, local, heading)
 
     // 1. Background — Crisp SBB Ice-Blue/White Display Body
     ctx.fillStyle = '#e7f0f9'

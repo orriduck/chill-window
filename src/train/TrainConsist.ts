@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { isConsistReversedAtS } from '../world/terminus'
+import { TERMINUS_CAR_COUNT, isConsistReversedAtS } from '../world/terminus'
 import type { CameraMode, CarriageId, StationPhase, WeatherPreset } from '../store/trainStore'
 import type { AssetRegistry } from '../core/Assets'
 import { disposeObject3D } from '../core/disposeUtils'
@@ -38,7 +38,9 @@ import {
 } from '../core/viewpointProfiles'
 import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
 
-export const CAR_COUNT = 16
+export const CAR_COUNT = TERMINUS_CAR_COUNT
+/** The coaches between the two power cars. */
+export const COACH_COUNT = CAR_COUNT - 2
 export const CONSIST_TOTAL_LENGTH_M = (CAR_COUNT - 1) * CARRIAGE_PITCH_M + CARRIAGE_LENGTH_M
 
 export type ConsistCarKind =
@@ -49,51 +51,38 @@ export type ConsistCarKind =
   | 'sleeper'
   | 'deluxe'
   | 'bistro'
-  | 'conservatory'
 
 export interface ConsistCarSpec {
-  index: number // 0..15
-  carNumber: number // 1..16
+  index: number
+  /** Null for the power cars. */
+  coachNumber: number | null
   kind: ConsistCarKind
   label: string
   selectableId: CarriageId | null
 }
 
 /**
- * 16-Car Authentic Double-Ended SBB Giruno Global Express Consist (~301 m long):
- * Car 01 (index 0):  Lead SBB Giruno Aerodynamic Power Car (`locomotive.glb`)
- * Car 02 (index 1):  SBB Giruno 1st Class Saloon (`lounge` — hero anchor at s = trainS)
- * Car 03 (index 2):  SBB Giruno 1st Class Quiet Coach
- * Car 04 (index 3):  Nightjet Sleeper & Mini Cabins (`sleeper`)
- * Car 05–06:         Nightjet Sleeper & Couchette Coaches
- * Car 07 (index 6):  SBB Giruno Restaurant / Speisewagen (`bistro`, bold SBB Signal Red exterior window band!)
- * Car 08–15:         SBB Giruno 2nd Class & Family Coaches
- * Car 16 (index 15): Mirrored Rear SBB Giruno Aerodynamic Power Car (`locomotive.glb` rotated 180 deg + red LED tail-lights)
+ * Eight coaches, numbered 1 to 8 from the front, between two power cars without a number:
+ * suites, sleepers, restaurant, then the seated coaches.
  */
 export const CONSIST_MANIFEST: readonly ConsistCarSpec[] = [
-  { index: 0, carNumber: 1, kind: 'loco', label: 'Car 01 · Lead SBB Giruno Power Car', selectableId: null },
-  { index: 1, carNumber: 2, kind: 'lounge', label: 'Car 02 · 1st Class', selectableId: 'lounge' },
-  { index: 2, carNumber: 3, kind: 'salon', label: 'Car 03 · 1st Class Quiet Zone', selectableId: null },
-  { index: 3, carNumber: 4, kind: 'sleeper', label: 'Car 04 · Nightjet Sleeper', selectableId: 'sleeper' },
-  { index: 4, carNumber: 5, kind: 'deluxe', label: 'Car 05 · Deluxe Suite', selectableId: 'deluxe' },
-  { index: 5, carNumber: 6, kind: 'sleeper', label: 'Car 06 · Nightjet Sleeper C', selectableId: null },
-  { index: 6, carNumber: 7, kind: 'bistro', label: 'Car 07 · SBB Restaurant', selectableId: 'bistro' },
-  { index: 7, carNumber: 8, kind: 'conservatory', label: 'Car 08 · 2nd Class Saloon A', selectableId: null },
-  { index: 8, carNumber: 9, kind: 'salon', label: 'Car 09 · 2nd Class Saloon B', selectableId: null },
-  { index: 9, carNumber: 10, kind: 'salon', label: 'Car 10 · 2nd Class Saloon C', selectableId: null },
-  { index: 10, carNumber: 11, kind: 'salon', label: 'Car 11 · 2nd Class Saloon D', selectableId: null },
-  { index: 11, carNumber: 12, kind: 'salon', label: 'Car 12 · Family Zone', selectableId: null },
-  { index: 12, carNumber: 13, kind: 'salon', label: 'Car 13 · 2nd Class Saloon E', selectableId: null },
-  { index: 13, carNumber: 14, kind: 'salon', label: 'Car 14 · 2nd Class Saloon F', selectableId: null },
-  { index: 14, carNumber: 15, kind: 'salon', label: 'Car 15 · 2nd Class Saloon G', selectableId: null },
-  { index: 15, carNumber: 16, kind: 'rear-loco', label: 'Car 16 · Rear SBB Giruno Power Car', selectableId: null }
+  { index: 0, coachNumber: null, kind: 'loco', label: 'Lead SBB Giruno Power Car', selectableId: null },
+  { index: 1, coachNumber: 1, kind: 'deluxe', label: 'Car 01 · Deluxe Suite', selectableId: 'deluxe' },
+  { index: 2, coachNumber: 2, kind: 'sleeper', label: 'Car 02 · Private Sleeper', selectableId: 'sleeper' },
+  { index: 3, coachNumber: 3, kind: 'sleeper', label: 'Car 03 · Standard Sleeper A', selectableId: null },
+  { index: 4, coachNumber: 4, kind: 'sleeper', label: 'Car 04 · Standard Sleeper B', selectableId: null },
+  { index: 5, coachNumber: 5, kind: 'bistro', label: 'Car 05 · SBB Restaurant', selectableId: 'bistro' },
+  { index: 6, coachNumber: 6, kind: 'lounge', label: 'Car 06 · 1st Class', selectableId: 'lounge' },
+  { index: 7, coachNumber: 7, kind: 'salon', label: 'Car 07 · 2nd Class A', selectableId: null },
+  { index: 8, coachNumber: 8, kind: 'salon', label: 'Car 08 · 2nd Class B', selectableId: null },
+  { index: 9, coachNumber: null, kind: 'rear-loco', label: 'Rear SBB Giruno Power Car', selectableId: null }
 ] as const
 
 export const SELECTABLE_CAR_INDICES: Record<CarriageId, number> = {
-  lounge: 1,
-  sleeper: 3,
-  deluxe: 4,
-  bistro: 6
+  deluxe: 1,
+  sleeper: 2,
+  bistro: 5,
+  lounge: 6
 }
 
 export interface ConsistMetrics {
@@ -138,14 +127,14 @@ export interface ConsistVisualOptions {
   pidRoute?: SbbPidRouteState
 }
 
-const MAX_INSTANCED_COACHES = CAR_COUNT - 2 // Cars 1..14 (14 passenger coaches)
+const MAX_INSTANCED_COACHES = COACH_COUNT
 /** In window mode, keep immediate adjacent neighbor coach (< 30 m) full LOD0; farther curved-view coaches use sculpted LOD. */
 export const WINDOW_ADJACENT_LOD0_MAX_M = 30.0
 
 export class TrainConsist {
   public readonly group = new THREE.Group()
   public readonly palette: TrainMaterialPalette
-  /** Hero built carriages: [Car 0 Loco, Car 1 Lounge, Car 3 Sleeper, Car 6 Bistro, Car 15 Tail] */
+  /** Hero built carriages: the two power cars and the coaches with an interior */
   public readonly carriages: readonly BuiltCarriage[]
   private readonly heroByCarIndex = new Map<number, BuiltCarriage>()
   private readonly activeInteriorLightRig = new THREE.Group()
@@ -156,24 +145,26 @@ export class TrainConsist {
   private readonly rigStoveLight = new THREE.PointLight(0xff7828, 0, 1.55, 2.0)
   private readonly selectableCars: Record<CarriageId, BuiltCarriage>
 
-  /** Arc-length offsets of all 16 cars relative to `trainS` (trainS = Car 1 Lounge center!) */
+  /** Arc-length offsets of all cars relative to `trainS`, the middle of the first coach */
   public readonly carArcOffsets: readonly number[] = Array.from(
     { length: CAR_COUNT },
     (_, i) => CARRIAGE_PITCH_M * (1 - i)
   )
 
-  /** True after an odd number of terminus reversals: Car 16 leads and every car faces against the direction of travel. */
+  /** True after an odd number of terminus reversals: the cars lie in the opposite order along the route. */
+  private flipped = false
+  /** True while the rear power car leads: every car faces against the direction of travel. */
   public reversed = false
-  // A South Station start has car 16 leading on *decreasing* chainage.
+  // A South Station start has the rear power car leading on *decreasing* chainage.
   // Keep every car on its original physical platform slot, including at rest.
   private decreasingS = false
 
-  /** Route distance of car `index` when the lead car is at `trainS`; reversed, the order flips (Car 16 at `trainS`). */
-  public carArcS(trainS: number, index: number, reversed = this.reversed): number {
+  /** Route distance of car `index` when the lead car is at `trainS`; reversed, the order flips. */
+  public carArcS(trainS: number, index: number, reversed = this.flipped): number {
     return reversed && !this.decreasingS ? trainS - (CAR_COUNT - 1) * CARRIAGE_PITCH_M - this.carArcOffsets[index] : trainS + this.carArcOffsets[index]
   }
 
-  // GPU-Instanced Exterior Pools for all non-active passenger coaches (Cars 1..14):
+  // GPU-Instanced Exterior Pools for all non-active passenger coaches:
   //   - `instancedCommonMeshes`: shared backlit interior liner + SBB livery lettering for every visible coach
   //   - `instancedMeshes`: full-detail `coach-lounge.glb` (`LOD0`) for close-up coaches
   //   - `instancedLodMeshes`: sculpted ~6.5k-tri `coach-lounge-lod.glb` (`LOD1/LOD2`) for distant coaches
@@ -194,7 +185,7 @@ export class TrainConsist {
   private readonly coachProjScreen = new THREE.Matrix4()
   private readonly coachSphere = new THREE.Sphere()
 
-  // Pre-allocated per-car 3D spline articulation state (16 cars, zero GC per frame!)
+  // Pre-allocated per-car 3D spline articulation state (zero GC per frame!)
   private readonly carPositions: THREE.Vector3[] = Array.from(
     { length: CAR_COUNT },
     () => new THREE.Vector3()
@@ -234,7 +225,7 @@ export class TrainConsist {
   private readonly tmpScaleOne = new THREE.Vector3(1, 1, 1)
 
   constructor(assets?: AssetRegistry | null) {
-    this.group.name = 'TrainConsist_16CarExpress'
+    this.group.name = 'TrainConsist_Express'
     this.palette = new TrainMaterialPalette()
 
     const loco = buildLocomotive(this.palette, assets)
@@ -292,7 +283,7 @@ export class TrainConsist {
       this.group.add(car.root)
     }
 
-    // Build GPU-Instanced Exterior Pools for all 14 intermediate passenger coaches (Cars 1..14)
+    // Build GPU-Instanced Exterior Pools for all passenger coaches
     this.instancedExteriorGroup.name = 'InstancedPassengerCoaches'
     const exteriorPools = extractInstancedCoachExteriorPools(this.palette, assets)
     this.instancedCommonParts = exteriorPools.common
@@ -449,7 +440,7 @@ export class TrainConsist {
   }
 
   /**
-   * Align all 16 carriages independently bogie-by-bogie along `WorldSpline(trainS)` with realistic
+   * Align all cars independently bogie-by-bogie along `WorldSpline(trainS)` with realistic
    * curve yaw/pitch/cant, speed-scaled rail sway, braking pitch nod, GPU-instanced exterior batching
    * for non-active coaches, dynamic cutaway on the active carriage, and unified lighting.
    */
@@ -470,13 +461,15 @@ export class TrainConsist {
     const speedRatio = THREE.MathUtils.clamp(speedMs / 32.0, 0, 1)
     this.swayPhase = (this.swayPhase + dt * (1.45 + speedRatio * 1.15)) % (Math.PI * 2)
 
-    // 1. Independently articulate ALL 16 cars bogie-by-bogie along the continuous 3D railway spline
+    // 1. Independently articulate all cars bogie-by-bogie along the continuous 3D railway spline
     this.decreasingS = spline.portland ? spline.portland.leg === 'worcester' : spline.bostonDeparture
     const reversed = this.decreasingS || (!spline.portland && isConsistReversedAtS(trainS))
+    const tailLeads = reversed !== (!this.decreasingS && spline.heading < 0)
     // The wheels keep their place when the train changes ends.
-    if (reversed !== this.reversed) this.wheelAngle *= -1
-    this.reversed = reversed
-    const bogieSign = this.reversed && !this.decreasingS ? -1 : 1
+    if (tailLeads !== this.reversed) this.wheelAngle *= -1
+    this.flipped = reversed
+    this.reversed = tailLeads
+    const bogieSign = this.flipped && !this.decreasingS ? -1 : 1
     for (let i = 0; i < CAR_COUNT; i++) {
       const carS = this.carArcS(trainS, i)
       const sFront = spline.sampleLocal(carS + BOGIE_OFFSET_Z * bogieSign)
@@ -522,7 +515,7 @@ export class TrainConsist {
     }
 
     // 2. Mount full detailed Blender interior ONLY on the active selectable car in `window` / `cabin` modes;
-    //    frustum-cull all other passenger coaches (Cars 1..14); every drawn coach is the full Blender GLB.
+    //    frustum-cull all other passenger coaches; every drawn coach is the full Blender GLB.
     const resolvedId = this.resolveCarriageId(opts.activeCarriage)
     const activeCarIndex = SELECTABLE_CAR_INDICES[resolvedId]
     const changedCar = this.lastActiveCarIndex !== activeCarIndex
@@ -549,7 +542,7 @@ export class TrainConsist {
         this.doorOpenProgress = targetDoorsOpen
       }
     }
-    // When Car 04 (`sleeper`) or Car 05 (`deluxe`) is selected in exterior/platform view, mount its
+    // When the sleeper or the deluxe coach is selected in exterior/platform view, mount its
     // exterior coach shell (keeping interior furniture/props hidden via profile visibility!) so its
     // authentic sleeper/deluxe window pattern renders cleanly with zero unseen interior draw cost.
     const mountHeroForSleeperExterior =
@@ -793,14 +786,14 @@ export class TrainConsist {
         ? THREE.MathUtils.lerp(this.curtainProgress, targetCurtain, Math.min(1, dt * 5.5))
         : targetCurtain
 
-    // Animate berth privacy curtains open <-> closed (Car 04 & Car 05)
+    // Animate berth privacy curtains open <-> closed (sleeper and deluxe)
     const targetBerthCurtain = opts.berthCurtainsClosed ? 1.0 : 0.0
     this.berthCurtainProgress =
       !changedCar && dt > 0
         ? THREE.MathUtils.lerp(this.berthCurtainProgress, targetBerthCurtain, Math.min(1, dt * 6.0))
         : targetBerthCurtain
 
-    // Animate interior compartment sliding doors closed <-> open (Car 04 & Car 05)
+    // Animate interior compartment sliding doors closed <-> open (sleeper and deluxe)
     const targetCompDoor = opts.compartmentDoorOpen ? 1.0 : 0.0
     this.compartmentDoorProgress =
       !changedCar && dt > 0
@@ -861,7 +854,7 @@ export class TrainConsist {
       const isSelected = car === activeCar
 
       // Intermediate hero cars (`lounge`, `sleeper`, `deluxe`, `bistro`) mount their shell when active in `window`,
-      // OR when Car 04/05 (`sleeper`/`deluxe`) is selected in exterior/platform view for their exterior window pattern
+      // OR when the sleeper or the deluxe coach is selected in exterior/platform view for their exterior window pattern
       // (with interior furniture, beds, lamps, curtains & props strictly hidden in exterior/platform profiles!).
       car.root.visible = (isInteriorView || mountHeroForSleeperExterior) && isSelected
 

@@ -399,7 +399,7 @@ export class LineTracks {
   }
 
   /** Sets the part of the route that needs its tracks. `other`: the leg that the train does not use shows too. */
-  moveTo(s: number, other: boolean): void {
+  moveTo(s: number, other: boolean, heading: 1 | -1 = 1): void {
     const version = this.source.spline.getRebaseVersion()
     if (version !== this.version) {
       this.version = version
@@ -407,7 +407,7 @@ export class LineTracks {
       this.dropAll()
       this.anchor[0] = NaN
     }
-    this.want = this.layer.tiles(s - LINE_BACK_M, s + LINE_AHEAD_M, s, other).sort((a, b) => a.near - b.near)
+    this.want = this.layer.tiles(s - (heading > 0 ? LINE_BACK_M : LINE_AHEAD_M), s + (heading > 0 ? LINE_AHEAD_M : LINE_BACK_M), s, other).sort((a, b) => a.near - b.near)
     const keys = new Map(this.want.map((t) => [t.key, t]))
     for (const [key, piece] of this.laid) {
       const tile = keys.get(key)

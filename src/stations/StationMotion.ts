@@ -19,6 +19,7 @@ import {
   evaluateCurvature,
   evaluateElevation
 } from '../world/WorldSpline'
+import { headingFrom } from '../world/openStations'
 import { terminusDepartureS, terminusFoldForStop, terminusFoldNear } from '../world/terminus'
 
 export const DEFAULT_CRUISE_KMH = 192
@@ -118,6 +119,10 @@ export class StationMotion {
   public dwellDurationSec = DEFAULT_DWELL_SEC
 
   public bostonDeparture = false
+  /** The way along the route. `-1` goes back over the same track, last car first; no car changes its place. */
+  public heading: 1 | -1 = 1
+  /** Metres run with `heading` -1, where `s` goes down. */
+  public backM = 0
   private readonly localStations = new Map<number, StationDescriptor>()
 
   public startBoston(saved?: BostonProgress): void {
@@ -186,6 +191,30 @@ export class StationMotion {
     else this.refreshTrackTelemetry()
   }
 
+  private get direction(): 1 | -1 {
+    return this.bostonDeparture ? -1 : this.heading
+  }
+
+  /** Runs `metres` on, the way the train goes. */
+  public advance(metres: number): void {
+    this.s += this.direction * metres
+    if (!this.bostonDeparture && this.heading < 0) this.backM += metres
+  }
+
+  /** Metres to the stop. Back at a reversing station the train comes in on the far side of the fold. */
+  public distanceToStop(): number {
+    const { index, stopS } = this.getNextStation()
+    const fold = !this.bostonDeparture && this.heading < 0 ? terminusFoldForStop(index, stopS) : null
+    return this.direction * ((fold ? terminusDepartureS(fold) : stopS) - this.s)
+  }
+
+  /** `s` returns to the stop, on the same spot of the platform, and at the end of the open stations the train turns. */
+  private standAtStop(): void {
+    this.s = this.getNextStation().stopS
+    this.phase = 'dwelling'
+    if (!this.bostonDeparture) this.heading = headingFrom(this.nextStationIndex - 1, this.heading)
+  }
+
   protected departureLimitKmh(atS: number): number {
     return Math.min(this.targetCruiseKmh, bostonLimit(atS))
   }
@@ -202,19 +231,20 @@ export class StationMotion {
     }
     const yPrev = evaluateElevation(Math.max(0, atS - 8))
     const yNext = evaluateElevation(atS + 8)
-    const grade = clamp((yNext - yPrev) / 16, -0.025, 0.025)
+    const ahead = this.heading
+    const grade = ahead * clamp((yNext - yPrev) / 16, -0.025, 0.025)
 
     const curCurv = Math.abs(evaluateCurvature(atS))
-    const aheadCurv = Math.abs(evaluateCurvature(atS + 260))
+    const aheadCurv = Math.abs(evaluateCurvature(atS + ahead * 260))
     const absCurv = Math.max(curCurv, aheadCurv * 0.88)
 
     const viaductFactor = Math.max(
       computeViaductFactor(atS),
-      computeViaductFactor(atS + 280) * 0.86
+      computeViaductFactor(atS + ahead * 280) * 0.86
     )
     const tunnelFactor = Math.max(
       computeTunnelFactor(atS),
-      computeTunnelFactor(atS + 320) * 0.90
+      computeTunnelFactor(atS + ahead * 320) * 0.90
     )
 
     // Open valley / straight mainline cruise targets 185–200 km/h (centered on user's targetCruiseKmh,
@@ -263,7 +293,7 @@ export class StationMotion {
   public getCurrentStation(): StationDescriptor | null {
     if (this.phase === 'dwelling') return this.getNextStation()
     if (this.phase === 'departing') {
-      return this.stationAt(Math.max(1, this.nextStationIndex - 1))
+      return this.stationAt(Math.max(1, this.nextStationIndex - (this.bostonDeparture ? 1 : this.heading)))
     }
     return null
   }
@@ -294,9 +324,8 @@ export class StationMotion {
     this.phase = 'departing'
     this.isCoasting = false
     this.tractionEffort = 0.12
-    this.nextStationIndex += 1
+    this.leaveStop(departingStation)
     this.departureChimeFired = false
-    this.reverseAtTerminus(departingStation)
     events.departedFromStation = departingStation
     return events
   }
@@ -306,8 +335,9 @@ export class StationMotion {
    * becomes the lead. `s` moves forward to the mirrored tail position past the fold (same world spot), so every
    * car stays where it is.
    */
-  private reverseAtTerminus(station: StationDescriptor): void {
-    if (this.bostonDeparture) return
+  private leaveStop(station: StationDescriptor): void {
+    this.nextStationIndex += this.bostonDeparture ? 1 : this.heading
+    if (this.bostonDeparture || this.heading < 0) return
     const fold = terminusFoldForStop(station.index, station.stopS)
     if (fold && Math.abs(this.s - station.stopS) < 0.5) this.s = terminusDepartureS(fold)
   }
@@ -320,6 +350,7 @@ export class StationMotion {
     // A local stop number must never turn into an implicit jump to Portland.
     if (stationIndex === undefined && (this.bostonDeparture || this.atServiceEnd())) return this.getNextStation()
     this.bostonDeparture = false
+    this.heading = 1
     if (typeof stationIndex === 'number') {
       this.nextStationIndex = Math.max(1, Math.floor(stationIndex))
     } else if (this.phase === 'dwelling') {
@@ -349,12 +380,12 @@ export class StationMotion {
     this.bostonDeparture = (index - 1) % GLOBAL_STATION_COUNT === SOUTH - 1
     this.nextStationIndex = this.bostonDeparture ? SOUTH : index
     const st = this.getNextStation()
-    this.s = st.stopS
+    this.heading = 1
+    this.standAtStop()
     this.speedMs = 0
     this.accelerationMs2 = 0
     this.tractionEffort = 0
     this.isCoasting = false
-    this.phase = 'dwelling'
     this.hold = this.atServiceEnd()
     this.dwellRemainingSec = dwellSec
     this.dwellElapsedSec = 2.0 // Already settled at platform on boot so doors are invitingly open
@@ -384,11 +415,12 @@ export class StationMotion {
   /**
    * Jump to a specific cruising arc-length (e.g. Alpine or Fjord viaduct showcase).
    */
-  public jumpToCruisingS(targetS: number): void {
+  public jumpToCruisingS(targetS: number, heading: 1 | -1 = 1): void {
     this.bostonDeparture = false
     if (retiredBostonDistance(targetS)) return this.startBoston()
     this.s = Math.max(0, targetS)
-    this.nextStationIndex = findNextStationIndexAtS(this.s)
+    this.heading = heading
+    this.nextStationIndex = findNextStationIndexAtS(this.s) - (heading < 0 ? 1 : 0)
     if (this.s % GLOBAL_LOOP_LENGTH_M === PROVIDENCE_S) {
       this.startAtStationDwell(this.nextStationIndex - 1)
       return
@@ -410,7 +442,7 @@ export class StationMotion {
    * Resume a persisted real-world journey smoothly at `savedS`:
    * docks peacefully if within 25 m of a station platform, otherwise resumes cruising cleanly.
    */
-  public resumeAtDistance(savedS: number, bootDwellSec = INITIAL_BOOT_DWELL_SEC): void {
+  public resumeAtDistance(savedS: number, bootDwellSec = INITIAL_BOOT_DWELL_SEC, heading: 1 | -1 = 1): void {
     this.bostonDeparture = false
     const safeS = Math.max(0, Number.isFinite(savedS) ? savedS : 0)
     if (retiredBostonDistance(safeS)) return this.startBoston()
@@ -424,7 +456,7 @@ export class StationMotion {
       this.startAtStationDwell(nearest.stationIndex1Based, bootDwellSec)
       return
     }
-    this.jumpToCruisingS(safeS)
+    this.jumpToCruisingS(safeS, heading)
   }
 
   private slewEffort(desired: number, dt: number, slewRate = 0.72): number {
@@ -441,8 +473,7 @@ export class StationMotion {
 
     const prevSpeed = this.speedMs
     const nextSt = this.getNextStation()
-    const direction = this.bostonDeparture ? -1 : 1
-    const dist = direction * (nextSt.stopS - this.s)
+    const dist = this.distanceToStop()
     const ctx = this.sampleTrackContext(this.s)
     const localTargetMs = ctx.localTargetKmh / 3.6
     const dragMps2 = computeDavisDragMps2(this.speedMs, ctx.tunnelFactor)
@@ -472,10 +503,9 @@ export class StationMotion {
           this.phase = 'departing'
           this.isCoasting = false
           this.tractionEffort = 0.12
-          this.nextStationIndex += 1
+          this.leaveStop(nextSt)
           this.dwellElapsedSec = 0
           this.departureChimeFired = false
-          this.reverseAtTerminus(nextSt)
           events.departedFromStation = nextSt
         }
       }
@@ -493,7 +523,7 @@ export class StationMotion {
       const netAccel = effort * maxTraction - dragMps2 - gradeMps2
       const safeAccel = Math.max(0.18, netAccel)
       this.speedMs = Math.min(localTargetMs, this.speedMs + safeAccel * dt)
-      this.s += direction * this.speedMs * dt
+      this.advance(this.speedMs * dt)
       this.accelerationMs2 = (this.speedMs - prevSpeed) / dt
       this.dragDecelMps2 = computeDavisDragMps2(this.speedMs, ctx.tunnelFactor)
 
@@ -564,7 +594,7 @@ export class StationMotion {
         }
       }
 
-      this.s += direction * this.speedMs * dt
+      this.advance(this.speedMs * dt)
     } else if (this.phase === 'approaching') {
       // Smooth pre-station glide (3,400m -> 1,650m): bleed speed gracefully toward ~106 km/h before final braking curve
       const approachCapMs = Math.min(localTargetMs, 106 / 3.6)
@@ -593,17 +623,16 @@ export class StationMotion {
         const pullAccel = effort * computeMaxTractionAccelMps2(this.speedMs) - dragMps2 - gradeMps2
         this.speedMs = Math.min(targetV, Math.max(3.0, this.speedMs + pullAccel * dt))
       }
-      this.s += direction * this.speedMs * dt
+      this.advance(this.speedMs * dt)
     } else if (this.phase === 'braking') {
       this.isCoasting = false
       // Exact S-curve regenerative braking envelope targeting v = 0 at exact dist = 0 with zero overshoot!
       if (dist <= 0.12) {
-        this.s = nextSt.stopS
+        this.standAtStop()
         this.speedMs = 0
         this.accelerationMs2 = 0
         this.tractionEffort = 0
         this.dragDecelMps2 = 0
-        this.phase = 'dwelling'
         this.dwellRemainingSec = this.dwellDurationSec
         this.dwellElapsedSec = 0
         this.departureChimeFired = false
@@ -631,12 +660,11 @@ export class StationMotion {
 
       const stepDist = this.speedMs * dt
       if (stepDist >= dist) {
-        this.s = nextSt.stopS
+        this.standAtStop()
         this.speedMs = 0
         this.accelerationMs2 = -prevSpeed / dt
         this.tractionEffort = 0
         this.dragDecelMps2 = 0
-        this.phase = 'dwelling'
         this.dwellRemainingSec = this.dwellDurationSec
         this.dwellElapsedSec = 0
         this.departureChimeFired = false
@@ -645,7 +673,7 @@ export class StationMotion {
         return events
       }
 
-      this.s += direction * stepDist
+      this.advance(stepDist)
     }
 
     this.accelerationMs2 = (this.speedMs - prevSpeed) / dt
@@ -675,7 +703,7 @@ export class StationMotion {
       dwellElapsedSec: this.dwellElapsedSec,
       doorsOpen,
       nextStation,
-      distanceToNextStationM: Math.max(0, (this.bostonDeparture ? -1 : 1) * (nextStation.stopS - this.s)),
+      distanceToNextStationM: Math.max(0, this.phase === 'dwelling' ? 0 : this.distanceToStop()),
       currentStation: this.getCurrentStation()
     }
   }

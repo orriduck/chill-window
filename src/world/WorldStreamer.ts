@@ -133,7 +133,7 @@ import { HouseFootprints, setLegHouses } from './stations/houseFootprints'
 import type { PortlandRoute } from './boston/portland/route'
 import type { Leg } from './boston/portland/track'
 import { PortlandStationScenes } from './boston/portland/StationScenes'
-import { TERMINUS_CAR_PITCH_M as CARRIAGE_PITCH_M, isConsistReversedAtS, isTerminusReturnS } from './terminus'
+import { TERMINUS_CAR_COUNT, TERMINUS_CAR_PITCH_M as CARRIAGE_PITCH_M, isConsistReversedAtS, isTerminusReturnS } from './terminus'
 import type { Trackside } from './trackside'
 import { trainWindowSpillNode, uTrainCenter, uTrainForward, uTrainSpill, uTrainSpillShiftM } from './trainWindowSpill'
 import { buildBoxGirderBridge, createBoxGirderMaterial } from './regions/BoxGirderBridge'
@@ -161,14 +161,17 @@ export const RING0_AHEAD_CHUNKS = 23 // +1,440m Ring 0 high-detail corridor terr
 export const RAIL_GAUGE_M = 1.435
 export const HALF_GAUGE_M = RAIL_GAUGE_M * 0.5
 const STRUCTURE_SHADOW_DIST_M = 150
+/** From the first coach back past the end of the train, also after a terminus reversal. */
+const CONSIST_CLEAR_M = TERMINUS_CAR_COUNT * CARRIAGE_PITCH_M + 10
 
 /**
- * Full 301m 16-car consist level-crossing occupancy check:
- * `trainS` is Car 02 Lounge (+18.85m behind Loco prow, +273m ahead of Car 16 Tail).
- * Gates lower 180m ahead of Car 02 and stay down until Car 16 Tail clears the crossing (`trainS - 305 <= cr.s`)!
+ * Level-crossing check for the whole train: `trainS` is the first coach behind the lead power car.
+ * The gates lower 180 m before that coach (the same distance before the last car on the way back) and stay down until
+ * the train has cleared the crossing.
  */
-export function isLevelCrossingActiveForConsist(trainS: number, crossingS: number): boolean {
-  return trainS + 180 >= crossingS && trainS - 305 <= crossingS
+export function isLevelCrossingActiveForConsist(trainS: number, crossingS: number, heading: 1 | -1 = 1): boolean {
+  const [before, after] = heading > 0 ? [180, CONSIST_CLEAR_M] : [45, CONSIST_CLEAR_M + 135]
+  return trainS + before >= crossingS && trainS - after <= crossingS
 }
 
 const TERMINAL_MARGIN_M = 60
@@ -574,6 +577,12 @@ export class WorldStreamer {
   private readonly tmpMastClosest = new THREE.Vector3()
   private readonly tmpMastPoint = new THREE.Vector3()
   private lastCenterChunk = Number.NaN
+  /** The long side of the loaded window lies this way. */
+  private windowHeading: 1 | -1 = 1
+  private get chunksBack(): number { return this.windowHeading > 0 ? CHUNK_BACK_COUNT : CHUNK_AHEAD_COUNT }
+  private get chunksAhead(): number { return this.windowHeading > 0 ? CHUNK_AHEAD_COUNT : CHUNK_BACK_COUNT }
+  private get ring0Back(): number { return this.windowHeading > 0 ? RING0_BACK_CHUNKS : RING0_AHEAD_CHUNKS }
+  private get ring0Ahead(): number { return this.windowHeading > 0 ? RING0_AHEAD_CHUNKS : RING0_BACK_CHUNKS }
   private yardGantryVersion = yardGantriesVersion()
   private pendingCorridorStage: 0 | 3 | 4 = 0
   private pendingCorridorMeta: {
@@ -1462,7 +1471,7 @@ export class WorldStreamer {
     if (elapsed < this.lastKitElapsed) this.stationSurroundings?.dropUnlessNear(trainS)
     const dt = this.lastKitElapsed >= 0 ? Math.min(0.1, Math.max(0, elapsed - this.lastKitElapsed)) : 0
     this.lastKitElapsed = elapsed
-    stationPacksIfReady()?.update(trainS, speedMs)
+    stationPacksIfReady()?.update(trainS, speedMs, this.spline.heading)
     this.portlandStations.update(this.group, this.spline, this.heroStationBinder)
     const wanted = nearestStationKit(trainS, STATION_KIT_LOAD_M) !== null || legScapePast(trainS, 0) !== null || this.spline.portland !== null
     if (wanted && !this.stationSurroundings && !this.stationSurroundingsLoading) {
@@ -1759,13 +1768,17 @@ export class WorldStreamer {
     // Update Concentric Outer Terrain Rings (Ring 1 ±1,600m + Ring 2 ±5,200m) FIRST so UnifiedWorldSurface bounds stay exact!
     const t0 = performance.now()
     const centerChunkNow = Math.floor(trainS / CHUNK_LENGTH_M)
+    if (this.spline.heading !== this.windowHeading) {
+      this.windowHeading = this.spline.heading
+      this.lastCenterChunk = Number.NaN
+    }
     this.prepareArms(centerChunkNow, false)
     if (centerChunkNow !== this.lastCenterChunk) {
       this.placeArmLand(centerChunkNow, trainSmp.worldPos)
       this.liveRibbonEndS = this.ribbonEndS(centerChunkNow)
     }
-    const ring0MinS = (centerChunkNow - RING0_BACK_CHUNKS) * CHUNK_LENGTH_M
-    const ring0MaxS = Math.min((centerChunkNow + RING0_AHEAD_CHUNKS + 1) * CHUNK_LENGTH_M, this.liveRibbonEndS)
+    const ring0MinS = (centerChunkNow - this.ring0Back) * CHUNK_LENGTH_M
+    const ring0MaxS = Math.min((centerChunkNow + this.ring0Ahead + 1) * CHUNK_LENGTH_M, this.liveRibbonEndS)
     const terrainVersion = stationKitTerrainVersion()
     if (terrainVersion !== this.lastKitTerrainVersion && this.lateTerrainIntersectsRings()) {
       this.rebuildAround(trainS, atmosphereInfo.camera)
@@ -1884,8 +1897,7 @@ export class WorldStreamer {
         sh.castShadow = inShadowRange
       }
       for (const cr of chunk.crossings) {
-        // Keep level crossing gates down across the ENTIRE 301m 16-car consist (Loco +45m .. Car 16 Tail -295m)!
-        const active = isLevelCrossingActiveForConsist(trainS, cr.s)
+        const active = isLevelCrossingActiveForConsist(trainS, cr.s, this.spline.heading)
         const targetAngle = active ? 0 : Math.PI * 0.44
         cr.gateL.rotation.x = THREE.MathUtils.lerp(cr.gateL.rotation.x, -targetAngle, gateAlpha)
         cr.gateR.rotation.x = THREE.MathUtils.lerp(cr.gateR.rotation.x, targetAngle, gateAlpha)
@@ -1909,8 +1921,8 @@ export class WorldStreamer {
       const tChunk0 = performance.now()
       this.lastCenterChunk = centerChunk
 
-      const minChunk = centerChunk - CHUNK_BACK_COUNT
-      const maxChunk = centerChunk + CHUNK_AHEAD_COUNT
+      const minChunk = centerChunk - this.chunksBack
+      const maxChunk = centerChunk + this.chunksAhead
 
       let changed = false
       let landmarksChanged = Boolean(this.pendingCorridorMeta?.landmarksChanged)
@@ -1988,7 +2000,7 @@ export class WorldStreamer {
       this.lastTimings.chunkRebuildMs = performance.now() - tChunk0
     } else if (this.yardGantryVersion !== yardGantriesVersion()) {
       this.yardGantryVersion = yardGantriesVersion()
-      this.rebuildPooledInstancesOnly(centerChunk, centerChunk - CHUNK_BACK_COUNT, centerChunk + CHUNK_AHEAD_COUNT, atmosphereInfo.camera)
+      this.rebuildPooledInstancesOnly(centerChunk, centerChunk - this.chunksBack, centerChunk + this.chunksAhead, atmosphereInfo.camera)
     } else if (atmosphereInfo.camera) {
       atmosphereInfo.camera.getWorldDirection(this.tmpCragCamDir)
       if (
@@ -2025,21 +2037,21 @@ export class WorldStreamer {
     this.cragChunkCache.clear()
     this.lastPooledMinChunk = Number.NaN
     this.cachedCorridorSamples.length = 0
-    this.lastCenterChunk = Number.NaN
+    this.windowHeading = this.spline.heading
     this.pendingCorridorStage = 0
     this.pendingCorridorMeta = null
 
     const centerChunk = Math.floor(trainS / CHUNK_LENGTH_M)
     this.lastCenterChunk = centerChunk
-    const minChunk = centerChunk - CHUNK_BACK_COUNT
-    const maxChunk = centerChunk + CHUNK_AHEAD_COUNT
-    const ring0MinS = (centerChunk - RING0_BACK_CHUNKS) * CHUNK_LENGTH_M
+    const minChunk = centerChunk - this.chunksBack
+    const maxChunk = centerChunk + this.chunksAhead
+    const ring0MinS = (centerChunk - this.ring0Back) * CHUNK_LENGTH_M
     const focusSmp = this.spline.sampleLocal(trainS)
     this.unifiedSurface.ensureCacheAround(trainS)
     this.prepareArms(centerChunk, true)
     this.placeArmLand(centerChunk, focusSmp.worldPos)
     this.liveRibbonEndS = this.ribbonEndS(centerChunk)
-    const ring0MaxS = Math.min((centerChunk + RING0_AHEAD_CHUNKS + 1) * CHUNK_LENGTH_M, this.liveRibbonEndS)
+    const ring0MaxS = Math.min((centerChunk + this.ring0Ahead + 1) * CHUNK_LENGTH_M, this.liveRibbonEndS)
 
     // Sync UnifiedWorldSurface & Concentric Rings FIRST so Ring 0, ForestLod & GroundCover share exact bounds!
     this.lastKitTerrainVersion = stationKitTerrainVersion()
@@ -2155,7 +2167,7 @@ export class WorldStreamer {
       const firstRow = Math.floor(forkS / ROW_M) + 1
       const rows = Array.from({ length: ARM_ROWS }, (_, i) => at(i ? (firstRow + i - 1) * ROW_M : forkS))
       const land = this.allocatePooledTerrainMesh(ARM_ROWS)
-      this.updatePooledTerrainGeometry(rows, false, land)
+      this.updatePooledTerrainGeometry(rows, 0, land)
       const arm: ForkArm = { leg, origin, land, rows: rows.map(({ s, pos }) => ({ s, x: pos.x + origin.x, z: pos.z + origin.z })) }
       land.name = `Arm_${leg}_${land.name}`
       land.visible = false
@@ -2195,14 +2207,22 @@ export class WorldStreamer {
 
   private rebuildPooledTerrainOnly(centerChunk: number): void {
     this.pooledTerrainGroup.position.set(0, 0, 0)
-    const ring0MinChunk = centerChunk - RING0_BACK_CHUNKS
+    const ring0MinChunk = centerChunk - this.ring0Back
     const canSlidePlusOne =
       ring0MinChunk === this.lastPooledMinChunk + 1 &&
       this.cachedCorridorSamples.length === POOLED_CORRIDOR_ROWS &&
       this.lastRibbonEndS === this.liveRibbonEndS
+    const canSlideBack =
+      ring0MinChunk === this.lastPooledMinChunk - 1 &&
+      this.cachedCorridorSamples.length === POOLED_CORRIDOR_ROWS &&
+      this.lastRibbonEndS === Infinity && this.liveRibbonEndS === Infinity
     this.lastRibbonEndS = this.liveRibbonEndS
     let allSamples: SplineSample[]
-    if (canSlidePlusOne) {
+    if (canSlideBack) {
+      allSamples = this.cachedCorridorSamples
+      allSamples.copyWithin(STEPS_PER_CHUNK, 0, POOLED_CORRIDOR_ROWS - STEPS_PER_CHUNK)
+      for (let i = 0; i < STEPS_PER_CHUNK; i++) allSamples[i] = this.spline.sampleCorridor(ring0MinChunk * CHUNK_LENGTH_M + i * ROW_M)
+    } else if (canSlidePlusOne) {
       allSamples = this.cachedCorridorSamples
       const keepRows = POOLED_CORRIDOR_ROWS - STEPS_PER_CHUNK
       for (let i = 0; i < keepRows; i++) {
@@ -2221,12 +2241,12 @@ export class WorldStreamer {
       this.cachedCorridorSamples = allSamples
     }
 
-    this.updatePooledTerrainGeometry(allSamples, canSlidePlusOne)
+    this.updatePooledTerrainGeometry(allSamples, canSlideBack ? -1 : canSlidePlusOne ? 1 : 0)
     this.lastPooledMinChunk = ring0MinChunk
   }
 
   private moveLineTracks(centerChunk: number): void {
-    this.lineTracks.moveTo(centerChunk * CHUNK_LENGTH_M, this.arms.some((arm) => arm.leg !== this.spline.portland?.leg && this.armShows(arm, centerChunk)))
+    this.lineTracks.moveTo(centerChunk * CHUNK_LENGTH_M, this.arms.some((arm) => arm.leg !== this.spline.portland?.leg && this.armShows(arm, centerChunk)), this.windowHeading)
   }
 
   /** The legs whose track lies in a chunk, with the key of the chunk on each. */
@@ -2704,7 +2724,7 @@ export class WorldStreamer {
     return mesh
   }
 
-  private updatePooledTerrainGeometry(samples: SplineSample[], slidePlusOne = false, mesh = this.pooledTerrainMesh): void {
+  private updatePooledTerrainGeometry(samples: SplineSample[], slide: -1 | 0 | 1 = 0, mesh = this.pooledTerrainMesh): void {
     const geom = mesh.geometry
     const rows = samples.length
     const baseCols = LATERAL_OFFSETS.length
@@ -2723,8 +2743,13 @@ export class WorldStreamer {
     /** 1 where the land belongs to the other leg. */
     const foreign: Uint8Array = (mesh.userData.foreign ??= new Uint8Array(rows * cols))
     const leg = this.spline.portland?.leg
-    let startRow = 0
-    if (slidePlusOne) {
+    let startRow = 0, endRow = rows
+    if (slide < 0) {
+      const shift = STEPS_PER_CHUNK * cols, keep = (rows - STEPS_PER_CHUNK) * cols
+      foreign.copyWithin(shift, 0, keep)
+      for (const [array, size] of [[positions, 3], [normals, 3], [uvs, 2], [biomeData, 4], [patchData, 4]] as const) array.copyWithin(shift * size, 0, keep * size)
+      endRow = STEPS_PER_CHUNK
+    } else if (slide > 0) {
       foreign.copyWithin(0, STEPS_PER_CHUNK * cols)
       const keepRows = rows - STEPS_PER_CHUNK
       const srcRowOff = STEPS_PER_CHUNK * cols
@@ -2741,7 +2766,7 @@ export class WorldStreamer {
     let uvIdx = startRow * cols * 2
     let bIdx = startRow * cols * 4
     let paIdx = startRow * cols * 4
-    for (let r = startRow; r < rows; r++) {
+    for (let r = startRow; r < endRow; r++) {
       const smp = samples[r]
       const settleD = sampleSettlementDensity(smp.s).density, track2M = evaluateTrack2LateralOffset(smp.s)
       for (let c = 0; c < cols; c++) {
@@ -2840,11 +2865,11 @@ export class WorldStreamer {
     bioAttr.needsUpdate = true
     patAttr.needsUpdate = true
 
-    if (slidePlusOne && startRow > 1) {
-      // Fast incremental tail-strip vertex normals: only recompute [startRow - 2 .. rows - 1] (30x faster than full mesh!)
-      const normStartRow = Math.max(0, startRow - 2)
-      const zeroFrom = normStartRow * cols * 3
-      normals.fill(0, zeroFrom)
+    if (slide !== 0) {
+      // Fast incremental strip vertex normals: only the new rows and the two next to them (30x faster than full mesh!)
+      const normStartRow = Math.max(0, startRow - 2), normEndRow = Math.min(rows, endRow + 2)
+      const zeroFrom = normStartRow * cols * 3, zeroTo = normEndRow * cols * 3
+      normals.fill(0, zeroFrom, zeroTo)
 
       const triStartRow = Math.max(0, normStartRow - 1)
       const accumulateTri = (a: number, b: number, c: number) => {
@@ -2856,18 +2881,18 @@ export class WorldStreamer {
         const nx = e1y * e2z - e1z * e2y
         const ny = e1z * e2x - e1x * e2z
         const nz = e1x * e2y - e1y * e2x
-        if (a * 3 >= zeroFrom) {
+        if (a * 3 >= zeroFrom && a * 3 < zeroTo) {
           normals[a * 3] += nx; normals[a * 3 + 1] += ny; normals[a * 3 + 2] += nz
         }
-        if (b * 3 >= zeroFrom) {
+        if (b * 3 >= zeroFrom && b * 3 < zeroTo) {
           normals[b * 3] += nx; normals[b * 3 + 1] += ny; normals[b * 3 + 2] += nz
         }
-        if (c * 3 >= zeroFrom) {
+        if (c * 3 >= zeroFrom && c * 3 < zeroTo) {
           normals[c * 3] += nx; normals[c * 3 + 1] += ny; normals[c * 3 + 2] += nz
         }
       }
 
-      for (let r = triStartRow; r < rows - 1; r++) {
+      for (let r = triStartRow; r < Math.min(rows - 1, normEndRow); r++) {
         const row0 = r * cols
         const row1 = row0 + cols
         for (let c = 0; c < cols - 1; c++) {
@@ -2879,7 +2904,7 @@ export class WorldStreamer {
           accumulateTri(i1, i3, i2)
         }
       }
-      for (let v = normStartRow * cols; v < rows * cols; v++) {
+      for (let v = normStartRow * cols; v < normEndRow * cols; v++) {
         const o = v * 3
         const nx = normals[o], ny = normals[o + 1], nz = normals[o + 2]
         const len = Math.sqrt(nx * nx + ny * ny + nz * nz)
@@ -2892,7 +2917,7 @@ export class WorldStreamer {
           normals[o] = 0; normals[o + 1] = 1; normals[o + 2] = 0
         }
       }
-      for (let r = normStartRow; r < rows; r++) {
+      for (let r = normStartRow; r < normEndRow; r++) {
         const base = r * cols
         const lx = nAttr.getX(base + 2), ly = nAttr.getY(base + 2), lz = nAttr.getZ(base + 2)
         nAttr.setXYZ(base + 1, lx, ly, lz)

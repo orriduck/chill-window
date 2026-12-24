@@ -104,7 +104,6 @@ body {
 
 .nordic-link.active {
   padding-inline: 8px;
-  border-radius: var(--radius-pick);
   background: var(--ink, var(--signal-amber));
   color: var(--paper, var(--ink-on-signal));
 }

@@ -10,7 +10,6 @@ export type ShortcutAction =
   | 'cabin-shade'
   | 'cabin-journal'
   | 'recenter'
-  | 'toggle-sound'
   | 'toggle-developer'
 
 export interface ShortcutKeyEvent {
@@ -77,11 +76,6 @@ export const SHORTCUT_ROWS: readonly ShortcutRow[] = [
     keys: '`R` / Double-click',
     effect: 'Recenter camera',
     bindings: [{ action: 'recenter', key: 'r' }]
-  },
-  {
-    keys: '`M`',
-    effect: 'Toggle Sound',
-    bindings: [{ action: 'toggle-sound', key: 'm' }]
   },
   {
     keys: '`Esc`',

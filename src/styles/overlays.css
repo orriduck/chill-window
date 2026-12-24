@@ -203,9 +203,9 @@
   content: '';
   position: absolute;
   z-index: -1;
-  inset: 4px;
+  inset: 0;
   background: color-mix(in srgb, var(--ink) 12%, var(--paper));
-  clip-path: inset(0 calc(100% - var(--load)) 0 0 round var(--radius-pick));
+  clip-path: inset(0 calc(100% - var(--load)) 0 0);
   transition: clip-path var(--move-time) var(--sign-easing);
 }
 .loading-pct { min-width: 4ch; text-align: right; font-weight: 500; }

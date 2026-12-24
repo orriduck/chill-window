@@ -2185,7 +2185,7 @@ export function buildDeluxeSuiteCar(
 
   return {
     role: 'deluxe',
-    name: 'Car 05 · Deluxe Suite',
+    name: 'Car 01 · Deluxe Suite',
     root,
     usingBlenderAssets: usingBlender,
     wheelPivots,

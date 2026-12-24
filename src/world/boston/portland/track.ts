@@ -1,11 +1,11 @@
 import { Vector3 } from 'three/webgpu'
 import { SOUTH_S, bostonPosition } from '../BostonDeparture'
-import { TERMINUS_CAR_COUNT, TERMINUS_CAR_PITCH_M as CARRIAGE_PITCH_M } from '../../terminus'
+import { BOSTON_SURVEY_CAR_COUNT, TERMINUS_CAR_PITCH_M as CARRIAGE_PITCH_M } from '../../terminus'
 import osm from './common.json'
 
 export type Leg = 'worcester' | 'north'
 export const pitch = CARRIAGE_PITCH_M,
-  count = TERMINUS_CAR_COUNT
+  count = BOSTON_SURVEY_CAR_COUNT
 export const nose = 9.84,
   westReach = (count - 2) * pitch + nose,
   eastReach = pitch + nose

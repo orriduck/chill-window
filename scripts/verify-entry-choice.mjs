@@ -95,6 +95,7 @@ async function browse(saved) {
 async function select(id, name, label) {
   await find('.atlas-search input').fill(name)
   await activate(`[data-station-row="${id}"]`)
+  await activate('[data-atlas-start]')
   await find('.boarding-conditions').waitFor({ timeout: 90000 })
   await find('.station-scene[data-ready=true]').waitFor()
   const ready = await inspect()
@@ -122,6 +123,7 @@ try {
   assert.equal(report.cancel.save, null)
   await activate('[data-entry-action=cancel]')
   await find(picker + ':focus').waitFor()
+  await find('.hud-shell').waitFor({ state: 'attached', timeout: 90000 })
   await find('.station-scene[data-ready=true]').waitFor()
   assert.deepEqual(await inspect(), report.fresh)
   await openDirectory(false)

@@ -1,4 +1,5 @@
-import { retiredBostonDistance, SOUTH_S } from '../world/boston/BostonService'
+import { retiredBostonDistance, SOUTH, SOUTH_S } from '../world/boston/BostonService'
+import { isRideOpen, isStationOpen } from '../world/openStations'
 import { rideStorage } from '../debug/localDebugSession'
 import { create } from 'zustand'
 import { CABIN_PROP_CATALOG, type CabinPropId } from '../train/cabinThemes'
@@ -92,6 +93,8 @@ export interface PersistedJourneyProgress {
   restoredAtBoston?: true
   boston?: BostonProgress
   routeDistanceM: number
+  /** The train ran back along the route. */
+  goesBack?: true
   visitedStationIds: string[]
   /** Background track the rider left on, or `null` for train sound only. */
   backgroundTrack?: RadioChannelId | null
@@ -121,6 +124,7 @@ export function loadPersistedJourneyProgress(
     return {
       ...(restore ? { restoredAtBoston: true } : {}),
       ...(boston && !restore ? { boston } : {}),
+      ...(parsed.goesBack === true && !restore ? { goesBack: true } : {}),
       routeDistanceM: restore ? SOUTH_S : parsed.routeDistanceM,
       visitedStationIds: visited.length > 0 ? Array.from(new Set(visited)) : ['zurich-hb'],
       backgroundTrack: typeof parsed.backgroundTrack === 'string' ? resolveRadioChannelId(parsed.backgroundTrack) : null
@@ -128,6 +132,13 @@ export function loadPersistedJourneyProgress(
   } catch {
     return null
   }
+}
+
+/** A saved ride at a closed station starts again at the first station, with its stamps. */
+export function openJourney(saved: PersistedJourneyProgress | null): PersistedJourneyProgress | null {
+  const boston = !saved || saved.boston || saved.restoredAtBoston
+  if (boston ? isStationOpen(SOUTH - 1) : isRideOpen(saved.routeDistanceM)) return saved
+  return { routeDistanceM: 0, visitedStationIds: saved?.visitedStationIds ?? ['zurich-hb'], backgroundTrack: saved?.backgroundTrack ?? null }
 }
 
 export function savePersistedJourneyProgress(
@@ -142,6 +153,7 @@ export function savePersistedJourneyProgress(
       JOURNEY_PROGRESS_STORAGE_KEY,
       JSON.stringify({
         ...(progress.boston ? { boston: progress.boston } : {}),
+        ...(progress.goesBack ? { goesBack: true } : {}),
         routeDistanceM: Math.round(progress.routeDistanceM * 10) / 10,
         visitedStationIds: Array.from(new Set(progress.visitedStationIds)),
         backgroundTrack: progress.backgroundTrack ?? null
@@ -244,7 +256,6 @@ export interface TrainActions {
   boardStation?: (request: number) => boolean
   cancelStation?: (request: number) => boolean
   resetCamera?: () => void
-  toggleAudio?: () => void
   toggleBackgroundTrack?: (channel: RadioChannelId) => void
   /** Opens the audio device, silent, inside the click that will enter a ride still loading. */
   primeAudio?: (opts?: { muted?: boolean }) => void
@@ -440,7 +451,7 @@ export interface TrainState {
 
 const cabins = cabinMemory()
 const persistedCarriage = loadPersistedCarriageId()
-const persistedJourney = loadPersistedJourneyProgress()
+const persistedJourney = openJourney(loadPersistedJourneyProgress())
 const persistedRadioChannel = persistedJourney?.backgroundTrack ?? null
 // Before the async engine boot, even the first loading frame must identify the
 // right place. Leave the existing saved-ride path in control of legacy data.
