@@ -13,8 +13,8 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     openSide: 0,
     leadM: 0,
     profile: { sharedM: 0, partM: 0, lowM: 0, cm: profile0.CM, tunnels: profile0.TUNNELS, bridges: profile0.BRIDGES },
-    arrive: { surveyM: 195810, fitM: [14000,150000], easeOutM: 30000 },
-    loadScape: () => import('./innsbruck-salzburg/scape').then((m) => ({ ...m.SCAPE, lakes: [[113000,121000,-112],[123000,150000,-64]] })),
+    arrive: { surveyM: 192990, fitM: [14000,150000], easeOutM: 30000 },
+    loadScape: () => import('./innsbruck-salzburg/scape').then((m) => ({ ...m.SCAPE, lakes: [[111300,119300,-112],[121300,147800,-64]] })),
     towns: () => import('./innsbruck-salzburg/towns').then((m) => m.TOWNS),
     fieldFence: false
   },
@@ -25,12 +25,12 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     openSide: 0,
     leadM: 0,
     profile: { sharedM: 0, partM: 0, lowM: 0, cm: profile1.CM, tunnels: profile1.TUNNELS, bridges: profile1.BRIDGES },
-    arrive: { surveyM: 195570, fitM: [20000,165000], easeOutM: 0 },
+    arrive: { surveyM: 190150, fitM: [20000,165000], easeOutM: 0 },
     loadScape: () => import('./sargans-innsbruck/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),
     towns: () => import('./sargans-innsbruck/towns').then((m) => m.TOWNS),
     fieldFence: false,
     steepForest: true,
-    greatBridges: [{"midM":113232,"spanM":120,"riseM":15,"beforeM":50,"afterM":45,"depthM":86}]
+    greatBridges: [{"midM":110330,"spanM":120,"riseM":15,"beforeM":50,"afterM":45,"depthM":86}]
   },
   {
     id: 'zurich-sargans',

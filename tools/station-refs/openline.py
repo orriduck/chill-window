@@ -28,6 +28,7 @@ PORTAL_M, ZOOM = 40, 14
 ATTRIBUTION = {"terrarium": "AWS Terrain Tiles; © OpenStreetMap contributors, ODbL 1.0",
                "tirol": "Datenquelle: Land Tirol - data.tirol.gv.at; © OpenStreetMap contributors, ODbL 1.0"}
 SERVICE_COST, SIDE_COST, TUNNEL_COST = 4, 1.6, 6
+LOOP_M, TRACKS_M = 2000, 12
 
 
 def graph(path, to_map):
@@ -66,6 +67,23 @@ def path(edges, start, goal):
     return row[::-1]
 
 
+def onward(p, tags):
+    """A train does not turn back: the path snaps to a point off the through track, runs in and out again. That loop is cut."""
+    q, kept = [p[0]], []
+    for a, b, tag in zip(p, p[1:], tags):
+        m = max(1, math.ceil(math.dist(a, b) / STEP_M))
+        q += [a + (b - a) * k / m for k in range(1, m + 1)]
+        kept += [tag] * m
+    q, out, i = np.array(q), [0], 0
+    while i < len(q) - 1:
+        ahead = np.hypot(*(q[i + 1:i + LOOP_M // STEP_M] - q[i]).T)
+        way = np.cumsum(np.hypot(*np.diff(q[i:i + LOOP_M // STEP_M], axis=0).T))
+        back = np.flatnonzero((ahead < TRACKS_M) & (way > 3 * ahead + 30))
+        i += int(back[-1]) + 1 if len(back) else 1
+        out.append(i)
+    return q[out], [kept[j - 1] for j in out[1:]]
+
+
 def smooth(v, reach, how):
     half = reach // STEP_M
     return how(np.lib.stride_tricks.sliding_window_view(np.pad(v, half, "edge"), 2 * half + 1), axis=1)
@@ -94,7 +112,7 @@ def main(name, rail, profile):
     row = [marks[0]]
     for a, b in zip(marks, marks[1:]):
         row += path(edges, a, b)[1:]
-    p = np.array([at[k] for k in row])
+    p, tags = onward(np.array([at[k] for k in row]), [kinds.get(pair) for pair in zip(row, row[1:])])
     d = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
     x = np.arange(0, d[-1], STEP_M)
     e, n = np.interp(x, d, p[:, 0]), np.interp(x, d, p[:, 1])
@@ -104,8 +122,8 @@ def main(name, rail, profile):
     else:
         ground = importlib.import_module(f"{cfg['source']}.bake").heights_at(e, n)
     spans, open_ground = [], np.ones(len(x), bool)
-    for i, pair in enumerate(zip(row, row[1:])):
-        if tag := kinds.get(pair):
+    for i, tag in enumerate(tags):
+        if tag:
             if spans and spans[-1][0] == tag and d[i] - spans[-1][2] < 1:
                 spans[-1][2] = d[i + 1]
             else:

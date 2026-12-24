@@ -52,7 +52,7 @@
   },
   "scape": {
     "fromM": 8000,
-    "toM": 191800,
+    "toM": 189000,
     "box": [
       73000,
       229000,
@@ -66,8 +66,8 @@
           "Simssee"
         ],
         "levelM": 470,
-        "fromM": 113000,
-        "toM": 121000,
+        "fromM": 111300,
+        "toM": 119300,
         "overStopM": -112
       },
       {
@@ -75,15 +75,15 @@
           "Chiemsee"
         ],
         "levelM": 518,
-        "fromM": 123000,
-        "toM": 150000,
+        "fromM": 121300,
+        "toM": 147800,
         "overStopM": -64
       }
     ]
   },
   "towns": {
     "fromM": 8400,
-    "toM": 187400,
+    "toM": 184600,
     "farLeftM": 1800,
     "farRightM": 1800,
     "rivers": {
@@ -100,14 +100,14 @@
   },
   "profile": {
     "path": "OpenStreetMap via Kufstein, Rosenheim and Traunstein",
-    "reachM": 195810,
+    "reachM": 192990,
     "sharedM": 0,
     "partM": 0,
     "lowM": 0,
     "sigmaM": 250
   },
   "arrive": {
-    "surveyM": 195810,
+    "surveyM": 192990,
     "fitM": [
       14000,
       150000
