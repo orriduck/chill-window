@@ -325,16 +325,29 @@ def cab_fittings(model, hull, mats, tip):
         patch(
             "fairing_lens", [(u, l + 0.025, r - 0.025) for u, l, r in lamp], "ext_dark_steel", 0.036, side, 8
         )
+        # The nose joint follows the narrow strip between the two hatches.
+        seam = (
+            [(224, 494), (229, 501), (235, 510), (241, 522), (246, 533), (252, 546), (257, 559), (262, 571)]
+            if model == "avelia"
+            else [
+                (849, 187),
+                (844, 199),
+                (838, 212),
+                (833, 224),
+                (829, 236),
+                (823, 250),
+                (818, 265),
+                (813, 280),
+                (808, 292),
+            ]
+        )
+        joint = []
+        for x, y in seam:
+            u, angle = side_point(x, y)
+            joint.append(point(u, side * angle, 0.012))
         add_tube(
             "service_joint",
-            [
-                point(
-                    (1.425 if model == "avelia" else 1.911) + 0.291 * math.sin(t) + 0.255 * (t - 1.3),
-                    side * t,
-                    0.018,
-                )
-                for t in (0.87, 1.02, 1.24, 1.49, 1.57, 1.72, 1.98, 2.21)
-            ],
+            joint,
             radius=0.006,
             radial_segments=5,
             material=mats["ext_rubber"],
