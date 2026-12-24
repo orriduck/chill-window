@@ -39,7 +39,7 @@ export interface DebugControlsContext {
 }
 
 const VIEWS = ['window', 'exterior', 'platform'] as const
-const CARRIAGES = ['lounge', 'sleeper', 'deluxe', 'bistro'] as const
+const CARRIAGES = ['lounge', 'sleeper', 'deluxe', 'bistro', 'couchette', 'quiet', 'second', 'family'] as const
 const WEATHER = ['clear', 'snow', 'rain', 'mist', 'auto'] as const
 const OPS = ['read', 'view', 'carriage', 'seat', 'display', 'time', 'weather', 'reset'] as const
 

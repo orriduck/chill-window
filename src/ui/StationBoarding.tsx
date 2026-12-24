@@ -1,3 +1,4 @@
+import { TrainPicker } from './TrainPicker'
 import { useEffect, useRef } from 'react'
 import { useTrainStore, type JumpLoading } from '../store/trainStore'
 import { useDialogFocus } from './useDialogFocus'
@@ -23,7 +24,7 @@ export function StationBoarding({ selection, boarding = false, onCancel, onBoard
   const board = useRef<HTMLButtonElement>(null)
   useDialogFocus(dialog, true, onCancel)
   useEffect(() => {
-    if (ready) board.current?.focus({ preventScroll: true })
+    if (ready && !dialog.current?.querySelector('.train-picker [aria-expanded="true"]')) board.current?.focus({ preventScroll: true })
   }, [ready])
 
   const unavailable = selection.stage === 'Terminal unavailable'
@@ -35,6 +36,7 @@ export function StationBoarding({ selection, boarding = false, onCancel, onBoard
         event.stopPropagation()
         if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
       }}>
+      {!unavailable && !boarding && <TrainPicker />}
       <div className="solari-bar departure-board">
         <div className="journey-sign departure-sign">
           <strong className="boarding-name">{selection.stationName}</strong>

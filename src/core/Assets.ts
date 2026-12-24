@@ -466,6 +466,7 @@ export function getSharedConsolidatedTrimMaterial(cls: StaticTrimMaterialClass):
       transparent: false,
       depthWrite: true
     })
+    mat.userData.sharedAssetMaterial = true
     mat.name = `Consolidated_${cls}`
     sharedConsolidatedTrimMaterials.set(cls, mat)
   }
@@ -623,6 +624,21 @@ export function consolidateUntexturedStaticMeshes(
 }
 
 export type ModelKey =
+  | 'compartment-wall'
+  | 'avelia-coach'
+  | 'avelia-power'
+  | 'inoui-coach'
+  | 'inoui-power'
+  | 'cr220j-coach'
+  | 'cr220j-power'
+  | 'cabin-modules'
+  | 'sleeper-six'
+  | 'seat-quiet'
+  | 'seat-family'
+  | 'seat-second'
+  | 'seat-avelia'
+  | 'seat-inoui'
+  | 'seat-cr220j'
   | 'locomotive'
   | 'coach-lounge'
   | 'coach-lounge-lod'
@@ -692,6 +708,21 @@ export type ModelKey =
   | 'tree-riparian-willow'
 
 export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
+  'compartment-wall': { url: withAssetVersion('/models/train/compartment-wall.glb'), wave: 1, category: 'train' },
+  'avelia-coach': { url: withAssetVersion('/models/train/avelia-coach.glb'), wave: 1, category: 'train' },
+  'avelia-power': { url: withAssetVersion('/models/train/avelia-power.glb'), wave: 1, category: 'train' },
+  'inoui-coach': { url: withAssetVersion('/models/train/inoui-coach.glb'), wave: 1, category: 'train' },
+  'inoui-power': { url: withAssetVersion('/models/train/inoui-power.glb'), wave: 1, category: 'train' },
+  'cr220j-coach': { url: withAssetVersion('/models/train/cr220j-coach.glb'), wave: 1, category: 'train' },
+  'cr220j-power': { url: withAssetVersion('/models/train/cr220j-power.glb'), wave: 1, category: 'train' },
+  'cabin-modules': { url: withAssetVersion('/models/interior/cabin-modules.glb'), wave: 1, category: 'interior' },
+  'sleeper-six': { url: withAssetVersion('/models/interior/sleeper-six.glb'), wave: 1, category: 'interior' },
+  'seat-quiet': { url: withAssetVersion('/models/interior/seat-quiet.glb'), wave: 1, category: 'interior' },
+  'seat-family': { url: withAssetVersion('/models/interior/seat-family.glb'), wave: 1, category: 'interior' },
+  'seat-second': { url: withAssetVersion('/models/interior/seat-second.glb'), wave: 1, category: 'interior' },
+  'seat-avelia': { url: withAssetVersion('/models/interior/seat-avelia.glb'), wave: 1, category: 'interior' },
+  'seat-inoui': { url: withAssetVersion('/models/interior/seat-inoui.glb'), wave: 1, category: 'interior' },
+  'seat-cr220j': { url: withAssetVersion('/models/interior/seat-cr220j.glb'), wave: 1, category: 'interior' },
   // Wave 1: Authentic Double-Ended SBB Giruno & Nightjet Train Shells
   locomotive: { url: withAssetVersion('/models/train/locomotive.glb'), wave: 1, category: 'train' },
   'coach-lounge': { url: withAssetVersion('/models/train/coach-lounge.glb'), wave: 1, category: 'train' },
@@ -920,6 +951,15 @@ export class AssetRegistry implements AssetLayerContract<ModelKey> {
   private postProcessLoadedModel(root: THREE.Group, category?: AssetManifestEntry['category']): void {
     dequantizeLoadedScene(root)
     this.upgradeMaterialsToNode(root, category)
+    // A train swap must leave the registry's reusable Blender meshes alive. The merge
+    // helpers dispose only the temporary unshared geometry they replace.
+    if (category === 'train' || category === 'interior' || category === 'prop') {
+      root.traverse(node => {
+        if (!(node instanceof THREE.Mesh)) return
+        node.userData.sharedAssetGeom = true
+        for (const material of [node.material].flat()) material.userData.sharedAssetMaterial = true
+      })
+    }
   }
 
   async loadModel(key: ModelKey): Promise<boolean> {

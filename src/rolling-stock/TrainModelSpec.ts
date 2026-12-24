@@ -65,6 +65,7 @@ export interface TractionProfile {
 }
 
 export interface RollingStockAssetPack {
+  seatModel: ModelKey
   locomotiveModel: ModelKey
   saloonModel: ModelKey
   sleeperModel: ModelKey

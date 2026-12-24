@@ -1,3 +1,5 @@
+import { DEFAULT_PLAYER_TRAIN_ID, type PlayerTrainId } from '../rolling-stock/playerFleet'
+import { SELECTABLE_CAR_INTERIOR_SPECS } from '../train-interior/CarInteriorSpec'
 import * as THREE from 'three/webgpu'
 import { TERMINUS_CAR_COUNT, isConsistReversedAtS } from '../world/terminus'
 import type { CameraMode, CarriageId, StationPhase, WeatherPreset } from '../store/trainStore'
@@ -43,14 +45,7 @@ export const CAR_COUNT = TERMINUS_CAR_COUNT
 export const COACH_COUNT = CAR_COUNT - 2
 export const CONSIST_TOTAL_LENGTH_M = (CAR_COUNT - 1) * CARRIAGE_PITCH_M + CARRIAGE_LENGTH_M
 
-export type ConsistCarKind =
-  | 'loco'
-  | 'rear-loco'
-  | 'lounge'
-  | 'salon'
-  | 'sleeper'
-  | 'deluxe'
-  | 'bistro'
+export type ConsistCarKind = 'loco' | 'rear-loco' | CarriageId
 
 export interface ConsistCarSpec {
   index: number
@@ -66,24 +61,16 @@ export interface ConsistCarSpec {
  * suites, sleepers, restaurant, then the seated coaches.
  */
 export const CONSIST_MANIFEST: readonly ConsistCarSpec[] = [
-  { index: 0, coachNumber: null, kind: 'loco', label: 'Lead SBB Giruno Power Car', selectableId: null },
-  { index: 1, coachNumber: 1, kind: 'deluxe', label: 'Car 01 · Deluxe Suite', selectableId: 'deluxe' },
-  { index: 2, coachNumber: 2, kind: 'sleeper', label: 'Car 02 · Private Sleeper', selectableId: 'sleeper' },
-  { index: 3, coachNumber: 3, kind: 'sleeper', label: 'Car 03 · Standard Sleeper A', selectableId: null },
-  { index: 4, coachNumber: 4, kind: 'sleeper', label: 'Car 04 · Standard Sleeper B', selectableId: null },
-  { index: 5, coachNumber: 5, kind: 'bistro', label: 'Car 05 · SBB Restaurant', selectableId: 'bistro' },
-  { index: 6, coachNumber: 6, kind: 'lounge', label: 'Car 06 · 1st Class', selectableId: 'lounge' },
-  { index: 7, coachNumber: 7, kind: 'salon', label: 'Car 07 · 2nd Class A', selectableId: null },
-  { index: 8, coachNumber: 8, kind: 'salon', label: 'Car 08 · 2nd Class B', selectableId: null },
-  { index: 9, coachNumber: null, kind: 'rear-loco', label: 'Rear SBB Giruno Power Car', selectableId: null }
-] as const
+  { index: 0, coachNumber: null, kind: 'loco', label: 'Lead power car', selectableId: null },
+  ...SELECTABLE_CAR_INTERIOR_SPECS.map(({ consistIndex, carNumber, title, id }) => ({
+    index: consistIndex, coachNumber: carNumber, kind: id, label: title, selectableId: id
+  })),
+  { index: CAR_COUNT - 1, coachNumber: null, kind: 'rear-loco', label: 'Rear power car', selectableId: null }
+]
 
-export const SELECTABLE_CAR_INDICES: Record<CarriageId, number> = {
-  deluxe: 1,
-  sleeper: 2,
-  bistro: 5,
-  lounge: 6
-}
+export const SELECTABLE_CAR_INDICES = Object.fromEntries(
+  SELECTABLE_CAR_INTERIOR_SPECS.map(car => [car.id, car.consistIndex])
+) as Record<CarriageId, number>
 
 export interface ConsistMetrics {
   carCount: number
@@ -133,9 +120,10 @@ export const WINDOW_ADJACENT_LOD0_MAX_M = 30.0
 
 export class TrainConsist {
   public readonly group = new THREE.Group()
-  public readonly palette: TrainMaterialPalette
+  public readonly palette = new TrainMaterialPalette()
+  private stock!: TrainMaterialPalette
   /** Hero built carriages: the two power cars and the coaches with an interior */
-  public readonly carriages: readonly BuiltCarriage[]
+  public carriages: readonly BuiltCarriage[] = []
   private readonly heroByCarIndex = new Map<number, BuiltCarriage>()
   private readonly activeInteriorLightRig = new THREE.Group()
   private readonly locoHeadlightRig = new THREE.Group()
@@ -143,7 +131,7 @@ export class TrainConsist {
   private readonly rigLampA = new THREE.PointLight(0xffcb82, 0, 2.42, 1.8)
   private readonly rigLampB = new THREE.PointLight(0xffcb82, 0, 2.42, 1.8)
   private readonly rigStoveLight = new THREE.PointLight(0xff7828, 0, 1.55, 2.0)
-  private readonly selectableCars: Record<CarriageId, BuiltCarriage>
+  private selectableCars!: Record<CarriageId, BuiltCarriage>
 
   /** Arc-length offsets of all cars relative to `trainS`, the middle of the first coach */
   public readonly carArcOffsets: readonly number[] = Array.from(
@@ -169,18 +157,18 @@ export class TrainConsist {
   //   - `instancedMeshes`: full-detail `coach-lounge.glb` (`LOD0`) for close-up coaches
   //   - `instancedLodMeshes`: sculpted ~6.5k-tri `coach-lounge-lod.glb` (`LOD1/LOD2`) for distant coaches
   private readonly instancedExteriorGroup = new THREE.Group()
-  private readonly instancedCommonParts: InstancedCoachExteriorPart[]
+  private instancedCommonParts: InstancedCoachExteriorPart[] = []
   private readonly instancedCommonMeshes: THREE.InstancedMesh[] = []
-  private readonly instancedParts: InstancedCoachExteriorPart[]
+  private instancedParts: InstancedCoachExteriorPart[] = []
   private readonly instancedMeshes: THREE.InstancedMesh[] = []
-  private readonly instancedLodParts: InstancedCoachExteriorPart[]
+  private instancedLodParts: InstancedCoachExteriorPart[] = []
   private readonly instancedLodMeshes: THREE.InstancedMesh[] = []
   private lastInstancedCount = 0
   private lastLod0Count = 0
   private lastLodFarCount = 0
   private lastActiveCarIndex = SELECTABLE_CAR_INDICES.lounge
   private lastExteriorLodTier: ExteriorLodTier = 'LOD0'
-  private readonly modelId: TrainModelId = 'sbb-giruno-rabe501'
+  private get modelId() { return this.stock.modelId }
   private readonly coachFrustum = new THREE.Frustum()
   private readonly coachProjScreen = new THREE.Matrix4()
   private readonly coachSphere = new THREE.Sphere()
@@ -224,32 +212,8 @@ export class TrainConsist {
   private readonly tmpXAxis = new THREE.Vector3(1, 0, 0)
   private readonly tmpScaleOne = new THREE.Vector3(1, 1, 1)
 
-  constructor(assets?: AssetRegistry | null) {
+  constructor(assets?: AssetRegistry | null, model: PlayerTrainId = DEFAULT_PLAYER_TRAIN_ID) {
     this.group.name = 'TrainConsist_Express'
-    this.palette = new TrainMaterialPalette()
-
-    const loco = buildLocomotive(this.palette, assets)
-    const lounge = buildPanoramaLoungeCar(this.palette, assets)
-    const sleeper = buildSleeperBerthCar(this.palette, assets)
-    const deluxe = buildDeluxeSuiteCar(this.palette, assets)
-    const bistro = buildDiningBistroCar(this.palette, assets)
-    const rearLoco = buildRearLocomotive(this.palette, assets)
-
-    this.carriages = [loco, lounge, sleeper, deluxe, bistro, rearLoco]
-    this.heroByCarIndex.set(0, loco)
-    this.heroByCarIndex.set(SELECTABLE_CAR_INDICES.lounge, lounge)
-    this.heroByCarIndex.set(SELECTABLE_CAR_INDICES.sleeper, sleeper)
-    this.heroByCarIndex.set(SELECTABLE_CAR_INDICES.deluxe, deluxe)
-    this.heroByCarIndex.set(SELECTABLE_CAR_INDICES.bistro, bistro)
-    this.heroByCarIndex.set(CAR_COUNT - 1, rearLoco)
-
-    this.selectableCars = {
-      lounge,
-      sleeper,
-      deluxe,
-      bistro
-    }
-
     // Detach per-car descriptor PointLights from `car.root` and drive ALL interior lighting through a
     // SINGLE permanent 3-light rig (`rigLampA`, `rigLampB`, `rigStoveLight`) on `this.group`:
     // 1. Fixed light count = 3 (vs 9!) -> slashes WebGPU PBR fragment shader light loop cost by 3x!
@@ -262,17 +226,88 @@ export class TrainConsist {
     // so frustum-culling `loco.root` in interior views NEVER toggles LightsNode or triggers
     // full-scene WebGPU shader pipeline recompilations!
     this.locoHeadlightRig.name = 'LocoHeadlightRig'
+    this.group.add(this.locoHeadlightRig, this.instancedExteriorGroup)
+    this.assemble(model, assets)
+  }
+
+  /** Replace the rolling stock behind the departure board. Keep the light rigs, shared
+   * uniforms and interaction root mounted, including when switching after boot warmup. */
+  public changeTrain(model: PlayerTrainId, assets?: AssetRegistry | null): boolean {
+    if (this.modelId === model) return false
+    const old = this.carriages
+    this.assemble(model, assets)
+    const materials = new Set<THREE.Material>()
+    const geometries = new Set<THREE.BufferGeometry>()
+    for (const car of old) {
+      car.root.removeFromParent()
+      car.pidDisplay?.dispose()
+      car.root.traverse(o => {
+        if (!(o instanceof THREE.Mesh)) return
+        if (!o.userData.sharedAssetGeom) geometries.add(o.geometry)
+        for (const mat of [o.material].flat()) {
+          if (!mat.userData.sharedAssetMaterial) materials.add(mat)
+        }
+      })
+    }
+    for (const geometry of geometries) geometry.dispose()
+    for (const mat of materials) {
+      if (mat instanceof THREE.MeshStandardNodeMaterial && mat.map instanceof THREE.CanvasTexture) mat.map.dispose()
+      mat.dispose()
+    }
+    return true
+  }
+
+  private assemble(model: PlayerTrainId, assets?: AssetRegistry | null): void {
+    // Parked and passing trains retain the original, neutral material bindings.
+    this.stock = new TrainMaterialPalette(model, this.palette.shared)
+    const loco = buildLocomotive(this.stock, assets)
+    const rearLoco = buildRearLocomotive(this.stock, assets)
+    this.selectableCars = {
+      lounge: buildPanoramaLoungeCar(this.stock, assets),
+      sleeper: buildSleeperBerthCar(this.stock, assets),
+      deluxe: buildDeluxeSuiteCar(this.stock, assets),
+      bistro: buildDiningBistroCar(this.stock, assets),
+      couchette: buildSleeperBerthCar(this.stock, assets, 'couchette'),
+      quiet: buildPanoramaLoungeCar(this.stock, assets, 'quiet'),
+      second: buildPanoramaLoungeCar(this.stock, assets, 'second'),
+      family: buildPanoramaLoungeCar(this.stock, assets, 'family')
+    }
+    if (model === 'sncf-tgv-m') {
+      // Window centres match the two exterior rows (1.44 / 3.32 m above rail).
+      for (const { id } of SELECTABLE_CAR_INTERIOR_SPECS) {
+        const car = this.selectableCars[id]
+        const dy = id === 'lounge' || id === 'bistro' ? .98 : -.90
+        for (const child of car.root.children) child.position.y += dy
+        for (const pose of [car.windowPose, ...car.seatPoses]) {
+          pose.eye.y += dy
+          pose.look.y += dy
+        }
+        car.cabinCenter.y += dy
+        for (const light of [...car.interiorLights, car.stoveLight]) {
+          if (light) light.distance = Math.min(light.distance, light.position.y - .03)
+        }
+      }
+    }
+    const previous = this.carriages[0]
+    this.carriages = [loco, ...SELECTABLE_CAR_INTERIOR_SPECS.map(({ id }) => this.selectableCars[id]), rearLoco]
+    this.carriages.forEach((car, index) => {
+      this.heroByCarIndex.set(index, car)
+      car.root.position.copy(this.carPositions[index])
+      car.root.quaternion.copy(this.carQuaternions[index])
+    })
     if (loco.headlightSpot) {
       loco.headlightSpot.removeFromParent()
       loco.headlightSpot.target.removeFromParent()
-      this.locoHeadlightRig.add(loco.headlightSpot, loco.headlightSpot.target)
+      if (previous) loco.headlightSpot = previous.headlightSpot
+      else this.locoHeadlightRig.add(loco.headlightSpot, loco.headlightSpot.target)
     }
-    for (const cone of loco.headlightCones) {
-      cone.removeFromParent()
-      this.locoHeadlightRig.add(cone)
+    if (previous?.headlightCones.length) {
+      const [first] = previous.headlightCones
+      for (const cone of previous.headlightCones) cone.removeFromParent()
+      first.geometry.dispose()
+      for (const mat of [first.material].flat()) mat.dispose()
     }
-    this.group.add(this.locoHeadlightRig)
-
+    for (const cone of loco.headlightCones) this.locoHeadlightRig.add(cone)
     for (const car of this.carriages) {
       for (const l of car.interiorLights) {
         l.removeFromParent()
@@ -285,7 +320,15 @@ export class TrainConsist {
 
     // Build GPU-Instanced Exterior Pools for all passenger coaches
     this.instancedExteriorGroup.name = 'InstancedPassengerCoaches'
-    const exteriorPools = extractInstancedCoachExteriorPools(this.palette, assets)
+    for (const meshes of [this.instancedCommonMeshes, this.instancedMeshes, this.instancedLodMeshes]) {
+      for (const mesh of meshes) {
+        mesh.removeFromParent()
+        mesh.dispose()
+      }
+      meshes.length = 0
+    }
+    this.disposePools()
+    const exteriorPools = extractInstancedCoachExteriorPools(this.stock, assets)
     this.instancedCommonParts = exteriorPools.common
     this.instancedParts = exteriorPools.lod0
     this.instancedLodParts = exteriorPools.lodFar
@@ -305,7 +348,6 @@ export class TrainConsist {
     mountPool(this.instancedCommonParts, this.instancedCommonMeshes)
     mountPool(this.instancedParts, this.instancedMeshes)
     mountPool(this.instancedLodParts, this.instancedLodMeshes)
-    this.group.add(this.instancedExteriorGroup)
   }
 
   public isUsingBlenderAssets(): boolean {
@@ -382,10 +424,8 @@ export class TrainConsist {
   }
 
   public resolveCarriageId(id: CarriageId | string): CarriageId {
-    if (id === 'sleeper') return 'sleeper'
-    if (id === 'deluxe') return 'deluxe'
-    if (id === 'bistro' || id === 'cafe') return 'bistro'
-    return 'lounge'
+    if (id === 'cafe') return 'bistro'
+    return Object.hasOwn(SELECTABLE_CAR_INDICES, id) ? id as CarriageId : 'lounge'
   }
 
   public getCarriageIndex(id: CarriageId | string): number {
@@ -546,8 +586,8 @@ export class TrainConsist {
     // exterior coach shell (keeping interior furniture/props hidden via profile visibility!) so its
     // authentic sleeper/deluxe window pattern renders cleanly with zero unseen interior draw cost.
     const mountHeroForSleeperExterior =
-      !isInteriorView &&
-      (activeCarIndex === SELECTABLE_CAR_INDICES.sleeper || activeCarIndex === SELECTABLE_CAR_INDICES.deluxe)
+      this.stock.swiss && !isInteriorView &&
+      (activeCarIndex === SELECTABLE_CAR_INDICES.sleeper || activeCarIndex === SELECTABLE_CAR_INDICES.couchette || activeCarIndex === SELECTABLE_CAR_INDICES.deluxe)
 
     const useFrustum = Boolean(opts.camera)
     if (opts.camera) {
@@ -1065,7 +1105,7 @@ export class TrainConsist {
     }
   }
 
-  public dispose(): void {
+  private disposePools(): void {
     const disposedMats = new Set<THREE.Material>()
     for (const parts of [this.instancedCommonParts, this.instancedParts, this.instancedLodParts]) {
       for (const part of parts) {
@@ -1076,6 +1116,10 @@ export class TrainConsist {
         }
       }
     }
+  }
+
+  public dispose(): void {
+    this.disposePools()
     for (const car of this.carriages) {
       car.pidDisplay?.dispose()
     }

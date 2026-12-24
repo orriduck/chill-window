@@ -538,6 +538,13 @@ def build_locomotive(out_dir):
         add_box(f'coupler_seam_side_{cs:+.0f}', (0.016, 0.27, 0.028), (cs * 0.36, 1.19, 9.56), rot=(0, cs * 0.32, cs * -0.14), material=graphite, parent=chassis, bevel=0.002)
     add_box('coupler_center_split', (0.014, 0.26, 0.022), (0.0, 1.19, 9.75), material=graphite, parent=chassis, bevel=0.002)
 
+    build_power_roof(mats, chassis, pantograph)
+    export_glb(os.path.join(out_dir, 'train', 'locomotive.glb'))
+
+
+def build_power_roof(mats, chassis, pantograph):
+    hull_white, graphite = mats['ext_slate'], mats['ext_slate_dark']
+    alu, steel, ceramic = mats['ext_ivory'], mats['ext_dark_steel'], mats['ext_ceramic']
     # 7. Flush Low-Profile Aerodynamic Roof Shroud (EXACT 2.02m width & 3.62m profile matching ALL coaches!)
     # Terminates cleanly at `z = +3.60` with a tapered front nose-ramp blending flush into the roof brow at `z = +4.40`
     # so ZERO square overhang EVER sticks out over the sloped windshield (`z = 4.75..8.18`)!
@@ -595,7 +602,7 @@ def build_locomotive(out_dir):
         # Carbon contact shoe strip across pantograph collector head
         add_box(f'panto_carbon_shoe_{dz:+.2f}', (1.02, 0.026, 0.042), (0.0, head_y + 0.022, head_z + dz), material=graphite, parent=pantograph, bevel=0.004)
 
-    export_glb(os.path.join(out_dir, 'train', 'locomotive.glb'))
+
 
 
 def _add_sbb_plug_door(mats, w_node, win_node, side_s, d_i, dz, outer_x, class_mark='1'):
@@ -694,7 +701,7 @@ def build_coach_shell(out_dir, filename, variant='giruno-saloon'):
 
     is_saloon = (variant == 'giruno-saloon')
     is_bistro = (variant == 'bistro')
-    is_sleeper = (variant == 'sleeper')
+    is_sleeper = variant in ('sleeper', 'compartments')
     is_deluxe = (variant == 'deluxe')
 
     root = make_group('CoachRoot', (0, 0, 0))
@@ -797,8 +804,8 @@ def build_coach_shell(out_dir, filename, variant='giruno-saloon'):
     # =========================================================================
     # SBB GIRUNO SALOON (`coach-lounge`), NIGHTJET SLEEPER (`coach-sleeper`) & RESTAURANT (`coach-cafe`)
     # =========================================================================
-    zone_a_bays = [-4.40, -2.20, 0.00]
-    zone_b_bays = [2.20, 4.40, 6.60]
+    zone_a_bays = all_bay_centers if variant == 'compartments' else [-4.40, -2.20, 0.00]
+    zone_b_bays = [] if variant == 'compartments' else [2.20, 4.40, 6.60]
     mc_win_zs = [bz - 0.14 for bz in zone_b_bays]  # [+2.06, +4.26, +6.46]
     abteil_win_w, abteil_win_h = 1.08, 0.66
     abteil_sill_y = FLOOR_Y + 0.72   # 1.80m world
@@ -1015,30 +1022,31 @@ def build_coach_shell(out_dir, filename, variant='giruno-saloon'):
             )
 
             # Exterior Dark-Charcoal Window Band — Zone A (`z = -5.50 .. +1.10`, center `-2.20`, height `0.82m`, cy `2.13m`)
-            za_cz = -2.20
+            za_cz = 0 if variant == 'compartments' else -2.20
             za_band_holes = [((cz - za_cz) * side_s, 0.0, abteil_win_w + 0.04, abteil_win_h + 0.04) for cz in zone_a_bays]
             add_wall_with_openings(
-                'ext_sleeper_band_zone_a', 6.60, 0.82, 0.024, za_band_holes,
+                'ext_sleeper_band_zone_a', 2.2 * len(zone_a_bays), 0.82, 0.024, za_band_holes,
                 pos=(outer_x - 0.036, abteil_cy, za_cz), rot=(0, rot_y, 0),
                 material=graphite, parent=w_node, uv_scale=0.5, bevel=0.004
             )
 
             # Exterior Dark-Charcoal Double-Row Window Bands — Zone B (`z = +1.10 .. +7.70`, center `+4.40`, matching `07-nightjet-couchette-ext-windows.jpg`!)
-            zb_cz = 4.40
-            zb_low_holes = [((mz - zb_cz) * side_s, 0.0, mc_win_w + 0.04, mc_win_h + 0.04) for mz in mc_win_zs]
-            add_wall_with_openings(
-                'ext_sleeper_band_zone_b_low', 6.60, 0.62, 0.024, zb_low_holes,
-                pos=(outer_x - 0.036, mc_low_cy, zb_cz), rot=(0, rot_y, 0),
-                material=graphite, parent=w_node, uv_scale=0.5, bevel=0.004
-            )
-            zb_up_holes = [((mz - zb_cz) * side_s, 0.0, mc_win_w + 0.04, mc_win_h + 0.04) for mz in mc_win_zs]
-            add_wall_with_openings(
-                'ext_sleeper_band_zone_b_up', 6.60, 0.60, 0.024, zb_up_holes,
-                pos=(outer_x - 0.036, mc_up_cy, zb_cz), rot=(0, rot_y, 0),
-                material=graphite, parent=w_node, uv_scale=0.5, bevel=0.004
-            )
-            # Sleek thin horizontal graphite pinstripe accent between Zone B lower & upper rows + transition trim at z = +1.10
-            add_box('ext_sleeper_mid_accent', (0.018, 0.042, 6.60), (outer_x - 0.036, 2.31, zb_cz), material=swiss_red, parent=w_node, bevel=0.002)
+            if zone_b_bays:
+                zb_cz = 4.40
+                zb_low_holes = [((mz - zb_cz) * side_s, 0.0, mc_win_w + 0.04, mc_win_h + 0.04) for mz in mc_win_zs]
+                add_wall_with_openings(
+                    'ext_sleeper_band_zone_b_low', 6.60, 0.62, 0.024, zb_low_holes,
+                    pos=(outer_x - 0.036, mc_low_cy, zb_cz), rot=(0, rot_y, 0),
+                    material=graphite, parent=w_node, uv_scale=0.5, bevel=0.004
+                )
+                zb_up_holes = [((mz - zb_cz) * side_s, 0.0, mc_win_w + 0.04, mc_win_h + 0.04) for mz in mc_win_zs]
+                add_wall_with_openings(
+                    'ext_sleeper_band_zone_b_up', 6.60, 0.60, 0.024, zb_up_holes,
+                    pos=(outer_x - 0.036, mc_up_cy, zb_cz), rot=(0, rot_y, 0),
+                    material=graphite, parent=w_node, uv_scale=0.5, bevel=0.004
+                )
+                # Sleek thin horizontal graphite pinstripe accent between Zone B lower & upper rows + transition trim at z = +1.10
+                add_box('ext_sleeper_mid_accent', (0.018, 0.042, 6.60), (outer_x - 0.036, 2.31, zb_cz), material=swiss_red, parent=w_node, bevel=0.002)
 
             # Zone A Lower-Level Abteil Window Frames, Flush Sills & Glazing Panes
             for b_i, cz in enumerate(zone_a_bays):
@@ -1499,6 +1507,12 @@ def build_coach_shell(out_dir, filename, variant='giruno-saloon'):
         make_socket('socket_speaker', (-0.82, 0.750, 2.20), rot_y=0.48, scale=1.0, parent=interior_sockets, extras={'hostSurface': 'Car07_Bay2DoubleTable', 'surfaceBounds': bay2_dbl})
         make_socket('socket_laptop', (-0.82, 0.750, 4.40), rot_y=0.78, scale=0.88, parent=interior_sockets, extras={'hostSurface': 'Car07_Bay4DoubleTable', 'surfaceBounds': bay4_dbl})
 
+    if variant == 'compartments':
+        # The corridor, floor and ceiling stay in coach-sleeper. Only this flank changes.
+        import bpy
+        for obj in list(bpy.data.objects):
+            if obj not in (wall_right, window_right, *wall_right.children_recursive, *window_right.children_recursive):
+                bpy.data.objects.remove(obj, do_unlink=True)
     export_glb(os.path.join(out_dir, 'train', filename))
 
 

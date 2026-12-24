@@ -51,7 +51,7 @@ from foundry_common import (
 )
 
 
-def build_armchair(out_dir):
+def build_armchair(out_dir, style='giruno'):
     """
     Authentic SBB Giruno 1st Class High-Back Ergonomic Railway Seat (`armchair.glb`, facing +Z, 100% NON-WOOD!):
     Faithfully modeled from `01-giruno-1st-seat-sockets-1.jpg`, `02-giruno-1st-seat-sockets-2.jpg` & `03-seat-giruno-1st-class.jpg`:
@@ -95,43 +95,74 @@ def build_armchair(out_dir):
     for sx in (-1, 1):
         add_box(f'back_bolster_{sx:+.0f}', (0.062, 0.56, 0.072), (sx * 0.194, 0.68, -0.130), rot=(back_tilt, 0, 0), material=uph, parent=root, bevel=0.016, bevel_segments=1)
 
-    # 4. TRUE TRAPEZOIDAL SBB SIGNAL RED HEADREST ANTIMACASSAR COVER (`02-giruno-1st-seat-sockets-2.jpg`!)
-    # Built directly in XY facing +Z and pitched cleanly around world +X (`head_pitch = back_tilt * 0.55`)
-    # so the top & bottom edges stay 100% level (ZERO gimbal-lock roll!) and flush with the backrest!
-    head_pitch = back_tilt * 0.55
-    cp, sp = math.cos(head_pitch), math.sin(head_pitch)
-    hy0, hz0 = 1.072, -0.172
-    trap_xy = [
-        (-0.190, 0.092),
-        (0.190, 0.092),
-        (0.190, -0.005),
-        (0.132, -0.090),
-        (-0.132, -0.090),
-        (-0.190, -0.005),
-    ]
-    def _headrest_ring(lz, inset=0.0):
-        ring = []
-        for lx, ly in trap_xy:
-            sx_l = lx - math.copysign(inset, lx) if abs(lx) > inset else 0.0
-            sy_l = ly - math.copysign(inset, ly) if abs(ly) > inset else 0.0
-            ring.append((sx_l, hy0 + sy_l * cp - lz * sp, hz0 + sy_l * sp + lz * cp))
-        return ring
+    if style != 'giruno':
+        # Wings wrap forward around the head, leaving the window sight line open.
+        quiet = style == 'quiet'
+        pad = swiss_white if style == 'cr220j' else headrest_red
+        span = .20 if style == 'inoui' else .15
+        add_box('padded_headrest', (span*2,.185,.092), (0,1.063,-.145),
+                rot=(-.09,0,0), material=pad, parent=root, bevel=.043, bevel_segments=3)
+        for side in (-1,1):
+            if style in ('avelia','quiet','inoui'):
+                add_box('wraparound_wing', (.064,.29 if quiet else .19,.245 if quiet else .145),
+                        (side*.204,1.036,-.083), rot=(-.10,side*.25,0), material=uph,
+                        parent=root, bevel=.031, bevel_segments=3)
+            if quiet:
+                add_box('felt_screen', (.032,.52,.35), (side*.252,.949,-.072),
+                        material=mats['theme_acoustic_panel'], parent=root, bevel=.015)
+            if style == 'avelia':
+                add_tube('piping',[(side*.171,.467,-.07),(side*.171,.82,-.123),(side*.167,.924,-.146)],
+                         radius=.005,radial_segments=6,material=pad,parent=root)
+        if style == 'cr220j':
+            add_box('linen_fold', (.36,.215,.024),(0,1.062,-.292),rot=(-.09,0,0),
+                    material=swiss_white,parent=root,bevel=.009)
+        if style == 'family':
+            # Three mountain silhouettes woven into the seat backs.
+            for idx in range(3):
+                x = (idx-1)*.104
+                add_tube('alpine_stitch',[(x-.047,.83,-.265),(x,.90,-.274),(x+.047,.83,-.265)],
+                         radius=.009,radial_segments=6,material=pad,parent=root)
+        add_box('folding_tray',(.37,.224,.028),(0,.675,-.228),rot=(-.16,0,0),
+                material=shell_comp,parent=root,bevel=.011)
+        add_box('tray_latch',(.068,.042,.024),(0,.792,-.264),material=trim_alu,parent=root,bevel=.008)
+    else:
+        # 4. TRUE TRAPEZOIDAL SBB SIGNAL RED HEADREST ANTIMACASSAR COVER (`02-giruno-1st-seat-sockets-2.jpg`!)
+        # Built directly in XY facing +Z and pitched cleanly around world +X (`head_pitch = back_tilt * 0.55`)
+        # so the top & bottom edges stay 100% level (ZERO gimbal-lock roll!) and flush with the backrest!
+        head_pitch = back_tilt * 0.55
+        cp, sp = math.cos(head_pitch), math.sin(head_pitch)
+        hy0, hz0 = 1.072, -0.172
+        trap_xy = [
+            (-0.190, 0.092),
+            (0.190, 0.092),
+            (0.190, -0.005),
+            (0.132, -0.090),
+            (-0.132, -0.090),
+            (-0.190, -0.005),
+        ]
+        def _headrest_ring(lz, inset=0.0):
+            ring = []
+            for lx, ly in trap_xy:
+                sx_l = lx - math.copysign(inset, lx) if abs(lx) > inset else 0.0
+                sy_l = ly - math.copysign(inset, ly) if abs(ly) > inset else 0.0
+                ring.append((sx_l, hy0 + sy_l * cp - lz * sp, hz0 + sy_l * sp + lz * cp))
+            return ring
 
-    headrest_secs = [
-        _headrest_ring(-0.016, 0.004),
-        _headrest_ring(-0.011, 0.000),
-        _headrest_ring(0.011, 0.000),
-        _headrest_ring(0.016, 0.006),
-    ]
-    add_loft(
-        'headrest_antimacassar_trap', headrest_secs, closed_ring=True, cap_start=True, cap_end=True,
-        material=headrest_red, parent=root, smooth=False
-    )
-    add_box('headrest_antimacassar_top', (0.38, 0.024, 0.104), (0, 1.168, -0.220), rot=(back_tilt * 0.55, 0, 0), material=headrest_red, parent=root, bevel=0.006, bevel_segments=1)
-    # Crisp white SBB 1st Class "1" numeral (viewer's top-left -> -X!) + subtle white SBB emblem bar (viewer's bottom-right -> +X)!
-    add_box('headrest_class1_stem', (0.011, 0.048, 0.008), (-0.118, 1.116, -0.150), rot=(back_tilt * 0.55, 0, 0), material=swiss_white, parent=root, bevel=0.001, bevel_segments=1)
-    add_box('headrest_class1_serif', (0.020, 0.010, 0.008), (-0.125, 1.132, -0.148), rot=(back_tilt * 0.55, 0, 0.42), material=swiss_white, parent=root, bevel=0.001, bevel_segments=1)
-    add_box('headrest_sbb_bar', (0.072, 0.010, 0.006), (0.056, 1.012, -0.146), rot=(back_tilt * 0.55, 0, 0), material=swiss_white, parent=root, bevel=0.001, bevel_segments=1)
+        headrest_secs = [
+            _headrest_ring(-0.016, 0.004),
+            _headrest_ring(-0.011, 0.000),
+            _headrest_ring(0.011, 0.000),
+            _headrest_ring(0.016, 0.006),
+        ]
+        add_loft(
+            'headrest_antimacassar_trap', headrest_secs, closed_ring=True, cap_start=True, cap_end=True,
+            material=headrest_red, parent=root, smooth=False
+        )
+        add_box('headrest_antimacassar_top', (0.38, 0.024, 0.104), (0, 1.168, -0.220), rot=(back_tilt * 0.55, 0, 0), material=headrest_red, parent=root, bevel=0.006, bevel_segments=1)
+        # Crisp white SBB 1st Class "1" numeral (viewer's top-left -> -X!) + subtle white SBB emblem bar (viewer's bottom-right -> +X)!
+        add_box('headrest_class1_stem', (0.011, 0.048, 0.008), (-0.118, 1.116, -0.150), rot=(back_tilt * 0.55, 0, 0), material=swiss_white, parent=root, bevel=0.001, bevel_segments=1)
+        add_box('headrest_class1_serif', (0.020, 0.010, 0.008), (-0.125, 1.132, -0.148), rot=(back_tilt * 0.55, 0, 0.42), material=swiss_white, parent=root, bevel=0.001, bevel_segments=1)
+        add_box('headrest_sbb_bar', (0.072, 0.010, 0.006), (0.056, 1.012, -0.146), rot=(back_tilt * 0.55, 0, 0), material=swiss_white, parent=root, bevel=0.001, bevel_segments=1)
 
     # 5. ICONIC BRUSHED SATIN-ALUMINUM D-SHAPED AISLE SHOULDER GRAB HANDLES (`02` & `03-seat-giruno-1st-class.jpg`!)
     for sx in (-1, 1):
@@ -169,7 +200,8 @@ def build_armchair(out_dir):
         extras={'hostSurface': 'Car02_SoloSeatB', 'surfaceBounds': [-0.24, 0.24, -0.26, 0.26, 0.438]},
     )
 
-    export_glb(os.path.join(out_dir, 'interior', 'armchair.glb'))
+    filename = 'armchair' if style == 'giruno' else 'seat-' + style
+    export_glb(os.path.join(out_dir, 'interior', filename + '.glb'))
 
 
 def build_lounge_table(out_dir):
@@ -260,7 +292,7 @@ def build_bistro_bench(out_dir):
     export_glb(os.path.join(out_dir, 'interior', 'bistro-bench.glb'))
 
 
-def build_sleeper_berth(out_dir):
+def build_sleeper_berth(out_dir, tiers=2):
     """
     Authentic ÖBB/SBB Nightjet New Generation Private Sleeper Compartment (`Abteil`, `sleeper-berth.glb`, 100% NON-WOOD!):
     Faithfully modeled from `08-nightjet-liegewagen-angle1.jpg`, `09-compartment-nightjet-new.jpg` & `10-compartment-oebb-abteil.jpg`:
@@ -412,6 +444,24 @@ def build_sleeper_berth(out_dir):
     for s_z in (-1, 1):
         bz = s_z * 0.71
         rail_z = s_z * 0.37
+        if tiers == 3:
+            # Two transverse stacks of three. Guard hoops face the centre aisle.
+            for deck in (.922,1.515):
+                add_box('bunk_deck',(1.80,.052,.63),(-.02,deck,bz),material=wall_white,parent=root,bevel=.012)
+                add_box('bunk_pad',(1.78,.08,.62),(-.02,deck+.066,bz),material=mats['theme_upholstery_primary'],
+                        parent=root,bevel=.028)
+                add_sculpted_cushion('bunk_pillow',(.46,.088,.35),(-.49,deck+.154,bz),
+                                     crown=.012,material=duvet_white,parent=root,subsurf=0)
+                add_sculpted_cushion('bunk_quilt',(.67,.064,.50),(.44,deck+.14,bz),
+                                     crown=.01,material=duvet_white,parent=root,subsurf=0)
+                add_tube('safety_hoop',[(-.43,deck,rail_z),(-.43,deck+.23,rail_z),(-.39,deck+.27,rail_z),
+                                         (.05,deck+.27,rail_z),(.09,deck+.23,rail_z),(.09,deck,rail_z)],
+                         radius=.015,radial_segments=8,material=alu,parent=root)
+                add_box('berth_reading_light',(.25,.012,.042),(-.38,deck-.028,bz),
+                        material=cove,parent=root,bevel=.005)
+            for r in range(4):
+                add_box('step',(.15,.035,.19),(.78,.305+r*.31,s_z*.35),material=alu,parent=root,bevel=.012)
+            continue
         # Upper berth platform deck
         add_box(f'up_deck_{s_z:+.0f}', (1.82, 0.062, 0.68), (-0.02, 1.305, bz), material=wall_white, parent=root, bevel=0.008, bevel_segments=1)
         # Continuous matte-white safety rail fascia running from arch bridge (`lx = -0.56`) to corridor (`lx = +0.86`)
@@ -510,14 +560,15 @@ def build_sleeper_berth(out_dir):
 
     # 6. Architectural Sliding-Glass Corridor Partition (`lx = +0.94`, `lz = -1.08 .. +1.08`)
     #    Split cleanly into fixed flanking panels (`lz = ±0.74`) + animated center sliding door (`comp_door_leaf_a`)!
+    flank = make_group('compartment_flank', parent=root) if tiers == 3 else root
     part_x = 0.94
-    add_box('corr_part_header', (0.054, 0.14, 2.16), (part_x, 2.05, 0.0), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
+    add_box('corr_part_header', (0.054, 0.14, 2.16), (part_x, 2.05, 0.0), material=wall_white, parent=flank, bevel=0.006, bevel_segments=1)
     for mz in (-1.06, -0.42, 0.42, 1.06):
-        add_box(f'corr_mullion_{mz:+.2f}', (0.044, 2.08, 0.040), (part_x, 1.04, mz), material=alu, parent=root, bevel=0.004, bevel_segments=1)
+        add_box(f'corr_mullion_{mz:+.2f}', (0.044, 2.08, 0.040), (part_x, 1.04, mz), material=alu, parent=flank, bevel=0.004, bevel_segments=1)
     for fz in (-0.74, 0.74):
-        add_box(f'corr_part_base_{fz:+.2f}', (0.050, 0.34, 0.64), (part_x, 0.17, fz), material=wall_white, parent=root, bevel=0.006, bevel_segments=1)
-        add_box(f'corr_glass_side_{fz:+.2f}', (0.012, 1.62, 0.62), (part_x, 1.16, fz), material=glass, parent=root, bevel=0.0, smooth=False)
-        add_box(f'corr_frost_side_{fz:+.2f}', (0.016, 0.34, 0.60), (part_x, 1.06, fz), material=frosted, parent=root, bevel=0.0, smooth=False)
+        add_box(f'corr_part_base_{fz:+.2f}', (0.050, 0.34, 0.64), (part_x, 0.17, fz), material=wall_white, parent=flank, bevel=0.006, bevel_segments=1)
+        add_box(f'corr_glass_side_{fz:+.2f}', (0.012, 1.62, 0.62), (part_x, 1.16, fz), material=glass, parent=flank, bevel=0.0, smooth=False)
+        add_box(f'corr_frost_side_{fz:+.2f}', (0.016, 0.34, 0.60), (part_x, 1.06, fz), material=frosted, parent=flank, bevel=0.0, smooth=False)
     comp_door_a = make_group('comp_door_leaf_a', (0, 0, 0), parent=root)
     add_box('corr_door_base', (0.044, 0.34, 0.82), (part_x, 0.17, 0.0), material=wall_white, parent=comp_door_a, bevel=0.006, bevel_segments=1)
     add_box('corr_door_glass', (0.012, 1.62, 0.80), (part_x, 1.16, 0.0), material=glass, parent=comp_door_a, bevel=0.0, smooth=False)
@@ -544,7 +595,8 @@ def build_sleeper_berth(out_dir):
     # Corridor glass-partition privacy curtain rail (`lx = +0.895` -> carriage `x = +0.475`, strictly parallel to Z!)
     make_socket('socket_corridor_curtain', (0.895, 1.965, 1.02), rot_y=0.0, scale=1.0, parent=root, extras={'hostSurface': 'Car04_CorridorCurtainRail', 'spanZ': 2.04, 'height': 1.62})
 
-    export_glb(os.path.join(out_dir, 'interior', 'sleeper-berth.glb'))
+    filename = 'sleeper-six.glb' if tiers == 3 else 'sleeper-berth.glb'
+    export_glb(os.path.join(out_dir, 'interior', filename))
 
 
 def build_sleeper_minicabin(out_dir):

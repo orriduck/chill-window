@@ -205,7 +205,7 @@ export async function optimizeGlbFile(filepath, options = {}) {
   await doc.transform(
     dedup({ textures: false }),
     prune({ keepLeaves: true, keepAttributes: true, keepExtras: true }),
-    meshopt({ encoder: MeshoptEncoder, level: 'medium' })
+    meshopt({ encoder: MeshoptEncoder, level: options.level ?? 'medium' })
   )
 
   const rawGlb = await localIo.writeBinary(doc)

@@ -4,6 +4,7 @@
  *
  * Usage:
  *   npm run assets:build                 # Build Wave 1 + Foliage/Trees + Wave 2 World/Stations
+ *   node tools/asset-studio/build-assets.mjs --only=fleet
  *   node tools/asset-studio/build-assets.mjs --only=train
  *   node tools/asset-studio/build-assets.mjs --only=interior
  *   node tools/asset-studio/build-assets.mjs --only=world
@@ -190,6 +191,7 @@ async function main() {
 
   const toOptimizeRel = []
   const verifyRel = []
+  const fleetFiles = new Set()
 
   if (!onlyArg || onlyArg === 'pbr') {
     buildPbrLibrary()
@@ -204,6 +206,17 @@ async function main() {
     runBlenderScript(blenderBin, resolve(BLENDER_DIR, 'build_interior.py'), [MODELS_DIR])
     toOptimizeRel.push(...WAVE1_INTERIOR_FILES)
     verifyRel.push(...WAVE1_INTERIOR_FILES)
+  }
+  if (!onlyArg || onlyArg === 'fleet') {
+    runBlenderScript(blenderBin, resolve(BLENDER_DIR, 'build_fleet.py'), [MODELS_DIR])
+    const fleet = [
+      ...['avelia', 'inoui', 'cr220j'].flatMap(id => ['power', 'coach'].map(part => 'train/' + id + '-' + part + '.glb')),
+      'train/compartment-wall.glb', 'interior/sleeper-six.glb', 'interior/cabin-modules.glb',
+      ...['avelia', 'inoui', 'cr220j', 'quiet', 'family', 'second'].map(id => 'interior/seat-' + id + '.glb')
+    ]
+    for (const file of fleet) fleetFiles.add(file)
+    toOptimizeRel.push(...fleet)
+    verifyRel.push(...fleet)
   }
   if (!onlyArg || onlyArg === 'world') {
     runBlenderScript(blenderBin, resolve(BLENDER_DIR, 'build_world_assets.py'), [MODELS_DIR])
@@ -246,7 +259,7 @@ async function main() {
         'meshopt.encoder': MeshoptEncoder
       })
     for (const rel of toOptimizeRel) {
-      const r = await optimizeGlbFile(resolve(MODELS_DIR, rel), { io })
+      const r = await optimizeGlbFile(resolve(MODELS_DIR, rel), { io, level: fleetFiles.has(rel) ? 'high' : 'medium' })
       const pct = r.beforeBytes > 0 ? (100 * (1 - r.afterBytes / r.beforeBytes)).toFixed(1) : '0.0'
       console.log(
         `  [opt] ${r.file.padEnd(32)} ${(r.beforeBytes / 1024).toFixed(1).padStart(7)} KB -> ${(r.afterBytes / 1024).toFixed(1).padStart(6)} KB (-${pct}%)`
@@ -262,7 +275,7 @@ async function main() {
     totalBytes += stats.bytes
     totalTris += stats.triangles
 
-    if (rel.startsWith('train/coach-')) {
+    if (rel.startsWith('train/coach-') || rel.endsWith('-coach.glb')) {
       const missing = REQUIRED_COACH_NODES.filter((n) => !stats.nodeNames.has(n))
       if (missing.length > 0) throw new Error(`${rel}: missing nodes ${missing.join(', ')}`)
     }

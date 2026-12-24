@@ -71,8 +71,12 @@ Version <!-- docs:begin version -->2.4.292<!-- docs:end version --> runs <!-- do
 <!-- docs:begin interiors -->
 - **Car 01 · Deluxe Suite** (`deluxe`, 3 camera seats)
 - **Car 02 · Private Sleeper** (`sleeper`, 4 camera seats)
+- **Car 03 · Couchette** (`couchette`, 4 camera seats)
+- **Car 04 · Quiet Saloon** (`quiet`, 4 camera seats)
 - **Car 05 · SBB Restaurant** (`bistro`, 2 camera seats)
 - **Car 06 · 1st Class Saloon** (`lounge`, 4 camera seats)
+- **Car 07 · 2nd Class** (`second`, 4 camera seats)
+- **Car 08 · Family Saloon** (`family`, 4 camera seats)
 <!-- docs:end interiors -->
 
 ## Controls

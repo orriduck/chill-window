@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import type { ActiveDrawer, CameraMode, CarriageId, StationPhase, WeatherPreset } from '../store/trainStore'
 import type { RegionId } from '../world/regions/RegionSpec'
 import type { RadioChannelId } from '../audio/radioChannels'
+import { CAR_INTERIOR_REGISTRY } from '../train-interior/CarInteriorSpec'
 import { GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
 import { getRegionSpec } from '../world/regions/RegionRegistry'
 import { countryPlate } from './PlacePanel'
@@ -56,13 +57,6 @@ const TRACK_SHORT_LABELS: Record<RadioChannelId, string> = {
   'alpine-rhodes': 'Rhodes',
   'nocturne-strings': 'Strings',
   'minimalist-pulse': 'Pulse'
-}
-
-const CARRIAGE_SHORT_CODES: Record<CarriageId, string> = {
-  deluxe: 'Car 01',
-  sleeper: 'Car 02',
-  bistro: 'Car 05',
-  lounge: 'Car 06'
 }
 
 export function resolveSpeedFlipKey(speedKmh: number): string {
@@ -331,7 +325,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
       : 'On'
   const AudioIcon = audioMuted ? IconAudioMuted : IconAudio
 
-  const optionsDetail = debugMode ? 'Debug' : CARRIAGE_SHORT_CODES[activeCarriage]
+  const optionsDetail = debugMode ? 'Debug' : 'Car ' + String(CAR_INTERIOR_REGISTRY[activeCarriage].carNumber).padStart(2, '0')
 
   return (
     <div className="solari-bar-anchor" data-light={night ? 'night' : 'day'}>
