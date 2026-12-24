@@ -19,9 +19,9 @@ def panel(mesh, points):
     mesh.faces.new([mesh.verts.new(p) for p in points])
 
 
-def ring(mesh, x, z, y0, y1, r0, r1):
-    for i in range(40):
-        a, b = math.pi*i/20, math.pi*(i+1)/20
+def ring(mesh, x, z, y0, y1, r0, r1, segments=40):
+    for i in range(segments):
+        a, b = math.tau*i/segments, math.tau*(i+1)/segments
         panel(mesh, [(x+r*math.cos(t), y, z+r*math.sin(t))
                      for t, r, y in [(a, r0, y0), (a, r1, y1), (b, r1, y1), (b, r0, y0)]])
 
@@ -113,12 +113,15 @@ def build(out):
         add_platform_deck(paving, base, edge, a, b, lo, hi, ('neg', 'pos'), ramp_z0=False)
         mid = (a+b)/2
         for i, z in enumerate(range(-188+12, 28, 12)):
-            box(steel, mid-.22, mid+.22, .96, 6.23, z-.22, z+.22)
-            box(steel, mid-.74, mid+.74, 5.97, 6.26, z-.46, z+.46)
+            # Cast concrete island piers meet the longitudinal soffit between beams.
+            ring(base, mid, z, .96, 6.25, .47, .47, segments=16)
             if i % 3 == 1:
                 add_slatted_bench(steel, mid+.63, z+3.6)
+        box(base, mid-.78, mid+.78, 6.25, 6.77, lo, hi)
         for x in (mid-1.53, mid+1.53):
-            box(steel, x-.11, x+.11, 5.84, 6.25, lo, hi)
+            box(steel, x-.11, x+.11, 5.84, 5.96, lo, hi)
+            for z in range(-188, 29, 6):
+                box(steel, x-.035, x+.035, 5.96, 6.77, max(z-.07, lo), min(z+.07, hi))
             for z in range(-182, 24, 6):
                 box(pale, x-.09, x+.09, 5.80, 5.84, z-1.7, z+1.7)
     arch['excludeBoxes'] = arch['platforms'] + [dict(name='concourse', leftMin=-25, leftMax=27,

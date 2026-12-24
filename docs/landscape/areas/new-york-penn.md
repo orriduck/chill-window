@@ -59,6 +59,28 @@ fits the mapped quadrilateral. It has a stone base, five arched window bays, bri
 an attic band and the street marquee. The two inner platforms fit the playable tracks.
 The outer islands are inset from mapped edges. Canopy pitch and building heights are estimates.
 
+The [Union Avenue north corner](https://commons.wikimedia.org/wiki/File:New_Haven_Union_Station_from_Union_Avenue,_December_2016.JPG)
+and [south corner](https://commons.wikimedia.org/wiki/File:New_Haven_Union_Station,_September_2018.JPG)
+show seven full-height bays across each end, five along each wing, and two projecting
+limestone bands. The [track elevation](https://commons.wikimedia.org/wiki/File:New_Haven_Union_Station_rear_panorama.jpg)
+shows the narrow side lights and grouped attic windows above the five arches.
+The [platform view](https://commons.wikimedia.org/wiki/File:New_Haven_Union_Station_from_platform.jpg)
+and [canopy detail](https://commons.wikimedia.org/wiki/File:Tracks_and_Platforms_at_New_Haven_Union_Station.jpg)
+guide the roof equipment and pale fascias. Checked 2026-12-24. Sash depths and equipment
+positions are estimates. The barrel lights cover stair enclosures, so do not extend them
+along the full canopy without locating the stairs.
+
+The Connecticut extract above retains entrance nodes [2441601835](https://www.openstreetmap.org/node/2441601835),
+[2441601855](https://www.openstreetmap.org/node/2441601855) and [2441601872](https://www.openstreetmap.org/node/2441601872)
+on [way 42735092](https://www.openstreetmap.org/way/42735092). Fit the street arches between the two
+main entrance centres. The [marquee photograph](https://commons.wikimedia.org/wiki/File:New_Haven_Union_Station_building_front_view.jpg)
+shows double doors, transoms, brackets and ties. The walk follows the straight section of
+[way 165741400](https://www.openstreetmap.org/way/165741400), with kerb cuts at the two crossings
+(−16.6 and +16.3 m along). The north entrance connects to [way 236094844](https://www.openstreetmap.org/way/236094844),
+a tunnel on layer −1. Leave the ground clear there until the passage is modelled.
+Deck heights are relative to this baked street, whose surface at both crossings is −0.217 m.
+The game apron is at −0.40 m. These are model measurements, not a surveyed street grade.
+
 ## E. Line to the next stop
 
 | Distance from Penn | Window reference | Evidence and limits |
