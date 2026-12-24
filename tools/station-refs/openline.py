@@ -8,6 +8,7 @@ RAIL holds the OSM tracks: osmium tags-filter leg.osm.pbf w/railway=rail, then o
 PROFILE is the input of legscape.py, legtowns.py and lib/railProfile.mjs. Its rail height is an estimate: the ground model under the line,
 smoothed, with a straight grade through each mapped tunnel and over each mapped bridge. The source `terrarium` is the AWS Terrain Tiles.
 The `trace` settings of LINE name the stop, the points that the line passes, the last one behind the end of the land, and the source of the heights.
+`maxGrade` (per mille) holds the rail to the grade of the real line where the ground model carries tree tops.
 A line that arrives at the stop counts its distance back from `stopM`, the length of the game leg.
 """
 import gzip
@@ -70,6 +71,17 @@ def smooth(v, reach, how):
     return how(np.lib.stride_tricks.sliding_window_view(np.pad(v, half, "edge"), 2 * half + 1), axis=1)
 
 
+def limit_grade(h, per_mille):
+    """The mean of the two closest heights with that grade, one from below and one from above."""
+    step = per_mille / 1000 * STEP_M
+    low, high = h.copy(), h.copy()
+    for order in (range(1, len(h)), range(len(h) - 2, -1, -1)):
+        for i in order:
+            j = i - order.step
+            low[i], high[i] = min(low[i], low[j] + step), max(high[i], high[j] - step)
+    return (low + high) / 2
+
+
 def main(name, rail, profile):
     line = load_line(name)
     cfg = line["trace"]
@@ -102,6 +114,10 @@ def main(name, rail, profile):
         open_ground &= (x < a - PORTAL_M) | (x > b + PORTAL_M)
     # A short dip that no tag names: the median of a longer stretch goes over it.
     height = smooth(smooth(np.interp(x, x[open_ground], ground[open_ground]), DIP_HALF_M, np.median), SMOOTH_M, np.mean)
+    if "maxGrade" in cfg:
+        before = height
+        height = limit_grade(height, cfg["maxGrade"])
+        print(f"grade limit {cfg['maxGrade']} per mille moves the rail {np.percentile(np.abs(height - before), 95):.1f} m at p95, {np.abs(height - before).max():.1f} m at most")
     dist = cfg["stopM"] - x if "stopM" in cfg else x
     rows = [[round(float(v), 2) for v in r] for r in zip(dist, dist * 0, dist * 0, e, n, height)]
     along = (lambda v: cfg["stopM"] - v) if "stopM" in cfg else (lambda v: v)

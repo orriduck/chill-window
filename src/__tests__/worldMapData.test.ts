@@ -63,14 +63,9 @@ describe('the leg in view', () => {
   })
 
   it('draws a leg as real only as far as its measured land reaches', () => {
-    expect(realPart(at('zurich-hb')).share).toBe(1)
-    expect(realPart(at('sargans')).share).toBe(1)
-    const innsbruck = at('innsbruck-hbf')
-    expect(realPart(innsbruck).metres / 1000).toBeCloseTo(43, 0)
-    expect(legWays(at('sargans')).generated).toBe('')
+    for (const id of ['zurich-hb', 'sargans', 'innsbruck-hbf']) expect(realPart(at(id)).share).toBe(1)
+    expect(legWays(at('innsbruck-hbf')).generated).toBe('')
     expect(legWays(at('salzburg-hbf')).real).toBe('')
-    const { real, generated } = legWays(innsbruck)
-    expect(real.split('L').at(-1)).toBe(generated.slice(1).split('L')[0])
   })
 })
 

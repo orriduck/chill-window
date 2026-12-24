@@ -42,6 +42,23 @@ describe('surveyed rail into a through station', () => {
   })
 })
 
+describe('surveyed rail through the Deutsches Eck', () => {
+  it('comes down from Innsbruck to Salzburg and on towards Linz without a step', () => {
+    const from = getStationStopS(getStationIndexById('innsbruck-hbf')), to = getStationStopS(getStationIndexById('salzburg-hbf'))
+    let steepest = 0, lowest = Infinity
+    for (let s = from, y = evaluateElevation(from); s < to + 35_000; s += 50) {
+      const next = evaluateElevation(s + 50)
+      steepest = Math.max(steepest, Math.abs(next - y) / 50)
+      y = next
+      if (s < to) lowest = Math.min(lowest, y)
+    }
+    expect(steepest).toBeLessThan(0.016)
+    // Lower than the water of the game, no tree and no grass grows beside the line.
+    expect(lowest).toBeGreaterThan(12)
+    expect(evaluateElevation(from) - evaluateElevation(to)).toBeGreaterThan(150)
+  })
+})
+
 describe('surveyed rail over the Arlberg', () => {
   it('climbs 800 m from Sargans, comes down to Innsbruck, and has no step', () => {
     const end = getStationStopS(getStationIndexById('innsbruck-hbf')), y0 = evaluateElevation(stop)

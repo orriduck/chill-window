@@ -108,15 +108,18 @@ const RIVER_MAX_FALL = 0.05
 const RIVER_NEAR_M = 300
 /** No water on the bed: the line passes over it. */
 const RIVER_CLEAR_M = 16
+const RIVER_FOLD_M = 400
 
 /** A river as a flat ribbon on the land, in the water of the station kits and in the mesh of the houses. */
-function buildTownRiver(acc: Acc, river: River, fromM: number, toM: number, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, anchor: THREE.Vector3, under: (past: number) => boolean): void {
+function buildTownRiver(acc: Acc, river: River, fromM: number, toM: number, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, anchor: THREE.Vector3, under: (past: number) => boolean, offLineM: (x: number, z: number) => number): void {
   const tint = rgb(WATER)
   let before: [number, number] | null = null
   for (let i = 1; i < river.points.length; i++) {
     const [a0, l0] = river.points[i - 1], [a1, l1] = river.points[i]
     if (a0 < fromM || a0 >= toM || (!under(a0) && Math.min(Math.abs(l0), Math.abs(l1)) < RIVER_CLEAR_M + river.halfM)) { before = null; continue }
     const p = world(a0, l0), q = world(a1, l1), n = Math.hypot(q.x - p.x, q.z - p.z) || 1
+    // The bend of the game line is not that of the map: a far river can fold onto the line.
+    if (!under(a0) && Math.min(offLineM(p.x, p.z), offLineM(q.x, q.z)) < Math.max(RIVER_CLEAR_M + river.halfM, Math.min(Math.abs(l0), RIVER_FOLD_M) / 2)) { before = null; continue }
     const px = ((q.z - p.z) / n) * river.halfM, pz = (-(q.x - p.x) / n) * river.halfM
     const level = (at: { x: number; z: number }) => Math.max(ground(at.x, at.z), Math.min(ground(at.x + px, at.z + pz), ground(at.x - px, at.z - pz))) + RIVER_LIFT_M
     const y0 = level(p), y1 = level(q)
@@ -383,7 +386,7 @@ export class LegTowns {
     }
     const under = (at: number) => this.bridges.some((b) => Math.abs(at - b.past) < b.spanM / 2)
     for (const river of this.rivers) {
-      buildTownRiver(acc, river, k * TILE_M, (k + 1) * TILE_M, this.world(baseS), roadGround(this.surface, leg), anchor, under)
+      buildTownRiver(acc, river, k * TILE_M, (k + 1) * TILE_M, this.world(baseS), roadGround(this.surface, leg), anchor, under, (x, z) => Math.abs(this.surface.evaluateWorldSurface(x, z).lateralM))
       yield
     }
     for (const bridge of this.bridges) {
