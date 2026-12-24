@@ -55,6 +55,12 @@ The dome, paired columns, stone facing and clock tower follow [Amtrak's station 
 Heights and details are estimates. The two occupied platform decks lie under the concourse.
 The station kit adds the surrounding blocks, sidewalks, roads and yard.
 
+The [island between tracks 3 and 5](https://commons.wikimedia.org/wiki/File:Providence_station_-_island_platform_for_tracks_3_%26_5.jpg)
+shows round concrete piers under a continuous soffit and two suspended rows of lights.
+Keep the existing beam grid and a clear walk on each side. The 0.94 m pier diameter
+and hanger spacing are fits to the game islands. The photograph does not locate the
+wall relative to the game's track centre, so that wall remains unresolved. Checked 2026-12-24.
+
 ## E. Open line and edges
 
 The open line has 2,249 terrain and cover sections at 80 m intervals, 32,099 mapped houses within
