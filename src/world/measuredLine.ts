@@ -48,12 +48,20 @@ export interface MeasuredLine {
     /** [from, to, level over the rail at the stop]: where the water plane shows a lake. It would flood lower land outside. */
     lakes: readonly (readonly [number, number, number])[]
   }
+  /** Metres from the first station to the end of the land that `loadScape` brings. */
+  scapeToM?: number
   /** Fills `scape` (world/legScape.ts, loadScapes). */
   loadScape?: () => Promise<NonNullable<MeasuredLine['scape']>>
   /** Streets, paths and streams that cross the line (tools/station-refs/legcrossings.py). */
   crossings?: CrossingData
   /** Fills `crossings` (world/legScape.ts, loadScapes). */
   loadCrossings?: () => Promise<CrossingData>
+  /** Rivers beside the line: [half width, along, right of the line, along, right, ...] in metres, downstream. */
+  rivers?: readonly (readonly number[])[]
+  /** Fills `rivers` (world/legScape.ts, loadScapes). */
+  loadRivers?: () => Promise<NonNullable<MeasuredLine['rivers']>>
+  /** True in the Alps: clear lakes with stones, and pale fast rivers from glaciers over cobble. */
+  alpine?: true
   towns?: () => Promise<TownData>
   /** Streets between the houses (tools/station-refs/legroads.py). */
   roads?: () => Promise<RoadData>
@@ -100,6 +108,4 @@ export interface TownData {
   heightM: number
   count: number
   data: string
-  /** Rivers beside the line: [half width, along, right of the line, along, right, ...] in metres. */
-  rivers?: readonly (readonly number[])[]
 }

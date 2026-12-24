@@ -5,12 +5,12 @@ import { WorldSpline, evaluateTrack2LateralOffset, getSegmentLevelCrossingS } fr
 import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { isTerminusReturnS, terminusFoldNear } from './terminus'
-import { legScapeCover, legScapeShare } from './legScape'
+import { BEACH_M, legScapeCover, legScapeShare, legWaterY } from './legScape'
 import { legGroundNear } from './stations/houseFootprints'
 import { trackClearanceVersion, trackGrassShare } from './trackClearance'
 import { fieldGrass, openFieldShare } from './openFields'
 import { GrassTileGroups } from './grassTileGroups'
-import { insideStationKitCity, stationKitGrassVersion, stationKitGrassAt, stationKitGrassNear } from './stations/stationKits'
+import { insideStationKitCity, insideStationKitWater, stationKitGrassVersion, stationKitGrassAt, stationKitGrassNear } from './stations/stationKits'
 import { type RoadSplatPatch, drawnRoadSplatVersion, readRoadSplatPatch, roadSplatGrassShare } from './stations/roadSplat'
 
 interface VendorClock {
@@ -883,7 +883,7 @@ export class BladeGrassField {
         }
         const city = insideStationKitCity(proj.s, gx, gz, surface.getStopWorldPos())
         job.city[i] = city ? 1 : 0
-        job.cover[i] = city && !stationKitGrassNear(gx, gz) ? 0 : this.coverAt(proj, tri.y, tri.slope, gx, gz)
+        job.cover[i] = insideStationKitWater(gx, gz) || (city && !stationKitGrassNear(gx, gz)) ? 0 : this.coverAt(proj, tri.y, tri.slope, gx, gz)
       }
     }
     job.row = rowEnd
@@ -911,7 +911,7 @@ export class BladeGrassField {
     }
     const crS = getSegmentLevelCrossingS(getLegAtDistance(s).segIndex)
     if (crS !== null && Math.abs(s - crS) < 12 && absLat < 56) return 0
-    if (slope > 0.78 || y < 0.04 || legScapeCover(s, lateral)?.lake) return 0
+    if (slope > 0.78 || y < Math.max(0.04, legWaterY(s) + BEACH_M) || legScapeCover(s, lateral)?.lake) return 0
     if (y < 1.4) {
       const lw = sampleLandformWeights(s, lateral)
       const wet = lw.marsh + lw.riverForest > 0.26

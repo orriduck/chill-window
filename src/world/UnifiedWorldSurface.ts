@@ -3,8 +3,9 @@ import * as THREE from 'three/webgpu'
 import { SOUTH_S } from './boston/BostonDeparture'
 import { GLOBAL_LOOP_LENGTH_M, sceneryFloor } from './GlobalRailNetwork'
 import type { Leg } from './boston/portland/track'
-import { applyLegScape } from './legScape'
+import { applyLegScape, isEarthCover, isFreeCover } from './legScape'
 import { applyCrossings } from './crossings'
+import { cutRiverBed, riverBedShare, riverSpot, type River } from './rivers'
 import { applyRegionPlainMacro } from './regions/RegionPlain'
 import { regionWeightOf, sampleRegionWeights } from './regions/RegionSampler'
 import { applyStationKitFlatten, sampleStationKitTerrain, stationKitTerrain, trackCrownBelowRail, type LineFoot, type StopWorldPos } from './stations/stationKits'
@@ -270,6 +271,10 @@ const FORK_LEAD_M = 700
 /** Share of the distance between two legs over which their land joins. */
 const FORK_JOIN = 0.35
 
+const RIVER_BELOW_BANK_M = 0.7
+/** The level of a river is a mean over this much of the line to each side. */
+const RIVER_MEAN_M = 160
+
 const footScratch: LineFoot = { x: 0, z: 0, open: 1 }
 
 function lineFoot(proj: { footX: number; footZ: number; viaductFactor: number; tunnelFactor: number }): LineFoot {
@@ -284,6 +289,8 @@ const GRID_KEY_ROW = 2 ** 24
 const NORTH_KEY = 2 ** 44
 /** Longer than the world loop. */
 const NORTH_S = 1e9
+/** The bore and its headwall start at this share. */
+const BORE_FROM = 0.45
 
 /**
  * Single Authoritative Continuous World Surface (`UnifiedWorldSurface`):
@@ -315,7 +322,7 @@ export class UnifiedWorldSurface {
   }
   // A street cover has its own roof. The mountain hood would raise the flanks by 20 m.
   private rockBoreFactor(s: number, factor: number): number {
-    return factor > 0 && !this.spline.bostonDeparture && onSouthApproach(s) ? 0 : factor
+    return factor > 0 && !this.spline.bostonDeparture && (onSouthApproach(s) || isFreeCover(s)) ? 0 : factor
   }
 
   private stationHeight(y: number, wx: number, wz: number, proj: {
@@ -340,13 +347,67 @@ export class UnifiedWorldSurface {
     }
     // Distances on the Portland branch overlap the measured line from Providence.
     if (this.spline.bostonDeparture) return applyStationKitFlatten(y, s, lateralM, trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
-    const land = applyStationKitFlatten(applyLegScape(y, s, lateralM, trackElev, wx, wz, tunnelFactor, this.cache),
+    const land = applyStationKitFlatten(applyLegScape(y, s, lateralM, trackElev, wx, wz, tunnelFactor > 0 && isFreeCover(s) ? 0 : tunnelFactor, this.cache),
       s, lateralM, trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
-    const ground = applyCrossings(land, s, lateralM, trackElev)
+    const river = this.dry ? null : riverSpot(s, lateralM)
+    const wet = river ? cutRiverBed(land, river, this.riverY(river.river, river.i + river.t, river.baseS), lateralM, wx, wz) : land
+    const ground = applyCrossings(wet, s, lateralM, trackElev)
     // Keep the fill inside the concrete headwalls. The gap at Back Bay is open.
-    return tunnelFactor > 0 && onSouthApproach(s) && isSurveyedCover(s)
+    return tunnelFactor > 0 && (onSouthApproach(s) ? isSurveyedCover(s) : tunnelFactor >= BORE_FROM && isEarthCover(s))
       ? Math.max(ground, trackElev + coverRoof(lateralM))
       : ground
+  }
+
+  /** Set while the land is read without its river beds. */
+  private dry = false
+  private readonly riverLevels = new Map<River, Float64Array>()
+  private riverFrame = ''
+
+  /** World height of the water of a river at point `at` of its line, from the land on both banks. */
+  public riverY(river: River, at: number, baseS: number): number {
+    const frame = `${this.spline.getAnchorS()}:${this.spline.getRebaseVersion()}:${this.spline.portland?.leg ?? ''}`
+    if (frame !== this.riverFrame) {
+      this.riverFrame = frame
+      this.riverLevels.clear()
+    }
+    let own = this.riverLevels.get(river)
+    if (!own) this.riverLevels.set(river, (own = new Float64Array(river.points.length * 2).fill(NaN)))
+    const n = river.points.length, levels = own
+    const raw = (i: number) => (Number.isNaN(levels[i]) ? (levels[i] = this.riverBankY(river, i, baseS) - RIVER_BELOW_BANK_M) : levels[i])
+    const level = (i: number) => {
+      if (!Number.isNaN(levels[n + i])) return levels[n + i]
+      let sum = 0, count = 0
+      for (let j = Math.max(0, i - 3); j <= Math.min(n - 1, i + 3); j++) {
+        if (Math.abs(river.points[j][0] - river.points[i][0]) > RIVER_MEAN_M) continue
+        sum += raw(j)
+        count++
+      }
+      return (levels[n + i] = Math.min(sum / count, raw(i) + 0.3))
+    }
+    const i = Math.min(n - 2, Math.floor(at))
+    return level(i) + (level(i + 1) - level(i)) * (at - i)
+  }
+
+  /** Metres to the edge of a river let into the land, negative in it, and the height of its water. */
+  public riverNear(wx: number, wz: number): { out: number; y: number } | null {
+    if (this.spline.bostonDeparture) return null
+    const at = this.projectWorldXZToSpline(wx, wz), spot = riverSpot(at.s, at.lateralM)
+    return spot && riverBedShare(at.lateralM) > 0.5 ? { out: spot.out, y: this.riverY(spot.river, spot.i + spot.t, spot.baseS) } : null
+  }
+
+  private riverBankY(river: River, i: number, baseS: number): number {
+    const at = (k: number, side: number) => {
+      const [past, lateralM] = river.points[Math.min(river.points.length - 1, Math.max(0, k))]
+      const { worldPos, flatLeft } = this.spline.sampleLocal(baseS + past)
+      return { x: worldPos.x - flatLeft.x * (lateralM + side), z: worldPos.z - flatLeft.z * (lateralM + side) }
+    }
+    const a = at(i - 1, 0), b = at(i + 1, 0), mid = at(i, 0), long = Math.hypot(b.x - a.x, b.z - a.z) || 1
+    const px = (-(b.z - a.z) / long) * (river.halfM + 5), pz = ((b.x - a.x) / long) * (river.halfM + 5)
+    const was = this.dry
+    this.dry = true
+    const y = Math.min(...[0, 1, -1].map((f) => this.evaluateWorldSurface(mid.x + px * f, mid.z + pz * f).height))
+    this.dry = was
+    return y
   }
 
   private cache: SplineCacheState | null = null

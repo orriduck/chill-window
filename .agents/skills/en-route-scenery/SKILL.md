@@ -1,6 +1,6 @@
 ---
 name: en-route-scenery
-description: Author, tune, and verify Chill Window en-route open-line scenery — ForestFraming tall foreground conifers & scenic clearings, TreeJsForestLayer LOD/shadow budgets & live ForestLodSystem stats, 2.5D single-sided inward HorizonBandSystem, 3-ring concentric terrain (Ring 2 CACHE_HALF_SPAN_S rolling refresh), regional biomes & architecture, coastal/water continuity, and cross-viewpoint 238 ms fade + single-source-of-truth placement metadata. Load before editing ForestFraming.ts, ForestLodSystem.ts, TreeJsForestLayer.ts, HorizonBandSystem.ts, UnifiedWorldSurface.ts, ConcentricTerrainSystem.ts, WorldStreamer.ts, BladeGrassField.ts, GroundCoverRing.ts, waterOptics.ts, viewpointProfiles.ts, or src/world/regions/*.
+description: Author, tune, and verify Chill Window en-route open-line scenery — ForestFraming tall foreground conifers & scenic clearings, TreeJsForestLayer LOD/shadow budgets & live ForestLodSystem stats, 2.5D single-sided inward HorizonBandSystem, 3-ring concentric terrain (Ring 2 CACHE_HALF_SPAN_S rolling refresh), regional biomes & architecture, coastal/water continuity, and cross-viewpoint 238 ms fade + single-source-of-truth placement metadata. Load before editing ForestFraming.ts, ForestLodSystem.ts, TreeJsForestLayer.ts, HorizonBandSystem.ts, UnifiedWorldSurface.ts, ConcentricTerrainSystem.ts, WorldStreamer.ts, BladeGrassField.ts, GroundCoverRing.ts, water/waterMaterial.ts, viewpointProfiles.ts, or src/world/regions/*.
 ---
 
 # En-Route Scenery (Open-Line Forests, Terrain, Horizons, Regions & Water)
@@ -23,7 +23,7 @@ This skill governs everything the passenger sees **between stations** across the
 | **2.5D Inward Horizon Bands** | `src/world/regions/horizons/HorizonBandSystem.ts`, `HorizonCatalog.ts` | Single-sided inward (`THREE.FrontSide`, `inwardFlip`), deep skirts (`BAND_SKIRT_DEPTH_M = 120`, `PROCEDURAL_SKIRT_DEPTH_M = 160`, `CITY_RING_SKIRT_DEPTH_M = 160`), live `HorizonSnowState` (`snowLineM`/`elevDatumM`/`freshSnow`), **separate** `placeholderAlbedo` and `placeholderEmissive` textures per `Band` so WebGPU never merges bindings, `scanRidgeColumn` + `dilateColumns`. |
 | **Near Ground Cover** | `src/world/BladeGrassField.ts` (GrassWorks), `GroundCoverRing.ts`, `ReedLod.ts` | Double-buffered `576 m` blade-grass field (`MAX_DISTANCE_M = 240`, `+72 m` forward heading bias, `180–240 m` exponential taper, full near `detail 4 / density 9`, `grassThroughSnow`) + 2-tier `GroundCoverRing` (full `50`-tri `NearFieldGrassTufts` `|lat| < 22 m` + `4`-tri `NearFieldGrassTuftsFar` out to `240 m` + full `80`-tri shrubs + reeds, per-instance 6-plane frustum culled). When `BladeGrassField` is active, `GroundCoverRing.setGrassSuppressed(true)` runs (see Gotcha #4!). |
 | **Regions & Regional Art** | `src/world/regions/RegionRegistry.ts`, `RegionSampler.ts`, `RegionAssetStreamer.ts`, `jiangnan/WaterTownKit.ts`, `RegionPlain.ts` | `25` regions (`jiangnan` pilot `art: true`; `hokkaido` and Wave 2–5 regions planned), `check:regions` lazy-budget gate, `verify:regions` 12-shot baseline pack. |
-| **Water & Coastline** | `src/world/waterOptics.ts`, `WorldStreamer.ts` | Dual-scrolling TSL capillary ripples + GGX sun/moon specular + Schlick Fresnel + Beer-Lambert depth absorption + `uFrozenLake` mirror ice + `y <= 3.2 m` wet shoreline band. |
+| **Water & Shores** | `src/world/water/`, `src/world/rivers.ts` | One material (`waterMaterial.ts`) for all water: `WATER_LOOKS` holds the kinds. `ShoreMap.ts` draws land and water from above; water depth, foam, mirrored banks, wet sand and stones all read it. Rules: "Water and shores" below. |
 | **Viewpoint Profiles & Fade** | `src/core/viewpointProfiles.ts`, `src/core/Engine.ts` | `window` / `exterior` / `platform` profiles; cross-mode fade `105 + 18 + 115 = 238 ms` (`0 ms` when `prefers-reduced-motion`). **Single-Source-of-Truth Invariant:** profiles ONLY change visibility, LOD, and shadow hints — NEVER alter position, rotation, scale, footprint, or seed! |
 
 ---
@@ -130,6 +130,20 @@ npm run verify:route-stability
   - `zurich-sargans` streets were baked before this rule: bake them again before you judge its underpasses.
   - `profile.ts` of each line is in the first script (about 540 of 550 KB gzip). The next line must load its rail height late.
   - Before and after: `ride-sweep.mjs` with `--url` of the live site is "before". It serves `dist`, so build first and do not build while it runs.
-- **Rejected libraries:** `WateryJS` and `three-fluid-fx` use the legacy `ShaderMaterial`. Water, rain streaks and steam are native TSL (`waterOptics.ts`, `src/train/windowWeatherFx.ts`).
+- **Rejected libraries:** `WateryJS` and `three-fluid-fx` use the legacy `ShaderMaterial`. Water, rain streaks and steam are native TSL (`src/world/water/`, `src/train/windowWeatherFx.ts`).
 - **Open gap, triangles in a station city:** at Zürich `s=280` the window view draws about 1.35 million. The largest parts are the unchunked kit roads (229 k), the parked TGV-M (110 k) and the near chunks of Ring B (164 k). Drop `roads_outer` where the road picture draws them, chunk the inner roads, and give trains parked beyond 120 m a lower LOD.
 - **Open gap, regional art:** houses, barns, fences and hedges for the regions of Wave 2 to 5 under `RegionAssetStreamer.ts`.
+
+## Water and shores
+
+- **New water:** build the sheet with `waterGeometry`, `pondGeometry` or `riverGeometry`, wrap it in `waterMesh(geometry, kind, name)`, and add it to the `shoreSources` of `WorldStreamer.ts`. The shore then comes by itself. Draw no water with another material.
+- **The land makes the shore.** The sheet runs under the bank and the land cuts it. A sheet that ends in the open shows a polygon edge. Lakes and seas get a beach profile in `legScape.ts`; mapped rivers get a bed in `rivers.ts`.
+- **City water** comes out of the street mesh of a station pack (`kitWater.ts`). Near the train the ground opens over it and stone walls stand at its edge. Stations with a surveyed river bed keep their banks.
+- **Gotcha, frame:** a baked mesh lies under `bakedRoot`, which is turned to the track. Multiply by `kit.bakedRoot.matrix` before you use its points as metres around the stop. Without that the Salzach ran under the houses, and trees stood in the harbour of New Haven.
+- **Gotcha, tunnels on flat land:** a mapped tunnel is often a street, a mall or a gallery over the line. `isFreeCover` (`legScape.ts`) finds these by the land beside them: they get a concrete box and no hill.
+- **Gotcha, city ground:** paving stands only where houses stand. The land shows its own grass, and the edge of the paving breaks up (`PAD_EDGE_SPAN`). A surveyed footway needs the paving under it (`laid` in `groundClasses`).
+- **Gotcha, one sheet:** keep the water of a station in one mesh. A cut through the mesh is an open edge, and an open edge gets a wall. Two mapped areas that touch are joined piece by piece (`joinAreas`): one edge can be a seam and a shore.
+- **Gotcha, land under water:** land a few centimetres under or over a sheet flickers. The land shader cuts it away in mapped water (`landMask`). Outside a shore map its rim repeats, so test the bounds first.
+- **Gotcha, line ends:** no terrain is drawn past the buffer stops of the first station. The kit lays the ground there (`PAST_BUFFERS_M` in `bakeGlb.mjs`).
+- **Gotcha, made-up blocks:** ring C puts blocks at invented places. They must keep clear of water, streets and mapped houses (`takenGround`).
+- **Gotcha, bridges:** a deck that ends on land needs an abutment, and the ramp behind it is a stone wall (`ribbons` in `StationKitGeometry.ts`). The clearance check of the bake stops an abutment on a track.

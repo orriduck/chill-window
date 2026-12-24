@@ -1581,6 +1581,7 @@ export class Engine {
   private renderFrame(): void {
     setWorldAnchor(this.spline.originOffset.x, this.spline.originOffset.z)
     if (this.debugSkipRender) return
+    this.worldStreamer?.updateShoreMap(this.renderer)
     this.renderer.info.reset()
     if (this.renderPipeline && !this.debugDisablePostProcess) {
       if (this.renderer.getRenderTarget()) this.renderer.setRenderTarget(null)

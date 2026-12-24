@@ -1,7 +1,7 @@
 import type { WorldSurfaceSample } from '../UnifiedWorldSurface'
 import type { Leg } from '../boston/portland/track'
 import { RING0_MAX_LATERAL_M, RING1_GRID_STEP_M } from '../UnifiedWorldSurface'
-import { ROAD_HALF_WIDTH_M, ROAD_MARK_CODE, pushVert, roadLiftM, upTri, type Acc } from './StationKitGeometry'
+import { ROAD_HALF_WIDTH_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
 
 /** Streets beside an open line. A street is `class + 16 if one way + 32 without paint in a junction, count, gap to the start of the street before (2 bytes), side (2 bytes)`, then steps along and to the right. */
 export interface RoadData {
@@ -85,8 +85,33 @@ export function roadGround(surface: RoadGround, leg?: Leg): (x: number, z: numbe
   }
 }
 
+/** A street goes over a river on a deck from bank to bank, at least this far over the water. */
+const DECK_OVER_WATER_M = 1.5
+const DECK_FROM_M = 9
+const DECK_THICK_M = 0.8
+const PARAPET_M = 0.95
+const DECK_COLOUR = rgb(0xa8a49c)
+/** A street that stays longer than this over its river lies beside it on the map. */
+const DECK_MAX_M = 260
+
+/** Height of the street on its decks for each point, null on land, and -Infinity where it is left out. */
+function decks(line: readonly { x: number; z: number }[], ground: (x: number, z: number) => number, river: (x: number, z: number) => { out: number; y: number } | null): (number | null)[] {
+  const spots = line.map((p) => river(p.x, p.z)), out: (number | null)[] = line.map(() => null)
+  for (let i = 0; i < line.length; i++) {
+    if (!((spots[i]?.out ?? 1) < 0.5)) continue
+    let a = i, b = i
+    while (b + 1 < line.length && (spots[b + 1]?.out ?? Infinity) < DECK_FROM_M) b++
+    while (a > 0 && (spots[a - 1]?.out ?? Infinity) < DECK_FROM_M) a--
+    const run = Math.hypot(line[b].x - line[a].x, line[b].z - line[a].z), top = Math.max(...spots.slice(a, b + 1).map((s) => s!.y)) + DECK_OVER_WATER_M
+    const y0 = Math.max(top, ground(line[a].x, line[a].z)), y1 = Math.max(top, ground(line[b].x, line[b].z))
+    for (let k = a; k <= b; k++) out[k] = run > DECK_MAX_M || (b - a) * STEP_M > run * 1.6 + 30 ? -Infinity : y0 + ((y1 - y0) * (k - a)) / Math.max(1, b - a)
+    i = b
+  }
+  return out
+}
+
 /** Lays one street on the land, in the asphalt and with the markings of the kit streets. */
-export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }, dryM: number): void {
+export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }, dryM: number, river?: (x: number, z: number) => { out: number; y: number } | null): void {
   const ends = road.points.map(([past, side]) => world(past, side)), line: { x: number; z: number }[] = []
   ends.forEach((p, i) => {
     const q = ends[i + 1]
@@ -95,12 +120,14 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
     for (let k = 0; k < n; k++) line.push({ x: p.x + ((q.x - p.x) * k) / n, z: p.z + ((q.z - p.z) * k) / n })
   })
   const lift = roadLiftM(road.cls), tint: [number, number, number] = [road.halfM / 16, road.oneway ? 1 : 0, road.junction ? 1 : 0], code = ROAD_MARK_CODE + road.cls
+  const over = river ? decks(line, ground, river) : null
   let along = 0, before: [number, number] | null = null
   line.forEach((p, i) => {
     const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], n = Math.hypot(b.x - a.x, b.z - a.z) || 1
     if (i > 0) along += Math.hypot(p.x - a.x, p.z - a.z)
     const px = ((b.z - a.z) / n) * road.halfM, pz = (-(b.x - a.x) / n) * road.halfM
-    const left = ground(p.x + px, p.z + pz), right = ground(p.x - px, p.z - pz), mid = ground(p.x, p.z)
+    const deck = over?.[i] ?? null, on = (x: number, z: number) => deck ?? ground(x, z)
+    const left = on(p.x + px, p.z + pz), right = on(p.x - px, p.z - pz), mid = on(p.x, p.z)
     if (mid < dryM || Math.min(left, right) === -Infinity) { before = null; return }
     // The crown of a hill between the two edges would show through the street.
     const crown = Math.max(0, mid - (left + right) / 2)
@@ -111,9 +138,21 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
     if (before) {
       upTri(acc, before[0], before[1], pair[1])
       upTri(acc, before[0], pair[1], pair[0])
+      if (deck !== null || over?.[i - 1] != null) for (const k of [0, 1]) deckSide(acc, before[k], pair[k], before[1 - k])
     }
     before = pair
   })
+}
+
+/** Edge beam and parapet beside the street from vertex `a` to `b`, seen from both sides. `across` lies on the other edge. */
+function deckSide(acc: Acc, a: number, b: number, across: number): void {
+  const at = (i: number) => acc.pos.slice(3 * i, 3 * i + 3), p = at(a), q = at(b), o = at(across), n = Math.hypot(p[0] - o[0], p[2] - o[2]) || 1
+  for (const f of [1, -1]) {
+    const nx = ((p[0] - o[0]) / n) * f, nz = ((p[2] - o[2]) / n) * f, move = f * 0.12
+    const v = [[p, -DECK_THICK_M], [q, -DECK_THICK_M], [q, PARAPET_M], [p, PARAPET_M]].map(([c, up]) => pushVert(acc, (c as number[])[0] + (nx * move * f), (c as number[])[1] + (up as number), (c as number[])[2] + (nz * move * f), nx, 0, nz, DECK_COLOUR, SURF_PLAIN))
+    orientTri(acc, v[0], v[1], v[2], [nx, 0, nz])
+    orientTri(acc, v[0], v[2], v[3], [nx, 0, nz])
+  }
 }
 
 /** Outline of each piece of a street in world x and z. */

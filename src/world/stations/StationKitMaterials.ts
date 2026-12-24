@@ -3,11 +3,10 @@ import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../../atmosphere/seasonalS
 import { BALLAST_BUMP, ballastSurface, bedSurfaceNode, sleeperCoverage } from '../trackBedPattern'
 import { SLEEPER_PATTERN_COLOUR } from '../trackGeometry'
 import { GROUND_PBR_SPECS, getLoadedGroundPbr, groundSurfaceNodes, planarXzNormalWorld } from '../../core/groundPbr'
-import { abs, attribute, cameraPosition, cameraViewMatrix, color, dot, float, floor, fract, fwidth, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, positionLocal, positionWorld, screenCoordinate, sin, smoothstep, step, texture, transformNormalByViewMatrix, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
-import { getSharedTslNoiseTexture } from '../../core/tslNoise'
-import { evaluateOffshoreWaterOptics, getSharedWaterOpticsUniforms } from '../waterOptics'
+import { abs, attribute, cameraPosition, color, dot, float, floor, fract, fwidth, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, positionLocal, positionWorld, screenCoordinate, sin, smoothstep, step, texture, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { getSharedTslNoiseTexture, tslFbm3 } from '../../core/tslNoise'
 import { INTERIOR_FACES, INTERIOR_VARIANTS, createFacadeInteriorAtlas } from './facadeInteriorAtlas'
-import { APARTMENT_VARIANTS, APARTMENT_MAX_LEVELS, FACADE_STYLES, ARCH_STYLE, EDGE_CONCRETE_CODE, EDGE_HEDGE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, RAIL_BED_CODE, RAIL_STEEL_CODE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
+import { APARTMENT_VARIANTS, APARTMENT_MAX_LEVELS, FACADE_STYLES, ARCH_STYLE, EDGE_CONCRETE_CODE, EDGE_HEDGE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, PAD_EDGE_SPAN, RAIL_BED_CODE, RAIL_STEEL_CODE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
 import { yardGroundColor, yardGroundShare } from './yardGround'
 import type { ActiveRoadSplat } from './roadSplat'
 import { worldXZ } from '../../core/worldAnchor'
@@ -356,8 +355,6 @@ export function createStationKitMaterials(
   bindRoadPaint(uSleeperColour, 'sleeper')
   const rTint = attribute('tint', 'vec4')
   const roadCode = floor(rTint.w.mul(255).add(0.5))
-  // Mapped water under a track at ground level is hidden by the fill that carries the track.
-  const onWaterFill = yardGroundShare(), isWaterCode = step(1.5, roadCode).mul(step(roadCode, 2.5)), isWater = isWaterCode.mul(float(1).sub(onWaterFill))
   // Marked streets carry [across, along] metres in `span`, half width / 16 in tint.r, oneway (0|1) in tint.g,
   // and junction-fill (0|1) in tint.b (suppresses lane/edge markings & kerb gutter on unified junction polygons).
   const isStreet = step(ROAD_MARK_CODE - 0.5, roadCode)
@@ -569,21 +566,6 @@ export function createStationKitMaterials(
   const splatAsphaltCol = mix(asphalt.mul(0.84), vec3(0.16, 0.16, 0.155), splatMajorCenter.mul(0.24))
   const groundWithSplat = mix(groundWithShoulder, mix(splatAsphaltCol, kitSnowCol, activeSnowMask.mul(0.55)), splatAsphaltMask)
 
-  const sharedWater = getSharedWaterOpticsUniforms()
-  const kitWaterOptics = evaluateOffshoreWaterOptics({
-    uTime: sharedWater.uTime,
-    uSunDir: sharedWater.uSunDir,
-    uSkyHorizon: sharedWater.uSkyHorizon,
-    uSkyZenith: sharedWater.uSkyZenith,
-    uSunColor: sharedWater.uSunColor,
-    uDaylight: sharedWater.uDaylight,
-    uWindStrength: sharedWater.uWindStrength,
-    uOvercast: sharedWater.uOvercast,
-    uCalm: sharedWater.uCalm,
-    uFoamEnergy: sharedWater.uFoamEnergy,
-    coastalBayProfile: true
-  })
-
   const rlGrain = texture(noiseTex, p.xz.mul(0.9).add(p.y.mul(2.3))).g
   const rustCol = mix(vec3(0.085, 0.05, 0.034), vec3(0.24, 0.135, 0.08), rlGrain)
   const headCol = color('#b4bec9').mul(float(0.82).add(texture(noiseTex, p.xz.mul(1.7)).r.mul(0.3)))
@@ -616,10 +598,7 @@ export function createStationKitMaterials(
   const foot = smoothstep(0.7, -0.2, span.y).mul(0.3)
   const masonry = mix(stoneCol, castCol, isCast).mul(float(1).sub(stain)).mul(float(1).sub(foot))
   const edgeCol = mix(mix(masonry, ribCol, isRib), hedgeCol, isHedge).mul(float(1).sub(uWetness.mul(0.3)))
-  // Keep a dark marine PBR base on water polygons so scene shadows/fog ground gently without double-lighting our
-  // analytical Fresnel sky reflection + Beer-Lambert depth + GGX sunpath radiance emitted on `isWater`.
-  road.colorNode = mix(mix(mix(nonWaterRoadCol, edgeCol, isEdge), yardGroundColor(yardGrain), isWaterCode), vec3(0.015, 0.032, 0.048), isWater)
-  road.emissiveNode = kitWaterOptics.finalWater.mul(isWater)
+  road.colorNode = mix(nonWaterRoadCol, edgeCol, isEdge)
   const groundDryRough = mix(
     float(0.84).add(aggrG.mul(0.12)).sub(pavingStain.mul(0.35).mul(isPavingPad)),
     mix(float(0.68), float(0.86), kitMacro.g.mul(0.5).add(aggrG.mul(0.5))),
@@ -629,7 +608,7 @@ export function createStationKitMaterials(
   const dryRough = mix(padRough, mix(float(0.86).add(roadNoise.r.mul(0.1)), float(0.62), paint), streetish.max(splatAsphaltMask))
   const effectiveRoadWet = uWetness.mul(float(1).sub(groundSnowAmt.mul(isGroundPlane).mul(0.85)))
   const dryRoughPlusPuddle = mix(dryRough, float(0.045), kitPuddleMask)
-  const wetRough = mix(mix(dryRoughPlusPuddle, float(0.22).add(roadNoise.b.mul(0.2)), effectiveRoadWet.mul(0.85)), float(0.46), isWater)
+  const wetRough = mix(dryRoughPlusPuddle, float(0.22).add(roadNoise.b.mul(0.2)), effectiveRoadWet.mul(0.85))
   road.roughnessNode = mix(mix(wetRough, float(0.85).sub(uWetness.mul(0.35)), isSteel), mix(float(0.26), float(0.12), uWetness), isHead)
   road.metalnessNode = isHead.mul(0.85)
   const bareBump = float(1).sub(groundSnowAmt.mul(0.7)).mul(aggrFade.mul(0.24).add(microFade.mul(0.14)))
@@ -642,9 +621,7 @@ export function createStationKitMaterials(
     .mul(isGroundPlane)
   const stonesBare = float(1).sub(sleeperCov).mul(float(1).sub(railCov.min(1))).mul(float(1).sub(activeSnowMask.mul(0.5)))
   const bedN = planarXzNormalWorld(bedStones.normalTS, mix(vec3(0, 1, 0), n, isBed), stonesBare.mul(BALLAST_BUMP))
-  const nonWaterViewN = transformNormalToView(mix(n.add(vec3(gBumpX, float(0), gBumpZ)), bedN, isBed).normalize())
-  const waterViewN = transformNormalByViewMatrix(kitWaterOptics.waterNormal, cameraViewMatrix).normalize()
-  road.normalNode = mix(nonWaterViewN, waterViewN, isWater).normalize()
+  road.normalNode = transformNormalToView(mix(n.add(vec3(gBumpX, float(0), gBumpZ)), bedN, isBed).normalize())
   const props = new THREE.MeshStandardNodeMaterial({ roughness: 0.5, metalness: 0.2 })
   props.name = 'StationKitStreetProps'
   const propGrain = texture(noiseTex, worldXZ().mul(0.7).add(positionWorld.y)).g
@@ -657,7 +634,9 @@ export function createStationKitMaterials(
   road.polygonOffsetUnits = -4
   const uRoadMask = uniform(0)
   const roadKeep = uRoadMask.lessThan(0.5).or(uRoadMask.lessThan(1.5).and(streetish.greaterThan(0.5))).or(isZebra.greaterThan(0.5))
-  road.maskNode = ditherMask(uReveal).and(roadKeep)
+  const padRag = tslFbm3(worldXZ().mul(0.22)).mul(0.75).add(tslFbm3(worldXZ().mul(1.3)).mul(0.25))
+  const padKeep = isGroundPlane.lessThan(0.5).or(span.y.lessThan(PAD_EDGE_SPAN - 50)).or(span.x.greaterThan(padRag.mul(0.9).add(0.04)))
+  road.maskNode = ditherMask(uReveal).and(roadKeep).and(padKeep)
 
   let boundRoadSplatTex: THREE.Texture | null = null
   const setRoadSplat = (active: ActiveRoadSplat | null) => {

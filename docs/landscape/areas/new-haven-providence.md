@@ -79,8 +79,7 @@ uses mapped classes. The station kits take over near the stops. Individual dista
 the bridge superstructures have no survey of their own.
 
 Follow [the area build steps](TOOLS.md). Use `track --only providence --no-settle` and
-`rails --only providence --line-m 2000` before building the kit. Immediately after
-`kit --only providence`, run `uv run tools/station-refs/providence_water.py` on the fresh kit.
+`rails --only providence --line-m 2000` before building the kit.
 For both legs export highway ways plus railway level-crossing nodes for the road pass.
 Generate the profile and run `railProfile.mjs` before the terrain. Extract `w/natural=coastline`
 from the same OSM clip using `osmium tags-filter`, then `osmium export --geometry-types=linestring -f geojsonseq`.

@@ -1,10 +1,10 @@
 import * as THREE from 'three/webgpu'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { TOWNS } from '../../generated/lines/zurich-sargans/towns'
 import { LegTowns, decodeTowns } from '../../world/stations/LegTowns'
 import { buildRingB, newAcc, type KitPlacer, type StationKitData } from '../../world/stations/StationKitGeometry'
 import { getStationIndexById, getStationStopS } from '../../world/GlobalRailNetwork'
-import { applyLegScape, legLakeOverStop, legLineAt, legScapeCover, legScapePast, legScapeShare, legScapeStopS } from '../../world/legScape'
+import { applyLegScape, legLakeOverStop, legLineAt, legScapeCover, legScapePast, legScapeShare, legScapeStopS, loadScapes } from '../../world/legScape'
 import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
 import { WorldSpline, evaluateElevation } from '../../world/WorldSpline'
 
@@ -16,6 +16,8 @@ function ground(at: number) {
   const p = spline.sampleLocal(at)
   return { spline, surface, over: (lat: number) => surface.evaluateWorldSurface(p.worldPos.x + p.flatRight.x * lat, p.worldPos.z + p.flatRight.z * lat).height - p.worldPos.y }
 }
+
+beforeAll(loadScapes)
 
 describe('measured land beside the open line Zürich-Sargans', () => {
   it('leaves every other line and the track bed alone', () => {

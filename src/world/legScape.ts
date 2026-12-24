@@ -1,8 +1,11 @@
 import { resetCrossings } from './crossings'
 import { GLOBAL_LOOP_LENGTH_M } from './GlobalRailNetwork'
 import type { MeasuredLine } from './measuredLine'
+import { riverSpot, shoreNoise } from './rivers'
+import { nearestStationKit } from './stations/stationKits'
 import { gamePast, surveyPast, surveyedLines, type SurveyedLine } from './surveyedRail'
 import { TERMINUS_BUFFER_AHEAD_M } from './terminus'
+import { computeTunnelFactor, evaluateElevation, isCityCover } from './WorldSpline'
 
 /**
  * The real land beside an open line, as cross-sections over the surveyed rail (tools/station-refs/legscape.py):
@@ -44,6 +47,8 @@ const BED_LEFT_M = 9
 const BED_RIGHT_M = 13
 const BED_FADE_M = 14
 const LAKE_COVER = 32
+/** Nothing grows or stands closer to the water of a river than this. */
+export const RIVER_BARE_M = 2.5
 /** Beside houses the line has a wire fence, beside fields a wooden one. */
 export const FENCE_MIN_BUILT = 0.3
 /** Broken ground on steep slopes. */
@@ -86,9 +91,11 @@ function allScapes(): LegScape[] {
 export async function loadScapes(): Promise<void> {
   await Promise.all(surveyedLines().map(async ({ line }) => {
     if (line.loadScape) line.scape ??= await line.loadScape()
+    if (line.loadRivers) line.rivers ??= await line.loadRivers()
     if (line.loadCrossings) line.crossings ??= await line.loadCrossings()
   }))
   scapes = null
+  freeCovers.clear()
   resetCrossings()
 }
 
@@ -225,11 +232,74 @@ function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx
     ? (1 - Math.abs(Math.sin(wx * 0.0091 + wz * 0.0067 + 0.8)) * 1.25 + (0.5 - Math.abs(Math.cos(wx * 0.0213 - wz * 0.0177))) * 0.6) * crag
     : 0
   const roll = h > 1 ? Math.sin(wx * 0.013 - wz * 0.011) * Math.cos(wx * 0.007 + wz * 0.0093) * Math.min(3, h * 0.05) : 0
-  return y + (trackElev + h + rough + roll - y) * w
+  const land = y + (trackElev + h + rough + roll - y) * w, lake = lakeAt(scape, past)
+  return lake ? land + (shoreProfile(land, lake.y, wx, wz) - land) * lake.share * w : land
+}
+
+const FREE_COVER_MAX_M = 800
+const FREE_COVER_LAND_M = 6.5
+/** A short bank beside it may be this high, along at most the rest of its length. */
+const FREE_COVER_BANK_M = 22
+const FREE_COVER_SHARE = 0.6
+const freeCovers = new Map<number, boolean>()
+
+/**
+ * Whether the tunnel at `s` lies under a street, a building or a gallery with low ground on both sides
+ * for most of its length: no hill stands over it.
+ */
+export function isFreeCover(s: number): boolean {
+  const key = Math.floor(s / 10), known = freeCovers.get(key)
+  if (known !== undefined) return known
+  if (computeTunnelFactor(s) <= 0 || !locate(s).scape) return false
+  let a = key, b = key
+  while (computeTunnelFactor((a - 1) * 10) > 0 && (key - a) * 10 < FREE_COVER_MAX_M) a--
+  while (computeTunnelFactor((b + 1) * 10) > 0 && (b - key) * 10 < FREE_COVER_MAX_M) b++
+  let low = 0, highest = 0
+  for (let k = a; k <= b; k++) {
+    const { scape, past } = locate(k * 10), h = scape ? Math.max(...[-40, -25, 25, 40].map((l) => heightAt(scape, past, l).h)) : Infinity
+    if (h < FREE_COVER_LAND_M) low++
+    highest = Math.max(highest, h)
+  }
+  const free = !isCityCover(s) && (b - a) * 10 < FREE_COVER_MAX_M && highest < FREE_COVER_BANK_M && low >= (b - a + 1) * FREE_COVER_SHARE
+  for (let k = a; k <= b; k++) freeCovers.set(k, free)
+  return free
+}
+
+const TOWN_COVER_M = 1_200
+
+/** A free cover away from the stops: a low bank of earth with grass and trees lies over it. In a town, buildings stand on the box. */
+export function isEarthCover(s: number): boolean {
+  return isFreeCover(s) && !nearestStationKit(s, TOWN_COVER_M)
+}
+
+const SHORE_FADE_M = 400
+/** Bare stones or sand up to this height over the water. */
+export const BEACH_M = 0.5
+
+/** World height of the lake or the sea beside a measured line with its share there, or null. */
+function lakeAt(c: LegScape, past: number): { y: number; share: number } | null {
+  const lake = c.lakes.find(([a, b]) => past > a && past < b)
+  if (!lake) return null
+  return { y: evaluateElevation(c.stopS) + lake[2], share: ease(Math.min(past - lake[0], lake[1] - past) / SHORE_FADE_M) }
+}
+
+/** World height of the lake or the sea beside a measured line, -Infinity without one. */
+export function legWaterY(s: number): number {
+  const { scape, past } = locate(s)
+  return scape ? lakeAt(scape, past)?.y ?? -Infinity : -Infinity
+}
+
+/** The measured land falls through the water level in one straight slope. A shore has a beach, a shallow shelf, and bays. */
+function shoreProfile(y: number, waterY: number, wx: number, wz: number): number {
+  let d = y - waterY
+  if (d > 2.5 || d < -6) return y
+  d += shoreNoise(wx, wz) * 0.6 * Math.max(0, 1 - (d / 1.2) ** 2)
+  if (d >= 0) return waterY + (d < 1 ? d * 0.5 : 0.5 + (d - 1) * (4 / 3))
+  return waterY - (d > -3 ? -d * 0.35 : 1.05 + (-d - 3) * 1.65)
 }
 
 /** Forest and houses at a point as shares 0..1, or null where no measured land applies. */
-export function legScapeCover(s: number, lateralM: number): { forest: number; built: number; lake: boolean; steep?: true } | null {
+export function legScapeCover(s: number, lateralM: number): { forest: number; built: number; lake: boolean; steep?: true; crops?: true } | null {
   const { scape: c, past } = locate(s)
   if (!c || shareAt(hit, Math.abs(lateralM)) < 0.5) return null
   const n = c.offsets.length, [k, u] = column(c, Math.abs(lateralM))
@@ -242,7 +312,7 @@ export function legScapeCover(s: number, lateralM: number): { forest: number; bu
     built += (((code >> 3) & 3) / 3) * w
     if (code & LAKE_COVER) lake += w
   }
-  return { forest, built, lake: lake > 0.5, steep: c.l.line.steepForest }
+  return { forest, built, lake: lake > 0.5 || (riverSpot(s, lateralM)?.out ?? Infinity) < RIVER_BARE_M, steep: c.l.line.steepForest, crops: c.l.line.alpine }
 }
 
 /** Level of the lake in view, in metres over the rail at the stop: null without a lake, undefined away from a measured line. */

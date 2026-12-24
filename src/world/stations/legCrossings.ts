@@ -11,6 +11,8 @@ export interface CrossingPlace {
   anchor: { x: number; y: number; z: number }
   /** Water covers lower ground. */
   dryM: number
+  /** Takes the water of a stream: x, y, z around `anchor`, the triangles, and the current for each point. */
+  stream?: (position: number[], index: number[], flow: number[]) => void
 }
 
 type Vec3 = [number, number, number]
@@ -18,7 +20,6 @@ interface Sample { past: number; lat: number; h: number; run: number; x: number;
 
 const CONCRETE = rgb(0x9a978f), FASCIA = rgb(0xa8a49c), SOFFIT = rgb(0x676561), STEEL = rgb(0x4d555a), SCREEN = rgb(0xa3aaab), PATH = rgb(0x8d887d), PANEL = rgb(0x3a3b3d)
 const RED = rgb(0xb5261e), WHITE = rgb(0xe9e7e0), POST = rgb(0xc9cac6), LAMP = rgb(0x1b1c1e)
-const WATER_CODE = 2
 const STEP_M = 3
 /** Outside its bridge a street goes over onto the land within this distance. */
 const BLEND_M = 8
@@ -298,11 +299,21 @@ function buildLineBridge(acc: Acc, c: Crossing, beside: readonly Crossing[], nea
   }
 }
 
-function buildWater(acc: Acc, c: Crossing, line: readonly Sample[], at: CrossingPlace): void {
+const STREAM_MS = 0.6
+function buildWater(c: Crossing, line: readonly Sample[], at: CrossingPlace): void {
   // Near its mouth the lake itself stands in the cut.
   if (at.dryM - at.anchor.y > runAt(line, 0).rail + c.points[c.mid].h - WATER_DEPTH_M) return
   const end = line[line.length - 1].run, wet = line.filter((s) => s.run > 12 && s.run < end - 12)
-  strip(acc, wet, (s) => [c.halfM + 0.6, s.rail + s.h], (s) => [-c.halfM - 0.6, s.rail + s.h], [0, 1], [0.1, 0.2, 0.25], WATER_CODE)
+  if (wet.length < 2) return
+  const position: number[] = [], index: number[] = [], flow: number[] = [], down = Math.sign(wet[0].rail + wet[0].h - wet[wet.length - 1].rail - wet[wet.length - 1].h) || 1
+  wet.forEach((s, i) => {
+    for (const off of [c.halfM + 0.6, -c.halfM - 0.6]) {
+      position.push(s.x + s.uz * off, s.rail + s.h, s.z - s.ux * off)
+      flow.push(s.ux * STREAM_MS * down, s.uz * STREAM_MS * down)
+    }
+    if (i > 0) index.push(2 * i - 2, 2 * i - 1, 2 * i + 1, 2 * i - 2, 2 * i + 1, 2 * i)
+  })
+  at.stream?.(position, index, flow)
 }
 
 const PANEL_SIDE_M = 2.1
@@ -426,7 +437,7 @@ export function buildCrossing(acc: Acc, c: Crossing, list: readonly Crossing[], 
     footMouth(acc, c, c.low, at)
     return
   }
-  if (c.kind === 'water') buildWater(acc, c, line, at)
+  if (c.kind === 'water') buildWater(c, line, at)
   else paveStreet(acc, c, line, at)
   if (c.kind === 'over') buildDeck(acc, c, line, at)
   if (c.kind === 'level') buildLevel(acc, c, line, at)

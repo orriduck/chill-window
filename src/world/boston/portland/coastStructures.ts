@@ -1,15 +1,21 @@
 import { PartMesher, type Point } from './stationParts'
 import { crossingPoint, portlandGeometry as rail } from './geometry'
+import { pondGeometry, waterMesh } from '../../water/waterMaterial'
 import type features from './coastFeatures.json'
+
+/** Water below this height is a tidal cove, above it a pond. */
+const TIDAL_BELOW_M = 7
 
 /** Local x points west, z north. Dimensions other than span and road heading are estimates. */
 export function buildCoastStructure(id: string, d: number, feature: typeof features[number]) {
   const m = new PartMesher(), clear: number[][] = []
   if (feature.water) {
-    const ring = feature.water.map(([x, z]): Point => [x, z])
-    m.cap('paint', ring, feature.level - rail.altitude(d), '#466e76')
+    const ring = feature.water.map(([x, z]): Point => [x, z]), root = m.build(id)
+    root.add(waterMesh(pondGeometry(ring, feature.level - rail.altitude(d)), feature.level < TIDAL_BELOW_M ? 'sea' : 'still', `${id}_water`))
     clear.push(ring.flat())
-  } else if (feature.span) {
+    return { root, clear }
+  }
+  if (feature.span) {
     const a = rail.coastPosition(d + feature.span / 2), b = rail.coastPosition(d - feature.span / 2)
     const delta = b.sub(a), angle = Math.atan2(delta.z, delta.x) + 20.321733 * Math.PI / 180
     const u: Point = [Math.cos(angle), Math.sin(angle)]

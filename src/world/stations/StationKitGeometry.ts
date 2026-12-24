@@ -92,6 +92,8 @@ export const SURF_WALL = 0
 export const SURF_ROOF = 1
 export const SURF_GLASS = 2
 export const SURF_PLAIN = 3
+/** Second `span` value of city ground whose first one is its share of full paving: it breaks up next to open land. */
+export const PAD_EDGE_SPAN = 300
 /** Window styles packed above the two surface-class bits of the tint alpha byte (see StationKitMaterials). */
 export const FACADE_STYLES = 16
 /** Facade style of monumental sandstone walls: tall round-arched windows, no shop ground floor. */
@@ -144,6 +146,8 @@ export interface KitPlacer {
   surveyed?(x: number, z: number): { railY: number; left: number; over: number; cover: boolean; openM?: number } | null
   /** Level of a mapped river at station coordinates. */
   waterY?(a: number, l: number): number | undefined
+  /** The one height of a whole area of water, where the land has a bed for it. */
+  waterLevel?(area: WaterArea): number | undefined
   /** The surveyed line by the distances of its `trackside` data, like `line`: past the fold `foldS` of a reversing station, else along from the stop. */
   foldS?: number
   departure?(pastFoldM: number): { x: number; z: number; lx: number; lz: number; y: number }
@@ -734,6 +738,52 @@ export interface RingAOptions {
   stationBuilding: boolean
   /** Skip OSM canopies and station-hall footprints overlapping these track-local box(es) (used when a hero GLB owns the footprint). */
   skipCanopiesInBox?: FootprintBox | FootprintBox[]
+  /** Whether the line lies in a tunnel or under a roof at this distance from the stop. */
+  covered?: (alongM: number) => boolean
+}
+
+const OVER_LINE_MIN_M2 = 3_000
+/** Under side of a building over the line: free of the box around the tracks. */
+const OVER_LINE_SOFFIT_M = 8.4
+/** Estimated height of such a building where the map has none. */
+const OVER_LINE_HEIGHT_M = 20
+const OVER_LINE_CLEAR_M = 11
+const OVER_LINE_PANEL_M = 6
+
+/** A large building over the covered line. It stands on the ground at its sides, and the tracks and a river pass below it. Beside the open line it steps back. */
+function buildOverLine(acc: Acc, placer: KitPlacer, covered: (alongM: number) => boolean, local: [number, number][], h: number, water: ReturnType<typeof kitWater>, wall: [number, number, number], surf: number, roof: [number, number, number]): number {
+  const fine: [number, number][] = local.flatMap(([a, l], i) => {
+    const [b, m] = local[(i + 1) % local.length], n = Math.max(1, Math.ceil(Math.hypot(b - a, m - l) / OVER_LINE_PANEL_M))
+    return Array.from({ length: n }, (_, k): [number, number] => [a + ((b - a) * k) / n, l + ((m - l) * k) / n])
+  })
+  const p = placeOutline(fine, placer), beside = Math.sign(placer.track(p.cx, p.cz)[1]) || 1
+  fine.forEach(([a, l], i) => {
+    const [at, left] = placer.track(p.xs[i], p.zs[i]), back = beside * OVER_LINE_CLEAR_M - left
+    if (covered(at) || back * beside <= 0 || Math.abs(left) > 3 * OVER_LINE_CLEAR_M) return
+    fine[i] = [a, l + back]
+    p.xs[i] += placer.lx * back
+    p.zs[i] += placer.lz * back
+  })
+  const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
+  const soffit = g.top + OVER_LINE_SOFFIT_M, top = g.top + Math.max(h, OVER_LINE_HEIGHT_M), side = signedArea(p.xs, p.zs) > 0 ? 1 : -1
+  fine.forEach(([a, l], i) => {
+    const j = (i + 1) % fine.length, ex = p.xs[j] - p.xs[i], ez = p.zs[j] - p.zs[i], len = Math.hypot(ex, ez)
+    if (len < 0.05) return
+    const open = Math.abs(placer.track(p.xs[i] + ex / 2, p.zs[i] + ez / 2)[1]) < OVER_LINE_CLEAR_M || water.contains((a + fine[j][0]) / 2, (l + fine[j][1]) / 2)
+    const foot = open ? soffit : g.base, nx = (side * ez) / len, nz = (-side * ex) / len
+    const [q0, q1, q2, q3] = [[i, foot], [j, foot], [j, top], [i, top]].map(([k, y]) => pushVert(acc, p.xs[k], y, p.zs[k], nx, 0, nz, wall, surf, open ? soffit : g.top, top))
+    if (side > 0) acc.idx.push(q0, q2, q1, q0, q3, q2)
+    else acc.idx.push(q0, q1, q2, q0, q2, q3)
+  })
+  capDown(acc, p.xs, p.zs, soffit, wall, SURF_PLAIN)
+  cap(acc, p.xs, p.zs, top, roof, SURF_ROOF)
+  return top - g.top
+}
+
+/** Whether a footprint is large and lies over a covered part of the line. */
+function spansCoveredLine(placer: KitPlacer, p: { xs: number[]; zs: number[]; cx: number; cz: number }, covered?: (alongM: number) => boolean): boolean {
+  if (!covered || Math.abs(signedArea(p.xs, p.zs)) < OVER_LINE_MIN_M2) return false
+  return trackOutline(placer, p.xs, p.zs, p.cx, p.cz).slice(1).some(([a, l]) => Math.abs(l) < OVER_LINE_CLEAR_M && covered(a))
 }
 
 function outlineBox(local: [number, number][]): FootprintBox {
@@ -770,18 +820,25 @@ function boxesNearlyEqual(a: FootprintBox, b: FootprintBox, tol = 2.0): boolean 
 /** Ring A: per-building footprint, height, roof shape and colour; the station building; platform canopies. */
 export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, out: KitPlacement[], opts: RingAOptions): Generator<void, void, void> {
   const stationBox = kit.station?.pts?.length ? outlineBox(outlineFromFlat(kit.station.pts, 0, 0.1)) : null
+  const water = kitWater(kit)
   for (let i = 0; i < kit.a.length; i++) {
     const row = kit.a[i]
     const [hDm, roof, colour, material, kind] = row
     if (kind === KIND_ROOF) continue
     const local = outlineFromFlat(row, 5, 0.1)
     if (local.length < 3) continue
-    if (!opts.stationBuilding && (kind === KIND_TRAIN_STATION || (opts.skipCanopiesInBox && outlineOverlapsBoxes(local, opts.skipCanopiesInBox)))) continue
+    if (!opts.stationBuilding && kind === KIND_TRAIN_STATION) continue
     // Prevent duplicate `kind=10` (building=train_station) polygons in `kit.a` (e.g. linz-hbf `a[10]`) from double-rendering over `kit.station.pts`
     if (opts.stationBuilding && kind === KIND_TRAIN_STATION && stationBox && boxesNearlyEqual(outlineBox(local), stationBox)) continue
     const h = Math.max(2.5, hDm / 10)
-    const p = placeOutline(local, placer)
-    if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
+    const p = placeOutline(local, placer), over = spansCoveredLine(placer, p, opts.covered)
+    if (!over && !opts.stationBuilding && opts.skipCanopiesInBox && outlineOverlapsBoxes(local, opts.skipCanopiesInBox)) continue
+    if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) {
+      if (!over) continue
+      const heightM = buildOverLine(acc, placer, opts.covered!, local, h, water, rgb(colour >= 0 ? colour : pick(plasterOf(kit), i * 7 + 3)), wallSurf(i), rgb(pick(ROOF_FLAT_GREY, i)))
+      out.push({ ring: 'A', index: i, local, heightM, clearM: OVER_LINE_SOFFIT_M, xz: flatXZ(p.xs, p.zs) })
+      continue
+    }
     const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
     const glass = MATERIAL_GLASS.has(material)
     const wallHex = kind === KIND_MUSEUM && colour < 0 ? STATION_STONE : colour >= 0 ? colour : glass ? GLASS : kind === 1 || kind === 2 ? pick(SWISS_OFFICE, i) : pick(plasterOf(kit), i * 7 + 3)
@@ -1155,20 +1212,57 @@ export function* buildRingBFar(kit: StationKitData, placer: KitPlacer, ex: KitEx
   }
 }
 
+const TILE_BLOCK_TRIES = 24
+const TAKEN_CELL_M = 5
+
+/** Cells that the mapped houses and streets take, and the water test: a made-up block stands clear of them all. */
+function takenGround(kit: StationKitData): (ring: [number, number][]) => boolean {
+  const taken = new Set<number>(), water = kitWater(kit)
+  const key = (a: number, l: number) => Math.floor(a / TAKEN_CELL_M) * 65_536 + Math.floor(l / TAKEN_CELL_M)
+  const line = (a0: number, l0: number, a1: number, l1: number, half: number) => {
+    const long = Math.hypot(a1 - a0, l1 - l0), n = Math.max(1, Math.ceil(long / TAKEN_CELL_M)), ua = long ? (l0 - l1) / long : 0, ul = long ? (a1 - a0) / long : 0
+    for (let k = 0; k <= n; k++) for (let d = -half; ; d = Math.min(half, d + TAKEN_CELL_M)) {
+      taken.add(key(a0 + ((a1 - a0) * k) / n + ua * d, l0 + ((l1 - l0) * k) / n + ul * d))
+      if (d >= half) break
+    }
+  }
+  for (const rows of [kit.b, kit.bf, kit.e, kit.ef]) for (const row of rows ?? []) {
+    const ring = outlineFromFlat(row, 1, 1)
+    ring.forEach(([a, l], i) => { const [b, m] = ring[(i + 1) % ring.length]; line(a, l, b, m, 0) })
+    taken.add(key(ring.reduce((t, p) => t + p[0], 0) / ring.length, ring.reduce((t, p) => t + p[1], 0) / ring.length))
+  }
+  for (const row of kit.roads) {
+    const { coordOffset, halfWidthM } = decodeKitRoad(row), way = outlineFromFlat(row, coordOffset, 0.1)
+    for (let i = 1; i < way.length; i++) line(...way[i - 1], ...way[i], halfWidthM + 2)
+  }
+  return (ring) => {
+    const a0 = Math.min(...ring.map((p) => p[0])), a1 = Math.max(...ring.map((p) => p[0])), l0 = Math.min(...ring.map((p) => p[1])), l1 = Math.max(...ring.map((p) => p[1]))
+    for (let a = a0; a <= a1 + TAKEN_CELL_M; a += TAKEN_CELL_M) for (let l = l0; l <= l1 + TAKEN_CELL_M; l += TAKEN_CELL_M) {
+      const x = Math.min(a, a1), y = Math.min(l, l1)
+      if (taken.has(key(x, y)) || water.contains(x, y)) return true
+    }
+    return false
+  }
+}
+
 /** Ring C: blocks for the 250 m tiles seen from the track. One block at the tile p90 height, up to three at the mean. */
 export function* buildRingC(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, out: KitPlacement[]): Generator<void, void, void> {
-  const half = kit.tileM / 2
+  const half = kit.tileM / 2, taken = takenGround(kit)
   for (let i = 0; i < kit.c.length; i++) {
     const [along, left, foot, meanDm, p90Dm, , count] = kit.c[i]
     const n = Math.max(1, Math.min(4, Math.round(count / 6)))
-    const area = foot / n
-    const side = Math.min(half * 0.9, Math.sqrt(area))
+    const full = Math.min(half * 0.9, Math.sqrt(foot / n))
     for (let k = 0; k < n; k++) {
-      const ox = (hash(i * 13 + k) - 0.5) * (kit.tileM - side * 1.2)
-      const oy = (hash(i * 29 + k + 5) - 0.5) * (kit.tileM - side * 1.2)
-      const a = along + (n === 1 ? 0 : ox)
-      const l = left + (n === 1 ? 0 : oy)
-      const local: [number, number][] = [[a - side / 2, l - side / 2], [a + side / 2, l - side / 2], [a + side / 2, l + side / 2], [a - side / 2, l + side / 2]]
+      let side = full, local: [number, number][] | null = null
+      for (let t = 0; t < TILE_BLOCK_TRIES && !local; t++) {
+        side = full * (1 - (0.6 * t) / TILE_BLOCK_TRIES)
+        const middle = n === 1 && t === 0 ? 0 : kit.tileM - side * 1.2
+        const a = along + (hash(i * 13 + k + t * 7_919) - 0.5) * middle
+        const l = left + (hash(i * 29 + k + 5 + t * 7_919) - 0.5) * middle
+        const ring: [number, number][] = [[a - side / 2, l - side / 2], [a + side / 2, l - side / 2], [a + side / 2, l + side / 2], [a - side / 2, l + side / 2]]
+        if (!taken(ring)) local = ring
+      }
+      if (!local) continue
       const p = placeOutline(local, placer)
       if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
       const h = Math.max(4, (k === 0 ? p90Dm : meanDm) / 10)
@@ -1359,6 +1453,8 @@ interface RibbonPath {
   isRailBridge?: boolean
   /** Lowest height of the road by distance `s`: a deck from rim to rim of a cutting, and the fill behind its abutments. */
   floorAt?: (s: number, totalLen: number) => number
+  /** The start and the end run on as a bridge, so no abutment stands there. */
+  joined?: readonly [boolean, boolean]
 }
 
 const BRIDGE_MAX_RAMP_GRADE = 0.06
@@ -1367,6 +1463,13 @@ const BRIDGE_PIER_MIN_DY_M = 2.0
 const BRIDGE_PIER_STEP_M = 28
 const BRIDGE_DECK_DEPTH_M = 0.55
 const BRIDGE_PARAPET_H_M = 0.85
+/** A side of a raised street higher than this is a stone wall, not a kerb. */
+const STREET_WALL_MIN_M = 0.6
+const STREET_WALL_COLOUR = 0x8c867a
+const ABUTMENT_LEN_M = 1.4
+const TRACK_CLEAR_M = 3
+/** Below the ground at the bank: the wall of a quay goes down here. */
+const ABUTMENT_FOOT_M = 2.6
 /** Deck over a surveyed cutting: beam depth, and the free height the game's contact line needs under it. */
 const CUTTING_DECK_DEPTH_M = 0.8
 const CUTTING_CLEAR_M = 5.8
@@ -1421,7 +1524,7 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
   const concreteCol = rgb(BRIDGE_CONCRETE_COLOUR)
   const soffitCol = rgb(BRIDGE_SOFFIT_COLOUR)
   let work = 0
-  for (const { pts, bands, mark, noBallastCut, dyAt, isBridge, isRailBridge, floorAt } of paths) {
+  for (const { pts, bands, mark, noBallastCut, dyAt, isBridge, isRailBridge, floorAt, joined } of paths) {
     const deckDepth = floorAt ? CUTTING_DECK_DEPTH_M : BRIDGE_DECK_DEPTH_M
     if (pts.length < 2) continue
     // The street behind a deck is a ramp or a fill: it goes on over the wide ballast areas of a yard.
@@ -1652,6 +1755,10 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
               const minGap = dist <= 600 ? ROAD_SKIRT_GAP_NEAR_M : ROAD_SKIRT_GAP_OUTER_M
               const needL = Math.max(pb.yL - pb.lowL, cb.yL - cb.lowL) > band.lift + minGap
               const needR = Math.max(pb.yR - pb.lowR, cb.yR - cb.lowR) > band.lift + minGap
+              const walled = !floorAt && Math.max(prev.dy, cur.dy) > STREET_WALL_MIN_M
+              const side = (x: number, y: number, z: number, n: [number, number, number], at: number, foot: number) => walled
+                ? pushVert(acc, x, y, z, ...n, rgb(STREET_WALL_COLOUR), EDGE_STONE_CODE, at, y - foot)
+                : pushSkirtVert(acc, x, y, z, ...n, sideCol)
               const ps = prevSkirt?.[bi]
               if (needL) {
                 const lDrop = (pb.dropL + cb.dropL) * 0.5
@@ -1659,10 +1766,10 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
                 const lnl = Math.hypot(cur.px * lDrop, lOut, cur.pz * lDrop) || 1
                 const ln: [number, number, number] = [(cur.px * lDrop) / lnl, lOut / lnl, (cur.pz * lDrop) / lnl]
                 const shareL = Boolean(ps && ps.topL >= 0 && ps.ln[0] * ln[0] + ps.ln[1] * ln[1] + ps.ln[2] * ln[2] > 0.995)
-                const lp0 = shareL ? ps!.topL : pushSkirtVert(acc, pb.lx, pb.yL, pb.lz, ln[0], ln[1], ln[2], sideCol)
-                const lb0 = shareL ? ps!.toeL : pushSkirtVert(acc, pb.toeLX, pb.toeYL, pb.toeLZ, ln[0], ln[1], ln[2], sideCol)
-                const lp1 = pushSkirtVert(acc, cb.lx, cb.yL, cb.lz, ln[0], ln[1], ln[2], sideCol)
-                const lb1 = pushSkirtVert(acc, cb.toeLX, cb.toeYL, cb.toeLZ, ln[0], ln[1], ln[2], sideCol)
+                const lp0 = shareL ? ps!.topL : side(pb.lx, pb.yL, pb.lz, ln, prev.along, pb.toeYL)
+                const lb0 = shareL ? ps!.toeL : side(pb.toeLX, pb.toeYL, pb.toeLZ, ln, prev.along, pb.toeYL)
+                const lp1 = side(cb.lx, cb.yL, cb.lz, ln, cur.along, cb.toeYL)
+                const lb1 = side(cb.toeLX, cb.toeYL, cb.toeLZ, ln, cur.along, cb.toeYL)
                 orientTri(acc, lp0, lp1, lb1, ln)
                 orientTri(acc, lp0, lb1, lb0, ln)
                 nextSkirt[bi] = { topL: lp1, toeL: lb1, topR: -1, toeR: -1, ln, rn: [0, 1, 0] }
@@ -1673,10 +1780,10 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
                 const rnl = Math.hypot(cur.px * rDrop, rOut, cur.pz * rDrop) || 1
                 const rn: [number, number, number] = [(-cur.px * rDrop) / rnl, rOut / rnl, (-cur.pz * rDrop) / rnl]
                 const shareR = Boolean(ps && ps.topR >= 0 && ps.rn[0] * rn[0] + ps.rn[1] * rn[1] + ps.rn[2] * rn[2] > 0.995)
-                const rp0 = shareR ? ps!.topR : pushSkirtVert(acc, pb.rx, pb.yR, pb.rz, rn[0], rn[1], rn[2], sideCol)
-                const rb0 = shareR ? ps!.toeR : pushSkirtVert(acc, pb.toeRX, pb.toeYR, pb.toeRZ, rn[0], rn[1], rn[2], sideCol)
-                const rp1 = pushSkirtVert(acc, cb.rx, cb.yR, cb.rz, rn[0], rn[1], rn[2], sideCol)
-                const rb1 = pushSkirtVert(acc, cb.toeRX, cb.toeYR, cb.toeRZ, rn[0], rn[1], rn[2], sideCol)
+                const rp0 = shareR ? ps!.topR : side(pb.rx, pb.yR, pb.rz, rn, prev.along, pb.toeYR)
+                const rb0 = shareR ? ps!.toeR : side(pb.toeRX, pb.toeYR, pb.toeRZ, rn, prev.along, pb.toeYR)
+                const rp1 = side(cb.rx, cb.yR, cb.rz, rn, cur.along, cb.toeYR)
+                const rb1 = side(cb.toeRX, cb.toeYR, cb.toeRZ, rn, cur.along, cb.toeYR)
                 orientTri(acc, rp0, rb0, rb1, rn)
                 orientTri(acc, rp0, rb1, rp1, rn)
                 const curEntry = nextSkirt[bi]
@@ -1710,6 +1817,25 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
       }
     }
 
+    const onTrack = (x: number, z: number): boolean => {
+      const [ga, gl] = placer.track(x, z)
+      return opts?.overTrack?.(x, z) === true || Math.abs(gl) < TRACK_CLEAR_M ||
+        ex.ballast.some((b) => ga > b.along0 - 2 && ga < b.along1 + 2 && gl > b.left0 - 2.2 && gl < b.left1 + 2.2) ||
+        ex.rails.some((r) => ga > r.along0 - 2 && ga < r.along1 + 2 && Math.abs(gl - r.left) < TRACK_CLEAR_M)
+    }
+    if (emitSkirts && isBridge && !floorAt) {
+      const high = (st: RibbonStation | undefined) => st !== undefined && !st.cut && st.dy >= BRIDGE_PARAPET_MIN_DY_M
+      for (const [i, inward, runsOn] of [[0, 1, joined?.[0]], [stations.length - 1, -1, joined?.[1]]] as const) {
+        const st = stations[i], b = st.bands[0]
+        if (runsOn || !b || !high(st)) continue
+        const x = st.cx + st.tx * inward * ABUTMENT_LEN_M * 0.5, z = st.cz + st.tz * inward * ABUTMENT_LEN_M * 0.5
+        if ([-1, -0.5, 0, 0.5, 1].some((q) => [-1, 0, 1].some((u) => onTrack(x + st.px * q * (bands[0].half + 0.4) + st.tx * u, z + st.pz * q * (bands[0].half + 0.4) + st.tz * u)))) continue
+        const foot = Math.min(b.lowL, b.lowR) - ABUTMENT_FOOT_M, half = bands[0].half, top = Math.min(b.yL, b.yR)
+        box(acc, x, z, st.tx, st.tz, ABUTMENT_LEN_M / 2, half + 0.3, foot, top - 0.08, rgb(STREET_WALL_COLOUR), EDGE_STONE_CODE)
+        for (const q of [-1, 1]) box(acc, x + st.px * q * (half + 0.12), z + st.pz * q * (half + 0.12), st.tx, st.tz, ABUTMENT_LEN_M / 2, 0.24, foot, Math.max(b.yL, b.yR) + BRIDGE_PARAPET_H_M + 0.12, rgb(STREET_WALL_COLOUR), EDGE_STONE_CODE)
+      }
+    }
+
     // Emit periodic concrete piers along elevated bridge spans (near zone + rail overpasses), kept clear of rails.
     if (emitSkirts && isBridge && dyAt && !floorAt) {
       let nextPierS = BRIDGE_PIER_STEP_M * 0.5
@@ -1717,11 +1843,7 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
         if (st.cut || st.dy < BRIDGE_PIER_MIN_DY_M || st.along < nextPierS) continue
         if (!isRailBridge && Math.hypot(st.cx, st.cz) > ROAD_DETAIL_MAX_M) continue
         nextPierS = st.along + BRIDGE_PIER_STEP_M
-        const [ga, gl] = placer.track(st.cx, st.cz)
-        const onTrack =
-          ex.ballast.some((b) => ga > b.along0 - 2 && ga < b.along1 + 2 && gl > b.left0 - 2.2 && gl < b.left1 + 2.2) ||
-          ex.rails.some((r) => ga > r.along0 - 2 && ga < r.along1 + 2 && Math.abs(gl - r.left) < 3.0)
-        if (onTrack) continue
+        if (onTrack(st.cx, st.cz)) continue
         const b0 = st.bands[0]
         if (!b0) continue
         const gC = placer.ground(st.cx, st.cz)
@@ -1774,7 +1896,7 @@ function crossingPaths(kit: StationKitData, junctions: Map<string, number[]>): {
   const out: { pts: [number, number][]; bands: RibbonBand[]; mark: number }[] = []
   const decoded = kit.roads.map(decodeKitRoad)
   for (const [key, rows] of junctions) {
-    const usable = rows.filter((r) => decoded[r].cls <= ZEBRA_CLASS_MAX)
+    const usable = rows.filter((r) => decoded[r].cls <= ZEBRA_CLASS_MAX && !decoded[r].bridge && decoded[r].layer >= 0)
     if (usable.length < 2 || !usable.some((r) => decoded[r].cls <= ZEBRA_MAJOR_MAX)) continue
     const [jx, jy] = key.split(',').map((v) => Number(v) / 10)
     for (const r of usable) {
@@ -2238,6 +2360,14 @@ function emitJunctionPolygons(
         if (Math.abs(az * bx - ax * bz) < 1e-4) continue
         orientTri(acc, sBase + i0, sBase + i1, sBase + i2, [0, -1, 0])
       }
+      const out = signedArea(xs, zs) > 0 ? 1 : -1
+      for (let k = 0; k < xs.length; k++) {
+        const m = (k + 1) % xs.length, ex = xs[m] - xs[k], ez = zs[m] - zs[k], len = Math.hypot(ex, ez) || 1
+        const n: [number, number, number] = [(out * ez) / len, 0, (-out * ex) / len]
+        const v = [k, m, m, k].map((q, c) => pushSkirtVert(acc, xs[q], ys[q] - (c < 2 ? BRIDGE_DECK_DEPTH_M : 0), zs[q], n[0], 0, n[2], concreteCol))
+        orientTri(acc, v[0], v[1], v[2], n)
+        orientTri(acc, v[0], v[2], v[3], n)
+      }
       if (dy >= BRIDGE_PIER_MIN_DY_M) {
         const cx = placer.fx * ca + placer.lx * cl
         const cz = placer.fz * ca + placer.lz * cl
@@ -2648,6 +2778,123 @@ function corridorCrossings(kit: StationKitData, placer: KitPlacer, modelled?: (x
   return { graph: { v: 1, edges, junctions: [], crossings: [], bridges, portals: [], duals: [] }, bridgeOf }
 }
 
+const WET_ROAD_MIN_M = 6
+const FAR_BRIDGE_CLEAR_M = 3
+const FAR_BRIDGE_BANK_M = 4
+const FAR_BRIDGE_RAMP_M = 55
+/** Nearer to the game line than this a far bridge gets its soffit, inner parapets and piers. */
+const FAR_BRIDGE_DETAIL_M = 350
+
+/** This far inside the near graph a bridge at its rim still belongs to the far streets. */
+const FAR_BRIDGE_REACH_M = 400
+const SAME_STREET_M = 4
+
+/** The part of a near street that no far bridge has taken, with the distance from its old start. */
+function besideFarBridges(far: readonly RibbonPath[], nearM = ROAD_NEAR_MAX_M): (pts: [number, number][]) => { pts: [number, number][]; fromM: number } | null {
+  const cells = new Map<string, [number, number][]>(), cell = (a: number, l: number) => `${Math.floor(a / 20)},${Math.floor(l / 20)}`
+  for (const { pts } of far) walkPolyline(pts, 4, (a, l) => { cells.set(cell(a, l), [...(cells.get(cell(a, l)) ?? []), [a, l]]) })
+  const taken = (a: number, l: number) => [-1, 0, 1].some((u) => [-1, 0, 1].some((v) => cells.get(cell(a + u * 20, l + v * 20))?.some((p) => Math.hypot(p[0] - a, p[1] - l) < SAME_STREET_M)))
+  return (pts) => {
+    if (cells.size === 0 || !pts.some(([a, l]) => Math.hypot(a, l) > nearM - FAR_BRIDGE_REACH_M)) return { pts, fromM: 0 }
+    const free: { pts: [number, number][]; fromM: number }[] = []
+    let along = 0, last = pts[0], open = false, hit = 0, all = 0
+    walkPolyline(pts, 4, (a, l) => {
+      along += Math.hypot(a - last[0], l - last[1])
+      last = [a, l]
+      all++
+      if (taken(a, l)) { open = false; hit++; return }
+      if (!open) free.push({ pts: [], fromM: along })
+      open = true
+      free[free.length - 1].pts.push(last)
+    })
+    if (hit < 3 && hit < all / 2) return { pts, fromM: 0 }
+    const best = free.sort((p, q) => q.pts.length - p.pts.length)[0]
+    return best && best.pts.length > 2 ? best : null
+  }
+}
+
+/** Beyond the near graph the streets are paint on the terrain, and paint has no place on water: there each street gets a deck and two ramps. */
+function farWaterBridges(kit: StationKitData, placer: KitPlacer, drawn: ReadonlySet<number[]>, nearM = ROAD_NEAR_MAX_M): RibbonPath[] {
+  const water = kitWater(kit)
+  if (water.areas.length === 0) return []
+  const key = ([a, l]: [number, number]) => `${Math.round(a * 2)},${Math.round(l * 2)}`
+  const rows = kit.roads.filter((row) => !drawn.has(row)).map((row) => { const dec = decodeKitRoad(row); return { dec, pts: outlineFromFlat(row, dec.coordOffset, 0.1) } })
+    .filter(({ dec, pts }) => dec.layer >= 0 && pts.length > 1 && pts.some(([a, l]) => Math.hypot(a, l) > nearM - FAR_BRIDGE_REACH_M))
+  type Row = (typeof rows)[number]
+  const ends = new Map<string, Row[]>()
+  for (const row of rows) for (const p of [row.pts[0], row.pts[row.pts.length - 1]]) ends.set(key(p), [...(ends.get(key(p)) ?? []), row])
+  const wetRun = (pts: [number, number][]) => {
+    let along = 0, last = pts[0], from = Infinity, to = -Infinity
+    walkPolyline(pts, 3, (a, l) => {
+      along += Math.hypot(a - last[0], l - last[1])
+      last = [a, l]
+      if (water.contains(a, l)) { from = Math.min(from, along); to = Math.max(to, along) }
+    })
+    return { from, to, long: along }
+  }
+  const wet = rows.filter((row) => { const r = wetRun(row.pts); return r.to - r.from > WET_ROAD_MIN_M && row.pts.some(([a, l]) => Math.hypot(a, l) > nearM) }), used = new Set<Row>()
+  const paths: RibbonPath[] = []
+  /** The street that leads on from the end of a line, and only a street of the same kind. */
+  const next = (line: [number, number][], dec: DecodedKitRoad): Row | null => {
+    const p = line[line.length - 1], q = line[line.length - 2], dir = [p[0] - q[0], p[1] - q[1]], len = Math.hypot(dir[0], dir[1]) || 1
+    let best: Row | null = null, straight = 0.7
+    for (const row of ends.get(key(p)) ?? []) {
+      if (used.has(row) || Math.abs(row.dec.halfWidthM - dec.halfWidthM) > 3) continue
+      const [a, b] = key(row.pts[0]) === key(p) ? [row.pts[0], row.pts[1]] : [row.pts[row.pts.length - 1], row.pts[row.pts.length - 2]]
+      const dot = ((b[0] - a[0]) * dir[0] + (b[1] - a[1]) * dir[1]) / (len * (Math.hypot(b[0] - a[0], b[1] - a[1]) || 1))
+      if (dot > straight) { straight = dot; best = row }
+    }
+    return best
+  }
+  for (const start of wet) {
+    if (used.has(start)) continue
+    used.add(start)
+    let line = start.pts
+    for (let side = 0; side < 2; side++) {
+      for (let more = 0; more < 12; more++) {
+        const { to, long } = wetRun(line)
+        if (long - to > FAR_BRIDGE_RAMP_M + FAR_BRIDGE_BANK_M) break
+        const row = next(line, start.dec)
+        if (!row) break
+        used.add(row)
+        const on = key(row.pts[0]) === key(line[line.length - 1]) ? row.pts : [...row.pts].reverse()
+        line = [...line, ...on.slice(1)]
+      }
+      line = [...line].reverse()
+    }
+    const { from, to, long } = wetRun(line)
+    if (to - from < WET_ROAD_MIN_M) continue
+    const dense: [number, number][] = [], at: number[] = []
+    let last = line[0], along = 0, detail = false, before: number | null = null
+    const crossed: number[] = []
+    walkPolyline(line, 4, (a, l) => {
+      along += Math.hypot(a - last[0], l - last[1])
+      last = [a, l]
+      dense.push(last)
+      at.push(along)
+      const [, gl] = placer.track(placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l)
+      if (Math.abs(gl) < FAR_BRIDGE_DETAIL_M) detail = true
+      if (Math.abs(gl) < 8 || (before !== null && before * gl < 0 && Math.abs(gl - before) < 40)) crossed.push(along)
+      before = gl
+    })
+    const b0 = Math.max(0, from - FAR_BRIDGE_BANK_M), b1 = Math.min(long, to + FAR_BRIDGE_BANK_M), ramp0 = Math.min(b0, FAR_BRIDGE_RAMP_M, ...crossed.filter((s) => s < b0).map((s) => b0 - s - FAR_BRIDGE_BANK_M)), ramp1 = Math.min(long - b1, FAR_BRIDGE_RAMP_M, ...crossed.filter((s) => s > b1).map((s) => s - b1 - FAR_BRIDGE_BANK_M))
+    if (crossed.some((s) => s >= b0 && s <= b1)) continue
+    const cut = (s0: number, s1: number) => dense.filter((_, i) => at[i] > s0 - 0.01 && at[i] < s1 + 0.01)
+    const mid0 = at.find((s) => s >= b0 - 0.01) ?? 0, mid1 = at.filter((s) => s <= b1 + 0.01).pop() ?? long
+    const look = { bands: [{ half: start.dec.halfWidthM, colour: rgb(ASPHALT), lift: roadLiftM(start.dec.cls), oneway: start.dec.oneway }], mark: ROAD_MARK_CODE + start.dec.cls, noBallastCut: true }
+    const deck = cut(mid0, mid1)
+    if (deck.length < 2) continue
+    const land = ([a, l]: [number, number]) => placer.ground(placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l).high
+    const y0 = land(deck[0]), y1 = land(deck[deck.length - 1]), deep = Math.min(y0, y1) - Math.min(...deck.map(land))
+    // Between high banks the deck runs from rim to rim, and the streets need no ramp.
+    const rise = Math.max(0, FAR_BRIDGE_CLEAR_M - deep), rims = deep > 1 ? { floorAt: (s: number, L: number) => y0 + ((y1 - y0) * s) / (L || 1) } : {}
+    paths.push({ ...look, pts: deck, dyAt: () => rise, isBridge: true, isRailBridge: detail, ...rims })
+    if (ramp0 > 8 && rise > 0.05) paths.push({ ...look, pts: cut(mid0 - ramp0, mid0), dyAt: (s, L) => (rise * s) / (L || 1) })
+    if (ramp1 > 8 && rise > 0.05) paths.push({ ...look, pts: cut(mid1, mid1 + ramp1), dyAt: (s, L) => rise * (1 - s / (L || 1)) })
+  }
+  return paths.filter((p) => p.pts.length > 1)
+}
+
 /** The part of a polyline within `reachM` along it of the place nearest to `at`. */
 function aroundPoint(pts: [number, number][], at: [number, number], reachM: number): [number, number][] {
   const dense: [number, number][] = []
@@ -2776,22 +3023,97 @@ function walkPolyline(pts: [number, number][], step: number, visit: (a: number, 
   }
 }
 
+const DETOUR_MAX_M = 75
+const DETOUR_MIN_M = 6
+const DETOUR_REACH_M = 90
+const TURN_HEAD_M = 3.5
+
+/**
+ * A mapped junction on the tracks of the game is left out, and its streets end beside the railway. Neighbours on one side
+ * of the tracks are joined there, so that no street ends in a lawn.
+ */
+function trackDetours(edgePts: [number, number][][], edgeDecs: DecodedKitRoad[], junctionPolys: [number, number][][], elev: SolvedRoadGraphElevations, floors: ReadonlyMap<number, number> | undefined, placer: KitPlacer, ex: KitExclusion): { links: RibbonPath[]; heads: { p: [number, number]; r: number; cls: number }[] } {
+  const trackAt = (a: number, l: number) => streetTrack(placer, placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l)
+  const onBallast = (a: number, l: number, w: number): boolean => {
+    const [ga, gl] = trackAt(a, l)
+    return ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && gl - w < b.left1 + 1 && gl + w > b.left0 - 1)
+  }
+  interface End { ei: number; p: [number, number]; inward: [number, number]; along: number; side: number; dy: number; dec: DecodedKitRoad }
+  const ends = new Map<number, End[]>(), lost = junctionPolys.map((poly, ji) => !floors?.has(ji) && poly.length >= 3 && poly.some(([a, l]) => onBallast(a, l, 0)))
+  edgePts.forEach((pts, ei) => {
+    for (const end of [0, 1] as const) {
+      const ji = elev.edgeEndJunc[ei]?.[end] ?? -1
+      if (!lost[ji] || edgeDecs[ei].cls >= SERVICE_ROAD_CLS || elev.edgeIsRailBridge[ei]) continue
+      const w = edgeDecs[ei].halfWidthM, walk = end === 0 ? pts : [...pts].reverse(), len = polylineLen2D(pts)
+      let s = 0, found: { p: [number, number]; s: number; inward: [number, number] } | null = null
+      for (let i = 1; i < walk.length && !found && s < DETOUR_REACH_M; i++) {
+        const [p, q] = [walk[i - 1], walk[i]], d = Math.hypot(q[0] - p[0], q[1] - p[1])
+        for (let k = 0; k <= d && !found; k += 1) {
+          const at: [number, number] = [p[0] + ((q[0] - p[0]) * k) / (d || 1), p[1] + ((q[1] - p[1]) * k) / (d || 1)]
+          if (!onBallast(at[0], at[1], w + 0.5)) found = { p: at, s: s + k, inward: [(q[0] - p[0]) / (d || 1), (q[1] - p[1]) / (d || 1)] }
+        }
+        s += d
+      }
+      if (!found) continue
+      const [along, left] = trackAt(...found.p)
+      if (!Number.isFinite(left)) continue
+      const list = ends.get(ji) ?? ends.set(ji, []).get(ji)!
+      list.push({ ei, p: found.p, inward: found.inward, along, side: Math.sign(left), dy: elev.edgeDyAt[ei]?.(end === 0 ? found.s : len - found.s, len) ?? 0, dec: edgeDecs[ei] })
+    }
+  })
+  const links: RibbonPath[] = [], linked = new Set<End>()
+  for (const list of ends.values()) for (const side of [-1, 1]) {
+    const row = list.filter((e) => e.side === side).sort((p, q) => p.along - q.along)
+    for (let i = 1; i < row.length; i++) {
+      const [p, q] = [row[i - 1], row[i]], len = Math.hypot(q.p[0] - p.p[0], q.p[1] - p.p[1]), half = Math.min(p.dec.halfWidthM, q.dec.halfWidthM)
+      if (len < DETOUR_MIN_M || len > DETOUR_MAX_M) continue
+      if ([0.25, 0.5, 0.75].some((t) => onBallast(p.p[0] + (q.p[0] - p.p[0]) * t, p.p[1] + (q.p[1] - p.p[1]) * t, half))) continue
+      const cls = Math.max(p.dec.cls, q.dec.cls)
+      linked.add(p).add(q)
+      links.push({ pts: [p.p, q.p], bands: [{ half, colour: rgb(ASPHALT), lift: roadLiftM(cls), oneway: false }], mark: ROAD_MARK_CODE + cls, noBallastCut: true, dyAt: (s, total) => p.dy + (q.dy - p.dy) * (s / (total || 1)) })
+    }
+  }
+  const heads = [...ends.values()].flat().filter((e) => !linked.has(e) && !elev.edgeIsBridge[e.ei] && e.dy < 0.3).map((e) => {
+    const r = e.dec.halfWidthM + TURN_HEAD_M
+    return { p: [e.p[0] + e.inward[0] * TURN_HEAD_M, e.p[1] + e.inward[1] * TURN_HEAD_M] as [number, number], r, cls: e.dec.cls }
+  })
+  return { links, heads }
+}
+
+const TURN_HEAD_SIDES = 20
+
+/** A street that ends at the railway ends in a round place to turn. */
+function emitTurnHeads(heads: readonly { p: [number, number]; r: number; cls: number }[], placer: KitPlacer, acc: Acc, maxDistM: number): void {
+  for (const { p, r, cls } of heads) {
+    if (Math.hypot(...p) > maxDistM) continue
+    const at = (a: number, l: number) => {
+      const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
+      return pushVert(acc, x, kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + roadLiftM(cls) - 0.004, z, 0, 1, 0, [Math.min(1, 3.5 / 16), 0, 1], ROAD_MARK_CODE + cls, 0, 0)
+    }
+    const mid = at(...p), rim = Array.from({ length: TURN_HEAD_SIDES }, (_, k) => at(p[0] + Math.cos((k / TURN_HEAD_SIDES) * Math.PI * 2) * r, p[1] + Math.sin((k / TURN_HEAD_SIDES) * Math.PI * 2) * r))
+    rim.forEach((v, k) => upTri(acc, mid, v, rim[(k + 1) % TURN_HEAD_SIDES]))
+  }
+}
+
 export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number, opts?: BuildRoadsOptions): Generator<void, void, void> {
   const asphalt = rgb(ASPHALT)
   const rg = opts?.roadGraph ?? null, inYard = betweenTracks(kit, placer)
   const omitCorridor = Boolean(opts?.omitCorridorRoads)
   if (!rg) {
     const effMaxDist = omitCorridor ? Math.min(maxDistM, ROAD_NEAR_MAX_M) : maxDistM
-    const paths: RibbonPath[] = kit.roads.map((row) => {
+    const bridges = omitCorridor ? farWaterBridges(kit, placer, new Set(), 0) : [], freePart = besideFarBridges(bridges, 0)
+    // A street in a tunnel has no place on the ground.
+    const paths: RibbonPath[] = kit.roads.filter((row) => decodeKitRoad(row).layer >= 0).map((row) => {
       const dec = decodeKitRoad(row)
       return {
-        pts: outlineFromFlat(row, dec.coordOffset, 0.1),
+        pts: freePart(outlineFromFlat(row, dec.coordOffset, 0.1))?.pts ?? [],
         bands: [{ half: dec.halfWidthM, colour: asphalt, lift: roadLiftM(dec.cls), oneway: dec.oneway }],
         mark: ROAD_MARK_CODE + dec.cls
       }
     })
     yield* ribbons(placer, ex, acc, paths, effMaxDist, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, inYard })
     yield* ribbons(placer, ex, acc, crossingPaths(kit, roadJunctions(kit)), effMaxDist, ROAD_STEP_NEAR_M, { inYard })
+    if (omitCorridor) yield* ribbons(placer, ex, opts?.farCrossings ?? acc, bridges, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true })
     return
   }
 
@@ -2811,6 +3133,9 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
 
   const overTrack = opts?.surveyedCutting ? trackGauge(kit, placer) : undefined
 
+  const crossed = new Set(opts?.surveyedCutting && omitCorridor ? corridorCrossings(kit, placer, opts.modelledStreets).graph.edges : [])
+  const farBridges = omitCorridor ? farWaterBridges(kit, placer, crossed) : [], freePart = besideFarBridges(farBridges)
+
   // 1. Setback-trimmed near road edges (0-2 km) with bridge clearance profiles & noBallastCut preservation.
   const paths: RibbonPath[] = []
   for (let ei = 0; ei < rg.edges.length; ei++) {
@@ -2823,15 +3148,18 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       Math.hypot(rawPts[0][0], rawPts[0][1]),
       Math.hypot(rawPts[rawPts.length - 1][0], rawPts[rawPts.length - 1][1])
     )
-    const pts = minDist > ROAD_DETAIL_MAX_M && !isBridge ? simplifyPolyline2DPinned(rawPts, 1.6) : rawPts
+    const free = freePart(rawPts)
+    if (!free) continue
+    const pts = minDist > ROAD_DETAIL_MAX_M && !isBridge ? simplifyPolyline2DPinned(free.pts, 1.6) : free.pts, rise = elev.edgeDyAt[ei], whole = polylineLen2D(rawPts)
     paths.push({
       pts,
       bands: [{ half: dec.halfWidthM, colour: asphalt, lift: roadLiftM(dec.cls), oneway: dec.oneway }],
       mark: ROAD_MARK_CODE + dec.cls,
       noBallastCut: dec.noBallastCut || isBridge,
-      dyAt: elev.edgeDyAt[ei],
+      dyAt: free.pts === rawPts || !rise ? rise : (s) => rise(s + free.fromM, whole),
       isBridge,
       isRailBridge,
+      joined: [0, 1].map((k) => (elev.junctionDy[elev.edgeEndJunc[ei]?.[k] ?? -1] ?? 0) > BRIDGE_PARAPET_MIN_DY_M) as [boolean, boolean],
       ...(decks?.floorAt.has(ei) ? { floorAt: decks.floorAt.get(ei) } : {})
     })
   }
@@ -2856,6 +3184,8 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     yield* ribbons(placer, ex, opts.farCrossings ?? acc, farPaths, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_NEAR_M, skirts: true, rampSides: opts.rampSides, overTrack })
   }
 
+  if (omitCorridor) yield* ribbons(placer, ex, opts?.farCrossings ?? acc, farBridges, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true })
+
   // 2. Preserve 2-10.5 km corridor roads from kit.roads outside ROAD_NEAR_MAX_M unless replaced by the Road Stage B2 terrain splat.
   if (maxDistM > ROAD_NEAR_MAX_M && !omitCorridor) {
     for (const row of kit.roads) {
@@ -2873,6 +3203,10 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   }
 
   yield* ribbons(placer, ex, acc, paths, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, rampSides: opts?.rampSides, overTrack, inYard })
+
+  const detours = trackDetours(edgePts, edgeDecs, junctionPolys, elev, decks?.junctionFloor, placer, ex)
+  emitTurnHeads(detours.heads, placer, acc, Math.min(maxDistM, ROAD_NEAR_MAX_M))
+  yield* ribbons(placer, ex, acc, detours.links, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, overTrack, inYard })
 
   // 3. Unified non-overlapping CCW junction fill polygons (plain asphalt, zero centreline dashes).
   emitJunctionPolygons(rg, junctionPolys, elev.junctionDy, placer, ex, acc, maxDistM, decks?.junctionFloor)
@@ -3622,7 +3956,7 @@ export function* buildTram(kit: StationKitData, placer: KitPlacer, ex: KitExclus
 export const WATER = 0x2f5a5e
 const WATER_MAX_DIST_M = 2_300
 
-interface WaterArea {
+export interface WaterArea {
   rings: [number, number][][]
   a0: number
   a1: number
@@ -3683,6 +4017,7 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, ma
   for (const w of kitWater(kit).areas) {
     const ca = (w.a0 + w.a1) / 2, cl = (w.l0 + w.l1) / 2
     if (Math.hypot(ca, cl) > maxDistM) continue
+    const level = placer.waterLevel?.(w)
     const maxE = overBore(w, placer, maxDistM) ? WATER_OVER_BORE_EDGE_M : WATER_MAX_EDGE_M, maxE2 = maxE * maxE
     const contour = w.rings[0].map(([a, l]) => new THREE.Vector2(a, l))
     const holes = w.rings.slice(1).map((r) => r.map(([a, l]) => new THREE.Vector2(a, l)))
@@ -3692,7 +4027,7 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, ma
       const base = acc.pos.length / 3
       for (const [a, l] of pts) {
         const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
-        pushVert(acc, x, (placer.waterY?.(a, l) ?? placer.ground(x, z).high + WATER_LIFT_M), z, 0, 1, 0, c, SURF_GLASS)
+        pushVert(acc, x, (level ?? placer.waterY?.(a, l) ?? placer.ground(x, z).high + WATER_LIFT_M), z, 0, 1, 0, c, SURF_GLASS)
       }
       for (const [i, j, k] of tris) upTri(acc, base + i, base + j, base + k)
       yield
@@ -3705,7 +4040,7 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, ma
       let idx = vertCache.get(key)
       if (idx === undefined) {
         const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
-        idx = pushVert(acc, x, (placer.waterY?.(a, l) ?? placer.ground(x, z).high + WATER_LIFT_M), z, 0, 1, 0, c, SURF_GLASS)
+        idx = pushVert(acc, x, (level ?? placer.waterY?.(a, l) ?? placer.ground(x, z).high + WATER_LIFT_M), z, 0, 1, 0, c, SURF_GLASS)
         vertCache.set(key, idx)
       }
       return idx
@@ -3883,6 +4218,7 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
     const p0 = placer.line(a0), p1 = placer.line(a1)
     const far = Math.max(Math.hypot(p0.x, p0.z), Math.hypot(p1.x, p1.z))
     if (far > radiusM) continue
+    const yard = ex.boxes[0], paved = (a: number) => !yard || (a > yard.along0 - FORECOURT_M && a < yard.along1 + FORECOURT_M), atPlatforms = paved((a0 + a1) / 2)
     let clear: [number, number][] = [[-TRACKSIDE_HALF_M, TRACKSIDE_HALF_M]]
     for (const r of ex.rails) if (r.along0 < a1 && r.along1 > a0) clear = subtract(clear, [r.left - RAIL_BED_HALF_M, r.left + RAIL_BED_HALF_M])
     let paving = clear
@@ -3903,7 +4239,7 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
       return [x * placer.fx + z * placer.fz, x * placer.lx + z * placer.lz]
     }
     /** A piece of ground on four corners, cut in four again wherever the land rises through it. */
-    const draped = (at: number[][], c: [number, number, number], open: boolean, depth = 0): void => {
+    const draped = (at: number[][], c: [number, number, number], open: boolean, full: readonly number[], depth = 0): void => {
       const mix = (u: number, v: number) => [0, 2].map((k) => (at[0][k] * (1 - u) + at[1][k] * u) * (1 - v) + (at[3][k] * (1 - u) + at[2][k] * u) * v)
       const on = (u: number, v: number) => {
         const [x, z] = mix(u, v)
@@ -3912,11 +4248,11 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
       const planeY = (u: number, v: number) => (u > v ? at[0][1] + (at[1][1] - at[0][1]) * u + (at[2][1] - at[1][1]) * v : at[0][1] + (at[3][1] - at[0][1]) * v + (at[2][1] - at[3][1]) * u)
       if (open && depth < 2 && [0, 0.25, 0.5, 0.75, 1].some((u) => [0, 0.25, 0.5, 0.75, 1].some((v) => on(u, v)[1] > planeY(u, v) + TRACKSIDE_BULGE_M))) {
         const m = [0, 0.5, 1].map((u) => [0, 0.5, 1].map((v) => ((u === 0 || u === 1) && (v === 0 || v === 1) ? at[u === 0 ? (v === 0 ? 0 : 3) : v === 0 ? 1 : 2] : on(u, v))))
-        for (const i of [0, 1]) for (const j of [0, 1]) draped([m[i][j], m[i + 1][j], m[i + 1][j + 1], m[i][j + 1]], c, true, depth + 1)
+        for (const i of [0, 1]) for (const j of [0, 1]) draped([m[i][j], m[i + 1][j], m[i + 1][j + 1], m[i][j + 1]], c, true, [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([s, t]) => { const u = s / 2, v = t / 2; return (full[0] * (1 - u) + full[1] * u) * (1 - v) + (full[3] * (1 - u) + full[2] * u) * v }), depth + 1)
         return
       }
       const base = acc.pos.length / 3
-      for (const [x, y, z] of at) pushVert(acc, x, y, z, 0, 1, 0, c, SURF_PLAIN)
+      at.forEach(([x, y, z], k) => pushVert(acc, x, y, z, 0, 1, 0, c, SURF_PLAIN, full[k], PAD_EDGE_SPAN))
       upTri(acc, base, base + 1, base + 2)
       upTri(acc, base, base + 2, base + 3)
     }
@@ -3953,7 +4289,10 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
           const [ma, ml] = local(lm)
           // The committed Boston district is baked with the distance along the line in place of the map position.
           const [ca, cl] = classOf?.town ? [ma, ml] : [(a0 + a1) / 2, lm]
-          const cls = colours === PAVING && classOf && !(classOf.town ? nearTrack(lm) : nearTrack(la) || nearTrack(lb)) ? classOf(ca, cl, Math.floor(ca / GROUND_CELL_M), Math.floor(cl / GROUND_CELL_M)) : colours
+          const beside = classOf?.town ? nearTrack(lm) : nearTrack(la) || nearTrack(lb)
+          // Away from the platforms the land itself shows the railway ground, with a ragged edge (`yardGround.ts`).
+          if (beside && classOf && !placer.committed && !atPlatforms && !classOf.laid?.((a0 + a1) / 2, lm)) { classes.push(null); continue }
+          const cls = colours === PAVING && classOf && !beside ? classOf(ca, cl, Math.floor(ca / GROUND_CELL_M), Math.floor(cl / GROUND_CELL_M)) : colours
           classes.push(!cls || water?.contains(ma, ml) || overSurveyedCut(la, lb) ? null : cls)
         }
         for (let q = 0; q < parts; q++) {
@@ -3961,8 +4300,13 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
           if (!cls) continue
           edges[q] ??= edge(q)
           edges[q + 1] ??= edge(q + 1)
+          const mid = l0 + ((l1 - l0) * (q + 0.5)) / parts, bare = (a: number, l: number) => Boolean(classOf) && !placer.committed && !(nearTrack(l) && paved(a)) && !classOf!(a, l, Math.floor(a / GROUND_CELL_M), Math.floor(l / GROUND_CELL_M))
+          const [behind, ahead] = [a0 - TRACKSIDE_STEP_M / 2, a1 + TRACKSIDE_STEP_M / 2].map((a) => bare(a, mid))
+          const end = (l: number) => Math.abs(l) > TRACKSIDE_HALF_M - 0.01 ? bare((a0 + a1) / 2, l + Math.sign(l) * TRACKSIDE_STEP_M) : !placer.committed && Boolean(classOf) && !ex.rails.some((r) => Math.abs(Math.abs(l - r.left) - RAIL_BED_HALF_M) < 1e-6)
+          const right = q > 0 ? !classes[q - 1] : end(l0), left = q + 1 < parts ? !classes[q + 1] : end(l1)
+          const full = [behind || right, ahead || right, ahead || left, behind || left].map((out) => (out ? 0 : 1))
           const c = rgb(pick(cls, k * 7 + Math.floor(l0 + ((l1 - l0) * q) / parts)))
-          draped([edges[q][0], edges[q][1], edges[q + 1][1], edges[q + 1][0]], c, !placer.committed && cls !== BALLAST)
+          draped([edges[q][0], edges[q][1], edges[q + 1][1], edges[q + 1][0]], c, !placer.committed && cls !== BALLAST, full)
         }
       }
     }
@@ -3973,6 +4317,9 @@ export function* buildTrackside(placer: KitPlacer, ex: KitExclusion, acc: Acc, r
 }
 
 export const GROUND_CELL_M = 40
+/** Paving next to open land breaks up over this width. */
+const GROUND_EDGE_M = 7
+const GROUND_BANK_M = 1.25
 const GROUND_PROBE_M = 10
 const GROUND_BULGE_M = 0.12
 const TRACKSIDE_BULGE_M = 0.08
@@ -3987,16 +4334,18 @@ const LOT_SHARE = 0.4
 
 /** Paving beside the outer tracks of a small town with gardens. */
 const TOWN_YARD_M = 3
+/** The paving of a station goes on this far past the ends of its yard. */
+const FORECOURT_M = 80
 
 /** Built-up share of the 3 x 3 cells around a ground cell below which the ground is gardens, not paving. */
 const GARDEN_COVER_MAX = 0.1
 
 /**
- * Ground class colours at kit-local (along, left): grass inside OSM green; no city ground where no building stands
- * within a cell (fields and meadows keep the terrain); garden grass where buildings cover under 10 % of the 3 x 3 cells
- * around; else an asphalt lot or paving per block of cells.
+ * Ground class colours at kit-local (along, left): the land keeps its own grass inside OSM green and where buildings
+ * cover under 10 % of the 3 x 3 cells around; else an asphalt lot or paving per block of cells. A surveyed footway
+ * needs a laid surface under it: `laid` says where.
  */
-export function groundClasses(kit: Pick<StationKitData, 'green'> & Partial<Pick<StationKitData, 'a' | 'b' | 'e' | 'gardenCover'>> | null): ((a: number, l: number, i: number, j: number) => readonly number[] | null) & { town?: boolean } {
+export function groundClasses(kit: Pick<StationKitData, 'green'> & Partial<Pick<StationKitData, 'a' | 'b' | 'e' | 'gardenCover'>> | null, laid?: (a: number, l: number) => boolean): ((a: number, l: number, i: number, j: number) => readonly number[] | null) & { town?: boolean; laid?: (a: number, l: number) => boolean } {
   const rings = (kit?.green ?? []).map((flat) => {
     const ring = outlineFromFlat(flat, 0, 0.1)
     let a0 = Infinity, a1 = -Infinity, l0 = Infinity, l1 = -Infinity
@@ -4027,15 +4376,14 @@ export function groundClasses(kit: Pick<StationKitData, 'green'> & Partial<Pick<
     return sum / (9 * GROUND_CELL_M * GROUND_CELL_M)
   }
   const classOf = (a: number, l: number, i: number, j: number) => {
-    for (const g of rings) if (a >= g.a0 && a <= g.a1 && l >= g.l0 && l <= g.l1 && ringContains(g.ring, a, l)) return GRASS
+    for (const g of rings) if (a >= g.a0 && a <= g.a1 && l >= g.l0 && l <= g.l1 && ringContains(g.ring, a, l)) return laid?.(a, l) ? GRASS : null
     if (measured) {
       const c = cover(a, l)
-      if (c === 0) return null
-      if (c < gardens) return GRASS
+      if (c < gardens) return laid?.(a, l) && c > 0 ? GRASS : null
     }
     return hash(Math.floor(i / LOT_BLOCK_CELLS) * 7.31 + Math.floor(j / LOT_BLOCK_CELLS) * 91.7) < LOT_SHARE ? LOT_ASPHALT : PAVING
   }
-  return kit?.gardenCover ? Object.assign(classOf, { town: true }) : classOf
+  return Object.assign(classOf, { laid, ...(kit?.gardenCover ? { town: true } : {}) })
 }
 
 /**
@@ -4074,32 +4422,81 @@ export function* buildGround(placer: KitPlacer, ex: KitExclusion, acc: Acc, radi
       }
     return false
   }
-  const pieces = (a0: number, l0: number, sizeM: number, c: [number, number, number]): void => {
+  const pieces = (a0: number, l0: number, sizeM: number, c: [number, number, number], full: (a: number, l: number) => number): void => {
     const at = [[a0, l0], [a0 + sizeM, l0], [a0 + sizeM, l0 + sizeM], [a0, l0 + sizeM]]
     const ys = at.map(([a, l]) => landAt(a, l))
     if (sizeM > GROUND_PROBE_M && bulges(a0, l0, sizeM, ys)) {
-      for (const da of [0, 0.5]) for (const dl of [0, 0.5]) pieces(a0 + da * sizeM, l0 + dl * sizeM, sizeM / 2, c)
+      for (const da of [0, 0.5]) for (const dl of [0, 0.5]) pieces(a0 + da * sizeM, l0 + dl * sizeM, sizeM / 2, c, full)
       return
     }
     const base = acc.pos.length / 3
-    at.forEach(([a, l], k) => pushVert(acc, placer.fx * a + placer.lx * l, ys[k], placer.fz * a + placer.lz * l, 0, 1, 0, c, SURF_PLAIN))
+    at.forEach(([a, l], k) => pushVert(acc, placer.fx * a + placer.lx * l, ys[k], placer.fz * a + placer.lz * l, 0, 1, 0, c, SURF_PLAIN, full(a, l), PAD_EDGE_SPAN))
     upTri(acc, base, base + 1, base + 2)
     upTri(acc, base, base + 2, base + 3)
+  }
+  /** A cell on the bank: squares that get smaller towards the water, so the paving ends under the coping of the quay. */
+  const bankCell = (i: number, j: number, c: [number, number, number]): void => {
+    const n = GROUND_CELL_M / GROUND_BANK_M, w = n + 1, a0 = i * GROUND_CELL_M, l0 = j * GROUND_CELL_M
+    const dry = Array.from({ length: w * w }, (_, k) => !water!.contains(a0 + (k % w) * GROUND_BANK_M, l0 + Math.floor(k / w) * GROUND_BANK_M))
+    const vertex = new Map<number, number>()
+    const at = (x: number, y: number) => {
+      let v = vertex.get(x + y * w)
+      if (v === undefined) {
+        const a = a0 + x * GROUND_BANK_M, l = l0 + y * GROUND_BANK_M
+        vertex.set(x + y * w, v = pushVert(acc, placer.fx * a + placer.lx * l, landAt(a, l), placer.fz * a + placer.lz * l, 0, 1, 0, c, SURF_PLAIN))
+      }
+      return v
+    }
+    const lay = (x: number, y: number, size: number): void => {
+      let wet = 0
+      for (let v = y; v <= y + size; v++) for (let u = x; u <= x + size; u++) if (!dry[u + v * w]) wet++
+      if (wet === 0) {
+        upTri(acc, at(x, y), at(x + size, y), at(x + size, y + size))
+        upTri(acc, at(x, y), at(x + size, y + size), at(x, y + size))
+      } else if (size > 1 && wet < (size + 1) ** 2) for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]]) lay(x + (u * size) / 2, y + (v * size) / 2, size / 2)
+    }
+    lay(0, 0, n)
+  }
+  const touchesWater = (i: number, j: number, size: number): boolean => {
+    if (!water) return false
+    for (let a = 0; a <= size * GROUND_CELL_M; a += 5) for (let l = 0; l <= size * GROUND_CELL_M; l += 5) if (water.contains(i * GROUND_CELL_M + a, j * GROUND_CELL_M + l)) return true
+    return false
   }
   const quad = (i: number, j: number, size: number): boolean => {
     const corners: [number, number][] = [[i, j], [i + size, j], [i + size, j + size], [i, j + size]]
     const xs = corners.map(([a, b]) => placer.fx * a * GROUND_CELL_M + placer.lx * b * GROUND_CELL_M)
     const zs = corners.map(([a, b]) => placer.fz * a * GROUND_CELL_M + placer.lz * b * GROUND_CELL_M)
     const ca = (i + size / 2) * GROUND_CELL_M, cl = (j + size / 2) * GROUND_CELL_M
-    if (water && [[0.5, 0.5], [0.15, 0.15], [0.85, 0.15], [0.15, 0.85], [0.85, 0.85]].some(([fa, fl]) => water.contains((i + size * fa) * GROUND_CELL_M, (j + size * fl) * GROUND_CELL_M))) return size > 1 ? false : true
+    const shore = touchesWater(i, j, size)
+    if (shore && size > 1) return false
     if (placedBlocked(placer, xs, zs, placer.fx * ca + placer.lx * cl, placer.fz * ca + placer.lz * cl, exWide)) return false
     const cls = classOf(ca, cl, i, j)
     if (size > 1 && corners.some(([ci, cj]) => classOf((ci + (ci > i ? -0.25 : 0.25)) * GROUND_CELL_M, (cj + (cj > j ? -0.25 : 0.25)) * GROUND_CELL_M, i, j) !== cls)) return false
     if (!cls) return true
     const c = rgb(pick(cls, i * 131 + j * 17))
+    if (shore) {
+      bankCell(i, j, c)
+      return true
+    }
+    const open = [[-1, 0], [size, 0], [0, -1], [0, size]].map(([di, dj]) => Array.from({ length: size }, (_, k) => [i + (di || k), j + (dj || k)])
+      .some(([ci, cj]) => !classOf((ci + 0.5) * GROUND_CELL_M, (cj + 0.5) * GROUND_CELL_M, ci, cj)))
+    const [a0, a1, l0, l1] = [i, i + size, j, j + size].map((v) => v * GROUND_CELL_M)
+    const full = (a: number, l: number) => Math.max(0, Math.min(1, ...[a - a0, a1 - a, l - l0, l1 - l].map((d, k) => (open[k] ? d / GROUND_EDGE_M : 1))))
     if (bulges(i * GROUND_CELL_M, j * GROUND_CELL_M, size * GROUND_CELL_M, corners.map(([a, b]) => yAt(a, b)))) {
-      if (size === 1) pieces(i * GROUND_CELL_M, j * GROUND_CELL_M, GROUND_CELL_M, c)
+      if (size === 1) pieces(i * GROUND_CELL_M, j * GROUND_CELL_M, GROUND_CELL_M, c, full)
       return size === 1
+    }
+    if (open.some(Boolean)) {
+      const y = corners.map(([a, b]) => yAt(a, b)), cuts = [0, GROUND_EDGE_M / (size * GROUND_CELL_M), 1 - GROUND_EDGE_M / (size * GROUND_CELL_M), 1]
+      const at = cuts.map((s) => cuts.map((t) => {
+        const a = a0 + (a1 - a0) * s, l = l0 + (l1 - l0) * t
+        return pushVert(acc, placer.fx * a + placer.lx * l, s > t ? y[0] + (y[1] - y[0]) * s + (y[2] - y[1]) * t : y[0] + (y[3] - y[0]) * t + (y[2] - y[3]) * s, placer.fz * a + placer.lz * l, 0, 1, 0, c, SURF_PLAIN, full(a, l), PAD_EDGE_SPAN)
+      }))
+      for (let s = 0; s < 3; s++) for (let t = 0; t < 3; t++) {
+        upTri(acc, at[s][t], at[s + 1][t], at[s + 1][t + 1])
+        upTri(acc, at[s][t], at[s + 1][t + 1], at[s][t + 1])
+      }
+      return true
     }
     const base = acc.pos.length / 3
     for (let k = 0; k < 4; k++) pushVert(acc, xs[k], yAt(corners[k][0], corners[k][1]), zs[k], 0, 1, 0, c, SURF_PLAIN)

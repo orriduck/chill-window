@@ -245,7 +245,7 @@ function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, centerY, non
     // junction fill polygons (tint.b >= 128) and unmarked streets (cls >= 5 => code >= 21) never read `_SPAN.y`
     // (and beyond 600 m unmarked kerb gutter in `_SPAN.x` is sub-pixel). Zeroing unused `_SPAN` compresses cleanly.
     const code = tint[i * 4 + 3]
-    if (ring === 'roads' && code < 8) continue
+    if (ring === 'roads' && code < 8 && acc.span[i * 2 + 1] !== PAD_EDGE_SPAN) continue
     if (ring === 'roads' && code >= 16 && tint[i * 4 + 2] >= 128) continue
     if (ring === 'roads' && isOuterRoad && code >= 21) continue
     const s0 = acc.span[i * 2]
@@ -344,6 +344,11 @@ export function housesClearOf(rows, lines) {
  * - `trimmedKit`: compact kit JSON keeping only the data still built in the live spline frame (Ring B/Bfar,
  *   3D rails/turnouts, street trees, built-up/land-cover tiles, and panorama inputs).
  */
+const WALK_MARGIN_M = 45
+const PAST_BUFFERS_M = 900
+const SEA_PROBE_M = 30
+const PAD_EDGE_SPAN = 300
+
 export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false, heroBounds = null, roadGraph = undefined, footway, levels = null, checkClearance = true, mods }) {
   const bostonDeparture = id === 'boston-south'
   const { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod, yardMod, railMod, levelsMod } = mods
@@ -377,6 +382,14 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     const river = kitsMod.riverAt(beside, a, l)
     return river ? -kitsMod.STATION_KIT_GROUND_BELOW_RAIL_M + river.level : undefined
   }
+  // The sea lies at one height, below its walls.
+  if (bostonDeparture) placer.waterLevel = (w) => {
+    let low = Infinity
+    for (let a = w.a0; a <= w.a1; a += SEA_PROBE_M) for (let l = w.l0; l <= w.l1; l += SEA_PROBE_M) {
+      if (geomMod.ringContains(w.rings[0], a, l)) low = Math.min(low, placer.openGround(placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l).low)
+    }
+    return Number.isFinite(low) ? low + 0.02 : undefined
+  }
   const ex = surrMod.stationExclusion(id, stopS)
   const below = beside ? viaductMod.openUnderViaduct(ex, beside) : ex
 
@@ -391,6 +404,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   drain(
     geomMod.buildRingA(kit, placer, ex, ringA, placements, {
       stationBuilding: !hasHero,
+      ...(bostonDeparture ? {} : { covered: (along) => splineMod.computeTunnelFactor(stopS + along) > 0 }),
       ...(heroBounds ? { skipCanopiesInBox: heroBounds } : {})
     })
   )
@@ -407,13 +421,15 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       .map(([i, j]) => kitsMod.builtUpTileKey(i, j))
   )
   const tileM = kit.tileM
-  // The ground raster over the Woonasquatucket contains the bridge deck.
-  // The adjacent USGS 1 m cells put the river 2.5 m below the approach.
-  const waterPlacer = id === 'providence' ? { ...placer, waterY: (a, l) =>
-    a > -390 && a < -220 && l > -87 && l < 115 ? -2.5 : undefined } : levels ? { ...placer, ground: placer.openGround } : placer
-  drain(geomMod.buildWater(kit, waterPlacer, streets, reachM))
-  record('water', streets)
-  const classOf = geomMod.groundClasses(kit)
+  const waterPlacer = levels ? { ...placer, ground: placer.openGround } : placer
+  // One mesh for all water: the game takes each open edge of it for a shore, so a cut through a river would get walls.
+  const water3d = geomMod.newAcc()
+  drain(geomMod.buildWater(kit, waterPlacer, water3d, reachM))
+  record('water', water3d)
+  const walk = footway?.rangeM ?? (footway?.sections ? [footway.sections[0][0], footway.sections.at(-1)[0]] : null)
+  // Past the buffer stops the game has no land of its own.
+  const landless = (a) => a > ex.trackEndAlong && a < PAST_BUFFERS_M
+  const classOf = geomMod.groundClasses(kit, (a) => landless(a) || (walk !== null && a > walk[0] - WALK_MARGIN_M && a < walk[1] + WALK_MARGIN_M))
   const flatFrom = streets.idx.length
   drain(geomMod.buildTrackside(placer, below, streets, ROAD_MAX_DIST_M, water, classOf))
   record('trackside ground', streets)
@@ -518,6 +534,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   const { near: streetsNear, outer: streetsOuter } = splitAccByRadius(streets, NEAR_STREET_RADIUS_M, geomMod.newAcc)
   addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_roads_near`, ring: 'roads', acc: streetsNear, nonUniformY: true })
   addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_roads_outer`, ring: 'roads', acc: streetsOuter, nonUniformY: true, spanScale: 0.1, normalSnap: 8 })
+  addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_water`, ring: 'roads', acc: water3d, nonUniformY: true, spanScale: 0.1, normalSnap: 8 })
   for (const [k, acc] of edges) addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_edges_${k}`, ring: 'roads', acc, spanScale: 0.04 })
   // Preserve each original Ring C lattice (33ce2a44, Hongqiao f92a885e2086,
   // Beijing South 1f1084505a4d) when extending the terrain disk.

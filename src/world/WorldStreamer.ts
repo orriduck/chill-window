@@ -25,11 +25,10 @@ import {
   vec3
 } from 'three/tsl'
 import { tslFbm3, tslFbm3Pair, tslRidgedFbm2, tslTriplanarFbm } from '../core/tslNoise'
-import {
-  computeWaterOpticsState,
-  createCinematicWaterMaterial,
-  syncSharedWaterOpticsUniforms
-} from './waterOptics'
+import { ShoreDressing } from './water/ShoreDressing'
+import { ShoreMap, landMask } from './water/ShoreMap'
+import { shoreGround, uShoreSand } from './water/shoreGround'
+import { WATER_ENV, WATER_LOOKS, setWaterWeather, waterGeometry, waterMesh, type WaterKind } from './water/waterMaterial'
 import { getProceduralTextureLibrary } from '../core/proceduralPbr'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary, type PbrMaterialLibrary } from '../core/pbrLibrary'
 import { GROUND_PBR_SPECS, getLoadedGroundPbr, planarXzNormalWorld } from '../core/groundPbr'
@@ -77,7 +76,7 @@ import { ConcentricTerrainSystem, type ConcentricTerrainStats } from './Concentr
 import { sampleBiomeAt } from './BiomeRegistry'
 import { SEASON_UNIFORMS } from './SeasonUniforms'
 import { trackClearanceVersion } from './trackClearance'
-import { FENCE_MIN_BUILT, legLakeOverStop, legLineAt, legScapeCover, legScapePast, legScapeStopS } from './legScape'
+import { FENCE_MIN_BUILT, isEarthCover, isFreeCover, legLakeOverStop, legLineAt, legScapeCover, legScapePast, legScapeStopS } from './legScape'
 import { crossingBreaksFence, roomForMast } from './crossings'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { ForestLodSystem, type ForestLodStats, type GroundContactAudit } from './ForestLodSystem'
@@ -408,6 +407,9 @@ function extractFirstMeshGeometry(
 
 
 const WATER_VIEW_M = 4_000
+const SHORE_STEP_S = 1 / 45
+/** What trees and houses on a bank look like in the water. */
+const BANK_GREEN = new THREE.Color('#2b3a22'), BANK_BARE = new THREE.Color('#4a4032'), BANK_SNOW = new THREE.Color('#8d99a4')
 
 /** One leg of the Portland route just past the switch at Worcester. */
 interface ForkArm {
@@ -495,9 +497,13 @@ export class WorldStreamer {
   private readonly pooledTerrainMesh: THREE.Mesh
   private readonly lineTracks: LineTracks
 
-  // Beer-Lambert Fjord, River & Frozen Mirror Lake Water + Night Carriage Spill
+  /** The lake, the sea or the general water level around the train. */
   private readonly waterMesh: THREE.Mesh
-  private readonly uWaterTime = uniform(0.0)
+  private readonly shoreMap = new ShoreMap(() => this.shoreSources())
+  private readonly shoreDressing: ShoreDressing
+  private readonly shoreFocus = new THREE.Vector3()
+  /** World height of the water plane. */
+  private readonly uWaterY = uniform(0.0)
   private readonly uSunDir = uniform(new THREE.Vector3(0.5, 0.4, 0.6))
   private readonly uSkyHorizon = uniform(new THREE.Color('#c2dcf0'))
   private readonly uSkyZenith = uniform(new THREE.Color('#1f59a4'))
@@ -507,12 +513,7 @@ export class WorldStreamer {
   private readonly uWetness = uniform(0.05)
   private readonly uFrozenLake = uniform(0.0)
   private readonly uAuroraVisibility = uniform(0.0)
-  private readonly uMarshWater = uniform(0.0)
   private readonly uWaterActive = uniform(0.0)
-  private readonly uWaterWind = uniform(0.45)
-  private readonly uWaterOvercast = uniform(0.08)
-  private readonly uWaterCalm = uniform(0.28)
-  private readonly uWaterFoam = uniform(0.20)
   private readonly uTrainCenter = uTrainCenter
   /** Render-space x, z of a kit stop with real terrain, and its radius (0 = none): the real hills get no altitude snow line. */
   private readonly uSnowLineM = uniform(4000)
@@ -673,11 +674,11 @@ export class WorldStreamer {
       : mix(color('#5e646d'), color('#939aa3'), stoneGrain)
     // Dark capillary-rise wet waterline band & subtle tidal moss right where stone piers meet water (y = 0..3.2m)!
     const wetPierMask = float(1.0)
-      .sub(smoothstep(float(0.1), float(3.25), positionWorld.y.add(stoneGrain.mul(1.05).sub(0.35))))
+      .sub(smoothstep(float(0.1), float(3.25), positionWorld.y.sub(this.uWaterY).add(stoneGrain.mul(1.05).sub(0.35))))
       .mul(this.uWaterActive)
       .clamp(0.0, 1.0)
     const algaeBand = float(1.0)
-      .sub(smoothstep(float(0.1), float(1.45), positionWorld.y.add(stoneGrain.mul(0.5))))
+      .sub(smoothstep(float(0.1), float(1.45), positionWorld.y.sub(this.uWaterY).add(stoneGrain.mul(0.5))))
       .mul(this.uWaterActive)
       .mul(float(1.0).sub(this.uFrozenLake))
     const wetStone = mix(stoneBase.mul(0.34), color('#182824'), algaeBand.mul(0.46))
@@ -823,9 +824,9 @@ export class WorldStreamer {
     })
     this.pooledTerrainGroup.add(this.pooledTerrainMesh)
 
-    // 5. Beer-Lambert Fjord / River / Frozen Mirror Lake Surface
     this.waterMesh = this.createWaterMesh()
-    this.group.add(this.waterMesh)
+    this.shoreDressing = new ShoreDressing(this.spline, this.unifiedSurface, [this.cragGeomA, this.cragGeomB])
+    this.group.add(this.waterMesh, this.shoreDressing.group)
   }
 
   private createTerrainMaterial(
@@ -842,14 +843,12 @@ export class WorldStreamer {
     const biomeAttr = attribute('aBiomeData', 'vec4')
     const patchAttr = attribute('aPatchData', 'vec4')
     const snowCover = this.uGlobalSnowBoost
-    const coastWeight = biomeAttr.y
     const { uDry, uDormant, uLitter } = SEASON_UNIFORMS
     const autumnWeight = biomeAttr.z.mul(uLitter)
     const seasonGrass = (green: THREE.Node<'vec3'>, dry: THREE.Node<'vec3'>, dormant: THREE.Node<'vec3'>) => mix(mix(green, dry, uDry), dormant, uDormant)
     const marshWeight = biomeAttr.w
     const riverWeight = patchAttr.x
     const steppeWeight = patchAttr.y
-    const waterLandWeight = coastWeight.add(riverWeight).add(marshWeight).clamp(0.0, 1.0)
 
     const worldY = positionWorld.y
     const slope = float(1.0).sub(normalWorld.y.clamp(0.0, 1.0))
@@ -1104,14 +1103,6 @@ export class WorldStreamer {
       .clamp(0.0, 1.0)
     const snowMask = smoothstep(float(0.32), float(0.66), effectiveSnow)
 
-    // Wet darkened tidal / river / marsh shoreline band (y <= 3.2m in water-bearing landforms)
-    const wetShoreMask = float(1.0)
-      .sub(smoothstep(float(0.1), float(3.2), worldY.add(detailNoise.mul(1.1))))
-      .mul(waterLandWeight)
-      .mul(float(1.0).sub(REGION_FIELD_UNIFORMS.uPaddy.mul(smoothstep(float(0.7), float(1.2), worldY))))
-      .clamp(0.0, 1.0)
-    const wetShoreRock = mix(color('#182127'), color('#36434c'), triRock)
-
     let col = mix(groundVegetated, snowField, snowMask)
     col = mix(col, graniteCliff, cliffMask.mul(0.95))
     const farRock = smoothstep(float(0.3), float(0.55), slope.add(rockRidges.mul(0.2).sub(0.1)).add(macroTone.mul(0.12)))
@@ -1121,8 +1112,11 @@ export class WorldStreamer {
       const cragDetail = cragAlbedo.dot(vec3(0.2126, 0.7152, 0.0722)).mul(2.2).clamp(0.6, 1.4)
       col = mix(col, graniteCliffProc.mul(REGION_PALETTE_UNIFORMS.uRockTint).mul(cragDetail), farRock.mul(0.7))
     }
-    col = mix(col, wetShoreRock, wetShoreMask.mul(0.90))
-    const yard = yardGroundShare(uv().x).mul(float(1.0).sub(snowMask.mul(0.7))).toVar()
+    const shore = shoreGround(col, float(1), slope)
+    col = shore.color
+    const fill = yardGroundShare(uv().x).toVar()
+    mat.maskNode = landMask(positionWorld.xz).or(fill.greaterThan(0.2))
+    const yard = fill.mul(float(1.0).sub(snowMask.mul(0.7))).toVar()
     col = mix(col, yardGroundColor(yardGrain), yard)
     // Global weather wetness darkens exposed non-snow terrain rock & earth realistically during rain/mist!
     const rainSurfaceWet = this.uWetness.mul(float(1.0).sub(snowMask.mul(0.85)))
@@ -1246,7 +1240,7 @@ export class WorldStreamer {
     const rockRough = mix(baseRough, triGraniteRough, cliffMask)
     const rainWetRough = mix(rockRough, float(0.20), rainSurfaceWet.mul(0.84))
     const farMatte = smoothstep(float(300.0), float(900.0), camDist).mul(float(1.0).sub(rainSurfaceWet))
-    const terrainRough = mix(mix(mix(rainWetRough, paddy.roughness, paddyMask), float(0.97), farMatte), float(0.16), wetShoreMask.mul(0.94))
+    const terrainRough = mix(mix(mix(rainWetRough, paddy.roughness, paddyMask), float(0.97), farMatte), shore.roughness, shore.share)
     const roadSplatRough = mix(float(0.88), float(0.24), rainSurfaceWet.mul(0.85))
     mat.roughnessNode = mix(terrainRough, roadSplatRough, roadAsphaltMask)
 
@@ -1254,35 +1248,22 @@ export class WorldStreamer {
   }
 
   private createWaterMesh(): THREE.Mesh {
-    const geom = new THREE.PlaneGeometry(10800, 10800, 1, 1)
-    geom.rotateX(-Math.PI / 2)
-
-    const mat = createCinematicWaterMaterial({
-      uTime: this.uWaterTime,
-      uSunDir: this.uSunDir,
-      uSkyHorizon: this.uSkyHorizon,
-      uSkyZenith: this.uSkyZenith,
-      uSunColor: this.uSunColor,
-      uDaylight: this.uDaylight,
-      uFrozenLake: this.uFrozenLake,
-      uAuroraVisibility: this.uAuroraVisibility,
-      uMarshWater: this.uMarshWater,
-      uWindStrength: this.uWaterWind,
-      uOvercast: this.uWaterOvercast,
-      uCalm: this.uWaterCalm,
-      uFoamEnergy: this.uWaterFoam,
-      uBridgeCenter: this.uTrainCenter,
-      uBridgeForward: this.uTrainForward,
-      uBridgeShadowActive: this.uBridgeShadowActive
-    })
-
-    const mesh = new THREE.Mesh(geom, mat)
-    mesh.name = 'FjordWaterPlane'
-    mesh.position.y = 0.0
+    const h = 5400, mesh = waterMesh(waterGeometry([-h, 0, -h, h, 0, -h, -h, 0, h, h, 0, h], [0, 2, 1, 1, 2, 3]), 'lake', 'FjordWaterPlane')
     mesh.frustumCulled = false
-    mesh.receiveShadow = false
-    mesh.castShadow = false
     return mesh
+  }
+
+  /** All land and all water that the shore map draws from above. */
+  private shoreSources(): { land: THREE.Mesh[]; water: THREE.Mesh[] } {
+    const { ring1, ring2 } = this.concentricTerrain, land = [this.pooledTerrainMesh, ring1.mesh, ring2.mesh], water: THREE.Mesh[] = []
+    for (const o of this.armsGroup.children) if (o instanceof THREE.Mesh) land.push(o)
+    ;(this.group.parent ?? this.group).traverseVisible((o) => { if (o.userData.water) water.push(o as THREE.Mesh) })
+    return { land, water }
+  }
+
+  /** Call before the scene is drawn. */
+  public updateShoreMap(renderer: THREE.WebGPURenderer): void {
+    this.shoreMap.update(renderer, this.shoreFocus, this.spline.originOffset, this.shoreFocus.y)
   }
 
   public applyOriginShift(delta: THREE.Vector3): void {
@@ -1307,6 +1288,7 @@ export class WorldStreamer {
     for (let i = 0; i < this.cachedCorridorSamples.length; i++) {
       this.cachedCorridorSamples[i].pos.sub(delta)
     }
+    this.shoreFocus.sub(delta)
     this.waterMesh.position.x -= dx
     this.waterMesh.position.z -= dz
     this.lastCragCamPos.sub(delta)
@@ -1562,7 +1544,7 @@ export class WorldStreamer {
         (m) => {
           this.waterTownsLoading = false
           if (!this.wantWaterTowns || this.disposed) return
-          this.waterTowns = new m.WaterTownSystem(this.unifiedSurface, this.spline, this.uDaylight, this.waterMesh.material as THREE.Material)
+          this.waterTowns = new m.WaterTownSystem(this.unifiedSurface, this.spline, this.uDaylight)
           this.group.add(this.waterTowns.group)
           this.hubSkyline = new m.HubSkylineSystem(this.unifiedSurface, this.spline, this.uDaylight, this.uSkyHorizon)
           this.group.add(this.hubSkyline.group)
@@ -1664,7 +1646,6 @@ export class WorldStreamer {
       sm.urbanFacadeMat,
       ...sm.urbanRegionalMats,
       sm.urbanAccentMat,
-      sm.pierFoamMat,
       sm.beaconConeMat,
       ...sm.chaletWallMats
     ]
@@ -1720,7 +1701,6 @@ export class WorldStreamer {
       lodState?: LodState
     }
   ): void {
-    this.uWaterTime.value = elapsed
     this.uSunDir.value.copy(atmosphereInfo.sunDir)
     this.uSkyHorizon.value.copy(atmosphereInfo.skyHorizon)
     this.uSkyZenith.value.copy(atmosphereInfo.skyZenith)
@@ -1822,6 +1802,8 @@ export class WorldStreamer {
 
     // Never over the lower land that is still in view.
     const waterY = Math.min(evaluateSurveyLift(trainS), evaluateSurveyLift(trainS - WATER_VIEW_M), evaluateSurveyLift(trainS + WATER_VIEW_M))
+    this.shoreFocus.copy(atmosphereInfo.focusPos)
+    if (!this.spline.bostonDeparture) this.shoreDressing.update(trainS, `${this.spline.getAnchorS()}:${this.spline.getRebaseVersion()}`, this.spline.originOffset)
     this.waterMesh.position.set(atmosphereInfo.focusPos.x, waterY, atmosphereInfo.focusPos.z)
     const wLeft = sampleLandformWeights(trainS, -45)
     const wAhead = sampleLandformWeights(trainS + 320, -45)
@@ -1841,32 +1823,29 @@ export class WorldStreamer {
       this.waterMesh.position.y = lake === null ? waterY : evaluateElevation(legScapeStopS(trainS)) + lake
       this.uWaterActive.value = lake === null ? 0 : 1
     }
-    const marshShare =
-      wLeft.marsh / Math.max(0.05, wLeft.marsh + wLeft.coast + wLeft.riverForest)
-    this.uMarshWater.value = THREE.MathUtils.clamp(marshShare * (wLeft.marsh > 0.14 ? 1.0 : 0.0), 0, 1)
-    const waterEnv = computeWaterOpticsState({
-      wetness: liveWetness,
-      cloudCover: atmosphereInfo.cloudCover,
-      mistFactor: this.horizonAtmosphere?.mist.value ?? 0,
-      coastWeight: Math.max(wLeft.coast, wAhead.coast, wBehind.coast),
-      riverWeight: Math.max(wLeft.riverForest, wAhead.riverForest, wBehind.riverForest),
-      marshWeight: this.uMarshWater.value,
-      fjordWeight: biomeNow.fjordWeight,
-      frozenLake: biomeNow.frozenLake
-    })
-    this.uWaterWind.value = waterEnv.windStrength
-    this.uWaterOvercast.value = waterEnv.overcast
-    this.uWaterCalm.value = waterEnv.calmFactor
-    this.uWaterFoam.value = waterEnv.foamEnergy
-    syncSharedWaterOpticsUniforms({
-      time: elapsed,
+    this.uWaterY.value = this.waterMesh.position.y
+    const measured = legLineAt(trainS, 1)?.line, kind: WaterKind = lake != null
+      ? (measured?.alpine ? 'lake' : 'sea')
+      : wLeft.marsh > Math.max(0.14, wLeft.coast, wLeft.riverForest) ? 'still' : wLeft.riverForest > wLeft.coast ? 'river' : 'sea'
+    this.waterMesh.userData.water = WATER_LOOKS[kind]
+    uShoreSand.value = THREE.MathUtils.damp(uShoreSand.value, measured ? (measured.alpine ? 0 : 1) : THREE.MathUtils.clamp(wLeft.coast * 1.3, 0, 0.7) * (1 - liveSnow), 0.4, SHORE_STEP_S)
+    setWaterWeather({
+      elapsed,
       sunDir: atmosphereInfo.sunDir,
       skyHorizon: atmosphereInfo.skyHorizon,
       skyZenith: atmosphereInfo.skyZenith,
       sunColor: atmosphereInfo.sunColor,
       daylight: atmosphereInfo.daylightFactor,
-      env: waterEnv
+      wetness: liveWetness,
+      cloudCover: atmosphereInfo.cloudCover ?? 0,
+      mist: this.horizonAtmosphere?.mist.value ?? 0,
+      frozen: biomeNow.frozenLake,
+      aurora: atmosphereInfo.auroraVisibility ?? 0
     })
+    WATER_ENV.uBank.value.copy(BANK_GREEN).lerp(BANK_BARE, SEASON_UNIFORMS.uDormant.value * 0.75).lerp(BANK_SNOW, liveSnow * 0.7)
+    WATER_ENV.uBridgeCentre.value.copy(this.uTrainCenter.value)
+    WATER_ENV.uBridgeAlong.value.copy(this.uTrainForward.value)
+    WATER_ENV.uBridge.value = this.uBridgeShadowActive.value
 
     // Animate crossings (framerate-independent 1 - exp(-4.5 * dt)), lighthouse beacons, and enforce < 150m shadow-caster culling
     const dt =
@@ -2544,10 +2523,11 @@ export class WorldStreamer {
       const isSubseaTunnel = samples.some((sp) => sp.tunnelStyle === 'subsea')
       hasSubseaTunnel = isSubseaTunnel
       isTunnelPortalChunk = samples.some((sp) => sp.tunnelFactor < 0.45)
+      const freeCover = !this.spline.bostonDeparture && samples.some((sp) => isFreeCover(sp.s))
       group.add(
         isSubseaTunnel
           ? buildSubseaTunnelSegment(samples, this.structureMats)
-          : buildMountainTunnelSegment(samples, this.structureMats, this.assets, this.spline.bostonDeparture || isCityCover(midSample.s), this.spline.bostonDeparture || !isCityCover(midSample.s) ? 0 : COVER_CEILING_M)
+          : buildMountainTunnelSegment(samples, this.structureMats, this.assets, this.spline.bostonDeparture || isCityCover(midSample.s) || freeCover, !this.spline.bostonDeparture && (freeCover || isCityCover(midSample.s)) ? COVER_CEILING_M : 0, freeCover && !isEarthCover(midSample.s))
       )
     }
     const hasSnowShed = samples.some((sp) => sp.snowShedFactor > 0.35)
@@ -2806,16 +2786,16 @@ export class WorldStreamer {
       }
     }
 
-    // Punch crisp 3D double-track tunnel portal openings across columns `[-4.0..0, 0..+4.0, +4.0..+7.5]` (`c = 12, 13, 14`)
+    // Punch crisp 3D double-track tunnel portal openings across columns `[-4.0..0, 0..+4.0, +4.0..+7.5]`
     // right where the mountain hood transitions from roadbed to overhead massif behind `tunnel-portal.glb`!
     const indexAttr = geom.getIndex()
     if (indexAttr) {
       const idxArr = indexAttr.array as Uint16Array
       const quadsPerRow = cols - 1
-      const cCenterLeft = 12 // LATERAL_OFFSETS[11] = -4.0 -> LATERAL_OFFSETS[12] = 0
-      const cCenterRight = 13 // LATERAL_OFFSETS[12] = 0 -> LATERAL_OFFSETS[13] = +4.0
-      const cTrack2Right = 14 // LATERAL_OFFSETS[13] = +4.0 -> LATERAL_OFFSETS[14] = +7.5
-      const cSubseaRight = 15 // LATERAL_OFFSETS[14] = +7.5 -> LATERAL_OFFSETS[15] = +11.5
+      const cCenterLeft = LATERAL_OFFSETS.indexOf(0) // -4.0 -> 0
+      const cCenterRight = cCenterLeft + 1 // 0 -> +4.0
+      const cTrack2Right = cCenterLeft + 2 // +4.0 -> +7.5
+      const cSubseaRight = cCenterLeft + 3 // +7.5 -> +11.5
       const shared = foreign.includes(1)
       if (shared || mesh.userData.shared) {
         for (let i0 = 0, iPtr = 0; i0 < (rows - 1) * cols; i0++) {
@@ -2833,7 +2813,7 @@ export class WorldStreamer {
         const city = (tfA > 0.3 || tfB > 0.3) && isCityCover(samples[r].s)
         const openPortal = city
           ? isSurveyedCover(samples[r].s) !== isSurveyedCover(samples[r + 1].s)
-          : (tfA < 0.46 && tfB >= 0.36) || (tfA >= 0.36 && tfB < 0.46)
+          : ((tfA < 0.46 && tfB >= 0.36) || (tfA >= 0.36 && tfB < 0.46)) && [samples[r].s, samples[r + 1].s].every((s) => !isFreeCover(s) || isEarthCover(s))
         const portalCols = isSubseaRow
           ? [cCenterLeft, cCenterRight, cTrack2Right, cSubseaRight]
           : [cCenterLeft, cCenterRight, cTrack2Right]
@@ -3015,8 +2995,6 @@ export class WorldStreamer {
     const pierGeom = new THREE.BoxGeometry(10.2, 28, 2.8)
     const pierCapGeom = new THREE.BoxGeometry(10.8, 0.72, 3.3)
     const pierCollarGeom = new THREE.BoxGeometry(11.2, 2.6, 3.6)
-    const pierFoamGeom = new THREE.PlaneGeometry(13.6, 6.2)
-    pierFoamGeom.rotateX(-Math.PI * 0.5)
 
     const archSpanHalf = 6.4
     const archWallH = 7.2
@@ -3065,20 +3043,13 @@ export class WorldStreamer {
       pierCap.position.set(cx, smp.pos.y - 8.4, cz)
       g.add(pierCap)
 
-      // Cutwater masonry plinth & subtle foam collar right at waterline (y = 0) when bridging river/fjord water!
+      // Cutwater masonry plinth at the waterline (y = 0) when bridging river/fjord water!
       if (smp.pos.y > 1.5 && (smp.fjordWeight > 0.1 || smp.landformWeights.coast + smp.landformWeights.riverForest + smp.landformWeights.marsh > 0.12)) {
         const collar = new THREE.Mesh(pierCollarGeom, this.viaductStoneMat)
         collar.quaternion.copy(pier.quaternion)
         collar.position.set(cx, 0.18, cz)
         collar.receiveShadow = true
         g.add(collar)
-
-        if (smp.frozenLake < 0.5) {
-          const foam = new THREE.Mesh(pierFoamGeom, this.structureMats.pierFoamMat)
-          foam.quaternion.copy(pier.quaternion)
-          foam.position.set(cx, 0.08, cz)
-          g.add(foam)
-        }
       }
 
       const spandrel = new THREE.Mesh(archWallGeom, this.viaductStoneMat)
@@ -3092,13 +3063,12 @@ export class WorldStreamer {
       g.add(spandrel)
     }
 
-    // Merge viaduct pieces by material (1 stone draw call + optional 1 waterline foam draw call!)
+    // Merge viaduct pieces by material (1 stone draw call)
     mergeStaticMeshesByMaterial(g)
     deckGeom.dispose()
     pierGeom.dispose()
     pierCapGeom.dispose()
     pierCollarGeom.dispose()
-    pierFoamGeom.dispose()
     archWallGeom.dispose()
     return g
   }
@@ -3119,6 +3089,9 @@ export class WorldStreamer {
     this.horizonBands = null
     this.regionAssets?.dispose()
     this.disposed = true
+    this.shoreMap.dispose()
+    this.shoreDressing.dispose()
+    this.waterMesh.geometry.dispose()
     this.waterTowns?.dispose()
     this.waterTowns = null
     this.hubSkyline?.dispose()

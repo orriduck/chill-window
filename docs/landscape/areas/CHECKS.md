@@ -37,6 +37,23 @@ Repeat the first view at -10, -6, -3, -1, -0.4, 0.4, 1, 3, 6, 10 and 11.6 km. Th
 - Do not write `&` in a label: the sheet fails.
 - **Delete the old sheet first.** When the script stops early, the old picture stays and looks like a new one. Read `errors=0` in the last line.
 
+## Suspect places of a station
+
+*Fault:* streets ran into the water, bridges ended in the air and a harbour was a lawn. We guessed at the cause without the map.
+
+```sh
+npm run build
+node tools/station-refs/suspects.mjs <id>
+node tools/station-refs/suspects.mjs <id> --kind bridge-on-water --limit 6 --sheet /tmp/suspects/<id>
+```
+
+1. **Flag.** The first run lists the places that break a rule: a street or a house in the water, a street that ends in the water, a bridge with no street behind it, a street through a house, a very large building. It also lists each bridge over water.
+2. **Look.** The second run puts three pictures side by side: the game from above, the game from the side, and a satellite picture of the same 180 m. They are for the eye only: never copy or trace them, and keep them outside the repository.
+3. **Decide** what it is: right as drawn (a garage over a street is real), wrong map data, or a wrong shared step.
+4. **Fix** the shared step first, then the data. Run the list again and look at one other station.
+
+Check the tool before you trust it: a house corner and a bridge end must meet in the two top views. Boston South has its own frame, and the first sheets were 70 m off.
+
 ## 0. Ride the line, not only the places
 
 *Fault:* the owner rode from Zürich to 190 km/h and saw streets and walls inside the tunnel mouths. Our pictures stood at eleven fixed distances and missed all of them.
