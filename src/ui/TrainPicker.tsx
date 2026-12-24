@@ -2,16 +2,6 @@ import { useId, useRef, useState } from 'react'
 import { PLAYER_TRAINS } from '../rolling-stock/playerFleet'
 import { useTrainStore } from '../store/trainStore'
 
-type Train = typeof PLAYER_TRAINS[number]
-
-function TrainBadge({ train }: { train: Train }) {
-  return (
-    <span aria-hidden="true" className="train-badge" style={{ borderColor: train.stripe }}>
-      {train.badge}
-    </span>
-  )
-}
-
 /** A choice stays on the departure board until Start or Board commits it. */
 export function TrainPicker() {
   const selected = useTrainStore(s => s.playerTrain)
@@ -25,7 +15,20 @@ export function TrainPicker() {
   }
   return (
     <div className="train-picker" onKeyDownCapture={event => {
-      if (open && event.key === 'Escape') {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault()
+        event.stopPropagation()
+        const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[data-train]'))
+        const index = items.findIndex(item => item === event.target)
+        const step = event.key === 'ArrowDown' ? 1 : -1
+        const from = index < 0 && step < 0 ? 0 : index
+        const next = items[(from + step + items.length) % items.length]
+        if (open) next.focus()
+        else {
+          setOpen(true)
+          requestAnimationFrame(() => next.focus())
+        }
+      } else if (open && event.key === 'Escape') {
         event.stopPropagation()
         event.nativeEvent.stopImmediatePropagation()
         close()
@@ -35,10 +38,8 @@ export function TrainPicker() {
     }}>
       <button className="train-choice" ref={trigger} type="button" aria-expanded={open}
         aria-controls={list} aria-label={'Choose train · ' + current.name} onClick={() => setOpen(!open)}>
-        <TrainBadge train={current} />
         <strong>{current.name}</strong>
-        <span className="train-operator">{current.operator}</span>
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+        <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
           <path d="M3 10l5-5 5 5" fill="none" stroke="currentColor" strokeWidth="1.6" />
         </svg>
       </button>
@@ -49,7 +50,6 @@ export function TrainPicker() {
               useTrainStore.setState({ playerTrain: train.id })
               close()
             }}>
-            <TrainBadge train={train} />
             <span><strong>{train.name}</strong><small>{train.operator}</small></span>
             {selected === train.id && <span aria-hidden="true">✓</span>}
           </button>
