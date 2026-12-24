@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, w
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { brotliCompressSync, constants as zc, gzipSync } from 'node:zlib'
+import { brotliCompressSync, constants as zc, gunzipSync, gzipSync } from 'node:zlib'
 import { BAKE_GLB_SCHEMA_VERSION, bakeStationGlb, loadBakeModules } from './bakeGlb.mjs'
 
 export const PACK_FORMAT_VERSION = 2
@@ -41,6 +41,8 @@ const BAKE_GLB_SOURCE_HASH = createHash('sha256')
   .update(readFileSync(join(__dirname, '../../src/world/stations/StationSurroundings.ts')))
   // The baked ground lies on the terrain that applyStationKitFlatten() levels.
   .update(readFileSync(join(__dirname, '../../src/world/stations/stationKits.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/stations/levelGround.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/stations/roadLevels.ts')))
   // bakeStationGlb places geometry against the runtime spline, even with identical track.bin bytes.
   .update(readFileSync(join(__dirname, '../../src/world/realTrack.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/railProfile.ts')))
@@ -139,9 +141,10 @@ export function encodeTerrain(json) {
   const grid = Buffer.from(json.h, 'base64')
   if (grid.length !== json.n * json.n * 2) throw new Error(`terrain grid is ${grid.length} bytes, expected ${json.n * json.n * 2}`)
   const { h: side, ...sideMeta } = json.trackside ?? {}
+  const { h: levels, ...levelsMeta } = json.levels ?? {}
   return {
-    buf: side ? Buffer.concat([grid, Buffer.from(side, 'base64')]) : grid,
-    meta: { cellM: json.cellM, n: json.n, ...(json.trackDatum ? { trackDatum: true } : {}), ...(side ? { trackside: sideMeta } : {}) }
+    buf: Buffer.concat([grid, ...[side, levels].filter(Boolean).map(h => Buffer.from(h, 'base64'))]),
+    meta: { cellM: json.cellM, n: json.n, ...(json.trackDatum ? { trackDatum: true } : {}), ...(side ? { trackside: sideMeta } : {}), ...(levels ? { levels: levelsMeta } : {}) }
   }
 }
 
@@ -184,6 +187,9 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
     const heroBuf = existsSync(heroPath) ? readFileSync(heroPath) : null
     const heroBounds = heroBuf ? heroFootprintBoxes(heroBuf) : null
 
+    const levelsPath = join(__dirname, '../station-refs/levels', `${id}.out.json.gz`)
+    const levels = existsSync(levelsPath) ? readFileSync(levelsPath) : null
+
     const parts = []
     let kitBuf = rawKitBuf
     if (bakeScene) {
@@ -195,6 +201,7 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
           Buffer.from(`v${PACK_FORMAT_VERSION}:${BAKE_GLB_SCHEMA_VERSION}:${BAKE_GLB_SOURCE_HASH}:${id}:${facts.reversal ?? 'none'}:${terrainEncoded?.meta.trackDatum ? 'track-datum:' : ''}${terrainEncoded?.meta.trackside ? JSON.stringify(terrainEncoded.meta.trackside) : ''}`),
           ...(footway ? [footway, readFileSync(join(__dirname, 'footway.mjs')), readFileSync(join(__dirname, '../station-refs/lib/geo.mjs'))] : []),
           rawKitBuf,
+          ...(levels ? [levels] : []),
           ...(id === 'shanghai-hongqiao' ? [readFileSync(join(__dirname, 'shenlanRoad.mjs')), readFileSync(join(__dirname, '../station-refs/lib/geo.mjs'))] : []),
           ...(id === 'beijing-south' ? [
             readFileSync(join(__dirname, 'beijingSouth.mjs')),
@@ -229,6 +236,7 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
           id,
           kit: JSON.parse(rawKitBuf.toString('utf8')),
           ...(footway ? { footway: JSON.parse(footway.toString('utf8')) } : {}),
+          ...(levels ? { levels: JSON.parse(gunzipSync(levels)) } : {}),
           hasHero: Boolean(heroBuf),
           heroBounds,
           terrain: terrainEncoded
@@ -239,6 +247,9 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
                 h: new Int16Array(terrainEncoded.buf.buffer, terrainEncoded.buf.byteOffset, terrainEncoded.meta.n ** 2),
                 ...(terrainEncoded.meta.trackside
                   ? { trackside: { meta: terrainEncoded.meta.trackside, h: new Int8Array(terrainEncoded.buf.buffer, terrainEncoded.buf.byteOffset + terrainEncoded.meta.n ** 2 * 2) } }
+                  : {}),
+                ...(terrainEncoded.meta.levels
+                  ? { levels: { meta: terrainEncoded.meta.levels, h: new Int8Array(terrainEncoded.buf.buffer, terrainEncoded.buf.byteOffset + terrainEncoded.buf.length - terrainEncoded.meta.levels.rows * terrainEncoded.meta.levels.columns) } }
                   : {})
               }
             : null,
@@ -366,7 +377,7 @@ export async function loadNetworkFacts(root, { withBakeModules = false } = {}) {
       stations[st.id] = { name: st.name, lonDeg: st.lonDeg, latDeg: st.latDeg, routeKm: net.getStationStopS(st.stationNumber) / 1000, reversal: st.reversal }
     }
     const mods = withBakeModules ? await loadBakeModules(server) : null
-    return { stations, tracks: lines.REAL_TRACK_LINE_DELTAS, mods, close: () => server.close() }
+    return { stations, tracks: lines.REAL_TRACK_LINE_DELTAS, mods, load: (path) => server.ssrLoadModule(path), close: () => server.close() }
   } catch (err) {
     await server.close()
     throw err

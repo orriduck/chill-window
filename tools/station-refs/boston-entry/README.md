@@ -40,156 +40,37 @@ are unchanged. Door release remains inhibited. The urban covers use the game's
 clearance envelope on the mapped intervals. Their sections and the constant
 rail height beyond the station are provisional.
 
-## Frontage Road over the NEC
+## South Bay and the Pike cut: surveyed levels
 
-Sources checked on 2026-12-22. Positions use the track 4 frame above. All
-distances in this section start at release (34 m from the stop block).
-[OpenStreetMap way 48941502 v16](https://www.openstreetmap.org/way/48941502/history/16)
-and ways 296741074 v6 and 48941547 v16 locate Frontage Road and its approaches.
-The [USDOT bridge inventory](https://services.arcgis.com/xOi1kZaI0eWDREZv/arcgis/rest/services/NTAD_National_Bridge_Inventory/FeatureServer/0)
-has separate records for the 375.7 m main structure B1668182PDOTNBI
-and the adjoining relief span B166818QVDOTNBI. Use the main structure's
-10.4 m deck and 9.1 m clear roadway at the rail crossing. The 18.3 m tag
-on the whole way would be much too wide here. The R clearance of 6.27 m
-is an inventory minimum across the structure. It does not establish the
-rail elevation at this particular track. The 2025 MassGIS aerial tiles
-at level 18, rows 96970–96973 and columns 79325–79329, distinguish this
-crossing from I-93 and the I-90 underpasses.
+The kit draws the roads, the ground, the walls and the covers from
+[boston-south.json](../levels/boston-south.json) and its baked file. No bridge
+or wall between the station and Back Bay is modelled by hand. The builder is
+[roadlevels.py](../roadlevels.py). It uses these sources, checked on 2026-12-24.
 
-The rows of [frontage.json](frontage.json) are along, left, road height
-relative to the station rail datum and cross slope toward positive left.
-For the [2021 USGS point cloud](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/MA_CentralEastern_1_2021/ept.json)
-use EPT levels 8–11 intersecting EPSG:3857 offsets [−790,−120] × [−980,−220]
-from the origin and heights [0,58]. Follow the station survey's conversion,
-including the NAVD88 subtraction of 3.9088104 m. Keep bridge class 17 only.
-Within 2 m along each section, take the median height within 2 m of the
-interpolated way. Select points within 7 m laterally and 0.50 m vertically
-of that band. Centre the section between the 0.7 and 99.3 percentiles of
-the lateral offsets. At the south join interpolate the offset from 0 to
-1.45 m over along −686.1 to −630. At the north join use −0.90 to 0 m over
-−320 to −284.1. Fit height against lateral distance within 3.7 m of that
-centre and 0.44 m of the median. The main crossing is near along −530 m.
+* © OpenStreetMap contributors, ODbL. Two API 0.6 boxes in the settings file.
+  `layer`, `bridge`, `tunnel`, `cutting`, `embankment`, `width` and `lanes`
+  give the order of the roads. They give no height.
+* The [2021 USGS point cloud](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/MA_CentralEastern_1_2021/ept.json),
+  EPT levels 0 to 11. Class 17 gives the decks and class 2 gives the ground.
+  Subtract 3.9088104 m from NAVD88 to get the station datum.
+* The two lines of the game, from `southLines()` in `bakeGlb.mjs`.
 
-The local Blender model uses an indicative box girder section, 1.93 m
-total depth, with raised edges. Neither the girder dimensions nor exact
-pier locations can be recovered from the overhead deck points. Piers are
-omitted. The strips joining the flat district at each end are approximate.
-The local district originally omitted just the three Frontage Road rows.
+The rail of the game is not the rail of the survey. The builder moves the survey
+near the track by the difference, so that each road keeps its measured height
+**over the drawn rail**. A deck gets at least 6.45 m over the rail. The deck
+thickness, the pier positions, the parapets and the arcade between Tremont and
+Arlington Streets are visual estimates.
 
-## South Bay, Broadway ramp and I-93 northbound
+Rebuild:
 
-Sources checked 2026-12-22. The [MassDOT Big Dig history](https://www.mass.gov/info-details/the-big-dig-project-background)
-describes the interchange as a whole. The train crosses individual structures.
-Of 13 mapped overhead axes from release +623 to +819 m, this model covers
-Frontage, the Broadway ramp at +655.5 m and I-93 NB at +679.6 m. The station
-bus/parking ramps are separate. The buried I-90 ways 296973324 and 8640073
-at +526 and +586.5 m supply no overhead geometry. Neither those crossings
-nor the later cut near Back Bay establish a visible tunnel portal here.
-The Albany crossing and lower ramps still lack a reliable local rail-to-soffit
-section. Do not lift them to fit this model.
-
-* [MassGIS MassDOT Roads](https://www.mass.gov/info-details/massgis-data-massdot-roads),
-  [inventory features](https://services1.arcgis.com/hGdibHYSPO59RG1h/arcgis/rest/services/MassDOTRoads_gdb/FeatureServer/0)
-  in WGS84 bounds (−71.0615,42.3445) to (−71.0580,42.3478). RD_SEG_ID
-  63124 is two-lane Frontage, 452466 is one-lane R12100 and 55774 is
-  three-lane I-93 NB. At along −555 m the last two axes are at left
-  90.92 and 110.66 m. The fitted sections have centres 90.32 and 110.37 m.
-* © OpenStreetMap contributors, ODbL. Follow way 1119590978 to 8644525 v11,
-  48941527 v8, [923721505 v4](https://www.openstreetmap.org/way/923721505/history/4)
-  and 1484425981 v1. The other carriageway follows
-  [8641144 v20](https://www.openstreetmap.org/way/8641144/history/20) and
-  48941560 v17. Both crossings are northbound, one-way, layer 2. Use the
-  USDOT inventory above for separate deck and roadway widths. B166828M5DOTNBI
-  (Ramp LL) measures 9.8/8.5 m, B166618QXDOTNBI (NB) 16.5/15.2 m. Across
-  constant-along sections the latter deck spans about 16.8 m. The 30.5 m
-  OSM tag would cover adjacent space.
-* [MassGIS 2025 ortho](https://tiles1.arcgis.com/tiles/hGdibHYSPO59RG1h/arcgis/rest/services/Massachusetts_Aerial_Imagery_2025/MapServer),
-  zoom 20, rows 387884–387892, columns 317310–317315. At −540 m the bright
-  traces are near offsets −3.1, +0.65, +4.4 and +8.05 m from the NB way.
-  Use the resolved −590 to −490 m interval only, about 3.7 m spacing and
-  5 m paint per 12 m cycle for the two broken lines. Paint width and colour
-  are illustrative. The ramp carries only the resolved edge line.
-
-[south-bay.json](south-bay.json) uses the Frontage frame and NAVD88 reduction
-above. Each row gives along, left, road surface height and cross slope, plus
-half width for the merge. Extend the same USGS EPT selection by offsets
-[−990,−355] × [−1740,−900] m. Sample class 17 within ±2 m along and ±1.8 m
-of each fitted centre, then fit a line to returns within 0.40 m of the
-median, trimming 1.5 m at each deck edge. At −760 to −670 m exclude heights
-over 13 m in the station frame to separate a higher flyover. Interpolate
-the two hidden NB rows −720 and −700 from −740 and −680. At −480 to −340 use
-the combined edges and ±1.8 m along with a 0.5 m height band. The class 17
-returns end around −400, so the fit continues on the exposed road surface.
-Per-row 90th percentile absolute fit residuals there are 0.086–0.115 m.
-Only the outer edges are surveyed at the merge. The shared 37/63 split is
-a mesh seam. Model the Broadway transition through the lower 3.25 m band
-at −728.3 m, well below the crossing flyover.
-
-Rebuild with the three commands under Local use. The district drops the six
-replaced ribbons and shortens two approaches. The −800, −1410 and −312.4 m
-joins follow decoded skewed asphalt edges with a 35 mm recessed overlap.
-The parapets, 1.93 m box depth, end returns and short kit tapers are visual
-approximations. The structure has no conjectural piers. Road elevations do
-not determine the rail grade beyond the fitted track 4 segment. Test the
-decoded joints, face orientation, overhead gaps and rear lounge sightlines
-in the game.
-Use +640, +667 and +693 m after release for a same-seat check.
-
-## Eastbound connector edge
-
-Checked 2026-12-22 local time. The [MassDOT Tunnel Inspection Handbook, printed
-1-15](https://www.mass.gov/files/documents/2018/06/28/tunnel-inspection-handbook.pdf#page=19)
-assigns T01–05 to the eastbound connector, T06–10 to the westbound
-connector and T11 onward to separate I-93 structures. The
-[CTPS interchange schematic, sheet 2](https://www.ctps.org/pub/Express_Highway_Count_Locations/30_I93_Central_Artery.pdf#page=2)
-distinguishes the O’Neill south portal from the I-90 ramps. These references
-establish topology only. There is no surveyed tie here between project
-stationing and a particular wall or soffit.
-
-* © OpenStreetMap contributors, ODbL. [I-90 east, relation 296172 v141](https://www.openstreetmap.org/relation/296172/history/141)
-  follows 8644064 v16 into 8640073 v22 at node 61443484. In local (x,z)
-  metres this is (146.049, −536.038). At x = 146 the MassDOT Roads axes
-  above put RD_SEG_ID 452696 east at z = −535.19 and 452493 west at −499.90.
-  [West, relation 302177 v123](https://www.openstreetmap.org/relation/302177/history/123)
-  exits 296973324 v12 onto 8649485 v19 at node 621021581 (168.25, −507.57).
-* From 61443484 add s × (0.970416, −0.241440) toward the preceding open-road
-  node and t × (0.241440, 0.970416) away from the railway. Use the 2021
-  USGS EPT above, levels 0–13, tiles intersecting EPSG:3857 offsets
-  [−637,−336] × [−776,−498] m and heights [−15,58] m. Subtract 3.9088104 m
-  from NAVD88 as before. At 0 < s < 4 and |t| < 4 the 685 returns below
-  −5.5 m have median −6.17 m, including 533 class 2 single returns.
-  Behind the edge, |s + 3.5| < 1.1 and |t| < 4, returns below +3 m have
-  median +2.13 m. The 886 overhead class 17 returns above +8 m at
-  |s + 8| < 1.5 and |t| < 6 have median +11.77 m. This is the deck surface.
-* At |s + 1.55| < 0.63 and −9.5 < t < 6.75 the 440 returns in the
-  +2.35 to +2.70 m band have p05/median/p95 of 2.39/2.47/2.51 m. Most
-  are classified 4 or 5, including 312 single returns. Check the continuous
-  height break in 0.5 m sections against the 2025 MassGIS ortho above
-  (zoom 20, rows 387887–889, columns 317309–312). At t = −7, −6, −5 the
-  bright strip near s = −1.5 drops into shadow by s = 0. The linear edge
-  and two high returns support the outline. Classification alone cannot
-  identify its material. At |s + 0.9 − 0.029t| < 1.3 and |t| < 5 there
-  are no direct returns between −4 and +1 m. The lower edge, opening
-  profile and internal roof require an as-built section or oblique survey.
-
-Model only the exposed 16.45 m rim, with its front at s ≈ −0.90 + 0.029t.
-The bevel, concrete tint, shallow backing and embedded toe are visual fits.
-The toe at −0.47 m overlaps the local game ground at −0.287 m. Leave
-a narrow ground strip (~0.16 m) before the retained ramp. In 4 m bins
-from x = 146 to 338
-within 3 m along z of way 8644064, available class 2 medians range from
-−6.21 to −3.01 m. Overhead decks leave gaps. Omit this one false
-surface ribbon and its paint while retaining its junction width for the
-neighbouring crossing. No road grade is interpolated under a bridge.
-
-At +168.51 s, the ray to the −6.18 m pavement passes t = −9 m at
-−3.45 m, below nearby class 2 ground at −1.58 m. A flat game ground
-triangle also blocks this ray. Removing that triangle would expose an
-unsupported view. Later under the decks the field evidence is sparse.
-For an offline replay use Local use below, then the two test files in
-the preceding section. Check the rear lounge at 724.73, 729.20, 733.67
-and 751.55 m after release. The visible target is the top edge and its
-upper face. Neither an open bore nor the lower pavement is claimed.
+```sh
+node tools/station-refs/lib/levelRails.mjs boston-south rails.json 2200
+uv run --with laspy --with lazrs --with numpy --with scipy python tools/station-refs/roadlevels.py boston-south rails.json
+node tools/station-refs/portland/cropCorridor.mjs
+node tools/station-refs/boston-entry/bake.mjs
+node tools/station-packs/bake.mjs
+npx vitest run src/__tests__/stations/districtClearance.test.ts
+```
 
 ## Southwest Corridor follow-up
 

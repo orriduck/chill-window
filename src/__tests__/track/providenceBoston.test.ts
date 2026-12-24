@@ -3,8 +3,6 @@ import { expect, it } from 'vitest'
 import { Vector3 } from 'three/webgpu'
 import { COVERS, NODES, POINTS } from '../../generated/lines/providence-boston/approach'
 import survey from '../../world/boston/nec.json'
-import frontage from '../../../tools/station-refs/boston-entry/frontage.json'
-import bay from '../../../tools/station-refs/boston-entry/south-bay.json'
 import { GLOBAL_LOOP_LENGTH_M } from '../../world/GlobalRailNetwork'
 import { WorldSpline, isSurveyedCover, isCityCover, computeTunnelFactor } from '../../world/WorldSpline'
 import { bostonPosition, SOUTH_S } from '../../world/boston/BostonDeparture'
@@ -27,21 +25,6 @@ it('takes the train through the Tower 1 curve and onto the modelled track 4 from
       expect(Math.hypot(position.dot(at.flatLeft) - rail.x, position.dot(at.tangent) - rail.z), String(d)).toBeLessThan(0.01)
       if (d <= 432) expect(position.y).toBeCloseTo(rail.y - datum, 2)
     }
-  }
-})
-
-it('passes under Frontage Road, the Broadway ramp and I-93 north on the way out of South Station', () => {
-  const path = new WorldSpline(SOUTH_S - 1_200)
-  const at = path.sampleLocal(SOUTH_S), origin = southOrigin(at.worldPos, at.flatLeft)
-  for (const [d, rows] of [[625.6, frontage], [657.7, bay.ramp], [681.3, bay.northbound]] as const) {
-    const position = path.sampleWorldPosition(SOUTH_S - d).sub(origin)
-    const z = position.dot(at.tangent), x = position.dot(at.flatLeft)
-    const i = rows.findIndex(row => row[0] > z)
-    expect(i).toBeGreaterThan(0)
-    const a = rows[i - 1], b = rows[i], t = (z - a[0]) / (b[0] - a[0])
-    expect(Math.abs(x - (a[1] + t * (b[1] - a[1])))).toBeLessThan(0.1)
-    // Deck surface, not an assertion about the precise soffit height.
-    expect(a[2] + t * (b[2] - a[2]) - position.y).toBeGreaterThan(9)
   }
 })
 

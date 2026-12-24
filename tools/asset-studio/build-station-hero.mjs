@@ -97,7 +97,7 @@ export async function optimizeHeroGlb(rawPath, outPath, { flatFaces = false } = 
   let outBuf = Buffer.from(await io.writeBinary(doc))
   if (outPath.endsWith('boston-terminal.glb')) {
     // Split AFTER quantization. A different bounding box would move the running rails.
-    const remote = new Set(['Frontage_Road', 'NEC_Snell_screen', 'NEC_Campus_edge', 'NEC_Terrace_40', 'NEC_Lamartine_edge'])
+    const remote = new Set(['NEC_Snell_screen', 'NEC_Campus_edge', 'NEC_Terrace_40', 'NEC_Lamartine_edge'])
     async function partition(corridor) {
       const part = await io.readBinary(outBuf)
       for (const node of part.getRoot().listNodes()) {

@@ -78,6 +78,7 @@ import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './S
 import { evaluateTrack2LateralOffset, isSurveyedCover } from '../WorldSpline'
 import { secondTrackAt, type LinePoints } from '../secondTrack'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
+import { levelAt } from './levelGround'
 import { coverRoof, hasTrackside, openingAway, tracksideHeight, type Trackside } from './trackside'
 import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitGrass, setStationKitPanoramaFor, setStationKitTreesFor, setBesideTracks, setSimpleStation, setYardGantries, stationKitCorridor, stationKitHero, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
 import { kitFootprints } from './houseFootprints'
@@ -450,6 +451,10 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       return along > foldAlong + TERMINUS_STUB_M + TERMINUS_JUNCTION_M ? [-DEPARTURE_ALONG_M, departureLeft(w.s, w.left)] : [a, straight]
     },
     ground(x: number, z: number) {
+      const level = terrain?.levels ? levelAt(terrain.levels, fx * x + fz * z, smp.flatLeft.x * x + smp.flatLeft.z * z) : null
+      return level === null ? placer.openGround!(x, z) : { low: level, mid: level, high: level }
+    },
+    openGround(x: number, z: number) {
       const wx = x + anchor.x
       const wz = z + anchor.z
       const w = path(x, z)
@@ -1020,7 +1025,7 @@ export class StationSurroundingsSystem {
               const corridor = await (await getKitGltfParser()).parseAsync(corridorBuf, '')
               const root = gltf.scene.getObjectByName('BostonSouth')
               const remote = corridor.scene.getObjectByName('BostonSouth')
-              if (kit.aborted || !root || !remote || !remote.getObjectByName('Frontage_Road')) {
+              if (kit.aborted || !root || !remote || !remote.getObjectByName('NEC_Campus_edge')) {
                 disposeGltfScene(corridor.scene)
                 if (!kit.aborted) throw new Error('Invalid Boston corridor')
                 disposeGltfScene(gltf.scene)

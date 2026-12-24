@@ -1,0 +1,12 @@
+{
+  "station": "boston-south",
+  "place": "South Bay interchange, I-90 and I-93",
+  "ept": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/MA_CentralEastern_1_2021/",
+  "depth": 11,
+  "datumM": 3.9088104,
+  "osmBoxes": [[-71.069, 42.338, -71.052, 42.3515], [-71.0800, 42.3430, -71.0640, 42.3526]],
+  "boxes": [[-1560, -130, -190, 380], [-920, -300, 380, 805], [-1060, -300, 805, 1420]],
+  "omitWays": [],
+  "halls": [{ "line": 1, "fromStopM": [1865, 2200], "left": 6, "right": 17 }],
+  "piers": 32
+}

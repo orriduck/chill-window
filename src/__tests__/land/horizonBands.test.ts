@@ -81,6 +81,15 @@ describe('closed city skyline rings', () => {
     return { stopS, albedo: canvas, emissive: canvas, maxElevDeg: PANORAMA_MAX_ELEV_DEG, groundV: PANORAMA_GROUND_V, profile: data.profile }
   }
 
+  it('shows a high tower near the stop once: it has its own mesh, the ring stands 4.6 km behind it', () => {
+    const frame = { fx: 1, fz: 0, lx: 0, lz: 1, travelBearingDeg: 0 }
+    for (const id of STATION_KIT_IDS) {
+      const kit = JSON.parse(readFileSync(resolve('public/stations', `${id}.json`), 'utf8')) as StationKitData
+      const twice = stationPanoramaShapes({ ...kit, c: [] }, frame).shapes.filter(shape => shape.distM < 4_600 && shape.topDeg > 2)
+      expect(twice.length, id).toBe(0)
+    }
+  })
+
   it('closes the ring round every station kit: city or hills in every column, buildings in most of them', () => {
     const failures: string[] = []
     for (const id of STATION_KIT_IDS) {

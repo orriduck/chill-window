@@ -1,0 +1,414 @@
+import { box, orientTri, pushSkirtVert, pushVert, rgb, ROAD_MARK_CODE, SURF_PLAIN, type Acc, type StationKitData } from './StationKitGeometry'
+import { levelAt, type LevelGround } from './levelGround'
+
+/**
+ * A road interchange at its surveyed levels (tools/station-refs/roadlevels.py): decks on piers, roads in cuttings, tunnel mouths and
+ * the land between them. The pack bake calls it, so the game loads finished meshes. Heights are metres over the rail of the stop.
+ */
+export interface RoadLevels {
+  id: string
+  attribution: string
+  /** Pitch of the piers. */
+  pierM: number
+  ground: { v: number[]; t: number[]; k: string }
+  /** [class, 1 one-way + 2 bridge, half width, along, left, height, ...] */
+  roads: number[][]
+  /** [along, left, degrees into the tunnel, half width, road, land over the tunnel] */
+  mouths: number[][]
+  /** Retaining walls [along, left, foot, top, along and left of the way to the high side, ...], then 1 for a wall that ends above the land behind it. */
+  walls: number[][]
+  /** Roofs over a covered line [along, left, unit way to its left, rail, top of the roof, 1 if the left side is open, 1 if the right side is, ...]. */
+  covers: number[][]
+}
+
+export interface LevelFrame { fx: number; fz: number; lx: number; lz: number }
+
+const LAND = [0x8b8778, 0x707a4e, 0x5b5c5e, 0x7f786d].map(rgb)
+const CONCRETE = rgb(0x8f8b82)
+const PIER = rgb(0x8d8980)
+const SOFFIT = rgb(0x6a6964)
+const GIRDER = rgb(0x596661)
+const DARK = rgb(0x121315)
+
+const SLAB_M = 0.5
+const GIRDER_M = 1.55
+const GIRDER_INSET_M = 1.2
+const PARAPET_M = 1.05
+const PARAPET_THICK_M = 0.32
+/** The girder gets thinner before it takes room from the train or from the road below. */
+const TRAIN_CLEAR_M = 6.1
+const ROAD_CLEAR_M = 4.6
+const TRACK_HALF_M = 3.7
+/** Two road edges this close in height are one surface: no parapet between them. */
+const SAME_SURFACE_M = 1.1
+const BIT_M = 1
+const SHORT_EDGE_M = 14
+/** Two roads that meet at more than this angle (sine) have a junction there: the parapet stays open. */
+const JUNCTION_SIN = 0.5
+/** Paint repeats every 9 m, and the baked distance along a road holds 655 m. */
+const PAINT_RESET_M = 540
+const CELL_M = 24
+const DECK_PART_M = 12
+const MOUTH_CLEAR_M = 5
+const WALL_HALF_M = 0.3
+const WALL_CAP_M = 0.7
+const VERGE_M = 2.6
+/** The land shader puts its dark grain on level ground only. */
+const STEEP_SHADE = 0.45
+/** Walls of a cover beside the line, as in roadlevels.py. */
+const COVER_LEFT_M = 3.9
+const COVER_RIGHT_M = 8.2
+const COVER_WALL_M = 0.6
+const COVER_SLAB_M = 0.45
+const ARCADE_SILL_M = 1.7
+const ARCADE_BEAM_M = 1.5
+const ARCADE_PITCH_M = 4
+
+type P3 = [number, number, number]
+interface Road { cls: number; oneway: boolean; bridge: boolean; half: number; pts: P3[]; side: [number, number][]; run: number[] }
+interface Cover { road: Road; y: number; off: number; ua: number; ul: number }
+
+function decode(row: number[]): Road {
+  const pts: P3[] = []
+  for (let i = 3; i + 2 < row.length; i += 3) pts.push([row[i], row[i + 1], row[i + 2]])
+  const run = [0]
+  for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]))
+  const side = pts.map((_, i): [number, number] => {
+    const p = pts[Math.max(0, i - 1)], q = pts[Math.min(pts.length - 1, i + 1)], d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1
+    return [-(q[1] - p[1]) / d, (q[0] - p[0]) / d]
+  })
+  return { cls: row[0], oneway: (row[1] & 1) > 0, bridge: (row[1] & 2) > 0, half: row[2], pts, side, run }
+}
+
+const bits = (r: Road, i: number) => Math.max(1, Math.ceil((r.run[i] - r.run[i - 1]) / BIT_M))
+
+/** Roads over and under a point, with their height there and the distance outside their edge. */
+function roadIndex(roads: Road[]): (a: number, l: number, reach: number) => Cover[] {
+  const cells = new Map<string, Set<number>>(), key = (a: number, l: number) => `${Math.floor(a / CELL_M)},${Math.floor(l / CELL_M)}`
+  const segs: [Road, number][] = []
+  for (const r of roads) for (let i = 1; i < r.pts.length; i++) {
+    const n = Math.ceil((r.run[i] - r.run[i - 1]) / 8) || 1, id = segs.push([r, i]) - 1
+    for (let k = 0; k <= n; k++) for (const u of [-1, 0, 1]) for (const v of [-1, 0, 1]) {
+      const at = key(r.pts[i - 1][0] + ((r.pts[i][0] - r.pts[i - 1][0]) * k) / n + u * CELL_M, r.pts[i - 1][1] + ((r.pts[i][1] - r.pts[i - 1][1]) * k) / n + v * CELL_M)
+      if (!cells.has(at)) cells.set(at, new Set())
+      cells.get(at)!.add(id)
+    }
+  }
+  return (a, l, reach) => {
+    const best = new Map<Road, Cover>()
+    for (const id of cells.get(key(a, l)) ?? []) {
+      const [road, i] = segs[id], p = road.pts[i - 1], q = road.pts[i], da = q[0] - p[0], dl = q[1] - p[1]
+      const f = Math.min(1, Math.max(0, ((a - p[0]) * da + (l - p[1]) * dl) / (da * da + dl * dl || 1)))
+      const off = Math.hypot(a - p[0] - da * f, l - p[1] - dl * f) - road.half
+      if (off < reach && off < (best.get(road)?.off ?? Infinity)) best.set(road, { road, y: p[2] + (q[2] - p[2]) * f, off, ua: da / (Math.hypot(da, dl) || 1), ul: dl / (Math.hypot(da, dl) || 1) })
+    }
+    return [...best.values()]
+  }
+}
+
+export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: LevelGround, tracks: readonly (readonly (readonly number[])[])[], acc: Acc): Generator<void, void, void> {
+  const world = (a: number, l: number): [number, number] => [frame.fx * a + frame.lx * l, frame.fz * a + frame.lz * l]
+  const roads = data.roads.map(decode), over = roadIndex(roads)
+  const rails = trackIndex(tracks)
+  yield* land(data, world, acc)
+
+  const quad = (p: P3[], n: [number, number, number], c: [number, number, number]) => {
+    const at = p.map(([a, l, y]) => { const [x, z] = world(a, l); return pushSkirtVert(acc, x, y, z, ...n, c) })
+    orientTri(acc, at[0], at[1], at[2], n)
+    orientTri(acc, at[0], at[2], at[3], n)
+  }
+  const normal = (a: number, l: number, up = 0): [number, number, number] => { const [x, z] = world(a, l); return [x, up, z] }
+
+  for (const r of roads) {
+    yield
+    const lift = r.cls * 0.003 + (r.bridge ? 0.012 : 0)
+    // The surface.
+    let last: [number, number] | null = null, base = 0
+    r.pts.forEach(([a, l, y], i) => {
+      const [sa, sl] = r.side[i], tint: [number, number, number] = [Math.min(1, r.half / 16), r.oneway ? 1 : 0, 0]
+      const row = () => [1, -1].map((f) => { const [x, z] = world(a + sa * r.half * f, l + sl * r.half * f); return pushVert(acc, x, y + lift, z, 0, 1, 0, tint, ROAD_MARK_CODE + r.cls, r.half * f, r.run[i] - base) }) as [number, number]
+      const v = row()
+      if (last) {
+        orientTri(acc, last[0], last[1], v[1], [0, 1, 0])
+        orientTri(acc, last[0], v[1], v[0], [0, 1, 0])
+      }
+      last = v
+      if (r.run[i] - base >= PAINT_RESET_M) { base += PAINT_RESET_M; last = row() }
+    })
+    const barrier = r.bridge || r.cls === 0
+    if (!barrier) continue
+    /** Depth of the deck: less over a track or a road that would lose its clearance. */
+    const depth = ([a, l, y]: P3): number => {
+      let d = SLAB_M + GIRDER_M
+      for (const c of over(a, l, 6)) if (c.road !== r && c.y < y - 3) d = Math.min(d, y - c.y - ROAD_CLEAR_M)
+      const rail = rails(a, l, Math.max(r.half, DECK_PART_M) + 4), ground = levelAt(levels, a, l)
+      if (rail !== null) d = Math.min(d, y - rail - TRAIN_CLEAR_M)
+      if (ground !== null) d = Math.min(d, y - ground - 0.2)
+      return Math.max(0.35, d)
+    }
+    const edges: Record<number, boolean[][]> = { [1]: openEdge(r, 1), [-1]: openEdge(r, -1) }
+    for (let i = 1; i < r.pts.length; i++) {
+      const p = r.pts[i - 1], q = r.pts[i], len = r.run[i] - r.run[i - 1], n = bits(r, i)
+      const at = (k: number, off: number, up: number): P3 => {
+        const f = k / n, sa = r.side[i - 1][0] * (1 - f) + r.side[i][0] * f, sl = r.side[i - 1][1] * (1 - f) + r.side[i][1] * f
+        return [p[0] + (q[0] - p[0]) * f + sa * off, p[1] + (q[1] - p[1]) * f + sl * off, p[2] + (q[2] - p[2]) * f + up]
+      }
+      const along: [number, number] = [(q[0] - p[0]) / (len || 1), (q[1] - p[1]) / (len || 1)]
+      const out = [-along[1], along[0]]
+      for (const f of [1, -1]) {
+        const open = (k: number) => edges[f][i][k]
+        for (let k = 0; k < n;) {
+          if (!open(k)) { k++; continue }
+          let e = k + 1
+          while (e < n && open(e)) e++
+          const w = r.half * f, inner = (r.half - PARAPET_THICK_M) * f, low = r.bridge ? -SLAB_M : -0.2
+          quad([at(k, w, low), at(e, w, low), at(e, w, PARAPET_M), at(k, w, PARAPET_M)], normal(out[0] * f, out[1] * f), CONCRETE)
+          quad([at(k, inner, 0), at(e, inner, 0), at(e, inner, PARAPET_M), at(k, inner, PARAPET_M)], normal(-out[0] * f, -out[1] * f), CONCRETE)
+          quad([at(k, inner, PARAPET_M), at(e, inner, PARAPET_M), at(e, w, PARAPET_M), at(k, w, PARAPET_M)], [0, 1, 0], CONCRETE)
+          k = e
+        }
+      }
+      if (!r.bridge) continue
+      const parts = Math.max(1, Math.ceil(len / DECK_PART_M)), g = Math.max(1, r.half - GIRDER_INSET_M)
+      for (let k = 0; k < parts; k++) {
+        const a = (k * n) / parts, b = ((k + 1) * n) / parts
+        const da = depth(at(a, 0, 0)), db = depth(at(b, 0, 0))
+        quad([at(a, r.half, -Math.min(SLAB_M, da)), at(a, -r.half, -Math.min(SLAB_M, da)), at(b, -r.half, -Math.min(SLAB_M, db)), at(b, r.half, -Math.min(SLAB_M, db))], [0, -1, 0], SOFFIT)
+        if (Math.max(da, db) <= SLAB_M + 0.05) continue
+        quad([at(a, g, -da), at(a, -g, -da), at(b, -g, -db), at(b, g, -db)], [0, -1, 0], GIRDER)
+        for (const f of [1, -1]) quad([at(a, g * f, -da), at(b, g * f, -db), at(b, g * f, -0.3), at(a, g * f, -0.3)], normal(out[0] * f, out[1] * f), GIRDER)
+      }
+    }
+    if (r.bridge) {
+      piers(r)
+      for (const i of [0, r.pts.length - 1]) abutment(r, i)
+    }
+  }
+
+  /** For each bit of each segment: does this edge need a parapet? Short changes are noise of two edges that touch. */
+  function openEdge(r: Road, f: number): boolean[][] {
+    const all: { open: boolean; junction: boolean; len: number }[] = [], rows: number[][] = [[]]
+    for (let i = 1; i < r.pts.length; i++) {
+      const n = bits(r, i)
+      rows.push(Array.from({ length: n }, (_, k) => {
+        const [a, l, y] = [0, 1, 2].map((c) => r.pts[i - 1][c] + ((r.pts[i][c] - r.pts[i - 1][c]) * (k + 0.5)) / n), [sa, sl] = r.side[i - 1]
+        const beside = over(a + sa * r.half * f, l + sl * r.half * f, -0.35).filter((c) => c.road !== r && Math.abs(c.y - y) < SAME_SURFACE_M)
+        return all.push({ open: !beside.length, junction: beside.some((c) => Math.abs(c.ua * sa + c.ul * sl) > JUNCTION_SIN), len: (r.run[i] - r.run[i - 1]) / n }) - 1
+      }))
+    }
+    for (const want of [false, true]) for (let k = 0; k < all.length;) {
+      let e = k, len = 0
+      while (e < all.length && all[e].open === all[k].open) len += all[e++].len
+      if (all[k].open === want && len < SHORT_EDGE_M && k > 0 && e < all.length && !all.slice(k, e).some((bit) => bit.junction)) for (let m = k; m < e; m++) all[m].open = !want
+      k = e
+    }
+    return rows.map((row) => row.map((k) => all[k].open))
+  }
+
+  function spot(r: Road, run: number): { a: number; l: number; y: number; ua: number; ul: number } {
+    let i = 1
+    while (i + 1 < r.pts.length && r.run[i] < run) i++
+    const p = r.pts[i - 1], q = r.pts[i], len = r.run[i] - r.run[i - 1] || 1, f = (run - r.run[i - 1]) / len
+    return { a: p[0] + (q[0] - p[0]) * f, l: p[1] + (q[1] - p[1]) * f, y: p[2] + (q[2] - p[2]) * f, ua: (q[0] - p[0]) / len, ul: (q[1] - p[1]) / len }
+  }
+
+  function piers(r: Road): void {
+    const total = r.run[r.run.length - 1], count = Math.floor(total / data.pierM + 0.5), pitch = total / Math.max(1, count)
+    const offsets = r.half < 5.6 ? [0] : r.half < 9.5 ? [-0.52, 0.52] : [-0.68, 0, 0.68]
+    for (let k = 0; k < count; k++) for (const slide of [0, 3, -3, 6, -6, 9, -9, 12, -12]) {
+      const run = (k + 0.5) * pitch + slide
+      if (run < 4 || run > total - 4) continue
+      const c = spot(r, run), ground = levelAt(levels, c.a, c.l)
+      if (ground === null) continue
+      const top = c.y - SLAB_M - GIRDER_M
+      if (top - ground < 1.6) break
+      const feet = offsets.map((o) => [c.a - c.ul * o * r.half, c.l + c.ua * o * r.half])
+      if (feet.some(([a, l]) => rails(a, l, TRACK_HALF_M) !== null || over(a, l, 1.5).some((o) => o.road !== r && o.y < c.y - 2.5))) continue
+      const [tx, tz] = world(c.ua, c.ul)
+      for (const [a, l] of feet) {
+        const [x, z] = world(a, l)
+        box(acc, x, z, tx, tz, 0.75, offsets.length > 1 ? 0.75 : 1.1, (levelAt(levels, a, l) ?? ground) - 1.2, top - 1.1, PIER, SURF_PLAIN)
+      }
+      const [x, z] = world(c.a, c.l)
+      box(acc, x, z, tx, tz, 0.9, Math.max(1.3, r.half - 0.9), top - 1.2, top + 0.04, PIER, SURF_PLAIN)
+      break
+    }
+  }
+
+  function abutment(r: Road, i: number): void {
+    const [a, l, y] = r.pts[i], inward = i ? -1 : 1, s = spot(r, i ? r.run[i] : 0)
+    if (over(a, l, 0.5).some((c) => c.road !== r && c.road.bridge && Math.abs(c.y - y) < SAME_SURFACE_M)) return
+    const at = [a + s.ua * inward * 0.6, l + s.ul * inward * 0.6], ground = levelAt(levels, at[0] + s.ua * inward * 5, at[1] + s.ul * inward * 5)
+    if (ground === null || y - ground < 0.8) return
+    // Over a covered line the wall of the cover carries the deck.
+    for (let o = -r.half; o <= r.half; o += 1.5) if (rails(at[0] - s.ul * o, at[1] + s.ua * o, 3) !== null) return
+    const [x, z] = world(at[0], at[1]), [tx, tz] = world(s.ua, s.ul)
+    box(acc, x, z, tx, tz, 0.6, r.half, ground - 1.5, y - 0.06, PIER, SURF_PLAIN)
+  }
+
+  /** Splits the top edge of a wall where a street goes over it: a cap or a parapet there would stand in the roadway. */
+  function underStreets(p: P3, q: P3, part: (f0: number, f1: number, road: number | null) => void): void {
+    const n = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1])))
+    const road = Array.from({ length: n }, (_, k) => {
+      const [a, l, top] = p.map((v, c) => v + ((q[c] - v) * (k + 0.5)) / n), hit = over(a, l, 0).filter((c) => Math.abs(c.y - top) < 1.5)
+      return hit.length ? Math.min(...hit.map((c) => c.y)) : null
+    })
+    for (let k = 0; k < n;) {
+      let e = k + 1
+      while (e < n && (road[e] === null) === (road[k] === null)) e++
+      part(k / n, e / n, road[k] === null ? null : Math.min(...road.slice(k, e).map((y) => y!)))
+      k = e
+    }
+  }
+
+  for (const w of data.walls) for (let i = 6; i + 5 < w.length; i += 6) {
+    const from = w.slice(i - 6, i), to = w.slice(i, i + 6), len = Math.hypot(to[0] - from[0], to[1] - from[1])
+    // [2] foot, [3] top, [4], [5] the way to the high side. A verge closes the gap between the wall and the land behind it.
+    const at = (e: number[], off: number, up: number): P3 => [e[0] + e[4] * off, e[1] + e[5] * off, up]
+    const part = (f0: number, f1: number, road: number | null) => {
+      const [p, q] = [f0, f1].map((f) => from.map((v, c) => v + (to[c] - v) * f)), n = [p[4], p[5]]
+      const cap = w[w.length - 1] ? WALL_CAP_M : 0.05, [pt, qt] = [p, q].map((e) => road === null ? e[3] + cap : Math.min(e[3], road - 0.1))
+      quad([at(p, -WALL_HALF_M, p[2] - 0.8), at(q, -WALL_HALF_M, q[2] - 0.8), at(q, -WALL_HALF_M, qt), at(p, -WALL_HALF_M, pt)], normal(-n[0], -n[1]), PIER)
+      if (road !== null) return
+      quad([at(p, WALL_HALF_M, p[3] - 0.2), at(q, WALL_HALF_M, q[3] - 0.2), at(q, WALL_HALF_M, qt), at(p, WALL_HALF_M, pt)], normal(n[0], n[1]), CONCRETE)
+      quad([at(p, -WALL_HALF_M, pt), at(q, -WALL_HALF_M, qt), at(q, WALL_HALF_M, qt), at(p, WALL_HALF_M, pt)], [0, 1, 0], CONCRETE)
+      quad([at(p, WALL_HALF_M, p[3] - 0.03), at(q, WALL_HALF_M, q[3] - 0.03), at(q, VERGE_M, q[3] - 0.03), at(p, VERGE_M, p[3] - 0.03)], [0, 1, 0], LAND[0])
+      for (const [e, t, f] of [[p, pt, -1], [q, qt, 1]] as const) quad([at(e, -WALL_HALF_M, e[3] - 0.2), at(e, WALL_HALF_M, e[3] - 0.2), at(e, WALL_HALF_M, t), at(e, -WALL_HALF_M, t)], normal(((to[0] - from[0]) / len) * f, ((to[1] - from[1]) / len) * f), CONCRETE)
+    }
+    underStreets([from[0], from[1], from[3]], [to[0], to[1], to[3]], part)
+  }
+
+  for (const row of data.covers) {
+    const rows = Array.from({ length: row.length / 8 }, (_, i) => row.slice(i * 8, i * 8 + 8))
+    const at = (p: number[], off: number, y: number): P3 => [p[0] + p[2] * off, p[1] + p[3] * off, y]
+    let run = 0
+    for (let i = 1; i < rows.length; i++) {
+      const p = rows[i - 1], q = rows[i], len = Math.hypot(q[0] - p[0], q[1] - p[1])
+      const lines = { left: COVER_LEFT_M, right: -COVER_RIGHT_M }
+      quad([at(p, lines.left, p[5]), at(q, lines.left, q[5]), at(q, lines.right, q[5]), at(p, lines.right, p[5])], [0, 1, 0], LAND[0])
+      quad([at(p, lines.left, p[5] - COVER_SLAB_M), at(q, lines.left, q[5] - COVER_SLAB_M), at(q, lines.right, q[5] - COVER_SLAB_M), at(p, lines.right, p[5] - COVER_SLAB_M)], [0, -1, 0], SOFFIT)
+      for (const [f, off, open] of [[1, lines.left, p[6]], [-1, lines.right, p[7]]]) {
+        const n = normal(p[2] * f, p[3] * f), back = normal(-p[2] * f, -p[3] * f)
+        if (!open) { quad([at(p, off, p[4] - 0.8), at(q, off, q[4] - 0.8), at(q, off, q[5]), at(p, off, p[5])], back, PIER); continue }
+        for (const [o, way] of [[off, n], [off - COVER_WALL_M * f, back]] as const) quad([at(p, o, p[4] - 0.8), at(q, o, q[4] - 0.8), at(q, o, q[4] + ARCADE_SILL_M), at(p, o, p[4] + ARCADE_SILL_M)], way, PIER)
+        underStreets(at(p, off, p[5]), at(q, off, q[5]), (f0, f1, road) => {
+          const [a, b] = [f0, f1].map((k) => p.map((v, c) => v + (q[c] - v) * k)), up = (e: number[]) => road === null ? e[5] + PARAPET_M : Math.min(e[5], road - 0.1)
+          for (const [o, way] of [[off, n], [off - COVER_WALL_M * f, back]] as const) quad([at(a, o, a[5] - ARCADE_BEAM_M), at(b, o, b[5] - ARCADE_BEAM_M), at(b, o, up(b)), at(a, o, up(a))], way, PIER)
+          if (road === null) quad([at(a, off, up(a)), at(b, off, up(b)), at(b, off - COVER_WALL_M * f, up(b)), at(a, off - COVER_WALL_M * f, up(a))], [0, 1, 0], CONCRETE)
+        })
+        quad([at(p, off, p[4] + ARCADE_SILL_M), at(q, off, q[4] + ARCADE_SILL_M), at(q, off - COVER_WALL_M * f, q[4] + ARCADE_SILL_M), at(p, off - COVER_WALL_M * f, p[4] + ARCADE_SILL_M)], [0, 1, 0], CONCRETE)
+        for (let d = Math.ceil(run / ARCADE_PITCH_M) * ARCADE_PITCH_M; d < run + len; d += ARCADE_PITCH_M) {
+          const k = (d - run) / len, c = [0, 1].map((e) => p[e] + (q[e] - p[e]) * k + p[e + 2] * (off - (COVER_WALL_M / 2) * f)), [x, z] = world(c[0], c[1]), [tx, tz] = world((q[0] - p[0]) / len, (q[1] - p[1]) / len)
+          box(acc, x, z, tx, tz, 0.35, COVER_WALL_M / 2 - 0.02, p[4] + ARCADE_SILL_M - 0.1, p[5] + (q[5] - p[5]) * k - ARCADE_BEAM_M + 0.1, CONCRETE, SURF_PLAIN)
+        }
+      }
+      run += len
+    }
+    for (const [i, f] of [[0, -1], [rows.length - 1, 1]]) {
+      const p = rows[i], q = rows[i ? i - 1 : 1], len = Math.hypot(q[0] - p[0], q[1] - p[1]), [x, z] = world(p[0] + (p[2] * (COVER_LEFT_M - COVER_RIGHT_M)) / 2, p[1] + (p[3] * (COVER_LEFT_M - COVER_RIGHT_M)) / 2)
+      const [tx, tz] = world((f * (p[0] - q[0])) / len, (f * (p[1] - q[1])) / len)
+      const street = over(p[0] + (p[2] * (COVER_LEFT_M - COVER_RIGHT_M)) / 2, p[1] + (p[3] * (COVER_LEFT_M - COVER_RIGHT_M)) / 2, 2).some((c) => Math.abs(c.y - p[5]) < 1.5)
+      box(acc, x, z, tx, tz, 0.4, (COVER_LEFT_M + COVER_RIGHT_M) / 2, p[5] - COVER_SLAB_M - 0.02, p[5] + (street ? 0.02 : PARAPET_M), PIER, SURF_PLAIN)
+    }
+  }
+
+  for (const [a, l, deg, half, y, top] of data.mouths) {
+    const ua = Math.cos((deg * Math.PI) / 180), ul = Math.sin((deg * Math.PI) / 180), [tx, tz] = world(ua, ul)
+    const lintel = Math.max(top + 0.7, y + MOUTH_CLEAR_M + 0.9)
+    for (const f of [1, -1]) {
+      const [x, z] = world(a - ul * f * (half + 0.45), l + ua * f * (half + 0.45))
+      box(acc, x, z, tx, tz, 1.6, 0.45, y - 1, lintel, PIER, SURF_PLAIN)
+    }
+    const [x, z] = world(a, l)
+    box(acc, x, z, tx, tz, 1.6, half + 0.1, y + MOUTH_CLEAR_M, lintel, PIER, SURF_PLAIN)
+    const face = (f: number, up: number): P3 => [a + ua * 0.9 - ul * half * f, l + ul * 0.9 + ua * half * f, y + up]
+    quad([face(1, -0.4), face(-1, -0.4), face(-1, MOUTH_CLEAR_M + 0.1), face(1, MOUTH_CLEAR_M + 0.1)], normal(-ua, -ul), DARK)
+  }
+}
+
+/** Height of the highest track within `reach`, else null. */
+function trackIndex(tracks: readonly (readonly (readonly number[])[])[]): (a: number, l: number, reach: number) => number | null {
+  const cells = new Map<string, [number, number, number][]>(), key = (i: number, j: number) => `${i},${j}`
+  for (const t of tracks) for (let i = 1; i < t.length; i++) {
+    const n = Math.max(1, Math.ceil(Math.hypot(t[i][0] - t[i - 1][0], t[i][1] - t[i - 1][1]) / 2))
+    for (let k = 0; k <= n; k++) {
+      const p = [0, 1, 2].map((c) => t[i - 1][c] + ((t[i][c] - t[i - 1][c]) * k) / n) as [number, number, number], at = key(Math.floor(p[0] / 20), Math.floor(p[1] / 20))
+      if (!cells.has(at)) cells.set(at, [])
+      cells.get(at)!.push(p)
+    }
+  }
+  return (a, l, reach) => {
+    let y: number | null = null
+    const i = Math.floor(a / 20), j = Math.floor(l / 20)
+    for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) for (const p of cells.get(key(i + u, j + v)) ?? []) {
+      if (Math.hypot(p[0] - a, p[1] - l) < reach) y = Math.max(y ?? -Infinity, p[2])
+    }
+    return y
+  }
+}
+
+/** The surveyed land, smooth. The retaining walls stand in front of its steps. */
+function* land({ ground: { v, t, k } }: RoadLevels, world: (a: number, l: number) => [number, number], acc: Acc): Generator<void, void, void> {
+  const at = Array.from({ length: v.length / 3 }, (_, i) => { const [x, z] = world(v[i * 3], v[i * 3 + 1]); return [x, v[i * 3 + 2], z] })
+  const sum = at.map(() => [0, 0, 0]), flat: [number, number, number][] = []
+  for (let i = 0; i < t.length; i += 3) {
+    const [p, q, r] = [at[t[i]], at[t[i + 1]], at[t[i + 2]]]
+    const e = [0, 1, 2].map((c) => q[c] - p[c]), f = [0, 1, 2].map((c) => r[c] - p[c])
+    let n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]
+    if (n[1] < 0) n = n.map((c) => -c)
+    const len = Math.hypot(...n) || 1
+    flat.push(n.map((c) => c / len) as [number, number, number])
+    for (const id of [t[i], t[i + 1], t[i + 2]]) n.forEach((c, u) => { sum[id][u] += c })
+  }
+  const known = new Map<number, number>()
+  for (let i = 0; i < t.length; i += 3) {
+    if (i % 6000 === 0) yield
+    const kind = Number(k[i / 3])
+    const ids = [0, 1, 2].map((c) => {
+      const id = t[i + c], key = id * 8 + kind
+      if (known.has(key)) return known.get(key)!
+      const s = sum[id], len = Math.hypot(...s) || 1, n = s.map((x) => x / len) as [number, number, number]
+      const shade = STEEP_SHADE + (1 - STEEP_SHADE) * Math.min(1, Math.max(0, (n[1] - 0.6) / 0.35))
+      const made = pushSkirtVert(acc, at[id][0], at[id][1], at[id][2], n[0], n[1], n[2], LAND[kind].map((c) => c * shade) as [number, number, number])
+      known.set(key, made)
+      return made
+    })
+    orientTri(acc, ids[0], ids[1], ids[2], flat[i / 3])
+  }
+}
+
+/** Parts of the flat streets of a kit that lie outside the surveyed levels. */
+export function streetsOutside(roads: StationKitData['roads'], levels: LevelGround): StationKitData['roads'] {
+  const inside = (a: number, l: number) => levelAt(levels, a, l) !== null
+  return roads.flatMap((row) => {
+    const pts: [number, number][] = []
+    for (let i = 3; i + 1 < row.length; i += 2) pts.push([row[i] / 10, row[i + 1] / 10])
+    if (!pts.some(([a, l], i) => inside(a, l) || (i > 0 && inside((a + pts[i - 1][0]) / 2, (l + pts[i - 1][1]) / 2)))) return [row]
+    const out: number[][] = []
+    let cur: number[] = []
+    const close = () => { if (cur.length > 3) out.push([row[0], row[1] & ~1, row[2], ...cur]); cur = [] }
+    pts.forEach(([a, l], i) => {
+      const n = i ? Math.max(1, Math.ceil(Math.hypot(a - pts[i - 1][0], l - pts[i - 1][1]) / 2)) : 1
+      for (let k = 1; k <= n; k++) {
+        const f = k / n, pa = i ? pts[i - 1][0] + (a - pts[i - 1][0]) * f : a, pl = i ? pts[i - 1][1] + (l - pts[i - 1][1]) * f : l
+        if (inside(pa, pl)) { close(); continue }
+        const p = [Math.round(pa * 10), Math.round(pl * 10)]
+        if (k === n || !cur.length || inside(pa + ((a - pa) / (n - k || 1)), pl + ((l - pl) / (n - k || 1)))) cur.push(...p)
+      }
+    })
+    close()
+    return out
+  })
+}
+
+/** Takes the flat ground of a kit out of the surveyed part. Triangles over the rim stay. */
+export function dropInsideLevels(acc: Acc, from: number, frame: LevelFrame, levels: LevelGround): void {
+  const inside = (i: number) => {
+    const x = acc.pos[i * 3], z = acc.pos[i * 3 + 2]
+    return levelAt(levels, frame.fx * x + frame.fz * z, frame.lx * x + frame.lz * z) !== null
+  }
+  const kept = acc.idx.slice(0, from)
+  for (let i = from; i < acc.idx.length; i += 3) if (![0, 1, 2].every((k) => inside(acc.idx[i + k]))) kept.push(acc.idx[i], acc.idx[i + 1], acc.idx[i + 2])
+  acc.idx.length = 0
+  for (const i of kept) acc.idx.push(i)
+}

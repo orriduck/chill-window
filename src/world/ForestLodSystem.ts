@@ -40,7 +40,7 @@ import { fieldRowTrees, openFieldShare } from './openFields'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { insideActiveTown } from './regions/WaterTownLayout'
 import { MAPPED_TREE_HOUSE_CLEAR_M, TREE_HOUSE_CLEAR_M, legHousesNear, legHousesVersion } from './stations/houseFootprints'
-import { STATION_KIT_LOAD_M, insideStationKitCity, nearStationKitHouse, nearestStationKit, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitGreenAt, stationKitTreeKeep, stationKitTrees } from './stations/stationKits'
+import { STATION_KIT_LOAD_M, insideStationKitCity, nearStationKitHouse, nearestStationKit, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitGreenAt, stationKitLandAt, stationKitTreeKeep, stationKitTrees } from './stations/stationKits'
 
 /** Built-up kit tiles beyond the city: share of trees dropped per unit footprint cover, and the cap (city centres keep few trees). */
 const BUILT_UP_THIN_PER_COVER = 3
@@ -1708,6 +1708,7 @@ export class ForestLodSystem {
         anchorY = Math.min(anchorY, tri0.y)
         effectiveSlope = Math.max(effectiveSlope, tri0.slope)
       }
+      if (usesKit) anchorY = stationKitLandAt(surface.nearestS, wx, wz, this.surface.getStopWorldPos()) ?? anchorY
 
       const hasWaterNearby = lw.coast + lw.riverForest + lw.marsh > 0.16
       const minGroundY = hasWaterNearby && lw.marsh <= 0.25 ? WATER_LEVEL_Y + 0.95 : WATER_LEVEL_Y + 0.45
@@ -1813,6 +1814,7 @@ export class ForestLodSystem {
       const tri2 = this.surface.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M)
       let anchorY = Math.min(tri1.y, tri2.y)
       if (Math.abs(projLat) <= 220.0) anchorY = Math.min(anchorY, this.surface.sampleRing0TriangleHeight(nearestS, projLat).y)
+      anchorY = stationKitLandAt(nearestS, wx, wz, this.surface.getStopWorldPos()) ?? anchorY
       const yaw = hash2D(wx * 0.37, wz * 0.53) * Math.PI * 2
       const cy = Math.cos(yaw)
       const syaw = Math.sin(yaw)

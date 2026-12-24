@@ -159,7 +159,7 @@ export async function evaluateStationHeroes(rootDir = process.cwd()) {
     if (corridor && socketNames.size) socketBad.push('Unexpected corridor sockets')
     if (corridor) {
       const meshes = nodes.filter(node => node.getMesh()).map(node => node.getName()).sort()
-      const expected = ['Frontage_Road', 'NEC_Campus_edge', 'NEC_Lamartine_edge', 'NEC_Snell_screen', 'NEC_Terrace_40']
+      const expected = ['NEC_Campus_edge', 'NEC_Lamartine_edge', 'NEC_Snell_screen', 'NEC_Terrace_40']
       if (JSON.stringify(meshes) !== JSON.stringify(expected)) headerBad.push('Boston corridor mesh inventory changed')
     }
     const missingSockets = required.filter((s) => !socketNames.has(s))
@@ -247,7 +247,7 @@ export async function evaluateStationHeroes(rootDir = process.cwd()) {
     if (!corridor && !(headhouseMinY <= STATION_HERO_LIMITS.minPlinthPlungeY)) {
       contactBad.push(`${id}: headhouse plinth minY=${headhouseMinY.toFixed(2)}m must plunge <= ${STATION_HERO_LIMITS.minPlinthPlungeY}m`)
     }
-    if (buf.length > STATION_HERO_LIMITS.maxRawBytes || gz > STATION_HERO_LIMITS.maxGzipBytes || drawCalls > STATION_HERO_LIMITS.maxDrawCalls || (corridor && drawCalls !== 5)) {
+    if (buf.length > STATION_HERO_LIMITS.maxRawBytes || gz > STATION_HERO_LIMITS.maxGzipBytes || drawCalls > STATION_HERO_LIMITS.maxDrawCalls || (corridor && drawCalls !== 4)) {
       budgetBad.push(`${id}: ${(buf.length / 1024).toFixed(1)} KB raw / ${(gz / 1024).toFixed(1)} KB gzip / ${drawCalls} draws`)
     }
     summary.push(`${id} ${(buf.length / 1024).toFixed(1)} KB (${(gz / 1024).toFixed(1)} KB gz, ${totalTris} tris, ${drawCalls} draws)`)
