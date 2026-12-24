@@ -6,6 +6,7 @@
   "railCredit": "© swisstopo (swissTLM3D)",
   "openSide": -1,
   "leadM": 42,
+  "legM": 90129,
   "profile": {
     "path": "OpenStreetMap via Wiedikon",
     "reachM": 90060,

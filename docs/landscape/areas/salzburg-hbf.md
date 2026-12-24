@@ -7,10 +7,10 @@ State on 2026-12-23. The whole leg from Innsbruck has real rail height, land and
 | Field | Value |
 | --- | --- |
 | Station | `salzburg-hbf`, Austria, regional, through station, 9 real tracks |
-| Stop and range | Route 444,271 m (`GLOBAL_STATIONS`). Kit to 10 km on both sides |
+| Stop and range | Route 473,191 m (`GLOBAL_STATIONS`). Kit to 10 km on both sides |
 | Line in | From Freilassing, over the Saalach. It needs the map extracts of Austria **and** Oberbayern |
 | Line out | Westbahn to Linz |
-| Stops before and after | Innsbruck Hbf, 163 km before. Linz Hbf after |
+| Stops before and after | Innsbruck Hbf, 193 km before. Linz Hbf after |
 | Reference card | [`stations/salzburg-hbf.md`](../stations/salzburg-hbf.md) |
 
 ## 2. Inputs

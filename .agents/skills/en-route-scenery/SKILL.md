@@ -7,7 +7,7 @@ description: Author, tune, and verify Chill Window en-route open-line scenery â€
 
 > The order of work, the proof and the checks are in [`area-design`](../area-design/SKILL.md). This skill only says how this part is built.
 
-This skill governs everything the passenger sees **between stations** across the `44,784 km` planetary loop: foreground-framed forests (`ForestFraming` + `@casmo/tree.js`), 3-ring concentric terrain, 2.5D single-sided inward horizon bands, near-field grass/reeds, regional architecture/biomes (`25` regions), water optics, and viewpoint-profile consistency.
+This skill governs everything the passenger sees **between stations** across the `44,838 km` planetary loop: foreground-framed forests (`ForestFraming` + `@casmo/tree.js`), 3-ring concentric terrain, 2.5D single-sided inward horizon bands, near-field grass/reeds, regional architecture/biomes (`25` regions), water optics, and viewpoint-profile consistency.
 
 > **Scope boundary:** Inside `0â€“10 km` station kits use [`station-surroundings-10km`](../station-surroundings-10km/SKILL.md); for station buildings use [`station-craft`](../station-craft/SKILL.md); for rails/signals/bridges/kinematics use [`railway-craft`](../railway-craft/SKILL.md).
 
@@ -121,7 +121,7 @@ npm run verify:route-stability
   - **No trees and no grass** means the rail is under game height 0, where the game expects water. A line that falls a long way needs a higher `overM` on the stop at its top. Print the lowest rail of the leg first; keep it over 12 m.
   - The game line does not bend like the real one. A river or house 1.5 km out can fold onto the track, also from 3 km further on. Anything placed by distance along and to the side must check its side distance in the game.
   - A strange shape: hide one layer at a time with `__CHILL_WINDOW_ENGINE__.setDebugIsolation({ forest: false })` and so on. Rivers are in the mesh of the houses, so `water: false` leaves them.
-  - In Germany the height tiles carry tree tops: false grades of 50 per mille. Set `trace.maxGrade`. A squeeze of the line multiplies the grade (193.0 km into 163 km, squeezed over 136 km: times 1.2).
+  - In Germany the height tiles carry tree tops: false grades of 50 per mille. Set `trace.maxGrade`. Without `legM` a long line is squeezed, and the squeeze multiplies the grade (193.0 km into 163 km: 12.8 per mille instead of 10).
   - A line into a station without a measured stop needs `arrive.easeOutM`. With 0 the rail steps over 100 m behind the platform.
   - A far end lake needs its own `lakes` row with its map level. Each row of the land shows one lake only.
   - Two map extracts of different days give `Way ID twice`: run `osmium time-filter` on the merged file.

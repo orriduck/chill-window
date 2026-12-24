@@ -19,7 +19,7 @@ function ground(at: number) {
 
 describe('measured land beside the open line Zürich-Sargans', () => {
   it('leaves every other line and the track bed alone', () => {
-    for (const s of [5_000, 98_000, 570_000, 12_990_000]) {
+    for (const s of [5_000, getStationStopS(getStationIndexById('sargans')) + 6_800, getStationStopS(getStationIndexById('linz-hbf')) + 6_000, 12_990_000]) {
       expect(legScapeShare(s)).toBe(0)
       expect(legScapeCover(s, 200)).toBeNull()
       expect(legLakeOverStop(s)).toBeUndefined()

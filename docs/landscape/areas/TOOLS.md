@@ -102,7 +102,7 @@ For a grid outside Switzerland, Python needs `pyproj`: `uv run --with numpy --wi
 | Field | Meaning |
 | --- | --- |
 | `surveyM` | Surveyed distance of the stop. `profile.reachM` must cover it |
-| `fitM` | The survey takes up the difference to the game leg here: less than 60 m with `legM`, 1,023 m at Sargans without it. Choose a part with no lake, tunnel or kit |
+| `fitM` | The survey takes up the difference to the game leg here: less than 60 m with `legM`, all of it without. Choose a part with no lake, tunnel or kit |
 | `easeOutM` | After the stop the rail returns to the general line over this distance. Keep the grade under 10 ‰: 24 km for 73 m |
 | `trackside` | Range of the fine ground, in metres along from the stop. Negative is the arrival side |
 

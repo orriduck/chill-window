@@ -7,8 +7,8 @@ State on 2026-12-23. The method is in the [`area-design`](../../../.agents/skill
 | Field | Value |
 | --- | --- |
 | Line | Innsbruck, Wörgl, Kufstein, Rosenheim, Prien, Traunstein, Freilassing, Salzburg (the Deutsches Eck) |
-| Why this line | The station card has the line in from Freilassing. The other Austrian way, over Zell am See, is much longer than the game leg |
-| Range on the route | From the stop at Innsbruck to the stop at Salzburg. The game leg is 163,005 m; the real line is 193.0 km |
+| Why this line | The station card has the line in from Freilassing. The other Austrian way, over Zell am See, does not pass Freilassing |
+| Range on the route | From the stop at Innsbruck to the stop at Salzburg. 193,005 m in the game, 192,990 m on the real line |
 | Open side | None |
 
 ## 2. Inputs
@@ -27,4 +27,3 @@ State on 2026-12-23. The method is in the [`area-design`](../../../.agents/skill
 - A street that passes under or over the line stops at the bed. A real opening needs `legcrossings.py` and fine ground tiles. Streets cross the bed at the level crossings of the map: 14 places.
 - Station buildings and platforms of the stations on the way.
 - Fine ground beside the line, and models for the bridges and tunnel mouths.
-- The squeeze of 30 km between 14 and 150 km of the game leg makes the grades up to 12 per mille.

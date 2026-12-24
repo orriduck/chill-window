@@ -7,7 +7,7 @@ The filled example. State on 2026-12-23, after the ride of the owner to 190 km/h
 | Field | Value |
 | --- | --- |
 | Station | `zurich-hb`, Switzerland, hub, terminus |
-| Stop and range | Route 0 m. Kit to 10.5 km, open line to Sargans at 91,152 m |
+| Stop and range | Route 0 m. Kit to 10.5 km, open line to Sargans at 90,072 m (90,129 m on the real line) |
 | Travel bearing, open side | 111.8°. The lake is on the left; the default seat looks to the right |
 | Line out | Surface line through Wiedikon and Enge, then the left shore of the lake. **Not** the tunnel to Thalwil |
 | Reference card | [`stations/zurich-hb.md`](../stations/zurich-hb.md) |
@@ -55,7 +55,7 @@ First the ride sweep: 0 to 10.7 km (190 km/h is at 9,643 m). Then the seat: 0, 3
 | 10,500, 45,000 | Lake, towns | Towns, hills | On the shore | legScape, legTowns |
 | 45,000, 58,000 | Linth plain | Plain, hills | Flat | legScape |
 | 58,000, 75,500 | Walensee, Churfirsten behind it | Steep hills | On the shore | legScape |
-| 75,500, 91,152 | Seez valley | Seez valley | Climbs 56 m to 94.6 m at Sargans. Motorway over the line at 78.5 km, one opening under it at 88.6 km | Survey, legScape |
+| 75,500 to the stop at Sargans | Seez valley | Seez valley | Climbs 56 m to 94.6 m at Sargans. Motorway over the line at 78.5 km, one opening under it 2.5 km before the stop | Survey, legScape |
 
 ## 6. Known traps
 
@@ -92,6 +92,6 @@ First the ride sweep: 0 to 10.7 km (190 km/h is at 9,643 m). Then the seat: 0, 3
 
 - PRs #493 to #499, 25 rounds. The station hall came before that, in #490.
 - **Measured:** line, rail height to Sargans, ground beside the line, lake levels, house positions and ground sizes.
-- **Estimated:** most house heights, wall heights, colours. The survey is stretched by 1,023 m between 76 and 80.6 km.
+- **Estimated:** most house heights, wall heights, colours. The survey and the game leg differ by 52 m, taken up between 76 and 80.6 km.
 - **Estimated at the crossings:** the shape of decks, piers, stairs, tunnel mouths, stair houses and barriers. The deck of the Negrellisteg is 8.6 m over the rail, clear of our wires; its piers stand in gaps between the mapped tracks. Decks lie up to 1.3 m higher than the survey, because our wires hang higher than the Swiss ones.
 - **Top gap left:** the tracks of the lines that join.
