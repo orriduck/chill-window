@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { Mesh } from 'three/webgpu'
+import { InstancedMesh, Mesh } from 'three/webgpu'
 import { portlandGeometry } from '../world/boston/portland/geometry'
 import { PortlandRoute, portlandStationSites, type StationStrip } from '../world/boston/portland/route'
 import { measuredLegM } from '../world/railProfile'
@@ -15,17 +15,35 @@ const plans = new URL('../world/boston/portland/stationPlans/', import.meta.url)
 /** Half width and height of the space that a train sweeps, on both tracks. */
 const HALF_M = 1.66
 const TOP_M = 5.4
-const TRACKS = [0, -4.2]
 
 describe('Boston–Portland stations', () => {
   const sites = portlandStationSites.filter(site => site.pack !== 'r2-worcester-union')
-  it.each(sample(sites, 5).map(site => [site.pack!, site] as const))('%s stays clear of both tracks, and its ditches and fences keep off every part', (pack, site) => {
+  const audited = new Set([...sample(sites, 5), ...sites.filter(site => site.coast)])
+  it.each([...audited].map(site => [site.pack!, site] as const))('%s stays clear of the running tracks, and its ditches and fences keep off every part', (pack, site) => {
     const plan = JSON.parse(readFileSync(new URL(`${pack}.json`, plans), 'utf8')) as StationPlan
     const { rows, first } = stationRail(site)
+    // Brunswick's parallel track (way 1051912444) is on the left, with
+    // variable separation. Check its surveyed clearance through both points.
+    const siding = new Map<number, number>()
+    if (plan.singleTrack) {
+      expect(pack).toBe('r2-brunswick')
+      const path = plan.tracks.find(t => t[0] === -115.7 && t[2] === -69.9)!
+      for (let k = 2; k < path.length; k += 2) {
+        const [a, x] = toRail(rows, path[k - 2], path[k - 1], 0)
+        const [b, y] = toRail(rows, path[k], path[k + 1], 0)
+        for (let i = b; i <= a; i++) siding.set(i, a === b ? x : x + (y - x) * (i - a) / (b - a))
+      }
+      expect(siding.get(-first)).toBeGreaterThan(4)
+      expect(siding.size).toBeGreaterThan(300)
+    }
     const station = buildStation(pack, plan, rows, first)
     let triangles = 0
     const hits = new Set<string>()
-    for (const p of stationTriangles(station)) {
+    const meshes = station.children.filter(child => !(child instanceof InstancedMesh))
+    for (const [iMesh, p] of stationTriangles(station).entries()) {
+      // Include every triangle in the running-line test. A turnout rail
+      // cannot be an obstruction to the siding it defines.
+      const ownRail = meshes[iMesh].name.endsWith('TrackRails')
       triangles += p.count / 3
       for (let i = 0; i < p.count; i += 3) {
         const corners = [0, 1, 2].map(k => toRail(rows, p.getX(i + k), p.getZ(i + k), p.getY(i + k)))
@@ -33,7 +51,9 @@ describe('Boston–Portland stations', () => {
         // Samples on the triangle find a face that crosses the track with all its corners outside.
         for (let a = 0; a <= 4; a++) for (let b = 0; a + b <= 4; b++) {
           const [along, left, y] = [0, 1, 2].map(k => (corners[0][k] * a + corners[1][k] * b + corners[2][k] * (4 - a - b)) / 4)
-          if (y > 0.05 && y < TOP_M && TRACKS.some(track => Math.abs(left - track) < HALF_M)) hits.add(`${p.count / 3} triangles at ${(first + along).toFixed(0)} m, ${left.toFixed(1)} m left, ${y.toFixed(1)} m up`)
+          if (y <= 0.05 || y >= TOP_M) continue
+          const second = plan.singleTrack ? ownRail ? undefined : siding.get(Math.round(along)) : -4.2
+          if (Math.abs(left) < HALF_M || (second !== undefined && Math.abs(left - second) < HALF_M)) hits.add(`${p.count / 3} triangles at ${(first + along).toFixed(0)} m, ${left.toFixed(1)} m left, ${y.toFixed(1)} m up`)
         }
       }
     }

@@ -95,7 +95,7 @@ function bake(site, elements) {
   const lat0 = site.trackLat, lon0 = site.trackLon, kx = 111195 * Math.cos(lat0 * Math.PI / 180)
   const local = g => g.filter(Boolean).map(p => [-(p.lon - lon0) * kx, (p.lat - lat0) * 111195])
   const spec = specs[site.pack] ?? {}
-  const plan = { source: 'OpenStreetMap contributors, ODbL 1.0', buildings: [], roads: [], paths: [], parking: [], water: [], tracks: [], platforms: [], fences: [], high: spec.high ?? false, parts: spec.parts ?? [], ...(spec.platforms ? { decks: spec.platforms } : {}), ...(spec.hall ? { hall: spec.hall } : {}), ...(spec.estimated ? { estimated: true } : {}) }
+  const plan = { source: 'OpenStreetMap contributors, ODbL 1.0', buildings: [], roads: [], paths: [], parking: [], water: [], tracks: [], platforms: [], fences: [], high: spec.high ?? false, ...(spec.singleTrack ? { singleTrack: true } : {}), parts: spec.parts ?? [], ...(spec.platforms ? { decks: spec.platforms } : {}), ...(spec.hall ? { hall: spec.hall } : {}), ...(spec.estimated ? { estimated: true } : {}) }
   const roads = []
   for (const e of elements) {
     const t = e.tags ?? {}

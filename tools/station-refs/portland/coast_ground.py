@@ -77,7 +77,7 @@ for k, (_,start,_,bridge) in enumerate(data['spans']):
         keep &= (s<start-18)|(s>data['spans'][k+1][1]+18)
 ground = np.interp(s, s[keep], grid[keep,6])
 rail = np.convolve(np.pad(ground,4,mode='edge'),np.ones(9)/9,mode='valid')
-for node in [2446574840]:
+for node in [2446574840,2702928772]:
     at=chain[np.where(ids==node)[0][0]]
     mix=np.clip((330-abs(s-at))/180,0,1)
     rail+=mix*(np.interp(at,s,rail)-rail)

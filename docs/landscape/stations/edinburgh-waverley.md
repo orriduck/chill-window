@@ -1,4 +1,4 @@
-# 180 · Edinburgh Waverley
+# 181 · Edinburgh Waverley
 
 Scotland, UK · region `britain` · tier hub · style `victorian-iron` · platform right in game · travel bearing 75° (osm main-line axis within 450 m)
 

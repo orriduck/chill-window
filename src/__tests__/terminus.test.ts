@@ -4,7 +4,7 @@ import { TrainConsist, CAR_COUNT } from '../train/TrainConsist'
 import { CARRIAGE_PITCH_M } from '../train/CarriageBuilder'
 import { StationMotion } from '../stations/StationMotion'
 import { WorldSpline, computeTunnelFactor, computeViaductFactor, isCityCover, getSegmentLevelCrossingS } from '../world/WorldSpline'
-import { GLOBAL_LOOP_LENGTH_M, getGlobalStationById, getStationStopS } from '../world/GlobalRailNetwork'
+import { GLOBAL_LOOP_LENGTH_M, GLOBAL_STATION_COUNT, getGlobalStationById, getStationStopS } from '../world/GlobalRailNetwork'
 import {
   TERMINUS_CAR_PITCH_M,
   TERMINUS_CROSSOVER_START_M,
@@ -111,7 +111,7 @@ describe('reversal modes (terminus & through-reverse)', () => {
       ] as const) {
         const expectedBefore = flip ? !baseBefore : baseBefore
         const motion = new StationMotion(0)
-        motion.startAtStationDwell(lap * 190 + idx, 1)
+        motion.startAtStationDwell(lap * GLOBAL_STATION_COUNT + idx, 1)
         const stopS = motion.s
         const spline = new WorldSpline(stopS - 400)
         const consist = new TrainConsist(null)

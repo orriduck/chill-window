@@ -1,4 +1,4 @@
-# 172 · St. John's
+# 173 · St. John's
 
 Canada · region `maritimes` · tier regional · style `na-brick-hub` · platform right in game · travel bearing 69.3° (route-bearing (no main rail line within 450 m))
 

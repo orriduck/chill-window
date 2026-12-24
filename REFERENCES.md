@@ -69,3 +69,7 @@ All active architecture, rail design, asset foundry, and optical references for 
 ### Portland Transportation Center – Freeport, Maine (2026-12-24)
 
 The [area card](docs/landscape/areas/portland-freeport.md) records the Downeaster operating diagram, Depot Street station and platform photographs, OSM controls, USGS ground coverage, estimates and rebuild procedure. Rail, buildings, roads and water derive from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via Geofabrik Maine, ODbL 1.0. USGS 3DEP bare earth is public domain. The station illustration and shelter model are original.
+
+### Freeport – Brunswick, Maine (2026-12-24)
+
+The [area card](docs/landscape/areas/freeport-brunswick.md) links the Downeaster and Amtrak guides, platform and depot photos, OSM/Geofabrik rail and street geometry and public USGS 3DEP elevations. It distinguishes the ten-unit stopping envelope from the 301 m survey train. The station illustration and meshes are original.

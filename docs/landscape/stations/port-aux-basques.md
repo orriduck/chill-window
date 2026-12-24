@@ -1,4 +1,4 @@
-# 169 · Port aux Basques
+# 170 · Port aux Basques
 
 Canada · region `maritimes` · tier regional · style `na-brick-hub` · platform left in game · travel bearing 30.5° (route-bearing (no main rail line within 450 m))
 

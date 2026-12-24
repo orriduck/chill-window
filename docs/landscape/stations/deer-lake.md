@@ -1,4 +1,4 @@
-# 170 · Deer Lake
+# 171 · Deer Lake
 
 Canada · region `maritimes` · tier regional · style `na-brick-hub` · platform right in game · travel bearing 65.2° (route-bearing (no main rail line within 450 m))
 

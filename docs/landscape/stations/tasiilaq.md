@@ -1,4 +1,4 @@
-# 174 · Tasiilaq
+# 175 · Tasiilaq
 
 Greenland · region `north-atlantic` · tier halt · style `alpine-halt` · platform right in game · travel bearing 82.7° (route-bearing (no main rail line within 450 m))
 

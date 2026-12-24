@@ -12,7 +12,7 @@ from pathlib import Path
 PBF = Path('.cache/geofabrik/maine.osm.pbf')
 OUT = Path('src/world/boston/portland')
 JUNCTION, FRE = 1870652839, 2446574840
-TARGET = FRE
+BRK = 2702928772
 
 
 def read(*args):
@@ -77,14 +77,14 @@ def extract():
             continue
         for i, j in zip(ids, ids[1:]):
             graph[i][j] = graph[j][i] = way
-    ids = path(graph, p, JUNCTION, TARGET)
+    ids = path(graph, p, JUNCTION, BRK)
     # Keep real track for the approach past the end of the platform and the sight line.
-    extension = 0
-    while extension < 850:
+    # The straight continuation to the far side of Maine Street is scene
+    # context at the terminus. Stop at the end of the Brunswick Branch.
+    while ids[-1] != w[11411248][1][0]:
         a, b = ids[-2:]
-        c, = [i for i in graph[b] if i != a]
+        c, = [i for i, way in graph[b].items() if i != a and way in (1506412689, 11411248)]
         ids.append(c)
-        extension += distance(p[b], p[c])
     s = [0.]
     for i, j in zip(ids, ids[1:]):
         s.append(s[-1]+distance(p[i], p[j]))
@@ -99,7 +99,8 @@ def extract():
                 spans=spans, crossings=crossings)
     (OUT/'coast.json').write_text(json.dumps(data, separators=(',', ':'))+'\n')
     station(p[FRE], 'r2-freeport')
-    print(len(ids), s[ids.index(FRE)], crossings, spans)
+    station(p[BRK], 'r2-brunswick')
+    print(len(ids), s[ids.index(FRE)], s[ids.index(BRK)], s[-1], crossings[-8:], spans[-6:])
 
 
 if __name__ == '__main__':

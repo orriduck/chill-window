@@ -1,4 +1,4 @@
-# 168 · Sydney (NS)
+# 169 · Sydney (NS)
 
 Canada · region `maritimes` · tier regional · style `na-brick-hub` · platform right in game · travel bearing 41.4° (route-bearing (no main rail line within 450 m))
 

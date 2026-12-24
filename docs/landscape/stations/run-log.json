@@ -2888,6 +2888,21 @@
    "committedBytes": 266751,
    "bytes": 232469,
    "png": 23720
+  },
+  "brunswick": {
+   "ok": true,
+   "endpoint": "geofabrik:us/maine",
+   "method": "name-match",
+   "offsetFromTableM": 27,
+   "buildings": 1591,
+   "rings": {
+    "A": 272,
+    "B": 1319,
+    "C": 1235
+   },
+   "committedBytes": 393072,
+   "bytes": 332174,
+   "png": 29171
   }
  },
  "visual": {

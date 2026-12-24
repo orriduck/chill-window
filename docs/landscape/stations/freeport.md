@@ -61,7 +61,7 @@ Far landmarks: Hedgehog Mountain (peak, 2.3 km); Winston Hill (peak, 2.9 km); wo
 
 ## References
 
-Visual references not collected yet: `npm run refs:stations -- visual --only freeport`. See [COLLECTING.md](COLLECTING.md).
+See the [Freeport area card](../areas/portland-freeport.md) for visual references and measured clearance.
 
 ---
 Map data © OpenStreetMap contributors, ODbL 1.0 (OSM data 2026-12-23T21:21:27Z). Terrain: AWS Terrain Tiles. Data: [osm/freeport.json](osm/freeport.json), [ring B massing](osm/freeport.massing.json.gz).

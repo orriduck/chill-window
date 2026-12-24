@@ -177,7 +177,9 @@ export interface GlobalLegSpec {
  */
 export function getStationPlatformSide(stationIndex1Based: number): 1 | -1 {
   const safe = Math.max(1, Math.floor(stationIndex1Based))
-  return safe % 2 === 1 ? 1 : -1
+  // Brunswick and Moncton both board on the right. Keep the surveyed
+  // platform sides of the remaining Atlantic and European stations fixed.
+  return (safe > BRUNSWICK_INDEX ? safe - 1 : safe) % 2 === 1 ? 1 : -1
 }
 
 const EARTH_MEAN_RADIUS_KM = 6371.0088
@@ -1263,6 +1265,7 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
   // ── 15. North Atlantic Island-Hopped Subsea Corridor (Boston -> Edinburgh) ──────────────────
   { id: 'portland-me', operator: 'Amtrak Downeaster', trunk: 'Downeaster', name: 'Portland (ME)', country: 'USA', lat: 43.6533124, lon: -70.2913568, tz: -5, iana: 'America/New_York', elevM: 12, profile: 'maritime-atlantic', tier: 'regional', hasPier: true },
   { id: 'freeport', operator: 'Amtrak Downeaster', trunk: 'Downeaster', name: 'Freeport', country: 'USA', lat: 43.8551113, lon: -70.1021295, tz: -5, iana: 'America/New_York', elevM: 39.4, profile: 'maritime-atlantic', tier: 'regional' },
+  { id: 'brunswick', operator: 'Amtrak Downeaster', trunk: 'Downeaster', name: 'Brunswick', country: 'USA', lat: 43.9116329, lon: -69.9653832, tz: -5, iana: 'America/New_York', elevM: 19.8, profile: 'maritime-atlantic', tier: 'regional' },
   { id: 'moncton', name: 'Moncton', country: 'Canada', lat: 46.09, lon: -64.78, tz: -4, iana: 'America/Halifax', elevM: 15, profile: 'maritime-atlantic', tier: 'regional' },
   { id: 'halifax', name: 'Halifax', country: 'Canada', lat: 44.64, lon: -63.57, tz: -4, iana: 'America/Halifax', elevM: 14, profile: 'maritime-atlantic', tier: 'regional', hasPier: true },
   { id: 'sydney-ns', name: 'Sydney (NS)', country: 'Canada', lat: 46.14, lon: -60.19, tz: -4, iana: 'America/Halifax', elevM: 12, profile: 'maritime-atlantic', tier: 'regional', hasPier: true },
@@ -1291,6 +1294,7 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
   { id: 'dijon-ville', name: 'Dijon-Ville', country: 'France', lat: 47.32, lon: 5.03, tz: 1, iana: 'Europe/Paris', elevM: 247, profile: 'eurostar-france', tier: 'regional' },
   { id: 'basel-sbb', name: 'Basel SBB', country: 'Switzerland', lat: 47.55, lon: 7.59, tz: 1, iana: 'Europe/Zurich', elevM: 277, profile: 'swiss-alps', tier: 'hub' }
 ] as const
+const BRUNSWICK_INDEX = COMPACT_STATIONS.findIndex(row => row.id === 'brunswick') + 1
 
 const NON_ASCII_RE = /[^\x00-\x7F]/
 

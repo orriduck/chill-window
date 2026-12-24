@@ -36,7 +36,11 @@ for way,(t,ids) in w.items():
                 if 0 <= k < len(ids):
                     roads[i].append((p[ids[k]],t['highway']))
 features = []
-for i,s in rail['crossings']:
+# Union Street's east sidewalk shares a node with the rail but lacks
+# railway=crossing. Include the footway in the same clearance survey.
+walk = 13064520343
+assert walk in w[1421647268][1]
+for i,s in [*rail['crossings'], (walk,round(float(chain[list(nodes).index(walk)]),2))]:
     legs = roads[i]
     if not legs:
         print('No adjoining road:',i)

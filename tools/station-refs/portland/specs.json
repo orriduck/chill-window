@@ -1,4 +1,15 @@
 {
+  "r2-brunswick": {
+    "high": true, "singleTrack": true,
+    "drop": [542756585],
+    "buildings": {
+      "262112678": { "kind": "depot", "h": 7.6, "wall": "siding", "color": "#a5adb3", "roof": "hip", "roofColor": "#675e59", "gable": "#ebe9df", "eave": 0.6 }
+    },
+    "parts": [
+      { "part": "shelter", "side": -1, "from": -36, "to": 2, "width": 3, "roof": "flat", "color": "#eeeae2", "post": "#f0eee6" },
+      { "part": "backFence", "side": -1 }
+    ]
+  },
   "r2-freeport": {
     "high": true,
     "drop": [665883476],

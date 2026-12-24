@@ -1,4 +1,4 @@
-# 167 · Halifax
+# 168 · Halifax
 
 Canada · region `maritimes` · tier regional · style `na-brick-hub` · platform left in game · travel bearing 102.9° (route-bearing (no main rail line within 450 m))
 
