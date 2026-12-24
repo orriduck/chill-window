@@ -217,7 +217,7 @@
   .boarding-panel .entry-choice > div + button { border-left: 0; }
 }
 
-.loading-diagnostics { margin-top: 14px; color: var(--ink-secondary); font-size: 13px; overflow-wrap: anywhere; }
+.loading-diagnostics { margin-bottom: auto; color: var(--ink-secondary); font-size: 13px; overflow-wrap: anywhere; }
 .loading-eyebrow { color: var(--signal-amber); font-size: 14px; }
 
 @media (max-width: 760px) {

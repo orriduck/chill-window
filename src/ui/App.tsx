@@ -76,12 +76,6 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
           )}
         </header>
 
-        {children ?? (journey && (entry || waiting) && (
-          <div className="entry-ready">
-            <DepartureBoard {...journey} primary={hasSavedRide ? 'Continue ride' : 'Start ride'}
-              loading={entry ? undefined : loadingProgress} onContinue={onContinue} onChooseStation={onChooseStation} />
-          </div>
-        ))}
         {/* Keep boot probes available without announcing compiler events to passengers. */}
         {!revealing && (
           <div className="loading-diagnostics" hidden={!debugMode} aria-hidden="true">
@@ -89,6 +83,13 @@ const EditorialLoadingCurtain: React.FC<EditorialLoadingCurtainProps> = ({
             {detail && <div className="loading-detail">{detail}</div>}
           </div>
         )}
+
+        {children ?? (journey && (entry || waiting) && (
+          <div className="entry-ready">
+            <DepartureBoard {...journey} primary={hasSavedRide ? 'Continue ride' : 'Start ride'}
+              loading={entry ? undefined : loadingProgress} onContinue={onContinue} onChooseStation={onChooseStation} />
+          </div>
+        ))}
       </div>
     </div>
   )
