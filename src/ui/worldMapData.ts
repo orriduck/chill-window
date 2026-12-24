@@ -29,8 +29,8 @@ export function formatSvgPolylinePath(coords: readonly GeoCoord[]): string {
 
 /** Way of the rails of each leg by `legIndex`, from station to station. Longitudes stay within ±180°. */
 export const WORLD_LEG_WAYPOINTS: readonly (readonly GeoCoord[])[] = GLOBAL_LEGS.map((leg) => {
-  // Keep index slots stable without drawing or interpolating the retired legs.
-  if (leg.fromStationId === 'boston-south' || leg.toStationId === 'boston-south') return []
+  // The Portland departure supplies its own map line; the measured NEC still arrives at South.
+  if (leg.fromStationId === 'boston-south') return []
   const steps = LEG_LINES[leg.index].split(' ').map(Number), points: GeoCoord[] = []
   let lon = 0, lat = 0
   for (let i = 0; i < steps.length; i += 2) {
@@ -164,7 +164,10 @@ export function legWays(legIndex: number): LegWays {
 export function legShownFor(stationIndex: number): number {
   const count = GLOBAL_LEGS.length, before = (stationIndex + count - 1) % count
   const runs = (leg: number) => WORLD_LEG_WAYPOINTS[leg].length > 0
-  if (isStationOpen(stationIndex) && !isStationOpen(stationIndex + 1) && isStationOpen(before)) return before
+  if (isStationOpen(stationIndex)) {
+    if (isStationOpen(stationIndex + 1)) return stationIndex
+    if (isStationOpen(before)) return before
+  }
   return !runs(stationIndex) && runs(before) ? before : stationIndex
 }
 

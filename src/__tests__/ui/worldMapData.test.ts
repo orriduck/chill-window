@@ -35,7 +35,7 @@ describe('the train on the map', () => {
       const end = interpolateLegGeoPosition(legIdx, 1)
       expect(start.lon).toBeCloseTo(fromStation.lonDeg, 2)
       expect(start.lat).toBeCloseTo(fromStation.latDeg, 2)
-      if (fromStation.id === 'boston-south' || toStation.id === 'boston-south') {
+      if (fromStation.id === 'boston-south') {
         expect(end).toEqual(start)
         continue
       }
@@ -58,7 +58,7 @@ describe('the leg in view', () => {
     expect(LEG_TOWNS).toHaveLength(GLOBAL_STATION_COUNT)
     expect(LEG_COUNTRIES).toHaveLength(GLOBAL_STATION_COUNT)
     expect(legShownFor(at('sargans'))).toBe(at('sargans'))
-    expect(legShownFor(at('providence'))).toBe(at('new-haven-union'))
+    expect(legShownFor(at('providence'))).toBe(at('providence'))
     expect(legShownFor(at('boston-south'))).toBe(at('boston-south'))
     expect(legShownFor(at('portland-me'))).toBe(at('portland-me'))
     expect(legShownFor(at('freeport'))).toBe(at('freeport'))

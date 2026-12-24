@@ -1,17 +1,24 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { GLOBAL_STATIONS, GLOBAL_STATION_COUNT } from '../world/GlobalRailNetwork'
-import { OPEN_STATION_COUNT, isStationOpen } from '../world/openStations'
+import { GLOBAL_LEGS, GLOBAL_STATIONS, GLOBAL_STATION_COUNT } from '../world/GlobalRailNetwork'
+import { OPEN_STATION_COUNT, headingFrom, isStationOpen } from '../world/openStations'
 import { formatLegMinutes } from './nordicFormat'
 
 const normalize = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
-const ROWS = GLOBAL_STATIONS.map((st) => ({
-  st,
-  numStr: String(st.stationNumber).padStart(3, '0'),
-  localSuffix: st.localName !== st.name && /[^\x00-\x7F]/.test(st.localName) ? st.localName : null,
-  previous: GLOBAL_STATIONS[(st.index + GLOBAL_STATION_COUNT - 1) % GLOBAL_STATION_COUNT].name,
-  legMeta: `${st.realDistanceKm.toLocaleString('en-US')} km · ${formatLegMinutes(st.estimatedMinutes)}`,
-  searchable: normalize(`${st.name} ${st.localName} ${st.country} ${String(st.stationNumber).padStart(3, '0')}`)
-}))
+const ROWS = GLOBAL_STATIONS.map((st) => {
+  const previous = (st.index + GLOBAL_STATION_COUNT - 1) % GLOBAL_STATION_COUNT
+  const heading = headingFrom(st.index, 1)
+  const next = GLOBAL_STATIONS[(st.index + heading + GLOBAL_STATION_COUNT) % GLOBAL_STATION_COUNT]
+  const leg = GLOBAL_LEGS[heading === 1 ? st.index : previous]
+  return {
+    st,
+    numStr: String(st.stationNumber).padStart(3, '0'),
+    localSuffix: st.localName !== st.name && /[^\x00-\x7F]/.test(st.localName) ? st.localName : null,
+    journey: isStationOpen(st.index)
+      ? `${heading === 1 ? 'To' : 'Back to'} ${next.name} · ${leg.realDistanceKm.toLocaleString('en-US')} km · ${formatLegMinutes(leg.estimatedMinutes)}`
+      : `From ${GLOBAL_STATIONS[previous].name} · ${st.realDistanceKm.toLocaleString('en-US')} km · ${formatLegMinutes(st.estimatedMinutes)}`,
+    searchable: normalize(`${st.name} ${st.localName} ${st.country} ${String(st.stationNumber).padStart(3, '0')}`)
+  }
+})
 
 export function filterTimetableRows(query: string) {
   const words = normalize(query).split(/\s+/).filter(Boolean)
@@ -88,7 +95,7 @@ export const AtlasTimetable = memo(function AtlasTimetable({
     listRef.current?.querySelector<HTMLElement>(`[data-station-index="${stationIndex}"]`)?.focus()
   }
 
-  const rowButton = ({ st, numStr, localSuffix, previous, legMeta }: Row) => {
+  const rowButton = ({ st, numStr, localSuffix, journey }: Row) => {
     const isHighlighted = st.index === highlightedIndex
     const isSelected = st.index === (selectedIndex ?? highlightedIndex)
     return (
@@ -111,9 +118,7 @@ export const AtlasTimetable = memo(function AtlasTimetable({
           </span>
           {localSuffix && <span className="atlas-row-local">{localSuffix}</span>}
           <span className="atlas-row-sub">{st.country} · {st.operator}</span>
-          <span className="atlas-leg-meta">{st.id === 'providence'
-            ? 'End of route · Choose another station'
-            : `From ${previous} · ${legMeta}`}</span>
+          <span className="atlas-leg-meta">{journey}</span>
           {visitedSet.has(st.id) && <span className="atlas-stamp-badge">Visited</span>}
         </span>
       </button>

@@ -1,7 +1,7 @@
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { filterTimetableRows } from '../../ui/AtlasTimetable'
+import { AtlasTimetable, filterTimetableRows } from '../../ui/AtlasTimetable'
 import { StandbyOverlay, type StandbyOverlayProps } from '../../ui/StandbyOverlay'
 import { formatClock24, formatSolariEta } from '../../ui/nordicFormat'
 import { GLOBAL_STATIONS } from '../../world/GlobalRailNetwork'
@@ -32,6 +32,17 @@ describe('24-hour civil time', () => {
 })
 
 describe('wayfinding station directory', () => {
+  it('names the open departure from Providence and the return from Brunswick', () => {
+    const providence = GLOBAL_STATIONS.findIndex(st => st.id === 'providence')
+    const html = renderToStaticMarkup(React.createElement(AtlasTimetable, {
+      highlightedIndex: providence, selectedIndex: providence, stationPhase: 'dwelling', visitedSet: new Set<string>()
+    }))
+    const row = (id: string) => html.match(new RegExp(`<button[^>]*data-station-row="${id}"[\\s\\S]*?</button>`))?.[0]
+    expect(row('providence')).toContain('To Boston South Station')
+    expect(row('providence')).not.toContain('End of route')
+    expect(row('brunswick')).toContain('Back to Freeport')
+  })
+
   it('finds countries and local names, ignoring accents and case without changing route order', () => {
     const zurich = filterTimetableRows(' ZURICH ')
     expect(zurich.map(({ st }) => st.id)).toContain('zurich-hb')
