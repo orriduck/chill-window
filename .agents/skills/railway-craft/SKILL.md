@@ -116,5 +116,9 @@ node scripts/probe-track-joins.mjs --url http://127.0.0.1:5297/ --station <id> -
 Kept lessons:
 
 - The half-cylinder hood of a signal turns by −π/2 about X to stand above the lens. The mast ends below the glass (`signalStyles.ts`).
-- The lounge at the rear sits 283 m behind the train reference. Keep the fence through its rear fade, and the 4 m shoulder segment on the same post grid as its deck (`RailwayContinuity.ts`).
+- The last coach sits far behind the train reference (`TERMINUS_CAR_COUNT`). Keep the fence through its rear fade, and the 4 m shoulder segment on the same post grid as its deck (`RailwayContinuity.ts`).
 - On a reversing station take the rail height of the right branch (`KitTrackPlacer.railY`). The other branch gave a step of up to 3.36 m.
+- The train runs back with `heading = -1`: `s` goes down and no car changes its place. Ask `StationMotion.distanceToStop()` for the way left; `stopS - s` is wrong on the way back and at a reversing station.
+- `TrainConsist.reversed` tells which end leads (lamps, rain, seat labels). The order of the cars along `s` is a different thing (`flipped`).
+- The loaded window is longer ahead than behind. New streaming code must turn with `spline.heading`, or the scenery ahead appears late on the way back.
+- The Boston stops were surveyed for 16 cars (`BOSTON_SURVEY_CAR_COUNT`). With the real car count the Worcester route does not load. Fit the stops again when that section opens.

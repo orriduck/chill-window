@@ -7,7 +7,6 @@ export interface AudioEntrySoundscape {
   setRadioChannel(channel: RadioChannelId | null): void
   unlockAndUnmute(railsVol?: number, radioVol?: number): Promise<boolean>
   setMuted(muted: boolean): void
-  playStationChime(kind: 'arrival' | 'departure'): void
 }
 
 export interface AudioEntryStoreSnapshot {
@@ -26,13 +25,13 @@ export interface EngineAudioController {
   prewarmIfAllowed(): void
   prime(opts?: { muted?: boolean }): void
   enterRide(opts?: { muted?: boolean }): void
-  toggleAudio(): void
+  /** A slider moved: tries again where the browser refused the sound at entry. */
+  volumeMoved(): void
   toggleBackgroundTrack(channel: RadioChannelId): void
-  unmuteAudio(withChime: boolean): void
 }
 
 /**
- * Coordinates Web Audio boot prewarm, ride entry unlock, and sound toggles.
+ * Coordinates Web Audio boot prewarm, ride entry unlock, and background tracks.
  * When `?mute=1` (or `?mute=true`) is present in the URL, audio remains strictly
  * muted and `AudioContext` / `unlockAndUnmute` are never invoked.
  */
@@ -44,7 +43,7 @@ export function createEngineAudioController(deps: {
 }): EngineAudioController {
   const forceMuted = resolveMutedPreviewMode(deps.search)
 
-  const unmuteAudio = (withChime: boolean): void => {
+  const unmuteAudio = (): void => {
     if (forceMuted) return
     const s = deps.getStore()
     deps.soundscape.setRadioChannel(s.radioChannel)
@@ -53,11 +52,10 @@ export function createEngineAudioController(deps: {
       latest.setAudioUnlocked(ok)
       if (ok) {
         latest.setAudioMuted(false)
-        if (withChime) deps.soundscape.playStationChime('arrival')
       } else {
         latest.setAudioMuted(true)
         deps.soundscape.setMuted(true)
-        latest.showToast('Audio unavailable — click Sound to retry')
+        latest.showToast('Audio unavailable — move a Sound slider to retry')
       }
     })
   }
@@ -72,24 +70,16 @@ export function createEngineAudioController(deps: {
     },
     enterRide: (opts?: { muted?: boolean }) => {
       if (forceMuted || opts?.muted) return
-      if (deps.getStore().audioMuted) unmuteAudio(false)
+      if (deps.getStore().audioMuted) unmuteAudio()
     },
-    toggleAudio: () => {
-      if (forceMuted) return
-      const s = deps.getStore()
-      if (s.audioMuted) {
-        unmuteAudio(true)
-      } else {
-        s.setAudioMuted(true)
-        deps.soundscape.setMuted(true)
-      }
+    volumeMoved: () => {
+      if (!forceMuted && deps.getStore().audioMuted) unmuteAudio()
     },
     toggleBackgroundTrack: (channel: RadioChannelId) => {
       const s = deps.getStore()
       s.setRadioChannel(s.radioChannel === channel ? null : channel)
       deps.persistJourneySnapshot()
-      if (!forceMuted && s.audioMuted) unmuteAudio(false)
-    },
-    unmuteAudio
+      if (!forceMuted && s.audioMuted) unmuteAudio()
+    }
   }
 }

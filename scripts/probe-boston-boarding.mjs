@@ -67,14 +67,18 @@ try {
     await page.waitForFunction(() => window.boarding.committed())
   }
   const pickDot = async () => {
+    // The map opens on one leg; a click on open map shows the whole route.
+    await page.locator('.atlas-world-svg').click({ position: { x: 12, y: 12 } })
+    await page.waitForTimeout(1200)
     const dot = page.locator('.atlas-world-svg [data-station-id="boston-south"] .atlas-station-dot').first()
     await dot.waitFor()
     const pt = await dot.boundingBox()
     await page.mouse.click(pt.x + pt.width / 2, pt.y + pt.height / 2)
+    await page.locator('[data-atlas-start]').click()
     await action('board').waitFor()
   }
   const south = 'Boston South Station'
-  const url = server.resolvedUrls.local[0] + '?mute=1'
+  const url = server.resolvedUrls.local[0] + '?mute=1&stations=all'
   await page.goto(url)
   await ready()
   await action('continue').click()
@@ -101,20 +105,20 @@ try {
   })
   await page.route('**/boston-terminal.glb*', route => route.fulfill({ status: 503, body: '' }), { times: 1 })
   await action('choose-station').click()
-  await row('boston-south').click()
+  await row('boston-south').click(); await page.locator('[data-atlas-start]').click()
   await page.getByRole('alert').filter({ hasText: 'Track 4 unavailable' }).waitFor()
   assert.equal(await action('board').isDisabled(), true)
   await action('cancel').click()
   assert.deepEqual((await station(portland, false)).save, legacy.save)
   await page.evaluate(() => window.boarding.delayDecode())
   await action('choose-station').click()
-  await row('boston-south').click()
+  await row('boston-south').click(); await page.locator('[data-atlas-start]').click()
   await page.waitForFunction(() => window.boarding.held())
   assert.equal(await action('board').isDisabled(), true)
   await action('cancel').click()
   assert.deepEqual((await station(portland, false)).save, legacy.save)
   await action('choose-station').click()
-  await row('boston-south').click()
+  await row('boston-south').click(); await page.locator('[data-atlas-start]').click()
   await page.waitForFunction(() => document.querySelector('[data-entry-action="board"]')?.disabled === false)
   await page.evaluate(() => window.boarding.release())
   await page.waitForFunction(() => window.boarding.disposed())
@@ -123,7 +127,7 @@ try {
   await action('cancel').click()
   assert.deepEqual((await station(portland, false)).save, legacy.save)
   await action('choose-station').click()
-  await row('boston-south').click()
+  await row('boston-south').click(); await page.locator('[data-atlas-start]').click()
   await board()
   assert.equal((await station(south, true)).save.boston.route, 'south-nec-v1')
   // Migration is visible before Continue. A preview, even fully loaded,
@@ -142,7 +146,7 @@ try {
     await page.evaluate(() => window.boarding.adjustVolume())
     if (s === limits.south) {
       await action('choose-station').click()
-      await row('portland-me').click()
+      await row('portland-me').click(); await page.locator('[data-atlas-start]').click()
       await page.waitForFunction(() => document.querySelector('[data-entry-action="board"]')?.disabled === false)
       await action('cancel').click()
       await station(south, true)
@@ -166,7 +170,7 @@ try {
   }
   await open()
   assert.doesNotMatch(await row('portland-me').textContent(), /From Boston/)
-  await row('providence').click()
+  await row('providence').click(); await page.locator('[data-atlas-start]').click()
   await board()
   const end = await station('Providence', false)
   assert.equal(end.ended, true)
@@ -186,7 +190,7 @@ try {
   await row('portland-me').waitFor()
   assert.ok((await state()).mapOK)
   assert.match(await row('boston-south').textContent(), /Track 4 · Back Bay → Route 128/)
-  await row('portland-me').click()
+  await row('portland-me').click(); await page.locator('[data-atlas-start]').click()
   await board()
   assert.equal((await station('Portland (ME)', false)).save.boston, undefined)
   await open()

@@ -18,10 +18,10 @@ const CARRIAGE_CHIPS: readonly {
   label: string
   Icon: React.FC<{ size?: number }>
 }[] = [
-  { id: 'lounge', code: '02', label: 'Car 02 · 1st Class', Icon: IconCarLounge },
-  { id: 'sleeper', code: '04', label: 'Car 04 · Nightjet Sleeper', Icon: IconCarSleeper },
-  { id: 'deluxe', code: '05', label: 'Car 05 · Deluxe Suite', Icon: IconCarDeluxe },
-  { id: 'bistro', code: '07', label: 'Car 07 · SBB Restaurant', Icon: IconCarBistro }
+  { id: 'deluxe', code: '01', label: 'Car 01 · Deluxe Suite', Icon: IconCarDeluxe },
+  { id: 'sleeper', code: '02', label: 'Car 02 · Private Sleeper', Icon: IconCarSleeper },
+  { id: 'bistro', code: '05', label: 'Car 05 · SBB Restaurant', Icon: IconCarBistro },
+  { id: 'lounge', code: '06', label: 'Car 06 · 1st Class', Icon: IconCarLounge }
 ] as const
 
 /**

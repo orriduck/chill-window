@@ -10,8 +10,7 @@ function createSpySoundscape() {
     prewarmAudioDevice: vi.fn(),
     setRadioChannel: vi.fn(),
     unlockAndUnmute: vi.fn(async () => true),
-    setMuted: vi.fn(),
-    playStationChime: vi.fn()
+    setMuted: vi.fn()
   } satisfies AudioEntrySoundscape
 }
 
@@ -38,7 +37,7 @@ describe('Muted preview mode (?mute=1) & browser launcher defaults', () => {
       })
       ctrl.prewarmIfAllowed()
       ctrl.enterRide()
-      ctrl.toggleAudio()
+      ctrl.volumeMoved()
       await Promise.resolve()
 
       expect(audioCtor).not.toHaveBeenCalled()
@@ -75,26 +74,18 @@ describe('Muted preview mode (?mute=1) & browser launcher defaults', () => {
     expect(soundscape.unlockAndUnmute).not.toHaveBeenCalled()
     expect(useTrainStore.getState().audioMuted).toBe(true)
 
-    // Normal player boot + entry click unlocks & unmutes train sound (no arrival chime)
+    // Normal player boot + entry click unlocks & unmutes train sound
     ctrl.prewarmIfAllowed()
     expect(soundscape.prewarmAudioDevice).toHaveBeenCalledTimes(1)
 
     ctrl.enterRide()
     await Promise.resolve()
     expect(soundscape.unlockAndUnmute).toHaveBeenCalledTimes(1)
-    expect(soundscape.playStationChime).not.toHaveBeenCalled()
     expect(useTrainStore.getState().audioMuted).toBe(false)
     expect(useTrainStore.getState().audioUnlocked).toBe(true)
 
-    // Toggle off mutes, toggle back on unmutes with chime
-    ctrl.toggleAudio()
-    expect(useTrainStore.getState().audioMuted).toBe(true)
-    expect(soundscape.setMuted).toHaveBeenCalledWith(true)
-
-    ctrl.toggleAudio()
-    await Promise.resolve()
-    expect(soundscape.unlockAndUnmute).toHaveBeenCalledTimes(2)
-    expect(soundscape.playStationChime).toHaveBeenCalledWith('arrival')
-    expect(useTrainStore.getState().audioMuted).toBe(false)
+    // A slider moves: the sound already plays, so nothing unlocks again
+    ctrl.volumeMoved()
+    expect(soundscape.unlockAndUnmute).toHaveBeenCalledTimes(1)
   })
 })

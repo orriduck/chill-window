@@ -60,8 +60,7 @@ export function advanceMotionInBackground(
       continue
     }
 
-    const nextSt = motion.getNextStation()
-    const dist = nextSt.stopS - motion.s
+    const dist = motion.distanceToStop()
 
     // Open-line cruising far from the next approach zone: fast-forward smoothly without overshooting
     if (
@@ -73,7 +72,7 @@ export function advanceMotionInBackground(
       const safeDist = dist - (APPROACH_TRIGGER_M + 200)
       const skipSec = Math.min(remaining, safeDist / cruiseMs)
       if (skipSec > 0.5) {
-        motion.s += cruiseMs * skipSec
+        motion.advance(cruiseMs * skipSec)
         remaining -= skipSec
         continue
       }

@@ -266,6 +266,8 @@ export class PassingTrainSystem {
   private activeSpec: TrainModelSpec = getPlayerFlagshipSpec()
   private active = false
   private headS = 0
+  /** The way of the player's train when this one came: it runs against it. */
+  private way: 1 | -1 = 1
   private whooshFiredThisPass = false
   private cooldownSec = 26 // First encounter arrives ~26s into open mainline cruise, then 35-50s
   private seedState = 0x51a7c3
@@ -423,7 +425,8 @@ export class PassingTrainSystem {
       this.setRegionContext(region)
     }
     this.active = true
-    this.headS = trainS + leadAheadM
+    this.way = spline.heading
+    this.headS = trainS + this.way * leadAheadM
     this.whooshFiredThisPass = leadAheadM < 18
     this.group.visible = true
     this.viewFrustum = null
@@ -461,7 +464,8 @@ export class PassingTrainSystem {
         if (this.cooldownSec <= 0) {
           if (region) this.setRegionContext(region)
           this.active = true
-          this.headS = trainS + PASSING_TRAIN_SPAWN_AHEAD_M
+          this.way = spline.heading
+          this.headS = trainS + this.way * PASSING_TRAIN_SPAWN_AHEAD_M
           this.whooshFiredThisPass = false
           this.group.visible = true
         }
@@ -470,11 +474,11 @@ export class PassingTrainSystem {
 
     if (this.active) {
       const prevHeadS = this.headS
-      this.headS -= PASSING_TRAIN_SPEED_MS * Math.max(0, dt)
+      this.headS -= this.way * PASSING_TRAIN_SPEED_MS * Math.max(0, dt)
 
       // Fire Doppler aerodynamic whoosh right as the oncoming nose sweeps past the player's carriage (+18m)!
-      const passThresholdS = trainS + 18.0
-      if (!this.whooshFiredThisPass && prevHeadS >= passThresholdS && this.headS <= passThresholdS) {
+      const passThresholdS = trainS + this.way * 18.0
+      if (!this.whooshFiredThisPass && this.way * (prevHeadS - passThresholdS) >= 0 && this.way * (this.headS - passThresholdS) <= 0) {
         this.whooshFiredThisPass = true
         this.whooshesTriggered += 1
         triggeredWhoosh = true
@@ -482,8 +486,8 @@ export class PassingTrainSystem {
         whooshIntensity = THREE.MathUtils.clamp(closingKmh / 350, 0.72, 1.25)
       }
 
-      const tailS = this.headS + (PASSING_TRAIN_CAR_COUNT - 1) * CARRIAGE_PITCH_M
-      if (tailS < trainS - PASSING_TRAIN_DESPAWN_BEHIND_M) {
+      const tailS = this.headS + this.way * (PASSING_TRAIN_CAR_COUNT - 1) * CARRIAGE_PITCH_M
+      if (this.way * (tailS - trainS) < -PASSING_TRAIN_DESPAWN_BEHIND_M) {
         this.active = false
         this.group.visible = false
         this.encountersCompleted += 1
@@ -522,10 +526,9 @@ export class PassingTrainSystem {
     let coachIdx = 0
     let locoIdx = 0
     for (let i = 0; i < PASSING_TRAIN_CAR_COUNT; i++) {
-      // Head car is at `headS`, trailing cars extend in `+s` behind it as the train runs in `-s`!
-      const carS = this.headS + i * CARRIAGE_PITCH_M
-      const frontS = carS - BOGIE_OFFSET_Z // Nose points toward `-s` (approaching player!)
-      const rearS = carS + BOGIE_OFFSET_Z
+      const carS = this.headS + this.way * i * CARRIAGE_PITCH_M
+      const frontS = carS - this.way * BOGIE_OFFSET_Z
+      const rearS = carS + this.way * BOGIE_OFFSET_Z
       this.sampleTrack2Bogie(spline, frontS, this.tmpFront)
       this.sampleTrack2Bogie(spline, rearS, this.tmpRear)
       const midSmp = spline.sampleLocal(carS)

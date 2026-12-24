@@ -478,6 +478,8 @@ const AUTO_REBASE_JUMP_M = 120_000
 
 export class WorldSpline {
   public bostonDeparture = false
+  /** `-1` while the train runs back along the route. */
+  public heading: 1 | -1 = 1
   public portland: import('./boston/portland/route').PortlandRoute | null = null
   private readonly positiveKnots = new KnotArray(2048)
   private readonly negativeKnots = new KnotArray(1024)

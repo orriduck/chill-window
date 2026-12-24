@@ -1,7 +1,6 @@
 import React from 'react'
 import { useTrainStore } from '../store/trainStore'
 import { RADIO_CHANNELS, type RadioChannelId } from '../audio/radioChannels'
-import { IconAudio, IconAudioMuted } from './HudIcons'
 import { SelectedShape } from './SelectedShape'
 import {
   IconClose,
@@ -28,7 +27,6 @@ const TRACK_SHORT: Record<RadioChannelId, string> = {
 }
 
 export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
-  const audioMuted = useTrainStore((s) => s.audioMuted)
   const railsVolume = useTrainStore((s) => s.railsVolume)
   const radioVolume = useTrainStore((s) => s.radioVolume)
   const radioChannel = useTrainStore((s) => s.radioChannel)
@@ -46,18 +44,6 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
       <div className="compact-drawer-bar">
         <span className="sign-category"><IconMusic size={23} /></span>
         <span className="popover-title">Sound</span>
-        <button
-          className={`compact-toggle-chip ${!audioMuted ? 'active' : ''}`}
-          onClick={() => actions.toggleAudio?.()}
-          aria-pressed={!audioMuted}
-          aria-label={audioMuted ? 'Unmute Audio' : 'Mute Audio'}
-          title={audioMuted ? 'Audio Muted' : 'Audio Active'}
-        >
-          <span key={String(audioMuted)} className="swap-in">
-            {audioMuted ? <IconAudioMuted size={14} /> : <IconAudio size={14} />}
-            {audioMuted ? 'Muted' : 'Sound On'}
-          </span>
-        </button>
         <button className="compact-close-btn" onClick={onClose} aria-label="Close Sound">
           <IconClose size={14} />
         </button>

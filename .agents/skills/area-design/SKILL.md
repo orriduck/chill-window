@@ -114,6 +114,15 @@ If D is good enough today, do B, C and E first. The rider sees the throat longer
 - Generated files (`src/generated/*`, packs) are never merged by hand: rebase and bake again.
 - One worker: the PR raises the version in its last commit (`npm run version:bump`). More workers: leave the version alone; `npm run merge:pr` sets it at the merge.
 
+## Open a station
+
+- A finished station opens with one id in `src/world/openStations.ts`, next to an open one. A section needs two stations or more.
+- `?stations=all` opens every station and restores the ride around the world. Use it to look at a closed station.
+- The map line of a leg changes from generated to real by itself when `MEASURED_LINES` covers it. `node tools/world-map/build.mjs DIR` draws the lines again.
+- Rail data: Overture Maps answers one small box at a time in seconds. One query for all boxes, or Overpass, takes too long. Keep each finished box on disk.
+- Take all rails, not only `usage=main`: the station throats are missing there. Refuse a way that is over 1.4 times the length of the leg: it took another line.
+- `vite preview` keeps the old `index.html` after a build. Restart it, or the page stays on the first picture.
+
 ## Learn
 
 Tests follow the test rule in [`AGENTS.md`](../../../AGENTS.md). If two areas hit the same gap, make it a shared step. A fact about one station goes in `NOTES.md` or its card. Add no diary to any skill. Keep this file under 120 lines: replace text, do not add.

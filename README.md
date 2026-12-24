@@ -1,6 +1,6 @@
 # Chill Window
 
-**A train window that never stops.** Sit in a quiet Nordic carriage and watch the world go by: a <!-- docs:begin car-count -->16<!-- docs:end car-count -->-car express on a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop around the planet, at real distance, real local time and real sunlight. It runs in your browser.
+**A train window that never stops.** Sit in a quiet Nordic carriage and watch the world go by: a <!-- docs:begin car-count -->8<!-- docs:end car-count -->-car express on a <!-- docs:begin circuit-km -->44,771<!-- docs:end circuit-km --> km loop around the planet, at real distance, real local time and real sunlight. It runs in your browser.
 
 **[Ride now →](https://chill-window.orriduck.workers.dev)**
 
@@ -69,10 +69,10 @@ Version <!-- docs:begin version -->2.4.286<!-- docs:end version --> runs <!-- do
 ## Your carriage
 
 <!-- docs:begin interiors -->
-- **Car 02 · 1st Class Saloon** (`lounge`, 4 camera seats)
-- **Car 04 · Nightjet Sleeper** (`sleeper`, 4 camera seats)
-- **Car 05 · Deluxe Suite** (`deluxe`, 3 camera seats)
-- **Car 07 · SBB Restaurant** (`bistro`, 2 camera seats)
+- **Car 01 · Deluxe Suite** (`deluxe`, 3 camera seats)
+- **Car 02 · Private Sleeper** (`sleeper`, 4 camera seats)
+- **Car 05 · SBB Restaurant** (`bistro`, 2 camera seats)
+- **Car 06 · 1st Class Saloon** (`lounge`, 4 camera seats)
 <!-- docs:end interiors -->
 
 ## Controls
@@ -86,7 +86,6 @@ Version <!-- docs:begin version -->2.4.286<!-- docs:end version --> runs <!-- do
 | Click interior object (`Window`) | Toggle Cabin Lamps, Ambient Cove, Motorized Window Shades, Berth Privacy Curtains, Compartment Sliding Doors, pour fresh Coffee/Tea steam, write in Travel Journal, or switch seats |
 | Drag | Freelook (`Window`) · orbit around the train (`Exterior`) |
 | `R` / Double-click | Recenter camera |
-| `M` | Toggle Sound |
 | `Esc` | Close active popover or modal |
 | `Shift+Alt+D` / `?debug=1` | Toggle gated Developer controls (`Display Clarity` & `Cruise Speed`) inside the Cabin Menu |
 <!-- docs:end shortcuts -->

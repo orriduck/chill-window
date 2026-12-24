@@ -1,215 +1,53 @@
 /**
- * Natural Earth 110m vector land silhouettes + authoritative 23-station OSM global rail
- * geographic polylines, antimeridian splitting, and live train beacon interpolation.
+ * Global rail geographic polylines, map views of one leg and of the whole route, and live train
+ * beacon interpolation. Land and borders are in `generated/worldShapes.ts`.
  *
  * Strictly imported ONLY by the lazy-loaded `RouteAtlasModal.tsx` chunk so 0 KB is added
  * to the initial boot JS bundle.
  */
-import { GLOBAL_LEGS, GLOBAL_STATIONS, type LegKind } from '../world/GlobalRailNetwork'
+import { LEG_LINES, LEG_LINE_UNITS } from '../generated/legLines'
+import { MEASURED_LINES } from '../generated/lines'
+import { GLOBAL_LEGS, GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
+import { isStationOpen } from '../world/openStations'
+import { projectLonLat, turned, type MapPoint2D } from './worldProjection'
 
-export const WORLD_MAP_WIDTH = 1200
-export const WORLD_MAP_HEIGHT = 580
-export const WORLD_LON_MIN = -180
-export const WORLD_LON_MAX = 180
-export const WORLD_LAT_MAX = 82
-export const WORLD_LAT_MIN = -56
-const WORLD_LAT_SPAN = WORLD_LAT_MAX - WORLD_LAT_MIN
+export { projectLonLat }
 
 export type GeoCoord = readonly [lon: number, lat: number]
-
-export interface MapPoint2D {
-  x: number
-  y: number
-}
-
-export interface WorldHubLabelSpec {
-  stationId: string
-  label: string
-  dx: number
-  dy: number
-  anchor: 'start' | 'middle' | 'end'
-}
-
-export interface WorldGraticuleLine {
-  id: string
-  kind: 'lat' | 'lon'
-  deg: number
-  label: string
-  emphasis?: 'equator' | 'arctic' | 'standard'
-}
-
-export interface WorldSubseaOverlay {
-  id: string
-  legIndex: number
-  label: string
-  points: readonly GeoCoord[]
-}
-
-/**
- * Equirectangular projection matching the Natural Earth 110m land silhouettes
- * across lon [-180, +180] and habitable latitude [+82°N .. -56°S] inside 1200x580.
- */
-export function projectLonLat(lon: number, lat: number): MapPoint2D {
-  const clampedLon = Math.max(WORLD_LON_MIN, Math.min(WORLD_LON_MAX, lon))
-  const clampedLat = Math.max(WORLD_LAT_MIN, Math.min(WORLD_LAT_MAX, lat))
-  return {
-    x: ((clampedLon - WORLD_LON_MIN) / 360) * WORLD_MAP_WIDTH,
-    y: ((WORLD_LAT_MAX - clampedLat) / WORLD_LAT_SPAN) * WORLD_MAP_HEIGHT
-  }
-}
 
 export function formatSvgPolylinePath(coords: readonly GeoCoord[]): string {
   if (coords.length === 0) return ''
   let d = ''
   for (let i = 0; i < coords.length; i++) {
     const pt = projectLonLat(coords[i][0], coords[i][1])
-    const x = Math.round(pt.x * 10) / 10
-    const y = Math.round(pt.y * 10) / 10
+    const x = Math.round(pt.x * 1000) / 1000
+    const y = Math.round(pt.y * 1000) / 1000
     d += i === 0 ? `M${x},${y}` : `L${x},${y}`
   }
   return d
 }
 
-/**
- * Split any geographic polyline at the ±180° antimeridian so EVERY resulting sub-segment
- * satisfies `|lon2 - lon1| <= 180` and ZERO stray horizontal streaks cross the map.
- */
-export function splitAntimeridianPolyline(points: readonly GeoCoord[]): GeoCoord[][] {
-  if (points.length === 0) return []
-  const segments: GeoCoord[][] = []
-  let current: GeoCoord[] = [points[0]]
-
-  for (let i = 1; i < points.length; i++) {
-    const [lon1, lat1] = points[i - 1]
-    const [lon2, lat2] = points[i]
-    const dlon = lon2 - lon1
-
-    if (Math.abs(dlon) <= 180) {
-      current.push([lon2, lat2])
-    } else if (dlon < -180) {
-      // Eastbound crossing from +180° to -180° (e.g. Anadyr +177.50°E -> Alaska -168.01°W)
-      const lon2Unwrapped = lon2 + 360
-      const span = lon2Unwrapped - lon1
-      const frac = span > 1e-6 ? (180 - lon1) / span : 0.5
-      const crossLat = lat1 + (lat2 - lat1) * frac
-      current.push([180, crossLat])
-      segments.push(current)
-      current = [
-        [-180, crossLat],
-        [lon2, lat2]
-      ]
-    } else {
-      // Westbound crossing from -180° to +180°
-      const lon2Unwrapped = lon2 - 360
-      const span = lon2Unwrapped - lon1
-      const frac = Math.abs(span) > 1e-6 ? (-180 - lon1) / span : 0.5
-      const crossLat = lat1 + (lat2 - lat1) * frac
-      current.push([-180, crossLat])
-      segments.push(current)
-      current = [
-        [180, crossLat],
-        [lon2, lat2]
-      ]
-    }
-  }
-
-  if (current.length > 0) {
-    segments.push(current)
-  }
-  return segments
-}
-
-export const WORLD_GRATICULES: readonly WorldGraticuleLine[] = [
-  { id: 'lat-arctic', kind: 'lat', deg: 66.5, label: '66.5°N', emphasis: 'arctic' },
-  { id: 'lat-60n', kind: 'lat', deg: 60, label: '60°N', emphasis: 'standard' },
-  { id: 'lat-30n', kind: 'lat', deg: 30, label: '30°N', emphasis: 'standard' },
-  { id: 'lat-eq', kind: 'lat', deg: 0, label: '0° EQ', emphasis: 'equator' },
-  { id: 'lat-30s', kind: 'lat', deg: -30, label: '30°S', emphasis: 'standard' },
-  { id: 'lon-120w', kind: 'lon', deg: -120, label: '120°W', emphasis: 'standard' },
-  { id: 'lon-60w', kind: 'lon', deg: -60, label: '60°W', emphasis: 'standard' },
-  { id: 'lon-0', kind: 'lon', deg: 0, label: '0°', emphasis: 'standard' },
-  { id: 'lon-60e', kind: 'lon', deg: 60, label: '60°E', emphasis: 'standard' },
-  { id: 'lon-120e', kind: 'lon', deg: 120, label: '120°E', emphasis: 'standard' }
-]
-
-export const TERMINUS_SPUR_DEG = 1.6
-
-/** Map point where a terminus spur leaves the through line: off the station into the bend between its two legs. */
-export function terminusJunction(stationIndex: number): GeoCoord {
-  const n = GLOBAL_STATIONS.length
-  const st = GLOBAL_STATIONS[stationIndex]
-  const k = Math.cos((st.latDeg * Math.PI) / 180)
-  const unit = (o: (typeof GLOBAL_STATIONS)[number]): [number, number] => {
-    const dlon = ((((o.lonDeg - st.lonDeg) % 360) + 540) % 360) - 180
-    const x = dlon * k, y = o.latDeg - st.latDeg
-    const l = Math.hypot(x, y) || 1
-    return [x / l, y / l]
-  }
-  const a = unit(GLOBAL_STATIONS[(stationIndex - 1 + n) % n])
-  const b = unit(GLOBAL_STATIONS[(stationIndex + 1) % n])
-  let dx = a[0] + b[0], dy = a[1] + b[1]
-  if (Math.hypot(dx, dy) < 0.2) [dx, dy] = [-b[1], b[0]]
-  const l = Math.hypot(dx, dy)
-  return [st.lonDeg + ((dx / l) * TERMINUS_SPUR_DEG) / k, st.latDeg + (dy / l) * TERMINUS_SPUR_DEG]
-}
-
-/**
- * Authoritative 1:1 dense global railway leg polylines indexed by `GlobalRailNetwork` `legIndex`
- * (`0 .. GLOBAL_LEGS.length - 1`), derived directly from the ~190 real station coordinates so
- * every intermediate station and subsea crossing renders along its exact geographic corridor!
- */
+/** Way of the rails of each leg by `legIndex`, from station to station. Longitudes stay within ±180°. */
 export const WORLD_LEG_WAYPOINTS: readonly (readonly GeoCoord[])[] = GLOBAL_LEGS.map((leg) => {
   // Keep index slots stable without drawing or interpolating the retired legs.
   if (leg.fromStationId === 'boston-south' || leg.toStationId === 'boston-south') return []
-  const fromSt = GLOBAL_STATIONS[leg.fromStationIndex]
-  const toSt = GLOBAL_STATIONS[leg.toStationIndex]
-  const pts: GeoCoord[] = [[fromSt.lonDeg, fromSt.latDeg]]
-  if (fromSt.isTerminus) pts.push(terminusJunction(leg.fromStationIndex))
-  if (toSt.isTerminus) pts.push(terminusJunction(leg.toStationIndex))
-  pts.push([toSt.lonDeg, toSt.latDeg])
-  return pts
+  const steps = LEG_LINES[leg.index].split(' ').map(Number), points: GeoCoord[] = []
+  let lon = 0, lat = 0
+  for (let i = 0; i < steps.length; i += 2) {
+    lon += steps[i]
+    lat += steps[i + 1]
+    points.push([wrapLon180(lon / LEG_LINE_UNITS), lat / LEG_LINE_UNITS])
+  }
+  const from = GLOBAL_STATIONS[leg.fromStationIndex], to = GLOBAL_STATIONS[leg.toStationIndex]
+  return [[from.lonDeg, from.latDeg], ...points.slice(1, -1), [to.lonDeg, to.latDeg]]
 })
 
-/**
- * Dedicated subsea overlay list (derived directly from all subsea-tunnel legs in `GLOBAL_LEGS`
- * so subsea bores are cleanly queryable and rendered in crisp SBB signal-red dashed strokes).
- */
-export const WORLD_SUBSEA_OVERLAYS: readonly WorldSubseaOverlay[] = GLOBAL_LEGS
-  .filter((leg) => leg.legKind === 'subsea-tunnel')
-  .map((leg) => {
-    const fromSt = GLOBAL_STATIONS[leg.fromStationIndex]
-    const toSt = GLOBAL_STATIONS[leg.toStationIndex]
-    return {
-      id: `subsea-${leg.fromStationId}-${leg.toStationId}`,
-      legIndex: leg.index,
-      label: leg.specialLinkLabel ?? `${fromSt.name} – ${toSt.name} Subsea Tunnel`,
-      points: [
-        [fromSt.lonDeg, fromSt.latDeg],
-        [toSt.lonDeg, toSt.latDeg]
-      ] as const
-    }
-  })
-
-/**
- * Non-overlapping curated world hub labels across the 1200x580 canvas.
- */
-export const MAJOR_HUB_LABELS: readonly WorldHubLabelSpec[] = [
-  { stationId: 'zurich-hb', label: 'Zürich', dx: 9, dy: -11, anchor: 'start' },
-  { stationId: 'istanbul-marmaray', label: 'İstanbul', dx: -8, dy: 17, anchor: 'end' },
-  { stationId: 'almaty-2', label: 'Almaty', dx: 0, dy: 18, anchor: 'middle' },
-  { stationId: 'shanghai-hongqiao', label: 'Shanghai', dx: 10, dy: 13, anchor: 'start' },
-  { stationId: 'beijing-south', label: 'Beijing', dx: -10, dy: -8, anchor: 'end' },
-  { stationId: 'sapporo-station', label: 'Sapporo', dx: 10, dy: 8, anchor: 'start' },
-  { stationId: 'anadyr-boreal', label: 'Anadyr', dx: -10, dy: -9, anchor: 'end' },
-  { stationId: 'vancouver-pacific', label: 'Vancouver', dx: 10, dy: -10, anchor: 'start' },
-  { stationId: 'seattle-king-street', label: 'Seattle', dx: -10, dy: 6, anchor: 'end' },
-  { stationId: 'san-francisco-bay', label: 'SFO', dx: -10, dy: 12, anchor: 'end' },
-  { stationId: 'chicago-union', label: 'Chicago', dx: -8, dy: -11, anchor: 'end' },
-  { stationId: 'new-york-penn', label: 'NYC', dx: -8, dy: 17, anchor: 'end' },
-  { stationId: 'boston-south', label: 'Boston', dx: 10, dy: -8, anchor: 'start' },
-  { stationId: 'edinburgh-waverley', label: 'Edinburgh', dx: -10, dy: -8, anchor: 'end' },
-  { stationId: 'paris-gare-de-lyon', label: 'Paris', dx: -10, dy: 14, anchor: 'end' }
-]
+/** The stations with a name where the whole route is in view. */
+export const MAJOR_HUB_IDS: ReadonlySet<string> = new Set([
+  'zurich-hb', 'istanbul-marmaray', 'almaty-2', 'shanghai-hongqiao', 'beijing-south', 'sapporo-station', 'anadyr-boreal',
+  'vancouver-pacific', 'seattle-king-street', 'san-francisco-bay', 'chicago-union', 'new-york-penn', 'boston-south',
+  'edinburgh-waverley', 'paris-gare-de-lyon'
+])
 
 export const SHORT_STATION_LABELS: Readonly<Record<string, string>> = {
   'zurich-hb': 'Zürich',
@@ -237,53 +75,10 @@ export const SHORT_STATION_LABELS: Readonly<Record<string, string>> = {
   'paris-gare-de-lyon': 'Paris'
 }
 
-export interface RenderedWorldLeg {
-  legIndex: number
-  fromStationId: string
-  toStationId: string
-  legKind: LegKind
-  segments: readonly (readonly GeoCoord[])[]
-  svgPaths: readonly string[]
-}
-
-export const WORLD_RENDERED_LEGS: readonly RenderedWorldLeg[] = WORLD_LEG_WAYPOINTS.map(
-  (waypoints, legIndex) => {
-    const leg = GLOBAL_LEGS[legIndex]
-    const segments = splitAntimeridianPolyline(waypoints)
-    return {
-      legIndex,
-      fromStationId: leg.fromStationId,
-      toStationId: leg.toStationId,
-      legKind: leg.legKind,
-      segments,
-      svgPaths: segments.map((seg) => formatSvgPolylinePath(seg))
-    }
-  }
-)
-
 /** Pre-projected 2D SVG coordinates indexed by `station.index` (computed once per module load). */
 export const WORLD_STATION_POINTS: readonly MapPoint2D[] = GLOBAL_STATIONS.map((st) =>
   projectLonLat(st.lonDeg, st.latDeg)
 )
-
-/** Combined static SVG `d` strings per leg kind (3 paths instead of 190+ `<g><path>` nodes). */
-export const WORLD_STATIC_LEG_PATHS: Readonly<Record<LegKind, string>> = (() => {
-  const buckets: Record<LegKind, string[]> = {
-    'real-osm': [],
-    'subsea-tunnel': [],
-    'wilderness-overland': []
-  }
-  for (const leg of WORLD_RENDERED_LEGS) {
-    for (const d of leg.svgPaths) {
-      if (d) buckets[leg.legKind].push(d)
-    }
-  }
-  return {
-    'real-osm': buckets['real-osm'].join(' '),
-    'subsea-tunnel': buckets['subsea-tunnel'].join(' '),
-    'wilderness-overland': buckets['wilderness-overland'].join(' ')
-  }
-})()
 
 export interface InterpolatedTrainGeo {
   lon: number
@@ -296,6 +91,113 @@ function wrapLon180(lon: number): number {
   let out = ((((lon + 180) % 360) + 360) % 360) - 180
   if (out === -180 && lon > 0) out = 180
   return out
+}
+
+interface LegLine {
+  /** Longitudes run on past ±180° along the shortest way. */
+  points: [lon: number, lat: number][]
+  /** Length up to each point, in degrees of latitude. */
+  at: number[]
+}
+
+/** Longer steps get points between them, so that the drawn line and the train keep to the same way. */
+const MAX_STEP_DEG = 1
+
+function legLine(waypoints: readonly GeoCoord[]): LegLine {
+  const points: LegLine['points'] = [[waypoints[0][0], waypoints[0][1]]], at = [0]
+  for (const [rawLon, latB] of waypoints.slice(1)) {
+    const [lonA, latA] = points[points.length - 1], from = at[at.length - 1]
+    const dLon = ((((rawLon - lonA) % 360) + 540) % 360) - 180
+    const length = Math.hypot(dLon * Math.cos(((latA + latB) * Math.PI) / 360), latB - latA), n = Math.max(1, Math.ceil(length / MAX_STEP_DEG))
+    for (let k = 1; k <= n; k++) {
+      points.push([lonA + (dLon * k) / n, latA + ((latB - latA) * k) / n])
+      at.push(from + (length * k) / n)
+    }
+  }
+  return { points, at }
+}
+
+function pointOnLeg({ points, at }: LegLine, target: number): GeoCoord {
+  let i = 0
+  while (i < points.length - 2 && target > at[i + 1]) i++
+  const t = Math.max(0, Math.min(1, (target - at[i]) / Math.max(1e-6, at[i + 1] - at[i])))
+  const [lonA, latA] = points[i], [lonB, latB] = points[i + 1]
+  return [lonA + (lonB - lonA) * t, latA + (latB - latA) * t]
+}
+
+const M_PER_DEG = 111_195
+
+/**
+ * Where the measured land of a leg ends, from its first station: metres along the rails, and the share of the shorter or
+ * longer leg of the game. The rest is generated scenery.
+ */
+export function realPart(legIndex: number): { metres: number; share: number } {
+  const leg = GLOBAL_LEGS[legIndex]
+  const line = MEASURED_LINES.find((l) => l.from === leg.fromStationId && l.to === leg.toStationId)
+  if (line?.arrive) return { metres: Infinity, share: 1 }
+  if (!line?.scape) return { metres: 0, share: 0 }
+  const { startM, stepM, offsets, cover } = line.scape
+  const metres = startM + (atob(cover).length / (2 * offsets.length) - 1) * stepM
+  return { metres, share: Math.min(1, metres / leg.lengthM) }
+}
+
+export interface LegWays {
+  real: string
+  generated: string
+}
+
+/** The drawn line of a leg, parted where its real map data end. */
+export function legWays(legIndex: number): LegWays {
+  const waypoints = WORLD_LEG_WAYPOINTS[legIndex]
+  if (!waypoints.length) return { real: '', generated: '' }
+  const line = legLine(waypoints), { points, at } = line, cut = Math.min(realPart(legIndex).metres / M_PER_DEG, at[at.length - 1])
+  const middle = pointOnLeg(line, cut)
+  const draw = (part: readonly GeoCoord[]) => (part.length < 2 ? '' : formatSvgPolylinePath(part))
+  return {
+    real: cut > 0 ? draw([...points.filter((_, i) => at[i] < cut), middle]) : '',
+    generated: cut < at[at.length - 1] ? draw([middle, ...points.filter((_, i) => at[i] > cut)]) : ''
+  }
+}
+
+/** The leg that the map shows for a station: the one to the next station, or the one that arrives where the route ends. */
+export function legShownFor(stationIndex: number): number {
+  const count = GLOBAL_LEGS.length, before = (stationIndex + count - 1) % count
+  const runs = (leg: number) => WORLD_LEG_WAYPOINTS[leg].length > 0
+  if (isStationOpen(stationIndex) && !isStationOpen(stationIndex + 1) && isStationOpen(before)) return before
+  return !runs(stationIndex) && runs(before) ? before : stationIndex
+}
+
+/** A part of the map: its centre on the map, how far the map turns, and its size after the turn. */
+export interface MapView {
+  x: number
+  y: number
+  w: number
+  h: number
+  turn: number
+}
+
+const LEG_MARGIN = 0.25
+const ROUTE_MARGIN = 0.07
+
+function viewOf(points: readonly MapPoint2D[], turn: number, margin: number): MapView {
+  const at = points.map((p) => turned(p, turn)), xs = at.map((p) => p.x), ys = at.map((p) => p.y)
+  const x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y
+  const pad = Math.max(w, h) * margin
+  return { ...turned({ x: x + w / 2, y: y + h / 2 }, -turn), w: w + 2 * pad, h: h + 2 * pad, turn }
+}
+
+/** The whole way of a leg with some land around it, north up. */
+export function legView(legIndex: number): MapView {
+  const { fromStationIndex, toStationIndex } = GLOBAL_LEGS[legIndex]
+  const way = WORLD_LEG_WAYPOINTS[legIndex].map(([lon, lat]) => projectLonLat(lon, lat))
+  const all = way.length ? way : [WORLD_STATION_POINTS[fromStationIndex], WORLD_STATION_POINTS[toStationIndex]]
+  const middle = (axis: 'x' | 'y') => all.reduce((sum, p) => sum + p[axis], 0) / all.length
+  return viewOf(all, (Math.atan2(middle('x'), middle('y')) * 180) / Math.PI, LEG_MARGIN)
+}
+
+/** The whole route, turned like the view of one leg. */
+export function routeView(turn: number): MapView {
+  return viewOf(WORLD_STATION_POINTS, turn, ROUTE_MARGIN)
 }
 
 /**
@@ -317,47 +219,10 @@ export function interpolateLegGeoPosition(
   }
   const t = Math.max(0, Math.min(1, Number.isFinite(legProgress) ? legProgress : 0))
 
-  // Unwrap consecutive longitudes along shortest east/west arc
-  const unwrapped: Array<[number, number]> = [[waypoints[0][0], waypoints[0][1]]]
-  for (let i = 1; i < waypoints.length; i++) {
-    const prevLon = unwrapped[i - 1][0]
-    const [rawLon, lat] = waypoints[i]
-    const delta = ((((rawLon - prevLon) % 360) + 540) % 360) - 180
-    unwrapped.push([prevLon + delta, lat])
-  }
-
-  // Compute cumulative cos(lat)-weighted arc length
-  const cumLen: number[] = [0]
-  let totalLen = 0
-  for (let i = 1; i < unwrapped.length; i++) {
-    const [lonA, latA] = unwrapped[i - 1]
-    const [lonB, latB] = unwrapped[i]
-    const midLatRad = (((latA + latB) * 0.5) * Math.PI) / 180
-    const dx = (lonB - lonA) * Math.cos(midLatRad)
-    const dy = latB - latA
-    totalLen += Math.hypot(dx, dy)
-    cumLen.push(totalLen)
-  }
-
-  let lon = unwrapped[0][0]
-  let lat = unwrapped[0][1]
-
-  if (totalLen > 1e-6) {
-    const target = t * totalLen
-    let segIdx = unwrapped.length - 2
-    for (let i = 0; i < unwrapped.length - 1; i++) {
-      if (target <= cumLen[i + 1] || i === unwrapped.length - 2) {
-        segIdx = i
-        break
-      }
-    }
-    const segStart = cumLen[segIdx]
-    const segSpan = Math.max(1e-6, cumLen[segIdx + 1] - segStart)
-    const localT = Math.max(0, Math.min(1, (target - segStart) / segSpan))
-    lon = unwrapped[segIdx][0] + (unwrapped[segIdx + 1][0] - unwrapped[segIdx][0]) * localT
-    lat = unwrapped[segIdx][1] + (unwrapped[segIdx + 1][1] - unwrapped[segIdx][1]) * localT
-  }
-
+  const line = legLine(waypoints)
+  const total = line.at[line.at.length - 1], { metres, share } = realPart(safeLeg), cut = Math.min(metres / M_PER_DEG, total)
+  // The game leg is shorter or longer than the rails; measured land keeps its true place on both.
+  const [lon, lat] = pointOnLeg(line, t <= share ? (share ? (t / share) * cut : 0) : cut + ((t - share) / (1 - share)) * (total - cut))
   const wrappedLon = wrapLon180(lon)
   const pt = projectLonLat(wrappedLon, lat)
   return {
@@ -367,11 +232,3 @@ export function interpolateLegGeoPosition(
     y: pt.y
   }
 }
-
-/**
- * Natural Earth 110m vector landmass silhouettes (120 polygons), pre-projected into 1200x580.
- */
-export const NATURAL_EARTH_LAND_PATHS: readonly string[] = ["M374.2,570.9L378.5,573.5L383.2,574.6L381.7,576.7L378.5,576.8L376.8,575.4L375.7,577.1L372.8,578.4L369.2,577.9L366.8,576.6L363.4,576L359.2,573.7L355.7,571.4L351.1,566.7L353.9,567.6L358.6,570.4L363,572L364.7,570L365.8,567.1L368.9,565.4L371.3,565.9L372.5,567.9L374.2,570.9Z","M404.9,559.4L407.5,561.3L406.6,562.7L402,564.1L400.6,562.6L397.7,564.4L396,562.6L400,560.1L402.8,561.2L404.9,559.4Z","M834.2,553.5L829.2,553.8L829.1,551.7L829.6,549.8L829.8,549L832,550.3L835.1,550.9L835.2,551.7L834.2,553.5Z","M1084.7,516.1L1087.9,517.5L1089.7,517L1092.2,516.2L1094.3,516.5L1094.5,521.5L1093.4,522.9L1093.1,526.2L1091.9,525.2L1089.6,528.1L1088.9,527.8L1086.8,527.7L1084.8,524.1L1084.3,521.3L1082.4,517.7L1082.5,515.7L1084.7,516.1Z","M1176.7,516.6L1177.4,518.3L1179.8,516.6L1180.8,518.4L1180.8,520.2L1179.6,522.1L1177.4,525.3L1175.6,526.9L1177,529L1174.3,529L1171.6,530.6L1170.6,533.3L1168.7,537.6L1166,539.4L1164.5,540.7L1161.4,540.6L1159.2,539.1L1155.6,538.9L1155,537.3L1156.8,534.3L1161,530L1163.2,529.3L1165.6,527.7L1168.4,525.4L1170.4,523.3L1171.9,520.2L1173.1,519.1L1173.6,516.7L1176,514.9L1176.7,516.6Z","M1182,496.6L1184.4,501L1184.5,498.1L1186.1,499.3L1186.6,502.5L1189.2,503.8L1191.5,504.2L1193.4,502.6L1195.1,503L1194.2,506.8L1193.3,509.2L1190.6,509.2L1189.8,510.4L1190.2,512.2L1189.6,513L1188.4,515.3L1186.7,518.2L1184.2,519.9L1183.6,518.7L1182.1,518.2L1184,514.8L1183,512.4L1179.4,510.7L1179.5,509.2L1181.9,507.8L1182.5,504.5L1182.4,501.7L1180.9,498.9L1181,498.1L1179.5,496.4L1176.8,492.7L1175.4,489.7L1176.7,489.4L1178.5,491.8L1181,492.9L1182,496.6Z","M1157,437.8L1155.8,438.8L1153.9,437.6L1151.5,435.8L1149.5,433.6L1147.2,430.5L1146.7,429.2L1148.2,429.2L1150.1,430.7L1151.5,432.1L1152.6,433.3L1155.4,435.8L1157,437.8Z","M1194.6,417.5L1195.7,418.8L1195.2,420.9L1193.2,421.6L1191.2,421L1191,419.2L1192.2,417.7L1193.8,418.3L1194.6,417.5Z","M1197.8,415.2L1195.8,416.2L1195.3,414.6L1197,413.6L1198.1,413.5Z","M0,412.2L0.7,411.9L0.2,414L0,414.2Z","M1159.4,413.9L1158.4,414.4L1157.3,412.6L1157.4,411.4L1159.4,413.9Z","M1157,407.5L1157.5,410.7L1156.7,410.2L1156,410.5L1155.5,409.3L1155.5,406.1L1157,407.5Z","M766.8,401.7L767.4,406.7L768.2,408.6L767.9,410.6L767.3,411.9L766.2,409.4L765.6,410.6L766.2,413.8L766,415.6L765,416.5L764.8,420.1L763.4,425L761.9,430.8L759.7,438.7L758.5,444.6L757,449.5L754.3,450.4L751.3,452.3L749.4,451.2L746.8,449.6L745.9,447.4L745.7,443.7L744.5,440.4L744.1,437.4L744.7,434.3L746.3,433.6L746.3,432.2L748,429.1L748.2,426.3L747.5,424.3L746.8,421.7L746.5,417.9L747.7,415.5L748.2,412.9L749.8,412.6L751.7,411.8L752.9,411L754.3,411L756.2,408.5L759,406L760,403.9L759.6,402L760.9,402.6L762.8,399.7L762.8,397.2L764,395.2L765.1,397L766.1,398.9L766.8,401.7Z","M1078.6,402.4L1079.8,405.7L1081.9,404.2L1083,406L1084.6,407.6L1084.2,409.4L1084.9,413.1L1085.4,415.2L1086.2,415.8L1087.2,419.3L1086.8,421.4L1087.9,424.3L1091.5,426.6L1093.9,428.5L1096.2,430.4L1095.7,431.3L1097.6,433.9L1099,438.6L1100.3,437.6L1101.6,439.5L1102.4,438.8L1103,443.3L1105.3,445.8L1106.9,447.4L1109.5,450.8L1110.5,454.2L1110.5,456.6L1110.4,459.3L1111.9,462.8L1111.7,466.5L1111.1,468.5L1110.2,472.2L1110.2,474.5L1109.6,477.6L1108.2,481.4L1105.7,483.5L1104.5,486.8L1103.4,488.8L1102.3,492.5L1101.1,494.6L1100.3,497.7L1099.8,500.6L1100,502L1098.1,503.4L1094.4,503.5L1091.3,505.3L1089.7,506.8L1087.7,508.7L1084.9,506.8L1082.9,506.1L1083.5,503.9L1081.6,504.7L1078.7,507.8L1075.8,506.6L1073.9,505.9L1072,505.7L1068.8,504.5L1066.7,501.8L1066,498.7L1065.2,496.6L1063.6,494.8L1060.4,494.3L1061.5,492.2L1060.7,489.2L1059,492.1L1056.1,492.9L1057.8,490.5L1058.4,488.1L1059.6,486L1059.4,482.9L1056.6,486.5L1054.6,488L1053.2,491.3L1050.7,489.6L1050.8,487.3L1048.7,484.3L1047,482.7L1047.6,481.7L1043.3,479.2L1041,479L1037.8,477.1L1031.8,477.4L1027.4,478.9L1023.7,480.3L1020.5,480.1L1017,482.2L1014.1,483.1L1013.4,485.4L1012.2,487.1L1009.3,487.2L1007.3,487.6L1004.3,486.8L1001.9,487.2L999.6,487.5L997.7,489.7L996.7,489.4L995,490.6L993.4,491.9L991,491.8L988.8,491.8L985.2,489.2L983.4,488.4L983.5,486L985.2,485.4L985.7,484.4L985.6,483L986,480L985.7,477.4L983.9,473.2L983.3,470.9L983.5,468.5L982.1,465.7L982.1,464.5L980.5,462.8L980.2,459.5L978.2,456.2L977.8,454.4L979.2,456.2L978.1,452.3L979.8,453.6L980.8,455.2L980.8,453.1L979.1,449.8L978.7,448.4L978,447.1L978.4,444.8L979,443.7L979.4,441.6L979.1,439.1L980.5,436.1L980.8,439.2L982.2,436.5L984.8,435L986.5,433.2L989,431.7L990.6,431.3L991.4,431.8L994.1,430.3L996.1,429.9L996.6,428.9L997.6,428.5L999.4,428.5L1002.8,427.4L1004.6,425.5L1005.5,423.3L1007.5,421.2L1007.6,419.4L1007.8,417.2L1010,413.6L1011.5,417.2L1012.9,416.4L1011.7,414.4L1012.7,412.3L1014.2,413.3L1014.6,410.1L1016.4,408L1017.2,406.4L1018.9,405.6L1018.9,404.4L1020.4,404.9L1020.5,403.9L1021.9,403.2L1023.6,402.7L1026,404.7L1027.9,407.2L1030,407.2L1032.1,407.6L1031.4,405.2L1033,401.9L1034.5,400.7L1033.9,399.7L1035.4,397.3L1037.4,395.9L1039.1,396.4L1042,395.6L1041.8,393.3L1039.4,392L1041.2,391.4L1043.4,392.4L1045.2,394.1L1048,395.2L1048.9,394.8L1051,396.1L1052.9,394.9L1054.2,395.3L1054.9,394.5L1056.5,396.5L1055.6,398.8L1054.3,400.5L1053.2,400.6L1053.6,402.3L1052.6,404.4L1051.4,406.5L1051.7,407.7L1054.3,410L1056.8,411.4L1058.6,412.9L1061,415.2L1062,415.2L1063.7,416.4L1064.2,417.6L1067.4,419.1L1069.6,417.6L1070.3,415.4L1070.9,413.5L1071.4,411.3L1072.3,407.8L1071.8,405.9L1072.1,404.7L1071.7,402.2L1072.2,399L1072.8,398.2L1072.3,396.8L1073,394.5L1073.8,392.3L1073.8,391.1L1075.1,389.5L1076,391.5L1076.2,394.1L1077,394.7L1077.2,396.5L1078.4,398.6L1078.7,401L1078.6,402.4Z","M1140.4,388.7L1141.3,390.2L1139,390L1137.7,387.5L1139.8,388.6L1140.4,388.7Z","M1002.4,387.7L1000.9,387.8L996.6,384.8L999.7,384L1001.4,385.3L1002.6,386.5L1002.4,387.7Z","M1136.2,386.1L1134.8,386.2L1132.8,385.8L1132.1,385.2L1132.3,383.5L1134.5,384.1L1135.7,385L1136.2,386.1Z","M1138.9,385L1138.4,385.7L1135.9,382.1L1135.3,379.6L1136.4,379.6L1137.6,382.9L1138.9,385Z","M1014.8,387.3L1012,388.2L1011.5,387.7L1011.8,386.2L1013.3,383.7L1016.5,382L1017,381.1L1019.8,380L1022.2,379.9L1023.2,379.4L1024.4,379.9L1023.2,381.1L1019.8,382.9L1017,384.1L1014.8,387.3Z","M993,378.7L994.2,379.8L996.2,379.5L997.1,381.2L993.2,382L991,382.7L989.2,382.5L990.2,380.2L992.2,380.2L993,378.7Z","M1009.7,378.7L1009.2,381L1004.2,382.1L999.7,381.6L999.7,380.2L1002.4,379.2L1004.5,380.6L1006.7,380.2L1009.7,378.7Z","M1132.9,379.6L1133,380.6L1130.4,378.7L1128.6,377.3L1127.4,375.8L1127.9,375.4L1129.4,376.5L1132.1,378.3L1132.9,379.6Z","M1125.1,375.5L1124.4,375.8L1123,374.8L1121.6,373L1121.8,372.4L1123.8,374.1L1125.1,375.5Z","M962,373.2L968.5,373.6L969.2,371.9L975.4,373.8L976.6,376.6L981.6,377.3L985.7,379.8L981.8,381.5L978.2,379.8L975.2,379.9L971.8,379.5L968.6,378.7L964.8,377.1L962.3,376.7L961,377.3L954.8,375.5L954.2,373.7L951.2,373.4L953.5,369.4L957.6,369.6L960.2,371.3L961.6,371.6L962,373.2Z","M1049,370.8L1047.4,373.6L1047,370.4L1047.6,369L1048.3,367.5L1049,368.7L1049,370.8Z","M1119.6,373.3L1118.6,373.7L1117.2,372.1L1115.8,369.5L1115,366.2L1115.5,365.8L1115.9,367.1L1116.8,368L1118.5,370.7L1120.1,372.1L1119.6,373.3Z","M1106.6,367.6L1104.8,368L1104.4,369.2L1102.6,370.1L1100.8,371.2L1099.1,371.2L1096.3,370L1094.4,368.8L1094.6,367.5L1097.6,368.2L1099.4,367.8L1100,365.8L1100.5,365.7L1100.8,367.9L1102.7,367.5L1103.6,366.2L1105.4,364.6L1105.1,362.1L1107.1,362.1L1107.8,362.8L1107.7,365.1L1106.6,367.6Z","M1024.2,359.2L1022.9,360.5L1020.6,359.9L1020,358L1023.4,357.8L1024.2,359.2Z","M1034.9,357.6L1036.1,360.9L1033.3,359.1L1030.6,358.8L1028.6,359.1L1026.4,358.9L1027.1,356.6L1031.3,356.4L1034.9,357.6Z","M1110.5,363.6L1109.4,364.6L1108.8,362.2L1108,360.5L1106.5,359.2L1104.6,357.4L1102.2,356.2L1103.2,355.1L1105,356.3L1106,357.2L1107.5,358.3L1108.8,360L1110.1,361.3L1110.5,363.6Z","M1047.1,349.5L1048.1,356.3L1051.6,358.8L1054.3,354.3L1058.2,351.8L1061,351.8L1063.9,353.3L1066.4,354.7L1070,355.5L1075.8,358.4L1081.9,360.9L1084.2,363L1086.1,365.1L1086.6,367.6L1092.1,370.1L1093,372.4L1089.8,372.9L1090.7,375.7L1093.6,378.5L1095.7,382.9L1097.6,382.8L1097.5,384.6L1100.2,385.3L1099.1,386.1L1102.7,387.9L1102.3,389.1L1100,389.4L1099.3,388.3L1096.4,387.8L1093.1,387.3L1090.4,384.5L1088.5,382.3L1086.8,378.6L1082.5,376.7L1079.6,377.9L1077.6,379.2L1078.1,382.4L1075.4,383.9L1073.5,383.2L1070.2,382.9L1067.2,379.5L1063.8,378.7L1063,379.9L1058.8,380L1060.1,376.6L1062.2,375.4L1061.4,370.8L1059.7,367.2L1053.2,363.7L1050.6,363.4L1045.6,359.5L1044.6,361.6L1043.3,362L1042.6,360.4L1042.6,358.5L1039.9,356.4L1043.5,355L1045.9,355.1L1045.7,353.9L1040.8,353.9L1039.4,351.4L1036.4,350.6L1035.1,348.5L1039.6,347.6L1041.2,346.2L1046.6,347.9L1047.1,349.5Z","M1017.5,338.6L1014.8,342.9L1012.3,343.7L1009.1,342.9L1003.6,343L1000.6,343.7L1000.1,346.8L1003.1,350.5L1004.9,348.7L1011.1,347.2L1010.9,349.2L1009.4,348.5L1008,351L1005,352.6L1008.1,358L1007.5,359.5L1010.5,364.3L1010.5,367.1L1008.7,368.3L1007.4,366.9L1009.1,363.4L1005.8,365L1005,363.8L1005.4,362.2L1003,359.7L1003.2,355.6L1001,357L1001.3,361.8L1001.4,367.9L999.4,368.4L997.9,367.2L998.9,363.4L998.3,359.3L997,359.3L995.9,356.4L997.3,353.7L997.8,350.4L999.4,344L1000.1,342.2L1003,339.2L1005.6,340.4L1009.8,341L1013.6,340.8L1016.9,337.7L1017.5,338.6Z","M1029,339.8L1028.8,343.5L1027.1,343.1L1026.6,345.8L1027.9,347.9L1027,348.4L1025.6,345.8L1024.7,340.4L1025.3,337.1L1026.5,335.5L1026.7,337.9L1028.6,338.1L1029,339.8Z","M952.7,369.2L949.1,369.4L946.2,365.8L942,362.4L940.6,359.9L938,356.4L936.4,353.3L933.8,347.3L930.8,343.9L929.9,340.2L928.7,336.9L925.7,334.3L923.9,330.7L921.4,328.4L917.9,323.7L917.6,321.6L919.8,321.8L925,322.6L927.8,326.6L930.5,329.5L932.3,331.3L935.5,335.9L938.9,335.9L941.6,338.8L943.6,342.3L946.1,344.2L944.8,347.6L946.7,349.1L947.9,349.2L948.5,352.1L949.7,354.5L952.1,354.9L953.6,357.5L952.8,362.8L952.7,369.2Z","M992.9,336.9L996.6,340.9L992.8,341.3L991.6,344.2L991.7,348L988.6,350.9L988.4,355.1L987.1,361.4L986.6,360L982.9,361.8L981.6,359.3L979.2,359.1L977.5,357.8L973.6,359.2L972.4,357.2L970.2,357.5L967.4,357L966.8,351.3L965.3,350.1L963.6,346.5L963.1,342.9L963.6,339L965.5,336.3L968,337.6L970.6,336.8L971.3,333.4L972.6,332.4L976.7,331.7L979.1,328.2L980.6,325.6L982,324L984.8,321.8L987.4,318.9L989,315.6L990.5,315.6L992.2,317.7L992.3,319.5L994.4,320.7L997.3,321.9L997.1,323.6L994.8,323.7L995.4,325.9L992.9,327.3L991.1,331L993.5,335.1L992.9,336.9Z","M1021.2,309.2L1021.6,312L1021.8,314.4L1020.6,318.2L1019.4,314L1017.8,316.1L1018.9,319.3L1018,321.2L1014.1,318.7L1013.2,315.7L1014.1,313.7L1012.1,311.8L1011,313.5L1009.4,313.3L1006.9,315.7L1006.4,314.4L1007.8,310.8L1009.8,309.6L1011.6,308.1L1012.8,310L1015.3,308.9L1015.9,307L1018.2,306.9L1018.1,303.6L1020.7,305.6L1021,307.7L1021.2,309.2Z","M870.7,318.6L867.8,319.5L866.3,316.2L865.7,310.2L867.1,303.3L869.5,305.7L871,308.6L872.6,313.1L872.2,317.4L870.7,318.6Z","M396.8,302.1L394.1,302.7L393.5,302.3L394.4,301.1L394.4,299.4L396.4,298.8L397,299L396.8,302.1Z","M1013.3,301.5L1012.1,302.8L1011,305.4L1010,306.7L1007.9,303.8L1008.6,302.7L1009.4,301.5L1009.8,299L1011.6,298.7L1011.1,301.5L1013.6,297.4L1013.3,301.5Z","M995,305.4L990.6,309.5L992.2,306.5L994.6,304L996.6,301.1L998.4,296.9L999,300.3L996.7,302.7L995,305.4Z","M1006.3,294.6L1008.2,295.9L1010.4,295.9L1010.3,297.6L1008.8,299.5L1006.7,300.8L1006.6,298.8L1006.8,296.7L1006.3,294.6Z","M1018.3,293.6L1019.3,298.2L1016.8,297.1L1016.8,298.6L1017.6,301.1L1016,302L1015.9,299.1L1014.8,298.8L1014.4,296.3L1016.3,296.7L1016.3,295L1014.2,291.8L1017.4,292L1018.3,293.6Z","M1005.1,289.7L1004.2,293.3L1002.7,291.2L1001,288L1003.9,288.2L1005.1,289.7Z","M1004.4,266.9L1006.4,268.1L1007.5,266.9L1007.8,268L1007.3,269.8L1008.4,272.7L1007.5,276.3L1005.5,277.7L1005,281L1005.7,284.5L1007.5,284.9L1009,284.3L1013.2,286.7L1012.8,288.9L1013.9,290L1013.6,292L1011,289.9L1009.8,287.6L1009,289.2L1006.8,286.7L1003.8,287.4L1002.1,286.4L1002.2,284.6L1003.3,283.5L1002.4,282.6L1001.9,284.1L1000.2,281.7L999.7,279.9L999.6,275.9L1000.9,277.2L1001.3,270.6L1002.4,266.8L1004.4,266.9Z","M381.4,268L380.5,269L378,269L376.1,269.2L375.8,267.5L376.3,266.8L379.1,266.8L380.8,267.2L381.4,268Z","M343.7,269.6L342.6,270.2L340.8,269.6L338.9,268L339.2,267.1L340.7,266.8L341.4,266.9L343.7,267.3L345.5,268.3L346,269.4L343.7,269.6Z","M358.1,261.1L361,261.8L361.3,261L364,261.1L366,262.2L366.8,262.1L367.4,263.5L369.2,263.5L369.1,264.7L370.7,264.8L372.2,266.4L371,268.1L369.5,267.2L367.9,267.3L366.8,267.2L366.2,268L364.9,268.3L364.4,267.2L363.4,267.9L362,270.6L361.2,270L361,268.8L358.8,268.1L357.2,268.4L355.2,268.1L353.6,268.9L351.8,267.6L352.1,266.1L355.2,266.8L357.7,267.1L358.9,266.1L357.4,264.3L357.4,262.7L355.3,262.1L356,261L358.1,261.1Z","M967.8,266.1L964.9,268.1L962.2,266.8L962,263.2L963.7,261.4L967.3,260.2L969.2,260.2L970.1,261.9L968.5,263.8L967.8,266.1Z","M81.5,264.4L81,265.1L80.2,264.6L80.3,263.4L79.8,261.8L79.9,261.4L80.5,260.7L80.3,259.8L80.5,259.4L80.8,259.6L82,260.2L82.6,260.6L83.2,261.1L84,262.6L83.9,262.8L82.6,263.8L81.5,264.4Z","M79.8,257.8L78.6,258.2L78,257.3L77.6,256.9L77.6,256.7L78,256.4L79.2,256.8L80,257.3L79.8,257.8Z","M77.5,255.6L77.4,256.1L75.6,256L75.8,255.5L77.5,255.6Z","M74.5,255.1L74.3,255.3L74,255.2L73,255.1L72.5,254.1L72.4,253.9L73.2,253.4L73.6,253.6L74.5,255.1Z","M68.9,252.3L68.4,252.7L67.3,251.9L67.6,251.6L68,251.2L68.8,251.2L68.9,252.3Z","M334.4,249L335.8,250.5L338.9,250.1L340.1,251L342.8,253.6L344.9,255.5L346.1,255.5L348,256.3L347.8,257.4L350.3,257.7L352.8,259.4L352.3,260.3L350.2,260.9L347.9,261.1L345.6,260.7L340.8,261.1L343.1,258.9L341.6,257.7L339.6,257.4L338.4,256.3L337.6,253.9L335.8,254L332.6,253L331.6,252L327.2,251.4L326.2,250.6L327.4,249.5L324.1,249.3L321.7,251.5L320.3,251.5L319.8,252.6L318.1,253L316.8,252.6L318.5,251.2L319.2,249.8L320.8,248.9L322.4,248.1L325,247.7L325.8,247.2L328.7,247.4L331.3,247.6L334.4,249Z","M341.5,244.8L340.7,245.1L339.8,242.5L338.6,241.4L339.4,238.7L340.3,238.9L341.5,242.3L341.5,244.8Z","M1003.9,248.9L1002.5,252.3L1000.7,248.7L1000.3,245.6L1002.4,241.5L1005,238.3L1006.6,239.5L1006,242.2L1003.9,248.9Z","M340.6,232.9L337,233.6L336.7,232L338.3,231.7L340.6,231.9L340.6,232.9Z","M343.3,232.9L342.7,235.8L342.1,235.3L342.2,233.2L340.7,231.5L340.7,230.9L343.3,232.9Z","M1048.8,201.2L1049.2,202.6L1047.4,205.1L1045.9,203.8L1044.2,204.7L1043.4,207.2L1041.2,206L1041.2,204.1L1043,201.6L1045,201.9L1046.4,200.2L1048.8,201.2Z","M715.2,194.7L713,196.5L713.3,197.3L713.4,197.6L709.9,199.3L708.2,198.8L707.5,197.1L709.1,196.9L709.3,196.9L709.8,195.9L712.2,196L715.2,194.7Z","M679,194.6L680.9,196L683.4,195.8L685.9,196L685.8,196.8L687.6,196.3L687.2,197.5L682.4,197.9L682.4,197.2L678.4,196.4L679,194.6Z","M651.7,184L650.5,187.3L651,188.6L650.3,190.7L647.8,189.2L646.1,188.6L641.4,186.5L641.9,184.4L645.8,184.8L649.2,184.3L651.7,184Z","M630.7,171.5L632.6,174.4L632.3,179.9L630.7,179.7L629.4,181.1L628.1,180.1L628,174.9L627.2,172.6L629,172.7L630.7,171.5Z","M1069.9,188.5L1068.7,191.9L1069.2,194L1067.5,196.9L1063.2,198.9L1057.4,199.2L1052.6,204.1L1050.4,202.3L1050.2,199.2L1044.5,200.1L1040.5,202.1L1036.6,202.2L1040,205.4L1037.8,212.5L1035.6,214.2L1034,212.6L1034.9,208.8L1032.7,207.6L1031.4,204.7L1034.5,203.4L1036.2,200.8L1039.6,198.6L1042.1,195.8L1048.7,194.4L1052.3,195.4L1055.8,187.8L1057.9,189.8L1062.8,185.6L1064.8,184L1066.8,178.9L1066.3,174.1L1067.6,171.5L1071.2,170.7L1073,176.5L1072.9,179.9L1069.9,184.1L1069.9,188.5Z","M631.9,167.5L630.7,170.7L629.3,169.9L628.4,167L629.2,165.4L631.3,163.9L631.9,167.5Z","M1079.6,159L1082,159.9L1084.4,158.1L1085.2,162.8L1080.2,164L1077.2,168.2L1072.1,165.3L1070.2,169.9L1066.6,169.9L1066.1,165.7L1067.8,162.5L1071.2,162.3L1072.2,156.5L1073.3,153.2L1077.1,157.5L1079.6,159Z","M387.8,149L390.2,149.6L393.2,149.5L391.7,151.2L390.5,151.5L386.2,149.6L385.3,148.3L386.6,147L387.8,149Z","M394,138.3L392.4,138.3L388.1,137L385,135L386,134.7L390.5,135.8L393.8,137.5L394,138.3Z","M188.3,140.8L186.6,141.3L181.2,139.5L180.1,137.9L177.1,136.4L176.5,135.2L173.2,134.5L171.8,132.2L172.2,131.3L175.7,132.2L177.7,132.7L180.8,133.3L181.9,134.7L183.6,136.7L187,138.4L188.3,140.8Z","M412.9,131.6L410.6,135.2L412.8,133.9L415.1,134.7L413.9,136.2L416.9,137.4L418.4,136.3L421.8,137.6L420.7,140.8L423,140L423.5,142.2L424.6,144.9L423.1,148.6L421.6,148.7L419.4,147.9L420.1,144.5L419.2,143.9L415.3,147.6L413.4,147.4L415.7,145.5L412.4,144.5L409,144.7L402.5,144.6L401.9,143.3L404,141.8L402.6,140.7L405.4,138.1L408.8,131.4L410.9,129.1L413.8,127.6L415.3,127.9L414.7,128.9L412.9,131.6Z","M157.7,117.5L160.8,117.2L159.8,121.9L162.7,125.4L161.4,125.4L159.4,123.4L158.2,121.4L156.5,120.2L155.9,118.4L156.1,116.9L157.7,117.5Z","M1078.8,131.3L1082.2,138.8L1077.2,137.4L1075.2,143.4L1078.4,147.8L1078.3,150.7L1075.8,148.2L1073.6,151.5L1073,147.9L1073.4,143.8L1073,139.3L1073.8,136.2L1073.9,130.5L1072,126.4L1072.3,120.6L1075.3,118.6L1074,116.8L1075.6,116.1L1076.4,118.9L1077.5,123L1077.5,127.1L1078.8,131.3Z","M577.3,125L571.4,127.5L566.8,126.8L569.4,122.5L567.7,118.2L572.3,114.9L574.8,113L577.6,112.7L581.2,115.3L579.4,118.2L579.8,121.3L577.3,125Z","M642.2,110.9L640.3,114.3L636.8,111.9L636.4,110.2L641.3,108.8L642.2,110.9Z","M90,104.5L86.6,106.2L85,105.1L84.5,103.1L87.5,101.6L89.3,101L91.4,101.2L92.9,102.6L90,104.5Z","M590,98.2L586.4,102.7L589.8,102.2L593.5,102.2L592.6,105.6L589.6,109.4L593,109.7L596.3,115.1L598.6,115.7L600.6,120.5L601.6,122.2L605.6,123L605.2,125.6L603.5,126.9L604.8,129.1L601.8,131.3L597.4,131.3L591.7,132.3L590.2,131.6L588,133.5L584.9,133L582.5,134.7L580.8,133.8L585.6,129.4L588.6,128.5L583.4,127.7L582.5,126.2L586,124.8L584.2,122.6L584.8,119.8L589.7,120.2L590.2,117.7L587.9,115.1L583.8,114.4L583.1,113.2L584.3,111.4L583.2,110.2L581.4,112.2L581.2,108.1L579.5,106L580.7,101.6L583.3,98.2L586,98.6L590,98.2Z","M48.1,92.8L46.1,93.5L43.8,92.7L41.9,91.6L45.1,90.8L47.8,91.2L48.1,92.8Z","M335.8,83.4L334.4,85.6L333,85.3L332.2,84L332.3,83.7L333.6,82.4L334.9,82.5L335.8,83.4Z","M327,81.1L323.2,83.4L320.8,83.3L320,82.1L322.6,80.3L327.1,80.3L327,81.1Z","M27.6,76.6L29.6,77.4L31.7,77L34.4,78L37.7,78.6L37.4,79.1L34.9,80L32.4,79.1L31.1,78.3L28.2,78.6L27.4,78.2L27.6,76.6Z","M316.1,68.7L316.8,70.5L318.5,69.9L320.4,71.1L324,72.4L327.8,73.7L328.2,75.8L330.6,75.4L333,76.9L330,78.2L324.8,77.1L322.9,75.3L319.7,77.5L314.9,79.6L313.8,77.1L309.2,77.6L312.1,75.5L312.6,72.2L313.7,68.3L316.1,68.7Z","M551.6,65.4L550.9,68L554.6,70.9L550.3,74.1L540.7,77L537.8,77.8L533.4,77.1L524.2,75.8L527.4,74L520.2,71.8L526.1,71.1L526,69.9L518.9,68.9L521.2,66.2L526.2,65.5L531.4,68.4L536.5,66L540.7,67.2L546.1,65L551.6,65.4Z","M347.2,62.4L343.3,62.6L342.6,60.6L343.9,58.3L347,57.6L349.7,58.8L349.7,60.6L349.3,61.2L347.2,62.4Z","M0,54.8L8.2,58L16.9,62.2L16.7,64.9L18.8,65.8L18.1,62.7L27.1,63.4L33.7,67.4L30.4,69.2L25,69.6L24.8,73.7L23.5,74.6L20.4,74.5L17.9,73L13.4,71.8L12.6,70L9.2,69.2L5.5,69.9L3.7,68.3L4.4,66.8L0.4,67.8L1.9,69.7L0,71.6Z","M1200,71.6L1195.7,73.4L1191.4,73L1194.4,75.3L1196.4,78.8L1197.8,79.9L1198.3,81.7L1197.5,82.8L1191.2,81.9L1181.9,85L1178.9,85.6L1173.8,88.4L1169,91.1L1167.7,92.9L1163,90L1154.3,93.3L1152.8,91.7L1149.6,93.6L1145.2,93.1L1144.1,95.8L1140,99.8L1140.1,101.5L1144,102.4L1143.5,108.6L1140.5,108.8L1139,112.3L1140.4,114.2L1134.6,116.3L1133.4,121L1128.5,122.1L1127.4,126.3L1122.6,130.2L1121.4,127.3L1120,121.3L1118.2,111.9L1119.7,106.1L1122.5,103.5L1122.7,101.6L1127.9,100.6L1133.9,95.3L1139.5,91L1145.5,87.7L1148.3,81.7L1144.2,82.1L1142.2,85.6L1133.8,90.2L1131,85L1122.4,86.5L1114.1,93.5L1116.8,96.1L1109.4,97.2L1104.2,97.5L1104.5,94.5L1099.3,93.9L1095.1,96L1084.9,95.3L1074,96.5L1063.2,104.7L1050.4,114.6L1055.6,115.1L1057.3,117.7L1060.6,118.8L1062.7,116.7L1066.3,116.9L1071.1,121.5L1071.2,125.1L1068.6,129.3L1068.4,134.3L1066.9,141L1061.9,147.1L1060.7,150L1056.2,154.9L1051.7,159.8L1049.5,162.3L1045.1,164.6L1043,164.8L1040.9,162.7L1036.4,165.8L1036,167.1L1034.6,166.9L1033.2,168.3L1032.2,169.8L1032.4,172.8L1030.7,173.7L1030.1,174.5L1028.8,175.7L1026.6,176.4L1025.2,177.6L1025,179.4L1024.6,179.8L1026,180.5L1027.8,182.3L1030.7,187.3L1031.5,190.1L1031.5,194.8L1030.3,197.2L1027.3,198L1024.6,199.7L1021.6,200.1L1021.2,197.9L1021.9,194.7L1020.4,190.3L1022.9,189.6L1020.6,186L1018.9,185.2L1018.6,186L1017.6,186.3L1017.5,185.5L1016.6,185.2L1015.7,184.4L1016.6,182.6L1017.4,182.2L1017.1,181.4L1018,179.1L1017.7,178.4L1015.8,178L1014.2,176.8L1009.6,178.1L1007.2,180.1L1003.6,181.1L1005.2,179.3L1004.6,177.6L1007.3,174.8L1005.5,172.6L1002.6,174L998.8,176.9L996.7,179.7L993.5,179.9L991.8,181.8L993.5,184.7L996.2,185.3L996.4,187.2L999,188.5L1002.7,185.5L1005.7,187.1L1007.9,187.2L1008.4,189.4L1003.7,190.6L1002.1,192.9L998.9,195L997.2,197.9L1000.8,200.2L1002.1,204.3L1004,208.3L1006.3,211.4L1006.3,214.6L1004.2,215.7L1005,217.9L1006.9,219.2L1006.4,222.6L1005.6,226.1L1003.8,226.3L1001.3,230.9L998.6,236.5L995.5,241.5L991,245.3L986.3,248.9L982.6,249.4L980.5,251.2L979.3,249.9L977.5,251.9L972.8,254L969.2,254.7L968.2,259.2L966.2,259.4L965.4,256.4L966.2,254.7L961.7,253.4L960.1,254L955.7,257.7L952.9,261.7L952.2,264.6L954.7,268.9L957.8,274.4L960.8,277.1L962.9,280.4L964.4,288.2L964,295.5L961.2,298.3L957.4,301.1L954.7,304.6L950.5,308.5L949.3,305.8L950.3,302.9L947.8,300.5L945,299.9L943.7,297.8L942,293.4L939,291.5L936.1,291.6L936.6,288.3L933.6,288.3L933.4,292.9L931.6,299.1L930.5,302.8L930.7,305.8L932.9,306L934.3,309.8L934.9,313.5L936.7,315.8L938.8,316.4L940.4,318.5L941.3,318.9L943.2,321.4L944.6,324.3L944.8,327L944.4,329L944.8,330.5L945,332.8L946.2,334L947.5,337.9L947.4,339.2L945.1,339.4L941.9,336.4L937.9,333L937.6,330.9L935.6,328.1L935.2,324.7L934,322.3L934.3,319.3L933.6,317.4L932.3,315.8L931.7,313.7L930,311.4L928.3,309.4L927.8,311.9L927.1,309.5L927.5,306.9L928.6,302.9L928.2,299.8L929.2,296.6L928.1,294.1L928.3,289.5L927,287.4L925.9,282.2L925.3,277L923.9,273.5L921.7,275.6L917.9,278.5L916.1,278.3L913.9,277.2L915.1,272.1L914.4,268.1L911.8,263.2L912.2,261.8L910.2,261.1L907.9,257.7L907,255.6L906.7,253.5L906.1,251.4L904.7,249L901.7,248.7L901.9,250.6L901,252.8L899.5,252L899,252.8L898.1,252.3L896.8,251.9L896.3,253.5L894,253.5L889.9,254.3L890.2,257.4L888.4,259.9L883.6,262.7L879.8,267.7L877.3,270.4L874,273.1L874,275.1L872.3,276L869.3,277.6L867.7,277.9L866.8,281L867.5,286.4L867.6,290L866.2,294L866.2,301.1L864.5,301.3L862.9,304.5L864,306L860.9,307.1L859.8,309.9L858.5,311.2L855.4,307.3L853.8,301.3L852.5,297.1L851.3,295.1L849.6,291.1L848.8,285.8L848.2,283.1L845.2,277.5L843.7,269.3L842.8,263.9L842.8,258.8L842,254.9L837.2,257.4L834.8,256.9L830.5,251.8L832.2,250.3L831.1,248.6L827.3,245.1L824.8,244L823.8,241L821.3,237.8L815,238.6L809.6,238.6L805,239.3L798.7,237.9L795.1,237L791.3,236.5L790,231.3L788.3,230.6L785.8,231.3L782.4,233.3L778.3,232L775,228.7L771.7,227.5L769.6,223.6L767,217.9L765.2,218.6L763.1,217.2L761.9,218.8L760,218.7L760.6,220.5L760.3,221.5L761.4,224.6L762.7,228.3L764.3,229.2L764.9,230.7L767.2,232.4L767.4,234.2L767,235.6L767.5,237L768.5,238.2L768.8,239.5L769.3,240.6L769.2,237.5L770,235.3L771,234.9L772,236.2L772.1,238.6L771.2,241.1L772,242.7L772.6,242.5L772.7,243.7L775.2,243.1L778,243.1L780,243.2L782.3,240.4L784.8,237.7L787,235.2L787.9,233.7L788.3,234.1L787.9,235.8L787.6,236.6L788,239.9L789.5,242.8L791.4,244.3L793.8,244.8L795.7,245.6L797.3,248L798.1,249.4L799.3,249.9L799.3,250.9L798.1,253.4L797.6,254.5L796.2,255.9L795,258.8L793.4,258.5L792.7,259.6L792.2,261.7L792.6,264.6L792.4,265L790.8,265L788.6,266.5L788.4,268.6L787.6,269.6L785.5,269.4L784.2,270.5L784.2,272.2L782.6,273.4L780.8,273L778.6,274.4L777,274.7L774.6,275.8L774,277.6L773.9,279.1L770.5,280.9L765.2,282.9L762.2,285.8L760.8,286L759.8,285.8L757.8,287.5L755.8,288.3L752.9,288.6L752,288.8L751.3,289.9L750.5,290.1L750,291.3L748.3,291.2L747.2,291.7L745,291.6L744.1,289.1L744.1,286.8L743.6,285.5L742.9,282.5L742,280.6L742.7,280.5L742.3,278.5L742.8,277.7L742.6,275.9L742.2,274.2L741.1,272.9L740.9,271.2L739.2,269.7L737.4,266.1L736.4,262.7L734.2,259.8L732.7,259.2L730.4,255.2L730.1,252.2L730.2,249.8L728.3,245.1L726.7,243.5L724.9,242.5L723.8,240.2L724.1,239.3L723.1,237L722.2,236.1L720.8,232.9L718.8,229.6L717.1,226.7L715.4,226.7L715.9,224.4L716.2,222.9L716.5,221.2L716.4,220.7L715.4,222.4L714.7,225.5L713.9,227.7L713,228.4L712,227.1L710.4,225.1L708.1,219.2L707.8,219.6L709.1,224L711.1,228.2L713.6,234.8L715,237L716,239.4L718.9,244.1L718.3,244.8L718.4,247.6L722.3,251.2L722.9,252.2L724,256.3L723.2,257L723.7,261.4L724.9,266.4L726.2,267.5L728,269L730,273.9L730.9,277.7L732.7,279.7L737.3,283.7L739.1,286.2L740.9,288.6L742,290L743.6,291.3L744.4,292.5L744.2,294.4L742.4,295.3L743.8,296.5L745,297.3L745.6,299L747,300.7L748.7,300.8L751.8,299.6L755.5,299.2L758.4,297.9L760.1,297.6L761.3,296.9L763.2,296.7L764.3,296.6L765.7,295.9L767.5,295.5L769.1,294.1L770.4,294.1L770.4,295.3L770.2,297.6L770.2,299.9L769.4,301.5L768.5,306L766.9,310.7L764.9,316.1L762,322.2L759.1,326.9L755.2,332.6L751.9,336L746.9,340.2L743.8,343.4L740.2,348.5L739.3,350.8L738.6,351.7L736.3,353.4L735.5,355.1L734.2,355.5L733.7,358.4L732.7,360.1L732,362.9L730.7,364.3L729.1,369.5L729.4,371.9L731.5,373.4L731.5,374.5L730.7,377L730.8,378.3L730.7,380.3L731.8,382.9L733.2,387L734.4,387.9L734.9,389.9L734.8,394L735.2,397.7L735.4,404.3L736,406.4L734.9,409.4L733.7,412.3L731.5,415L728.4,416.5L724.7,418.5L721,423L719.6,423.8L717.4,426.8L715.9,427.8L715.7,430.8L717.2,433.9L718,436.5L718,437.6L718.6,437.5L718.4,441.6L718,443.6L718.7,444.2L718.2,446.1L716.8,447.5L714,449L710,451.2L708.6,452.8L708.8,454.5L709.7,454.8L709.4,457L708.6,460L708.2,463.6L707.4,465.5L705.1,467.6L704.4,468.2L703,470.3L702.1,472.6L700.2,475.5L696.4,479.8L694.1,482.3L691.6,484.3L688.1,485.9L686.4,486.1L685.9,487.3L683.9,486.7L682.2,487.5L678.6,486.7L676.7,487.2L675.2,486.9L671.8,488.7L669,489.3L667,490.9L665.4,491L664,489.4L662.9,489.4L661.4,487.5L661.2,488.1L660.8,486.9L660.8,484.6L659.8,481.7L660.8,480.9L660.7,477.7L658.6,473.8L656.9,470.2L656.9,470.2L654.5,464.8L652,461.6L650.8,458.5L649.9,454.4L649.2,451.3L648,444.9L648,439.9L647.5,437.5L646.2,435.8L644.5,432.4L642.7,427.4L642,424.7L639.4,420.6L639.1,417.3L638.8,414.7L639.2,411L640.4,407.2L640.6,405.3L641.6,401.5L642.5,399.8L644.4,397.2L645.5,395.2L645.8,392.2L645.6,389.8L644.6,388.2L643.7,385.7L643,383.2L643.1,382.3L644.2,380.6L643.1,376.6L642.5,373.7L640.8,371.1L641,370.3L640.6,369L639.7,365.8L637,361.3L633.6,357.1L631.3,353.7L629.3,349.3L629.4,347.9L630.1,346.5L631,343.5L631.7,340.4L631,339.7L632.2,335.1L632.6,331.7L631.3,328.9L629.9,328.2L629.2,326.4L628.3,325.7L628.3,324.5L624.8,326.1L623.6,325.9L622.3,326.8L619.7,326.8L617.9,324.1L616.8,321.1L614.4,318.3L611.9,318.3L609,318.3L606.2,318.9L603.5,319.7L598.3,322.2L596.4,323.6L593.4,324.8L590.5,323.6L589,323.7L586.7,322.8L584.5,323L580.6,323.6L578.3,324.8L574.9,326.4L574.3,326.3L573.4,326.4L570,324.3L567,321.1L564.1,318.9L561.8,316.1L561,315.8L558.6,314.1L556.8,311.9L556.2,310.3L555.8,307.3L554.4,304.8L553.1,303.1L552.2,302.5L551.4,301.7L551,299.9L550.6,299L549.6,298.2L547.8,296.5L546.4,296.2L545.6,295L545.6,294.4L544.7,293.4L544.4,292.6L543.8,289.3L544.3,287.5L542.9,284.2L541.2,282.8L542.8,282L544.3,278.9L545.2,276.8L544.8,274.6L545.8,272.5L546.1,268.5L545.8,264.4L545.4,262.3L545.8,260.2L544.9,258.2L543.1,256.4L543.2,254.5L543.5,252.7L544.7,251.5L545.8,249.3L545.5,248L546.7,244.9L548.6,242.3L549.7,241.6L550.6,239.1L550.7,236.9L551.9,234.2L554,232.8L556.2,228.4L557.9,226.9L561,226.3L563.6,223.4L565.3,222.4L568.1,218.8L567.2,213.5L568.6,210L569,207.7L571.2,205L574.4,203L577,201.3L579.2,196.9L580.2,194.3L582.7,194.3L584.6,196.1L587.9,195.9L591.4,196.8L592.8,196.8L595.9,194.6L599.5,193.8L601.7,192.1L604.9,190.7L610.6,190.1L616.1,189.7L617.8,190.3L620.9,188.6L624.5,188.6L625.8,189.6L628.1,189.4L631.7,187.7L634.1,188.1L634,190.3L636.7,188.8L637,189.6L635.3,191.7L635.3,193.5L636.5,194.6L636,198.3L633.8,200.4L634.4,202.6L636.2,202.7L637.1,204.7L638.3,205.4L642.2,206.8L643.6,206.4L646.4,207.1L650.8,209.1L652.3,212.8L655.3,213.5L660.1,215.4L663.6,217.4L665.3,216.3L666.8,214.5L666.1,211.2L667.1,209.2L669.5,207.2L671.8,206.6L676.3,207.5L677.4,209.3L678.7,209.3L679.8,210.1L683,210.5L683.9,212L688.3,211.8L691.6,213L694.8,214.2L696.4,214.9L699,213.5L700.3,212.4L703.2,212L705.6,212.5L706.6,214.6L707.3,213.3L709.9,214.2L712.6,214.5L714.2,213.4L715.2,212.1L715,211.8L715.8,209.9L716.5,206.7L717,205.6L717.1,205.5L718.3,202.1L719.9,199.2L720,199L719.6,195.8L720.5,194L719.3,192.2L720.5,190.6L718.6,191L715.7,190L713.4,192.5L708.4,192.9L705.7,190.6L702.1,190.5L701.3,192.2L699,192.7L695.8,190.5L692.2,190.6L690.1,186.4L687.7,184L689.4,180.7L687.2,178.7L691,174.8L696.1,174.5L697.4,171.4L703.8,171.9L707.9,169.3L711.7,168.1L717.2,167.9L723,171L727.8,172.6L731.8,171.9L734.5,172.3L738.5,170L739,168.3L738.1,165.4L736.2,163.9L734.4,163.3L733.2,162.1L728.9,158.6L725.2,157L722.3,154.5L724.7,153.8L727.4,150.3L725.5,148.7L730.4,146.8L730.4,146.1L727.4,146.7L724.8,147L722.5,148.4L719.4,148.6L716.5,150.1L716.8,152.8L718.3,153.8L721.8,153.6L721.1,155L717.5,155.8L712.9,158.2L711.1,157.4L711.8,155.4L708.1,154.1L708.7,153.3L712,152L711,150.9L705.8,149.9L705.6,148.3L702.5,148.8L701.3,151.2L698.6,154.2L698.8,155.4L697.1,156.2L696.1,155.8L695.2,161L693.5,162.7L692.3,165.7L693.4,168.1L693.7,169.6L696.6,171.1L696,172L692,172.3L690.6,173.6L687.8,175.8L686.8,173.9L686.9,173.1L684.8,172.9L683,172.6L679.1,173.6L681.4,176L679.7,176.6L677.8,176.6L676.1,174.5L675.5,175.5L676.2,178L677.9,179.9L676.6,180.9L678.5,182.8L680,184L680.2,186.4L677,185.2L678,187.4L676,187.8L677.2,191.5L675,191.7L672.2,189.8L671,186.4L670.4,183.6L669.1,181.6L667.4,179.3L667.2,178.1L666.6,177.8L666.5,176.9L664.7,175.5L664.4,173.5L664.7,170.6L665.2,169.3L664.6,168.6L663.8,168.3L662.9,166.9L661.4,166.1L658.3,164.5L656.4,163.1L653.4,161.7L650.6,158.7L651.2,158.3L649.7,156.6L649.7,155.2L647.5,154.5L646.6,156.3L645.5,154.9L645.6,153.4L645.7,153.4L646.4,153L643.8,152.4L641,154L641.3,155.9L640.9,157.1L642,159.4L645.1,161.5L646.8,164.9L650.5,168.3L653,168.3L653.9,169.3L652.9,170L655.9,171.5L658.4,172.8L661.2,175.1L661.6,175.8L661,177.3L659.2,175.3L656.3,174.7L654.8,177.4L657.2,178.9L656.9,181.1L655.4,181.4L653.6,184.9L652.3,185.3L652.3,184L652.9,181.8L653.6,180.9L652.4,178.5L651.4,176.4L650,175.8L649,174L646.9,173.2L645.5,171.5L643,171.2L640.3,169.4L637.3,166.6L635,164.2L634,160L632.4,159.5L629.6,158.2L628.1,158.7L626.2,160.7L624.8,161L621.7,163.3L615.2,162.3L610.3,163.6L610,166.1L610.1,168.6L607,171.4L602.8,172.3L602.4,173.7L600.4,176L599,179.4L600.4,181.8L598.4,183.8L597.7,186.4L595.2,187.3L592.8,190.5L588.6,190.6L585.5,190.5L583.3,191.9L582.1,193.5L580.4,193.2L579.2,191.8L578.3,189.4L575.2,188.8L573.8,189.8L572,189.2L570.4,189.7L570.8,186.4L570.5,183.8L569,183.4L568.2,181.8L568.6,179.1L569.9,177.6L570.1,175.8L570.7,173.3L570.7,171.5L570,170L569.9,168.6L570,165.6L568.7,163.9L573.4,160.8L577.4,161.5L582,161.5L585.5,162.3L588.2,162L593.6,162.1L595.4,159.6L596,151.2L592.6,146.8L590.2,144.7L585,143L584.6,140L589,139.1L594.6,140.3L593.5,135.4L596.8,137.2L604.4,133.9L605.5,130.5L608.4,129.7L611,128.8L612.7,127.7L615.7,121.5L620.3,119.7L623,119.8L623.6,119L626.4,118.8L627.1,119.7L629.3,117.6L628.6,116L628.4,113.6L627.1,111.3L627,107L627.5,105.9L628.4,104.7L631.4,104.4L632.6,103.2L635.3,102L635.2,104.1L634.2,105.6L634.6,106.8L636.4,107.3L635.5,108.9L634.6,108.5L632.2,111.5L633.1,113.5L633.1,115.2L636.5,116.1L636.5,117.6L639.8,116.8L641.8,115.7L645.5,117.3L647,118.8L649.3,117.5L654.6,115.5L658.8,114.2L662,114.8L662.3,115.9L665.5,115.9L666.2,114L670.9,112.7L670.2,109.1L670.3,106L671.9,103.3L675.1,101.9L677.8,105.1L680.4,104.9L681,101.8L681.5,99.3L680.2,99.8L678.1,98.3L677.8,95.8L682,94.6L686.2,94.1L689.9,94.8L693.2,94.6L697.1,92.4L693.6,90.3L687.5,90.7L681.6,92.3L676.2,93.1L674.3,90.8L671,89.4L671.8,85.3L670.2,81.5L671.8,79.1L674.8,76.5L682.4,71.8L684.6,70.9L684.4,69.2L679.7,67.2L673.9,68.4L670.7,71.3L671.3,74L665.9,77.2L659.5,80.9L657.1,86.9L659.4,89.8L662.6,92.1L659.5,96.9L656,97.8L654.8,104.9L652.9,108.9L648.8,108.5L647,111.8L643.2,111.9L642.1,108L639.2,103.2L636.7,97.3L634.6,94.6L628,99.5L623.5,100.6L618.8,98.3L617.6,93.9L616.7,84.2L619.7,81.5L628.6,77.9L635,73.6L641.2,67.8L649.2,59.6L654.8,56.4L664,51.1L671.3,49.3L676.8,49.6L681.8,46.1L687.8,46.3L693.8,45.5L704.3,48.5L700,49.7L703.7,52.3L707.2,50.9L712.6,53.4L721.7,54.3L734.3,59.2L736.9,61.2L737,63.9L733.4,66.2L727.9,67.2L713,64.1L710.6,64.6L716,67.6L716.5,74L720.7,75.1L723.4,76.3L723.8,74.2L721.7,72.4L724,70.8L732,73.4L734.8,72.5L732.6,69.3L740.3,65.3L743.4,65.5L746.5,67L748.4,64.1L745.7,61.6L747.2,59.1L744.8,56.4L754.2,57.7L756.1,60.1L751.8,60.6L751.9,63L754.4,64.5L759.6,63.5L760.4,60.9L767.4,58.8L779,55.2L781.6,55.5L778.3,58L782.4,58.4L784.8,56.9L791,56.9L796,55.1L799.8,57.7L803.6,54.8L800,52.5L801.8,51L811.7,52.3L816.2,53.7L828.4,58.4L830.6,56.3L827.2,54L827.2,53.1L823.1,52.7L824.2,50.8L822.4,47.5L822.4,46.1L828.5,42.3L830.6,38.5L833.2,37.7L841.9,38.8L842.6,41.1L839.5,44.6L841.6,45.9L842.6,48.8L841.9,54.6L845.5,57.1L844.1,60L837.6,65.9L841.4,66.6L842.8,65L846.4,63.9L847.3,61.8L850.2,59.8L848.3,57.5L849.8,54.7L846.1,54.3L845.3,51.9L848,47.7L843.7,44.3L849.6,41.5L848.9,38.5L850.6,38.5L852.2,40.7L850.9,44.8L854.5,45.6L853,42.6L858.6,40.9L865.6,40.7L871.7,43.1L868.7,39.5L868.3,35.1L874.2,34.3L882.2,34.4L889.4,33.9L886.7,31.6L890.5,28.9L894.4,28.9L900.8,26.8L909.7,26.2L910.8,25L919.6,24.7L922.2,25.6L929.8,23.3L935.9,23.5L936.8,21.6L940,19.8L947.9,18.1L953.5,19.4L949,20.4L956.5,21.1L957.5,23.2L960.5,22.1L970.2,22.3L977.8,24.3L980.4,25.8L979.6,28.1L976,29.3L967.2,31.6L964.7,32.8L968.8,33.5L973.7,34.5L976.7,33.7L978.5,36.4L979.9,35.3L985.2,34.7L995.9,35.3L996.7,37.3L1010.6,38L1010.9,34.8L1018,35.5L1023.2,35.5L1028.6,37.7L1030.2,40.3L1028.2,42.1L1032.4,45.5L1037.6,47.2L1040.9,42.7L1046.2,44.6L1051.9,43.5L1058.3,44.8L1060.8,43.6L1066.2,44.2L1063.8,40.3L1068.2,38.5L1098.4,41.1L1101.1,43.6L1109.9,46.9L1123.3,46.1L1130,46.8L1132.8,48.5L1132.3,51.5L1136.5,52.9L1141,51.9L1146.8,51.8L1153.1,52.6L1159.4,52.2L1165.2,55.9L1169.4,54.6L1166.6,51.9L1168.2,50L1178.8,51.1L1185.7,51L1195.3,53Z","M763.7,171.1L765.4,174.1L766.9,174.3L768,175.5L765.2,175.7L764.6,179L764,180.5L762.8,181.5L763,183.6L764,186.7L767.2,187.6L769.4,189.7L774.2,190.3L779.4,189.3L779.8,188.2L779.2,185.3L779.6,181L777,179.5L777.8,176.6L775.7,176.4L776.4,172.8L779.5,173.9L782.4,172.6L780,170L779,167.5L776.4,168.7L776,171.8L775,169L774.8,168.1L775.7,166.2L775,164.8L771.1,163.3L769.7,159.6L767.8,158.6L767.6,157.1L770.9,157.5L771,154.5L773.9,153.8L776.8,154.4L777.4,150.3L776.8,147.8L773.5,147.9L770.6,146.8L766.8,148.7L763.7,149.6L762.1,152.1L758.9,152.8L755.6,157.1L758.6,161.1L758.3,164L762,168.9L763.7,171.1Z","M281.2,54.2L279.1,55.6L274.6,54.4L271.9,54.8L267.4,53L270.2,51.7L272.6,49.8L276.1,51L278.2,51.8L279.1,52.6L281.2,54.2Z","M1200,46.9L1196.3,47.2L1195.8,45.9Z","M0,44L0.5,43.9L3.2,43.9L8,45.1L7.8,45.7L4.3,46.7L0,46.9L0,44Z","M298.2,52.6L298.2,56.8L302.6,53.5L306.6,56.3L305.6,59.3L308.9,62.2L312.4,59.2L314.8,55.5L314.9,50.9L319.7,51.3L324.6,51.9L329,53.9L329.3,56L326.8,58.3L329.2,60.5L328.7,62.6L322.2,65.5L317.5,66.2L314.2,64.9L313.1,67L309.8,70.5L308.9,72.4L305,75.3L300.2,75.5L297.6,77.2L297.5,80L293.5,80.5L289.4,84L285.8,88.7L284.5,92L284.4,96.9L289.3,97.5L290.8,101.5L292.3,104.7L297,103.9L303.2,105.7L306.5,107.3L308.9,109.3L313.1,110.5L316.7,112.2L322.1,112.4L325.8,112.8L325.2,116.5L326.3,120.7L328.7,125.4L333.6,129.4L336.2,128L338,123.8L336.2,117.1L334,114.8L339.2,113L343,109.9L344.9,107L344.6,104.3L342.4,100.7L338.3,97.5L342.2,93.1L340.8,89.2L339.6,82.8L342,81.7L347.6,82.9L351.1,83.3L353.9,82.3L357,83.6L361.1,86.1L362,87.7L368,88.1L367.9,91.5L369,96.9L372.1,97.5L374.5,99.9L379.3,97.7L382.6,93.1L384.7,91.1L387.4,94.8L391.7,100.2L395.4,105.2L394,107.8L398.4,110.2L401.4,112.6L406.8,113.8L408.8,115.1L410.2,118.6L412.8,119.2L414.1,120.7L414.4,125.5L412,127.1L409.6,128.5L404,130L399.8,133.5L394.2,134.2L387.1,133.3L382.1,133.3L378.7,133.5L375.8,136.6L371.6,138.4L366.8,143.9L363,147.9L365.8,147.1L371.2,141.7L378.1,138.1L383.2,137.8L386,139.7L382.9,142.6L384,147.1L385.1,150.3L389.4,152.4L394.9,151.9L398.3,147.1L398.5,150.1L400.7,151.6L396.5,154.4L389.2,156.9L385.8,158.6L382.1,161.6L379.6,161.3L379.4,157.8L385.2,154.2L379.9,154.4L376.2,154.9L376.8,156.3L373.2,158.3L369.8,159.8L366.2,161.1L364.3,163.9L364,164.5L364,166.8L365,169L366.4,169L366,167.5L367.1,168.5L366.8,169.6L364.6,170.3L362.9,170.2L360.5,171L359,171.2L357.1,171.4L354.4,172.6L359.2,171.8L360.2,172.6L355.6,173.9L353.4,173.9L353.5,173.3L352.4,174.5L353.5,174.8L352.8,177.7L350.3,181L350,179.9L349.3,179.7L348.2,178.6L349,180.9L349.7,181.6L349.8,183.2L348.7,184.8L346.9,188.2L346.6,188.1L347.6,185.2L345.8,183.6L345.5,180.1L344.9,181.9L345.6,184.5L343.4,183.9L345.7,185.3L345.8,189.3L346.8,189.6L347.2,191L347.5,195.2L345.5,198.4L342,199.6L339.8,202.1L338.2,202.3L336.5,203.9L336,205.2L332.3,208L330.5,210L328.9,212.5L328.3,215.5L328.9,218.4L330.1,222L331.6,225L331.6,226.7L333.1,231.6L333,234.5L332.9,236.1L332,238.7L331.1,239.3L329.4,238.7L328.9,236.9L327.6,236L325.9,232.3L324.4,229.1L323.8,227.4L324.5,224.6L323.5,222.4L321,218.8L319.7,218.2L316.3,220.1L315.7,219.9L314,217.9L312,216.8L308.3,217.4L305.3,217L302.8,217.2L301.3,217.8L301.9,219L301.9,220.7L302.6,221.6L301.9,222.1L300.7,221.5L299.5,222.2L297.1,222.1L294.6,219.9L291.7,220.4L289.2,219.5L287.2,219.7L284.4,220.8L281.3,223.8L278,225.7L276.2,227.7L275.4,229.6L275.4,232.4L275.5,234.5L276.2,236L276.2,236L276.2,236L274.9,239.6L274.3,242.7L274.1,248.2L273.7,250.3L274.3,252.6L275.4,254.7L276,258L278.3,261L279,263.4L280.3,265.5L283.9,266.7L285.2,268.4L288.1,267.2L290.8,266.8L293.2,266L295.3,265.4L297.5,263.6L298.2,261.1L298.4,257.6L299,256.4L301.3,255.3L304.8,254.3L307.8,254.4L309.8,254.1L310.7,254.9L310.6,257L308.8,259.6L307.9,262.1L308.5,262.8L308,264.6L307.2,267.9L306.4,266.8L305.6,266.9L305.6,267.5L306.4,267.5L306.2,268.6L305.8,270.5L306,271.2L305.6,272.6L305.9,273L305.5,275.1L304.8,276.3L304.2,276.4L303.6,277.9L304.7,278.7L304.9,278L305.9,278.5L306.2,278.7L307,278L307.9,277.9L308.3,278.3L308.8,278L310.3,278.4L311.9,278.3L313,277.9L313.3,277.3L314.4,277.6L315.2,277.9L316.1,277.7L316.7,277.3L318.2,278L318.7,278.1L319.8,278.9L320.8,279.9L322,280.5L322.8,281.6L322.6,282L322.4,283L322.7,284.5L322,285.9L321.6,287.6L321.5,289.5L321.7,290.5L321.7,292.5L321.2,292.9L320.9,294.6L321.1,295.8L320.5,296.9L320.6,297.9L321.1,298.7L322,300.9L323.3,302.7L324.8,304.4L326,306L325.9,306.9L327.4,307L327.6,306.7L328.6,307.7L330.1,307.4L331.6,306.3L333.6,305.6L334.8,304.2L336.6,304.5L336.5,304.9L338.3,305L339.8,305.8L340.9,307L342.1,308.2L343.9,308.3L346.4,305.4L347.8,304.9L347.8,303.6L348.4,300L350.3,298L352.4,298L352.7,297.1L355.3,297.5L358,295.3L359.2,294.4L360.8,292.4L362,292.6L362.9,293.7L362.3,295.1L362.2,296.2L360.1,296.6L361.3,298.6L361.2,300.7L359.8,303.2L361,306.5L362.4,306.2L363.2,303.2L362.2,301.7L362,298.6L366.1,296.9L365.6,294.9L366.8,293.6L368,296.5L370.4,296.6L372.6,298.8L372.7,300.3L375.7,300.3L379.2,299.9L381.1,301.7L383.8,302.3L385.6,300.9L385.6,299.9L389.8,299.6L393.7,299.6L391,300.8L392,302.8L394.7,303.2L397.2,305.2L397.8,308.6L399.5,308.5L400.8,309.5L403,311L405,313.7L405.1,316L406.4,316L408.2,318.1L409.6,319.5L413.5,320.3L413.9,319.7L416.5,319.3L420.1,320.5L421.3,320.8L423.7,321.9L427.2,325.5L427.8,327.2L429,326.9L429.7,329.3L431.6,336.7L433.4,337.3L433.6,340.2L431,343.7L432,345L437.9,345.6L438,349.8L440.6,347.1L444.7,348.5L450.4,351.2L451.9,353.7L451.4,355.9L455.3,354.6L461.8,356.8L466.7,356.7L471.7,360.1L475.9,364.9L478.4,366.1L481.3,366.3L482.5,367.6L483.7,372.9L484.2,375.5L482.9,382.4L481.2,385.2L476.5,391L474.4,395.9L472,399.4L471.1,399.5L470.2,402.6L470.4,410.5L469.4,416.9L469.1,419.7L468,421.4L467.5,427L464,432.5L463.6,436.8L460.8,438.7L460.1,441.2L456.4,441.2L451.2,442.8L448.8,444.6L445.1,445.9L441.1,449.2L438.4,453.5L437.9,456.5L438.4,458.9L437.8,463.1L437,465.2L434.8,467.4L431,474.8L428,478.2L425.8,480.2L424.3,484.2L422,486.5L420.6,489.2L416.9,491.6L414.5,490.8L412.6,491.2L409.6,489.3L407.3,489.4L405.2,487.2L405,489.3L409.2,493L408.8,495.9L410.9,497.6L410.8,499.7L407.5,505.1L402.6,507.4L395.9,508.3L392.2,507.9L392.9,510.3L392.3,513.4L392.9,515.5L390.8,517.1L387.5,517.7L384.2,516.1L382.9,517.3L383.4,521.3L385.7,522.7L387.5,521.3L388.4,523.6L385.4,524.8L382.7,527.4L382.2,531.6L381.5,533.9L378.4,534L375.7,536.1L374.8,539.3L378,542.3L381.2,543.2L380,546.9L376.1,549.3L373.9,554.3L370.9,555.9L369.6,557.9L370.6,562.2L372.8,564.7L371.4,564.4L368.5,564.4L366.8,565.5L363.8,567L363.4,570.9L361.9,571L358.2,569.6L354.4,566.7L350.2,564.3L349.1,561.7L350,559.2L348.4,556.4L348,549.2L349.4,545.2L352.9,541.9L347.9,540.7L351,537L352.2,530L355.9,531.5L357.6,522.8L355.3,521.6L354.4,526.9L352.2,526.4L353.3,520.3L354.4,512.5L355.9,509.6L355,505.5L354.7,500.8L356.2,500.6L358.2,493.9L360.5,487.2L361.9,480.9L361.1,474.5L362.2,471.1L361.7,466L363.6,460.8L364.2,452.7L365.3,444L366.4,434.6L366.1,427.6L365.4,421.8L362,419.3L361.8,417.6L355.2,413.4L349.2,408.8L346.7,406.3L345.2,402.7L345.8,401.5L343,396L339.7,388.2L336.6,379.9L335.2,377.9L334.1,374.9L331.6,372.1L329.2,370.4L330.2,368.6L328.7,364.6L329.6,361.6L332.3,358.9L334.1,355.8L333.4,353.9L332.2,355.9L330.1,354.1L330.8,352.9L330.2,349.1L331.4,348.4L332,345.9L333.2,343.1L333,341.4L334.9,340.5L337.2,338.8L336.7,337.6L337.9,337.2L337.8,335.1L338.5,333.6L340.2,333.4L341.6,330.6L343,328.5L341.6,327.4L342.4,325.1L341.5,321.1L342.2,320.1L341.8,316.5L340.4,314.3L339.2,313.1L338.5,310.8L339.4,309.6L338.5,309.4L337.9,308.1L336.2,306.9L334.8,307.1L334.1,308.6L332.8,309.6L332,309.8L331.7,310.7L333.4,312.9L332.4,313.5L331.9,314.1L330.4,314.3L329.8,311.8L329.4,312.5L328.3,312.3L327.6,310.6L326.3,310.3L325.3,309.8L323.9,309.8L323.9,310.7L323.4,310L321.6,309.1L321,308.2L321.4,307.5L321.2,306.6L320.3,305.6L319,304.8L317.9,304.2L317.6,303.1L316.8,302.3L316.9,303.4L316.3,304.5L315.5,303.3L314.5,302.9L314,302L314,300.8L314.5,299.5L313.6,298.8L314.3,298L313.2,296.7L311.6,295L310.8,293.6L309.5,292.2L307.8,290.4L308.2,289.7L308.6,290.4L309,290.1L308.4,288.8L307.3,288.4L307,289.3L305,289.3L303.8,288.9L302.5,288L300.6,287.8L299.6,287L298,286.2L295.9,286L294.4,285.3L292.6,283.5L288.8,279.1L287,277.6L284.4,276.6L282.5,276.8L279.8,278.4L278.2,278.8L275.8,277.7L273.2,277L270.1,275L267.7,274.4L263.9,272.5L261.1,270.5L260.3,269.3L258.4,269L255,267.7L253.6,265.9L250.1,263.5L248.4,260.7L247.6,258.8L248.6,258.4L248.3,257.2L249.1,256L249.1,254.5L248,252.7L247.7,251L246.6,248.9L243.6,244.8L240.2,241.5L238.7,238.9L235.8,237.1L235.2,236.1L235.7,233.5L234,232.5L232.1,230.4L231.2,227.5L229.4,227.3L227.5,225L226,222.9L225.7,221.6L223.9,218.4L222.8,215.3L222.8,213.7L220.4,212L219.4,212.1L217.4,211L216.8,212.8L217.4,214.7L217.8,217.9L218.9,219.6L221.4,222.5L221.9,223.4L222.5,223.8L222.8,225.3L223.4,225.1L224.2,227.9L225.1,229L225.8,230.4L228,232.5L229.1,236.5L230,238.3L231,240.3L231.1,242.5L232.8,242.7L234.1,244.5L235.3,246.5L235.2,247.2L233.9,248.7L233.3,248.7L232.3,246.1L230.2,243.7L227.8,241.8L226.1,240.7L226.2,237.5L225.7,235.3L224,234L221.8,232.1L221.4,232.7L220.6,231.6L218.4,230.6L216.5,228.2L216.7,227.8L218.2,228L219.4,226.5L219.5,224.6L216.8,221.6L214.9,220.4L213.7,217.8L212.5,215L211,211.7L209.5,207.9L209,205.8L206.9,203.4L205.3,202.9L205,201.7L203,201.4L201.8,200.2L198.7,199.8L197.9,199.2L197.5,196.9L194.3,192.6L191.5,186.8L191.6,185.9L190.2,184.4L187.6,181L187.1,177.6L185.4,175.2L186.1,171.8L186,168.1L184.9,164.9L186.2,161L187,153.3L186.4,147.6L185.4,144.1L184.4,142.1L184.8,141.3L189.6,142.8L191.4,146.7L192.2,145.5L191.6,142.1L190.6,138.7L190.1,138.7L183.6,134.6L181.2,132.7L175.2,131L173.4,127.3L173.9,124.7L169.6,122.9L169,119.6L165,116.5L164.9,114.3L163.1,112.7L160.1,111.4L159.1,107.7L154.9,104.3L153.1,100.3L149.9,100.1L144.6,99.9L140.6,98.7L133.8,94.4L130.6,93.6L124.8,92.1L120.1,92.4L113.6,90.6L109.7,88.7L106,89.6L106.6,92.5L104.8,92.8L100.9,93.7L97.9,95.2L94.3,96L93.8,93.6L95.3,89.4L98.9,88.1L97.9,87L93.7,89.4L91.4,92.3L86.6,95.2L89,97.3L85.9,100.3L82.3,102L79,103.3L78.1,105.2L73,107.3L71.9,109.3L68,111.1L65.8,110.7L62.6,111.9L59.2,113.4L56.4,114.8L50.8,116L50.2,115.3L53.9,113.4L57.1,112L60.6,109.7L64.8,109.3L66.5,107.6L71,105.1L71.8,104.1L74.3,102.7L74.9,99.5L76.6,97L72.7,98.3L71.6,97.5L69.8,99.1L67.7,96.9L66.7,98.5L65.5,96.4L62.2,98.1L60.1,98.1L59.9,95.6L60.5,94L58.3,92.5L54,93.3L51.1,91.4L48.8,90.3L48.8,87.9L46.3,86.2L47.5,83.7L50.3,81.3L51.5,79.2L54.1,79L56.4,79.6L59.2,77.5L61.6,77.9L64.1,76.6L63.5,74.7L61.6,74L64.1,72.4L62,72.4L58.4,73.3L57.5,74.2L54.8,73.3L50.2,73.8L45.2,72.8L43.8,71.1L39.6,68.7L44.3,66.8L51.7,64.9L54.5,64.9L54,67L61.1,66.7L58.3,64.2L54.2,62.6L52,60.5L48.7,58.7L44.2,57.3L46,55.1L52,55L56.2,53.1L56.9,51L60.4,49L63.6,48.5L69.8,46.7L73,46.9L78.1,44.7L83.2,45.6L85.6,47.5L87,46.7L92.6,46.9L92.4,47.8L97.6,48.6L100.9,48.2L108,49.6L114.4,50L116.9,50.5L121.3,49.8L126.5,51L130.1,51.7L136.3,52.6L141.5,54.7L145,55.1L148,53.3L151.9,51.9L157,52.5L161.9,50.6L167.4,49.6L169.7,51.4L172.1,50.4L172.9,48.4L175.2,48.9L180.8,52.6L185.3,49.8L185.8,53L189.8,52.3L191,51L195.1,51.3L200.2,53L208,54.6L212.6,55.4L215.9,55L220.3,57.2L215.6,59.2L221.6,60.1L230.6,59.7L233.5,58.9L237.1,61.4L240.7,59.3L237.2,57.5L239.4,56.2L243.5,55.9L246.1,55.5L248.9,56.4L252.2,58.8L256,58.4L261.8,60.4L267,59.7L271.8,59.7L271.4,57.2L274.4,56.4L279.6,57.9L279.6,61.8L281.8,58.4L284.4,58.5L285.8,54.3L282.4,51.8L278.4,50.1L278.6,45.5L282.6,42.3L287,43L290.4,45L295,49.7L292,51.7L298.2,52.6Z","M219.5,37.3L217.8,39.3L225.2,38L229.8,40.1L233.6,38L236.6,39.4L239.4,43.5L241.1,41.8L238.7,37.4L241.6,36.8L244.9,37.6L248.6,39.2L250.8,43.2L251.8,46.3L257.4,48.4L263.4,50.4L263,52.2L257.5,52.5L259.7,54.2L258.6,55.6L252.5,55L246.8,53.9L242.9,54.2L236.6,55.6L226.8,56.3L222.2,56.6L220.4,54.6L215.9,53.5L213,53.9L208.9,50.6L211.1,50.2L216.2,49.4L220.9,49.6L225.2,48.9L218.9,47.8L211.7,48.2L207,48.1L205.2,46.7L213,45L207.8,45L202,43.9L204.8,40.7L207.1,39L216,36.5L219.5,37.3Z","M251.6,36.1L248.8,38.9L243.5,35.9L244.7,35.3L249.1,35.2L251.6,36.1Z","M345.5,37.4L345.8,38.5L342.2,38.5L338.6,38.4L335,38.9L334.1,38.6L330.4,36.4L330.6,34.9L332.2,34.7L339.8,35.1L345.5,37.4Z","M311.5,37.2L314,39.8L317.2,36.4L325.6,34.7L331.3,39L330.8,41.8L337.4,40.6L340.6,38.9L348,41L352.6,43L353,44.8L359.2,43.9L362.6,46.5L370.7,48.2L373.6,50L376.8,53.9L370.7,55.8L378.5,58.5L383.8,59.5L388.6,63.4L393.8,63.7L392.8,66.6L387,71.4L382.8,69.6L377.6,65.6L373.3,66.2L372.8,68.5L376.3,71.1L380.9,72.9L382.3,74.1L384.5,78.2L383.3,81.2L379.1,80.1L370.7,76.7L375.5,80.3L379,82.9L379.4,84.4L370.4,82.7L363.2,80.3L359.2,78.2L360.4,77L355.4,74.9L350.5,72.8L350.6,74.1L340.9,74.7L338.2,73.3L340.3,70.1L346.6,70.1L353.5,69.6L352.3,68L353.5,65.9L357.8,61.8L356.9,60L355.7,58.5L350.5,56.6L343.8,55.1L346,54L342.4,51.4L339.5,51.1L336.8,49.7L335,51L329,51.5L316.8,50.6L309.8,49.3L304.4,48.8L301.7,47.2L305.2,45.3L300.4,45.3L299.3,41L301.9,37.3L305.3,35.6L313.9,34.4L311.5,37.2Z","M265.4,34.3L269.4,35.2L275.4,34.7L276.2,35.9L273.1,37.8L278.2,39.7L277.6,43.5L272.2,45.1L268.9,44.7L266.6,43.1L258.4,39.9L258.4,38.5L265.2,39L261.5,36.3L265.4,34.3Z","M1078.7,36.9L1073.6,36.9L1066.8,36.5L1066.2,36.3L1069.3,34.7L1073.5,34.3L1078.3,35.9L1078.7,36.9Z","M289.3,38.8L285.7,41.9L282,41.8L279.8,38.1L280,36L281.6,34.1L285,33.1L292,33.2L298.3,34.3L293.3,38L289.3,38.8Z","M198.5,44.6L189.7,46.7L187.9,44.8L180.2,42.6L181.3,41.3L184,37.7L186.8,34.9L183.6,32.4L194.9,31.8L199.7,32.6L208.2,32.8L211.4,34L214.9,35.9L210.7,36.9L202.6,39.8L198.5,42.8L198.5,44.6Z","M1102.4,29.1L1098.6,30.7L1093.2,30.3L1087.1,28.7L1087.8,27.3L1094,27.9L1102.4,29.1Z","M288,29.5L286.2,31.1L281.3,30.8L277.3,29.7L279,27.8L283.8,26.8L286.8,28.2L288,29.5Z","M1083.6,27L1081,30.2L1068.7,30.1L1063.2,31.1L1056.6,28.3L1058.4,25.4L1062.7,24.7L1071.6,24.8L1083.6,27Z","M271.7,22.1L274.2,24.1L274.3,26.2L272.8,29.4L267.4,29.8L263.8,29.1L263.8,26.8L258.4,27L258.1,23.9L261.7,24L266.8,22.5L271.4,22.8L271.7,22.1Z","M239.3,24.4L240.6,25.8L243.6,25.2L247.1,25.3L247.7,27.4L245.6,29.4L234.4,30.1L226,31.9L220.8,32L220.4,30.6L227.4,28.7L212.3,29.3L207.6,28.5L212.2,24.4L215.3,23.2L224.8,24.7L230.6,27.2L236.4,27.4L231.7,23.5L234.7,21.9L238.2,22.4L239.3,24.4Z","M791.8,47.5L789.8,47.7L778.9,47.2L778.1,45.3L772,44.3L771.5,41.9L775,41.1L774.8,38.8L781.4,35.2L778.3,34.7L786.4,31L785.4,29.1L792.8,26.9L803.9,24.1L815,23.3L820.7,21.8L827.2,21.2L829.6,22.9L827.3,24.3L815.4,26.4L805.3,28.3L794.9,32.3L790,36.4L784.7,40.5L785.4,44L791.8,47.5Z","M284.4,20.6L288.1,22L294.6,21.9L297.5,23.3L296.8,24.9L300.6,25.8L302.8,26.9L307.2,27L312.1,27.4L317.4,26.5L324.1,26.1L329.5,26.4L333.1,27.9L333.8,29.8L331.8,30.8L326.9,31.8L322.6,31.2L313,31.9L306.1,32L300.8,31.5L292,30.1L290.8,27.8L290.4,25.7L287,23.9L280.1,23.3L276.2,22L277.6,20.3L284.4,20.6Z","M212.6,18.3L212.2,21.5L209.6,22.9L206.5,23.2L200.3,25L195,25.6L190.4,24.8L196.2,21.6L203,18.9L208.1,19L212.6,18.3Z","M287.2,18.9L285.7,19L279.5,18.7L278.5,17.5L285.2,17.5L287.6,18.3L287.2,18.9Z","M232.7,18.1L226.4,19.2L221.5,17.9L224.3,16.6L229.1,16.2L233.9,16.9L232.7,18.1Z","M682.4,17.4L675,19.1L669.1,18.2L671.4,17.1L669.4,15.7L676.3,14.9L677.6,16.5L682.4,17.4Z","M234.5,14.2L230.4,15.2L224.9,15.2L224.9,14.5L228.4,13.2L230.2,13.4L234.5,14.2Z","M280.6,16.6L275.6,17.4L272.9,16.5L271.4,14.9L271.2,13.2L275.5,13.3L277.4,13.6L281.5,15L280.6,16.6Z","M266.5,15.4L267.7,17.1L262.3,16.7L256.8,15.4L249.4,15.2L252.6,14L248.6,12.9L248.4,11.3L254.9,11.9L263.9,13.4L266.5,15.4Z","M950.3,15.6L931.4,17.1L937.6,11.6L940.3,11.2L942.8,11.5L951.2,13.8L950.3,15.6Z","M660.8,9.6L671.8,12.8L663.5,14.5L661.6,17.5L658.7,18.3L657.1,21.9L653,22L645.8,19.4L648.8,17.9L643.9,16.7L637.4,13.2L634.8,9.9L643.9,8.3L645.7,9.9L650.5,9.8L651.7,8.3L656.6,8.2L660.8,9.6Z","M684.8,6.7L691.3,8.2L686.4,10.4L676.8,10.9L667,10.3L666.4,9.1L661.6,9L657.8,7.1L668.2,5.9L673.1,6.9L676.4,5.7L684.8,6.7Z","M770.4,6.1L766,6.7L763,7L762.5,7.6L758.6,8.3L755,7.4L757,6.1L749.5,5.9L756,5.1L761,5.1L761.8,6.2L763.7,5.3L766.8,4.5L771.7,5.4L770.4,6.1Z","M933.1,13.1L925.8,13.6L916.6,12.4L911,10.8L908.5,7.8L904,7L912.6,4.1L919.8,3.2L926.3,5.3L934,9.4L933.1,13.1Z","M310,9.9L313.9,11.2L309.4,12.4L303.2,15.6L297.4,16L290.4,15.4L286.8,13.7L286.9,12.1L289.6,11.1L283.4,11.1L279.7,9.6L277.7,7.8L280,5.9L282.2,4.6L285.7,4.4L284.2,3.3L292,3.2L296.3,5.4L301.8,6.3L307.3,7.1L310,9.9Z","M371.6,0L380.5,0L387.7,0L393.8,0L393.7,0L385.6,0.3L377.5,1.2L374.5,2.1L381.7,2.1L373.9,4.6L368.4,5.8L362.8,9.2L355.8,9.9L353.8,10.8L343.7,11.2L348.2,11.7L346,12.5L348.7,14.6L345.5,16.1L340.3,17.3L338.8,18.9L334.1,20.2L334.6,21.1L340.3,21L340.3,21.9L331.4,24.5L322.8,23.3L313,24L308,23.5L301.7,23.2L301.3,21.2L307.4,20.3L305.8,17.3L307.8,16.9L316.8,18.7L312.2,16.1L306.8,15.3L309.5,13.6L315.4,12.7L316.3,11.2L311.6,9.5L310.2,7.4L319.3,7.5L322,8L327.1,6.5L319.7,5.9L308,6.2L302.2,4.7L299.3,3.2L295.4,1.8L294.7,0.4L299.6,0L303.6,0L310.1,0L315,0L319.1,0L322.7,0L325.3,0L329.6,0L335.6,0L345.8,0L347.6,0L357.2,0L364.4,0L371.6,0Z","M509.6,0L530.5,0L524.4,0L511.6,0L493.7,0L495.4,0L507.1,0L517.2,0.9L523.7,0L526.4,1.1L522.7,3.6L531.2,2L547.4,0.4L557.4,1.2L559.3,3L545.8,5.9L543.8,7L533.2,7.6L540.8,7.9L537,10.9L534.4,13.7L534.5,18.3L538.4,21.1L533.2,21.2L527.8,22.5L533.9,24.8L534.7,28.3L531.1,28.7L535.4,32.4L528,32.7L531.8,34.4L530.8,35.9L526.1,36.5L521.4,36.5L525.6,39.4L525.7,41.3L519.1,39.5L517.3,40.6L521.9,41.7L526.2,44.3L527.5,47.6L521.5,48.5L519,46.8L514.8,44.4L516,47.3L512.2,49.4L520.9,49.7L525.5,49.8L516.6,53.5L507.5,56.8L497.8,58.3L494,58.4L490.7,60L486,64.3L478.8,67.4L476.5,67.5L472.1,68.5L467.3,69.5L464.4,72.1L464.4,75.1L462.7,77.8L457.3,81.2L458.6,84.5L457.1,87.9L455.4,92L450.7,92.3L445.8,88.8L439.1,88.8L435.8,86.6L433.7,82.4L427.9,77.2L426.2,74.5L425.8,70.7L421.1,66.8L422.3,63.7L420.1,62.2L423.4,57.3L428.4,55.8L429.7,54L430.4,50.8L426.6,52.2L424.8,52.9L421.8,53.4L417.7,52.1L417.5,49.2L418.8,46.9L421.9,46.9L428.8,48L423,45.3L420,43.9L416.6,44.6L413.9,43.5L417.6,39.5L415.6,38L412.9,35.1L409,30.6L404.6,29L404.8,27.3L395.8,24.8L388.7,24.5L379.8,24.7L371.6,24.9L367.8,23.6L362,21L370.8,19.6L377.4,19.4L363.2,18.3L355.7,16.6L356.2,15L368.8,12.9L381,10.9L382.2,9.5L373.2,7.9L376.2,6.2L387.7,3.3L392.5,2.9L391.2,0.9L399.1,0L409.3,0L419.5,0L423.2,0.5L432,0L440,0L444.7,0L451.6,1.5L443.6,0L444.1,0L455.3,0L467,0L471.2,0L483,0L509.6,0Z"]
-
-/** All 120 Natural Earth 110m landmass polygons merged into a single SVG path `d` string. */
-export const NATURAL_EARTH_LAND_COMBINED_PATH: string = NATURAL_EARTH_LAND_PATHS.join(' ')

@@ -1,69 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
   interpolateLegGeoPosition,
-  splitAntimeridianPolyline,
-  TERMINUS_SPUR_DEG,
-  terminusJunction,
-  WORLD_LEG_WAYPOINTS,
-  WORLD_MAP_HEIGHT,
-  WORLD_MAP_WIDTH,
-  WORLD_RENDERED_LEGS,
-  WORLD_SUBSEA_OVERLAYS
+  legShownFor,
+  legView,
+  legWays,
+  realPart,
+  routeView,
+  WORLD_LEG_WAYPOINTS
 } from '../ui/worldMapData'
 import { GLOBAL_LEGS, GLOBAL_STATION_COUNT, GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
 
-describe('Natural Earth 110m Vector Global Rail Atlas (worldMapData & RouteAtlasModal)', () => {
-  it('guarantees |lon2 - lon1| <= 180 on every split leg sub-segment with clean ±180° antimeridian split', () => {
-    expect(WORLD_LEG_WAYPOINTS).toHaveLength(GLOBAL_STATION_COUNT)
-    expect(WORLD_RENDERED_LEGS).toHaveLength(GLOBAL_STATION_COUNT)
-
-    expect(WORLD_RENDERED_LEGS.filter(l => !l.segments.length).map(l => [l.fromStationId, l.toStationId]))
-      .toEqual([['providence', 'boston-south'], ['boston-south', 'portland-me']])
-    for (const leg of WORLD_RENDERED_LEGS) {
-      if (leg.fromStationId === 'boston-south' || leg.toStationId === 'boston-south') {
-        expect(leg.svgPaths).toEqual([])
-        expect(WORLD_LEG_WAYPOINTS[leg.legIndex]).toEqual([])
-        continue
-      }
-      expect(leg.segments.length).toBeGreaterThanOrEqual(1)
-      expect(leg.svgPaths).toHaveLength(leg.segments.length)
-
-      for (const seg of leg.segments) {
-        expect(seg.length).toBeGreaterThanOrEqual(2)
-        for (let i = 1; i < seg.length; i++) {
-          const dlon = Math.abs(seg[i][0] - seg[i - 1][0])
-          expect(
-            dlon,
-            `Leg ${leg.legIndex} (${leg.fromStationId} -> ${leg.toStationId}) must never wrap horizontally across 180°`
-          ).toBeLessThanOrEqual(180)
-        }
-      }
-    }
-
-    // Antimeridian leg (Anadyr +177.50°E -> Provideniya Portal -170.95°W) MUST split into exactly 2 clean pieces across ±180°
-    const antiLeg = WORLD_RENDERED_LEGS.find((l) => l.fromStationId === 'anadyr-boreal')!
-    expect(antiLeg).toBeDefined()
-    expect(antiLeg.toStationId).toBe('provideniya-portal')
-    expect(antiLeg.segments).toHaveLength(2)
-    expect(antiLeg.segments[0][antiLeg.segments[0].length - 1][0]).toBe(180)
-    expect(antiLeg.segments[1][0][0]).toBe(-180)
-    expect(antiLeg.segments[0][antiLeg.segments[0].length - 1][1]).toBeCloseTo(
-      antiLeg.segments[1][0][1],
-      4
-    )
-
-    // Also verify westbound antimeridian splitting works symmetrically
-    const westSplit = splitAntimeridianPolyline([
-      [-170, 65],
-      [175, 64]
-    ])
-    expect(westSplit).toHaveLength(2)
-    expect(westSplit[0][westSplit[0].length - 1][0]).toBe(-180)
-    expect(westSplit[1][0][0]).toBe(180)
-
-    expect(WORLD_SUBSEA_OVERLAYS.length).toBeGreaterThanOrEqual(10)
-  })
-
+describe('the train on the map', () => {
   it('interpolates live train coordinates cleanly for t = 0, 0.25, 0.5, 0.75, 1.0 on ALL dense legs including ±180° crossing', () => {
     const sampleTs = [0, 0.25, 0.5, 0.75, 1.0]
 
@@ -80,10 +27,6 @@ describe('Natural Earth 110m Vector Global Rail Atlas (worldMapData & RouteAtlas
         expect(Number.isFinite(pos.y)).toBe(true)
         expect(pos.lon).toBeGreaterThanOrEqual(-180)
         expect(pos.lon).toBeLessThanOrEqual(180)
-        expect(pos.x).toBeGreaterThanOrEqual(0)
-        expect(pos.x).toBeLessThanOrEqual(WORLD_MAP_WIDTH)
-        expect(pos.y).toBeGreaterThanOrEqual(0)
-        expect(pos.y).toBeLessThanOrEqual(WORLD_MAP_HEIGHT)
       }
 
       const start = interpolateLegGeoPosition(legIdx, 0)
@@ -106,23 +49,36 @@ describe('Natural Earth 110m Vector Global Rail Atlas (worldMapData & RouteAtlas
   })
 })
 
-describe('terminus spur on the atlas', () => {
-  it('runs both legs of every dead-end terminus through one junction beside the station, so the station hangs off the line as a spur', () => {
-    const termini = GLOBAL_STATIONS.filter((s) => s.isTerminus)
-    expect(termini.map((s) => s.id)).toEqual(['zurich-hb', 'budapest-keleti', 'szeged', 'baku-central'])
-    for (const st of termini) {
-      const idx = st.index
-      const inLeg = WORLD_LEG_WAYPOINTS[GLOBAL_LEGS.findIndex((l) => l.toStationIndex === idx)]
-      const outLeg = WORLD_LEG_WAYPOINTS[GLOBAL_LEGS.findIndex((l) => l.fromStationIndex === idx)]
-      expect(inLeg.length).toBeGreaterThanOrEqual(3)
-      expect(outLeg.length).toBeGreaterThanOrEqual(3)
-      expect(inLeg[inLeg.length - 2]).toEqual(outLeg[1])
-      expect(inLeg[inLeg.length - 1]).toEqual([st.lonDeg, st.latDeg])
-      const j = terminusJunction(idx)
-      const k = Math.cos((st.latDeg * Math.PI) / 180)
-      expect(Math.hypot((j[0] - st.lonDeg) * k, j[1] - st.latDeg)).toBeCloseTo(TERMINUS_SPUR_DEG, 6)
+describe('the leg in view', () => {
+  const at = (id: string) => GLOBAL_STATIONS.findIndex((st) => st.id === id)
+
+  it('shows the leg to the next station, and the arriving leg where the route ends', () => {
+    expect(legShownFor(at('sargans'))).toBe(at('sargans'))
+    expect(legShownFor(at('providence'))).toBe(at('new-haven-union'))
+    expect(legShownFor(at('boston-south'))).toBe(at('boston-south'))
+    for (const leg of GLOBAL_LEGS) {
+      const { w, h, turn } = legView(leg.index), whole = routeView(turn)
+      expect(Math.max(w, h), leg.fromStationId).toBeLessThan(Math.max(whole.w, whole.h) / 3)
     }
-    const totalSpurPoints = WORLD_LEG_WAYPOINTS.reduce((sum, w) => sum + Math.max(0, w.length - 2), 0)
-    expect(totalSpurPoints).toBe(termini.length * 2)
+  })
+
+  it('draws a leg as real only as far as its measured land reaches', () => {
+    expect(realPart(at('zurich-hb')).share).toBe(1)
+    expect(realPart(at('sargans')).share).toBe(1)
+    const innsbruck = at('innsbruck-hbf')
+    expect(realPart(innsbruck).metres / 1000).toBeCloseTo(43, 0)
+    expect(legWays(at('sargans')).generated).toBe('')
+    expect(legWays(at('salzburg-hbf')).real).toBe('')
+    const { real, generated } = legWays(innsbruck)
+    expect(real.split('L').at(-1)).toBe(generated.slice(1).split('L')[0])
+  })
+})
+
+describe('the way of the rails', () => {
+  it('never draws a leg as one straight line', () => {
+    for (const leg of GLOBAL_LEGS) {
+      const way = WORLD_LEG_WAYPOINTS[leg.index]
+      if (way.length) expect(way.length, leg.fromStationId).toBeGreaterThan(2)
+    }
   })
 })

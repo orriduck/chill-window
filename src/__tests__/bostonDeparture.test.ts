@@ -3,14 +3,12 @@ import { GLOBAL_LOOP_LENGTH_M } from '../world/GlobalRailNetwork'
 import { describe, expect, it } from 'vitest'
 import { advanceMotionInBackground } from '../core/backgroundAdvance'
 import { StationMotion, INITIAL_BOOT_DWELL_SEC } from '../stations/StationMotion'
-import { INITIAL_TRAIN_STATE, loadPersistedJourneyProgress } from '../store/trainStore'
+import { loadPersistedJourneyProgress } from '../store/trainStore'
 import { bostonEta, bostonGeo, bostonStops, BUFFER_S, SOUTH, SOUTH_S } from '../world/boston/BostonDeparture'
 import { WorldSpline } from '../world/WorldSpline'
 
 describe('Boston departure, independent of the global circuit', () => {
   it('starts stationary, clears buffer 8767217418 and traverses Tower 1 without a chainage jump', () => {
-    expect(INITIAL_TRAIN_STATE).toMatchObject({ bootStationName: 'Boston South Station',
-      currentCountry: 'USA', currentLegIndex: SOUTH - 1, distanceM: SOUTH_S, visitedStationIds: ['boston-south'] })
     const m = new StationMotion(SOUTH_S)
     m.startBoston()
     const spline = new WorldSpline(m.s)

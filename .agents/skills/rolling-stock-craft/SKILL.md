@@ -50,8 +50,8 @@ Verify every selectable carriage wires its declared capabilities via `CabinInter
 3. **Coffee & Tea**: Strictly one `InteractiveTeaService` (`tea-service.glb`) per carriage with steam burst + porcelain foley — zero baked duplicate notebooks/pens inside `tea-service.glb`.
 4. **Travel Journal**: Strictly one clickable `Travel Journal` (`prop-sketchbook.glb`) per carriage opening the lazy-loaded `TravelJournalModal` stamped with station, real IANA local time, coordinates, and weather.
 5. **Window Roller Blinds**: Top-down motorized roller shades (`curtain`) per window bay.
-6. **Berth / Suite Privacy Curtains**: Corridor-parallel pleated linen curtains (`berthCurtain`) where `capabilities.berthCurtain` is true (`Car 04`, `Car 05`).
-7. **Compartment Sliding Doors**: Track-guided sliding corridor doors (`compartmentDoor`) extracted from GLB `comp_door_leaf_*` nodes where `capabilities.compartmentDoor` is true (`Car 04`, `Car 05`).
+6. **Berth / Suite Privacy Curtains**: Corridor-parallel pleated linen curtains (`berthCurtain`) where `capabilities.berthCurtain` is true (`sleeper`, `deluxe`).
+7. **Compartment Sliding Doors**: Track-guided sliding corridor doors (`compartmentDoor`) extracted from GLB `comp_door_leaf_*` nodes where `capabilities.compartmentDoor` is true (`sleeper`, `deluxe`).
 
 ## Stage 6 — Build, Content-Hash & Static CI Gates
 
@@ -82,3 +82,9 @@ Verify real rendered output in headless Chromium WebGPU before shipping:
    ```
    Assert a steady **45 FPS** (`avg <= 24 ms`, `p95 <= 34 ms`, `framesOver50ms === 0`, `texDelta === 0`, `floatingTreeCount === 0`, `0` console/page errors).
 4. **Direct Visual Inspection**: Open and visually inspect every captured PNG before committing or deploying.
+
+Kept lessons:
+
+- The number of cars lives in `TERMINUS_CAR_COUNT` (two power cars included). The turn at a terminus, the level crossings, the fence and the light on the ground all use it.
+- The car numbers of the four interiors stand in five more places: `CarInteriorSpec.ts`, `NordicDrawers.tsx`, `SolariBar.tsx`, `nordicFormat.ts` and the journal default. Change them together.
+- The 1st class coach is no longer next to the front. A sign that must stand at its window needs the new place (see `station-craft`).

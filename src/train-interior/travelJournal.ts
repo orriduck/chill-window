@@ -110,7 +110,7 @@ export function createTravelJournalEntry(input: CreateTravelJournalInput): Trave
     longitudeDeg: Math.round(input.longitudeDeg * 100) / 100,
     weather: input.weather,
     temperatureC: Math.round(input.temperatureC),
-    carriageTitle: input.carriageTitle || 'Car 02 · 1st Class'
+    carriageTitle: input.carriageTitle || 'Car 06 · 1st Class'
   }
 }
 

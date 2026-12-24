@@ -151,7 +151,7 @@ export async function collectFacts(root = process.cwd()) {
       'wilderness-corridor-count': String(wildernessRuns),
       'region-count': String(regions.REGION_SPECS.length),
       'art-region-count': String(regions.REGION_SPECS.filter((r) => r.art).length),
-      'car-count': String(consist.CAR_COUNT),
+      'car-count': String(consist.COACH_COUNT),
       'consist-length-m': String(Math.round(consist.CONSIST_TOTAL_LENGTH_M)),
       'interior-count': String(interiors.SELECTABLE_CAR_INTERIOR_SPECS.length),
       'glb-count': String(countFiles(join(root, 'public/models'), '.glb')),

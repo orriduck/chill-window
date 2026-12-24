@@ -1,6 +1,6 @@
 # Carriage Interior Craft Pipeline
 
-This document codifies Chill Window 2.0's reusable **Carriage Interior Craft Pipeline** for authoring, auditing, and verifying any current (`Car 02`, `Car 04`, `Car 05`, `Car 07`) or future rolling-stock interior inside **Layer 3B (`src/train-interior/`)**. For the full end-to-end single-train-model workflow (both exterior rolling stock and interiors), see the repo skill [`.agents/skills/rolling-stock-craft/SKILL.md`](../.agents/skills/rolling-stock-craft/SKILL.md).
+This document codifies Chill Window 2.0's reusable **Carriage Interior Craft Pipeline** for authoring, auditing, and verifying any current (`Car 01`, `Car 02`, `Car 05`, `Car 06`) or future rolling-stock interior inside **Layer 3B (`src/train-interior/`)**. For the full end-to-end single-train-model workflow (both exterior rolling stock and interiors), see the repo skill [`.agents/skills/rolling-stock-craft/SKILL.md`](../.agents/skills/rolling-stock-craft/SKILL.md).
 
 All interior craft is evaluated strictly from **real first-person passenger viewpoints (`WINDOW` mode)**—never from immersion-breaking dollhouse cutaway views. The application has **2 camera modes**: `WINDOW` (`1`) and `EXTERIOR` (`2`), with permanently solid, opaque carriage roofs and walls.
 
@@ -32,10 +32,10 @@ Every carriage registers its exact capability flags in [`src/train-interior/CarI
 | 3 | **Coffee & Tea (咖啡)** | `coffee` | Clickable carafe / cup (`tea`) triggering animated steam burst + warm porcelain clink foley |
 | 4 | **Travel Journal (可留言)** | `journal` | Clickable 3D `Travel Journal` (`journal`) opening lazy-loaded `TravelJournalModal` (`0 KB` boot JS) with station, real IANA `LOCAL TIME`, coordinates & weather stamp persisted in `localStorage` |
 | 5 | **Window Blinds (窗帘)** | `windowBlind` | Animated top-down roller blinds (`curtain`) per window bay + whisper-quiet motorized shade foley |
-| 6 | **Berth Privacy Curtains (包厢拉帘)** | `berthCurtain` | Animated pleated sliding privacy curtains (`berthCurtain`) on `Car 04` & `Car 05` + soft fabric swoosh foley |
-| 7 | **Compartment Sliding Doors (包厢推拉门)** | `compartmentDoor` | Animated track-guided sliding compartment doors (`compartmentDoor`) on `Car 04` & `Car 05` + pneumatic track glide foley |
+| 6 | **Berth Privacy Curtains (包厢拉帘)** | `berthCurtain` | Animated pleated sliding privacy curtains (`berthCurtain`) on `sleeper` & `deluxe` + soft fabric swoosh foley |
+| 7 | **Compartment Sliding Doors (包厢推拉门)** | `compartmentDoor` | Animated track-guided sliding compartment doors (`compartmentDoor`) on `sleeper` & `deluxe` + pneumatic track glide foley |
 
-Car 02 offers a window and an aisle seat in each direction. Tap the actual chair, choose a labeled row in Viewpoint, or use `[` and `]`. The labels track the direction of travel when the consist reverses. The physical chair stays in place. The camera turns across the table in the lounge and settles at the destination in partitioned compartments.
+The 1st class coach offers a window and an aisle seat in each direction. Tap the actual chair, choose a labeled row in Viewpoint, or use `[` and `]`. The labels track the direction of travel when the consist reverses. The physical chair stays in place. The camera turns across the table in the lounge and settles at the destination in partitioned compartments.
 
 Tap the upper wall rocker for cabin lamps and the lower panel for the cove. In Window view, `L`, `C`, `B`, `T`, and `J` operate the lights, cove, blinds, tea service, and journal. Props stay on their Blender sockets. The selected chair, lighting, shades, privacy curtain, and door are saved separately for each car when local storage is available.
 

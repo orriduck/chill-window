@@ -125,6 +125,7 @@ export class StationPackLoader {
   private index: StationPackIndex | null = null
   private readonly slots = new Map<string, PackSlot>()
   private lastCheckS = Number.NaN
+  private lastHeading: 1 | -1 = 1
   private lastPrefetchAheadM = PACK_PREFETCH_AHEAD_M
   private trainS = Number.NaN
   private trainSpeedMs = 0
@@ -175,19 +176,20 @@ export class StationPackLoader {
   }
 
   /** Call every frame with the train's route distance and speed (m/s); cheap until the train moved RING_CHECK_STEP_M. */
-  update(trainS: number, speedMs = 0): void {
+  update(trainS: number, speedMs = 0, heading: 1 | -1 = 1): void {
     if (!this.index || !Number.isFinite(trainS)) return
     this.trainS = trainS
     this.trainSpeedMs = Number.isFinite(speedMs) && speedMs > 0 ? speedMs : 0
     const aheadM = prefetchAheadForSpeed(this.trainSpeedMs)
-    if (Math.abs(trainS - this.lastCheckS) < RING_CHECK_STEP_M && Math.abs(aheadM - this.lastPrefetchAheadM) < RING_CHECK_STEP_M) return
+    if (Math.abs(trainS - this.lastCheckS) < RING_CHECK_STEP_M && Math.abs(aheadM - this.lastPrefetchAheadM) < RING_CHECK_STEP_M && heading === this.lastHeading) return
+    this.lastHeading = heading
     this.lastCheckS = trainS
     this.lastPrefetchAheadM = aheadM
     for (const { id, stopS } of stationKitStops()) {
       const slot = this.slots.get(id)
       if (!slot) continue
-      const ahead = forward(trainS, stopS)
-      const behind = forward(stopS, trainS)
+      const ahead = heading > 0 ? forward(trainS, stopS) : forward(stopS, trainS)
+      const behind = heading > 0 ? forward(stopS, trainS) : forward(trainS, stopS)
       const wanted = ahead <= aheadM || behind <= PACK_KEEP_BEHIND_M
       if (wanted) {
         if (slot.state === 'idle') void this.loadKit(slot, 'prefetch').catch(() => {})

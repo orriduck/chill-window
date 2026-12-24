@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { abs, color, float, floor, normalWorld, positionWorld, smoothstep, uniform } from 'three/tsl'
-import { TERMINUS_CAR_PITCH_M as CARRIAGE_PITCH_M } from './terminus'
+import { TERMINUS_CAR_COUNT, TERMINUS_CAR_PITCH_M as CARRIAGE_PITCH_M } from './terminus'
 
 /** Scene-space track point at the lead distance `trainS`; WorldStreamer writes it every frame. */
 export const uTrainCenter = uniform(new THREE.Vector3())
@@ -11,8 +11,10 @@ export const uTrainSpill = uniform(0.0)
 export const uTrainSpillShiftM = uniform(0.0)
 
 const BAY_PITCH_M = 2.2
+/** Middle of the last coach. */
+const LAST_COACH_M = -(TERMINUS_CAR_COUNT - 3) * CARRIAGE_PITCH_M
 
-/** Warm window-shaped light patches from the 14 coaches onto nearby surfaces (emissive term). */
+/** Warm window-shaped light patches from the coaches onto nearby surfaces (emissive term). */
 export function trainWindowSpillNode(latMaxM: number, intensityScale: number) {
   const rel = positionWorld.sub(uTrainCenter)
   const along = rel.x.mul(uTrainForward.x).add(rel.z.mul(uTrainForward.z))
@@ -22,7 +24,7 @@ export function trainWindowSpillNode(latMaxM: number, intensityScale: number) {
   const vertDist = abs(rel.y.sub(0.65))
 
   const coachAlong = along.sub(uTrainSpillShiftM)
-  const longMask = smoothstep(float(-13 * CARRIAGE_PITCH_M - 8.4), float(-13 * CARRIAGE_PITCH_M - 7.0), coachAlong).mul(
+  const longMask = smoothstep(float(LAST_COACH_M - 8.4), float(LAST_COACH_M - 7.0), coachAlong).mul(
     float(1.0).sub(smoothstep(float(7.0), float(8.4), coachAlong))
   )
   const carLocal = along.sub(floor(along.div(CARRIAGE_PITCH_M).add(0.5)).mul(CARRIAGE_PITCH_M))

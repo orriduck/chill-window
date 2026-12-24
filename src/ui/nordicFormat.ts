@@ -123,8 +123,8 @@ export function formatEtaShort(etaSec: number): string {
 }
 
 export const CARRIAGE_OPTIONS: readonly { id: CarriageId; label: string }[] = [
-  { id: 'lounge', label: 'Car 02 · 1st Class' },
-  { id: 'sleeper', label: 'Car 04 · Nightjet Sleeper' },
-  { id: 'deluxe', label: 'Car 05 · Deluxe Suite' },
-  { id: 'bistro', label: 'Car 07 · SBB Restaurant' }
+  { id: 'deluxe', label: 'Car 01 · Deluxe Suite' },
+  { id: 'sleeper', label: 'Car 02 · Private Sleeper' },
+  { id: 'bistro', label: 'Car 05 · SBB Restaurant' },
+  { id: 'lounge', label: 'Car 06 · 1st Class' }
 ] as const

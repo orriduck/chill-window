@@ -232,10 +232,10 @@ export function collectAboutData(rootDir = process.cwd()) {
       detail: 'MassGIS (Bureau of Geographic Information), Commonwealth of Massachusetts EOTSS. Boston South terrain and horizon use 2021 lidar, the lidar coastline mask and MassDEP hydrography. No water depths are inferred.'
     },
     {
-      name: 'Natural Earth (110m)',
+      name: 'Natural Earth (50m)',
       license: 'Public Domain',
       url: 'https://www.naturalearthdata.com/about/terms-of-use/',
-      detail: 'Simplified equirectangular world land silhouettes rendered inside the Itinerary.'
+      detail: 'Simplified land and country borders on the map of the Itinerary.'
     },
     {
       name: 'Poly Haven',
