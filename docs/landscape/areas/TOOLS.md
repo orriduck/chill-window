@@ -142,6 +142,7 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 - A whole leg can take its rail height from the estimate. [Sargans to Innsbruck](../../../tools/station-refs/lines/sargans-innsbruck.json) does: `profile`, `arrive` and `railProfile.mjs` as at Zürich. `profile.sigmaM` 250 smooths the noise of the tiles. `arrive.fitM` squeezes a real line that is longer than the game leg. Into a measured stop the line takes over the heights of the stop.
 - `scape.lazy` keeps the land of a long line out of the first script. The game loads it before it builds the land.
 - `towns.rivers` gives river names and widths. `legtowns.py` then takes the OSM river lines as its fourth input. The game draws them flat on the land, in the mesh of the houses.
+- `greatBridges` gives a tied-arch bridge of its own over a gorge: middle, span, rise, approaches and depth. The land is cut there, because a mean over 320 m fills a gorge.
 - `fieldFence: false` removes the wooden field fence of the general landscape. Set it when the cab video shows open fields.
 - Fields, plots of grass and tree rows come from the land types: `src/world/openFields.ts`. Ground, grass and trees read the same grid. The crops follow `src/atmosphere/season.ts`. The shape of a field is **estimated**.
 - `legtowns.py` keeps small barns and sheds within 250 m of the track. The game draws a house under 40 m² in timber.

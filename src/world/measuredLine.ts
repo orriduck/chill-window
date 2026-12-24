@@ -55,8 +55,21 @@ export interface MeasuredLine {
   roads?: () => Promise<RoadData>
   /** False where cab views show no fence between the line and the fields. */
   fieldFence?: false
-  /** True where the mapped forests stand on the steep sides of a mountain valley. */
+  /** Bridges with a model of their own, over a gorge that the measured land is too coarse to hold. */
+  greatBridges?: readonly GreatBridge[]
+  /** True where the mapped forests stand on the steep sides of a mountain valley. The sides next to the line are laid back for them. */
   steepForest?: true
+}
+
+/** A tied arch of `spanM` with its middle at `midM` of the line, rising `riseM` over the deck, `depthM` over the gorge. */
+export interface GreatBridge {
+  midM: number
+  spanM: number
+  riseM: number
+  /** Stone approach before and after the steel span, in the direction of the line. */
+  beforeM: number
+  afterM: number
+  depthM: number
 }
 
 /** Rail height on both sides of a stop whose legs have no survey (tools/station-refs/stops/<id>.json). Distances are metres along from the stop. */

@@ -20,6 +20,7 @@ State on 2026-12-23. The method is in the [`area-design`](../../../.agents/skill
 | Land beside the line | see section 3 | `legscape.py`, AWS Terrain Tiles zoom 12, OSM land areas | As above, ODbL 1.0 |
 | Houses beside the line | see section 3 | `legtowns.py`, OSM buildings | ODbL 1.0. Heights of most houses are **estimated** |
 | Rivers | see section 3 | OSM river centre lines | ODbL 1.0. The widths are **estimated** |
+| Trisanna bridge | have | `greatBridges` in `sargans-innsbruck.json`, `greatBridge.ts`. Place and the two approaches from OSM; 120 m tied arch, 15 m over the deck, 86 m over the river from [Wikipedia](https://en.wikipedia.org/wiki/Trisanna_Bridge) | Sizes of piers, stone arches and steel are **estimated**. The shape of the gorge is **estimated** |
 | Streets beside the line | missing | `legroads.py` | Left over |
 
 ## 3. Record
@@ -33,12 +34,15 @@ State on 2026-12-23. The method is in the [`area-design`](../../../.agents/skill
 | Arlberg tunnel 83.2 to 93.9 km of the real line | OSM tags |
 | Land every 320 m to 5.6 km on each side, 64,000 houses, river centre lines | OSM and terrain tiles |
 | River widths, most house heights | **Estimated** |
+| Sides next to the line: laid back to 0.7 up to 50 m out, the measured side again from 140 m | **Estimated**, so that no bare wall stands at the window |
 
-**Top gap before:** general forest from Sargans to 44 km before Innsbruck. **Top gap after:** the Trisanna bridge has no model, and the ground at its gorge is closed.
+**Top gap before:** general forest from Sargans to 44 km before Innsbruck. **Top gap after:** no streets beside the line, and a smooth grey hill stands over a tunnel mouth at km 94 of the real line.
 
 ## 4. Left over
 
-- The Trisanna bridge and its gorge.
+- The smooth grey hill over the tunnel mouth at km 94.0 to 94.2 of the real line, and its grey side toward the valley. It is the general tunnel hill, not the measured land. A wider blend between the two changed nothing.
+- Far steep faces, also in the Trisanna gorge, show the plain grey rock surface.
+- Wiesberg castle beside the Trisanna bridge. It is a plain house today.
 - Streets beside the line (`legroads.py`), station buildings and platforms of the stations on the way.
 - Fine ground beside the line: the cuttings and galleries of the Arlberg ramps are a 320 m estimate.
 - Other bridges of the line have no model.

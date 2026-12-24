@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { smoothProfile } from '../../tools/station-refs/lib/railProfile.mjs'
 import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
 import { UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
+import { legLineAt, loadScapes } from '../world/legScape'
 import { evaluateElevation, evaluateSurveyLift, WorldSpline } from '../world/WorldSpline'
 import { hasTrackside, makeTrackside, tracksideShare } from '../world/stations/trackside'
 
@@ -52,6 +53,15 @@ describe('surveyed rail over the Arlberg', () => {
     }
     expect(top - y0).toBeGreaterThan(750)
     expect(steepest).toBeLessThan(0.04)
+  })
+
+  it('crosses a deep gorge on the Trisanna bridge', async () => {
+    await loadScapes()
+    const leg = legLineAt(stop + 90_000, 0)!, at = stop + leg.toGame(leg.line.greatBridges![0].midM)
+    const spline = new WorldSpline(at), surface = new UnifiedWorldSurface(spline)
+    surface.ensureCacheAround(at)
+    const p = spline.sampleLocal(at)
+    expect(p.worldPos.y - surface.sampleTerrainHeight(p.worldPos.x, p.worldPos.z)).toBeGreaterThan(70)
   })
 })
 

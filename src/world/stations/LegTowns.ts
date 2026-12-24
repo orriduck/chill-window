@@ -1,9 +1,10 @@
 import * as THREE from 'three/webgpu'
 import { legLakeOverStop, legLineAt, legScapeCover, legScapeStopS } from '../legScape'
-import type { TownData } from '../measuredLine'
+import type { GreatBridge, TownData } from '../measuredLine'
 import { crossingsOf, type Crossing, type CrossingData } from '../crossings'
 import { evaluateElevation, evaluateTrack2LateralOffset } from '../WorldSpline'
 import { HouseFootprints, setLegHouses, stopGroundNear } from './houseFootprints'
+import { buildGreatBridge } from './greatBridge'
 import { buildTownRoad, decodeRoads, roadGround, roadRings, roadsBetween, type RoadData, type TownRoad, type TownRoads } from './legRoads'
 import { SURF_GLASS, WATER, accToGeometry, buildTownHouse, newAcc, pushVert, rgb, upTri, type Acc, type TownLook } from './StationKitGeometry'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
@@ -43,6 +44,7 @@ export interface TownLine {
   roads?: () => Promise<RoadData>
   /** Bridges, underpasses and level crossings of the streets. */
   crossings?: CrossingData
+  greatBridges?: readonly GreatBridge[]
   roadPaint?: RoadMarkingColours
   look?: TownLook
   /** No house stands on lower ground: water covers it. */
@@ -106,12 +108,12 @@ const RIVER_NEAR_M = 300
 const RIVER_CLEAR_M = 16
 
 /** A river as a flat ribbon on the land, in the water of the station kits and in the mesh of the houses. */
-function buildTownRiver(acc: Acc, river: River, fromM: number, toM: number, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, anchor: THREE.Vector3): void {
+function buildTownRiver(acc: Acc, river: River, fromM: number, toM: number, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, anchor: THREE.Vector3, under: (past: number) => boolean): void {
   const tint = rgb(WATER)
   let before: [number, number] | null = null
   for (let i = 1; i < river.points.length; i++) {
     const [a0, l0] = river.points[i - 1], [a1, l1] = river.points[i]
-    if (a0 < fromM || a0 >= toM || Math.min(Math.abs(l0), Math.abs(l1)) < RIVER_CLEAR_M + river.halfM) { before = null; continue }
+    if (a0 < fromM || a0 >= toM || (!under(a0) && Math.min(Math.abs(l0), Math.abs(l1)) < RIVER_CLEAR_M + river.halfM)) { before = null; continue }
     const p = world(a0, l0), q = world(a1, l1), n = Math.hypot(q.x - p.x, q.z - p.z) || 1
     const px = ((q.z - p.z) / n) * river.halfM, pz = (-(q.x - p.x) / n) * river.halfM
     const level = (at: { x: number; z: number }) => Math.max(ground(at.x, at.z), Math.min(ground(at.x + px, at.z + pz), ground(at.x - px, at.z - pz))) + RIVER_LIFT_M
@@ -174,6 +176,7 @@ export class LegTowns {
   private buildCrossing: typeof import('./legCrossings').buildCrossing | null = null
   /** Trees and grass keep off the streets and off their crossings. */
   private clearings: TownRoads | null = null
+  private bridges: (GreatBridge & { past: number })[] = []
   private readonly grassPieces = new Map<number, HouseFootprints>()
   private line: TownLine | null = null
   private loading = false
@@ -261,6 +264,7 @@ export class LegTowns {
         this.clearings = this.roads && withCrossings(this.roads, this.crossings)
         const houses = decodeTowns(d).map((h) => ({ ...h, past: toGame(h.past) }))
         this.houses = houses
+        this.bridges = (line.greatBridges ?? []).map((b) => ({ ...b, past: toGame(b.midM) }))
         this.rivers = (d.rivers ?? []).map(([halfM, ...v]) => {
           const points = Array.from({ length: v.length / 2 }, (_, i): [number, number] => [toGame(v[2 * i]), v[2 * i + 1]])
           return { halfM, points }
@@ -283,6 +287,7 @@ export class LegTowns {
     this.rivers = []
     this.crossings = []
     this.clearings = null
+    this.bridges = []
     this.grassPieces.clear()
     this.loading = false
   }
@@ -371,8 +376,17 @@ export class LegTowns {
       }
       buildTownHouse(acc, i, x - anchor.x, z - anchor.z, ux, uz, h.lengthM / 2, h.widthM / 2, base - anchor.y - (near ? FOOT_M : FAR_FOOT_M), top - anchor.y, h.heightM + floors, look)
     }
+    const under = (at: number) => this.bridges.some((b) => Math.abs(at - b.past) < b.spanM / 2)
     for (const river of this.rivers) {
-      buildTownRiver(acc, river, k * TILE_M, (k + 1) * TILE_M, this.world(baseS), roadGround(this.surface, leg), anchor)
+      buildTownRiver(acc, river, k * TILE_M, (k + 1) * TILE_M, this.world(baseS), roadGround(this.surface, leg), anchor, under)
+      yield
+    }
+    for (const bridge of this.bridges) {
+      if (bridge.past < k * TILE_M || bridge.past >= (k + 1) * TILE_M) continue
+      buildGreatBridge(acc, bridge, (along, right, up) => {
+        const p = this.spline.sampleLocal(baseS + bridge.past + along)
+        return new THREE.Vector3(p.worldPos.x - p.flatLeft.x * right - anchor.x, p.worldPos.y + up - anchor.y, p.worldPos.z - p.flatLeft.z * right - anchor.z)
+      }, (x, z) => this.surface.evaluateWorldSurface(x + anchor.x, z + anchor.z).height! - anchor.y)
       yield
     }
     if (acc.idx.length > 0) {
