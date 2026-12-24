@@ -1,6 +1,7 @@
 import { DEFAULT_PLAYER_TRAIN_ID, type PlayerTrainId } from '../rolling-stock/playerFleet'
 import { SELECTABLE_CAR_INTERIOR_SPECS } from '../train-interior/CarInteriorSpec'
 import * as THREE from 'three/webgpu'
+import { setsOutTailFirst } from '../world/openStations'
 import { TERMINUS_CAR_COUNT, isConsistReversedAtS } from '../world/terminus'
 import type { CameraMode, CarriageId, StationPhase, WeatherPreset } from '../store/trainStore'
 import type { AssetRegistry } from '../core/Assets'
@@ -152,9 +153,12 @@ export class TrainConsist {
   // A South Station start has the rear power car leading on *decreasing* chainage.
   // Keep every car on its original physical platform slot, including at rest.
   private decreasingS = false
+  /** Car 10 stands where car 1 would: the train covers the same rails, but every car faces the other way. */
+  private tailFirst = false
 
   /** Route distance of car `index` when the lead car is at `trainS`; reversed, the order flips. */
   public carArcS(trainS: number, index: number, reversed = this.flipped): number {
+    if (this.tailFirst) return trainS - (CAR_COUNT - 3) * CARRIAGE_PITCH_M - this.carArcOffsets[index]
     return reversed && !this.decreasingS ? trainS - (CAR_COUNT - 1) * CARRIAGE_PITCH_M - this.carArcOffsets[index] : trainS + this.carArcOffsets[index]
   }
 
@@ -515,12 +519,13 @@ export class TrainConsist {
     // 1. Independently articulate all cars bogie-by-bogie along the continuous 3D railway spline
     this.decreasingS = spline.portland ? spline.portland.leg === 'worcester' : spline.bostonDeparture
     const reversed = this.decreasingS || (!spline.portland && isConsistReversedAtS(trainS))
-    const tailLeads = spline.portland ? spline.heading < 0 : reversed !== (!this.decreasingS && spline.heading < 0)
+    this.tailFirst = spline.portland !== null || setsOutTailFirst(trainS)
+    const tailLeads = this.tailFirst !== (spline.portland ? spline.heading < 0 : reversed !== (!this.decreasingS && spline.heading < 0))
     // The wheels keep their place when the train changes ends.
     if (tailLeads !== this.reversed) this.wheelAngle *= -1
     this.flipped = reversed
     this.reversed = tailLeads
-    const bogieSign = this.flipped && !this.decreasingS ? -1 : 1
+    const bogieSign = this.tailFirst || (this.flipped && !this.decreasingS) ? -1 : 1
     for (let i = 0; i < CAR_COUNT; i++) {
       const carS = this.carArcS(trainS, i)
       const sFront = spline.sampleLocal(carS + BOGIE_OFFSET_Z * bogieSign)

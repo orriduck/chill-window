@@ -86,7 +86,7 @@ node scripts/probe-track-joins.mjs --url http://127.0.0.1:5297/ --station <id> -
 ## 5. Domain-Specific Gotchas (File-Cited)
 
 1. **Always re-run `track`, `corridor`, and `kit` after `osm --rederive`:** Rederiving shifts `resolved.snap` and `travelBearingDeg`; an old `.line.json` will be misaligned by tens of metres.
-2. **Streamed `track.bin` jump race (`Engine.ts` / `StationSurroundings.ts`):** A synchronous atlas jump can land in the same `anchorS` bucket while evicting the previous station on the same tick; track `WorldSpline.getRebaseVersion()` and diff sorted nearby loaded real-track IDs so kits always re-anchor onto the real line.
+2. **Streamed `track.bin` jump race (`Engine.ts` / `StationSurroundings.ts`):** A synchronous atlas jump can land in the same `anchorS` bucket while evicting the previous station on the same tick; track `WorldSpline.getFrameVersion()` and diff sorted nearby loaded real-track IDs so kits always re-anchor onto the real line.
 3. **Never trust low `max`/`p90` without checking lat/lon endpoints:** At `nis` and `innsbruck-hbf`, tracing the wrong branch still reported `~2 m` max error because the tracer hugged the wrong rail cleanly!
 4. **Consecutive termini (`budapest-keleti` -> `szeged`):** Create 4-waypoint atlas legs (`[from, fromJunction, toJunction, to]`) and share throat corridors out to `~3.7–4.5 km` (`sepStartM` in `terminus.test.ts`).
 5. **XML-safe shot labels (`probe-track-joins.mjs`):** Avoid `&` in `--shots` labels; labels embed directly into an SVG string parsed by `sharp`.
@@ -121,5 +121,10 @@ Kept lessons:
 - On a reversing station take the rail height of the right branch (`KitTrackPlacer.railY`). The other branch gave a step of up to 3.36 m.
 - The train runs back with `heading = -1`: `s` goes down and no car changes its place. Ask `StationMotion.distanceToStop()` for the way left; `stopS - s` is wrong on the way back and at a reversing station.
 - `TrainConsist.reversed` tells which end leads (lamps, rain, seat labels). The order of the cars along `s` is a different thing (`flipped`).
+- On the Northeast Corridor car 10 sets out in front on both lines (`setsOutTailFirst`). So the rider's window shows the platform at six of the seven stops; Freeport has it on the other side. The two lines must keep the same order, or the train turns round at Boston South.
+- Two lines meet at Boston South, each with its own coordinates. Change with `WorldSpline.follow()` only: it turns the new line into the world that is already there. A rebase or `syncAfterJump()` there took the whole station away for 1 s in front of the rider.
+- World `x` and `z` are not survey coordinates. Use `toSurvey()` before a survey lookup (`bostonGeo`, a DEM), and add `surveyTurn` to a model that is turned by its survey.
+- `getRebaseVersion()` changes with the line, `getFrameVersion()` with the world. What stands beside the train asks for the frame; what samples the line farther on asks for the rebase.
+- The two lines must have the same rail height where they meet (`PLATFORM_Y` in `BostonDeparture.ts`).
 - The loaded window is longer ahead than behind. New streaming code must turn with `spline.heading`, or the scenery ahead appears late on the way back.
 - The Boston stops were surveyed for 16 cars (`BOSTON_SURVEY_CAR_COUNT`). With the real car count the Worcester route does not load. Fit the stops again when that section opens.

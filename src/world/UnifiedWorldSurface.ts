@@ -332,7 +332,8 @@ export class UnifiedWorldSurface {
       let land = y
       if (dem) {
         const blend = Math.min(1, (d - 1_250) / 200, (9_900 - d) / 1_300)
-        const ground = SOUTH_PLATFORM_Y - .4 + sampleStationKitTerrain(dem, wz, wx)
+        const at = this.spline.toSurvey(wx, wz)
+        const ground = SOUTH_PLATFORM_Y - .4 + sampleStationKitTerrain(dem, at.z, at.x)
         land += (ground - y) * blend
       }
       return route.stationSurface(s, lateralM, trackElev, land)

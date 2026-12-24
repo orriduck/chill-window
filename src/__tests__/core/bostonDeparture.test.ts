@@ -35,7 +35,7 @@ describe('Boston departure, independent of the global circuit', () => {
     expect(maxStep).toBeLessThan(.61)
     expect(stops).toEqual(['back-bay'])
     expect(m.getNextStation().stationId).toBe('route-128')
-    expect(SOUTH_S - m.s).toBeCloseTo(7070, -1)
+    expect(SOUTH_S - m.s).toBeCloseTo(7063, -1)
     expect(bostonGeo(spline.sampleLocal(m.s).worldPos).lat).toBeCloseTo(42.310, 2)
     let maxAngle = 0
     for (let d = 410; d < 940; ++d) {

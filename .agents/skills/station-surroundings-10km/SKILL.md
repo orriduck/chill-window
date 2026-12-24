@@ -103,7 +103,7 @@ npm run score:landscape -- --station <id> --runs 3 --approach
 7. **`building=roof` duplication (`derive.mjs` & `kit.mjs`):** Exclude `building=roof`, `building=no`, and `man_made=canopy` within `600 m` from `buildings[]` and `massing` so canopies do not also extrude as 3.2 m walled boxes.
 8. **Terrarium DEM single-pixel voids (`terrain.mjs`):** AWS Terrarium zoom-12 tiles occasionally contain single-pixel voids (e.g. `baku-central` `-191.8 m` at `[0, 1800]`). `filterDemVoids` repairs single cells; still check `min/max` after `osm --rederive`.
 9. **Placer at a terminus or junction:** `placer.track()` uses the straight frame only within 2 km of the stop. The path lookup is `kitGamePath`, and heights are sampled with the cache centred on the point (`withCacheFocus`). Without them houses stood on the way out, and floated 9 km out.
-10. **Two frames:** a kit lives in the spline frame it was built in. A jump of more than 40 km moves the frame: free the old kit at once. Two laps can give two frames: check clearance in both. `node scripts/probe-kit-jump.mjs` tests the jump.
+10. **Two frames:** a kit lives in the spline frame it was built in. A jump of more than 40 km moves the frame (`getFrameVersion()`): free the old kit at once. A change of line at a stop does not move it: keep the kit. Two laps can give two frames: check clearance in both. `node scripts/probe-kit-jump.mjs` tests the jump.
 
 ---
 
