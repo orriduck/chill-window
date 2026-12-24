@@ -1,5 +1,4 @@
-import { SELECTABLE_CAR_INTERIOR_SPECS } from '../train-interior/CarInteriorSpec'
-import type { CarriageId, StationPhase, WeatherPreset } from '../store/trainStore'
+import type { StationPhase, WeatherPreset } from '../store/trainStore'
 
 export function formatClock12(hourFloat: number): string {
   const norm = ((hourFloat % 24) + 24) % 24
@@ -123,5 +122,3 @@ export function formatEtaShort(etaSec: number): string {
   return secs > 0 && mins < 5 ? `${mins}M ${secs}S` : `${mins} MIN`
 }
 
-export const CARRIAGE_OPTIONS: readonly { id: CarriageId; label: string }[] =
-  SELECTABLE_CAR_INTERIOR_SPECS.map(({ id, title }) => ({ id, label: title }))
