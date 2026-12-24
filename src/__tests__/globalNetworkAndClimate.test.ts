@@ -75,9 +75,9 @@ describe('GlobalRailNetwork dense 1:1 real-world planetary loop', () => {
     expect(totalKm).toBeLessThanOrEqual(48_000)
     expect(GLOBAL_REAL_CIRCUIT_KM).toBe(Math.round(totalKm))
 
-    // Median populated overland leg duration at 180 km/h falls cleanly in 30–60 min (80–180 km)!
+    // The general length rule gives a median populated overland leg of 30–60 min at 180 km/h (80–180 km). Measured legs have their real length.
     const overlandLegs = GLOBAL_LEGS.filter((l) => l.legKind === 'real-osm')
-    const sortedKm = overlandLegs.map((l) => l.lengthM / 1000).sort((a, b) => a - b)
+    const sortedKm = overlandLegs.map((l) => l.sceneryM / 1000).sort((a, b) => a - b)
     const medianKm = sortedKm[Math.floor(sortedKm.length / 2)]
     const medianMinutes = (medianKm / GLOBAL_AVERAGE_CRUISE_KMH) * 60
     expect(medianKm).toBeGreaterThanOrEqual(80)

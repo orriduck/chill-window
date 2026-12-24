@@ -12,25 +12,25 @@ const stop = getStationStopS(getStationIndexById('sargans'))
 describe('surveyed rail into a through station', () => {
   it('has no step and stays under 11 per mille before the stop and under 10 after it', () => {
     let last = 0
-    for (let s = 75_500; s < 120_000; s += 20) {
+    for (let s = stop - 15_500; s < stop + 29_000; s += 20) {
       const grade = (evaluateElevation(s + 20) - evaluateElevation(s)) / 20
       expect(Math.abs(grade)).toBeLessThan(s < stop ? 0.011 : 0.01)
-      if (s > 75_500) expect(Math.abs(grade - last)).toBeLessThan(0.002)
+      if (s > stop - 15_500) expect(Math.abs(grade - last)).toBeLessThan(0.002)
       last = grade
     }
   })
 
   it('puts a saved ride on the track, whichever way the line is read', () => {
-    for (const at of [76_000, 80_000, 85_000, 90_000, stop, 95_000]) {
+    for (const at of [-15_000, -11_000, -6_000, -1_000, 0, 4_000].map((d) => stop + d)) {
       const spline = new WorldSpline(at)
       for (const d of [1500, 700, 0, -700, -1500]) expect(spline.sampleLocal(at + d).worldPos.y).toBeCloseTo(evaluateElevation(at + d), 1)
     }
   })
 
   it('carries the land beside the line up with the rail', () => {
-    expect(evaluateSurveyLift(75_000)).toBe(0)
+    expect(evaluateSurveyLift(stop - 16_000)).toBe(0)
     expect(evaluateSurveyLift(stop)).toBeCloseTo(evaluateElevation(stop) - 21, 0)
-    for (const at of [82_000, 88_000, stop + 3_000, stop + 9_000]) {
+    for (const at of [-9_000, -3_000, 3_000, 9_000].map((d) => stop + d)) {
       const spline = new WorldSpline(at), surface = new UnifiedWorldSurface(spline)
       surface.ensureCacheAround(at)
       const p = spline.sampleLocal(at)
