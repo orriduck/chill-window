@@ -1,16 +1,7 @@
 import { DEFAULT_PLAYER_TRAIN_ID } from './playerFleet'
-import type { ModelKey } from '../core/Assets'
-import type { PassingShapeId, RollingStockAssetPack, TrainModelId, TrainModelSpec } from './TrainModelSpec'
+import type { RollingStockAssetPack, TrainModelId, TrainModelSpec } from './TrainModelSpec'
 
-export type ParkedTrainModelSpec = TrainModelSpec & { passingShape: PassingShapeId }
-
-/** Shared GLB model keys for every dedicated regional rolling-stock shape (passing & parked). */
-export const PASSING_SHAPE_MODELS: Readonly<Record<PassingShapeId, { loco: ModelKey; coach: ModelKey }>> = {
-  cr220j: { loco: 'passing-cr220j-power', coach: 'passing-cr220j-coach' },
-  'avelia-liberty': { loco: 'passing-avelia-liberty-power', coach: 'passing-avelia-liberty-coach' },
-  'tgv-m': { loco: 'passing-tgv-m-power', coach: 'passing-tgv-m-coach' }
-}
-
+/** The Giruno set. Types without a model of their own wear their colours on it (`paintBands`). */
 const SHARED_EXPRESS_ASSET_PACK: RollingStockAssetPack = {
   seatModel: 'armchair',
   standardSeatModel: 'seat-second',
@@ -55,8 +46,7 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       headlampHex: '#f4f7ff',
       bodyMetalness: 0,
       bodyRoughness: 0.22,
-      accentMetalness: 0.16,
-      paintBands: { lowerHex: '#eef2f6', splitHeightM: 0.0, stripeHex: '#df001b', stripeCenterM: 0, stripeWidthM: 0, accentFollowsBody: false }
+      accentMetalness: 0.16
     },
     interiorPalette: {
       wallHex: '#edf1f5',
@@ -95,7 +85,7 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       bodyMetalness: 0,
       bodyRoughness: 0.20,
       accentMetalness: 0.62,
-      paintBands: { lowerHex: '#f4f1e8', splitHeightM: 0.0, stripeHex: '#c89a3c', stripeCenterM: 1.58, stripeWidthM: 0.12, accentFollowsBody: true }
+      paintBands: { lowerHex: '#f4f1e8', splitHeightM: 0.0, stripeHex: '#c89a3c', stripeCenterM: 1.58, stripeWidthM: 0.12 }
     },
     interiorPalette: {
       wallHex: '#f0ece4',
@@ -133,7 +123,7 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       bodyMetalness: 0,
       bodyRoughness: 0.18,
       accentMetalness: 0.22,
-      paintBands: { lowerHex: '#f3f4f1', splitHeightM: 1.72, stripeHex: '#e4007f', stripeCenterM: 1.7, stripeWidthM: 0.08, accentFollowsBody: true }
+      paintBands: { lowerHex: '#f3f4f1', splitHeightM: 1.72, stripeHex: '#e4007f', stripeCenterM: 1.7, stripeWidthM: 0.08 }
     },
     interiorPalette: {
       wallHex: '#eceff2',
@@ -171,7 +161,7 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       bodyMetalness: 0.08,
       bodyRoughness: 0.24,
       accentMetalness: 0.18,
-      paintBands: { lowerHex: '#a7aeb6', splitHeightM: 1.32, stripeHex: '#b91c34', stripeCenterM: 1.46, stripeWidthM: 0.12, accentFollowsBody: true }
+      paintBands: { lowerHex: '#a7aeb6', splitHeightM: 1.32, stripeHex: '#b91c34', stripeCenterM: 1.46, stripeWidthM: 0.12 }
     },
     interiorPalette: {
       wallHex: '#e3e6ea',
@@ -209,7 +199,7 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       bodyMetalness: 0.12,
       bodyRoughness: 0.26,
       accentMetalness: 0.24,
-      paintBands: { lowerHex: '#c6ccd2', splitHeightM: 0.0, stripeHex: '#1f4f8a', stripeCenterM: 1.58, stripeWidthM: 0.14, accentFollowsBody: true }
+      paintBands: { lowerHex: '#c6ccd2', splitHeightM: 0.0, stripeHex: '#1f4f8a', stripeCenterM: 1.58, stripeWidthM: 0.14 }
     },
     interiorPalette: {
       wallHex: '#dfe4ea',
@@ -245,8 +235,7 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       headlampHex: '#f4f8ff',
       bodyMetalness: 0.06,
       bodyRoughness: 0.3,
-      accentMetalness: 0.1,
-      paintBands: { lowerHex: '#eef1f3', splitHeightM: 0.0, stripeHex: '#1e9bd7', stripeCenterM: 0, stripeWidthM: 0, accentFollowsBody: false }
+      accentMetalness: 0.1
     },
     interiorPalette: {
       wallHex: '#e8ecef',
@@ -269,8 +258,7 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       seatModel: 'seat-cr220j',
       standardSeatModel: 'seat-cr220j-standard',
       counterModel: 'cafe-cr220j'
-    },
-    passingShape: 'cr220j'
+    }
   },
   'amtrak-avelia-liberty': {
     id: 'amtrak-avelia-liberty',
@@ -290,8 +278,7 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       headlampHex: '#fff4dc',
       bodyMetalness: 0.08,
       bodyRoughness: 0.26,
-      accentMetalness: 0.16,
-      paintBands: { lowerHex: '#e9ecef', splitHeightM: 0.0, stripeHex: '#c8102e', stripeCenterM: 1.14, stripeWidthM: 0.07, accentFollowsBody: false }
+      accentMetalness: 0.16
     },
     interiorPalette: {
       wallHex: '#e2e6eb',
@@ -314,8 +301,7 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       seatModel: 'seat-avelia',
       standardSeatModel: 'seat-avelia-standard',
       counterModel: 'cafe-avelia'
-    },
-    passingShape: 'avelia-liberty'
+    }
   },
   'sncf-tgv-m': {
     id: 'sncf-tgv-m',
@@ -335,8 +321,7 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       headlampHex: '#f6f8ff',
       bodyMetalness: 0.06,
       bodyRoughness: 0.24,
-      accentMetalness: 0.14,
-      paintBands: { lowerHex: '#a3a9b0', splitHeightM: 1.22, stripeHex: '#b0153a', stripeCenterM: 0, stripeWidthM: 0, accentFollowsBody: false }
+      accentMetalness: 0.14
     },
     interiorPalette: {
       wallHex: '#e6e8eb',
@@ -359,8 +344,7 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
       seatModel: 'seat-inoui',
       standardSeatModel: 'seat-inoui-standard',
       counterModel: 'cafe-inoui'
-    },
-    passingShape: 'tgv-m'
+    }
   }
 }
 
@@ -439,21 +423,13 @@ export function resolveRegionalPassingTrainSpec(
   return TRAIN_MODEL_REGISTRY['sbb-giruno-rabe501']
 }
 
-/**
- * Resolve the regional parked neighbor train specification for Tier-3 hub sidings (Track 3).
- * Always selects one of the dedicated passing-shape GLB sets (never repurposes player Giruno assets):
- * - France / West, Central & Southeast Europe / UK / Türkiye / Caucasus / North Atlantic -> `sncf-tgv-m` (`tgv-m`)
- * - China / Japan / Central Asia / Russia / East & Northeast Asia -> `cr220j-fuxing` (`cr220j`)
- * - USA / Canada / North America -> `amtrak-avelia-liberty` (`avelia-liberty`)
- */
+/** The type that stands on a hub siding (Track 3): never the Giruno, and always a type with a model of its own. */
 export function resolveRegionalParkedTrainSpec(
   stationCountry?: string | null,
   continentBand?: string | null
-): ParkedTrainModelSpec {
+): TrainModelSpec {
   const passing = resolveRegionalPassingTrainSpec(stationCountry, continentBand, 0)
-  if (passing.passingShape) {
-    return passing as ParkedTrainModelSpec
-  }
+  if (passing.assetPack !== SHARED_EXPRESS_ASSET_PACK) return passing
 
   const c = (stationCountry ?? '').trim().toLowerCase()
   const band = (continentBand ?? '').trim().toLowerCase()
@@ -467,25 +443,14 @@ export function resolveRegionalParkedTrainSpec(
     band.includes('far east') ||
     band.includes('arctic')
   ) {
-    return TRAIN_MODEL_REGISTRY['cr220j-fuxing'] as ParkedTrainModelSpec
+    return TRAIN_MODEL_REGISTRY['cr220j-fuxing']
   }
 
-  return TRAIN_MODEL_REGISTRY['sncf-tgv-m'] as ParkedTrainModelSpec
+  return TRAIN_MODEL_REGISTRY['sncf-tgv-m']
 }
 
-/** Models and livery of the trains that stand in a mapped yard. */
-export interface YardTrainModel {
-  spec: TrainModelSpec
-  loco: ModelKey
-  coach: ModelKey
-}
-
-/** A yard in the home country of the Giruno holds Giruno trains; every other yard holds the regional parked shape. */
-export function resolveYardTrainModel(stationCountry?: string | null, continentBand?: string | null): YardTrainModel {
+/** A yard in the home country of the Giruno holds Giruno trains; every other yard holds the regional parked type. */
+export function resolveYardTrainSpec(stationCountry?: string | null, continentBand?: string | null): TrainModelSpec {
   const giruno = TRAIN_MODEL_REGISTRY['sbb-giruno-rabe501']
-  if (stationCountry === giruno.country) {
-    return { spec: giruno, loco: giruno.assetPack.locomotiveModel, coach: giruno.assetPack.saloonModel }
-  }
-  const spec = resolveRegionalParkedTrainSpec(stationCountry, continentBand)
-  return { spec, ...PASSING_SHAPE_MODELS[spec.passingShape] }
+  return stationCountry === giruno.country ? giruno : resolveRegionalParkedTrainSpec(stationCountry, continentBand)
 }

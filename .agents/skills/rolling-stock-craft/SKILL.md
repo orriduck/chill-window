@@ -18,6 +18,10 @@ Use this 7-stage pipeline whenever adding, upgrading, or auditing a train model 
 ## Stage 2 — Define Composable Domain Specs
 
 - Register exterior rolling-stock models and regional passing liveries declaratively in Layer 2 (`src/rolling-stock/TrainModelSpec.ts`, `TrainModelRegistry.ts`).
+- **One model per train type.** `assetPack` names the only model set of a type. The player's, passing, parked and yard trains all draw it (`src/train/TrainExteriors.ts`).
+  - When you rebuild a type, outside or inside, delete every replaced GLB, its builder and its code path in the same PR.
+  - Do not make a separate far or passing model. If a measured frame rate needs a lighter far version, the build makes it from the same source.
+  - `src/__tests__/core/trainModels.test.ts` fails on a second model and on an unused file in `public/models/train`.
 - Register every selectable passenger interior in Layer 3B (`src/train-interior/CarInteriorSpec.ts`) with:
   - One **single canonical interior style** per train model (`CANONICAL_CABIN_STYLE` — no multi-theme switcher).
   - Explicit 7-capability flags (`lights`, `seats`, `coffee`, `journal`, `windowBlind`, `berthCurtain`, `compartmentDoor`).

@@ -8,14 +8,6 @@ export {
 } from './ExteriorLodPolicy'
 
 export {
-  applyPassingTrainLivery,
-  createParkedLiveryMaterials,
-  createPassingLiveryMaterials,
-  disposePassingLiveryMaterials,
-  type PassingLiveryMaterials
-} from './PassingTrainLivery'
-
-export {
   CAR_COUNT,
   CONSIST_MANIFEST,
   CONSIST_TOTAL_LENGTH_M,

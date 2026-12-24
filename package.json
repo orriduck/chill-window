@@ -1,7 +1,7 @@
 {
   "name": "chill-window",
   "private": true,
-  "version": "2.4.302",
+  "version": "2.4.303",
   "type": "module",
   "engines": {
     "node": ">=26"
@@ -50,8 +50,6 @@
     "assets:build": "node tools/asset-studio/build-assets.mjs",
     "assets:optimize": "node tools/asset-studio/optimize-assets.mjs --all",
     "assets:horizons": "node tools/asset-studio/prepare-horizons.mjs",
-    "assets:passing": "node tools/asset-studio/build-passing-shapes.mjs",
-    "assets:passing-fit": "node tools/asset-studio/passing-fit.mjs",
     "verify:stations": "node scripts/verify-stations.mjs",
     "score:landscape": "node scripts/score-landscape.mjs",
     "score:frame-share": "node scripts/score-frame-share.mjs",

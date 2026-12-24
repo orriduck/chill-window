@@ -10,10 +10,7 @@ export type TrainModelId =
   | 'amtrak-avelia-liberty'
   | 'sncf-tgv-m'
 
-/** Dedicated passing-train body shapes from `tools/asset-studio/build-passing-shapes.mjs`; unset = shared shell */
-export type PassingShapeId = 'cr220j' | 'avelia-liberty' | 'tgv-m'
-
-/** Paint split by height above the rail, in the car's own frame (shared body layout of every passing model). */
+/** Paint split by height above the rail, in the car's own frame. */
 export interface LiveryPaintBands {
   /** Body colour below `splitHeightM`; `bodyHex` is the colour above it, roof included */
   lowerHex: string
@@ -22,8 +19,6 @@ export interface LiveryPaintBands {
   stripeHex: string
   stripeCenterM: number
   stripeWidthM: number
-  /** Paint the accent parts (doors, nose smile, roof cant stripe of the shared shell) with the body bands */
-  accentFollowsBody: boolean
 }
 
 export interface ExteriorLiveryPalette {
@@ -45,7 +40,8 @@ export interface ExteriorLiveryPalette {
   bodyRoughness: number
   /** Metallic response for signature accent stripe (e.g. Fuxing metallic gold) */
   accentMetalness: number
-  paintBands: LiveryPaintBands
+  /** Only for a type that wears its colours on the Giruno model; doors and nose follow the bands */
+  paintBands?: LiveryPaintBands
 }
 
 export interface InteriorPaletteSpec {
@@ -88,6 +84,5 @@ export interface TrainModelSpec {
   interiorPalette: InteriorPaletteSpec
   tractionProfile: TractionProfile
   assetPack: RollingStockAssetPack
-  passingShape?: PassingShapeId
   isPlayerFlagship?: boolean
 }

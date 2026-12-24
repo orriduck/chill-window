@@ -67,8 +67,7 @@ export {
   PARKED_TRAIN_CAR_COUNT,
   PARKED_TRAIN_PITCH_M,
   PARKED_TRAIN_START_Z,
-  buildParkedNeighborTrain,
-  type ParkedNeighborTrainResult
+  buildParkedNeighborTrain
 } from '../stations/ParkedTrainBuilder'
 
 export {

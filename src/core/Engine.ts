@@ -63,6 +63,7 @@ import type { ForestLodStats, GroundContactAudit } from '../world/ForestLodSyste
 import type { ConcentricTerrainStats } from '../world/ConcentricTerrainSystem'
 import type { TrainConsist, ConsistMetrics } from '../train/TrainConsist'
 import type { PassingTrainSystem, PassingTrainStateSnapshot } from '../train/PassingTrainSystem'
+import type { TrainExteriors } from '../train/TrainExteriors'
 import type { SbbPidRouteState } from '../train/SbbPidDisplay'
 import { SOUTH_S, SOUTH, bostonGeo, bostonEta } from '../world/boston/BostonDeparture'
 import { portlandStops } from '../world/boston/portlandStops'
@@ -597,6 +598,7 @@ export class Engine {
   private assets!: AssetRegistry
   private pbrLibrary: PbrMaterialLibrary | null = null
   private consist!: TrainConsist
+  private trainExteriors!: TrainExteriors
   private passingTrain!: PassingTrainSystem
   private stationMotion!: StationMotion
   private stationManager!: StationManager
@@ -832,6 +834,7 @@ export class Engine {
       })
     })
     const passingTrainModulePromise = import('../train/PassingTrainSystem')
+    const trainExteriorsModulePromise = import('../train/TrainExteriors')
     const stationBuilderModulePromise = import('../stations/StationBuilder')
     const consistModulePromise = import('../train/TrainConsist')
     const worldStreamerModulePromise = import('../world/WorldStreamer')
@@ -1015,7 +1018,10 @@ export class Engine {
 
     const { StationManager: StationManagerCtor } = await stationBuilderModulePromise
     if (this.disposed) return
-    this.stationManager = new StationManagerCtor(this.spline, this.assets, this.consist.palette)
+    const { TrainExteriors: TrainExteriorsCtor } = await trainExteriorsModulePromise
+    if (this.disposed) return
+    this.trainExteriors = new TrainExteriorsCtor(this.consist.palette, this.assets)
+    this.stationManager = new StationManagerCtor(this.spline, this.assets, this.trainExteriors)
     this.stationManager.onStationsChanged = () => this.refreshContactAo()
     this.stationManager.setAsyncCompiler(asyncCompile)
     this.worldStreamer.setHeroStationBinder((id, root) => this.stationManager.bindHeroStationGlb(id, root))
@@ -1024,7 +1030,8 @@ export class Engine {
 
     const { PassingTrainSystem: PassingTrainCtor } = await passingTrainModulePromise
     if (this.disposed) return
-    this.passingTrain = new PassingTrainCtor(this.consist.palette, this.assets)
+    this.passingTrain = new PassingTrainCtor(this.trainExteriors)
+    this.passingTrain.setAsyncCompiler(asyncCompile)
     this.scene.add(this.passingTrain.group)
 
     const { CameraRig: CameraRigCtor } = await cameraRigModulePromise
@@ -4599,6 +4606,7 @@ export class Engine {
     this.assets?.dispose()
     this.worldStreamer?.dispose()
     this.stationManager?.dispose()
+    this.trainExteriors?.dispose()
     this.valleyMist?.dispose()
     this.contactAo?.dispose()
     this.atmosphere?.dispose()
