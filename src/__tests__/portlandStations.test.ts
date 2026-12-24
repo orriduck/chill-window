@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { Mesh } from 'three/webgpu'
 import { portlandGeometry } from '../world/boston/portland/geometry'
 import { PortlandRoute, portlandStationSites, type StationStrip } from '../world/boston/portland/route'
+import { measuredLegM } from '../world/railProfile'
 import { SOUTH_S } from '../world/boston/BostonService'
 import { measureStation, stationTriangles } from '../world/boston/portland/stationStrips'
 import strips from '../world/boston/portland/strips.json'
@@ -62,6 +63,22 @@ describe('Boston–Portland stations', () => {
     const site = portlandStationSites.at(-1)!
     expect(portlandGeometry.site).toBeCloseTo(site.d, 2)
     expect(portlandGeometry.end - portlandGeometry.site).toBe(60)
+    expect(measuredLegM('boston-south', 'portland-me')).toBe(Math.round(2 * portlandGeometry.stop - portlandGeometry.end))
+  })
+
+  it('keeps the Portland covered walk separate from the open path and clear of the platform', () => {
+    const site = portlandStationSites.at(-1)!
+    const plan = JSON.parse(readFileSync(new URL(site.pack + '.json', plans), 'utf8')) as StationPlan
+    const walk = plan.paths.find(p => p.at(-2) === -36 && p.at(-1) === -21.3)!
+    expect(walk.slice(-2)).toEqual(plan.platforms[0].p.slice(2, 4))
+    expect(plan.paths.some(p => p.at(-2) === -32.4 && p.at(-1) === 11.8)).toBe(true)
+    const bays = plan.buildings.filter(b => b.kind === 'roof' && b.p[0] < 0 && b.p[1] < 60 && b.p[1] > -10)
+    const { rows } = stationRail(site)
+    expect(bays.length).toBeGreaterThan(1)
+    for (const [i, { p }] of bays.entries()) {
+      if (i) expect(p.slice(0, 2).concat(p.slice(-2))).toEqual(bays[i - 1].p.slice(2, 6))
+      for (let k = 0; k < p.length; k += 2) expect(toRail(rows, p[k], p[k + 1], 0)[1]).toBeLessThan(-12.2)
+    }
   })
 })
 

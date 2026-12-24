@@ -238,6 +238,7 @@
   },
   "r2-portland-transportation-center": {
     "high": true,
+    "coveredWalk": { "way": 660608296, "widthM": 3.2, "heightM": 3.35, "openEndM": 16 },
     "buildings": {
       "30765961": { "kind": "depot", "h": 3.6, "wall": "brick", "roof": "hip", "eave": 0.8, "cupolas": 2, "gable": "#d9cdb8", "color": "#6b3529" },
       "856423936": { "kind": "shed", "h": 3.2 },
