@@ -25,6 +25,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     to: 'innsbruck-hbf',
     openSide: 0,
     leadM: 0,
+    legM: 190150,
     profile: { sharedM: 0, partM: 0, lowM: 0, cm: profile1.CM, tunnels: profile1.TUNNELS, bridges: profile1.BRIDGES },
     arrive: { surveyM: 190150, fitM: [20000,165000], easeOutM: 0 },
     loadScape: () => import('./sargans-innsbruck/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),

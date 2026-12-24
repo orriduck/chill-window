@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { abs, float, mix, normalView, positionViewDirection, pow, uniform, vec3 } from 'three/tsl'
 import { useTrainStore, type StationPhase, type TrainState } from '../../store/trainStore'
-import { getNearestStationAtDistance, stationZoneCapAtS } from '../GlobalRailNetwork'
+import { getNearestStationAtDistance, sceneryMarks, stationZoneCapAtS } from '../GlobalRailNetwork'
 import { isTerminusStationIndex } from '../terminus'
 import { clearOfTracks } from '../stations/stationKits'
 import type { SplineSample } from '../WorldSpline'
@@ -219,9 +219,7 @@ export function signalSitesInRange(minS: number, maxS: number): SignalSite[] {
       add(stop + HOME_BEFORE_STOP_M + DISTANT_BEFORE_HOME_M, 2, 'distant')
     }
   }
-  const firstBlock = Math.ceil((minS - SIGNAL_PHASE_M) / BLOCK_SIGNAL_SPACING_M)
-  for (let k = firstBlock; k * BLOCK_SIGNAL_SPACING_M + SIGNAL_PHASE_M <= maxS; k++) {
-    const s = k * BLOCK_SIGNAL_SPACING_M + SIGNAL_PHASE_M
+  for (const { s } of sceneryMarks(minS, maxS, BLOCK_SIGNAL_SPACING_M, SIGNAL_PHASE_M)) {
     const near = getNearestStationAtDistance(s)
     if (near.distanceM < STATION_BLOCK_CLEAR_M) continue
     const family = signalFamilyForCountry(near.station.country)

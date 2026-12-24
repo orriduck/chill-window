@@ -69,7 +69,9 @@ import {
   DOUBLE_TRACK_CENTER_LAT_M,
   DOUBLE_TRACK_SPACING_M,
   getLegAtDistance,
-  getStationPlatformSideAtS
+  getStationPlatformSideAtS,
+  sceneryFloor,
+  sceneryIndex
 } from './GlobalRailNetwork'
 import { CACHE_HALF_SPAN_S, RING2_HALF_EXTENT_M, UnifiedWorldSurface } from './UnifiedWorldSurface'
 import { COVER_CEILING_M } from './stations/trackside'
@@ -2335,12 +2337,12 @@ export class WorldStreamer {
       // Sculpted Blender Granite Crag Outcrops cached per chunk (only computed ONCE per chunk!)
       if (idx >= cragMinChunk && idx <= cragMaxChunk) for (const { key, leg } of this.legsInChunk(idx)) if (!this.cragChunkCache.has(key)) this.onLeg(leg, () => {
         const items: CachedCragItem[] = []
-        const candidateRocks = 22
+        const candidateRocks = 22, seed = sceneryIndex(idx, CHUNK_LENGTH_M)
         for (let i = 0; i < candidateRocks; i++) {
-          const r1 = hash2D(idx * 9.31 + i * 1.37, 21.1)
-          const r2 = hash2D(idx * 4.17 + i * 2.29, 33.7)
-          const r3 = hash2D(idx * 6.91 + i * 0.87, 47.3)
-          const r4 = hash2D(idx * 2.71 + i * 3.13, 59.9)
+          const r1 = hash2D(seed * 9.31 + i * 1.37, 21.1)
+          const r2 = hash2D(seed * 4.17 + i * 2.29, 33.7)
+          const r3 = hash2D(seed * 6.91 + i * 0.87, 47.3)
+          const r4 = hash2D(seed * 2.71 + i * 3.13, 59.9)
 
           const s = sStart + r1 * CHUNK_LENGTH_M
           const side = r2 < 0.5 ? -1 : 1
@@ -2500,7 +2502,7 @@ export class WorldStreamer {
   }
 
   private buildChunk(chunkIndex: number): StreamedChunk {
-    const sStart = chunkIndex * CHUNK_LENGTH_M
+    const sStart = chunkIndex * CHUNK_LENGTH_M, seed = sceneryIndex(chunkIndex, CHUNK_LENGTH_M)
     const sEnd = sStart + CHUNK_LENGTH_M
     const group = new THREE.Group()
     group.name = `WorldChunk_${chunkIndex}`
@@ -2576,10 +2578,10 @@ export class WorldStreamer {
       const tier = settlement.stationTier
       if (settlement.zone === 'approach') {
         const cadence = tier === 'hub' ? 3 : tier === 'regional' ? 5 : 6
-        if (Math.abs(chunkIndex) % cadence === 0) {
+        if (Math.abs(seed) % cadence === 0) {
           const platSide = getStationPlatformSideAtS(midSample.s)
           const avoidWater = landW.coast > 0.32 || landW.riverForest > 0.32
-          const primarySide = avoidWater ? 1 : chunkIndex % 2 === 0 ? -platSide : platSide
+          const primarySide = avoidWater ? 1 : seed % 2 === 0 ? -platSide : platSide
           const lateral = primarySide * (tier === 'hub' ? 34 : tier === 'regional' ? 30 : 28)
           const cluster = buildSettlementApproachCluster(
             settlement.scale,
@@ -2588,12 +2590,12 @@ export class WorldStreamer {
             lateral,
             this.structureMats,
             this.assets,
-            Math.abs(chunkIndex),
+            Math.abs(seed),
             tier
           )
           // For Tier 3 metropolitan hubs inside dense city core (< 1.2 km), frame BOTH sides with urban avenues!
           // Merge both clusters into one single settlement root so paired avenues cost zero extra draw calls!
-          if (tier === 'hub' && !avoidWater && settlement.distanceToStationM < 1200 && Math.abs(chunkIndex) % 6 === 0) {
+          if (tier === 'hub' && !avoidWater && settlement.distanceToStationM < 1200 && Math.abs(seed) % 6 === 0) {
             const oppCluster = buildSettlementApproachCluster(
               settlement.scale,
               settlement.nearestStation.stationStyle,
@@ -2601,7 +2603,7 @@ export class WorldStreamer {
               -primarySide * 38,
               this.structureMats,
               this.assets,
-              Math.abs(chunkIndex) + 17,
+              Math.abs(seed) + 17,
               tier
             )
             const pairRoot = new THREE.Group()
@@ -2616,9 +2618,9 @@ export class WorldStreamer {
           }
         }
       } else if (settlement.zone === 'outskirts') {
-        if (tier === 'hub' && Math.abs(chunkIndex) % 5 === 0) {
+        if (tier === 'hub' && Math.abs(seed) % 5 === 0) {
           const avoidWater = landW.coast > 0.32 || landW.riverForest > 0.32
-          const subSide = avoidWater ? 1 : chunkIndex % 2 === 0 ? 1 : -1
+          const subSide = avoidWater ? 1 : seed % 2 === 0 ? 1 : -1
           // Mid-rise suburban edge tapering from city blocks (1.5-2.6 km) to town homes (2.6-4.5 km)
           const subScale = settlement.distanceToStationM < 2600 ? 'city' : 'town'
           const subTier = settlement.distanceToStationM < 2600 ? 'regional' : 'regional'
@@ -2629,12 +2631,12 @@ export class WorldStreamer {
             subSide * 36,
             this.structureMats,
             this.assets,
-            Math.abs(chunkIndex),
+            Math.abs(seed),
             subTier
           )
           group.add(cluster)
           settlementClusters.push(cluster)
-        } else if (tier === 'regional' && Math.abs(chunkIndex) % 8 === 0) {
+        } else if (tier === 'regional' && Math.abs(seed) % 8 === 0) {
           const fh = buildBiomeLandmark('farmhouse', midSample, 42, this.structureMats, this.assets)
           group.add(fh.group)
           settlementClusters.push(fh.group)
@@ -2788,7 +2790,7 @@ export class WorldStreamer {
         positions[pIdx++] = pz
 
         uvs[uvIdx++] = smp.tunnelFactor >= 0.45 ? -99 : LINE_CESS_M - Math.max(-lat, lat - track2M)
-        uvs[uvIdx++] = (smp.s - Math.floor(samples[0].s / 1000) * 1000) * 0.24
+        uvs[uvIdx++] = (smp.s - sceneryFloor(samples[0].s, 1000)) * 0.24
 
         biomeData[bIdx++] = surf.snowCover
         biomeData[bIdx++] = surf.coast
@@ -2975,7 +2977,7 @@ export class WorldStreamer {
     const indices: number[] = []
     let pIdx = 0
     let uvIdx = 0
-    const sOriginUv = Math.floor((samples[0]?.s ?? 0) / 1000) * 1000
+    const sOriginUv = sceneryFloor(samples[0]?.s ?? 0, 1000)
     for (let r = 0; r < rows; r++) {
       const smp = samples[r]
       for (let c = 0; c < cols; c++) {

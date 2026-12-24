@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { SOUTH_S } from './boston/BostonDeparture'
+import { sceneryFloor } from './GlobalRailNetwork'
 import type { Leg } from './boston/portland/track'
 import { applyLegScape } from './legScape'
 import { applyCrossings } from './crossings'
@@ -422,8 +423,8 @@ export class UnifiedWorldSurface {
   }
 
   private buildCache(focusS: number): SplineCacheState {
-    // Strictly snapped to fixed global 384m modulo grid (s = 0 origin) so coarse scan & spline projection never drift across rebuilds!
-    const centerS = Math.floor(focusS / CACHE_GRID_SNAP_S) * CACHE_GRID_SNAP_S
+    // Strictly snapped to a fixed 384m grid that stays with the stations so coarse scan & spline projection never drift across rebuilds!
+    const centerS = sceneryFloor(focusS, CACHE_GRID_SNAP_S)
     const minS = centerS - CACHE_HALF_SPAN_S
     const maxS = centerS + CACHE_HALF_SPAN_S
     const count = Math.floor((maxS - minS) / CACHE_STEP_S) + 1

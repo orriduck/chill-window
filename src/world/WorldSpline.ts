@@ -19,6 +19,8 @@ import {
   getNearestStationAtDistance,
   getStationPlatformSide,
   getStationPlatformSideAtS,
+  sceneryRate,
+  sceneryS,
   type LandformWeights,
   type TunnelStyle
 } from './GlobalRailNetwork'
@@ -333,14 +335,15 @@ function evaluateBaseCurvature(s: number): number {
   const tunnelGate = 1.0 - computeTunnelSoftGate(s) * 0.72
   const megaBridgeGate = 1.0 - computeMegaBridgeWeight(s) * 0.78
 
+  const at = sceneryS(s)
   const raw =
-    Math.sin(s * 0.00105) * 0.00118 +
-    Math.cos(s * 0.00058 + 0.7) * 0.00084 +
-    Math.sin(s * 0.00175 - 0.4) * 0.00032
+    Math.sin(at * 0.00105) * 0.00118 +
+    Math.cos(at * 0.00058 + 0.7) * 0.00084 +
+    Math.sin(at * 0.00175 - 0.4) * 0.00032
 
   const maxSoft = MAX_CURVATURE * 0.92
   const softBounded = maxSoft * Math.tanh(raw / maxSoft)
-  return softBounded * stationGate * tunnelGate * megaBridgeGate
+  return softBounded * sceneryRate(s) * stationGate * tunnelGate * megaBridgeGate
 }
 
 /**
@@ -362,8 +365,9 @@ function evaluateBaseElevation(s: number): number {
   const viaductElevRamp = computeViaductElevationRamp(s)
   const tunnelSoft = computeTunnelSoftGate(s)
 
+  const at = sceneryS(s)
   const undulation =
-    (Math.sin(s * 0.00095) * 2.1 + Math.cos(s * 0.00052 + 0.8) * 1.4) *
+    (Math.sin(at * 0.00095) * 2.1 + Math.cos(at * 0.00052 + 0.8) * 1.4) *
     (1 - stationElevFlat) *
     (1 - viaductElevRamp * 0.82) *
     (1 - tunnelSoft * 0.85)
@@ -754,8 +758,9 @@ export function sampleCorridorTerrainHeight(
   const w = sampleLandformWeights(s, lateralM)
 
   // Domain-warped craggy multi-octave ridges (eliminates smooth clay hills!)
-  const warpS = s + Math.sin(lateralM * 0.022) * 18.0
-  const warpL = lateralM + Math.cos(s * 0.014) * 14.0
+  const at = sceneryS(s)
+  const warpS = at + Math.sin(lateralM * 0.022) * 18.0
+  const warpL = lateralM + Math.cos(at * 0.014) * 14.0
   const n1 = Math.sin(warpS * 0.0085 + warpL * 0.0115) * Math.cos(warpS * 0.0044 - warpL * 0.0075)
   const n2 = Math.sin(warpS * 0.024 - warpL * 0.021 + 1.4) * 0.55
   const n3 = Math.cos(warpS * 0.056 + warpL * 0.044) * 0.28
@@ -781,7 +786,7 @@ export function sampleCorridorTerrainHeight(
   const marshY = (trackElev - 0.45) * (1.0 - marshDrop) + marshTableY * marshDrop
 
   // 4. Riparian River-Forest (河林): organically meandering valley river channel dipping to -3.2m with smoothly feathered banks!
-  const riverCenter = -56 + Math.sin(s * 0.0046) * 24 + Math.cos(s * 0.0021) * 10
+  const riverCenter = -56 + Math.sin(at * 0.0046) * 24 + Math.cos(at * 0.0021) * 10
   const distToRiver = Math.abs(lateralM - riverCenter) + n2 * 5.2
   const riverChannelMask = 1.0 - smoothstep(12, 54, distToRiver)
   const riverBankMask = 1.0 - smoothstep(38, 102, distToRiver)

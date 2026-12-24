@@ -130,7 +130,7 @@ try {
         sessionStorage.setItem('probe-seeded', '1')
         localStorage.setItem('chill-window:journey-progress:v2', JSON.stringify({ routeDistanceM: stopS, visitedStationIds: ['zurich-hb'] }))
       }
-    }, station('linz-hbf').stopS)
+    }, net.sceneryS(station('linz-hbf').stopS))
     report.curtainMs = await bootTo(baseUrl)
     report.bootNetwork = [...network]
     report.phases.push(await record('settle', "kit && kit.state === 'ready' && kit.reveal >= 1", 60))

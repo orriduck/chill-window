@@ -9,6 +9,7 @@ import {
   getStationIndexById,
   getStationStopS,
   sampleGlobalLocation,
+  sceneryS,
   type GlobalStationSpec,
   type LandformId,
   type LandformWeights,
@@ -274,13 +275,13 @@ export function sampleLandformWeightsInto(
   const bank = getNoiseBank(seed)
 
   // Low-frequency organic patch noise in longitudinal (s) & cross-track (lateral) space
-  const sx = s * 0.00135
+  const at = sceneryS(s), sx = at * 0.00135
   const lx = lateralOffsetM * 0.0042
 
   const nA = bank.nMacro(sx, lx) * 0.5 + 0.5 // [0..1]
   const nB = bank.nPatchA(sx * 1.45 + 11.3, lx * 1.25 - 4.7) * 0.5 + 0.5
   const nC = bank.nPatchB(sx * 0.92 - 7.1, lx * 1.65 + 19.4) * 0.5 + 0.5
-  const sideBiasNoise = bank.nSide(s * 0.00055, 0.35) // slowly flips valley side over ~1.8 km
+  const sideBiasNoise = bank.nSide(at * 0.00055, 0.35) // slowly flips valley side over ~1.8 km
 
   // Lateral valley-vs-highland asymmetry:
   // Smoothly C1-continuous valley-side meandering (zero step jumps!) while coastal legs stay anchored seaward (-lateralM).

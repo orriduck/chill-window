@@ -24,7 +24,7 @@ import { tslNoise2D } from '../core/tslNoise'
 import { REGION_PALETTE_UNIFORMS } from './regions/RegionPaletteUniforms'
 import { consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial, type AssetRegistry } from '../core/Assets'
 import { disposeObject3D } from '../core/disposeUtils'
-import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork'
+import { getLegAtDistance, getStationPlatformSideAtS, sceneryIndex, sceneryS } from './GlobalRailNetwork'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { fieldGrass, openFieldShare } from './openFields'
 import {
@@ -638,7 +638,7 @@ export class GroundCoverRing {
   }
 
   private buildStep(st: number): CachedCoverStep {
-    const s0 = st * RING_STEP_M
+    const s0 = st * RING_STEP_M, seed = sceneryIndex(st, RING_STEP_M)
     const ground = legGroundNear(s0, s0 + RING_STEP_M)
     const grassPerStep = 480
     const nearPerStep = 640
@@ -687,10 +687,10 @@ export class GroundCoverRing {
       const isShrub = i >= grassPerStep && i < grassPerStep + shrubPerStep
       const isNear = i >= grassPerStep + shrubPerStep
       const salt = isShrub ? 1 : isNear ? 2 : 0
-      const r1 = hash2D(st * 4.13 + i * 0.67, [7.3, 31.7, 83.1][salt])
-      const r2 = hash2D(st * 7.29 + i * 1.19, [19.9, 47.1, 91.3][salt])
-      const r3 = hash2D(st * 2.83 + i * 1.71, [29.1, 61.3, 97.7][salt])
-      const r4 = hash2D(st * 9.17 + i * 0.53, [41.7, 73.9, 103.9][salt])
+      const r1 = hash2D(seed * 4.13 + i * 0.67, [7.3, 31.7, 83.1][salt])
+      const r2 = hash2D(seed * 7.29 + i * 1.19, [19.9, 47.1, 91.3][salt])
+      const r3 = hash2D(seed * 2.83 + i * 1.71, [29.1, 61.3, 97.7][salt])
+      const r4 = hash2D(seed * 9.17 + i * 0.53, [41.7, 73.9, 103.9][salt])
 
       const s = s0 + r1 * RING_STEP_M
       if (isTerminusReturnS(s)) continue
@@ -718,10 +718,11 @@ export class GroundCoverRing {
       if (!ground && stationFactor > 0.10 && (Math.abs(lateral) < 44 || (platLat > -42 && platLat < 78))) continue
       if (crS !== null && Math.abs(s - crS) < 12 && Math.abs(lateral) < 56) continue
 
+      const at = sceneryS(s)
       const clumpField =
         0.5 +
-        0.32 * Math.sin(s * 0.14 + lateral * 0.19) +
-        0.22 * Math.cos(s * 0.27 - lateral * 0.23)
+        0.32 * Math.sin(at * 0.14 + lateral * 0.19) +
+        0.22 * Math.cos(at * 0.27 - lateral * 0.23)
       if (snowCover > 0.82 && r4 > clumpField * (isShrub ? 0.50 : 0.52)) continue
 
       const lw = sampleLandformWeights(s, lateral)
@@ -826,7 +827,7 @@ export class GroundCoverRing {
    * zero visible 68–96 m bald cutoff ring while keeping total triangle count dramatically lower.
    */
   private buildFarStep(fst: number): CachedCoverStep {
-    const s0 = fst * FAR_STEP_M
+    const s0 = fst * FAR_STEP_M, seed = sceneryIndex(fst, FAR_STEP_M)
     const ground = legGroundNear(s0, s0 + FAR_STEP_M)
     const farCount = 192
     const segIdx = getLegAtDistance(s0 + FAR_STEP_M * 0.5).segIndex
@@ -869,10 +870,10 @@ export class GroundCoverRing {
     const mat4 = new THREE.Matrix4()
 
     for (let i = 0; i < farCount; i++) {
-      const r1 = hash2D(fst * 5.71 + i * 0.89, 137.3)
-      const r2 = hash2D(fst * 8.13 + i * 1.31, 151.7)
-      const r3 = hash2D(fst * 3.47 + i * 1.93, 173.9)
-      const r4 = hash2D(fst * 11.23 + i * 0.61, 199.1)
+      const r1 = hash2D(seed * 5.71 + i * 0.89, 137.3)
+      const r2 = hash2D(seed * 8.13 + i * 1.31, 151.7)
+      const r3 = hash2D(seed * 3.47 + i * 1.93, 173.9)
+      const r4 = hash2D(seed * 11.23 + i * 0.61, 199.1)
 
       const s = s0 + r1 * FAR_STEP_M
       if (isTerminusReturnS(s)) continue

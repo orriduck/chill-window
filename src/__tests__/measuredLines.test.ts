@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
+import { GLOBAL_LEGS, LEG_GRID_M, getStationIndexById, getStationStopS, sceneryS, sceneryShift } from '../world/GlobalRailNetwork'
+import { MEASURED_LINES } from '../generated/lines'
 import { UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
-import { WorldSpline } from '../world/WorldSpline'
+import { WorldSpline, evaluateCurvature } from '../world/WorldSpline'
 import { legLineAt, legScapeShare, loadScapes } from '../world/legScape'
 import { makePlacer } from '../world/stations/StationSurroundings'
 import { setStationKitTerrain, decodeStationKitTerrain } from '../world/stations/stationKits'
@@ -14,6 +15,31 @@ describe('measured lines', () => {
 
   it('have an index that matches their settings', () => {
     expect(readFileSync(LINES_INDEX, 'utf8')).toBe(linesIndex())
+  })
+
+  it('give a leg its real length, and leave the scenery of the stops behind it as it was', () => {
+    for (const line of MEASURED_LINES) {
+      const leg = GLOBAL_LEGS.find((l) => l.fromStationId === line.from && l.toStationId === line.to)!
+      if (line.legM) expect(Math.abs(leg.lengthM - line.legM)).toBeLessThanOrEqual(LEG_GRID_M / 2)
+    }
+    for (const [id, before] of [['linz-hbf', 550_480], ['boston-south', 35_704_490], ['paris-gare-de-lyon', 44_161_607]] as const) {
+      const stop = getStationStopS(getStationIndexById(id))
+      expect(sceneryS(stop)).toBe(before)
+      expect(sceneryShift(stop) % LEG_GRID_M).toBe(0)
+    }
+  })
+
+  it('do not turn a longer leg back onto itself', () => {
+    for (const line of MEASURED_LINES) {
+      const from = getStationStopS(getStationIndexById(line.from)) + 12_000, to = getStationStopS(getStationIndexById(line.to)) - 12_000
+      let turn = 0, low = 0, high = 0
+      for (let s = from; s < to; s += 50) {
+        turn += evaluateCurvature(s) * 50
+        low = Math.min(low, turn)
+        high = Math.max(high, turn)
+      }
+      expect(((high - low) * 180) / Math.PI, line.from).toBeLessThan(260)
+    }
   })
 
   it('go on where the kit of Innsbruck ends, on both sides, without a field fence', () => {

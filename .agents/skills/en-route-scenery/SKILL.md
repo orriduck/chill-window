@@ -7,7 +7,7 @@ description: Author, tune, and verify Chill Window en-route open-line scenery �
 
 > The order of work, the proof and the checks are in [`area-design`](../area-design/SKILL.md). This skill only says how this part is built.
 
-This skill governs everything the passenger sees **between stations** across the `44,771 km` planetary loop: foreground-framed forests (`ForestFraming` + `@casmo/tree.js`), 3-ring concentric terrain, 2.5D single-sided inward horizon bands, near-field grass/reeds, regional architecture/biomes (`25` regions), water optics, and viewpoint-profile consistency.
+This skill governs everything the passenger sees **between stations** across the `44,784 km` planetary loop: foreground-framed forests (`ForestFraming` + `@casmo/tree.js`), 3-ring concentric terrain, 2.5D single-sided inward horizon bands, near-field grass/reeds, regional architecture/biomes (`25` regions), water optics, and viewpoint-profile consistency.
 
 > **Scope boundary:** Inside `0–10 km` station kits use [`station-surroundings-10km`](../station-surroundings-10km/SKILL.md); for station buildings use [`station-craft`](../station-craft/SKILL.md); for rails/signals/bridges/kinematics use [`railway-craft`](../railway-craft/SKILL.md).
 
@@ -112,6 +112,11 @@ npm run verify:route-stability
   - Look at a crossing from the front view about 80 m before it, and from above. The side window passes it too fast to show a fault.
   - After a rebuild start the preview again: it keeps the old file list, and the new files give 404.
   - Sample far points with `evaluateWorldSurface`, not `evaluateCorridorPoint`: the second one trusts the given lateral.
+- **Scenery made up from a distance** (seed, noise, grid): never take the route distance `s`. A measured leg changes it for every later station, and the scenery of the rest of the world changes with it. `GlobalRailNetwork.ts` has the right values:
+  - `sceneryS(s)` for noise. It is the route distance as if no leg were measured. Within 20 km of both stops it only shifts.
+  - A bend made from `sceneryS` takes the factor `sceneryRate(s)`. Without it a leg 13 km longer turned 289° instead of 250° and folded onto itself: walls of striped rock, streets on edge and trees in the air beside the line.
+  - `sceneryIndex(i, stepM)` for the seed of a chunk, `sceneryFloor(s, stepM)` for the start of a grid, `sceneryMarks(min, max, stepM)` for masts, signals and posts. `stepM` must divide 120 m.
+  - A change of a length is right when the world 10 km from any other stop is the same as before. Compare tree, grass, signal and ground values of the old and the new build there.
 - **Traps of a measured line** (Sargans to Innsbruck #534, #535, Innsbruck to Salzburg):
   - **No trees and no grass** means the rail is under game height 0, where the game expects water. A line that falls a long way needs a higher `overM` on the stop at its top. Print the lowest rail of the leg first; keep it over 12 m.
   - The game line does not bend like the real one. A river or house 1.5 km out can fold onto the track, also from 3 km further on. Anything placed by distance along and to the side must check its side distance in the game.

@@ -8,7 +8,7 @@ State on 2026-12-23. The method is in the [`area-design`](../../../.agents/skill
 | --- | --- |
 | Line | Innsbruck, Wörgl, Kufstein, Rosenheim, Prien, Traunstein, Freilassing, Salzburg (the Deutsches Eck) |
 | Why this line | The station card has the line in from Freilassing. The other Austrian way, over Zell am See, is much longer than the game leg |
-| Range on the route | 268,186 to 431,191 m. The game leg is 163,005 m; the real line is 193.0 km |
+| Range on the route | From the stop at Innsbruck to the stop at Salzburg. The game leg is 163,005 m; the real line is 193.0 km |
 | Open side | None |
 
 ## 2. Inputs

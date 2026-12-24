@@ -10,6 +10,8 @@ export interface MeasuredLine {
   openSide: -1 | 1 | 0
   /** Distance past the fold minus surveyed distance. */
   leadM: number
+  /** Real length from stop to stop. The game leg takes it, to whole `LEG_GRID_M`. A leg without it keeps the formula of `buildGlobalNetwork`. */
+  legM?: number
   profile?: {
     sharedM: number
     partM: number
@@ -23,7 +25,7 @@ export interface MeasuredLine {
   arrive?: {
     /** Surveyed distance of the stop. */
     surveyM: number
-    /** Here the survey is stretched to the length of the game leg. */
+    /** Here the survey is stretched to the length of the game leg. With `legM` that is less than `LEG_GRID_M`. */
     fitM: readonly [number, number]
     /** After the stop the rail returns to the general line over this distance. */
     easeOutM: number

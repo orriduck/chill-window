@@ -1,5 +1,5 @@
 import { PROVIDENCE_S, PORTLAND, PORTLAND_S } from '../world/boston/BostonService'
-import { GLOBAL_LOOP_LENGTH_M } from '../world/GlobalRailNetwork'
+import { GLOBAL_LOOP_LENGTH_M, sceneryS } from '../world/GlobalRailNetwork'
 import { describe, expect, it } from 'vitest'
 import { advanceMotionInBackground } from '../core/backgroundAdvance'
 import { StationMotion, INITIAL_BOOT_DWELL_SEC } from '../stations/StationMotion'
@@ -49,7 +49,7 @@ describe('Boston departure, independent of the global circuit', () => {
   it('migrates only the open gap, before motion or the first scene, on any lap', () => {
     for (const lap of [0, GLOBAL_LOOP_LENGTH_M]) {
       const load = (s: number) => loadPersistedJourneyProgress({ getItem: () => JSON.stringify({
-        routeDistanceM: lap + s, visitedStationIds: ['zurich-hb', 'providence']
+        routeDistanceM: sceneryS(lap + s), visitedStationIds: ['zurich-hb', 'providence']
       }) })!
       for (const s of [PROVIDENCE_S + .1, SOUTH_S - 400, SOUTH_S, SOUTH_S + 100, SOUTH_S + 350.8, PORTLAND_S - .1]) {
         expect(load(s)).toMatchObject({ routeDistanceM: SOUTH_S, restoredAtBoston: true,

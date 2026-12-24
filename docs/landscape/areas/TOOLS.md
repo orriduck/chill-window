@@ -102,7 +102,7 @@ For a grid outside Switzerland, Python needs `pyproj`: `uv run --with numpy --wi
 | Field | Meaning |
 | --- | --- |
 | `surveyM` | Surveyed distance of the stop. `profile.reachM` must cover it |
-| `fitM` | The game leg and the survey differ in length (1,023 m at Sargans). The survey is stretched here. Choose a part with no lake, tunnel or kit |
+| `fitM` | The survey takes up the difference to the game leg here: less than 60 m with `legM`, 1,023 m at Sargans without it. Choose a part with no lake, tunnel or kit |
 | `easeOutM` | After the stop the rail returns to the general line over this distance. Keep the grade under 10 ‰: 24 km for 73 m |
 | `trackside` | Range of the fine ground, in metres along from the stop. Negative is the arrival side |
 
@@ -111,6 +111,15 @@ For a grid outside Switzerland, Python needs `pyproj`: `uv run --with numpy --wi
 - One station keeps one `trackside` block. The tool joins the two sides and leaves a `gap` for the yard.
 - End `trackside` outside the 2,000 m of the kit ground. Inside it the two grounds cut through one another.
 - The general land, its rivers and its water plane move up with the rail (`evaluateSurveyLift`). Measured land, houses and forest follow the stretch.
+
+## Length of a leg
+
+`legM` in the line file is the measured track length from stop to stop. The game leg then has this length, to the nearest 120 m of difference from the general rule (great circle times a factor). Every later stop moves, and its scenery moves with it.
+
+- Real data (land, houses, streets, rail height) is stored in surveyed metres. A new `legM` needs `lines.mjs` only, no new bake of the data.
+- Bake the station packs before and after. All packs outside the leg must stay byte for byte the same.
+- Saved rides hold the scenery distance (`sceneryS`), so a new `legM` moves no saved ride away from its station.
+- Write places in a card and in a test from the nearest stop, not from the start of the route.
 
 ## Rail height without a survey
 
@@ -139,7 +148,7 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 2. Filter the tracks, the land areas and the buildings from the OSM extract with `osmium`. The head of each script gives the command.
 3. Run `openline.py`, `legscape.py`, `legtowns.py`, `legcrossings.py`, `legroads.py`, `lines.mjs` and the bake, in this order. Compare the printed points with the map.
 
-- A whole leg can take its rail height from the estimate. [Sargans to Innsbruck](../../../tools/station-refs/lines/sargans-innsbruck.json) does: `profile`, `arrive` and `railProfile.mjs` as at Zürich. `profile.sigmaM` 250 smooths the noise of the tiles. `arrive.fitM` squeezes a real line that is longer than the game leg. Into a measured stop the line takes over the heights of the stop, and it keeps them where it leaves one. `trace.maxGrade` holds the rail to a real grade where the ground model carries tree tops: [Innsbruck to Salzburg](../../../tools/station-refs/lines/innsbruck-salzburg.json) uses 10 per mille.
+- A whole leg can take its rail height from the estimate. [Sargans to Innsbruck](../../../tools/station-refs/lines/sargans-innsbruck.json) does: `profile`, `arrive` and `railProfile.mjs` as at Zürich. `profile.sigmaM` 250 smooths the noise of the tiles. Set `legM`, or `arrive.fitM` squeezes a real line that is longer than the game leg. Into a measured stop the line takes over the heights of the stop, and it keeps them where it leaves one. `trace.maxGrade` holds the rail to a real grade where the ground model carries tree tops: [Innsbruck to Salzburg](../../../tools/station-refs/lines/innsbruck-salzburg.json) uses 10 per mille.
 - `scape.lazy` keeps the land of a long line out of the first script. The game loads it before it builds the land.
 - `towns.rivers` gives river names and widths. `legtowns.py` then takes the OSM river lines as its fourth input. The game draws them flat on the land, in the mesh of the houses.
 - `greatBridges` gives a tied-arch bridge of its own over a gorge: middle, span, rise, approaches and depth. The land is cut there, because a mean over 320 m fills a gorge.

@@ -16,6 +16,7 @@ import {
 import { tslFbm3 } from '../core/tslNoise'
 import { disposeObject3D } from '../core/disposeUtils'
 import type { WeatherPreset } from '../store/trainStore'
+import { sceneryFloor } from '../world/GlobalRailNetwork'
 import { sampleLandformWeights } from '../world/TerrainPatchField'
 import { WorldSpline, sampleCorridorTerrainHeight } from '../world/WorldSpline'
 import { worldXZ } from '../core/worldAnchor'
@@ -145,7 +146,7 @@ export class ValleyMistSystem {
     const target = Math.min(0.46, weatherBoost + marshMistBoost)
     this.uMistOpacity.value = easeDt === undefined ? target : easeToward(this.uMistOpacity.value, target, easeDt)
 
-    const stepIdx = Math.floor(trainS / MIST_STEP_M)
+    const stepIdx = sceneryFloor(trainS, MIST_STEP_M)
     if (stepIdx !== this.lastMistStep) {
       this.populateMist(trainS)
     }
@@ -153,14 +154,14 @@ export class ValleyMistSystem {
 
   private populateMist(trainS: number): void {
     this.group.position.set(0, 0, 0)
-    const centerStep = Math.floor(trainS / MIST_STEP_M)
-    this.lastMistStep = centerStep
+    const centerS = sceneryFloor(trainS, MIST_STEP_M)
+    this.lastMistStep = centerS
 
     const dummy = new THREE.Object3D()
     let count = 0
 
-    for (let st = centerStep - 2; st <= centerStep + 5 && count < MAX_MIST_RIBBONS; st++) {
-      const s = st * MIST_STEP_M + 60
+    for (let st = -2; st <= 5 && count < MAX_MIST_RIBBONS; st++) {
+      const s = centerS + st * MIST_STEP_M + 60
       const smp = this.spline.sampleLocal(s)
 
       const lw = sampleLandformWeights(s, -40)

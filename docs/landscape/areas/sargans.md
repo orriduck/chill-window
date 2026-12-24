@@ -11,7 +11,7 @@ State on 2026-12-23, v2.4.278. The arrival from Zürich is done, the station is 
 | Travel bearing | 114.9°. In game the platform is on the right |
 | Line in | From Zürich along the Walensee: [Zürich card](zurich-hb.md) |
 | Line out | The Buchs line. `LINE_VIA` pins it ([`NOTES.md`](../stations/NOTES.md)) |
-| Stops before and after | Zürich HB, 91 km before. Innsbruck Hbf, 177 km after |
+| Stops before and after | Zürich HB, 91 km before. Innsbruck Hbf, 190 km after |
 | Reference card | [`stations/sargans.md`](../stations/sargans.md) |
 
 ## 2. Inputs

@@ -15,7 +15,7 @@ import {
   uv
 } from 'three/tsl'
 import { WIRE_FADE_END_M, WIRE_FADE_START_M, WIRE_MIN_SCREEN_PX, WIRE_PHYSICAL_HALF_WIDTH_M, createCatenaryWireMaterial, wirePxScale } from './catenaryWire'
-import { DOUBLE_TRACK_CENTER_LAT_M, DOUBLE_TRACK_SPACING_M, getLegAtDistance } from '../GlobalRailNetwork'
+import { DOUBLE_TRACK_CENTER_LAT_M, DOUBLE_TRACK_SPACING_M, getLegAtDistance, sceneryFloor } from '../GlobalRailNetwork'
 import { trackGrassShare } from '../trackClearance'
 import { clearOfTracks, onStationKitViaduct, underYardGantry } from '../stations/stationKits'
 import { SINGLE_TRACK_M, surveyedSecondTrackDrop } from '../surveyedRail'
@@ -471,7 +471,7 @@ export class RailwayContinuitySystem {
     const startS = Math.floor((centerS - FENCE_BACK_M) / FENCE_STEP_M) * FENCE_STEP_M
     const endS = Math.ceil((centerS + FENCE_AHEAD_M) / FENCE_STEP_M) * FENCE_STEP_M
     // Rebase by whole repeats of both the 3.2 m posts and the 5.8 diamonds per metre.
-    const uvOriginS = Math.floor(startS / 1040) * 1040
+    const uvOriginS = sceneryFloor(startS, 1040)
     // Evaluate each shared centreline knot once. A skipped knot breaks both sides,
     // while city limits and shoulder height still apply independently per side.
     const knots: SplineSample[] = []
@@ -588,7 +588,7 @@ export class RailwayContinuitySystem {
     const startS = Math.floor((centerS - GUARDRAIL_BACK_M) / GUARDRAIL_STEP_M) * GUARDRAIL_STEP_M
     const endS = Math.ceil((centerS + GUARDRAIL_AHEAD_M) / GUARDRAIL_STEP_M) * GUARDRAIL_STEP_M
     // 900 m is exactly 250 post periods. Keep open-line UVs small without phase jumps.
-    const uvOriginS = Math.floor(startS / 900) * 900
+    const uvOriginS = sceneryFloor(startS, 900)
     // Outside the train strip, test just the shoulder knot touching each deck end.
     // Its actual drop and all exclusions still go through sampleGuardrailPoint.
     const supported = Math.max(centerS - BRIDGE_BACK_M, minS + 60)
@@ -633,7 +633,7 @@ export class RailwayContinuitySystem {
           let origin = uvOriginS
           if (prevSmp.viaductFactor > 0.25 || smp.viaductFactor > 0.25) {
             const { leg, localS } = getLegAtDistance(prevPt.s)
-            origin = Math.floor((prevPt.s - localS + leg.viaductRangeInLeg[0]) / 1000) * 1000
+            origin = sceneryFloor(prevPt.s - localS + leg.viaductRangeInLeg[0], 1000)
           }
           const u0 = prevPt.s - origin
           const u1 = cur.s - origin
