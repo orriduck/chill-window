@@ -78,6 +78,7 @@ import { sampleBiomeAt } from './BiomeRegistry'
 import { SEASON_UNIFORMS } from './SeasonUniforms'
 import { trackClearanceVersion } from './trackClearance'
 import { FENCE_MIN_BUILT, legLakeOverStop, legLineAt, legScapeCover, legScapePast, legScapeStopS } from './legScape'
+import { crossingBreaksFence, roomForMast } from './crossings'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { ForestLodSystem, type ForestLodStats, type GroundContactAudit } from './ForestLodSystem'
 import { GroundCoverRing } from './GroundCoverRing'
@@ -452,7 +453,7 @@ export class WorldStreamer {
     sampleGroundY: (smp: SplineSample, lat: number) => this.unifiedSurface.evaluateCorridorPoint(smp, lat).height,
     nearLevelCrossing: (s: number) => {
       const crS = getSegmentLevelCrossingS(getLegAtDistance(s).segIndex)
-      return crS !== null && Math.abs(s - crS) < 26
+      return (crS !== null && Math.abs(s - crS) < 26) || crossingBreaksFence(s)
     },
     insideCity: (s: number, wx: number, wz: number) =>
       Boolean(insideStationKitCity(s, wx, wz, this.unifiedSurface.getStopWorldPos()) || stationKitCorridorCover(wx, wz)),
@@ -2293,7 +2294,7 @@ export class WorldStreamer {
       ) {
         for (let step = 1; step < 12 && fenceCount < MAX_SNOW_FENCES; step += 2) {
           const s = sStart + (step / 12) * CHUNK_LENGTH_M
-          if ((this.outsideBostonRail(s)) || isTerminusReturnS(s) || isSurveyedCorridor(s) || (legScapeCover(s, -60)?.built ?? 0) >= FENCE_MIN_BUILT || legLineAt(s, 1)?.line.fieldFence === false) continue
+          if ((this.outsideBostonRail(s)) || isTerminusReturnS(s) || isSurveyedCorridor(s) || (legScapeCover(s, -60)?.built ?? 0) >= FENCE_MIN_BUILT || legLineAt(s, 1)?.line.fieldFence === false || [0, 0.5, 1].some((f) => crossingBreaksFence(s + f * SNOW_FENCE_BAY_M))) continue
           const smp = this.spline.sampleLocal(s)
           const lat = -8.4
           const py = this.unifiedSurface.evaluateCorridorPoint(smp, lat).height
@@ -2381,7 +2382,7 @@ export class WorldStreamer {
       if (mastCount >= MAX_MASTS) break
       if (Math.abs(ms - centerS) > CATENARY_NEAR_BAND_M || (this.outsideBostonRail(ms) || (this.spline.portland && !this.spline.portland.overhead(ms))) || isTerminusReturnS(ms)) continue
       const smp = this.spline.sampleLocal(ms)
-      if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08 || underYardGantry(ms)) continue
+      if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08 || underYardGantry(ms) || !roomForMast(ms)) continue
       if (smp.viaductFactor > 0.35 && (smp.bridgeVariant === 'steel-truss' || smp.bridgeVariant === 'cable-stayed')) continue
       pos.set(smp.pos.x, smp.pos.y - 0.3, smp.pos.z)
       fwdFlat.set(smp.tangent.x, 0, smp.tangent.z).normalize()

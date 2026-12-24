@@ -6,6 +6,7 @@ LINE and PROFILE are those of legscape.py; the result is src/generated/lines/<LI
   osmium tags-filter leg.osm.pbf w/highway -o roads.osm.pbf
   osmium export roads.osm.pbf --geometry-types=linestring -f geojsonseq -o ROADS.geojsonl
 The station kits draw their own streets within KIT_M of a stop, and the bridges over the line with KIT_APPROACH_M of street behind each end.
+legcrossings.py holds the streets that cross the line on the open part, with their heights: run it first, this file leaves them out.
 Over a tunnel and under a bridge of the line a street goes on; at every other place it stops at the bed. Needs numpy, and pyproj outside Switzerland.
 Then run node tools/station-refs/lib/lines.mjs, and bake the packs of both stops: their painted streets leave out what this file holds.
 """
@@ -31,6 +32,7 @@ KIT_M, KIT_LINE_M, KIT_APPROACH_M = 1986, 10450, 56
 CLEAR_LEFT_M, CLEAR_RIGHT_M = 7, 11
 PORTAL_M, BRIDGE_M, UNDER_M = 1, 12, 45
 SEARCH = 60
+SAME_STREET_M, LAP_M = 1.6, 4
 STEP_M, KEEP_M, FLAT_M, UNIT_M, MIN_M = 4, 60, 0.6, 0.5, 12
 
 
@@ -60,8 +62,29 @@ def runs(keep):
     return zip(edges[::2], edges[1::2])
 
 
+def covered(along, side, streets):
+    """Points that lie on a street of legcrossings.py and go along it. Both streets share LAP_M at its ends."""
+    q, on = np.column_stack([along, side]), np.zeros(len(along), bool)
+    for s in streets:
+        if (q.max(0) < s.min(0) - 2).any() or (q.min(0) > s.max(0) + 2).any():
+            continue
+        a, d = s[:-1], np.diff(s, axis=0)
+        size = np.hypot(*d.T)
+        t = np.clip(((q[:, None] - a) * d).sum(2) / np.maximum(size**2, 1e-9), 0, 1)
+        off = np.hypot(*np.moveaxis(q[:, None] - a - d * t[..., None], 2, 0))
+        near = off.argmin(1)
+        run = np.concatenate([[0], np.cumsum(size)])
+        at = run[near] + t[np.arange(len(q)), near] * size[near]
+        same = (off.min(1) < SAME_STREET_M) & (at > LAP_M) & (at < run[-1] - LAP_M)
+        with_next = same[:-1] & same[1:]
+        on |= np.concatenate([with_next, [False]]) | np.concatenate([[False], with_next])
+    return on
+
+
 def main(name, profile, roads):
-    line = load_line(name)
+    from legcrossings import held
+
+    line, streets = load_line(name), held(name)
     cfg, lead = line["roads"], line["leadM"]
     _, to_map = map_coordinates(line["epsg"])
     data = json.load(gzip.open(profile))
@@ -145,10 +168,12 @@ def main(name, profile, roads):
             continue
         passages += [p[i] for i in under]
         w["bed"] = bed = (side < CLEAR_RIGHT_M + half) & (side > -CLEAR_LEFT_M - half) & ~free
+        done = covered(along, side, streets)
+        keep &= ~done
         w.update(pts=p, run=run, node=node, along=along, side=side, keep=keep)
         under_past += [(round(past[i]), w["tunnel"]) for i in under]
         crosses = w["bridge"] and bed.any() and side.min() < 0 < side.max()
-        if crosses:
+        if crosses and not done.any():
             if in_kit:
                 for q in (w["ll"][0], w["ll"][-1]):
                     approach[key(q)] = True

@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { SOUTH_S } from './boston/BostonDeparture'
 import type { Leg } from './boston/portland/track'
 import { applyLegScape } from './legScape'
+import { applyCrossings } from './crossings'
 import { applyRegionPlainMacro } from './regions/RegionPlain'
 import { regionWeightOf, sampleRegionWeights } from './regions/RegionSampler'
 import { applyStationKitFlatten, trackCrownBelowRail, type LineFoot, type StopWorldPos } from './stations/stationKits'
@@ -313,8 +314,9 @@ export class UnifiedWorldSurface {
     if (route && (route.leg === 'north' || s < SOUTH_S - 1_250)) {
       return route.stationSurface(s, lateralM, trackElev, y)
     }
-    return applyStationKitFlatten(applyLegScape(y, s, lateralM, trackElev, wx, wz, tunnelFactor, this.cache),
+    const land = applyStationKitFlatten(applyLegScape(y, s, lateralM, trackElev, wx, wz, tunnelFactor, this.cache),
       s, lateralM, trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
+    return applyCrossings(land, s, lateralM, trackElev)
   }
 
   private cache: SplineCacheState | null = null

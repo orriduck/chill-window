@@ -4,6 +4,7 @@ import { SCAPE as scape0 } from './innsbruck-salzburg/scape'
 import * as profile1 from './sargans-innsbruck/profile'
 import * as profile2 from './zurich-sargans/profile'
 import { SCAPE as scape2 } from './zurich-sargans/scape'
+import { CROSSINGS as crossings2 } from './zurich-sargans/crossings'
 
 export const MEASURED_LINES: readonly MeasuredLine[] = [
   {
@@ -41,6 +42,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     secondTrackUnder: [1226,1596],
     trackside: { fromM: 900, toM: 13800 },
     scape: { ...scape2, lakes: [[10600,45000,-2],[58600,75500,11]] },
+    crossings: crossings2,
     towns: () => import('./zurich-sargans/towns').then((m) => m.TOWNS),
     roads: () => import('./zurich-sargans/roads').then((m) => m.ROADS)
   }

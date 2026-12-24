@@ -22,7 +22,8 @@ Order of use is top to bottom. The last column lists what you must still change 
 | `python tools/station-refs/legscape.py LINE PROFILE COVER` | Surveyed or traced rail, OSM land areas, AWS height tiles, zoom 12 | `src/generated/lines/<LINE>/scape.ts`, 26 KB for 80 km | Nothing |
 | `python tools/station-refs/legtowns.py LINE PROFILE BUILDINGS` | Surveyed or traced rail, OSM buildings, the kits at both ends | `src/generated/lines/<LINE>/towns.ts`, 227 KB gzip for 41,458 houses | Nothing |
 | `python tools/station-refs/legroads.py LINE PROFILE ROADS` | Surveyed or traced rail, OSM streets, `roads` in the line settings: from, to, reach | `src/generated/lines/<LINE>/roads.ts`, 120 KB gzip for 920 km of streets. 27 s | Nothing. Bake again after it: the painted streets of both kits leave out what it holds |
-| `node tools/station-refs/lib/lines.mjs` | Line settings, the four files above | `src/generated/lines/index.ts`. The game reads this index | Nothing. Run it after each change |
+| `uv run tools/station-refs/legcrossings.py LINE PROFILE ROADS WATER` | Surveyed rail, OSM streets and streams, 2 m ground tiles, `crossings` in the line settings: source and ranges | `src/generated/lines/<LINE>/crossings.ts`, 9 KB gzip for 112 crossings. 22 s. `src/world/crossings.ts` cuts and banks the land, `legCrossings.ts` builds decks, bridges and barriers | It prints the height of each crossing: a level crossing far from 0 m means a wrong datum. Run it before `legroads.py` |
+| `node tools/station-refs/lib/lines.mjs` | Line settings, the files above | `src/generated/lines/index.ts`. The game reads this index | Nothing. Run it after each change |
 | `gardenCover` in `public/stations/<id>.json` | Your eye | Open ground of a small town is garden, not paving | Set by hand, from the built share of the blocks. Innsbruck: 0.35 at the median within 800 m of the stop, 0.14 at 2 km; with 0.35 only the dense centre keeps its paving. Sargans has 0.3 |
 | `maxSlope` in `makePlacer` (`StationSurroundings.ts`) | Ground of the kit | No house of a kit on a cliff | On for each station with a ground grid coarser than 75 m. A 75 m survey shows real slopes, so its real houses stay. The boxes of ring C stand at made-up places: they follow the rule on each grid |
 | `node tools/station-packs/bake.mjs` | Kits, terrain files, lines | `public/packs/stations/<id>/` | Nothing. Same as `npm run packs:bake`. After a change of shared code add `--jobs 6`: 27 s in place of 98 s. It bakes every station and keeps the ones that did not change. The output is not committed; the build runs it |
@@ -136,7 +137,7 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 
 1. Copy `innsbruck-salzburg.json`. Set `trace`: the stop, the ground source, and points on the real line. Put the last point behind the end of the land. A line that arrives at the stop also needs `stopM`, the length of the game leg.
 2. Filter the tracks, the land areas and the buildings from the OSM extract with `osmium`. The head of each script gives the command.
-3. Run `openline.py`, `legscape.py`, `legtowns.py`, `legroads.py`, `lines.mjs` and the bake, in this order. Compare the printed points with the map.
+3. Run `openline.py`, `legscape.py`, `legtowns.py`, `legcrossings.py`, `legroads.py`, `lines.mjs` and the bake, in this order. Compare the printed points with the map.
 
 - A whole leg can take its rail height from the estimate. [Sargans to Innsbruck](../../../tools/station-refs/lines/sargans-innsbruck.json) does: `profile`, `arrive` and `railProfile.mjs` as at Zürich. `profile.sigmaM` 250 smooths the noise of the tiles. `arrive.fitM` squeezes a real line that is longer than the game leg. Into a measured stop the line takes over the heights of the stop.
 - `scape.lazy` keeps the land of a long line out of the first script. The game loads it before it builds the land.
@@ -162,7 +163,7 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 
 ## Still open
 
-1. Between 17 and 79 km the map has 25 street bridges over the line to Sargans. They have no model: the street stops on both sides. Boston to Portland has the same gap. One deck builder in `legRoads.ts` can serve both.
-2. The survey lists 33 bridges between 14 and 88 km. The land there is a 320 m grid with no opening under the line, so they have no model. A bridge needs `trackside` ground first.
+1. Boston to Portland has no decks and no openings after its kits. `legcrossings.py` needs fine ground tiles for that line; the builder is ready.
+2. `legcrossings.py` leaves out a street under the line with less than 1.6 m of height, and a foot subway that the survey has no bridge for.
 3. The land beside a line loads at the start: about 12 KB gzip for each 80 km. Give each new line `scape.lazy`.
 4. Switzerland and Austria have an `EdgeStyle`. Each other country needs one from a cab video.

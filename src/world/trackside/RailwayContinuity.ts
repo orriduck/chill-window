@@ -21,6 +21,7 @@ import { onStationKitViaduct, underYardGantry } from '../stations/stationKits'
 import { SINGLE_TRACK_M, surveyedSecondTrackDrop } from '../surveyedRail'
 import { TERMINUS_CAR_COUNT, TERMINUS_CAR_PITCH_M } from '../terminus'
 import { FENCE_MIN_BUILT, legScapeCover } from '../legScape'
+import { deckOverLine, roomForMast } from '../crossings'
 import { computeViaductFactor, isCityCover, isSurveyedCorridor, MIN_CURVE_RADIUS_M, type SplineSample } from '../WorldSpline'
 
 export { WIRE_FADE_END_M, WIRE_FADE_START_M, WIRE_MIN_SCREEN_PX, WIRE_PHYSICAL_HALF_WIDTH_M }
@@ -37,6 +38,7 @@ export const CATENARY_MAST_PITCH_M = 30
 
 /** The upper wire under the ceiling of a covered cutting. */
 const BORE_MESSENGER_M = 6.05
+const UNDER_DECK_MESSENGER_M = 5.82
 /** Wire geometry spans strictly past WIRE_FADE_END_M so wires never snap off abruptly in mid-air. */
 export const WIRE_GEOM_BACK_M = 360
 export const WIRE_GEOM_AHEAD_M = 380
@@ -370,7 +372,7 @@ export class RailwayContinuitySystem {
       if (Math.abs(ms - centerS) <= CATENARY_NEAR_AHEAD_M) continue
       if (ctx.hasOverhead?.(ms) === false || ctx.isTerminusReturn?.(ms)) continue
       const smp = ctx.sampleLocal(ms)
-      if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08 || underYardGantry(ms)) continue
+      if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08 || underYardGantry(ms) || !roomForMast(ms)) continue
       if (smp.viaductFactor > 0.35 && (smp.bridgeVariant === 'steel-truss' || smp.bridgeVariant === 'cable-stayed')) continue
       this.scratchPos.set(smp.pos.x, smp.pos.y - 0.3, smp.pos.z)
       this.scratchFwd.set(smp.tangent.x, 0, smp.tangent.z).normalize()
@@ -400,7 +402,8 @@ export class RailwayContinuitySystem {
     const messengerY = (s: number, baseY: number, bore: boolean): number => {
       if (bore) return baseY + BORE_MESSENGER_M
       const spanU = ((((s - 15) % 30) + 30) % 30) / 15 - 1
-      return baseY + 6.38 - 0.18 * (1 - spanU * spanU)
+      const free = 6.38 - 0.18 * (1 - spanU * spanU)
+      return baseY + Math.min(free, UNDER_DECK_MESSENGER_M + deckOverLine(s) / 40)
     }
 
     let quadCount = 0

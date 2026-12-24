@@ -69,6 +69,11 @@
     "farLeftM": 3800,
     "farRightM": 1800
   },
+  "crossings": {
+    "source": "swissalti3d",
+    "over": [[8300, 9900], [10500, 79700]],
+    "under": [[13800, 79700]]
+  },
   "roads": {
     "fromM": 1700,
     "toM": 90000,

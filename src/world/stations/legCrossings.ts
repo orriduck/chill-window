@@ -1,0 +1,321 @@
+import { crossingAt, crossingSkew, openingOf, PATH_CLS, WATER_DEPTH_M, type Crossing } from '../crossings'
+import { EDGE_CONCRETE_CODE, ROAD_LIFT_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
+
+/** What a crossing needs to know about its place. Heights are world heights, `x` and `z` are metres from `anchor`. */
+export interface CrossingPlace {
+  world: (past: number, lateralM: number) => { x: number; z: number }
+  railY: (past: number) => number
+  /** Metres from the travelled track to the second one on its right. */
+  track2: (past: number) => number
+  ground: (x: number, z: number) => number
+  anchor: { x: number; y: number; z: number }
+  /** Water covers lower ground. */
+  dryM: number
+}
+
+type Vec3 = [number, number, number]
+interface Sample { past: number; lat: number; h: number; run: number; x: number; z: number; /** Unit vectors along the street and to its side. */ ux: number; uz: number; /** Metres right of the line for one metre to that side. */ sideLat: number; rail: number }
+
+const CONCRETE = rgb(0x9a978f), FASCIA = rgb(0xa8a49c), SOFFIT = rgb(0x676561), STEEL = rgb(0x4d555a), SCREEN = rgb(0xa3aaab), PATH = rgb(0x8d887d), PANEL = rgb(0x3a3b3d)
+const RED = rgb(0xb5261e), WHITE = rgb(0xe9e7e0), POST = rgb(0xc9cac6), LAMP = rgb(0x1b1c1e)
+const WATER_CODE = 2
+const STEP_M = 3
+/** Outside its bridge a street goes over onto the land within this distance. */
+const BLEND_M = 8
+const KERB_M = 0.28
+const RAIL_TOP_M = 1.1
+const PIER_PITCH_M = 21
+
+function quad(acc: Acc, p: readonly Vec3[], n: Vec3, colour: Vec3, code: number, uv: readonly [number, number][] = []): void {
+  const v = p.map(([x, y, z], i) => pushVert(acc, x, y, z, ...n, colour, code, uv[i]?.[0] ?? 0, uv[i]?.[1] ?? 0))
+  orientTri(acc, v[0], v[1], v[2], n)
+  orientTri(acc, v[0], v[2], v[3], n)
+}
+
+/** Upright walls around four corners, and a lid. */
+function block(acc: Acc, ring: readonly { x: number; z: number }[], y0: number, y1: number, colour: Vec3, code: number): void {
+  const cx = ring.reduce((a, p) => a + p.x, 0) / ring.length, cz = ring.reduce((a, p) => a + p.z, 0) / ring.length
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length], len = Math.hypot(b.x - a.x, b.z - a.z)
+    if (len < 0.02) return
+    let n: Vec3 = [(b.z - a.z) / len, 0, -(b.x - a.x) / len]
+    if (n[0] * ((a.x + b.x) / 2 - cx) + n[2] * ((a.z + b.z) / 2 - cz) < 0) n = [-n[0], 0, -n[2]]
+    quad(acc, [[a.x, y0, a.z], [b.x, y0, b.z], [b.x, y1, b.z], [a.x, y1, a.z]], n, colour, code, [[0, 0], [len, 0], [len, y1 - y0], [0, y1 - y0]])
+  })
+  quad(acc, ring.map((p) => [p.x, y1, p.z]), [0, 1, 0], colour, code)
+}
+
+/** Box around a point on a street: half sizes along it and across it. */
+function boxOn(acc: Acc, s: Sample, alongM: number, acrossM: number, shiftM: number, y0: number, y1: number, colour: Vec3, code: number): void {
+  const x = s.x + s.uz * shiftM, z = s.z - s.ux * shiftM
+  block(acc, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => ({ x: x + s.ux * alongM * a + s.uz * acrossM * b, z: z + s.uz * alongM * a - s.ux * acrossM * b })), y0, y1, colour, code)
+}
+
+/** A long face beside a street between two lines, each given as metres to the side and height. `n` is its normal across and up. */
+function strip(acc: Acc, line: readonly Sample[], a: (s: Sample) => [number, number], b: (s: Sample) => [number, number], n: readonly [number, number], colour: Vec3, code: number): void {
+  for (let i = 1; i < line.length; i++) {
+    const p = line[i - 1], q = line[i]
+    const at = (s: Sample, f: typeof a): Vec3 => { const [o, y] = f(s); return [s.x + s.uz * o, y, s.z - s.ux * o] }
+    quad(acc, [at(p, a), at(q, a), at(q, b), at(p, b)], [q.uz * n[0], n[1], -q.ux * n[0]], colour, code, [[p.run, a(p)[1] - p.rail], [q.run, a(q)[1] - q.rail], [q.run, b(q)[1] - q.rail], [p.run, b(p)[1] - p.rail]])
+  }
+}
+
+const bothFaces = (acc: Acc, line: readonly Sample[], off: number, y0: (s: Sample) => number, y1: (s: Sample) => number, colour: Vec3) => {
+  for (const f of [1, -1]) strip(acc, line, (s) => [off, y0(s)], (s) => [off, y1(s)], [f, 0], colour, SURF_PLAIN)
+}
+
+/** Steel railing on the side of a deck. */
+function railing(acc: Acc, line: readonly Sample[], off: number, foot: (s: Sample) => number): void {
+  for (const h of [0.55, RAIL_TOP_M]) bothFaces(acc, line, off, (s) => foot(s) + h - 0.06, (s) => foot(s) + h, STEEL)
+  let next = line[0]?.run ?? 0
+  for (const s of line) if (s.run >= next) {
+    boxOn(acc, s, 0.035, 0.035, off, foot(s), foot(s) + RAIL_TOP_M, STEEL, SURF_PLAIN)
+    next = s.run + 2
+  }
+}
+
+function sampleStreet(c: Crossing, at: CrossingPlace): Sample[] {
+  const out: Sample[] = [], p = c.points
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i], b = p[i + 1], n = b ? Math.max(1, Math.ceil((b.run - a.run) / STEP_M)) : 1
+    for (let k = 0; k < n; k++) {
+      const t = k / n, mix = (u: number, v: number) => u + (v - u) * t
+      const past = b ? mix(a.past, b.past) : a.past, lat = b ? mix(a.lat, b.lat) : a.lat, w = at.world(past, lat)
+      out.push({ past, lat, h: b ? mix(a.h, b.h) : a.h, run: b ? mix(a.run, b.run) : a.run, x: w.x - at.anchor.x, z: w.z - at.anchor.z, ux: 0, uz: 0, sideLat: 0, rail: at.railY(past) - at.anchor.y })
+    }
+  }
+  out.forEach((s, i) => {
+    const a = out[Math.max(0, i - 1)], b = out[Math.min(out.length - 1, i + 1)], len = Math.hypot(b.x - a.x, b.z - a.z) || 1
+    s.ux = (b.x - a.x) / len
+    s.uz = (b.z - a.z) / len
+    s.sideLat = (a.past - b.past) / len
+  })
+  return out
+}
+
+const surfaceLift = (c: Crossing) => (c.cls >= PATH_CLS ? ROAD_LIFT_M - 0.06 : roadLiftM(c.cls))
+
+/** The street itself: at its own height on a bridge, under one and on the tracks, elsewhere on the land. */
+function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], at: CrossingPlace): void {
+  const [r0, r1] = [c.points[c.lo].run, c.points[c.hi].run], lift = surfaceLift(c), { anchor } = at
+  const isPath = c.cls >= PATH_CLS, code = isPath ? SURF_PLAIN : ROAD_MARK_CODE + c.cls
+  const plain = (s: Sample) => c.kind === 'level' && s.lat > -6 && s.lat < at.track2(s.past) + 6
+  let before: [number, number] | null = null
+  for (const s of line) {
+    const own = 1 - Math.min(1, Math.max(0, r0 - s.run, s.run - r1) / BLEND_M), px = s.uz * c.halfM, pz = -s.ux * c.halfM
+    if (c.kind === 'level' && s.lat > -PANEL_SIDE_M && s.lat < at.track2(s.past) + PANEL_SIDE_M) { before = null; continue }
+    let left = s.rail + s.h + lift, right = left
+    if (own < 1) {
+      const wx = s.x + anchor.x, wz = s.z + anchor.z
+      const l = at.ground(wx + px, wz + pz), r = at.ground(wx - px, wz - pz), mid = at.ground(wx, wz)
+      if (mid < at.dryM || Math.min(l, r) === -Infinity) { before = null; continue }
+      const crown = Math.max(0, mid - (l + r) / 2) + lift - anchor.y
+      left = left * own + (l + crown) * (1 - own)
+      right = right * own + (r + crown) * (1 - own)
+    }
+    if (c.kind === 'level') {
+      const beside = (off: number) => { const lat = s.lat + s.sideLat * off; return lat > -PANEL_SIDE_M - 1.5 && lat < at.track2(s.past) + PANEL_SIDE_M + 1.5 }
+      if (beside(c.halfM)) left = Math.min(left, s.rail - PANEL_LOW_M - 0.01)
+      if (beside(-c.halfM)) right = Math.min(right, s.rail - PANEL_LOW_M - 0.01)
+    }
+    const tint: Vec3 = isPath ? PATH : [c.halfM / 16, c.oneway ? 1 : 0, plain(s) ? 1 : 0]
+    const pair: [number, number] = [
+      pushVert(acc, s.x + px, left, s.z + pz, 0, 1, 0, tint, code, c.halfM, s.run),
+      pushVert(acc, s.x - px, right, s.z - pz, 0, 1, 0, tint, code, -c.halfM, s.run)
+    ]
+    if (before) {
+      upTri(acc, before[0], before[1], pair[1])
+      upTri(acc, before[0], pair[1], pair[0])
+    }
+    before = pair
+  }
+}
+
+const runAt = (line: readonly Sample[], lat: number) => line.reduce((m, s) => (Math.abs(s.lat - lat) < Math.abs(m.lat - lat) ? s : m))
+
+/** A bridge over the line: deck, parapets, a screen over the wires, abutments with wing walls, piers beside the tracks, stairs. */
+function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], at: CrossingPlace): void {
+  const isPath = c.cls >= PATH_CLS, up = c.points[c.hi].lat > c.points[c.lo].lat, lift = surfaceLift(c)
+  const [r0, r1] = [c.points[c.lo].run, c.points[c.hi].run], line = all.filter((s) => s.run >= r0 - 0.01 && s.run <= r1 + 0.01)
+  if (line.length < 2) return
+  const depth = isPath ? 0.55 : 0.8, top = (s: Sample) => s.rail + s.h + lift, ground = (s: Sample, off = 0) => at.ground(s.x + s.uz * off + at.anchor.x, s.z - s.ux * off + at.anchor.z) - at.anchor.y
+  // The side of the higher distance is on the left of a street that runs to the right of the line.
+  const paved = up ? [c.pave[1], c.pave[0]] : [c.pave[0], c.pave[1]]
+  const edge = [1, -1].map((f, k) => ({ f, out: c.halfM + (isPath ? 0.2 : paved[k] ? 2 : 0.6), walk: paved[k] }))
+  const t2 = at.track2(line[Math.floor(line.length / 2)].past), overWires = line.filter((s) => s.lat > -4.5 && s.lat < t2 + 4.5)
+  strip(acc, line, (s) => [-edge[1].out, top(s) - depth], (s) => [edge[0].out, top(s) - depth], [0, -1], SOFFIT, SURF_PLAIN)
+  for (const { f, out, walk } of edge) {
+    const kerb = (s: Sample) => top(s) + KERB_M, inner = out - 0.3
+    const wings: Sample[][] = [line]
+    if (!c.stairs[0]) wings.push(all.filter((s) => s.run >= r0 - 7 && s.run <= r0 + 0.01))
+    if (!c.stairs[1]) wings.push(all.filter((s) => s.run >= r1 - 0.01 && s.run <= r1 + 7))
+    wings.forEach((w, i) => {
+      if (w.length < 2) return
+      const foot = i === 0 ? (s: Sample) => top(s) - depth : (s: Sample) => Math.min(top(s) - 0.2, ground(s, f * out) - 0.4)
+      strip(acc, w, (s) => [f * out, foot(s)], (s) => [f * out, kerb(s)], [f, 0], FASCIA, EDGE_CONCRETE_CODE)
+      strip(acc, w, (s) => [f * out, kerb(s)], (s) => [f * inner, kerb(s)], [0, 1], FASCIA, SURF_PLAIN)
+      strip(acc, w, (s) => [f * inner, top(s)], (s) => [f * inner, kerb(s)], [-f, 0], FASCIA, SURF_PLAIN)
+      strip(acc, w, (s) => [f * (c.halfM - 0.05), top(s) + (walk ? 0.12 : 0.01)], (s) => [f * inner, top(s) + (walk ? 0.12 : 0.01)], [0, 1], CONCRETE, SURF_PLAIN)
+      if (walk) strip(acc, w, (s) => [f * (c.halfM - 0.05), top(s)], (s) => [f * (c.halfM - 0.05), top(s) + 0.12], [-f, 0], FASCIA, SURF_PLAIN)
+      railing(acc, w, f * (out - 0.15), kerb)
+    })
+    if (overWires.length > 1) bothFaces(acc, overWires, f * (out - 0.12), (s) => kerb(s), (s) => kerb(s) + 1.7, SCREEN)
+  }
+  const shift = (edge[0].out - edge[1].out) / 2, wide = (edge[0].out + edge[1].out) / 2
+  const supports: number[] = [r0]
+  for (const lat of [-6.4, t2 + 6.4]) {
+    const r = runAt(line, lat).run
+    if (Math.min(r - r0, r1 - r) > 6) supports.push(r)
+  }
+  supports.push(r1)
+  supports.sort((a, b) => a - b)
+  const piers = supports.slice(1, -1), inside = (lat: number) => lat > -5.2 && lat < t2 + 5.2
+  for (let i = 1; i < supports.length; i++) {
+    const n = Math.ceil((supports[i] - supports[i - 1]) / PIER_PITCH_M)
+    for (let k = 1; k < n; k++) piers.push(supports[i - 1] + ((supports[i] - supports[i - 1]) * k) / n)
+  }
+  for (const r of piers) {
+    const s = line.reduce((m, q) => (Math.abs(q.run - r) < Math.abs(m.run - r) ? q : m)), y = ground(s)
+    if (inside(s.lat) || !Number.isFinite(y) || top(s) - depth - y < 1.5) continue
+    boxOn(acc, s, isPath ? 0.25 : 0.4, wide * (isPath ? 0.5 : 0.72), shift, y - 1, top(s) - depth + 0.02, CONCRETE, EDGE_CONCRETE_CODE)
+  }
+  for (const [end, s] of [line[0], line[line.length - 1]].entries()) {
+    const y = ground(s)
+    if (!c.stairs[end]) {
+      boxOn(acc, s, 0.5, wide - 0.02, shift, Math.min(y, top(s) - 2) - 1.5, top(s) - 0.35, CONCRETE, EDGE_CONCRETE_CODE)
+      continue
+    }
+    stairs(acc, s, c.halfM, top(s), at)
+  }
+}
+
+const RISER_M = 0.34
+/** Stairs from the end of a footbridge down to the ground, beside the line. */
+function stairs(acc: Acc, end: Sample, half: number, topY: number, at: CrossingPlace): void {
+  const { anchor } = at, place = (past: number, lat: number) => { const w = at.world(past, lat); return { x: w.x - anchor.x, z: w.z - anchor.z } }
+  const lat = end.lat, first = end.past + half + 0.2, slab = (p0: number, p1: number, l0: number, l1: number, y0: number, y1: number, colour: Vec3, code: number) =>
+    block(acc, [place(p0, l0), place(p1, l0), place(p1, l1), place(p0, l1)], y0, y1, colour, code)
+  slab(end.past - half - 0.2, first, lat - half, lat + half, topY - 0.55, topY, FASCIA, SURF_PLAIN)
+  const below = (past: number) => { const w = at.world(past, lat); return at.ground(w.x, w.z) - anchor.y }
+  for (const p of [end.past - half + 0.2, first - 0.4]) slab(p - 0.2, p + 0.2, lat - half + 0.2, lat + half - 0.2, below(p) - 1, topY - 0.5, CONCRETE, EDGE_CONCRETE_CODE)
+  let y = topY, past = first
+  for (let k = 0; k < 40 && y - RISER_M > below(past) + 0.05; k++) {
+    y -= RISER_M
+    slab(past, past + 0.6, lat - half + 0.1, lat + half - 0.1, y - 0.32, y, FASCIA, SURF_PLAIN)
+    past += 0.6
+  }
+  const run = past - first
+  for (const f of [-1, 1]) {
+    const a = place(first, lat + f * half), b = place(past, lat + f * half), len = Math.hypot(b.x - a.x, b.z - a.z) || 1, n: Vec3 = [(b.z - a.z) / len, 0, -(b.x - a.x) / len]
+    for (const [lo, hi] of [[-0.5, 0.05], [RAIL_TOP_M - 0.06, RAIL_TOP_M], [0.55, 0.6]]) for (const g of [1, -1]) {
+      quad(acc, [[a.x, topY + lo, a.z], [b.x, y + lo, b.z], [b.x, y + hi, b.z], [a.x, topY + hi, a.z]], [n[0] * g, 0, n[2] * g], lo < 0 ? FASCIA : STEEL, SURF_PLAIN)
+    }
+    for (let d = 0; d <= run; d += 1.8) { const p = place(first + d, lat + f * half), h = topY - (d / Math.max(0.1, run)) * (topY - y); block(acc, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => ({ x: p.x + u * 0.03, z: p.z + v * 0.03 })), h, h + RAIL_TOP_M, STEEL, SURF_PLAIN) }
+  }
+}
+
+const DECK_SIDE_M = 4.7
+const DECK_BED_M = 0.62
+const ABUTMENT_M = 12
+const HEADROOM_M = 2.3
+
+/** A bridge of the line over a street or a stream. `beside` are the other streets below the same bridge. */
+function buildLineBridge(acc: Acc, c: Crossing, beside: readonly Crossing[], at: CrossingPlace): void {
+  const here = c.points[c.mid].past, [a, b] = openingOf(c), left = -DECK_SIDE_M, right = at.track2(here) + DECK_SIDE_M, { anchor } = at
+  const place = (lat: number, off: number) => { const past = crossingAt(c, lat).past + off, w = at.world(past, lat); return { x: w.x - anchor.x, z: w.z - anchor.z, y: at.railY(past) - anchor.y, past } }
+  const low = Math.min(...[left, right].map((lat) => crossingAt(c, lat).h)), depth = Math.min(1.65, Math.max(0.9, -low - HEADROOM_M))
+  const n = Math.max(1, Math.ceil((b - a + 2 * ABUTMENT_M) / 6)), offs = Array.from({ length: n + 1 }, (_, i) => a - ABUTMENT_M + ((b - a + 2 * ABUTMENT_M) * i) / n)
+  for (const [lat, f] of [[left, -1], [right, 1]] as const) for (let i = 1; i < offs.length; i++) {
+    const p = place(lat, offs[i - 1]), q = place(lat, offs[i]), len = Math.hypot(q.x - p.x, q.z - p.z) || 1
+    const o: Vec3 = [(-(q.z - p.z) / len) * f, 0, ((q.x - p.x) / len) * f], move = (v: typeof p, d: number, y: number): Vec3 => [v.x + o[0] * d, v.y + y, v.z + o[2] * d], uv = (y0: number, y1: number): [number, number][] => [[p.past, y0], [q.past, y0], [q.past, y1], [p.past, y1]]
+    const inner: Vec3 = [-o[0], 0, -o[2]]
+    quad(acc, [move(p, 0, -depth), move(q, 0, -depth), move(q, 0, -0.08), move(p, 0, -0.08)], o, FASCIA, EDGE_CONCRETE_CODE, uv(0.8, 2.4))
+    quad(acc, [move(p, -0.3, -DECK_BED_M - 0.3), move(q, -0.3, -DECK_BED_M - 0.3), move(q, -0.3, -0.08), move(p, -0.3, -0.08)], inner, FASCIA, SURF_PLAIN)
+    quad(acc, [move(p, 0, -0.08), move(q, 0, -0.08), move(q, -0.3, -0.08), move(p, -0.3, -0.08)], [0, 1, 0], FASCIA, SURF_PLAIN)
+    for (const h of [0.45, RAIL_TOP_M - 0.1]) for (const g of [o, inner]) quad(acc, [move(p, -0.15, h - 0.05), move(q, -0.15, h - 0.05), move(q, -0.15, h), move(p, -0.15, h)], g, STEEL, SURF_PLAIN)
+    for (let u = 0; u < len; u += 2) {
+      const t = u / len, x = p.x + (q.x - p.x) * t - o[0] * 0.15, z = p.z + (q.z - p.z) * t - o[2] * 0.15, y = p.y + (q.y - p.y) * t
+      block(acc, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([k, l]) => ({ x: x + k * 0.03, z: z + l * 0.03 })), y - 0.08, y + RAIL_TOP_M - 0.1, STEEL, SURF_PLAIN)
+    }
+  }
+  const spans = Math.max(1, Math.ceil((b - a) / 8))
+  for (let i = 0; i < spans; i++) {
+    const p = [place(left, a + ((b - a) * i) / spans), place(left, a + ((b - a) * (i + 1)) / spans), place(right, a + ((b - a) * (i + 1)) / spans), place(right, a + ((b - a) * i) / spans)]
+    quad(acc, p.map((v) => [v.x, v.y - depth, v.z]), [0, -1, 0], SOFFIT, SURF_PLAIN)
+  }
+  const foot = at.railY(here) - anchor.y + low - 1.6, seat = at.railY(here) - anchor.y - DECK_BED_M - 0.04
+  for (const [front, back] of [[a, a - ABUTMENT_M], [b, b + ABUTMENT_M]]) block(acc, [place(left + 0.02, front), place(right - 0.02, front), place(right - 0.02, back), place(left + 0.02, back)], foot, seat, CONCRETE, EDGE_CONCRETE_CODE)
+  const streets = [c, ...beside].filter((o) => o.kind === 'under').map((o) => ({ at: o.points[o.mid].past - here, half: (o.halfM + 1) * crossingSkew(o) }))
+  const count = Math.ceil((b - a) / PIER_PITCH_M) - 1
+  for (let k = 1; k <= count; k++) {
+    let off = a + ((b - a) * k) / (count + 1)
+    for (const s of streets) if (Math.abs(off - s.at) < s.half) off = off < s.at ? s.at - s.half : s.at + s.half
+    if (off < a + 3 || off > b - 3 || streets.some((s) => Math.abs(off - s.at) < s.half - 0.1)) continue
+    block(acc, [place(left + 0.8, off - 0.5), place(right - 0.8, off - 0.5), place(right - 0.8, off + 0.5), place(left + 0.8, off + 0.5)], foot, seat - 0.3, CONCRETE, EDGE_CONCRETE_CODE)
+  }
+}
+
+function buildWater(acc: Acc, c: Crossing, line: readonly Sample[], at: CrossingPlace): void {
+  // Near its mouth the lake itself stands in the cut.
+  if (at.dryM - at.anchor.y > runAt(line, 0).rail + c.points[c.mid].h - WATER_DEPTH_M) return
+  const end = line[line.length - 1].run, wet = line.filter((s) => s.run > 12 && s.run < end - 12)
+  strip(acc, wet, (s) => [c.halfM + 0.6, s.rail + s.h], (s) => [-c.halfM - 0.6, s.rail + s.h], [0, 1], [0.1, 0.2, 0.25], WATER_CODE)
+}
+
+const PANEL_SIDE_M = 2.1
+const PANEL_LOW_M = 0.05
+const GAUGE_HALF_M = 0.72
+const BARRIER_LAT_M = 4.6
+
+/** A level crossing: panels beside and between the rails, and closed half barriers with their lights. */
+function buildLevel(acc: Acc, c: Crossing, line: readonly Sample[], at: CrossingPlace): void {
+  const t2 = at.track2(c.points[c.mid].past), { anchor } = at
+  const cuts = [-PANEL_SIDE_M, -GAUGE_HALF_M - 0.08, -GAUGE_HALF_M + 0.1, GAUGE_HALF_M - 0.1, GAUGE_HALF_M + 0.08, ...(t2 > 1 ? [t2 - GAUGE_HALF_M - 0.08, t2 - GAUGE_HALF_M + 0.1, t2 + GAUGE_HALF_M - 0.1, t2 + GAUGE_HALF_M + 0.08, t2 + PANEL_SIDE_M] : [PANEL_SIDE_M])]
+  const half = (c.halfM + 0.3) * crossingSkew(c)
+  for (let i = 0; i + 1 < cuts.length; i += 2) for (let k = 0; k < 4; k++) {
+    const ring = ([[cuts[i], k], [cuts[i + 1], k], [cuts[i + 1], k + 1], [cuts[i], k + 1]] as const).map(([lat, u]): Vec3 => {
+      const past = crossingAt(c, lat).past - half + (half * 2 * u) / 4, w = at.world(past, lat)
+      return [w.x - anchor.x, at.railY(past) - anchor.y - PANEL_LOW_M, w.z - anchor.z]
+    })
+    quad(acc, ring, [0, 1, 0], PANEL, SURF_PLAIN)
+  }
+  const up = line[line.length - 1].lat > line[0].lat
+  const mid = c.points[c.mid].run, reach = c.halfM + 0.9
+  for (const near of [-1, 1]) {
+    // Across a street at an angle to the line, a barrier reaches toward the tracks: it stands farther out.
+    const clear = (q: Sample) => [-reach, reach].every((off) => { const lat = q.lat + q.sideLat * off; return near < 0 ? lat < -BARRIER_LAT_M + 1 : lat > t2 + BARRIER_LAT_M - 1 }) && (near < 0 ? q.lat < -BARRIER_LAT_M : q.lat > t2 + BARRIER_LAT_M)
+    const free = line.filter(clear)
+    if (free.length === 0) continue
+    const s = free.reduce((m, q) => (Math.abs(q.run - mid) < Math.abs(m.run - mid) ? q : m)), y = s.rail + Math.min(0.1, s.h) - 0.2
+    // Traffic keeps right: seen by a driver who comes to the line, the post stands on the right.
+    const comes = (near < 0) === up ? 1 : -1, side = -comes, off = side * (c.halfM + 0.9), long = c.halfM + 0.9 + (c.halfM < 2.4 || c.oneway ? c.halfM : -0.2)
+    const post = { ...s, x: s.x + s.uz * off, z: s.z - s.ux * off }
+    boxOn(acc, post, 0.28, 0.2, 0, y - 0.6, y + 1.15, POST, SURF_PLAIN)
+    const n = Math.ceil(long / 0.7)
+    for (let k = 0; k < n; k++) boxOn(acc, post, 0.035, long / n / 2, (-side * (k + 0.5) * long) / n, y + 0.98, y + 1.1, k % 2 ? WHITE : RED, SURF_PLAIN)
+    const mast = { ...post, x: post.x - s.ux * comes * 0.7, z: post.z - s.uz * comes * 0.7 }
+    boxOn(acc, mast, 0.05, 0.05, 0, y - 0.6, y + 3, POST, SURF_PLAIN)
+    boxOn(acc, mast, 0.05, 0.3, 0, y + 2, y + 2.35, LAMP, SURF_PLAIN)
+    for (const g of [-1, 1]) boxOn(acc, { ...mast, x: mast.x - s.ux * comes * 0.07, z: mast.z - s.uz * comes * 0.07 }, 0.02, 0.09, g * 0.17, y + 2.09, y + 2.27, RED, SURF_PLAIN)
+    for (const g of [-1, 1]) {
+      const cross = (d: number, h: number): Vec3 => [mast.x + s.uz * d - s.ux * comes * 0.06, y + 2.75 + h, mast.z - s.ux * d - s.uz * comes * 0.06]
+      for (const f of [-1, 1]) quad(acc, [cross(-0.5, -0.24 * g - 0.06), cross(0.5, 0.24 * g - 0.06), cross(0.5, 0.24 * g + 0.06), cross(-0.5, -0.24 * g + 0.06)], [s.ux * comes * f, 0, s.uz * comes * f], WHITE, SURF_PLAIN)
+    }
+  }
+}
+
+const sameBridge = (a: Crossing, b: Crossing) => a.span !== null && b.span !== null && Math.abs(a.points[a.mid].past + a.span[0] - b.points[b.mid].past - b.span[0]) < 2
+
+/** Everything above the land where a street, path or stream crosses a measured line. `list` are all crossings of the line. */
+export function buildCrossing(acc: Acc, c: Crossing, list: readonly Crossing[], at: CrossingPlace): void {
+  const line = sampleStreet(c, at)
+  if (c.kind === 'water') buildWater(acc, c, line, at)
+  else paveStreet(acc, c, line, at)
+  if (c.kind === 'over') buildDeck(acc, c, line, at)
+  if (c.kind === 'level') buildLevel(acc, c, line, at)
+  if (c.kind === 'under' || c.kind === 'water') {
+    const shared = list.filter((o) => o !== c && sameBridge(o, c))
+    // One bridge over several streets belongs to the widest.
+    if (shared.every((o) => o.halfM < c.halfM || (o.halfM === c.halfM && list.indexOf(o) > list.indexOf(c)))) buildLineBridge(acc, c, shared, at)
+  }
+}

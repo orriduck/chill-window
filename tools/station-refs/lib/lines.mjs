@@ -35,6 +35,10 @@ export function linesIndex() {
         row.push(`scape: { ...scape${i}, lakes: ${lakes} }`)
       }
     }
+    if (has('crossings')) {
+      imports.push(`import { CROSSINGS as crossings${i} } from './${id}/crossings'`)
+      row.push(`crossings: crossings${i}`)
+    }
     if (has('towns')) row.push(`towns: () => import('./${id}/towns').then((m) => m.TOWNS)`)
     if (has('roads')) row.push(`roads: () => import('./${id}/roads').then((m) => m.ROADS)`)
     if (c.fieldFence === false) row.push('fieldFence: false')

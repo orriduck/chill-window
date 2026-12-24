@@ -26,6 +26,7 @@ The filled example. State on 2026-12-23, after the ride of the owner to 190 km/h
 | Land beside the open line | have, 8 to 88 km | `src/generated/lines/zurich-sargans/scape.ts` | Height tiles are metres off on lakes: levels come from the map |
 | Houses beside the open line | have, 8.4 to 84 km | `src/generated/lines/zurich-sargans/towns.ts` | ODbL. Most heights are estimates |
 | Streets beside the open line | have, 2 to 89 km | `src/generated/lines/zurich-sargans/roads.ts`, from `legroads.py` | ODbL, Geofabrik extract of Switzerland (554 MB). 1.5 km to each side up to 10 km, then 0.7 km |
+| Streets, paths and streams across the open line | have, 8.3 to 79.7 km | `src/generated/lines/zurich-sargans/crossings.ts`, from `legcrossings.py` | What crosses: ODbL. Height: 2 m tiles of swissALTI3D, LN02. The 16 level crossings lie within 0.3 m of the surveyed rail |
 | Station building | have | `public/stations/zurich-hb.hero.glb` | |
 
 ## 3. Videos
@@ -54,7 +55,7 @@ First the ride sweep: 0 to 10.7 km (190 km/h is at 9,643 m). Then the seat: 0, 3
 | 10,500, 45,000 | Lake, towns | Towns, hills | On the shore | legScape, legTowns |
 | 45,000, 58,000 | Linth plain | Plain, hills | Flat | legScape |
 | 58,000, 75,500 | Walensee, Churfirsten behind it | Steep hills | On the shore | legScape |
-| 75,500, 91,152 | Seez valley | Seez valley | Climbs 56 m to 94.6 m at Sargans. One opening under the line at 88.6 km | Survey, legScape |
+| 75,500, 91,152 | Seez valley | Seez valley | Climbs 56 m to 94.6 m at Sargans. Motorway over the line at 78.5 km, one opening under it at 88.6 km | Survey, legScape |
 
 ## 6. Known traps
 
@@ -62,7 +63,7 @@ First the ride sweep: 0 to 10.7 km (190 km/h is at 9,643 m). Then the seat: 0, 3
 - The arrival and departure lines run side by side for 1.4 km. Give both one height.
 - The line out bends round the station head at the fold. A builder that only knows the straight station axis puts streets on it: ask `onDeparture()`.
 - The way out dips under the main line at 1,226 to 1,340 m. In reality the way in dips too; in the game it stays level. So the ground over the bore is lower than the survey (`trackside.roof`), and one track falls steeply beside the way in at -1,275 m.
-- The covers are at 2,688 to 3,544 m and 3,841 to 4,753 m. The headwall stands up to 5 m before the surveyed end.
+- The covers are at 2,688 to 3,544 m, 3,841 to 4,753 m and 12,406 to 12,454 m. The last one carries the line to Zug. The headwall stands up to 5 m before the surveyed end.
 - The kit stops in a circle of 2 km, not after 2 km of line: the cover at 3,850 m is still inside it.
 - `track()` of the placer does not count the covered stretches. Ask `lineSideM()` or `surveyed().cover`, or a street on the roof is cut away.
 - Tracks run through buildings at 600 to 1,440 m. The map has them so: depots F and G, the washing plant, the shops under the viaduct and the Kohlendreieck house. Leave them.
@@ -82,13 +83,14 @@ First the ride sweep: 0 to 10.7 km (190 km/h is at 9,643 m). Then the seat: 0, 3
 | --- | --- | --- |
 | A Data | done | |
 | B Ground and tracks | done | Left: concrete walls beside the ramp at 1,000 to 1,230 m, where we have grass banks; the island platform at Wollishofen, 5.4 to 5.7 km. Heights of the two railway bridges at 1,390 m are estimated |
-| C Roads and edges | **open** | Done to 10.7 km. Open: the lines that join on the way have no tracks after the kit; 33 railway bridges of the survey after 14 km have no opening; 25 street bridges between 17 and 79 km have no deck; two mouths of a street tunnel near 3,300 m; no pavement or kerb stone beside a street. Footbridge Negrellisteg (OSM way 39429386); bridge drains and bearings |
+| C Roads and edges | **open** | Crossings done to Sargans: 112 between 8.4 and 80.7 km (37 decks, 16 level crossings, 50 streets and paths and 9 streams under the line). Open: the lines that join on the way have no tracks after the kit, so the cover at 12.4 km carries none; foot subways of stops without a surveyed bridge are not drawn; two mouths of a street tunnel near 3,300 m; no pavement or kerb stone beside a street. Footbridge Negrellisteg (OSM way 39429386); bridge drains and bearings |
 | D Station building | done | |
-| E Hand-over | **not done** | The ride sweep to 10.7 km must pass first ([`CHECKS.md`](CHECKS.md), check 0). Gardens stop at 10.5 km; bridges after 14 km have no model |
+| E Hand-over | **not done** | The ride sweep to 10.7 km must pass first ([`CHECKS.md`](CHECKS.md), check 0). Gardens stop at 10.5 km |
 
 ## 9. Record
 
 - PRs #493 to #499, 25 rounds. The station hall came before that, in #490.
 - **Measured:** line, rail height to Sargans, ground beside the line, lake levels, house positions and ground sizes.
 - **Estimated:** most house heights, wall heights, colours. The survey is stretched by 1,023 m between 76 and 80.6 km.
-- **Top gap left:** the crossings after the kit: street bridges, railway bridges and the lines that join.
+- **Estimated at the crossings:** the shape of decks, piers, stairs and barriers. Decks lie up to 1.3 m higher than the survey, because our wires hang higher than the Swiss ones.
+- **Top gap left:** the tracks of the lines that join.
