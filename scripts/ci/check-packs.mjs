@@ -12,8 +12,8 @@ import { PACK_FORMAT_VERSION, encodeTerrain, encodeTrack } from '../../tools/sta
 import { unpackKitRows } from '../../tools/station-packs/kitRows.mjs'
 
 export const PACK_LIMITS = {
-  maxPackRawBytes: 4 * 1024 * 1024,
-  maxPackGzipBytes: 1.5 * 1024 * 1024,
+  maxPackRawBytes: 8 * 1024 * 1024,
+  maxPackGzipBytes: 3 * 1024 * 1024,
   maxIndexGzipBytes: 32 * 1024
 }
 

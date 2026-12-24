@@ -17,6 +17,10 @@ const LINES: Record<Leg | 'coast', TownLine> = {
   worcester: { towns: () => import('./towns/west').then(m => m.TOWNS), roads: () => import('./towns/westRoads').then(m => m.ROADS), look, dryM, roadPaint },
   north: { towns: () => import('./towns/north').then(m => m.TOWNS), roads: () => import('./towns/northRoads').then(m => m.ROADS), look, dryM, roadPaint }
 }
+export function portlandTownFiles(): Promise<unknown>[] {
+  return Object.values(LINES).flatMap(line => [line.towns!(), line.roads!()])
+}
+
 /** Brings the start of both legs, 72.5 km before Boston South, to a positive distance. */
 const LEAD_M = 74_000
 

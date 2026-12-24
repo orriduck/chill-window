@@ -245,6 +245,21 @@ export class PortlandMotion extends Regular {
     return this.turning ? this.dwellRemainingSec + afterTurn
       : portlandSecondsLeft(this.portlandRoute.leg, this.d, this.speedMs, this.back) + TURN_SEC + afterTurn
   }
+  override stopBefore() {
+    const next = this.nextStationIndex
+    if (!this.bostonDeparture) return super.stopBefore()
+    if (next === SOUTH) return PORTLAND
+    if (next === PORTLAND) return this.onCoast ? FREEPORT : SOUTH
+    return next === FREEPORT && this.east ? BRUNSWICK : next - 1
+  }
+  override stopAfterNext() {
+    const next = this.nextStationIndex
+    if (!this.bostonDeparture) return super.stopAfterNext()
+    if (next === SOUTH) return this.stage === 'launch' ? PORTLAND : SOUTH - 1
+    if (next === PORTLAND) return this.onCoast ? SOUTH : FREEPORT
+    if (next === FREEPORT) return this.east ? PORTLAND : BRUNSWICK
+    return FREEPORT
+  }
   override atServiceEnd() {
     return false
   }
@@ -276,7 +291,7 @@ export class PortlandMotion extends Regular {
   }
   override departNow(): StationMotionEvents {
     if (!this.bostonDeparture || this.stage === 'launch') return super.departNow()
-    if (this.phase !== 'dwelling' || this.turning || this.stage === 'coastTurn') return {}
+    if (this.phase !== 'dwelling' || this.turning || this.stage === 'coastTurn' || this.waitsForLeg()) return {}
     const from = this.getNextStation()
     this.hold = this.announced = false
     this.back = this.stage === 'ptcBack'
@@ -322,7 +337,7 @@ export class PortlandMotion extends Regular {
       if (this.stage === 'end' || this.stage === 'freeport' || this.stage === 'ptcBack' || this.stage === 'freBack' || this.stage === 'brunswick') {
         this.dwellElapsedSec += dt
         const before = this.dwellRemainingSec
-        this.dwellRemainingSec = Math.max(0, before - dt)
+        this.dwellRemainingSec = this.countDown(dt)
         if (before > DEPARTURE_CHIME_LEAD_SEC && this.dwellRemainingSec <= DEPARTURE_CHIME_LEAD_SEC)
           events.departureChimeFor = this.getNextStation()
         if (!this.dwellRemainingSec) Object.assign(events, this.departNow())

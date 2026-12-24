@@ -1,7 +1,8 @@
 import { scheduleIdleWork } from './mobileCompat'
 
 const RELOAD_KEY = 'cw-chunk-reload'
-const RELOAD_GUARD_MS = 10_000
+/** Longer than a slow start, else a file that stays away reloads the page again and again. */
+const RELOAD_GUARD_MS = 5 * 60_000
 
 /**
  * After a deploy the code files of this page are gone from the server. Before the ride, a reload takes the

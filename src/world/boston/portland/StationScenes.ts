@@ -20,6 +20,14 @@ const models = import.meta.glob<string>('./stationModels/*.glb', {
   import: 'default',
 })
 const plans = import.meta.glob<StationPlan | CorridorPlan>('./stationPlans/*.json', { import: 'default' })
+export function stationSceneFiles(): Promise<unknown>[] {
+  const model = async (url: string) => {
+    const res = await fetch(url)
+    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`)
+    return res.arrayBuffer()
+  }
+  return [...Object.values(plans).map(plan => plan()), ...Object.values(models).map(model)]
+}
 const AZIMUTH = 20.321733 * Math.PI / 180
 const BUILD_SLICE_MS = 3
 const LOAD_DISTANCE_M = 760

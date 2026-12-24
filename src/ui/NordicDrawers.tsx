@@ -16,6 +16,7 @@ import { IconClose } from './PanelIcons'
 export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const stationPhase = useTrainStore((s) => s.stationPhase)
   const stationHold = useTrainStore((s) => s.stationHold)
+  const legLoading = useTrainStore((s) => s.legLoadingPercent)
   const debugMode = useTrainStore((s) => s.debugMode)
   const renderQuality = useTrainStore((s) => s.renderQuality)
   const targetCruiseKmh = useTrainStore((s) => s.targetCruiseKmh)
@@ -71,12 +72,14 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
               <span key={String(stationHold)} className="popover-choice-label swap-in">{stationHold ? 'Held' : 'Hold'}</span>
             </button>
             <button
-              className="popover-choice-btn"
+              className={`popover-choice-btn ${legLoading === null ? '' : 'loading-cell'}`}
+              style={{ '--load': `${legLoading}%` } as React.CSSProperties}
               onClick={() => actions.departNow?.()}
-              aria-label="Depart Station"
+              disabled={legLoading !== null}
+              aria-label={legLoading === null ? 'Depart Station' : `Depart Station, loading the next leg, ${legLoading}%`}
             >
               <IconDepart size={14} />
-              <span className="popover-choice-label">Depart</span>
+              <span key={String(legLoading === null)} className="popover-choice-label swap-in">{legLoading === null ? 'Depart' : `${legLoading}%`}</span>
             </button>
           </>
         )}

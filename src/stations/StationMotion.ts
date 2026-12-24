@@ -31,6 +31,10 @@ export const BRAKING_TRIGGER_M = 1650
 export const DEFAULT_DWELL_SEC = 28
 export const INITIAL_BOOT_DWELL_SEC = 16
 export const DEPARTURE_CHIME_LEAD_SEC = 2.6
+/** The longest stand for the files of the next leg. After it the train leaves with the simple models. */
+export const LEG_WAIT_LIMIT_SEC = 45
+/** The countdown stands here until the leg is ready. */
+export const LEG_WAIT_COUNT_SEC = 5
 
 export interface StationMotionEvents {
   arrivedAtStation?: StationDescriptor
@@ -118,6 +122,9 @@ export class StationMotion {
   public targetCruiseKmh = DEFAULT_CRUISE_KMH
   public dwellDurationSec = DEFAULT_DWELL_SEC
 
+  /** False while the files of the next leg still download. */
+  public legReady = true
+
   public bostonDeparture = false
   /** The way along the route. `-1` goes back over the same track, last car first; no car changes its place. */
   public heading: 1 | -1 = 1
@@ -160,6 +167,24 @@ export class StationMotion {
 
   public atServiceEnd(): boolean {
     return this.atBostonEnd()
+  }
+
+  /** Where the train goes from the next stop, or from the platform it stands at. */
+  public stopAfterNext(): number {
+    return this.nextStationIndex + (this.bostonDeparture ? 1 : headingFrom(this.nextStationIndex - 1, this.heading))
+  }
+
+  /** The stop the train comes from while it runs. */
+  public stopBefore(): number {
+    return this.nextStationIndex - (this.bostonDeparture ? 1 : this.heading)
+  }
+
+  public waitsForLeg(): boolean {
+    return this.phase === 'dwelling' && !this.legReady && this.dwellElapsedSec < LEG_WAIT_LIMIT_SEC
+  }
+
+  protected countDown(dt: number): number {
+    return Math.max(this.waitsForLeg() ? LEG_WAIT_COUNT_SEC : 0, this.dwellRemainingSec - dt)
   }
 
   private stationAt(index: number): StationDescriptor {
@@ -320,7 +345,7 @@ export class StationMotion {
    */
   public departNow(): StationMotionEvents {
     const events: StationMotionEvents = {}
-    if (this.phase !== 'dwelling' || this.atServiceEnd()) return events
+    if (this.phase !== 'dwelling' || this.atServiceEnd() || this.waitsForLeg()) return events
     const departingStation = this.getNextStation()
     this.hold = false
     this.dwellRemainingSec = 0
@@ -498,7 +523,7 @@ export class StationMotion {
 
       if (this.atServiceEnd()) this.hold = true
       if (!this.hold) {
-        this.dwellRemainingSec = Math.max(0, this.dwellRemainingSec - dt)
+        this.dwellRemainingSec = this.countDown(dt)
         if (!this.departureChimeFired && this.dwellRemainingSec <= DEPARTURE_CHIME_LEAD_SEC) {
           this.departureChimeFired = true
           events.departureChimeFor = nextSt

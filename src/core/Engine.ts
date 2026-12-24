@@ -89,7 +89,7 @@ import type {
 import { seatLabel } from '../train-interior/loungeSeats'
 import { CABIN_PROP_CATALOG } from '../train/cabinThemes'
 import type { CabinPropId } from '../train/cabinThemes'
-import { getBiomeShowcaseS, sampleBiomeAt } from '../world/BiomeRegistry'
+import { getBiomeShowcaseS, getStationDescriptor, sampleBiomeAt } from '../world/BiomeRegistry'
 import { updateSeasonUniforms } from '../world/SeasonUniforms'
 import { ensureStationPacksAt, hasStationKit, setStationKitCurtainActive, stationKitPanorama, stationKitsInRange, stationPacksIfReady } from '../world/stations/stationKits'
 import type { StationPackDiagnostics } from '../world/stations/StationPackLoader'
@@ -2654,6 +2654,7 @@ export class Engine {
       stationPhase: snap.phase,
       serviceEnded: this.stationMotion.atServiceEnd(),
       stationHold: snap.hold,
+      legLoadingPercent: this.stationMotion.waitsForLeg() ? this.worldStreamer.legDownload.percent : null,
       dwellRemainingSec: Math.ceil(snap.dwellRemainingSec),
       currentBiomeId: biome.primary.id,
       currentRegionSubtitle: loc.corridorStation.corridorSubtitle,
@@ -2713,6 +2714,13 @@ export class Engine {
     return null
   }
 
+  private updateLegDownload(): void {
+    const motion = this.stationMotion, leg = this.worldStreamer.legDownload
+    const id = (index: number) => getStationDescriptor(Math.max(1, index)).stationId
+    leg.update(id(motion.stopBefore()), motion.getNextStation().stationId, id(motion.stopAfterNext()), motion.phase === 'dwelling')
+    motion.legReady = leg.ready
+  }
+
   private stepBackgroundMotion(): void {
     if (this.disposed || this.freezeMotionForTest || !this.rideActive) return
     const nowMs = Date.now()
@@ -2724,6 +2732,7 @@ export class Engine {
     if (this.stationMotion.targetCruiseKmh !== store.targetCruiseKmh) {
       this.stationMotion.setTargetCruiseKmh(store.targetCruiseKmh)
     }
+    this.updateLegDownload()
     advanceMotionInBackground(this.stationMotion, elapsedSec, (stationId) => {
       store.recordVisitedStation(stationId)
     })
@@ -2852,6 +2861,7 @@ export class Engine {
 
     // Keep the entry platform and saved journey stationary until the rider commits.
     const tMotion0 = performance.now()
+    this.updateLegDownload()
     const events = this.stationMotion.step(this.freezeMotionForTest || !this.bootRevealed || !this.rideActive ? 0 : dt)
     this.spline.heading = this.stationMotion.heading
     if (events.approachingStation) {

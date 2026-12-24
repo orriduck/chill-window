@@ -41,7 +41,7 @@ One PR: tracks in the new form, one bed in the throat, the three old clearance h
 | --- | --- | --- | --- |
 | Pack left, KB gzip | 100 | 657 | 959 |
 
-Hero model: at most 400 KB raw and 160 KB gzip. Innsbruck has less than that left, so the new model may add 100 KB at most over the old one. All models 10 MB, textures 8 MB. Do not move a stop. Steady 45 fps.
+Hero model: at most 400 KB raw and 160 KB gzip. Innsbruck has less than that left, so the new model may add 100 KB at most over the old one. Asset caps: `docs/ASSET_LOADING.md`. Do not move a stop. Steady 45 fps.
 
 ## Necessary tests
 

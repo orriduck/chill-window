@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { useTrainStore } from '../store/trainStore'
+import { LEG_WAIT_COUNT_SEC } from '../stations/StationMotion'
 import type { ActiveDrawer, CameraMode, CarriageId, StationPhase, WeatherPreset } from '../store/trainStore'
 import type { RegionId } from '../world/regions/RegionSpec'
 import type { RadioChannelId } from '../audio/radioChannels'
@@ -344,6 +346,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
   })
   const minutes = /^ETA (<?\d+)m$/.exec(nextStopFull.eta)
   const departureHeld = stationPhase === 'dwelling' && stationHold
+  const waitsForLeg = useTrainStore((s) => s.legLoadingPercent !== null) && !departureHeld && dwellRemainingSec <= LEG_WAIT_COUNT_SEC
 
   const displaySpeed = Math.max(0, Math.round(speedKmh))
   const viewModeLabel = cameraMode === 'exterior' ? 'Exterior' : 'Window'
@@ -385,7 +388,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
             flipKey={nextStopFull.name}
             iconKey={departureHeld ? 'hold' : 'next'}
             icon={departureHeld ? <IconHold size={17} /> : <IconNextStop size={17} />}
-            compactValue={serviceEnded ? 'Transfer' : minutes ? `ETA ${minutes[1]}` : nextStopFull.eta}
+            compactValue={serviceEnded ? 'Transfer' : minutes ? `ETA ${minutes[1]}` : waitsForLeg ? 'Loading' : nextStopFull.eta}
             unit={minutes ? 'min' : undefined}
             className={departureHeld ? 'is-held' : nextStopFull.atStation ? 'is-departure' : 'is-arrival'}
             interactive

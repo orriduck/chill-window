@@ -119,6 +119,6 @@ share, cost estimate) and in [`INDEX.md`](INDEX.md).
 ## 8. Budgets and gates that always apply
 
 - `npm run verify:release` (typecheck, build, test, budgets, release guard, docs check, wrangler dry run).
-- `<= 10 MB` GLBs, `<= 8 MB` textures, `<= 550 KB` initial JS gzip; station kits load with `import()`.
+- Asset caps of [`docs/ASSET_LOADING.md`](../../ASSET_LOADING.md), `<= 550 KB` initial JS gzip; station kits load with `import()`.
 - Steady 45 fps cap, `<= 220` draw calls, zero console errors (`npm run verify:visual`).
 - `floatingTreeCount === 0 && outOfTerrainBoundsTrees === 0`; no building within 6 m of a track.

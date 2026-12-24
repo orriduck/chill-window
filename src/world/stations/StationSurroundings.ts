@@ -79,7 +79,7 @@ import { evaluateTrack2LateralOffset, isSurveyedCover } from '../WorldSpline'
 import { secondTrackAt, type LinePoints } from '../secondTrack'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
 import { coverRoof, hasTrackside, openingAway, tracksideHeight, type Trackside } from './trackside'
-import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitGrass, setStationKitPanoramaFor, setStationKitTreesFor, setBesideTracks, setYardGantries, stationKitCorridor, stationKitHero, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
+import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitGrass, setStationKitPanoramaFor, setStationKitTreesFor, setBesideTracks, setSimpleStation, setYardGantries, stationKitCorridor, stationKitHero, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
 import { kitFootprints } from './houseFootprints'
 import { unpackKitRows } from './kitRows'
 import { yardGrassOf } from './yardGrass'
@@ -958,6 +958,7 @@ export class StationSurroundingsSystem {
       progress: 0
     }
     this.kits.set(key, kit)
+    setSimpleStation(id, false)
     Promise.all([
       this.fetchKit(id),
       this.preparePrereqs(id),
@@ -1045,6 +1046,7 @@ export class StationSurroundingsSystem {
     ).catch((err: unknown) => {
       if (kit.aborted) return
       kit.state = 'error'
+      setSimpleStation(id, true)
       kit.error = err instanceof Error ? err.message : String(err)
     })
   }

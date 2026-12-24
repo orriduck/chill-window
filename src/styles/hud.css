@@ -897,6 +897,13 @@
 }
 .menu-drawer .compact-carriage-grid { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .compact-drawer .compact-car-chip:disabled { background: none; opacity: 0.38; cursor: default; }
+.menu-actions .loading-cell {
+  position: relative;
+  isolation: isolate;
+  color: color-mix(in srgb, var(--ink) 55%, var(--paper));
+  font-variant-numeric: tabular-nums;
+  cursor: wait;
+}
 .menu-drawer .menu-actions .popover-choice-btn,
 .menu-drawer .compact-carriage-grid .compact-car-chip {
   flex-direction: row;
