@@ -112,6 +112,15 @@ function modelFootprints(site: Site, root: Object3D, spline: WorldSpline): Footp
   return out
 }
 
+async function loadModel(url: string) {
+  const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+    import('three/addons/loaders/GLTFLoader.js'),
+    import('three/addons/libs/meshopt_decoder.module.js'),
+  ])
+  await MeshoptDecoder.ready
+  return (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)).scene
+}
+
 async function load(site: Site, spline: WorldSpline): Promise<{ root: Group; corridor?: Record<string, number[][]> } & Partial<Footprints>> {
   const id = site.pack!, plan = plans[`./stationPlans/${id}.json`]
   if (site.feature) {
@@ -123,10 +132,15 @@ async function load(site: Site, spline: WorldSpline): Promise<{ root: Group; cor
     return { root, ...prints }
   }
   if (plan) {
-    const [{ stationSteps, corridorSteps }, layout] = await Promise.all([import('./stationPlan'), plan()])
+    const url = models[`./stationModels/${id}.frontage.glb`]
+    const [{ stationSteps, corridorSteps }, layout, frontage] = await Promise.all([
+      import('./stationPlan'), plan(),
+      url ? loadModel(url).catch(() => undefined) : undefined, // The regular plan remains usable offline.
+    ])
+    frontage?.traverse(obj => { if (obj instanceof Mesh) obj.userData.ownsMaterial = true })
     const steps = 'beams' in layout ? corridorSteps(id, layout) : (() => {
       const { rows, first } = stationRail(site)
-      return stationSteps(id, layout, rows, first, SOUTH_S - site.d)
+      return stationSteps(id, layout, rows, first, SOUTH_S - site.d, frontage)
     })()
     let step = steps.next()
     for (let until = performance.now() + BUILD_SLICE_MS; !step.done; step = steps.next()) {
@@ -139,12 +153,7 @@ async function load(site: Site, spline: WorldSpline): Promise<{ root: Group; cor
   }
   const url = models[`./stationModels/${id}.hero.glb`]
   if (!url) throw new Error(`Missing station model for ${id}`)
-  const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
-    import('three/addons/loaders/GLTFLoader.js'),
-    import('three/addons/libs/meshopt_decoder.module.js'),
-  ])
-  await MeshoptDecoder.ready
-  const root = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)).scene
+  const root = await loadModel(url)
   // The viaduct sits over the same road plan, which owns the full deck footprint.
   if (id === 'r2-allston-viaduct') return { root }
   const prints = modelFootprints(site, root, spline), tracks = (await modelTracks[`./stationModels/${id}.tracks.json`]?.()) ?? []
@@ -159,7 +168,7 @@ function release(root: Group, sharedMaterials: boolean): void {
     if (!(object instanceof Mesh)) return
     if (object instanceof InstancedMesh) { object.dispose(); return }
     object.geometry.dispose()
-    if (!sharedMaterials) for (const material of [object.material].flat()) if (!material.userData.shared) material.dispose()
+    if (!sharedMaterials || object.userData.ownsMaterial) for (const material of [object.material].flat()) if (!material.userData.shared) material.dispose()
   })
 }
 

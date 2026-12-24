@@ -74,3 +74,8 @@ The [area card](docs/landscape/areas/portland-freeport.md) records the Downeaste
 ### Freeport – Brunswick, Maine (2026-12-24)
 
 The [area card](docs/landscape/areas/freeport-brunswick.md) links the Downeaster and Amtrak guides, platform and depot photos, OSM/Geofabrik rail and street geometry and public USGS 3DEP elevations. It distinguishes the ten-unit stopping envelope from the 301 m survey train. The station illustration and meshes are original.
+
+### 100 Guest Street, Boston Landing
+
+- [OSM way 659429605](https://www.openstreetmap.org/way/659429605), © OpenStreetMap contributors, ODbL 1.0, checked against the Massachusetts extract on 2026-12-24, SHA-256 `bfcb03bf5db20842340c83ff6c5f151a9aec568b29c3456e61ef5da243a67852`.
+- [Morin exterior and aerial photographs](https://morincorp.com/projects/new-balance-world-headquarters/), [Roll Barresi view from the Pike](https://www.rollbarresi.com/work/new-balance) and [Elkus Manfredi project description](https://www.idesignawards.com/social/zoom.php?eid=9-18889-18). Copyright retained by the respective owners. Visual references only. The geometry and colours were authored in Blender without imported photography or logos.

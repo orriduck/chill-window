@@ -10,6 +10,8 @@ import {
 type BuildingKind = 'works' | 'garage' | 'house' | 'shed' | 'church' | 'plant' | 'office' | 'flats' | 'shop' | 'depot' | 'roof' | 'canopy'
 interface Building {
   p: number[]; kind: BuildingKind; h: number
+  /** OSM way represented in the station's optional Blender frontage model. */
+  frontage?: number
   wall?: Surface; color?: string; roof?: string; roofColor?: string; eave?: number; cupolas?: number; gable?: string; post?: string
   /** Height of the underside of a building over the tracks. */
   base?: number
@@ -177,7 +179,7 @@ export function* corridorSteps(name: string, plan: CorridorPlan): Generator<void
 }
 
 /** The same work in small steps, so that a moving train keeps its frame rate. */
-export function* stationSteps(name: string, plan: StationPlan, rail: readonly RailRow[], firstAlong: number, siteS = 0): Generator<void, Group> {
+export function* stationSteps(name: string, plan: StationPlan, rail: readonly RailRow[], firstAlong: number, siteS = 0, frontage?: Group): Generator<void, Group> {
   const track2 = plan.singleTrack ? 0 : TRACK_2
   const plinth = plan.plinth ?? 1.2
   const m = new PartMesher()
@@ -411,6 +413,8 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
 
   for (const b of buildings) {
     yield
+    // Retain the footprint for paths, cars and vegetation even with custom walls.
+    if (frontage && b.frontage) continue
     const at = b.ring.map(([x, z]) => toRail(x, z)), closest = at.reduce((x, y) => gap(y.left) < gap(x.left) ? y : x)
     if (at.some(q => Math.abs(q.left) > REACH_M || q.along <= firstAlong + 1 || q.along >= lastAlong - 1)) continue
     if (b.kind === 'canopy' || b.kind === 'roof') {
@@ -741,6 +745,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     }
   }
   const station = m.build(name)
+  if (frontage) station.add(frontage)
   yield* addSideTracks(station, name, plan.tracks, rail, firstAlong, siteS, (x, z) => clearOfRail(x, z, LINE_COPY_M), plan.singleTrack)
   station.userData.decks = decks.map(d => [[d.from, d.inner], [d.to, d.inner], [d.to, d.outer], [d.from, d.outer]].flatMap(([along, left]) => fromRail(along, left)))
   return station

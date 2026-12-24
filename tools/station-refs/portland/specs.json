@@ -44,6 +44,7 @@
     ]
   },
   "r2-boston-landing": { "lineFence": [-1],
+    "buildings": { "659429605": { "frontage": 659429605 } },
     "high": true,
     "parts": [
       { "part": "footbridge", "at": -48, "ends": [ -8.8, -16.8 ], "style": "mesh", "tower": "#c9c2ac", "frame": "#b9b196" },

@@ -43,3 +43,15 @@ The public Northeast shuttle reverses for Providence. The Framingham alignment t
 Muted YouTube previews checked on 2026-12-24 give the order of visible features. [Westbound highway side](https://www.youtube.com/watch?v=1YDEKS1vTN0&t=940s) shows the throat at 3:20–5:30, the screen by Lansdowne at 12:15–13:50, the viaduct and yard at 15:30–17:15 and the Landing at 18:00–19:55. [Train 525, opposite side](https://www.youtube.com/watch?v=PVNw1CEIBYg&t=630s) shows the parallel tracks at 1:30–4:20, masonry and fencing at 10:00–11:45 and industrial walls, bridges and platform at 13:28–17:30. [Inbound 522](https://www.youtube.com/watch?v=d4AUMqSbigA&t=4797s) checks the reverse order from 1:19:57. These are sampled visual controls. No video, stills or audio are assets.
 
 Use the Massachusetts extract above. Run `python3 tools/station-refs/boston-entry/throat.py rails.osm` before `terminal-tracks.mjs` and `terminal.mjs`. Then run `node_modules/.bin/vite-node tools/station-refs/boston-entry/west.mjs massachusetts.osm.pbf` with osmium, uv and Blender available. The generator uses the existing station frame, creates 13 fixed scenery plans and a Blender GLB for the Allston girders and supports, and indexes them separately from the stops. The west geometry test decodes these assets and checks the rail openings in the same frame.
+
+### 100 Guest Street, west of the Landing platform
+
+The [aerial and highway views](../../../REFERENCES.md#100-guest-street-boston-landing) show a service base, a recessed lobby and four glazed bands. OSM gives seven levels, the architect describes five storeys. Do not turn that discrepancy into seven equal rows of punched windows. Keep the rail-side passage open and put projecting sunshades on the street side. The 147.5 m baseline comes from the north edge of way 659429605 in the station plan. The +5.18 m terrace, +25 m roof, mechanical screen and bay spacing are photo estimates. The roof plant is representative. There is no measured elevation survey of this building.
+
+A plan with a matching `.frontage.glb` keeps the original building outlines for ground cover, vehicle and path exclusions. Mark only the replaced buildings in `specs.json` with their way IDs. Retain the procedural fallback if the asset fails. After a plan refresh check the anchor vertices against the same OSM way before rebuilding.
+
+```sh
+mkdir -p .cache
+blender --background --factory-startup --python-exit-code 1 --python tools/asset-studio/blender/stations/_boston_landing.py -- .cache/landing.glb
+node --input-type=module -e "import { optimizeHeroGlb } from './tools/asset-studio/build-station-hero.mjs'; await optimizeHeroGlb('.cache/landing.glb','src/world/boston/portland/stationModels/r2-boston-landing.frontage.glb',{flatFaces:true})"
+```
