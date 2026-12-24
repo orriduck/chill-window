@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { Box3 } from 'three/webgpu'
 import { expect, it } from 'vitest'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
@@ -48,15 +49,25 @@ it('can board all eight coaches after changing trains with the real compressed a
       for (const [index, car] of coaches.entries()) {
         expect(train.getCarriageIndex(car)).toBe(index + 1)
         expect(train.getCarriageSeats(car).length).toBeGreaterThan(0)
+        const doors = train.carriages[index + 1].slidingDoors
+        expect(doors.filter(door => door.pane).map(door => door.side).sort(), id + ' ' + car).toEqual([-1, 1])
         expect(train.getCutawayDiagnostics(car).minLightFloorClearanceM).toBeGreaterThan(0)
       }
       if (id === 'sncf-tgv-m') {
+        for (const car of ['lounge', 'second', 'family', 'quiet', 'bistro'] as const) {
+          const heights = train.getCarriageSeats(car).map(seat => seat.eye.y)
+          expect(Math.max(...heights) - Math.min(...heights), car).toBeGreaterThanOrEqual(1.87)
+        }
         expect(train.getCarriageSeats('lounge')[0].eye.y - train.getCarriageSeats('second')[0].eye.y).toBeCloseTo(1.88)
       }
       if (id === 'cr220j-fuxing') {
         expect(train.getCarriageSeats('sleeper')[2].label).toBe('Opposite Berth')
         expect(train.getCarriageSeats('couchette')[2].label).toBe('Middle Berth')
         expect(train.carriages[0].wheelPivots).toHaveLength(6)
+        expect(train.carriages.at(-1)!.wheelPivots).toHaveLength(4)
+        const coaches = train.carriages.slice(1, -1)
+        const roofHeights = coaches.map(car => new Box3().setFromObject(car.cutawayNodes.roof!, true).max.y)
+        expect(Math.max(...roofHeights) - Math.min(...roofHeights)).toBeLessThan(.01)
       }
     }
   } finally {

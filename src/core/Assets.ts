@@ -636,8 +636,16 @@ export type ModelKey =
   | 'seat-quiet'
   | 'seat-family'
   | 'seat-second'
+  | 'seat-avelia-standard'
+  | 'cafe-avelia'
   | 'seat-avelia'
+  | 'seat-inoui-standard'
+  | 'cafe-inoui'
   | 'seat-inoui'
+  | 'seat-cr220j-standard'
+  | 'cafe-cr220j'
+  | 'cr200j-wy'
+  | 'cr200j-we'
   | 'seat-cr220j'
   | 'locomotive'
   | 'coach-lounge'
@@ -720,8 +728,16 @@ export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
   'seat-quiet': { url: withAssetVersion('/models/interior/seat-quiet.glb'), wave: 1, category: 'interior' },
   'seat-family': { url: withAssetVersion('/models/interior/seat-family.glb'), wave: 1, category: 'interior' },
   'seat-second': { url: withAssetVersion('/models/interior/seat-second.glb'), wave: 1, category: 'interior' },
+  'seat-avelia-standard': { url: withAssetVersion('/models/interior/seat-avelia-standard.glb'), wave: 1, category: 'interior' },
+  'cafe-avelia': { url: withAssetVersion('/models/interior/cafe-avelia.glb'), wave: 1, category: 'interior' },
   'seat-avelia': { url: withAssetVersion('/models/interior/seat-avelia.glb'), wave: 1, category: 'interior' },
+  'seat-inoui-standard': { url: withAssetVersion('/models/interior/seat-inoui-standard.glb'), wave: 1, category: 'interior' },
+  'cafe-inoui': { url: withAssetVersion('/models/interior/cafe-inoui.glb'), wave: 1, category: 'interior' },
   'seat-inoui': { url: withAssetVersion('/models/interior/seat-inoui.glb'), wave: 1, category: 'interior' },
+  'seat-cr220j-standard': { url: withAssetVersion('/models/interior/seat-cr220j-standard.glb'), wave: 1, category: 'interior' },
+  'cafe-cr220j': { url: withAssetVersion('/models/interior/cafe-cr220j.glb'), wave: 1, category: 'interior' },
+  'cr200j-wy': { url: withAssetVersion('/models/interior/cr200j-wy.glb'), wave: 1, category: 'interior' },
+  'cr200j-we': { url: withAssetVersion('/models/interior/cr200j-we.glb'), wave: 1, category: 'interior' },
   'seat-cr220j': { url: withAssetVersion('/models/interior/seat-cr220j.glb'), wave: 1, category: 'interior' },
   // Wave 1: Authentic Double-Ended SBB Giruno & Nightjet Train Shells
   locomotive: { url: withAssetVersion('/models/train/locomotive.glb'), wave: 1, category: 'train' },
