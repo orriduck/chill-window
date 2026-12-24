@@ -141,6 +141,11 @@ function simplify(points) {
   return out
 }
 
+// In Boston the separate carriageways and viaduct are in the same model as the
+// yard. Soldiers Field Road and every ramp keep their own alignments.
+const pike = new Set([8651186, 8640461, 1312526591, 8645007, 86479053, 1221455510,
+  86479058, 327500936, 8814367, 8646132, 8650558, 34951024, 8650886, 931394069,
+  1328696701, 26404831, 138749275, 263264144, 1452782157, 834057750, 834057749])
 function bakeRoads(leg, north, s) {
   const ways = new Map(), rows = []
   for (const piece of pieces.filter(p => p.leg === leg)) {
@@ -166,7 +171,8 @@ function bakeRoads(leg, north, s) {
         const outside = at.off > ROAD_REACH_M || at.end || at.journey < own[0] || at.journey > own[1]
         const bed = side > 0 ? side < CLEAR_M.right - 2 + half : -side < CLEAR_M.left - 2 + half
         const station = sitesHere.some(site => Math.abs(along + site.d) < (site.groundFit ? ROAD_STATION.along : HALL_M) && Math.abs(side) < (site.groundFit ? ROAD_STATION.side : HALL_M))
-        if (outside || bed || station) close()
+        const inModel = !north && pike.has(way.id) && at.journey < 8330 && Math.abs(side) < 199
+        if (outside || bed || station || inModel) close()
         else run.push({ x, y, along, side })
       }
       close()

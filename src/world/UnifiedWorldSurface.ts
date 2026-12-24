@@ -1,12 +1,14 @@
+import { SOUTH_PLATFORM_Y, southOrigin } from './boston/ProvidenceApproach'
 import * as THREE from 'three/webgpu'
 import { SOUTH_S } from './boston/BostonDeparture'
-import { sceneryFloor } from './GlobalRailNetwork'
+import { GLOBAL_LOOP_LENGTH_M, sceneryFloor } from './GlobalRailNetwork'
 import type { Leg } from './boston/portland/track'
 import { applyLegScape } from './legScape'
 import { applyCrossings } from './crossings'
 import { applyRegionPlainMacro } from './regions/RegionPlain'
 import { regionWeightOf, sampleRegionWeights } from './regions/RegionSampler'
-import { applyStationKitFlatten, trackCrownBelowRail, type LineFoot, type StopWorldPos } from './stations/stationKits'
+import { applyStationKitFlatten, sampleStationKitTerrain, stationKitTerrain, trackCrownBelowRail, type LineFoot, type StopWorldPos } from './stations/stationKits'
+import { coverRoof } from './stations/trackside'
 import { canonicalCorridorS } from './terminus'
 import {
   TERRAIN_LATERAL_OFFSETS,
@@ -17,6 +19,8 @@ import {
   computeViaductFactor,
   evaluateElevation,
   evaluateSurveyLift,
+  isSurveyedCover,
+  onSouthApproach,
   sampleCorridorTerrainHeight,
   type SplineSample
 } from './WorldSpline'
@@ -299,13 +303,21 @@ export class UnifiedWorldSurface {
       this.stopWorldPosVersion = v
       this.stopWorldPosFn = (stopS) => {
         const { worldPos, tangent, flatLeft } = this.spline.sampleLocal(stopS)
-        if (this.spline.bostonDeparture && stopS === SOUTH_S) return { x: 0, y: worldPos.y, z: 0, fx: 0, fz: 1, lx: 1, lz: 0 }
+        if (stopS % GLOBAL_LOOP_LENGTH_M === SOUTH_S) {
+          const origin = southOrigin(worldPos, flatLeft)
+          return { x: origin.x, y: origin.y, z: origin.z, fx: -flatLeft.z, fz: flatLeft.x, lx: flatLeft.x, lz: flatLeft.z }
+        }
         const fl = Math.hypot(tangent.x, tangent.z) || 1
         return { x: worldPos.x, y: worldPos.y, z: worldPos.z, fx: tangent.x / fl, fz: tangent.z / fl, lx: flatLeft.x, lz: flatLeft.z }
       }
     }
     return this.stopWorldPosFn
   }
+  // A street cover has its own roof. The mountain hood would raise the flanks by 20 m.
+  private rockBoreFactor(s: number, factor: number): number {
+    return factor > 0 && !this.spline.bostonDeparture && onSouthApproach(s) ? 0 : factor
+  }
+
   private stationHeight(y: number, wx: number, wz: number, proj: {
     s: number; lateralM: number; trackElev: number; tunnelFactor: number
     footX: number; footZ: number; viaductFactor: number
@@ -313,11 +325,27 @@ export class UnifiedWorldSurface {
     const { s, lateralM, trackElev, tunnelFactor } = proj
     const route = this.spline.portland
     if (route && (route.leg === 'north' || s < SOUTH_S - 1_250)) {
-      return route.stationSurface(s, lateralM, trackElev, y)
+      // The west alignment uses the kit's exact x/z frame. Carry the MassGIS
+      // disk up to the edge of the cut instead of blending through a synthetic ridge.
+      const d = SOUTH_S - s
+      const dem = route.leg === 'worcester' && d < 9_900 ? stationKitTerrain('boston-south') : null
+      let land = y
+      if (dem) {
+        const blend = Math.min(1, (d - 1_250) / 200, (9_900 - d) / 1_300)
+        const ground = SOUTH_PLATFORM_Y - .4 + sampleStationKitTerrain(dem, wz, wx)
+        land += (ground - y) * blend
+      }
+      return route.stationSurface(s, lateralM, trackElev, land)
     }
+    // Distances on the Portland branch overlap the measured line from Providence.
+    if (this.spline.bostonDeparture) return applyStationKitFlatten(y, s, lateralM, trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
     const land = applyStationKitFlatten(applyLegScape(y, s, lateralM, trackElev, wx, wz, tunnelFactor, this.cache),
       s, lateralM, trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
-    return applyCrossings(land, s, lateralM, trackElev)
+    const ground = applyCrossings(land, s, lateralM, trackElev)
+    // Keep the fill inside the concrete headwalls. The gap at Back Bay is open.
+    return tunnelFactor > 0 && onSouthApproach(s) && isSurveyedCover(s)
+      ? Math.max(ground, trackElev + coverRoof(lateralM))
+      : ground
   }
 
   private cache: SplineCacheState | null = null
@@ -696,7 +724,7 @@ export class UnifiedWorldSurface {
     const lw = sampleLandformWeightsInto(proj.s, clampedLat, this.tmpLandformScratch)
     const corridorBlend = 1.0 - smoothstep(CORRIDOR_BLEND_INNER_M, CORRIDOR_BLEND_OUTER_M, absLat)
 
-    const lift = evaluateSurveyLift(proj.s)
+    const lift = this.spline.bostonDeparture ? 0 : evaluateSurveyLift(proj.s)
     const macroY = applyRegionPlainMacro(
       evaluateMacroWorldHeight(
         wx,
@@ -725,9 +753,9 @@ export class UnifiedWorldSurface {
       proj.viaductFactor,
       proj.stationFactor,
       proj.fjordWeight,
-      proj.tunnelFactor,
+      this.rockBoreFactor(proj.s, proj.tunnelFactor),
       proj.frozenLake,
-      trackCrownBelowRail(proj.s)
+      trackCrownBelowRail(proj.s), lift
     )
     return this.stationHeight(corridorY * corridorBlend + macroY * (1.0 - corridorBlend), wx, wz, proj)
   }
@@ -809,7 +837,7 @@ export class UnifiedWorldSurface {
     const lw = sampleLandformWeights(proj.s, clampedLat)
     const corridorBlend = 1.0 - smoothstep(CORRIDOR_BLEND_INNER_M, CORRIDOR_BLEND_OUTER_M, absLat)
 
-    const lift = evaluateSurveyLift(proj.s)
+    const lift = this.spline.bostonDeparture ? 0 : evaluateSurveyLift(proj.s)
     const macroY = applyRegionPlainMacro(
       evaluateMacroWorldHeight(
         wx,
@@ -837,9 +865,9 @@ export class UnifiedWorldSurface {
         proj.viaductFactor,
         proj.stationFactor,
         proj.fjordWeight,
-        proj.tunnelFactor,
+        this.rockBoreFactor(proj.s, proj.tunnelFactor),
         proj.frozenLake,
-        trackCrownBelowRail(proj.s)
+        trackCrownBelowRail(proj.s), lift
       )
     }
 

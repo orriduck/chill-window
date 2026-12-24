@@ -66,6 +66,7 @@ import {
   type SplineSample
 } from './WorldSpline'
 import {
+  GLOBAL_LOOP_LENGTH_M,
   DOUBLE_TRACK_CENTER_LAT_M,
   DOUBLE_TRACK_SPACING_M,
   getLegAtDistance,
@@ -130,7 +131,7 @@ import type { HorizonBandAtmosphereNodes, HorizonBandStat, HorizonBandSystem } f
 import { REGION_REGISTRY } from './regions/RegionRegistry'
 import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../atmosphere/seasonalSnow'
 import { batchBostonCovers } from './boston/BostonCoverBatches'
-import { THROAT_S } from './boston/BostonDeparture'
+import { THROAT_S, SOUTH_S } from './boston/BostonDeparture'
 import { HouseFootprints, setLegHouses } from './stations/houseFootprints'
 import type { PortlandRoute } from './boston/portland/route'
 import type { Leg } from './boston/portland/track'
@@ -1409,12 +1410,14 @@ export class WorldStreamer {
 
   /** The terminal model of Boston South holds the tracks beside the line up to the end of its throat. */
   private secondTrackInModel(s: number): boolean {
-    return this.spline.bostonDeparture && (!this.spline.portland || s > THROAT_S - TERMINAL_MARGIN_M)
+    if (!this.spline.bostonDeparture) return s % GLOBAL_LOOP_LENGTH_M > THROAT_S - TERMINAL_MARGIN_M && s % GLOBAL_LOOP_LENGTH_M < SOUTH_S + 3_000
+    return !this.spline.portland || s > THROAT_S - TERMINAL_MARGIN_M
   }
 
   private outsideBostonRail(s: number): boolean {
     const route = this.spline.portland
-    return route ? route.railExtent(s) !== s : this.spline.bostonDeparture && s > THROAT_S
+    if (!this.spline.bostonDeparture) return s % GLOBAL_LOOP_LENGTH_M > THROAT_S && s % GLOBAL_LOOP_LENGTH_M < SOUTH_S + 3_000
+    return route ? route.railExtent(s) !== s : s > THROAT_S
   }
 
   public setHeroStationBinder(binder: ((id: string, heroRoot: THREE.Object3D) => () => void) | null): void {
@@ -1498,7 +1501,7 @@ export class WorldStreamer {
             undefined,
             (s, radius) => stationKitsInRange(s, radius).filter(k => this.spline.portland
               ? this.spline.portland.leg === 'worcester' && k.id === 'boston-south'
-              : k.id !== 'boston-south' || this.spline.bostonDeparture),
+              : true),
             undefined,
             undefined,
             this.heroStationBinder,

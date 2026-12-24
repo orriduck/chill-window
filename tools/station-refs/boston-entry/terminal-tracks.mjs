@@ -1,4 +1,4 @@
-// Writes the centre lines of the 13 tracks of Boston South, as [x, rail height, z, cant] in the frame of the station model.
+// Writes the centre lines of the 13 platform tracks and window-side throat of Boston South, as [x, rail height, z, cant] in the frame of the station model.
 // The cant is the rise per metre to the side that trackGeometry.ts calls positive.
 import { readFileSync, writeFileSync } from 'node:fs'
 
@@ -18,7 +18,7 @@ export const terminalTracks = fold.tracks.map((ids, i) => {
     path.push(...way.slice(1))
   }
   return path.map(([z, x]) => [x, 0, z])
-}).map((path) => path.map((p) => p.map((v, k) => Number(v.toFixed(k === 3 ? 4 : 2)))))
+}).concat(read('throat.json').map((path) => path.map(([z, x, y]) => [x, y, z]))).map((path) => path.map((p) => p.map((v, k) => Number(v.toFixed(k === 3 ? 4 : 2)))))
 
 if (process.argv[1] === new URL(import.meta.url).pathname)
   writeFileSync(new URL('../../../src/world/boston/terminalTracks.json', import.meta.url), `[\n${terminalTracks.map((t) => JSON.stringify(t)).join(',\n')}\n]\n`)

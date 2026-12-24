@@ -13,6 +13,8 @@ export interface CrossingData {
   heightM: number
   halfM: number
   data: string
+  /** Crossing centre and both ends in survey metres for bridges wider than the byte offsets. */
+  wideSpans?: readonly (readonly number[])[]
   /** Places with room for a pier: metres along the line, then metres to the right of it. */
   piers?: readonly (readonly number[])[]
   legs?: readonly (readonly number[])[]
@@ -115,6 +117,15 @@ function all(): { data: CrossingData; at: LineCrossings }[] {
     const data = l.line.crossings
     if (!data) return []
     const list = decodeCrossings(data, (m) => gamePast(l, m)), cells = new Map<number, Crossing[]>()
+    for (const [past, a, b] of data.wideSpans ?? []) {
+      const middle = gamePast(l, past)
+      const c = list.find(c => (c.kind === 'water' || c.kind === 'under') && Math.abs(c.points[c.mid].past - middle) < 0.5)
+      if (!c) throw new Error(`No mapped crossing on ${l.line.id} at ${past} m`)
+      const start = gamePast(l, a), end = gamePast(l, b)
+      c.span = [start - c.points[c.mid].past, end - c.points[c.mid].past]
+      c.from = Math.min(c.from, start)
+      c.to = Math.max(c.to, end)
+    }
     for (const c of list) for (let k = Math.floor((c.from - REACH_M) / CELL_M); k <= Math.floor((c.to + REACH_M) / CELL_M); k++) cells.set(k, [...(cells.get(k) ?? []), c])
     for (const [past, ...piers] of data.piers ?? []) for (const c of list) if (c.kind === 'over' && Math.abs(c.points[c.mid].past - gamePast(l, past)) < 3) c.piers = piers
     for (const [past, ...legs] of data.legs ?? []) for (const c of list) if (c.kind === 'over' && Math.abs(c.points[c.mid].past - gamePast(l, past)) < 3) c.legs = legs

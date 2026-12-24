@@ -15,8 +15,7 @@ import { regionsWantedAt } from '../world/regions/RegionAssetStreamer'
 describe('Atlas station preparation', () => {
   it('docks every pick with its platform door policy and correct departing service', () => {
     const departures: Record<string, string> = {
-      'boston-south': 'back-bay',
-      providence: 'new-haven-union',
+      'boston-south': 'providence',
       'salzburg-hbf': 'innsbruck-hbf'
     }
     for (const st of GLOBAL_STATIONS) {
@@ -34,9 +33,8 @@ describe('Atlas station preparation', () => {
 
       const snap = motion.getSnapshot()
       expect(snap.currentStation?.stationId).toBe(st.id)
-      const terminal = st.id === 'boston-south'
-      expect(motion.bostonDeparture).toBe(terminal)
-      expect(snap.doorsOpen).toBe(!terminal)
+      expect(motion.bostonDeparture).toBe(false)
+      expect(snap.doorsOpen).toBe(true)
 
       const nearest = getNearestStationAtDistance(motion.s)
       expect(nearest.station.id).toBe(st.id)

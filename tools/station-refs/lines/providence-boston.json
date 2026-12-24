@@ -1,0 +1,98 @@
+{
+  "from": "providence",
+  "to": "boston-south",
+  "legM": 69942,
+  "epsg": 32619,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "providence",
+    "source": "terrarium"
+  },
+  "arrive": {"surveyM": 69942, "fitM": [11000, 47000], "easeOutM": 10000},
+  "profile": {
+    "secondDifferences": true,
+    "path": "OpenStreetMap NHB main line and Boston South track 4",
+    "reachM": 69942,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 250
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 1600,
+    "toM": 67600,
+    "box": [
+      291000,
+      4625000,
+      340000,
+      4699000
+    ]
+  },
+  "towns": {
+    "fromM": 2000,
+    "toM": 67600,
+    "farLeftM": 580,
+    "farRightM": 580,
+    "rivers": {
+      "Neponset River": 20.0,
+      "Blackstone River": 63.8
+    }
+  },
+  "crossings": {
+    "source": "3dep",
+    "groundCredit": "USGS 3DEP 1 m, NAVD88",
+    "over": [
+      [
+        2100,
+        67500
+      ]
+    ],
+    "under": [
+      [
+        2100,
+        67500
+      ]
+    ],
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 2000,
+    "toM": 67600,
+    "reachM": [
+      [
+        0,
+        260
+      ],
+      [
+        67600,
+        260
+      ]
+    ]
+  },
+  "attribution": "© OpenStreetMap contributors (ODbL 1.0), Geofabrik Rhode Island and Massachusetts 2026-12-23",
+  "fromNode": 332063962,
+  "entryNode": 374765328,
+  "southStopFromBufferM": 34,
+  "signedWays": [
+    -94667142, -562892834, -760608293, -760608269, -792602355, -1021581627,
+    -34859901, -94668303, -94668317, -792602357, -792602360, -162933911,
+    -337077082, -162933916, -162933905, -162933909, -162933912, -162933898,
+    -1021571349, -973197014, -973197015, -143937118, -760655225, -143937125,
+    -973011079, -973011080, -337445525, -143937123, -143937128, -143937130,
+    -562892833, -143937127, -337445541, -1020750237, -1020750242, -1020737813,
+    -1020738485, -19363151, -34854779, -149297838, -149297828, -1020657889,
+    -562892832, -760655154, -337077078, -792379417, -792379416, -974105494,
+    -974105495, -149297834, -149297831, -34854752, -760655147, -760655148,
+    -34854751, -337445508, -34854753, -760655146, -34854754, -337445517,
+    -1021571359, -34854750, -34854747, -1021571352, -1021571354, -34854741,
+    -34771919, -34771918, -1021571357, -34771914, -136806508, -34771915,
+    -1021571356, -760655144, -792379421, -1017475741, -1017475742, -34771273
+  ]
+}

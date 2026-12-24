@@ -7,7 +7,8 @@ import { SOUTH_S } from '../BostonService'
 import { portlandGeometry } from './geometry'
 import { portlandStationSites } from './route'
 import type { Leg } from './track'
-import type { RailRow, StationPlan } from './stationPlan'
+import type { CorridorPlan, RailRow, StationPlan } from './stationPlan'
+import westCorridor from './westCorridor.json'
 
 /** Side tracks of a station model, as x, z points in its frame. */
 const modelTracks = import.meta.glob<number[][]>('./stationModels/*.tracks.json', { import: 'default' })
@@ -17,7 +18,7 @@ const models = import.meta.glob<string>('./stationModels/*.glb', {
   query: '?url',
   import: 'default',
 })
-const plans = import.meta.glob<StationPlan>('./stationPlans/*.json', { import: 'default' })
+const plans = import.meta.glob<StationPlan | CorridorPlan>('./stationPlans/*.json', { import: 'default' })
 const AZIMUTH = 20.321733 * Math.PI / 180
 const BUILD_SLICE_MS = 3
 const LOAD_DISTANCE_M = 760
@@ -26,7 +27,9 @@ const KEEP_DISTANCE_M = 870
 const FORK_SITE_M = 1_500
 const FORK_LOAD_M = 1_900
 const FORK_KEEP_M = 2_600
-type Site = (typeof portlandStationSites)[number]
+// Fixed scenery only. These tiles must never become stops, speed controls or spline anchors.
+const scenery = [...portlandStationSites, ...westCorridor]
+type Site = Pick<(typeof portlandStationSites)[number], 'd' | 'leg' | 'pack'>
 type Footprints = { footprints: HouseFootprints; ground: HouseFootprints; tracks?: number[][] }
 type Slot = { site: Site; root?: Group; unbind?: () => void; footprints?: HouseFootprints; ground?: HouseFootprints }
 type Bind = (id: string, root: Object3D) => () => void
@@ -107,13 +110,21 @@ function modelFootprints(site: Site, root: Object3D, spline: WorldSpline): Footp
 async function load(site: Site, spline: WorldSpline): Promise<{ root: Group } & Footprints> {
   const id = site.pack!, plan = plans[`./stationPlans/${id}.json`]
   if (plan) {
-    const [{ stationSteps }, layout] = await Promise.all([import('./stationPlan'), plan()]), { rows, first } = stationRail(site)
-    const steps = stationSteps(id, layout, rows, first, SOUTH_S - site.d)
+    const [{ stationSteps, corridorSteps }, layout] = await Promise.all([import('./stationPlan'), plan()])
+    const steps = 'beams' in layout ? corridorSteps(id, layout) : (() => {
+      const { rows, first } = stationRail(site)
+      return stationSteps(id, layout, rows, first, SOUTH_S - site.d)
+    })()
     let step = steps.next()
     for (let until = performance.now() + BUILD_SLICE_MS; !step.done; step = steps.next()) {
       if (performance.now() < until) continue
       await new Promise(resolve => setTimeout(resolve, 12))
       until = performance.now() + BUILD_SLICE_MS
+    }
+    if ('beams' in layout) {
+      const { add, ...prints } = clearings(site, spline)
+      for (const ring of layout.ground) add(ring, true)
+      return { root: step.value, ...prints }
     }
     return { root: step.value, tracks: layout.tracks, ...planFootprints(site, layout, step.value.userData.decks, spline) }
   }
@@ -164,7 +175,7 @@ export class PortlandStationScenes {
       }
     }
     if (!route || !bind) return
-    for (const site of portlandStationSites) {
+    for (const site of scenery) {
       const id = site.pack
       if (!id || !within(site, route, LOAD_DISTANCE_M, FORK_LOAD_M) ||
           this.slots.has(id) || (this.retryAt.get(id) ?? 0) > performance.now()) continue
@@ -202,16 +213,25 @@ export class PortlandStationScenes {
     slot.unbind?.()
     setTrackClearance(`stop:${id}`, null)
     setLineJoins(`stop:${id}`, null)
-    if (slot.root) release(slot.root, true)
+    // The viaduct retains its own vertex-colour material after binding.
+    if (slot.root) release(slot.root, id !== 'r2-allston-viaduct')
     if (slot.footprints) this.clearTrees(this.route)
   }
 
   private clearTrees(route: Route | null): void {
     this.route = route
     const near = [...this.slots.values()].filter(slot => slot.footprints)
-    const at = (from: number, to: number) => near.find(({ site }) => site.leg === route?.leg && SOUTH_S - site.d > from - 400 && SOUTH_S - site.d < to + 400)
-    setLegHouses(near.length ? (from, to) => at(from, to)?.footprints ?? null : null,
-      near.length ? (from, to) => at(from, to)?.ground ?? null : null, 'stops')
+    // A station and the roads on either side can occupy the same tree block.
+    const at = (key: 'footprints' | 'ground') => (from: number, to: number) => {
+      const hits = near.filter(({ site }) => site.leg === route?.leg && SOUTH_S - site.d > from - 400 && SOUTH_S - site.d < to + 400)
+        .map(slot => slot[key]!)
+      if (hits.length < 2) return hits[0] ?? null
+      return {
+        near: (x: number, z: number, m: number) => hits.some(outline => outline.near(x, z, m)),
+        cover: (x: number, z: number) => Math.max(...hits.map(outline => outline.cover(x, z)))
+      }
+    }
+    setLegHouses(near.length ? at('footprints') : null, near.length ? at('ground') : null, 'stops')
   }
 
   dispose(): void {

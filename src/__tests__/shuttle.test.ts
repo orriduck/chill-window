@@ -16,12 +16,12 @@ describe('Shuttle between the open stations', () => {
     expect(calls).toEqual(['sargans', 'innsbruck-hbf', 'salzburg-hbf', 'innsbruck-hbf', 'sargans', 'zurich-hb', 'sargans'])
   })
 
-  it('returns from Providence through New Haven to Penn, then heads out again without calling at a closed station', () => {
+  it('returns from South Station through Providence and New Haven to Penn, then heads out again without calling at a closed station', () => {
     const motion = new StationMotion(0)
     motion.startFromStation(GLOBAL_STATIONS.findIndex((st) => st.id === 'new-york-penn'))
     const calls: string[] = []
-    for (let i = 0; i < 6_000 && calls.length < 5; i++) advanceMotionInBackground(motion, 10, (id) => calls.push(id))
-    expect(calls).toEqual(['new-haven-union', 'providence', 'new-haven-union', 'new-york-penn', 'new-haven-union'])
+    for (let i = 0; i < 6_000 && calls.length < 7; i++) advanceMotionInBackground(motion, 10, (id) => calls.push(id))
+    expect(calls).toEqual(['new-haven-union', 'providence', 'boston-south', 'providence', 'new-haven-union', 'new-york-penn', 'new-haven-union'])
   })
 
   it('goes on the same way when a ride back is loaded again', () => {

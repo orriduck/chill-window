@@ -12,14 +12,14 @@ const stop = getStationStopS(penn + 1)
 
 describe('Penn to Providence via New Haven', () => {
   it('offers both directions and keeps unfinished legs closed', () => {
-    expect(sectionAhead(penn, 1)).toEqual([penn, haven, providence])
+    expect(sectionAhead(penn, 1)).toEqual([penn, haven, providence, providence + 1])
     expect(sectionAhead(haven, -1)).toEqual([haven, penn])
     expect(isStationOpen(penn - 1)).toBe(false)
     expect(sectionAhead(providence, -1)).toEqual([providence, haven, penn])
-    expect(isStationOpen(providence + 1)).toBe(false)
+    expect(isStationOpen(providence + 2)).toBe(false)
     expect(isRideOpen(stop + 40_000)).toBe(true)
     expect(isRideOpen(getStationStopS(haven + 1) + 1_000)).toBe(true)
-    expect(isRideOpen(getStationStopS(providence + 1) + 1_000)).toBe(false)
+    expect(isRideOpen(getStationStopS(providence + 2) + 1_000)).toBe(false)
   })
 
   it('keeps survey distances without shortening the Boston approach', () => {
@@ -38,7 +38,7 @@ describe('Penn to Providence via New Haven', () => {
       }
     }
     const onward = GLOBAL_LEGS[providence]
-    expect(onward.lengthM).toBe(onward.sceneryM)
+    expect(Math.abs(onward.lengthM - 69_942)).toBeLessThanOrEqual(LEG_GRID_M / 2)
   })
 
   it('places the riverbed below water on both sides at the four wide crossings and keeps the rails dry', async () => {

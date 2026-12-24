@@ -124,6 +124,12 @@ def main(name, rail, profile):
         row += path(edges, a, b)[1:]
     p, tags = onward(np.array([at[k] for k in row]), [kinds.get(pair) for pair in zip(row, row[1:])])
     d = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
+    write_profile(name, line, profile, p, d, tags)
+
+
+def write_profile(name, line, profile, p, d, tags):
+    """Use the mapped chainage for the terrain and structure passes."""
+    cfg = line["trace"]
     if "legM" in line and round(d[-1]) != line["legM"]:
         raise ValueError(f"{name}: mapped length {d[-1]:.3f} m differs from the configured length")
     x = np.arange(0, d[-1], STEP_M)

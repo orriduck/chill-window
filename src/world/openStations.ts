@@ -7,7 +7,7 @@ import { GLOBAL_STATIONS, GLOBAL_STATION_COUNT, getLegAtDistance } from './Globa
  */
 const SECTIONS: readonly (readonly string[])[] = [
   ['zurich-hb', 'sargans', 'innsbruck-hbf', 'salzburg-hbf'],
-  ['new-york-penn', 'new-haven-union', 'providence']
+  ['new-york-penn', 'new-haven-union', 'providence', 'boston-south']
 ]
 
 /** `?stations=all` opens every station and lets the train go round the world, for work on the closed ones. */

@@ -13,6 +13,7 @@
     "via": [[40.9111321, -73.7840577], [41.2971068, -72.9259646]]
   },
   "profile": {
+    "secondDifferences": true,
     "path": "OpenStreetMap via Harold and New Rochelle",
     "reachM": 120774,
     "sharedM": 0,

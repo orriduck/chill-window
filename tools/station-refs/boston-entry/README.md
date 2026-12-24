@@ -1,17 +1,6 @@
-# Boston South departure geometry
+# Boston South track 4
 
-Every Boston South departure starts on track 4 for Back Bay and Route 128.
-The continuous global service ends at Providence. Select a station in the
-Atlas to board a separate service, including Portland, Maine.
-
-The original station numbers and distance offsets are stable. For a save
-without the `south-nec-v1` tag, take its distance modulo the loop length.
-Only the open interval (35,632,101 m, 35,880,925 m) is retired. This includes
-the former Boston stop at 35,704,490 m. Both endpoints remain valid stations.
-The first scene for a retired save is stationary on track 4. Continue writes
-the route tag, visited stations and music choice. A cancelled preview writes
-nothing. A tagged local save resumes at its own position even if the distance
-overlaps that interval. The Atlas omits both retired polylines.
+The [Providence approach](../../../docs/landscape/areas/providence-boston.md) reaches the existing South Station platform from the west. The train turns here and returns through Providence. The Portland branch has its own route coordinates. Keep the buffer 34 m beyond the stopping point in the surveyed frame.
 
 ## Sources and coordinates
 

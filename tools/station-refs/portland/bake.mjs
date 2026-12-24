@@ -87,6 +87,8 @@ function bake(site, elements) {
     else if (t.natural === 'water' && closed(p)) plan.water.push(flat(p.slice(0, -1)))
     else if (/^(fence|wall|retaining_wall)$/.test(t.barrier ?? '')) plan.fences.push(flat(p))
     else if (t.highway) {
+      // The Framingham cut carries both directions of the Pike in the same grade-separated model.
+      if (['r2-lansdowne', 'r2-boston-landing'].includes(site.pack) && t.ref === 'I 90' && t.highway === 'motorway') continue
       if (t.tunnel || Number(t.layer) < 0 || t.highway === 'construction' || t.indoor === 'yes') continue
       const kind = t.highway.replace('_link', '')
       if (ROAD_W[kind]) roads.push({ p, w: t.service === 'parking_aisle' ? 5.5 : ROAD_W[kind], bridge: Boolean(t.bridge), kind })

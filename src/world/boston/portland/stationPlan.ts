@@ -143,6 +143,39 @@ export function* addSideTracks(station: Group, name: string, tracks: readonly (r
   }
 }
 
+/** Repeated track and road parts between stops. Dimensions are millimetres in
+ * the tile frame. A bend shares the outer edge of each end with the next part. */
+export interface CorridorPlan {
+  colours: string[]
+  beams: number[][]
+  ground: number[][]
+}
+
+export function* corridorSteps(name: string, plan: CorridorPlan): Generator<void, Group> {
+  const m = new PartMesher()
+  for (const [i, row] of plan.beams.entries()) {
+    const [colour, x, z, u, v, a, b, width, h, ex, ez, eu, ev] = row
+    const scale = width / (2 * Math.hypot(u - x, v - z))
+    const nx = (z - v) * scale, nz = (u - x) * scale
+    const ax = (ex ?? x + nx) - x, az = (ez ?? z + nz) - z
+    const bx = (eu ?? u + nx) - u, bz = (ev ?? v + nz) - v
+    const corner = (px: number, py: number, pz: number): [number, number, number] => [px / 1000, py / 1000, pz / 1000]
+    const ring = (y: number) => [
+      corner(x - ax, a + y, z - az), corner(x + ax, a + y, z + az),
+      corner(u + bx, b + y, v + bz), corner(u - bx, b + y, v - bz)
+    ]
+    const lo = ring(-h / 2), hi = ring(h / 2), paint = plan.colours[colour]
+    m.quad('paint', hi[0], hi[1], hi[2], hi[3], paint)
+    m.quad('paint', lo[3], lo[2], lo[1], lo[0], paint)
+    for (let j = 0; j < 4; j++) {
+      const k = (j + 1) % 4
+      m.quad('paint', lo[j], lo[k], hi[k], hi[j], paint)
+    }
+    if (i % 64 === 63) yield
+  }
+  return m.build(name)
+}
+
 /** The same work in small steps, so that a moving train keeps its frame rate. */
 export function* stationSteps(name: string, plan: StationPlan, rail: readonly RailRow[], firstAlong: number, siteS = 0): Generator<void, Group> {
   const plinth = plan.plinth ?? 1.2

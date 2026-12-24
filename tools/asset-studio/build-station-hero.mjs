@@ -55,7 +55,7 @@ function listAvailableStationIds() {
     .sort()
 }
 
-async function optimizeHeroGlb(rawPath, outPath) {
+export async function optimizeHeroGlb(rawPath, outPath, { flatFaces = false } = {}) {
   await MeshoptEncoder.ready
   await MeshoptDecoder.ready
   const io = new NodeIO()
@@ -69,6 +69,9 @@ async function optimizeHeroGlb(rawPath, outPath) {
   for (const mesh of doc.getRoot().listMeshes()) {
     const keepUv = /sign|clock|board/i.test(mesh.getName() || '')
     for (const prim of mesh.listPrimitives()) {
+      // Faceted beams share their eight corners. The glTF loader derives each
+      // face normal from its triangle, with no smoothing at a box edge.
+      if (flatFaces) prim.setAttribute('NORMAL', null)
       const painted = prim.getAttribute('COLOR_1')
       if (painted) prim.setAttribute('COLOR_0', painted).setAttribute('COLOR_1', null)
       if (!keepUv && prim.getAttribute('TEXCOORD_0')) prim.setAttribute('TEXCOORD_0', null)
@@ -182,7 +185,7 @@ async function main() {
   }
 }
 
-main().catch((err) => {
+if (process.argv[1] === fileURLToPath(import.meta.url)) main().catch((err) => {
   console.error(err)
   process.exit(1)
 })

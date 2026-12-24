@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { advanceApproach, approachBend, approachHeight } from './boston/ProvidenceApproach'
 import { bostonBank, SOUTH_S, bostonPosition, bostonTunnel } from './boston/BostonDeparture'
 import { applyRegionPlainCorridor } from './regions/RegionPlain'
 import { regionBridgeVariantForLeg } from './regions/RegionBridges'
@@ -239,8 +240,14 @@ export function isSurveyedCover(s: number): boolean {
   return at !== null && departureCover(at.l.profile!, surveyPast(at.l, at.past)) > 0
 }
 
+export function onSouthApproach(s: number): boolean {
+  const south = SOUTH_S - s % GLOBAL_LOOP_LENGTH_M
+  return south >= 0 && south < CITY_COVER_REACH_M
+}
+
 /** Under the streets of a kit city the line runs in a concrete box, in the mountains in a rock bore. */
 export function isCityCover(s: number): boolean {
+  if (onSouthApproach(s)) return true
   const f = terminusFoldBefore(s, CITY_COVER_REACH_M)
   return f !== null && foldProfile(f) !== null
 }
@@ -398,7 +405,7 @@ function softBoundCurvature(raw: number): number {
  * own, with a bias that bends it away from the inbound line.
  */
 function evaluateLineCurvature(s: number): number {
-  const g = evaluateBaseCurvature(s)
+  const g = approachBend(s % GLOBAL_LOOP_LENGTH_M) ?? evaluateBaseCurvature(s)
   const real = realTrackCurvatureAt(s)
   return real ? g + (real.k - g) * real.w : g
 }
@@ -439,7 +446,7 @@ export function evaluateSurveyLift(s: number): number {
 /** Track height of the drawn path: the return range and the shared yard take the mirrored inbound height. */
 export function evaluateElevation(s: number): number {
   const f = terminusFoldBefore(s, FOLD_HEIGHT_REACH_M)
-  const own = () => surveyedElevation(s, evaluateBaseElevation)
+  const own = () => approachHeight(s % GLOBAL_LOOP_LENGTH_M, surveyedElevation(s, evaluateBaseElevation))
   if (!f) return own()
   const profile = foldProfile(f)
   const shared = profile?.sharedM ?? TERMINUS_SHARED_HEIGHT_M
@@ -459,6 +466,8 @@ function terminusFoldAtKnot(s: number): boolean {
 // The crossover begins and ends halfway through a 4 m knot interval. Integrate
 // each side separately so Simpson weights never straddle the throat's k jump.
 function advance(s: number, h: number, x: number, z: number, theta: number): { x: number; z: number; theta: number } {
+  const approach = advanceApproach(s, h, x, z, theta)
+  if (approach) return approach
   const mid = s + h / 2
   const f = terminusFoldNear(mid, 0)
   if (f && (mid === f.foldS + TERMINUS_CROSSOVER_START_M || mid === f.throatS || mid === f.junctionEndS)) {
@@ -679,7 +688,8 @@ export class WorldSpline {
     const curvature = this.bostonDeparture ? 0 : evaluateCurvature(s)
     const maxBank = THREE.MathUtils.degToRad(4.2)
     // Smooth cant/banking strictly proportional to C2 curvature (R >= 480m -> maxBank <= 4.2 deg)
-    const bankRad = this.bostonDeparture ? this.portland?.bank(s) ?? bostonBank(s) : THREE.MathUtils.clamp(-curvature * 32.0, -maxBank, maxBank)
+    const southM = SOUTH_S - s % GLOBAL_LOOP_LENGTH_M
+    const bankRad = !this.bostonDeparture && southM >= -34 && southM <= 432 ? bostonBank(SOUTH_S - southM) : this.bostonDeparture ? this.portland?.bank(s) ?? bostonBank(s) : THREE.MathUtils.clamp(-curvature * 32.0, -maxBank, maxBank)
 
     const cosB = Math.cos(bankRad)
     const sinB = Math.sin(bankRad)
@@ -750,10 +760,10 @@ export function sampleCorridorTerrainHeight(
   fjordWeight: number,
   tunnelFactor = 0,
   frozenLake = 0,
-  crownBelowRailM = TRACK_CROWN_BELOW_RAIL_M
+  crownBelowRailM = TRACK_CROWN_BELOW_RAIL_M,
+  surveyLiftM = evaluateSurveyLift(s)
 ): number {
   const absLat = Math.abs(lateralM)
-  const surveyLiftM = evaluateSurveyLift(s)
   trackElev -= surveyLiftM
   const w = sampleLandformWeights(s, lateralM)
 

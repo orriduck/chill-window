@@ -55,7 +55,7 @@ describe('the leg in view', () => {
   it('shows the leg to the next station, and the arriving leg where the route ends', () => {
     expect(legShownFor(at('sargans'))).toBe(at('sargans'))
     expect(legShownFor(at('providence'))).toBe(at('new-haven-union'))
-    expect(legShownFor(at('boston-south'))).toBe(at('boston-south'))
+    expect(legShownFor(at('boston-south'))).toBe(at('providence'))
     for (const leg of GLOBAL_LEGS) {
       const { w, h, turn } = legView(leg.index), whole = routeView(turn)
       expect(Math.max(w, h), leg.fromStationId).toBeLessThan(Math.max(whole.w, whole.h) / 3)
