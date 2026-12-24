@@ -9,9 +9,9 @@ import { PortlandRoute, portlandStationSites } from '../world/boston/portland/ro
 import { loadScapes } from '../world/legScape'
 import { southOrigin } from '../world/boston/ProvidenceApproach'
 import tracks from '../world/boston/terminalTracks.json'
-import { PortlandStationScenes } from '../world/boston/portland/StationScenes'
+import { PortlandStationScenes, stationRail } from '../world/boston/portland/StationScenes'
 import { legHousesVersion, stopGroundNear } from '../world/stations/houseFootprints'
-import { corridorSteps } from '../world/boston/portland/stationPlan'
+import { corridorSteps, stationSteps } from '../world/boston/portland/stationPlan'
 import tiles from '../world/boston/portland/westCorridor.json'
 import { WorldSpline } from '../world/WorldSpline'
 import { UnifiedWorldSurface } from '../world/UnifiedWorldSurface'
@@ -131,6 +131,30 @@ it('keeps the South Station fan on the apron on both approaches', async () => {
     }
   } finally {
     setStationKitTerrain(id, previous)
+  }
+})
+
+it('leaves the passage below 100 Guest Street open with a continuous glazed office above it', async () => {
+  const id = 'r2-boston-landing', site = portlandStationSites.find(s => s.pack === id)!
+  const { rows, first } = stationRail(site)
+  const folder = 'src/world/boston/portland/'
+  const plan = JSON.parse(readFileSync(folder + 'stationPlans/' + id + '.json', 'utf8'))
+  const data = readFileSync(folder + 'stationModels/' + id + '.frontage.glb')
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  const { scene } = await loader.parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer, '')
+  const steps = stationSteps(id, plan, rows, first, SOUTH_S - site.d, scene)
+  let step = steps.next()
+  while (!step.done) step = steps.next()
+  const station = step.value
+  station.updateMatrixWorld(true)
+  // Looking south from the railway at the gap between the two low podiums.
+  const ray = new Raycaster(new Vector3(235, 2, 22), new Vector3(.2, 0, -1).normalize(), 0, 47)
+  expect(ray.intersectObject(station)).toHaveLength(0)
+  for (const y of [12, 16, 20, 23]) {
+    ray.ray.origin.y = y
+    const front = ray.intersectObject(station)[0]
+    expect(front?.distance).toBeGreaterThan(9)
+    expect(front?.distance).toBeLessThan(12)
   }
 })
 
