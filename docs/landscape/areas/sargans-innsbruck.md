@@ -43,7 +43,7 @@ State on 2026-12-23. The method is in the [`area-design`](../../../.agents/skill
 - The smooth grey hill over the tunnel mouth at km 91.1 to 91.3 of the real line, and its grey side toward the valley. It is the general tunnel hill, not the measured land. A wider blend between the two changed nothing.
 - Far steep faces, also in the Trisanna gorge, show the plain grey rock surface.
 - Wiesberg castle beside the Trisanna bridge. It is a plain house today.
-- A street that passes under the line shows as paint across the bed, like a level crossing: 43 places. A real opening needs `legcrossings.py` and fine ground tiles.
+- A street that passes under or over the line stops at the bed. A real opening needs `legcrossings.py` and fine ground tiles. Streets cross the bed at the level crossings of the map: 33 places.
 - Station buildings and platforms of the stations on the way.
 - Fine ground beside the line: the cuttings and galleries of the Arlberg ramps are a 320 m estimate.
 - Other bridges of the line have no model.

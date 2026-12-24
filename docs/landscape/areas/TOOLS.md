@@ -151,9 +151,9 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 ## Streets beside the open line
 
 - The kit draws the streets within 2 km of the stop. `legroads.py` starts 14 m inside that circle, so the two overlap.
-- A street goes on over a tunnel and under a bridge of the line. At every other place it stops at the bed.
+- A street goes on over a tunnel of the line and at a level crossing of the map (`n/railway=level_crossing` in the same extract). At every other place it stops at the bed, also under a bridge of the line.
 - Up to 10.5 km the kit draws the bridges over the line, with 60 m of street behind each end. The tool leaves out 56 m there.
-- The map calls a short passage under the line a tunnel. The tool keeps it. It leaves out each other street tunnel.
+- The map calls a short passage under the line a tunnel. The tool keeps it, up to the bed. It leaves out each other street tunnel.
 - A street of class tertiary or higher loses its paint where another one joins.
 
 ## Rules for data

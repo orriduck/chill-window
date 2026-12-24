@@ -125,7 +125,8 @@ npm run verify:route-stability
   - A traced line can run out and back: a point off the through track pulls the path into a siding and out again. The loop adds kilometres and lays land and streets across the track. `openline.py` cuts it. Compare the traced length with the real rail distance.
   - Rebake after each change of the settings. The Sargans houses were baked 2,200 m wide while the file said 1,800 m, so the next bake took 4,900 houses away. Compare the counts before and after a bake.
   - `lineRoads.test.ts` says a street lies on the track: look for a fault of the traced line first. It found the loops of the tracer.
-  - Without `legcrossings.py`, a street under the line is painted across the bed and reads as a level crossing. The test allows this. Check the OSM tags before you treat it as a fault.
+  - Paint on the bed reads as a level crossing: `legroads.py` paints it only at the level crossing nodes of the map. Export them with the streets, or the list is empty and no street crosses.
+  - `zurich-sargans` streets were baked before this rule: bake them again before you judge its underpasses.
   - `profile.ts` of each line is in the first script (about 540 of 550 KB gzip). The next line must load its rail height late.
   - Before and after: `ride-sweep.mjs` with `--url` of the live site is "before". It serves `dist`, so build first and do not build while it runs.
 - **Rejected libraries:** `WateryJS` and `three-fluid-fx` use the legacy `ShaderMaterial`. Water, rain streaks and steam are native TSL (`waterOptics.ts`, `src/train/windowWeatherFx.ts`).

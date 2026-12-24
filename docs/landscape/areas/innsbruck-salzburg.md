@@ -24,7 +24,7 @@ State on 2026-12-23. The method is in the [`area-design`](../../../.agents/skill
 
 ## 3. Left over
 
-- A street that passes under the line shows as paint across the bed, like a level crossing: 88 places. A real opening needs `legcrossings.py` and fine ground tiles.
+- A street that passes under or over the line stops at the bed. A real opening needs `legcrossings.py` and fine ground tiles. Streets cross the bed at the level crossings of the map: 14 places.
 - Station buildings and platforms of the stations on the way.
 - Fine ground beside the line, and models for the bridges and tunnel mouths.
 - The squeeze of 30 km between 14 and 150 km of the game leg makes the grades up to 12 per mille.
