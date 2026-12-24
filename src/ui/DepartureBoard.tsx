@@ -1,4 +1,5 @@
-import { TrainPicker } from './TrainPicker'
+import { lazy, Suspense } from 'react'
+const TrainPicker = lazy(() => import('./TrainPicker').then(m => ({ default: m.TrainPicker })))
 import type { RegionId } from '../world/regions/RegionSpec'
 import { useReadingChange } from './FlipValue'
 import { JourneyValue } from './JourneyValue'
@@ -38,7 +39,7 @@ export function DepartureBoard({
   const phase = atStation ? 'At platform' : 'Next station'
   return (
     <div className="solari-bar-anchor departure-anchor" data-light="day">
-      {!timing && loading === undefined && <TrainPicker />}
+      {!timing && loading === undefined && <Suspense fallback={null}><TrainPicker /></Suspense>}
       <div className="solari-bar departure-board" role="group" aria-label={`${phase} · ${station}`}>
         <div className="journey-sign departure-sign">
           <div className="departure-name">

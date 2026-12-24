@@ -1,4 +1,5 @@
-import { TrainPicker } from './TrainPicker'
+import { lazy, Suspense } from 'react'
+const TrainPicker = lazy(() => import('./TrainPicker').then(m => ({ default: m.TrainPicker })))
 import { useEffect, useRef } from 'react'
 import { useTrainStore, type JumpLoading } from '../store/trainStore'
 import { useDialogFocus } from './useDialogFocus'
@@ -36,7 +37,7 @@ export function StationBoarding({ selection, boarding = false, onCancel, onBoard
         event.stopPropagation()
         if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
       }}>
-      {!unavailable && !boarding && <TrainPicker />}
+      {!unavailable && !boarding && <Suspense fallback={null}><TrainPicker /></Suspense>}
       <div className="solari-bar departure-board">
         <div className="journey-sign departure-sign">
           <strong className="boarding-name">{selection.stationName}</strong>
