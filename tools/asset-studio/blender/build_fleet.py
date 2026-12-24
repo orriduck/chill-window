@@ -125,12 +125,16 @@ def section_at(model, u):
     return keys[-1][1:]
 
 
+def cab_exponent(model, u):
+    blend = min(1, u / 2.2)
+    blend = blend * blend * (3 - 2 * blend)
+    return (0.405 + 0.225 * blend) if model == "avelia" else (0.36 + 0.18 * blend)
+
+
 def cab_surface(model, u, angle, offset=0):
     """One continuous surface for the skin, its glass, the seals and the access panels."""
     crown, base, breadth = section_at(model, u)
-    blend = min(1, u / 2.2)
-    blend = blend * blend * (3 - 2 * blend)
-    exponent = (0.405 + 0.225 * blend) if model == "avelia" else (0.36 + 0.18 * blend)
+    exponent = cab_exponent(model, u)
 
     def corner(t):
         return math.copysign(abs(t) ** exponent, t)
@@ -167,23 +171,19 @@ def cab_fittings(model, hull, mats, tip):
         x, y = cab_surface(model, u, angle, offset)
         return x, y, tip - u
 
+    # Glazing and panel lines use the same registration as the loft.
+    rail, roof, height, picks = PROFILE_TRACES[model]
+    scale = height / (rail - roof)
+
+    def side_point(x, y):
+        u = abs(x - picks[0][0]) * scale
+        top, base, _ = section_at(model, u)
+        rise = 2 * ((rail - y) * scale - base) / (top - base) - 1
+        angle = math.acos(math.copysign(min(1, abs(rise)) ** (1 / cab_exponent(model, u)), rise))
+        return u, angle
+
     def side_outline(pixels):
-        # Side glazing and panel lines use the same registration as the loft.
-        rail, roof, height, picks = PROFILE_TRACES[model]
-        scale = height / (rail - roof)
-        curve = []
-        for x, upper, lower in pixels:
-            u = abs(x - picks[0][0]) * scale
-            top, base, _ = section_at(model, u)
-
-            def angle(y):
-                rise = 2 * ((rail - y) * scale - base) / (top - base) - 1
-                return math.acos(
-                    math.copysign(abs(rise) ** (1 / (0.63 if model == "avelia" else 0.54)), rise)
-                )
-
-            curve.append((u, angle(upper), angle(lower)))
-        return curve
+        return [(*side_point(x, upper), side_point(x, lower)[1]) for x, upper, lower in pixels]
 
     def patch(name, outline, mat, offset, side=1, n=18):
         rows = []
@@ -225,10 +225,10 @@ def cab_fittings(model, hull, mats, tip):
                 (1.91, 0.125),
                 (2.29, 0.554),
                 (2.72, 0.928),
-                (3.19, 1.11),
-                (3.62, 1.064),
+                (3.19, 1.026),
+                (3.62, 1.001),
                 (4.34, 0.978),
-                (5.10, 0.901),
+                (5.10, 0.804),
             ],
             "ext_swiss_red",
             0.010,
@@ -286,6 +286,32 @@ def cab_fittings(model, hull, mats, tip):
     hatch = 0.513 if model == "avelia" else 0.585
     mask("hatch_top", [(hatch, 0.803), (hatch + 0.018, 0.803)], "ext_rubber", 0.018)
     for side in (-1, 1):
+        # Project each inspection cover onto the curved shoulder. A planar
+        # frame would disappear into the skin towards its upper corners.
+        covers = (
+            [(230, 540, 32, 42, -0.29), (262, 520, 24, 14, -0.25), (374, 548, 29, 17, 0.05)]
+            if model == "avelia"
+            else [(862, 263, 70, 57, 0.27), (809, 235, 33, 18, 0.26), (655, 272, 42, 23, -0.09)]
+        )
+        for cx, cy, width, depth, tilt in covers:
+            edge = []
+            for k in range(25):
+                a = k * math.tau / 24
+                dx = math.copysign(abs(math.cos(a)) ** 0.33, math.cos(a)) * width * 0.5
+                dy = math.copysign(abs(math.sin(a)) ** 0.33, math.sin(a)) * depth * 0.5
+                x = cx + dx * math.cos(tilt) - dy * math.sin(tilt)
+                y = cy + dx * math.sin(tilt) + dy * math.cos(tilt)
+                u, angle = side_point(x, y)
+                edge.append(point(u, side * angle, 0.012))
+            add_tube(
+                "access_seal",
+                edge,
+                radius=0.0055,
+                radial_segments=5,
+                cap_ends=False,
+                material=mats["ext_dark_steel"],
+                parent=hull,
+            )
         patch("cab_quarter", quarter, "ext_rubber", 0.019, side, 10)
         patch(
             "quarter_light",
@@ -503,10 +529,64 @@ def power(model, root, mats):
         | {u for u in (i * 0.174 for i in range(42)) if min(abs(k - u) for k in key_stations) > 0.041}
         | {7.5, 17.25, 18.51}
     )
+    # Pin two longitudinal edges to the painted skirt line. Interpolate
+    # only the lower half of the ring, keeping glass and seals unchanged.
+    rail, roof_y, height, picks = PROFILE_TRACES[model]
+    marks = (
+        [
+            (158, 590),
+            (207, 579),
+            (258, 564),
+            (316, 555),
+            (360, 555),
+            (392, 558),
+            (425, 562),
+            (464, 567),
+            (500, 569),
+        ]
+        if model == "avelia"
+        else [
+            (978, 329),
+            (955, 324),
+            (925, 320),
+            (892, 314),
+            (859, 305),
+            (822, 295),
+            (778, 286),
+            (741, 282),
+            (707, 281),
+            (670, 283),
+            (635, 285),
+            (600, 290),
+            (565, 295),
+            (455, 295),
+        ]
+    )
+    scale = height / (rail - roof_y)
+    octant = count // 8
     for u in us:
         ring = []
+        border = (rail - marks[-1][1]) * scale
+        for (x0, y0), (x1, y1) in zip(marks, marks[1:]):
+            distance = abs(x0 - picks[0][0]) * scale
+            t = (u - distance) / (abs(x1 - x0) * scale)
+            if t <= 1:
+                border = (rail - y0 + (y0 - y1) * max(t, 0)) * scale
+                break
+        top, base, _ = section_at(model, u)
+        h = max(0.025, min(0.30, (border - base) / (top - base)))
+        angle = math.asin((1 - 2 * h) ** (1 / cab_exponent(model, u)))
         for i in range(count):
-            x, y = cab_surface(model, u, math.pi / 2 - math.tau * i / count)
+            theta = math.pi / 2 - math.tau * i / count
+            if i > count // 2:
+                n = min(i - count // 2, count - i)
+                turn = (
+                    angle * n / octant
+                    if n <= octant
+                    else angle + (math.pi / 2 - angle) * (n - octant) / octant
+                )
+                theta = (-1 if i < 6 * octant else 1) * (math.pi / 2 + turn)
+            x, y = cab_surface(model, u, theta)
             ring.append(skin.verts.new((x, y, tip - u)))
         rings.append(ring)
     for j, (front, back) in enumerate(zip(rings, rings[1:])):
@@ -520,16 +600,10 @@ def power(model, root, mats):
             trim = 0
             # Follow a single strip of the loft around the chin. A horizontal
             # world-height cutoff stair-steps across a changing cross-section.
-            if h < 0.084 and u > 0.69:
-                trim = 1
-            if model == "avelia":
-                if h > 0.80 and u >= 4.34:
-                    trim = 2
-                if h < 0.071 and u > 5.23:
-                    trim = 5
-            elif model == "inoui":
-                if h < 0.159 and u > 0.56:
-                    trim = 1
+            if 5 * octant <= i < 7 * octant and u > (0.62 if model == "avelia" else 0.635):
+                trim = 5 if model == "avelia" and u > 5.23 else 1
+            if model == "avelia" and h > 0.80 and u >= 4.34:
+                trim = 2
             face.material_index = trim
     skin.faces.new(rings[0])
     skin.faces.new(list(reversed(rings[-1])))
@@ -609,22 +683,6 @@ def power(model, root, mats):
             (1.602, 0.447, -7.22, 3.41, "ext_swiss_red", 1.492),
         ]:
             add_box("rocker", (0.061, h, length), (side * x, y, z), material=mats[key], parent=wall)
-        # Flush, framed service hatches on the tapered snout.
-        for z, y, w, h, x in [(6.31, 1.462, 0.437, 0.243, 1.472), (5.57, 1.442, 0.447, 0.534, 1.487)]:
-            add_rounded_frame(
-                "service_access",
-                w,
-                h,
-                0.011,
-                0.016,
-                0.042,
-                3,
-                (side * x, y, z),
-                rot,
-                mats["ext_dark_steel"],
-                wall,
-                0,
-            )
         for k in range(3):
             add_box(
                 "recess",
