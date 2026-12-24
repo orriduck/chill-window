@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { Vector3 } from 'three/webgpu'
 import { advanceMotionInBackground } from '../core/backgroundAdvance'
 import { PortlandMotion, TURN_SEC } from '../stations/PortlandMotion'
-import { PORTLAND_ROUTE_ID, loadPersistedJourneyProgress, savePersistedJourneyProgress } from '../store/trainStore'
+import { openJourney, PORTLAND_ROUTE_ID, loadPersistedJourneyProgress, savePersistedJourneyProgress } from '../store/trainStore'
 import { sceneryShift, LEG_GRID_M } from '../world/GlobalRailNetwork'
-import { PORTLAND_S, SOUTH, SOUTH_S } from '../world/boston/BostonService'
+import { FREEPORT_S, MONCTON_S, PORTLAND_S, SOUTH, SOUTH_S } from '../world/boston/BostonService'
 import { portlandGeometry as rail } from '../world/boston/portland/geometry'
 import { PORTLAND_MAX_MS, portlandLimitMs } from '../world/boston/portland/speed'
 import { WorldSpline } from '../world/WorldSpline'
 import { TERMINUS_CAR_PITCH_M } from '../world/terminus'
+import { eastReach, westReach } from '../world/boston/portland/track'
+import coast from '../world/boston/portland/coast.json'
 
 function reload(motion: PortlandMotion) {
   const disk = new Map<string, string>()
@@ -74,7 +76,7 @@ describe('Boston–Portland in the normal ride', () => {
     const reloaded = new PortlandMotion(finalS, 192, crossRuntimeSave)
     expect(reloaded.hold).toBe(true)
     expect(reloaded.departNow().departedFromStation?.stationId).toBe('portland-me')
-    expect(reloaded.getNextStation().stationId).toBe('boston-south')
+    expect(reloaded.getNextStation().stationId).toBe('freeport')
     expect(reloaded.s).toBe(finalS)
   })
 
@@ -184,7 +186,8 @@ describe('Return from Portland Transportation Center', () => {
   })
 
   it('boards Portland, changes ends twice and brakes into South before leaving for Providence', () => {
-    let motion = new PortlandMotion(PORTLAND_S, 192)
+    let motion = new PortlandMotion(FREEPORT_S, 192)
+    for (let i = 0; i < 2500 && motion.stage !== 'ptcBack'; i++) motion.step(1)
     expect(motion.getCurrentStation()?.stationId).toBe('portland-me')
     expect(motion.heading).toBe(-1)
     expect(motion.hold).toBe(false)
@@ -230,4 +233,70 @@ describe('Return from Portland Transportation Center', () => {
       expect(m.s).toBeLessThan(SOUTH_S)
     }
   }, 30_000)
+})
+
+describe('Downeaster', () => {
+  it('uses the same surveyed track under every car when changing ends at Portland', () => {
+    const m = new PortlandMotion(PORTLAND_S, 192)
+    for (let i = 0; i < 300 && m.stage !== 'coastTurn'; i++) m.step(1)
+    expect(m.stage).toBe('coastTurn')
+    const route = m.portlandRoute
+    expect(route.nearFork()).toBe(true)
+    expect(route.forkS).toBeCloseTo(SOUTH_S - rail.junction, 5)
+    const ptc = route.position(SOUTH_S - rail.end, new Vector3())
+    const shore = route.onLeg('worcester', () => route.position(SOUTH_S - rail.end, new Vector3()))
+    expect(ptc.distanceTo(shore)).toBeGreaterThan(100)
+    m.step(TURN_SEC + 1)
+    expect(m.portlandRoute).toBe(route)
+    expect(route.coast).toBe(true)
+    expect(route.position(SOUTH_S - rail.end, new Vector3())).toEqual(shore)
+    expect(rail.change - rail.junction - eastReach).toBeGreaterThan(26)
+    for (let i = -eastReach; i <= westReach; i += 0.5) {
+      const d = rail.change + i
+      expect(rail.position('north', d).distanceTo(rail.coastPosition(d))).toBeLessThan(1e-5)
+    }
+  })
+
+  it('keeps both ends off the road while standing at Freeport', () => {
+    const d = new PortlandMotion(FREEPORT_S, 192).portlandRoute.distance
+    expect(rail.freeport - d).toBeCloseTo(20)
+    const offsets = coast.crossings.map(([, s]) => s + d - rail.junction)
+    expect(-Math.max(...offsets.filter(x => x < 0)) - westReach).toBeGreaterThan(27)
+    expect(Math.min(...offsets.filter(x => x > 0)) - eastReach).toBeGreaterThan(131)
+  })
+
+  it('recovers untagged rides on the former line without awarding a replacement stamp', () => {
+    const saved = loadPersistedJourneyProgress({ getItem: () => JSON.stringify({
+      routeDistanceM: (PORTLAND_S + 500) - sceneryShift(PORTLAND_S), visitedStationIds: ['portland-me', 'bangor'],
+    }) })
+    expect(openJourney({ routeDistanceM: MONCTON_S - 1, visitedStationIds: [] })?.routeDistanceM).toBe(PORTLAND_S)
+    expect(openJourney(saved)).toMatchObject({ routeDistanceM: PORTLAND_S, visitedStationIds: ['portland-me'] })
+  })
+
+  it('runs both ways, resumes each move and turns without a passenger stop at the junction', () => {
+    let m = new PortlandMotion(PORTLAND_S, 192), distance = 0, last = Infinity
+    const calls: string[] = [], steps: string[] = []
+    for (let i = 0; i < 45 * 6000 && m.stage !== 'north'; i++) {
+      if (m.stage !== steps.at(-1)) {
+        steps.push(m.stage)
+        const before = m
+        m = reload(m)
+        expect(m.stage).toBe(before.stage)
+        expect(m.s).toBeCloseTo(before.s, 5)
+        expect(m.heading).toBe(before.heading)
+        expect(m.getNextStation().stationId).toBe(before.getNextStation().stationId)
+      }
+      const s = m.s, event = m.step(1 / 45), snap = m.getSnapshot()
+      const run = Math.abs(m.s - s)
+      if (run > 1 || snap.accelerationMs2 < -0.5201) throw Error('Jump or hard brake at ' + s)
+      distance += run
+      if (event.arrivedAtStation) calls.push(event.arrivedAtStation.stationId)
+      if (snap.distanceToNextStationM > last + 1e-5 && !event.departedFromStation) throw Error('Distance increased at ' + s)
+      last = snap.distanceToNextStationM
+    }
+    expect(calls).toEqual(['freeport', 'portland-me'])
+    expect(steps).toEqual(['end', 'spur', 'coastTurn', 'coast', 'freeport', 'coast', 'coastTurn', 'spur', 'ptcBack'])
+    expect(distance / 2).toBeCloseTo(32286.933, 2)
+    expect(m.getNextStation().stationId).toBe('boston-south')
+  })
 })

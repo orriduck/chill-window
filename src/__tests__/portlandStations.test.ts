@@ -60,14 +60,14 @@ describe('Boston–Portland stations', () => {
   })
 
   it('stops at Portland with the reference coach beside the platform', () => {
-    const site = portlandStationSites.at(-1)!
+    const site = portlandStationSites.find(s => s.pack === 'r2-portland-transportation-center')!
     expect(portlandGeometry.site).toBeCloseTo(site.d, 2)
     expect(portlandGeometry.end - portlandGeometry.site).toBe(60)
     expect(measuredLegM('boston-south', 'portland-me')).toBe(Math.round(2 * portlandGeometry.stop - portlandGeometry.end))
   })
 
   it('keeps the Portland covered walk separate from the open path and clear of the platform', () => {
-    const site = portlandStationSites.at(-1)!
+    const site = portlandStationSites.find(s => s.pack === 'r2-portland-transportation-center')!
     const plan = JSON.parse(readFileSync(new URL(site.pack + '.json', plans), 'utf8')) as StationPlan
     const walk = plan.paths.find(p => p.at(-2) === -36 && p.at(-1) === -21.3)!
     expect(walk.slice(-2)).toEqual(plan.platforms[0].p.slice(2, 4))

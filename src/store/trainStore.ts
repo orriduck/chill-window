@@ -1,12 +1,12 @@
 import { DEFAULT_PLAYER_TRAIN_ID, type PlayerTrainId } from '../rolling-stock/playerFleet'
-import { PORTLAND, retiredBostonDistance, SOUTH_S } from '../world/boston/BostonService'
+import { PORTLAND, PORTLAND_S, MONCTON_S, retiredBostonDistance, SOUTH_S } from '../world/boston/BostonService'
 import { isRideOpen, isStationOpen } from '../world/openStations'
 import { rideStorage } from '../debug/localDebugSession'
 import { create } from 'zustand'
 import { CABIN_PROP_CATALOG, type CabinPropId } from '../train/cabinThemes'
 import { cabinMemory } from '../train-interior/cabinState'
 import { resolveRadioChannelId, type RadioChannelId } from '../audio/radioChannels'
-import { getGlobalStationById, routeS, sceneryS, sceneryShift, type StationStyle } from '../world/GlobalRailNetwork'
+import { GLOBAL_LOOP_LENGTH_M, getGlobalStationById, routeS, sceneryS, sceneryShift, type StationStyle } from '../world/GlobalRailNetwork'
 import type { RegionId } from '../world/regions/RegionSpec'
 import type { SettlementZone } from '../world/TerrainPatchField'
 import type { ViewpointProfileId } from '../core/viewpointProfiles'
@@ -74,7 +74,7 @@ export function appendUniqueStationStamp(
 }
 
 export const PORTLAND_ROUTE_ID = 'worcester-barber-ptc-v1'
-export type PortlandStage = 'launch' | 'west' | 'secured' | 'changed' | 'north' | 'end'
+export type PortlandStage = 'launch' | 'west' | 'secured' | 'changed' | 'north' | 'end' | 'spur' | 'coastTurn' | 'coast' | 'freeport' | 'ptcBack'
 
 interface BostonMotionProgress {
   next: number
@@ -118,7 +118,7 @@ export function loadPersistedJourneyProgress(
       return null
     }
     const visited = Array.isArray(parsed.visitedStationIds)
-      ? parsed.visitedStationIds.filter((id): id is string => typeof id === 'string' && id.length > 0)
+      ? parsed.visitedStationIds.filter((id): id is string => typeof id === 'string' && id.length > 0 && id !== 'bangor')
       : ['zurich-hb']
     const boston = parsed.boston?.route === 'south-nec-v1' || parsed.boston?.route === PORTLAND_ROUTE_ID
       ? parsed.boston
@@ -142,6 +142,13 @@ export function loadPersistedJourneyProgress(
 
 /** A saved ride at a closed station starts again at the first station, with its stamps. */
 export function openJourney(saved: PersistedJourneyProgress | null): PersistedJourneyProgress | null {
+  // Untagged rides past Portland ran on the retired, closed line. The
+  // distance alone cannot identify either traversal of the switch.
+  if (saved && !saved.boston && isStationOpen(PORTLAND - 1)) {
+    const offset = saved.routeDistanceM % GLOBAL_LOOP_LENGTH_M
+    if (offset > PORTLAND_S && offset < MONCTON_S)
+      return { ...saved, routeDistanceM: PORTLAND_S }
+  }
   // Opening a second section does not move the first station for new riders.
   if (saved && (saved.boston || saved.restoredAtBoston ? isStationOpen(PORTLAND - 1) : isRideOpen(saved.routeDistanceM))) return saved
   return { routeDistanceM: 0, visitedStationIds: saved?.visitedStationIds ?? ['zurich-hb'], backgroundTrack: saved?.backgroundTrack ?? null }

@@ -372,7 +372,7 @@ export const RouteAtlasModal: React.FC<{
   const activeLegIndex = loc.currentLeg
   const trainGeo = bostonDeparture ? projectLonLat(longitudeDeg, latitudeDeg) : interpolateLegGeoPosition(loc.currentLeg, loc.legProgress)
 
-  const shownLeg = legShownFor(selectedIndex ?? (bostonDeparture ? BOSTON_INDEX : stationPhase === 'dwelling' ? highlightedIndex : activeLegIndex))
+  const shownLeg = legShownFor(selectedIndex ?? (bostonDeparture ? currentLegIndex : stationPhase === 'dwelling' ? highlightedIndex : activeLegIndex))
   const shownWays = useMemo(() => legWays(shownLeg), [shownLeg])
   const view = useMemo(() => {
     const near = legView(shownLeg)

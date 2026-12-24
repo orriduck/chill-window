@@ -73,7 +73,7 @@ describe('Boston departure, independent of the global circuit', () => {
         expect(m.bostonDeparture).toBe(false)
         if (s === PORTLAND_S) {
           expect(m.departNow().departedFromStation?.stationId).toBe('portland-me')
-          expect(m.getNextStation().stationId).toBe('boston-south')
+          expect(m.getNextStation().stationId).toBe('freeport')
         }
       }
     }

@@ -12,7 +12,8 @@ const look = {
 }
 const dryM = 0.8
 const roadPaint = roadMarkingColours('USA')
-const LINES: Record<Leg, TownLine> = {
+const LINES: Record<Leg | 'coast', TownLine> = {
+  coast: { towns: () => import('./towns/coast').then(m => m.TOWNS), roads: () => import('./towns/coastRoads').then(m => m.ROADS), look, dryM, roadPaint },
   worcester: { towns: () => import('./towns/west').then(m => m.TOWNS), roads: () => import('./towns/westRoads').then(m => m.ROADS), look, dryM, roadPaint },
   north: { towns: () => import('./towns/north').then(m => m.TOWNS), roads: () => import('./towns/northRoads').then(m => m.ROADS), look, dryM, roadPaint }
 }
@@ -24,11 +25,11 @@ export function portlandLeg(route: PortlandRoute | null | undefined, leg: Leg): 
   if (!route) return null
   if (route.leg !== leg && !route.nearFork()) return false
   return {
-    leg, place: portlandTowns(leg), on: fn => route.onLeg(leg, fn),
-    serves: (_, toS) => !route.nearFork() || (toS > route.forkS ? route.leg === leg : leg === 'worcester')
+    leg, place: portlandTowns(route.atPortlandFork && leg === 'worcester' ? 'coast' : leg), on: fn => route.onLeg(leg, fn),
+    serves: (_, toS) => !route.nearFork() || (toS > route.forkS ? route.leg === leg : leg === (route.atPortlandFork ? 'north' : 'worcester'))
   }
 }
 
-export function portlandTowns(leg: Leg): (s: number) => TownPlace {
+export function portlandTowns(leg: Leg | 'coast'): (s: number) => TownPlace {
   return s => ({ line: LINES[leg], past: s - SOUTH_S + LEAD_M, toGame: m => m + LEAD_M })
 }

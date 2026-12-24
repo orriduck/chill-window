@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { StationMotion } from '../stations/StationMotion'
 import { pickAtlasStationAt } from '../ui/RouteAtlasModal'
-import { projectLonLat } from '../ui/worldMapData'
+import { projectLonLat, WORLD_STATION_POINTS } from '../ui/worldMapData'
 import {
   GLOBAL_STATIONS,
   GLOBAL_STATION_COUNT,
@@ -16,7 +16,7 @@ describe('Atlas station preparation', () => {
   it('docks every pick with its platform door policy and correct departing service', () => {
     const departures: Record<string, string> = {
       'boston-south': 'providence', // Main-line motion alone ends at the buffer.
-      'portland-me': 'boston-south',
+      'freeport': 'portland-me',
       'salzburg-hbf': 'innsbruck-hbf'
     }
     for (const st of GLOBAL_STATIONS) {
@@ -71,7 +71,15 @@ describe('Atlas station preparation', () => {
   it('picks an open station on the map and leaves the closed ones alone', () => {
     for (const st of GLOBAL_STATIONS) {
       const pt = projectLonLat(st.lonDeg, st.latDeg)
-      if (isStationOpen(st.index)) expect(pickAtlasStationAt(pt.x + 0.5, pt.y + 0.5), st.id).toBe(st.index)
+      if (isStationOpen(st.index)) {
+        expect(pickAtlasStationAt(pt.x, pt.y), st.id).toBe(st.index)
+        // A half-unit diagonal step from Portland crosses the bisector with Freeport.
+        const nearest = GLOBAL_STATIONS.filter(s => isStationOpen(s.index)).sort((a, b) => {
+          const distance = (i: number) => Math.hypot(WORLD_STATION_POINTS[i].x - pt.x - .5, WORLD_STATION_POINTS[i].y - pt.y - .5)
+          return distance(a.index) - distance(b.index)
+        })[0]
+        expect(pickAtlasStationAt(pt.x + 0.5, pt.y + 0.5), st.id).toBe(nearest.index)
+      }
       else expect(pickAtlasStationAt(pt.x, pt.y, 1), st.id).toBeNull()
     }
   })

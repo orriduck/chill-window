@@ -20,12 +20,13 @@ const CACHE = join(ROOT, '.cache/portland-towns')
 const OUT = join(ROOT, 'src/world/boston/portland/towns')
 const PIECE_M = 8000, REACH_M = 750
 const EARTH_M = 111195
-const STATES = ['massachusetts', 'new-hampshire', 'maine']
+const coastOnly = process.argv.includes('--coast')
+const STATES = coastOnly ? ['maine'] : ['massachusetts', 'new-hampshire', 'maine']
 
 const vite = await createServer({ root: ROOT, server: { middlewareMode: true, ws: false }, appType: 'custom', logLevel: 'error', optimizeDeps: { noDiscovery: true, include: [] } })
-const { westMap, northMap } = await vite.ssrLoadModule('/src/world/boston/portland/route.ts')
+const { westMap, northMap, coastMap } = await vite.ssrLoadModule('/src/world/boston/portland/route.ts')
 await vite.close()
-const legs = { west: westMap, north: northMap }
+const legs = coastOnly ? { coast: coastMap } : { west: westMap, north: northMap }
 
 const pieces = Object.entries(legs).flatMap(([leg, line]) => {
   const from = line[0].journey, n = Math.ceil((line.at(-1).journey - from) / PIECE_M)
@@ -153,7 +154,7 @@ function bakeRoads(leg, north, s) {
     const local = ([lon, lat]) => [(lon - lon0) * kx, (lat - lat0) * EARTH_M]
     const rail = piece.points.map(p => [...local([p.lon, p.lat]), p.journey])
     const own = [piece.points[0].journey + (piece.i ? 200 : 0), piece.points.at(-1).journey - 194]
-    const sitesHere = sites.filter(site => (site.leg === 'north') === north)
+    const sitesHere = sites.filter(site => (site.leg === 'north') === north && Boolean(site.coast) === coastOnly)
     for (const way of JSON.parse(readFileSync(file(piece).replace('.json', '.roads.json')))) {
       const cls = ROADS[way.highway]
       if (cls === undefined || (way.tunnel && way.tunnel !== 'no')) continue
@@ -213,7 +214,7 @@ mkdirSync(OUT, { recursive: true })
 const only = process.argv.includes('--leg') ? process.argv[process.argv.indexOf('--leg') + 1] : null
 for (const [leg, line] of Object.entries(legs)) {
   if (only && leg !== only) continue
-  const north = leg === 'north', seen = new Set(), rows = []
+  const north = leg !== 'west', seen = new Set(), rows = []
   // Metres along the game line from Boston South, in the direction of increasing s.
   const s = journey => north ? journey - 2 * portlandGeometry.stop : -journey
   writeRoads(leg, bakeRoads(leg, north, s))
@@ -222,7 +223,7 @@ for (const [leg, line] of Object.entries(legs)) {
     if (!existsSync(file(piece))) throw new Error(`Run with --fetch first: ${file(piece)} is missing`)
     const { lat: lat0, lon: lon0 } = piece.points[0], kx = EARTH_M * Math.cos(lat0 * Math.PI / 180)
     const local = p => [(p.lon - lon0) * kx, (p.lat - lat0) * EARTH_M]
-    const rail = piece.points.map(p => [...local(p), p.journey]), stations = sites.filter(site => (site.leg === 'north') === north).map(site => [...local({ lat: site.trackLat, lon: site.trackLon }), site.d, site.groundFit])
+    const rail = piece.points.map(p => [...local(p), p.journey]), stations = sites.filter(site => (site.leg === 'north') === north && Boolean(site.coast) === coastOnly).map(site => [...local({ lat: site.trackLat, lon: site.trackLon }), site.d, site.groundFit])
     for (const { id, tags = {}, geometry } of JSON.parse(readFileSync(file(piece))).elements) {
       if (seen.has(id) || !geometry || geometry.length < 4 || SKIP.test(tags.building) || tags.location === 'underground') continue
       const ring = geometry.slice(0, -1).map(local), b = box(ring)

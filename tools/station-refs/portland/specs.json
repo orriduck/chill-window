@@ -1,4 +1,12 @@
 {
+  "r2-freeport": {
+    "high": true,
+    "drop": [665883476],
+    "parts": [
+      { "part": "shelter", "side": 1, "from": -15, "to": 5, "width": 5.8, "roof": "gable", "color": "#475653", "post": "#fdfbf2" },
+      { "part": "backFence", "side": 1 }
+    ]
+  },
   "r2-back-bay-7": { "hall": [-50.837, 129.163], "platforms": [{ "side": -1, "from": -44, "to": 122, "width": 5 }],
     "high": true,
     "keep": [296577153, 837464573, 750964309, 750964310],
