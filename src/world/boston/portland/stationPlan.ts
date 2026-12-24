@@ -25,7 +25,7 @@ type Part =
   | Footbridge
 interface Footbridge { part: 'footbridge'; at: number; ends: [number, number]; style: 'solid' | 'mesh'; tower: string; frame: string; stairs?: boolean }
 export interface StationPlan {
-  source: string; high: boolean; estimated?: boolean
+  source: string; high: boolean; singleTrack?: boolean; estimated?: boolean
   /** Depth of the walls below the rail where the ground is not level. */
   plinth?: number
   buildings: Building[]; parts: Part[]
@@ -96,13 +96,14 @@ function railFrame(rail: readonly RailRow[], firstAlong: number) {
 }
 
 /** Adds the yard and branch tracks of a station to its model. A mapped track that lies on a running track is left out, and one that reaches it gets a switch. */
-export function* addSideTracks(station: Group, name: string, tracks: readonly (readonly number[])[], rail: readonly RailRow[], firstAlong: number, siteS: number, clear: (x: number, z: number) => boolean = () => true): Generator<void> {
+export function* addSideTracks(station: Group, name: string, tracks: readonly (readonly number[])[], rail: readonly RailRow[], firstAlong: number, siteS: number, clear: (x: number, z: number) => boolean = () => true, singleTrack = false): Generator<void> {
+  const track2 = singleTrack ? 0 : TRACK_2
   const lastAlong = firstAlong + rail.length - 1, { toRail, fromRail } = railFrame(rail, firstAlong)
-  const onLine = ([x, z]: Point) => { const { left } = toRail(x, z); return Math.min(Math.abs(left), Math.abs(left - TRACK_2)) <= LINE_COPY_M }
+  const onLine = ([x, z]: Point) => { const { left } = toRail(x, z); return Math.min(Math.abs(left), Math.abs(left - track2)) <= LINE_COPY_M }
   /** Leads a side track from its last point `b` onto the nearer running track, in the direction it comes from `a`. */
   function joinLine(a: Point, b: Point): Point[] {
     const p = toRail(...a), q = toRail(...b), way = Math.sign(q.along - p.along), run = Math.abs(q.along - p.along)
-    const target = Math.abs(q.left) < Math.abs(q.left - TRACK_2) ? 0 : TRACK_2, off = q.left - target
+    const target = Math.abs(q.left) < Math.abs(q.left - track2) ? 0 : track2, off = q.left - target
     if (!way || q.along + way * JOIN_M > lastAlong - 1 || q.along + way * JOIN_M < firstAlong + 1) return []
     const slope = Math.max(-0.12, Math.min(0.12, run > 1 ? (q.left - p.left) / run : 0))
     return Array.from({ length: JOIN_M / 4 }, (_, i) => {
@@ -137,7 +138,7 @@ export function* addSideTracks(station: Group, name: string, tracks: readonly (r
     close(steps.length)
   }
   if (sideTracks.length) {
-    const joins = new LineJoins(), side = yield* trackMeshSteps(name, sideTracks, trackMaterials('timber'), { joins, fixedFromS: siteS + firstAlong, fixed: [0, TRACK_2].map((left) => rail.filter((_, i) => i % 6 === 0).map(([x, z, lx, lz]): TrackPathPoint => [x + lx * left, 0, z + lz * left])) })
+    const joins = new LineJoins(), side = yield* trackMeshSteps(name, sideTracks, trackMaterials('timber'), { joins, fixedFromS: siteS + firstAlong, fixed: (singleTrack ? [0] : [0, track2]).map((left) => rail.filter((_, i) => i % 6 === 0).map(([x, z, lx, lz]): TrackPathPoint => [x + lx * left, 0, z + lz * left])) })
     station.userData.joins = joins
     station.add(side.ballast, side.bed, side.rail!, side.sleepers!)
   }
@@ -177,6 +178,7 @@ export function* corridorSteps(name: string, plan: CorridorPlan): Generator<void
 
 /** The same work in small steps, so that a moving train keeps its frame rate. */
 export function* stationSteps(name: string, plan: StationPlan, rail: readonly RailRow[], firstAlong: number, siteS = 0): Generator<void, Group> {
+  const track2 = plan.singleTrack ? 0 : TRACK_2
   const plinth = plan.plinth ?? 1.2
   const m = new PartMesher()
   const lastAlong = firstAlong + rail.length - 1, { toRail, fromRail } = railFrame(rail, firstAlong)
@@ -184,7 +186,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     const r = rail[Math.min(rail.length - 1, Math.max(0, Math.round(along - firstAlong)))]
     return [-r[3], r[2]]
   }
-  const gap = (left: number) => Math.min(Math.abs(left), Math.abs(left - TRACK_2))
+  const gap = (left: number) => Math.min(Math.abs(left), Math.abs(left - track2))
   const inReach = (x: number, z: number) => {
     const { along, left } = toRail(x, z)
     return Math.abs(left) < REACH_M && along > firstAlong && along < lastAlong
@@ -207,14 +209,14 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
       if (!line && at.every(q => Math.abs(q.left) < REACH_M)) solid(points(p), 'asphalt_platform', '#8f8d86', top)
       continue
     }
-    const side = at.reduce((sum, q) => sum + q.left, 0) > 0 ? 1 : -1, inner = side > 0 ? PLATFORM_EDGE_M : TRACK_2 - PLATFORM_EDGE_M
+    const side = at.reduce((sum, q) => sum + q.left, 0) > 0 ? 1 : -1, inner = side > 0 ? PLATFORM_EDGE_M : track2 - PLATFORM_EDGE_M
     const lefts = at.map(q => Math.abs(q.left)).sort((a, b) => a - b)
     const width = line ? 3.6 : Math.min(7, Math.max(2.6, lefts[Math.floor(lefts.length * 0.8)] - lefts[Math.floor(lefts.length * 0.2)]))
     const from = Math.max(firstAlong + 2, Math.min(...at.map(q => q.along))), to = Math.min(lastAlong - 2, Math.max(...at.map(q => q.along)))
     if (to - from > 8) addDeck({ side, from, to, inner, outer: inner + side * width })
   }
   for (const { side, from, to, width } of plan.decks ?? []) {
-    const inner = side > 0 ? PLATFORM_EDGE_M : TRACK_2 - PLATFORM_EDGE_M
+    const inner = side > 0 ? PLATFORM_EDGE_M : track2 - PLATFORM_EDGE_M
     addDeck({ side, from, to, inner, outer: inner + side * width })
   }
   function solid(ring: Point[], surface: Surface, side: string, y: number): void {
@@ -308,7 +310,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     if (b.kind === 'depot' || b.kind === 'roof' && b.roof) {
       const at = b.ring.map(([x, z]) => toRail(x, z)), s = at.reduce((sum, q) => sum + q.left, 0) > 0 ? 1 : -1
       const from = Math.min(...at.map(q => q.along)), to = Math.max(...at.map(q => q.along))
-      const edge = decks.filter(d => d.side === s && d.from < to && d.to > from).reduce((most, d) => Math.max(most, d.outer * s), s > 0 ? 3.6 : 7.8)
+      const edge = decks.filter(d => d.side === s && d.from < to && d.to > from).reduce((most, d) => Math.max(most, d.outer * s), s > 0 || plan.singleTrack ? 3.6 : 7.8)
       const move = edge + 0.5 - Math.min(...at.map(q => q.left * s))
       if (move > 0 && move < 16) {
         const u = direction((from + to) / 2)
@@ -320,7 +322,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
   const clearOfRail = (x: number, z: number, spare: number) => {
     const { along, left } = toRail(x, z)
     if (plan.hall && along > plan.hall[0] - 250 && left < HALL.north + spare && left > HALL.south - spare) return false
-    return Math.abs(left) < REACH_M && along > firstAlong && along < lastAlong && gap(left) > spare && !(left < 0 && left > TRACK_2) && !onDeck(along, left)
+    return Math.abs(left) < REACH_M && along > firstAlong && along < lastAlong && gap(left) > spare && !(left < 0 && left > track2) && !onDeck(along, left)
   }
 
   for (const lot of lots) {
@@ -420,7 +422,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
       else if (clearOfRail(...b.ring[0], 2.4)) freeRoof(b.ring, b.h, b.color ?? '#d5d5d0')
       continue
     }
-    if (!b.base && at.some(q => gap(q.left) < 3.4 || q.left < 0 && q.left > TRACK_2) || !b.base && at.some(q => onDeck(q.along, q.left, 0))) continue
+    if (!b.base && at.some(q => gap(q.left) < 3.4 || q.left < 0 && q.left > track2) || !b.base && at.some(q => onDeck(q.along, q.left, 0))) continue
     house(b, Math.abs(closest.left) < NEAR_M)
   }
 
@@ -575,7 +577,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
   }
 
   function canopy(c: { side: 1 | -1; from: number; to: number; width: number; roof: string; color: string; post: string }): void {
-    const s = c.side, inner = s > 0 ? PLATFORM_EDGE_M + 0.35 : TRACK_2 - PLATFORM_EDGE_M - 0.35, half = c.width / 2, mid = inner + s * half, y = top + 3
+    const s = c.side, inner = s > 0 ? PLATFORM_EDGE_M + 0.35 : track2 - PLATFORM_EDGE_M - 0.35, half = c.width / 2, mid = inner + s * half, y = top + 3
     const profile = c.roof === 'vault' ? [[-1, 0.15], [-0.4, 0.62], [0.3, 0.66], [1, 0.1]] : c.roof === 'gable' ? [[-1, 0], [0, 0.95], [1, 0]] : c.roof === 'butterfly' ? [[-1, 0.6], [0, 0], [1, 0.6]] : [[-1, 0.12], [1, 0.12]]
     const n = Math.max(1, Math.round((c.to - c.from) / 5.5))
     for (let i = 0; i <= n; i++) {
@@ -724,7 +726,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     }
     else if (part.part === 'trackFence') {
       const row: Point[] = []
-      for (let a = Math.max(firstAlong, part.from); a <= Math.min(lastAlong, part.to); a += 6) row.push(fromRail(a, TRACK_2 / 2))
+      for (let a = Math.max(firstAlong, part.from); a <= Math.min(lastAlong, part.to); a += 6) row.push(fromRail(a, track2 / 2))
       fenceRow(row, 0, 1.15)
     } else {
       const deck = decks.find(d => d.side === part.side), [x, z] = fromRail(part.at, (deck?.outer ?? part.side * 5) - part.side * 0.5), u = direction(part.at)
@@ -739,7 +741,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     }
   }
   const station = m.build(name)
-  yield* addSideTracks(station, name, plan.tracks, rail, firstAlong, siteS, (x, z) => clearOfRail(x, z, LINE_COPY_M))
+  yield* addSideTracks(station, name, plan.tracks, rail, firstAlong, siteS, (x, z) => clearOfRail(x, z, LINE_COPY_M), plan.singleTrack)
   station.userData.decks = decks.map(d => [[d.from, d.inner], [d.to, d.inner], [d.to, d.outer], [d.from, d.outer]].flatMap(([along, left]) => fromRail(along, left)))
   return station
 }

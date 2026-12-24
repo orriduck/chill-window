@@ -129,10 +129,14 @@ export function needsRails(dir, stations, legs) {
 }
 
 /** The branch doubles back south of the Portland platform before taking the main line. */
-export function downeaster() {
+export function downeaster(from) {
   const data = name => JSON.parse(readFileSync(new URL(`../../src/world/boston/portland/${name}.json`, import.meta.url)))
   const coast = data('coast').points
   const locate = (line, id) => line.findIndex(p => p[0] === id)
+  if (from === 'freeport') {
+    return coast.slice(locate(coast, 2446574840), locate(coast, 2702928772) + 1)
+      .map(([, lat, lon]) => [lon, lat])
+  }
   const north = data('plan').north
   const fork = locate(north, coast[0][0])
   const ptc = north.slice(fork - 1, locate(north, 2702922008) + 1).reverse()
@@ -152,7 +156,7 @@ export function legRoutes(dir, stations, legs, measured) {
     .flatMap(({ geometry: g }) => (!g ? [] : g.type === 'LineString' ? [g.coordinates] : g.coordinates))
   return legs.map((leg, i) => {
     const n = stations.length, from = stations[leg.fromStationIndex], to = stations[leg.toStationIndex], a = spot(from), b = spot(to)
-    if (from.id === 'portland-me') return { source: 'traced', points: downeaster() }
+    if (from.id === 'portland-me' || from.id === 'freeport') return { source: 'traced', points: downeaster(from.id) }
     const traced = traceOf(trace, stations, leg)
     if (traced && (measured.has(from.id) || fits(traced, leg))) return { source: 'traced', points: traced }
     const official = federal(stations, leg)

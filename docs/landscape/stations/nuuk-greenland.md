@@ -1,4 +1,4 @@
-# 173 · Nuuk (Greenland)
+# 174 · Nuuk (Greenland)
 
 Greenland · region `north-atlantic` · tier regional · style `granite-terminal` · platform left in game · travel bearing 35.9° (route-bearing (no main rail line within 450 m))
 

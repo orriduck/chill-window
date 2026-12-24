@@ -1,4 +1,4 @@
-# 189 · Dijon-Ville
+# 190 · Dijon-Ville
 
 France · region `france` · tier regional · style `paris-vault` · platform left in game · travel bearing 108.2° (osm main-line axis within 450 m)
 

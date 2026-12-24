@@ -1,4 +1,4 @@
-# 175 · Reykjavík
+# 176 · Reykjavík
 
 Iceland · region `north-atlantic` · tier regional · style `granite-terminal` · platform left in game · travel bearing 90.1° (route-bearing (no main rail line within 450 m))
 

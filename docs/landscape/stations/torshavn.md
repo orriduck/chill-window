@@ -1,4 +1,4 @@
-# 177 · Tórshavn
+# 178 · Tórshavn
 
 Faroe Islands · region `north-atlantic` · tier regional · style `granite-terminal` · platform left in game · travel bearing 139.9° (route-bearing (no main rail line within 450 m))
 

@@ -74,7 +74,7 @@ export function appendUniqueStationStamp(
 }
 
 export const PORTLAND_ROUTE_ID = 'worcester-barber-ptc-v1'
-export type PortlandStage = 'launch' | 'west' | 'secured' | 'changed' | 'north' | 'end' | 'spur' | 'coastTurn' | 'coast' | 'freeport' | 'ptcBack'
+export type PortlandStage = 'launch' | 'west' | 'secured' | 'changed' | 'north' | 'end' | 'spur' | 'coastTurn' | 'coast' | 'freeport' | 'extension' | 'brunswick' | 'freBack' | 'ptcBack'
 
 interface BostonMotionProgress {
   next: number

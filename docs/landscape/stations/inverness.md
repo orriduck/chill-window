@@ -1,4 +1,4 @@
-# 178 · Inverness
+# 179 · Inverness
 
 Scotland, UK · region `britain` · tier regional · style `victorian-iron` · platform right in game · travel bearing 244.8° (osm main-line axis within 450 m)
 

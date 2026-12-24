@@ -29,7 +29,7 @@ describe('real towns beside the line Boston–Portland', () => {
 
   it.each(legs)('places the towns of the %s leg at their stations', (leg, data) => {
     const houses = drawn(decodeTowns(data)), sites = portlandStationSites.filter(site => (site.coast ? 'coast' : site.leg) === leg && site.pack)
-    if (leg === 'coast') expect(sites.map(s => s.pack)).toEqual(['r2-freeport'])
+    if (leg === 'coast') expect(sites.map(s => s.pack)).toEqual(['r2-freeport', 'r2-brunswick'])
     else expect(sites.length).toBeGreaterThan(10)
     const near = sites.map(site => houses.filter(h => Math.abs(h.past + site.d) < 1000).length)
     // Wells lies in the woods, and the map has few houses there.

@@ -3,12 +3,14 @@ import { Vector3 } from 'three/webgpu'
 import { advanceMotionInBackground } from '../core/backgroundAdvance'
 import { PortlandMotion, TURN_SEC } from '../stations/PortlandMotion'
 import { openJourney, PORTLAND_ROUTE_ID, loadPersistedJourneyProgress, savePersistedJourneyProgress } from '../store/trainStore'
-import { sceneryShift, LEG_GRID_M } from '../world/GlobalRailNetwork'
-import { FREEPORT_S, MONCTON_S, PORTLAND_S, SOUTH, SOUTH_S } from '../world/boston/BostonService'
+import { sceneryShift, LEG_GRID_M, GLOBAL_STATION_COUNT, getStationPlatformSide } from '../world/GlobalRailNetwork'
+import { BRUNSWICK_S, FREEPORT_S, MONCTON_S, PORTLAND_S, SOUTH, SOUTH_S } from '../world/boston/BostonService'
 import { portlandGeometry as rail } from '../world/boston/portland/geometry'
 import { PORTLAND_MAX_MS, portlandLimitMs } from '../world/boston/portland/speed'
 import { WorldSpline } from '../world/WorldSpline'
-import { TERMINUS_CAR_PITCH_M } from '../world/terminus'
+import features from '../world/boston/portland/coastFeatures.json'
+import { nose } from '../world/boston/portland/track'
+import { TERMINUS_CAR_COUNT, TERMINUS_CAR_PITCH_M } from '../world/terminus'
 import { eastReach, westReach } from '../world/boston/portland/track'
 import coast from '../world/boston/portland/coast.json'
 
@@ -186,8 +188,8 @@ describe('Return from Portland Transportation Center', () => {
   })
 
   it('boards Portland, changes ends twice and brakes into South before leaving for Providence', () => {
-    let motion = new PortlandMotion(FREEPORT_S, 192)
-    for (let i = 0; i < 2500 && motion.stage !== 'ptcBack'; i++) motion.step(1)
+    let motion = new PortlandMotion(BRUNSWICK_S, 192)
+    for (let i = 0; i < 3000 && motion.stage !== 'ptcBack'; i++) motion.step(1)
     expect(motion.getCurrentStation()?.stationId).toBe('portland-me')
     expect(motion.heading).toBe(-1)
     expect(motion.hold).toBe(false)
@@ -265,6 +267,28 @@ describe('Downeaster', () => {
     expect(Math.min(...offsets.filter(x => x > 0)) - eastReach).toBeGreaterThan(131)
   })
 
+  it('clears both Brunswick pedestrian crossings with the playable train and flags the longer survey envelope', () => {
+    const m = new PortlandMotion(BRUNSWICK_S, 192)
+    const at = rail.junction - m.portlandRoute.distance
+    const edge = (id: number) => {
+      const f = features.find(f => f.node === id)!
+      return Math.abs(f.at - at) - f.width! / 2
+    }
+    const west = edge(13064520343), east = edge(7118363306)
+    const station = m.getCurrentStation()!
+    expect(station).toMatchObject({ stationId: 'brunswick', platformSide: -1, operator: 'Amtrak Downeaster' })
+    for (const i of [1, station.index - 1, station.index, station.index + 1, GLOBAL_STATION_COUNT]) {
+      expect(getStationPlatformSide(i + GLOBAL_STATION_COUNT)).toBe(getStationPlatformSide(i))
+    }
+    expect(m.heading).toBe(-1)
+    expect(west - ((TERMINUS_CAR_COUNT - 2) * TERMINUS_CAR_PITCH_M + nose)).toBeGreaterThan(6)
+    expect(east - eastReach).toBeGreaterThan(99)
+    expect(west + east).toBeLessThan(westReach + eastReach)
+    expect(m.departNow().departedFromStation?.stationId).toBe('brunswick')
+    expect(m.getNextStation().stationId).toBe('freeport')
+    expect(m.getSnapshot().distanceToNextStationM).toBeCloseTo(13854.292, 2)
+  })
+
   it('recovers untagged rides on the former line without awarding a replacement stamp', () => {
     const saved = loadPersistedJourneyProgress({ getItem: () => JSON.stringify({
       routeDistanceM: (PORTLAND_S + 500) - sceneryShift(PORTLAND_S), visitedStationIds: ['portland-me', 'bangor'],
@@ -294,9 +318,9 @@ describe('Downeaster', () => {
       if (snap.distanceToNextStationM > last + 1e-5 && !event.departedFromStation) throw Error('Distance increased at ' + s)
       last = snap.distanceToNextStationM
     }
-    expect(calls).toEqual(['freeport', 'portland-me'])
-    expect(steps).toEqual(['end', 'spur', 'coastTurn', 'coast', 'freeport', 'coast', 'coastTurn', 'spur', 'ptcBack'])
-    expect(distance / 2).toBeCloseTo(32286.933, 2)
+    expect(calls).toEqual(['freeport', 'brunswick', 'freeport', 'portland-me'])
+    expect(steps).toEqual(['end', 'spur', 'coastTurn', 'coast', 'freeport', 'extension', 'brunswick', 'extension', 'freBack', 'coast', 'coastTurn', 'spur', 'ptcBack'])
+    expect(distance / 2).toBeCloseTo(46141.225, 2)
     expect(m.getNextStation().stationId).toBe('boston-south')
   })
 })

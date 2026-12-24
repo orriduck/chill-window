@@ -71,6 +71,7 @@ function build() {
   const coastLine = smoothPlan(coastRows, LEAD_M.map(m => ({ s: -m, p: position('north', junction + m) })), () => 0.6)
   const shoreMark = (id: number) => junction - coastRows.find(r => r.id === id)!.s
   const freeport = shoreMark(2446574840)
+  const brunswick = shoreMark(2702928772)
   const coastEnd = junction - coastRows.at(-1)!.s
   const section = (d: number) => Math.max(0, Math.min(profile.rail.length - 1.00001, (junction - d) / profile.step))
   const blend = (a: number, b: number, u: number) => a + u * (b - a)
@@ -94,7 +95,7 @@ function build() {
   assert(Math.abs(2 * stop - site - 311051.717) < 0.002)
   return {
     out,
-    junction, change, coastRows, coastPosition, altitude, ground, freeport, coastEnd, shoreMark,
+    junction, change, coastRows, coastPosition, altitude, ground, freeport, brunswick, coastEnd, shoreMark,
     arm,
     position,
     stop,
@@ -108,3 +109,9 @@ function build() {
   }
 }
 export const portlandGeometry = build()
+
+/** Both the approach slabs and the vegetation cut use this road axis. */
+export function crossingPoint(angle: number) {
+  const u = Math.cos(angle), v = Math.sin(angle)
+  return (l: number, w: number): [number, number] => [l * u + w * v, l * v - w * u]
+}

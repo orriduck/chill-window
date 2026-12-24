@@ -1,4 +1,4 @@
-# 187 · Paris Gare de Lyon
+# 188 · Paris Gare de Lyon
 
 France · region `france` · tier hub · style `paris-vault` · platform left in game · travel bearing 129.1° (osm main-line axis within 450 m)
 

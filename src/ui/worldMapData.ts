@@ -135,7 +135,7 @@ export function realPart(legIndex: number): { metres: number; share: number } {
   const leg = GLOBAL_LEGS[legIndex]
   const line = MEASURED_LINES.find((l) => l.from === leg.fromStationId && l.to === leg.toStationId)
   // The branch has its own measured plan, outside the global scape format.
-  if (line?.arrive || line?.id === 'portland-freeport') return { metres: Infinity, share: 1 }
+  if (line?.arrive || line?.id === 'portland-freeport' || line?.id === 'freeport-brunswick') return { metres: Infinity, share: 1 }
   if (!line?.scape) return { metres: 0, share: 0 }
   const { startM, stepM, offsets, cover } = line.scape
   const metres = startM + (atob(cover).length / (2 * offsets.length) - 1) * stepM

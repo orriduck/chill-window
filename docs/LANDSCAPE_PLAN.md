@@ -51,7 +51,7 @@ Every station has one region. **Wave** is the planned order of the art. `regionC
 
 | # | Region id | Stations | Hubs | Ride (approx.) | Identity from the window | Wave |
 | --- | --- | --- | --- | --- | --- | --- |
-| R01 | `alps` | 1–4, 190 | Zürich HB, Basel SBB | 750 km | Current look: spruce, chalets, stone viaducts | baseline |
+| R01 | `alps` | 1–4, 191 | Zürich HB, Basel SBB | 750 km | Current look: spruce, chalets, stone viaducts | baseline |
 | R02 | `danube` | 5–8 | Wien, Budapest | 540 km | River plain, vineyards, baroque towns | 5 |
 | R03 | `balkans` | 9–15 | İstanbul | 1,310 km | Red-tile villages, poplars, minarets near İstanbul | 5 |
 | R04 | `anatolia` | 16–22 | Ankara YHT | 1,310 km | Bare high plateau, ochre soil, flat-roof towns | 5 |
@@ -72,10 +72,10 @@ Every station has one region. **Wave** is the planned order of the art. `regionC
 | R19 | `great-plains` | 143–149 | — | 1,430 km | Prairie section grid, grain elevators | 4 |
 | R20 | `great-lakes` | 150–158 | Chicago | 1,630 km | Rust-belt brick, lake shore, maples | 3 |
 | R21 | `us-northeast` | 159–163 | NYC, Boston | 590 km | Brick row houses, clapboard towns, NYC and Boston skylines | 3 |
-| R22 | `maritimes` | 164–172 | — | 2,210 km | Clapboard fishing villages, spruce coast | 4 |
-| R23 | `north-atlantic` | 173–177 | — | 4,380 km | Treeless islands, turf roofs, Nordic lighthouses | 4 |
-| R24 | `britain` | 178–184 | Edinburgh, London | 1,360 km | Stone terraces, hedgerow fields, moorland | 5 |
-| R25 | `france` | 185–189 | Paris Gare de Lyon | 790 km | Haussmann blocks, poplar-lined fields, vineyards | 5 |
+| R22 | `maritimes` | 164–173 | — | 2,210 km | Clapboard fishing villages, spruce coast | 4 |
+| R23 | `north-atlantic` | 174–178 | — | 4,380 km | Treeless islands, turf roofs, Nordic lighthouses | 4 |
+| R24 | `britain` | 179–185 | Edinburgh, London | 1,360 km | Stone terraces, hedgerow fields, moorland | 5 |
+| R25 | `france` | 186–190 | Paris Gare de Lyon | 790 km | Haussmann blocks, poplar-lined fields, vineyards | 5 |
 
 Ride times assume 180 km/h. Station numbers match `GLOBAL_STATIONS[].stationNumber`.
 
