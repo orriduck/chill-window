@@ -8,7 +8,7 @@ State on 2026-12-23. The method is in the [`area-design`](../../../.agents/skill
 | --- | --- |
 | Line | Innsbruck, Wörgl, Kufstein, Rosenheim, Prien, Traunstein, Freilassing, Salzburg (the Deutsches Eck) |
 | Why this line | The station card has the line in from Freilassing. The other Austrian way, over Zell am See, is much longer than the game leg |
-| Range on the route | 268,186 to 431,191 m. The game leg is 163,005 m; the real line is 195.8 km |
+| Range on the route | 268,186 to 431,191 m. The game leg is 163,005 m; the real line is 193.0 km |
 | Open side | None |
 
 ## 2. Inputs
@@ -27,4 +27,4 @@ State on 2026-12-23. The method is in the [`area-design`](../../../.agents/skill
 - Streets beside the line.
 - Station buildings and platforms of the stations on the way.
 - Fine ground beside the line, and models for the bridges and tunnel mouths.
-- The squeeze of 33 km between 14 and 150 km of the game leg makes the grades up to 13 per mille.
+- The squeeze of 30 km between 14 and 150 km of the game leg makes the grades up to 12 per mille.

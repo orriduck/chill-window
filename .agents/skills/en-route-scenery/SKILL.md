@@ -105,12 +105,14 @@ npm run verify:route-stability
   - **No trees and no grass** means the rail is under game height 0, where the game expects water. A line that falls a long way needs a higher `overM` on the stop at its top. Print the lowest rail of the leg first; keep it over 12 m.
   - The game line does not bend like the real one. A river or house 1.5 km out can fold onto the track, also from 3 km further on. Anything placed by distance along and to the side must check its side distance in the game.
   - A strange shape: hide one layer at a time with `__CHILL_WINDOW_ENGINE__.setDebugIsolation({ forest: false })` and so on. Rivers are in the mesh of the houses, so `water: false` leaves them.
-  - In Germany the height tiles carry tree tops: false grades of 50 per mille. Set `trace.maxGrade`. A squeeze of the line multiplies the grade (195.8 km into 163 km: times 1.3).
+  - In Germany the height tiles carry tree tops: false grades of 50 per mille. Set `trace.maxGrade`. A squeeze of the line multiplies the grade (193.0 km into 163 km, squeezed over 136 km: times 1.2).
   - A line into a station without a measured stop needs `arrive.easeOutM`. With 0 the rail steps over 100 m behind the platform.
   - A far end lake needs its own `lakes` row with its map level. Each row of the land shows one lake only.
   - Two map extracts of different days give `Way ID twice`: run `osmium time-filter` on the merged file.
   - Bake a whole leg in one run. A part-leg run removes the real land of the rest.
   - The land is a mean over 320 m and fills a gorge: give the bridge a `greatBridges` row. A wider blend with the general tunnel hill changed nothing: do not try it again.
+  - A traced line can run out and back: a point off the through track pulls the path into a siding and out again. The loop adds kilometres and lays land and streets across the track. `openline.py` cuts it. Compare the traced length with the real rail distance.
+  - Rebake after each change of the settings. The Sargans houses were baked 2,200 m wide while the file said 1,800 m, so the next bake took 4,900 houses away. Compare the counts before and after a bake.
   - `profile.ts` of each line is in the first script (about 540 of 550 KB gzip). The next line must load its rail height late.
   - Before and after: `ride-sweep.mjs` with `--url` of the live site is "before". It serves `dist`, so build first and do not build while it runs.
 - **Rejected libraries:** `WateryJS` and `three-fluid-fx` use the legacy `ShaderMaterial`. Water, rain streaks and steam are native TSL (`waterOptics.ts`, `src/train/windowWeatherFx.ts`).

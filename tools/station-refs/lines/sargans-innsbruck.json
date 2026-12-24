@@ -59,7 +59,7 @@
   },
   "scape": {
     "fromM": 8000,
-    "toM": 191570,
+    "toM": 186150,
     "box": [
       -76000,
       204000,
@@ -70,9 +70,9 @@
   },
   "towns": {
     "fromM": 8400,
-    "toM": 187170,
-    "farLeftM": 1800,
-    "farRightM": 1800,
+    "toM": 181750,
+    "farLeftM": 2200,
+    "farRightM": 2200,
     "rivers": {
       "Rhein": 80,
       "Ill": 34,
@@ -86,14 +86,14 @@
   },
   "profile": {
     "path": "OpenStreetMap via Feldkirch and the Arlberg",
-    "reachM": 195570,
+    "reachM": 190150,
     "sharedM": 0,
     "partM": 0,
     "lowM": 0,
     "sigmaM": 250
   },
   "arrive": {
-    "surveyM": 195570,
+    "surveyM": 190150,
     "fitM": [
       20000,
       165000
@@ -103,7 +103,7 @@
   "steepForest": true,
   "greatBridges": [
     {
-      "midM": 113232,
+      "midM": 110330,
       "spanM": 120,
       "riseM": 15,
       "beforeM": 50,

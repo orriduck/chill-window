@@ -29,18 +29,18 @@ State on 2026-12-23. The method is in the [`area-design`](../../../.agents/skill
 
 | Value | Measured or estimated |
 | --- | --- |
-| Real length 195.6 km, game leg 177.0 km. The survey is squeezed between 20 and 165 km of the game leg | Measured on the OSM track |
+| Real length 190.2 km, game leg 177.0 km. The survey is squeezed between 20 and 165 km of the game leg | Measured on the OSM track |
 | Rail height: Buchs 446 m, Feldkirch 451 m, Bludenz 554 m, Innsbruck 582 m. Steepest 33 per mille over 500 m | **Estimated** from the terrain tiles |
-| Arlberg tunnel 83.2 to 93.9 km of the real line | OSM tags |
-| Land every 320 m to 5.6 km on each side, 64,000 houses, river centre lines | OSM and terrain tiles |
+| Arlberg tunnel 80.3 to 91.0 km of the real line | OSM tags |
+| Land every 320 m to 5.6 km on each side, 63,700 houses, river centre lines | OSM and terrain tiles |
 | River widths, most house heights | **Estimated** |
 | Sides next to the line: laid back to 0.7 up to 50 m out, the measured side again from 140 m | **Estimated**, so that no bare wall stands at the window |
 
-**Top gap before:** general forest from Sargans to 44 km before Innsbruck. **Top gap after:** no streets beside the line, and a smooth grey hill stands over a tunnel mouth at km 94 of the real line.
+**Top gap before:** general forest from Sargans to 44 km before Innsbruck. **Top gap after:** no streets beside the line, and a smooth grey hill stands over a tunnel mouth at km 91 of the real line.
 
 ## 4. Left over
 
-- The smooth grey hill over the tunnel mouth at km 94.0 to 94.2 of the real line, and its grey side toward the valley. It is the general tunnel hill, not the measured land. A wider blend between the two changed nothing.
+- The smooth grey hill over the tunnel mouth at km 91.1 to 91.3 of the real line, and its grey side toward the valley. It is the general tunnel hill, not the measured land. A wider blend between the two changed nothing.
 - Far steep faces, also in the Trisanna gorge, show the plain grey rock surface.
 - Wiesberg castle beside the Trisanna bridge. It is a plain house today.
 - Streets beside the line (`legroads.py`), station buildings and platforms of the stations on the way.
