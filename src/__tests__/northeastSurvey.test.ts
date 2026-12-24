@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { MEASURED_LINES } from '../generated/lines'
 
@@ -7,7 +6,7 @@ it.each([
   ['new-haven-providence', 182_019, [55_869, 83_539]]
 ] as const)('keeps the mapped bridge and bank positions in survey metres on %s', async (id, length, spans) => {
   const line = MEASURED_LINES.find((candidate) => candidate.id === id)!
-  expect(JSON.parse(readFileSync(`tools/station-refs/lines/${id}.json`, 'utf8')).lengthM).toBe(length)
+  expect(line.legM).toBe(length)
   const { startM, stepM, offsets, cover, lakes } = await line.loadScape!()
   const bytes = atob(cover)
   for (const past of spans) {

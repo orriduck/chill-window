@@ -2,11 +2,10 @@
 
 ## Place and service
 
-[New York Moynihan / Penn](../stations/new-york-penn.md) is the southern end of the planned shuttle.
+[New York Moynihan / Penn](../stations/new-york-penn.md) is the southern end of the shuttle.
 [New Haven Union](../stations/new-haven-union.md) is 120,774 m from Penn.
 Intermediate towns are scenery on this timetable.
-The surveyed route continues through New Haven to [Providence](new-haven-providence.md).
-The asset package alone does not change the set of selectable stations.
+The train turns at Penn and continues through New Haven to [Providence](new-haven-providence.md).
 
 ## A. Inputs
 
@@ -93,5 +92,6 @@ Run `node tools/station-refs/lib/lines.mjs`, then
 
 Check the ordinary lounge window at departure, +3.85, +9.8, +58.6 and +118.7 km,
 then arrival at New Haven and departure for Providence. Use the original camera orientation in both directions.
-The [survey tests](../../../src/__tests__/northeastSurvey.test.ts) check the bridge and shoreline data.
+The [shuttle tests](../../../src/__tests__/shuttle.test.ts) check the stop sequence and
+[coverage tests](../../../src/__tests__/pennNewHaven.test.ts) check the boundaries.
 A moving sample cannot establish visual fidelity over the entire leg.

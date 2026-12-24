@@ -3,11 +3,11 @@ import { GLOBAL_STATIONS, GLOBAL_STATION_COUNT, getLegAtDistance } from './Globa
 /**
  * The finished stations, one list for each section of the route, in travel order. The train runs to and fro inside a
  * section. To open a station, add its id: it must follow or precede a station that is already in the list.
- * The second list is for the Boston section, where no station is open yet.
+ * The Northeast Corridor starts at Penn and turns at the last open station.
  */
 const SECTIONS: readonly (readonly string[])[] = [
   ['zurich-hb', 'sargans', 'innsbruck-hbf', 'salzburg-hbf'],
-  []
+  ['new-york-penn', 'new-haven-union', 'providence']
 ]
 
 /** `?stations=all` opens every station and lets the train go round the world, for work on the closed ones. */

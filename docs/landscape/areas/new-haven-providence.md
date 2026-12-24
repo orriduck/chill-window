@@ -2,7 +2,7 @@
 
 [New Haven Union](../stations/new-haven-union.md) is 120,774 m from Penn.
 [Providence](../stations/providence.md) is 182,019 m from New Haven.
-The planned shuttle from [Penn](new-york-penn.md) stops at New Haven in both directions and turns at Providence.
+The shuttle from [Penn](new-york-penn.md) stops at New Haven in both directions and turns at Providence.
 New London, Westerly and Kingston are on the trace. The timetable passes them without a stop.
 
 ## A. Inputs and distance
@@ -17,7 +17,10 @@ New London, Westerly and Kingston are on the trace. The timetable passes them wi
   This control on track 8 lies 37.3 m from the station model origin on track 3. Only the station kit
   and its local running lines define the platform geometry. Both passes use the same stop and tangent.
   Combined with Penn to New Haven it measures 302,793 m.
-- Use both full lengths when opening the shuttle. Keep the onward leg to Boston at its own length.
+- The 120 m grid puts the stops 120,752 m and 182,056 m apart in the game. The first leg
+  fits its 22 m difference into the grade handoff to New Haven. The second spreads its
+  37 m over survey km 12–144. Keep all bridge, street and tunnel records in survey metres.
+  The next leg to Boston retains its own length until its survey enters service.
 
 ## B. Ground and railway
 

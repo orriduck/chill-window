@@ -1,7 +1,7 @@
 {
   "from": "new-haven-union",
   "to": "providence",
-  "lengthM": 182019,
+  "legM": 182019,
   "epsg": 32618,
   "heightDatum": "AWS Terrain Tiles, relative relief only",
   "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",

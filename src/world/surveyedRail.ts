@@ -38,19 +38,27 @@ function ramp(x: number): number {
   return k * (t - e / 2)
 }
 
+/** A departure that returns to the general grade still needs the far station at its measured distance.
+ * Fit the small grid difference in the same interval as the height handoff. */
+function distanceFit(l: SurveyedLine) {
+  const { arrive, legM, leadM } = l.line
+  const fitM = l.profile?.releaseM
+  return arrive ?? (legM && fitM ? { surveyM: legM - leadM, fitM } : null)
+}
+
 /**
  * The game leg and the surveyed one differ in length. Between `fitM` the survey is stretched or squeezed, so that it starts at one stop
  * and ends at the other. Survey data count from the start: this gives their distance for a distance along the game line.
  */
 export function surveyPast(l: SurveyedLine, past: number): number {
-  const a = l.line.arrive
+  const a = distanceFit(l)
   if (!a || past <= a.fitM[0]) return past
   return past - (l.lengthM - a.surveyM - l.line.leadM) * ramp((past - a.fitM[0]) / (a.fitM[1] - a.fitM[0]))
 }
 
 /** The inverse of `surveyPast`. */
 export function gamePast(l: SurveyedLine, survey: number): number {
-  const a = l.line.arrive
+  const a = distanceFit(l)
   if (!a || survey <= a.fitM[0]) return survey
   const longer = l.lengthM - a.surveyM - l.line.leadM
   let lo = survey + Math.min(0, longer), hi = survey + Math.max(0, longer)
