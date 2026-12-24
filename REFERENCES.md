@@ -78,3 +78,8 @@ The [area card](docs/landscape/areas/freeport-brunswick.md) links the Downeaster
 
 - © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. [Road centre](https://www.openstreetmap.org/way/26428915), [beam deck outline](https://www.openstreetmap.org/way/1474615836), [east walk](https://www.openstreetmap.org/way/840757585) and [west walk](https://www.openstreetmap.org/way/841780140). Massachusetts extract checked 2026-12-24, SHA-256 `bfcb03bf5db20842340c83ff6c5f151a9aec568b29c3456e61ef5da243a67852`.
 - [Ethan Long, bridge top](https://commons.wikimedia.org/wiki/File:Everett_St_Bridge_over_Mass_Pike_near_Boston_Landing,_Allston_(53233078275).jpg) and [Lincoln Street underside](https://commons.wikimedia.org/wiki/File:Serpentine_wall_along_Mass_Pike_with_Everett_St_Bridge2.agr.jpg), Wikimedia Commons. Viewed only for rail courses, screen return, green beams and the support between highway and street. No photograph redistributed.
+
+### 100 Guest Street, Boston Landing
+
+- [OSM way 659429605](https://www.openstreetmap.org/way/659429605), © OpenStreetMap contributors, ODbL 1.0, checked against the Massachusetts extract above on 2026-12-24.
+- [Morin exterior and aerial photographs](https://morincorp.com/projects/new-balance-world-headquarters/), [Roll Barresi view from the Pike](https://www.rollbarresi.com/work/new-balance) and [Elkus Manfredi project description](https://www.idesignawards.com/social/zoom.php?eid=9-18889-18). Copyright retained by the respective owners. Visual references only. The geometry and colours were authored in Blender without imported photography or logos.
