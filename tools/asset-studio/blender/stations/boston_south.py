@@ -426,23 +426,8 @@ def street():
         add_quad_box(concrete, 30.5, 33.9, h-.22, h+.22, -2.59, 29.45)
 
 
-def postal_annex():
-    # One 110 ft OSM height hid the rail-side low roofs. Split at the 2021 return bands.
-    for (top, ring), base in zip(arch['postalRoofs'], (-1, 17.74, -1, 9.39)):
-        prism(concrete, ring, base, top-.21)
-        prism(roof, ring, top-.21, top)
-        for p, q in edges(ring):
-            if math.dist(p, q) < 12 or p[0] == q[0] == -38:
-                continue
-            beam(concrete, p, q, top, .42, .49)
-            # Industrial ribbon glazing and piers, with no inferred entrances.
-            for h in range(round(max(0, base))+3, int(top), 4):
-                beam(iron, p, q, h, .18, 1.35)
-            if base < 0 and max(p[1], q[1]) > -90:
-                n = round(math.dist(p, q)/8)
-                for j in range(n):
-                    a, l = [u+(v-u)*j/n for u, v in zip(p, q)]
-                    add_quad_box(concrete, l-.31, l+.31, -.8, top, a-.31, a+.31)
+# Postal Annex (way/29621359) moved to dedicated boston-south.landmarks.glb (tools/asset-studio/blender/landmarks/nec_station_landmarks.py)
+# to give the 32,683 m2 waterfront complex sculpted metal cladding, ribbon glazing & rooftop monitors while keeping boston-terminal.glb lean.
 
 
 def ramps():
@@ -622,7 +607,6 @@ def decks():
 
 
 street()
-postal_annex()
 ramps()
 terminal()
 decks()

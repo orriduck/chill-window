@@ -188,6 +188,9 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
     if (boston && !existsSync(heroPath)) throw new Error('Missing Boston terminal')
     const heroBuf = existsSync(heroPath) ? readFileSync(heroPath) : null
     const heroBounds = heroBuf ? heroFootprintBoxes(heroBuf) : null
+    const landmarksPath = join(stationsDir, `${id}.landmarks.glb`)
+    const landmarksBuf = existsSync(landmarksPath) ? readFileSync(landmarksPath) : null
+    const landmarkBounds = landmarksBuf ? heroFootprintBoxes(landmarksBuf) : null
 
     const levelsPath = join(__dirname, '../station-refs/levels', `${id}.out.json.gz`)
     const levels = existsSync(levelsPath) ? readFileSync(levelsPath) : null
@@ -216,7 +219,8 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
           ...(['shanghai-hongqiao', 'suzhou-north', 'paris-gare-de-lyon', 'new-york-penn'].includes(id) ? baySource : []),
           terrainEncoded ? terrainEncoded.buf : Buffer.alloc(0),
           trackEncoded ? trackEncoded.buf : Buffer.alloc(0),
-          heroBuf ?? Buffer.alloc(0)
+          heroBuf ?? Buffer.alloc(0),
+          landmarksBuf ?? Buffer.alloc(0)
         ])
       )
       const cacheEntryDir = cacheDir ? join(cacheDir, `${id}-${inputHash}`) : null
@@ -241,6 +245,7 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
           ...(levels ? { levels: JSON.parse(gunzipSync(levels)) } : {}),
           hasHero: Boolean(heroBuf),
           heroBounds,
+          landmarkBounds,
           terrain: terrainEncoded
             ? {
                 cellM: terrainEncoded.meta.cellM,
@@ -300,6 +305,9 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
     }
     if (heroBuf) {
       parts.push({ role: 'hero', name: boston ? 'boston-terminal.glb' : 'hero-station.glb', buf: heroBuf, meta: {} })
+    }
+    if (landmarksBuf) {
+      parts.push({ role: 'landmarks', name: 'landmarks.glb', buf: landmarksBuf, meta: {} })
     }
     if (corridor) parts.push({ role: 'corridor', name: 'boston-corridor.glb', buf: corridor, meta: {} })
     parts.push({ role: 'kit', name: 'kit.json', buf: kitBuf, meta: {} })
@@ -393,12 +401,13 @@ export function sizeReport(index, files) {
     const scene = files.get(p.path + p.files.scene?.file)
     const roads = files.get(p.path + 'roads.png')
     const hero = files.get(p.path + p.files.hero?.file)
+    const landmarks = files.get(p.path + p.files.landmarks?.file)
     const corridor = files.get(p.path + p.files.corridor?.file)
     const gz = (b) => gzipSync(b, { level: 6 }).length
     const br = (b) => brotliCompressSync(b, { params: { [zc.BROTLI_PARAM_QUALITY]: 9 } }).length
     const terrain = files.get(p.path + 'terrain.bin')
     const track = files.get(p.path + 'track.bin')
-    const totalGz = (corridor ? gz(corridor) : 0) + (scene ? gz(scene) : 0) + (roads ? gz(roads) : 0) + (hero ? gz(hero) : 0) + gz(kit) + (terrain ? gz(terrain) : 0) + (track ? gz(track) : 0)
+    const totalGz = (corridor ? gz(corridor) : 0) + (scene ? gz(scene) : 0) + (roads ? gz(roads) : 0) + (hero ? gz(hero) : 0) + (landmarks ? gz(landmarks) : 0) + gz(kit) + (terrain ? gz(terrain) : 0) + (track ? gz(track) : 0)
     rows.push({
       id: p.id,
       sceneRaw: scene?.length ?? 0,

@@ -70,9 +70,22 @@ interface RoadGround {
 }
 
 const STEP_M = 8
+/** Tighter along-track sampling for wider/higher-class roads so terrain triangle ridges cannot poke through the asphalt. */
+const WIDE_STEP_M = 5
+const WIDE_HALF_M = 4
 const SEAM_M = 24
 /** Half width of the ballast of the second leg at a switch. */
 const BED_HALF_M = 6
+/** Cluster radius for road endpoints sharing an OSM junction node (quantized to 0.5 m in roads.ts). */
+const JUNCTION_CLUSTER_M = 1.6
+/** Maximum collinear motorway gap (m) bridged when OSM splits a short (< MIN_M) segment at a ramp or overpass. */
+const MOTORWAY_GAP_MAX_M = 12.5
+/** Maximum distance along two acute-angle diverging arms (e.g. motorway + ramp) to fill the narrow gore wedge. */
+const GORE_MAX_LEN_M = 36
+/** Stop filling a ramp gore once the clear gap between the facing asphalt edges exceeds this width (m). */
+const GORE_MAX_EDGE_GAP_M = 3.2
+/** Maximum taper length (m) when a wider motorway segment transitions down to a narrower collinear segment. */
+const WIDTH_TAPER_MAX_M = 16
 
 /** Height of the drawn land: the strip beside the line, and the grid outside it. Land of the other leg and the beds of both have none. */
 export function roadGround(surface: RoadGround, leg?: Leg): (x: number, z: number) => number {
@@ -115,36 +128,525 @@ function decks(line: readonly { x: number; z: number }[], ground: (x: number, z:
 
 /** Lays one street on the land, in the asphalt and with the markings of the kit streets. */
 export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }, dryM: number, river?: (x: number, z: number) => { out: number; y: number } | null): void {
+  const stepM = road.halfM >= WIDE_HALF_M ? WIDE_STEP_M : STEP_M
   const ends = road.points.map(([past, side]) => world(past, side)), line: { x: number; z: number }[] = []
   ends.forEach((p, i) => {
     const q = ends[i + 1]
     if (!q) { line.push(p); return }
-    const n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / STEP_M))
+    const n = Math.max(1, Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / stepM))
     for (let k = 0; k < n; k++) line.push({ x: p.x + ((q.x - p.x) * k) / n, z: p.z + ((q.z - p.z) * k) / n })
   })
   const lift = roadLiftM(road.cls), tint: [number, number, number] = [road.halfM / 16, road.oneway ? 1 : 0, road.junction ? 1 : 0], code = ROAD_MARK_CODE + road.cls
   const over = river ? decks(line, ground, river) : null
-  let along = 0, before: [number, number] | null = null
-  line.forEach((p, i) => {
+  const wide = road.halfM >= WIDE_HALF_M
+  interface Sample {
+    x: number
+    z: number
+    px: number
+    pz: number
+    left: number
+    right: number
+    crown: number
+    along: number
+    deck: number | null
+  }
+  const samples: (Sample | null)[] = []
+  let along = 0
+  for (let i = 0; i < line.length; i++) {
+    const p = line[i]
     const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], n = Math.hypot(b.x - a.x, b.z - a.z) || 1
     if (i > 0) along += Math.hypot(p.x - a.x, p.z - a.z)
     const px = ((b.z - a.z) / n) * road.halfM, pz = (-(b.x - a.x) / n) * road.halfM
     const deck = over?.[i] ?? null, on = (x: number, z: number) => deck ?? ground(x, z)
     const left = on(p.x + px, p.z + pz), right = on(p.x - px, p.z - pz), mid = on(p.x, p.z)
-    if (mid < dryM || Math.min(left, right) === -Infinity) { before = null; return }
-    // The crown of a hill between the two edges would show through the street.
-    const crown = Math.max(0, mid - (left + right) / 2)
+    if (mid < dryM || Math.min(left, right) === -Infinity) { samples.push(null); continue }
+    // The crown of a hill between the two edges (or at quarter-width on wide carriageways) would show through the street.
+    let crown = Math.max(0, mid - (left + right) / 2)
+    if (wide && deck === null) {
+      const midL = ground(p.x + px * 0.5, p.z + pz * 0.5)
+      const midR = ground(p.x - px * 0.5, p.z - pz * 0.5)
+      if (midL > -Infinity) crown = Math.max(crown, midL - (0.75 * left + 0.25 * right))
+      if (midR > -Infinity) crown = Math.max(crown, midR - (0.25 * left + 0.75 * right))
+    }
+    samples.push({ x: p.x, z: p.z, px, pz, left, right, crown, along, deck })
+  }
+  // Check the ground at each segment midpoint so a terrain triangle ridge between consecutive cross-sections never pokes through.
+  for (let i = 1; i < samples.length; i++) {
+    const prev = samples[i - 1], cur = samples[i]
+    if (!prev || !cur || prev.deck !== null || cur.deck !== null) continue
+    const mx = (prev.x + cur.x) * 0.5, mz = (prev.z + cur.z) * 0.5
+    const segCenterY = ((prev.left + prev.right) * 0.5 + prev.crown + (cur.left + cur.right) * 0.5 + cur.crown) * 0.5
+    const gMid = ground(mx, mz)
+    if (gMid > segCenterY) {
+      const bump = gMid - segCenterY
+      prev.crown += bump
+      cur.crown += bump
+    }
+  }
+  let before: [number, number] | null = null
+  for (let i = 0; i < samples.length; i++) {
+    const s = samples[i]
+    if (!s) { before = null; continue }
     const pair: [number, number] = [
-      pushVert(acc, p.x + px - anchor.x, left + crown + lift - anchor.y, p.z + pz - anchor.z, 0, 1, 0, tint, code, road.halfM, along),
-      pushVert(acc, p.x - px - anchor.x, right + crown + lift - anchor.y, p.z - pz - anchor.z, 0, 1, 0, tint, code, -road.halfM, along)
+      pushVert(acc, s.x + s.px - anchor.x, s.left + s.crown + lift - anchor.y, s.z + s.pz - anchor.z, 0, 1, 0, tint, code, road.halfM, s.along),
+      pushVert(acc, s.x - s.px - anchor.x, s.right + s.crown + lift - anchor.y, s.z - s.pz - anchor.z, 0, 1, 0, tint, code, -road.halfM, s.along)
     ]
     if (before) {
       upTri(acc, before[0], before[1], pair[1])
       upTri(acc, before[0], pair[1], pair[0])
-      if (deck !== null || over?.[i - 1] != null) for (const k of [0, 1]) deckSide(acc, before[k], pair[k], before[1 - k])
+      if (s.deck !== null || samples[i - 1]?.deck != null) for (const k of [0, 1]) deckSide(acc, before[k], pair[k], before[1 - k])
     }
     before = pair
-  })
+  }
+}
+
+interface RoadArm {
+  road: TownRoad
+  pts: { x: number; z: number }[]
+  /** Unit direction pointing away from the endpoint along the road. */
+  dx: number
+  dz: number
+  /** Past distance along the rail for tile ownership filtering. */
+  past: number
+  /** Total polyline length (m). */
+  len: number
+}
+
+function sampleAlongPolyline(pts: readonly { x: number; z: number }[], dist: number): { x: number; z: number; dx: number; dz: number } {
+  let rem = Math.max(0, dist)
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i], b = pts[i + 1], seg = Math.hypot(b.x - a.x, b.z - a.z)
+    if (seg < 1e-4) continue
+    if (rem <= seg || i + 2 === pts.length) {
+      const t = Math.min(1, rem / seg)
+      return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, dx: (b.x - a.x) / seg, dz: (b.z - a.z) / seg }
+    }
+    rem -= seg
+  }
+  const last = pts[pts.length - 1]
+  return { x: last.x, z: last.z, dx: 1, dz: 0 }
+}
+
+function convexHullXZ(points: readonly { x: number; z: number }[]): { x: number; z: number }[] {
+  if (points.length <= 3) return [...points]
+  const sorted = [...points].sort((a, b) => a.x - b.x || a.z - b.z)
+  const cross = (o: { x: number; z: number }, a: { x: number; z: number }, b: { x: number; z: number }) =>
+    (a.x - o.x) * (b.z - o.z) - (a.z - o.z) * (b.x - o.x)
+  const lower: { x: number; z: number }[] = []
+  for (const p of sorted) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 1e-4) lower.pop()
+    lower.push(p)
+  }
+  const upper: { x: number; z: number }[] = []
+  for (let i = sorted.length - 1; i >= 0; i--) {
+    const p = sorted[i]
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 1e-4) upper.pop()
+    upper.push(p)
+  }
+  lower.pop()
+  upper.pop()
+  return [...lower, ...upper]
+}
+
+function emitApronPolygon(
+  acc: Acc,
+  hull: readonly { x: number; z: number }[],
+  cls: number,
+  halfM: number,
+  liftOffset: number,
+  ground: (x: number, z: number) => number,
+  anchor: { x: number; y: number; z: number },
+  dryM: number
+): void {
+  if (hull.length < 3) return
+  let cx = 0, cz = 0
+  for (const p of hull) { cx += p.x; cz += p.z }
+  cx /= hull.length
+  cz /= hull.length
+  const cy = ground(cx, cz)
+  if (cy < dryM || cy === -Infinity) return
+  const ys = hull.map((p) => ground(p.x, p.z))
+  if (ys.some((y) => y < dryM || y === -Infinity)) return
+  let crown = 0
+  for (let i = 0; i < hull.length; i++) {
+    const mx = (cx + hull[i].x) * 0.5, mz = (cz + hull[i].z) * 0.5
+    const g = ground(mx, mz)
+    if (g > -Infinity) crown = Math.max(crown, g - (cy + ys[i]) * 0.5)
+    const j = (i + 1) % hull.length
+    const ex = (hull[i].x + hull[j].x) * 0.5, ez = (hull[i].z + hull[j].z) * 0.5
+    const ge = ground(ex, ez)
+    if (ge > -Infinity) crown = Math.max(crown, ge - (ys[i] + ys[j]) * 0.5)
+  }
+  const lift = roadLiftM(cls) + liftOffset + crown
+  const tint: [number, number, number] = [Math.min(1, halfM / 16), 0, 1]
+  const code = ROAD_MARK_CODE + cls
+  const midV = pushVert(acc, cx - anchor.x, cy + lift - anchor.y, cz - anchor.z, 0, 1, 0, tint, code, 0, 0)
+  const rim = hull.map((p, i) => pushVert(acc, p.x - anchor.x, ys[i] + lift - anchor.y, p.z - anchor.z, 0, 1, 0, tint, code, 0, 0))
+  for (let i = 0; i < rim.length; i++) upTri(acc, midV, rim[i], rim[(i + 1) % rim.length])
+}
+
+function emitStripBetween(
+  acc: Acc,
+  leftPts: readonly { x: number; z: number }[],
+  rightPts: readonly { x: number; z: number }[],
+  cls: number,
+  halfM: number,
+  liftOffset: number,
+  ground: (x: number, z: number) => number,
+  anchor: { x: number; y: number; z: number },
+  dryM: number
+): void {
+  const n = Math.min(leftPts.length, rightPts.length)
+  if (n < 2) return
+  const rows: { lx: number; lz: number; ly: number; rx: number; rz: number; ry: number; crown: number }[] = []
+  for (let i = 0; i < n; i++) {
+    const lp = leftPts[i], rp = rightPts[i]
+    const ly = ground(lp.x, lp.z), ry = ground(rp.x, rp.z), my = ground((lp.x + rp.x) * 0.5, (lp.z + rp.z) * 0.5)
+    if (Math.min(ly, ry, my) < dryM || Math.min(ly, ry, my) === -Infinity) return
+    const crown = Math.max(0, my - (ly + ry) * 0.5)
+    rows.push({ lx: lp.x, lz: lp.z, ly, rx: rp.x, rz: rp.z, ry, crown })
+  }
+  for (let i = 1; i < rows.length; i++) {
+    const a = rows[i - 1], b = rows[i]
+    const mx = (a.lx + a.rx + b.lx + b.rx) * 0.25, mz = (a.lz + a.rz + b.lz + b.rz) * 0.25
+    const segY = ((a.ly + a.ry) * 0.5 + a.crown + (b.ly + b.ry) * 0.5 + b.crown) * 0.5
+    const gm = ground(mx, mz)
+    if (gm > segY) {
+      const bump = gm - segY
+      a.crown += bump
+      b.crown += bump
+    }
+  }
+  const lift = roadLiftM(cls) + liftOffset
+  const tint: [number, number, number] = [Math.min(1, halfM / 16), 0, 1]
+  const code = ROAD_MARK_CODE + cls
+  let prev: [number, number] | null = null
+  for (const r of rows) {
+    const pair: [number, number] = [
+      pushVert(acc, r.lx - anchor.x, r.ly + r.crown + lift - anchor.y, r.lz - anchor.z, 0, 1, 0, tint, code, 0, 0),
+      pushVert(acc, r.rx - anchor.x, r.ry + r.crown + lift - anchor.y, r.rz - anchor.z, 0, 1, 0, tint, code, 0, 0)
+    ]
+    if (prev) {
+      upTri(acc, prev[0], prev[1], pair[1])
+      upTri(acc, prev[0], pair[1], pair[0])
+    }
+    prev = pair
+  }
+}
+
+/**
+ * Seals open-line road junctions, motorway/ramp split gores, width-step transitions, T-junction stubs, and
+ * short collinear motorway gaps (from OSM `< MIN_M` splits) so terrain grass triangles never poke through seams.
+ */
+export function buildTownRoadJunctions(
+  acc: Acc,
+  roads: readonly TownRoad[],
+  fromM: number,
+  toM: number,
+  world: (past: number, lateralM: number) => { x: number; z: number },
+  ground: (x: number, z: number) => number,
+  anchor: { x: number; y: number; z: number },
+  dryM: number,
+  river?: (x: number, z: number) => { out: number; y: number } | null
+): void {
+  const paved: { road: TownRoad; pts: { x: number; z: number }[]; len: number; minX: number; maxX: number; minZ: number; maxZ: number }[] = []
+  const arms: RoadArm[] = []
+  for (const road of roads) {
+    if (road.cls > 9 || road.points.length < 2) continue
+    const pts = road.points.map(([past, side]) => world(past, side))
+    let len = 0, minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i]
+      if (p.x < minX) minX = p.x
+      if (p.x > maxX) maxX = p.x
+      if (p.z < minZ) minZ = p.z
+      if (p.z > maxZ) maxZ = p.z
+      if (i > 0) len += Math.hypot(p.x - pts[i - 1].x, p.z - pts[i - 1].z)
+    }
+    if (len < 0.5) continue
+    paved.push({ road, pts, len, minX, maxX, minZ, maxZ })
+    const startDir = sampleAlongPolyline(pts, 0)
+    arms.push({ road, pts, dx: startDir.dx, dz: startDir.dz, past: road.points[0][0], len })
+    const rev = [...pts].reverse()
+    const endDir = sampleAlongPolyline(rev, 0)
+    arms.push({ road, pts: rev, dx: endDir.dx, dz: endDir.dz, past: road.points[road.points.length - 1][0], len })
+  }
+
+  // Cluster endpoints sharing a junction node (within JUNCTION_CLUSTER_M).
+  const cellM = 4
+  const grid = new Map<string, number[]>()
+  const cellKey = (x: number, z: number) => `${Math.floor(x / cellM)},${Math.floor(z / cellM)}`
+  const clusters: { x: number; z: number; past: number; arms: RoadArm[] }[] = []
+  for (const arm of arms) {
+    const p = arm.pts[0]
+    if (river && (river(p.x, p.z)?.out ?? Infinity) < DECK_FROM_M) continue
+    const gx = Math.floor(p.x / cellM), gz = Math.floor(p.z / cellM)
+    let best = -1, bestD = JUNCTION_CLUSTER_M
+    for (let ox = -1; ox <= 1; ox++) {
+      for (let oz = -1; oz <= 1; oz++) {
+        const list = grid.get(`${gx + ox},${gz + oz}`)
+        if (!list) continue
+        for (const ci of list) {
+          const c = clusters[ci]
+          const d = Math.hypot(c.x - p.x, c.z - p.z)
+          if (d < bestD) { bestD = d; best = ci }
+        }
+      }
+    }
+    if (best >= 0) {
+      const c = clusters[best]
+      const n = c.arms.length
+      c.x = (c.x * n + p.x) / (n + 1)
+      c.z = (c.z * n + p.z) / (n + 1)
+      c.past = (c.past * n + arm.past) / (n + 1)
+      c.arms.push(arm)
+    } else {
+      const ci = clusters.length
+      clusters.push({ x: p.x, z: p.z, past: arm.past, arms: [arm] })
+      const k = cellKey(p.x, p.z)
+      const list = grid.get(k)
+      if (list) list.push(ci)
+      else grid.set(k, [ci])
+    }
+  }
+
+  const owned = (past: number) => past >= fromM && past < toM
+  const openMotorwayEnds: { clusterIdx: number; arm: RoadArm }[] = []
+
+  // Helper: follow collinear same-class continuations past short junction-marked stubs (e.g. 6.5 m `j=1` slices).
+  const chainArm = (startArm: RoadArm, maxLen: number): { x: number; z: number }[] => {
+    const out = [...startArm.pts]
+    let total = startArm.len
+    let cur = startArm
+    const seenRoads = new Set<TownRoad>([cur.road])
+    while (total < maxLen) {
+      const tip = out[out.length - 1]
+      const prev = out[out.length - 2]
+      const seg = Math.hypot(tip.x - prev.x, tip.z - prev.z) || 1
+      const ux = (tip.x - prev.x) / seg, uz = (tip.z - prev.z) / seg
+      const gx = Math.floor(tip.x / cellM), gz = Math.floor(tip.z / cellM)
+      let nextArm: RoadArm | null = null
+      let bestDot = 0.88
+      for (let ox = -1; ox <= 1; ox++) {
+        for (let oz = -1; oz <= 1; oz++) {
+          const list = grid.get(`${gx + ox},${gz + oz}`)
+          if (!list) continue
+          for (const ci of list) {
+            const cl = clusters[ci]
+            if (Math.hypot(cl.x - tip.x, cl.z - tip.z) > JUNCTION_CLUSTER_M) continue
+            for (const cand of cl.arms) {
+              if (seenRoads.has(cand.road) || cand.road.cls !== startArm.road.cls) continue
+              const dot = cand.dx * ux + cand.dz * uz
+              if (dot > bestDot) { bestDot = dot; nextArm = cand }
+            }
+          }
+        }
+      }
+      if (!nextArm) break
+      seenRoads.add(nextArm.road)
+      for (let k = 1; k < nextArm.pts.length; k++) out.push(nextArm.pts[k])
+      total += nextArm.len
+      cur = nextArm
+    }
+    return out
+  }
+
+  for (let ci = 0; ci < clusters.length; ci++) {
+    const c = clusters[ci]
+    const mArms = c.arms.filter((a) => a.road.cls <= 1)
+    if (mArms.length === 1) openMotorwayEnds.push({ clusterIdx: ci, arm: mArms[0] })
+    if (c.arms.length === 1) continue
+    if (!owned(c.past)) continue
+
+    let minCls = 9, maxHalf = 0
+    for (const a of c.arms) {
+      if (a.road.cls < minCls) minCls = a.road.cls
+      if (a.road.halfM > maxHalf) maxHalf = a.road.halfM
+    }
+
+    // 1. Acute-angle split/merge gore fill (e.g. motorway carriageway + diverging/merging ramp).
+    for (let i = 0; i < c.arms.length; i++) {
+      for (let j = i + 1; j < c.arms.length; j++) {
+        const a = c.arms[i], b = c.arms[j]
+        const dot = a.dx * b.dx + a.dz * b.dz
+        if (dot <= 0.35) continue // Not an acute split/merge (< ~70 deg).
+        // Only gore-fill when at least one arm is a motorway/trunk/primary/ramp (cls <= 5).
+        if (Math.min(a.road.cls, b.road.cls) > 5) continue
+        const ptsA = chainArm(a, GORE_MAX_LEN_M), ptsB = chainArm(b, GORE_MAX_LEN_M)
+        let lenA = 0, lenB = 0
+        for (let k = 1; k < ptsA.length; k++) lenA += Math.hypot(ptsA[k].x - ptsA[k - 1].x, ptsA[k].z - ptsA[k - 1].z)
+        for (let k = 1; k < ptsB.length; k++) lenB += Math.hypot(ptsB[k].x - ptsB[k - 1].x, ptsB[k].z - ptsB[k - 1].z)
+        const maxLen = Math.min(GORE_MAX_LEN_M, lenA, lenB)
+        if (maxLen < 2) continue
+        const leftPts: { x: number; z: number }[] = []
+        const rightPts: { x: number; z: number }[] = []
+        const step = 3.0
+        for (let d = 0; d <= maxLen; d += step) {
+          const sa = sampleAlongPolyline(ptsA, d), sb = sampleAlongPolyline(ptsB, d)
+          const centerDist = Math.hypot(sb.x - sa.x, sb.z - sa.z)
+          const edgeGap = centerDist - (a.road.halfM + b.road.halfM)
+          if (d > 0 && edgeGap > GORE_MAX_EDGE_GAP_M) break
+          leftPts.push({ x: sa.x, z: sa.z })
+          rightPts.push({ x: sb.x, z: sb.z })
+        }
+        if (leftPts.length >= 2) {
+          emitStripBetween(acc, leftPts, rightPts, Math.min(a.road.cls, b.road.cls), Math.max(a.road.halfM, b.road.halfM), -0.0045, ground, anchor, dryM)
+        }
+      }
+    }
+
+    // 2. Smooth motorway/major width-step taper (e.g. 4-lane 7.5 m half -> 3-lane 5.75 m half).
+    for (let i = 0; i < c.arms.length; i++) {
+      for (let j = i + 1; j < c.arms.length; j++) {
+        const a = c.arms[i], b = c.arms[j]
+        if (a.road.cls > 2 || b.road.cls > 2 || a.road.cls !== b.road.cls) continue
+        const dot = a.dx * b.dx + a.dz * b.dz
+        if (dot > -0.85) continue // Must be collinear opposing continuation.
+        const diff = Math.abs(a.road.halfM - b.road.halfM)
+        if (diff < 0.75) continue
+        const narrow = a.road.halfM < b.road.halfM ? a : b
+        const wide = narrow === a ? b : a
+        const narrowPts = chainArm(narrow, WIDTH_TAPER_MAX_M)
+        let narrowLen = 0
+        for (let k = 1; k < narrowPts.length; k++) narrowLen += Math.hypot(narrowPts[k].x - narrowPts[k - 1].x, narrowPts[k].z - narrowPts[k - 1].z)
+        const taperLen = Math.min(WIDTH_TAPER_MAX_M, narrowLen * 0.75)
+        if (taperLen < 2) continue
+        const leftPts: { x: number; z: number }[] = []
+        const rightPts: { x: number; z: number }[] = []
+        const steps = Math.max(2, Math.ceil(taperLen / 4))
+        for (let k = 0; k <= steps; k++) {
+          const t = k / steps
+          const s = sampleAlongPolyline(narrowPts, t * taperLen)
+          const h = wide.road.halfM + (narrow.road.halfM - wide.road.halfM) * t
+          leftPts.push({ x: s.x + s.dz * h, z: s.z - s.dx * h })
+          rightPts.push({ x: s.x - s.dz * h, z: s.z + s.dx * h })
+        }
+        emitStripBetween(acc, leftPts, rightPts, narrow.road.cls, wide.road.halfM, -0.004, ground, anchor, dryM)
+      }
+    }
+
+    // 3. Convex junction polygon apron for bends (> 10 deg), width jumps, and multi-arm (deg >= 3) intersections.
+    let needsCap = c.arms.length >= 3
+    if (!needsCap && c.arms.length === 2) {
+      const a = c.arms[0], b = c.arms[1]
+      const dot = a.dx * b.dx + a.dz * b.dz
+      needsCap = dot > -0.985 || Math.abs(a.road.halfM - b.road.halfM) >= 0.5
+    }
+    if (needsCap) {
+      const cornerPts: { x: number; z: number }[] = []
+      for (const a of c.arms) {
+        const p0 = a.pts[0]
+        const px = a.dz * a.road.halfM, pz = -a.dx * a.road.halfM
+        cornerPts.push({ x: p0.x + px, z: p0.z + pz }, { x: p0.x - px, z: p0.z - pz })
+        if (c.arms.length >= 3) {
+          const step = Math.min(2.2, a.len * 0.4)
+          if (step > 0.3) {
+            const s = sampleAlongPolyline(a.pts, step)
+            const sx = s.dz * a.road.halfM, sz = -s.dx * a.road.halfM
+            cornerPts.push({ x: s.x + sx, z: s.z + sz }, { x: s.x - sx, z: s.z - sz })
+          }
+        }
+      }
+      emitApronPolygon(acc, convexHullXZ(cornerPts), minCls, maxHalf, -0.004, ground, anchor, dryM)
+    }
+  }
+
+  // 4. Bridge short collinear motorway/trunk gaps (<= MOTORWAY_GAP_MAX_M) caused by OSM < MIN_M splits.
+  const bridged = new Set<number>()
+  for (let i = 0; i < openMotorwayEnds.length; i++) {
+    if (bridged.has(i)) continue
+    const a = openMotorwayEnds[i].arm
+    const pa = a.pts[0]
+    let bestJ = -1, bestDist = MOTORWAY_GAP_MAX_M
+    for (let j = i + 1; j < openMotorwayEnds.length; j++) {
+      if (bridged.has(j)) continue
+      const b = openMotorwayEnds[j].arm
+      if (b.road === a.road || b.road.cls !== a.road.cls) continue
+      const pb = b.pts[0]
+      const dx = pb.x - pa.x, dz = pb.z - pa.z, dist = Math.hypot(dx, dz)
+      if (dist <= JUNCTION_CLUSTER_M || dist > bestDist) continue
+      const ux = dx / dist, uz = dz / dist
+      // Outward arm directions point AWAY from the gap, so -dirA and -dirB should face across the gap.
+      if (-(a.dx * ux + a.dz * uz) < 0.88 || (b.dx * ux + b.dz * uz) < 0.88) continue
+      // Lateral misalignment between the two centerlines must be small.
+      const lat = Math.abs(dx * -a.dz + dz * a.dx)
+      if (lat > 2.5) continue
+      bestDist = dist
+      bestJ = j
+    }
+    if (bestJ >= 0) {
+      bridged.add(i)
+      bridged.add(bestJ)
+      const b = openMotorwayEnds[bestJ].arm
+      const midPast = (a.past + b.past) * 0.5
+      if (!owned(midPast)) continue
+      const pa0 = a.pts[0], pb0 = b.pts[0]
+      const steps = Math.max(2, Math.ceil(bestDist / 4))
+      const leftPts: { x: number; z: number }[] = []
+      const rightPts: { x: number; z: number }[] = []
+      const dx = pb0.x - pa0.x, dz = pb0.z - pa0.z, n = Math.hypot(dx, dz) || 1
+      const lx = dz / n, lz = -dx / n
+      for (let k = 0; k <= steps; k++) {
+        const t = k / steps
+        const cx = pa0.x + dx * t, cz = pa0.z + dz * t
+        const h = a.road.halfM + (b.road.halfM - a.road.halfM) * t
+        leftPts.push({ x: cx + lx * h, z: cz + lz * h })
+        rightPts.push({ x: cx - lx * h, z: cz - lz * h })
+      }
+      emitStripBetween(acc, leftPts, rightPts, a.road.cls, Math.max(a.road.halfM, b.road.halfM), -0.002, ground, anchor, dryM)
+    }
+  }
+
+  // 5. T-junction / near-road snap: extend single unmatched paved road endpoints that stop just shy of a crossing carriageway.
+  const bridgedArms = new Set<RoadArm>()
+  for (const idx of bridged) bridgedArms.add(openMotorwayEnds[idx].arm)
+  for (const c of clusters) {
+    if (c.arms.length !== 1 || !owned(c.past)) continue
+    const arm = c.arms[0]
+    if (bridgedArms.has(arm)) continue
+    const p = arm.pts[0]
+    // Direction extending forward past the stub end is (-arm.dx, -arm.dz).
+    const fx = -arm.dx, fz = -arm.dz
+    let bestTarget: { x: number; z: number; cls: number; halfM: number } | null = null
+    let bestD = Infinity
+    for (const other of paved) {
+      if (other.road === arm.road) continue
+      const maxReach = other.road.halfM + 4.8
+      if (p.x < other.minX - maxReach || p.x > other.maxX + maxReach || p.z < other.minZ - maxReach || p.z > other.maxZ + maxReach) continue
+      for (let k = 0; k + 1 < other.pts.length; k++) {
+        const a = other.pts[k], b = other.pts[k + 1]
+        const abx = b.x - a.x, abz = b.z - a.z, len2 = abx * abx + abz * abz
+        if (len2 < 0.25) continue
+        const t = Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.z - a.z) * abz) / len2))
+        const qx = a.x + abx * t, qz = a.z + abz * t
+        const dx = qx - p.x, dz = qz - p.z, d = Math.hypot(dx, dz)
+        if (d < 0.3 || d > maxReach || d >= bestD) continue
+        // Target must lie generally ahead of the stub end (not behind or sideways onto a parallel carriageway).
+        if ((dx * fx + dz * fz) / d < 0.65) continue
+        const abLen = Math.sqrt(len2)
+        const parallel = Math.abs((fx * abx + fz * abz) / abLen) > 0.88
+        if (parallel && arm.road.cls === other.road.cls && arm.road.cls <= 1) continue
+        bestD = d
+        bestTarget = { x: qx, z: qz, cls: other.road.cls, halfM: other.road.halfM }
+      }
+    }
+    if (bestTarget) {
+      const dx = bestTarget.x - p.x, dz = bestTarget.z - p.z, n = Math.hypot(dx, dz) || 1
+      const lx = dz / n, lz = -dx / n
+      const h0 = arm.road.halfM, h1 = Math.min(arm.road.halfM * 1.35, Math.max(arm.road.halfM, bestTarget.halfM))
+      emitStripBetween(
+        acc,
+        [{ x: p.x + lx * h0, z: p.z + lz * h0 }, { x: bestTarget.x + lx * h1, z: bestTarget.z + lz * h1 }],
+        [{ x: p.x - lx * h0, z: p.z - lz * h0 }, { x: bestTarget.x - lx * h1, z: bestTarget.z - lz * h1 }],
+        Math.min(arm.road.cls, bestTarget.cls),
+        Math.max(h0, h1),
+        -0.005,
+        ground,
+        anchor,
+        dryM
+      )
+    }
+  }
 }
 
 /** Edge beam and parapet beside the street from vertex `a` to `b`, seen from both sides. `across` lies on the other edge. */

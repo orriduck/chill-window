@@ -356,7 +356,7 @@ function trackLocal(xz, { fx, fz, lx, lz }) {
   return local
 }
 
-export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false, heroBounds = null, roadGraph = undefined, footway, levels = null, checkClearance = true, mods }) {
+export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false, heroBounds = null, landmarkBounds = null, roadGraph = undefined, footway, levels = null, checkClearance = true, mods }) {
   const bostonDeparture = id === 'boston-south'
   const { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod, yardMod, railMod, levelsMod } = mods
   const stationIdx = net.getStationIndexById(id)
@@ -425,7 +425,8 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       stationBuilding: !hasHero,
       country: stationCountry,
       ...(bostonDeparture ? {} : { covered: (along) => splineMod.computeTunnelFactor(stopS + along) > 0 }),
-      ...(heroBounds ? { skipCanopiesInBox: heroBounds } : {})
+      ...(heroBounds ? { skipCanopiesInBox: heroBounds } : {}),
+      ...(landmarkBounds ? { skipLandmarksInBox: landmarkBounds } : {})
     })
   )
 

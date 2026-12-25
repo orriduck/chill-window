@@ -85,7 +85,7 @@ import { secondTrackAt, type LinePoints } from '../secondTrack'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
 import { levelAt } from './levelGround'
 import { coverRoof, hasTrackside, openingAway, tracksideHeight, type Trackside } from './trackside'
-import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitGrass, setStationKitPanoramaFor, setStationKitTreesFor, setStationKitWater, setBesideTracks, setSimpleStation, setYardGantries, stationKitCorridor, stationKitCorridorCover, stationKitHero, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
+import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitGrass, setStationKitPanoramaFor, setStationKitTreesFor, setStationKitWater, setBesideTracks, setSimpleStation, setYardGantries, stationKitCorridor, stationKitCorridorCover, stationKitHero, stationKitLandmarks, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
 import { kitFootprints } from './houseFootprints'
 import { unpackKitRows } from './kitRows'
 import { yardGrassOf } from './yardGrass'
@@ -693,7 +693,8 @@ export class StationSurroundingsSystem {
     private readonly fetchRoadSplat: (id: string) => Promise<RoadSplatAsset | null> = fetchKit === stationKitText ? stationKitRoadSplat : async () => null,
     private readonly decodeRoadSplat: (bytes: ArrayBuffer) => Promise<THREE.Texture | null> = decodeRoadSplatTexture,
     private readonly onRoadSplatRelease: ((tex: THREE.Texture) => void) | null = null,
-    private readonly fetchCorridor = stationKitCorridor
+    private readonly fetchCorridor = stationKitCorridor,
+    private readonly fetchLandmarks: (id: string) => Promise<ArrayBuffer | null> = fetchKit === stationKitText ? stationKitLandmarks : async () => null
   ) {
     this.group.name = 'StationSurroundings'
     this.mats = createStationKitMaterials(uniforms.uDaylight, uniforms.uWetness, uniforms.uSnowCover, {
@@ -999,12 +1000,13 @@ export class StationSurroundingsSystem {
       this.fetchScene(id),
       this.fetchHero(id),
       local ? this.fetchCorridor(id) : null,
-      this.fetchRoadSplat(id).catch(() => null)
+      this.fetchRoadSplat(id).catch(() => null),
+      this.fetchLandmarks(id).catch(() => null)
     ]).then(
-      async ([text, , sceneBuf, heroBuf, corridorBuf, roadSplat]) => {
+      async ([text, , sceneBuf, heroBuf, corridorBuf, roadSplat, landmarksBuf]) => {
         if (kit.aborted) return
         if (local && (!sceneBuf?.byteLength || !heroBuf?.byteLength || !corridorBuf?.byteLength)) throw new Error('Incomplete Boston terminal')
-        kit.bytes = text.length + (sceneBuf?.byteLength ?? 0) + (heroBuf?.byteLength ?? 0) + (corridorBuf?.byteLength ?? 0) + (roadSplat?.bytes.byteLength ?? 0)
+        kit.bytes = text.length + (sceneBuf?.byteLength ?? 0) + (heroBuf?.byteLength ?? 0) + (corridorBuf?.byteLength ?? 0) + (roadSplat?.bytes.byteLength ?? 0) + (landmarksBuf?.byteLength ?? 0)
         const t0 = performance.now()
         kit.fetchMs = t0 - kit.fetchStart
         const data = unpackKitRows(JSON.parse(text) as NonNullable<ActiveKit['data']>)
@@ -1070,8 +1072,24 @@ export class StationSurroundingsSystem {
               throw error
             }
           }
+          if (landmarksBuf && landmarksBuf.byteLength > 0) {
+            const lm = await (await getKitGltfParser()).parseAsync(landmarksBuf, '')
+            if (kit.aborted) {
+              disposeGltfScene(lm.scene)
+              disposeGltfScene(gltf.scene)
+              return
+            }
+            for (const child of [...lm.scene.children]) gltf.scene.add(child)
+          }
           this.mountHeroScene(kit, gltf.scene)
           if (id === 'boston-south') this.addTerminalTracks(kit)
+        } else if (landmarksBuf && landmarksBuf.byteLength > 0) {
+          const lm = await (await getKitGltfParser()).parseAsync(landmarksBuf, '')
+          if (kit.aborted) {
+            disposeGltfScene(lm.scene)
+            return
+          }
+          this.mountHeroScene(kit, lm.scene)
         }
         kit.parseMs = performance.now() - t0
         kit.job = this.buildJob(kit)

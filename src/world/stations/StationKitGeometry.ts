@@ -749,6 +749,8 @@ export interface RingAOptions {
   stationBuilding: boolean
   /** Skip OSM canopies and station-hall footprints overlapping these track-local box(es) (used when a hero GLB owns the footprint). */
   skipCanopiesInBox?: FootprintBox | FootprintBox[]
+  /** Suppress Ring A buildings (including over-line spans) whose centroid falls inside dedicated landmark exclusion sockets. */
+  skipLandmarksInBox?: FootprintBox | FootprintBox[]
   /** Whether the line lies in a tunnel or under a roof at this distance from the stop. */
   covered?: (alongM: number) => boolean
   /** Station country (e.g. 'USA', 'Canada'), used for regional roof palette and pitch rules. */
@@ -821,6 +823,21 @@ function outlineOverlapsBoxes(local: [number, number][], boxOrBoxes: FootprintBo
     : outlineOverlapsBox(local, boxOrBoxes)
 }
 
+function centroidInBox(local: [number, number][], box: FootprintBox): boolean {
+  if (!local.length) return false
+  let a = 0, l = 0
+  for (const [pa, pl] of local) { a += pa; l += pl }
+  a /= local.length
+  l /= local.length
+  return a >= box.along0 && a <= box.along1 && l >= box.left0 && l <= box.left1
+}
+
+function centroidInBoxes(local: [number, number][], boxOrBoxes: FootprintBox | FootprintBox[]): boolean {
+  return Array.isArray(boxOrBoxes)
+    ? boxOrBoxes.some((box) => centroidInBox(local, box))
+    : centroidInBox(local, boxOrBoxes)
+}
+
 function boxesNearlyEqual(a: FootprintBox, b: FootprintBox, tol = 2.0): boolean {
   return (
     Math.abs(a.along0 - b.along0) <= tol &&
@@ -840,6 +857,7 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     if (kind === KIND_ROOF) continue
     const local = outlineFromFlat(row, 5, 0.1)
     if (isSliver(local)) continue
+    if (opts.skipLandmarksInBox && centroidInBoxes(local, opts.skipLandmarksInBox)) continue
     if (!opts.stationBuilding && kind === KIND_TRAIN_STATION) continue
     // Prevent duplicate `kind=10` (building=train_station) polygons in `kit.a` (e.g. linz-hbf `a[10]`) from double-rendering over `kit.station.pts`
     if (opts.stationBuilding && kind === KIND_TRAIN_STATION && stationBox && boxesNearlyEqual(outlineBox(local), stationBox)) continue
