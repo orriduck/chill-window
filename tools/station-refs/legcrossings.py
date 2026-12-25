@@ -497,12 +497,22 @@ def shape(line, c, ground, kits):
             # The map holds a bridge of the line here. Coarse ground does not show how deep the street or the water lies.
             low = least["water" if kind == WATER else "path" if c["way"]["path"] else "street" if c["way"]["cls"] <= MARKED_CLASS else "lane"]
             h -= max(0, h[lo:hi + 1].max() + low) * ramp
+        elif kind == WATER and c.get("span") and line.cfg["crossings"].get("mappedRiverBridges") and h[m] > -2.4:
+            # A mapped rail bridge over a river always clears the water surface, even when a coarse rail estimate dips close to the 1 m DEM.
+            h -= max(0, h[lo:hi + 1].max() + 2.4) * ramp
         if h[m] > -UNDER_MIN_M:
             return None
         if kind == UNDER:
             h -= max(0, h[lo:hi + 1].max() + PASSAGE_M) * ramp
     else:
-        h[lo:hi + 1] = np.interp(run[lo:hi + 1], [run[lo], run[m], run[hi]], [h[lo], 0, h[hi]])
+        spacing = line.cfg["crossings"].get("trackSpacingM") or 0
+        bed = (side >= -5.0) & (side <= spacing + 5.5)
+        bed_idx = np.flatnonzero(bed[lo:hi + 1]) + lo
+        b0, b1 = (int(bed_idx[0]), int(bed_idx[-1])) if len(bed_idx) else (m, m)
+        lo_r, hi_r = min(lo, b0), max(hi, b1)
+        h[lo_r:b0 + 1] = np.interp(run[lo_r:b0 + 1], [run[lo_r], run[b0]], [h[lo_r], 0]) if b0 > lo_r else 0
+        h[b0:b1 + 1] = 0
+        h[b1:hi_r + 1] = np.interp(run[b1:hi_r + 1], [run[b1], run[hi_r]], [0, h[hi_r]]) if hi_r > b1 else 0
     # The part near the line: a street that comes back to it ends before.
     first = max([0, *(i + 1 for i in range(m) if off[i] > SIDE_M or off[i] < 14 and off[i:m].max() > 30)])
     end = min([len(p), *(i for i in range(m + 1, len(p)) if off[i] > SIDE_M or off[i] < 14 and off[m:i].max() > 30)])

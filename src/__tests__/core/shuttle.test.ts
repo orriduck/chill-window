@@ -17,7 +17,7 @@ describe('Shuttle between the open stations', () => {
     expect(calls).toEqual(['sargans', 'innsbruck-hbf', 'salzburg-hbf', 'innsbruck-hbf', 'sargans', 'zurich-hb', 'sargans'])
   })
 
-  it('runs Penn to Brunswick via South, returns via Penn, Poughkeepsie, Albany and Syracuse to Rochester and keeps going without calling at Allston', () => {
+  it('runs Penn to Brunswick via South, returns via Penn, Poughkeepsie, Albany, Syracuse and Rochester to Buffalo-Depew and keeps going without calling at Allston', () => {
     const from = GLOBAL_STATIONS.findIndex((st) => st.id === 'new-york-penn')
     const motion = new PortlandMotion(getStationStopS(from + 1), 192)
     motion.startFromStation(from)
@@ -27,8 +27,8 @@ describe('Shuttle between the open stations', () => {
     expect(day.stationsPassed).toBe(calls.length)
     expect(day.movedM).toBeGreaterThan(1_500_000)
     expect(calls).toEqual(['new-haven-union', 'providence', 'boston-south', 'portland-me', 'freeport', 'brunswick', 'freeport', 'portland-me', 'boston-south', 'providence', 'new-haven-union', 'new-york-penn', 'poughkeepsie', 'albany-rensselaer'])
-    advanceMotionInBackground(motion, 10 * 3600, id => calls.push(id))
-    expect(calls.slice(14, 17)).toEqual(['syracuse', 'rochester', 'syracuse'])
+    advanceMotionInBackground(motion, 12 * 3600, id => calls.push(id))
+    expect(calls.slice(14, 18)).toEqual(['syracuse', 'rochester', 'buffalo-depew', 'rochester'])
   })
 
   it('goes on the same way when a ride back is loaded again', () => {

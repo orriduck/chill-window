@@ -1,0 +1,848 @@
+{
+ "id": "buffalo-depew",
+ "name": "Buffalo-Depew",
+ "generated": "2026-12-25",
+ "point": {
+  "lat": 42.9073312,
+  "lon": -78.7266268
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 38,
+   "candidates": 68,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "empty",
+   "count": 0
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 5
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q800595",
+  "label": "Buffalo–Depew station",
+  "commonsCategory": "Buffalo–Depew station",
+  "image": "Buffalo-Depew station platform, December 2014.jpg",
+  "url": "https://www.wikidata.org/wiki/Q800595",
+  "enwiki": "https://en.wikipedia.org/wiki/Buffalo%E2%80%93Depew_station"
+ },
+ "photos": [
+  {
+   "title": "Buffalo-Depew station platform, December 2014.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Buffalo-Depew_station_platform,_December_2014.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Buffalo-Depew_station_platform%2C_December_2014.jpg/960px-Buffalo-Depew_station_platform%2C_December_2014.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5152,
+   "height": 3457,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Adam Moss from East Amherst, New York, United States",
+   "captured": "Taken on 2",
+   "shows": "platform",
+   "description": "Buffalo-Depew station in December 2014",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "Buffalo-Depew station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Buffalo-Depew_station.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/Buffalo-Depew_station.jpg/960px-Buffalo-Depew_station.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3072,
+   "height": 2304,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "You may select the license of your choice.",
+   "captured": "Taken on 3",
+   "shows": "exterior",
+   "description": "Buffalo-Depew Amtrak station in Depew, New York, USA.",
+   "via": "category",
+   "distM": 52
+  },
+  {
+   "title": "No Parking in the ds106 zone (8843392237).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:No_Parking_in_the_ds106_zone_(8843392237).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/No_Parking_in_the_ds106_zone_%288843392237%29.jpg/960px-No_Parking_in_the_ds106_zone_%288843392237%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2000,
+   "height": 1500,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "cogdogblog",
+   "captured": "Taken on 2",
+   "shows": "street",
+   "description": "You don't sit still or idle here either. This was a \"No Parking Tow Away Zone\" spotted at the Depew NY train station. The text was easy to replace with Helvetic",
+   "via": "category",
+   "distM": 86
+  },
+  {
+   "title": "Lake Shore Limited at Buffalo-Depew station, May 2004.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lake_Shore_Limited_at_Buffalo-Depew_station,_May_2004.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/20/Lake_Shore_Limited_at_Buffalo-Depew_station%2C_May_2004.jpg/960px-Lake_Shore_Limited_at_Buffalo-Depew_station%2C_May_2004.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Himsing at English Wikipedia",
+   "captured": "Taken on 2",
+   "shows": "exterior",
+   "description": "A heritage fleet diner on a Lake Shore Limited train at Buffalo-Depew station in 2004. This car was originally New York Central #452, part of a set of 17 grill-",
+   "via": "category"
+  },
+  {
+   "title": "Platform at Buffalo-Depew station, May 2004.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Platform_at_Buffalo-Depew_station,_May_2004.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/Platform_at_Buffalo-Depew_station%2C_May_2004.jpg/960px-Platform_at_Buffalo-Depew_station%2C_May_2004.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Himsing at English Wikipedia",
+   "captured": "Taken on 2",
+   "shows": "platform",
+   "description": "Platform at Buffalo-Depew station in May 2004",
+   "via": "category"
+  },
+  {
+   "title": "NYC 999 plaque at Buffalo-Depew station, May 2004.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:NYC_999_plaque_at_Buffalo-Depew_station,_May_2004.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/NYC_999_plaque_at_Buffalo-Depew_station%2C_May_2004.jpg/960px-NYC_999_plaque_at_Buffalo-Depew_station%2C_May_2004.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2272,
+   "height": 1704,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Himsing at English Wikipedia",
+   "captured": "12 June 20",
+   "shows": "exterior",
+   "description": "Buffalo-Depew on 22 May 2004",
+   "via": "category"
+  },
+  {
+   "title": "Buffalo-Depew Station - December 2014.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Buffalo-Depew_Station_-_December_2014.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cb/Buffalo-Depew_Station_-_December_2014.jpg/960px-Buffalo-Depew_Station_-_December_2014.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5152,
+   "height": 3442,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Adam Moss",
+   "captured": "Taken on 2",
+   "shows": "exterior",
+   "description": "The Buffalo/Depew station in Depew, New York .",
+   "via": "category"
+  },
+  {
+   "title": "Lake Shore Limited at Buffalo–Depew station, September 2016.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lake_Shore_Limited_at_Buffalo%E2%80%93Depew_station,_September_2016.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Lake_Shore_Limited_at_Buffalo%E2%80%93Depew_station%2C_September_2016.jpg/960px-Lake_Shore_Limited_at_Buffalo%E2%80%93Depew_station%2C_September_2016.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2816,
+   "height": 1906,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "David Wilson from Oak Park, Illinois, USA",
+   "captured": "Taken on 3",
+   "shows": "exterior",
+   "description": "The eastbound Lake Shore Limited at Buffalo–Depew station in September 2016",
+   "via": "category"
+  },
+  {
+   "title": "Freight cars at Buffalo–Depew station, September 2016.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Freight_cars_at_Buffalo%E2%80%93Depew_station,_September_2016.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Freight_cars_at_Buffalo%E2%80%93Depew_station%2C_September_2016.jpg/960px-Freight_cars_at_Buffalo%E2%80%93Depew_station%2C_September_2016.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2816,
+   "height": 2112,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "David Wilson from Oak Park, Illinois, USA",
+   "captured": "Taken on 3",
+   "shows": "exterior",
+   "description": "Tanker cars at Buffalo–Depew station in September 2016",
+   "via": "category"
+  },
+  {
+   "title": "Buffalo-Depew station platform, December 2014 (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Buffalo-Depew_station_platform,_December_2014_(1).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Buffalo-Depew_station_platform%2C_December_2014_%281%29.jpg/960px-Buffalo-Depew_station_platform%2C_December_2014_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2746,
+   "height": 1863,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Adam Moss from East Amherst, New York, United States",
+   "captured": "Taken on 2",
+   "shows": "platform",
+   "description": "Buffalo-Depew station in December 2014",
+   "via": "category"
+  },
+  {
+   "title": "There Goes Tomorrow (8849187823).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:There_Goes_Tomorrow_(8849187823).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/There_Goes_Tomorrow_%288849187823%29.jpg/960px-There_Goes_Tomorrow_%288849187823%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2534,
+   "height": 1899,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "cogdogblog",
+   "captured": "2013-05-26",
+   "shows": "area",
+   "description": "a little farther down the line",
+   "via": "geosearch"
+  },
+  {
+   "title": "Holiday Twin Rinks - Cheektowaga, NY.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Holiday_Twin_Rinks_-_Cheektowaga,_NY.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/Holiday_Twin_Rinks_-_Cheektowaga%2C_NY.jpg/960px-Holiday_Twin_Rinks_-_Cheektowaga%2C_NY.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4912,
+   "height": 2760,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Jfvoll",
+   "captured": "Taken on 2",
+   "shows": "interior",
+   "description": "Interior of the Holiday Twin Rinks in Cheektowaga, NY. Buffalo Regals hosting the Niagara Falls Canucks on October 21, 2017.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Depew, NY - 20190101 - \"Look to the Cookie\".jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Depew,_NY_-_20190101_-_%22Look_to_the_Cookie%22.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Depew%2C_NY_-_20190101_-_%22Look_to_the_Cookie%22.jpg/960px-Depew%2C_NY_-_20190101_-_%22Look_to_the_Cookie%22.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andre Carrotflower",
+   "captured": "Taken on 1",
+   "shows": "street",
+   "description": "The ominous-looking afternoon sky on 1st January 2019 in Depew, New York, as seen from the parking lot of Wegmans supermarket on Dick Road.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Depew, NY - 20190506 - \"The Struggle\".jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Depew,_NY_-_20190506_-_%22The_Struggle%22.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/Depew%2C_NY_-_20190506_-_%22The_Struggle%22.jpg/960px-Depew%2C_NY_-_20190506_-_%22The_Struggle%22.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andre Carrotflower",
+   "captured": "Taken on 6",
+   "shows": "street",
+   "description": "The sun breaks through a matrix of puffy clouds in the afternoon sky on 6th May, as seen from the parking lot of Wegmans supermarket on Dick Road, Depew, New Yo",
+   "via": "geosearch"
+  },
+  {
+   "title": "Bellevue Hotel, Cheektowaga, New York - 20191106.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bellevue_Hotel,_Cheektowaga,_New_York_-_20191106.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/16/Bellevue_Hotel%2C_Cheektowaga%2C_New_York_-_20191106.jpg/960px-Bellevue_Hotel%2C_Cheektowaga%2C_New_York_-_20191106.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2927,
+   "height": 2195,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andre Carrotflower",
+   "captured": "Taken on 6",
+   "shows": "street",
+   "description": "Built c. 1881, the Bellevue Hotel (544 Como Park Boulevard) is the sole remnant of the glory days of the hamlet of Bellevue, within Cheektowaga, New York. In th",
+   "via": "geosearch"
+  },
+  {
+   "title": "Underground Railroad historic plaque in Cheektowaga, New York - 20191106.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Underground_Railroad_historic_plaque_in_Cheektowaga,_New_York_-_20191106.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Underground_Railroad_historic_plaque_in_Cheektowaga%2C_New_York_-_20191106.jpg/960px-Underground_Railroad_historic_plaque_in_Cheektowaga%2C_New_York_-_20191106.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3024,
+   "height": 4032,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andre Carrotflower",
+   "captured": "Taken on 6",
+   "shows": "street",
+   "description": "This historical marker at the northeast corner of Como Park Boulevard and Indian Road in Cheektowaga, New York marks the site of the home of Sterling and Sheldo",
+   "via": "geosearch"
+  },
+  {
+   "title": "Former Evangelical Church Home, Cheektowaga, New York - 20191229.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Former_Evangelical_Church_Home,_Cheektowaga,_New_York_-_20191229.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Former_Evangelical_Church_Home%2C_Cheektowaga%2C_New_York_-_20191229.jpg/960px-Former_Evangelical_Church_Home%2C_Cheektowaga%2C_New_York_-_20191229.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2422,
+   "height": 1816,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andre Carrotflower",
+   "captured": "Taken on 2",
+   "shows": "street",
+   "description": "The former Evangelical Church Home, 3350 Broadway, Cheektowaga, New York, December 2019. Founded in 1877 by a consortium of German-speaking churches of the Unit",
+   "via": "geosearch"
+  },
+  {
+   "title": "Scajaquada Creek in Cheektowaga, New York - 20200424.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Scajaquada_Creek_in_Cheektowaga,_New_York_-_20200424.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Scajaquada_Creek_in_Cheektowaga%2C_New_York_-_20200424.jpg/960px-Scajaquada_Creek_in_Cheektowaga%2C_New_York_-_20200424.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3691,
+   "height": 2768,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andre Carrotflower",
+   "captured": "Taken on 2",
+   "shows": "area",
+   "description": "As seen in April 2020: a footbridge over Scajaquada Creek in Cheektowaga, New York linking North Creek (right) and South Creek (left) Parks.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Social-distancing warning signage as seen during the COVID-19 pandemic, Reinstein Woods Nature Preserve, Cheektowaga, New York - 20201104.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Social-distancing_warning_signage_as_seen_during_the_COVID-19_pandemic,_Reinstein_Woods_Nature_Preserve,_Cheektowaga,_New_York_-_20201104.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/Social-distancing_warning_signage_as_seen_during_the_COVID-19_pandemic%2C_Reinstein_Woods_Nature_Preserve%2C_Cheektowaga%2C_New_York_-_20201104.jpg/960px-Social-distancing_warning_signage_as_seen_during_the_COVID-19_pandemic%2C_Reinstein_Woods_Nature_Preserve%2C_Cheektowaga%2C_New_York_-_20201104.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2320,
+   "height": 3094,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andre Carrotflower",
+   "captured": "Taken on 4",
+   "shows": "area",
+   "description": "Warning signs and orange cones aid in the enforcement of COVID-19 social distancing regulations at Reinstein Woods Nature Preserve, Cheektowaga, New York, Novem",
+   "via": "geosearch"
+  },
+  {
+   "title": "2022 USDA NAIP 4-Band 8 Bit Imagery, New York – m 4207803 sw 17 060 20221109.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:2022_USDA_NAIP_4-Band_8_Bit_Imagery,_New_York_%E2%80%93_m_4207803_sw_17_060_20221109.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/2022_USDA_NAIP_4-Band_8_Bit_Imagery%2C_New_York_%E2%80%93_m_4207803_sw_17_060_20221109.tif/lossless-page1-960px-2022_USDA_NAIP_4-Band_8_Bit_Imagery%2C_New_York_%E2%80%93_m_4207803_sw_17_060_20221109.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 9490,
+   "height": 12470,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "2022",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von New York aus 2022 über das NAIP der USDA.",
+   "via": "geosearch"
+  },
+  {
+   "title": "M 4207803 sw 17 h 20150529.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4207803_sw_17_h_20150529.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/M_4207803_sw_17_h_20150529.tif/lossless-page1-960px-M_4207803_sw_17_h_20150529.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 11782,
+   "height": 15360,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von den Küsten New Yorks (US-Bundesstaat) 2015 über das NAIP des USDA.",
+   "via": "geosearch"
+  },
+  {
+   "title": "M 4207803 sw 17 1 20171002.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4207803_sw_17_1_20171002.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0f/M_4207803_sw_17_1_20171002.tif/lossless-page1-960px-M_4207803_sw_17_1_20171002.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5891,
+   "height": 7680,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von New York 2017 über das NAIP des USDA.",
+   "via": "geosearch"
+  },
+  {
+   "title": "WG2025.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:WG2025.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/WG2025.jpg/960px-WG2025.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4284,
+   "height": 5712,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "Dekema",
+   "captured": "2025-11-28",
+   "shows": "landmark",
+   "description": "Walden Galleria Black Friday 2025",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "WV Cheektowaga Pagebanner New.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:WV_Cheektowaga_Pagebanner_New.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e2/WV_Cheektowaga_Pagebanner_New.jpg/960px-WV_Cheektowaga_Pagebanner_New.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 576,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andre Carrotflower",
+   "captured": "2019-09-15",
+   "shows": "landmark",
+   "description": "The Walden Galleria as seen from the top of the Interstate 90 overpass over Galleria Drive. For use as pagebanner on the Cheektowaga article on Wikivoyage.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Walden Galleria as seen from eastbound NYS Thruway, Cheektowaga, New York - 20190915.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Walden_Galleria_as_seen_from_eastbound_NYS_Thruway,_Cheektowaga,_New_York_-_20190915.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Walden_Galleria_as_seen_from_eastbound_NYS_Thruway%2C_Cheektowaga%2C_New_York_-_20190915.jpg/960px-Walden_Galleria_as_seen_from_eastbound_NYS_Thruway%2C_Cheektowaga%2C_New_York_-_20190915.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andre Carrotflower",
+   "captured": "2019-09-15",
+   "shows": "landmark",
+   "description": "The Walden Galleria as seen from the top of the Interstate 90 overpass over Galleria Drive. For use as source image for the new pagebanner on the Cheektowaga ar",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "NFTA Metro Bus 6 @ Walden Galleria, Cheektowaga, New York - 20211121.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:NFTA_Metro_Bus_6_@_Walden_Galleria,_Cheektowaga,_New_York_-_20211121.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/NFTA_Metro_Bus_6_%40_Walden_Galleria%2C_Cheektowaga%2C_New_York_-_20211121.jpg/960px-NFTA_Metro_Bus_6_%40_Walden_Galleria%2C_Cheektowaga%2C_New_York_-_20211121.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3958,
+   "height": 2374,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andre Carrotflower",
+   "captured": "2021-11-21",
+   "shows": "landmark",
+   "description": "An NFTA Metro Bus #6 lays over at the eastern terminus of its route - the parking lot of the Walden Galleria shopping mall in Cheektowaga, New York - as seen on",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "NFTA Metro Bus 46 @ Walden Galleria, Cheektowaga, New York - 20220708.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:NFTA_Metro_Bus_46_@_Walden_Galleria,_Cheektowaga,_New_York_-_20220708.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/29/NFTA_Metro_Bus_46_%40_Walden_Galleria%2C_Cheektowaga%2C_New_York_-_20220708.jpg/960px-NFTA_Metro_Bus_46_%40_Walden_Galleria%2C_Cheektowaga%2C_New_York_-_20220708.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2857,
+   "height": 1711,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andre Carrotflower",
+   "captured": "2022-07-08",
+   "shows": "landmark",
+   "description": "An NFTA Metro Bus on route #46 passes the so-called \"Restaurant Row\" annex of the Walden Galleria Mall in Cheektowaga, New York as seen on a July 2022 evening. ",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "September 15, 2019- Walden Galleria as seen from eastbound lanes of the New York State Thruway, Cheektowaga, New York.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:September_15,_2019-_Walden_Galleria_as_seen_from_eastbound_lanes_of_the_New_York_State_Thruway,_Cheektowaga,_New_York.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/September_15%2C_2019-_Walden_Galleria_as_seen_from_eastbound_lanes_of_the_New_York_State_Thruway%2C_Cheektowaga%2C_New_York.jpg/960px-September_15%2C_2019-_Walden_Galleria_as_seen_from_eastbound_lanes_of_the_New_York_State_Thruway%2C_Cheektowaga%2C_New_York.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 1863,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "André Carrotflower",
+   "captured": "2019-09-15",
+   "shows": "landmark",
+   "description": "A panoramic view of the Walden Galleria as seen from the top of the Interstate 90 overpass over Galleria Drive in Cheektowaga, New York. Western New York's larg",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "2022 USDA NAIP 4-Band 8 Bit Imagery, New York – m 4207802 se 17 060 20221109.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:2022_USDA_NAIP_4-Band_8_Bit_Imagery,_New_York_%E2%80%93_m_4207802_se_17_060_20221109.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/2022_USDA_NAIP_4-Band_8_Bit_Imagery%2C_New_York_%E2%80%93_m_4207802_se_17_060_20221109.tif/lossless-page1-960px-2022_USDA_NAIP_4-Band_8_Bit_Imagery%2C_New_York_%E2%80%93_m_4207802_se_17_060_20221109.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 9480,
+   "height": 12460,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "2022",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von New York aus 2022 über das NAIP der USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "M 4207802 se 17 h 20150529.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4207802_se_17_h_20150529.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/M_4207802_se_17_h_20150529.tif/lossless-page1-960px-M_4207802_se_17_h_20150529.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 11772,
+   "height": 15352,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von den Küsten New Yorks (US-Bundesstaat) 2015 über das NAIP des USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "M 4207802 se 17 1 20171002.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4207802_se_17_1_20171002.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/M_4207802_se_17_1_20171002.tif/lossless-page1-960px-M_4207802_se_17_1_20171002.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5886,
+   "height": 7676,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von New York 2017 über das NAIP des USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Como Lake Park, Lancaster, New York - 20210627 - 03 (Lancaster Lighthouse).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Como_Lake_Park,_Lancaster,_New_York_-_20210627_-_03_(Lancaster_Lighthouse).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/Como_Lake_Park%2C_Lancaster%2C_New_York_-_20210627_-_03_%28Lancaster_Lighthouse%29.jpg/960px-Como_Lake_Park%2C_Lancaster%2C_New_York_-_20210627_-_03_%28Lancaster_Lighthouse%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2932,
+   "height": 1759,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andre Carrotflower",
+   "captured": "Taken on 2",
+   "shows": "landmark",
+   "description": "The charming, purely decorative Lancaster Lighthouse at the northwest corner of Como Lake Park in Lancaster, New York, as seen in June 2021. Situated on a pair ",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "View from Broadway bridge over Cayuga Creek, Lancaster, New York - 20230112.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:View_from_Broadway_bridge_over_Cayuga_Creek,_Lancaster,_New_York_-_20230112.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/View_from_Broadway_bridge_over_Cayuga_Creek%2C_Lancaster%2C_New_York_-_20230112.jpg/960px-View_from_Broadway_bridge_over_Cayuga_Creek%2C_Lancaster%2C_New_York_-_20230112.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 2268,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andre Carrotflower",
+   "captured": "2023-01-12",
+   "shows": "skyline",
+   "description": "As seen in Lancaster, New York on a January 2023 afternoon, this view looks north along Cayuga Creek from the Broadway bridge toward the newly redeveloped West ",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Mount Calvary Cemetery, Cheektowaga, New York - 20210518.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mount_Calvary_Cemetery,_Cheektowaga,_New_York_-_20210518.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/Mount_Calvary_Cemetery%2C_Cheektowaga%2C_New_York_-_20210518.jpg/960px-Mount_Calvary_Cemetery%2C_Cheektowaga%2C_New_York_-_20210518.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andre Carrotflower",
+   "captured": "Taken on 1",
+   "shows": "skyline",
+   "description": "A view over tombstones set on a low hill looking toward the clock tower at Mount Calvary Cemetery in Cheektowaga, New York, as seen on a warm and sunny May 2021",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Como Lake Park, Lancaster, New York - 20210627 - 04 (View from bridge over Cayuga Creek).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Como_Lake_Park,_Lancaster,_New_York_-_20210627_-_04_(View_from_bridge_over_Cayuga_Creek).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Como_Lake_Park%2C_Lancaster%2C_New_York_-_20210627_-_04_%28View_from_bridge_over_Cayuga_Creek%29.jpg/960px-Como_Lake_Park%2C_Lancaster%2C_New_York_-_20210627_-_04_%28View_from_bridge_over_Cayuga_Creek%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andre Carrotflower",
+   "captured": "Taken on 2",
+   "shows": "skyline",
+   "description": "View from a wooden footbridge over Cayuga Creek leading to one of the two islands that make up Como Lake Park in Lancaster, New York, as seen in June 2021. Situ",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "St. Stanislaus Cemetery overview, Cheektowaga, New York - 20221013.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:St._Stanislaus_Cemetery_overview,_Cheektowaga,_New_York_-_20221013.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/St._Stanislaus_Cemetery_overview%2C_Cheektowaga%2C_New_York_-_20221013.jpg/960px-St._Stanislaus_Cemetery_overview%2C_Cheektowaga%2C_New_York_-_20221013.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2346,
+   "height": 1418,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andre Carrotflower",
+   "captured": "2022-10-13",
+   "shows": "skyline",
+   "description": "A view over St. Stanislaus Roman Catholic Cemetery on Pine Ridge Road in Cheektowaga, New York, as seen on an October 2022 evening. The first Polish-American ce",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Reinstein Woods - 20190731 - 04 panorama.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Reinstein_Woods_-_20190731_-_04_panorama.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/Reinstein_Woods_-_20190731_-_04_panorama.jpg/960px-Reinstein_Woods_-_20190731_-_04_panorama.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 16382,
+   "height": 3724,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andre Carrotflower",
+   "captured": "2019-07-31",
+   "shows": "skyline",
+   "description": "A panoramic view of the Lily Pond at Reinstein Woods Nature Preserve from its west end.",
+   "via": "geosearch-10km",
+   "distM": 2165
+  },
+  {
+   "title": "20190621 - 04 - Reinstein Memorial Library.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20190621_-_04_-_Reinstein_Memorial_Library.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/20190621_-_04_-_Reinstein_Memorial_Library.jpg/960px-20190621_-_04_-_Reinstein_Memorial_Library.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2016,
+   "height": 1512,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andre Carrotflower",
+   "captured": "Taken on 2",
+   "shows": "skyline",
+   "description": "Anna M. Reinstein Memorial Library, view from entrance to parking lot off Greenleaf Lane.",
+   "via": "geosearch-10km",
+   "distM": 4815
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "Cab Ride From Buffalo Depew to Niagara Falls Circa Late 1990's",
+   "url": "https://www.youtube.com/watch?v=EeZNSj2t3HQ",
+   "channel": "Niagara Frontier Chapter - NRHS",
+   "length": "47:31",
+   "published": "6y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "departure: platform, station throat and first kilometres (inferred from the title)",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=EeZNSj2t3HQ&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Buffalo Waterfront NY 4K 🌊 | Walking Tour of Canalside & Lake Erie Views",
+   "url": "https://www.youtube.com/watch?v=FaHx6CiTk-k",
+   "channel": "Mandry_Trip",
+   "length": "23:11",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=FaHx6CiTk-k&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "A Tour of Depew Buffalo Amtrak Station",
+   "url": "https://www.youtube.com/watch?v=6yfubKR8VKM",
+   "channel": "Sean Bleaking",
+   "length": "3:06",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=6yfubKR8VKM&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Buffalo NY Downton Skyline & Erie Basin Marina - DJI Mavic Air - November 4th 2018",
+   "url": "https://www.youtube.com/watch?v=RHgXgLCSX8I",
+   "channel": "Nate Fanaro",
+   "length": "10:08",
+   "published": "8y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=RHgXgLCSX8I&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Buffalo N.Y. from the air - Drone video Buffalo Waterfront and Central Terminal",
+   "url": "https://www.youtube.com/watch?v=Pcpi1_h65xs",
+   "channel": "Peter J. Cimino",
+   "length": "1:46",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=Pcpi1_h65xs&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "USGS 3D Elevation Program (lidar point clouds and DEMs)",
+    "url": "https://www.usgs.gov/3d-elevation-program",
+    "licence": "US public domain",
+    "use": "may be used freely",
+    "lod": "lidar point clouds"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Mahishasurmardini",
+    "url": "https://sketchfab.com/3d-models/none-48b24fd4e35d426e80aa78c26010aaf5",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "jebennettVCU",
+    "published": "2024-07-18",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Thai water buffalo vessel, c. 1000 BCE",
+    "url": "https://sketchfab.com/3d-models/none-6865dfe0972f46f2ba133ebc9e993fd8",
+    "licence": "CC0 Public Domain",
+    "downloadable": true,
+    "author": "artsmia",
+    "published": "2020-08-24",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Buffalo Crag",
+    "url": "https://sketchfab.com/3d-models/none-ba21384580bb470d91d9fa0a329112e9",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "outsider",
+    "published": "2017-06-04",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Glory Hole - Buffalo National River",
+    "url": "https://sketchfab.com/3d-models/none-248a0efdb98a4345b872c378d3ab67d0",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "viruelle3D",
+    "published": "2020-04-05",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Buffalo Construction Site -RAWscan",
+    "url": "https://sketchfab.com/3d-models/none-2c28c51902314f6d9c0a6695ea54c2de",
+    "licence": "CC Attribution-NonCommercial",
+    "downloadable": true,
+    "author": "spogna",
+    "published": "2019-02-20",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Buffalo City Orbital",
+    "url": "https://sketchfab.com/3d-models/none-47c622e4300e4a15b959db07161e6b78",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "Binkley-Piratepants",
+    "published": "2021-08-02",
+    "kind": "model"
+   },
+   {
+    "name": "Scene01 Buffalo Kitchen",
+    "url": "https://sketchfab.com/3d-models/none-fc605af4727643b1ad54b207d5033459",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "huiler",
+    "published": "2022-12-05",
+    "kind": "model"
+   },
+   {
+    "name": "Buffalo Skull Diorama",
+    "url": "https://sketchfab.com/3d-models/none-1e2b22674025433eb71a44da3a9ea09d",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "PeterGaldik",
+    "published": "2020-04-30",
+    "kind": "model"
+   },
+   {
+    "name": "African Buffalo",
+    "url": "https://sketchfab.com/3d-models/none-10430df80e6446f2a77cb0ba93ed5cd1",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "kenchoo",
+    "published": "2024-03-13",
+    "kind": "model"
+   },
+   {
+    "name": "Water Buffalo",
+    "url": "https://sketchfab.com/3d-models/none-52704a4f28eb437694affaed27dec3cb",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "kenchoo",
+    "published": "2024-02-17",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/42.9073312/-78.7266268",
+  "overture": "https://explore.overturemaps.org/#16.5/42.9073312/-78.7266268",
+  "googleEarth3d": "https://earth.google.com/web/@42.9073312,-78.7266268,205a,1500d,35y,81h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/42.9073312/-78.7266268",
+  "mapillary": "https://www.mapillary.com/app/?lat=42.9073312&lng=-78.7266268&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/42.9073312/-78.7266268",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Buffalo-Depew%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Buffalo%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Buffalo-Depew%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Buffalo-Depew&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

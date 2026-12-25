@@ -52,7 +52,8 @@ export const STATION_KIT_IDS: readonly string[] = [
   'poughkeepsie',
   'albany-rensselaer',
   'syracuse',
-  'rochester'
+  'rochester',
+  'buffalo-depew'
 ]
 
 // Districts retain the playable yard and its platform furniture. Some also
@@ -118,7 +119,7 @@ export function hasStationKit(id: string): boolean {
 }
 
 /** Stations shipping a sculpted Pack v2 `hero-station.glb` (authoritative source is `StationPackLoader.entry(id)?.files.hero`). */
-export const HERO_STATION_IDS: readonly string[] = ['zurich-hb', 'boston-south', 'new-haven-union', 'providence', 'poughkeepsie', 'albany-rensselaer', 'syracuse', 'rochester']
+export const HERO_STATION_IDS: readonly string[] = ['zurich-hb', 'boston-south', 'new-haven-union', 'providence', 'poughkeepsie', 'albany-rensselaer', 'syracuse', 'rochester', 'buffalo-depew']
 
 export function kitDrawsStationHouse(id: string): boolean {
   return hasStationKit(id) && !STATION_DISTRICT_IDS.includes(id)

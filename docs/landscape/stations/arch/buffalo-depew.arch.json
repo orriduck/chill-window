@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "id": "buffalo-depew",
+  "name": "Buffalo-Depew",
+  "tier": "tier1-landmark",
+  "layout": "through",
+  "routeStationNumber": 155,
+  "travelBearingDeg": 81.1,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 4,
+  "realPlatformCount": 1,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "concrete",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformHeightRealM": 0.45,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -160,
+    "alongMaxM": 116,
+    "leftMinM": -36,
+    "leftMaxM": 8
+  },
+  "excludeBoxes": [
+    { "name": "depew_headhouse", "alongMin": -17.0, "alongMax": 19.0, "leftMin": -35.0, "leftMax": -16.5 },
+    { "name": "depew_south_canopies", "alongMin": -66.0, "alongMax": 236.0, "leftMin": -12.5, "leftMax": -2.5 },
+    { "name": "platform0", "alongMin": -160.0, "alongMax": 60.0, "leftMin": 1.65, "leftMax": 7.8 }
+  ],
+  "headhouse": {
+    "osmId": "way/93551693",
+    "architect": "Amtrak Standard Stations Program (Type 300B, Buffalo-Depew)",
+    "inceptionYear": 1979,
+    "style": "Late-1970s Amtrak Standard Stations Program modernist red-brown brick and bronze-steel suburban terminal with cantilevered flat fascia roof overhang, central raised clerestory daylight monitor, glazed drop-off canopy, covered south breezeway, elevated glazed track skybridge, and full-length Amtrak platform canopies",
+    "plinthDepthM": -2.4,
+    "eaveM": 4.8,
+    "roofTopM": 6.4,
+    "skylightMonitorTopM": 8.4
+  },
+  "signageAndFurniture": {
+    "operator": "Amtrak",
+    "signPhotoRef": "Wikimedia Commons: Category:Buffalo–Depew station"
+  }
+}
