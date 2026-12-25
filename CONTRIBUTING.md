@@ -118,6 +118,8 @@ npx wrangler deploy --dry-run   # Verify Cloudflare Workers Static Assets packag
 
 GitHub Actions (`.github/workflows/ci.yml`) runs the gates of `npm run verify:release -- --ci` on every pull request and push to `main`, without a GPU, in two jobs side by side: `tests` (only the `core` group, `npm run test:ci`) and `build` (every other gate, and the bake of the station packs when their inputs change). The job `release-guard` passes only when both pass. The browser checks and `npm run bench:lighting` need real WebGPU, so run them locally before a release and before and after lighting changes.
 
+Before and after a change of land, streets, bridges, houses, a station kit or a line, run the open-line inspector, `node tools/station-refs/suspects.mjs --line <station>|all`. It lists the faults of every open leg in about 50 s, without a browser. How to compare: [`docs/landscape/areas/CHECKS.md`](docs/landscape/areas/CHECKS.md).
+
 A weekly workflow (`.github/workflows/audit-loop.yml`) runs `npm run audit:loop`, the headless world audit every 2 km around the whole loop, and every test group with `AUDIT_ALL=1`. Some tests look at a sample of the stations; with `AUDIT_ALL=1` they look at all of them.
 
 `npm run docs:sync` regenerates the marked sections of `README.md`, `AGENTS.md` and this file from code; CI fails when they drift.

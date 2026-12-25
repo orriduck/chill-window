@@ -47,6 +47,10 @@ npm run packs:bake
 npx vitest run src/__tests__/stations/
 npm run check:packs
 
+# Station list, then the open legs on both sides: a kit, its ground and its streets meet the open line at 2 km and 10.5 km
+node tools/station-refs/suspects.mjs <id>
+node tools/station-refs/suspects.mjs --line <first station of the leg>   # before and after: docs/landscape/areas/CHECKS.md
+
 # Muted WebGPU visual & streaming verification (wrap in GPU lock when concurrent workers run)
 npm run build
 node scripts/probe-station-packs.mjs ride-<id>      # real time from 34 km before the stop: some minutes
@@ -82,6 +86,15 @@ node scripts/probe-station-packs.mjs ride-<id>      # real time from 34 km befor
 - Ground follows building cover: no building near keeps the land, under 10 % cover is garden, more is paving. `gardenCover` changes that limit for a small town.
 - Four buildings and no trees left a bare field at -1,790 m under the 2 km city mask. Keep the regional land beyond the first row ([Jinghu](../../../docs/landscape/stations/studies/jinghu.md)).
 - Move or remove houses in the source kit, not only in the bake: the streamed kit must agree ([Penn west](../../../docs/landscape/stations/studies/penn-west.md)).
+
+**Streets of the open line** (`legroads.py`, `legcrossings.py`; `src/world/stations/legRoads.ts`, `legCrossings.ts`). They start 2 km from the stop. The inspector measures them; it does not measure the streets of the kit.
+- **Fix the data or the builder, never one street.** The kind of the row says where to look ([`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md), "The inspector of the open line").
+- A street that crosses the line has two owners: `legroads.py` leaves out the part that `legcrossings.py` draws. Run both, `legcrossings.py` first.
+- The map tag `bridge=yes` travels with each street. `prepareRoadTileLayout` solves the deck heights between the two banks, with room for the street below. A line that was baked before #598 has no such tag: bake its streets again.
+- Ramps, gaps up to 12.5 m and changes of width on a motorway are closed by `buildTownRoadJunctions`.
+- A change here goes to all lines: run `--line all`.
+
+**Signals and crossings.** `placeSignals` puts a pole on the outer kerb behind the stop line, clear of all lanes, junctions and crossings, 5 m or more from the next one. A crossing on a stub, or in a junction, is left out.
 
 **Buildings.**
 - Station buildings count 4.0 m per level (median of 122 OSM stations), houses 3.2 m. `building:part` rows can cover only a part: draw the whole outline, then the parts that rise above it. Keep a generated roof inside the OSM height.
@@ -126,7 +139,7 @@ Every station comes as one pack with a hash in its path, loaded ahead of the tra
 ```text
 public/packs/index.json                  id, position, path, hash, sizes, files   (Cache-Control: no-cache)
 public/packs/stations/<id>/<hash>/       manifest.json, kit.json, scene.glb, terrain.bin, track.bin,
-                                         roads.png, hero-station.glb              (immutable, one year)
+                                         roads.png, hero-station.glb, landmarks.glb   (immutable, one year)
 ```
 
 | Step | When |

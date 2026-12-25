@@ -50,7 +50,14 @@ Near every kit station, the continuous spline follows the real OSM main-line tra
 | **Yard Ladder & Kit Rails** | `src/stations/yardTrackGraph.ts`, `yardTrackGeometry.ts`, `src/world/stations/kitTrackGraph.ts` | See [`track-tool`](../track-tool/SKILL.md). Main ballast envelope `MAIN_BALLAST_LEFT = [-DOUBLE_TRACK_SPACING_M - 4.8, 4.5]`; road overpasses set `KIT_ROAD_FLAG_NO_BALLAST_CUT = 32` (`RAIL_CLEARANCE_M = 6.5 m`) so bridges do not cut ballast or get cut by it. Kit 3D rails `< 150 m` (`RAIL_3D_MAX_M`) (`metalness = 0.3`), 3D sleepers `< 25 m`. |
 | **Ballast & Sleepers** | `src/world/trackBedPattern.ts`, `src/world/trackside/sleepers.ts`, `src/world/lineTracks.ts` | Ballast from the licensed scan at real stone size, grey granite with rust beside the rails (`ballastSurface`, rules in [`track-tool`](../track-tool/SKILL.md)); flat cess strip `+5 cm` above corridor ground for a clean toe line. `SLEEPER_PITCH_M = 0.6`, `SLEEPER_WIDTH_M = 0.26`, `SLEEPER_HALF_LENGTH_M = 1.3`, `MAX_SLEEPERS = 4_800`; 3D sleepers fade `60–90 m` into `fwidth`-filtered bed pattern. Offset the parallel track horizontally before banking either bed about its own centre. Keep both beds above the bridge deck and preserve sleeper phase through a reversal. North America (`us`) uses timber (`#4e3b2e`), all others concrete (`#aeaeaa`). |
 | **Signals & Signs** | `src/world/trackside/TracksideSignals.ts`, `signalStyles.ts`, `TracksideSigns.ts` | `BLOCK_SIGNAL_SPACING_M = 1500`, `SIGNAL_PHASE_M = 30` (midway between `30 m` catenary portals), `MAST_LAT_M = 3.1`, home `-630 m`, distant `-1830 m`, starter `+330 m`, station block clear `2400 m`. Shared pooled `InstancedMesh` per signal family + 1 emissive lamp mesh (`toneMapped = false`). |
-| **Bridges, Tunnels & Crossings** | `src/world/WorldStructures.ts`, `WorldSpline.ts`, `GlobalRailNetwork.ts` | Animated level-crossing gates + alternating lamps (`AnimatedCrossing`), masonry/steel viaducts, box-girder bridges (`BoxGirderBridge.ts` in Jiangnan), mountain & subsea tunnels (`subsea-tunnel` legs), snow sheds. |
+| **Bridges, tunnels and crossings of a measured line** (all open legs) | `src/world/regions/LegStructures.ts`, `src/world/crossings.ts`, `src/world/stations/legCrossings.ts` | They come from the map and the survey: `legcrossings.py` writes the data, `crossings.ts` cuts the land, `legCrossings.ts` builds decks, abutments, piers and barriers. No made-up level crossing, viaduct or tunnel stands there (#592). |
+| **The same on every other line** | `src/world/WorldStructures.ts`, `WorldSpline.ts`, `GlobalRailNetwork.ts` | Made up from the route: animated level-crossing gates (`AnimatedCrossing`), viaducts, box-girder bridges (`BoxGirderBridge.ts` in Jiangnan), mountain and subsea tunnels, snow sheds. |
+
+**Bridges on a measured line.**
+
+- **The bridge data draws nothing by itself.** A row in `profile.bridges` without a crossing under it is a bank, and the inspector lists it as `bridge-as-bank`. A bank is right where the map shows nothing under a short bridge; a long one over water or a valley is a fault.
+- **All parts keep out of the train:** 1.62 m to each side, 0.12 to 5.6 m over the rail, on both tracks. A pier, abutment or wall stands along the track, not across the street: on a skewed bridge it reaches into the rails.
+- The bake does not see these bridges. The inspector does (`thing-in-train`): run it after each change of a crossing, a trace, a rail height or this code.
 
 ---
 
@@ -66,6 +73,9 @@ npm run packs:bake
 # Mandatory rail & routing test suite (pure Node / Vitest, no GPU)
 npx vitest run src/__tests__/track/ src/__tests__/core/terminus.test.ts \
   src/__tests__/stations/stationRings.test.ts src/__tests__/ui/worldMapData.test.ts
+
+# Open line, both sides of the station: before and after (docs/landscape/areas/CHECKS.md, "The inspector of the open line")
+node tools/station-refs/suspects.mjs --line <first station of the leg> --json /tmp/after.json
 
 # Muted visual verification of track joins (dev server required for /src imports)
 npx vite --port 5297 &
@@ -83,7 +93,7 @@ node scripts/probe-track-joins.mjs --url http://127.0.0.1:5297/ --station <id> -
 5. **XML-safe shot labels (`probe-track-joins.mjs`):** Avoid `&` in `--shots` labels; labels embed directly into an SVG string parsed by `sharp`.
 6. **A measured line is right only where the plan lies on the surveyed track.** A small `max` in the trace does not show this: Zürich ran 229 m beside the survey with a clean trace, and the ride looked right. Compare plan and survey every 100 m, with the frame of `tools/station-refs/lib/geo.mjs`. A flat 111,320 m per degree is 3.5 m off at 13 km.
 7. **Via points of `LINE_VIA`:** take exact nodes of the surveyed track. A node of the track beside it gives "no real outbound line", or a plan 10 m off through a station.
-8. **Order after a retrace** of a line with a survey: `track --only` > `rails` > `kit` > `trackside.py` > `trackCuts.mjs` > `legcrossings.py` > `legroads.py` > `lines.mjs` > `bake.mjs --jobs 6`. A step left out shows as tracks beside their own ground.
+8. **Order after a retrace** of a line with a survey: `track --only` > `rails` > `kit` > `trackside.py` > `trackCuts.mjs` > `legcrossings.py` > `legroads.py` > `lines.mjs` > `bake.mjs --jobs 6`. A step left out shows as tracks beside their own ground, and as many new rows in the inspector.
 9. **A retrace turns the world behind it.** Far pictures can shift a little. Compare the near things: rail height, shore, houses, crossings.
 10. **A short leg zooms the Itinerary map very far in (`useMapView.ts`, `RouteAtlasModal.tsx`).** Freeport to Brunswick (14 km) shows the world at about 1,000 px per map unit. The GPU then draws a whole circle, or dashes a whole path, even where only a piece of it is in view, and the map stutters while the main thread is idle. Draw a parallel with `parallelNear`, and give each leg its own path. After you open a short leg or add a map layer, take a browser profile of a click between its stations: the `GPUTask` time for each frame must be about that of Sargans to Innsbruck.
 

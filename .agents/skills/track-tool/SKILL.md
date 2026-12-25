@@ -104,7 +104,7 @@ Running lines: while the train rides, about 1 ms per frame, 1 ms for a tile. The
 
 `trackAnchoring.test.ts` lays the running lines at every tenth stop, and at all stops in the weekly run. It fails on a crossed sleeper, a step or a bed over a rail.
 
-A fault that is not in `tools/station-packs/trackKnown.json` stops the bake. The list may get shorter, never longer. `node tools/station-packs/trackCheck.mjs` prints all faults in about 45 s; `--write` writes the list anew, so use it only after you have removed a fault.
+A fault that is not in `tools/station-packs/trackKnown.json` stops the bake. The list may get shorter, never longer. `node tools/station-packs/trackCheck.mjs` prints all faults in about 50 s; `--write` writes the list anew, so use it only after you have removed a fault.
 
 Causes of the rows that are left:
 
@@ -157,6 +157,7 @@ Look at a join: `node scripts/probe-track-joins.mjs --url <dev server> --station
 - New tracks beside a finished line meet things made for an empty bank: deck ends, banks up to a deck, stairs, masts, railings, tunnel mouths. Look at each one, from the seat and from above.
 - A railing beside the line has two builders: `buildLineBridges` in the bake and the guardrail in `RailwayContinuity`. Change both.
 - The ground model has no roofs and no bridges. Over a cover or a street it gives the lower level, and the tracks sink. Take the roof (`coverRoof`), or the line height at an opening (`onBridge`).
+- The inspector of the open line (`suspects.mjs --line`) does not look at rails and ballast. It tells you when a new or moved track meets something else: a wall, a street edge or the land. Run it after a change of a running line or its second track.
 - A picture hides a pier that ends 1 m over the ground. Measure in the running game: the foot of each wall against the drawn land, a road or bed without an underside, a pier inside a track. Solid abutments and yard masts give false hits.
 - Ballast down to low ground beside the line hangs as a thin sheet. A deck (`span`) or a retaining wall (`wall`) must carry it.
 - `gl` and the kit placer count left of the train as positive. `lat` in crossings and trackside counts right as positive.

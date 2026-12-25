@@ -6,12 +6,12 @@ How to look, how to find suspicious places and how to check them: the commands o
 
 | Check | When | Reason |
 | --- | --- | --- |
-| Ride sweep, before and after | Each PR that changes a picture: the changed stretch. Whole stretch at the start and the end of a package | Found what fixed pictures missed: four tunnel mouths and a paved street over the tracks at Zürich (#512), a village in the lake (#523) |
-| Window-corridor overall alignment | End of Round 2 (Packages C/E), before Round 3 detail polish | Catches road/deck/water drift, wrong crossing levels, and 2 km 3D-to-SDF breaks before spending passes on materials or props (pilot: `providence-boston`) |
+| Ride sweep, before and after | Each PR that changes a picture: the changed stretch. At the end of a package the city end of the leg, tunnel mouths, covers and one place each 5 km. For geometry of the open line take the sheets of the inspector | Found what fixed pictures missed: four tunnel mouths and a paved street over the tracks at Zürich (#512), a village in the lake (#523) |
+| **The inspector of the open line**, 50 s for all legs, 5 to 20 s for one | Each PR that changes land, streets, bridges, rivers, houses, a kit or a line: before the first change, after each package and pass, and on the last commit. Not for models, trees, signals or paint: it does not see them | A bridge wall stood across the rails between Boston and Portland, and nobody had looked there (#596) |
+| Real side, order and level of roads, decks and water, against map, photo and LiDAR | End of round 2 (packages C and E), before round 3 | The inspector compares the game with its own data only |
 | Corridor detail checks (bridges, markings, signals, levels, facades) | Round 3–4 when refining a station or approach | Covers bridge material mismatch, stray markings, mis-placed signals, interchange steps/clearances, and flat/repetitive facades |
 | Asset class & departure buffer | When adding materials, facade atlases, or changing dwell/departure speed | Ensures Shared/Leg caps ([`ASSET_LOADING.md`](../../ASSET_LOADING.md)) and smooth preload/compile during dwell + slow throat exit |
-| Suspicious places, rounds 4 and 5 | After each bake that changes data or shared code | Streets ran into the water and nobody had asked the map (#571, #573) |
-| Suspicious places of the open line, 50 s | After each change of a line, its streets, houses or land, before and after | A bridge wall stood across the rails between Boston and Portland (#596) |
+| Suspicious places of a station, rounds 4 and 5 | After each bake that changes data or shared code | Streets ran into the water and nobody had asked the map (#571, #573) |
 | Real heights: `npm run check:heights`, 3 s | Rounds 1 and 4, each change of a line, and before a station opens | The line to Portland was level for 311 km. The owner found it, no test did |
 | Clearance and tracks in the bake | Always: the bake runs them | Cost nothing extra and found old hits at 19 stations (#512) |
 | Test groups, types, budgets, release, docs | Once, before the PR: `npm run test:areas`, then `npm run verify:release -- --ci`. While you work, only the test files of the code you touch | GitHub runs only `core` ([rule](../../../AGENTS.md#tests)). Data changes broke tests far away (#503, #505) |
@@ -31,10 +31,11 @@ How to look, how to find suspicious places and how to check them: the commands o
 
 ### Red on `main`
 
-These end with an error on `main` too (seen 2026-12-24):
+These end with an error on `main` too (`audit:loop` seen 2026-12-25, the others 2026-12-24):
 
 - `verify:visual`, `verify:player` and `verify:regions`. Their limits of 220 draw calls and 850,000 triangles are older than the decision that the frame rate decides, and some reference pictures are old.
-- `audit:loop` on the leg from Zürich to Sargans: six paths that climb or turn beside the line, at 10.8, 27.1, 31.4, 66.9 (two) and 73.6 km. The ground at the edge of the bed is less than 1.5 m under the rail there. All other surveyed legs pass.
+- `audit:loop` on the leg from Zürich to Sargans: six paths that climb or turn beside the line, at 10.8, 27.1, 31.4, 66.9 (two) and 73.6 km. The ground at the edge of the bed is less than 1.5 m under the rail there.
+- `audit:loop` from Poughkeepsie to New York Penn: ten places under the city from 109.1 km on, "tunnel cover -6.72 m". From New York Penn to New Haven: two bridges at 10.2 km, less than 1.5 m free. The legs from Syracuse, Albany, New Haven and Providence pass. The ride past Boston South has a route of its own, which this script does not know.
 
 So `npm run verify:release` without `-- --ci` stops at the first of them and skips the rest. Run `-- --ci`, then run each browser check that your change needs on its own, on `main` and on your branch. Report only what is new, and the numbers that got worse.
 
@@ -87,36 +88,69 @@ node tools/station-refs/suspects.mjs <id> --kind bridge-on-water --limit 6 --she
 2. **Look.** `--sheet` puts three pictures side by side: the game from above, the game from the side, and a satellite picture of the same 180 m. `--at ALONG,LEFT` (more than once) shows places of your own, `--half 25` a close-up. The pictures are for the eye only: never copy or trace them, and keep them outside the repository.
 3. **Decide and fix:** round 5 of the method.
 
-Check the tool before you trust it: a house corner and a bridge end must meet in the two top views. Boston South has its own frame, and the first sheets were 70 m off. The list reads the kit of a station. The open line has a list of its own.
+Check the tool before you trust it: a house corner and a bridge end must meet in the two top views. Boston South has its own frame, and the first sheets were 70 m off. The list reads the kit of a station. The open line has a list of its own, the inspector below.
 
-## Suspicious places of the open line
+## The inspector of the open line
 
 *Fault:* between the stations a bridge wall stood across the rails and a river ran over them. Nobody had looked there: the lists read stations, and a ride is too long to watch.
 
+`suspects.mjs --line` builds each open leg in node with the code of the game and measures the land, the streets and the houses that the game draws, up to 600 m from the line. It needs no build and no bake. [`area-design`](../../../.agents/skills/area-design/SKILL.md) says when to run it.
+
 ```sh
 node tools/station-refs/suspects.mjs --line boston-south                     # one leg, by its first station
-node tools/station-refs/suspects.mjs --line all --json /tmp/line.json        # all 12 open legs, 50 s on an M-series Mac
-node tools/station-refs/suspects.mjs --line boston-south --kind street-gap --limit 6 --sheet /tmp/line
-node tools/station-refs/suspects.mjs --line boston-south --open 1            # stand at place 1 of the list, muted
-node tools/station-refs/suspects.mjs --line boston-south --at 48.66,0 --open 1
+node tools/station-refs/suspects.mjs --line all --json /tmp/before.json      # all 12 open legs, 50 s on an M-series Mac
+node tools/station-refs/suspects.mjs --line boston-south --from 40 --to 60   # 20 km of a leg, while you work on them
+node tools/station-refs/suspects.mjs --line boston-south --each 3 --limit 60 # the worst 3 of each kind
 ```
 
-It builds each leg in node with the code of the game and measures the land, the streets and the houses that the game draws, up to 600 m from the line. Each row has the leg, the km from its first stop, the side, the kind, the size and lat/lon. The worst place comes first: kind, size, and how near it is to the train. `--each 1` shows the worst place of each kind.
+Each row has the leg, the km from its first stop, the side, the kind, the size and lat/lon. The worst place comes first: kind, size, and how near it is to the train. It prints 24 rows without `--limit`; `--json` holds all of them.
 
-| Kind | What it means |
-| --- | --- |
-| `thing-in-train`, `land-over-rail` | Something stands in the box of the train, or the land covers a rail. Fix these first |
-| `land-step`, `land-seam` | A cliff in the land; a cliff where the land of two stretches of a winding line meets |
-| `bridge-as-bank` | A mapped bridge of the line stands on solid land or in the water: nothing is open under it. A landmark model on top does not change that |
-| `bridge-end-in-air`, `street-cut-by-line`, `street-ends-at-line`, `street-gap` | A street over, under or beside the line does not go on |
-| `street-in-air`, `street-under-land`, `street-in-water`, `street-too-steep` | The pavement does not lie on its land |
-| `house-in-air`, `house-in-land`, `house-in-water`, `house-on-street` | The house does not stand on free ground |
+### Stand at a place
 
-- **A row is a question, as above.** Of 59 places checked in the game, mostly the worst of each kind of a leg, 50 were real faults, 1 was not, and 8 did not show in the picture. Of the first 20 of the whole list, 18 were real and 2 did not show. The weak kinds are `house-in-land` (a house on a slope), `bridge-end-in-air`, and `land-seam` (trees hide it).
-- **One cause, many rows.** Look at the worst five of a kind before you fix one: a rule in the generator is often behind all of them.
+`--sheet` and `--open` show the built site: run `npm run build` first. They also work past Boston, where `ride-sweep.mjs` does not go.
+
+```sh
+node tools/station-refs/suspects.mjs --line boston-south --kind street-gap --limit 6 --sheet /tmp/line   # from above, from the train, satellite
+node tools/station-refs/suspects.mjs --line boston-south --open 1                                        # stand at place 1 of the list, muted
+node tools/station-refs/suspects.mjs --line boston-south --at 48.66,0 --open 1                           # any km, metres left of the line
+```
+
+### Compare before and after
+
+Write both files with the same `--line`, the first from `main` and the second from your commit. Then:
+
+```sh
+node -e '
+const [a, b] = process.argv.slice(1).map((f) => JSON.parse(require("fs").readFileSync(f)))
+const same = (x, y) => x.leg === y.leg && x.kind === y.kind && Math.abs(x.km - y.km) < 0.06 && Math.abs(x.right - y.right) < 60
+const fresh = b.filter((y) => !a.some((x) => same(x, y))), gone = a.filter((x) => !b.some((y) => same(x, y))), n = (l, k) => l.filter((f) => f.kind === k).length
+console.log("| Kind | Before | After | New | Gone |\n| --- | ---: | ---: | ---: | ---: |")
+for (const k of new Set([...a, ...b].map((f) => f.kind))) console.log(`| ${k} | ${n(a, k)} | ${n(b, k)} | ${n(fresh, k)} | ${n(gone, k)} |`)
+for (const f of fresh) console.log(f.leg, "km", f.km, f.right, "m right", f.kind, f.size.toFixed(1), f.what)
+' /tmp/before.json /tmp/after.json
+```
+
+- The table goes in the PR text. Each row under it is new: fix it, or give it a verdict.
+- The same code gives the same list each time, so a difference comes from your change. A new row with a size just over its limit (a street that hangs 1.2 m, land 0.1 m over a street) was often there before, just under the limit. Look at it, then say so.
+- A line that was traced again has other kilometres: all its rows look new. Compare the counts and the worst 20 there.
+
+### What a kind means, and where its cause often lies
+
+| Kind | What it means | Look first at |
+| --- | --- | --- |
+| `thing-in-train`, `land-over-rail` | Something stands in the box of the train, or the land covers a rail. Fix these before all others | `legCrossings.ts` (piers, abutments, walls), `legRoads.ts`, the trace of the line |
+| `land-step`, `land-seam` | A cliff in the land; a cliff where the land of two stretches of a winding line meets | `legscape.py`, `legScape.ts`, the end of a data set |
+| `bridge-as-bank` | A mapped bridge of the line stands on solid land or in the water: nothing is open under it. A landmark model on top does not change that | `legcrossings.py`: no crossing in the data cuts the ground there |
+| `bridge-end-in-air`, `street-cut-by-line`, `street-ends-at-line`, `street-gap` | A street over, under or beside the line does not go on | `legcrossings.py`, then `legroads.py`: one leaves out what the other draws |
+| `street-in-air`, `street-under-land`, `street-in-water`, `street-too-steep` | The pavement does not lie on its land | `legRoads.ts`, the ground beside a crossing |
+| `house-in-air`, `house-in-land`, `house-in-water`, `house-on-street` | The house does not stand on free ground | `legtowns.py`, `standHouse` in `LegTowns.ts`, the width of the street |
+
+- **A row is a question.** Of 59 places checked in the game, mostly the worst of each kind of a leg, 50 were real faults, 1 was not, and 8 did not show in the picture. Of the first 20 of the whole list, 18 were real and 2 did not show. Nobody has sampled the lower ranks. The weak kinds are `house-in-land` (a house on a slope), `bridge-end-in-air`, and `land-seam` (trees hide it).
 - **The km and the side are exact; lat/lon is not.** On the legs before Boston the map line in the repository is simplified, so the point can be some 100 m off along the line, more in the Alps. Past Boston it is exact.
-- **It does not see** trees (`npm run audit:loop`), landmark models, masts, signals and signs, and the kit of a station.
-- It is not in the CI: it lists known faults, and it has no limit to pass.
+- **It does not see** trees (`npm run audit:loop`), landmark models, masts, signals, signs, rails and ballast (the bake and `trackCheck.mjs`), paint and colours, the inside of a tunnel, and what a station kit draws. Past Boston it also has no `bridge-as-bank`, and it does not know the streets of the stops: a `street-gap` beside a stop can be a street that the stop draws.
+- **It does not know the real place.** It finds what is broken, not what is missing in the data or stands at a wrong height. The second source of round 5 finds that.
+- **It reads the open legs only.** For a new leg, add the station to `src/world/openStations.ts` on your branch.
+- It is not in the CI: it lists known faults, and it has no limit to pass. The limit is the comparison with `main`.
 
 ## What does the map hold here
 
@@ -143,9 +177,9 @@ This example prints `way/858275980` with `man_made=bridge`. Things that often hi
 
 If the answer is empty, compare with the satellite picture. Only then write "not in the map", with the query and the date.
 
-## 0. Ride the line, not only the places
+## 0. Ride the line where no list looks
 
-*Fault:* the owner rode from Zürich to 190 km/h and saw streets and walls inside the tunnel mouths. Our pictures stood at eleven fixed distances and missed all of them.
+*Fault:* the owner rode from Zürich to 190 km/h and saw streets and walls inside the tunnel mouths. Our pictures stood at eleven fixed distances and missed all of them. The inspector does not see tunnel mouths and kits, so the sweep still does.
 
 ```sh
 npm run build
@@ -155,7 +189,8 @@ node scripts/ride-sweep.mjs --station <id> --s <route metre of its stop> --from 
 - A terminus has two legs. Sweep the way in too: `--s <route metre of the next arrival> --ranges "-1500--500:50"`. At Zürich the fix of the way out put a ramp of ballast across the way in.
 - The sweep waits for the station, not for the houses and streets of the open line. After 11 km they can be speckled: they fade in for 1.6 s after each jump. In a moving ride they are ready 4 km ahead (seen at 150 m/s, 12 to 21 km).
 - `--jobs 1` is enough beside other work. 32 places take about 5 minutes on a busy Mac.
-- The ride to Portland is not on the world loop, so this script does not reach it. Start from a saved ride: the brief [Boston to Portland](brief-boston-portland.md) has the format.
+- On the open line one place each 5 km is enough (`--step 5000`): the three Hudson and Empire legs took 31 to 41 places each. The faults of the geometry come from the inspector.
+- The ride past Boston is not on the world loop, so this script does not reach it. Use `--sheet` or `--open` of the inspector with `--at`.
 - **A real ride video:** open it, mute it and pause it before you jump to a time. Take a still, close the tab. A reload turns the sound on again. An advert is a video too.
 - `--to` is the distance at 190 km/h plus 1 km. `--near` adds a picture every 5 m from 60 m before to 60 m after each place: tunnel mouths, covers, bridges, streets over the line.
 - Four views at each place: above, front, left window, right window. Look at **every** sheet in `.verify/ride-sweep/<id>/`. A sheet that nobody opened proves nothing.
@@ -167,7 +202,7 @@ node scripts/ride-sweep.mjs --station <id> --s <route metre of its stop> --from 
 **The tracks are whole.** The same bake looks for crossed sleepers, steps and holes in the bed, buried tracks and ends in the air. Old faults are in `tools/station-packs/trackKnown.json`; causes and commands are in [`track-tool`](../../../.agents/skills/track-tool/SKILL.md).
 
 - For a kit with `railMouths` the check also builds the tunnel mouths, the railway bridges and the yard masts. It moves the mast rows in steps of 10 m, because their places change on each lap.
-- The bake does not see the terrain, the bores, the portals of the open line, the signs and the signals, because the game builds them. `src/__tests__/track/coverMouths.test.ts` guards the ground at the mouths. For the rest, use the front view.
+- The bake does not see the terrain, the bores, the portals of the open line, the signs and the signals, because the game builds them. `src/__tests__/track/coverMouths.test.ts` guards the ground at the mouths. For streets, bridges and houses of the open line use the inspector (`thing-in-train`). For signs, signals, masts and models use the front view.
 - **Pass:** no hit, no hole beside a portal, no wall that ends before the headwall, and the contact wire goes on through the cover.
 
 ## 0b. The rail lies at its real height
@@ -180,7 +215,7 @@ npm run check:heights
 
 It prints one row for each open leg: how much the rail and the real ground rise, and the middle and the worst error between them. The two rises must be alike. It fails on a level or invented rail. `src/__tests__/track/legHeights.test.ts` runs the same check. After a line moved or a leg opened, run it once with `-- --fetch` and commit `tools/station-refs/openLegGround.json`.
 
-Then look at three places in the game: the highest point, the longest bridge and one valley. The brief [Boston to Portland](brief-boston-portland.md) has saved rides for its line.
+Then look at three places in the game: the highest point, the longest bridge and one valley. `--at KM,0 --open 1` of the inspector puts you there.
 
 ## 1. The horizon is closed
 
@@ -197,7 +232,7 @@ node -e 'const k=require("./public/stations/"+process.argv[1]+".json").skyline;c
 
 ## 2. No house stands alone on a steep slope
 
-*Fault:* houses of the kit stood on cliffs, and some hung in the air.
+*Fault:* houses of the kit stood on cliffs, and some hung in the air. On the open line the inspector finds these (`house-in-air`, `house-in-land`). For the kit houses:
 
 - Take the "slopes" view to both sides. Take it again at each place where a hill comes closer than 1 km.
 - Look for pale boxes on a mountain side, and for a wall that ends above the ground.
@@ -213,7 +248,7 @@ node -e 'const k=require("./public/stations/"+process.argv[1]+".json").skyline;c
 - Compare houses, ground colour, trees, walls and roads. Name each layer that changes.
 - **Pass:** no layer stops within 500 m, unless the map shows the same.
 - Look for doubles too: two roofs in one another at the seam.
-- Look at the ground on both sides 500 m after each end. Where the line curls, a stretch 10 km further on can lie beside this one: at Innsbruck two levels met in a cliff at -9.5 km. `legScape.test.ts` guards it.
+- Where the line curls, a stretch 10 km further on can lie beside this one: at Innsbruck two levels met in a cliff at -9.5 km. The inspector lists these as `land-seam`, and `legScape.test.ts` guards that place.
 
 ## 4. No grass on a path
 
@@ -244,7 +279,7 @@ node -e 'const k=require("./public/stations/"+process.argv[1]+".json").skyline;c
 
 - The bake passes: it checks the clearance of both running tracks to 14.5 km and the side tracks near the line. `npx vitest run src/__tests__/track/realTrack.test.ts src/__tests__/core/terminus.test.ts` passes: the line follows the map.
 - Run the full `npm test` after `track`, `rails`, `farskyline.py` or `kit`. New data broke tests that used the same station as their example.
-- Look for a tree on a new track, and for a building within 6 m of the track.
+- Look for a tree on a new track.
 - Keep each test file under 60 seconds. A longer one fails at random with "Timeout calling onTaskUpdate", although every test passed.
 - A track must not rise and fall with the ground beside it. `yardThroat.test.ts` limits the grade of the mapped tracks near the line.
 - **Pass:** no footprint on the path, no open track end, no tree on a track, no second copy of a running track beside the train.
@@ -279,31 +314,34 @@ Built site, 1440 x 900 at 2x, moving train, 20 s for each place, a browser witho
 
 `npm run verify:route-stability` rides fixed stretches in about 5 minutes. No script measures a place of your choice yet: use the console of the built site.
 
-## 12. Window-corridor alignment and Round 3 detail (pilot draft)
+## 12. Window corridor: place first, detail second
 
-Pilot-refined on **`providence-boston`** (#581); promote individual items to hard gates across all lines as each check matures.
+First used from Providence to Boston (#581), then on Innsbruck – Salzburg (#580) and the other lines of the Northeast (#583 to #598).
 
-- **Bands:** prioritize **near (`0–150 m`)** for levels, bridge structure, stop lines/arrows, signals, and detailed facades; **mid (`150–600 m`)** for 3D road geometry, lane rules, wide decks, and building massing/palette; **far (`600 m–2 km` / `2–10.5 km` SDF)** for skeleton continuity and terrain trend only.
-- **Round 2 overall alignment (before detail):** map, photos, terrain, and LiDAR (class 2 ground + class 17 decks where available; DEM trend marked **estimated** without hand-entered control heights otherwise) agree on road/deck/water side, crossing order, and relative height. No 2 km 3D-to-SDF break or double deck.
+- **Bands:** **near (`0–150 m`)** for levels, bridge structure, stop lines, signals and detailed facades; **mid (`150–600 m`)** for 3D streets, lane rules, wide decks, mass and colours of houses; **far (`600 m–2 km` / `2–10.5 km` SDF)** for the skeleton of the streets and the shape of the land only.
+- **Place (end of round 2):** first the inspector, so that nothing hangs, is buried or stops at the line. Then compare with map, photo and LiDAR what it cannot know: the side, the order of the crossings and the height. No break at 2 km between 3D and painted streets, no double deck.
 - **Round 3 detail bars:**
   - *Bridge materials:* match structural class and colour tone (concrete, painted/weathering steel, masonry arch, cable-stayed/truss) plus matching parapets and underside shading; verify from below as well as from the seat (check 8).
   - *Road width:* take it before the paint. Order: mapped `width`, then `lanes` × the lane width of the class + the paved edge, then an estimate. A motorway carriageway has a hard shoulder outside its lanes. With one width per class, the A12 beside Innsbruck – Salzburg had five lanes each way instead of two, and no median (#580).
   - *Farm and forest tracks:* draw `highway=track` in the near band: gravel, earth or paved, from `surface` and `tracktype`. In Europe they are as long there as the residential streets (114 km against 106 km between Innsbruck and Salzburg).
   - *Road markings:* follow real `lanes`/`oneway`/`surface` and country paint rules where mapped (estimated from width otherwise); keep stripe quads inside lane triangles; clear lane dashes inside junction polygons; place stop lines and arrows only inside `0–600 m`; add subtle wear. `lane_markings=no` means no paint. The dashes of a motorway have their own length (`motorwayPitch` in `roadMarkingRules.ts`): in Europe 6 m and a gap of 12 m.
   - *Intersection signals:* pole vs mast-arm/gantry follows road width and country rule, placed behind the stop line facing oncoming traffic, with simple shader-driven red/amber/green phase cycling and **no extra runtime `PointLight`**.
-  - *Interchange levels:* keep rail clearance (`>= 6.1 m` where applicable) and road clearance (`>= 4.6 m`), flag adjacent road steps `> 0.2 m`, keep piers clear of lanes/rails, and merge same-height ramps without stray inner parapets.
+  - *Interchange levels:* keep rail clearance (`>= 6.1 m` where applicable) and road clearance (`>= 4.6 m`), no step `> 0.2 m` in a street, piers clear of lanes, and one deck for ramps of one height, without a parapet between them. With LiDAR heights: `node tools/station-refs/corridorCheck.mjs --levels <id>`. Boston South has 0 steps and 0 low crossings since #584: keep it so. On the open line: the inspector.
   - *Building facades:* match regional wall/window/storefront templates, bay/cornice/sill relief, glass/interior parallax variation, and photo-calibrated colour palettes within the window corridor. Take the wall material from a tag or from the region, never from the wall colour: a test on the colour alone (red − blue ≥ 0.06) also takes 8 of the 12 plaster colours of the Alpine kits. `kitBrickShare` of a mesh turns the brick on, by country.
   - *Roofs and floors:* roof shape, colour and eaves tell the region sooner than the wall. Count the roof tags of the corridor first (Bavaria: 83 % gables, mostly red; Tyrol: 47 % gables, 33 % flat, mostly grey). Then count the window rows of a house against its floors.
 - **Shared vs Leg assets & buffer time:** put reusable noise/detail rules, base shader parameters, and shared signal geometries in **Shared** (`public/models`, `public/textures`, `<= 20 MB`); put route/station-specific KTX2 facade atlases, landmark structures, and refined kit attributes in **Leg** (`<= 40 MB` per leg, `<= 8 MB raw / <= 3 MB gzip` per pack, registered in `src/world/legDownload.ts` and `scripts/ci/check-asset-classes.mjs`). Check `npm run check:budgets` and confirm dwell + slow-throat exit speed (target: `24 s` initial boot dwell, adaptive dwell up to `45 s` for heavy legs, and a staged low-speed exit through `0–1.5 km`) gives enough buffer for preload and off-scene GPU compile with no stall or pop-in.
-- **Lessons from the `providence-boston` pilot (#581):**
+- **Lessons from `providence-boston` (#581):**
   - After changing `roadLevels.ts` or `StationKitGeometry.ts`, rebake `boston-district.glb` (`node tools/station-refs/boston-entry/bake.mjs`) before `npm run packs:bake`; `check:budgets` flags it as stale otherwise.
-  - Stacked crossing clearance reports (`corridorCheck.mjs`) exclude same-ramp merge/split transitions to avoid false positives; at `boston-south` 45 raw `< 4.6 m` pairs drop to 19 after filtering 27 merge/split pairs, while 3 sharp LiDAR bridge-edge steps (`> 0.2 m`, `> 25%`) were clamped via `clampBridgeDrops`.
   - `backgroundAdvance.ts` fast-forwards open-line cruising at the `speedMs` reached when entering `cruising`; when tuning the `departing` launch ramp, re-run `shuttle.test.ts` and `bostonDeparture.test.ts`.
 - **Lessons from `innsbruck-salzburg` (#580), an open line in Europe without LiDAR:**
   - Count signals before you build them. Within 150 m of 189 km stand 57 mapped signals, one in 3 km. Widths, tracks and roofs change every view, so they come first on an open line. Signals come first in a city.
   - The clearances above are values from the USA. The game hangs the contact wire at 5.65 m, so a limit of 6.1 m flags correct bridges in Europe. Use the value of the country. The values for Europe are still open.
-  - The check that helped compares each generated street with the map, for each band: the share that is missing and the offset to the side. Result here: 1 m in the middle, 2.2 m at p95, and 0 to 10 % missing by class within 150 m.
+  - The inspector shows a street that is missing or cut. It does not show one that lies beside its real place: compare the side offset with the map for a new line. Result here: 1 m in the middle, 2.2 m at p95.
   - The house and street materials read a tint as linear light. Turn a colour from a photo into linear light first. Without this, every red roof is pink.
+- **Lessons from the Northeast (#583 to #598):**
+  - A signal pole stands behind the stop line, on the outer kerb, clear of every lane, junction and crossing. Before #585, 73 of 263 poles at Providence stood in a street. `roadMetrics.test.ts` checks it.
+  - Two roads of a motorway keep a gap: with a full hard shoulder on both sides they grew into one. On the lines of the USA the paved edge is 1 m for both sides together (`gradeSeparatedRoadsOnly` in the line file).
+  - A street that the map calls a bridge needs a deck of its own also away from the line. Without it a motorway fell into the cut of the street below (#598).
 
 ## What cost passes
 
@@ -312,6 +350,7 @@ Pilot-refined on **`providence-boston`** (#581); promote individual items to har
 | Open line to Sargans (#497) | 7 | A pit, a hill on a road bridge, pale far mountains, sunk houses. Each came from one layer with its own idea of the ground | Before the first fix, list the layers and the ground that each one reads |
 | Walls and fences (#496) | 5 | A wall half-way up a bank looks wrong. A mapped service road became a bare slab beside the train | Put the wall on the last ground column that is level with the bed. Leave out a road with no bank in the survey |
 | Seebahn cutting (#495) | 4 | Decks took their height from the ground below and sagged | Carry the deck from rim to rim |
+| Bridges and streets of the Northeast (#592, #594, #595, #598, #599) | 5 PRs | Each PR looked at the places it knew. Seven walls stood in the train after four of them | Run the inspector on all legs before the first PR, and fix the cause at the top |
 | Yard (#493) | 3 | Ground samples made the build slower than its limit | Time the kit build before you push |
 
 Compare heights on one spline only. Two splines have two origins: the difference looked like 1,000 m.

@@ -33,7 +33,10 @@ This skill governs everything the passenger sees **between stations** on the who
 npx vitest run src/__tests__/land/ src/__tests__/core/renderStability.test.ts
 npm run check:regions
 
-# Headless full-loop ground-contact & clearance audit (every 2 km, no GPU)
+# Faults of land, streets, bridges, rivers and houses on an open leg, the worst first (no GPU, no build)
+node tools/station-refs/suspects.mjs --line <first station of the leg>   # before and after: docs/landscape/areas/CHECKS.md
+
+# Trees, bridge decks and tunnel cover, every 2 km (no GPU). The inspector does not see trees
 npm run audit:loop
 npm run audit:loop -- --leg sargans --part 1/5   # one leg; start parts 1 to 5 together
 
@@ -57,6 +60,8 @@ npm run verify:route-stability
 ## 3. Domain-Specific Gotchas (File-Cited)
 
 **Grass tile transitions (2026-12-22).** In `BladeGrassField.bindAdmission`, share the position node per vendor graph inside each buffer. Per-tile wrappers broke program reuse even with growth idle. At 12 camera tile changes, median render time fell from 40.15 to 7.95 ms after sharing. [Wuhu window evidence](../../../docs/perf/wuhu-grass.md)
+
+**No made-up scenery on a measured line (2026-12-25).** Villages, farms, lighthouses, rocks beside the road and level crossings that the game invents are off where a line has map data (`hasMeasuredScenery` in `WorldStreamer.ts`). Put a missing thing in the data, not in the generator.
 
 **Surveyed legs carry their own bridges and tunnels (2026-12-24).** `viaductRangeInLeg` lies past the end of a leg with a surveyed line, on purpose. Read `legStructures` (`src/world/regions/LegStructures.ts`), and call `loadScapes()` first: without it the land has no openings and no rivers. A bridge in `profile.bridges` draws nothing. Only a crossing (`legcrossings.py`) cuts the ground under the line.
 
@@ -82,7 +87,7 @@ npm run verify:route-stability
   - Measured mountains need `uFarRelief`; the horizon fog else turns the far ridge paler than the horizon band behind it.
   - Blade grass must read what the terrain shader paints (`roadSplatGrassShare`), else it grows on the roads.
   - The tide band of the concrete is for water. A cover in a city needs the dry concrete.
-  - Look at a crossing from the front view about 80 m before it, and from above. The side window passes it too fast to show a fault.
+  - Look at a crossing from above and from the front: `--sheet` of the inspector takes both. The side window passes it too fast to show a fault.
   - Sample far points with `evaluateWorldSurface`, not `evaluateCorridorPoint`: the second one trusts the given lateral.
 - **Scenery made up from a distance** (seed, noise, grid): never take the route distance `s`. A measured leg changes it for every later station, and the scenery of the rest of the world changes with it. `GlobalRailNetwork.ts` has the right values:
   - `sceneryS(s)` for noise. It is the route distance as if no leg were measured. Within 20 km of both stops it only shifts.

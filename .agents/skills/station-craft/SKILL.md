@@ -19,6 +19,17 @@ This skill governs the **station architecture and platform foreground** from the
 | **Tier 2 — Parametric Regional Stations** | Regional through/terminus/deck stops (for example `linz-hbf`, `sargans`, `gyor`) | Reusable `tools/asset-studio/blender/station_tier2.py` (`build_tier2_station_from_arch`) + `arch/<id>.arch.json` + ~20-line driver `stations/<id_snake>.py` (optional `extra_builder` hook). | Streamed `files.hero` in Pack v2 (~`25–80 KB` gzip, `<= 11` draw calls, auto-discovered via `hasHeroStation(id)` in `stationKits.ts`). |
 | **Tier 3 — Halts & Shelters** | Rural/alpine halts without bespoke architecture | Shared Wave 2 GLBs + `StationBuilder.ts` regional platform surface & enamel signage. | `0 KB` extra pack size. |
 
+### Landmarks: a large building beside the station or the line
+
+| Where | Source and build | Delivery |
+| --- | --- | --- |
+| Beside a station (Providence Place, the Boston Postal Annex) | `tools/asset-studio/blender/landmarks/*.py`, `node tools/asset-studio/build-station-landmarks.mjs --only <id>` writes `public/stations/<id>.landmarks.glb` | `landmarks.glb` in the station pack. `socket_exclude_*` boxes remove the map houses under it |
+| Beside the open line (Walkway over the Hudson, Utica Union Station) | `node tools/asset-studio/build-leg-landmarks.mjs --leg <line>` writes `src/generated/lines/<line>/landmarks/` | With the leg. Place, side, turn and `anchor` (`water`, `ground` or `rail`) are in `landmarks.ts` of the line; `excludeAlongHalfM` and `excludeSideHalfM` remove the houses under it |
+
+- **No tool measures a landmark.** The inspector and the station list do not see it. Look along the rail from the front, at both ends, and from the street: clear of the train, on its ground, and no map house left inside.
+- A model over a bridge of the line does not open the bank under it: the inspector still says `bridge-as-bank`. The crossing data must cut the ground.
+- Take the old box or the old model out in the same PR.
+
 ### Order for one building
 
 1. Write `arch/<id>.arch.json`: hall size, bays and heights, roof type, platforms, exclude boxes, and the photo of a real platform sign. OSM level counts of halls are often wrong: check them against photos. European city platforms are asphalt, concrete or granite, not timber.
@@ -96,6 +107,9 @@ npm run check:station-heroes
 npm run packs:bake
 npm run check:packs
 npx vitest run src/__tests__/core/stationPackLoader.test.ts src/__tests__/stations/
+
+# A new kit, ground file or rail height also changes the open legs on both sides: compare them before and after
+node tools/station-refs/suspects.mjs --line <first station of the leg>   # docs/landscape/areas/CHECKS.md
 
 # Muted 8-shot day/dusk/night contact sheet (GPU-locked)
 npm run build
