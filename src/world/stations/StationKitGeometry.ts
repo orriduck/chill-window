@@ -3268,6 +3268,7 @@ export interface StreetProps {
   cars: number[]
   bollards: number[]
   signals: number[]
+  signalMasts?: number[]
 }
 
 const LAMP_STEP_M = 32
@@ -3550,7 +3551,14 @@ function* placeSignals(kit: StationKitData, placer: KitPlacer, clear: (x: number
     const x = placer.fx * pa + placer.lx * pl, z = placer.fz * pa + placer.lz * pl
     if (!clear(x, z, 1)) continue
     const fx = placer.fx * ta + placer.lx * tl, fz = placer.fz * ta + placer.lz * tl
-    out.signals.push(x, kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + ROAD_LIFT_M, z, Math.atan2(fx, fz) + Math.PI)
+    const y = kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + ROAD_LIFT_M
+    const yaw = Math.atan2(fx, fz) + Math.PI
+    // Wide arterials (half width >= 5 m) use mast-arm signals extending over oncoming lanes; narrow roads use roadside poles.
+    if (half >= 5.0 && out.signalMasts) {
+      out.signalMasts.push(x, y, z, yaw)
+    } else {
+      out.signals.push(x, y, z, yaw)
+    }
     if ((i & 63) === 0) yield
   }
 }

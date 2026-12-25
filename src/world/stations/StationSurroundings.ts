@@ -611,7 +611,7 @@ interface ActiveKit {
   streetPropCaches: StreetPropCullCache[]
   ringStats: Record<KitMeshGroup, StationKitRingStat>
   placements: KitPlacement[]
-  roadPaint: { zebra: number; centre: number; lane: number; sleeper: number }
+  roadPaint: { zebra: number; centre: number; lane: number; dashPitch: number; dashDuty: number; doubleCentre: boolean; sleeper: number }
   sleeperKind: SleeperKind
   reveal: number
   releasing: boolean
@@ -1311,8 +1311,11 @@ export class StationSurroundingsSystem {
     this.mats.uZebraColour.value.setHex(kit.roadPaint.zebra)
     this.mats.uCentreColour.value.setHex(kit.roadPaint.centre)
     this.mats.uLaneColour.value.setHex(kit.roadPaint.lane)
+    this.mats.uDashPitch.value = kit.roadPaint.dashPitch
+    this.mats.uDashDuty.value = kit.roadPaint.dashDuty
+    this.mats.uDoubleCentre.value = kit.roadPaint.doubleCentre ? 1 : 0
     if (!baked.has('props')) {
-      const props: StreetProps = { lamps: [], cars: [], bollards: [], signals: [] }
+      const props: StreetProps = { lamps: [], cars: [], bollards: [], signals: [], signalMasts: [] }
       yield* buildStreetProps(data, placer, ex, props)
       this.addStreetProps(kit, props)
     }
@@ -1463,11 +1466,12 @@ export class StationSurroundingsSystem {
     const p = new THREE.Vector3()
     const one = new THREE.Vector3(1, 1, 1)
     const c = new THREE.Color()
-    const lists: ['lamps' | 'cars' | 'bollards' | 'signals', THREE.BufferGeometry, number[]][] = [
+    const lists: ['lamps' | 'cars' | 'bollards' | 'signals' | 'signalMasts', THREE.BufferGeometry, number[]][] = [
       ['lamps', geos.lamp, props.lamps],
       ['cars', geos.car, props.cars],
       ['bollards', geos.bollard, props.bollards],
-      ['signals', geos.signal, props.signals]
+      ['signals', geos.signal, props.signals],
+      ['signalMasts', geos.signalMast, props.signalMasts ?? []]
     ]
     for (const [name, geo, list] of lists) {
       const n = list.length / 4
@@ -1475,7 +1479,8 @@ export class StationSurroundingsSystem {
         geo.dispose()
         continue
       }
-      const mesh = new THREE.InstancedMesh(geo, this.mats.props, n)
+      const mat = name === 'signals' || name === 'signalMasts' ? this.mats.signalProps : this.mats.props
+      const mesh = new THREE.InstancedMesh(geo, mat, n)
       mesh.name = `StationKit_${kit.id}_${name}`
       for (let i = 0; i < n; i++) {
         q.setFromAxisAngle(up, list[i * 4 + 3])

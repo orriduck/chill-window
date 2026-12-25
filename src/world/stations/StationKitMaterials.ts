@@ -3,7 +3,7 @@ import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../../atmosphere/seasonalS
 import { BALLAST_BUMP, ballastSurface, bedSurfaceNode, sleeperCoverage } from '../trackBedPattern'
 import { SLEEPER_PATTERN_COLOUR } from '../trackGeometry'
 import { GROUND_PBR_SPECS, getLoadedGroundPbr, groundSurfaceNodes, planarXzNormalWorld } from '../../core/groundPbr'
-import { abs, attribute, cameraPosition, color, dot, float, floor, fract, fwidth, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, positionLocal, positionWorld, screenCoordinate, sin, smoothstep, step, texture, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { abs, attribute, cameraPosition, color, dot, float, floor, fract, fwidth, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, positionLocal, positionWorld, screenCoordinate, sin, smoothstep, step, texture, time, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { getSharedTslNoiseTexture, tslFbm3 } from '../../core/tslNoise'
 import { INTERIOR_FACES, INTERIOR_VARIANTS, createFacadeInteriorAtlas } from './facadeInteriorAtlas'
 import { APARTMENT_VARIANTS, APARTMENT_MAX_LEVELS, FACADE_STYLES, ARCH_STYLE, EDGE_CONCRETE_CODE, EDGE_HEDGE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, PAD_EDGE_SPAN, RAIL_BED_CODE, RAIL_STEEL_CODE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
@@ -26,11 +26,16 @@ export interface StationKitMaterials {
   road: THREE.MeshStandardNodeMaterial
   /** Instanced street props (lamps, parked cars, bollards); colour per instance. */
   props: THREE.MeshStandardNodeMaterial
+  /** Instanced intersection signals with simple shader-driven red/amber/green phase cycling (zero extra PointLights). */
+  signalProps: THREE.MeshStandardNodeMaterial
   uReveal: THREE.UniformNode<'float', number>
-  /** Paint colours of the active kit's country (see roadMarkingRules). */
+  /** Paint colours and dash rules of the active kit's country (see roadMarkingRules). */
   uZebraColour: THREE.UniformNode<'color', THREE.Color>
   uCentreColour: THREE.UniformNode<'color', THREE.Color>
   uLaneColour: THREE.UniformNode<'color', THREE.Color>
+  uDashPitch: THREE.UniformNode<'float', number>
+  uDashDuty: THREE.UniformNode<'float', number>
+  uDoubleCentre: THREE.UniformNode<'float', number>
   /** Test only: 0 draws everything, 1 only street surfaces and zebras, 2 only zebras (roads scorer masks). */
   uRoadMask: THREE.UniformNode<'float', number>
   /** Road Stage B2: binds or clears the active corridor Road-Splat SDF on corridor `buildGround` paving slabs. */
@@ -222,8 +227,10 @@ export function createStationKitMaterials(
   const lod = dist.mul(0.025).max(1).log2().clamp(0, 5)
   const room = texture(atlas, atlasUv).level(lod).rgb.mul(float(1).div(t.mul(0.1).add(1)))
   const lit = step(0.5, wid2).max(isShop)
-  const warm = mix(color('#ffd6a0'), color('#f2f4ff'), step(0.8, fract(wid2.mul(7.3))))
-  const roomLight = mix(float(0.04).add(uDaylight.mul(0.26)), float(1.25), lit.mul(night)).mul(mix(float(0.8), float(1.15), isCeil))
+  // Office curtain walls lean cooler white at night; residential & brick facades lean warmer tungsten.
+  const coolBias = mix(float(0.8), float(0.28), isGlass)
+  const warm = mix(color('#ffd294'), color('#dce9ff'), step(coolBias, fract(wid2.mul(7.3))))
+  const roomLight = mix(float(0.04).add(uDaylight.mul(0.26)), mix(float(1.2), float(1.45), isGlass), lit.mul(night)).mul(mix(float(0.8), float(1.15), isCeil))
   const interior = room.mul(roomLight).mul(mix(vec3(1, 1, 1), warm, lit.mul(night)))
   const blindFrac = step(0.45, fract(wid.mul(13.1))).mul(fract(wid2.mul(5.7)).mul(0.65).add(0.15)).mul(float(1).sub(isShop))
   const blind = step(wh.sub(fw).sub(wh.sub(wl).mul(blindFrac)), gy)
@@ -250,14 +257,31 @@ export function createStationKitMaterials(
     .add(blotch.sub(0.5).mul(0.16))
     .mul(facadeOn.max(isPlain)).mul(float(1).sub(isGlass.mul(0.7)))
   const plaster = float(0.93).add(grain.g.mul(0.14))
+  // Regional facade material differentiation (0 extra textures, pixel-filtered against Moiré):
+  // warm brick/brownstone running bond, stone/granite ashlar courses, and crisp glass curtain-wall mullions.
+  const isBrick = step(0.06, base.x.sub(base.z)).mul(float(1).sub(isGlass)).mul(facadeOn)
+  const isAshlar = float(1).sub(isBrick).mul(float(1).sub(isGlass)).mul(step(0.08, float(1).sub(base.x.sub(base.z).abs().mul(6)))).mul(facadeOn)
+  const brickPx = fwidth(u).div(0.24).max(fwidth(p.y).div(0.08))
+  const brickVis = float(1).sub(smoothstep(0.35, 1.0, brickPx)).mul(float(1).sub(farFade))
+  const brickRowI = floor(p.y.div(0.08))
+  const brickMortar = step(0.12, fract(p.y.div(0.08))).mul(step(0.06, fract(u.div(0.24).add(brickRowI.mul(0.5)))))
+  const ashlarPx = fwidth(u).div(1.2).max(fwidth(p.y).div(0.6))
+  const ashlarVis = float(1).sub(smoothstep(0.3, 0.9, ashlarPx)).mul(float(1).sub(farFade))
+  const ashlarJoint = step(0.035, fract(p.y.div(0.6))).mul(step(0.02, fract(u.div(1.2))))
+  const curtainRib = isGlass.mul(step(0.08, fract(u.div(1.5).add(0.5)).sub(0.5).abs().mul(1.5).mul(2).oneMinus()).oneMinus())
+  const awning = isShop.mul(step(3.05, yb)).mul(step(yb, 3.42))
   const signCol = mix(mix(color('#7b2a24'), color('#24405e'), step(0.33, wid)), color('#2f4a35'), step(0.66, wid))
   const frameCol = mix(mix(color('#ece9e0'), color('#3a3631'), step(0.4, sh(0.83))), color('#5a4030'), step(0.75, sh(0.83)))
   let wallAlb: Node = base.mul(plaster)
+  wallAlb = mix(wallAlb, mix(wallAlb.mul(0.76), wallAlb.mul(float(0.95).add(grain.r.mul(0.1))), brickMortar), isBrick.mul(brickVis).mul(0.65))
+  wallAlb = mix(wallAlb, mix(wallAlb.mul(0.84), wallAlb.mul(1.03), ashlarJoint), isAshlar.mul(ashlarVis).mul(0.5))
   wallAlb = mix(wallAlb, wallAlb.mul(mix(float(1.08), float(0.9), step(0.5, sh(0.29)))), band)
   wallAlb = mix(wallAlb, wallAlb.mul(1.12).min(vec3(0.95, 0.95, 0.95)), cornice)
   wallAlb = mix(wallAlb, wallAlb.mul(0.68), plinth)
   wallAlb = mix(wallAlb, color('#d7d0c0'), sill.mul(0.8))
   wallAlb = mix(wallAlb, signCol, fascia)
+  wallAlb = mix(wallAlb, wallAlb.mul(0.52), awning.mul(0.7))
+  wallAlb = mix(wallAlb, color('#5c6670'), curtainRib.mul(0.28).mul(float(1).sub(farFade)))
   wallAlb = mix(wallAlb, base.mul(0.5), isGlass.mul(float(1).sub(inOpen)))
   wallAlb = wallAlb.mul(float(1).sub(grime))
   let alb: Node = mix(wallAlb, frameCol, frame)
@@ -342,15 +366,28 @@ export function createStationKitMaterials(
   const uZebraColour = uniform(new THREE.Color(0xe2e2da))
   const uCentreColour = uniform(new THREE.Color(0xe2e2da))
   const uLaneColour = uniform(new THREE.Color(0xe2e2da))
+  const uDashPitch = uniform(9)
+  const uDashDuty = uniform(0.34)
+  const uDoubleCentre = uniform(0)
   const bindRoadPaint = (u: THREE.UniformNode<'color', THREE.Color>, key: 'zebra' | 'centre' | 'lane' | 'sleeper') => {
     ;(u as unknown as { onObjectUpdate: (fn: (frame: { object?: THREE.Object3D }, self: THREE.UniformNode<'color', THREE.Color>) => void) => unknown }).onObjectUpdate(({ object }, self) => {
       const hex = object?.userData?.kitRoadPaint?.[key]
       if (typeof hex === 'number') self.value.setHex(hex)
     })
   }
+  const bindRoadRule = (u: THREE.UniformNode<'float', number>, key: 'dashPitch' | 'dashDuty' | 'doubleCentre') => {
+    ;(u as unknown as { onObjectUpdate: (fn: (frame: { object?: THREE.Object3D }, self: THREE.UniformNode<'float', number>) => void) => unknown }).onObjectUpdate(({ object }, self) => {
+      const val = object?.userData?.kitRoadPaint?.[key]
+      if (typeof val === 'number') self.value = val
+      else if (typeof val === 'boolean') self.value = val ? 1 : 0
+    })
+  }
   bindRoadPaint(uZebraColour, 'zebra')
   bindRoadPaint(uCentreColour, 'centre')
   bindRoadPaint(uLaneColour, 'lane')
+  bindRoadRule(uDashPitch, 'dashPitch')
+  bindRoadRule(uDashDuty, 'dashDuty')
+  bindRoadRule(uDoubleCentre, 'doubleCentre')
   const uSleeperColour = uniform(new THREE.Color(SLEEPER_PATTERN_COLOUR.concrete))
   bindRoadPaint(uSleeperColour, 'sleeper')
   const rTint = attribute('tint', 'vec4')
@@ -372,9 +409,11 @@ export function createStationKitMaterials(
   const laneW = halfW.mul(2).div(lanes)
   const dLane = fract(rAcross.add(halfW).div(laneW).add(0.5)).sub(0.5).abs().mul(laneW)
   const inner = step(aAbs, halfW.sub(0.8))
-  const centre = step(aAbs, 0.08).mul(step(3.5, lanes)).mul(float(1).sub(isOneway))
-  const dash = step(fract(rAlong.div(9)), 0.34)
-  const laneLine = step(dLane, 0.07).mul(inner).mul(dash.max(centre))
+  const singleCentre = step(aAbs, 0.08)
+  const doubleCentreLine = step(aAbs.sub(0.095).abs(), 0.055)
+  const centre = mix(singleCentre, doubleCentreLine, uDoubleCentre).mul(step(3.5, lanes)).mul(float(1).sub(isOneway))
+  const dash = step(fract(rAlong.div(uDashPitch.max(1))), uDashDuty)
+  const laneLine = step(dLane, 0.07).mul(inner).mul(dash).max(centre)
   const edgeLine = step(aAbs.sub(halfW.sub(0.45)).abs(), 0.07)
   const markLine = major.mul(laneLine.max(edgeLine))
   const zebra = isZebra.mul(step(fract(rAcross.div(1.1)), 0.5))
@@ -382,14 +421,17 @@ export function createStationKitMaterials(
   const pavers = isStreet.mul(step(6.5, cls)).mul(step(cls, 8.5))
   const roadNoise = texture(noiseTex, p.xz.mul(0.06)).rgba
   const grit = texture(noiseTex, p.xz.mul(0.9)).g
-  const asphalt = vec3(0.11, 0.113, 0.12).mul(float(0.82).add(roadNoise.g.mul(0.3))).mul(float(0.92).add(grit.mul(0.16)))
+  // Subtle wheel-track polishing and paint wear (0 extra textures).
+  const tireTrack = smoothstep(0.35, 0.0, aAbs.sub(laneW.mul(0.28)).abs()).add(smoothstep(0.35, 0.0, aAbs.sub(laneW.mul(0.72)).abs())).min(1)
+  const paintWear = float(0.84).add(roadNoise.r.mul(0.2)).sub(tireTrack.mul(0.14)).clamp(0.52, 1.0)
+  const asphalt = vec3(0.11, 0.113, 0.12).mul(float(0.82).add(roadNoise.g.mul(0.3))).mul(float(0.92).add(grit.mul(0.16))).mul(float(1).sub(tireTrack.mul(0.1)))
   const paverGrid = step(0.06, fract(p.x.mul(2))).mul(step(0.06, fract(p.z.mul(4))))
   const paverCol = mix(color('#6f6a62'), color('#8d877d'), roadNoise.a).mul(mix(float(0.7), float(1), paverGrid))
   let streetCol: Node = mix(asphalt, paverCol, pavers)
   streetCol = mix(streetCol, color('#6e3a33'), step(9.5, cls).mul(isStreet).mul(0.8))
   streetCol = streetCol.mul(float(1).sub(gutter.mul(0.35)))
-  const paint = markLine.max(zebra)
-  const lineCol = mix(uLaneColour, uCentreColour, step(aAbs, 0.12).mul(float(1).sub(isOneway)))
+  const paint = markLine.max(zebra).mul(paintWear)
+  const lineCol = mix(uLaneColour, uCentreColour, step(aAbs, 0.19).mul(float(1).sub(isOneway)))
   const paintCol = mix(lineCol, uZebraColour, zebra).mul(float(0.8).add(grit.mul(0.25)))
   const streetish = isStreet.max(isZebra)
   const isBed = step(RAIL_BED_CODE - 0.5, roadCode).mul(step(roadCode, RAIL_BED_CODE + 0.5))
@@ -629,6 +671,24 @@ export function createStationKitMaterials(
   props.colorNode = vec3(1, 1, 1).mul(float(0.85).add(propGrain.mul(0.3)))
   props.roughnessNode = float(0.35).add(propGrain.mul(0.4)).sub(uWetness.mul(0.2))
   props.maskNode = ditherMask(uReveal)
+  // Simple shader-driven red/amber/green phase cycling for intersection signals (0 extra PointLights, 0 CPU ticks).
+  const signalProps = new THREE.MeshStandardNodeMaterial({ roughness: 0.45, metalness: 0.25 })
+  signalProps.name = 'StationKitSignals'
+  const sigCol = attribute('color', 'vec3')
+  const isRedLens = step(0.75, sigCol.x).mul(step(sigCol.y, 0.35)).mul(step(sigCol.z, 0.3))
+  const isAmberLens = step(0.75, sigCol.x).mul(step(0.55, sigCol.y)).mul(step(sigCol.z, 0.3))
+  const isGreenLens = step(sigCol.x, 0.3).mul(step(0.7, sigCol.y)).mul(step(0.2, sigCol.z))
+  const isAnyLens = isRedLens.max(isAmberLens).max(isGreenLens)
+  const sigPhase = fract(time.div(18).add(fract(sin(positionWorld.x.mul(0.11).add(positionWorld.z.mul(0.17))).mul(43758.5453))))
+  const greenOn = step(sigPhase, 0.44)
+  const amberOn = step(0.44, sigPhase).mul(step(sigPhase, 0.56))
+  const redOn = step(0.56, sigPhase)
+  const lensGain = mix(float(0.15), float(1.0), isRedLens.mul(redOn).add(isAmberLens.mul(amberOn)).add(isGreenLens.mul(greenOn)))
+  const emitStrength = mix(float(0.95), float(2.2), night)
+  signalProps.vertexColors = true
+  signalProps.colorNode = mix(sigCol, sigCol.mul(lensGain), isAnyLens)
+  signalProps.emissiveNode = sigCol.mul(isAnyLens).mul(lensGain).mul(emitStrength)
+  signalProps.maskNode = ditherMask(uReveal)
   road.polygonOffset = true
   road.polygonOffsetFactor = -2
   road.polygonOffsetUnits = -4
@@ -665,10 +725,14 @@ export function createStationKitMaterials(
     facadeFar,
     road,
     props,
+    signalProps,
     uReveal,
     uZebraColour,
     uCentreColour,
     uLaneColour,
+    uDashPitch,
+    uDashDuty,
+    uDoubleCentre,
     uRoadMask,
     setRoadSplat,
     dispose() {
@@ -678,6 +742,7 @@ export function createStationKitMaterials(
       facadeFar.dispose()
       road.dispose()
       props.dispose()
+      signalProps.dispose()
       atlas.dispose()
       roadSplatPlaceholder.dispose()
     }

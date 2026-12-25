@@ -34,7 +34,7 @@ describe('StationMotion live stop-start choreography', () => {
     expect(bootSt.stopS).toBe(0)
     expect(motion.phase).toBe('dwelling')
     expect(motion.speedMs).toBe(0)
-    expect(motion.dwellRemainingSec).toBe(16)
+    expect(motion.dwellRemainingSec).toBe(INITIAL_BOOT_DWELL_SEC)
 
     // Depart Zürich HB and measure full real 1:1 Zürich -> Sargans leg (~91 km) at express cruise!
     const depEv = motion.departNow()

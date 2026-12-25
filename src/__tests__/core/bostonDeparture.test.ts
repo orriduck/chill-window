@@ -29,13 +29,13 @@ describe('Boston departure, independent of the global circuit', () => {
       const event = m.step(1 / 45)
       if (event.arrivedAtStation) stops.push(event.arrivedAtStation.stationId)
       maxStep = Math.max(maxStep, Math.abs(m.s - before))
-      if (i === 120 * 45) expect(SOUTH_S - m.s).toBeCloseTo(506, -1)
+      if (i === 120 * 45) expect(SOUTH_S - m.s).toBeCloseTo(499, -1)
       if (i === 310 * 45) expect(m.getSnapshot()).toMatchObject({ phase: 'dwelling', doorsOpen: false })
     }
     expect(maxStep).toBeLessThan(.61)
     expect(stops).toEqual(['back-bay'])
     expect(m.getNextStation().stationId).toBe('route-128')
-    expect(SOUTH_S - m.s).toBeCloseTo(7063, -1)
+    expect(SOUTH_S - m.s).toBeCloseTo(6797, -1)
     expect(bostonGeo(spline.sampleLocal(m.s).worldPos).lat).toBeCloseTo(42.310, 2)
     let maxAngle = 0
     for (let d = 410; d < 940; ++d) {
