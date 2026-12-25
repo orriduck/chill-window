@@ -29,10 +29,8 @@ How to look, how to find suspicious places and how to check them: the commands o
 
 These end with an error on `main` too (seen 2026-12-24):
 
-- `verify:visual`, `verify:player`, `verify:regions`, and `probe-station-hero.mjs` at a station with more than 220 draw calls (Sargans: 227). Their limits of 220 draw calls and 850,000 triangles are older than the decision that the frame rate decides, and some reference pictures are old.
-- `verify:horizon` at Sargans, 3 km after the stop. `audit:loop`: bridge rows on the way to Innsbruck and Salzburg.
-- `verify:stations -- --layout` stops with a `TypeError` at Zürich and Sargans, so the scorer has no layout measure.
-- `probe-kit-jump.mjs` stops with a timeout: the button that it presses is not there any more.
+- `verify:visual`, `verify:player` and `verify:regions`. Their limits of 220 draw calls and 850,000 triangles are older than the decision that the frame rate decides, and some reference pictures are old.
+- `audit:loop`: bridge rows on the way to Innsbruck and Salzburg.
 
 So `npm run verify:release` without `-- --ci` stops at the first of them and skips the rest. Run `-- --ci`, then run each browser check that your change needs on its own, on `main` and on your branch. Report only what is new, and the numbers that got worse.
 

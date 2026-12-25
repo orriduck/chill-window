@@ -1,6 +1,6 @@
 /**
  * Far-horizon audit: 8 bearings round the camera at a few stations, parked and moving, with the band stats.
- * Fails when a shot has no full 360-degree ring (textured regional or procedural) under it.
+ * Fails when a shot has no full 360-degree ring (textured regional, procedural or the ring of a station kit) under it.
  *
  *   npm run verify:horizon -- --out-dir .verify/horizon/head [--stations zurich-hb,sargans]
  *   npm run verify:horizon -- --out-dir .verify/horizon/strip --stations zurich-hb --strip   # 360-degree strip + city ring image
@@ -105,7 +105,7 @@ try {
         )
         const file = `${id}-${mode}-${az}.webp`
         writeFileSync(resolve(outDir, file), dataUrlBytes(await encodeWebp(page, res.png, { width: 720 })))
-        const ring = (res.bands ?? []).filter((b) => b.id.startsWith('horizon-') && b.bound).reduce((a, b) => a + b.weight, 0)
+        const ring = (res.bands ?? []).filter((b) => b.bound && (b.id.startsWith('horizon-') || b.id === 'city-ring' && b.arcDeg === 360)).reduce((a, b) => a + b.weight, 0)
         if (ring < 0.99) failures.push(`${id} ${mode} ${az}°: full-ring weight ${ring}`)
         report.push({ id, mode, az, file, region: res.region, ring, bands: res.bands })
         console.log(`[horizon] ${id} ${mode} ${String(az).padStart(3)}° region ${res.region} bands ${(res.bands ?? []).map((b) => `${b.id}:${b.bound ? "bound" : "unbound"}:${b.weight}`).join(" ") || "none"}`)

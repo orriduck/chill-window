@@ -9,7 +9,7 @@
  *   npm run verify:stations -- --station zurich-hb --uncapped            # no 45 fps cap, no vsync: frame time shows the real GPU cost
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { captureSelfCheck } from './lib/captureCheck.mjs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -18,6 +18,8 @@ import { launchWebGpuBrowser, startPreview, waitForEngine, waitFrames } from './
 import { dataUrlBytes, encodeWebp } from './lib/imageDiff.mjs'
 import { loadSourceModules } from './lib/ssr.mjs'
 import { compareLayout } from './lib/stationLayout.mjs'
+import { buildPacks, loadNetworkFacts } from '../tools/station-packs/bake.mjs'
+import { bakeStationGlb } from '../tools/station-packs/bakeGlb.mjs'
 
 export const SEED = 20261213
 const NOW_MS = Date.UTC(2026, 5, 21, 12, 0, 0)
@@ -56,6 +58,28 @@ function parseArgs(argv) {
   return opts
 }
 
+/** Rings A, C and D come ready made in the station pack, so the scene has no placements for them: bake the pack again and take the baker's. */
+async function packLayout(id) {
+  const facts = await loadNetworkFacts(resolve('.'), { withBakeModules: true })
+  let out = { hasHero: false, placements: [] }
+  try {
+    await buildPacks({
+      stationsDir: resolve('public/stations'),
+      stations: facts.stations,
+      tracks: facts.tracks,
+      only: [id],
+      bakeScene: async (opts) => {
+        const baked = await bakeStationGlb({ ...opts, mods: facts.mods })
+        out = { hasHero: opts.hasHero, placements: baked.placements }
+        return baked
+      }
+    })
+  } finally {
+    await facts.close()
+  }
+  return out
+}
+
 export async function planStation(id) {
   const { server, modules } = await loadSourceModules(['/src/world/GlobalRailNetwork.ts'])
   try {
@@ -73,13 +97,11 @@ export async function planStation(id) {
 
 export function readOsm(id) {
   const osm = JSON.parse(readFileSync(resolve('docs/landscape/stations/osm', `${id}.json`), 'utf8'))
-  let massing = null
-  try {
-    massing = JSON.parse(gunzipSync(readFileSync(resolve('docs/landscape/stations/osm', `${id}.massing.json.gz`))).toString('utf8'))
-  } catch {
-    massing = null
+  const packed = (part) => {
+    const file = resolve('docs/landscape/stations/osm', `${id}.${part}.json.gz`)
+    return existsSync(file) ? JSON.parse(gunzipSync(readFileSync(file)).toString('utf8')) : null
   }
-  return { osm, massing }
+  return { osm, massing: packed('massing'), corridor: packed('corridor') }
 }
 
 function skylineYaw(osm) {
@@ -380,7 +402,7 @@ function summarisePhase(ph) {
 async function run() {
   const opts = parseArgs(process.argv.slice(2))
   const st = await planStation(opts.station)
-  const { osm, massing } = readOsm(opts.station)
+  const { osm, massing, corridor } = readOsm(opts.station)
   mkdirSync(opts.outDir, { recursive: true })
   const ringFlags = opts.rings ? { A: opts.rings.includes('A'), B: opts.rings.includes('B'), C: opts.rings.includes('C'), D: opts.rings.includes('D') } : null
   const report = { version: JSON.parse(readFileSync('package.json', 'utf8')).version, station: st, seed: SEED, rings: ringFlags, limits: LIMITS }
@@ -411,7 +433,10 @@ async function run() {
       const ready = await waitStationReady(page, st.id, 60_000, st.lapStopS)
       const exported = await page.evaluate((id) => window.__CHILL_WINDOW_ENGINE__.getStationLayoutForTest?.(id) ?? null, st.id)
       if (!exported) failures.push(`layout: no scene placements for ${st.id} (ready ${ready})`)
-      report.layout = exported ? compareLayout(osm, massing, exported) : null
+      if (exported) {
+        const pack = await packLayout(st.id)
+        report.layout = compareLayout(osm, massing, { hasHero: pack.hasHero, placements: [...pack.placements, ...exported.placements] }, corridor)
+      } else report.layout = null
       if (report.layout) {
         writeFileSync(resolve(opts.outDir, 'layout.json'), JSON.stringify(report.layout, null, 2))
         for (const f of report.layout.failures) failures.push(`layout: ${f}`)

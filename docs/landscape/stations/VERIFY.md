@@ -30,7 +30,7 @@ track has its own scripts and pass rules, per station and per ring.
 | --- | --- | --- |
 | `npm run refs:stations -- osm\|visual\|cards` | exists | OSM rings, visibility, cost estimate, reference links, cards |
 | `npm run verify:stations -- --station <id> [--rings A,B,C] [--out-dir <dir>]` | exists | Fixed station shot pack (section 3) with WebGPU timing; `--rings` turns rings off for P1 |
-| `npm run verify:stations -- --station <id> --layout` | exists | Headless export of the scene's building placements in the track-local frame, then the layout and skyline compare against `osm/<id>.json` (V1, V3) |
+| `npm run verify:stations -- --station <id> --layout` | exists | The building placements of the scene and, for the rings that the station pack holds ready made, of a fresh bake, in the track-local frame. Then the layout and skyline compare against `osm/<id>.json` (V1, V3) |
 | `npm run verify:stations -- --station <id> --approach` | exists | Real-time approach, dwell and departure run (P2, P3); built on `scripts/soak-borders.mjs` |
 | Blind station check (V4) | no script | Give the shots without names to an agent that does not know the station. `review:regions` works for regions only |
 | `npm test` (`renderStability.test.ts`) | exists | Shared rendering rules |
