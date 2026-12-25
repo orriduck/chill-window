@@ -423,9 +423,9 @@ export async function evaluateBudgets(rootDir = process.cwd()) {
           (hashDriftIssues.length > 6 ? ` (+${hashDriftIssues.length - 6} more)` : '')
   )
 
-  // 8. Zero unhashed static `/models/*` or `/textures/*` asset URLs bypassing `withAssetVersion()`
+  // 8. Zero unhashed static `/models/*`, `/textures/*` or `/audio/*` asset URLs bypassing `withAssetVersion()`
   const unhashedUrlHits = []
-  const staticAssetUrlRe = /(['"`])(\/(?:models|textures)\/[^'"`\s]+?\.(?:glb|webp))\1/g
+  const staticAssetUrlRe = /(['"`])(\/(?:models|textures|audio)\/[^'"`\s]+?\.(?:glb|webp|mp3|m4a|ogg|opus))\1/g
   for (const file of srcFiles) {
     const relFile = file.replace(root + '/', '')
     if (relFile === 'src/generated/assetHashes.ts' || relFile === 'src/core/assetVersion.ts') {
@@ -442,7 +442,7 @@ export async function evaluateBudgets(rootDir = process.cwd()) {
     }
   }
   addCheck(
-    'Zero unhashed static /models/* or /textures/* URLs in src/',
+    'Zero unhashed static /models/*, /textures/* or /audio/* URLs in src/',
     unhashedUrlHits.length === 0,
     unhashedUrlHits.length === 0
       ? `0 raw static asset URLs bypassing withAssetVersion() across ${srcFiles.length} source files`

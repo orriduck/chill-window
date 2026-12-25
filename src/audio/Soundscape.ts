@@ -9,6 +9,8 @@ import {
   DEFAULT_RADIO_CHANNEL,
   RADIO_CHANNELS,
   getRadioChannelLabel,
+  getRadioChannelMeta,
+  getRadioChannelShortLabel,
   resolveRadioChannelId,
   type RadioChannelId,
   type RadioChannelMeta
@@ -17,6 +19,8 @@ export {
   DEFAULT_RADIO_CHANNEL,
   RADIO_CHANNELS,
   getRadioChannelLabel,
+  getRadioChannelMeta,
+  getRadioChannelShortLabel,
   resolveRadioChannelId,
   type RadioChannelId,
   type RadioChannelMeta
@@ -177,11 +181,11 @@ export interface SoundscapeTopologyDiagnostics {
   clipped: boolean
 }
 
-interface TrackedScheduledVoice {
-  source: AudioScheduledSourceNode
-  startTime: number
-  endTime: number
-  generation: number
+interface MusicTrackNode {
+  element: HTMLAudioElement
+  source: AudioNode
+  gain: GainNode
+  pauseTimer: ReturnType<typeof setTimeout> | null
 }
 
 function clamp(v: number, lo = 0, hi = 1): number {
@@ -405,60 +409,6 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   return out
 }
 
-function midiToHz(midi: number): number {
-  return 440 * Math.pow(2, (midi - 69) / 12)
-}
-
-// --- Musical Focus Composer Tables (Compact MIDI Note Numbers -> Pure Web Audio Synthesis) ---
-// 1. Felt Piano (D major / B minor Nordic solo piano — [bass2, chord4, melody4])
-const FELT_PIANO_BARS: readonly (readonly [readonly [number, number], readonly number[], readonly number[]])[] = [
-  [[38, 45], [54, 57, 61, 64], [66, 69, 64, 62]], // Dmaj9
-  [[35, 42], [50, 54, 57, 61], [64, 62, 61, 57]], // Bm9
-  [[43, 50], [54, 57, 59, 64], [66, 64, 62, 59]], // Gmaj9
-  [[45, 52], [57, 59, 61, 66], [69, 66, 64, 61]], // A6add9
-  [[42, 49], [52, 56, 57, 61], [64, 66, 64, 61]], // F#m9
-  [[43, 50], [54, 59, 61, 64], [66, 69, 66, 62]], // Gmaj7#11
-  [[40, 47], [50, 54, 55, 59], [62, 64, 62, 59]], // Em9
-  [[45, 52], [55, 59, 62, 64], [62, 61, 57, 64]] // Asus4 -> Aadd9
-]
-
-// 2. Alpine Rhodes (F major / D minor silky Fender Rhodes + sub-octave pad — [sub, voicing5, motif3])
-const ALPINE_RHODES_BARS: readonly (readonly [number, readonly number[], readonly number[]])[] = [
-  [41, [53, 57, 60, 64, 67], [72, 69, 67]], // Fmaj9
-  [38, [50, 57, 60, 64, 65], [69, 67, 65]], // Dm9
-  [46, [53, 57, 60, 62, 65], [74, 72, 69]], // Bbmaj9
-  [36, [53, 57, 58, 62, 67], [69, 67, 64]], // C13sus4
-  [45, [52, 55, 59, 60, 64], [72, 71, 67]], // Am9
-  [38, [50, 55, 57, 60, 64], [67, 69, 72]], // Dm11
-  [43, [53, 55, 57, 62, 65], [69, 65, 67]], // Gm9
-  [36, [52, 55, 58, 62, 65], [67, 65, 64]] // C9sus4
-]
-
-// 3. Nocturne Strings (C minor / Eb major slow chamber cello & glass harmonics — [cello2, viola2, glass2])
-const NOCTURNE_STRINGS_BARS: readonly (readonly [readonly [number, number], readonly [number, number], readonly [number, number]])[] = [
-  [[36, 43], [51, 58], [74, 79]], // Cm9
-  [[44, 51], [55, 60], [75, 82]], // Abmaj7
-  [[39, 46], [53, 58], [74, 77]], // Ebmaj9
-  [[46, 53], [58, 60], [77, 82]], // Bbadd9
-  [[41, 48], [55, 58], [72, 79]], // Fm9
-  [[36, 46], [53, 58], [75, 79]], // Cm11
-  [[44, 51], [55, 58], [74, 80]], // Abmaj9
-  [[43, 50], [55, 60], [74, 79]] // Gsus4
-]
-
-// 4. Minimalist Pulse (68 BPM muted wooden marimba / kalimba in E major / C# minor — [drone2, ostinato6, accent3])
-const MINIMALIST_PULSE_EIGHTH_SEC = 60 / 68 / 2 // 0.44118s per 8th note at 68 BPM
-const MINIMALIST_PULSE_BARS: readonly (readonly [readonly [number, number], readonly number[], readonly number[]])[] = [
-  [[40, 47], [64, 66, 71, 68, 71, 75], [76, 71, 78]], // Emaj9
-  [[37, 44], [61, 64, 68, 66, 71, 68], [75, 71, 76]], // C#m9
-  [[45, 52], [64, 68, 71, 69, 71, 76], [78, 76, 71]], // Amaj9
-  [[47, 54], [66, 68, 71, 64, 71, 73], [76, 73, 71]], // B6add9
-  [[44, 51], [63, 66, 71, 68, 71, 75], [78, 75, 71]], // G#m7
-  [[37, 44], [61, 66, 68, 64, 71, 73], [76, 73, 71]], // C#m9
-  [[42, 49], [61, 64, 68, 66, 69, 71], [76, 71, 73]], // F#m9
-  [[47, 54], [64, 66, 71, 69, 71, 76], [78, 76, 71]] // Bsus4
-]
-
 // Per-kind minimum cooldown (seconds) for aerodynamic passing Doppler impulses (prevents spam & clipping)
 const PASSING_WHOOSH_COOLDOWNS: Record<PassingWhooshKind, number> = {
   mast: 0.52,
@@ -476,13 +426,14 @@ const MASTER_ACTIVE_GAIN = 1.58
 const CREAK_LEVEL = 0.16
 
 /**
- * Pure native Web Audio scenic railway & generative Focus Music soundscape.
+ * Native Web Audio scenic railway soundscape with on-demand streaming background music.
  * Tailored for the Contemporary Swiss / Nordic High-Speed Panoramic Express:
  * - Hero welded-rail, air-suspension rolling body, rail sing & real passing-object Doppler whooshes
  * - Subdued distant underfloor electric traction purr (fading cleanly on aerodynamic coast)
- * - 4 evolving pure-Web-Audio Focus Music composers with shared algorithmic stereo hall reverb
+ * - Background music loaded strictly on demand via HTMLAudioElement routed into Web Audio
+ *   (owner exception for licensed/provided music tracks; all train & world sounds stay pure Web Audio)
  * - Background-tab immune 2.5-second lookahead scheduler driven by setInterval (never rAF!)
- * Zero external audio files. Strictly muted on boot until explicitly enabled by user click.
+ * Strictly muted on boot until explicitly enabled by user click.
  */
 export class Soundscape {
   private ctx: AudioContext | null = null
@@ -500,10 +451,8 @@ export class Soundscape {
   /** What the rider hears through the glass and the doors, past the filter for outside sounds. */
   private glassBus: GainNode | null = null
   private radioBus: GainNode | null = null
-  private musicDryBus: GainNode | null = null
-  private musicReverbSend: GainNode | null = null
-  private activeMusicGenGain: GainNode | null = null
   private hasReverb = false
+  private readonly musicTracks = new Map<RadioChannelId, MusicTrackNode>()
   private hearthBus: GainNode | null = null
   private hvacBus: GainNode | null = null
   private foleyBus: GainNode | null = null
@@ -535,8 +484,6 @@ export class Soundscape {
   private brakeHarm: OscillatorNode | null = null
   private noiseBuffer: AudioBuffer | null = null
   private steadySources: AudioScheduledSourceNode[] = []
-  private scheduledMusicVoices: TrackedScheduledVoice[] = []
-  private musicGeneration = 0
 
   // Independent background-tab resilient lookahead scheduler timer (NEVER rAF!)
   private schedulerTimer: ReturnType<typeof setInterval> | null = null
@@ -551,13 +498,9 @@ export class Soundscape {
   // Scheduler cursors (in AudioContext seconds)
   private nextRailPulseAt = 0
   private nextBrakePulseAt = 0
-  private nextMusicEventAt = 0
   private nextCrackleAt = 0
   private nextRainDropAt = 0
 
-  // Musical composer state (zero-allocation deterministic stepping)
-  private musicBarIndex = 0
-  private musicStepIndex = 0
   private speedRatio = 0
   private lastCameraIsInterior = true
 
@@ -596,7 +539,7 @@ export class Soundscape {
     'oncoming-train': 0
   }
   private lastPassingWhooshKind: PassingWhooshKind | null = null
-  private focusMusicNoteCount = 0
+  private readonly focusMusicNoteCount = 0
 
   public get isRunning(): boolean {
     return this.running
@@ -750,6 +693,7 @@ export class Soundscape {
     }
     this.muted = false
     this.applyBusGains(0.32)
+    this.syncMusicTrackPlayback(this.ctx.currentTime)
     this.syncScheduleCursorsToNow(this.ctx.currentTime, 0.08)
     this.runLookaheadScheduler()
     return true
@@ -759,7 +703,10 @@ export class Soundscape {
     this.muted = muted
     if (this.running && this.ctx) {
       this.applyBusGains(0.22)
-      if (!muted) {
+      if (muted) {
+        this.pauseAllMusicTracks(this.ctx.currentTime)
+      } else {
+        this.syncMusicTrackPlayback(this.ctx.currentTime)
         this.syncScheduleCursorsToNow(this.ctx.currentTime, 0.08)
         this.runLookaheadScheduler()
       }
@@ -776,6 +723,7 @@ export class Soundscape {
     if (this.running) {
       this.applyBusGains(0.16)
       if (!this.muted && this.radioVolume > 0.005 && this.ctx) {
+        this.syncMusicTrackPlayback(this.ctx.currentTime)
         this.runLookaheadScheduler()
       }
     }
@@ -788,11 +736,8 @@ export class Soundscape {
     this.radioChannel = resolved
     if (!this.ctx || !this.running) return
     const now = this.ctx.currentTime
-    this.rotateMusicChannelGeneration(now)
     this.applyBusGains(BACKGROUND_FADE_TIME_CONSTANT)
-    this.musicBarIndex = 0
-    this.musicStepIndex = 0
-    this.nextMusicEventAt = now + BACKGROUND_FADE_IN_SEC * 0.5
+    this.syncMusicTrackPlayback(now)
     if (!this.muted) {
       this.runLookaheadScheduler()
     }
@@ -802,67 +747,105 @@ export class Soundscape {
     return this.radioChannel ? this.radioVolume : 0
   }
 
-  private rotateMusicChannelGeneration(now: number): void {
-    if (!this.ctx || !this.musicDryBus) return
-    const prevGen = this.musicGeneration
-    this.musicGeneration += 1
+  private setTimeoutFn(): typeof globalThis.setTimeout {
+    return typeof window !== 'undefined' && typeof window.setTimeout === 'function'
+      ? window.setTimeout.bind(window)
+      : globalThis.setTimeout.bind(globalThis)
+  }
 
-    // Smoothly fade out currently sounding notes of the previous channel and cancel unstarted future notes
-    if (this.activeMusicGenGain) {
-      this.activeMusicGenGain.gain.setTargetAtTime(0.0001, now, BACKGROUND_FADE_TIME_CONSTANT)
-    }
-    const surviving: TrackedScheduledVoice[] = []
-    for (let i = 0; i < this.scheduledMusicVoices.length; i++) {
-      const v = this.scheduledMusicVoices[i]
-      if (v.generation <= prevGen) {
-        if (v.startTime > now + 0.04) {
-          try {
-            v.source.stop(now + 0.01)
-          } catch {
-            // already stopped
-          }
-        } else if (v.endTime > now + BACKGROUND_FADE_OUT_SEC) {
-          try {
-            v.source.stop(now + BACKGROUND_FADE_OUT_SEC)
-          } catch {
-            // already stopped
-          }
+  private clearTimeoutFn(): typeof globalThis.clearTimeout {
+    return typeof window !== 'undefined' && typeof window.clearTimeout === 'function'
+      ? window.clearTimeout.bind(window)
+      : globalThis.clearTimeout.bind(globalThis)
+  }
+
+  private getOrCreateMusicTrack(channel: RadioChannelId): MusicTrackNode | null {
+    const existing = this.musicTracks.get(channel)
+    if (existing) return existing
+    if (!this.ctx || !this.radioBus) return null
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null
+    if (typeof this.ctx.createMediaElementSource !== 'function') return null
+
+    const meta = getRadioChannelMeta(channel)
+    if (!meta) return null
+
+    const element = document.createElement('audio')
+    element.preload = 'none'
+    element.loop = true
+    element.src = meta.src
+
+    const source = this.ctx.createMediaElementSource(element)
+    const gain = this.ctx.createGain()
+    gain.gain.setValueAtTime(0.0001, this.ctx.currentTime)
+    source.connect(gain)
+    gain.connect(this.radioBus)
+
+    const node: MusicTrackNode = { element, source, gain, pauseTimer: null }
+    this.musicTracks.set(channel, node)
+    return node
+  }
+
+  private syncMusicTrackPlayback(now: number): void {
+    const clearT = this.clearTimeoutFn()
+    const setT = this.setTimeoutFn()
+
+    // Fade out and pause any non-selected tracks
+    for (const [id, track] of this.musicTracks) {
+      if (id === this.radioChannel && !this.muted) continue
+      track.gain.gain.setTargetAtTime(0.0001, now, BACKGROUND_FADE_TIME_CONSTANT)
+      if (track.pauseTimer !== null) clearT(track.pauseTimer)
+      track.pauseTimer = setT(() => {
+        track.pauseTimer = null
+        try {
+          track.element.pause()
+        } catch {
+          // ignore media pause errors
         }
-      } else if (v.endTime > now) {
-        surviving.push(v)
-      }
+      }, Math.round(BACKGROUND_FADE_OUT_SEC * 1000))
     }
-    this.scheduledMusicVoices = surviving
 
-    const nextGain = this.ctx.createGain()
-    nextGain.gain.setValueAtTime(0.0001, now)
-    nextGain.gain.linearRampToValueAtTime(1.0, now + BACKGROUND_FADE_IN_SEC)
-    nextGain.connect(this.musicDryBus)
-    if (this.musicReverbSend) {
-      nextGain.connect(this.musicReverbSend)
+    if (this.muted || !this.radioChannel || this.radioVolume <= 0.005) return
+
+    const active = this.getOrCreateMusicTrack(this.radioChannel)
+    const meta = getRadioChannelMeta(this.radioChannel)
+    if (!active || !meta) return
+
+    if (active.pauseTimer !== null) {
+      clearT(active.pauseTimer)
+      active.pauseTimer = null
     }
-    this.activeMusicGenGain = nextGain
+
+    const g = active.gain.gain
+    if (active.element.paused) {
+      g.setValueAtTime(0.0001, now)
+      g.linearRampToValueAtTime(meta.gain, now + BACKGROUND_FADE_IN_SEC)
+      try {
+        const playResult = active.element.play()
+        if (playResult && typeof playResult.catch === 'function') {
+          void playResult.catch(() => {})
+        }
+      } catch {
+        // Ignore playback errors in restricted/headless environments
+      }
+    } else {
+      g.setTargetAtTime(meta.gain, now, BACKGROUND_FADE_TIME_CONSTANT)
+    }
   }
 
-  private registerMusicVoice(source: AudioScheduledSourceNode, startTime: number, endTime: number): void {
-    this.scheduledMusicVoices.push({
-      source,
-      startTime,
-      endTime,
-      generation: this.musicGeneration
-    })
-  }
-
-  private pruneExpiredMusicVoices(now: number): void {
-    if (this.scheduledMusicVoices.length < 32) return
-    let write = 0
-    for (let i = 0; i < this.scheduledMusicVoices.length; i++) {
-      const v = this.scheduledMusicVoices[i]
-      if (v.endTime > now - 0.1) {
-        this.scheduledMusicVoices[write++] = v
+  private pauseAllMusicTracks(now: number): void {
+    const clearT = this.clearTimeoutFn()
+    for (const track of this.musicTracks.values()) {
+      if (track.pauseTimer !== null) {
+        clearT(track.pauseTimer)
+        track.pauseTimer = null
+      }
+      track.gain.gain.setTargetAtTime(0.0001, now, 0.12)
+      try {
+        track.element.pause()
+      } catch {
+        // ignore media pause errors
       }
     }
-    this.scheduledMusicVoices.length = write
   }
 
   private applyBusGains(timeConstant: number): void {
@@ -885,7 +868,6 @@ export class Soundscape {
 
   private syncScheduleCursorsToNow(now: number, leadSec = 0.06): void {
     const minNext = now + leadSec
-    if (this.nextMusicEventAt < now + 0.02) this.nextMusicEventAt = minNext
     if (this.nextRailPulseAt < now + 0.02) this.nextRailPulseAt = minNext + 0.08
     if (this.nextBrakePulseAt < now + 0.02) this.nextBrakePulseAt = minNext + 0.12
     if (this.nextCrackleAt < now + 0.02) this.nextCrackleAt = minNext + 0.2
@@ -918,24 +900,11 @@ export class Soundscape {
     if (!this.running || !this.ctx || this.muted) return
     const now = this.ctx.currentTime
     const horizon = now + FOCUS_SCHEDULER_LOOKAHEAD_SEC
-    this.pruneExpiredMusicVoices(now)
 
     // Always clamp cursors forward so pause/sleep/tab-return never burst-schedules stale events
     this.syncScheduleCursorsToNow(now, 0.05)
 
-    // 1. Focus Music Composer Lookahead (always active across background tabs when radioVolume > 0)
-    if (this.radioChannel && this.radioVolume > 0.005) {
-      let guard = 0
-      while (this.nextMusicEventAt < horizon && guard < 18) {
-        guard += 1
-        const stepDur = this.scheduleNextFocusMusicEvent(this.nextMusicEventAt)
-        this.nextMusicEventAt += Math.max(0.18, stepDur)
-      }
-    } else {
-      this.nextMusicEventAt = Math.max(this.nextMusicEventAt, horizon - 0.1)
-    }
-
-    // 2. Continuous Welded-Rail Double-Bogie `ba-dum ... ba-dum` Cadence (continues smoothly in background!)
+    // 1. Continuous Welded-Rail Double-Bogie `ba-dum ... ba-dum` Cadence (continues smoothly in background!)
     if (this.speedRatio >= 0.04 && this.cachedMix.railGain > 0.002) {
       let railGuard = 0
       const interval = Math.max(0.28, Math.min(2.2, this.cachedMix.railInterval))
@@ -1070,63 +1039,11 @@ export class Soundscape {
     radioWarmHp.Q.value = 0.65
     const radioWarmLp = ctx.createBiquadFilter()
     radioWarmLp.type = 'lowpass'
-    radioWarmLp.frequency.value = 7600
+    radioWarmLp.frequency.value = 14000
     radioWarmLp.Q.value = 0.6
     radioBus.connect(radioWarmHp).connect(radioWarmLp).connect(interiorPresenceFilter)
 
-    // Shared lush algorithmic stereo hall reverb for Focus Music (4-tap prime FDN-lite: <0.1ms init, zero IR bloat!)
-    const musicDryBus = ctx.createGain()
-    musicDryBus.gain.value = 0.86
-    musicDryBus.connect(radioBus)
-
-    let musicReverbSend: GainNode | null = null
-    let hasReverb = false
-    if (typeof ctx.createDelay === 'function') {
-      musicReverbSend = ctx.createGain()
-      musicReverbSend.gain.value = 0.36
-
-      const wetOut = ctx.createGain()
-      wetOut.gain.value = 0.56
-      wetOut.connect(radioBus)
-
-      const tapTimes = [0.067, 0.113, 0.173, 0.251]
-      const tapPans = [-0.62, 0.58, -0.35, 0.42]
-      const delays: DelayNode[] = []
-      const damps: BiquadFilterNode[] = []
-      for (let i = 0; i < tapTimes.length; i++) {
-        const d = ctx.createDelay(0.5)
-        d.delayTime.value = tapTimes[i]
-        const damp = ctx.createBiquadFilter()
-        damp.type = 'lowpass'
-        damp.frequency.value = 1950 - i * 160
-        damp.Q.value = 0.55
-        musicReverbSend.connect(d)
-        d.connect(damp)
-        if (typeof ctx.createStereoPanner === 'function') {
-          const pan = ctx.createStereoPanner()
-          pan.pan.value = tapPans[i]
-          damp.connect(pan).connect(wetOut)
-        } else {
-          damp.connect(wetOut)
-        }
-        delays.push(d)
-        damps.push(damp)
-      }
-      // Gentle cross-coupled feedback ring (strictly < 0.42 so tail decays silkily over ~2.8s with zero buildup)
-      for (let i = 0; i < delays.length; i++) {
-        const fb = ctx.createGain()
-        fb.gain.value = 0.36
-        damps[i].connect(fb).connect(delays[(i + 1) % delays.length])
-      }
-      hasReverb = true
-    }
-
-    const activeMusicGenGain = ctx.createGain()
-    activeMusicGenGain.gain.value = 1.0
-    activeMusicGenGain.connect(musicDryBus)
-    if (musicReverbSend) {
-      activeMusicGenGain.connect(musicReverbSend)
-    }
+    const hasReverb = Boolean(this.spaces)
 
     const hearthBus = ctx.createGain()
     hearthBus.gain.value = Math.max(0.22, this.railsVolume * 0.65)
@@ -1157,9 +1074,6 @@ export class Soundscape {
     this.railsBus = railsBus
     this.glassBus = glassBus
     this.radioBus = radioBus
-    this.musicDryBus = musicDryBus
-    this.musicReverbSend = musicReverbSend
-    this.activeMusicGenGain = activeMusicGenGain
     this.hasReverb = hasReverb
     this.hearthBus = hearthBus
     this.hvacBus = hvacBus
@@ -1353,7 +1267,6 @@ export class Soundscape {
     const now = ctx.currentTime
     this.nextRailPulseAt = now + 0.35
     this.nextBrakePulseAt = now + 0.45
-    this.nextMusicEventAt = now + 0.12
     this.nextCrackleAt = now + 0.4
     this.nextRainDropAt = now + 0.25
 
@@ -1630,418 +1543,6 @@ export class Soundscape {
     }
     pan.connect(destination)
     return pan
-  }
-
-  // --- 4 Pure-Web-Audio Musical Focus Composers ---
-
-  private scheduleNextFocusMusicEvent(time: number): number {
-    switch (this.radioChannel) {
-      case null:
-        return 1
-      case 'felt-piano':
-        return this.scheduleFeltPianoPhrase(time)
-      case 'alpine-rhodes':
-        return this.scheduleAlpineRhodesPhrase(time)
-      case 'nocturne-strings':
-        return this.scheduleNocturneStringsPhrase(time)
-      case 'minimalist-pulse':
-        return this.scheduleMinimalistPulseStep(time)
-    }
-  }
-
-  /**
-   * Composer 1: Felt Piano — Nordic Solo Upright Felt Piano with slow maj9/add9/min9 progressions
-   * and breathing natural rubato phrasing.
-   */
-  private scheduleFeltPianoPhrase(time: number): number {
-    const [bass, chord, melody] = FELT_PIANO_BARS[this.musicBarIndex % FELT_PIANO_BARS.length]
-    const subStep = this.musicStepIndex % 4
-
-    if (subStep === 0) {
-      // Warm left-hand open-fifth bass + gently rolled felt chord
-      this.emitFeltPianoNote(midiToHz(bass[0]), time, 0.072, 4.4, -0.26)
-      this.emitFeltPianoNote(midiToHz(bass[1]), time + 0.24, 0.056, 4.0, -0.18)
-      for (let i = 0; i < chord.length; i++) {
-        this.emitFeltPianoNote(midiToHz(chord[i]), time + 0.48 + i * 0.14, 0.042, 3.6, -0.08 + i * 0.1)
-      }
-      this.musicStepIndex += 1
-      return 1.65 + (this.musicBarIndex % 3) * 0.14
-    }
-
-    // Sparse right-hand breathing melodic figures (natural rubato contour)
-    const melIdx = (subStep - 1) % melody.length
-    const melFreq = midiToHz(melody[melIdx])
-    const velocity = subStep === 2 ? 0.054 : 0.044
-    this.emitFeltPianoNote(melFreq, time, velocity, 3.2, 0.18 + (subStep - 2) * 0.08)
-
-    // Occasional delicate octave-higher shimmer note on beat 3
-    if (subStep === 2 && this.musicBarIndex % 2 === 1) {
-      this.emitFeltPianoNote(midiToHz(melody[0] + 12), time + 0.62, 0.022, 2.8, 0.32)
-    }
-
-    this.musicStepIndex += 1
-    if (this.musicStepIndex % 4 === 0) {
-      this.musicBarIndex += 1
-      // Gentle rubato breath before the next harmonic bar resolves
-      return 2.05 + (this.musicBarIndex % 2) * 0.28
-    }
-    return 1.25 + (subStep % 2) * 0.32
-  }
-
-  private emitFeltPianoNote(freq: number, time: number, amp: number, duration: number, pan: number): void {
-    if (!this.ctx || !this.activeMusicGenGain) return
-    const dest = this.createOptionalPanner(time, pan, pan, 0, this.activeMusicGenGain)
-
-    // Warm felt-muted lowpass sweeping swiftly from strike bloom down to muted wool body
-    const lp = this.ctx.createBiquadFilter()
-    lp.type = 'lowpass'
-    const peakCut = Math.min(1850, Math.max(520, freq * 3.4))
-    const tailCut = Math.min(540, Math.max(240, freq * 1.15))
-    lp.frequency.setValueAtTime(peakCut, time)
-    lp.frequency.exponentialRampToValueAtTime(tailCut, time + Math.min(2.1, duration * 0.55))
-    lp.Q.value = 0.6
-
-    const env = this.ctx.createGain()
-    env.gain.setValueAtTime(0.0001, time)
-    env.gain.linearRampToValueAtTime(amp, time + 0.032)
-    env.gain.exponentialRampToValueAtTime(amp * 0.42, time + duration * 0.35)
-    env.gain.exponentialRampToValueAtTime(0.0004, time + duration)
-    lp.connect(env).connect(dest)
-
-    // Fundamental warm triangle + soft 2nd harmonic sine
-    const fund = this.ctx.createOscillator()
-    fund.type = 'triangle'
-    fund.frequency.value = freq
-
-    const over = this.ctx.createOscillator()
-    over.type = 'sine'
-    over.frequency.value = freq * 2.0
-    over.detune.value = 2.5
-    const overG = this.ctx.createGain()
-    overG.gain.setValueAtTime(0.22, time)
-    overG.gain.exponentialRampToValueAtTime(0.03, time + duration * 0.45)
-
-    fund.connect(lp)
-    over.connect(overG).connect(lp)
-
-    const end = time + duration + 0.08
-    fund.start(time)
-    over.start(time)
-    fund.stop(end)
-    over.stop(end)
-    this.registerMusicVoice(fund, time, end)
-    this.registerMusicVoice(over, time, end)
-    this.focusMusicNoteCount += 1
-
-    // Whisper-soft upright felt-hammer transient
-    if (this.noiseBuffer && amp >= 0.04) {
-      const hammer = this.ctx.createBufferSource()
-      hammer.buffer = this.noiseBuffer
-      const hBp = this.ctx.createBiquadFilter()
-      hBp.type = 'bandpass'
-      hBp.frequency.value = 290
-      hBp.Q.value = 1.2
-      const hEnv = this.ctx.createGain()
-      hEnv.gain.setValueAtTime(0.0002, time)
-      hEnv.gain.linearRampToValueAtTime(0.011, time + 0.006)
-      hEnv.gain.exponentialRampToValueAtTime(0.0002, time + 0.024)
-      hammer.connect(hBp).connect(hEnv).connect(dest)
-      hammer.start(time, (freq * 0.01) % 0.8, 0.03)
-    }
-  }
-
-  /**
-   * Composer 2: Alpine Rhodes — Silky Fender Rhodes bell-tine chords, warm sub-octave pad &
-   * sparse pentatonic deep-work motifs.
-   */
-  private scheduleAlpineRhodesPhrase(time: number): number {
-    const [sub, voicing, motif] = ALPINE_RHODES_BARS[this.musicBarIndex % ALPINE_RHODES_BARS.length]
-    const subStep = this.musicStepIndex % 3
-
-    if (subStep === 0) {
-      // Warm sub-octave root pad cradling the harmonic bar
-      this.emitSubPadVoice(midiToHz(sub), time, 0.068, 6.2)
-      // Silky rolled Rhodes maj9/m9 voicing with gentle stereo spread
-      for (let i = 0; i < voicing.length; i++) {
-        const pan = -0.34 + (i / Math.max(1, voicing.length - 1)) * 0.68
-        this.emitRhodesTineNote(midiToHz(voicing[i]), time + i * 0.075, 0.036, 5.2, pan)
-      }
-      this.musicStepIndex += 1
-      return 2.3
-    }
-
-    // Sparse silky pentatonic motif answering the chord
-    const motifNote = midiToHz(motif[(subStep - 1 + this.musicBarIndex) % motif.length])
-    const pan = subStep === 1 ? 0.24 : -0.22
-    this.emitRhodesTineNote(motifNote, time, 0.034, 2.9, pan)
-
-    this.musicStepIndex += 1
-    if (this.musicStepIndex % 3 === 0) {
-      this.musicBarIndex += 1
-      return 2.2
-    }
-    return 1.55
-  }
-
-  private emitRhodesTineNote(freq: number, time: number, amp: number, duration: number, pan: number): void {
-    if (!this.ctx || !this.activeMusicGenGain) return
-    const dest = this.createOptionalPanner(time, pan, -pan * 0.5, duration, this.activeMusicGenGain)
-
-    const lp = this.ctx.createBiquadFilter()
-    lp.type = 'lowpass'
-    lp.frequency.setValueAtTime(1650, time)
-    lp.frequency.exponentialRampToValueAtTime(720, time + duration * 0.7)
-    lp.Q.value = 0.7
-
-    const env = this.ctx.createGain()
-    env.gain.setValueAtTime(0.0001, time)
-    env.gain.linearRampToValueAtTime(amp, time + 0.045)
-    env.gain.exponentialRampToValueAtTime(amp * 0.45, time + duration * 0.45)
-    env.gain.exponentialRampToValueAtTime(0.0004, time + duration)
-    lp.connect(env).connect(dest)
-
-    // Warm dual-detuned sine chorus body
-    const bodyA = this.ctx.createOscillator()
-    bodyA.type = 'sine'
-    bodyA.frequency.value = freq
-    bodyA.detune.value = -3.2
-
-    const bodyB = this.ctx.createOscillator()
-    bodyB.type = 'sine'
-    bodyB.frequency.value = freq
-    bodyB.detune.value = 3.2
-    const bodyBGain = this.ctx.createGain()
-    bodyBGain.gain.value = 0.65
-
-    // Characteristic Rhodes bell-tine transient (3x harmonic with fast glassy decay)
-    const tine = this.ctx.createOscillator()
-    tine.type = 'sine'
-    tine.frequency.value = freq * 3.0
-    const tineEnv = this.ctx.createGain()
-    tineEnv.gain.setValueAtTime(0.0001, time)
-    tineEnv.gain.linearRampToValueAtTime(0.11, time + 0.012)
-    tineEnv.gain.exponentialRampToValueAtTime(0.0005, time + 0.32)
-
-    bodyA.connect(lp)
-    bodyB.connect(bodyBGain).connect(lp)
-    tine.connect(tineEnv).connect(lp)
-
-    const end = time + duration + 0.08
-    bodyA.start(time)
-    bodyB.start(time)
-    tine.start(time)
-    bodyA.stop(end)
-    bodyB.stop(end)
-    tine.stop(time + 0.36)
-    this.registerMusicVoice(bodyA, time, end)
-    this.registerMusicVoice(bodyB, time, end)
-    this.registerMusicVoice(tine, time, time + 0.36)
-    this.focusMusicNoteCount += 1
-  }
-
-  private emitSubPadVoice(freq: number, time: number, amp: number, duration: number): void {
-    if (!this.ctx || !this.activeMusicGenGain) return
-    const lp = this.ctx.createBiquadFilter()
-    lp.type = 'lowpass'
-    lp.frequency.value = 230
-    lp.Q.value = 0.6
-
-    const env = this.ctx.createGain()
-    env.gain.setValueAtTime(0.0001, time)
-    env.gain.linearRampToValueAtTime(amp, time + 1.35)
-    env.gain.exponentialRampToValueAtTime(0.0004, time + duration)
-    lp.connect(env).connect(this.activeMusicGenGain)
-
-    const osc = this.ctx.createOscillator()
-    osc.type = 'sine'
-    osc.frequency.value = freq
-    osc.connect(lp)
-    const end = time + duration + 0.1
-    osc.start(time)
-    osc.stop(end)
-    this.registerMusicVoice(osc, time, end)
-  }
-
-  /**
-   * Composer 3: Nocturne Strings — Slow-attack bowed chamber cello & viola fifth harmonies
-   * with delicate high glass harmonic blooms.
-   */
-  private scheduleNocturneStringsPhrase(time: number): number {
-    const [cello, viola, glass] = NOCTURNE_STRINGS_BARS[this.musicBarIndex % NOCTURNE_STRINGS_BARS.length]
-    const subStep = this.musicStepIndex % 2
-
-    if (subStep === 0) {
-      // Bowed chamber cello open fifth (slow 2.1s swell, lush 7.2s breath)
-      this.emitBowedStringVoice(midiToHz(cello[0]), time, 0.056, 7.2, -0.28, 420)
-      this.emitBowedStringVoice(midiToHz(cello[1]), time + 0.35, 0.044, 6.8, -0.1, 480)
-      // Warm inner viola harmony
-      this.emitBowedStringVoice(midiToHz(viola[0]), time + 0.85, 0.036, 6.0, 0.16, 620)
-      this.emitBowedStringVoice(midiToHz(viola[1]), time + 1.25, 0.03, 5.6, 0.3, 660)
-      this.musicStepIndex += 1
-      return 3.4
-    }
-
-    // Delicate ethereal glass harmonic bloom drifting over the chamber chords
-    this.emitGlassHarmonicBloom(midiToHz(glass[0]), time, 0.024, 4.4, -0.32)
-    this.emitGlassHarmonicBloom(midiToHz(glass[1]), time + 0.95, 0.019, 4.2, 0.36)
-
-    this.musicStepIndex += 1
-    this.musicBarIndex += 1
-    return 3.6
-  }
-
-  private emitBowedStringVoice(
-    freq: number,
-    time: number,
-    amp: number,
-    duration: number,
-    pan: number,
-    cutoffHz: number
-  ): void {
-    if (!this.ctx || !this.activeMusicGenGain) return
-    const dest = this.createOptionalPanner(time, pan, pan, 0, this.activeMusicGenGain)
-
-    const lp = this.ctx.createBiquadFilter()
-    lp.type = 'lowpass'
-    lp.frequency.setValueAtTime(cutoffHz * 0.72, time)
-    lp.frequency.linearRampToValueAtTime(cutoffHz, time + duration * 0.38)
-    lp.frequency.exponentialRampToValueAtTime(cutoffHz * 0.65, time + duration)
-    lp.Q.value = 1.05
-
-    const env = this.ctx.createGain()
-    env.gain.setValueAtTime(0.0001, time)
-    env.gain.linearRampToValueAtTime(amp, time + Math.min(2.1, duration * 0.34))
-    env.gain.exponentialRampToValueAtTime(amp * 0.65, time + duration * 0.68)
-    env.gain.exponentialRampToValueAtTime(0.0004, time + duration)
-    lp.connect(env).connect(dest)
-
-    // Warm dual-detuned bowed string pair (sawtooth + triangle blend, deeply filtered -> silky cello body)
-    const bowA = this.ctx.createOscillator()
-    bowA.type = 'sawtooth'
-    bowA.frequency.value = freq
-    bowA.detune.value = -4.5
-    const bowAGain = this.ctx.createGain()
-    bowAGain.gain.value = 0.42
-
-    const bowB = this.ctx.createOscillator()
-    bowB.type = 'triangle'
-    bowB.frequency.value = freq
-    bowB.detune.value = 4.5
-    const bowBGain = this.ctx.createGain()
-    bowBGain.gain.value = 0.58
-
-    bowA.connect(bowAGain).connect(lp)
-    bowB.connect(bowBGain).connect(lp)
-
-    const end = time + duration + 0.1
-    bowA.start(time)
-    bowB.start(time)
-    bowA.stop(end)
-    bowB.stop(end)
-    this.registerMusicVoice(bowA, time, end)
-    this.registerMusicVoice(bowB, time, end)
-    this.focusMusicNoteCount += 1
-  }
-
-  private emitGlassHarmonicBloom(freq: number, time: number, amp: number, duration: number, pan: number): void {
-    if (!this.ctx || !this.activeMusicGenGain) return
-    const dest = this.createOptionalPanner(time, pan, -pan * 0.6, duration, this.activeMusicGenGain)
-
-    const env = this.ctx.createGain()
-    env.gain.setValueAtTime(0.0001, time)
-    env.gain.linearRampToValueAtTime(amp, time + 0.95)
-    env.gain.exponentialRampToValueAtTime(0.0003, time + duration)
-    env.connect(dest)
-
-    const osc = this.ctx.createOscillator()
-    osc.type = 'sine'
-    osc.frequency.value = freq
-    osc.connect(env)
-
-    const end = time + duration + 0.08
-    osc.start(time)
-    osc.stop(end)
-    this.registerMusicVoice(osc, time, end)
-    this.focusMusicNoteCount += 1
-  }
-
-  /**
-   * Composer 4: Minimalist Pulse — Calm 68 BPM muted wooden marimba / kalimba polyrhythmic
-   * ostinato over a warm harmonic drone for sustained cognitive flow.
-   */
-  private scheduleMinimalistPulseStep(time: number): number {
-    const [drone, ostinato, accent] = MINIMALIST_PULSE_BARS[this.musicBarIndex % MINIMALIST_PULSE_BARS.length]
-    const step = this.musicStepIndex % 16
-
-    // Warm harmonic drone pad renewed smoothly every 16 eighth-note steps (~7.06s)
-    if (step === 0) {
-      this.emitSubPadVoice(midiToHz(drone[0]), time, 0.056, MINIMALIST_PULSE_EIGHTH_SEC * 16.5)
-      this.emitSubPadVoice(midiToHz(drone[1]), time + 0.12, 0.036, MINIMALIST_PULSE_EIGHTH_SEC * 16.0)
-    }
-
-    // 6-note polymetric wooden marimba cycle across 16-step bar (gentle non-fatiguing phase drift!)
-    const restPattern = step === 7 || step === 15
-    if (!restPattern) {
-      const noteFreq = midiToHz(ostinato[(step + this.musicBarIndex) % ostinato.length])
-      const isDownbeat = step % 4 === 0
-      const vel = isDownbeat ? 0.052 : step % 2 === 0 ? 0.038 : 0.028
-      const pan = step % 2 === 0 ? -0.26 : 0.26
-      this.emitMarimbaNote(noteFreq, time, vel, isDownbeat ? 0.62 : 0.44, pan)
-    }
-
-    // Gentle 3-against-4 kalimba upper bloom on steps 3, 9, 13
-    if (step === 3 || step === 9 || step === 13) {
-      const accIdx = step === 3 ? 0 : step === 9 ? 1 : 2
-      this.emitMarimbaNote(midiToHz(accent[accIdx]), time, 0.025, 0.72, step === 9 ? 0.38 : -0.34)
-    }
-
-    this.musicStepIndex += 1
-    if (this.musicStepIndex % 16 === 0) {
-      this.musicBarIndex += 1
-    }
-    return MINIMALIST_PULSE_EIGHTH_SEC
-  }
-
-  private emitMarimbaNote(freq: number, time: number, amp: number, duration: number, pan: number): void {
-    if (!this.ctx || !this.activeMusicGenGain) return
-    const dest = this.createOptionalPanner(time, pan, pan, 0, this.activeMusicGenGain)
-
-    const lp = this.ctx.createBiquadFilter()
-    lp.type = 'lowpass'
-    lp.frequency.value = 1850
-    lp.Q.value = 0.65
-
-    const env = this.ctx.createGain()
-    env.gain.setValueAtTime(0.0001, time)
-    env.gain.linearRampToValueAtTime(amp, time + 0.007)
-    env.gain.exponentialRampToValueAtTime(0.0004, time + duration)
-    lp.connect(env).connect(dest)
-
-    // Warm rosewood marimba fundamental
-    const fund = this.ctx.createOscillator()
-    fund.type = 'sine'
-    fund.frequency.value = freq
-
-    // Classic marimba 4th-partial woody mallet strike (very brief)
-    const mallet = this.ctx.createOscillator()
-    mallet.type = 'triangle'
-    mallet.frequency.value = freq * 4.0
-    const malletEnv = this.ctx.createGain()
-    malletEnv.gain.setValueAtTime(0.0001, time)
-    malletEnv.gain.linearRampToValueAtTime(0.11, time + 0.004)
-    malletEnv.gain.exponentialRampToValueAtTime(0.0004, time + 0.068)
-
-    fund.connect(lp)
-    mallet.connect(malletEnv).connect(lp)
-
-    const end = time + duration + 0.05
-    fund.start(time)
-    mallet.start(time)
-    fund.stop(end)
-    mallet.stop(time + 0.08)
-    this.registerMusicVoice(fund, time, end)
-    this.registerMusicVoice(mallet, time, time + 0.08)
-    this.focusMusicNoteCount += 1
   }
 
   /** One drop, as bright as the rain bed. It goes through the gain of the bed, so a tunnel also takes the drops that are planned ahead. */
@@ -2469,6 +1970,21 @@ export class Soundscape {
       this.visibilityListenerBound = false
     }
 
+    const clearT = this.clearTimeoutFn()
+    for (const track of this.musicTracks.values()) {
+      if (track.pauseTimer !== null) {
+        clearT(track.pauseTimer)
+        track.pauseTimer = null
+      }
+      try {
+        track.element.pause()
+        track.element.src = ''
+      } catch {
+        // ignore teardown errors
+      }
+    }
+    this.musicTracks.clear()
+
     if (!this.running || !this.ctx) return
     const ctx = this.ctx
     for (const s of this.steadySources) {
@@ -2478,15 +1994,7 @@ export class Soundscape {
         // already stopped
       }
     }
-    for (const v of this.scheduledMusicVoices) {
-      try {
-        v.source.stop()
-      } catch {
-        // already stopped
-      }
-    }
     this.steadySources = []
-    this.scheduledMusicVoices = []
     this.running = false
     this.ctx = null
     this.masterGain = null
@@ -2501,9 +2009,6 @@ export class Soundscape {
     this.railsBus = null
     this.glassBus = null
     this.radioBus = null
-    this.musicDryBus = null
-    this.musicReverbSend = null
-    this.activeMusicGenGain = null
     this.hasReverb = false
     this.hearthBus = null
     this.hvacBus = null

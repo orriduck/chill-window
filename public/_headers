@@ -45,6 +45,11 @@
   Cache-Control: public, max-age=31536000, immutable
   X-Content-Type-Options: nosniff
 
+# On-demand background music assets fetched only when toggled on (?h=<sha256>)
+/audio/*
+  Cache-Control: public, max-age=31536000, immutable
+  X-Content-Type-Options: nosniff
+
 # Station surroundings kits (ODbL), fetched with ?h=<sha256> near each kit station
 /stations/*
   Cache-Control: public, max-age=31536000, immutable

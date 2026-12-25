@@ -1,30 +1,8 @@
 import React from 'react'
 import { useTrainStore } from '../store/trainStore'
-import { RADIO_CHANNELS, type RadioChannelId } from '../audio/radioChannels'
+import { RADIO_CHANNELS } from '../audio/radioChannels'
 import { SelectedShape } from './SelectedShape'
-import {
-  IconClose,
-  IconMusic,
-  IconRails,
-  IconTrackPiano,
-  IconTrackPulse,
-  IconTrackRhodes,
-  IconTrackStrings
-} from './PanelIcons'
-
-const TRACK_ICONS: Record<RadioChannelId, React.FC<{ size?: number }>> = {
-  'felt-piano': IconTrackPiano,
-  'alpine-rhodes': IconTrackRhodes,
-  'nocturne-strings': IconTrackStrings,
-  'minimalist-pulse': IconTrackPulse
-}
-
-const TRACK_SHORT: Record<RadioChannelId, string> = {
-  'felt-piano': 'Piano',
-  'alpine-rhodes': 'Rhodes',
-  'nocturne-strings': 'Strings',
-  'minimalist-pulse': 'Pulse'
-}
+import { IconClose, IconMusic, IconRails } from './PanelIcons'
 
 export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const railsVolume = useTrainStore((s) => s.railsVolume)
@@ -88,11 +66,14 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
       <div className="compact-divider" />
 
       <div className="popover-section-label">Background Music</div>
-      <div className="compact-radio-grid" role="group" aria-label="Background Music">
+      <div
+        className={`compact-radio-grid${RADIO_CHANNELS.length === 1 ? ' is-single' : ''}`}
+        role="group"
+        aria-label="Background Music"
+      >
         <SelectedShape value={radioChannel} />
         {RADIO_CHANNELS.map((ch) => {
           const on = radioChannel === ch.id
-          const TrackIcon = TRACK_ICONS[ch.id]
           return (
             <button
               key={ch.id}
@@ -104,8 +85,8 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
               className={`compact-chip-btn compact-track-btn ${on ? 'active' : ''}`}
               onClick={() => actions.toggleBackgroundTrack?.(ch.id)}
             >
-              <TrackIcon size={14} />
-              <span className="compact-track-name">{TRACK_SHORT[ch.id]}</span>
+              <IconMusic size={14} />
+              <span className="compact-track-name">{ch.shortLabel}</span>
             </button>
           )
         })}
