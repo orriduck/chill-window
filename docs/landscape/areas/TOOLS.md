@@ -216,3 +216,9 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 2. `legcrossings.py` leaves out a street under the line with less than 1.6 m of height.
 3. The land beside a line loads at the start: about 12 KB gzip for each 80 km. Give each new line `scape.lazy`.
 4. Switzerland and Austria have an `EdgeStyle`. Each other country needs one from a cab video.
+5. **Planned on the `providence-boston` pilot (hold rule PR until #575 merges):**
+   - Window-corridor alignment check extending `suspects.mjs` / `ride-sweep.mjs` (lateral road offset, DEM/LiDAR profile diff, 2 km 3D-to-SDF seam, left/right seat views).
+   - Bridge material classes in `mappedDecks.ts` / `roadLevels.ts` and a clearance/step report from `roadlevels.py`.
+   - Mapped `lanes`/`oneway`/`surface` attributes and near-junction stop lines/arrows in `roadGraph.mjs`, `roadMarkingRules.ts`, and `StationKitMaterials.ts`.
+   - Mast-arm/gantry signal geometry with simple TSL phase cycling in `streetPropGeometry.ts`.
+   - Regional facade templates (brick, granite, glass curtain wall, concrete, storefront) plus Shared vs Leg KTX2 texture classification and staged dwell/throat-exit buffer (`StationMotion.ts` / `GlobalRailNetwork.ts`).

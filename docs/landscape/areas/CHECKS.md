@@ -7,6 +7,9 @@ How to look, how to find suspicious places and how to check them: the commands o
 | Check | When | Reason |
 | --- | --- | --- |
 | Ride sweep, before and after | Each PR that changes a picture: the changed stretch. Whole stretch at the start and the end of a package | Found what fixed pictures missed: four tunnel mouths and a paved street over the tracks at Zürich (#512), a village in the lake (#523) |
+| Window-corridor overall alignment | End of Round 2 (Packages C/E), before Round 3 detail polish | Catches road/deck/water drift, wrong crossing levels, and 2 km 3D-to-SDF breaks before spending passes on materials or props (pilot: `providence-boston`) |
+| Corridor detail checks (bridges, markings, signals, levels, facades) | Round 3–4 when refining a station or approach | Covers bridge material mismatch, stray markings, mis-placed signals, interchange steps/clearances, and flat/repetitive facades |
+| Asset class & departure buffer | When adding materials, facade atlases, or changing dwell/departure speed | Ensures Shared/Leg caps ([`ASSET_LOADING.md`](../../ASSET_LOADING.md)) and smooth preload/compile during dwell + slow throat exit |
 | Suspicious places, rounds 4 and 5 | After each bake that changes data or shared code | Streets ran into the water and nobody had asked the map (#571, #573) |
 | Clearance and tracks in the bake | Always: the bake runs them | Cost nothing extra and found old hits at 19 stations (#512) |
 | Test groups, types, budgets, release, docs | Once, before the PR: `npm run test:areas`, then `npm run verify:release -- --ci`. While you work, only the test files of the code you touch | GitHub runs only `core` ([rule](../../../AGENTS.md#tests)). Data changes broke tests far away (#503, #505) |
@@ -233,6 +236,20 @@ node -e 'const k=require("./public/stations/"+process.argv[1]+".json").skyline;c
 Built site, 1440 x 900 at 2x, moving train, 20 s for each place, a browser without a window on the real GPU. First check that an empty page runs at the full rate of the display. Write the machine, the average, the 95th percentile and the slowest frame. Count draw calls from the moving seat: a parked view shows about 35 fewer or more.
 
 `npm run verify:route-stability` rides fixed stretches in about 5 minutes. No script measures a place of your choice yet: use the console of the built site.
+
+## 12. Window-corridor alignment and Round 3 detail (pilot draft)
+
+Hold these criteria in the rule PR and refine them on the **`providence-boston`** pilot before promoting them as hard gates across all lines.
+
+- **Bands:** prioritize **near (`0–150 m`)** for levels, bridge structure, stop lines/arrows, signals, and detailed facades; **mid (`150–600 m`)** for 3D road geometry, lane rules, wide decks, and building massing/palette; **far (`600 m–2 km` / `2–10.5 km` SDF)** for skeleton continuity and terrain trend only.
+- **Round 2 overall alignment (before detail):** map, photos, terrain, and LiDAR (class 2 ground + class 17 decks where available; DEM trend marked **estimated** without hand-entered control heights otherwise) agree on road/deck/water side, crossing order, and relative height. No 2 km 3D-to-SDF break or double deck.
+- **Round 3 detail bars:**
+  - *Bridge materials:* match structural class and colour tone (concrete, painted/weathering steel, masonry arch, cable-stayed/truss) plus matching parapets and underside shading; verify from below as well as from the seat (check 8).
+  - *Road markings:* follow real `lanes`/`oneway`/`surface` and country paint rules where mapped (estimated from width otherwise); keep stripe quads inside lane triangles; clear lane dashes inside junction polygons; place stop lines and arrows only inside `0–600 m`; add subtle wear.
+  - *Intersection signals:* pole vs mast-arm/gantry follows road width and country rule, placed behind the stop line facing oncoming traffic, with simple shader-driven red/amber/green phase cycling and **no extra runtime `PointLight`**.
+  - *Interchange levels:* keep rail clearance (`>= 6.1 m` where applicable) and road clearance (`>= 4.6 m`), flag adjacent road steps `> 0.2 m`, keep piers clear of lanes/rails, and merge same-height ramps without stray inner parapets.
+  - *Building facades:* match regional wall/window/storefront templates, bay/cornice/sill relief, glass/interior parallax variation, and photo-calibrated colour palettes within the window corridor.
+- **Shared vs Leg assets & buffer time:** put reusable noise/detail rules, base shader parameters, and shared signal geometries in **Shared** (`public/models`, `public/textures`, `<= 20 MB`); put route/station-specific KTX2 facade atlases, landmark structures, and refined kit attributes in **Leg** (`<= 40 MB` per leg, `<= 8 MB raw / <= 3 MB gzip` per pack, registered in `src/world/legDownload.ts` and `scripts/ci/check-asset-classes.mjs`). Check `npm run check:budgets` and confirm dwell + slow-throat exit speed (target: `24 s` initial boot dwell, adaptive dwell up to `45 s` for heavy legs, and a staged low-speed exit through `0–1.5 km`) gives enough buffer for preload and off-scene GPU compile with no stall or pop-in.
 
 ## What cost passes
 

@@ -45,20 +45,33 @@ Five or more fixed cameras, each with a real picture. Give the JSON for `--shots
 | From, to (m) | Left | Right | Crosses, level | Source |
 | --- | --- | --- | --- | --- |
 
-## 6. Suspicious places
+## 6. Detail refinement and asset classes (Round 3 draft)
+
+Pilot-refined on `providence-boston` before general rollout. Mark each value **measured**, **mapped**, or **estimated**, and tag new textures/models as **Shared** or **Leg** ([`ASSET_LOADING.md`](../../ASSET_LOADING.md)).
+
+| Item | Rule / class | Source | Asset class | Verified |
+| --- | --- | --- | --- | --- |
+| Bridge materials | | | | |
+| Road markings | | | | |
+| Intersection signals (simple cycle) | | | | |
+| Interchange levels & clearances | | | | |
+| Building facades (0–600 m) | | | | |
+| Dwell / throat exit buffer | | | | |
+
+## 7. Suspicious places
 
 Rounds 4 and 5. Verdict: right as drawn, wrong map data, our step is wrong, or not decided.
 
 | No. | Place (m; lat/lon) | What the rule or the eye saw | Object in the source | Second source | Verdict | Fix, or why not |
 | --- | --- | --- | --- | --- | --- | --- |
 
-## 7. Known traps
+## 8. Known traps
 
-## 8. Budget left
+## 9. Budget left
 
 Pack size and size of the leg against the limits of [`ASSET_LOADING.md`](../../ASSET_LOADING.md), frame rate with the machine named.
 
-## 9. Work packages
+## 10. Work packages
 
 | Package | State | Next step |
 | --- | --- | --- |
@@ -68,6 +81,6 @@ Pack size and size of the leg against the limits of [`ASSET_LOADING.md`](../../A
 | D Station building | | |
 | E Line to the next stop | | |
 
-## 10. Record
+## 11. Record
 
 PRs, passes, top gap left, measured values, estimated values. No diary: a fault that can come back becomes a check.
