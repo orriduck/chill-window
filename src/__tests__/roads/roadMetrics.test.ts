@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs'
 import { Quaternion, Vector3 } from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error -- ESM Node script without TypeScript declaration file
@@ -8,17 +9,22 @@ import { deriveStreets } from '../../../tools/station-refs/lib/streets.mjs'
 import { KIT_ROAD_FLAG_BRIDGE, KIT_ROAD_FLAG_ONEWAY, buildKit, encodeRoadFlags, isSubsurfaceRoad, roadHalfWidthDm } from '../../../tools/station-refs/lib/kit.mjs'
 // @ts-expect-error -- ESM Node script without TypeScript declaration file
 import { makeFrame } from '../../../tools/station-refs/lib/geo.mjs'
+// @ts-expect-error -- ESM Node script without TypeScript declaration file
+import { compileRoadGraph, serializeRoadGraph } from '../../../tools/station-refs/lib/roadGraph.mjs'
 import {
   ROAD_LIFT_M,
   SURF_PLAIN,
   buildRoads,
   buildStreetProps,
+  crossingPaths,
   decodeKitRoad,
   groundClasses,
   newAcc,
   roadGraphCrossingPaths,
+  roadJunctions,
   type KitExclusion,
   type KitPlacer,
+  type SerializedRoadGraph,
   type StationKitData,
   type StreetProps
 } from '../../world/stations/StationKitGeometry'
@@ -150,5 +156,129 @@ describe('road metrics', () => {
     expect(curbTopVerts).toBeGreaterThan(20)
     expect(maxCurbY).toBeLessThan(ROAD_LIFT_M)
     expect(maxCurbY).toBeLessThan(minRoadY)
+  })
+
+  it('keeps signal poles outside every road footprint, junction fill and crosswalk with >= 4.5 m spacing across NEC stations', () => {
+    const ptInRing = (px: number, py: number, ring: [number, number][]) => {
+      let inside = false
+      for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const [xi, yi] = ring[i], [xj, yj] = ring[j]
+        if (((yi > py) !== (yj > py)) && px < ((xj - xi) * (py - yi)) / (yj - yi) + xi) inside = !inside
+      }
+      return inside
+    }
+    const segDist = (px: number, py: number, ax: number, ay: number, bx: number, by: number) => {
+      const ux = bx - ax, uy = by - ay, l2 = ux * ux + uy * uy
+      const t = l2 > 1e-9 ? Math.max(0, Math.min(1, ((px - ax) * ux + (py - ay) * uy) / l2)) : 0
+      return Math.hypot(px - ax - ux * t, py - ay - uy * t)
+    }
+    // Identity placer: kit-local (a, l) maps directly to world (z = a, x = l)
+    const placer: KitPlacer = {
+      fx: 0,
+      fz: 1,
+      lx: 1,
+      lz: 0,
+      track: (x, z) => [z, x],
+      ground: () => ({ low: 0, mid: 0, high: 0 }),
+      line: (a) => ({ x: 0, z: a, lx: 1, lz: 0, y: 0 })
+    }
+    const ex: KitExclusion = { trackMinLeft: -8, trackMaxLeft: 8, trackEndAlong: 1000, boxes: [], rails: [], ballast: [] }
+
+    for (const id of ['providence', 'new-haven-union', 'boston-south', 'new-york-penn'] as const) {
+      const rawKit = JSON.parse(readFileSync(`public/stations/${id}.json`, 'utf8')) as StationKitData
+      const sp = `docs/landscape/stations/streets/${id}.json`
+      const op = `docs/landscape/stations/osm/${id}.json`
+      const rg: SerializedRoadGraph | null = existsSync(sp)
+        ? serializeRoadGraph(compileRoadGraph({
+            streets: JSON.parse(readFileSync(sp, 'utf8')),
+            osm: existsSync(op) ? JSON.parse(readFileSync(op, 'utf8')) : null
+          }))
+        : null
+
+      // Boston South & NY Penn have no OSM traffic_signals nodes in their kits; seed signals at real major junctions too
+      // so legacy non-roadGraph signal placement is verified on real intersection geometry rather than vacuously on 0 nodes.
+      let kit = rawKit
+      if (!rawKit.signals?.length) {
+        const seeded: number[] = []
+        const jMap = roadJunctions(rawKit)
+        for (const [k, rows] of jMap) {
+          const [aDm, lDm] = k.split(',').map(Number)
+          if (Math.hypot(aDm / 10, lDm / 10) > 600) continue
+          if (rows.some((r) => decodeKitRoad(rawKit.roads[r]).cls <= 4)) seeded.push(aDm, lDm)
+        }
+        kit = { ...rawKit, signals: seeded }
+      }
+
+      const props: StreetProps = { lamps: [], cars: [], bollards: [], signals: [], signalMasts: [] }
+      for (const _ of buildStreetProps(kit, placer, ex, props, rg ? { roadGraph: rg } : undefined)) { /* drain */ }
+
+      const poles: [number, number][] = []
+      for (const list of [props.signals, props.signalMasts ?? []]) {
+        for (let i = 0; i + 3 < list.length; i += 4) poles.push([list[i + 2], list[i]]) // (a = z, l = x)
+      }
+      expect(poles.length, `${id} should place signal poles`).toBeGreaterThan(20)
+
+      // Build surface road segments & junction polygons for strict geometric verification.
+      const roadRows = rg ? rg.edges : kit.roads
+      const surfaceSegs: [number, number, number, number, number][] = []
+      for (const row of roadRows) {
+        const dec = decodeKitRoad(row)
+        if (dec.bridge || dec.layer !== 0) continue
+        for (let i = dec.coordOffset; i + 3 < row.length; i += 2) {
+          surfaceSegs.push([row[i] / 10, row[i + 1] / 10, row[i + 2] / 10, row[i + 3] / 10, dec.halfWidthM])
+        }
+      }
+      const jPolys: [number, number][][] = []
+      if (rg) {
+        for (const jRow of rg.junctions) {
+          const flags = jRow[1]
+          const layer = ((flags >> 2) & 0xf) - 4
+          if ((flags & KIT_ROAD_FLAG_BRIDGE) !== 0 || layer !== 0) continue
+          const poly: [number, number][] = []
+          for (let i = 2; i + 1 < jRow.length; i += 2) poly.push([jRow[i] / 10, jRow[i + 1] / 10])
+          if (poly.length >= 3) jPolys.push(poly)
+        }
+      }
+      const crossings = rg ? roadGraphCrossingPaths(rg, 2000) : crossingPaths(kit, roadJunctions(kit))
+      const crossBoxes = crossings
+        .filter((c) => c.pts.length >= 2 && c.bands.length > 0)
+        .map((c) => {
+          const [x0, y0] = c.pts[0], [x1, y1] = c.pts[c.pts.length - 1]
+          const len = Math.hypot(x1 - x0, y1 - y0)
+          return { x0, y0, ux: (x1 - x0) / len, uy: (y1 - y0) / len, len, half: c.bands[0].half }
+        })
+
+      let inRoad = 0
+      let inJunc = 0
+      let inCrosswalk = 0
+      let minSpacing = Infinity
+      for (let i = 0; i < poles.length; i++) {
+        const [pa, pl] = poles[i]
+        for (let j = i + 1; j < poles.length; j++) {
+          const d = Math.hypot(pa - poles[j][0], pl - poles[j][1])
+          if (d < minSpacing) minSpacing = d
+        }
+        if (surfaceSegs.some(([a0, l0, a1, l1, h]) => segDist(pa, pl, a0, l0, a1, l1) < h)) inRoad++
+        if (jPolys.some((poly) => ptInRing(pa, pl, poly))) inJunc++
+        if (
+          crossBoxes.some((cb) => {
+            const dx = pa - cb.x0, dy = pl - cb.y0
+            const along = dx * cb.ux + dy * cb.uy
+            const across = Math.abs(-dx * cb.uy + dy * cb.ux)
+            return along >= 0 && along <= cb.len && across <= cb.half
+          })
+        ) {
+          inCrosswalk++
+        }
+      }
+      expect(inRoad, `${id}: zero poles inside any road edge asphalt`).toBe(0)
+      expect(inJunc, `${id}: zero poles inside any junction polygon`).toBe(0)
+      expect(inCrosswalk, `${id}: zero poles inside any crosswalk/stop-line box`).toBe(0)
+      expect(minSpacing, `${id}: minimum pole-to-pole spacing >= 4.5 m`).toBeGreaterThanOrEqual(4.5)
+
+      if (rg) {
+        expect(crossings.some((c) => c.bands[0]?.stopBar !== undefined), `${id}: approaching crosswalks include stop bars`).toBe(true)
+      }
+    }
   })
 })

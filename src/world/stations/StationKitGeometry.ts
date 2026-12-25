@@ -1482,6 +1482,8 @@ interface RibbonBand {
   colour: [number, number, number]
   lift: number
   oneway?: boolean
+  /** Optional stop-bar mode on `ROAD_ZEBRA_CODE` ribbons: approaching half (`approach`) or full oneway width (`full`). */
+  stopBar?: 'approach' | 'full'
 }
 
 interface RibbonOptions {
@@ -1772,7 +1774,8 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
             nx = rnx * s; ny = rny * s; nz = rnz * s
           }
           const pt = prevTop?.[bi]
-          const cCol: [number, number, number] = mark === undefined ? band.colour : [Math.min(1, band.half / 16), band.oneway ? 1 : 0, 0]
+          const stopCode = mark === ROAD_ZEBRA_CODE ? (band.stopBar === 'full' ? 1 : band.stopBar === 'approach' ? 0.5 : 0) : 0
+          const cCol: [number, number, number] = mark === undefined ? band.colour : [Math.min(1, band.half / 16), band.oneway ? 1 : 0, stopCode]
           const surf = mark === undefined ? SURF_PLAIN : mark
           const pL = pt ? pt.l : mark === undefined ? pushSkirtVert(acc, pb.lx, pb.yL, pb.lz, nx, ny, nz, cCol) : pushVert(acc, pb.lx, pb.yL, pb.lz, nx, ny, nz, cCol, surf, band.half, prev.along)
           const pR = pt ? pt.r : mark === undefined ? pushSkirtVert(acc, pb.rx, pb.yR, pb.rz, nx, ny, nz, cCol) : pushVert(acc, pb.rx, pb.yR, pb.rz, nx, ny, nz, cCol, surf, -band.half, prev.along)
@@ -1949,6 +1952,9 @@ const ZEBRA_CLASS_MAX = 6
 /** Crossings only where a street of this class or busier meets another (tertiary and up). */
 const ZEBRA_MAJOR_MAX = 4
 const ZEBRA_LEN_M = 3.2
+/** Total crossing ribbon length when paired with a stop bar (0..3.2 m zebra, 3.2..4.15 m gap, 4.15..4.70 m stop line). */
+const ZEBRA_STOP_TOTAL_M = 4.75
+const ZEBRA_MIN_EDGE_LEN_M = 3.8
 
 /** Road ends and inner points shared by two or more kit roads (OSM junction nodes), keyed by decimetre position. */
 export function roadJunctions(kit: StationKitData): Map<string, number[]> {
@@ -1966,12 +1972,13 @@ export function roadJunctions(kit: StationKitData): Map<string, number[]> {
   return at
 }
 
-/** Zebra strips on each street arm at a junction with a busier street, set back by the other street's half width. */
-function crossingPaths(kit: StationKitData, junctions: Map<string, number[]>): { pts: [number, number][]; bands: RibbonBand[]; mark: number }[] {
-  const out: { pts: [number, number][]; bands: RibbonBand[]; mark: number }[] = []
+/** Zebra strips + stop lines on each street arm at a junction with a busier street, set back by the other street's half width. */
+export function crossingPaths(kit: StationKitData, junctions: Map<string, number[]>): RibbonPath[] {
+  const out: RibbonPath[] = []
+  const kept: { mx: number; my: number; ux: number; uy: number }[] = []
   const decoded = kit.roads.map(decodeKitRoad)
   for (const [key, rows] of junctions) {
-    const usable = rows.filter((r) => decoded[r].cls <= ZEBRA_CLASS_MAX && !decoded[r].bridge && decoded[r].layer >= 0)
+    const usable = rows.filter((r) => decoded[r].cls <= ZEBRA_CLASS_MAX && !decoded[r].bridge && decoded[r].layer === 0)
     if (usable.length < 2 || !usable.some((r) => decoded[r].cls <= ZEBRA_MAJOR_MAX)) continue
     const [jx, jy] = key.split(',').map((v) => Number(v) / 10)
     for (const r of usable) {
@@ -1989,7 +1996,22 @@ function crossingPaths(kit: StationKitData, junctions: Map<string, number[]>): {
           const s0 = otherHalf + 1.5
           if (len < s0 + ZEBRA_LEN_M + 2) continue
           const ux = dx / len, uy = dy / len
-          out.push({ pts: [[jx + ux * s0, jy + uy * s0], [jx + ux * (s0 + ZEBRA_LEN_M), jy + uy * (s0 + ZEBRA_LEN_M)]], bands: [{ half: Math.max(0.5, half - 0.3), colour: [1, 1, 1], lift: ROAD_LIFT_MAX_M + 0.008 }], mark: ROAD_ZEBRA_CODE })
+          const mx = jx + ux * (s0 + ZEBRA_LEN_M * 0.5)
+          const my = jy + uy * (s0 + ZEBRA_LEN_M * 0.5)
+          if (kept.some((e) => Math.hypot(e.mx - mx, e.my - my) < ZEBRA_LEN_M * 1.25 && Math.abs(e.ux * ux + e.uy * uy) > 0.75)) continue
+          const approaching = !dec.oneway || k === i - 1
+          const farKey = `${Math.round(pts[k][0] * 10)},${Math.round(pts[k][1] * 10)}`
+          const farIsJunc = junctions.has(farKey)
+          const minStopLen = farIsJunc ? 2 * (s0 + ZEBRA_STOP_TOTAL_M) + 2 : s0 + ZEBRA_STOP_TOTAL_M + 2
+          const hasStop = approaching && len >= minStopLen
+          const stripLen = hasStop ? ZEBRA_STOP_TOTAL_M : ZEBRA_LEN_M
+          const stopBar: RibbonBand['stopBar'] = hasStop ? (dec.oneway ? 'full' : 'approach') : undefined
+          kept.push({ mx, my, ux, uy })
+          out.push({
+            pts: [[jx + ux * s0, jy + uy * s0], [jx + ux * (s0 + stripLen), jy + uy * (s0 + stripLen)]],
+            bands: [{ half: Math.max(0.5, half - 0.3), colour: [1, 1, 1], lift: ROAD_LIFT_MAX_M + 0.008, oneway: dec.oneway, stopBar }],
+            mark: ROAD_ZEBRA_CODE
+          })
         }
       }
     }
@@ -2486,10 +2508,87 @@ function emitJunctionPolygons(
   }
 }
 
-/** Zebra crossing strips directly from Road Stage B1 setback & mid-block anchors (`[xDm, yDm, angleDeg, halfWidthDm, kindCode]`). */
+/** Zebra crossing strips + crisp stop lines from Road Stage B1 setback & mid-block anchors (`[xDm, yDm, angleDeg, halfWidthDm, kindCode]`). */
 export function roadGraphCrossingPaths(roadGraph: SerializedRoadGraph, maxDistM: number): RibbonPath[] {
   const out: RibbonPath[] = []
   const capDistM = Math.min(maxDistM, ZEBRA_MAX_DIST_M)
+
+  // Index edge endpoints & junction polygons when present so crossings stay off short stubs,
+  // never intrude into adjacent junctions, and carry stop bars on approaching arms.
+  const hasTopology = roadGraph.edges.length > 0
+  const EP_CELL = 16
+  interface EdgeEndEntry {
+    x: number
+    y: number
+    outX: number
+    outY: number
+    len: number
+    half: number
+    oneway: boolean
+    end: 0 | 1
+    surface: boolean
+  }
+  const epGrid = new Map<string, EdgeEndEntry[]>()
+  if (hasTopology) {
+    for (const row of roadGraph.edges) {
+      const dec = decodeKitRoad(row)
+      const pts = outlineFromFlat(row, dec.coordOffset, 0.1)
+      if (pts.length < 2) continue
+      const len = polylineLen2D(pts)
+      const surface = !dec.bridge && dec.layer === 0
+      const addEnd = (x: number, y: number, nx: number, ny: number, end: 0 | 1) => {
+        if (Math.hypot(x, y) > capDistM + 30) return
+        const d = Math.hypot(nx - x, ny - y)
+        if (d < 1e-4) return
+        const k = `${Math.floor(x / EP_CELL)},${Math.floor(y / EP_CELL)}`
+        let list = epGrid.get(k)
+        if (!list) epGrid.set(k, (list = []))
+        list.push({ x, y, outX: (nx - x) / d, outY: (ny - y) / d, len, half: dec.halfWidthM, oneway: dec.oneway, end, surface })
+      }
+      addEnd(pts[0][0], pts[0][1], pts[1][0], pts[1][1], 0)
+      addEnd(pts[pts.length - 1][0], pts[pts.length - 1][1], pts[pts.length - 2][0], pts[pts.length - 2][1], 1)
+    }
+  }
+  const J_CELL = 32
+  const jGrid = new Map<string, { poly: [number, number][]; cx: number; cy: number; rad: number }[]>()
+  if (hasTopology) {
+    for (const jRow of roadGraph.junctions) {
+      const flags = jRow[1]
+      if ((flags & KIT_ROAD_FLAG_BRIDGE) !== 0 || decodeFlagsLayer(flags) !== 0) continue
+      const poly = outlineFromFlat(jRow, 2, 0.1)
+      if (poly.length < 3) continue
+      const [cx, cy] = centroid(poly)
+      if (Math.hypot(cx, cy) > capDistM + 40) continue
+      let rad = 0
+      for (const [px, py] of poly) rad = Math.max(rad, Math.hypot(px - cx, py - cy))
+      for (let gx = Math.floor((cx - rad) / J_CELL); gx <= Math.floor((cx + rad) / J_CELL); gx++) {
+        for (let gy = Math.floor((cy - rad) / J_CELL); gy <= Math.floor((cy + rad) / J_CELL); gy++) {
+          const k = `${gx},${gy}`
+          let list = jGrid.get(k)
+          if (!list) jGrid.set(k, (list = []))
+          list.push({ poly, cx, cy, rad })
+        }
+      }
+    }
+  }
+  const inAnyJunction = (px: number, py: number) => {
+    const list = jGrid.get(`${Math.floor(px / J_CELL)},${Math.floor(py / J_CELL)}`)
+    if (!list) return false
+    for (const j of list) {
+      if (Math.hypot(px - j.cx, py - j.cy) <= j.rad + 0.5 && ringContains(j.poly, px, py)) return true
+    }
+    return false
+  }
+  const spanClearOfJunctions = (cx: number, cy: number, ux: number, uy: number, half: number, sEnd: number) => {
+    const nx = -uy, ny = ux
+    const w = Math.max(0.35, half - 0.1)
+    for (const s of [0.3, sEnd * 0.5, sEnd]) {
+      const bx = cx + ux * s, by = cy + uy * s
+      if (inAnyJunction(bx, by) || inAnyJunction(bx + nx * w, by + ny * w) || inAnyJunction(bx - nx * w, by - ny * w)) return false
+    }
+    return true
+  }
+
   // Deduplicate opposite-facing or overlapping setback strips on short connector stubs (prevents Z-fighting checkerboards).
   const kept: { mx: number; my: number; ux: number; uy: number; kind: number; idx: number }[] = []
   for (const row of roadGraph.crossings) {
@@ -2500,15 +2599,49 @@ export function roadGraphCrossingPaths(roadGraph: SerializedRoadGraph, maxDistM:
     const ux = Math.cos(rad)
     const uy = Math.sin(rad)
     const kind = row[4] ?? 4
+    let half = Math.max(0.5, row[3] / 10 - 0.3)
+    let stopBar: RibbonBand['stopBar'] = undefined
+    let oneway = false
+
+    if (hasTopology) {
+      let host: EdgeEndEntry | null = null
+      let bestD = 1.4
+      const gx = Math.floor(cx / EP_CELL), gy = Math.floor(cy / EP_CELL)
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          for (const ep of epGrid.get(`${gx + dx},${gy + dy}`) ?? []) {
+            const d = Math.hypot(ep.x - cx, ep.y - cy)
+            if (d < bestD && ep.outX * ux + ep.outY * uy > 0.72) {
+              bestD = d
+              host = ep
+            }
+          }
+        }
+      }
+      if (host) {
+        if (!host.surface || host.len < ZEBRA_MIN_EDGE_LEN_M) continue
+        half = Math.max(0.5, host.half - 0.3)
+        oneway = host.oneway
+        if (!spanClearOfJunctions(cx, cy, ux, uy, half, 0.2 + ZEBRA_LEN_M)) continue
+        const approaching = !host.oneway || host.end === 1
+        const minStopEdgeM = host.oneway ? 0.2 + ZEBRA_STOP_TOTAL_M + 0.8 : 2 * (0.2 + ZEBRA_STOP_TOTAL_M) + 0.4
+        if (approaching && host.len >= minStopEdgeM && spanClearOfJunctions(cx, cy, ux, uy, half, 0.2 + ZEBRA_STOP_TOTAL_M)) {
+          stopBar = host.oneway ? 'full' : 'approach'
+        }
+      } else if (jGrid.size > 0 && !spanClearOfJunctions(cx, cy, ux, uy, half, 0.2 + ZEBRA_LEN_M)) {
+        continue
+      }
+    }
+
+    const stripLen = stopBar ? ZEBRA_STOP_TOTAL_M : ZEBRA_LEN_M
     const mx = cx + ux * (0.2 + ZEBRA_LEN_M * 0.5)
     const my = cy + uy * (0.2 + ZEBRA_LEN_M * 0.5)
-    const half = Math.max(0.5, row[3] / 10 - 0.3)
     const path: RibbonPath = {
       pts: [
         [cx + ux * 0.2, cy + uy * 0.2],
-        [cx + ux * (0.2 + ZEBRA_LEN_M), cy + uy * (0.2 + ZEBRA_LEN_M)]
+        [cx + ux * (0.2 + stripLen), cy + uy * (0.2 + stripLen)]
       ],
-      bands: [{ half, colour: [1, 1, 1], lift: ROAD_LIFT_MAX_M + 0.008 }],
+      bands: [{ half, colour: [1, 1, 1], lift: ROAD_LIFT_MAX_M + 0.008, oneway, stopBar }],
       mark: ROAD_ZEBRA_CODE
     }
     const dup = kept.find((k) => Math.hypot(k.mx - mx, k.my - my) < ZEBRA_LEN_M * 1.25 && Math.abs(k.ux * ux + k.uy * uy) > 0.75)
@@ -3827,23 +3960,136 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
     }
   })
   yield
-  yield* placeSignals(kit, placer, clear, out, roadRows)
+  const crossings = rg ? roadGraphCrossingPaths(rg, SIGNAL_MAX_DIST_M) : crossingPaths(kit, junctions)
+  yield* placeSignals(kit, placer, clear, out, roadRows, rg, junctions, crossings)
 }
 
-/** A signal pole at the kerb beside each OSM traffic_signals node, facing across the nearest kit street. */
-function* placeSignals(kit: StationKitData, placer: KitPlacer, clear: (x: number, z: number, w: number) => boolean, out: StreetProps, roadRows: number[][] = kit.roads): Generator<void, void, void> {
+const SIGNAL_ROAD_CLEAR_M = 0.45
+const SIGNAL_CROSSWALK_CLEAR_M = 0.45
+const SIGNAL_MIN_SPACING_M = 5.0
+const SIGNAL_MIN_APPROACH_LEN_M = 5.0
+const SIGNAL_DRIVABLE_CLS_MAX = 6
+const SIGNAL_DRIVABLE_MIN_HALF_M = 2.2
+
+function pointToSegDist2D(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const ux = bx - ax, uy = by - ay
+  const l2 = ux * ux + uy * uy
+  const t = l2 > 1e-9 ? Math.max(0, Math.min(1, ((px - ax) * ux + (py - ay) * uy) / l2)) : 0
+  return Math.hypot(px - ax - ux * t, py - ay - uy * t)
+}
+
+function pointToPolyEdgeDist2D(px: number, py: number, poly: [number, number][]): number {
+  let best = Infinity
+  for (let i = 0, n = poly.length; i < n; i++) {
+    const a = poly[i], b = poly[(i + 1) % n]
+    const d = pointToSegDist2D(px, py, a[0], a[1], b[0], b[1])
+    if (d < best) best = d
+  }
+  return best
+}
+
+function samplePolylineFromEnd(pts: [number, number][], distM: number, fromEnd: boolean): { a: number; l: number; outA: number; outL: number } {
+  const n = pts.length
+  let rem = Math.max(0, distM)
+  if (!fromEnd) {
+    for (let i = 0; i + 1 < n; i++) {
+      const [a0, l0] = pts[i], [a1, l1] = pts[i + 1]
+      const seg = Math.hypot(a1 - a0, l1 - l0)
+      if (seg < 1e-6) continue
+      if (rem <= seg || i === n - 2) {
+        const t = Math.min(1, rem / seg)
+        return { a: a0 + (a1 - a0) * t, l: l0 + (l1 - l0) * t, outA: (a1 - a0) / seg, outL: (l1 - l0) / seg }
+      }
+      rem -= seg
+    }
+    const seg = Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]) || 1
+    return { a: pts[0][0], l: pts[0][1], outA: (pts[1][0] - pts[0][0]) / seg, outL: (pts[1][1] - pts[0][1]) / seg }
+  }
+  for (let i = n - 1; i > 0; i--) {
+    const [a0, l0] = pts[i], [a1, l1] = pts[i - 1]
+    const seg = Math.hypot(a1 - a0, l1 - l0)
+    if (seg < 1e-6) continue
+    if (rem <= seg || i === 1) {
+      const t = Math.min(1, rem / seg)
+      return { a: a0 + (a1 - a0) * t, l: l0 + (l1 - l0) * t, outA: (a1 - a0) / seg, outL: (l1 - l0) / seg }
+    }
+    rem -= seg
+  }
+  const seg = Math.hypot(pts[n - 2][0] - pts[n - 1][0], pts[n - 2][1] - pts[n - 1][1]) || 1
+  return { a: pts[n - 1][0], l: pts[n - 1][1], outA: (pts[n - 2][0] - pts[n - 1][0]) / seg, outL: (pts[n - 2][1] - pts[n - 1][1]) / seg }
+}
+
+/**
+ * Signal poles at outer kerb corners beside OSM `traffic_signals` nodes, placed behind crosswalks/stop lines,
+ * cleared against ALL surface road edges, junction polygons and crosswalks, oriented into oncoming traffic,
+ * and deduplicated so poles never stand in asphalt or clump back-to-back.
+ */
+function* placeSignals(
+  kit: StationKitData,
+  placer: KitPlacer,
+  clear: (x: number, z: number, w: number) => boolean,
+  out: StreetProps,
+  roadRows: number[][] = kit.roads,
+  rg: SerializedRoadGraph | null = null,
+  legacyJunctions?: Map<string, number[]>,
+  crossings: RibbonPath[] = []
+): Generator<void, void, void> {
   const sig = kit.signals ?? []
   if (!sig.length) return
-  const cells = new Map<string, [number, number, number, number, number][]>()
+
+  interface SignalSeg {
+    a0: number; l0: number; a1: number; l1: number
+    half: number; edgeIdx: number; cls: number; oneway: boolean; drivable: boolean
+  }
+  interface SurfaceEdge {
+    pts: [number, number][]
+    len: number
+    half: number
+    cls: number
+    oneway: boolean
+    drivable: boolean
+  }
+  interface SignalArm {
+    edgeIdx: number
+    end: 0 | 1
+    pts: [number, number][]
+    len: number
+    half: number
+    cls: number
+    oneway: boolean
+    baseSetback: number
+  }
+  interface SignalJunction {
+    id: number
+    cx: number
+    cy: number
+    rad: number
+    maxHalf: number
+    poly: [number, number][] | null
+    arms: SignalArm[]
+  }
+  interface CrossBox {
+    x0: number; y0: number; ux: number; uy: number; len: number; half: number
+  }
+
   const key = (a: number, l: number) => `${Math.floor(a / SIGNAL_CELL_M)},${Math.floor(l / SIGNAL_CELL_M)}`
-  for (const row of roadRows) {
+  const cells = new Map<string, SignalSeg[]>()
+  const surfaceEdges: (SurfaceEdge | null)[] = new Array(roadRows.length).fill(null)
+
+  for (let ei = 0; ei < roadRows.length; ei++) {
+    const row = roadRows[ei]
     const dec = decodeKitRoad(row)
-    const half = dec.halfWidthM
+    if (dec.bridge || dec.layer !== 0) continue
     const pts = outlineFromFlat(row, dec.coordOffset, 0.1)
+    if (pts.length < 2) continue
+    const len = polylineLen2D(pts)
+    const half = dec.halfWidthM
+    const drivable = dec.cls <= SIGNAL_DRIVABLE_CLS_MAX && half >= SIGNAL_DRIVABLE_MIN_HALF_M
+    surfaceEdges[ei] = { pts, len, half, cls: dec.cls, oneway: dec.oneway, drivable }
     for (let i = 0; i + 1 < pts.length; i++) {
       const [a0, l0] = pts[i]
       const [a1, l1] = pts[i + 1]
-      if (Math.min(Math.hypot(a0, l0), Math.hypot(a1, l1)) > SIGNAL_MAX_DIST_M + 50) continue
+      if (Math.min(Math.hypot(a0, l0), Math.hypot(a1, l1)) > SIGNAL_MAX_DIST_M + 60) continue
       const n = Math.max(1, Math.ceil(Math.hypot(a1 - a0, l1 - l0) / SIGNAL_CELL_M))
       const seen = new Set<string>()
       for (let k = 0; k <= n; k++) {
@@ -3852,46 +4098,293 @@ function* placeSignals(kit: StationKitData, placer: KitPlacer, clear: (x: number
         seen.add(c)
         let list = cells.get(c)
         if (!list) cells.set(c, (list = []))
-        list.push([a0, l0, a1, l1, half])
+        list.push({ a0, l0, a1, l1, half, edgeIdx: ei, cls: dec.cls, oneway: dec.oneway, drivable })
       }
     }
   }
-  yield
-  for (let i = 0; i + 1 < sig.length && out.signals.length < MAX_SIGNALS * 4; i += 2) {
-    const a = sig[i] / 10, l = sig[i + 1] / 10
-    if (Math.hypot(a, l) > SIGNAL_MAX_DIST_M) continue
-    let best: [number, number, number, number, number] | null = null
-    let bestD = SIGNAL_CELL_M
-    const ca = Math.floor(a / SIGNAL_CELL_M), cl = Math.floor(l / SIGNAL_CELL_M)
-    for (let da = -1; da <= 1; da++) for (let dl = -1; dl <= 1; dl++) {
-      for (const seg of cells.get(`${ca + da},${cl + dl}`) ?? []) {
-        const [a0, l0, a1, l1] = seg
-        const ux = a1 - a0, uy = l1 - l0
-        const t = Math.max(0, Math.min(1, ((a - a0) * ux + (l - l0) * uy) / (ux * ux + uy * uy || 1)))
-        const d = Math.hypot(a - a0 - ux * t, l - l0 - uy * t)
-        if (d < bestD) { bestD = d; best = seg }
+
+  // Build full-range junction index (up to SIGNAL_MAX_DIST_M) with attached approaching arms.
+  const juncList: SignalJunction[] = []
+  const juncGrid = new Map<string, SignalJunction[]>()
+  const addJuncToGrid = (j: SignalJunction) => {
+    const r = j.rad + 4
+    for (let gx = Math.floor((j.cx - r) / SIGNAL_CELL_M); gx <= Math.floor((j.cx + r) / SIGNAL_CELL_M); gx++) {
+      for (let gy = Math.floor((j.cy - r) / SIGNAL_CELL_M); gy <= Math.floor((j.cy + r) / SIGNAL_CELL_M); gy++) {
+        const ck = `${gx},${gy}`
+        let list = juncGrid.get(ck)
+        if (!list) juncGrid.set(ck, (list = []))
+        list.push(j)
       }
     }
-    if (!best) continue
-    const [a0, l0, a1, l1, half] = best
-    const len = Math.hypot(a1 - a0, l1 - l0) || 1
-    const ta = (a1 - a0) / len, tl = (l1 - l0) / len
-    const off = half + 0.7
-    const pa = a + tl * off, pl = l - ta * off
+  }
+  const edgeEndJunc = new Map<string, SignalJunction>()
+
+  if (rg) {
+    for (let ji = 0; ji < rg.junctions.length; ji++) {
+      const jRow = rg.junctions[ji]
+      const flags = jRow[1]
+      if ((flags & KIT_ROAD_FLAG_BRIDGE) !== 0 || decodeFlagsLayer(flags) !== 0) continue
+      const poly = outlineFromFlat(jRow, 2, 0.1)
+      if (poly.length < 3) continue
+      const [cx, cy] = centroid(poly)
+      if (Math.hypot(cx, cy) > SIGNAL_MAX_DIST_M + 50) continue
+      let rad = 0
+      for (const [pa, pl] of poly) rad = Math.max(rad, Math.hypot(pa - cx, pl - cy))
+      const j: SignalJunction = { id: juncList.length, cx, cy, rad, maxHalf: rad, poly, arms: [] }
+      juncList.push(j)
+      addJuncToGrid(j)
+    }
+    // Attach surface drivable edges whose trimmed endpoints meet a junction polygon boundary.
+    for (let ei = 0; ei < surfaceEdges.length; ei++) {
+      const e = surfaceEdges[ei]
+      if (!e || !e.drivable) continue
+      for (const end of [0, 1] as const) {
+        const pt = end === 0 ? e.pts[0] : e.pts[e.pts.length - 1]
+        const list = juncGrid.get(key(pt[0], pt[1]))
+        if (!list) continue
+        let bestJ: SignalJunction | null = null
+        let bestD = 1.6
+        for (const j of list) {
+          if (!j.poly) continue
+          if (Math.hypot(pt[0] - j.cx, pt[1] - j.cy) > j.rad + 2.5) continue
+          const d = ringContains(j.poly, pt[0], pt[1]) ? 0 : pointToPolyEdgeDist2D(pt[0], pt[1], j.poly)
+          if (d < bestD) { bestD = d; bestJ = j }
+        }
+        if (bestJ) {
+          bestJ.arms.push({ edgeIdx: ei, end, pts: e.pts, len: e.len, half: e.half, cls: e.cls, oneway: e.oneway, baseSetback: 0 })
+          edgeEndJunc.set(`${ei}:${end}`, bestJ)
+        }
+      }
+    }
+  } else {
+    const jMap = legacyJunctions ?? roadJunctions(kit)
+    for (const [k, rows] of jMap) {
+      const [cx, cy] = k.split(',').map((v) => Number(v) / 10)
+      if (Math.hypot(cx, cy) > SIGNAL_MAX_DIST_M + 50) continue
+      const usable = rows.filter((r) => surfaceEdges[r] !== null)
+      if (usable.length < 2) continue
+      let maxHalf = 0
+      for (const r of usable) maxHalf = Math.max(maxHalf, surfaceEdges[r]!.half)
+      const arms: SignalArm[] = []
+      for (const r of usable) {
+        const e = surfaceEdges[r]!
+        if (!e.drivable) continue
+        let otherHalf = 0
+        for (const o of usable) if (o !== r) otherHalf = Math.max(otherHalf, surfaceEdges[o]!.half)
+        const baseSetback = otherHalf + 1.5
+        for (let i = 0; i < e.pts.length; i++) {
+          if (Math.abs(e.pts[i][0] - cx) > 0.05 || Math.abs(e.pts[i][1] - cy) > 0.05) continue
+          if (i > 0) {
+            const sub = e.pts.slice(0, i + 1)
+            arms.push({ edgeIdx: r, end: 1, pts: sub, len: polylineLen2D(sub), half: e.half, cls: e.cls, oneway: e.oneway, baseSetback })
+          }
+          if (i + 1 < e.pts.length) {
+            const sub = e.pts.slice(i)
+            arms.push({ edgeIdx: r, end: 0, pts: sub, len: polylineLen2D(sub), half: e.half, cls: e.cls, oneway: e.oneway, baseSetback })
+          }
+        }
+      }
+      const j: SignalJunction = { id: juncList.length, cx, cy, rad: maxHalf + 1.5, maxHalf, poly: null, arms }
+      juncList.push(j)
+      addJuncToGrid(j)
+      for (const arm of arms) edgeEndJunc.set(`${arm.edgeIdx}:${arm.end}`, j)
+    }
+  }
+
+  // Index rendered crosswalks & stop lines as oriented bounding boxes so no pole lands in a crosswalk.
+  const crossGrid = new Map<string, CrossBox[]>()
+  for (const cp of crossings) {
+    if (cp.pts.length < 2 || !cp.bands.length) continue
+    const [x0, y0] = cp.pts[0], [x1, y1] = cp.pts[cp.pts.length - 1]
+    const len = Math.hypot(x1 - x0, y1 - y0)
+    if (len < 0.5) continue
+    const box: CrossBox = { x0, y0, ux: (x1 - x0) / len, uy: (y1 - y0) / len, len, half: cp.bands[0].half }
+    const cx = (x0 + x1) * 0.5, cy = (y0 + y1) * 0.5
+    const ck = key(cx, cy)
+    let list = crossGrid.get(ck)
+    if (!list) crossGrid.set(ck, (list = []))
+    list.push(box)
+  }
+
+  // Spatial index of placed signal poles for >= SIGNAL_MIN_SPACING_M deduplication.
+  const placedGrid = new Map<string, [number, number][]>()
+  const totalPlaced = () => (out.signals.length + (out.signalMasts?.length ?? 0)) / 4
+
+  const isPoleClear = (pa: number, pl: number): boolean => {
+    const ca = Math.floor(pa / SIGNAL_CELL_M), cl = Math.floor(pl / SIGNAL_CELL_M)
+    for (let da = -1; da <= 1; da++) {
+      for (let dl = -1; dl <= 1; dl++) {
+        const ck = `${ca + da},${cl + dl}`
+        // 1. Minimum spacing from already-placed signal poles
+        for (const [qa, ql] of placedGrid.get(ck) ?? []) {
+          if (Math.hypot(pa - qa, pl - ql) < SIGNAL_MIN_SPACING_M) return false
+        }
+        // 2. Strictly outside every surface road edge's asphalt footprint
+        for (const seg of cells.get(ck) ?? []) {
+          if (pointToSegDist2D(pa, pl, seg.a0, seg.l0, seg.a1, seg.l1) < seg.half + SIGNAL_ROAD_CLEAR_M) return false
+        }
+        // 3. Strictly outside every surface junction polygon
+        for (const j of juncGrid.get(ck) ?? []) {
+          if (j.poly) {
+            if (Math.hypot(pa - j.cx, pl - j.cy) <= j.rad + SIGNAL_ROAD_CLEAR_M + 1.0) {
+              if (ringContains(j.poly, pa, pl) || pointToPolyEdgeDist2D(pa, pl, j.poly) < SIGNAL_ROAD_CLEAR_M) return false
+            }
+          } else {
+            if (Math.hypot(pa - j.cx, pl - j.cy) < j.maxHalf + SIGNAL_ROAD_CLEAR_M) return false
+          }
+        }
+        // 4. Strictly outside every crosswalk / stop-line box
+        for (const cb of crossGrid.get(ck) ?? []) {
+          const dx = pa - cb.x0, dy = pl - cb.y0
+          const along = dx * cb.ux + dy * cb.uy
+          if (along < -0.4 || along > cb.len + 0.4) continue
+          const across = Math.abs(-dx * cb.uy + dy * cb.ux)
+          if (across <= cb.half + SIGNAL_CROSSWALK_CLEAR_M) return false
+        }
+      }
+    }
     const x = placer.fx * pa + placer.lx * pl, z = placer.fz * pa + placer.lz * pl
-    if (!clear(x, z, 1)) continue
+    return clear(x, z, 1)
+  }
+
+  const emitPole = (pa: number, pl: number, ta: number, tl: number, half: number): boolean => {
+    if (totalPlaced() >= MAX_SIGNALS || !isPoleClear(pa, pl)) return false
+    const x = placer.fx * pa + placer.lx * pl, z = placer.fz * pa + placer.lz * pl
     const fx = placer.fx * ta + placer.lx * tl, fz = placer.fz * ta + placer.lz * tl
     const y = kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + ROAD_LIFT_M
-    // Pole sits on the right kerb (`pl = l - ta * off`): yaw = atan2(fx, fz) + PI points +z lenses at oncoming traffic (-T)
-    // and aligns `signalMast`'s -x cantilever arm inward over the roadway.
+    // Pole stands on the right kerb of approach direction T=(ta,tl): yaw = atan2(fx, fz) + PI points +z lenses
+    // toward oncoming traffic (-T) and aligns `signalMast`'s -x cantilever arm inward over the roadway.
     const yaw = Math.atan2(fx, fz) + Math.PI
-    // Wide arterials (half width >= 5 m) use mast-arm signals extending over oncoming lanes; narrow roads use roadside poles.
     if (half >= 5.0 && out.signalMasts) {
       out.signalMasts.push(x, y, z, yaw)
     } else {
       out.signals.push(x, y, z, yaw)
     }
-    if ((i & 63) === 0) yield
+    const ck = key(pa, pl)
+    let list = placedGrid.get(ck)
+    if (!list) placedGrid.set(ck, (list = []))
+    list.push([pa, pl])
+    return true
+  }
+
+  yield
+
+  // Sort signal nodes closest to the station first so near-station intersections always get full priority.
+  const sigOrder: [number, number, number][] = []
+  for (let i = 0; i + 1 < sig.length; i += 2) {
+    const a = sig[i] / 10, l = sig[i + 1] / 10
+    const d = Math.hypot(a, l)
+    if (d <= SIGNAL_MAX_DIST_M) sigOrder.push([a, l, d])
+  }
+  sigOrder.sort((u, v) => u[2] - v[2])
+
+  const handledJunctions = new Set<number>()
+  const LAT_EXTRAS = [0.85, 1.25, 1.75, 2.3]
+  const JUNC_SETBACKS = [4.9, 5.7, 6.6, 4.1, 7.8]
+  const BACK_SHIFTS = [0, 1.4, 2.8, 4.2, 5.6, 7.2]
+
+  for (let idx = 0; idx < sigOrder.length && totalPlaced() < MAX_SIGNALS; idx++) {
+    const [a, l] = sigOrder[idx]
+    const ca = Math.floor(a / SIGNAL_CELL_M), cl = Math.floor(l / SIGNAL_CELL_M)
+
+    // Case 1: Signal node sits at or inside a junction -> place clean corner poles on each valid approaching arm.
+    let hitJunc: SignalJunction | null = null
+    let hitJuncD = Infinity
+    for (let da = -1; da <= 1; da++) {
+      for (let dl = -1; dl <= 1; dl++) {
+        for (const j of juncGrid.get(`${ca + da},${cl + dl}`) ?? []) {
+          const d = Math.hypot(a - j.cx, l - j.cy)
+          const inside = j.poly ? ringContains(j.poly, a, l) : d <= j.maxHalf + 1.0
+          if ((inside || d <= Math.max(3.5, j.rad * 0.45)) && d < hitJuncD) {
+            hitJuncD = d
+            hitJunc = j
+          }
+        }
+      }
+    }
+
+    if (hitJunc) {
+      if (handledJunctions.has(hitJunc.id)) continue
+      handledJunctions.add(hitJunc.id)
+      const approaches = hitJunc.arms
+        .filter((arm) => (!arm.oneway || arm.end === 1) && arm.len >= arm.baseSetback + SIGNAL_MIN_APPROACH_LEN_M)
+        .sort((u, v) => (u.cls - v.cls) || (v.half - u.half))
+      for (const arm of approaches) {
+        if (totalPlaced() >= MAX_SIGNALS) break
+        let placed = false
+        for (const sOff of JUNC_SETBACKS) {
+          const s = arm.baseSetback + sOff
+          if (s > arm.len - 0.4) continue
+          const sp = samplePolylineFromEnd(arm.pts, s, arm.end === 1)
+          const ta = -sp.outA, tl = -sp.outL
+          for (const latExtra of LAT_EXTRAS) {
+            const off = arm.half + latExtra
+            if (emitPole(sp.a + tl * off, sp.l - ta * off, ta, tl, arm.half)) {
+              placed = true
+              break
+            }
+          }
+          if (placed) break
+        }
+      }
+      if ((idx & 31) === 0) yield
+      continue
+    }
+
+    // Case 2: Signal node sits on an approach arm or mid-block -> snap to centerline, align with approach direction,
+    // step behind any crosswalk/junction, and verify zero road/junction/crosswalk intrusion.
+    let best: SignalSeg | null = null
+    let bestD = 20
+    let bestProjA = a
+    let bestProjL = l
+    for (let da = -1; da <= 1; da++) {
+      for (let dl = -1; dl <= 1; dl++) {
+        for (const seg of cells.get(`${ca + da},${cl + dl}`) ?? []) {
+          if (!seg.drivable) continue
+          const ux = seg.a1 - seg.a0, uy = seg.l1 - seg.l0
+          const l2 = ux * ux + uy * uy
+          const t = l2 > 1e-9 ? Math.max(0, Math.min(1, ((a - seg.a0) * ux + (l - seg.l0) * uy) / l2)) : 0
+          const px = seg.a0 + ux * t, py = seg.l0 + uy * t
+          const d = Math.hypot(a - px, l - py)
+          if (d < bestD) { bestD = d; best = seg; bestProjA = px; bestProjL = py }
+        }
+      }
+    }
+    if (!best) continue
+
+    const len = Math.hypot(best.a1 - best.a0, best.l1 - best.l0) || 1
+    let ta = (best.a1 - best.a0) / len
+    let tl = (best.l1 - best.l0) / len
+
+    // For two-way streets near a junction, orient approach travel direction T TOWARD the nearest junction end
+    // rather than following arbitrary OSM way digitization direction.
+    if (!best.oneway) {
+      const host = surfaceEdges[best.edgeIdx]
+      if (host && host.pts.length >= 2) {
+        const j0 = edgeEndJunc.get(`${best.edgeIdx}:0`)
+        const j1 = edgeEndJunc.get(`${best.edgeIdx}:1`)
+        const d0 = j0 ? Math.hypot(bestProjA - host.pts[0][0], bestProjL - host.pts[0][1]) : Infinity
+        const d1 = j1 ? Math.hypot(bestProjA - host.pts[host.pts.length - 1][0], bestProjL - host.pts[host.pts.length - 1][1]) : Infinity
+        if (Math.min(d0, d1) < 32) {
+          if (d0 < d1) { ta = -ta; tl = -tl }
+        }
+      }
+    }
+
+    let placed = false
+    for (const back of BACK_SHIFTS) {
+      const ba = bestProjA - ta * back
+      const bl = bestProjL - tl * back
+      for (const latExtra of LAT_EXTRAS) {
+        const off = best.half + latExtra
+        if (emitPole(ba + tl * off, bl - ta * off, ta, tl, best.half)) {
+          placed = true
+          break
+        }
+      }
+      if (placed) break
+    }
+    if ((idx & 31) === 0) yield
   }
 }
 

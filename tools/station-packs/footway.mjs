@@ -163,7 +163,9 @@ function addStreetSections(survey, kit, acc, placements, blocked) {
     if (tri.every(p => p[0] < low) || tri.every(p => p[0] > high)) continue
     if (code === 15 && replaceZebras) {
       const [lo, hi, right, left] = replaceZebras.bounds
-      if (tri.every(([a, l]) => a >= lo && a <= hi && l >= right && l <= left)) remove.push(i)
+      const ca = (tri[0][0] + tri[1][0] + tri[2][0]) / 3
+      const cl = (tri[0][1] + tri[1][1] + tri[2][1]) / 3
+      if (ca >= lo && ca <= hi && cl >= right && cl <= left) remove.push(i)
     }
     if (acc.nrm[v * 3 + 1] < 0.99 || cross(...tri) <= 1e-7) continue
     if (code === 3) ground.push(tri)
