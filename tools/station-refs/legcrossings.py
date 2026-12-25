@@ -124,17 +124,29 @@ def trace(line, roads, water):
     to_map = map_coordinates(line.cfg["epsg"])[1]
     coarse = np.column_stack([line.e[::40], line.n[::40]])
 
-    ways, nodes = [], defaultdict(list)
+    ways, nodes, level_pts = [], defaultdict(list), []
+    for row in open(roads):
+        f = json.loads(row.lstrip("\x1e"))
+        if f["geometry"]["type"] == "Point" and f["properties"].get("railway") == "level_crossing":
+            q = np.array(to_map(*f["geometry"]["coordinates"]))
+            if np.hypot(*(coarse - q).T).min() < 1500:
+                level_pts.append(q)
+    level_pts = np.array(level_pts) if level_pts else np.empty((0, 2))
     for tags, ll in read(roads):
         kind = tags.get("highway")
         if kind not in CLASSES and kind not in PATHS or tags.get("area") == "yes":
             continue
         p = np.column_stack(to_map(ll[:, 0], ll[:, 1]))
-        if np.hypot(*(coarse - p[len(p) // 2]).T).min() > 1500:
+        sample_p = p[:: max(1, len(p) // 16)]
+        if min(np.hypot(*(coarse - pt).T).min() for pt in sample_p) > 1500:
             continue
         path = kind in PATHS
+        try:
+            layer = int(str(tags.get("layer", "0")).split(";")[0])
+        except ValueError:
+            layer = 0
         w = {"p": p, "ll": ll, "path": path, "farm": kind == "track", "cls": PATH_CLASS if path else CLASSES[kind], "half": PATHS[kind] if path else WIDTH_M[CLASSES[kind]] / 2, "name": tags.get("name", ""),
-             "oneway": tags.get("oneway") in ("yes", "1") or kind.startswith("motorway"), "bridge": tags.get("bridge", "no") != "no", "tunnel": tags.get("tunnel", "no") != "no"}
+             "oneway": tags.get("oneway") in ("yes", "1") or kind.startswith("motorway"), "bridge": tags.get("bridge", "no") != "no", "tunnel": tags.get("tunnel", "no") != "no", "layer": layer}
         if not path and line.cfg["roads"].get("widths") == "mapped":
             w["half"] = width_of(tags, w["cls"]) / 2
         if cfg.get("gradeSeparatedRoadsOnly") and kind == "motorway" and w["oneway"] and tags.get("lanes", "").isdigit():
@@ -195,20 +207,36 @@ def trace(line, roads, water):
     found = []
     for w in ways + streams:
         for s, i, t in line.crossing(w["p"]):
-            if (tunnel := span_at(line.tunnels, s, 0)) and tunnel[1] - tunnel[0] > TUNNEL_MIN_M:
+            tunnel = span_at(line.tunnels, s, 8)
+            if tunnel and tunnel[1] - tunnel[0] > TUNNEL_MIN_M:
                 continue
             span = span_at(line.bridges, s, 12)
+            # Ultra-long viaducts (> 400 m, e.g. Hell Gate) would span across tiles as a single bridge mesh;
+            # keep a local abutment opening under each crossing street instead.
+            wide_viaduct = span is not None and (span[1] - span[0]) > 400
             if w.get("water"):
                 kind = WATER if span and not w["tunnel"] else None
             else:
-                kind = OVER if w["bridge"] else UNDER if span or w["tunnel"] else LEVEL
+                here_xy = w["p"][i] + (w["p"][i + 1] - w["p"][i]) * t
+                near_lc = bool(len(level_pts) and np.hypot(*(level_pts - here_xy).T).min() < 20)
+                if w["bridge"] or (w["layer"] > 0 and not span) or (tunnel and not w["tunnel"] and w["layer"] >= 0):
+                    kind = OVER
+                elif span or w["tunnel"] or w["layer"] < 0:
+                    kind = UNDER
+                else:
+                    kind = LEVEL
             if cfg.get("lineBridgesOnly") and kind not in (UNDER, WATER):
                 continue
             if cfg.get("gradeSeparatedRoadsOnly") and not (kind == WATER and cfg.get("mappedRiverBridges")):
-                # An untagged intersection does not establish a level crossing.
-                # Long viaducts exceed the signed half-metre bridge offsets.
-                if kind != OVER and (kind != UNDER or not span or max(abs(s - end) for end in span) > 63):
+                # Only real OSM railway=level_crossing nodes become at-grade crossings; never invent crossings at untagged intersections.
+                if kind == WATER:
                     continue
+                if kind == LEVEL and not near_lc:
+                    continue
+                if kind == UNDER and not (span or w["tunnel"] or w["layer"] < 0):
+                    continue
+            if wide_viaduct and kind == UNDER:
+                span = None
             subway = w["path"] and kind == UNDER and not span
             if kind is not None and any(a <= s <= b for a, b in cfg["over" if kind == OVER else "subways" if subway else "under"]) and not (w["path"] and kind == LEVEL and not w["farm"]):
                 found.append({"s": s, "i": i, "t": t, "way": w, "kind": kind, "span": span, "subway": subway})

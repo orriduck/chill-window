@@ -78,7 +78,7 @@ import { sampleBiomeAt } from './BiomeRegistry'
 import { SEASON_UNIFORMS } from './SeasonUniforms'
 import { trackClearanceVersion } from './trackClearance'
 import { FENCE_MIN_BUILT, isEarthCover, isFreeCover, legLakeOverStop, legLineAt, legScapeCover, legScapePast, legScapeStopS } from './legScape'
-import { crossingBreaksFence, roomForMast } from './crossings'
+import { crossingBreaksFence, portlandCrossingsVersion, roomForMast } from './crossings'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { ForestLodSystem, type ForestLodStats, type GroundContactAudit } from './ForestLodSystem'
 import { GroundCoverRing } from './GroundCoverRing'
@@ -563,6 +563,7 @@ export class WorldStreamer {
   private asyncCompile: ((obj: THREE.Object3D, distinct?: boolean) => Promise<void>) | null = null
   private lastKitElapsed = -1
   private lastKitTerrainVersion = stationKitTerrainVersion()
+  private lastPortlandCrossingsVersion = portlandCrossingsVersion()
   private horizonBands: HorizonBandSystem | null = null
   private horizonBandsLoading = false
   private horizonAtmosphere: HorizonBandAtmosphereNodes | null = null
@@ -1777,10 +1778,15 @@ export class WorldStreamer {
     const ring0MinS = (centerChunkNow - this.ring0Back) * CHUNK_LENGTH_M
     const ring0MaxS = Math.min((centerChunkNow + this.ring0Ahead + 1) * CHUNK_LENGTH_M, this.liveRibbonEndS)
     const terrainVersion = stationKitTerrainVersion()
-    if (terrainVersion !== this.lastKitTerrainVersion && this.lateTerrainIntersectsRings()) {
+    const portlandVer = portlandCrossingsVersion()
+    if (
+      (terrainVersion !== this.lastKitTerrainVersion && this.lateTerrainIntersectsRings()) ||
+      (portlandVer !== this.lastPortlandCrossingsVersion && Boolean(this.spline.portland))
+    ) {
       this.rebuildAround(trainS, atmosphereInfo.camera)
     } else {
       this.lastKitTerrainVersion = terrainVersion
+      this.lastPortlandCrossingsVersion = portlandVer
       this.concentricTerrain.update(trainS, trainSmp.worldPos, ring0MinS, ring0MaxS)
     }
     const t1 = performance.now()
@@ -2051,6 +2057,7 @@ export class WorldStreamer {
 
     // Sync UnifiedWorldSurface & Concentric Rings FIRST so Ring 0, ForestLod & GroundCover share exact bounds!
     this.lastKitTerrainVersion = stationKitTerrainVersion()
+    this.lastPortlandCrossingsVersion = portlandCrossingsVersion()
     this.concentricTerrain.rebuildAround(trainS, focusSmp.worldPos, ring0MinS, ring0MaxS)
 
     for (let idx = minChunk; idx <= maxChunk; idx++) {
