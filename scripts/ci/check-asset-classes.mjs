@@ -57,6 +57,7 @@ export function evaluateAssetClasses(root) {
     id,
     bytes: [from, to].reduce((n, st) => n + (packs.get(st) ?? 0) + art(st), 0) +
       sum(lineFiles.map((f) => join(root, LINES_DIR, f))) +
+      sum(filesUnder(join(root, LINES_DIR, id, 'landmarks')).filter((f) => /\.(glb|ktx2|webp)$/.test(f))) +
       ([from, to].some((st) => COAST_STATIONS.includes(st)) ? coast : 0),
     stations: [from, to]
   }))

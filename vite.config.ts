@@ -114,7 +114,7 @@ function basisTranscoderPlugin(): Plugin {
 }
 
 /** Data of one leg: `legDownload.ts` loads it one leg ahead. */
-const LINE_DATA = /\/src\/(generated\/lines\/[^/]+\/(towns|roads)\.ts|world\/boston\/portland\/(towns|stationPlans)\/)/
+const LINE_DATA = /\/src\/(generated\/lines\/[^/]+\/(towns|roads|landmarks)\.ts|world\/boston\/portland\/(towns|stationPlans)\/)/
 
 /** Lists the code files of this build in index.html, for `keepRideCode`. */
 function rideCodePlugin(): Plugin {

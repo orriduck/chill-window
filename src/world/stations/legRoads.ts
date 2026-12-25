@@ -81,7 +81,10 @@ export function roadGround(surface: RoadGround, leg?: Leg): (x: number, z: numbe
     const at = surface.evaluateWorldSurface(x, z), off = Math.abs(at.lateralM)
     if (at.leg && (at.leg !== leg || off < BED_HALF_M)) return -Infinity
     const near = off <= RING0_MAX_LATERAL_M && surface.sampleRing0TriangleHeight ? surface.sampleRing0TriangleHeight(at.nearestS, at.lateralM, strip, at.leg).y : -Infinity
-    return off <= RING0_MAX_LATERAL_M - SEAM_M ? near : Math.max(near, surface.sampleGridTriangleHeight(x, z, RING1_GRID_STEP_M, grid).y)
+    const y = off <= RING0_MAX_LATERAL_M - SEAM_M ? near : Math.max(near, surface.sampleGridTriangleHeight(x, z, RING1_GRID_STEP_M, grid).y)
+    // A surface street must never slice through the interior of a shallow tunnel bore.
+    if ((at.tunnelFactor ?? 0) > 0.3 && off < 9.5 && at.trackElev !== undefined && y < at.trackElev + 7.5) return -Infinity
+    return y
   }
 }
 

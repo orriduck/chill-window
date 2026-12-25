@@ -397,6 +397,17 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     }
     return Number.isFinite(low) ? low + 0.02 : undefined
   }
+  // Beyond the station's flat apron, the tidal Hudson lies flat at estuary level (-12.18 m below Poughkeepsie rail)
+  // rather than climbing up the steep 75 m bluff cells along its shore.
+  if (id === 'poughkeepsie') placer.waterLevel = (w) => {
+    const rMin = Math.hypot(w.a0 > 0 ? w.a0 : w.a1 < 0 ? w.a1 : 0, w.l0 > 0 ? w.l0 : w.l1 < 0 ? w.l1 : 0)
+    if (rMin < 2_800) return undefined
+    let low = Infinity
+    for (let a = w.a0; a <= w.a1; a += SEA_PROBE_M * 2) for (let l = w.l0; l <= w.l1; l += SEA_PROBE_M * 2) {
+      if (geomMod.ringContains(w.rings[0], a, l)) low = Math.min(low, placer.openGround(placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l).low)
+    }
+    return low <= -10 ? -12.18 : undefined
+  }
   const ex = surrMod.stationExclusion(id, stopS)
   const below = beside ? viaductMod.openUnderViaduct(ex, beside) : ex
 

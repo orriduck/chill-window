@@ -157,6 +157,8 @@ export interface KitPlacer {
   foldS?: number
   departure?(pastFoldM: number): { x: number; z: number; lx: number; lz: number; y: number }
   /** Cross-sections of every line branch near the stop, at route metres `first + k * pitchM`. */
+  /** True when a far Ring D tower lands in an open-line lake/estuary or on a distant open-line bend curled back across this station's disk. */
+  farBlocked?(x: number, z: number, radiusM: number): boolean
   rows?(first: number, pitchM: number): KitLineRow[]
   /** The kit is a committed file (Boston): house feet and ground pieces stay as they are in it. */
   readonly committed?: boolean
@@ -1344,6 +1346,7 @@ export function* buildRingD(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const local: [number, number][] = [[along - side / 2, left - side / 2], [along + side / 2, left - side / 2], [along + side / 2, left + side / 2], [along - side / 2, left + side / 2]]
     const p = placeOutline(local, placer)
     if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
+    if (placer.farBlocked?.(p.cx, p.cz, Math.hypot(along, left))) continue
     const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
     if (tooSteep(placer, g, p.radius)) continue
     box(acc, p.cx, p.cz, placer.fx, placer.fz, side / 2, side / 2, g.base - 2.8, g.top + h, rgb(pick(SWISS_OFFICE, i)), SURF_WALL)

@@ -13,6 +13,8 @@ export interface MeasuredLine {
   leadM: number
   /** Real length from stop to stop. The game leg takes it, to whole `LEG_GRID_M`. A leg without it keeps the formula of `buildGlobalNetwork`. */
   legM?: number
+  /** Extra height over the general line at `from` so a line that drops to sea level stays above the game's Y = 0 water plane. */
+  startLiftM?: number
   profile?: {
     sharedM: number
     partM: number
@@ -72,8 +74,29 @@ export interface MeasuredLine {
   fieldFence?: false
   /** Bridges with a model of their own, over a gorge that the measured land is too coarse to hold. */
   greatBridges?: readonly GreatBridge[]
+  /** Dedicated per-leg landmark GLBs (leg-scoped assets downloaded one leg ahead). */
+  landmarks?: () => Promise<readonly LegLandmark[]>
   /** True where the mapped forests stand on the steep sides of a mountain valley. The sides next to the line are laid back for them. */
   steepForest?: true
+}
+
+/** A dedicated per-leg landmark GLB mounted by `LegTowns` in place of generic `towns.ts` boxes. */
+export interface LegLandmark {
+  id: string
+  /** Surveyed metres along the measured line from `from`. */
+  pastM: number
+  /** Right of the line (+ = right/west on southbound Hudson Line, - = left/east). */
+  lateralM: number
+  /** Additional yaw around +Y in degrees relative to track tangent (+Z forward, +X flatLeft). */
+  yawDeg: number
+  /** Whether y=0 of the GLB sits on the leg water plane ('water') or sampled terrain ('ground'). */
+  anchor: 'water' | 'ground'
+  /** Half-extent along the line (m) suppressing generic towns.ts boxes and trees under this landmark. */
+  excludeAlongHalfM: number
+  /** Half-extent laterally (m) suppressing generic towns.ts boxes and trees under this landmark. */
+  excludeSideHalfM: number
+  /** Vite ?url asset path for the Meshopt-compressed GLB (leg-scoped). */
+  url: string
 }
 
 /** A tied arch of `spanM` with its middle at `midM` of the line, rising `riseM` over the deck, `depthM` over the gorge. */

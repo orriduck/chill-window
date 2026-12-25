@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { legLakeOverStop, legLineAt, legScapeCover, legScapeStopS } from '../legScape'
-import type { GreatBridge, MeasuredLine, TownData } from '../measuredLine'
+import type { GreatBridge, LegLandmark, MeasuredLine, TownData } from '../measuredLine'
 import { crossingsOf, mouthsOf, type Crossing, type CrossingData, type TunnelMouth } from '../crossings'
 import { evaluateElevation, evaluateTrack2LateralOffset } from '../WorldSpline'
 import { HouseFootprints, setLegHouses, stopGroundNear } from './houseFootprints'
@@ -13,6 +13,7 @@ import { accToGeometry, buildTownHouse, newAcc, type Acc, type TownLook } from '
 import { TOWN_LOOKS } from './townLooks'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
 import { GLOBAL_STATIONS, getStationIndexById } from '../GlobalRailNetwork'
+import { stationKitTerrainVersion } from './stationKits'
 import type { Leg } from '../boston/portland/track'
 import type { StationSplineLike, StationSurfaceLike } from './StationSurroundings'
 
@@ -60,6 +61,8 @@ export interface TownLine {
   /** Bridges, underpasses and level crossings of the streets. */
   crossings?: CrossingData
   greatBridges?: readonly GreatBridge[]
+  /** Dedicated per-leg landmark GLBs mounted in place of generic towns.ts boxes. */
+  landmarks?: () => Promise<readonly LegLandmark[]>
   roadPaint?: RoadMarkingColours
   /** Share [0..1] of brick/ashlar/clapboard facade detail on open-line buildings (defaults from `from` country). */
   brickShare?: number
@@ -145,6 +148,37 @@ function placeHouse(spline: StationSplineLike, baseS: number, h: TownHouse): { x
 }
 
 const DECK_SIDE_M = 2
+let landmarkLoaderPromise: Promise<import('three/addons/loaders/GLTFLoader.js').GLTFLoader> | null = null
+const landmarkTemplates = new Map<string, Promise<THREE.Group>>()
+
+function loadLandmarkTemplate(url: string): Promise<THREE.Group> {
+  let pending = landmarkTemplates.get(url)
+  if (!pending) {
+    landmarkLoaderPromise ??= Promise.all([
+      import('three/addons/loaders/GLTFLoader.js'),
+      import('three/examples/jsm/libs/meshopt_decoder.module.js')
+    ]).then(async ([{ GLTFLoader }, { MeshoptDecoder }]) => {
+      await MeshoptDecoder.ready
+      const loader = new GLTFLoader()
+      loader.setMeshoptDecoder(MeshoptDecoder)
+      return loader
+    })
+    pending = landmarkLoaderPromise.then(async (loader) => {
+      const gltf = await loader.loadAsync(url)
+      gltf.scene.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.castShadow = true
+          obj.receiveShadow = true
+        }
+      })
+      return gltf.scene
+    })
+    pending.catch(() => { landmarkTemplates.delete(url) })
+    landmarkTemplates.set(url, pending)
+  }
+  return pending
+}
+
 function withCrossings({ roads, longestM }: TownRoads, crossings: readonly Crossing[]): TownRoads {
   const more = crossings.map((c): TownRoad => ({ cls: c.cls, oneway: c.oneway, halfM: c.halfM + (c.kind === 'over' ? DECK_SIDE_M : 0), points: c.points.map((p) => [p.past, p.lat]), from: c.from, to: c.to }))
   return { roads: [...roads, ...more].sort((a, b) => a.from - b.from), longestM: more.reduce((m, r) => Math.max(m, r.to - r.from), longestM) }
@@ -171,6 +205,7 @@ export class LegTowns {
   /** Trees and grass keep off the streets and off their crossings. */
   private clearings: TownRoads | null = null
   private bridges: (GreatBridge & { past: number })[] = []
+  private landmarks: (LegLandmark & { past: number })[] = []
   private readonly grassPieces = new Map<number, HouseFootprints>()
   private line: TownLine | null = null
   private loading = false
@@ -217,7 +252,7 @@ export class LegTowns {
       this.load(line, toGame)
       return
     }
-    const frame = `${this.spline.getAnchorS()}:${this.spline.getRebaseVersion?.() ?? 0}`
+    const frame = `${this.spline.getAnchorS()}:${this.spline.getRebaseVersion?.() ?? 0}:${stationKitTerrainVersion()}`
     if (frame !== this.frame) {
       this.clear()
       this.grassPieces.clear()
@@ -250,8 +285,8 @@ export class LegTowns {
   private load(line: TownLine, toGame: (surveyPastM: number) => number): void {
     if (this.loading || performance.now() < this.retryAt) return
     this.loading = true
-    void Promise.all([line.towns!(), line.roads?.(), line.crossings && import('./legCrossings')]).then(
-      ([d, roads, builder]) => {
+    void Promise.all([line.towns!(), line.roads?.(), line.crossings && import('./legCrossings'), line.landmarks?.()]).then(
+      ([d, roads, builder, landmarks]) => {
         if (line !== this.line) return
         this.roads = roads ? decodeRoads(roads, toGame) : null
         this.crossings = crossingsOf(line.crossings)
@@ -261,6 +296,7 @@ export class LegTowns {
         const houses = decodeTowns(d).map((h) => ({ ...h, past: toGame(h.past) }))
         this.houses = houses
         this.bridges = (line.greatBridges ?? []).map((b) => ({ ...b, past: toGame(b.midM) }))
+        this.landmarks = (landmarks ?? []).map((lm) => ({ ...lm, past: toGame(lm.pastM) }))
         this.rivers = riversOfLine(line, toGame)
         const served = <T>(find: (fromS: number, toS: number) => T) => (fromS: number, toS: number): T | null => {
           const own = this.ownLeg()
@@ -286,6 +322,7 @@ export class LegTowns {
     this.mouths = []
     this.clearings = null
     this.bridges = []
+    this.landmarks = []
     this.grassPieces.clear()
     this.loading = false
     this.retryAt = 0
@@ -304,6 +341,15 @@ export class LegTowns {
       else out.add(ring)
     }
     const reach = [past - HOUSE_REACH_ALONG_M, end] as const
+    for (const lm of this.landmarks) {
+      if (lm.past + lm.excludeAlongHalfM < reach[0] || lm.past - lm.excludeAlongHalfM > reach[1] || Math.abs(lm.lateralM) > TREE_REACH_M) continue
+      const p = this.spline.sampleLocal(baseS + lm.past)
+      const rx = -p.flatLeft.x, rz = -p.flatLeft.z, fx = rz, fz = -rx
+      const cx = p.worldPos.x + rx * lm.lateralM, cz = p.worldPos.z + rz * lm.lateralM
+      const hu = lm.excludeAlongHalfM, hv = lm.excludeSideHalfM
+      const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => [cx + fx * hu * a + rx * hv * b, cz + fz * hu * a + rz * hv * b])
+      out.add(ring)
+    }
     if (this.clearings) for (const road of roadsBetween(this.clearings, ...reach)) for (const ring of roadRings(road, ...reach, TREE_REACH_M, this.world(baseS))) out.add(ring)
     return out
   }
@@ -333,7 +379,9 @@ export class LegTowns {
   }
 
   private drop(k: number, t: TownTile): void {
-    for (const m of t.group.children) (m as THREE.Mesh).geometry.dispose()
+    for (const m of t.group.children) {
+      if (!m.userData.isLegLandmark) (m as THREE.Mesh).geometry?.dispose()
+    }
     t.group.removeFromParent()
     this.tiles.delete(k)
   }
@@ -352,6 +400,7 @@ export class LegTowns {
       if (i % HOUSES_PER_CLOCK_CHECK === 0) yield
       const h = houses[i]
       if (!h.lengthM) continue
+      if (this.landmarks.some((lm) => Math.abs(h.past - lm.past) <= lm.excludeAlongHalfM && Math.abs(h.lateralM - lm.lateralM) <= lm.excludeSideHalfM)) continue
       const name = looks?.findLast(([from]) => h.past >= from)?.[1], look = name ? TOWN_LOOKS[name] : this.line!.look
       const { x, z, ux, uz } = placeHouse(this.spline, baseS, h)
       const own = this.surface.evaluateWorldSurface(x, z)
@@ -388,6 +437,39 @@ export class LegTowns {
         const p = this.spline.sampleLocal(baseS + bridge.past + along)
         return new THREE.Vector3(p.worldPos.x - p.flatLeft.x * right - anchor.x, p.worldPos.y + up - anchor.y, p.worldPos.z - p.flatLeft.z * right - anchor.z)
       }, (x, z) => this.surface.evaluateWorldSurface(x + anchor.x, z + anchor.z).height! - anchor.y)
+      yield
+    }
+    for (const lm of this.landmarks) {
+      if (lm.past < k * TILE_M || lm.past >= (k + 1) * TILE_M) continue
+      const p = this.spline.sampleLocal(baseS + lm.past)
+      const wx = p.worldPos.x - p.flatLeft.x * lm.lateralM
+      const wz = p.worldPos.z - p.flatLeft.z * lm.lateralM
+      let wy: number
+      if (lm.anchor === 'water') {
+        const w = lakeY(baseS + lm.past)
+        wy = Number.isFinite(w) ? w : (this.surface.evaluateWorldSurface(wx, wz).height ?? p.worldPos.y)
+      } else {
+        const centerY = this.surface.evaluateWorldSurface(wx, wz).height ?? p.worldPos.y
+        const tx = p.tangent.x, tz = p.tangent.z, lx = p.flatLeft.x, lz = p.flatLeft.z
+        const hx = Math.min(45, lm.excludeSideHalfM * 0.7), hz = Math.min(85, lm.excludeAlongHalfM * 0.8)
+        let minCornerY = centerY
+        for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+          const cy = this.surface.evaluateWorldSurface(wx + lx * hx * sx + tx * hz * sz, wz + lz * hx * sx + tz * hz * sz).height
+          if (cy !== undefined) minCornerY = Math.min(minCornerY, cy)
+        }
+        // Keep the -6 m stone plinth firmly buried on slopes without sinking facade windows.
+        wy = Math.min(centerY, minCornerY + 4.5)
+      }
+      const rotY = Math.atan2(p.tangent.x, p.tangent.z) + THREE.MathUtils.degToRad(lm.yawDeg)
+      void loadLandmarkTemplate(lm.url).then((template) => {
+        if (this.tiles.get(k) !== tile) return
+        const inst = template.clone(true)
+        inst.name = `LegLandmark_${lm.id}`
+        inst.userData.isLegLandmark = true
+        inst.position.set(wx - anchor.x, wy - anchor.y, wz - anchor.z)
+        inst.rotation.set(0, rotY, 0)
+        tile.group.add(inst)
+      }, () => {})
       yield
     }
     if (acc.idx.length > 0) {

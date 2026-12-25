@@ -1,0 +1,58 @@
+#!/usr/bin/env node
+/**
+ * Builds and Meshopt-optimizes dedicated per-leg landmark GLBs for a leg (default: poughkeepsie-penn).
+ * Outputs strictly to `src/generated/lines/<leg>/landmarks/*.glb` (Leg asset class, never in `public/models/`).
+ */
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, statSync, unlinkSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { gzipSync } from 'node:zlib'
+import { readFileSync } from 'node:fs'
+import { NodeIO } from '@gltf-transform/core'
+import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions'
+import { dedup, prune, quantize, reorder, weld } from '@gltf-transform/functions'
+import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
+
+const ROOT = resolve(import.meta.dirname, '../..')
+const BLENDER = process.env.BLENDER_BIN || '/Applications/Blender.app/Contents/MacOS/Blender'
+const outDir = join(ROOT, 'src/generated/lines/poughkeepsie-penn/landmarks')
+mkdirSync(outDir, { recursive: true })
+
+execFileSync(BLENDER, [
+  '--background',
+  '--factory-startup',
+  '--python-exit-code', '1',
+  '--python', join(ROOT, 'tools/asset-studio/blender/landmarks/hudson_landmarks.py'),
+  '--', outDir
+], { stdio: 'inherit' })
+
+await MeshoptEncoder.ready
+await MeshoptDecoder.ready
+const io = new NodeIO()
+  .registerExtensions([EXTMeshoptCompression, KHRMeshQuantization])
+  .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder })
+
+for (const name of ['north-river-riverbank', 'dia-beacon', 'bannerman-castle']) {
+  const rawPath = join(outDir, `${name}.raw.glb`)
+  const finalPath = join(outDir, `${name}.glb`)
+  if (!existsSync(rawPath)) throw new Error(`Missing raw landmark GLB: ${rawPath}`)
+  const doc = await io.read(rawPath)
+  await doc.transform(
+    dedup(),
+    prune(),
+    weld({ overwrite: true }),
+    quantize({ quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 12 }),
+    reorder({ encoder: MeshoptEncoder, target: 'size' })
+  )
+  doc.createExtension(EXTMeshoptCompression)
+    .setRequired(true)
+    .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE })
+  await io.write(finalPath, doc)
+  unlinkSync(rawPath)
+  const buf = readFileSync(finalPath)
+  const gz = gzipSync(buf).length
+  const tris = doc.getRoot().listMeshes().reduce((n, m) => n + m.listPrimitives().reduce((k, p) => k + (p.getIndices()?.getCount() ?? 0) / 3, 0), 0)
+  const draws = doc.getRoot().listMeshes().reduce((n, m) => n + m.listPrimitives().length, 0)
+  const imgs = doc.getRoot().listTextures().length
+  console.log(`[leg-landmark] ${name}.glb: ${(buf.length / 1024).toFixed(1)} KB raw / ${(gz / 1024).toFixed(1)} KB gz | ${Math.round(tris)} tris | ${draws} draws | ${imgs} images`)
+}

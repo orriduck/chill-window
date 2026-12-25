@@ -1,6 +1,6 @@
 # Chill Window
 
-**A train window that never stops.** Sit in a quiet Nordic carriage and watch the world go by: a <!-- docs:begin car-count -->8<!-- docs:end car-count -->-car express on a <!-- docs:begin circuit-km -->44,855<!-- docs:end circuit-km --> km loop around the planet, at real distance, real local time and real sunlight. It runs in your browser.
+**A train window that never stops.** Sit in a quiet Nordic carriage and watch the world go by: a <!-- docs:begin car-count -->8<!-- docs:end car-count -->-car express on a <!-- docs:begin circuit-km -->44,852<!-- docs:end circuit-km --> km loop around the planet, at real distance, real local time and real sunlight. It runs in your browser.
 
 **[Ride now →](https://chill-window.orriduck.workers.dev)**
 

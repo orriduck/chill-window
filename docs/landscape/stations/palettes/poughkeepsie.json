@@ -1,0 +1,302 @@
+{
+ "id": "poughkeepsie",
+ "generated": "2026-12-25",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#68707a",
+   "share": 0.172
+  },
+  {
+   "hex": "#9b8780",
+   "share": 0.15
+  },
+  {
+   "hex": "#c4cacf",
+   "share": 0.142
+  },
+  {
+   "hex": "#a7a9af",
+   "share": 0.138
+  },
+  {
+   "hex": "#e9ebea",
+   "share": 0.133
+  },
+  {
+   "hex": "#87675a",
+   "share": 0.105
+  },
+  {
+   "hex": "#788fa7",
+   "share": 0.101
+  },
+  {
+   "hex": "#e0b28d",
+   "share": 0.059
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#68707a",
+   "share": 0.108
+  },
+  {
+   "hex": "#2e3643",
+   "share": 0.104
+  },
+  {
+   "hex": "#485461",
+   "share": 0.103
+  },
+  {
+   "hex": "#9b8780",
+   "share": 0.094
+  },
+  {
+   "hex": "#c4cacf",
+   "share": 0.089
+  },
+  {
+   "hex": "#a7a9af",
+   "share": 0.087
+  },
+  {
+   "hex": "#e9ebea",
+   "share": 0.084
+  },
+  {
+   "hex": "#87675a",
+   "share": 0.066
+  },
+  {
+   "hex": "#788fa7",
+   "share": 0.064
+  },
+  {
+   "hex": "#5f4441",
+   "share": 0.059
+  },
+  {
+   "hex": "#47241c",
+   "share": 0.042
+  },
+  {
+   "hex": "#d97b61",
+   "share": 0.039
+  },
+  {
+   "hex": "#e0b28d",
+   "share": 0.037
+  },
+  {
+   "hex": "#8b3c1c",
+   "share": 0.025
+  }
+ ],
+ "sources": [
+  {
+   "title": "Poughkeepsie train station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Poughkeepsie_train_station.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "The original uploader was Daniel Case at English Wikipedia ."
+  },
+  {
+   "title": "Hudsonview005.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Hudsonview005.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Dtobias"
+  },
+  {
+   "title": "City of Poughkeepsie from Walkway.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:City_of_Poughkeepsie_from_Walkway.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "Christian Herman"
+  },
+  {
+   "title": "Poughkeepsie train station exterior.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Poughkeepsie_train_station_exterior.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Daniel Case"
+  },
+  {
+   "title": "Three-over-three double-hung sash window at Poughkeepsie, NY, train station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Three-over-three_double-hung_sash_window_at_Poughkeepsie,_NY,_train_station.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Daniel Case"
+  },
+  {
+   "title": "Row of three-over-three double-hung sash windows at Poughkeepsie, NY, train station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Row_of_three-over-three_double-hung_sash_windows_at_Poughkeepsie,_NY,_train_station.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Daniel Case"
+  },
+  {
+   "title": "MNR Poughkeepsie Station (12350611975).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:MNR_Poughkeepsie_Station_(12350611975).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "exterior",
+   "author": "Metropolitan Transportation Authority of the State of New York"
+  },
+  {
+   "title": "Lady of Mt Carmel RCC Poughk jeh.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Lady_of_Mt_Carmel_RCC_Poughk_jeh.JPG",
+   "licence": "CC0",
+   "shows": "street",
+   "author": "Jim.henderson"
+  },
+  {
+   "title": "Walkway Over the Hudson Poughkeepsie side.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Walkway_Over_the_Hudson_Poughkeepsie_side.JPG",
+   "licence": "Public domain",
+   "shows": "landmark",
+   "author": "Juliancolton"
+  },
+  {
+   "title": "Walkway005.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Walkway005.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Dtobias"
+  },
+  {
+   "title": "Poughkeepsie and Hudson River from walkway.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Poughkeepsie_and_Hudson_River_from_walkway.JPG",
+   "licence": "Public domain",
+   "shows": "landmark",
+   "author": "Juliancolton"
+  },
+  {
+   "title": "American Flag at Walkway Over the Hudson 2.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:American_Flag_at_Walkway_Over_the_Hudson_2.JPG",
+   "licence": "Public domain",
+   "shows": "landmark",
+   "author": "Juliancolton"
+  },
+  {
+   "title": "Hudson River from walkway in winter.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Hudson_River_from_walkway_in_winter.JPG",
+   "licence": "Public domain",
+   "shows": "landmark",
+   "author": "Juliancolton"
+  },
+  {
+   "title": "Walkway Over the Hudson in winter.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Walkway_Over_the_Hudson_in_winter.JPG",
+   "licence": "Public domain",
+   "shows": "landmark",
+   "author": "Juliancolton"
+  },
+  {
+   "title": "Walkway Over the Hudson in winter 2.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Walkway_Over_the_Hudson_in_winter_2.JPG",
+   "licence": "Public domain",
+   "shows": "landmark",
+   "author": "Juliancolton"
+  },
+  {
+   "title": "Walkway006.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Walkway006.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "Dtobias"
+  },
+  {
+   "title": "Mid-Hudson balloon festival 2.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Mid-Hudson_balloon_festival_2.JPG",
+   "licence": "Public domain",
+   "shows": "area",
+   "author": "Juliancolton"
+  },
+  {
+   "title": "Mid-Hudson balloon festival 3.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Mid-Hudson_balloon_festival_3.JPG",
+   "licence": "Public domain",
+   "shows": "area",
+   "author": "Juliancolton"
+  },
+  {
+   "title": "Mid-Hudson balloon festival 4.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Mid-Hudson_balloon_festival_4.JPG",
+   "licence": "Public domain",
+   "shows": "area",
+   "author": "Juliancolton"
+  },
+  {
+   "title": "Poughkeepsie Journal building.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Poughkeepsie_Journal_building.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "Daniel Case"
+  },
+  {
+   "title": "New York State Armory, Poughkeepsie, NY.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:New_York_State_Armory,_Poughkeepsie,_NY.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "Daniel Case"
+  },
+  {
+   "title": "Christmas lights Main Street Poughkeepsie, NY.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Christmas_lights_Main_Street_Poughkeepsie,_NY.JPG",
+   "licence": "Public domain",
+   "shows": "street",
+   "author": "Juliancolton"
+  },
+  {
+   "title": "Poughk armory jeh.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Poughk_armory_jeh.JPG",
+   "licence": "CC0",
+   "shows": "street",
+   "author": "Jim.henderson"
+  },
+  {
+   "title": "Poughkeepsie Railroad Bridge, Hudson Valley.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Poughkeepsie_Railroad_Bridge,_Hudson_Valley.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "street",
+   "author": "Danny T"
+  },
+  {
+   "title": "Mid-Hudson Children's Museum, Poughkeepsie.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mid-Hudson_Children%27s_Museum,_Poughkeepsie.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Beyond My Ken"
+  },
+  {
+   "title": "Tanker Astra Perseus passes under the Mid-Hudson Bridge.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Tanker_Astra_Perseus_passes_under_the_Mid-Hudson_Bridge.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Beyond My Ken"
+  },
+  {
+   "title": "Walkway Over the Hudson panorama north-east.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Walkway_Over_the_Hudson_panorama_north-east.jpg",
+   "licence": "Public domain",
+   "shows": "skyline",
+   "author": "Juliancolton"
+  },
+  {
+   "title": "Panorama of Hudson River from walkway looking north.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Panorama_of_Hudson_River_from_walkway_looking_north.jpg",
+   "licence": "Public domain",
+   "shows": "skyline",
+   "author": "Juliancolton"
+  },
+  {
+   "title": "Poughkeepsie and Mid-Hudson bridge panorama.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Poughkeepsie_and_Mid-Hudson_bridge_panorama.JPG",
+   "licence": "Public domain",
+   "shows": "skyline",
+   "author": "Juliancolton"
+  }
+ ]
+}

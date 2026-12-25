@@ -147,6 +147,9 @@ def main(name, profile, cover):
     for x, y in zip(pe, pn):
         near[np.abs(gn - y) < 7000] |= np.abs(ge - x) < 7000
     dem = height_grid(near, cfg["box"], to_wgs)
+    if tides:
+        # AWS Terrarium embeds deep NOAA bathymetry voids (-100 to -3000 m) inside tidal rivers; clamp below tide level.
+        dem = np.maximum(dem, min(float(v["levelM"]) for v in tides) - 2.0)
     grids = cover_grids(cover, cfg["box"], to_map, lakes)
 
     def cell(a, x, y):

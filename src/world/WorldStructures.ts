@@ -747,6 +747,11 @@ export function buildMountainTunnelSegment(
       portal.quaternion.setFromRotationMatrix(basis)
       portal.scale.set(1.62, 1.14, 1.0)
       g.add(portal)
+      // Close the punched Ring 0 portal opening beside the ballast bed (same guard as city-cover portals).
+      const apron = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.4, PORTAL_APRON_M), mats.stoneMat)
+      apron.position.copy(portalCenter).addScaledVector(up, -0.75).addScaledVector(tmpFwd, PORTAL_APRON_M / 2 - 1.5)
+      apron.quaternion.setFromRotationMatrix(basis)
+      g.add(apron)
     } else {
       const portal = new THREE.Mesh(new THREE.BoxGeometry(16.2, 8.2, 1.6), mats.stoneMat)
       portal.position.set(portalCenter.x, portalCenter.y + 3.9, portalCenter.z)

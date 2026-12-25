@@ -18,8 +18,10 @@ import {
   ISLAND_PLATFORM_TRACK2_LAT_M,
   getLegAtDistance,
   getNearestStationAtDistance,
+  getStationIndexById,
   getStationPlatformSide,
   getStationPlatformSideAtS,
+  getStationStopS,
   sceneryRate,
   sceneryS,
   type LandformWeights,
@@ -245,9 +247,16 @@ export function onSouthApproach(s: number): boolean {
   return south >= 0 && south < CITY_COVER_REACH_M
 }
 
+let pennStopS: number | null = null
+export function onPennWestApproach(s: number): boolean {
+  pennStopS ??= getStationStopS(getStationIndexById('new-york-penn'))
+  const west = pennStopS - (((s % GLOBAL_LOOP_LENGTH_M) + GLOBAL_LOOP_LENGTH_M) % GLOBAL_LOOP_LENGTH_M)
+  return west >= 0 && west < 9_500
+}
+
 /** Under the streets of a kit city the line runs in a concrete box, in the mountains in a rock bore. */
 export function isCityCover(s: number): boolean {
-  if (onSouthApproach(s)) return true
+  if (onSouthApproach(s) || onPennWestApproach(s)) return true
   const f = terminusFoldBefore(s, CITY_COVER_REACH_M)
   return f !== null && foldProfile(f) !== null
 }

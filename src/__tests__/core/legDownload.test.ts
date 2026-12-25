@@ -86,7 +86,7 @@ describe('the download of the next leg', () => {
     }
     expect(run).toEqual([
       'new-haven-union', 'providence', 'boston-south', 'portland-me', 'freeport', 'brunswick',
-      'freeport', 'portland-me', 'boston-south', 'providence', 'new-haven-union', 'new-york-penn', 'new-haven-union'
+      'freeport', 'portland-me', 'boston-south', 'providence', 'new-haven-union', 'new-york-penn', 'poughkeepsie'
     ])
     expect(planned.slice(0, run.length)).toEqual(run)
     expect(cameFrom).toEqual(['new-york-penn', ...run.slice(0, -1)])

@@ -10,6 +10,16 @@ async function legFiles(from: string, to: string): Promise<Promise<unknown>[]> {
   const files = [...packs.downloads(to)]
   if (line?.towns) files.push(line.towns())
   if (line?.roads) files.push(line.roads())
+  if (line?.landmarks) {
+    files.push(
+      line.landmarks().then((list) =>
+        Promise.all(list.map((lm) => fetch(lm.url).then((r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`)
+          return r.arrayBuffer()
+        })))
+      )
+    )
+  }
   if (COAST_STATIONS.includes(from) || COAST_STATIONS.includes(to)) {
     files.push(...(await import('./boston/portland/legFiles')).coastFiles())
   }
