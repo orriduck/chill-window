@@ -20,6 +20,7 @@ The scripts of rounds 1 and 2 of [`area-design`](../../../.agents/skills/area-de
 | Road decks, `carryDecksOverCuttings` (part of the pack bake) | `trackside` block, road graph | Level bridges, ramps at 8 % | Nothing. Runs only with a `trackside` block |
 | `tools/station-refs/farskyline.py ID LAT LON` | AWS height tiles, zoom 10 | `skyline.mountains` in the kit | Nothing. Done for Zürich and Innsbruck. Sargans has the older form, inside `skyline.terrain`. Run `npm test` after it |
 | `uv run tools/station-refs/openline.py LINE RAIL PROFILE` | OSM rail of the leg, ground model or AWS tiles | `PROFILE` for `legscape.py`, `legtowns.py` and `railProfile.mjs` when no survey exists. Its rail height is **estimated** | Sources: `tirol` and `terrarium`. See "Land and houses without a survey" |
+| `uv run tools/station-refs/rideways.py LINE PROFILE`, then `node tools/world-map/build.mjs DIR` | Surveyed or traced rail | `rideWays.json` and the leg on the Itinerary map | Without it the map takes the shortest railway, which can be another one than the ride |
 | `python tools/station-refs/legscape.py LINE PROFILE COVER` | Surveyed or traced rail, OSM land areas, AWS height tiles, zoom 12 | `src/generated/lines/<LINE>/scape.ts`, 26 KB for 80 km | Nothing |
 | `python tools/station-refs/legtowns.py LINE PROFILE BUILDINGS` | Surveyed or traced rail, OSM buildings, the kits at both ends | `src/generated/lines/<LINE>/towns.ts`, 227 KB gzip for 41,458 houses | Nothing |
 | `python tools/station-refs/legroads.py LINE PROFILE ROADS` | Surveyed or traced rail, OSM streets, `roads` in the line settings: from, to, reach | `src/generated/lines/<LINE>/roads.ts`, 120 KB gzip for 920 km of streets. 27 s | Nothing. Bake again after it: the painted streets of both kits leave out what it holds |
@@ -155,7 +156,7 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 
 1. Copy `innsbruck-salzburg.json`. Set `trace`: the stop, the ground source, and points on the real line. Put the last point behind the end of the land. A line that arrives at the stop also needs `stopM`, the length of the game leg.
 2. Filter the tracks, the land areas and the buildings from the OSM extract with `osmium`. The head of each script gives the command.
-3. Run `openline.py`, `legscape.py`, `legtowns.py`, `legcrossings.py`, `legroads.py`, `lines.mjs` and the bake, in this order. Compare the printed points with the map.
+3. Run `openline.py`, `rideways.py`, `legscape.py`, `legtowns.py`, `legcrossings.py`, `legroads.py`, `lines.mjs` and the bake, in this order. Compare the printed points with the map.
 
 - A whole leg can take its rail height from the estimate. [Sargans to Innsbruck](../../../tools/station-refs/lines/sargans-innsbruck.json) does: `profile`, `arrive` and `railProfile.mjs` as at Zürich. `profile.sigmaM` 250 smooths the noise of the tiles. Set `legM`, or `arrive.fitM` squeezes a real line that is longer than the game leg. Into a measured stop the line takes over the heights of the stop, and it keeps them where it leaves one. `trace.maxGrade` holds the rail to a real grade where the ground model carries tree tops: [Innsbruck to Salzburg](../../../tools/station-refs/lines/innsbruck-salzburg.json) uses 10 per mille.
 - `scape.lazy` keeps the land of a long line out of the first script. The game loads it before it builds the land.

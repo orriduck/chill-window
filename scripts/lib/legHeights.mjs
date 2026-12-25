@@ -3,8 +3,6 @@ export const STEP_M = 2_000
 export const GROUND_FILE = 'tools/station-refs/openLegGround.json'
 /** The middle error may be this large, and a little more where the line climbs: on a slope the map is not exact enough. */
 const MIDDLE_M = 6, MIDDLE_PER_RISE = 0.02
-/** A line that is not at the place of the map has no real ground here. */
-const NOT_CHECKED = { 'innsbruck-hbf – salzburg-hbf': 'not checked: the map draws the way by Zell am See, the game goes by Rosenheim' }
 
 export const HEIGHT_MODULES = [
   '/src/world/openStations.ts', '/src/world/GlobalRailNetwork.ts', '/src/ui/worldMapData.ts', '/src/world/WorldSpline.ts',
@@ -54,8 +52,8 @@ export function judgeHeights(legs, ground) {
     const spread = (list) => Math.max(...list) - Math.min(...list), railRiseM = spread(open.map((p) => p[0])), middleM = middleOf(away)
     const moved = rows.some((row, i) => !real?.[i] || metres([row.lon, row.lat], [real[i][1], real[i][0]]) > 60)
     return {
-      id, places: open.length, railRiseM, groundRiseM: spread(open.map((p) => p[1])), middleM, worstM: Math.max(...away), note: NOT_CHECKED[id],
-      fault: NOT_CHECKED[id] ? null : moved ? 'the line moved: run with --fetch' : middleM > MIDDLE_M + MIDDLE_PER_RISE * railRiseM ? 'the rail does not follow the real ground' : null
+      id, places: open.length, railRiseM, groundRiseM: spread(open.map((p) => p[1])), middleM, worstM: Math.max(...away),
+      fault: moved ? 'the line moved: run with --fetch' : middleM > MIDDLE_M + MIDDLE_PER_RISE * railRiseM ? 'the rail does not follow the real ground' : null
     }
   })
 }

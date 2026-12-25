@@ -237,10 +237,11 @@ node -e 'const k=require("./public/stations/"+process.argv[1]+".json").skyline;c
 
 ## 10. The Itinerary says the truth
 
-*Fault:* Boston to Portland was dotted, "Generated scenery", and the ride used the real rails (#572). The leg had its own code path.
+*Fault:* Boston to Portland was dotted, "Generated scenery", and the ride used the real rails (#572). The leg had its own code path. Innsbruck to Salzburg went by Zell am See on the map and by Rosenheim in the ride. New York to New Haven went through Manhattan on the map and over the Hell Gate Bridge in the ride.
 
 - Open the Itinerary, select each open leg, then look at the whole route.
-- **Pass:** a leg on real rails is solid from stop to stop, it goes the way of the ride, and its length is within 2 % of the ride.
+- **Pass:** a leg on real rails is solid from stop to stop, it goes the way of the ride, and its length is within 2 % of the ride. `src/__tests__/ui/worldMapData.test.ts` checks way and length.
+- If it fails, run `rideways.py` and build the map again ([`TOOLS.md`](TOOLS.md)).
 
 ## 11. The frame rate holds
 
