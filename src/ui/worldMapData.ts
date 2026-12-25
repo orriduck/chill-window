@@ -7,6 +7,7 @@
  */
 import { LEG_LINES, LEG_LINE_UNITS } from '../generated/legLines'
 import { MEASURED_LINES } from '../generated/lines'
+import { arrayMax, arrayMin } from '../core/stackSafe'
 import { GLOBAL_LEGS, GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
 import { isStationOpen } from '../world/openStations'
 import { projectLonLat, turned, type MapPoint2D } from './worldProjection'
@@ -179,7 +180,7 @@ const ROUTE_MARGIN = 0.07
 
 function viewOf(points: readonly MapPoint2D[], turn: number, margin: number): MapView {
   const at = points.map((p) => turned(p, turn)), xs = at.map((p) => p.x), ys = at.map((p) => p.y)
-  const x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y
+  const x = arrayMin(xs), y = arrayMin(ys), w = arrayMax(xs) - x, h = arrayMax(ys) - y
   const pad = Math.max(w, h) * margin
   return { ...turned({ x: x + w / 2, y: y + h / 2 }, -turn), w: w + 2 * pad, h: h + 2 * pad, turn }
 }

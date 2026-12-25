@@ -3,7 +3,7 @@ import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../../atmosphere/seasonalS
 import { BALLAST_BUMP, ballastSurface, bedSurfaceNode, sleeperCoverage } from '../trackBedPattern'
 import { SLEEPER_PATTERN_COLOUR } from '../trackGeometry'
 import { GROUND_PBR_SPECS, getLoadedGroundPbr, groundSurfaceNodes, planarXzNormalWorld } from '../../core/groundPbr'
-import { abs, attribute, cameraPosition, color, dot, float, floor, fract, fwidth, instanceIndex, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, positionLocal, positionWorld, screenCoordinate, sin, smoothstep, step, texture, time, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, abs, attribute, cameraPosition, color, dot, float, floor, fract, fwidth, instanceIndex, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, positionLocal, positionWorld, screenCoordinate, sin, smoothstep, step, texture, time, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { getSharedTslNoiseTexture, tslFbm3 } from '../../core/tslNoise'
 import { INTERIOR_FACES, INTERIOR_VARIANTS, createFacadeInteriorAtlas } from './facadeInteriorAtlas'
 import { APARTMENT_VARIANTS, APARTMENT_MAX_LEVELS, FACADE_STYLES, ARCH_STYLE, EDGE_CONCRETE_CODE, EDGE_HEDGE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, PAD_EDGE_SPAN, RAIL_BED_CODE, RAIL_STEEL_CODE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
@@ -287,25 +287,7 @@ export function createStationKitMaterials(
   const awning = isShop.mul(step(3.05, yb)).mul(step(yb, 3.42))
   const signCol = mix(mix(color('#7b2a24'), color('#24405e'), step(0.33, wid)), color('#2f4a35'), step(0.66, wid))
   const frameCol = mix(mix(color('#ece9e0'), color('#3a3631'), step(0.4, sh(0.83))), color('#5a4030'), step(0.75, sh(0.83)))
-  let wallAlb: Node = base.mul(plaster)
-  wallAlb = mix(wallAlb, mix(wallAlb.mul(0.76), wallAlb.mul(float(0.95).add(grain.r.mul(0.1))), brickMortar), isBrick.mul(brickVis).mul(0.65))
-  wallAlb = mix(wallAlb, mix(wallAlb.mul(0.78), wallAlb.mul(1.03), clapShadow), isClapboard.mul(clapVis).mul(0.55))
-  wallAlb = mix(wallAlb, mix(wallAlb.mul(0.84), wallAlb.mul(1.03), ashlarJoint), isAshlar.mul(ashlarVis).mul(0.5))
-  wallAlb = mix(wallAlb, wallAlb.mul(mix(float(1.08), float(0.9), step(0.5, sh(0.29)))), band)
-  wallAlb = mix(wallAlb, wallAlb.mul(1.12).min(vec3(0.95, 0.95, 0.95)), cornice)
-  wallAlb = mix(wallAlb, wallAlb.mul(0.68), plinth)
-  wallAlb = mix(wallAlb, color('#d7d0c0'), sill.mul(0.8))
-  wallAlb = mix(wallAlb, color('#c9c3b4'), lintel.mul(0.75))
-  wallAlb = mix(wallAlb, signCol, fascia)
-  wallAlb = mix(wallAlb, wallAlb.mul(0.52), awning.mul(0.7))
-  wallAlb = mix(wallAlb, color('#5c6670'), curtainRib.mul(0.28).mul(float(1).sub(farFade)))
-  wallAlb = mix(wallAlb, base.mul(0.5), isGlass.mul(float(1).sub(inOpen)))
-  wallAlb = wallAlb.mul(float(1).sub(grime))
-  let alb: Node = mix(wallAlb, frameCol, frame)
-  alb = mix(alb, wallAlb.mul(0.72), reveal)
-  alb = mix(alb, color('#0b0e11'), pane)
   const cover = allowed.mul(wHalf.mul(2).mul(wh.sub(wl)).div(bay.mul(sH))).clamp(0, 0.8)
-  alb = mix(alb, mix(wallAlb, color('#2a333a'), cover.mul(0.8)), farFade)
 
   // Roofs: clay tile or slate courses on pitched roofs, gravel and patches on flat ones.
   const slopeH = vec2(n.x, n.z).length().max(0.05)
@@ -333,15 +315,41 @@ export function createStationKitMaterials(
   const roofAlb = mix(flatAlb, mix(tileAlb, base.mul(0.95), farFade), pitched)
   const snowTop = smoothstep(0.55, 0.9, n.y).mul(activeSnowMask).mul(isRoof)
 
-  let albedo: Node = mix(base.mul(float(0.9).add(grain.g.mul(0.2))), alb, facadeOn.max(isPlain))
-  albedo = mix(albedo, roofAlb, isRoof)
-  albedo = mix(albedo, color('#eef2f6'), snowTop.mul(0.85))
+  // Flatten the 14-stage facade wall/roof albedo chain inside a TSL Fn() stack so Three.js Node.build()
+  // stays O(1) depth and avoids exponential Node.traverse() visits on iOS JavaScriptCore.
+  const albedo = Fn(() => {
+    const wallAlb = base.mul(plaster).toVar()
+    wallAlb.assign(mix(wallAlb, mix(wallAlb.mul(0.76), wallAlb.mul(float(0.95).add(grain.r.mul(0.1))), brickMortar), isBrick.mul(brickVis).mul(0.65)))
+    wallAlb.assign(mix(wallAlb, mix(wallAlb.mul(0.78), wallAlb.mul(1.03), clapShadow), isClapboard.mul(clapVis).mul(0.55)))
+    wallAlb.assign(mix(wallAlb, mix(wallAlb.mul(0.84), wallAlb.mul(1.03), ashlarJoint), isAshlar.mul(ashlarVis).mul(0.5)))
+    wallAlb.assign(mix(wallAlb, wallAlb.mul(mix(float(1.08), float(0.9), step(0.5, sh(0.29)))), band))
+    wallAlb.assign(mix(wallAlb, wallAlb.mul(1.12).min(vec3(0.95, 0.95, 0.95)), cornice))
+    wallAlb.assign(mix(wallAlb, wallAlb.mul(0.68), plinth))
+    wallAlb.assign(mix(wallAlb, color('#d7d0c0'), sill.mul(0.8)))
+    wallAlb.assign(mix(wallAlb, color('#c9c3b4'), lintel.mul(0.75)))
+    wallAlb.assign(mix(wallAlb, signCol, fascia))
+    wallAlb.assign(mix(wallAlb, wallAlb.mul(0.52), awning.mul(0.7)))
+    wallAlb.assign(mix(wallAlb, color('#5c6670'), curtainRib.mul(0.28).mul(float(1).sub(farFade))))
+    wallAlb.assign(mix(wallAlb, base.mul(0.5), isGlass.mul(float(1).sub(inOpen))))
+    wallAlb.assign(wallAlb.mul(float(1).sub(grime)))
+    const alb = mix(wallAlb, frameCol, frame).toVar()
+    alb.assign(mix(alb, wallAlb.mul(0.72), reveal))
+    alb.assign(mix(alb, color('#0b0e11'), pane))
+    alb.assign(mix(alb, mix(wallAlb, color('#2a333a'), cover.mul(0.8)), farFade))
+    const out = mix(base.mul(float(0.9).add(grain.g.mul(0.2))), alb, facadeOn.max(isPlain)).toVar()
+    out.assign(mix(out, roofAlb, isRoof))
+    out.assign(mix(out, color('#eef2f6'), snowTop.mul(0.85)))
+    return out
+  })()
 
   const wet = uWetness.mul(0.6)
   const wallRough = float(0.8).add(grain.r.mul(0.16)).sub(cornice.mul(0.1)).sub(sill.mul(0.15))
-  let roughness: Node = mix(mix(wallRough, float(0.45), frame), float(0.06), pane)
-  roughness = mix(roughness, mix(float(0.88).add(grain.b.mul(0.1)), mix(float(0.55), float(0.72), isTile).add(gap.mul(0.2)), pitched), isRoof)
-  roughness = mix(roughness, float(0.3), wet.mul(float(1).sub(pane)))
+  const roughness = Fn(() => {
+    const r = mix(mix(wallRough, float(0.45), frame), float(0.06), pane).toVar()
+    r.assign(mix(r, mix(float(0.88).add(grain.b.mul(0.1)), mix(float(0.55), float(0.72), isTile).add(gap.mul(0.2)), pitched), isRoof))
+    r.assign(mix(r, float(0.3), wet.mul(float(1).sub(pane))))
+    return r
+  })()
 
   const bumpU = grain.g.sub(0.5).mul(0.28)
   const bumpV = grain.a.sub(0.5).mul(0.28)
@@ -350,15 +358,18 @@ export function createStationKitMaterials(
   const sillTilt = sill.mul(0.9).add(lintel.mul(-0.45))
   const clapTilt = clapF.sub(0.5).mul(-0.35).mul(isClapboard).mul(clapVis)
   const tB = bumpV.add(bandTilt.mul(0.6)).add(corniceTilt.mul(0.8)).add(sillTilt).add(clapTilt)
-  let wallN: Node = N.add(T.mul(bumpU)).add(vec3(0, 1, 0).mul(tB.add(0.0001))).normalize()
-  wallN = mix(wallN, revealN, reveal)
-  wallN = mix(wallN, N, pane.add(frame).min(1))
-  const upRaw = vec3(n.x.mul(n.y).negate(), n.y.mul(n.y).oneMinus(), n.z.mul(n.y).negate())
-  const upS = upRaw.div(upRaw.length().max(0.001))
-  const roofN = n.add(upS.mul(rowF.sub(0.5).mul(0.35).add(rawGap.sub(gapMean).mul(-0.2))).mul(tileDetail)).add(vec3(bumpU, 0, bumpV).mul(0.5)).normalize()
-  let nOut: Node = mix(n.add(vec3(bumpU, 0, bumpV).mul(0.4)).normalize(), wallN, facadeOn.max(isPlain.mul(vertical)))
-  nOut = mix(nOut, mix(n, roofN, pitched), isRoof)
-  nOut = mix(n, nOut, relief)
+  const nOut = Fn(() => {
+    const wallN = N.add(T.mul(bumpU)).add(vec3(0, 1, 0).mul(tB.add(0.0001))).normalize().toVar()
+    wallN.assign(mix(wallN, revealN, reveal))
+    wallN.assign(mix(wallN, N, pane.add(frame).min(1)))
+    const upRaw = vec3(n.x.mul(n.y).negate(), n.y.mul(n.y).oneMinus(), n.z.mul(n.y).negate())
+    const upS = upRaw.div(upRaw.length().max(0.001))
+    const roofN = n.add(upS.mul(rowF.sub(0.5).mul(0.35).add(rawGap.sub(gapMean).mul(-0.2))).mul(tileDetail)).add(vec3(bumpU, 0, bumpV).mul(0.5)).normalize()
+    const out = mix(n.add(vec3(bumpU, 0, bumpV).mul(0.4)).normalize(), wallN, facadeOn.max(isPlain.mul(vertical))).toVar()
+    out.assign(mix(out, mix(n, roofN, pitched), isRoof))
+    out.assign(mix(n, out, relief))
+    return out
+  })()
 
   const farLit = cover.mul(step(0.55, hash3(cellX, storeyIdx, style))).mul(night).mul(farFade)
   const emissive = glassEmit.mul(pane).mul(float(1).sub(farFade)).add(color('#ffcf8a').mul(farLit.mul(0.9)))
@@ -640,18 +651,7 @@ export function createStationKitMaterials(
   const splatMajorCenter = smoothstep(float(0.76), float(0.92), splatSdf)
     .mul(float(1).sub(smoothstep(float(350.0), float(1400.0), dist)))
     .mul(splatAsphaltMask)
-  const yard = yardGroundShare(undefined, float(1).sub(isGrassPad).mul(PAVED_MORE_M)).mul(isGroundPlane).mul(float(1).sub(groundSnowAmt.mul(0.7))).toVar()
-  const groundPadCol = mix(detailedPlainCol, yardGroundColor(yardGrain), yard)
-  const groundWithShoulder = mix(groundPadCol, groundPadCol.mul(vec3(0.74, 0.73, 0.70)), splatShoulderMask.mul(0.5))
-  const splatAsphaltCol = mix(asphalt.mul(0.84), vec3(0.16, 0.16, 0.155), splatMajorCenter.mul(0.24))
-  const groundWithSplat = mix(groundWithShoulder, mix(splatAsphaltCol, kitSnowCol, activeSnowMask.mul(0.55)), splatAsphaltMask)
-
-  const rlGrain = texture(noiseTex, p.xz.mul(0.9).add(p.y.mul(2.3))).g
-  const rustCol = mix(vec3(0.085, 0.05, 0.034), vec3(0.24, 0.135, 0.08), rlGrain)
-  const headCol = color('#b4bec9').mul(float(0.82).add(texture(noiseTex, p.xz.mul(1.7)).r.mul(0.3)))
   const isHead = isRunningTop.mul(step(rTint.x.mul(0.9), rTint.z))
-  const trackCol = mix(rustCol, headCol, isHead)
-  const nonWaterRoadCol = mix(mix(mix(groundWithSplat, mix(streetCol, paintCol, paint.mul(step(0.35, grit.add(0.4)))), streetish), bedCol, isBed), trackCol, isSteel)
   // Edges beside a surveyed line: `span` is [along, height over the rail]. Joints fade before they get thinner than a pixel.
   const isCode = (c: number) => step(c - 0.5, roadCode).mul(step(roadCode, c + 0.5))
   const isStone = isCode(EDGE_STONE_CODE), isRib = isCode(EDGE_RIB_CODE), isCast = isCode(EDGE_CONCRETE_CODE), isHedge = isCode(EDGE_HEDGE_CODE)
@@ -661,41 +661,65 @@ export function createStationKitMaterials(
   const edgeMacro = texture(noiseTex, vec2(span.x.mul(0.045), span.y.mul(0.11))).rgba
   const edgeStreak = texture(noiseTex, vec2(span.x.mul(0.55), span.y.mul(0.035))).g
   const edgeGrain = texture(noiseTex, vec2(span.x, span.y).mul(1.3)).rgba
-  const stoneCourse = floor(span.y.div(0.32))
-  const blockX = span.x.div(0.62).add(fract(stoneCourse.mul(0.37)))
-  const stoneJoint = line(fract(span.y.div(0.32)).sub(0.5).abs().sub(0.5).abs().mul(0.32), 0.014).max(line(fract(blockX).sub(0.5).abs().sub(0.5).abs().mul(0.62), 0.014))
-  const blockTone = fract(sin(floor(blockX).mul(12.9898).add(stoneCourse.mul(78.233))).mul(43758.5453))
-  const stoneCol = rTint.xyz.mul(float(0.6).add(blockTone.mul(0.55)).add(edgeGrain.g.mul(0.35))).mul(float(1).sub(stoneJoint.mul(0.55)))
-  const panelJoint = line(fract(span.x.div(3)).sub(0.5).abs().sub(0.5).abs().mul(3), 0.02)
-  const castCol = rTint.xyz.mul(float(0.72).add(edgeMacro.g.mul(0.3)).add(edgeGrain.g.mul(0.16))).mul(float(1).sub(panelJoint.mul(0.5)))
-  const ribWave = sin(span.x.mul(Math.PI * 2 / 0.16)).mul(0.5).add(0.5)
-  const rib = mix(float(0.5), ribWave, smoothstep(0.08, 0.02, edgePx))
-  const ribPost = line(fract(span.x.div(4)).sub(0.5).abs().sub(0.5).abs().mul(4), 0.07)
-  const ribCol = mix(rTint.xyz.mul(float(0.62).add(rib.mul(0.62))), vec3(0.16, 0.165, 0.17), ribPost)
-  const leaf = texture(noiseTex, vec2(span.x.mul(0.9), span.y.mul(0.9))).b.mul(0.55).add(edgeGrain.r.mul(0.45))
-  const hedgeCol = rTint.xyz.mul(vec3(0.42, 0.5, 0.36)).mul(float(0.35).add(leaf.mul(1.3))).mul(float(0.6).add(smoothstep(0, 1.2, span.y).mul(0.5)))
   const stain = smoothstep(0.5, 0.8, edgeStreak.mul(0.6).add(edgeMacro.b.mul(0.4))).mul(0.45)
-  const foot = smoothstep(0.7, -0.2, span.y).mul(0.3)
-  const masonry = mix(stoneCol, castCol, isCast).mul(float(1).sub(stain)).mul(float(1).sub(foot))
-  const edgeCol = mix(mix(masonry, ribCol, isRib), hedgeCol, isHedge).mul(float(1).sub(uWetness.mul(0.3)))
-  road.colorNode = mix(nonWaterRoadCol, edgeCol, isEdge)
-  const groundDryRough = mix(
-    float(0.84).add(aggrG.mul(0.12)).sub(pavingStain.mul(0.35).mul(isPavingPad)),
-    mix(float(0.68), float(0.86), kitMacro.g.mul(0.5).add(aggrG.mul(0.5))),
-    groundSnowAmt
-  )
-  const padRough = mix(float(0.9), groundDryRough, isGroundPlane)
-  const dryRough = mix(padRough, mix(float(0.86).add(roadNoise.r.mul(0.1)), float(0.62), paint), streetish.max(splatAsphaltMask))
-  const effectiveRoadWet = uWetness.mul(float(1).sub(groundSnowAmt.mul(isGroundPlane).mul(0.85)))
-  const dryRoughPlusPuddle = mix(dryRough, float(0.045), kitPuddleMask)
-  const wetRough = mix(dryRoughPlusPuddle, float(0.22).add(roadNoise.b.mul(0.2)), effectiveRoadWet.mul(0.85))
-  const edgeRough = mix(
-    mix(float(0.82).add(edgeGrain.r.mul(0.12)), float(0.80).add(edgeMacro.g.mul(0.12)).sub(stain.mul(0.1)), isCast),
-    mix(float(0.44).sub(uWetness.mul(0.16)), float(0.94), isHedge),
-    isRib.max(isHedge)
-  )
-  const dryRoughWithEdge = mix(wetRough, edgeRough, isEdge)
-  road.roughnessNode = mix(mix(dryRoughWithEdge, float(0.85).sub(uWetness.mul(0.35)), isSteel), mix(float(0.26), float(0.12), uWetness), isHead)
+
+  road.colorNode = Fn(() => {
+    const yard = yardGroundShare(undefined, float(1).sub(isGrassPad).mul(PAVED_MORE_M)).mul(isGroundPlane).mul(float(1).sub(groundSnowAmt.mul(0.7))).toVar()
+    const groundPadCol = mix(detailedPlainCol, yardGroundColor(yardGrain), yard).toVar()
+    const groundWithShoulder = mix(groundPadCol, groundPadCol.mul(vec3(0.74, 0.73, 0.70)), splatShoulderMask.mul(0.5)).toVar()
+    const splatAsphaltCol = mix(asphalt.mul(0.84), vec3(0.16, 0.16, 0.155), splatMajorCenter.mul(0.24)).toVar()
+    const out = mix(groundWithShoulder, mix(splatAsphaltCol, kitSnowCol, activeSnowMask.mul(0.55)), splatAsphaltMask).toVar()
+
+    out.assign(mix(out, mix(streetCol, paintCol, paint.mul(step(0.35, grit.add(0.4)))), streetish))
+    out.assign(mix(out, bedCol, isBed))
+
+    const rlGrain = texture(noiseTex, p.xz.mul(0.9).add(p.y.mul(2.3))).g
+    const rustCol = mix(vec3(0.085, 0.05, 0.034), vec3(0.24, 0.135, 0.08), rlGrain)
+    const headCol = color('#b4bec9').mul(float(0.82).add(texture(noiseTex, p.xz.mul(1.7)).r.mul(0.3)))
+    const trackCol = mix(rustCol, headCol, isHead)
+    out.assign(mix(out, trackCol, isSteel))
+
+    const stoneCourse = floor(span.y.div(0.32))
+    const blockX = span.x.div(0.62).add(fract(stoneCourse.mul(0.37)))
+    const stoneJoint = line(fract(span.y.div(0.32)).sub(0.5).abs().sub(0.5).abs().mul(0.32), 0.014).max(line(fract(blockX).sub(0.5).abs().sub(0.5).abs().mul(0.62), 0.014))
+    const blockTone = fract(sin(floor(blockX).mul(12.9898).add(stoneCourse.mul(78.233))).mul(43758.5453))
+    const stoneCol = rTint.xyz.mul(float(0.6).add(blockTone.mul(0.55)).add(edgeGrain.g.mul(0.35))).mul(float(1).sub(stoneJoint.mul(0.55)))
+    const panelJoint = line(fract(span.x.div(3)).sub(0.5).abs().sub(0.5).abs().mul(3), 0.02)
+    const castCol = rTint.xyz.mul(float(0.72).add(edgeMacro.g.mul(0.3)).add(edgeGrain.g.mul(0.16))).mul(float(1).sub(panelJoint.mul(0.5)))
+    const ribWave = sin(span.x.mul(Math.PI * 2 / 0.16)).mul(0.5).add(0.5)
+    const rib = mix(float(0.5), ribWave, smoothstep(0.08, 0.02, edgePx))
+    const ribPost = line(fract(span.x.div(4)).sub(0.5).abs().sub(0.5).abs().mul(4), 0.07)
+    const ribCol = mix(rTint.xyz.mul(float(0.62).add(rib.mul(0.62))), vec3(0.16, 0.165, 0.17), ribPost)
+    const leaf = texture(noiseTex, vec2(span.x.mul(0.9), span.y.mul(0.9))).b.mul(0.55).add(edgeGrain.r.mul(0.45))
+    const hedgeCol = rTint.xyz.mul(vec3(0.42, 0.5, 0.36)).mul(float(0.35).add(leaf.mul(1.3))).mul(float(0.6).add(smoothstep(0, 1.2, span.y).mul(0.5)))
+    const foot = smoothstep(0.7, -0.2, span.y).mul(0.3)
+    const masonry = mix(stoneCol, castCol, isCast).mul(float(1).sub(stain)).mul(float(1).sub(foot))
+    const edgeCol = mix(mix(masonry, ribCol, isRib), hedgeCol, isHedge).mul(float(1).sub(uWetness.mul(0.3)))
+    out.assign(mix(out, edgeCol, isEdge))
+    return out
+  })()
+
+  road.roughnessNode = Fn(() => {
+    const groundDryRough = mix(
+      float(0.84).add(aggrG.mul(0.12)).sub(pavingStain.mul(0.35).mul(isPavingPad)),
+      mix(float(0.68), float(0.86), kitMacro.g.mul(0.5).add(aggrG.mul(0.5))),
+      groundSnowAmt
+    ).toVar()
+    const out = mix(float(0.9), groundDryRough, isGroundPlane).toVar()
+    out.assign(mix(out, mix(float(0.86).add(roadNoise.r.mul(0.1)), float(0.62), paint), streetish.max(splatAsphaltMask)))
+    const effectiveRoadWet = uWetness.mul(float(1).sub(groundSnowAmt.mul(isGroundPlane).mul(0.85))).toVar()
+    out.assign(mix(out, float(0.045), kitPuddleMask))
+    out.assign(mix(out, float(0.22).add(roadNoise.b.mul(0.2)), effectiveRoadWet.mul(0.85)))
+    const edgeRough = mix(
+      mix(float(0.82).add(edgeGrain.r.mul(0.12)), float(0.80).add(edgeMacro.g.mul(0.12)).sub(stain.mul(0.1)), isCast),
+      mix(float(0.44).sub(uWetness.mul(0.16)), float(0.94), isHedge),
+      isRib.max(isHedge)
+    )
+    out.assign(mix(out, edgeRough, isEdge))
+    out.assign(mix(out, float(0.85).sub(uWetness.mul(0.35)), isSteel))
+    out.assign(mix(out, mix(float(0.26), float(0.12), uWetness), isHead))
+    return out
+  })()
   road.metalnessNode = isHead.mul(0.85).max(isRib.mul(0.34))
   const bareBump = float(1).sub(groundSnowAmt.mul(0.7)).mul(aggrFade.mul(0.24).add(microFade.mul(0.14)))
   const snowBump = groundSnowAmt.mul(0.14)

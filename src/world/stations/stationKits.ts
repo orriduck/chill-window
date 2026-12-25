@@ -1,3 +1,4 @@
+import { appendAll } from '../../core/stackSafe'
 import { TRACK_CROWN_BELOW_RAIL_M, evaluateTrack2LateralOffset } from '../WorldSpline'
 import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../GlobalRailNetwork'
 import type { StationPackLoader } from './StationPackLoader'
@@ -764,7 +765,10 @@ export function setBesideTracks(key: string, rows: ReadonlyMap<number, readonly 
 /** The place nearest to `lateralM` (right of the line), away from the line, where a post does not stand in a mapped track. Null: none near. */
 export function clearOfTracks(s: number, lateralM: number): number | null {
   const k = Math.floor(s / BESIDE_STEP_M), near: number[] = []
-  for (const rows of besideTracks.values()) for (const q of [k, k + 1]) near.push(...(rows.get(q) ?? []))
+  for (const rows of besideTracks.values()) for (const q of [k, k + 1]) {
+    const list = rows.get(q)
+    if (list) appendAll(near, list)
+  }
   const step = lateralM < 0 ? -0.25 : 0.25
   for (let lat = lateralM; Math.abs(lat) <= Math.max(BESIDE_REACH_M, Math.abs(lateralM)); lat += step) if (near.every((t) => Math.abs(t - lat) >= BESIDE_CLEAR_M)) return lat
   return null

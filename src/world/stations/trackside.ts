@@ -93,7 +93,12 @@ export function openingDepth(t: Trackside, pastFoldM: number): number | null {
 
 /** Distance to the nearest opening along the line, 0 in it. */
 export function openingAway(t: Trackside, pastFoldM: number): number {
-  return Math.min(Infinity, ...(t.openings ?? []).map(([a, b]) => Math.max(0, a - pastFoldM, pastFoldM - b)))
+  let best = Infinity
+  for (const [a, b] of t.openings ?? []) {
+    const d = Math.max(0, a - pastFoldM, pastFoldM - b)
+    if (d < best) best = d
+  }
+  return best
 }
 
 const RIVER_BANK_M = 14
@@ -144,9 +149,16 @@ export function cutTracks(t: TracksideJson, y: number, along: number, left: numb
   if (!cells) {
     cutCells.set(t.cuts, cells = new Map())
     for (const cut of t.cuts) {
-      const as = cut.map((c) => c[0] / 10), ls = cut.map((c) => c[1] / 10)
-      const box: CutBox = { cut, l0: Math.min(...ls) - CUT_REACH_M, l1: Math.max(...ls) + CUT_REACH_M }
-      for (let k = Math.floor((Math.min(...as) - CUT_REACH_M) / CUT_CELL_M); k <= Math.floor((Math.max(...as) + CUT_REACH_M) / CUT_CELL_M); k++) cells.set(k, [...(cells.get(k) ?? []), box])
+      let aMin = Infinity, aMax = -Infinity, lMin = Infinity, lMax = -Infinity
+      for (let i = 0; i < cut.length; i++) {
+        const a = cut[i][0] / 10, l = cut[i][1] / 10
+        if (a < aMin) aMin = a
+        if (a > aMax) aMax = a
+        if (l < lMin) lMin = l
+        if (l > lMax) lMax = l
+      }
+      const box: CutBox = { cut, l0: lMin - CUT_REACH_M, l1: lMax + CUT_REACH_M }
+      for (let k = Math.floor((aMin - CUT_REACH_M) / CUT_CELL_M); k <= Math.floor((aMax + CUT_REACH_M) / CUT_CELL_M); k++) cells.set(k, [...(cells.get(k) ?? []), box])
     }
   }
   for (const { cut, l0: from, l1: to } of cells.get(Math.floor(along / CUT_CELL_M)) ?? []) {

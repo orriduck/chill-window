@@ -1,4 +1,5 @@
 import { southOrigin } from '../boston/ProvidenceApproach'
+import { appendAll } from '../../core/stackSafe'
 import * as THREE from 'three/webgpu'
 import type { PortlandRoute } from '../boston/portland/route'
 import type { Leg } from '../boston/portland/track'
@@ -1048,7 +1049,7 @@ export class StationSurroundingsSystem {
                 disposeGltfScene(gltf.scene)
                 return
               }
-              root.add(...remote.children)
+              for (const child of [...remote.children]) root.add(child)
             } catch (error) {
               disposeGltfScene(gltf.scene)
               throw error
@@ -1308,7 +1309,7 @@ export class StationSurroundingsSystem {
     emitBufferStops(paved, graph)
     yield* buildRailWorks(graph, placer, ex, paved)
     yield* this.buildYard(kit, data, graph, placer, ex, paved)
-    accs.roads.push(...(yield* splitAccByGridSteps(paved, bedCells.chunkM, 'far' in bedCells ? bedCells.far : undefined)))
+    appendAll(accs.roads, yield* splitAccByGridSteps(paved, bedCells.chunkM, 'far' in bedCells ? bedCells.far : undefined))
     if (laid.sleepers.src.length) {
       yield
       kit.group.add(createSleeperField(`StationKit_${kit.id}_sleepers`, laid.sleepers, trackMaterials(kit.sleeperKind).sleeper))
@@ -1340,8 +1341,10 @@ export class StationSurroundingsSystem {
     yield* buildRingBFar(data, placer, ex, RING_B_FAR_CHUNK_M, farChunks, data.bf, 0, data.b)
     const corridorFar = new Map<string, Acc>()
     if (data.ef?.length) yield* buildRingBFar(data, placer, ex, CORRIDOR_FAR_CHUNK_M, corridorFar, data.ef, data.bf?.length ?? 0, data.e)
-    accs.B.push(...bChunks.values(), ...corridorNear.values())
-    accs.Bfar.push(...farChunks.values(), ...corridorFar.values())
+    appendAll(accs.B, bChunks.values())
+    appendAll(accs.B, corridorNear.values())
+    appendAll(accs.Bfar, farChunks.values())
+    appendAll(accs.Bfar, corridorFar.values())
     kit.progress = 0.88
     if (!baked.has('C')) {
       const c = newAcc()
@@ -1698,8 +1701,16 @@ export class StationSurroundingsSystem {
     }
     const green = (data.green ?? []).map((flat) => {
       const ring: [number, number][] = []
-      for (let i = 0; i + 1 < flat.length; i += 2) ring.push([flat[i] / 10, flat[i + 1] / 10])
-      return { ring, a0: Math.min(...ring.map((p) => p[0])), a1: Math.max(...ring.map((p) => p[0])), l0: Math.min(...ring.map((p) => p[1])), l1: Math.max(...ring.map((p) => p[1])) }
+      let a0 = Infinity, a1 = -Infinity, l0 = Infinity, l1 = -Infinity
+      for (let i = 0; i + 1 < flat.length; i += 2) {
+        const a = flat[i] / 10, l = flat[i + 1] / 10
+        ring.push([a, l])
+        if (a < a0) a0 = a
+        if (a > a1) a1 = a
+        if (l < l0) l0 = l
+        if (l > l1) l1 = l
+      }
+      return { ring, a0, a1, l0, l1 }
     })
     setStationKitBuiltUpFor(kit.key, { originX: kit.anchor.x, originZ: kit.anchor.z, fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, tileM: data.tileM, cover, green, houses: kitFootprints(data), yardAt: railYardAt(data), ...(corridor.size ? { corridor } : {}), landCover: data.lc ? decodeLandCover(data.lc) : undefined })
   }

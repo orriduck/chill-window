@@ -1,3 +1,4 @@
+import { arrayMax } from '../../core/stackSafe'
 import * as THREE from 'three/webgpu'
 import { EDGE_STONE_CODE, GRASS, SURF_GLASS, SURF_PLAIN, accToGeometry, newAcc, pushVert, rgb, upTri, type Acc } from '../stations/StationKitGeometry'
 import { attribute, float, mix, modelWorldMatrix, positionLocal, positionWorld, smoothstep, vec3, vec4 } from 'three/tsl'
@@ -116,7 +117,7 @@ function joinAreas(points: P[], idx: number[], inWater: KitWater['contains']): S
     const on = (i: number): P => i === 0 ? a : i === n ? b : [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n, a[2] + ((b[2] - a[2]) * i) / n]
     for (let from = 0, to = 0; from < n; from = to) {
       while (to < n && gaps[to] > 0 === gaps[from] > 0) to++
-      const p = on(from), q = on(to), gap = Math.max(...gaps.slice(from, to))
+      const p = on(from), q = on(to), gap = arrayMax(gaps, from, to)
       if (gap === 0) { shores.push({ a: p, b: q, out, len: (len * (to - from)) / n }); continue }
       if (gap === JOIN_STEPS_M[0]) continue
       const k = points.push(p, q, [p[0] + out[0] * gap, p[1], p[2] + out[1] * gap], [q[0] + out[0] * gap, q[1], q[2] + out[1] * gap]) - 4
