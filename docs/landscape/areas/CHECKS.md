@@ -48,7 +48,7 @@ node tools/station-refs/suspects.mjs <id> --kind bridge-on-water --limit 6 --she
 ```
 
 1. **Flag.** The first run lists the places that break a rule: a street or a house in the water, a street that ends in the water, a bridge with no street behind it, a street through a house, a very large building. It also lists each bridge over water.
-2. **Look.** The second run puts three pictures side by side: the game from above, the game from the side, and a satellite picture of the same 180 m. They are for the eye only: never copy or trace them, and keep them outside the repository.
+2. **Look.** `--at ALONG,LEFT` (more than once) shows places of your own, `--half 25` a close-up. The second run puts three pictures side by side: the game from above, the game from the side, and a satellite picture of the same 180 m. They are for the eye only: never copy or trace them, and keep them outside the repository.
 3. **Decide** what it is: right as drawn (a garage over a street is real), wrong map data, or a wrong shared step.
 4. **Fix** the shared step first, then the data. Run the list again and look at one other station.
 

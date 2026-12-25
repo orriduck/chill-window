@@ -232,6 +232,12 @@ if (cmd === 'streets') {
     if (!flag('keep-extracts')) for (const r of regions) dropRegion(r.id)
   }
 }
+if (cmd === 'decks') {
+  const { writeDecks } = await import('./lib/decks.mjs')
+  const [st] = selectStations(manifest), ways = opt('ways')?.split(',')
+  if (!opt('only') || !st || !ways) throw new Error('usage: cli.mjs decks --only <id> --ways <OSM way>,<OSM way>')
+  console.log('decks', JSON.stringify(await writeDecks(st, ways, OSM_DIR, join(ROOT, 'public/stations'))))
+}
 if (cmd === 'visual' || cmd === 'all') await runVisual(manifest)
 if (cmd === 'viewpoints') {
   for (const st of selectStations(manifest, { defaultPilot: true })) {

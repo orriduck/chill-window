@@ -1,0 +1,155 @@
+{
+ "id": "new-haven-union",
+ "source": "OpenStreetMap contributors via the Overpass API",
+ "attribution": "© OpenStreetMap contributors",
+ "license": "ODbL 1.0",
+ "licenseUrl": "https://opendatacommons.org/licenses/odbl/",
+ "copyrightUrl": "https://www.openstreetmap.org/copyright",
+ "frame": {
+  "origin": [
+   41.2973517,
+   -72.9262686
+  ],
+  "travelBearingDeg": 35.2
+ },
+ "decks": [
+  {
+   "id": "way/512724829",
+   "name": "Pearl Harbor Memorial Bridge",
+   "layer": 1,
+   "local": [
+    [
+     1156.8,
+     -1598.6
+    ],
+    [
+     1160.8,
+     -1601.1
+    ],
+    [
+     1176.4,
+     -1612.3
+    ],
+    [
+     1189.3,
+     -1579
+    ],
+    [
+     1196.9,
+     -1544.6
+    ],
+    [
+     1217.2,
+     -1441.4
+    ],
+    [
+     1253.4,
+     -1231.4
+    ],
+    [
+     1243.9,
+     -1229.7
+    ],
+    [
+     1233.2,
+     -1227.9
+    ],
+    [
+     1223.7,
+     -1226.3
+    ],
+    [
+     1171,
+     -1542.3
+    ],
+    [
+     1166.9,
+     -1564
+    ]
+   ]
+  },
+  {
+   "id": "way/512724830",
+   "name": "Pearl Harbor Memorial Bridge",
+   "layer": 1,
+   "local": [
+    [
+     1117.4,
+     -1581.4
+    ],
+    [
+     1131.4,
+     -1585.2
+    ],
+    [
+     1142.5,
+     -1588.3
+    ],
+    [
+     1156.6,
+     -1538
+    ],
+    [
+     1176.9,
+     -1434.7
+    ],
+    [
+     1218.1,
+     -1225.3
+    ],
+    [
+     1204.5,
+     -1222.9
+    ],
+    [
+     1186.6,
+     -1219.5
+    ],
+    [
+     1129.9,
+     -1538.4
+    ],
+    [
+     1124.5,
+     -1557.4
+    ]
+   ]
+  }
+ ],
+ "stays": {
+  "source": "Pearl Harbor Memorial Bridge. Towers 75 ft over the deck, two planes of eight cables each: https://www.enr.com/articles/4530-8216-extradosed-8217-crossing-to-help-connecticut-traffic-problems. Place along the bridge measured on USGS NAIP imagery (public domain), place across it from the outlines above.",
+  "aboveM": 22.9,
+  "cables": 8,
+  "reachM": 66,
+  "rows": [
+   [
+    [
+     1172.6,
+     -1284.6
+    ],
+    [
+     1208.6,
+     -1293.5
+    ],
+    [
+     1243.2,
+     -1304.9
+    ]
+   ],
+   [
+    [
+     1144.6,
+     -1441.8
+    ],
+    [
+     1181,
+     -1445.1
+    ],
+    [
+     1216.3,
+     -1458.8
+    ]
+   ]
+  ]
+ }
+}
