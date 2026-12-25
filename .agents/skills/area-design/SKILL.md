@@ -149,9 +149,18 @@ Your eye finds what it expects. This round uses rules and numbers that do not kn
 | Corridor road, level, marking, or signal mismatch | Compare rendered window-corridor roads and decks against map/DEM/LiDAR profiles (lateral offset, > 0.2 m adjacent step, low clearance, pier in lane), check marking triangles stay inside lanes, and confirm signal poles sit clear of carriageways |
 | Unclassed or over-budget refinement assets | Verify new materials/textures are explicitly classed Shared or Leg (KTX2 for new textures), registered for leg preload if leg-specific, and still finish within dwell + throat departure buffer |
 
+**One cruise audit.** Clipping, missing facades, crushed shadows and Long Animation Frames over 50 ms belong to one headless ride along the track, at noon **and** at low sun. A place that is good at noon only stays on the list. One command for all of it is planned: until then run the parts on the same build. Parts, limits and traps: [`landscape-acceptance`](../landscape-acceptance/SKILL.md), section 4c.
+
+| Look for | How, today |
+| --- | --- |
+| Clipping | The bake, then the front and side pictures of `scripts/ride-sweep.mjs` |
+| A missing or flat facade beside the line | Left and right pictures of the sweep; the texture share of `npm run score:landscape` |
+| Crushed shadows, light leaks | The same sweep again with `--hour 17.8` and the same date |
+| A long frame while the train moves | `npm run verify:route-stability` |
+
 **Output:** the table "Suspicious places" of the card: number, place in metres and lat/lon, what the rule or the eye saw. No verdict yet.
 
-**Stop when** each row of the table above ran once on this build. Do not fix one while you search: a fix moves the others.
+**Stop when** each row of the tables above ran once on this build, and the sweep ran in both lights. Do not fix one while you search: a fix moves the others.
 
 ## Round 5: cross-check and fix
 

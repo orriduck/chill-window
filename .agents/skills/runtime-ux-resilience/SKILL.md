@@ -1,0 +1,88 @@
+---
+name: runtime-ux-resilience
+description: Rules for what the rider sees when graphics start, compile, fail or stall, and for the HUD. Covers the WebGPU to WebGL 2 breaker, the cover during unpacking and shader compiling, and the one-key hidden HUD. Load it before you change renderer start-up, the boot or jump cover, the error screen, device-loss handling, keyboard shortcuts or the HUD.
+---
+
+# Runtime UX resilience
+
+The rider must never stand in front of a dead screen. If the good way fails, take the simple way by yourself, and keep the ride.
+
+**Status.** "Planned" means that no code does it yet. Do not describe it as a feature.
+
+| Rule | State | What the code does today |
+| --- | --- | --- |
+| WebGL 2 when WebGPU cannot start | On `main` | `Engine.init()` asks for an adapter. If there is none, or `renderer.init()` throws, it makes a new renderer with `forceWebGL` in place, without a reload |
+| Breaker with flag and one reload | **Planned** | Nothing. A lost device freezes the picture. A failed pipeline leaves its object out. Any other start-up error shows "Renderer Unavailable" (`src/ui/App.tsx`), and "Retry Journey" runs into the same error |
+| Cover while the ride loads | On `main` | A picture with inline CSS in `index.html`, then the loading screen, which fades by `opacity` in 620 ms |
+| Hidden HUD on one key | **Planned** | No key. The shortcuts are in `src/ui/keyboardShortcuts.ts` |
+
+## File map
+
+| File | Holds |
+| --- | --- |
+| `src/core/Engine.ts` | Renderer start, fallback, post-process ladder, compile queue |
+| `src/core/bootPipelineWarmup.ts` | `compileAsync` in batches, the line on the cover |
+| `src/core/mobileCompat.ts` | What WebGL 2 and phones leave out |
+| `src/main.tsx` | Catches a start-up error and sets `bootError` |
+| `index.html`, `src/ui/App.tsx`, `src/styles/overlays.css` | Cover, loading screen, error screen |
+
+## 1. The breaker (planned)
+
+```mermaid
+flowchart LR
+  A[Start] --> B{Flag set for this version?}
+  B -- yes --> G[WebGL 2]
+  B -- no --> W[WebGPU]
+  W -- init throws --> P[New WebGL 2 renderer in place]
+  W -- device lost, or a boot pipeline fails --> S[Save the ride, set the flag]
+  S -- flag reads back --> R[Reload once] --> G
+  S -- storage is blocked --> E[Error screen]
+  G -- fails too --> E
+```
+
+- **Reload only after the first frame, or when the device is lost.** Before that, the fallback in place is faster and is there already. After it, the canvas holds a WebGPU context, and a canvas cannot change its type. That is why a reload is needed.
+- **A failed pipeline does not throw.** three.js 0.187 catches the error, logs it and leaves the object out, and `compileAsync` still resolves. A `try/catch` breaker never fires. Listen to `renderer.onDeviceLost` and `renderer.onError`, and to the log through `setConsoleFunction`. Keep three's own `onDeviceLost`: it stops the drawing.
+- One failed pipeline of a small prop is no reason to reload. Trip on device loss, on a failed boot pipeline of the land, the train or the sky, or on a cover that stands still past its limit.
+- **The flag:** key `chill-window:renderer-fallback:v1`, value `{ version, reason, at }`. It counts for that app version only, so the next release tries WebGPU again. A flag without an end would keep the rider on WebGL 2 for ever.
+- **Write, read back, then reload.** `localStorage` can throw or lose the value (private window, blocked storage). Without the read-back the page reloads for ever. Never reload twice.
+- Save the ride first (`persistJourneySnapshot()`).
+- **The reload ends the permission to play sound.** The rider sees the entry screen again and the sound waits for the click. Do not try to get around that.
+- The error screen stays, for the case that WebGL 2 fails too. It says what to do in plain words.
+- WebGL 2 is the simple picture, not a second product: no feature is written for it alone.
+
+## 2. The cover
+
+- The first cover is inline CSS in `index.html`. It needs no script, no font and no request except its picture.
+- Animate `opacity` and `transform` only. The compositor moves them while the main thread is busy. A progress bar that changes `width` or a spinner in JavaScript stops when it is needed most.
+- Heavy work leaves the main thread: kit tracks in `src/world/stations/kitTrackWorker.ts`, KTX2 textures in the three.js workers. What must stay (upload, `compileAsync`) runs in steps under the cover.
+- Lift the cover when the first full frames are drawn, not when a promise resolves.
+- **WebGL 2 is the weak spot.** The driver can compile in the graphics process, and then CSS can stop too. Compile less there (`shouldRunFullBootPipelineWarmup`).
+- Respect `prefers-reduced-motion`.
+- No cover at a normal stop: the train goes through without one ([`AGENTS.md`](../../../AGENTS.md), rule 4).
+
+## 3. The HUD
+
+- More than 95 % of the picture stays free, with the HUD on.
+- One key hides all of it (planned: `H`, which is free today) and shows it again. On a touch screen a tap on the free picture brings it back.
+- Hidden means `inert` and no focus, not only `opacity: 0`. An error, a message that needs an answer, and the keyboard focus bring it back.
+- Add the key to `SHORTCUT_ROWS`, then run `npm run docs:sync`: the README table comes from there.
+- Hiding the HUD is the only new control. No switch for weather, time of day or region, also not behind the key.
+
+## Exact commands
+
+```sh
+npx vitest run src/__tests__/core/mobileCompat.test.ts src/__tests__/core/pipelineWarmup.test.ts src/__tests__/ui/
+npm run probe:boot
+```
+
+To prove a breaker, break the real thing: call `device.destroy()` for a loss (three ignores the reason `destroyed`, so call `renderer.onDeviceLost()` too), or start Chrome without WebGPU. A test with a fake renderer is **inferred**.
+
+## Gotchas
+
+- `src/debug/localDebugSession.ts` keeps saves in memory for `?debugControls=1`. A breaker flag written through it is gone after the reload. Write the flag to `localStorage` itself.
+- `pagehide` disposes the engine. Save before you call `location.reload()`.
+- `onMissingCode` in `src/core/appVersion.ts` also reloads once after a release. Two reload guards must not start each other.
+
+## Open gaps
+
+The breaker and the HUD key have no code yet. Nobody has measured if the cover keeps moving on WebGL 2.
