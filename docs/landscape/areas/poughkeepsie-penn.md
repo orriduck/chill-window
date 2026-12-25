@@ -41,9 +41,25 @@ The Hudson River is a tidal estuary at sea level along the entire leg. Thirty-ei
 
 The [Poughkeepsie station model](../../../tools/asset-studio/blender/stations/poughkeepsie.py) models the 1918 Warren & Wetmore Beaux-Arts headhouse aligned to OSM `building:part` outlines (`way/1456418584`–`1456418587`), featuring limestone/buff masonry walls, three arched Palladian windows per elevation, gabled slate roof with oculus pediments, Main Street portico, enclosed steel-and-glass pedestrian overpass (`y = 6.32–9.75 m`, clearing the 5.8 m kinematic envelope), and east/west platforms with canopies and benches (`5,318` tris, `8` draw calls, `27` sockets, `66.9 KB` raw / `15.8 KB` gz). Exact façade cornice and roof dimensions are inferred from architectural proportions and public photographs (not LiDAR-measured).
 
-## E. Open line, suspects and build steps
+## E. Open line, dedicated landmarks, suspects and build steps
 
-The open line builds 1,418 scape sections, 19,624 mapped houses (`towns.ts`), 3,975 road rows (`roads.ts`), 96 crossings (`crossings.ts`), and named tributaries (`rivers.ts`, with Croton River at 120 m and Spuyten Duyvil Creek carried by the estuary polygon).
+The open line builds 1,418 scape sections, 19,624 mapped houses (`towns.ts`), 3,975 road rows (`roads.ts`), 96 crossings (`crossings.ts`), 3 dedicated per-leg landmark GLBs (`landmarks.ts`), and named tributaries (`rivers.ts`, with Croton River at 120 m and Spuyten Duyvil Creek carried by the estuary polygon).
+
+### Dedicated per-leg large building landmarks (Leg asset class)
+
+Built with `tools/asset-studio/blender/landmarks/hudson_landmarks.py` + `tools/asset-studio/build-leg-landmarks.mjs` into `src/generated/lines/poughkeepsie-penn/landmarks/` (`82.7 KB` raw / `14.8 KB` gz total, 0 embedded textures, counted in Leg budget and preloaded one leg ahead by `legDownload.ts`):
+
+- **North River Wastewater Treatment Plant & Riverbank State Park** (`km 107.06`, `lat +192 m`, `109,597 m²`, OSM `height: 29.5 m`): `north-river-riverbank.glb` (`40.2 KB` raw / `4.5 KB` gz, `3,216` tris, `6` draws) — precast concrete arched bay arcade over Hudson water caissons (`-9 m`), rooftop green park, running track oval, athletic/natatorium/theater pavilions, and Denny Farrell glass greenhouse.
+- **Dia:Beacon** (`km 24.03`, `lat -99 m`, `16,120 m²`, photo-estimated `9.4 m` eave / `12.6 m` sawtooth ridges / `13.8 m` south wing): `dia-beacon.glb` (`25.9 KB` raw / `4.3 KB` gz, `2,064` tris, `5` draws) — 1929 Nabisco Daylight Factory with red-brick pilasters, steel-sash factory windows, 12 north-facing sawtooth skylight monitors, loading canopy, and `-6 m` stone plinth.
+- **Bannerman's Castle & Pollepel Island** (`km 28.92`, `lat +285 m`, `1,657 m²`, photo-estimated height): `bannerman-castle.glb` (`16.6 KB` raw / `6.0 KB` gz, `1,084` tris, `4` draws) — granite Pollepel Island plinth (`-7 m..+6.7 m`), east harbor crenellated stone rampart, roofless red-brick arsenal ruin walls, four corner turrets, and hilltop Bannerman Family Residence ruin.
+
+Lower-priority large buildings audited in OSM and left on generic `towns.ts` for future follow-up: IBM Poughkeepsie Main Campus (`km 5.1–6.2`, `46,877 m²`, inland `-297..-385 m`), Croton-Harmon Yard & Shops (`km 63.6–64.8`, `22,023 m²` + `11,024 m²`), Yonkers Waterfront / Sugar Refinery (`km 93.3–94.4`, `11,086 m²` + `10,437 m²`), Sing Sing Correctional Facility (`km 69.3`, `9,958 m²`), and Riverside Drive high-rise (`km 107.64`, `13,219 m²`, `102 m`).
+
+### Dual-light cruise audit & fixes (Round 4–5)
+
+- **Spuyten Duyvil floating shards (`km 100.5`)**: Caused by `LegTowns` not invalidating cached `LegRoads_33` tiles when `new-york-penn.terrain.json` streamed in mid-build; fixed by keying `LegTowns`'s frame signature on `stationKitTerrainVersion()`.
+- **Dual-light `ride-sweep.mjs` (`--hour 13` noon & `--hour 17.8` low sun, 37 places, 0 errors)**: Uncovered surface road clipping inside shallow Freedom Tunnel (`km 108.5`) and Ring 0 portal-cut floor sky gaps at Breakneck (`km 30.675`) & Bear Mountain (`km 45.85`) mountain tunnel mouths. Fixed universally via shallow-tunnel bore exclusion in `roadGround()` (`src/world/stations/legRoads.ts`) and a merged `stoneMat` portal floor apron on mountain `tunnel-portal` instances (`src/world/WorldStructures.ts`); re-verified clean at noon and `17.8`.
+- **`verify:route-stability`**: 6/6 segments passed (`44.55–45.00 fps`, `p95 33.4 ms`, `p99 33.4 ms`, `max 33.5–50.1 ms`, `0–2` hitches > 50 ms, 0 errors). Moving Hudson cruises (`km 23.5` and `km 100.1`): `43.6–43.8 fps`, `p95 33.4 ms`, `max 50.1 ms`, `1` hitch, `maxDrawCalls 213–216`.
 
 Round 4 (`node tools/station-refs/suspects.mjs poughkeepsie`) reported 11 suspects, checked against OSM/aerial context:
 - Suspects 1–2 (`ends-in-water`, class 9 at `28, -203` and `-845, -885`): real waterfront boat ramps / Hudson docks (Kaal Rock / Upper Landing); keep as mapped.

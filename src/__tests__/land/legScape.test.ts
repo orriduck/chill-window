@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { TOWNS } from '../../generated/lines/zurich-sargans/towns'
 import { LegTowns, decodeTowns } from '../../world/stations/LegTowns'
+import { setStationKitTerrain } from '../../world/stations/stationKits'
 import { buildRingB, newAcc, type KitPlacer, type StationKitData } from '../../world/stations/StationKitGeometry'
 import { getStationIndexById, getStationStopS } from '../../world/GlobalRailNetwork'
 import { applyLegScape, legLakeOverStop, legLineAt, legScapeCover, legScapePast, legScapeShare, legScapeStopS, loadScapes } from '../../world/legScape'
@@ -112,4 +113,25 @@ describe('measured land beside the open line Zürich-Sargans', () => {
     expect(corners).toBeGreaterThan(500)
     expect(wet / corners).toBeLessThan(0.01)
   }, 60_000)
+
+  it('rebuilds open-line towns and roads when a station kit terrain disk loads later', () => {
+    const at = 13_000 + 13_000 - legScapePast(13_000, 0)!
+    const spline = new WorldSpline(at), surface = new UnifiedWorldSurface(spline)
+    surface.ensureCacheAround(at)
+    const { line } = legLineAt(at, 0)!
+    const houses = decodeTowns(TOWNS).filter((h) => h.past > 12_000 && h.past < 12_400)
+    const towns = new LegTowns(spline, surface, new THREE.MeshStandardNodeMaterial())
+    Object.assign(towns, { line, houses })
+    towns.update(at, 1, 60_000)
+    const firstTile = towns.group.children[0]
+    expect(firstTile).toBeDefined()
+    setStationKitTerrain('test-late-terrain', { cellM: 100, n: 3, h: new Int16Array(9) })
+    try {
+      towns.update(at, 1, 60_000)
+      expect(towns.group.children[0]).toBeDefined()
+      expect(towns.group.children[0]).not.toBe(firstTile)
+    } finally {
+      setStationKitTerrain('test-late-terrain', null)
+    }
+  })
 })

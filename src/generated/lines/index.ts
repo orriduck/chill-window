@@ -100,7 +100,8 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadRivers: () => import('./poughkeepsie-penn/rivers').then((m) => m.RIVERS),
     towns: () => import('./poughkeepsie-penn/towns').then((m) => m.TOWNS),
     looks: [[0,"new_england"],[92000,"nec_metro"]],
-    roads: () => import('./poughkeepsie-penn/roads').then((m) => m.ROADS)
+    roads: () => import('./poughkeepsie-penn/roads').then((m) => m.ROADS),
+    landmarks: () => import('./poughkeepsie-penn/landmarks').then((m) => m.LANDMARKS)
   },
   {
     id: 'providence-boston',
