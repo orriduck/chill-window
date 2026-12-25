@@ -5,7 +5,7 @@ import { loadScapes } from '../../world/legScape'
 import { surveyedLines } from '../../world/surveyedRail'
 import { TERMINUS_BUFFER_AHEAD_M } from '../../world/terminus'
 import { buildCrossing, buildMouth } from '../../world/stations/legCrossings'
-import { buildTownRoad, buildTownRoadJunctions, decodeRoads, type TownRoad } from '../../world/stations/legRoads'
+import { buildTownRoad, buildTownRoadJunctions, decodeRoads, prepareRoadTileLayout, type TownRoad } from '../../world/stations/legRoads'
 import { APARTMENT_VARIANTS, EDGE_RIB_CODE, EDGE_STONE_CODE, FACADE_STYLES, SURF_ROOF, SURF_WALL, buildTownHouse, newAcc } from '../../world/stations/StationKitGeometry'
 import { TOWN_LOOKS } from '../../world/stations/townLooks'
 import { getStationIndexById } from '../../world/GlobalRailNetwork'
@@ -147,6 +147,59 @@ it('seals motorway/ramp split gores, short collinear gaps, and mid-segment terra
   }
   expect(hasGapFill).toBe(true)
   expect(hasGoreFill).toBe(true)
+})
+
+it('grade-separates OSM highway bridges over underpass trenches and preserves split-carriageway medians', async () => {
+  const line = MEASURED_LINES.find((l) => l.id === 'penn-new-haven')!
+  const { roads } = decodeRoads(await line.roads!())
+  // Verify real OSM bridge=yes tags at New Rochelle / Pelham I-95 over Kings Highway (km 30.03).
+  const nrBridges = roads.filter((r) => r.bridge && r.cls <= 5 && r.from <= 30060 && r.to >= 29985)
+  expect(nrBridges.length).toBeGreaterThanOrEqual(4)
+
+  // Synthetic test: multi-segment I-95 bridge + diverging ramp crossing a 7 m deep underpass valley,
+  // paired with an opposing carriageway to verify median preservation & continuous deck clearance.
+  const world = (past: number, lat: number) => ({ x: lat, z: -past })
+  const anchor = { x: 0, y: 0, z: 0 }
+  const valleyGround = (_x: number, z: number) => {
+    const dist = Math.abs(-z - 30012)
+    return dist < 18 ? 22 + (dist / 18) * 7 : 29
+  }
+  const testRoads: TownRoad[] = [
+    // Northbound carriageway (parallel opposing, 13.3 m away)
+    { cls: 0, oneway: true, bridge: true, halfM: 5.75, points: [[29985, -48], [30060, -48]], from: 29985, to: 30060 },
+    // Southbound north approach (3-lane)
+    { cls: 0, oneway: true, bridge: false, halfM: 5.75, points: [[30120, -61.3], [30059, -61.3]], from: 30059, to: 30120 },
+    // Southbound 4-lane bridge section before exit split
+    { cls: 0, oneway: true, bridge: true, halfM: 7.5, points: [[30059, -61.3], [30032.5, -61.3]], from: 30032.5, to: 30059 },
+    // Southbound 3-lane bridge continuation over the valley
+    { cls: 0, oneway: true, bridge: true, halfM: 5.75, points: [[30032.5, -61.3], [29985, -61.3]], from: 29985, to: 30032.5 },
+    // Diverging Exit 15 ramp sharing the bridge deck
+    { cls: 5, oneway: true, bridge: true, halfM: 2.25, points: [[30032.5, -61.3], [29985, -72]], from: 29985, to: 30032.5 },
+    // Southbound south approach
+    { cls: 0, oneway: true, bridge: false, halfM: 5.75, points: [[29985, -61.3], [29920, -61.3]], from: 29920, to: 29985 }
+  ]
+  const layout = prepareRoadTileLayout(testRoads, world, valleyGround)
+  // Every bridge deck point over the 22 m valley stays near the 29 m abutment grade (no terrain dip!).
+  for (const r of testRoads.filter((x) => x.bridge)) {
+    const midY = layout.deckAt(r, (r.to - r.from) * 0.5)
+    expect(midY).not.toBeNull()
+    expect(midY!).toBeGreaterThan(28.5)
+  }
+  // 4-lane southbound segment clamps its median (left) edge so it never overlaps the opposing northbound carriageway.
+  const wideSB = layout.widths.get(testRoads[2])
+  expect(wideSB).toBeDefined()
+  expect(wideSB!.leftMid).toBeLessThanOrEqual(6.0)
+  expect(wideSB!.rightStart).toBeCloseTo(5.75, 2)
+
+  // Verify road vertices span cleanly overhead (> 28 m) across the valley without plunging to 22 m.
+  const acc = newAcc()
+  for (const r of testRoads) buildTownRoad(acc, r, world, valleyGround, anchor, -Infinity, undefined, layout)
+  let deckMinYOverValley = Infinity
+  for (let i = 0; i < acc.pos.length; i += 3) {
+    const past = -acc.pos[i + 2], y = acc.pos[i + 1], code = Math.round(acc.tint[(i / 3) * 4 + 3] * 255)
+    if (past > 30005 && past < 30019 && code >= 16) deckMinYOverValley = Math.min(deckMinYOverValley, y)
+  }
+  expect(deckMinYOverValley).toBeGreaterThan(28.5)
 })
 
 /** Track 2 on its right, half the width of a car with its sway, and the contact wire. */

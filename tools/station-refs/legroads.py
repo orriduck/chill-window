@@ -29,7 +29,7 @@ WIDTH_M = [16, 13, 11, 9.5, 8, 6.5, 6, 5, 6, 4]
 SERVICE, SERVICE_WITHIN_M, SERVICE_SKIP = 9, 260, {"parking_aisle", "drive-through"}
 DRIVEWAY_SKIP = {"driveway", "emergency_access", "parking"}
 MARKED_CLASS = 4
-ONEWAY, JUNCTION, OWN_WIDTH = 16, 32, 64
+ONEWAY, JUNCTION, OWN_WIDTH, BRIDGE = 16, 32, 64, 128
 WIDTH_UNIT_M = 0.25
 # `widths: mapped` in the line settings. Lane width by class, and the paved edge on both sides together. A motorway has its hard shoulder.
 LANE_M, EDGE_M, MOTORWAY_EDGE_M = [3.75, 3.5, 3.5, 3.25, 3, 2.75], 0.5, 4
@@ -276,7 +276,7 @@ def main(name, profile, roads):
             for i, j in zip(cuts, cuts[1:]):
                 part = np.arange(i, j + 1)
                 pick = part[simplify(p[part])]
-                head = w["cls"] + (ONEWAY if w["oneway"] else 0) + (JUNCTION if plain[(i + j) // 2] else 0)
+                head = w["cls"] + (ONEWAY if w["oneway"] else 0) + (JUNCTION if plain[(i + j) // 2] else 0) + (BRIDGE if w["bridge"] else 0)
                 if w["own"]:
                     head += OWN_WIDTH + (round(w["own"] / WIDTH_UNIT_M) << 8)
                 rows.append((head, [(round(w["along"][q] / UNIT_M), round(w["side"][q] / UNIT_M)) for q in pick]))
