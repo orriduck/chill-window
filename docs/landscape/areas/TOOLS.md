@@ -1,6 +1,6 @@
 # Tools for one area
 
-Order of use is top to bottom. The last column lists what you must still change in the code for another area.
+The scripts of rounds 1 and 2 of [`area-design`](../../../.agents/skills/area-design/SKILL.md), and their traps. The head of each script gives its inputs and the `osmium` filters. Order of use is top to bottom. The last column lists what you must still change in the code for another area.
 
 | Script or rule | Input | Output | Still fixed to one place |
 | --- | --- | --- | --- |
@@ -28,7 +28,8 @@ Order of use is top to bottom. The last column lists what you must still change 
 | `node tools/station-refs/portland/cropCorridor.mjs` | The `levels` grid of Boston South | Plans of the Portland line without the parts that the kit draws | Boston only. Run it when the surveyed area grows, then `portland/strips.mjs` |
 | `node tools/station-refs/lib/lines.mjs` | Line settings, the files above | `src/generated/lines/index.ts`. The game reads this index | Nothing. Run it after each change |
 | `node tools/station-refs/coast.mjs ID COAST.json` | Overpass answer for `way["natural"="coastline"]` round the stop, with `out geom` | Sea areas in `water` of the kit, and `seas`, their number | A kit without its sea: a harbour is a coastline in OSM, not a water area. Done for Boston South |
-| `node tools/station-refs/suspects.mjs ID` | The kit, its street graph | A list of odd places, with `--sheet` beside satellite pictures | Nothing. See "Suspect places" in [`CHECKS.md`](CHECKS.md) |
+| `python tools/station-refs/estuary.py LINE PROFILE COVER [COAST]` | Traced rail, OSM land areas, coastline | The `COVER` of `legscape.py` with the water that the line crosses, also at a tidal mouth | Needs `shapely`. First uses: [Penn](new-york-penn.md) and [New Haven](new-haven-providence.md) |
+| `node tools/station-refs/suspects.mjs ID` | The kit, its street graph | Round 4: a list of odd places, with `--sheet` beside satellite pictures | Nothing. See [`CHECKS.md`](CHECKS.md), "Suspicious places" |
 | `gardenCover` in `public/stations/<id>.json` | Your eye | Open ground of a small town is garden, not paving | Set by hand, from the built share of the blocks. Innsbruck: 0.35 at the median within 800 m of the stop, 0.14 at 2 km; with 0.35 only the dense centre keeps its paving. Sargans has 0.3 |
 | `maxSlope` in `makePlacer` (`StationSurroundings.ts`) | Ground of the kit | No house of a kit on a cliff | On for each station with a ground grid coarser than 75 m. A 75 m survey shows real slopes, so its real houses stay. The boxes of ring C stand at made-up places: they follow the rule on each grid |
 | `node tools/station-packs/bake.mjs` | Kits, terrain files, lines | `public/packs/stations/<id>/` | Nothing. Same as `npm run packs:bake`. After a change of shared code add `--jobs 6`: 27 s in place of 98 s. It bakes every station and keeps the ones that did not change. The output is not committed; the build runs it |
@@ -59,6 +60,7 @@ npm run packs:bake
 - Commons answers a busy search with HTTP 200 and an error in the body. Delete that cache file and run again.
 - Real 3D building data beats OSM heights where it exists. Sources and licences: `tools/station-refs/catalog/open-3d.json`.
 - `npm run refs:stations -- qa-overlay --only <id> --manifest` lists open aerial and street pictures to compare with. It blocks sources whose licence does not allow it.
+- Rail data: Overture Maps answers one small box at a time in seconds. One query for all boxes, or Overpass, takes too long. Keep each finished box on disk. Take all rails, not only `usage=main`: the station throats are missing there.
 - Pins for one station (`LINE_VIA`, `STOP_ALONG_M`, `overrides.json`) are in [`railway-craft`](../../../.agents/skills/railway-craft/SKILL.md), section 1. Their values and reasons are in [`NOTES.md`](../stations/NOTES.md).
 - `npm ci` fails when the registry of the Mac does not have a version of the lockfile. Copy `node_modules` from a worktree with the same lockfile (`cp -cR`). Do not link it: `vite` fails on a link. Never commit a registry change.
 
@@ -170,10 +172,42 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 - The map calls a short passage under the line a tunnel. The tool keeps it, up to the bed. It leaves out each other street tunnel.
 - A street of class tertiary or higher loses its paint where another one joins.
 
+## Traps of a measured line
+
+**Heights**
+- No trees and no grass beside the line: the rail is under game height 0, where the game expects water. Print the lowest rail of the leg first and keep it over 12 m, with a higher `overM` on the stop at its top.
+- Take lake levels from the map by lake name. The height tiles are metres off on water. Each row of the land shows one lake only, so a far end lake needs its own `lakes` row.
+- In Germany the height tiles carry tree tops: false grades of 50 per mille. Set `trace.maxGrade`. Without `legM` a long line is squeezed, and the squeeze multiplies the grade.
+- A line into a station without a measured stop needs `arrive.easeOutM`. With 0 the rail steps over 100 m behind the platform.
+- The land is a mean over 320 m and fills a gorge: give the bridge a `greatBridges` row.
+- The survey calls the space under a wide road bridge a tunnel. A tunnel under 60 m gets no hill.
+
+**The line**
+- A point off the through track pulls the trace into a siding and out again. The loop adds kilometres and lays land and streets across the track. `openline.py` cuts it. Compare the traced length with the real rail distance; refuse a way over 1.4 times the length of the leg.
+- `lineRoads.test.ts` says that a street lies on the track: look for a fault of the traced line first.
+- The game line does not bend like the real one. A river or house 1.5 km out can fold onto the track, also from 3 km further on. Read ground, water and side distance at its place **in the game** (#523).
+
+**Crossings** (`legcrossings.py`)
+- First read the printed heights. Level crossings near 0 m prove the datum. If they are off, stop there.
+- The survey has no bridge for a foot subway. Its place comes from the map, as a range in `subways`.
+- A street under the line can meet a steep far side. Limit its fall (`UNDER_FALL_M`), or it dives into a pit.
+- One bridge over several streets belongs to the widest. Else two decks lie in one place.
+- Samples of a street are 3 m apart. Interpolate the place of a pier. A pier stands along the track: across a skewed street it reaches into the track.
+- A foot takes the lowest ground below its whole width, and of the stream beside it.
+- Put a stair house only where no mapped house, track or street stands.
+- Export the `level_crossing` nodes with the streets, or no street crosses the bed.
+
+**Runs**
+- Two map extracts of different days give `Way ID twice`: run `osmium time-filter` on the merged file.
+- Bake a whole leg in one run. A part-leg run removes the real land of the rest.
+- Bake again after each change of the settings, and compare the counts before and after. The Sargans houses were baked 2,200 m wide while the file said 1,800 m, so the next bake took 4,900 houses away.
+- `profile.ts` of each line is in the first script, which is almost full. A new line loads its rail height late.
+
 ## Rules for data
 
 - **A river needs its own bed.** A 75 m grid cannot hold one. Give a centre line, a width and a water level from the ground model, and cut the ground down to it.
 - **Join two data sets by footprint, not by distance.** A distance rule drew houses twice at the seam.
+- **Simplify last, and keep the corners.** A small outline that lost its corners stands as a wall (#573). `simplifyRing` keeps them.
 - **Count things on the ground, not rows in the map.** One track that the map cuts into three ways is one track. Counted as three, it became a yard and took the grass of the open line.
 
 ## Still open

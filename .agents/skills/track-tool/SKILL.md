@@ -5,6 +5,8 @@ description: The one automatic tool for all railway track in Chill Window - rail
 
 # Track tool
 
+> Order of work, proof, checks and who owns which part: [`area-design`](../area-design/SKILL.md). This skill only says how this part is built.
+
 One input, one output, no exceptions: a station or a line gives the tool a graph, and the tool draws the track. Never draw a rail, a sleeper or ballast anywhere else, and never repair one station by hand. Change the tool.
 
 Status: the tool lays every track of the game: the running lines, the station kits, the station yards and the Boston to Portland line. Three builders feed it: the station yard, the station kit and the running lines.
@@ -79,9 +81,9 @@ A measured centre line always wins over a table value.
 
 ## 4. Where the shapes are made
 
-Station tracks: on load, in a web worker, while the page builds the rest of the station. The pack holds centre lines only: the Zürich pack has about 100 KB gzip left and full shapes would not fit, and the position of the game line is known only on load. The bake runs the same code to check the result.
+Station tracks: on load, in a web worker, while the page builds the rest of the station. The pack holds centre lines only: full shapes would make it much larger, and the position of the game line is known only on load. The bake runs the same code to check the result.
 
-Running lines: while the train rides, about 1 ms per frame, 1 ms for a tile. The line is 44,838 km long, so it cannot be baked. A tile is laid again when a side track joins it, when the train passes the fold of a terminus, or when the origin of the line moves.
+Running lines: while the train rides, about 1 ms per frame, 1 ms for a tile. The line goes round the world, so it cannot be baked. A tile is laid again when a side track joins it, when the train passes the fold of a terminus, or when the origin of the line moves.
 
 ## 5. Limits
 
@@ -110,10 +112,6 @@ Causes of the rows that are left:
 - **Step, bed over sleepers**: tracks that cross at different heights (Zürich: flyovers), or a track that the map holds twice.
 - **Crossed sleepers**: one place at Zürich: a branch starts beside its parent in the map, so one sleeper of each stands at the start.
 - **In the ground**: short places where a track passes under a bank. The 19 rows of Szeged are false: past about 1.5 km the check reads coarser land than the game draws, and the track is in full view there.
-
-## Next step: lines over water
-
-At York, Paris, Beijing and Istanbul the line crosses water on a bank, not on a bridge. The input has no bridge there. Read the mapped bridges into the graph (track type "bridge"), report each crossing of water without one, and give the bed a clean end at both abutments.
 
 ## 7. The builders
 
@@ -164,3 +162,7 @@ Look at a join: `node scripts/probe-track-joins.mjs --url <dev server> --station
 - `gl` and the kit placer count left of the train as positive. `lat` in crossings and trackside counts right as positive.
 - Keep the old `trees` of the kit after a `kit` run that is only about tracks. Else thousands of trees move.
 - A step at a switch comes from the levelling of the graph, not from the cuts. Do not tune `GRADE` or `MAX_CUT` in `trackCuts.mjs` for it.
+
+## 9. Open gap: lines over water
+
+At York, Paris, Beijing and Istanbul the line crosses water on a bank, not on a bridge. The input has no bridge there. Read the mapped bridges into the graph (track type "bridge"), report each crossing of water without one, and give the bed a clean end at both abutments.

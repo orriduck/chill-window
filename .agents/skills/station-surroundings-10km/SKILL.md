@@ -5,11 +5,9 @@ description: Author, upgrade, and verify the 10 km surroundings of any Chill Win
 
 # Station Surroundings (0–10 km)
 
-> The order of work, the proof and the checks are in [`area-design`](../area-design/SKILL.md). This skill only says how this part is built.
+> Order of work, proof, checks and who owns which part: [`area-design`](../area-design/SKILL.md). This skill only says how this part is built.
 
 This skill governs everything **outside the station building/platforms** within `10 km` of a station stop: OSM building rings (`A/B/C/D` + `2–10 km` corridor), road networks (`Road Stages A1–B2`), water & `natural=coastline`, `terrain.bin` DEM grounding, seasonal snowline/apron shading, and Pack v2 streaming.
-
-> **Scope boundary:** Do not use this skill to sculpt station headhouses/platforms (use [`station-craft`](../station-craft/SKILL.md)), trace main-line `realTrack` curves or trackside furniture (use [`railway-craft`](../railway-craft/SKILL.md)), or tune open-line forests/horizons beyond station kits (use [`en-route-scenery`](../en-route-scenery/SKILL.md)).
 
 ---
 
@@ -51,8 +49,7 @@ npm run check:packs
 
 # Muted WebGPU visual & streaming verification (wrap in GPU lock when concurrent workers run)
 npm run build
-node scripts/probe-station-packs.mjs ride-<id>
-npm run score:landscape -- --station <id> --runs 3 --approach
+node scripts/probe-station-packs.mjs ride-<id>      # real time from 34 km before the stop: some minutes
 ```
 
 ### Hard Budgets & Invariants
@@ -95,6 +92,8 @@ npm run score:landscape -- --station <id> --runs 3 --approach
 - Raw photo colours carry the exposure. `palette` scales each photo to 0.9 at its 90th percentile and drops saturation over 0.5.
 - `tools/station-refs/apartment-fronts.mjs` reads levels and entrances for Ring A. It says nothing about window sizes or shops. Keep "unknown" apart from "absent" ([frontages](../../../docs/landscape/stations/FRONTAGES.md)).
 
+**The hero hall and the kit.** `kit.station`, canopies and `kind=10` rows inside the `excludeBoxes[]` of the hall are left out. Neighbour towers and water stay.
+
 **Road interchanges at real levels.** `tools/station-refs/roadlevels.py` builds one from map tags, a point cloud and the rail; `src/world/stations/roadLevels.ts` draws it. First use: [Boston South](../../../docs/landscape/areas/providence-boston.md#d-south-bay-and-back-bay).
 - The map gives the order of the roads (`layer`, `bridge`, `tunnel`), never a height. Take decks from lidar class 17 and ground from class 2. Under a deck there is no ground return: carry the low land on, do not fill it from the bank.
 - The drawn rail is not the surveyed rail. Move the survey by the difference, or a deck comes down on the train. Measure that difference on open track only: over a covered line the cloud shows the roof.
@@ -116,7 +115,7 @@ npm run score:landscape -- --station <id> --runs 3 --approach
 7. **`building=roof` duplication (`derive.mjs` & `kit.mjs`):** Exclude `building=roof`, `building=no`, and `man_made=canopy` within `600 m` from `buildings[]` and `massing` so canopies do not also extrude as 3.2 m walled boxes.
 8. **Terrarium DEM single-pixel voids (`terrain.mjs`):** AWS Terrarium zoom-12 tiles occasionally contain single-pixel voids (e.g. `baku-central` `-191.8 m` at `[0, 1800]`). `filterDemVoids` repairs single cells; still check `min/max` after `osm --rederive`.
 9. **Placer at a terminus or junction:** `placer.track()` uses the straight frame only within 2 km of the stop. The path lookup is `kitGamePath`, and heights are sampled with the cache centred on the point (`withCacheFocus`). Without them houses stood on the way out, and floated 9 km out.
-10. **Two frames:** a kit lives in the spline frame it was built in. A jump of more than 40 km moves the frame (`getFrameVersion()`): free the old kit at once. A change of line at a stop does not move it: keep the kit. Two laps can give two frames: check clearance in both. `node scripts/probe-kit-jump.mjs` tests the jump.
+10. **Two frames:** a kit lives in the spline frame it was built in. A jump of more than 40 km moves the frame (`getFrameVersion()`): free the old kit at once. A change of line at a stop does not move it: keep the kit. Two laps can give two frames: check clearance in both.
 
 ---
 
@@ -150,18 +149,7 @@ public/packs/stations/<id>/<hash>/       manifest.json, kit.json, scene.glb, ter
 
 ---
 
-## 5. Cross-Composition & Handoff Matrix
-
-| Neighbour Skill | Interface Contract (Single Source of Truth) | Who Owns What |
-| --- | --- | --- |
-| [`station-craft`](../station-craft/SKILL.md) | `excludeBoxes[]` (`socket_exclude_<group>_0..3` in `hero-station.glb`) & `files.hero` in `public/packs/index.json` | `station-surroundings-10km` omits `kit.station`, overlapping `kit.canopies`, and `kind=10` `kit.a` rows inside `excludeBoxes[]` without deleting adjacent OSM towers or water. |
-| [`railway-craft`](../railway-craft/SKILL.md) | `osm/<id>.json` frame (`resolved.snap`, `travelBearingDeg`), `track.bin`, `ex.ballast`, `KIT_ROAD_FLAG_NO_BALLAST_CUT` | `railway-craft` owns `realTrack` curves, `overrides.json`, and `kitTrackGraph` rail joins; `station-surroundings-10km` consumes the frame and keeps roads/buildings clear of `ex.ballast` (except graded bridges). |
-| [`en-route-scenery`](../en-route-scenery/SKILL.md) | `rings.D.cover` (`lc`), `insideStationKitCity`, `StationPanorama` (`city-ring`), `uSnowLineM` / `uElevDatumM` | `station-surroundings-10km` populates `lc`, `ct`, and `city-ring` out to `10 km`; `en-route-scenery` blends procedural trees (`LAND_COVER_EDGE_FADE_M = 1000`), horizon bands, and terrain snow outside `10 km`. |
-| [`landscape-acceptance`](../landscape-acceptance/SKILL.md) | `docs/landscape/stations/streets/<id>.json`, `refs/<id>.viewpoints.json`, `score:landscape` | Acceptance scorer measures `roads`, `fidelity`, `detail`, `completeness`, and `performance` produced by this skill. |
-
----
-
-## 6. Open Gaps
+## 5. Open Gaps
 
 - **Sparse regions:** no fallback for buildings and roads where OSM is thin (Central Asia). Overture Maps is a candidate.
 - **Street furniture:** no regional lamp and shelter shapes, no tram wires.

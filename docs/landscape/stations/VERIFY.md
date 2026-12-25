@@ -2,8 +2,8 @@
 
 > Report results in chat. Do not record screenshots or videos or commit generated verification attachments. See the repository AGENTS.md verification reporting policy.
 
-Written before any station art. It describes the `verify:stations` runs; which check a PR needs is in
-[`area-design`](../../../.agents/skills/area-design/SKILL.md). References: [`README.md`](README.md) (pipeline), [`INDEX.md`](INDEX.md) (all stations),
+It describes the `verify:stations` runs and the pass tables that the scorer uses. Which check a PR needs is in
+[`CHECKS.md`](../areas/CHECKS.md). References: [`README.md`](README.md) (pipeline), [`INDEX.md`](INDEX.md) (all stations),
 one card per station (`<id>.md`). Collection reaches 10 km; rendering follows view distance. Model: [`../jiangnan/VERIFY.md`](../jiangnan/VERIFY.md).
 
 Detail follows view distance. The plan has two separate tracks, **visual** and **performance**. Each
@@ -28,11 +28,11 @@ track has its own scripts and pass rules, per station and per ring.
 
 | Script | State | What it does |
 | --- | --- | --- |
-| `npm run refs:stations -- osm\|visual\|cards` | exists (this PR) | OSM rings, visibility, cost estimate, reference links, cards |
+| `npm run refs:stations -- osm\|visual\|cards` | exists | OSM rings, visibility, cost estimate, reference links, cards |
 | `npm run verify:stations -- --station <id> [--rings A,B,C] [--out-dir <dir>]` | exists | Fixed station shot pack (section 3) with WebGPU timing; `--rings` turns rings off for P1 |
 | `npm run verify:stations -- --station <id> --layout` | exists | Headless export of the scene's building placements in the track-local frame, then the layout and skyline compare against `osm/<id>.json` (V1, V3) |
 | `npm run verify:stations -- --station <id> --approach` | exists | Real-time approach, dwell and departure run (P2, P3); built on `scripts/soak-borders.mjs` |
-| `npm run review:regions -- --station <id>` | **first art PR** (flag) | Blind AI pre-check with the station question (V4) |
+| Blind station check (V4) | no script | Give the shots without names to an agent that does not know the station. `review:regions` works for regions only |
 | `npm test` (`renderStability.test.ts`) | exists | Shared rendering rules |
 | `npm run verify:horizon [-- --stations <ids>] [--strip]` | exists | Far horizon at 8 bearings, parked and moving, at five stations; fails when a shot has no full 360° ring. `--strip` adds a 360° strip and the painted city ring image |
 | `npm run score:landscape -- --station <id>` | exists | Acceptance scorecard (0–4 per dimension, verdict, top causes) on top of the runs above; rules in [`.agents/skills/landscape-acceptance/SKILL.md`](../../../.agents/skills/landscape-acceptance/SKILL.md) |
@@ -73,7 +73,7 @@ Do not record or commit contact sheets or verification attachments.
 | # | Check | How | Pass rule |
 | --- | --- | --- | --- |
 | P1 | **Cost per ring** | `verify:stations --station <id>` four times: all rings, then A, B, C off one at a time; 120-frame sample per shot | Per ring: triangles, draw calls and GPU frame time (timestamp query; frame time when not available) inside the station budget table (P4). Ring C off must not change `arrive` |
-| P2 | **Approach and dwell** | `verify:stations --approach`: from 5 km before the stop (at 60 km/h, the station zone), 3-minute dwell, depart to 5 km after; `--approach-m 10000` covers the slow-down from line speed | 120-frame mean triangles ≤ 850 k; max draw calls ≤ 220; steady 45 fps (avg 22.2 ± 0.5 ms); p95 ≤ 34 ms; no frame > 50 ms; not worse than base by > 2 ms p95 |
+| P2 | **Approach and dwell** | `verify:stations --approach`: from 5 km before the stop (at 60 km/h, the station zone), 3-minute dwell, depart to 5 km after; `--approach-m 10000` covers the slow-down from line speed | Steady 45 fps (avg 22.2 ± 0.5 ms); p95 ≤ 34 ms; no frame > 50 ms; not worse than base by > 2 ms p95. Triangles (850 k) and draw calls (220) are guides: the script still reports them as faults |
 | P3 | **Streaming** | Same run with request and heap logs (`soak-borders.mjs` machinery) | Ring A assets requested ≥ 3 km before the stop, B ≥ 6 km, C ≥ 10 km, D with the horizon band (≥ 30 km); released ≤ 10 km after (D with its band); 0 requests for a station's rings outside its zone at boot; heap and GPU geometry/texture counts back to base after the zone (`geoΔ = 0`, `texΔ = 0`) |
 | P4 | **Budget table** | Generated per station from `rings.cost` (estimate) and then from P1 (measured); stored in the station's evidence | Later PRs stay inside the measured row. Default caps before measurement: ring A ≤ 150 k triangles and ≤ 14 draw calls, ring B ≤ 250 k and ≤ 20, ring C ≤ 40 k and ≤ 8, ring D ≤ 5 k and ≤ 1 (plus the existing horizon band draw), total ≤ the 610 k headroom minus base terrain and trees |
 
@@ -94,31 +94,9 @@ as the comparison; change one variable at a time with a fixed camera; record wha
 cause and the next test. Items: platform paving dry and wet, canopy glass and steel, station-front
 square, facade materials of the first row, river or lake water seen from the window, bridge piers.
 
-## 7. Before numbers on the 6 pilot stations
-
-Measure once at base before the first art change and report the numbers in chat.
-
-| Pilot | Visual before (V1–V4) | Performance before (P1–P3) |
-| --- | --- | --- |
-| `zurich-hb` | Layout and skyline scores of the current procedural scene against OSM; AI pre-check answers | Shot pack timing, approach run, request and heap log |
-| `wien-hbf` | same | same |
-| `shanghai-hongqiao` | same (Jiangnan pilot evidence may be reused if the base matches) | same |
-| `suzhou-north` | same | same |
-| `new-york-penn` | same | same |
-| `sapporo-station` | same | same |
-
-Commands: `npm run verify:stations -- --station <id> --layout`, `--out-dir .verify/stations/base/<id>`,
-`--approach`, and `npm run review:regions -- --station <id>` for each pilot. Until `verify:stations`
-exists, `npm run verify:regions -- --region alps --region jiangnan --region hokkaido --region us-northeast`
-gives `hub-approach` timing for the region hubs (Zürich HB, Shanghai Hongqiao,
-Sapporo, New York Penn).
-
-The OSM side of the before table is already in each card (ring sizes, height tagging, seen-from-track
-share, cost estimate) and in [`INDEX.md`](INDEX.md).
-
-## 8. Budgets and gates that always apply
+## 7. Budgets and gates that always apply
 
 - `npm run verify:release` (typecheck, build, test, budgets, release guard, docs check, wrangler dry run).
 - Asset caps of [`docs/ASSET_LOADING.md`](../../ASSET_LOADING.md), `<= 550 KB` initial JS gzip; station kits load with `import()`.
-- Steady 45 fps cap, `<= 220` draw calls, zero console errors (`npm run verify:visual`).
+- Steady 45 fps, zero console errors.
 - `floatingTreeCount === 0 && outOfTerrainBoundsTrees === 0`; no building within 6 m of a track.

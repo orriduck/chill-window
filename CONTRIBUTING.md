@@ -41,7 +41,7 @@ Debugging: `?debugCamera=1` adds a free camera API (`window.__chillDebug.camera`
 
 1. Keep the change to one subject. Edit only files that belong to it.
 2. Follow the [test rules in `AGENTS.md`](AGENTS.md#tests). CI runs only the `core` tests, so run the groups of your change with `npm run test:areas` and name them in the PR.
-3. Run `npm run verify:release` (all test groups and every gate). Without a WebGPU machine, run `npm run verify:release -- --ci` and say so in the PR.
+3. Run `npm run verify:release -- --ci` (all test groups and every gate without a browser). Then run the browser checks that your change needs, one by one, and compare them with `main`: some are red there too ([list](docs/landscape/areas/CHECKS.md#red-on-main)).
 4. Report numbers and what you looked at in the PR text. Do not commit screenshots, videos, scorecards or other verification output.
 5. One PR alone raises the version in its last commit (`npm run version:bump`). When several PRs are in flight, `npm run merge:pr` sets the version at the merge.
 

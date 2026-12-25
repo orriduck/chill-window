@@ -1,11 +1,11 @@
 ---
 name: landscape-acceptance
-description: Accept or reject a set of Chill Window scenery (a station, a region or a ring) and say how far it is from good. Load before you start, review or merge any station, region, horizon or ring art, and whenever someone asks "is this scenery good enough".
+description: Score a finished set of Chill Window scenery (a station, a region or a ring) and say how far it is from good. Load at the end of a work package, before you call a station or region done, and whenever someone asks "is this scenery good enough".
 ---
 
 # Landscape acceptance
 
-> Report results in chat. Do not record screenshots or videos or commit generated verification attachments. See the repository AGENTS.md verification reporting policy.
+> When to run it: once, at the end of a package ([`area-design`](../area-design/SKILL.md)). It ranks a finished area. It does not find suspicious places: rounds 4 and 5 do. Report the result in chat and commit no output.
 
 Judge scenery with one scorecard, never by feel. The tool is `npm run score:landscape -- --station <id>`.
 Every number the verdict uses is in [`scripts/lib/landscapeScore.mjs`](../../../scripts/lib/landscapeScore.mjs).
@@ -24,7 +24,7 @@ npm run score:landscape -- --station <id> --skip-capture --baseline <last scorec
 ```
 
 Output: `docs/landscape/stations/evidence/<version>/<id>/score/scorecard.{md,json}` with the side-by-sides.
-Do not commit that folder: report the result in chat. Use real WebGPU renders only, never fakes.
+Use real WebGPU renders only, never fakes.
 
 ## 2. Scale (0–4 per dimension)
 
@@ -106,14 +106,12 @@ diagnostics, to find the cause of a hitch; they do not set the score. `npm run c
   scorers read that file, add `classes`, `seatShare`, `routeShare` and `rank` = route share × points lost to every
   cause, and sort by rank. Judged dimensions with no measured cause get one cause per class the judges name.
   The locally generated frame-share ranking combines the newest train and station scorecards. The rank
-  feeds step 4 of the loop in [`area-design`](../area-design/SKILL.md). Rerun it when the cabin or the camera changes; scenery changes rarely move it.
+  feeds round 3 of [`area-design`](../area-design/SKILL.md). Rerun it when the cabin or the camera changes; scenery changes rarely move it.
 - **Blocks the merge:** completeness, stability or performance below 3, or any dimension lower than the baseline
   scorecard (`--baseline`). Fidelity, detail, richness and material below 3 do not block a merge that raises them;
   they block calling the station done.
 - **The heuristic is wrong** when the scorecard disagrees with what Chen sees on the same build. Fix the rule in
-  `landscapeScore.mjs` before you report. Calibration: v2.4.15 Zürich HB must score completeness and detail
-  well under 3 (horizon gaps, flat walls, diamond trees); v2.4.34 Zürich HB must score roads under 3 (no traffic
-signals at 168 signalised junctions, none of 75 km of tram track, 38 % of junctions notched or seamed).
+  `landscapeScore.mjs` before you report.
 
 ## 4. Matched viewpoints and judges
 
@@ -165,42 +163,9 @@ proven or inferred, as in [`area-design`](../area-design/SKILL.md), "Proof".
   the station kit's last update, so its fade-out gets dt = 0 and the released kit stays drawn, in the wrong place:
   a Zürich facade showed up over a Jiangnan field. The frame-share tool moves the clock forward per pose and hides a
   releasing kit. `verify-regions` and the train scorer still reset the clock per shot (same trap, not fixed yet).
-- **What fills the seat view is the cabin, not the land.** At v2.4.57 glass is 53 % of the seat frame, cabin walls
-  31 %, near ground 29 %, trees 15 %, seats 11 %; roads, buildings and stations are under 1 % along the open line.
-  A station-only cause (roads, facades) ranks near zero for the ride even with a gap of 3.
-- **Blue shade is the fill light, not the paint.** Four material tweaks left the Zürich colour distance at 0.469. The
-  shade was lit by a cool-indigo hemisphere fill pulled toward the noon zenith `#1e58a4` and a saturated noon IBL, so
-  every shaded facade, ballast bed and train side went blue (B − R up to 40). v2.4.64 pulls the day fill toward a
-  neutral grey, warms its ground colour, desaturates the noon IBL and lowers noon exposure, hemisphere and IBL
-  strength: distance 0.469 → 0.445, all five viewpoints better, buildings B − R 8–20 → 3–15. Measure the shade hue per
-  class (`renderByClass`) on more than one region before you touch a material. The cost is colour variety: palette
-  ratio 0.59 → 0.53 (cap 3 still holds at 0.5), so watch richness when you neutralise light.
-- **Route ballast was blue-grey albedo.** `ballastMat` used `#444a52`–`#727982`; under any sky fill it read navy in
-  shade. Real ballast is neutral grey; keep it `#48474a`–`#77767a`.
-
-- **Near ground had no grain inside 30 m.** The terrain's finest texture was the forest-duff albedo on a 12 m tile,
-  so from the seat the meadow was a smooth olive plane: open-line edge density 0.12–0.31 of matched photos in the
-  Swiss and alpine shots (v2.4.66). Two fine luma samples of the same texture, rotated against each other, plus a
-  dry/lush tuft mix that fades out by 110 m lift it to 0.16–0.18 (v2.4.69) at no draw-call cost. Edge density is still
-  far under the photos: the next step is real geometry (grass blades, tussocks, a ballast shoulder), not more noise.
-- **The near grass lived 4–48 m out at 0.2 tufts per m².** `GroundCoverRing` spread 210 tufts per 12 m step over
-  44 m of lateral range per side, so the band the seat actually sees (5–20 m) held a few small tufts. v2.4.71 adds a
-  second population in the same instanced mesh (300 per step, 4.5–20.5 m, a quarter tussock-sized): no new draw
-  call, and the ring's own sink-out fades it, so nothing swaps. Raise `MAX_GRASS_INSTANCES` with it, or the pack
-  silently drops the far tufts first.
-- **A ballast slope that ends below the ground has no edge.** The bed toe sat at −0.58 m and the corridor ground at
-  −0.45 m, so the visible edge was wherever the ring-0 triangles cut the slope: a ragged line. Ending the slope in a
-  flat cess strip 5 cm above the ground gives one straight toe line. Start the near grass where the cess ends, and
-  offset the right side by the track-2 lateral, or tufts grow through the second track's ballast.
-- **Near conifer trunks tapered to a spike at the ground.** The GLB trunk narrows to almost nothing at its base, so
-  from the seat a spruce stood on a point (Chen's dusk screenshot, 2026-12-17). A flared base cylinder merged into
-  the near trunk geometry, from 0.8 m under the ground, fixes the contact and stays buried on slopes.
-- **Orange trees in June come from a fixed species palette, not the date.** `autumn-maple` and `silver-birch` carried
-  autumn leaf colours all year and the region's `autumnWeight` picked them; the open-line scorer renders 21 June.
-  Fixed with one season from date, latitude and height for leaves, grass, ground and snow (`src/atmosphere/season.ts`).
-- **Tree shade was blue paint too.** The crown shade in `ForestLodSystem` mixed 44 % toward `#4e6e8f`, so every
-  shaded leaf went grey-blue on top of the sky fill. Use a neutral dark green; measure leaf colour per class first.
-- **Open-line photo boxes must be checked on the centre crop.** The scorer centre-crops each photo to 480 × 300;
-  a box drawn on the full photo landed on sky (tree mean `113,135,164`). Draw the boxes on the crop and look once.
-- **A 96-bin histogram distance cannot match a render to a photo of another day.** It sat at 0.7–0.9 for every
-  open-line class, photo to render, so it ranked nothing. The open-line scorer uses mean-colour distance instead.
+- **What fills the seat view is the cabin, not the land.** On the open line glass is about half of the seat frame, near ground 29 %, trees 15 %; roads, buildings and stations are under 1 %. A station-only cause ranks near zero for the ride even with a gap of 3.
+- **Measure the hue of the shade per class (`renderByClass`) before you touch a material.** Blue shade came from the sky fill, not from the paint: four material changes did nothing. Neutral light costs colour variety, so watch richness.
+- **Near ground needs geometry, not more noise.** Fine noise on the meadow raised the edge density only from 0.12 to 0.18 of the photos. Blades, tussocks and a ballast shoulder do more. The seat sees 5 to 20 m: put the density there.
+- **Raise `MAX_GRASS_INSTANCES` with the density,** or the pack drops the far tufts first.
+- **Open-line photo boxes must be checked on the centre crop.** The scorer crops each photo to 480 x 300; a box drawn on the full photo landed on the sky.
+- **A 96-bin histogram distance cannot match a render to a photo of another day.** The open-line scorer uses the distance of the mean colours.

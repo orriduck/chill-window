@@ -39,9 +39,9 @@ One PR: tracks in the new form, one bed in the throat, the three old clearance h
 
 | | Innsbruck | Salzburg | Sargans |
 | --- | --- | --- | --- |
-| Pack left, KB gzip | 100 | 657 | 959 |
+| Pack left, KB gzip (limit 3,072; 2026-12-24) | 1,744 | 2,207 | 2,532 |
 
-Hero model: at most 400 KB raw and 160 KB gzip. Innsbruck has less than that left, so the new model may add 100 KB at most over the old one. Asset caps: `docs/ASSET_LOADING.md`. Do not move a stop. Steady 45 fps.
+Hero model: at most 400 KB raw and 160 KB gzip. Asset caps: `docs/ASSET_LOADING.md`. Do not move a stop. Steady 45 fps.
 
 ## Necessary tests
 

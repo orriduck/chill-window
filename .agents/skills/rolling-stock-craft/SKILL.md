@@ -11,11 +11,9 @@ Use this 7-stage pipeline whenever adding, upgrading, or auditing a train model 
 
 ---
 
-## Stage 1 — Collect Multi-Angle References
+## Stage 1 — Collect references
 
-- Gather multi-angle real exterior and interior photography plus train-simulator rolling-stock anatomy breakdowns (`Train Sim World` / `Train Simulator`) before writing geometry code.
-- Archive key visual references and proportions in [`REFERENCES.md`](../../../REFERENCES.md).
-- Lock structural dimensions up front: exact carriage length (`18.0 m`), width (`3.04 m`), floor height (`CARRIAGE_FLOOR_Y = 1.08 m`), window-bay pitch (`2.20 m` standard Giruno/Nightjet or `5.00 m` Deluxe Suite), and flush roofline continuity across lead power car, coaches, and gangway bellows.
+Steps 1 and 2 of the [handbook](TRAIN_HANDBOOK.md): pictures, their list in `docs/landscape/train/refs/player-fleet.md`, and how to measure a photo. Fixed sizes of the game: coach 18.0 m long and 3.04 m wide, floor `CARRIAGE_FLOOR_Y = 1.08 m`, window pitch 2.20 m, or 5.00 m in the Deluxe Suite.
 
 ## Stage 2 — Define Composable Domain Specs
 
@@ -39,7 +37,7 @@ Use this 7-stage pipeline whenever adding, upgrading, or auditing a train model 
 ## Stage 4 — Evaluate Spatial Layout & Author Blender Sockets
 
 - **Blender 5.3 Asset Foundry (`tools/asset-studio/blender/`)**: Author sculpted geometry with `1 m` metric UVs (`foundry_common.py`, `build_train.py`, `build_interior.py`).
-- **Train-Sim Exterior Anatomy**: Model rooftop pantographs, HVAC fairings, HV busbars, corrugated Jacobs gangway bellows, railhead-seated air-suspension bogies with animated `wheel_axle_*` pivots, beveled window gaskets, recessed door tracks/ready LEDs, and distance-tiered exterior LODs (`LOD0`–`LOD2`).
+- **Train-Sim Exterior Anatomy**: Model rooftop pantographs, HVAC fairings, HV busbars, corrugated Jacobs gangway bellows, railhead-seated air-suspension bogies with animated `wheel_axle_*` pivots, beveled window gaskets, and recessed door tracks/ready LEDs. No separate far model (stage 2).
 - **Solid Opaque Interiors**: Keep carriage roofs and walls permanently solid and opaque in both camera modes (`window`, `exterior`) — never add a dollhouse cutaway mode.
 - **Corridor-Parallel Privacy Curtains**: Mount sleeper/suite privacy curtains strictly parallel to the corridor partition along the `Z` axis (`slideAxis: 'z'`), tucked tight when open so they never cut perpendicularly across horizontal beds or block `0°`/`180°` sightlines.
 - **Named Blender `socket_*` Empties (Single Source of Truth)**:
@@ -47,17 +45,13 @@ Use this 7-stage pipeline whenever adding, upgrading, or auditing a train model 
   - Include `extras = { hostSurface, surfaceBounds: [minX, maxX, minZ, maxZ, topY] }` on surface sockets so runtime (`CarriageBuilder.ts` / `cabinProps.ts`) and static CI (`scripts/ci/check-interiors.mjs`) share ONE mathematical source of truth.
   - Place small tabletop/audio props on dedicated tables, shelves, or ledges — never perched on bed cushion corners.
 
-## Stage 5 — Audit & Wire All 7 Interior Interactables
+## Stage 5 — Wire the 7 interactables
 
-Verify every selectable carriage wires its declared capabilities via `CabinInteraction.ts`:
+Lights, seats, coffee, journal, window blinds, berth curtains, compartment doors. What each one does, and which carriage has it: [`CARRIAGE_INTERIOR_PIPELINE.md`](../../../docs/CARRIAGE_INTERIOR_PIPELINE.md), stage 4. Rules for a change:
 
-1. **Lights**: Clickable switches/lamps (`lamp` / `stove`) modulating intensity/emissive only + relay foley.
-2. **Seats & Berths**: Clickable 3D seat triggers + `[ / ]` cycling with smooth eye-glide and full unrestricted `360°` interior yaw (`-55°..+60°` pitch, shortest-path recenter).
-3. **Coffee & Tea**: Strictly one `InteractiveTeaService` (`tea-service.glb`) per carriage with steam burst + porcelain foley — zero baked duplicate notebooks/pens inside `tea-service.glb`.
-4. **Travel Journal**: Strictly one clickable `Travel Journal` (`prop-sketchbook.glb`) per carriage opening the lazy-loaded `TravelJournalModal` stamped with station, real IANA local time, coordinates, and weather.
-5. **Window Roller Blinds**: Top-down motorized roller shades (`curtain`) per window bay.
-6. **Berth / Suite Privacy Curtains**: Corridor-parallel pleated linen curtains (`berthCurtain`) where `capabilities.berthCurtain` is true (`sleeper`, `deluxe`).
-7. **Compartment Sliding Doors**: Track-guided sliding corridor doors (`compartmentDoor`) extracted from GLB `comp_door_leaf_*` nodes where `capabilities.compartmentDoor` is true (`sleeper`, `deluxe`).
+- `CabinInteraction.ts` wires them. `CarInteriorSpec.ts` declares them.
+- One tea service and one journal in each carriage. No second notebook or pen baked into `tea-service.glb`.
+- Lamps change intensity and emission only.
 
 ## Stage 6 — Build, Content-Hash & Static CI Gates
 

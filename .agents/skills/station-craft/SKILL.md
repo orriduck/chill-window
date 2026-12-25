@@ -5,11 +5,9 @@ description: Author, upgrade, and verify sculpted Chill Window station buildings
 
 # Station Craft (Headhouses, Platforms, Sheds & Wayfinding)
 
-> The order of work, the proof and the checks are in [`area-design`](../area-design/SKILL.md). This skill only says how this part is built.
+> Order of work, proof, checks and who owns which part: [`area-design`](../area-design/SKILL.md). This skill only says how this part is built.
 
 This skill governs the **station architecture and platform foreground** from the train window and station eye level: Tier 1 sculpted landmark hubs, Tier 2 parametric regional stations, `PLATFORM_TOP_Y = 0.96 m` alignment, country-authentic signage/clocks, `socket_*` pooling, static CI gates, and post-replacement legacy-asset hygiene.
-
-> **Scope boundary:** Do not use this skill to change 0–10 km urban streets/buildings/DEM (use [`station-surroundings-10km`](../station-surroundings-10km/SKILL.md)), alter `realTrack` curves or yard turnouts (use [`railway-craft`](../railway-craft/SKILL.md)), or modify rolling-stock interiors (use [`rolling-stock-craft`](../rolling-stock-craft/SKILL.md)).
 
 ---
 
@@ -17,8 +15,8 @@ This skill governs the **station architecture and platform foreground** from the
 
 | Tier | Scope | Authoring Pipeline | Delivery & Budget |
 | --- | --- | --- | --- |
-| **Tier 1 — Sculpted Landmark Hubs** | Major architectural hubs (`zurich-hb`, `wien-hbf`, `budapest-keleti`, `istanbul-marmaray`, `ankara-yht`, `tbilisi-central`, `baku-central`, `basel-sbb`, `york`) | Dedicated Blender 5.3 script `tools/asset-studio/blender/stations/<id_snake>.py` + `station_common.py` driven by `docs/landscape/stations/arch/<id>.arch.json`. | Streamed `files.hero` (`hero-station.glb`) in Pack v2. **`<= 400 KB` raw, `<= 160 KB` gzip, `<= 12` draw calls, `0` embedded images.** |
-| **Tier 2 — Parametric Regional Stations** | Regional through/terminus/deck stops (`linz-hbf`, `innsbruck-hbf`, `salzburg-hbf`, `sargans`, `gyor`, `szeged`, `belgrade-centar`, `nis`, `sofia-central`, `plovdiv`, `edirne`, `izmit`, `eskisehir`, `yozgat`, `sivas`, `erzincan`, `erzurum`, `kars`, `akhalkalaki`, …) | Reusable `tools/asset-studio/blender/station_tier2.py` (`build_tier2_station_from_arch`) + `arch/<id>.arch.json` + ~20-line driver `stations/<id_snake>.py` (optional `extra_builder` hook). | Streamed `files.hero` in Pack v2 (~`25–80 KB` gzip, `<= 11` draw calls, auto-discovered via `hasHeroStation(id)` in `stationKits.ts`). |
+| **Tier 1 — Sculpted Landmark Hubs** | Major architectural hubs, for example `zurich-hb`, `wien-hbf`, `boston-south`: the script builds a hall of its own | Dedicated Blender 5.3 script `tools/asset-studio/blender/stations/<id_snake>.py` + `station_common.py` driven by `docs/landscape/stations/arch/<id>.arch.json`. | Streamed `files.hero` (`hero-station.glb`) in Pack v2. **`<= 400 KB` raw, `<= 160 KB` gzip, `<= 12` draw calls, `0` embedded images.** |
+| **Tier 2 — Parametric Regional Stations** | Regional through/terminus/deck stops (for example `linz-hbf`, `sargans`, `gyor`) | Reusable `tools/asset-studio/blender/station_tier2.py` (`build_tier2_station_from_arch`) + `arch/<id>.arch.json` + ~20-line driver `stations/<id_snake>.py` (optional `extra_builder` hook). | Streamed `files.hero` in Pack v2 (~`25–80 KB` gzip, `<= 11` draw calls, auto-discovered via `hasHeroStation(id)` in `stationKits.ts`). |
 | **Tier 3 — Halts & Shelters** | Rural/alpine halts without bespoke architecture | Shared Wave 2 GLBs + `StationBuilder.ts` regional platform surface & enamel signage. | `0 KB` extra pack size. |
 
 ### Order for one building
@@ -76,6 +74,7 @@ Every country/operator MUST be verified against a real Wikimedia Commons / Panor
 | Georgia | **Georgian Railway (GR)** | Crimson top accent band, white inset border, Georgian + Latin typography (`თბილისი ცენტრალი / საქართველოს რკინიგზა`). |
 | Azerbaijan / Kazakhstan | **ADY / KTZ** | Built. The photo is in `signPhotoRef` of each station. |
 | United Kingdom | **National Rail / LNER** | Built for `york`. |
+| USA | **Amtrak** | Dark charcoal board. |
 
 ### Reusable `station_tier2.py` Modes & Placement Rules
 
@@ -114,18 +113,7 @@ Whenever a station upgrades from procedural/OSM box to `hero-station.glb`, verif
 
 ---
 
-## 5. Cross-Composition & Handoff Matrix
-
-| Neighbour Skill | Interface Contract | Who Owns What |
-| --- | --- | --- |
-| [`station-surroundings-10km`](../station-surroundings-10km/SKILL.md) | `socket_exclude_*`, `kit.rails` lateral positions, `public/packs/index.json` (`<= 1.50 MiB` gz total pack) | `station-craft` authors `hero-station.glb` + `arch/<id>.arch.json`; `station-surroundings-10km` honors `excludeBoxes[]` and keeps total pack size under budget. |
-| [`railway-craft`](../railway-craft/SKILL.md) | `Track 1/2` kinematic envelopes, `terminusEndZM`, `platformSideInGame`, `evaluateTrack2LateralOffset` | `railway-craft` sets `reversal` mode, `STOP_ALONG_M`, and track clearances; `station-craft` fits platforms, buffers, and canopies strictly outside those envelopes. |
-| [`rolling-stock-craft`](../rolling-stock-craft/SKILL.md) | `PLATFORM_TOP_Y = 0.96 m`, `CARRIAGE_FLOOR_Y = 1.08 m`, window height (`y ≈ 2.24 m`) | Carriage door step meets `0.96 m` platform top flush; window-facing signs align to the eye line of a seat without V-pier or column cropping. |
-| [`landscape-acceptance`](../landscape-acceptance/SKILL.md) | `probe-station-hero.mjs` 8-shot contact sheet (local, never committed) | Acceptance review inspects window-platform, platform-eye, facade-3q, shed-aerial, approach-throat, and dusk/night lighting pools. |
-
----
-
-## 6. Open Gaps
+## 5. Open Gaps
 
 - **York:** the real track inside `[-290, +55] m` is still forced straight (`PLATFORM_SPAN_M`), although the hall can bend.
 - **Before a roof goes over a street:** the street and the rail must have separate levels. At Penn the roof stops at Ninth for this reason ([Penn west](../../../docs/landscape/stations/studies/penn-west.md), [approaches](../../../docs/landscape/stations/studies/platform-approaches.md)).
