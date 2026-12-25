@@ -611,7 +611,7 @@ interface ActiveKit {
   streetPropCaches: StreetPropCullCache[]
   ringStats: Record<KitMeshGroup, StationKitRingStat>
   placements: KitPlacement[]
-  roadPaint: { zebra: number; centre: number; lane: number; dashPitch: number; dashDuty: number; doubleCentre: boolean; sleeper: number }
+  roadPaint: { zebra: number; centre: number; lane: number; dashPitch: number; motorwayPitch: number; dashDuty: number; doubleCentre: boolean; sleeper: number }
   brickShare: number
   sleeperKind: SleeperKind
   reveal: number
@@ -1318,6 +1318,7 @@ export class StationSurroundingsSystem {
     this.mats.uCentreColour.value.setHex(kit.roadPaint.centre)
     this.mats.uLaneColour.value.setHex(kit.roadPaint.lane)
     this.mats.uDashPitch.value = kit.roadPaint.dashPitch
+    this.mats.uMotorwayPitch.value = kit.roadPaint.motorwayPitch
     this.mats.uDashDuty.value = kit.roadPaint.dashDuty
     this.mats.uDoubleCentre.value = kit.roadPaint.doubleCentre ? 1 : 0
     if (!baked.has('props')) {

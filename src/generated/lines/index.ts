@@ -39,6 +39,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadRivers: () => import('./innsbruck-salzburg/rivers').then((m) => m.RIVERS),
     alpine: true,
     towns: () => import('./innsbruck-salzburg/towns').then((m) => m.TOWNS),
+    looks: [[0,"tirol"],[75800,"bavaria"],[189000,"tirol"]],
     roads: () => import('./innsbruck-salzburg/roads').then((m) => m.ROADS),
     fieldFence: false
   },

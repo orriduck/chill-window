@@ -34,6 +34,7 @@ export interface StationKitMaterials {
   uCentreColour: THREE.UniformNode<'color', THREE.Color>
   uLaneColour: THREE.UniformNode<'color', THREE.Color>
   uDashPitch: THREE.UniformNode<'float', number>
+  uMotorwayPitch: THREE.UniformNode<'float', number>
   uDashDuty: THREE.UniformNode<'float', number>
   uDoubleCentre: THREE.UniformNode<'float', number>
   /** Test only: 0 draws everything, 1 only street surfaces and zebras, 2 only zebras (roads scorer masks). */
@@ -372,6 +373,7 @@ export function createStationKitMaterials(
   const uCentreColour = uniform(new THREE.Color(0xe2e2da))
   const uLaneColour = uniform(new THREE.Color(0xe2e2da))
   const uDashPitch = uniform(9)
+  const uMotorwayPitch = uniform(18)
   const uDashDuty = uniform(0.34)
   const uDoubleCentre = uniform(0)
   const bindRoadPaint = (u: THREE.UniformNode<'color', THREE.Color>, key: 'zebra' | 'centre' | 'lane' | 'sleeper') => {
@@ -380,7 +382,7 @@ export function createStationKitMaterials(
       if (typeof hex === 'number') self.value.setHex(hex)
     })
   }
-  const bindRoadRule = (u: THREE.UniformNode<'float', number>, key: 'dashPitch' | 'dashDuty' | 'doubleCentre') => {
+  const bindRoadRule = (u: THREE.UniformNode<'float', number>, key: 'dashPitch' | 'motorwayPitch' | 'dashDuty' | 'doubleCentre') => {
     ;(u as unknown as { onObjectUpdate: (fn: (frame: { object?: THREE.Object3D }, self: THREE.UniformNode<'float', number>) => void) => unknown }).onObjectUpdate(({ object }, self) => {
       const val = object?.userData?.kitRoadPaint?.[key]
       if (typeof val === 'number') self.value = val
@@ -391,6 +393,7 @@ export function createStationKitMaterials(
   bindRoadPaint(uCentreColour, 'centre')
   bindRoadPaint(uLaneColour, 'lane')
   bindRoadRule(uDashPitch, 'dashPitch')
+  bindRoadRule(uMotorwayPitch, 'motorwayPitch')
   bindRoadRule(uDashDuty, 'dashDuty')
   bindRoadRule(uDoubleCentre, 'doubleCentre')
   const uSleeperColour = uniform(new THREE.Color(SLEEPER_PATTERN_COLOUR.concrete))
@@ -410,19 +413,23 @@ export function createStationKitMaterials(
   const aAbs = rAcross.abs()
   const major = step(cls, 4.5).mul(isStreet).mul(float(1).sub(isJunction))
   const minLanes = mix(float(2), float(1), isOneway)
-  const lanes = floor(halfW.mul(2).div(3.2)).max(minLanes)
-  const laneW = halfW.mul(2).div(lanes)
-  const dLane = fract(rAcross.add(halfW).div(laneW).add(0.5)).sub(0.5).abs().mul(laneW)
-  const inner = step(aAbs, halfW.sub(0.8))
+  // A carriageway of a motorway has a hard shoulder outside its lanes.
+  const hardShoulder = step(cls, 0.5).mul(isStreet).mul(isOneway)
+  const lanes = mix(floor(halfW.mul(2).div(3.2)), floor(halfW.mul(2).sub(3).div(3.6)), hardShoulder).max(minLanes)
+  const laneW = mix(halfW.mul(2).div(lanes), float(3.75), hardShoulder)
+  const paved = laneW.mul(lanes).mul(0.5)
+  const dLane = fract(rAcross.add(paved).div(laneW).add(0.5)).sub(0.5).abs().mul(laneW)
+  const inner = step(aAbs, paved.sub(0.8))
   const singleCentre = step(aAbs, 0.08)
   const doubleCentreLine = step(aAbs.sub(0.095).abs(), 0.055)
   const centre = mix(singleCentre, doubleCentreLine, uDoubleCentre).mul(step(3.5, lanes)).mul(float(1).sub(isOneway))
-  const dash = step(fract(rAlong.div(uDashPitch.max(1))), uDashDuty)
+  const dash = step(fract(rAlong.div(mix(uDashPitch, uMotorwayPitch, hardShoulder).max(1))), uDashDuty)
   const laneLine = step(dLane, 0.07).mul(inner).mul(dash).max(centre)
-  const edgeLine = step(aAbs.sub(halfW.sub(0.45)).abs(), 0.07)
+  const edgeLine = step(aAbs.sub(mix(halfW.sub(0.45), paved, hardShoulder)).abs(), 0.07)
   const markLine = major.mul(laneLine.max(edgeLine))
   const zebra = isZebra.mul(step(fract(rAcross.div(1.1)), 0.5))
-  const gutter = isStreet.mul(float(1).sub(isJunction)).mul(smoothstep(halfW.sub(0.5), halfW, aAbs))
+  const isTrack = step(10.5, cls).mul(isStreet)
+  const gutter = isStreet.mul(float(1).sub(isTrack)).mul(float(1).sub(isJunction)).mul(smoothstep(halfW.sub(0.5), halfW, aAbs))
   const pavers = isStreet.mul(step(6.5, cls)).mul(step(cls, 8.5))
   const roadNoise = texture(noiseTex, p.xz.mul(0.06)).rgba
   const grit = texture(noiseTex, p.xz.mul(0.9)).g
@@ -433,7 +440,12 @@ export function createStationKitMaterials(
   const paverGrid = step(0.06, fract(p.x.mul(2))).mul(step(0.06, fract(p.z.mul(4))))
   const paverCol = mix(color('#6f6a62'), color('#8d877d'), roadNoise.a).mul(mix(float(0.7), float(1), paverGrid))
   let streetCol: Node = mix(asphalt, paverCol, pavers)
-  streetCol = mix(streetCol, color('#6e3a33'), step(9.5, cls).mul(isStreet).mul(0.8))
+  streetCol = mix(streetCol, color('#6e3a33'), step(9.5, cls).mul(isStreet).mul(float(1).sub(isTrack)).mul(0.8))
+  // Two wheel ruts of gravel or earth, with grass between them and at the ragged edges.
+  const rut = float(1).sub(smoothstep(0.3, 0.55, aAbs.sub(0.78).abs().add(roadNoise.b.sub(0.5).mul(0.35))))
+  const gravel = mix(color('#8f8778'), color('#6b5a43'), isOneway).mul(float(0.72).add(grit.mul(0.5)))
+  const verge = mix(color('#59642f'), color('#6f6a45'), roadNoise.g).mul(float(0.75).add(grit.mul(0.4)))
+  streetCol = mix(streetCol, mix(verge, gravel, mix(rut.max(step(aAbs, halfW.sub(0.35)).mul(0.62)), rut, isOneway)), isTrack)
   streetCol = streetCol.mul(float(1).sub(gutter.mul(0.35)))
   const paint = markLine.max(zebra).mul(paintWear)
   const lineCol = mix(uLaneColour, uCentreColour, step(aAbs, 0.19).mul(float(1).sub(isOneway)))
@@ -736,6 +748,7 @@ export function createStationKitMaterials(
     uCentreColour,
     uLaneColour,
     uDashPitch,
+    uMotorwayPitch,
     uDashDuty,
     uDoubleCentre,
     uRoadMask,

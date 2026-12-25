@@ -84,6 +84,7 @@
     ]
   },
   "towns": {
+    "looks": [[0, "tirol"], [75800, "bavaria"], [189000, "tirol"]],
     "fromM": 8400,
     "toM": 184600,
     "farLeftM": 1800,
@@ -127,6 +128,8 @@
     "underM": { "street": 5.7, "lane": 4.8, "path": 3.4, "water": 3 }
   },
   "roads": {
+    "widths": "mapped",
+    "tracksM": 160,
     "fromM": 1700,
     "toM": 191290,
     "reachM": [
