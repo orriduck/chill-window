@@ -342,6 +342,11 @@ export function stationKitHero(id: string): Promise<ArrayBuffer | null> {
   return stationPacks().then((p) => p.kitHero(id))
 }
 
+/** Dedicated station-area landmark glTF binary (`landmarks.glb`) of a station from its pack, or null when absent. */
+export function stationKitLandmarks(id: string): Promise<ArrayBuffer | null> {
+  return stationPacks().then((p) => p.kitLandmarks(id))
+}
+
 export function stationKitCorridor(id: string): Promise<ArrayBuffer | null> {
   return stationPacks().then((p) => p.kitCorridor(id))
 }

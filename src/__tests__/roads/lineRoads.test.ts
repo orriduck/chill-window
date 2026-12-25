@@ -5,7 +5,7 @@ import { loadScapes } from '../../world/legScape'
 import { surveyedLines } from '../../world/surveyedRail'
 import { TERMINUS_BUFFER_AHEAD_M } from '../../world/terminus'
 import { buildCrossing, buildMouth } from '../../world/stations/legCrossings'
-import { decodeRoads } from '../../world/stations/legRoads'
+import { buildTownRoad, buildTownRoadJunctions, decodeRoads, type TownRoad } from '../../world/stations/legRoads'
 import { APARTMENT_VARIANTS, EDGE_RIB_CODE, EDGE_STONE_CODE, FACADE_STYLES, SURF_ROOF, SURF_WALL, buildTownHouse, newAcc } from '../../world/stations/StationKitGeometry'
 import { TOWN_LOOKS } from '../../world/stations/townLooks'
 import { getStationIndexById } from '../../world/GlobalRailNetwork'
@@ -110,6 +110,43 @@ it('uses mapped OSM road widths, full 580 m corridor reach, and OSM building tag
     const tagged = decodeTowns(townData).filter((h) => h.lengthM > 0 && (h.flags ?? 0) > 0)
     expect(tagged.length, `${id} tagged OSM buildings`).toBeGreaterThan(1000)
   }
+})
+
+it('seals motorway/ramp split gores, short collinear gaps, and mid-segment terrain ridges', () => {
+  const world = (past: number, lat: number) => ({ x: lat, z: past })
+  const anchor = { x: 0, y: 0, z: 0 }
+  // Ridge peaking at z = 2.5 m (halfway between 5 m motorway cross-sections).
+  const ridgeGround = (_x: number, z: number) => (Math.abs(z - 2.5) < 0.6 ? 1.2 : 0)
+  const ridgeAcc = newAcc()
+  const straight: TownRoad = { cls: 0, oneway: true, halfM: 5.75, points: [[0, -60], [10, -60]], from: 0, to: 10 }
+  buildTownRoad(ridgeAcc, straight, world, ridgeGround, anchor, -Infinity)
+  let maxY = -Infinity
+  for (let i = 1; i < ridgeAcc.pos.length; i += 3) maxY = Math.max(maxY, ridgeAcc.pos[i])
+  expect(maxY).toBeGreaterThan(1.35)
+
+  // Motorway width-step + acute diverging ramp + 6 m collinear gap (with ramp at gap end & river callback returning null).
+  const flatGround = () => 0
+  const roads: TownRoad[] = [
+    { cls: 0, oneway: true, halfM: 7.5, points: [[30059, -61], [30032.5, -63]], from: 30032.5, to: 30059 },
+    { cls: 0, oneway: true, junction: true, halfM: 5.75, points: [[30032.5, -63], [30026, -63.5]], from: 30026, to: 30032.5 },
+    { cls: 0, oneway: true, halfM: 5.75, points: [[30026, -63.5], [29985, -67.5]], from: 29985, to: 30026 },
+    { cls: 5, oneway: true, halfM: 2.25, points: [[30032.5, -63], [29983.5, -74]], from: 29983.5, to: 30032.5 },
+    { cls: 0, oneway: true, halfM: 5.75, points: [[29650, -82.5], [29693, -82.5]], from: 29650, to: 29693 },
+    { cls: 5, oneway: true, halfM: 2.25, points: [[29680, -77.5], [29693, -82.5]], from: 29680, to: 29693 },
+    { cls: 0, oneway: true, halfM: 5.75, points: [[29699, -83], [29740.5, -82.5]], from: 29699, to: 29740.5 }
+  ]
+  const jAcc = newAcc()
+  buildTownRoadJunctions(jAcc, roads, 29000, 31000, world, flatGround, anchor, -Infinity, () => null)
+  expect(jAcc.idx.length).toBeGreaterThan(24)
+  // Verify vertices exist inside the 29693..29699 gap and inside the 30005..30032 gore wedge (past the 6.5 m stub).
+  let hasGapFill = false, hasGoreFill = false
+  for (let i = 0; i < jAcc.pos.length; i += 3) {
+    const x = jAcc.pos[i], z = jAcc.pos[i + 2]
+    if (z > 29694 && z < 29698 && Math.abs(x - (-82.75)) < 7) hasGapFill = true
+    if (z > 30005 && z < 30024 && x < -63.5 && x > -72) hasGoreFill = true
+  }
+  expect(hasGapFill).toBe(true)
+  expect(hasGoreFill).toBe(true)
 })
 
 /** Track 2 on its right, half the width of a car with its sway, and the contact wire. */

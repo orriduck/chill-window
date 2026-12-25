@@ -139,6 +139,19 @@ export function evaluatePacks(rootDir = process.cwd()) {
       } else if (role === 'hero' && p.id !== 'boston-south') {
         const heroSrcPath = join(stationsDir, `${p.id}.hero.glb`)
         if (!existsSync(heroSrcPath) || !readFileSync(heroSrcPath).equals(buf)) sourceBad.push(`${p.id}/${f.file}`)
+      } else if (role === 'landmarks') {
+        const lmSrcPath = join(stationsDir, `${p.id}.landmarks.glb`)
+        if (!existsSync(lmSrcPath) || !readFileSync(lmSrcPath).equals(buf)) sourceBad.push(`${p.id}/${f.file}`)
+        if (buf.length < 20 || buf.readUInt32LE(0) !== 0x46546c67 || buf.readUInt32LE(4) !== 2) {
+          glbBad.push(`${p.id}/${f.file}: invalid GLB v2 header`)
+        } else {
+          const jsonLen = buf.readUInt32LE(12)
+          const gltf = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8'))
+          const used = new Set(gltf.extensionsUsed ?? [])
+          const req = new Set(gltf.extensionsRequired ?? [])
+          if (!used.has('EXT_meshopt_compression') || !req.has('EXT_meshopt_compression')) glbBad.push(`${p.id}/${f.file}: missing EXT_meshopt_compression`)
+          if ((gltf.images?.length ?? 0) > 0) glbBad.push(`${p.id}/${f.file}: contains embedded images`)
+        }
       } else if (role === 'kit') {
         if (!kitMatchesSource(buf, readFileSync(join(stationsDir, `${p.id}.json`)))) sourceBad.push(`${p.id}/${f.file}`)
         if (p.id === 'boston-south' && p.files.terrain) {
@@ -155,6 +168,7 @@ export function evaluatePacks(rootDir = process.cwd()) {
     }
     if (!p.files.track && tracks[p.id]) sourceBad.push(`${p.id} track missing`)
     if (!p.files.hero && existsSync(join(stationsDir, `${p.id}.hero.glb`))) sourceBad.push(`${p.id} hero-station.glb missing`)
+    if (!p.files.landmarks && existsSync(join(stationsDir, `${p.id}.landmarks.glb`))) sourceBad.push(`${p.id} landmarks.glb missing`)
     if (p.hash !== sha(JSON.stringify(p.files)) || p.path !== `stations/${p.id}/${p.hash}/`) fileBad.push(`${p.id} pack hash`)
     const manifestPath = join(dir, 'manifest.json')
     const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : null
