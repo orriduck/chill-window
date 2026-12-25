@@ -16,6 +16,7 @@ import { resolve } from 'node:path'
 import sharp from 'sharp'
 import { launchWebGpuBrowser, readAudioMuteState, startPreview, waitFrames, withMutedQuery } from './lib/browser.mjs'
 import { loadSourceModules } from './lib/ssr.mjs'
+import { LIMITS } from './verify-stations.mjs'
 
 function parseArgs(argv) {
   const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8'))
@@ -2818,7 +2819,7 @@ async function main() {
       const p95Ms = perf?.phases?.frameDeltaMs?.p95 ?? 0
       const avgDeltaMs = perf?.phases?.frameDeltaMs?.avg ?? 0
       const fps = avgDeltaMs > 0 ? Number((1000 / avgDeltaMs).toFixed(1)) : 0
-      shotStats.push({ name: shot.name, hash, fps, drawCalls, p95Ms, tris: diag ? Object.values(diag.rings).reduce((s, r) => s + r.triangles, 0) : 0 })
+      shotStats.push({ name: shot.name, hash, fps, drawCalls, avgMs: avgDeltaMs, p95Ms, tris: diag ? Object.values(diag.rings).reduce((s, r) => s + r.triangles, 0) : 0 })
       console.log(`[hero-probe] ${o.station} ${shot.name}: hash=${hash} fps=${fps} draws=${drawCalls} p95=${p95Ms.toFixed(1)}ms`)
     }
 
@@ -2855,7 +2856,10 @@ async function main() {
     console.log(`[hero-probe] wrote ${contactPath} | unique=${hashes.size}/${shots.length} | maxDrawCalls=${maxDrawCalls} | errors=${errors.length}`)
     if (errors.length > 0) throw new Error(`hero probe saw ${errors.length} errors: ${errors[0]}`)
     if (hashes.size < shots.length) throw new Error(`frozen/duplicate frames detected (${hashes.size}/${shots.length} unique)`)
-    if (maxDrawCalls > 220) throw new Error(`draw calls ${maxDrawCalls} exceeded 220 budget`)
+    // The frame rate decides. A high draw count is only a reason to look for the cause.
+    if (maxDrawCalls > LIMITS.drawCalls) console.log(`[hero-probe] note: ${maxDrawCalls} draw calls, above the guide of ${LIMITS.drawCalls}`)
+    const slow = shotStats.filter((s) => s.avgMs > LIMITS.avgMs || s.p95Ms > LIMITS.p95Ms)
+    if (slow.length) throw new Error(`below a steady 45 fps: ${slow.map((s) => `${s.name} ${s.fps} fps, p95 ${s.p95Ms.toFixed(1)} ms`).join('; ')}`)
   } finally {
     await browser.close()
     preview?.stop()

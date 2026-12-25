@@ -64,8 +64,43 @@ function openRing(r) {
   return r.length > 1 && r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1] ? r.slice(0, -1) : r
 }
 
-export function compareLayout(osm, massing, exported) {
-  const failures = []
+const ringOf = (row, from) => {
+  const ref = []
+  for (let i = from; i + 1 < row.length; i += 2) ref.push([row[i], row[i + 1]])
+  return ref
+}
+
+/** The buildings behind the placement indexes: the rows that `buildKit` (tools/station-refs/lib/kit.mjs) keeps, in its order. Ring B goes on with the houses along the line. */
+export function layoutSources(osm, massing, corridor) {
+  const a = osm.buildings.filter((b) => b.b !== 'roof' && b.b !== 'no' && (b.local?.[0]?.length ?? 0) >= 4)
+  const b = (massing?.rows ?? []).filter((row) => row.length >= 8).map((row) => ({ h: row[0], ref: ringOf(row, 2) }))
+  const e = (corridor?.buildings ?? []).filter((row) => row.length >= 7).map((row) => ({ h: row[0], ref: ringOf(row, 1) }))
+  return { a, b, e }
+}
+
+/** Centroid and height error of placed houses against their source rows, and the drawn share of the footprint area. */
+function compareMassing(placed, rows) {
+  const cen = [], hrel = []
+  let drawn = 0
+  for (const { p, row } of placed) {
+    const [sx, sy] = centroid(p.local), [rx, ry] = centroid(row.ref)
+    cen.push(Math.hypot(sx - rx, sy - ry))
+    hrel.push(Math.abs(p.heightM - row.h) / Math.max(1, row.h))
+    drawn += area(p.local)
+  }
+  const mapped = rows.reduce((sum, row) => sum + area(row.ref), 0)
+  return {
+    osmBuildings: rows.length,
+    drawn: placed.length,
+    centroidErrorP90M: pct(cen, 0.9),
+    centroidErrorMaxM: r2(Math.max(0, ...cen)),
+    heightErrorP90Pct: r2((pct(hrel, 0.9) ?? 0) * 100),
+    areaRatio: mapped ? r2(drawn / mapped) : null
+  }
+}
+
+export function compareLayout(osm, massing, exported, corridor = null) {
+  const failures = [], sources = layoutSources(osm, massing, corridor)
   const byRing = { A: [], B: [], C: [], D: [] }
   const station = []
   for (const p of exported.placements) {
@@ -76,7 +111,7 @@ export function compareLayout(osm, massing, exported) {
   // Ring A: per building IoU, centroid and height error.
   const aIou = [], aCen = [], aH = []
   for (const p of byRing.A) {
-    const b = osm.buildings[p.index]
+    const b = sources.a[p.index]
     const ref = openRing(b.local[0])
     const [sx, sy] = centroid(p.local)
     const [rx, ry] = centroid(ref)
@@ -98,42 +133,22 @@ export function compareLayout(osm, massing, exported) {
 
   // Station building: IoU of the drawn parts against the OSM footprint (the game line runs through it).
   let stationRow = null
-  if (osm.station?.building?.local?.[0]) {
+  // A station with a model of its own has no kit building here.
+  if (osm.station?.building?.local?.[0] && !exported.hasHero) {
     const ref = openRing(osm.station.building.local[0])
     const drawnArea = station.reduce((s, p) => s + area(p.local), 0)
     stationRow = { parts: station.length, iou: station.length ? r2(iou(station.map((p) => p.local), [ref])) : 0, drawnAreaM2: Math.round(drawnArea), osmAreaM2: Math.round(area(ref)) }
     if (stationRow.iou < 0.85) failures.push(`station building IoU ${stationRow.iou} < 0.85 (corridor cut and art pending)`)
   }
 
-  // Ring B: centroid error p90, height, total footprint area ratio.
-  const bCen = [], bHrel = []
-  let bArea = 0
-  for (const p of byRing.B) {
-    const row = massing.rows[p.index]
-    const ref = []
-    for (let i = 2; i + 1 < row.length; i += 2) ref.push([row[i], row[i + 1]])
-    const [sx, sy] = centroid(p.local)
-    const [rx, ry] = centroid(ref)
-    bCen.push(Math.hypot(sx - rx, sy - ry))
-    bHrel.push(Math.abs(p.heightM - row[0]) / Math.max(1, row[0]))
-    bArea += area(p.local)
-  }
-  let osmBArea = 0
-  for (const row of massing?.rows ?? []) {
-    const ref = []
-    for (let i = 2; i + 1 < row.length; i += 2) ref.push([row[i], row[i + 1]])
-    osmBArea += area(ref)
-  }
-  const ringB = {
-    osmBuildings: massing?.rows?.length ?? 0,
-    drawn: byRing.B.length,
-    centroidErrorP90M: pct(bCen, 0.9),
-    centroidErrorMaxM: r2(Math.max(0, ...bCen)),
-    heightErrorP90Pct: r2((pct(bHrel, 0.9) ?? 0) * 100),
-    areaRatio: osmBArea ? r2(bArea / osmBArea) : null
-  }
+  // Ring B: centroid error p90, height, total footprint area ratio. The houses along the line get the same measure.
+  const near = sources.b.length
+  const ringB = compareMassing(byRing.B.filter((p) => p.index < near).map((p) => ({ p, row: sources.b[p.index] })), sources.b)
+  const lineHouses = compareMassing(byRing.B.filter((p) => p.index >= near).map((p) => ({ p, row: sources.e[p.index - near] })), sources.e)
   if (ringB.centroidErrorP90M !== null && ringB.centroidErrorP90M > 12) failures.push(`ring B centroid error p90 ${ringB.centroidErrorP90M} m > 12 m`)
   if (ringB.areaRatio !== null && (ringB.areaRatio < 0.85 || ringB.areaRatio > 1.15)) failures.push(`ring B footprint area ratio ${ringB.areaRatio} outside 0.85–1.15`)
+
+  if (lineHouses.centroidErrorP90M !== null && lineHouses.centroidErrorP90M > 12) failures.push(`houses along the line: centroid error p90 ${lineHouses.centroidErrorP90M} m > 12 m`)
 
   // Ring C: per seen tile, drawn footprint vs the tile footprint.
   const tiles = osm.rings?.farTiles
@@ -168,5 +183,5 @@ export function compareLayout(osm, massing, exported) {
   const ringD = { drawn: byRing.D.length, bearingErrorMaxDeg: r2(Math.max(0, ...dErr)), bearingErrorP90Deg: pct(dErr, 0.9) }
   if (ringD.bearingErrorP90Deg !== null && ringD.bearingErrorP90Deg > 1) failures.push(`ring D bearing error p90 ${ringD.bearingErrorP90Deg}° > 1°`)
 
-  return { summary: { ringA, station: stationRow, ringB, ringC, ringD }, failures }
+  return { summary: { ringA, station: stationRow, ringB, lineHouses, ringC, ringD }, failures }
 }

@@ -349,6 +349,13 @@ const PAST_BUFFERS_M = 900
 const SEA_PROBE_M = 30
 const PAD_EDGE_SPAN = 300
 
+/** Scene corners turned back into the straight frame of the stop, for `verify:stations --layout`. The anchor is the stop. */
+function trackLocal(xz, { fx, fz, lx, lz }) {
+  const local = []
+  for (let i = 0; i < xz.length; i += 2) local.push([xz[i] * fx + xz[i + 1] * fz, xz[i] * lx + xz[i + 1] * lz])
+  return local
+}
+
 export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false, heroBounds = null, roadGraph = undefined, footway, levels = null, checkClearance = true, mods }) {
   const bostonDeparture = id === 'boston-south'
   const { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod, yardMod, railMod, levelsMod } = mods
@@ -685,6 +692,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     glb,
     trimmedKit: Buffer.from(JSON.stringify(packKitRows(trimmed))),
     roadSplat: roadSplat ? { png: roadSplat.png, meta: roadSplat.meta } : null,
+    placements: placements.map(({ xz, ...p }) => ({ ...p, local: trackLocal(xz, placer) })),
     stats: {
       clearance,
       bakedBuildings,
