@@ -140,6 +140,25 @@ variation = luma spread ratio, colour = mean-colour distance, periodicity caps a
 `OPEN_LINE_RULES` in `scripts/score-open-line.mjs`. It writes `docs/landscape/open-line/evidence/<version>/` and a
 blind judge pack in `.verify/open-line/judge/pack/` (scores `ground` and `trees` 0–4). Use `--baseline` to compare.
 
+## 4c. Cruise audit: one ride, four faults, two lights
+
+One headless ride along the track looks for four faults at once. Round 4 of [`area-design`](../area-design/SKILL.md) starts it; this section holds the limits.
+
+**State: planned as one command.** Until it exists, run the tools of the last column on the same build. No tool reads Long Animation Frames yet.
+
+| Fault | Limit | Today |
+| --- | --- | --- |
+| Clipping: something in the box of the train, or the camera in a mesh | 0 new hits | The bake (`trackCheck.mjs`, clearance box) and `scripts/ride-sweep.mjs` |
+| Missing facade: a wall that is open, flat or without a texture toward the line | 0 within 150 m; textured share as in section 2 | `npm run score:landscape`, left and right pictures of the sweep |
+| Crushed shadow: pixels with no detail left | Under 5 % of the land below the horizon at low sun, estimated. Tunnels and night do not count | By eye. `scripts/score-train.mjs` measures it for the train only |
+| Long Animation Frame (LoAF) over 50 ms | 0 on a moving ride after the first 6 s | `npm run verify:route-stability` counts late frames, not their cause |
+
+- **Low sun is a first-class light.** Each audit runs twice: noon, and the last hour before sunset. An area that passes at noon only is not accepted. Take the sunset of the place and the date; do not write one hour for all. `scripts/ride-sweep.mjs --hour` sets the local *solar* time (17.8 is the low sun of `npm run probe:shadows`).
+- At low sun look for black sides of houses, shadows that end in a line, light under the ballast, and leaks at tunnel mouths.
+- **LoAF needs a moving ride.** The sweep jumps from place to place, and each jump makes long frames of its own. Take pictures from the sweep and LoAF from a ride at speed.
+- **LoAF sees the main thread, not the GPU.** A frame can be late with no LoAF entry. Keep the frame-time check beside it. The entry names the script, so it finds the cause; only Chromium has it.
+- "Headless" means a browser without a window on the real GPU. A software renderer proves nothing.
+
 ## 5. Report
 
 Lead with the verdict and the top three causes. Report the scorecard results in chat. Classify each finding as

@@ -43,7 +43,7 @@ A tunnel is heard through its echo. Do not imitate one with a resonant filter, a
 
 - One wet bus. One short, seeded impulse response for each of `tunnel`, `viaduct` and `canopy`. `open` is the dry sound alone.
 - **One `ConvolverNode` holds one response, and a new `buffer` on a sounding node clicks.** So each response has its own node, and the sends in front of them crossfade. All three return on the shared wet bus.
-- The weights come from the world: `tunnelFactor`, `viaductFactor`, `snowShedFactor`, distance to the platform. A closer space takes the weight first: tunnel, then canopy, then viaduct. The sum never passes 1.
+- The weights come from the world: tunnel, bridge, snow shed, distance to the platform. On a measured line `viaductFactor` is always 0: its bridges are in the crossing data (`bridgeUnderLine()` in `src/world/crossings.ts`, *#588*). A closer space takes the weight first: tunnel, then canopy, then viaduct. The sum never passes 1.
 - Send the outside train sounds only. Music, HVAC and foley stay dry: they are in the cabin.
 - The wet bus returns **before** the cabin low-pass. In the cabin the echo is dull, outside it is clear.
 - Keep a response under 1.6 s, and the time to make all of them under 30 ms: they are made inside the entry click.
@@ -53,8 +53,8 @@ A tunnel is heard through its echo. Do not imitate one with a resonant filter, a
 
 - A creak needs a cause: a sharp change of the curve force, the last metres of braking, or a switch.
 - Use the *change* of `speed² × curvature`. A long, even curve is silent.
-- Band-pass 180 to 900 Hz, 40 to 160 ms, well under the rolling bed. A rider should notice it at the third one, not at the first.
-- One shared gap for all causes, plus a longer gap for each cause. Vary pitch, length and side from a seed. Two equal creaks in a row sound like a fault.
+- Band-pass 180 to 900 Hz, 40 to 160 ms, its peak about as high as the mean level of the ride. A fixed level does not work: heard at a stand, it is lost at 180 km/h. A rider should notice it at the third one, not at the first.
+- One shared gap for all causes, plus a longer gap for each cause. Vary pitch, length and side from a seed. Two equal creaks in a row sound like a fault. The ride from Zürich to Salzburg gives about one in five minutes.
 - **There is no list of switch positions by route metre.** `networkSwitches()` finds them inside the track tool, at laying time. Until the track tool gives such a list, the switch cause is the rail clack in the station throat. Do not write a second list by hand.
 
 ## 4. Rain on glass
