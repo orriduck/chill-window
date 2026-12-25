@@ -28,5 +28,5 @@ if (process.argv.includes('--fetch')) {
 }
 
 const report = judgeHeights(legs, JSON.parse(readFileSync(GROUND_FILE, 'utf8'))), m = (v) => v.toFixed(1)
-console.table(report.map((r) => ({ leg: r.id, places: r.places, 'rail rises (m)': m(r.railRiseM), 'ground rises (m)': m(r.groundRiseM), 'middle error (m)': m(r.middleM), 'worst (m)': m(r.worstM), result: r.fault ?? r.note ?? 'ok' })))
+console.table(report.map((r) => ({ leg: r.id, places: r.places, 'rail rises (m)': m(r.railRiseM), 'ground rises (m)': m(r.groundRiseM), 'middle error (m)': m(r.middleM), 'worst (m)': m(r.worstM), result: r.fault ?? 'ok' })))
 if (report.some((r) => r.fault)) process.exit(1)

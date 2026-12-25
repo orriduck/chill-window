@@ -28,13 +28,46 @@ CLASSES = {"motorway": 0, "trunk": 1, "primary": 2, "secondary": 3, "tertiary": 
 WIDTH_M = [16, 13, 11, 9.5, 8, 6.5, 6, 5, 6, 4]
 SERVICE, SERVICE_WITHIN_M, SERVICE_SKIP = 9, 260, {"parking_aisle", "drive-through"}
 MARKED_CLASS = 4
-ONEWAY, JUNCTION = 16, 32
+ONEWAY, JUNCTION, OWN_WIDTH = 16, 32, 64
+WIDTH_UNIT_M = 0.25
+# `widths: mapped` in the line settings. Lane width by class, and the paved edge on both sides together. A motorway has its hard shoulder.
+LANE_M, EDGE_M, MOTORWAY_EDGE_M = [3.75, 3.5, 3.5, 3.25, 3, 2.75], 0.5, 4
+# Estimated, for a street without lanes and width on the map: two lanes for a marked class.
+PLAIN_WIDTH_M = {5: 5, 6: 5.5, 7: 4.5, 8: 5, 9: 3.5, 11: 3}
+# Farm and forest tracks, as far from the line as `tracksM` says. A paved one is a narrow service street. Bit 16 marks one of earth and grass.
+TRACK = 11
+PAVED, SOFT = {"asphalt", "concrete", "paved", "paving_stones", "concrete:plates"}, {"grass", "ground", "dirt", "earth", "mud"}
 KIT_M, KIT_LINE_M, KIT_APPROACH_M = 1986, 10450, 56
 CLEAR_LEFT_M, CLEAR_RIGHT_M = 7, 11
 PORTAL_M, BRIDGE_M, UNDER_M, CROSSING_M = 1, 12, 45, 30
 SEARCH = 60
 SAME_STREET_M, LAP_M = 1.6, 4
 STEP_M, KEEP_M, FLAT_M, UNIT_M, MIN_M = 4, 60, 0.6, 0.5, 12
+
+
+def number(text):
+    try:
+        return float(str(text).split()[0].replace(",", "."))
+    except ValueError:
+        return 0
+
+
+def width_of(tags, cls):
+    width, lanes = number(tags.get("width", 0)), int(number(tags.get("lanes", 0)))
+    if 1.5 <= width <= 25 and cls:
+        return width
+    if cls in PLAIN_WIDTH_M and not (lanes and cls < SERVICE):
+        return PLAIN_WIDTH_M[cls]
+    ramp = tags["highway"].endswith("_link")
+    lanes = lanes or (1 if ramp else 2)
+    return lanes * (3.75 if ramp else LANE_M[min(cls, 5)]) + (MOTORWAY_EDGE_M if cls == 0 else 1.75 if ramp else EDGE_M)
+
+
+def track_of(tags):
+    surface, grade = tags.get("surface"), tags.get("tracktype")
+    if surface in PAVED or surface is None and grade == "grade1":
+        return SERVICE, False
+    return TRACK, surface in SOFT or surface is None and grade in ("grade4", "grade5")
 
 
 def key(p):
@@ -118,7 +151,10 @@ def main(name, profile, roads):
                 if np.hypot(le - q[0], ln - q[1]).min() < 8:
                     crossings.append(q)
             continue
-        cls = CLASSES.get(tags.get("highway"))
+        cls, soft = CLASSES.get(tags.get("highway")), False
+        track = tags.get("highway") == "track" and "tracksM" in cfg
+        if track:
+            cls, soft = track_of(tags)
         if cls is None or tags.get("area") == "yes" or tags.get("service") in SERVICE_SKIP or tags.get("covered") == "yes":
             continue
         c = np.array(g["coordinates"], float)
@@ -130,7 +166,8 @@ def main(name, profile, roads):
         if ident in seen:
             continue
         seen.add(ident)
-        ways.append({"cls": cls, "oneway": tags.get("oneway") in ("yes", "1") or tags["highway"].startswith("motorway"), "bridge": tags.get("bridge", "no") != "no", "tunnel": tags.get("tunnel", "no") != "no",
+        ways.append({"cls": cls, "track": track, "oneway": soft if track else tags.get("oneway") in ("yes", "1") or tags["highway"].startswith("motorway"),
+                     "own": width_of(tags, cls) if cfg.get("widths") == "mapped" else None, "bare": tags.get("lane_markings") == "no", "bridge": tags.get("bridge", "no") != "no", "tunnel": tags.get("tunnel", "no") != "no",
                      "ll": c, "p": np.column_stack([x, y])})
 
     # Where three or more arms meet, a marked street loses its paint for the width of the widest other arm.
@@ -161,11 +198,13 @@ def main(name, profile, roads):
         keep = (np.abs(side) < reach[k]) & (k > 0) & (k < len(at) - 1) & (along > cfg["fromM"]) & (along < cfg["toM"])
         if not keep.any():
             continue
-        half = WIDTH_M[w["cls"]] / 2
+        half = (w["own"] or WIDTH_M[w["cls"]]) / 2
         radius = [np.hypot(p[:, 0] - sx, p[:, 1] - sy) for sx, sy in stops]
         for r in radius:
             keep &= r > KIT_M
-        if w["cls"] == SERVICE:
+        if w["track"]:
+            keep &= np.abs(side) < cfg["tracksM"]
+        elif w["cls"] == SERVICE:
             keep &= np.abs(side) < SERVICE_WITHIN_M
         past = at[k] + lead
         free = np.zeros(len(p), bool)
@@ -210,10 +249,10 @@ def main(name, profile, roads):
                 w["keep"] &= run > KIT_APPROACH_M
             if key(w["ll"][-1]) in approach:
                 w["keep"] &= run < run[-1] - KIT_APPROACH_M
-        plain = np.zeros(len(p), bool)
-        if w["cls"] <= MARKED_CLASS:
+        plain = np.full(len(p), w["bare"])
+        if w["cls"] <= MARKED_CLASS and not w["bare"]:
             for i, c in zip(w["node"], w["ll"]):
-                others = [WIDTH_M[o["cls"]] / 2 for o in widest[key(c)] if o is not w and o["cls"] < SERVICE]
+                others = [(o["own"] or WIDTH_M[o["cls"]]) / 2 for o in widest[key(c)] if o is not w and o["cls"] < SERVICE]
                 if arms[key(c)] > 2 and others:
                     plain |= np.abs(run - run[i]) <= max(others) + 2
         for a, b in runs(w["keep"]):
@@ -225,6 +264,8 @@ def main(name, profile, roads):
                 part = np.arange(i, j + 1)
                 pick = part[simplify(p[part])]
                 head = w["cls"] + (ONEWAY if w["oneway"] else 0) + (JUNCTION if plain[(i + j) // 2] else 0)
+                if w["own"]:
+                    head += OWN_WIDTH + (round(w["own"] / WIDTH_UNIT_M) << 8)
                 rows.append((head, [(round(w["along"][q] / UNIT_M), round(w["side"][q] / UNIT_M)) for q in pick]))
             km += (run[b - 1] - run[a]) / 1000
 
@@ -245,7 +286,7 @@ def main(name, profile, roads):
     raw = bytearray()
     for head, pts in parts:
         gap, last = pts[0][0] - last, pts[0][0]
-        raw += bytes([head, len(pts)]) + gap.to_bytes(2, "little") + pts[0][1].to_bytes(2, "little", signed=True)
+        raw += bytes([head & 255, *([head >> 8] if head & OWN_WIDTH else []), len(pts)]) + gap.to_bytes(2, "little") + pts[0][1].to_bytes(2, "little", signed=True)
         for a, b in zip(pts, pts[1:]):
             raw += bytes([(b[0] - a[0]) & 255, (b[1] - a[1]) & 255])
     ts = f"""// Generated by tools/station-refs/legroads.py. Rail: {line["railCredit"]}. Streets: © OpenStreetMap contributors, ODbL 1.0.

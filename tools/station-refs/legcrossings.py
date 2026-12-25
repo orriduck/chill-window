@@ -24,7 +24,7 @@ from collections import defaultdict
 
 import numpy as np
 
-from legroads import CLASSES, MARKED_CLASS, WIDTH_M, key
+from legroads import CLASSES, MARKED_CLASS, WIDTH_M, key, width_of
 from line import ROOT, load_line, map_coordinates, output
 
 OVER, UNDER, LEVEL, WATER = 0, 1, 2, 3
@@ -135,6 +135,8 @@ def trace(line, roads, water):
         path = kind in PATHS
         w = {"p": p, "ll": ll, "path": path, "farm": kind == "track", "cls": PATH_CLASS if path else CLASSES[kind], "half": PATHS[kind] if path else WIDTH_M[CLASSES[kind]] / 2, "name": tags.get("name", ""),
              "oneway": tags.get("oneway") in ("yes", "1") or kind.startswith("motorway"), "bridge": tags.get("bridge", "no") != "no", "tunnel": tags.get("tunnel", "no") != "no"}
+        if not path and line.cfg["roads"].get("widths") == "mapped":
+            w["half"] = width_of(tags, w["cls"]) / 2
         if cfg.get("gradeSeparatedRoadsOnly") and kind == "motorway" and w["oneway"] and tags.get("lanes", "").isdigit():
             # Separate carriageways, e.g. the Bronx River Parkway. Each mapped
             # centreline owns only its lanes plus a narrow shoulder.

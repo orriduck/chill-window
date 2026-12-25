@@ -10,6 +10,7 @@ import { riverGeometry } from '../water/riverMesh'
 import { waterGeometry, waterMesh } from '../water/waterMaterial'
 import { buildTownRoad, decodeRoads, roadGround, roadRings, roadsBetween, type RoadData, type TownRoad, type TownRoads } from './legRoads'
 import { accToGeometry, buildTownHouse, newAcc, type Acc, type TownLook } from './StationKitGeometry'
+import { TOWN_LOOKS } from './townLooks'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
 import type { Leg } from '../boston/portland/track'
 import type { StationSplineLike, StationSurfaceLike } from './StationSurroundings'
@@ -22,6 +23,8 @@ export const TOWN_REACH_M = 6_500
 const LINE_LEAD_M = 8_100
 /** Outside this distance from the line a house stands on one height sample. */
 const CORNERS_WITHIN_M = 750
+/** Closer houses have a window row on each floor, and eaves and balconies where the region has them. */
+const DETAIL_WITHIN_M = 600
 const BED_CLEAR_M = 13
 /** A house does not stand on ground that falls more than this share of its length. */
 const MAX_FALL = 0.45
@@ -56,6 +59,7 @@ export interface TownLine {
   greatBridges?: readonly GreatBridge[]
   roadPaint?: RoadMarkingColours
   look?: TownLook
+  looks?: MeasuredLine['looks']
   /** No house stands on lower ground: water covers it. */
   dryM?: number
 }
@@ -328,11 +332,12 @@ export class LegTowns {
   }
 
   private *build(tile: TownTile, k: number, baseS: number): Generator<void, void, void> {
-    const houses = this.houses!, acc = newAcc(), { anchor } = tile, { look, dryM = -Infinity } = this.line!, leg = (this.ownLeg() || null)?.leg
+    const houses = this.houses!, acc = newAcc(), { anchor } = tile, { looks, dryM = -Infinity } = this.line!, leg = (this.ownLeg() || null)?.leg
     for (let i = firstHouse(houses, k * TILE_M); i < houses.length && houses[i].past < (k + 1) * TILE_M; i++) {
       if (i % HOUSES_PER_CLOCK_CHECK === 0) yield
       const h = houses[i]
       if (!h.lengthM) continue
+      const name = looks?.findLast(([from]) => h.past >= from)?.[1], look = name ? TOWN_LOOKS[name] : this.line!.look
       const { x, z, ux, uz } = placeHouse(this.spline, baseS, h)
       const own = this.surface.evaluateWorldSurface(x, z)
       if (own.leg && own.leg !== leg) continue
@@ -354,7 +359,7 @@ export class LegTowns {
         floors = sunk - top
         if (floors > SLOPE.floorsM) continue
       }
-      buildTownHouse(acc, i, x - anchor.x, z - anchor.z, ux, uz, h.lengthM / 2, h.widthM / 2, base - anchor.y - (near ? FOOT_M : FAR_FOOT_M), top - anchor.y, h.heightM + floors, look)
+      buildTownHouse(acc, i, x - anchor.x, z - anchor.z, ux, uz, h.lengthM / 2, h.widthM / 2, base - anchor.y - (near ? FOOT_M : FAR_FOOT_M), top - anchor.y, h.heightM + floors, look, Math.abs(h.lateralM) < DETAIL_WITHIN_M)
     }
     const drawn = roadGround(this.surface, leg)
     for (const [i, river] of this.rivers.entries()) {

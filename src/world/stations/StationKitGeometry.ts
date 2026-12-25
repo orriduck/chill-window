@@ -1178,10 +1178,51 @@ export interface TownLook {
   roofs: readonly number[]
   /** Share of gable roofs with a hip. */
   hipped: number
+  /** Share of flat roofs. */
+  flat?: number
+  flatRoofs?: readonly number[]
+  timber?: readonly number[]
+  alpine?: AlpineRoof
 }
 
+/** A low gable roof with wide eaves. Shares are of the houses with such a roof. */
+export interface AlpineRoof {
+  /** Height of the ridge over half the width. */
+  rise: number
+  eavesM: number
+  /** Share of nearly square houses with the ridge across the long side. */
+  across: number
+  /** Share of gables in dark timber. */
+  timberGables: number
+  balcony: number
+}
+
+/** A house with walls of this height has two floors. The storeys of the wall styles would leave the upper one without windows. */
+const TWO_FLOORS_M = [4.6, 7.6] as const
+const BALCONY_FROM_M = 5
+
+function alpineRoof(acc: Acc, ob: ReturnType<typeof orientedBox>, y0: number, y1: number, look: AlpineRoof, c: [number, number, number], wallC: [number, number, number], woods: readonly number[], wallH: number, i: number): void {
+  const { cx, cz, ux, uz, hu, hv } = ob, vx = -uz, vz = ux, slope = (y1 - y0) / hv
+  const P = (u: number, v: number, y: number) => [cx + ux * u + vx * v, y, cz + uz * u + vz * v], inside = [cx, y0 - 2, cz], over = [cx, y1 + 50, cz]
+  const long = hu + look.eavesM, wide = hv + look.eavesM, low = y0 - slope * look.eavesM
+  const timber = hash(i * 5.3 + 7) < look.timberGables ? rgb(pick(woods, i)) : wallC, wood = rgb(pick(woods, i + 1))
+  const quad = (p: number[][], colour: [number, number, number], surf: number, from: number[]) => { tri(acc, [p[0], p[1], p[2]], colour, surf, from); tri(acc, [p[0], p[2], p[3]], colour, surf, from) }
+  for (const v of [-1, 1]) {
+    quad([P(-long, v * wide, low), P(long, v * wide, low), P(long, 0, y1), P(-long, 0, y1)], c, SURF_ROOF, inside)
+    quad([P(-long, v * wide, low), P(long, v * wide, low), P(long, v * hv, y0), P(-long, v * hv, y0)], wood, SURF_PLAIN, over)
+  }
+  for (const u of [-1, 1]) {
+    tri(acc, [P(u * hu, -hv, y0), P(u * hu, hv, y0), P(u * hu, 0, y1)], timber, SURF_PLAIN, [cx, y0, cz])
+    for (const v of [-1, 1]) quad([P(u * hu, v * hv, y0), P(u * long, v * hv, y0), P(u * long, 0, y1 - 0.02), P(u * hu, 0, y1 - 0.02)], wood, SURF_PLAIN, over)
+  }
+  if (wallH < BALCONY_FROM_M || hash(i * 6.1 + 3) >= look.balcony) return
+  const side = hash(i * 7.7 + 2) < 0.5 ? -1 : 1, at = side * (hu + BALCONY_M / 2)
+  box(acc, cx + ux * at, cz + uz * at, ux, uz, BALCONY_M / 2, hv * 0.86, y0 - 2.75, y0 - 1.75, wood, SURF_PLAIN)
+}
+const BALCONY_M = 1.1
+
 /** A house beside the open line in the walls and roofs of ring B: a box with a gable, a hip or a flat roof. */
-export function buildTownHouse(acc: Acc, i: number, cx: number, cz: number, ux: number, uz: number, hu: number, hv: number, foot: number, ground: number, h: number, look?: TownLook): void {
+export function buildTownHouse(acc: Acc, i: number, cx: number, cz: number, ux: number, uz: number, hu: number, hv: number, foot: number, ground: number, h: number, look?: TownLook, near = true): void {
   const xs: number[] = [], zs: number[] = []
   for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
     xs.push(cx + ux * hu * a - uz * hv * b)
@@ -1189,12 +1230,16 @@ export function buildTownHouse(acc: Acc, i: number, cx: number, cz: number, ux: 
   }
   const barn = !look && 4 * hu * hv < TOWN_BARN_M2
   const wallC = rgb(barn ? BARN_TIMBER : pick(look?.walls ?? SWISS_PLASTER, i * 7 + 3))
-  const pitched = barn || (hv > 2 && hv < 14 && hash(i * 1.31 + 5) < TOWN_PITCHED_SHARE)
-  const roofH = pitched ? Math.min(hv * 0.75, Math.max(2.2, h * 0.36)) : 0
+  const pitched = barn || (hv > 2 && hv < 14 && hash(i * 1.31 + 5) < (look?.flat === undefined ? TOWN_PITCHED_SHARE : 1 - look.flat))
+  const hipped = hash(i * 2.7 + 1) < (look?.hipped ?? 0.2), alpine = near && !hipped ? look?.alpine : undefined, across = alpine && hu < hv * 1.4 && hash(i * 3.9 + 4) < alpine.across
+  const roofH = !pitched ? 0 : look?.alpine ? Math.min((across ? hu : hv) * look.alpine.rise, h * 0.45) : Math.min(hv * 0.75, Math.max(2.2, h * 0.36))
   const eave = ground + h - roofH
-  walls(acc, xs, zs, foot, () => eave, wallC, h < 4.5 ? SURF_PLAIN : wallSurf(i), ground)
-  if (pitched) pitchedRoof(acc, { cx, cz, ux, uz, hu, hv, fill: 1 }, eave, eave + roofH, hash(i * 2.7 + 1) < (look?.hipped ?? 0.2), rgb(look ? pick(look.roofs, i * 3 + 1) : hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC)
-  else cap(acc, xs, zs, eave, rgb(pick(ROOF_FLAT_GREY, i)), SURF_ROOF)
+  const wallH = eave - ground, twoFloors = near && wallH > TWO_FLOORS_M[0] && wallH < TWO_FLOORS_M[1]
+  walls(acc, xs, zs, foot, () => eave, wallC, h < 4.5 ? SURF_PLAIN : twoFloors ? SURF_WALL + 4 * apartmentStyle([2, i + 1])! : wallSurf(i), ground)
+  const ob = across ? { cx, cz, ux: -uz, uz: ux, hu: hv, hv: hu, fill: 1 } : { cx, cz, ux, uz, hu, hv, fill: 1 }
+  if (pitched && alpine) alpineRoof(acc, ob, eave, eave + roofH, alpine, rgb(pick(look!.roofs, i * 3 + 1)), wallC, look!.timber ?? [BARN_TIMBER], wallH, i)
+  else if (pitched) pitchedRoof(acc, ob, eave, eave + roofH, hipped, rgb(look ? pick(look.roofs, i * 3 + 1) : hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC)
+  else cap(acc, xs, zs, eave, rgb(pick(look?.flatRoofs ?? ROOF_FLAT_GREY, i)), SURF_ROOF)
 }
 
 /** Ring B far blocks: merged hulls in the same chunks as the near massing, drawn beyond STATION_KIT_B_LOD_M. */

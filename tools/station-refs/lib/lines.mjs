@@ -49,6 +49,7 @@ export function linesIndex() {
     if (has('rivers')) row.push(`loadRivers: () => import('./${id}/rivers').then((m) => m.RIVERS)`)
     if (c.alpine) row.push('alpine: true')
     if (has('towns')) row.push(`towns: () => import('./${id}/towns').then((m) => m.TOWNS)`)
+    if (c.towns?.looks) row.push(`looks: ${JSON.stringify(c.towns.looks)}`)
     if (has('roads')) row.push(`roads: () => import('./${id}/roads').then((m) => m.ROADS)`)
     if (c.fieldFence === false) row.push('fieldFence: false')
     if (c.steepForest) row.push('steepForest: true')

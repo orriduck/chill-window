@@ -1,5 +1,6 @@
 import type { CrossingData } from './crossings'
 import type { RoadData } from './stations/legRoads'
+import type { TownLookName } from './stations/townLooks'
 
 /** Survey data of one open line, from `from` to `to` (tools/station-refs/lines/<id>.json). Distances count from the stop or the fold of `from`. */
 export interface MeasuredLine {
@@ -63,6 +64,8 @@ export interface MeasuredLine {
   /** True in the Alps: clear lakes with stones, and pale fast rivers from glaciers over cobble. */
   alpine?: true
   towns?: () => Promise<TownData>
+  /** Look of the houses from this distance on. */
+  looks?: readonly (readonly [fromM: number, look: TownLookName])[]
   /** Streets between the houses (tools/station-refs/legroads.py). */
   roads?: () => Promise<RoadData>
   /** False where cab views show no fence between the line and the fields. */

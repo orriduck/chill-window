@@ -1,7 +1,8 @@
 /**
- * The way of the rails between two stations, for the map. In order of choice: the traced OpenStreetMap track, the federal
- * rail map of North America, the shortest way over the rails of OpenStreetMap and then over the rails of Natural Earth,
- * and a smooth curve where no railway runs.
+ * The way of the rails between two stations, for the map. In order of choice: the line that the ride was built from
+ * (tools/station-refs/rideWays.json), the traced OpenStreetMap track, the federal rail map of North America, the
+ * shortest way over the rails of OpenStreetMap and then over the rails of Natural Earth, and a smooth curve where no
+ * railway runs.
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -154,7 +155,9 @@ export function downeaster(from) {
     .map(([, lat, lon]) => [lon, lat])
 }
 
-/** `measured`: first stations of the legs whose traced track the game has surveyed. */
+const RIDDEN = JSON.parse(readFileSync(new URL('../station-refs/rideWays.json', import.meta.url)))
+
+/** `measured`: the legs that the game has surveyed. */
 export function legRoutes(dir, stations, legs, measured) {
   const trace = readTraces(dir), read = (name) => JSON.parse(readFileSync(join(dir, name), 'utf8'))
   const federal = readFederal(dir)
@@ -163,9 +166,11 @@ export function legRoutes(dir, stations, legs, measured) {
     .flatMap(({ geometry: g }) => (!g ? [] : g.type === 'LineString' ? [g.coordinates] : g.coordinates))
   return legs.map((leg, i) => {
     const n = stations.length, from = stations[leg.fromStationIndex], to = stations[leg.toStationIndex], a = spot(from), b = spot(to)
-    if (['boston-south', 'portland-me', 'freeport'].includes(from.id)) return { source: 'traced', points: downeaster(from.id) }
+    if (['boston-south', 'portland-me', 'freeport'].includes(from.id)) return { source: 'ridden', points: downeaster(from.id) }
+    const line = measured.find((l) => l.from === from.id && l.to === to.id), ridden = RIDDEN[line?.id]
+    if (ridden) return { source: 'ridden', points: [a, ...ridden.map(([lat, lon]) => [lon, lat]), b] }
     const traced = traceOf(trace, stations, leg)
-    if (traced && (measured.has(from.id) || fits(traced, leg))) return { source: 'traced', points: traced }
+    if (traced && (line || fits(traced, leg))) return { source: 'traced', points: traced }
     const official = federal(stations, leg)
     if (fits(official, leg)) return { source: 'federal', points: official }
     if (leg.legKind !== 'wilderness-overland') for (const [source, rails, aroundDeg, joinDeg, stationDeg] of [['osm', osm, 0.6, OSM_JOIN_DEG, OSM_STATION_DEG], ['natural-earth', rough, AROUND_DEG, JOIN_DEG, STATION_DEG]]) {

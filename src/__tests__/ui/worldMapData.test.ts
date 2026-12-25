@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   interpolateLegGeoPosition,
@@ -11,6 +12,12 @@ import {
 import { LEG_COUNTRIES, LEG_TOWNS } from '../../generated/mapNames'
 import { mapRadius, parallelNear } from '../../ui/worldProjection'
 import { GLOBAL_LEGS, GLOBAL_STATION_COUNT, GLOBAL_STATIONS } from '../../world/GlobalRailNetwork'
+import { MEASURED_LINES } from '../../generated/lines'
+import { OPEN_SECTIONS } from '../../world/openStations'
+import { portlandGeometry as rail } from '../../world/boston/portland/geometry'
+import { PortlandRoute } from '../../world/boston/portland/route'
+
+const at = (id: string) => GLOBAL_STATIONS.findIndex((st) => st.id === id)
 
 describe('the train on the map', () => {
   it('interpolates live train coordinates cleanly for t = 0, 0.25, 0.5, 0.75, 1.0 on ALL dense legs including ±180° crossing', () => {
@@ -48,8 +55,6 @@ describe('the train on the map', () => {
 })
 
 describe('the leg in view', () => {
-  const at = (id: string) => GLOBAL_STATIONS.findIndex((st) => st.id === id)
-
   it('shows the leg to the next station, and the arriving leg where the route ends', () => {
     expect(LEG_TOWNS).toHaveLength(GLOBAL_STATION_COUNT)
     expect(LEG_COUNTRIES).toHaveLength(GLOBAL_STATION_COUNT)
@@ -65,14 +70,11 @@ describe('the leg in view', () => {
     }
   })
 
-  it('shows Boston to Portland by Reading as real, on the length that the train rides', () => {
+  it('shows Boston to Portland by Reading as real', () => {
     const boston = at('boston-south'), way = WORLD_LEG_WAYPOINTS[boston], { real, generated } = legWays(boston)
     expect(real).not.toBe('')
     expect(generated).toBe('')
     expect(Math.min(...way.map(([lon]) => lon))).toBeCloseTo(-71.17, 1)
-    const km = way.slice(1).reduce((sum, [lon, lat], i) =>
-      sum + 111.195 * Math.hypot(lat - way[i][1], (lon - way[i][0]) * Math.cos((lat * Math.PI) / 180)), 0)
-    expect(Math.abs(km / (GLOBAL_LEGS[boston].lengthM / 1000) - 1)).toBeLessThan(0.02)
   })
 
   it('draws a leg as real only as far as its measured land reaches', () => {
@@ -101,6 +103,39 @@ describe('the parallels on the map', () => {
 })
 
 describe('the way of the rails', () => {
+  it('takes the same line as the ride on every open leg', () => {
+    const metres = (a: readonly number[], b: readonly number[]) => 111_195 * Math.hypot(a[1] - b[1], (a[0] - b[0]) * Math.cos((a[1] * Math.PI) / 180))
+    const boston: Record<string, [from: number, to: number, leg: 'north' | 'west']> = {
+      'boston-south': [rail.toe, rail.end, 'north'], 'portland-me': [rail.junction, rail.freeport, 'west'], freeport: [rail.freeport, rail.brunswick, 'west']
+    }
+    const read = (file: string) => JSON.parse(readFileSync(`tools/station-refs/${file}`, 'utf8')), ways = read('rideWays.json')
+    const ridden = (id: string) => {
+      if (!boston[id]) {
+        const line = MEASURED_LINES.find((l) => l.from === id)!.id
+        return (ways[line] ?? read(`lines/${line}.json`).trace?.via ?? []).map(([lat, lon]: number[]) => [lon, lat])
+      }
+      const [from, to, leg] = boston[id], route = new PortlandRoute(), out: number[][] = []
+      for (route.distance = from, route.leg = leg; route.distance > to; route.distance -= 2_000) {
+        const { lat, lon } = route.place({ x: 0, z: 0 })
+        out.push([lon, lat])
+      }
+      return out
+    }
+    for (const id of OPEN_SECTIONS.flatMap((section) => section.slice(0, -1))) {
+      const leg = GLOBAL_LEGS[at(id)], way = WORLD_LEG_WAYPOINTS[leg.index]
+      const mapM = way.slice(1).reduce((sum, p, i) => sum + metres(p, way[i]), 0)
+      expect(Math.abs(mapM / leg.lengthM - 1), `${id}: length`).toBeLessThan(0.02)
+      for (const p of ridden(id)) {
+        const off = Math.min(...way.slice(1).map((b, i) => {
+          const a = way[i], k = Math.cos((p[1] * Math.PI) / 180) ** 2, dx = b[0] - a[0], dy = b[1] - a[1]
+          const u = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx * k + (p[1] - a[1]) * dy) / (dx * dx * k + dy * dy || 1)))
+          return metres(p, [a[0] + dx * u, a[1] + dy * u])
+        }))
+        expect(off, `${id}: the ride passes ${p[1].toFixed(3)}, ${p[0].toFixed(3)}`).toBeLessThan(400)
+      }
+    }
+  })
+
   it('never draws a leg as one straight line', () => {
     for (const leg of GLOBAL_LEGS) {
       const way = WORLD_LEG_WAYPOINTS[leg.index]

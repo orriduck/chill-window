@@ -6,7 +6,7 @@ import { surveyedLines } from '../../world/surveyedRail'
 import { TERMINUS_BUFFER_AHEAD_M } from '../../world/terminus'
 import { buildCrossing, buildMouth } from '../../world/stations/legCrossings'
 import { decodeRoads } from '../../world/stations/legRoads'
-import { newAcc } from '../../world/stations/StationKitGeometry'
+import { APARTMENT_VARIANTS, FACADE_STYLES, SURF_WALL, buildTownHouse, newAcc } from '../../world/stations/StationKitGeometry'
 
 const PORTAL_M = 6
 const PASSAGE_M = 50
@@ -26,6 +26,24 @@ describe.each(MEASURED_LINES.filter((line) => line.roads))('streets beside the o
     })
     expect(faults.slice(0, 5)).toEqual([])
   })
+})
+
+it('gives each carriageway of the Inn valley motorway two or three lanes, and the fields their farm tracks', async () => {
+  const { roads } = decodeRoads(await MEASURED_LINES.find((line) => line.id === 'innsbruck-salzburg')!.roads!())
+  const widths = roads.filter((road) => road.cls === 0 && road.oneway && road.from < 70_000).map((road) => road.halfM * 2).sort((a, b) => a - b)
+  expect(widths[widths.length >> 1]).toBeCloseTo(11.5, 1)
+  expect(roads.filter((road) => road.cls === 11).length).toBeGreaterThan(500)
+})
+
+it('shows windows on both floors of a two-storey house beside the line', () => {
+  const acc = newAcc()
+  buildTownHouse(acc, 4, 0, 0, 1, 0, 6, 5, -1, 0, 8)
+  const levels = new Set<number>()
+  for (let i = 3; i < acc.tint.length; i += 4) {
+    const code = Math.round(acc.tint[i] * 255), style = Math.floor(code / 4)
+    if (code % 4 === SURF_WALL) levels.add(Math.floor((style - FACADE_STYLES) / APARTMENT_VARIANTS) + 2)
+  }
+  expect([...levels]).toEqual([2])
 })
 
 /** Track 2 on its right, half the width of a car with its sway, and the contact wire. */

@@ -131,7 +131,7 @@ export const DISPUTED_BORDER_PATH = '${draw(borders.filter((f) => !settled(f)))}
 `)
 
 const used = {}
-const ways = legRoutes(process.argv[2], GLOBAL_STATIONS, GLOBAL_LEGS, new Set(MEASURED_LINES.map((l) => l.from))).map(({ points, source }, i) => {
+const ways = legRoutes(process.argv[2], GLOBAL_STATIONS, GLOBAL_LEGS, MEASURED_LINES).map(({ points, source }, i) => {
   used[source] = [...(used[source] ?? []), GLOBAL_LEGS[i].fromStationId]
   let x = 0, y = 0
   return simplify(points, points.map(() => LINE_DEG)).flatMap(([lon, lat]) => {
