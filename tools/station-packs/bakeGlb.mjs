@@ -397,17 +397,25 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     }
     return Number.isFinite(low) ? low + 0.02 : undefined
   }
-  // Beyond the station's flat apron, the tidal Hudson lies flat at estuary level
-  // rather than climbing up the steep 75 m bluff cells along its shore.
-  const hudsonClamp = id === 'poughkeepsie' ? { thresh: -10, level: -12.18 } : id === 'albany-rensselaer' ? { thresh: -6.5, level: -8.35 } : null
-  if (hudsonClamp) placer.waterLevel = (w) => {
+  // Beyond the station's flat apron, tidal estuaries and large lakes lie flat at true water level
+  // rather than climbing up the steep 75 m bluff cells along their shore.
+  const lakeClamp = id === 'poughkeepsie' ? { thresh: -10, level: -12.18, rMin: 2_800 }
+    : id === 'albany-rensselaer' ? { thresh: -6.5, level: -8.35, rMin: 2_800 }
+    : id === 'syracuse' ? { thresh: -3.5, level: -5.84, rMin: 1_200 }
+    : null
+  if (lakeClamp) placer.waterLevel = (w) => {
     const rMin = Math.hypot(w.a0 > 0 ? w.a0 : w.a1 < 0 ? w.a1 : 0, w.l0 > 0 ? w.l0 : w.l1 < 0 ? w.l1 : 0)
-    if (rMin < 2_800) return undefined
+    if (rMin < lakeClamp.rMin) return undefined
     let low = Infinity
     for (let a = w.a0; a <= w.a1; a += SEA_PROBE_M * 2) for (let l = w.l0; l <= w.l1; l += SEA_PROBE_M * 2) {
       if (geomMod.ringContains(w.rings[0], a, l)) low = Math.min(low, placer.openGround(placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l).low)
     }
-    return low <= hudsonClamp.thresh ? hudsonClamp.level : undefined
+    const ring = w.rings[0], step = Math.max(1, Math.floor(ring.length / 64))
+    for (let i = 0; i < ring.length; i += step) {
+      const [a, l] = ring[i]
+      low = Math.min(low, placer.openGround(placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l).low)
+    }
+    return low <= lakeClamp.thresh ? lakeClamp.level : undefined
   }
   const ex = surrMod.stationExclusion(id, stopS)
   const below = beside ? viaductMod.openUnderViaduct(ex, beside) : ex

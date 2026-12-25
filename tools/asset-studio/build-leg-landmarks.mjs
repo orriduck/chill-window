@@ -35,6 +35,15 @@ const LEGS = {
       'rhinecliff-station',
     ],
   },
+  'syracuse-albany': {
+    script: 'tools/asset-studio/blender/landmarks/syracuse_albany_landmarks.py',
+    names: [
+      'livingston-avenue-bridge',
+      'mohawk-river-bridge-schenectady',
+      'utica-union-station',
+      'lock-e10-cranesville-dam',
+    ],
+  },
 }
 const spec = LEGS[leg]
 if (!spec) throw new Error(`Unknown leg: ${leg}`)
