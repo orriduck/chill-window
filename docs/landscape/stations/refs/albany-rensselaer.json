@@ -1,0 +1,1104 @@
+{
+ "id": "albany-rensselaer",
+ "name": "Albany-Rensselaer",
+ "generated": "2026-12-25",
+ "point": {
+  "lat": 42.6412829,
+  "lon": -73.7415552
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 46,
+   "candidates": 342,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "error",
+   "error": "HTTP 500 {\"status\":500,\"message\":\"Invalid query\"}"
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "ok",
+   "count": 10
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 6
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q3097403",
+  "label": "Albany–Rensselaer",
+  "commonsCategory": "Albany–Rensselaer station",
+  "image": "RensselaerRailStation crop.JPG",
+  "url": "https://www.wikidata.org/wiki/Q3097403",
+  "enwiki": "https://en.wikipedia.org/wiki/Albany%E2%80%93Rensselaer_station"
+ },
+ "photos": [
+  {
+   "title": "RensselaerRailStation crop.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:RensselaerRailStation_crop.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/48/RensselaerRailStation_crop.JPG/960px-RensselaerRailStation_crop.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1545,
+   "height": 1064,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "UpstateNYer ; cropped by Beyond My Ken ( talk ) 21:01, 22 April 2012 (UTC)",
+   "captured": "2009-05-02",
+   "shows": "exterior",
+   "description": "Albany-Rensselaer Rail Station , the main passenger train station serving Albany , New York . The station itself is located in the city of Rensselaer , across t",
+   "via": "wikidata-image",
+   "distM": 84
+  },
+  {
+   "title": "Albany-Rensselaer station April 2017.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany-Rensselaer_station_April_2017.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Albany-Rensselaer_station_April_2017.jpg/960px-Albany-Rensselaer_station_April_2017.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4700,
+   "height": 3760,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "King of Hearts",
+   "captured": "2017-04-24",
+   "shows": "exterior",
+   "description": "Albany–Rensselaer station , Rensselaer , New York .",
+   "via": "category",
+   "distM": 10
+  },
+  {
+   "title": "Albany–Rensselaer 3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany%E2%80%93Rensselaer_3.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Albany%E2%80%93Rensselaer_3.jpg/960px-Albany%E2%80%93Rensselaer_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4096,
+   "height": 3072,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Daniel Mietchen",
+   "captured": "15 Novembe",
+   "shows": "rolling-stock",
+   "description": "Albany–Rensselaer (railway station in Rensselaer, New York)",
+   "via": "category",
+   "distM": 67
+  },
+  {
+   "title": "Albany–Rensselaer 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany%E2%80%93Rensselaer_2.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Albany%E2%80%93Rensselaer_2.jpg/960px-Albany%E2%80%93Rensselaer_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4096,
+   "height": 3072,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Daniel Mietchen",
+   "captured": "15 Novembe",
+   "shows": "rolling-stock",
+   "description": "Albany–Rensselaer (railway station in Rensselaer, New York)",
+   "via": "category",
+   "distM": 68
+  },
+  {
+   "title": "Albany–Rensselaer 4.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany%E2%80%93Rensselaer_4.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Albany%E2%80%93Rensselaer_4.jpg/960px-Albany%E2%80%93Rensselaer_4.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4096,
+   "height": 3072,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Daniel Mietchen",
+   "captured": "15 Novembe",
+   "shows": "rolling-stock",
+   "description": "Albany–Rensselaer (railway station in Rensselaer, New York)",
+   "via": "category",
+   "distM": 68
+  },
+  {
+   "title": "RensselaerRailStation.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:RensselaerRailStation.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/RensselaerRailStation.JPG/960px-RensselaerRailStation.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1936,
+   "height": 1296,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "UpstateNYer",
+   "captured": "2009-05-02",
+   "shows": "exterior",
+   "description": "Albany-Rensselaer Rail Station , the main passenger train station serving Albany , New York . The station itself is located in the city of Rensselaer , across t",
+   "via": "category",
+   "distM": 84
+  },
+  {
+   "title": "Albany-Rensselaer Rail Station at 12-20-2022.png",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany-Rensselaer_Rail_Station_at_12-20-2022.png",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Albany-Rensselaer_Rail_Station_at_12-20-2022.png/960px-Albany-Rensselaer_Rail_Station_at_12-20-2022.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "RPI2026F1",
+   "captured": "2022-12-20",
+   "shows": "exterior",
+   "description": "Albany-Rensselaer Rail Station at 12-20-2022",
+   "via": "category",
+   "distM": 88
+  },
+  {
+   "title": "Albany-Rennselaer Station (15411126220).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany-Rennselaer_Station_(15411126220).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Albany-Rennselaer_Station_%2815411126220%29.jpg/960px-Albany-Rennselaer_Station_%2815411126220%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5152,
+   "height": 3864,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Adam Moss from East Amherst, New York, United States",
+   "captured": "Taken on 1",
+   "shows": "exterior",
+   "description": "Rennselaer, New York",
+   "via": "category"
+  },
+  {
+   "title": "Albany-Rensselaer Station (29784623687).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany-Rensselaer_Station_(29784623687).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/52/Albany-Rensselaer_Station_%2829784623687%29.jpg/960px-Albany-Rensselaer_Station_%2829784623687%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3456,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Adam Moss from East Amherst, New York, United States",
+   "captured": "Taken on 9",
+   "shows": "exterior",
+   "description": "Rensselaer, New York",
+   "via": "category"
+  },
+  {
+   "title": "Platforms at Albany Rensselaer station, April 2018.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Platforms_at_Albany_Rensselaer_station,_April_2018.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Platforms_at_Albany_Rensselaer_station%2C_April_2018.jpg/960px-Platforms_at_Albany_Rensselaer_station%2C_April_2018.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Pi.1415926535",
+   "captured": "Taken on 1",
+   "shows": "platform",
+   "description": "Platforms at Albany-Rensselaer station in April 2018",
+   "via": "category"
+  },
+  {
+   "title": "Overpass interior at Albany Rensselaer station, April 2018.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Overpass_interior_at_Albany_Rensselaer_station,_April_2018.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7f/Overpass_interior_at_Albany_Rensselaer_station%2C_April_2018.jpg/960px-Overpass_interior_at_Albany_Rensselaer_station%2C_April_2018.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Pi.1415926535",
+   "captured": "Taken on 1",
+   "shows": "interior",
+   "description": "Interior of the overpass to the platforms at Albany-Rensselaer station in April 2018",
+   "via": "category"
+  },
+  {
+   "title": "Interior of main hall, Albany-Rensselaer station, December 25, 2023.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Interior_of_main_hall,_Albany-Rensselaer_station,_December_25,_2023.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5e/Interior_of_main_hall%2C_Albany-Rensselaer_station%2C_December_25%2C_2023.jpg/960px-Interior_of_main_hall%2C_Albany-Rensselaer_station%2C_December_25%2C_2023.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3785,
+   "height": 5047,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "D. Benjamin Miller",
+   "captured": "Taken on 2",
+   "shows": "interior",
+   "description": "Interior of main hall, Albany-Rensselaer station",
+   "via": "category"
+  },
+  {
+   "title": "Amtrak engine and platform in Albany, New York.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Amtrak_engine_and_platform_in_Albany,_New_York.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/Amtrak_engine_and_platform_in_Albany%2C_New_York.jpg/960px-Amtrak_engine_and_platform_in_Albany%2C_New_York.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 2672,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Sam Wilson (taken with Panasonic Lumix DMC-FT1 )",
+   "captured": "Taken on 8",
+   "shows": "platform",
+   "description": "The platform-end ramp at Albany railway station.",
+   "via": "category"
+  },
+  {
+   "title": "Albany-Renssalaer station interior.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany-Renssalaer_station_interior.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/2/2e/Albany-Renssalaer_station_interior.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 806,
+   "height": 1075,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+   "open": true,
+   "author": "The original uploader was Daniel Case at English Wikipedia .",
+   "captured": "2007-04-06",
+   "shows": "interior",
+   "description": "Albany-Renssalaer station interior. Photographed by Daniel Case 2007-04-06",
+   "via": "category"
+  },
+  {
+   "title": "Albany-Rensselaer Rail Station - Herrick Street Bridge Albany Skyline View.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany-Rensselaer_Rail_Station_-_Herrick_Street_Bridge_Albany_Skyline_View.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Albany-Rensselaer_Rail_Station_-_Herrick_Street_Bridge_Albany_Skyline_View.jpg/960px-Albany-Rensselaer_Rail_Station_-_Herrick_Street_Bridge_Albany_Skyline_View.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1440,
+   "height": 1080,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Benjamin Turon",
+   "captured": "2016-04-18",
+   "shows": "skyline",
+   "description": "The Albany skyline from the Herrick Street Bridge in Spring 2016.",
+   "via": "category"
+  },
+  {
+   "title": "Albany-Rensselaer Rail Station - Herrick Street and East Street 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany-Rensselaer_Rail_Station_-_Herrick_Street_and_East_Street_01.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Albany-Rensselaer_Rail_Station_-_Herrick_Street_and_East_Street_01.jpg/960px-Albany-Rensselaer_Rail_Station_-_Herrick_Street_and_East_Street_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1440,
+   "height": 1080,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Benjamin Turon",
+   "captured": "2016-04-18",
+   "shows": "street",
+   "description": "The view from the intersection of Herrick Street and East Street in Spring 2016.",
+   "via": "category"
+  },
+  {
+   "title": "Albany-Rensselaer Rail Station - Herrick Street and East Street 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany-Rensselaer_Rail_Station_-_Herrick_Street_and_East_Street_02.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/Albany-Rensselaer_Rail_Station_-_Herrick_Street_and_East_Street_02.jpg/960px-Albany-Rensselaer_Rail_Station_-_Herrick_Street_and_East_Street_02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1440,
+   "height": 1080,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Benjamin Turon",
+   "captured": "2016-04-18",
+   "shows": "street",
+   "description": "The view from the intersection of Herrick Street and East Street in Spring 2016.",
+   "via": "category"
+  },
+  {
+   "title": "Albany-Rensselaer Rail Station - Herrick Street Bridge Station View.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany-Rensselaer_Rail_Station_-_Herrick_Street_Bridge_Station_View.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/Albany-Rensselaer_Rail_Station_-_Herrick_Street_Bridge_Station_View.jpg/960px-Albany-Rensselaer_Rail_Station_-_Herrick_Street_Bridge_Station_View.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1440,
+   "height": 1080,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Benjamin Turon",
+   "captured": "2016-04-18",
+   "shows": "street",
+   "description": "View of the Station from the Herrick Street Bridge in Spring 2016.",
+   "via": "category"
+  },
+  {
+   "title": "Albany-Rensselaer Rail Station - Concourse Amtrak Welcome Sign.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany-Rensselaer_Rail_Station_-_Concourse_Amtrak_Welcome_Sign.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/4/4a/Albany-Rensselaer_Rail_Station_-_Concourse_Amtrak_Welcome_Sign.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 720,
+   "height": 540,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Benjamin Turon",
+   "captured": "2017-07-25",
+   "shows": "interior",
+   "description": "Amtrak \"Empire Service\" welcome sign in concourse.",
+   "via": "category"
+  },
+  {
+   "title": "Albany-Rensselaer Rail Station - Interior View Looking North.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany-Rensselaer_Rail_Station_-_Interior_View_Looking_North.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/2/20/Albany-Rensselaer_Rail_Station_-_Interior_View_Looking_North.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 720,
+   "height": 540,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Benjamin Turon",
+   "captured": "2017-02-22",
+   "shows": "interior",
+   "description": "Interior view looking north from the main entrance.",
+   "via": "category"
+  },
+  {
+   "title": "Albany-Rensselaer Rail Station - Interior View Looking South.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany-Rensselaer_Rail_Station_-_Interior_View_Looking_South.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/d/d5/Albany-Rensselaer_Rail_Station_-_Interior_View_Looking_South.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 720,
+   "height": 540,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Benjamin Turon",
+   "captured": "2017-02-22",
+   "shows": "interior",
+   "description": "Interior view looking south from the train concourse.",
+   "via": "category"
+  },
+  {
+   "title": "Albany-Rensselaer Rail Station - View from the NW on the Herrick Street Bridge.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany-Rensselaer_Rail_Station_-_View_from_the_NW_on_the_Herrick_Street_Bridge.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Albany-Rensselaer_Rail_Station_-_View_from_the_NW_on_the_Herrick_Street_Bridge.jpg/960px-Albany-Rensselaer_Rail_Station_-_View_from_the_NW_on_the_Herrick_Street_Bridge.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1440,
+   "height": 900,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Benjamin Turon",
+   "captured": "2016-04-18",
+   "shows": "skyline",
+   "description": "View from the NW on the Herrick Street Bridge",
+   "via": "category"
+  },
+  {
+   "title": "Albany-Rensselaer Rail Station - Platforms From the North.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany-Rensselaer_Rail_Station_-_Platforms_From_the_North.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/9/93/Albany-Rensselaer_Rail_Station_-_Platforms_From_the_North.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 720,
+   "height": 540,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Benjamin Turon",
+   "captured": "2017-02-22",
+   "shows": "platform",
+   "description": "View looking down the platforms from the parking lot.",
+   "via": "category"
+  },
+  {
+   "title": "AlbanyNYPano.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:AlbanyNYPano.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/AlbanyNYPano.jpg/960px-AlbanyNYPano.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6979,
+   "height": 2869,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "UpstateNYer",
+   "captured": "2009-05-02",
+   "shows": "skyline",
+   "description": "Skyline of Albany , New York , United States from across the Hudson River",
+   "via": "geosearch",
+   "distM": 416
+  },
+  {
+   "title": "AlbanyNewYorkfromRensselaer.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:AlbanyNewYorkfromRensselaer.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/18/AlbanyNewYorkfromRensselaer.jpg/960px-AlbanyNewYorkfromRensselaer.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1895,
+   "height": 771,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "UpstateNYer",
+   "captured": "2009-05-02",
+   "shows": "skyline",
+   "description": "Skyline of Albany , New York , United States from Rensselaer",
+   "via": "geosearch",
+   "distM": 416
+  },
+  {
+   "title": "USS Slater from Rensselaer 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:USS_Slater_from_Rensselaer_2.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/USS_Slater_from_Rensselaer_2.jpg/960px-USS_Slater_from_Rensselaer_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3872,
+   "height": 2592,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "UpstateNYer",
+   "captured": "2011-07-05",
+   "shows": "landmark",
+   "description": "USS Slater (DE-766) , a museum ship harbored in Albany , New York",
+   "via": "geosearch",
+   "distM": 456
+  },
+  {
+   "title": "USS Slater from Rensselaer 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:USS_Slater_from_Rensselaer_1.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/USS_Slater_from_Rensselaer_1.jpg/960px-USS_Slater_from_Rensselaer_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3872,
+   "height": 2592,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "UpstateNYer",
+   "captured": "2011-07-05",
+   "shows": "landmark",
+   "description": "USS Slater (DE-766) , a museum ship harbored in Albany , New York",
+   "via": "geosearch",
+   "distM": 456
+  },
+  {
+   "title": "W. P. Irwin Bank Building Oct 10.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:W._P._Irwin_Bank_Building_Oct_10.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/W._P._Irwin_Bank_Building_Oct_10.jpg/960px-W._P._Irwin_Bank_Building_Oct_10.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2369,
+   "height": 2436,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Doug Kerr from Albany, Upstate New York, United States",
+   "captured": "2010-10-17",
+   "shows": "area",
+   "description": "GE DIGITAL CAMERA Rensselaer, New York",
+   "via": "geosearch",
+   "distM": 573
+  },
+  {
+   "title": "USS Slater Panorama.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:USS_Slater_Panorama.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/USS_Slater_Panorama.jpg/960px-USS_Slater_Panorama.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5430,
+   "height": 3616,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "UpstateNYer",
+   "captured": "2011-07-05",
+   "shows": "skyline",
+   "description": "USS Slater (DE-766) , a museum ship harbored in Albany , New York",
+   "via": "geosearch",
+   "distM": 707
+  },
+  {
+   "title": "DunnMemorialBridgePanorama.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:DunnMemorialBridgePanorama.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/DunnMemorialBridgePanorama.jpg/960px-DunnMemorialBridgePanorama.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 8813,
+   "height": 2274,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "UpstateNYer",
+   "captured": "2009-01-15",
+   "shows": "skyline",
+   "description": "Dunn Memorial Bridge , which carries US Route 9 and US Route 20 across the Hudson River , connecting Albany and Rensselaer in New York .",
+   "via": "geosearch",
+   "distM": 708
+  },
+  {
+   "title": "Steamboat Square Albany, New York.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Steamboat_Square_Albany,_New_York.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Steamboat_Square_Albany%2C_New_York.jpg/960px-Steamboat_Square_Albany%2C_New_York.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3660,
+   "height": 2800,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Unknown author Unknown author",
+   "captured": "circa 1921",
+   "shows": "street",
+   "description": "Broadway at Steamboat Square in Albany , New York with the original Dunn Memorial Bridge in the background.",
+   "via": "geosearch",
+   "distM": 933
+  },
+  {
+   "title": "Fort Crailo 2010.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Fort_Crailo_2010.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Fort_Crailo_2010.jpg/960px-Fort_Crailo_2010.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3015,
+   "height": 2420,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "UpstateNYer",
+   "captured": "2010-04-11",
+   "shows": "street",
+   "description": "Fort Crailo , the manor house of the Manor of Rensselaerswyck , was built around 1712 and is reportedly the place where a member of the British Army wrote the s",
+   "via": "geosearch",
+   "distM": 989
+  },
+  {
+   "title": "Corning Preserve Albany.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Corning_Preserve_Albany.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/Corning_Preserve_Albany.jpg/960px-Corning_Preserve_Albany.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1936,
+   "height": 1296,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "UpstateNYer",
+   "captured": "2009-08-01",
+   "shows": "area",
+   "description": "The Corning Preserve in Albany , New York , United States ; the Hudson River is in the background.",
+   "via": "geosearch",
+   "distM": 1005
+  },
+  {
+   "title": "Hudson River Way.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Hudson_River_Way.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Hudson_River_Way.jpg/960px-Hudson_River_Way.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1650,
+   "height": 1300,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "UpstateNYer",
+   "captured": "2009-08-01",
+   "shows": "street",
+   "description": "The Hudson River Way is a pedestrian bridge that crosses Interstate 787 in Albany , New York , United States , connecting downtown to the Corning Preserve.",
+   "via": "geosearch",
+   "distM": 1011
+  },
+  {
+   "title": "Canada Goose Albany.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Canada_Goose_Albany.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Canada_Goose_Albany.JPG/960px-Canada_Goose_Albany.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3872,
+   "height": 2592,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "UpstateNYer",
+   "captured": "2010-04-11",
+   "shows": "area",
+   "description": "A Canada Goose ( Branta canadensis ) stands on the banks of the Hudson River overlooking Albany , New York from Rensselaer",
+   "via": "geosearch",
+   "distM": 1022
+  },
+  {
+   "title": "Albany Post Office 1900.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany_Post_Office_1900.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/Albany_Post_Office_1900.jpg/960px-Albany_Post_Office_1900.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3682,
+   "height": 4509,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Detroit Publishing Company",
+   "captured": "between 19",
+   "shows": "landmark",
+   "description": "The Old Post Office in Albany , New York , United States",
+   "via": "geosearch",
+   "distM": 1126
+  },
+  {
+   "title": "First Trust Company Building.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:First_Trust_Company_Building.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/First_Trust_Company_Building.jpg/960px-First_Trust_Company_Building.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2592,
+   "height": 3350,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "This image or media was taken or created by Matt H. Wade . To see his entire por",
+   "captured": "2011-07-09",
+   "shows": "landmark",
+   "description": "First Trust Company Building in Albany, New York",
+   "via": "geosearch",
+   "distM": 1126
+  },
+  {
+   "title": "HomeSavingsBankDetail.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:HomeSavingsBankDetail.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/HomeSavingsBankDetail.jpg/960px-HomeSavingsBankDetail.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3628,
+   "height": 1199,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "UpstateNYer",
+   "captured": "2009-07-07",
+   "shows": "landmark",
+   "description": "Detail of the Home Savings Bank Building , a contributing property of the Downtown Albany Historic District in Albany , New York , United States",
+   "via": "geosearch",
+   "distM": 1342
+  },
+  {
+   "title": "Dunn Memorial Bridge Overview.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Dunn_Memorial_Bridge_Overview.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Dunn_Memorial_Bridge_Overview.jpg/960px-Dunn_Memorial_Bridge_Overview.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5464,
+   "height": 3640,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "AJ Henderson",
+   "captured": "2019-04-20",
+   "shows": "aerial",
+   "description": "This shows the Dunn Memorial Bridge and it's placement relative to the Albany, NY skyline. The skyscrapers in the background are the Empire State Plaza which th",
+   "via": "geosearch"
+  },
+  {
+   "title": "Dunn Memorial Bridge Surface and Structure.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Dunn_Memorial_Bridge_Surface_and_Structure.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Dunn_Memorial_Bridge_Surface_and_Structure.jpg/960px-Dunn_Memorial_Bridge_Surface_and_Structure.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5464,
+   "height": 3640,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "AJ Henderson",
+   "captured": "2019-04-20",
+   "shows": "aerial",
+   "description": "This provides a more complete view of the structure of the unfinished end of the Dunn Memorial Bridge with more context as to the road surface.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Dunn Memorial Bridge Cross-section.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Dunn_Memorial_Bridge_Cross-section.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Dunn_Memorial_Bridge_Cross-section.jpg/960px-Dunn_Memorial_Bridge_Cross-section.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5464,
+   "height": 3640,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "AJ Henderson",
+   "captured": "2019-04-20",
+   "shows": "aerial",
+   "description": "This is a cross section of the unfinished portion of one of the sides of the Dunn Memorial Bridge running between Albany and Rensselaer, NY. It is intended to b",
+   "via": "geosearch"
+  },
+  {
+   "title": "Dunn Memorial Bridge Supports.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Dunn_Memorial_Bridge_Supports.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Dunn_Memorial_Bridge_Supports.jpg/960px-Dunn_Memorial_Bridge_Supports.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5464,
+   "height": 3640,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "AJ Henderson",
+   "captured": "2019-04-20",
+   "shows": "aerial",
+   "description": "This provides a more complete view of the structure of the unfinished end of the Dunn Memorial Bridge with more context as to the supports of the bridge.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Dunn Memorial Bridge Unfinished Section low angle.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Dunn_Memorial_Bridge_Unfinished_Section_low_angle.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/Dunn_Memorial_Bridge_Unfinished_Section_low_angle.jpg/960px-Dunn_Memorial_Bridge_Unfinished_Section_low_angle.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Schvaxet",
+   "captured": "2023-04-28",
+   "shows": "aerial",
+   "description": "A drone image of the unfinished portion of the Dunn Memorial bridge, which was originally planned to extend to connect with I-90",
+   "via": "geosearch"
+  },
+  {
+   "title": "Albany Trust Company Building.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany_Trust_Company_Building.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Albany_Trust_Company_Building.jpg/960px-Albany_Trust_Company_Building.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2564,
+   "height": 3600,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "Kenneth C. Zirkel",
+   "captured": "2024-04-09",
+   "shows": "landmark",
+   "description": "Albany Trust Company Building, aka First Trust Company Building, New York",
+   "via": "geosearch"
+  },
+  {
+   "title": "United Traction Company Building.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:United_Traction_Company_Building.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/United_Traction_Company_Building.jpg/960px-United_Traction_Company_Building.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3105,
+   "height": 2270,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "This image or media was taken or created by Matt H. Wade . To see his entire por",
+   "captured": "2011-07-09",
+   "shows": "landmark",
+   "description": "United Traction Company Building in Albany, New York",
+   "via": "geosearch"
+  },
+  {
+   "title": "United Traction Company Albany.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:United_Traction_Company_Albany.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/United_Traction_Company_Albany.jpg/960px-United_Traction_Company_Albany.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2980,
+   "height": 2299,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "This image or media was taken or created by Matt H. Wade . To see his entire por",
+   "captured": "2011-07-23",
+   "shows": "landmark",
+   "description": "United Traction Company Building in Albany, New York",
+   "via": "geosearch"
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": [
+   {
+    "id": "192060773",
+    "viewer": "https://kartaview.org/details/1119833/383",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlNy5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE4LzEvMjIvdGgvMTExOTgzM180NTY0Ml8zNC5qcGc",
+    "captured": "2018-01-22",
+    "azimuthDeg": "240.53",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "201432719",
+    "viewer": "https://kartaview.org/details/1127079/320",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlNy5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE4LzIvMTYvdGgvMTEyNzA3OV9mMWUyMl8yMS5qcGc",
+    "captured": "2018-02-16",
+    "azimuthDeg": "56.36",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "214459637",
+    "viewer": "https://kartaview.org/details/1138471/252",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlNy5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE4LzMvMjAvdGgvMTEzODQ3MV81NmNmNl8zLmpwZw",
+    "captured": "2018-03-20",
+    "azimuthDeg": "137.01",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "215043265",
+    "viewer": "https://kartaview.org/details/1138795/673",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlNy5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE4LzMvMjEvdGgvMTEzODc5NV84MGMxYV8yNC5qcGc",
+    "captured": "2018-03-20",
+    "azimuthDeg": "207.67",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "229876617",
+    "viewer": "https://kartaview.org/details/1167721/200",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlNy5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE4LzQvMjEvdGgvMTE2NzcyMV9kNzNmZl8xLmpwZw",
+    "captured": "2018-04-20",
+    "azimuthDeg": "195.55",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "264730749",
+    "viewer": "https://kartaview.org/details/1249617/671",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlOC5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE4LzYvMTQvdGgvMTI0OTYxN19hY2Y2Nl8yMi5qcGc",
+    "captured": "2018-06-14",
+    "azimuthDeg": "256.26",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "285883361",
+    "viewer": "https://kartaview.org/details/1266129/172",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlOC5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE4LzcvMTYvdGgvMTI2NjEyOV8zXzc3YzljXzIzLmpwZw",
+    "captured": "2018-07-15",
+    "azimuthDeg": "177.46",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "318344133",
+    "viewer": "https://kartaview.org/details/1296039/123",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlOS5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE4LzEwLzUvdGgvMTI5NjAzOV8xOTI3OF81YmI3NmJlYjljZGU0LmpwZw",
+    "captured": "2018-10-05",
+    "azimuthDeg": "26.3",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "322247791",
+    "viewer": "https://kartaview.org/details/1300893/262",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlOS5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE4LzEwLzIyL3RoLzEzMDA4OTNfM2FmMWVfNWJjZGJkOTkwNjliNy5qcGc",
+    "captured": "2018-10-22",
+    "azimuthDeg": "99.05",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "332858365",
+    "viewer": "https://kartaview.org/details/1310181/360",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlOS5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE4LzExLzI4L3RoLzEzMTAxODFfNzkwZjFfNWJmZjJhYzY3NjI2Yy5qcGc",
+    "captured": "2018-11-29",
+    "azimuthDeg": "100.27",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   }
+  ]
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "Run8 Version 2 | Amtrak Hudson Line Cabride: Hudson to Albany Rensselaer",
+   "url": "https://www.youtube.com/watch?v=U08eG2tMJGA",
+   "channel": "Carolina Coast Line",
+   "length": "22:32",
+   "published": "10y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "17:32",
+     "shows": "arrival: last 5 minutes into the station (inferred from the title)",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=U08eG2tMJGA&t=1052s"
+    }
+   ]
+  },
+  {
+   "kind": "cab-ride",
+   "title": "FL9 487 on the Amtrak Albany Yard Job - 1980s (cab ride)",
+   "url": "https://www.youtube.com/watch?v=kSxWfaVV5qk",
+   "channel": "mdamttc199",
+   "length": "2:59",
+   "published": "11y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "departure: platform, station throat and first kilometres (inferred from the title)",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=kSxWfaVV5qk&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "🚶‍♂️Albany, New York Architectural Marvels| 4K Walking Tour!",
+   "url": "https://www.youtube.com/watch?v=FXPtUhlMjL8",
+   "channel": "OurRetiredLife",
+   "length": "2:53",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "chapter: Walking video Albany, New York",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=FXPtUhlMjL8&t=0s"
+    },
+    {
+     "t": "0:30",
+     "shows": "chapter: Walking footage of Albany, New York",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=FXPtUhlMjL8&t=30s"
+    },
+    {
+     "t": "0:40",
+     "shows": "chapter: Walking tour views of Albany, New York",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=FXPtUhlMjL8&t=40s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Albany, New York WALKING TOUR in 4K",
+   "url": "https://www.youtube.com/watch?v=OslJMfVRd5E",
+   "channel": "aDigitalNomad . net",
+   "length": "25:03",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "chapter: Arriving in downtown Albany",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=OslJMfVRd5E&t=0s"
+    },
+    {
+     "t": "21:16",
+     "shows": "chapter: Concluding the Albany tour",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=OslJMfVRd5E&t=1276s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Albany-Rensselaer Amtrak Train Station with the DJI Mini 3.",
+   "url": "https://www.youtube.com/watch?v=TWzV14RCa3A",
+   "channel": "Gimo925",
+   "length": "2:01",
+   "published": "3y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=TWzV14RCa3A&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Amtrak Empire Service Heritage Unit #705 - Leaving Albany-Rensselaer, NY - Drone Shot",
+   "url": "https://www.youtube.com/watch?v=6kvStiHHYWo",
+   "channel": "IMR Films",
+   "length": "1:25",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=6kvStiHHYWo&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "USGS 3D Elevation Program (lidar point clouds and DEMs)",
+    "url": "https://www.usgs.gov/3d-elevation-program",
+    "licence": "US public domain",
+    "use": "may be used freely",
+    "lod": "lidar point clouds"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Cheynes II Shipwreck- Albany, Western Australia.",
+    "url": "https://sketchfab.com/3d-models/none-c97f1a1e768542fba94099e85ca719d0",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "divingwawrecks",
+    "published": "2021-04-10",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Stoneware Crock Base and Partial Body",
+    "url": "https://sketchfab.com/3d-models/none-b5e39f99906c42099110d64195c0ff7e",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "Argonne",
+    "published": "2026-03-20",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Graffiti on concrete debris @ Albany Bulb",
+    "url": "https://sketchfab.com/3d-models/none-9c926406278a44bc884e19660e2bbadd",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "cloudhouse1",
+    "published": "2021-06-18",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Anchor Stove",
+    "url": "https://sketchfab.com/3d-models/none-b4923b4dedf54f7ea5ccfc47e4398562",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "IUI-UniversityLibrary",
+    "published": "2018-05-14",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "George Washington Statue - Albany NY",
+    "url": "https://sketchfab.com/3d-models/none-1df3019e31554a4b9ec2d338c0f33df2",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "Tim.Jackson",
+    "published": "2019-06-03",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Cattle Trough Albany Street",
+    "url": "https://sketchfab.com/3d-models/none-0a942410f7b74c97bb07ebb8c19e2834",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "artfletch",
+    "published": "2021-06-08",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Tobacco Counter, Albany California",
+    "url": "https://sketchfab.com/3d-models/none-e6d0685ba0f14d02845b6e717ef2ec21",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "toeppen",
+    "published": "2019-06-02",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Albany NY Skate Ramp",
+    "url": "https://sketchfab.com/3d-models/none-e1c4071141e3484b875cecbe115e458e",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "Tim.Jackson",
+    "published": "2024-02-19",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Playdium Sign - Albany NY",
+    "url": "https://sketchfab.com/3d-models/none-af48eb5c544747b28340efd5fcc92eb6",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "Tim.Jackson",
+    "published": "2019-05-21",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Ames Monument Albany County, Wyoming",
+    "url": "https://sketchfab.com/3d-models/none-994e88471fcd40d2874065695565d7b7",
+    "licence": "CC Attribution-NonCommercial",
+    "downloadable": true,
+    "author": "hermes3",
+    "published": "2017-06-06",
+    "kind": "photogrammetry"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/42.6412829/-73.7415552",
+  "overture": "https://explore.overturemaps.org/#16.5/42.6412829/-73.7415552",
+  "googleEarth3d": "https://earth.google.com/web/@42.6412829,-73.7415552,12a,1500d,35y,190h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/42.6412829/-73.7415552",
+  "mapillary": "https://www.mapillary.com/app/?lat=42.6412829&lng=-73.7415552&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/42.6412829/-73.7415552",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Albany-Rensselaer%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Albany%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Albany-Rensselaer%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Albany-Rensselaer&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

@@ -106,17 +106,24 @@ const hit = { scape: null as LegScape | null, past: 0, share: 0, farShare: 0 }
 /** The scape at a route distance with its share there, or a hit without a scape. The result is reused. */
 function locate(s: number): typeof hit {
   hit.scape = null
+  hit.share = -1
+  hit.farShare = 0
   for (const scape of allScapes()) {
     const past = surveyPast(scape.l, (((s - scape.baseS) % GLOBAL_LOOP_LENGTH_M) + GLOBAL_LOOP_LENGTH_M) % GLOBAL_LOOP_LENGTH_M)
     const end = scape.startM + (scape.rows - 1) * scape.stepM
     if (past <= scape.startM || past >= end + FAR_HOLD_M + FADE_OUT_M) continue
-    hit.scape = scape
-    hit.past = past
     const start = ease((past - scape.startM) / (scape.startM > OPEN_START_M ? FADE_OUT_M : FADE_IN_M))
-    hit.share = start * ease((end - past) / FADE_OUT_M)
-    hit.farShare = start * ease((end + FAR_HOLD_M + FADE_OUT_M - past) / FADE_OUT_M)
-    break
+    const share = start * ease((end - past) / FADE_OUT_M)
+    const farShare = start * ease((end + FAR_HOLD_M + FADE_OUT_M - past) / FADE_OUT_M)
+    if (!hit.scape || share > hit.share || (share === hit.share && farShare > hit.farShare)) {
+      hit.scape = scape
+      hit.past = past
+      hit.share = share
+      hit.farShare = farShare
+      if (share >= 1) break
+    }
   }
+  if (!hit.scape) hit.share = 0
   return hit
 }
 

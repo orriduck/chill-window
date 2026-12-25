@@ -2494,16 +2494,16 @@
    "endpoint": "geofabrik:us/new-york",
    "method": "name-match",
    "offsetFromTableM": 175,
-   "buildings": 2439,
+   "buildings": 2458,
    "rings": {
-    "A": 110,
-    "B": 2329,
-    "C": 20080,
+    "A": 108,
+    "B": 2350,
+    "C": 20183,
     "D": 5
    },
-   "committedBytes": 390667,
-   "bytes": 309445,
-   "png": 35116
+   "committedBytes": 438053,
+   "bytes": 355859,
+   "png": 35552
   },
   "poughkeepsie": {
    "ok": true,
@@ -3220,6 +3220,16 @@
    "wikidata": "ok",
    "commons": "ok",
    "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "ok",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "albany-rensselaer": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "error",
    "mapillary": "needs-token",
    "kartaview": "ok",
    "sketchfab": "ok",

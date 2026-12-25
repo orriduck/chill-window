@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "id": "albany-rensselaer",
+  "name": "Albany-Rensselaer",
+  "tier": "tier1-landmark",
+  "layout": "through",
+  "routeStationNumber": 158,
+  "travelBearingDeg": 189.9,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 4,
+  "realPlatformCount": 2,
+  "gameYardTrackCount": 4,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "concrete",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformHeightRealM": 1.22,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -166,
+    "alongMaxM": 48,
+    "leftMinM": -24,
+    "leftMaxM": 46
+  },
+  "excludeBoxes": [
+    { "name": "headhouse", "alongMin": -35.0, "alongMax": 44.5, "leftMin": 8.0, "leftMax": 45.6 },
+    { "name": "skybridge", "alongMin": -29.0, "alongMax": -13.5, "leftMin": -22.5, "leftMax": 10.5 },
+    { "name": "platform0", "alongMin": -165.0, "alongMax": 46.0, "leftMin": -7.08, "leftMax": -1.68 },
+    { "name": "platform1", "alongMin": -155.0, "alongMax": 46.0, "leftMin": -22.5, "leftMax": -16.8 }
+  ],
+  "headhouse": {
+    "osmId": "way/86977282",
+    "architect": "Berger Lehman Associates",
+    "inceptionYear": 2002,
+    "style": "Neo-Classical / Beaux-Arts red-brick and Indiana limestone headhouse with central glazed copper clerestory lantern and enclosed track skybridge",
+    "plinthDepthM": -2.4,
+    "eaveM": 12.88,
+    "roofTopM": 17.40,
+    "skylightMonitorTopM": 22.85
+  },
+  "signageAndFurniture": {
+    "operator": "Amtrak",
+    "signPhotoRef": "Wikimedia Commons: Category:Albany–Rensselaer station"
+  }
+}

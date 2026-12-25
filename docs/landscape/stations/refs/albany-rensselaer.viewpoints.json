@@ -1,0 +1,66 @@
+{
+ "id": "albany-rensselaer",
+ "generated": "2026-12-25",
+ "frame": {
+  "origin": [
+   42.6412829,
+   -73.7415552
+  ],
+  "travelBearingDeg": 189.9
+ },
+ "note": "Pictures with a known camera point and heading, in the track-local frame of osm/<id>.json. Links only; the scorer caches the images under .cache/ and never commits Google Earth.",
+ "sources": {
+  "panoramax": "empty",
+  "commons": "ok",
+  "manual": 0
+ },
+ "viewpoints": [
+  {
+   "id": "commons-28949232",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Current_Amfleet_I_Amtrak_Logo.JPG",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Current_Amfleet_I_Amtrak_Logo.JPG/1280px-Current_Amfleet_I_Amtrak_Logo.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 3.0",
+   "captured": "2013-08-17",
+   "lat": 42.64216667,
+   "lon": -73.7415,
+   "headingDeg": 99.44265593561397,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 98,
+   "serves": [
+    "street"
+   ],
+   "along": -97.6,
+   "left": -12.4,
+   "headingRelDeg": -90
+  }
+ ],
+ "missing": [
+  {
+   "shot": "arrive",
+   "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+  },
+  {
+   "shot": "depart",
+   "how": "As arrive, for the departure side"
+  },
+  {
+   "shot": "exterior",
+   "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+  },
+  {
+   "shot": "skyline",
+   "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+  },
+  {
+   "shot": "aerial",
+   "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+  },
+  {
+   "shot": "horizon",
+   "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+  }
+ ]
+}

@@ -14,15 +14,39 @@ import { dedup, prune, quantize, reorder, weld } from '@gltf-transform/functions
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 
 const ROOT = resolve(import.meta.dirname, '../..')
-const BLENDER = process.env.BLENDER_BIN || '/Applications/Blender.app/Contents/MacOS/Blender'
-const outDir = join(ROOT, 'src/generated/lines/poughkeepsie-penn/landmarks')
+const BLENDER = process.env.BLENDER_BIN || '/opt/homebrew/bin/blender'
+const legIdx = process.argv.indexOf('--leg')
+const leg = legIdx >= 0 ? process.argv[legIdx + 1] : 'poughkeepsie-penn'
+
+const LEGS = {
+  'poughkeepsie-penn': {
+    script: 'tools/asset-studio/blender/landmarks/hudson_landmarks.py',
+    names: ['north-river-riverbank', 'dia-beacon', 'bannerman-castle'],
+  },
+  'albany-poughkeepsie': {
+    script: 'tools/asset-studio/blender/landmarks/albany_poughkeepsie_landmarks.py',
+    names: [
+      'walkway-over-the-hudson',
+      'rip-van-winkle-bridge',
+      'hudson-athens-lighthouse',
+      'saugerties-lighthouse',
+      'rondout-lighthouse',
+      'esopus-meadows-lighthouse',
+      'rhinecliff-station',
+    ],
+  },
+}
+const spec = LEGS[leg]
+if (!spec) throw new Error(`Unknown leg: ${leg}`)
+
+const outDir = join(ROOT, `src/generated/lines/${leg}/landmarks`)
 mkdirSync(outDir, { recursive: true })
 
 execFileSync(BLENDER, [
   '--background',
   '--factory-startup',
   '--python-exit-code', '1',
-  '--python', join(ROOT, 'tools/asset-studio/blender/landmarks/hudson_landmarks.py'),
+  '--python', join(ROOT, spec.script),
   '--', outDir
 ], { stdio: 'inherit' })
 
@@ -32,7 +56,7 @@ const io = new NodeIO()
   .registerExtensions([EXTMeshoptCompression, KHRMeshQuantization])
   .registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder })
 
-for (const name of ['north-river-riverbank', 'dia-beacon', 'bannerman-castle']) {
+for (const name of spec.names) {
   const rawPath = join(outDir, `${name}.raw.glb`)
   const finalPath = join(outDir, `${name}.glb`)
   if (!existsSync(rawPath)) throw new Error(`Missing raw landmark GLB: ${rawPath}`)

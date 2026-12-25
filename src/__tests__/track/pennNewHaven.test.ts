@@ -6,6 +6,7 @@ import { applyLegScape, legLakeOverStop, legScapeCover, loadScapes } from '../..
 import { riverSpot } from '../../world/rivers'
 import { evaluateElevation, isSurveyedCover, surveyedTunnelFactor } from '../../world/WorldSpline'
 
+const albany = GLOBAL_STATIONS.findIndex((s) => s.id === 'albany-rensselaer')
 const poughkeepsie = GLOBAL_STATIONS.findIndex((s) => s.id === 'poughkeepsie')
 const penn = GLOBAL_STATIONS.findIndex((s) => s.id === 'new-york-penn')
 const haven = GLOBAL_STATIONS.findIndex((s) => s.id === 'new-haven-union')
@@ -16,17 +17,19 @@ const brunswick = GLOBAL_STATIONS.findIndex(s => s.id === 'brunswick')
 const freeport = GLOBAL_STATIONS.findIndex(s => s.id === 'freeport')
 const stop = getStationStopS(penn + 1)
 
-describe('Poughkeepsie to Providence via Penn and New Haven', () => {
+describe('Albany-Rensselaer to Providence via Poughkeepsie, Penn and New Haven', () => {
   it('offers both directions and keeps unfinished legs closed', () => {
+    expect(sectionAhead(albany, 1)).toEqual([albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick])
     expect(sectionAhead(poughkeepsie, 1)).toEqual([poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick])
     expect(sectionAhead(penn, 1)).toEqual([penn, haven, providence, boston, portland, freeport, brunswick])
-    expect(sectionAhead(haven, -1)).toEqual([haven, penn, poughkeepsie])
-    expect(isStationOpen(poughkeepsie - 1)).toBe(false)
-    expect(sectionAhead(providence, -1)).toEqual([providence, haven, penn, poughkeepsie])
-    expect(sectionAhead(portland, -1)).toEqual([portland, boston, providence, haven, penn, poughkeepsie])
-    expect(sectionAhead(freeport, -1)).toEqual([freeport, portland, boston, providence, haven, penn, poughkeepsie])
-    expect(sectionAhead(brunswick, -1)).toEqual([brunswick, freeport, portland, boston, providence, haven, penn, poughkeepsie])
+    expect(sectionAhead(haven, -1)).toEqual([haven, penn, poughkeepsie, albany])
+    expect(isStationOpen(albany - 1)).toBe(false)
+    expect(sectionAhead(providence, -1)).toEqual([providence, haven, penn, poughkeepsie, albany])
+    expect(sectionAhead(portland, -1)).toEqual([portland, boston, providence, haven, penn, poughkeepsie, albany])
+    expect(sectionAhead(freeport, -1)).toEqual([freeport, portland, boston, providence, haven, penn, poughkeepsie, albany])
+    expect(sectionAhead(brunswick, -1)).toEqual([brunswick, freeport, portland, boston, providence, haven, penn, poughkeepsie, albany])
     expect(isStationOpen(brunswick + 1)).toBe(false)
+    expect(isRideOpen(getStationStopS(albany + 1) + 40_000)).toBe(true)
     expect(isRideOpen(getStationStopS(poughkeepsie + 1) + 40_000)).toBe(true)
     expect(isRideOpen(stop + 40_000)).toBe(true)
     expect(isRideOpen(getStationStopS(haven + 1) + 1_000)).toBe(true)
@@ -37,7 +40,7 @@ describe('Poughkeepsie to Providence via Penn and New Haven', () => {
   })
 
   it('keeps survey distances without shortening the Boston approach', () => {
-    for (const [from, survey] of [['poughkeepsie', 116_959], ['new-york-penn', 120_774], ['new-haven-union', 182_019]] as const) {
+    for (const [from, survey] of [['albany-rensselaer', 110_106], ['poughkeepsie', 116_959], ['new-york-penn', 120_774], ['new-haven-union', 182_019]] as const) {
       const l = surveyedLines().find(({ line }) => line.from === from)!
       expect(l.line.legM).toBe(survey)
       expect(Math.abs(l.lengthM - survey)).toBeLessThanOrEqual(LEG_GRID_M / 2)
@@ -78,7 +81,7 @@ describe('Poughkeepsie to Providence via Penn and New Haven', () => {
 
   it('keeps dry land above each estuary and mapped water below its surface after smoothing', async () => {
     await loadScapes()
-    for (const l of surveyedLines().filter(({ line }) => line.from === 'poughkeepsie' || line.from === 'new-york-penn' || line.from === 'new-haven-union')) {
+    for (const l of surveyedLines().filter(({ line }) => line.from === 'albany-rensselaer' || line.from === 'poughkeepsie' || line.from === 'new-york-penn' || line.from === 'new-haven-union')) {
       const { line, stopS } = l
       const { lakes, offsets, startM, stepM } = line.scape!
       for (const [a, b, over] of lakes) {
