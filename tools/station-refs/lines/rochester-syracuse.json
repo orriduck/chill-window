@@ -1,0 +1,81 @@
+{
+  "from": "rochester",
+  "to": "syracuse",
+  "legM": 128413,
+  "startLiftM": 150.5153,
+  "epsg": 32618,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "rochester",
+    "source": "terrarium",
+    "maxGrade": 10,
+    "via": [
+      [43.11149, -77.47295],
+      [43.07818, -77.17797],
+      [43.05604, -76.97844],
+      [43.05612, -76.71037],
+      [43.07194, -76.22933],
+      [43.077093, -76.1699481]
+    ]
+  },
+  "profile": {
+    "secondDifferences": true,
+    "path": "OpenStreetMap Empire Corridor / Water Level Route (Rochester to Syracuse)",
+    "reachM": 128413,
+    "kitCoverM": 0,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 250
+  },
+  "arrive": {
+    "surveyM": 128413,
+    "fitM": [12000, 114000],
+    "easeOutM": 0
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 1600,
+    "toM": 126800,
+    "box": [279000, 4760000, 412000, 4790000],
+    "stepM": 100
+  },
+  "towns": {
+    "fromM": 2000,
+    "toM": 126400,
+    "farLeftM": 850,
+    "farRightM": 850,
+    "looks": [[0, "new_england"]],
+    "riversFromM": 10500,
+    "riversToM": 117900,
+    "rivers": {
+      "Seneca River": 85.0,
+      "Erie Canal": 44.0,
+      "Enlarged Erie Canal": 25.0,
+      "Clyde River": 42.0,
+      "Ganargua Creek": 26.0,
+      "Irondequoit Creek": 28.0,
+      "Owasco River": 28.0,
+      "Canandaigua Outlet": 26.0
+    }
+  },
+  "crossings": {
+    "source": "3dep",
+    "groundCredit": "USGS 3DEP 1 m, NAVD88",
+    "over": [[2100, 126400]],
+    "under": [[2100, 126400]],
+    "subways": [],
+    "mappedRiverBridges": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 2000,
+    "toM": 126400,
+    "widths": "mapped",
+    "tracksM": 150,
+    "reachM": [[0, 500], [126400, 500]]
+  }
+}

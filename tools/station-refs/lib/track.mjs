@@ -21,6 +21,7 @@ const LINE_VIA = {
   // The straight portions of the two covered platforms end before both
   // curves. Keep the eight-car loading area straight between these points.
   providence: { straightM: [188, 28], rampM: 48 },
+  rochester: { straightM: [188, 60], rampM: 48 },
   'new-haven-union': { inbound: [41.2314079, -73.0222471] },
   'zurich-hb': { outbound: [[47.37202, 8.52274], [47.36521, 8.53008], [47.3512642, 8.5332307], [47.32715, 8.547], [47.303164, 8.5574785], [47.301714, 8.5586617], [47.299219, 8.5609248], [47.2963096, 8.5639422], [47.2949506, 8.5654535], [47.2876457, 8.5738017], [47.2721653, 8.5832926]], outboundEndM: 14_000 },
   sargans: { outbound: [47.13847, 9.48932] },

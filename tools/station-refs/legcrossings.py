@@ -170,7 +170,9 @@ def trace(line, roads, water):
 
     def walk(way, i, t, step):
         """Points from the crossing outward, each with its way: straight on at each node."""
-        out, left, prev = [], REACH_M, way["p"][i] + (way["p"][i + 1] - way["p"][i]) * t
+        seg = way["p"][i + 1] - way["p"][i]
+        heading = (seg if step > 0 else -seg) / max(1e-6, np.hypot(*seg))
+        out, left, prev = [], REACH_M, way["p"][i] + seg * t
         k = i + 1 if step > 0 else i
         seen = {id(way)}
         while True:

@@ -1,0 +1,285 @@
+{
+ "id": "rochester",
+ "generated": "2026-12-25",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#cbc1b8",
+   "share": 0.141
+  },
+  {
+   "hex": "#aba7a1",
+   "share": 0.134
+  },
+  {
+   "hex": "#756863",
+   "share": 0.132
+  },
+  {
+   "hex": "#8e857e",
+   "share": 0.13
+  },
+  {
+   "hex": "#dfdbd4",
+   "share": 0.125
+  },
+  {
+   "hex": "#6d453b",
+   "share": 0.105
+  },
+  {
+   "hex": "#b6957b",
+   "share": 0.1
+  },
+  {
+   "hex": "#ddb191",
+   "share": 0.084
+  },
+  {
+   "hex": "#f7f6f2",
+   "share": 0.05
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#cbc1b8",
+   "share": 0.103
+  },
+  {
+   "hex": "#aba7a1",
+   "share": 0.098
+  },
+  {
+   "hex": "#756863",
+   "share": 0.096
+  },
+  {
+   "hex": "#42312d",
+   "share": 0.096
+  },
+  {
+   "hex": "#8e857e",
+   "share": 0.095
+  },
+  {
+   "hex": "#dfdbd4",
+   "share": 0.092
+  },
+  {
+   "hex": "#4e515b",
+   "share": 0.077
+  },
+  {
+   "hex": "#6d453b",
+   "share": 0.077
+  },
+  {
+   "hex": "#b6957b",
+   "share": 0.073
+  },
+  {
+   "hex": "#ddb191",
+   "share": 0.061
+  },
+  {
+   "hex": "#273447",
+   "share": 0.047
+  },
+  {
+   "hex": "#a96f4f",
+   "share": 0.04
+  },
+  {
+   "hex": "#f7f6f2",
+   "share": 0.036
+  },
+  {
+   "hex": "#7091c0",
+   "share": 0.01
+  }
+ ],
+ "sources": [
+  {
+   "title": "New Rochester station - October 2017.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:New_Rochester_station_-_October_2017.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Mitchazenia"
+  },
+  {
+   "title": "New Rochester Amtrak station April 2017 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:New_Rochester_Amtrak_station_April_2017_02.jpg",
+   "licence": "CC0",
+   "shows": "exterior",
+   "author": "B137"
+  },
+  {
+   "title": "New Rochester Amtrak station April 2017 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:New_Rochester_Amtrak_station_April_2017_01.jpg",
+   "licence": "CC0",
+   "shows": "exterior",
+   "author": "B137"
+  },
+  {
+   "title": "Rochester station 2023a.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Rochester_station_2023a.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Antony-22"
+  },
+  {
+   "title": "Rochester station 2023b.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Rochester_station_2023b.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Antony-22"
+  },
+  {
+   "title": "Rochester station 2023d.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Rochester_station_2023d.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Antony-22"
+  },
+  {
+   "title": "RochesterCollageDec2015.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:RochesterCollageDec2015.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Lherb3"
+  },
+  {
+   "title": "LeopoldStreetShuleFront.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:LeopoldStreetShuleFront.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "DanielPenfield"
+  },
+  {
+   "title": "LeopoldStreetShuleNorthSide.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:LeopoldStreetShuleNorthSide.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "DanielPenfield"
+  },
+  {
+   "title": "LeopoldStreetShuleSouthSide.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:LeopoldStreetShuleSouthSide.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "DanielPenfield"
+  },
+  {
+   "title": "20020426 07 CSXT Rochester, NY (8171998663).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20020426_07_CSXT_Rochester,_NY_(8171998663).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "area",
+   "author": "David Wilson from Oak Park, Illinois, USA"
+  },
+  {
+   "title": "20020426 08 CSXT Rochester, NY (8171998613).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20020426_08_CSXT_Rochester,_NY_(8171998613).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "area",
+   "author": "David Wilson from Oak Park, Illinois, USA"
+  },
+  {
+   "title": "RochesterNewYorkFireDepartmentShops.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:RochesterNewYorkFireDepartmentShops.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "area",
+   "author": "DanielPenfield"
+  },
+  {
+   "title": "LookingNortheastFromFirstFederalPlazaTower.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:LookingNortheastFromFirstFederalPlazaTower.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "DanielPenfield"
+  },
+  {
+   "title": "RTSTransitCenterClintonAvenueEntrance.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:RTSTransitCenterClintonAvenueEntrance.JPG",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "DanielPenfield"
+  },
+  {
+   "title": "21stFloorBalconyFirstFederalPlaza.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:21stFloorBalconyFirstFederalPlaza.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "DanielPenfield"
+  },
+  {
+   "title": "GraniteBuilding RocPX.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:GraniteBuilding_RocPX.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "RocPX"
+  },
+  {
+   "title": "GraniteBuildingRochesterNewYork.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:GraniteBuildingRochesterNewYork.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "DanielPenfield"
+  },
+  {
+   "title": "XRIJF2018JamSessionWithKarlStabnau.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:XRIJF2018JamSessionWithKarlStabnau.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "DanielPenfield"
+  },
+  {
+   "title": "Rochester NY Pont de Rennes E 2001.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Rochester_NY_Pont_de_Rennes_E_2001.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Andreas F. Borchert"
+  },
+  {
+   "title": "Rochester NY Pont de Rennes W 2001.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Rochester_NY_Pont_de_Rennes_W_2001.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Andreas F. Borchert"
+  },
+  {
+   "title": "Rochester NY High Falls 2001.jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Rochester_NY_High_Falls_2001.jpeg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Andreas F. Borchert"
+  },
+  {
+   "title": "KirsteinBuildingSouthSide.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:KirsteinBuildingSouthSide.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "DanielPenfield"
+  },
+  {
+   "title": "StJosephsParkSunsetConcert2018EastSide.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:StJosephsParkSunsetConcert2018EastSide.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "DanielPenfield"
+  },
+  {
+   "title": "StJosephsParkSunsetConcert2018Landscape.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:StJosephsParkSunsetConcert2018Landscape.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "DanielPenfield"
+  },
+  {
+   "title": "Rochester High Falls (180258157).jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Rochester_High_Falls_(180258157).jpeg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "Xu Liu"
+  }
+ ]
+}

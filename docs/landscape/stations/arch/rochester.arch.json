@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "id": "rochester",
+  "name": "Rochester",
+  "tier": "tier1-landmark",
+  "layout": "through",
+  "routeStationNumber": 156,
+  "travelBearingDeg": 52.6,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 4,
+  "realPlatformCount": 1,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "concrete",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformHeightRealM": 1.22,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -158,
+    "alongMaxM": 88,
+    "leftMinM": -42,
+    "leftMaxM": 0
+  },
+  "excludeBoxes": [
+    { "name": "slaughter_headhouse", "alongMin": -26.0, "alongMax": 27.5, "leftMin": -41.5, "leftMax": -10.8 },
+    { "name": "slaughter_east_wing", "alongMin": 25.0, "alongMax": 86.0, "leftMin": -24.5, "leftMax": -11.5 },
+    { "name": "platform0", "alongMin": -156.0, "alongMax": 48.0, "leftMin": -7.2, "leftMax": -1.65 }
+  ],
+  "headhouse": {
+    "osmId": "relation/15654037",
+    "architect": "Bergmann Associates (Louise M. Slaughter Rochester Station)",
+    "inceptionYear": 2017,
+    "style": "Modernized Beaux-Arts & Neoclassical buff-limestone and warm-brick Amtrak intermodal station with barrel-vaulted standing-seam patina-copper central hall, semi-circular arched clerestory lunettes, arched colonnade bays, elevated glazed concourse bridge, and full-length island platform canopy",
+    "plinthDepthM": -2.4,
+    "eaveM": 11.4,
+    "roofTopM": 17.8,
+    "skylightMonitorTopM": 18.6
+  },
+  "signageAndFurniture": {
+    "operator": "Amtrak",
+    "signPhotoRef": "Wikimedia Commons: Category:Louise M. Slaughter Rochester Station"
+  }
+}

@@ -402,6 +402,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   const lakeClamp = id === 'poughkeepsie' ? { thresh: -10, level: -12.18, rMin: 2_800 }
     : id === 'albany-rensselaer' ? { thresh: -6.5, level: -8.35, rMin: 2_800 }
     : id === 'syracuse' ? { thresh: -3.5, level: -5.84, rMin: 1_200 }
+    : id === 'rochester' ? { thresh: 1.5, level: -1.65, rMin: 2_800, keepLower: true }
     : null
   if (lakeClamp) placer.waterLevel = (w) => {
     const rMin = Math.hypot(w.a0 > 0 ? w.a0 : w.a1 < 0 ? w.a1 : 0, w.l0 > 0 ? w.l0 : w.l1 < 0 ? w.l1 : 0)
@@ -415,7 +416,8 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       const [a, l] = ring[i]
       low = Math.min(low, placer.openGround(placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l).low)
     }
-    return low <= lakeClamp.thresh ? lakeClamp.level : undefined
+    if (low > lakeClamp.thresh) return undefined
+    return lakeClamp.keepLower ? Math.min(low + 0.02, lakeClamp.level) : lakeClamp.level
   }
   const ex = surrMod.stationExclusion(id, stopS)
   const below = beside ? viaductMod.openUnderViaduct(ex, beside) : ex
