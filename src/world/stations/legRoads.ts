@@ -30,7 +30,12 @@ export interface TownRoad {
 }
 
 /** Streets in the order of `from`. No street is longer along the line than the second value. */
-export interface TownRoads { roads: TownRoad[]; longestM: number }
+export interface TownRoads {
+  roads: TownRoad[]
+  longestM: number
+  /** Level crossings of the map, in metres along the line. */
+  levels?: readonly number[]
+}
 
 export function decodeRoads(d: RoadData, toGame: (dataM: number) => number = (m) => m): TownRoads {
   const b = Uint8Array.from(atob(d.data), (c) => c.charCodeAt(0)), roads: TownRoad[] = []
@@ -52,7 +57,7 @@ export function decodeRoads(d: RoadData, toGame: (dataM: number) => number = (m)
     roads.push({ cls, oneway, junction, bridge, halfM: own || ROAD_HALF_WIDTH_M[cls], points, from: Math.min(...pasts), to: Math.max(...pasts) })
   }
   roads.sort((a, c) => a.from - c.from)
-  return { roads, longestM: roads.reduce((m, r) => Math.max(m, r.to - r.from), 0) }
+  return { roads, longestM: roads.reduce((m, r) => Math.max(m, r.to - r.from), 0), levels: d.levelM?.map(toGame) }
 }
 
 export function roadsBetween({ roads, longestM }: TownRoads, from: number, to: number): TownRoad[] {
@@ -90,6 +95,23 @@ const GORE_MAX_LEN_M = 36
 const GORE_MAX_EDGE_GAP_M = 3.2
 /** Maximum taper length (m) when a wider motorway segment transitions down to a narrower collinear segment. */
 const WIDTH_TAPER_MAX_M = 16
+
+/** The bed of both tracks, as wide as tools/station-refs/legroads.py keeps it free. */
+const BED_LEFT_M = 7
+const BED_RIGHT_M = 11
+/** The land of the bed lies less than this under the rails. In the cut of an underpass it lies lower, over a tunnel higher. */
+const BED_LOW_M = 1.5
+const BED_HIGH_M = 1
+const CROSSING_REACH_M = 50
+
+/** The land for a street. It is Infinity on the bed of the line, where only a level crossing lets a street through. */
+export function streetGround(surface: RoadGround, ground: (x: number, z: number) => number, levels: readonly number[], baseS: number): (x: number, z: number) => number {
+  return (x, z) => {
+    const y = ground(x, z), at = surface.evaluateWorldSurface(x, z), { lateralM: lat, nearestS: s, trackElev: rail } = at
+    if (at.leg || rail === undefined || lat < -BED_LEFT_M || lat > BED_RIGHT_M || y < rail - BED_LOW_M || y > rail + BED_HIGH_M) return y
+    return levels.some((m) => Math.abs(baseS + m - s) < CROSSING_REACH_M) ? y : Infinity
+  }
+}
 
 /** Height of the drawn land: the strip beside the line, and the grid outside it. Land of the other leg and the beds of both have none. */
 export function roadGround(surface: RoadGround, leg?: Leg): (x: number, z: number) => number {
@@ -684,9 +706,10 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
     const riverDeck = over?.[i] ?? null
     const deck = bridgeDeck !== null && riverDeck !== null ? Math.max(bridgeDeck, riverDeck) : (bridgeDeck ?? riverDeck)
     if (deck === -Infinity) { samples.push(null); continue }
-    const gLeft = ground(p.x + lx * halfL, p.z + lz * halfL)
-    const gRight = ground(p.x - lx * halfR, p.z - lz * halfR)
     const gMid = ground(p.x, p.z)
+    // Under a bridge of the line the edge of a street can reach into the abutment, where the bed lies on top.
+    const edgeAt = (off: number) => { const y = ground(p.x + lx * off, p.z + lz * off); return y === Infinity ? gMid : y }
+    const gLeft = edgeAt(halfL), gRight = edgeAt(-halfR)
     if (deck !== null) {
       if (deck < dryM) { samples.push(null); continue }
       const clear = Number.isFinite(gMid) ? deck - gMid : 10
@@ -698,12 +721,11 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
       samples.push({ x: p.x, z: p.z, ux, uz, lx, lz, halfL, halfR, left, right, crown: 0, along, deck, groundY: gMid, elevated: clear > BRIDGE_ELEV_MIN_M })
       continue
     }
-    if (gMid < dryM || Math.min(gLeft, gRight) === -Infinity) { samples.push(null); continue }
+    if (gMid === Infinity || gMid < dryM || Math.min(gLeft, gRight) === -Infinity) { samples.push(null); continue }
     // The crown of a hill between the two edges (or at quarter-width on wide carriageways) would show through the street.
     let crown = Math.max(0, gMid - (gLeft + gRight) / 2)
     if (wide) {
-      const midL = ground(p.x + lx * halfL * 0.5, p.z + lz * halfL * 0.5)
-      const midR = ground(p.x - lx * halfR * 0.5, p.z - lz * halfR * 0.5)
+      const midL = edgeAt(halfL * 0.5), midR = edgeAt(-halfR * 0.5)
       if (midL > -Infinity) crown = Math.max(crown, midL - (0.75 * gLeft + 0.25 * gRight))
       if (midR > -Infinity) crown = Math.max(crown, midR - (0.25 * gLeft + 0.75 * gRight))
     }
@@ -716,7 +738,7 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
     const mx = (prev.x + cur.x) * 0.5, mz = (prev.z + cur.z) * 0.5
     const segCenterY = ((prev.left + prev.right) * 0.5 + prev.crown + (cur.left + cur.right) * 0.5 + cur.crown) * 0.5
     const gMid = ground(mx, mz)
-    if (gMid > segCenterY) {
+    if (gMid > segCenterY && gMid < Infinity) {
       const bump = gMid - segCenterY
       prev.crown += bump
       cur.crown += bump
