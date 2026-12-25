@@ -39,6 +39,7 @@
     "toM": 118600,
     "farLeftM": 580,
     "farRightM": 580,
+    "looks": [[0, "nec_metro"], [28000, "new_england"], [105000, "nec_metro"]],
     "rivers": {"Bronx River": 24.6, "Wepawaug River": 20.5, "Indian River": 9.6}
   },
   "crossings": {

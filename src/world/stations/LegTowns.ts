@@ -12,6 +12,7 @@ import { buildTownRoad, decodeRoads, roadGround, roadRings, roadsBetween, type R
 import { accToGeometry, buildTownHouse, newAcc, type Acc, type TownLook } from './StationKitGeometry'
 import { TOWN_LOOKS } from './townLooks'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
+import { GLOBAL_STATIONS, getStationIndexById } from '../GlobalRailNetwork'
 import type { Leg } from '../boston/portland/track'
 import type { StationSplineLike, StationSurfaceLike } from './StationSurroundings'
 
@@ -48,6 +49,8 @@ const ROADS_PER_CLOCK_CHECK = 2
 
 /** A line with houses. It is the same object for the whole ride. */
 export interface TownLine {
+  /** Starting station id, used to resolve country road markings & facade masonry rules when not overridden. */
+  from?: string
   towns?: () => Promise<TownData>
   /** Streets between the houses. */
   roads?: () => Promise<RoadData>
@@ -58,10 +61,22 @@ export interface TownLine {
   crossings?: CrossingData
   greatBridges?: readonly GreatBridge[]
   roadPaint?: RoadMarkingColours
+  /** Share [0..1] of brick/ashlar/clapboard facade detail on open-line buildings (defaults from `from` country). */
+  brickShare?: number
   look?: TownLook
   looks?: MeasuredLine['looks']
   /** No house stands on lower ground: water covers it. */
   dryM?: number
+}
+
+function lineCountry(line: TownLine | null): string | undefined {
+  if (!line?.from) return undefined
+  const idx = getStationIndexById(line.from)
+  return idx > 0 ? GLOBAL_STATIONS[idx - 1]?.country : undefined
+}
+
+function isBrickCountry(country: string | undefined): boolean {
+  return country === 'USA' || country === 'Canada' || country === 'United Kingdom'
 }
 /** One leg of a route that is not at its place on the world loop. `on` runs with the line of the leg. */
 export interface TownLeg {
@@ -388,11 +403,12 @@ export class LegTowns {
     }
     const railY = (past: number) => this.spline.sampleLocal(baseS + past).worldPos.y, track2 = (past: number) => evaluateTrack2LateralOffset(baseS + past)
     const stream = (position: number[], index: number[], flow: number[]) => this.add(tile, waterMesh(waterGeometry(position, index, flow), this.line?.alpine ? 'river' : 'creek', `LegStream_${k}`))
+    const steelBridges = isBrickCountry(lineCountry(this.line))
     for (const c of this.crossings) {
       const { past } = c.points[c.mid]
       if (past < from || past >= from + TILE_M) continue
       yield
-      this.builder?.buildCrossing(streets, c, this.crossings, { world, railY, track2, ground, anchor, dryM: Math.max(dryM, lakeY(baseS + past)), stream: riverSpot(baseS + past, 0) ? undefined : stream })
+      this.builder?.buildCrossing(streets, c, this.crossings, { world, railY, track2, ground, anchor, dryM: Math.max(dryM, lakeY(baseS + past)), steelBridges, stream: riverSpot(baseS + past, 0) ? undefined : stream })
     }
     for (const m of this.mouths) {
       if (m.past < from || m.past >= from + TILE_M || (m.kind === 'stairs' && houses.some((h) => Math.hypot(h.past - m.past, h.lateralM - m.lat) < Math.max(h.lengthM, h.widthM) / 2 + STAIR_CLEAR_M))) continue
@@ -408,7 +424,9 @@ export class LegTowns {
     const mesh = new THREE.Mesh(accToGeometry(acc), material)
     mesh.name = name
     mesh.receiveShadow = material === this.roadMaterial
-    if (mesh.receiveShadow) mesh.userData.kitRoadPaint = this.line!.roadPaint ?? roadMarkingColours(undefined)
+    const country = lineCountry(this.line)
+    if (mesh.receiveShadow) mesh.userData.kitRoadPaint = this.line!.roadPaint ?? roadMarkingColours(country)
+    else mesh.userData.kitBrickShare = this.line!.brickShare ?? (isBrickCountry(country) ? 1 : 0)
     this.add(tile, mesh)
   }
 

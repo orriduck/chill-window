@@ -6,7 +6,7 @@ import { surveyedLines } from '../../world/surveyedRail'
 import { TERMINUS_BUFFER_AHEAD_M } from '../../world/terminus'
 import { buildCrossing, buildMouth } from '../../world/stations/legCrossings'
 import { decodeRoads } from '../../world/stations/legRoads'
-import { APARTMENT_VARIANTS, FACADE_STYLES, SURF_WALL, buildTownHouse, newAcc } from '../../world/stations/StationKitGeometry'
+import { APARTMENT_VARIANTS, EDGE_RIB_CODE, EDGE_STONE_CODE, FACADE_STYLES, SURF_WALL, buildTownHouse, newAcc } from '../../world/stations/StationKitGeometry'
 
 const PORTAL_M = 6
 const PASSAGE_M = 50
@@ -44,6 +44,30 @@ it('shows windows on both floors of a two-storey house beside the line', () => {
     if (code % 4 === SURF_WALL) levels.add(Math.floor((style - FACADE_STYLES) / APARTMENT_VARIANTS) + 2)
   }
   expect([...levels]).toEqual([2])
+})
+
+it('gives every Northeast Corridor open line regional building looks and steel-and-granite rail bridges', () => {
+  for (const id of ['penn-new-haven', 'new-haven-providence', 'providence-boston']) {
+    const line = MEASURED_LINES.find((l) => l.id === id)
+    expect(line?.looks?.length, `${id} has regional looks`).toBeGreaterThan(0)
+  }
+  const line = MEASURED_LINES.find((l) => l.id === 'providence-boston')!
+  const under = crossingsOf(line.crossings).find((c) => c.kind === 'under' && !c.low)!
+  const place = {
+    world: (past: number, lat: number) => ({ x: lat, z: -past }),
+    railY: () => 0,
+    track2: () => TRACK2_M,
+    ground: () => -6,
+    anchor: { x: 0, y: 0, z: 0 },
+    dryM: -Infinity,
+    steelBridges: true
+  }
+  const acc = newAcc()
+  buildCrossing(acc, under, [under], place)
+  const codes = new Set<number>()
+  for (let i = 3; i < acc.tint.length; i += 4) codes.add(Math.round(acc.tint[i] * 255))
+  expect(codes.has(EDGE_RIB_CODE)).toBe(true)
+  expect(codes.has(EDGE_STONE_CODE)).toBe(true)
 })
 
 /** Track 2 on its right, half the width of a car with its sway, and the contact wire. */
