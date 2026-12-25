@@ -158,7 +158,7 @@ try {
     const written = JSON.parse(await disk())
     assert.equal(written.boston.route, 'south-nec-v1')
     assert.equal(written.routeDistanceM, limits.savedSouth)
-    assert.equal(written.backgroundTrack, 'alpine-rhodes')
+    assert.equal(written.backgroundTrack, 'glass-and-iron')
     assert.deepEqual(written.visitedStationIds, ['zurich-hb', 'boston-south'])
     await page.reload()
     await ready()

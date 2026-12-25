@@ -93,33 +93,3 @@ export const IconClose: React.FC<HudIconProps> = (p) => (
     <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" />
   </Svg>
 )
-
-export const IconTrackPiano: React.FC<HudIconProps> = (p) => (
-  <Svg {...p}>
-    <rect x="2.5" y="4.5" width="15" height="11" rx="1.5" />
-    <path d="M6.25 4.5v11M10 4.5v11M13.75 4.5v11" />
-    <path d="M5 4.5v5M8.75 4.5v5M15 4.5v5" strokeWidth="2.2" />
-  </Svg>
-)
-
-export const IconTrackRhodes: React.FC<HudIconProps> = (p) => (
-  <Svg {...p}>
-    <rect x="2.5" y="10" width="15" height="6" rx="1.2" />
-    <path d="M6.25 10v6M10 10v6M13.75 10v6" />
-    <path d="M3 6c1.5-2 3-2 4.5 0s3 2 4.5 0 3-2 4.5 0" />
-  </Svg>
-)
-
-export const IconTrackStrings: React.FC<HudIconProps> = (p) => (
-  <Svg {...p}>
-    <path d="M7 3v14M10 3v14M13 3v14" />
-    <path d="M3 12.5l14-5" />
-  </Svg>
-)
-
-export const IconTrackPulse: React.FC<HudIconProps> = (p) => (
-  <Svg {...p}>
-    <path d="M3.5 13v3M7.25 9.5v6.5M11 6v10M14.75 10.5v5.5" />
-    <circle cx="16.5" cy="5" r="1.2" fill="currentColor" stroke="none" />
-  </Svg>
-)

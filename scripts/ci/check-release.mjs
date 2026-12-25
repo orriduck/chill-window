@@ -67,11 +67,11 @@ export function evaluateRelease(rootDir = process.cwd()) {
     revalidateBad.length === 0,
     revalidateBad.length ? `missing max-age=0, must-revalidate on ${revalidateBad.join(', ')}` : '/ and /index.html: max-age=0, must-revalidate'
   )
-  const immutableBad = ['/assets/*', '/models/*', '/textures/*'].filter((p) => !cc(p).includes('immutable'))
+  const immutableBad = ['/assets/*', '/models/*', '/textures/*', '/audio/*'].filter((p) => !cc(p).includes('immutable'))
   add(
-    'Hashed assets, models and textures cached immutable',
+    'Hashed assets, models, textures and audio cached immutable',
     immutableBad.length === 0,
-    immutableBad.length ? `not immutable: ${immutableBad.join(', ')}` : '/assets/*, /models/*, /textures/* immutable'
+    immutableBad.length ? `not immutable: ${immutableBad.join(', ')}` : '/assets/*, /models/*, /textures/*, /audio/* immutable'
   )
 
   const packsImmutable = cc('/packs/*').includes('immutable')
