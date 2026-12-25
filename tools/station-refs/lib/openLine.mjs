@@ -37,6 +37,7 @@ const OTHER_STRETCH_M = 1_000
 const SEAM_STEP_M = 32
 /** The land beside a bridge or an underpass is a wall. */
 const WALL_M = 14
+const ABUTMENT_REACH_M = 30
 /** The bed hides what lies under it. */
 const BED_M = [-8.5, 12.7]
 /** A street comes down from its bridge within this distance. */
@@ -62,7 +63,7 @@ export const KINDS = {
   'land-over-rail': { weight: 40, most: 30, size: 'm of the line' },
   'land-step': { weight: 6, most: 20, size: 'm high' },
   'land-seam': { weight: 4, most: 20, size: 'm high' },
-  'bridge-as-bank': { weight: 1.2, most: 60, size: 'm long' },
+  'bridge-as-bank': { weight: 0.24, most: 300, size: 'm long' },
   'street-cut-by-line': { weight: 4, most: 20, size: 'm wide' },
   'bridge-end-in-air': { weight: 12, most: 10, size: 'm high' },
   'street-in-air': { weight: 10, most: 10, size: 'm high' },
@@ -169,6 +170,12 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
   const open = (s) => [-15, 0, 15].every((d) => tunnel(s + d) <= 0)
 
   const bridges = leg.branch ? [] : m.structures.bridgesWithoutOpening(leg.spec).map(([a, b]) => [leg.spec.startS + a, leg.spec.startS + b])
+  // The bed ends at a bridge with a wall, as high as the valley is deep.
+  const abutments = leg.branch ? [] : m.structures.legStructures(leg.spec).filter((b) => b.kind === 'bridge')
+  const atAbutment = (s, right) => Math.abs(right) < ABUTMENT_REACH_M && abutments.some((b) => {
+    const skew = b.openAt ? Math.max(...[-1, 1].map((side) => Math.abs(b.openAt(side * right) - b.openAt(0)))) : 0
+    return s > leg.spec.startS + b.startM - skew - WALL_M && s < leg.spec.startS + b.endM + skew + WALL_M
+  })
   for (let k = Math.max(0, Math.floor((first - baseS) / TILE_M)); k * TILE_M + baseS < last; k++) {
     const from = k * TILE_M, start = baseS + from
     tileS = start + TILE_M / 2
@@ -212,7 +219,7 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
       const row = lats.map((l) => rowY(s, l))
       row.forEach((y, i) => {
         if (!Number.isFinite(y)) add('land-step', s, lats[i], LAND_STEP_M, 'a hole in the land')
-        else if (before && Math.abs(y - before[i]) > LAND_STEP_M && !streets.atCrossing(s - baseS, lats[i])) add('land-step', s, lats[i], Math.abs(y - before[i]), `the land jumps by ${Math.abs(y - before[i]).toFixed(1)} m in ${ROW_M} m along the line`)
+        else if (before && Math.abs(y - before[i]) > LAND_STEP_M && !streets.atCrossing(s - baseS, lats[i]) && !atAbutment(s, lats[i])) add('land-step', s, lats[i], Math.abs(y - before[i]), `the land jumps by ${Math.abs(y - before[i]).toFixed(1)} m in ${ROW_M} m along the line`)
       })
       before = row
     }
