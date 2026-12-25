@@ -5,7 +5,7 @@ description: Score a finished set of Chill Window scenery (a station, a region o
 
 # Landscape acceptance
 
-> When to run it: once, at the end of a package ([`area-design`](../area-design/SKILL.md)). It ranks a finished area. It does not find suspicious places: rounds 4 and 5 do. Report the result in chat and commit no output.
+> When to run it: once, at the end of a package ([`area-design`](../area-design/SKILL.md)). It ranks a finished area. It does not find suspicious places: the inspector and rounds 4 and 5 do. Report the result in chat and commit no output.
 
 Judge scenery with one scorecard, never by feel. The tool is `npm run score:landscape -- --station <id>`.
 Every number the verdict uses is in [`scripts/lib/landscapeScore.mjs`](../../../scripts/lib/landscapeScore.mjs).
@@ -13,6 +13,14 @@ The shot pack, rings and pass tables (V1–V5, P1–P4) are in
 [`docs/landscape/stations/VERIFY.md`](../../../docs/landscape/stations/VERIFY.md). This skill only adds the scale and the verdict.
 
 ## 1. Run it
+
+**First the inspector.** The scorer looks at the station; most of the ride is open line. Run it on the legs of both sides before the scorer, and put its counts in the report:
+
+```sh
+node tools/station-refs/suspects.mjs --line <first station of the leg>
+```
+
+An area with a `thing-in-train` or `land-over-rail` row, or with a new row that has no verdict, is not ready to score. Fix that first ([`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md), "The inspector of the open line").
 
 ```sh
 npm run build
@@ -96,7 +104,7 @@ diagnostics, to find the cause of a hitch; they do not set the score. `npm run c
 
 ## 3. Verdict
 
-- **Accepted:** every dimension is 3 or more, and the judges took part. A dimension with no score is not accepted.
+- **Accepted:** every dimension is 3 or more, the judges took part, and the inspector is clean on the legs of both sides: nothing in the train, no land over a rail, a verdict for the worst 20 rows. A dimension with no score is not accepted.
 - **How much worse:** the scorecard gives the gap to 3 per dimension, the total gap, and the top three causes,
   ordered by points lost and then by size. Each cause is a measured fact ("facades sample no texture on 100 % of their
   triangles"), not an opinion. Fix the top cause first.
@@ -107,7 +115,7 @@ diagnostics, to find the cause of a hitch; they do not set the score. `npm run c
   cause, and sort by rank. Judged dimensions with no measured cause get one cause per class the judges name.
   The locally generated frame-share ranking combines the newest train and station scorecards. The rank
   feeds round 3 of [`area-design`](../area-design/SKILL.md). Rerun it when the cabin or the camera changes; scenery changes rarely move it.
-- **Blocks the merge:** completeness, stability or performance below 3, or any dimension lower than the baseline
+- **Blocks the merge:** a new row of the inspector without a verdict, completeness, stability or performance below 3, or any dimension lower than the baseline
   scorecard (`--baseline`). Fidelity, detail, richness and material below 3 do not block a merge that raises them;
   they block calling the station done.
 - **The heuristic is wrong** when the scorecard disagrees with what Chen sees on the same build. Fix the rule in
@@ -148,7 +156,7 @@ One headless ride along the track looks for four faults at once. Round 4 of [`ar
 
 | Fault | Limit | Today |
 | --- | --- | --- |
-| Clipping: something in the box of the train, or the camera in a mesh | 0 new hits | The bake (`trackCheck.mjs`, clearance box) and `scripts/ride-sweep.mjs` |
+| Clipping: something in the box of the train, or the camera in a mesh | 0 on the open line, 0 new in the bake | The bake for the kit (clearance box). The inspector for land, streets, bridges and houses of the open line (`thing-in-train`, `land-over-rail`). `scripts/ride-sweep.mjs` by eye for landmark models, masts and signals |
 | Missing facade: a wall that is open, flat or without a texture toward the line | 0 within 150 m; textured share as in section 2 | `npm run score:landscape`, left and right pictures of the sweep |
 | Crushed shadow: pixels with no detail left | Under 5 % of the land below the horizon at low sun, estimated. Tunnels and night do not count | By eye. `scripts/score-train.mjs` measures it for the train only |
 | Long Animation Frame (LoAF) over 50 ms | 0 on a moving ride after the first 6 s | `npm run verify:route-stability` counts late frames, not their cause |
@@ -161,7 +169,7 @@ One headless ride along the track looks for four faults at once. Round 4 of [`ar
 
 ## 5. Report
 
-Lead with the verdict and the top three causes. Report the scorecard results in chat. Classify each finding as
+Lead with the verdict and the top three causes, then the counts of the inspector for each leg. Report the scorecard results in chat. Classify each finding as
 proven or inferred, as in [`area-design`](../area-design/SKILL.md), "Proof".
 
 ## Gotchas

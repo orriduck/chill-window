@@ -113,7 +113,7 @@ The table above is the state before the fixes.
 - **Frozen lakes** ignore the date. `uFrozenLake` in `WorldStreamer.ts` takes the value of the region alone. Way: multiply it by a share of ice from `season.ts`, from the mean temperature of the 20 days before.
 - **Steep slopes have no houses.** `LegTowns.ts` drops a house when the land under it falls by more than 0.45 m per metre. Way: a stepped foundation for these houses. The land of the game is not the real land, so some slopes are too steep in the game only.
 - **At most 420 houses for each km** (`MAX_PER_KM` in `towns.mjs`). The map has up to 1,342. Before a higher cap, measure the frame rate at Newtonville and the size of the two files.
-- **Streets over the line stop at the bed.** Level crossings are there. Road bridges over the line are not: see `legcrossings.py` in [`TOOLS.md`](TOOLS.md).
+- **Streets and bridges:** the 208 crossings to Portland and 55 beyond it are built since #595. What is left is in the list of the inspector: `node tools/station-refs/suspects.mjs --line boston-south`.
 - The cars do not tilt and the track has no cant in curves.
 - **One frame of 50 ms now and then.** Seen in 6 of 8 runs near Worcester (at km 70.9, 71.1 and 71.3; one of the six was 83 ms) and at km 41 and 48. The traced frames had only 6 to 10 ms of work on the processor. Four later runs of 24 s, at km 47.6 and 70.6 and at two places on the world loop, had none. So it does not belong to one place. The cause is not found; other programs also loaded the machine.
 - Photos of Bradford and Haverhill.

@@ -45,9 +45,9 @@ Five or more fixed cameras, each with a real picture. Give the JSON for `--shots
 | From, to (m) | Left | Right | Crosses, level | Source |
 | --- | --- | --- | --- | --- |
 
-## 6. Detail refinement and asset classes (Round 3 draft)
+## 6. Detail of the window corridor (round 3)
 
-Pilot-refined on `providence-boston` before general rollout. Mark each value **measured**, **mapped**, or **estimated**, and tag new textures/models as **Shared** or **Leg** ([`ASSET_LOADING.md`](../../ASSET_LOADING.md)).
+Rules: [`CHECKS.md`](CHECKS.md), section 12. Mark each value **measured**, **mapped**, or **estimated**, and tag new textures/models as **Shared** or **Leg** ([`ASSET_LOADING.md`](../../ASSET_LOADING.md)).
 
 | Item | Rule / class | Source | Asset class | Verified |
 | --- | --- | --- | --- | --- |
@@ -62,7 +62,14 @@ Pilot-refined on `providence-boston` before general rollout. Mark each value **m
 
 Rounds 4 and 5. Verdict: right as drawn, wrong map data, our step is wrong, or not decided.
 
-| No. | Place (m; lat/lon) | What the rule or the eye saw | Object in the source | Second source | Verdict | Fix, or why not |
+**Inspector of the open line**, one row for each leg and each PR: version or commit, rows in all, `thing-in-train` and `land-over-rail`, new and gone.
+
+| Leg | Commit | All | In train, over rail | New | Gone |
+| --- | --- | ---: | ---: | ---: | ---: |
+
+**Places:** the worst 20 rows of the leg, the worst 3 of each kind, and what the eye found. For the open line write the km from the first stop and the side.
+
+| No. | Place (km and side, or m; lat/lon) | What the rule or the eye saw | Object in the source | Second source | Verdict | Fix, or why not |
 | --- | --- | --- | --- | --- | --- | --- |
 
 ## 8. Known traps

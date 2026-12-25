@@ -12,17 +12,15 @@ The owner rides from Boston South to Portland and wants no picture that is wrong
 | --- | --- | --- | --- |
 | 1 | **Far hills are green in winter.** They are in every winter picture | Give the season to the far hills in [`HorizonBandSystem.ts`](../../../src/world/regions/horizons/HorizonBandSystem.ts) and to the wood floor in [`WorldStreamer.ts`](../../../src/world/WorldStreamer.ts). One new value "bare wood" from [`season.ts`](../../../src/atmosphere/season.ts). Snow is there already; the leaves are not | Wells (north, `d` -132,361), 23 December, 13:00, both windows |
 | 1 | **Lakes are frozen or open by region, not by date** | Multiply the value of the region (`frozenWater`) by a share of ice from `season.ts`: mean temperature of the 20 days before | A lake in July and in February |
-| 2 | **Streets over the line stop at the bed.** Level crossings are done | `legcrossings.py` with fine ground tiles for this line: the deck builder is ready | The street list tells: print each street that meets the line, then look at three. On the Zürich line: 20 km and 78 km |
-| 3 | **A house on a steep slope is not drawn** | A stepped foundation. The rule of today is in [`LegTowns.ts`](../../../src/world/stations/LegTowns.ts): a house sinks up to 40 % of its height, shows at most 3 m of foundation, and gets floors below | Haverhill (north, `d` -50,616) |
-| 3 | **At most 420 houses for each km** (`MAX_PER_KM` in [`towns.mjs`](../../../tools/station-refs/portland/towns.mjs)); the map has up to 1,342 | Measure first: frame rate at Wakefield, size of the two data files. Raise it in steps. Keep 420 if the frame rate falls | Wakefield (north, `d` -13,572), right window |
-
-**PR 2 serves Zürich too.** 25 streets over the line between 17 and 79 km have no deck there: the street stops on both sides. Build the deck once for both lines. The decks near a stop come from `buildLineBridges` in [`StationKitGeometry.ts`](../../../src/world/stations/StationKitGeometry.ts): take its shape and materials. Also open there: a street tunnel without a mouth near 3,300 m.
+| 2 | **Streets and bridges with faults.** The crossings stand since #595, but walls, gaps and steps are left | From the top of the inspector's list: `node tools/station-refs/suspects.mjs --line boston-south`, by cause and not by place ([`CHECKS.md`](CHECKS.md)) | The places of the list, with `--sheet` |
+| 3 | **A house on a steep slope is not drawn** | A stepped foundation. The rule of today is in [`LegTowns.ts`](../../../src/world/stations/LegTowns.ts): a house sinks up to 40 % of its height, shows at most 3 m of foundation, and gets floors below | Haverhill (km 61.9) |
+| 3 | **At most 420 houses for each km** (`MAX_PER_KM` in [`towns.mjs`](../../../tools/station-refs/portland/towns.mjs)); the map has up to 1,342 | Measure first: frame rate at Wakefield, size of the two data files. Raise it in steps. Keep 420 if the frame rate falls | Wakefield (km 24.8), right window |
 
 ## Limits
 
 The train runs at up to 200 km/h on the open line and at 160 km/h past platforms (#525). That is 56 m in one second: judge what a rider sees at this speed, and measure the frame rate at it. Do not change the speed or the track plan.
 
-The clearance box of the train: 1.62 m to each side, 0.12 to 5.6 m over the rail, on both tracks. The bake does not see `legRoads`, so PR 2 needs its own test for it. Steady 45 fps. First script at most 550 KB gzip. No rule for one place. Sound off.
+The clearance box of the train: 1.62 m to each side, 0.12 to 5.6 m over the rail, on both tracks. The bake does not see `legRoads`; the inspector does (`thing-in-train`). Steady 45 fps. First script at most 550 KB gzip. No rule for one place. Sound off.
 
 ## Necessary tests
 
@@ -30,26 +28,24 @@ The clearance box of the train: 1.62 m to each side, 0.12 to 5.6 m over the rail
 | --- | --- |
 | Three dates, 1 July, 15 October and 23 December: Wells, Zürich 20 km, Innsbruck 10 km | 1 |
 | `season.test.ts`, `seasonalSnow.test.ts`; a new test: the ice changes by at most 30 % in 4 km, as the snow does | 1 |
-| Pictures at each crossing type, front and both windows; clearance test for each deck | 2 |
+| Inspector on all legs, before and after: nothing in the train, no new row. A picture of each crossing type, front and both windows | 2 |
 | Two other places: Zürich line at 20 and 78 km | 2, 3 |
-| Frame rate at Wakefield (north, -13,572) and Lawrence (north, -40,155), moving train | 2, 3 |
+| Frame rate at Wakefield (km 24.8) and Lawrence (km 51.4), moving train | 2, 3 |
 | Land without holes near Allston, both legs | Only if you touch terrain code |
 
 Not necessary: photos of all stops, night, the scorer.
 
 ## How to stand at a place on this ride
 
-The ride is not on the world loop, so `ride-sweep.mjs` does not reach it. Write a saved ride before the page loads (`localStorage`, key `chill-window:journey-progress:v2`):
+The ride is not on the world loop, so `ride-sweep.mjs` does not reach it. The inspector goes there, with the built site and without sound:
 
-```js
-{ routeDistanceM: 35704490 - d, visitedStationIds: ['boston-south'], backgroundTrack: null,
-  boston: { route: 'allston-reading-ptc-v1', stage: 'west', d, direction: 1, carry: 0, next: 164,
-            phase: 'cruising', speedMs: 5, dwell: 0, hold: false } }
+```sh
+npm run build
+node tools/station-refs/suspects.mjs --line boston-south --at 48.66,0 --open 1          # km from Boston South, metres left of the line
+node tools/station-refs/suspects.mjs --line boston-south --at 48.66,0 --sheet /tmp/line  # from above, from the train, satellite
 ```
 
-`d` is metres from Boston South. On the way to Allston `stage` is `west` and `d` lies between 850 and 5,614. After the change of ends `stage` is `north`, `direction` is -1, and `d` falls to -182,697 at Portland. A wrong value starts the ride at Boston without a message, so read the distance on the screen first.
-
-Places for heights and bridges, all `north`: Charles bridge 4,950 · Cambridge 3,300 · Reading -16,800 · Merrimack bridge at Haverhill -50,300 · Wells -132,000 · Fore River bridge at Portland -180,700.
+Places for heights and bridges, in km: Charles bridge 6.3 · Cambridge 7.9 · Reading 28.0 · Merrimack bridge at Haverhill 61.5 · Wells 143.2 · Fore River bridge at Portland 191.9.
 
 ## Done means
 

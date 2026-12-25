@@ -1,6 +1,6 @@
 # Tools for one area
 
-The scripts of rounds 1 and 2 of [`area-design`](../../../.agents/skills/area-design/SKILL.md), and their traps. The head of each script gives its inputs and the `osmium` filters. Order of use is top to bottom. The last column lists what you must still change in the code for another area.
+The scripts of rounds 1 and 2 of [`area-design`](../../../.agents/skills/area-design/SKILL.md), and their traps. After each script that writes land, streets, crossings or houses of a line, compare the inspector before and after ([`CHECKS.md`](CHECKS.md)): it reads the generated files, so it needs no bake. The head of each script gives its inputs and the `osmium` filters. Order of use is top to bottom. The last column lists what you must still change in the code for another area.
 
 | Script or rule | Input | Output | Still fixed to one place |
 | --- | --- | --- | --- |
@@ -30,8 +30,11 @@ The scripts of rounds 1 and 2 of [`area-design`](../../../.agents/skills/area-de
 | `node tools/station-refs/lib/lines.mjs` | Line settings, the files above | `src/generated/lines/index.ts`. The game reads this index | Nothing. Run it after each change |
 | `node tools/station-refs/coast.mjs ID COAST.json` | Overpass answer for `way["natural"="coastline"]` round the stop, with `out geom` | Sea areas in `water` of the kit, and `seas`, their number | A kit without its sea: a harbour is a coastline in OSM, not a water area. Done for Boston South |
 | `python tools/station-refs/estuary.py LINE PROFILE COVER [COAST]` | Traced rail, OSM land areas, coastline | The `COVER` of `legscape.py` with the water that the line crosses, also at a tidal mouth | Needs `shapely`. First uses: [Penn](new-york-penn.md) and [New Haven](new-haven-providence.md) |
-| `node tools/station-refs/suspects.mjs ID` | The kit, its street graph | Round 4: a list of odd places, with `--sheet` beside satellite pictures | Nothing. See [`CHECKS.md`](CHECKS.md), "Suspicious places" |
-| `node tools/station-refs/suspects.mjs --line FROM_STATION\|all` | The open legs as the game builds them (`lib/openLine.mjs`) | Round 4: odd places between the stations, the worst first; `--open N` stands at one in the game | Nothing. See [`CHECKS.md`](CHECKS.md), "Suspicious places of the open line" |
+| `node tools/station-refs/suspects.mjs ID` | The kit, its street graph | Round 4: a list of odd places, with `--sheet` beside satellite pictures | Nothing. See [`CHECKS.md`](CHECKS.md), "Suspicious places of a station" |
+| `node tools/station-refs/suspects.mjs --line FROM_STATION\|all` | The open legs as the game builds them (`lib/openLine.mjs`) | Every round: faults between the stations, the worst first; `--open N` stands at one in the game | Open legs only. See [`CHECKS.md`](CHECKS.md), "The inspector of the open line" |
+| `node tools/station-refs/corridorCheck.mjs --levels ID` | `levels/ID.out.json.gz` | Steps and low crossings in streets with LiDAR heights, in under 1 s | Boston South is the only station with such a file |
+| `uv run tools/station-refs/portland/crossings.py`, then `node tools/station-refs/portland/towns.mjs --roads` | OSM extract, 3DEP 1 m ground, the rail of the game | `towns/northCrossings.ts` and `coastCrossings.ts`: 263 bridges, underpasses and level crossings past Boston | That line only. Run `towns.mjs` after it, or streets lie twice |
+| `node tools/asset-studio/build-leg-landmarks.mjs --leg LINE` | Blender script of the leg | Landmark models of the open line, `src/generated/lines/<LINE>/landmarks/`. Rules: [`station-craft`](../../../.agents/skills/station-craft/SKILL.md) | Add the leg to `LEGS` in the script |
 | `gardenCover` in `public/stations/<id>.json` | Your eye | Open ground of a small town is garden, not paving | Set by hand, from the built share of the blocks. Innsbruck: 0.35 at the median within 800 m of the stop, 0.14 at 2 km; with 0.35 only the dense centre keeps its paving. Sargans has 0.3 |
 | `maxSlope` in `makePlacer` (`StationSurroundings.ts`) | Ground of the kit | No house of a kit on a cliff | On for each station with a ground grid coarser than 75 m. A 75 m survey shows real slopes, so its real houses stay. The boxes of ring C stand at made-up places: they follow the rule on each grid |
 | `node tools/station-packs/bake.mjs` | Kits, terrain files, lines | `public/packs/stations/<id>/` | Nothing. Same as `npm run packs:bake`. After a change of shared code add `--jobs 6`: 27 s in place of 98 s. It bakes every station and keeps the ones that did not change. The output is not committed; the build runs it |
@@ -98,6 +101,12 @@ Optional fields where the real tracks are not a pair at the usual distance:
 | `secondTrackUnder` | Range where the second track runs in a tunnel of its own. The game does not draw it there |
 | `trackside.fadeM` | Metres until the measured ground has full use at its start |
 | `trackside.roof` | Highest ground over a bore, by offset. Use it where the arrival line is level and the real one dips |
+| `startLiftM` | Height of the first stop over the general line, where the leg starts at a stop without a survey (Syracuse: 112 m) |
+| `profile.kitCoverM`, `kitEndCoverM` | Metres at the start or the end of the leg where the kit owns the covers. A tunnel of the map that ends there is left out. At Syracuse it removes a "tunnel" that is a flat road bridge |
+| `towns.buildingTags` | Use, roof shape and wall material of each house from its map tags. The USA lines use it |
+| `roads.skipDriveways` | Leaves out driveways and car park lanes |
+| `crossings.gradeSeparatedRoadsOnly` | A level crossing only where the map has one, and narrow shoulders on motorways. Without it a street that touches the line on the map becomes a crossing |
+| `crossings.mappedRiverBridges` | A river under the line takes its width from `towns.rivers`. With `gradeSeparatedRoadsOnly` it also keeps the water crossings, which that field leaves out |
 
 The kit tool writes `railMouths` (track ends at a mapped tunnel) and `railDecks` (long railway bridges with `layer` 2 or more). The height of a deck is **estimated**.
 All heights of one line must use one datum. `farskyline.py` and `legscape.py` read tiles that are only good to some metres.
@@ -171,7 +180,7 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 ## Streets beside the open line
 
 - The kit draws the streets within 2 km of the stop. `legroads.py` starts 14 m inside that circle, so the two overlap.
-- A street goes on over a tunnel of the line and at a level crossing of the map (`n/railway=level_crossing` in the same extract). At every other place it stops at the bed, also under a bridge of the line.
+- A street goes on over a tunnel of the line and at a level crossing of the map (`n/railway=level_crossing` in the same extract). At every other place this script stops it at the bed; `legcrossings.py` draws the part over or under the line. If only one of the two ran, the inspector shows `street-cut-by-line` and `street-ends-at-line`.
 - Up to 10.5 km the kit draws the bridges over the line, with 60 m of street behind each end. The tool leaves out 56 m there.
 - The map calls a short passage under the line a tunnel. The tool keeps it, up to the bed. It leaves out each other street tunnel.
 - A street of class tertiary or higher loses its paint where another one joins.
@@ -188,7 +197,7 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 
 **The line**
 - A point off the through track pulls the trace into a siding and out again. The loop adds kilometres and lays land and streets across the track. `openline.py` cuts it. Compare the traced length with the real rail distance; refuse a way over 1.4 times the length of the leg.
-- `lineRoads.test.ts` says that a street lies on the track: look for a fault of the traced line first.
+- `lineRoads.test.ts` or the inspector says that a street lies on the track: look for a fault of the traced line first.
 - The game line does not bend like the real one. A river or house 1.5 km out can fold onto the track, also from 3 km further on. Read ground, water and side distance at its place **in the game** (#523).
 
 **Crossings** (`legcrossings.py`)
@@ -207,7 +216,7 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 **Runs**
 - Two map extracts of different days give `Way ID twice`: run `osmium time-filter` on the merged file.
 - Bake a whole leg in one run. A part-leg run removes the real land of the rest.
-- Bake again after each change of the settings, and compare the counts before and after. The Sargans houses were baked 2,200 m wide while the file said 1,800 m, so the next bake took 4,900 houses away.
+- Bake again after each change of the settings, and compare the counts and the inspector before and after. The Sargans houses were baked 2,200 m wide while the file said 1,800 m, so the next bake took 4,900 houses away.
 - `profile.ts` of each line is in the first script, which is almost full. A new line loads its rail height late.
 
 ## Rules for data
@@ -219,11 +228,9 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 
 ## Still open
 
-1. Boston to Portland, and Sargans to Salzburg, have no road bridges over the line after their kits. `legcrossings.py` needs fine ground tiles for those lines; the builder is ready.
+1. Sargans to Salzburg has no road bridges over the line. `legcrossings.py` needs fine ground tiles for it; the builder is ready.
 2. `legcrossings.py` leaves out a street under the line with less than 1.6 m of height.
 3. The land beside a line loads at the start: about 12 KB gzip for each 80 km. Give each new line `scape.lazy`.
-4. Switzerland and Austria have an `EdgeStyle`. Each other country needs one from a cab video.
-5. **Pilot status on `providence-boston` (#581):**
-   - `tools/station-refs/corridorCheck.mjs` reports LiDAR interchange sharp steps (`> 0.2 m`, `> 25%`) and stacked crossing separations with ramp merge/split filtering (`boston-south`: 45 raw -> 19 `< 4.6 m`, 27 merge/split pairs filtered).
-   - `roadLevels.ts` differentiates painted steel (`cls <= 1`) vs concrete girders (`cls >= 2`) and clamps abrupt LiDAR bridge edge drops (`clampBridgeDrops`); `roadMarkingRules.ts` + `StationKitMaterials.ts` cover country dash pitch/duty/double centre + wear; `streetPropGeometry.ts` + `StationKitMaterials.ts` cover mast-arm signals with simple 18 s TSL phase cycling; `StationKitMaterials.ts` adds facade polish (0 extra textures, region/country-gated brick joints after cowork feedback); and `StationMotion.ts` adds `24 s` boot dwell, `adaptiveDwellSec`, and a `0–400 m` throat ramp.
-   - Still open: automated lateral road-to-map offset & 2 km 3D-to-SDF seam diff for open lines, country-specific European rail clearance thresholds, optional per-leg KTX2 facade atlases (with `legDownload.ts` + `check-asset-classes.mjs` registration), and `0–1.5 km` seat-view sheet comparison.
+4. Switzerland and Austria have an `EdgeStyle`. Each other country needs one from a cab video. It is only asked for when the station has a `trackside` block, so the stations in the USA bake without one and have no walls and fences from this rule.
+5. No script compares the side offset of a street with the map, or the seam at 2 km between 3D and painted streets.
+6. The clearances for road and rail bridges in Europe are not set: 6.1 m is the value of the USA.

@@ -71,7 +71,7 @@ flowchart LR
 ## Exact commands
 
 ```sh
-npx vitest run src/__tests__/core/mobileCompat.test.ts src/__tests__/core/pipelineWarmup.test.ts src/__tests__/ui/
+npx vitest run src/__tests__/core/mobileCompat.test.ts src/__tests__/core/pipelineWarmup.test.ts src/__tests__/core/iosStackSafety.test.ts src/__tests__/ui/
 npm run probe:boot
 ```
 
@@ -79,6 +79,7 @@ To prove a breaker, break the real thing: call `device.destroy()` for a loss (th
 
 ## Gotchas
 
+- **iPhone and iPad have a small call stack** (#586). A long chain of TSL nodes, or `push(...array)` and `Math.min(...array)` with some ten thousand values, ends the start with "Maximum call stack size exceeded", and only there. Wrap a long shader chain in `Fn()` with `toVar()`, and use `appendAll`, `arrayMin` and `arrayMax` from `src/core/stackSafe.ts`. `iosStackSafety.test.ts` checks both.
 - `src/debug/localDebugSession.ts` keeps saves in memory for `?debugControls=1`. A breaker flag written through it is gone after the reload. Write the flag to `localStorage` itself.
 - `pagehide` disposes the engine. Save before you call `location.reload()`.
 - `onMissingCode` in `src/core/appVersion.ts` also reloads once after a release. Two reload guards must not start each other.
