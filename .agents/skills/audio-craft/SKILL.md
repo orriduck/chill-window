@@ -1,0 +1,104 @@
+---
+name: audio-craft
+description: Rules for every sound of Chill Window - train bed, spaces (tunnel, viaduct, canopy), rain on glass, car-body creaks, station ambience, chimes, foley and background music. Load it before you add, change, tune or judge anything in src/audio/ or the signals that Engine.ts sends to it.
+---
+
+# Audio craft
+
+The rider sits in a closed, quiet cabin. Sound must tell where the train is and never ask for attention. When you doubt a level, take the lower one.
+
+**Status.** Rows marked *#588* come with the audio pilot. Until it is merged, `main` has the old state in the last column.
+
+| Rule | State | Before |
+| --- | --- | --- |
+| Spaces by impulse response | *#588* | Noise through a 112 Hz band-pass (84 Hz under the sea) and a lower cabin low-pass in tunnels |
+| Car-body creaks | *#588* | None |
+| Rain follows speed and wind | *#588* | One fixed band, mono, behind the 840 Hz cabin filter |
+| Station ambience | *#588* | None |
+| Silent start, entry click, two sliders | On `main` | |
+
+## File map
+
+| File | Holds |
+| --- | --- |
+| `src/audio/Soundscape.ts` | The node graph, `update()` once per frame, the 2.5 s look-ahead scheduler, chimes, foley, music |
+| `src/audio/audioEntryControl.ts` | The entry click, `?mute=1`, sliders that try again after a refused start |
+| `src/audio/radioChannels.ts` | The four background tracks |
+| `src/core/Engine.ts` | Fills one reused `TrainAudioMotion` per frame. The only place that reads the world for sound |
+| `src/stations/StationMotion.ts` | Speed, acceleration, phase, distance to the stop |
+
+`Soundscape.ts` is long. Put a new sound source in its own file in `src/audio/`: a pure function from `TrainAudioMotion` to plain numbers, and a small class for the nodes.
+
+## 1. Native Web Audio only
+
+- No Tone.js, Howler or any other audio library. No WASM. No audio file, also not as base64.
+- Make every sound from oscillators, seeded noise and filters. A seeded sound is the same in each run and can be tested.
+- Build nodes once in `startGraph()`. Per frame, only move `AudioParam`s with `setTargetAtTime`. No node and no object per frame.
+- One-shot sounds make their own nodes, stop them, and let them go. Give each kind a shortest gap between two sounds.
+- The scheduler runs on `setInterval`, never on `requestAnimationFrame`: the ride goes on in a hidden tab.
+
+## 2. Spaces: impulse responses, not filters
+
+A tunnel is heard through its echo. Do not imitate one with a resonant filter, a sine, or a lower cut-off.
+
+- One wet bus. One short, seeded impulse response for each of `tunnel`, `viaduct` and `canopy`. `open` is the dry sound alone.
+- **One `ConvolverNode` holds one response, and a new `buffer` on a sounding node clicks.** So each response has its own node, and the sends in front of them crossfade. All three return on the shared wet bus.
+- The weights come from the world: tunnel, bridge, snow shed, distance to the platform. On a measured line `viaductFactor` is always 0: its bridges are in the crossing data (`bridgeUnderLine()` in `src/world/crossings.ts`, *#588*). A closer space takes the weight first: tunnel, then canopy, then viaduct. The sum never passes 1.
+- Send the outside train sounds only. Music, HVAC and foley stay dry: they are in the cabin.
+- The wet bus returns **before** the cabin low-pass. In the cabin the echo is dull, outside it is clear.
+- Keep a response under 1.6 s, and the time to make all of them under 30 ms: they are made inside the entry click.
+- When a space gets its response, delete the filter or the gain that imitated it in the same PR.
+
+## 3. Car-body creaks
+
+- A creak needs a cause: a sharp change of the curve force, the last metres of braking, or a switch.
+- Use the *change* of `speed² × curvature`. A long, even curve is silent.
+- Band-pass 180 to 900 Hz, 40 to 160 ms, its peak about as high as the mean level of the ride. A fixed level does not work: heard at a stand, it is lost at 180 km/h. A rider should notice it at the third one, not at the first.
+- One shared gap for all causes, plus a longer gap for each cause. Vary pitch, length and side from a seed. Two equal creaks in a row sound like a fault. The ride from Zürich to Salzburg gives about one in five minutes.
+- **There is no list of switch positions by route metre.** `networkSwitches()` finds them inside the track tool, at laying time. Until the track tool gives such a list, the switch cause is the rail clack in the station throat. Do not write a second list by hand.
+
+## 4. Rain on glass
+
+- Rain hits the glass of the cabin. Do not send it through the filter for outside sounds: at 840 Hz nothing of it is left.
+- Speed makes it brighter and denser. The windward window is brighter and denser than the lee window.
+- Pan by the direction of the wind against the *view*: at a window seat the train's side is in front of the rider, not at one ear.
+- **The game has no wind signal.** Weather is a preset, and leaves move by a clock. The crosswind comes from the heading and one fixed wind direction. If the weather gets a real wind, use that and delete the fixed one.
+- Tunnel, snow shed and canopy fade the rain smoothly. No step at the portal.
+
+## 5. Station ambience
+
+- A very quiet hall bed. It rises while the train slows into the stop, opens up with the doors, and goes when the train leaves.
+- It follows distance, speed and door state together. A train that passes at speed must not hear it.
+- No speech, no announcement, no recorded crowd.
+
+## 6. Never break
+
+- **Silent before the entry click.** No sound, and no unlocked context, before it. `src/__tests__/core/mutedPreview.test.ts` guards it.
+- `?mute=1` never makes an `AudioContext`.
+- The entry click starts the train sound only. Music is off until the rider picks a track.
+- Two sliders, "rails" and "radio", are the only level controls. No mute button, no switch for one effect. A new train sound follows the rails slider down to silence.
+- Master: compressor, then limiter. Peak stays under 0.99.
+
+## Exact commands
+
+```sh
+npx vitest run src/__tests__/core/soundscape.test.ts src/__tests__/core/mutedPreview.test.ts
+npm run typecheck && npm run build && npm run check:budgets
+```
+
+**Judge without sound.** An agent never plays audio on a shared machine. Load `Soundscape` on the dev server with `window.AudioContext` replaced by an `OfflineAudioContext`, step it with `suspend()`, and read levels and bands from the result. Report numbers: level per scene in dB, energy per band, left against right, creaks per minute. Say in the PR that nobody has heard it, and give the steps to listen.
+
+**Listen (a person).** `npm run dev`, then `http://127.0.0.1:5173/?debugControls=1`. Enter the ride and use `window.__chillControls.run([{ op: 'weather', value: 'rain' }])`. Use headphones for rain and spaces. `window.__CHILL_WINDOW_ENGINE__.getAudioDiagnostics()` shows the live values.
+
+## Gotchas
+
+- `setTargetAtTime` never reaches its target. Read targets from the mix, not from `param.value` just after a call.
+- A `ConvolverNode` scales its response by itself (`normalize`). Set levels on the sends, not in the response.
+- Boston to Portland reports `curvature` 0 and `viaductFactor` 0 (`WorldSpline.sampleLocal`). Curve creaks and the viaduct space stay silent there.
+- A test with a fake `AudioContext` proves the wiring. It says nothing about the sound.
+
+## Open gaps
+
+- A route list of switches from the track tool.
+- A wind signal in the weather.
+- Curvature and bridges on the line to Portland.

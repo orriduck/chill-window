@@ -53,6 +53,26 @@ Lights, seats, coffee, journal, window blinds, berth curtains, compartment doors
 - One tea service and one journal in each carriage. No second notebook or pen baked into `tea-service.glb`.
 - Lamps change intensity and emission only.
 
+## Stage 5b — Secondary motion: formulas, no physics engine
+
+**State: planned.** Today the car body rolls by a sine of the clock (`swayPhase` in `src/train/TrainConsist.ts`), the drink in the cup does not move, and the blinds have no cord. No formula below is in the code yet.
+
+- **No rigid-body engine, in WASM or JavaScript:** no Bullet or `ammo.js`, no Cannon, no Rapier. Each costs download size and frame time, and gives another ride each time.
+- Only three kinds of motion, and each one has a small formula:
+
+| Part | Model | Driven by |
+| --- | --- | --- |
+| Car body on its bogies | Second-order spring for roll, pitch and side sway | Side force `speed² × curvature`, `accelerationMs2` |
+| Drink in a cup | Pendulum with two angles; the surface tilts, the cup stands still | The same two forces, seen from the car |
+| Cord of a blind | Verlet chain of 4 nodes at most, the top one fixed | The movement of the car body |
+
+- **Input is `StationMotion` and the curvature of `WorldSpline`,** never the clock or `Math.random()`. The same ride gives the same movement.
+- Step at a fixed 1/90 s inside the frame, 5 steps at most. Then 45 fps and a slow frame give the same result. After a jump, a pause or a new origin, set the state to rest.
+- Speed and curvature jump at some joins of the line. Limit the force before the spring, or the car kicks.
+- **The camera takes the same roll as the car.** Otherwise the cabin swims around the rider. Keep the roll under 0.6°, and stop it for `prefers-reduced-motion`.
+- No new object per frame, no light, no new shader. One matrix or one uniform for each part. The clearance box of the train (`npm run packs:bake`) still holds at full roll.
+- **Replace, do not add.** The PR that brings the spring deletes `swayPhase` and the fixed transform of each part it moves. No switch between old and new.
+
 ## Stage 6 — Build, Content-Hash & Static CI Gates
 
 ```sh
