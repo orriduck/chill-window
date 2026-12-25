@@ -185,8 +185,12 @@ export function openingOf(c: Crossing): [number, number] {
 /** Height of the land with the streets that cross the line cut in or banked up. */
 export function applyCrossings(y: number, s: number, lat: number, railY: number): number {
   const at = near(s)
-  if (!at) return y
-  const { past, list } = at, inBed = lat > -BED_LEFT_M && lat < BED_RIGHT_M
+  return at ? applyCrossingsList(y, at.past, lat, railY, at.list) : y
+}
+
+/** Shared terrain grading for any list of crossings around `past` (used by both measured lines and Portland/Maine coast). */
+export function applyCrossingsList(y: number, past: number, lat: number, railY: number, list: readonly Crossing[]): number {
+  const inBed = lat > -BED_LEFT_M && lat < BED_RIGHT_M
   let low = -Infinity, high = Infinity
   for (const c of list) {
     if (past < c.from - c.reachM || past > c.to + c.reachM) continue
@@ -222,11 +226,62 @@ export function applyCrossings(y: number, s: number, lat: number, railY: number)
 /** Whether a fence or railing beside the line has a gap here: a level crossing, or a bridge of the line with its own railing. */
 export function crossingBreaksFence(s: number): boolean {
   const at = near(s)
-  return at !== null && at.list.some((c) => {
+  return at !== null && crossingBreaksFenceInList(at.past, at.list)
+}
+
+export function crossingBreaksFenceInList(past: number, list: readonly Crossing[]): boolean {
+  return list.some((c) => {
     if (c.kind === 'over' || c.low) return false
     const [a, b] = c.kind === 'level' ? [-1, 1].map((f) => f * (c.halfM + 1.5) * crossingSkew(c)) : openingOf(c)
-    return [-BED_LEFT_M, BED_RIGHT_M].some((lat) => { const d = at.past - crossingAt(c, lat).past; return d > a - 2 && d < b + 2 })
+    return [-BED_LEFT_M, BED_RIGHT_M].some((lat) => { const d = past - crossingAt(c, lat).past; return d > a - 2 && d < b + 2 })
   })
+}
+
+type PortlandCrossingLeg = 'coast' | 'north'
+const portlandCrossings = new Map<PortlandCrossingLeg, { list: Crossing[]; cells: Map<number, Crossing[]> }>()
+let portlandCrossingsVer = 0
+
+export function portlandCrossingsVersion(): number {
+  return portlandCrossingsVer
+}
+
+/** Registers lazily-loaded Portland/Maine coast crossings for terrain grading, fence breaks, and deduplication. */
+export function registerPortlandCrossings(leg: PortlandCrossingLeg, data: CrossingData, toGame: (m: number) => number): Crossing[] {
+  const existing = portlandCrossings.get(leg)
+  if (existing) return existing.list
+  const list = decodeCrossings(data, toGame)
+  for (const [past, a, b] of data.wideSpans ?? []) {
+    const middle = toGame(past), c = list.find((o) => o.kind === 'under' && Math.abs(o.points[o.mid].past - middle) < 0.5)
+    if (!c) continue
+    const start = toGame(a), end = toGame(b)
+    c.span = [start - c.points[c.mid].past, end - c.points[c.mid].past]
+    c.from = Math.min(c.from, start)
+    c.to = Math.max(c.to, end)
+  }
+  const cells = new Map<number, Crossing[]>()
+  for (const c of list) for (let k = Math.floor((c.from - c.reachM) / CELL_M); k <= Math.floor((c.to + c.reachM) / CELL_M); k++) cells.set(k, [...(cells.get(k) ?? []), c])
+  portlandCrossings.set(leg, { list, cells })
+  portlandCrossingsVer++
+  return list
+}
+
+export function portlandCrossingsOf(leg: PortlandCrossingLeg): readonly Crossing[] {
+  return portlandCrossings.get(leg)?.list ?? []
+}
+
+export function applyPortlandCrossings(y: number, leg: PortlandCrossingLeg, past: number, lat: number, railY: number): number {
+  const list = portlandCrossings.get(leg)?.cells.get(Math.floor(past / CELL_M))
+  return list ? applyCrossingsList(y, past, lat, railY, list) : y
+}
+
+export function portlandCrossingBreaksFence(leg: PortlandCrossingLeg, past: number): boolean {
+  const list = portlandCrossings.get(leg)?.cells.get(Math.floor(past / CELL_M))
+  return list ? crossingBreaksFenceInList(past, list) : false
+}
+
+export function portlandHasCrossing(leg: PortlandCrossingLeg, past: number, kind: CrossingKind, marginM = 18): boolean {
+  const list = portlandCrossings.get(leg)?.cells.get(Math.floor(past / CELL_M))
+  return Boolean(list?.some((c) => c.kind === kind && Math.abs(c.points[c.mid].past - past) < marginM))
 }
 
 const MAST_CLEAR_M = 1.5

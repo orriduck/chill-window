@@ -1,4 +1,5 @@
 import type { Vector3 } from 'three/webgpu'
+import { applyPortlandCrossings, portlandCrossingBreaksFence } from '../../crossings'
 import { bostonBank, bostonGeo, bostonTunnel, SOUTH_RAIL_Y, SOUTH_S } from '../BostonDeparture'
 import { split, west, type Leg } from './track'
 import { coastLand, northLand, portlandGeometry as rail } from './geometry'
@@ -81,6 +82,8 @@ const BALLAST_FOOT_M = 0.58
 /** Track side, foot of the ballast, ditch bed and field side, on columns of the terrain mesh. */
 const DITCHES = [[0, -4, -7.5, -11.5], [4, 7.5, 11.5, 18]]
 
+/** Brings the start of both legs, 7.2 km before Boston South, to a positive distance. */
+const LEAD_M = 8_000
 /** Within this distance of the switch both legs are in the world. */
 export const FORK_REACH_M = 12_000
 
@@ -191,6 +194,10 @@ export class PortlandRoute {
 
   stationFence(s: number, side: -1 | 1): boolean {
     if (this.works(SOUTH_S - s).crossing(SOUTH_S - s) || this.bridge(s)) return false
+    const d = SOUTH_S - s
+    if (this.onCoast(d) || (this.alignment === 'north' && d < rail.toe)) {
+      if (portlandCrossingBreaksFence(this.onCoast(d) ? 'coast' : 'north', s - SOUTH_S + LEAD_M)) return false
+    }
     if (this.alignment === 'west' && SOUTH_S - s < CITY_WALLS_M) return false
     const site = this.siteAt(s), blocked = site && stationStrips[site.pack!]?.fence[side]
     if (!blocked) return false
@@ -253,10 +260,16 @@ export class PortlandRoute {
     const [track, foot, bed, field] = DITCHES[lateralM < 0 ? 0 : 1], between = (a: number, b: number) => (lateralM - a) / (b - a)
     // An embankment sheds its water without a ditch.
     const level = Math.min(1, Math.max(0, ground - trackElev + 2))
-    if (between(track, field) <= 0 || between(track, field) >= 1 || level === 0 || this.tunnel(s) > 0) return ground
-    const shoulder = Math.max(0, ground - trackElev + BALLAST_FOOT_M)
-    const drop = between(track, foot) < 1 ? shoulder * between(track, foot)
-      : between(foot, bed) < 1 ? shoulder + (DITCH_M - shoulder) * between(foot, bed) : DITCH_M * between(field, bed)
-    return ground - drop * level * (1 - crossing) * (1 - bridge) * this.ditchShare(s, lateralM < 0 ? -1 : 1)
+    let shaped = ground
+    if (between(track, field) > 0 && between(track, field) < 1 && level > 0 && this.tunnel(s) <= 0) {
+      const shoulder = Math.max(0, ground - trackElev + BALLAST_FOOT_M)
+      const drop = between(track, foot) < 1 ? shoulder * between(track, foot)
+        : between(foot, bed) < 1 ? shoulder + (DITCH_M - shoulder) * between(foot, bed) : DITCH_M * between(field, bed)
+      shaped = ground - drop * level * (1 - crossing) * (1 - bridge) * this.ditchShare(s, lateralM < 0 ? -1 : 1)
+    }
+    if (this.onCoast(d) || (this.alignment === 'north' && d < rail.toe)) {
+      return applyPortlandCrossings(shaped, this.onCoast(d) ? 'coast' : 'north', s - SOUTH_S + LEAD_M, lateralM, trackElev)
+    }
+    return shaped
   }
 }

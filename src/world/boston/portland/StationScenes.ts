@@ -1,4 +1,5 @@
 import { InstancedMesh, Mesh, Vector3, type Group, type Object3D } from 'three/webgpu'
+import { portlandHasCrossing } from '../../crossings'
 import type { WorldSpline } from '../../WorldSpline'
 import { HouseFootprints, setLegHouses } from '../../stations/houseFootprints'
 import { setLineJoins } from '../../lineJoins'
@@ -138,6 +139,17 @@ async function loadModel(url: string) {
 async function load(site: Site, spline: WorldSpline): Promise<{ root: Group; corridor?: Record<string, number[][]> } & Partial<Footprints>> {
   const id = site.pack!, plan = plans[`./stationPlans/${id}.json`]
   if (site.feature) {
+    const legKey = site.coast ? 'coast' : 'north'
+    const past = -site.d + 8_000
+    // Level crossings and street underpass rail bridges are rendered by LegTowns/legCrossings with full road approaches & US hardware.
+    if (site.feature.width && portlandHasCrossing(legKey, past, 'level', 28)) {
+      const { Group } = await import('three/webgpu')
+      return { root: new Group() }
+    }
+    if (site.feature.span && portlandHasCrossing(legKey, past, 'under', site.feature.span / 2 + 12)) {
+      const { Group } = await import('three/webgpu')
+      return { root: new Group() }
+    }
     const { buildLineStructure } = await import('./lineStructures')
     return { root: buildLineStructure(id, site.d, site.feature, site.coast === true) }
   }

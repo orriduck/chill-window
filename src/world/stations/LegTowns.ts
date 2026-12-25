@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { legLakeOverStop, legLineAt, legScapeCover, legScapeStopS } from '../legScape'
 import type { GreatBridge, LegLandmark, MeasuredLine, TownData } from '../measuredLine'
-import { crossingsOf, mouthsOf, type Crossing, type CrossingData, type TunnelMouth } from '../crossings'
+import { crossingsOf, decodeCrossings, mouthsOf, portlandCrossingsVersion, type Crossing, type CrossingData, type TunnelMouth } from '../crossings'
 import { evaluateElevation, evaluateTrack2LateralOffset } from '../WorldSpline'
 import { HouseFootprints, setLegHouses, stopGroundNear } from './houseFootprints'
 import { buildGreatBridge } from './greatBridge'
@@ -60,6 +60,10 @@ export interface TownLine {
   alpine?: true
   /** Bridges, underpasses and level crossings of the streets. */
   crossings?: CrossingData
+  /** Lazy-loaded crossing data (keeps per-leg crossings out of initial JS). */
+  loadCrossings?: () => Promise<CrossingData>
+  /** Whether overhead catenary wires run above the tracks (adds wire-protection screens on overbridges). Defaults to true. */
+  electrified?: boolean
   greatBridges?: readonly GreatBridge[]
   /** Dedicated per-leg landmark GLBs mounted in place of generic towns.ts boxes. */
   landmarks?: () => Promise<readonly LegLandmark[]>
@@ -256,7 +260,7 @@ export class LegTowns {
       this.load(line, toGame)
       return
     }
-    const frame = `${this.spline.getAnchorS()}:${this.spline.getRebaseVersion?.() ?? 0}:${stationKitTerrainVersion()}`
+    const frame = `${this.spline.getAnchorS()}:${this.spline.getRebaseVersion?.() ?? 0}:${stationKitTerrainVersion()}:${portlandCrossingsVersion()}`
     if (frame !== this.frame) {
       this.clear()
       this.grassPieces.clear()
@@ -289,11 +293,17 @@ export class LegTowns {
   private load(line: TownLine, toGame: (surveyPastM: number) => number): void {
     if (this.loading || performance.now() < this.retryAt) return
     this.loading = true
-    void Promise.all([line.towns!(), line.roads?.(), line.crossings && import('./legCrossings'), line.landmarks?.()]).then(
-      ([d, roads, builder, landmarks]) => {
+    void Promise.all([
+      line.towns!(),
+      line.roads?.(),
+      line.loadCrossings?.() ?? Promise.resolve(line.crossings),
+      (line.crossings || line.loadCrossings) && import('./legCrossings'),
+      line.landmarks?.()
+    ]).then(
+      ([d, roads, crossingData, builder, landmarks]) => {
         if (line !== this.line) return
         this.roads = roads ? decodeRoads(roads, toGame) : null
-        this.crossings = crossingsOf(line.crossings)
+        this.crossings = line.crossings ? crossingsOf(line.crossings) : crossingData ? decodeCrossings(crossingData, toGame) : []
         this.mouths = mouthsOf(line.crossings)
         this.builder = builder ?? null
         this.clearings = this.roads && withCrossings(this.roads, this.crossings)
@@ -490,11 +500,12 @@ export class LegTowns {
     const railY = (past: number) => this.spline.sampleLocal(baseS + past).worldPos.y, track2 = (past: number) => evaluateTrack2LateralOffset(baseS + past)
     const stream = (position: number[], index: number[], flow: number[]) => this.add(tile, waterMesh(waterGeometry(position, index, flow), this.line?.alpine ? 'river' : 'creek', `LegStream_${k}`))
     const steelBridges = isBrickCountry(lineCountry(this.line))
+    const electrified = this.line?.electrified
     for (const c of this.crossings) {
       const { past } = c.points[c.mid]
       if (past < from || past >= from + TILE_M) continue
       yield
-      this.builder?.buildCrossing(streets, c, this.crossings, { world, railY, track2, ground, anchor, dryM: Math.max(dryM, lakeY(baseS + past)), steelBridges, stream: riverSpot(baseS + past, 0) ? undefined : stream })
+      this.builder?.buildCrossing(streets, c, this.crossings, { world, railY, track2, ground, anchor, dryM: Math.max(dryM, lakeY(baseS + past)), steelBridges, electrified, stream: riverSpot(baseS + past, 0) ? undefined : stream })
     }
     for (const m of this.mouths) {
       if (m.past < from || m.past >= from + TILE_M || (m.kind === 'stairs' && houses.some((h) => Math.hypot(h.past - m.past, h.lateralM - m.lat) < Math.max(h.lengthM, h.widthM) / 2 + STAIR_CLEAR_M))) continue

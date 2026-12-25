@@ -157,6 +157,57 @@ const TRACK_CLS = 11, MARKED_CLASS = 4, ONEWAY_BIT = 16, JUNCTION_BIT = 32, OWN_
 const ROAD_REACH_M = 700, ROAD_STEP_M = 60, ROAD_FLAT_M = 0.8, ROAD_UNIT = { alongM: 0.5, sideM: 0.5 }
 /** The streets of a station plan end here, so both overlap by some metres. */
 const ROAD_STATION = { along: 322, side: 132 }
+const SAME_STREET_M = 1.6, LAP_M = 4
+
+function loadHeldCrossings(leg) {
+  const path = join(OUT, `${leg}Crossings.ts`)
+  if (!existsSync(path)) return []
+  const text = readFileSync(path, 'utf8')
+  const firstM = Number(text.match(/firstM:\s*([-\d.]+)/)?.[1] ?? 0)
+  const b64 = text.match(/data:\s*'([^']+)'/)?.[1]
+  if (!b64) return []
+  const b = Buffer.from(b64, 'base64'), streets = []
+  let start = 0
+  for (let i = 0; i < b.length;) {
+    const head = b[i], count = b[i + 3]
+    start += b.readUInt16LE(i + 9)
+    let along = start, side = b.readInt16LE(i + 11)
+    i += 15
+    const pts = [[firstM + along * 0.5, side * 0.5]]
+    for (let k = 1; k < count; k++, i += 3) {
+      along += b.readInt8(i)
+      side += b.readInt8(i + 1)
+      pts.push([firstM + along * 0.5, side * 0.5])
+    }
+    if ((head & 3) !== 3) {
+      let minA = Infinity, maxA = -Infinity, minS = Infinity, maxS = -Infinity
+      const run = [0]
+      for (let k = 0; k < pts.length; k++) {
+        const [a, s] = pts[k]
+        if (a < minA) minA = a; if (a > maxA) maxA = a
+        if (s < minS) minS = s; if (s > maxS) maxS = s
+        if (k > 0) run.push(run[k - 1] + Math.hypot(a - pts[k - 1][0], s - pts[k - 1][1]))
+      }
+      streets.push({ pts, run, minA, maxA, minS, maxS, total: run.at(-1) })
+    }
+  }
+  return streets
+}
+
+function coveredByCrossing(along, side, streets) {
+  for (const st of streets) {
+    if (along < st.minA - 2 || along > st.maxA + 2 || side < st.minS - 2 || side > st.maxS + 2) continue
+    let bestD = Infinity, bestAt = 0
+    for (let k = 1; k < st.pts.length; k++) {
+      const [ax, ay] = st.pts[k - 1], [bx, by] = st.pts[k], dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy
+      const t = len2 > 1e-9 ? Math.max(0, Math.min(1, ((along - ax) * dx + (side - ay) * dy) / len2)) : 0
+      const d = Math.hypot(along - ax - dx * t, side - ay - dy * t)
+      if (d < bestD) { bestD = d; bestAt = st.run[k - 1] + t * Math.sqrt(len2) }
+    }
+    if (bestD < SAME_STREET_M && bestAt > LAP_M && bestAt < st.total - LAP_M) return true
+  }
+  return false
+}
 
 function mappedRoadWidth(way, cls) {
   const w = Number.parseFloat(String(way.width ?? '').replace(',', '.'))
@@ -192,6 +243,7 @@ const pike = new Set([8651186, 8640461, 1312526591, 8645007, 86479053, 122145551
   1328696701, 26404831, 138749275, 263264144, 1452782157, 834057750, 834057749])
 function bakeRoads(leg, north, s) {
   const rows = []
+  const held = loadHeldCrossings(leg)
   const llKey = ([lon, lat]) => `${lon.toFixed(6)},${lat.toFixed(6)}`
   for (const piece of pieces.filter(p => p.leg === leg)) {
     const { lat: lat0, lon: lon0 } = piece.points[0], kx = EARTH_M * Math.cos(lat0 * Math.PI / 180)
@@ -253,7 +305,8 @@ function bakeRoads(leg, north, s) {
         const bed = side > 0 ? side < CLEAR_M.right - 2 + half : -side < CLEAR_M.left - 2 + half
         const station = sitesHere.some(site => Math.abs(along + site.d) < (site.groundFit ? ROAD_STATION.along : HALL_M) && Math.abs(side) < (site.groundFit ? ROAD_STATION.side : HALL_M))
         const inModel = !north && pike.has(way.id) && at.journey < 8330 && Math.abs(side) < 199
-        if (outside || bed || station || inModel) { close(); continue }
+        const done = held.length > 0 && coveredByCrossing(along, side, held)
+        if (outside || bed || station || inModel || done) { close(); continue }
         if (run.length > 0 && plain[di] !== runPlain) {
           const last = run.at(-1)
           close()

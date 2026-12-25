@@ -46,9 +46,10 @@
   "crossings": {
     "source": "3dep",
     "groundCredit": "USGS 3DEP 1 m, NAVD88",
-    "over": [[4100, 110000]],
-    "under": [[14800, 110000]],
+    "over": [[4030, 118600]],
+    "under": [[6400, 118600]],
     "subways": [],
+    "underM": {"street": 4.8, "lane": 4.2, "path": 3.0, "water": 3.5},
     "gradeSeparatedRoadsOnly": true
   },
   "roads": {"widths": "mapped", "tracksM": 160, "skipDriveways": true, "fromM": 4030, "toM": 120200, "reachM": [[0, 580], [120200, 580]]}

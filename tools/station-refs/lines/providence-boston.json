@@ -60,6 +60,7 @@
       ]
     ],
     "subways": [],
+    "underM": {"street": 4.8, "lane": 4.2, "path": 3.0, "water": 3.5},
     "gradeSeparatedRoadsOnly": true,
     "mappedRiverBridges": true,
     "trackSpacingM": 4.2
