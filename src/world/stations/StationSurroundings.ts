@@ -612,6 +612,7 @@ interface ActiveKit {
   ringStats: Record<KitMeshGroup, StationKitRingStat>
   placements: KitPlacement[]
   roadPaint: { zebra: number; centre: number; lane: number; dashPitch: number; dashDuty: number; doubleCentre: boolean; sleeper: number }
+  brickShare: number
   sleeperKind: SleeperKind
   reveal: number
   releasing: boolean
@@ -931,6 +932,7 @@ export class StationSurroundingsSystem {
     const country = GLOBAL_STATIONS[getStationIndexById(id) - 1]?.country
     const sleeperKind = sleeperKindForFamily(signalFamilyForCountry(country))
     const roadPaint = { ...roadMarkingColours(country), sleeper: new THREE.Color(SLEEPER_PATTERN_COLOUR[sleeperKind]).getHex() }
+    const brickShare = country === 'USA' || country === 'Canada' || country === 'United Kingdom' ? 1 : 0
     const kit: ActiveKit = {
       key,
       id,
@@ -966,6 +968,7 @@ export class StationSurroundingsSystem {
       ringStats: emptyStats(),
       placements: [],
       roadPaint,
+      brickShare,
       sleeperKind,
       reveal: 0,
       releasing: false,
@@ -1080,6 +1083,7 @@ export class StationSurroundingsSystem {
       mesh.matrixAutoUpdate = false
       mesh.userData.kitReveal = kit.reveal
       mesh.userData.kitRoadPaint = kit.roadPaint
+      mesh.userData.kitBrickShare = kit.brickShare
       kit.ringMeshes.roads.push(mesh)
       kit.group.add(mesh)
     }
@@ -1186,6 +1190,7 @@ export class StationSurroundingsSystem {
           cm.updateMatrix()
           cm.userData.kitReveal = kit.reveal
           cm.userData.kitRoadPaint = kit.roadPaint
+          cm.userData.kitBrickShare = kit.brickShare
           if (typeof mesh.userData?.spanScale === 'number') cm.userData.kitSpanScale = mesh.userData.spanScale
           kit.ringMeshes.roads.push(cm)
           const tris = cg.index ? cg.index.count / 3 : cg.getAttribute('position').count / 3
@@ -1208,6 +1213,7 @@ export class StationSurroundingsSystem {
       mesh.updateMatrix()
       mesh.userData.kitReveal = kit.reveal
       mesh.userData.kitRoadPaint = kit.roadPaint
+      mesh.userData.kitBrickShare = kit.brickShare
       if (typeof mesh.userData?.spanScale === 'number') mesh.userData.kitSpanScale = mesh.userData.spanScale
       kit.ringMeshes[ring].push(mesh)
       if (isInst) {
@@ -1353,6 +1359,7 @@ export class StationSurroundingsSystem {
       mesh.updateMatrix()
       mesh.userData.kitReveal = kit.reveal
       mesh.userData.kitRoadPaint = kit.roadPaint
+      mesh.userData.kitBrickShare = kit.brickShare
       if (cullM !== undefined) mesh.userData.kitDetailCullM = cullM
       kit.ringMeshes[ring].push(mesh)
       kit.ringStats[ring].triangles += geom.index!.count / 3
@@ -1494,6 +1501,7 @@ export class StationSurroundingsSystem {
       mesh.updateMatrix()
       mesh.userData.kitReveal = kit.reveal
       mesh.userData.kitRoadPaint = kit.roadPaint
+      mesh.userData.kitBrickShare = kit.brickShare
       kit.ringMeshes.roads.push(mesh)
       this.registerStreetPropCache(kit, mesh, false)
       kit.group.add(mesh)

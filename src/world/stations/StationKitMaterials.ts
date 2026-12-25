@@ -256,11 +256,16 @@ export function createStationKitMaterials(
     .add(underSill.mul(smoothstep(0.35, 0.75, streakN).mul(0.25).add(0.08)))
     .add(blotch.sub(0.5).mul(0.16))
     .mul(facadeOn.max(isPlain)).mul(float(1).sub(isGlass.mul(0.7)))
+  const uBrickShare = uniform(0)
+  ;(uBrickShare as unknown as { onObjectUpdate: (fn: (frame: { object?: THREE.Object3D }, self: THREE.UniformNode<'float', number>) => void) => unknown }).onObjectUpdate(({ object }, self) => {
+    const val = object?.userData?.kitBrickShare
+    self.value = typeof val === 'number' ? val : 0
+  })
   const plaster = float(0.93).add(grain.g.mul(0.14))
-  // Regional facade material differentiation (0 extra textures, pixel-filtered against Moiré):
-  // warm brick/brownstone running bond, stone/granite ashlar courses, and crisp glass curtain-wall mullions.
-  const isBrick = step(0.06, base.x.sub(base.z)).mul(float(1).sub(isGlass)).mul(facadeOn)
-  const isAshlar = float(1).sub(isBrick).mul(float(1).sub(isGlass)).mul(step(0.08, float(1).sub(base.x.sub(base.z).abs().mul(6)))).mul(facadeOn)
+  // Region-gated brick/ashlar courses (0 extra textures, pixel-filtered against Moiré):
+  // never infer brick from wall colour alone — Alpine plaster kits carry warm cream/ochre tints.
+  const isBrick = uBrickShare.mul(step(0.06, base.x.sub(base.z))).mul(float(1).sub(isGlass)).mul(facadeOn)
+  const isAshlar = uBrickShare.mul(float(1).sub(isBrick)).mul(float(1).sub(isGlass)).mul(step(0.08, float(1).sub(base.x.sub(base.z).abs().mul(6)))).mul(facadeOn)
   const brickPx = fwidth(u).div(0.24).max(fwidth(p.y).div(0.08))
   const brickVis = float(1).sub(smoothstep(0.35, 1.0, brickPx)).mul(float(1).sub(farFade))
   const brickRowI = floor(p.y.div(0.08))
