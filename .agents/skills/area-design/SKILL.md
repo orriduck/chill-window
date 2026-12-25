@@ -136,6 +136,7 @@ Your eye finds what it expects. This round uses rules and numbers that do not kn
 | Look for | How |
 | --- | --- |
 | A street or house in the water, a bridge to nowhere, a street through a house, a very large building | `node tools/station-refs/suspects.mjs <id>`: seconds, no browser. It reads a station kit, 3 km without `--reach` |
+| The same on the open line, and more: something in the train, land over the rail, a cliff, a bridge drawn as a bank, a street that hangs, is buried, has a gap or stops at the line, a house in the land or in a street | `node tools/station-refs/suspects.mjs --line <first station of the leg>`: 5 to 20 s a leg, 50 s for `--line all`, no browser. The worst place comes first. How to read it: [`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md), "Suspicious places of the open line" |
 | Something in the box of the train; broken, buried or hanging tracks | The bake stops on a new one. `node tools/station-packs/trackCheck.mjs` prints the old ones too, in about 50 s |
 | A wrong height | `npm run check:heights`: rail and ground of the leg must rise alike. Read what `legcrossings.py` prints: a level crossing far from 0 m |
 | Data that got lost or doubled | Compare the counts of houses, streets and tracks and the pack sizes before and after the bake. A change that you cannot explain is a suspect |

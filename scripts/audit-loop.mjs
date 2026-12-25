@@ -41,7 +41,7 @@ async function run() {
   const opts = parseArgs(process.argv.slice(2))
   const { server, net, audit, transects, structures } = await loadModules()
   const t0 = Date.now()
-  const failures = [], closed = []
+  const failures = []
   const counts = { samples: 0, trees: 0, bridges: 0, tunnels: 0 }
   let minTrackClearance = Infinity
   let minDeckClearance = Infinity
@@ -70,7 +70,6 @@ async function run() {
         const at = x.openAt || x.endM - x.startM < 400 ? [0.5] : [0.1, 0.5, 0.9]
         for (const f of at) samples.push({ kind: x.kind, s: leg.startS + x.startM + (x.endM - x.startM) * f, leg, openAt: x.openAt })
       }
-      for (const [a, b] of structures.bridgesWithoutOpening(leg)) closed.push(`${leg.fromStationId}→${leg.toStationId} @${Math.round(a)} m, ${Math.round(b - a)} m long`)
     }
     samples.sort((a, b) => a.s - b.s)
     const [part, parts] = opts.part, size = Math.ceil(samples.length / parts)
@@ -115,8 +114,7 @@ async function run() {
     minTrackClearanceM: Number.isFinite(minTrackClearance) ? Math.round(minTrackClearance * 10) / 10 : null,
     minDeckClearanceM: Number.isFinite(minDeckClearance) ? Math.round(minDeckClearance * 100) / 100 : null,
     minTunnelCoverM: Number.isFinite(minTunnelCover) ? Math.round(minTunnelCover * 100) / 100 : null,
-    failures,
-    bridgesWithoutOpening: closed
+    failures
   }
   mkdirSync(dirname(opts.out), { recursive: true })
   writeFileSync(opts.out, JSON.stringify(report, null, 2))
@@ -124,7 +122,6 @@ async function run() {
     `[audit-loop] ${counts.samples} samples (${counts.bridges} bridge, ${counts.tunnels} tunnel), ${counts.trees} trees checked in ${report.seconds} s; ` +
       `min track clearance ${report.minTrackClearanceM} m, deck ${report.minDeckClearanceM} m, tunnel cover ${report.minTunnelCoverM} m -> ${opts.out}`
   )
-  if (closed.length) console.log(`[audit-loop] note: nothing is mapped under ${closed.length} surveyed bridges, so the game draws no opening there (list in the report)`)
   if (failures.length) {
     console.error(`[audit-loop] FAILED (${failures.length}):\n  - ${failures.slice(0, 40).join('\n  - ')}`)
     process.exitCode = 1

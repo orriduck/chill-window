@@ -27,7 +27,7 @@ State on 2026-12-24. The method is in the [`area-design`](../../../.agents/skill
 ## 3. Left over
 
 - A road bridge over the line is not drawn: the street stops at the bed. It needs fine ground tiles for `legcrossings.py`.
-- 22 mapped bridges of the line stay a bank. The map shows nothing under 12 of them, all shorter than 15 m. One is the viaduct at Innsbruck, which has its own model. The other 9 stand in the last 8.8 km before Salzburg, where the station has no measured ground: there the water of the Saalach lies on the slope of the coarse land. `npm run audit:loop -- --leg innsbruck-hbf` lists them.
+- 22 mapped bridges of the line stay a bank. The map shows nothing under 12 of them, all shorter than 15 m. One is the viaduct at Innsbruck, which has its own model. The other 9 stand in the last 8.8 km before Salzburg, where the station has no measured ground: there the water of the Saalach lies on the slope of the coarse land. `node tools/station-refs/suspects.mjs --line innsbruck-hbf --kind bridge-as-bank` lists them.
 - Streets and farm tracks cross the bed at the level crossings of the map: 28 places.
 - 302 of the 9,155 houses within 150 m stand more than 1 m in a street, most of them a service street. The house is a box around the mapped outline.
 - No signal stands on the open line. The map holds 57 of them, too few to place the rest.

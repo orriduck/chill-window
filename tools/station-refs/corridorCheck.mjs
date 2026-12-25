@@ -1,11 +1,9 @@
 #!/usr/bin/env node
 /**
- * Fast, browser-free window-corridor alignment and LiDAR interchange level report.
+ * Finds sharp steps and low clearances in the street heights that came from LiDAR, without a browser.
+ * The open line has its own list: tools/station-refs/suspects.mjs --line.
  *
- * usage: node tools/station-refs/corridorCheck.mjs [LINE_ID] [--levels STATION_ID]
- *
- * Example:
- *   node tools/station-refs/corridorCheck.mjs providence-boston --levels boston-south
+ * usage: node tools/station-refs/corridorCheck.mjs [--levels STATION_ID]
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -14,33 +12,15 @@ import { gunzipSync } from 'node:zlib'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const args = process.argv.slice(2)
-const lineId = args.find((a, i) => !a.startsWith('--') && !args[i - 1]?.startsWith('--')) ?? 'providence-boston'
 const levelsIdx = args.indexOf('--levels')
 const levelsId = levelsIdx >= 0 ? args[levelsIdx + 1] : 'boston-south'
 
 const STEP_WARN_M = 0.2
 const ROAD_CLEAR_MIN_M = 4.6
 
-console.log(`=== Corridor alignment check: ${lineId} ===`)
-const lineDir = resolve(ROOT, `src/generated/lines/${lineId}`)
-if (existsSync(lineDir)) {
-  for (const name of ['profile.ts', 'crossings.ts', 'roads.ts', 'towns.ts', 'scape.ts', 'rivers.ts']) {
-    const p = resolve(lineDir, name)
-    if (!existsSync(p)) {
-      console.log(`  missing: ${name}`)
-      continue
-    }
-    const text = readFileSync(p, 'utf8')
-    const kb = (Buffer.byteLength(text) / 1024).toFixed(1)
-    console.log(`  ${name.padEnd(14)} ${kb.padStart(7)} KB`)
-  }
-} else {
-  console.log(`  line folder not found: ${lineDir}`)
-}
-
 const levelsPath = resolve(ROOT, `tools/station-refs/levels/${levelsId}.out.json.gz`)
 const terrainPath = resolve(ROOT, `public/stations/${levelsId}.terrain.json`)
-console.log(`\n=== Interchange level check (LiDAR): ${levelsId} ===`)
+console.log(`=== Interchange level check (LiDAR): ${levelsId} ===`)
 if (!existsSync(levelsPath) || !existsSync(terrainPath)) {
   console.log(`  no LiDAR levels file for ${levelsId} (DEM trend only; marked estimated)`)
   process.exit(0)

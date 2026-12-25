@@ -11,6 +11,7 @@ How to look, how to find suspicious places and how to check them: the commands o
 | Corridor detail checks (bridges, markings, signals, levels, facades) | Round 3–4 when refining a station or approach | Covers bridge material mismatch, stray markings, mis-placed signals, interchange steps/clearances, and flat/repetitive facades |
 | Asset class & departure buffer | When adding materials, facade atlases, or changing dwell/departure speed | Ensures Shared/Leg caps ([`ASSET_LOADING.md`](../../ASSET_LOADING.md)) and smooth preload/compile during dwell + slow throat exit |
 | Suspicious places, rounds 4 and 5 | After each bake that changes data or shared code | Streets ran into the water and nobody had asked the map (#571, #573) |
+| Suspicious places of the open line, 50 s | After each change of a line, its streets, houses or land, before and after | A bridge wall stood across the rails between Boston and Portland (#596) |
 | Real heights: `npm run check:heights`, 3 s | Rounds 1 and 4, each change of a line, and before a station opens | The line to Portland was level for 311 km. The owner found it, no test did |
 | Clearance and tracks in the bake | Always: the bake runs them | Cost nothing extra and found old hits at 19 stations (#512) |
 | Test groups, types, budgets, release, docs | Once, before the PR: `npm run test:areas`, then `npm run verify:release -- --ci`. While you work, only the test files of the code you touch | GitHub runs only `core` ([rule](../../../AGENTS.md#tests)). Data changes broke tests far away (#503, #505) |
@@ -86,7 +87,36 @@ node tools/station-refs/suspects.mjs <id> --kind bridge-on-water --limit 6 --she
 2. **Look.** `--sheet` puts three pictures side by side: the game from above, the game from the side, and a satellite picture of the same 180 m. `--at ALONG,LEFT` (more than once) shows places of your own, `--half 25` a close-up. The pictures are for the eye only: never copy or trace them, and keep them outside the repository.
 3. **Decide and fix:** round 5 of the method.
 
-Check the tool before you trust it: a house corner and a bridge end must meet in the two top views. Boston South has its own frame, and the first sheets were 70 m off. The list reads the kit of a station. For the open line use the sweep and the strip list.
+Check the tool before you trust it: a house corner and a bridge end must meet in the two top views. Boston South has its own frame, and the first sheets were 70 m off. The list reads the kit of a station. The open line has a list of its own.
+
+## Suspicious places of the open line
+
+*Fault:* between the stations a bridge wall stood across the rails and a river ran over them. Nobody had looked there: the lists read stations, and a ride is too long to watch.
+
+```sh
+node tools/station-refs/suspects.mjs --line boston-south                     # one leg, by its first station
+node tools/station-refs/suspects.mjs --line all --json /tmp/line.json        # all 12 open legs, 50 s on an M-series Mac
+node tools/station-refs/suspects.mjs --line boston-south --kind street-gap --limit 6 --sheet /tmp/line
+node tools/station-refs/suspects.mjs --line boston-south --open 1            # stand at place 1 of the list, muted
+node tools/station-refs/suspects.mjs --line boston-south --at 48.66,0 --open 1
+```
+
+It builds each leg in node with the code of the game and measures the land, the streets and the houses that the game draws, up to 600 m from the line. Each row has the leg, the km from its first stop, the side, the kind, the size and lat/lon. The worst place comes first: kind, size, and how near it is to the train. `--each 1` shows the worst place of each kind.
+
+| Kind | What it means |
+| --- | --- |
+| `thing-in-train`, `land-over-rail` | Something stands in the box of the train, or the land covers a rail. Fix these first |
+| `land-step`, `land-seam` | A cliff in the land; a cliff where the land of two stretches of a winding line meets |
+| `bridge-as-bank` | A mapped bridge of the line stands on solid land or in the water: nothing is open under it. A landmark model on top does not change that |
+| `bridge-end-in-air`, `street-cut-by-line`, `street-ends-at-line`, `street-gap` | A street over, under or beside the line does not go on |
+| `street-in-air`, `street-under-land`, `street-in-water`, `street-too-steep` | The pavement does not lie on its land |
+| `house-in-air`, `house-in-land`, `house-in-water`, `house-on-street` | The house does not stand on free ground |
+
+- **A row is a question, as above.** Of 59 places checked in the game, mostly the worst of each kind of a leg, 50 were real faults, 1 was not, and 8 did not show in the picture. Of the first 20 of the whole list, 18 were real and 2 did not show. The weak kinds are `house-in-land` (a house on a slope), `bridge-end-in-air`, and `land-seam` (trees hide it).
+- **One cause, many rows.** Look at the worst five of a kind before you fix one: a rule in the generator is often behind all of them.
+- **The km and the side are exact; lat/lon is not.** On the legs before Boston the map line in the repository is simplified, so the point can be some 100 m off along the line, more in the Alps. Past Boston it is exact.
+- **It does not see** trees (`npm run audit:loop`), landmark models, masts, signals and signs, and the kit of a station.
+- It is not in the CI: it lists known faults, and it has no limit to pass.
 
 ## What does the map hold here
 
@@ -272,7 +302,7 @@ Pilot-refined on **`providence-boston`** (#581); promote individual items to har
 - **Lessons from `innsbruck-salzburg` (#580), an open line in Europe without LiDAR:**
   - Count signals before you build them. Within 150 m of 189 km stand 57 mapped signals, one in 3 km. Widths, tracks and roofs change every view, so they come first on an open line. Signals come first in a city.
   - The clearances above are values from the USA. The game hangs the contact wire at 5.65 m, so a limit of 6.1 m flags correct bridges in Europe. Use the value of the country. The values for Europe are still open.
-  - `corridorCheck.mjs` lists only file sizes for an open line. The check that helped compares each generated street with the map, for each band: the share that is missing and the offset to the side. Result here: 1 m in the middle, 2.2 m at p95, and 0 to 10 % missing by class within 150 m.
+  - The check that helped compares each generated street with the map, for each band: the share that is missing and the offset to the side. Result here: 1 m in the middle, 2.2 m at p95, and 0 to 10 % missing by class within 150 m.
   - The house and street materials read a tint as linear light. Turn a colour from a photo into linear light first. Without this, every red roof is pink.
 
 ## What cost passes
