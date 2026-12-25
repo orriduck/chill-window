@@ -71,23 +71,74 @@ type P3 = [number, number, number]
 interface Road { cls: number; oneway: boolean; bridge: boolean; half: number; pts: P3[]; side: [number, number][]; run: number[] }
 interface Cover { road: Road; y: number; off: number; ua: number; ul: number }
 
-/** Clamp abrupt LiDAR edge drops and unphysical deck spikes without lowering raised bridges into rails or roads below. */
-function clampBridgeDrops(cls: number, pts: P3[], run: number[]): void {
-  if (pts.length < 3) return
-  const maxGrade = cls <= 1 ? 0.14 : cls <= 7 ? 0.16 : 0.24
-  // Backward pass raises low spikes/drops up toward the higher adjacent deck to preserve under-bridge clearance.
-  for (let pass = 0; pass < 3; pass++) {
-    for (let i = 1; i < pts.length; i++) {
-      const span = run[i] - run[i - 1]
-      if (span <= 0.05) continue
-      const maxRise = maxGrade * span
-      if (pts[i - 1][2] - pts[i][2] > maxRise) pts[i][2] = pts[i - 1][2] - maxRise
+/**
+ * Clamp abrupt LiDAR edge drops and unphysical bridge grade spikes while keeping shared road junctions flush.
+ * Non-bridge endpoints remain strictly pinned so bridge-to-street joins stay continuous; bridge-only junctions
+ * synchronize to the max incident elevation so under-bridge clearances never shrink.
+ */
+function clampBridgeElevations(roads: Road[]): void {
+  const endKey = (p: P3) => `${Math.round(p[0] * 5)},${Math.round(p[1] * 5)}`
+  const endpointGroups = new Map<string, { road: Road; idx: number }[]>()
+  for (const r of roads) {
+    if (!r.pts.length) continue
+    for (const idx of [0, r.pts.length - 1]) {
+      const k = endKey(r.pts[idx])
+      let list = endpointGroups.get(k)
+      if (!list) endpointGroups.set(k, (list = []))
+      list.push({ road: r, idx })
     }
-    for (let i = pts.length - 2; i >= 0; i--) {
-      const span = run[i + 1] - run[i]
-      if (span <= 0.05) continue
-      const maxRise = maxGrade * span
-      if (pts[i + 1][2] - pts[i][2] > maxRise) pts[i][2] = pts[i + 1][2] - maxRise
+  }
+  // Equalize tiny (< 1.0 m) bridge-to-bridge endpoint mismatches (e.g. LiDAR edge-drop outliers at deck seams).
+  const pinnedKeys = new Set<string>()
+  for (const [k, list] of endpointGroups) {
+    if (list.some((e) => !e.road.bridge)) {
+      pinnedKeys.add(k)
+      continue
+    }
+    if (list.length > 1) {
+      let lo = Infinity, hi = -Infinity
+      for (const e of list) {
+        const y = e.road.pts[e.idx][2]
+        if (y < lo) lo = y
+        if (y > hi) hi = y
+      }
+      if (hi - lo > 0.05 && hi - lo < 1.0) {
+        for (const e of list) e.road.pts[e.idx][2] = hi
+      }
+    }
+  }
+  const isPinned = (r: Road, i: number) => (i === 0 || i === r.pts.length - 1) && pinnedKeys.has(endKey(r.pts[i]))
+  for (let pass = 0; pass < 4; pass++) {
+    for (const r of roads) {
+      if (!r.bridge || r.pts.length < 3) continue
+      const maxGrade = r.cls <= 1 ? 0.14 : r.cls <= 7 ? 0.16 : 0.22
+      for (let i = 1; i < r.pts.length; i++) {
+        if (isPinned(r, i)) continue
+        const span = r.run[i] - r.run[i - 1]
+        if (span <= 0.05) continue
+        const maxRise = maxGrade * span
+        if (r.pts[i - 1][2] - r.pts[i][2] > maxRise) r.pts[i][2] = r.pts[i - 1][2] - maxRise
+      }
+      for (let i = r.pts.length - 2; i >= 0; i--) {
+        if (isPinned(r, i)) continue
+        const span = r.run[i + 1] - r.run[i]
+        if (span <= 0.05) continue
+        const maxRise = maxGrade * span
+        if (r.pts[i + 1][2] - r.pts[i][2] > maxRise) r.pts[i][2] = r.pts[i + 1][2] - maxRise
+      }
+    }
+    // Keep bridge-only junctions synchronized at their highest incident elevation across passes.
+    for (const [k, list] of endpointGroups) {
+      if (pinnedKeys.has(k) || list.length < 2) continue
+      let lo = Infinity, hi = -Infinity
+      for (const e of list) {
+        const y = e.road.pts[e.idx][2]
+        if (y < lo) lo = y
+        if (y > hi) hi = y
+      }
+      if (hi - lo > 0.01 && hi - lo < 3.5) {
+        for (const e of list) e.road.pts[e.idx][2] = hi
+      }
     }
   }
 }
@@ -98,7 +149,6 @@ function decode(row: number[]): Road {
   const run = [0]
   for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]))
   const bridge = (row[1] & 2) > 0
-  if (bridge) clampBridgeDrops(row[0], pts, run)
   const side = pts.map((_, i): [number, number] => {
     const p = pts[Math.max(0, i - 1)], q = pts[Math.min(pts.length - 1, i + 1)], d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1
     return [-(q[1] - p[1]) / d, (q[0] - p[0]) / d]
@@ -134,9 +184,21 @@ function roadIndex(roads: Road[]): (a: number, l: number, reach: number) => Cove
 
 export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: LevelGround, tracks: readonly (readonly (readonly number[])[])[], acc: Acc): Generator<void, void, void> {
   const world = (a: number, l: number): [number, number] => [frame.fx * a + frame.lx * l, frame.fz * a + frame.lz * l]
-  const roads = data.roads.map(decode), over = roadIndex(roads)
+  const roads = data.roads.map(decode)
+  clampBridgeElevations(roads)
+  const over = roadIndex(roads)
   const rails = trackIndex(tracks)
   yield* land(data, world, acc)
+
+  /** Depth of a bridge deck at `[a, l, y]`: thinned over rails, lower roads, or close ground to keep clearances. */
+  const deckDepth = (r: Road, [a, l, y]: P3): number => {
+    let d = SLAB_M + GIRDER_M
+    for (const c of over(a, l, 6)) if (c.road !== r && c.y < y - 3) d = Math.min(d, y - c.y - ROAD_CLEAR_M)
+    const rail = rails(a, l, Math.max(r.half, DECK_PART_M) + 4), ground = levelAt(levels, a, l)
+    if (rail !== null) d = Math.min(d, y - rail - TRAIN_CLEAR_M)
+    if (ground !== null) d = Math.min(d, y - ground - 0.2)
+    return Math.max(0.35, d)
+  }
 
   const quad = (p: P3[], n: [number, number, number], c: [number, number, number]) => {
     const at = p.map(([a, l, y]) => { const [x, z] = world(a, l); return pushSkirtVert(acc, x, y, z, ...n, c) })
@@ -163,15 +225,7 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     })
     const barrier = r.bridge || r.cls === 0
     if (!barrier) continue
-    /** Depth of the deck: less over a track or a road that would lose its clearance. */
-    const depth = ([a, l, y]: P3): number => {
-      let d = SLAB_M + GIRDER_M
-      for (const c of over(a, l, 6)) if (c.road !== r && c.y < y - 3) d = Math.min(d, y - c.y - ROAD_CLEAR_M)
-      const rail = rails(a, l, Math.max(r.half, DECK_PART_M) + 4), ground = levelAt(levels, a, l)
-      if (rail !== null) d = Math.min(d, y - rail - TRAIN_CLEAR_M)
-      if (ground !== null) d = Math.min(d, y - ground - 0.2)
-      return Math.max(0.35, d)
-    }
+    const depth = (p: P3): number => deckDepth(r, p)
     const edges: Record<number, boolean[][]> = { [1]: openEdge(r, 1), [-1]: openEdge(r, -1) }
     for (let i = 1; i < r.pts.length; i++) {
       const p = r.pts[i - 1], q = r.pts[i], len = r.run[i] - r.run[i - 1], n = bits(r, i)
@@ -249,17 +303,19 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
       if (run < 4 || run > total - 4) continue
       const c = spot(r, run), ground = levelAt(levels, c.a, c.l)
       if (ground === null) continue
-      const top = c.y - SLAB_M - GIRDER_M
+      const d = deckDepth(r, [c.a, c.l, c.y])
+      const top = c.y - d
       if (top - ground < 1.6) break
       const feet = offsets.map((o) => [c.a - c.ul * o * r.half, c.l + c.ua * o * r.half])
       if (feet.some(([a, l]) => rails(a, l, TRACK_HALF_M) !== null || over(a, l, 1.5).some((o) => o.road !== r && o.y < c.y - 2.5))) continue
+      const capH = Math.min(1.2, Math.max(0.55, (top - ground) * 0.45))
       const [tx, tz] = world(c.ua, c.ul)
       for (const [a, l] of feet) {
         const [x, z] = world(a, l)
-        box(acc, x, z, tx, tz, 0.75, offsets.length > 1 ? 0.75 : 1.1, (levelAt(levels, a, l) ?? ground) - 1.2, top - 1.1, PIER, SURF_PLAIN)
+        box(acc, x, z, tx, tz, 0.75, offsets.length > 1 ? 0.75 : 1.1, (levelAt(levels, a, l) ?? ground) - 1.2, top - capH + 0.1, PIER, SURF_PLAIN)
       }
       const [x, z] = world(c.a, c.l)
-      box(acc, x, z, tx, tz, 0.9, Math.max(1.3, r.half - 0.9), top - 1.2, top + 0.04, PIER, SURF_PLAIN)
+      box(acc, x, z, tx, tz, 0.9, Math.max(1.3, r.half - 0.9), top - capH, Math.min(top + 0.04, c.y - 0.12), PIER, SURF_PLAIN)
       break
     }
   }
@@ -267,12 +323,18 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
   function abutment(r: Road, i: number): void {
     const [a, l, y] = r.pts[i], inward = i ? -1 : 1, s = spot(r, i ? r.run[i] : 0)
     if (over(a, l, 0.5).some((c) => c.road !== r && c.road.bridge && Math.abs(c.y - y) < SAME_SURFACE_M)) return
-    const at = [a + s.ua * inward * 0.6, l + s.ul * inward * 0.6], ground = levelAt(levels, at[0] + s.ua * inward * 5, at[1] + s.ul * inward * 5)
+    const at = [a + s.ua * inward * 0.6, l + s.ul * inward * 0.6]
+    const footSamples = [-r.half, 0, r.half]
+      .map((o) => levelAt(levels, at[0] - s.ul * o, at[1] + s.ua * o))
+      .filter((v): v is number => v !== null)
+    const inwardGround = levelAt(levels, at[0] + s.ua * inward * 5, at[1] + s.ul * inward * 5)
+    const ground = footSamples.length ? Math.min(...footSamples) : inwardGround
     if (ground === null || y - ground < 0.8) return
+    const footBase = inwardGround !== null ? Math.min(ground, inwardGround) : ground
     // Over a covered line the wall of the cover carries the deck.
     for (let o = -r.half; o <= r.half; o += 1.5) if (rails(at[0] - s.ul * o, at[1] + s.ua * o, 3) !== null) return
     const [x, z] = world(at[0], at[1]), [tx, tz] = world(s.ua, s.ul)
-    box(acc, x, z, tx, tz, 0.6, r.half, ground - 1.5, y - 0.06, PIER, SURF_PLAIN)
+    box(acc, x, z, tx, tz, 0.6, r.half, footBase - 1.5, y - 0.06, PIER, SURF_PLAIN)
   }
 
   /** Splits the top edge of a wall where a street goes over it: a cap or a parapet there would stand in the roadway. */
@@ -350,7 +412,10 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     }
     const [x, z] = world(a, l)
     box(acc, x, z, tx, tz, 1.6, half + 0.1, y + MOUTH_CLEAR_M, lintel, PIER, SURF_PLAIN)
-    const face = (f: number, up: number): P3 => [a + ua * 0.9 - ul * half * f, l + ul * 0.9 + ua * half * f, y + up]
+    // Close the lintel underside soffit from portal front (-1.6 m) to the recessed dark bore face (+0.9 m).
+    const soffitPt = (d: number, f: number): P3 => [a + ua * d - ul * (half + 0.05) * f, l + ul * d + ua * (half + 0.05) * f, y + MOUTH_CLEAR_M]
+    quad([soffitPt(-1.6, 1), soffitPt(-1.6, -1), soffitPt(0.95, -1), soffitPt(0.95, 1)], [0, -1, 0], SOFFIT)
+    const face = (f: number, up: number): P3 => [a + ua * 0.9 - ul * (half + 0.05) * f, l + ul * 0.9 + ua * (half + 0.05) * f, y + up]
     quad([face(1, -0.4), face(-1, -0.4), face(-1, MOUTH_CLEAR_M + 0.1), face(1, MOUTH_CLEAR_M + 0.1)], normal(-ua, -ul), DARK)
   }
 }

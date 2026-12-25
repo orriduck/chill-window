@@ -35,6 +35,7 @@ const BAKE_GLB_SOURCE_HASH = createHash('sha256')
   .update(readFileSync(join(__dirname, 'yardGrass.mjs')))
   // Shared runtime road/ring builders are also used by bakeStationGlb via loadBakeModules.
   .update(readFileSync(join(__dirname, '../../src/world/stations/StationKitGeometry.ts')))
+  .update(readFileSync(join(__dirname, '../../src/world/stations/streetPropGeometry.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/stations/mappedDecks.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/stations/kitTrackGraph.ts')))
   .update(readFileSync(join(__dirname, '../../src/world/stations/yardCatenary.ts')))
