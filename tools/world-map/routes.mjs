@@ -128,7 +128,10 @@ export function needsRails(dir, stations, legs) {
   return legs.filter((leg) => leg.legKind !== 'wilderness-overland' && !fits(traceOf(trace, stations, leg), leg) && !fits(federal(stations, leg), leg) && lengthKm([spot(stations[leg.fromStationIndex]), spot(stations[leg.toStationIndex])]) < MAX_RAIL_KM)
 }
 
-/** The branch doubles back south of the Portland platform before taking the main line. */
+/**
+ * The Downeaster legs on the rails of the game. From Boston the train goes by Worcester. North of Portland it doubles
+ * back south of the platform before it takes the main line.
+ */
 export function downeaster(from) {
   const data = name => JSON.parse(readFileSync(new URL(`../../src/world/boston/portland/${name}.json`, import.meta.url)))
   const coast = data('coast').points
@@ -137,7 +140,11 @@ export function downeaster(from) {
     return coast.slice(locate(coast, 2446574840), locate(coast, 2702928772) + 1)
       .map(([, lat, lon]) => [lon, lat])
   }
-  const north = data('plan').north
+  const { north, west, fork: worcester } = data('plan')
+  if (from === 'boston-south') {
+    return [...data('common').west.points, ...west.slice(1, locate(west, worcester)), ...north.slice(0, locate(north, 2702922008) + 1)]
+      .map(([, lat, lon]) => [lon, lat])
+  }
   const fork = locate(north, coast[0][0])
   const ptc = north.slice(fork - 1, locate(north, 2702922008) + 1).reverse()
   const [,lat,lon] = north[fork], [,y,x] = north[fork - 2]
@@ -156,7 +163,7 @@ export function legRoutes(dir, stations, legs, measured) {
     .flatMap(({ geometry: g }) => (!g ? [] : g.type === 'LineString' ? [g.coordinates] : g.coordinates))
   return legs.map((leg, i) => {
     const n = stations.length, from = stations[leg.fromStationIndex], to = stations[leg.toStationIndex], a = spot(from), b = spot(to)
-    if (from.id === 'portland-me' || from.id === 'freeport') return { source: 'traced', points: downeaster(from.id) }
+    if (['boston-south', 'portland-me', 'freeport'].includes(from.id)) return { source: 'traced', points: downeaster(from.id) }
     const traced = traceOf(trace, stations, leg)
     if (traced && (measured.has(from.id) || fits(traced, leg))) return { source: 'traced', points: traced }
     const official = federal(stations, leg)

@@ -35,10 +35,6 @@ describe('the train on the map', () => {
       const end = interpolateLegGeoPosition(legIdx, 1)
       expect(start.lon).toBeCloseTo(fromStation.lonDeg, 2)
       expect(start.lat).toBeCloseTo(fromStation.latDeg, 2)
-      if (fromStation.id === 'boston-south') {
-        expect(end).toEqual(start)
-        continue
-      }
       expect(end.lon).toBeCloseTo(toStation.lonDeg, 2)
       expect(end.lat).toBeCloseTo(toStation.latDeg, 2)
     }
@@ -67,6 +63,16 @@ describe('the leg in view', () => {
       const { w, h, turn } = legView(leg.index), whole = routeView(turn)
       expect(Math.max(w, h), leg.fromStationId).toBeLessThan(Math.max(whole.w, whole.h) / 3)
     }
+  })
+
+  it('shows Boston to Portland by Worcester as real, on the length that the train rides', () => {
+    const boston = at('boston-south'), way = WORLD_LEG_WAYPOINTS[boston], { real, generated } = legWays(boston)
+    expect(real).not.toBe('')
+    expect(generated).toBe('')
+    expect(Math.min(...way.map(([lon]) => lon))).toBeCloseTo(-71.8, 1)
+    const km = way.slice(1).reduce((sum, [lon, lat], i) =>
+      sum + 111.195 * Math.hypot(lat - way[i][1], (lon - way[i][0]) * Math.cos((lat * Math.PI) / 180)), 0)
+    expect(Math.abs(km / (GLOBAL_LEGS[boston].lengthM / 1000) - 1)).toBeLessThan(0.02)
   })
 
   it('draws a leg as real only as far as its measured land reaches', () => {
@@ -98,7 +104,7 @@ describe('the way of the rails', () => {
   it('never draws a leg as one straight line', () => {
     for (const leg of GLOBAL_LEGS) {
       const way = WORLD_LEG_WAYPOINTS[leg.index]
-      if (way.length) expect(way.length, leg.fromStationId).toBeGreaterThan(2)
+      expect(way.length, leg.fromStationId).toBeGreaterThan(2)
     }
   })
 })

@@ -29,8 +29,6 @@ export function formatSvgPolylinePath(coords: readonly GeoCoord[]): string {
 
 /** Way of the rails of each leg by `legIndex`, from station to station. Longitudes stay within ±180°. */
 export const WORLD_LEG_WAYPOINTS: readonly (readonly GeoCoord[])[] = GLOBAL_LEGS.map((leg) => {
-  // The Portland departure supplies its own map line; the measured NEC still arrives at South.
-  if (leg.fromStationId === 'boston-south') return []
   const steps = LEG_LINES[leg.index].split(' ').map(Number), points: GeoCoord[] = []
   let lon = 0, lat = 0
   for (let i = 0; i < steps.length; i += 2) {
@@ -134,8 +132,8 @@ const M_PER_DEG = 111_195
 export function realPart(legIndex: number): { metres: number; share: number } {
   const leg = GLOBAL_LEGS[legIndex]
   const line = MEASURED_LINES.find((l) => l.from === leg.fromStationId && l.to === leg.toStationId)
-  // The branch has its own measured plan, outside the global scape format.
-  if (line?.arrive || line?.id === 'portland-freeport' || line?.id === 'freeport-brunswick') return { metres: Infinity, share: 1 }
+  // The legs from Boston to Brunswick have their own plan from the map, outside the global scape format.
+  if (line?.arrive || ['boston-portland', 'portland-freeport', 'freeport-brunswick'].includes(line?.id ?? '')) return { metres: Infinity, share: 1 }
   const metres = line?.scapeToM ?? 0
   return { metres, share: Math.min(1, metres / leg.lengthM) }
 }
@@ -148,7 +146,6 @@ export interface LegWays {
 /** The drawn line of a leg, parted where its real map data end. */
 export function legWays(legIndex: number): LegWays {
   const waypoints = WORLD_LEG_WAYPOINTS[legIndex]
-  if (!waypoints.length) return { real: '', generated: '' }
   const line = legLine(waypoints), { points, at } = line, cut = Math.min(realPart(legIndex).metres / M_PER_DEG, at[at.length - 1])
   const middle = pointOnLeg(line, cut)
   const draw = (part: readonly GeoCoord[]) => (part.length < 2 ? '' : formatSvgPolylinePath(part))
@@ -161,12 +158,11 @@ export function legWays(legIndex: number): LegWays {
 /** The leg that the map shows for a station: the one to the next station, or the one that arrives where the route ends. */
 export function legShownFor(stationIndex: number): number {
   const count = GLOBAL_LEGS.length, before = (stationIndex + count - 1) % count
-  const runs = (leg: number) => WORLD_LEG_WAYPOINTS[leg].length > 0
   if (isStationOpen(stationIndex)) {
     if (isStationOpen(stationIndex + 1)) return stationIndex
     if (isStationOpen(before)) return before
   }
-  return !runs(stationIndex) && runs(before) ? before : stationIndex
+  return stationIndex
 }
 
 /** A part of the map: its centre on the map, how far the map turns, and its size after the turn. */
@@ -190,11 +186,9 @@ function viewOf(points: readonly MapPoint2D[], turn: number, margin: number): Ma
 
 /** The whole way of a leg with some land around it, north up. */
 export function legView(legIndex: number): MapView {
-  const { fromStationIndex, toStationIndex } = GLOBAL_LEGS[legIndex]
   const way = WORLD_LEG_WAYPOINTS[legIndex].map(([lon, lat]) => projectLonLat(lon, lat))
-  const all = way.length ? way : [WORLD_STATION_POINTS[fromStationIndex], WORLD_STATION_POINTS[toStationIndex]]
-  const middle = (axis: 'x' | 'y') => all.reduce((sum, p) => sum + p[axis], 0) / all.length
-  return viewOf(all, (Math.atan2(middle('x'), middle('y')) * 180) / Math.PI, LEG_MARGIN)
+  const middle = (axis: 'x' | 'y') => way.reduce((sum, p) => sum + p[axis], 0) / way.length
+  return viewOf(way, (Math.atan2(middle('x'), middle('y')) * 180) / Math.PI, LEG_MARGIN)
 }
 
 /** The whole route, turned like the view of one leg. */
@@ -214,11 +208,6 @@ export function interpolateLegGeoPosition(
     ((Math.floor(legIndex) % WORLD_LEG_WAYPOINTS.length) + WORLD_LEG_WAYPOINTS.length) %
     WORLD_LEG_WAYPOINTS.length
   const waypoints = WORLD_LEG_WAYPOINTS[safeLeg]
-  if (!waypoints.length) {
-    // At a terminal the numeric distance belongs to the next (closed) leg.
-    const { lonDeg: lon, latDeg: lat } = GLOBAL_STATIONS[safeLeg]
-    return { lon, lat, ...projectLonLat(lon, lat) }
-  }
   const t = Math.max(0, Math.min(1, Number.isFinite(legProgress) ? legProgress : 0))
 
   const line = legLine(waypoints)
