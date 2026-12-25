@@ -1,0 +1,79 @@
+{
+  "from": "syracuse",
+  "to": "albany-rensselaer",
+  "legM": 240204,
+  "startLiftM": 111.988,
+  "epsg": 32618,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "syracuse",
+    "source": "terrarium",
+    "maxGrade": 10,
+    "via": [
+      [43.19954, -75.44991],
+      [43.10414, -75.22329],
+      [42.81456, -73.94274],
+      [42.6412829, -73.7415552]
+    ]
+  },
+  "profile": {
+    "secondDifferences": true,
+    "path": "OpenStreetMap Empire Corridor / Water Level Route (Syracuse to Albany-Rensselaer)",
+    "reachM": 240204,
+    "kitCoverM": 7650,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 250
+  },
+  "arrive": {
+    "surveyM": 240204,
+    "fitM": [12000, 224000],
+    "easeOutM": 0
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 1600,
+    "toM": 237000,
+    "box": [394000, 4711000, 614000, 4794000],
+    "stepM": 100
+  },
+  "towns": {
+    "fromM": 2000,
+    "toM": 238200,
+    "farLeftM": 850,
+    "farRightM": 850,
+    "looks": [[0, "new_england"]],
+    "riversFromM": 10500,
+    "riversToM": 229500,
+    "rivers": {
+      "Mohawk River": 110.0,
+      "Erie Canal": 44.0,
+      "Enlarged Erie Canal": 25.0,
+      "West Canada Creek": 90.0,
+      "East Canada Creek": 55.0,
+      "Schoharie Creek": 80.0,
+      "Caroga Creek": 40.0,
+      "Chittenango Creek": 25.0
+    }
+  },
+  "crossings": {
+    "source": "3dep",
+    "groundCredit": "USGS 3DEP 1 m, NAVD88",
+    "over": [[2100, 238200]],
+    "under": [[2100, 238200]],
+    "subways": [],
+    "mappedRiverBridges": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 2000,
+    "toM": 238200,
+    "widths": "mapped",
+    "tracksM": 150,
+    "reachM": [[0, 500], [238200, 500]]
+  }
+}

@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { SURF_GLASS, SURF_PLAIN, accToGeometry, newAcc, pushVert } from '../../world/stations/StationKitGeometry'
+import { getStationIndexById, getStationStopS } from '../../world/GlobalRailNetwork'
 import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
 import { WorldSpline } from '../../world/WorldSpline'
 import { loadScapes } from '../../world/legScape'
@@ -10,7 +11,7 @@ import { takeKitWater } from '../../world/water/kitWater'
 const INN_S = 227_800
 /** The middle of the Vadiesen tunnel, a gallery under a green bank. */
 const VADIESEN_S = 185_972
-const PROVIDENCE_S = 35_699_781
+const PROVIDENCE_S = getStationStopS(getStationIndexById('providence'))
 /** The Inn runs under the line between Innsbruck and Salzburg. */
 const INN_BRIDGE_S = 323_463
 /** The middle of the Arlberg tunnel, 10.6 km through rock. */

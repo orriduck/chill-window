@@ -89,8 +89,8 @@ export interface LegLandmark {
   lateralM: number
   /** Additional yaw around +Y in degrees relative to track tangent (+Z forward, +X flatLeft). */
   yawDeg: number
-  /** Whether y=0 of the GLB sits on the leg water plane ('water') or sampled terrain ('ground'). */
-  anchor: 'water' | 'ground'
+  /** Whether y=0 of the GLB sits on the leg water plane ('water'), sampled terrain ('ground'), or railhead ('rail'). */
+  anchor: 'water' | 'ground' | 'rail'
   /** Half-extent along the line (m) suppressing generic towns.ts boxes and trees under this landmark. */
   excludeAlongHalfM: number
   /** Half-extent laterally (m) suppressing generic towns.ts boxes and trees under this landmark. */

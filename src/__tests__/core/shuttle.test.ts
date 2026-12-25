@@ -17,7 +17,7 @@ describe('Shuttle between the open stations', () => {
     expect(calls).toEqual(['sargans', 'innsbruck-hbf', 'salzburg-hbf', 'innsbruck-hbf', 'sargans', 'zurich-hb', 'sargans'])
   })
 
-  it('runs Penn to Brunswick via South, returns via Penn and Poughkeepsie to Albany and keeps going without calling at Allston', () => {
+  it('runs Penn to Brunswick via South, returns via Penn, Poughkeepsie and Albany to Syracuse and keeps going without calling at Allston', () => {
     const from = GLOBAL_STATIONS.findIndex((st) => st.id === 'new-york-penn')
     const motion = new PortlandMotion(getStationStopS(from + 1), 192)
     motion.startFromStation(from)
@@ -25,8 +25,10 @@ describe('Shuttle between the open stations', () => {
     // A single elapsed interval must cross both service boundaries, even after many stops.
     const day = advanceMotionInBackground(motion, 24 * 3600, id => calls.push(id))
     expect(day.stationsPassed).toBe(calls.length)
-    expect(day.movedM).toBeGreaterThan(1_367_577)
+    expect(day.movedM).toBeGreaterThan(1_500_000)
     expect(calls).toEqual(['new-haven-union', 'providence', 'boston-south', 'portland-me', 'freeport', 'brunswick', 'freeport', 'portland-me', 'boston-south', 'providence', 'new-haven-union', 'new-york-penn', 'poughkeepsie', 'albany-rensselaer'])
+    advanceMotionInBackground(motion, 8 * 3600, id => calls.push(id))
+    expect(calls.slice(14, 16)).toEqual(['syracuse', 'albany-rensselaer'])
   })
 
   it('goes on the same way when a ride back is loaded again', () => {

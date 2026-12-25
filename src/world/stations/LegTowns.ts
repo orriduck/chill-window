@@ -449,7 +449,9 @@ export class LegTowns {
       const wx = p.worldPos.x - p.flatLeft.x * lm.lateralM
       const wz = p.worldPos.z - p.flatLeft.z * lm.lateralM
       let wy: number
-      if (lm.anchor === 'water') {
+      if (lm.anchor === 'rail') {
+        wy = p.worldPos.y
+      } else if (lm.anchor === 'water') {
         const w = lakeY(baseS + lm.past)
         wy = Number.isFinite(w) ? w : (this.surface.evaluateWorldSurface(wx, wz).height ?? p.worldPos.y)
       } else {

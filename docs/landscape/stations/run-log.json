@@ -2478,16 +2478,16 @@
    "endpoint": "geofabrik:us/new-york",
    "method": "name-match",
    "offsetFromTableM": 356,
-   "buildings": 5935,
+   "buildings": 5731,
    "rings": {
-    "A": 37,
-    "B": 5898,
-    "C": 37128,
+    "A": 30,
+    "B": 5701,
+    "C": 37028,
     "D": 4
    },
-   "committedBytes": 372710,
-   "bytes": 212170,
-   "png": 35973
+   "committedBytes": 387999,
+   "bytes": 232739,
+   "png": 35623
   },
   "albany-rensselaer": {
    "ok": true,
@@ -3230,6 +3230,16 @@
    "wikidata": "ok",
    "commons": "ok",
    "panoramax": "error",
+   "mapillary": "needs-token",
+   "kartaview": "ok",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "syracuse": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
    "mapillary": "needs-token",
    "kartaview": "ok",
    "sketchfab": "ok",

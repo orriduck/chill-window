@@ -1,0 +1,271 @@
+{
+ "id": "syracuse",
+ "generated": "2026-12-25",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#787c7d",
+   "share": 0.151
+  },
+  {
+   "hex": "#a48367",
+   "share": 0.14
+  },
+  {
+   "hex": "#bcb5b3",
+   "share": 0.134
+  },
+  {
+   "hex": "#9c9a98",
+   "share": 0.131
+  },
+  {
+   "hex": "#866d4f",
+   "share": 0.111
+  },
+  {
+   "hex": "#d6d6d3",
+   "share": 0.11
+  },
+  {
+   "hex": "#c99e7f",
+   "share": 0.082
+  },
+  {
+   "hex": "#f7f7f0",
+   "share": 0.076
+  },
+  {
+   "hex": "#e4c4a3",
+   "share": 0.064
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#787c7d",
+   "share": 0.106
+  },
+  {
+   "hex": "#a48367",
+   "share": 0.099
+  },
+  {
+   "hex": "#5a5a5a",
+   "share": 0.097
+  },
+  {
+   "hex": "#383735",
+   "share": 0.097
+  },
+  {
+   "hex": "#bcb5b3",
+   "share": 0.094
+  },
+  {
+   "hex": "#9c9a98",
+   "share": 0.092
+  },
+  {
+   "hex": "#866d4f",
+   "share": 0.078
+  },
+  {
+   "hex": "#d6d6d3",
+   "share": 0.078
+  },
+  {
+   "hex": "#c99e7f",
+   "share": 0.057
+  },
+  {
+   "hex": "#f7f7f0",
+   "share": 0.054
+  },
+  {
+   "hex": "#e4c4a3",
+   "share": 0.045
+  },
+  {
+   "hex": "#6d4929",
+   "share": 0.04
+  },
+  {
+   "hex": "#32537d",
+   "share": 0.037
+  },
+  {
+   "hex": "#d88645",
+   "share": 0.025
+  }
+ ],
+ "sources": [
+  {
+   "title": "Syracuse Regional Transportation Center.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Syracuse_Regional_Transportation_Center.jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "landmark",
+   "author": "Kim Navarre"
+  },
+  {
+   "title": "Syracuse Transportation Center.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Syracuse_Transportation_Center.jpg",
+   "licence": "CC BY-SA 2.5",
+   "shows": "landmark",
+   "author": "Kai Brinker"
+  },
+  {
+   "title": "Pedestrian passage and OnTrack trackbed at Syracuse station, July 2016.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pedestrian_passage_and_OnTrack_trackbed_at_Syracuse_station,_July_2016.jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "exterior",
+   "author": "Adam Moss from Macomb, IL, United States"
+  },
+  {
+   "title": "20210625 10 Amtrak, Syracuse, New York (51525285673).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20210625_10_Amtrak,_Syracuse,_New_York_(51525285673).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "landmark",
+   "author": "David Wilson from Oak Park, Illinois, USA"
+  },
+  {
+   "title": "Centro buses.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Centro_buses.JPG",
+   "licence": "CC BY-SA 2.5",
+   "shows": "landmark",
+   "author": "Syracuse_Transportation_Center.jpg : Kai Brinker derivative work: FotoPhest ( ta"
+  },
+  {
+   "title": "Syracuse WFW Transport-Center.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Syracuse_WFW_Transport-Center.jpg",
+   "licence": "Public domain",
+   "shows": "landmark",
+   "author": "Joegrimes at English Wikipedia"
+  },
+  {
+   "title": "Syracuse train station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Syracuse_train_station.jpg",
+   "licence": "Public domain",
+   "shows": "exterior",
+   "author": "Marduk"
+  },
+  {
+   "title": "Sky Chiefs Game - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sky_Chiefs_Game_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "area",
+   "author": "Brett Snyder"
+  },
+  {
+   "title": "NBT stadium chiefs red wings.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:NBT_stadium_chiefs_red_wings.jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "landmark",
+   "author": "MattCC716"
+  },
+  {
+   "title": "SyracuseChiefsAtAllianceBankStadium.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:SyracuseChiefsAtAllianceBankStadium.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "Darry2385"
+  },
+  {
+   "title": "H. A. Moyer Automobile Company, Syracuse, New York c1912 (6781795874).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:H._A._Moyer_Automobile_Company,_Syracuse,_New_York_c1912_(6781795874).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "area",
+   "author": "William Creswell from Seattle, Washington, USA"
+  },
+  {
+   "title": "Onondaga-Creekwalk-Inner-Harbor-2018.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Onondaga-Creekwalk-Inner-Harbor-2018.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "DASonnenfeld"
+  },
+  {
+   "title": "Ty Tice (51006931058).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ty_Tice_(51006931058).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "landmark",
+   "author": "Jeffrey Hayes"
+  },
+  {
+   "title": "Washington Square, Syracuse, New York.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Washington_Square,_Syracuse,_New_York.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Kenneth C. Zirkel"
+  },
+  {
+   "title": "Former fire station Syracuse, New York.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Former_fire_station_Syracuse,_New_York.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Kenneth C. Zirkel"
+  },
+  {
+   "title": "US 11 nb Salina St., Syracuse at NY 298, July 2023.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:US_11_nb_Salina_St.,_Syracuse_at_NY_298,_July_2023.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Mr. Matté (if there is an issue with this image, contact me using this image's C"
+  },
+  {
+   "title": "US 11 nb Salina St., Syracuse approaching Wolf St., July 2023.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:US_11_nb_Salina_St.,_Syracuse_approaching_Wolf_St.,_July_2023.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Mr. Matté (if there is an issue with this image, contact me using this image's C"
+  },
+  {
+   "title": "US 11 nb Wolf St., Syracuse approaching 7th St., July 2023.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:US_11_nb_Wolf_St.,_Syracuse_approaching_7th_St.,_July_2023.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Mr. Matté (if there is an issue with this image, contact me using this image's C"
+  },
+  {
+   "title": "H.A. Moyer Factory Complex, 1710 North Salina Street, Syracuse, New York.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:H.A._Moyer_Factory_Complex,_1710_North_Salina_Street,_Syracuse,_New_York.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Kenneth C. Zirkel"
+  },
+  {
+   "title": "H.A. Moyer Factory Complex detail.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:H.A._Moyer_Factory_Complex_detail.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Kenneth C. Zirkel"
+  },
+  {
+   "title": "Syracuse, New York skyline.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Syracuse,_New_York_skyline.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "skyline",
+   "author": "Quintin Soloviev"
+  },
+  {
+   "title": "Syracuse, New York skyline (cropped).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Syracuse,_New_York_skyline_(cropped).jpg",
+   "licence": "CC BY 4.0",
+   "shows": "skyline",
+   "author": "Quintin Soloviev"
+  },
+  {
+   "title": "Inner harbor creekwalk.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Inner_harbor_creekwalk.jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "exterior",
+   "author": "Kai Brinker"
+  },
+  {
+   "title": "20180523 - 07 - Syracuse, NY panorama.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20180523_-_07_-_Syracuse,_NY_panorama.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Andre Carrotflower"
+  }
+ ]
+}

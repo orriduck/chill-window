@@ -7,7 +7,8 @@ import * as profile5 from './penn-new-haven/profile'
 import * as profile7 from './poughkeepsie-penn/profile'
 import * as profile8 from './providence-boston/profile'
 import * as profile9 from './sargans-innsbruck/profile'
-import * as profile10 from './zurich-sargans/profile'
+import * as profile10 from './syracuse-albany/profile'
+import * as profile11 from './zurich-sargans/profile'
 
 export const MEASURED_LINES: readonly MeasuredLine[] = [
   {
@@ -161,13 +162,32 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     greatBridges: [{"midM":110330,"spanM":120,"riseM":15,"beforeM":50,"afterM":45,"depthM":86}]
   },
   {
+    id: 'syracuse-albany',
+    from: 'syracuse',
+    to: 'albany-rensselaer',
+    openSide: 0,
+    leadM: 0,
+    legM: 240204,
+    startLiftM: 111.988,
+    profile: { sharedM: 0, partM: 0, lowM: 0, cm: profile10.CM, tunnels: profile10.TUNNELS, bridges: profile10.BRIDGES },
+    arrive: { surveyM: 240204, fitM: [12000,224000], easeOutM: 0 },
+    scapeToM: 237000,
+    loadScape: () => import('./syracuse-albany/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),
+    loadCrossings: () => import('./syracuse-albany/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./syracuse-albany/rivers').then((m) => m.RIVERS),
+    towns: () => import('./syracuse-albany/towns').then((m) => m.TOWNS),
+    looks: [[0,"new_england"]],
+    roads: () => import('./syracuse-albany/roads').then((m) => m.ROADS),
+    landmarks: () => import('./syracuse-albany/landmarks').then((m) => m.LANDMARKS)
+  },
+  {
     id: 'zurich-sargans',
     from: 'zurich-hb',
     to: 'sargans',
     openSide: -1,
     leadM: 42,
     legM: 90129,
-    profile: { sharedM: 600, partM: 300, lowM: 6800, cm: profile10.CM, tunnels: profile10.TUNNELS, bridges: profile10.BRIDGES },
+    profile: { sharedM: 600, partM: 300, lowM: 6800, cm: profile11.CM, tunnels: profile11.TUNNELS, bridges: profile11.BRIDGES },
     arrive: { surveyM: 90050, fitM: [76000,80600], easeOutM: 24000, trackside: { fromM: -9600, toM: -2050 } },
     secondTrack: [[700,4.2],[818,4.5],[918,4.7],[968,4.9],[1043,5.1],[1093,5.6],[1118,6.1],[1143,6.8],[1168,7.4],[1193,7.8],[1218,8.4],[1230,8.7],[1280,0],[1584,0],[1592,3.9],[1604,3.6],[1640,3.6],[1668,4.4],[1768,4.2],[5100,4.2],[5140,4.5],[5218,5.7],[5268,7.1],[5318,8.2],[5368,9.1],[5418,9.8],[5468,10.1],[5518,9.9],[5568,9.2],[5618,8.2],[5668,7.1],[5718,6],[5768,4.8],[5818,4.2]],
     secondTrackUnder: [1226,1596],

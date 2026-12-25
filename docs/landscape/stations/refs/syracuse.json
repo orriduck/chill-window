@@ -1,0 +1,827 @@
+{
+ "id": "syracuse",
+ "name": "Syracuse",
+ "generated": "2026-12-25",
+ "point": {
+  "lat": 43.077093,
+  "lon": -76.1699481
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 29,
+   "candidates": 67,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "ok",
+   "count": 10
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 6
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q3097811",
+  "label": "William F. Walsh Regional Transportation Center",
+  "commonsCategory": "William F. Walsh Regional Transportation Center",
+  "image": "Syracuse Regional Transportation Center.jpg",
+  "inception": "1999",
+  "url": "https://www.wikidata.org/wiki/Q3097811",
+  "enwiki": "https://en.wikipedia.org/wiki/William_F._Walsh_Regional_Transportation_Center"
+ },
+ "photos": [
+  {
+   "title": "Syracuse Regional Transportation Center.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Syracuse_Regional_Transportation_Center.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e2/Syracuse_Regional_Transportation_Center.jpg/960px-Syracuse_Regional_Transportation_Center.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Kim Navarre",
+   "captured": "2009-05-02",
+   "shows": "landmark",
+   "description": "The William F. Walsh Transportation Center in Syracuse, New York.",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "Syracuse Transportation Center.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Syracuse_Transportation_Center.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Syracuse_Transportation_Center.jpg/960px-Syracuse_Transportation_Center.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1814,
+   "height": 1361,
+   "licence": "CC BY-SA 2.5",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.5",
+   "open": true,
+   "author": "Kai Brinker",
+   "captured": "2006-02-24",
+   "shows": "landmark",
+   "description": "The William F. Walsh Regional Transportation Center in Syracuse, New York , which is served by Amtrak trains, as well as Greyhound , Trailways , and CENTRO buse",
+   "via": "category"
+  },
+  {
+   "title": "Syracuse station platform, July 2016.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Syracuse_station_platform,_July_2016.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/Syracuse_station_platform%2C_July_2016.jpg/960px-Syracuse_station_platform%2C_July_2016.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3456,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Adam Moss from Macomb, IL, United States",
+   "captured": "Taken on 2",
+   "shows": "platform",
+   "description": "Platform at Amtrak's Syracuse station in July 2016",
+   "via": "category"
+  },
+  {
+   "title": "Pedestrian passage and OnTrack trackbed at Syracuse station, July 2016.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pedestrian_passage_and_OnTrack_trackbed_at_Syracuse_station,_July_2016.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Pedestrian_passage_and_OnTrack_trackbed_at_Syracuse_station%2C_July_2016.jpg/960px-Pedestrian_passage_and_OnTrack_trackbed_at_Syracuse_station%2C_July_2016.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3456,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Adam Moss from Macomb, IL, United States",
+   "captured": "Taken on 2",
+   "shows": "exterior",
+   "description": "The pedestrian passage at Syracuse station in July 2016. In the foreground is uncompleted trackbed for the defunct OnTrack service, which never reached this sta",
+   "via": "category"
+  },
+  {
+   "title": "20210625 10 Amtrak, Syracuse, New York (51525285673).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20210625_10_Amtrak,_Syracuse,_New_York_(51525285673).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/20210625_10_Amtrak%2C_Syracuse%2C_New_York_%2851525285673%29.jpg/960px-20210625_10_Amtrak%2C_Syracuse%2C_New_York_%2851525285673%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "David Wilson from Oak Park, Illinois, USA",
+   "captured": "2021-06-25",
+   "shows": "landmark",
+   "description": "20210625 10 Amtrak, Syracuse, New Yoerk",
+   "via": "category"
+  },
+  {
+   "title": "Centro buses.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Centro_buses.JPG",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/a/a1/Centro_buses.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 916,
+   "height": 336,
+   "licence": "CC BY-SA 2.5",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.5",
+   "open": true,
+   "author": "Syracuse_Transportation_Center.jpg : Kai Brinker derivative work: FotoPhest ( ta",
+   "captured": "2009-07-02",
+   "shows": "landmark",
+   "description": "The William F. Walsh Regional Transportation Center in Syracuse , which is served by Amtrak trains, as well as Greyhound , Trailways , and CENTRO buses.",
+   "via": "category"
+  },
+  {
+   "title": "Syracuse WFW Transport-Center.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Syracuse_WFW_Transport-Center.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/8/8f/Syracuse_WFW_Transport-Center.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 600,
+   "height": 430,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Joegrimes at English Wikipedia",
+   "captured": "31 Decembe",
+   "shows": "landmark",
+   "description": "photo of the Transportation Center in Syracuse, NY, taken by me on September 3, 2004",
+   "via": "category"
+  },
+  {
+   "title": "Syracuse train station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Syracuse_train_station.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/6/67/Syracuse_train_station.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 800,
+   "height": 600,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Marduk",
+   "captured": "2009-02",
+   "shows": "exterior",
+   "description": "Syracuse, New York Amtrak station, February 2009.",
+   "via": "category"
+  },
+  {
+   "title": "Sky Chiefs Game - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Sky_Chiefs_Game_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Sky_Chiefs_Game_-_panoramio.jpg/960px-Sky_Chiefs_Game_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 9488,
+   "height": 2408,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Brett Snyder",
+   "captured": "17 August ",
+   "shows": "area",
+   "description": "Sky Chiefs Game",
+   "via": "geosearch",
+   "distM": 423
+  },
+  {
+   "title": "NBT stadium chiefs red wings.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:NBT_stadium_chiefs_red_wings.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/NBT_stadium_chiefs_red_wings.jpg/960px-NBT_stadium_chiefs_red_wings.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "MattCC716",
+   "captured": "2013-07-20",
+   "shows": "landmark",
+   "description": "Syracuse Chiefs vs Rochester Red Wings.",
+   "via": "geosearch",
+   "distM": 451
+  },
+  {
+   "title": "SyracuseChiefsAtAllianceBankStadium.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:SyracuseChiefsAtAllianceBankStadium.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/SyracuseChiefsAtAllianceBankStadium.JPG/960px-SyracuseChiefsAtAllianceBankStadium.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Darry2385",
+   "captured": "2009-04-18",
+   "shows": "landmark",
+   "description": "A Syracuse Chiefs game from 2009-04-18 at Alliance Bank Stadium",
+   "via": "geosearch",
+   "distM": 455
+  },
+  {
+   "title": "H. A. Moyer Automobile Company, Syracuse, New York c1912 (6781795874).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:H._A._Moyer_Automobile_Company,_Syracuse,_New_York_c1912_(6781795874).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/H._A._Moyer_Automobile_Company%2C_Syracuse%2C_New_York_c1912_%286781795874%29.jpg/960px-H._A._Moyer_Automobile_Company%2C_Syracuse%2C_New_York_c1912_%286781795874%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4389,
+   "height": 3260,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "William Creswell from Seattle, Washington, USA",
+   "captured": "2012-02-25",
+   "shows": "area",
+   "description": "I believe the car in the foreground is a 1910 Moyer body with a 1912 starter attached to the engine. There are several clues about the car and in the rest of th",
+   "via": "geosearch",
+   "distM": 780
+  },
+  {
+   "title": "Onondaga-Creekwalk-Inner-Harbor-2018.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Onondaga-Creekwalk-Inner-Harbor-2018.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/Onondaga-Creekwalk-Inner-Harbor-2018.jpg/960px-Onondaga-Creekwalk-Inner-Harbor-2018.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "DASonnenfeld",
+   "captured": "2018-04-08",
+   "shows": "area",
+   "description": "Looking out across the Inner Harbor toward north Syracuse, from the Onondaga Creekwalk",
+   "via": "geosearch"
+  },
+  {
+   "title": "Ty Tice (51006931058).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ty_Tice_(51006931058).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/Ty_Tice_%2851006931058%29.jpg/960px-Ty_Tice_%2851006931058%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4713,
+   "height": 4160,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Jeffrey Hayes",
+   "captured": "2019-07-07",
+   "shows": "landmark",
+   "description": "Ty Tice pitching for the Buffalo Bisons during a July 2019 at NBT Bank Stadium in Syracuse.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Washington Square, Syracuse, New York.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Washington_Square,_Syracuse,_New_York.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/Washington_Square%2C_Syracuse%2C_New_York.jpg/960px-Washington_Square%2C_Syracuse%2C_New_York.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3400,
+   "height": 2267,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Kenneth C. Zirkel",
+   "captured": "2022-06-25",
+   "shows": "street",
+   "description": "Washington Square, Syracuse, New York",
+   "via": "geosearch"
+  },
+  {
+   "title": "Former fire station Syracuse, New York.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Former_fire_station_Syracuse,_New_York.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Former_fire_station_Syracuse%2C_New_York.jpg/960px-Former_fire_station_Syracuse%2C_New_York.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2957,
+   "height": 3000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Kenneth C. Zirkel",
+   "captured": "2022-06-25",
+   "shows": "exterior",
+   "description": "Syracuse Fire Department's Engine Co. 4, 229 Wolf Street, Syracuse, New York",
+   "via": "geosearch"
+  },
+  {
+   "title": "US 11 nb Salina St., Syracuse at NY 298, July 2023.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:US_11_nb_Salina_St.,_Syracuse_at_NY_298,_July_2023.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/US_11_nb_Salina_St.%2C_Syracuse_at_NY_298%2C_July_2023.jpg/960px-US_11_nb_Salina_St.%2C_Syracuse_at_NY_298%2C_July_2023.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3279,
+   "height": 2245,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Mr. Matté (if there is an issue with this image, contact me using this image's C",
+   "captured": "2023-07-27",
+   "shows": "street",
+   "description": "Photo of northbound U.S. Route 11 (Salina Street) in Syracuse, New York approaching New York State Route 298 (Court Street) and Alvord Street. Photo taken looki",
+   "via": "geosearch"
+  },
+  {
+   "title": "US 11 nb Salina St., Syracuse approaching Wolf St., July 2023.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:US_11_nb_Salina_St.,_Syracuse_approaching_Wolf_St.,_July_2023.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/US_11_nb_Salina_St.%2C_Syracuse_approaching_Wolf_St.%2C_July_2023.jpg/960px-US_11_nb_Salina_St.%2C_Syracuse_approaching_Wolf_St.%2C_July_2023.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3201,
+   "height": 2406,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Mr. Matté (if there is an issue with this image, contact me using this image's C",
+   "captured": "2023-07-27",
+   "shows": "street",
+   "description": "Photo of northbound U.S. Route 11 (Salina Street) approaching Wolf Street in Syracuse, New York . Photo taken looking west-northwest.",
+   "via": "geosearch"
+  },
+  {
+   "title": "US 11 nb Wolf St., Syracuse approaching 7th St., July 2023.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:US_11_nb_Wolf_St.,_Syracuse_approaching_7th_St.,_July_2023.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/US_11_nb_Wolf_St.%2C_Syracuse_approaching_7th_St.%2C_July_2023.jpg/960px-US_11_nb_Wolf_St.%2C_Syracuse_approaching_7th_St.%2C_July_2023.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3362,
+   "height": 2507,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Mr. Matté (if there is an issue with this image, contact me using this image's C",
+   "captured": "2023-07-27",
+   "shows": "street",
+   "description": "Photo of northbound U.S. Route 11 (Wolf Street) in Syracuse, New York approaching 7th Street. Photo taken looking northeast.",
+   "via": "geosearch"
+  },
+  {
+   "title": "H.A. Moyer Factory Complex, 1710 North Salina Street, Syracuse, New York.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:H.A._Moyer_Factory_Complex,_1710_North_Salina_Street,_Syracuse,_New_York.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/40/H.A._Moyer_Factory_Complex%2C_1710_North_Salina_Street%2C_Syracuse%2C_New_York.jpg/960px-H.A._Moyer_Factory_Complex%2C_1710_North_Salina_Street%2C_Syracuse%2C_New_York.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3600,
+   "height": 2378,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Kenneth C. Zirkel",
+   "captured": "2022-06-25",
+   "shows": "street",
+   "description": "H.A. Moyer Factory Complex, 1710 North Salina Street, Syracuse, New York",
+   "via": "geosearch"
+  },
+  {
+   "title": "H.A. Moyer Factory Complex detail.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:H.A._Moyer_Factory_Complex_detail.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/H.A._Moyer_Factory_Complex_detail.jpg/960px-H.A._Moyer_Factory_Complex_detail.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3600,
+   "height": 2400,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Kenneth C. Zirkel",
+   "captured": "2022-06-25",
+   "shows": "street",
+   "description": "H.A. Moyer Factory Complex, 301 Wolf Street, Syracuse, New York",
+   "via": "geosearch"
+  },
+  {
+   "title": "2022 USDA NAIP 4-Band 8 Bit Imagery, New York – m 4307663 ne 18 060 20221103.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:2022_USDA_NAIP_4-Band_8_Bit_Imagery,_New_York_%E2%80%93_m_4307663_ne_18_060_20221103.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/2022_USDA_NAIP_4-Band_8_Bit_Imagery%2C_New_York_%E2%80%93_m_4307663_ne_18_060_20221103.tif/lossless-page1-960px-2022_USDA_NAIP_4-Band_8_Bit_Imagery%2C_New_York_%E2%80%93_m_4307663_ne_18_060_20221103.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 9310,
+   "height": 12350,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "2022",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von New York aus 2022 über das NAIP der USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "M 4307663 ne 18 1 20170830.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4307663_ne_18_1_20170830.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/M_4307663_ne_18_1_20170830.tif/lossless-page1-960px-M_4307663_ne_18_1_20170830.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5783,
+   "height": 7612,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von New York 2017 über das NAIP des USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "NBT Bank Stadium (Syracuse, NY).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:NBT_Bank_Stadium_(Syracuse,_NY).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/NBT_Bank_Stadium_%28Syracuse%2C_NY%29.jpg/960px-NBT_Bank_Stadium_%28Syracuse%2C_NY%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 11319,
+   "height": 7551,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "Quintin Soloviev",
+   "captured": "2026-06-02",
+   "shows": "aerial",
+   "description": "Aerial view of NBT Bank Stadium (10,815-seat capacity) before a Syracuse Mets Triple-A game in June 2026.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Syracuse, New York skyline.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Syracuse,_New_York_skyline.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Syracuse%2C_New_York_skyline.jpg/960px-Syracuse%2C_New_York_skyline.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 10145,
+   "height": 6088,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "Quintin Soloviev",
+   "captured": "2026-06-02",
+   "shows": "skyline",
+   "description": "Skyline of downtown Syracuse, New York. With a metro-population of 662,057, it's the 5th-most populated city in New York state.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Syracuse, New York skyline (cropped).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Syracuse,_New_York_skyline_(cropped).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Syracuse%2C_New_York_skyline_%28cropped%29.jpg/960px-Syracuse%2C_New_York_skyline_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 10019,
+   "height": 5567,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "Quintin Soloviev",
+   "captured": "2026-06-02",
+   "shows": "skyline",
+   "description": "Skyline of downtown Syracuse, New York. With a metro-population of 662,057, it's the 5th-most populated city in New York state.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Inner harbor creekwalk.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Inner_harbor_creekwalk.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Inner_harbor_creekwalk.jpg/960px-Inner_harbor_creekwalk.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5024,
+   "height": 2358,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Kai Brinker",
+   "captured": "2013-10-06",
+   "shows": "exterior",
+   "description": "Onondaga Creekwalk in Syracuse, New York's Lakefront neighborhood.",
+   "via": "geosearch",
+   "distM": 1701
+  },
+  {
+   "title": "Niagara Mohawk Building 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Niagara_Mohawk_Building_2.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Niagara_Mohawk_Building_2.jpg/960px-Niagara_Mohawk_Building_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 8000,
+   "height": 6000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "TRexEditorNJ",
+   "captured": "2022-01-18",
+   "shows": "aerial",
+   "description": "The art deco Niagara Mohawk Building in Syracuse, New York, on Tuesday, January 18, 2022. Photo by Ted Shaffrey",
+   "via": "geosearch-10km",
+   "distM": 3164
+  },
+  {
+   "title": "20180523 - 07 - Syracuse, NY panorama.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20180523_-_07_-_Syracuse,_NY_panorama.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/16/20180523_-_07_-_Syracuse%2C_NY_panorama.jpg/960px-20180523_-_07_-_Syracuse%2C_NY_panorama.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 10800,
+   "height": 2360,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andre Carrotflower",
+   "captured": "Taken on 2",
+   "shows": "skyline",
+   "description": "Panoramic view of Clinton Square in downtown Syracuse, New York.",
+   "via": "geosearch-10km",
+   "distM": 3217
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": [
+   {
+    "id": "11068806",
+    "viewer": "https://kartaview.org/details/26690/5659",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMS5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE2LzExLzUvdGgvMjY2OTBfMTc5ODhfNTgyMDAwOTI1N2U3Mi5qcGc",
+    "captured": "2016-11-04",
+    "azimuthDeg": "222.98",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "25694394",
+    "viewer": "https://kartaview.org/details/120090/1326",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMy5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzQvMTAvdGgvMTIwMDkwXzE3OTg4XzU4ZWFjNTllMjY3MDEuanBn",
+    "captured": "2017-04-09",
+    "azimuthDeg": "44.47",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "27820895",
+    "viewer": "https://kartaview.org/details/122375/7232",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMy5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzQvMTgvdGgvMTIyMzc1XzNiNTMwXzU4ZjU2NDJlNGRhZWYuanBn",
+    "captured": "2017-04-16",
+    "azimuthDeg": "350.1",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "28921364",
+    "viewer": "https://kartaview.org/details/124247/109",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMy5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzQvMjIvdGgvMTI0MjQ3X2ZmZmYxXzU4ZmJhNjE5NDZlMmIuanBn",
+    "captured": "2017-04-22",
+    "azimuthDeg": "347.05",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "44379014",
+    "viewer": "https://kartaview.org/details/466812/1285",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlNC5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzYvMTIvdGgvNDY2ODEyX2ZmMDdhXzU5M2RmZDc4ZDU2MmUuanBn",
+    "captured": "2017-06-11",
+    "azimuthDeg": "162.58",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "44381913",
+    "viewer": "https://kartaview.org/details/466824/152",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlNC5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzYvMTIvdGgvNDY2ODI0X2RjZjNkXzU5M2RmZjNkNWEwNWMuanBn",
+    "captured": "2017-06-11",
+    "azimuthDeg": "63.37",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "44552183",
+    "viewer": "https://kartaview.org/details/466957/5185",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlNC5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzYvMTIvdGgvNDY2OTU3Xzc1NTQxXzU5M2U1NDY2YWY5NDUuanBn",
+    "captured": "2017-06-11",
+    "azimuthDeg": "149.89",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "46266764",
+    "viewer": "https://kartaview.org/details/468831/6884",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlNC5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzYvMTYvdGgvNDY4ODMxX2JjZmM4XzM1LmpwZw",
+    "captured": "2017-06-15",
+    "azimuthDeg": "1",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "107063299",
+    "viewer": "https://kartaview.org/details/554409/2062",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlNS5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzgvMjcvdGgvNTU0NDA5XzZkMWVhXzEzLmpwZw",
+    "captured": "2017-08-26",
+    "azimuthDeg": "0",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "125570475",
+    "viewer": "https://kartaview.org/details/800491/3929",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlNi5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzkvMTcvdGgvODAwNDkxXzk0MWE2XzMwLmpwZw",
+    "captured": "2017-09-16",
+    "azimuthDeg": "0",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   }
+  ]
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "Syracuse 2024 Main Line Cab Ride",
+   "url": "https://www.youtube.com/watch?v=rJscXyH_hc8",
+   "channel": "Timothy Bowser (Tim)",
+   "length": "11:41",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "station position in the video not known",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=rJscXyH_hc8&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "cab-ride",
+   "title": "FUNTRAK Syracuse Model Train Show 2012 \"Cab Ride\"",
+   "url": "https://www.youtube.com/watch?v=gCaaR7SzCGA",
+   "channel": "Gregory J. Brockway, Jr.",
+   "length": "9:24",
+   "published": "13y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "station position in the video not known",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=gCaaR7SzCGA&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Driving Through Downtown Syracuse, New York - [4K Tour]",
+   "url": "https://www.youtube.com/watch?v=HwH2m2LXcGE",
+   "channel": "Infinite Destinations",
+   "length": "20:26",
+   "published": "10mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=HwH2m2LXcGE&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Discover Downtown Syracuse: Guided Walking Tour in 4K | Explore the Heart of New York State 🚶‍♂️🌆",
+   "url": "https://www.youtube.com/watch?v=oHXNKaeP1_0",
+   "channel": "OurRetiredLife",
+   "length": "33:52",
+   "published": "3y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "chapter: Walking video downtown Syracuse, New York",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=oHXNKaeP1_0&t=0s"
+    },
+    {
+     "t": "0:30",
+     "shows": "chapter: Walking footage of downtown Syracuse, New York",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=oHXNKaeP1_0&t=30s"
+    },
+    {
+     "t": "0:40",
+     "shows": "chapter: Walking tour views of downtown Syracuse, New York",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=oHXNKaeP1_0&t=40s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Syracuse, New York - [4K] Drone Tour",
+   "url": "https://www.youtube.com/watch?v=TLPEjwZBnHo",
+   "channel": "Infinite Destinations",
+   "length": "9:49",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=TLPEjwZBnHo&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Interview: Detecting and monitoring unwanted drone activity in Syracuse",
+   "url": "https://www.youtube.com/watch?v=YlCywFycEXE",
+   "channel": "NewsChannel 9 WSYR Syracuse",
+   "length": "7:05",
+   "published": "1d ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=YlCywFycEXE&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "USGS 3D Elevation Program (lidar point clouds and DEMs)",
+    "url": "https://www.usgs.gov/3d-elevation-program",
+    "licence": "US public domain",
+    "use": "may be used freely",
+    "lod": "lidar point clouds"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "SICILY. Syracuse. Second Democracy",
+    "url": "https://sketchfab.com/3d-models/none-991501c61d964a73b1f56a3035670d27",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "frankmcmains",
+    "published": "2024-01-16",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Silver Tetradrachm of Syracuse, Second Democracy",
+    "url": "https://sketchfab.com/3d-models/none-5cdb432e9f91474592b2ad23641a5aba",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "frankmcmains",
+    "published": "2024-01-17",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Kissing Bench, Syracuse University",
+    "url": "https://sketchfab.com/3d-models/none-8576ec890e074834af479699996751a5",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "vrstorytelling",
+    "published": "2021-04-29",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Venus (Aphrodite) Lower Torso, Syracuse type",
+    "url": "https://sketchfab.com/3d-models/none-d9eae022f0f44aec84e51b6784bc0502",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "hocineD",
+    "published": "2018-08-28",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Decadrachme uit Syracuse, Sicilia",
+    "url": "https://sketchfab.com/3d-models/none-b931f770e4bd4993b5ae9c3f328f38b2",
+    "licence": "Free Standard",
+    "downloadable": true,
+    "author": "meemoo",
+    "published": "2026-07-27",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Castiglione d'Orcia - Mobile LiDAR 12",
+    "url": "https://sketchfab.com/3d-models/none-fdf3d66af9394ecf8a7a6642f95610ab",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "SYR_ARCH_Florence",
+    "published": "2020-09-21",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Medusa sculpture by Ivan Theimert",
+    "url": "https://sketchfab.com/3d-models/none-ef9aaaa4228d4af69d182b435572b865",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "lokshina.lisa",
+    "published": "2019-05-21",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Syracuse",
+    "url": "https://sketchfab.com/3d-models/none-dd54e14ec1c44304875c2e828ea9d864",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "kenmerryman",
+    "published": "2024-08-27",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Muntstuk uit Syracuse, Sicilia",
+    "url": "https://sketchfab.com/3d-models/none-429a5a40ab8a411c982f4e76770a5354",
+    "licence": "Free Standard",
+    "downloadable": true,
+    "author": "meemoo",
+    "published": "2026-07-27",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "City of Syracuse debris field - Skaneateles Lake",
+    "url": "https://sketchfab.com/3d-models/none-c7abe33d58a840fdb35350144e980634",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "djcarris",
+    "published": "2022-07-14",
+    "kind": "photogrammetry"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/43.077093/-76.1699481",
+  "overture": "https://explore.overturemaps.org/#16.5/43.077093/-76.1699481",
+  "googleEarth3d": "https://earth.google.com/web/@43.077093,-76.1699481,121a,1500d,35y,32h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/43.077093/-76.1699481",
+  "mapillary": "https://www.mapillary.com/app/?lat=43.077093&lng=-76.1699481&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/43.077093/-76.1699481",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Syracuse%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Syracuse%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Syracuse%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Syracuse&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

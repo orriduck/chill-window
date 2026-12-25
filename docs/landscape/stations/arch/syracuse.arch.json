@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "id": "syracuse",
+  "name": "Syracuse",
+  "tier": "tier1-landmark",
+  "layout": "through",
+  "routeStationNumber": 157,
+  "travelBearingDeg": 31.8,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 3,
+  "realPlatformCount": 2,
+  "gameYardTrackCount": 3,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "concrete",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformHeightRealM": 1.22,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -162,
+    "alongMaxM": 62,
+    "leftMinM": -112,
+    "leftMaxM": 9
+  },
+  "excludeBoxes": [
+    { "name": "walsh_rtc", "alongMin": -33.0, "alongMax": 15.5, "leftMin": -111.5, "leftMax": -2.5 },
+    { "name": "platform0", "alongMin": -162.0, "alongMax": 50.0, "leftMin": 1.65, "leftMax": 7.6 },
+    { "name": "platform1", "alongMin": -142.0, "alongMax": 62.0, "leftMin": -12.6, "leftMax": -5.85 }
+  ],
+  "headhouse": {
+    "osmId": "way/108167225",
+    "architect": "William F. Walsh Regional Transportation Center",
+    "inceptionYear": 1998,
+    "style": "Modern Central New York red-brick and glazed steel-truss intermodal terminal with tall center-gabled glass atrium, sheltering eaves, elevated rail skybridge, and Amtrak island/side platforms",
+    "plinthDepthM": -2.4,
+    "eaveM": 10.6,
+    "roofTopM": 17.8,
+    "skylightMonitorTopM": 19.6
+  },
+  "signageAndFurniture": {
+    "operator": "Amtrak",
+    "signPhotoRef": "Wikimedia Commons: Category:William F. Walsh Regional Transportation Center"
+  }
+}
