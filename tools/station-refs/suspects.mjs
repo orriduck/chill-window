@@ -1,14 +1,20 @@
 #!/usr/bin/env node
 /**
- * Finds the places of a station that are probably wrong, and shows each one beside a satellite picture of the same spot.
+ * Finds the places of a station or of the open line that are probably wrong, and shows each one beside a satellite picture of the same spot.
  *
- * usage: node tools/station-refs/suspects.mjs KIT_ID [--sheet DIR] [--reach METRES] [--kind KIND] [--limit N] [--port N] [--at ALONG,LEFT ...] [--half METRES]
+ * usage: node tools/station-refs/suspects.mjs KIT_ID [--reach METRES] [--at ALONG,LEFT ...] [options]
+ *        node tools/station-refs/suspects.mjs --line FROM_STATION|all [--from KM] [--to KM] [--reach METRES] [--at KM,LEFT ...] [--jobs N] [--json FILE] [options]
+ * options: [--kind KIND] [--limit N] [--sheet DIR] [--open N] [--half METRES] [--port N]
  *
  * `--at` shows places of your own instead of the suspects, `--half` sets how much ground a picture shows. It prints one row per suspect: number, kind, metres along and left of the stop, latitude and longitude, what it is.
- * With --sheet it needs a fresh `npm run build`. Each picture shows the game from above, the game from the side, and the
- * satellite view, all north up and in one scale. The pictures are for the eye only: write them outside the repository.
+ * `--line` rides the open legs from stop to stop (lib/openLine.mjs) and prints the worst places first, with their kilometre from the first stop of the leg.
+ * With --sheet and --open it needs a fresh `npm run build`. Each picture of --sheet shows the game from above, the game from the side (on the open line: from the
+ * train), and the satellite view, the first and the last north up and in one scale. The pictures are for the eye only: write them outside the repository.
+ * `--open N` stands at place N of the list in a muted browser window, until you close it.
  */
-import { mkdirSync, readFileSync } from 'node:fs'
+import { spawn } from 'node:child_process'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { launchWebGpuBrowser, startPreview, waitFrames } from '../../scripts/lib/browser.mjs'
@@ -26,12 +32,23 @@ const PATH_CLASS = 8
 /** Suspects of one kind this near to each other are one place. */
 const SAME_PLACE_M = 45
 const FOV = 50
+/** The open line is ridden in pieces of about this length. */
+const PART_M = 48_000
+/** On the open line the train stands this far before the place, so that it hides nothing. */
+const BEHIND_M = 300
 
 const args = process.argv.slice(2), id = args.find((a) => !a.startsWith('--') && !args[args.indexOf(a) - 1]?.startsWith('--'))
 const option = (name, or) => { const i = args.indexOf(`--${name}`); return i < 0 ? or : args[i + 1] }
-if (!id) throw new Error('usage: suspects.mjs KIT_ID [--sheet DIR] [--reach METRES] [--kind KIND] [--limit N] [--port N]')
-const HALF_M = Number(option('half', 90)), reachM = Number(option('reach', 3_000)), sheetDir = option('sheet'), only = option('kind'), limit = Number(option('limit', 24))
+const line = option('line')
+if (!id && !line) throw new Error('usage: suspects.mjs KIT_ID | --line FROM_STATION|all [--sheet DIR] [--open N] [--reach METRES] [--kind KIND] [--limit N] [--port N]')
+const HALF_M = Number(option('half', 90)), sheetDir = option('sheet'), only = option('kind'), limit = Number(option('limit', 24)), opened = Number(option('open', 0))
 if (sheetDir && !relative(ROOT, resolve(sheetDir)).startsWith('..')) throw new Error('Write the pictures outside the repository')
+const places = args.flatMap((a, i) => a === '--at' ? [args[i + 1].split(',').map(Number)] : [])
+if (line) {
+  await openLine()
+  process.exit(0)
+}
+const reachM = Number(option('reach', 3_000))
 
 const kit = JSON.parse(readFileSync(resolve(ROOT, `public/stations/${id}.json`), 'utf8'))
 const { frame: mapped } = JSON.parse(readFileSync(resolve(ROOT, `docs/landscape/stations/osm/${id}.json`), 'utf8'))
@@ -43,13 +60,76 @@ const stopS = net.getStationStopS(net.getStationIndexById(id))
 // The kit of Boston starts at the platform, the train stops beside it: [left, along] of the kit in the frame of the stop.
 const { Vector3 } = await import('three'), { southOrigin } = await facts.load('/src/world/boston/ProvidenceApproach.ts')
 const own = frame === mapped ? null : (({ x, z }) => [x, z])(southOrigin(new Vector3(), new Vector3(1, 0, 0)))
-const places = args.flatMap((a, i) => a === '--at' ? [args[i + 1].split(',').map(Number)] : [])
 const found = places.length ? places.map((at) => ({ kind: 'place', at, what: 'your place' })) : find()
 await facts.close()
 found.forEach((f, i) => console.log(`${String(i + 1).padStart(3)}  ${f.kind.padEnd(16)} ${String(Math.round(f.at[0])).padStart(6)} ${String(Math.round(f.at[1])).padStart(6)}  ${latLon(f.at).map((v) => v.toFixed(5)).join(',')}  ${f.what}`))
 console.log(`${found.length} suspects at ${id}`)
-if (sheetDir) await pictures(found.slice(0, limit))
+const spots = found.map((f) => {
+  // The train stands beside the place, or at the stop where the line does not go on.
+  const s = own || stopS + f.at[0] < 0 ? stopS : stopS + f.at[0], [lat, lon] = latLon(f.at)
+  return { name: id, text: `${f.kind}  ${Math.round(f.at[0])},${Math.round(f.at[1])}  ${f.what}`, s, base: stopS - s, at: f.at, lat, lon, bearing: (frame.travelBearingDeg * Math.PI) / 180, own }
+})
+await look(spots)
 process.exit(0)
+
+async function look(list) {
+  if (opened) await show([list[opened - 1]], true)
+  if (sheetDir) await show(list.slice(0, limit), false)
+}
+
+/** The open legs, each in a process of its own: a leg takes up to 40 s. */
+async function openLine() {
+  const { openWorld, inspectLeg, latLonOf, KINDS } = await import('./lib/openLine.mjs'), t0 = performance.now(), one = option('leg-part')
+  const world = await openWorld(), legs = world.legs.filter((l) => line === 'all' || l.from === line)
+  if (!legs.length) throw new Error(`No open leg starts at ${line}. Known: ${world.legs.map((l) => l.from).join(', ')}`)
+  const range = { reachM: Number(option('reach', 600)), fromM: Number(option('from', 0)) * 1_000, toM: Number(option('to', 1e6)) * 1_000 }
+  if (one) {
+    const [fromM, toM] = one.split(',').map(Number)
+    await new Promise((done) => process.send(null, done))
+    const rows = await inspectLeg(world, legs[0], { ...range, fromM, toM })
+    await new Promise((done) => process.send(rows, done))
+    return
+  }
+  let found = []
+  if (places.length) found = places.map(([km, left]) => ({ leg: legs[0], kind: 'place', km: km * 1_000, s: legs[0].fromS + km * 1_000 - legs[0].fromStop(legs[0].fromS), right: -left, size: 0, score: 0, count: 1, what: 'your place' }))
+  else {
+    // Pieces of a leg that end between two tiles of the houses: a place on the seam comes out twice at most.
+    const parts = legs.flatMap((leg) => {
+      const first = Math.max(range.fromM, leg.fromStop(leg.fromS)), last = Math.min(range.toM, leg.fromStop(leg.toS)), n = Math.max(1, Math.ceil((last - first) / PART_M))
+      return Array.from({ length: n }, (_, k) => [leg, first + ((last - first) * k) / n, first + ((last - first) * (k + 1)) / n])
+    })
+    await Promise.all(Array.from({ length: Math.min(parts.length, Number(option('jobs', Math.max(1, Math.ceil(availableParallelism() * 0.6))))) }, async () => {
+      while (parts.length) {
+        const [leg, a, b] = parts.shift()
+        for (const f of await inChild(leg, a, b)) if (!only || f.kind === only) found.push({ ...f, leg })
+      }
+    }))
+    found.sort((a, b) => b.score - a.score)
+  }
+  for (const f of found) Object.assign(f, latLonOf(world, f.leg, f.s, f.right))
+  await world.close()
+  const side = (f) => (Math.abs(f.right) < 0.5 ? 'on the line' : `${Math.abs(Math.round(f.right))} m ${f.right > 0 ? 'right' : 'left'}`), unit = (f) => KINDS[f.kind]?.size ?? ''
+  const row = (f, i) => `${String(i + 1).padStart(3)}  ${f.leg.id}  km ${(f.km / 1000).toFixed(2)}  ${side(f)}  ${f.kind}  ${f.size.toFixed(1)} ${unit(f)}  ${f.lat.toFixed(5)},${f.lon.toFixed(5)}  ${f.what}`
+  found.slice(0, limit).forEach((f, i) => console.log(row(f, i)))
+  const kinds = Object.keys(KINDS).filter((k) => found.some((f) => f.kind === k))
+  if (!places.length) console.table(Object.fromEntries([...legs.map((l) => [l.id, found.filter((f) => f.leg === l)]), ['all', found]].map(([name, rows]) => [name, Object.fromEntries([...kinds.map((k) => [k, rows.filter((f) => f.kind === k).length]), ['all', rows.length]])])))
+  console.log(`${found.length} suspects on ${legs.length} open legs in ${Math.round((performance.now() - t0) / 1000)} s`)
+  if (option('json')) writeFileSync(option('json'), JSON.stringify(found.map(({ leg, s, km, right, bearing, ...f }) => ({ leg: leg.id, km: Number((km / 1000).toFixed(3)), right: Math.round(right), routeM: Math.round(s), ...f })), null, 1))
+  await look(found.map((f) => ({
+    name: f.leg.from, text: `${f.leg.id}  km ${(f.km / 1000).toFixed(2)}  ${side(f)}  ${f.kind}  ${f.what}`, s: f.s - BEHIND_M, base: BEHIND_M, at: [0, -f.right], lat: f.lat, lon: f.lon, bearing: f.bearing, own: null, fromTrain: true,
+    ride: f.leg.branch && { leg: f.leg.branch.leg, d: f.leg.branch.d(f.s - BEHIND_M) }
+  })))
+}
+
+/** Rows of one piece of a leg from a process of its own. */
+function inChild(leg, fromM, toM) {
+  return new Promise((done, fail) => {
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), '--line', leg.from, '--leg-part', `${fromM},${toM}`, '--reach', option('reach', '600')], { cwd: ROOT, stdio: ['ignore', 'inherit', 'inherit', 'ipc'] })
+    let rows = null
+    child.on('message', (m) => { rows = m ?? rows })
+    child.on('exit', (code) => (code === 0 && rows ? done(rows) : fail(new Error(`${leg.id}: the ride stopped with ${code}`))))
+  })
+}
 
 function find() {
   const water = geom.kitWater(kit), out = [], pairs = (row, from, scale = 0.1) => { const p = []; for (let i = from; i + 1 < row.length; i += 2) p.push([row[i] * scale, row[i + 1] * scale]); return p }
@@ -137,31 +217,43 @@ function latLon([along, left]) {
   return [lat + north / m, lon + east / (m * Math.cos((lat * Math.PI) / 180))]
 }
 
-async function satellite(at, px) {
-  const [lat, lon] = latLon(at), r = 6378137, x = (lon * Math.PI * r) / 180, y = Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) * r, h = HALF_M / Math.cos((lat * Math.PI) / 180)
+async function satellite({ lat, lon }, px) {
+  const r = 6378137, x = (lon * Math.PI * r) / 180, y = Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) * r, h = HALF_M / Math.cos((lat * Math.PI) / 180)
   const answer = await fetch(`https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=${x - h},${y - h},${x + h},${y + h}&bboxSR=3857&imageSR=3857&size=${px},${px}&format=jpg&f=image`)
   if (!answer.ok) throw new Error(`satellite picture: ${answer.status}`)
   return Buffer.from(await answer.arrayBuffer())
 }
 
-async function pictures(list) {
-  const sharp = (await import('sharp')).default, dir = resolve(sheetDir), px = 480
-  mkdirSync(dir, { recursive: true })
-  const preview = await startPreview(Number(option('port', 4420))), { browser, context } = await launchWebGpuBrowser({ width: px, height: px, dpr: 1 })
+/** The route past Boston is not on the world loop: the game starts there from a saved ride. */
+const rideOf = (spot) => ({
+  routeDistanceM: spot.ride ? spot.s : 0, visitedStationIds: [spot.ride ? 'boston-south' : 'zurich-hb'], backgroundTrack: null,
+  ...(spot.ride && { boston: { route: 'allston-reading-ptc-v1', stage: spot.ride.leg, d: spot.ride.d, direction: -1, carry: 0, next: 164, phase: 'cruising', speedMs: 5, dwell: 0, hold: false } })
+})
+
+/** Pictures of places, or a window at the first one that stays until you close it. */
+async function show(list, stay) {
+  const sharp = (await import('sharp')).default, dir = sheetDir && resolve(sheetDir), px = 480
+  if (!stay) mkdirSync(dir, { recursive: true })
+  const preview = await startPreview(Number(option('port', 4420))), { browser, context } = await launchWebGpuBrowser(stay ? { headless: false } : { width: px, height: px, dpr: 1 })
   try {
-    await context.addInitScript(() => localStorage.setItem('chill-window:journey-progress:v2', JSON.stringify({ routeDistanceM: 0, visitedStationIds: ['zurich-hb'], backgroundTrack: null })))
-    const page = await context.newPage()
-    await page.goto(`${preview.url}&debugCamera=1&stations=all`)
-    await page.waitForFunction(() => Boolean(window.__CHILL_WINDOW_ENGINE__ && window.__chillDebug && document.querySelector('.hud-shell')), null, { timeout: 180_000 })
-    await page.addStyleTag({ content: '.loading-screen,.hud-shell{display:none!important}' })
-    for (const [i, f] of list.entries()) {
+    let page = null
+    const start = async (spot) => {
+      await page?.close()
+      page = await context.newPage()
+      await page.addInitScript((ride) => localStorage.setItem('chill-window:journey-progress:v2', ride), JSON.stringify(rideOf(spot)))
+      await page.goto(`${preview.url}&debugCamera=1&stations=all`)
+      await page.waitForFunction(() => Boolean(window.__CHILL_WINDOW_ENGINE__ && window.__chillDebug && document.querySelector('.hud-shell')), null, { timeout: 180_000 })
+      await page.addStyleTag({ content: '.loading-screen,.hud-shell{display:none!important}' })
+    }
+    for (const [i, spot] of list.entries()) {
+      if (!page || spot.ride) await start(spot)
       const shots = []
-      for (const side of [false, true]) {
-        await page.evaluate(async ({ stopS, at, bearing, half, fov, side, own }) => {
-          const e = window.__CHILL_WINDOW_ENGINE__, cam = window.__chillDebug.camera, s = own || stopS + at[0] < 0 ? stopS : stopS + at[0]
-          if (!side) {
+      for (const side of stay ? [true] : [false, true]) {
+        await page.evaluate(async ({ s, base, at, bearing, half, fov, side, own, ride, fromTrain, first }) => {
+          const e = window.__CHILL_WINDOW_ENGINE__, cam = window.__chillDebug.camera
+          if (first) {
             e.setActiveDrawer('none'); e.setFreezeForTest({ motion: true })
-            e.setRouteDistanceForTest(s)
+            if (!ride) e.setRouteDistanceForTest(s)
             e.setClimateForTest({ localSolarTime: 13, weather: 'clear', wetness: 0.1, freezeClock: true, nowMs: Date.parse('2026-07-01T12:00:00Z') })
             const t0 = performance.now()
             while (performance.now() - t0 < 40_000) {
@@ -171,21 +263,28 @@ async function pictures(list) {
             }
           }
           const read = (along, left) => cam.set({ position: { along, left, up: 0 }, lookAt: { along, left, up: -1 }, fov }).position
-          const o = read(stopS - s, 0), f = read(stopS - s + 1, 0), l = read(stopS - s, 1), dir = (p) => { const x = p[0] - o[0], z = p[2] - o[2], n = Math.hypot(x, z); return [x / n, z / n] }
+          const o = read(base, 0), f = read(base + 1, 0), l = read(base, 1), dir = (p) => { const x = p[0] - o[0], z = p[2] - o[2], n = Math.hypot(x, z); return [x / n, z / n] }
           const [fx, fz] = own ? [0, 1] : dir(f), [lx, lz] = own ? [1, 0] : dir(l), [ox, oz] = own ?? [o[0], o[2]], x = ox + fx * at[0] + lx * at[1], z = oz + fz * at[0] + lz * at[1]
           const nx = fx * Math.cos(bearing) + lx * Math.sin(bearing), nz = fz * Math.cos(bearing) + lz * Math.sin(bearing), y = cam.groundY([x, 0, z])
           const h = half / Math.tan((fov * Math.PI) / 360)
-          cam.set(side ? { position: [x - nx * half * 0.8, y + half * 0.35, z - nz * half * 0.8], lookAt: [x, y, z], fov } : { position: [x - nx, y + h, z - nz], lookAt: [x, y, z], fov })
-        }, { stopS, at: f.at, bearing: (frame.travelBearingDeg * Math.PI) / 180, half: HALF_M, fov: FOV, side, own })
+          if (side && fromTrain) cam.set({ position: { along: base - Math.max(25, Math.abs(at[1]) * 0.6), left: Math.sign(at[1]) * 2, up: 7 }, lookAt: [x, y + 1, z], fov })
+          else cam.set(side ? { position: [x - nx * half * 0.8, y + half * 0.35, z - nz * half * 0.8], lookAt: [x, y, z], fov } : { position: [x - nx, y + h, z - nz], lookAt: [x, y, z], fov })
+        }, { ...spot, half: HALF_M, fov: FOV, side, first: stay || !side })
+        if (stay) continue
         await waitFrames(page, side ? 20 : 45)
         shots.push(Buffer.from((await page.evaluate(() => window.__CHILL_WINDOW_ENGINE__.captureFrame())).split(',')[1], 'base64'))
       }
-      const tiles = await Promise.all([...shots, await satellite(f.at, px)].map((b) => sharp(b).resize(px, px, { fit: 'cover' }).toBuffer()))
-      const text = `${i + 1}  ${f.kind}  ${Math.round(f.at[0])},${Math.round(f.at[1])}  ${f.what}`.replace(/[<&]/g, ' ')
+      if (stay) {
+        console.log(`The window stands at ${spot.text}. Close it to go on.`)
+        await page.waitForEvent('close', { timeout: 0 })
+        return
+      }
+      const tiles = await Promise.all([...shots, await satellite(spot, px)].map((b) => sharp(b).resize(px, px, { fit: 'cover' }).toBuffer()))
+      const text = `${i + 1}  ${spot.text}`.replace(/[<&]/g, ' ')
       const label = Buffer.from(`<svg width="${px * 3}" height="26"><rect width="100%" height="100%" fill="#111"/><text x="8" y="18" font-size="15" font-family="sans-serif" fill="#fff">${text}</text></svg>`)
       await sharp({ create: { width: px * 3, height: px + 26, channels: 3, background: '#111' } })
         .composite([{ input: label, left: 0, top: 0 }, ...tiles.map((input, k) => ({ input, left: k * px, top: 26 }))])
-        .jpeg({ quality: 82 }).toFile(resolve(dir, `${id}-${String(i + 1).padStart(2, '0')}.jpg`))
+        .jpeg({ quality: 82 }).toFile(resolve(dir, `${spot.name}-${String(i + 1).padStart(2, '0')}.jpg`))
     }
     console.log(`${list.length} pictures in ${dir}`)
   } finally { await browser.close(); preview.stop() }

@@ -192,6 +192,9 @@ function withCrossings({ roads, longestM }: TownRoads, crossings: readonly Cross
   return { roads: [...roads, ...more].sort((a, b) => a.from - b.from), longestM: more.reduce((m, r) => Math.max(m, r.to - r.from), longestM) }
 }
 
+/** `base` is the lowest ground under the house, `top` the height of its ground floor, `floors` more wall below for a slope. */
+interface StandingHouse { x: number; z: number; ux: number; uz: number; base: number; top: number; floors: number; near: boolean }
+
 interface TownTile {
   /** World position of the group. */
   anchor: THREE.Vector3
@@ -408,6 +411,33 @@ export class LegTowns {
     return tile
   }
 
+  /** Where a house stands in the land and how much of it shows, or null where the ground has no place for it. */
+  private standHouse(h: TownHouse, baseS: number): StandingHouse | null {
+    const { dryM = -Infinity } = this.line!, leg = (this.ownLeg() || null)?.leg
+    const { x, z, ux, uz } = placeHouse(this.spline, baseS, h)
+    const own = this.surface.evaluateWorldSurface(x, z)
+    if (own.leg && own.leg !== leg) return null
+    if (Math.abs(own.lateralM) < Math.min(Math.abs(h.lateralM), BED_CLEAR_M)) return null
+    const waterY = Math.max(dryM, lakeY(own.nearestS))
+    if (own.height! < waterY || legScapeCover(own.nearestS, own.lateralM)?.lake) return null
+    let base = own.height!, top = base, floors = 0
+    const near = Math.abs(own.lateralM) < CORNERS_WITHIN_M
+    if (near) {
+      for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+        const du = (a * h.lengthM) / 2, dv = (b * h.widthM) / 2
+        const y = this.surface.evaluateWorldSurface(x + ux * du - uz * dv, z + uz * du + ux * dv).height!
+        base = Math.min(base, y)
+        top = Math.max(top, y)
+      }
+      if (base < waterY || top - base > MAX_FALL * h.lengthM) return null
+      const sunk = Math.max(base, top - SLOPE.share * h.heightM)
+      top = Math.min(sunk, base + SLOPE.footM)
+      floors = sunk - top
+      if (floors > SLOPE.floorsM) return null
+    }
+    return { x, z, ux, uz, base, top, floors, near }
+  }
+
   private *build(tile: TownTile, k: number, baseS: number): Generator<void, void, void> {
     const houses = this.houses!, acc = newAcc(), { anchor } = tile, { looks, dryM = -Infinity } = this.line!, leg = (this.ownLeg() || null)?.leg
     for (let i = firstHouse(houses, k * TILE_M); i < houses.length && houses[i].past < (k + 1) * TILE_M; i++) {
@@ -416,27 +446,9 @@ export class LegTowns {
       if (!h.lengthM) continue
       if (this.landmarks.some((lm) => Math.abs(h.past - lm.past) <= lm.excludeAlongHalfM && Math.abs(h.lateralM - lm.lateralM) <= lm.excludeSideHalfM)) continue
       const name = looks?.findLast(([from]) => h.past >= from)?.[1], look = name ? TOWN_LOOKS[name] : this.line!.look
-      const { x, z, ux, uz } = placeHouse(this.spline, baseS, h)
-      const own = this.surface.evaluateWorldSurface(x, z)
-      if (own.leg && own.leg !== leg) continue
-      if (Math.abs(own.lateralM) < Math.min(Math.abs(h.lateralM), BED_CLEAR_M)) continue
-      const waterY = Math.max(dryM, lakeY(own.nearestS))
-      if (own.height! < waterY || legScapeCover(own.nearestS, own.lateralM)?.lake) continue
-      let base = own.height!, top = base, floors = 0
-      const near = Math.abs(own.lateralM) < CORNERS_WITHIN_M
-      if (near) {
-        for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-          const du = (a * h.lengthM) / 2, dv = (b * h.widthM) / 2
-          const y = this.surface.evaluateWorldSurface(x + ux * du - uz * dv, z + uz * du + ux * dv).height!
-          base = Math.min(base, y)
-          top = Math.max(top, y)
-        }
-        if (base < waterY || top - base > MAX_FALL * h.lengthM) continue
-        const sunk = Math.max(base, top - SLOPE.share * h.heightM)
-        top = Math.min(sunk, base + SLOPE.footM)
-        floors = sunk - top
-        if (floors > SLOPE.floorsM) continue
-      }
+      const at = this.standHouse(h, baseS)
+      if (!at) continue
+      const { x, z, ux, uz, base, top, floors, near } = at
       buildTownHouse(acc, i, x - anchor.x, z - anchor.z, ux, uz, h.lengthM / 2, h.widthM / 2, base - anchor.y - (near ? FOOT_M : FAR_FOOT_M), top - anchor.y, h.heightM + floors, look, Math.abs(h.lateralM) < DETAIL_WITHIN_M, h.flags)
     }
     const drawn = roadGround(this.surface, leg)
