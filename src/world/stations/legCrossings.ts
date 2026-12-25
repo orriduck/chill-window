@@ -32,6 +32,9 @@ const RAIL_TOP_M = 1.1
 const PIER_PITCH_M = 21
 /** Below this sine of the angle to the line a pier does not get longer. */
 const MIN_SINE = 0.35
+/** From the middle of a track to the middle of an abutment: nothing can stand nearer. */
+const ABUTMENT_CLEAR_M = 2.9
+const WING_M = 7
 
 function quad(acc: Acc, p: readonly Vec3[], n: Vec3, colour: Vec3, code: number, uv: readonly [number, number][] = []): void {
   const v = p.map(([x, y, z], i) => pushVert(acc, x, y, z, ...n, colour, code, uv[i]?.[0] ?? 0, uv[i]?.[1] ?? 0))
@@ -108,6 +111,7 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], at: Crossing
   const [r0, r1] = [c.points[c.lo].run, c.points[c.hi].run], lift = surfaceLift(c), { anchor } = at
   const isPath = c.cls >= PATH_CLS, code = isPath ? SURF_PLAIN : ROAD_MARK_CODE + c.cls
   const plain = (s: Sample) => c.kind === 'level' && s.lat > -6 && s.lat < at.track2(s.past) + 6
+  const ends = c.kind === 'over' ? [1, -1].map((f) => deckEnds(c, line, f)) : [[r0, r1], [r0, r1]]
   const inPanel = (s: Sample) => c.kind === 'level' && s.lat > -PANEL_SIDE_M + 0.15 && s.lat < at.track2(s.past) + PANEL_SIDE_M - 0.15
   // Insert exact panel-edge samples on level crossings so the asphalt meets the crossing deck with zero gap.
   const pts: Sample[] = []
@@ -132,16 +136,16 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], at: Crossing
   }
   let before: [number, number] | null = null
   for (const s of pts) {
-    const own = 1 - Math.min(1, Math.max(0, r0 - s.run, s.run - r1) / BLEND_M), px = s.uz * c.halfM, pz = -s.ux * c.halfM
+    const [ownL, ownR] = ends.map(([a, b]) => 1 - Math.min(1, Math.max(0, a - s.run, s.run - b) / BLEND_M)), px = s.uz * c.halfM, pz = -s.ux * c.halfM
     if (inPanel(s)) { before = null; continue }
     let left = s.rail + s.h + lift, right = left
-    if (own < 1) {
+    if (Math.min(ownL, ownR) < 1) {
       const wx = s.x + anchor.x, wz = s.z + anchor.z
       const l = at.ground(wx + px, wz + pz), r = at.ground(wx - px, wz - pz), mid = at.ground(wx, wz)
       if (mid < at.dryM || Math.min(l, r) === -Infinity) { before = null; continue }
       const crown = Math.max(0, mid - (l + r) / 2) + lift - anchor.y
-      left = left * own + (l + crown) * (1 - own)
-      right = right * own + (r + crown) * (1 - own)
+      left = left * ownL + (l + crown) * (1 - ownL)
+      right = right * ownR + (r + crown) * (1 - ownR)
     }
     if (c.kind === 'level') {
       const beside = (off: number) => { const lat = s.lat + s.sideLat * off; return lat > -PANEL_SIDE_M - 1.5 && lat < at.track2(s.past) + PANEL_SIDE_M + 1.5 }
@@ -177,25 +181,70 @@ function runTo(line: readonly Sample[], lat: number): number {
   return a.run + ((b.run - a.run) * (lat - a.lat)) / (b.lat - a.lat || 1)
 }
 
+/** The street between two runs, cut at both. */
+function stretch(line: readonly Sample[], from: number, to: number): Sample[] {
+  const a = Math.max(from, line[0].run), b = Math.min(to, line[line.length - 1].run)
+  return b - a < 0.05 ? [] : [sampleAt(line, a), ...line.filter((s) => s.run > a + 0.01 && s.run < b - 0.01), sampleAt(line, b)]
+}
+
+const deckOut = (c: Crossing, f: number) => {
+  // The side of the higher distance is on the left of a street that runs to the right of the line.
+  const up = c.points[c.hi].lat > c.points[c.lo].lat, isPath = c.cls >= PATH_CLS
+  return c.halfM + (isPath ? 0.2 : c.pave[(f > 0) === up ? 1 : 0] ? 2 : 0.6)
+}
+
+/**
+ * First and last run of the deck on one side of the street (`f` 1 is its left). The ends of a deck lie along the tracks: on a skewed bridge
+ * the side that would end over the tracks goes on to the abutment.
+ */
+function deckEnds(c: Crossing, all: readonly Sample[], f: number): [number, number] {
+  const off = f * deckOut(c, f), runs = [c.points[c.lo].run, c.points[c.hi].run] as const, reach = Math.abs(off) * Math.sqrt(1 / MIN_SINE ** 2 - 1)
+  const end = (k: 0 | 1): number => {
+    if (c.stairs[k]) return runs[k]
+    const out = k ? 1 : -1, wall = sampleAt(all, runs[k]).lat, inward = Math.sign(sampleAt(all, runs[1 - k]).lat - wall), last = all[all.length - 1].run
+    let run = runs[k]
+    for (let d = 0; d <= reach; d += 0.5) {
+      const at = runs[k] + out * d
+      if (at < 0 || at > last) break
+      run = at
+      const s = sampleAt(all, at)
+      if ((s.lat + s.sideLat * off - wall) * inward <= 0) break
+    }
+    return run
+  }
+  return [end(0), end(1)]
+}
+
+/** Where one side of a deck goes on past its end, the street does not come down yet: the tracks are still below. */
+function holdDeckHeight(c: Crossing, line: Sample[]): void {
+  const ends = [1, -1].map((f) => deckEnds(c, line, f)), a = sampleAt(line, c.points[c.lo].run), b = sampleAt(line, c.points[c.hi].run)
+  const from = Math.min(...ends.map(([e]) => e)), to = Math.max(...ends.map(([, e]) => e))
+  for (const s of line) if (s.run >= from - STEP_M && s.run < a.run) s.h = Math.max(s.h, a.h)
+  else if (s.run > b.run && s.run <= to + STEP_M) s.h = Math.max(s.h, b.h)
+}
+
 /** A bridge over the line: deck, parapets, a screen over the wires, abutments with wing walls, piers beside the tracks, stairs. */
 function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], at: CrossingPlace): void {
   const isPath = c.cls >= PATH_CLS, up = c.points[c.hi].lat > c.points[c.lo].lat, lift = surfaceLift(c)
   const [r0, r1] = [c.points[c.lo].run, c.points[c.hi].run], line = all.filter((s) => s.run >= r0 - 0.01 && s.run <= r1 + 0.01)
   if (line.length < 2) return
   const depth = isPath ? 0.55 : 0.8, top = (s: Sample) => s.rail + s.h + lift, ground = (s: Sample, off = 0) => at.ground(s.x + s.uz * off + at.anchor.x, s.z - s.ux * off + at.anchor.z) - at.anchor.y
-  // The side of the higher distance is on the left of a street that runs to the right of the line.
   const paved = up ? [c.pave[1], c.pave[0]] : [c.pave[0], c.pave[1]]
-  const edge = [1, -1].map((f, k) => ({ f, out: c.halfM + (isPath ? 0.2 : paved[k] ? 2 : 0.6), walk: paved[k] }))
+  const edge = [1, -1].map((f, k) => ({ f, out: deckOut(c, f), walk: paved[k], ends: deckEnds(c, all, f) }))
   const steelDeck = Boolean(at.steelBridges && !isPath && c.cls <= 1)
   const abutCol = at.steelBridges ? GRANITE : CONCRETE
   const abutCode = at.steelBridges ? EDGE_STONE_CODE : EDGE_CONCRETE_CODE
   const t2 = at.track2(line[Math.floor(line.length / 2)].past), overWires = c.piers ? line : line.filter((s) => s.lat > -4.5 && s.lat < t2 + 4.5)
   strip(acc, line, (s) => [-edge[1].out, top(s) - depth], (s) => [edge[0].out, top(s) - depth], [0, -1], steelDeck ? SOFFIT_STEEL : SOFFIT, SURF_PLAIN)
-  for (const { f, out, walk } of edge) {
+  for (const { f, out, walk, ends: [e0, e1] } of edge) {
     const kerb = (s: Sample) => top(s) + KERB_M, inner = out - 0.3
-    const wings: Sample[][] = [line]
-    if (!c.stairs[0]) wings.push(all.filter((s) => s.run >= r0 - 7 && s.run <= r0 + 0.01))
-    if (!c.stairs[1]) wings.push(all.filter((s) => s.run >= r1 - 0.01 && s.run <= r1 + 7))
+    const wings: Sample[][] = [stretch(all, e0, e1)]
+    if (!c.stairs[0]) wings.push(stretch(all, e0 - WING_M, e0))
+    if (!c.stairs[1]) wings.push(stretch(all, e1, e1 + WING_M))
+    for (const [a, b, lat] of [[e0, r0, line[0].lat], [r1, e1, line[line.length - 1].lat]]) {
+      const from = (s: Sample) => { const o = (lat - s.lat) / (s.sideLat || 1e-6); return f * Math.min(out, Math.max(0, o * f)) }
+      strip(acc, stretch(all, a, b), (s) => [from(s), top(s) - depth], (s) => [f * out, top(s) - depth], [0, -1], steelDeck ? SOFFIT_STEEL : SOFFIT, SURF_PLAIN)
+    }
     wings.forEach((w, i) => {
       if (w.length < 2) return
       const foot = i === 0 ? (s: Sample) => top(s) - depth : (s: Sample) => {
@@ -229,21 +278,23 @@ function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], at: CrossingPl
     const n = Math.ceil((supports[i] - supports[i - 1]) / PIER_PITCH_M)
     for (let k = 1; k < n; k++) piers.push(supports[i - 1] + ((supports[i] - supports[i - 1]) * k) / n)
   }
-  // The street can lie across a slope: the foot goes down to the lowest ground below it.
-  const lowest = (s: Sample) => Math.min(...[-wide, -wide / 2, 0, wide / 2, wide].map((off) => ground(s, shift + off)).filter(Number.isFinite))
-  for (const r of piers) {
-    const s = sampleAt(line, r)
-    // Along the tracks, not across the street: on a skewed bridge it would reach into the track.
+  /** A wall under the deck. Along the tracks, not across the street: on a skewed bridge it would reach into the track. */
+  const wall = (s: Sample, half: number, share: number) => {
     const o = at.world(s.past, s.lat), q = at.world(s.past + 1, s.lat), across = (q.x - o.x) * s.uz - (q.z - o.z) * s.ux, sine = Math.max(MIN_SINE, Math.abs(across)) * (Math.sign(across) || 1)
-    const half = isPath ? 0.25 : 0.4, long = Math.abs((wide * (isPath ? 0.5 : 0.72)) / sine), mid = s.past + shift / sine
+    const long = Math.abs((wide * share) / sine), mid = s.past + shift / sine
     const ring = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([u, v]) => at.world(mid + u * long, s.lat + v * half))
-    const y = Math.min(...[...ring, o].map((p) => at.ground(p.x, p.z) - at.anchor.y).filter(Number.isFinite))
-    if (inside(s.lat) || !Number.isFinite(y) || top(s) - depth - y < 1.5) continue
-    block(acc, ring.map((p) => ({ x: p.x - at.anchor.x, z: p.z - at.anchor.z })), y - 1, top(s) - depth + 0.3, CONCRETE, EDGE_CONCRETE_CODE)
+    return { ring: ring.map((p) => ({ x: p.x - at.anchor.x, z: p.z - at.anchor.z })), foot: Math.min(...[...ring, o].map((p) => at.ground(p.x, p.z) - at.anchor.y).filter(Number.isFinite)) }
+  }
+  for (const r of piers) {
+    const s = sampleAt(line, r), { ring, foot } = wall(s, isPath ? 0.25 : 0.4, isPath ? 0.5 : 0.72)
+    if (inside(s.lat) || !Number.isFinite(foot) || top(s) - depth - foot < 1.5) continue
+    block(acc, ring, foot - 1, top(s) - depth + 0.3, CONCRETE, EDGE_CONCRETE_CODE)
   }
   for (const [end, s] of [line[0], line[line.length - 1]].entries()) {
     if (!c.stairs[end]) {
-      boxOn(acc, s, 0.5, wide - 0.02, shift, Math.min(lowest(s), top(s) - 2) - 1.5, top(s) - 0.35, abutCol, abutCode)
+      if (s.lat > -ABUTMENT_CLEAR_M && s.lat < t2 + ABUTMENT_CLEAR_M) continue
+      const { ring, foot } = wall(s, 0.5, 1)
+      block(acc, ring, Math.min(foot, top(s) - 2) - 1.5, top(s) - 0.35, abutCol, abutCode)
       continue
     }
     if (c.piers) spiralStairs(acc, s, end ? 1 : -1, c.halfM, top(s), ground)
@@ -510,6 +561,7 @@ const sameBridge = (a: Crossing, b: Crossing) => a.span !== null && b.span !== n
 /** Everything above the land where a street, path or stream crosses a measured line. `list` are all crossings of the line. */
 export function buildCrossing(acc: Acc, c: Crossing, list: readonly Crossing[], at: CrossingPlace): void {
   const line = sampleStreet(c, at)
+  if (c.kind === 'over') holdDeckHeight(c, line)
   if (c.low) {
     paveStreet(acc, c, line.filter((s) => s.lat * c.low! > 9), at)
     footMouth(acc, c, c.low, at)

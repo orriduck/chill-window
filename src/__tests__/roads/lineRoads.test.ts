@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { MEASURED_LINES } from '../../generated/lines'
-import { applyCrossings, crossingAt, crossingsOf, mouthsOf } from '../../world/crossings'
+// @ts-expect-error untyped build tool
+import { clearanceSweep } from '../../../tools/station-packs/clearance.mjs'
+import { applyCrossings, applyCrossingsList, crossingAt, crossingsOf, decodeCrossings, mouthsOf, type Crossing } from '../../world/crossings'
 import { loadScapes } from '../../world/legScape'
+import { CROSSINGS as COAST_CROSSINGS } from '../../world/boston/portland/towns/coastCrossings'
+import { CROSSINGS as NORTH_CROSSINGS } from '../../world/boston/portland/towns/northCrossings'
 import { surveyedLines } from '../../world/surveyedRail'
 import { TERMINUS_BUFFER_AHEAD_M } from '../../world/terminus'
 import { buildCrossing, buildMouth } from '../../world/stations/legCrossings'
-import { buildTownRoad, buildTownRoadJunctions, decodeRoads, prepareRoadTileLayout, type TownRoad } from '../../world/stations/legRoads'
+import { buildTownRoad, buildTownRoadJunctions, decodeRoads, prepareRoadTileLayout, streetGround, type TownRoad } from '../../world/stations/legRoads'
 import { APARTMENT_VARIANTS, EDGE_RIB_CODE, EDGE_STONE_CODE, FACADE_STYLES, SURF_ROOF, SURF_WALL, buildTownHouse, newAcc } from '../../world/stations/StationKitGeometry'
 import { TOWN_LOOKS } from '../../world/stations/townLooks'
 import { getStationIndexById } from '../../world/GlobalRailNetwork'
@@ -202,10 +206,14 @@ it('grade-separates OSM highway bridges over underpass trenches and preserves sp
   expect(deckMinYOverValley).toBeGreaterThan(28.5)
 })
 
-/** Track 2 on its right, half the width of a car with its sway, and the contact wire. */
 const TRACK2_M = 4.2
-const CAR_HALF_M = 1.7
-const WIRE_M = 5.65
+type Built = ReturnType<typeof newAcc>
+/** The places where a surface, and not only a corner of it, enters the box of a train on either track. */
+function inTrain(from: number, to: number, build: (acc: Built) => void): string[] {
+  const acc = newAcc(), rail = (x: number) => Array.from({ length: Math.ceil((to - from) / 2) + 1 }, (_, i) => ({ x, y: 0, z: -(from + i * 2), d: from + i * 2 }))
+  build(acc)
+  return clearanceSweep({ left: rail(0), right: rail(TRACK2_M) })(acc).map((h: { track: string; d: number }) => `${h.track} track at ${Math.round(h.d)} m`)
+}
 
 await loadScapes()
 describe.each(surveyedLines().filter(({ line }) => line.crossings))('crossings of the open line $line.id', ({ line, stopS, reversal }) => {
@@ -216,18 +224,11 @@ describe.each(surveyedLines().filter(({ line }) => line.crossings))('crossings o
   it('leaves room for the trains and for the traffic below them', () => {
     expect(list.length).toBeGreaterThanOrEqual(45)
     const faults: string[] = []
-    const clear = (at: string, build: (acc: ReturnType<typeof newAcc>) => void) => {
-      const acc = newAcc()
-      build(acc)
-      for (let i = 0; i < acc.pos.length; i += 3) {
-        const [x, y] = [acc.pos[i], acc.pos[i + 1]]
-        if (Math.min(Math.abs(x), Math.abs(x - TRACK2_M)) < CAR_HALF_M && y > 0.05 && y < WIRE_M + 0.1) { faults.push(`${at} stands in the way of a train`); break }
-      }
-    }
-    for (const m of mouthsOf(line.crossings)) clear(`tunnel mouth at ${Math.round(m.past)} m`, (acc) => buildMouth(acc, m, place))
+    const clear = (at: string, from: number, to: number, build: (acc: Built) => void) => faults.push(...inTrain(from - 60, to + 60, build).slice(0, 1).map((hit) => `${at} stands in the way of a train: ${hit}`))
+    for (const m of mouthsOf(line.crossings)) clear(`tunnel mouth at ${Math.round(m.past)} m`, m.past, m.past, (acc) => buildMouth(acc, m, place))
     for (const c of list) {
       const at = `${c.kind} at ${Math.round(c.points[c.mid].past)} m`
-      clear(at, (acc) => buildCrossing(acc, c, list, place))
+      clear(at, c.from, c.to, (acc) => buildCrossing(acc, c, list, place))
       if (c.kind === 'under' && !c.low) for (const lat of [-4, 2, 8]) {
         const street = crossingAt(c, lat)
         if (street.h > -2.5 || land(lat, street.past) > street.h + 0.05) faults.push(`${at} is closed ${lat} m to the side`)
@@ -235,4 +236,23 @@ describe.each(surveyedLines().filter(({ line }) => line.crossings))('crossings o
     }
     expect(faults).toEqual([])
   })
+})
+
+it.each([['north', NORTH_CROSSINGS], ['coast', COAST_CROSSINGS]] as const)('keeps every bridge part of the Portland line (%s) out of the train', (_, data) => {
+  const list = decodeCrossings(data), near = (past: number) => list.filter((c) => past > c.from - 80 && past < c.to + 80)
+  const place = { world: (past: number, lat: number) => ({ x: lat, z: -past }), railY: () => 0, track2: () => TRACK2_M, ground: (lat: number, z: number) => applyCrossingsList(-0.6, -z, lat, 0, near(-z)), anchor: { x: 0, y: 0, z: 0 }, dryM: -Infinity }
+  const faults = list.filter((c: Crossing) => c.kind === 'over').flatMap((c) => inTrain(c.from - 60, c.to + 60, (acc) => buildCrossing(acc, c, list, place)))
+  expect(faults).toEqual([])
+})
+
+it('lays no street on the bed beside an underpass, and keeps the one below the bridge at the bottom', () => {
+  // The bed lies 0.4 m under the rails. The land beside it lies 5 m lower, and so does the opening under the bridge from 0 m on.
+  const surface = { evaluateWorldSurface: (x: number, z: number) => ({ nearestS: -z, lateralM: x, trackElev: 0 }), sampleGridTriangleHeight: () => ({ y: 0 }) }
+  const land = streetGround(surface, (x, z) => (z > 0 && Math.abs(x) < 8 ? -0.4 : -5), [], 0), world = (past: number, lat: number) => ({ x: lat, z: -past }), anchor = { x: 0, y: 0, z: 0 }
+  const acc = newAcc(), street = (points: [number, number][]): TownRoad => ({ cls: 6, oneway: false, halfM: 3, points, from: Math.min(...points.map(([p]) => p)), to: Math.max(...points.map(([p]) => p)) })
+  buildTownRoad(acc, street([[-40, 5], [30, 5]]), world, land, anchor, -Infinity)
+  buildTownRoad(acc, street([[1, -20], [1, 20]]), world, land, anchor, -Infinity)
+  const heights = acc.pos.filter((_, i) => i % 3 === 1)
+  expect(heights.length).toBeGreaterThan(8)
+  expect(Math.max(...heights)).toBeLessThan(-4.5)
 })
