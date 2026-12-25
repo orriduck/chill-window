@@ -216,9 +216,7 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 2. `legcrossings.py` leaves out a street under the line with less than 1.6 m of height.
 3. The land beside a line loads at the start: about 12 KB gzip for each 80 km. Give each new line `scape.lazy`.
 4. Switzerland and Austria have an `EdgeStyle`. Each other country needs one from a cab video.
-5. **Planned on the `providence-boston` pilot (hold rule PR until #575 merges):**
-   - Window-corridor alignment check extending `suspects.mjs` / `ride-sweep.mjs` (lateral road offset, DEM/LiDAR profile diff, 2 km 3D-to-SDF seam, left/right seat views).
-   - Bridge material classes in `mappedDecks.ts` / `roadLevels.ts` and a clearance/step report from `roadlevels.py`.
-   - Mapped `lanes`/`oneway`/`surface` attributes and near-junction stop lines/arrows in `roadGraph.mjs`, `roadMarkingRules.ts`, and `StationKitMaterials.ts`.
-   - Mast-arm/gantry signal geometry with simple TSL phase cycling in `streetPropGeometry.ts`.
-   - Regional facade templates (brick, granite, glass curtain wall, concrete, storefront) plus Shared vs Leg KTX2 texture classification and staged dwell/throat-exit buffer (`StationMotion.ts` / `GlobalRailNetwork.ts`).
+5. **Pilot status on `providence-boston` (#581, hold rule PR #577 until #575 settles):**
+   - `tools/station-refs/corridorCheck.mjs` now reports line bundle files plus LiDAR interchange sharp steps (`> 0.2 m`, `> 25%`) and stacked crossing separations. Filtering out ramp merge transitions is still open.
+   - `roadLevels.ts` differentiates painted steel (`cls <= 1`) vs concrete girders (`cls >= 2`), `roadMarkingRules.ts` + `StationKitMaterials.ts` cover country dash pitch/duty/double centre + wear, `streetPropGeometry.ts` + `StationKitMaterials.ts` cover mast-arm signals with simple 18 s TSL phase cycling, `StationKitMaterials.ts` adds brick/ashlar/mullion/awning/night-tint facade polish (0 extra textures), and `StationMotion.ts` adds `24 s` boot dwell, `adaptiveDwellSec`, and a `0–400 m` throat ramp.
+   - Still open: automated lateral road offset & 2 km 3D-to-SDF seam diff, optional per-leg KTX2 facade atlases (with `legDownload.ts` + `check-asset-classes.mjs` registration), and `0–1.5 km` seat-view sheet comparison.

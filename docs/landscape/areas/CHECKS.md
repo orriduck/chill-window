@@ -250,6 +250,10 @@ Hold these criteria in the rule PR and refine them on the **`providence-boston`*
   - *Interchange levels:* keep rail clearance (`>= 6.1 m` where applicable) and road clearance (`>= 4.6 m`), flag adjacent road steps `> 0.2 m`, keep piers clear of lanes/rails, and merge same-height ramps without stray inner parapets.
   - *Building facades:* match regional wall/window/storefront templates, bay/cornice/sill relief, glass/interior parallax variation, and photo-calibrated colour palettes within the window corridor.
 - **Shared vs Leg assets & buffer time:** put reusable noise/detail rules, base shader parameters, and shared signal geometries in **Shared** (`public/models`, `public/textures`, `<= 20 MB`); put route/station-specific KTX2 facade atlases, landmark structures, and refined kit attributes in **Leg** (`<= 40 MB` per leg, `<= 8 MB raw / <= 3 MB gzip` per pack, registered in `src/world/legDownload.ts` and `scripts/ci/check-asset-classes.mjs`). Check `npm run check:budgets` and confirm dwell + slow-throat exit speed (target: `24 s` initial boot dwell, adaptive dwell up to `45 s` for heavy legs, and a staged low-speed exit through `0–1.5 km`) gives enough buffer for preload and off-scene GPU compile with no stall or pop-in.
+- **Lessons from the `providence-boston` pilot (#581):**
+  - After changing `roadLevels.ts` or `StationKitGeometry.ts`, rebake `boston-district.glb` (`node tools/station-refs/boston-entry/bake.mjs`) before `npm run packs:bake`; `check:budgets` flags it as stale otherwise.
+  - Stacked crossing clearance reports (`corridorCheck.mjs`) need to exclude same-ramp merge zones; at `boston-south` 45 raw `< 4.6 m` pairs include merge transitions, while 3 sharp steps (`> 0.2 m`, `> 25%`) remain real suspects.
+  - `backgroundAdvance.ts` fast-forwards open-line cruising at the `speedMs` reached when entering `cruising`; when tuning the `departing` launch ramp, re-run `shuttle.test.ts` and `bostonDeparture.test.ts`.
 
 ## What cost passes
 
