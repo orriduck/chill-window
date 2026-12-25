@@ -13,7 +13,7 @@ import { GLOBAL_STATIONS } from '../../world/GlobalRailNetwork'
 
 it('offers the local train at departure, with Giruno as the fallback', () => {
   const local = (id: string) => stationTrain(GLOBAL_STATIONS.find(s => s.id === id))
-  for (const id of ['rochester', 'syracuse', 'albany-rensselaer', 'poughkeepsie', 'new-york-penn', 'new-haven-union', 'providence', 'boston-south']) {
+  for (const id of ['buffalo-depew', 'rochester', 'syracuse', 'albany-rensselaer', 'poughkeepsie', 'new-york-penn', 'new-haven-union', 'providence', 'boston-south']) {
     expect(local(id), id).toBe('amtrak-avelia-liberty')
   }
   for (const id of ['shanghai-hongqiao', 'suzhou-north', 'hangzhou-east', 'wuhu']) {

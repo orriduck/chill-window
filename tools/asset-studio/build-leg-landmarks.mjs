@@ -53,6 +53,14 @@ const LEGS = {
       'nys-fairgrounds-colonnade',
     ],
   },
+  'buffalo-rochester': {
+    script: 'tools/asset-studio/blender/landmarks/buffalo_rochester_landmarks.py',
+    names: [
+      'genesee-river-high-falls-bridge',
+      'erie-canal-bridge-chili',
+      'tonawanda-creek-bridge-batavia',
+    ],
+  },
 }
 const spec = LEGS[leg]
 if (!spec) throw new Error(`Unknown leg: ${leg}`)

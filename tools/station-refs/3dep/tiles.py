@@ -20,11 +20,11 @@ def ground_at(name, points):
     cache.mkdir(parents=True, exist_ok=True)
     xy = np.array(points, dtype=float)
     urls = Path(__file__).with_name(name + ".txt").read_text()
-    # The coastal line enters NAD83 / UTM 19N at 72°W. Index and sample
-    # each tile in its native grid, keeping the route in a single map frame.
+    # Index and sample each tile in its native NAD83 / UTM zone (17N west of 78°W,
+    # 18N 78°W–72°W, 19N east of 72°W), keeping the route in a single map frame.
     epsg = load_line(name)["epsg"]
     lon = Transformer.from_crs(epsg, 4326, always_xy=True).transform(*xy.T)[0]
-    zones = np.where(lon < -72, 18, 19)
+    zones = np.floor((lon + 180.0) / 6.0).astype(int) + 1
     east, north = np.empty(len(xy)), np.empty(len(xy))
     for zone in np.unique(zones):
         pick = zones == zone

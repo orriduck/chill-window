@@ -2447,16 +2447,16 @@
    "endpoint": "geofabrik:us/new-york",
    "method": "name-match",
    "offsetFromTableM": 425,
-   "buildings": 890,
+   "buildings": 885,
    "rings": {
-    "A": 71,
-    "B": 819,
-    "C": 4561,
+    "A": 69,
+    "B": 816,
+    "C": 4576,
     "D": 1
    },
-   "committedBytes": 200243,
-   "bytes": 161070,
-   "png": 18934
+   "committedBytes": 223108,
+   "bytes": 183895,
+   "png": 18903
   },
   "rochester": {
    "ok": true,
@@ -3247,6 +3247,16 @@
    "manual": "none"
   },
   "rochester": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "empty",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "buffalo-depew": {
    "wikidata": "ok",
    "commons": "ok",
    "panoramax": "empty",

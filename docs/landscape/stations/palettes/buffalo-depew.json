@@ -1,0 +1,291 @@
+{
+ "id": "buffalo-depew",
+ "generated": "2026-12-25",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#d4d4cc",
+   "share": 0.237
+  },
+  {
+   "hex": "#807c75",
+   "share": 0.177
+  },
+  {
+   "hex": "#989b97",
+   "share": 0.173
+  },
+  {
+   "hex": "#b7bab1",
+   "share": 0.152
+  },
+  {
+   "hex": "#eff0e8",
+   "share": 0.132
+  },
+  {
+   "hex": "#b28f63",
+   "share": 0.086
+  },
+  {
+   "hex": "#e6cb89",
+   "share": 0.043
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#d4d4cc",
+   "share": 0.147
+  },
+  {
+   "hex": "#807c75",
+   "share": 0.11
+  },
+  {
+   "hex": "#989b97",
+   "share": 0.107
+  },
+  {
+   "hex": "#5e6061",
+   "share": 0.106
+  },
+  {
+   "hex": "#b7bab1",
+   "share": 0.094
+  },
+  {
+   "hex": "#eff0e8",
+   "share": 0.082
+  },
+  {
+   "hex": "#343d48",
+   "share": 0.079
+  },
+  {
+   "hex": "#675333",
+   "share": 0.057
+  },
+  {
+   "hex": "#997134",
+   "share": 0.054
+  },
+  {
+   "hex": "#433120",
+   "share": 0.054
+  },
+  {
+   "hex": "#b28f63",
+   "share": 0.053
+  },
+  {
+   "hex": "#e6cb89",
+   "share": 0.026
+  },
+  {
+   "hex": "#c29933",
+   "share": 0.026
+  },
+  {
+   "hex": "#0c75d2",
+   "share": 0.004
+  }
+ ],
+ "sources": [
+  {
+   "title": "Buffalo-Depew station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Buffalo-Depew_station.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "You may select the license of your choice."
+  },
+  {
+   "title": "No Parking in the ds106 zone (8843392237).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:No_Parking_in_the_ds106_zone_(8843392237).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "street",
+   "author": "cogdogblog"
+  },
+  {
+   "title": "Lake Shore Limited at Buffalo-Depew station, May 2004.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lake_Shore_Limited_at_Buffalo-Depew_station,_May_2004.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Himsing at English Wikipedia"
+  },
+  {
+   "title": "NYC 999 plaque at Buffalo-Depew station, May 2004.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:NYC_999_plaque_at_Buffalo-Depew_station,_May_2004.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Himsing at English Wikipedia"
+  },
+  {
+   "title": "Buffalo-Depew Station - December 2014.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Buffalo-Depew_Station_-_December_2014.jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "exterior",
+   "author": "Adam Moss"
+  },
+  {
+   "title": "Lake Shore Limited at Buffalo–Depew station, September 2016.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lake_Shore_Limited_at_Buffalo%E2%80%93Depew_station,_September_2016.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "exterior",
+   "author": "David Wilson from Oak Park, Illinois, USA"
+  },
+  {
+   "title": "Freight cars at Buffalo–Depew station, September 2016.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Freight_cars_at_Buffalo%E2%80%93Depew_station,_September_2016.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "exterior",
+   "author": "David Wilson from Oak Park, Illinois, USA"
+  },
+  {
+   "title": "There Goes Tomorrow (8849187823).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:There_Goes_Tomorrow_(8849187823).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "area",
+   "author": "cogdogblog"
+  },
+  {
+   "title": "Depew, NY - 20190101 - \"Look to the Cookie\".jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Depew,_NY_-_20190101_-_%22Look_to_the_Cookie%22.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Andre Carrotflower"
+  },
+  {
+   "title": "Depew, NY - 20190506 - \"The Struggle\".jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Depew,_NY_-_20190506_-_%22The_Struggle%22.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Andre Carrotflower"
+  },
+  {
+   "title": "Bellevue Hotel, Cheektowaga, New York - 20191106.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bellevue_Hotel,_Cheektowaga,_New_York_-_20191106.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Andre Carrotflower"
+  },
+  {
+   "title": "Underground Railroad historic plaque in Cheektowaga, New York - 20191106.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Underground_Railroad_historic_plaque_in_Cheektowaga,_New_York_-_20191106.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Andre Carrotflower"
+  },
+  {
+   "title": "Former Evangelical Church Home, Cheektowaga, New York - 20191229.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Former_Evangelical_Church_Home,_Cheektowaga,_New_York_-_20191229.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Andre Carrotflower"
+  },
+  {
+   "title": "Scajaquada Creek in Cheektowaga, New York - 20200424.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Scajaquada_Creek_in_Cheektowaga,_New_York_-_20200424.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Andre Carrotflower"
+  },
+  {
+   "title": "Social-distancing warning signage as seen during the COVID-19 pandemic, Reinstein Woods Nature Preserve, Cheektowaga, New York - 20201104.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Social-distancing_warning_signage_as_seen_during_the_COVID-19_pandemic,_Reinstein_Woods_Nature_Preserve,_Cheektowaga,_New_York_-_20201104.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Andre Carrotflower"
+  },
+  {
+   "title": "WG2025.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:WG2025.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "landmark",
+   "author": "Dekema"
+  },
+  {
+   "title": "WV Cheektowaga Pagebanner New.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:WV_Cheektowaga_Pagebanner_New.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Andre Carrotflower"
+  },
+  {
+   "title": "Walden Galleria as seen from eastbound NYS Thruway, Cheektowaga, New York - 20190915.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Walden_Galleria_as_seen_from_eastbound_NYS_Thruway,_Cheektowaga,_New_York_-_20190915.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Andre Carrotflower"
+  },
+  {
+   "title": "NFTA Metro Bus 6 @ Walden Galleria, Cheektowaga, New York - 20211121.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:NFTA_Metro_Bus_6_@_Walden_Galleria,_Cheektowaga,_New_York_-_20211121.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Andre Carrotflower"
+  },
+  {
+   "title": "NFTA Metro Bus 46 @ Walden Galleria, Cheektowaga, New York - 20220708.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:NFTA_Metro_Bus_46_@_Walden_Galleria,_Cheektowaga,_New_York_-_20220708.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Andre Carrotflower"
+  },
+  {
+   "title": "September 15, 2019- Walden Galleria as seen from eastbound lanes of the New York State Thruway, Cheektowaga, New York.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:September_15,_2019-_Walden_Galleria_as_seen_from_eastbound_lanes_of_the_New_York_State_Thruway,_Cheektowaga,_New_York.jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "landmark",
+   "author": "André Carrotflower"
+  },
+  {
+   "title": "Como Lake Park, Lancaster, New York - 20210627 - 03 (Lancaster Lighthouse).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Como_Lake_Park,_Lancaster,_New_York_-_20210627_-_03_(Lancaster_Lighthouse).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Andre Carrotflower"
+  },
+  {
+   "title": "View from Broadway bridge over Cayuga Creek, Lancaster, New York - 20230112.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:View_from_Broadway_bridge_over_Cayuga_Creek,_Lancaster,_New_York_-_20230112.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Andre Carrotflower"
+  },
+  {
+   "title": "Mount Calvary Cemetery, Cheektowaga, New York - 20210518.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mount_Calvary_Cemetery,_Cheektowaga,_New_York_-_20210518.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Andre Carrotflower"
+  },
+  {
+   "title": "Como Lake Park, Lancaster, New York - 20210627 - 04 (View from bridge over Cayuga Creek).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Como_Lake_Park,_Lancaster,_New_York_-_20210627_-_04_(View_from_bridge_over_Cayuga_Creek).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Andre Carrotflower"
+  },
+  {
+   "title": "St. Stanislaus Cemetery overview, Cheektowaga, New York - 20221013.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:St._Stanislaus_Cemetery_overview,_Cheektowaga,_New_York_-_20221013.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Andre Carrotflower"
+  },
+  {
+   "title": "Reinstein Woods - 20190731 - 04 panorama.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Reinstein_Woods_-_20190731_-_04_panorama.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Andre Carrotflower"
+  },
+  {
+   "title": "20190621 - 04 - Reinstein Memorial Library.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20190621_-_04_-_Reinstein_Memorial_Library.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Andre Carrotflower"
+  }
+ ]
+}

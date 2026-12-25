@@ -1,0 +1,81 @@
+{
+  "from": "buffalo-depew",
+  "to": "rochester",
+  "legM": 97907,
+  "startLiftM": 202.6587,
+  "epsg": 32617,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "buffalo-depew",
+    "source": "terrarium",
+    "maxGrade": 10,
+    "via": [
+      [42.98392, -78.18045],
+      [43.10088, -77.88217],
+      [43.1636069, -77.6086477]
+    ]
+  },
+  "profile": {
+    "secondDifferences": true,
+    "path": "OpenStreetMap Empire Corridor / Water Level Route (Buffalo-Depew to Rochester)",
+    "reachM": 97907,
+    "kitCoverM": 0,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 250
+  },
+  "arrive": {
+    "surveyM": 97907,
+    "fitM": [12000, 84000],
+    "easeOutM": 0
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 1600,
+    "toM": 96300,
+    "box": [670000, 4740000, 788000, 4798000],
+    "stepM": 100
+  },
+  "towns": {
+    "fromM": 2000,
+    "toM": 95900,
+    "farLeftM": 850,
+    "farRightM": 850,
+    "buildingTags": true,
+    "looks": [[0, "new_england"]],
+    "riversFromM": 10500,
+    "riversToM": 87400,
+    "rivers": {
+      "Genesee River": 115.0,
+      "Erie Canal": 44.0,
+      "Black Creek": 24.0,
+      "Tonawanda Creek": 34.0,
+      "Ellicott Creek": 28.0,
+      "Murder Creek": 18.0,
+      "Oatka Creek": 24.0,
+      "Cayuga Creek": 22.0
+    }
+  },
+  "crossings": {
+    "source": "3dep",
+    "groundCredit": "USGS 3DEP 1 m, NAVD88",
+    "over": [[2100, 95900]],
+    "under": [[2100, 95900]],
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 2000,
+    "toM": 95900,
+    "widths": "mapped",
+    "tracksM": 150,
+    "skipDriveways": true,
+    "reachM": [[0, 500], [95900, 500]]
+  }
+}
