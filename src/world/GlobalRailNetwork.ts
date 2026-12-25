@@ -1412,10 +1412,12 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
 
     const toIsReversal = Boolean(toRow.reversal ?? toRow.terminus)
     const generic = buildLegStructures(lengthM, legKind, toProfile, toIsReversal)
-    // A surveyed line brings its own tunnels and bridges. The empty range past the end of the leg is out of reach.
+    // A surveyed or measured line brings its own tunnels, bridges and crossings; never inject procedural crossings or generic viaducts.
     const structs = departureProfile(fromRow.id)
-      ? { ...generic, viaductRangeInLeg: [lengthM + 2_000, lengthM + 2_000] as [number, number], tunnelRangeInLeg: null, tunnelStyle: null, snowShedRangeInLeg: null }
-      : generic
+      ? { ...generic, viaductRangeInLeg: [lengthM + 2_000, lengthM + 2_000] as [number, number], tunnelRangeInLeg: null, tunnelStyle: null, snowShedRangeInLeg: null, levelCrossingLocalS: null }
+      : legM !== null
+        ? { ...generic, levelCrossingLocalS: null }
+        : generic
     const realDistanceKm = Math.round(lengthM / 1000)
     const estimatedMinutes = Math.max(1, Math.round((legRunSeconds(lengthM, 0, lengthM, GLOBAL_AVERAGE_CRUISE_KMH) + STATION_STOP_START_SEC) / 60))
 

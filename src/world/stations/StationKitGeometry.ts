@@ -221,7 +221,11 @@ const SWISS_PLASTER = [0xf1ebdc, 0xe9dcc0, 0xebd4a0, 0xd8c3a0, 0xc9b48a, 0xdcb8a
 const SWISS_OFFICE = [0xc6cacb, 0xb7bcbf, 0xd2d2cc, 0xa9b0b5]
 const ROOF_TILE = [0x8e4b3b, 0x7c4334, 0x9a5a45, 0x6b3d33]
 const ROOF_SLATE = [0x55595c, 0x4a4e52, 0x62666a]
+/** North American dark asphalt shingle & slate roofs in linear light (matching townLooks photo-calibrated shingles). */
+const ROOF_SHINGLE_NA = [0x0d0e10, 0x131416, 0x090a0c, 0x191715, 0x101113]
 const ROOF_FLAT_GREY = [0x8c8a85, 0x7d7b77, 0x969590]
+const isNorthAmerica = (country?: string) => country === 'USA' || country === 'Canada'
+const FLAT_ROOF_KINDS = new Set([1, 2, 3, 4, 8, 9, 13, 14, 15, 16, 17, 18])
 const GLASS = 0x7f97a6
 const CANOPY = 0x9fa3a3
 const CANOPY_POST = 0x5d6163
@@ -747,6 +751,8 @@ export interface RingAOptions {
   skipCanopiesInBox?: FootprintBox | FootprintBox[]
   /** Whether the line lies in a tunnel or under a roof at this distance from the stop. */
   covered?: (alongM: number) => boolean
+  /** Station country (e.g. 'USA', 'Canada'), used for regional roof palette and pitch rules. */
+  country?: string
 }
 
 const OVER_LINE_MIN_M2 = 3_000
@@ -851,7 +857,10 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const wallHex = kind === KIND_MUSEUM && colour < 0 ? STATION_STONE : colour >= 0 ? colour : glass ? GLASS : kind === 1 || kind === 2 ? pick(SWISS_OFFICE, i) : pick(plasterOf(kit), i * 7 + 3)
     const wallC = rgb(wallHex)
     const ob = orientedBox(p.xs, p.zs)
-    const untaggedPitch = roof === 0 && h <= RING_B_PITCH_MAX_H && hash(i * 1.31 + 5) < RING_B_PITCHED_SHARE
+    const na = isNorthAmerica(opts.country)
+    const untaggedPitch = roof === 0 && (na
+      ? h <= 11.5 && outlineArea(local) < 260 && ob.hv < 9.5 && !FLAT_ROOF_KINDS.has(kind) && hash(i * 1.31 + 5) < 0.72
+      : h <= RING_B_PITCH_MAX_H && hash(i * 1.31 + 5) < RING_B_PITCHED_SHARE)
     const pitched = (ROOF_PITCHED.has(roof) || untaggedPitch) && ob.fill > 0.72 && ob.hv > 2 && ob.hv < 18 && kind !== KIND_CHURCH
     const roofH = pitched ? Math.min(ob.hv * 0.7, Math.max(2.2, h * 0.28)) : 0
     const eave = g.top + h - roofH
@@ -860,7 +869,7 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       : apartment === null ? wallSurf(i) : SURF_WALL + 4 * apartment
     walls(acc, p.xs, p.zs, g.base, () => eave, wallC, surf, wallFoot(placer, p.xs, p.zs, g.top))
     if (pitched) {
-      const roofHex = roof === 4 || (untaggedPitch && hash(i * 4.1 + 2) < SLATE_SHARE) ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)
+      const roofHex = na ? pick(ROOF_SHINGLE_NA, i * 3 + 1) : roof === 4 || (untaggedPitch && hash(i * 4.1 + 2) < SLATE_SHARE) ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)
       pitchedRoof(acc, ob, eave, eave + roofH, ROOF_HIPPED.has(roof), rgb(roofHex), wallC, p.xs, p.zs)
     } else {
       cap(acc, p.xs, p.zs, eave, rgb(pick(ROOF_FLAT_GREY, i)), SURF_ROOF)
@@ -1142,7 +1151,8 @@ function largeRoofShare(near: number[][]): (hull: [number, number][]) => boolean
 }
 
 /** Ring B: per-building massing, pitched or flat roofs. Split into square chunks so each chunk frustum-culls on its own. */
-export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, chunkM: number, accs: Map<string, Acc>, out: KitPlacement[], rows = kit.b, indexBase = 0): Generator<void, void, void> {
+export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, chunkM: number, accs: Map<string, Acc>, out: KitPlacement[], rows = kit.b, indexBase = 0, country?: string): Generator<void, void, void> {
+  const na = isNorthAmerica(country)
   for (let n = 0; n < rows.length; n++) {
     const row = rows[n]
     const i = n + indexBase
@@ -1157,14 +1167,19 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     if (!acc) accs.set(key, (acc = newAcc()))
     const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
     if (tooSteep(placer, g, p.radius)) continue
+    const area = outlineArea(local)
     const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : pick(plasterOf(kit), i * 7 + 3))
-    const ob = h <= RING_B_PITCH_MAX_H ? orientedBox(p.xs, p.zs) : null
-    const pitched = ob !== null && ob.fill > 0.72 && ob.hv > 2.5 && ob.hv < 14 && hash(i * 1.31 + 5) < RING_B_PITCHED_SHARE
+    const ob = h <= (na ? 11.5 : RING_B_PITCH_MAX_H) ? orientedBox(p.xs, p.zs) : null
+    const pitched = na
+      ? ob !== null && area < 260 && ob.fill > 0.72 && ob.hv > 2.5 && ob.hv < 9.5 && hash(i * 1.31 + 5) < 0.72
+      : ob !== null && ob.fill > 0.72 && ob.hv > 2.5 && ob.hv < 14 && hash(i * 1.31 + 5) < RING_B_PITCHED_SHARE
     const roofH = pitched ? Math.min(ob!.hv * 0.7, Math.max(2.2, h * 0.28)) : 0
     const eave = g.top + h - roofH
-    walls(acc, p.xs, p.zs, g.base - p.radius * 0.15, () => eave, wallC, h < 4.5 ? SURF_PLAIN : wallSurf(i), wallFoot(placer, p.xs, p.zs, g.top))
-    if (pitched) pitchedRoof(acc, ob!, eave, eave + roofH, hash(i * 2.7 + 1) < 0.35, rgb(hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC, p.xs, p.zs)
-    else cap(acc, p.xs, p.zs, eave, rgb(pick(h < 14 && outlineArea(local) < LARGE_FLAT_ROOF_M2 ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
+    const resLevels = na && pitched && h >= 4.5 ? Math.max(2, Math.min(3, Math.round((eave - g.top) / 3.0))) : 0
+    const surf = h < 4.5 ? SURF_PLAIN : resLevels > 0 ? SURF_WALL + 4 * apartmentStyle([resLevels, i + 1])! : wallSurf(i)
+    walls(acc, p.xs, p.zs, g.base - p.radius * 0.15, () => eave, wallC, surf, wallFoot(placer, p.xs, p.zs, g.top))
+    if (pitched) pitchedRoof(acc, ob!, eave, eave + roofH, hash(i * 2.7 + 1) < (na ? 0.16 : 0.35), rgb(na ? pick(ROOF_SHINGLE_NA, i * 3 + 1) : hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC, p.xs, p.zs)
+    else cap(acc, p.xs, p.zs, eave, rgb(pick(!na && h < 14 && area < LARGE_FLAT_ROOF_M2 ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
     out.push({ ring: 'B', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
     if ((i & 15) === 15) yield
   }
@@ -1177,6 +1192,10 @@ const BARN_TIMBER = 0x6a513a
 /** Building colours of a country, for the houses beside an open line. */
 export interface TownLook {
   walls: readonly number[]
+  /** Optional OSM-material / building-kind wall palettes (brick, clapboard, industrial/commercial). */
+  brickWalls?: readonly number[]
+  clapboardWalls?: readonly number[]
+  industrialWalls?: readonly number[]
   roofs: readonly number[]
   /** Share of gable roofs with a hip. */
   hipped: number
@@ -1224,20 +1243,62 @@ function alpineRoof(acc: Acc, ob: ReturnType<typeof orientedBox>, y0: number, y1
 const BALCONY_M = 1.1
 
 /** A house beside the open line in the walls and roofs of ring B: a box with a gable, a hip or a flat roof. */
-export function buildTownHouse(acc: Acc, i: number, cx: number, cz: number, ux: number, uz: number, hu: number, hv: number, foot: number, ground: number, h: number, look?: TownLook, near = true): void {
+export function buildTownHouse(acc: Acc, i: number, cx: number, cz: number, ux: number, uz: number, hu: number, hv: number, foot: number, ground: number, h: number, look?: TownLook, near = true, flags?: number): void {
   const xs: number[] = [], zs: number[] = []
   for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
     xs.push(cx + ux * hu * a - uz * hv * b)
     zs.push(cz + uz * hu * a + ux * hv * b)
   }
-  const barn = !look && 4 * hu * hv < TOWN_BARN_M2
-  const wallC = rgb(barn ? BARN_TIMBER : pick(look?.walls ?? SWISS_PLASTER, i * 7 + 3))
-  const pitched = barn || (hv > 2 && hv < 14 && hash(i * 1.31 + 5) < (look?.flat === undefined ? TOWN_PITCHED_SHARE : 1 - look.flat))
-  const hipped = hash(i * 2.7 + 1) < (look?.hipped ?? 0.2), alpine = near && !hipped ? look?.alpine : undefined, across = alpine && hu < hv * 1.4 && hash(i * 3.9 + 4) < alpine.across
-  const roofH = !pitched ? 0 : look?.alpine ? Math.min((across ? hu : hv) * look.alpine.rise, h * 0.45) : Math.min(hv * 0.75, Math.max(2.2, h * 0.36))
+  const area = 4 * hu * hv
+  const roofTag = flags !== undefined ? flags & 3 : 0
+  const kindTag = flags !== undefined ? (flags >> 2) & 7 : 0
+  const matTag = flags !== undefined ? (flags >> 5) & 3 : 0
+  const utility = kindTag === 5
+  const industrial = kindTag === 4 || matTag === 3
+  const commercial = kindTag === 3
+  const residential = kindTag === 1
+  const barn = utility || (!look && area < TOWN_BARN_M2)
+  const largeFootprint = area > 420 || hv >= 10 || h > 13
+  let pitched: boolean
+  let hipped: boolean
+  if (roofTag === 1) {
+    pitched = false
+    hipped = false
+  } else if (roofTag === 2 || roofTag === 3) {
+    pitched = hv > 1.8 && hv < 16
+    hipped = roofTag === 3
+  } else if (flags !== undefined) {
+    // Untagged building=yes on tagged NEC legs: separate large flat commercial/industrial blocks from pitched small houses.
+    const smallHouse = !largeFootprint && area <= 260 && hv < 9 && h <= 11
+    const pitchShare = smallHouse ? Math.max(0.76, look?.flat === undefined ? TOWN_PITCHED_SHARE : 1 - look.flat * 0.5) : largeFootprint ? 0 : (look?.flat === undefined ? TOWN_PITCHED_SHARE : 1 - look.flat)
+    pitched = barn || (hv > 2 && hv < 12 && hash(i * 1.31 + 5) < pitchShare)
+    hipped = hash(i * 2.7 + 1) < (look?.hipped ?? 0.2)
+  } else {
+    pitched = barn || (hv > 2 && hv < 14 && hash(i * 1.31 + 5) < (look?.flat === undefined ? TOWN_PITCHED_SHARE : 1 - look.flat))
+    hipped = hash(i * 2.7 + 1) < (look?.hipped ?? 0.2)
+  }
+  const wallPalette =
+    utility ? (look?.timber ?? [BARN_TIMBER])
+      : matTag === 1 && look?.brickWalls ? look.brickWalls
+      : matTag === 2 && look?.clapboardWalls ? look.clapboardWalls
+      : (industrial || (!pitched && largeFootprint)) && look?.industrialWalls ? look.industrialWalls
+      : commercial && look?.brickWalls ? look.brickWalls
+      : residential && look?.clapboardWalls ? look.clapboardWalls
+      : look?.walls ?? SWISS_PLASTER
+  const wallC = rgb(barn && !utility ? BARN_TIMBER : pick(wallPalette, i * 7 + 3))
+  const alpine = near && !hipped ? look?.alpine : undefined, across = alpine && hu < hv * 1.4 && hash(i * 3.9 + 4) < alpine.across
+  const roofH = !pitched ? 0 : look?.alpine ? Math.min((across ? hu : hv) * look.alpine.rise, h * 0.45) : Math.min(hv * 0.65, Math.max(2.0, h * 0.34))
   const eave = ground + h - roofH
   const wallH = eave - ground, twoFloors = near && wallH > TWO_FLOORS_M[0] && wallH < TWO_FLOORS_M[1]
-  walls(acc, xs, zs, foot, () => eave, wallC, h < 4.5 ? SURF_PLAIN : twoFloors ? SURF_WALL + 4 * apartmentStyle([2, i + 1])! : wallSurf(i), ground)
+  const houseWindows = near && !utility && !commercial && !industrial && (residential || (kindTag === 0 && pitched && area < 320)) && h >= 4.5
+  const surf = h < 4.5 || utility
+    ? SURF_PLAIN
+    : twoFloors
+      ? SURF_WALL + 4 * apartmentStyle([2, i + 1])!
+      : houseWindows
+        ? SURF_WALL + 4 * apartmentStyle([Math.max(2, Math.min(4, Math.round(wallH / 3.0))), i + 1])!
+        : wallSurf(i)
+  walls(acc, xs, zs, foot, () => eave, wallC, surf, ground)
   const ob = across ? { cx, cz, ux: -uz, uz: ux, hu: hv, hv: hu, fill: 1 } : { cx, cz, ux, uz, hu, hv, fill: 1 }
   if (pitched && alpine) alpineRoof(acc, ob, eave, eave + roofH, alpine, rgb(pick(look!.roofs, i * 3 + 1)), wallC, look!.timber ?? [BARN_TIMBER], wallH, i)
   else if (pitched) pitchedRoof(acc, ob, eave, eave + roofH, hipped, rgb(look ? pick(look.roofs, i * 3 + 1) : hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC)
@@ -1245,7 +1306,8 @@ export function buildTownHouse(acc: Acc, i: number, cx: number, cz: number, ux: 
 }
 
 /** Ring B far blocks: merged hulls in the same chunks as the near massing, drawn beyond STATION_KIT_B_LOD_M. */
-export function* buildRingBFar(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, chunkM: number, accs: Map<string, Acc>, rows = kit.bf ?? [], indexBase = 0, near: number[][] = []): Generator<void, void, void> {
+export function* buildRingBFar(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, chunkM: number, accs: Map<string, Acc>, rows = kit.bf ?? [], indexBase = 0, near: number[][] = [], country?: string): Generator<void, void, void> {
+  const na = isNorthAmerica(country)
   const largeRoof = largeRoofShare(near)
   for (let n = 0; n < rows.length; n++) {
     const row = rows[n]
@@ -1263,7 +1325,7 @@ export function* buildRingBFar(kit: StationKitData, placer: KitPlacer, ex: KitEx
     if (tooSteep(placer, g, p.radius)) continue
     const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : pick(plasterOf(kit), i * 5 + 1))
     walls(acc, p.xs, p.zs, g.base - p.radius * 0.1, () => g.top + h, wallC, wallSurf(i + 7), g.top)
-    cap(acc, p.xs, p.zs, g.top + h, rgb(pick(h < 16 && !largeRoof(local) ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
+    cap(acc, p.xs, p.zs, g.top + h, rgb(pick(!na && h < 16 && !largeRoof(local) ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
     if ((i & 15) === 15) yield
   }
 }
@@ -1311,8 +1373,10 @@ function takenGround(kit: StationKitData): (ring: [number, number][]) => boolean
 /** Ring C: blocks for the 250 m tiles seen from the track. One block at the tile p90 height, up to three at the mean. */
 export function* buildRingC(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, out: KitPlacement[]): Generator<void, void, void> {
   const half = kit.tileM / 2, taken = takenGround(kit)
+  const corridorTiles = new Set((kit.ct ?? []).map(([ti, tj]) => `${ti},${tj}`))
   for (let i = 0; i < kit.c.length; i++) {
     const [along, left, foot, meanDm, p90Dm, , count] = kit.c[i]
+    if (corridorTiles.size > 0 && corridorTiles.has(`${Math.floor(along / kit.tileM)},${Math.floor(left / kit.tileM)}`)) continue
     const n = Math.max(1, Math.min(4, Math.round(count / 6)))
     const full = Math.min(half * 0.9, Math.sqrt(foot / n))
     for (let k = 0; k < n; k++) {

@@ -133,5 +133,7 @@ export interface TownData {
   sizeM: number
   heightM: number
   count: number
+  /** Optional 1-byte-per-house OSM tag metadata (bits 0..1 roof, 2..4 building kind, 5..6 material). */
+  flags?: string
   data: string
 }

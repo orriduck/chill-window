@@ -129,7 +129,7 @@ import { REGION_REGISTRY } from './regions/RegionRegistry'
 import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../atmosphere/seasonalSnow'
 import { batchBostonCovers } from './boston/BostonCoverBatches'
 import { THROAT_S, SOUTH_S } from './boston/BostonDeparture'
-import { HouseFootprints, setLegHouses } from './stations/houseFootprints'
+import { HouseFootprints, legHousesNear, setLegHouses } from './stations/houseFootprints'
 import type { PortlandRoute } from './boston/portland/route'
 import type { Leg } from './boston/portland/track'
 import { LegDownload } from './legDownload'
@@ -2372,7 +2372,10 @@ export class WorldStreamer {
           const embedDepth = (0.58 + slopeApprox * 1.35) * sc
           const wx = smp.pos.x + smp.flatRight.x * lateral + originX
           const wz = smp.pos.z + smp.flatRight.z * lateral + originZ
-          if (insideStationKitCity(s, smp.worldPos.x + smp.flatRight.x * lateral, smp.worldPos.z + smp.flatRight.z * lateral, this.unifiedSurface.getStopWorldPos())) continue
+          const rx = smp.worldPos.x + smp.flatRight.x * lateral
+          const rz = smp.worldPos.z + smp.flatRight.z * lateral
+          if (insideStationKitCity(s, rx, rz, this.unifiedSurface.getStopWorldPos())) continue
+          if (legHousesNear(s, s)?.near(rx, rz, sc * 2.8 + 2.0)) continue
           const py = y - embedDepth
           quat.setFromAxisAngle(up, r2 * Math.PI * 2)
           scale.set(sc * (0.95 + r1 * 0.32), sc * (1.08 + r4 * 0.52), sc * (0.92 + r2 * 0.28))
@@ -2569,7 +2572,9 @@ export class WorldStreamer {
     const landW = sampleLandformWeights(midSample.s, -45)
     const settlementClusters: THREE.Group[] = []
 
-    if (!this.spline.bostonDeparture && !isBridge && !hasTunnel && midSample.stationFactor < 0.25 && !insideStationKitCity(midSample.s, midSample.worldPos.x, midSample.worldPos.z, this.unifiedSurface.getStopWorldPos()) && !stationKitCorridorCover(midSample.worldPos.x, midSample.worldPos.z)) {
+    const hasMeasuredScenery = Boolean(this.spline.portland) || legLineAt(midSample.s, 0) !== null
+
+    if (!this.spline.bostonDeparture && !hasMeasuredScenery && !isBridge && !hasTunnel && midSample.stationFactor < 0.25 && !insideStationKitCity(midSample.s, midSample.worldPos.x, midSample.worldPos.z, this.unifiedSurface.getStopWorldPos()) && !stationKitCorridorCover(midSample.worldPos.x, midSample.worldPos.z)) {
       const tier = settlement.stationTier
       if (settlement.zone === 'approach') {
         const cadence = tier === 'hub' ? 3 : tier === 'regional' ? 5 : 6
@@ -2640,7 +2645,7 @@ export class WorldStreamer {
       }
     }
 
-    if (landW.coast > 0.28 && !legScapeCover(midSample.s, 60) && settlement.zone === 'wilderness' && !settlement.isWildernessCorridor) {
+    if (!hasMeasuredScenery && landW.coast > 0.28 && !legScapeCover(midSample.s, 60) && settlement.zone === 'wilderness' && !settlement.isWildernessCorridor) {
       const coastalPhase = localS % 6000
       if (coastalPhase >= 2400 && coastalPhase < 2460) {
         const lm = buildBiomeLandmark('lighthouse', midSample, 52, this.structureMats, this.assets)

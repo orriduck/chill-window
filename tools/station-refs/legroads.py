@@ -27,6 +27,7 @@ CLASSES = {"motorway": 0, "trunk": 1, "primary": 2, "secondary": 3, "tertiary": 
            "motorway_link": 5, "trunk_link": 5, "primary_link": 5, "secondary_link": 5, "tertiary_link": 5}
 WIDTH_M = [16, 13, 11, 9.5, 8, 6.5, 6, 5, 6, 4]
 SERVICE, SERVICE_WITHIN_M, SERVICE_SKIP = 9, 260, {"parking_aisle", "drive-through"}
+DRIVEWAY_SKIP = {"driveway", "emergency_access", "parking"}
 MARKED_CLASS = 4
 ONEWAY, JUNCTION, OWN_WIDTH = 16, 32, 64
 WIDTH_UNIT_M = 0.25
@@ -36,7 +37,8 @@ LANE_M, EDGE_M, MOTORWAY_EDGE_M = [3.75, 3.5, 3.5, 3.25, 3, 2.75], 0.5, 4
 PLAIN_WIDTH_M = {5: 5, 6: 5.5, 7: 4.5, 8: 5, 9: 3.5, 11: 3}
 # Farm and forest tracks, as far from the line as `tracksM` says. A paved one is a narrow service street. Bit 16 marks one of earth and grass.
 TRACK = 11
-PAVED, SOFT = {"asphalt", "concrete", "paved", "paving_stones", "concrete:plates"}, {"grass", "ground", "dirt", "earth", "mud"}
+PAVED, SOFT = {"asphalt", "concrete", "paved", "paving_stones", "concrete:plates"}, {"grass", "ground", "dirt", "earth", "mud", "sand"}
+UNPAVED_GRAVEL = {"gravel", "unpaved", "compacted", "fine_gravel", "pebblestone", "crushed_limestone"}
 KIT_M, KIT_LINE_M, KIT_APPROACH_M = 1986, 10450, 56
 CLEAR_LEFT_M, CLEAR_RIGHT_M = 7, 11
 PORTAL_M, BRIDGE_M, UNDER_M, CROSSING_M = 1, 12, 45, 30
@@ -52,7 +54,7 @@ def number(text):
         return 0
 
 
-def width_of(tags, cls):
+def width_of(tags, cls, separated_motorway=False):
     width, lanes = number(tags.get("width", 0)), int(number(tags.get("lanes", 0)))
     if 1.5 <= width <= 25 and cls:
         return width
@@ -60,6 +62,11 @@ def width_of(tags, cls):
         return PLAIN_WIDTH_M[cls]
     ramp = tags["highway"].endswith("_link")
     lanes = lanes or (1 if ramp else 2)
+    if separated_motorway and cls == 0 and not ramp:
+        # Separate motorway carriageways (e.g. I-95): lanes * 3.5 m + 1.0 m narrow paved shoulder so parallel carriageways stay distinct.
+        return lanes * 3.5 + 1.0
+    if separated_motorway and ramp:
+        return lanes * 3.5 + 1.0
     return lanes * (3.75 if ramp else LANE_M[min(cls, 5)]) + (MOTORWAY_EDGE_M if cls == 0 else 1.75 if ramp else EDGE_M)
 
 
@@ -141,6 +148,8 @@ def main(name, profile, roads):
         spans["BRIDGES"] = []
     reach = np.interp(at, *zip(*cfg["reachM"]))
 
+    skip_service = SERVICE_SKIP | (DRIVEWAY_SKIP if cfg.get("skipDriveways") else set())
+    separated_motorway = bool(line.get("crossings", {}).get("gradeSeparatedRoadsOnly"))
     ways, seen, crossings = [], set(), []
     for row in open(roads):
         f = json.loads(row.lstrip("\x1e"))
@@ -155,7 +164,11 @@ def main(name, profile, roads):
         track = tags.get("highway") == "track" and "tracksM" in cfg
         if track:
             cls, soft = track_of(tags)
-        if cls is None or tags.get("area") == "yes" or tags.get("service") in SERVICE_SKIP or tags.get("covered") == "yes":
+        elif cls in (5, 6, 9) and cfg.get("widths") == "mapped":
+            surf = tags.get("surface")
+            if surf in SOFT or surf in UNPAVED_GRAVEL:
+                cls, soft = TRACK, surf in SOFT
+        if cls is None or tags.get("area") == "yes" or tags.get("service") in skip_service or tags.get("covered") == "yes":
             continue
         c = np.array(g["coordinates"], float)
         x, y = to_map(c[:, 0], c[:, 1])
@@ -166,8 +179,8 @@ def main(name, profile, roads):
         if ident in seen:
             continue
         seen.add(ident)
-        ways.append({"cls": cls, "track": track, "oneway": soft if track else tags.get("oneway") in ("yes", "1") or tags["highway"].startswith("motorway"),
-                     "own": width_of(tags, cls) if cfg.get("widths") == "mapped" else None, "bare": tags.get("lane_markings") == "no", "bridge": tags.get("bridge", "no") != "no", "tunnel": tags.get("tunnel", "no") != "no",
+        ways.append({"cls": cls, "track": track, "oneway": soft if cls == TRACK else tags.get("oneway") in ("yes", "1") or tags["highway"].startswith("motorway"),
+                     "own": width_of(tags, cls, separated_motorway) if cfg.get("widths") == "mapped" else None, "bare": tags.get("lane_markings") == "no", "bridge": tags.get("bridge", "no") != "no", "tunnel": tags.get("tunnel", "no") != "no",
                      "ll": c, "p": np.column_stack([x, y])})
 
     # Where three or more arms meet, a marked street loses its paint for the width of the widest other arm.

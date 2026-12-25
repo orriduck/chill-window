@@ -37,6 +37,7 @@
     "toM": 67600,
     "farLeftM": 580,
     "farRightM": 580,
+    "buildingTags": true,
     "looks": [[0, "nec_metro"], [12000, "new_england"], [54000, "nec_metro"]],
     "riversFromM": 10500, "rivers": {
       "Neponset River": 20.0,
@@ -64,16 +65,19 @@
     "trackSpacingM": 4.2
   },
   "roads": {
+    "widths": "mapped",
+    "tracksM": 160,
+    "skipDriveways": true,
     "fromM": 2000,
     "toM": 67600,
     "reachM": [
       [
         0,
-        260
+        580
       ],
       [
         67600,
-        260
+        580
       ]
     ]
   },

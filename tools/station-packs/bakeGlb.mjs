@@ -419,9 +419,11 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     drawn.set(acc, acc.idx.length)
   }
   const ringA = geomMod.newAcc()
+  const stationCountry = net.GLOBAL_STATIONS[stationIdx - 1]?.country
   drain(
     geomMod.buildRingA(kit, placer, ex, ringA, placements, {
       stationBuilding: !hasHero,
+      country: stationCountry,
       ...(bostonDeparture ? {} : { covered: (along) => splineMod.computeTunnelFactor(stopS + along) > 0 }),
       ...(heroBounds ? { skipCanopiesInBox: heroBounds } : {})
     })
