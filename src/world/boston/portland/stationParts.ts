@@ -7,7 +7,7 @@ import { STREET_CAR_COLOURS, createStreetPropGeometries } from '../../stations/s
 export type Point = readonly [x: number, z: number]
 type Vec = readonly [x: number, y: number, z: number]
 /** Names that StationBuilder binds to its own materials, then the painted ones of this file. */
-export type Surface = 'asphalt_platform' | 'roof_slate' | 'window_glow' | 'lamp_glow' | 'paint' | 'brick' | 'siding' | 'stone'
+export type Surface = 'asphalt_platform' | 'roof_slate' | 'window_glow' | 'lamp_glow' | 'sign_board' | 'paint' | 'brick' | 'siding' | 'stone'
 
 const along = positionLocal.z.mul(normalLocal.x).sub(positionLocal.x.mul(normalLocal.z))
 
@@ -62,7 +62,7 @@ function rgb(hex: string): readonly number[] {
 }
 
 export class PartMesher {
-  private readonly bins = new Map<Surface, { position: number[]; normal: number[]; color: number[] }>()
+  private readonly bins = new Map<Surface, { position: number[]; normal: number[]; color: number[]; uv?: number[] }>()
 
   tri(surface: Surface, a: Vec, b: Vec, c: Vec, hex = '#ffffff'): void {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]
@@ -138,13 +138,53 @@ export class PartMesher {
     }
   }
 
+  /** Double-sided UV-mapped platform signboard (`sign_board` bound by StationBuilder) inside a framed housing. */
+  signBoard(x: number, y: number, z: number, u: Point, width: number, height: number, thickness: number, frameHex: string): void {
+    this.box('paint', x, y, z, u, width + 0.08, height + 0.06, thickness, frameHex)
+    const hw = width * 0.5
+    const off = thickness * 0.5 + 0.014
+    const y0 = y + 0.03
+    const y1 = y + 0.03 + height
+    let bin = this.bins.get('sign_board')
+    if (!bin) this.bins.set('sign_board', bin = { position: [], normal: [], color: [], uv: [] })
+    const uvOut = (bin.uv ??= [])
+    const pushQuad = (bl: Vec, br: Vec, tr: Vec, tl: Vec, nx: number, nz: number) => {
+      bin!.position.push(...bl, ...br, ...tr, ...bl, ...tr, ...tl)
+      bin!.normal.push(nx, 0, nz, nx, 0, nz, nx, 0, nz, nx, 0, nz, nx, 0, nz, nx, 0, nz)
+      bin!.color.push(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
+      // glTF flipY=false: v=0 is top (y1), v=1 is bottom (y0)
+      uvOut.push(0, 1, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0)
+    }
+    // Face A: normal (-u[1], 0, u[0]), viewer's right = +u, left = -u
+    const nAx = -u[1], nAz = u[0]
+    pushQuad(
+      [x - u[0] * hw + nAx * off, y0, z - u[1] * hw + nAz * off],
+      [x + u[0] * hw + nAx * off, y0, z + u[1] * hw + nAz * off],
+      [x + u[0] * hw + nAx * off, y1, z + u[1] * hw + nAz * off],
+      [x - u[0] * hw + nAx * off, y1, z - u[1] * hw + nAz * off],
+      nAx,
+      nAz
+    )
+    // Face B: normal (+u[1], 0, -u[0]), viewer's right = -u, left = +u
+    const nBx = u[1], nBz = -u[0]
+    pushQuad(
+      [x + u[0] * hw + nBx * off, y0, z + u[1] * hw + nBz * off],
+      [x - u[0] * hw + nBx * off, y0, z - u[1] * hw + nBz * off],
+      [x - u[0] * hw + nBx * off, y1, z - u[1] * hw + nBz * off],
+      [x + u[0] * hw + nBx * off, y1, z + u[1] * hw + nBz * off],
+      nBx,
+      nBz
+    )
+  }
+
   build(name: string): THREE.Group {
     const group = new THREE.Group()
-    for (const [surface, { position, normal, color }] of this.bins) {
+    for (const [surface, { position, normal, color, uv }] of this.bins) {
       const geometry = new THREE.BufferGeometry()
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
       geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
       geometry.setAttribute('color', new THREE.Float32BufferAttribute(color, 3))
+      if (uv) geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
       const mesh = new THREE.Mesh(geometry, material(surface))
       mesh.name = `${name}_${surface}`
       group.add(mesh)

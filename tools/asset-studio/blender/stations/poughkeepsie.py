@@ -9,9 +9,9 @@ import bmesh
 BLENDER = Path(__file__).resolve().parents[1]
 ROOT = BLENDER.parents[2]
 sys.path.insert(0, str(BLENDER))
-from station_common import (add_beam_between, add_platform_deck, add_quad_box as box,
-                            add_slatted_bench, export_glb, finish_bm_mesh, get_station_materials,
-                            make_group, make_pbr_material, reset_scene)
+from station_common import (add_beam_between, add_platform_deck, add_platform_hanging_sign,
+                            add_quad_box as box, add_slatted_bench, export_glb, finish_bm_mesh,
+                            get_station_materials, make_group, make_pbr_material, reset_scene)
 from station_tier2 import create_tier2_sockets
 
 # Local x is left (+east toward headhouse/Main St), z is along (+south toward NYC).
@@ -220,6 +220,8 @@ def build(out):
              'pok_bronze', 'asphalt_platform', 'safety_tactile']
     meshes = [bmesh.new() for _ in names]
     brick, stone, steel, glazing, roof, bronze, paving, edge = meshes
+    bm_sign = bmesh.new()
+    uv_sign = bm_sign.loops.layers.uv.verify()
 
     headhouse(brick, stone, steel, glazing, roof, bronze)
     assert min(v.co.y for v in stone.verts) <= -1.0, 'Headhouse foundation must anchor below terrace'
@@ -248,6 +250,15 @@ def build(out):
                     steel.verts.ensure_lookup_table()
                     assert abs(min(steel.verts[k].co.y for k in range(v0, len(steel.verts))) - 0.96) < 0.001
 
+    # Photo-backed MTA Metro-North Hudson Line / Amtrak Poughkeepsie hanging nameplates (strictly mid-bay & disjoint!)
+    # Columns on (-130, -21.5) sit every 10.85m (-124.6 .. -26.9); on (-16, 87) every 10.3m (-10.85, -0.55, +9.75, +20.05, +30.35, +40.65)
+    for sz in (-119.2, -86.6, -54.1, -14.2, 4.6, 45.8):
+        add_platform_hanging_sign(bm_sign, uv_sign, steel, 3.25, 3.25, sz, width=2.45, height=0.60, rod_top_y=5.20, facing='x')
+    for sz in (-86.6, -43.2, 14.9, 45.8):
+        add_platform_hanging_sign(bm_sign, uv_sign, steel, -7.45, 3.25, sz, width=2.45, height=0.60, rod_top_y=5.20, facing='x')
+    for sz in (-65.0, 14.9, 35.5):
+        add_platform_hanging_sign(bm_sign, uv_sign, steel, 4.38, 3.68, sz, width=2.35, height=0.58, rod_top_y=5.20, facing='z')
+
     create_tier2_sockets(root, dict(
         platforms=boxes[1:],
         excludeBoxes=boxes,
@@ -259,6 +270,7 @@ def build(out):
     }
     for name, mesh in zip(names, meshes):
         finish_bm_mesh(roles.get(name, name), mesh, mats[name], root, uv_scale=1.0)
+    finish_bm_mesh('operator_station_signs', bm_sign, mats['sign_board'], root, uv_mode='keep')
     export_glb(out, merge_by_material=False)
 
 

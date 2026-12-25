@@ -11,6 +11,7 @@ sys.path.insert(0, str(BLENDER))
 from station_common import (
     add_beam_between,
     add_platform_deck,
+    add_platform_hanging_sign,
     add_quad_box as box,
     add_slatted_bench,
     export_glb,
@@ -210,6 +211,8 @@ def build(out: str):
     bm_roof = bmesh.new()
     bm_bench = bmesh.new()
     bm_sh_frame = bmesh.new()
+    bm_sign = bmesh.new()
+    uv_sign = bm_sign.loops.layers.uv.verify()
 
     # South player island platform (between Track 1 on +X and Track 2 on -X -> tactile on both sides!)
     add_platform_deck(bm_plat, bm_stone, bm_tact, -7.08, -1.68, -152.0, 48.0, ("pos", "neg"), ramp_z0=False)
@@ -219,6 +222,14 @@ def build(out: str):
     headhouse(bm_stone, bm_brick, bm_steel, bm_glass, bm_terra, bm_roof)
     canopies(bm_steel, bm_roof, bm_stone)
     furniture(bm_bench, bm_sh_frame, bm_glass)
+
+    # Photo-backed Amtrak Erie Union Station double-sided hanging nameplates (strictly mid-bay & clear of shelters)
+    for sz in (-114.0, -62.0, -14.0, 10.0, 36.0):
+        add_platform_hanging_sign(bm_sign, uv_sign, bm_steel, -3.45, 3.15, sz, width=2.40, height=0.60, rod_top_y=4.48, facing='x')
+    for sz in (-96.0, -50.0, -14.0, 18.0, 48.0):
+        add_platform_hanging_sign(bm_sign, uv_sign, bm_steel, 3.65, 3.15, sz, width=2.40, height=0.60, rod_top_y=4.48, facing='x')
+    for sz in (-74.0, -22.0, 2.0):
+        add_platform_hanging_sign(bm_sign, uv_sign, bm_steel, -4.40, 3.45, sz, width=2.30, height=0.58, rod_top_y=4.48, facing='z')
 
     assert min(v.co.y for v in bm_stone.verts) <= -1.0, "Headhouse foundation must anchor below terrace"
 
@@ -232,6 +243,7 @@ def build(out: str):
     finish_bm_mesh("roof_slate", bm_roof, mats["roof_slate"], root, uv_scale=1.0)
     finish_bm_mesh("platform_bench", bm_bench, mats["iron_dark"], root, uv_scale=1.0)
     finish_bm_mesh("platform_shelter_frame", bm_sh_frame, mats["erie_bronze"], root, uv_scale=1.0)
+    finish_bm_mesh("operator_station_signs", bm_sign, mats["sign_board"], root, uv_mode="keep")
 
     platforms = [
         dict(name="platform0", leftMin=-7.08, leftMax=-1.68, alongMin=-152.0, alongMax=48.0, role="player"),

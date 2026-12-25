@@ -72,6 +72,8 @@ This skill governs the **station architecture and platform foreground** from the
 
 ## 3. Country-Authentic Signage & Platform Ergonomics
 
+> Full photo-backed audit, operator presets, high-DPI rendering, and verification workflow: [`station-signage`](../station-signage/SKILL.md).
+
 Every country/operator MUST be verified against a real Wikimedia Commons / Panoramax platform-sign photograph pinned in `arch/<id>.arch.json` -> `signageAndFurniture.signPhotoRef`. Never copy another country's border/color/typography.
 
 | Country | Operator | Board Rule in `StationBuilder.ts` |

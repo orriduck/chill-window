@@ -9,9 +9,9 @@ import bmesh
 BLENDER = Path(__file__).resolve().parents[1]
 ROOT = BLENDER.parents[2]
 sys.path.insert(0, str(BLENDER))
-from station_common import (add_beam_between as beam, add_platform_deck, add_quad_box as box,
-                            add_slatted_bench, export_glb, finish_bm_mesh, get_station_materials,
-                            make_group, make_pbr_material, reset_scene)
+from station_common import (add_beam_between as beam, add_platform_deck, add_platform_hanging_sign,
+                            add_quad_box as box, add_slatted_bench, export_glb, finish_bm_mesh,
+                            get_station_materials, make_group, make_pbr_material, reset_scene)
 from station_tier2 import create_tier2_sockets
 
 
@@ -90,6 +90,8 @@ def build(out):
              'asphalt_platform', 'safety_tactile', 'clock_face']
     meshes = [bmesh.new() for _ in names]
     base, stone, glass, steel, roof, paving, edge, pale = meshes
+    bm_sign = bmesh.new()
+    uv_sign = bm_sign.loops.layers.uv.verify()
     waiting_room(stone, glass, steel, roof, pale)
     # The covered Amtrak way extends 309 m behind the stop and 38 m ahead.
     # End the platform decks on the straight. Follow the approach into the bend.
@@ -124,6 +126,14 @@ def build(out):
                 box(steel, x-.035, x+.035, 5.96, 6.77, max(z-.07, lo), min(z+.07, hi))
             for z in range(-182, 24, 6):
                 box(pale, x-.09, x+.09, 5.80, 5.84, z-1.7, z+1.7)
+    # Photo-backed Amtrak / MBTA Providence hanging platform nameplates mounted cleanly from the overhead lighting rails & soffit
+    for sz in (-122.0, -86.0, -50.0, -26.0, -2.0, 10.0):
+        add_platform_hanging_sign(bm_sign, uv_sign, steel, -2.85, 3.30, sz, width=2.45, height=0.60, rod_top_y=5.88, facing='x')
+    for sz in (-98.0, -50.0, -14.0, 10.0):
+        add_platform_hanging_sign(bm_sign, uv_sign, steel, -19.91, 3.30, sz, width=2.45, height=0.60, rod_top_y=5.88, facing='x')
+    for sz in (-74.0, -38.0, -14.0, 22.0):
+        add_platform_hanging_sign(bm_sign, uv_sign, steel, -4.38, 3.75, sz, width=2.35, height=0.58, rod_top_y=6.26, facing='z')
+
     arch['excludeBoxes'] = arch['platforms'] + [dict(name='concourse', leftMin=-25, leftMax=27,
                                                     alongMin=-35, alongMax=29)]
     create_tier2_sockets(root, arch)
@@ -131,6 +141,7 @@ def build(out):
              'iron_dark': 'iron_dark_columns_benches_and_mullions'}
     for name, mesh in zip(names, meshes):
         finish_bm_mesh(roles.get(name, name), mesh, mats[name], root, uv_scale=1.0)
+    finish_bm_mesh('operator_station_signs', bm_sign, mats['sign_board'], root, uv_mode='keep')
     export_glb(out, merge_by_material=False)
 
 

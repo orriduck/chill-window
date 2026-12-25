@@ -495,7 +495,8 @@ def terminal():
         add_slatted_bench(benches, -4.9, z)
     uv = signs.loops.layers.uv.verify()
     for x in (-45, -31, -17.6, -4.25, 9.25):
-        for z in (35, 90):
+        # Strictly mid-bay between the 18 m concrete deck columns (z = 16, 34, 52, 70, 88)
+        for z in (25, 79):
             add_sbb_hanging_sign(signs, uv, iron, x, 3.6, z, rod_top_y=8.85)
     running = json.loads(TRACK.read_text())
     # The shared station track mesh supplies ballast and sleepers from these same sections.
@@ -635,7 +636,7 @@ for i, z in enumerate((35, 90)):
     make_socket(f'socket_canopy_light_{i}', (-4.25, 4.3, z), parent=root)
 for i, z in enumerate((-62, -15, 12, 74)):
     make_socket(f'socket_traveler_{i}', (-3.65, .96, z), parent=root)
-make_socket('socket_sign_0', (-4.25, 3.6, 35), parent=root)
+make_socket('socket_sign_0', (-4.25, 3.6, 25), parent=root)
 make_socket('socket_clock_0', (23.46, 32.8, 231.24), parent=root)
 for group, (a, b, l, r) in enumerate([(146, 237, 10, 41), (201, 230, -60, -36), (-78, 41, 14, 40)]):
     for i, (x, z) in enumerate(((l, a), (l, b), (r, b), (r, a))):

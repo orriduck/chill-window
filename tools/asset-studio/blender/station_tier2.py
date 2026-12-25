@@ -1017,13 +1017,20 @@ def build_tier2_station_from_arch(arch_path, out_path, extra_builder=None):
                 continue
             seen_wx.add(mz)
             add_sbb_hanging_sign(bm_sign, uv_sign, bm_steel, pxc - pside * 0.55, 3.12, mz, width=2.45, height=0.58, rod_top_y=canopy_rod_top_y(player_plat, mz), facing='x')
-        # Cross-platform hanging signs (directly readable in platform eye-level view looking +Z!)
+        # Cross-platform hanging signs (strictly disjoint from window-facing signs; pick nearest free mid-bay!)
         seen_wz = set()
+        all_mids = []
+        if len(pcols) >= 2:
+            for ci in range(len(pcols) - 1):
+                m = round(0.5 * (pcols[ci] + pcols[ci + 1]), 2)
+                if cz0 <= m <= cz1 and not any(lo <= m <= hi for (lo, hi) in pblk):
+                    all_mids.append(m)
         for sz in player_plat.get('crossSignAlongZs', (-52.0, -12.0, 18.0, 46.0)):
             if not (cz0 <= sz <= cz1):
                 continue
-            mz = _snap_mid_bay(sz, pcols, pblk)
-            if mz in seen_wz or not (cz0 <= mz <= cz1):
+            free_mids = [m for m in all_mids if m not in seen_wz and all(abs(m - wz) >= 5.0 for wz in seen_wx)]
+            mz = min(free_mids, key=lambda m: abs(m - sz)) if free_mids else _snap_mid_bay(sz, pcols, pblk)
+            if mz in seen_wz or not (cz0 <= mz <= cz1) or any(abs(mz - wz) < 5.0 for wz in seen_wx):
                 continue
             seen_wz.add(mz)
             add_sbb_hanging_sign(bm_sign, uv_sign, bm_steel, pxc, 3.85, mz, width=2.55, height=0.60, rod_top_y=canopy_rod_top_y(player_plat, mz), facing='z')

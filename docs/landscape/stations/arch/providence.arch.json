@@ -11,14 +11,47 @@
   "gameYardTrackCount": 4,
   "gameYardPlatformCount": 2,
   "platformTopGameM": 0.96,
-  "heroBoundsLocal": {"alongMinM": -305, "alongMaxM": 38, "leftMinM": -25, "leftMaxM": 32},
+  "heroBoundsLocal": {
+    "alongMinM": -305,
+    "alongMaxM": 38,
+    "leftMinM": -25,
+    "leftMaxM": 32
+  },
   "platforms": [
-    {"name": "island", "role": "player", "leftMin": -7.08, "leftMax": -1.68, "alongMin": -188, "alongMax": 28},
-    {"name": "outer", "role": "island", "leftMin": -24.04, "leftMax": -18.84, "alongMin": -188, "alongMax": 28}
+    {
+      "name": "island",
+      "role": "player",
+      "leftMin": -7.08,
+      "leftMax": -1.68,
+      "alongMin": -188,
+      "alongMax": 28
+    },
+    {
+      "name": "outer",
+      "role": "island",
+      "leftMin": -24.04,
+      "leftMax": -18.84,
+      "alongMin": -188,
+      "alongMax": 28
+    }
   ],
   "sources": [
     "https://www.openstreetmap.org/way/94667142",
     "https://www.openstreetmap.org/way/121496419",
     "https://www.greatamericanstations.com/stations/providence-ri-pvd/"
-  ]
+  ],
+  "signageAndFurniture": {
+    "operator": "Amtrak / MBTA",
+    "signStyle": "providence-joint",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Platforms_at_Providence_Station_August_2022.jpg",
+    "trackLabels": [
+      "Track 1",
+      "Track 2"
+    ],
+    "sectorLabels": [
+      "Location D",
+      "Location E"
+    ],
+    "verified": "photo"
+  }
 }
