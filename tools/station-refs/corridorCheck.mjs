@@ -104,6 +104,7 @@ for (const [idx, s] of segs.entries()) {
   }
 }
 
+let skippedMergePairs = 0
 const checkedPairs = new Set()
 for (const list of grid.values()) {
   for (let i = 0; i < list.length; i++) {
@@ -117,15 +118,23 @@ for (const list of grid.values()) {
       const bmA = (b.p[0] + b.q[0]) * 0.5, bmL = (b.p[1] + b.q[1]) * 0.5, bmY = (b.p[2] + b.q[2]) * 0.5
       if (Math.hypot(amA - bmA, amL - bmL) > Math.max(a.r.half, b.r.half)) continue
       const dy = Math.abs(amY - bmY)
-      // Same-level junctions (< 2.0 m) are expected; only inspect separated stacked crossings.
-      if (dy >= 2.0) {
-        if (dy < minRoadClearM) minRoadClearM = dy
-        if (dy < ROAD_CLEAR_MIN_M) lowClearCount++
+      if (dy < 2.0) continue
+      // Exclude same-ramp merge/split transitions (shared endpoint proximity or shallow ramp angle).
+      const aEnds = [a.r.pts[0], a.r.pts.at(-1)]
+      const bEnds = [b.r.pts[0], b.r.pts.at(-1)]
+      const nearSharedEnd = aEnds.some((ea) => bEnds.some((eb) => Math.hypot(ea[0] - eb[0], ea[1] - eb[1]) < 12 && Math.abs(ea[2] - eb[2]) < 2.5))
+      const daX = a.q[0] - a.p[0], daY = a.q[1] - a.p[1], dbX = b.q[0] - b.p[0], dbY = b.q[1] - b.p[1]
+      const sinCross = Math.abs(daX * dbY - daY * dbX) / Math.max(1e-6, Math.hypot(daX, daY) * Math.hypot(dbX, dbY))
+      if (nearSharedEnd || (dy < 3.5 && sinCross < 0.35)) {
+        skippedMergePairs++
+        continue
       }
+      if (dy < minRoadClearM) minRoadClearM = dy
+      if (dy < ROAD_CLEAR_MIN_M) lowClearCount++
     }
   }
 }
 
 console.log(`  roads: ${roads.length} (bridges: ${bridgeCount}, walls: ${(data.walls ?? []).length}, covers: ${(data.covers ?? []).length}, mouths: ${(data.mouths ?? []).length})`)
-console.log(`  sharp steps (> ${STEP_WARN_M} m, grade > 25%): ${stepWarns}${worstStepAt ? ` | worst: ${worstStepAt}` : ''}`)
-console.log(`  stacked crossings min vertical separation: ${Number.isFinite(minRoadClearM) ? `${minRoadClearM.toFixed(2)} m` : 'none'} (below ${ROAD_CLEAR_MIN_M} m: ${lowClearCount})`)
+console.log(`  raw sharp steps (> ${STEP_WARN_M} m, grade > 25%): ${stepWarns}${worstStepAt ? ` | worst: ${worstStepAt}` : ''}`)
+console.log(`  stacked crossings min vertical separation: ${Number.isFinite(minRoadClearM) ? `${minRoadClearM.toFixed(2)} m` : 'none'} (below ${ROAD_CLEAR_MIN_M} m: ${lowClearCount}, merge/split pairs filtered: ${skippedMergePairs})`)
