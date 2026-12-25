@@ -1290,7 +1290,14 @@ function takenGround(kit: StationKitData): (ring: [number, number][]) => boolean
     for (let i = 1; i < way.length; i++) line(...way[i - 1], ...way[i], halfWidthM + 2)
   }
   return (ring) => {
-    const a0 = Math.min(...ring.map((p) => p[0])), a1 = Math.max(...ring.map((p) => p[0])), l0 = Math.min(...ring.map((p) => p[1])), l1 = Math.max(...ring.map((p) => p[1]))
+    let a0 = Infinity, a1 = -Infinity, l0 = Infinity, l1 = -Infinity
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i][0], l = ring[i][1]
+      if (a < a0) a0 = a
+      if (a > a1) a1 = a
+      if (l < l0) l0 = l
+      if (l > l1) l1 = l
+    }
     for (let a = a0; a <= a1 + TAKEN_CELL_M; a += TAKEN_CELL_M) for (let l = l0; l <= l1 + TAKEN_CELL_M; l += TAKEN_CELL_M) {
       const x = Math.min(a, a1), y = Math.min(l, l1)
       if (taken.has(key(x, y)) || water.contains(x, y)) return true
@@ -1690,34 +1697,37 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
     const keep = new Uint8Array(stations.length)
     keep.fill(1)
     if (emitSkirts) {
-      const rdp = (lo: number, hi: number) => {
-        if (hi - lo <= 1) return
-        const aSt = stations[lo], bSt = stations[hi]
-        const span = bSt.along - aSt.along || 1
-        let maxDev = 0
-        let split = -1
-        for (let m = lo + 1; m < hi; m++) {
-          const mSt = stations[m]
-          const t = (mSt.along - aSt.along) / span
-          let dev = 0
-          for (let bi = 0; bi < bands.length; bi++) {
-            const ab = aSt.bands[bi], bb = bSt.bands[bi], mb = mSt.bands[bi]
-            dev = Math.max(
-              dev,
-              Math.abs(mb.yL - (ab.yL + (bb.yL - ab.yL) * t)),
-              Math.abs(mb.yR - (ab.yR + (bb.yR - ab.yR) * t)),
-              Math.abs(mb.toeYL - (ab.toeYL + (bb.toeYL - ab.toeYL) * t)),
-              Math.abs(mb.toeYR - (ab.toeYR + (bb.toeYR - ab.toeYR) * t))
-            )
+      const rdp = (startLo: number, startHi: number) => {
+        const stack: [number, number][] = [[startLo, startHi]]
+        while (stack.length > 0) {
+          const [lo, hi] = stack.pop()!
+          if (hi - lo <= 1) continue
+          const aSt = stations[lo], bSt = stations[hi]
+          const span = bSt.along - aSt.along || 1
+          let maxDev = 0
+          let split = -1
+          for (let m = lo + 1; m < hi; m++) {
+            const mSt = stations[m]
+            const t = (mSt.along - aSt.along) / span
+            let dev = 0
+            for (let bi = 0; bi < bands.length; bi++) {
+              const ab = aSt.bands[bi], bb = bSt.bands[bi], mb = mSt.bands[bi]
+              dev = Math.max(
+                dev,
+                Math.abs(mb.yL - (ab.yL + (bb.yL - ab.yL) * t)),
+                Math.abs(mb.yR - (ab.yR + (bb.yR - ab.yR) * t)),
+                Math.abs(mb.toeYL - (ab.toeYL + (bb.toeYL - ab.toeYL) * t)),
+                Math.abs(mb.toeYR - (ab.toeYR + (bb.toeYR - ab.toeYR) * t))
+              )
+            }
+            const tol = Math.hypot(mSt.cx, mSt.cz) <= ROAD_DETAIL_MAX_M ? ROAD_CHORD_TOL_NEAR_M : ROAD_CHORD_TOL_CORRIDOR_M
+            if (dev > maxDev && dev > tol) { maxDev = dev; split = m }
           }
-          const tol = Math.hypot(mSt.cx, mSt.cz) <= ROAD_DETAIL_MAX_M ? ROAD_CHORD_TOL_NEAR_M : ROAD_CHORD_TOL_CORRIDOR_M
-          if (dev > maxDev && dev > tol) { maxDev = dev; split = m }
-        }
-        if (split >= 0) {
-          rdp(lo, split)
-          rdp(split, hi)
-        } else {
-          for (let m = lo + 1; m < hi; m++) keep[m] = 0
+          if (split >= 0) {
+            stack.push([split, hi], [lo, split])
+          } else {
+            for (let m = lo + 1; m < hi; m++) keep[m] = 0
+          }
         }
       }
       let segStart = -1
@@ -1999,8 +2009,10 @@ function simplifyPolyline2DPinned(pts: [number, number][], tolM: number): [numbe
   const keep = new Uint8Array(pts.length)
   keep[0] = 1
   keep[pts.length - 1] = 1
-  const recurse = (lo: number, hi: number) => {
-    if (hi - lo <= 1) return
+  const stack: [number, number][] = [[0, pts.length - 1]]
+  while (stack.length > 0) {
+    const [lo, hi] = stack.pop()!
+    if (hi - lo <= 1) continue
     const [ax, ay] = pts[lo], [bx, by] = pts[hi]
     const dx = bx - ax, dy = by - ay
     const l2 = dx * dx + dy * dy
@@ -2012,11 +2024,9 @@ function simplifyPolyline2DPinned(pts: [number, number][], tolM: number): [numbe
     }
     if (worst > tolM && split > lo && split < hi) {
       keep[split] = 1
-      recurse(lo, split)
-      recurse(split, hi)
+      stack.push([split, hi], [lo, split])
     }
   }
-  recurse(0, pts.length - 1)
   const out: [number, number][] = []
   for (let i = 0; i < pts.length; i++) if (keep[i]) out.push(pts[i])
   return out

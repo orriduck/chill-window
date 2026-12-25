@@ -1,4 +1,5 @@
 import { waterGeometry, waterMesh } from '../../water/waterMaterial'
+import { appendAll } from '../../../core/stackSafe'
 import * as THREE from 'three/webgpu'
 import {
   abs,
@@ -225,9 +226,9 @@ export function buildHouseGeometry(variant: HouseVariant, detailed = true): THRE
   }
   const wallVerts = walls.positions.length / 3
   for (const i of roof.indices) walls.indices.push(i + wallVerts)
-  walls.positions.push(...roof.positions)
-  walls.normals.push(...roof.normals)
-  walls.uvs.push(...roof.uvs)
+  appendAll(walls.positions, roof.positions)
+  appendAll(walls.normals, roof.normals)
+  appendAll(walls.uvs, roof.uvs)
   const g = toGeometry(walls)
   const part = new Float32Array(wallVerts + roof.positions.length / 3)
   part.fill(1, wallVerts)

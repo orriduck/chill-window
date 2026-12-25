@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { abs, attribute, cameraPosition, color, exp, float, fract, mix, modelWorldMatrix, positionLocal, positionWorld, pow, reflect, sin, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, abs, attribute, cameraPosition, color, exp, float, fract, mix, modelWorldMatrix, positionLocal, positionWorld, pow, reflect, sin, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { tslFbm3, tslRidgedFbm2 } from '../../core/tslNoise'
 import { WORLD_ANCHOR_PERIOD_M, worldXZ } from '../../core/worldAnchor'
 import { yardGroundShare } from '../stations/yardGround'
@@ -180,103 +180,113 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
   mat.polygonOffset = true
   mat.polygonOffsetFactor = -2
   mat.polygonOffsetUnits = -4
-  const e = WATER_ENV, u = perWater(WATER_LOOKS.lake), p = worldXZ().toVar(), here = positionWorld, flow = attribute('aFlow', 'vec2') as Node
-  const toEye = cameraPosition.sub(here), dist = toEye.length().toVar(), view = toEye.div(dist.max(0.001)).toVar()
-  const speed = flow.length()
+  const e = WATER_ENV, u = perWater(WATER_LOOKS.lake)
+  // Compute water colour + opacity inside a single TSL Fn() stack so every intermediate `.toVar()` / `.assign()`
+  // lowers into flat sequential statements rather than a deep recursive expression tree (keeps Three.js Node.build()
+  // stack depth O(1) and avoids exponential Node.traverse() blowup across REFLECT_STEPS_M on iOS JSC).
+  const waterShade = Fn(() => {
+    const p = worldXZ().toVar(), here = positionWorld, flow = attribute('aFlow', 'vec2') as Node
+    const toEye = cameraPosition.sub(here), dist = toEye.length().toVar(), view = toEye.div(dist.max(0.001)).toVar()
+    const speed = flow.length().toVar()
 
-  // Ripples
-  const [scrollA, scrollB, scrollC] = [e.uScroll.x, e.uScroll.y, e.uScroll.z]
-  const a = waveLayer(WAVE_LAYERS[0], scrollA, p, flow), b = waveLayer(WAVE_LAYERS[1], scrollB, p, flow), c = waveLayer(WAVE_LAYERS[2], scrollC, p, null)
-  // Gusts: patches of calm and of ruffled water.
-  const gust = mix(float(0.55), float(1.3), smoothstep(0.3, 0.72, tslFbm3(p.mul(18 / 450).add(vec2(e.uClock.mul(0.02), 0)))))
-  const rms = u.uRipple.mul(e.uWind.mul(1.5).add(0.45)).mul(gust).add(speed.mul(0.018)).mul(float(1).sub(e.uFrozen.mul(0.94))).toVar()
-  const [wa, wb, wc] = [float(0.72), float(0.62), u.uSwell]
-  const slope = a.slope.mul(wa).add(b.slope.mul(wb)).add(c.slope.mul(wc)).mul(rms).toVar()
-  const lost = a.lost.mul(wa.mul(wa)).add(b.lost.mul(wb.mul(wb))).add(c.lost.mul(wc.mul(wc))).mul(rms).mul(rms).toVar()
-  const sigma = lost.sqrt()
-  const raw = vec3(slope.x.negate(), 1, slope.y.negate()).normalize()
-  // Never let a ripple turn its back to the eye.
-  const n = raw.add(view.mul(float(0.03).sub(raw.dot(view)).max(0))).normalize().toVar()
-  const nv = n.dot(view).clamp(0.001, 1)
-  // Mean Fresnel of a rough sea (Bruneton, Neyret and Holzschuch 2010).
-  const fresnel = float(0.02).add(pow(float(1).sub(nv), exp(sigma.mul(-2.69)).mul(5)).mul(0.98).div(pow(sigma, 1.5).mul(22.7).add(1))).toVar()
+    // Ripples
+    const [scrollA, scrollB, scrollC] = [e.uScroll.x, e.uScroll.y, e.uScroll.z]
+    const a = waveLayer(WAVE_LAYERS[0], scrollA, p, flow), b = waveLayer(WAVE_LAYERS[1], scrollB, p, flow), c = waveLayer(WAVE_LAYERS[2], scrollC, p, null)
+    // Gusts: patches of calm and of ruffled water.
+    const gust = mix(float(0.55), float(1.3), smoothstep(0.3, 0.72, tslFbm3(p.mul(18 / 450).add(vec2(e.uClock.mul(0.02), 0))))).toVar()
+    const rms = u.uRipple.mul(e.uWind.mul(1.5).add(0.45)).mul(gust).add(speed.mul(0.018)).mul(float(1).sub(e.uFrozen.mul(0.94))).toVar()
+    const [wa, wb, wc] = [float(0.72), float(0.62), u.uSwell]
+    const slope = a.slope.mul(wa).add(b.slope.mul(wb)).add(c.slope.mul(wc)).mul(rms).toVar()
+    const lost = a.lost.mul(wa.mul(wa)).add(b.lost.mul(wb.mul(wb))).add(c.lost.mul(wc.mul(wc))).mul(rms).mul(rms).toVar()
+    const sigma = lost.sqrt().toVar()
+    const raw = vec3(slope.x.negate(), 1, slope.y.negate()).normalize().toVar()
+    // Never let a ripple turn its back to the eye.
+    const n = raw.add(view.mul(float(0.03).sub(raw.dot(view)).max(0))).normalize().toVar()
+    const nv = n.dot(view).clamp(0.001, 1).toVar()
+    // Mean Fresnel of a rough sea (Bruneton, Neyret and Holzschuch 2010).
+    const fresnel = float(0.02).add(pow(float(1).sub(nv), exp(sigma.mul(-2.69)).mul(5)).mul(0.98).div(pow(sigma, 1.5).mul(22.7).add(1))).toVar()
 
-  // Depth. A sheet without a bed gets one from its distance to the edge, and mapped water has no shoal where two rings of land meet.
-  const xz = here.xz, isNear = nearShoreShare(xz).toVar(), bedHere = shoreNear(xz.add(slope.mul(0.6)))
-  const measured = here.y.sub(bedHere.bed)
-  const inward = shoreNear(xz, float(2.6)).cover.sub(0.5).mul(2).clamp(0, 1)
-  const sheet = float(1).sub(smoothstep(0.1, 0.5, measured)).max(u.uLaid)
-  const nearDepth = measured.max(inward.mul(2.6).mul(sheet)).max(0)
-  // City water stands in an open cut between walls: no bed lies under it.
-  const depth = mix(float(3), nearDepth, isNear.mul(float(1).sub(u.uQuay))).toVar()
-  const grain = tslFbm3(p.mul(300 / 450)).sub(0.5)
-  const edge = mix(float(1), smoothstep(0.015, 0.11, depth.add(grain.mul(0.09))), isNear).mul(float(1).sub(yardGroundShare().mul(u.uQuay).mul(float(1).sub(isNear))))
-  const path = depth.div(float(1).sub(float(1).sub(view.y.mul(view.y)).mul(0.5625)).sqrt().max(0.6))
-  const through = exp(path.mul(u.uMurk).negate())
+    // Depth. A sheet without a bed gets one from its distance to the edge, and mapped water has no shoal where two rings of land meet.
+    const xz = here.xz.toVar(), isNear = nearShoreShare(xz).toVar(), bedHere = shoreNear(xz.add(slope.mul(0.6)))
+    const measured = here.y.sub(bedHere.bed).toVar()
+    const inward = shoreNear(xz, float(2.6)).cover.sub(0.5).mul(2).clamp(0, 1).toVar()
+    const sheet = float(1).sub(smoothstep(0.1, 0.5, measured)).max(u.uLaid).toVar()
+    const nearDepth = measured.max(inward.mul(2.6).mul(sheet)).max(0).toVar()
+    // City water stands in an open cut between walls: no bed lies under it.
+    const depth = mix(float(3), nearDepth, isNear.mul(float(1).sub(u.uQuay))).toVar()
+    const grain = tslFbm3(p.mul(300 / 450)).sub(0.5).toVar()
+    const edge = mix(float(1), smoothstep(0.015, 0.11, depth.add(grain.mul(0.09))), isNear).mul(float(1).sub(yardGroundShare().mul(u.uQuay).mul(float(1).sub(isNear)))).toVar()
+    const path = depth.div(float(1).sub(float(1).sub(view.y.mul(view.y)).mul(0.5625)).sqrt().max(0.6)).toVar()
+    const through = exp(path.mul(u.uMurk).negate()).toVar()
 
-  // Light
-  const day = e.uDaylight, sunUp = smoothstep(0.02, 0.22, e.uSunDir.y).mul(float(1).sub(e.uOvercast.mul(0.84))).mul(mix(float(0.06), float(1), day)).toVar()
-  const skylight = mix(e.uSkyHorizon, e.uSkyZenith, 0.35).mul(mix(float(0.18), float(0.62), day))
-  const light = skylight.add(e.uSunColor.mul(sunUp).mul(e.uSunDir.y.clamp(0, 1).mul(0.62))).toVar()
-  const forward = smoothstep(-0.35, 0.6, view.negate().dot(e.uSunDir))
-  const crest: Node = smoothstep(0.4, 2.2, a.height.mul(0.6).add(c.height.mul(0.8))).mul(u.uSwell).mul(forward).mul(sunUp)
-  let body: Node = u.uBody.mul(light).add(u.uBody.mul(vec3(0.5, 1.1, 0.95)).mul(crest))
+    // Light
+    const day = e.uDaylight, sunUp = smoothstep(0.02, 0.22, e.uSunDir.y).mul(float(1).sub(e.uOvercast.mul(0.84))).mul(mix(float(0.06), float(1), day)).toVar()
+    const skylight = mix(e.uSkyHorizon, e.uSkyZenith, 0.35).mul(mix(float(0.18), float(0.62), day)).toVar()
+    const light = skylight.add(e.uSunColor.mul(sunUp).mul(e.uSunDir.y.clamp(0, 1).mul(0.62))).toVar()
+    const forward = smoothstep(-0.35, 0.6, view.negate().dot(e.uSunDir)).toVar()
+    const crest = smoothstep(0.4, 2.2, a.height.mul(0.6).add(c.height.mul(0.8))).mul(u.uSwell).mul(forward).mul(sunUp).toVar()
+    const body = u.uBody.mul(light).add(u.uBody.mul(vec3(0.5, 1.1, 0.95)).mul(crest)).toVar()
 
-  // What the water mirrors: the banks from the shore map, then the sky.
-  const r0 = reflect(view.negate(), n), r = vec3(r0.x, abs(r0.y).add(sigma.mul(0.55)).max(0.012), r0.z).normalize().toVar()
-  let hidden: Node = float(0), bankFar: Node = float(0)
-  for (const d of REFLECT_STEPS_M) {
-    const q = xz.add(r.xz.mul(d)), land = (d < 480 ? shoreNear(q, float(Math.min(3, Math.log2(d / 12 + 1)))) : shoreFar(q, float(1))) as { bed: Node; cover: Node }
-    const top = land.bed.add(smoothstep(0.6, 5, land.bed.sub(here.y)).mul(BANK_COVER_M)), soft = float(d).mul(sigma.mul(0.35).add(0.035)).add(0.5)
-    const inMap = d < 480 ? nearShoreShare(q) : float(1)
-    const hit = smoothstep(soft.negate(), soft, top.sub(here.y.add(r.y.mul(d)))).mul(inMap)
-    bankFar = mix(bankFar, float(1 - Math.exp(-d / 2200)), hit.mul(float(1).sub(hidden)))
-    hidden = hidden.max(hit)
-  }
-  const bank = mix((e.uBank as Node).mul(light).mul(0.9), e.uSkyHorizon.mul(mix(float(0.3), float(0.8), day)), bankFar)
-  let sky: Node = skyToward(r.y)
-  const toSun = r.dot(e.uSunDir).clamp(0, 1)
-  sky = sky.add(e.uSunColor.mul(pow(toSun, 9).mul(0.16).add(pow(toSun, 60).mul(0.3))).mul(sunUp))
-  const wisp = smoothstep(0.52, 0.82, tslFbm3(vec2(r.x.mul(0.32), r.z.mul(0.62)).div(r.y.add(0.38)).add(vec2(e.uClock.mul(0.008), 0)))).mul(smoothstep(0.05, 0.34, r.y)).mul(day)
-  sky = mix(sky, mix(e.uSkyHorizon, e.uSunColor, 0.42), wisp.mul(0.14))
-  const arc = exp(r.y.sub(sin(r.x.mul(3.6).add(r.z.mul(2.4)).add(e.uClock.mul(0.28))).mul(0.08).add(0.16)).abs().mul(-7.5))
-  const curtain = arc.mul(sin(r.x.mul(16).add(r.z.mul(12)).add(e.uClock.mul(0.45))).mul(0.3).add(0.7))
-  sky = sky.add(mix(color('#2ef5a8'), color('#9c5cf6'), smoothstep(0.12, 0.38, r.y)).mul(curtain).mul(e.uAurora))
-  const mirror = mix(sky, bank as Node, hidden.mul(0.94)) as Node
+    // What the water mirrors: the banks from the shore map, then the sky.
+    const r0 = reflect(view.negate(), n).toVar(), r = vec3(r0.x, abs(r0.y).add(sigma.mul(0.55)).max(0.012), r0.z).normalize().toVar()
+    const hidden = float(0).toVar(), bankFar = float(0).toVar()
+    for (const d of REFLECT_STEPS_M) {
+      const q = xz.add(r.xz.mul(d)).toVar(), land = (d < 480 ? shoreNear(q, float(Math.min(3, Math.log2(d / 12 + 1)))) : shoreFar(q, float(1))) as { bed: Node; cover: Node }
+      const top = land.bed.add(smoothstep(0.6, 5, land.bed.sub(here.y)).mul(BANK_COVER_M)).toVar(), soft = float(d).mul(sigma.mul(0.35).add(0.035)).add(0.5).toVar()
+      const inMap = d < 480 ? nearShoreShare(q) : float(1)
+      const hit = smoothstep(soft.negate(), soft, top.sub(here.y.add(r.y.mul(d)))).mul(inMap).toVar()
+      bankFar.assign(mix(bankFar, float(1 - Math.exp(-d / 2200)), hit.mul(float(1).sub(hidden))))
+      hidden.assign(hidden.max(hit))
+    }
+    const bank = mix((e.uBank as Node).mul(light).mul(0.9), e.uSkyHorizon.mul(mix(float(0.3), float(0.8), day)), bankFar).toVar()
+    const sky = skyToward(r.y).toVar()
+    const toSun = r.dot(e.uSunDir).clamp(0, 1).toVar()
+    sky.assign(sky.add(e.uSunColor.mul(pow(toSun, 9).mul(0.16).add(pow(toSun, 60).mul(0.3))).mul(sunUp)))
+    const wisp = smoothstep(0.52, 0.82, tslFbm3(vec2(r.x.mul(0.32), r.z.mul(0.62)).div(r.y.add(0.38)).add(vec2(e.uClock.mul(0.008), 0)))).mul(smoothstep(0.05, 0.34, r.y)).mul(day).toVar()
+    sky.assign(mix(sky, mix(e.uSkyHorizon, e.uSunColor, 0.42), wisp.mul(0.14)))
+    const arc = exp(r.y.sub(sin(r.x.mul(3.6).add(r.z.mul(2.4)).add(e.uClock.mul(0.28))).mul(0.08).add(0.16)).abs().mul(-7.5)).toVar()
+    const curtain = arc.mul(sin(r.x.mul(16).add(r.z.mul(12)).add(e.uClock.mul(0.45))).mul(0.3).add(0.7)).toVar()
+    sky.assign(sky.add(mix(color('#2ef5a8'), color('#9c5cf6'), smoothstep(0.12, 0.38, r.y)).mul(curtain).mul(e.uAurora)))
+    const mirror = mix(sky, bank as Node, hidden.mul(0.94)).toVar()
 
-  // Sun and moon on the ripples; the slope that is too fine to see widens the path.
-  const rough = lost.mul(2).add(mix(float(0.0011), float(0.006), e.uOvercast)).min(0.2)
-  const half = e.uSunDir.add(view).normalize()
-  const sunSpec = e.uSunColor.mul(ggx(n.dot(half).clamp(0, 1), rough)).mul(sunUp).mul(0.021).mul(float(1).sub(hidden.mul(0.8))).min(2.6)
-  const moonHalf = vec3(-0.402, 0.746, -0.517).add(view).normalize()
-  const moonSpec = color('#a8ccf5').mul(ggx(n.dot(moonHalf).clamp(0, 1), rough.add(0.004))).mul(float(1).sub(day)).mul(float(1).sub(e.uOvercast.mul(0.75))).mul(0.006).min(1)
+    // Sun and moon on the ripples; the slope that is too fine to see widens the path.
+    const rough = lost.mul(2).add(mix(float(0.0011), float(0.006), e.uOvercast)).min(0.2).toVar()
+    const half = e.uSunDir.add(view).normalize().toVar()
+    const sunSpec = e.uSunColor.mul(ggx(n.dot(half).clamp(0, 1), rough)).mul(sunUp).mul(0.021).mul(float(1).sub(hidden.mul(0.8))).min(2.6).toVar()
+    const moonHalf = vec3(-0.402, 0.746, -0.517).add(view).normalize().toVar()
+    const moonSpec = color('#a8ccf5').mul(ggx(n.dot(moonHalf).clamp(0, 1), rough.add(0.004))).mul(float(1).sub(day)).mul(float(1).sub(e.uOvercast.mul(0.75))).mul(0.006).min(1).toVar()
 
-  // Foam: surf that runs up a sea shore, and white water over the shallows of a river.
-  const lace = smoothstep(0.25, 1.5, b.height.add(a.height.mul(0.7)).add(grain.mul(2.2)))
-  const along = tslFbm3(p.mul(54 / 450)), beat = fract(e.uClock.mul(0.115).add(along.mul(1.7)))
-  const runs = (from: number, to: number, wide: number, phase: Node) => {
-    const at = mix(float(from), float(to), phase)
-    return smoothstep(wide, 0, abs(depth.sub(at))).mul(smoothstep(0, 0.16, phase)).mul(smoothstep(1, 0.62, phase))
-  }
-  const lap = smoothstep(0.2, 0.03, depth).mul(sin(e.uClock.mul(0.72).add(along.mul(9))).mul(0.22).add(0.62))
-  const surf = runs(0.85, 0.06, 0.13, beat).max(runs(0.85, 0.06, 0.1, fract(beat.add(0.5))).mul(0.7)).mul(smoothstep(0.35, 0.6, along)).mul(lace.mul(0.75).add(0.35)).add(lap.mul(lace.mul(0.6).add(0.4))).mul(smoothstep(0.995, 0.93, shoreNear(xz, float(4)).cover))
-  const rapid = smoothstep(0.58, 0.8, tslFbm3(p.mul(36 / 450).add(vec2(3.1, 7.7))).add(smoothstep(0.9, 0.1, depth).mul(0.2))).mul(lace).mul(smoothstep(0.6, 1.8, speed))
-  const foam = surf.mul(u.uSurf).mul(e.uWind.mul(0.8).add(0.55)).add(rapid.mul(u.uRiffle).mul(0.7)).mul(isNear).mul(float(1).sub(e.uFrozen)).mul(smoothstep(420, 90, dist)).clamp(0, 0.92)
+    // Foam: surf that runs up a sea shore, and white water over the shallows of a river.
+    const lace = smoothstep(0.25, 1.5, b.height.add(a.height.mul(0.7)).add(grain.mul(2.2))).toVar()
+    const along = tslFbm3(p.mul(54 / 450)).toVar(), beat = fract(e.uClock.mul(0.115).add(along.mul(1.7))).toVar()
+    const runs = (from: number, to: number, wide: number, phase: Node) => {
+      const at = mix(float(from), float(to), phase)
+      return smoothstep(wide, 0, abs(depth.sub(at))).mul(smoothstep(0, 0.16, phase)).mul(smoothstep(1, 0.62, phase))
+    }
+    const lap = smoothstep(0.2, 0.03, depth).mul(sin(e.uClock.mul(0.72).add(along.mul(9))).mul(0.22).add(0.62)).toVar()
+    const surf = runs(0.85, 0.06, 0.13, beat).max(runs(0.85, 0.06, 0.1, fract(beat.add(0.5))).mul(0.7)).mul(smoothstep(0.35, 0.6, along)).mul(lace.mul(0.75).add(0.35)).add(lap.mul(lace.mul(0.6).add(0.4))).mul(smoothstep(0.995, 0.93, shoreNear(xz, float(4)).cover)).toVar()
+    const rapid = smoothstep(0.58, 0.8, tslFbm3(p.mul(36 / 450).add(vec2(3.1, 7.7))).add(smoothstep(0.9, 0.1, depth).mul(0.2))).mul(lace).mul(smoothstep(0.6, 1.8, speed)).toVar()
+    const foam = surf.mul(u.uSurf).mul(e.uWind.mul(0.8).add(0.55)).add(rapid.mul(u.uRiffle).mul(0.7)).mul(isNear).mul(float(1).sub(e.uFrozen)).mul(smoothstep(420, 90, dist)).clamp(0, 0.92).toVar()
 
-  const shade = bridgeShade()
-  body = body.mul(shade)
-  const ice = iceColour(p)
-  const veil = float(1).sub(through), pass = float(1).sub(fresnel)
-  const water = mirror.mul(fresnel).add(body.mul(pass).mul(veil)).add(sunSpec.add(moonSpec).mul(shade))
-  // Where the land stood over the water it is cut away, and nothing lies below.
-  const opaque = float(1).sub(pass.mul(through)).max(u.uQuay).max(mix(u.uLaid, bedHere.laid.greaterThan(0.45).and(measured.lessThan(0.05)).select(float(1), float(0)), isNear)).toVar()
-  const white = light.mul(1.05).mul(shade)
-  const colour = mix(water.div(opaque.max(0.02)), white, foam)
-  const frozen = mix(ice, mirror, fresnel.mul(0.55)).add(sunSpec.mul(0.35))
+    const shade = bridgeShade().toVar()
+    body.assign(body.mul(shade))
+    const ice = iceColour(p).toVar()
+    const veil = float(1).sub(through).toVar(), pass = float(1).sub(fresnel).toVar()
+    const water = mirror.mul(fresnel).add(body.mul(pass).mul(veil)).add(sunSpec.add(moonSpec).mul(shade)).toVar()
+    // Where the land stood over the water it is cut away, and nothing lies below.
+    const opaque = float(1).sub(pass.mul(through)).max(u.uQuay).max(mix(u.uLaid, bedHere.laid.greaterThan(0.45).and(measured.lessThan(0.05)).select(float(1), float(0)), isNear)).toVar()
+    const white = light.mul(1.05).mul(shade).toVar()
+    const colour = mix(water.div(opaque.max(0.02)), white, foam).toVar()
+    const frozen = mix(ice, mirror, fresnel.mul(0.55)).add(sunSpec.mul(0.35)).toVar()
+    const finalRgb: Node = mix(colour, frozen, e.uFrozen)
+    const finalAlpha: Node = mix(opaque.max(foam), float(1), e.uFrozen).mul(edge).mul(u.uReveal).clamp(0, 1)
+    return vec4(finalRgb, finalAlpha)
+  })
+  const waterOut = waterShade()
   const vertexXZ = (modelWorldMatrix.mul(vec4(positionLocal, 1)) as Node).xz
   mat.positionNode = positionLocal.sub(vec3(float(0), u.uQuay.mul(nearShoreShare(vertexXZ)).mul(QUAY_DROP_M), float(0)))
-  mat.colorNode = vec4(mix(colour, frozen, e.uFrozen), 1)
-  mat.opacityNode = mix(opaque.max(foam), float(1), e.uFrozen).mul(edge).mul(u.uReveal).clamp(0, 1)
+  mat.colorNode = vec4(waterOut.rgb, 1)
+  mat.opacityNode = waterOut.a
   return mat
 }
 

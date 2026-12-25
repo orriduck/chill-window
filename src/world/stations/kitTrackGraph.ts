@@ -13,6 +13,7 @@
  *   and its shoulders reach down to the lowest terrain ring, so it never floats.
  * - Ends: every end is a junction, a turnout, a crossing, the kit edge or a real dead end (it gets a buffer stop).
  */
+import { appendAll } from '../../core/stackSafe'
 
 /** A cross-section of the game line at route distance `s`. A terminus has two branches: arrival 0, departure 1. */
 export interface KitLineRow {
@@ -682,10 +683,15 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       join.gl = target
       if (pc.next[side]) {
         if (side === 0) {
-          run.unshift(join, ...extMid.reverse())
+          const prefix = [join, ...extMid.reverse()]
+          const prev = run.slice()
+          run.length = 0
+          appendAll(run, prefix)
+          appendAll(run, prev)
           pc.offset = 1 + extMid.length
         } else {
-          run.push(...extMid, join)
+          appendAll(run, extMid)
+          run.push(join)
         }
       } else run[side === 0 ? 0 : run.length - 1] = join
       for (const p of run) {
@@ -698,7 +704,8 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
         p.gl = gl
       }
       if (folded(run, side) && !folded(raw, side)) {
-        run.splice(0, run.length, ...raw)
+        run.length = 0
+        appendAll(run, raw)
         if (side === 0) pc.offset = 0
         ends[side] = 'crossing'
         continue

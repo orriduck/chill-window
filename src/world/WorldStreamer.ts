@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import {
+  Fn,
   abs,
   attribute,
   cameraPosition,
@@ -904,29 +905,6 @@ export class WorldStreamer {
       : float(0.78)
 
     // Steep craggy stratified granite cliff faces (organic horizontal strata + fractured dark crevices + triplanar WebP granite!)
-    const strataBand = sin(worldY.mul(1.05).add(macroNoise.mul(6.4)).add(midNoise.mul(2.8)))
-      .mul(0.5)
-      .add(0.5)
-    const creviceMask = smoothstep(float(0.52), float(0.86), rockRidges)
-    const graniteCliffProc = mix(
-      mix(
-        mix(color('#2d3743'), color('#465464'), farContinuity.mul(0.55)),
-        color('#758190'),
-        triRock.mul(0.56).add(rockRidges.mul(0.44))
-      ),
-      color('#535e6b'),
-      strataBand.mul(0.46)
-    ).mul(mix(float(1.0), mix(float(0.64), float(0.84), farContinuity), creviceMask))
-    const graniteCliffBase = triGraniteRgb
-      ? mix(graniteCliffProc, graniteCliffProc.mul(triGraniteRgb.mul(1.42)), mix(float(0.72), float(0.46), farContinuity))
-      : graniteCliffProc
-    // Mossy slate ledges clinging to horizontal granite shelves on non-snow cliffs (softened at distance for Ring 0/1/2 continuity)
-    const ledgeMossMask = smoothstep(float(0.55), float(0.85), strataBand)
-      .mul(smoothstep(float(0.28), float(0.68), midNoise))
-      .mul(float(1.0).sub(snowCover.mul(0.82)))
-      .mul(float(1.0).sub(farContinuity.mul(0.42)))
-    const graniteCliff = mix(graniteCliffBase, color('#2a422b'), ledgeMossMask.mul(0.48)).mul(REGION_PALETTE_UNIFORMS.uRockTint)
-
     // Expose rocky slate outcrops naturally on moderate-to-steep slopes & ridges!
     const cliffMask = smoothstep(
       float(0.13),
@@ -937,190 +915,11 @@ export class WorldStreamer {
     // Wind-rippled snowfield with WebP sastrugi drifts & micro-sparkle roughness
     const snowUv = worldXZ().mul(0.038)
     const snowSample = arrays.hasSnowAlbedo ? texture(albedoArray, snowUv).depth(snowLayer).rgb : color('#edf3f9')
-    const driftBand = sin(worldXZ().x.mul(0.18).add(worldXZ().y.mul(0.11)).add(midNoise.mul(4.5)))
-      .mul(0.5)
-      .add(0.5)
-    const snowField = mix(
-      color('#c8d7e8'),
-      color('#f7fbff'),
-      macroNoise.mul(0.42).add(detailNoise.mul(0.36)).add(driftBand.mul(0.22))
-    ).mul(mix(vec3(0.92, 0.94, 0.98), snowSample, float(0.58)))
 
     // Rich forest-duff / moss / alpine meadow micro-variation (deep pine duff + mossy heather + slate rock veins)
     const microFleck = tslFbm3(worldXZ().mul(0.36))
     const litterSpeck = tslFbm3(worldXZ().mul(0.78))
     const duffUv = worldXZ().mul(0.085)
-    const duffDetailMod = arrays.hasGroundScan
-      ? texture(albedoArray, duffUv)
-          .depth(groundLayer)
-          .rgb.div(vec3(...GROUND_PBR_SPECS.ground.meanLinear))
-          .clamp(0.68, 1.32)
-      : vec3(1.0, 1.0, 1.0)
-    const pineDuff = seasonGrass(
-      mix(color('#1d2d1a'), color('#3a4d2a'), midNoise.mul(0.60).add(microFleck.mul(0.40))).mul(REGION_PALETTE_UNIFORMS.uGrassTint),
-      mix(color('#333a1f'), color('#5c5f34'), midNoise),
-      mix(color('#3f3322'), color('#665437'), midNoise)
-    )
-    const mossyHeather = seasonGrass(
-      mix(color('#34502b'), color('#62723f'), detailNoise.mul(0.58).add(microFleck.mul(0.42))).mul(REGION_PALETTE_UNIFORMS.uGrassTint),
-      mix(color('#5f6636'), color('#8b8549'), detailNoise),
-      mix(color('#6c5a39'), color('#96804f'), detailNoise)
-    )
-    const coastalMeadow = mix(
-      mix(pineDuff, mossyHeather, smoothstep(float(0.22), float(0.76), macroNoise)),
-      color('#3e4750'),
-      smoothstep(float(0.58), float(0.86), rockRidges).mul(0.68)
-    )
-
-    // Rich Karelia Autumn Forest Floor: dark humus forest-duff, vibrant fallen crimson/russet/amber leaf-litter,
-    // deep emerald boreal moss patches & exposed mossy slate rock outcrops (ZERO flat tan-beige clay!)
-    const humusDuff = mix(color('#23160f'), color('#3e2315'), midNoise.mul(0.65).add(litterSpeck.mul(0.35))).mul(REGION_PALETTE_UNIFORMS.uSoilTint)
-    const leafLitter = mix(
-      mix(mix(color('#6b1f10'), color('#a33f14'), microFleck), color('#4a3322'), uDormant.mul(0.75)),
-      mix(color('#be721e'), color('#7a5a38'), uDormant.mul(0.75)),
-      smoothstep(float(0.42), float(0.82), litterSpeck)
-    )
-    const borealMoss = mix(color('#1a301a'), color('#2f4b27'), detailNoise)
-    const autumnDuffAndLeaves = mix(
-      humusDuff,
-      leafLitter,
-      smoothstep(float(0.28), float(0.76), macroNoise.mul(0.55).add(detailNoise.mul(0.45)))
-    )
-    const autumnWithMoss = mix(
-      autumnDuffAndLeaves,
-      borealMoss,
-      smoothstep(float(0.52), float(0.82), midNoise).mul(0.62)
-    )
-    // Exposed mossy slate rock pockets scattered across the autumn hillsides
-    const autumnFloor = mix(
-      autumnWithMoss,
-      graniteCliff,
-      smoothstep(float(0.54), float(0.84), rockRidges).mul(0.64)
-    )
-
-    // Wetland Marsh (沼泽): dark saturated peat humus, olive-ochre bog moss & standing bog rims!
-    const marshPeat = mix(color('#181f17'), color('#2f3923'), midNoise.mul(0.60).add(microFleck.mul(0.40))).mul(REGION_PALETTE_UNIFORMS.uSoilTint)
-    const marshMoss = mix(color('#3d4c26'), color('#666c32'), detailNoise.mul(0.65).add(litterSpeck.mul(0.35)))
-    const marshFloor = mix(marshPeat, marshMoss, smoothstep(float(0.32), float(0.78), macroNoise))
-
-    // Riparian River-Forest (河林): rich alluvial loam + vibrant riverside emerald moss + cobble banks
-    const riverLoam = mix(color('#1c261c'), color('#364d2b'), midNoise.mul(0.55).add(detailNoise.mul(0.45)))
-    const riverCobble = mix(color('#3b444c'), color('#58636b'), triRock)
-    const riverBankMask = float(1.0).sub(smoothstep(float(0.1), float(3.2), worldY.add(detailNoise.mul(0.9))))
-    const riverFloor = mix(riverLoam, riverCobble, riverBankMask.mul(0.65))
-
-    // Open Steppe (草原): golden ochre wheat-grass sweeps & warm dry canyon earth!
-    const steppeGrass = mix(color('#6b6338'), color('#ad9654'), macroNoise.mul(0.52).add(midNoise.mul(0.48)))
-    const steppeEarth = mix(color('#7b5b3c'), color('#a87e52'), rockRidges)
-    const steppeFloor = mix(steppeGrass, steppeEarth, smoothstep(float(0.50), float(0.84), rockRidges).mul(0.55))
-
-    let groundVegetated = mix(coastalMeadow, autumnFloor, autumnWeight)
-    groundVegetated = mix(groundVegetated, marshFloor, marshWeight.mul(0.92))
-    groundVegetated = mix(groundVegetated, riverFloor, riverWeight.mul(0.76))
-    groundVegetated = mix(groundVegetated, steppeFloor, steppeWeight.mul(0.92))
-    groundVegetated = mix(groundVegetated, groundVegetated.mul(duffDetailMod), float(0.55))
-
-    const nearFade = float(1.0).sub(smoothstep(float(36.0), float(135.0), camDist))
-    const groundSpec = GROUND_PBR_SPECS.ground
-    const nearScan = arrays.hasGroundScan
-      ? groundSurfaceArrayNodes(albedoArray, normalRoughArray, TERRAIN_LAYER_GROUND, groundSpec.tileM, groundSpec.meanLinear, worldXZ())
-      : null
-    if (nearScan) {
-      const meanLuma = vec3(...groundSpec.meanLinear).dot(vec3(0.2126, 0.7152, 0.0722))
-      const fineLuma = texture(albedoArray, worldXZ().div(0.65))
-        .depth(groundLayer)
-        .rgb.dot(vec3(0.2126, 0.7152, 0.0722))
-        .div(meanLuma)
-      const nearDetail = nearScan.detail.mul(mix(float(1.0), fineLuma, float(0.5))).mul(NEAR_GROUND_GAIN).clamp(0.3, 2.8)
-      groundVegetated = mix(groundVegetated, groundVegetated.mul(nearDetail), nearFade.mul(float(1.0).sub(REGION_FIELD_UNIFORMS.uPaddy.mul(0.7))))
-    }
-
-    const yardScan = arrays.hasGroundScan ? texture(albedoArray, worldXZ().div(1.9)).depth(groundLayer).rgb.dot(vec3(0.2126, 0.7152, 0.0722)).div(vec3(...groundSpec.meanLinear).dot(vec3(0.2126, 0.7152, 0.0722))) : float(1.0)
-    const yardGrain = mix(float(1.0), yardScan, float(1.6)).clamp(0.35, 2.2)
-
-    // Mid and far hills: sharper mid-ground grass/soil scans + macro colour patches, bare soil and rock by slope.
-    const midFar = smoothstep(float(40.0), float(145.0), camDist)
-    const wideMix = smoothstep(float(220.0), float(760.0), camDist)
-    const meadowScan = arrays.hasGroundScan
-      ? groundSurfaceArrayNodes(albedoArray, normalRoughArray, TERRAIN_LAYER_GROUND, groundSpec.tileM, groundSpec.meanLinear, worldXZ().mul(HILL_SCAN_SCALE))
-      : null
-    const meadowWide = arrays.hasGroundScan
-      ? groundSurfaceArrayNodes(albedoArray, normalRoughArray, TERRAIN_LAYER_GROUND, groundSpec.tileM, groundSpec.meanLinear, worldXZ().mul(WIDE_HILL_SCAN_SCALE))
-      : null
-    const soilUv = vec2(
-      worldXZ().x.mul(0.82).sub(worldXZ().y.mul(0.57)),
-      worldXZ().x.mul(0.57).add(worldXZ().y.mul(0.82))
-    ).div(SOIL_SCAN_TILE_M)
-    const soilDetail = arrays.hasGroundScan
-      ? texture(albedoArray, soilUv)
-          .depth(groundLayer)
-          .rgb.div(vec3(...groundSpec.meanLinear))
-          .clamp(0.45, 1.75)
-      : vec3(1.0, 1.0, 1.0)
-    const soilNormalTS = arrays.hasGroundScan
-      ? texture(normalRoughArray, soilUv)
-          .depth(groundLayer)
-          .rgb.mul(2.0)
-          .sub(1.0)
-          .mul(vec3(1.0, -1.0, 1.0))
-          .normalize()
-      : null
-    const cragAlbedo = arrays.hasGraniteAlbedo
-      ? texture(albedoArray, worldXZ().mul(FAR_ROCK_SCALE)).depth(graniteLayer).rgb
-      : null
-    const macroHue = tslFbm3(worldXZ().mul(0.0021))
-    const macroTone = tslFbm3(worldXZ().mul(0.0062).add(vec2(17.3, 5.1)))
-    if (meadowScan && meadowWide) {
-      const meadowDetail = mix(meadowScan.detail, meadowWide.detail, wideMix).sub(1.0).mul(1.65).add(1.0).clamp(0.45, 1.85)
-      groundVegetated = mix(groundVegetated, groundVegetated.mul(meadowDetail), midFar)
-    }
-    const dryPatch = smoothstep(float(0.42), float(0.74), macroHue).mul(midFar)
-    const lushPatch = float(1.0).sub(smoothstep(float(0.26), float(0.5), macroHue)).mul(midFar)
-    groundVegetated = mix(groundVegetated, groundVegetated.mul(vec3(1.14, 1.05, 0.84)), dryPatch.mul(0.6))
-    groundVegetated = mix(groundVegetated, groundVegetated.mul(vec3(0.76, 0.86, 0.78)), lushPatch.mul(0.55))
-    const hillSoil = mix(color('#4a3a28'), color('#6e5639'), midNoise).mul(REGION_PALETTE_UNIFORMS.uSoilTint).mul(soilDetail)
-    const soilPatch = smoothstep(float(0.62), float(0.86), macroTone.add(slope.mul(1.4))).mul(midFar)
-    groundVegetated = mix(groundVegetated, hillSoil, soilPatch.mul(0.6))
-
-    // Region paddy grid on the flat delta plain (Jiangnan): flat, low, away from towns and cliffs.
-    const paddy = paddyFieldNodes(positionWorld.xz, camDist)
-    const paddyMask = REGION_FIELD_UNIFORMS.uPaddy.mul(smoothstep(float(1.2), float(1.6), worldY))
-      .mul(float(1.0).sub(smoothstep(float(3.4), float(4.2), worldY)))
-      .mul(float(1.0).sub(smoothstep(float(0.02), float(0.06), slope)))
-      .mul(float(1.0).sub(smoothstep(float(0.25), float(0.6), patchAttr.z)))
-    groundVegetated = mix(groundVegetated, paddy.color, paddyMask)
-
-    const fieldMask = abs(patchAttr.w).mul(float(1.0).sub(smoothstep(float(0.03), float(0.09), slope)))
-    groundVegetated = mix(groundVegetated, openFieldColor(groundVegetated, patchAttr.w, camDist), fieldMask)
-
-    const realElevM = worldY.add(this.uElevDatumM).add(macroNoise.mul(140.0).sub(70.0)).add(rockRidges.mul(60.0))
-    const lyingSnow = smoothstep(this.uSnowLineM.sub(SNOW_BAND_BELOW_M), this.uSnowLineM.add(SNOW_BAND_ABOVE_M), realElevM)
-    const effectiveSnow = lyingSnow
-      .max(this.uFreshSnow)
-      .sub(slope.mul(1.08))
-      .sub(marshWeight.mul(0.28))
-      .add(macroNoise.mul(0.28).sub(0.14))
-      .clamp(0.0, 1.0)
-    const snowMask = smoothstep(float(0.32), float(0.66), effectiveSnow)
-
-    let col = mix(groundVegetated, snowField, snowMask)
-    col = mix(col, graniteCliff, cliffMask.mul(0.95))
-    const farRock = smoothstep(float(0.3), float(0.55), slope.add(rockRidges.mul(0.2).sub(0.1)).add(macroTone.mul(0.12)))
-      .mul(midFar)
-      .mul(float(1.0).sub(snowMask))
-    if (cragAlbedo) {
-      const cragDetail = cragAlbedo.dot(vec3(0.2126, 0.7152, 0.0722)).mul(2.2).clamp(0.6, 1.4)
-      col = mix(col, graniteCliffProc.mul(REGION_PALETTE_UNIFORMS.uRockTint).mul(cragDetail), farRock.mul(0.7))
-    }
-    const shore = shoreGround(col, float(1), slope)
-    col = shore.color
-    const fill = yardGroundShare(uv().x).toVar()
-    mat.maskNode = landMask(positionWorld.xz).or(fill.greaterThan(0.2))
-    const yard = fill.mul(float(1.0).sub(snowMask.mul(0.7))).toVar()
-    col = mix(col, yardGroundColor(yardGrain), yard)
-    // Global weather wetness darkens exposed non-snow terrain rock & earth realistically during rain/mist!
-    const rainSurfaceWet = this.uWetness.mul(float(1.0).sub(snowMask.mul(0.85)))
-    col = mix(col, col.mul(0.66), rainSurfaceWet.mul(0.58))
 
     // Road Stage B2: conformal 2–10.5 km corridor Road-Splat SDF sampled directly in the shared terrain shader
     // (0 extra draw calls; +1 texture sample, dedicated 1x1 zero placeholder when no station pack splat is active).
@@ -1130,6 +929,25 @@ export class WorldStreamer {
     const splatUv = vec2(splatU, splatV)
     const roadSplatTexNode = texture(this.roadSplatPlaceholder, splatUv)
     this.roadSplatTexNode = roadSplatTexNode
+
+    // Build shared scalar masks cleanly once; compute the deep multi-layer biome/ground/snow/road/cloud color,
+    // normal, and roughness chains inside TSL Fn() stacks with `.toVar()` / `.assign()` so Three.js Node.build()
+    // stays O(1) stack depth on iOS JavaScriptCore instead of recursing ~77 levels deep.
+    const fillMask = yardGroundShare(uv().x)
+    mat.maskNode = landMask(positionWorld.xz).or(fillMask.greaterThan(0.2))
+
+    const groundSpec = GROUND_PBR_SPECS.ground
+    const realElevM = worldY.add(this.uElevDatumM).add(macroNoise.mul(140.0).sub(70.0)).add(rockRidges.mul(60.0))
+    const lyingSnow = smoothstep(this.uSnowLineM.sub(SNOW_BAND_BELOW_M), this.uSnowLineM.add(SNOW_BAND_ABOVE_M), realElevM)
+    const effectiveSnow = lyingSnow
+      .max(this.uFreshSnow)
+      .sub(slope.mul(1.08))
+      .sub(marshWeight.mul(0.28))
+      .add(macroNoise.mul(0.28).sub(0.14))
+      .clamp(0.0, 1.0)
+    const snowMask = smoothstep(float(0.32), float(0.66), effectiveSnow)
+    const rainSurfaceWet = this.uWetness.mul(float(1.0).sub(snowMask.mul(0.85)))
+
     const splatInBounds = step(float(0.001), splatU)
       .mul(step(splatU, float(0.999)))
       .mul(step(float(0.001), splatV))
@@ -1147,102 +965,297 @@ export class WorldStreamer {
     const roadMajorCenter = smoothstep(float(0.76), float(0.92), roadSdf)
       .mul(float(1.0).sub(smoothstep(float(350.0), float(1400.0), camDist)))
       .mul(roadAsphaltMask)
-    // Match StationKitMaterials asphalt tone with subtle gravel shoulder, arterial centre cue, rain & snow.
-    col = mix(col, col.mul(vec3(0.68, 0.67, 0.64)), roadShoulderMask.mul(0.52))
-    const roadAsphaltBase = vec3(0.088, 0.091, 0.098).mul(float(0.86).add(detailNoise.mul(0.24)))
-    const roadAsphaltLit = mix(roadAsphaltBase, vec3(0.165, 0.165, 0.16), roadMajorCenter.mul(0.26))
-    const roadAsphaltWet = mix(roadAsphaltLit, roadAsphaltLit.mul(0.62), rainSurfaceWet.mul(0.65))
-    const roadAsphaltSnow = mix(roadAsphaltWet, snowField, snowMask.mul(0.55))
-    col = mix(col, roadAsphaltSnow, roadAsphaltMask)
 
-    // Zero-texture world-anchored moving procedural cloud shadows across mid/far sunlit terrain
-    const cloudShadow = terrainCloudShadowNode({
-      uOffset: this.uCloudShadowOffset,
-      uStrength: this.uCloudShadowStrength,
-      camDist
-    })
-    col = col.mul(mix(vec3(1.0, 1.0, 1.0), vec3(0.68, 0.73, 0.82), cloudShadow))
+    const nearFade = float(1.0).sub(smoothstep(float(36.0), float(135.0), camDist))
+    const midFar = smoothstep(float(40.0), float(145.0), camDist)
+    const wideMix = smoothstep(float(220.0), float(760.0), camDist)
+    const nearScan = arrays.hasGroundScan
+      ? groundSurfaceArrayNodes(albedoArray, normalRoughArray, TERRAIN_LAYER_GROUND, groundSpec.tileM, groundSpec.meanLinear, worldXZ())
+      : null
+    const meadowScan = arrays.hasGroundScan
+      ? groundSurfaceArrayNodes(albedoArray, normalRoughArray, TERRAIN_LAYER_GROUND, groundSpec.tileM, groundSpec.meanLinear, worldXZ().mul(HILL_SCAN_SCALE))
+      : null
+    const meadowWide = arrays.hasGroundScan
+      ? groundSurfaceArrayNodes(albedoArray, normalRoughArray, TERRAIN_LAYER_GROUND, groundSpec.tileM, groundSpec.meanLinear, worldXZ().mul(WIDE_HILL_SCAN_SCALE))
+      : null
+    const soilUv = vec2(
+      worldXZ().x.mul(0.82).sub(worldXZ().y.mul(0.57)),
+      worldXZ().x.mul(0.57).add(worldXZ().y.mul(0.82))
+    ).div(SOIL_SCAN_TILE_M)
+    const soilNormalTS = arrays.hasGroundScan
+      ? texture(normalRoughArray, soilUv)
+          .depth(groundLayer)
+          .rgb.mul(2.0)
+          .sub(1.0)
+          .mul(vec3(1.0, -1.0, 1.0))
+          .normalize()
+      : null
+    const macroHue = tslFbm3(worldXZ().mul(0.0021))
+    const macroTone = tslFbm3(worldXZ().mul(0.0062).add(vec2(17.3, 5.1)))
+    const soilPatch = smoothstep(float(0.62), float(0.86), macroTone.add(slope.mul(1.4))).mul(midFar)
+    const paddy = paddyFieldNodes(positionWorld.xz, camDist)
+    const paddyMask = REGION_FIELD_UNIFORMS.uPaddy.mul(smoothstep(float(1.2), float(1.6), worldY))
+      .mul(float(1.0).sub(smoothstep(float(3.4), float(4.2), worldY)))
+      .mul(float(1.0).sub(smoothstep(float(0.02), float(0.06), slope)))
+      .mul(float(1.0).sub(smoothstep(float(0.25), float(0.6), patchAttr.z)))
 
-    mat.colorNode = col
+    mat.colorNode = Fn(() => {
+      const macroN = macroNoise.toVar()
+      const midN = midNoise.toVar()
+      const detailN = detailNoise.toVar()
+      const ridges = rockRidges.toVar()
+      const farCont = farContinuity.toVar()
+      const snowM = snowMask.toVar()
+      const wetM = rainSurfaceWet.toVar()
+      const cliffM = cliffMask.toVar()
+      const roadAsphM = roadAsphaltMask.toVar()
+      const fleck = microFleck.toVar()
+      const speck = litterSpeck.toVar()
+
+      const strataBand = sin(worldY.mul(1.05).add(macroN.mul(6.4)).add(midN.mul(2.8))).mul(0.5).add(0.5).toVar()
+      const creviceMask = smoothstep(float(0.52), float(0.86), ridges).toVar()
+      const graniteCliffProc = mix(
+        mix(
+          mix(color('#2d3743'), color('#465464'), farCont.mul(0.55)),
+          color('#758190'),
+          triRock.mul(0.56).add(ridges.mul(0.44))
+        ),
+        color('#535e6b'),
+        strataBand.mul(0.46)
+      ).mul(mix(float(1.0), mix(float(0.64), float(0.84), farCont), creviceMask)).toVar()
+      const graniteCliffBase = (triGraniteRgb
+        ? mix(graniteCliffProc, graniteCliffProc.mul(triGraniteRgb.mul(1.42)), mix(float(0.72), float(0.46), farCont))
+        : graniteCliffProc
+      ).toVar()
+      const ledgeMossMask = smoothstep(float(0.55), float(0.85), strataBand)
+        .mul(smoothstep(float(0.28), float(0.68), midN))
+        .mul(float(1.0).sub(snowCover.mul(0.82)))
+        .mul(float(1.0).sub(farCont.mul(0.42)))
+      const graniteCliff = mix(graniteCliffBase, color('#2a422b'), ledgeMossMask.mul(0.48)).mul(REGION_PALETTE_UNIFORMS.uRockTint).toVar()
+
+      const driftBand = sin(worldXZ().x.mul(0.18).add(worldXZ().y.mul(0.11)).add(midN.mul(4.5))).mul(0.5).add(0.5)
+      const snowField = mix(
+        color('#c8d7e8'),
+        color('#f7fbff'),
+        macroN.mul(0.42).add(detailN.mul(0.36)).add(driftBand.mul(0.22))
+      ).mul(mix(vec3(0.92, 0.94, 0.98), snowSample, float(0.58))).toVar()
+
+      const duffDetailMod = (arrays.hasGroundScan
+        ? texture(albedoArray, duffUv)
+            .depth(groundLayer)
+            .rgb.div(vec3(...groundSpec.meanLinear))
+            .clamp(0.68, 1.32)
+        : vec3(1.0, 1.0, 1.0)
+      ).toVar()
+      const pineDuff = seasonGrass(
+        mix(color('#1d2d1a'), color('#3a4d2a'), midN.mul(0.60).add(fleck.mul(0.40))).mul(REGION_PALETTE_UNIFORMS.uGrassTint),
+        mix(color('#333a1f'), color('#5c5f34'), midN),
+        mix(color('#3f3322'), color('#665437'), midN)
+      ).toVar()
+      const mossyHeather = seasonGrass(
+        mix(color('#34502b'), color('#62723f'), detailN.mul(0.58).add(fleck.mul(0.42))).mul(REGION_PALETTE_UNIFORMS.uGrassTint),
+        mix(color('#5f6636'), color('#8b8549'), detailN),
+        mix(color('#6c5a39'), color('#96804f'), detailN)
+      ).toVar()
+      const coastalMeadow = mix(
+        mix(pineDuff, mossyHeather, smoothstep(float(0.22), float(0.76), macroN)),
+        color('#3e4750'),
+        smoothstep(float(0.58), float(0.86), ridges).mul(0.68)
+      ).toVar()
+
+      const humusDuff = mix(color('#23160f'), color('#3e2315'), midN.mul(0.65).add(speck.mul(0.35))).mul(REGION_PALETTE_UNIFORMS.uSoilTint).toVar()
+      const leafLitter = mix(
+        mix(mix(color('#6b1f10'), color('#a33f14'), fleck), color('#4a3322'), uDormant.mul(0.75)),
+        mix(color('#be721e'), color('#7a5a38'), uDormant.mul(0.75)),
+        smoothstep(float(0.42), float(0.82), speck)
+      ).toVar()
+      const borealMoss = mix(color('#1a301a'), color('#2f4b27'), detailN)
+      const autumnFloor = mix(
+        humusDuff,
+        leafLitter,
+        smoothstep(float(0.28), float(0.76), macroN.mul(0.55).add(detailN.mul(0.45)))
+      ).toVar()
+      autumnFloor.assign(mix(autumnFloor, borealMoss, smoothstep(float(0.52), float(0.82), midN).mul(0.62)))
+      autumnFloor.assign(mix(autumnFloor, graniteCliff, smoothstep(float(0.54), float(0.84), ridges).mul(0.64)))
+
+      const marshPeat = mix(color('#181f17'), color('#2f3923'), midN.mul(0.60).add(fleck.mul(0.40))).mul(REGION_PALETTE_UNIFORMS.uSoilTint)
+      const marshMoss = mix(color('#3d4c26'), color('#666c32'), detailN.mul(0.65).add(speck.mul(0.35)))
+      const marshFloor = mix(marshPeat, marshMoss, smoothstep(float(0.32), float(0.78), macroN)).toVar()
+
+      const riverLoam = mix(color('#1c261c'), color('#364d2b'), midN.mul(0.55).add(detailN.mul(0.45)))
+      const riverCobble = mix(color('#3b444c'), color('#58636b'), triRock)
+      const riverBankMask = float(1.0).sub(smoothstep(float(0.1), float(3.2), worldY.add(detailN.mul(0.9))))
+      const riverFloor = mix(riverLoam, riverCobble, riverBankMask.mul(0.65)).toVar()
+
+      const steppeGrass = mix(color('#6b6338'), color('#ad9654'), macroN.mul(0.52).add(midN.mul(0.48)))
+      const steppeEarth = mix(color('#7b5b3c'), color('#a87e52'), ridges)
+      const steppeFloor = mix(steppeGrass, steppeEarth, smoothstep(float(0.50), float(0.84), ridges).mul(0.55)).toVar()
+
+      const groundVegetated = mix(coastalMeadow, autumnFloor, autumnWeight).toVar()
+      groundVegetated.assign(mix(groundVegetated, marshFloor, marshWeight.mul(0.92)))
+      groundVegetated.assign(mix(groundVegetated, riverFloor, riverWeight.mul(0.76)))
+      groundVegetated.assign(mix(groundVegetated, steppeFloor, steppeWeight.mul(0.92)))
+      groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(duffDetailMod), float(0.55)))
+
+      if (nearScan) {
+        const meanLuma = vec3(...groundSpec.meanLinear).dot(vec3(0.2126, 0.7152, 0.0722))
+        const fineLuma = texture(albedoArray, worldXZ().div(0.65))
+          .depth(groundLayer)
+          .rgb.dot(vec3(0.2126, 0.7152, 0.0722))
+          .div(meanLuma)
+        const nearDetail = nearScan.detail.mul(mix(float(1.0), fineLuma, float(0.5))).mul(NEAR_GROUND_GAIN).clamp(0.3, 2.8).toVar()
+        groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(nearDetail), nearFade.mul(float(1.0).sub(REGION_FIELD_UNIFORMS.uPaddy.mul(0.7)))))
+      }
+
+      const soilDetail = arrays.hasGroundScan
+        ? texture(albedoArray, soilUv)
+            .depth(groundLayer)
+            .rgb.div(vec3(...groundSpec.meanLinear))
+            .clamp(0.45, 1.75)
+        : vec3(1.0, 1.0, 1.0)
+      if (meadowScan && meadowWide) {
+        const meadowDetail = mix(meadowScan.detail, meadowWide.detail, wideMix).sub(1.0).mul(1.65).add(1.0).clamp(0.45, 1.85).toVar()
+        groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(meadowDetail), midFar))
+      }
+      const dryPatch = smoothstep(float(0.42), float(0.74), macroHue).mul(midFar)
+      const lushPatch = float(1.0).sub(smoothstep(float(0.26), float(0.5), macroHue)).mul(midFar)
+      groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(vec3(1.14, 1.05, 0.84)), dryPatch.mul(0.6)))
+      groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(vec3(0.76, 0.86, 0.78)), lushPatch.mul(0.55)))
+      const hillSoil = mix(color('#4a3a28'), color('#6e5639'), midN).mul(REGION_PALETTE_UNIFORMS.uSoilTint).mul(soilDetail)
+      groundVegetated.assign(mix(groundVegetated, hillSoil, soilPatch.mul(0.6)))
+      groundVegetated.assign(mix(groundVegetated, paddy.color, paddyMask))
+      const fieldMask = abs(patchAttr.w).mul(float(1.0).sub(smoothstep(float(0.03), float(0.09), slope)))
+      groundVegetated.assign(mix(groundVegetated, openFieldColor(groundVegetated, patchAttr.w, camDist), fieldMask))
+
+      const col = mix(groundVegetated, snowField, snowM).toVar()
+      col.assign(mix(col, graniteCliff, cliffM.mul(0.95)))
+      const farRock = smoothstep(float(0.3), float(0.55), slope.add(ridges.mul(0.2).sub(0.1)).add(macroTone.mul(0.12)))
+        .mul(midFar)
+        .mul(float(1.0).sub(snowM))
+      if (arrays.hasGraniteAlbedo) {
+        const cragAlbedo = texture(albedoArray, worldXZ().mul(FAR_ROCK_SCALE)).depth(graniteLayer).rgb
+        const cragDetail = cragAlbedo.dot(vec3(0.2126, 0.7152, 0.0722)).mul(2.2).clamp(0.6, 1.4)
+        col.assign(mix(col, graniteCliffProc.mul(REGION_PALETTE_UNIFORMS.uRockTint).mul(cragDetail), farRock.mul(0.7)))
+      }
+      const shore = shoreGround(col, float(1), slope)
+      col.assign(shore.color)
+      const yardScan = arrays.hasGroundScan
+        ? texture(albedoArray, worldXZ().div(1.9)).depth(groundLayer).rgb.dot(vec3(0.2126, 0.7152, 0.0722)).div(vec3(...groundSpec.meanLinear).dot(vec3(0.2126, 0.7152, 0.0722)))
+        : float(1.0)
+      const yardGrain = mix(float(1.0), yardScan, float(1.6)).clamp(0.35, 2.2)
+      const yard = fillMask.mul(float(1.0).sub(snowM.mul(0.7))).toVar()
+      col.assign(mix(col, yardGroundColor(yardGrain), yard))
+      // Global weather wetness darkens exposed non-snow terrain rock & earth realistically during rain/mist!
+      col.assign(mix(col, col.mul(0.66), wetM.mul(0.58)))
+
+      // Match StationKitMaterials asphalt tone with subtle gravel shoulder, arterial centre cue, rain & snow.
+      col.assign(mix(col, col.mul(vec3(0.68, 0.67, 0.64)), roadShoulderMask.mul(0.52)))
+      const roadAsphaltBase = vec3(0.088, 0.091, 0.098).mul(float(0.86).add(detailN.mul(0.24))).toVar()
+      const roadAsphaltLit = mix(roadAsphaltBase, vec3(0.165, 0.165, 0.16), roadMajorCenter.mul(0.26))
+      const roadAsphaltWet = mix(roadAsphaltLit, roadAsphaltLit.mul(0.62), wetM.mul(0.65))
+      const roadAsphaltSnow = mix(roadAsphaltWet, snowField, snowM.mul(0.55))
+      col.assign(mix(col, roadAsphaltSnow, roadAsphM))
+
+      // Zero-texture world-anchored moving procedural cloud shadows across mid/far sunlit terrain
+      const cloudShadow = terrainCloudShadowNode({
+        uOffset: this.uCloudShadowOffset,
+        uStrength: this.uCloudShadowStrength,
+        camDist
+      })
+      col.assign(col.mul(mix(vec3(1.0, 1.0, 1.0), vec3(0.68, 0.73, 0.82), cloudShadow)))
+      return col
+    })()
 
     // Crisp multi-scale TSL + WebP Triplanar Normal Relief (alpine granite strata + snow sastrugi + forest duff!)
-    const strataGrad = cos(worldY.mul(1.05).add(macroNoise.mul(6.4)).add(midNoise.mul(2.8)))
-    const reliefStrength = mix(float(0.28), float(0.52), cliffMask).mul(float(1.0).sub(snowMask.mul(0.55)))
-    const baseRelief = vec3(
-      midNoise.sub(0.5).mul(reliefStrength).add(rockRidges.sub(0.5).mul(cliffMask.mul(0.45))),
-      strataGrad.mul(cliffMask.mul(0.32)),
-      detailNoise.sub(0.5).mul(reliefStrength).add(microFleck.sub(0.5).mul(0.20))
-    )
-    const rockRelief = triGraniteNorm
-      ? (() => {
-          const rockN = triGraniteNorm.sub(vec3(0.5, 0.5, 0.5)).mul(cliffMask.mul(0.62))
-          return vec3(rockN.x, rockN.y.mul(0.6), rockN.z)
-        })()
-      : vec3(0.0, 0.0, 0.0)
-    const snowRelief = arrays.hasSnowNormal
-      ? (() => {
-          const sN = texture(normalRoughArray, snowUv).depth(snowLayer).rgb.sub(vec3(0.5, 0.5, 0.5)).mul(snowMask.mul(0.42))
-          return vec3(sN.x, float(0.0), sN.y)
-        })()
-      : vec3(0.0, 0.0, 0.0)
     const duffNrSample = arrays.hasGroundScan ? texture(normalRoughArray, duffUv).depth(groundLayer) : null
-    const duffRelief = duffNrSample
-      ? (() => {
-          const dN = duffNrSample
-            .rgb.sub(vec3(0.5, 0.5, 0.5))
-            .mul(float(1.0).sub(snowMask).mul(float(1.0).sub(cliffMask)).mul(0.38))
-          return vec3(dN.x, float(0.0), dN.y)
-        })()
-      : vec3(0.0, 0.0, 0.0)
-    const nearOpenGround = nearFade.mul(float(1.0).sub(snowMask)).mul(float(1.0).sub(cliffMask))
-    const reliefWorld = normalWorld.add(baseRelief).add(rockRelief).add(snowRelief).add(duffRelief).normalize()
-    const perturbedWorld = nearScan
-      ? mix(reliefWorld, planarXzNormalWorld(nearScan.normalTS, normalWorld, float(1.0)), nearOpenGround).normalize()
-      : reliefWorld
-    const perturbedView = transformNormalByViewMatrix(perturbedWorld, cameraViewMatrix).normalize()
-    // Low-frequency relief survives distance: a macro height-noise slope plus the aerial scans' normals.
-    const farReliefFade = float(1.0).sub(smoothstep(float(450.0), float(1200.0), camDist))
-    const macroP = worldXZ().mul(MACRO_RELIEF_FREQ)
-    const macroH0 = tslFbm3(macroP)
-    const macroHx = tslFbm3(macroP.add(vec2(MACRO_RELIEF_STEP_M * MACRO_RELIEF_FREQ, 0.0)))
-    const macroHz = tslFbm3(macroP.add(vec2(0.0, MACRO_RELIEF_STEP_M * MACRO_RELIEF_FREQ)))
-    const mesoP = worldXZ().mul(MACRO_RELIEF_FREQ * 3.7).add(vec2(41.0, 13.0))
-    const mesoH0 = tslFbm3(mesoP)
-    const mesoHx = tslFbm3(mesoP.add(vec2(MACRO_RELIEF_STEP_M * MACRO_RELIEF_FREQ * 3.7, 0.0)))
-    const mesoHz = tslFbm3(mesoP.add(vec2(0.0, MACRO_RELIEF_STEP_M * MACRO_RELIEF_FREQ * 3.7)))
-    const macroTilt = vec3(macroH0.sub(macroHx), float(0.0), macroH0.sub(macroHz))
-      .mul(MACRO_RELIEF_GAIN)
-      .add(vec3(mesoH0.sub(mesoHx), float(0.0), mesoH0.sub(mesoHz)).mul(MACRO_RELIEF_GAIN * 0.35))
-      .mul(midFar)
-      .mul(farReliefFade)
-    let farWorld = normalWorld.add(macroTilt).normalize()
-    if (meadowScan && meadowWide) {
-      const grassN = mix(meadowScan.normalTS, meadowWide.normalTS, wideMix)
-      const scanN = soilNormalTS ? mix(grassN, soilNormalTS, soilPatch.mul(float(1.0).sub(wideMix)).mul(0.7)).normalize() : grassN
-      farWorld = mix(farWorld, planarXzNormalWorld(scanN, farWorld, float(1.0)), midFar.mul(farReliefFade).mul(float(1.0).sub(snowMask)).mul(0.78)).normalize()
-    }
-    const farView = transformNormalByViewMatrix(farWorld, cameraViewMatrix).normalize()
-    // Attenuate high-frequency normal perturbation smoothly across Ring 1/2 to eliminate grazing-angle terrain shimmer
-    const normalBlend = mix(float(0.76), float(0.38), farContinuity)
-    const terrainNormalView = mix(farView, perturbedView, normalBlend).normalize()
-    const smoothRoadView = transformNormalByViewMatrix(normalWorld, cameraViewMatrix).normalize()
-    mat.normalNode = mix(terrainNormalView, smoothRoadView, roadAsphaltMask.mul(0.82)).normalize()
+    mat.normalNode = Fn(() => {
+      const snowM = snowMask.toVar()
+      const cliffM = cliffMask.toVar()
+      const strataGrad = cos(worldY.mul(1.05).add(macroNoise.mul(6.4)).add(midNoise.mul(2.8)))
+      const reliefStrength = mix(float(0.28), float(0.52), cliffM).mul(float(1.0).sub(snowM.mul(0.55))).toVar()
+      const baseRelief = vec3(
+        midNoise.sub(0.5).mul(reliefStrength).add(rockRidges.sub(0.5).mul(cliffM.mul(0.45))),
+        strataGrad.mul(cliffM.mul(0.32)),
+        detailNoise.sub(0.5).mul(reliefStrength).add(microFleck.sub(0.5).mul(0.20))
+      ).toVar()
+      const rockRelief = triGraniteNorm
+        ? (() => {
+            const rockN = triGraniteNorm.sub(vec3(0.5, 0.5, 0.5)).mul(cliffM.mul(0.62))
+            return vec3(rockN.x, rockN.y.mul(0.6), rockN.z)
+          })()
+        : vec3(0.0, 0.0, 0.0)
+      const snowRelief = arrays.hasSnowNormal
+        ? (() => {
+            const sN = texture(normalRoughArray, snowUv).depth(snowLayer).rgb.sub(vec3(0.5, 0.5, 0.5)).mul(snowM.mul(0.42))
+            return vec3(sN.x, float(0.0), sN.y)
+          })()
+        : vec3(0.0, 0.0, 0.0)
+      const duffRelief = duffNrSample
+        ? (() => {
+            const dN = duffNrSample
+              .rgb.sub(vec3(0.5, 0.5, 0.5))
+              .mul(float(1.0).sub(snowM).mul(float(1.0).sub(cliffM)).mul(0.38))
+            return vec3(dN.x, float(0.0), dN.y)
+          })()
+        : vec3(0.0, 0.0, 0.0)
+      const nearOpenGround = nearFade.mul(float(1.0).sub(snowM)).mul(float(1.0).sub(cliffM))
+      const reliefWorld = normalWorld.add(baseRelief).add(rockRelief).add(snowRelief).add(duffRelief).normalize().toVar()
+      const perturbedWorld = (nearScan
+        ? mix(reliefWorld, planarXzNormalWorld(nearScan.normalTS, normalWorld, float(1.0)), nearOpenGround).normalize()
+        : reliefWorld
+      ).toVar()
+      const perturbedView = transformNormalByViewMatrix(perturbedWorld, cameraViewMatrix).normalize().toVar()
+      // Low-frequency relief survives distance: a macro height-noise slope plus the aerial scans' normals.
+      const farReliefFade = float(1.0).sub(smoothstep(float(450.0), float(1200.0), camDist)).toVar()
+      const macroP = worldXZ().mul(MACRO_RELIEF_FREQ).toVar()
+      const macroH0 = tslFbm3(macroP).toVar()
+      const macroHx = tslFbm3(macroP.add(vec2(MACRO_RELIEF_STEP_M * MACRO_RELIEF_FREQ, 0.0)))
+      const macroHz = tslFbm3(macroP.add(vec2(0.0, MACRO_RELIEF_STEP_M * MACRO_RELIEF_FREQ)))
+      const mesoP = worldXZ().mul(MACRO_RELIEF_FREQ * 3.7).add(vec2(41.0, 13.0)).toVar()
+      const mesoH0 = tslFbm3(mesoP).toVar()
+      const mesoHx = tslFbm3(mesoP.add(vec2(MACRO_RELIEF_STEP_M * MACRO_RELIEF_FREQ * 3.7, 0.0)))
+      const mesoHz = tslFbm3(mesoP.add(vec2(0.0, MACRO_RELIEF_STEP_M * MACRO_RELIEF_FREQ * 3.7)))
+      const macroTilt = vec3(macroH0.sub(macroHx), float(0.0), macroH0.sub(macroHz))
+        .mul(MACRO_RELIEF_GAIN)
+        .add(vec3(mesoH0.sub(mesoHx), float(0.0), mesoH0.sub(mesoHz)).mul(MACRO_RELIEF_GAIN * 0.35))
+        .mul(midFar)
+        .mul(farReliefFade)
+        .toVar()
+      const farWorld = normalWorld.add(macroTilt).normalize().toVar()
+      if (meadowScan && meadowWide) {
+        const grassN = mix(meadowScan.normalTS, meadowWide.normalTS, wideMix)
+        const scanN = soilNormalTS ? mix(grassN, soilNormalTS, soilPatch.mul(float(1.0).sub(wideMix)).mul(0.7)).normalize() : grassN
+        farWorld.assign(mix(farWorld, planarXzNormalWorld(scanN, farWorld, float(1.0)), midFar.mul(farReliefFade).mul(float(1.0).sub(snowM)).mul(0.78)).normalize())
+      }
+      const farView = transformNormalByViewMatrix(farWorld, cameraViewMatrix).normalize().toVar()
+      // Attenuate high-frequency normal perturbation smoothly across Ring 1/2 to eliminate grazing-angle terrain shimmer
+      const normalBlend = mix(float(0.76), float(0.38), farContinuity)
+      const terrainNormalView = mix(farView, perturbedView, normalBlend).normalize().toVar()
+      const smoothRoadView = transformNormalByViewMatrix(normalWorld, cameraViewMatrix).normalize()
+      return mix(terrainNormalView, smoothRoadView, roadAsphaltMask.mul(0.82)).normalize()
+    })()
 
     // Snow sastrugi sparkle micro-roughness (derived from snowSample + detailNoise)
-    const snowSparkleRough = mix(float(0.66), float(0.86), snowSample.r.mul(0.55).add(detailNoise.mul(0.45)))
-    const duffRoughProc = mix(float(0.92), float(0.68), smoothstep(float(0.52), float(0.84), midNoise))
-    const duffRough = duffNrSample
-      ? mix(duffRoughProc, duffNrSample.a, float(0.65))
-      : duffRoughProc
-    const marshDampRough = mix(duffRough, float(0.28), marshWeight.mul(0.72))
-    const nearRough = nearScan ? mix(marshDampRough, nearScan.roughness, nearFade) : marshDampRough
-    const baseRough = mix(nearRough, snowSparkleRough, snowMask)
-    const rockRough = mix(baseRough, triGraniteRough, cliffMask)
-    const rainWetRough = mix(rockRough, float(0.20), rainSurfaceWet.mul(0.84))
-    const farMatte = smoothstep(float(300.0), float(900.0), camDist).mul(float(1.0).sub(rainSurfaceWet))
-    const terrainRough = mix(mix(mix(rainWetRough, paddy.roughness, paddyMask), float(0.97), farMatte), shore.roughness, shore.share)
-    const roadSplatRough = mix(float(0.88), float(0.24), rainSurfaceWet.mul(0.85))
-    mat.roughnessNode = mix(terrainRough, roadSplatRough, roadAsphaltMask)
+    mat.roughnessNode = Fn(() => {
+      const snowM = snowMask.toVar()
+      const wetM = rainSurfaceWet.toVar()
+      const snowSparkleRough = mix(float(0.66), float(0.86), snowSample.r.mul(0.55).add(detailNoise.mul(0.45)))
+      const duffRoughProc = mix(float(0.92), float(0.68), smoothstep(float(0.52), float(0.84), midNoise))
+      const duffRough = duffNrSample ? mix(duffRoughProc, duffNrSample.a, float(0.65)) : duffRoughProc
+      const rough = mix(duffRough, float(0.28), marshWeight.mul(0.72)).toVar()
+      if (nearScan) rough.assign(mix(rough, nearScan.roughness, nearFade))
+      rough.assign(mix(rough, snowSparkleRough, snowM))
+      rough.assign(mix(rough, triGraniteRough, cliffMask))
+      rough.assign(mix(rough, float(0.20), wetM.mul(0.84)))
+      const farMatte = smoothstep(float(300.0), float(900.0), camDist).mul(float(1.0).sub(wetM))
+      rough.assign(mix(rough, paddy.roughness, paddyMask))
+      rough.assign(mix(rough, float(0.97), farMatte))
+      const shore = shoreGround(vec3(0.0, 0.0, 0.0), float(1), slope)
+      rough.assign(mix(rough, shore.roughness, shore.share))
+      const roadSplatRough = mix(float(0.88), float(0.24), wetM.mul(0.85))
+      rough.assign(mix(rough, roadSplatRough, roadAsphaltMask))
+      return rough
+    })()
 
     return mat
   }

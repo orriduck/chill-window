@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { abs, cameraPosition, cameraViewMatrix, clamp, color, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, log2, mix, normalWorld, normalWorldGeometry, positionWorld, pow, screenCoordinate, sin, smoothstep, step, texture, transformNormalByViewMatrix, uniform, uv, vec2, vec3 } from 'three/tsl'
+import { Fn, abs, cameraPosition, cameraViewMatrix, clamp, color, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, log2, mix, normalWorld, normalWorldGeometry, positionWorld, pow, screenCoordinate, sin, smoothstep, step, texture, transformNormalByViewMatrix, uniform, uv, vec2, vec3 } from 'three/tsl'
 import { GROUND_PBR_SPECS, getLoadedGroundPbr, groundSurfaceNodes, planarXzNormalWorld } from '../core/groundPbr'
 import { tslFbm3 } from '../core/tslNoise'
 import { worldXZ } from '../core/worldAnchor'
@@ -104,26 +104,37 @@ export interface BallastSurface { albedo: FloatNode; normalTS: FloatNode; roughn
 export function ballastSurface(surface: FloatNode = worldXZ(), across: FloatNode | null = null): BallastSurface {
   const scans = getLoadedGroundPbr()
   if (!scans) return { albedo: color('#6b6560'), normalTS: vec3(0, 0, 1), roughness: float(0.94) }
-  const near = groundSurfaceNodes(scans.ballast, surface), { tileM, meanLinear } = GROUND_PBR_SPECS.ballast
+  const { tileM, meanLinear } = GROUND_PBR_SPECS.ballast
+  const meanScalar = (meanLinear[0] + meanLinear[1] + meanLinear[2]) / 3
+  const near = groundSurfaceNodes(scans.ballast, surface)
   const gx: FloatNode = dFdx(surface), gy: FloatNode = dFdy(surface)
   const px = abs(gx.x.mul(gy.y).sub(gx.y.mul(gy.x))).max(1e-10).sqrt()
   const octave = clamp(log2(px.mul(STONE_TILE_PER_PX / tileM)), 0, CLUMP_LEVELS), low = floor(octave), up = octave.sub(low)
   const tap = (level: FloatNode) => {
     const tile = pow(float(2), level).mul(tileM), at = surface.div(tile).add(level.mul(0.37)), mip = log2(px.mul(SCAN_TEXELS).div(tile)).max(0)
-    return { light: dot(texture(scans.ballast.albedo, at).level(mip).rgb, vec3(1 / 3)).div((meanLinear[0] + meanLinear[1] + meanLinear[2]) / 3), normal: texture(scans.ballast.normal, at).level(mip).rgb.mul(2).sub(1) }
+    return { light: dot(texture(scans.ballast.albedo, at).level(mip).rgb, vec3(1 / 3)).div(meanScalar), normal: texture(scans.ballast.normal, at).level(mip).rgb.mul(2).sub(1) }
   }
   const a = tap(low), b = tap(low.add(1)), far = smoothstep(0, 1, octave)
   const light = mix(a.light, b.light, up), bump = mix(a.normal, b.normal, up)
-  const clumps = mix(float(1), pow(light.max(0.05), float(1.9)), far)
-  const wide = tslFbm3(surface.mul(0.021)), patch = tslFbm3(surface.mul(0.17).add(vec2(17.3, 5.1)))
-  let albedo = near.albedo.mul(GRANITE).mul(pow(dot(near.detail, vec3(1 / 3)).max(0.05), float(0.4))).mul(clumps).mul(mix(float(0.72), float(1.22), wide)).mul(mix(float(0.88), float(1.1), patch))
-  if (across) {
-    const d = abs(across), rail = abs(d.sub(GAUGE_HALF_M))
-    const rust = smoothstep(0.85, 0.05, rail).mul(mix(float(0.45), float(1), patch))
-    const oil = smoothstep(0.6, 0.1, d).mul(smoothstep(0.42, 0.7, wide.mul(0.5).add(patch.mul(0.5)))).mul(0.7)
-    albedo = albedo.mul(mix(vec3(1), RUST, rust)).mul(mix(vec3(1), OIL, oil)).mul(mix(float(0.96), float(1.14), smoothstep(1.35, 1.9, d)))
-  }
-  const normalTS = vec3(near.normalTS.x.add(bump.x.mul(far)), near.normalTS.y.sub(bump.y.mul(far)), near.normalTS.z).normalize()
+  // Compute multi-stage ballast albedo inside a TSL Fn() stack so `.toVar()` / `.assign()` emit flat statements
+  // rather than a deep recursive expression chain (prevents JSC stack overflow during shader compilation).
+  const albedo = Fn(() => {
+    const clumps = mix(float(1), pow(light.max(0.05), float(1.9)), far).toVar()
+    const wide = tslFbm3(surface.mul(0.021)).toVar()
+    const patch = tslFbm3(surface.mul(0.17).add(vec2(17.3, 5.1))).toVar()
+    const col = near.albedo.mul(GRANITE).mul(pow(dot(near.detail, vec3(1 / 3)).max(0.05), float(0.4))).toVar()
+    col.assign(col.mul(clumps).mul(mix(float(0.72), float(1.22), wide)).mul(mix(float(0.88), float(1.1), patch)))
+    if (across) {
+      const d = abs(across).toVar(), rail = abs(d.sub(GAUGE_HALF_M)).toVar()
+      const rust = smoothstep(0.85, 0.05, rail).mul(mix(float(0.45), float(1), patch)).toVar()
+      const oil = smoothstep(0.6, 0.1, d).mul(smoothstep(0.42, 0.7, wide.mul(0.5).add(patch.mul(0.5)))).mul(0.7).toVar()
+      col.assign(col.mul(mix(vec3(1), RUST, rust)).mul(mix(vec3(1), OIL, oil)).mul(mix(float(0.96), float(1.14), smoothstep(1.35, 1.9, d))))
+    }
+    return col
+  })()
+  const normalTS = Fn(() =>
+    vec3(near.normalTS.x.add(bump.x.mul(far)), near.normalTS.y.sub(bump.y.mul(far)), near.normalTS.z).normalize()
+  )()
   return { albedo, normalTS, roughness: near.roughness }
 }
 
