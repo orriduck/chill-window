@@ -1387,6 +1387,8 @@ export interface BuildRoadsOptions {
   rampSides?: RampSide[]
   /** Receives the crossings beyond the near graph; `acc` without it. */
   farCrossings?: Acc
+  /** Optional predicate skipping shared Ring A service-road curb aprons (e.g. inside surveyed footway ranges). */
+  skipServiceAprons?: (a: number, l: number) => boolean
 }
 
 export interface BuildStreetPropsOptions {
@@ -2547,23 +2549,50 @@ function emitTunnelPortals(roadGraph: SerializedRoadGraph, placer: KitPlacer, ex
     const y0 = kitFlatY(g, gl) + roadLiftM(cls)
     const yBot = g.low - 0.3
 
+    const emitQuad = (
+      a: [number, number, number],
+      b: [number, number, number],
+      c: [number, number, number],
+      d: [number, number, number],
+      n: [number, number, number],
+      col: [number, number, number]
+    ) => {
+      const v0 = pushSkirtVert(acc, a[0], a[1], a[2], n[0], n[1], n[2], col)
+      const v1 = pushSkirtVert(acc, b[0], b[1], b[2], n[0], n[1], n[2], col)
+      const v2 = pushSkirtVert(acc, c[0], c[1], c[2], n[0], n[1], n[2], col)
+      const v3 = pushSkirtVert(acc, d[0], d[1], d[2], n[0], n[1], n[2], col)
+      orientTri(acc, v0, v1, v2, n)
+      orientTri(acc, v0, v2, v3, n)
+    }
+    const pt = (lat: number, y: number, inset: number): [number, number, number] => [
+      wx + fx * inset + px * lat,
+      y,
+      wz + fz * inset + pz * lat
+    ]
     const emitFace = (lat0: number, lat1: number, bot: number, top: number, inset: number, col: [number, number, number]) => {
-      const bx0 = wx + fx * inset + px * lat0, bz0 = wz + fz * inset + pz * lat0
-      const bx1 = wx + fx * inset + px * lat1, bz1 = wz + fz * inset + pz * lat1
-      const v0 = pushSkirtVert(acc, bx0, bot, bz0, outN[0], 0, outN[2], col)
-      const v1 = pushSkirtVert(acc, bx1, bot, bz1, outN[0], 0, outN[2], col)
-      const v2 = pushSkirtVert(acc, bx1, top, bz1, outN[0], 0, outN[2], col)
-      const v3 = pushSkirtVert(acc, bx0, top, bz0, outN[0], 0, outN[2], col)
-      orientTri(acc, v0, v1, v2, outN)
-      orientTri(acc, v0, v2, v3, outN)
+      emitQuad(pt(lat0, bot, inset), pt(lat1, bot, inset), pt(lat1, top, inset), pt(lat0, top, inset), outN, col)
     }
 
-    // Recessed dark mouth
-    emitFace(-half, half, y0, y0 + PORTAL_HEADWALL_H_M, 0.35, mouthCol)
-    // Concrete headwall lintel + left/right jambs
-    emitFace(-(half + PORTAL_JAMB_W_M), half + PORTAL_JAMB_W_M, y0 + PORTAL_HEADWALL_H_M - 0.1, y0 + PORTAL_HEADWALL_H_M + PORTAL_LINTEL_H_M, 0.0, wallCol)
-    emitFace(half, half + PORTAL_JAMB_W_M, yBot, y0 + PORTAL_HEADWALL_H_M, 0.0, wallCol)
-    emitFace(-(half + PORTAL_JAMB_W_M), -half, yBot, y0 + PORTAL_HEADWALL_H_M, 0.0, wallCol)
+    const boreTop = y0 + PORTAL_HEADWALL_H_M
+    const headTop = boreTop + PORTAL_LINTEL_H_M
+    const outerHalf = half + PORTAL_JAMB_W_M
+    const recess = 0.35
+    const cheek = 0.45
+    const soffitCol = rgb(BRIDGE_SOFFIT_COLOUR)
+    // Recessed dark mouth (slightly wider than jamb inner edge to seal quantization seams)
+    emitFace(-(half + 0.04), half + 0.04, y0 - 0.1, boreTop + 0.04, recess, mouthCol)
+    // Concrete headwall lintel + left/right jamb front faces
+    emitFace(-outerHalf, outerHalf, boreTop - 0.08, headTop, 0.0, wallCol)
+    emitFace(half, outerHalf, yBot, boreTop, 0.0, wallCol)
+    emitFace(-outerHalf, -half, yBot, boreTop, 0.0, wallCol)
+    // Inner jamb returns + lintel underside soffit closing the recess (prevents oblique side/top gaps)
+    emitQuad(pt(half, yBot, 0.0), pt(half, yBot, recess), pt(half, boreTop, recess), pt(half, boreTop, 0.0), [-px, 0, -pz], soffitCol)
+    emitQuad(pt(-half, yBot, recess), pt(-half, yBot, 0.0), pt(-half, boreTop, 0.0), pt(-half, boreTop, recess), [px, 0, pz], soffitCol)
+    emitQuad(pt(-half, boreTop, 0.0), pt(half, boreTop, 0.0), pt(half, boreTop, recess), pt(-half, boreTop, recess), [0, -1, 0], soffitCol)
+    // Headwall top coping + outer cheek returns into the embankment
+    emitQuad(pt(-outerHalf, headTop, 0.0), pt(outerHalf, headTop, 0.0), pt(outerHalf, headTop, cheek), pt(-outerHalf, headTop, cheek), [0, 1, 0], wallCol)
+    emitQuad(pt(outerHalf, yBot, 0.0), pt(outerHalf, yBot, cheek), pt(outerHalf, headTop, cheek), pt(outerHalf, headTop, 0.0), [px, 0, pz], wallCol)
+    emitQuad(pt(-outerHalf, yBot, cheek), pt(-outerHalf, yBot, 0.0), pt(-outerHalf, headTop, 0.0), pt(-outerHalf, headTop, cheek), [-px, 0, -pz], wallCol)
   }
 }
 
@@ -3186,6 +3215,13 @@ function trackDetours(edgePts: [number, number][][], edgeDecs: DecodedKitRoad[],
 }
 
 const TURN_HEAD_SIDES = 20
+const RING_A_APRON_MAX_DIST_M = 500
+const SERVICE_CURB_WIDTH_M = 1.35
+const SERVICE_CURB_LIFT_M = ROAD_LIFT_M - 0.035
+const SERVICE_CURB_TOP_COLOUR = 0x9c988f
+const SERVICE_CURB_FACE_COLOUR = 0x7c7871
+const SERVICE_STUB_PAD_EXTRA_M = 3.6
+const SERVICE_STUB_LINK_DIST_M = 4.5
 
 /** A street that ends at the railway ends in a round place to turn. */
 function emitTurnHeads(heads: readonly { p: [number, number]; r: number; cls: number }[], placer: KitPlacer, acc: Acc, maxDistM: number): void {
@@ -3200,6 +3236,176 @@ function emitTurnHeads(heads: readonly { p: [number, number]; r: number; cls: nu
   }
 }
 
+/**
+ * Shared Ring A concrete sidewalk/curb apron and dead-end loading turnaround pad for ground-level industrial/postal
+ * `cls:9` service roads. Sits 3.5 cm below the lowest road asphalt (zero intersection z-fighting) and 10.5 cm above
+ * surrounding lot ground with a clean vertical curb return, kept strictly clear of rail ballast, yards, and water.
+ */
+function* emitRingAServiceAprons(
+  servicePaths: readonly { pts: [number, number][]; half: number }[],
+  allRoadEndpoints: readonly [number, number][],
+  placer: KitPlacer,
+  ex: KitExclusion,
+  water: ReturnType<typeof kitWater>,
+  inYard: (x: number, z: number) => boolean,
+  acc: Acc,
+  skip?: (a: number, l: number) => boolean
+): Generator<void, void, void> {
+  if (!servicePaths.length) return
+  yield
+  const topCol = rgb(SERVICE_CURB_TOP_COLOUR)
+  const faceCol = rgb(SERVICE_CURB_FACE_COLOUR)
+  const clearOfRailAndWater = (a: number, l: number, pad = 1.4): boolean => {
+    if (Math.hypot(a, l) > RING_A_APRON_MAX_DIST_M + 20 || water.contains(a, l) || skip?.(a, l)) return false
+    const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
+    if (inYard(x, z)) return false
+    const [ga, gl] = streetTrack(placer, x, z)
+    if (ex.ballast.some((b) => ga > b.along0 - pad && ga < b.along1 + pad && gl > b.left0 - pad && gl < b.left1 + pad)) return false
+    if (ex.rails.some((r) => ga > r.along0 - pad && ga < r.along1 + pad && Math.abs(gl - r.left) < 3.2 + pad * 0.5)) return false
+    return true
+  }
+  const endCellM = 10
+  const endGrid = new Map<string, [number, number][]>()
+  for (const p of allRoadEndpoints) {
+    if (Math.hypot(p[0], p[1]) > RING_A_APRON_MAX_DIST_M + 30) continue
+    const k = `${Math.floor(p[0] / endCellM)},${Math.floor(p[1] / endCellM)}`
+    let list = endGrid.get(k)
+    if (!list) endGrid.set(k, (list = []))
+    list.push(p)
+  }
+  const isStubEnd = (p: [number, number]): boolean => {
+    if (Math.hypot(p[0], p[1]) > RING_A_APRON_MAX_DIST_M) return false
+    const ca = Math.floor(p[0] / endCellM), cl = Math.floor(p[1] / endCellM)
+    let matches = 0
+    for (let da = -1; da <= 1; da++) {
+      for (let dl = -1; dl <= 1; dl++) {
+        for (const q of endGrid.get(`${ca + da},${cl + dl}`) ?? []) {
+          if (Math.hypot(q[0] - p[0], q[1] - p[1]) <= SERVICE_STUB_LINK_DIST_M) matches++
+          if (matches > 1) return false
+        }
+      }
+    }
+    return matches === 1
+  }
+
+  let apronSamples = 0
+  for (const { pts, half } of servicePaths) {
+    if (pts.length < 2) continue
+    const innerOff = Math.max(0.4, half - 0.08)
+    const outerOff = half + SERVICE_CURB_WIDTH_M
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [a0, l0] = pts[i], [a1, l1] = pts[i + 1]
+      const segLen = Math.hypot(a1 - a0, l1 - l0)
+      if (segLen < 0.5 || Math.min(Math.hypot(a0, l0), Math.hypot(a1, l1)) > RING_A_APRON_MAX_DIST_M) continue
+      const steps = Math.max(1, Math.ceil(segLen / 10))
+      const ta = (a1 - a0) / segLen, tl = (l1 - l0) / segLen
+      const pa = -tl, pl = ta
+      for (const side of [-1, 1] as const) {
+        const outNx = (placer.fx * pa + placer.lx * pl) * side
+        const outNz = (placer.fz * pa + placer.lz * pl) * side
+        for (let k = 0; k < steps; k++) {
+          if (++apronSamples >= 24) { apronSamples = 0; yield }
+          const t0 = k / steps, t1 = (k + 1) / steps
+          const sa0 = a0 + (a1 - a0) * t0, sl0 = l0 + (l1 - l0) * t0
+          const sa1 = a0 + (a1 - a0) * t1, sl1 = l0 + (l1 - l0) * t1
+          const ia0 = sa0 + pa * side * innerOff, il0 = sl0 + pl * side * innerOff
+          const oa0 = sa0 + pa * side * outerOff, ol0 = sl0 + pl * side * outerOff
+          const ia1 = sa1 + pa * side * innerOff, il1 = sl1 + pl * side * innerOff
+          const oa1 = sa1 + pa * side * outerOff, ol1 = sl1 + pl * side * outerOff
+          if (
+            !clearOfRailAndWater(oa0, ol0) || !clearOfRailAndWater(oa1, ol1) ||
+            !clearOfRailAndWater(ia0, il0, 0.4) || !clearOfRailAndWater(ia1, il1, 0.4)
+          ) continue
+          const sample = (a: number, l: number) => {
+            const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
+            const g = placer.ground(x, z), y = kitFlatY(g, placer.track(x, z)[1]) + SERVICE_CURB_LIFT_M
+            return { x, z, y, low: g.low - 0.05 }
+          }
+          const pi0 = sample(ia0, il0), po0 = sample(oa0, ol0), pi1 = sample(ia1, il1), po1 = sample(oa1, ol1)
+          const vi0 = pushSkirtVert(acc, pi0.x, pi0.y, pi0.z, 0, 1, 0, topCol)
+          const vo0 = pushSkirtVert(acc, po0.x, po0.y, po0.z, 0, 1, 0, topCol)
+          const vo1 = pushSkirtVert(acc, po1.x, po1.y, po1.z, 0, 1, 0, topCol)
+          const vi1 = pushSkirtVert(acc, pi1.x, pi1.y, pi1.z, 0, 1, 0, topCol)
+          upTri(acc, vi0, vo0, vo1)
+          upTri(acc, vi0, vo1, vi1)
+          // Vertical outer curb return down into the lot surface
+          const cf0 = pushSkirtVert(acc, po0.x, po0.y, po0.z, outNx, 0, outNz, faceCol)
+          const cb0 = pushSkirtVert(acc, po0.x, po0.low, po0.z, outNx, 0, outNz, faceCol)
+          const cb1 = pushSkirtVert(acc, po1.x, po1.low, po1.z, outNx, 0, outNz, faceCol)
+          const cf1 = pushSkirtVert(acc, po1.x, po1.y, po1.z, outNx, 0, outNz, faceCol)
+          orientTri(acc, cf0, cb0, cb1, [outNx, 0, outNz])
+          orientTri(acc, cf0, cb1, cf1, [outNx, 0, outNz])
+        }
+      }
+    }
+
+    // Stubbed dead-end `cls:9` service roads terminate in a curbed industrial loading/turnaround apron.
+    for (const endIdx of [0, pts.length - 1]) {
+      const p = pts[endIdx]
+      if (!isStubEnd(p)) continue
+      yield
+      const padR = half + SERVICE_STUB_PAD_EXTRA_M
+      const curbR = padR + SERVICE_CURB_WIDTH_M
+      if (!clearOfRailAndWater(p[0], p[1], 1.6)) continue
+      let clearCircle = true
+      for (let k = 0; k < 12; k++) {
+        const ang = (k / 12) * Math.PI * 2
+        if (!clearOfRailAndWater(p[0] + Math.cos(ang) * curbR, p[1] + Math.sin(ang) * curbR, 1.0)) {
+          clearCircle = false
+          break
+        }
+      }
+      if (!clearCircle) continue
+      const atAsphalt = (a: number, l: number) => {
+        const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
+        return pushVert(acc, x, kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + roadLiftM(SERVICE_ROAD_CLS) - 0.004, z, 0, 1, 0, [Math.min(1, 3.5 / 16), 0, 1], ROAD_MARK_CODE + SERVICE_ROAD_CLS, 0, 0)
+      }
+      const mid = atAsphalt(p[0], p[1])
+      const rim = Array.from({ length: TURN_HEAD_SIDES }, (_, k) => {
+        const ang = (k / TURN_HEAD_SIDES) * Math.PI * 2
+        return atAsphalt(p[0] + Math.cos(ang) * padR, p[1] + Math.sin(ang) * padR)
+      })
+      rim.forEach((v, k) => upTri(acc, mid, v, rim[(k + 1) % TURN_HEAD_SIDES]))
+      // Concrete curb apron ring around the turnaround pad
+      const innerR = Math.max(0.5, padR - 0.08)
+      const ringSamples = Array.from({ length: TURN_HEAD_SIDES }, (_, k) => {
+        const ang = (k / TURN_HEAD_SIDES) * Math.PI * 2
+        const ca = Math.cos(ang), cl = Math.sin(ang)
+        const sample = (r: number) => {
+          const a = p[0] + ca * r, l = p[1] + cl * r
+          const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
+          const g = placer.ground(x, z), y = kitFlatY(g, placer.track(x, z)[1]) + SERVICE_CURB_LIFT_M
+          return { x, z, y, low: g.low - 0.05 }
+        }
+        return {
+          inPt: sample(innerR),
+          outPt: sample(curbR),
+          nx: placer.fx * ca + placer.lx * cl,
+          nz: placer.fz * ca + placer.lz * cl
+        }
+      })
+      for (let k = 0; k < TURN_HEAD_SIDES; k++) {
+        const s0 = ringSamples[k], s1 = ringSamples[(k + 1) % TURN_HEAD_SIDES]
+        const vi0 = pushSkirtVert(acc, s0.inPt.x, s0.inPt.y, s0.inPt.z, 0, 1, 0, topCol)
+        const vo0 = pushSkirtVert(acc, s0.outPt.x, s0.outPt.y, s0.outPt.z, 0, 1, 0, topCol)
+        const vo1 = pushSkirtVert(acc, s1.outPt.x, s1.outPt.y, s1.outPt.z, 0, 1, 0, topCol)
+        const vi1 = pushSkirtVert(acc, s1.inPt.x, s1.inPt.y, s1.inPt.z, 0, 1, 0, topCol)
+        upTri(acc, vi0, vo0, vo1)
+        upTri(acc, vi0, vo1, vi1)
+        const nx = (s0.nx + s1.nx) * 0.5, nz = (s0.nz + s1.nz) * 0.5
+        const nl = Math.hypot(nx, nz) || 1
+        const fn: [number, number, number] = [nx / nl, 0, nz / nl]
+        const cf0 = pushSkirtVert(acc, s0.outPt.x, s0.outPt.y, s0.outPt.z, fn[0], 0, fn[2], faceCol)
+        const cb0 = pushSkirtVert(acc, s0.outPt.x, s0.outPt.low, s0.outPt.z, fn[0], 0, fn[2], faceCol)
+        const cb1 = pushSkirtVert(acc, s1.outPt.x, s1.outPt.low, s1.outPt.z, fn[0], 0, fn[2], faceCol)
+        const cf1 = pushSkirtVert(acc, s1.outPt.x, s1.outPt.y, s1.outPt.z, fn[0], 0, fn[2], faceCol)
+        orientTri(acc, cf0, cb0, cb1, fn)
+        orientTri(acc, cf0, cb1, cf1, fn)
+      }
+    }
+  }
+}
+
 function* layMappedDecks(decks: readonly MappedDeck[], kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc): Generator<void, void, void> {
   const motorway = (d: MappedDeck) => kit.roads.some((row) => { const dec = decodeKitRoad(row); return dec.cls <= MOTORWAY_CLASS_MAX && outlineFromFlat(row, dec.coordOffset, 0.1).some(([a, l]) => d.contains(a, l)) })
   yield* buildStays(decks, kit, placer, acc)
@@ -3209,24 +3415,36 @@ function* layMappedDecks(decks: readonly MappedDeck[], kit: StationKitData, plac
 export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number, opts?: BuildRoadsOptions): Generator<void, void, void> {
   const asphalt = rgb(ASPHALT)
   const rg = opts?.roadGraph ?? null, inYard = betweenTracks(kit, placer)
+  const water = kitWater(kit)
   const omitCorridor = Boolean(opts?.omitCorridorRoads)
   if (!rg) {
     const effMaxDist = omitCorridor ? Math.min(maxDistM, ROAD_NEAR_MAX_M) : maxDistM
     const bridges = omitCorridor ? farWaterBridges(kit, placer, new Set(), 0) : [], freePart = besideFarBridges(bridges, 0)
     // A street in a tunnel has no place on the ground.
-    const paths: RibbonPath[] = kit.roads.filter((row) => decodeKitRoad(row).layer >= 0).map((row) => {
+    const surfaceRows = kit.roads.filter((row) => decodeKitRoad(row).layer >= 0).map((row) => {
       const dec = decodeKitRoad(row)
-      return {
-        pts: freePart(outlineFromFlat(row, dec.coordOffset, 0.1))?.pts ?? [],
-        bands: [{ half: dec.halfWidthM, colour: asphalt, lift: roadLiftM(dec.cls), oneway: dec.oneway }],
-        mark: ROAD_MARK_CODE + dec.cls
-      }
+      return { dec, pts: freePart(outlineFromFlat(row, dec.coordOffset, 0.1))?.pts ?? [] }
     })
+    const paths: RibbonPath[] = surfaceRows.map(({ dec, pts }) => ({
+      pts,
+      bands: [{ half: dec.halfWidthM, colour: asphalt, lift: roadLiftM(dec.cls), oneway: dec.oneway }],
+      mark: ROAD_MARK_CODE + dec.cls
+    }))
     const decks = mappedDecks(kit, placer, [...paths, ...bridges])
     const laid = layOnDecks(decks, paths, placer), laidFar = layOnDecks(decks, bridges, placer)
     yield* layMappedDecks(decks, kit, placer, ex, acc)
     yield* ribbons(placer, ex, acc, laid, effMaxDist, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, inYard })
     yield* ribbons(placer, ex, acc, crossingPaths(kit, roadJunctions(kit)), effMaxDist, ROAD_STEP_NEAR_M, { inYard })
+    const allEndpoints: [number, number][] = []
+    const serviceApronPaths: { pts: [number, number][]; half: number }[] = []
+    for (const { dec, pts } of surfaceRows) {
+      if (pts.length < 2) continue
+      allEndpoints.push(pts[0], pts[pts.length - 1])
+      if (dec.cls === SERVICE_ROAD_CLS && !dec.bridge && !decks.some((d) => pts.some(([a, l]) => d.contains(a, l)))) {
+        serviceApronPaths.push({ pts, half: dec.halfWidthM })
+      }
+    }
+    yield* emitRingAServiceAprons(serviceApronPaths, allEndpoints, placer, ex, water, inYard, acc, opts?.skipServiceAprons)
     if (omitCorridor) yield* ribbons(placer, ex, opts?.farCrossings ?? acc, laidFar, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true })
     return
   }
@@ -3324,6 +3542,28 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
   const detours = trackDetours(edgePts, edgeDecs, junctionPolys, elev, decks?.junctionFloor, placer, ex)
   emitTurnHeads(detours.heads, placer, acc, Math.min(maxDistM, ROAD_NEAR_MAX_M))
   yield* ribbons(placer, ex, acc, detours.links, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, overTrack, inYard })
+
+  // Shared Ring A concrete sidewalk/curb aprons & stubbed loading turnarounds for ground-level cls:9 service roads.
+  if (!kit.frontageSections?.length) {
+    const allEndpoints: [number, number][] = []
+    const serviceApronPaths: { pts: [number, number][]; half: number }[] = []
+    for (let ei = 0; ei < rg.edges.length; ei++) {
+      const pts = edgePts[ei]
+      if (pts.length < 2 || decks?.dropped.has(ei)) continue
+      allEndpoints.push(pts[0], pts[pts.length - 1])
+      const dec = edgeDecs[ei]
+      if (
+        dec.cls === SERVICE_ROAD_CLS &&
+        !elev.edgeIsBridge[ei] &&
+        !elev.edgeDyAt[ei] &&
+        !decks?.floorAt.has(ei) &&
+        !mapped.some((d) => pts.some(([a, l]) => d.contains(a, l)))
+      ) {
+        serviceApronPaths.push({ pts, half: dec.halfWidthM })
+      }
+    }
+    yield* emitRingAServiceAprons(serviceApronPaths, allEndpoints, placer, ex, water, inYard, acc, opts?.skipServiceAprons)
+  }
 
   // 3. Unified non-overlapping CCW junction fill polygons (plain asphalt, zero centreline dashes).
   emitJunctionPolygons(rg, junctionPolys, elev.junctionDy, placer, ex, acc, maxDistM, decks?.junctionFloor)
@@ -3632,6 +3872,8 @@ function* placeSignals(kit: StationKitData, placer: KitPlacer, clear: (x: number
     if (!clear(x, z, 1)) continue
     const fx = placer.fx * ta + placer.lx * tl, fz = placer.fz * ta + placer.lz * tl
     const y = kitFlatY(placer.ground(x, z), placer.track(x, z)[1]) + ROAD_LIFT_M
+    // Pole sits on the right kerb (`pl = l - ta * off`): yaw = atan2(fx, fz) + PI points +z lenses at oncoming traffic (-T)
+    // and aligns `signalMast`'s -x cantilever arm inward over the roadway.
     const yaw = Math.atan2(fx, fz) + Math.PI
     // Wide arterials (half width >= 5 m) use mast-arm signals extending over oncoming lanes; narrow roads use roadside poles.
     if (half >= 5.0 && out.signalMasts) {
@@ -4470,7 +4712,7 @@ const GARDEN_COVER_MAX = 0.1
  * cover under 10 % of the 3 x 3 cells around; else an asphalt lot or paving per block of cells. A surveyed footway
  * needs a laid surface under it: `laid` says where.
  */
-export function groundClasses(kit: Pick<StationKitData, 'green'> & Partial<Pick<StationKitData, 'a' | 'b' | 'e' | 'gardenCover'>> | null, laid?: (a: number, l: number) => boolean): ((a: number, l: number, i: number, j: number) => readonly number[] | null) & { town?: boolean; laid?: (a: number, l: number) => boolean } {
+export function groundClasses(kit: Pick<StationKitData, 'green'> & Partial<Pick<StationKitData, 'a' | 'b' | 'e' | 'gardenCover' | 'roads'>> | null, laid?: (a: number, l: number) => boolean): ((a: number, l: number, i: number, j: number) => readonly number[] | null) & { town?: boolean; laid?: (a: number, l: number) => boolean } {
   const rings = (kit?.green ?? []).map((flat) => {
     const ring = outlineFromFlat(flat, 0, 0.1)
     let a0 = Infinity, a1 = -Infinity, l0 = Infinity, l1 = -Infinity
@@ -4493,6 +4735,25 @@ export function groundClasses(kit: Pick<StationKitData, 'green'> & Partial<Pick<
   }
   for (const row of kit?.a ?? []) addFootprint(outlineFromFlat(row, 5, 0.1))
   for (const row of [...(kit?.b ?? []), ...(kit?.e ?? [])]) addFootprint(outlineFromFlat(row, 1, 1))
+  // Ring A industrial/postal service-road lots (e.g. waterfront freight/postal aprons where hero GLBs exclude kit.a)
+  // get weathered asphalt lot ground instead of exposing bare open-country terrain.
+  const serviceLotCells = new Set<string>()
+  for (const row of kit?.roads ?? []) {
+    const dec = decodeKitRoad(row)
+    if (dec.cls !== SERVICE_ROAD_CLS || dec.bridge || dec.layer < 0) continue
+    const pts = outlineFromFlat(row, dec.coordOffset, 0.1)
+    if (pts.length < 2) continue
+    walkPolyline(pts, 20, (a, l) => {
+      if (Math.hypot(a, l) > RING_A_APRON_MAX_DIST_M - 20) return
+      const ci = Math.floor(a / GROUND_CELL_M), cj = Math.floor(l / GROUND_CELL_M)
+      for (let di = -1; di <= 1; di++) {
+        for (let dj = -1; dj <= 1; dj++) {
+          const ca = (ci + di + 0.5) * GROUND_CELL_M, cl = (cj + dj + 0.5) * GROUND_CELL_M
+          if (Math.hypot(ca, cl) <= RING_A_APRON_MAX_DIST_M) serviceLotCells.add(`${ci + di},${cj + dj}`)
+        }
+      }
+    })
+  }
   const measured = built.size > 0, gardens = kit?.gardenCover ?? GARDEN_COVER_MAX
   const cover = (a: number, l: number) => {
     const ci = Math.floor(a / GROUND_CELL_M), cj = Math.floor(l / GROUND_CELL_M)
@@ -4504,7 +4765,11 @@ export function groundClasses(kit: Pick<StationKitData, 'green'> & Partial<Pick<
     for (const g of rings) if (a >= g.a0 && a <= g.a1 && l >= g.l0 && l <= g.l1 && ringContains(g.ring, a, l)) return laid?.(a, l) ? GRASS : null
     if (measured) {
       const c = cover(a, l)
-      if (c < gardens) return laid?.(a, l) && c > 0 ? GRASS : null
+      if (c < gardens) {
+        if (laid?.(a, l)) return c > 0 ? GRASS : null
+        if (serviceLotCells.has(`${i},${j}`)) return LOT_ASPHALT
+        return null
+      }
     }
     return hash(Math.floor(i / LOT_BLOCK_CELLS) * 7.31 + Math.floor(j / LOT_BLOCK_CELLS) * 91.7) < LOT_SHARE ? LOT_ASPHALT : PAVING
   }

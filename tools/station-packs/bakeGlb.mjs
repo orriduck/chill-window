@@ -471,7 +471,8 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       rampSides,
       farCrossings,
       omitCorridorRoads: Boolean(roadSplat),
-      modelledStreets: modelled ?? undefined
+      modelledStreets: modelled ?? undefined,
+      skipServiceAprons: walk !== null ? (a) => a > walk[0] - WALK_MARGIN_M && a < walk[1] + WALK_MARGIN_M : undefined
     })
   )
   record('roads', streets)

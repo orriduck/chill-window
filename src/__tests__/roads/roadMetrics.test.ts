@@ -1,3 +1,4 @@
+import { Quaternion, Vector3 } from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error -- ESM Node script without TypeScript declaration file
 import { MAJOR, expectedWidthM, kitJunctions, matchPoints, measureTile, readWay, sampleWays, wayGaps } from '../../../scripts/lib/roadMetrics.mjs'
@@ -7,7 +8,21 @@ import { deriveStreets } from '../../../tools/station-refs/lib/streets.mjs'
 import { KIT_ROAD_FLAG_BRIDGE, KIT_ROAD_FLAG_ONEWAY, buildKit, encodeRoadFlags, isSubsurfaceRoad, roadHalfWidthDm } from '../../../tools/station-refs/lib/kit.mjs'
 // @ts-expect-error -- ESM Node script without TypeScript declaration file
 import { makeFrame } from '../../../tools/station-refs/lib/geo.mjs'
-import { decodeKitRoad, roadGraphCrossingPaths } from '../../world/stations/StationKitGeometry'
+import {
+  ROAD_LIFT_M,
+  SURF_PLAIN,
+  buildRoads,
+  buildStreetProps,
+  decodeKitRoad,
+  groundClasses,
+  newAcc,
+  roadGraphCrossingPaths,
+  type KitExclusion,
+  type KitPlacer,
+  type StationKitData,
+  type StreetProps
+} from '../../world/stations/StationKitGeometry'
+import { createStreetPropGeometries } from '../../world/stations/streetPropGeometry'
 
 describe('road metrics', () => {
   it('encodes and decodes v2 kit roads (flags + halfWidthDm) and keeps legacy v1 backward compatibility', () => {
@@ -45,5 +60,95 @@ describe('road metrics', () => {
     expect(crossings).toHaveLength(2)
     // Kept the OSM-tagged crossing (-109 deg) over the synthetic setback (71 deg) on the overlapping stub.
     expect(crossings[0].pts[1][1]).toBeLessThan(crossings[0].pts[0][1])
+  })
+
+  it('extends wide-arterial signal mast arms over the roadway while facing oncoming traffic', () => {
+    const geos = createStreetPropGeometries()
+    geos.signalMast.computeBoundingBox()
+    const armTipLocal = new Vector3(geos.signalMast.boundingBox!.min.x, 0, 0)
+    expect(armTipLocal.x).toBeLessThan(-4)
+
+    for (const [fx, fz] of [
+      [0, 1],
+      [1, 0],
+      [Math.SQRT1_2, Math.SQRT1_2]
+    ] as const) {
+      const lx = fz, lz = -fx
+      const placer: KitPlacer = {
+        fx,
+        fz,
+        lx,
+        lz,
+        track: (x, z) => [fx * x + fz * z, lx * x + lz * z],
+        ground: () => ({ low: 0, mid: 0, high: 0 }),
+        line: (a) => ({ x: fx * a, z: fz * a, lx, lz, y: 0 })
+      }
+      const ex: KitExclusion = { trackMinLeft: -8, trackMaxLeft: 8, trackEndAlong: 1000, boxes: [], rails: [], ballast: [] }
+      // Wide arterial (halfWidth = 6 m) offset at left = 80 m, running along +along from 0 to 100 m
+      const kit = {
+        roads: [[2, 0, 60, 0, 800, 1000, 800]],
+        signals: [500, 800]
+      } as unknown as StationKitData
+      const props: StreetProps = { lamps: [], cars: [], bollards: [], signals: [], signalMasts: [] }
+      for (const _ of buildStreetProps(kit, placer, ex, props)) { /* drain */ }
+      expect(props.signalMasts!.length).toBe(4)
+
+      const [px, , pz, yaw] = props.signalMasts!
+      const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw)
+      const armWorld = armTipLocal.clone().applyQuaternion(q)
+      const tipX = px + armWorld.x, tipZ = pz + armWorld.z
+      const roadCenterLeft = 80
+      const poleDist = Math.abs(lx * px + lz * pz - roadCenterLeft)
+      const tipDist = Math.abs(lx * tipX + lz * tipZ - roadCenterLeft)
+      expect(tipDist).toBeLessThan(poleDist - 3.5)
+
+      const lensDir = new Vector3(0, 0, 1).applyQuaternion(q)
+      const roadDirDot = lensDir.x * fx + lensDir.z * fz
+      expect(roadDirDot).toBeLessThan(-0.99)
+    }
+  })
+
+  it('adds Ring A industrial lot ground and concrete curb/turnaround aprons for stubbed cls:9 service roads', () => {
+    const kit = {
+      a: [[120, 0, -1, 0, 0, 3000, 3000, 3100, 3000, 3100, 3100, 3000, 3100]],
+      green: [],
+      water: [],
+      rails: [],
+      roads: [[9, 0, 20, 400, -1000, 1200, -1000]]
+    } as unknown as StationKitData
+    const classOf = groundClasses(kit)
+    // Cell around the Ring A cls:9 service drive (a=80m, l=-100m) gets asphalt lot ground instead of bare terrain.
+    expect(classOf(80, -100, Math.floor(80 / 40), Math.floor(-100 / 40))).not.toBeNull()
+
+    const placer: KitPlacer = {
+      fx: 0,
+      fz: 1,
+      lx: 1,
+      lz: 0,
+      track: (x, z) => [z, x],
+      ground: () => ({ low: 0, mid: 0, high: 0 }),
+      line: (a) => ({ x: 0, z: a, lx: 1, lz: 0, y: 0 })
+    }
+    const ex: KitExclusion = { trackMinLeft: -8, trackMaxLeft: 8, trackEndAlong: 1000, boxes: [], rails: [], ballast: [] }
+    const acc = newAcc()
+    for (const _ of buildRoads(kit, placer, ex, acc, 1000)) { /* drain */ }
+
+    let curbTopVerts = 0
+    let maxCurbY = -Infinity
+    let minRoadY = Infinity
+    for (let i = 0; i < acc.pos.length / 3; i++) {
+      const code = Math.round(acc.tint[i * 4 + 3] * 255)
+      const y = acc.pos[i * 3 + 1]
+      const ny = acc.nrm[i * 3 + 1]
+      if (code === SURF_PLAIN && ny > 0.9) {
+        curbTopVerts++
+        if (y > maxCurbY) maxCurbY = y
+      } else if (code >= 16 && ny > 0.9) {
+        if (y < minRoadY) minRoadY = y
+      }
+    }
+    expect(curbTopVerts).toBeGreaterThan(20)
+    expect(maxCurbY).toBeLessThan(ROAD_LIFT_M)
+    expect(maxCurbY).toBeLessThan(minRoadY)
   })
 })

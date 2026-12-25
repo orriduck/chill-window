@@ -54,14 +54,15 @@ export function createStreetPropGeometries(): { lamp: THREE.BufferGeometry; car:
     housing(0.28, 0.30, 0.18, 0, 1.3, 0.12),
     ...lensTriplet(0, 3.05, 0.28)
   ])!
+  // Mast-arm signals stand on the right kerb facing oncoming traffic (+z -> -T), so the arm extends along -x over the roadway.
   const signalMast = mergeGeometries([
     housing(0.24, 5.8, 0.24, 0, 2.9, 0),
-    housing(4.6, 0.18, 0.18, 2.3, 5.55, 0),
+    housing(4.6, 0.18, 0.18, -2.3, 5.55, 0),
     housing(0.30, 0.34, 0.20, 0, 1.4, 0.16),
-    housing(0.42, 1.06, 0.30, 2.6, 5.15, 0.06),
-    housing(0.42, 1.06, 0.30, 4.3, 5.15, 0.06),
-    ...lensTriplet(2.6, 5.15, 0.22),
-    ...lensTriplet(4.3, 5.15, 0.22)
+    housing(0.42, 1.06, 0.30, -2.6, 5.15, 0.06),
+    housing(0.42, 1.06, 0.30, -4.3, 5.15, 0.06),
+    ...lensTriplet(-2.6, 5.15, 0.22),
+    ...lensTriplet(-4.3, 5.15, 0.22)
   ])!
   for (const g of [lamp, car, bollard, signal, signalMast]) {
     if (g.hasAttribute('uv')) g.deleteAttribute('uv')
