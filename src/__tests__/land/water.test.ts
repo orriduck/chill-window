@@ -11,6 +11,10 @@ const INN_S = 227_800
 /** The middle of the Vadiesen tunnel, a gallery under a green bank. */
 const VADIESEN_S = 185_972
 const PROVIDENCE_S = 35_699_781
+/** The Inn runs under the line between Innsbruck and Salzburg. */
+const INN_BRIDGE_S = 323_463
+/** The middle of the Arlberg tunnel, 10.6 km through rock. */
+const ARLBERG_S = 175_728
 
 describe('water and its shores', () => {
   let spline: WorldSpline, surface: UnifiedWorldSurface
@@ -31,6 +35,16 @@ describe('water and its shores', () => {
     const [first, last] = [wet[0], wet[wet.length - 1]], middle = overRail(INN_S, (first + last) / 2)
     expect(last - first).toBeGreaterThan(20)
     for (const bank of [first - 6, last + 6]) expect(overRail(INN_S, bank)).toBeGreaterThan(middle + 1)
+  })
+
+  it('lets the Inn run on under the bridge of the line', () => {
+    const under = Array.from({ length: 41 }, (_, i) => INN_BRIDGE_S - 100 + i * 5).filter((s) => (riverSpot(s, 2)?.out ?? 1) < 0)
+    expect(under.length).toBeGreaterThan(8)
+    for (const lateral of [-30, 0, 30]) expect(overRail(under[under.length >> 1], lateral)).toBeLessThan(-3)
+  })
+
+  it('stands the mountain on a tunnel through rock', () => {
+    expect(overRail(ARLBERG_S, 2)).toBeGreaterThan(20)
   })
 
   it('stands no hill over a tunnel through flat ground, only a bank of earth outside a town', () => {

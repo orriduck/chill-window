@@ -35,6 +35,7 @@ npm run check:regions
 
 # Headless full-loop ground-contact & clearance audit (every 2 km, no GPU)
 npm run audit:loop
+npm run audit:loop -- --leg sargans --part 1/5   # one leg; start parts 1 to 5 together
 
 # WebGPU visual & open-line scoring (GPU-locked)
 npm run build
@@ -56,6 +57,8 @@ npm run verify:route-stability
 ## 3. Domain-Specific Gotchas (File-Cited)
 
 **Grass tile transitions (2026-12-22).** In `BladeGrassField.bindAdmission`, share the position node per vendor graph inside each buffer. Per-tile wrappers broke program reuse even with growth idle. At 12 camera tile changes, median render time fell from 40.15 to 7.95 ms after sharing. [Wuhu window evidence](../../../docs/perf/wuhu-grass.md)
+
+**Surveyed legs carry their own bridges and tunnels (2026-12-24).** `viaductRangeInLeg` lies past the end of a leg with a surveyed line, on purpose. Read `legStructures` (`src/world/regions/LegStructures.ts`), and call `loadScapes()` first: without it the land has no openings and no rivers. A bridge in `profile.bridges` draws nothing. Only a crossing (`legcrossings.py`) cuts the ground under the line.
 
 **Trailing windows (2026-12-22).** At Hefei South S 12405850 the lounge eye trails the train reference by 284 m. In `WorldStreamer`, check the camera against the chunk midpoint in world coordinates before culling rear settlements, including on incremental loads and rebuilds.
 

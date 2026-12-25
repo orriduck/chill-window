@@ -1,3 +1,4 @@
+import { mainBridge } from './LegStructures'
 import { GLOBAL_STATIONS, type GlobalLegSpec } from '../GlobalRailNetwork'
 import { getRegionSpec } from './RegionRegistry'
 import { listRegionBorders, regionWeightOf, sampleRegionWeights } from './RegionSampler'
@@ -57,7 +58,7 @@ function purePoint(region: RegionId, leg: GlobalLegSpec): number | null {
 }
 
 function bridgeMiddle(leg: GlobalLegSpec): number {
-  const [v0, v1] = leg.viaductRangeInLeg
+  const [v0, v1] = mainBridge(leg)
   return leg.startS + (v0 + v1) * 0.5
 }
 
@@ -72,7 +73,7 @@ export function buildRegionShotPlan(region: RegionId): RegionShot[] {
   if (views.length === 0) throw new Error(`region ${region} has no point outside its blend bands`)
   const longest = views[0]
   const second = views[1] ?? longest
-  const span = (l: GlobalLegSpec) => l.viaductRangeInLeg[1] - l.viaductRangeInLeg[0]
+  const span = (l: GlobalLegSpec) => mainBridge(l)[1] - mainBridge(l)[0]
   const bridges = [...legs].sort((a, b) => span(b) - span(a))
   const bridgeLeg = bridges.find((l) => isPure(region, bridgeMiddle(l))) ?? bridges[0]
   const hub = regionHub(region)

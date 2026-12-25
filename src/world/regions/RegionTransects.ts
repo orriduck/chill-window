@@ -1,4 +1,5 @@
 import { GLOBAL_LEGS, GLOBAL_STATIONS, type GlobalLegSpec } from '../GlobalRailNetwork'
+import { legStructures } from './LegStructures'
 import { REGION_SPECS, PILOT_REGION_ID } from './RegionRegistry'
 import { listRegionBorders } from './RegionSampler'
 import type { RegionId } from './RegionSpec'
@@ -50,11 +51,9 @@ export function buildRegionTransects(region: RegionId): RegionTransect[] {
     })
   }
   for (const leg of legs) {
-    const [v0, v1] = leg.viaductRangeInLeg
-    out.push({ region, kind: 'bridge', label: `${leg.toStationId} ${leg.bridgeVariant}`, legIndex: leg.index, startS: leg.startS + v0, endS: leg.startS + v1 })
-    if (leg.tunnelRangeInLeg) {
-      const [t0, t1] = leg.tunnelRangeInLeg
-      out.push({ region, kind: 'tunnel', label: `${leg.toStationId} ${leg.tunnelStyle} tunnel`, legIndex: leg.index, startS: leg.startS + t0, endS: leg.startS + t1 })
+    for (const { kind, startM, endM } of legStructures(leg)) {
+      const label = `${leg.toStationId} ${kind === 'bridge' ? leg.bridgeVariant : `${leg.tunnelStyle ?? 'surveyed'} tunnel`}`
+      out.push({ region, kind, label, legIndex: leg.index, startS: leg.startS + startM, endS: leg.startS + endM })
     }
   }
   for (const b of listRegionBorders().filter((x) => x.from === region || x.to === region)) {

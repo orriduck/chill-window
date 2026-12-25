@@ -274,6 +274,8 @@ const FORK_JOIN = 0.35
 const RIVER_BELOW_BANK_M = 0.7
 /** The level of a river is a mean over this much of the line to each side. */
 const RIVER_MEAN_M = 160
+/** Up to the first distance from a bridge of the line the river has the height mapped there, from the second one its own. */
+const BRIDGE_LEVEL_M = [60, 240] as const
 
 const footScratch: LineFoot = { x: 0, z: 0, open: 1 }
 
@@ -357,7 +359,7 @@ export class UnifiedWorldSurface {
       s, lateralM, trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
     const river = this.dry ? null : riverSpot(s, lateralM)
     const wet = river ? cutRiverBed(land, river, this.riverY(river.river, river.i + river.t, river.baseS), lateralM, wx, wz) : land
-    const ground = applyCrossings(wet, s, lateralM, trackElev)
+    const ground = this.dry ? wet : applyCrossings(wet, s, lateralM, trackElev)
     // Keep the fill inside the concrete headwalls. The gap at Back Bay is open.
     return tunnelFactor > 0 && (onSouthApproach(s) ? isSurveyedCover(s) : tunnelFactor >= BORE_FROM && isEarthCover(s))
       ? Math.max(ground, trackElev + coverRoof(lateralM))
@@ -388,7 +390,13 @@ export class UnifiedWorldSurface {
         sum += raw(j)
         count++
       }
-      return (levels[n + i] = Math.min(sum / count, raw(i) + 0.3))
+      let y = Math.min(sum / count, raw(i) + 0.3)
+      const [past, lateralM] = river.points[i]
+      for (const b of river.bridges) {
+        const near = 1 - smoothstep(...BRIDGE_LEVEL_M, Math.hypot(past - b.past, lateralM))
+        if (near > 0) y += (this.spline.sampleLocal(baseS + b.past).worldPos.y + b.h - y) * near
+      }
+      return (levels[n + i] = y)
     }
     const i = Math.min(n - 2, Math.floor(at))
     return level(i) + (level(i + 1) - level(i)) * (at - i)
