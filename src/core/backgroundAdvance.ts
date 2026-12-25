@@ -33,7 +33,7 @@ export function advanceMotionInBackground(
   while (remaining > 0.001 && iterations < MAX_STEP_ITERATIONS) {
     iterations++
 
-    // The Worcester cab change and the Portland turn both happen off the global spline.
+    // The cab change at Allston and the Portland turn both happen off the global spline.
     if (motion.bostonDeparture && 'portlandRoute' in motion) {
       const span = motion.hold ? remaining : Math.min(10, remaining)
       const ev = motion.step(span)

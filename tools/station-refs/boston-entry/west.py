@@ -269,7 +269,7 @@ for ids in [(8650520, 1328696701, 26404831), (8650886, 931394069)]:
 
 print('Road crossings', len(cross), 'missing', cross.keys()-ways.keys())
 clearings = {}
-tiles = [dict(leg='worcester', pack='r2-allston-viaduct', d=5500)]
+tiles = [dict(leg='west', pack='r2-allston-viaduct', d=5500)]
 (folder/'r2-allston-viaduct.json').write_text(json.dumps(viaduct, separators=(',', ':')))
 for d, rows in parts.items():
     assert rows, d
@@ -287,7 +287,7 @@ for d, rows in parts.items():
     clearings[pack] = ground
     plan = dict(colours=['#'+v for v in palette], beams=rows)
     (folder/(pack+'.json')).write_text(json.dumps(plan, separators=(',', ':'))+'\n')
-    tiles.append(dict(leg='worcester', pack=pack, d=d))
+    tiles.append(dict(leg='west', pack=pack, d=d))
     print(pack, len(rows))
 (folder/'tiles.json').write_text(json.dumps(tiles))
 (folder/'westGround.json').write_text(json.dumps(clearings, separators=(',', ':'))+'\n')

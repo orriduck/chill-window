@@ -15,7 +15,7 @@ import { HouseFootprints, legHousesNear, setLegHouses } from '../../world/statio
 import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
 import { WorldSpline } from '../../world/WorldSpline'
 
-const legs = [['worcester', WEST], ['north', NORTH], ['coast', COAST]] as const
+const legs = [['west', WEST], ['north', NORTH], ['coast', COAST]] as const
 const drawn = (houses: TownHouse[]) => houses.filter(h => h.lengthM > 0)
 
 describe('real towns beside the line Boston–Portland', () => {
@@ -30,15 +30,15 @@ describe('real towns beside the line Boston–Portland', () => {
   it.each(legs)('places the towns of the %s leg at their stations', (leg, data) => {
     const houses = drawn(decodeTowns(data)), sites = portlandStationSites.filter(site => (site.coast ? 'coast' : site.leg) === leg && site.pack)
     if (leg === 'coast') expect(sites.map(s => s.pack)).toEqual(['r2-freeport', 'r2-brunswick'])
-    else expect(sites.length).toBeGreaterThan(10)
+    else expect(sites.length).toBeGreaterThan(leg === 'west' ? 1 : 10)
     const near = sites.map(site => houses.filter(h => Math.abs(h.past + site.d) < 1000).length)
     // Wells lies in the woods, and the map has few houses there.
     expect(sites.filter((site, i) => near[i] < 60).map(site => site.pack)).toEqual(leg === 'north' ? ['r2-wells'] : [])
   })
 
-  it.each([['worcester', WEST_ROADS], ['north', NORTH_ROADS], ['coast', COAST_ROADS]] as const)('ends every street of the %s leg before the bed, and leaves the streets of a station to the station', (leg, data) => {
+  it.each([['west', WEST_ROADS], ['north', NORTH_ROADS], ['coast', COAST_ROADS]] as const)('ends every street of the %s leg before the bed, and leaves the streets of a station to the station', (leg, data) => {
     const all = decodeRoads(data), sites = portlandStationSites.filter(s => (s.coast ? 'coast' : s.leg) === leg && s.groundFit)
-    expect(all.roads.length).toBeGreaterThan(leg === 'coast' ? 1000 : 5000)
+    expect(all.roads.length).toBeGreaterThan(leg === 'north' ? 5000 : 500)
     const faults: string[] = []
     for (const road of all.roads) for (const [i, [past, side]] of road.points.entries()) {
       if (Math.abs(side) - road.halfM < (side > 0 ? 10 : 6)) faults.push(`bed ${past} ${side}`)
@@ -46,7 +46,7 @@ describe('real towns beside the line Boston–Portland', () => {
       if (sites.some(site => Math.abs(past + site.d) < 320 && Math.abs(side) < 130)) faults.push(`station ${past} ${side}`)
     }
     expect(faults.slice(0, 5)).toEqual([])
-    const [from, to] = leg === 'coast' ? [169_000, 170_000] : [-20_000, -19_000], near = roadsBetween(all, from, to)
+    const [from, to] = leg === 'coast' ? [185_000, 186_000] : leg === 'west' ? [-4_000, -3_000] : [20_000, 21_000], near = roadsBetween(all, from, to)
     expect(new Set(near)).toEqual(new Set(all.roads.filter(road => road.from < to && road.to >= from)))
   })
 

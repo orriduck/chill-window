@@ -142,6 +142,8 @@ A line file needs a survey for the whole leg. A stop file needs only fine ground
 
 - Where the rail lies on the ground, its height is the ground model.
 - On a bridge the ground model gives the street. Take the low part of the **surface** model there: the deck without trains and wires. A bridge under 120 m gets a straight grade.
+- **In the USA** the ground tiles of USGS 3DEP cover every line. [`line.py`](../../../tools/station-refs/portland/line.py), [`ground.py`](../../../tools/station-refs/portland/ground.py) and [`features.py`](../../../tools/station-refs/portland/features.py) made Boston to Portland in 2 minutes: the way on the map, the rail and ground every 25 m, then bridges, level crossings and water.
+- **Check it:** `npm run check:heights` compares every open leg with the ground of AWS Terrain Tiles in 3 s. Run it with `-- --fetch` after a line moved or opened.
 - A new source needs `ground_at(station, points, layer)` with the layers `dgm` (ground) and `dom` (surface).
 - The result is **estimated**. Write so in the card, with the difference between raw and smoothed height. A survey replaces it later.
 
@@ -212,7 +214,7 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 
 ## Still open
 
-1. Boston to Portland has no decks and no openings after its kits. `legcrossings.py` needs fine ground tiles for that line; the builder is ready.
+1. Boston to Portland has no road bridges over the line after its kits. `legcrossings.py` needs fine ground tiles for that line; the builder is ready.
 2. `legcrossings.py` leaves out a street under the line with less than 1.6 m of height.
 3. The land beside a line loads at the start: about 12 KB gzip for each 80 km. Give each new line `scape.lazy`.
 4. Switzerland and Austria have an `EdgeStyle`. Each other country needs one from a cab video.

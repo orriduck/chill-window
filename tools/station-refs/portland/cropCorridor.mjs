@@ -15,10 +15,10 @@ try {
   const { levels } = decodeStationKitTerrain(JSON.parse(readFileSync('public/stations/boston-south.terrain.json', 'utf8')))
   const cos = Math.cos(AZIMUTH), sin = Math.sin(AZIMUTH)
   const within = (d) => {
-    const at = portlandGeometry.position('worcester', d)
+    const at = portlandGeometry.position('west', d)
     return (x, z) => levelAt(levels, at.z + z * cos - x * sin, at.x + x * cos + z * sin) !== null
   }
-  const near = (file) => JSON.parse(readFileSync('src/world/boston/portland/' + file, 'utf8')).filter(site => site.pack && site.leg === 'worcester' && site.d > 0 && site.d < 2_500)
+  const near = (file) => JSON.parse(readFileSync('src/world/boston/portland/' + file, 'utf8')).filter(site => site.pack && site.leg === 'west' && site.d > 0 && site.d < 2_500)
   for (const { pack, d } of near('westCorridor.json')) {
     const plan = JSON.parse(readFileSync(PLANS + pack + '.json', 'utf8')), inside = within(d), count = plan.beams.length
     plan.beams = plan.beams.filter(([, x, z, u, v]) => !inside((x + u) / 2_000, (z + v) / 2_000))

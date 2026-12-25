@@ -1,8 +1,8 @@
 {
   "from": "boston-south",
   "to": "portland-me",
-  "legM": 310992,
+  "legM": 193927,
   "openSide": 0,
   "leadM": 0,
-  "railCredit": "© OpenStreetMap contributors (ODbL). Boston track 4 to the Portland platform centre via Worcester, 2 × stop − end in src/world/boston/portland/geometry.ts."
+  "railCredit": "© OpenStreetMap contributors (ODbL). Boston track 4 to the Portland platform centre via Allston and Reading, 2 × stop − end in src/world/boston/portland/geometry.ts."
 }

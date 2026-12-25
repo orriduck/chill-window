@@ -129,7 +129,7 @@ export function needsRails(dir, stations, legs) {
 }
 
 /**
- * The Downeaster legs on the rails of the game. From Boston the train goes by Worcester. North of Portland it doubles
+ * The Downeaster legs on the rails of the game. From Boston the train changes ends at Allston and goes by Reading. North of Portland it doubles
  * back south of the platform before it takes the main line.
  */
 export function downeaster(from) {
@@ -140,9 +140,9 @@ export function downeaster(from) {
     return coast.slice(locate(coast, 2446574840), locate(coast, 2702928772) + 1)
       .map(([, lat, lon]) => [lon, lat])
   }
-  const { north, west, fork: worcester } = data('plan')
+  const { north, west, fork: allston } = data('plan')
   if (from === 'boston-south') {
-    return [...data('common').west.points, ...west.slice(1, locate(west, worcester)), ...north.slice(0, locate(north, 2702922008) + 1)]
+    return [...data('common').west.points, ...west.slice(1, locate(west, allston)), ...north.slice(0, locate(north, 2702922008) + 1)]
       .map(([, lat, lon]) => [lon, lat])
   }
   const fork = locate(north, coast[0][0])

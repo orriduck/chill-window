@@ -736,7 +736,7 @@ export class Engine {
   }
 
   private portlandMotionClass: typeof PortlandMotion | null = null
-  private portlandLeg: 'worcester' | 'north' | null = null
+  private portlandLeg: 'west' | 'north' | null = null
 
   /** The real place of the train. The Portland line is not at the same distance on the world loop. */
   private locationAt(s: number): GlobalLocationSample {

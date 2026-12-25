@@ -14,7 +14,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     to: 'portland-me',
     openSide: 0,
     leadM: 0,
-    legM: 310992
+    legM: 193927
   },
   {
     id: 'freeport-brunswick',

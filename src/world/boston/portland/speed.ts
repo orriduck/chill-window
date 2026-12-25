@@ -8,8 +8,8 @@ const STEP_M = 10
 // The line speed is a choice for the ride, not the real limit: REFERENCES.md, "Boston to Portland line speeds".
 export const PORTLAND_MAX_MS = 200 / 3.6
 const STEADY_MS = 160 / 3.6
-/** The freight line from Worcester to Lowell Junction keeps the steady speed. */
-const FREIGHT_END_D = -13_400
+/** The Grand Junction crosses the streets of Cambridge on the level up to here. */
+const GRAND_JUNCTION_END_D = 600, GRAND_JUNCTION_MS = 50 / 3.6
 const PASSING_REACH_M = 300
 /** The train goes faster than the steady speed only where it can hold the top speed this long. */
 const FAST_M = 1_500
@@ -26,8 +26,8 @@ function build(leg: Leg) {
   const sites = portlandStationSites.filter(site => site.leg === leg)
   const track = Array.from({ length: count }, (_, i) => {
     const d = start + i * STEP_M
-    const steady = (leg === 'north' && d > FREIGHT_END_D) || sites.some(site => Math.abs(d - site.d) < PASSING_REACH_M)
-    return Math.min(curves[i + margin], steady ? STEADY_MS : PORTLAND_MAX_MS)
+    const steady = sites.some(site => Math.abs(d - site.d) < PASSING_REACH_M)
+    return Math.min(curves[i + margin], leg === 'north' && d > GRAND_JUNCTION_END_D ? GRAND_JUNCTION_MS : steady ? STEADY_MS : PORTLAND_MAX_MS)
   })
 
   // A limit holds until the last car is clear of it.
@@ -46,7 +46,7 @@ function build(leg: Leg) {
   // Curves and train clearance are shared. Braking and time to go depend on the leading cab.
   const out = envelope(start, squared, leg === 'north')
   // On the way back start braking before the shared Tower 1 throat.
-  if (leg === 'worcester') {
+  if (leg === 'west') {
     for (let i = 0; i * STEP_M <= split; i++)
       squared[i] = Math.min(squared[i], (bostonLimit(SOUTH_S - i * STEP_M) / 3.6) ** 2)
   }
@@ -77,7 +77,7 @@ function envelope(start: number, limits: Float64Array, decreasing: boolean) {
   return { start, count, squared, seconds }
 }
 
-const profiles = { worcester: build('worcester'), north: build('north') }
+const profiles = { west: build('west'), north: build('north') }
 
 function sample(leg: Leg, d: number, values: 'squared' | 'seconds', back: boolean): number {
   const profile = profiles[leg][back ? 'back' : 'out']

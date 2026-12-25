@@ -7,8 +7,10 @@ import { SOUTH_S } from '../BostonService'
 import { crossingPoint, portlandGeometry } from './geometry'
 import { portlandStationSites } from './route'
 import type { Leg } from './track'
+import type { LineFeature } from './lineStructures'
 import type { CorridorPlan, RailRow, StationPlan } from './stationPlan'
 import coastFeatures from './coastFeatures.json'
+import northFeatures from './northFeatures.json'
 import westCorridor from './westCorridor.json'
 
 /** Side tracks of a station model, as x, z points in its frame. */
@@ -32,24 +34,26 @@ const AZIMUTH = 20.321733 * Math.PI / 180
 const BUILD_SLICE_MS = 3
 const LOAD_DISTANCE_M = 760
 const KEEP_DISTANCE_M = 870
-/** A stop this close to the switch at Worcester stays while the train changes ends and leaves on the other leg. */
+/** A stop this close to the switch at Allston stays while the train changes ends and leaves on the other leg. */
 const FORK_SITE_M = 1_500
 const FORK_LOAD_M = 1_900
 const FORK_KEEP_M = 2_600
 // Fixed scenery only. These tiles must never become stops, speed controls or spline anchors.
-const coastSites = coastFeatures.map((feature, i) => ({
-  leg: 'north', coast: true, pack: 'coast-' + i, d: portlandGeometry.junction - feature.at, feature,
-}))
-const scenery = [...portlandStationSites, ...westCorridor, ...coastSites]
-type Site = Pick<(typeof portlandStationSites)[number], 'd' | 'leg' | 'pack' | 'coast'> & { feature?: typeof coastFeatures[number] }
-const armOf = (site: Site): Leg => site.coast ? 'worcester' : site.leg as Leg
+const works = [
+  ...coastFeatures.map((feature, i) => ({ leg: 'north', coast: true, pack: 'coast-' + i, d: portlandGeometry.junction - feature.at, feature })),
+  ...northFeatures.map((feature, i) => ({ leg: 'north', coast: false, pack: 'north-' + i, d: portlandGeometry.toe - feature.at, feature })),
+]
+/** `at` is the x and z of a model that keeps its surveyed place beside another track. */
+type Site = Pick<(typeof portlandStationSites)[number], 'd' | 'leg' | 'pack' | 'coast'> & { feature?: LineFeature; at?: number[] }
+const scenery: Site[] = [...portlandStationSites, ...westCorridor, ...works]
+const armOf = (site: Site): Leg => site.coast ? 'west' : site.leg as Leg
 type Footprints = { footprints: HouseFootprints; ground: HouseFootprints; tracks?: number[][] }
 type Slot = { site: Site; root?: Group; unbind?: () => void; footprints?: HouseFootprints; ground?: HouseFootprints }
 type Bind = (id: string, root: Object3D) => () => void
 
 /** The rail beside a station in the frame of its model: x west, z north. */
 export function stationRail(site: Site, reach = 330): { rows: RailRow[]; first: number } {
-  const leg = site.leg as 'worcester' | 'north', c = Math.cos(AZIMUTH), s = Math.sin(AZIMUTH), atD = (d: number) => site.coast ? portlandGeometry.coastPosition(d) : portlandGeometry.position(leg, d), origin = atD(site.d)
+  const leg = site.leg as 'west' | 'north', c = Math.cos(AZIMUTH), s = Math.sin(AZIMUTH), atD = (d: number) => site.coast ? portlandGeometry.coastPosition(d) : portlandGeometry.position(leg, d), origin = atD(site.d)
   const end = site.coast ? portlandGeometry.coastEnd : leg === 'north' ? portlandGeometry.toe - portlandGeometry.arm.at(-1)!.s : 0
   const first = -reach, last = Math.floor(Math.min(reach, site.d - end - 1))
   const at = (along: number): [number, number] => {
@@ -134,12 +138,8 @@ async function loadModel(url: string) {
 async function load(site: Site, spline: WorldSpline): Promise<{ root: Group; corridor?: Record<string, number[][]> } & Partial<Footprints>> {
   const id = site.pack!, plan = plans[`./stationPlans/${id}.json`]
   if (site.feature) {
-    const { buildCoastStructure } = await import('./coastStructures')
-    const { root, clear } = buildCoastStructure(id, site.d, site.feature)
-    if (site.feature.width) return { root }
-    const { add, ...prints } = clearings(site, spline)
-    for (const ring of clear) add(ring, true)
-    return { root, ...prints }
+    const { buildLineStructure } = await import('./lineStructures')
+    return { root: buildLineStructure(id, site.d, site.feature, site.coast === true) }
   }
   if (plan) {
     const url = models[`./stationModels/${id}.frontage.glb`]
@@ -193,17 +193,24 @@ function within(site: Site, route: Route, loadM: number, forkM: number): boolean
   }
   if (site.coast) return false
   const past = portlandGeometry.toe - site.d
-  if (past > FORK_SITE_M || past < 0) return site.leg === route.leg && Math.abs(route.distance - site.d) <= loadM
+  if (past < 0) return Math.abs(route.distance - site.d) <= loadM
+  if (past > FORK_SITE_M) return site.leg === route.leg && Math.abs(route.distance - site.d) <= loadM
   return (site.leg === route.leg ? Math.abs(route.distance - site.d) : Math.abs(route.distance - portlandGeometry.toe) + past) <= forkM
 }
-const siteAnchor = (site: Site, route: Route, spline: WorldSpline) => route.onLeg(armOf(site), () => spline.sampleLocal(SOUTH_S - site.d).pos)
+const siteAnchor = (site: Site, route: Route, spline: WorldSpline) => {
+  const { pos } = route.onLeg(armOf(site), () => spline.sampleLocal(SOUTH_S - site.d))
+  if (!site.at) return pos
+  const [x, z] = site.at
+  return spline.fromSurvey(x, z, pos)
+}
 
 export class PortlandStationScenes {
   private readonly slots = new Map<string, Slot>()
   private readonly retryAt = new Map<string, number>()
   private route: Route | null = null
   private corridor: Slot[] = []
-  private crossings: Slot[] = []
+  private clear: Slot[] = []
+  private lines = ''
 
   update(parent: Group, spline: WorldSpline, bind: Bind | null): void {
     const route = spline.portland
@@ -211,21 +218,28 @@ export class PortlandStationScenes {
       this.corridor = []
       this.clearTrees(route)
     }
-    // Road footprints remain fixed as their meshes enter and leave view.
+    // Road and water footprints remain fixed as their meshes enter and leave view.
+    // Both legs at Allston run beside the Charles.
     // Publishing each one separately rebuilt the entire station grass ring.
-    if (route?.atPortlandFork && (!this.crossings.length || route !== this.route)) {
-      this.crossings = coastSites.flatMap(site => {
-        if (!site.feature.width) return []
+    const lines = !route ? '' : route.atPortlandFork ? 'coast' : 'north'
+    if (lines && (lines !== this.lines || route !== this.route)) {
+      this.clear = works.flatMap(site => {
+        const { width, angle, water } = site.feature as LineFeature
+        if (!(width || water) || (site.coast && lines === 'north')) return []
         const { add, ...prints } = clearings(site, spline)
-        const at = crossingPoint(site.feature.angle), half = site.feature.width / 2
-        add([...at(-24, half), ...at(24, half), ...at(24, -half), ...at(-24, -half)], true)
+        if (water) add(water.flat(), true)
+        else {
+          const at = crossingPoint(angle!), half = width! / 2
+          add([...at(-24, half), ...at(24, half), ...at(24, -half), ...at(-24, -half)], true)
+        }
         return [{ site, ...prints }]
       })
       this.clearTrees(route)
-    } else if (!route?.atPortlandFork && this.crossings.length) {
-      this.crossings = []
+    } else if (!lines && this.clear.length) {
+      this.clear = []
       this.clearTrees(route)
     }
+    this.lines = lines
     for (const [id, slot] of this.slots) {
       if (!route || !within(slot.site, route, KEEP_DISTANCE_M, FORK_KEEP_M)) {
         this.remove(id, slot)
@@ -288,10 +302,10 @@ export class PortlandStationScenes {
 
   private clearTrees(route: Route | null): void {
     this.route = route
-    const near = [...this.corridor, ...this.crossings, ...this.slots.values()].filter(slot => slot.footprints)
+    const near = [...this.corridor, ...this.clear, ...this.slots.values()].filter(slot => slot.footprints)
     // A station and the roads on either side can occupy the same tree block.
     const at = (key: 'footprints' | 'ground') => (from: number, to: number) => {
-      const hits = near.filter(({ site }) => armOf(site) === route?.leg && SOUTH_S - site.d > from - 400 && SOUTH_S - site.d < to + 400)
+      const hits = near.filter(({ site }) => (armOf(site) === route?.leg || (site.feature?.water && !site.coast)) && SOUTH_S - site.d > from - 400 && SOUTH_S - site.d < to + 400)
         .map(slot => slot[key]!)
       if (hits.length < 2) return hits[0] ?? null
       return {
@@ -304,9 +318,9 @@ export class PortlandStationScenes {
 
   dispose(): void {
     for (const [id, slot] of this.slots) this.remove(id, slot)
-    if (this.corridor.length || this.crossings.length) {
+    if (this.corridor.length || this.clear.length) {
       this.corridor = []
-      this.crossings = []
+      this.clear = []
       this.clearTrees(null)
     }
     this.retryAt.clear()

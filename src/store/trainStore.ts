@@ -73,7 +73,9 @@ export function appendUniqueStationStamp(
   return [...visitedIds, stationId]
 }
 
-export const PORTLAND_ROUTE_ID = 'worcester-barber-ptc-v1'
+export const PORTLAND_ROUTE_ID = 'allston-reading-ptc-v1'
+/** Rides by Worcester. Their line is the line of today from Lowell Junction on, and was this much longer up to there. */
+const WORCESTER_ROUTE_ID = 'worcester-barber-ptc-v1', LOWELL_JUNCTION_D = -13_593, WORCESTER_LONGER_M = 15_994.1
 export type PortlandStage = 'launch' | 'west' | 'secured' | 'changed' | 'north' | 'end' | 'spur' | 'coastTurn' | 'coast' | 'freeport' | 'extension' | 'brunswick' | 'freBack' | 'ptcBack'
 
 interface BostonMotionProgress {
@@ -120,13 +122,22 @@ export function loadPersistedJourneyProgress(
     const visited = Array.isArray(parsed.visitedStationIds)
       ? parsed.visitedStationIds.filter((id): id is string => typeof id === 'string' && id.length > 0 && id !== 'bangor')
       : ['zurich-hb']
+    const byWorcester = (parsed.boston?.route as string | undefined) === WORCESTER_ROUTE_ID
+    if (byWorcester) parsed.boston!.route = PORTLAND_ROUTE_ID
     const boston = parsed.boston?.route === 'south-nec-v1' || parsed.boston?.route === PORTLAND_ROUTE_ID
       ? parsed.boston
       : undefined
-    const routeDistanceM = Math.round(fromSavedM(parsed.routeDistanceM, boston !== undefined) * 10) / 10
+    let routeDistanceM = Math.round(fromSavedM(parsed.routeDistanceM, boston !== undefined) * 10) / 10
+    let onRetiredLine = false
+    if (byWorcester && boston?.route === PORTLAND_ROUTE_ID) {
+      if (boston.d < LOWELL_JUNCTION_D) {
+        boston.d -= WORCESTER_LONGER_M
+        routeDistanceM = Math.round((routeDistanceM + WORCESTER_LONGER_M) * 10) / 10
+      } else onRetiredLine = boston.stage !== 'launch'
+    }
     const oldBostonPastSharedApproach = boston?.route === 'south-nec-v1' &&
       (routeDistanceM > SOUTH_S || SOUTH_S - routeDistanceM >= 850)
-    const restore = oldBostonPastSharedApproach || (!boston && retiredBostonDistance(routeDistanceM))
+    const restore = oldBostonPastSharedApproach || onRetiredLine || (!boston && retiredBostonDistance(routeDistanceM))
     return {
       ...(restore ? { restoredAtBoston: true } : {}),
       ...(boston && !restore ? { boston } : {}),
