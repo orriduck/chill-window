@@ -23,16 +23,17 @@ The rider sits in a closed, quiet cabin. Sound must tell where the train is and 
 | --- | --- |
 | `src/audio/Soundscape.ts` | The node graph, `update()` once per frame, the 2.5 s look-ahead scheduler, chimes, foley, music |
 | `src/audio/audioEntryControl.ts` | The entry click, `?mute=1`, sliders that try again after a refused start |
-| `src/audio/radioChannels.ts` | The four background tracks |
+| `src/audio/radioChannels.ts` | On-demand background music track list (`Glass and Iron`) |
 | `src/core/Engine.ts` | Fills one reused `TrainAudioMotion` per frame. The only place that reads the world for sound |
 | `src/stations/StationMotion.ts` | Speed, acceleration, phase, distance to the stop |
 
 `Soundscape.ts` is long. Put a new sound source in its own file in `src/audio/`: a pure function from `TrainAudioMotion` to plain numbers, and a small class for the nodes.
 
-## 1. Native Web Audio only
+## 1. Native Web Audio for train & world sounds
 
-- No Tone.js, Howler or any other audio library. No WASM. No audio file, also not as base64.
-- Make every sound from oscillators, seeded noise and filters. A seeded sound is the same in each run and can be tested.
+- No Tone.js, Howler or any other audio library. No WASM.
+- Make every train, space, rain, creak, chime and foley sound from oscillators, seeded noise and filters. Zero audio files for effects or ambience, and never base64.
+- **Background music exception:** owner-provided music tracks live under `public/audio/` (currently `glass-and-iron.mp3`), routed through `withAssetVersion()` and `HTMLAudioElement` -> `MediaElementAudioSourceNode` -> `radioBus` -> `interiorPresenceFilter` -> master compressor/limiter. Fetch strictly on demand only after the rider toggles a track on (never before entry click, never in Initial JS, never in shared boot assets).
 - Build nodes once in `startGraph()`. Per frame, only move `AudioParam`s with `setTargetAtTime`. No node and no object per frame.
 - One-shot sounds make their own nodes, stop them, and let them go. Give each kind a shortest gap between two sounds.
 - The scheduler runs on `setInterval`, never on `requestAnimationFrame`: the ride goes on in a hidden tab.

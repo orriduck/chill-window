@@ -10,8 +10,8 @@ function storage() {
 describe('saved journey compatibility', () => {
   it('restores the route, unique passport stamps and selected music after reload', () => {
     const disk = storage()
-    savePersistedJourneyProgress({ routeDistanceM: 12_345.678, visitedStationIds: ['zurich-hb', 'sargans', 'zurich-hb'], backgroundTrack: 'alpine-rhodes' }, disk)
-    expect(loadPersistedJourneyProgress(disk)).toEqual({ routeDistanceM: 12_345.7, visitedStationIds: ['zurich-hb', 'sargans'], backgroundTrack: 'alpine-rhodes' })
+    savePersistedJourneyProgress({ routeDistanceM: 12_345.678, visitedStationIds: ['zurich-hb', 'sargans', 'zurich-hb'], backgroundTrack: 'glass-and-iron' }, disk)
+    expect(loadPersistedJourneyProgress(disk)).toEqual({ routeDistanceM: 12_345.7, visitedStationIds: ['zurich-hb', 'sargans'], backgroundTrack: 'glass-and-iron' })
     savePersistedJourneyProgress({ routeDistanceM: 12_346, visitedStationIds: ['sargans'], backgroundTrack: null }, disk)
     expect(loadPersistedJourneyProgress(disk)?.backgroundTrack).toBeNull()
   })
@@ -24,7 +24,7 @@ describe('saved journey compatibility', () => {
     }
     expect(read({ routeDistanceM: 2400 })).toEqual({ routeDistanceM: 2400, visitedStationIds: ['zurich-hb'], backgroundTrack: null })
     expect(read({ routeDistanceM: 2400, visitedStationIds: ['', 17, 'sargans', 'sargans'], backgroundTrack: 'warm-rhodes' }))
-      .toEqual({ routeDistanceM: 2400, visitedStationIds: ['sargans'], backgroundTrack: 'alpine-rhodes' })
+      .toEqual({ routeDistanceM: 2400, visitedStationIds: ['sargans'], backgroundTrack: 'glass-and-iron' })
     for (const value of [null, {}, { routeDistanceM: -1 }, { routeDistanceM: '2400' }]) expect(read(value)).toBeNull()
     expect(loadPersistedJourneyProgress({ getItem: () => '{' })).toBeNull()
   })

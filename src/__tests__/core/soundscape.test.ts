@@ -108,12 +108,19 @@ class FakeAudioContext {
   }
 
   public createdPanners: FakeAudioNode[] = []
+  public createdMediaSources: FakeAudioNode[] = []
   public createStereoPanner() {
     const panner = Object.assign(new FakeAudioNode(), {
       pan: createFakeParam(0)
     })
     this.createdPanners.push(panner)
     return panner
+  }
+
+  public createMediaElementSource(_el: unknown) {
+    const src = new FakeAudioNode()
+    this.createdMediaSources.push(src)
+    return src
   }
 
   public createConvolver() {
@@ -195,15 +202,51 @@ const origWindow = (globalThis as Record<string, unknown>).window
 const origDocument = (globalThis as Record<string, unknown>).document
 const origAudioContext = (globalThis as Record<string, unknown>).AudioContext
 
+interface FakeAudioElement {
+  src: string
+  loop: boolean
+  preload: string
+  paused: boolean
+  playCalls: number
+  pauseCalls: number
+  play: () => Promise<void>
+  pause: () => void
+}
+
 function installFakeWebAudio(): {
   getLastCtx: () => FakeAudioContext | null
+  getCreatedAudioElements: () => FakeAudioElement[]
   setDocumentHidden: (hidden: boolean) => void
   getVisibilityListenersCount: () => number
 } {
   let lastCtx: FakeAudioContext | null = null
+  const createdAudio: FakeAudioElement[] = []
   const visListeners = new Set<() => void>()
   const fakeDoc = {
     hidden: false,
+    createElement(tag: string) {
+      if (tag === 'audio') {
+        const el: FakeAudioElement = {
+          src: '',
+          loop: false,
+          preload: '',
+          paused: true,
+          playCalls: 0,
+          pauseCalls: 0,
+          play: async () => {
+            el.paused = false
+            el.playCalls += 1
+          },
+          pause: () => {
+            el.paused = true
+            el.pauseCalls += 1
+          }
+        }
+        createdAudio.push(el)
+        return el
+      }
+      return {}
+    },
     addEventListener(type: string, fn: () => void) {
       if (type === 'visibilitychange') visListeners.add(fn)
     },
@@ -217,12 +260,15 @@ function installFakeWebAudio(): {
   } as unknown as typeof AudioContext
   ;(globalThis as Record<string, unknown>).window = {
     setInterval: globalThis.setInterval.bind(globalThis),
-    clearInterval: globalThis.clearInterval.bind(globalThis)
+    clearInterval: globalThis.clearInterval.bind(globalThis),
+    setTimeout: globalThis.setTimeout.bind(globalThis),
+    clearTimeout: globalThis.clearTimeout.bind(globalThis)
   }
   ;(globalThis as Record<string, unknown>).document = fakeDoc
   ;(globalThis as Record<string, unknown>).AudioContext = Ctor
   return {
     getLastCtx: () => lastCtx,
+    getCreatedAudioElements: () => createdAudio,
     setDocumentHidden(hidden: boolean) {
       fakeDoc.hidden = hidden
       for (const fn of visListeners) fn()
@@ -251,9 +297,9 @@ afterEach(() => {
 })
 
 describe('Swiss / Nordic High-Speed Express Cabin Soundscape', () => {
-  it('starts with train sound only and treats the four background tracks as exclusive toggles with calm fades', async () => {
+  it('starts with train sound only and loads the background track on demand with calm fades', async () => {
     vi.useFakeTimers()
-    const { getLastCtx } = installFakeWebAudio()
+    const { getLastCtx, getCreatedAudioElements } = installFakeWebAudio()
 
     const s = new Soundscape()
     await s.unlockAndUnmute(0.76, 0.56)
@@ -264,40 +310,60 @@ describe('Swiss / Nordic High-Speed Express Cabin Soundscape', () => {
     expect(off.radioBusTargetGain).toBe(0)
     expect(off.focusMusicNoteCount).toBe(0)
     expect(off.masterTargetGain).toBeGreaterThan(0)
+    expect(getCreatedAudioElements()).toHaveLength(0)
 
     ctx.currentTime += 3
     vi.advanceTimersByTime(FOCUS_SCHEDULER_INTERVAL_MS * 4)
-    expect(s.getTopologyDiagnostics().focusMusicNoteCount).toBe(0)
+    expect(getCreatedAudioElements()).toHaveLength(0)
 
-    const oscBeforeTrack = ctx.createdOscillators.length
-    s.setRadioChannel('nocturne-strings')
+    s.setRadioChannel('glass-and-iron')
     const on = s.getTopologyDiagnostics()
-    expect(on.radioChannel).toBe('nocturne-strings')
+    expect(on.radioChannel).toBe('glass-and-iron')
     expect(on.radioBusTargetGain).toBeCloseTo(0.56)
-    expect(on.focusMusicNoteCount).toBeGreaterThan(0)
+    const created = getCreatedAudioElements()
+    expect(created).toHaveLength(1)
+    const el = created[0]
+    expect(el.loop).toBe(true)
+    expect(el.preload).toBe('none')
+    expect(el.src).toMatch(/^\/audio\/glass-and-iron\.mp3\?h=[0-9a-f]{8}$/)
+    expect(el.paused).toBe(false)
+    expect(el.playCalls).toBe(1)
 
-    const firstNoteAt = Math.min(...ctx.createdOscillators.slice(oscBeforeTrack).map((o) => o.startedAt ?? Infinity))
-    expect(firstNoteAt).toBeGreaterThanOrEqual(ctx.currentTime + BACKGROUND_FADE_IN_SEC * 0.5 - 1e-6)
+    const trackGain = ctx.createdMediaSources[0].connections[0] as FakeAudioNode & { gain: FakeAudioParam }
+    const fadeIn = trackGain.gain.history.find((h) => h.op === 'linear')
+    expect(fadeIn?.time).toBeCloseTo(ctx.currentTime + BACKGROUND_FADE_IN_SEC)
 
+    // Toggling off fades out and pauses after BACKGROUND_FADE_OUT_SEC
     s.setRadioChannel(null)
     const offAgain = s.getTopologyDiagnostics()
     expect(offAgain.radioChannel).toBeNull()
     expect(offAgain.radioBusTargetGain).toBe(0)
-    const sounding = ctx.createdOscillators.filter((o) => o.stoppedAt !== null && o.stoppedAt > ctx.currentTime)
-    for (const o of sounding) expect(o.stoppedAt!).toBeLessThanOrEqual(ctx.currentTime + BACKGROUND_FADE_OUT_SEC + 1e-6)
-    const notes = offAgain.focusMusicNoteCount
-    ctx.currentTime += 3
-    vi.advanceTimersByTime(FOCUS_SCHEDULER_INTERVAL_MS * 4)
-    expect(s.getTopologyDiagnostics().focusMusicNoteCount).toBe(notes)
+    expect(el.paused).toBe(false)
+    vi.advanceTimersByTime(Math.round(BACKGROUND_FADE_OUT_SEC * 1000))
+    expect(el.paused).toBe(true)
+    expect(el.pauseCalls).toBe(1)
+
+    // Re-enabling before fade finishes cancels the pending pause and reuses the same element
+    s.setRadioChannel('glass-and-iron')
+    expect(getCreatedAudioElements()).toHaveLength(1)
+    expect(el.paused).toBe(false)
+    s.setRadioChannel(null)
+    vi.advanceTimersByTime(Math.round(BACKGROUND_FADE_OUT_SEC * 500))
+    s.setRadioChannel('glass-and-iron')
+    vi.advanceTimersByTime(Math.round(BACKGROUND_FADE_OUT_SEC * 1000))
+    expect(el.paused).toBe(false)
 
     s.dispose()
+    expect(el.paused).toBe(true)
   })
 
-  it('saves the background track with the ride and reads it back', () => {
+  it('saves the background track with the ride, migrates retired ids, and reads it back', () => {
     const mem = new Map<string, string>()
     const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) }
-    savePersistedJourneyProgress({ routeDistanceM: 1200, visitedStationIds: ['zurich-hb'], backgroundTrack: 'alpine-rhodes' }, storage)
-    expect(loadPersistedJourneyProgress(storage)?.backgroundTrack).toBe('alpine-rhodes')
+    savePersistedJourneyProgress({ routeDistanceM: 1200, visitedStationIds: ['zurich-hb'], backgroundTrack: 'glass-and-iron' }, storage)
+    expect(loadPersistedJourneyProgress(storage)?.backgroundTrack).toBe('glass-and-iron')
+    storage.setItem('chill-window:journey-progress:v2', JSON.stringify({ routeDistanceM: 1250, visitedStationIds: ['zurich-hb'], backgroundTrack: 'alpine-rhodes' }))
+    expect(loadPersistedJourneyProgress(storage)?.backgroundTrack).toBe('glass-and-iron')
     savePersistedJourneyProgress({ routeDistanceM: 1300, visitedStationIds: ['zurich-hb'], backgroundTrack: null }, storage)
     expect(loadPersistedJourneyProgress(storage)?.backgroundTrack).toBeNull()
     savePersistedJourneyProgress({ routeDistanceM: 1400, visitedStationIds: ['zurich-hb'] }, storage)

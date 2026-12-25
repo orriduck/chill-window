@@ -3,7 +3,7 @@ import { useTrainStore } from '../store/trainStore'
 import { LEG_WAIT_COUNT_SEC } from '../stations/StationMotion'
 import type { ActiveDrawer, CameraMode, CarriageId, StationPhase, WeatherPreset } from '../store/trainStore'
 import type { RegionId } from '../world/regions/RegionSpec'
-import type { RadioChannelId } from '../audio/radioChannels'
+import { getRadioChannelShortLabel, type RadioChannelId } from '../audio/radioChannels'
 import { GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
 import { getRegionSpec } from '../world/regions/RegionRegistry'
 import { countryPlate } from './PlacePanel'
@@ -51,13 +51,6 @@ const WEATHER_LABELS: Record<WeatherPreset, string> = {
 const WEATHER_ICONS = {
   clear: IconWeatherClear, night: IconWeatherNight, rain: IconWeatherRain,
   mist: IconWeatherMist, snow: IconWeatherSnow
-}
-
-const TRACK_SHORT_LABELS: Record<RadioChannelId, string> = {
-  'felt-piano': 'Piano',
-  'alpine-rhodes': 'Rhodes',
-  'nocturne-strings': 'Strings',
-  'minimalist-pulse': 'Pulse'
 }
 
 export function resolveSpeedFlipKey(speedKmh: number): string {
@@ -355,7 +348,7 @@ export const SolariBar: React.FC<SolariBarProps> = ({
   const audioStateText = audioMuted
     ? 'Off'
     : radioChannel
-      ? TRACK_SHORT_LABELS[radioChannel]
+      ? getRadioChannelShortLabel(radioChannel)
       : 'On'
   const AudioIcon = audioMuted ? IconAudioMuted : IconAudio
 
