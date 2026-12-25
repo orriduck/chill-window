@@ -100,8 +100,8 @@ export function lineMaterials(): { bed: THREE.Material; rail: THREE.Material; ti
   const bed = createTrackBedMaterial(mix(color(SLEEPER_PATTERN_COLOUR.timber), color(SLEEPER_PATTERN_COLOUR.concrete), attribute('aConcrete', 'float')), true), rail = createRailMaterial()
   bed.name = 'LineTrackBed'
   rail.name = 'LineTrackRail'
-  bed.emissiveNode = trainWindowSpillNode(4.6, 0.44)
-  rail.emissiveNode = trainWindowSpillNode(3.2, 0.56)
+  bed.emissiveNode = trainWindowSpillNode(8.0, 0.44)
+  rail.emissiveNode = trainWindowSpillNode(5.6, 0.52)
   return { bed, rail, timber: trackMaterials('timber').sleeper, concrete: trackMaterials('concrete').sleeper }
 }
 
@@ -111,12 +111,14 @@ export function trackMaterials(kind: SleeperKind): TrackMaterials {
   if (known) return known
   const library = getLoadedPbrLibrary(), set = clonePbrSetWithRepeat(kind === 'timber' ? library?.smokedWalnut : library?.archConcrete, 0.8, 0.8)
   const rail = createRailMaterial()
-  const made: TrackMaterials = {
-    bed: createTrackBedMaterial(SLEEPER_PATTERN_COLOUR[kind]),
-    ballast: createTrackBedMaterial(null),
-    rail,
-    sleeper: createSleeperMaterial({ color: kind === 'timber' ? TIMBER_SLEEPER_TINT : CONCRETE_SLEEPER_TINT, map: set.albedo, normalMap: set.normal })
-  }
+  const bed = createTrackBedMaterial(SLEEPER_PATTERN_COLOUR[kind])
+  const ballast = createTrackBedMaterial(null)
+  const sleeper = createSleeperMaterial({ color: kind === 'timber' ? TIMBER_SLEEPER_TINT : CONCRETE_SLEEPER_TINT, map: set.albedo, normalMap: set.normal })
+  bed.emissiveNode = trainWindowSpillNode(8.0, 0.44)
+  ballast.emissiveNode = trainWindowSpillNode(8.0, 0.44)
+  rail.emissiveNode = trainWindowSpillNode(5.6, 0.52)
+  sleeper.emissiveNode = trainWindowSpillNode(8.0, 0.36)
+  const made: TrackMaterials = { bed, ballast, rail, sleeper }
   for (const m of Object.values(made)) m.userData.shared = true
   materials.set(kind, made)
   return made

@@ -112,7 +112,7 @@ export const JUMP_CURTAIN_BUILD_BUDGET_MS = 12
 export const BOOT_BUILD_BUDGET_MS = 14
 const REVEAL_SECONDS = 2.5
 /** Distance beyond which small hero platform furniture (`hero_detail`) projects < 0.25 px and culls smoothly. */
-const HERO_DETAIL_CULL_M = 450
+const HERO_DETAIL_CULL_M = 750
 /** Chunks are centred on the stop: each ring of blocks inside 2 km is one draw call. */
 export const RING_B_CHUNK_M = 4_000
 export const RING_B_FAR_CHUNK_M = 4_000
@@ -132,9 +132,9 @@ export const KIT_ROAD_OUTER_SECTORS = 1
 /** Spatial chunk size (m) for unbaked fallback street geometry. */
 export const KIT_ROAD_OUTER_CHUNK_M = 1_500
 /** Distance beyond which sub-pixel 3D kit rail heads (< 0.35 px) defer to `StationKitMaterials`'s `railCov` shader. */
-export const KIT_RAIL_3D_CULL_M = 280
+export const KIT_RAIL_3D_CULL_M = 450
 /** Distance beyond which instanced city street furniture (`lamps`/`cars`/`bollards`/`signals`) culls cleanly. */
-export const KIT_STREET_PROP_CULL_M = 280
+export const KIT_STREET_PROP_CULL_M = 450
 const STREET_PROP_REPACK_STEP_M = 15
 const ROAD_MAX_DIST_M = 2_000
 const TRACK_MIN_LEFT = -12
@@ -663,7 +663,6 @@ export class StationSurroundingsSystem {
   /** The houses of the leg to Portland. Near Allston both legs have theirs. */
   readonly northTowns: LegTowns
   private lastTrainS = 0
-  private readonly tmpCentre = new THREE.Vector3()
   private roadIsolation: 0 | 1 | 2 = 0
   private booting = false
   private jumpCurtainActive = false
@@ -1631,9 +1630,22 @@ export class StationSurroundingsSystem {
     const cam = this.cameraPos
     this.updateStreetPropCulling(k, cam, false)
     for (const r of RING_IDS) for (const m of k.ringMeshes[r]) m.visible = this.ringOn[r]
-    const lx = cam ? cam.x - k.group.position.x : 0
-    const ly = cam ? cam.y - k.group.position.y : 0
-    const lz = cam ? cam.z - k.group.position.z : 0
+    const gx = cam ? cam.x - k.group.position.x : 0
+    const gy = cam ? cam.y - k.group.position.y : 0
+    const gz = cam ? cam.z - k.group.position.z : 0
+    const cosY = Math.cos(-k.bakedRoot.rotation.y)
+    const sinY = Math.sin(-k.bakedRoot.rotation.y)
+    const bx = gx * cosY + gz * sinY
+    const bz = -gx * sinY + gz * cosY
+    const localCamFor = (m: THREE.Mesh): [number, number, number] => {
+      const inBaked = m.parent === k.bakedRoot
+      return [(inBaked ? bx : gx) - m.position.x, gy - m.position.y, (inBaked ? bz : gz) - m.position.z]
+    }
+    const sphereDist = (m: THREE.Mesh, sign: 1 | -1) => {
+      const sph = m.geometry.boundingSphere!
+      const [mlx, mly, mlz] = localCamFor(m)
+      return Math.hypot(sph.center.x - mlx, sph.center.y - mly, sph.center.z - mlz) + sign * sph.radius
+    }
     for (const m of k.ringMeshes.roads) {
       if (!this.ringOn.A) {
         m.visible = false
@@ -1647,10 +1659,10 @@ export class StationSurroundingsSystem {
       if (cam && typeof cullM === 'number') {
         const box = m.geometry.boundingBox
         if (box) {
-          m.visible = boxMinDist(box, lx, ly, lz) <= cullM
+          const [mlx, mly, mlz] = localCamFor(m)
+          m.visible = boxMinDist(box, mlx, mly, mlz) <= cullM
         } else {
-          const sph = m.geometry.boundingSphere!
-          m.visible = this.tmpCentre.copy(sph.center).add(k.group.position).distanceTo(cam) - sph.radius <= cullM
+          m.visible = sphereDist(m, -1) <= cullM
         }
       } else {
         m.visible = true
@@ -1662,20 +1674,26 @@ export class StationSurroundingsSystem {
         k.heroDetailGroup.visible = !cam || k.group.position.distanceTo(cam) <= HERO_DETAIL_CULL_M
       }
     }
-    const nearSphere = (m: THREE.Mesh, sign: 1 | -1) => {
-      const sph = m.geometry.boundingSphere!
-      return this.tmpCentre.copy(sph.center).add(k.group.position).distanceTo(cam!) + sign * sph.radius
-    }
     for (const m of k.ringMeshes.B) {
       if (!this.ringOn.B) { m.visible = false; continue }
       if (!cam) { m.visible = true; continue }
       const box = m.geometry.boundingBox
-      m.visible = box ? boxMinDist(box, lx, ly, lz) < STATION_KIT_B_LOD_M[1] : nearSphere(m, -1) < STATION_KIT_B_LOD_M[1]
+      if (box) {
+        const [mlx, mly, mlz] = localCamFor(m)
+        m.visible = boxMinDist(box, mlx, mly, mlz) < STATION_KIT_B_LOD_M[1]
+      } else {
+        m.visible = sphereDist(m, -1) < STATION_KIT_B_LOD_M[1]
+      }
     }
     for (const m of k.ringMeshes.Bfar) {
       if (!this.ringOn.B || !cam) { m.visible = false; continue }
       const box = m.geometry.boundingBox
-      m.visible = box ? boxMaxDist(box, lx, ly, lz) > STATION_KIT_B_LOD_M[0] : nearSphere(m, 1) > STATION_KIT_B_LOD_M[0]
+      if (box) {
+        const [mlx, mly, mlz] = localCamFor(m)
+        m.visible = boxMaxDist(box, mlx, mly, mlz) > STATION_KIT_B_LOD_M[0]
+      } else {
+        m.visible = sphereDist(m, 1) > STATION_KIT_B_LOD_M[0]
+      }
     }
     if (this.roadIsolation) {
       for (const list of Object.values(k.ringMeshes)) for (const m of list) m.visible = false

@@ -699,7 +699,7 @@ export class WorldStreamer {
       float(0.14),
       wetPierMask.mul(0.95)
     )
-    this.viaductStoneMat.emissiveNode = buildTrainWindowSpill(4.5, 0.48)
+    this.viaductStoneMat.emissiveNode = buildTrainWindowSpill(6.5, 0.48)
 
     this.catenarySteelMat = new THREE.MeshStandardNodeMaterial({
       color: '#434d58',
@@ -1257,6 +1257,8 @@ export class WorldStreamer {
       rough.assign(mix(rough, roadSplatRough, roadAsphaltMask))
       return rough
     })()
+
+    mat.emissiveNode = trainWindowSpillNode(8.5, 0.34)
 
     return mat
   }
@@ -2017,8 +2019,8 @@ export class WorldStreamer {
 
   private updateSettlementVisibility(chunk: StreamedChunk, dChunk: number, camera?: THREE.Camera): void {
     if (!chunk.settlementClusters.length) return
-    const rearRange = 220
-    let visible = dChunk >= -rearRange && dChunk <= 360
+    const rearRange = 320
+    let visible = dChunk >= -rearRange && dChunk <= 680
     // A trailing window can still face a block the train reference has already passed.
     if (dChunk < -rearRange && camera) {
       const origin = this.spline.originOffset

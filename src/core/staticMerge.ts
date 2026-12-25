@@ -114,6 +114,7 @@ function mergeStaticBucket(root: THREE.Object3D, bucket: StaticMergeBucket): voi
   mergedMesh.name = `Merged_${bucket.name}`
   mergedMesh.castShadow = bucket.meshes.some((m) => m.castShadow)
   mergedMesh.receiveShadow = bucket.meshes.some((m) => m.receiveShadow)
+  mergedMesh.userData.baseCastShadow = mergedMesh.castShadow
   root.add(mergedMesh)
 
   const disposedOrigGeoms = new Set<THREE.BufferGeometry>()

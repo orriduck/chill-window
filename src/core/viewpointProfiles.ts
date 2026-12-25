@@ -128,7 +128,7 @@ export const VIEWPOINT_PROFILES: Readonly<Record<ViewpointProfileId, ViewpointPr
       cameraNearMaxM: 0.12,
       shadowSplitsM: [35, 120, 300] as const,
       shadowMaxFarM: 300,
-      shadowUpdateEvery: [1, 4, 8] as const,
+      shadowUpdateEvery: [1, 2, 4] as const,
       structureShadowBackM: 150,
       structureShadowAheadM: 150,
       farGroundingStrength: 0.08,

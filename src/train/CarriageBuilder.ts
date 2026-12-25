@@ -2,9 +2,11 @@ import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
 import type { CarriageId } from '../store/trainStore'
 import { getCarInteriorSpec } from '../train-interior/CarInteriorSpec'
 import * as THREE from 'three/webgpu'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { LOUNGE_SEATS } from '../train-interior/loungeSeats'
 import { color, float, uniform } from 'three/tsl'
-import { type AssetRegistry, type ModelKey } from '../core/Assets'
+import { ensureFloat32Attributes, type AssetRegistry, type ModelKey } from '../core/Assets'
+import { CSM_SHADOW_ONLY_LAYER } from '../atmosphere/RailCSMShadowNode'
 import { consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial } from '../core/staticMerge'
 import {
   HEADLIGHT_BEAM_LENGTH_M,
@@ -877,7 +879,7 @@ function mountCoachShellFromGlb(
     const node = shellRoot.getObjectByName(staticName)
     if (node) {
       palette.bindGlbMaterials(node)
-      if (staticName === 'bogies' || staticName === 'gangway_bellows') {
+      if (staticName === 'bogies') {
         disableSubtreeShadowCasting(node)
       }
     }
@@ -1009,11 +1011,7 @@ function mountCoachShellFromGlb(
       cutawayOpacityUniform: cutawayUniforms.wallLeft
     })
     mergeStaticMeshesByMaterial(wallLeft, isSlidingDoorLeaf)
-    if (modelKey === 'coach-cafe' || modelKey === 'coach-sleeper' || modelKey === 'coach-deluxe') {
-      disableSubtreeShadowCasting(wallLeft)
-    } else {
-      applyExteriorShadowDiscipline(wallLeft)
-    }
+    applyExteriorShadowDiscipline(wallLeft)
     if (!options?.skipCurtains) {
       mountShades(wallLeft, 1)
     }
@@ -1025,11 +1023,7 @@ function mountCoachShellFromGlb(
       cutawayOpacityUniform: cutawayUniforms.wallRight
     })
     mergeStaticMeshesByMaterial(wallRight, isSlidingDoorLeaf)
-    if (modelKey === 'coach-cafe' || modelKey === 'coach-sleeper' || modelKey === 'coach-deluxe') {
-      disableSubtreeShadowCasting(wallRight)
-    } else {
-      applyExteriorShadowDiscipline(wallRight)
-    }
+    applyExteriorShadowDiscipline(wallRight)
     if (!options?.skipCurtains) {
       const rightBays =
         modelKey === 'coach-cafe'
@@ -1623,6 +1617,8 @@ export interface InstancedCoachExteriorPart {
   castShadow: boolean
   receiveShadow: boolean
   ownedMaterial?: boolean
+  /** True for consolidated CSM-only shadow hulls (layer 1; never drawn in the main color pass). */
+  shadowOnlyLayer?: boolean
 }
 
 export interface InstancedCoachExteriorPools {
@@ -1646,6 +1642,7 @@ function buildClosedCoachExterior(shellRoot: THREE.Group, palette: TrainMaterial
     mesh.name = part.name
     mesh.castShadow = part.castShadow
     mesh.receiveShadow = part.receiveShadow
+    if (part.shadowOnlyLayer) mesh.layers.set(CSM_SHADOW_ONLY_LAYER)
     exterior.add(mesh)
   }
   return exterior
@@ -1725,30 +1722,56 @@ function extractCoachShellPartsFromModel(
   mergeStaticMeshesByMaterial(shell)
   shell.updateMatrixWorld(true)
 
-  const meshes: { geom: THREE.BufferGeometry; mat: THREE.Material }[] = []
-  let hasBodySlate = false
+  const meshes: { geom: THREE.BufferGeometry; mat: THREE.Material; castShadow: boolean }[] = []
+  let anyShadowCaster = false
   shell.traverse((obj) => {
     if (!(obj instanceof THREE.Mesh) || !obj.geometry) return
     const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material
     if (!mat) return
     const geom = obj.geometry.clone()
     geom.applyMatrix4(obj.matrixWorld)
-    if (mat === palette.bodySlate) hasBodySlate = true
-    meshes.push({ geom, mat })
+    if (obj.castShadow) anyShadowCaster = true
+    meshes.push({ geom, mat, castShadow: obj.castShadow })
   })
 
+  const shadowGeoms: THREE.BufferGeometry[] = []
   for (let idx = 0; idx < meshes.length; idx++) {
-    const { geom, mat } = meshes[idx]
+    const { geom, mat, castShadow } = meshes[idx]
     const isGlass = mat === instGlassMat || mat === instSkylightMat
-    const isPrimaryHull = hasBodySlate ? mat === palette.bodySlate : idx === 0
+    const casts = !isGlass && (anyShadowCaster ? castShadow : idx === 0)
+    if (casts) {
+      const stripped = geom.index ? geom.toNonIndexed() : geom.clone()
+      ensureFloat32Attributes(stripped)
+      for (const k of Object.keys(stripped.attributes)) {
+        if (k !== 'position' && k !== 'normal') stripped.deleteAttribute(k)
+      }
+      if (!stripped.getAttribute('normal')) stripped.computeVertexNormals()
+      shadowGeoms.push(stripped)
+    }
     parts.push({
       name: `${namePrefix}_${idx}`,
       geometry: geom,
       material: mat,
-      castShadow: !isGlass && isPrimaryHull,
+      castShadow: false,
       receiveShadow: !isGlass,
       ownedMaterial: ownGlassMaterials && isGlass
     })
+  }
+  if (shadowGeoms.length > 0) {
+    const mergedShadow = shadowGeoms.length === 1 ? shadowGeoms[0] : mergeGeometries(shadowGeoms, false)
+    if (shadowGeoms.length > 1) for (const g of shadowGeoms) g.dispose()
+    if (mergedShadow) {
+      mergedShadow.computeBoundingBox()
+      mergedShadow.computeBoundingSphere()
+      parts.push({
+        name: `${namePrefix}_ShadowHull`,
+        geometry: mergedShadow,
+        material: palette.bodySlate,
+        castShadow: true,
+        receiveShadow: false,
+        shadowOnlyLayer: true
+      })
+    }
   }
 
   return parts

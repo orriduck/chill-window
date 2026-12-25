@@ -44,6 +44,22 @@ export const HEADLIGHT_BEAM_LENGTH_M = 30.0
 const LACQUERED = /^(ext_(slate|slate_dark|swiss_red|swiss_white|champagne)|liv_(?!collector).*)$/
 const CAB_GLASS = /^(driver_glass|cab_night_glass)$/
 
+/**
+ * Opaque exterior shell/body/underframe/gangway material keys that must cast shadows onto the
+ * ballast, track bed, and ground in both WINDOW and EXTERIOR views so the train never casts a
+ * hollow roof-only shadow with sunlit gaps underneath.
+ */
+export function isExteriorShadowHullKey(key: string): boolean {
+  return (
+    LACQUERED.test(key) ||
+    key === 'ext_ivory' ||
+    key === 'matte_aluminum' ||
+    key === 'ext_dark_steel' ||
+    key === 'cast_iron' ||
+    key === 'ext_rubber'
+  )
+}
+
 export interface CutawayPartUniforms {
   roof: THREE.UniformNode<'float', number>
   wallLeft: THREE.UniformNode<'float', number>
@@ -1234,19 +1250,19 @@ export class TrainMaterialPalette {
         obj.castShadow = true
       } else if (key === 'ext_slate_dark') {
         obj.material = this.bodySlateDark
-        obj.castShadow = false
+        obj.castShadow = true
       } else if (key === 'ext_swiss_red' || key === 'ext_champagne') {
         obj.material = this.swissRed
-        obj.castShadow = false
+        obj.castShadow = true
       } else if (key === 'ext_swiss_white') {
         obj.material = this.swissWhite
-        obj.castShadow = false
+        obj.castShadow = true
       } else if (key === 'ext_ivory' || key === 'matte_aluminum') {
         obj.material = this.bodyIvory
-        obj.castShadow = false
+        obj.castShadow = true
       } else if (key === 'ext_dark_steel' || key === 'cast_iron') {
         obj.material = this.darkSteel
-        obj.castShadow = false
+        obj.castShadow = true
       } else if (key === 'ext_wheel_steel') {
         obj.material = this.wheelSteel
         obj.castShadow = false
@@ -1279,7 +1295,7 @@ export class TrainMaterialPalette {
         obj.castShadow = false
       } else if (key === 'ext_rubber') {
         obj.material = this.rubberGangway
-        obj.castShadow = false
+        obj.castShadow = true
       } else if (key === 'book_cover') {
         obj.material = this.bookCover
         obj.castShadow = false
@@ -1291,7 +1307,7 @@ export class TrainMaterialPalette {
         obj.castShadow = false
       } else {
         if (LACQUERED.test(key) || CAB_GLASS.test(key)) obj.material = this.lacquerOf(src as THREE.MeshStandardMaterial, key)
-        obj.castShadow = false
+        obj.castShadow = isExteriorShadowHullKey(key)
       }
     })
   }
@@ -1395,7 +1411,7 @@ export class TrainMaterialPalette {
         return
       }
 
-      const isPrimaryCutawayHull = key === 'ext_slate'
+      const isPrimaryCutawayHull = isExteriorShadowHullKey(key)
       const existing = cache.get(key || src.uuid)
       if (existing) {
         obj.material = existing

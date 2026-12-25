@@ -9,6 +9,8 @@ import type { CameraMode, CarriageId, StationPhase, WeatherPreset } from '../sto
 import type { AssetRegistry } from '../core/Assets'
 import { disposeObject3D } from '../core/disposeUtils'
 import { WorldSpline } from '../world/WorldSpline'
+import { CSM_SHADOW_ONLY_LAYER } from '../atmosphere/RailCSMShadowNode'
+import { syncTrainWindowSpillCoaches, type CoachSpillPose } from '../world/trainWindowSpill'
 import {
   BOGIE_OFFSET_Z,
   CARRIAGE_LENGTH_M,
@@ -224,6 +226,11 @@ export class TrainConsist {
   private readonly tmpZAxis = new THREE.Vector3(0, 0, 1)
   private readonly tmpXAxis = new THREE.Vector3(1, 0, 0)
   private readonly tmpScaleOne = new THREE.Vector3(1, 1, 1)
+  private readonly coachSpillPoses: CoachSpillPose[] = Array.from(
+    { length: COACH_COUNT },
+    () => ({ x: 0, y: 0, z: 0, forwardX: 0, forwardZ: 1 })
+  )
+  private readonly locoLayerState = new Map<number, number>()
 
   constructor(assets?: AssetRegistry | null, model: PlayerTrainId = DEFAULT_PLAYER_TRAIN_ID) {
     this.group.name = 'TrainConsist_Express'
@@ -279,6 +286,7 @@ export class TrainConsist {
   }
 
   private assemble(model: PlayerTrainId, assets?: AssetRegistry | null): void {
+    this.locoLayerState.clear()
     this.stock = new TrainMaterialPalette(model, this.palette.shared)
     const loco = buildLocomotive(this.stock, assets)
     const rearLoco = buildRearLocomotive(this.stock, assets)
@@ -379,6 +387,7 @@ export class TrainConsist {
         im.frustumCulled = false
         im.castShadow = part.castShadow
         im.receiveShadow = part.receiveShadow
+        if (part.shadowOnlyLayer) im.layers.set(CSM_SHADOW_ONLY_LAYER)
         target.push(im)
         this.instancedExteriorGroup.add(im)
       }
@@ -603,7 +612,17 @@ export class TrainConsist {
           hero.wheelPivots[w].rotation.x = this.wheelAngle * wheelSign
         }
       }
+
+      if (i >= 1 && i <= CAR_COUNT - 2) {
+        const sp = this.coachSpillPoses[i - 1]
+        sp.x = pos.x
+        sp.y = pos.y
+        sp.z = pos.z
+        sp.forwardX = this.tmpForward.x
+        sp.forwardZ = this.tmpForward.z
+      }
     }
+    syncTrainWindowSpillCoaches(this.coachSpillPoses)
 
     // 2. Mount full detailed Blender interior ONLY on the active selectable car in `window` / `cabin` modes;
     //    frustum-cull all other passenger coaches; every drawn coach is the full Blender GLB.
@@ -657,6 +676,7 @@ export class TrainConsist {
     const maxCoachDistSq = Number.isFinite(vis.maxCoachDistanceM)
       ? vis.maxCoachDistanceM * vis.maxCoachDistanceM
       : Number.POSITIVE_INFINITY
+    const shadowKeepDistSq = Math.min(maxCoachDistSq, 115 * 115)
 
     let totalInstancedLogical = 0
     let visibleCount = 0
@@ -676,8 +696,9 @@ export class TrainConsist {
         this.coachSphere.center.set(cp.x, cp.y + 2.1, cp.z)
         this.coachSphere.radius = isInteriorView ? 8.2 : 12.5
         if (!this.coachFrustum.intersectsSphere(this.coachSphere)) {
-          // Keep adjacent coach within 32m only if in exterior shadow range; in window cull fully!
-          if (isInteriorView || distSq > 34 * 34) continue
+          // Keep coaches inside shadow range mounted in the instanced pool even when outside the
+          // sideways window frustum so the train's ground shadow never chops off at carriage ends.
+          if (distSq > shadowKeepDistSq) continue
         }
       }
 
@@ -874,6 +895,19 @@ export class TrainConsist {
       this.coachSphere.radius = 13.5
       frontLocoInFrustum = this.coachFrustum.intersectsSphere(this.coachSphere)
     }
+    const setCarLayer = (carIdx: number, root: THREE.Object3D, layer: number) => {
+      if (this.locoLayerState.get(carIdx) === layer) return
+      this.locoLayerState.set(carIdx, layer)
+      root.traverse((o) => {
+        o.layers.set(layer)
+      })
+    }
+    const withinShadowKeep = (pos: THREE.Vector3): boolean => {
+      const dx = pos.x - camPos.x
+      const dy = pos.y + 2.1 - camPos.y
+      const dz = pos.z - camPos.z
+      return dx * dx + dy * dy + dz * dz <= shadowKeepDistSq
+    }
     for (const [carIdx, car] of this.heroByCarIndex.entries()) {
       for (let wi = 0; wi < car.wheelPivots.length; wi++) {
         car.wheelPivots[wi].visible = vis.showExteriorWheelsets
@@ -886,11 +920,16 @@ export class TrainConsist {
       }
 
       if (carIdx === 0) {
-        car.root.visible = !isInteriorView || frontLocoInFrustum
+        const showMain = !isInteriorView || frontLocoInFrustum
+        const shadowOnly = !showMain && withinShadowKeep(headPos)
+        car.root.visible = showMain || shadowOnly
+        setCarLayer(carIdx, car.root, shadowOnly ? CSM_SHADOW_ONLY_LAYER : 0)
         continue
       }
       if (carIdx === CAR_COUNT - 1) {
-        car.root.visible = showRearLoco
+        const shadowOnly = !showRearLoco && withinShadowKeep(tailPos)
+        car.root.visible = showRearLoco || shadowOnly
+        setCarLayer(carIdx, car.root, shadowOnly ? CSM_SHADOW_ONLY_LAYER : 0)
         continue
       }
 
