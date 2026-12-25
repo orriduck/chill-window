@@ -196,6 +196,9 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 - One bridge over several streets belongs to the widest. Else two decks lie in one place.
 - Samples of a street are 3 m apart. Interpolate the place of a pier. A pier stands along the track: across a skewed street it reaches into the track.
 - A foot takes the lowest ground below its whole width, and of the stream beside it.
+- Without fine ground tiles, use `source: terrarium` with `underM`: the least room under a bridge for a street, lane, path and stream. The map proves the bridge, and the coarse ground does not show its depth. The room is then **estimated**. Set `lineBridgesOnly`: a road bridge over the line needs fine ground.
+- A river of `rivers` meets its bridge in `src/world/rivers.ts`. Without the crossing, its bed stops at the bank of the line as a pond.
+- Export the water as lines too (`waterway`). A point in the file is left out.
 - Put a stair house only where no mapped house, track or street stands.
 - Export the `level_crossing` nodes with the streets, or no street crosses the bed.
 
@@ -214,7 +217,7 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 
 ## Still open
 
-1. Boston to Portland has no road bridges over the line after its kits. `legcrossings.py` needs fine ground tiles for that line; the builder is ready.
+1. Boston to Portland, and Sargans to Salzburg, have no road bridges over the line after their kits. `legcrossings.py` needs fine ground tiles for those lines; the builder is ready.
 2. `legcrossings.py` leaves out a street under the line with less than 1.6 m of height.
 3. The land beside a line loads at the start: about 12 KB gzip for each 80 km. Give each new line `scape.lazy`.
 4. Switzerland and Austria have an `EdgeStyle`. Each other country needs one from a cab video.

@@ -1,3 +1,4 @@
+import { crossingsOf } from './crossings'
 import { legLineAt } from './legScape'
 import type { GreatBridge, MeasuredLine } from './measuredLine'
 
@@ -11,6 +12,8 @@ export interface River {
   alpine: boolean
   /** Metres along the line from its first stop, metres to its right; downstream. */
   points: readonly (readonly [past: number, lateralM: number])[]
+  /** Bridges of the line over it: distance along the line, and height of the water over the rail there. */
+  bridges: readonly { past: number; h: number }[]
 }
 
 export interface RiverSpot {
@@ -22,8 +25,8 @@ export interface RiverSpot {
   out: number
   /** Route distance at which `points` count from 0. */
   baseS: number
-  /** The river passes under the line here. */
-  bridged: boolean
+  /** The river passes under the line in a gorge, below a bridge with a model of its own. */
+  gorge: boolean
 }
 
 const CELL_M = 50
@@ -34,6 +37,10 @@ export const RIVER_CLEAR_M = 16
 /** Out here the land grid gets too wide for a bed: the water lies on the land. */
 const BED_FULL_M = 160
 const BED_END_M = 212
+
+/** A crossing of the line and a river of the map are the same water: half widths and places this close. */
+const SAME_HALF_M = 0.3
+const SAME_PLACE_M = 60
 
 /** A river goes on this far past its ends, so that it meets the mapped water of a station. */
 const RIVER_JOIN_M = 45
@@ -48,34 +55,54 @@ function lengthen(points: [number, number][]): [number, number][] {
 }
 
 /** What a line says about its rivers. */
-type RiverLine = Pick<MeasuredLine, 'rivers' | 'alpine'> & { greatBridges?: readonly GreatBridge[] }
+type RiverLine = Pick<MeasuredLine, 'rivers' | 'alpine' | 'crossings'> & { greatBridges?: readonly GreatBridge[] }
 
-interface LineRivers { rivers: River[]; cells: Map<number, [river: number, i: number, bridged: boolean][]> }
+type Under = 'gorge' | 'bridge' | null
+interface LineRivers { crossings: RiverLine['crossings']; rivers: River[]; cells: Map<number, [river: number, i: number, under: Under][]> }
 const byLine = new WeakMap<object, LineRivers>()
+
+/** The bridges of the line over a river, and the segments of the river that pass under them. */
+function lineBridges(line: RiverLine, halfM: number, points: River['points']): { bridges: River['bridges']; under: Set<number> } {
+  const bridges: { past: number; h: number }[] = [], under = new Set<number>(), nearLine = RIVER_CLEAR_M + halfM * 0.6
+  const water = crossingsOf(line.crossings).filter((c) => c.kind === 'water' && Math.abs(c.halfM - halfM) < SAME_HALF_M)
+  for (let i = 0; i + 1 < points.length; i++) {
+    const [a0, l0] = points[i], [a1, l1] = points[i + 1]
+    if (l0 * l1 > 0 || l0 === l1) continue
+    const past = a0 + ((a1 - a0) * l0) / (l0 - l1), c = water.find((w) => Math.abs(w.points[w.mid].past - past) < SAME_PLACE_M)
+    if (!c) continue
+    bridges.push({ past: c.points[c.mid].past, h: c.points[c.mid].h })
+    under.add(i)
+    for (let k = i - 1; k >= 0 && Math.abs(points[k + 1][1]) < nearLine; k--) under.add(k)
+    for (let k = i + 1; k + 1 < points.length && Math.abs(points[k][1]) < nearLine; k++) under.add(k)
+  }
+  return { bridges, under }
+}
 
 function riversOf(line: RiverLine, toGame: (m: number) => number): LineRivers {
   let own = byLine.get(line)
-  if (own) return own
-  const under = (line.greatBridges ?? []).map((b) => [toGame(b.midM), b.spanM / 2] as const)
-  const rivers = (line.rivers ?? []).map(([halfM, ...v]): River => ({
-    halfM,
-    alpine: line.alpine === true,
-    points: lengthen(Array.from({ length: v.length / 2 }, (_, k): [number, number] => [toGame(v[2 * k]), v[2 * k + 1]]))
-  }))
+  if (own?.crossings === line.crossings && own) return own
+  const gorges = (line.greatBridges ?? []).map((b) => [toGame(b.midM), b.spanM / 2] as const)
+  const passages: Set<number>[] = []
+  const rivers = (line.rivers ?? []).map(([halfM, ...v]): River => {
+    const points = lengthen(Array.from({ length: v.length / 2 }, (_, k): [number, number] => [toGame(v[2 * k]), v[2 * k + 1]]))
+    const { bridges, under } = lineBridges(line, halfM, points)
+    passages.push(under)
+    return { halfM, alpine: line.alpine === true, points, bridges }
+  })
   const cells: LineRivers['cells'] = new Map()
   rivers.forEach((r, k) => {
     for (let i = 0; i + 1 < r.points.length; i++) {
       const [a0, l0] = r.points[i], [a1, l1] = r.points[i + 1], reach = r.halfM + RIVER_BANK_M
-      const bridged = under.some(([mid, half]) => Math.abs(a0 - mid) < half)
-      if (!bridged && (l0 * l1 < 0 || Math.min(Math.abs(l0), Math.abs(l1)) < RIVER_CLEAR_M + r.halfM * 0.6)) continue
+      const under: Under = gorges.some(([mid, half]) => Math.abs(a0 - mid) < half) ? 'gorge' : passages[k].has(i) ? 'bridge' : null
+      if (!under && (l0 * l1 < 0 || Math.min(Math.abs(l0), Math.abs(l1)) < RIVER_CLEAR_M + r.halfM * 0.6)) continue
       for (let c = Math.floor((Math.min(a0, a1) - reach) / CELL_M); c <= Math.floor((Math.max(a0, a1) + reach) / CELL_M); c++) {
         const list = cells.get(c)
-        if (list) list.push([k, i, bridged])
-        else cells.set(c, [[k, i, bridged]])
+        if (list) list.push([k, i, under])
+        else cells.set(c, [[k, i, under]])
       }
     }
   })
-  byLine.set(line, (own = { rivers, cells }))
+  byLine.set(line, (own = { crossings: line.crossings, rivers, cells }))
   return own
 }
 
@@ -91,12 +118,12 @@ export function riverSpot(s: number, lateralM: number): RiverSpot | null {
   const { rivers, cells } = riversOf(at.line, at.toGame), list = cells.get(Math.floor(at.past / CELL_M))
   if (!list) return null
   let best: RiverSpot | null = null
-  for (const [k, i, bridged] of list) {
-    if (!bridged && Math.abs(lateralM) < RIVER_CLEAR_M - 4) continue
+  for (const [k, i, under] of list) {
+    if (!under && Math.abs(lateralM) < RIVER_CLEAR_M - 4) continue
     const river = rivers[k], [a0, l0] = river.points[i], [a1, l1] = river.points[i + 1], da = a1 - a0, dl = l1 - l0
     const t = Math.min(1, Math.max(0, ((at.past - a0) * da + (lateralM - l0) * dl) / Math.max(1e-6, da * da + dl * dl)))
     const out = Math.hypot(at.past - a0 - da * t, lateralM - l0 - dl * t) - river.halfM
-    if (out < RIVER_BANK_M && (!best || out < best.out)) best = { river, i, t, out, baseS: s - at.past, bridged }
+    if (out < RIVER_BANK_M && (!best || out < best.out)) best = { river, i, t, out, baseS: s - at.past, gorge: under === 'gorge' }
   }
   return best
 }
@@ -113,7 +140,7 @@ export function shoreNoise(x: number, z: number): number {
 
 /** Height of the land with the river let in. `level` is the height of the water at the spot. */
 export function cutRiverBed(y: number, spot: RiverSpot, level: number, lateralM: number, x: number, z: number): number {
-  const { halfM, alpine } = spot.river, share = riverBedShare(lateralM) * (spot.bridged ? 1 : ease((Math.abs(lateralM) - RIVER_CLEAR_M + 4) / 6))
+  const { halfM, alpine } = spot.river, share = riverBedShare(lateralM) * (spot.gorge ? 1 : ease((Math.abs(lateralM) - RIVER_CLEAR_M + 4) / 6))
   if (share <= 0) return y
   const out = spot.out + shoreNoise(x, z) * Math.min(3.2, halfM * 0.3)
   let cut: number

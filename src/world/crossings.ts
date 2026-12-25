@@ -48,6 +48,8 @@ export interface Crossing {
   to: number
   /** A foot tunnel that comes out in the open on one side only: 1 on the right of the line, -1 on the left. */
   low: -1 | 1 | null
+  /** How far beside it the land follows: farther where it lies deep, so that the bank reaches the top. */
+  reachM: number
   /** Sides of the line where the piers of a bridge stand. The builder places them itself without this. */
   piers?: readonly number[]
   /** The same for a plain bridge over the tracks of a station. */
@@ -89,7 +91,8 @@ export function decodeCrossings(d: CrossingData, toGame: (dataM: number) => numb
     const pasts = points.map((p) => p.past)
     out.push({
       kind, cls, halfM, oneway: (head & 4) > 0, pave: [(head & 8) > 0, (head & 16) > 0], stairs, low,
-      points, mid, lo, hi, span: span[0] || span[1] ? span : null, from: Math.min(...pasts), to: Math.max(...pasts)
+      points, mid, lo, hi, span: span[0] || span[1] ? span : null, from: Math.min(...pasts), to: Math.max(...pasts),
+      reachM: kind === 'under' || kind === 'water' ? Math.min(DEEP_REACH_M, Math.max(REACH_M, halfM + VERGE_M - points[mid].h / BANK_GRADE)) : REACH_M
     })
   }
   return out
@@ -108,6 +111,7 @@ const FADE_M = 45
 const BEHIND_FRONT_M = 4
 const CELL_M = 64
 const REACH_M = 34
+const DEEP_REACH_M = 75
 
 export interface LineCrossings { baseS: number; lengthM: number; list: Crossing[]; mouths: TunnelMouth[]; cells: Map<number, Crossing[]> }
 let lines: { data: CrossingData; at: LineCrossings }[] | null = null
@@ -126,7 +130,7 @@ function all(): { data: CrossingData; at: LineCrossings }[] {
       c.from = Math.min(c.from, start)
       c.to = Math.max(c.to, end)
     }
-    for (const c of list) for (let k = Math.floor((c.from - REACH_M) / CELL_M); k <= Math.floor((c.to + REACH_M) / CELL_M); k++) cells.set(k, [...(cells.get(k) ?? []), c])
+    for (const c of list) for (let k = Math.floor((c.from - c.reachM) / CELL_M); k <= Math.floor((c.to + c.reachM) / CELL_M); k++) cells.set(k, [...(cells.get(k) ?? []), c])
     for (const [past, ...piers] of data.piers ?? []) for (const c of list) if (c.kind === 'over' && Math.abs(c.points[c.mid].past - gamePast(l, past)) < 3) c.piers = piers
     for (const [past, ...legs] of data.legs ?? []) for (const c of list) if (c.kind === 'over' && Math.abs(c.points[c.mid].past - gamePast(l, past)) < 3) c.legs = legs
     for (const [past, ...sides] of data.yards ?? []) for (const c of list) if (c.kind !== 'level' && Math.abs(c.points[c.mid].past - gamePast(l, past)) < 3) c.yard = sides
@@ -185,7 +189,7 @@ export function applyCrossings(y: number, s: number, lat: number, railY: number)
   const { past, list } = at, inBed = lat > -BED_LEFT_M && lat < BED_RIGHT_M
   let low = -Infinity, high = Infinity
   for (const c of list) {
-    if (past < c.from - REACH_M || past > c.to + REACH_M) continue
+    if (past < c.from - c.reachM || past > c.to + c.reachM) continue
     if (c.low && (inBed || Math.sign(lat) !== c.low)) continue
     const cut = c.kind === 'under' || c.kind === 'water', deep = c.kind === 'water' ? WATER_DEPTH_M : 0
     if (inBed) {
@@ -205,7 +209,7 @@ export function applyCrossings(y: number, s: number, lat: number, railY: number)
       const d = Math.hypot(past - a.past - dp * t, lat - a.lat - dl * t)
       if (d < best) { best = d; h = a.h + (b.h - a.h) * t; run = a.run + (b.run - a.run) * t }
     }
-    if (best > REACH_M) continue
+    if (best > c.reachM) continue
     const mid = p[c.mid].run, arm = run < mid ? mid : end - mid, left = run < mid ? run : end - run
     const w = ease(left / Math.min(FADE_M, arm * 0.7)), level = y + (railY + h - deep - y) * w
     const bank = Math.max(0, best - c.halfM - (deep ? 0 : VERGE_M)) * BANK_GRADE

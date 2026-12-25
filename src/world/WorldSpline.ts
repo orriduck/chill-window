@@ -35,7 +35,7 @@ import {
   terminusFoldNear,
   type TerminusFold
 } from './terminus'
-import { departureCover, departureProfile, departureTunnelFactor, type DepartureProfile } from './railProfile'
+import { departureCover, departureProfile, departureInnerMassif, departureTunnelFactor, type DepartureProfile } from './railProfile'
 import { realTrackCurvatureAt } from './realTrack'
 import { isThroughTrackside, surveyLift, surveyPast, surveyedElevation, surveyedLineAt, surveyedSecondTrack } from './surveyedRail'
 
@@ -286,7 +286,10 @@ export function computeTunnelStyle(s: number): TunnelStyle | null {
 
 function computeTunnelInnerMassif(s: number): number {
   const { leg, localS } = getLegAtDistance(s)
-  if (!leg.tunnelRangeInLeg) return 0
+  if (!leg.tunnelRangeInLeg) {
+    const at = isCityCover(s) ? null : surveyedLineAt(s)
+    return at ? departureInnerMassif(at.l.profile!, surveyPast(at.l, at.past)) : 0
+  }
   const [tStart, tEnd] = leg.tunnelRangeInLeg
   return smootherstep(tStart + 4, tStart + 68, localS) * (1.0 - smootherstep(tEnd - 68, tEnd - 4, localS))
 }

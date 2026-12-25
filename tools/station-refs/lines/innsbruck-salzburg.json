@@ -116,6 +116,16 @@
     ],
     "easeOutM": 30000
   },
+  "crossings": {
+    "source": "terrarium",
+    "groundCredit": "AWS Terrain Tiles, clearance under a bridge estimated",
+    "over": [],
+    "under": [[8700, 184200]],
+    "subways": [],
+    "lineBridgesOnly": true,
+    "mappedRiverBridges": true,
+    "underM": { "street": 5.7, "lane": 4.8, "path": 3.4, "water": 3 }
+  },
   "roads": {
     "fromM": 1700,
     "toM": 191290,

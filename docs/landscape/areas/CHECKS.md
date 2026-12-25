@@ -33,7 +33,7 @@ How to look, how to find suspicious places and how to check them: the commands o
 These end with an error on `main` too (seen 2026-12-24):
 
 - `verify:visual`, `verify:player` and `verify:regions`. Their limits of 220 draw calls and 850,000 triangles are older than the decision that the frame rate decides, and some reference pictures are old.
-- `audit:loop`: bridge rows on the way to Innsbruck and Salzburg.
+- `audit:loop` on the leg from Zürich to Sargans: six paths that climb or turn beside the line, at 10.8, 27.1, 31.4, 66.9 (two) and 73.6 km. The ground at the edge of the bed is less than 1.5 m under the rail there. All other surveyed legs pass.
 
 So `npm run verify:release` without `-- --ci` stops at the first of them and skips the rest. Run `-- --ci`, then run each browser check that your change needs on its own, on `main` and on your branch. Report only what is new, and the numbers that got worse.
 

@@ -70,6 +70,16 @@ export function departureTunnelFactor(p: DepartureProfile, pastFoldM: number): n
   return out
 }
 
+/** 0..1 for the height of the hill over a surveyed tunnel, over the same ramps as in a tunnel of the general line. A short tunnel has a lower hill. */
+export function departureInnerMassif(p: DepartureProfile, pastFoldM: number): number {
+  if (departureTunnelFactor(p, pastFoldM) <= 0) return 0
+  const d = pastFoldM - p.leadM
+  return Math.max(0, ...p.tunnels.map(([a, b]) => {
+    const rise = Math.min(68, (b - a) / 2)
+    return d < a || d > b ? 0 : (rise / 68) * ramp(a + 4, a + rise, d) * (1 - ramp(b - rise, b - 4, d))
+  }))
+}
+
 /**
  * The headwall of a cover stands within 5 m before the surveyed end. The ground closes over the bore one terrain row
  * (6 m) behind it, so its step stays out of sight.

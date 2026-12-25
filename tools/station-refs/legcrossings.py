@@ -24,7 +24,7 @@ from collections import defaultdict
 
 import numpy as np
 
-from legroads import CLASSES, WIDTH_M, key
+from legroads import CLASSES, MARKED_CLASS, WIDTH_M, key
 from line import ROOT, load_line, map_coordinates, output
 
 OVER, UNDER, LEVEL, WATER = 0, 1, 2, 3
@@ -60,11 +60,15 @@ EARTH_DEGREE_M = math.radians(6371008.8)
 UNIT_M, HEIGHT_M, HALF_UNIT_M = 0.5, 0.1, 0.25
 # A point on the line between its neighbours is left out, up to this error in the plan and in the height, and this distance.
 FLAT_M, EVEN_M, KEEP_M = 0.35, 0.12, 60
+# The largest height from one point to the next that `encode` can hold.
+STEP_UP_M = 12
 
 
 def read(path):
     for row in open(path):
         f = json.loads(row.lstrip("\x1e"))
+        if f["geometry"]["type"] != "LineString":
+            continue
         yield f["properties"], np.array(f["geometry"]["coordinates"], float)
 
 
@@ -196,6 +200,8 @@ def trace(line, roads, water):
                 kind = WATER if span and not w["tunnel"] else None
             else:
                 kind = OVER if w["bridge"] else UNDER if span or w["tunnel"] else LEVEL
+            if cfg.get("lineBridgesOnly") and kind not in (UNDER, WATER):
+                continue
             if cfg.get("gradeSeparatedRoadsOnly") and not (kind == WATER and cfg.get("mappedRiverBridges")):
                 # An untagged intersection does not establish a level crossing.
                 # Long viaducts exceed the signed half-metre bridge offsets.
@@ -209,6 +215,9 @@ def trace(line, roads, water):
     # Pavements and cycle lanes beside a street belong to it.
     streets = [c for c in found if not c["way"]["path"] and c["kind"] != WATER]
     crossings = []
+    # A great bridge has a model of its own, with the gorge under it.
+    great = [(g["midM"] - g["spanM"] / 2 - g["beforeM"], g["midM"] + g["spanM"] / 2 + g["afterM"]) for g in line.cfg.get("greatBridges", [])]
+    found = [c for c in found if not span_at(great, c["s"], 0)]
     for c in found:
         beside = [o for o in streets if o["kind"] == c["kind"] and abs(o["s"] - c["s"]) < SAME_M + o["way"]["half"]] if c["way"]["path"] else []
         if beside and c["subway"]:
@@ -369,7 +378,7 @@ def thin(q, fixed):
             d = b - a
             size = np.hypot(*d[:2])
             t = (k[:, :2] - a[:2]) @ d[:2] / max(size**2, 1e-9)
-            if size > KEEP_M or np.abs(k[:, 2] - a[2] - t * d[2]).max() > EVEN_M or np.hypot(*(k[:, :2] - a[:2] - t[:, None] * d[:2]).T).max() > FLAT_M:
+            if size > KEEP_M or abs(d[2]) > STEP_UP_M or np.abs(k[:, 2] - a[2] - t * d[2]).max() > EVEN_M or np.hypot(*(k[:, :2] - a[:2] - t[:, None] * d[:2]).T).max() > FLAT_M:
                 break
             j += 1
         out.append(j)
@@ -442,18 +451,32 @@ def shape(line, c, ground, kits):
         if c.get("low") and not all(c["low"]):
             # One end lies under level ground: there the crossing ends below the line.
             ends, stairs = [ends[c["low"].index(True)]] * 2, [not low for low in c["low"]]
-        ends = [min(e, min(ends) + UNDER_FALL_M) for e in ends]
+        least = line.cfg["crossings"].get("underM")
+        away = np.where(run < run[lo], run[lo] - run, np.maximum(0, run - run[hi]))
+        ramp = np.clip(1 - away / DECK_RAMP_M, 0, 1)
+        if kind == UNDER or not least:
+            level = [min(e, min(ends) + UNDER_FALL_M) for e in ends]
+            if least:
+                # Ground of a coarse model goes on at the top of the bank: the street comes down to the bridge before it.
+                h -= np.where(run < run[m], ends[0] - level[0], ends[1] - level[1]) * ramp
+            ends = level
         h[lo:hi + 1] = np.interp(run[lo:hi + 1], [run[lo], run[hi]], ends)
+        if least:
+            # The map holds a bridge of the line here. Coarse ground does not show how deep the street or the water lies.
+            low = least["water" if kind == WATER else "path" if c["way"]["path"] else "street" if c["way"]["cls"] <= MARKED_CLASS else "lane"]
+            h -= max(0, h[lo:hi + 1].max() + low) * ramp
         if h[m] > -UNDER_MIN_M:
             return None
         if kind == UNDER:
-            away = np.where(run < run[lo], run[lo] - run, np.maximum(0, run - run[hi]))
-            h -= max(0, h[lo:hi + 1].max() + PASSAGE_M) * np.clip(1 - away / DECK_RAMP_M, 0, 1)
+            h -= max(0, h[lo:hi + 1].max() + PASSAGE_M) * ramp
     else:
         h[lo:hi + 1] = np.interp(run[lo:hi + 1], [run[lo], run[m], run[hi]], [h[lo], 0, h[hi]])
     # The part near the line: a street that comes back to it ends before.
     first = max([0, *(i + 1 for i in range(m) if off[i] > SIDE_M or off[i] < 14 and off[i:m].max() > 30)])
     end = min([len(p), *(i for i in range(m + 1, len(p)) if off[i] > SIDE_M or off[i] < 14 and off[m:i].max() > 30)])
+    # Beside a sharp bend a street can lie next to two places of the line: it ends where it goes over from one to the other.
+    turns = np.flatnonzero(np.abs(np.diff(at[:, 0])) > 4 * STEP_M)
+    first, end = max([first, *(turns[turns < m] + 1)]), min([end, *(turns[turns >= m] + 1)])
     lo, hi = max(lo, first), min(hi, end - 1)
     pick = [first + i for i in thin(np.column_stack([at[first:end, :2], h[first:end]]), {lo - first, m - first, hi - first})]
     return {"pts": np.column_stack([at[pick, :2], h[pick]]), "mid": pick.index(m), "lo": pick.index(lo), "hi": pick.index(hi), "stairs": stairs}
