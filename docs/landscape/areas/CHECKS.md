@@ -7,6 +7,9 @@ How to look, how to find suspicious places and how to check them: the commands o
 | Check | When | Reason |
 | --- | --- | --- |
 | Ride sweep, before and after | Each PR that changes a picture: the changed stretch. Whole stretch at the start and the end of a package | Found what fixed pictures missed: four tunnel mouths and a paved street over the tracks at Zürich (#512), a village in the lake (#523) |
+| Window-corridor overall alignment | End of Round 2 (Packages C/E), before Round 3 detail polish | Catches road/deck/water drift, wrong crossing levels, and 2 km 3D-to-SDF breaks before spending passes on materials or props (pilot: `providence-boston`) |
+| Corridor detail checks (bridges, markings, signals, levels, facades) | Round 3–4 when refining a station or approach | Covers bridge material mismatch, stray markings, mis-placed signals, interchange steps/clearances, and flat/repetitive facades |
+| Asset class & departure buffer | When adding materials, facade atlases, or changing dwell/departure speed | Ensures Shared/Leg caps ([`ASSET_LOADING.md`](../../ASSET_LOADING.md)) and smooth preload/compile during dwell + slow throat exit |
 | Suspicious places, rounds 4 and 5 | After each bake that changes data or shared code | Streets ran into the water and nobody had asked the map (#571, #573) |
 | Real heights: `npm run check:heights`, 3 s | Rounds 1 and 4, each change of a line, and before a station opens | The line to Portland was level for 311 km. The owner found it, no test did |
 | Clearance and tracks in the bake | Always: the bake runs them | Cost nothing extra and found old hits at 19 stations (#512) |
@@ -244,6 +247,32 @@ node -e 'const k=require("./public/stations/"+process.argv[1]+".json").skyline;c
 Built site, 1440 x 900 at 2x, moving train, 20 s for each place, a browser without a window on the real GPU. First check that an empty page runs at the full rate of the display. Write the machine, the average, the 95th percentile and the slowest frame. Count draw calls from the moving seat: a parked view shows about 35 fewer or more.
 
 `npm run verify:route-stability` rides fixed stretches in about 5 minutes. No script measures a place of your choice yet: use the console of the built site.
+
+## 12. Window-corridor alignment and Round 3 detail (pilot draft)
+
+Pilot-refined on **`providence-boston`** (#581); promote individual items to hard gates across all lines as each check matures.
+
+- **Bands:** prioritize **near (`0–150 m`)** for levels, bridge structure, stop lines/arrows, signals, and detailed facades; **mid (`150–600 m`)** for 3D road geometry, lane rules, wide decks, and building massing/palette; **far (`600 m–2 km` / `2–10.5 km` SDF)** for skeleton continuity and terrain trend only.
+- **Round 2 overall alignment (before detail):** map, photos, terrain, and LiDAR (class 2 ground + class 17 decks where available; DEM trend marked **estimated** without hand-entered control heights otherwise) agree on road/deck/water side, crossing order, and relative height. No 2 km 3D-to-SDF break or double deck.
+- **Round 3 detail bars:**
+  - *Bridge materials:* match structural class and colour tone (concrete, painted/weathering steel, masonry arch, cable-stayed/truss) plus matching parapets and underside shading; verify from below as well as from the seat (check 8).
+  - *Road width:* take it before the paint. Order: mapped `width`, then `lanes` × the lane width of the class + the paved edge, then an estimate. A motorway carriageway has a hard shoulder outside its lanes. With one width per class, the A12 beside Innsbruck – Salzburg had five lanes each way instead of two, and no median (#580).
+  - *Farm and forest tracks:* draw `highway=track` in the near band: gravel, earth or paved, from `surface` and `tracktype`. In Europe they are as long there as the residential streets (114 km against 106 km between Innsbruck and Salzburg).
+  - *Road markings:* follow real `lanes`/`oneway`/`surface` and country paint rules where mapped (estimated from width otherwise); keep stripe quads inside lane triangles; clear lane dashes inside junction polygons; place stop lines and arrows only inside `0–600 m`; add subtle wear. `lane_markings=no` means no paint.
+  - *Intersection signals:* pole vs mast-arm/gantry follows road width and country rule, placed behind the stop line facing oncoming traffic, with simple shader-driven red/amber/green phase cycling and **no extra runtime `PointLight`**.
+  - *Interchange levels:* keep rail clearance (`>= 6.1 m` where applicable) and road clearance (`>= 4.6 m`), flag adjacent road steps `> 0.2 m`, keep piers clear of lanes/rails, and merge same-height ramps without stray inner parapets.
+  - *Building facades:* match regional wall/window/storefront templates, bay/cornice/sill relief, glass/interior parallax variation, and photo-calibrated colour palettes within the window corridor. Take the wall material from a tag or from the region, never from the wall colour: the brick test of #581 (red − blue ≥ 0.06) also takes 8 of the 12 plaster colours of the Alpine kits.
+  - *Roofs and floors:* roof shape, colour and eaves tell the region sooner than the wall. Count the roof tags of the corridor first (Bavaria: 83 % gables, mostly red; Tyrol: 47 % gables, 33 % flat, mostly grey). Then count the window rows of a house against its floors.
+- **Shared vs Leg assets & buffer time:** put reusable noise/detail rules, base shader parameters, and shared signal geometries in **Shared** (`public/models`, `public/textures`, `<= 20 MB`); put route/station-specific KTX2 facade atlases, landmark structures, and refined kit attributes in **Leg** (`<= 40 MB` per leg, `<= 8 MB raw / <= 3 MB gzip` per pack, registered in `src/world/legDownload.ts` and `scripts/ci/check-asset-classes.mjs`). Check `npm run check:budgets` and confirm dwell + slow-throat exit speed (target: `24 s` initial boot dwell, adaptive dwell up to `45 s` for heavy legs, and a staged low-speed exit through `0–1.5 km`) gives enough buffer for preload and off-scene GPU compile with no stall or pop-in.
+- **Lessons from the `providence-boston` pilot (#581):**
+  - After changing `roadLevels.ts` or `StationKitGeometry.ts`, rebake `boston-district.glb` (`node tools/station-refs/boston-entry/bake.mjs`) before `npm run packs:bake`; `check:budgets` flags it as stale otherwise.
+  - Stacked crossing clearance reports (`corridorCheck.mjs`) exclude same-ramp merge/split transitions to avoid false positives; at `boston-south` 45 raw `< 4.6 m` pairs drop to 19 after filtering 27 merge/split pairs, while 3 sharp LiDAR bridge-edge steps (`> 0.2 m`, `> 25%`) were clamped via `clampBridgeDrops`.
+  - `backgroundAdvance.ts` fast-forwards open-line cruising at the `speedMs` reached when entering `cruising`; when tuning the `departing` launch ramp, re-run `shuttle.test.ts` and `bostonDeparture.test.ts`.
+- **Lessons from `innsbruck-salzburg` (#580), an open line in Europe without LiDAR:**
+  - Count signals before you build them. Within 150 m of 189 km stand 57 mapped signals, one in 3 km. Widths, tracks and roofs change every view, so they come first on an open line. Signals come first in a city.
+  - The clearances above are values from the USA. The game hangs the contact wire at 5.65 m, so a limit of 6.1 m flags correct bridges in Europe. Use the value of the country. The values for Europe are still open.
+  - `corridorCheck.mjs` lists only file sizes for an open line. The check that helped compares each generated street with the map, for each band: the share that is missing and the offset to the side. Result here: 1 m in the middle, 2.2 m at p95, and 0 to 10 % missing by class within 150 m.
+  - The house and street materials read a tint as linear light. Turn a colour from a photo into linear light first. Without this, every red roof is pink.
 
 ## What cost passes
 

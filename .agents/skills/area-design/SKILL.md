@@ -57,9 +57,9 @@ flowchart LR
 **Steps**
 
 1. **Fix the line.** Trace it. Print it as lat/lon at 0, 5 and 10 km on both sides and compare it with the map. Compare the traced length with the real rail distance. A small error number is no proof: the tracer can follow the wrong branch well.
-2. **Get the height** of the rail and of the ground beside it, in one height datum, from a survey or a fine ground model. A map tag says that a road crosses. It often does not say if the road is above or below, and never how high. Compare rail and ground along the whole leg: the line to Portland was level for 311 km, and no test saw it. `npm run check:heights` does this for every open leg in 3 s. For a new or moved line, run it once with `-- --fetch`.
-3. **Get the map data:** tracks, streets, houses, water with coastline, bridge outlines, land cover.
-4. **Find pictures:** a cab video of the same line, photos of the building, an aerial view. Write down where the video and the game part. Beyond that point the video proves nothing.
+2. **Get the height** of the rail and of the ground beside it, in one height datum, from a survey or a fine ground model. Where LiDAR exists, take class 2 ground and class 17 decks; where it does not, use the DEM and photo trend marked **estimated** (do not hand-enter control heights). A map tag says that a road crosses. It often does not say if the road is above or below, and never how high. Compare rail and ground along the whole leg: the line to Portland was level for 311 km, and no test saw it. `npm run check:heights` does this for every open leg in 3 s. For a new or moved line, run it once with `-- --fetch`.
+3. **Get the map data:** tracks, streets (with `lanes`, `oneway`, `surface`, and crossing tags when present), houses (with `building:material`, `building:colour`, `roof:shape` when present), water with coastline, bridge outlines (with `bridge:structure`/`material`), land cover.
+4. **Find pictures:** a cab video of the same line, photos of the building, an aerial view. Write down where the video and the game part. Beyond that point the video proves nothing. Bind each key frame to its km, side, and valid span so the **window-visible corridor** can be aligned: near (`0–150 m`), mid (`150–600 m`, 3D roads), and far (`600 m–2 km` / `2–10.5 km` SDF).
 5. **Make the strip list.** One row per 100 m to 3 km, then one per 500 m, for each side: ground against the rail, what stands within 50 m, and each street, ramp, railway and river that meets the line, with its level. A long bridge also needs its deck width, its piers, what runs under it and a photo from below. From New York to Vancouver, start with the leg table of [issue #574](https://github.com/orriduck/chill-window/issues/574): bridges, tunnels, roads above or below, water and side, with the kilometre and the OpenStreetMap object.
 6. **Fill the card.** Mark each input: have, missing or not needed. Mark each value: measured, mapped or estimated.
 
@@ -81,9 +81,9 @@ flowchart LR
 | --- | --- | --- | --- |
 | **A. Data** | Open data | Round 1 | Round 1 may stop |
 | **B. Ground and tracks** | A | Yard, beds, ballast, grass, water | No track ends in the open, no bed floats, the line has the tracks of the map: two where it has two, and each junction and flyover |
-| **C. Roads and edges** | A, B | Bridges, cuttings, walls, fences | Each crossing of the strip list stands at its level: deck, opening or level crossing. No street ends at the bed, no bare bank beside the seat |
+| **C. Roads and edges** | A, B | Bridges, cuttings, walls, fences | Each crossing of the strip list stands at its level: deck, opening or level crossing. Within the window-visible corridor, roads, bridges, and water align overall with the map, photos, and terrain/LiDAR (no wrong side, missing deck, double copy, or bare bank beside the seat). Leave surface look, markings, signals, and facade polish for round 3 |
 | **D. Station building** | A, photos | Hall, front, platforms | Each front faces the right street |
-| **E. Line to the next stop** | A, C | Open line, towns, horizon | The end of the city data cannot be seen, and the next stop is reached at its real height |
+| **E. Line to the next stop** | A, C | Open line, towns, horizon | The end of the city data cannot be seen, the next stop is reached at its real height, and the 2 km 3D-to-SDF road seam shows no break or shift |
 
 - If D is good enough today, do B, C and E first. The rider sees the throat longer than the front.
 - **Take the real thing before you tune a copy.** Real tracks, land, houses and streets each took one script.
@@ -108,6 +108,16 @@ flowchart LR
 3. **Sort by cause**, not by place. The first cause is the one with the largest share. When two tie: height and openness, ground and tracks, edges near the line, buildings, furniture.
 4. **Fix the cause.** Do other stations have it? If yes, change the shared step and look at two other places. If no, change the data of this area. Never add code for one station, and never hide a fault by deleting a real thing.
 5. **Prove.** Take the same places again on the built site: same date, hour and weather. Keep the change only if the picture is closer to the real one.
+
+Round 3 refines five corridor details once overall alignment holds (pilot: `providence-boston`; rules and pass bars in [`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md)):
+
+- **Bridge materials** — structure/material class (concrete box, painted/weathering steel girder, masonry arch, cable-stayed/truss) and matching parapets, soffit shading, and pier wear.
+- **Road markings** — country and lane rules from `lanes`/`oneway`/`surface`, stop lines and arrows only inside `0–600 m`, cleared inside junction polygons, with light wear.
+- **Intersection signals** — pole vs mast-arm/gantry chosen by road width and country rule, placed behind the stop line facing oncoming traffic, with simple shader-driven red/amber/green phase cycling (no extra runtime `PointLight`).
+- **Interchange levels** — clearances, approach grades, continuous deck/wall joins, and merged same-height ramps (LiDAR-checked where present; DEM trend marked **estimated** otherwise).
+- **Building facades** — regional wall/window/storefront templates, bay/cornice/sill relief, glass/interior parallax variation, and photo-calibrated palettes inside the window corridor.
+
+**Asset classes and departure buffer.** Classify every new material or texture as **Shared** (generic rules, noise LUTs, base prop models; `public/models`, `public/textures`) or **Leg** (station/route-specific KTX2 facade atlases, landmark bridges, refined attributes; station pack or leg folder registered in `legDownload.ts` and `check-asset-classes.mjs`), within [`ASSET_LOADING.md`](../../../docs/ASSET_LOADING.md). Keep dwell and slow-throat departure speed generous enough to absorb leg preload and GPU compile time without breaking seamless stops.
 
 For many similar things (stops, houses, bridges), build three samples, put each beside its photo, correct the shared part, then build the rest. The 30 stops to Portland were made so (#513).
 
@@ -136,6 +146,8 @@ Your eye finds what it expects. This round uses rules and numbers that do not kn
 | A thin wall alone, a sharp corner, a very small or flat house | Often our own simplification: a bus shelter had lost its corners and stood as a wall (#573) |
 | A turn, a jump or a rebuild at a stop | Ride through each inner stop, both ways. `seamlessRide.test.ts` checks the cars; only the ride shows the scenery |
 | A wrong label | Open the Itinerary and select each open leg: a leg on real rails is solid, "Real map data". Boston to Portland was dotted although its line was real (#572) |
+| Corridor road, level, marking, or signal mismatch | Compare rendered window-corridor roads and decks against map/DEM/LiDAR profiles (lateral offset, > 0.2 m adjacent step, low clearance, pier in lane), check marking triangles stay inside lanes, and confirm signal poles sit clear of carriageways |
+| Unclassed or over-budget refinement assets | Verify new materials/textures are explicitly classed Shared or Leg (KTX2 for new textures), registered for leg preload if leg-specific, and still finish within dwell + throat departure buffer |
 
 **Output:** the table "Suspicious places" of the card: number, place in metres and lat/lon, what the rule or the eye saw. No verdict yet.
 
