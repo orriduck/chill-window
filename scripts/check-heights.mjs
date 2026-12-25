@@ -10,6 +10,7 @@ import { loadSourceModules } from './lib/ssr.mjs'
 import { GROUND_FILE, HEIGHT_MODULES, gameHeights, judgeHeights } from './lib/legHeights.mjs'
 
 const { server, modules } = await loadSourceModules(HEIGHT_MODULES)
+await modules[8].loadScapes()
 const legs = gameHeights(modules)
 await server.close()
 

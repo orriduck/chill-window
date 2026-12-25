@@ -1,7 +1,7 @@
 import type { WeatherPreset } from '../store/trainStore'
 import type { TreeSpeciesId } from './FoliageLibrary'
 import type { RegionId } from './regions/RegionSpec'
-import { departureProfile, measuredLegM } from './railProfile'
+import { hasDepartureProfile, measuredLegM } from './railProfile'
 
 export const CORRIDOR_TRANSITION_M = 3600
 export const STATION_CORRIDOR_HOLD_M = 480
@@ -1413,7 +1413,7 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
     const toIsReversal = Boolean(toRow.reversal ?? toRow.terminus)
     const generic = buildLegStructures(lengthM, legKind, toProfile, toIsReversal)
     // A surveyed or measured line brings its own tunnels, bridges and crossings; never inject procedural crossings or generic viaducts.
-    const structs = departureProfile(fromRow.id)
+    const structs = hasDepartureProfile(fromRow.id)
       ? { ...generic, viaductRangeInLeg: [lengthM + 2_000, lengthM + 2_000] as [number, number], tunnelRangeInLeg: null, tunnelStyle: null, snowShedRangeInLeg: null, levelCrossingLocalS: null }
       : legM !== null
         ? { ...generic, levelCrossingLocalS: null }

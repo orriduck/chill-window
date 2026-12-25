@@ -132,6 +132,8 @@ export const ASSET_HASHES: Readonly<Record<string, string>> = {
   "/stations/buffalo-depew.terrain.json": "9d19394c",
   "/stations/edirne.json": "90c8551f",
   "/stations/edirne.terrain.json": "33c3b685",
+  "/stations/erie.json": "2549e6f4",
+  "/stations/erie.terrain.json": "a135eeba",
   "/stations/erzincan.json": "2233f9ae",
   "/stations/erzincan.terrain.json": "8adb16ad",
   "/stations/erzurum.json": "54e6afe1",

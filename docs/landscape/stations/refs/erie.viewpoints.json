@@ -1,0 +1,150 @@
+{
+ "id": "erie",
+ "generated": "2026-12-25",
+ "frame": {
+  "origin": [
+   42.1205288,
+   -80.0820363
+  ],
+  "travelBearingDeg": 68.7
+ },
+ "note": "Pictures with a known camera point and heading, in the track-local frame of osm/<id>.json. Links only; the scorer caches the images under .cache/ and never commits Google Earth.",
+ "sources": {
+  "panoramax": "empty",
+  "commons": "ok",
+  "manual": 0
+ },
+ "viewpoints": [
+  {
+   "id": "commons-93146997",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Union_Station_interior_2.jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/Erie_Union_Station_interior_2.jpg/1280px-Erie_Union_Station_interior_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2020-08-11",
+   "lat": 42.121253,
+   "lon": -80.082353,
+   "headingDeg": 195.6739884393064,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 85,
+   "serves": [
+    "street"
+   ],
+   "along": 4.9,
+   "left": 84.5,
+   "headingRelDeg": 127
+  },
+  {
+   "id": "commons-93146996",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Union_Station_interior.jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/Erie_Union_Station_interior.jpg/1280px-Erie_Union_Station_interior.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2020-08-11",
+   "lat": 42.121328,
+   "lon": -80.082275,
+   "headingDeg": 287.6177370030581,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 91,
+   "serves": [
+    "street"
+   ],
+   "along": 13.9,
+   "left": 89.9,
+   "headingRelDeg": -141
+  },
+  {
+   "id": "commons-93146994",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Union_Station,_July_2020.jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Erie_Union_Station%2C_July_2020.jpg/1280px-Erie_Union_Station%2C_July_2020.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2020-08-11",
+   "lat": 42.121281,
+   "lon": -80.081428,
+   "headingDeg": 212.5816115702479,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 98,
+   "serves": [
+    "street"
+   ],
+   "along": 77.1,
+   "left": 59.7,
+   "headingRelDeg": 144
+  },
+  {
+   "id": "commons-83638352",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie,_PA_-_20190921_-_01.jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Erie%2C_PA_-_20190921_-_01.jpg/1280px-Erie%2C_PA_-_20190921_-_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2019-09-21",
+   "lat": 42.12395,
+   "lon": -80.081764,
+   "headingDeg": 350.57794208256314,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 381,
+   "serves": [
+    "street"
+   ],
+   "along": 159.1,
+   "left": 346.3,
+   "headingRelDeg": -78
+  },
+  {
+   "id": "commons-83638351",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie,_PA_-_20190921_-_02.jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Erie%2C_PA_-_20190921_-_02.jpg/1280px-Erie%2C_PA_-_20190921_-_02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2019-09-21",
+   "lat": 42.124028,
+   "lon": -80.081825,
+   "headingDeg": 19.281707752768853,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 389,
+   "serves": [
+    "street"
+   ],
+   "along": 157.6,
+   "left": 356.2,
+   "headingRelDeg": -49
+  }
+ ],
+ "missing": [
+  {
+   "shot": "arrive",
+   "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+  },
+  {
+   "shot": "depart",
+   "how": "As arrive, for the departure side"
+  },
+  {
+   "shot": "exterior",
+   "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+  },
+  {
+   "shot": "skyline",
+   "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+  },
+  {
+   "shot": "aerial",
+   "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+  },
+  {
+   "shot": "horizon",
+   "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+  }
+ ]
+}

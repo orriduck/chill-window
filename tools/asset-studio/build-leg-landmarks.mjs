@@ -61,6 +61,14 @@ const LEGS = {
       'tonawanda-creek-bridge-batavia',
     ],
   },
+  'erie-buffalo': {
+    script: 'tools/asset-studio/blender/landmarks/erie_buffalo_landmarks.py',
+    names: [
+      'buffalo-river-bascule-bridge',
+      'cattaraugus-creek-bridge-irving',
+      'lake-shore-railway-museum-northeast',
+    ],
+  },
 }
 const spec = LEGS[leg]
 if (!spec) throw new Error(`Unknown leg: ${leg}`)

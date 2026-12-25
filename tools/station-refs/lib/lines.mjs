@@ -24,9 +24,14 @@ export function linesIndex() {
     if (c.legM) row.push(`legM: ${c.legM}`)
     if (c.startLiftM) row.push(`startLiftM: ${c.startLiftM}`)
     if (has('profile')) {
-      const { sharedM, partM, releaseM, lowM } = c.profile
-      imports.push(`import * as profile${i} from './${id}/profile'`)
-      row.push(`profile: { sharedM: ${sharedM}, partM: ${partM}, ${releaseM ? `releaseM: ${JSON.stringify(releaseM)}, ` : ''}lowM: ${lowM}, cm: profile${i}.CM, tunnels: profile${i}.TUNNELS, bridges: profile${i}.BRIDGES }`)
+      const { sharedM, partM, releaseM, lowM, lazy } = c.profile
+      const meta = `sharedM: ${sharedM}, partM: ${partM}, ${releaseM ? `releaseM: ${JSON.stringify(releaseM)}, ` : ''}lowM: ${lowM}`
+      if (lazy) {
+        row.push(`loadProfile: () => import('./${id}/profile').then((m) => ({ ${meta}, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES }))`)
+      } else {
+        imports.push(`import * as profile${i} from './${id}/profile'`)
+        row.push(`profile: { ${meta}, cm: profile${i}.CM, tunnels: profile${i}.TUNNELS, bridges: profile${i}.BRIDGES }`)
+      }
     }
     if (c.arrive) {
       const { surveyM, fitM, easeOutM, trackside: t } = c.arrive

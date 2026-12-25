@@ -25,12 +25,24 @@ export interface DepartureProfile {
 /** The survey calls the space under a wide road bridge a tunnel too. No hill lies over anything shorter. */
 const TUNNEL_MIN_M = 45
 
-const PROFILES: Record<string, DepartureProfile> = Object.fromEntries(
-  MEASURED_LINES.flatMap((l) => (l.profile ? [[l.from, { ...l.profile, leadM: l.leadM, openSide: l.openSide }]] : []))
-)
+let profiles: Record<string, DepartureProfile> | null = null
+
+function profileMap(): Record<string, DepartureProfile> {
+  return (profiles ??= Object.fromEntries(
+    MEASURED_LINES.flatMap((l) => (l.profile ? [[l.from, { ...l.profile, leadM: l.leadM, openSide: l.openSide }]] : []))
+  ))
+}
+
+export function resetRailProfiles(): void {
+  profiles = null
+}
+
+export function hasDepartureProfile(stationId: string): boolean {
+  return MEASURED_LINES.some((l) => l.from === stationId && Boolean(l.profile || l.loadProfile))
+}
 
 export function departureProfile(stationId: string): DepartureProfile | null {
-  return PROFILES[stationId] ?? null
+  return profileMap()[stationId] ?? null
 }
 
 /** Real length of a leg, where its line file gives it. */

@@ -1,0 +1,104 @@
+{
+  "from": "erie",
+  "to": "buffalo-depew",
+  "legM": 149106,
+  "startLiftM": 207.8915,
+  "epsg": 32617,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "erie",
+    "source": "terrarium",
+    "maxGrade": 10,
+    "via": [
+      [42.2080, -79.8429],
+      [42.3252, -79.5884],
+      [42.4666, -79.3651],
+      [42.5482, -79.1704],
+      [42.5658, -79.1232],
+      [42.7050, -78.9480],
+      [42.8604, -78.8483],
+      [42.8702, -78.8418],
+      [42.9027, -78.7668],
+      [42.9073312, -78.7266268]
+    ]
+  },
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "OpenStreetMap Lake Shore Limited / CSX Erie West Subdivision (Erie to Buffalo-Depew)",
+    "reachM": 149106,
+    "kitCoverM": 0,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 250
+  },
+  "arrive": {
+    "surveyM": 149106,
+    "fitM": [12000, 134000],
+    "easeOutM": 0
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 1600,
+    "toM": 147500,
+    "box": [564000, 4652000, 698000, 4766000],
+    "stepM": 100,
+    "lakes": [
+      {
+        "names": ["Lake Erie"],
+        "levelM": 173.8,
+        "fromM": 1600,
+        "toM": 141000,
+        "overStopM": -37.4
+      }
+    ]
+  },
+  "towns": {
+    "fromM": 2000,
+    "toM": 147000,
+    "farLeftM": 850,
+    "farRightM": 850,
+    "buildingTags": true,
+    "looks": [[0, "new_england"]],
+    "riversFromM": 10500,
+    "riversToM": 138500,
+    "rivers": {
+      "Buffalo River": 85.0,
+      "Cattaraugus Creek": 75.0,
+      "Big Sister Creek": 28.0,
+      "Eighteen Mile Creek": 26.0,
+      "Silver Creek": 22.0,
+      "Canadaway Creek": 22.0,
+      "Chautauqua Creek": 26.0,
+      "Twentymile Creek": 22.0,
+      "Sixteenmile Creek": 20.0,
+      "Twelvemile Creek": 18.0,
+      "Sevenmile Creek": 16.0,
+      "Sixmile Creek": 18.0,
+      "Fourmile Creek": 22.0,
+      "Smoke Creek": 20.0
+    }
+  },
+  "crossings": {
+    "source": "3dep",
+    "groundCredit": "USGS 3DEP 1 m, NAVD88",
+    "over": [[2100, 147000]],
+    "under": [[2100, 147000]],
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 2000,
+    "toM": 147000,
+    "widths": "mapped",
+    "tracksM": 150,
+    "skipDriveways": true,
+    "reachM": [[0, 500], [147000, 500]]
+  }
+}
