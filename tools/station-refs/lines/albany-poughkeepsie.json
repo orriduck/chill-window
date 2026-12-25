@@ -1,0 +1,80 @@
+{
+  "from": "albany-rensselaer",
+  "to": "poughkeepsie",
+  "legM": 110106,
+  "startLiftM": 1.7,
+  "epsg": 32618,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "albany-rensselaer",
+    "source": "terrarium",
+    "maxGrade": 10,
+    "via": [
+      [41.92126, -73.95134],
+      [41.7070398, -73.9379658]
+    ]
+  },
+  "profile": {
+    "secondDifferences": true,
+    "path": "OpenStreetMap Empire Corridor / Hudson Line (Albany-Rensselaer to Poughkeepsie)",
+    "reachM": 110106,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 250
+  },
+  "arrive": {
+    "surveyM": 110106,
+    "fitM": [12000, 96000],
+    "easeOutM": 0
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 1600,
+    "toM": 109000,
+    "box": [580000, 4610000, 616000, 4730000],
+    "stepM": 80,
+    "lakes": [
+      {
+        "names": ["Hudson River"],
+        "crossingM": 54450,
+        "levelM": -1.2,
+        "overStopM": -8.35,
+        "fromM": 2800,
+        "toM": 106600
+      }
+    ]
+  },
+  "towns": {
+    "fromM": 2000,
+    "toM": 108400,
+    "farLeftM": 900,
+    "farRightM": 900,
+    "looks": [[0, "new_england"]],
+    "riversFromM": 10500,
+    "riversToM": 99500,
+    "rivers": {
+      "Stockport Creek": 158.0,
+      "Roeliff Jansen Kill": 106.0
+    }
+  },
+  "crossings": {
+    "source": "3dep",
+    "groundCredit": "USGS 3DEP 1 m, NAVD88",
+    "over": [[2100, 49500], [49650, 84980], [85010, 108400]],
+    "under": [[2100, 108400]],
+    "subways": [],
+    "mappedRiverBridges": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 2000,
+    "toM": 108400,
+    "widths": "mapped",
+    "tracksM": 150,
+    "reachM": [[0, 550], [108400, 550]]
+  }
+}

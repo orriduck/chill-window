@@ -1,0 +1,310 @@
+{
+ "id": "albany-rensselaer",
+ "generated": "2026-12-25",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#887f76",
+   "share": 0.14
+  },
+  {
+   "hex": "#9c9a97",
+   "share": 0.122
+  },
+  {
+   "hex": "#c1b4a5",
+   "share": 0.118
+  },
+  {
+   "hex": "#ba7f64",
+   "share": 0.106
+  },
+  {
+   "hex": "#c0d0dc",
+   "share": 0.104
+  },
+  {
+   "hex": "#846150",
+   "share": 0.101
+  },
+  {
+   "hex": "#e2d1b8",
+   "share": 0.09
+  },
+  {
+   "hex": "#eff0ea",
+   "share": 0.079
+  },
+  {
+   "hex": "#89b2d6",
+   "share": 0.077
+  },
+  {
+   "hex": "#617d8e",
+   "share": 0.064
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#343335",
+   "share": 0.102
+  },
+  {
+   "hex": "#606568",
+   "share": 0.097
+  },
+  {
+   "hex": "#564b45",
+   "share": 0.095
+  },
+  {
+   "hex": "#887f76",
+   "share": 0.09
+  },
+  {
+   "hex": "#9c9a97",
+   "share": 0.079
+  },
+  {
+   "hex": "#c1b4a5",
+   "share": 0.076
+  },
+  {
+   "hex": "#ba7f64",
+   "share": 0.069
+  },
+  {
+   "hex": "#c0d0dc",
+   "share": 0.067
+  },
+  {
+   "hex": "#846150",
+   "share": 0.065
+  },
+  {
+   "hex": "#e2d1b8",
+   "share": 0.058
+  },
+  {
+   "hex": "#394f61",
+   "share": 0.058
+  },
+  {
+   "hex": "#eff0ea",
+   "share": 0.051
+  },
+  {
+   "hex": "#89b2d6",
+   "share": 0.05
+  },
+  {
+   "hex": "#617d8e",
+   "share": 0.042
+  }
+ ],
+ "sources": [
+  {
+   "title": "RensselaerRailStation crop.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:RensselaerRailStation_crop.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "UpstateNYer ; cropped by Beyond My Ken ( talk ) 21:01, 22 April 2012 (UTC)"
+  },
+  {
+   "title": "Albany-Rensselaer station April 2017.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany-Rensselaer_station_April_2017.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "King of Hearts"
+  },
+  {
+   "title": "RensselaerRailStation.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:RensselaerRailStation.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "UpstateNYer"
+  },
+  {
+   "title": "Albany-Rensselaer Rail Station at 12-20-2022.png",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany-Rensselaer_Rail_Station_at_12-20-2022.png",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "RPI2026F1"
+  },
+  {
+   "title": "Albany-Rennselaer Station (15411126220).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany-Rennselaer_Station_(15411126220).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "exterior",
+   "author": "Adam Moss from East Amherst, New York, United States"
+  },
+  {
+   "title": "Albany-Rensselaer Station (29784623687).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany-Rensselaer_Station_(29784623687).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "exterior",
+   "author": "Adam Moss from East Amherst, New York, United States"
+  },
+  {
+   "title": "Albany-Rensselaer Rail Station - Herrick Street Bridge Albany Skyline View.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany-Rensselaer_Rail_Station_-_Herrick_Street_Bridge_Albany_Skyline_View.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Benjamin Turon"
+  },
+  {
+   "title": "Albany-Rensselaer Rail Station - Herrick Street and East Street 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany-Rensselaer_Rail_Station_-_Herrick_Street_and_East_Street_01.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Benjamin Turon"
+  },
+  {
+   "title": "Albany-Rensselaer Rail Station - Herrick Street and East Street 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany-Rensselaer_Rail_Station_-_Herrick_Street_and_East_Street_02.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Benjamin Turon"
+  },
+  {
+   "title": "Albany-Rensselaer Rail Station - Herrick Street Bridge Station View.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany-Rensselaer_Rail_Station_-_Herrick_Street_Bridge_Station_View.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Benjamin Turon"
+  },
+  {
+   "title": "Albany-Rensselaer Rail Station - View from the NW on the Herrick Street Bridge.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany-Rensselaer_Rail_Station_-_View_from_the_NW_on_the_Herrick_Street_Bridge.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Benjamin Turon"
+  },
+  {
+   "title": "AlbanyNYPano.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:AlbanyNYPano.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "UpstateNYer"
+  },
+  {
+   "title": "AlbanyNewYorkfromRensselaer.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:AlbanyNewYorkfromRensselaer.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "UpstateNYer"
+  },
+  {
+   "title": "USS Slater from Rensselaer 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:USS_Slater_from_Rensselaer_2.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "UpstateNYer"
+  },
+  {
+   "title": "USS Slater from Rensselaer 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:USS_Slater_from_Rensselaer_1.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "UpstateNYer"
+  },
+  {
+   "title": "W. P. Irwin Bank Building Oct 10.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:W._P._Irwin_Bank_Building_Oct_10.jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "area",
+   "author": "Doug Kerr from Albany, Upstate New York, United States"
+  },
+  {
+   "title": "USS Slater Panorama.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:USS_Slater_Panorama.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "UpstateNYer"
+  },
+  {
+   "title": "DunnMemorialBridgePanorama.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:DunnMemorialBridgePanorama.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "UpstateNYer"
+  },
+  {
+   "title": "Steamboat Square Albany, New York.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Steamboat_Square_Albany,_New_York.jpg",
+   "licence": "Public domain",
+   "shows": "street",
+   "author": "Unknown author Unknown author"
+  },
+  {
+   "title": "Fort Crailo 2010.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Fort_Crailo_2010.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "UpstateNYer"
+  },
+  {
+   "title": "Corning Preserve Albany.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Corning_Preserve_Albany.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "area",
+   "author": "UpstateNYer"
+  },
+  {
+   "title": "Hudson River Way.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Hudson_River_Way.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "UpstateNYer"
+  },
+  {
+   "title": "Canada Goose Albany.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Canada_Goose_Albany.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "area",
+   "author": "UpstateNYer"
+  },
+  {
+   "title": "Albany Post Office 1900.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany_Post_Office_1900.jpg",
+   "licence": "Public domain",
+   "shows": "landmark",
+   "author": "Detroit Publishing Company"
+  },
+  {
+   "title": "First Trust Company Building.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:First_Trust_Company_Building.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "This image or media was taken or created by Matt H. Wade . To see his entire por"
+  },
+  {
+   "title": "HomeSavingsBankDetail.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:HomeSavingsBankDetail.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "UpstateNYer"
+  },
+  {
+   "title": "Albany Trust Company Building.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albany_Trust_Company_Building.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "landmark",
+   "author": "Kenneth C. Zirkel"
+  },
+  {
+   "title": "United Traction Company Building.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:United_Traction_Company_Building.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "This image or media was taken or created by Matt H. Wade . To see his entire por"
+  },
+  {
+   "title": "United Traction Company Albany.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:United_Traction_Company_Albany.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "This image or media was taken or created by Matt H. Wade . To see his entire por"
+  }
+ ]
+}

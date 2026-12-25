@@ -498,7 +498,7 @@ def encode(rows, lead):
         if min(span) < -128 or max(span) > 127:
             wide.append([round(c["s"] + lead, 1), *[v + lead for v in c["span"]]])
             span = [0, 0]
-        raw += bytes([head, w["cls"], round(w["half"] / HALF_UNIT_M), len(q), r["mid"], r["lo"], r["hi"], span[0] & 255, span[1] & 255])
+        raw += bytes([head, w["cls"], min(255, round(w["half"] / HALF_UNIT_M)), len(q), r["mid"], r["lo"], r["hi"], span[0] & 255, span[1] & 255])
         raw += int(q[0][0] - last).to_bytes(2, "little") + int(q[0][1]).to_bytes(2, "little", signed=True) + int(q[0][2]).to_bytes(2, "little", signed=True)
         last = q[0][0]
         for d in np.diff(q, axis=0):

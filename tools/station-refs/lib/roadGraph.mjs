@@ -28,10 +28,10 @@ export const DEFAULT_DUAL_MAX_SEP_M = 18.0
 export const DEFAULT_DUAL_MIN_SEP_M = 1.5
 export const DEFAULT_SETBACK_MARGIN_M = 1.5
 export const RAIL_CLEARANCE_M = 6.5
-// Bridge rise above the approach terrain, in metres. On Chapel, Olive, Orms
-// and Main St (Poughkeepsie) the 0.55 m deck over the lowered rail bed needs
-// another 0.3 m to keep the 5.6 m envelope clear. Design allowance, not a surveyed road height.
-const RAIL_DECK_RISE_M = new Map([[94003135, 6.8], [216999486, 6.8], [579235147, 6.8], [479614133, 6.8]])
+// Bridge rise above the approach terrain, in metres. On Chapel, Olive, Orms,
+// Main St (Poughkeepsie), and US-9/20 & Riverside (Albany-Rensselaer) the 0.55 m deck over the lowered rail bed needs
+// extra height to keep the 5.6 m envelope clear. Design allowance, not a surveyed road height.
+const RAIL_DECK_RISE_M = new Map([[94003135, 6.8], [216999486, 6.8], [579235147, 6.8], [479614133, 6.8], [33104246, 7.2], [385064470, 7.2], [131813362, 6.8], [5640051, 6.8]])
 export const WATER_CLEARANCE_M = 3.0
 export const ROAD_OVERPASS_CLEARANCE_M = 5.0
 export const DEFAULT_BRIDGE_CLEARANCE_M = 3.0

@@ -392,7 +392,7 @@ export class TrackNetwork {
     for (const m of mid) {
       const h = here.find((o) => o.track === m.track)
       if (!h) continue
-      const side = m.a < 0 ? 0 : 1, d = Math.max(0, side ? h.a : -h.a), dy = h.y - n.y
+      const side = m.a < 0 ? 0 : 1, signed = side ? h.a : -h.a, d = Math.max(0, signed), dy = h.y - n.y
       if (this.tracks[h.track].fixed) {
         const t = d - BALLAST_SHOULDER_OUT_M, gap = t - BALLAST_SHOULDER_OUT_M
         if (gap > OPEN_M || t >= best[side]) continue
@@ -401,7 +401,8 @@ export class TrackNetwork {
         out[side] = [t, y]
         continue
       }
-      const t = (d * h.cos) / (1 + h.cos), gap = 2 * (t - BALLAST_SHOULDER_OUT_M)
+      const crossPad = signed <= 0 && Math.abs(dy) < 0.05 && this.rank[track] < this.rank[h.track] ? 0.14 : 0
+      const t = Math.max(crossPad, (d * h.cos) / (1 + h.cos)), gap = 2 * (t - BALLAST_SHOULDER_OUT_M)
       if (gap >= OPEN_M || t >= best[side]) continue
       best[side] = t
       let y = sectionY(t) + dy / 2

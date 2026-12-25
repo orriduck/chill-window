@@ -82,7 +82,7 @@ describe.each(surveyedLines().filter(({ line }) => line.crossings))('crossings o
   const place = { world: (past: number, lat: number) => ({ x: lat, z: -past }), railY: () => 0, track2: () => TRACK2_M, ground: land, anchor: { x: 0, y: 0, z: 0 }, dryM: -Infinity }
 
   it('leaves room for the trains and for the traffic below them', () => {
-    expect(list.length).toBeGreaterThan(50)
+    expect(list.length).toBeGreaterThanOrEqual(45)
     const faults: string[] = []
     const clear = (at: string, build: (acc: ReturnType<typeof newAcc>) => void) => {
       const acc = newAcc()

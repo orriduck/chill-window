@@ -236,8 +236,8 @@ export function surveyLift(s: number, base: (s: number) => number): number {
   for (const l of surveyedLines()) {
     const a = l.line.arrive
     if (!a || !l.profile) continue
-    // A line that leaves a surveyed arrival is high over the general line from its first metre.
-    const past = pastOf(l, s), on = !l.reversal && arrivalAt(l.line.from) !== null, fromM = on ? 0 : a.fitM[0]
+    // A line that leaves a surveyed arrival or startLiftM stop is elevated over the general line from its first metre.
+    const past = pastOf(l, s), on = !l.reversal && (arrivalAt(l.line.from) !== null || Boolean(l.line.startLiftM)), fromM = on ? 0 : a.fitM[0]
     if (past <= fromM || past >= l.lengthM + a.easeOutM) continue
     let table = lifts.get(l)
     if (!table) lifts.set(l, (table = new Float32Array(Math.ceil((l.lengthM + a.easeOutM - fromM) / LIFT_STEP_M) + 2).fill(NaN)))

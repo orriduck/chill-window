@@ -14,7 +14,7 @@ export const PLAYER_TRAINS = [
 
 export type PlayerTrainId = typeof PLAYER_TRAINS[number]['id']
 export const DEFAULT_PLAYER_TRAIN_ID = PLAYER_TRAINS[0].id
-const northeast = new Set(['poughkeepsie', 'new-york-penn', 'new-haven-union', 'providence', 'boston-south'])
+const northeast = new Set(['albany-rensselaer', 'poughkeepsie', 'new-york-penn', 'new-haven-union', 'providence', 'boston-south'])
 
 export type CabinLayout = 'saloon' | 'duplex' | 'chinese'
 const layouts: Partial<Record<TrainModelId, CabinLayout>> = {
