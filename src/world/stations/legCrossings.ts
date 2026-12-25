@@ -1,5 +1,5 @@
 import { crossingAt, crossingSkew, openingOf, PATH_CLS, WATER_DEPTH_M, type Crossing, type TunnelMouth } from '../crossings'
-import { EDGE_CONCRETE_CODE, ROAD_LIFT_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
+import { EDGE_CONCRETE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, ROAD_LIFT_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
 
 /** What a crossing needs to know about its place. Heights are world heights, `x` and `z` are metres from `anchor`. */
 export interface CrossingPlace {
@@ -11,6 +11,8 @@ export interface CrossingPlace {
   anchor: { x: number; y: number; z: number }
   /** Water covers lower ground. */
   dryM: number
+  /** Use weathered painted steel plate girders & dressed granite abutments (e.g. Northeast Corridor). */
+  steelBridges?: boolean
   /** Takes the water of a stream: x, y, z around `anchor`, the triangles, and the current for each point. */
   stream?: (position: number[], index: number[], flow: number[]) => void
 }
@@ -18,7 +20,7 @@ export interface CrossingPlace {
 type Vec3 = [number, number, number]
 interface Sample { past: number; lat: number; h: number; run: number; x: number; z: number; /** Unit vectors along the street and to its side. */ ux: number; uz: number; /** Metres right of the line for one metre to that side. */ sideLat: number; rail: number }
 
-const CONCRETE = rgb(0x9a978f), FASCIA = rgb(0xa8a49c), SOFFIT = rgb(0x676561), STEEL = rgb(0x4d555a), SCREEN = rgb(0xa3aaab), PATH = rgb(0x8d887d), PANEL = rgb(0x3a3b3d)
+const CONCRETE = rgb(0x9a978f), FASCIA = rgb(0xa8a49c), CAP = rgb(0xb8b4ab), GRANITE = rgb(0x88837b), SOFFIT = rgb(0x55534f), SOFFIT_STEEL = rgb(0x3a4347), STEEL_GIRDER = rgb(0x435158), STEEL = rgb(0x4d555a), SCREEN = rgb(0xa3aaab), PATH = rgb(0x8d887d), PANEL = rgb(0x3a3b3d)
 const RED = rgb(0xb5261e), WHITE = rgb(0xe9e7e0), POST = rgb(0xc9cac6), LAMP = rgb(0x1b1c1e)
 const STEP_M = 3
 /** Outside its bridge a street goes over onto the land within this distance. */
@@ -160,8 +162,11 @@ function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], at: CrossingPl
   // The side of the higher distance is on the left of a street that runs to the right of the line.
   const paved = up ? [c.pave[1], c.pave[0]] : [c.pave[0], c.pave[1]]
   const edge = [1, -1].map((f, k) => ({ f, out: c.halfM + (isPath ? 0.2 : paved[k] ? 2 : 0.6), walk: paved[k] }))
+  const steelDeck = Boolean(at.steelBridges && !isPath && c.cls <= 1)
+  const abutCol = at.steelBridges ? GRANITE : CONCRETE
+  const abutCode = at.steelBridges ? EDGE_STONE_CODE : EDGE_CONCRETE_CODE
   const t2 = at.track2(line[Math.floor(line.length / 2)].past), overWires = c.piers ? line : line.filter((s) => s.lat > -4.5 && s.lat < t2 + 4.5)
-  strip(acc, line, (s) => [-edge[1].out, top(s) - depth], (s) => [edge[0].out, top(s) - depth], [0, -1], SOFFIT, SURF_PLAIN)
+  strip(acc, line, (s) => [-edge[1].out, top(s) - depth], (s) => [edge[0].out, top(s) - depth], [0, -1], steelDeck ? SOFFIT_STEEL : SOFFIT, SURF_PLAIN)
   for (const { f, out, walk } of edge) {
     const kerb = (s: Sample) => top(s) + KERB_M, inner = out - 0.3
     const wings: Sample[][] = [line]
@@ -170,11 +175,16 @@ function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], at: CrossingPl
     wings.forEach((w, i) => {
       if (w.length < 2) return
       const foot = i === 0 ? (s: Sample) => top(s) - depth : (s: Sample) => Math.min(top(s) - 0.2, ground(s, f * out) - 0.4)
-      strip(acc, w, (s) => [f * out, foot(s)], (s) => [f * out, kerb(s)], [f, 0], FASCIA, EDGE_CONCRETE_CODE)
-      strip(acc, w, (s) => [f * out, kerb(s)], (s) => [f * inner, kerb(s)], [0, 1], FASCIA, SURF_PLAIN)
+      if (i === 0 && steelDeck) {
+        strip(acc, w, (s) => [f * out, foot(s)], (s) => [f * out, top(s)], [f, 0], STEEL_GIRDER, EDGE_RIB_CODE)
+        strip(acc, w, (s) => [f * out, top(s)], (s) => [f * out, kerb(s)], [f, 0], FASCIA, EDGE_CONCRETE_CODE)
+      } else {
+        strip(acc, w, (s) => [f * out, foot(s)], (s) => [f * out, kerb(s)], [f, 0], i === 0 ? FASCIA : abutCol, i === 0 ? EDGE_CONCRETE_CODE : abutCode)
+      }
+      strip(acc, w, (s) => [f * out, kerb(s)], (s) => [f * inner, kerb(s)], [0, 1], CAP, SURF_PLAIN)
       strip(acc, w, (s) => [f * inner, top(s)], (s) => [f * inner, kerb(s)], [-f, 0], FASCIA, SURF_PLAIN)
       strip(acc, w, (s) => [f * (c.halfM - 0.05), top(s) + (walk ? 0.12 : 0.01)], (s) => [f * inner, top(s) + (walk ? 0.12 : 0.01)], [0, 1], CONCRETE, SURF_PLAIN)
-      if (walk) strip(acc, w, (s) => [f * (c.halfM - 0.05), top(s)], (s) => [f * (c.halfM - 0.05), top(s) + 0.12], [-f, 0], FASCIA, SURF_PLAIN)
+      if (walk) strip(acc, w, (s) => [f * (c.halfM - 0.05), top(s)], (s) => [f * (c.halfM - 0.05), top(s) + 0.12], [-f, 0], CAP, SURF_PLAIN)
       railing(acc, w, f * (out - 0.15), kerb)
     })
     if (overWires.length > 1) bothFaces(acc, overWires, f * (out - 0.12), (s) => kerb(s), (s) => kerb(s) + 1.7, SCREEN)
@@ -206,7 +216,7 @@ function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], at: CrossingPl
   }
   for (const [end, s] of [line[0], line[line.length - 1]].entries()) {
     if (!c.stairs[end]) {
-      boxOn(acc, s, 0.5, wide - 0.02, shift, Math.min(lowest(s), top(s) - 2) - 1.5, top(s) - 0.35, CONCRETE, EDGE_CONCRETE_CODE)
+      boxOn(acc, s, 0.5, wide - 0.02, shift, Math.min(lowest(s), top(s) - 2) - 1.5, top(s) - 0.35, abutCol, abutCode)
       continue
     }
     if (c.piers) spiralStairs(acc, s, end ? 1 : -1, c.halfM, top(s), ground)
@@ -266,14 +276,20 @@ function buildLineBridge(acc: Acc, c: Crossing, beside: readonly Crossing[], nea
   const place = (lat: number, off: number) => { const past = crossingAt(c, lat).past + off, w = at.world(past, lat); return { x: w.x - anchor.x, z: w.z - anchor.z, y: at.railY(past) - anchor.y, past } }
   const low = Math.min(...[left, right].map((lat) => crossingAt(c, lat).h)), depth = Math.min(1.65, Math.max(0.9, -low - HEADROOM_M))
   const n = Math.max(1, Math.ceil((b - a + 2 * ABUTMENT_M) / 6)), offs = Array.from({ length: n + 1 }, (_, i) => a - ABUTMENT_M + ((b - a + 2 * ABUTMENT_M) * i) / n)
+  const steelSpan = Boolean(at.steelBridges)
+  const beamCol = steelSpan ? STEEL_GIRDER : FASCIA
+  const beamCode = steelSpan ? EDGE_RIB_CODE : EDGE_CONCRETE_CODE
+  const capCol = steelSpan ? STEEL : CAP
+  const abutCol = steelSpan ? GRANITE : CONCRETE
+  const abutCode = steelSpan ? EDGE_STONE_CODE : EDGE_CONCRETE_CODE
   for (const [lat, f] of [[left, -1], [right, 1]] as const) for (let i = 1; i < offs.length; i++) {
     const p = place(lat, offs[i - 1]), q = place(lat, offs[i]), len = Math.hypot(q.x - p.x, q.z - p.z) || 1
     const o: Vec3 = [(-(q.z - p.z) / len) * f, 0, ((q.x - p.x) / len) * f], move = (v: typeof p, d: number, y: number): Vec3 => [v.x + o[0] * d, v.y + y, v.z + o[2] * d], uv = (y0: number, y1: number): [number, number][] => [[p.past, y0], [q.past, y0], [q.past, y1], [p.past, y1]]
     const inner: Vec3 = [-o[0], 0, -o[2]]
-    quad(acc, [move(p, 0, -depth), move(q, 0, -depth), move(q, 0, -0.08), move(p, 0, -0.08)], o, FASCIA, EDGE_CONCRETE_CODE, uv(0.8, 2.4))
+    quad(acc, [move(p, 0, -depth), move(q, 0, -depth), move(q, 0, -0.08), move(p, 0, -0.08)], o, beamCol, beamCode, uv(0.8, 2.4))
     if (c.yard?.includes(f)) continue
-    quad(acc, [move(p, -0.3, -DECK_BED_M - 0.3), move(q, -0.3, -DECK_BED_M - 0.3), move(q, -0.3, -0.08), move(p, -0.3, -0.08)], inner, FASCIA, SURF_PLAIN)
-    quad(acc, [move(p, 0, -0.08), move(q, 0, -0.08), move(q, -0.3, -0.08), move(p, -0.3, -0.08)], [0, 1, 0], FASCIA, SURF_PLAIN)
+    quad(acc, [move(p, -0.3, -DECK_BED_M - 0.3), move(q, -0.3, -DECK_BED_M - 0.3), move(q, -0.3, -0.08), move(p, -0.3, -0.08)], inner, beamCol, SURF_PLAIN)
+    quad(acc, [move(p, 0, -0.08), move(q, 0, -0.08), move(q, -0.3, -0.08), move(p, -0.3, -0.08)], [0, 1, 0], capCol, SURF_PLAIN)
     for (const h of [0.45, RAIL_TOP_M - 0.1]) for (const g of [o, inner]) quad(acc, [move(p, -0.15, h - 0.05), move(q, -0.15, h - 0.05), move(q, -0.15, h), move(p, -0.15, h)], g, STEEL, SURF_PLAIN)
     for (let u = 0; u < len; u += 2) {
       const t = u / len, x = p.x + (q.x - p.x) * t - o[0] * 0.15, z = p.z + (q.z - p.z) * t - o[2] * 0.15, y = p.y + (q.y - p.y) * t
@@ -283,12 +299,12 @@ function buildLineBridge(acc: Acc, c: Crossing, beside: readonly Crossing[], nea
   const spans = Math.max(1, Math.ceil((b - a) / 8))
   for (let i = 0; i < spans; i++) {
     const p = [place(left, a + ((b - a) * i) / spans), place(left, a + ((b - a) * (i + 1)) / spans), place(right, a + ((b - a) * (i + 1)) / spans), place(right, a + ((b - a) * i) / spans)]
-    quad(acc, p.map((v) => [v.x, v.y - depth, v.z]), [0, -1, 0], SOFFIT, SURF_PLAIN)
+    quad(acc, p.map((v) => [v.x, v.y - depth, v.z]), [0, -1, 0], steelSpan ? SOFFIT_STEEL : SOFFIT, SURF_PLAIN)
   }
   const under = [c, ...near].flatMap((o) => [left, right].flatMap((lat) => { const s = crossingAt(o, lat), [u, v] = openingOf(o); return s.past + v > here + a - ABUTMENT_M && s.past + u < here + b + ABUTMENT_M ? [s.h - (o.kind === 'water' ? WATER_DEPTH_M : 0)] : [] }))
   const lowest = Math.min(low, ...under)
   const foot = at.railY(here) - anchor.y + lowest - 1.6, seat = at.railY(here) - anchor.y - DECK_BED_M - 0.04
-  for (const [front, back] of [[a, a - ABUTMENT_M], [b, b + ABUTMENT_M]]) block(acc, [place(left + 0.02, front), place(right - 0.02, front), place(right - 0.02, back), place(left + 0.02, back)], foot, seat, CONCRETE, EDGE_CONCRETE_CODE)
+  for (const [front, back] of [[a, a - ABUTMENT_M], [b, b + ABUTMENT_M]]) block(acc, [place(left + 0.02, front), place(right - 0.02, front), place(right - 0.02, back), place(left + 0.02, back)], foot, seat, abutCol, abutCode)
   const streets = [c, ...beside].filter((o) => o.kind === 'under').map((o) => ({ at: o.points[o.mid].past - here, half: (o.halfM + 1) * crossingSkew(o) }))
   const count = Math.ceil((b - a) / PIER_PITCH_M) - 1
   for (let k = 1; k <= count; k++) {

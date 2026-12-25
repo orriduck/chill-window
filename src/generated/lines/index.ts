@@ -57,6 +57,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadCrossings: () => import('./new-haven-providence/crossings').then((m) => m.CROSSINGS),
     loadRivers: () => import('./new-haven-providence/rivers').then((m) => m.RIVERS),
     towns: () => import('./new-haven-providence/towns').then((m) => m.TOWNS),
+    looks: [[0,"nec_metro"],[12000,"new_england"],[168000,"nec_metro"]],
     roads: () => import('./new-haven-providence/roads').then((m) => m.ROADS)
   },
   {
@@ -72,6 +73,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadCrossings: () => import('./penn-new-haven/crossings').then((m) => m.CROSSINGS),
     loadRivers: () => import('./penn-new-haven/rivers').then((m) => m.RIVERS),
     towns: () => import('./penn-new-haven/towns').then((m) => m.TOWNS),
+    looks: [[0,"nec_metro"],[28000,"new_england"],[105000,"nec_metro"]],
     roads: () => import('./penn-new-haven/roads').then((m) => m.ROADS)
   },
   {
@@ -96,6 +98,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadCrossings: () => import('./providence-boston/crossings').then((m) => m.CROSSINGS),
     loadRivers: () => import('./providence-boston/rivers').then((m) => m.RIVERS),
     towns: () => import('./providence-boston/towns').then((m) => m.TOWNS),
+    looks: [[0,"nec_metro"],[12000,"new_england"],[54000,"nec_metro"]],
     roads: () => import('./providence-boston/roads').then((m) => m.ROADS)
   },
   {

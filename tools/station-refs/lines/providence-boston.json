@@ -37,6 +37,7 @@
     "toM": 67600,
     "farLeftM": 580,
     "farRightM": 580,
+    "looks": [[0, "nec_metro"], [12000, "new_england"], [54000, "nec_metro"]],
     "riversFromM": 10500, "rivers": {
       "Neponset River": 20.0,
       "Blackstone River": 63.8
