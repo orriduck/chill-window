@@ -104,12 +104,14 @@ const BED_LOW_M = 1.5
 const BED_HIGH_M = 1
 const CROSSING_REACH_M = 50
 
-/** The land for a street. It is Infinity on the bed of the line, where only a level crossing lets a street through. */
-export function streetGround(surface: RoadGround, ground: (x: number, z: number) => number, levels: readonly number[], baseS: number): (x: number, z: number) => number {
-  return (x, z) => {
-    const y = ground(x, z), at = surface.evaluateWorldSurface(x, z), { lateralM: lat, nearestS: s, trackElev: rail } = at
-    if (at.leg || rail === undefined || lat < -BED_LEFT_M || lat > BED_RIGHT_M || y < rail - BED_LOW_M || y > rail + BED_HIGH_M) return y
-    return levels.some((m) => Math.abs(baseS + m - s) < CROSSING_REACH_M) ? y : Infinity
+/** Whether the land at a place is the bed of the line, where only a level crossing lets a street through. `y` is its height. */
+export type OnBed = (x: number, z: number, y: number) => boolean
+
+export function bedOfLine(surface: RoadGround, levels: readonly number[], baseS: number): OnBed {
+  return (x, z, y) => {
+    const { leg, lateralM: lat, nearestS: s, trackElev: rail } = surface.evaluateWorldSurface(x, z)
+    if (leg || rail === undefined || lat < -BED_LEFT_M || lat > BED_RIGHT_M || y < rail - BED_LOW_M || y > rail + BED_HIGH_M) return false
+    return !levels.some((m) => Math.abs(baseS + m - s) < CROSSING_REACH_M)
   }
 }
 
@@ -643,7 +645,7 @@ function decks(line: readonly { x: number; z: number }[], ground: (x: number, z:
 }
 
 /** Lays one street on the land (or on an elevated bridge deck), in the asphalt and with the markings of the kit streets. */
-export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }, dryM: number, river?: (x: number, z: number) => { out: number; y: number } | null, layout?: RoadTileLayout): void {
+export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }, dryM: number, river?: (x: number, z: number) => { out: number; y: number } | null, layout?: RoadTileLayout, onBed?: OnBed): void {
   const stepM = road.halfM >= WIDE_HALF_M ? WIDE_STEP_M : STEP_M
   const ends = road.points.map(([past, side]) => world(past, side)), line: { x: number; z: number }[] = []
   ends.forEach((p, i) => {
@@ -708,7 +710,7 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
     if (deck === -Infinity) { samples.push(null); continue }
     const gMid = ground(p.x, p.z)
     // Under a bridge of the line the edge of a street can reach into the abutment, where the bed lies on top.
-    const edgeAt = (off: number) => { const y = ground(p.x + lx * off, p.z + lz * off); return y === Infinity ? gMid : y }
+    const edgeAt = (off: number) => { const x = p.x + lx * off, z = p.z + lz * off, y = ground(x, z); return y > gMid && onBed?.(x, z, y) ? gMid : y }
     const gLeft = edgeAt(halfL), gRight = edgeAt(-halfR)
     if (deck !== null) {
       if (deck < dryM) { samples.push(null); continue }
@@ -721,7 +723,7 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
       samples.push({ x: p.x, z: p.z, ux, uz, lx, lz, halfL, halfR, left, right, crown: 0, along, deck, groundY: gMid, elevated: clear > BRIDGE_ELEV_MIN_M })
       continue
     }
-    if (gMid === Infinity || gMid < dryM || Math.min(gLeft, gRight) === -Infinity) { samples.push(null); continue }
+    if (gMid < dryM || onBed?.(p.x, p.z, gMid) || Math.min(gLeft, gRight) === -Infinity) { samples.push(null); continue }
     // The crown of a hill between the two edges (or at quarter-width on wide carriageways) would show through the street.
     let crown = Math.max(0, gMid - (gLeft + gRight) / 2)
     if (wide) {
@@ -738,7 +740,7 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
     const mx = (prev.x + cur.x) * 0.5, mz = (prev.z + cur.z) * 0.5
     const segCenterY = ((prev.left + prev.right) * 0.5 + prev.crown + (cur.left + cur.right) * 0.5 + cur.crown) * 0.5
     const gMid = ground(mx, mz)
-    if (gMid > segCenterY && gMid < Infinity) {
+    if (gMid > segCenterY && !onBed?.(mx, mz, gMid)) {
       const bump = gMid - segCenterY
       prev.crown += bump
       cur.crown += bump

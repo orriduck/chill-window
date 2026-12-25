@@ -1,4 +1,4 @@
-import { crossingAt, crossingSkew, openingOf, PATH_CLS, WATER_DEPTH_M, type Crossing, type TunnelMouth } from '../crossings'
+import { BED_LEFT_M, BED_RIGHT_M, crossingAt, crossingSkew, openingOf, PATH_CLS, WATER_DEPTH_M, type Crossing, type TunnelMouth } from '../crossings'
 import { EDGE_CONCRETE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, ROAD_LIFT_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
 
 /** What a crossing needs to know about its place. Heights are world heights, `x` and `z` are metres from `anchor`. */
@@ -193,15 +193,16 @@ const deckOut = (c: Crossing, f: number) => {
   return c.halfM + (isPath ? 0.2 : c.pave[(f > 0) === up ? 1 : 0] ? 2 : 0.6)
 }
 
-/**
- * First and last run of the deck on one side of the street (`f` 1 is its left). The ends of a deck lie along the tracks: on a skewed bridge
- * the side that would end over the tracks goes on to the abutment.
- */
+/** Whether a square end of the deck would reach over the bed. Such an end lies along the tracks, every other one across its street. */
+const endsOverBed = (c: Crossing, s: Sample) => [1, -1].some((f) => { const lat = s.lat + s.sideLat * f * deckOut(c, f); return lat > -BED_LEFT_M && lat < BED_RIGHT_M })
+
+/** First and last run of the deck on one side of the street (`f` 1 is its left). The side that would end over the bed goes on to the abutment. */
 function deckEnds(c: Crossing, all: readonly Sample[], f: number): [number, number] {
   const off = f * deckOut(c, f), runs = [c.points[c.lo].run, c.points[c.hi].run] as const, reach = Math.abs(off) * Math.sqrt(1 / MIN_SINE ** 2 - 1)
   const end = (k: 0 | 1): number => {
-    if (c.stairs[k]) return runs[k]
-    const out = k ? 1 : -1, wall = sampleAt(all, runs[k]).lat, inward = Math.sign(sampleAt(all, runs[1 - k]).lat - wall), last = all[all.length - 1].run
+    const at0 = sampleAt(all, runs[k])
+    if (c.stairs[k] || !endsOverBed(c, at0)) return runs[k]
+    const out = k ? 1 : -1, wall = at0.lat, inward = Math.sign(sampleAt(all, runs[1 - k]).lat - wall), last = all[all.length - 1].run
     let run = runs[k]
     for (let d = 0; d <= reach; d += 0.5) {
       const at = runs[k] + out * d
@@ -278,6 +279,8 @@ function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], at: CrossingPl
     const n = Math.ceil((supports[i] - supports[i - 1]) / PIER_PITCH_M)
     for (let k = 1; k < n; k++) piers.push(supports[i - 1] + ((supports[i] - supports[i - 1]) * k) / n)
   }
+  // The street can lie across a slope: the foot goes down to the lowest ground below it.
+  const lowest = (s: Sample) => Math.min(...[-wide, -wide / 2, 0, wide / 2, wide].map((off) => ground(s, shift + off)).filter(Number.isFinite))
   /** A wall under the deck. Along the tracks, not across the street: on a skewed bridge it would reach into the track. */
   const wall = (s: Sample, half: number, share: number) => {
     const o = at.world(s.past, s.lat), q = at.world(s.past + 1, s.lat), across = (q.x - o.x) * s.uz - (q.z - o.z) * s.ux, sine = Math.max(MIN_SINE, Math.abs(across)) * (Math.sign(across) || 1)
@@ -293,6 +296,10 @@ function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], at: CrossingPl
   for (const [end, s] of [line[0], line[line.length - 1]].entries()) {
     if (!c.stairs[end]) {
       if (s.lat > -ABUTMENT_CLEAR_M && s.lat < t2 + ABUTMENT_CLEAR_M) continue
+      if (!endsOverBed(c, s)) {
+        boxOn(acc, s, 0.5, wide - 0.02, shift, Math.min(lowest(s), top(s) - 2) - 1.5, top(s) - 0.35, abutCol, abutCode)
+        continue
+      }
       const { ring, foot } = wall(s, 0.5, 1)
       block(acc, ring, Math.min(foot, top(s) - 2) - 1.5, top(s) - 0.35, abutCol, abutCode)
       continue
