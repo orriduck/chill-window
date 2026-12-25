@@ -613,6 +613,7 @@ interface ActiveKit {
   ringStats: Record<KitMeshGroup, StationKitRingStat>
   placements: KitPlacement[]
   roadPaint: { zebra: number; centre: number; lane: number; dashPitch: number; motorwayPitch: number; dashDuty: number; doubleCentre: boolean; sleeper: number }
+  country?: string
   brickShare: number
   sleeperKind: SleeperKind
   reveal: number
@@ -969,6 +970,7 @@ export class StationSurroundingsSystem {
       ringStats: emptyStats(),
       placements: [],
       roadPaint,
+      country,
       brickShare,
       sleeperKind,
       reveal: 0,
@@ -1278,7 +1280,7 @@ export class StationSurroundingsSystem {
     const accs: Record<KitMeshGroup, Acc[]> = { A: [], B: [], Bfar: [], C: [], D: [], roads: [] }
     if (!baked.has('A')) {
       const a = newAcc()
-      yield* buildRingA(data, placer, ex, a, kit.placements, { stationBuilding: !hasHeroStation(kit.id) && !kit.heroRoot })
+      yield* buildRingA(data, placer, ex, a, kit.placements, { stationBuilding: !hasHeroStation(kit.id) && !kit.heroRoot, country: kit.country })
       accs.A.push(a)
     }
     if (kit.id === 'new-york-penn' && baked.has('A')) accs.A.push(yield* pennWestGallery(placer))
@@ -1333,14 +1335,14 @@ export class StationSurroundingsSystem {
     }
     kit.progress = 0.55
     const bChunks = new Map<string, Acc>()
-    yield* buildRingB(data, placer, ex, RING_B_CHUNK_M, bChunks, kit.placements)
+    yield* buildRingB(data, placer, ex, RING_B_CHUNK_M, bChunks, kit.placements, data.b, 0, kit.country)
     kit.progress = 0.8
     const corridorNear = new Map<string, Acc>()
-    if (data.e?.length) yield* buildRingB(data, placer, ex, CORRIDOR_NEAR_CHUNK_M, corridorNear, kit.placements, data.e, data.b.length)
+    if (data.e?.length) yield* buildRingB(data, placer, ex, CORRIDOR_NEAR_CHUNK_M, corridorNear, kit.placements, data.e, data.b.length, kit.country)
     const farChunks = new Map<string, Acc>()
-    yield* buildRingBFar(data, placer, ex, RING_B_FAR_CHUNK_M, farChunks, data.bf, 0, data.b)
+    yield* buildRingBFar(data, placer, ex, RING_B_FAR_CHUNK_M, farChunks, data.bf, 0, data.b, kit.country)
     const corridorFar = new Map<string, Acc>()
-    if (data.ef?.length) yield* buildRingBFar(data, placer, ex, CORRIDOR_FAR_CHUNK_M, corridorFar, data.ef, data.bf?.length ?? 0, data.e)
+    if (data.ef?.length) yield* buildRingBFar(data, placer, ex, CORRIDOR_FAR_CHUNK_M, corridorFar, data.ef, data.bf?.length ?? 0, data.e, kit.country)
     appendAll(accs.B, bChunks.values())
     appendAll(accs.B, corridorNear.values())
     appendAll(accs.Bfar, farChunks.values())

@@ -29,6 +29,18 @@ RIVER_STEP_M = 25
 # Barns and sheds stand in the fields beside the track: small ones count there. The game draws a house under 40 m2 in timber.
 BARNS, BARN_AREA_M2, BARN_WITHIN_M = {"barn", "farm_auxiliary", "shed", "hut", "cabin"}, 12, 250
 SKIP = {"no", "roof", "greenhouse", "carport", "bridge", "ruins", "construction"}
+HOUSE_TYPES = {"house", "detached", "semidetached_house", "residential", "bungalow", "farm", "cabin"}
+MULTI_TYPES = {"apartments", "terrace", "dormitory", "hotel"}
+COMM_TYPES = {"commercial", "retail", "office", "supermarket", "mall", "bank"}
+IND_TYPES = {"industrial", "warehouse", "manufacture", "factory", "hangar", "storage_tank"}
+UTIL_TYPES = {"garage", "garages", "shed", "barn", "farm_auxiliary", "hut", "static_caravan"}
+CIVIC_TYPES = {"church", "cathedral", "chapel", "school", "university", "hospital", "public", "civic", "train_station"}
+ROOF_FLAT = {"flat"}
+ROOF_GABLED = {"gabled", "gambrel", "saltbox", "double_saltbox", "skillion"}
+ROOF_HIPPED = {"hipped", "pyramidal", "half-hipped", "mansard", "quadruple_saltbox", "hipped-and-gabled"}
+MAT_BRICK = {"brick", "stone", "sandstone", "limestone", "masonry"}
+MAT_WOOD = {"wood", "vinyl", "plaster", "stucco", "clapboard", "timber_framing"}
+MAT_CONCRETE = {"concrete", "metal", "glass", "cement_block", "steel", "panel"}
 
 
 def number(text):
@@ -38,13 +50,49 @@ def number(text):
         return None
 
 
-def height(tags, area):
+def building_flags(tags):
+    """Packs real OSM building/roof/material tags into 1 byte: bits 0..1 roof, 2..4 kind, 5..6 mat."""
+    b = str(tags.get("building", "yes")).lower()
+    rs = str(tags.get("roof:shape", "")).lower()
+    bm = str(tags.get("building:material", "")).lower()
+    kind = (1 if b in HOUSE_TYPES else 2 if b in MULTI_TYPES else 3 if b in COMM_TYPES else
+            4 if b in IND_TYPES else 5 if b in UTIL_TYPES else 6 if b in CIVIC_TYPES else 0)
+    if rs in ROOF_FLAT:
+        roof = 1
+    elif rs in ROOF_GABLED:
+        roof = 2
+    elif rs in ROOF_HIPPED:
+        roof = 3
+    elif kind in (3, 4):
+        roof = 1
+    elif kind in (1, 5):
+        roof = 2
+    else:
+        roof = 0
+    mat = 1 if bm in MAT_BRICK else 2 if bm in MAT_WOOD else 3 if bm in MAT_CONCRETE else 0
+    return roof | (kind << 2) | (mat << 5)
+
+
+def height(tags, area, use_tags=False):
     if (h := number(tags.get("height"))) or (n := number(tags.get("building:levels"))):
-        return h or n * 3 + 2.5
-    if tags["building"] in ("church", "cathedral", "chapel"):
+        return max(2.5, min(120.0, h or n * 3 + 2.5))
+    b = str(tags.get("building", "yes")).lower()
+    if b in ("church", "cathedral", "chapel"):
         return 14
-    if tags["building"] in ("apartments", "office", "hospital"):
+    if b in ("apartments", "office", "hospital", "hotel", "dormitory"):
         return 14
+    if use_tags:
+        if b in ("garage", "garages", "shed", "hut", "static_caravan"):
+            return 3.5
+        if b in ("barn", "farm_auxiliary", "cabin"):
+            return 5.0
+        if b in HOUSE_TYPES:
+            return 6.0 if area < 75 else 7.5 if area < 160 else 8.5
+        if b in ("industrial", "warehouse", "retail", "supermarket", "commercial"):
+            return 7.0 if area < 400 else 8.5
+        if b in ("school", "university", "public", "civic"):
+            return 10.5
+        return 3.5 if area < 45 else 6.5 if area < 90 else 8.0 if area < 260 else 9.5 if area < 900 else 9.0
     return 3.5 if area < 70 else 8.5 if area < 260 else 11 if area < 900 else 9
 
 
@@ -131,6 +179,7 @@ def main(name, profile, buildings, rivers=None):
     at = np.arange(0, dist[-1], 10.0)
     le, ln = np.interp(at, dist, e), np.interp(at, dist, n)
     te, tn = np.gradient(le), np.gradient(ln)
+    use_tags = bool(cfg.get("buildingTags"))
     rows, twice, taken = [], 0, set().union(*(kit_cells(k, to_map) for k in (line["from"], line["to"])))
     for text in open(buildings):
         f = json.loads(text.lstrip("\x1e"))
@@ -162,7 +211,7 @@ def main(name, profile, buildings, rivers=None):
         reach = abs(math.sin(turn)) * lu / 2 + abs(math.cos(turn)) * lv / 2
         if side - reach < (CLEAR_RIGHT_M if lat > 0 else CLEAR_LEFT_M):
             continue
-        rows.append((along + lead, lat, turn, lu, lv, height(tags, area)))
+        rows.append((along + lead, lat, turn, lu, lv, height(tags, area, use_tags), building_flags(tags) if use_tags else 0))
     a = np.array(sorted(rows))
     first = a[0, 0]
     small = lambda v, unit: np.clip(np.round(v / unit), 1, 255).astype("u1")
@@ -176,10 +225,11 @@ def main(name, profile, buildings, rivers=None):
     parts = [steps.astype("u1"), spread(np.round(a[:, 1] / SIDE_M).astype("<i2")).view("u1").reshape(-1, 2).T.ravel(),
              spread(np.floor(a[:, 2] / math.pi * 256).astype("u1")), *(spread(small(a[:, i], u)) for i, u in ((3, SIZE_M), (4, SIZE_M), (5, HEIGHT_M)))]
     text = base64.b64encode(b"".join(p.tobytes() for p in parts)).decode()
+    flags_line = f"\n  flags: '{base64.b64encode(spread(a[:, 6].astype('u1')).tobytes()).decode()}'," if use_tags else ""
     water = river_runs(rivers, cfg["rivers"], to_map, le, ln, at, cfg.get("riversFromM", first_m), cfg.get("riversToM", last_m), max(far_left, far_right), lead) if rivers else []
     ts = f"""// Generated by tools/station-refs/legtowns.py. Rail: {line["railCredit"]}. Buildings: © OpenStreetMap contributors, ODbL 1.0.
 export const TOWNS = {{
-  firstM: {first:.2f}, alongM: {ALONG_M}, sideM: {SIDE_M}, sizeM: {SIZE_M}, heightM: {HEIGHT_M}, count: {len(steps)},
+  firstM: {first:.2f}, alongM: {ALONG_M}, sideM: {SIDE_M}, sizeM: {SIZE_M}, heightM: {HEIGHT_M}, count: {len(steps)},{flags_line}
   data: '{text}'
 }} as const
 """

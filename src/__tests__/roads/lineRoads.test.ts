@@ -6,7 +6,11 @@ import { surveyedLines } from '../../world/surveyedRail'
 import { TERMINUS_BUFFER_AHEAD_M } from '../../world/terminus'
 import { buildCrossing, buildMouth } from '../../world/stations/legCrossings'
 import { decodeRoads } from '../../world/stations/legRoads'
-import { APARTMENT_VARIANTS, EDGE_RIB_CODE, EDGE_STONE_CODE, FACADE_STYLES, SURF_WALL, buildTownHouse, newAcc } from '../../world/stations/StationKitGeometry'
+import { APARTMENT_VARIANTS, EDGE_RIB_CODE, EDGE_STONE_CODE, FACADE_STYLES, SURF_ROOF, SURF_WALL, buildTownHouse, newAcc } from '../../world/stations/StationKitGeometry'
+import { TOWN_LOOKS } from '../../world/stations/townLooks'
+import { getStationIndexById } from '../../world/GlobalRailNetwork'
+import { getSegmentLevelCrossingS } from '../../world/WorldSpline'
+import { decodeTowns } from '../../world/stations/LegTowns'
 
 const PORTAL_M = 6
 const PASSAGE_M = 50
@@ -51,6 +55,29 @@ it('gives every Northeast Corridor open line regional building looks and steel-a
     const line = MEASURED_LINES.find((l) => l.id === id)
     expect(line?.looks?.length, `${id} has regional looks`).toBeGreaterThan(0)
   }
+  // Measured NEC legs must never spawn procedural Nordic level crossings.
+  for (const stId of ['new-york-penn', 'new-haven-union', 'providence', 'boston-south', 'portland-me']) {
+    expect(getSegmentLevelCrossingS(getStationIndexById(stId) - 1), `${stId} procedural crossing`).toBeNull()
+  }
+  // Real OSM building tags drive flat commercial/industrial roofs vs pitched residential houses without shopfronts.
+  const flatInd = newAcc()
+  buildTownHouse(flatInd, 7, 0, 0, 1, 0, 14, 9, -1, 0, 8, TOWN_LOOKS.new_england, true, 1 | (4 << 2))
+  const pitchedHouse = newAcc()
+  buildTownHouse(pitchedHouse, 7, 0, 0, 1, 0, 6, 4.5, -1, 0, 7.5, TOWN_LOOKS.nec_metro, true, 2 | (1 << 2))
+  let flatRoofMaxY = -Infinity, houseRoofMaxY = -Infinity
+  const houseStyles = new Set<number>()
+  for (let i = 0; i < flatInd.pos.length / 3; i++) {
+    if (Math.round(flatInd.tint[i * 4 + 3] * 255) % 4 === SURF_ROOF) flatRoofMaxY = Math.max(flatRoofMaxY, flatInd.pos[i * 3 + 1])
+  }
+  for (let i = 0; i < pitchedHouse.pos.length / 3; i++) {
+    const code = Math.round(pitchedHouse.tint[i * 4 + 3] * 255)
+    if (code % 4 === SURF_ROOF) houseRoofMaxY = Math.max(houseRoofMaxY, pitchedHouse.pos[i * 3 + 1])
+    if (code % 4 === SURF_WALL) houseStyles.add(Math.floor(code / 4))
+  }
+  expect(flatRoofMaxY).toBeCloseTo(8, 1)
+  expect(houseRoofMaxY).toBeCloseTo(7.5, 1)
+  expect([...houseStyles].every((s) => s >= FACADE_STYLES)).toBe(true)
+
   const line = MEASURED_LINES.find((l) => l.id === 'providence-boston')!
   const under = crossingsOf(line.crossings).find((c) => c.kind === 'under' && !c.low)!
   const place = {
@@ -68,6 +95,21 @@ it('gives every Northeast Corridor open line regional building looks and steel-a
   for (let i = 3; i < acc.tint.length; i += 4) codes.add(Math.round(acc.tint[i] * 255))
   expect(codes.has(EDGE_RIB_CODE)).toBe(true)
   expect(codes.has(EDGE_STONE_CODE)).toBe(true)
+})
+
+it('uses mapped OSM road widths, full 580 m corridor reach, and OSM building tags on NEC legs', async () => {
+  for (const id of ['penn-new-haven', 'new-haven-providence', 'providence-boston']) {
+    const line = MEASURED_LINES.find((l) => l.id === id)!
+    const { roads } = decodeRoads(await line.roads!())
+    const motorways = roads.filter((r) => r.cls === 0 && r.oneway).map((r) => r.halfM * 2).sort((a, b) => a - b)
+    expect(motorways.length, `${id} motorways`).toBeGreaterThan(20)
+    expect(motorways[motorways.length >> 1], `${id} mapped motorway median width`).toBeLessThan(14)
+    expect(Math.max(...roads.flatMap((r) => r.points.map(([, lat]) => Math.abs(lat)))), `${id} road reach`).toBeGreaterThan(500)
+    const townData = await line.towns!()
+    expect(townData.flags, `${id} OSM building tag flags`).toBeTruthy()
+    const tagged = decodeTowns(townData).filter((h) => h.lengthM > 0 && (h.flags ?? 0) > 0)
+    expect(tagged.length, `${id} tagged OSM buildings`).toBeGreaterThan(1000)
+  }
 })
 
 /** Track 2 on its right, half the width of a car with its sway, and the contact wire. */

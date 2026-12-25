@@ -96,10 +96,13 @@ export interface TownHouse {
   lengthM: number
   widthM: number
   heightM: number
+  /** Optional packed OSM tags: bits 0..1 roof (0 auto, 1 flat, 2 gabled, 3 hipped), 2..4 kind, 5..6 material. */
+  flags?: number
 }
 
 export function decodeTowns(d: TownData): TownHouse[] {
   const b = Uint8Array.from(atob(d.data), (c) => c.charCodeAt(0)), n = d.count
+  const fl = d.flags ? Uint8Array.from(atob(d.flags), (c) => c.charCodeAt(0)) : null
   const out: TownHouse[] = []
   let along = 0
   for (let i = 0; i < n; i++) {
@@ -110,7 +113,8 @@ export function decodeTowns(d: TownData): TownHouse[] {
       turn: ((b[3 * n + i] + 0.5) / 256) * Math.PI,
       lengthM: b[4 * n + i] * d.sizeM,
       widthM: b[5 * n + i] * d.sizeM,
-      heightM: b[6 * n + i] * d.heightM
+      heightM: b[6 * n + i] * d.heightM,
+      ...(fl ? { flags: fl[i] } : {})
     })
   }
   return out
@@ -374,7 +378,7 @@ export class LegTowns {
         floors = sunk - top
         if (floors > SLOPE.floorsM) continue
       }
-      buildTownHouse(acc, i, x - anchor.x, z - anchor.z, ux, uz, h.lengthM / 2, h.widthM / 2, base - anchor.y - (near ? FOOT_M : FAR_FOOT_M), top - anchor.y, h.heightM + floors, look, Math.abs(h.lateralM) < DETAIL_WITHIN_M)
+      buildTownHouse(acc, i, x - anchor.x, z - anchor.z, ux, uz, h.lengthM / 2, h.widthM / 2, base - anchor.y - (near ? FOOT_M : FAR_FOOT_M), top - anchor.y, h.heightM + floors, look, Math.abs(h.lateralM) < DETAIL_WITHIN_M, h.flags)
     }
     const drawn = roadGround(this.surface, leg)
     for (const [i, river] of this.rivers.entries()) {

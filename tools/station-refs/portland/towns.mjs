@@ -57,7 +57,7 @@ if (process.argv.includes('--fetch')) {
   for (const piece of pieces) {
     const lines = osmium('export', '-f', 'geojsonseq', '-x', 'print_record_separator=false', '-a', 'type,id', '--geometry-types=polygon,linestring', join(raw, `${piece.leg}-${piece.i}.osm.pbf`)).toString().split('\n').filter(Boolean)
     const ways = lines.map(line => JSON.parse(line)).filter(f => f.properties['@type'] === 'way')
-    const roads = ways.filter(f => f.properties.highway && f.geometry.type === 'LineString').map(({ properties: { '@id': id, highway, tunnel, oneway }, geometry }) => ({ id, highway, tunnel, oneway, points: geometry.coordinates }))
+    const roads = ways.filter(f => f.properties.highway && f.geometry.type === 'LineString').map(({ properties: { '@id': id, highway, tunnel, oneway, lanes, width, surface, lane_markings, tracktype }, geometry }) => ({ id, highway, tunnel, oneway, lanes, width, surface, lane_markings, tracktype, points: geometry.coordinates }))
     writeFileSync(file(piece).replace('.json', '.roads.json'), JSON.stringify(roads))
     const elements = ways.filter(f => f.properties.building && f.geometry.type !== 'LineString').map(({ properties: { '@id': id, '@type': _, ...tags }, geometry: { type, coordinates } }) =>
       ({ id, tags, geometry: (type === 'MultiPolygon' ? coordinates[0][0] : coordinates[0]).map(([lon, lat]) => ({ lat, lon })) }))
@@ -81,12 +81,39 @@ const MAX_PER_KM = 420
 const UNIT = { alongM: 1.25, sideM: 0.25, sizeM: 0.5, heightM: 0.5 }
 const SKIP = /^(no|roof|greenhouse|carport|bridge|ruins|construction|shed|garage|garages|hut)$/
 
+const HOUSE_TYPES = /^(house|detached|semidetached_house|residential|bungalow|farm|cabin)$/
+const MULTI_TYPES = /^(apartments|terrace|dormitory|hotel)$/
+const COMM_TYPES = /^(commercial|retail|office|supermarket|mall|bank)$/
+const IND_TYPES = /^(industrial|warehouse|manufacture|factory|hangar|storage_tank)$/
+const UTIL_TYPES = /^(garage|garages|shed|barn|farm_auxiliary|hut|static_caravan)$/
+const CIVIC_TYPES = /^(church|cathedral|chapel|school|university|hospital|public|civic|train_station)$/
+const ROOF_FLAT = /^flat$/
+const ROOF_GABLED = /^(gabled|gambrel|saltbox|double_saltbox|skillion)$/
+const ROOF_HIPPED = /^(hipped|pyramidal|half-hipped|mansard|quadruple_saltbox|hipped-and-gabled)$/
+const MAT_BRICK = /^(brick|stone|sandstone|limestone|masonry)$/
+const MAT_WOOD = /^(wood|vinyl|plaster|stucco|clapboard|timber_framing)$/
+const MAT_CONCRETE = /^(concrete|metal|glass|cement_block|steel|panel)$/
+
+function buildingFlags(tags) {
+  const b = String(tags.building ?? 'yes').toLowerCase()
+  const rs = String(tags['roof:shape'] ?? '').toLowerCase()
+  const bm = String(tags['building:material'] ?? '').toLowerCase()
+  const kind = HOUSE_TYPES.test(b) ? 1 : MULTI_TYPES.test(b) ? 2 : COMM_TYPES.test(b) ? 3 : IND_TYPES.test(b) ? 4 : UTIL_TYPES.test(b) ? 5 : CIVIC_TYPES.test(b) ? 6 : 0
+  const roof = ROOF_FLAT.test(rs) ? 1 : ROOF_GABLED.test(rs) ? 2 : ROOF_HIPPED.test(rs) ? 3 : (kind === 3 || kind === 4) ? 1 : (kind === 1 || kind === 5) ? 2 : 0
+  const mat = MAT_BRICK.test(bm) ? 1 : MAT_WOOD.test(bm) ? 2 : MAT_CONCRETE.test(bm) ? 3 : 0
+  return roof | (kind << 2) | (mat << 5)
+}
+
 function height(tags, area) {
   const own = Number.parseFloat(tags.height) || Number.parseFloat(tags['building:levels']) * 3 + 2.5
-  if (own > 0) return Math.min(120, own)
-  if (/church|cathedral|chapel/.test(tags.building)) return 13
-  if (/apartments|office|hospital|dormitory|hotel/.test(tags.building)) return 13
-  return area < 70 ? 5 : area < 330 ? 8.5 : area < 900 ? 10 : 8
+  if (own > 0) return Math.max(2.5, Math.min(120, own))
+  const b = String(tags.building ?? 'yes').toLowerCase()
+  if (/church|cathedral|chapel/.test(b)) return 14
+  if (/apartments|office|hospital|dormitory|hotel/.test(b)) return 13.5
+  if (HOUSE_TYPES.test(b)) return area < 75 ? 6 : area < 160 ? 7.5 : 8.5
+  if (/industrial|warehouse|retail|supermarket|commercial/.test(b)) return area < 400 ? 7 : 8.5
+  if (/school|university|public|civic/.test(b)) return 10.5
+  return area < 45 ? 3.5 : area < 90 ? 6.5 : area < 260 ? 8 : area < 900 ? 9.5 : 9
 }
 
 /** Smallest box around an outline, narrowed to the area of the outline. */
@@ -122,10 +149,26 @@ function place(rail, x, y, north) {
 
 /** Road classes of the station kits (kit.mjs ROAD_CODES). A ramp is a narrow road in one direction. */
 const ROADS = { motorway: 0, trunk: 1, primary: 2, secondary: 3, tertiary: 4, unclassified: 5, residential: 6, living_street: 6, motorway_link: 5, trunk_link: 5, primary_link: 5, secondary_link: 5, tertiary_link: 5 }
-const ROAD_WIDTH_M = [16, 13, 11, 9.5, 8, 6.5, 6]
+const LANE_M = [3.5, 3.5, 3.5, 3.25, 3.0, 2.75]
+const PLAIN_WIDTH_M = { 5: 5, 6: 5.5, 11: 3 }
+const SOFT_SURFACE = new Set(['grass', 'ground', 'dirt', 'earth', 'mud', 'sand'])
+const GRAVEL_SURFACE = new Set(['gravel', 'unpaved', 'compacted', 'fine_gravel', 'pebblestone'])
+const TRACK_CLS = 11, MARKED_CLASS = 4, ONEWAY_BIT = 16, JUNCTION_BIT = 32, OWN_WIDTH_BIT = 64, WIDTH_UNIT_M = 0.25
 const ROAD_REACH_M = 700, ROAD_STEP_M = 60, ROAD_FLAT_M = 0.8, ROAD_UNIT = { alongM: 0.5, sideM: 0.5 }
 /** The streets of a station plan end here, so both overlap by some metres. */
 const ROAD_STATION = { along: 322, side: 132 }
+
+function mappedRoadWidth(way, cls) {
+  const w = Number.parseFloat(String(way.width ?? '').replace(',', '.'))
+  if (w >= 1.5 && w <= 25 && cls > 0) return w
+  const lanes = Math.trunc(Number.parseFloat(String(way.lanes ?? '')) || 0)
+  if (cls in PLAIN_WIDTH_M && !(lanes > 0 && cls < 9)) return PLAIN_WIDTH_M[cls]
+  const ramp = way.highway.endsWith('_link')
+  const count = lanes > 0 ? lanes : (ramp ? 1 : 2)
+  if (cls === 0 && !ramp) return count * 3.5 + 1.0
+  if (ramp) return count * 3.5 + 1.0
+  return count * LANE_M[Math.min(cls, 5)] + 0.5
+}
 
 /** Drops points that lie on the line between their neighbours, and keeps a point every ROAD_STEP_M. */
 function simplify(points) {
@@ -148,33 +191,76 @@ const pike = new Set([8651186, 8640461, 1312526591, 8645007, 86479053, 122145551
   86479058, 327500936, 8814367, 8646132, 8650558, 34951024, 8650886, 931394069,
   1328696701, 26404831, 138749275, 263264144, 1452782157, 834057750, 834057749])
 function bakeRoads(leg, north, s) {
-  const ways = new Map(), rows = []
+  const rows = []
+  const llKey = ([lon, lat]) => `${lon.toFixed(6)},${lat.toFixed(6)}`
   for (const piece of pieces.filter(p => p.leg === leg)) {
     const { lat: lat0, lon: lon0 } = piece.points[0], kx = EARTH_M * Math.cos(lat0 * Math.PI / 180)
     const local = ([lon, lat]) => [(lon - lon0) * kx, (lat - lat0) * EARTH_M]
     const rail = piece.points.map(p => [...local([p.lon, p.lat]), p.journey])
     const own = [piece.points[0].journey + (piece.i ? 200 : 0), piece.points.at(-1).journey - 194]
     const sitesHere = sites.filter(site => (site.leg === 'north') === north && Boolean(site.coast) === coastOnly)
-    for (const way of JSON.parse(readFileSync(file(piece).replace('.json', '.roads.json')))) {
-      const cls = ROADS[way.highway]
+    const pieceWays = JSON.parse(readFileSync(file(piece).replace('.json', '.roads.json')))
+    const arms = new Map(), widest = new Map()
+    for (const way of pieceWays) {
+      let cls = ROADS[way.highway]
       if (cls === undefined || (way.tunnel && way.tunnel !== 'no')) continue
-      const half = ROAD_WIDTH_M[cls] / 2, oneway = way.oneway === 'yes' || way.oneway === '1' || way.highway.startsWith('motorway')
-      const line = way.points.map(local), dense = []
+      const surf = way.surface
+      if ((cls === 5 || cls === 6) && (SOFT_SURFACE.has(surf) || GRAVEL_SURFACE.has(surf))) cls = TRACK_CLS
+      const w = mappedRoadWidth(way, cls)
+      way._cls = cls; way._width = w
+      way.points.forEach((pt, idx) => {
+        const k = llKey(pt)
+        arms.set(k, (arms.get(k) ?? 0) + (idx === 0 || idx === way.points.length - 1 ? 1 : 2))
+        const prev = widest.get(k)
+        if (!prev) widest.set(k, [{ id: way.id, half: w / 2 }])
+        else prev.push({ id: way.id, half: w / 2 })
+      })
+    }
+    for (const way of pieceWays) {
+      const cls = way._cls
+      if (cls === undefined) continue
+      const widthM = way._width, half = widthM / 2
+      const isTrack = cls === TRACK_CLS
+      const oneway = isTrack ? SOFT_SURFACE.has(way.surface) : (way.oneway === 'yes' || way.oneway === '1' || way.highway.startsWith('motorway'))
+      const bare = way.lane_markings === 'no'
+      const line = way.points.map(local), dense = [], nodeIdx = [0]
       line.forEach(([x, y], i) => {
         const [a, b] = line[i + 1] ?? [x, y], n = Math.max(1, Math.ceil(Math.hypot(a - x, b - y) / 5))
         for (let k = 0; k < (i < line.length - 1 ? n : 1); k++) dense.push([x + (a - x) * k / n, y + (b - y) * k / n])
+        if (i < line.length - 1) nodeIdx.push(dense.length)
       })
-      let run = []
-      const close = () => { if (run.length > 1) rows.push({ cls, oneway, points: simplify(run) }); run = [] }
-      for (const [x, y] of dense) {
+      const runD = [0]
+      for (let i = 1; i < dense.length; i++) runD.push(runD[i - 1] + Math.hypot(dense[i][0] - dense[i - 1][0], dense[i][1] - dense[i - 1][1]))
+      const plain = new Uint8Array(dense.length)
+      if (bare) plain.fill(1)
+      else if (cls <= MARKED_CLASS) {
+        way.points.forEach((pt, idx) => {
+          const k = llKey(pt)
+          if ((arms.get(k) ?? 0) <= 2) return
+          const others = (widest.get(k) ?? []).filter(o => o.id !== way.id).map(o => o.half)
+          if (!others.length) return
+          const span = Math.max(...others) + 2, atD = runD[nodeIdx[idx]]
+          for (let j = 0; j < dense.length; j++) if (Math.abs(runD[j] - atD) <= span) plain[j] = 1
+        })
+      }
+      let run = [], runPlain = 0
+      const close = () => { if (run.length > 1) rows.push({ cls, oneway, junction: Boolean(runPlain), widthM, points: simplify(run) }); run = [] }
+      for (let di = 0; di < dense.length; di++) {
+        const [x, y] = dense[di]
         if (Math.min(...[0, .25, .5, .75, 1].map(u => { const p = rail[Math.round(u * (rail.length - 1))]; return Math.hypot(p[0] - x, p[1] - y) })) > PIECE_M / 2 + ROAD_REACH_M) { close(); continue }
         const at = place(rail, x, y, north), side = at.dx * at.ty - at.dy * at.tx, along = s(at.journey)
         const outside = at.off > ROAD_REACH_M || at.end || at.journey < own[0] || at.journey > own[1]
         const bed = side > 0 ? side < CLEAR_M.right - 2 + half : -side < CLEAR_M.left - 2 + half
         const station = sitesHere.some(site => Math.abs(along + site.d) < (site.groundFit ? ROAD_STATION.along : HALL_M) && Math.abs(side) < (site.groundFit ? ROAD_STATION.side : HALL_M))
         const inModel = !north && pike.has(way.id) && at.journey < 8330 && Math.abs(side) < 199
-        if (outside || bed || station || inModel) close()
-        else run.push({ x, y, along, side })
+        if (outside || bed || station || inModel) { close(); continue }
+        if (run.length > 0 && plain[di] !== runPlain) {
+          const last = run.at(-1)
+          close()
+          run.push(last)
+        }
+        runPlain = plain[di]
+        run.push({ x, y, along, side })
       }
       close()
     }
@@ -183,8 +269,12 @@ function bakeRoads(leg, north, s) {
 }
 
 function writeRoads(leg, rows) {
-  const q = rows.map(({ cls, oneway, points }) => ({ head: cls + (oneway ? 16 : 0), points: points.map(p => [Math.round(p.along / ROAD_UNIT.alongM), Math.round(p.side / ROAD_UNIT.sideM)]) }))
-  const parts = q.flatMap(({ head, points }) => {
+  const q = rows.map(({ cls, oneway, junction, widthM, points }) => ({
+    head: cls + (oneway ? ONEWAY_BIT : 0) + (junction ? JUNCTION_BIT : 0) + OWN_WIDTH_BIT,
+    widthByte: Math.max(1, Math.min(255, Math.round(widthM / WIDTH_UNIT_M))),
+    points: points.map(p => [Math.round(p.along / ROAD_UNIT.alongM), Math.round(p.side / ROAD_UNIT.sideM)])
+  }))
+  const parts = q.flatMap(({ head, widthByte, points }) => {
     const out = [[points[0]]]
     points.slice(1).forEach((p, i) => {
       const [a, b] = [points[i], p], n = Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) / 127)
@@ -193,15 +283,15 @@ function writeRoads(leg, rows) {
       if (out.at(-1).length === 255) out.push([a])
       out.at(-1).push(p)
     })
-    return out.filter(list => list.length > 1).map(list => ({ head, list }))
+    return out.filter(list => list.length > 1).map(list => ({ head, widthByte, list }))
   }).sort((a, b) => a.list[0][0] - b.list[0][0])
   const bytes = [], first = parts[0].list[0][0]
   let last = first
-  for (const { head, list } of parts) {
+  for (const { head, widthByte, list } of parts) {
     const gap = list[0][0] - last
     if (gap > 65535) throw new Error(`${leg}: a gap of ${gap}`)
     last = list[0][0]
-    bytes.push(head, list.length, gap & 255, gap >> 8, list[0][1] & 255, (list[0][1] >> 8) & 255)
+    bytes.push(head, widthByte, list.length, gap & 255, gap >> 8, list[0][1] & 255, (list[0][1] >> 8) & 255)
     for (let i = 1; i < list.length; i++) bytes.push((list[i][0] - list[i - 1][0]) & 255, (list[i][1] - list[i - 1][1]) & 255)
   }
   const text = `// Generated by tools/station-refs/portland/towns.mjs. Streets: © OpenStreetMap contributors, ODbL 1.0.\nexport const ROADS = {\n  firstM: ${(first * ROAD_UNIT.alongM).toFixed(1)}, alongM: ${ROAD_UNIT.alongM}, sideM: ${ROAD_UNIT.sideM},\n  data: '${Buffer.from(bytes).toString('base64')}'\n} as const\n`
@@ -239,7 +329,7 @@ for (const [leg, line] of Object.entries(legs)) {
       const turn = (((Math.atan2(at.ty, at.tx) - Math.atan2(b.uy, b.ux)) % Math.PI) + Math.PI) % Math.PI
       const half = Math.abs(Math.sin(turn)) * b.lu / 2 + Math.abs(Math.cos(turn)) * b.lv / 2
       if (Math.abs(lateral) - half < (lateral > 0 ? CLEAR_M.right : CLEAR_M.left)) continue
-      rows.push([s(at.journey), lateral, turn, b.lu, b.lv, height(tags, b.area), b.area])
+      rows.push([s(at.journey), lateral, turn, b.lu, b.lv, height(tags, b.area), b.area, buildingFlags(tags)])
     }
   }
   const byKm = Map.groupBy(rows, row => Math.floor(row[0] / 1000)), kept = []
@@ -260,7 +350,8 @@ for (const [leg, line] of Object.entries(legs)) {
   const side = out.map(row => (row ? Math.round(row[1] / UNIT.sideM) : 0) & 0xffff)
   const data = Buffer.from([...steps, ...side.map(v => v & 255), ...side.map(v => v >> 8), ...out.map(row => row ? Math.min(255, Math.floor(row[2] / Math.PI * 256)) : 0),
     ...out.map(row => row ? byte(row[3], UNIT.sizeM) : 0), ...out.map(row => row ? byte(row[4], UNIT.sizeM) : 0), ...out.map(row => row ? byte(row[5], UNIT.heightM) : 0)]).toString('base64')
-  const text = `// Generated by tools/station-refs/portland/towns.mjs. Buildings: © OpenStreetMap contributors, ODbL 1.0.\nexport const TOWNS = {\n  firstM: ${firstM.toFixed(2)}, alongM: ${UNIT.alongM}, sideM: ${UNIT.sideM}, sizeM: ${UNIT.sizeM}, heightM: ${UNIT.heightM}, count: ${out.length},\n  data: '${data}'\n} as const\n`
+  const flags = Buffer.from(out.map(row => row ? row[7] : 0)).toString('base64')
+  const text = `// Generated by tools/station-refs/portland/towns.mjs. Buildings: © OpenStreetMap contributors, ODbL 1.0.\nexport const TOWNS = {\n  firstM: ${firstM.toFixed(2)}, alongM: ${UNIT.alongM}, sideM: ${UNIT.sideM}, sizeM: ${UNIT.sizeM}, heightM: ${UNIT.heightM}, count: ${out.length},\n  flags: '${flags}',\n  data: '${data}'\n} as const\n`
   writeFileSync(join(OUT, `${leg}.ts`), text)
   console.log(leg, (text.length / 1024).toFixed(0), 'KB,', (gzipSync(text).length / 1024).toFixed(0), 'KB gzip')
 }

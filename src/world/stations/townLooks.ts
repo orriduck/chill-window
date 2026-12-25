@@ -24,14 +24,20 @@ export const TOWN_LOOKS = {
   /** Northeast Corridor urban approaches (NYC, New Haven, Providence, Boston): red brick, brownstone, limestone and muted concrete under dark shingle or flat tar roofs. Estimated from cab views. */
   nec_metro: {
     walls: photo(0x8e4236, 0x9c503f, 0x7c392f, 0x8a6958, 0x9b7c68, 0xb5b2ac, 0x9e9fa2, 0xc7c4bc, 0xaba8a0, 0x8c9398),
+    brickWalls: photo(0x8e4236, 0x9c503f, 0x7c392f, 0x8a6958, 0x9b7c68),
+    clapboardWalls: photo(0xe5e3dc, 0xd8d5cc, 0xc3c4be, 0xb5bec2, 0xc9bfa8, 0x9c503f),
+    industrialWalls: photo(0xb5b2ac, 0x9e9fa2, 0xc4c1b9, 0x8c9398, 0x7f8286, 0xa89f94),
     roofs: photo(0x3e4145, 0x4c4e52, 0x34373b, 0x595550, 0x484a4d),
-    hipped: 0.1, flat: 0.48, flatRoofs: GRAVEL
+    hipped: 0.12, flat: 0.48, flatRoofs: GRAVEL, timber: TIMBER
   },
   /** Coastal Connecticut, Rhode Island, Massachusetts and Maine towns: painted clapboard (warm pearl, ivory, sage, slate-blue) mixed with Colonial brick under dark asphalt shingles. Estimated from cab views. */
   new_england: {
     walls: photo(0xe9e8e3, 0xdcdad2, 0xc5c3bc, 0xbcc4be, 0xa5b1b9, 0x8e473a, 0x9f5646, 0xc4b9a6, 0xb3aa9b, 0xe1dfd8),
+    brickWalls: photo(0x8e473a, 0x9f5646, 0x7d3d32, 0x96604e),
+    clapboardWalls: photo(0xe9e8e3, 0xdcdad2, 0xc5c3bc, 0xbcc4be, 0xa5b1b9, 0xc4b9a6, 0xb3aa9b, 0xe1dfd8),
+    industrialWalls: photo(0xb4b2ab, 0x9d9fa3, 0xc2bfb7, 0x888f94, 0x7b7e82, 0xa69d92),
     roofs: photo(0x3d4044, 0x4b4d51, 0x35383c, 0x57534e, 0x46484b),
-    hipped: 0.14, flat: 0.14, flatRoofs: GRAVEL
+    hipped: 0.14, flat: 0.14, flatRoofs: GRAVEL, timber: TIMBER
   }
 } satisfies Record<string, TownLook>
 

@@ -35,7 +35,7 @@
        "coastBox": [-72.14, 41.32, -72.03, 41.4], "coastPoint": [-72.087, 41.348]}
     ]
   },
-  "towns": {"fromM": 2000, "toM": 180000, "farLeftM": 580, "farRightM": 580, "looks": [[0, "nec_metro"], [12000, "new_england"], [168000, "nec_metro"]], "riversFromM": 10500, "riversToM": 171500, "rivers": {"Fourmile River": 29.7, "Woonasquatucket River": 23.8, "Lieutenant River": 25.0, "West River": 18.9, "Anguilla Brook": 25.6, "Jordan Brook": 18.6, "Branford River": 18.3, "Menunketesuck River": 10.4, "Quinnipiac River": 50.7, "Pawcatuck River": 29.5, "Pawtuxet River": 22.0, "Poquonock River": 17.4, "Mill River": 36.3, "East River": 23.3}},
+  "towns": {"fromM": 2000, "toM": 180000, "farLeftM": 580, "farRightM": 580, "buildingTags": true, "looks": [[0, "nec_metro"], [12000, "new_england"], [168000, "nec_metro"]], "riversFromM": 10500, "riversToM": 171500, "rivers": {"Fourmile River": 29.7, "Woonasquatucket River": 23.8, "Lieutenant River": 25.0, "West River": 18.9, "Anguilla Brook": 25.6, "Jordan Brook": 18.6, "Branford River": 18.3, "Menunketesuck River": 10.4, "Quinnipiac River": 50.7, "Pawcatuck River": 29.5, "Pawtuxet River": 22.0, "Poquonock River": 17.4, "Mill River": 36.3, "East River": 23.3}},
   "crossings": {
     "source": "3dep",
     "groundCredit": "USGS 3DEP 1 m, NAVD88",
@@ -45,5 +45,5 @@
     "gradeSeparatedRoadsOnly": true,
     "trackSpacingM": 4.2
   },
-  "roads": {"fromM": 2000, "toM": 180000, "reachM": [[0, 260], [180000, 260]]}
+  "roads": {"widths": "mapped", "tracksM": 160, "skipDriveways": true, "fromM": 2000, "toM": 180000, "reachM": [[0, 580], [180000, 580]]}
 }
