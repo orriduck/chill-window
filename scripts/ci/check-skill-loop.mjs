@@ -12,7 +12,7 @@ export const REQUIRED_SECTIONS = [
   { key: 'openGaps', label: 'Open Gaps', re: /iteration\s+log|open\s+gaps/i }
 ]
 
-export const DOMAIN_SKILLS = ['station-surroundings-10km', 'station-craft', 'railway-craft', 'en-route-scenery'].map((id) => ({
+export const DOMAIN_SKILLS = ['station-surroundings-10km', 'station-craft', 'station-signage', 'railway-craft', 'en-route-scenery'].map((id) => ({
   id,
   path: `.agents/skills/${id}/SKILL.md`
 }))

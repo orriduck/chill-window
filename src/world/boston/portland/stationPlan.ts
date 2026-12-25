@@ -270,9 +270,8 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
       if (Math.round(a / 22) % 2) { const [bx, bz] = fromRail(a + 7, back - s * 0.2); bench(m, bx, y, bz, s > 0 ? u : [-u[0], -u[1]]) }
       else {
         const [bx, bz] = fromRail(a + 6, back)
-        for (const l of [-1.1, 1.1]) m.box('paint', bx + u[0] * l, y, bz + u[1] * l, u, 0.08, 2.5, 0.08, IRON)
-        m.box('paint', bx, y + 1.9, bz, u, 2.4, 0.55, 0.06, '#5b2a6e')
-        m.box('paint', bx, y + 2.05, bz, u, 1.7, 0.16, 0.08, '#f2f2ee')
+        for (const l of [-1.1, 1.1]) m.box('paint', bx + u[0] * l, y, bz + u[1] * l, u, 0.08, 2.52, 0.08, IRON)
+        m.signBoard(bx, y + 1.88, bz, u, 2.4, 0.60, 0.06, IRON)
       }
     }
     // A low platform has one short high part for step-free boarding.

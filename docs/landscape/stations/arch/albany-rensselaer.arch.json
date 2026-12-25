@@ -23,10 +23,34 @@
     "leftMaxM": 46
   },
   "excludeBoxes": [
-    { "name": "headhouse", "alongMin": -35.0, "alongMax": 44.5, "leftMin": 8.0, "leftMax": 45.6 },
-    { "name": "skybridge", "alongMin": -29.0, "alongMax": -13.5, "leftMin": -22.5, "leftMax": 10.5 },
-    { "name": "platform0", "alongMin": -165.0, "alongMax": 46.0, "leftMin": -7.08, "leftMax": -1.68 },
-    { "name": "platform1", "alongMin": -155.0, "alongMax": 46.0, "leftMin": -22.5, "leftMax": -16.8 }
+    {
+      "name": "headhouse",
+      "alongMin": -35,
+      "alongMax": 44.5,
+      "leftMin": 8,
+      "leftMax": 45.6
+    },
+    {
+      "name": "skybridge",
+      "alongMin": -29,
+      "alongMax": -13.5,
+      "leftMin": -22.5,
+      "leftMax": 10.5
+    },
+    {
+      "name": "platform0",
+      "alongMin": -165,
+      "alongMax": 46,
+      "leftMin": -7.08,
+      "leftMax": -1.68
+    },
+    {
+      "name": "platform1",
+      "alongMin": -155,
+      "alongMax": 46,
+      "leftMin": -22.5,
+      "leftMax": -16.8
+    }
   ],
   "headhouse": {
     "osmId": "way/86977282",
@@ -35,11 +59,21 @@
     "style": "Neo-Classical / Beaux-Arts red-brick and Indiana limestone headhouse with central glazed copper clerestory lantern and enclosed track skybridge",
     "plinthDepthM": -2.4,
     "eaveM": 12.88,
-    "roofTopM": 17.40,
+    "roofTopM": 17.4,
     "skylightMonitorTopM": 22.85
   },
   "signageAndFurniture": {
     "operator": "Amtrak",
-    "signPhotoRef": "Wikimedia Commons: Category:Albany–Rensselaer station"
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Albany-Rensselaer_Rail_Station_-_Platforms_From_the_North.jpg",
+    "signStyle": "amtrak-nec",
+    "trackLabels": [
+      "Track 1",
+      "Track 2"
+    ],
+    "sectorLabels": [
+      "Location 1",
+      "Location 2"
+    ],
+    "verified": "photo"
   }
 }

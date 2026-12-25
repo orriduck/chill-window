@@ -11,6 +11,7 @@ sys.path.insert(0, str(BLENDER))
 from station_common import (
     add_beam_between,
     add_platform_deck,
+    add_platform_hanging_sign,
     add_quad_box as box,
     add_slatted_bench,
     export_glb,
@@ -220,6 +221,8 @@ def build(out: str):
     bm_bench = bmesh.new()
     bm_sh_frame = bmesh.new()
     bm_sh_glass = bmesh.new()
+    bm_sign = bmesh.new()
+    uv_sign = bm_sign.loops.layers.uv.verify()
 
     # North player platform (track 1 on -X side -> tactile on "neg"); south platform (track 2 on +X side -> tactile on "pos")
     add_platform_deck(bm_plat, bm_stone, bm_tact, 1.68, 7.20, -158.0, 58.0, ("neg",), ramp_z0=False)
@@ -229,6 +232,14 @@ def build(out: str):
     skybridge_and_towers(bm_stone, bm_brick, bm_steel, bm_glass, bm_roof)
     canopies(bm_steel, bm_roof, bm_glass)
     furniture(bm_bench, bm_sh_frame, bm_glass)
+
+    # Photo-backed Amtrak Buffalo-Depew hanging nameplates (strictly clear of columns at x=5.15, towers, and shelters)
+    for sz in (-116.0, -68.0, -22.0, 16.0, 38.0):
+        add_platform_hanging_sign(bm_sign, uv_sign, bm_steel, 3.65, 3.15, sz, width=2.40, height=0.60, rod_top_y=4.44, facing='x')
+    for sz in (-46.0, -18.0, 22.0):
+        add_platform_hanging_sign(bm_sign, uv_sign, bm_steel, -7.60, 3.15, sz, width=2.40, height=0.60, rod_top_y=4.44, facing='x')
+    for sz in (-54.0, -14.0, 34.0):
+        add_platform_hanging_sign(bm_sign, uv_sign, bm_steel, 3.65, 3.42, sz, width=2.25, height=0.56, rod_top_y=4.44, facing='z')
 
     assert min(v.co.y for v in bm_stone.verts) <= -1.0, "Headhouse foundation must anchor below terrace"
 
@@ -241,6 +252,7 @@ def build(out: str):
     finish_bm_mesh("roof_slate", bm_roof, mats["roof_slate"], root, uv_scale=1.0)
     finish_bm_mesh("platform_bench", bm_bench, mats["iron_dark"], root, uv_scale=1.0)
     finish_bm_mesh("platform_shelter_frame", bm_sh_frame, mats["depew_bronze"], root, uv_scale=1.0)
+    finish_bm_mesh("operator_station_signs", bm_sign, mats["sign_board"], root, uv_mode="keep")
 
     platforms = [
         dict(name="platform0", leftMin=1.68, leftMax=7.20, alongMin=-158.0, alongMax=58.0, role="player"),

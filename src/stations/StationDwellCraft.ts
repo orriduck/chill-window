@@ -419,8 +419,45 @@ export function resolvePlatformPidSpec(desc: StationDescriptor, localSolarTime =
       ]
     }
   }
-  const local = desc.stationId === 'boston-south'
-  const end = desc.stationId === 'providence'
+  if (desc.country === 'USA') {
+    const isBoston = desc.stationId === 'boston-south'
+    const isPenn = desc.stationId === 'new-york-penn'
+    const isDowneaster = desc.stationId === 'portland-me' || desc.stationId === 'freeport' || desc.stationId === 'brunswick'
+    const isNec = isBoston || isPenn || desc.stationId === 'providence' || desc.stationId === 'new-haven-union'
+    const isMta = desc.stationId === 'poughkeepsie' || desc.stationId === 'new-haven-union'
+    const trackLabel = isBoston ? 'Track 4' : isPenn ? 'Track 9' : 'Track 1'
+    const svc1 = isDowneaster ? 'DWN' : isNec ? 'ACELA' : 'EMP'
+    const svc2 = isDowneaster ? 'DWN' : isMta ? 'MNR' : isNec ? 'NER' : 'LSL'
+    const dest1 = isBoston && bostonDeparture ? portlandStops[1].name : next1.name
+    const dest2 = isBoston && bostonDeparture ? 'Portland (ME)' : next2.name
+    const accentHex = isMta ? (desc.stationId === 'poughkeepsie' ? '#009b3a' : '#d21b2c') : isBoston || desc.stationId === 'providence' ? '#7a2582' : '#0082ba'
+    const headerTitle = isDowneaster ? 'Amtrak Downeaster' : isPenn ? 'Departures · Penn / Moynihan' : 'Departures · Amtrak'
+    const footerLabel = isDowneaster
+      ? `AMTRAK DOWNEASTER · ${desc.name}`
+      : isMta
+        ? `MTA METRO-NORTH · AMTRAK · ${desc.name}`
+        : isBoston || desc.stationId === 'providence'
+          ? `AMTRAK · MBTA · ${desc.name}`
+          : `AMTRAK · ${desc.name}`
+    return {
+      bgHex: '#0c1c30',
+      headerBgHex: '#0f3366',
+      headerTextHex: '#f5f8fc',
+      accentHex,
+      borderHex: '#8ba4c4',
+      rowTextHex: '#f4f7fb',
+      timeHex: '#ffd268',
+      serviceBadgeBg: isDowneaster ? '#c4202b' : isNec ? '#0082ba' : '#1b5799',
+      serviceBadgeText: '#ffffff',
+      headerTitle,
+      platformLabel: trackLabel,
+      footerLabel,
+      rows: [
+        { service: svc1, destination: dest1, timeLabel: dep1, trackLabel: trackLabel.replace('Track ', ''), highlight: true },
+        { service: svc2, destination: dest2, timeLabel: dep2, trackLabel: isBoston ? '5' : isPenn ? '10' : '2', highlight: false }
+      ]
+    }
+  }
   return {
     bgHex: '#101e30',
     headerBgHex: '#172c47',
@@ -431,14 +468,10 @@ export function resolvePlatformPidSpec(desc: StationDescriptor, localSolarTime =
     timeHex: '#ffd268',
     serviceBadgeBg: '#c84b31',
     serviceBadgeText: '#ffffff',
-    headerTitle: end ? 'End of route' : 'Departures',
-    platformLabel: local ? 'Track 4' : 'Plat 1',
+    headerTitle: 'Departures',
+    platformLabel: 'Plat 1',
     footerLabel: `${desc.operator} · ${desc.name}`,
-    rows: local ? [
-      { service: 'EC 01', destination: portlandStops[1].name, timeLabel: dep1, trackLabel: '4', highlight: true }
-    ] : end ? [
-      { service: 'Atlas', destination: 'Choose a station', timeLabel: '', trackLabel: '' }
-    ] : next1.id === 'providence' ? base.rows.slice(0, 1) : base.rows
+    rows: base.rows
   }
 }
 

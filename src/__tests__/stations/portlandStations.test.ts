@@ -62,7 +62,7 @@ describe('Boston–Portland stations', () => {
     }
     if (process.env.STATION_STATS) console.log(`${pack} draws ${station.children.length} triangles ${triangles} hits ${hits.size} ${[...hits].filter((_, i) => i % Math.ceil(hits.size / 4) === 0).join(' | ')}`)
     expect([...hits].slice(0, 5)).toEqual([])
-    expect(station.children.length).toBeLessThanOrEqual(12)
+    expect(station.children.length).toBeLessThanOrEqual(13) // 8 architectural surfaces + 1 textured sign_board + up to 4 side-track meshes
     expect(triangles).toBeLessThan(90_000)
     const strip = (strips as unknown as Record<string, StationStrip>)[pack]
     // On a difference run: node tools/station-refs/portland/strips.mjs

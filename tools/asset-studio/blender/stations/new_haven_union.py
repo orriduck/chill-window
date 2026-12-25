@@ -8,9 +8,9 @@ import bmesh
 
 BLENDER = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BLENDER))
-from station_common import (add_beam_between, add_platform_deck, add_quad_box as box,
-                            add_slatted_bench, export_glb, finish_bm_mesh, get_station_materials,
-                            make_group, make_pbr_material, reset_scene)
+from station_common import (add_beam_between, add_platform_deck, add_platform_hanging_sign,
+                            add_quad_box as box, add_slatted_bench, export_glb, finish_bm_mesh,
+                            get_station_materials, make_group, make_pbr_material, reset_scene)
 from station_tier2 import create_tier2_sockets
 
 # Local x is left, z is along. Fit the two occupied platforms to the game's
@@ -164,6 +164,8 @@ def build(out):
     meshes = [bmesh.new() for _ in names]
     terminal(*meshes[:6])
     _, stone, steel, _, roof, _, paving, edge = meshes
+    bm_sign = bmesh.new()
+    uv_sign = bm_sign.loops.layers.uv.verify()
     assert min(v.co.y for v in stone.verts) <= -1, 'Headhouse foundation must reach into the terrace'
     boxes = [dict(name='headhouse', leftMin=21, leftMax=50, alongMin=-49, alongMax=45)]
     for i, (a, b, start, end) in enumerate(PLATFORMS):
@@ -187,12 +189,21 @@ def build(out):
                 steel.verts.ensure_lookup_table()
                 lowest = min(steel.verts[k].co.y for k in range(start_vertex, len(steel.verts)))
                 assert abs(lowest - 0.96) < 0.001, 'Bench feet must touch the deck'
+    # Photo-backed MTA Metro-North New Haven Line / Amtrak hanging nameplates under platform canopies
+    for sz in (-126.0, -90.0, -54.0, -22.0, 2.0, 20.0):
+        add_platform_hanging_sign(bm_sign, uv_sign, steel, 3.25, 3.25, sz, width=2.45, height=0.60, rod_top_y=5.26, facing='x')
+    for sz in (-108.0, -66.0, -30.0, 2.0):
+        add_platform_hanging_sign(bm_sign, uv_sign, steel, -7.45, 3.25, sz, width=2.45, height=0.60, rod_top_y=5.26, facing='x')
+    for sz in (-72.0, -36.0, -8.0, 14.0):
+        add_platform_hanging_sign(bm_sign, uv_sign, steel, 4.38, 3.68, sz, width=2.35, height=0.58, rod_top_y=5.26, facing='z')
+
     create_tier2_sockets(root, dict(platforms=boxes[1:], excludeBoxes=boxes,
         heroBoundsLocal=dict(alongMinM=-277, alongMaxM=198, leftMinM=-57.2, leftMaxM=56)))
     # Keep material batches intact while naming the contact-bearing meshes.
     parts = {'concrete_arch': 'concrete_arch_headhouse_plinth_and_decks', 'iron_dark': 'iron_dark_columns_benches_and_mullions'}
     for name, mesh in zip(names, meshes):
         finish_bm_mesh(parts.get(name, name), mesh, mats[name], root, uv_scale=1.0)
+    finish_bm_mesh('operator_station_signs', bm_sign, mats['sign_board'], root, uv_mode='keep')
     export_glb(out, merge_by_material=False)
 
 

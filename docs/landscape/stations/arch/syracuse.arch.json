@@ -23,9 +23,27 @@
     "leftMaxM": 9
   },
   "excludeBoxes": [
-    { "name": "walsh_rtc", "alongMin": -33.0, "alongMax": 15.5, "leftMin": -111.5, "leftMax": -2.5 },
-    { "name": "platform0", "alongMin": -162.0, "alongMax": 50.0, "leftMin": 1.65, "leftMax": 7.6 },
-    { "name": "platform1", "alongMin": -142.0, "alongMax": 62.0, "leftMin": -12.6, "leftMax": -5.85 }
+    {
+      "name": "walsh_rtc",
+      "alongMin": -33,
+      "alongMax": 15.5,
+      "leftMin": -111.5,
+      "leftMax": -2.5
+    },
+    {
+      "name": "platform0",
+      "alongMin": -162,
+      "alongMax": 50,
+      "leftMin": 1.65,
+      "leftMax": 7.6
+    },
+    {
+      "name": "platform1",
+      "alongMin": -142,
+      "alongMax": 62,
+      "leftMin": -12.6,
+      "leftMax": -5.85
+    }
   ],
   "headhouse": {
     "osmId": "way/108167225",
@@ -39,6 +57,12 @@
   },
   "signageAndFurniture": {
     "operator": "Amtrak",
-    "signPhotoRef": "Wikimedia Commons: Category:William F. Walsh Regional Transportation Center"
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Syracuse_station_platform,_July_2016.jpg",
+    "signStyle": "amtrak-nec",
+    "trackLabels": [
+      "Track 1",
+      "Track 2"
+    ],
+    "verified": "photo"
   }
 }

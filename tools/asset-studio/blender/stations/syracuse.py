@@ -11,6 +11,7 @@ sys.path.insert(0, str(BLENDER))
 from station_common import (
     add_beam_between,
     add_platform_deck,
+    add_platform_hanging_sign,
     add_quad_box as box,
     add_slatted_bench,
     export_glb,
@@ -185,6 +186,8 @@ def build(out: str):
     ]
     meshes = [bmesh.new() for _ in names]
     brick, stone, steel, glazing, roof, trim, paving, edge = meshes
+    bm_sign = bmesh.new()
+    uv_sign = bm_sign.loops.layers.uv.verify()
 
     headhouse(brick, stone, steel, glazing, roof, trim)
     assert min(v.co.y for v in stone.verts) <= -1.0, "Headhouse foundation must anchor below terrace"
@@ -226,6 +229,14 @@ def build(out: str):
                     steel.verts.ensure_lookup_table()
                     assert abs(min(steel.verts[k].co.y for k in range(v0, len(steel.verts))) - 0.96) < 0.001
 
+    # Photo-backed Amtrak Syracuse Walsh RTC hanging nameplates (clear of skybridge towers [-14.6, -7.0])
+    for sz in (-112.0, -80.0, -48.0, -24.0, 8.0, 28.0):
+        add_platform_hanging_sign(bm_sign, uv_sign, steel, 3.35, 3.20, sz, width=2.45, height=0.60, rod_top_y=5.02, facing='x')
+    for sz in (-72.0, -32.0, 14.0):
+        add_platform_hanging_sign(bm_sign, uv_sign, steel, -7.50, 3.20, sz, width=2.45, height=0.60, rod_top_y=5.02, facing='x')
+    for sz in (-62.0, -20.0, 18.0):
+        add_platform_hanging_sign(bm_sign, uv_sign, steel, 4.44, 3.60, sz, width=2.35, height=0.58, rod_top_y=5.35, facing='z')
+
     create_tier2_sockets(
         root,
         dict(
@@ -240,6 +251,7 @@ def build(out: str):
     }
     for name, mesh in zip(names, meshes):
         finish_bm_mesh(roles.get(name, name), mesh, mats[name], root, uv_scale=1.0)
+    finish_bm_mesh("operator_station_signs", bm_sign, mats["sign_board"], root, uv_mode="keep")
     export_glb(out, merge_by_material=False)
 
 

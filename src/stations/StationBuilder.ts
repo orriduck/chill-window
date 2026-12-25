@@ -867,613 +867,69 @@ interface PendingStationBuild {
   chaletSmokeGeom: THREE.PlaneGeometry
 }
 
-/** Name board (upper half) over two rows of eight square platform signs, as laid out by `zurich_hb.py`. */
-function createZurichSignAtlas(desc: StationDescriptor): THREE.CanvasTexture | null {
-  const board = createStationSignTexture(desc)
-  if (!board) return null
-  const canvas = document.createElement('canvas')
-  canvas.width = 1024
-  canvas.height = 512
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return board
-  ctx.drawImage(board.image as HTMLCanvasElement, 0, 0)
-  ctx.fillStyle = '#193670'
-  ctx.fillRect(0, 256, 1024, 256)
-  ctx.fillStyle = '#f5f7fa'
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'middle'
-  const cells = ['9', '8', '10', '11', '12', '13', '14', '15', 'A', 'B', 'C', 'D']
-  cells.forEach((label, i) => {
-    ctx.font = `700 ${i < 8 ? 84 : 72}px "Helvetica Neue", Helvetica, Arial, sans-serif`
-    ctx.fillText(label, (i % 8) * 128 + 64, 256 + Math.floor(i / 8) * 128 + 68)
+type StationSignageModule = typeof import('./stationSignage')
+let stationSignageMod: StationSignageModule | null = null
+let stationSignagePromise: Promise<StationSignageModule> | null = null
+
+/** Preload the lazy photo-backed station signage chunk without blocking boot or inflating Initial JS. */
+function preloadStationSignage(): Promise<StationSignageModule> {
+  if (stationSignageMod) return Promise.resolve(stationSignageMod)
+  stationSignagePromise ??= import('./stationSignage').then((mod) => {
+    stationSignageMod = mod
+    return mod
   })
-  ctx.font = '700 40px "Helvetica Neue", Helvetica, Arial, sans-serif'
-  ctx.fillText('↓ ShopVille', 896, 450)
-  ctx.fillStyle = '#6f675b'
-  ctx.fillRect(512, 384, 256, 128)
-  ctx.fillStyle = '#d8232a'
-  ctx.fillRect(520, 420, 70, 56)
-  ctx.fillStyle = '#ffffff'
-  ctx.font = '700 34px "Helvetica Neue", Helvetica, Arial, sans-serif'
-  ctx.fillText('⇄', 555, 449)
-  ctx.font = '700 25px "Helvetica Neue", Helvetica, Arial, sans-serif'
-  ctx.fillText('SBB CFF FFS', 681, 450)
-  board.image = canvas
-  board.needsUpdate = true
-  return board
+  return stationSignagePromise
 }
 
-function createStationSignTexture(desc: StationDescriptor): THREE.CanvasTexture | null {
+/**
+ * Synchronously allocates a WebGPU-safe CanvasTexture at its final dimensions (`1024×512` for
+ * Zürich HB's multi-cell atlas, `1024×256` for 4:1 nameplates) and paints it from the lazy
+ * photo-backed signage module immediately if cached, or as soon as the lazy chunk arrives.
+ */
+function createStationSignTexture(
+  stationId: string,
+  desc: StationDescriptor | null,
+  flipY: boolean
+): THREE.CanvasTexture | null {
   if (typeof document === 'undefined') return null
   const canvas = document.createElement('canvas')
   canvas.width = 1024
-  canvas.height = 256
+  canvas.height = stationId === 'zurich-hb' ? 512 : 256
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
 
-  const style = desc.stationStyle
-  const titleText = desc.signTitle || desc.name.toUpperCase()
-  const subText = `${desc.operator} · ${desc.country}`.toUpperCase()
-
-  const isHungarianMav = desc.country === 'Hungary'
-  const isSerbianSrbijaVoz = desc.country === 'Serbia'
-  const isBulgarianBdz = desc.country === 'Bulgaria'
-
-  if (isHungarianMav) {
-    // Authentic MÁV-START Hungarian platform station board (photo ref: Commons "Budapest-Keleti Békés-Nesebar-Albena iránytábla 7. vágány 2015-07-03.JPG"):
-    // MÁV Signal Blue (RAL 5005 #0a3678) with crisp white inner perimeter border, MÁV traffic-yellow (#f2c41a) lower accent stripe & bold centered white sans-serif.
-    const grad = ctx.createLinearGradient(0, 0, 0, 256)
-    grad.addColorStop(0, '#0d3f88')
-    grad.addColorStop(1, '#072a60')
-    ctx.fillStyle = grad
-    ctx.fillRect(0, 0, 1024, 256)
-
-    ctx.fillStyle = '#f2c41a'
-    ctx.fillRect(18, 214, 988, 24)
-    ctx.strokeStyle = '#f5f8fc'
-    ctx.lineWidth = 8
-    ctx.strokeRect(18, 18, 988, 220)
-
-    const primaryLabel = desc.name
-    ctx.fillStyle = '#ffffff'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    let titleFontPx = 104
-    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-    while (titleFontPx > 48 && ctx.measureText(primaryLabel).width > 880) {
-      titleFontPx -= 4
-      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-    }
-    ctx.fillText(primaryLabel, 512, 118)
-  } else if (isSerbianSrbijaVoz) {
-    // Authentic Srbija Voz / Infrastruktura železnice Srbije platform station board (photo ref: Commons "Belgrade Centre railway station (20191010 182004).jpg"):
-    // deep Serbian railway blue (#0c336b -> #08234d), crisp white inset frame, sky-blue accent stripe & bilingual Cyrillic + Latin station title.
-    const grad = ctx.createLinearGradient(0, 0, 0, 256)
-    grad.addColorStop(0, '#0f3d7d')
-    grad.addColorStop(1, '#08234d')
-    ctx.fillStyle = grad
-    ctx.fillRect(0, 0, 1024, 256)
-
-    ctx.fillStyle = '#4ea3e8'
-    ctx.fillRect(18, 218, 988, 18)
-    ctx.strokeStyle = '#f4f7fb'
-    ctx.lineWidth = 8
-    ctx.strokeRect(18, 18, 988, 220)
-
-    const cyrillicLabel =
-      desc.stationId === 'belgrade-centar'
-        ? 'БЕОГРАД ЦЕНТАР'
-        : desc.stationId === 'nis'
-          ? 'НИШ'
-          : desc.name.toUpperCase()
-    const latinLabel =
-      desc.stationId === 'belgrade-centar'
-        ? 'BEOGRAD CENTAR · PROKOP'
-        : `${desc.name.toUpperCase()} · SRBIJA VOZ`
-    ctx.fillStyle = '#ffffff'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    let titleFontPx = 82
-    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-    while (titleFontPx > 44 && ctx.measureText(cyrillicLabel).width > 880) {
-      titleFontPx -= 4
-      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-    }
-    ctx.fillText(cyrillicLabel, 512, 98)
-
-    ctx.fillStyle = '#d8e8fa'
-    ctx.font = '600 34px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif'
-    ctx.fillText(latinLabel, 512, 174)
-  } else if (isBulgarianBdz) {
-    // Authentic BDŽ / NKJI Bulgarian platform station board (photo refs: Commons "Platforms of Central Railway Station Sofia 2012 PD 10.jpg" & "Plovdiv Central railway station platform side, 2007.JPG"):
-    // deep railway cobalt-navy (#0c3876 -> #07234d), crisp white inset frame & centered bilingual Bulgarian Cyrillic + Latin title.
-    const grad = ctx.createLinearGradient(0, 0, 0, 256)
-    grad.addColorStop(0, '#0c3876')
-    grad.addColorStop(1, '#07234d')
-    ctx.fillStyle = grad
-    ctx.fillRect(0, 0, 1024, 256)
-
-    ctx.strokeStyle = '#f5f8fc'
-    ctx.lineWidth = 8
-    ctx.strokeRect(18, 18, 988, 220)
-    ctx.fillStyle = 'rgba(245, 248, 252, 0.35)'
-    ctx.fillRect(96, 138, 832, 3)
-
-    const cyrillicLabel =
-      desc.stationId === 'sofia-central'
-        ? 'СОФИЯ ЦЕНТРАЛНА'
-        : desc.stationId === 'plovdiv'
-          ? 'ПЛОВДИВ'
-          : desc.name.toUpperCase()
-    const latinLabel =
-      desc.stationId === 'sofia-central'
-        ? 'SOFIA CENTRAL · BDŽ'
-        : desc.stationId === 'plovdiv'
-          ? 'PLOVDIV · BDŽ'
-          : `${desc.name.toUpperCase()} · BDŽ`
-    ctx.fillStyle = '#ffffff'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    let titleFontPx = 80
-    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-    while (titleFontPx > 44 && ctx.measureText(cyrillicLabel).width > 880) {
-      titleFontPx -= 4
-      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-    }
-    ctx.fillText(cyrillicLabel, 512, 88)
-
-    ctx.fillStyle = '#dcebfb'
-    ctx.font = '600 36px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif'
-    ctx.fillText(latinLabel, 512, 182)
-  } else if (style === 'cn-hsr-canopy') {
-    // Authentic China Railway HSR royal-blue backlit hanging station board (`07-shanghai-hongqiao.jpg`)
-    const grad = ctx.createLinearGradient(0, 0, 0, 256)
-    grad.addColorStop(0, '#224f9c')
-    grad.addColorStop(0.5, '#1b4182')
-    grad.addColorStop(1, '#15346b')
-    ctx.fillStyle = grad
-    ctx.fillRect(0, 0, 1024, 256)
-
-    // Crisp silver aluminum edge bezel
-    ctx.strokeStyle = '#d7e2f0'
-    ctx.lineWidth = 6
-    ctx.strokeRect(10, 10, 1004, 236)
-
-    // Top big bold Chinese station name (`上海虹桥站` / `北京南站` / `兰州西站` / `哈尔滨西站`)
-    ctx.fillStyle = '#ffffff'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.font = '700 84px "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, sans-serif'
-    ctx.fillText(desc.localName, 512, 96)
-
-    // Crisp bilingual English + Chinese subtitle (`SHANGHAI HONGQIAO · 上海虹桥`)
-    ctx.fillStyle = '#e2eefc'
-    let enFontPx = 38
-    ctx.font = `600 ${enFontPx}px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif`
-    while (enFontPx > 24 && ctx.measureText(titleText).width > 920) {
-      enFontPx -= 2
-      ctx.font = `600 ${enFontPx}px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif`
-    }
-    ctx.fillText(titleText, 512, 186)
-  } else if (style === 'jp-concourse') {
-    // Authentic JR Hokkaido bilingual concourse board (`04-sapporo-station-platforms.jpg`)
-    ctx.fillStyle = '#132238'
-    ctx.fillRect(0, 0, 1024, 256)
-    ctx.fillStyle = '#3ba64a' // JR Hokkaido emerald accent bar
-    ctx.fillRect(14, 14, 996, 18)
-    ctx.strokeStyle = '#6b87ae'
-    ctx.lineWidth = 4
-    ctx.strokeRect(14, 14, 996, 228)
-
-    ctx.fillStyle = '#ffffff'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.font = '700 72px "Hiragino Sans", "Yu Gothic", -apple-system, BlinkMacSystemFont, sans-serif'
-    ctx.fillText(titleText, 512, 114)
-
-    ctx.fillStyle = '#f2c938'
-    ctx.font = '700 28px -apple-system, BlinkMacSystemFont, sans-serif'
-    ctx.fillText('JR HOKKAIDO · PLATFORM 1 / 2 · 札幌駅', 512, 192)
-  } else if (style === 'swiss-gleishalle') {
-    const isSwissSbb = desc.stationId === 'zurich-hb' || desc.country === 'Switzerland'
-    const isAustrianOebb = desc.country === 'Austria'
-    if (isSwissSbb) {
-      // Authentic SBB CFF FFS station name board (photo ref: Commons "Zürich HB, sign in 2018.jpg"):
-      // pure borderless SBB cobalt blue (#193670), zero red bar, zero outline box, bold left-aligned Helvetica white.
-      const grad = ctx.createLinearGradient(0, 0, 0, 256)
-      grad.addColorStop(0, '#1d3d7c')
-      grad.addColorStop(1, '#152f63')
-      ctx.fillStyle = grad
-      ctx.fillRect(0, 0, 1024, 256)
-
-      const primaryLabel = desc.stationId === 'zurich-hb' ? 'Zürich HB' : desc.name
-      ctx.fillStyle = '#f5f7fa'
-      ctx.textAlign = 'left'
-      ctx.textBaseline = 'middle'
-      let titleFontPx = 126
-      ctx.font = `700 ${titleFontPx}px "Helvetica Neue", Helvetica, -apple-system, BlinkMacSystemFont, sans-serif`
-      while (titleFontPx > 56 && ctx.measureText(primaryLabel).width > 780) {
-        titleFontPx -= 4
-        ctx.font = `700 ${titleFontPx}px "Helvetica Neue", Helvetica, -apple-system, BlinkMacSystemFont, sans-serif`
-      }
-      ctx.fillText(primaryLabel, 68, 152)
-    } else if (isAustrianOebb) {
-      // Authentic ÖBB Austrian platform station name board (photo ref: Commons "Bahnsteig-Linz-Hbf-mit-CityShuttle.jpg"):
-      // deep ultramarine ÖBB blue (#0d3b75) with crisp inset thin white perimeter frame & bold centered white sans-serif.
-      const grad = ctx.createLinearGradient(0, 0, 0, 256)
-      grad.addColorStop(0, '#0f4180')
-      grad.addColorStop(1, '#092d5c')
-      ctx.fillStyle = grad
-      ctx.fillRect(0, 0, 1024, 256)
-
-      ctx.strokeStyle = '#f4f7fb'
-      ctx.lineWidth = 10
-      ctx.strokeRect(20, 20, 984, 216)
-
-      const primaryLabel = desc.name
-      ctx.fillStyle = '#f7f9fc'
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      let titleFontPx = 112
-      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-      while (titleFontPx > 52 && ctx.measureText(primaryLabel).width > 860) {
-        titleFontPx -= 4
-        ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-      }
-      ctx.fillText(primaryLabel, 512, 132)
-    } else {
-      // Non-Swiss European stations sharing swiss-gleishalle until per-country sign refs land
-      const grad = ctx.createLinearGradient(0, 0, 0, 256)
-      grad.addColorStop(0, '#183b75')
-      grad.addColorStop(1, '#102954')
-      ctx.fillStyle = grad
-      ctx.fillRect(0, 0, 1024, 256)
-      ctx.strokeStyle = '#d4dfee'
-      ctx.lineWidth = 5
-      ctx.strokeRect(14, 14, 996, 228)
-
-      ctx.fillStyle = '#ffffff'
-      ctx.textAlign = 'center'
-      ctx.textBaseline = 'middle'
-      let titleFontPx = 74
-      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif`
-      while (titleFontPx > 36 && ctx.measureText(titleText).width > 880) {
-        titleFontPx -= 4
-        ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif`
-      }
-      ctx.fillText(titleText, 524, 106)
-
-      ctx.fillStyle = '#c9dbf5'
-      ctx.font = '600 26px -apple-system, BlinkMacSystemFont, sans-serif'
-      ctx.fillText(subText, 524, 186)
-    }
-  } else if (style === 'paris-vault') {
-    // Classic SNCF Parisian Hall 1 navy & warm amber station board (`08-paris-gare-de-lyon.jpg`)
-    ctx.fillStyle = '#14233d'
-    ctx.fillRect(0, 0, 1024, 256)
-    ctx.fillStyle = '#eab238'
-    ctx.fillRect(14, 212, 996, 30)
-    ctx.strokeStyle = '#c8d4e6'
-    ctx.lineWidth = 5
-    ctx.strokeRect(14, 14, 996, 228)
-
-    ctx.fillStyle = '#ffffff'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    let titleFontPx = 68
-    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif`
-    while (titleFontPx > 36 && ctx.measureText(titleText).width > 900) {
-      titleFontPx -= 4
-      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif`
-    }
-    ctx.fillText(titleText, 512, 96)
-
-    ctx.fillStyle = '#d4e2f4'
-    ctx.font = '600 26px -apple-system, BlinkMacSystemFont, sans-serif'
-    ctx.fillText('HALL 1 · SNCF · TGV LYRIA', 512, 168)
-  } else if (style === 'na-brick-hub') {
-    // Classic North American Amtrak / Northeast Corridor dark charcoal station board (`09-seattle` & `10-boston`)
-    const grad = ctx.createLinearGradient(0, 0, 0, 256)
-    grad.addColorStop(0, '#202833')
-    grad.addColorStop(1, '#141a22')
-    ctx.fillStyle = grad
-    ctx.fillRect(0, 0, 1024, 256)
-    ctx.fillStyle = '#1e5aa8'
-    ctx.fillRect(14, 14, 996, 14)
-    ctx.fillStyle = '#c76846'
-    ctx.fillRect(14, 228, 996, 14)
-    ctx.strokeStyle = '#b9c3ce'
-    ctx.lineWidth = 4
-    ctx.strokeRect(14, 14, 996, 228)
-
-    ctx.fillStyle = '#f8f5ef'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    let titleFontPx = 66
-    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif`
-    while (titleFontPx > 34 && ctx.measureText(titleText).width > 910) {
-      titleFontPx -= 4
-      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif`
-    }
-    ctx.fillText(titleText, 512, 106)
-
-    ctx.fillStyle = '#d9b078'
-    ctx.font = '600 26px -apple-system, BlinkMacSystemFont, sans-serif'
-    ctx.fillText(subText, 512, 182)
-  } else if (style === 'alpine-halt') {
-    // Iconic Rhaetian/Bernina-Hospiz enamel dark-navy board with crisp double white frame (`06-alpine-halt-ospizio.jpg`)
-    ctx.fillStyle = '#0e1b33'
-    ctx.fillRect(0, 0, 1024, 256)
-    ctx.strokeStyle = '#f4f7fb'
-    ctx.lineWidth = 8
-    ctx.strokeRect(14, 14, 996, 228)
-    ctx.strokeStyle = 'rgba(244, 247, 251, 0.55)'
-    ctx.lineWidth = 3
-    ctx.strokeRect(28, 28, 968, 200)
-
-    ctx.fillStyle = '#ffffff'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    let titleFontPx = 68
-    ctx.font = `700 ${titleFontPx}px "Iowan Old Style", Georgia, serif`
-    while (titleFontPx > 34 && ctx.measureText(titleText).width > 900) {
-      titleFontPx -= 4
-      ctx.font = `700 ${titleFontPx}px "Iowan Old Style", Georgia, serif`
-    }
-    ctx.fillText(titleText, 512, 108)
-
-    ctx.fillStyle = '#c8d6eb'
-    ctx.font = '600 25px -apple-system, BlinkMacSystemFont, sans-serif'
-    ctx.fillText(desc.subtitle.toUpperCase(), 512, 184)
-  } else if (desc.country === 'Türkiye') {
-    // Authentic Turkish TCDD / Marmaray station board (photo ref: Commons "File:Sirkeci_Marmaray.jpg"):
-    // crisp off-white enamel field, TCDD crimson-red top band, Marmaray Bosphorus-azure bottom band, bold dark-slate Turkish typography.
-    const grad = ctx.createLinearGradient(0, 0, 0, 256)
-    grad.addColorStop(0, '#edf1f5')
-    grad.addColorStop(1, '#dce3ec')
-    ctx.fillStyle = grad
-    ctx.fillRect(0, 0, 1024, 256)
-
-    ctx.fillStyle = '#b91c24'
-    ctx.fillRect(0, 0, 1024, 30)
-    ctx.fillStyle = '#0d5c9e'
-    ctx.fillRect(0, 224, 1024, 32)
-    ctx.strokeStyle = '#1b2736'
-    ctx.lineWidth = 6
-    ctx.strokeRect(10, 10, 1004, 236)
-
-    const trTitle = desc.stationId === 'istanbul-marmaray' ? 'İSTANBUL · SİRKECİ' : desc.name.toLocaleUpperCase('tr-TR')
-    const trSub = desc.stationId === 'istanbul-marmaray' ? 'TCDD · MARMARAY' : `${desc.operator.toLocaleUpperCase('tr-TR')} · TÜRKİYE`
-    ctx.fillStyle = '#141d29'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    let titleFontPx = 86
-    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-    while (titleFontPx > 42 && ctx.measureText(trTitle).width > 900) {
-      titleFontPx -= 4
-      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-    }
-    ctx.fillText(trTitle, 512, 108)
-
-    ctx.fillStyle = '#0d5c9e'
-    ctx.font = '700 32px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif'
-    ctx.fillText(trSub, 512, 184)
-  } else if (desc.country === 'Georgia') {
-    // Authentic Georgian Railway (GR / საქართველოს რკინიგზა) bilingual station platform board
-    // (photo ref: Commons "Tbilisi railway station platforms.jpg"): deep Caucasus railway navy,
-    // crimson Georgian Railway top accent band, crisp white inset border & Georgian + Latin typography.
-    const grad = ctx.createLinearGradient(0, 0, 0, 256)
-    grad.addColorStop(0, '#10346b')
-    grad.addColorStop(1, '#081d3f')
-    ctx.fillStyle = grad
-    ctx.fillRect(0, 0, 1024, 256)
-
-    ctx.fillStyle = '#c41e3a'
-    ctx.fillRect(14, 14, 996, 22)
-    ctx.strokeStyle = '#f4f7fb'
-    ctx.lineWidth = 7
-    ctx.strokeRect(14, 14, 996, 228)
-
-    const geTitle =
-      desc.stationId === 'tbilisi-central'
-        ? 'თბილისი ცენტრალი'
-        : desc.stationId === 'akhalkalaki'
-          ? 'ახალქალაქი'
-          : desc.name.toUpperCase()
-    const geSub =
-      desc.stationId === 'tbilisi-central'
-        ? 'TBILISI CENTRAL · საქართველოს რკინიგზა'
-        : `${desc.name.toUpperCase()} · საქართველოს რკინიგზა`
-    ctx.fillStyle = '#ffffff'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    let titleFontPx = 74
-    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Noto Sans Georgian", Arial, sans-serif`
-    while (titleFontPx > 38 && ctx.measureText(geTitle).width > 900) {
-      titleFontPx -= 4
-      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Noto Sans Georgian", Arial, sans-serif`
-    }
-    ctx.fillText(geTitle, 512, 106)
-
-    ctx.fillStyle = '#dcebfb'
-    let subFontPx = 30
-    ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Noto Sans Georgian", Arial, sans-serif`
-    while (subFontPx > 20 && ctx.measureText(geSub).width > 920) {
-      subFontPx -= 2
-      ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Noto Sans Georgian", Arial, sans-serif`
-    }
-    ctx.fillText(geSub, 512, 184)
-  } else if (desc.country === 'Azerbaijan') {
-    // Authentic ADY (Azərbaycan Dəmir Yolları) platform station board
-    // (photo ref: Commons "Ilham Aliyev attended opening of newly renovated Baku Railway Station.jpg"):
-    // Caspian corporate navy-blue field, crisp ADY azure top band, white inset frame & Azerbaijani + English typography.
-    const grad = ctx.createLinearGradient(0, 0, 0, 256)
-    grad.addColorStop(0, '#0b3d7a')
-    grad.addColorStop(1, '#06254d')
-    ctx.fillStyle = grad
-    ctx.fillRect(0, 0, 1024, 256)
-
-    ctx.fillStyle = '#0099d8'
-    ctx.fillRect(14, 14, 996, 22)
-    ctx.strokeStyle = '#f4f7fb'
-    ctx.lineWidth = 7
-    ctx.strokeRect(14, 14, 996, 228)
-
-    const azTitle =
-      desc.stationId === 'baku-central'
-        ? 'BAKI DƏMİRYOL VAĞZALI'
-        : desc.stationId === 'ganja'
-          ? 'GƏNCƏ'
-          : desc.stationId === 'kurdamir'
-            ? 'KÜRDƏMİR'
-            : desc.name.toUpperCase()
-    const azSub =
-      desc.stationId === 'baku-central'
-        ? 'BAKU CENTRAL · AZƏRBAYCAN DƏMİR YOLLARI · ADY'
-        : `${desc.name.toUpperCase()} · AZƏRBAYCAN DƏMİR YOLLARI · ADY`
-    ctx.fillStyle = '#ffffff'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    let titleFontPx = 68
-    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-    while (titleFontPx > 36 && ctx.measureText(azTitle).width > 910) {
-      titleFontPx -= 4
-      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-    }
-    ctx.fillText(azTitle, 512, 108)
-
-    ctx.fillStyle = '#d4ecfa'
-    let subFontPx = 28
-    ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-    while (subFontPx > 20 && ctx.measureText(azSub).width > 920) {
-      subFontPx -= 2
-      ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-    }
-    ctx.fillText(azSub, 512, 184)
-  } else if (desc.country === 'Kazakhstan') {
-    // Authentic Kazakhstan Temir Zholy (KTZ / ҚТЖ) platform station board:
-    // Caspian royal navy-blue with Kazakh gold top/bottom accent bands, crisp white inset border & bilingual Kazakh Cyrillic + Latin typography.
-    const grad = ctx.createLinearGradient(0, 0, 0, 256)
-    grad.addColorStop(0, '#0a3670')
-    grad.addColorStop(1, '#06244d')
-    ctx.fillStyle = grad
-    ctx.fillRect(0, 0, 1024, 256)
-
-    ctx.fillStyle = '#f0c030'
-    ctx.fillRect(14, 14, 996, 18)
-    ctx.fillRect(14, 224, 996, 18)
-    ctx.strokeStyle = '#f5f8fc'
-    ctx.lineWidth = 6
-    ctx.strokeRect(14, 14, 996, 228)
-
-    const kzTitle =
-      desc.stationId === 'aktau-port'
-        ? 'МАҢҒЫСТАУ'
-        : desc.stationId === 'beyneu'
-          ? 'БЕЙНЕУ'
-          : desc.stationId === 'shalkar'
-            ? 'ШАЛҚАР'
-            : desc.name.toUpperCase()
-    const kzSub =
-      desc.stationId === 'aktau-port'
-        ? 'MANGISTAU · AKTAU PORT · ҚТЖ / KTZ'
-        : `${desc.name.toUpperCase()} · ҚТЖ / KTZ`
-    ctx.fillStyle = '#ffffff'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    let titleFontPx = 82
-    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-    while (titleFontPx > 40 && ctx.measureText(kzTitle).width > 900) {
-      titleFontPx -= 4
-      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-    }
-    ctx.fillText(kzTitle, 512, 106)
-
-    ctx.fillStyle = '#f5dc86'
-    let subFontPx = 28
-    ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-    while (subFontPx > 18 && ctx.measureText(kzSub).width > 920) {
-      subFontPx -= 2
-      ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-    }
-    ctx.fillText(kzSub, 512, 182)
-  } else if (desc.country === 'UK') {
-    // Authentic UK National Rail / LNER platform station board (photo ref: Commons "York railway station MMB 02 91128.jpg"):
-    // deep LNER charcoal-slate field, heritage crimson top band, crisp off-white inset frame & bold British sans-serif.
-    const grad = ctx.createLinearGradient(0, 0, 0, 256)
-    grad.addColorStop(0, '#222830')
-    grad.addColorStop(1, '#14181e')
-    ctx.fillStyle = grad
-    ctx.fillRect(0, 0, 1024, 256)
-
-    ctx.fillStyle = '#b5121b'
-    ctx.fillRect(14, 14, 996, 24)
-    ctx.strokeStyle = '#f4f2ec'
-    ctx.lineWidth = 7
-    ctx.strokeRect(14, 14, 996, 228)
-
-    const ukTitle = desc.name.toUpperCase()
-    const ukSub =
-      desc.stationId === 'york'
-        ? 'LNER · EAST COAST MAIN LINE · NATIONAL RAIL'
-        : `${desc.operator.toUpperCase()} · NATIONAL RAIL`
-    ctx.fillStyle = '#ffffff'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    let titleFontPx = 92
-    ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-    while (titleFontPx > 44 && ctx.measureText(ukTitle).width > 900) {
-      titleFontPx -= 4
-      ctx.font = `700 ${titleFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-    }
-    ctx.fillText(ukTitle, 512, 114)
-
-    ctx.fillStyle = '#e6e2d8'
-    let subFontPx = 28
-    ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-    while (subFontPx > 18 && ctx.measureText(ukSub).width > 920) {
-      subFontPx -= 2
-      ctx.font = `600 ${subFontPx}px -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif`
-    }
-    ctx.fillText(ukSub, 512, 188)
-  } else {
-    // Victorian-iron (`Edinburgh Waverley`) & Regional Granite Terminals (`İstanbul`, `Tbilisi`, `Almaty-2`, `Khabarovsk-1`, `Anchorage`)
-    const isVictorian = style === 'victorian-iron'
-    const grad = ctx.createLinearGradient(0, 0, 0, 256)
-    grad.addColorStop(0, isVictorian ? '#192b27' : '#182a3a')
-    grad.addColorStop(0.5, isVictorian ? '#13221f' : '#12202d')
-    grad.addColorStop(1, isVictorian ? '#0d1917' : '#0e1924')
-    ctx.fillStyle = grad
-    ctx.fillRect(0, 0, 1024, 256)
-
-    ctx.strokeStyle = isVictorian ? '#e5dec9' : '#d9ae63'
-    ctx.lineWidth = 7
-    ctx.strokeRect(14, 14, 996, 228)
-    ctx.strokeStyle = isVictorian ? 'rgba(229, 222, 201, 0.5)' : 'rgba(217, 174, 99, 0.55)'
-    ctx.lineWidth = 2.5
-    ctx.strokeRect(26, 26, 972, 204)
-
-    ctx.fillStyle = '#fbf7ee'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    let titleFontPx = 66
-    ctx.font = `600 ${titleFontPx}px "Iowan Old Style", Georgia, "PingFang SC", sans-serif`
-    while (titleFontPx > 32 && ctx.measureText(titleText).width > 910) {
-      titleFontPx -= 4
-      ctx.font = `600 ${titleFontPx}px "Iowan Old Style", Georgia, "PingFang SC", sans-serif`
-    }
-    ctx.fillText(titleText, 512, 108)
-
-    ctx.fillStyle = isVictorian ? '#d6d0be' : '#e3b366'
-    ctx.font = '600 26px -apple-system, BlinkMacSystemFont, sans-serif'
-    ctx.fillText(subText, 512, 184)
-  }
+  // Clean neutral-navy base while the tiny lazy chunk resolves (typically < 2 ms, already cached after boot)
+  ctx.fillStyle = '#132a4f'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
 
   const tex = new THREE.CanvasTexture(canvas)
   tex.colorSpace = THREE.SRGBColorSpace
-  tex.flipY = true // BoxGeometry UVs expect flipY=true so station enamel signs read right-side up!
-  tex.anisotropy = 4
-  tex.needsUpdate = true
+  tex.flipY = flipY
+  tex.anisotropy = 8
+  tex.minFilter = THREE.LinearMipmapLinearFilter
+  tex.magFilter = THREE.LinearFilter
+  tex.generateMipmaps = true
+
+  let disposed = false
+  const origDispose = tex.dispose.bind(tex)
+  tex.dispose = () => {
+    disposed = true
+    origDispose()
+  }
+
+  const paint = (mod: StationSignageModule) => {
+    if (disposed) return
+    if (mod.renderStationSignToCanvas(canvas, stationId, desc)) {
+      tex.needsUpdate = true
+    }
+  }
+
+  if (stationSignageMod) {
+    paint(stationSignageMod)
+  } else {
+    tex.needsUpdate = true
+    void preloadStationSignage().then(paint).catch(() => undefined)
+  }
   return tex
 }
 
@@ -1652,6 +1108,7 @@ export class StationManager {
       pidBoard: BuiltPlatformPid | null
     }
   >()
+  private readonly corridorSignMats = new Set<THREE.MeshStandardNodeMaterial>()
   private readonly tmpLightPos = new THREE.Vector3()
   private readonly tmpTravPos = new THREE.Vector3()
   private readonly tmpTravQuat = new THREE.Quaternion()
@@ -1718,6 +1175,7 @@ export class StationManager {
     this.assets = assets ?? null
     this.trainExteriors = trainExteriors ?? null
     this.group.name = 'StationManager'
+    if (typeof document !== 'undefined') void preloadStationSignage().catch(() => undefined)
     const pbr = getProceduralTextureLibrary()
     const webp = getLoadedPbrLibrary()
     const ashlarPbr = clonePbrSetWithRepeat(webp?.ashlarStone, 0.36, 0.36)
@@ -2472,7 +1930,7 @@ export class StationManager {
       st.signalRed.emissive.set(isDwelling ? '#ff3a2d' : '#1a0605')
       st.signalRed.emissiveIntensity = isDwelling ? 3.4 : 0.1
       if (st.signMat) {
-        st.signMat.emissiveIntensity = this.uLampGlow.value * 0.36
+        st.signMat.emissiveIntensity = Math.min(0.56, this.uLampGlow.value * 0.38)
       }
       if (st.pidBoard) {
         st.pidBoard.screenMat.emissiveIntensity = Math.min(
@@ -2496,11 +1954,15 @@ export class StationManager {
       }
     }
 
+    for (const cMat of this.corridorSignMats) {
+      cMat.emissiveIntensity = Math.min(0.56, this.uLampGlow.value * 0.40)
+    }
+
     // Position the permanent canopy PointLight pool & 4-instance animated traveler pool at the nearest active station!
     if (nearestLitStation) {
       const heroOv = this.heroOverrides.get(nearestLitStation.descriptor.stationId)
       if (heroOv?.signMat) {
-        heroOv.signMat.emissiveIntensity = this.uLampGlow.value * 0.40
+        heroOv.signMat.emissiveIntensity = Math.min(0.56, this.uLampGlow.value * 0.40)
       }
       if (heroOv?.pidBoard) {
         heroOv.pidBoard.screenMat.emissiveIntensity = Math.min(
@@ -2703,25 +2165,27 @@ export class StationManager {
   public bindHeroStationGlb(stationId: string, heroRoot: THREE.Object3D): () => void {
     const idx1 = GLOBAL_STATIONS.find((s) => s.id === stationId)?.stationNumber ?? -1
     const desc = idx1 >= 1 ? getStationDescriptor(idx1) : null
+    const isCorridorStation =
+      !desc && stationId.startsWith('r2-') && !stationId.startsWith('r2-pike-') && stationId !== 'r2-allston-viaduct'
     const curveBend = desc
       ? bendHeroStationAlongSpline(stationId, heroRoot, this.spline, desc.stopS, desc.index)
       : null
-    const signTex = !desc ? null : desc.stationId === 'zurich-hb' ? createZurichSignAtlas(desc) : createStationSignTexture(desc)
-    if (signTex) {
-      signTex.flipY = false // glTF planar UVs expect flipY=false so SBB signs read right-side up!
-      signTex.needsUpdate = true
-    }
+    const signTex =
+      desc || isCorridorStation ? createStationSignTexture(stationId, desc, false) : null
     const signMat = signTex
       ? new THREE.MeshStandardNodeMaterial({
           color: '#ffffff',
           map: signTex,
           emissive: '#ffffff',
           emissiveMap: signTex,
-          emissiveIntensity: this.uLampGlow.value * 0.44 + 0.16,
+          emissiveIntensity: Math.min(0.56, this.uLampGlow.value * 0.40),
           roughness: 0.24,
           metalness: 0.12
         })
       : null
+    if (isCorridorStation && signMat) {
+      this.corridorSignMats.add(signMat)
+    }
 
     const canopyLights: THREE.Vector3[] = []
     const travelers: { localX: number; localZ: number; baseYaw: number; coatPaletteIdx: number }[] = []
@@ -2855,6 +2319,7 @@ export class StationManager {
     }
 
     return () => {
+      if (signMat) this.corridorSignMats.delete(signMat)
       const cur = this.heroOverrides.get(stationId)
       if (cur?.signMat === signMat && cur?.pidBoard === pidBoard) {
         this.heroOverrides.delete(stationId)
@@ -3468,41 +2933,58 @@ export class StationManager {
       haloInst.instanceMatrix.needsUpdate = true
       group.add(haloInst)
 
-      const signTex = createStationSignTexture(desc)
+      const signTex = createStationSignTexture(desc.stationId, desc, true)
       job.signTexture = signTex
-      // Use standard map + emissiveMap (ZERO per-station custom TSL node graph!) so ALL 23 stations
+      // Use standard map + emissiveMap (ZERO per-station custom TSL node graph!) so ALL stations
       // hit the exact same WebGPU shader pipeline compiled at boot -> ZERO 300ms mid-cruise stalls!
       const signMat = new THREE.MeshStandardNodeMaterial({
         color: '#ffffff',
         map: signTex,
         emissive: '#ffffff',
         emissiveMap: signTex,
-        emissiveIntensity: desc.stationStyle === 'cn-hsr-canopy' ? 0.58 : this.uLampGlow.value * 0.36,
+        emissiveIntensity: desc.stationStyle === 'cn-hsr-canopy' ? 0.56 : Math.min(0.56, this.uLampGlow.value * 0.38),
         roughness: 0.24,
         metalness: 0.14
       })
       signMat.userData.chunkOwned = true
       job.signMat = signMat
-      const isLargeBoard = desc.stationStyle === 'cn-hsr-canopy' || desc.stationStyle === 'jp-concourse'
-      const signW = isLargeBoard ? 2.86 : 2.18
-      const signH = isLargeBoard ? 0.72 : 0.54
-      const signX = isLargeBoard ? innerEdgeX + sideSign * 2.15 : canopyColX - sideSign * 1.84
-      const signY = PLATFORM_TOP_Y + (isLargeBoard ? 3.12 : 2.84)
+      const isPenn = desc.stationId === 'new-york-penn'
+      const isLargeBoard = desc.stationStyle === 'cn-hsr-canopy' || desc.stationStyle === 'jp-concourse' || isPenn
+      const signW = isPenn ? 2.56 : isLargeBoard ? 2.86 : 2.18
+      const signH = isPenn ? 0.64 : isLargeBoard ? 0.72 : 0.54
+      const signX = isPenn ? innerEdgeX + sideSign * 2.15 : isLargeBoard ? innerEdgeX + sideSign * 2.15 : canopyColX - sideSign * 1.84
+      const signY = PLATFORM_TOP_Y + (isPenn ? 2.88 : isLargeBoard ? 3.12 : 2.84)
       const signZ = 0.6
-      const signBoard = new THREE.Mesh(new THREE.BoxGeometry(signW, signH, 0.08), signMat)
-      signBoard.position.set(signX, signY, signZ)
-      group.add(signBoard)
+      const addHangingBoard = (bx: number, by: number, bz: number, faceWindow: boolean, topY: number) => {
+        const bW = faceWindow ? 0.08 : signW
+        const bD = faceWindow ? signW : 0.08
+        const board = new THREE.Mesh(new THREE.BoxGeometry(signW, signH, 0.08), signMat)
+        board.position.set(bx, by, bz)
+        if (faceWindow) board.rotation.y = Math.PI * 0.5
+        group.add(board)
 
-      const signFrameTop = new THREE.Mesh(new THREE.BoxGeometry(signW + 0.10, 0.055, 0.11), this.ironMat)
-      signFrameTop.position.set(signX, signY + signH * 0.5 + 0.015, signZ)
-      const signFrameBot = new THREE.Mesh(new THREE.BoxGeometry(signW + 0.10, 0.055, 0.11), this.ironMat)
-      signFrameBot.position.set(signX, signY - signH * 0.5 - 0.015, signZ)
-      staticRoot.add(signFrameTop, signFrameBot)
-      const rodH = suzhouHall ? 9.75 - signY - signH * 0.5 : isLargeBoard ? 3.1 : 0.86
-      for (const rx of [-signW * 0.38, signW * 0.38]) {
-        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, rodH, 6), this.ironMat)
-        rod.position.set(signX + rx, signY + signH * 0.5 + rodH * 0.5, signZ)
-        staticRoot.add(rod)
+        const fTop = new THREE.Mesh(new THREE.BoxGeometry(bW + 0.08, 0.05, bD + 0.08), this.ironMat)
+        fTop.position.set(bx, by + signH * 0.5 + 0.015, bz)
+        const fBot = new THREE.Mesh(new THREE.BoxGeometry(bW + 0.08, 0.05, bD + 0.08), this.ironMat)
+        fBot.position.set(bx, by - signH * 0.5 - 0.015, bz)
+        staticRoot.add(fTop, fBot)
+        const rH = Math.max(0.35, topY - (by + signH * 0.5))
+        for (const off of [-signW * 0.38, signW * 0.38]) {
+          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, rH, 6), this.ironMat)
+          rod.position.set(bx + (faceWindow ? 0 : off), by + signH * 0.5 + rH * 0.5, bz + (faceWindow ? off : 0))
+          staticRoot.add(rod)
+        }
+      }
+
+      const defaultTopY = suzhouHall ? 9.75 : isPenn ? 4.55 : signY + signH * 0.5 + (isLargeBoard ? 3.1 : 0.86)
+      addHangingBoard(signX, signY, signZ, false, defaultTopY)
+
+      if (isPenn) {
+        // New York Penn underground platform: window-facing & cross-platform tri-band boards along the 188m consist span
+        for (const wz of [-102, -74, -46, -18, 12]) {
+          addHangingBoard(innerEdgeX + sideSign * 1.95, PLATFORM_TOP_Y + 2.66, wz, true, 4.55)
+        }
+        addHangingBoard(signX, signY, -32, false, 4.55)
       }
 
       if (desc.stationStyle !== 'jp-concourse') {

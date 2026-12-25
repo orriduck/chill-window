@@ -23,9 +23,27 @@
     "leftMaxM": 0
   },
   "excludeBoxes": [
-    { "name": "slaughter_headhouse", "alongMin": -26.0, "alongMax": 27.5, "leftMin": -41.5, "leftMax": -10.8 },
-    { "name": "slaughter_east_wing", "alongMin": 25.0, "alongMax": 86.0, "leftMin": -24.5, "leftMax": -11.5 },
-    { "name": "platform0", "alongMin": -156.0, "alongMax": 48.0, "leftMin": -7.2, "leftMax": -1.65 }
+    {
+      "name": "slaughter_headhouse",
+      "alongMin": -26,
+      "alongMax": 27.5,
+      "leftMin": -41.5,
+      "leftMax": -10.8
+    },
+    {
+      "name": "slaughter_east_wing",
+      "alongMin": 25,
+      "alongMax": 86,
+      "leftMin": -24.5,
+      "leftMax": -11.5
+    },
+    {
+      "name": "platform0",
+      "alongMin": -156,
+      "alongMax": 48,
+      "leftMin": -7.2,
+      "leftMax": -1.65
+    }
   ],
   "headhouse": {
     "osmId": "relation/15654037",
@@ -39,6 +57,16 @@
   },
   "signageAndFurniture": {
     "operator": "Amtrak",
-    "signPhotoRef": "Wikimedia Commons: Category:Louise M. Slaughter Rochester Station"
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Rochester_platform_2019.jpg",
+    "signStyle": "amtrak-nec",
+    "trackLabels": [
+      "Track 1",
+      "Track 2"
+    ],
+    "sectorLabels": [
+      "Zone A",
+      "Zone B"
+    ],
+    "verified": "photo"
   }
 }

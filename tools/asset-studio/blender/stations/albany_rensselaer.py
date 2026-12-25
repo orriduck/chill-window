@@ -11,6 +11,7 @@ sys.path.insert(0, str(BLENDER))
 from station_common import (
     add_beam_between,
     add_platform_deck,
+    add_platform_hanging_sign,
     add_quad_box as box,
     add_slatted_bench,
     export_glb,
@@ -227,6 +228,8 @@ def build(out):
     ]
     meshes = [bmesh.new() for _ in names]
     brick, stone, steel, glazing, roof, copper, bronze, paving, edge = meshes
+    bm_sign = bmesh.new()
+    uv_sign = bm_sign.loops.layers.uv.verify()
 
     headhouse(brick, stone, steel, glazing, roof, copper, bronze)
     assert min(v.co.y for v in stone.verts) <= -1.0, 'Headhouse foundation must anchor below terrace'
@@ -267,6 +270,14 @@ def build(out):
                     steel.verts.ensure_lookup_table()
                     assert abs(min(steel.verts[k].co.y for k in range(v0, len(steel.verts))) - 0.96) < 0.001
 
+    # Photo-backed Amtrak Albany-Rensselaer hanging nameplates under pitched canopies (clear of skybridge [-30, -11.5])
+    for sz in (-90.0, -64.0, -40.0, 2.0, 22.0, 36.0):
+        add_platform_hanging_sign(bm_sign, uv_sign, steel, -3.35, 3.25, sz, width=2.45, height=0.60, rod_top_y=5.24, facing='x')
+    for sz in (-72.0, -40.0, 12.0):
+        add_platform_hanging_sign(bm_sign, uv_sign, steel, -18.50, 3.25, sz, width=2.45, height=0.60, rod_top_y=5.24, facing='x')
+    for sz in (-52.0, -2.0, 28.0):
+        add_platform_hanging_sign(bm_sign, uv_sign, steel, -4.38, 3.68, sz, width=2.35, height=0.58, rod_top_y=5.42, facing='z')
+
     create_tier2_sockets(
         root,
         dict(
@@ -281,6 +292,7 @@ def build(out):
     }
     for name, mesh in zip(names, meshes):
         finish_bm_mesh(roles.get(name, name), mesh, mats[name], root, uv_scale=1.0)
+    finish_bm_mesh('operator_station_signs', bm_sign, mats['sign_board'], root, uv_mode='keep')
     export_glb(out, merge_by_material=False)
 
 

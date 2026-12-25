@@ -23,9 +23,27 @@
     "leftMaxM": 8
   },
   "excludeBoxes": [
-    { "name": "depew_headhouse", "alongMin": -17.0, "alongMax": 19.0, "leftMin": -35.0, "leftMax": -16.5 },
-    { "name": "depew_south_canopies", "alongMin": -66.0, "alongMax": 236.0, "leftMin": -12.5, "leftMax": -2.5 },
-    { "name": "platform0", "alongMin": -160.0, "alongMax": 60.0, "leftMin": 1.65, "leftMax": 7.8 }
+    {
+      "name": "depew_headhouse",
+      "alongMin": -17,
+      "alongMax": 19,
+      "leftMin": -35,
+      "leftMax": -16.5
+    },
+    {
+      "name": "depew_south_canopies",
+      "alongMin": -66,
+      "alongMax": 236,
+      "leftMin": -12.5,
+      "leftMax": -2.5
+    },
+    {
+      "name": "platform0",
+      "alongMin": -160,
+      "alongMax": 60,
+      "leftMin": 1.65,
+      "leftMax": 7.8
+    }
   ],
   "headhouse": {
     "osmId": "way/93551693",
@@ -39,6 +57,12 @@
   },
   "signageAndFurniture": {
     "operator": "Amtrak",
-    "signPhotoRef": "Wikimedia Commons: Category:Buffalo–Depew station"
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Buffalo-Depew_station_platform,_December_2014.jpg",
+    "signStyle": "amtrak-nec",
+    "trackLabels": [
+      "Track 1",
+      "Track 2"
+    ],
+    "verified": "photo"
   }
 }

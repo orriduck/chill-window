@@ -538,6 +538,10 @@ def add_sbb_hanging_sign(bm_sign, uv_sign, bm_iron, x, y, z, width=2.40, height=
         add_uv_panel(bm_sign, uv_sign, (x - hw, y - hh, z + face_off), (x + hw, y - hh, z + face_off), (x + hw, y + hh, z + face_off), (x - hw, y + hh, z + face_off))
 
 
+# Operator-agnostic alias used by US NEC/Empire & regional hero station scripts
+add_platform_hanging_sign = add_sbb_hanging_sign
+
+
 def add_mondaine_clock(bm_clock, uv_clock, bm_iron, x, y, z, radius=0.44, rod_top_y=9.6, facing='z', segs=20):
     """Add an iconic double-sided circular SBB Mondaine station clock with brushed metal drum."""
     ht = 0.09
