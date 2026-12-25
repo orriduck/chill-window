@@ -14,14 +14,14 @@ import { writePacks } from '../../../tools/station-packs/bake.mjs'
 const JUL_1 = 182, AUG_15 = 227, OCT_15 = 288, OCT_30 = 303, DEC_23 = 357
 
 /** The season at a real place of the Portland line. */
-function placeAt(leg: 'worcester' | 'north', journey: number) {
+function placeAt(leg: 'west' | 'north', journey: number) {
   const route = new PortlandRoute()
   route.leg = leg
   route.distance = leg === 'north' ? 2 * portlandGeometry.stop - journey : journey
   const { lat, elevationM, normals } = route.place({ x: 0, z: 0 })
   return { latDeg: lat, elevationM, normals }
 }
-const natick = placeAt('worcester', 32_095), worcester = placeAt('worcester', 71_200), wells = placeAt('north', 258_700)
+const reading = placeAt('north', 28_220), wells = placeAt('north', 143_590)
 const world = (s: number) => {
   const loc = sampleGlobalLocation(s)
   return { latDeg: loc.lat, elevationM: loc.elevationM, normals: loc.corridorClimate }
@@ -38,9 +38,8 @@ describe('one season from date, latitude and height', () => {
   })
 
   it('follows the NOAA normals at the real places of the Portland line', () => {
-    expect(worcester.elevationM).toBeGreaterThan(130)
     expect(wells.elevationM).toBeLessThan(70)
-    const [n, w] = [natick, wells].map(place => seasonAt(place, 16).meanTempC)
+    const [n, w] = [reading, wells].map(place => seasonAt(place, 16).meanTempC)
     expect(n).toBeGreaterThan(-2.5)
     expect(n).toBeLessThan(-1.2)
     expect(w).toBeGreaterThan(-5)
@@ -48,7 +47,7 @@ describe('one season from date, latitude and height', () => {
   })
 
   it('has green grass in early summer, dry grass in August and brown grass from late October in Massachusetts and Maine', () => {
-    for (const place of [natick, worcester, wells]) {
+    for (const place of [reading, wells]) {
       expect(seasonAt(place, JUL_1)).toMatchObject({ grassDry: 0, grassDormant: 0, colour: 0, litter: 0, lyingSnow: 0 })
       expect(seasonAt(place, AUG_15).grassDry).toBeGreaterThan(0.7)
       expect(seasonAt(place, AUG_15).grassDormant).toBe(0)
@@ -58,7 +57,7 @@ describe('one season from date, latitude and height', () => {
   })
 
   it('leaves no coloured leaf on any tree in winter, whatever its own timing', () => {
-    for (const place of [natick, wells, world(0)]) {
+    for (const place of [reading, wells, world(0)]) {
       for (const day of [345, DEC_23, 15, 60]) {
         const { leaves } = seasonAt(place, day)
         for (const tree of [maple, birch, elm]) {
@@ -73,7 +72,7 @@ describe('one season from date, latitude and height', () => {
   })
 
   it('keeps leaves green in July, colours them in October, and turns the year south of the equator', () => {
-    for (const place of [natick, wells, world(0)]) {
+    for (const place of [reading, wells, world(0)]) {
       expect(seasonAt(place, JUL_1).leaves).toBeGreaterThan(0.1)
       expect(seasonAt(place, JUL_1).leaves).toBeLessThan(0.52)
       expect(seasonAt(place, OCT_15).leaves).toBeGreaterThan(0.55)
@@ -82,7 +81,7 @@ describe('one season from date, latitude and height', () => {
     const south = seasonAt({ latDeg: -34, elevationM: 20, normals: { janMeanC: 23, julMeanC: 8, normalsElevM: 20 } }, DEC_23)
     expect(south.leaves).toBeLessThan(0.52)
     expect(south.leaves).toBeGreaterThan(0.1)
-    for (let day = 0; day < 366; day++) for (const place of [natick, wells]) {
+    for (let day = 0; day < 366; day++) for (const place of [reading, wells]) {
       const { leaves } = seasonAt(place, day)
       expect(leaves).toBeGreaterThanOrEqual(0)
       expect(leaves).toBeLessThan(1)
@@ -90,8 +89,8 @@ describe('one season from date, latitude and height', () => {
   })
 
   it('never brings snow within 4 km, on this line or on the world loop', () => {
-    const line = [...Array(70)].map((_, i) => placeAt('worcester', 1_500 + i * 1000))
-      .concat([...Array(237)].map((_, i) => placeAt('north', 73_000 + i * 1000)))
+    const line = [...Array(4)].map((_, i) => placeAt('west', 1_500 + i * 1000))
+      .concat([...Array(188)].map((_, i) => placeAt('north', 6_000 + i * 1000)))
     for (const day of [335, DEC_23, 16, 60]) {
       const snow = line.map(place => seasonAt(place, day).lyingSnow)
       for (let i = 4; i < snow.length; i++) expect(Math.abs(snow[i] - snow[i - 4])).toBeLessThan(0.2)

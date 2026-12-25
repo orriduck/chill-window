@@ -565,6 +565,14 @@ export class WorldSpline {
     return { x: dx * f.cos - dz * f.sin, z: dz * f.cos + dx * f.sin }
   }
 
+  /** A place of that survey in the local frame of the scene. */
+  public fromSurvey(x: number, z: number, out: THREE.Vector3): THREE.Vector3 {
+    const f = this.frame
+    out.x = x * f.cos + z * f.sin + f.x - this.originOffset.x
+    out.z = z * f.cos - x * f.sin + f.z - this.originOffset.z
+    return out
+  }
+
   public getAnchorS(): number {
     return this.anchorS
   }
@@ -761,7 +769,7 @@ export class WorldSpline {
     const tunnelStyle = tunnelFactor > 0.001 ? computeTunnelStyle(s) : null
     const snowShedFactor = computeSnowShedFactor(s)
     const stationFactor = this.portland
-      ? Math.max(this.portland.stationFactor(s), this.portland.leg === 'worcester' && s > SOUTH_S - 1000 ? computeStationFactor(s) : 0)
+      ? Math.max(this.portland.stationFactor(s), this.portland.leg === 'west' && s > SOUTH_S - 1000 ? computeStationFactor(s) : 0)
       : computeStationFactor(s)
     const landformWeights = sampleLandformWeights(s, 0)
 

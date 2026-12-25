@@ -3,13 +3,14 @@ import { WorldSpline } from '../../world/WorldSpline'
 import { PortlandStationScenes } from '../../world/boston/portland/StationScenes'
 import { legHousesVersion, stopGroundNear } from '../../world/stations/houseFootprints'
 import { expect, it } from 'vitest'
-import { portlandGeometry as rail } from '../../world/boston/portland/geometry'
+import { coastLand, northLand, portlandGeometry as rail } from '../../world/boston/portland/geometry'
 import { PortlandRoute } from '../../world/boston/portland/route'
 import { SOUTH_S } from '../../world/boston/BostonService'
 import features from '../../world/boston/portland/coastFeatures.json'
 import profile from '../../world/boston/portland/coastGround.json'
 import coast from '../../world/boston/portland/coast.json'
-import { buildCoastStructure } from '../../world/boston/portland/coastStructures'
+import { buildLineStructure } from '../../world/boston/portland/lineStructures'
+import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
 import { stationTriangles } from '../../world/boston/portland/stationStrips'
 
 it('keeps the Downeaster on the connected trace, with a continuous ground profile', () => {
@@ -31,7 +32,7 @@ it('keeps decks at mapped spans and leaves a clear crossing at each connected hi
   expect(coast.crossings.filter(([node]) => !features.some(f => f.node === node))).toEqual([[101563015, 11993.89]])
   for (const feature of features) {
     const d = rail.junction - feature.at, s = SOUTH_S - d
-    const { root } = buildCoastStructure('test', d, feature)
+    const root = buildLineStructure('test', d, feature, true)
     const positions = stationTriangles(root)
     expect(positions.length).toBeGreaterThan(0)
     for (const p of positions) {
@@ -68,3 +69,23 @@ it('keeps the Brunswick crossing clear before its mesh arrives and releases it w
     scene.dispose()
   }
 })
+
+it('lays the land of both lines at Portland at its measured height', () => {
+  const far: string[] = []
+  for (const [leg, from, to] of [['north', -20_000, rail.end], ['west', rail.junction - 1_500, rail.brunswick]] as const) {
+    for (let d = from; d > to; d -= leg === 'west' ? 5_100 : 23_000) {
+      const spline = new WorldSpline(SOUTH_S - d), route = spline.portland = new PortlandRoute()
+      route.leg = leg
+      route.distance = d
+      const land = new UnifiedWorldSurface(spline), at = spline.sampleLocal(SOUTH_S - d), { rail: start, data } = leg === 'west'
+        ? { rail: rail.junction, data: coastLand } : { rail: rail.toe, data: northLand }
+      land.ensureCacheAround(SOUTH_S - d)
+      for (const left of [-1_200, -300, 300, 1_200]) {
+        const { height } = land.evaluateWorldSurface(at.worldPos.x - at.flatRight.x * left, at.worldPos.z - at.flatRight.z * left)
+        const off = height - at.elevation - data.ground(start - d, left) + data.altitude(start - d)
+        if (Math.abs(off) > 12) far.push(`${leg} ${d.toFixed(0)}, ${left} m to the left: ${off.toFixed(0)} m`)
+      }
+    }
+  }
+  expect(far).toEqual([])
+}, 20_000)

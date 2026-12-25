@@ -62,7 +62,6 @@ export function measureStrips(read: (pack: string) => StationPlan, fence: (pack:
   const out: Record<string, StationStrip> = {}
   for (const site of portlandStationSites) {
     const pack = site.pack!
-    if (pack === 'r2-worcester-union') continue
     const { rows, first } = stationRail(site), station = buildStation(pack, read(pack), rows, first)
     out[pack] = measureStation(station, rows, first, fence(pack))
     for (const { geometry } of station.children as Mesh[]) geometry.dispose()

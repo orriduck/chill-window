@@ -17,7 +17,7 @@ describe('Shuttle between the open stations', () => {
     expect(calls).toEqual(['sargans', 'innsbruck-hbf', 'salzburg-hbf', 'innsbruck-hbf', 'sargans', 'zurich-hb', 'sargans'])
   })
 
-  it('runs Penn to Brunswick via South, returns to Penn and keeps going without calling at Worcester', () => {
+  it('runs Penn to Brunswick via South, returns to Penn and keeps going without calling at Allston', () => {
     const from = GLOBAL_STATIONS.findIndex((st) => st.id === 'new-york-penn')
     const motion = new PortlandMotion(getStationStopS(from + 1), 192)
     motion.startFromStation(from)

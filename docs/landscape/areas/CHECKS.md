@@ -11,6 +11,7 @@ How to look, how to find suspicious places and how to check them: the commands o
 | Corridor detail checks (bridges, markings, signals, levels, facades) | Round 3–4 when refining a station or approach | Covers bridge material mismatch, stray markings, mis-placed signals, interchange steps/clearances, and flat/repetitive facades |
 | Asset class & departure buffer | When adding materials, facade atlases, or changing dwell/departure speed | Ensures Shared/Leg caps ([`ASSET_LOADING.md`](../../ASSET_LOADING.md)) and smooth preload/compile during dwell + slow throat exit |
 | Suspicious places, rounds 4 and 5 | After each bake that changes data or shared code | Streets ran into the water and nobody had asked the map (#571, #573) |
+| Real heights: `npm run check:heights`, 3 s | Rounds 1 and 4, each change of a line, and before a station opens | The line to Portland was level for 311 km. The owner found it, no test did |
 | Clearance and tracks in the bake | Always: the bake runs them | Cost nothing extra and found old hits at 19 stations (#512) |
 | Test groups, types, budgets, release, docs | Once, before the PR: `npm run test:areas`, then `npm run verify:release -- --ci`. While you work, only the test files of the code you touch | GitHub runs only `core` ([rule](../../../AGENTS.md#tests)). Data changes broke tests far away (#503, #505) |
 | Frame rate on the moving train, machine named | Before the PR when you add geometry, material or draw calls | The number of draw calls did not say if a rider sees it. The frame rate does (#517, #521) |
@@ -31,10 +32,8 @@ How to look, how to find suspicious places and how to check them: the commands o
 
 These end with an error on `main` too (seen 2026-12-24):
 
-- `verify:visual`, `verify:player`, `verify:regions`, and `probe-station-hero.mjs` at a station with more than 220 draw calls (Sargans: 227). Their limits of 220 draw calls and 850,000 triangles are older than the decision that the frame rate decides, and some reference pictures are old.
-- `verify:horizon` at Sargans, 3 km after the stop. `audit:loop`: bridge rows on the way to Innsbruck and Salzburg.
-- `verify:stations -- --layout` stops with a `TypeError` at Zürich and Sargans, so the scorer has no layout measure.
-- `probe-kit-jump.mjs` stops with a timeout: the button that it presses is not there any more.
+- `verify:visual`, `verify:player` and `verify:regions`. Their limits of 220 draw calls and 850,000 triangles are older than the decision that the frame rate decides, and some reference pictures are old.
+- `audit:loop`: bridge rows on the way to Innsbruck and Salzburg.
 
 So `npm run verify:release` without `-- --ci` stops at the first of them and skips the rest. Run `-- --ci`, then run each browser check that your change needs on its own, on `main` and on your branch. Report only what is new, and the numbers that got worse.
 
@@ -141,6 +140,18 @@ node scripts/ride-sweep.mjs --station <id> --s <route metre of its stop> --from 
 - The bake does not see the terrain, the bores, the portals of the open line, the signs and the signals, because the game builds them. `src/__tests__/track/coverMouths.test.ts` guards the ground at the mouths. For the rest, use the front view.
 - **Pass:** no hit, no hole beside a portal, no wall that ends before the headwall, and the contact wire goes on through the cover.
 
+## 0b. The rail lies at its real height
+
+*Fault:* the line to Portland was level at the height of South Station for 311 km. The real line rises and falls by 55 m. All tests passed.
+
+```sh
+npm run check:heights
+```
+
+It prints one row for each open leg: how much the rail and the real ground rise, and the middle and the worst error between them. The two rises must be alike. It fails on a level or invented rail. `src/__tests__/track/legHeights.test.ts` runs the same check. After a line moved or a leg opened, run it once with `-- --fetch` and commit `tools/station-refs/openLegGround.json`.
+
+Then look at three places in the game: the highest point, the longest bridge and one valley. The brief [Boston to Portland](brief-boston-portland.md) has saved rides for its line.
+
 ## 1. The horizon is closed
 
 *Fault:* at Sargans the horizon was flat and open, like a sea. The kit knew no mountain beyond 9 km. The fault was old, and the worker found it only after a question.
@@ -239,7 +250,7 @@ Built site, 1440 x 900 at 2x, moving train, 20 s for each place, a browser witho
 
 ## 12. Window-corridor alignment and Round 3 detail (pilot draft)
 
-Hold these criteria in the rule PR and refine them on the **`providence-boston`** pilot before promoting them as hard gates across all lines.
+Pilot-refined on **`providence-boston`** (#581); promote individual items to hard gates across all lines as each check matures.
 
 - **Bands:** prioritize **near (`0–150 m`)** for levels, bridge structure, stop lines/arrows, signals, and detailed facades; **mid (`150–600 m`)** for 3D road geometry, lane rules, wide decks, and building massing/palette; **far (`600 m–2 km` / `2–10.5 km` SDF)** for skeleton continuity and terrain trend only.
 - **Round 2 overall alignment (before detail):** map, photos, terrain, and LiDAR (class 2 ground + class 17 decks where available; DEM trend marked **estimated** without hand-entered control heights otherwise) agree on road/deck/water side, crossing order, and relative height. No 2 km 3D-to-SDF break or double deck.
@@ -255,7 +266,7 @@ Hold these criteria in the rule PR and refine them on the **`providence-boston`*
 - **Shared vs Leg assets & buffer time:** put reusable noise/detail rules, base shader parameters, and shared signal geometries in **Shared** (`public/models`, `public/textures`, `<= 20 MB`); put route/station-specific KTX2 facade atlases, landmark structures, and refined kit attributes in **Leg** (`<= 40 MB` per leg, `<= 8 MB raw / <= 3 MB gzip` per pack, registered in `src/world/legDownload.ts` and `scripts/ci/check-asset-classes.mjs`). Check `npm run check:budgets` and confirm dwell + slow-throat exit speed (target: `24 s` initial boot dwell, adaptive dwell up to `45 s` for heavy legs, and a staged low-speed exit through `0–1.5 km`) gives enough buffer for preload and off-scene GPU compile with no stall or pop-in.
 - **Lessons from the `providence-boston` pilot (#581):**
   - After changing `roadLevels.ts` or `StationKitGeometry.ts`, rebake `boston-district.glb` (`node tools/station-refs/boston-entry/bake.mjs`) before `npm run packs:bake`; `check:budgets` flags it as stale otherwise.
-  - Stacked crossing clearance reports (`corridorCheck.mjs`) need to exclude same-ramp merge zones; at `boston-south` 45 raw `< 4.6 m` pairs include merge transitions, while 3 sharp steps (`> 0.2 m`, `> 25%`) remain real suspects.
+  - Stacked crossing clearance reports (`corridorCheck.mjs`) exclude same-ramp merge/split transitions to avoid false positives; at `boston-south` 45 raw `< 4.6 m` pairs drop to 19 after filtering 27 merge/split pairs, while 3 sharp LiDAR bridge-edge steps (`> 0.2 m`, `> 25%`) were clamped via `clampBridgeDrops`.
   - `backgroundAdvance.ts` fast-forwards open-line cruising at the `speedMs` reached when entering `cruising`; when tuning the `departing` launch ramp, re-run `shuttle.test.ts` and `bostonDeparture.test.ts`.
 - **Lessons from `innsbruck-salzburg` (#580), an open line in Europe without LiDAR:**
   - Count signals before you build them. Within 150 m of 189 km stand 57 mapped signals, one in 3 km. Widths, tracks and roofs change every view, so they come first on an open line. Signals come first in a city.

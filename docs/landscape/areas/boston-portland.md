@@ -1,6 +1,26 @@
 # Area card: Boston South to Portland
 
-Audit of the 32 station sites on the line by Worcester, on 2026-12-23, v2.4.262. The method is in the [`area-design`](../../../.agents/skills/area-design/SKILL.md) skill. The line speeds are in [`speed.ts`](../../../src/world/boston/portland/speed.ts).
+The method is in the [`area-design`](../../../.agents/skills/area-design/SKILL.md) skill. The line speeds are in [`speed.ts`](../../../src/world/boston/portland/speed.ts).
+
+## 0. The line of today (2026-12-24)
+
+| Part | Way | Metres |
+| --- | --- | --- |
+| Boston South – Allston | Main line to Worcester, beside the Pike | 5,615 to the stop behind the switch |
+| **Change of ends** at Allston | The train stands 45 s, as at Portland | |
+| Allston – Somerville | [Grand Junction](https://en.wikipedia.org/wiki/Grand_Junction_Railroad): under the Boston University Bridge, over the Charles, through Cambridge on the level | 4,900 |
+| Somerville – Lowell Junction | Western Route by Malden, Wakefield and Reading | about 30,100 |
+| Lowell Junction – Portland | The line of the Downeaster, as before | about 153,100 |
+
+- **Length:** 193,927 m to the coach stop, 311 km before. The older line went by Worcester, Ayer and Lowell. No way between the two stations has no change of ends: South Station and North Station have no rail link. The Grand Junction is the real link for empty trains.
+- **Way:** [`line.py`](../../../tools/station-refs/portland/line.py) finds it on the map and writes `plan.json`.
+- **Rail height:** [`ground.py`](../../../tools/station-refs/portland/ground.py) reads USGS 3DEP every 25 m. The rail lies 2 m to 57 m above the sea and has at most 2 % grade. It is **estimated**: the ground of the track, abutment to abutment on bridges, level at stops. The ground beside the line is measured to 3.8 km on both sides.
+- **Bridges, level crossings, water:** [`features.py`](../../../tools/station-refs/portland/features.py) gives 60 bridges, 101 crossings and 206 pieces of water. Place, length and direction are mapped; the shape of a bridge is estimated.
+- **Check:** `npm run check:heights`. Middle error 1.0 m, worst 5.5 m, over 95 places. The old level line fails it.
+- **Not real yet:** the first 5.4 km are level. Tracks and roads there have their surveyed heights against this level rail. Eight new stops (Malden Center to North Wilmington) have map outlines and no photo check. The train does not call at them.
+- **Saved rides** from Lowell Junction on keep their place. A ride that was on the part by Worcester starts again at Boston South.
+
+Sections 1 to 5 are the audit of 2026-12-23 (v2.4.262) on the older line. The rows from Boston Landing to Lowell are not on the ride any more.
 
 ## 1. How it was judged
 
@@ -70,7 +90,7 @@ The table above is the state before the fixes.
 
 - **A, D and E (v2.4.265).** 30 stations are built from shared parts ([`stationParts.ts`](../../../src/world/boston/portland/stationParts.ts)) and one layout each ([`stationPlans/`](../../../src/world/boston/portland/stationPlans)). [`bake.mjs`](../../../tools/station-refs/portland/bake.mjs) writes a layout from OpenStreetMap and the hand-made entry in [`specs.json`](../../../tools/station-refs/portland/specs.json). Bradford and Haverhill are marked as estimated. The train stops 60 m earlier at Portland, beside the platform. A test keeps all parts out of the space of the trains.
 - The map shows one track at the Downeaster stops and the game has two. There the platform and the depot stand up to 8 m further out than on the map.
-- **F and G (v2.4.268).** One season ([`season.ts`](../../../src/atmosphere/season.ts)) now gives the snow, the air temperature, the leaves, the grass and the forest floor from date, latitude and height. All lines use it. This line gives its real place: the map position, the ground height every 3 km (USGS 3DEP, [`elevation.mjs`](../../../tools/station-refs/portland/elevation.mjs)) and the plane through the NOAA normals 1991–2020 of [Boston Logan](https://www.ncei.noaa.gov/data/normals-monthly/1991-2020/access/USW00014739.csv), [Worcester](https://www.ncei.noaa.gov/data/normals-monthly/1991-2020/access/USW00094746.csv) and [Portland](https://www.ncei.noaa.gov/data/normals-monthly/1991-2020/access/USW00014764.csv).
+- **F and G (v2.4.268).** One season ([`season.ts`](../../../src/atmosphere/season.ts)) now gives the snow, the air temperature, the leaves, the grass and the forest floor from date, latitude and height. All lines use it. This line gives its real place: the map position, the ground height (USGS 3DEP) and the plane through the NOAA normals 1991–2020 of [Boston Logan](https://www.ncei.noaa.gov/data/normals-monthly/1991-2020/access/USW00014739.csv), [Worcester](https://www.ncei.noaa.gov/data/normals-monthly/1991-2020/access/USW00094746.csv) and [Portland](https://www.ncei.noaa.gov/data/normals-monthly/1991-2020/access/USW00014764.csv).
   - Snow on 23 December: none at Boston, 10 % at West Natick (46 m), 48 % at Grafton (112 m), full at Wells. It changes by 15 % at most in 4 km. On the world loop, temperatures change over a whole leg and no longer within 4 km.
   - Coloured leaves in December: proven in a real run. Trees and leaves differ in their timing, and the late ones already stood in the first days of spring, when the library still shows red. With only the season value moved from 0.92 to 0.87 all colour went. The timing spread is now 0.04 instead of 0.05, so that every tree is bare in winter.
   - Grass is green in early summer, dry in August and brown from late October. It stays green where January is mild, as at Zürich.
@@ -93,11 +113,11 @@ The table above is the state before the fixes.
 - **Frozen lakes** ignore the date. `uFrozenLake` in `WorldStreamer.ts` takes the value of the region alone. Way: multiply it by a share of ice from `season.ts`, from the mean temperature of the 20 days before.
 - **Steep slopes have no houses.** `LegTowns.ts` drops a house when the land under it falls by more than 0.45 m per metre. Way: a stepped foundation for these houses. The land of the game is not the real land, so some slopes are too steep in the game only.
 - **At most 420 houses for each km** (`MAX_PER_KM` in `towns.mjs`). The map has up to 1,342. Before a higher cap, measure the frame rate at Newtonville and the size of the two files.
-- **Streets that cross the line stop at the bed.** The export drops the tags `bridge`, `layer` and `railway=level_crossing`; export them again. Then build a bridge or a level crossing as the map says, outside the clearance box of the train.
+- **Streets over the line stop at the bed.** Level crossings are there. Road bridges over the line are not: see `legcrossings.py` in [`TOOLS.md`](TOOLS.md).
 - The cars do not tilt and the track has no cant in curves.
 - **One frame of 50 ms now and then.** Seen in 6 of 8 runs near Worcester (at km 70.9, 71.1 and 71.3; one of the six was 83 ms) and at km 41 and 48. The traced frames had only 6 to 10 ms of work on the processor. Four later runs of 24 s, at km 47.6 and 70.6 and at two places on the world loop, had none. So it does not belong to one place. The cause is not found; other programs also loaded the machine.
 - Photos of Bradford and Haverhill.
-- Rail height and ground: the line is level at the height of South Station. Cuttings at Newtonville, West Newton, Auburndale and Wellesley need a survey (package A of the method).
+- The rise of the rail in the first 5.4 km, at most a few metres.
 
 ## Portland platform access and distance, 2026-12-24
 
@@ -105,4 +125,4 @@ The walk from the depot to the train was absent. [OSM way 660608296](https://www
 
 Only the identified way gets a roof. The compiler uses the seven mapped points and joins the bays at each bend. The existing station parts represent the cover with pale panels and posts. Width 3.2 m and underside height 3.35 m are estimates. The last 16 m of the map line stay open to account for the apron and the platform's offset around the game's second track. The plan does not resolve the enclosed walls, ramp gradient or exact support positions. All pre-existing footprints remain in place.
 
-The station sequence counts the full run via Worcester. From the existing [rail geometry](../../../src/world/boston/portland/geometry.ts) the two arms measure 72,144.177 m and 238,847.540 m to the coach stop, 60 m short of the Portland map point. Their sum sets the line file to 310,992 m. The shared 120 m grid yields 310,955 m on the circuit. Neither the train stop nor the survey moves. These data alone do not connect the two motion systems at Boston.
+The station sequence counts the full run: twice the stop at Allston minus the coach stop, 60 m short of the Portland map point, from the [rail geometry](../../../src/world/boston/portland/geometry.ts). The line file has this length.

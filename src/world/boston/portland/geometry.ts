@@ -1,6 +1,7 @@
 import plan from './plan.json'
 import coast from './coast.json'
-import profile from './coastGround.json'
+import coastSurvey from './coastGround.json'
+import northSurvey from './northGround.json'
 import { Vector3 } from 'three/webgpu'
 import sites from './sites.json'
 import { smoothPlan } from '../../railPlan'
@@ -10,6 +11,43 @@ function assert(ok: boolean) {
 }
 assert.equal = (a: unknown, b: unknown) => assert(a === b)
 type Row = [number, number, number]
+
+interface Survey { step: number; every: number; offsets: number[]; rail: number[]; ground: number[][]; wideStep?: number; wideOffsets?: number[]; wide?: number[][] }
+
+/** Rail and ground of one line in metres above the sea (tools/station-refs/portland/ground.py), `from` metres after its start. */
+function surveyed(data: Survey) {
+  const { step, every, offsets, wideStep = 0, wideOffsets = [], wide = [] } = data
+  const mix = (a: number, b: number, u: number) => a + u * (b - a)
+  const at = (from: number, size: number, count: number) => {
+    const f = Math.max(0, Math.min(count - 1.00001, from / size)), i = Math.floor(f)
+    return [i, f - i]
+  }
+  const across = (rows: number[][], x: number[], left: number, [i, u]: number[]) => {
+    let j = 1
+    while (j < x.length - 1 && x[j] < left) j++
+    const v = Math.min(1, Math.max(0, (left - x[j - 1]) / (x[j] - x[j - 1])))
+    return mix(mix(rows[i][j - 1], rows[i][j], v), mix(rows[i + 1][j - 1], rows[i + 1][j], v), u) / 10
+  }
+  const reach = offsets.at(-1)!
+  const near = (from: number, left: number) => across(data.ground, offsets, left, at(from, step * every, data.ground.length))
+  return {
+    /** Half width of the measured ground. */
+    reach: wideOffsets.at(-1) ?? reach,
+    altitude(from: number) {
+      const [i, u] = at(from, step, data.rail.length)
+      return mix(data.rail[i], data.rail[i + 1], u) / 10
+    },
+    ground(from: number, left: number) {
+      const off = Math.abs(left)
+      if (off <= reach || !wide.length) return near(from, left)
+      const next = wideOffsets.find(x => x > reach)!, row = at(from, wideStep, wide.length)
+      if (off >= next) return across(wide, wideOffsets, left, row)
+      const side = Math.sign(left)
+      return mix(near(from, side * reach), across(wide, wideOffsets, side * next, row), (off - reach) / (next - reach))
+    }
+  }
+}
+export const northLand = surveyed(northSurvey), coastLand = surveyed(coastSurvey)
 
 /** The corrected line stays this near to the map, and nearer beside a platform. */
 const REACH_M = 1.9, PLATFORM_REACH_M = 0.6, PLATFORM_M = 150
@@ -24,12 +62,10 @@ function build() {
   const data = plan as unknown as {
     west: Row[]
     north: Row[]
-    source: string
     fork: number
     stop: number
     ptc: number
   }
-  assert.equal(data.source, '4ae3de5ad696d690a03fe42180d8ae904cb7439c1cf7d5d60c118f36977707a3')
   const join = west.at(-1)!
   assert.equal(join.id, data.west[0][0])
   const rad = Math.PI / 180,
@@ -50,17 +86,21 @@ function build() {
     })
   }
   const out = controls(data.west, join.s, join.p)
-  const main = smoothPlan([...west, ...out.slice(1)], LEAD_M.map(m => ({ s: split - m, p: commonTrack(split - m) })), reach('worcester', s => s))
+  const main = smoothPlan([...west, ...out.slice(1)], LEAD_M.map(m => ({ s: split - m, p: commonTrack(split - m) })), reach('west', s => s))
   const toe = out.find((a) => a.id === data.fork)!.s
   assert.equal(data.north[0][0], data.fork)
-  assert.equal(out.at(-1)!.id, data.stop)
-  const stop = out.at(-1)!.s - westReach
+  // The front of the train stands at the mark. The track goes on into the yard.
+  const stop = out.find(a => a.id === data.stop)!.s - westReach
   const arm = controls(data.north, 0, main(toe))
   const branch = smoothPlan(arm, LEAD_M.map(m => ({ s: -m, p: main(toe + m) })), reach('north', s => toe - s))
   const mark = (id: number) => toe - arm.find((a) => a.id === id)!.s
   const site = mark(data.ptc)
   const position = (leg: Leg, d: number) => {
-    if (leg === 'north' && d < toe) return branch(toe - d)
+    if (leg === 'north' && d < toe) {
+      const p = branch(toe - d)
+      p.y += northLand.altitude(toe - d) - northLand.altitude(0)
+      return p
+    }
     return d <= split ? commonTrack(d) : main(d)
   }
   // The two arms of the Mountain Branch meet south of the platform. A
@@ -73,29 +113,16 @@ function build() {
   const freeport = shoreMark(2446574840)
   const brunswick = shoreMark(2702928772)
   const coastEnd = junction - coastRows.at(-1)!.s
-  const section = (d: number) => Math.max(0, Math.min(profile.rail.length - 1.00001, (junction - d) / profile.step))
-  const blend = (a: number, b: number, u: number) => a + u * (b - a)
-  const altitude = (d: number) => {
-    const f = section(d), i = Math.floor(f)
-    return blend(profile.rail[i], profile.rail[i + 1], f - i) / 10
-  }
+  const altitude = (d: number) => coastLand.altitude(junction - d)
   const coastPosition = (d: number) => {
     if (d >= junction) return position('north', d)
     const p = coastLine(junction - d)
     p.y += (altitude(d) - altitude(junction)) * Math.min(1, (junction - d) / 120)
     return p
   }
-  const ground = (d: number, left: number) => {
-    const f = section(d), i = Math.floor(f), x = profile.offsets
-    let j = 1
-    while (j < x.length - 1 && x[j] < left) j++
-    const sample = (r: number[]) => blend(r[j-1], r[j], (left - x[j-1]) / (x[j] - x[j-1]))
-    return blend(sample(profile.ground[i]), sample(profile.ground[i + 1]), f - i) / 10 - altitude(d)
-  }
-  assert(Math.abs(2 * stop - site - 311051.717) < 0.002)
   return {
     out,
-    junction, change, coastRows, coastPosition, altitude, ground, freeport, brunswick, coastEnd, shoreMark,
+    junction, change, coastRows, coastPosition, altitude, freeport, brunswick, coastEnd, shoreMark,
     arm,
     position,
     stop,
@@ -105,7 +132,6 @@ function build() {
     site,
     mark,
     join: join.s,
-    union: out.find((a) => a.id === 13140195639)!.s,
   }
 }
 export const portlandGeometry = build()

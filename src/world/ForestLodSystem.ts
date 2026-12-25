@@ -630,7 +630,7 @@ function canopyProfileOf(geoms: readonly THREE.BufferGeometry[]): CanopyProfile 
   return { minY, binH, radii, maxR: Math.max(...radii) }
 }
 const MAX_RETAINED_SLICES_BEHIND = 80
-/** Added to the number of a slice on the north leg of the Portland route, past the switch at Worcester. */
+/** Added to the number of a slice on the north leg of the Portland route, past the switch at Allston. */
 const NORTH_SLICE = 1e7
 const sliceNumber = (key: number): number => (key > NORTH_SLICE / 2 ? key - NORTH_SLICE : key)
 /** The slices of both legs stay until the switch is this far behind. */
@@ -770,10 +770,10 @@ export class ForestLodSystem {
     this.leaves = leaves
   }
 
-  /** The slices around the train, and both legs near the switch at Worcester. */
+  /** The slices around the train, and both legs near the switch at Allston. */
   /** The long side of the window lies ahead. The west leg runs toward smaller `s`, and near its switch both sides are ahead. */
   private sliceWindow(centerSlice: number): [min: number, max: number] {
-    const route = this.spline.portland, west = route?.leg === 'worcester', max = centerSlice + (west && !route.nearFork() ? 8 : 19)
+    const route = this.spline.portland, west = route?.leg === 'west', max = centerSlice + (west && !route.nearFork() ? 8 : 19)
     return [forestMinSlice(centerSlice - (west || route?.nearFork() ? 19 : 8), max), max]
   }
 
@@ -782,7 +782,7 @@ export class ForestLodSystem {
     const both = route?.nearFork() && centerSlice - fork <= FORK_SLICES
     for (let sl = minSlice; sl <= maxSlice; sl++) {
       if (sl < fork) wanted.add(sl)
-      else for (const leg of both ? ['worcester', 'north'] : [route?.leg]) wanted.add(leg === 'north' ? sl + NORTH_SLICE : sl)
+      else for (const leg of both ? ['west', 'north'] : [route?.leg]) wanted.add(leg === 'north' ? sl + NORTH_SLICE : sl)
     }
     if (both && route) for (let sl = fork; sl < fork + FORK_SLICES && maxSlice >= fork + FORK_SLICES; sl++) wanted.add(route.leg === 'north' ? sl : sl + NORTH_SLICE)
     return wanted
@@ -1493,7 +1493,7 @@ export class ForestLodSystem {
   private buildSlice(key: number): CachedTreeSlice {
     const route = this.spline.portland, sl = sliceNumber(key)
     if (!route) return this.plantSlice(sl)
-    const leg = key !== sl ? 'north' : route.nearFork() ? 'worcester' : route.leg
+    const leg = key !== sl ? 'north' : route.nearFork() ? 'west' : route.leg
     return route.onLeg(leg, () => this.plantSlice(sl))
   }
 
@@ -1501,8 +1501,8 @@ export class ForestLodSystem {
     const route = this.spline.portland
     const sStart = sl * TREE_SLICE_STEP_M, seed = sceneryIndex(sl, TREE_SLICE_STEP_M)
     const sMid = sStart + TREE_SLICE_STEP_M * 0.5
-    // Worcester shares numeric distances with Providence. Only South Station belongs to both routes.
-    const usesKit = !route || (route.leg === 'worcester' && nearestStationKit(sMid, STATION_KIT_LOAD_M)?.id === 'boston-south')
+    // The Portland line shares numeric distances with Providence. Only South Station belongs to both routes.
+    const usesKit = !route || (route.leg === 'west' && nearestStationKit(sMid, STATION_KIT_LOAD_M)?.id === 'boston-south')
     const biomeMid = sampleBiomeAt(sMid)
     const regionMidW = sampleRegionWeights(sMid)
     const framingMid = sampleRegionFraming(regionMidW)
@@ -1666,7 +1666,7 @@ export class ForestLodSystem {
       const wz = baseWZ + rz * lateral
 
       const surface = this.surface.evaluateWorldSurface(wx, wz)
-      if (surface.leg && surface.leg !== (s > route!.forkS ? route!.leg : 'worcester')) continue
+      if (surface.leg && surface.leg !== (s > route!.forkS ? route!.leg : 'west')) continue
       const projLat = surface.lateralM
       const land = route ? null : legScapeCover(surface.nearestS, projLat)
       const onBank = usesKit && besideStationKitWater(wx, wz, BANK_TREES_M)

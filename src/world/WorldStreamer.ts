@@ -181,7 +181,7 @@ const LINE_CESS_M = 3.6
 const LINE_TRACK_MS = 1
 const MAX_MASTS = 40
 const CATENARY_NEAR_BAND_M = 270
-/** The track and the land that each leg of the Portland route has past the switch at Worcester. */
+/** The track and the land that each leg of the Portland route has past the switch at Allston. */
 const ARM_BUILD_M = 6_000
 const ARM_SHOW_M = 3_500
 /** Drawn inside the middle ring of land. */
@@ -411,7 +411,7 @@ const SHORE_STEP_S = 1 / 45
 /** What trees and houses on a bank look like in the water. */
 const BANK_GREEN = new THREE.Color('#2b3a22'), BANK_BARE = new THREE.Color('#4a4032'), BANK_SNOW = new THREE.Color('#8d99a4')
 
-/** One leg of the Portland route just past the switch at Worcester. */
+/** One leg of the Portland route just past the switch at Allston. */
 interface ForkArm {
   leg: Leg
   origin: THREE.Vector3
@@ -459,7 +459,7 @@ export class WorldStreamer {
     sampleGroundY: (smp: SplineSample, lat: number) => this.unifiedSurface.evaluateCorridorPoint(smp, lat).height,
     nearLevelCrossing: (s: number) => {
       const crS = getSegmentLevelCrossingS(getLegAtDistance(s).segIndex)
-      return (crS !== null && Math.abs(s - crS) < 26) || crossingBreaksFence(s)
+      return (crS !== null && Math.abs(s - crS) < 26) || crossingBreaksFence(s) || Boolean(this.spline.portland?.bridge(s))
     },
     insideCity: (s: number, wx: number, wz: number) =>
       Boolean(insideStationKitCity(s, wx, wz, this.unifiedSurface.getStopWorldPos()) || stationKitCorridorCover(wx, wz)),
@@ -1481,7 +1481,7 @@ export class WorldStreamer {
             undefined,
             undefined,
             (s, radius) => stationKitsInRange(s, radius).filter(k => this.spline.portland
-              ? this.spline.portland.leg === 'worcester' && k.id === 'boston-south'
+              ? this.spline.portland.leg === 'west' && k.id === 'boston-south'
               : true),
             undefined,
             undefined,
@@ -2131,7 +2131,7 @@ export class WorldStreamer {
       return
     }
     while (this.arms.length < 2) {
-      this.arms.push(this.buildArm(route, this.arms.length ? 'north' : 'worcester'))
+      this.arms.push(this.buildArm(route, this.arms.length ? 'north' : 'west'))
       if (this.arms.length === 2) {
         this.keepGrassOffArms(route.forkS)
         void this.asyncCompile?.(this.armsGroup)
@@ -2175,7 +2175,7 @@ export class WorldStreamer {
 
   private placeArmLand(centerChunk: number, trainPos: THREE.Vector3): void {
     const ends = this.unifiedSurface.armEndS
-    ends.worcester = ends.north = -Infinity
+    ends.west = ends.north = -Infinity
     for (const arm of this.arms) {
       let rows = 0
       if (this.armShows(arm, centerChunk)) {
@@ -2236,7 +2236,7 @@ export class WorldStreamer {
   private legsInChunk(idx: number): { key: number; leg: Leg | null }[] {
     const route = this.spline.portland
     if (!route || (idx + 1) * CHUNK_LENGTH_M <= route.forkS) return [{ key: idx, leg: null }]
-    const legs: Leg[] = this.arms.length === 2 ? ['worcester', 'north'] : [route.leg]
+    const legs: Leg[] = this.arms.length === 2 ? ['west', 'north'] : [route.leg]
     return legs.map((leg) => ({ key: leg === 'north' ? idx + NORTH_CHUNK : idx, leg }))
   }
 

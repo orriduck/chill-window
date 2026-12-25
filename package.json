@@ -1,7 +1,7 @@
 {
   "name": "chill-window",
   "private": true,
-  "version": "2.4.306",
+  "version": "2.4.308",
   "type": "module",
   "engines": {
     "node": ">=26"
@@ -19,6 +19,7 @@
     "test:areas": "node scripts/test-areas.mjs",
     "test:changed": "vitest run --changed",
     "check:budgets": "node scripts/ci/check-budgets.mjs",
+    "check:heights": "node scripts/check-heights.mjs",
     "check:packs": "node scripts/ci/check-packs.mjs",
     "check:station-heroes": "node scripts/ci/check-station-heroes.mjs",
     "packs:bake": "node tools/station-packs/bake.mjs --report",

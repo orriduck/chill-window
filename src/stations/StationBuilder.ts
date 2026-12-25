@@ -2701,7 +2701,7 @@ export class StationManager {
    * Returns a cleanup callback invoked when `StationSurroundings` evicts the station pack.
    */
   public bindHeroStationGlb(stationId: string, heroRoot: THREE.Object3D): () => void {
-    const idx1 = stationId.startsWith('r2-') ? -1 : getStationIndexById(stationId)
+    const idx1 = GLOBAL_STATIONS.find((s) => s.id === stationId)?.stationNumber ?? -1
     const desc = idx1 >= 1 ? getStationDescriptor(idx1) : null
     const curveBend = desc
       ? bendHeroStationAlongSpline(stationId, heroRoot, this.spline, desc.stopS, desc.index)

@@ -25,6 +25,8 @@ const rows = POINTS.filter(p => p[0] <= 466 || p[0] > 468)
 const endY = rows[233][3]
 /** The height of the platform on the line from Providence: a train that changes to the branch stays level. */
 const PLATFORM_Y = 9.421625933333335
+/** The rail past the survey of the terminal. */
+export const SOUTH_RAIL_Y = PLATFORM_Y + endY
 export function bostonTunnel(s: number) {
   const d = BUFFER_S - s
   return COVERS.some(([a,b]) => d >= a && d < b) ? 1 : 0

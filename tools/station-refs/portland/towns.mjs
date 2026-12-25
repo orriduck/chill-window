@@ -71,7 +71,7 @@ const { portlandGeometry } = await (async () => {
   try { return await v.ssrLoadModule('/src/world/boston/portland/geometry.ts') } finally { await v.close() }
 })()
 const sites = JSON.parse(readFileSync(join(ROOT, 'src/world/boston/portland/sites.json'))).filter(site => site.pack)
-/** A station draws a house with a corner in this circle and all corners in this strip (stationPlan.ts). Worcester is a model of the hall alone. */
+/** A station draws a house with a corner in this circle and all corners in this strip (stationPlan.ts). */
 const STATION_M = 320, STRIP_M = 138, STRIP_ALONG_M = 329, HALL_M = 130
 const NEAR_M = 300, NEAR_AREA_M2 = 45, FAR_AREA_M2 = 90
 /** Free ground beside the two tracks, to the left and to the right of increasing s. */

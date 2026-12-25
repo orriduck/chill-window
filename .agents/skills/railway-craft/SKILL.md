@@ -107,4 +107,4 @@ Kept lessons:
 - `getRebaseVersion()` changes with the line, `getFrameVersion()` with the world. What stands beside the train asks for the frame; what samples the line farther on asks for the rebase.
 - The two lines must have the same rail height where they meet (`PLATFORM_Y` in `BostonDeparture.ts`).
 - The loaded window is longer ahead than behind. New streaming code must turn with `spline.heading`, or the scenery ahead appears late on the way back.
-- The Boston stops were surveyed for 16 cars (`BOSTON_SURVEY_CAR_COUNT`). With the real car count the Worcester route does not load. Fit the stops again when that section opens.
+- The Boston stops were surveyed for 16 cars (`BOSTON_SURVEY_CAR_COUNT`). The change of ends at Allston keeps this length free behind the switch.

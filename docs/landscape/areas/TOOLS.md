@@ -142,6 +142,8 @@ A line file needs a survey for the whole leg. A stop file needs only fine ground
 
 - Where the rail lies on the ground, its height is the ground model.
 - On a bridge the ground model gives the street. Take the low part of the **surface** model there: the deck without trains and wires. A bridge under 120 m gets a straight grade.
+- **In the USA** the ground tiles of USGS 3DEP cover every line. [`line.py`](../../../tools/station-refs/portland/line.py), [`ground.py`](../../../tools/station-refs/portland/ground.py) and [`features.py`](../../../tools/station-refs/portland/features.py) made Boston to Portland in 2 minutes: the way on the map, the rail and ground every 25 m, then bridges, level crossings and water.
+- **Check it:** `npm run check:heights` compares every open leg with the ground of AWS Terrain Tiles in 3 s. Run it with `-- --fetch` after a line moved or opened.
 - A new source needs `ground_at(station, points, layer)` with the layers `dgm` (ground) and `dom` (surface).
 - The result is **estimated**. Write so in the card, with the difference between raw and smoothed height. A survey replaces it later.
 
@@ -212,11 +214,11 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 
 ## Still open
 
-1. Boston to Portland has no decks and no openings after its kits. `legcrossings.py` needs fine ground tiles for that line; the builder is ready.
+1. Boston to Portland has no road bridges over the line after its kits. `legcrossings.py` needs fine ground tiles for that line; the builder is ready.
 2. `legcrossings.py` leaves out a street under the line with less than 1.6 m of height.
 3. The land beside a line loads at the start: about 12 KB gzip for each 80 km. Give each new line `scape.lazy`.
 4. Switzerland and Austria have an `EdgeStyle`. Each other country needs one from a cab video.
-5. **Pilot status on `providence-boston` (#581, hold rule PR #577 until #575 settles):**
+5. **Pilot status on `providence-boston` (#581):**
    - `tools/station-refs/corridorCheck.mjs` now reports line bundle files plus LiDAR interchange sharp steps (`> 0.2 m`, `> 25%`) and stacked crossing separations with ramp merge/split filtering (`boston-south`: 45 raw -> 19 `< 4.6 m`, 27 merge/split pairs filtered).
    - `roadLevels.ts` differentiates painted steel (`cls <= 1`) vs concrete girders (`cls >= 2`) and clamps abrupt LiDAR bridge edge drops (`clampBridgeDrops`); `roadMarkingRules.ts` + `StationKitMaterials.ts` cover country dash pitch/duty/double centre + wear; `streetPropGeometry.ts` + `StationKitMaterials.ts` cover mast-arm signals with simple 18 s TSL phase cycling; `StationKitMaterials.ts` adds facade polish (0 extra textures, region/country-gated brick joints after cowork feedback); and `StationMotion.ts` adds `24 s` boot dwell, `adaptiveDwellSec`, and a `0–400 m` throat ramp.
    - Still open: automated lateral road-to-map offset & 2 km 3D-to-SDF seam diff for open lines, country-specific European rail clearance thresholds, optional per-leg KTX2 facade atlases (with `legDownload.ts` + `check-asset-classes.mjs` registration), and `0–1.5 km` seat-view sheet comparison.

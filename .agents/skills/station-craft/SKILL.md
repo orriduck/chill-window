@@ -99,7 +99,7 @@ npx vitest run src/__tests__/core/stationPackLoader.test.ts src/__tests__/statio
 
 # Muted 8-shot day/dusk/night contact sheet (GPU-locked)
 npm run build
-node scripts/probe-station-hero.mjs --station <id>
+node scripts/probe-station-hero.mjs --station <id>   # fails below a steady 45 fps; more than 220 draw calls is only a note
 ```
 
 ### Mandatory Post-Replacement Legacy-Asset Audit (Run on Every Hero PR!)
