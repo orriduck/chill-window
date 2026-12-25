@@ -9,7 +9,7 @@ import { CROSSINGS as NORTH_CROSSINGS } from '../../world/boston/portland/towns/
 import { surveyedLines } from '../../world/surveyedRail'
 import { TERMINUS_BUFFER_AHEAD_M } from '../../world/terminus'
 import { buildCrossing, buildMouth } from '../../world/stations/legCrossings'
-import { buildTownRoad, buildTownRoadJunctions, decodeRoads, prepareRoadTileLayout, streetGround, type TownRoad } from '../../world/stations/legRoads'
+import { buildTownRoad, buildTownRoadJunctions, decodeRoads, bedOfLine, prepareRoadTileLayout, type TownRoad } from '../../world/stations/legRoads'
 import { APARTMENT_VARIANTS, EDGE_RIB_CODE, EDGE_STONE_CODE, FACADE_STYLES, SURF_ROOF, SURF_WALL, buildTownHouse, newAcc } from '../../world/stations/StationKitGeometry'
 import { TOWN_LOOKS } from '../../world/stations/townLooks'
 import { getStationIndexById } from '../../world/GlobalRailNetwork'
@@ -248,10 +248,10 @@ it.each([['north', NORTH_CROSSINGS], ['coast', COAST_CROSSINGS]] as const)('keep
 it('lays no street on the bed beside an underpass, and keeps the one below the bridge at the bottom', () => {
   // The bed lies 0.4 m under the rails. The land beside it lies 5 m lower, and so does the opening under the bridge from 0 m on.
   const surface = { evaluateWorldSurface: (x: number, z: number) => ({ nearestS: -z, lateralM: x, trackElev: 0 }), sampleGridTriangleHeight: () => ({ y: 0 }) }
-  const land = streetGround(surface, (x, z) => (z > 0 && Math.abs(x) < 8 ? -0.4 : -5), [], 0), world = (past: number, lat: number) => ({ x: lat, z: -past }), anchor = { x: 0, y: 0, z: 0 }
+  const land = (x: number, z: number) => (z > 0 && Math.abs(x) < 8 ? -0.4 : -5), onBed = bedOfLine(surface, [], 0), world = (past: number, lat: number) => ({ x: lat, z: -past }), anchor = { x: 0, y: 0, z: 0 }
   const acc = newAcc(), street = (points: [number, number][]): TownRoad => ({ cls: 6, oneway: false, halfM: 3, points, from: Math.min(...points.map(([p]) => p)), to: Math.max(...points.map(([p]) => p)) })
-  buildTownRoad(acc, street([[-40, 5], [30, 5]]), world, land, anchor, -Infinity)
-  buildTownRoad(acc, street([[1, -20], [1, 20]]), world, land, anchor, -Infinity)
+  buildTownRoad(acc, street([[-40, 5], [30, 5]]), world, land, anchor, -Infinity, undefined, undefined, onBed)
+  buildTownRoad(acc, street([[1, -20], [1, 20]]), world, land, anchor, -Infinity, undefined, undefined, onBed)
   const heights = acc.pos.filter((_, i) => i % 3 === 1)
   expect(heights.length).toBeGreaterThan(8)
   expect(Math.max(...heights)).toBeLessThan(-4.5)

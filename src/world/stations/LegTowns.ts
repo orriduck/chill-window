@@ -8,7 +8,7 @@ import { buildGreatBridge } from './greatBridge'
 import { riverSpot, riversOfLine, type River } from '../rivers'
 import { riverGeometry } from '../water/riverMesh'
 import { waterGeometry, waterMesh } from '../water/waterMaterial'
-import { buildTownRoad, buildTownRoadJunctions, decodeRoads, prepareRoadTileLayout, roadGround, roadRings, roadsBetween, streetGround, type RoadData, type TownRoad, type TownRoads } from './legRoads'
+import { bedOfLine, buildTownRoad, buildTownRoadJunctions, decodeRoads, prepareRoadTileLayout, roadGround, roadRings, roadsBetween, type RoadData, type TownRoad, type TownRoads } from './legRoads'
 import { accToGeometry, buildTownHouse, newAcc, type Acc, type TownLook } from './StationKitGeometry'
 import { TOWN_LOOKS } from './townLooks'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
@@ -512,11 +512,11 @@ export class LegTowns {
     const tileCrossings = this.crossings.filter((c) => c.to >= from - 600 && c.from <= from + TILE_M + 600)
     const layout = prepareRoadTileLayout(contextRoads, world, ground, tileCrossings, railY)
     const levels = [...(this.roads.levels ?? []), ...this.crossings.filter((c) => c.kind === 'level').map((c) => c.points[c.mid].past)]
-    const beside = streetGround(this.surface, ground, levels, baseS), offBed = (x: number, z: number) => { const y = beside(x, z); return y === Infinity ? -Infinity : y }
+    const onBed = bedOfLine(this.surface, levels, baseS), offBed = (x: number, z: number) => { const y = ground(x, z); return onBed(x, z, y) ? -Infinity : y }
     const tileRoads = roadsBetween(this.roads, from, from + TILE_M)
     for (const [i, road] of tileRoads.entries()) {
       if (i % ROADS_PER_CLOCK_CHECK === 0) yield
-      if (road.from >= from) buildTownRoad(streets, road, world, beside, anchor, Math.max(dryM, lakeY(baseS + road.from)), river, layout)
+      if (road.from >= from) buildTownRoad(streets, road, world, ground, anchor, Math.max(dryM, lakeY(baseS + road.from)), river, layout, onBed)
     }
     yield
     buildTownRoadJunctions(streets, roadsBetween(this.roads, from - 40, from + TILE_M + 40), from, from + TILE_M, world, offBed, anchor, Math.max(dryM, lakeY(baseS + from)), river, layout)
