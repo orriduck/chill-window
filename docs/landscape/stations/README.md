@@ -38,6 +38,7 @@ docs/landscape/stations/
 ├── maps/<id>.png            2 km top-down map from the OSM data (< 100 KB)
 ├── osm/<id>.json            derived OSM data, rings, visibility, cost (ODbL)
 ├── osm/<id>.massing.json.gz ring B massing (ODbL)
+├── osm/<id>.decks.json      mapped outlines of wide road bridges (ODbL; `refs:stations -- decks --only <id> --ways <OSM ways>`)
 ├── streets/<id>.json        OSM street graph within 2 km for the scorer's roads dimension (ODbL; `refs:stations -- streets`)
 └── refs/<id>.json           photo, street, video and 3D links with licences (+ <id>.manual.json by hand)
 public/stations/<id>.json   runtime kit (rings A–D, roads, canopies) for stations in src/world/stations/stationKits.ts (ODbL)

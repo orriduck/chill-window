@@ -1,4 +1,5 @@
 import { RAIL_BED_HALF_M, TRACKSIDE_HALF_M, TRACKSIDE_STEP_M } from './stationKits'
+import { buildMappedDecks, buildStays, layOnDecks, mappedDecks, type MappedDeck } from './mappedDecks'
 import { TERMINUS_TRACK_SPACING_M } from '../terminus'
 import * as THREE from 'three/webgpu'
 import { inlayFrontages } from './StationFrontage'
@@ -59,6 +60,10 @@ export interface StationKitData {
   railMouths?: [number, number][]
   /** `rails` rows on a long railway bridge: [row, metres to the nearest abutment from its first and last point, then per abutment x, y in decimetres and its share of the ground level at the two points in 1/1000]. */
   railDecks?: number[][]
+  /** Outlines of wide road bridges [x0, y0, ...] decimetres; each is drawn as one deck. */
+  decks?: number[][]
+  /** Towers of a cable-stayed bridge [x0, y0, ...] decimetres, their height over the deck, and the cables to each side of a tower. */
+  stays?: { aboveM: number; cables: number; reachM: number; towers: number[] }
   /** Radius (m) to which the tracks beside the line go on past the city disk. */
   railM?: number
   /** OSM tram lines outside tunnels: [x0, y0, ...] decimetres. */
@@ -826,7 +831,7 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const [hDm, roof, colour, material, kind] = row
     if (kind === KIND_ROOF) continue
     const local = outlineFromFlat(row, 5, 0.1)
-    if (local.length < 3) continue
+    if (isSliver(local)) continue
     if (!opts.stationBuilding && kind === KIND_TRAIN_STATION) continue
     // Prevent duplicate `kind=10` (building=train_station) polygons in `kit.a` (e.g. linz-hbf `a[10]`) from double-rendering over `kit.station.pts`
     if (opts.stationBuilding && kind === KIND_TRAIN_STATION && stationBox && boxesNearlyEqual(outlineBox(local), stationBox)) continue
@@ -1113,6 +1118,10 @@ const TOWN_PITCHED_SHARE = 0.85
 /** A flat roof this large is a hall or a mall: gravel or sheet metal, never tiles. */
 export const LARGE_FLAT_ROOF_M2 = 800
 
+/** A small house whose outline lost its corners in the kit: it would stand as a bare wall. */
+const MIN_HOUSE_M2 = 2
+const isSliver = (p: [number, number][]) => p.length < 3 || outlineArea(p) < MIN_HOUSE_M2
+
 const outlineArea = (p: [number, number][]) => Math.abs(p.reduce((s, [a, l], i) => { const [b, m] = p[(i + 1) % p.length]; return s + a * m - b * l }, 0)) / 2
 
 function inOutline(p: [number, number][], [a, l]: [number, number]): boolean {
@@ -1136,7 +1145,7 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const row = rows[n]
     const i = n + indexBase
     const local = outlineFromFlat(row, 1, 1)
-    if (local.length < 3) continue
+    if (isSliver(local)) continue
     const h = Math.max(2.5, row[0] / 10)
     const p = placeOutline(local, placer)
     if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
@@ -1455,6 +1464,8 @@ interface RibbonPath {
   floorAt?: (s: number, totalLen: number) => number
   /** The start and the end run on as a bridge, so no abutment stands there. */
   joined?: readonly [boolean, boolean]
+  /** Height of the mapped deck that carries this piece: the road is only paint on it. */
+  deckY?: (a: number, l: number) => number
 }
 
 const BRIDGE_MAX_RAMP_GRADE = 0.06
@@ -1467,6 +1478,10 @@ const BRIDGE_PARAPET_H_M = 0.85
 const STREET_WALL_MIN_M = 0.6
 const STREET_WALL_COLOUR = 0x8c867a
 const ABUTMENT_LEN_M = 1.4
+const DECK_PAINT_STEP_M = 8
+/** Pavement and quay beside the lanes of a street deck. */
+const DECK_PAVING_COLOUR = 0x86837b
+const MOTORWAY_CLASS_MAX = 2
 const TRACK_CLEAR_M = 3
 /** Below the ground at the bank: the wall of a quay goes down here. */
 const ABUTMENT_FOOT_M = 2.6
@@ -1517,6 +1532,14 @@ function streetTrack(placer: KitPlacer, x: number, z: number): [number, number] 
   return placer.surveyed?.(x, z)?.cover ? [Infinity, Infinity] : placer.track(x, z)
 }
 
+/** No pier or bank wall stands here: a track or its ballast is too near. */
+function besideRails(placer: KitPlacer, ex: KitExclusion, x: number, z: number): boolean {
+  const [ga, gl] = placer.track(x, z)
+  return Math.abs(gl) < TRACK_CLEAR_M ||
+    ex.ballast.some((b) => ga > b.along0 - 2 && ga < b.along1 + 2 && gl > b.left0 - 2.2 && gl < b.left1 + 2.2) ||
+    ex.rails.some((r) => ga > r.along0 - 2 && ga < r.along1 + 2 && Math.abs(gl - r.left) < TRACK_CLEAR_M)
+}
+
 function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPath[], maxDistM: number, step: number, opts?: RibbonOptions): Generator<void, void, void> {
   const corridorStep = opts?.corridorStep ?? step
   const emitSkirts = Boolean(opts?.skirts)
@@ -1524,7 +1547,7 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
   const concreteCol = rgb(BRIDGE_CONCRETE_COLOUR)
   const soffitCol = rgb(BRIDGE_SOFFIT_COLOUR)
   let work = 0
-  for (const { pts, bands, mark, noBallastCut, dyAt, isBridge, isRailBridge, floorAt, joined } of paths) {
+  for (const { pts, bands, mark, noBallastCut, dyAt, isBridge, isRailBridge, floorAt, joined, deckY } of paths) {
     const deckDepth = floorAt ? CUTTING_DECK_DEPTH_M : BRIDGE_DECK_DEPTH_M
     if (pts.length < 2) continue
     // The street behind a deck is a ramp or a fill: it goes on over the wide ballast areas of a yard.
@@ -1536,7 +1559,7 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
       const [a0, l0] = pts[i]
       const [a1, l1] = pts[i + 1]
       const segDist = Math.min(Math.hypot(a0, l0), Math.hypot(a1, l1))
-      const segStep = segDist <= ROAD_DETAIL_MAX_M ? step : corridorStep
+      const segStep = deckY ? DECK_PAINT_STEP_M : segDist <= ROAD_DETAIL_MAX_M ? step : corridorStep
       const n = Math.max(1, Math.ceil(Math.hypot(a1 - a0, l1 - l0) / segStep))
       for (let k = 0; k < n; k++) {
         dense.push([a0 + ((a1 - a0) * k) / n, l0 + ((l1 - l0) * k) / n])
@@ -1596,8 +1619,8 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
         const rx = cx - px * band.half, rz = cz - pz * band.half
         const gL = placer.ground(lx, lz)
         const gR = placer.ground(rx, rz)
-        const yL = Math.max(kitFlatY(gL, gl) + (floorAt ? 0 : dy), floor) + band.lift
-        const yR = Math.max(kitFlatY(gR, gl) + (floorAt ? 0 : dy), floor) + band.lift
+        const yL = (deckY?.(a, l) ?? Math.max(kitFlatY(gL, gl) + (floorAt ? 0 : dy), floor)) + band.lift
+        const yR = (deckY?.(a, l) ?? Math.max(kitFlatY(gR, gl) + (floorAt ? 0 : dy), floor)) + band.lift
         const toeYL = Math.min(gL.low - ROAD_SKIRT_BURY_M, yL - ROAD_SKIRT_MIN_DROP_M)
         const toeYR = Math.min(gR.low - ROAD_SKIRT_BURY_M, yR - ROAD_SKIRT_MIN_DROP_M)
         const dropL = Math.max(ROAD_SKIRT_MIN_DROP_M, yL - toeYL)
@@ -1702,7 +1725,7 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
           upTri(acc, pL, cR, cL)
           nextTop[bi] = { l: cL, r: cR, nx, ny, nz }
 
-          if (emitSkirts) {
+          if (emitSkirts && !deckY) {
             const elevatedDeck = (prev.deck || cur.deck) && Math.max(prev.dy, cur.dy) >= BRIDGE_PARAPET_MIN_DY_M
             if (elevatedDeck) {
               const segDist = Math.hypot(cur.cx, cur.cz)
@@ -1817,12 +1840,7 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
       }
     }
 
-    const onTrack = (x: number, z: number): boolean => {
-      const [ga, gl] = placer.track(x, z)
-      return opts?.overTrack?.(x, z) === true || Math.abs(gl) < TRACK_CLEAR_M ||
-        ex.ballast.some((b) => ga > b.along0 - 2 && ga < b.along1 + 2 && gl > b.left0 - 2.2 && gl < b.left1 + 2.2) ||
-        ex.rails.some((r) => ga > r.along0 - 2 && ga < r.along1 + 2 && Math.abs(gl - r.left) < TRACK_CLEAR_M)
-    }
+    const onTrack = (x: number, z: number): boolean => opts?.overTrack?.(x, z) === true || besideRails(placer, ex, x, z)
     if (emitSkirts && isBridge && !floorAt) {
       const high = (st: RibbonStation | undefined) => st !== undefined && !st.cut && st.dy >= BRIDGE_PARAPET_MIN_DY_M
       for (const [i, inward, runsOn] of [[0, 1, joined?.[0]], [stations.length - 1, -1, joined?.[1]]] as const) {
@@ -2156,7 +2174,7 @@ function solveRoadGraphElevations(
     const len = Math.hypot(dx, dy) || 1
     return [dx / len, dy / len]
   }
-  const traceApproach = (startEi: number, startEnd: 0 | 1, initDy: number): boolean => {
+  const traceApproach = (startEi: number, startEnd: 0 | 1, initDy: number, overTraffic: boolean): boolean => {
     if (initDy <= 0.05) return false
     let curEi = startEi
     let curEnd = startEnd
@@ -2180,11 +2198,18 @@ function solveRoadGraphElevations(
         if (dot > 0.45 && (!best || dot > best.dot)) best = { ...c, dot }
       }
       if (!best) break
-      linkedAny = true
       visited.add(best.ei)
       const nLen = edgeLens[best.ei]
-      if (nLen < 0.5) break
       const otherEnd: 0 | 1 = best.end === 0 ? 1 : 0
+      // A stub left by a junction setback is too short for a ramp: look past it, or let the bridge itself come down.
+      // Over a railway or a street the bridge keeps its height to the end.
+      if (nLen < 0.5) {
+        curEi = best.ei
+        curEnd = otherEnd
+        linkedAny ||= overTraffic
+        continue
+      }
+      linkedAny = true
       const hitsGroundJunction = edgeEndJunc[best.ei][otherEnd] >= 0 && !jMeta[edgeEndJunc[best.ei][otherEnd]].isBridge
       const needed = curDy / BRIDGE_MAX_RAMP_GRADE
       const runM = hitsGroundJunction || hop === 2 ? Math.min(nLen, needed) : Math.min(nLen, needed)
@@ -2223,8 +2248,8 @@ function solveRoadGraphElevations(
     const j1Bridge = j1 >= 0 && jMeta[j1].isBridge
     const pin0 = j0Bridge ? junctionDy[j0] : null
     const pin1 = j1Bridge ? junctionDy[j1] : null
-    const linked0 = !j0Bridge && traceApproach(ei, 0, raw0)
-    const linked1 = !j1Bridge && traceApproach(ei, 1, raw1)
+    const linked0 = !j0Bridge && traceApproach(ei, 0, raw0, isRailOrRoad)
+    const linked1 = !j1Bridge && traceApproach(ei, 1, raw1, isRailOrRoad)
     // Taper unlinked ground-meeting ends smoothly to 0 so water/terrain bridges arch gracefully from quay level.
     const taper0 = !j0Bridge && !linked0 && raw0 > 0.05 && (!isRailOrRoad || (b[3] / 10) > 2)
     const taper1 = !j1Bridge && !linked1 && raw1 > 0.05 && (!isRailOrRoad || len - (b[4] / 10) > 2)
@@ -3095,6 +3120,12 @@ function emitTurnHeads(heads: readonly { p: [number, number]; r: number; cls: nu
   }
 }
 
+function* layMappedDecks(decks: readonly MappedDeck[], kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc): Generator<void, void, void> {
+  const motorway = (d: MappedDeck) => kit.roads.some((row) => { const dec = decodeKitRoad(row); return dec.cls <= MOTORWAY_CLASS_MAX && outlineFromFlat(row, dec.coordOffset, 0.1).some(([a, l]) => d.contains(a, l)) })
+  yield* buildStays(decks, kit, placer, acc)
+  yield* buildMappedDecks(decks, kit, placer, acc, { paving: (d) => rgb(motorway(d) ? ASPHALT : DECK_PAVING_COLOUR), taper: motorway, concrete: rgb(BRIDGE_CONCRETE_COLOUR), soffit: rgb(BRIDGE_SOFFIT_COLOUR), blocked: (x, z) => besideRails(placer, ex, x, z) })
+}
+
 export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, maxDistM: number, opts?: BuildRoadsOptions): Generator<void, void, void> {
   const asphalt = rgb(ASPHALT)
   const rg = opts?.roadGraph ?? null, inYard = betweenTracks(kit, placer)
@@ -3111,9 +3142,12 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
         mark: ROAD_MARK_CODE + dec.cls
       }
     })
-    yield* ribbons(placer, ex, acc, paths, effMaxDist, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, inYard })
+    const decks = mappedDecks(kit, placer, [...paths, ...bridges])
+    const laid = layOnDecks(decks, paths, placer), laidFar = layOnDecks(decks, bridges, placer)
+    yield* layMappedDecks(decks, kit, placer, ex, acc)
+    yield* ribbons(placer, ex, acc, laid, effMaxDist, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, inYard })
     yield* ribbons(placer, ex, acc, crossingPaths(kit, roadJunctions(kit)), effMaxDist, ROAD_STEP_NEAR_M, { inYard })
-    if (omitCorridor) yield* ribbons(placer, ex, opts?.farCrossings ?? acc, bridges, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true })
+    if (omitCorridor) yield* ribbons(placer, ex, opts?.farCrossings ?? acc, laidFar, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true })
     return
   }
 
@@ -3184,7 +3218,8 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     yield* ribbons(placer, ex, opts.farCrossings ?? acc, farPaths, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_NEAR_M, skirts: true, rampSides: opts.rampSides, overTrack })
   }
 
-  if (omitCorridor) yield* ribbons(placer, ex, opts?.farCrossings ?? acc, farBridges, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true })
+  const mapped = mappedDecks(kit, placer, [...paths, ...farBridges])
+  if (omitCorridor) yield* ribbons(placer, ex, opts?.farCrossings ?? acc, layOnDecks(mapped, farBridges, placer), maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true })
 
   // 2. Preserve 2-10.5 km corridor roads from kit.roads outside ROAD_NEAR_MAX_M unless replaced by the Road Stage B2 terrain splat.
   if (maxDistM > ROAD_NEAR_MAX_M && !omitCorridor) {
@@ -3202,7 +3237,9 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     }
   }
 
-  yield* ribbons(placer, ex, acc, paths, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, rampSides: opts?.rampSides, overTrack, inYard })
+  const laid = layOnDecks(mapped, paths, placer)
+  yield* layMappedDecks(mapped, kit, placer, ex, acc)
+  yield* ribbons(placer, ex, acc, laid, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true, rampSides: opts?.rampSides, overTrack, inYard })
 
   const detours = trackDetours(edgePts, edgeDecs, junctionPolys, elev, decks?.junctionFloor, placer, ex)
   emitTurnHeads(detours.heads, placer, acc, Math.min(maxDistM, ROAD_NEAR_MAX_M))

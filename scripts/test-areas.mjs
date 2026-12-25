@@ -15,7 +15,7 @@ export const AREAS = {
     /^src\/generated\//, /^tools\/station-refs\//, /^tools\/station-packs\/track/, /^docs\/landscape\/stations\/osm\//
   ],
   roads: [
-    /^src\/world\/(crossings|WorldStreamer)\./, /^src\/world\/stations\/(leg\w+|houseFootprints|StationKitGeometry)\./,
+    /^src\/world\/(crossings|WorldStreamer)\./, /^src\/world\/stations\/(leg\w+|houseFootprints|mappedDecks|StationKitGeometry)\./,
     /^src\/world\/boston\/portland\/towns/, /^src\/generated\/.*(roads|towns)/,
     /^scripts\/lib\/roadMetrics/, /^tools\/station-refs\/lib\/(streets|kit)\./
   ],

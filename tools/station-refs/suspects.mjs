@@ -2,9 +2,9 @@
 /**
  * Finds the places of a station that are probably wrong, and shows each one beside a satellite picture of the same spot.
  *
- * usage: node tools/station-refs/suspects.mjs KIT_ID [--sheet DIR] [--reach METRES] [--kind KIND] [--limit N] [--port N]
+ * usage: node tools/station-refs/suspects.mjs KIT_ID [--sheet DIR] [--reach METRES] [--kind KIND] [--limit N] [--port N] [--at ALONG,LEFT ...] [--half METRES]
  *
- * It prints one row per suspect: number, kind, metres along and left of the stop, latitude and longitude, what it is.
+ * `--at` shows places of your own instead of the suspects, `--half` sets how much ground a picture shows. It prints one row per suspect: number, kind, metres along and left of the stop, latitude and longitude, what it is.
  * With --sheet it needs a fresh `npm run build`. Each picture shows the game from above, the game from the side, and the
  * satellite view, all north up and in one scale. The pictures are for the eye only: write them outside the repository.
  */
@@ -25,13 +25,12 @@ const HOUSE_ON_STREET_M = 4
 const PATH_CLASS = 8
 /** Suspects of one kind this near to each other are one place. */
 const SAME_PLACE_M = 45
-const HALF_M = 90
 const FOV = 50
 
 const args = process.argv.slice(2), id = args.find((a) => !a.startsWith('--') && !args[args.indexOf(a) - 1]?.startsWith('--'))
 const option = (name, or) => { const i = args.indexOf(`--${name}`); return i < 0 ? or : args[i + 1] }
 if (!id) throw new Error('usage: suspects.mjs KIT_ID [--sheet DIR] [--reach METRES] [--kind KIND] [--limit N] [--port N]')
-const reachM = Number(option('reach', 3_000)), sheetDir = option('sheet'), only = option('kind'), limit = Number(option('limit', 24))
+const HALF_M = Number(option('half', 90)), reachM = Number(option('reach', 3_000)), sheetDir = option('sheet'), only = option('kind'), limit = Number(option('limit', 24))
 if (sheetDir && !relative(ROOT, resolve(sheetDir)).startsWith('..')) throw new Error('Write the pictures outside the repository')
 
 const kit = JSON.parse(readFileSync(resolve(ROOT, `public/stations/${id}.json`), 'utf8'))
@@ -44,7 +43,8 @@ const stopS = net.getStationStopS(net.getStationIndexById(id))
 // The kit of Boston starts at the platform, the train stops beside it: [left, along] of the kit in the frame of the stop.
 const { Vector3 } = await import('three'), { southOrigin } = await facts.load('/src/world/boston/ProvidenceApproach.ts')
 const own = frame === mapped ? null : (({ x, z }) => [x, z])(southOrigin(new Vector3(), new Vector3(1, 0, 0)))
-const found = find()
+const places = args.flatMap((a, i) => a === '--at' ? [args[i + 1].split(',').map(Number)] : [])
+const found = places.length ? places.map((at) => ({ kind: 'place', at, what: 'your place' })) : find()
 await facts.close()
 found.forEach((f, i) => console.log(`${String(i + 1).padStart(3)}  ${f.kind.padEnd(16)} ${String(Math.round(f.at[0])).padStart(6)} ${String(Math.round(f.at[1])).padStart(6)}  ${latLon(f.at).map((v) => v.toFixed(5)).join(',')}  ${f.what}`))
 console.log(`${found.length} suspects at ${id}`)

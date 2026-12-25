@@ -1,0 +1,55 @@
+{
+ "id": "boston-south",
+ "source": "OpenStreetMap contributors via the Overpass API",
+ "attribution": "© OpenStreetMap contributors",
+ "license": "ODbL 1.0",
+ "licenseUrl": "https://opendatacommons.org/licenses/odbl/",
+ "copyrightUrl": "https://www.openstreetmap.org/copyright",
+ "frame": {
+  "origin": [
+   42.350237497326056,
+   -71.05593643843679
+  ],
+  "travelBearingDeg": 20.321733073042733
+ },
+ "decks": [
+  {
+   "id": "way/858275980",
+   "layer": 1,
+   "local": [
+    [
+     -332.2,
+     -145
+    ],
+    [
+     -492.6,
+     -128.9
+    ],
+    [
+     -505.8,
+     -111.3
+    ],
+    [
+     -527.2,
+     -83.7
+    ],
+    [
+     -473.2,
+     -89.8
+    ],
+    [
+     -465.2,
+     -99
+    ],
+    [
+     -457.6,
+     -108.3
+    ],
+    [
+     -346,
+     -119.5
+    ]
+   ]
+  }
+ ]
+}

@@ -17,6 +17,8 @@
 //   rails: OSM railway tracks (not tram, not disused) [x0, y0, ...] decimetres
 //   railMouths: ends of rails rows [row, 0 first or 1 last point] where the track goes into a tunnel
 //   railDecks: rails rows on a long railway bridge [row, m to the nearest abutment from its first and its last point, then per abutment x, y in decimetres and its share of the ground level at the two points in 1/1000]
+//   decks: outlines of wide road bridges from osm/<id>.decks.json [x0, y0, ...] decimetres
+//   stays: cable-stayed bridge from the same file {aboveM, cables per side, reachM, towers [x0, y0, ...] decimetres}
 //   railUse: per rails row 0 running line, 1 yard or siding (trains may stand there), 2 crossover or spur
 //   railM: radius (m) to which the tracks beside the real line go on past the city disk
 //   tram: OSM tram lines outside tunnels, from streets/<id>.json [x0, y0, ...] decimetres
@@ -28,6 +30,7 @@
 //   ct: corridor 250 m tiles [i, j, footprintPct]; corridor roads, water and green join roads, water and green
 //   rM: radius (m) to which roads, water and city ground are drawn (2 km without a corridor)
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { deckFields } from './decks.mjs'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
 import { expectedWidthM } from '../../../scripts/lib/roadMetrics.mjs'
@@ -279,7 +282,9 @@ export function simplifyRing(pts, tol) {
   dpOpen(loop, far, n, tol, keep)
   const out = []
   for (let i = 0; i < n; i++) if (keep[i]) out.push(pts[i * 2], pts[i * 2 + 1])
-  return out.length >= 6 ? out : pts
+  const corners = new Set()
+  for (let i = 0; i < out.length; i += 2) corners.add(`${out[i]},${out[i + 1]}`)
+  return corners.size >= 3 ? out : pts
 }
 
 const BUILT_TILE_MIN_PCT = 4
@@ -642,6 +647,7 @@ export function writeKit(id, osmDir, outDir) {
   if (mouths.length) kit.railMouths = mouths
   const decks = railDecksOf(osm)
   if (decks.length) kit.railDecks = decks
+  Object.assign(kit, deckFields(id, osmDir))
   if (osm.railsLineM) kit.railM = osm.railsLineM
   const out = join(outDir, `${id}.json`)
   keepAdded(kit, existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : null)
