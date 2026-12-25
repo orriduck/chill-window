@@ -50,6 +50,8 @@ export interface KitTrackResult {
   sleepers: SleeperGrid
   /** Track, distance along it, side: places where a track shares the sleepers of a fixed one. */
   joins: Float64Array
+  /** Track, distance along it, side: the frogs of the switches on a fixed track. */
+  switches: Float64Array
   /** Rail-top height of every node that is not of a fixed track. */
   heights: Float64Array
   bedM: number
@@ -169,6 +171,7 @@ export function* layKitTracks(input: KitTrackInput): Generator<void, KitTrackRes
     sleepers: input.sleepers ? (track) => (track < fixed || lineM < SLEEPER_3D_MAX_M ? poses : null) : undefined
   })
   const sites = networkSwitches(net, (track, n) => beside[first[track] + (n === tracks[track].nodes[0] ? 0 : tracks[track].nodes.length - 1)] < SWITCH_MAX_M)
+  const switches = Float64Array.from(sites.filter((site) => site.on < fixed).flatMap((site) => [site.on, site.onAlong, site.branchSign]))
   let siteTris = 0
   for (const site of sites) {
     yield
@@ -186,7 +189,7 @@ export function* layKitTracks(input: KitTrackInput): Generator<void, KitTrackRes
   const sleepers = sleeperGrid(poses.data)
   const ground = input.onGround && (yield* yardGroundMap(groundPaths(input)))
   yield
-  return { ground, beds: beds.done(), rails: steel === beds ? [] : steel.done(), sleepers, joins: Float64Array.from(joins), heights, bedM, rail3dM, sites: sites.length, siteTris }
+  return { ground, beds: beds.done(), rails: steel === beds ? [] : steel.done(), sleepers, joins: Float64Array.from(joins), switches, heights, bedM, rail3dM, sites: sites.length, siteTris }
 }
 
 function groundPaths({ counts, nodes, onGround }: KitTrackInput): Float64Array[] {
@@ -198,6 +201,6 @@ function groundPaths({ counts, nodes, onGround }: KitTrackInput): Float64Array[]
   })
 }
 
-export function trackBuffers({ beds, rails, sleepers, joins, heights, ground }: KitTrackResult): ArrayBuffer[] {
-  return [...[...beds, ...rails].flatMap((p) => [p.pos, p.nrm, p.tint, p.span, p.idx]), sleepers.src, joins, heights, ...(ground ? [ground] : [])].map((a) => a.buffer as ArrayBuffer)
+export function trackBuffers({ beds, rails, sleepers, joins, switches, heights, ground }: KitTrackResult): ArrayBuffer[] {
+  return [...[...beds, ...rails].flatMap((p) => [p.pos, p.nrm, p.tint, p.span, p.idx]), sleepers.src, joins, switches, heights, ...(ground ? [ground] : [])].map((a) => a.buffer as ArrayBuffer)
 }

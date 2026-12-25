@@ -7,6 +7,7 @@ import { withoutLeftPair, yardRails } from '../../../tools/station-refs/lib/yard
 import { getStationIndexById, getStationStopS } from '../../world/GlobalRailNetwork'
 import { createAuditRig, settleAuditRig } from '../../world/regions/RegionWorldAudit'
 import { makePlacer, stationExclusion } from '../../world/stations/StationSurroundings'
+import { LineJoins } from '../../world/lineJoins'
 import { SleeperPoses } from '../../world/trackGeometry'
 import { buildRails, newAcc } from '../../world/stations/StationKitGeometry'
 import { type KitTrackGraph, gameTracksAt } from '../../world/stations/kitTrackGraph'
@@ -24,6 +25,7 @@ describe.each(['zurich-hb'])('yard throat at %s', (id) => {
   const kit = JSON.parse(readFileSync(`public/stations/${id}.json`, 'utf8'))
   const graph = { runs: [], buffers: [], stats: null } as unknown as KitTrackGraph
   const sleepers = new SleeperPoses()
+  const joins = new LineJoins()
   let placer: ReturnType<typeof makePlacer>
   let ex: ReturnType<typeof stationExclusion>
   let cars: YardTrainCar[]
@@ -38,8 +40,21 @@ describe.each(['zurich-hb'])('yard throat at %s', (id) => {
     settleAuditRig(rig, stop)
     placer = makePlacer(rig.spline, rig.surface, stop, rig.spline.sampleLocal(stop).worldPos.clone())
     ex = stationExclusion(id, stop)
-    finish(buildRails(kit, placer, ex, newAcc(), 2000, undefined, graph, { rail3dAcc: newAcc(), sleepers }))
+    finish(buildRails(kit, placer, ex, newAcc(), 2000, undefined, graph, { rail3dAcc: newAcc(), sleepers, joins }))
     cars = finish(placeYardTrains(kit.railUse, graph, ex))
+  })
+
+  it('knows the switches under the train: at each one another track is half a gauge away', () => {
+    expect(joins.switches.length).toBeGreaterThan(20)
+    for (const { s } of joins.switches) {
+      const p = rig.spline.sampleLocal(s).worldPos, at = rig.spline.sampleLocal(stop).worldPos
+      const x = p.x - at.x, z = p.z - at.z
+      const near = graph.runs.flatMap((r) => r.pts.slice(1).map((b, i) => {
+        const a = r.pts[i], dx = b.x - a.x, dz = b.z - a.z, t = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz || 1)))
+        return Math.hypot(a.x + dx * t - x, a.z + dz * t - z)
+      }))
+      expect(near.some((d) => d > 0.4 && d < 2.2), `${s - stop}`).toBe(true)
+    }
   })
 
   it('stands trains only on yard tracks, clear of every game track', () => {

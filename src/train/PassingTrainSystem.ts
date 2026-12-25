@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { terminusFoldNear } from '../world/terminus'
+import type { PassingEncounter } from '../audio/passingTrain'
 import type { StationPhase } from '../store/trainStore'
 import { WorldSpline, distanceToNearestStation, evaluateTrack2LateralOffset } from '../world/WorldSpline'
 import { BOGIE_OFFSET_Z, CARRIAGE_LENGTH_M, CARRIAGE_PITCH_M } from './CarriageBuilder'
@@ -34,13 +35,6 @@ export interface PassingTrainRegionContext {
   continentBand?: string | null
 }
 
-export interface PassingTrainUpdateResult {
-  active: boolean
-  headS: number
-  triggeredWhoosh: boolean
-  whooshIntensity: number
-}
-
 export interface PassingTrainStateSnapshot {
   active: boolean
   headS: number
@@ -48,7 +42,6 @@ export interface PassingTrainStateSnapshot {
   carCount: number
   drawCallCount: number
   encountersCompleted: number
-  whooshesTriggered: number
   modelId: TrainModelId
   modelName: string
   operator: string
@@ -74,11 +67,10 @@ export class PassingTrainSystem {
   private headS = 0
   /** The way of the player's train when this one came: it runs against it. */
   private way: 1 | -1 = 1
-  private whooshFiredThisPass = false
   private cooldownSec = 26 // First encounter arrives ~26s into open mainline cruise, then 35-50s
   private seedState = 0x51a7c3
   private encountersCompleted = 0
-  private whooshesTriggered = 0
+  private readonly encounter: PassingEncounter = { active: false, noseM: 0, tailM: 0, sideM: 0, awayM: 0, speedMs: PASSING_TRAIN_SPEED_MS, carM: CARRIAGE_PITCH_M }
 
   // Zero-GC scratch objects
   private readonly tmpFront = new THREE.Vector3()
@@ -179,7 +171,6 @@ export class PassingTrainSystem {
       carCount: PASSING_TRAIN_CAR_COUNT,
       drawCallCount: this.active && set ? set.lead.length + set.coach.length + set.rear.length : 0,
       encountersCompleted: this.encountersCompleted,
-      whooshesTriggered: this.whooshesTriggered,
       modelId: spec.id,
       modelName: spec.displayName,
       operator: spec.operator,
@@ -192,7 +183,6 @@ export class PassingTrainSystem {
   public reset(cooldownSec = 28): void {
     this.active = false
     this.headS = 0
-    this.whooshFiredThisPass = false
     this.cooldownSec = cooldownSec
     this.group.visible = false
   }
@@ -213,7 +203,6 @@ export class PassingTrainSystem {
     this.active = true
     this.way = spline.heading
     this.headS = trainS + this.way * leadAheadM
-    this.whooshFiredThisPass = leadAheadM < 18
     this.group.visible = true
     this.viewFrustum = null
     this.updateTransforms(spline)
@@ -226,10 +215,8 @@ export class PassingTrainSystem {
     playerSpeedMs: number,
     stationPhase: StationPhase,
     region?: PassingTrainRegionContext | null
-  ): PassingTrainUpdateResult {
+  ): void {
     this.viewFrustum = null
-    let triggeredWhoosh = false
-    let whooshIntensity = 0
 
     if (!this.active && region) {
       this.setRegionContext(region)
@@ -252,26 +239,13 @@ export class PassingTrainSystem {
           this.active = true
           this.way = spline.heading
           this.headS = trainS + this.way * PASSING_TRAIN_SPAWN_AHEAD_M
-          this.whooshFiredThisPass = false
           this.group.visible = true
         }
       }
     }
 
     if (this.active) {
-      const prevHeadS = this.headS
       this.headS -= this.way * PASSING_TRAIN_SPEED_MS * Math.max(0, dt)
-
-      // Fire Doppler aerodynamic whoosh right as the oncoming nose sweeps past the player's carriage (+18m)!
-      const passThresholdS = trainS + this.way * 18.0
-      if (!this.whooshFiredThisPass && this.way * (prevHeadS - passThresholdS) >= 0 && this.way * (this.headS - passThresholdS) <= 0) {
-        this.whooshFiredThisPass = true
-        this.whooshesTriggered += 1
-        triggeredWhoosh = true
-        const closingKmh = playerSpeedMs * 3.6 + PASSING_TRAIN_SPEED_KMH
-        whooshIntensity = THREE.MathUtils.clamp(closingKmh / 350, 0.72, 1.25)
-      }
-
       const tailS = this.headS + this.way * (PASSING_TRAIN_CAR_COUNT - 1) * CARRIAGE_PITCH_M
       if (this.way * (tailS - trainS) < -PASSING_TRAIN_DESPAWN_BEHIND_M) {
         this.active = false
@@ -282,13 +256,17 @@ export class PassingTrainSystem {
         this.updateTransforms(spline)
       }
     }
+  }
 
-    return {
-      active: this.active,
-      headS: this.headS,
-      triggeredWhoosh,
-      whooshIntensity
-    }
+  /** Where the train is for a rider at `riderS`. */
+  public encounterFor(riderS: number, awayM: number): PassingEncounter {
+    const e = this.encounter
+    e.active = this.active
+    e.noseM = this.way * (this.headS - riderS) - CARRIAGE_LENGTH_M / 2
+    e.tailM = e.noseM + (PASSING_TRAIN_CAR_COUNT - 1) * CARRIAGE_PITCH_M + CARRIAGE_LENGTH_M
+    e.sideM = this.way * evaluateTrack2LateralOffset(riderS)
+    e.awayM = awayM
+    return e
   }
 
   private sampleTrack2Bogie(spline: WorldSpline, s: number, out: THREE.Vector3): THREE.Vector3 {

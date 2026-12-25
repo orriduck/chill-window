@@ -36,6 +36,7 @@ export function* trackMeshSteps(name: string, paths: readonly (readonly TrackPat
   const net = new TrackNetwork([...(options.fixed ?? []).map((path) => ({ nodes: trackNodes(path).map((n) => ({ ...n, along: n.along + phase })), fixed: true })), ...paths.map((path) => ({ nodes: trackNodes(path) }))])
   yield* net.lay({ sink: () => sink, rails: () => (options.rails === false ? null : sink), sleepers: () => poses, joined: (track, along, left) => options.joins?.add(along - phase + (options.fixedFromS ?? 0), track > 0, left) })
   if (options.rails !== false) for (const site of networkSwitches(net)) {
+    if (options.fixed?.length && site.on === 0) options.joins?.switches.push({ s: site.onAlong - phase + (options.fixedFromS ?? 0), side: site.branchSign })
     emitTurnoutHardware(site, { quad: (a, b, c, d, n) => sink.quad('railSide', [a, b, c, d], [n, n, n, n], [[0, 0], [0, 0], [0, 0], [0, 0]]) })
     yield
   }

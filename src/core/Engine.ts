@@ -3041,7 +3041,7 @@ export class Engine {
       pidRoute: this.pidRouteScratch
     })
     const nearestCorridor = getNearestStationAtDistance(snap.s).station
-    const passingRes = this.passingTrain.update(
+    this.passingTrain.update(
       this.spline,
       snap.s,
       dt,
@@ -3052,16 +3052,12 @@ export class Engine {
         continentBand: nearestCorridor.continentBand
       }
     )
-    if (passingRes.triggeredWhoosh) {
-      this.soundscape.triggerPassingWhoosh('oncoming-train', passingRes.whooshIntensity)
-    }
     const tTrain1 = performance.now()
 
     // 5. Update CameraRig (with terrain clearance & tunnel-envelope protection)
     this.cameraRig.update(
       dt,
       this.elapsed,
-      snap.speedMs,
       this.consist,
       this.spline,
       snap.s,
@@ -3154,9 +3150,12 @@ export class Engine {
     audioMotion.distanceToNextStationM = snap.distanceToNextStationM
     audioMotion.stationDistanceM = this.stationMotion.distanceToNearestStop()
     audioMotion.curvature = focusSmp.curvature
-    audioMotion.trainHeadingRad = focusSmp.heading
+    audioMotion.trainHeadingRad = focusSmp.heading + (this.spline.heading < 0 ? Math.PI : 0)
     const view = this.cameraRig.camera.matrixWorld.elements
     audioMotion.viewHeadingRad = Math.atan2(-view[8], -view[10])
+    const riderS = this.consist.carArcS(snap.s, this.consist.getCarriageIndex(store.activeCarriage))
+    audioMotion.passing = this.passingTrain.encounterFor(riderS, renderedCameraMode === 'window' ? 0 : this.cameraRig.camera.position.distanceTo(activeCarPose.cabinCenter))
+    audioMotion.switchHit = this.consist.switchHit
     this.soundscape.update(audioMotion)
 
     // 7b. Real passing-object aerodynamic Doppler impulses driven by live world geometry
@@ -3976,7 +3975,6 @@ export class Engine {
         this.cameraRig.update(
           0,
           this.elapsed,
-          snap.speedMs,
           this.consist,
           this.spline,
           snap.s,

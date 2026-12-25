@@ -29,7 +29,6 @@ export {
   PASSING_TRAIN_SPEED_MS,
   PassingTrainSystem,
   type PassingTrainStateSnapshot,
-  type PassingTrainUpdateResult
 } from '../train/PassingTrainSystem'
 
 export {

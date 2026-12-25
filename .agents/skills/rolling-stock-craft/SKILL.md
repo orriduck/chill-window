@@ -55,7 +55,7 @@ Lights, seats, coffee, journal, window blinds, berth curtains, compartment doors
 
 ## Stage 5b — Secondary motion: formulas, no physics engine
 
-**State: planned.** Today the car body rolls by a sine of the clock (`swayPhase` in `src/train/TrainConsist.ts`), the drink in the cup does not move, and the blinds have no cord. No formula below is in the code yet.
+**State: the car body is built, the rest is planned.** `src/train/bodyMotion.ts` holds the spring for roll and heave and every number to tune it. It takes the uneven track (a wave over route metres) and a kick from each bogie at a real switch (`src/world/lineSwitches.ts`). Lean in a curve, pitch, the drink in the cup and the cord of a blind are not in the code yet.
 
 - **No rigid-body engine, in WASM or JavaScript:** no Bullet or `ammo.js`, no Cannon, no Rapier. Each costs download size and frame time, and gives another ride each time.
 - Only three kinds of motion, and each one has a small formula:
@@ -69,9 +69,9 @@ Lights, seats, coffee, journal, window blinds, berth curtains, compartment doors
 - **Input is `StationMotion` and the curvature of `WorldSpline`,** never the clock or `Math.random()`. The same ride gives the same movement.
 - Step at a fixed 1/90 s inside the frame, 5 steps at most. Then 45 fps and a slow frame give the same result. After a jump, a pause or a new origin, set the state to rest.
 - Speed and curvature jump at some joins of the line. Limit the force before the spring, or the car kicks.
-- **The camera takes the same roll as the car.** Otherwise the cabin swims around the rider. Keep the roll under 0.6°, and stop it for `prefers-reduced-motion`.
+- **The camera takes the same roll as the car** (`rollWithCar` in `CameraRig.ts`), whichever way the rider looks. Otherwise the cabin swims around the rider. Never add a movement to the camera alone. Keep the roll under 0.6°, and stop it for `prefers-reduced-motion`.
 - No new object per frame, no light, no new shader. One matrix or one uniform for each part. The clearance box of the train (`npm run packs:bake`) still holds at full roll.
-- **Replace, do not add.** The PR that brings the spring deletes `swayPhase` and the fixed transform of each part it moves. No switch between old and new.
+- **Replace, do not add.** A PR that brings a spring deletes the fixed transform of each part it moves. No switch between old and new.
 
 ## Stage 6 — Build, Content-Hash & Static CI Gates
 

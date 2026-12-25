@@ -8,6 +8,7 @@ import {
 } from '../../audio/Soundscape'
 import { resolveSpaceWeights } from '../../audio/acousticSpaces'
 import { BodyCreaks, CREAK_CAUSE_GAP_SEC } from '../../audio/bodyCreaks'
+import { resolvePassingSound } from '../../audio/passingTrain'
 import { resolveRainOnGlass } from '../../audio/rainOnGlass'
 import { stationPresence } from '../../audio/stationAmbience'
 import { loadPersistedJourneyProgress, savePersistedJourneyProgress } from '../../store/trainStore'
@@ -18,6 +19,7 @@ interface FakeAudioParam {
   linearRampToValueAtTime: (v: number, t: number) => void
   exponentialRampToValueAtTime: (v: number, t: number) => void
   setTargetAtTime: (v: number, t: number, tc: number) => void
+  cancelScheduledValues: (t: number) => void
   history: Array<{ op: string; value: number; time: number }>
 }
 
@@ -40,7 +42,8 @@ function createFakeParam(initial = 0): FakeAudioParam {
     setTargetAtTime(v: number, t: number) {
       param.value = v
       param.history.push({ op: 'target', value: v, time: t })
-    }
+    },
+    cancelScheduledValues() {}
   }
   return param
 }
@@ -165,6 +168,7 @@ class FakeAudioContext {
   public createBufferSource() {
     const src = Object.assign(new FakeAudioNode(), {
       buffer: null as unknown,
+      playbackRate: createFakeParam(1),
       loop: false,
       startedAt: null as number | null,
       stoppedAt: null as number | null,
@@ -425,16 +429,47 @@ describe('what the rider hears of the place', () => {
     expect(stationPresence({ ...cruise, stationDistanceM: 500, speedKmh: 40 })).toBe(0)
   })
 
-  it('goes silent with the rails slider: rain and platform too', async () => {
+  it('hears a passing train come high from one side and go low to the other, softer behind the windows', () => {
+    const at = (noseM: number, p: Partial<TrainAudioMotion> = {}) => resolvePassingSound(
+      { ...cruise, trainHeadingRad: 0, viewHeadingRad: -Math.PI / 2, ...p },
+      { active: true, noseM, tailM: noseM + 169, sideM: 4.2, awayM: 0, speedMs: 46, carM: 18.85 },
+      { doppler: 1, roar: 0, air: 0, pan: 0, thump: 0 }
+    )
+    const [coming, beside, leaving] = [at(200), at(-80), at(-369)]
+    // 180 against 165 km/h: (343 + 50) / (343 - 46) and (343 - 50) / (343 + 46).
+    expect(coming.doppler).toBeCloseTo(1.323, 2)
+    expect(beside.doppler).toBeCloseTo(1, 5)
+    expect(leaving.doppler).toBeCloseTo(0.753, 2)
+    expect(at(200, { speedKmh: 40 }).doppler).toBeLessThan(coming.doppler)
+    expect(coming.pan).toBeLessThan(-0.5)
+    expect(leaving.pan).toBeGreaterThan(0.5)
+    expect(beside.roar).toBeGreaterThan(coming.roar * 3)
+    expect(beside.thump).toBeLessThan(at(-80, { cameraMode: 'exterior' }).thump)
+    expect(beside.thump).toBeGreaterThan(at(-80, { viewHeadingRad: Math.PI / 2 }).thump)
+  })
+
+  it('knocks once for each bogie that meets a switch', async () => {
+    vi.useFakeTimers()
+    const { getLastCtx } = installFakeWebAudio()
+    const s = new Soundscape()
+    await s.unlockAndUnmute(0.76, 0.56)
+    for (const switchHit of [0, 1, 0, 0, 1, 0]) {
+      getLastCtx()!.currentTime += 0.12
+      s.update({ ...cruise, switchHit })
+    }
+    expect(s.getTopologyDiagnostics().switchCount).toBe(2)
+    s.dispose()
+  })
+
+  it('goes silent with the rails slider: rain, platform and a passing train too', async () => {
     vi.useFakeTimers()
     const { getLastCtx } = installFakeWebAudio()
     const s = new Soundscape()
     await s.unlockAndUnmute(0, 0.56)
     s.update({ ...cruise, weather: 'rain', stationDistanceM: 0, speedKmh: 0, doorOpenProgress: 1 })
-    const rain = getLastCtx()!.createdPanners.at(-1)!
-    const bus = rain.connections[0] as FakeAudioNode & { gain: FakeAudioParam }
+    const buses = getLastCtx()!.createdPanners.slice(-2).map((pan) => pan.connections[0] as FakeAudioNode & { gain: FakeAudioParam })
     expect(s.getTopologyDiagnostics().rainPatterGain).toBeGreaterThan(0)
-    expect(bus.gain.value).toBe(0)
+    expect(buses.map((bus) => bus.gain.value)).toEqual([0, 0])
     s.dispose()
   })
 })

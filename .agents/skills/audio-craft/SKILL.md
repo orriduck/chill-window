@@ -1,21 +1,11 @@
 ---
 name: audio-craft
-description: Rules for every sound of Chill Window - train bed, spaces (tunnel, viaduct, canopy), rain on glass, car-body creaks, station ambience, chimes, foley and background music. Load it before you add, change, tune or judge anything in src/audio/ or the signals that Engine.ts sends to it.
+description: Rules for every sound of Chill Window - train bed, spaces (tunnel, viaduct, canopy), rain on glass, car-body creaks, passing trains, switches, station ambience, chimes, foley and background music. Load it before you add, change, tune or judge anything in src/audio/ or the signals that Engine.ts sends to it.
 ---
 
 # Audio craft
 
 The rider sits in a closed, quiet cabin. Sound must tell where the train is and never ask for attention. When you doubt a level, take the lower one.
-
-**Status.** Rows marked *#588* come with the audio pilot. Until it is merged, `main` has the old state in the last column.
-
-| Rule | State | Before |
-| --- | --- | --- |
-| Spaces by impulse response | *#588* | Noise through a 112 Hz band-pass (84 Hz under the sea) and a lower cabin low-pass in tunnels |
-| Car-body creaks | *#588* | None |
-| Rain follows speed and wind | *#588* | One fixed band, mono, behind the 840 Hz cabin filter |
-| Station ambience | *#588* | None |
-| Silent start, entry click, two sliders | On `main` | |
 
 ## File map
 
@@ -24,6 +14,8 @@ The rider sits in a closed, quiet cabin. Sound must tell where the train is and 
 | `src/audio/Soundscape.ts` | The node graph, `update()` once per frame, the 2.5 s look-ahead scheduler, chimes, foley, music |
 | `src/audio/audioEntryControl.ts` | The entry click, `?mute=1`, sliders that try again after a refused start |
 | `src/audio/radioChannels.ts` | On-demand background music track list (`Glass and Iron`) |
+| `src/audio/acousticSpaces.ts`, `bodyCreaks.ts`, `rainOnGlass.ts`, `stationAmbience.ts`, `passingTrain.ts`, `switchKnock.ts` | One sound source each |
+| `src/world/lineSwitches.ts` | The switches under the train, by route metre |
 | `src/core/Engine.ts` | Fills one reused `TrainAudioMotion` per frame. The only place that reads the world for sound |
 | `src/stations/StationMotion.ts` | Speed, acceleration, phase, distance to the stop |
 
@@ -44,7 +36,7 @@ A tunnel is heard through its echo. Do not imitate one with a resonant filter, a
 
 - One wet bus. One short, seeded impulse response for each of `tunnel`, `viaduct` and `canopy`. `open` is the dry sound alone.
 - **One `ConvolverNode` holds one response, and a new `buffer` on a sounding node clicks.** So each response has its own node, and the sends in front of them crossfade. All three return on the shared wet bus.
-- The weights come from the world: tunnel, bridge, snow shed, distance to the platform. On a measured line `viaductFactor` is always 0: its bridges are in the crossing data (`bridgeUnderLine()` in `src/world/crossings.ts`, *#588*). A closer space takes the weight first: tunnel, then canopy, then viaduct. The sum never passes 1.
+- The weights come from the world: tunnel, bridge, snow shed, distance to the platform. On a measured line `viaductFactor` is always 0: its bridges are in the crossing data (`bridgeUnderLine()` in `src/world/crossings.ts`). A closer space takes the weight first: tunnel, then canopy, then viaduct. The sum never passes 1.
 - Send the outside train sounds only. Music, HVAC and foley stay dry: they are in the cabin.
 - The wet bus returns **before** the cabin low-pass. In the cabin the echo is dull, outside it is clear.
 - Keep a response under 1.6 s, and the time to make all of them under 30 ms: they are made inside the entry click.
@@ -56,7 +48,7 @@ A tunnel is heard through its echo. Do not imitate one with a resonant filter, a
 - Use the *change* of `speed² × curvature`. A long, even curve is silent.
 - Band-pass 180 to 900 Hz, 40 to 160 ms, its peak about as high as the mean level of the ride. A fixed level does not work: heard at a stand, it is lost at 180 km/h. A rider should notice it at the third one, not at the first.
 - One shared gap for all causes, plus a longer gap for each cause. Vary pitch, length and side from a seed. Two equal creaks in a row sound like a fault. The ride from Zürich to Salzburg gives about one in five minutes.
-- **There is no list of switch positions by route metre.** `networkSwitches()` finds them inside the track tool, at laying time. Until the track tool gives such a list, the switch cause is the rail clack in the station throat. Do not write a second list by hand.
+- The switch cause is a real switch (section 6), never the distance to a station.
 
 ## 4. Rain on glass
 
@@ -72,7 +64,22 @@ A tunnel is heard through its echo. Do not imitate one with a resonant filter, a
 - It follows distance, speed and door state together. A train that passes at speed must not hear it.
 - No speech, no announcement, no recorded crowd.
 
-## 6. Never break
+## 6. Switches
+
+- `switchCrossed()` in `src/world/lineSwitches.ts` gives the switch between two route metres. The track tool fills the list when it lays a station kit, a piece of the line or a Portland stop. Do not write a second list by hand.
+- One knock for each bogie of the rider's car, at the frog. The same event moves the car body (`src/train/bodyMotion.ts`), so sound and shake cannot part.
+- For 0.1 s it is 7 to 9 dB over the ride. A slow train is softer.
+- **Not known:** inside New York Penn and Boston South (one model each, no track data), and on open line outside the station kits. Nothing sounds there. Do not guess a place.
+
+## 7. Passing train
+
+- Pitch is `(c + own * cos) / (c - other * cos)`, from the two speeds and the line from the rider to the nearest part of the train. Do not draw a pitch curve by hand.
+- The nose sounds first, then the cars alongside at their true pitch, then the tail. So a slow meeting takes longer by itself.
+- Air noise and the two pressure waves (nose, tail) grow with the square of the closing speed. The waves fall with the square of the distance.
+- Pan against the view, like rain. Sealed windows take about half; a rider who looks to the other side hears less.
+- The level needs a new frame every 0.3 s. Without one (a hidden tab) it fades, so a train never hangs beside the rider.
+
+## 8. Never break
 
 - **Silent before the entry click.** No sound, and no unlocked context, before it. `src/__tests__/core/mutedPreview.test.ts` guards it.
 - `?mute=1` never makes an `AudioContext`.
@@ -100,6 +107,6 @@ npm run typecheck && npm run build && npm run check:budgets
 
 ## Open gaps
 
-- A route list of switches from the track tool.
+- Switches inside Penn and Boston South, and on open line outside the station kits.
 - A wind signal in the weather.
 - Curvature and bridges on the line to Portland.
