@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { TOWNS } from '../../generated/lines/zurich-sargans/towns'
 import { LegTowns, decodeTowns } from '../../world/stations/LegTowns'
+import { makePlacer } from '../../world/stations/StationSurroundings'
 import { setStationKitTerrain } from '../../world/stations/stationKits'
 import { buildRingB, newAcc, type KitPlacer, type StationKitData } from '../../world/stations/StationKitGeometry'
 import { getStationIndexById, getStationStopS } from '../../world/GlobalRailNetwork'
@@ -133,5 +134,18 @@ describe('measured land beside the open line Zürich-Sargans', () => {
     } finally {
       setStationKitTerrain('test-late-terrain', null)
     }
+  })
+
+  it('drops Ring D towers that land in an open-line river or curl-back bend while keeping valid skyline towers', () => {
+    const pennS = getStationStopS(getStationIndexById('new-york-penn'))
+    const { spline, surface } = ground(pennS)
+    const anchor = spline.sampleLocal(pennS).worldPos.clone()
+    const placer = makePlacer(spline, surface, pennS, anchor)
+    const toLocal = (along: number, left: number) => [placer.fx * along + placer.lx * left, placer.fz * along + placer.lz * left] as const
+    // Lower Manhattan towers (d[104], d[120]) curl back into poughkeepsie-penn's Hudson River at km 108.7.
+    expect(placer.farBlocked!(...toLocal(727, -3736), Math.hypot(727, -3736))).toBe(true)
+    expect(placer.farBlocked!(...toLocal(813, -3823), Math.hypot(813, -3823))).toBe(true)
+    // Midtown skyline tower (d[92]) stays on Manhattan.
+    expect(placer.farBlocked!(...toLocal(47, 2039), Math.hypot(47, 2039))).toBe(false)
   })
 })

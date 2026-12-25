@@ -79,7 +79,8 @@ import { viaductDeck } from './viaduct'
 import { WIRE_FADE_END_M, createCatenaryWireMaterial, wirePxScale } from '../trackside/catenaryWire'
 import { createStreetPropGeometries, streetPropColourHex } from './streetPropGeometry'
 import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
-import { evaluateTrack2LateralOffset, isSurveyedCover } from '../WorldSpline'
+import { evaluateElevation, evaluateTrack2LateralOffset, isSurveyedCover } from '../WorldSpline'
+import { legLakeOverStop, legScapeCover, legScapeShare, legScapeStopS } from '../legScape'
 import { secondTrackAt, type LinePoints } from '../secondTrack'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
 import { levelAt } from './levelGround'
@@ -502,6 +503,18 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
         }
       }
       return withCacheFocus(surface, spline.getAnchorS(), spline.getRebaseVersion?.() ?? 0, w.s, sample)
+    },
+    farBlocked(x: number, z: number, radiusM: number): boolean {
+      const wx = x + anchor.x, wz = z + anchor.z
+      const w = path(x, z)
+      return withCacheFocus(surface, spline.getAnchorS(), spline.getRebaseVersion?.() ?? 0, w.s, () => {
+        const ev = surface.evaluateWorldSurface(wx, wz)
+        const lake = legLakeOverStop(ev.nearestS)
+        const waterY = lake != null ? evaluateElevation(legScapeStopS(ev.nearestS)) + lake : null
+        if (legScapeCover(ev.nearestS, ev.lateralM)?.lake) return true
+        if (waterY != null && typeof ev.height === 'number' && ev.height < waterY + 0.5) return true
+        return legScapeShare(ev.nearestS) > 0.5 && Math.abs(alongFromStop(ev.nearestS, stopS)) > radiusM + 2_000
+      })
     },
     line(along: number) {
       placerWork.samples++
