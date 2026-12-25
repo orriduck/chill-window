@@ -8,7 +8,7 @@ import { buildGreatBridge } from './greatBridge'
 import { riverSpot, riversOfLine, type River } from '../rivers'
 import { riverGeometry } from '../water/riverMesh'
 import { waterGeometry, waterMesh } from '../water/waterMaterial'
-import { buildTownRoad, buildTownRoadJunctions, decodeRoads, roadGround, roadRings, roadsBetween, type RoadData, type TownRoad, type TownRoads } from './legRoads'
+import { buildTownRoad, buildTownRoadJunctions, decodeRoads, prepareRoadTileLayout, roadGround, roadRings, roadsBetween, type RoadData, type TownRoad, type TownRoads } from './legRoads'
 import { accToGeometry, buildTownHouse, newAcc, type Acc, type TownLook } from './StationKitGeometry'
 import { TOWN_LOOKS } from './townLooks'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
@@ -493,14 +493,17 @@ export class LegTowns {
     if (!this.roads || !this.roadMaterial) return
     const streets = newAcc(), ground = roadGround(this.surface, leg), world = this.world(baseS), from = k * TILE_M
     const river = this.rivers.length > 0 && this.surface.riverNear ? (x: number, z: number) => this.surface.riverNear!(x, z) : undefined
+    const railY = (past: number) => this.spline.sampleLocal(baseS + past).worldPos.y, track2 = (past: number) => evaluateTrack2LateralOffset(baseS + past)
+    const contextRoads = roadsBetween(this.roads, from - 600, from + TILE_M + 600)
+    const tileCrossings = this.crossings.filter((c) => c.to >= from - 600 && c.from <= from + TILE_M + 600)
+    const layout = prepareRoadTileLayout(contextRoads, world, ground, tileCrossings, railY)
     const tileRoads = roadsBetween(this.roads, from, from + TILE_M)
     for (const [i, road] of tileRoads.entries()) {
       if (i % ROADS_PER_CLOCK_CHECK === 0) yield
-      if (road.from >= from) buildTownRoad(streets, road, world, ground, anchor, Math.max(dryM, lakeY(baseS + road.from)), river)
+      if (road.from >= from) buildTownRoad(streets, road, world, ground, anchor, Math.max(dryM, lakeY(baseS + road.from)), river, layout)
     }
     yield
-    buildTownRoadJunctions(streets, roadsBetween(this.roads, from - 40, from + TILE_M + 40), from, from + TILE_M, world, ground, anchor, Math.max(dryM, lakeY(baseS + from)), river)
-    const railY = (past: number) => this.spline.sampleLocal(baseS + past).worldPos.y, track2 = (past: number) => evaluateTrack2LateralOffset(baseS + past)
+    buildTownRoadJunctions(streets, roadsBetween(this.roads, from - 40, from + TILE_M + 40), from, from + TILE_M, world, ground, anchor, Math.max(dryM, lakeY(baseS + from)), river, layout)
     const stream = (position: number[], index: number[], flow: number[]) => this.add(tile, waterMesh(waterGeometry(position, index, flow), this.line?.alpine ? 'river' : 'creek', `LegStream_${k}`))
     const steelBridges = isBrickCountry(lineCountry(this.line))
     const electrified = this.line?.electrified
