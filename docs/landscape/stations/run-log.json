@@ -2510,15 +2510,15 @@
    "endpoint": "geofabrik:us/new-york",
    "method": "name-match",
    "offsetFromTableM": 368,
-   "buildings": 4218,
+   "buildings": 4227,
    "rings": {
-    "A": 311,
-    "B": 3907,
-    "C": 8496
+    "A": 309,
+    "B": 3918,
+    "C": 8487
    },
-   "committedBytes": 386389,
-   "bytes": 277344,
-   "png": 29777
+   "committedBytes": 407811,
+   "bytes": 298352,
+   "png": 29805
   },
   "new-york-penn": {
    "ok": true,
@@ -3212,6 +3212,16 @@
    "panoramax": "empty",
    "mapillary": "needs-token",
    "kartaview": "blocked",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "poughkeepsie": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "ok",
    "sketchfab": "ok",
    "youtube": "ok",
    "manual": "none"

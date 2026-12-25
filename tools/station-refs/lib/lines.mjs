@@ -22,6 +22,7 @@ export function linesIndex() {
     const c = lineSettings(id), has = (part) => existsSync(lineOutput(id, part))
     const row = [`id: '${id}'`, `from: '${c.from}'`, `to: '${c.to}'`, `openSide: ${c.openSide}`, `leadM: ${c.leadM}`]
     if (c.legM) row.push(`legM: ${c.legM}`)
+    if (c.startLiftM) row.push(`startLiftM: ${c.startLiftM}`)
     if (has('profile')) {
       const { sharedM, partM, releaseM, lowM } = c.profile
       imports.push(`import * as profile${i} from './${id}/profile'`)

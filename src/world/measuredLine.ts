@@ -13,6 +13,8 @@ export interface MeasuredLine {
   leadM: number
   /** Real length from stop to stop. The game leg takes it, to whole `LEG_GRID_M`. A leg without it keeps the formula of `buildGlobalNetwork`. */
   legM?: number
+  /** Extra height over the general line at `from` so a line that drops to sea level stays above the game's Y = 0 water plane. */
+  startLiftM?: number
   profile?: {
     sharedM: number
     partM: number

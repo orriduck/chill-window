@@ -3,9 +3,10 @@ import type { MeasuredLine } from '../../world/measuredLine'
 import * as profile2 from './innsbruck-salzburg/profile'
 import * as profile3 from './new-haven-providence/profile'
 import * as profile4 from './penn-new-haven/profile'
-import * as profile6 from './providence-boston/profile'
-import * as profile7 from './sargans-innsbruck/profile'
-import * as profile8 from './zurich-sargans/profile'
+import * as profile6 from './poughkeepsie-penn/profile'
+import * as profile7 from './providence-boston/profile'
+import * as profile8 from './sargans-innsbruck/profile'
+import * as profile9 from './zurich-sargans/profile'
 
 export const MEASURED_LINES: readonly MeasuredLine[] = [
   {
@@ -85,13 +86,30 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     legM: 32287
   },
   {
+    id: 'poughkeepsie-penn',
+    from: 'poughkeepsie',
+    to: 'new-york-penn',
+    openSide: 0,
+    leadM: 0,
+    legM: 116959,
+    startLiftM: 6,
+    profile: { sharedM: 0, partM: 0, releaseM: [110000,116359], lowM: 0, cm: profile6.CM, tunnels: profile6.TUNNELS, bridges: profile6.BRIDGES },
+    scapeToM: 114960,
+    loadScape: () => import('./poughkeepsie-penn/scape').then((m) => ({ ...m.SCAPE, lakes: [[2800,109000,-12.18]] })),
+    loadCrossings: () => import('./poughkeepsie-penn/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./poughkeepsie-penn/rivers').then((m) => m.RIVERS),
+    towns: () => import('./poughkeepsie-penn/towns').then((m) => m.TOWNS),
+    looks: [[0,"new_england"],[92000,"nec_metro"]],
+    roads: () => import('./poughkeepsie-penn/roads').then((m) => m.ROADS)
+  },
+  {
     id: 'providence-boston',
     from: 'providence',
     to: 'boston-south',
     openSide: 0,
     leadM: 0,
     legM: 69942,
-    profile: { sharedM: 0, partM: 0, lowM: 0, cm: profile6.CM, tunnels: profile6.TUNNELS, bridges: profile6.BRIDGES },
+    profile: { sharedM: 0, partM: 0, lowM: 0, cm: profile7.CM, tunnels: profile7.TUNNELS, bridges: profile7.BRIDGES },
     arrive: { surveyM: 69942, fitM: [11000,47000], easeOutM: 10000 },
     scapeToM: 67520,
     loadScape: () => import('./providence-boston/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),
@@ -108,7 +126,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     openSide: 0,
     leadM: 0,
     legM: 190150,
-    profile: { sharedM: 0, partM: 0, lowM: 0, cm: profile7.CM, tunnels: profile7.TUNNELS, bridges: profile7.BRIDGES },
+    profile: { sharedM: 0, partM: 0, lowM: 0, cm: profile8.CM, tunnels: profile8.TUNNELS, bridges: profile8.BRIDGES },
     arrive: { surveyM: 190150, fitM: [20000,165000], easeOutM: 0 },
     scapeToM: 185920,
     loadScape: () => import('./sargans-innsbruck/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),
@@ -128,7 +146,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     openSide: -1,
     leadM: 42,
     legM: 90129,
-    profile: { sharedM: 600, partM: 300, lowM: 6800, cm: profile8.CM, tunnels: profile8.TUNNELS, bridges: profile8.BRIDGES },
+    profile: { sharedM: 600, partM: 300, lowM: 6800, cm: profile9.CM, tunnels: profile9.TUNNELS, bridges: profile9.BRIDGES },
     arrive: { surveyM: 90050, fitM: [76000,80600], easeOutM: 24000, trackside: { fromM: -9600, toM: -2050 } },
     secondTrack: [[700,4.2],[818,4.5],[918,4.7],[968,4.9],[1043,5.1],[1093,5.6],[1118,6.1],[1143,6.8],[1168,7.4],[1193,7.8],[1218,8.4],[1230,8.7],[1280,0],[1584,0],[1592,3.9],[1604,3.6],[1640,3.6],[1668,4.4],[1768,4.2],[5100,4.2],[5140,4.5],[5218,5.7],[5268,7.1],[5318,8.2],[5368,9.1],[5418,9.8],[5468,10.1],[5518,9.9],[5568,9.2],[5618,8.2],[5668,7.1],[5718,6],[5768,4.8],[5818,4.2]],
     secondTrackUnder: [1226,1596],

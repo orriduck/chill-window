@@ -61,7 +61,7 @@ export function heightAlong(cm: readonly number[], d: number): number {
 /** 0..1 inside a surveyed tunnel, over the same ramps as the tunnels of the general line. */
 export function departureTunnelFactor(p: DepartureProfile, pastFoldM: number): number {
   const d = pastFoldM - p.leadM
-  if (p.releaseM && pastFoldM > p.releaseM[0]) return 0
+  if (p.releaseM && pastFoldM > p.releaseM[1]) return 0
   let out = 0
   for (const [a, b] of p.tunnels) {
     if (b - a < TUNNEL_MIN_M || a + p.leadM < p.sharedM + p.partM || d < a - 20 || d > b + 20) continue
@@ -89,7 +89,7 @@ const COVER_STEP_M = 4.5
 /** Metres from the nearer end of the closed ground over a surveyed cover, or 0 outside one. */
 export function departureCover(p: DepartureProfile, pastFoldM: number): number {
   const d = pastFoldM - p.leadM
-  if (p.releaseM && pastFoldM > p.releaseM[0]) return 0
+  if (p.releaseM && pastFoldM > p.releaseM[1]) return 0
   for (const [a, b] of p.tunnels) {
     if (b - a < TUNNEL_MIN_M || a + p.leadM < p.sharedM + p.partM) continue
     const depth = Math.min(d - a, b - d) - COVER_STEP_M

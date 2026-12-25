@@ -58,7 +58,7 @@ export async function writeTerrainGrid(id, osmDir, outDir) {
   alignDistrict(osm)
   const [lat0, lon0] = osm.frame.origin
   // Ordinary kit refreshes must not silently replace a source-specific disk with Terrarium.
-  const source = { 'zurich-hb': 'swissalti3d', 'innsbruck-hbf': 'tirol', 'paris-gare-de-lyon': 'ign-mnt', 'new-york-penn': '3dep', 'boston-south': 'massgis', 'suzhou-north': 'gedtm30', 'shanghai-hongqiao': 'gedtm30', 'beijing-south': 'gedtm30' }[id]
+  const source = { 'zurich-hb': 'swissalti3d', 'innsbruck-hbf': 'tirol', 'paris-gare-de-lyon': 'ign-mnt', 'new-york-penn': '3dep', 'poughkeepsie': '3dep', 'boston-south': 'massgis', 'suzhou-north': 'gedtm30', 'shanghai-hongqiao': 'gedtm30', 'beijing-south': 'gedtm30' }[id]
   if (source) {
     const grid = JSON.parse(readFileSync(join(outDir, id + '.terrain.json'), 'utf8'))
     const args = id === 'boston-south' ? ' bake' : source === 'gedtm30' ? ` --station ${id}` : ''

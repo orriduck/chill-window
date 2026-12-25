@@ -48,7 +48,8 @@ export const STATION_KIT_IDS: readonly string[] = [
   'york',
   'basel-sbb',
   'new-haven-union',
-  'providence'
+  'providence',
+  'poughkeepsie'
 ]
 
 // Districts retain the playable yard and its platform furniture. Some also
@@ -114,7 +115,7 @@ export function hasStationKit(id: string): boolean {
 }
 
 /** Stations shipping a sculpted Pack v2 `hero-station.glb` (authoritative source is `StationPackLoader.entry(id)?.files.hero`). */
-export const HERO_STATION_IDS: readonly string[] = ['zurich-hb', 'boston-south', 'new-haven-union', 'providence']
+export const HERO_STATION_IDS: readonly string[] = ['zurich-hb', 'boston-south', 'new-haven-union', 'providence', 'poughkeepsie']
 
 export function kitDrawsStationHouse(id: string): boolean {
   return hasStationKit(id) && !STATION_DISTRICT_IDS.includes(id)

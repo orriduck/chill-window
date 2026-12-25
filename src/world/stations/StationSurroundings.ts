@@ -177,7 +177,7 @@ export interface StationSurfaceLike {
 
 const HARBOUR_WALLS_M = 1_900
 /** Water at a stop that is not a river or a harbour between walls. */
-const KIT_WATER: Partial<Record<string, WaterKind>> = { 'boston-south': 'sea', 'new-haven-union': 'sea', sargans: 'river', 'innsbruck-hbf': 'river', 'salzburg-hbf': 'river', providence: 'creek' }
+const KIT_WATER: Partial<Record<string, WaterKind>> = { 'boston-south': 'sea', 'new-haven-union': 'sea', poughkeepsie: 'river', sargans: 'river', 'innsbruck-hbf': 'river', 'salzburg-hbf': 'river', providence: 'creek' }
 
 /** `withCacheFocus` keeps the live window when the point is this far inside its edge. */
 const FOCUS_EDGE_M = 1_500

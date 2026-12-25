@@ -157,7 +157,10 @@ export function stopLevel(id: string, base: (s: number) => number): number {
   let y = levels.get(id)
   if (y === undefined) {
     const stop = MEASURED_STOPS.find((m) => m.id === id), l = stop ? null : arrivalAt(id)
-    y = l ? stopLevel(l.line.from, base) + departureProfileHeight(l.profile!, surveyPast(l, l.lengthM)) : base(getStationStopS(getStationIndexById(id))) + (stop?.overM ?? 0)
+    const dep = stop || l ? null : surveyedLines().find((s) => s.line.from === id && s.line.startLiftM)
+    y = l
+      ? stopLevel(l.line.from, base) + departureProfileHeight(l.profile!, surveyPast(l, l.lengthM))
+      : base(getStationStopS(getStationIndexById(id))) + (stop?.overM ?? dep?.line.startLiftM ?? 0)
     levels.set(id, y)
   }
   return y
@@ -206,6 +209,17 @@ export function surveyedElevation(s: number, base: (s: number) => number): numbe
     const w = ease(LEVEL_M[0], a.easeOutM, after)
     return stopLevel(l.line.to, base) * (1 - w) + base(s) * w
   }
+  for (const l of surveyedLines()) {
+    const lift = l.line.startLiftM
+    if (!lift || !l.profile) continue
+    const past = pastOf(l, s)
+    if (past <= TERMINUS_FOLD_GRID_M) return stopLevel(l.line.from, base)
+    const before = loop(l.startS - s)
+    if (before > 0 && before <= 14_500) {
+      const w = ease(10_500, 14_500, before)
+      return stopLevel(l.line.from, base) * (1 - w) + base(s) * w
+    }
+  }
   const stop = measuredStopAt(s)
   return stop ? stopElevation(stop, s, base) : base(s)
 }
@@ -248,6 +262,15 @@ export function surveyLift(s: number, base: (s: number) => number): number {
       return table![k]
     }
     return at(i) + (at(i + 1) - at(i)) * (u - i)
+  }
+  for (const l of surveyedLines()) {
+    const lift = l.line.startLiftM
+    if (!lift || !l.profile) continue
+    const past = pastOf(l, s)
+    if (past <= TERMINUS_FOLD_GRID_M) return lift
+    const before = loop(l.startS - s)
+    if (before > 0 && before <= 14_500) return lift * (1 - ease(10_500, 14_500, before))
+    if (past <= l.lengthM) return Math.max(0, surveyedElevation(s, base) - base(s))
   }
   return 0
 }

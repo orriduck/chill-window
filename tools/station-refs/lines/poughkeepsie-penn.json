@@ -1,0 +1,89 @@
+{
+  "from": "poughkeepsie",
+  "to": "new-york-penn",
+  "legM": 116959,
+  "startLiftM": 6,
+  "epsg": 32618,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "poughkeepsie",
+    "source": "terrarium",
+    "maxGrade": 10,
+    "via": [
+      [41.58196, -73.94727],
+      [41.44173, -73.97694],
+      [41.31937, -73.97974],
+      [41.26734, -73.93616],
+      [41.18319, -73.87924],
+      [41.06717, -73.86708],
+      [40.93562, -73.90255],
+      [40.87758, -73.92634],
+      [40.85019, -73.94488],
+      [40.76240, -73.99435],
+      [40.750238, -73.992811]
+    ]
+  },
+  "profile": {
+    "secondDifferences": true,
+    "path": "OpenStreetMap Hudson Line and Empire Connection via Spuyten Duyvil",
+    "reachM": 116959,
+    "sharedM": 0,
+    "partM": 0,
+    "kitEndCoverM": 600,
+    "lowM": 0,
+    "sigmaM": 250,
+    "releaseM": [110000, 116359]
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 1600,
+    "toM": 115000,
+    "box": [575000, 4505000, 608000, 4625000],
+    "stepM": 80,
+    "lakes": [
+      {
+        "names": ["Hudson River"],
+        "crossingM": 100510,
+        "levelM": -1.2,
+        "overStopM": -12.18,
+        "fromM": 2800,
+        "toM": 109000
+      }
+    ]
+  },
+  "towns": {
+    "fromM": 2000,
+    "toM": 115000,
+    "farLeftM": 580,
+    "farRightM": 580,
+    "looks": [[0, "new_england"], [92000, "nec_metro"]],
+    "riversFromM": 10500,
+    "riversToM": 108000,
+    "rivers": {
+      "Wappinger Creek": 74.0,
+      "Fishkill Creek": 30.0,
+      "Croton River": 120.0,
+      "Pocantico River": 20.0
+    }
+  },
+  "crossings": {
+    "source": "3dep",
+    "groundCredit": "USGS 3DEP 1 m, NAVD88",
+    "over": [[2100, 108400]],
+    "under": [[2100, 108400]],
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 2000,
+    "toM": 115000,
+    "widths": "mapped",
+    "tracksM": 150,
+    "reachM": [[0, 260], [115000, 260]]
+  }
+}
