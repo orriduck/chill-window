@@ -1,15 +1,13 @@
 ---
 name: railway-craft
-description: Author, debug, and verify Chill Window railway geometry and trackside engineering — realTrack OSM tracing, overrides.json, LINE_VIA & maxTurnDeg, ALLOW_TUNNEL_SNAP, terminus/through-reverse/forward-Schleife routing, ballast clearance, trackside signals/signs/sleepers/catenary/level-crossings/bridges, and future physical Border Neutral Section coasting. Load before editing tools/station-refs/lib/track.mjs, derive.mjs, overrides.json, src/world/realTrack.ts, src/world/terminus.ts, src/world/trackside/*, or src/stations/StationMotion.ts.
+description: Author, debug, and verify Chill Window railway geometry and trackside engineering — realTrack OSM tracing, overrides.json, LINE_VIA & maxTurnDeg, ALLOW_TUNNEL_SNAP, terminus/through-reverse/forward-Schleife routing, ballast clearance, trackside signals/signs/sleepers/catenary/level-crossings/bridges. Load before editing tools/station-refs/lib/track.mjs, derive.mjs, overrides.json, src/world/realTrack.ts, src/world/terminus.ts, src/world/trackside/*, or src/stations/StationMotion.ts.
 ---
 
 # Railway Craft (Real Track, Routing, Trackside & Kinematics)
 
-> The order of work, the proof and the checks are in [`area-design`](../area-design/SKILL.md). This skill only says how this part is built.
+> Order of work, proof, checks and who owns which part: [`area-design`](../area-design/SKILL.md). This skill only says how this part is built.
 
 This skill governs the **railway itself** — how the 1:1 continuous line follows real OSM tracks near stations, how termini and junctions reverse or loop, how rails/ballast/sleepers/catenary/signals/bridges/crossings are constructed, and how train kinematics respond to physical railway infrastructure.
-
-> **Scope boundary:** For every rail, sleeper, switch and bed, and for the yard and kit graphs, use [`track-tool`](../track-tool/SKILL.md). For station buildings/platforms use [`station-craft`](../station-craft/SKILL.md); for 0–10 km urban rings use [`station-surroundings-10km`](../station-surroundings-10km/SKILL.md); for forests/horizons use [`en-route-scenery`](../en-route-scenery/SKILL.md).
 
 ---
 
@@ -54,13 +52,6 @@ Near every kit station, the continuous spline follows the real OSM main-line tra
 | **Signals & Signs** | `src/world/trackside/TracksideSignals.ts`, `signalStyles.ts`, `TracksideSigns.ts` | `BLOCK_SIGNAL_SPACING_M = 1500`, `SIGNAL_PHASE_M = 30` (midway between `30 m` catenary portals), `MAST_LAT_M = 3.1`, home `-630 m`, distant `-1830 m`, starter `+330 m`, station block clear `2400 m`. Shared pooled `InstancedMesh` per signal family + 1 emissive lamp mesh (`toneMapped = false`). |
 | **Bridges, Tunnels & Crossings** | `src/world/WorldStructures.ts`, `WorldSpline.ts`, `GlobalRailNetwork.ts` | Animated level-crossing gates + alternating lamps (`AnimatedCrossing`), masonry/steel viaducts, box-girder bridges (`BoxGirderBridge.ts` in Jiangnan), mountain & subsea tunnels (`subsea-tunnel` legs), snow sheds. |
 
-### Future Hook — Border Neutral Section (`40–50 km/h` Coasting)
-
-When implementing international voltage/frequency border crossings (e.g. `15 kV 16.7 Hz` ↔ `25 kV 50 Hz`, or `1435 mm ↔ 1520 mm` gauge-change approaches like `akhalkalaki`):
-- **Kinematics (`src/stations/StationMotion.ts`):** Introduce a short deterministic neutral-section speed envelope (`40–50 km/h` or traction-cutout coast `tractionEffort = 0`, `isCoasting = true`) keyed purely off `GlobalRailNetwork.ts` country-border `s` coordinates.
-- **Pure Physical Audio-Visual (`Soundscape.ts` + `TrainConsist.ts` + `WorldStructures.ts`):** Pantograph brief drop/raise, faint blue overhead contact-wire arc spark at night/dusk, circuit-breaker relay thump, traction inverter whine drop into pure rail-clack coasting, and trackside neutral-section phase-break sign (`TracksideSigns.ts`).
-- **Hard UX Invariant:** **Zero UI popups, zero toast banners, zero switches** (Zero-Switch Immersion UX in `AGENTS.md`).
-
 ---
 
 ## 4. Exact Commands & Verification Gates
@@ -92,27 +83,16 @@ node scripts/probe-track-joins.mjs --url http://127.0.0.1:5297/ --station <id> -
 5. **XML-safe shot labels (`probe-track-joins.mjs`):** Avoid `&` in `--shots` labels; labels embed directly into an SVG string parsed by `sharp`.
 6. **A measured line is right only where the plan lies on the surveyed track.** A small `max` in the trace does not show this: Zürich ran 229 m beside the survey with a clean trace, and the ride looked right. Compare plan and survey every 100 m, with the frame of `tools/station-refs/lib/geo.mjs`. A flat 111,320 m per degree is 3.5 m off at 13 km.
 7. **Via points of `LINE_VIA`:** take exact nodes of the surveyed track. A node of the track beside it gives "no real outbound line", or a plan 10 m off through a station.
-8. **Order after a retrace:** `track --only` > `rails` > `kit` > `trackside.py` > `trackCuts.mjs` > `legcrossings.py` > `legroads.py` > `lines.mjs` > `bake.mjs --jobs 6`. A step left out shows as tracks beside their own ground.
+8. **Order after a retrace** of a line with a survey: `track --only` > `rails` > `kit` > `trackside.py` > `trackCuts.mjs` > `legcrossings.py` > `legroads.py` > `lines.mjs` > `bake.mjs --jobs 6`. A step left out shows as tracks beside their own ground.
 9. **A retrace turns the world behind it.** Far pictures can shift a little. Compare the near things: rail height, shore, houses, crossings.
 10. **A short leg zooms the Itinerary map very far in (`useMapView.ts`, `RouteAtlasModal.tsx`).** Freeport to Brunswick (14 km) shows the world at about 1,000 px per map unit. The GPU then draws a whole circle, or dashes a whole path, even where only a piece of it is in view, and the map stutters while the main thread is idle. Draw a parallel with `parallelNear`, and give each leg its own path. After you open a short leg or add a map layer, take a browser profile of a click between its stations: the `GPUTask` time for each frame must be about that of Sargans to Innsbruck.
 
 ---
 
-## 6. Cross-Composition & Handoff Matrix
-
-| Neighbour Skill | Interface Contract | Who Owns What |
-| --- | --- | --- |
-| [`track-tool`](../track-tool/SKILL.md) | `solveYardTrackGraph`, `buildKitTrackGraph`, `shiftLateral`, `kitFlatY` | `track-tool` draws every track and builds the yard and kit graphs; `railway-craft` covers the broader main-line trace, routing, trackside furniture, and kinematics. |
-| [`station-surroundings-10km`](../station-surroundings-10km/SKILL.md) | `osm/<id>.json` frame, `track.bin`, `ex.ballast`, `KIT_ROAD_FLAG_NO_BALLAST_CUT` | `railway-craft` produces the authoritative track geometry & clearance envelopes; `station-surroundings-10km` routes roads/buildings around them. |
-| [`station-craft`](../station-craft/SKILL.md) | `Track 1/2` envelopes, `platformSideInGame`, `terminusEndZM`, `evaluateTrack2LateralOffset` | `railway-craft` fixes track centerline & reversal mode; `station-craft` shapes platforms/canopies/buffers to clear them. |
-| [`en-route-scenery`](../en-route-scenery/SKILL.md) | `signalClearanceSitesInRange`, `TRACK_CLEAR_M`, viaduct/tunnel/crossing clear zones | `railway-craft` defines signal/structure positions; `en-route-scenery` keeps forest crowns and grass outside sightline & structure envelopes. |
-
----
-
-## 7. Open Gaps
+## 6. Open Gaps
 
 - **Country sleeper pitch, fasteners and trackside detail:** regional sleeper pitch and clip shapes, catenary registration arms and tension weights, noise barriers near dense cities, abutments between viaduct and bank.
-- **Border neutral section:** signs through `microDetailSitesInRange()` in `TracksideSigns.ts` at the country borders, with the coasting described in section 2.
+- **Border neutral section (not built):** where the current changes at a country border, the train would coast at 40 to 50 km/h, with a sign (`microDetailSitesInRange()` in `TracksideSigns.ts`) and sound. No message on the screen.
 
 Kept lessons:
 

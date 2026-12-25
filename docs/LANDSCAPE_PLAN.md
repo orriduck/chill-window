@@ -177,7 +177,7 @@ windows of 4 km, every bridge and tunnel in the region, and the two region borde
 | Same seed, same world | Re-stream 2 km away and back in each region; identical placements and kit picks |
 | Disposal | After leaving a region, geometry and texture deltas return to 0 (`geoΔ = 0`, `texΔ = 0`) |
 
-A full-loop transect (every 2 km over 44,838 km) runs with `npm run audit:loop`,
+A full-loop transect (every 2 km) runs with `npm run audit:loop`,
 and once a week in CI (`audit-loop.yml`).
 
 ### 4.3 Per-region shot pack (local, WebGPU)

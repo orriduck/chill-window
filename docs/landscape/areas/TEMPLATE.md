@@ -1,6 +1,6 @@
 # Area card: <station name>
 
-Copy this file to `<station-id>.md`. The method is in the [`area-design`](../../../.agents/skills/area-design/SKILL.md) skill. The card holds only what changes from area to area. Mark each input **have**, **missing** or **not needed**. Never fill a gap with a guess.
+Copy this file to `<station-id>.md`. The method is in the [`area-design`](../../../.agents/skills/area-design/SKILL.md) skill. The card holds only what changes from area to area. Mark each input **have**, **missing** or **not needed**, and each value **measured**, **mapped** or **estimated**. Never fill a gap with a guess. Write "not in the map" only with the query that shows it ([`CHECKS.md`](CHECKS.md), "What does the map hold here").
 
 ## 1. Place
 
@@ -23,11 +23,13 @@ Copy this file to `<station-id>.md`. The method is in the [`area-design`](../../
 | Ground beside the line, 2 m or finer | | | |
 | Tracks of the yard and beside the line | | kit field `railM` | |
 | Buildings, roads, water | | `public/stations/<id>.json` | |
+| Coastline; outlines of wide bridges and wharves | | `coast.mjs`; `refs:stations -- decks` | |
 | Mountains beyond 9 km | | `farskyline.py` | |
 | Land beside the open line | | `legscape.py` | |
 | Houses beside the open line | | `legtowns.py` | |
 | Streets beside the open line | | `legroads.py` | |
-| Station building | | `public/stations/<id>.hero.glb` | |
+| Streets, paths and streams across the open line | | `legcrossings.py` | |
+| Station building | | `public/stations/<id>.hero.glb`, `docs/landscape/stations/arch/<id>.arch.json` | |
 
 ## 3. Videos and pictures
 
@@ -43,13 +45,20 @@ Five or more fixed cameras, each with a real picture. Give the JSON for `--shots
 | From, to (m) | Left | Right | Crosses, level | Source |
 | --- | --- | --- | --- | --- |
 
-## 6. Known traps
+## 6. Suspicious places
 
-## 7. Budget left
+Rounds 4 and 5. Verdict: right as drawn, wrong map data, our step is wrong, or not decided.
 
-Pack size (limit 1,536 KB gzip), draw calls from the moving seat, frame rate with the machine named.
+| No. | Place (m; lat/lon) | What the rule or the eye saw | Object in the source | Second source | Verdict | Fix, or why not |
+| --- | --- | --- | --- | --- | --- | --- |
 
-## 8. Work packages
+## 7. Known traps
+
+## 8. Budget left
+
+Pack size and size of the leg against the limits of [`ASSET_LOADING.md`](../../ASSET_LOADING.md), frame rate with the machine named.
+
+## 9. Work packages
 
 | Package | State | Next step |
 | --- | --- | --- |
@@ -59,6 +68,6 @@ Pack size (limit 1,536 KB gzip), draw calls from the moving seat, frame rate wit
 | D Station building | | |
 | E Line to the next stop | | |
 
-## 9. Record
+## 10. Record
 
-PRs, rounds, top gap left, measured values, estimated values. No diary: a fault that can come back becomes a check.
+PRs, passes, top gap left, measured values, estimated values. No diary: a fault that can come back becomes a check.

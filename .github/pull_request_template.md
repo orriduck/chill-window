@@ -9,7 +9,7 @@
 ## Proof
 
 <!-- Measured numbers and what you looked at, in text. Say what is proven and what is inferred.
-     For scenery: top gap before, top gap after, rounds used (.agents/skills/area-design/SKILL.md).
+     For scenery: top gap before, top gap after, passes used, suspicious places and their verdicts (.agents/skills/area-design/SKILL.md).
      Do not commit screenshots or verification media. -->
 
 ## Checks

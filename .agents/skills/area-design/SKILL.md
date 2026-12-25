@@ -1,106 +1,184 @@
 ---
 name: area-design
-description: The one method for building scenery - a station area and the line to the next stop. Order of work, proof, checks, and what may run in parallel. Load it before you build or improve a station, its surroundings or the open line, before you choose the next scenery task, and when you write an area card.
+description: The one method for building scenery - a station area and the line to the next stop. Five rounds - collect the data, build it, refine it, find suspicious places, check them against a second source and fix them. Load it before you build or improve a station, its surroundings or the open line, before you choose the next scenery task, and when you write an area card.
 ---
 
 # Area design
 
-One area is one station and the line to the next stop. This skill is the only method. The other skills say **how** to build one part. If one of them gives another order or another proof, this file wins.
+One area is one station and the line to the next stop. This skill is the only method and the only place for the order of work. The other skills say **how** to build one part.
 
 **The test:** a new worker gets this skill, one area card and one brief, and delivers without a question.
 
+```mermaid
+flowchart LR
+  R1[1 Collect] --> R2[2 Build] --> R3[3 Refine] --> R4[4 Find suspicious places] --> R5[5 Cross-check and fix]
+  R5 -- a place is left --> R4
+  R5 -- an input was wrong --> R1
+  R5 -- list closed --> Open[Open the station]
+```
+
 | You need | Read |
 | --- | --- |
-| The input of the area | Its card, from [`TEMPLATE.md`](../../../docs/landscape/areas/TEMPLATE.md). Filled example: [Zürich HB](../../../docs/landscape/areas/zurich-hb.md) |
+| The input and the state of an area | Its card in [`docs/landscape/areas/`](../../../docs/landscape/areas), made from [`TEMPLATE.md`](../../../docs/landscape/areas/TEMPLATE.md). Filled example: [Zürich HB](../../../docs/landscape/areas/zurich-hb.md) |
+| Rounds 1 and 2: scripts, their order, traps of the data | [`TOOLS.md`](../../../docs/landscape/areas/TOOLS.md) |
+| Rounds 3 to 5: which check, when, and how to run it | [`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md) |
 | Pins, sources and faults of a known station | [`NOTES.md`](../../../docs/landscape/stations/NOTES.md) |
-| Scripts, their order, and what is fixed to one place | [`TOOLS.md`](../../../docs/landscape/areas/TOOLS.md) |
-| The checks, and how to run them | [`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md) |
 | Work that is ready to start | Briefs: [lake-side seat](../../../docs/landscape/areas/brief-lake-seat.md), [Innsbruck, Salzburg and Sargans stations](../../../docs/landscape/areas/brief-alpine-stations.md), [Boston to Portland, the rest](../../../docs/landscape/areas/brief-boston-portland.md) |
-| Line, reversal, signals; every track, yard and switch | [`railway-craft`](../railway-craft/SKILL.md); [`track-tool`](../track-tool/SKILL.md) |
-| City, roads, water, packs; station building | [`station-surroundings-10km`](../station-surroundings-10km/SKILL.md); [`station-craft`](../station-craft/SKILL.md) |
-| Open line, forest, far land | [`en-route-scenery`](../en-route-scenery/SKILL.md) |
-| Scoring; the look of a region | [`landscape-acceptance`](../landscape-acceptance/SKILL.md); [`LANDSCAPE_PLAN.md`](../../../docs/LANDSCAPE_PLAN.md) |
+
+**Who owns what.** Each fact about a part is in one skill.
+
+| Part | Skill |
+| --- | --- |
+| Where the line runs, stops, reversals, signals, bridges and tunnels of the line | [`railway-craft`](../railway-craft/SKILL.md) |
+| Every rail, sleeper, switch, yard and bed | [`track-tool`](../track-tool/SKILL.md) |
+| City to 10 km: streets, road levels, houses, ground, station packs | [`station-surroundings-10km`](../station-surroundings-10km/SKILL.md) |
+| Station building, platforms, signs | [`station-craft`](../station-craft/SKILL.md) |
+| Open line: land, forest, grass, horizon, regions; all water and shores | [`en-route-scenery`](../en-route-scenery/SKILL.md) |
+| Look of a region | [`LANDSCAPE_PLAN.md`](../../../docs/LANDSCAPE_PLAN.md) |
+| Trains, outside and inside | [`rolling-stock-craft`](../rolling-stock-craft/SKILL.md) |
+| Score of a finished area or of a train | [`landscape-acceptance`](../landscape-acceptance/SKILL.md), [`train-acceptance`](../train-acceptance/SKILL.md) |
 
 ## Fixed decisions of the owner
 
 - The line follows the real track. Never move a building to make room for the line: a building on the path is a track fault.
-- Never lower the detail of anything near the camera. The player's train stays at full detail. Save cost far away or out of view.
-- A steady 45 fps on a named machine decides. 220 draw calls is a guide: above it, look for the cause and let the frame rate decide.
+- No leg opens on a made-up line or height.
+- Never lower the detail of anything near the camera. Save cost far away or out of view.
+- A steady 45 fps on a named machine decides. Draw calls and triangles only help to find a cause.
 - The first 150 m beside the train need cover: grass, fields, trees, fences. True ground alone looks empty (#511).
-- One season model: date, latitude and height set leaves, grass and snow. No season or snow rule for one place.
-- Limits are in [`AGENTS.md`](../../../AGENTS.md) and the CI scripts. A pack has at most 8 MB raw and 3 MB gzip.
-- Look at Google Earth, videos and photos. Never copy them. Write each data source and its licence in `REFERENCES.md`.
+- One season model: date, latitude and height set leaves, grass and snow. No rule for one place.
+- The train goes through an open stop without a turn, a jump or a rebuild (#566).
+- Look at Google Earth, satellite pictures, videos and photos. Never copy them. Write each data source and its licence in `REFERENCES.md`.
+- Limits are in [`AGENTS.md`](../../../AGENTS.md) and [`ASSET_LOADING.md`](../../../docs/ASSET_LOADING.md): shared files, files of one leg, one station pack.
 
-## Round 0: look before you build
+## Round 1: collect the data
 
-1. **Fix the line.** Print the traced line as lat/lon at 0, 5 and 10 km on both sides. Compare it with the map. A small error number is no proof: the tracer can follow the wrong branch well.
-2. **Find a cab video of the same line.** Write down where the video and the game part. Beyond that point the video proves nothing.
-3. **Ride the whole area in the game before the first fix**: step 2 of the loop below. Link the private grass library first ([`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md)).
-4. **Make the strip list.** One row per 100 m to 3 km, then one per 500 m. For each side: ground height against the rail, what stands within 50 m, what crosses and at which level: one row for each street, motorway ramp, other railway and river that meets the line. A long bridge also needs its deck width, the pitch of its arches or piers, each street or river under it, and a photo from below.
-5. **Fill the card.** Mark each input: have, missing, or not needed. Do not guess a missing input.
+**Input:** the station id, the next stop, the card if there is one.
 
-Heights come from a survey, not from map tags. A tag says that a road crosses. It often does not say if the road is above or below.
+**Steps**
 
-## Work packages
+1. **Fix the line.** Trace it. Print it as lat/lon at 0, 5 and 10 km on both sides and compare it with the map. Compare the traced length with the real rail distance. A small error number is no proof: the tracer can follow the wrong branch well.
+2. **Get the height** of the rail and of the ground beside it, in one height datum, from a survey or a fine ground model. A map tag says that a road crosses. It often does not say if the road is above or below, and never how high. Compare rail and ground along the whole leg: the line to Portland was level for 311 km, and no test saw it. `npm run check:heights` does this for every open leg (it comes with #575).
+3. **Get the map data:** tracks, streets, houses, water with coastline, bridge outlines, land cover.
+4. **Find pictures:** a cab video of the same line, photos of the building, an aerial view. Write down where the video and the game part. Beyond that point the video proves nothing.
+5. **Make the strip list.** One row per 100 m to 3 km, then one per 500 m, for each side: ground against the rail, what stands within 50 m, and each street, ramp, railway and river that meets the line, with its level. A long bridge also needs its deck width, its piers, what runs under it and a photo from below. From New York to Vancouver, start with the leg table of [issue #574](https://github.com/orriduck/chill-window/issues/574): bridges, tunnels, roads above or below, water and side, with the kilometre and the OpenStreetMap object.
+6. **Fill the card.** Mark each input: have, missing or not needed. Mark each value: measured, mapped or estimated.
 
-Do them in this order. Each one is one PR that can go live alone.
+**"The map does not have it" is a claim that needs proof.** #571 said that a wharf had no outline. It had one (#573). Ask the map for everything at the place, not for the tag you expect ([`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md), "What does the map hold here"), and write the query in the card.
 
-| Package | Input | Output | Done when |
+**Tools:** `npm run refs:stations -- <step>`, `openline.py`, `legscape.py`, `legtowns.py`, `legcrossings.py`, `legroads.py`, `lines.mjs`. Order and inputs: [`TOOLS.md`](../../../docs/landscape/areas/TOOLS.md).
+
+**Output:** the card with its strip list, and the data files. This is package A below.
+
+**Stop when** line, rail height and ground agree in one datum, and no input is without a mark. Do not wait for a perfect source: an estimate that is marked is enough to go on.
+
+## Round 2: build it
+
+**Input:** the card. Ride the area once as it is today, and keep the pictures as "before".
+
+**Steps.** Do the packages in this order. Each one is one PR that can go live alone. Place first, look later: put each thing at its real place, level and count, with the shared parts. Tune nothing yet.
+
+| Package | Needs | Output | Done when |
 | --- | --- | --- | --- |
-| **A. Data** | Card, open data | Line, rail height, ground beside the line, tracks, roads | Line, rail height and ground agree, in one height datum |
-| **B. Ground and tracks** | A | Yard, beds, ballast, grass | No track ends in the open, no bed floats, the line has the tracks of the map: two where it has two, and each junction and flyover |
+| **A. Data** | Open data | Round 1 | Round 1 may stop |
+| **B. Ground and tracks** | A | Yard, beds, ballast, grass, water | No track ends in the open, no bed floats, the line has the tracks of the map: two where it has two, and each junction and flyover |
 | **C. Roads and edges** | A, B | Bridges, cuttings, walls, fences | Each crossing of the strip list stands at its level: deck, opening or level crossing. No street ends at the bed, no bare bank beside the seat |
 | **D. Station building** | A, photos | Hall, front, platforms | Each front faces the right street |
 | **E. Line to the next stop** | A, C | Open line, towns, horizon | The end of the city data cannot be seen, and the next stop is reached at its real height |
 
-If D is good enough today, do B, C and E first. The rider sees the throat longer than the front. No rail survey: estimate the rail height from a fine ground model, where the rail lies on the ground, and from the surface model on bridges. Mark it as estimated. Then do C ([`TOOLS.md`](../../../docs/landscape/areas/TOOLS.md), "Rail height without a survey").
-
-## The loop: make, look, list, sort, fix, prove
-
-1. **Make.** Shared parts before single places. For many similar things (stops, houses, bridges), build three samples, put each beside its photo, correct the shared part, then build the rest. The 30 stops to Portland were made so (#513).
-2. **Look.** Run the ride sweep of the whole stretch: above, front, left, right, every 50 m, and every 5 m at tunnel mouths, covers and bridges. Open each sheet. Then take stills from one real ride video at the same places, muted and paused. At a viaduct look from the street too.
-3. **List all faults** before you fix one. Write place, side, and share of the picture x seconds in view. At a station `suspects.mjs` flags the odd places: compare each one with its satellite picture and write down what is really there before you change it ([`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md), "Suspect places").
-4. **Sort by cause**, not by place. The first cause is the one with the largest share. When two tie: height and openness, ground and tracks, edges near the line, buildings, furniture.
-5. **Fix the cause.** Do other stations have it? If yes, change the shared step and look at two other places. If no, change the data of this area. Never add code for one station, and never hide a fault by deleting a real thing.
-6. **Prove.** Take the same places again on the built site: same date, hour and weather. Keep the change only if the picture is closer to the real one. Go to step 2 with the next cause.
-
-**The loop ends** when a full sweep shows no fault that a rider sees from the seat, or after three rounds in one package, or after two rounds with no closer view. Report the gap that is left. A package is done only when its "done when" holds; a loop that ends on rounds leaves it open.
-
-**Why a sweep.** At Zürich we judged pictures at fixed distances (#495 to #499). They missed the streets and walls inside four tunnel mouths, and a paved street over both tracks at 3.8 km. The owner met them on a ride, and the first sweep showed them all (#512). A later sweep showed a village in the lake at 22 km (#523).
-
-## Which tests
-
-| Test | When | Reason |
-| --- | --- | --- |
-| Ride sweep, before and after | Each PR that changes a picture: the changed stretch. Whole stretch at the start and the end of a package | Found what fixed pictures missed (#512, #520, #523) |
-| Clearance check in the bake | Always: the bake runs it | Costs nothing extra and found old hits at 19 stations (#512) |
-| Test groups, types, budgets, release, docs | Once, before the PR: `npm run test:areas`, or `verify:release` for all groups. While you work, only the test files of the code you touch | GitHub runs only `core` ([rule](../../../AGENTS.md#tests)). Data changes broke tests far away (#503, #505) |
-| Frame rate on the moving train, machine named | Before the PR when you add geometry, material or draw calls | Four places had more than 220 draw calls (#497), and the number did not say if a rider sees it. The frame rate does (#517, #521) |
-| Photo beside the picture | Each new building or structure type | The map gives an outline, not walls, roof or platform height (#513) |
-| Two other places | Only when shared code changed | Gravel at Boston sank after a Zürich change (#493, repaired in #494) |
-| Land without holes, along the line | Only when terrain or streaming code changed | #522 left holes far from the place it looked at (#524) |
-| Three dates: summer, autumn, winter | Only when plants, ground cover or season code changed | Coloured leaves in December came from one timing value (#515) |
-| Night | Only when lights, windows or tunnels changed | No PR from #493 to #524 reports a fault that only a night view showed |
-| Horizon and city end | Only when `kit`, land or skyline data changed | A new `kit` run once dropped the mountains (Innsbruck card, point 11) |
-| Full scorer | Once, at the end of a package | It ranks a finished area. No PR from #493 to #524 names a fault that it found |
-| Pictures after a rebase | Only when the new commits touch the same files | A version change moves nothing. #523 looked again, because #522 changed its files |
-| The same picture on dev server and built site | Never both: the built site counts | The dev server can show an old pack |
-| All stations for a local change | Never | Compare the pack hashes: 37 of 39 were equal in #503 |
-| Frame rate with the display off or the Mac loaded | Never | An empty page also ran at 19 fps (#494). Write "not run". A browser without a window on the real GPU works (#517) |
-
-## Rules that Zürich and Innsbruck paid for
-
-- **Take the real thing before you tune a copy.** Real tracks, land, houses and streets each took one script. Use them: `rails`, `legscape.py`, `LegTowns` with `legtowns.py`, `legRoads` with `legroads.py`, and `season.ts` ([`TOOLS.md`](../../../docs/landscape/areas/TOOLS.md), also for the rules for data).
+- If D is good enough today, do B, C and E first. The rider sees the throat longer than the front.
+- **Take the real thing before you tune a copy.** Real tracks, land, houses and streets each took one script.
 - **All layers read the same land.** Ground, forest, grass, houses, fences, water, fog and skyline use one source. The layer that does not is the visible edge.
 - **Use a rule, not a list of places. Use a ratio, not a size.** "Falls more than 0.36 of its length" removes a house on a cliff. "Falls more than 5 m" also removed a real village.
-- **A tool run can undo older work.** Look again after the **last** bake, not only after the change you made.
-- **Ask where a thing stands, not where it came from.** The bend of the game is not the bend of the map. A house with a map place far from the line can land in a lake or beside the track: read ground and water at its place in the game (#523).
+- **One model for each place and each thing.** When the new model stands, take the old one out in the same PR. The Columbus Avenue bridge showed twice (#568).
+
+**Tools:** the skill of each part, then `npm run packs:bake` and `npm run build`.
+
+**Output:** one PR for each package, with a bake that passes.
+
+**Stop when** the "Done when" of the package holds. Leave the look for round 3.
+
+## Round 3: refine it
+
+**Input:** a package that stands, and its photos.
+
+**Steps**
+
+1. **Look.** Ride sweep of the whole stretch: above, front, left, right, every 50 m, and every 5 m at tunnel mouths, covers and bridges. Open each sheet. Take stills from one real ride video at the same places, muted and paused. At a viaduct look from the street too.
+2. **List all faults** before you fix one: place, side, share of the picture x seconds in view.
+3. **Sort by cause**, not by place. The first cause is the one with the largest share. When two tie: height and openness, ground and tracks, edges near the line, buildings, furniture.
+4. **Fix the cause.** Do other stations have it? If yes, change the shared step and look at two other places. If no, change the data of this area. Never add code for one station, and never hide a fault by deleting a real thing.
+5. **Prove.** Take the same places again on the built site: same date, hour and weather. Keep the change only if the picture is closer to the real one.
+
+For many similar things (stops, houses, bridges), build three samples, put each beside its photo, correct the shared part, then build the rest. The 30 stops to Portland were made so (#513).
+
+**Tools:** `ride-sweep.mjs`, `probe-track-joins.mjs`, `probe-station-hero.mjs` ([`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md)).
+
+**Output:** pictures before and after, the top gap that is left, and the number of passes, all in chat and in the PR text.
+
+**Stop when** a full sweep shows no fault that a rider sees from the seat, or after three passes in one package, or after two passes with no closer view. Report the gap that is left. A package that stops on the number of passes stays open.
+
+## Round 4: find suspicious places
+
+Your eye finds what it expects. This round uses rules and numbers that do not know what you built. It changes nothing: it only makes a list.
+
+**Input:** a fresh bake and build. Do it after round 3, and again after each bake that changes data or shared code.
+
+| Look for | How |
+| --- | --- |
+| A street or house in the water, a bridge to nowhere, a street through a house, a very large building | `node tools/station-refs/suspects.mjs <id>`: seconds, no browser. It reads a station kit, 3 km without `--reach` |
+| Something in the box of the train; broken, buried or hanging tracks | The bake stops on a new one. `node tools/station-packs/trackCheck.mjs` prints the old ones too, in about 50 s |
+| A wrong height | Read what `legcrossings.py` prints: a level crossing far from 0 m. Rail and ground of the leg must rise alike |
+| Data that got lost or doubled | Compare the counts of houses, streets and tracks and the pack sizes before and after the bake. A change that you cannot explain is a suspect |
+| A line that is too long | Traced length against the real rail distance: over 1.4 times is another line, some km more is a loop |
+| The end of a data set | The same view 500 m before, at, 500 m and 2 km after each end, in one row |
+| An open or flat horizon | The count of low directions ([`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md), check 1) |
+| A bridge, tunnel or road that is missing, or on the wrong side or level | Go through the strip list or the table of #574 row by row and tick what the game shows |
+| A thin wall alone, a sharp corner, a very small or flat house | Often our own simplification: a bus shelter had lost its corners and stood as a wall (#573) |
+| A turn, a jump or a rebuild at a stop | Ride through each inner stop, both ways. `seamlessRide.test.ts` checks the cars; only the ride shows the scenery |
+| A wrong label | Open the Itinerary and select each open leg: a leg on real rails is solid, "Real map data". Boston to Portland was dotted although its line was real (#572) |
+
+**Output:** the table "Suspicious places" of the card: number, place in metres and lat/lon, what the rule or the eye saw. No verdict yet.
+
+**Stop when** each row of the table above ran once on this build. Do not fix one while you search: a fix moves the others.
+
+## Round 5: cross-check and fix
+
+**Input:** the list of round 4.
+
+**Steps,** for each place:
+
+1. **Name the thing.** Find the object in the source by its lat/lon. A shape in the game is not a fact: the "wall" in Salzburg was a bus shelter.
+2. **Ask a second source** that does not come from the first one. Two layers of OpenStreetMap are one source. So are our kit and the map it was made from.
+
+   | In doubt | Second source |
+   | --- | --- |
+   | Is it there? How wide, what shape? | Satellite or aerial picture (`suspects.mjs --sheet`), and what the map holds at this point |
+   | Above or below? How high? | Lidar or fine ground model; cab video; street photo. A picture from above does not show a level |
+   | Does it hang, stand or arch? | A photo from the side. A map outline does not say that a bridge hangs on cables (#573) |
+   | Where does the line run? | Operator or timetable distance; cab video; the federal rail map in the USA |
+   | A number (length, span, height) | A published value or a measurement on a survey. A gap over 5 % stays open, as Tunnel 41 in #574 |
+
+3. **Give a verdict:** right as drawn, wrong map data, our step is wrong, or not decided. "Right as drawn" is a good result: a garage over a street is real.
+4. **Fix the root.** The shared step first, then the data, never the single place in code. Then clear the old rows in `clearanceKnown.json` and `trackKnown.json`. These lists get shorter, never longer.
+5. **Prove.** Run the list again on this station and on one other. Take the picture again after the **last** bake: a tool run can undo older work.
+6. **Two or more places with one root are a pattern.** Propose one change for all of them.
+
+**Output:** a verdict, a second source and a result in each row of the card. A place that is not decided goes in the PR under "Caveats".
+
+**Stop when** no row is without a verdict and a second run gives no new place. If a verdict says that an input was wrong, go back to round 1 for that input only. Stop after three passes too, and report what is left.
 
 ## Proof
 
 - **Proven** is a picture or a number from a real run. An old fault needs a picture of the old build. A test with fakes or code reading is **inferred**: say so.
-- After a jump, houses and streets fade in for some seconds and grass comes last. Speckles in a sweep are this fade, not a fault (#523).
-- The PR body has: top gap before, top gap after, rounds used, and measured and estimated values apart. Report pictures and scores in chat; commit none.
+- Which checks a PR needs, and which are red on `main` today: [`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md), "Which checks".
+- The PR text has: top gap before, top gap after, passes used, places found and their verdicts, and measured, mapped and estimated values apart. Report pictures and scores in chat; commit none.
+- At the end of a package, run the full scorer once ([`landscape-acceptance`](../landscape-acceptance/SKILL.md)).
+
+## Open a station
+
+- A finished station opens with one id in `src/world/openStations.ts`, next to an open one. A section needs two stations or more. `?stations=all` opens every station: use it to look at a closed one.
+- Before you open it: rounds 1 to 5 are closed for the station **and** its leg, the leg is solid on the Itinerary, and the ride goes through both of its stops.
+- The map draws a leg as real when `MEASURED_LINES` holds a line file with both stations. `node tools/world-map/build.mjs DIR` draws the lines again. Look at the result.
 
 ## What may run in parallel
 
@@ -108,21 +186,13 @@ If D is good enough today, do B, C and E first. The rider sees the throat longer
 | --- | --- |
 | A and D of one area | B and C: both change `StationKitGeometry.ts`, `bakeGlb.mjs` and the pack size |
 | Data and models of two areas | C and E: both change `WorldStreamer.ts` and `RailwayContinuity.ts` |
-| Tests, type check and build, if the computer is free | Frame rate runs, GPU runs and merges |
+| Tests, type check and build, if the computer is free | Frame rate runs and merges |
 
-- A shared code change lands first and alone. Look at two other areas before the merge. Check too if `boston-district.glb` changes: it is baked from shared kit code. After that, an area worker changes only data, card and models.
+- A shared code change lands first and alone. Look at two other areas before the merge. After that, an area worker changes only data, card and models.
+- `boston-district.glb` is baked from shared kit code and from the rail height. After a change of either, run `node tools/station-refs/boston-entry/bake.mjs` and look at Boston South.
 - Generated files (`src/generated/*`, packs) are never merged by hand: rebase and bake again.
 - One worker: the PR raises the version in its last commit (`npm run version:bump`). More workers: leave the version alone; `npm run merge:pr` sets it at the merge.
 
-## Open a station
-
-- A finished station opens with one id in `src/world/openStations.ts`, next to an open one. A section needs two stations or more.
-- `?stations=all` opens every station and restores the ride around the world. Use it to look at a closed station.
-- The map line of a leg changes from generated to real by itself when `MEASURED_LINES` covers it. `node tools/world-map/build.mjs DIR` draws the lines again.
-- Rail data: Overture Maps answers one small box at a time in seconds. One query for all boxes, or Overpass, takes too long. Keep each finished box on disk.
-- Take all rails, not only `usage=main`: the station throats are missing there. Refuse a way that is over 1.4 times the length of the leg: it took another line.
-- `vite preview` keeps the old `index.html` after a build. Restart it, or the page stays on the first picture.
-
 ## Learn
 
-Tests follow the test rule in [`AGENTS.md`](../../../AGENTS.md). If two areas hit the same gap, make it a shared step. A fact about one station goes in `NOTES.md` or its card. Add no diary to any skill. Keep this file under 120 lines: replace text, do not add.
+A fact about one station goes in `NOTES.md` or its card. A trap of a script goes in `TOOLS.md`, a fault that can come back in `CHECKS.md`, a rule for one part in the skill of that part. If two areas hit the same gap, make it a shared step. Add no diary to any skill, and replace text rather than add it. Tests follow the test rule in [`AGENTS.md`](../../../AGENTS.md#tests).

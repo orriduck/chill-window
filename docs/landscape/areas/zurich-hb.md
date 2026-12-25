@@ -70,11 +70,12 @@ First the ride sweep: 0 to 10.7 km (190 km/h is at 9,643 m). Then the seat: 0, 3
 - Tracks run through buildings at 600 to 1,440 m. The map has them so: depots F and G, the washing plant, the shops under the viaduct and the Kohlendreieck house. Leave them.
 - The bend of the game is not the bend of the map. At 20 to 22 km the Au peninsula falls on the lake, so its village is not drawn.
 - Seen from 200 m above at 12 km, the water of the kit and the water of the lake meet in a straight line.
+- The streets of `zurich-sargans` were baked before the rule that paints a street on the bed only at a level crossing of the map. Bake them again before you judge the underpasses.
 - The general water plane lies at height 0. Hide it where the rail runs near that level.
 
 ## 7. Budget left
 
-- Pack: 1,434 of 1,536 KB gzip. It is almost full.
+- Pack: 1,556 of 3,072 KB gzip on 2026-12-24 (`npm run check:packs`).
 - Draw calls from the moving seat, guide 220: 236 at 5.3 km, 254 at 7.6 km, 233 at 11 km, 235 at 20 km, 214 at 50 km.
 - Frame rate on a MacBook Pro M4 Max, 1440 x 900 at 2x: 44.3 fps at the stop (one long frame at departure), 45.0 at 1.2, 2.7, 5.3, 7.6, 9 and 20 km.
 

@@ -5,11 +5,9 @@ description: Author, tune, and verify Chill Window en-route open-line scenery �
 
 # En-Route Scenery (Open-Line Forests, Terrain, Horizons, Regions & Water)
 
-> The order of work, the proof and the checks are in [`area-design`](../area-design/SKILL.md). This skill only says how this part is built.
+> Order of work, proof, checks and who owns which part: [`area-design`](../area-design/SKILL.md). This skill only says how this part is built.
 
-This skill governs everything the passenger sees **between stations** across the `44,838 km` planetary loop: foreground-framed forests (`ForestFraming` + `@casmo/tree.js`), 3-ring concentric terrain, 2.5D single-sided inward horizon bands, near-field grass/reeds, regional architecture/biomes (`25` regions), water optics, and viewpoint-profile consistency.
-
-> **Scope boundary:** Inside `0–10 km` station kits use [`station-surroundings-10km`](../station-surroundings-10km/SKILL.md); for station buildings use [`station-craft`](../station-craft/SKILL.md); for rails/signals/bridges/kinematics use [`railway-craft`](../railway-craft/SKILL.md).
+This skill governs everything the passenger sees **between stations** on the whole route: foreground-framed forests (`ForestFraming` + `@casmo/tree.js`), 3-ring concentric terrain, 2.5D single-sided inward horizon bands, near-field grass/reeds, regional architecture/biomes (`25` regions), water optics, and viewpoint-profile consistency.
 
 ---
 
@@ -73,65 +71,24 @@ npm run verify:route-stability
 
 ---
 
-## 4. Cross-Composition & Handoff Matrix
+## 4. Open Gaps & Kept Lessons
 
-| Neighbour Skill | Interface Contract | Who Owns What |
-| --- | --- | --- |
-| [`station-surroundings-10km`](../station-surroundings-10km/SKILL.md) | `insideStationKitCity`, `stationKitTreeKeep` (`lc`), `stationKitPanorama`, `uSnowLineM`/`uElevDatumM`, `terrainMat` texture limit (16) | `en-route-scenery` defers to loaded station kits inside `0–2 km` and `>= 20%` corridor tiles, modulates open-line trees via `lc`, and shares `terrainMat` + snowline uniforms seamlessly. |
-| [`railway-craft`](../railway-craft/SKILL.md) | `signalClearanceSitesInRange`, `WorldSpline` viaduct/tunnel/crossing/station factors, `evaluateTrack2LateralOffset` | `en-route-scenery` keeps all trees, grass, reeds, and regional houses strictly outside track, signal, bridge, and crossing envelopes. |
-| [`station-craft`](../station-craft/SKILL.md) | `ViewpointProfile` (`window`/`exterior`/`platform`), `HERO_DETAIL_CULL_M = 450` | `en-route-scenery` owns the 238 ms cross-viewpoint fade & CSM shadow split profiles without disturbing station hero placement. |
-| [`landscape-acceptance`](../landscape-acceptance/SKILL.md) | `score:open-line`, `score:frame-share`, `verify:regions`, `verify:horizon` | Acceptance scorers evaluate open-line ground/tree realism (`seatShare` = 29% near ground, 15% trees) and regional baselines. |
-
----
-
-## 5. Open Gaps & Kept Lessons
-
-- **Measured land beside an open line (Zürich–Sargans):** `legScape.ts` replaces the general terrain with cross-sections from `tools/station-refs/legscape.py` (26 KB for 80 km). Lessons:
-  - Take lake levels from the map by lake name. The height tiles are metres off on water.
+- **Measured land beside an open line:** `legScape.ts` replaces the general terrain with cross-sections from `tools/station-refs/legscape.py`. The scripts, their settings and the traps of the data are in [`TOOLS.md`](../../../docs/landscape/areas/TOOLS.md). How the game draws it:
   - Far from the line, blend all about equally near stretches of the line (`spreadLevel`). The nearest point jumps on the inner side of a bend and cuts a cliff.
   - Let the forest, villages, fences and crags read the same land cover. Turn off the generic viaduct, tunnel and snow shed of that leg.
-  - The survey lists the space under a wide road bridge as a tunnel. A tunnel under 60 m gets no hill.
   - Measured mountains need `uFarRelief`; the horizon fog else turns the far ridge paler than the horizon band behind it.
-  - The ground grid of a kit ends at 9 or 10 km. In a wide valley that gives a flat, sea-like horizon: run `farskyline.py`. It writes `skyline.mountains`, and the city ring draws the higher of the ground and the mountains. Seven stations with a 10 km ground file never read `skyline.terrain`, so do not write far ridges there. Run `node tools/station-packs/bake.mjs` before you look: `npx vite` alone shows the old pack.
-  - A small town needs `gardenCover` (0.3) in its kit file, else its open ground is paving.
-  - The towns on a measured line are the real OSM houses (`legtowns.py`, `LegTowns.ts`) in the facade material of the kits, one mesh per 3 km. The city then thins out as the map does, at fewer draw calls than the model villages it replaced.
-  - Blade grass must read what the terrain shader paints (`roadSplatGrassShare`), else it grows on the roads. After a jump wait for the kit (about 10 s) before you judge the grass.
-  - Crossings (`legcrossings.py`): first read the printed heights. Level crossings near 0 m prove the datum. If they are off, stop there.
-  - The survey has no bridge for a foot subway. Its place comes from the map, as a range in `subways`.
-  - A street under the line can meet a steep far side. Limit its fall (`UNDER_FALL_M`), or it dives into a pit.
-  - One bridge over several streets belongs to the widest. Else two decks lie in one place.
+  - Blade grass must read what the terrain shader paints (`roadSplatGrassShare`), else it grows on the roads.
   - The tide band of the concrete is for water. A cover in a city needs the dry concrete.
-  - A foot takes the lowest ground below its whole width, and of the stream beside it, not the ground at its middle. Else it hangs over a slope or over water.
-  - Samples of a street are 3 m apart. Interpolate the place of a pier: the nearest sample put one on the sleepers.
-  - A pier stands along the track. Across a skewed street it reaches into the track.
-  - Put a stair house only where no mapped house, track or street stands.
   - Look at a crossing from the front view about 80 m before it, and from above. The side window passes it too fast to show a fault.
-  - After a rebuild start the preview again: it keeps the old file list, and the new files give 404.
   - Sample far points with `evaluateWorldSurface`, not `evaluateCorridorPoint`: the second one trusts the given lateral.
 - **Scenery made up from a distance** (seed, noise, grid): never take the route distance `s`. A measured leg changes it for every later station, and the scenery of the rest of the world changes with it. `GlobalRailNetwork.ts` has the right values:
   - `sceneryS(s)` for noise. It is the route distance as if no leg were measured. Within 20 km of both stops it only shifts.
   - A bend made from `sceneryS` takes the factor `sceneryRate(s)`. Without it a leg 13 km longer turned 289° instead of 250° and folded onto itself: walls of striped rock, streets on edge and trees in the air beside the line.
   - `sceneryIndex(i, stepM)` for the seed of a chunk, `sceneryFloor(s, stepM)` for the start of a grid, `sceneryMarks(min, max, stepM)` for masts, signals and posts. `stepM` must divide 120 m.
   - A change of a length is right when the world 10 km from any other stop is the same as before. Compare tree, grass, signal and ground values of the old and the new build there.
-- **Traps of a measured line** (Sargans to Innsbruck #534, #535, Innsbruck to Salzburg):
-  - **No trees and no grass** means the rail is under game height 0, where the game expects water. A line that falls a long way needs a higher `overM` on the stop at its top. Print the lowest rail of the leg first; keep it over 12 m.
-  - The game line does not bend like the real one. A river or house 1.5 km out can fold onto the track, also from 3 km further on. Anything placed by distance along and to the side must check its side distance in the game.
-  - A strange shape: hide one layer at a time with `__CHILL_WINDOW_ENGINE__.setDebugIsolation({ forest: false })` and so on. Rivers are in the mesh of the houses, so `water: false` leaves them.
-  - In Germany the height tiles carry tree tops: false grades of 50 per mille. Set `trace.maxGrade`. Without `legM` a long line is squeezed, and the squeeze multiplies the grade (193.0 km into 163 km: 12.8 per mille instead of 10).
-  - A line into a station without a measured stop needs `arrive.easeOutM`. With 0 the rail steps over 100 m behind the platform.
-  - A far end lake needs its own `lakes` row with its map level. Each row of the land shows one lake only.
-  - Two map extracts of different days give `Way ID twice`: run `osmium time-filter` on the merged file.
-  - Bake a whole leg in one run. A part-leg run removes the real land of the rest.
-  - The land is a mean over 320 m and fills a gorge: give the bridge a `greatBridges` row. A wider blend with the general tunnel hill changed nothing: do not try it again.
-  - A traced line can run out and back: a point off the through track pulls the path into a siding and out again. The loop adds kilometres and lays land and streets across the track. `openline.py` cuts it. Compare the traced length with the real rail distance.
-  - Rebake after each change of the settings. The Sargans houses were baked 2,200 m wide while the file said 1,800 m, so the next bake took 4,900 houses away. Compare the counts before and after a bake.
-  - `lineRoads.test.ts` says a street lies on the track: look for a fault of the traced line first. It found the loops of the tracer.
-  - Paint on the bed reads as a level crossing: `legroads.py` paints it only at the level crossing nodes of the map. Export them with the streets, or the list is empty and no street crosses.
-  - `zurich-sargans` streets were baked before this rule: bake them again before you judge its underpasses.
-  - `profile.ts` of each line is in the first script (about 540 of 550 KB gzip). The next line must load its rail height late.
-  - Before and after: `ride-sweep.mjs` with `--url` of the live site is "before". It serves `dist`, so build first and do not build while it runs.
+- **A strange shape:** hide one layer at a time with `__CHILL_WINDOW_ENGINE__.setDebugIsolation({ forest: false })` and so on. The layer that takes the shape away owns the fault.
 - **Rejected libraries:** `WateryJS` and `three-fluid-fx` use the legacy `ShaderMaterial`. Water, rain streaks and steam are native TSL (`src/world/water/`, `src/train/windowWeatherFx.ts`).
-- **Open gap, triangles in a station city:** at Zürich `s=280` the window view draws about 1.35 million. The largest parts are the unchunked kit roads (229 k), the parked TGV-M (110 k) and the near chunks of Ring B (164 k). Drop `roads_outer` where the road picture draws them, chunk the inner roads, and give trains parked beyond 120 m a lower LOD.
+- **Open gap, triangles in a station city:** at Zürich `s=280` the window view draws about 1.35 million. The largest parts are the unchunked kit roads (229 k), the parked TGV-M (110 k) and the near chunks of Ring B (164 k). Drop `roads_outer` where the road picture draws them, and chunk the inner roads. A lighter far train is allowed only if the frame rate needs it, made from the same source (`AGENTS.md`, rule 6).
 - **Open gap, regional art:** houses, barns, fences and hedges for the regions of Wave 2 to 5 under `RegionAssetStreamer.ts`.
 
 ## Water and shores

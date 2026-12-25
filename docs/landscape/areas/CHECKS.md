@@ -1,6 +1,39 @@
-# Checks before a PR
+# Checks
 
-Each check comes from a fault that the reviewer saw, or that the worker saw late. The table "Which tests" in [`area-design`](../../../.agents/skills/area-design/SKILL.md) says when each one is necessary. This file says how to run it. Run them all once in Round 0. A check that passed before the last bake proves nothing: at Innsbruck a later `kit` run opened the horizon again.
+How to look, how to find suspicious places and how to check them: the commands of rounds 3 to 5 of [`area-design`](../../../.agents/skills/area-design/SKILL.md). Each check comes from a fault that the reviewer saw, or that the worker saw late. A check that passed before the last bake proves nothing: at Innsbruck a later `kit` run opened the horizon again.
+
+## Which checks
+
+| Check | When | Reason |
+| --- | --- | --- |
+| Ride sweep, before and after | Each PR that changes a picture: the changed stretch. Whole stretch at the start and the end of a package | Found what fixed pictures missed: four tunnel mouths and a paved street over the tracks at Zürich (#512), a village in the lake (#523) |
+| Suspicious places, rounds 4 and 5 | After each bake that changes data or shared code | Streets ran into the water and nobody had asked the map (#571, #573) |
+| Clearance and tracks in the bake | Always: the bake runs them | Cost nothing extra and found old hits at 19 stations (#512) |
+| Test groups, types, budgets, release, docs | Once, before the PR: `npm run test:areas`, then `npm run verify:release -- --ci`. While you work, only the test files of the code you touch | GitHub runs only `core` ([rule](../../../AGENTS.md#tests)). Data changes broke tests far away (#503, #505) |
+| Frame rate on the moving train, machine named | Before the PR when you add geometry, material or draw calls | The number of draw calls did not say if a rider sees it. The frame rate does (#517, #521) |
+| Ride through the stops, both ways | When you change a stop, a line, a rail height or streaming | At Boston South the train turned round and the station went away for 1 s (#566) |
+| Photo beside the picture | Each new building or structure type | The map gives an outline, not walls, roof or platform height (#513) |
+| Two other places | Only when shared code changed | Gravel at Boston sank after a Zürich change (#493, repaired in #494) |
+| Land without holes, along the line | Only when terrain or streaming code changed | #522 left holes far from the place it looked at (#524) |
+| Three dates: summer, autumn, winter | Only when plants, ground cover or season code changed | Coloured leaves in December came from one timing value (#515) |
+| Night | Only when lights, windows or tunnels changed | |
+| Horizon and city end | Only when `kit`, land or skyline data changed | A new `kit` run once dropped the mountains |
+| Full scorer | Once, at the end of a package | It ranks a finished area. It rarely names a new fault |
+| Pictures after a rebase | Only when the new commits touch the same files | A version change moves nothing |
+| The same picture on dev server and built site | Never both: the built site counts | The dev server can show an old pack |
+| All stations for a local change | Never | Compare the pack hashes: 37 of 39 were equal in #503 |
+| Frame rate with the display off or the Mac loaded | Never | An empty page also ran at 19 fps (#494). Write "not run". A browser without a window on the real GPU works (#517) |
+
+### Red on `main`
+
+These end with an error on `main` too (seen 2026-12-24):
+
+- `verify:visual`, `verify:player`, `verify:regions`, and `probe-station-hero.mjs` at a station with more than 220 draw calls (Sargans: 227). Their limits of 220 draw calls and 850,000 triangles are older than the decision that the frame rate decides, and some reference pictures are old.
+- `verify:horizon` at Sargans, 3 km after the stop. `audit:loop`: bridge rows on the way to Innsbruck and Salzburg.
+- `verify:stations -- --layout` stops with a `TypeError` at Zürich and Sargans, so the scorer has no layout measure.
+- `probe-kit-jump.mjs` stops with a timeout: the button that it presses is not there any more.
+
+So `npm run verify:release` without `-- --ci` stops at the first of them and skips the rest. Run `-- --ci`, then run each browser check that your change needs on its own, on `main` and on your branch. Report only what is new, and the numbers that got worse.
 
 ## One sheet of views
 
@@ -30,29 +63,53 @@ Repeat the first view at -10, -6, -3, -1, -0.4, 0.4, 1, 3, 6, 10 and 11.6 km. Th
 
 - **Warm up.** Put the first view twice and judge the second. After a jump the old scene stays until the kit is ready: about 10 seconds.
 - **Same light.** Keep `hour` and `--date` equal in both sheets. Two sheets with different dates had another sun and another grass.
-- **Same state.** Bake both sides new. A forced bake of one station can leave an old cache entry: compare the hash of the served pack. A changed hash is a reason to look, never a saving.
-- **The train moves with the camera.** At a terminus the train can stay at the stop for `at` near 0. If two views look the same, move the camera with `along`. Parked trains far from the train are low-poly.
+- **Same state.** Bake both sides new. A forced bake of one station can leave an old cache entry: compare the hash of the served pack.
+- **The train moves with the camera.** At a terminus the train can stay at the stop for `at` near 0. If two views look the same, move the camera with `along`.
 - **The view moves.** A frozen view passes the frame rate, draw call and blank tests. Check that the pictures differ from each other.
-- **Restart** `vite preview` after each bake: it keeps the old pack list. Never bake or change the branch while a picture run uses the folder. Use a second worktree for "before".
+- **Restart** `vite preview` after each build or bake: it keeps the old page and the old pack list, and new files give 404. Never bake or change the branch while a picture run uses the folder. Use a second worktree for "before".
 - Do not write `&` in a label: the sheet fails.
 - **Delete the old sheet first.** When the script stops early, the old picture stays and looks like a new one. Read `errors=0` in the last line.
 
-## Suspect places of a station
+## Suspicious places of a station
 
 *Fault:* streets ran into the water, bridges ended in the air and a harbour was a lawn. We guessed at the cause without the map.
 
 ```sh
-npm run build
-node tools/station-refs/suspects.mjs <id>
+node tools/station-refs/suspects.mjs <id>                                    # the list, in seconds
+npm run build                                                                # the pictures need the built site
 node tools/station-refs/suspects.mjs <id> --kind bridge-on-water --limit 6 --sheet /tmp/suspects/<id>
 ```
 
-1. **Flag.** The first run lists the places that break a rule: a street or a house in the water, a street that ends in the water, a bridge with no street behind it, a street through a house, a very large building. It also lists each bridge over water.
-2. **Look.** `--at ALONG,LEFT` (more than once) shows places of your own, `--half 25` a close-up. The second run puts three pictures side by side: the game from above, the game from the side, and a satellite picture of the same 180 m. They are for the eye only: never copy or trace them, and keep them outside the repository.
-3. **Decide** what it is: right as drawn (a garage over a street is real), wrong map data, or a wrong shared step.
-4. **Fix** the shared step first, then the data. Run the list again and look at one other station.
+1. **List.** Seven kinds: `street-in-water`, `ends-in-water`, `bridge-end`, `bridge-on-water`, `house-in-water`, `house-on-street`, `large-building`. Each row has metres along and left of the stop, lat/lon and what it is. `--reach` changes the 3 km. A flag is a question, not a fault: `bridge-on-water` lists every bridge over water.
+2. **Look.** `--sheet` puts three pictures side by side: the game from above, the game from the side, and a satellite picture of the same 180 m. `--at ALONG,LEFT` (more than once) shows places of your own, `--half 25` a close-up. The pictures are for the eye only: never copy or trace them, and keep them outside the repository.
+3. **Decide and fix:** round 5 of the method.
 
-Check the tool before you trust it: a house corner and a bridge end must meet in the two top views. Boston South has its own frame, and the first sheets were 70 m off.
+Check the tool before you trust it: a house corner and a bridge end must meet in the two top views. Boston South has its own frame, and the first sheets were 70 m off. The list reads the kit of a station. For the open line use the sweep and the strip list.
+
+## What does the map hold here
+
+*Fault:* #571 said that OpenStreetMap had only the centre line of the wharf at Boston South. The outline was there as `man_made=bridge` (#573). The step had asked only for streets.
+
+Ask for every way and relation round the place, and for each area that covers it. No tag in the question:
+
+```sh
+LAT=42.34585 LON=-71.05671
+curl -s -A chill-window-refs https://overpass-api.de/api/interpreter --data-urlencode \
+  "data=[out:json][timeout:25];(way(around:60,$LAT,$LON);rel(around:60,$LAT,$LON);is_in($LAT,$LON);way(pivot););out tags;" \
+  | jq -c '.elements[] | select(.tags) | [.type, .id, .tags]'
+```
+
+This example prints `way/858275980` with `man_made=bridge`. Things that often hide behind another tag:
+
+| You look for | Also look at |
+| --- | --- |
+| A wide bridge, a wharf, a pier | `man_made=bridge`, `man_made=pier` as an area |
+| A harbour, the sea | `natural=coastline`, which is a line and no water area (`coast.mjs`) |
+| A platform roof, a shelter | `building=roof`, `man_made=canopy`, `amenity=shelter` |
+| Parts of a high building | `building:part`, and a relation in place of a way |
+| A street under a building | `tunnel=building_passage`, `covered=yes`, `layer` |
+
+If the answer is empty, compare with the satellite picture. Only then write "not in the map", with the query and the date.
 
 ## 0. Ride the line, not only the places
 
@@ -155,16 +212,35 @@ node -e 'const k=require("./public/stations/"+process.argv[1]+".json").skyline;c
 - Take one view from the street to each side of a viaduct, and one from each bank of a river, at 2 to 8 m over the ground.
 - **Pass:** arches stand on the ground, streets go through, the water is flat and stays between its banks, and no window is cut by the ground.
 
-## 9. What else cost rounds
+## 9. The train goes through the stop
 
-| Work | Rounds | Why | Do this instead |
+*Fault:* at Boston South the whole train turned round at the arrival, moved two car lengths, and the station faded in again. Unit tests passed.
+
+- Ride the last 500 m, the dwell and the first 500 m at each inner stop of the section, both ways, on the built site and muted. Use the button once and the countdown once.
+- `npx vitest run src/__tests__/core/seamlessRide.test.ts` checks the place of each car, frame by frame. It does not see the land and the station load.
+- **Pass:** the picture changes from frame to frame no more than on the open line. No loading screen, no part that goes away and comes back.
+- Two lines that meet at a stop need one rail height, one order of the cars and `WorldSpline.follow()` ([`railway-craft`](../../../.agents/skills/railway-craft/SKILL.md)).
+
+## 10. The Itinerary says the truth
+
+*Fault:* Boston to Portland was dotted, "Generated scenery", and the ride used the real rails (#572). The leg had its own code path.
+
+- Open the Itinerary, select each open leg, then look at the whole route.
+- **Pass:** a leg on real rails is solid from stop to stop, it goes the way of the ride, and its length is within 2 % of the ride.
+
+## 11. The frame rate holds
+
+Built site, 1440 x 900 at 2x, moving train, 20 s for each place, a browser without a window on the real GPU. First check that an empty page runs at the full rate of the display. Write the machine, the average, the 95th percentile and the slowest frame. Count draw calls from the moving seat: a parked view shows about 35 fewer or more.
+
+`npm run verify:route-stability` rides fixed stretches in about 5 minutes. No script measures a place of your choice yet: use the console of the built site.
+
+## What cost passes
+
+| Work | Passes | Why | Do this instead |
 | --- | --- | --- | --- |
-| Open line to Sargans (#497) | 7 | A pit at 13 km, a hill on a road bridge at 12.4 km, pale far mountains, sunk houses. Each came from one layer with its own idea of the ground | Before the first fix, list the layers and the ground that each one reads |
+| Open line to Sargans (#497) | 7 | A pit, a hill on a road bridge, pale far mountains, sunk houses. Each came from one layer with its own idea of the ground | Before the first fix, list the layers and the ground that each one reads |
 | Walls and fences (#496) | 5 | A wall half-way up a bank looks wrong. A mapped service road became a bare slab beside the train | Put the wall on the last ground column that is level with the bed. Leave out a road with no bank in the survey |
-| Seebahn cutting (#495) | 4 | A tag says "bridge", not how high. Decks took their height from the ground below and sagged | Carry the deck from rim to rim |
+| Seebahn cutting (#495) | 4 | Decks took their height from the ground below and sagged | Carry the deck from rim to rim |
 | Yard (#493) | 3 | Ground samples made the build slower than its limit | Time the kit build before you push |
 
-- A survey calls the space under a wide road bridge a tunnel. Under 60 m, put no hill on it.
-- Compare heights on one spline only. Two splines have two origins: the difference looked like 1,000 m.
-- Count draw calls from the moving seat. A parked view shows about 35 fewer or more.
-- Frame rate: production build, 1440 x 900 at 2x, moving train, 20 s for each place, a browser without a window on the real GPU. First check that an empty page runs at the full rate of the display. Write the machine, the average and the slowest frame.
+Compare heights on one spline only. Two splines have two origins: the difference looked like 1,000 m.

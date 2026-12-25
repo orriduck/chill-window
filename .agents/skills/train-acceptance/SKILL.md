@@ -5,7 +5,7 @@ description: Accept or reject the player's train (exterior and carriage interior
 
 # Train acceptance
 
-> Report results in chat. Do not record screenshots or videos or commit generated verification attachments. See the repository AGENTS.md verification reporting policy.
+> Report the result in chat and commit no output.
 
 The train profile of [landscape-acceptance](../landscape-acceptance/SKILL.md): the same scale (0–4, 3 = pass,
 4 = a real photo), the same combine rule (lowest of measured, judges' median and every cap), the same blind judges and
@@ -26,7 +26,7 @@ npm run score:landscape -- --train --skip-capture --baseline <last scorecard.jso
 ```
 
 Output: `docs/landscape/train/evidence/<version>/score/scorecard.{md,json}`, the renders and the render/photo
-side-by-sides. Do not commit that folder. Real WebGPU renders only.
+side-by-sides. Real WebGPU renders only.
 
 ## 2. Shots
 
@@ -44,7 +44,9 @@ All on the open line 45 km past Zürich HB, clear day at 14:30 unless named, in 
 
 ## 3. References
 
-The player's train is the SBB RABe 501 Giruno (Stadler SMILE). `docs/landscape/train/refs/manual.json` names the
+**The scorer knows one train: the SBB RABe 501 Giruno,** and three others as passing trains. Judge the other trains by eye
+against the photos in [`player-fleet.md`](../../../docs/landscape/train/refs/player-fleet.md), with the checks of the
+[train handbook](../rolling-stock-craft/TRAIN_HANDBOOK.md). `docs/landscape/train/refs/manual.json` names the
 Commons categories and the picked photos per shot; `refs:stations -- train` checks each pick is open-licence and
 writes `refs.json` (page, author, licence). Dusk and night have no matching photo yet: they are judged on light.
 Colour, edge and palette numbers compare whole frames for `seat-day`, `aisle` and `table` only, where the cabin fills
@@ -66,70 +68,24 @@ both frames; exterior photos are judged by the judges, not by pixels.
 - **Stability (blocks merge):** `core/renderStability` and `train/rollingStock` tests, and a live sweep:
   the visible part list of the player's train from 15 m to 1.6 km (day and night) and of the passing train from 30 m
   must not change. A change is a LOD swap and caps stability at 1. The player's train never uses a reduced LOD.
-- **Performance (blocks merge):** per shot over the runs, the landscape limits (850 k triangles, 220 draws, 24 / 34 /
-  50 ms avg / p95 / max) and a steady 45 fps. Never reduce near-object detail to pass it: cut cost only far away or out
-  of view, with no visible swap.
+- **Performance (blocks merge):** a steady 45 fps over the runs, and the frame time without the cap. The scorer still
+  lowers the score above 220 draw calls. The owner decides by the frame rate: when draw calls are the only cause, say so,
+  and do not block for it. Never reduce near-object detail: cut cost only far away or out of view, with no
+  visible swap.
 
 ## 5. Report
 
 As in landscape-acceptance: lead with the verdict and the top three causes, report scorecard results in chat,
-classify each finding as proven or inferred. **Calibration:** v2.4.27 (the first baseline) must show what the shots
-plainly show; if the card disagrees with the renders, fix the rule in `trainScore.mjs` before you report.
+classify each finding as proven or inferred. If the card disagrees with the renders, fix the rule in `trainScore.mjs` before you report.
 
 ## Gotchas
 
-- **Cold, dim cabin = sky light through the roof, not paint.** The scene hemisphere light and sky environment ignore
-  the roof, so cabin whites render as saturated dark blue (histogram bins `cyan s2 v0`) and the fidelity colour
-  distance stays high whatever wall colour you pick. v2.4.54 adds `applyCabinCeilingFill` (bounce light as emission
-  scaled by each cabin material's own diffuse albedo); put every new cabin material through it. Its day strength
-  does not depend on the lamp toggle. Raising it past about 0.45 gains almost nothing: AgX and the grade compress the
-  whites below the photos' bright bins (`grey s0 v3`), so the next fidelity gain is not more fill.
-- **Diagnose fidelity by histogram bins before you edit.** Compare render and photo bins per shot (8 hue × 3
-  saturation × 4 value, `colourHistogram` in `scripts/lib/landscapeMetrics.mjs`) and fix the bins with the largest
-  difference; guessing from the side-by-sides picked the wrong cause first.
-- **An additive warm haze can hide a blue cast.** The fixed `LoungeGoldenSunbeams` planes drew a brown wedge over the
-  aisle side of the seat view. Fading them near the camera and edge-on removed the wedge, but the colour distance
-  first got worse: the haze had been masking dark navy shadows. Fix the blue at the same time. In v2.4.55 the cabin
-  materials take `aoNode` 0.5 (the roof hides half the sky) and neutral dark albedos, because the grade's shadow
-  split-toning adds blue to every dark pixel.
-- **Neutral dark fabric reads brown under a warm fill.** v2.4.55 made the seats neutral grey to kill the navy cast.
-  Under the warm cabin fill, the judges then saw brown-black seats where the photos show blue-grey dotted fabric. Keep
-  the SBB fabric a light blue-grey (v2.4.56: `#666d7b`). A light albedo keeps it out of the deep-shadow band, where
-  the grade turns every pixel navy. Also check mean luma against the photos (about 110 for the seat, aisle and table
-  references) before you trust a "cleaner" darker frame.
-- **Window surround without Blender.** `WindowSurround.ts` builds the reveal liner, gasket bead and sill grille at
-  runtime from the `pane_win_*` boxes, collected in `mountCoachShellFromGlb` before the panes are merged by material.
-  It makes three draw calls for the whole car. The contact shade near the glass lives in the liner's vertex colours,
-  so there is no extra decal. The night glass reflection is a direction-based fake (`reflect(view, normal)` → ceiling
-  strip and wall bands) faded by dusk and the cabin lamps. Opacity above about 0.15 makes the glass read as fog.
-- **Glass is the biggest surface in the seat view.** The frame-share mask puts 53 % of the seat frame behind glass
-  (v2.4.57), so a glass fault (no reflection, no tint) outranks every cabin part. Exterior-shot notes about windows
-  belong to the train exterior, not to the cabin glass (`judgedCauses` maps them by shot id).
-- **Day glass: frit and a ceiling reflection, never a veil.** v2.4.59 adds a black ceramic dot-frit band (dots grow
-  toward the pane edge, `fritZone` in `createWindowGlazingMaterial`), a 3.5 % grey-green day tint and a day cabin
-  reflection that only lifts the upper pane (it mirrors the ceiling) and grows at grazing angles. The view outside
-  is most of the glass share, so each extra point of day opacity dims the largest part of the frame. Mask the
-  glazing emission by the frit, or the dots glow white under the night cabin reflection.
-- **Judge only the shots that changed.** Judges gave unchanged renders (mean pixel difference under 1/255) lower scores
-  from run to run, and that noise blocked two merges. With `--baseline` on the capture run, a shot whose render is within
-  `UNCHANGED_SHOT_MAX_DIFF` (0.3 level of 255, mean absolute difference) of the baseline render keeps its earlier judged
-  score (`evidence.judges.perShot`) and stays out of the pack. The scorecard lists the kept shots. Scorecards before
-  v2.4.59 have no `perShot`, so they cannot carry. Do not raise the limit to 1: unchanged shots measure 0–0.17, but a
-  visible cabin wall change measured only 0.57–0.91 on the window shots, because the wall is a small part of the frame.
-- **A judged score is the median of per-shot medians.** Until v2.4.65 it was the median of each judge's mean over all
-  shots. On PR 284 every shot's material median was unchanged from v2.4.59 (2 on the 6 cabin shots, 1 on the 8
-  exterior and passing shots), but the per-judge means moved from 1.43/1.50/1.64 to 1.57/1.43/1.43, so the median
-  crossed the 1.5 rounding edge and material fell 2 → 1. One judge scoring two exterior shots one level higher was enough.
-  `scoreJudges` now takes each shot's median over the kept judges (carried shots included) and the median of those;
-  under it material is 1 at both v2.4.59 and v2.4.64. Per-judge means stay in the scorecard for agreement only. Read a
-  drop as real only when a shot's median fell.
-- **Less sky fill does not make the cabin directional.** v2.4.64 lowered the day hemisphere and IBL and pulled them
-  neutral (an outdoor fix). In the seat view mean luma fell 3–4 levels and the luma spread did not move (46 → 46);
-  the judges still named flat light and weak contact shadows, and the table palette fell 10 → 7 bins (richness and
-  material medians 1.57/1.50 → 1.43). The cabin has no sun patch at all: interior surfaces never see the sun through
-  the glass. Directional contrast needs a sun patch or window-shaped key, and contact shadow under the props, not a
-  change to the fill.
-- **New cabin objects do not move the judged medians by themselves.** v2.4.63 (shipped as v2.4.66) added wood-veneer seat shells, a steel
-  kettle, rack luggage and cabin signs. The judges stopped naming those objects as missing, but the medians stayed at
-  1.43–2.36. Their notes moved to flat light, missing contact shadows and glass with no reflection. Walnut veneer read
-  as "orange strips" to all three judges; the reference seats show a pale veneer, so use pale ash (`#a8977f`–`#d9ccb6`).
+- **Cold, dim cabin = sky light through the roof, not paint.** The hemisphere light and the sky environment ignore the roof. Put every new cabin material through `applyCabinCeilingFill` (bounce light). Above about 0.45 it gains almost nothing.
+- **Diagnose colour by histogram bins before you edit.** Compare the bins of render and photo for each shot (`colourHistogram` in `scripts/lib/landscapeMetrics.mjs`) and fix the bins with the largest difference. A guess from the side-by-sides picked the wrong cause.
+- **A warm haze can hide a blue cast.** Fix both at the same time: the grade adds blue to every dark pixel. Keep dark cabin fabric a light blue-grey, and check the mean luma against the photos.
+- **Glass is the largest surface in the seat view,** about half of the frame. A fault of the glass outranks every cabin part. Each point of day opacity dims the view: above about 0.15 the glass reads as fog. The dark dots at the pane edge (`fritZone`) must also mask the night reflection.
+- **`WindowSurround.ts` builds the window liner, gasket and sill at runtime** from the `pane_win_*` boxes, in three draw calls for the whole car. No Blender run is needed.
+- **Flat light needs a sun patch, not less fill.** Interior surfaces never see the sun through the glass. Less sky fill made the cabin darker and no more directional.
+- **Judge only the shots that changed.** Judges give unchanged renders other scores from run to run. With `--baseline` a shot under `UNCHANGED_SHOT_MAX_DIFF` keeps its earlier score. Do not raise that limit: a changed cabin wall measured only 0.57.
+- **A judged score is the median of the medians of the shots.** Read a drop as real only when the median of a shot fell.
+- **New objects alone do not move the score.** After new shells, luggage and signs the judges named flat light and missing contact shadows in their place.

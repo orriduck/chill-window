@@ -46,7 +46,7 @@ Seen on 2026-12-23, 13:00, 1 July, built site, 60 m before and 800 m after the s
 
 ## 5. Strip list
 
-**Missing.** Make it in Round 0.
+**Missing.** Make it in round 1.
 
 ## 6. Known traps
 
