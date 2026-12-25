@@ -3,8 +3,13 @@ import {
   BACKGROUND_FADE_IN_SEC,
   BACKGROUND_FADE_OUT_SEC,
   FOCUS_SCHEDULER_INTERVAL_MS,
-  Soundscape
+  Soundscape,
+  type TrainAudioMotion
 } from '../../audio/Soundscape'
+import { resolveSpaceWeights } from '../../audio/acousticSpaces'
+import { BodyCreaks, CREAK_CAUSE_GAP_SEC } from '../../audio/bodyCreaks'
+import { resolveRainOnGlass } from '../../audio/rainOnGlass'
+import { stationPresence } from '../../audio/stationAmbience'
 import { loadPersistedJourneyProgress, savePersistedJourneyProgress } from '../../store/trainStore'
 
 interface FakeAudioParam {
@@ -102,10 +107,17 @@ class FakeAudioContext {
     })
   }
 
+  public createdPanners: FakeAudioNode[] = []
   public createStereoPanner() {
-    return Object.assign(new FakeAudioNode(), {
+    const panner = Object.assign(new FakeAudioNode(), {
       pan: createFakeParam(0)
     })
+    this.createdPanners.push(panner)
+    return panner
+  }
+
+  public createConvolver() {
+    return Object.assign(new FakeAudioNode(), { buffer: null as unknown })
   }
 
   public createDynamicsCompressor() {
@@ -290,5 +302,73 @@ describe('Swiss / Nordic High-Speed Express Cabin Soundscape', () => {
     expect(loadPersistedJourneyProgress(storage)?.backgroundTrack).toBeNull()
     savePersistedJourneyProgress({ routeDistanceM: 1400, visitedStationIds: ['zurich-hb'] }, storage)
     expect(loadPersistedJourneyProgress(storage)?.backgroundTrack).toBeNull()
+  })
+})
+
+const cruise: TrainAudioMotion = {
+  speedRatio: 0.9, speedKmh: 180, acceleration: 0, weather: 'clear', cameraMode: 'window', stationPhase: 'cruising',
+  doorOpenProgress: 0, tunnelFactor: 0, viaductFactor: 0, stationDistanceM: 9000, distanceToNextStationM: 9000, curvature: 0
+}
+
+describe('what the rider hears of the place', () => {
+  it('gives a tunnel, a bridge and a platform an echo of their own, and open land none', () => {
+    const at = (p: Partial<TrainAudioMotion>) => resolveSpaceWeights({ ...cruise, ...p }, { tunnel: 0, viaduct: 0, canopy: 0 })
+    expect(at({})).toEqual({ tunnel: 0, viaduct: 0, canopy: 0 })
+    expect(at({ viaductFactor: 1 }).viaduct).toBe(1)
+    expect(at({ stationDistanceM: 20 }).canopy).toBe(1)
+    // A bridge that runs into a tunnel: the two trade places and never add up.
+    for (let t = 0; t <= 1; t += 0.1) {
+      const w = at({ tunnelFactor: t, viaductFactor: 1, stationDistanceM: 100 })
+      expect(w.tunnel + w.viaduct + w.canopy).toBeLessThanOrEqual(1 + 1e-9)
+    }
+    expect(at({ tunnelFactor: 1, viaductFactor: 1 })).toEqual({ tunnel: 1, viaduct: 0, canopy: 0 })
+  })
+
+  it('creaks when a curve begins, stays silent in a long even curve and never creaks often', () => {
+    const ride = (curvatureAt: (t: number) => number) => {
+      const creaks = new BodyCreaks()
+      const at: number[] = []
+      for (let t = 0; t < 600; t += 0.022) if (creaks.step({ ...cruise, curvature: curvatureAt(t) }, t)) at.push(t)
+      return at
+    }
+    expect(ride((t) => (t < 10 ? 0 : 0.0008))).toHaveLength(1)
+    const winding = ride((t) => (Math.floor(t / 6) % 2 ? 0.0009 : -0.0009))
+    expect(winding.length).toBeGreaterThan(3)
+    for (let i = 1; i < winding.length; i++) expect(winding[i] - winding[i - 1]).toBeGreaterThanOrEqual(CREAK_CAUSE_GAP_SEC.curve - 0.1)
+  })
+
+  it('makes rain brighter and louder with speed and at the windward window, and takes it away in a tunnel', () => {
+    const rain = (p: Partial<TrainAudioMotion>) =>
+      resolveRainOnGlass({ ...cruise, weather: 'rain', trainHeadingRad: 2.4, ...p }, { gain: 0, brightHz: 0, pan: 0, dropGapSec: 0 })
+    const [one, other] = [rain({ viewHeadingRad: 2.4 + Math.PI / 2 }), rain({ viewHeadingRad: 2.4 - Math.PI / 2 })]
+    const [lee, windward] = one.gain < other.gain ? [one, other] : [other, one]
+    expect(windward.brightHz).toBeGreaterThan(lee.brightHz * 1.2)
+    expect(windward.dropGapSec).toBeLessThan(lee.dropGapSec)
+    expect(rain({ speedKmh: 180 }).brightHz).toBeGreaterThan(rain({ speedKmh: 20 }).brightHz)
+    // The rider who looks back has the windward side at the other ear.
+    expect(rain({ viewHeadingRad: 2.4 }).pan).toBeCloseTo(-rain({ viewHeadingRad: 2.4 + Math.PI }).pan)
+    expect(rain({ tunnelFactor: 1 }).gain).toBe(0)
+    expect(rain({ weather: 'clear' }).gain).toBe(0)
+  })
+
+  it('lets the platform in while the train stops, more through open doors, and shuts it out after departure', () => {
+    const closed = stationPresence({ ...cruise, stationDistanceM: 0, speedKmh: 0 })
+    expect(closed).toBeGreaterThan(0)
+    expect(stationPresence({ ...cruise, stationDistanceM: 0, speedKmh: 0, doorOpenProgress: 1 })).toBeGreaterThan(closed * 2)
+    expect(stationPresence({ ...cruise, stationDistanceM: 30, speedKmh: 120 })).toBe(0)
+    expect(stationPresence({ ...cruise, stationDistanceM: 500, speedKmh: 40 })).toBe(0)
+  })
+
+  it('goes silent with the rails slider: rain and platform too', async () => {
+    vi.useFakeTimers()
+    const { getLastCtx } = installFakeWebAudio()
+    const s = new Soundscape()
+    await s.unlockAndUnmute(0, 0.56)
+    s.update({ ...cruise, weather: 'rain', stationDistanceM: 0, speedKmh: 0, doorOpenProgress: 1 })
+    const rain = getLastCtx()!.createdPanners.at(-1)!
+    const bus = rain.connections[0] as FakeAudioNode & { gain: FakeAudioParam }
+    expect(s.getTopologyDiagnostics().rainPatterGain).toBeGreaterThan(0)
+    expect(bus.gain.value).toBe(0)
+    s.dispose()
   })
 })

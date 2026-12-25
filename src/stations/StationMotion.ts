@@ -240,6 +240,13 @@ export class StationMotion {
     return this.direction * ((fold ? terminusDepartureS(fold) : stopS) - this.s)
   }
 
+  /** Metres to the next stop, or since the last one if that is nearer. */
+  public distanceToNearestStop(): number {
+    if (this.phase === 'dwelling') return 0
+    const since = this.departedFromS === null ? Infinity : Math.abs(this.s - this.departedFromS)
+    return Math.min(Math.max(0, this.distanceToStop()), since)
+  }
+
   /** `s` returns to the stop, on the same spot of the platform, and at the end of the open stations the train turns. */
   private standAtStop(): void {
     this.s = this.getNextStation().stopS

@@ -55,6 +55,7 @@ import {
 import type { ValleyMistSystem } from '../atmosphere/ValleyMist'
 import type { ContactAOSystem } from '../atmosphere/ContactAO'
 import { WorldSpline, getSegmentLevelCrossingS } from '../world/WorldSpline'
+import { bridgeUnderLine } from '../world/crossings'
 import { REAL_TRACK_BLEND_END_M } from '../generated/realTrack'
 import { legScapeShare, loadScapes } from '../world/legScape'
 import { hasRealTrackLine, realTrackVersion } from '../world/realTrack'
@@ -3146,9 +3147,16 @@ export class Engine {
     audioMotion.isCoasting = snap.isCoasting
     audioMotion.dragDecelMps2 = snap.dragDecelMps2
     audioMotion.gradePct = snap.gradePct
-    audioMotion.viaductFactor = focusSmp.viaductFactor
+    // A measured line has its bridges in the crossing data, not in `viaductFactor`. A bridge counts in full from 60 m.
+    const bridgeM = this.stationMotion.bostonDeparture ? 0 : bridgeUnderLine(snap.s)
+    audioMotion.viaductFactor = Math.max(focusSmp.viaductFactor, Math.min(1, Math.max(0, (bridgeM - 15) / 45)))
     audioMotion.snowShedFactor = focusSmp.snowShedFactor
     audioMotion.distanceToNextStationM = snap.distanceToNextStationM
+    audioMotion.stationDistanceM = this.stationMotion.distanceToNearestStop()
+    audioMotion.curvature = focusSmp.curvature
+    audioMotion.trainHeadingRad = focusSmp.heading
+    const view = this.cameraRig.camera.matrixWorld.elements
+    audioMotion.viewHeadingRad = Math.atan2(-view[8], -view[10])
     this.soundscape.update(audioMotion)
 
     // 7b. Real passing-object aerodynamic Doppler impulses driven by live world geometry

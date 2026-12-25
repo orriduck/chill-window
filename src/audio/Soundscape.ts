@@ -1,5 +1,9 @@
 import type { CameraMode, StationPhase, WeatherPreset } from '../store/trainStore'
 import type { TunnelStyle } from '../world/GlobalRailNetwork'
+import { AcousticSpaces, type SpaceWeights } from './acousticSpaces'
+import { BodyCreaks, type Creak, type CreakCause } from './bodyCreaks'
+import { resolveRainOnGlass, type RainOnGlass } from './rainOnGlass'
+import { StationAmbience } from './stationAmbience'
 import { resolveAudioContextConstructor, shouldResumeAudioContextState } from '../core/mobileCompat'
 import {
   DEFAULT_RADIO_CHANNEL,
@@ -43,9 +47,9 @@ export interface TrainAudioMotion {
   acceleration: number
   weather: WeatherPreset
   cameraMode: CameraMode
-  /** Smooth [0..1] tunnel enclosure factor for resonant tunnel acoustics */
+  /** Smooth [0..1] tunnel enclosure factor */
   tunnelFactor?: number
-  /** Active tunnel acoustic architecture (`'mountain'` granite vault vs `'subsea'` pressurized precast bore) */
+  /** A subsea bore keeps out more wind than a mountain tunnel */
   tunnelStyle?: TunnelStyle | null
   stoveLit?: boolean
   /** Current station phase for Giruno/Stadler traction & regen brake phrasing */
@@ -68,6 +72,13 @@ export interface TrainAudioMotion {
   snowShedFactor?: number
   /** Distance to upcoming station (m) for subtle turnout/frog accents near stations */
   distanceToNextStationM?: number
+  /** Distance (m) to the nearest stop, before or behind the train */
+  stationDistanceM?: number
+  /** Signed curvature (1/m) of the track under the train */
+  curvature?: number
+  /** World heading (rad) of the train and of the rider's view */
+  trainHeadingRad?: number
+  viewHeadingRad?: number
 }
 
 export interface TrainSoundMix {
@@ -95,20 +106,15 @@ export interface TrainSoundMix {
   railQ: number
   /** [0..1] metallic expansion-joint / station-frog clack accent on bridges & approaches */
   bridgeOrStationJointAccent: number
+  /** [0..1] the train runs over the switches of a station throat */
+  stationThroat: number
   brakePulseInterval: number
   brakePulseGain: number
   windGain: number
   windCutoffHz: number
-  /** Panoramic glazing raindrop patter bed when weather === 'rain' */
-  rainPatterGain: number
   /** Pressurized-cabin HVAC airflow shimmer gain (present even at 0 km/h inside window/cabin) */
   hvacGain: number
-  /** Enclosed tunnel cavity resonance gain */
-  tunnelCavityGain: number
-  /** Enclosed tunnel cavity resonance center frequency (Hz): deeper ~84 Hz in pressurized subsea bores vs ~112 Hz in mountain tunnels */
-  tunnelCavityHz: number
-  /** Low-pass cutoff for exterior rails/wind/traction (`840 Hz` interior, `436 Hz` mountain tunnel, `370 Hz` subsea tunnel, `14.5 kHz` exterior) */
-  cabinCutoffHz: number
+  /** Low-pass cutoff for exterior rails/wind/traction (`840 Hz` interior, `14.5 kHz` exterior) */
   exteriorCutoffHz: number
   /** Low-pass cutoff for cabin focus music, HVAC & foley (`12 kHz` crisp interior, `650 Hz` muffled exterior) */
   interiorPresenceCutoffHz: number
@@ -144,7 +150,11 @@ export interface SoundscapeTopologyDiagnostics {
   brakeHz: number
   brakeInverterGain: number
   hvacGain: number
-  tunnelCavityGain: number
+  spaces: SpaceWeights
+  rainBrightHz: number
+  rainPan: number
+  stationPresence: number
+  creakCount: Record<CreakCause, number>
   chimeTriggerCount: number
   lastChimeKind: 'arrival' | 'departure' | null
   doorOpenTriggerCount: number
@@ -217,15 +227,12 @@ function createEmptyMix(): TrainSoundMix {
     railFreqHz: 210,
     railQ: 1.2,
     bridgeOrStationJointAccent: 0,
+    stationThroat: 0,
     brakePulseInterval: 1.45,
     brakePulseGain: 0,
     windGain: 0,
     windCutoffHz: 540,
-    rainPatterGain: 0,
     hvacGain: 0,
-    tunnelCavityGain: 0,
-    tunnelCavityHz: 112,
-    cabinCutoffHz: 840,
     exteriorCutoffHz: 840,
     interiorPresenceCutoffHz: 12000,
     interiorPresenceGain: 1.0,
@@ -245,14 +252,9 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   const tunnel = clamp(motion.tunnelFactor ?? 0)
   const isSubseaTunnel = motion.tunnelStyle === 'subsea'
   const viaduct = clamp(motion.viaductFactor ?? 0)
-  const snowShed = clamp(motion.snowShedFactor ?? 0)
-  const enclosedFactor = clamp(Math.max(tunnel, snowShed * 0.52))
   const isInterior = motion.cameraMode === 'window'
 
-  // Preserve exact pressurized-cabin vs mountain tunnel vs pressurized subsea bore acoustic filter contract
-  const baseCutoff = isInterior ? 840 : 14500
-  const tunnelCutoffAtten = isSubseaTunnel ? 0.56 : 0.48
-  const exteriorCutoffHz = baseCutoff * (1 - tunnel * tunnelCutoffAtten)
+  const exteriorCutoffHz = isInterior ? 840 : 14500
   const interiorPresenceCutoffHz = isInterior ? 12000 : 650
   const interiorPresenceGain = isInterior ? 1.0 : 0.3162 // -10 dB muffled exterior bleed
 
@@ -320,12 +322,12 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
 
   // --- Hero Bed 1: Warm Air-Suspension Welded-Rail & Ballast Rolling Body (42–180 Hz) ---
   const railBodyGain =
-    (0.018 + Math.pow(speed200, 0.88) * 0.34) * (1 + enclosedFactor * 0.46 + viaduct * 0.14)
+    (0.018 + Math.pow(speed200, 0.88) * 0.34) * (1 + viaduct * 0.14)
   const rollingCutoffHz = isInterior ? 74 + speed200 * 106 : 185 + speed200 * 155
 
   // --- Hero Bed 2: Continuous Damped Steel-on-Steel Rail Sing (240–760 Hz) ---
   const railSingGain =
-    Math.pow(speed200, 1.12) * (isInterior ? 0.145 : 0.235) * (1 + viaduct * 0.32 + enclosedFactor * 0.22)
+    Math.pow(speed200, 1.12) * (isInterior ? 0.145 : 0.235) * (1 + viaduct * 0.32)
   const railSingFreqHz = 240 + speed200 * 520
   const railSingQ = isInterior ? 1.35 + viaduct * 0.45 : 2.1 + viaduct * 0.65
 
@@ -337,18 +339,20 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
         ? 0.45
         : 0
   const bridgeOrStationJointAccent = clamp(Math.max(viaduct * 0.92, nearStationFactor * 0.78))
+  const throatM = motion.stationDistanceM ?? Infinity
+  const stationThroat = smoothstep(120, 200, throatM) * (1 - smoothstep(420, 560, throatM))
   // Welded rail joint spacing ~25–38m mapped to natural double-bogie cadence across 15 -> 200 km/h
   const railInterval = 1 / (0.68 + Math.pow(speed200, 0.92) * 1.48 + bridgeOrStationJointAccent * 0.28)
   const railGain =
     Math.pow(speed200, 0.82) *
     (isInterior ? 0.145 : 0.215) *
-    (1 + bridgeOrStationJointAccent * 0.42 + enclosedFactor * 0.18)
+    (1 + bridgeOrStationJointAccent * 0.42)
   const railFreqHz = isInterior
     ? 175 + speed200 * 145 + bridgeOrStationJointAccent * 95
     : 460 + speed200 * 440 + bridgeOrStationJointAccent * 190
   const railQ = isInterior ? 1.25 + bridgeOrStationJointAccent * 0.65 : 2.15 + bridgeOrStationJointAccent * 0.8
 
-  // --- Weather, Exposed-Bridge Crosswind & Panoramic Rain Glazing Presence ---
+  // --- Weather & Exposed-Bridge Crosswind ---
   const windTunnelAtten = isSubseaTunnel ? 0.90 : 0.72
   const weatherWindBase =
     (motion.weather === 'rain'
@@ -366,19 +370,8 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   const windCutoffHz =
     ((isInterior ? 460 : 820) + speed200 * 240 + viaduct * 360) * (isSubseaTunnel ? 1 - tunnel * 0.24 : 1.0)
 
-  // Subtle panoramic-glass raindrop patter when raining outside tunnels
-  const rainPatterGain =
-    motion.weather === 'rain'
-      ? (1 - enclosedFactor * 0.86) * (isInterior ? 0.072 + speed200 * 0.028 : 0.125 + speed200 * 0.04)
-      : 0
-
   // Pressurized-cabin HVAC airflow bed: cozy, subtle, gently present inside window/cabin even at 0 km/h.
   const hvacGain = isInterior ? 0.032 + speed200 * 0.012 : 0
-
-  // Enclosed mountain tunnel (~112 Hz) vs deeper pressurized subsea bored tunnel (~84 Hz) pressure cavity resonance
-  const subseaResBoost = isSubseaTunnel ? 1 + tunnel * 0.22 : 1.0
-  const tunnelCavityGain = enclosedFactor * (0.042 + speed200 * 0.22) * (isInterior ? 0.88 : 1.0) * subseaResBoost
-  const tunnelCavityHz = isSubseaTunnel ? 112 - tunnel * 28 : 112
 
   out.rollingGain = railBodyGain
   out.railBodyGain = railBodyGain
@@ -399,15 +392,12 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   out.railFreqHz = railFreqHz
   out.railQ = railQ
   out.bridgeOrStationJointAccent = bridgeOrStationJointAccent
+  out.stationThroat = stationThroat
   out.brakePulseInterval = 1.45 - brakingDrive * 0.55
   out.brakePulseGain = brakingDrive * regenZeroFade * (0.026 + speed200 * 0.082)
   out.windGain = windGain
   out.windCutoffHz = windCutoffHz
-  out.rainPatterGain = rainPatterGain
   out.hvacGain = hvacGain
-  out.tunnelCavityGain = tunnelCavityGain
-  out.tunnelCavityHz = tunnelCavityHz
-  out.cabinCutoffHz = exteriorCutoffHz
   out.exteriorCutoffHz = exteriorCutoffHz
   out.interiorPresenceCutoffHz = interiorPresenceCutoffHz
   out.interiorPresenceGain = interiorPresenceGain
@@ -482,6 +472,9 @@ const PASSING_WHOOSH_COOLDOWNS: Record<PassingWhooshKind, number> = {
 // brickwall headroom limiter so unmuted cruising has warm presence and zero digital clipping.
 const MASTER_ACTIVE_GAIN = 1.58
 
+/** Level of a creak at a stand. It grows with the noise of the ride, to 4 times that at full speed. */
+const CREAK_LEVEL = 0.16
+
 /**
  * Pure native Web Audio scenic railway & generative Focus Music soundscape.
  * Tailored for the Contemporary Swiss / Nordic High-Speed Panoramic Express:
@@ -504,6 +497,8 @@ export class Soundscape {
   private interiorPresenceFilter: BiquadFilterNode | null = null
   private interiorPresenceGainNode: GainNode | null = null
   private railsBus: GainNode | null = null
+  /** What the rider hears through the glass and the doors, past the filter for outside sounds. */
+  private glassBus: GainNode | null = null
   private radioBus: GainNode | null = null
   private musicDryBus: GainNode | null = null
   private musicReverbSend: GainNode | null = null
@@ -526,9 +521,11 @@ export class Soundscape {
   private windBp: BiquadFilterNode | null = null
   private windGain: GainNode | null = null
   private rainPatterGain: GainNode | null = null
+  private rainBrightLp: BiquadFilterNode | null = null
+  private rainPan: StereoPannerNode | null = null
   private hvacGain: GainNode | null = null
-  private tunnelResBp: BiquadFilterNode | null = null
-  private tunnelCavityGain: GainNode | null = null
+  private spaces: AcousticSpaces | null = null
+  private stationAmbience: StationAmbience | null = null
 
   private tractionOsc: OscillatorNode | null = null
   private tractionFifthOsc: OscillatorNode | null = null
@@ -566,6 +563,9 @@ export class Soundscape {
 
   // Reusable zero-allocation mix buffer & edge-detection latches
   private readonly cachedMix: TrainSoundMix = createEmptyMix()
+  private readonly rain: RainOnGlass = { gain: 0, brightHz: 1500, pan: 0, dropGapSec: 0.4 }
+  private readonly creaks = new BodyCreaks()
+  private readonly creakCount: Record<CreakCause, number> = { curve: 0, brake: 0, switch: 0 }
   private lastDoorState: 'open' | 'closed' | null = null
   private lastDoorProgress: number | null = null
   private lastTunnelZone: 'outside' | 'inside' | null = null
@@ -669,13 +669,17 @@ export class Soundscape {
       hasFoleyBus: Boolean(this.foleyBus),
       railBodyGain: Math.round(this.cachedMix.railBodyGain * 10000) / 10000,
       railSingGain: Math.round(this.cachedMix.railSingGain * 10000) / 10000,
-      rainPatterGain: Math.round(this.cachedMix.rainPatterGain * 10000) / 10000,
+      rainPatterGain: Math.round(this.rain.gain * 10000) / 10000,
       tractionHz: Math.round(this.cachedMix.tractionHz * 10) / 10,
       tractionGain: Math.round(this.cachedMix.tractionGain * 10000) / 10000,
       brakeHz: Math.round(this.cachedMix.brakeHz * 10) / 10,
       brakeInverterGain: Math.round(this.cachedMix.brakeInverterGain * 10000) / 10000,
       hvacGain: Math.round(this.cachedMix.hvacGain * 10000) / 10000,
-      tunnelCavityGain: Math.round(this.cachedMix.tunnelCavityGain * 10000) / 10000,
+      spaces: { ...(this.spaces?.weights ?? { tunnel: 0, viaduct: 0, canopy: 0 }) },
+      rainBrightHz: Math.round(this.rain.brightHz),
+      rainPan: Math.round(this.rain.pan * 100) / 100,
+      stationPresence: Math.round((this.stationAmbience?.presence ?? 0) * 1000) / 1000,
+      creakCount: { ...this.creakCount },
       chimeTriggerCount: this.chimeTriggerCount,
       lastChimeKind: this.lastChimeKind,
       doorOpenTriggerCount: this.doorOpenTriggerCount,
@@ -866,6 +870,7 @@ export class Soundscape {
     const now = this.ctx.currentTime
     this.masterGain.gain.setTargetAtTime(this.muted ? 0 : MASTER_ACTIVE_GAIN, now, timeConstant)
     this.railsBus.gain.setTargetAtTime(this.railsVolume, now, timeConstant)
+    this.glassBus?.gain.setTargetAtTime(this.railsVolume, now, timeConstant)
     this.radioBus.gain.setTargetAtTime(this.radioTargetGain(), now, timeConstant)
     if (this.hearthBus) {
       this.hearthBus.gain.setTargetAtTime(Math.max(0.22, this.railsVolume * 0.65), now, timeConstant)
@@ -937,6 +942,10 @@ export class Soundscape {
       while (this.nextRailPulseAt < horizon && railGuard < 10) {
         railGuard += 1
         this.emitRailClack(this.cachedMix, this.nextRailPulseAt)
+        // No list of switches by route metre exists. In a station throat the clack is the switch.
+        if (this.cachedMix.stationThroat > 0.5) {
+          this.emitCreak(this.creaks.onSwitch(this.cachedMix.stationThroat, this.nextRailPulseAt), this.nextRailPulseAt + 0.05)
+        }
         this.nextRailPulseAt += interval
       }
     } else {
@@ -957,12 +966,12 @@ export class Soundscape {
     }
 
     // 4. Subtle Panoramic-Glazing Raindrop Patter (when raining outside tunnels)
-    if (this.cachedMix.rainPatterGain > 0.004) {
+    if (this.rain.gain > 0.0008) {
       let rainGuard = 0
-      while (this.nextRainDropAt < horizon && rainGuard < 14) {
+      while (this.nextRainDropAt < horizon && rainGuard < 20) {
         rainGuard += 1
-        this.emitRaindropTick(this.nextRainDropAt, this.cachedMix.rainPatterGain)
-        this.nextRainDropAt += 0.14 + Math.random() * 0.34
+        this.emitRaindropTick(this.nextRainDropAt)
+        this.nextRainDropAt += this.rain.dropGapSec * (0.4 + Math.random() * 1.2)
       }
     } else {
       this.nextRainDropAt = Math.max(this.nextRainDropAt, now + 0.4)
@@ -1025,7 +1034,7 @@ export class Soundscape {
       outputTail.connect(ctx.destination)
     }
 
-    // Exterior rails/wind/traction filter: warm muffled refuge inside (`840 Hz` / `436 Hz` tunnel) vs open air (`14.5 kHz`) outside!
+    // Exterior rails/wind/traction filter: warm muffled refuge inside (`840 Hz`) vs open air (`14.5 kHz`) outside!
     const exteriorFilter = ctx.createBiquadFilter()
     exteriorFilter.type = 'lowpass'
     exteriorFilter.frequency.value = 840
@@ -1044,6 +1053,14 @@ export class Soundscape {
     const railsBus = ctx.createGain()
     railsBus.gain.value = this.railsVolume
     railsBus.connect(exteriorFilter)
+
+    const wetBus = ctx.createGain()
+    wetBus.connect(exteriorFilter)
+    this.spaces = new AcousticSpaces(ctx, railsBus, wetBus)
+
+    const glassBus = ctx.createGain()
+    glassBus.gain.value = this.railsVolume
+    glassBus.connect(master)
 
     const radioBus = ctx.createGain()
     radioBus.gain.value = this.radioTargetGain()
@@ -1138,6 +1155,7 @@ export class Soundscape {
     this.interiorPresenceFilter = interiorPresenceFilter
     this.interiorPresenceGainNode = interiorPresenceGainNode
     this.railsBus = railsBus
+    this.glassBus = glassBus
     this.radioBus = radioBus
     this.musicDryBus = musicDryBus
     this.musicReverbSend = musicReverbSend
@@ -1149,29 +1167,31 @@ export class Soundscape {
     this.chimeFilter = chimeFilter
     this.noiseBuffer = this.createNoiseBuffer(ctx)
 
-    // --- Hero Track, Air-Suspension Rolling Body, Rail Sing, Weather & Tunnel Bus ---
+    // --- Hero Track, Air-Suspension Rolling Body, Rail Sing & Weather Bus ---
     const rollingGain = ctx.createGain()
     const railSingGain = ctx.createGain()
     const tractionGain = ctx.createGain()
     const brakeGain = ctx.createGain()
     const windGain = ctx.createGain()
     const rainPatterGain = ctx.createGain()
-    const tunnelCavityGain = ctx.createGain()
     rollingGain.gain.value = 0
     railSingGain.gain.value = 0
     tractionGain.gain.value = 0
     brakeGain.gain.value = 0
     windGain.gain.value = 0
     rainPatterGain.gain.value = 0
-    tunnelCavityGain.gain.value = 0
 
     rollingGain.connect(railsBus)
     railSingGain.connect(railsBus)
     tractionGain.connect(railsBus)
     brakeGain.connect(railsBus)
     windGain.connect(railsBus)
-    rainPatterGain.connect(railsBus)
-    tunnelCavityGain.connect(railsBus)
+    if (typeof ctx.createStereoPanner === 'function') {
+      this.rainPan = ctx.createStereoPanner()
+      rainPatterGain.connect(this.rainPan).connect(glassBus)
+    } else {
+      rainPatterGain.connect(glassBus)
+    }
 
     this.rollingGain = rollingGain
     this.railSingGain = railSingGain
@@ -1179,7 +1199,6 @@ export class Soundscape {
     this.brakeGain = brakeGain
     this.windGain = windGain
     this.rainPatterGain = rainPatterGain
-    this.tunnelCavityGain = tunnelCavityGain
 
     const noise = ctx.createBufferSource()
     noise.buffer = this.noiseBuffer
@@ -1219,24 +1238,19 @@ export class Soundscape {
     // 3. Soft rain-on-panoramic-glazing atmospheric wash (paired with discrete raindrop ticks)
     const rainHp = ctx.createBiquadFilter()
     rainHp.type = 'highpass'
-    rainHp.frequency.value = 1400
+    rainHp.frequency.value = 1200
     const rainLp = ctx.createBiquadFilter()
     rainLp.type = 'lowpass'
-    rainLp.frequency.value = 4600
-
-    // 4. Enclosed mountain (~112 Hz) vs pressurized subsea (~84 Hz) tunnel cavity resonance
-    const tunnelResBp = ctx.createBiquadFilter()
-    tunnelResBp.type = 'bandpass'
-    tunnelResBp.frequency.value = 112
-    tunnelResBp.Q.value = 2.35
-    this.tunnelResBp = tunnelResBp
+    rainLp.frequency.value = this.rain.brightHz
+    this.rainBrightLp = rainLp
 
     noise.connect(rollingHp).connect(rollingLp).connect(rollingGain)
     noise.connect(railSingBp).connect(railSingGain)
     noise.connect(brakeHp).connect(brakeLp).connect(brakeGain)
     noise.connect(windBp).connect(windGain)
     noise.connect(rainHp).connect(rainLp).connect(rainPatterGain)
-    noise.connect(tunnelResBp).connect(tunnelCavityGain)
+    this.stationAmbience = new StationAmbience(ctx, noise, glassBus)
+    this.steadySources.push(...this.stationAmbience.sources)
 
     // Pressurized-cabin HVAC airflow shimmer (present inside window/cabin even at 0 km/h)
     const hvacGain = ctx.createGain()
@@ -1391,6 +1405,7 @@ export class Soundscape {
 
     const mix = computeTrainSoundMixInto(motion, this.cachedMix)
     this.lastCameraIsInterior = motion.cameraMode === 'window'
+    const rain = resolveRainOnGlass(motion, this.rain)
     if (!this.running || !this.ctx || this.muted) return
     const now = this.ctx.currentTime
     this.speedRatio = clamp(motion.speedRatio)
@@ -1412,10 +1427,12 @@ export class Soundscape {
 
     this.windBp?.frequency.setTargetAtTime(mix.windCutoffHz, now, 0.28)
     this.windGain?.gain.setTargetAtTime(mix.windGain, now, 0.32)
-    this.rainPatterGain?.gain.setTargetAtTime(mix.rainPatterGain, now, 0.3)
+    this.rainPatterGain?.gain.setTargetAtTime(rain.gain, now, 0.5)
+    this.rainBrightLp?.frequency.setTargetAtTime(rain.brightHz, now, 0.8)
+    this.rainPan?.pan.setTargetAtTime(rain.pan, now, 0.8)
+    this.spaces?.update(motion, now)
+    this.stationAmbience?.update(motion, now)
     this.hvacGain?.gain.setTargetAtTime(mix.hvacGain, now, 0.28)
-    this.tunnelResBp?.frequency.setTargetAtTime(mix.tunnelCavityHz, now, 0.24)
-    this.tunnelCavityGain?.gain.setTargetAtTime(mix.tunnelCavityGain, now, 0.22)
 
     this.tractionOsc?.frequency.setTargetAtTime(mix.tractionHz, now, 0.16)
     this.tractionFifthOsc?.frequency.setTargetAtTime(mix.tractionFifthHz, now, 0.16)
@@ -1423,6 +1440,8 @@ export class Soundscape {
     this.brakeOsc?.frequency.setTargetAtTime(mix.brakeHz, now, 0.14)
     this.brakeFifthOsc?.frequency.setTargetAtTime(mix.brakeHz * 1.498, now, 0.14)
     this.brakeHarm?.frequency.setTargetAtTime(mix.brakeHz * 2.0, now, 0.14)
+
+    this.emitCreak(this.creaks.step(motion, now), now + 0.02)
 
     if (doorEvent) {
       this.playDoorFoley(doorEvent)
@@ -2025,23 +2044,46 @@ export class Soundscape {
     this.focusMusicNoteCount += 1
   }
 
-  private emitRaindropTick(time: number, intensity: number): void {
-    if (!this.ctx || !this.railsBus || !this.noiseBuffer) return
+  /** One drop, as bright as the rain bed. It goes through the gain of the bed, so a tunnel also takes the drops that are planned ahead. */
+  private emitRaindropTick(time: number): void {
+    if (!this.ctx || !this.rainPatterGain || !this.noiseBuffer) return
     const src = this.ctx.createBufferSource()
     src.buffer = this.noiseBuffer
     const bp = this.ctx.createBiquadFilter()
     bp.type = 'bandpass'
-    bp.frequency.value = this.lastCameraIsInterior
-      ? 1900 + Math.random() * 1400
-      : 2800 + Math.random() * 2200
+    bp.frequency.value = this.rain.brightHz * (0.7 + Math.random() * 0.6)
     bp.Q.value = 4.2
     const g = this.ctx.createGain()
-    const amp = clamp(intensity * (0.28 + Math.random() * 0.42), 0.003, 0.065)
+    const amp = 0.8 + Math.random() * 1.4
     g.gain.setValueAtTime(0.0003, time)
     g.gain.linearRampToValueAtTime(amp, time + 0.003)
     g.gain.exponentialRampToValueAtTime(0.0003, time + 0.024)
-    src.connect(bp).connect(g).connect(this.railsBus)
+    src.connect(bp).connect(g).connect(this.rainPatterGain)
     src.start(time, Math.random() * 1.3, 0.03)
+  }
+
+  /** Two short knocks of the body frame through its own resonance. The cabin hears them directly. */
+  private emitCreak(creak: Creak | null, time: number): void {
+    if (!creak || !this.ctx || !this.glassBus || !this.noiseBuffer) return
+    this.creakCount[creak.cause] += 1
+    const dest = this.createOptionalPanner(time, creak.pan, creak.pan, 0, this.glassBus)
+    const level = CREAK_LEVEL * (1 + 3 * this.speedRatio) * creak.peak * (this.lastCameraIsInterior ? 1 : 0.3)
+    for (const [delay, share, pitch] of [[0, 1, 1], [creak.durationSec * 0.7, 0.55, 1.13]]) {
+      const t = time + delay
+      const src = this.ctx.createBufferSource()
+      src.buffer = this.noiseBuffer
+      const bp = this.ctx.createBiquadFilter()
+      bp.type = 'bandpass'
+      bp.Q.value = creak.q
+      bp.frequency.setValueAtTime(creak.hz * pitch, t)
+      bp.frequency.exponentialRampToValueAtTime(creak.hz * pitch * 0.86, t + creak.durationSec)
+      const g = this.ctx.createGain()
+      g.gain.setValueAtTime(0.0001, t)
+      g.gain.linearRampToValueAtTime(level * share, t + 0.006)
+      g.gain.exponentialRampToValueAtTime(0.0001, t + creak.durationSec)
+      src.connect(bp).connect(g).connect(dest)
+      src.start(t, creak.hz / 700, creak.durationSec + 0.02)
+    }
   }
 
   private emitHearthCrackle(time: number, intensityScale = 1.0): void {
@@ -2457,6 +2499,7 @@ export class Soundscape {
     this.interiorPresenceFilter = null
     this.interiorPresenceGainNode = null
     this.railsBus = null
+    this.glassBus = null
     this.radioBus = null
     this.musicDryBus = null
     this.musicReverbSend = null
@@ -2477,8 +2520,11 @@ export class Soundscape {
     this.windBp = null
     this.windGain = null
     this.rainPatterGain = null
+    this.rainBrightLp = null
+    this.rainPan = null
     this.hvacGain = null
-    this.tunnelCavityGain = null
+    this.spaces = null
+    this.stationAmbience = null
     this.tractionOsc = null
     this.tractionFifthOsc = null
     this.tractionHarm = null
