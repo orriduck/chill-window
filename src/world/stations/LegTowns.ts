@@ -13,7 +13,7 @@ import { accToGeometry, buildTownHouse, newAcc, type Acc, type TownLook } from '
 import { TOWN_LOOKS } from './townLooks'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
 import { GLOBAL_STATIONS, getStationIndexById } from '../GlobalRailNetwork'
-import { stationKitTerrainVersion } from './stationKits'
+import { stationKitStops, stationKitTerrain, stationKitTerrainLoadedIds, stationKitTerrainVersion, stationTerrainRadius } from './stationKits'
 import type { Leg } from '../boston/portland/track'
 import type { StationSplineLike, StationSurfaceLike } from './StationSurroundings'
 
@@ -207,6 +207,7 @@ interface TownTile {
 export class LegTowns {
   readonly group = new THREE.Group()
   private readonly tiles = new Map<number, TownTile>()
+  private readonly pendingTiles = new Map<number, TownTile>()
   private houses: TownHouse[] | null = null
   private roads: TownRoads | null = null
   private rivers: readonly River[] = []
@@ -222,6 +223,7 @@ export class LegTowns {
   private loading = false
   private retryAt = 0
   private frame = ''
+  private lastKitTerrainVersion = stationKitTerrainVersion()
 
   constructor(
     private readonly spline: StationSplineLike,
@@ -256,28 +258,82 @@ export class LegTowns {
     const { line, past, toGame } = at
     if (line !== this.line) {
       this.clear()
-      this.forget()
+      this.forget(true)
       this.line = line
     }
     if (!this.houses) {
       this.load(line, toGame)
       return
     }
-    const frame = `${this.spline.getAnchorS()}:${this.spline.getRebaseVersion?.() ?? 0}:${stationKitTerrainVersion()}:${portlandCrossingsVersion()}`
+    const baseS = trainS - past
+    const frame = `${this.spline.getAnchorS()}:${this.spline.getRebaseVersion?.() ?? 0}:${portlandCrossingsVersion()}`
     if (frame !== this.frame) {
       this.clear()
       this.grassPieces.clear()
+      this.lastKitTerrainVersion = stationKitTerrainVersion()
     }
     this.frame = frame
+
+    // Only refresh tiles whose route span actually intersects a newly loaded station terrain grid,
+    // building replacements in the background so already-visible houses/roads never vanish mid-window!
+    const kitTerrainVer = stationKitTerrainVersion()
+    if (kitTerrainVer !== this.lastKitTerrainVersion) {
+      const loadedIds = stationKitTerrainLoadedIds(this.lastKitTerrainVersion)
+      this.lastKitTerrainVersion = kitTerrainVer
+      const changedRanges: [number, number][] = []
+      let unknownLoaded = loadedIds === null
+      if (loadedIds) {
+        const stops = stationKitStops()
+        for (const id of loadedIds) {
+          const terrain = stationKitTerrain(id)
+          if (!terrain) continue
+          const stop = stops.find((st) => st.id === id)
+          if (!stop) {
+            unknownLoaded = true
+            continue
+          }
+          const r = stationTerrainRadius(terrain)
+          changedRanges.push([stop.stopS - r, stop.stopS + r])
+        }
+      }
+      if (unknownLoaded || changedRanges.length > 0) {
+        this.grassPieces.clear()
+        for (const k of this.tiles.keys()) {
+          const t0 = baseS + k * TILE_M
+          const t1 = t0 + TILE_M
+          if (unknownLoaded || changedRanges.some(([r0, r1]) => t1 >= r0 && t0 <= r1)) {
+            this.dropPending(k)
+            this.pendingTiles.set(k, this.start(k, baseS, true))
+          }
+        }
+      }
+    }
+
     const away = (k: number) => Math.max(0, k * TILE_M - past, past - (k + 1) * TILE_M)
-    for (const [k, t] of this.tiles) if (away(k) > TOWN_REACH_M) this.drop(k, t)
+    for (const [k, t] of this.tiles) {
+      if (away(k) > TOWN_REACH_M) {
+        this.drop(k, t)
+        this.dropPending(k)
+      }
+    }
     const here = Math.floor(past / TILE_M), reach = Math.ceil(SHOW_M / TILE_M)
     for (let k = here - reach; k <= here + reach; k++) {
-      if (k >= 0 && !this.tiles.has(k) && away(k) <= SHOW_M) this.tiles.set(k, this.start(k, trainS - past))
+      if (k >= 0 && !this.tiles.has(k) && away(k) <= SHOW_M) this.tiles.set(k, this.start(k, baseS))
     }
     const end = performance.now() + budgetMs
     for (const [, t] of [...this.tiles].sort(([a], [b]) => away(a) - away(b))) {
       while (t.job && performance.now() < end) if (t.job.next().done) t.job = null
+    }
+    for (const [k, pt] of [...this.pendingTiles].sort(([a], [b]) => away(a) - away(b))) {
+      while (pt.job && performance.now() < end) if (pt.job.next().done) pt.job = null
+      if (!pt.job) {
+        this.pendingTiles.delete(k)
+        const old = this.tiles.get(k)
+        if (old) this.drop(k, old)
+        pt.reveal = 1
+        this.tiles.set(k, pt)
+        this.group.add(pt.group)
+      }
     }
     const o = this.spline.originOffset
     for (const t of this.tiles.values()) {
@@ -315,11 +371,12 @@ export class LegTowns {
         this.bridges = (line.greatBridges ?? []).map((b) => ({ ...b, past: toGame(b.midM) }))
         this.landmarks = (landmarks ?? []).map((lm) => ({ ...lm, past: toGame(lm.pastM) }))
         this.rivers = riversOfLine(line, toGame)
+        const clearings = this.clearings
         const served = <T>(find: (fromS: number, toS: number) => T) => (fromS: number, toS: number): T | null => {
           const own = this.ownLeg()
           return !own ? find(fromS, toS) : own.serves(fromS, toS) ? own.on(() => find(fromS, toS)) : null
         }
-        setLegHouses(served((fromS, toS) => this.footprints(houses, fromS, toS)), this.clearings ? served((fromS, toS) => this.grassFree(this.clearings!, (fromS + toS) / 2)) : null, this.layer)
+        setLegHouses(served((fromS, toS) => this.footprints(houses, fromS, toS)), clearings ? served((fromS, toS) => this.grassFree(clearings, (fromS + toS) / 2)) : null, this.layer)
       },
       () => {
         if (line !== this.line) return
@@ -329,8 +386,8 @@ export class LegTowns {
     )
   }
 
-  private forget(): void {
-    if (this.houses) setLegHouses(null, null, this.layer)
+  private forget(keepHousesMask = false): void {
+    if (this.houses && !keepHousesMask) setLegHouses(null, null, this.layer)
     this.line = null
     this.houses = null
     this.roads = null
@@ -393,6 +450,7 @@ export class LegTowns {
 
   private clear(): void {
     for (const [k, t] of this.tiles) this.drop(k, t)
+    for (const k of [...this.pendingTiles.keys()]) this.dropPending(k)
   }
 
   private drop(k: number, t: TownTile): void {
@@ -403,11 +461,21 @@ export class LegTowns {
     this.tiles.delete(k)
   }
 
-  private start(k: number, baseS: number): TownTile {
+  private dropPending(k: number): void {
+    const pt = this.pendingTiles.get(k)
+    if (!pt) return
+    for (const m of pt.group.children) {
+      if (!m.userData.isLegLandmark) (m as THREE.Mesh).geometry?.dispose()
+    }
+    pt.group.removeFromParent()
+    this.pendingTiles.delete(k)
+  }
+
+  private start(k: number, baseS: number, staged = false): TownTile {
     const mid = this.spline.sampleLocal(baseS + (k + 0.5) * TILE_M)
-    const tile: TownTile = { anchor: mid.worldPos.clone(), group: new THREE.Group(), job: null, reveal: 0 }
+    const tile: TownTile = { anchor: mid.worldPos.clone(), group: new THREE.Group(), job: null, reveal: staged ? 1 : 0 }
     tile.job = this.build(tile, k, baseS)
-    this.group.add(tile.group)
+    if (!staged) this.group.add(tile.group)
     return tile
   }
 

@@ -116,11 +116,13 @@ export function instanceCarParts(
   count: number,
   name: string
 ): THREE.InstancedMesh[] {
-  return parts.map((part, i) => {
-    const mesh = new THREE.InstancedMesh(part.geometry, part.material, count)
-    mesh.name = `${name}_${i}`
-    mesh.userData.sharedAssetGeom = true
-    mesh.receiveShadow = part.receiveShadow
-    return mesh
-  })
+  return parts
+    .filter((part) => !part.shadowOnlyLayer)
+    .map((part, i) => {
+      const mesh = new THREE.InstancedMesh(part.geometry, part.material, count)
+      mesh.name = `${name}_${i}`
+      mesh.userData.sharedAssetGeom = true
+      mesh.receiveShadow = part.receiveShadow
+      return mesh
+    })
 }

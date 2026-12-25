@@ -41,7 +41,7 @@ import { fieldRowTrees, openFieldShare } from './openFields'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { insideActiveTown } from './regions/WaterTownLayout'
 import { MAPPED_TREE_HOUSE_CLEAR_M, TREE_HOUSE_CLEAR_M, legHousesNear, legHousesVersion } from './stations/houseFootprints'
-import { STATION_KIT_LOAD_M, besideStationKitWater, insideStationKitCity, nearStationKitHouse, nearestStationKit, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitGreenAt, stationKitLandAt, stationKitTreeKeep, stationKitTrees } from './stations/stationKits'
+import { STATION_KIT_LOAD_M, besideStationKitWater, insideStationKitCity, nearStationKitHouse, nearestStationKit, stationKitBuiltUpChangedStops, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitGreenAt, stationKitLandAt, stationKitTreeKeep, stationKitTrees } from './stations/stationKits'
 
 /** Built-up kit tiles beyond the city: share of trees dropped per unit footprint cover, and the cap (city centres keep few trees). */
 const BUILT_UP_THIN_PER_COVER = 3
@@ -652,6 +652,7 @@ interface CachedTreeSlice {
   sliceIdx: number
   buckets: [CachedTreeBucket, CachedTreeBucket, CachedTreeBucket, CachedTreeBucket]
   totalTrees: number
+  hadLegHouses?: boolean
 }
 
 /**
@@ -1361,12 +1362,21 @@ export class ForestLodSystem {
     const centerSlice = Math.floor(trainS / TREE_SLICE_STEP_M)
     const builtVersion = stationKitBuiltUpVersion(), housesVersion = legHousesVersion()
     if (builtVersion !== this.builtUpVersion || housesVersion !== this.housesVersion) {
-      const all = housesVersion !== this.housesVersion
+      const housesChanged = housesVersion !== this.housesVersion
+      const changedStops = builtVersion !== this.builtUpVersion ? stationKitBuiltUpChangedStops(this.builtUpVersion) : []
       this.housesVersion = housesVersion
       this.builtUpVersion = builtVersion
       this.indexKitTrees()
-      for (const sl of this.sliceCache.keys()) {
-        if ((all || nearestStationKit(sliceNumber(sl) * TREE_SLICE_STEP_M, BUILT_UP_REACH_M)) && !this.staleSlices.has(sl)) {
+      for (const [sl, slice] of this.sliceCache) {
+        if (this.staleSlices.has(sl)) continue
+        const sStart = sliceNumber(sl) * TREE_SLICE_STEP_M
+        const kitAffected =
+          changedStops === null
+            ? Boolean(nearestStationKit(sStart, BUILT_UP_REACH_M))
+            : changedStops.some((stopS) => Math.abs(sStart - stopS) <= BUILT_UP_REACH_M)
+        const housesAffected =
+          housesChanged && (Boolean(slice.hadLegHouses) || legHousesNear(sStart, sStart + TREE_SLICE_STEP_M) !== null)
+        if (kitAffected || housesAffected) {
           this.staleSlices.add(sl)
           this.pendingSliceQueue.push(sl)
         }
@@ -1903,7 +1913,7 @@ export class ForestLodSystem {
       finalizeBucket(3)
     ]
     const totalTrees = buckets[0].count + buckets[1].count + buckets[2].count + buckets[3].count
-    return { sliceIdx: sl, buckets, totalTrees }
+    return { sliceIdx: sl, buckets, totalTrees, hadLegHouses: legHouses !== null }
   }
 
   private packVisibleInstances(focusPos: THREE.Vector3, camera?: THREE.Camera): void {

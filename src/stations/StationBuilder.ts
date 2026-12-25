@@ -1346,7 +1346,7 @@ export class StationManager {
       .mul(lampSpan)
 
     const wetReflectBoost = wetGlaze.mul(0.95).add(0.16).mul(float(1.0).sub(boardGap.mul(0.88)))
-    const cabinSpill = trainWindowSpillNode(6.5, 0.62).mul(wetGlaze.mul(0.7).add(0.55)).mul(float(1.0).sub(boardGap.mul(0.6)))
+    const cabinSpill = trainWindowSpillNode(7.8, 0.62).mul(wetGlaze.mul(0.7).add(0.55)).mul(float(1.0).sub(boardGap.mul(0.6)))
     this.timberDeckMat.emissiveNode = color('#ffb24d')
       .mul(lampReflect.mul(0.36).mul(wetReflectBoost).mul(this.uLampGlow))
       .add(cabinSpill)
@@ -1564,7 +1564,7 @@ export class StationManager {
     )
     this.heroAsphaltMat.colorNode = aspBase.mul(aspPuddles.dampScale)
     this.heroAsphaltMat.roughnessNode = aspPuddles.roughnessNode
-    this.heroAsphaltMat.emissiveNode = trainWindowSpillNode(7.2, 0.44)
+    this.heroAsphaltMat.emissiveNode = trainWindowSpillNode(7.8, 0.44)
       .mul(float(0.46).add(this.uWetness.mul(0.54)).add(aspPuddles.puddleMask.mul(0.28)))
       .add(aspPuddles.skyReflEmissive)
       .add(aspPool)
@@ -1588,7 +1588,7 @@ export class StationManager {
       roughness: 0.66,
       metalness: 0.0
     })
-    this.heroTactileMat.emissiveNode = trainWindowSpillNode(6.5, 0.35)
+    this.heroTactileMat.emissiveNode = trainWindowSpillNode(7.8, 0.35)
 
     // 5. Architectural station window glazing: dark reflective glass in daylight, warm backlit amber at dusk & night!
     this.heroWindowMat = new THREE.MeshStandardNodeMaterial({

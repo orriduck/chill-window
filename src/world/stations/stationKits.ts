@@ -269,6 +269,8 @@ const TRACK_DATUM_MAX_M = 30
 const kitTerrains = new Map<string, StationKitTerrain>()
 let terrainVersion = 0
 const terrainLoadedAt = new Map<string, number>()
+const TERRAIN_LOG_MAX = 24
+const terrainLoadLog: { version: number; id: string }[] = []
 
 export function setStationKitTerrain(id: string, terrain: StationKitTerrain | null): void {
   const prev = kitTerrains.get(id) ?? null
@@ -280,8 +282,29 @@ export function setStationKitTerrain(id: string, terrain: StationKitTerrain | nu
     kitTerrains.delete(id)
   }
   terrainVersion++
-  if (terrain) terrainLoadedAt.set(id, terrainVersion)
-  else terrainLoadedAt.delete(id)
+  if (terrain) {
+    terrainLoadedAt.set(id, terrainVersion)
+    terrainLoadLog.push({ version: terrainVersion, id })
+    if (terrainLoadLog.length > TERRAIN_LOG_MAX) terrainLoadLog.shift()
+  } else {
+    terrainLoadedAt.delete(id)
+  }
+}
+
+/**
+ * Station ids whose terrain grids were loaded (non-null) since `sinceVersion`, or `null` if the log wrapped.
+ * Evictions of distant behind-train packs are excluded so they never trigger mid-window tile wipes.
+ */
+export function stationKitTerrainLoadedIds(sinceVersion: number): readonly string[] | null {
+  if (sinceVersion >= terrainVersion) return []
+  if (terrainLoadLog.length === 0) return []
+  if (terrainLoadLog.length >= TERRAIN_LOG_MAX && sinceVersion < terrainLoadLog[0].version - 1) return null
+  const out: string[] = []
+  for (let i = 0; i < terrainLoadLog.length; i++) {
+    const entry = terrainLoadLog[i]
+    if (entry.version > sinceVersion && !out.includes(entry.id)) out.push(entry.id)
+  }
+  return out
 }
 
 export function hasStationKitTerrain(id: string): boolean {
@@ -719,6 +742,33 @@ export function stationKitGrassAt(wx: number, wz: number, noise: number): number
 const DEFAULT_KIT_KEY = '__default__'
 const builtUps = new Map<string, StationKitBuiltUp>()
 let builtUpVersion = 0
+const BUILT_UP_LOG_MAX = 24
+const builtUpChangeLog: { version: number; stopS: number }[] = []
+
+function recordBuiltUpChange(key: string): void {
+  builtUpVersion++
+  const at = key.lastIndexOf('@')
+  const parsed = at >= 0 ? Number(key.slice(at + 1)) : Number.NaN
+  builtUpChangeLog.push({ version: builtUpVersion, stopS: Number.isFinite(parsed) ? parsed : Number.NaN })
+  if (builtUpChangeLog.length > BUILT_UP_LOG_MAX) builtUpChangeLog.shift()
+}
+
+/**
+ * Returns the route distances (`stopS`) of station kits whose built-up or street-tree masks changed
+ * since `sinceVersion`, or `null` if a global reset or older version requires checking all kits.
+ */
+export function stationKitBuiltUpChangedStops(sinceVersion: number): readonly number[] | null {
+  if (sinceVersion >= builtUpVersion) return []
+  if (builtUpChangeLog.length === 0 || sinceVersion < builtUpChangeLog[0].version - 1) return null
+  const out: number[] = []
+  for (let i = 0; i < builtUpChangeLog.length; i++) {
+    const entry = builtUpChangeLog[i]
+    if (entry.version <= sinceVersion) continue
+    if (!Number.isFinite(entry.stopS)) return null
+    if (!out.includes(entry.stopS)) out.push(entry.stopS)
+  }
+  return out
+}
 
 export const builtUpTileKey = (i: number, j: number) => (i + 512) * 1024 + (j + 512)
 
@@ -727,14 +777,14 @@ export function setStationKitBuiltUpFor(key: string, next: StationKitBuiltUp | n
   if (next === prev) return
   if (next) builtUps.set(key, next)
   else builtUps.delete(key)
-  builtUpVersion++
+  recordBuiltUpChange(key)
 }
 
 export function setStationKitBuiltUp(next: StationKitBuiltUp | null): void {
   if (next === null) {
     if (builtUps.size === 0) return
     builtUps.clear()
-    builtUpVersion++
+    recordBuiltUpChange(DEFAULT_KIT_KEY)
     return
   }
   setStationKitBuiltUpFor(DEFAULT_KIT_KEY, next)
@@ -796,7 +846,7 @@ export function setStationKitTreesFor(key: string, next: Float64Array | null): v
   if (next && next.length > 0) kitTreesMap.set(key, next)
   else kitTreesMap.delete(key)
   mergedKitTreesDirty = true
-  builtUpVersion++
+  recordBuiltUpChange(key)
 }
 
 /** OSM street and park trees of the loaded kit, four numbers each: world x, world z, track s, crown scale. The forest system grows them. */
@@ -806,7 +856,7 @@ export function setStationKitTrees(next: Float64Array | null): void {
     kitTreesMap.clear()
     mergedKitTrees = null
     mergedKitTreesDirty = false
-    builtUpVersion++
+    recordBuiltUpChange(DEFAULT_KIT_KEY)
     return
   }
   setStationKitTreesFor(DEFAULT_KIT_KEY, next)
