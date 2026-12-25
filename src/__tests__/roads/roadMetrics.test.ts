@@ -7,7 +7,7 @@ import { deriveStreets } from '../../../tools/station-refs/lib/streets.mjs'
 import { KIT_ROAD_FLAG_BRIDGE, KIT_ROAD_FLAG_ONEWAY, buildKit, encodeRoadFlags, isSubsurfaceRoad, roadHalfWidthDm } from '../../../tools/station-refs/lib/kit.mjs'
 // @ts-expect-error -- ESM Node script without TypeScript declaration file
 import { makeFrame } from '../../../tools/station-refs/lib/geo.mjs'
-import { decodeKitRoad } from '../../world/stations/StationKitGeometry'
+import { decodeKitRoad, roadGraphCrossingPaths } from '../../world/stations/StationKitGeometry'
 
 describe('road metrics', () => {
   it('encodes and decodes v2 kit roads (flags + halfWidthDm) and keeps legacy v1 backward compatibility', () => {
@@ -26,5 +26,24 @@ describe('road metrics', () => {
     const over = [4, encodeRoadFlags({ bridge: true, layer: 1 }), 33, -1000, 0, 1000, 0]
     const under = [6, encodeRoadFlags({ layer: 0 }), 30, 0, 0, 0, 800]
     expect(kitJunctions([over, under], 500)).toHaveLength(0)
+  })
+
+  it('deduplicates opposite-facing overlapping crosswalks on short connector stubs and prefers OSM-tagged crossings', () => {
+    const crossings = roadGraphCrossingPaths({
+      v: 1,
+      edges: [],
+      junctions: [],
+      bridges: [],
+      portals: [],
+      duals: [],
+      crossings: [
+        [-1232, -2539, 71, 50, 4],
+        [-1231, -2533, -109, 50, 1],
+        [-1192, -2420, 71, 65, 4]
+      ]
+    }, 600)
+    expect(crossings).toHaveLength(2)
+    // Kept the OSM-tagged crossing (-109 deg) over the synthetic setback (71 deg) on the overlapping stub.
+    expect(crossings[0].pts[1][1]).toBeLessThan(crossings[0].pts[0][1])
   })
 })
