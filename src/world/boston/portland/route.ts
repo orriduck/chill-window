@@ -54,11 +54,6 @@ function interpolate(points: typeof westMap, j: number) {
     u = (j - A.journey) / (B.journey - A.journey)
   return { lat: A.lat + (B.lat - A.lat) * u, lon: A.lon + (B.lon - A.lon) * u }
 }
-export function portlandMapLines() {
-  return [westMap, northMap].map(line =>
-    line.filter((_, i) => i === line.length - 1 || i % 8 === 0).map(({ lat, lon }) => ({ lat, lon })))
-}
-
 export const portlandStationSites = sites.filter(site => site.pack)
 
 /** The stretches beside a stop, in metres along the line, where a part stands in the ditch or the fence. Sides without a fence are absent. */

@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { memo, useCallback, useMemo, useRef, useState } from 'react'
 import { AtlasTimetable, timetableKeyIndex } from './AtlasTimetable'
 import { FlipValue, useReadingChange } from './FlipValue'
 import { JourneyValue } from './JourneyValue'
@@ -37,7 +37,6 @@ import { BORDER_PATH, DISPUTED_BORDER_PATH, LAKE_PATH, LAND_PATH, RIVER_PATH, SH
 import { IconNextStop } from './HudIcons'
 import { useMapView } from './useMapView'
 
-const BOSTON_INDEX = GLOBAL_STATIONS.findIndex((st) => st.id === 'boston-south')
 /** Hubs last, on top of the stops between them. */
 const DRAWN_STATIONS = [...GLOBAL_STATIONS].sort((a, b) => Number(a.isAnchorHub) - Number(b.isAnchorHub))
 const OPEN_STATIONS = GLOBAL_STATIONS.map((st) => st.index).filter(isStationOpen)
@@ -322,21 +321,6 @@ export const RouteAtlasModal: React.FC<{
   const totalJourneyKm = useTrainStore((s) => s.totalJourneyKm)
   const serviceEnded = useTrainStore(s => s.serviceEnded)
   const bostonDeparture = useTrainStore((s) => s.bostonDeparture)
-  const showsPortland = bostonDeparture || selectedIndex === BOSTON_INDEX
-  const [portlandWays, setPortlandWays] = useState<LegWays | null>(null)
-  useEffect(() => {
-    if (!showsPortland) return
-    let active = true
-    void import('../world/boston/portland/route').then(({ portlandMapLines }) => {
-      if (!active) return
-      const generated = portlandMapLines().map(line => line.map(({ lat, lon }, i) => {
-        const point = projectLonLat(lon, lat)
-        return `${i ? 'L' : 'M'}${point.x.toFixed(3)},${point.y.toFixed(3)}`
-      }).join('')).join('')
-      setPortlandWays({ real: '', generated })
-    })
-    return () => { active = false }
-  }, [showsPortland])
   const currentLegIndex = useTrainStore((s) => s.currentLegIndex)
   const latitudeDeg = useTrainStore((s) => s.latitudeDeg)
   const longitudeDeg = useTrainStore((s) => s.longitudeDeg)
@@ -486,7 +470,7 @@ export const RouteAtlasModal: React.FC<{
                     <AtlasStaticMapBackdrop />
                     <AtlasCountries names={wholeRoute ? ROUTE_COUNTRIES : LEG_COUNTRIES[shownLeg]} />
                     {!wholeRoute && <AtlasTowns legIndex={shownLeg} />}
-                    <AtlasShownLeg ways={shownLeg === BOSTON_INDEX && portlandWays ? portlandWays : shownWays} />
+                    <AtlasShownLeg ways={shownWays} />
                     <AtlasStationsLayer
                       highlightedIndex={selectedIndex ?? highlightedIndex}
                       turn={view.turn}
