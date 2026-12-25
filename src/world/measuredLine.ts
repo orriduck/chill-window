@@ -24,6 +24,8 @@ export interface MeasuredLine {
     tunnels: readonly (readonly [number, number])[]
     bridges: readonly (readonly [number, number])[]
   }
+  /** Fills `profile` (world/legScape.ts, loadScapes) to keep large profiles out of the initial JS bundle. */
+  loadProfile?: () => Promise<NonNullable<MeasuredLine['profile']>>
   /** Set when the survey reaches the stop at `to`: the rail then keeps its real height into that station. */
   arrive?: {
     /** Surveyed distance of the stop. */

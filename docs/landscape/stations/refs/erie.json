@@ -1,0 +1,780 @@
+{
+ "id": "erie",
+ "name": "Erie",
+ "generated": "2026-12-25",
+ "point": {
+  "lat": 42.1205288,
+  "lon": -80.0820363
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 33,
+   "candidates": 121,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "ok",
+   "count": 1
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 5
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q7886068",
+  "label": "Union Station",
+  "commonsCategory": "Union Station (Erie, Pennsylvania)",
+  "image": "Erie Union Station, May 2015.jpg",
+  "inception": "1927",
+  "url": "https://www.wikidata.org/wiki/Q7886068",
+  "enwiki": "https://en.wikipedia.org/wiki/Union_Station_(Erie%2C_Pennsylvania)"
+ },
+ "photos": [
+  {
+   "title": "Erie Union Station, May 2015.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Union_Station,_May_2015.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Erie_Union_Station%2C_May_2015.jpg/960px-Erie_Union_Station%2C_May_2015.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4400,
+   "height": 2640,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Niagara",
+   "captured": "Taken on 1",
+   "shows": "exterior",
+   "description": "Union Station in Erie , Pennsylvania .",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "Brewerie at Union Station beer menu.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Brewerie_at_Union_Station_beer_menu.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/Brewerie_at_Union_Station_beer_menu.jpg/960px-Brewerie_at_Union_Station_beer_menu.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4928,
+   "height": 3264,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Niagara",
+   "captured": "Taken on 1",
+   "shows": "exterior",
+   "description": "Beer menu for the Brewerie at Union Station in Erie , Pennsylvania , made from the former railroad timetable boards.",
+   "via": "category"
+  },
+  {
+   "title": "Erie Union Station rotunda panorama.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Union_Station_rotunda_panorama.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/Erie_Union_Station_rotunda_panorama.jpg/960px-Erie_Union_Station_rotunda_panorama.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 9691,
+   "height": 4521,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Niagara",
+   "captured": "Taken on 1",
+   "shows": "skyline",
+   "description": "Octagonal rotunda inside Union Station in Erie , Pennsylvania , now used by a brewpub . NOTE: This image is a panorama consisting of multiple frames that were m",
+   "via": "category"
+  },
+  {
+   "title": "Erie Union Station platforms, May 2015.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Union_Station_platforms,_May_2015.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/Erie_Union_Station_platforms%2C_May_2015.jpg/960px-Erie_Union_Station_platforms%2C_May_2015.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4856,
+   "height": 3272,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Niagara",
+   "captured": "Taken on 1",
+   "shows": "platform",
+   "description": "Platforms behind Union Station in Erie , Pennsylvania .",
+   "via": "category"
+  },
+  {
+   "title": "Erie Union Station - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Union_Station_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Erie_Union_Station_-_panoramio.jpg/960px-Erie_Union_Station_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Bohao Zhao",
+   "captured": "Taken on 6",
+   "shows": "exterior",
+   "description": "Erie Union Station",
+   "via": "category"
+  },
+  {
+   "title": "Erie Union Station, July 2020.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Union_Station,_July_2020.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Erie_Union_Station%2C_July_2020.jpg/960px-Erie_Union_Station%2C_July_2020.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2020-08-11",
+   "shows": "exterior",
+   "description": "Erie Union Station",
+   "via": "category"
+  },
+  {
+   "title": "Erie Union Station interior.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Union_Station_interior.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a9/Erie_Union_Station_interior.jpg/960px-Erie_Union_Station_interior.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2020-08-11",
+   "shows": "interior",
+   "description": "Erie Union Station",
+   "via": "category"
+  },
+  {
+   "title": "Erie Union Station interior 2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Union_Station_interior_2.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/Erie_Union_Station_interior_2.jpg/960px-Erie_Union_Station_interior_2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2020-08-11",
+   "shows": "interior",
+   "description": "Erie Union Station",
+   "via": "category"
+  },
+  {
+   "title": "Erie Union Station interior 3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Union_Station_interior_3.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Erie_Union_Station_interior_3.jpg/960px-Erie_Union_Station_interior_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2020-08-11",
+   "shows": "interior",
+   "description": "Erie Union Station",
+   "via": "category"
+  },
+  {
+   "title": "Erie Union Station platforms (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Union_Station_platforms_(2).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Erie_Union_Station_platforms_%282%29.jpg/960px-Erie_Union_Station_platforms_%282%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2020-08-11",
+   "shows": "platform",
+   "description": "Erie Union Station",
+   "via": "category"
+  },
+  {
+   "title": "Erie Union Station platforms.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Union_Station_platforms.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Erie_Union_Station_platforms.jpg/960px-Erie_Union_Station_platforms.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2020-08-11",
+   "shows": "platform",
+   "description": "Erie Union Station",
+   "via": "category"
+  },
+  {
+   "title": "Erie Union Station platforms (3).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Union_Station_platforms_(3).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Erie_Union_Station_platforms_%283%29.jpg/960px-Erie_Union_Station_platforms_%283%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2020-08-11",
+   "shows": "platform",
+   "description": "Erie Union Station",
+   "via": "category"
+  },
+  {
+   "title": "Erie Amtrak station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Amtrak_station.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/Erie_Amtrak_station.jpg/960px-Erie_Amtrak_station.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3024,
+   "height": 4032,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2020-08-11",
+   "shows": "exterior",
+   "description": "Erie Amtrak station",
+   "via": "category"
+  },
+  {
+   "title": "Erie Union Station doorway.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Union_Station_doorway.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Erie_Union_Station_doorway.jpg/960px-Erie_Union_Station_doorway.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3024,
+   "height": 4032,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2020-08-11",
+   "shows": "exterior",
+   "description": "Erie Union Station",
+   "via": "category"
+  },
+  {
+   "title": "Bicentennial Tower - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bicentennial_Tower_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Bicentennial_Tower_-_panoramio.jpg/960px-Bicentennial_Tower_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Bohao Zhao",
+   "captured": "Taken on 6",
+   "shows": "landmark",
+   "description": "Bicentennial Tower",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Convention Center Horizontal Panorama (6435038411).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Convention_Center_Horizontal_Panorama_(6435038411).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Convention_Center_Horizontal_Panorama_%286435038411%29.jpg/960px-Convention_Center_Horizontal_Panorama_%286435038411%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 9273,
+   "height": 2508,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Mathew Bajoras",
+   "captured": "Taken on 3",
+   "shows": "skyline",
+   "description": "Night shot of the Bayfront Convention Center near downtown.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Bicentennial Tower, Erie, PA (8689634510).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bicentennial_Tower,_Erie,_PA_(8689634510).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Bicentennial_Tower%2C_Erie%2C_PA_%288689634510%29.jpg/960px-Bicentennial_Tower%2C_Erie%2C_PA_%288689634510%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2736,
+   "height": 3648,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "arianravan from Arnold, MD, USA",
+   "captured": "2013-04-25",
+   "shows": "landmark",
+   "description": "バイセンテニアルタワー、ペンシルベニア州エリー",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Bicentennial Tower (July 2021).png",
+   "page": "https://commons.wikimedia.org/wiki/File:Bicentennial_Tower_(July_2021).png",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/86/Bicentennial_Tower_%28July_2021%29.png/960px-Bicentennial_Tower_%28July_2021%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2021-07-06",
+   "shows": "landmark",
+   "description": "Bicentennial Tower",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Erie PA skyline from tower observation deck.png",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_PA_skyline_from_tower_observation_deck.png",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Erie_PA_skyline_from_tower_observation_deck.png/960px-Erie_PA_skyline_from_tower_observation_deck.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2022-05-14",
+   "shows": "skyline",
+   "description": "Erie, PA",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Erie PA skyline from tower observation deck (cropped).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_PA_skyline_from_tower_observation_deck_(cropped).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Erie_PA_skyline_from_tower_observation_deck_%28cropped%29.jpg/960px-Erie_PA_skyline_from_tower_observation_deck_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3481,
+   "height": 1741,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "User:Cards84664",
+   "captured": "2022-05-14",
+   "shows": "skyline",
+   "description": "Erie PA skyline from tower observation deck",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "North Point Lighthouse - Presque Isle, Erie, PA (8663203465).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:North_Point_Lighthouse_-_Presque_Isle,_Erie,_PA_(8663203465).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/74/North_Point_Lighthouse_-_Presque_Isle%2C_Erie%2C_PA_%288663203465%29.jpg/960px-North_Point_Lighthouse_-_Presque_Isle%2C_Erie%2C_PA_%288663203465%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2448,
+   "height": 3264,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Doug Butchy",
+   "captured": "2013-04-19",
+   "shows": "landmark",
+   "description": "North Point Lighthouse - Presque Isle, Erie, PA",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "North Point Lighthouse - Presque Isle, Erie, PA (8664303854).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:North_Point_Lighthouse_-_Presque_Isle,_Erie,_PA_(8664303854).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2a/North_Point_Lighthouse_-_Presque_Isle%2C_Erie%2C_PA_%288664303854%29.jpg/960px-North_Point_Lighthouse_-_Presque_Isle%2C_Erie%2C_PA_%288664303854%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2448,
+   "height": 3264,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Doug Butchy",
+   "captured": "2013-04-19",
+   "shows": "landmark",
+   "description": "North Point Lighthouse - Presque Isle, Erie, PA",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "North Pier Lighthouse (8666051599).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:North_Pier_Lighthouse_(8666051599).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/North_Pier_Lighthouse_%288666051599%29.jpg/960px-North_Pier_Lighthouse_%288666051599%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2448,
+   "height": 3264,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Doug Butchy",
+   "captured": "2013-04-19",
+   "shows": "landmark",
+   "description": "Presque Isle - Erie, PA Taken with iPhone 5, added vibrancy, pinhole, and HDR effects in Camera+",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "North Pier Lighthouse, Presque Isle - Erie, PA (8667139366).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:North_Pier_Lighthouse,_Presque_Isle_-_Erie,_PA_(8667139366).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/North_Pier_Lighthouse%2C_Presque_Isle_-_Erie%2C_PA_%288667139366%29.jpg/960px-North_Pier_Lighthouse%2C_Presque_Isle_-_Erie%2C_PA_%288667139366%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2448,
+   "height": 3264,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Doug Butchy",
+   "captured": "2013-04-19",
+   "shows": "landmark",
+   "description": "Taken with iPhone 5, Vibrancy and HDR added in Camera+",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Erie Land Lighthouse 4 (8665844291).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Land_Lighthouse_4_(8665844291).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Erie_Land_Lighthouse_4_%288665844291%29.jpg/960px-Erie_Land_Lighthouse_4_%288665844291%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4928,
+   "height": 3264,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Doug Butchy",
+   "captured": "2013-04-19",
+   "shows": "landmark",
+   "description": "Erie Land Lighthouse 4",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Presque Isle State Park, Millcreek Twp, Erie County, Pennsylvania - 20210904 - 01 - Downtown Erie skyline as seen from just below Big Pond.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Presque_Isle_State_Park,_Millcreek_Twp,_Erie_County,_Pennsylvania_-_20210904_-_01_-_Downtown_Erie_skyline_as_seen_from_just_below_Big_Pond.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Presque_Isle_State_Park%2C_Millcreek_Twp%2C_Erie_County%2C_Pennsylvania_-_20210904_-_01_-_Downtown_Erie_skyline_as_seen_from_just_below_Big_Pond.jpg/960px-Presque_Isle_State_Park%2C_Millcreek_Twp%2C_Erie_County%2C_Pennsylvania_-_20210904_-_01_-_Downtown_Erie_skyline_as_seen_from_just_below_Big_Pond.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 2268,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andre Carrotflower",
+   "captured": "2021-09-04",
+   "shows": "skyline",
+   "description": "A view of the skyline of downtown Erie, Pennsylvania as seen from Fisher Drive just across from Big Pond, in Presque Isle State Park, as seen on a sunny afterno",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Presque Isle State Park, Millcreek Twp, Erie County, Pennsylvania - 20210904 - 02 - Downtown Erie skyline as seen from just below Big Pond (wide-angle).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Presque_Isle_State_Park,_Millcreek_Twp,_Erie_County,_Pennsylvania_-_20210904_-_02_-_Downtown_Erie_skyline_as_seen_from_just_below_Big_Pond_(wide-angle).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Presque_Isle_State_Park%2C_Millcreek_Twp%2C_Erie_County%2C_Pennsylvania_-_20210904_-_02_-_Downtown_Erie_skyline_as_seen_from_just_below_Big_Pond_%28wide-angle%29.jpg/960px-Presque_Isle_State_Park%2C_Millcreek_Twp%2C_Erie_County%2C_Pennsylvania_-_20210904_-_02_-_Downtown_Erie_skyline_as_seen_from_just_below_Big_Pond_%28wide-angle%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 2268,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andre Carrotflower",
+   "captured": "2021-09-04",
+   "shows": "skyline",
+   "description": "A view of the skyline of downtown Erie, Pennsylvania as seen from Fisher Drive just across from Big Pond, in Presque Isle State Park, as seen on a sunny afterno",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "M 4208056 sw 17 060 20220617.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4208056_sw_17_060_20220617.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/M_4208056_sw_17_060_20220617.tif/lossless-page1-960px-M_4208056_sw_17_060_20220617.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 9400,
+   "height": 12330,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von Pennsylvania aus 2022 über das NAIP des USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "M 4208064 nw 17 060 20220617.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4208064_nw_17_060_20220617.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/M_4208064_nw_17_060_20220617.tif/lossless-page1-960px-M_4208064_nw_17_060_20220617.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 9400,
+   "height": 12330,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von Pennsylvania aus 2022 über das NAIP des USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "M 4208056 sw 17 1 20150727.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4208056_sw_17_1_20150727.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/M_4208056_sw_17_1_20150727.tif/lossless-page1-960px-M_4208056_sw_17_1_20150727.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5838,
+   "height": 7595,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von den Küsten Pennsylvanias 2015 über das NAIP des USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "M 4208064 nw 17 1 20150727.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4208064_nw_17_1_20150727.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/99/M_4208064_nw_17_1_20150727.tif/lossless-page1-960px-M_4208064_nw_17_1_20150727.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5843,
+   "height": 7596,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von den Küsten Pennsylvanias 2015 über das NAIP des USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "M 4208056 sw 17 060 20190805.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4208056_sw_17_060_20190805.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/M_4208056_sw_17_060_20190805.tif/lossless-page1-960px-M_4208056_sw_17_060_20190805.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 9798,
+   "height": 12751,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von Pennsylvania 2019 über das NAIP des USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "M 4208064 nw 17 060 20190805.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4208064_nw_17_060_20190805.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/M_4208064_nw_17_060_20190805.tif/lossless-page1-960px-M_4208064_nw_17_060_20190805.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 9805,
+   "height": 12565,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von Pennsylvania 2019 über das NAIP des USDA.",
+   "via": "geosearch-10km"
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": [
+   {
+    "id": "317097239",
+    "viewer": "https://kartaview.org/details/1294843/494",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlOS5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE4LzEwLzEvdGgvMTI5NDg0M181MGM5Yl80OTQuanBn",
+    "captured": "2018-09-30",
+    "azimuthDeg": "155",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   }
+  ]
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "cab ride up in new York and lake Erie on 12/2/2023",
+   "url": "https://www.youtube.com/watch?v=RZLKUZD5Ads",
+   "channel": "The Buffalo Southern Railfan ",
+   "length": "2:38",
+   "published": "3y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "station position in the video not known",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=RZLKUZD5Ads&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Buffalo Waterfront NY 4K 🌊 | Walking Tour of Canalside & Lake Erie Views",
+   "url": "https://www.youtube.com/watch?v=FaHx6CiTk-k",
+   "channel": "Mandry_Trip",
+   "length": "23:11",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=FaHx6CiTk-k&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "603 Erie Station Road, West Henrietta, NY presented by Bayer Video Tours",
+   "url": "https://www.youtube.com/watch?v=PoV5dpq9ecU",
+   "channel": "Bayer Video Walking Tours",
+   "length": "2:24",
+   "published": "11y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=PoV5dpq9ecU&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Lake Erie and Cleveland - 4K Drone Footage",
+   "url": "https://www.youtube.com/watch?v=FaliIGup2DM",
+   "channel": "Nando W",
+   "length": "1:11",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=FaliIGup2DM&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Cleveland Ohio Western Suburbs And Lake Erie Drone Footage",
+   "url": "https://www.youtube.com/watch?v=_7ybIgf6G9M",
+   "channel": "TAPP Channel",
+   "length": "2:41",
+   "published": "8y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=_7ybIgf6G9M&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "USGS 3D Elevation Program (lidar point clouds and DEMs)",
+    "url": "https://www.usgs.gov/3d-elevation-program",
+    "licence": "US public domain",
+    "use": "may be used freely",
+    "lod": "lidar point clouds"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "ERIE double-frame drop hammer",
+    "url": "https://sketchfab.com/3d-models/none-87470a64d4a04bac94e23a47a8bd3af1",
+    "licence": "Standard",
+    "downloadable": false,
+    "author": "yelizegi",
+    "published": "2022-11-16",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Lake Erie - Indiana Wreck",
+    "url": "https://sketchfab.com/3d-models/none-a04ffcae9a10499db04b5ee5f46e23d8",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "matthanson",
+    "published": "2022-09-23",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Niagara Sidewheel Steamer",
+    "url": "https://sketchfab.com/3d-models/none-10ae30b1efd242ff88efc0cc86ecfdaf",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "kenmerryman",
+    "published": "2021-08-31",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Oliver Perry Telescope - Battle of Lake Erie",
+    "url": "https://sketchfab.com/3d-models/none-4c158215de814dffb87470ec9e1764b3",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "varlab",
+    "published": "2022-06-21",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Erie L Hackley",
+    "url": "https://sketchfab.com/3d-models/none-5bf0501109a94aa790b1b73434c4b89f",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "kenmerryman",
+    "published": "2026-09-28",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Lake Erie Artifact Train Wheel 1800s",
+    "url": "https://sketchfab.com/3d-models/none-929f34167ba64126b5395f1e024afacf",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "greatlakesvista",
+    "published": "2026-11-22",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Eglise Lentigny",
+    "url": "https://sketchfab.com/3d-models/none-9792aa72c39242288c862c7e6a50da01",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "gzepeda",
+    "published": "2022-11-19",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Erie",
+    "url": "https://sketchfab.com/3d-models/none-8de98f109a7f42aba3a93da53b084c48",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "max_romash",
+    "published": "2018-03-07",
+    "kind": "model"
+   },
+   {
+    "name": "Erie - Voices of the Void (5 skins)",
+    "url": "https://sketchfab.com/3d-models/none-20c751ef110c4bfc80017b1a7d4669c1",
+    "licence": "CC Attribution-NonCommercial-NoDerivs",
+    "downloadable": true,
+    "author": "Meercatv1",
+    "published": "2025-04-11",
+    "kind": "model"
+   },
+   {
+    "name": "Bucyrus Erie 200B Shovel",
+    "url": "https://sketchfab.com/3d-models/none-9006a6c59cec44e3bf96f5665088a71f",
+    "licence": "Standard",
+    "downloadable": false,
+    "author": "BluE_BrO",
+    "published": "2021-03-31",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/42.1205288/-80.0820363",
+  "overture": "https://explore.overturemaps.org/#16.5/42.1205288/-80.0820363",
+  "googleEarth3d": "https://earth.google.com/web/@42.1205288,-80.0820363,223a,1500d,35y,69h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/42.1205288/-80.0820363",
+  "mapillary": "https://www.mapillary.com/app/?lat=42.1205288&lng=-80.0820363&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/42.1205288/-80.0820363",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Erie%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Erie%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Erie%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Erie&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

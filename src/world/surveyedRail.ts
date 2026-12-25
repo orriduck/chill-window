@@ -18,6 +18,12 @@ export interface SurveyedLine {
 
 let lines: SurveyedLine[] | null = null
 
+export function resetSurveyedLines(): void {
+  lines = null
+  levels.clear()
+  lifts.clear()
+}
+
 export function surveyedLines(): readonly SurveyedLine[] {
   return (lines ??= MEASURED_LINES.map((line) => {
     const index = getStationIndexById(line.from), stopS = getStationStopS(index), reversal = isReversalStationIndex(index)

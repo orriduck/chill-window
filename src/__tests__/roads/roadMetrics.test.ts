@@ -184,7 +184,7 @@ describe('road metrics', () => {
     }
     const ex: KitExclusion = { trackMinLeft: -8, trackMaxLeft: 8, trackEndAlong: 1000, boxes: [], rails: [], ballast: [] }
 
-    for (const id of ['buffalo-depew', 'rochester', 'syracuse', 'albany-rensselaer', 'poughkeepsie', 'providence', 'new-haven-union', 'boston-south', 'new-york-penn'] as const) {
+    for (const id of ['erie', 'buffalo-depew', 'rochester', 'syracuse', 'albany-rensselaer', 'poughkeepsie', 'providence', 'new-haven-union', 'boston-south', 'new-york-penn'] as const) {
       const rawKit = JSON.parse(readFileSync(`public/stations/${id}.json`, 'utf8')) as StationKitData
       const sp = `docs/landscape/stations/streets/${id}.json`
       const op = `docs/landscape/stations/osm/${id}.json`

@@ -1,0 +1,255 @@
+{
+ "id": "erie",
+ "generated": "2026-12-25",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#afa093",
+   "share": 0.132
+  },
+  {
+   "hex": "#d2a174",
+   "share": 0.101
+  },
+  {
+   "hex": "#a58b70",
+   "share": 0.099
+  },
+  {
+   "hex": "#c8bbad",
+   "share": 0.091
+  },
+  {
+   "hex": "#9bbfdd",
+   "share": 0.089
+  },
+  {
+   "hex": "#7f8991",
+   "share": 0.087
+  },
+  {
+   "hex": "#546a78",
+   "share": 0.086
+  },
+  {
+   "hex": "#82705a",
+   "share": 0.077
+  },
+  {
+   "hex": "#ced9e2",
+   "share": 0.069
+  },
+  {
+   "hex": "#75adcf",
+   "share": 0.064
+  },
+  {
+   "hex": "#e2d6c3",
+   "share": 0.062
+  },
+  {
+   "hex": "#f8f7f3",
+   "share": 0.043
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#afa093",
+   "share": 0.11
+  },
+  {
+   "hex": "#544c46",
+   "share": 0.087
+  },
+  {
+   "hex": "#d2a174",
+   "share": 0.084
+  },
+  {
+   "hex": "#a58b70",
+   "share": 0.083
+  },
+  {
+   "hex": "#2e2e34",
+   "share": 0.078
+  },
+  {
+   "hex": "#c8bbad",
+   "share": 0.076
+  },
+  {
+   "hex": "#9bbfdd",
+   "share": 0.075
+  },
+  {
+   "hex": "#7f8991",
+   "share": 0.073
+  },
+  {
+   "hex": "#546a78",
+   "share": 0.072
+  },
+  {
+   "hex": "#82705a",
+   "share": 0.064
+  },
+  {
+   "hex": "#ced9e2",
+   "share": 0.057
+  },
+  {
+   "hex": "#75adcf",
+   "share": 0.053
+  },
+  {
+   "hex": "#e2d6c3",
+   "share": 0.052
+  },
+  {
+   "hex": "#f8f7f3",
+   "share": 0.036
+  }
+ ],
+ "sources": [
+  {
+   "title": "Erie Union Station, May 2015.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Union_Station,_May_2015.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Niagara"
+  },
+  {
+   "title": "Brewerie at Union Station beer menu.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Brewerie_at_Union_Station_beer_menu.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Niagara"
+  },
+  {
+   "title": "Erie Union Station rotunda panorama.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Union_Station_rotunda_panorama.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "Niagara"
+  },
+  {
+   "title": "Erie Union Station - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Union_Station_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "exterior",
+   "author": "Bohao Zhao"
+  },
+  {
+   "title": "Erie Union Station, July 2020.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Union_Station,_July_2020.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Cards84664"
+  },
+  {
+   "title": "Erie Amtrak station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Amtrak_station.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Cards84664"
+  },
+  {
+   "title": "Erie Union Station doorway.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Union_Station_doorway.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Cards84664"
+  },
+  {
+   "title": "Bicentennial Tower - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bicentennial_Tower_-_panoramio.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "landmark",
+   "author": "Bohao Zhao"
+  },
+  {
+   "title": "Convention Center Horizontal Panorama (6435038411).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Convention_Center_Horizontal_Panorama_(6435038411).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "skyline",
+   "author": "Mathew Bajoras"
+  },
+  {
+   "title": "Bicentennial Tower, Erie, PA (8689634510).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Bicentennial_Tower,_Erie,_PA_(8689634510).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "landmark",
+   "author": "arianravan from Arnold, MD, USA"
+  },
+  {
+   "title": "Bicentennial Tower (July 2021).png",
+   "page": "https://commons.wikimedia.org/wiki/File:Bicentennial_Tower_(July_2021).png",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Cards84664"
+  },
+  {
+   "title": "Erie PA skyline from tower observation deck.png",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_PA_skyline_from_tower_observation_deck.png",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Cards84664"
+  },
+  {
+   "title": "Erie PA skyline from tower observation deck (cropped).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_PA_skyline_from_tower_observation_deck_(cropped).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "User:Cards84664"
+  },
+  {
+   "title": "North Point Lighthouse - Presque Isle, Erie, PA (8663203465).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:North_Point_Lighthouse_-_Presque_Isle,_Erie,_PA_(8663203465).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "landmark",
+   "author": "Doug Butchy"
+  },
+  {
+   "title": "North Point Lighthouse - Presque Isle, Erie, PA (8664303854).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:North_Point_Lighthouse_-_Presque_Isle,_Erie,_PA_(8664303854).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "landmark",
+   "author": "Doug Butchy"
+  },
+  {
+   "title": "North Pier Lighthouse (8666051599).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:North_Pier_Lighthouse_(8666051599).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "landmark",
+   "author": "Doug Butchy"
+  },
+  {
+   "title": "North Pier Lighthouse, Presque Isle - Erie, PA (8667139366).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:North_Pier_Lighthouse,_Presque_Isle_-_Erie,_PA_(8667139366).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "landmark",
+   "author": "Doug Butchy"
+  },
+  {
+   "title": "Erie Land Lighthouse 4 (8665844291).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Erie_Land_Lighthouse_4_(8665844291).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "landmark",
+   "author": "Doug Butchy"
+  },
+  {
+   "title": "Presque Isle State Park, Millcreek Twp, Erie County, Pennsylvania - 20210904 - 01 - Downtown Erie skyline as seen from just below Big Pond.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Presque_Isle_State_Park,_Millcreek_Twp,_Erie_County,_Pennsylvania_-_20210904_-_01_-_Downtown_Erie_skyline_as_seen_from_just_below_Big_Pond.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Andre Carrotflower"
+  },
+  {
+   "title": "Presque Isle State Park, Millcreek Twp, Erie County, Pennsylvania - 20210904 - 02 - Downtown Erie skyline as seen from just below Big Pond (wide-angle).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Presque_Isle_State_Park,_Millcreek_Twp,_Erie_County,_Pennsylvania_-_20210904_-_02_-_Downtown_Erie_skyline_as_seen_from_just_below_Big_Pond_(wide-angle).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Andre Carrotflower"
+  }
+ ]
+}

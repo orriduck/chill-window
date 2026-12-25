@@ -2607,15 +2607,15 @@
    "endpoint": "geofabrik:us/pennsylvania",
    "method": "name-match",
    "offsetFromTableM": 181,
-   "buildings": 7406,
+   "buildings": 7420,
    "rings": {
     "A": 262,
-    "B": 7144,
-    "C": 19962
+    "B": 7158,
+    "C": 19956
    },
-   "committedBytes": 573471,
-   "bytes": 395107,
-   "png": 42964
+   "committedBytes": 601861,
+   "bytes": 420471,
+   "png": 43177
   },
   "providence": {
    "ok": true,
@@ -3262,6 +3262,16 @@
    "panoramax": "empty",
    "mapillary": "needs-token",
    "kartaview": "empty",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "erie": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "ok",
    "sketchfab": "ok",
    "youtube": "ok",
    "manual": "none"

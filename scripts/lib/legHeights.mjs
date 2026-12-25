@@ -6,7 +6,8 @@ const MIDDLE_M = 6, MIDDLE_PER_RISE = 0.02
 
 export const HEIGHT_MODULES = [
   '/src/world/openStations.ts', '/src/world/GlobalRailNetwork.ts', '/src/ui/worldMapData.ts', '/src/world/WorldSpline.ts',
-  '/src/world/boston/BostonService.ts', '/src/world/boston/portland/route.ts', '/src/world/boston/portland/geometry.ts', '/src/generated/lines/index.ts'
+  '/src/world/boston/BostonService.ts', '/src/world/boston/portland/route.ts', '/src/world/boston/portland/geometry.ts', '/src/generated/lines/index.ts',
+  '/src/world/legScape.ts'
 ]
 
 const middleOf = (list) => [...list].sort((a, b) => a - b)[list.length >> 1]

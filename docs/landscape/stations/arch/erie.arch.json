@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "id": "erie",
+  "name": "Erie",
+  "tier": "tier1-landmark",
+  "layout": "through",
+  "routeStationNumber": 154,
+  "travelBearingDeg": 68.7,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 4,
+  "realPlatformCount": 2,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "concrete",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformHeightRealM": 0.45,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -156,
+    "alongMaxM": 86,
+    "leftMinM": -8,
+    "leftMaxM": 52
+  },
+  "excludeBoxes": [
+    { "name": "union_station_east_hall", "alongMin": -14.0, "alongMax": 66.0, "leftMin": 14.0, "leftMax": 52.0 },
+    { "name": "union_station_west_wing", "alongMin": -138.0, "alongMax": -12.0, "leftMin": 17.0, "leftMax": 43.0 },
+    { "name": "platform0", "alongMin": -154.0, "alongMax": 50.0, "leftMin": -7.2, "leftMax": -1.65 },
+    { "name": "platform1", "alongMin": -156.0, "alongMax": 86.0, "leftMin": 1.65, "leftMax": 8.4 }
+  ],
+  "headhouse": {
+    "osmId": "way/841499506",
+    "architect": "Fellheimer & Wagner (Erie Union Station)",
+    "inceptionYear": 1927,
+    "style": "1927 Art Deco buff-brick and Indiana-limestone New York Central / Pennsylvania Railroad union terminal with three-story concourse rotunda pavilion, fluted limestone pilasters, geometric triangular Art Deco parapet frieze, tall recessed glazed waiting-hall bays, long two-story west express wing, covered trackside arcade, and full-length Amtrak platform canopies",
+    "plinthDepthM": -2.4,
+    "eaveM": 13.8,
+    "roofTopM": 16.4,
+    "skylightMonitorTopM": 18.8
+  },
+  "signageAndFurniture": {
+    "operator": "Amtrak",
+    "signPhotoRef": "Wikimedia Commons: Category:Union Station (Erie, Pennsylvania)"
+  }
+}

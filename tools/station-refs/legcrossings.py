@@ -506,13 +506,16 @@ def shape(line, c, ground, kits):
             h -= max(0, h[lo:hi + 1].max() + PASSAGE_M) * ramp
     else:
         spacing = line.cfg["crossings"].get("trackSpacingM") or 0
-        bed = (side >= -5.0) & (side <= spacing + 5.5)
-        bed_idx = np.flatnonzero(bed[lo:hi + 1]) + lo
+        pad = c["way"]["half"] + 2.0
+        bed = (side >= -(5.0 + pad)) & (side <= spacing + 5.5 + pad)
+        lo_e, hi_e = max(0, lo - 4), min(last, hi + 4)
+        bed_idx = np.flatnonzero(bed[lo_e:hi_e + 1]) + lo_e
         b0, b1 = (int(bed_idx[0]), int(bed_idx[-1])) if len(bed_idx) else (m, m)
-        lo_r, hi_r = min(lo, b0), max(hi, b1)
+        lo_r, hi_r = max(0, min(lo, b0 - 3)), min(last, max(hi, b1 + 3))
         h[lo_r:b0 + 1] = np.interp(run[lo_r:b0 + 1], [run[lo_r], run[b0]], [h[lo_r], 0]) if b0 > lo_r else 0
         h[b0:b1 + 1] = 0
         h[b1:hi_r + 1] = np.interp(run[b1:hi_r + 1], [run[b1], run[hi_r]], [0, h[hi_r]]) if hi_r > b1 else 0
+        lo, hi = lo_r, hi_r
     # The part near the line: a street that comes back to it ends before.
     first = max([0, *(i + 1 for i in range(m) if off[i] > SIDE_M or off[i] < 14 and off[i:m].max() > 30)])
     end = min([len(p), *(i for i in range(m + 1, len(p)) if off[i] > SIDE_M or off[i] < 14 and off[m:i].max() > 30)])
@@ -528,7 +531,18 @@ def encode(rows, lead):
     """The format of src/world/crossings.ts."""
     raw, last, first, wide = bytearray(), None, None, []
     for c, r in sorted(rows, key=lambda x: x[1]["pts"][0][0]):
-        q = np.rint((r["pts"] + [lead, 0, 0]) / [UNIT_M, UNIT_M, HEIGHT_M]).astype(int)
+        pts = r["pts"]
+        mid, lo, hi = r["mid"], r["lo"], r["hi"]
+        # Subdivide any steep gorge/cliff step that exceeds Int8 quantized range (+/-127)
+        sub_pts, idx_map = [pts[0]], [0]
+        for k in range(len(pts) - 1):
+            d = np.abs((pts[k + 1] - pts[k]) / [UNIT_M, UNIT_M, HEIGHT_M]).max()
+            n_sub = max(1, math.ceil(d / 115))
+            for s_i in range(1, n_sub + 1):
+                sub_pts.append(pts[k] + (pts[k + 1] - pts[k]) * (s_i / n_sub))
+            idx_map.append(len(sub_pts) - 1)
+        q = np.rint((np.array(sub_pts) + [lead, 0, 0]) / [UNIT_M, UNIT_M, HEIGHT_M]).astype(int)
+        mid, lo, hi = idx_map[mid], idx_map[lo], idx_map[hi]
         first = q[0][0] if first is None else first
         last = first if last is None else last
         w, pave = c["way"], c.get("pave", 0)
@@ -538,7 +552,7 @@ def encode(rows, lead):
         if min(span) < -128 or max(span) > 127:
             wide.append([round(c["s"] + lead, 1), *[v + lead for v in c["span"]]])
             span = [0, 0]
-        raw += bytes([head, w["cls"], min(255, round(w["half"] / HALF_UNIT_M)), len(q), r["mid"], r["lo"], r["hi"], span[0] & 255, span[1] & 255])
+        raw += bytes([head, w["cls"], min(255, round(w["half"] / HALF_UNIT_M)), len(q), mid, lo, hi, span[0] & 255, span[1] & 255])
         raw += int(q[0][0] - last).to_bytes(2, "little") + int(q[0][1]).to_bytes(2, "little", signed=True) + int(q[0][2]).to_bytes(2, "little", signed=True)
         last = q[0][0]
         for d in np.diff(q, axis=0):

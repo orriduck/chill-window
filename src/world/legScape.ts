@@ -1,9 +1,11 @@
 import { resetCrossings } from './crossings'
+import { MEASURED_LINES } from '../generated/lines'
 import { GLOBAL_LOOP_LENGTH_M } from './GlobalRailNetwork'
 import type { MeasuredLine } from './measuredLine'
+import { resetRailProfiles } from './railProfile'
 import { riverSpot, shoreNoise } from './rivers'
 import { nearestStationKit } from './stations/stationKits'
-import { gamePast, surveyPast, surveyedLines, type SurveyedLine } from './surveyedRail'
+import { gamePast, resetSurveyedLines, surveyPast, surveyedLines, type SurveyedLine } from './surveyedRail'
 import { TERMINUS_BUFFER_AHEAD_M } from './terminus'
 import { computeTunnelFactor, evaluateElevation, isCityCover } from './WorldSpline'
 
@@ -89,6 +91,17 @@ function allScapes(): LegScape[] {
 
 /** Loads the land that is not part of the first script. Call it before the first terrain is built. */
 export async function loadScapes(): Promise<void> {
+  let loadedProfile = false
+  await Promise.all(MEASURED_LINES.map(async (line) => {
+    if (line.loadProfile && !line.profile) {
+      line.profile = await line.loadProfile()
+      loadedProfile = true
+    }
+  }))
+  if (loadedProfile) {
+    resetRailProfiles()
+    resetSurveyedLines()
+  }
   await Promise.all(surveyedLines().map(async ({ line }) => {
     if (line.loadScape) line.scape ??= await line.loadScape()
     if (line.loadRivers) line.rivers ??= await line.loadRivers().catch(() => [])
