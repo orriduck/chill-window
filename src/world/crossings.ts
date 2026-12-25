@@ -239,6 +239,17 @@ export function roomForMast(s: number): boolean {
     c.kind === 'level' && MAST_LEGS_M.some((lat) => Math.abs(at.past - crossingAt(c, lat).past) < (c.halfM + 0.5) * crossingSkew(c))))
 }
 
+/** Length (m) of the railway bridge under the train, 0 where the line lies on the ground. */
+export function bridgeUnderLine(s: number): number {
+  const at = near(s)
+  let lengthM = 0
+  for (const c of at?.list ?? []) if (c.kind === 'under' || c.kind === 'water') {
+    const [from, to] = openingOf(c), d = at!.past - crossingAt(c, 0).past
+    if (d >= from && d <= to) lengthM = Math.max(lengthM, to - from)
+  }
+  return lengthM
+}
+
 /** Metres along the line to the nearest deck over it, 0 below one. */
 export function deckOverLine(s: number): number {
   let d = Infinity
