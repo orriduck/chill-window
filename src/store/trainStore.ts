@@ -529,7 +529,7 @@ export const INITIAL_TRAIN_STATE = {
   serviceEnded: false,
   stationHold: false,
   legLoadingPercent: null,
-  dwellRemainingSec: 16,
+  dwellRemainingSec: 24,
   currentBiomeId: 'nordic-alpine' as BiomeId,
   currentRegionSubtitle: freshOrigin?.corridorSubtitle ?? 'TGV Lyria · Alpine Spruce Valleys',
   currentCountry: freshOrigin?.country ?? 'Switzerland',

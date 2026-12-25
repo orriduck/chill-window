@@ -24,10 +24,13 @@ export interface RoadLevels {
 export interface LevelFrame { fx: number; fz: number; lx: number; lz: number }
 
 const LAND = [0x8b8778, 0x707a4e, 0x5b5c5e, 0x7f786d].map(rgb)
-const CONCRETE = rgb(0x8f8b82)
-const PIER = rgb(0x8d8980)
-const SOFFIT = rgb(0x6a6964)
-const GIRDER = rgb(0x596661)
+const CONCRETE = rgb(0x938f86)
+const CONCRETE_CAP = rgb(0xa39f95)
+const PIER = rgb(0x88847c)
+const SOFFIT = rgb(0x63625e)
+const SOFFIT_STEEL = rgb(0x4b5356)
+const GIRDER_STEEL = rgb(0x4c5d63)
+const GIRDER_CONCRETE = rgb(0x7c7870)
 const DARK = rgb(0x121315)
 
 const SLAB_M = 0.5
@@ -68,16 +71,39 @@ type P3 = [number, number, number]
 interface Road { cls: number; oneway: boolean; bridge: boolean; half: number; pts: P3[]; side: [number, number][]; run: number[] }
 interface Cover { road: Road; y: number; off: number; ua: number; ul: number }
 
+/** Clamp abrupt LiDAR edge drops and unphysical deck spikes without lowering raised bridges into rails or roads below. */
+function clampBridgeDrops(cls: number, pts: P3[], run: number[]): void {
+  if (pts.length < 3) return
+  const maxGrade = cls <= 1 ? 0.14 : cls <= 7 ? 0.16 : 0.24
+  // Backward pass raises low spikes/drops up toward the higher adjacent deck to preserve under-bridge clearance.
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 1; i < pts.length; i++) {
+      const span = run[i] - run[i - 1]
+      if (span <= 0.05) continue
+      const maxRise = maxGrade * span
+      if (pts[i - 1][2] - pts[i][2] > maxRise) pts[i][2] = pts[i - 1][2] - maxRise
+    }
+    for (let i = pts.length - 2; i >= 0; i--) {
+      const span = run[i + 1] - run[i]
+      if (span <= 0.05) continue
+      const maxRise = maxGrade * span
+      if (pts[i + 1][2] - pts[i][2] > maxRise) pts[i][2] = pts[i + 1][2] - maxRise
+    }
+  }
+}
+
 function decode(row: number[]): Road {
   const pts: P3[] = []
   for (let i = 3; i + 2 < row.length; i += 3) pts.push([row[i], row[i + 1], row[i + 2]])
   const run = [0]
   for (let i = 1; i < pts.length; i++) run.push(run[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]))
+  const bridge = (row[1] & 2) > 0
+  if (bridge) clampBridgeDrops(row[0], pts, run)
   const side = pts.map((_, i): [number, number] => {
     const p = pts[Math.max(0, i - 1)], q = pts[Math.min(pts.length - 1, i + 1)], d = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1
     return [-(q[1] - p[1]) / d, (q[0] - p[0]) / d]
   })
-  return { cls: row[0], oneway: (row[1] & 1) > 0, bridge: (row[1] & 2) > 0, half: row[2], pts, side, run }
+  return { cls: row[0], oneway: (row[1] & 1) > 0, bridge, half: row[2], pts, side, run }
 }
 
 const bits = (r: Road, i: number) => Math.max(1, Math.ceil((r.run[i] - r.run[i - 1]) / BIT_M))
@@ -164,19 +190,22 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
           const w = r.half * f, inner = (r.half - PARAPET_THICK_M) * f, low = r.bridge ? -SLAB_M : -0.2
           quad([at(k, w, low), at(e, w, low), at(e, w, PARAPET_M), at(k, w, PARAPET_M)], normal(out[0] * f, out[1] * f), CONCRETE)
           quad([at(k, inner, 0), at(e, inner, 0), at(e, inner, PARAPET_M), at(k, inner, PARAPET_M)], normal(-out[0] * f, -out[1] * f), CONCRETE)
-          quad([at(k, inner, PARAPET_M), at(e, inner, PARAPET_M), at(e, w, PARAPET_M), at(k, w, PARAPET_M)], [0, 1, 0], CONCRETE)
+          quad([at(k, inner, PARAPET_M), at(e, inner, PARAPET_M), at(e, w, PARAPET_M), at(k, w, PARAPET_M)], [0, 1, 0], CONCRETE_CAP)
           k = e
         }
       }
       if (!r.bridge) continue
       const parts = Math.max(1, Math.ceil(len / DECK_PART_M)), g = Math.max(1, r.half - GIRDER_INSET_M)
+      const isSteelGirder = r.cls <= 1
+      const girderCol = isSteelGirder ? GIRDER_STEEL : GIRDER_CONCRETE
+      const soffitCol = isSteelGirder ? SOFFIT_STEEL : SOFFIT
       for (let k = 0; k < parts; k++) {
         const a = (k * n) / parts, b = ((k + 1) * n) / parts
         const da = depth(at(a, 0, 0)), db = depth(at(b, 0, 0))
-        quad([at(a, r.half, -Math.min(SLAB_M, da)), at(a, -r.half, -Math.min(SLAB_M, da)), at(b, -r.half, -Math.min(SLAB_M, db)), at(b, r.half, -Math.min(SLAB_M, db))], [0, -1, 0], SOFFIT)
+        quad([at(a, r.half, -Math.min(SLAB_M, da)), at(a, -r.half, -Math.min(SLAB_M, da)), at(b, -r.half, -Math.min(SLAB_M, db)), at(b, r.half, -Math.min(SLAB_M, db))], [0, -1, 0], soffitCol)
         if (Math.max(da, db) <= SLAB_M + 0.05) continue
-        quad([at(a, g, -da), at(a, -g, -da), at(b, -g, -db), at(b, g, -db)], [0, -1, 0], GIRDER)
-        for (const f of [1, -1]) quad([at(a, g * f, -da), at(b, g * f, -db), at(b, g * f, -0.3), at(a, g * f, -0.3)], normal(out[0] * f, out[1] * f), GIRDER)
+        quad([at(a, g, -da), at(a, -g, -da), at(b, -g, -db), at(b, g, -db)], [0, -1, 0], girderCol)
+        for (const f of [1, -1]) quad([at(a, g * f, -da), at(b, g * f, -db), at(b, g * f, -0.3), at(a, g * f, -0.3)], normal(out[0] * f, out[1] * f), girderCol)
       }
     }
     if (r.bridge) {

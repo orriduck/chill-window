@@ -29,12 +29,20 @@ export const MAX_CRUISE_KMH = 200
 export const APPROACH_TRIGGER_M = 3400
 export const BRAKING_TRIGGER_M = 1650
 export const DEFAULT_DWELL_SEC = 28
-export const INITIAL_BOOT_DWELL_SEC = 16
+export const INITIAL_BOOT_DWELL_SEC = 24
 export const DEPARTURE_CHIME_LEAD_SEC = 2.6
 /** The longest stand for the files of the next leg. After it the train leaves with the simple models. */
 export const LEG_WAIT_LIMIT_SEC = 45
 /** The countdown stands here until the leg is ready. */
 export const LEG_WAIT_COUNT_SEC = 5
+/** Extra dwell buffer per 15 MB over the first 15 MB of leg assets, capped at `LEG_WAIT_LIMIT_SEC`. */
+export function adaptiveDwellSec(legBytes: number): number {
+  const mb = Math.max(0, legBytes) / (1024 * 1024)
+  const extraSteps = Math.max(0, Math.floor((mb - 15) / 15))
+  return Math.min(LEG_WAIT_LIMIT_SEC, DEFAULT_DWELL_SEC + extraSteps * 6)
+}
+/** Distance from the departure platform across which traction tapers gently to give leg assets extra compile/load buffer. */
+const THROAT_BUFFER_M = 400
 
 export interface StationMotionEvents {
   arrivedAtStation?: StationDescriptor
@@ -130,6 +138,7 @@ export class StationMotion {
   public heading: 1 | -1 = 1
   /** Metres run with `heading` -1, where `s` goes down. */
   public backM = 0
+  private departedFromS: number | null = null
   private readonly localStations = new Map<number, StationDescriptor>()
 
   public startBoston(saved?: BostonProgress): void {
@@ -137,7 +146,7 @@ export class StationMotion {
     const stop = saved && bostonStops[saved.next - SOUTH]
     const previous = saved && bostonStops[saved.next - SOUTH - 1]
     if (!saved || !stop || typeof saved.hold !== 'boolean' ||
-        !Number.isFinite(saved.dwell) || saved.dwell < 0 || saved.dwell > DEFAULT_DWELL_SEC ||
+        !Number.isFinite(saved.dwell) || saved.dwell < 0 || saved.dwell > LEG_WAIT_LIMIT_SEC ||
         !Number.isFinite(saved.speedMs) || saved.speedMs < 0 || saved.speedMs > MAX_CRUISE_KMH / 3.6 ||
         (saved.phase === 'dwelling'
           ? Math.abs(this.s - stop.stopS) > 0.06 || saved.speedMs !== 0
@@ -354,6 +363,7 @@ export class StationMotion {
     this.isCoasting = false
     this.tractionEffort = 0.12
     this.leaveStop(departingStation)
+    this.departedFromS = this.s
     this.departureChimeFired = false
     events.departedFromStation = departingStation
     return events
@@ -419,6 +429,7 @@ export class StationMotion {
     this.dwellRemainingSec = dwellSec
     this.dwellElapsedSec = 2.0 // Already settled at platform on boot so doors are invitingly open
     this.departureChimeFired = false
+    this.departedFromS = null
     this.approachNotifiedIdx = st.index
     this.refreshTrackTelemetry()
     return st
@@ -533,6 +544,7 @@ export class StationMotion {
           this.isCoasting = false
           this.tractionEffort = 0.12
           this.leaveStop(nextSt)
+          this.departedFromS = this.s
           this.dwellElapsedSec = 0
           this.departureChimeFired = false
           events.departedFromStation = nextSt
@@ -542,16 +554,21 @@ export class StationMotion {
     }
 
     if (this.phase === 'departing') {
-      // Progressive SBB Giruno electric EMU launch curve (0 -> high-speed cruise, zero sudden jerk!)
+      // Progressive electric EMU launch curve with a gentle 0-400 m throat-exit ramp for preload/compile buffer.
       const maxTraction = computeMaxTractionAccelMps2(this.speedMs)
+      const departRunM = this.departedFromS === null ? THROAT_BUFFER_M : Math.abs(this.s - this.departedFromS)
+      const throatBlend = smoothstep(0, THROAT_BUFFER_M, departRunM)
+      const throatCapMs = (35 / 3.6) + (localTargetMs * 0.88 - 35 / 3.6) * throatBlend
+      const speedTargetMs = Math.min(localTargetMs, departRunM >= THROAT_BUFFER_M ? localTargetMs : throatCapMs)
       const speedFrac = clamp(this.speedMs / Math.max(8, localTargetMs), 0, 1)
-      const desiredEffort = clamp(0.45 + 0.50 * smoothstep(0, 0.14, speedFrac) * (1 - 0.20 * speedFrac), 0.35, 0.96)
+      const effortScale = 0.72 + 0.28 * throatBlend
+      const desiredEffort = clamp((0.45 + 0.50 * smoothstep(0, 0.14, speedFrac) * (1 - 0.20 * speedFrac)) * effortScale, 0.30, 0.96)
       const effort = this.slewEffort(desiredEffort, dt, 0.65)
       this.isCoasting = false
 
       const netAccel = effort * maxTraction - dragMps2 - gradeMps2
       const safeAccel = Math.max(0.18, netAccel)
-      this.speedMs = Math.min(localTargetMs, this.speedMs + safeAccel * dt)
+      this.speedMs = Math.min(speedTargetMs, this.speedMs + safeAccel * dt)
       this.advance(this.speedMs * dt)
       this.accelerationMs2 = (this.speedMs - prevSpeed) / dt
       this.dragDecelMps2 = computeDavisDragMps2(this.speedMs, ctx.tunnelFactor)

@@ -5,10 +5,10 @@ export const STREET_CAR_COLOURS: readonly number[] = [
   0xe8e8e6, 0x1d1f22, 0x8a8e92, 0x5b6066, 0x2c3e5a, 0x7a1e1e, 0xb9bcbf, 0x2f4a3a, 0x3a3a3c, 0xc8c0b0
 ]
 
-export function streetPropColourHex(kind: 'lamps' | 'cars' | 'bollards' | 'signals', index: number): number {
+export function streetPropColourHex(kind: 'lamps' | 'cars' | 'bollards' | 'signals' | 'signalMasts', index: number): number {
   if (kind === 'lamps') return 0x3c4044
   if (kind === 'bollards') return 0x50545a
-  if (kind === 'signals') return 0x2b2e31
+  if (kind === 'signals' || kind === 'signalMasts') return 0xffffff
   return STREET_CAR_COLOURS[Math.floor(Math.abs(Math.sin(index * 12.9898) * 43758.5453) % STREET_CAR_COLOURS.length)]
 }
 
@@ -18,7 +18,21 @@ function part(geo: THREE.BufferGeometry, x: number, y: number, z: number): THREE
   return geo
 }
 
-export function createStreetPropGeometries(): { lamp: THREE.BufferGeometry; car: THREE.BufferGeometry; bollard: THREE.BufferGeometry; signal: THREE.BufferGeometry } {
+/** Tag every vertex of a geometry with a constant RGB colour so signal housings and red/amber/green lenses share one instanced draw call. */
+function tintGeo(geo: THREE.BufferGeometry, r: number, g: number, b: number): THREE.BufferGeometry {
+  const src = geo.index ? geo.toNonIndexed() : geo
+  const n = src.getAttribute('position').count
+  const col = new Float32Array(n * 3)
+  for (let i = 0; i < n; i++) {
+    col[i * 3] = r
+    col[i * 3 + 1] = g
+    col[i * 3 + 2] = b
+  }
+  src.setAttribute('color', new THREE.BufferAttribute(col, 3))
+  return src
+}
+
+export function createStreetPropGeometries(): { lamp: THREE.BufferGeometry; car: THREE.BufferGeometry; bollard: THREE.BufferGeometry; signal: THREE.BufferGeometry; signalMast: THREE.BufferGeometry } {
   const lamp = mergeGeometries([
     part(new THREE.BoxGeometry(0.14, 6.6, 0.14), 0, 3.3, 0),
     part(new THREE.BoxGeometry(1.5, 0.08, 0.08), 0.72, 6.55, 0),
@@ -26,16 +40,34 @@ export function createStreetPropGeometries(): { lamp: THREE.BufferGeometry; car:
   ])!
   const car = createCarGeometry()
   const bollard = part(new THREE.BoxGeometry(0.18, 0.95, 0.18), 0, 0.47, 0)
+  // Signal housing uses dark slate vertex colour; red/amber/green lens pads carry pure marker hues for TSL phase cycling.
+  const housing = (w: number, h: number, d: number, x: number, y: number, z: number) =>
+    tintGeo(part(new THREE.BoxGeometry(w, h, d), x, y, z), 0.16, 0.17, 0.18)
+  const lensTriplet = (x: number, y: number, z: number) => [
+    tintGeo(part(new THREE.BoxGeometry(0.22, 0.22, 0.06), x, y + 0.28, z), 0.98, 0.12, 0.08),
+    tintGeo(part(new THREE.BoxGeometry(0.22, 0.22, 0.06), x, y, z), 0.98, 0.76, 0.08),
+    tintGeo(part(new THREE.BoxGeometry(0.22, 0.22, 0.06), x, y - 0.28, z), 0.10, 0.92, 0.34)
+  ]
   const signal = mergeGeometries([
-    part(new THREE.BoxGeometry(0.12, 3.4, 0.12), 0, 1.7, 0),
-    part(new THREE.BoxGeometry(0.34, 0.95, 0.26), 0, 3.05, 0.16),
-    part(new THREE.BoxGeometry(0.3, 0.3, 0.2), 0, 1.3, 0.13)
+    housing(0.12, 3.4, 0.12, 0, 1.7, 0),
+    housing(0.36, 0.98, 0.26, 0, 3.05, 0.14),
+    housing(0.28, 0.30, 0.18, 0, 1.3, 0.12),
+    ...lensTriplet(0, 3.05, 0.28)
   ])!
-  for (const g of [lamp, car, bollard, signal]) {
+  const signalMast = mergeGeometries([
+    housing(0.24, 5.8, 0.24, 0, 2.9, 0),
+    housing(4.6, 0.18, 0.18, 2.3, 5.55, 0),
+    housing(0.30, 0.34, 0.20, 0, 1.4, 0.16),
+    housing(0.42, 1.06, 0.30, 2.6, 5.15, 0.06),
+    housing(0.42, 1.06, 0.30, 4.3, 5.15, 0.06),
+    ...lensTriplet(2.6, 5.15, 0.22),
+    ...lensTriplet(4.3, 5.15, 0.22)
+  ])!
+  for (const g of [lamp, car, bollard, signal, signalMast]) {
     if (g.hasAttribute('uv')) g.deleteAttribute('uv')
     g.computeBoundingSphere()
   }
-  return { lamp, car, bollard, signal }
+  return { lamp, car, bollard, signal, signalMast }
 }
 
 const BODY = 1

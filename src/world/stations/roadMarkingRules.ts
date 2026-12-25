@@ -1,21 +1,24 @@
-/** Road paint colours per country (sRGB hex): zebra crossings, the centre line, and lane and edge lines. */
+/** Road paint colours and dash pattern per country (sRGB hex): zebra crossings, centre line, lane/edge lines, dash pitch/duty, double centre line. */
 export interface RoadMarkingColours {
   zebra: number
   centre: number
   lane: number
+  dashPitch: number
+  dashDuty: number
+  doubleCentre: boolean
 }
 
 const WHITE = 0xe2e2da
 const YELLOW = 0xe8bf2a
 
-const DEFAULT: RoadMarkingColours = { zebra: WHITE, centre: WHITE, lane: WHITE }
+const DEFAULT: RoadMarkingColours = { zebra: WHITE, centre: WHITE, lane: WHITE, dashPitch: 9, dashDuty: 0.34, doubleCentre: false }
 
-/** Countries whose rule differs from all-white paint; keys match `GLOBAL_STATIONS[].country`. */
+/** Countries whose rule differs from European all-white paint; keys match `GLOBAL_STATIONS[].country`. */
 const RULES: Record<string, RoadMarkingColours> = {
-  Switzerland: { zebra: YELLOW, centre: WHITE, lane: WHITE },
-  USA: { zebra: WHITE, centre: YELLOW, lane: WHITE },
-  Canada: { zebra: WHITE, centre: YELLOW, lane: WHITE },
-  China: { zebra: WHITE, centre: YELLOW, lane: WHITE }
+  Switzerland: { zebra: YELLOW, centre: WHITE, lane: WHITE, dashPitch: 9, dashDuty: 0.34, doubleCentre: false },
+  USA: { zebra: WHITE, centre: YELLOW, lane: WHITE, dashPitch: 12.2, dashDuty: 0.25, doubleCentre: true },
+  Canada: { zebra: WHITE, centre: YELLOW, lane: WHITE, dashPitch: 12.2, dashDuty: 0.25, doubleCentre: true },
+  China: { zebra: WHITE, centre: YELLOW, lane: WHITE, dashPitch: 10, dashDuty: 0.35, doubleCentre: true }
 }
 
 export function roadMarkingColours(country: string | undefined): RoadMarkingColours {
