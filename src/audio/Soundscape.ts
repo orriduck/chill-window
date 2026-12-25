@@ -2,8 +2,10 @@ import type { CameraMode, StationPhase, WeatherPreset } from '../store/trainStor
 import type { TunnelStyle } from '../world/GlobalRailNetwork'
 import { AcousticSpaces, type SpaceWeights } from './acousticSpaces'
 import { BodyCreaks, type Creak, type CreakCause } from './bodyCreaks'
+import { PassingTrainSound, type PassingEncounter, type PassingSound } from './passingTrain'
 import { resolveRainOnGlass, type RainOnGlass } from './rainOnGlass'
 import { StationAmbience } from './stationAmbience'
+import { SWITCH_GAP_SEC, playSwitchKnock } from './switchKnock'
 import { resolveAudioContextConstructor, shouldResumeAudioContextState } from '../core/mobileCompat'
 import {
   DEFAULT_RADIO_CHANNEL,
@@ -28,7 +30,7 @@ export {
 
 export type CabinFoleyKind = 'shade' | 'curtain' | 'door' | 'switch' | 'prop' | 'seat'
 export type DoorFoleyKind = 'open' | 'close'
-export type PassingWhooshKind = 'mast' | 'bridge' | 'tunnel' | 'canopy' | 'oncoming-train'
+export type PassingWhooshKind = 'mast' | 'bridge' | 'tunnel' | 'canopy'
 
 /** Background-tab resilient Web Audio lookahead cadence (survives 1 Hz browser background throttling). */
 export const FOCUS_SCHEDULER_INTERVAL_MS = 350
@@ -83,6 +85,10 @@ export interface TrainAudioMotion {
   /** World heading (rad) of the train and of the rider's view */
   trainHeadingRad?: number
   viewHeadingRad?: number
+  /** The train on the other track */
+  passing?: PassingEncounter
+  /** Strength [0..1] of the switch under the rider's car in this frame, 0 for none */
+  switchHit?: number
 }
 
 export interface TrainSoundMix {
@@ -110,8 +116,6 @@ export interface TrainSoundMix {
   railQ: number
   /** [0..1] metallic expansion-joint / station-frog clack accent on bridges & approaches */
   bridgeOrStationJointAccent: number
-  /** [0..1] the train runs over the switches of a station throat */
-  stationThroat: number
   brakePulseInterval: number
   brakePulseGain: number
   windGain: number
@@ -159,6 +163,8 @@ export interface SoundscapeTopologyDiagnostics {
   rainPan: number
   stationPresence: number
   creakCount: Record<CreakCause, number>
+  switchCount: number
+  passingTrain: PassingSound
   chimeTriggerCount: number
   lastChimeKind: 'arrival' | 'departure' | null
   doorOpenTriggerCount: number
@@ -231,7 +237,6 @@ function createEmptyMix(): TrainSoundMix {
     railFreqHz: 210,
     railQ: 1.2,
     bridgeOrStationJointAccent: 0,
-    stationThroat: 0,
     brakePulseInterval: 1.45,
     brakePulseGain: 0,
     windGain: 0,
@@ -343,8 +348,6 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
         ? 0.45
         : 0
   const bridgeOrStationJointAccent = clamp(Math.max(viaduct * 0.92, nearStationFactor * 0.78))
-  const throatM = motion.stationDistanceM ?? Infinity
-  const stationThroat = smoothstep(120, 200, throatM) * (1 - smoothstep(420, 560, throatM))
   // Welded rail joint spacing ~25–38m mapped to natural double-bogie cadence across 15 -> 200 km/h
   const railInterval = 1 / (0.68 + Math.pow(speed200, 0.92) * 1.48 + bridgeOrStationJointAccent * 0.28)
   const railGain =
@@ -396,7 +399,6 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   out.railFreqHz = railFreqHz
   out.railQ = railQ
   out.bridgeOrStationJointAccent = bridgeOrStationJointAccent
-  out.stationThroat = stationThroat
   out.brakePulseInterval = 1.45 - brakingDrive * 0.55
   out.brakePulseGain = brakingDrive * regenZeroFade * (0.026 + speed200 * 0.082)
   out.windGain = windGain
@@ -414,8 +416,7 @@ const PASSING_WHOOSH_COOLDOWNS: Record<PassingWhooshKind, number> = {
   mast: 0.52,
   bridge: 0.72,
   canopy: 0.85,
-  tunnel: 1.55,
-  'oncoming-train': 2.1
+  tunnel: 1.55
 }
 
 // +9 dB makeup over legacy 0.56 base gain paired with master DynamicsCompressorNode + -1.5 dBFS
@@ -475,6 +476,7 @@ export class Soundscape {
   private hvacGain: GainNode | null = null
   private spaces: AcousticSpaces | null = null
   private stationAmbience: StationAmbience | null = null
+  private passingTrain: PassingTrainSound | null = null
 
   private tractionOsc: OscillatorNode | null = null
   private tractionFifthOsc: OscillatorNode | null = null
@@ -509,6 +511,8 @@ export class Soundscape {
   private readonly rain: RainOnGlass = { gain: 0, brightHz: 1500, pan: 0, dropGapSec: 0.4 }
   private readonly creaks = new BodyCreaks()
   private readonly creakCount: Record<CreakCause, number> = { curve: 0, brake: 0, switch: 0 }
+  private switchCount = 0
+  private lastSwitchAt = -10
   private lastDoorState: 'open' | 'closed' | null = null
   private lastDoorProgress: number | null = null
   private lastTunnelZone: 'outside' | 'inside' | null = null
@@ -518,8 +522,7 @@ export class Soundscape {
     mast: -10,
     bridge: -10,
     tunnel: -10,
-    canopy: -10,
-    'oncoming-train': -10
+    canopy: -10
   }
 
   // Lightweight diagnostic counters (zero allocations)
@@ -535,8 +538,7 @@ export class Soundscape {
     mast: 0,
     bridge: 0,
     tunnel: 0,
-    canopy: 0,
-    'oncoming-train': 0
+    canopy: 0
   }
   private lastPassingWhooshKind: PassingWhooshKind | null = null
   private readonly focusMusicNoteCount = 0
@@ -623,6 +625,8 @@ export class Soundscape {
       rainPan: Math.round(this.rain.pan * 100) / 100,
       stationPresence: Math.round((this.stationAmbience?.presence ?? 0) * 1000) / 1000,
       creakCount: { ...this.creakCount },
+      switchCount: this.switchCount,
+      passingTrain: { ...(this.passingTrain?.state ?? { doppler: 1, roar: 0, air: 0, pan: 0, thump: 0 }) },
       chimeTriggerCount: this.chimeTriggerCount,
       lastChimeKind: this.lastChimeKind,
       doorOpenTriggerCount: this.doorOpenTriggerCount,
@@ -911,10 +915,6 @@ export class Soundscape {
       while (this.nextRailPulseAt < horizon && railGuard < 10) {
         railGuard += 1
         this.emitRailClack(this.cachedMix, this.nextRailPulseAt)
-        // No list of switches by route metre exists. In a station throat the clack is the switch.
-        if (this.cachedMix.stationThroat > 0.5) {
-          this.emitCreak(this.creaks.onSwitch(this.cachedMix.stationThroat, this.nextRailPulseAt), this.nextRailPulseAt + 0.05)
-        }
         this.nextRailPulseAt += interval
       }
     } else {
@@ -1165,6 +1165,8 @@ export class Soundscape {
     noise.connect(rainHp).connect(rainLp).connect(rainPatterGain)
     this.stationAmbience = new StationAmbience(ctx, noise, glassBus)
     this.steadySources.push(...this.stationAmbience.sources)
+    this.passingTrain = new PassingTrainSound(ctx, this.noiseBuffer!, railsBus)
+    this.steadySources.push(...this.passingTrain.sources)
 
     // Pressurized-cabin HVAC airflow shimmer (present inside window/cabin even at 0 km/h)
     const hvacGain = ctx.createGain()
@@ -1345,6 +1347,8 @@ export class Soundscape {
     this.rainPan?.pan.setTargetAtTime(rain.pan, now, 0.8)
     this.spaces?.update(motion, now)
     this.stationAmbience?.update(motion, now)
+    this.passingTrain?.update(motion, now)
+    if (motion.switchHit) this.runOverSwitch(motion.switchHit, (motion.speedKmh ?? 0) / 3.6, now)
     this.hvacGain?.gain.setTargetAtTime(mix.hvacGain, now, 0.28)
 
     this.tractionOsc?.frequency.setTargetAtTime(mix.tractionHz, now, 0.16)
@@ -1371,7 +1375,6 @@ export class Soundscape {
    * - `'bridge'`: viaduct piers, snow sheds & level crossings (deeper resonant pressure thump + airy tail)
    * - `'canopy'`: station canopy bays & platform overhangs
    * - `'tunnel'`: mountain tunnel portal compression / decompression boom
-   * - `'oncoming-train'`: dramatic dual-wave Doppler bow/wake whoosh for Phase B oncoming double-track trains!
    * Strictly rate-limited per kind so it never spams or clips.
    */
   public triggerPassingWhoosh(kind: PassingWhooshKind, intensity = 1.0): boolean {
@@ -1480,69 +1483,15 @@ export class Soundscape {
       return true
     }
 
-    // 'oncoming-train': Dramatic dual-wave Doppler pressure whoosh (bow wave + slipstream + tail wake)
-    const dest = this.createOptionalPanner(now, -0.58, 0.58, 1.35, this.railsBus)
-    // Wave 1: Bow-wave pressure punch + steep Doppler rush
-    const bowSrc = this.ctx.createBufferSource()
-    bowSrc.buffer = this.noiseBuffer
-    const bowBp = this.ctx.createBiquadFilter()
-    bowBp.type = 'bandpass'
-    bowBp.frequency.setValueAtTime(560, now)
-    bowBp.frequency.exponentialRampToValueAtTime(185, now + 0.52)
-    bowBp.Q.value = 1.05
-    const bowEnv = this.ctx.createGain()
-    bowEnv.gain.setValueAtTime(0.0006, now)
-    bowEnv.gain.linearRampToValueAtTime(0.185 * ampScale, now + 0.085)
-    bowEnv.gain.exponentialRampToValueAtTime(0.036 * ampScale, now + 0.42)
-    bowEnv.gain.exponentialRampToValueAtTime(0.0008, now + 1.15)
-    bowSrc.connect(bowBp).connect(bowEnv).connect(dest)
-    bowSrc.start(now, 0.05, 1.2)
-
-    const bowSub = this.ctx.createOscillator()
-    bowSub.type = 'sine'
-    bowSub.frequency.setValueAtTime(78, now)
-    bowSub.frequency.exponentialRampToValueAtTime(36, now + 0.24)
-    const bowSubEnv = this.ctx.createGain()
-    bowSubEnv.gain.setValueAtTime(0.0004, now)
-    bowSubEnv.gain.linearRampToValueAtTime(0.125 * ampScale, now + 0.035)
-    bowSubEnv.gain.exponentialRampToValueAtTime(0.0004, now + 0.3)
-    bowSub.connect(bowSubEnv).connect(dest)
-    bowSub.start(now)
-    bowSub.stop(now + 0.32)
-
-    // Wave 2: Tail decompression wake
-    const wakeT = now + 0.88
-    const wakeSrc = this.ctx.createBufferSource()
-    wakeSrc.buffer = this.noiseBuffer
-    const wakeBp = this.ctx.createBiquadFilter()
-    wakeBp.type = 'bandpass'
-    wakeBp.frequency.setValueAtTime(340, wakeT)
-    wakeBp.frequency.exponentialRampToValueAtTime(118, wakeT + 0.56)
-    wakeBp.Q.value = 1.15
-    const wakeEnv = this.ctx.createGain()
-    wakeEnv.gain.setValueAtTime(0.0005, wakeT)
-    wakeEnv.gain.linearRampToValueAtTime(0.115 * ampScale, wakeT + 0.09)
-    wakeEnv.gain.exponentialRampToValueAtTime(0.0006, wakeT + 0.62)
-    wakeSrc.connect(wakeBp).connect(wakeEnv).connect(dest)
-    wakeSrc.start(wakeT, 0.35, 0.66)
-    return true
+    return false
   }
 
-  private createOptionalPanner(
-    startTime: number,
-    panStart: number,
-    panEnd: number,
-    dur: number,
-    destination: AudioNode
-  ): AudioNode {
+  private panned(pan: number, destination: AudioNode): AudioNode {
     if (!this.ctx || typeof this.ctx.createStereoPanner !== 'function') return destination
-    const pan = this.ctx.createStereoPanner()
-    pan.pan.setValueAtTime(clamp(panStart, -1, 1), startTime)
-    if (Math.abs(panEnd - panStart) > 0.01 && dur > 0.01) {
-      pan.pan.linearRampToValueAtTime(clamp(panEnd, -1, 1), startTime + dur)
-    }
-    pan.connect(destination)
-    return pan
+    const node = this.ctx.createStereoPanner()
+    node.pan.value = clamp(pan, -1, 1)
+    node.connect(destination)
+    return node
   }
 
   /** One drop, as bright as the rain bed. It goes through the gain of the bed, so a tunnel also takes the drops that are planned ahead. */
@@ -1563,11 +1512,19 @@ export class Soundscape {
     src.start(time, Math.random() * 1.3, 0.03)
   }
 
+  private runOverSwitch(strength: number, speedMs: number, now: number): void {
+    if (!this.ctx || !this.railsBus || !this.noiseBuffer || now - this.lastSwitchAt < SWITCH_GAP_SEC) return
+    this.lastSwitchAt = now
+    this.switchCount += 1
+    playSwitchKnock(this.ctx, this.noiseBuffer, this.railsBus, now, speedMs, strength)
+    this.emitCreak(this.creaks.onSwitch(strength, now), now + 0.05)
+  }
+
   /** Two short knocks of the body frame through its own resonance. The cabin hears them directly. */
   private emitCreak(creak: Creak | null, time: number): void {
     if (!creak || !this.ctx || !this.glassBus || !this.noiseBuffer) return
     this.creakCount[creak.cause] += 1
-    const dest = this.createOptionalPanner(time, creak.pan, creak.pan, 0, this.glassBus)
+    const dest = this.panned(creak.pan, this.glassBus)
     const level = CREAK_LEVEL * (1 + 3 * this.speedRatio) * creak.peak * (this.lastCameraIsInterior ? 1 : 0.3)
     for (const [delay, share, pitch] of [[0, 1, 1], [creak.durationSec * 0.7, 0.55, 1.13]]) {
       const t = time + delay
@@ -2030,6 +1987,7 @@ export class Soundscape {
     this.hvacGain = null
     this.spaces = null
     this.stationAmbience = null
+    this.passingTrain = null
     this.tractionOsc = null
     this.tractionFifthOsc = null
     this.tractionHarm = null

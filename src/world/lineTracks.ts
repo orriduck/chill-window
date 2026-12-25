@@ -3,6 +3,7 @@ import { emitTurnoutHardware } from '../stations/turnoutHardware'
 import { networkSwitches } from '../stations/trackSwitches'
 import type { PortlandRoute } from './boston/portland/route'
 import { lineJoined, lineJoinsVersion } from './lineJoins'
+import { setLineSwitches, type LineSwitch } from './lineSwitches'
 import { APART_M, ONE_TRACK_M, SHARED_WAY_M, besideBranch, levelledAt, secondTrackAt, sharedWay } from './secondTrack'
 import { terminusFoldNear, type TerminusFold } from './terminus'
 import { BRIDGE_BED_Y, sharedSleeperGeometry } from './trackBedPattern'
@@ -23,7 +24,7 @@ interface Strand { leg: LineLeg; from: number; to: number }
 interface Tile { key: string; strands: Strand[]; fold?: TerminusFold; fork?: PortlandRoute; near: number; /** The train is past the fold. */ out?: boolean }
 /** The branch of a folded line that the train does not use. */
 interface Other { fold: TerminusFold; out: boolean }
-export interface LinePiece { origin: V3; bed: Float32Array; rail: Float32Array; timber: Float32Array; concrete: Float32Array }
+export interface LinePiece { origin: V3; bed: Float32Array; rail: Float32Array; timber: Float32Array; concrete: Float32Array; switches: LineSwitch[] }
 interface Laid extends LinePiece { tile: Tile; joins: string; pose: number[]; slots: [number[], number[]] }
 
 export interface LineSource {
@@ -139,15 +140,15 @@ export class LineLayer {
   }
 
   /** The two tracks of a strand; a gap in one of them splits it. */
-  private tracks(rows: readonly Row[], s0: number, origin: V3, elsewhere: (s: number, x: number, z: number) => boolean = () => false, firstAlone = -Infinity): (NetTrack & { s0: number })[] {
-    const out: (NetTrack & { s0: number })[] = []
+  private tracks(rows: readonly Row[], s0: number, origin: V3, elsewhere: (s: number, x: number, z: number) => boolean = () => false, firstAlone = -Infinity): (NetTrack & { s0: number; second: boolean })[] {
+    const out: (NetTrack & { s0: number; second: boolean })[] = []
     for (const second of [false, true]) {
       let open: { r: Row; x: number; z: number }[] = []
       const close = () => {
         if (open.length > 1) {
           const at = open
           out.push({
-            s0, anchored: true,
+            s0, second, anchored: true,
             flat: (along, left) => lineJoined(along + s0, second, left),
             nodes: at.map(({ r, x, z }, i): TrackNode => {
               const a = at[Math.max(0, i - 1)], b = at[Math.min(at.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1
@@ -263,11 +264,11 @@ export class LineLayer {
   }
 
   /** The tracks of a piece as a network; `own` tells which part of a track the piece draws. */
-  network(tile: Tile): { net: TrackNetwork; origin: V3; own: (track: number, along: number) => boolean; sAt: (track: number, along: number) => number } {
+  network(tile: Tile): { net: TrackNetwork; origin: V3; own: (track: number, along: number) => boolean; sAt: (track: number, along: number) => number; second: (track: number) => boolean } {
     const { fold, strands } = tile, near = fold ?? (this.source.spline.bostonDeparture ? null : terminusFoldNear(strands[0].from, SHARED_WAY_M)), foldS = near?.foldS
     const p = this.onLeg(strands[0].leg, () => this.source.spline.sampleWorldPosition(strands[0].from, new THREE.Vector3())), origin: V3 = [p.x, p.y, p.z]
     const other = near && tile.out !== undefined ? { fold: near, out: tile.out } : undefined
-    const tracks: (NetTrack & { s0: number })[] = [], range: (Strand | null)[] = [], shared = (other && sharedWay(this.source.spline, other.fold)?.from) ?? Infinity
+    const tracks: (NetTrack & { s0: number; second: boolean })[] = [], range: (Strand | null)[] = [], shared = (other && sharedWay(this.source.spline, other.fold)?.from) ?? Infinity
     const lay = (strand: Strand, branch: boolean, drawn: boolean) => {
       const { leg, from, to } = strand, s0 = floorTile(from)
       const hi = to === foldS ? to : to + BESIDE_M, lo = branch ? from : from - BESIDE_M
@@ -282,11 +283,11 @@ export class LineLayer {
     strands.forEach((strand, i) => lay(strand, i > 0, true))
     if (beside && beside.from >= near!.foldS) lay(beside, false, false)
     const net = new TrackNetwork(tracks)
-    return { net, origin, own: (t, along) => { const k = range[t], s = along + tracks[t].s0; return k !== null && s >= k.from - 1e-6 && s < k.to - 1e-6 }, sAt: (t, along) => along + tracks[t].s0 }
+    return { net, origin, own: (t, along) => { const k = range[t], s = along + tracks[t].s0; return k !== null && s >= k.from - 1e-6 && s < k.to - 1e-6 }, sAt: (t, along) => along + tracks[t].s0, second: (t) => tracks[t].second }
   }
 
   *lay(tile: Tile): Generator<void, LinePiece, void> {
-    const { net, origin, own, sAt } = this.network(tile)
+    const { net, origin, own, sAt, second } = this.network(tile), switches: LineSwitch[] = []
     yield
     const bed: number[] = [], rail: number[] = [], timber = new SleeperPoses(), concrete = new SleeperPoses(), scrap = new SleeperPoses()
     let kind = 0
@@ -304,10 +305,11 @@ export class LineLayer {
     }
     yield* net.lay({ sink: at, rails: at, sleepers: (track, n) => (!own(track, n.along) ? scrap : concreteSleeperWeightAtS(sAt(track, n.along)) > 0.5 ? concrete : timber) })
     if (net.tracks.length > 1) for (const site of networkSwitches(net, (track, n) => own(track, n.along))) {
+      for (const [track, along] of [[site.on, site.onAlong], [site.track, site.trackAlong]]) if (!second(track)) switches.push({ s: sAt(track, along), side: site.branchSign })
       emitTurnoutHardware(site, { quad: (a, b, c, d, n) => push('railSide', [a, b, c, d] as V3[], [n, n, n, n] as V3[], [[0, 0], [0, 0], [0, 0], [0, 0]]) })
       yield
     }
-    return { origin, bed: Float32Array.from(bed), rail: Float32Array.from(rail), timber: Float32Array.from(timber.data), concrete: Float32Array.from(concrete.data) }
+    return { origin, bed: Float32Array.from(bed), rail: Float32Array.from(rail), timber: Float32Array.from(timber.data), concrete: Float32Array.from(concrete.data), switches }
   }
 }
 
@@ -426,6 +428,7 @@ export class LineTracks {
     this.bed.release(piece.slots[0])
     this.rail.release(piece.slots[1])
     this.laid.delete(key)
+    setLineSwitches(`line:${key}`, null)
   }
 
   /** Lays the pieces that are missing, for about `budgetMs`. */
@@ -471,6 +474,7 @@ export class LineTracks {
     if (!(Math.hypot(piece.origin[0] - this.anchor[0], piece.origin[2] - this.anchor[2]) < REANCHOR_M)) this.reanchor(piece.origin)
     const laid: Laid = { ...piece, tile, joins, pose: this.layer.poseOf(tile), slots: [this.bed.take(need[0]), this.rail.take(need[1])] }
     this.laid.set(tile.key, laid)
+    setLineSwitches(`line:${tile.key}`, piece.switches)
     this.put(laid)
     if (tile.near < 2 * SLEEPERS_M) this.sleepersStale = true
   }

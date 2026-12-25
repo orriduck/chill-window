@@ -4795,12 +4795,17 @@ export function* kitTrackInput(graph: KitTrackGraph, placer: KitPlacer, ex: KitE
 }
 
 /** Gives the graph the heights of the laid tracks, and the running lines the places where a track joins them. */
-export function takeKitTracks(graph: KitTrackGraph, { lines }: KitTracks, { heights, joins: at }: KitTrackResult, joins?: LineJoins): void {
+export function takeKitTracks(graph: KitTrackGraph, { lines }: KitTracks, { heights, joins: at, switches }: KitTrackResult, joins?: LineJoins): void {
   let o = 0
   for (const { pts } of graph.runs) if (pts.length > 1) for (const p of pts) p.y = heights[o++] - RAIL_STACK_M
-  if (joins) for (let i = 0; i < at.length; i += 3) {
+  if (!joins) return
+  for (let i = 0; i < at.length; i += 3) {
     const line = lines[at[i]]
     if (line) joins.add(at[i + 1] + line.s0, line.second, at[i + 2] === 1)
+  }
+  for (let i = 0; i < switches.length; i += 3) {
+    const line = lines[switches[i]]
+    if (line && !line.second) joins.switches.push({ s: switches[i + 1] + line.s0, side: switches[i + 2] > 0 ? 1 : -1 })
   }
 }
 

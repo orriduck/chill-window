@@ -3,6 +3,8 @@ import { SELECTABLE_CAR_INTERIOR_SPECS } from '../train-interior/CarInteriorSpec
 import * as THREE from 'three/webgpu'
 import { setsOutTailFirst } from '../world/openStations'
 import { TERMINUS_CAR_COUNT, isConsistReversedAtS } from '../world/terminus'
+import { switchCrossed } from '../world/lineSwitches'
+import { BODY_MOTION, BodyMotion } from './bodyMotion'
 import type { CameraMode, CarriageId, StationPhase, WeatherPreset } from '../store/trainStore'
 import type { AssetRegistry } from '../core/Assets'
 import { disposeObject3D } from '../core/disposeUtils'
@@ -43,6 +45,10 @@ import {
 import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
 
 export const CAR_COUNT = TERMINUS_CAR_COUNT
+const BOGIES_M = [-BOGIE_OFFSET_Z, BOGIE_OFFSET_Z]
+/** A longer way in one frame is a jump to another place. */
+const MAX_FRAME_M = 15
+const reducedMotion = typeof window === 'undefined' ? undefined : window.matchMedia?.('(prefers-reduced-motion: reduce)')
 /** The coaches between the two power cars. */
 export const COACH_COUNT = CAR_COUNT - 2
 export const CONSIST_TOTAL_LENGTH_M = (CAR_COUNT - 1) * CARRIAGE_PITCH_M + CARRIAGE_LENGTH_M
@@ -192,7 +198,10 @@ export class TrainConsist {
   )
 
   private wheelAngle = 0
-  private swayPhase = 0
+  private readonly bodies = Array.from({ length: CAR_COUNT }, () => new BodyMotion())
+  private lastTrainS = NaN
+  /** Strength [0..1] of the switch that a bogie of the rider's car met in the last frame, 0 for none. */
+  public switchHit = 0
   private curtainProgress = 0
   private berthCurtainProgress = 0
   private compartmentDoorProgress = 0
@@ -447,6 +456,11 @@ export class TrainConsist {
     }
   }
 
+  /** Roll of a car on its springs, on top of the slope of the track. */
+  public bodyRoll(id: CarriageId): number {
+    return this.bodies[SELECTABLE_CAR_INDICES[this.resolveCarriageId(id)]].roll
+  }
+
   public resolveCarriageId(id: CarriageId | string): CarriageId {
     if (id === 'cafe') return 'bistro'
     return Object.hasOwn(SELECTABLE_CAR_INDICES, id) ? id as CarriageId : 'lounge'
@@ -522,8 +536,12 @@ export class TrainConsist {
       Math.min(1, dt * 5.0)
     )
 
-    const speedRatio = THREE.MathUtils.clamp(speedMs / 32.0, 0, 1)
-    this.swayPhase = (this.swayPhase + dt * (1.45 + speedRatio * 1.15)) % (Math.PI * 2)
+    const moved = trainS - this.lastTrainS, still = reducedMotion?.matches === true
+    const jumped = !(dt > 0 && Math.abs(moved) < MAX_FRAME_M)
+    const switchStrength = Math.min(1, speedMs / BODY_MOTION.switchFullMs)
+    const riderCar = SELECTABLE_CAR_INDICES[this.resolveCarriageId(opts.activeCarriage)]
+    this.lastTrainS = trainS
+    this.switchHit = 0
 
     // 1. Independently articulate all cars bogie-by-bogie along the continuous 3D railway spline
     this.decreasingS = spline.portland ? spline.portland.leg === 'west' : spline.bostonDeparture
@@ -555,10 +573,18 @@ export class TrainConsist {
       pos.copy(this.tmpCenter)
       quat.setFromRotationMatrix(this.tmpBasis)
 
-      // Gentle speed-proportional lateral sway & silky Swiss/Nordic express air-suspension micro-cadence
-      const swayPhase = this.swayPhase + i * 0.78
-      const swayRoll = Math.sin(swayPhase) * 0.0036 * speedRatio
-      this.tmpSwayQuat.setFromAxisAngle(this.tmpZAxis, swayRoll)
+      const body = this.bodies[i]
+      if (jumped) body.rest()
+      else for (const bogie of BOGIES_M) {
+        const met = switchCrossed(carS + bogie - moved, carS + bogie)
+        if (!met) continue
+        if (!still) body.kick(met.side, switchStrength)
+        if (i === riderCar) this.switchHit = switchStrength
+      }
+      if (still) body.rest()
+      else if (!jumped) body.step(dt, carS, speedMs)
+      pos.addScaledVector(this.tmpUp, body.heave)
+      this.tmpSwayQuat.setFromAxisAngle(this.tmpZAxis, body.roll)
       quat.multiply(this.tmpSwayQuat)
 
       if (Math.abs(this.brakePitchRad) > 1e-4) {

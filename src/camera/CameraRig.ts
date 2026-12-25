@@ -101,8 +101,6 @@ export class CameraRig {
   private freelookLastY = 0
   private windowYaw = 0
   private windowPitch = 0
-  private microPhaseY = 0
-  private microPhaseX = 0
   private targetWindowYaw = 0
   private targetWindowPitch = 0
 
@@ -677,6 +675,7 @@ export class CameraRig {
         this.tmpRight.set(-0.57, -0.10, 0).applyQuaternion(pose.carQuat)
         this.tmpCanonicalTarget.addScaledVector(this.tmpRight, portrait)
       }
+      this.tmpCanonicalTarget.sub(pose.eye).applyAxisAngle(this.carAhead(consist, carriage), -consist.bodyRoll(carriage)).add(pose.eye)
       this.tmpCanonicalAnchor.copy(pose.carPos)
       return {
         eye: this.tmpCanonicalEye,
@@ -732,7 +731,6 @@ export class CameraRig {
   public update(
     dt: number,
     elapsed: number,
-    speedMs: number,
     consist: TrainConsist,
     spline: WorldSpline,
     trainS: number,
@@ -831,6 +829,7 @@ export class CameraRig {
       this.camera.position.copy(this.tmpEye)
       if (this.mode === 'exterior') this.keepLensClearOfObstacles(this.tmpTarget, dt)
       this.camera.lookAt(this.tmpTarget)
+      this.rollWithCar(consist, (this.crane.fromMode === 'window' ? 1 - t : 0) + (this.crane.toMode === 'window' ? t : 0))
       this.prevAnchorPos.copy(canonical.anchor)
       this.hasAnchorPos = true
 
@@ -859,7 +858,7 @@ export class CameraRig {
       return
     }
 
-    // 2. Seated `window` mode with full 360° horizontal pointer freelook & high-speed air-suspension micro-cadence
+    // 2. Seated `window` mode with full 360° horizontal pointer freelook
     if (this.mode === 'window') {
       const damp = 1 - Math.exp(-12.0 * Math.min(dt, 0.1))
       this.windowYaw = THREE.MathUtils.lerp(this.windowYaw, this.targetWindowYaw, damp)
@@ -875,20 +874,12 @@ export class CameraRig {
         this.targetWindowYaw = 0
       }
 
-      // Subtle cozy rail micro-cadence scaled smoothly up to 200 km/h (55.6 m/s)
-      const spdNorm = THREE.MathUtils.clamp(speedMs / 55.6, 0, 1)
-      this.microPhaseY = (this.microPhaseY + dt * (3.6 + spdNorm * 2.2)) % TWO_PI
-      this.microPhaseX = (this.microPhaseX + dt * (1.8 + spdNorm * 1.1)) % TWO_PI
-      const microY = Math.sin(this.microPhaseY) * 0.0055 * spdNorm
-      const microX = Math.cos(this.microPhaseX) * 0.0038 * spdNorm
-
       this.tmpEye.copy(canonical.eye)
-      this.tmpEye.y += microY
-      this.tmpEye.x += microX
 
       this.applyWindowLook(this.tmpEye, canonical.target, this.tmpTarget)
       this.camera.position.copy(this.tmpEye)
       this.camera.lookAt(this.tmpTarget)
+      this.rollWithCar(consist, 1)
       this.controls.setLookAt(
         this.tmpEye.x,
         this.tmpEye.y,
@@ -926,6 +917,15 @@ export class CameraRig {
     this.controls.update(dt)
     this.controls.getTarget(this.tmpTarget, false)
     this.keepLensClearOfObstacles(this.tmpTarget, dt)
+  }
+
+  private carAhead(consist: TrainConsist, carriage = this.activeCarriage): THREE.Vector3 {
+    return this.tmpRight.set(0, 0, 1).applyQuaternion(consist.getActiveCarriageRoot(carriage).quaternion)
+  }
+
+  /** The line of sight is made for a car at rest on its springs. Then the whole camera rolls with the car, whichever way the rider looks. */
+  private rollWithCar(consist: TrainConsist, share: number): void {
+    this.camera.rotateOnWorldAxis(this.carAhead(consist), share * consist.bodyRoll(this.activeCarriage))
   }
 
   /** Spring-arm the rendered lens toward `target` while it would sit inside a tree or mast; the orbit distance is kept. */

@@ -1,3 +1,5 @@
+import { setLineSwitches, type LineSwitch } from './lineSwitches'
+
 /** Places where another track shares the sleepers of a running line: no ballast stands between the two there. */
 const CELL_M = 3
 const sets = new Map<string, Set<number>>()
@@ -7,6 +9,8 @@ const cell = (s: number, second: boolean, left: boolean): number => Math.floor(s
 
 export class LineJoins {
   readonly cells = new Set<number>()
+  /** Where other tracks leave the line of the train. */
+  readonly switches: LineSwitch[] = []
   add(s: number, second: boolean, left: boolean): void { this.cells.add(cell(s, second, left)) }
 }
 
@@ -16,6 +20,7 @@ let version = 0
 export const lineJoinsVersion = (): number => version
 
 export function setLineJoins(id: string, joins: LineJoins | null): void {
+  setLineSwitches(id, joins?.switches ?? null)
   if (joins?.cells.size) sets.set(id, joins.cells)
   else if (!sets.delete(id)) return
   version++
