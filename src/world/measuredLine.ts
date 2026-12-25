@@ -26,6 +26,13 @@ export interface MeasuredLine {
   }
   /** Fills `profile` (world/legScape.ts, loadScapes) to keep large profiles out of the initial JS bundle. */
   loadProfile?: () => Promise<NonNullable<MeasuredLine['profile']>>
+  /** Surveyed horizontal curvature along the line (e.g. `providence-boston/bends.ts`). */
+  bends?: {
+    stepM: number
+    values: readonly number[]
+  }
+  /** Fills `bends` (world/legScape.ts, loadScapes) to keep curvature arrays out of the initial JS bundle. */
+  loadBends?: () => Promise<NonNullable<MeasuredLine['bends']>>
   /** Set when the survey reaches the stop at `to`: the rail then keeps its real height into that station. */
   arrive?: {
     /** Surveyed distance of the stop. */

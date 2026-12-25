@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { expect, it } from 'vitest'
+import { beforeAll, expect, it } from 'vitest'
 import { Vector3 } from 'three/webgpu'
 import { COVERS, NODES, POINTS } from '../../generated/lines/providence-boston/approach'
 import survey from '../../world/boston/nec.json'
@@ -13,6 +13,8 @@ import { coverRoof } from '../../world/stations/trackside'
 import { applyCrossings, crossingsOf } from '../../world/crossings'
 import { loadScapes } from '../../world/legScape'
 import { gamePast, surveyedLines } from '../../world/surveyedRail'
+
+beforeAll(loadScapes)
 
 it('takes the train through the Tower 1 curve and onto the modelled track 4 from either end of the approach', () => {
   for (const [lap, offset] of [[0, 21_000], [GLOBAL_LOOP_LENGTH_M, 0]]) {

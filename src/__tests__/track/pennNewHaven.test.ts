@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { GLOBAL_LEGS, GLOBAL_STATIONS, LEG_GRID_M, getStationStopS, sceneryS } from '../../world/GlobalRailNetwork'
 import { isRideOpen, isStationOpen, sectionAhead } from '../../world/openStations'
 import { gamePast, surveyPast, surveyedLines } from '../../world/surveyedRail'
@@ -22,6 +22,7 @@ const freeport = GLOBAL_STATIONS.findIndex(s => s.id === 'freeport')
 const stop = getStationStopS(penn + 1)
 
 describe('Erie to Providence via Buffalo-Depew, Rochester, Syracuse, Albany-Rensselaer, Poughkeepsie, Penn and New Haven', () => {
+  beforeAll(loadScapes)
   it('offers both directions and keeps unfinished legs closed', () => {
     expect(sectionAhead(erie, 1)).toEqual([erie, buffalo, rochester, syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick])
     expect(sectionAhead(buffalo, 1)).toEqual([buffalo, rochester, syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick])

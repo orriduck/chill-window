@@ -93,20 +93,28 @@ function allScapes(): LegScape[] {
 export async function loadScapes(): Promise<void> {
   let loadedProfile = false
   await Promise.all(MEASURED_LINES.map(async (line) => {
-    if (line.loadProfile && !line.profile) {
-      line.profile = await line.loadProfile()
-      loadedProfile = true
-    }
+    await Promise.all([
+      line.loadProfile && !line.profile
+        ? line.loadProfile().then((p) => { line.profile ??= p; loadedProfile = true })
+        : undefined,
+      line.loadBends && !line.bends
+        ? line.loadBends().then((b) => { line.bends ??= b })
+        : undefined,
+      line.loadScape && !line.scape
+        ? line.loadScape().then((s) => { line.scape ??= s })
+        : undefined,
+      line.loadRivers && !line.rivers
+        ? line.loadRivers().catch(() => []).then((r) => { line.rivers ??= r })
+        : undefined,
+      line.loadCrossings && !line.crossings
+        ? line.loadCrossings().then((c) => { line.crossings ??= c })
+        : undefined
+    ])
   }))
   if (loadedProfile) {
     resetRailProfiles()
     resetSurveyedLines()
   }
-  await Promise.all(surveyedLines().map(async ({ line }) => {
-    if (line.loadScape) line.scape ??= await line.loadScape()
-    if (line.loadRivers) line.rivers ??= await line.loadRivers().catch(() => [])
-    if (line.loadCrossings) line.crossings ??= await line.loadCrossings()
-  }))
   scapes = null
   freeCovers.clear()
   resetCrossings()

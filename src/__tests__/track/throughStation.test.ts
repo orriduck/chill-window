@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 // @ts-expect-error offline ESM line tool
 import { smoothProfile } from '../../../tools/station-refs/lib/railProfile.mjs'
 import { getStationIndexById, getStationStopS } from '../../world/GlobalRailNetwork'
@@ -8,6 +8,7 @@ import { evaluateElevation, evaluateSurveyLift, WorldSpline } from '../../world/
 import { hasTrackside, makeTrackside, tracksideShare } from '../../world/stations/trackside'
 
 const stop = getStationStopS(getStationIndexById('sargans'))
+beforeAll(loadScapes)
 
 describe('surveyed rail into a through station', () => {
   it('has no step and stays under 11 per mille before the stop and under 10 after it', () => {

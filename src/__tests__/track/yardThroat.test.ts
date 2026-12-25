@@ -5,6 +5,7 @@ import { makeFrame } from '../../../tools/station-refs/lib/geo.mjs'
 // @ts-expect-error build tool without types
 import { withoutLeftPair, yardRails } from '../../../tools/station-refs/lib/yardRails.mjs'
 import { getStationIndexById, getStationStopS } from '../../world/GlobalRailNetwork'
+import { loadScapes } from '../../world/legScape'
 import { createAuditRig, settleAuditRig } from '../../world/regions/RegionWorldAudit'
 import { makePlacer, stationExclusion } from '../../world/stations/StationSurroundings'
 import { LineJoins } from '../../world/lineJoins'
@@ -33,7 +34,8 @@ describe.each(['zurich-hb'])('yard throat at %s', (id) => {
   let stop: number
 
   afterAll(() => setStationKitTerrain(id, null))
-  beforeAll(() => {
+  beforeAll(async () => {
+    await loadScapes()
     setStationKitTerrain(id, decodeStationKitTerrain(JSON.parse(readFileSync(`public/stations/${id}.terrain.json`, 'utf8'))))
     rig = createAuditRig()
     stop = getStationStopS(getStationIndexById(id))
