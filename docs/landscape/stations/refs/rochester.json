@@ -1,0 +1,895 @@
+{
+ "id": "rochester",
+ "name": "Rochester",
+ "generated": "2026-12-25",
+ "point": {
+  "lat": 43.1636069,
+  "lon": -77.6086477
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 38,
+   "candidates": 307,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "empty",
+   "count": 0
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 6
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q3097429",
+  "label": "Louise M. Slaughter Rochester Station",
+  "commonsCategory": "Louise M. Slaughter Rochester Station",
+  "image": "New Rochester station - October 2017.jpg",
+  "inception": "1914",
+  "url": "https://www.wikidata.org/wiki/Q3097429",
+  "enwiki": "https://en.wikipedia.org/wiki/Louise_M._Slaughter_Rochester_Station"
+ },
+ "photos": [
+  {
+   "title": "New Rochester station - October 2017.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:New_Rochester_station_-_October_2017.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e7/New_Rochester_station_-_October_2017.jpg/960px-New_Rochester_station_-_October_2017.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3456,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Mitchazenia",
+   "captured": "2017-10-22",
+   "shows": "exterior",
+   "description": "The new Rochester station in Rochester, New York, October 2017.",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "Rochester Temp Amtrak.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Rochester_Temp_Amtrak.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Rochester_Temp_Amtrak.jpg/960px-Rochester_Temp_Amtrak.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3456,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Adam Moss",
+   "captured": "2016-12-31",
+   "shows": "rolling-stock",
+   "description": "The temporary Amtrak shelter at the Rochester station in December 2016.",
+   "via": "category"
+  },
+  {
+   "title": "New Rochester Amtrak station April 2017 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:New_Rochester_Amtrak_station_April_2017_02.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/af/New_Rochester_Amtrak_station_April_2017_02.jpg/960px-New_Rochester_Amtrak_station_April_2017_02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "B137",
+   "captured": "2017-04-29",
+   "shows": "exterior",
+   "description": "The new w:Rochester Amtrak station theme to look like a watered down version of the historic bragdon station.",
+   "via": "category"
+  },
+  {
+   "title": "New Rochester Amtrak station April 2017 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:New_Rochester_Amtrak_station_April_2017_01.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/New_Rochester_Amtrak_station_April_2017_01.jpg/960px-New_Rochester_Amtrak_station_April_2017_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "B137",
+   "captured": "2017-04-29",
+   "shows": "exterior",
+   "description": "The new Rochester Amtrak station theme to look like a watered down version of the historic bragdon station.",
+   "via": "category"
+  },
+  {
+   "title": "Rochester Amtrak platforms.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Rochester_Amtrak_platforms.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Rochester_Amtrak_platforms.jpg/960px-Rochester_Amtrak_platforms.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3456,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Adam Moss",
+   "captured": "Taken on 2",
+   "shows": "platform",
+   "description": "The platform at Rochester Station",
+   "via": "category"
+  },
+  {
+   "title": "Rochester Station interior looking west.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Rochester_Station_interior_looking_west.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Rochester_Station_interior_looking_west.jpg/960px-Rochester_Station_interior_looking_west.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Mo2010",
+   "captured": "Taken on 2",
+   "shows": "interior",
+   "description": "The interior of Rochester Station in Rochester, New York.",
+   "via": "category"
+  },
+  {
+   "title": "Rochester Station interior looking east.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Rochester_Station_interior_looking_east.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Rochester_Station_interior_looking_east.jpg/960px-Rochester_Station_interior_looking_east.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Mo2010",
+   "captured": "Taken on 2",
+   "shows": "interior",
+   "description": "The interior of Rochester Station in Rochester, New York.",
+   "via": "category"
+  },
+  {
+   "title": "Rochester platform 2019.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Rochester_platform_2019.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/Rochester_platform_2019.jpg/960px-Rochester_platform_2019.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3456,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Adam Moss",
+   "captured": "2019-03-09",
+   "shows": "platform",
+   "description": "The platform at the Louise M. Slaughter Rochester Station in 2019.",
+   "via": "category"
+  },
+  {
+   "title": "Rochester station 2023a.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Rochester_station_2023a.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Rochester_station_2023a.jpg/960px-Rochester_station_2023a.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Antony-22",
+   "captured": "2023-11-16",
+   "shows": "exterior",
+   "description": "Rochester rail station in New York in 2023",
+   "via": "category"
+  },
+  {
+   "title": "Rochester station 2023b.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Rochester_station_2023b.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Rochester_station_2023b.jpg/960px-Rochester_station_2023b.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Antony-22",
+   "captured": "2023-11-16",
+   "shows": "exterior",
+   "description": "Rochester rail station in New York in 2023",
+   "via": "category"
+  },
+  {
+   "title": "Rochester station 2023d.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Rochester_station_2023d.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Rochester_station_2023d.jpg/960px-Rochester_station_2023d.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Antony-22",
+   "captured": "2023-11-16",
+   "shows": "exterior",
+   "description": "New York Central and Hudson River Railroad signage at the Rochester rail station in New York in 2023",
+   "via": "category"
+  },
+  {
+   "title": "20020426 02 Amtrak, Rochester, NY (8172026868).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20020426_02_Amtrak,_Rochester,_NY_(8172026868).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/20020426_02_Amtrak%2C_Rochester%2C_NY_%288172026868%29.jpg/960px-20020426_02_Amtrak%2C_Rochester%2C_NY_%288172026868%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1800,
+   "height": 1079,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "David Wilson from Oak Park, Illinois, USA",
+   "captured": "2002-04-26",
+   "shows": "rolling-stock",
+   "description": "20020426 02 Amtrak, Rochester, NY",
+   "via": "geosearch",
+   "distM": 69
+  },
+  {
+   "title": "RochesterCollageDec2015.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:RochesterCollageDec2015.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/RochesterCollageDec2015.jpg/960px-RochesterCollageDec2015.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 2730,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Lherb3",
+   "captured": "2015-12-18",
+   "shows": "skyline",
+   "description": "Various cityscapes of Rochester, New York USA.",
+   "via": "geosearch",
+   "distM": 341
+  },
+  {
+   "title": "LeopoldStreetShuleFront.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:LeopoldStreetShuleFront.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/LeopoldStreetShuleFront.JPG/960px-LeopoldStreetShuleFront.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3000,
+   "height": 4000,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "DanielPenfield",
+   "captured": "Taken on 2",
+   "shows": "street",
+   "description": "Front view of the Leopold Street Shule in en:Rochester, New York",
+   "via": "geosearch",
+   "distM": 366
+  },
+  {
+   "title": "LeopoldStreetShuleNorthSide.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:LeopoldStreetShuleNorthSide.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/LeopoldStreetShuleNorthSide.JPG/960px-LeopoldStreetShuleNorthSide.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "DanielPenfield",
+   "captured": "Taken on 2",
+   "shows": "street",
+   "description": "View of the north side of the Leopold Street Shule in en:Rochester, New York",
+   "via": "geosearch",
+   "distM": 382
+  },
+  {
+   "title": "LeopoldStreetShuleSouthSide.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:LeopoldStreetShuleSouthSide.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f8/LeopoldStreetShuleSouthSide.JPG/960px-LeopoldStreetShuleSouthSide.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "DanielPenfield",
+   "captured": "Taken on 2",
+   "shows": "street",
+   "description": "View of the south side of the Leopold Street Shule in en:Rochester, New York",
+   "via": "geosearch",
+   "distM": 382
+  },
+  {
+   "title": "20020426 07 CSXT Rochester, NY (8171998663).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20020426_07_CSXT_Rochester,_NY_(8171998663).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/20020426_07_CSXT_Rochester%2C_NY_%288171998663%29.jpg/960px-20020426_07_CSXT_Rochester%2C_NY_%288171998663%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1799,
+   "height": 1128,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "David Wilson from Oak Park, Illinois, USA",
+   "captured": "2002-04-26",
+   "shows": "area",
+   "description": "20020426 07 CSXT Rochester, NY",
+   "via": "geosearch",
+   "distM": 451
+  },
+  {
+   "title": "20020426 08 CSXT Rochester, NY (8171998613).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20020426_08_CSXT_Rochester,_NY_(8171998613).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/20020426_08_CSXT_Rochester%2C_NY_%288171998613%29.jpg/960px-20020426_08_CSXT_Rochester%2C_NY_%288171998613%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1799,
+   "height": 1211,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "David Wilson from Oak Park, Illinois, USA",
+   "captured": "2002-04-26",
+   "shows": "area",
+   "description": "20020426 08 CSXT Rochester, NY",
+   "via": "geosearch",
+   "distM": 451
+  },
+  {
+   "title": "RochesterNewYorkFireDepartmentShops.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:RochesterNewYorkFireDepartmentShops.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8c/RochesterNewYorkFireDepartmentShops.JPG/960px-RochesterNewYorkFireDepartmentShops.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "DanielPenfield",
+   "captured": "Taken on 2",
+   "shows": "area",
+   "description": "Rochester Fire Department Headquarters and Shops in en:Rochester, New York",
+   "via": "geosearch",
+   "distM": 465
+  },
+  {
+   "title": "LookingNortheastFromFirstFederalPlazaTower.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:LookingNortheastFromFirstFederalPlazaTower.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/LookingNortheastFromFirstFederalPlazaTower.jpg/960px-LookingNortheastFromFirstFederalPlazaTower.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4048,
+   "height": 3036,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "DanielPenfield",
+   "captured": "2018-09-22",
+   "shows": "street",
+   "description": "Looking northeast from the tower of en:First Federal Plaza . The en:Chamber of Commerce (Rochester, New York) and en:H. H. Warner Building are visible right of ",
+   "via": "geosearch",
+   "distM": 552
+  },
+  {
+   "title": "RTSTransitCenterClintonAvenueEntrance.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:RTSTransitCenterClintonAvenueEntrance.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/RTSTransitCenterClintonAvenueEntrance.JPG/960px-RTSTransitCenterClintonAvenueEntrance.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "DanielPenfield",
+   "captured": "2014-11-28",
+   "shows": "street",
+   "description": "RGRTA transit center in en:Rochester, New York",
+   "via": "geosearch",
+   "distM": 578
+  },
+  {
+   "title": "21stFloorBalconyFirstFederalPlaza.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:21stFloorBalconyFirstFederalPlaza.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/21stFloorBalconyFirstFederalPlaza.jpg/960px-21stFloorBalconyFirstFederalPlaza.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4048,
+   "height": 3036,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "DanielPenfield",
+   "captured": "2018-09-22",
+   "shows": "street",
+   "description": "Interior balcony on the 21st floor of en:First Federal Plaza",
+   "via": "geosearch",
+   "distM": 589
+  },
+  {
+   "title": "GraniteBuilding RocPX.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:GraniteBuilding_RocPX.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/GraniteBuilding_RocPX.jpg/960px-GraniteBuilding_RocPX.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4912,
+   "height": 3264,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "RocPX",
+   "captured": "Taken on 2",
+   "shows": "landmark",
+   "description": "Granite Building",
+   "via": "geosearch",
+   "distM": 742
+  },
+  {
+   "title": "GraniteBuildingRochesterNewYork.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:GraniteBuildingRochesterNewYork.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/GraniteBuildingRochesterNewYork.JPG/960px-GraniteBuildingRochesterNewYork.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3000,
+   "height": 4000,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "DanielPenfield",
+   "captured": "Taken on 2",
+   "shows": "landmark",
+   "description": "The Granite Building in en:Rochester, New York",
+   "via": "geosearch",
+   "distM": 779
+  },
+  {
+   "title": "XRIJF2018JamSessionWithKarlStabnau.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:XRIJF2018JamSessionWithKarlStabnau.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/XRIJF2018JamSessionWithKarlStabnau.jpg/960px-XRIJF2018JamSessionWithKarlStabnau.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4048,
+   "height": 3036,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "DanielPenfield",
+   "captured": "2018-06-22",
+   "shows": "landmark",
+   "description": "SUNY Brockport faculty member Karl Stabnau leads a late night jam session during the 2018 en:Rochester International Jazz Festival at the en:Hyatt Regency Roche",
+   "via": "geosearch",
+   "distM": 783
+  },
+  {
+   "title": "Rochester NY Pont de Rennes E 2001.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Rochester_NY_Pont_de_Rennes_E_2001.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Rochester_NY_Pont_de_Rennes_E_2001.jpg/960px-Rochester_NY_Pont_de_Rennes_E_2001.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1536,
+   "height": 1024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andreas F. Borchert",
+   "captured": "2001",
+   "shows": "landmark",
+   "description": "View along the Pont de Rennes bridge , looking north-east.",
+   "via": "geosearch",
+   "distM": 568
+  },
+  {
+   "title": "Rochester NY Pont de Rennes W 2001.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Rochester_NY_Pont_de_Rennes_W_2001.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Rochester_NY_Pont_de_Rennes_W_2001.jpg/960px-Rochester_NY_Pont_de_Rennes_W_2001.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1536,
+   "height": 1024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andreas F. Borchert",
+   "captured": "2001",
+   "shows": "landmark",
+   "description": "View along the Pont de Rennes bridge , looking south-west.",
+   "via": "geosearch",
+   "distM": 568
+  },
+  {
+   "title": "Rochester NY High Falls 2001.jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Rochester_NY_High_Falls_2001.jpeg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Rochester_NY_High_Falls_2001.jpeg/960px-Rochester_NY_High_Falls_2001.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1521,
+   "height": 1024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Andreas F. Borchert",
+   "captured": "2001",
+   "shows": "skyline",
+   "description": "High Falls as seen from Pont de Rennes bridge .",
+   "via": "geosearch",
+   "distM": 605
+  },
+  {
+   "title": "KirsteinBuildingSouthSide.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:KirsteinBuildingSouthSide.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/KirsteinBuildingSouthSide.jpg/960px-KirsteinBuildingSouthSide.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3036,
+   "height": 4048,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "DanielPenfield",
+   "captured": "2018-09-23",
+   "shows": "landmark",
+   "description": "en:Kirstein Building south side in en:Rochester, New York",
+   "via": "geosearch"
+  },
+  {
+   "title": "Falls of the genesee (4216697564).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Falls_of_the_genesee_(4216697564).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Falls_of_the_genesee_%284216697564%29.jpg/960px-Falls_of_the_genesee_%284216697564%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1600,
+   "height": 1390,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Bruce Fingerhood from Springfield, Oregon, US",
+   "captured": "2009-12-26",
+   "shows": "rolling-stock",
+   "description": "Eastbound Conrail train TV204 crossing the falls of the Genesee River in downtown Rochester, NY. April 1994. Scan from 35mm slide.",
+   "via": "geosearch"
+  },
+  {
+   "title": "StJosephsParkSunsetConcert2018EastSide.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:StJosephsParkSunsetConcert2018EastSide.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0f/StJosephsParkSunsetConcert2018EastSide.jpg/960px-StJosephsParkSunsetConcert2018EastSide.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3036,
+   "height": 4048,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "DanielPenfield",
+   "captured": "2018-06-15",
+   "shows": "landmark",
+   "description": "Landmark Society of Western New York sunset concert at St. Joseph's Park in en:Rochester, New York",
+   "via": "geosearch"
+  },
+  {
+   "title": "StJosephsParkSunsetConcert2018Landscape.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:StJosephsParkSunsetConcert2018Landscape.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/StJosephsParkSunsetConcert2018Landscape.jpg/960px-StJosephsParkSunsetConcert2018Landscape.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4048,
+   "height": 3036,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "DanielPenfield",
+   "captured": "2018-06-15",
+   "shows": "landmark",
+   "description": "Landmark Society of Western New York sunset concert at St. Joseph's Park in en:Rochester, New York",
+   "via": "geosearch"
+  },
+  {
+   "title": "RTSTransitCenterFromStJoesGarage.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:RTSTransitCenterFromStJoesGarage.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/RTSTransitCenterFromStJoesGarage.jpg/960px-RTSTransitCenterFromStJoesGarage.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4048,
+   "height": 3036,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "DanielPenfield",
+   "captured": "2018-09-21",
+   "shows": "aerial",
+   "description": "Rochester-Genesee Regional Transportation Authority Transit Center from St Joe's Parking Garage",
+   "via": "geosearch"
+  },
+  {
+   "title": "ChristmasEve2019OurLadyOfVictoryFromChoirLandscape.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:ChristmasEve2019OurLadyOfVictoryFromChoirLandscape.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/ChristmasEve2019OurLadyOfVictoryFromChoirLandscape.jpg/960px-ChristmasEve2019OurLadyOfVictoryFromChoirLandscape.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4048,
+   "height": 3036,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "DanielPenfield",
+   "captured": "2019-12-25",
+   "shows": "interior",
+   "description": "Christmas midnight mass 2019 at Our Lady of Victory Roman Catholic Church",
+   "via": "geosearch"
+  },
+  {
+   "title": "ChristmasEve2019OurLadyOfVictoryDeReggePlaque.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:ChristmasEve2019OurLadyOfVictoryDeReggePlaque.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/ChristmasEve2019OurLadyOfVictoryDeReggePlaque.jpg/960px-ChristmasEve2019OurLadyOfVictoryDeReggePlaque.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4048,
+   "height": 3036,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "DanielPenfield",
+   "captured": "2019-12-25",
+   "shows": "interior",
+   "description": "Christmas midnight mass 2019 at Our Lady of Victory Roman Catholic Church",
+   "via": "geosearch"
+  },
+  {
+   "title": "ChristmasEve2019OurLadyOfVictoryFromChoirPortraitA.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:ChristmasEve2019OurLadyOfVictoryFromChoirPortraitA.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/ChristmasEve2019OurLadyOfVictoryFromChoirPortraitA.jpg/960px-ChristmasEve2019OurLadyOfVictoryFromChoirPortraitA.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3036,
+   "height": 4048,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "DanielPenfield",
+   "captured": "2019-12-25",
+   "shows": "interior",
+   "description": "Christmas midnight mass 2019 at Our Lady of Victory Roman Catholic Church",
+   "via": "geosearch"
+  },
+  {
+   "title": "ChristmasEve2019OurLadyOfVictoryMatanoPlaque.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:ChristmasEve2019OurLadyOfVictoryMatanoPlaque.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/42/ChristmasEve2019OurLadyOfVictoryMatanoPlaque.jpg/960px-ChristmasEve2019OurLadyOfVictoryMatanoPlaque.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4048,
+   "height": 3036,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "DanielPenfield",
+   "captured": "2019-12-25",
+   "shows": "interior",
+   "description": "Christmas midnight mass 2019 at Our Lady of Victory Roman Catholic Church",
+   "via": "geosearch"
+  },
+  {
+   "title": "Rochester High Falls (180258157).jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Rochester_High_Falls_(180258157).jpeg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Rochester_High_Falls_%28180258157%29.jpeg/960px-Rochester_High_Falls_%28180258157%29.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1356,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Xu Liu",
+   "captured": "13 March 2",
+   "shows": "skyline",
+   "description": "500px provided description: Rochester, NY is the headquater of the once photography empire, Eastman Kodak company. Now Kodak is struggling to survive. How time ",
+   "via": "geosearch"
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "Cab Ride at the Rochester Model Railroad Club!",
+   "url": "https://www.youtube.com/watch?v=CGlKT4HmInw",
+   "channel": "Paul Stamp's Finger Lakes Railway",
+   "length": "11:00",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "station position in the video not known",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=CGlKT4HmInw&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "cab-ride",
+   "title": "Cab Ride: MBTA Rochester Test Train",
+   "url": "https://www.youtube.com/watch?v=q5cx0W36klc",
+   "channel": "NorthEast Rail Videos",
+   "length": "1:10",
+   "published": "2mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "station position in the video not known",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=q5cx0W36klc&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "ROCHESTER, Kent | 4K Narrated Walking Tour | Let's Walk 2024",
+   "url": "https://www.youtube.com/watch?v=EilIXgRyGvY",
+   "channel": "Let's Walk!",
+   "length": "28:24",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:17",
+     "shows": "chapter: Things to see in Rochester...",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=EilIXgRyGvY&t=17s"
+    },
+    {
+     "t": "2:45",
+     "shows": "chapter: Rochester Cathedral",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=EilIXgRyGvY&t=165s"
+    },
+    {
+     "t": "4:11",
+     "shows": "chapter: Rochester Cathedral",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=EilIXgRyGvY&t=251s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "ROCHESTER CASTLE & CATHEDRAL, KENT   |   Walking Tour   |    Pinned on Places",
+   "url": "https://www.youtube.com/watch?v=Yizl1zWWOOc",
+   "channel": "Pinned on Places",
+   "length": "16:01",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "chapter: Introduction to Rochester",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=Yizl1zWWOOc&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Rochester, New York - [4K] Drone Tour",
+   "url": "https://www.youtube.com/watch?v=BmU9gKudg-A",
+   "channel": "Infinite Destinations",
+   "length": "10:23",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=BmU9gKudg-A&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Rochester, New York - One Hour Relaxation Ambient - Drone Footage - Solo Piano",
+   "url": "https://www.youtube.com/watch?v=z5Mnu2vnhIo",
+   "channel": "Kalucci",
+   "length": "1:00:01",
+   "published": "6y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=z5Mnu2vnhIo&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "USGS 3D Elevation Program (lidar point clouds and DEMs)",
+    "url": "https://www.usgs.gov/3d-elevation-program",
+    "licence": "US public domain",
+    "use": "may be used freely",
+    "lod": "lidar point clouds"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Rochester Rock Art Panel, Utah",
+    "url": "https://sketchfab.com/3d-models/none-1b00b94d04754a7aa5a54cf82ef45559",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "ancientartarchive",
+    "published": "2016-08-26",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Plummer House, Rochester Minnesota",
+    "url": "https://sketchfab.com/3d-models/none-029c0da2fa7c461ebf97c88122d85438",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "danderson4",
+    "published": "2021-03-14",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Rochester-Clo-txt",
+    "url": "https://sketchfab.com/3d-models/none-ad26aa1b66ed4161a7b215e01a1e7e4b",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "aerial-cam",
+    "published": "2017-10-10",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Stone Angel, Mt. Hope Cemetery, Rochester, NY",
+    "url": "https://sketchfab.com/3d-models/none-7322c21e63994784953124bc3664fa29",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "Michael.Jarvis",
+    "published": "2018-03-22",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "High Rochester LIDAR (DTM 1m) Enhanced 3D",
+    "url": "https://sketchfab.com/3d-models/none-cbb1730da49549029d5b0947f4416a13",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "andrewcurtis53",
+    "published": "2024-06-19",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Rochester-Clo-untxt",
+    "url": "https://sketchfab.com/3d-models/none-84486bdf25004432bb2433c63732a1c7",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "aerial-cam",
+    "published": "2017-10-10",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "The Gundulf Door c.1080, within C13th door",
+    "url": "https://sketchfab.com/3d-models/none-eebc4dc3a256455081da7717bfc82d26",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "rochestercathedral",
+    "published": "2020-04-29",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "40 Franklin Street Rochester, NY",
+    "url": "https://sketchfab.com/3d-models/none-54dbd46527fc40379a7afce2f033187c",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "mcwb",
+    "published": "2016-11-24",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Roman Archaeology beside Roman Dere St Redesdale",
+    "url": "https://sketchfab.com/3d-models/none-5a45cadd668d4298ba8042ebbc5d49dc",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "altogetherarchaeology",
+    "published": "2017-08-20",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Rochester Warehouse",
+    "url": "https://sketchfab.com/3d-models/none-85f311a17b2b4ef39f79aab4adc97e5d",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "mcwb",
+    "published": "2018-04-12",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/43.1636069/-77.6086477",
+  "overture": "https://explore.overturemaps.org/#16.5/43.1636069/-77.6086477",
+  "googleEarth3d": "https://earth.google.com/web/@43.1636069,-77.6086477,154a,1500d,35y,53h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/43.1636069/-77.6086477",
+  "mapillary": "https://www.mapillary.com/app/?lat=43.1636069&lng=-77.6086477&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/43.1636069/-77.6086477",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Rochester%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Rochester%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Rochester%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Rochester&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

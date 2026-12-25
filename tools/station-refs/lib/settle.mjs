@@ -110,14 +110,23 @@ function settle({ net, splineMod, trackMod, terminus }, line, paths, maxCurvatur
     const worst = (e) => Math.max(...e.map((v, i) => (weight[i] === 1 && i * STEP_M > startM + 200 ? Math.abs(v) : 0)))
     let error = errors()
     const before = worst(error)
+    let bestKappa = [...kappa]
+    let bestWorst = before
     for (let round = 0; round < ROUNDS; round++) {
       const shift = smoothDisplacement(error.map((e, i) => (i < held ? 0 : e)), weight)
       const bend = Array.from({ length: n }, (_, i) => (i && i < n - 1 ? ((shift[i + 1] - 2 * shift[i] + shift[i - 1]) / STEP_M ** 2) * SCALE : 0))
       kappa = kappa.map((k, i) => Math.max(-maxCurvature * SCALE, Math.min(maxCurvature * SCALE, k + (bend[i] + bend[i + 1]) / 2)))
       error = errors()
+      const w = worst(error)
+      if (w < bestWorst) {
+        bestWorst = w
+        bestKappa = [...kappa]
+      } else {
+        break
+      }
     }
-    line[leg].kappa = roundTable(kappa)
-    report[leg] = { beforeM: +before.toFixed(1), afterM: +worst(error).toFixed(1) }
+    line[leg].kappa = roundTable(bestKappa)
+    report[leg] = { beforeM: +before.toFixed(1), afterM: +bestWorst.toFixed(1) }
   }
   return report
 }

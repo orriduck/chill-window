@@ -16,7 +16,7 @@ import { portlandGeometry as rail } from '../world/boston/portland/geometry'
 import { coastLimit, coastSeconds } from '../world/boston/portland/coastSpeed'
 import { portlandStops } from '../world/boston/portlandStops'
 
-const syracuse = getStationStopS(getStationIndexById('syracuse'))
+const rochester = getStationStopS(getStationIndexById('rochester'))
 const dt = 1 / 45,
   brake = 0.52
 /** Stand at Allston while the driver walks to the other cab. */
@@ -43,7 +43,7 @@ const stops = [
 // The world coordinate always has the same orientation. Only the leading end changes.
 export class PortlandMotion extends Regular {
   static serves(s: number) {
-    return s >= syracuse && s <= BRUNSWICK_S
+    return s >= rochester && s <= BRUNSWICK_S
   }
   readonly portlandRoute = new PortlandRoute()
   stage: PortlandStage = 'launch'

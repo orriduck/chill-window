@@ -2463,15 +2463,15 @@
    "endpoint": "geofabrik:us/new-york",
    "method": "name-match",
    "offsetFromTableM": 400,
-   "buildings": 2811,
+   "buildings": 2766,
    "rings": {
-    "A": 177,
-    "B": 2634,
-    "C": 7243
+    "A": 172,
+    "B": 2594,
+    "C": 7268
    },
-   "committedBytes": 527998,
-   "bytes": 425103,
-   "png": 39374
+   "committedBytes": 559699,
+   "bytes": 457590,
+   "png": 39369
   },
   "syracuse": {
    "ok": true,
@@ -3242,6 +3242,16 @@
    "panoramax": "empty",
    "mapillary": "needs-token",
    "kartaview": "ok",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "rochester": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "empty",
    "sketchfab": "ok",
    "youtube": "ok",
    "manual": "none"
