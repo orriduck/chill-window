@@ -975,7 +975,7 @@ export class Engine {
     if (this.disposed) return
     this.atmosphere = new AtmosphereCtor(this.scene, this.renderFoundation.uniforms)
 
-    await journeyReady
+    await Promise.all([journeyReady, scapesReady])
     if (this.disposed) return
     this.initializeJourney(bootS)
 
@@ -985,7 +985,7 @@ export class Engine {
     this.valleyMist = new ValleyMistSystemCtor(this.spline)
     this.scene.add(this.valleyMist.group)
 
-    const [{ WorldStreamer: WorldStreamerCtor }] = await Promise.all([worldStreamerModulePromise, scapesReady])
+    const { WorldStreamer: WorldStreamerCtor } = await worldStreamerModulePromise
     if (this.disposed) return
     const terrainArraySize = resolveTerrainArraySize({
       viewportWidth: initViewport.width,

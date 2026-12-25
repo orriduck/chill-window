@@ -1,13 +1,15 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { MEASURED_STOPS } from '../../generated/stops'
 import { getStationIndexById, getStationStopS } from '../../world/GlobalRailNetwork'
+import { loadScapes } from '../../world/legScape'
 import { surveyedLines } from '../../world/surveyedRail'
 import { evaluateElevation, evaluateSurveyLift } from '../../world/WorldSpline'
 // @ts-expect-error plain JS tool
 import { STOPS_INDEX, stopsIndex } from '../../../tools/station-refs/lib/stops.mjs'
 
 describe('stops with a rail height on both sides', () => {
+  beforeAll(loadScapes)
   it('have an index that matches their settings', () => {
     expect(readFileSync(STOPS_INDEX, 'utf8')).toBe(stopsIndex())
   })

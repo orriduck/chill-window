@@ -1,16 +1,22 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { getStationIndexById, getStationStopS } from '../../world/GlobalRailNetwork'
+import { loadScapes } from '../../world/legScape'
 import { computeTunnelFactor, evaluateElevation, isBelowWaterPlane, WorldSpline } from '../../world/WorldSpline'
-import { departureProfile, departureProfileHeight } from '../../world/railProfile'
+import { departureProfile, departureProfileHeight, type DepartureProfile } from '../../world/railProfile'
 import { terminusFoldForStop } from '../../world/terminus'
 import { buildLineBridges, newAcc, type KitPlacer } from '../../world/stations/StationKitGeometry'
 import { applyTrackside, openingDepth, tracksideFromJson, tracksideHeight } from '../../world/stations/trackside'
 
 const stopS = getStationStopS(getStationIndexById('zurich-hb'))
 const fold = terminusFoldForStop(1, stopS)!.foldS
-const profile = departureProfile('zurich-hb')!
+let profile: DepartureProfile
 const side = tracksideFromJson(JSON.parse(readFileSync('public/stations/zurich-hb.terrain.json', 'utf8')).trackside)
+
+beforeAll(async () => {
+  await loadScapes()
+  profile = departureProfile('zurich-hb')!
+})
 
 describe('surveyed departure line', () => {
   it('follows the surveyed rail from the end of the shared yard', () => {

@@ -1,5 +1,4 @@
 import { Vector3 } from 'three/webgpu'
-import { BENDS, STEP_M } from '../../generated/lines/providence-boston/bends'
 import { GLOBAL_LOOP_LENGTH_M } from '../GlobalRailNetwork'
 import { surveyPast, surveyedLineAt } from '../surveyedRail'
 import { bostonPosition, BUFFER_S, SOUTH_S } from './BostonDeparture'
@@ -32,10 +31,11 @@ export function approachBend(s: number): number | null {
     return Math.atan2(Math.sin(turn), Math.cos(turn)) / 4
   }
   const at = surveyedLineAt(s)
-  if (!at || at.l.line.from !== 'providence') return null
+  if (!at || !at.l.line.bends) return null
+  const { stepM, values } = at.l.line.bends
   const d = surveyPast(at.l, at.past)
-  const u = Math.max(0, d / STEP_M - 1), i = Math.floor(u)
-  return (BENDS[i] + ((BENDS[i + 1] ?? BENDS[i]) - BENDS[i]) * (u - i)) * 1e-6
+  const u = Math.max(0, d / stepM - 1), i = Math.floor(u)
+  return (values[i] + ((values[i + 1] ?? values[i]) - values[i]) * (u - i)) * 1e-6
 }
 
 /** Transfer the actual NEC chord and tangent change into the current floating frame, in either direction. */

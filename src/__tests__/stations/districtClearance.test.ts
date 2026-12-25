@@ -6,6 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { SOUTH_S } from '../../world/boston/BostonService'
 import { PortlandRoute } from '../../world/boston/portland/route'
 import { southOrigin } from '../../world/boston/ProvidenceApproach'
+import { loadScapes } from '../../world/legScape'
 import { WorldSpline } from '../../world/WorldSpline'
 // @ts-expect-error Offline ESM bake check
 import { clearanceStretches, clearanceSweep } from '../../../tools/station-packs/clearance.mjs'
@@ -15,6 +16,7 @@ let scene: Object3D
 /** Triangles of the roads and the ground, by map cell: a ray through the whole city is slow. */
 let cells: Map<string, number[][]>
 beforeAll(async () => {
+  await loadScapes()
   const bytes = Uint8Array.from(readFileSync('src/world/boston/boston-district.glb'))
   scene = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer, '')).scene as unknown as Object3D
   scene.updateMatrixWorld(true)

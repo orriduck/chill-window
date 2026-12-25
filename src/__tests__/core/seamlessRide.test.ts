@@ -1,14 +1,17 @@
 import { uniform } from 'three/tsl'
 import { Vector3 } from 'three/webgpu'
-import { expect, it } from 'vitest'
+import { beforeAll, expect, it } from 'vitest'
 import { PortlandMotion } from '../../stations/PortlandMotion'
 import { StationMotion } from '../../stations/StationMotion'
 import { getStationIndexById, getStationStopS } from '../../world/GlobalRailNetwork'
+import { loadScapes } from '../../world/legScape'
 import { WorldSpline } from '../../world/WorldSpline'
 import { SOUTH_S } from '../../world/boston/BostonService'
 import { OPEN_SECTIONS } from '../../world/openStations'
 import { StationSurroundingsSystem } from '../../world/stations/StationSurroundings'
 import { CAR_COUNT, TrainConsist } from '../../train/TrainConsist'
+
+beforeAll(loadScapes)
 
 const FRAME_SEC = 1 / 45
 const NEAR_M = 60

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { loadScapes } from '../../world/legScape'
 import { departureProfile } from '../../world/railProfile'
 import { surveyedSecondTrackDrop } from '../../world/surveyedRail'
 import { rowsToCovers } from '../../world/stations/railEdges'
@@ -11,7 +12,10 @@ const ID = 'zurich-hb', FOLD_M = 32
 const BORE_COLUMNS_M = [-4, 0, 4, 7.5], SINGLE_COLUMNS_M = [-4, 0, 4]
 
 describe('mouths of a covered city cutting', () => {
-  beforeAll(() => setStationKitTerrain(ID, decodeStationKitTerrain(JSON.parse(readFileSync(`public/stations/${ID}.terrain.json`, 'utf8')))))
+  beforeAll(async () => {
+    await loadScapes()
+    setStationKitTerrain(ID, decodeStationKitTerrain(JSON.parse(readFileSync(`public/stations/${ID}.terrain.json`, 'utf8'))))
+  })
   afterAll(() => setStationKitTerrain(ID, null))
 
   const ends = () => {
