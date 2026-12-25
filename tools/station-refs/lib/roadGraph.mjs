@@ -1250,11 +1250,61 @@ export function buildJunctionPolygons(edges, crossings = [], { setbackMarginM = 
     b.push(ci)
   })
 
+  // Spatial index of junction polygons so crossings on short connector stubs never poke into adjacent junctions.
+  const jCell = 40
+  const juncPolyGrid = new Map()
+  for (const j of junctions) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+    for (const [px, py] of j.polygon) {
+      if (px < x0) x0 = px
+      if (py < y0) y0 = py
+      if (px > x1) x1 = px
+      if (py > y1) y1 = py
+    }
+    for (let gx = Math.floor(x0 / jCell); gx <= Math.floor(x1 / jCell); gx++) {
+      for (let gy = Math.floor(y0 / jCell); gy <= Math.floor(y1 / jCell); gy++) {
+        const k = `${gx},${gy}`
+        let b = juncPolyGrid.get(k)
+        if (!b) juncPolyGrid.set(k, (b = []))
+        b.push(j)
+      }
+    }
+  }
+  const pointInOtherJunction = (px, py, selfJuncId) => {
+    const b = juncPolyGrid.get(`${Math.floor(px / jCell)},${Math.floor(py / jCell)}`)
+    if (!b) return false
+    for (const other of b) {
+      if (other.id === selfJuncId) continue
+      if (pointInRing(px, py, other.polygon)) return true
+    }
+    return false
+  }
+  const crossingClearOfJunctions = (sx, sy, ux, uy, halfW, selfJuncId) => {
+    const nx = -uy, ny = ux
+    const w = Math.max(0.4, halfW - 0.35)
+    for (const s of [0.25, 1.8, 3.45]) {
+      const bx = sx + ux * s, by = sy + uy * s
+      if (
+        pointInOtherJunction(bx, by, selfJuncId) ||
+        pointInOtherJunction(bx + nx * w, by + ny * w, selfJuncId) ||
+        pointInOtherJunction(bx - nx * w, by - ny * w, selfJuncId)
+      ) {
+        return false
+      }
+    }
+    return true
+  }
+
+  const MIN_CROSSING_EDGE_M = 3.8
   for (const j of junctions) {
     const hasBusy = j.arms.some((a) => MAJOR_OR_BUSY.has(a.cls))
     for (const arm of j.arms) {
       if (NON_TRAFFIC.has(arm.cls)) continue
+      const hostEdge = trimmedEdges[arm.edgeIdx]
+      if (!hostEdge || hostEdge.collapsed || hostEdge.trimmedLengthM < MIN_CROSSING_EDGE_M) continue
       const [sx, sy] = arm.setbackPos
+      const [ux, uy] = arm.outward
+      if (!crossingClearOfJunctions(sx, sy, ux, uy, arm.halfWidthM, j.id)) continue
       const cx = Math.floor(sx / cell)
       const cy = Math.floor(sy / cell)
       let bestCi = -1
@@ -1277,8 +1327,8 @@ export function buildJunctionPolygons(edges, crossings = [], { setbackMarginM = 
         crossingAnchors.push({
           x: sx,
           y: sy,
-          ux: arm.outward[0],
-          uy: arm.outward[1],
+          ux,
+          uy,
           halfWidthM: arm.halfWidthM,
           kind: crossings[bestCi].kind || 'zebra',
           source: 'osm-setback',
@@ -1289,8 +1339,8 @@ export function buildJunctionPolygons(edges, crossings = [], { setbackMarginM = 
         crossingAnchors.push({
           x: sx,
           y: sy,
-          ux: arm.outward[0],
-          uy: arm.outward[1],
+          ux,
+          uy,
           halfWidthM: arm.halfWidthM,
           kind: 'zebra',
           source: 'inferred-setback',
@@ -1304,7 +1354,8 @@ export function buildJunctionPolygons(edges, crossings = [], { setbackMarginM = 
   // Remaining OSM crossings mid-block: project onto nearest compiled edge within 8 m
   const edgeIdxGrid = new Map()
   trimmedEdges.forEach((e, ei) => {
-    const pts = e.trimmedPts.length >= 2 ? e.trimmedPts : e.pts
+    if (e.collapsed || e.trimmedLengthM < 4.0) return
+    const pts = e.trimmedPts
     for (let i = 0; i + 1 < pts.length; i++) {
       const [x0, y0] = pts[i], [x1, y1] = pts[i + 1]
       for (let gx = Math.floor(Math.min(x0, x1) / cell); gx <= Math.floor(Math.max(x0, x1) / cell); gx++) {
@@ -1328,21 +1379,26 @@ export function buildJunctionPolygons(edges, crossings = [], { setbackMarginM = 
       for (let dy = -1; dy <= 1; dy++) {
         for (const [ei, si] of edgeIdxGrid.get(`${cx + dx},${cy + dy}`) ?? []) {
           const e = trimmedEdges[ei]
-          const pts = e.trimmedPts.length >= 2 ? e.trimmedPts : e.pts
+          const pts = e.trimmedPts
           if (si + 1 >= pts.length) continue
           const a = pts[si], b = pts[si + 1]
           const pr = segDistAndProj(c.x, c.y, a[0], a[1], b[0], b[1])
           if (pr.dist <= 8.0 && (!best || pr.dist < best.dist)) {
             const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
-            best = { ...pr, ei, ux: (b[0] - a[0]) / len, uy: (b[1] - a[1]) / len, halfWidthM: e.halfWidthM }
+            best = { ...pr, ei, a, b, segLen: len, ux: (b[0] - a[0]) / len, uy: (b[1] - a[1]) / len, halfWidthM: e.halfWidthM }
           }
         }
       }
     }
     if (best) {
+      const sMid = (best.x - best.a[0]) * best.ux + (best.y - best.a[1]) * best.uy
+      if (sMid < 1.8 || best.segLen - sMid < 1.8) continue
+      const sx = best.x - best.ux * 1.8
+      const sy = best.y - best.uy * 1.8
+      if (!crossingClearOfJunctions(sx, sy, best.ux, best.uy, best.halfWidthM, -1)) continue
       crossingAnchors.push({
-        x: round2(best.x),
-        y: round2(best.y),
+        x: round2(sx),
+        y: round2(sy),
         ux: round3(best.ux),
         uy: round3(best.uy),
         halfWidthM: best.halfWidthM,
