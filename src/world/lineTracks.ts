@@ -17,7 +17,7 @@ import type { WorldSpline } from './WorldSpline'
  * the slots of one vertex buffer until the train is far away. Where two branches of the line part, one long piece holds
  * both, so they share their bed, their sleepers and the switches.
  */
-export type LineLeg = 'worcester' | 'north' | null
+export type LineLeg = 'west' | 'north' | null
 type V3 = [number, number, number]
 interface Strand { leg: LineLeg; from: number; to: number }
 interface Tile { key: string; strands: Strand[]; fold?: TerminusFold; fork?: PortlandRoute; near: number; /** The train is past the fold. */ out?: boolean }
@@ -201,8 +201,8 @@ export class LineLayer {
   private forkTile(route: PortlandRoute): Tile {
     const { spline } = this.source, { forkS } = route
     const at = (leg: LineLeg, s: number) => this.onLeg(leg, () => spline.sampleWorldPosition(s, new THREE.Vector3()))
-    const end = this.parted(`fork${forkS}`, forkS, (s) => at('north', s).distanceTo(at('worcester', s)) - 4)
-    return { key: 'fork', fork: route, near: 0, strands: [{ leg: 'worcester', from: floorTile(forkS) - TILE_M, to: end }, { leg: 'north', from: forkS, to: end }] }
+    const end = this.parted(`fork${forkS}`, forkS, (s) => at('north', s).distanceTo(at('west', s)) - 4)
+    return { key: 'fork', fork: route, near: 0, strands: [{ leg: 'west', from: floorTile(forkS) - TILE_M, to: end }, { leg: 'north', from: forkS, to: end }] }
   }
 
   /** The pieces of the route from `from` to `to`; `other` also takes the leg that the train does not use. */
@@ -231,8 +231,8 @@ export class LineLayer {
     const leg = route?.leg ?? null
     for (let s = floorTile(from); s < to; s += TILE_M) {
       const forked = route && s >= route.forkS
-      add(s, route ? (forked ? leg : 'worcester') : null)
-      if (route && forked && other) add(s, leg === 'north' ? 'worcester' : 'north')
+      add(s, route ? (forked ? leg : 'west') : null)
+      if (route && forked && other) add(s, leg === 'north' ? 'west' : 'north')
       // Beside the train the other branch of a folded line lies at the same distance from the fold.
       if (fold && near(s, s + TILE_M) < BRANCH_M && (!levelledAt(fold) || Math.abs(s - fold.foldS) < SHARED_WAY_M - 3 * TILE_M)) for (const m of [2 * fold.foldS - s, 2 * fold.foldS - s - TILE_M]) if ((m < fold.foldS) !== (s < fold.foldS)) add(floorTile(m), null, near(s, s + TILE_M))
     }

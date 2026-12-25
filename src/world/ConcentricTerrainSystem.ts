@@ -303,7 +303,7 @@ export class ConcentricTerrainSystem {
     const r2CX = Math.round(focusWorldPos.x / this.ring2.gridStep) * this.ring2.gridStep
     const r2CZ = Math.round(focusWorldPos.z / this.ring2.gridStep) * this.ring2.gridStep
 
-    const armEnds = Math.max(this.surface.armEndS.worcester, 0) + Math.max(this.surface.armEndS.north, 0) * 2
+    const armEnds = Math.max(this.surface.armEndS.west, 0) + Math.max(this.surface.armEndS.north, 0) * 2
     const ring0WindowChanged =
       ring0MinS !== this.lastRing0MinS || ring0MaxS !== this.lastRing0MaxS || armEnds !== this.lastArmEnds
 

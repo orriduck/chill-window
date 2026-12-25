@@ -526,7 +526,7 @@ export class TrainConsist {
     this.swayPhase = (this.swayPhase + dt * (1.45 + speedRatio * 1.15)) % (Math.PI * 2)
 
     // 1. Independently articulate all cars bogie-by-bogie along the continuous 3D railway spline
-    this.decreasingS = spline.portland ? spline.portland.leg === 'worcester' : spline.bostonDeparture
+    this.decreasingS = spline.portland ? spline.portland.leg === 'west' : spline.bostonDeparture
     const reversed = this.decreasingS || (!spline.portland && isConsistReversedAtS(trainS))
     this.tailFirst = spline.portland !== null || setsOutTailFirst(trainS)
     const tailLeads = this.tailFirst !== (spline.portland ? spline.heading < 0 : reversed !== (!this.decreasingS && spline.heading < 0))

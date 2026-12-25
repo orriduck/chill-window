@@ -65,11 +65,11 @@ describe('the leg in view', () => {
     }
   })
 
-  it('shows Boston to Portland by Worcester as real, on the length that the train rides', () => {
+  it('shows Boston to Portland by Reading as real, on the length that the train rides', () => {
     const boston = at('boston-south'), way = WORLD_LEG_WAYPOINTS[boston], { real, generated } = legWays(boston)
     expect(real).not.toBe('')
     expect(generated).toBe('')
-    expect(Math.min(...way.map(([lon]) => lon))).toBeCloseTo(-71.8, 1)
+    expect(Math.min(...way.map(([lon]) => lon))).toBeCloseTo(-71.17, 1)
     const km = way.slice(1).reduce((sum, [lon, lat], i) =>
       sum + 111.195 * Math.hypot(lat - way[i][1], (lon - way[i][0]) * Math.cos((lat * Math.PI) / 180)), 0)
     expect(Math.abs(km / (GLOBAL_LEGS[boston].lengthM / 1000) - 1)).toBeLessThan(0.02)

@@ -8,6 +8,7 @@ How to look, how to find suspicious places and how to check them: the commands o
 | --- | --- | --- |
 | Ride sweep, before and after | Each PR that changes a picture: the changed stretch. Whole stretch at the start and the end of a package | Found what fixed pictures missed: four tunnel mouths and a paved street over the tracks at Zürich (#512), a village in the lake (#523) |
 | Suspicious places, rounds 4 and 5 | After each bake that changes data or shared code | Streets ran into the water and nobody had asked the map (#571, #573) |
+| Real heights: `npm run check:heights`, 3 s | Rounds 1 and 4, each change of a line, and before a station opens | The line to Portland was level for 311 km. The owner found it, no test did |
 | Clearance and tracks in the bake | Always: the bake runs them | Cost nothing extra and found old hits at 19 stations (#512) |
 | Test groups, types, budgets, release, docs | Once, before the PR: `npm run test:areas`, then `npm run verify:release -- --ci`. While you work, only the test files of the code you touch | GitHub runs only `core` ([rule](../../../AGENTS.md#tests)). Data changes broke tests far away (#503, #505) |
 | Frame rate on the moving train, machine named | Before the PR when you add geometry, material or draw calls | The number of draw calls did not say if a rider sees it. The frame rate does (#517, #521) |
@@ -137,6 +138,18 @@ node scripts/ride-sweep.mjs --station <id> --s <route metre of its stop> --from 
 - For a kit with `railMouths` the check also builds the tunnel mouths, the railway bridges and the yard masts. It moves the mast rows in steps of 10 m, because their places change on each lap.
 - The bake does not see the terrain, the bores, the portals of the open line, the signs and the signals, because the game builds them. `src/__tests__/track/coverMouths.test.ts` guards the ground at the mouths. For the rest, use the front view.
 - **Pass:** no hit, no hole beside a portal, no wall that ends before the headwall, and the contact wire goes on through the cover.
+
+## 0b. The rail lies at its real height
+
+*Fault:* the line to Portland was level at the height of South Station for 311 km. The real line rises and falls by 55 m. All tests passed.
+
+```sh
+npm run check:heights
+```
+
+It prints one row for each open leg: how much the rail and the real ground rise, and the middle and the worst error between them. The two rises must be alike. It fails on a level or invented rail. `src/__tests__/track/legHeights.test.ts` runs the same check. After a line moved or a leg opened, run it once with `-- --fetch` and commit `tools/station-refs/openLegGround.json`.
+
+Then look at three places in the game: the highest point, the longest bridge and one valley. The brief [Boston to Portland](brief-boston-portland.md) has saved rides for its line.
 
 ## 1. The horizon is closed
 

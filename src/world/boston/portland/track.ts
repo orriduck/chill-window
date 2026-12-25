@@ -3,7 +3,7 @@ import { SOUTH_S, bostonPosition } from '../BostonDeparture'
 import { BOSTON_SURVEY_CAR_COUNT, TERMINUS_CAR_PITCH_M as CARRIAGE_PITCH_M } from '../../terminus'
 import osm from './common.json'
 
-export type Leg = 'worcester' | 'north'
+export type Leg = 'west' | 'north'
 export const pitch = CARRIAGE_PITCH_M,
   count = BOSTON_SURVEY_CAR_COUNT
 export const nose = 9.84,

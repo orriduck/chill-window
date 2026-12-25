@@ -644,7 +644,7 @@ export class StationSurroundingsSystem {
   private readonly ringOn: Record<RingId, boolean> = { A: true, B: true, C: true, D: true }
   private cameraPos: THREE.Vector3 | null = null
   readonly towns: LegTowns
-  /** The houses of the leg to Portland. Near Worcester both legs have theirs. */
+  /** The houses of the leg to Portland. Near Allston both legs have theirs. */
   readonly northTowns: LegTowns
   private lastTrainS = 0
   private readonly tmpCentre = new THREE.Vector3()
@@ -685,7 +685,7 @@ export class StationSurroundingsSystem {
       uElevDatumM: uniforms.uElevDatumM,
       uFreshSnow: uniforms.uFreshSnow
     })
-    this.towns = new LegTowns(spline, surface, this.mats.facade, this.mats.road, () => portlandLeg(spline.portland, 'worcester'))
+    this.towns = new LegTowns(spline, surface, this.mats.facade, this.mats.road, () => portlandLeg(spline.portland, 'west'))
     this.northTowns = new LegTowns(spline, surface, this.mats.facade, this.mats.road, () => portlandLeg(spline.portland, 'north') ?? false, 'fork')
     this.bindHero = bindHero
   }

@@ -57,7 +57,7 @@ flowchart LR
 **Steps**
 
 1. **Fix the line.** Trace it. Print it as lat/lon at 0, 5 and 10 km on both sides and compare it with the map. Compare the traced length with the real rail distance. A small error number is no proof: the tracer can follow the wrong branch well.
-2. **Get the height** of the rail and of the ground beside it, in one height datum, from a survey or a fine ground model. A map tag says that a road crosses. It often does not say if the road is above or below, and never how high. Compare rail and ground along the whole leg: the line to Portland was level for 311 km, and no test saw it. `npm run check:heights` does this for every open leg (it comes with #575).
+2. **Get the height** of the rail and of the ground beside it, in one height datum, from a survey or a fine ground model. A map tag says that a road crosses. It often does not say if the road is above or below, and never how high. Compare rail and ground along the whole leg: the line to Portland was level for 311 km, and no test saw it. `npm run check:heights` does this for every open leg in 3 s. For a new or moved line, run it once with `-- --fetch`.
 3. **Get the map data:** tracks, streets, houses, water with coastline, bridge outlines, land cover.
 4. **Find pictures:** a cab video of the same line, photos of the building, an aerial view. Write down where the video and the game part. Beyond that point the video proves nothing.
 5. **Make the strip list.** One row per 100 m to 3 km, then one per 500 m, for each side: ground against the rail, what stands within 50 m, and each street, ramp, railway and river that meets the line, with its level. A long bridge also needs its deck width, its piers, what runs under it and a photo from below. From New York to Vancouver, start with the leg table of [issue #574](https://github.com/orriduck/chill-window/issues/574): bridges, tunnels, roads above or below, water and side, with the kilometre and the OpenStreetMap object.
@@ -69,7 +69,7 @@ flowchart LR
 
 **Output:** the card with its strip list, and the data files. This is package A below.
 
-**Stop when** line, rail height and ground agree in one datum, and no input is without a mark. Do not wait for a perfect source: an estimate that is marked is enough to go on.
+**Stop when** line, rail height and ground agree in one datum, `npm run check:heights` says `ok` for the leg, and no input is without a mark. Do not wait for a perfect source: an estimate that is marked is enough to go on.
 
 ## Round 2: build it
 
@@ -127,7 +127,7 @@ Your eye finds what it expects. This round uses rules and numbers that do not kn
 | --- | --- |
 | A street or house in the water, a bridge to nowhere, a street through a house, a very large building | `node tools/station-refs/suspects.mjs <id>`: seconds, no browser. It reads a station kit, 3 km without `--reach` |
 | Something in the box of the train; broken, buried or hanging tracks | The bake stops on a new one. `node tools/station-packs/trackCheck.mjs` prints the old ones too, in about 50 s |
-| A wrong height | Read what `legcrossings.py` prints: a level crossing far from 0 m. Rail and ground of the leg must rise alike |
+| A wrong height | `npm run check:heights`: rail and ground of the leg must rise alike. Read what `legcrossings.py` prints: a level crossing far from 0 m |
 | Data that got lost or doubled | Compare the counts of houses, streets and tracks and the pack sizes before and after the bake. A change that you cannot explain is a suspect |
 | A line that is too long | Traced length against the real rail distance: over 1.4 times is another line, some km more is a loop |
 | The end of a data set | The same view 500 m before, at, 500 m and 2 km after each end, in one row |
@@ -177,7 +177,7 @@ Your eye finds what it expects. This round uses rules and numbers that do not kn
 ## Open a station
 
 - A finished station opens with one id in `src/world/openStations.ts`, next to an open one. A section needs two stations or more. `?stations=all` opens every station: use it to look at a closed one.
-- Before you open it: rounds 1 to 5 are closed for the station **and** its leg, the leg is solid on the Itinerary, and the ride goes through both of its stops.
+- Before you open it: rounds 1 to 5 are closed for the station **and** its leg, the leg is solid on the Itinerary and has a row with `ok` in `npm run check:heights`, and the ride goes through both of its stops.
 - The map draws a leg as real when `MEASURED_LINES` holds a line file with both stations. `node tools/world-map/build.mjs DIR` draws the lines again. Look at the result.
 
 ## What may run in parallel

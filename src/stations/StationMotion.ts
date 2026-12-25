@@ -235,7 +235,7 @@ export class StationMotion {
   private standAtStop(): void {
     this.s = this.getNextStation().stopS
     this.phase = 'dwelling'
-    // The global spline ends at South's buffer. The Worcester service takes over here.
+    // The global spline ends at South's buffer. The Portland service takes over here.
     if (!this.bostonDeparture) this.heading = (this.nextStationIndex - 1) % GLOBAL_STATION_COUNT === SOUTH - 1
       ? -1 : headingFrom(this.nextStationIndex - 1, this.heading)
   }

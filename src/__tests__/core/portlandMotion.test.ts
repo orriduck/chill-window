@@ -24,7 +24,7 @@ function reload(motion: PortlandMotion) {
 }
 
 describe('Boston–Portland in the normal ride', () => {
-  it('departs track 4, turns at Worcester by itself, and ends at the mapped Portland site', () => {
+  it('departs track 4, turns at Allston by itself, and ends at the mapped Portland site', () => {
     let motion = new PortlandMotion(SOUTH_S, 192)
     expect(motion.getNextStation().stationId).toBe('boston-south')
     expect(motion.getSnapshot().doorsOpen).toBe(false)
@@ -56,7 +56,7 @@ describe('Boston–Portland in the normal ride', () => {
     motion.step(TURN_SEC * 0.4 + 90)
     expect(motion.stage).toBe('north')
     expect(motion.s).toBeGreaterThan(turnS)
-    expect(motion.speedMs).toBeGreaterThan(15)
+    expect(motion.speedMs).toBeGreaterThan(12)
     expect(motion.speedMs).toBeLessThanOrEqual(portlandLimitMs('north', motion.portlandRoute.distance) + 0.05)
     motion = reload(motion)
     const visits: string[] = []
@@ -64,7 +64,7 @@ describe('Boston–Portland in the normal ride', () => {
     expect(visits).toEqual(['portland-me'])
     expect(motion.atServiceEnd()).toBe(false)
     expect(motion.getSnapshot().doorsOpen).toBe(false)
-    expect(motion.portlandRoute.journeyDistance).toBeCloseTo(311_051.717 - 60, 2)
+    expect(motion.portlandRoute.journeyDistance).toBeCloseTo(193_987.094 - 60, 2)
     const geo = motion.portlandRoute.geo(new Vector3())
     expect(Math.hypot(geo.lat - 43.6533124, (geo.lon + 70.2913568) * Math.cos(43.65 * Math.PI / 180)) * 111_195).toBeCloseTo(60, 0)
     const finalS = motion.s
@@ -87,14 +87,15 @@ describe('Boston–Portland in the normal ride', () => {
     motion.departNow()
     const total = motion.secondsToDestination()
     let seconds = 0, last = Infinity, worst = 0, arrived: string | undefined
-    const fastest = { worcester: 0, north: 0 }, approaching: string[] = []
+    let fastest = 0
+    const approaching: string[] = []
     while (!arrived && seconds < 5 * 3600) {
       const events = motion.step(1 / 45)
       arrived = events.arrivedAtStation?.stationId
       if (events.approachingStation) approaching.push(events.approachingStation.stationId)
       seconds += 1 / 45
       const leg = motion.portlandRoute.leg
-      fastest[leg] = Math.max(fastest[leg], motion.speedMs)
+      fastest = Math.max(fastest, motion.speedMs)
       const snap = motion.getSnapshot()
       if (!arrived && (snap.nextStation.name !== 'Portland (ME)' || snap.phase === 'dwelling' || snap.distanceToNextStationM > last)) {
         throw new Error(`Another stop is on show at ${motion.portlandRoute.distance}`)
@@ -111,18 +112,14 @@ describe('Boston–Portland in the normal ride', () => {
     expect(approaching).toEqual(['portland-me'])
     expect(last).toBe(0)
     expect(worst).toBeLessThan(180)
-    expect(fastest.worcester).toBeCloseTo(PORTLAND_MAX_MS, 3)
-    expect(fastest.north).toBeCloseTo(PORTLAND_MAX_MS, 3)
-    expect(seconds / 3600).toBeGreaterThan(1.8)
-    expect(seconds / 3600).toBeLessThan(2.1)
-    const kmh = (leg: 'worcester' | 'north', d: number) => portlandLimitMs(leg, d) * 3.6
-    expect(kmh('north', -114_000)).toBeCloseTo(200, 3)
-    // The freight line and the platforms without a stop.
-    expect(kmh('north', 60_000)).toBeLessThanOrEqual(160.001)
-    expect(kmh('north', -116_367)).toBeCloseTo(160, 3)
-    // Curves of 210 m at the switch and at the wye of Ayer.
-    expect(kmh('north', 71_300)).toBeLessThan(90)
-    expect(kmh('north', 26_147)).toBeLessThan(90)
+    expect(fastest).toBeCloseTo(PORTLAND_MAX_MS, 3)
+    expect(seconds / 3600).toBeGreaterThan(1.1)
+    expect(seconds / 3600).toBeLessThan(1.5)
+    const kmh = (leg: 'west' | 'north', d: number) => portlandLimitMs(leg, d) * 3.6
+    expect(kmh('north', -130_000)).toBeCloseTo(200, 3)
+    // The streets of Cambridge and the platforms without a stop.
+    expect(kmh('north', 3_000)).toBeLessThanOrEqual(50.001)
+    expect(kmh('north', -132_360)).toBeCloseTo(160, 3)
   }, 30_000)
 
   it('moves a ride saved past the new Portland stop back to it', () => {
@@ -138,7 +135,7 @@ describe('Boston–Portland in the normal ride', () => {
 
   it('keeps the place of a ride saved under the old 10 mph cap', () => {
     for (const [stage, d, direction, next] of [
-      ['west', 40_000.25, 1, SOUTH + 1], ['north', -100_000.5, -1, SOUTH + 2],
+      ['west', 1_000.25, 1, SOUTH + 1], ['north', -100_000.5, -1, SOUTH + 2],
     ] as const) {
       const motion = new PortlandMotion(SOUTH_S - d, 192, { route: PORTLAND_ROUTE_ID, stage, d, direction, next,
         carry: 0.25, phase: 'cruising', speedMs: 10 * 0.44704, dwell: 0, hold: false })
@@ -152,15 +149,19 @@ describe('Boston–Portland in the normal ride', () => {
     }
   })
 
-  it('loads a ride saved at Worcester when it still was a stop', () => {
-    for (const [stage, direction] of [['secured', 1], ['changed', -1]] as const) {
-      const motion = new PortlandMotion(SOUTH_S - rail.stop, 192, { route: PORTLAND_ROUTE_ID, stage, d: rail.stop, direction,
-        next: SOUTH + 1, carry: 0, phase: 'dwelling', speedMs: 0, dwell: 0, hold: true })
-      expect(motion.stage).toBe(stage)
-      expect(motion.getNextStation().name).toBe('Portland (ME)')
-      motion.step(TURN_SEC + 10)
-      expect(motion.stage).toBe('north')
-      expect(motion.s).toBeGreaterThan(SOUTH_S - rail.stop)
+  it('keeps the place of a ride saved by Worcester where that line goes on, and starts the others again at Boston', () => {
+    const load = (stage: string, d: number, direction: 1 | -1) => {
+      const saved = loadPersistedJourneyProgress({ getItem: () => JSON.stringify({ routeDistanceM: SOUTH_S - d - sceneryShift(SOUTH_S), visitedStationIds: ['boston-south'],
+        boston: { route: 'worcester-barber-ptc-v1', stage, d, direction, next: SOUTH + 1, carry: 0, phase: 'cruising', speedMs: 20, dwell: 0, hold: false } }) })!
+      return { saved, motion: new PortlandMotion(saved.routeDistanceM, 192, saved.boston) }
+    }
+    // Wells stood 116,367 m past Boston South, and stands 132,361 m past it now.
+    const wells = load('north', -116_367.3, -1)
+    expect(wells.motion.stage).toBe('north')
+    expect(wells.motion.portlandRoute.distance).toBeCloseTo(-132_361.4, 1)
+    for (const { saved, motion } of [load('west', 40_000, 1), load('north', 60_000, -1)]) {
+      expect(saved.restoredAtBoston).toBe(true)
+      expect(motion.s).toBe(SOUTH_S)
     }
   })
 
@@ -246,7 +247,7 @@ describe('Downeaster', () => {
     expect(route.nearFork()).toBe(true)
     expect(route.forkS).toBeCloseTo(SOUTH_S - rail.junction, 5)
     const ptc = route.position(SOUTH_S - rail.end, new Vector3())
-    const shore = route.onLeg('worcester', () => route.position(SOUTH_S - rail.end, new Vector3()))
+    const shore = route.onLeg('west', () => route.position(SOUTH_S - rail.end, new Vector3()))
     expect(ptc.distanceTo(shore)).toBeGreaterThan(100)
     m.step(TURN_SEC + 1)
     expect(m.portlandRoute).toBe(route)

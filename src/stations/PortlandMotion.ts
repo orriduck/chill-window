@@ -19,7 +19,7 @@ import { portlandStops } from '../world/boston/portlandStops'
 const penn = getStationStopS(getStationIndexById('new-york-penn'))
 const dt = 1 / 45,
   brake = 0.52
-/** Stand at Worcester while the driver walks to the other cab. */
+/** Stand at Allston while the driver walks to the other cab. */
 export const TURN_SEC = 45
 // The reference coach stands 20 m beyond the stop marker to keep the last
 // power car of the surveyed 16-car consist clear of the southern crossing.
@@ -76,7 +76,7 @@ export class PortlandMotion extends Regular {
       this.restore(s, saved)
     } else if (saved?.route === 'south-nec-v1' && SOUTH_S - s >= 0 && SOUTH_S - s < 850) {
       // Positions on the shared approach can continue. Beyond it the old
-      // NEC ride has no corresponding location on the Worcester branch.
+      // NEC ride has no corresponding location on this line.
       this.s = s
       super.startBoston(saved)
       this.d = SOUTH_S - this.s
@@ -160,8 +160,7 @@ export class PortlandMotion extends Regular {
       : (saved.stage === 'west' || saved.stage === 'north') &&
         saved.d <= rail.stop + 0.00001 &&
         saved.d >= (saved.stage === 'west' ? (back ? 0 : 850) : rail.end)
-    // Rides saved before v2.4.273 count Worcester as a stop and wait there on hold.
-    if (!validPosition || (saved.hold && !parked) || parked !== (saved.phase === 'dwelling') ||
+    if (!validPosition || (saved.hold && saved.stage !== 'end') || parked !== (saved.phase === 'dwelling') ||
         saved.next < SOUTH || saved.next > SOUTH + 2 || (back && saved.stage === 'end')) return
     this.back = back
     this.stage = saved.stage
@@ -169,10 +168,8 @@ export class PortlandMotion extends Regular {
     this.carry = saved.carry
     this.speedMs = saved.speedMs
     this.phase = saved.phase
-    this.hold = saved.stage === 'end' && saved.hold
-    this.dwellRemainingSec = saved.stage === 'secured' || saved.stage === 'changed'
-      ? saved.hold ? TURN_SEC / (saved.stage === 'secured' ? 1 : 2) : saved.dwell
-      : saved.dwell
+    this.hold = saved.hold
+    this.dwellRemainingSec = saved.dwell
     this.nextStationIndex = back ? SOUTH : PORTLAND
   }
 
@@ -199,11 +196,11 @@ export class PortlandMotion extends Regular {
     return this.stage === 'secured' || this.stage === 'changed'
   }
   protected override departureLimitKmh(atS: number) {
-    return portlandLimitMs('worcester', SOUTH_S - atS) * 3.6
+    return portlandLimitMs('west', SOUTH_S - atS) * 3.6
   }
   private publish() {
     this.heading = this.onCoast ? (this.coastDirection === 1 ? -1 : 1) : this.stage !== 'end' && this.north !== this.back ? 1 : -1
-    this.portlandRoute.leg = this.north && !this.shoreTrack ? 'north' : 'worcester'
+    this.portlandRoute.leg = this.north && !this.shoreTrack ? 'north' : 'west'
     this.portlandRoute.distance = this.d
     this.s = SOUTH_S - this.d
   }
@@ -239,7 +236,7 @@ export class PortlandMotion extends Regular {
         coastSeconds(rail.change, this.coastGoal, !inbound)
     }
     if (this.stage === 'end') return 0
-    const last = this.back ? 'worcester' : 'north'
+    const last = this.back ? 'west' : 'north'
     if (!this.turning && this.portlandRoute.leg === last) return portlandSecondsLeft(last, this.d, this.speedMs, this.back)
     const afterTurn = portlandSecondsLeft(last, rail.stop, 0, this.back)
     return this.turning ? this.dwellRemainingSec + afterTurn
@@ -269,7 +266,7 @@ export class PortlandMotion extends Regular {
     // Reuse the published first 850 m acceleration curve without announcing a NEC stop.
     if (this.stage === 'launch' && (snap.phase === 'approaching' || snap.phase === 'braking'))
       snap.phase = 'cruising'
-    // The stop at Worcester is no station of the ride: for the passenger the train only stands.
+    // The stop at Allston is no station of the ride: for the passenger the train only stands.
     if (this.turning || this.stage === 'coastTurn') snap.phase = 'cruising'
     snap.distanceToNextStationM = snap.phase === 'dwelling' ? 0
       : this.onCoast ? this.coastRemaining : this.back ? this.portlandRoute.journeyDistance : 2 * rail.stop - rail.end - this.portlandRoute.journeyDistance
@@ -374,7 +371,7 @@ export class PortlandMotion extends Regular {
       const left = (goal - this.d) * sign,
         h = brake * dt,
         v = this.speedMs,
-        leg = north ? 'north' : 'worcester',
+        leg = north ? 'north' : 'west',
         // On return, brake before entering the tighter limit at Tower 1.
         limit = shore ? coastLimit(this.d + sign * v * dt, this.shoreTrack, sign) : this.back
           ? Math.min(portlandLimitMs(leg, this.d, true), portlandLimitMs(leg, this.d + sign * v * dt, true))

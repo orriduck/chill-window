@@ -62,7 +62,7 @@ export interface WorldSurfaceSample {
   steppe: number
   coast: number
   settlementDensity: number
-  /** The nearest leg, where both legs of the Portland route are in the world. The track of both counts as `worcester`. */
+  /** The nearest leg, where both legs of the Portland route are in the world. The track of both counts as `west`. */
   leg?: Leg
 }
 
@@ -325,17 +325,23 @@ export class UnifiedWorldSurface {
     return factor > 0 && !this.spline.bostonDeparture && (onSouthApproach(s) || isFreeCover(s)) ? 0 : factor
   }
 
+  /** How far the land of the region rises with a measured rail. */
+  private landLift(s: number, trackElev: number): number {
+    if (this.spline.portland) return this.spline.portland.lift(trackElev)
+    return this.spline.bostonDeparture ? 0 : evaluateSurveyLift(s)
+  }
+
   private stationHeight(y: number, wx: number, wz: number, proj: {
     s: number; lateralM: number; trackElev: number; tunnelFactor: number
     footX: number; footZ: number; viaductFactor: number
   }): number {
     const { s, lateralM, trackElev, tunnelFactor } = proj
     const route = this.spline.portland
-    if (route && (route.leg === 'north' || s < SOUTH_S - 1_250)) {
+    if (route && (route.leg === 'north' || route.coast || s < SOUTH_S - 1_250)) {
       // The west alignment uses the kit's exact x/z frame. Carry the MassGIS
       // disk up to the edge of the cut instead of blending through a synthetic ridge.
       const d = SOUTH_S - s
-      const dem = route.leg === 'worcester' && d < 9_900 ? stationKitTerrain('boston-south') : null
+      const dem = d < 9_900 && route.inYard(d) ? stationKitTerrain('boston-south') : null
       let land = y
       if (dem) {
         const blend = Math.min(1, (d - 1_250) / 200, (9_900 - d) / 1_300)
@@ -419,7 +425,7 @@ export class UnifiedWorldSurface {
   public ring0MaxS = 1440
   /** End of the fixed strip of land that each leg has at the switch. */
   private readonly stripScratch: [number, number] = [0, 0]
-  public readonly armEndS: Record<Leg, number> = { worcester: -Infinity, north: -Infinity }
+  public readonly armEndS: Record<Leg, number> = { west: -Infinity, north: -Infinity }
   public ring1CenterWX = 0
   public ring1CenterWZ = 0
   public ring2CenterWX = 0
@@ -508,7 +514,7 @@ export class UnifiedWorldSurface {
       this.other = null
       return
     }
-    const otherLeg = leg === 'north' ? 'worcester' : 'north'
+    const otherLeg = leg === 'north' ? 'west' : 'north'
     if (!this.cacheFits(this.other, focusS, otherLeg)) this.other = route.onLeg(otherLeg, () => this.buildCache(focusS))
   }
 
@@ -786,7 +792,7 @@ export class UnifiedWorldSurface {
     const lw = sampleLandformWeightsInto(proj.s, clampedLat, this.tmpLandformScratch)
     const corridorBlend = 1.0 - smoothstep(CORRIDOR_BLEND_INNER_M, CORRIDOR_BLEND_OUTER_M, absLat)
 
-    const lift = this.spline.bostonDeparture ? 0 : evaluateSurveyLift(proj.s)
+    const lift = this.landLift(proj.s, proj.trackElev)
     const macroY = applyRegionPlainMacro(
       evaluateMacroWorldHeight(
         wx,
@@ -837,15 +843,15 @@ export class UnifiedWorldSurface {
     const second = this.projectWorldXZToSplineInto(wx, wz, { ...own }, false, this.other!)
     const [west, north] = this.cache!.leg === 'north' ? [second, own] : [own, second]
     const on = (leg: Leg, proj: typeof own) => this.spline.portland!.onLeg(leg, () => this.evaluateSurfaceFromCorridorCoords(wx, wz, proj))
-    if (west.s <= this.forkS && north.s <= this.forkS) return { ...on('worcester', west), leg: 'worcester' }
+    if (west.s <= this.forkS && north.s <= this.forkS) return { ...on('west', west), leg: 'west' }
     const toWest = Math.hypot(wx - west.footX, wz - west.footZ), toNorth = Math.hypot(wx - north.footX, wz - north.footZ)
     const share = smoothstep(-FORK_JOIN, FORK_JOIN, (toNorth - toWest) / (toNorth + toWest + 1e-3))
-    if (share === 1) return { ...on('worcester', west), leg: 'worcester' }
+    if (share === 1) return { ...on('west', west), leg: 'west' }
     if (share === 0) return { ...on('north', north), leg: 'north' }
-    const a = on('worcester', west), b = on('north', north), near = toWest <= toNorth ? a : b
+    const a = on('west', west), b = on('north', north), near = toWest <= toNorth ? a : b
     const mix = (key: 'height' | 'macroY' | 'corridorY' | 'coast' | 'marsh' | 'riverForest' | 'steppe' | 'woodland' | 'mountain') => b[key] + (a[key] - b[key]) * share
     return {
-      ...near, leg: near === a ? 'worcester' : 'north', height: mix('height'), macroY: mix('macroY'), corridorY: mix('corridorY'),
+      ...near, leg: near === a ? 'west' : 'north', height: mix('height'), macroY: mix('macroY'), corridorY: mix('corridorY'),
       coast: mix('coast'), marsh: mix('marsh'), riverForest: mix('riverForest'), steppe: mix('steppe'), woodland: mix('woodland'), mountain: mix('mountain')
     }
   }
@@ -899,7 +905,7 @@ export class UnifiedWorldSurface {
     const lw = sampleLandformWeights(proj.s, clampedLat)
     const corridorBlend = 1.0 - smoothstep(CORRIDOR_BLEND_INNER_M, CORRIDOR_BLEND_OUTER_M, absLat)
 
-    const lift = this.spline.bostonDeparture ? 0 : evaluateSurveyLift(proj.s)
+    const lift = this.landLift(proj.s, proj.trackElev)
     const macroY = applyRegionPlainMacro(
       evaluateMacroWorldHeight(
         wx,
@@ -1080,13 +1086,13 @@ export class UnifiedWorldSurface {
     const north = key > NORTH_S / 2, s = north ? key - NORTH_S : key, shift = north ? NORTH_S : 0
     if (s <= forkS) {
       range[0] = min
-      range[1] = Math.max(max, armEndS.worcester, armEndS.north)
-    } else if ((north ? 'north' : 'worcester') === this.cache?.leg && max > forkS || !this.other) {
+      range[1] = Math.max(max, armEndS.west, armEndS.north)
+    } else if ((north ? 'north' : 'west') === this.cache?.leg && max > forkS || !this.other) {
       range[0] = min + shift
       range[1] = max + shift
     } else {
       range[0] = (min < forkS ? min : forkS) + shift
-      range[1] = armEndS[north ? 'north' : 'worcester'] + shift
+      range[1] = armEndS[north ? 'north' : 'west'] + shift
     }
     return range
   }

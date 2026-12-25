@@ -17,7 +17,7 @@ try {
   run('osmium', ['tags-filter', pbf, 'w/highway', 'w/man_made=bridge', 'w/railway=rail', 'w/barrier=fence,retaining_wall', 'w/building', '-o', join(temp, 'ways.pbf')])
   run('osmium', ['export', join(temp, 'ways.pbf'), '-f', 'geojsonseq', '-a', 'type,id', '-o', join(temp, 'west.geojsonl')])
   const path = Array.from({ length: 8401 }, (_, i) => {
-    const { x, z } = portlandGeometry.position('worcester', i)
+    const { x, z } = portlandGeometry.position('west', i)
     return [z, x]
   })
   writeFileSync(join(temp, 'west.json'), JSON.stringify(path))

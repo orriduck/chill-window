@@ -2,7 +2,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["shapely==2.2.0","numpy==2.5.5"]
 # ///
-"""Survey crossings and water near the Downeaster. Run after coast_ground.py."""
+"""Survey crossings and water near the Downeaster. Run after ground.py coast."""
 from collections import defaultdict
 import json
 import math

@@ -8,7 +8,7 @@ import { ForestLodSystem } from '../../world/ForestLodSystem'
 import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
 import { WorldSpline } from '../../world/WorldSpline'
 
-describe('the change of ends at Worcester', () => {
+describe('the change of ends at Allston', () => {
   const stopS = SOUTH_S - rail.stop, route = new PortlandRoute(), spline = new WorldSpline(stopS)
   let surface: UnifiedWorldSurface, rings: ConcentricTerrainSystem, forest: ForestLodSystem
 
@@ -19,7 +19,7 @@ describe('the change of ends at Worcester', () => {
     spline.recenterOriginImmediate(stopS)
     surface = new UnifiedWorldSurface(spline)
     surface.ensureCacheAround(stopS)
-    surface.armEndS.worcester = surface.armEndS.north = route.forkS + 780
+    surface.armEndS.west = surface.armEndS.north = route.forkS + 780
     rings = new ConcentricTerrainSystem(spline, surface, new THREE.MeshStandardMaterial())
     rings.rebuildAround(stopS, spline.sampleLocal(stopS).worldPos, stopS - 720, route.forkS)
     forest = new ForestLodSystem(spline, null, surface)
@@ -27,12 +27,12 @@ describe('the change of ends at Worcester', () => {
   }, 60_000)
 
   afterAll(() => {
-    route.leg = 'worcester'
+    route.leg = 'west'
     rings.dispose()
     forest.dispose()
   })
 
-  const onLeg = <T>(leg: 'worcester' | 'north', fn: () => T): T => {
+  const onLeg = <T>(leg: 'west' | 'north', fn: () => T): T => {
     route.leg = leg
     surface.ensureCacheAround(stopS)
     return fn()
@@ -41,13 +41,13 @@ describe('the change of ends at Worcester', () => {
   it('keeps the land, whichever leg the train is on', () => {
     const fork = spline.sampleLocal(route.forkS).worldPos, points = Array.from({ length: 900 }, (_, i) => [fork.x + (i % 30 - 15) * 97, fork.z + (Math.floor(i / 30) - 15) * 97])
     const land = () => points.map(([x, z]) => { const { height, leg } = surface.evaluateWorldSurface(x, z); return { height, leg } })
-    const before = onLeg('worcester', land)
+    const before = onLeg('west', land)
     expect(onLeg('north', land)).toEqual(before)
     expect(new Set(before.map(p => p.leg)).size).toBe(2)
   })
 
   it('puts the track of each leg on its own bed', () => {
-    for (const leg of ['worcester', 'north'] as const) for (const past of [5, 30, 60, 120, 300, 900]) {
+    for (const leg of ['west', 'north'] as const) for (const past of [5, 30, 60, 120, 300, 900]) {
       const p = onLeg(leg, () => spline.sampleWorldPosition(route.forkS + past)), land = surface.evaluateWorldSurface(p.x, p.z)
       expect(Math.abs(land.lateralM)).toBeLessThan(0.5)
       expect(p.y - land.height).toBeGreaterThan(0.2)
@@ -56,7 +56,7 @@ describe('the change of ends at Worcester', () => {
   })
 
   it('has trees beside both legs, on the ground, and plants none when the train changes ends', () => {
-    onLeg('worcester', () => undefined)
+    onLeg('west', () => undefined)
     const trees = () => JSON.stringify([...(forest as unknown as { sliceCache: Map<number, { totalTrees: number }> }).sliceCache].map(([key, slice]) => [key, slice.totalTrees]))
     const before = trees(), audit = forest.auditGroundContact()
     expect(audit.checkedTrees).toBeGreaterThan(200)
@@ -68,7 +68,7 @@ describe('the change of ends at Worcester', () => {
   }, 60_000)
 
   it('leaves no hole in the land when only one leg is near', () => {
-    for (const [leg, d] of [['north', 20_000], ['north', -95_063], ['worcester', 40_000]] as const) {
+    for (const [leg, d] of [['north', -20_000], ['north', -95_063], ['north', -150_000]] as const) {
       const line = new WorldSpline(SOUTH_S - d), s = SOUTH_S - d
       line.bostonDeparture = true
       line.portland = new PortlandRoute()

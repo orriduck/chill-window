@@ -121,7 +121,7 @@ function bake(site, elements) {
         continue
       }
       // The Framingham cut carries both directions of the Pike in the same grade-separated model.
-      if (['r2-lansdowne', 'r2-boston-landing'].includes(site.pack) && t.ref === 'I 90' && t.highway === 'motorway') continue
+      if (site.pack === 'r2-lansdowne' && t.ref === 'I 90' && t.highway === 'motorway') continue
       if (t.tunnel || Number(t.layer) < 0 || t.highway === 'construction' || t.indoor === 'yes') continue
       const kind = t.highway.replace('_link', '')
       if (ROAD_W[kind]) roads.push({ p, w: t.service === 'parking_aisle' ? 5.5 : ROAD_W[kind], bridge: Boolean(t.bridge), span: t.bridge && spec.spans?.[e.id], kind })

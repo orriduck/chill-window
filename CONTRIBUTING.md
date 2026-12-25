@@ -62,6 +62,7 @@ npm run test:ci                 # Only the core behaviour tests, as CI runs them
 npm run test:areas              # The core tests plus the groups of your changed files (`-- --list` only prints them)
 npm run test:changed            # Run only Vitest tests affected by current git changes
 npm run check:budgets           # Bundle, GLB, texture, asset-hash, interior GLB and station pack budgets
+npm run check:heights           # Rail height of every open leg against the real ground (`-- --fetch` reads that ground again)
 npm run check:packs             # Station pack gate: index present, files match hashes and sources, per-pack size cap
 npm run check:station-heroes    # Static GLB gate for Pack v2 sculpted hero stations: meshopt, 0 embedded images, sockets, Track 1/2 clearance and platform contact
 npm run packs:bake              # Bake content-hashed station packs (public/packs/) and print the size report

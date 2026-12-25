@@ -9,6 +9,9 @@ import { measureStation, stationTriangles } from '../../world/boston/portland/st
 import strips from '../../world/boston/portland/strips.json'
 import { stationRail } from '../../world/boston/portland/StationScenes'
 import { buildStation, type StationPlan } from '../../world/boston/portland/stationPlan'
+import { buildLineStructure } from '../../world/boston/portland/lineStructures'
+import { StationManager } from '../../stations/StationBuilder'
+import { WorldSpline } from '../../world/WorldSpline'
 import { sample } from '../support/sample'
 
 const plans = new URL('../../world/boston/portland/stationPlans/', import.meta.url)
@@ -17,7 +20,7 @@ const HALF_M = 1.66
 const TOP_M = 5.4
 
 describe('Boston–Portland stations', () => {
-  const sites = portlandStationSites.filter(site => site.pack !== 'r2-worcester-union')
+  const sites = portlandStationSites
   const audited = new Set([...sample(sites, 5), ...sites.filter(site => site.coast)])
   it.each([...audited].map(site => [site.pack!, site] as const))('%s stays clear of the running tracks, and its ditches and fences keep off every part', (pack, site) => {
     const plan = JSON.parse(readFileSync(new URL(`${pack}.json`, plans), 'utf8')) as StationPlan
@@ -65,25 +68,6 @@ describe('Boston–Portland stations', () => {
     // On a difference run: node tools/station-refs/portland/strips.mjs
     expect(measureStation(station, rows, first, Object.keys(strip.fence).map(Number))).toEqual(strip)
     for (const mesh of station.children as Mesh[]) mesh.geometry.dispose()
-  })
-
-  it('keeps both carriageways of the Pike and Lincoln Street open beneath Everett Street', () => {
-    const site = sites.find(s => s.pack === 'r2-boston-landing')!
-    const plan: StationPlan = JSON.parse(readFileSync(new URL('r2-boston-landing.json', plans), 'utf8'))
-    const { rows, first } = stationRail(site)
-    const scene = buildStation(site.pack!, plan, rows, first)
-    // OSM crossings in the station frame. Look both ways so a one-sided wall cannot pass.
-    for (const [x, z] of [[-145.5, -6.5], [-150.8, 10.2], [-157.7, 31]]) {
-      for (const sign of [-1, 1]) {
-        const through = new Raycaster(new Vector3(x - sign * 10, 2, z - sign * 1.8), new Vector3(sign, 0, sign * .18).normalize(), 0, 20)
-        expect(through.intersectObject(scene).length, `road at ${x}, ${z}`).toBe(0)
-      }
-      const up = new Raycaster(new Vector3(x, 0, z), new Vector3(0, 1, 0))
-      expect(up.intersectObject(scene)[0]?.distance).toBeGreaterThan(5.6)
-      const down = new Raycaster(new Vector3(x, 10, z), new Vector3(0, -1, 0))
-      expect(down.intersectObject(scene)[0]?.distance).toBeCloseTo(3.31, 1)
-    }
-    for (const mesh of scene.children as Mesh[]) mesh.geometry.dispose()
   })
 
   it('connects the Freeport crossing to the high platform by steps and a continuous ramp', () => {
@@ -146,6 +130,17 @@ describe('Boston–Portland stations', () => {
       if (i) expect(p.slice(0, 2).concat(p.slice(-2))).toEqual(bays[i - 1].p.slice(2, 6))
       for (let k = 0; k < p.length; k += 2) expect(toRail(rows, p[k], p[k + 1], 0)[1]).toBeLessThan(-12.2)
     }
+  })
+
+  it('keeps the railings of a bridge straight and hangs no station board on it', () => {
+    const bridge = buildLineStructure('north-0', 5000, { at: 454, span: 70 }, false), points = () => {
+      const out: number[] = []
+      bridge.traverse(o => { if (o instanceof Mesh) out.push(...o.geometry.getAttribute('position').array) })
+      return out
+    }
+    const before = points()
+    new StationManager(new WorldSpline(), null).bindHeroStationGlb('north-0', bridge)
+    expect(points()).toEqual(before)
   })
 })
 
