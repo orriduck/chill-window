@@ -5,13 +5,14 @@
  */
 import { readFileSync, existsSync } from 'node:fs'
 import { loadSourceModules } from '../../../scripts/lib/ssr.mjs'
+import { loadStationRoadGraph } from '../../station-packs/bakeGlb.mjs'
 import { clearanceSweep } from '../../station-packs/clearance.mjs'
 
 const MODULES = {
   open: '/src/world/openStations.ts', net: '/src/world/GlobalRailNetwork.ts', map: '/src/ui/worldMapData.ts', splines: '/src/world/WorldSpline.ts',
   surfaces: '/src/world/UnifiedWorldSurface.ts', scape: '/src/world/legScape.ts', towns: '/src/world/stations/LegTowns.ts', roads: '/src/world/stations/legRoads.ts',
   crossings: '/src/world/crossings.ts', structures: '/src/world/regions/LegStructures.ts', kits: '/src/world/stations/stationKits.ts',
-  real: '/src/world/realTrack.ts', deltas: '/src/generated/realTrackLines.ts', geometry: '/src/world/stations/StationKitGeometry.ts',
+  second: '/src/world/secondTrack.ts', real: '/src/world/realTrack.ts', deltas: '/src/generated/realTrackLines.ts', geometry: '/src/world/stations/StationKitGeometry.ts',
   service: '/src/world/boston/BostonService.ts', route: '/src/world/boston/portland/route.ts', rail: '/src/world/boston/portland/geometry.ts', branch: '/src/world/boston/portland/towns.ts'
 }
 
@@ -25,17 +26,29 @@ const COVERED_M = 0.05
 const HANGS_M = 1.2
 const STEEP = 0.4
 const HOUSE_FOOT_M = 1.6
-const HOUSE_SUNK_M = 2.5
+/** So much of its height may stand in a slope. */
+const HOUSE_SUNK = 0.7
 const HOUSE_IN_STREET_M = 1
 /** Between two rows of the land, near the line. */
 const LAND_STEP_M = 6
 const LAND_STEP_REACH_M = 110
+/** Where the line curls, a stretch farther on than this lies beside this one, with land of its own. */
+const OTHER_STRETCH_M = 1_000
+const SEAM_STEP_M = 32
+/** The land beside a bridge or an underpass is a wall. */
+const WALL_M = 14
+/** The bed hides what lies under it. */
+const BED_M = [-8.5, 12.7]
+/** A street comes down from its bridge within this distance. */
+const RAMP_M = 10
+/** The streets of a station reach so far from its stop. */
+const STATION_M = 11_500
 const BESIDE_LINE_M = 30
 /** Less room than this under the rail is a bank and no bridge. */
 const OPEN_UNDER_M = 1.5
 const GAP_M = [3, 60]
-const JOIN_M = 2
-/** Farm tracks and footpaths really do end in a field. */
+const JOIN_M = 3
+/** Service roads, footpaths and farm tracks really do end in a yard or a field. */
 const PATH_CLASS = 8
 /** Suspects of one kind this near to each other are one place. */
 const SAME_PLACE_M = 45
@@ -48,7 +61,8 @@ export const KINDS = {
   'thing-in-train': { weight: 60, most: 6, size: 'm of the line' },
   'land-over-rail': { weight: 40, most: 30, size: 'm of the line' },
   'land-step': { weight: 6, most: 20, size: 'm high' },
-  'bridge-as-bank': { weight: 2, most: 60, size: 'm long' },
+  'land-seam': { weight: 4, most: 20, size: 'm high' },
+  'bridge-as-bank': { weight: 1.2, most: 60, size: 'm long' },
   'street-cut-by-line': { weight: 4, most: 20, size: 'm wide' },
   'bridge-end-in-air': { weight: 12, most: 10, size: 'm high' },
   'street-in-air': { weight: 10, most: 10, size: 'm high' },
@@ -108,15 +122,24 @@ export function latLonOf({ m }, leg, s, right) {
   return { lat: lat - (Math.sin(bearing) * right) / 111_195, lon: lon + (Math.cos(bearing) * right) / 111_195 / k, bearing }
 }
 
+/** A saved ride of the game that stands at `s` of a leg past Boston, as src/stations/PortlandMotion.ts takes it back. */
+export function savedRideAt({ m: { net, service } }, leg, s) {
+  if (!leg.branch) return null
+  const [stage, next] = { 'boston-south': ['north', service.PORTLAND], 'portland-me': ['coast', service.FREEPORT], freeport: ['extension', service.BRUNSWICK] }[leg.from]
+  const d = leg.branch.d(Math.min(leg.toS, Math.max(leg.fromS, s)))
+  return { routeM: service.SOUTH_S - d - net.sceneryShift(service.SOUTH_S), route: 'allston-reading-ptc-v1', stage, d, direction: -1, carry: 0, next, phase: 'cruising', speedMs: 5, dwell: 0, hold: false }
+}
+
 /** Every suspicious place of a leg, the worst first: `{ kind, s, km, right, size, what, score, count }`. */
 export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = Infinity } = {}) {
-  const { WorldSpline, evaluateTrack2LateralOffset, computeTunnelFactor } = m.splines, spline = new WorldSpline(leg.fromS + 1)
+  const { WorldSpline, computeTunnelFactor } = m.splines, spline = new WorldSpline(leg.fromS + 1)
   if (leg.branch) {
     spline.bostonDeparture = true
     spline.portland = new m.route.PortlandRoute()
     spline.portland.leg = leg.branch.leg
   }
   const surface = new m.surfaces.UnifiedWorldSurface(spline), found = [], legKey = leg.branch?.leg
+  let tileS = 0
   const add = (kind, s, right, size, what) => {
     const km = leg.fromStop(s)
     if (s < leg.fromS || s > leg.toS || km < fromM || km > toM || Math.abs(right) > reachM) return
@@ -137,16 +160,19 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
   towns.load(middle.line, middle.toGame)
   while (!towns.houses) await new Promise((r) => setTimeout(r, 5))
 
-  const tunnel = (s) => (spline.portland ? spline.portland.tunnel(s) : computeTunnelFactor(s)), track2 = (s) => evaluateTrack2LateralOffset(s)
-  const streets = streetIndex(towns.roads?.roads ?? [], towns.crossings)
+  const tunnel = (s) => (spline.portland ? spline.portland.tunnel(s) : computeTunnelFactor(s))
+  // Past Boston the game draws one track.
+  const track2 = (s) => (leg.branch ? 0 : m.second.secondTrackAt(spline, s)?.m ?? 0)
+  const zero = leg.fromS - leg.fromStop(leg.fromS), first = Math.max(leg.fromS, zero + fromM), last = Math.min(leg.toS, zero + toM)
+  const streets = streetIndex(towns.roads?.roads ?? [], towns.crossings, stationStreets())
   // A rider sees no fault under a mountain.
   const open = (s) => [-15, 0, 15].every((d) => tunnel(s + d) <= 0)
 
   const bridges = leg.branch ? [] : m.structures.bridgesWithoutOpening(leg.spec).map(([a, b]) => [leg.spec.startS + a, leg.spec.startS + b])
-  const zero = leg.fromS - leg.fromStop(leg.fromS), first = Math.max(leg.fromS, zero + fromM), last = Math.min(leg.toS, zero + toM)
   for (let k = Math.max(0, Math.floor((first - baseS) / TILE_M)); k * TILE_M + baseS < last; k++) {
     const from = k * TILE_M, start = baseS + from
-    goTo(start + TILE_M / 2)
+    tileS = start + TILE_M / 2
+    goTo(tileS)
     const ground = m.roads.roadGround(surface, legKey)
     land(start)
     const tile = towns.start(k, baseS)
@@ -173,6 +199,7 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
       for (let d = a; d <= b; d += 4) under.push(spline.sampleLocal(d).worldPos.y - rowY(d, 0))
       if (Math.max(...under) < OPEN_UNDER_M) add('bridge-as-bank', s, 0, b - a, `a mapped bridge of the line, ${Math.round(b - a)} m long, stands on solid land: no street or water is drawn under it`)
     }
+    seams(start)
     let before = null
     const lats = m.splines.TERRAIN_LATERAL_OFFSETS.filter((l) => Math.abs(l) < LAND_STEP_REACH_M && Math.abs(l) > 8)
     for (let s = Math.ceil(start / ROW_M) * ROW_M; s < start + TILE_M; s += ROW_M) {
@@ -185,10 +212,44 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
       const row = lats.map((l) => rowY(s, l))
       row.forEach((y, i) => {
         if (!Number.isFinite(y)) add('land-step', s, lats[i], LAND_STEP_M, 'a hole in the land')
-        else if (before && Math.abs(y - before[i]) > LAND_STEP_M) add('land-step', s, lats[i], Math.abs(y - before[i]), `the land jumps by ${Math.abs(y - before[i]).toFixed(1)} m in ${ROW_M} m along the line`)
+        else if (before && Math.abs(y - before[i]) > LAND_STEP_M && !streets.atCrossing(s - baseS, lats[i])) add('land-step', s, lats[i], Math.abs(y - before[i]), `the land jumps by ${Math.abs(y - before[i]).toFixed(1)} m in ${ROW_M} m along the line`)
       })
       before = row
     }
+  }
+
+  /** Two stretches of the line give the land between them two heights. */
+  function seams(start) {
+    for (let s = start; s < start + TILE_M; s += SEAM_STEP_M) for (const side of [-1, 1]) {
+      let before = null
+      for (let lat = 120; lat <= reachM; lat += SEAM_STEP_M / 2) {
+        const p = spline.sampleLocal(s), land = surface.evaluateWorldSurface(p.worldPos.x - p.flatLeft.x * lat * side, p.worldPos.z - p.flatLeft.z * lat * side)
+        const jump = before && Math.abs(land.height - before.height)
+        if (jump > LAND_STEP_M && Math.abs(land.nearestS - before.nearestS) > OTHER_STRETCH_M) add('land-seam', s, lat * side, jump, `the land falls ${jump.toFixed(0)} m where it meets the land of km ${(leg.fromStop(land.nearestS) / 1000).toFixed(1)}`)
+        if (Math.abs(land.nearestS - s) > OTHER_STRETCH_M) break
+        before = land
+      }
+    }
+  }
+
+  /** The streets that the kits of the two stations draw, in metres along the line and to its right. */
+  function stationStreets() {
+    if (leg.branch) return []
+    return [[leg.from, leg.fromS], [leg.to, leg.toS]].flatMap(([id, stopS]) => {
+      const file = `public/stations/${id}.json`
+      if (!existsSync(file) || Math.max(leg.fromS, stopS - STATION_M) > last || Math.min(leg.toS, stopS + STATION_M) < first) return []
+      goTo(stopS)
+      const pose = surface.getStopWorldPos()(stopS), kit = JSON.parse(readFileSync(file, 'utf8')), out = []
+      for (const row of [...(loadStationRoadGraph(id)?.edges ?? []), ...kit.roads]) {
+        const { cls, halfWidthM: halfM, coordOffset } = m.geometry.decodeKitRoad(row), points = []
+        for (let i = coordOffset; i + 1 < row.length; i += 2) {
+          const a = row[i] / 10, l = row[i + 1] / 10, at = near(pose.x + pose.fx * a + pose.lx * l, pose.z + pose.fz * a + pose.lz * l)
+          points.push([at.nearestS - baseS, at.lateralM])
+        }
+        if (points.some(([, r]) => Math.abs(r) < reachM)) out.push({ cls, halfM, points })
+      }
+      return out
+    })
   }
 
   function clearance(start, meshes, anchor) {
@@ -202,7 +263,7 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
     const sweep = clearanceSweep({ main, second })
     for (const mesh of meshes) for (const h of sweep({ pos: mesh.geometry.attributes.position.array, idx: mesh.geometry.index.array })) {
       if (!open(h.d)) continue
-      const thing = mesh.name.startsWith('LegTowns') ? 'a house' : mesh.name.startsWith('LegRoads') ? 'a street, bridge or its furniture' : 'water'
+      const thing = mesh.name.startsWith('LegTowns') ? 'a house' : !mesh.name.startsWith('LegRoads') ? 'water' : h.y1 < 1 ? 'the edge of a street' : 'a pier, wall or mast of a street'
       add('thing-in-train', h.d, h.track === 'main' ? 0 : track2(h.d), 2, `${thing} stands ${h.y0.toFixed(1)} to ${h.y1.toFixed(1)} m over the ${h.track === 'main' ? 'left' : 'right'} rail, where the train passes`)
     }
   }
@@ -222,13 +283,13 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
       }
       const [x, y, z] = [0, 1, 2].map((i) => (p[0][i] + p[1][i] + p[2][i]) / 3), g = ground(x, z)
       if (g === -Infinity) continue
-      const { nearestS: s, lateralM: right } = surface.projectAt?.(x, z) ?? near(x, z), over = y - g
-      if (Math.abs(right) > reachM) continue
+      const { nearestS: s, lateralM: right } = near(x, z), over = y - g
+      if (Math.abs(right) > reachM || Math.abs(s - tileS) > TILE_M) continue
       const [a, b] = [1, 2].map((i) => p[i].map((c, q) => c - p[0][q])), nx = a[1] * b[2] - a[2] * b[1], ny = a[2] * b[0] - a[0] * b[2], nz = a[0] * b[1] - a[1] * b[0]
       const area = Math.abs(ny) / 2, grade = Math.hypot(nx, nz) / (Math.abs(ny) || 1e-9), rise = Math.max(...p.map((q) => q[1])) - Math.min(...p.map((q) => q[1]))
       if (area < 0.3) continue
       const river = surface.riverNear?.(x, z), lake = leg.branch ? 0.8 : m.scape.legWaterY(s)
-      if (over < -COVERED_M) add('street-under-land', s, right, area, `a street of class ${cls} lies up to ${(-over).toFixed(1)} m under the land`)
+      if (over < -COVERED_M && (right < BED_M[0] || right > BED_M[1])) add('street-under-land', s, right, area, `a street of class ${cls} lies up to ${(-over).toFixed(1)} m under the land`)
       else if (over > HANGS_M && !(river && river.out < 12) && !streets.onDeck(s - baseS, right)) add('street-in-air', s, right, over, `a street of class ${cls} hangs ${over.toFixed(1)} m over the land`)
       if (y < Math.max(lake, river && river.out < -1 ? river.y : -Infinity) + 0.05) add('street-in-water', s, right, area, `a street of class ${cls} lies in the water`)
       if (grade > STEEP && rise > 1) add('street-too-steep', s, right, rise, `a street of class ${cls} climbs ${Math.round(grade * 100)} %`)
@@ -264,12 +325,14 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
     for (const h of towns.houses) {
       if (h.past < from || h.past >= from + TILE_M || !h.lengthM || Math.abs(h.lateralM) > reachM) continue
       const at = towns.standHouse(h, baseS), s = baseS + h.past
-      if (!at) continue
+      if (!at || !Number.isFinite(at.base)) continue
       const corners = [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => [at.x + (at.ux * a * h.lengthM - at.uz * b * h.widthM) / 2, at.z + (at.uz * a * h.lengthM + at.ux * b * h.widthM) / 2])
+      // A house on a seam of the land says no more than the seam.
+      if (corners.some(([x, z]) => Math.abs(near(x, z).nearestS - s) > OTHER_STRETCH_M)) continue
       const land = corners.map(([x, z]) => ground(x, z)).filter(Number.isFinite), size = `${Math.round(h.lengthM)} x ${Math.round(h.widthM)} m house`
       const gap = at.base - HOUSE_FOOT_M - Math.min(...land), sunk = Math.max(...land) - at.top
       if (gap > 0.2) add('house-in-air', s, h.lateralM, gap, `a corner of a ${size} hangs ${gap.toFixed(1)} m over the land`)
-      if (sunk > HOUSE_SUNK_M && sunk > h.heightM * 0.5) add('house-in-land', s, h.lateralM, sunk, `the land covers ${sunk.toFixed(1)} m of a ${size}`)
+      if (sunk > h.heightM * HOUSE_SUNK) add('house-in-land', s, h.lateralM, sunk, `the land covers ${sunk.toFixed(1)} m of a ${size}`)
       const lake = leg.branch ? -Infinity : m.scape.legWaterY(s)
       const wet = corners.slice(1).filter(([x, z], i) => (surface.riverNear(x, z)?.out ?? 1) < -0.5 || land[i + 1] < lake - 0.2).length
       if (wet) add('house-in-water', s, h.lateralM, wet, `${wet} of 4 corners of a ${size} stand in the water`)
@@ -285,8 +348,15 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
       if (c.kind !== 'over' || c.points[c.mid].past < from || c.points[c.mid].past >= from + TILE_M) continue
       for (const [end, i] of [c.lo, c.hi].entries()) {
         if (c.stairs[end]) continue
-        const p = c.points[i], { x, z } = world(p.past, p.lat), y = spline.sampleLocal(baseS + p.past).worldPos.y + p.h, over = y - ground(x, z)
-        if (Number.isFinite(over) && over > 2.5) add('bridge-end-in-air', baseS + p.past, p.lat, over, `a bridge of class ${c.cls} over the line ends ${over.toFixed(1)} m over the land`)
+        const out = end ? c.points.slice(i) : c.points.slice(0, i + 1).reverse(), p = out[0], y = spline.sampleLocal(baseS + p.past).worldPos.y + p.h
+        let run = 0, land = -Infinity
+        for (const [past, right, step] of walk(out.map((q) => [q.past, q.lat]), 2)) {
+          if ((run += step) > RAMP_M) break
+          const { x, z } = world(past, right)
+          land = Math.max(land, ground(x, z))
+        }
+        const over = y - land
+        if (Number.isFinite(over) && over > 2.5) add('bridge-end-in-air', baseS + p.past, p.lat, over, `a bridge of class ${c.cls} over the line ends ${over.toFixed(1)} m over the land behind it`)
       }
     }
   }
@@ -335,9 +405,9 @@ const toSegment = ([x, y], [ax, ay], [bx, by]) => {
 }
 
 /** The streets of a leg and their crossings with the line, in metres along the line and to its right. */
-function streetIndex(roads, crossings) {
+function streetIndex(roads, crossings, station) {
   const CELL = 40, cells = new Map(), decks = []
-  const ways = [...roads.map((r) => ({ ...r, own: r })), ...crossings.filter((c) => c.kind !== 'water').map((c) => ({ cls: c.cls, halfM: c.halfM, points: c.points.map((p) => [p.past, p.lat]) }))]
+  const ways = [...roads.map((r) => ({ ...r, own: r })), ...station.map((r) => ({ ...r, station: true })), ...crossings.filter((c) => c.kind !== 'water').map((c) => ({ cls: c.cls, halfM: c.halfM, points: c.points.map((p) => [p.past, p.lat]) }))]
   for (const way of ways) for (let i = 1; i < way.points.length; i++) {
     const a = way.points[i - 1], b = way.points[i], r = way.halfM + JOIN_M
     for (let x = Math.floor((Math.min(a[0], b[0]) - r) / CELL); x <= Math.floor((Math.max(a[0], b[0]) + r) / CELL); x++) for (let y = Math.floor((Math.min(a[1], b[1]) - r) / CELL); y <= Math.floor((Math.max(a[1], b[1]) + r) / CELL); y++) {
@@ -351,6 +421,7 @@ function streetIndex(roads, crossings) {
   decks.sort((a, b) => a.c.from - b.c.from)
   return {
     onDeck: (past, right) => decks.some(({ c, points }) => past > c.from - 30 && past < c.to + 30 && points.some((p, i) => i > 0 && toSegment([past, right], points[i - 1], p) < c.halfM + 10)),
+    atCrossing: (past, right) => crossings.some((c) => past > c.from - 30 && past < c.to + 30 && c.points.some((p, i) => i > 0 && toSegment([past, right], [c.points[i - 1].past, c.points[i - 1].lat], [p.past, p.lat]) < c.halfM + WALL_M)),
     /** The street that reaches farthest into a house. */
     under(h) {
       const cos = Math.cos(h.turn), sin = Math.sin(h.turn), reach = Math.hypot(h.lengthM, h.widthM) / 2, seen = new Set()
@@ -359,7 +430,7 @@ function streetIndex(roads, crossings) {
         if (seen.has(item)) continue
         seen.add(item)
         const [way, a, b] = item
-        if (way.cls >= PATH_CLASS) continue
+        if (way.cls > 10 || way.station) continue
         // In the frame of the house: how far the middle of the street stays from its walls, below 0 inside.
         for (const [px, py] of walk([a, b], 1)) {
           const u = Math.abs((px - h.past) * cos + (py - h.lateralM) * sin) - h.lengthM / 2, v = Math.abs((py - h.lateralM) * cos - (px - h.past) * sin) - h.widthM / 2

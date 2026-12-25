@@ -3,11 +3,12 @@
  * Finds the places of a station or of the open line that are probably wrong, and shows each one beside a satellite picture of the same spot.
  *
  * usage: node tools/station-refs/suspects.mjs KIT_ID [--reach METRES] [--at ALONG,LEFT ...] [options]
- *        node tools/station-refs/suspects.mjs --line FROM_STATION|all [--from KM] [--to KM] [--reach METRES] [--at KM,LEFT ...] [--jobs N] [--json FILE] [options]
+ *        node tools/station-refs/suspects.mjs --line FROM_STATION|all [--from KM] [--to KM] [--reach METRES] [--at KM,LEFT ...] [--each N] [--jobs N] [--json FILE] [options]
  * options: [--kind KIND] [--limit N] [--sheet DIR] [--open N] [--half METRES] [--port N]
  *
  * `--at` shows places of your own instead of the suspects, `--half` sets how much ground a picture shows. It prints one row per suspect: number, kind, metres along and left of the stop, latitude and longitude, what it is.
  * `--line` rides the open legs from stop to stop (lib/openLine.mjs) and prints the worst places first, with their kilometre from the first stop of the leg.
+ * `--each N` keeps the worst N of each kind.
  * With --sheet and --open it needs a fresh `npm run build`. Each picture of --sheet shows the game from above, the game from the side (on the open line: from the
  * train), and the satellite view, the first and the last north up and in one scale. The pictures are for the eye only: write them outside the repository.
  * `--open N` stands at place N of the list in a muted browser window, until you close it.
@@ -79,7 +80,7 @@ async function look(list) {
 
 /** The open legs, each in a process of its own: a leg takes up to 40 s. */
 async function openLine() {
-  const { openWorld, inspectLeg, latLonOf, KINDS } = await import('./lib/openLine.mjs'), t0 = performance.now(), one = option('leg-part')
+  const { openWorld, inspectLeg, latLonOf, savedRideAt, KINDS } = await import('./lib/openLine.mjs'), t0 = performance.now(), one = option('leg-part')
   const world = await openWorld(), legs = world.legs.filter((l) => line === 'all' || l.from === line)
   if (!legs.length) throw new Error(`No open leg starts at ${line}. Known: ${world.legs.map((l) => l.from).join(', ')}`)
   const range = { reachM: Number(option('reach', 600)), fromM: Number(option('from', 0)) * 1_000, toM: Number(option('to', 1e6)) * 1_000 }
@@ -110,15 +111,19 @@ async function openLine() {
   await world.close()
   const side = (f) => (Math.abs(f.right) < 0.5 ? 'on the line' : `${Math.abs(Math.round(f.right))} m ${f.right > 0 ? 'right' : 'left'}`), unit = (f) => KINDS[f.kind]?.size ?? ''
   const row = (f, i) => `${String(i + 1).padStart(3)}  ${f.leg.id}  km ${(f.km / 1000).toFixed(2)}  ${side(f)}  ${f.kind}  ${f.size.toFixed(1)} ${unit(f)}  ${f.lat.toFixed(5)},${f.lon.toFixed(5)}  ${f.what}`
-  found.slice(0, limit).forEach((f, i) => console.log(row(f, i)))
+  const each = Number(option('each', Infinity)), shown = found.filter((f, i) => !Number.isFinite(each) || found.slice(0, i).filter((o) => o.kind === f.kind).length < each)
+  shown.slice(0, limit).forEach((f, i) => console.log(row(f, i)))
   const kinds = Object.keys(KINDS).filter((k) => found.some((f) => f.kind === k))
   if (!places.length) console.table(Object.fromEntries([...legs.map((l) => [l.id, found.filter((f) => f.leg === l)]), ['all', found]].map(([name, rows]) => [name, Object.fromEntries([...kinds.map((k) => [k, rows.filter((f) => f.kind === k).length]), ['all', rows.length]])])))
   console.log(`${found.length} suspects on ${legs.length} open legs in ${Math.round((performance.now() - t0) / 1000)} s`)
   if (option('json')) writeFileSync(option('json'), JSON.stringify(found.map(({ leg, s, km, right, bearing, ...f }) => ({ leg: leg.id, km: Number((km / 1000).toFixed(3)), right: Math.round(right), routeM: Math.round(s), ...f })), null, 1))
-  await look(found.map((f) => ({
-    name: f.leg.from, text: `${f.leg.id}  km ${(f.km / 1000).toFixed(2)}  ${side(f)}  ${f.kind}  ${f.what}`, s: f.s - BEHIND_M, base: BEHIND_M, at: [0, -f.right], lat: f.lat, lon: f.lon, bearing: f.bearing, own: null, fromTrain: true,
-    ride: f.leg.branch && { leg: f.leg.branch.leg, d: f.leg.branch.d(f.s - BEHIND_M) }
-  })))
+  await look(shown.map((f) => {
+    const s = f.leg.branch ? Math.max(f.leg.fromS, f.s - BEHIND_M) : f.s - BEHIND_M
+    return {
+      name: f.leg.from, text: `${f.leg.id}  km ${(f.km / 1000).toFixed(2)}  ${side(f)}  ${f.kind}  ${f.what}`, s, base: f.s - s, at: [0, -f.right], lat: f.lat, lon: f.lon, bearing: f.bearing, own: null, fromTrain: true,
+      ride: savedRideAt(world, f.leg, s)
+    }
+  }))
 }
 
 /** Rows of one piece of a leg from a process of its own. */
@@ -225,10 +230,11 @@ async function satellite({ lat, lon }, px) {
 }
 
 /** The route past Boston is not on the world loop: the game starts there from a saved ride. */
-const rideOf = (spot) => ({
-  routeDistanceM: spot.ride ? spot.s : 0, visitedStationIds: [spot.ride ? 'boston-south' : 'zurich-hb'], backgroundTrack: null,
-  ...(spot.ride && { boston: { route: 'allston-reading-ptc-v1', stage: spot.ride.leg, d: spot.ride.d, direction: -1, carry: 0, next: 164, phase: 'cruising', speedMs: 5, dwell: 0, hold: false } })
-})
+function rideOf({ ride }) {
+  if (!ride) return { routeDistanceM: 0, visitedStationIds: ['zurich-hb'], backgroundTrack: null }
+  const { routeM, ...boston } = ride
+  return { routeDistanceM: routeM, visitedStationIds: ['boston-south'], backgroundTrack: null, boston }
+}
 
 /** Pictures of places, or a window at the first one that stays until you close it. */
 async function show(list, stay) {
@@ -244,8 +250,10 @@ async function show(list, stay) {
       await page.goto(`${preview.url}&debugCamera=1&stations=all`)
       await page.waitForFunction(() => Boolean(window.__CHILL_WINDOW_ENGINE__ && window.__chillDebug && document.querySelector('.hud-shell')), null, { timeout: 180_000 })
       await page.addStyleTag({ content: '.loading-screen,.hud-shell{display:none!important}' })
+      if (spot.ride && !await page.evaluate((s) => Math.abs(window.__CHILL_WINDOW_ENGINE__.getMotionDiagnostics().s - s) < 100, spot.s)) throw new Error('The game did not take the saved ride')
     }
-    for (const [i, spot] of list.entries()) {
+    // Along the line, so that the game loads each stretch once.
+    for (const [i, spot] of [...list.entries()].sort(([, a], [, b]) => a.s - b.s)) {
       if (!page || spot.ride) await start(spot)
       const shots = []
       for (const side of stay ? [true] : [false, true]) {
