@@ -1149,8 +1149,12 @@ export class StationSurroundingsSystem {
       const rawRing = mesh.userData?.ring
       const ring: KitMeshGroup = rawRing === 'A' || rawRing === 'B' || rawRing === 'Bfar' || rawRing === 'C' || rawRing === 'D' || rawRing === 'roads' ? rawRing : 'A'
       const isInst = mesh instanceof THREE.InstancedMesh
+      const propKind = mesh.userData?.prop
+      const isSignal = propKind === 'signals' || propKind === 'signalMasts' || mesh.name.endsWith('_signals') || mesh.name.endsWith('_signalMasts')
       const targetMat = isInst
-        ? this.mats.props
+        ? isSignal
+          ? this.mats.signalProps
+          : this.mats.props
         : ring === 'roads'
           ? this.mats.road
           : ring === 'B'

@@ -500,7 +500,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     if (!addFootway(footway, kit, streets, placements, blocked)) throw new Error('Review stale or obstructed footway for ' + id)
   }
 
-  const props = { lamps: [], cars: [], bollards: [], signals: [] }
+  const props = { lamps: [], cars: [], bollards: [], signals: [], signalMasts: [] }
   drain(geomMod.buildStreetProps(kit, placer, below, props, { roadGraph: compiledRoadGraph }))
 
   const ringC = geomMod.newAcc()
@@ -564,7 +564,8 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     ['lamps', geos.lamp, props.lamps],
     ['cars', geos.car, props.cars],
     ['bollards', geos.bollard, props.bollards],
-    ['signals', geos.signal, props.signals]
+    ['signals', geos.signal, props.signals],
+    ['signalMasts', geos.signalMast, props.signalMasts]
   ]) {
     const n = list.length / 4
     propCounts[kind] = n

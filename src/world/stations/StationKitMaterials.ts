@@ -3,7 +3,7 @@ import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../../atmosphere/seasonalS
 import { BALLAST_BUMP, ballastSurface, bedSurfaceNode, sleeperCoverage } from '../trackBedPattern'
 import { SLEEPER_PATTERN_COLOUR } from '../trackGeometry'
 import { GROUND_PBR_SPECS, getLoadedGroundPbr, groundSurfaceNodes, planarXzNormalWorld } from '../../core/groundPbr'
-import { abs, attribute, cameraPosition, color, dot, float, floor, fract, fwidth, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, positionLocal, positionWorld, screenCoordinate, sin, smoothstep, step, texture, time, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { abs, attribute, cameraPosition, color, dot, float, floor, fract, fwidth, instanceIndex, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, positionLocal, positionWorld, screenCoordinate, sin, smoothstep, step, texture, time, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { getSharedTslNoiseTexture, tslFbm3 } from '../../core/tslNoise'
 import { INTERIOR_FACES, INTERIOR_VARIANTS, createFacadeInteriorAtlas } from './facadeInteriorAtlas'
 import { APARTMENT_VARIANTS, APARTMENT_MAX_LEVELS, FACADE_STYLES, ARCH_STYLE, EDGE_CONCRETE_CODE, EDGE_HEDGE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, PAD_EDGE_SPAN, RAIL_BED_CODE, RAIL_STEEL_CODE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
@@ -427,7 +427,8 @@ export function createStationKitMaterials(
   const laneLine = step(dLane, 0.07).mul(inner).mul(dash).max(centre)
   const edgeLine = step(aAbs.sub(mix(halfW.sub(0.45), paved, hardShoulder)).abs(), 0.07)
   const markLine = major.mul(laneLine.max(edgeLine))
-  const zebra = isZebra.mul(step(fract(rAcross.div(1.1)), 0.5))
+  // Add +0.25 phase so the stripe pattern is symmetric around rAcross=0 (avoids half-pitch shift if crossing strips meet).
+  const zebra = isZebra.mul(step(fract(rAcross.div(1.1).add(0.25)), 0.5))
   const isTrack = step(10.5, cls).mul(isStreet)
   const gutter = isStreet.mul(float(1).sub(isTrack)).mul(float(1).sub(isJunction)).mul(smoothstep(halfW.sub(0.5), halfW, aAbs))
   const pavers = isStreet.mul(step(6.5, cls)).mul(step(cls, 8.5))
@@ -689,6 +690,7 @@ export function createStationKitMaterials(
   props.roughnessNode = float(0.35).add(propGrain.mul(0.4)).sub(uWetness.mul(0.2))
   props.maskNode = ditherMask(uReveal)
   // Simple shader-driven red/amber/green phase cycling for intersection signals (0 extra PointLights, 0 CPU ticks).
+  // Hash per instanceIndex so every pixel and lens on one signal head shares a single steady phase.
   const signalProps = new THREE.MeshStandardNodeMaterial({ roughness: 0.45, metalness: 0.25 })
   signalProps.name = 'StationKitSignals'
   const sigCol = attribute('color', 'vec3')
@@ -696,15 +698,15 @@ export function createStationKitMaterials(
   const isAmberLens = step(0.75, sigCol.x).mul(step(0.55, sigCol.y)).mul(step(sigCol.z, 0.3))
   const isGreenLens = step(sigCol.x, 0.3).mul(step(0.7, sigCol.y)).mul(step(0.2, sigCol.z))
   const isAnyLens = isRedLens.max(isAmberLens).max(isGreenLens)
-  const sigPhase = fract(time.div(18).add(fract(sin(positionWorld.x.mul(0.11).add(positionWorld.z.mul(0.17))).mul(43758.5453))))
+  const sigPhase = fract(time.div(18).add(fract(sin(float(instanceIndex).mul(12.9898)).mul(43758.5453))))
   const greenOn = step(sigPhase, 0.44)
   const amberOn = step(0.44, sigPhase).mul(step(sigPhase, 0.56))
   const redOn = step(0.56, sigPhase)
-  const lensGain = mix(float(0.15), float(1.0), isRedLens.mul(redOn).add(isAmberLens.mul(amberOn)).add(isGreenLens.mul(greenOn)))
-  const emitStrength = mix(float(0.95), float(2.2), night)
+  const lensOn = isRedLens.mul(redOn).add(isAmberLens.mul(amberOn)).add(isGreenLens.mul(greenOn)).clamp(0, 1)
+  const emitStrength = mix(float(1.6), float(3.2), night)
   signalProps.vertexColors = true
-  signalProps.colorNode = mix(sigCol, sigCol.mul(lensGain), isAnyLens)
-  signalProps.emissiveNode = sigCol.mul(isAnyLens).mul(lensGain).mul(emitStrength)
+  signalProps.colorNode = mix(sigCol, mix(sigCol.mul(0.06), sigCol, lensOn), isAnyLens)
+  signalProps.emissiveNode = sigCol.mul(isAnyLens).mul(lensOn).mul(emitStrength)
   signalProps.maskNode = ditherMask(uReveal)
   road.polygonOffset = true
   road.polygonOffsetFactor = -2

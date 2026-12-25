@@ -2219,12 +2219,13 @@ function solveRoadGraphElevations(
     const len = Math.hypot(dx, dy) || 1
     return [dx / len, dy / len]
   }
-  const traceApproach = (startEi: number, startEnd: 0 | 1, initDy: number, overTraffic: boolean): boolean => {
-    if (initDy <= 0.05) return false
+  const traceApproach = (startEi: number, startEnd: 0 | 1, initDy: number, overTraffic: boolean, bridgeLenM: number): { linked: boolean; capEndDy: number } => {
+    if (initDy <= 0.05) return { linked: false, capEndDy: initDy }
     let curEi = startEi
     let curEnd = startEnd
     let curDy = initDy
     let linkedAny = false
+    let capEndDy = initDy
     const visited = new Set<number>([startEi])
     for (let hop = 0; hop < 3 && curDy > 0.05; hop++) {
       const pts = edgePts[curEi]
@@ -2257,6 +2258,12 @@ function solveRoadGraphElevations(
       linkedAny = true
       const hitsGroundJunction = edgeEndJunc[best.ei][otherEnd] >= 0 && !jMeta[edgeEndJunc[best.ei][otherEnd]].isBridge
       const needed = curDy / BRIDGE_MAX_RAMP_GRADE
+      // On a water/terrain bridge meeting a short approach right before a ground intersection, share the descent across
+      // the bridge deck itself so short connectors do not drop like a cliff (e.g. 3 m in 6.8 m = 44% grade).
+      if (hop === 0 && !overTraffic && hitsGroundJunction && nLen < needed && bridgeLenM > 1) {
+        capEndDy = initDy * (nLen / (bridgeLenM + nLen))
+        curDy = capEndDy
+      }
       const runM = hitsGroundJunction || hop === 2 ? Math.min(nLen, needed) : Math.min(nLen, needed)
       const endDy = hitsGroundJunction || hop === 2 ? 0 : Math.max(0, curDy - runM * BRIDGE_MAX_RAMP_GRADE)
       addApproach(best.ei, { fromEnd: best.end, startDy: curDy, endDy, runM: hitsGroundJunction || hop === 2 ? nLen : runM })
@@ -2264,7 +2271,7 @@ function solveRoadGraphElevations(
       curEi = best.ei
       curEnd = otherEnd
     }
-    return linkedAny
+    return { linked: linkedAny, capEndDy }
   }
 
   // Step 3: Assemble final per-edge `dyAt(s, totalLen)` functions.
@@ -2293,8 +2300,12 @@ function solveRoadGraphElevations(
     const j1Bridge = j1 >= 0 && jMeta[j1].isBridge
     const pin0 = j0Bridge ? junctionDy[j0] : null
     const pin1 = j1Bridge ? junctionDy[j1] : null
-    const linked0 = !j0Bridge && traceApproach(ei, 0, raw0, isRailOrRoad)
-    const linked1 = !j1Bridge && traceApproach(ei, 1, raw1, isRailOrRoad)
+    const app0 = j0Bridge ? { linked: false, capEndDy: raw0 } : traceApproach(ei, 0, raw0, isRailOrRoad, len)
+    const app1 = j1Bridge ? { linked: false, capEndDy: raw1 } : traceApproach(ei, 1, raw1, isRailOrRoad, len)
+    const linked0 = app0.linked
+    const linked1 = app1.linked
+    const cap0 = app0.capEndDy < raw0 - 0.05 ? app0.capEndDy : null
+    const cap1 = app1.capEndDy < raw1 - 0.05 ? app1.capEndDy : null
     // Taper unlinked ground-meeting ends smoothly to 0 so water/terrain bridges arch gracefully from quay level.
     const taper0 = !j0Bridge && !linked0 && raw0 > 0.05 && (!isRailOrRoad || (b[3] / 10) > 2)
     const taper1 = !j1Bridge && !linked1 && raw1 > 0.05 && (!isRailOrRoad || len - (b[4] / 10) > 2)
@@ -2312,6 +2323,14 @@ function solveRoadGraphElevations(
         const blendSpan = Math.min(L, Math.max(12, Math.abs(pin1 - dy) / BRIDGE_MAX_RAMP_GRADE))
         const rem = L - s
         if (rem < blendSpan) dy = pin1 + (dy - pin1) * clamp01(rem / blendSpan)
+      }
+      if (cap0 !== null) {
+        const t = clamp01(s / Math.max(1, L))
+        dy = Math.min(dy, cap0 + (dy - cap0) * t)
+      }
+      if (cap1 !== null) {
+        const t = clamp01((L - s) / Math.max(1, L))
+        dy = Math.min(dy, cap1 + (dy - cap1) * t)
       }
       if (taperLen0 > 0 && s < taperLen0) {
         const u = clamp01(s / taperLen0)
@@ -2456,9 +2475,11 @@ function emitJunctionPolygons(
 }
 
 /** Zebra crossing strips directly from Road Stage B1 setback & mid-block anchors (`[xDm, yDm, angleDeg, halfWidthDm, kindCode]`). */
-function roadGraphCrossingPaths(roadGraph: SerializedRoadGraph, maxDistM: number): RibbonPath[] {
+export function roadGraphCrossingPaths(roadGraph: SerializedRoadGraph, maxDistM: number): RibbonPath[] {
   const out: RibbonPath[] = []
   const capDistM = Math.min(maxDistM, ZEBRA_MAX_DIST_M)
+  // Deduplicate opposite-facing or overlapping setback strips on short connector stubs (prevents Z-fighting checkerboards).
+  const kept: { mx: number; my: number; ux: number; uy: number; kind: number; idx: number }[] = []
   for (const row of roadGraph.crossings) {
     const cx = row[0] / 10
     const cy = row[1] / 10
@@ -2466,15 +2487,29 @@ function roadGraphCrossingPaths(roadGraph: SerializedRoadGraph, maxDistM: number
     const rad = (row[2] * Math.PI) / 180
     const ux = Math.cos(rad)
     const uy = Math.sin(rad)
+    const kind = row[4] ?? 4
+    const mx = cx + ux * (0.2 + ZEBRA_LEN_M * 0.5)
+    const my = cy + uy * (0.2 + ZEBRA_LEN_M * 0.5)
     const half = Math.max(0.5, row[3] / 10 - 0.3)
-    out.push({
+    const path: RibbonPath = {
       pts: [
         [cx + ux * 0.2, cy + uy * 0.2],
         [cx + ux * (0.2 + ZEBRA_LEN_M), cy + uy * (0.2 + ZEBRA_LEN_M)]
       ],
       bands: [{ half, colour: [1, 1, 1], lift: ROAD_LIFT_MAX_M + 0.008 }],
       mark: ROAD_ZEBRA_CODE
-    })
+    }
+    const dup = kept.find((k) => Math.hypot(k.mx - mx, k.my - my) < ZEBRA_LEN_M * 1.25 && Math.abs(k.ux * ux + k.uy * uy) > 0.75)
+    if (dup) {
+      // Prefer explicit OSM crossing tags (kind === 1) over generated junction setbacks (kind === 4).
+      if (kind === 1 && dup.kind !== 1) {
+        out[dup.idx] = path
+        dup.mx = mx; dup.my = my; dup.ux = ux; dup.uy = uy; dup.kind = kind
+      }
+      continue
+    }
+    kept.push({ mx, my, ux, uy, kind, idx: out.length })
+    out.push(path)
   }
   return out
 }
