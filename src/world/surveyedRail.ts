@@ -281,14 +281,17 @@ export function surveyLift(s: number, base: (s: number) => number): number {
   return 0
 }
 
-/** Beside the measured lines at a through station the kit draws the walls and fences, like behind a reversing one. */
+/** The walls and fences of a kit end this far before its measured ground. */
+const EDGES_END_M = 100
+
+/** Beside the measured ground of a line the kit draws the walls and fences, to the end of `trackside` in the line settings. */
 export function isThroughTrackside(s: number): boolean {
   const stop = measuredStopAt(s)
   if (stop?.m.trackside && stop.along > stop.m.trackside.fromM && stop.along < stop.m.trackside.toM) return true
   return surveyedLines().some((l) => {
     const t = l.line.arrive?.trackside, along = pastOf(l, s) - l.lengthM
     if (t && along > t.fromM && along < t.toM) return true
-    const out = l.reversal ? undefined : l.line.trackside, past = pastOf(l, s)
-    return out !== undefined && past > out.fromM && past < out.toM
+    const out = l.line.trackside, past = pastOf(l, s)
+    return out !== undefined && past > out.fromM && past < out.toM - EDGES_END_M
   })
 }
