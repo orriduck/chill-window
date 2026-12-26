@@ -9,13 +9,13 @@ description: Standardized 20 km x 5 km corridor segment refinement workflow for 
 
 Standardizes corridor polish into deterministic **20 km × 5 km** work units so Swarm workers can refine all open routes in parallel without file collisions, missed boundary seams, or regressions.
 
-> **Shift-left baseline:** New stations and open-line PRs are now expected to land the [Build-Time Refinement Baseline](../area-design/SKILL.md#build-time-refinement-baseline-shift-left) during Round 2. This full `20 km × 5 km` refinement workflow stays unchanged in scope, rigor, and steps so each pass can concentrate on deep visual polish, photo fidelity, micro-transitions, and edge cases.
+> **Shift-left baseline (v2, PRs #615–#640):** New stations and open-line PRs land the [Build-Time Refinement Baseline v2](../area-design/SKILL.md#build-time-refinement-baseline-v2-shift-left-prs-615640) during Round 2. This full `20 km × 5 km` refinement workflow stays unchanged in scope, rigor, and steps so each pass concentrates on deep visual polish, photo fidelity, micro-transitions, and edge cases.
 
 ## 1. Segment Spec, Architecture & File Map
 
 - **Footprint:** `[startKm, endKm]` along track (**20 km** nominal; trailing leg remainder `< 4 km` folds into the final segment so no tiny stub exists) × **`±2.5 km` lateral** (`5 km` corridor width: near `0–150 m`, mid `150–600 m` 3D roads/houses, far `600 m–2.5 km` terrain/water/horizon).
 - **Boundary overlap & tie-breaker:** Inspect **`±0.5 km`** past interior 20 km boundaries (`inspectFromKm`, `inspectToKm`) so straddling bridges, road cuts, or seams are never missed. Ownership is half-open `[startKm, endKm)` at interior boundaries (closed on the final segment): the segment containing a feature's midpoint owns edits to it.
-- **Priority order:** **P1 Chicago ↔ New York** (Lake Shore Limited / Empire open legs) → **P2 NEC & Maine** (`new-york-penn` → `brunswick`) → **P3 Europe** (`zurich-hb` → `salzburg-hbf`).
+- **Priority order:** **P1 California Zephyr westward from Chicago & Chicago ↔ New York** (`docs/landscape/areas/brief-california-zephyr.md` + Lake Shore Limited / Empire open legs) → **P2 NEC & Maine** (`new-york-penn` → `brunswick`) → **P3 Europe** (`zurich-hb` → `salzburg-hbf`).
 - **Deterministic planner:** Run `tools/station-refs/planSegments.mjs` to list segments, ranges, station ownership, and exact inspector commands.
 
 | Responsibility | Key Files |
@@ -26,7 +26,7 @@ Standardizes corridor polish into deterministic **20 km × 5 km** work units so 
 | Open-line inspector & LiDAR check | `tools/station-refs/suspects.mjs`, `tools/station-refs/corridorCheck.mjs` |
 | Dual-light visual sweep & checks | `scripts/ride-sweep.mjs`, `docs/landscape/areas/CHECKS.md`, `docs/landscape/areas/TOOLS.md` |
 | Station signage & hero checks | `src/stations/stationSignage.ts`, `src/stations/StationDwellCraft.ts` |
-| Roads, crossings & `BRIDGE=128` | `tools/station-refs/legroads.py`, `src/world/stations/legRoads.ts`, `src/world/stations/StationKitGeometry.ts`, `scripts/lib/roadMetrics.mjs` |
+| Roads, crossings, furniture & `BRIDGE=128` | `tools/station-refs/legroads.py`, `src/world/stations/legRoads.ts`, `src/world/stations/legCrossings.ts`, `src/world/stations/highwayFurniture.ts`, `src/world/stations/StationKitGeometry.ts`, `scripts/lib/roadMetrics.mjs` |
 | Environment, water & window shadows | `src/world/stations/StationSurroundings.ts`, `src/world/stations/LegTowns.ts`, `src/world/trainWindowSpill.ts`, `src/world/WorldStreamer.ts` |
 | Leg landmarks, budgets & skill gate | `tools/asset-studio/build-leg-landmarks.mjs`, `docs/ASSET_LOADING.md`, `scripts/ci/check-skill-loop.mjs` |
 
@@ -57,12 +57,12 @@ Audit every claimed segment across all six lenses and record outcomes in a card 
 
 | # | Lens | What to Verify & Fix | Primary Checks |
 | --- | --- | --- | --- |
-| **1** | **Station (if present)** | Owned station hero GLB (`<= 12` draws, 0 embedded images, clean sockets), platform/canopy/overpass alignment, [`station-signage`](../station-signage/SKILL.md) photo-backed nameplates & live PID screens (`stationSignage.ts`, `StationDwellCraft.ts`), zero train/pillar clipping. | `npm run check:station-heroes`, close-up seat + platform shots |
-| **2** | **Roads** | Real OSM `lanes`/`width`/`surface`, split carriageways with median gap (`gradeSeparatedRoadsOnly`), PR #585 outer-curb signal poles & crosswalk stop bars (`StationKitGeometry.ts`, `roadMetrics.mjs`), US MUTCD / local grade crossings, zero dead-end roads at rail (`street-cut-by-line`, `street-ends-at-line`, `street-gap`). | `suspects.mjs --line`, `roadMetrics.test.ts` |
-| **3** | **Bridges & Tunnels** | `BRIDGE = 128` flag (`legroads.py` / `legRoads.ts`) grade-separating decks off-track, underpass clearances (`>= 4.6 m` road; country rail clearance), pier/abutment seating (`bridge-end-in-air`, `bridge-as-bank`), tunnel portal/floor seals, zero sky/light leaks at noon and low sun. | `suspects.mjs --line`, `corridorCheck.mjs`, noon + `--hour 17.8` shots |
-| **4** | **Environment Detail** | Real OSM building tags/roofs/materials (`buildingTags: true`, zero fake filler blocks), curb/lot aprons, forest/water shoreline continuity, `farBlocked()` protecting water (`StationSurroundings.ts`), seated-window train shadows, night ground spill, and zero mid-view pop-ins (PR #607, `trainWindowSpill.ts`). | Noon + `--hour 17.8` + night window shots, `windowPopPrevention.test.ts` |
-| **5** | **Asset Hygiene** | Oversized landmarks authored as dedicated Leg-class Blender 5.3 Meshopt GLBs (`build-leg-landmarks.mjs`), delete superseded dead assets in same PR, KTX2 textures & strict caps (`Initial JS <= 550 KB gz`, `Shared <= 20 MB`, `Leg <= 40 MB`, `Pack <= 8 MB raw / <= 3 MB gz`, zero static line profile/bend imports per PR #605). | `npm run check:budgets`, `docs/ASSET_LOADING.md` |
-| **6** | **Terrain Calibration** | 1 m LiDAR / USGS 3DEP bare-earth where available (else DEM trend explicitly marked **estimated**), bathymetry void clamping, zero cliff spikes (`land-step`, `land-seam`, `land-over-rail`), rail & ground rise aligned. | `npm run check:heights`, `suspects.mjs --line` |
+| **1** | **Station (if present)** | Owned station hero GLB (`<= 12` draws, 0 embedded images, clean sockets), **Blender material names verified against `src/stations/StationBuilder.ts`** (zero untextured Play-Doh fallback, `#639`), platform/canopy/overpass alignment, [`station-signage`](../station-signage/SKILL.md) photo-backed nameplates & live PID, zero train/pillar clipping. | `npm run check:station-heroes`, tri-light (`13:00` / `18:36` / `21:18`) close-ups at `kit.reveal >= 0.99` |
+| **2** | **Roads** | Real OSM `lanes`/`width`/`surface`, split carriageways (`gradeSeparatedRoadsOnly`), PR #585 outer-curb signals & crosswalk stop bars, dynamic `overbridgeRampM()` + smoothstep + concrete retaining walls (no `BLEND_M = 8` drop, `#638`), lateral twist clamp on divided ramps (`cls <= 1 \|\| (cls === 5 && oneway)`, `#640`), multi-width midpoint ridge clearance (`legRoads.ts`), real-OSM `highwayFurniture.ts` (`overCrossingSegs` merge-lane suppression, no guessed exit boards), zero dead-end roads at rail. | `suspects.mjs --line`, `roadMetrics.test.ts`, `highwayFurniture.test.ts`, `lineRoads.test.ts` |
+| **3** | **Bridges & Tunnels** | First-pass `BRIDGE=128` flags (`legroads.py`, `tools/station-refs/portland/towns.mjs`), honest `tools/station-refs/lib/openLine.mjs` `road.bridge` + `EDGE_CONCRETE_CODE` deck/wall recognition (`#638`), clearances (`>= 4.6 m` road; country rail clearance), pier/abutment seating, watertight extruded tunnel portals (no floating domino voussoirs, `#640`), zero sky/light leaks across midday/golden/dusk. | `suspects.mjs --line`, `corridorCheck.mjs`, `13:00` / `18:36` / `21:18` shots |
+| **4** | **Environment Detail** | Real OSM building tags/roofs/materials (`buildingTags: true`, zero fake filler blocks), curb/lot aprons, forest/water shoreline continuity, `9.5 m` rail-clearance guard in `src/world/water/ShoreDressing.ts` (`#627`), `farBlocked()` water guard, sin-free IGN dither (`#626`), seated-window shadows, night spill, and zero mid-view pop-ins (`#607`). | Tri-light + seated `WINDOW` shots, `windowPopPrevention.test.ts` |
+| **5** | **Asset Hygiene** | Dedicated Leg-class Blender 5.3 Meshopt landmark GLBs (`build-leg-landmarks.mjs`), dead assets removed, KTX2 & honest caps (`Initial JS <= 550 KB gz`, `Shared <= 12 MB` target / `20 MB` CI cap, `Leg <= 40 MB`, `Pack <= 8/3 MB`, zero static `profile.ts`/`bends.ts` imports), `StationKitRoad <= 15/16` texture slots, iOS JSC `Fn().toVar()` stack depth `<= 35` (`iosStackSafety.test.ts`), lazy SSR globals (`kitWater.ts`, `#636`), KTX2 idle-mode drain (`ktx2Loader.ts`, `#622`). | `npm run check:budgets`, `docs/ASSET_LOADING.md`, `iosStackSafety.test.ts` |
+| **6** | **Terrain Calibration** | 1 m LiDAR / USGS 3DEP bare-earth where available (else DEM trend marked **estimated**), scrub AWS Terrarium / 3DEP bathymetry void & row-ringing spikes (`#631` `-181 m` Niantic abyss), zero cliff spikes (`land-step`, `land-seam`, `land-over-rail`), rail & ground rise aligned. | `npm run check:heights`, `suspects.mjs --line` |
 
 ## 4. Exact Commands & Verification Recipes
 
@@ -99,9 +99,10 @@ npm run check:budgets && npm run check:skills && npm run docs:check && npm run t
 npm run test:areas
 ```
 
-**Screenshot verification rules:**
-- **Never commit screenshots, contact sheets, or `.verify/` artifacts to git.** Write all inspection imagery strictly to `/tmp/` (e.g. `/tmp/seg-sweep`, `/tmp/seg-sheets`, `/tmp/seg-closeups`).
-- Open and zoom into close-ups before claiming a lens clean: inspect **outer-curb signal poles & stop bars** (no pole in a lane), **bridge piers/abutments & tunnel mouths** (zero floating ends or sky slivers), **floating shards/trees/houses**, and **noon vs low-sun (`--hour 17.8`) shadows, night window spill, and pop-ins**.
+**Screenshot & QA verification rules:**
+- **Never commit screenshots, contact sheets, or `.verify/` artifacts to git, and never save them under `brain/`.** Write all Before/After inspection imagery strictly under `/tmp/<task>/` (e.g. `/tmp/seg-sweep`, `/tmp/seg-sheets`, `/tmp/seg-closeups`).
+- **Always wait for `kit.reveal >= 0.99`** before capturing any station or approach frame so fading kits never produce false defects.
+- **Tri-light + seated `WINDOW` + close-up crops:** Verify `0` console/page errors across `13:00` midday, `18:36` golden hour (`--hour 18.6` / `17.8`), `21:18` dusk/night, and seated `WINDOW` view. Zoom into close-up crops on **junctions, highway ramps & merge guardrails, bridge abutments, tunnel portals, and hero/street facades** before claiming a lens clean.
 - Report exact before/after inspector counts, metrics, and visual findings directly in chat and the PR body.
 
 ## 5. Gotchas & Pitfalls
@@ -130,6 +131,6 @@ npm run test:areas
 
 ## 6. Open Gaps
 
-- **Unopened P1 western legs:** `chicago-union` → `south-bend` → `toledo` → `cleveland` → `erie` will appear automatically in `planSegments.mjs` under P1 as soon as each leg lands in `tools/station-refs/lines/` and `src/world/openStations.ts`.
+- **Unopened P1 California Zephyr westward legs:** `chicago-union` → `galesburg` → `osceola` → `omaha` → `denver-union` → `san-francisco-bay` (19 legs, kickoff plan in `docs/landscape/areas/brief-california-zephyr.md`) will appear automatically in `planSegments.mjs` under P1 as each leg lands in `tools/station-refs/lines/` and `src/world/openStations.ts`.
 - **Single-command cruise + LoAF audit:** Tracked in [`landscape-acceptance`](../landscape-acceptance/SKILL.md) section 4c; until unified, run `suspects.mjs --line`, dual-light `ride-sweep.mjs`, and `verify:route-stability` on the same build.
 - **LiDAR level coverage:** `corridorCheck.mjs --levels` currently has point-cloud output for `boston-south` only; other segments rely on USGS 3DEP / DEM checks and must mark non-LiDAR heights **estimated**.

@@ -79,7 +79,8 @@ To prove a breaker, break the real thing: call `device.destroy()` for a loss (th
 
 ## Gotchas
 
-- **iPhone and iPad have a small call stack** (#586). A long chain of TSL nodes, or `push(...array)` and `Math.min(...array)` with some ten thousand values, ends the start with "Maximum call stack size exceeded", and only there. Wrap a long shader chain in `Fn()` with `toVar()`, and use `appendAll`, `arrayMin` and `arrayMax` from `src/core/stackSafe.ts`. `iosStackSafety.test.ts` checks both.
+- **iPhone and iPad have a small call stack** (#586). A long chain of TSL nodes, or `push(...array)` and `Math.min(...array)` with some ten thousand values, ends the start with "Maximum call stack size exceeded", and only there. Wrap a long shader chain in `Fn()` with `toVar()` (build depth caps: `<= 35` on `kit.road`/`water`/`trackBed`, `<= 38` on `kit.facade`, `<= 45` on `terrainMat`), and use `appendAll`, `arrayMin` and `arrayMax` from `src/core/stackSafe.ts`. `src/__tests__/core/iosStackSafety.test.ts` checks both.
+- **KTX2 loader queue transitions (`#622`):** `src/core/ktx2Loader.ts` tracks `configVersion` and drains idle mode switches (`compressed` vs `rgba`) cleanly; never leave queued loads stranded behind a disposed loader or ride boot deadlocks at 56% (`src/__tests__/core/ktx2Loader.test.ts`).
 - `src/debug/localDebugSession.ts` keeps saves in memory for `?debugControls=1`. A breaker flag written through it is gone after the reload. Write the flag to `localStorage` itself.
 - `pagehide` disposes the engine. Save before you call `location.reload()`.
 - `onMissingCode` in `src/core/appVersion.ts` also reloads once after a release. Two reload guards must not start each other.

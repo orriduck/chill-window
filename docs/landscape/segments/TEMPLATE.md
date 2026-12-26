@@ -2,7 +2,7 @@
 
 Copy this file to `docs/landscape/segments/<segment-id>.md` (use the exact ID from `node tools/station-refs/planSegments.mjs`).
 Workflow & pass bars: [`.agents/skills/corridor-segment-refine/SKILL.md`](../../../.agents/skills/corridor-segment-refine/SKILL.md).
-Mark every value **measured**, **mapped**, or **estimated**. Never commit screenshots or `.verify/` outputs—inspect zoomed-in close-ups under `/tmp/` and summarize results here.
+Mark every value **measured**, **mapped**, or **estimated**. Save all Before/After screenshots strictly under `/tmp/<task>/` (never `brain/` or git), always wait for `kit.reveal >= 0.99`, and summarize results here.
 
 ## 1. Segment Metadata
 
@@ -19,12 +19,12 @@ Mark every value **measured**, **mapped**, or **estimated**. Never commit screen
 
 | # | Lens | Status | Data Basis | Key Findings | Fix / PR / Follow-up |
 | --- | --- | --- | --- | --- | --- |
-| 1 | **Station (if present)** — hero GLB, canopies/platforms, photo-backed `station-signage` & PID, zero clipping | `pass` / `fixed` / `n/a` | measured / mapped / estimated | | |
-| 2 | **Roads** — OSM `lanes`/`width`/`surface`, split carriageways, PR #585 outer-curb signals & crosswalk stop bars, MUTCD/local grade crossings, zero dead-end roads at rail | `pass` / `fixed` | | | |
-| 3 | **Bridges & Tunnels** — `BRIDGE=128` separation, clearances, pier/abutment seating, tunnel portal/floor seals, zero sky/light leaks (noon & `--hour 17.8`) | `pass` / `fixed` | | | |
-| 4 | **Environment Detail** — real OSM building tags/roofs/materials, curb/lot aprons, forest/water shoreline, `farBlocked()` water guard, PR #607 seated shadows/night spill & zero mid-view pop-ins | `pass` / `fixed` | | | |
-| 5 | **Asset Hygiene** — Leg-class Meshopt landmark GLBs, dead assets removed, KTX2 & caps (`JS <= 550 KB gz`, `Shared <= 20 MB`, `Leg <= 40 MB`, `Pack <= 8/3 MB`, zero static line imports) | `pass` / `fixed` | | | |
-| 6 | **Terrain Calibration** — 1 m LiDAR / 3DEP bare-earth (else DEM marked **estimated**), bathymetry void clamping, zero cliff spikes, `check:heights` ok | `pass` / `fixed` | | | |
+| 1 | **Station (if present)** — hero GLB, **Blender material keys matched in `StationBuilder.ts`** (no Play-Doh plastic), canopies/platforms, photo-backed `station-signage` & PID, zero clipping, tri-light (`13:00`/`18:36`/`21:18`) at `kit.reveal >= 0.99` | `pass` / `fixed` / `n/a` | measured / mapped / estimated | | |
+| 2 | **Roads** — OSM `lanes`/`width`/`surface`, split carriageways, outer-curb signals, dynamic `overbridgeRampM()` + retaining walls, ramp lateral twist clamp, multi-width ridge clearance, OSM `highwayFurniture` (`overCrossingSegs` suppressed, no guessed signs), zero dead-end roads at rail | `pass` / `fixed` | | | |
+| 3 | **Bridges & Tunnels** — first-pass `BRIDGE=128`, honest `openLine.mjs` `road.bridge` + `EDGE_CONCRETE_CODE`, clearances, pier/abutment seating, watertight tunnel portals (no floating domino voussoirs), zero sky/light leaks (`13:00`/`18:36`/`21:18`) | `pass` / `fixed` | | | |
+| 4 | **Environment Detail** — real OSM building tags/roofs/materials, curb/lot aprons, forest/water shoreline, `ShoreDressing` `9.5 m` rail clearance, `farBlocked()` water guard, sin-free IGN dither, seated `WINDOW` shadows/night spill & zero mid-view pop-ins | `pass` / `fixed` | | | |
+| 5 | **Asset Hygiene** — Leg-class Meshopt landmark GLBs, dead assets removed, KTX2 & caps (`JS <= 550 KB gz`, `Shared <= 12 MB` target / `20 MB` CI cap, `Leg <= 40 MB`, `Pack <= 8/3 MB`, lazy `profile`/`bends`), `StationKitRoad <= 15/16` slots, iOS JSC stack `<= 35`, lazy SSR globals, KTX2 queue drain | `pass` / `fixed` | | | |
+| 6 | **Terrain Calibration** — 1 m LiDAR / 3DEP bare-earth (else DEM marked **estimated**), Terrarium/3DEP void & row-ringing scrub (`voidCells === 0`), zero cliff spikes, `check:heights` ok | `pass` / `fixed` | | | |
 
 ## 3. Before / After Metrics
 
@@ -37,7 +37,7 @@ Mark every value **measured**, **mapped**, or **estimated**. Never commit screen
 | `corridorCheck.mjs --levels` (if LiDAR) | | | `n/a` or `0 steps / 0 low` |
 | `npm run check:budgets` (JS gz / Shared / Leg / Pack) | | | within caps |
 | `verify:route-stability` (p95 ms / hitches > 50 ms, machine) | | | 45 fps held |
-| Dual-light close-up inspection (`/tmp/`, noon + `--hour 17.8`) | | | poles, seams, shards, lighting checked |
+| Tri-light + seated `WINDOW` close-ups (`/tmp/<task>/`, `13:00`/`18:36`/`21:18`, `kit.reveal >= 0.99`) | | | 0 errors; junctions, ramps, portals, facades checked |
 
 ## 4. Suspicious Places
 

@@ -52,7 +52,8 @@ npm run verify:route-stability
 ### Hard Budgets & Invariants
 
 - The frame rate, size and ground contact limits are in [`AGENTS.md`](../../../AGENTS.md).
-- **Terrain Fragment Texture Budget:** `terrainMat` in `WorldStreamer.ts` used **10 of 16** WebGPU sampled textures when its maps were packed (count again before you add one; packed via `terrainTextureArray.ts` 2D `DataArrayTexture`s: 1 sRGB albedo array + 1 linear normal/roughness array, leaving 6 free slots).
+- **Terrain Fragment Texture & JSC Stack Budgets:** `terrainMat` in `WorldStreamer.ts` uses **10 of 16** WebGPU sampled textures (`terrainTextureArray.ts`: 1 sRGB albedo array + 1 linear normal/roughness array, leaving 6 free slots). Keep TSL `Fn().toVar()` build stack depth within iOS JSC caps (`water <= 35`, `trackBed <= 35`, `terrainMat <= 45` in `src/__tests__/core/iosStackSafety.test.ts`).
+- **Terrain voids & watertight portals (`#631`, `#640`):** Scrub AWS Terrarium / 3DEP single-cell voids and row-ringing spikes in `scape.ts` before opening (`-181 m` Niantic abyss, Mystic row ringing); keep `tools/asset-studio/blender/build_world_assets.py` tunnel portals as a single watertight extruded arch headwall with interlocking radial voussoirs (never floating box dominoes).
 - **Seasonality:** Foliage color, snowline, and grass-through-snow come strictly from real date + latitude + elevation (`src/atmosphere/season.ts`) — never fixed autumn palettes in June or manual UI switches.
 
 ---
@@ -103,7 +104,8 @@ npm run verify:route-stability
 
 - **New water:** build the sheet with `waterGeometry`, `pondGeometry` or `riverGeometry`, wrap it in `waterMesh(geometry, kind, name)`, and add it to the `shoreSources` of `WorldStreamer.ts`. The shore then comes by itself. Draw no water with another material.
 - **The land makes the shore.** The sheet runs under the bank and the land cuts it. A sheet that ends in the open shows a polygon edge. Lakes and seas get a beach profile in `legScape.ts`; mapped rivers get a bed in `rivers.ts`.
-- **City water** comes out of the street mesh of a station pack (`kitWater.ts`). Near the train the ground opens over it and stone walls stand at its edge. Stations with a surveyed river bed keep their banks.
+- **City water & SSR circular-import safety (`#636`):** City water comes out of the street mesh of a station pack (`src/world/water/kitWater.ts`). Near the train the ground opens over it and stone walls stand at its edge. Lazily initialize module-level caches that read imported tables (`bankGround()` in `kitWater.ts`) so Node v26 SSR during `tools/station-packs/bake.mjs` never hits a circular-import TDZ crash.
+- **Shore foliage rail clearance (`#627`):** `src/world/water/ShoreDressing.ts` enforces a `9.5 m` rail-clearance guard around sampled corridor points so riverside reeds and shrubs never intrude onto tracks.
 - **Gotcha, frame:** a baked mesh lies under `bakedRoot`, which is turned to the track. Multiply by `kit.bakedRoot.matrix` before you use its points as metres around the stop. Without that the Salzach ran under the houses, and trees stood in the harbour of New Haven.
 - **Gotcha, tunnels on flat land:** a mapped tunnel is often a street, a mall or a gallery over the line. `isFreeCover` (`legScape.ts`) finds these by the land beside them: they get a concrete box and no hill.
 - **Gotcha, city ground:** paving stands only where houses stand. The land shows its own grass, and the edge of the paving breaks up (`PAD_EDGE_SPAN`). A surveyed footway needs the paving under it (`laid` in `groundClasses`).

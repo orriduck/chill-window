@@ -25,7 +25,7 @@ The scripts of rounds 1 and 2 of [`area-design`](../../../.agents/skills/area-de
 | `node tools/station-refs/rebakeLeg.mjs LINE --profile PROFILE --extract REGION.osm.pbf` | The settings of the line, its rail, a Geofabrik extract | Runs the filters and the leg scripts in the right order, then `lines.mjs` and `trackCuts.mjs`. `--steps`, `--keep` | Nothing |
 | `uv run tools/station-refs/trackside.py LINE PROFILE open` | Surveyed rail, 2 m ground tiles, `openGround` in the line settings: from and to | `src/generated/lines/<LINE>/ground.ts`: measured ground out to 220 m beside the open line, 27 KB gzip for 21 km, loaded on demand | Nothing |
 | `python tools/station-refs/legtowns.py LINE PROFILE BUILDINGS` | Surveyed or traced rail, OSM buildings, the kits at both ends | `src/generated/lines/<LINE>/towns.ts`, 227 KB gzip for 41,458 houses | Nothing |
-| `python tools/station-refs/legroads.py LINE PROFILE ROADS` | Surveyed or traced rail, OSM streets, `roads` in the line settings: from, to, reach | `src/generated/lines/<LINE>/roads.ts`, 120 KB gzip for 920 km of streets. 27 s. `widths: mapped` takes the width from the lanes, and `tracksM` adds the farm tracks up to that distance from the line | Nothing. Bake again after it: the painted streets of both kits leave out what it holds |
+| `python tools/station-refs/legroads.py LINE PROFILE ROADS` | Surveyed or traced rail, OSM streets, `roads` in the line settings: from, to, reach | `src/generated/lines/<LINE>/roads.ts`, 120 KB gzip for 920 km of streets. 27 s. Always set `widths: "mapped"` (real widths + `BRIDGE=128` flags on the first pass; `#632`, `#634`), and `tracksM` for farm tracks | Nothing. Bake again after it: the painted streets of both kits leave out what it holds |
 | `uv run tools/station-refs/legcrossings.py LINE PROFILE ROADS WATER` | Surveyed rail, OSM streets and streams, 2 m ground tiles, `crossings` in the line settings: source and ranges | `src/generated/lines/<LINE>/crossings.ts`, 9 KB gzip for 151 crossings, loaded before the land is built and not part of the first script. 25 s. `subways` are the ranges of foot tunnels without a surveyed bridge, `decks` the long footbridges with their pier places, `streetMouths` street tunnels beside the line, `yards` the sides of a crossing with station tracks: no bank and no railing there, `legs` the pier places between those tracks. `src/world/crossings.ts` cuts and banks the land, `legCrossings.ts` builds decks, bridges and barriers | It prints the height of each crossing: a level crossing far from 0 m means a wrong datum. Run it before `legroads.py` |
 | `node tools/station-refs/lib/levelRails.mjs ID RAILS.json REACH_M`, then `uv run --with laspy --with lazrs --with numpy --with scipy python tools/station-refs/roadlevels.py ID RAILS.json` | `tools/station-refs/levels/ID.json` (boxes, point cloud, map boxes), the lines of the game | `levels/ID.out.json.gz` and the `levels` grid in the terrain file: roads, ground, walls, covers and tunnel mouths at real heights. 40 s with a warm cache | A point cloud with classes 2 and 17. `levelRails.mjs` knows the two lines of Boston; another station with two lines needs its own list. First use: Boston South |
 | `node tools/station-refs/portland/cropCorridor.mjs` | The `levels` grid of Boston South | Plans of the Portland line without the parts that the kit draws | Boston only. Run it when the surveyed area grows, then `portland/strips.mjs` |
@@ -93,7 +93,7 @@ The game line follows the real line for 9.8 km only. At 11.6 km it can be more t
 
 1. Copy `zurich-sargans.json` to `<from>-<to>.json`. Set the stations, the map grid (`epsg`), the height datum and the ranges.
 2. Leave out `trackside`, `lakes`, `plain` or `pitsFromM` when you do not need them. `leadM` is 0 at a through station.
-3. Run the tools in the order of the table, then `lines.mjs`. Every new station/open-line PR must also meet the [Build-Time Refinement Baseline](../../../.agents/skills/area-design/SKILL.md#build-time-refinement-baseline-shift-left).
+3. Run the tools in the order of the table, then `lines.mjs`. Every new station/open-line PR must meet the [Build-Time Refinement Baseline v2](../../../.agents/skills/area-design/SKILL.md#build-time-refinement-baseline-v2-shift-left-prs-615640). For the California Zephyr westward push from Chicago Union Station, follow [`brief-california-zephyr.md`](brief-california-zephyr.md).
 
 Optional fields where the real tracks are not a pair at the usual distance:
 
@@ -190,6 +190,7 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 ## Traps of a measured line
 
 **Heights**
+- Check `scape.ts` for AWS Terrarium / 3DEP single-cell voids and row-ringing spikes (`#631` `-181 m` Niantic abyss, Mystic row ringing) right after `legscape.py` and verify `voidCells === 0` via `verifySegment.mjs`.
 - No trees and no grass beside the line: the rail is under game height 0, where the game expects water. Print the lowest rail of the leg first and keep it over 12 m, with a higher `overM` on the stop at its top.
 - Take lake levels from the map by lake name. The height tiles are metres off on water. Each row of the land shows one lake only, so a far end lake needs its own `lakes` row.
 - In Germany the height tiles carry tree tops: false grades of 50 per mille. Set `trace.maxGrade`. Without `legM` a long line is squeezed, and the squeeze multiplies the grade.
@@ -219,7 +220,8 @@ A line file does not need a survey for land and houses. It needs `profile` and `
 - Two map extracts of different days give `Way ID twice`: run `osmium time-filter` on the merged file.
 - Bake a whole leg in one run. A part-leg run removes the real land of the rest.
 - Bake again after each change of the settings, and compare the counts and the inspector before and after. The Sargans houses were baked 2,200 m wide while the file said 1,800 m, so the next bake took 4,900 houses away.
-- `profile.ts` of each line is in the first script, which is almost full. A new line loads its rail height late.
+- Keep `profile.ts` and `bends.ts` strictly lazy-loaded (`loadProfile` / `loadBends`, `#605`) — never add static imports into `src/generated/lines/index.ts`.
+- Node v26 SSR (`tools/station-packs/bake.mjs`) evaluates shared world modules directly: lazily initialize module-level caches that depend on circular imports (e.g. `bankGround()` in `src/world/water/kitWater.ts`, `#636`) so `packs:bake` never crashes with a TDZ `ReferenceError`.
 
 ## Rules for data
 
