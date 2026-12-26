@@ -38,6 +38,7 @@ import {
   TERRAIN_LAYER_GRASS,
   TERRAIN_LAYER_GROUND,
   TERRAIN_LAYER_SNOW,
+  buildHeightBlendMask,
   buildTerrainPbrArrays,
   groundSurfaceArrayNodes,
   type TerrainPbrArrayPack
@@ -1075,16 +1076,16 @@ export class WorldStreamer {
       const speck = litterSpeck.toVar()
 
       const strataBand = sin(worldY.mul(1.05).add(macroN.mul(6.4)).add(midN.mul(2.8))).mul(0.5).add(0.5).toVar()
-      const creviceMask = smoothstep(float(0.52), float(0.86), ridges).toVar()
+      const creviceMask = smoothstep(float(0.48), float(0.84), ridges).toVar()
       const graniteCliffProc = mix(
         mix(
-          mix(color('#2d3743'), color('#465464'), farCont.mul(0.55)),
-          color('#758190'),
-          triRock.mul(0.56).add(ridges.mul(0.44))
+          mix(color('#29333f'), color('#455364'), farCont.mul(0.55)),
+          color('#7a8796'),
+          triRock.mul(0.54).add(ridges.mul(0.46))
         ),
-        color('#535e6b'),
-        strataBand.mul(0.46)
-      ).mul(mix(float(1.0), mix(float(0.64), float(0.84), farCont), creviceMask)).toVar()
+        color('#525e6d'),
+        strataBand.mul(0.52)
+      ).mul(mix(float(1.0), mix(float(0.58), float(0.82), farCont), creviceMask)).toVar()
       const triScanDetail = triGraniteRgb
         ? triGraniteRgb.dot(vec3(0.2126, 0.7152, 0.0722)).div(float(triRockMeanLuma)).clamp(0.55, 1.55)
         : float(1.0)
@@ -1191,19 +1192,35 @@ export class WorldStreamer {
         const meadowDetail = mix(meadowScan.detail, meadowWide.detail, wideMix).sub(1.0).mul(1.65).add(1.0).clamp(0.45, 1.85).toVar()
         groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(meadowDetail), midFar.mul(planarOk)))
       }
-      const dryPatch = smoothstep(float(0.42), float(0.74), macroHue).mul(midFar)
-      const lushPatch = float(1.0).sub(smoothstep(float(0.26), float(0.5), macroHue)).mul(midFar)
-      groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(vec3(1.14, 1.05, 0.84)), dryPatch.mul(0.6)))
-      groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(vec3(0.76, 0.86, 0.78)), lushPatch.mul(0.55)))
-      const triSoilDetail = mix(vec3(0.72).add(triRock.mul(0.56)), soilDetail, planarOk)
-      const hillSoil = mix(color('#4a3a28'), color('#6e5639'), midN).mul(REGION_PALETTE_UNIFORMS.uSoilTint).mul(triSoilDetail)
-      groundVegetated.assign(mix(groundVegetated, hillSoil, soilPatch.mul(0.6)))
+      const dryPatch = smoothstep(float(0.40), float(0.74), macroHue).mul(midFar).toVar()
+      const lushPatch = float(1.0).sub(smoothstep(float(0.24), float(0.50), macroHue)).mul(midFar).toVar()
+      groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(vec3(1.16, 1.06, 0.82)), dryPatch.mul(0.62)))
+      groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(vec3(0.74, 0.86, 0.77)), lushPatch.mul(0.58)))
+      // Broad 100 m – 3 km world-space mineral/botanical tonal breakup so vast hills & plains never read flat
+      const broadWave = macroHue.mul(0.58).add(macroTone.mul(0.42)).toVar()
+      const broadFade = smoothstep(float(100.0), float(420.0), camDist).toVar()
+      const broadTint = mix(vec3(0.92, 0.97, 0.93), vec3(1.08, 1.03, 0.90), smoothstep(float(0.28), float(0.76), broadWave)).toVar()
+      groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(broadTint), broadFade.mul(0.42)))
+
+      // Height-modulated soil splat: natural organic feathering where soil settles subtly in crevices/dips
+      // (uses normalized noise micro-height — never mismatched albedo luminance — so zero hard-edged dirt islands!)
+      const triSoilDetail = mix(vec3(0.72).add(triRock.mul(0.56)), soilDetail, planarOk).toVar()
+      const hillSoil = mix(color('#4a3a28'), color('#6e5639'), midN).mul(REGION_PALETTE_UNIFORMS.uSoilTint).mul(triSoilDetail).toVar()
+      const turfMicroH = detailN.mul(0.52).add(fleck.mul(0.48)).toVar()
+      const soilMicroH = float(1.0).sub(midN).mul(0.55).add(float(1.0).sub(triRock).mul(0.45)).toVar()
+      const soilHeightBlend = buildHeightBlendMask(turfMicroH, soilMicroH, soilPatch.mul(0.60), 0.36).mul(soilPatch.mul(0.78).max(float(0.0)).clamp(0.0, 1.0))
+      groundVegetated.assign(mix(groundVegetated, hillSoil, soilHeightBlend))
       groundVegetated.assign(mix(groundVegetated, paddy.color, paddyMask))
       const fieldMask = abs(patchAttr.w).mul(float(1.0).sub(smoothstep(float(0.03), float(0.09), slope)))
       groundVegetated.assign(mix(groundVegetated, openFieldColor(groundVegetated, patchAttr.w, camDist), fieldMask))
 
-      const col = mix(groundVegetated, snowField, snowM).toVar()
-      col.assign(mix(col, graniteCliff, cliffM.mul(0.95)))
+      // Height-modulated snow & cliff splats: snow catches drifts/ridges first; stratified rock breaks crisply through turf
+      const snowMicroH = driftBand.mul(0.42).add(macroN.mul(0.36)).add(snowSample.r.mul(0.22)).toVar()
+      const snowHeightBlend = buildHeightBlendMask(turfMicroH.mul(0.62).add(ridges.mul(0.38)), snowMicroH, snowM, 0.22)
+      const col = mix(groundVegetated, snowField, snowHeightBlend).toVar()
+      const rockMicroH = ridges.mul(0.64).add(triRock.mul(0.36)).toVar()
+      const cliffHeightBlend = buildHeightBlendMask(turfMicroH, rockMicroH, cliffM.mul(0.95), 0.19)
+      col.assign(mix(col, graniteCliff, cliffHeightBlend))
       const farRock = smoothstep(float(0.28), float(0.52), slope.add(ridges.mul(0.2).sub(0.1)).add(macroTone.mul(0.12)))
         .mul(midFar)
         .mul(float(1.0).sub(snowM))

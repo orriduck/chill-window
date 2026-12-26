@@ -479,16 +479,16 @@ export class Atmosphere {
     const lowTargetWeight = exp(
       targetY.max(float(0.0)).mul(this.uFogHeightFalloff).clamp(0.0, 10.0).negate()
     )
-    // Subtle distance- & height-gated aerial perspective in all views (>320 m so foreground stays razor-sharp)
+    // Subtle distance- & height-gated aerial perspective in all views (>280 m so foreground stays razor-sharp)
     // combined with zoom-adaptive Rayleigh mountain ridge layering at 190-340 m camera zoom.
-    const baselineAerial = smoothstep(float(320.0), float(2100.0), viewDist)
-      .mul(lowTargetWeight.mul(0.55).add(0.45))
-      .mul(mix(float(0.03), float(0.095), this.uDaylightFactor))
-    const ridgeDepthHaze = smoothstep(float(280.0), float(1950.0), viewDist)
+    const baselineAerial = smoothstep(float(280.0), float(2100.0), viewDist)
+      .mul(lowTargetWeight.mul(0.60).add(0.40))
+      .mul(mix(float(0.032), float(0.115), this.uDaylightFactor))
+    const ridgeDepthHaze = smoothstep(float(260.0), float(1950.0), viewDist)
       .mul(this.uAerialHazeBoost)
-      .mul(mix(float(0.10), float(0.24), this.uDaylightFactor))
+      .mul(mix(float(0.11), float(0.26), this.uDaylightFactor))
       .add(baselineAerial)
-      .clamp(0.0, 0.34)
+      .clamp(0.0, 0.36)
     // Smoothly dissolve Ring 2's outer mountain horizon (3,200–5,050m) into atmospheric sky perspective
     const horizonMerge = smoothstep(float(2600.0), float(5050.0), viewDist).mul(0.95)
       .mul(float(1.0).sub(smoothstep(float(60.0), float(300.0), targetY.sub(camY)).mul(this.uFarRelief).mul(0.8)))
@@ -516,11 +516,11 @@ export class Atmosphere {
     const hgFloor = oneMinusG2.div(pow(float(1.0).add(g), float(3.0)))
     const miePhase = hgRaw.sub(hgFloor).div(hgPeak.sub(hgFloor).max(float(0.001))).clamp(0.0, 1.0)
 
-    const sunScatter = miePhase.mul(this.uSunScatterStrength).clamp(0.0, 0.72)
+    const sunScatter = miePhase.mul(this.uSunScatterStrength).mul(1.08).clamp(0.0, 0.78)
     const aerialCoolWeight = lowTargetWeight
       .mul(this.uValleyCoolStrength)
-      .add(smoothstep(float(220.0), float(1500.0), viewDist).mul(float(0.42).add(this.uAerialHazeBoost.mul(0.18))))
-      .clamp(0.0, 0.88)
+      .add(smoothstep(float(220.0), float(1500.0), viewDist).mul(float(0.45).add(this.uAerialHazeBoost.mul(0.18))))
+      .clamp(0.0, 0.90)
     const valleyBaseColor = mix(this.uFogHorizonColor, this.uFogValleyColor, aerialCoolWeight)
     const horizonBlended = mix(valleyBaseColor, this.uFogHorizonColor, horizonMerge.mul(0.84))
     const scatteredFogColor = mix(horizonBlended, this.uFogSunColor, sunScatter)
