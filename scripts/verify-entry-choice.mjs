@@ -175,10 +175,10 @@ try {
   await activate(board)
   report.arrived = await ride()
   assert.equal(report.arrived.station, 'Zürich HB')
-  assert(report.arrived.dwell > 24)
+  assert(report.arrived.dwell > 100)
   await shot('arrived')
   await page.waitForFunction(() => window.__CHILL_WINDOW_ENGINE__.getMotionDiagnostics().speedKmh > 0,
-    null, { timeout: 145000 })
+    null, { timeout: 155000 })
   report.departing = await inspect()
   assert.notEqual(report.departing.phase, 'dwelling')
   await shot('departing')

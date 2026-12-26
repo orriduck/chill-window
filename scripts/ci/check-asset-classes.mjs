@@ -12,7 +12,7 @@ export const ASSET_CLASS_CAPS = {
   sharedBytes: 20 * MB,
   fleetBytes: 12 * MB,
   regionalBytes: 4 * MB,
-  legBytes: 40 * MB
+  legBytes: 120 * MB
 }
 
 const COAST_STATIONS = ['portland-me', 'freeport', 'brunswick']
