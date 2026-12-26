@@ -2,16 +2,19 @@ import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { getStationIndexById, getStationStopS } from '../../world/GlobalRailNetwork'
 import { loadScapes } from '../../world/legScape'
+import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
 import { computeTunnelFactor, evaluateElevation, isBelowWaterPlane, WorldSpline } from '../../world/WorldSpline'
 import { departureProfile, departureProfileHeight, type DepartureProfile } from '../../world/railProfile'
 import { terminusFoldForStop } from '../../world/terminus'
 import { buildLineBridges, newAcc, type KitPlacer } from '../../world/stations/StationKitGeometry'
+import { decodeStationKitTerrain, setStationKitTerrain } from '../../world/stations/stationKits'
 import { applyTrackside, openingDepth, tracksideFromJson, tracksideHeight } from '../../world/stations/trackside'
 
 const stopS = getStationStopS(getStationIndexById('zurich-hb'))
 const fold = terminusFoldForStop(1, stopS)!.foldS
 let profile: DepartureProfile
-const side = tracksideFromJson(JSON.parse(readFileSync('public/stations/zurich-hb.terrain.json', 'utf8')).trackside)
+const terrain = JSON.parse(readFileSync('public/stations/zurich-hb.terrain.json', 'utf8'))
+const side = tracksideFromJson(terrain.trackside)
 
 beforeAll(async () => {
   await loadScapes()
@@ -48,6 +51,21 @@ describe('ground beside the line', () => {
     expect(openingDepth(side, (a + b) / 2)).toBe(depth)
     expect(at((a + b) / 2, 0)).toBeCloseTo(depth, 5)
     expect(openingDepth(side, a - 5)).toBeNull()
+  })
+
+  it('is the drawn land to the end of the strip, past the disk of the station too', () => {
+    setStationKitTerrain('zurich-hb', decodeStationKitTerrain(terrain))
+    const spline = new WorldSpline(fold + 1), surface = new UnifiedWorldSurface(spline)
+    for (const d of [7000, 13_200, 14_600, 19_300]) {
+      const s = fold + d
+      spline.rebaseToS(s)
+      spline.recenterOriginImmediate(s)
+      surface.ensureCacheAround(s)
+      const p = spline.sampleLocal(s)
+      const drawn = surface.evaluateWorldSurface(p.worldPos.x - p.flatLeft.x * 28, p.worldPos.z - p.flatLeft.z * 28).height - p.worldPos.y
+      expect(Math.abs(drawn - tracksideHeight(side, d, 28)), `${d} m`).toBeLessThan(0.6)
+    }
+    setStationKitTerrain('zurich-hb', null)
   })
 })
 
