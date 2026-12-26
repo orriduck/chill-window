@@ -65,7 +65,9 @@ Repeat the first view at -10, -6, -3, -1, -0.4, 0.4, 1, 3, 6, 10 and 11.6 km. Th
 
 ### Before you trust a picture
 
-- **Warm up.** Put the first view twice and judge the second. After a jump the old scene stays until the kit is ready: about 10 seconds.
+- **Save under `/tmp/<task>/` only.** Never write Before/After screenshots or contact sheets under `brain/` or inside the repo.
+- **Wait for `kit.reveal >= 0.99` (and warm up).** After a jump, the station kit fades in asynchronously (`StationSurroundings.ts`); wait until `kit.reveal >= 0.99` (or put the first view twice and judge the second) so fading meshes never read as missing geometry.
+- **Tri-light + seated `WINDOW` + close-up crops.** Verify `0` console/page errors across `13:00` midday, `18:36` golden hour, `21:18` dusk/night, and seated `WINDOW` view (`#607`). Always capture zoomed close-up crops on junctions, overbridge ramps/merge guardrails, tunnel portals, and station/street facades.
 - **Same light.** Keep `hour` and `--date` equal in both sheets. Two sheets with different dates had another sun and another grass.
 - **Same state.** Bake both sides new. A forced bake of one station can leave an old cache entry: compare the hash of the served pack.
 - **The train moves with the camera.** At a terminus the train can stay at the stop for `at` near 0. If two views look the same, move the camera with `along`.
@@ -149,6 +151,7 @@ for (const f of fresh) console.log(f.leg, "km", f.km, f.right, "m right", f.kind
 - **The km and the side are exact; lat/lon is not.** On the legs before Boston the map line in the repository is simplified, so the point can be some 100 m off along the line, more in the Alps. Past Boston it is exact.
 - **It does not see** trees (`npm run audit:loop`), landmark models, masts, signals, signs, rails and ballast (the bake and `trackCheck.mjs`), paint and colours, the inside of a tunnel, and what a station kit draws. Past Boston it also has no `bridge-as-bank`, and it does not know the streets of the stops: a `street-gap` beside a stop can be a street that the stop draws.
 - **It does not know the real place.** It finds what is broken, not what is missing in the data or stands at a wrong height. The second source of round 5 finds that.
+- **Honest deck & wall recognition (`#638`):** `tools/station-refs/lib/openLine.mjs` recognizes both `road.bridge` (`BRIDGE=128`) decks and `EDGE_CONCRETE_CODE` retaining walls so properly grade-separated bridges and smoothed overbridge ramps are not falsely flagged as `street-in-air`.
 - **It reads the open legs only.** For a new leg, add the station to `src/world/openStations.ts` on your branch.
 - It is not in the CI: it lists known faults, and it has no limit to pass. The limit is the comparison with `main`.
 
@@ -343,6 +346,13 @@ First used from Providence to Boston (#581), then on Innsbruck – Salzburg (#58
   - Two roads of a motorway keep a gap: with a full hard shoulder on both sides they grew into one. On the lines of the USA the paved edge is 1 m for both sides together (`gradeSeparatedRoadsOnly` in the line file).
   - A street that the map calls a bridge needs a deck of its own also away from the line. Without it a motorway fell into the cut of the street below (#598).
 
+- **Lessons from PRs #615–#640 (Lake Shore, Empire, NEC & Maine):**
+  - *Overbridge ramps, twist & ridge poke-through (`#638`, `#640`):* Never plunge overbridges in fixed `BLEND_M = 8` — use dynamic `overbridgeRampM()` + smoothstep + concrete retaining walls. On divided highway ramps (`cls <= 1 || (cls === 5 && oneway)`), clamp lateral cross-slope with a unified deck weight (`syr-km233` pyramid crest fix). Check multi-width segment midpoints in `legRoads.ts` so terrain ridges never poke through asphalt.
+  - *Real-OSM highway furniture (`#640`):* Drive Jersey barriers, W-beam guardrails, streetlights, and delineators solely from OSM (`cls`, `oneway`, `bridge`, `halfM`) + MUTCD/AASHTO norms in `highwayFurniture.ts` (never guess green exit/destination boards), and suppress ramp guardrails overlapping `overCrossingSegs` on merge lanes.
+  - *Hero GLB material-key check (`#639`):* Unmapped Blender material names silently rendered 12 US stations as untextured plastic ("Play-Doh"). Audit every mesh material name against `StationBuilder.ts` (`bindHeroStationGlb`) at build time and verify at `13:00`, `18:36`, and `21:18`.
+  - *Terrain voids, watertight portals & shore clearance (`#627`, `#631`, `#640`):* Scrub Terrarium/3DEP voids & row ringing in `scape.ts` (`-181 m` Niantic abyss) before opening; build watertight extruded tunnel portals (no floating domino voussoirs); keep `ShoreDressing.ts` `9.5 m` clear of rails.
+  - *SSR, KTX2, texture slots & iOS JSC stack (`#617`, `#622`, `#626`, `#636`):* Lazy-init module caches in shared world helpers so Node v26 SSR `bake.mjs` avoids TDZ crashes (`kitWater.ts`); preserve KTX2 idle-mode queue draining (`56%` boot deadlock); keep `StationKitRoad <= 15/16` texture slots, sin-free IGN dithering, and `Fn().toVar()` build depth `<= 35`.
+
 ## What cost passes
 
 | Work | Passes | Why | Do this instead |
@@ -351,6 +361,7 @@ First used from Providence to Boston (#581), then on Innsbruck – Salzburg (#58
 | Walls and fences (#496) | 5 | A wall half-way up a bank looks wrong. A mapped service road became a bare slab beside the train | Put the wall on the last ground column that is level with the bed. Leave out a road with no bank in the survey |
 | Seebahn cutting (#495) | 4 | Decks took their height from the ground below and sagged | Carry the deck from rim to rim |
 | Bridges and streets of the Northeast (#592, #594, #595, #598, #599) | 5 PRs | Each PR looked at the places it knew. Seven walls stood in the train after four of them | Run the inspector on all legs before the first PR, and fix the cause at the top |
+| US hero stations & highway polish (#631–#640) | 4 PRs | Unmapped Blender material names on 12 US heroes, missing `BRIDGE=128` on older legs, `BLEND_M = 8` ramp drops + twisted I-90 ramps, Terrarium `-181 m` coastal voids | Enforce Build-Time Refinement Baseline v2 on every new leg's first PR: verify `StationBuilder.ts` material keys, bake `BRIDGE=128` first pass, scrub `scape.ts` voids, and inspect tri-light close-ups at `kit.reveal >= 0.99` |
 | Yard (#493) | 3 | Ground samples made the build slower than its limit | Time the kit build before you push |
 
 Compare heights on one spline only. Two splines have two origins: the difference looked like 1,000 m.

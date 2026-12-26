@@ -63,7 +63,7 @@ This skill governs the **station architecture and platform foreground** from the
    - `positionLocal` is not metres in a hero GLB. Use `metricLocal` / `metricWallUv` from `src/stations/metricUv.ts`, and check a material at 2 m from the wall.
    - Key `bmesh` merge maps directly by `BMVert` (`vmap[v]`) because fresh vertices have `v.index == -1`.
 4. **Openings and roofs:** put glass and doors in front of the backing wall, or the opening reads as solid stone. Put the sky side of a hall roof in `roof_slate` and its room side in `glass_ribbed` or `steel_painted`. Keep `kiosk` out of mesh names that are not furniture: the gate checks their floor contact.
-5. **Shared PBR Only (`0` Embedded Textures):** Use canonical material names bound by `StationBuilder.ts` (`heroSandstoneMat`, `concrete_arch`, `brushed_steel`, `platform_asphalt`, `glass_clear`, etc.). Never embed PNG/WebP images in `.hero.glb` or add new texture files to `public/textures/`. Account for warm material tint multipliers (e.g. `heroSandstoneMat` `#f2e6cf` -> use bright ivory `#fffaf0` vertex colors, or neutral `concrete_arch` for pale limestone).
+5. **Shared PBR & Verified Material Keys (`0` Embedded Textures, PR #639):** Every Blender material name MUST match `bindHeroStationGlb` in `src/stations/StationBuilder.ts` (`sandstone_warm`, `stone_ashlar`, `paving_granite`, `limestone_warm`, `concrete_arch`, `asphalt_platform`, `roof_slate`, `roof_zinc`, `iron_dark`, `steel_brushed`, `steel_painted`, `glass_ribbed`, `glass_canopy`, `window_glow`, `lamp_glow`, `safety_tactile`, `swiss_red`, `clock_face`, `sign_board`, `departure_board`, or suffix rules `*_brick`, `*_limestone|trim_stone|stone|concrete`, `*_glass|glazing|glass_block`). An unmapped Blender name silently keeps raw untextured plastic ("Play-Doh" regression caught across 12 US stations in `#639`) — audit every mesh's `material.name` at build time before opening the PR. Never embed PNG/WebP images in `.hero.glb` or add new texture files to `public/textures/`. Account for warm material tint multipliers (e.g. `heroSandstoneMat` `#f2e6cf` -> use bright ivory `#fffaf0` vertex colors, or neutral `concrete_arch` for pale limestone).
 6. **Required `socket_*` Empties & Pools:**
    - `socket_sign_0+`, `socket_clock_0+`, `socket_canopy_light_0..1` (**strict `<= 2` cap** matching the permanent 2-`PointLight` station pool — zero runtime light add/remove!), `socket_traveler_0..3` (4-traveler pool).
    - Multi-box OSM exclusion: emit grouped `socket_exclude_<group>_0..3` (driven by `arch.excludeBoxes[]`) rather than one giant rectangle that wipes adjacent OSM landmarks or coastal water.
@@ -113,7 +113,8 @@ npx vitest run src/__tests__/core/stationPackLoader.test.ts src/__tests__/statio
 # A new kit, ground file or rail height also changes the open legs on both sides: compare them before and after
 node tools/station-refs/suspects.mjs --line <first station of the leg>   # docs/landscape/areas/CHECKS.md
 
-# Muted 8-shot day/dusk/night contact sheet (GPU-locked)
+# Muted tri-light visual verification (GPU-locked): verify at 13:00 midday, 18:36 golden hour, AND 21:18 dusk/night
+# after kit.reveal >= 0.99; save all Before/After close-up facade crops under /tmp/<task>/ (never brain/ or git).
 npm run build
 node scripts/probe-station-hero.mjs --station <id>   # fails below a steady 45 fps; more than 220 draw calls is only a note
 ```

@@ -59,7 +59,7 @@ node scripts/probe-station-packs.mjs ride-<id>      # real time from 34 km befor
 ### Hard Budgets & Invariants
 
 - **Pack size:** the limits are in `scripts/ci/check-packs.mjs`.
-- **WebGPU Fragment sampled-texture cap (`WorldStreamer.ts`):** the limit is 16. `terrainMat` used 10 after its maps were packed in arrays (`terrainTextureArray.ts`), `roads.png` included. Count again before you add one, and derive roughness/detail from existing albedo or `SharedSeamlessTslNoiseLUT`.
+- **WebGPU Fragment sampled-texture & iOS JSC stack caps (`WorldStreamer.ts`, `StationKitMaterials.ts`):** Fragment sampled-texture limit is 16 (`terrainMat` uses 10 via `terrainTextureArray.ts`; keep `StationKitRoad <= 15/16` by reusing bound scans + `SharedSeamlessTslNoiseLUT`). Keep `Fn().toVar()` shader build stack depth `<= 35` on `kit.road` (`<= 38` on `kit.facade`, guarded by `src/__tests__/core/iosStackSafety.test.ts`), and use sin-free IGN in `ditherMask`/`lodCut` (`#626`).
 - **Zero floating buildings on steep DEM (`StationKitGeometry.ts`):** `buildRingB`, `buildRingBFar`, `buildRingC`, and `buildRingD` sample all footprint corners (`<= 16` verts) for minimum base height (`floating > 0.5 m === 0`, proven on `istanbul-marmaray` Üsküdar and `tbilisi-central` Kura canyon).
 - **Exact reserve-box exclusion (`placedBlocked()`):** uses Liang-Barsky segment-vs-AABB intersection so diagonal building edges never clip yard or track reserve boxes even when all 4 corners lie outside.
 - **Rebase safety:** `UnifiedWorldSurface`, `WorldStreamer`, and `ForestLodSystem` must refresh their `stopWorldPos` closure identity whenever `spline.getRebaseVersion()` increments so `stationKits.ts`'s `WeakMap` `stopPosCaches` never pins `terrain.bin` to a pre-jump pose.
@@ -87,12 +87,13 @@ node scripts/probe-station-packs.mjs ride-<id>      # real time from 34 km befor
 - Four buildings and no trees left a bare field at -1,790 m under the 2 km city mask. Keep the regional land beyond the first row ([Jinghu](../../../docs/landscape/stations/studies/jinghu.md)).
 - Move or remove houses in the source kit, not only in the bake: the streamed kit must agree ([Penn west](../../../docs/landscape/stations/studies/penn-west.md)).
 
-**Streets of the open line** (`legroads.py`, `legcrossings.py`; `src/world/stations/legRoads.ts`, `legCrossings.ts`). They start 2 km from the stop. The inspector measures them; it does not measure the streets of the kit.
+**Streets of the open line** (`legroads.py`, `legcrossings.py`; `src/world/stations/legRoads.ts`, `legCrossings.ts`, `highwayFurniture.ts`). They start 2 km from the stop. The inspector measures them; it does not measure the streets of the kit.
 - **Fix the data or the builder, never one street.** The kind of the row says where to look ([`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md), "The inspector of the open line").
 - A street that crosses the line has two owners: `legroads.py` leaves out the part that `legcrossings.py` draws. Run both, `legcrossings.py` first.
-- The map tag `bridge=yes` travels with each street. `prepareRoadTileLayout` solves the deck heights between the two banks, with room for the street below. A line that was baked before #598 has no such tag: bake its streets again.
-- Ramps, gaps up to 12.5 m and changes of width on a motorway are closed by `buildTownRoadJunctions`.
-- A change here goes to all lines: run `--line all`.
+- **Bake `BRIDGE=128` on the first pass** (`legroads.py` / `tools/station-refs/portland/towns.mjs`). `prepareRoadTileLayout` solves bridge decks between banks with clearance below and clamps against natural terrain crests; `tools/station-refs/lib/openLine.mjs` recognizes `road.bridge` and `EDGE_CONCRETE_CODE` (`#638`). Lines baked before `#598` lack bit 7 and must be rebaked.
+- **Overbridge ramps & ridge clearance (`#638`, `#640`):** Descend elevated overbridges with dynamic `overbridgeRampM()` + smoothstep + grounded concrete retaining walls (never fixed `BLEND_M = 8` waterfall drops); clamp lateral cross-slope with a unified deck weight on divided highway ramps (`cls <= 1 || (cls === 5 && oneway)`) so crests never spike into pyramids; verify multi-width midpoint ridge clearance in `buildTownRoad`/`emitStripBetween` so terrain ridges never poke through asphalt.
+- **OSM-driven highway furniture (`src/world/stations/highwayFurniture.ts`, `#640`):** Place Jersey barriers, W-beam guardrails, streetlights, and delineators strictly from real OSM fields (`cls`, `oneway`, `bridge`, `halfM`) + MUTCD/AASHTO norms (no guessed green exit/destination boards); suppress ramp guardrails overlapping `overCrossingSegs` so merge lanes stay clean.
+- Ramps, gaps up to 12.5 m and changes of width on a motorway are closed by `buildTownRoadJunctions`. A change here goes to all lines: run `--line all`.
 
 **Signals and crossings.** `placeSignals` puts a pole on the outer kerb behind the stop line, clear of all lanes, junctions and crossings, 5 m or more from the next one. A crossing on a stub, or in a junction, is left out.
 

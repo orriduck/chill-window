@@ -51,12 +51,13 @@ Rules: [`CHECKS.md`](CHECKS.md), section 12. Mark each value **measured**, **map
 
 | Item | Rule / class | Source | Asset class | Verified |
 | --- | --- | --- | --- | --- |
-| Bridge materials | | | | |
-| Road markings | | | | |
-| Intersection signals (simple cycle) | | | | |
-| Interchange levels & clearances | | | | |
-| Building facades (0–600 m) | | | | |
-| Dwell / throat exit buffer | | | | |
+| Bridge materials & `BRIDGE=128` | | | | |
+| Road markings, ramps & OSM `highwayFurniture` | | | | |
+| Intersection signals (outer-curb, simple cycle) | | | | |
+| Interchange levels, twist clamp & clearances | | | | |
+| Building facades & hero GLB material keys (`StationBuilder.ts`) | | | | |
+| Terrain voids, watertight portals & `ShoreDressing` (`9.5 m`) | | | | |
+| Dwell / throat exit buffer & tri-light QA (`/tmp/<task>/`, `kit.reveal >= 0.99`) | | | | |
 
 ## 7. Suspicious places
 
@@ -76,11 +77,11 @@ Rounds 4 and 5. Verdict: right as drawn, wrong map data, our step is wrong, or n
 
 ## 9. Budget left
 
-Pack size and size of the leg against the limits of [`ASSET_LOADING.md`](../../ASSET_LOADING.md), frame rate with the machine named.
+Pack size, leg size, Shared boot (`<= 12 MB` target / `<= 20 MB` CI cap), Initial JS (`<= 550 KB` gz, lazy `profile.ts`/`bends.ts`), `StationKitRoad <= 15/16` texture slots, iOS JSC stack `<= 35`, and frame rate with the machine named ([`ASSET_LOADING.md`](../../ASSET_LOADING.md)).
 
 ## 10. Work packages
 
-Packages B–E must meet the [Build-Time Refinement Baseline](../../../.agents/skills/area-design/SKILL.md#build-time-refinement-baseline-shift-left); the full `20 km × 5 km` refinement pass (`corridor-segment-refine`) stays unchanged.
+Packages B–E must meet the [Build-Time Refinement Baseline v2](../../../.agents/skills/area-design/SKILL.md#build-time-refinement-baseline-v2-shift-left-prs-615640); the full `20 km × 5 km` refinement pass (`corridor-segment-refine`) stays unchanged.
 
 | Package | State | Next step |
 | --- | --- | --- |

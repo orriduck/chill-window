@@ -78,11 +78,15 @@ describe('20 km x 5 km corridor segment planner & verifier', () => {
     expect(measured.lenses.assets.lazyLineImportOk).toBe(true)
     expect(measured.lenses.terrain?.voidCells).toBe(0)
 
-    // Alternate-branch leg (Boston-Portland) flags missing generated files cleanly without crashing.
+    // Downeaster branch leg (Boston-Portland) is wired into verifySegment.mjs (PR #634) via src/world/boston/portland/towns/.
     const branch = await verifySegment({ line: 'boston-portland', fromKm: 0, toKm: 20 })
-    expect(branch.status).toBe('missing-data')
-    expect(branch.missingData.length).toBeGreaterThan(0)
+    expect(branch.missingData).toEqual([])
+    expect(['pass', 'warn']).toContain(branch.status)
     expect(branch.lenses.station[0]?.id).toBe('boston-south')
     expect(branch.lenses.station[0]?.signageVerified).toBe('photo')
+    expect(branch.lenses.roads?.count).toBeGreaterThan(0)
+    expect(branch.lenses.roads?.bridgeFlagCount).toBeGreaterThan(0)
+    expect(branch.lenses.bridgesTunnels?.crossingsTotal).toBeGreaterThan(0)
+    expect(branch.lenses.environment?.buildingsTotal).toBeGreaterThan(0)
   })
 })
