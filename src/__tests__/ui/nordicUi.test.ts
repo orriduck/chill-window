@@ -59,4 +59,19 @@ describe('entry and player controls', () => {
     expect(render()).toContain('Scotland')
     expect(render()).toContain('Britain')
   })
+
+  it('keeps the top-left streaming loader mounted for fade transitions and toggles visibility', () => {
+    const render = () => renderToStaticMarkup(createElement(App))
+    useTrainStore.setState({ ready: true, streamingStatus: null })
+    const hidden = render()
+    expect(hidden).toContain('class="streaming-loader"')
+    expect(hidden).toContain('aria-hidden="true"')
+    expect(hidden).not.toContain('streaming-loader is-visible')
+
+    useTrainStore.setState({ ready: true, streamingStatus: { active: true, label: 'Loading station' } })
+    const visible = render()
+    expect(visible).toContain('class="streaming-loader is-visible"')
+    expect(visible).toContain('aria-hidden="false"')
+    expect(visible).toContain('Loading station')
+  })
 })
