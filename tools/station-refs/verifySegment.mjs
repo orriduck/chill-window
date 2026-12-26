@@ -293,21 +293,43 @@ export async function verifySegment({
     checkStation(matchedLeg.to, matchedLeg.legKm, matchedLeg.toIsSectionEnd ? 'owned' : 'arrival-seam')
   }
 
-  // --- Load generated line modules ---
-  const genBase = `src/generated/lines/${matchedLeg.id}`
+  // --- Load generated line modules (or Downeaster branch modules in src/world/boston/portland/towns/) ---
+  const PORTLAND_BRANCH_LEGS = {
+    'boston-portland': { prefix: 'north', pastOffsetM: 0 },
+    'portland-freeport': { prefix: 'coast', pastOffsetM: 182757.505 },
+    'freeport-brunswick': { prefix: 'coast', pastOffsetM: 212642.414 }
+  }
+  const branchSpec = PORTLAND_BRANCH_LEGS[matchedLeg.id] ?? null
+  const genBase = branchSpec ? 'src/world/boston/portland/towns' : `src/generated/lines/${matchedLeg.id}`
   const hasGeneratedDir = existsSync(join(root, genBase))
   const [roadsMod, crossingsMod, townsMod, scapeMod, profileMod] = hasGeneratedDir
-    ? await Promise.all([
-        loadGeneratedTs(root, `${genBase}/roads.ts`),
-        loadGeneratedTs(root, `${genBase}/crossings.ts`),
-        loadGeneratedTs(root, `${genBase}/towns.ts`),
-        loadGeneratedTs(root, `${genBase}/scape.ts`),
-        loadGeneratedTs(root, `${genBase}/profile.ts`)
-      ])
+    ? branchSpec
+      ? await Promise.all([
+          loadGeneratedTs(root, `${genBase}/${branchSpec.prefix}Roads.ts`),
+          loadGeneratedTs(root, `${genBase}/${branchSpec.prefix}Crossings.ts`),
+          loadGeneratedTs(root, `${genBase}/${branchSpec.prefix}.ts`),
+          Promise.resolve(null),
+          Promise.resolve(null)
+        ])
+      : await Promise.all([
+          loadGeneratedTs(root, `${genBase}/roads.ts`),
+          loadGeneratedTs(root, `${genBase}/crossings.ts`),
+          loadGeneratedTs(root, `${genBase}/towns.ts`),
+          loadGeneratedTs(root, `${genBase}/scape.ts`),
+          loadGeneratedTs(root, `${genBase}/profile.ts`)
+        ])
     : [null, null, null, null, null]
+
+  const sliceFromM = branchSpec ? fromM + branchSpec.pastOffsetM : fromM
+  const sliceToM = branchSpec ? toM + branchSpec.pastOffsetM : toM
+  const legPastOffsetM = branchSpec ? branchSpec.pastOffsetM : 0
 
   if (!hasGeneratedDir) {
     missingData.push(`No ${genBase}/ directory (leg uses branch/alternate geometry; inspect via suspects.mjs --line ${matchedLeg.from})`)
+  } else if (branchSpec) {
+    if (!roadsMod?.ROADS) missingData.push(`${genBase}/${branchSpec.prefix}Roads.ts missing`)
+    if (!crossingsMod?.CROSSINGS) missingData.push(`${genBase}/${branchSpec.prefix}Crossings.ts missing`)
+    if (!townsMod?.TOWNS) missingData.push(`${genBase}/${branchSpec.prefix}.ts missing`)
   } else {
     if (!roadsMod?.ROADS) missingData.push(`${genBase}/roads.ts missing`)
     if (!crossingsMod?.CROSSINGS) missingData.push(`${genBase}/crossings.ts missing`)
@@ -320,7 +342,7 @@ export async function verifySegment({
   let roadsSummary = null
   if (roadsMod?.ROADS) {
     const { roads, levelM } = decodeRoadsPayload(roadsMod.ROADS)
-    const inSlice = roads.filter((r) => r.to >= fromM && r.from <= toM && r.minAbsLat <= lateralHalfM)
+    const inSlice = roads.filter((r) => r.to >= sliceFromM && r.from <= sliceToM && r.minAbsLat <= lateralHalfM)
     const byBucket = { motorway_trunk: 0, primary_secondary: 0, tertiary_residential: 0, service_path: 0, farm_track: 0 }
     let ownWidthCount = 0, onewayCount = 0, junctionCount = 0, bridgeFlagCount = 0, degenerateCount = 0
     for (const r of inSlice) {
@@ -332,7 +354,7 @@ export async function verifySegment({
       if (r.bridge) bridgeFlagCount++
       if (r.count < 2) degenerateCount++
     }
-    const levelCrossingsInSlice = levelM.filter((m) => m >= fromM && m <= toM).length
+    const levelCrossingsInSlice = levelM.filter((m) => m >= sliceFromM && m <= sliceToM).length
     if (degenerateCount > 0) defects.push(`[roads] ${degenerateCount} degenerate (<2 pt) road entries in slice`)
     if (inSlice.length > 0 && ownWidthCount === 0 && lineCfg.roads?.widths !== 'mapped') {
       warnings.push('[roads] 0 roads have mapped OSM width/lanes bit (roads.widths not set to "mapped")')
@@ -358,10 +380,10 @@ export async function verifySegment({
   // --- Lens 3: Bridges, Tunnels & Crossings ---
   let bridgesTunnelsSummary = null
   if (profileMod?.CM || crossingsMod?.CROSSINGS) {
-    const profBridges = (profileMod?.BRIDGES ?? []).filter(([a, b]) => b >= fromM && a <= toM)
-    const profTunnels = (profileMod?.TUNNELS ?? []).filter(([a, b]) => b >= fromM && a <= toM)
+    const profBridges = (profileMod?.BRIDGES ?? []).filter(([a, b]) => b >= sliceFromM && a <= sliceToM)
+    const profTunnels = (profileMod?.TUNNELS ?? []).filter(([a, b]) => b >= sliceFromM && a <= sliceToM)
     const crossDecoded = crossingsMod?.CROSSINGS ? decodeCrossingsPayload(crossingsMod.CROSSINGS) : null
-    const crossInSlice = crossDecoded ? crossDecoded.crossings.filter((c) => c.to >= fromM && c.from <= toM) : []
+    const crossInSlice = crossDecoded ? crossDecoded.crossings.filter((c) => c.to >= sliceFromM && c.from <= sliceToM) : []
     const byKind = { over: 0, under: 0, level: 0, water: 0 }
     const lowOverbridges = []
     const lowUnderpasses = []
@@ -421,7 +443,7 @@ export async function verifySegment({
   let environmentSummary = null
   if (townsMod?.TOWNS) {
     const { houses, hasFlagsArray } = decodeTownsPayload(townsMod.TOWNS)
-    const inSlice = houses.filter((h) => h.past >= fromM && h.past <= toM && Math.abs(h.lateralM) <= lateralHalfM)
+    const inSlice = houses.filter((h) => h.past >= sliceFromM && h.past <= sliceToM && Math.abs(h.lateralM) <= lateralHalfM)
     const nearCount = inSlice.filter((h) => Math.abs(h.lateralM) <= 600).length
     let taggedCount = 0, roofTagged = 0, kindTagged = 0, materialTagged = 0
     const oversizedCandidates = []
@@ -440,7 +462,7 @@ export async function verifySegment({
         )
         if (!coveredByLandmark) {
           oversizedCandidates.push({
-            km: round2(h.past / 1000),
+            km: round2((h.past - legPastOffsetM) / 1000),
             lateralM: Math.round(h.lateralM),
             lengthM: round1(h.lengthM),
             widthM: round1(h.widthM),
