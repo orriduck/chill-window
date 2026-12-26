@@ -994,20 +994,20 @@ export class ForestLodSystem {
 
       // Cohesive 3D crown lighting identical across Near/Mid/Far so LOD handoffs are visually invisible!
       const sunDot = windDomeWorld.dot(this.uSunDir)
-      const sunlitFac = smoothstep(float(-0.35), float(0.72), sunDot).mul(this.uDaylight)
-      const topLitFac = smoothstep(float(-0.42), float(0.78), windDomeWorld.y)
-      const shadowCoolTint = mix(color('#445643'), color('#64765e'), localFoliageSoftness.mul(0.65))
+      const sunlitFac = smoothstep(float(-0.32), float(0.70), sunDot).mul(this.uDaylight)
+      const topLitFac = smoothstep(float(-0.38), float(0.76), windDomeWorld.y)
+      const shadowCoolTint = mix(color('#3d5446'), color('#5e7664'), localFoliageSoftness.mul(0.65))
       const crownShade = mix(
         shadowCoolTint,
-        color('#fff7e6'),
-        sunlitFac.mul(0.60).add(topLitFac.mul(0.40)).clamp(0.0, 1.0)
+        color('#fff8e4'),
+        sunlitFac.mul(0.64).add(topLitFac.mul(0.36)).clamp(0.0, 1.0)
       )
       // Subtle wind-gust sunlit sheen rippling across upper/outer leaf faces
       const gustSheen = gustRipple
         .mul(sunlitFac)
         .mul(crownRadialFrac)
-        .mul(tier === 'far' ? float(0.03) : float(0.095))
-      baseCol = baseCol.mul(mix(vec3(1.0, 1.0, 1.0), crownShade, float(0.54))).mul(gustSheen.add(1.0))
+        .mul(tier === 'far' ? float(0.04) : float(0.115))
+      baseCol = baseCol.mul(mix(vec3(1.0, 1.0, 1.0), crownShade, float(0.58))).mul(gustSheen.add(1.04))
 
       // Unified world-space snow math across ALL 3 LOD tiers (Near/Mid/Far):
       // Smoothly catches soft sunlit snow cushions on alpine upper boughs when terrain is snow-covered

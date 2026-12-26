@@ -239,19 +239,33 @@ export function createStationKitMaterials(
   const atlasUv = vec2(variant.add(ruv.x.clamp(0.03, 0.97)).div(INTERIOR_VARIANTS), row.add(ruv.y.clamp(0.03, 0.97)).div(INTERIOR_FACES))
   const lod = dist.mul(0.025).max(1).log2().clamp(0, 5)
   const room = texture(atlas, atlasUv).level(lod).rgb.mul(float(1).div(t.mul(0.1).add(1)))
-  const lit = step(0.5, wid2).max(isShop)
-  // Office curtain walls lean cooler white at night; residential & brick facades lean warmer tungsten.
-  const coolBias = mix(float(0.8), float(0.28), isGlass)
-  const warm = mix(color('#ffd294'), color('#dce9ff'), step(coolBias, fract(wid2.mul(7.3))))
-  const roomLight = mix(float(0.04).add(uDaylight.mul(0.26)), mix(float(1.2), float(1.45), isGlass), lit.mul(night)).mul(mix(float(0.8), float(1.15), isCeil))
+  // Coherent suite & floor occupancy at night (replaces noisy 50/50 single-window static!):
+  // Floors share an occupancy bias, horizontal 3-bay office/apartment suites light together, and tall towers
+  // carry dark mechanical floors every ~13 storeys. Ground-floor shopfronts stay warmly illuminated.
+  const suiteX = floor(cellX.div(3))
+  const floorSeed = hash3(float(0.7), storeyIdx.add(isGround.mul(17)), style)
+  const suiteSeed = hash3(suiteX.add(19.3), storeyIdx.add(isGround.mul(11)), style.add(7))
+  const isTallTower = step(22, wallH).mul(isWall).mul(float(1).sub(isArch)).mul(float(1).sub(isGlass))
+  const isMechFloor = step(22, wallH).mul(float(1).sub(isGround)).mul(step(0.92, fract(storeyIdx.add(2).div(13))))
+  const floorActive = smoothstep(0.18, 0.78, floorSeed)
+  const suiteThresh = mix(float(0.84), float(0.32), floorActive)
+  const suiteLit = step(suiteThresh, suiteSeed).mul(step(0.16, wid2))
+  const loneLit = step(0.86, wid2).mul(step(0.35, floorSeed))
+  const lit = suiteLit.max(loneLit).mul(float(1).sub(isMechFloor)).max(isShop)
+  // Office curtain walls lean cooler daylight-white at night; residential & brick facades lean warmer tungsten.
+  const coolBias = mix(float(0.78), float(0.24), isGlass.max(isTallTower.mul(0.55)))
+  const warm = mix(color('#ffcf8c'), color('#d6e7ff'), step(coolBias, fract(suiteSeed.mul(5.7).add(wid2.mul(1.9)))))
+  const roomLight = mix(float(0.05).add(uDaylight.mul(0.28)), mix(float(1.18), float(1.48), isGlass), lit.mul(night)).mul(mix(float(0.82), float(1.18), isCeil))
   const interior = room.mul(roomLight).mul(mix(vec3(1, 1, 1), warm, lit.mul(night)))
   const blindFrac = step(0.45, fract(wid.mul(13.1))).mul(fract(wid2.mul(5.7)).mul(0.65).add(0.15)).mul(float(1).sub(isShop))
   const blind = step(wh.sub(fw).sub(wh.sub(wl).mul(blindFrac)), gy)
   const blindCol = mix(color('#e9e3d2'), color('#b9b2a2'), step(0.5, fract(wid.mul(3.1))))
   const behind = mix(interior, blindCol.mul(mix(float(0.06).add(uDaylight.mul(0.3)), float(0.75), lit.mul(night))), blind)
   const tiltY = vb.add(wid.sub(0.5).mul(0.18))
-  const skyRefl = mix(mix(color('#4e5650'), color('#a9bccd'), smoothstep(-0.25, 0.35, tiltY.negate())), color('#0d1420'), night).mul(uDaylight.mul(0.5).add(0.12))
-  const fres = mix(float(0.12), float(1), vn.abs().oneMinus().pow(4)).mul(mix(float(1), float(0.6), blind))
+  // Crisp daytime cerulean sky Fresnel reflection on architectural glass (replaces flat matte grey-black panes).
+  const skyDayRefl = mix(color('#3d4e5e'), color('#8ec0e8'), smoothstep(-0.22, 0.38, tiltY.negate()))
+  const skyRefl = mix(skyDayRefl, color('#111d30'), night).mul(uDaylight.mul(0.68).add(0.14))
+  const fres = mix(float(0.16), float(0.95), vn.abs().oneMinus().pow(3.2)).mul(mix(float(1), float(0.55), blind))
   const glassEmit = mix(behind, skyRefl, fres)
 
   // Wall surface: floor bands, cornice, plinth, sills, shop fascia, plaster grain and weathering streaks.
@@ -309,13 +323,19 @@ export function createStationKitMaterials(
   // Dressed limestone/granite lintel header above windows on brick & brownstone facades.
   const lintel = allowed.mul(isBrick).mul(float(1).sub(isShop)).mul(float(1).sub(isArch))
     .mul(step(cu.abs(), wHalf.add(0.08))).mul(step(wh, cy)).mul(step(cy, wh.add(0.16)))
+  // Architectural variety for tall urban towers: dark bronze/slate spandrel bands linking ribbon windows
+  // and vertical masonry/steel pilasters every 2 bays so skylines read as varied modern + classic towers.
+  const ribbonTower = isTallTower.mul(step(0.46, sh(0.67)))
+  const ribbonSpandrel = ribbonTower.mul(float(1).sub(isGround)).mul(step(wl, cy)).mul(step(cy, wh)).mul(float(1).sub(inOpen))
+  const towerPilaster = isTallTower.mul(float(1).sub(ribbonTower)).mul(step(0.35, sh(0.23)))
+    .mul(step(fract(u.div(bay.mul(2))).sub(0.5).abs(), 0.08))
   const curtainRib = isGlass.mul(step(0.08, fract(u.div(1.5).add(0.5)).sub(0.5).abs().mul(1.5).mul(2).oneMinus()).oneMinus())
   const awning = isShop.mul(step(3.05, yb)).mul(step(yb, 3.42))
   const signCol = mix(mix(color('#7b2a24'), color('#24405e'), step(0.33, wid)), color('#2f4a35'), step(0.66, wid))
   const frameCol = mix(mix(color('#ece9e0'), color('#3a3631'), step(0.4, sh(0.83))), color('#5a4030'), step(0.75, sh(0.83)))
   const cover = allowed.mul(wHalf.mul(2).mul(wh.sub(wl)).div(bay.mul(sH))).clamp(0, 0.8)
 
-  // Roofs: clay tile or slate courses on pitched roofs, gravel and patches on flat ones.
+  // Roofs: clay tile or slate courses on pitched roofs; weathered tar-gravel membrane seams, ponding grime & rooftop mechanical pads on flat roofs.
   const slopeH = vec2(n.x, n.z).length().max(0.05)
   // Smooth slope falloff (low < high for WGSL/Metal) avoids a hard ring cutoff near curved vault crowns.
   const pitched = isRoof.mul(float(1).sub(smoothstep(0.93, 0.985, n.y)))
@@ -336,8 +356,26 @@ export function createStationKitMaterials(
   const gapMean = float(0.13)
   const gap = mix(gapMean, rawGap, tileDetail)
   const roofGrain = texture(noiseTex, vec2(p.x, p.z).mul(0.05)).g
+  const roofFine = texture(noiseTex, vec2(p.x, p.z).mul(0.38)).r
+  const roofPx = fwidth(p.x).max(fwidth(p.z))
+  const flatMemVis = float(1).sub(smoothstep(0.18, 0.65, roofPx)).mul(float(1).sub(farFade))
+  const flatSeam = step(fract(p.x.div(1.45)), float(0.032).add(roofPx.div(1.45))).mul(flatMemVis)
+  // Deterministic rooftop HVAC / skylight / mechanical pad footprints & subtle cast-shadow rims (breaks up blank flat roofs!).
+  const hvacCellX = floor(p.x.div(7.2))
+  const hvacCellZ = floor(p.z.div(7.2))
+  const hvacFx = fract(p.x.div(7.2))
+  const hvacFz = fract(p.z.div(7.2))
+  const hvacSeed = hash3(hvacCellX, hvacCellZ, style.add(23))
+  const hvacOn = step(0.68, hvacSeed).mul(float(1).sub(farFade))
+  const hvacPad = step(0.26, hvacFx).mul(step(hvacFx, 0.72)).mul(step(0.28, hvacFz)).mul(step(hvacFz, 0.68)).mul(hvacOn)
+  const hvacRim = step(0.22, hvacFx).mul(step(hvacFx, 0.78)).mul(step(0.24, hvacFz)).mul(step(hvacFz, 0.74)).mul(float(1).sub(hvacPad)).mul(hvacOn)
+  const pondGrime = smoothstep(0.46, 0.80, blotch.mul(0.62).add(roofGrain.mul(0.38))).mul(0.30)
   const tileAlb = base.mul(float(1).add(tileJit)).mul(float(1).sub(gap.mul(0.45))).mul(float(0.9).add(roofGrain.mul(0.2)))
-  const flatAlb = base.mul(float(0.82).add(grain.b.mul(0.3))).mul(float(1).sub(smoothstep(0.55, 0.8, blotch).mul(0.18)))
+  const flatBase = base
+    .mul(float(0.76).add(roofGrain.mul(0.26)).add(roofFine.sub(0.5).mul(0.14)))
+    .mul(float(1).sub(pondGrime).sub(flatSeam.mul(0.20)).sub(hvacRim.mul(0.32)))
+  const hvacCapCol = mix(color('#8f959c'), color('#666b70'), fract(hvacSeed.mul(9.7))).mul(float(0.9).add(roofFine.mul(0.16)))
+  const flatAlb = mix(flatBase, hvacCapCol, hvacPad.mul(0.78))
   const roofAlb = mix(flatAlb, mix(tileAlb, base.mul(0.95), farFade), pitched)
   const snowTop = smoothstep(0.55, 0.9, n.y).mul(activeSnowMask).mul(isRoof)
 
@@ -366,6 +404,8 @@ export function createStationKitMaterials(
     wallAlb.assign(mix(wallAlb, signCol, fascia))
     wallAlb.assign(mix(wallAlb, wallAlb.mul(0.52), awning.mul(0.7)))
     wallAlb.assign(mix(wallAlb, color('#5c6670'), curtainRib.mul(0.28).mul(float(1).sub(farFade))))
+    wallAlb.assign(mix(wallAlb, color('#2a313a'), ribbonSpandrel.mul(0.72)))
+    wallAlb.assign(mix(wallAlb, wallAlb.mul(1.10).min(vec3(0.92, 0.92, 0.92)), towerPilaster.mul(0.65)))
     wallAlb.assign(mix(wallAlb, base.mul(0.5), isGlass.mul(float(1).sub(inOpen))))
     wallAlb.assign(wallAlb.mul(float(1).sub(grime)))
     wallAlb.assign(buildWallGroundAndEaveAo(wallAlb, {
@@ -471,11 +511,11 @@ export function createStationKitMaterials(
     return out
   })()
 
-  const farLit = cover.mul(step(0.55, hash3(cellX, storeyIdx, style))).mul(night).mul(farFade)
+  const farLit = cover.mul(suiteLit.max(loneLit)).mul(float(1).sub(isMechFloor)).mul(night).mul(farFade)
   const roofWetDrive = smoothstep(float(0.18), float(0.82), uWetness).mul(isRoof).mul(float(1).sub(snowTop))
   const roofWetFres = float(1).sub(V.y.abs().clamp(0, 1)).pow(3.0)
   const roofWetSheen = mix(color('#2a4262'), color('#8aa4c0'), uDaylight).mul(roofWetDrive.mul(roofWetFres).mul(float(0.11).add(roofGrain.mul(0.08))))
-  const emissive = glassEmit.mul(pane).mul(float(1).sub(farFade)).add(color('#ffcf8a').mul(farLit.mul(0.9))).add(roofWetSheen)
+  const emissive = glassEmit.mul(pane).mul(float(1).sub(farFade)).add(mix(color('#ffcf8a'), color('#d6e7ff'), step(coolBias, fract(suiteSeed.mul(5.7)))).mul(farLit.mul(0.92))).add(roofWetSheen)
   const makeFacade = (name: string, mask: Node) => {
     const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.82, metalness: 0.0 })
     m.name = name
@@ -654,7 +694,7 @@ export function createStationKitMaterials(
     : float(0.35).add(aggrG.mul(0.8)).add(kitSpeckle.r.mul(0.5))
   const rawGroundLin = rTint.xyz
 
-  // 1. Weathered concrete & compacted-gravel trackside paving aprons (real aggregate grain + macro patina).
+  // 1. Weathered concrete & compacted-gravel trackside paving aprons (3.0 m expansion joints + aggregate grain + macro patina).
   const pavingUnified = mix(rawGroundLin, color('#78746c'), float(0.76))
   const pavingMineral = mix(color('#5c5851'), color('#8e8980'), kitMacro.g.mul(0.5).add(kitMid.g.mul(0.5)))
   const pavingBase = mix(pavingUnified, pavingMineral, float(0.65))
@@ -662,7 +702,12 @@ export function createStationKitMaterials(
   const pavingGrain = float(0.8).add(aggrG.mul(0.26)).add(speckR.sub(0.5).mul(0.26)).add(speckG.sub(0.5).mul(0.12))
   const pavingStain = smoothstep(0.48, 0.82, kitMid.b.mul(0.55).add(kitMacro.a.mul(0.45))).mul(0.32)
   const pavingCracks = smoothstep(0.62, 0.86, aggrB).mul(aggrFade).mul(0.22)
-  const pavingCol = pavingBase.mul(pavingGrain).mul(pavingScanDetail).mul(mix(float(1), yardGrain, 0.7)).mul(float(1).sub(pavingStain).sub(pavingCracks))
+  const slabVis = float(1).sub(smoothstep(0.10, 0.45, groundPx)).mul(float(1).sub(farFade))
+  const slabJointX = step(fract(wXZ.x.div(3.0)), float(0.018).add(groundPx.div(3.0)))
+  const slabJointZ = step(fract(wXZ.y.div(3.0)), float(0.018).add(groundPx.div(3.0)))
+  const slabJoint = slabJointX.max(slabJointZ).mul(slabVis)
+  const slabTone = fract(sin(floor(wXZ.x.div(3.0)).mul(12.9898).add(floor(wXZ.y.div(3.0)).mul(78.233))).mul(43758.5453)).sub(0.5).mul(0.08).mul(slabVis)
+  const pavingCol = pavingBase.mul(pavingGrain.add(slabTone)).mul(pavingScanDetail).mul(mix(float(1), yardGrain, 0.7)).mul(float(1).sub(pavingStain).sub(pavingCracks).sub(slabJoint.mul(0.24)))
 
   // 2. Trackside yard ballast apron: crushed-granite speckle + rail corridor oil/soot staining.
   const ballastBase = mix(rawGroundLin, color('#524e48'), float(0.65))
@@ -670,23 +715,35 @@ export function createStationKitMaterials(
   const ballastOil = smoothstep(0.5, 0.8, kitMid.b.mul(0.6).add(kitMacro.a.mul(0.4))).mul(0.26)
   const ballastPadCol = (getLoadedGroundPbr() ? ballastSurface().albedo.mul(vec3(0.60, 0.62, 0.66)) : ballastBase.mul(ballastSpeck)).mul(float(1).sub(ballastOil))
 
-  // 3. Asphalt lots: real-scan weathered tarmac aggregate + macro mottling + tire/oil wear.
-  const lotBase = mix(rawGroundLin, color('#404245'), float(0.65))
-  const lotGrain = float(0.8).add(kitMacro.g.mul(0.18)).add(aggrG.mul(0.16)).add(speckR.sub(0.5).mul(0.2))
-  const lotWear = smoothstep(0.54, 0.82, kitMid.b.mul(0.55).add(kitMid.a.mul(0.45))).mul(0.26)
-  const lotCol = (asphaltScan
-    ? vec3(0.094, 0.097, 0.104).mul(asphaltDetail).mul(float(0.80).add(kitMacro.g.mul(0.28))).mul(float(0.93).add(grit.mul(0.16)))
+  // 3. Asphalt lots: weathered dark tarmac aggregate + fine tar crack-seal veins + faded commuter parking bay stripes & stall oil drips (0 extra textures!).
+  const lotBase = mix(rawGroundLin, color('#34373b'), float(0.72))
+  const lotGrain = float(0.78).add(kitMacro.g.mul(0.20)).add(aggrG.mul(0.18)).add(speckR.sub(0.5).mul(0.22))
+  const lotWear = smoothstep(0.48, 0.80, kitMid.b.mul(0.55).add(kitMid.a.mul(0.45))).mul(0.28)
+  const tarCrack = float(1).sub(smoothstep(0.0, 0.022, abs(aggrB.sub(0.5)))).mul(aggrFade).mul(0.18)
+  const lotBayVis = float(1).sub(smoothstep(0.12, 0.55, groundPx)).mul(float(1).sub(farFade))
+  const lotRowF = fract(wXZ.y.div(16.5))
+  const lotBayF = fract(wXZ.x.div(2.75))
+  const inStallBand = step(0.16, lotRowF).mul(step(lotRowF, 0.84))
+  const stallDivider = step(lotBayF, float(0.045).add(groundPx.div(2.75))).mul(inStallBand)
+  const stallSpine = step(abs(lotRowF.sub(0.5)), float(0.008).add(groundPx.div(16.5)))
+  const stallPaintWear = smoothstep(0.28, 0.68, kitMacro.g.mul(0.65).add(aggrG.mul(0.35)))
+  const stallStripe = stallDivider.max(stallSpine).mul(lotBayVis).mul(stallPaintWear).mul(0.52)
+  const stallOil = smoothstep(0.24, 0.04, abs(lotBayF.sub(0.5))).mul(smoothstep(0.14, 0.02, abs(lotRowF.sub(0.34)).min(abs(lotRowF.sub(0.66))))).mul(lotBayVis).mul(0.24)
+  const lotTarmac = (asphaltScan
+    ? vec3(0.072, 0.075, 0.082).mul(asphaltDetail).mul(float(0.78).add(kitMacro.g.mul(0.32))).mul(float(0.90).add(grit.mul(0.20)))
     : lotBase.mul(lotGrain)
-  ).mul(float(1).sub(lotWear))
+  ).mul(float(1).sub(lotWear).sub(tarCrack).sub(stallOil))
+  const lotCol = mix(lotTarmac, color('#b8b4a6'), stallStripe)
 
-  // 4. Lawns / gardens / parks: real-scan dappled meadow turf in warm seasons, dormant winter stubble under snow.
-  const grassUnified = mix(rawGroundLin, color('#536138'), float(0.82))
-  const grassMeadow = mix(color('#364724'), color('#746f3f'), kitMacro.g.mul(0.5).add(kitMid.a.mul(0.5)))
-  const grassSoilPatch = smoothstep(0.62, 0.86, kitMid.b.mul(0.65).add(kitMacro.a.mul(0.35))).mul(0.32)
-  const grassSummerBase = mix(mix(grassUnified, grassMeadow, float(0.74)), color('#63543b'), grassSoilPatch)
+  // 4. Lawns / gardens / parks: rich dappled emerald-meadow turf + subtle urban mowing bands in warm seasons, dormant winter stubble under snow.
+  const grassUnified = mix(rawGroundLin, color('#42562a'), float(0.84))
+  const grassMeadow = mix(color('#283d1c'), color('#667136'), kitMacro.g.mul(0.52).add(kitMid.a.mul(0.48)))
+  const grassSoilPatch = smoothstep(0.64, 0.88, kitMid.b.mul(0.65).add(kitMacro.a.mul(0.35))).mul(0.34)
+  const mowBand = sin(wXZ.x.mul(0.55).add(wXZ.y.mul(0.18))).mul(0.045).mul(aggrFade).add(1.0)
+  const grassSummerBase = mix(mix(grassUnified, grassMeadow, float(0.78)), color('#584a34'), grassSoilPatch).mul(mowBand)
   const grassSummer = grassScan
-    ? mix(grassSummerBase, grassScan.albedo.mul(1.38), float(0.38)).mul(pow(grassScan.detail.clamp(0.32, 2.2), vec3(1.38, 1.38, 1.38))).mul(float(0.88).add(aggrG.mul(0.20)))
-    : grassSummerBase.mul(float(0.82).add(aggrG.mul(0.26)).add(speckG.sub(0.5).mul(0.22)))
+    ? mix(grassSummerBase, grassScan.albedo.mul(1.36), float(0.44)).mul(pow(grassScan.detail.clamp(0.30, 2.35), vec3(1.52, 1.52, 1.52))).mul(float(0.86).add(aggrG.mul(0.24)))
+    : grassSummerBase.mul(float(0.78).add(aggrG.mul(0.30)).add(speckG.sub(0.5).mul(0.26)))
   const grassDormant = mix(color('#585440'), color('#6e6850'), kitMid.g)
   const grassCol = mix(grassSummer, grassDormant, activeSnowMask.mul(0.8))
 
@@ -981,16 +1038,27 @@ export function createStationKitMaterials(
   })()
   const wetRoadDrive = smoothstep(float(0.16), float(0.80), uWetness).mul(float(1).sub(activeSnowMask.mul(0.85)))
   const wetStreetFres = float(1).sub(V.y.abs().clamp(0, 1)).pow(2.8)
-  const wetStreetPool = sin(rAlong.mul(Math.PI / 14.0)).abs().pow(2.2).mul(smoothstep(halfW.add(0.5), halfW.mul(0.15), aAbs))
-  const wetStreetGlow = color('#ffc06c').mul(wetStreetPool.mul(night).mul(0.26)).add(mix(color('#2d486c'), color('#94b0cc'), uDaylight).mul(wetStreetFres.mul(0.20)))
+  const streetPoolWave = sin(rAlong.mul(Math.PI / 18.0)).abs().pow(3.6)
+  const streetPoolAcross = smoothstep(halfW.add(0.8), halfW.mul(0.12), aAbs)
+  const curbPoolAcross = smoothstep(halfW.sub(4.4).max(float(0.2)), halfW.sub(0.6).max(float(0.4)), aAbs)
+    .mul(smoothstep(halfW.add(0.4), halfW.sub(0.25).max(float(0.1)), aAbs))
+  const wetStreetPool = streetPoolWave.mul(streetPoolAcross)
+  // Soft curb-anchored warm streetlight pools on dry night streets (0 in daylight, 0 extra PointLights, no road-spanning stripes!).
+  const dryStreetPool = color('#ffbe6c')
+    .mul(streetPoolWave.mul(curbPoolAcross.mul(0.82).add(streetPoolAcross.mul(0.18))).mul(float(0.72).add(roadNoise.g.mul(0.42))).mul(night).mul(0.11))
+    .mul(streetish)
+  const wetStreetGlow = color('#ffc06c').mul(wetStreetPool.mul(night).mul(0.28)).add(mix(color('#2d486c'), color('#94b0cc'), uDaylight).mul(wetStreetFres.mul(0.20)))
   const wetStreetSheen = wetStreetGlow.mul(wetRoadDrive).mul(streetish.max(splatAsphaltMask)).mul(float(0.58).add(roadNoise.b.mul(0.62)))
-  road.emissiveNode = trainWindowSpillNode(8.0, 0.42).mul(float(0.9).add(uWetness.mul(0.72))).add(wetStreetSheen)
+  road.emissiveNode = trainWindowSpillNode(8.0, 0.42).mul(float(0.9).add(uWetness.mul(0.72))).add(dryStreetPool).add(wetStreetSheen)
   const props = new THREE.MeshStandardNodeMaterial({ roughness: 0.5, metalness: 0.2 })
   props.name = 'StationKitStreetProps'
   const propGrain = texture(noiseTex, worldXZ().mul(0.7).add(positionWorld.y)).g
+  const isLampHead = step(float(6.28), positionLocal.y).mul(step(positionLocal.y, float(6.62))).mul(step(float(0.95), positionLocal.x))
+  const isCarBody = step(positionLocal.y, float(1.55)).mul(step(float(0.34), positionLocal.y))
   props.vertexColors = true
   props.colorNode = vec3(1, 1, 1).mul(float(0.85).add(propGrain.mul(0.3)))
-  props.roughnessNode = float(0.35).add(propGrain.mul(0.4)).sub(uWetness.mul(0.2))
+  props.roughnessNode = mix(float(0.38).add(propGrain.mul(0.36)), float(0.22).add(propGrain.mul(0.14)), isCarBody).sub(uWetness.mul(0.16)).clamp(0.08, 0.92)
+  props.emissiveNode = color('#ffd28c').mul(isLampHead.mul(night).mul(2.1))
   props.maskNode = ditherMask(uReveal)
   // Simple shader-driven red/amber/green phase cycling for intersection signals (0 extra PointLights, 0 CPU ticks).
   // Hash per instanceIndex so every pixel and lens on one signal head shares a single steady phase.

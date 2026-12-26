@@ -1189,18 +1189,22 @@ export class WorldStreamer {
             .clamp(0.45, 1.75)
         : vec3(1.0, 1.0, 1.0)
       if (meadowScan && meadowWide) {
-        const meadowDetail = mix(meadowScan.detail, meadowWide.detail, wideMix).sub(1.0).mul(1.65).add(1.0).clamp(0.45, 1.85).toVar()
+        const meadowDetail = mix(meadowScan.detail, meadowWide.detail, wideMix).sub(1.0).mul(1.95).add(1.0).clamp(0.40, 1.92).toVar()
         groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(meadowDetail), midFar.mul(planarOk)))
       }
-      const dryPatch = smoothstep(float(0.40), float(0.74), macroHue).mul(midFar).toVar()
-      const lushPatch = float(1.0).sub(smoothstep(float(0.24), float(0.50), macroHue)).mul(midFar).toVar()
-      groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(vec3(1.16, 1.06, 0.82)), dryPatch.mul(0.62)))
-      groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(vec3(0.74, 0.86, 0.77)), lushPatch.mul(0.58)))
+      const dryPatch = smoothstep(float(0.38), float(0.72), macroHue).mul(midFar).toVar()
+      const lushPatch = float(1.0).sub(smoothstep(float(0.22), float(0.52), macroHue)).mul(midFar).toVar()
+      groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(vec3(1.18, 1.06, 0.78)), dryPatch.mul(0.68)))
+      groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(vec3(0.68, 0.86, 0.72)), lushPatch.mul(0.64)))
+      // Meso-scale botanical tuft/hollow breakup across open meadows so hills never read as airbrushed putty
+      const tuftHollow = smoothstep(float(0.26), float(0.78), midN.mul(0.55).add(fleck.mul(0.45))).toVar()
+      const tuftMod = mix(vec3(0.78, 0.84, 0.76), vec3(1.14, 1.12, 0.94), tuftHollow).toVar()
+      groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(tuftMod), planarOk.mul(float(1.0).sub(farCont.mul(0.55))).mul(0.52)))
       // Broad 100 m – 3 km world-space mineral/botanical tonal breakup so vast hills & plains never read flat
       const broadWave = macroHue.mul(0.58).add(macroTone.mul(0.42)).toVar()
       const broadFade = smoothstep(float(100.0), float(420.0), camDist).toVar()
-      const broadTint = mix(vec3(0.92, 0.97, 0.93), vec3(1.08, 1.03, 0.90), smoothstep(float(0.28), float(0.76), broadWave)).toVar()
-      groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(broadTint), broadFade.mul(0.42)))
+      const broadTint = mix(vec3(0.90, 0.97, 0.91), vec3(1.10, 1.04, 0.88), smoothstep(float(0.26), float(0.76), broadWave)).toVar()
+      groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(broadTint), broadFade.mul(0.48)))
 
       // Height-modulated soil splat: natural organic feathering where soil settles subtly in crevices/dips
       // (uses normalized noise micro-height — never mismatched albedo luminance — so zero hard-edged dirt islands!)
@@ -1325,21 +1329,21 @@ export class WorldStreamer {
       return mix(terrainNormalView, smoothRoadView, roadAsphaltMask.mul(0.82)).normalize()
     })()
 
-    // Snow sastrugi sparkle micro-roughness (derived from snowSample + detailNoise)
+    // Snow sastrugi sparkle micro-roughness + anti-plastic matte botanical soil/grass floor (>= 0.86 when dry!)
     mat.roughnessNode = Fn(() => {
       const snowM = snowMask.toVar()
       const wetM = rainSurfaceWet.toVar()
       const snowSparkleRough = mix(float(0.66), float(0.86), snowSample.r.mul(0.55).add(detailNoise.mul(0.45)))
-      const duffRoughProc = mix(float(0.92), float(0.68), smoothstep(float(0.52), float(0.84), midNoise))
-      const duffRough = duffNrSample ? mix(duffRoughProc, duffNrSample.a, float(0.65)) : duffRoughProc
-      const rough = mix(duffRough, float(0.28), marshWeight.mul(0.72)).toVar()
-      if (nearScan) rough.assign(mix(rough, nearScan.roughness, nearFade))
+      const duffRoughProc = mix(float(0.96), float(0.86), smoothstep(float(0.52), float(0.84), midNoise))
+      const duffRough = duffNrSample ? mix(duffRoughProc, duffNrSample.a.max(float(0.84)), float(0.55)) : duffRoughProc
+      const rough = mix(duffRough, float(0.32), marshWeight.mul(0.72)).toVar()
+      if (nearScan) rough.assign(mix(rough, nearScan.roughness.max(float(0.84)), nearFade))
       rough.assign(mix(rough, snowSparkleRough, snowM))
-      rough.assign(mix(rough, triGraniteRough, cliffMask))
-      rough.assign(mix(rough, float(0.20), wetM.mul(0.84)))
-      const farMatte = smoothstep(float(300.0), float(900.0), camDist).mul(float(1.0).sub(wetM))
+      rough.assign(mix(rough, triGraniteRough.max(float(0.80)), cliffMask))
+      rough.assign(mix(rough, float(0.22), wetM.mul(0.84)))
+      const farMatte = smoothstep(float(220.0), float(750.0), camDist).mul(float(1.0).sub(wetM))
       rough.assign(mix(rough, paddy.roughness, paddyMask))
-      rough.assign(mix(rough, float(0.97), farMatte))
+      rough.assign(mix(rough, float(0.98), farMatte))
       const shore = shoreGround(vec3(0.0, 0.0, 0.0), float(1), slope)
       rough.assign(mix(rough, shore.roughness, shore.share))
       const roadSplatRough = mix(float(0.88), float(0.24), wetM.mul(0.85))

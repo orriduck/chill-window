@@ -269,10 +269,12 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
     const foam = surf.mul(u.uSurf).mul(e.uWind.mul(0.8).add(0.55)).add(rapid.mul(u.uRiffle).mul(0.7)).mul(isNear).mul(float(1).sub(e.uFrozen)).mul(smoothstep(420, 90, dist)).clamp(0, 0.92).toVar()
 
     const shade = bridgeShade().toVar()
-    body.assign(body.mul(shade))
+    // Quay-wall ambient occlusion darkening right against vertical canal/harbour walls so city water feels grounded
+    const quayEdgeAo = mix(float(1), float(0.62).add(inward.mul(0.38)), u.uQuay.mul(isNear)).toVar()
+    body.assign(body.mul(shade).mul(quayEdgeAo))
     const ice = iceColour(p).toVar()
     const veil = float(1).sub(through).toVar(), pass = float(1).sub(fresnel).toVar()
-    const water = mirror.mul(fresnel).add(body.mul(pass).mul(veil)).add(sunSpec.add(moonSpec).mul(shade)).toVar()
+    const water = mirror.mul(fresnel).mul(mix(float(1), quayEdgeAo.mul(0.35).add(0.65), u.uQuay)).add(body.mul(pass).mul(veil)).add(sunSpec.mul(1.18).add(moonSpec).mul(shade)).toVar()
     // Where the land stood over the water it is cut away, and nothing lies below.
     const opaque = float(1).sub(pass.mul(through)).max(u.uQuay).max(mix(u.uLaid, bedHere.laid.greaterThan(0.45).and(measured.lessThan(0.05)).select(float(1), float(0)), isNear)).toVar()
     const white = light.mul(1.05).mul(shade).toVar()

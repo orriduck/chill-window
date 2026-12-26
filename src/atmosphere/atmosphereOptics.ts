@@ -133,30 +133,30 @@ export function computeAtmosphereLightingProfile(params: {
   const { daylightFactor, goldenFactor, twilightFactor, nightFactor } = solar
   const marshBoost = clamp01(params.marshHumidity ?? 0)
 
-  let fogDensity = lerp(0.00018, 0.00012, daylightFactor) + goldenFactor * 0.000045 + marshBoost * 0.00011
+  let fogDensity = lerp(0.00016, 0.00010, daylightFactor) + goldenFactor * 0.000024 + marshBoost * 0.00011
   let heightFogDensity =
-    lerp(0.00072, 0.00048, daylightFactor) + goldenFactor * 0.00038 + marshBoost * 0.00115
-  let fogHeightFalloff = lerp(0.034, 0.040, daylightFactor) - marshBoost * 0.004
+    lerp(0.00058, 0.00034, daylightFactor) + goldenFactor * 0.00020 + marshBoost * 0.00115
+  let fogHeightFalloff = lerp(0.036, 0.044, daylightFactor) - marshBoost * 0.004
   let weatherMistFactor = marshBoost * 0.20
-  let maxFogOpacity = 0.88
+  let maxFogOpacity = 0.86
 
-  // Boosted Henyey-Greenstein warm sun-forward scattering during dawn/golden/mist/marsh scenes
-  let mieG = lerp(0.60, 0.76, goldenFactor)
+  // Directional Mie warm sun-forward scattering concentrated toward the sun, preserving crisp cool shadows elsewhere
+  let mieG = lerp(0.62, 0.80, goldenFactor)
   let mieScatterStrength =
-    lerp(0.22, 0.76, goldenFactor) * daylightFactor + twilightFactor * 0.18 * (1 - nightFactor * 0.55)
-  let rayleighCoolStrength = lerp(0.70, 0.60, goldenFactor)
+    lerp(0.18, 0.54, goldenFactor) * daylightFactor + twilightFactor * 0.16 * (1 - nightFactor * 0.55)
+  let rayleighCoolStrength = lerp(0.74, 0.66, goldenFactor)
 
-  // Dramatic sculptural Sun-vs-Shadow contrast (4.2-4.8 key sun vs rich cool-indigo shadow fill!)
+  // Sculptural sunlit contrast with crisp sky fill and clean AgX luminance
   let sunIntensity =
-    lerp(0.44, 4.35, daylightFactor) + goldenFactor * 0.45 * daylightFactor
+    lerp(0.44, 4.55, daylightFactor) + goldenFactor * 0.55 * daylightFactor
   let hemiIntensity = Math.max(
-    0.36,
-    lerp(0.40, 0.64, daylightFactor) - goldenFactor * 0.08 + twilightFactor * 0.08
+    0.38,
+    lerp(0.42, 0.72, daylightFactor) - goldenFactor * 0.10 + twilightFactor * 0.08
   )
-  let envIntensity = lerp(0.38, 0.56, daylightFactor) + goldenFactor * 0.05 * (1 - nightFactor)
-  // Calibrated for AgX: warm luminous dusk highlights without clipping & readable night shadow floor
+  let envIntensity = lerp(0.40, 0.62, daylightFactor) + goldenFactor * 0.06 * (1 - nightFactor)
+  // Calibrated for AgX: crisp sunlit midday without grey desaturation, warm luminous golden hour, readable night floor
   let recommendedExposure =
-    lerp(1.10, 0.92, daylightFactor) + goldenFactor * 0.06 * (1 - nightFactor * 0.5)
+    lerp(1.12, 0.97, daylightFactor) + goldenFactor * 0.05 * (1 - nightFactor * 0.5)
 
   // Dynamic Bloom: crisp AgX highlight roll-off at noon/dusk, restrained warm halation at night (no blown-out bloom)
   const bloomThreshold = lerp(0.94, 1.24, daylightFactor) - goldenFactor * 0.05

@@ -56,20 +56,20 @@ interface IblBakeSpec {
 
 const IBL_BAKE_SPECS: Record<IblPresetId, IblBakeSpec> = {
   noon: {
-    zenith: '#4a6a94',
-    horizon: '#c9d6de',
-    sunDisc: '#fff3d6',
-    ground: '#857a6c',
+    zenith: '#2864b4',
+    horizon: '#b2d5f0',
+    sunDisc: '#fff5dc',
+    ground: '#746f61',
     sunDir: [0.42, 0.72, 0.45],
-    sunGlowScale: 1.05
+    sunGlowScale: 1.15
   },
   golden: {
-    zenith: '#21366a',
-    horizon: '#f08c4e',
-    sunDisc: '#ff9d44',
-    ground: '#6f5546',
+    zenith: '#1a3874',
+    horizon: '#dea06c',
+    sunDisc: '#ffad54',
+    ground: '#5d4d44',
     sunDir: [0.82, 0.16, 0.46],
-    sunGlowScale: 1.42
+    sunGlowScale: 1.38
   },
   overcast: {
     zenith: '#687d8f',
@@ -254,20 +254,20 @@ export class Atmosphere {
   private easedMarsh = 0
 
   // Reusable scratch colors
-  private readonly cDayZenith = new THREE.Color('#1a54a0')
-  private readonly cGoldenZenith = new THREE.Color('#1d336a')
-  private readonly cNightZenith = new THREE.Color('#0a152e')
-  private readonly cDayHorizon = new THREE.Color('#bdd9ef')
-  private readonly cGoldenHorizon = new THREE.Color('#ee8d50')
-  private readonly cNightHorizon = new THREE.Color('#1c3052')
-  private readonly cValleyDay = new THREE.Color('#5a8cba')
-  private readonly cValleyGolden = new THREE.Color('#47679c')
+  private readonly cDayZenith = new THREE.Color('#1353b0')
+  private readonly cGoldenZenith = new THREE.Color('#193672')
+  private readonly cNightZenith = new THREE.Color('#09142c')
+  private readonly cDayHorizon = new THREE.Color('#a4d0f2')
+  private readonly cGoldenHorizon = new THREE.Color('#d8a67c')
+  private readonly cNightHorizon = new THREE.Color('#1b2f52')
+  private readonly cValleyDay = new THREE.Color('#4f88c4')
+  private readonly cValleyGolden = new THREE.Color('#3d629a')
   private readonly cValleyNight = new THREE.Color('#132340')
-  private readonly cCloudDay = new THREE.Color('#f7f5f0')
-  private readonly cCloudGolden = new THREE.Color('#ffcca0')
-  private readonly cCloudNight = new THREE.Color('#273959')
-  private readonly cSunDay = new THREE.Color('#fff2cf')
-  private readonly cSunGolden = new THREE.Color('#ff8e3e')
+  private readonly cCloudDay = new THREE.Color('#fdfbf7')
+  private readonly cCloudGolden = new THREE.Color('#ffd4a8')
+  private readonly cCloudNight = new THREE.Color('#253858')
+  private readonly cSunDay = new THREE.Color('#fff5d8')
+  private readonly cSunGolden = new THREE.Color('#ffa04a')
   private readonly cMoonTint = new THREE.Color('#8fb2e2')
   private readonly cTmpZenith = new THREE.Color()
   private readonly cTmpHorizon = new THREE.Color()
@@ -293,33 +293,33 @@ export class Atmosphere {
     })
 
     const dir = positionLocal.normalize()
-    const upT = smoothstep(float(-0.06), float(0.68), dir.y)
-    const gradCol = mix(this.uHorizonColor, this.uZenithColor, pow(upT, float(0.72)))
+    const upT = smoothstep(float(-0.04), float(0.62), dir.y)
+    const gradCol = mix(this.uHorizonColor, this.uZenithColor, pow(upT, float(0.58)))
 
     const sunCos = dir.dot(this.uSunDir).clamp(0.0, 1.0)
     const horizonGlow = float(1.0)
-      .sub(smoothstep(float(-0.02), float(0.32), dir.y))
-      .mul(pow(sunCos, float(3.0)))
-      .mul(0.36)
-    const halo = pow(sunCos, float(10.0)).mul(0.38)
-    const disc = smoothstep(float(0.9974), float(0.9993), sunCos).mul(1.25)
+      .sub(smoothstep(float(-0.02), float(0.34), dir.y))
+      .mul(pow(sunCos, float(2.6)))
+      .mul(mix(float(0.32), float(0.62), this.uGoldenFactor))
+    const halo = pow(sunCos, float(12.0)).mul(0.36)
+    const disc = smoothstep(float(0.9974), float(0.9993), sunCos).mul(1.35)
 
-    // Drifting billowing cumulus clouds
+    // Drifting sculpted cumulus clouds with sunlit warm tops and crisp sky-blue shaded undersides
     const cloudDomeY = dir.y.max(float(0.1))
     const cloudXZ = dir.xz.div(cloudDomeY).mul(1.12)
     const driftT = this.uTime.mul(0.014)
     const cloudBase = tslFbm3(cloudXZ.add(vec2(driftT, driftT.mul(-0.35))))
-    const cloudDetail = tslFbm3(cloudXZ.mul(2.15).add(vec2(driftT.mul(1.4), driftT.mul(0.55))))
-    const cloudField = cloudBase.mul(0.72).add(cloudDetail.mul(0.28))
-    const cloudMask = smoothstep(float(0.45), float(0.76), cloudField)
-      .mul(smoothstep(float(0.04), float(0.25), dir.y))
+    const cloudDetail = tslFbm3(cloudXZ.mul(2.25).add(vec2(driftT.mul(1.4), driftT.mul(0.55))))
+    const cloudField = cloudBase.mul(0.70).add(cloudDetail.mul(0.30))
+    const cloudMask = smoothstep(float(0.47), float(0.75), cloudField)
+      .mul(smoothstep(float(0.05), float(0.24), dir.y))
       .mul(this.uCloudCoverage)
-    const cloudLit = smoothstep(float(0.46), float(0.78), cloudDetail)
-      .mul(0.32)
-      .add(pow(sunCos, float(4.0)).mul(0.35))
+    const cloudLit = smoothstep(float(0.42), float(0.76), cloudDetail)
+      .mul(0.42)
+      .add(pow(sunCos, float(3.5)).mul(0.40))
     const shadedCloud = mix(
-      mix(this.uCloudColor.mul(0.76), this.uZenithColor, float(0.18)),
-      mix(this.uCloudColor, this.uSunDiscColor, float(0.22)),
+      mix(this.uCloudColor.mul(0.68), this.uZenithColor, float(0.26)),
+      mix(this.uCloudColor, this.uSunDiscColor, float(0.24)),
       cloudLit.clamp(0.0, 1.0)
     )
 
@@ -447,7 +447,7 @@ export class Atmosphere {
     const viewVec = positionWorld.sub(fogEye)
     const viewDist = viewVec.length()
     const viewDir = viewVec.div(viewDist.max(float(0.001)))
-    const nearDist = viewDist.sub(float(22.0)).max(float(0.0))
+    const nearDist = viewDist.sub(float(36.0)).max(float(0.0))
 
     const camY = fogEye.y.max(float(-2.0))
     const targetY = positionWorld.y.max(float(-2.0))
@@ -857,15 +857,15 @@ export class Atmosphere {
 
     const zenith = this.cTmpZenith
       .copy(this.cDayZenith)
-      .lerp(this.cGoldenZenith, goldenFactor * 0.82)
+      .lerp(this.cGoldenZenith, goldenFactor * 0.78)
       .lerp(this.cNightZenith, nightFactor)
     const horizon = this.cTmpHorizon
       .copy(this.cDayHorizon)
-      .lerp(this.cGoldenHorizon, goldenFactor * 0.94)
+      .lerp(this.cGoldenHorizon, goldenFactor * 0.76)
       .lerp(this.cNightHorizon, nightFactor)
     const valleyTint = this.cTmpValley
       .copy(this.cValleyDay)
-      .lerp(this.cValleyGolden, goldenFactor * 0.74)
+      .lerp(this.cValleyGolden, goldenFactor * 0.78)
       .lerp(this.cValleyNight, nightFactor)
 
     const warmingUp = !this.hasWarmedPrecip && elapsed === 0
@@ -951,7 +951,7 @@ export class Atmosphere {
       .lerp(this.cCloudNight, nightFactor)
     this.uCloudColor.value.copy(cloudCol)
     this.uCloudCoverage.value =
-      0.38 * mix.clear +
+      0.30 * mix.clear +
       0.58 * snowMixW +
       0.76 * mistMixW +
       0.84 * rainMixW
@@ -979,13 +979,13 @@ export class Atmosphere {
     this.sunLight.color.copy(sunDisc)
     this.sunLight.intensity = profile.sunIntensity
 
-    // Sculptural Cool-Indigo Hemisphere Shadow Fill (#263d5c day / #16243a twilight / #0e192d night)
+    // Natural outdoor sky-dome hemisphere bounce: crisp sky-blue shadow fill by day, cool cobalt at golden hour, deep indigo at night
     const coolShadowSky = this.cTmpHemiSky
-      .set('#263d5c')
-      .lerp(zenith, 0.38)
-      .lerp(this.cTmpWeather.set('#5a5e64'), daylightFactor * (1 - goldenFactor * 0.6) * 0.7)
-      .lerp(this.cTmpWeather.set('#16243a'), goldenFactor * 0.55 + nightFactor * 0.72)
-    this.cTmpHemiGround.set('#2b3642').lerp(this.cTmpWeather.set('#4a443b'), daylightFactor * 0.8).lerp(coolShadowSky, 0.25)
+      .set('#386299')
+      .lerp(zenith, 0.42)
+      .lerp(this.cTmpWeather.set('#628ec0'), daylightFactor * (1 - goldenFactor * 0.65) * 0.55)
+      .lerp(this.cTmpWeather.set('#1a2f54'), goldenFactor * 0.52 + nightFactor * 0.78)
+    this.cTmpHemiGround.set('#2c3640').lerp(this.cTmpWeather.set('#544c40'), daylightFactor * 0.82).lerp(coolShadowSky, 0.20)
     this.hemiLight.color.copy(coolShadowSky)
     this.hemiLight.groundColor.copy(this.cTmpHemiGround)
     this.hemiLight.intensity = profile.hemiIntensity

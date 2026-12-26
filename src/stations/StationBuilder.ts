@@ -8,6 +8,7 @@ import {
   floor,
   Fn,
   fract,
+  fwidth,
   mix,
   normalLocal,
   normalView,
@@ -17,13 +18,14 @@ import {
   pow,
   sin,
   smoothstep,
+  step,
   texture,
   uniform,
   uv,
   vec2,
   vertexColor
 } from 'three/tsl'
-import { tslFbm3, tslNoise2D } from '../core/tslNoise'
+import { tslFbm3 } from '../core/tslNoise'
 import { trainWindowSpillNode } from '../world/trainWindowSpill'
 import { applyWallGroundAndEaveAo, applyWeatherWetnessAlbedo, applyWeatherWetnessRoughness } from '../world/surfaceShading'
 import type { StationPhase } from '../store/trainStore'
@@ -1156,6 +1158,8 @@ export class StationManager {
   private readonly parisSteelMat: THREE.MeshStandardNodeMaterial
   private readonly heroSandstoneMat: THREE.MeshStandardNodeMaterial
   private readonly heroConcreteMat: THREE.MeshStandardNodeMaterial
+  private readonly heroBrickMat: THREE.MeshStandardNodeMaterial
+  private readonly heroLimestoneMat: THREE.MeshStandardNodeMaterial
   private readonly heroAsphaltMat: THREE.MeshStandardNodeMaterial
   private readonly heroSlateMat: THREE.MeshStandardNodeMaterial
   private readonly heroTactileMat: THREE.MeshStandardNodeMaterial
@@ -1593,7 +1597,7 @@ export class StationManager {
     })
 
     // Shared pre-warmed PBR materials for Pack v2 sculpted Hero Stations (0 new texture files, metric UVs from metricUv.ts)
-    // 1. Vertex-colored sandstone & granite masonry (warm 1871 Swiss sandstone + dressed granite plinths/coping)
+    // 1. Vertex-colored sandstone, brick & granite masonry (auto-detects red brick vs dressed limestone/ashlar from vertexColor chroma)
     this.heroSandstoneMat = new THREE.MeshStandardNodeMaterial({
       color: '#ffffff',
       vertexColors: true,
@@ -1603,37 +1607,70 @@ export class StationManager {
     const hsUv = metricWallUv(0.24, 0.28)
     const hsTex = webp?.archConcrete.albedo ?? webp?.ashlarStone.albedo ?? null
     const hsGrain = hsTex ? mix(texture(hsTex, hsUv).rgb, color('#ffffff').rgb, float(0.32)) : color('#e8e2d6').rgb
-    const hsBase = hsGrain.mul(vertexColor().rgb).mul(color('#f2e6cf').rgb)
-    const hsAo = applyWallGroundAndEaveAo(hsBase, {
-      heightAboveBase: metricLocal.y.max(float(0.0)),
-      normalY: normalLocal.y,
-      uWetness: this.uWetness,
-      tilePitchM: 14.0,
-      baseDarken: 0.24,
-      baseDesat: 0.22,
-      overhangDarken: 0.28,
-      tonalAmp: 0.09
-    })
-    this.heroSandstoneMat.colorNode = applyWeatherWetnessAlbedo(hsAo, {
-      uWetness: this.uWetness,
-      darkenStrength: 0.26
-    })
-    this.heroSandstoneMat.roughnessNode = applyWeatherWetnessRoughness(float(0.84), {
+    const hsWallU = metricLocal.x.add(metricLocal.z)
+    const hsWallV = metricLocal.y
+    const hsVert = smoothstep(float(0.35), float(0.65), abs(normalLocal.y).oneMinus())
+    this.heroSandstoneMat.colorNode = Fn(() => {
+      const vc = vertexColor().rgb.toVar()
+      const baseCol = hsGrain.mul(vc).mul(color('#f2e6cf').rgb).toVar()
+      const streak = tslFbm3(vec2(hsWallU.mul(0.22), hsWallV.mul(0.055))).toVar()
+      const fine = tslFbm3(vec2(hsWallU.mul(1.8), hsWallV.mul(1.8))).toVar()
+      // Pressed-brick courses on red-brick stations (New Haven, Poughkeepsie, Syracuse)
+      const isBrick = smoothstep(float(0.10), float(0.22), vc.x.sub(vc.z)).mul(hsVert).toVar()
+      const bPx = fwidth(hsWallU).div(0.23).max(fwidth(hsWallV).div(0.075)).toVar()
+      const bVis = float(1.0).sub(smoothstep(float(0.32), float(0.95), bPx)).toVar()
+      const bRow = floor(hsWallV.div(0.075)).toVar()
+      const bU = hsWallU.div(0.23).add(bRow.mul(0.5)).toVar()
+      const bCol = floor(bU).toVar()
+      const bMortar = step(float(0.13), fract(hsWallV.div(0.075))).mul(step(float(0.06), fract(bU))).toVar()
+      const bVar = fract(sin(bCol.mul(12.9898).add(bRow.mul(78.233))).mul(43758.5453)).sub(0.5).mul(0.22).toVar()
+      const brickFace = baseCol.mul(float(0.96).add(bVar).add(fine.sub(0.5).mul(0.14))).toVar()
+      const mortarCol = color('#b5ada0').mul(float(0.84).add(fine.mul(0.18))).toVar()
+      const bricked = mix(mortarCol.mul(0.76), brickFace, bMortar).toVar()
+      baseCol.assign(mix(baseCol, bricked, isBrick.mul(bVis).mul(0.76)))
+      // Dressed ashlar limestone courses on stone stations (Chicago Union, Swiss sandstone)
+      const isStone = float(1.0).sub(isBrick).mul(hsVert).toVar()
+      const aPx = fwidth(hsWallU).div(1.25).max(fwidth(hsWallV).div(0.58)).toVar()
+      const aVis = float(1.0).sub(smoothstep(float(0.28), float(0.88), aPx)).toVar()
+      const aRow = floor(hsWallV.div(0.58)).toVar()
+      const aU = hsWallU.div(1.25).add(aRow.mul(0.5)).toVar()
+      const aJoint = step(float(0.032), fract(hsWallV.div(0.58))).mul(step(float(0.018), fract(aU))).toVar()
+      const aTone = fract(sin(floor(aU).mul(19.13).add(aRow.mul(51.7))).mul(43758.5453)).sub(0.5).mul(0.12).toVar()
+      const ashlar = mix(baseCol.mul(0.74), baseCol.mul(float(1.01).add(aTone)), aJoint).toVar()
+      baseCol.assign(mix(baseCol, ashlar, isStone.mul(aVis).mul(0.68)))
+      // Rainwater weathering streaks & mineral patina
+      const grime = smoothstep(float(0.48), float(0.84), streak).mul(0.18).mul(hsVert).toVar()
+      baseCol.assign(baseCol.mul(float(1.0).sub(grime)).mul(float(0.92).add(fine.mul(0.16))))
+      const hsAo = applyWallGroundAndEaveAo(baseCol, {
+        heightAboveBase: metricLocal.y.max(float(0.0)),
+        normalY: normalLocal.y,
+        uWetness: this.uWetness,
+        tilePitchM: 14.0,
+        baseDarken: 0.28,
+        baseDesat: 0.24,
+        overhangDarken: 0.30,
+        tonalAmp: 0.10
+      })
+      return applyWeatherWetnessAlbedo(hsAo, {
+        uWetness: this.uWetness,
+        darkenStrength: 0.26
+      })
+    })()
+    this.heroSandstoneMat.roughnessNode = applyWeatherWetnessRoughness(float(0.86), {
       uWetness: this.uWetness,
       wetRoughMin: 0.18,
       wetRoughMax: 0.30
     })
 
-    // 1b. Neutral vertex-colored architectural concrete & pale granite (Tier 2 regional headhouses & platform coping)
+    // 1b. Neutral vertex-colored architectural concrete & pale granite (Tier 2 headhouses, columns, plazas & platform coping)
     this.heroConcreteMat = new THREE.MeshStandardNodeMaterial({
       color: '#ffffff',
       vertexColors: true,
-      roughness: 0.80,
+      roughness: 0.82,
       metalness: 0.03
     })
     const hcGrain = hsTex ? mix(texture(hsTex, hsUv).rgb, color('#ffffff').rgb, float(0.42)) : color('#e6e8eb').rgb
-    const hcBase = hcGrain.mul(vertexColor().rgb).mul(color('#eceff2').rgb)
-    const hcPuddles = createPlatformPuddleNodes(this.uWetness, this.uDaylight, 0.80)
+    const hcPuddles = createPlatformPuddleNodes(this.uWetness, this.uDaylight, 0.82)
     const hcPool = createCanopyPoolEmissiveNode(
       this.uCanopyPoolA,
       this.uCanopyPoolB,
@@ -1641,24 +1678,156 @@ export class StationManager {
       this.uLampGlow,
       hcPuddles.puddleMask
     )
-    this.heroConcreteMat.colorNode = hcBase.mul(hcPuddles.dampScale)
+    this.heroConcreteMat.colorNode = Fn(() => {
+      const vc = vertexColor().rgb.toVar()
+      const baseCol = hcGrain.mul(vc).mul(color('#eceff2').rgb).toVar()
+      const fine = tslFbm3(vec2(hsWallU.mul(1.4), hsWallV.mul(1.4))).toVar()
+      const streak = tslFbm3(vec2(hsWallU.mul(0.24), hsWallV.mul(0.06))).toVar()
+      const isUp = smoothstep(float(0.75), float(0.95), normalLocal.y).toVar()
+      // Pressed-brick fallback when a concrete-bound hero mesh carries red-brick vertex tint
+      const isRed = smoothstep(float(0.10), float(0.22), vc.x.sub(vc.z)).mul(hsVert).toVar()
+      const bPx = fwidth(hsWallU).div(0.23).max(fwidth(hsWallV).div(0.075)).toVar()
+      const bVis = float(1.0).sub(smoothstep(float(0.32), float(0.95), bPx)).toVar()
+      const bRow = floor(hsWallV.div(0.075)).toVar()
+      const bU = hsWallU.div(0.23).add(bRow.mul(0.5)).toVar()
+      const bMortar = step(float(0.13), fract(hsWallV.div(0.075))).mul(step(float(0.06), fract(bU))).toVar()
+      const bVar = fract(sin(floor(bU).mul(12.9898).add(bRow.mul(78.233))).mul(43758.5453)).sub(0.5).mul(0.22).toVar()
+      const bricked = mix(color('#b5ada0').mul(0.72), baseCol.mul(float(0.96).add(bVar)), bMortar).toVar()
+      baseCol.assign(mix(baseCol, bricked, isRed.mul(bVis).mul(0.76)))
+      // Vertical cast-in-place architectural concrete formwork seams & tie-hole rhythm
+      const fPx = fwidth(hsWallU).div(2.4).max(fwidth(hsWallV).div(1.2)).toVar()
+      const fVis = float(1.0).sub(smoothstep(float(0.25), float(0.85), fPx)).mul(hsVert).mul(float(1.0).sub(isRed)).toVar()
+      const fSeam = step(float(0.022), fract(hsWallU.div(2.4))).mul(step(float(0.024), fract(hsWallV.div(1.2)))).toVar()
+      const fTone = fract(sin(floor(hsWallU.div(2.4)).mul(17.1).add(floor(hsWallV.div(1.2)).mul(43.7))).mul(43758.5453)).sub(0.5).mul(0.10).toVar()
+      baseCol.assign(mix(baseCol, mix(baseCol.mul(0.78), baseCol.mul(float(1.0).add(fTone)), fSeam), fVis.mul(0.65)))
+      // Horizontal roof/plaza concrete expansion joints (3.2 m grid) + weathering patina
+      const sPx = fwidth(metricLocal.x).max(fwidth(metricLocal.z)).toVar()
+      const sVis = float(1.0).sub(smoothstep(float(0.10), float(0.45), sPx)).mul(isUp).toVar()
+      const sJoint = step(fract(metricLocal.x.div(3.2)), float(0.018).add(sPx.div(3.2)))
+        .max(step(fract(metricLocal.z.div(3.2)), float(0.018).add(sPx.div(3.2)))).mul(sVis).toVar()
+      const sTone = fract(sin(floor(metricLocal.x.div(3.2)).mul(12.9898).add(floor(metricLocal.z.div(3.2)).mul(78.233))).mul(43758.5453)).sub(0.5).mul(0.09).mul(sVis).toVar()
+      const deckGrime = smoothstep(float(0.48), float(0.82), tslFbm3(metricLocal.xz.mul(0.14))).mul(0.20).mul(isUp).toVar()
+      baseCol.assign(baseCol.mul(float(1.0).add(sTone).sub(sJoint.mul(0.22)).sub(deckGrime)))
+      baseCol.assign(baseCol.mul(float(0.90).add(fine.mul(0.20))).mul(float(1.0).sub(smoothstep(float(0.48), float(0.84), streak).mul(0.18).mul(hsVert))))
+      const hcAo = applyWallGroundAndEaveAo(baseCol, {
+        heightAboveBase: metricLocal.y.max(float(0.0)),
+        normalY: normalLocal.y,
+        uWetness: this.uWetness,
+        tilePitchM: 14.0,
+        baseDarken: 0.28,
+        baseDesat: 0.24,
+        overhangDarken: 0.32,
+        tonalAmp: 0.09
+      })
+      return hcAo.mul(hcPuddles.dampScale)
+    })()
     this.heroConcreteMat.roughnessNode = hcPuddles.roughnessNode
     this.heroConcreteMat.emissiveNode = hcPuddles.skyReflEmissive.add(hcPool.mul(0.75))
 
-    // 2. Swiss weathered grey-charcoal poured-asphalt platform wearing course with world-anchored rain puddles & canopy light pools
-    this.heroAsphaltMat = new THREE.MeshStandardNodeMaterial({
-      color: '#5a6068',
-      roughness: 0.78,
+    // 1c. Regional US/global hero brick masonry (`*_brick`, preserves each GLB's exact baseColorFactor via onObjectUpdate!)
+    const uHeroBrickTint = uniform(new THREE.Color('#8a3c2e'))
+    ;(uHeroBrickTint as unknown as { onObjectUpdate: (fn: (frame: { object?: THREE.Object3D }, self: THREE.UniformNode<'color', THREE.Color>) => void) => unknown }).onObjectUpdate(({ object }, self) => {
+      const c = object?.userData?.heroBaseColor as THREE.Color | undefined
+      if (c) self.value.copy(c)
+      else self.value.set('#8a3c2e')
+    })
+    this.heroBrickMat = new THREE.MeshStandardNodeMaterial({
+      color: '#ffffff',
+      roughness: 0.86,
       metalness: 0.02
     })
-    const aspGrain = tslFbm3(metricLocal.xz.mul(26))
-    const aspWear = tslFbm3(metricLocal.xz.mul(0.45))
-    const aspStain = smoothstep(float(0.52), float(0.74), tslFbm3(metricLocal.xz.mul(0.14)))
-    const aspBase = color('#424548')
-      .rgb.mul(mix(float(0.72), float(1.28), aspGrain))
-      .mul(mix(float(0.92), float(1.08), aspWear))
-      .mul(mix(float(1), float(0.88), aspStain))
-    const aspPuddles = createPlatformPuddleNodes(this.uWetness, this.uDaylight, 0.78)
+    this.heroBrickMat.colorNode = Fn(() => {
+      const baseCol = hsGrain.mul(uHeroBrickTint).toVar()
+      const fine = tslFbm3(vec2(hsWallU.mul(2.1), hsWallV.mul(2.1))).toVar()
+      const streak = tslFbm3(vec2(hsWallU.mul(0.22), hsWallV.mul(0.055))).toVar()
+      const bPx = fwidth(hsWallU).div(0.23).max(fwidth(hsWallV).div(0.075)).toVar()
+      const bVis = float(1.0).sub(smoothstep(float(0.32), float(0.95), bPx)).mul(hsVert).toVar()
+      const bRow = floor(hsWallV.div(0.075)).toVar()
+      const bU = hsWallU.div(0.23).add(bRow.mul(0.5)).toVar()
+      const bCol = floor(bU).toVar()
+      const bMortar = step(float(0.14), fract(hsWallV.div(0.075))).mul(step(float(0.065), fract(bU))).toVar()
+      const bVar = fract(sin(bCol.mul(12.9898).add(bRow.mul(78.233))).mul(43758.5453)).sub(0.5).mul(0.26).toVar()
+      const brickFace = baseCol.mul(float(0.95).add(bVar).add(fine.sub(0.5).mul(0.16))).toVar()
+      const mortarCol = color('#b8b0a2').mul(float(0.84).add(fine.mul(0.18))).toVar()
+      const coursed = mix(baseCol.mul(float(0.92).add(fine.mul(0.16))), mix(mortarCol.mul(0.74), brickFace, bMortar), bVis.mul(0.78)).toVar()
+      const grime = smoothstep(float(0.46), float(0.84), streak).mul(0.20).mul(hsVert).toVar()
+      const weathered = coursed.mul(float(1.0).sub(grime)).toVar()
+      const ao = applyWallGroundAndEaveAo(weathered, {
+        heightAboveBase: metricLocal.y.max(float(0.0)),
+        normalY: normalLocal.y,
+        uWetness: this.uWetness,
+        tilePitchM: 12.0,
+        baseDarken: 0.30,
+        baseDesat: 0.24,
+        overhangDarken: 0.32,
+        tonalAmp: 0.09
+      })
+      return applyWeatherWetnessAlbedo(ao, { uWetness: this.uWetness, darkenStrength: 0.28 })
+    })()
+    this.heroBrickMat.roughnessNode = applyWeatherWetnessRoughness(float(0.88), {
+      uWetness: this.uWetness,
+      wetRoughMin: 0.20,
+      wetRoughMax: 0.34
+    })
+
+    // 1d. Regional US/global dressed limestone & architectural concrete (`*_limestone`, `*_trim_stone`, `*_stone`, `*_concrete`)
+    const uHeroLimeTint = uniform(new THREE.Color('#cfc4ae'))
+    ;(uHeroLimeTint as unknown as { onObjectUpdate: (fn: (frame: { object?: THREE.Object3D }, self: THREE.UniformNode<'color', THREE.Color>) => void) => unknown }).onObjectUpdate(({ object }, self) => {
+      const c = object?.userData?.heroBaseColor as THREE.Color | undefined
+      if (c) self.value.copy(c)
+      else self.value.set('#cfc4ae')
+    })
+    this.heroLimestoneMat = new THREE.MeshStandardNodeMaterial({
+      color: '#ffffff',
+      roughness: 0.84,
+      metalness: 0.02
+    })
+    this.heroLimestoneMat.colorNode = Fn(() => {
+      const baseCol = hsGrain.mul(uHeroLimeTint).toVar()
+      const fine = tslFbm3(vec2(hsWallU.mul(1.6), hsWallV.mul(1.6))).toVar()
+      const streak = tslFbm3(vec2(hsWallU.mul(0.20), hsWallV.mul(0.05))).toVar()
+      const isUp = smoothstep(float(0.75), float(0.95), normalLocal.y).toVar()
+      // Dressed ashlar limestone block courses (1.35 m x 0.62 m) on vertical walls
+      const aPx = fwidth(hsWallU).div(1.35).max(fwidth(hsWallV).div(0.62)).toVar()
+      const aVis = float(1.0).sub(smoothstep(float(0.28), float(0.90), aPx)).mul(hsVert).toVar()
+      const aRow = floor(hsWallV.div(0.62)).toVar()
+      const aU = hsWallU.div(1.35).add(aRow.mul(0.5)).toVar()
+      const aJoint = step(float(0.032), fract(hsWallV.div(0.62))).mul(step(float(0.018), fract(aU))).toVar()
+      const aTone = fract(sin(floor(aU).mul(19.13).add(aRow.mul(51.7))).mul(43758.5453)).sub(0.5).mul(0.14).toVar()
+      const ashlar = mix(baseCol.mul(0.74), baseCol.mul(float(1.01).add(aTone)), aJoint).toVar()
+      baseCol.assign(mix(baseCol, ashlar, aVis.mul(0.74)))
+      // Horizontal limestone coping / plaza roof joints (3.0 m)
+      const sPx = fwidth(metricLocal.x).max(fwidth(metricLocal.z)).toVar()
+      const sVis = float(1.0).sub(smoothstep(float(0.10), float(0.45), sPx)).mul(isUp).toVar()
+      const sJoint = step(fract(metricLocal.x.div(3.0)), float(0.018).add(sPx.div(3.0)))
+        .max(step(fract(metricLocal.z.div(3.0)), float(0.018).add(sPx.div(3.0)))).mul(sVis).toVar()
+      const grime = smoothstep(float(0.46), float(0.84), streak).mul(0.20).mul(hsVert).toVar()
+      const weathered = baseCol.mul(float(0.92).add(fine.mul(0.16))).mul(float(1.0).sub(grime).sub(sJoint.mul(0.20))).toVar()
+      const ao = applyWallGroundAndEaveAo(weathered, {
+        heightAboveBase: metricLocal.y.max(float(0.0)),
+        normalY: normalLocal.y,
+        uWetness: this.uWetness,
+        tilePitchM: 14.0,
+        baseDarken: 0.28,
+        baseDesat: 0.24,
+        overhangDarken: 0.30,
+        tonalAmp: 0.09
+      })
+      return applyWeatherWetnessAlbedo(ao, { uWetness: this.uWetness, darkenStrength: 0.26 })
+    })()
+    this.heroLimestoneMat.roughnessNode = applyWeatherWetnessRoughness(float(0.84), {
+      uWetness: this.uWetness,
+      wetRoughMin: 0.18,
+      wetRoughMax: 0.32
+    })
+
+    // 2. Weathered warm-charcoal station platform deck with 3.0 m expansion joints, aggregate grain, boarding scuff wear & canopy light pools
+    this.heroAsphaltMat = new THREE.MeshStandardNodeMaterial({
+      color: '#5a5c5e',
+      roughness: 0.82,
+      metalness: 0.02
+    })
+    const aspPuddles = createPlatformPuddleNodes(this.uWetness, this.uDaylight, 0.82)
     const aspPool = createCanopyPoolEmissiveNode(
       this.uCanopyPoolA,
       this.uCanopyPoolB,
@@ -1666,33 +1835,84 @@ export class StationManager {
       this.uLampGlow,
       aspPuddles.puddleMask
     )
-    this.heroAsphaltMat.colorNode = aspBase.mul(aspPuddles.dampScale)
+    this.heroAsphaltMat.colorNode = Fn(() => {
+      const aspGrain = tslFbm3(metricLocal.xz.mul(22.0)).toVar()
+      const aspWear = tslFbm3(metricLocal.xz.mul(0.45)).toVar()
+      const aspStain = smoothstep(float(0.48), float(0.76), tslFbm3(metricLocal.xz.mul(0.14))).toVar()
+      const aPx = fwidth(metricLocal.x).max(fwidth(metricLocal.z)).toVar()
+      const aVis = float(1.0).sub(smoothstep(float(0.08), float(0.40), aPx)).toVar()
+      const jointZ = step(fract(metricLocal.z.div(3.0)), float(0.016).add(aPx.div(3.0))).mul(aVis).toVar()
+      const jointX = step(fract(metricLocal.x.div(3.0)), float(0.016).add(aPx.div(3.0))).mul(aVis).toVar()
+      const slabTone = fract(sin(floor(metricLocal.x.div(3.0)).mul(15.7).add(floor(metricLocal.z.div(3.0)).mul(63.1))).mul(43758.5453)).sub(0.5).mul(0.08).mul(aVis).toVar()
+      // Subtle warm-neutral concrete/asphalt deck (fixes overly cold purple-slate platform look in evening light)
+      const aspBase = color('#4e4d4a')
+        .rgb.mul(mix(float(0.76), float(1.24), aspGrain))
+        .mul(mix(float(0.88), float(1.12), aspWear).add(slabTone))
+        .mul(mix(float(1.0), float(0.80), aspStain))
+        .mul(float(1.0).sub(jointZ.max(jointX).mul(0.24)))
+      return aspBase.mul(aspPuddles.dampScale)
+    })()
     this.heroAsphaltMat.roughnessNode = aspPuddles.roughnessNode
     this.heroAsphaltMat.emissiveNode = trainWindowSpillNode(7.8, 0.44)
       .mul(float(0.46).add(this.uWetness.mul(0.54)).add(aspPuddles.puddleMask.mul(0.28)))
       .add(aspPuddles.skyReflEmissive)
       .add(aspPool)
 
-    // 3. Steep dark Swiss mansard slate & Gleishalle zinc lower haunches
+    // 3. Station roofs: standing-seam zinc/slate ribs on pitched roofs; weathered bitumen-membrane seams,
+    //    drainage ponding stains & mechanical pad footprints on flat station roofs (eliminates blank grey slabs!).
     this.heroSlateMat = new THREE.MeshStandardNodeMaterial({
-      color: '#3b434e',
-      roughness: 0.66,
-      metalness: 0.14
+      color: '#3f464e',
+      roughness: 0.72,
+      metalness: 0.10
     })
-    const hSlateNoise = tslFbm3(metricLocal.xz.mul(0.35))
+    const hSlateNoise = tslFbm3(metricLocal.xz.mul(0.28))
     const hSlateSnow = smoothstep(float(0.30), float(0.72), this.uSnowCover).mul(0.34)
-    const hSlateBase = applyWeatherWetnessAlbedo(
-      color('#434d5a').mul(mix(float(0.88), float(1.10), hSlateNoise)),
-      { uWetness: this.uWetness, snowMask: hSlateSnow, sheenNoise: hSlateNoise, darkenStrength: 0.34 }
+    this.heroSlateMat.colorNode = Fn(() => {
+      const fine = tslFbm3(metricLocal.xz.mul(2.4)).toVar()
+      const blotch = tslFbm3(metricLocal.xz.mul(0.09)).toVar()
+      const rPx = fwidth(metricLocal.x).max(fwidth(metricLocal.z)).toVar()
+      const rVis = float(1.0).sub(smoothstep(float(0.12), float(0.55), rPx)).toVar()
+      const isFlat = smoothstep(float(0.92), float(0.985), normalLocal.y).toVar()
+      // Pitched roof: standing-seam metal / slate course ribs every 0.65 m
+      const pitchRib = step(fract(metricLocal.z.div(0.65)), float(0.08).add(rPx.div(0.65))).mul(rVis).toVar()
+      const pitchCol = color('#3b444f')
+        .mul(mix(float(0.84), float(1.16), hSlateNoise))
+        .mul(float(0.92).add(fine.mul(0.16)))
+        .mul(float(1.0).sub(pitchRib.mul(0.26))).toVar()
+      // Flat roof: rolled EPDM/tar-gravel membrane bands (1.35 m), drainage ponding grime & mechanical equipment pads
+      const memSeam = step(fract(metricLocal.x.div(1.35)), float(0.032).add(rPx.div(1.35))).mul(rVis).toVar()
+      const pond = smoothstep(float(0.46), float(0.80), blotch.mul(0.65).add(hSlateNoise.mul(0.35))).mul(0.30).toVar()
+      const hCellX = floor(metricLocal.x.div(8.5)).toVar()
+      const hCellZ = floor(metricLocal.z.div(8.5)).toVar()
+      const hFx = fract(metricLocal.x.div(8.5)).toVar()
+      const hFz = fract(metricLocal.z.div(8.5)).toVar()
+      const hSeed = fract(sin(hCellX.mul(12.9898).add(hCellZ.mul(78.233))).mul(43758.5453)).toVar()
+      const hOn = step(float(0.66), hSeed).mul(rVis).toVar()
+      const hPad = step(float(0.26), hFx).mul(step(hFx, float(0.70))).mul(step(float(0.28), hFz)).mul(step(hFz, float(0.66))).mul(hOn).toVar()
+      const hRim = step(float(0.22), hFx).mul(step(hFx, float(0.75))).mul(step(float(0.24), hFz)).mul(step(hFz, float(0.72))).mul(float(1.0).sub(hPad)).mul(hOn).toVar()
+      const flatCol = color('#4d5054')
+        .mul(mix(float(0.78), float(1.18), hSlateNoise.mul(0.6).add(fine.mul(0.4))))
+        .mul(float(1.0).sub(pond).sub(memSeam.mul(0.22)).sub(hRim.mul(0.32))).toVar()
+      flatCol.assign(mix(flatCol, color('#7e848a').mul(float(0.90).add(fine.mul(0.18))), hPad.mul(0.72)))
+      const roofCol = mix(pitchCol, flatCol, isFlat).toVar()
+      const wetRoof = applyWeatherWetnessAlbedo(roofCol, {
+        uWetness: this.uWetness,
+        snowMask: hSlateSnow,
+        sheenNoise: hSlateNoise,
+        darkenStrength: 0.34
+      })
+      return mix(wetRoof, color('#d6e1ec'), hSlateSnow)
+    })()
+    this.heroSlateMat.roughnessNode = applyWeatherWetnessRoughness(
+      mix(float(0.66), float(0.86), smoothstep(float(0.92), float(0.985), normalLocal.y)).add(hSlateNoise.sub(0.5).mul(0.12)).clamp(0.45, 0.96),
+      {
+        uWetness: this.uWetness,
+        snowMask: hSlateSnow,
+        sheenNoise: hSlateNoise,
+        wetRoughMin: 0.09,
+        wetRoughMax: 0.20
+      }
     )
-    this.heroSlateMat.colorNode = mix(hSlateBase, color('#d6e1ec'), hSlateSnow)
-    this.heroSlateMat.roughnessNode = applyWeatherWetnessRoughness(float(0.72), {
-      uWetness: this.uWetness,
-      snowMask: hSlateSnow,
-      sheenNoise: hSlateNoise,
-      wetRoughMin: 0.09,
-      wetRoughMax: 0.20
-    })
 
     // 4. Crisp SBB white tactile safety strip & buffer beam stripes
     this.heroTactileMat = new THREE.MeshStandardNodeMaterial({
@@ -1702,50 +1922,52 @@ export class StationManager {
     })
     this.heroTactileMat.emissiveNode = trainWindowSpillNode(7.8, 0.35)
 
-    // 5. Architectural station window glazing: dark reflective glass in daylight, warm varied backlit
-    //    interiors with world-space mullions & transoms at dusk/night (peak emissive kept < 0.92 bloom ceiling).
+    // 5. Architectural station window glazing: glossy Fresnel sky-reflecting glass in daylight,
+    //    crisp architectural curtain-wall mullions + smooth continuous concourse depth lighting at dusk/night (zero blocky mosaic!).
     this.heroWindowMat = new THREE.MeshStandardNodeMaterial({
-      color: '#2b3846',
-      roughness: 0.16,
-      metalness: 0.16
+      color: '#233242',
+      roughness: 0.10,
+      metalness: 0.22
     })
-    const nightWindowFactor = smoothstep(float(0.58), float(1.18), this.uWindowGlow)
+    const nightWindowFactor = smoothstep(float(0.52), float(1.14), this.uWindowGlow)
     const winWorldU = positionWorld.x.add(positionWorld.z)
     const winWorldV = positionWorld.y
-    const winMullion = smoothstep(float(0.075), float(0.045), abs(fract(winWorldU.div(1.95)).sub(0.5)).mul(1.95))
-    const winTransom = smoothstep(float(0.09), float(0.055), abs(fract(winWorldV.div(3.25)).sub(0.5)).mul(3.25))
+    const winMullion = smoothstep(float(0.072), float(0.042), abs(fract(winWorldU.div(1.95)).sub(0.5)).mul(1.95))
+    const winTransom = smoothstep(float(0.085), float(0.052), abs(fract(winWorldV.div(3.25)).sub(0.5)).mul(3.25))
     const winFrame = winMullion.max(winTransom)
-    const winBayCell = vec2(floor(winWorldU.div(1.95)), floor(winWorldV.div(3.25)))
-    const winBaySeed = tslNoise2D(winBayCell.mul(0.53).add(vec2(11.3, 4.7)))
-    const winFine = tslNoise2D(vec2(winWorldU.mul(0.32), winWorldV.mul(0.45)))
-    const winHeightGrad = smoothstep(float(14.0), float(1.5), winWorldV).mul(0.30).add(0.70)
     const winNdotV = abs(normalView.normalize().dot(positionViewDirection.normalize())).clamp(0.0, 1.0)
-    const winFres = pow(float(1.0).sub(winNdotV), float(3.2))
+    const winFres = pow(float(1.0).sub(winNdotV), float(2.8))
 
     this.heroWindowMat.colorNode = Fn(() => {
-      const bayLit = mix(float(0.42), float(0.95), smoothstep(float(0.16), float(0.84), winBaySeed)).toVar()
-      const warmTint = mix(color('#d49e60'), color('#f0d09c'), winBaySeed.mul(0.7).add(winFine.mul(0.3))).toVar()
-      const skyRefl = mix(color('#1c2a3a'), color('#5b738b'), smoothstep(float(0.0), float(0.6), winNdotV)).toVar()
-      const glassDay = mix(color('#263442'), skyRefl, winFres.mul(0.65)).toVar()
-      const glassNight = mix(warmTint.mul(bayLit.mul(winHeightGrad)), color('#1c2a3a'), winFres.mul(0.36)).toVar()
+      // Smooth continuous architectural interior variation (eliminates blocky floor() cell mosaic while preserving crisp mullions!)
+      const hallDepth = tslFbm3(vec2(winWorldU.mul(0.085), winWorldV.mul(0.11))).toVar()
+      const softBay = sin(winWorldU.mul(0.85)).mul(0.14).add(0.86).toVar()
+      const heightGrad = smoothstep(float(16.0), float(1.2), winWorldV).mul(0.32).add(0.68).toVar()
+      const warmTint = mix(color('#d8a05c'), color('#f6d8a6'), hallDepth).toVar()
+      const skyReflDay = mix(color('#2d435a'), color('#9bc6ea'), smoothstep(float(0.05), float(0.85), winFres.mul(0.75).add(smoothstep(float(2.0), float(18.0), winWorldV).mul(0.35)))).toVar()
+      const glassDay = mix(color('#192533').mul(float(0.82).add(hallDepth.mul(0.36))), skyReflDay, winFres.mul(0.72).add(0.18)).toVar()
+      const glassNight = mix(warmTint.mul(softBay.mul(heightGrad).mul(float(0.62).add(hallDepth.mul(0.38)))), color('#152236'), winFres.mul(0.45)).toVar()
       const glassCol = mix(glassDay, glassNight, nightWindowFactor.mul(0.88)).toVar()
-      return mix(glassCol, color('#1f1d1c'), winFrame.mul(0.92))
+      return mix(glassCol, color('#1d1f22'), winFrame.mul(0.92))
     })()
 
     this.heroWindowMat.emissiveNode = Fn(() => {
-      const bayLit = mix(float(0.28), float(0.86), smoothstep(float(0.18), float(0.86), winBaySeed)).toVar()
-      const interiorVar = mix(float(0.72), float(1.08), winFine).toVar()
-      const warmEmit = mix(color('#c98544'), color('#f4c886'), winBaySeed.mul(0.65).add(winFine.mul(0.35))).toVar()
-      // Softly dimmed toward the soffit & grazing angles, strictly capped below the 1.12 bloom blowout threshold
-      const strength = nightWindowFactor
-        .mul(bayLit)
-        .mul(interiorVar)
-        .mul(winHeightGrad)
-        .mul(float(1.0).sub(winFres.mul(0.35)))
+      const hallDepth = tslFbm3(vec2(winWorldU.mul(0.085), winWorldV.mul(0.11))).toVar()
+      const interiorSoft = tslFbm3(vec2(winWorldU.mul(0.28), winWorldV.mul(0.34))).toVar()
+      const softBay = sin(winWorldU.mul(0.85)).mul(0.16).add(0.84).toVar()
+      const heightGrad = smoothstep(float(16.0), float(1.2), winWorldV).mul(0.34).add(0.66).toVar()
+      const warmEmit = mix(color('#cf8a46'), color('#f5cc8c'), hallDepth.mul(0.65).add(interiorSoft.mul(0.35))).toVar()
+      // Subtle daylight sky glint + smooth dusk/night interior glow strictly masked by mullions & capped below 1.12 bloom threshold
+      const nightStrength = nightWindowFactor
+        .mul(softBay)
+        .mul(float(0.54).add(hallDepth.mul(0.46)))
+        .mul(heightGrad)
+        .mul(float(1.0).sub(winFres.mul(0.48)))
         .mul(float(1.0).sub(winFrame))
-        .mul(0.84)
-        .clamp(0.0, 0.88)
-      return warmEmit.mul(strength)
+        .mul(0.82)
+        .clamp(0.0, 0.86)
+      const daySkyGlint = color('#8bbce4').mul(winFres.mul(0.24).mul(this.uDaylight).mul(float(1.0).sub(nightWindowFactor)).mul(float(1.0).sub(winFrame)))
+      return warmEmit.mul(nightStrength).add(daySkyGlint)
     })()
 
     // 6. Cast-iron Gleishalle trusses, columns, canopies & SBB benches (UV-free procedural metallic PBR)
@@ -1923,6 +2145,8 @@ export class StationManager {
       this.parisSteelMat,
       this.heroSandstoneMat,
       this.heroConcreteMat,
+      this.heroBrickMat,
+      this.heroLimestoneMat,
       this.heroAsphaltMat,
       this.heroSlateMat,
       this.heroTactileMat,
@@ -2380,6 +2604,17 @@ export class StationManager {
       else if (key === 'swiss_red') bound = this.swissRedMat
       else if (key === 'clock_face') bound = this.clockMat
       else if (key === 'sign_board' || key === 'departure_board') bound = signMat ?? this.ironMat
+      else if (/_brick$/.test(key)) {
+        const srcCol = (src as THREE.MeshStandardMaterial | undefined)?.color
+        if (srcCol) obj.userData.heroBaseColor = srcCol.clone()
+        bound = this.heroBrickMat
+      } else if (/_(limestone|trim_stone|stone|concrete)$/.test(key)) {
+        const srcCol = (src as THREE.MeshStandardMaterial | undefined)?.color
+        if (srcCol) obj.userData.heroBaseColor = srcCol.clone()
+        bound = this.heroLimestoneMat
+      } else if (/_(glass|glazing|glass_block)$/.test(key)) {
+        bound = this.heroWindowMat
+      }
 
       if (bound) {
         obj.material = bound
@@ -3495,6 +3730,8 @@ export class StationManager {
       this.parisSteelMat,
       this.heroSandstoneMat,
       this.heroConcreteMat,
+      this.heroBrickMat,
+      this.heroLimestoneMat,
       this.heroAsphaltMat,
       this.heroSlateMat,
       this.heroTactileMat,
