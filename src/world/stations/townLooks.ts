@@ -45,6 +45,33 @@ export const TOWN_LOOKS = {
     industrialWalls: photo(0xb4b2ab, 0x9d9fa3, 0xc2bfb7, 0x888f94, 0x7b7e82, 0xa69d92),
     roofs: photo(0x3d4044, 0x4b4d51, 0x35383c, 0x57534e, 0x46484b),
     hipped: 0.14, flat: 0.14, flatRoofs: GRAVEL, timber: TIMBER
+  },
+  /** Great Lakes & Midwest metro approaches (Chicago western suburbs, Gary-Hammond, Toledo, Cleveland, Omaha): Chicago common red/buff brick, Bedford limestone, warm precast concrete, and dark shingle/tar roofs. */
+  midwest_metro: {
+    walls: photo(0x9a4b38, 0xa66449, 0x844132, 0xc8b596, 0xd4c7ad, 0xb2aba0, 0x9e9a92, 0xc2bcb2, 0x8f8c86, 0x7f5847),
+    brickWalls: photo(0x9a4b38, 0xa66449, 0x844132, 0xb47b54, 0x8d523d, 0xc6ae88),
+    clapboardWalls: photo(0xe4dfd3, 0xd7d0c2, 0xc8c3b6, 0xbac0ba, 0xd0c2aa, 0xa89f90),
+    industrialWalls: photo(0xb4afa6, 0x9c9a95, 0xc4beb4, 0x8d9296, 0xa59a8d, 0x82868a),
+    roofs: photo(0x414346, 0x4f4c48, 0x383a3d, 0x5a544d, 0x62666b),
+    hipped: 0.16, flat: 0.44, flatRoofs: GRAVEL, timber: TIMBER
+  },
+  /** Illinois, Indiana, Ohio and eastern Iowa heartland towns (Galesburg, Aurora, Ottumwa, Burlington, Elkhart): warm terracotta/buff brick storefronts, Indiana limestone, cream/wheat/sage clapboard and weathered shingle or standing-seam metal roofs. */
+  midwest_town: {
+    walls: photo(0xe6e0d2, 0xd8d1c1, 0xcabfa9, 0xbec2b8, 0x9f513c, 0xb06b4c, 0xcab38c, 0xb8b2a5, 0xd9cbb1, 0x99a3a8),
+    brickWalls: photo(0x9f513c, 0xb06b4c, 0x8b4433, 0xc4a47c, 0xa57154),
+    clapboardWalls: photo(0xe6e0d2, 0xd8d1c1, 0xcabfa9, 0xbec2b8, 0xd9cbb1, 0xcdc7ba, 0x99a3a8, 0xdfd9ca),
+    industrialWalls: photo(0xb9b8b2, 0xa5a8aa, 0xc7c4bc, 0x92989c, 0xafa79a, 0x868c90),
+    roofs: photo(0x444548, 0x54504a, 0x6a6e72, 0x5e554c, 0x777c80, 0x5d453d),
+    hipped: 0.22, flat: 0.16, flatRoofs: photo(0x96928a, 0x85827b, 0xa29e96), timber: TIMBER
+  },
+  /** Great Plains towns (Lincoln, Ashland, Plattsmouth, Red Oak, Creston, Osceola): sun-washed buff limestone, golden Prairie brick, pale linen/sand/cedar clapboard, galvanized ag-shed siding and weathered asphalt or galvanized/barn-russet metal roofs. */
+  plains_town: {
+    walls: photo(0xe9e3d5, 0xddd3be, 0xcfc1a6, 0xd6cdb9, 0xc5ad87, 0xa66045, 0xb57956, 0xc4c4ba, 0xb7aa94, 0xe2dac8),
+    brickWalls: photo(0xa66045, 0xb57956, 0xc8ab82, 0x94523b, 0xb99469),
+    clapboardWalls: photo(0xe9e3d5, 0xddd3be, 0xcfc1a6, 0xd6cdb9, 0xc4c4ba, 0xb7aa94, 0xe2dac8, 0xc2b9a5),
+    industrialWalls: photo(0xc3c3be, 0xb0b3b5, 0xcbc7be, 0x9ea3a6, 0xb8b0a3, 0x92979a),
+    roofs: photo(0x4c4a46, 0x5e5850, 0x797e82, 0x6b6f73, 0x67493f, 0x595e58),
+    hipped: 0.24, flat: 0.14, flatRoofs: photo(0x9d988e, 0x8e8980, 0xa8a39a), timber: photo(0x78593c, 0x876747, 0x674b33, 0x947553)
   }
 } satisfies Record<string, TownLook>
 

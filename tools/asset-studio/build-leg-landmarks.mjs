@@ -135,6 +135,26 @@ const LEGS = {
       'big-papillion-creek-bridge',
     ],
   },
+  'penn-new-haven': {
+    script: 'tools/asset-studio/blender/landmarks/penn_new_haven_landmarks.py',
+    names: [
+      'hell-gate-bridge',
+      'devon-housatonic-bridge',
+    ],
+  },
+  'new-haven-providence': {
+    script: 'tools/asset-studio/blender/landmarks/new_haven_providence_landmarks.py',
+    names: [
+      'connecticut-river-bridge',
+      'thames-river-bridge',
+    ],
+  },
+  'providence-boston': {
+    script: 'tools/asset-studio/blender/landmarks/providence_boston_landmarks.py',
+    names: [
+      'canton-viaduct',
+    ],
+  },
 }
 const spec = LEGS[leg]
 if (!spec) throw new Error(`Unknown leg: ${leg}`)
