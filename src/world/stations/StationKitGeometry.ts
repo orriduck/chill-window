@@ -756,6 +756,8 @@ export interface RingAOptions {
   covered?: (alongM: number) => boolean
   /** Station country (e.g. 'USA', 'Canada'), used for regional roof palette and pitch rules. */
   country?: string
+  /** Optional collector for pure-instanced 3D rooftop mechanical props on flat roofs. */
+  rooftops?: RooftopProps
 }
 
 const OVER_LINE_MIN_M2 = 3_000
@@ -892,6 +894,9 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       pitchedRoof(acc, ob, eave, eave + roofH, ROOF_HIPPED.has(roof), rgb(roofHex), wallC, p.xs, p.zs)
     } else {
       cap(acc, p.xs, p.zs, eave, rgb(pick(ROOF_FLAT_GREY, i)), SURF_ROOF)
+      if (opts.rooftops && kind !== KIND_CHURCH && kind !== KIND_MUSEUM) {
+        emitFlatRoofProps(p.xs, p.zs, ob, eave, h, opts.country, i * 17 + 3, opts.rooftops)
+      }
     }
     if (kind === KIND_MUSEUM && ob.hu > 25) castleTowers(acc, p.xs, p.zs, g.top, eave, wallC)
     out.push({ ring: 'A', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
@@ -1170,7 +1175,7 @@ function largeRoofShare(near: number[][]): (hull: [number, number][]) => boolean
 }
 
 /** Ring B: per-building massing, pitched or flat roofs. Split into square chunks so each chunk frustum-culls on its own. */
-export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, chunkM: number, accs: Map<string, Acc>, out: KitPlacement[], rows = kit.b, indexBase = 0, country?: string): Generator<void, void, void> {
+export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, chunkM: number, accs: Map<string, Acc>, out: KitPlacement[], rows = kit.b, indexBase = 0, country?: string, rooftops?: RooftopProps): Generator<void, void, void> {
   const na = isNorthAmerica(country)
   for (let n = 0; n < rows.length; n++) {
     const row = rows[n]
@@ -1198,7 +1203,12 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const surf = h < 4.5 ? SURF_PLAIN : resLevels > 0 ? SURF_WALL + 4 * apartmentStyle([resLevels, i + 1])! : wallSurf(i)
     walls(acc, p.xs, p.zs, g.base - p.radius * 0.15, () => eave, wallC, surf, wallFoot(placer, p.xs, p.zs, g.top))
     if (pitched) pitchedRoof(acc, ob!, eave, eave + roofH, hash(i * 2.7 + 1) < (na ? 0.16 : 0.35), rgb(na ? pick(ROOF_SHINGLE_NA, i * 3 + 1) : hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC, p.xs, p.zs)
-    else cap(acc, p.xs, p.zs, eave, rgb(pick(!na && h < 14 && area < LARGE_FLAT_ROOF_M2 ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
+    else {
+      cap(acc, p.xs, p.zs, eave, rgb(pick(!na && h < 14 && area < LARGE_FLAT_ROOF_M2 ? ROOF_TILE : ROOF_FLAT_GREY, i)), SURF_ROOF)
+      if (rooftops && area >= 52 && h >= 5.0 && Math.hypot(p.cx, p.cz) <= ROOFTOP_MAX_RADIUS_M) {
+        emitFlatRoofProps(p.xs, p.zs, ob ?? orientedBox(p.xs, p.zs), eave, h, country, i * 29 + 11, rooftops)
+      }
+    }
     out.push({ ring: 'B', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
     if ((i & 15) === 15) yield
   }
@@ -3825,8 +3835,8 @@ const LAMP_STEP_M = 32
 const CAR_STEP_M = 6.4
 const PROPS_MAX_DIST_M = 800
 const PROP_CLASS_LAMP_MAX = 7
-const CAR_CLASSES = new Set([4, 5, 6])
-const MAX_CARS = 350
+const CAR_CLASSES = new Set([3, 4, 5, 6])
+const MAX_CARS = 380
 const MAX_LAMPS = 600
 const MAX_BOLLARDS = 200
 const MAX_SIGNALS = 700
@@ -4019,12 +4029,15 @@ export function* buildStreetProps(kit: StationKitData, placer: KitPlacer, ex: Ki
         }
         carry = (((carry - len) % LAMP_STEP_M) + LAMP_STEP_M) % LAMP_STEP_M
       }
-      if (CAR_CLASSES.has(cls) && half >= 2.9 && !isElevated) {
-        for (let d = carCarry + 4; d < len - 4 && out.cars.length < MAX_CARS * 4; d += CAR_STEP_M) {
+      if (CAR_CLASSES.has(cls) && half >= (cls === 3 ? 4.2 : 2.9) && !isElevated) {
+        const step = cls === 3 ? CAR_STEP_M * 1.9 : CAR_STEP_M
+        const skipProb = cls === 3 ? 0.56 : 0.45
+        const kerbInset = cls === 3 ? 1.18 : 1.05
+        for (let d = carCarry + 4.5; d < len - 4.5 && out.cars.length < MAX_CARS * 4; d += step) {
           const h = hash(r * 31.1 + i * 7.3 + d * 0.37)
-          if (h < 0.45) continue
+          if (h < skipProb) continue
           const carSign = medianSide !== 0 ? -medianSide : (h > 0.72 ? -1 : 1)
-          place(d, carSign * (half - 1.05), out.cars, h > 0.86, 0.1)
+          place(d, carSign * (half - kerbInset), out.cars, h > 0.86, 0.15)
         }
         carCarry = 0
       }
@@ -5539,4 +5552,679 @@ export function accToGeometry(acc: Acc): THREE.BufferGeometry {
   g.computeBoundingSphere()
   g.computeBoundingBox()
   return g
+}
+
+/** Instanced 3D rooftop mechanicals on flat roofs: stride 7 [x, y, z, yaw, sx, sy, sz] in kit.group space. */
+export interface RooftopProps {
+  hvac: number[]
+  penthouses: number[]
+  waterTowers: number[]
+}
+
+export function newRooftopProps(): RooftopProps {
+  return { hvac: [], penthouses: [], waterTowers: [] }
+}
+
+const ROOFTOP_MAX_RADIUS_M = 1_250
+const MAX_ROOFTOP_HVAC = 700
+const MAX_ROOFTOP_PENTHOUSES = 260
+const MAX_ROOFTOP_WATER_TOWERS = 70
+const ROOFTOP_EDGE_MARGIN_M = 0.85
+
+function pointInXZ(xs: readonly number[], zs: readonly number[], x: number, z: number): boolean {
+  let inside = false
+  for (let i = 0, j = xs.length - 1; i < xs.length; j = i++) {
+    if (zs[i] > z !== zs[j] > z && x < ((xs[j] - xs[i]) * (z - zs[i])) / (zs[j] - zs[i]) + xs[i]) inside = !inside
+  }
+  return inside
+}
+
+function triHitXZ(
+  ax: number, az: number, bx: number, bz: number, cx: number, cz: number,
+  px: number, pz: number
+): [number, number, number] | null {
+  const v0x = cx - ax, v0z = cz - az
+  const v1x = bx - ax, v1z = bz - az
+  const v2x = px - ax, v2z = pz - az
+  const d00 = v0x * v0x + v0z * v0z
+  const d01 = v0x * v1x + v0z * v1z
+  const d02 = v0x * v2x + v0z * v2z
+  const d11 = v1x * v1x + v1z * v1z
+  const d12 = v1x * v2x + v1z * v2z
+  const denom = d00 * d11 - d01 * d01
+  if (Math.abs(denom) < 1e-9) return null
+  const inv = 1 / denom
+  const u = (d11 * d02 - d01 * d12) * inv
+  const v = (d00 * d12 - d01 * d02) * inv
+  if (u >= -1e-4 && v >= -1e-4 && u + v <= 1.0001) return [1 - u - v, v, u]
+  return null
+}
+
+function placeRoofMechanicals(
+  ob: { cx: number; cz: number; ux: number; uz: number; hu: number; hv: number },
+  area: number,
+  eaveY: number,
+  heightM: number,
+  country: string | undefined,
+  seed: number,
+  contains: (x: number, z: number) => boolean,
+  out: RooftopProps
+): void {
+  if (area < 50 || ob.hv < 3.0 || heightM < 5.0 || Math.hypot(ob.cx, ob.cz) > ROOFTOP_MAX_RADIUS_M) return
+  const { cx, cz, ux, uz, hu, hv } = ob
+  const vx = -uz, vz = ux
+  // Local +X aligns with building long axis (ux, uz); rotation.y = atan2(-uz, ux)
+  const yaw = Math.atan2(-uz, ux)
+  const na = isNorthAmerica(country)
+  const placed: [number, number, number][] = []
+
+  const fits = (u: number, v: number, halfU: number, halfV: number, clearanceR: number): [number, number] | null => {
+    const px = cx + ux * u + vx * v
+    const pz = cz + uz * u + vz * v
+    for (const [ox, oz, orad] of placed) {
+      if (Math.hypot(px - ox, pz - oz) < orad + clearanceR) return null
+    }
+    const mu = halfU + ROOFTOP_EDGE_MARGIN_M
+    const mv = halfV + ROOFTOP_EDGE_MARGIN_M
+    if (!contains(px, pz)) return null
+    for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      if (!contains(px + ux * (su * mu) + vx * (sv * mv), pz + uz * (su * mu) + vz * (sv * mv))) return null
+    }
+    if (halfU > 1.8) {
+      for (const [su, sv] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+        if (!contains(px + ux * (su * mu) + vx * (sv * mv), pz + uz * (su * mu) + vz * (sv * mv))) return null
+      }
+    }
+    return [px, pz]
+  }
+
+  // 1. Stair / elevator bulkhead penthouse on mid-rises, warehouses & towers
+  if (heightM >= 8.5 && area >= 95 && hv >= 4.0 && out.penthouses.length < MAX_ROOFTOP_PENTHOUSES * 7 && hash(seed + 1.7) < (na ? 0.72 : 0.58)) {
+    const sx = Math.max(0.72, Math.min(1.55, (hu * 0.30) / 2.6))
+    const sz = Math.max(0.72, Math.min(1.38, (hv * 0.38) / 2.0))
+    const sy = (heightM > 24 ? 1.05 : 0.80) + hash(seed + 2.3) * 0.38
+    const halfU = 2.6 * sx, halfV = 2.0 * sz
+    const rad = Math.hypot(halfU, halfV) + 0.8
+    const prefU = (hash(seed + 2.9) - 0.5) * Math.max(0, hu - halfU - 1.5) * 0.85
+    const prefV = (hash(seed + 3.7) - 0.5) * Math.max(0, hv - halfV - 1.5) * 0.55
+    const hit = fits(prefU, prefV, halfU, halfV, rad) ?? fits(0, 0, halfU, halfV, rad)
+    if (hit) {
+      out.penthouses.push(hit[0], eaveY, hit[1], yaw, sx, sy, sz)
+      placed.push([hit[0], hit[1], rad])
+    }
+  }
+
+  // 2. Classic North American cylindrical timber water towers on US brick mid-rises / loft warehouses / towers
+  if (na && heightM >= 8.2 && area >= 115 && hv >= 4.4 && out.waterTowers.length < MAX_ROOFTOP_WATER_TOWERS * 7 && hash(seed + 5.9) < 0.30) {
+    const s = 0.84 + hash(seed + 6.7) * 0.34
+    const halfR = 1.85 * s
+    const rad = halfR + 1.0
+    const dirU = hash(seed + 7.3) < 0.5 ? -1 : 1
+    const dirV = hash(seed + 8.1) < 0.5 ? -1 : 1
+    const candidates: [number, number][] = [
+      [dirU * Math.max(0, hu - halfR - 2.6) * 0.65, dirV * Math.max(0, hv - halfR - 2.4) * 0.52],
+      [-dirU * Math.max(0, hu - halfR - 2.6) * 0.55, -dirV * Math.max(0, hv - halfR - 2.4) * 0.45],
+      [0, 0]
+    ]
+    for (const [cu, cv] of candidates) {
+      const hit = fits(cu, cv, halfR, halfR, rad)
+      if (hit) {
+        out.waterTowers.push(hit[0], eaveY, hit[1], hash(seed + 9.2) * Math.PI * 2, s, s, s)
+        placed.push([hit[0], hit[1], rad])
+        break
+      }
+    }
+  }
+
+  // 3. Packaged rooftop HVAC chillers (industrial rows on big warehouses, 1-3 neat units on mid-rises)
+  if (out.hvac.length >= MAX_ROOFTOP_HVAC * 7) return
+  if (area >= 320 && hu >= 11) {
+    const stepU = 11.5 + hash(seed + 11.3) * 4.5
+    const nU = Math.min(6, Math.max(2, Math.floor((hu * 1.55) / stepU)))
+    const rowsV = hv >= 13.5 ? [-hv * 0.38, hv * 0.38] : [(hash(seed + 12.1) - 0.5) * hv * 0.45]
+    for (const rv of rowsV) {
+      for (let k = 0; k < nU && out.hvac.length < MAX_ROOFTOP_HVAC * 7; k++) {
+        if (hash(seed + k * 7.3 + rv) < 0.16) continue
+        const u = nU === 1 ? 0 : -hu * 0.62 + (hu * 1.24 * k) / (nU - 1)
+        const sx = 0.88 + hash(seed + k * 3.1) * 0.45
+        const sz = 0.88 + hash(seed + k * 5.7) * 0.36
+        const sy = 0.86 + hash(seed + k * 8.9) * 0.36
+        const halfU = 1.45 * sx, halfV = 0.96 * sz
+        const rad = Math.hypot(halfU, halfV) + 0.7
+        const hit = fits(u, rv, halfU, halfV, rad)
+        if (hit) {
+          out.hvac.push(hit[0], eaveY, hit[1], yaw, sx, sy, sz)
+          placed.push([hit[0], hit[1], rad])
+        }
+      }
+    }
+  } else if (hash(seed + 14.7) < 0.80) {
+    const count = area >= 150 ? 2 + (hash(seed + 15.1) > 0.55 ? 1 : 0) : 1
+    for (let k = 0; k < count && out.hvac.length < MAX_ROOFTOP_HVAC * 7; k++) {
+      const sx = 0.76 + hash(seed + k * 4.3 + 1) * 0.38
+      const sz = 0.76 + hash(seed + k * 6.1 + 2) * 0.34
+      const sy = 0.80 + hash(seed + k * 2.9 + 3) * 0.32
+      const halfU = 1.45 * sx, halfV = 0.96 * sz
+      const rad = Math.hypot(halfU, halfV) + 0.65
+      const u = (hash(seed + k * 13.7 + 4) - 0.5) * Math.max(0, hu - halfU - 1.2) * 1.4
+      const v = (hash(seed + k * 17.3 + 5) - 0.5) * Math.max(0, hv - halfV - 1.2) * 1.2
+      const hit = fits(u, v, halfU, halfV, rad) ?? (k === 0 ? fits(0, 0, halfU, halfV, rad) : null)
+      if (hit) {
+        out.hvac.push(hit[0], eaveY, hit[1], yaw, sx, sy, sz)
+        placed.push([hit[0], hit[1], rad])
+      }
+    }
+  }
+}
+
+/** Places pure-instanced 3D mechanical units strictly inside a flat polygon roof. */
+function emitFlatRoofProps(
+  xs: readonly number[],
+  zs: readonly number[],
+  ob: { cx: number; cz: number; ux: number; uz: number; hu: number; hv: number },
+  eaveY: number,
+  heightM: number,
+  country: string | undefined,
+  seed: number,
+  out: RooftopProps
+): void {
+  const area = Math.abs(signedArea(xs as number[], zs as number[]))
+  placeRoofMechanicals(ob, area, eaveY, heightM, country, seed, (x, z) => pointInXZ(xs, zs, x, z), out)
+}
+
+/**
+ * Extracts flat-roof clusters directly from a baked Ring A mesh (`StationKit_<id>_A` in `scene.glb`) and emits
+ * grounded 3D HVAC chillers, stair/elevator penthouses, and (for North America) rooftop water towers.
+ * Every unit's corners are verified against the exact flat-roof triangles so nothing overhangs or floats.
+ */
+export function extractBakedFlatRoofProps(
+  mesh: THREE.Mesh,
+  matrixToGroup: THREE.Matrix4,
+  placer: KitPlacer,
+  country: string | undefined,
+  out: RooftopProps
+): void {
+  const geom = mesh.geometry
+  const pos = geom.getAttribute('position')
+  const nrm = geom.getAttribute('normal')
+  const tint = geom.getAttribute('tint')
+  if (!pos || !nrm || !tint) return
+  const index = geom.index
+  const triCount = index ? Math.floor(index.count / 3) : Math.floor(pos.count / 3)
+  if (triCount === 0) return
+
+  interface RoofTri {
+    ax: number; az: number; bx: number; bz: number; cx: number; cz: number
+    y: number; area: number
+  }
+  const roofTris: RoofTri[] = []
+  const vertKeyToTri = new Map<string, number>()
+  const parent: number[] = []
+  const find = (i: number): number => {
+    let r = i
+    while (parent[r] !== r) r = parent[r]
+    let c = i
+    while (parent[c] !== r) { const n = parent[c]; parent[c] = r; c = n }
+    return r
+  }
+  const union = (a: number, b: number) => {
+    const ra = find(a), rb = find(b)
+    if (ra !== rb) parent[rb] = ra
+  }
+
+  const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3()
+  for (let t = 0; t < triCount; t++) {
+    const i0 = index ? index.getX(t * 3) : t * 3
+    const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1
+    const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2
+    // Upward flat roof cap only (pitched roofs have ny < 0.94)
+    if (nrm.getY(i0) < 0.96 || nrm.getY(i1) < 0.96 || nrm.getY(i2) < 0.96) continue
+    const s0 = Math.round(tint.getW(i0) * 255) & 3
+    const s1 = Math.round(tint.getW(i1) * 255) & 3
+    const s2 = Math.round(tint.getW(i2) * 255) & 3
+    if (s0 !== SURF_ROOF || s1 !== SURF_ROOF || s2 !== SURF_ROOF) continue
+
+    va.fromBufferAttribute(pos, i0).applyMatrix4(matrixToGroup)
+    vb.fromBufferAttribute(pos, i1).applyMatrix4(matrixToGroup)
+    vc.fromBufferAttribute(pos, i2).applyMatrix4(matrixToGroup)
+    if (Math.max(Math.abs(va.y - vb.y), Math.abs(va.y - vc.y)) > 0.25) continue
+    const area = Math.abs((vb.x - va.x) * (vc.z - va.z) - (vc.x - va.x) * (vb.z - va.z)) * 0.5
+    if (area < 0.05) continue
+
+    const tid = roofTris.length
+    const y = (va.y + vb.y + vc.y) / 3
+    roofTris.push({ ax: va.x, az: va.z, bx: vb.x, bz: vb.z, cx: vc.x, cz: vc.z, y, area })
+    parent.push(tid)
+    const yq = Math.round(y * 4)
+    for (const v of [va, vb, vc]) {
+      const k = `${Math.round(v.x * 5)},${yq},${Math.round(v.z * 5)}`
+      const prev = vertKeyToTri.get(k)
+      if (prev !== undefined) union(prev, tid)
+      else vertKeyToTri.set(k, tid)
+    }
+  }
+  if (roofTris.length === 0) return
+
+  const clusters = new Map<number, number[]>()
+  for (let i = 0; i < roofTris.length; i++) {
+    const r = find(i)
+    let list = clusters.get(r)
+    if (!list) clusters.set(r, (list = []))
+    list.push(i)
+  }
+
+  let ci = 0
+  for (const tids of clusters.values()) {
+    ci++
+    let area = 0, ySum = 0
+    const xs: number[] = [], zs: number[] = []
+    const seenV = new Set<string>()
+    for (const tid of tids) {
+      const tr = roofTris[tid]
+      area += tr.area
+      ySum += tr.y * tr.area
+      for (const [x, z] of [[tr.ax, tr.az], [tr.bx, tr.bz], [tr.cx, tr.cz]]) {
+        const vk = `${Math.round(x * 5)},${Math.round(z * 5)}`
+        if (!seenV.has(vk)) { seenV.add(vk); xs.push(x); zs.push(z) }
+      }
+    }
+    if (area < 50 || xs.length < 3) continue
+    const eaveY = ySum / area
+    const ob = orientedBox(xs, zs)
+    if (ob.hv < 3.0 || Math.hypot(ob.cx, ob.cz) > ROOFTOP_MAX_RADIUS_M) continue
+    const groundY = placer.ground(ob.cx, ob.cz).mid
+    const heightM = eaveY - groundY
+    if (heightM < 5.0) continue
+    const contains = (px: number, pz: number): boolean => {
+      for (let k = 0; k < tids.length; k++) {
+        const tr = roofTris[tids[k]]
+        if (triHitXZ(tr.ax, tr.az, tr.bx, tr.bz, tr.cx, tr.cz, px, pz)) return true
+      }
+      return false
+    }
+    placeRoofMechanicals(ob, area, eaveY, heightM, country, ci * 43 + 7, contains, out)
+  }
+}
+
+export interface ParkedLotCars {
+  cars: number[]
+  suvs: number[]
+  trucks: number[]
+}
+
+export interface ExtractParkingLotCarsOptions {
+  roadMeshes: readonly { mesh: THREE.Mesh; matrix: THREE.Matrix4 }[]
+  buildingMeshes: readonly { mesh: THREE.Mesh; matrix: THREE.Matrix4 }[]
+  ringBPlacements: readonly KitPlacement[]
+  waters: readonly ((x: number, z: number) => boolean)[]
+  existingPropPositions: readonly Float32Array[]
+  /** Optional OSM rail polylines (in kit.group XZ metres) and yard classifier so no lot car ever enters rail yards or sidings. */
+  railPolylines?: readonly (readonly (readonly [number, number])[])[]
+  railYard?: RailYard
+  placer: KitPlacer
+  ex: KitExclusion
+  worldAnchorBaseX: number
+  worldAnchorBaseZ: number
+  maxCars?: number
+}
+
+/** Exact bay lattice matching `StationKitMaterials.ts` lines 724-730 (2.75 m bay width, 16.5 m double-row pitch). */
+const LOT_BAY_W_M = 2.75
+const LOT_ROW_PITCH_M = 16.5
+const LOT_CAR_MAX_DIST_M = 420
+const LOT_CELL_M = 20
+
+/**
+ * Populates sparsely and naturally clustered parked cars inside marked commuter parking lot bays (`LOT_ASPHALT` pads).
+ * Aligns vehicles to the shader's `2.75 m x 16.5 m` stall stripes and guarantees strict clearance from all streets,
+ * service roads, crosswalks, rail beds, bridges, buildings, hero stations, water, and existing street props.
+ */
+export function extractParkingLotCars(opts: ExtractParkingLotCarsOptions): ParkedLotCars {
+  const out: ParkedLotCars = { cars: [], suvs: [], trucks: [] }
+  const maxCars = opts.maxCars ?? 420
+  const maxDistSq = (LOT_CAR_MAX_DIST_M + 20) ** 2
+
+  interface Tri3 {
+    ax: number; ay: number; az: number
+    bx: number; by: number; bz: number
+    cx: number; cy: number; cz: number
+    minX: number; maxX: number; minZ: number; maxZ: number
+  }
+  const lotGrid = new Map<string, Tri3[]>()
+  const forbidGrid = new Map<string, Tri3[]>()
+  const lotCells = new Set<string>()
+  const addToGrid = (grid: Map<string, Tri3[]>, tr: Tri3, pad: number, trackKeys?: Set<string>) => {
+    const x0 = Math.floor((tr.minX - pad) / LOT_CELL_M), x1 = Math.floor((tr.maxX + pad) / LOT_CELL_M)
+    const z0 = Math.floor((tr.minZ - pad) / LOT_CELL_M), z1 = Math.floor((tr.maxZ + pad) / LOT_CELL_M)
+    for (let gx = x0; gx <= x1; gx++) {
+      for (let gz = z0; gz <= z1; gz++) {
+        const k = `${gx},${gz}`
+        let list = grid.get(k)
+        if (!list) grid.set(k, (list = []))
+        list.push(tr)
+        trackKeys?.add(k)
+      }
+    }
+  }
+
+  const va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3()
+  const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), nVec = new THREE.Vector3()
+
+  for (const { mesh, matrix } of opts.roadMeshes) {
+    const geom = mesh.geometry
+    const pos = geom.getAttribute('position')
+    const tint = geom.getAttribute('tint')
+    const span = geom.getAttribute('span')
+    if (!pos || !tint) continue
+    const index = geom.index
+    const triCount = index ? Math.floor(index.count / 3) : Math.floor(pos.count / 3)
+    const spanScale = typeof mesh.userData?.kitSpanScale === 'number' ? mesh.userData.kitSpanScale : 1
+    for (let t = 0; t < triCount; t++) {
+      const i0 = index ? index.getX(t * 3) : t * 3
+      const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1
+      const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2
+      va.fromBufferAttribute(pos, i0).applyMatrix4(matrix)
+      vb.fromBufferAttribute(pos, i1).applyMatrix4(matrix)
+      vc.fromBufferAttribute(pos, i2).applyMatrix4(matrix)
+      const minX = Math.min(va.x, vb.x, vc.x), maxX = Math.max(va.x, vb.x, vc.x)
+      const minZ = Math.min(va.z, vb.z, vc.z), maxZ = Math.max(va.z, vb.z, vc.z)
+      const midX = (minX + maxX) * 0.5, midZ = (minZ + maxZ) * 0.5
+      if (midX * midX + midZ * midZ > maxDistSq && minX * minX + minZ * minZ > maxDistSq) continue
+
+      e1.subVectors(vb, va)
+      e2.subVectors(vc, va)
+      nVec.crossVectors(e1, e2)
+      const nLen = nVec.length()
+      if (nLen < 1e-6) continue
+      const ny = Math.abs(nVec.y) / nLen
+
+      const r = (tint.getX(i0) + tint.getX(i1) + tint.getX(i2)) / 3
+      const g = (tint.getY(i0) + tint.getY(i1) + tint.getY(i2)) / 3
+      const b = (tint.getZ(i0) + tint.getZ(i1) + tint.getZ(i2)) / 3
+      const w0 = Math.round(tint.getW(i0) * 255)
+      const w1 = Math.round(tint.getW(i1) * 255)
+      const w2 = Math.round(tint.getW(i2) * 255)
+      const isPlain = w0 === SURF_PLAIN && w1 === SURF_PLAIN && w2 === SURF_PLAIN
+      const luma = 0.299 * r + 0.587 * g + 0.114 * b
+      const isGrass = g - r > 0.015 && g - b > 0.08
+      const isPaving = luma >= 0.42
+      const isBallast = r - b >= 0.008
+      const isRed = r - g >= 0.12
+      let isRaggedEdge = false
+      if (span) {
+        const sy = ((span.getY(i0) + span.getY(i1) + span.getY(i2)) / 3) * spanScale
+        const sx = ((span.getX(i0) + span.getX(i1) + span.getX(i2)) / 3) * spanScale
+        if (sy > PAD_EDGE_SPAN - 60 && sx < 0.94) isRaggedEdge = true
+      }
+      const isLot = isPlain && ny > 0.96 && !isGrass && !isPaving && !isBallast && !isRed && !isRaggedEdge
+      const tr: Tri3 = { ax: va.x, ay: va.y, az: va.z, bx: vb.x, by: vb.y, bz: vb.z, cx: vc.x, cy: vc.y, cz: vc.z, minX, maxX, minZ, maxZ }
+      if (isLot) addToGrid(lotGrid, tr, 0, lotCells)
+      else addToGrid(forbidGrid, tr, 2.2)
+    }
+  }
+  if (lotCells.size === 0) return out
+
+  // Add Ring A & hero building footprints into forbidGrid so no car touches any building or station overhang
+  for (const { mesh, matrix } of opts.buildingMeshes) {
+    const geom = mesh.geometry
+    const pos = geom.getAttribute('position')
+    if (!pos) continue
+    const index = geom.index
+    const triCount = index ? Math.floor(index.count / 3) : Math.floor(pos.count / 3)
+    for (let t = 0; t < triCount; t++) {
+      const i0 = index ? index.getX(t * 3) : t * 3
+      const i1 = index ? index.getX(t * 3 + 1) : t * 3 + 1
+      const i2 = index ? index.getX(t * 3 + 2) : t * 3 + 2
+      va.fromBufferAttribute(pos, i0).applyMatrix4(matrix)
+      vb.fromBufferAttribute(pos, i1).applyMatrix4(matrix)
+      vc.fromBufferAttribute(pos, i2).applyMatrix4(matrix)
+      const minX = Math.min(va.x, vb.x, vc.x), maxX = Math.max(va.x, vb.x, vc.x)
+      const minZ = Math.min(va.z, vb.z, vc.z), maxZ = Math.max(va.z, vb.z, vc.z)
+      if ((minX + maxX) * (minX + maxX) * 0.25 + (minZ + maxZ) * (minZ + maxZ) * 0.25 > maxDistSq) continue
+      const tr: Tri3 = { ax: va.x, ay: va.y, az: va.z, bx: vb.x, by: vb.y, bz: vb.z, cx: vc.x, cy: vc.y, cz: vc.z, minX, maxX, minZ, maxZ }
+      addToGrid(forbidGrid, tr, 2.2)
+    }
+  }
+
+  // Ring B building footprints within lot range
+  interface PolyBox { xs: number[]; zs: number[]; minX: number; maxX: number; minZ: number; maxZ: number }
+  const ringBGrid = new Map<string, PolyBox[]>()
+  for (const p of opts.ringBPlacements) {
+    if (p.xz.length < 6) continue
+    const xs: number[] = [], zs: number[] = []
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity
+    for (let i = 0; i + 1 < p.xz.length; i += 2) {
+      const x = p.xz[i], z = p.xz[i + 1]
+      xs.push(x); zs.push(z)
+      if (x < minX) minX = x; if (x > maxX) maxX = x
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z
+    }
+    const midX = (minX + maxX) * 0.5, midZ = (minZ + maxZ) * 0.5
+    if (midX * midX + midZ * midZ > maxDistSq) continue
+    const pb: PolyBox = { xs, zs, minX, maxX, minZ, maxZ }
+    const x0 = Math.floor((minX - 2.5) / LOT_CELL_M), x1 = Math.floor((maxX + 2.5) / LOT_CELL_M)
+    const z0 = Math.floor((minZ - 2.5) / LOT_CELL_M), z1 = Math.floor((maxZ + 2.5) / LOT_CELL_M)
+    for (let gx = x0; gx <= x1; gx++) for (let gz = z0; gz <= z1; gz++) {
+      const k = `${gx},${gz}`
+      let list = ringBGrid.get(k)
+      if (!list) ringBGrid.set(k, (list = []))
+      list.push(pb)
+    }
+  }
+
+  // Existing street prop spatial hash (lamps, street cars, bollards, signals)
+  const propGrid = new Map<string, number[]>()
+  const PROP_CELL = 10
+  for (const arr of opts.existingPropPositions) {
+    for (let i = 0; i + 2 < arr.length; i += 3) {
+      const x = arr[i], z = arr[i + 2]
+      if (x * x + z * z > maxDistSq) continue
+      const k = `${Math.floor(x / PROP_CELL)},${Math.floor(z / PROP_CELL)}`
+      let list = propGrid.get(k)
+      if (!list) propGrid.set(k, (list = []))
+      list.push(x, z)
+    }
+  }
+
+  // OSM rail sidings / yard tracks spatial hash (strict 6.5 m clearance so no parked car ever lands on or beside yard rails)
+  const railGrid = new Map<string, [number, number, number, number][]>()
+  const RAIL_CLEAR_M = 6.5
+  for (const poly of opts.railPolylines ?? []) {
+    for (let i = 0; i + 1 < poly.length; i++) {
+      const [x0, z0] = poly[i], [x1, z1] = poly[i + 1]
+      const minX = Math.min(x0, x1) - RAIL_CLEAR_M, maxX = Math.max(x0, x1) + RAIL_CLEAR_M
+      const minZ = Math.min(z0, z1) - RAIL_CLEAR_M, maxZ = Math.max(z0, z1) + RAIL_CLEAR_M
+      if (minX * minX + minZ * minZ > maxDistSq && maxX * maxX + maxZ * maxZ > maxDistSq) continue
+      const gx0 = Math.floor(minX / LOT_CELL_M), gx1 = Math.floor(maxX / LOT_CELL_M)
+      const gz0 = Math.floor(minZ / LOT_CELL_M), gz1 = Math.floor(maxZ / LOT_CELL_M)
+      for (let gx = gx0; gx <= gx1; gx++) for (let gz = gz0; gz <= gz1; gz++) {
+        const k = `${gx},${gz}`
+        let list = railGrid.get(k)
+        if (!list) railGrid.set(k, (list = []))
+        list.push([x0, z0, x1, z1])
+      }
+    }
+  }
+
+  const sampleLotY = (px: number, pz: number): number | null => {
+    const list = lotGrid.get(`${Math.floor(px / LOT_CELL_M)},${Math.floor(pz / LOT_CELL_M)}`)
+    if (!list) return null
+    for (let i = 0; i < list.length; i++) {
+      const tr = list[i]
+      if (px < tr.minX - 0.01 || px > tr.maxX + 0.01 || pz < tr.minZ - 0.01 || pz > tr.maxZ + 0.01) continue
+      const bary = triHitXZ(tr.ax, tr.az, tr.bx, tr.bz, tr.cx, tr.cz, px, pz)
+      if (bary) return bary[0] * tr.ay + bary[1] * tr.by + bary[2] * tr.cy
+    }
+    return null
+  }
+
+  const hitsForbid = (px: number, pz: number, halfX: number, halfZ: number): boolean => {
+    const minX = px - halfX, maxX = px + halfX, minZ = pz - halfZ, maxZ = pz + halfZ
+    const gx0 = Math.floor(minX / LOT_CELL_M), gx1 = Math.floor(maxX / LOT_CELL_M)
+    const gz0 = Math.floor(minZ / LOT_CELL_M), gz1 = Math.floor(maxZ / LOT_CELL_M)
+    const margin = 2.0
+    for (let gx = gx0; gx <= gx1; gx++) {
+      for (let gz = gz0; gz <= gz1; gz++) {
+        const list = forbidGrid.get(`${gx},${gz}`)
+        if (list) {
+          for (let i = 0; i < list.length; i++) {
+            const tr = list[i]
+            if (tr.maxX < minX - margin || tr.minX > maxX + margin || tr.maxZ < minZ - margin || tr.minZ > maxZ + margin) continue
+            // Check car corners & center against triangle and its edges
+            if (triHitXZ(tr.ax, tr.az, tr.bx, tr.bz, tr.cx, tr.cz, px, pz)) return true
+            for (const [qx, qz] of [[minX, minZ], [maxX, minZ], [maxX, maxZ], [minX, maxZ]]) {
+              if (triHitXZ(tr.ax, tr.az, tr.bx, tr.bz, tr.cx, tr.cz, qx, qz)) return true
+              if (
+                pointToSegDist2D(qx, qz, tr.ax, tr.az, tr.bx, tr.bz) < margin ||
+                pointToSegDist2D(qx, qz, tr.bx, tr.bz, tr.cx, tr.cz) < margin ||
+                pointToSegDist2D(qx, qz, tr.cx, tr.cz, tr.ax, tr.az) < margin
+              ) return true
+            }
+            // Also check if a triangle vertex falls inside the expanded car footprint
+            for (const [vx, vz] of [[tr.ax, tr.az], [tr.bx, tr.bz], [tr.cx, tr.cz]]) {
+              if (vx >= minX - margin && vx <= maxX + margin && vz >= minZ - margin && vz <= maxZ + margin) return true
+            }
+          }
+        }
+        const bList = ringBGrid.get(`${gx},${gz}`)
+        if (bList) {
+          for (let i = 0; i < bList.length; i++) {
+            const pb = bList[i]
+            if (pb.maxX < minX - margin || pb.minX > maxX + margin || pb.maxZ < minZ - margin || pb.minZ > maxZ + margin) continue
+            if (pointInXZ(pb.xs, pb.zs, px, pz)) return true
+            for (const [qx, qz] of [[minX - margin, minZ - margin], [maxX + margin, minZ - margin], [maxX + margin, maxZ + margin], [minX - margin, maxZ + margin]]) {
+              if (pointInXZ(pb.xs, pb.zs, qx, qz)) return true
+            }
+          }
+        }
+      }
+    }
+    return false
+  }
+
+  const hitsProp = (px: number, pz: number): boolean => {
+    const cx = Math.floor(px / PROP_CELL), cz = Math.floor(pz / PROP_CELL)
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        const list = propGrid.get(`${cx + dx},${cz + dz}`)
+        if (!list) continue
+        for (let i = 0; i + 1 < list.length; i += 2) {
+          if (Math.hypot(px - list[i], pz - list[i + 1]) < 3.6) return true
+        }
+      }
+    }
+    return false
+  }
+
+  const hitsWaterOrTrack = (px: number, pz: number, halfX: number, halfZ: number): boolean => {
+    for (const [qx, qz] of [[px, pz], [px - halfX, pz - halfZ], [px + halfX, pz - halfZ], [px + halfX, pz + halfZ], [px - halfX, pz + halfZ]]) {
+      for (let w = 0; w < opts.waters.length; w++) if (opts.waters[w](qx, qz)) return true
+    }
+    const pad = Math.hypot(halfX, halfZ)
+    const [ga, gl] = opts.placer.track(px, pz)
+    if (ga < opts.ex.trackEndAlong + pad && gl > opts.ex.trackMinLeft - 3.5 - pad && gl < opts.ex.trackMaxLeft + 3.5 + pad) return true
+    for (let b = 0; b < opts.ex.boxes.length; b++) {
+      const bx = opts.ex.boxes[b]
+      if (ga > bx.along0 - 3 - pad && ga < bx.along1 + 3 + pad && gl > bx.left0 - 3 - pad && gl < bx.left1 + 3 + pad) return true
+    }
+    for (let b = 0; b < opts.ex.ballast.length; b++) {
+      const bl = opts.ex.ballast[b]
+      if (ga > bl.along0 - 3 - pad && ga < bl.along1 + 3 + pad && gl > bl.left0 - 3.5 - pad && gl < bl.left1 + 3.5 + pad) return true
+    }
+    if (opts.railYard) {
+      const a = px * opts.placer.fx + pz * opts.placer.fz
+      const l = px * opts.placer.lx + pz * opts.placer.lz
+      if (opts.railYard(a, l)) return true
+    }
+    if (railGrid.size > 0) {
+      const gx = Math.floor(px / LOT_CELL_M), gz = Math.floor(pz / LOT_CELL_M)
+      const segs = railGrid.get(`${gx},${gz}`)
+      if (segs) {
+        const clearR = RAIL_CLEAR_M + pad
+        for (let i = 0; i < segs.length; i++) {
+          const [x0, z0, x1, z1] = segs[i]
+          if (pointToSegDist2D(px, pz, x0, z0, x1, z1) < clearR) return true
+        }
+      }
+    }
+    return false
+  }
+
+  const seenBay = new Set<string>()
+  let total = 0
+  const baseWx = opts.worldAnchorBaseX
+  const baseWz = opts.worldAnchorBaseZ
+
+  for (const ck of lotCells) {
+    if (total >= maxCars) break
+    const [gx, gz] = ck.split(',').map(Number)
+    const lx0 = gx * LOT_CELL_M, lx1 = lx0 + LOT_CELL_M
+    const lz0 = gz * LOT_CELL_M, lz1 = lz0 + LOT_CELL_M
+    const bi0 = Math.floor((baseWx + lx0) / LOT_BAY_W_M)
+    const bi1 = Math.ceil((baseWx + lx1) / LOT_BAY_W_M)
+    const ri0 = Math.floor((baseWz + lz0) / LOT_ROW_PITCH_M)
+    const ri1 = Math.ceil((baseWz + lz1) / LOT_ROW_PITCH_M)
+
+    for (let ri = ri0; ri <= ri1 && total < maxCars; ri++) {
+      for (let halfRow = 0; halfRow < 2 && total < maxCars; halfRow++) {
+        const bayWz = (ri + (halfRow === 0 ? 0.33 : 0.67)) * LOT_ROW_PITCH_M
+        const lz = bayWz - baseWz
+        if (lz < lz0 - 0.5 || lz > lz1 + 0.5) continue
+        for (let bi = bi0; bi <= bi1 && total < maxCars; bi++) {
+          const bayWx = (bi + 0.5) * LOT_BAY_W_M
+          const lx = bayWx - baseWx
+          if (lx < lx0 - 0.5 || lx > lx1 + 0.5) continue
+          const bk = `${bi},${ri},${halfRow}`
+          if (seenBay.has(bk)) continue
+          seenBay.add(bk)
+
+          const dist = Math.hypot(lx, lz)
+          if (dist < 14 || dist > LOT_CAR_MAX_DIST_M) continue
+
+          // Natural commuter lot clustering: denser clusters nearer the station, realistic empty bays & quiet outer rows
+          const macro = hash(Math.floor(bi / 6) * 17.31 + ri * 43.17 + halfRow * 7.91)
+          const micro = hash(Math.floor(bi / 2) * 31.73 + ri * 11.37 + halfRow * 3.13)
+          const rBay = hash(bi * 73.13 + ri * 19.71 + halfRow * 5.39)
+          const baseFill = dist < 170 ? 0.48 : dist < 290 ? 0.36 : 0.22
+          const chance = baseFill * (0.30 + 1.35 * (macro * 0.52 + micro * 0.48))
+          if (rBay >= chance) continue
+
+          const yC = sampleLotY(lx, lz)
+          if (yC === null) continue
+          const y00 = sampleLotY(lx - 1.15, lz - 2.50)
+          const y10 = sampleLotY(lx + 1.15, lz - 2.50)
+          const y11 = sampleLotY(lx + 1.15, lz + 2.50)
+          const y01 = sampleLotY(lx - 1.15, lz + 2.50)
+          if (y00 === null || y10 === null || y11 === null || y01 === null) continue
+          const yMin = Math.min(yC, y00, y10, y11, y01)
+          const yMax = Math.max(yC, y00, y10, y11, y01)
+          if (yMax - yMin > 0.24) continue
+
+          if (hitsForbid(lx, lz, 1.0, 2.35)) continue
+          if (hitsWaterOrTrack(lx, lz, 1.1, 2.4)) continue
+          if (hitsProp(lx, lz)) continue
+
+          const tKind = hash(bi * 91.37 + ri * 7.19 + halfRow * 13.73)
+          let kind: 'cars' | 'suvs' | 'trucks' = tKind < 0.56 ? 'cars' : tKind < 0.94 ? 'suvs' : 'trucks'
+          if (kind === 'trucks') {
+            // Only put an occasional work van/box truck in outer bays where extra 6.1 m length fits cleanly
+            if (dist < 110 || sampleLotY(lx - 1.25, lz - 3.1) === null || sampleLotY(lx + 1.25, lz + 3.1) === null || hitsForbid(lx, lz, 1.2, 3.05)) {
+              kind = 'suvs'
+            }
+          }
+
+          // ~78% nose-in toward central spine, ~22% backed-in, with slight natural human parking imperfection
+          const noseIn = hash(bi * 23.1 + ri * 59.3 + halfRow * 2.7) < 0.78
+          const baseYaw = (halfRow === 0 ? 0 : Math.PI) + (noseIn ? 0 : Math.PI)
+          const yaw = baseYaw + (hash(bi * 5.17 + ri * 2.93 + halfRow) - 0.5) * 0.068
+          const jx = (hash(bi * 9.73 + ri * 4.31) - 0.5) * 0.16
+          const jz = (hash(bi * 3.37 + ri * 8.19) - 0.5) * 0.22
+
+          out[kind].push(lx + jx, yC + 0.015, lz + jz, yaw)
+          total++
+        }
+      }
+    }
+  }
+  return out
 }
