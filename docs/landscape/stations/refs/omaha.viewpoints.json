@@ -1,0 +1,213 @@
+{
+ "id": "omaha",
+ "generated": "2026-12-26",
+ "frame": {
+  "origin": [
+   41.2503569,
+   -95.9286468
+  ],
+  "travelBearingDeg": 103.7
+ },
+ "note": "Pictures with a known camera point and heading, in the track-local frame of osm/<id>.json. Links only; the scorer caches the images under .cache/ and never commits Google Earth.",
+ "sources": {
+  "panoramax": "ok",
+  "commons": "ok",
+  "manual": 0
+ },
+ "viewpoints": [
+  {
+   "id": "commons-62510989",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Burlington_Station_Inside_Wall_Detail.jpg",
+   "image": "https://upload.wikimedia.org/wikipedia/commons/c/c2/Burlington_Station_Inside_Wall_Detail.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2017-07-14",
+   "lat": 41.249797,
+   "lon": -95.928939,
+   "headingDeg": 187.81538461538457,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 67,
+   "serves": [
+    "street"
+   ],
+   "along": -9,
+   "left": -66.3,
+   "headingRelDeg": 84
+  },
+  {
+   "id": "commons-145652347",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_Amtrak_Bus_Stands_2024.jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5e/Omaha_Amtrak_Bus_Stands_2024.jpg/1280px-Omaha_Amtrak_Bus_Stands_2024.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "Public domain",
+   "captured": "2024-02-21",
+   "lat": 41.249764,
+   "lon": -95.927789,
+   "headingDeg": 81.98663324979111,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 97,
+   "serves": [
+    "street"
+   ],
+   "along": 85.3,
+   "left": -47.1,
+   "headingRelDeg": -22
+  },
+  {
+   "id": "panoramax-4cc29423",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=4cc29423-582a-44e1-8e7c-c3a786afa7f9",
+   "image": "https://panoramax.openstreetmap.fr/derivates/4c/c2/94/23/582a-44e1-8e7c-c3a786afa7f9/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2026-03-20",
+   "lat": 41.249115317,
+   "lon": -95.928647261,
+   "headingDeg": 90,
+   "pano": true,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 138,
+   "serves": [
+    "street"
+   ],
+   "along": 32.7,
+   "left": -134.1,
+   "headingRelDeg": -14
+  },
+  {
+   "id": "commons-145652341",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_Amtrak_Station_Door_2024.jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Omaha_Amtrak_Station_Door_2024.jpg/1280px-Omaha_Amtrak_Station_Door_2024.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "Public domain",
+   "captured": "2024-02-21",
+   "lat": 41.249686,
+   "lon": -95.927231,
+   "headingDeg": 358.572662601626,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 140,
+   "serves": [
+    "street"
+   ],
+   "along": 132.7,
+   "left": -44.4,
+   "headingRelDeg": -105
+  },
+  {
+   "id": "panoramax-89271427",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=89271427-913e-4257-be67-a7d3141fe3a8",
+   "image": "https://panoramax.openstreetmap.fr/derivates/89/27/14/27/913e-4257-be67-a7d3141fe3a8/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2026-03-20",
+   "lat": 41.249127196,
+   "lon": -95.929041526,
+   "headingDeg": 94,
+   "pano": true,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 141,
+   "serves": [
+    "street"
+   ],
+   "along": 0.3,
+   "left": -140.7,
+   "headingRelDeg": -10
+  },
+  {
+   "id": "commons-145652346",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_Amtrak_Station_Waiting_Room_2024.jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Omaha_Amtrak_Station_Waiting_Room_2024.jpg/1280px-Omaha_Amtrak_Station_Waiting_Room_2024.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "Public domain",
+   "captured": "2024-02-21",
+   "lat": 41.24985,
+   "lon": -95.927078,
+   "headingDeg": 216.9023361453601,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 143,
+   "serves": [
+    "street"
+   ],
+   "along": 140.8,
+   "left": -23.7,
+   "headingRelDeg": 113
+  },
+  {
+   "id": "commons-145653414",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:KETV_Burlington_Station_2024.png",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/KETV_Burlington_Station_2024.png/1280px-KETV_Burlington_Station_2024.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "Public domain",
+   "captured": "Feb 21, 20",
+   "lat": 41.2491,
+   "lon": -95.9281,
+   "headingDeg": 334.76800000000003,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 147,
+   "serves": [
+    "street"
+   ],
+   "along": 77.5,
+   "left": -125,
+   "headingRelDeg": -129
+  },
+  {
+   "id": "commons-148429386",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_Union_Station_(The_Durham_Museum),_10th_Street,_Omaha,_NE_-_53711968384.jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2f/Omaha_Union_Station_%28The_Durham_Museum%29%2C_10th_Street%2C_Omaha%2C_NE_-_53711968384.jpg/1280px-Omaha_Union_Station_%28The_Durham_Museum%29%2C_10th_Street%2C_Omaha%2C_NE_-_53711968384.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 2.0",
+   "captured": "2023-07-26",
+   "lat": 41.251747,
+   "lon": -95.928825,
+   "headingDeg": 232.0039671294985,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 155,
+   "serves": [
+    "street"
+   ],
+   "along": -51.1,
+   "left": 146.6,
+   "headingRelDeg": 128
+  }
+ ],
+ "missing": [
+  {
+   "shot": "arrive",
+   "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+  },
+  {
+   "shot": "depart",
+   "how": "As arrive, for the departure side"
+  },
+  {
+   "shot": "exterior",
+   "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+  },
+  {
+   "shot": "skyline",
+   "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+  },
+  {
+   "shot": "aerial",
+   "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+  },
+  {
+   "shot": "horizon",
+   "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+  }
+ ]
+}

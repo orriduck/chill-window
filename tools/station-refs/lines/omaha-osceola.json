@@ -1,0 +1,92 @@
+{
+  "from": "omaha",
+  "to": "osceola",
+  "legM": 227377,
+  "startLiftM": 313.6791,
+  "epsg": 32615,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "omaha",
+    "source": "terrarium",
+    "maxGrade": 10,
+    "via": [
+      [41.238572, -95.916001],
+      [41.1500101, -95.8859505],
+      [41.05916, -95.93057],
+      [41.0016811, -95.8670596],
+      [41.0177314, -95.8003764],
+      [41.003285, -95.227022],
+      [41.05689, -94.3606808],
+      [41.037250, -93.765155]
+    ]
+  },
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "OpenStreetMap California Zephyr / BNSF Omaha, Creston & Ottumwa Subdivisions (Omaha to Osceola via Plattsmouth)",
+    "reachM": 227377,
+    "kitCoverM": 0,
+    "kitEndCoverM": 800,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 250
+  },
+  "arrive": {
+    "surveyM": 227377,
+    "fitM": [12000, 212000],
+    "easeOutM": 0
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 1600,
+    "toM": 225777,
+    "box": [243549, 4522288, 445682, 4580716],
+    "stepM": 100
+  },
+  "towns": {
+    "fromM": 2000,
+    "toM": 225377,
+    "farLeftM": 850,
+    "farRightM": 850,
+    "buildingTags": true,
+    "looks": [[0, "new_england"]],
+    "riversFromM": 2000,
+    "riversToM": 225000,
+    "rivers": {
+      "Papillion Creek": 22.0,
+      "Platte River": 180.0,
+      "Missouri River": 260.0,
+      "Silver Creek": 18.0,
+      "West Nishnabotna River": 42.0,
+      "East Nishnabotna River": 44.0,
+      "Tarkio River": 20.0,
+      "West Nodaway River": 36.0,
+      "East Nodaway River": 8.0,
+      "Grand River": 36.0,
+      "Four Mile Creek": 16.0
+    }
+  },
+  "crossings": {
+    "source": "terrarium",
+    "groundCredit": "AWS Terrain Tiles, relative relief only",
+    "over": [[2100, 225000]],
+    "under": [[250, 33560], [33590, 35290], [35320, 227000]],
+    "underM": { "street": 4.8, "lane": 4.2, "path": 3.0, "water": 3.5 },
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 2000,
+    "toM": 225377,
+    "widths": "mapped",
+    "skipDriveways": true,
+    "skipDeadEndService": true,
+    "reachM": [[0, 500], [225377, 500]]
+  }
+}

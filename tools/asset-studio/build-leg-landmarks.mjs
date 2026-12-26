@@ -117,6 +117,15 @@ const LEGS = {
       'burlington-mississippi-lift-bridge',
     ],
   },
+  'omaha-osceola': {
+    script: 'tools/asset-studio/blender/landmarks/omaha_osceola_landmarks.py',
+    names: [
+      'platte-river-rail-bridge',
+      'plattsmouth-missouri-river-bridge',
+      'east-nishnabotna-river-bridge',
+      'west-nodaway-river-bridge',
+    ],
+  },
 }
 const spec = LEGS[leg]
 if (!spec) throw new Error(`Unknown leg: ${leg}`)

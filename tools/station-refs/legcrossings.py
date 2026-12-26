@@ -247,6 +247,23 @@ def trace(line, roads, water):
                 found.append({"s": s, "i": i, "t": t, "way": w, "kind": kind, "span": span, "subway": subway})
     found.sort(key=lambda c: c["s"])
 
+    # When a water crossing shares a >400 m viaduct with a dry bank road underpass, clamp the
+    # river's wideSpan before the road so the deeper river bed does not dig a pit beneath it.
+    for c in found:
+        if c["kind"] != WATER or not c["span"] or (c["span"][1] - c["span"][0]) <= 400:
+            continue
+        a, b = c["span"]
+        half_w = c["way"]["half"]
+        for o in found:
+            if o["kind"] != UNDER or not (a <= o["s"] <= b):
+                continue
+            pad = o["way"]["half"] + 24.0
+            if o["s"] > c["s"]:
+                b = min(b, max(c["s"] + half_w + 12.0, o["s"] - pad))
+            elif o["s"] < c["s"]:
+                a = max(a, min(c["s"] - half_w - 12.0, o["s"] + pad))
+        c["span"] = (round(a), round(b))
+
     # Pavements and cycle lanes beside a street belong to it.
     streets = [c for c in found if not c["way"]["path"] and c["kind"] != WATER]
     crossings = []

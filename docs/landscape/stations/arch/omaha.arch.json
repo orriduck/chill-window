@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "id": "omaha",
+  "name": "Omaha",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 147,
+  "travelBearingDeg": 103.7,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 4,
+  "realPlatformCount": 1,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "concrete",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformHeightRealM": 0.2,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -116,
+    "alongMaxM": 116,
+    "leftMinM": 1.68,
+    "leftMaxM": 26.0
+  },
+  "excludeBoxes": [
+    {
+      "name": "omaha_headhouse",
+      "alongMin": -19.0,
+      "alongMax": 17.0,
+      "leftMin": 8.0,
+      "leftMax": 26.5
+    },
+    {
+      "name": "platform0",
+      "alongMin": -116,
+      "alongMax": 116,
+      "leftMin": 1.65,
+      "leftMax": 7.6
+    }
+  ],
+  "headhouse": {
+    "osmId": "way/30502292",
+    "architect": "Amtrak Standardized Modular Station Program (Type 50C, 1983)",
+    "inceptionYear": 1983,
+    "style": "1983 Amtrak Type 50C single-story variegated buff-brick modular depot (1003 S 9th St, south of historic 1931 Art Deco Omaha Union Station / Durham Museum) with recessed brick corner pilasters, floor-to-ceiling bronze-tinted waiting-room glazing, continuous wrap-around clerestory ribbon windows beneath a deep overhanging dark-bronze cantilevered fascia roof, paired with Omaha's long single-column curved-knee-brace steel butterfly platform canopy on concrete pier bases and twin-post brushed-aluminum Amtrak Omaha, NE signage",
+    "plinthDepthM": -2.4,
+    "eaveM": 3.85,
+    "roofTopM": 5.25
+  },
+  "signageAndFurniture": {
+    "operator": "Amtrak",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Omaha_Amtrak_Station_Platform_2024.jpg",
+    "signPhotoRefSecondary": "https://commons.wikimedia.org/wiki/File:Amtrak_Omaha_Station.jpg",
+    "platformPhotoRef": "https://commons.wikimedia.org/wiki/File:California_Zephyr_at_Omaha.jpg",
+    "signStyle": "amtrak-nec",
+    "trackLabels": [
+      "Track 1",
+      "Track 2"
+    ],
+    "verified": "photo"
+  }
+}

@@ -1,0 +1,298 @@
+{
+ "id": "omaha",
+ "generated": "2026-12-26",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#dcdbd5",
+   "share": 0.184
+  },
+  {
+   "hex": "#b4aba1",
+   "share": 0.18
+  },
+  {
+   "hex": "#cdc4b7",
+   "share": 0.171
+  },
+  {
+   "hex": "#9c968c",
+   "share": 0.169
+  },
+  {
+   "hex": "#7e7d7b",
+   "share": 0.143
+  },
+  {
+   "hex": "#826c5b",
+   "share": 0.08
+  },
+  {
+   "hex": "#f6f6f3",
+   "share": 0.073
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#dcdbd5",
+   "share": 0.122
+  },
+  {
+   "hex": "#b4aba1",
+   "share": 0.119
+  },
+  {
+   "hex": "#cdc4b7",
+   "share": 0.113
+  },
+  {
+   "hex": "#9c968c",
+   "share": 0.112
+  },
+  {
+   "hex": "#7e7d7b",
+   "share": 0.095
+  },
+  {
+   "hex": "#43484d",
+   "share": 0.088
+  },
+  {
+   "hex": "#5e6164",
+   "share": 0.087
+  },
+  {
+   "hex": "#322e2f",
+   "share": 0.077
+  },
+  {
+   "hex": "#826c5b",
+   "share": 0.053
+  },
+  {
+   "hex": "#f6f6f3",
+   "share": 0.048
+  },
+  {
+   "hex": "#6a4732",
+   "share": 0.04
+  },
+  {
+   "hex": "#d18042",
+   "share": 0.023
+  },
+  {
+   "hex": "#0462de",
+   "share": 0.012
+  },
+  {
+   "hex": "#75a2cd",
+   "share": 0.01
+  }
+ ],
+ "sources": [
+  {
+   "title": "Amtrak Omaha Station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Amtrak_Omaha_Station.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Augiejv"
+  },
+  {
+   "title": "Omaha Amtrak Bus Stands 2024.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_Amtrak_Bus_Stands_2024.jpg",
+   "licence": "Public domain",
+   "shows": "exterior",
+   "author": "Declan M Martin"
+  },
+  {
+   "title": "Omaha Amtrak Station Door 2024.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_Amtrak_Station_Door_2024.jpg",
+   "licence": "Public domain",
+   "shows": "exterior",
+   "author": "Declan M Martin"
+  },
+  {
+   "title": "Amtrak Station Sign(Omaha) 2024.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Amtrak_Station_Sign(Omaha)_2024.jpg",
+   "licence": "Public domain",
+   "shows": "exterior",
+   "author": "Declan M Martin"
+  },
+  {
+   "title": "Amtrak Omaha Station (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Amtrak_Omaha_Station_(1).jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Augiejv"
+  },
+  {
+   "title": "The Burlington Station, Omaha, Nebraska (30624660607).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:The_Burlington_Station,_Omaha,_Nebraska_(30624660607).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "exterior",
+   "author": "Tony Webster from Minneapolis, Minnesota, United States"
+  },
+  {
+   "title": "Omaha Union Station (The Durham Museum), 10th Street, Omaha, NE - 53711637936.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_Union_Station_(The_Durham_Museum),_10th_Street,_Omaha,_NE_-_53711637936.jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "street",
+   "author": "w_lemay"
+  },
+  {
+   "title": "Omaha Union Station (The Durham Museum), 10th Street, Omaha, NE - 53710723697.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_Union_Station_(The_Durham_Museum),_10th_Street,_Omaha,_NE_-_53710723697.jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "street",
+   "author": "w_lemay"
+  },
+  {
+   "title": "Omaha Union Station (The Durham Museum), 10th Street, Omaha, NE.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_Union_Station_(The_Durham_Museum),_10th_Street,_Omaha,_NE.jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "street",
+   "author": "w_lemay"
+  },
+  {
+   "title": "Wood Fired Pizza Oven @ Via Farina - Omaha, NE.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Wood_Fired_Pizza_Oven_@_Via_Farina_-_Omaha,_NE.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "area",
+   "author": "Shelby L. Bell"
+  },
+  {
+   "title": "The View From the 10th Street Bridge, Looking West.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:The_View_From_the_10th_Street_Bridge,_Looking_West.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "Nastia Rodionova"
+  },
+  {
+   "title": "U.S. Post Office - Omaha, Nebraska (31970392988).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:U.S._Post_Office_-_Omaha,_Nebraska_(31970392988).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "street",
+   "author": "Tony Webster from Minneapolis, Minnesota, United States"
+  },
+  {
+   "title": "United States Postal Service Office, Omaha, Nebraska (31970401828).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:United_States_Postal_Service_Office,_Omaha,_Nebraska_(31970401828).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "street",
+   "author": "Tony Webster from Minneapolis, Minnesota, United States"
+  },
+  {
+   "title": "Omaha Medical College pathology.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_Medical_College_pathology.jpg",
+   "licence": "Public domain",
+   "shows": "area",
+   "author": "Unknown author Unknown author"
+  },
+  {
+   "title": "Omaha Medical College Building 1893.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_Medical_College_Building_1893.jpg",
+   "licence": "Public domain",
+   "shows": "street",
+   "author": "Unknown author Unknown author"
+  },
+  {
+   "title": "OMAHA,NEBRASKA.USA. - panoramio - Roman Eugeniusz.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:OMAHA,NEBRASKA.USA._-_panoramio_-_Roman_Eugeniusz.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "area",
+   "author": "Roman Eugeniusz"
+  },
+  {
+   "title": "Omaha,Nebraska.USA. - panoramio - Roman Eugeniusz (3).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha,Nebraska.USA._-_panoramio_-_Roman_Eugeniusz_(3).jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "Roman Eugeniusz"
+  },
+  {
+   "title": "Omaha ,Nebraska.USA. - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_,Nebraska.USA._-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "Roman Eugeniusz"
+  },
+  {
+   "title": "13th and Farnum looking west.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:13th_and_Farnum_looking_west.jpg",
+   "licence": "Public domain",
+   "shows": "skyline",
+   "author": "MONGO"
+  },
+  {
+   "title": "O Town - panoramio - Masrur Odinaev.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:O_Town_-_panoramio_-_Masrur_Odinaev.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "Masrur Odinaev"
+  },
+  {
+   "title": "OMAHA,NEBRASKA,USA. - panoramio - Roman Eugeniusz (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:OMAHA,NEBRASKA,USA._-_panoramio_-_Roman_Eugeniusz_(2).jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "Roman Eugeniusz"
+  },
+  {
+   "title": "Barker Building northeast.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Barker_Building_northeast.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "MONGO"
+  },
+  {
+   "title": "Barker Building window details a.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Barker_Building_window_details_a.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "MONGO"
+  },
+  {
+   "title": "Barker Building window details b.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Barker_Building_window_details_b.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "MONGO"
+  },
+  {
+   "title": "Barker Building northwest.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Barker_Building_northwest.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "MONGO"
+  },
+  {
+   "title": "Barker Building northwest b.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Barker_Building_northwest_b.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "MONGO"
+  },
+  {
+   "title": "Market West.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Market_West.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "Market West"
+  },
+  {
+   "title": "Downtown Omaha viewed from Conagra Park.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Downtown_Omaha_viewed_from_Conagra_Park.jpg",
+   "licence": "CC0",
+   "shows": "landmark",
+   "author": "WiinterU"
+  },
+  {
+   "title": "Mutual of Omaha Tower rising over Old Market.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mutual_of_Omaha_Tower_rising_over_Old_Market.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "landmark",
+   "author": "Hurstbergn"
+  }
+ ]
+}
