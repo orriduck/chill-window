@@ -108,12 +108,41 @@ function sampleStreet(c: Crossing, at: CrossingPlace): Sample[] {
 
 const surfaceLift = (c: Crossing) => (c.cls >= PATH_CLS ? ROAD_LIFT_M - 0.06 : roadLiftM(c.cls))
 
+const smoothstep = (t: number) => t * t * (3 - 2 * t)
+
+/** Required approach ramp length (m) so an elevated overbridge descends smoothly instead of plunging in BLEND_M. */
+function overbridgeRampM(c: Crossing, line: readonly Sample[], end: number, dir: -1 | 1, at: CrossingPlace): number {
+  if (c.kind !== 'over') return BLEND_M
+  const sEnd = sampleAt(line, end), deckY = sEnd.rail + sEnd.h
+  const farRun = dir < 0 ? line[0].run : line[line.length - 1].run
+  const avail = Math.abs(end - farRun)
+  if (avail < BLEND_M) return BLEND_M
+  const maxGrade = c.cls <= 1 ? 0.1 : 0.12
+  let maxDrop = 0
+  for (let d = BLEND_M; d <= Math.min(avail, 120); d += STEP_M * 2) {
+    const s = sampleAt(line, end + dir * d)
+    const gy = at.ground(s.x + at.anchor.x, s.z + at.anchor.z) - at.anchor.y
+    if (Number.isFinite(gy) && gy > -1e5) maxDrop = Math.max(maxDrop, deckY - gy)
+  }
+  if (maxDrop <= 0.6) return BLEND_M
+  return Math.max(BLEND_M, Math.min(avail, maxDrop / maxGrade))
+}
+
+/** Grounded concrete retaining wall under elevated approach-ramp edges outside bridge wing walls. */
+function rampRetainingWall(acc: Acc, p: [number, number], q: [number, number], y0: number, y1: number, g0: number, g1: number, nx: number, nz: number, run0: number, run1: number): void {
+  const drop = Math.max(y0 - g0, y1 - g1)
+  if (drop < 0.35 || !Number.isFinite(g0) || !Number.isFinite(g1)) return
+  const f0 = Math.min(y0, g0 - 0.5), f1 = Math.min(y1, g1 - 0.5)
+  quad(acc, [[p[0], f0, p[1]], [q[0], f1, q[1]], [q[0], y1, q[1]], [p[0], y0, p[1]]], [nx, 0, nz], CONCRETE, EDGE_CONCRETE_CODE, [[run0, 0], [run1, 0], [run1, y1 - f1], [run0, y0 - f0]])
+}
+
 /** The street itself: at its own height on a bridge, under one and on the tracks, elsewhere on the land. */
 function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], at: CrossingPlace): void {
   const [r0, r1] = [c.points[c.lo].run, c.points[c.hi].run], lift = surfaceLift(c), { anchor } = at
   const isPath = c.cls >= PATH_CLS, code = isPath ? SURF_PLAIN : ROAD_MARK_CODE + c.cls
   const plain = (s: Sample) => c.kind === 'level' && s.lat > -6 && s.lat < at.track2(s.past) + 6
   const ends = c.kind === 'over' ? [1, -1].map((f) => deckEnds(c, line, f)) : [[r0, r1], [r0, r1]]
+  const ramps = ends.map(([a, b]) => [overbridgeRampM(c, line, a, -1, at), overbridgeRampM(c, line, b, 1, at)] as const)
   const inPanel = (s: Sample) => c.kind === 'level' && s.lat > -PANEL_SIDE_M + 0.15 && s.lat < at.track2(s.past) + PANEL_SIDE_M - 0.15
   // Insert exact panel-edge samples on level crossings so the asphalt meets the crossing deck with zero gap.
   const pts: Sample[] = []
@@ -136,15 +165,24 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], at: Crossing
     }
     pts.push(s)
   }
+  const weightAt = (run: number, [a, b]: readonly number[], [rampLo, rampHi]: readonly [number, number]) => {
+    if (run < a) return smoothstep(1 - Math.min(1, (a - run) / rampLo))
+    if (run > b) return smoothstep(1 - Math.min(1, (run - b) / rampHi))
+    return 1
+  }
   let before: [number, number] | null = null
+  let prevEdge: { lx: number; lz: number; ly: number; lg: number; rx: number; rz: number; ry: number; rg: number; run: number; ownL: number; ownR: number } | null = null
   for (const s of pts) {
-    const [ownL, ownR] = ends.map(([a, b]) => 1 - Math.min(1, Math.max(0, a - s.run, s.run - b) / BLEND_M)), px = s.uz * c.halfM, pz = -s.ux * c.halfM
-    if (inPanel(s)) { before = null; continue }
+    const [ownL, ownR] = ends.map((e, i) => weightAt(s.run, e, ramps[i])), px = s.uz * c.halfM, pz = -s.ux * c.halfM
+    if (inPanel(s)) { before = null; prevEdge = null; continue }
     let left = s.rail + s.h + lift, right = left
+    let lg = -Infinity, rg = -Infinity
     if (Math.min(ownL, ownR) < 1) {
       const wx = s.x + anchor.x, wz = s.z + anchor.z
       const l = at.ground(wx + px, wz + pz), r = at.ground(wx - px, wz - pz), mid = at.ground(wx, wz)
-      if (mid < at.dryM || Math.min(l, r) === -Infinity) { before = null; continue }
+      if (mid < at.dryM || Math.min(l, r) === -Infinity) { before = null; prevEdge = null; continue }
+      lg = l - anchor.y
+      rg = r - anchor.y
       const crown = Math.max(0, mid - (l + r) / 2) + lift - anchor.y
       left = left * ownL + (l + crown) * (1 - ownL)
       right = right * ownR + (r + crown) * (1 - ownR)
@@ -164,8 +202,17 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], at: Crossing
     if (before) {
       upTri(acc, before[0], before[1], pair[1])
       upTri(acc, before[0], pair[1], pair[0])
+      if (c.kind === 'over' && prevEdge) {
+        if (Math.min(prevEdge.ownL, ownL) < 1 && (s.run <= ends[0][0] - WING_M + STEP_M || s.run >= ends[0][1] + WING_M - STEP_M)) {
+          rampRetainingWall(acc, [prevEdge.lx, prevEdge.lz], [s.x + px, s.z + pz], prevEdge.ly, left, prevEdge.lg, lg, s.uz, -s.ux, prevEdge.run, s.run)
+        }
+        if (Math.min(prevEdge.ownR, ownR) < 1 && (s.run <= ends[1][0] - WING_M + STEP_M || s.run >= ends[1][1] + WING_M - STEP_M)) {
+          rampRetainingWall(acc, [s.x - px, s.z - pz], [prevEdge.rx, prevEdge.rz], right, prevEdge.ry, rg, prevEdge.rg, -s.uz, s.ux, s.run, prevEdge.run)
+        }
+      }
     }
     before = pair
+    prevEdge = { lx: s.x + px, lz: s.z + pz, ly: left, lg, rx: s.x - px, rz: s.z - pz, ry: right, rg, run: s.run, ownL, ownR }
   }
 }
 
