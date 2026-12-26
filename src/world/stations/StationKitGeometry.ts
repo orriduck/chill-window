@@ -11,7 +11,7 @@ import { gridKey, layKitTracks, packKitTracks, type KitTrackInput, type KitTrack
 import { DOUBLE_TRACK_SPACING_M } from '../GlobalRailNetwork'
 import type { LineJoins } from '../lineJoins'
 import { KIT_TRACK_STEP_M, RAIL_STACK_M, buildKitTrackGraph, gameTracksAt, kitFlatY, type KitTrackGraph, type KitLineRow } from './kitTrackGraph'
-import { matchUsUrbanSlot, type UsUrbanSlot } from './usUrbanMatch'
+import { matchUsUrbanSlot, obbsOverlap2D, type FootprintObb2D, type UsUrbanSlot } from './usUrbanMatch'
 
 /** Kit file v1 (tools/station-refs/lib/kit.mjs). Positions are in the track-local frame [along, left]. */
 export interface StationKitData {
@@ -1182,6 +1182,53 @@ const RING_B_US_URBAN_MIN_FILL = 0.84
 
 export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, chunkM: number, accs: Map<string, Acc>, out: KitPlacement[], rows = kit.b, indexBase = 0, country?: string, rooftops?: RooftopProps, urbanSlots?: UsUrbanSlot[]): Generator<void, void, void> {
   const na = isNorthAmerica(country)
+  // For US Ring B urban replacement, index neighboring footprint OBBs once so sculpted GLBs
+  // (awnings, pilasters, cornices) never collide into adjacent procedural/OSM buildings.
+  const OB_CELL_M = 32
+  const ringObbs: (FootprintObb2D | null)[] | null = urbanSlots && country === 'USA' ? new Array(rows.length).fill(null) : null
+  const ringGrid = ringObbs ? new Map<string, number[]>() : null
+  if (ringObbs && ringGrid) {
+    for (let n = 0; n < rows.length; n++) {
+      const local = outlineFromFlat(rows[n], 1, 1)
+      if (isSliver(local)) continue
+      const [ca, cl] = centroid(local)
+      if (Math.hypot(ca, cl) > RING_B_US_URBAN_REACH_M + 40) continue
+      const p = placeOutline(local, placer)
+      const ob = orientedBox(p.xs, p.zs)
+      if (!ob) continue
+      const fo: FootprintObb2D = { x: ob.cx, z: ob.cz, ux: ob.ux, uz: ob.uz, hu: ob.hu, hv: ob.hv }
+      ringObbs[n] = fo
+      const r = Math.hypot(fo.hu, fo.hv) + 1.0
+      const x0 = Math.floor((fo.x - r) / OB_CELL_M), x1 = Math.floor((fo.x + r) / OB_CELL_M)
+      const z0 = Math.floor((fo.z - r) / OB_CELL_M), z1 = Math.floor((fo.z + r) / OB_CELL_M)
+      for (let gx = x0; gx <= x1; gx++) {
+        for (let gz = z0; gz <= z1; gz++) {
+          const k = `${gx},${gz}`
+          const list = ringGrid.get(k)
+          if (list) list.push(n)
+          else ringGrid.set(k, [n])
+        }
+      }
+    }
+  }
+  const ringHasCollision = (n: number, fo: FootprintObb2D): boolean => {
+    if (!ringObbs || !ringGrid) return false
+    const r = Math.hypot(fo.hu, fo.hv) + 1.0
+    const x0 = Math.floor((fo.x - r) / OB_CELL_M), x1 = Math.floor((fo.x + r) / OB_CELL_M)
+    const z0 = Math.floor((fo.z - r) / OB_CELL_M), z1 = Math.floor((fo.z + r) / OB_CELL_M)
+    for (let gx = x0; gx <= x1; gx++) {
+      for (let gz = z0; gz <= z1; gz++) {
+        const list = ringGrid.get(`${gx},${gz}`)
+        if (!list) continue
+        for (const oi of list) {
+          if (oi === n) continue
+          const other = ringObbs[oi]
+          if (other && obbsOverlap2D(fo, other, 0.75)) return true
+        }
+      }
+    }
+    return false
+  }
   for (let n = 0; n < rows.length; n++) {
     const row = rows[n]
     const i = n + indexBase
@@ -1199,7 +1246,8 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const area = outlineArea(local)
     if (urbanSlots && country === 'USA' && h >= 5.2 && Math.hypot(ca, cl) <= RING_B_US_URBAN_REACH_M) {
       const urbanOb = orientedBox(p.xs, p.zs)
-      if (urbanOb && urbanOb.fill >= RING_B_US_URBAN_MIN_FILL) {
+      const fo = urbanOb ? { x: urbanOb.cx, z: urbanOb.cz, ux: urbanOb.ux, uz: urbanOb.uz, hu: urbanOb.hu, hv: urbanOb.hv } : null
+      if (urbanOb && fo && urbanOb.fill >= RING_B_US_URBAN_MIN_FILL && !ringHasCollision(n, fo)) {
         const slot = matchUsUrbanSlot({
           seed: i,
           x: urbanOb.cx,
@@ -2543,6 +2591,7 @@ function emitJunctionPolygons(
     const dominantCls = row[0]
     const flags = row[1]
     const isBridge = Boolean(flags & KIT_ROAD_FLAG_BRIDGE) || decodeFlagsLayer(flags) > 0
+    const noBallastCut = Boolean(flags & KIT_ROAD_FLAG_NO_BALLAST_CUT)
     const dy = junctionDy[ji] ?? 0
     const [ca, cl] = centroid(poly)
     const dist = Math.hypot(ca, cl)
@@ -2558,7 +2607,7 @@ function emitJunctionPolygons(
       const x = placer.fx * a + placer.lx * l
       const z = placer.fz * a + placer.lz * l
       const [ga, gl] = streetTrack(placer, x, z)
-      if (!isBridge && !floors?.has(ji) && ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && gl > b.left0 - 0.8 && gl < b.left1 + 0.8)) {
+      if (!isBridge && !noBallastCut && !floors?.has(ji) && ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && gl > b.left0 - 0.8 && gl < b.left1 + 0.8)) {
         onBallast = true
         break
       }

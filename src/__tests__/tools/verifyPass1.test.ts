@@ -145,12 +145,17 @@ describe('Pass-1 v3 implementation gate (verifyPass1.mjs)', () => {
     expect(rules.isMapped('osceola_trim_stone')).toBe(true)
     expect(rules.isMapped('osceola_glass_block')).toBe(true)
     expect(rules.isMapped('playdoh_plastic')).toBe(false)
-    expect(rules.isMapped('chi_amtrak_blue')).toBe(false)
+    expect(rules.isMapped('unmapped_cobalt_trim')).toBe(false)
+    expect(rules.isMapped('chi_amtrak_blue')).toBe(true)
+    expect(rules.isMapped('chi_dark_steel')).toBe(true)
 
-    // Real Galesburg hero GLB + Blender script passes 100%.
+    // Real Galesburg & Chicago Union hero GLB + Blender scripts pass 100%.
     const galesburg = auditHeroMaterials({ stationId: 'galesburg', rules })
     expect(galesburg.status).toBe('PASS')
     expect(galesburg.unmapped).toEqual([])
+    const chicago = auditHeroMaterials({ stationId: 'chicago-union', rules })
+    expect(chicago.status).toBe('PASS')
+    expect(chicago.unmapped).toEqual([])
 
     // Synthetic GLB + .py with unmapped material names fails loudly.
     const dir = makeTempDir()

@@ -92,6 +92,10 @@
     "widths": "mapped",
     "skipDriveways": true,
     "skipDeadEndService": true,
+    "excludeBoxes": [
+      [2095, 2125, 25, 75],
+      [2060, 2170, -140, -50]
+    ],
     "reachM": [[0, 500], [86325, 500]]
   }
 }

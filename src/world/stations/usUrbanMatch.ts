@@ -25,6 +25,8 @@ export interface UsUrbanArchetypeSpec {
   nomD: number
   /** Nominal Blender GLB Y-height above sidewalk y = 0 (m). */
   nomH: number
+  /** Optional upper vertical scale cap (e.g. prevent 1-story retail arches from stretching onto 3-story blocks). */
+  maxVertScale?: number
   /** Depth of the embedded foundation plinth below y = 0 in the Blender GLB (m). */
   plinthDepthM: number
   /** Realistic linear-light wall tints for `US_Wall_Main` instanceColor variation. */
@@ -100,6 +102,7 @@ export const US_URBAN_SPECS: Record<UsUrbanArchetypeId, UsUrbanArchetypeSpec> = 
     nomW: 20.0,
     nomD: 13.0,
     nomH: 7.2,
+    maxVertScale: 1.25,
     plinthDepthM: 3.5,
     wallPaletteHex: RETAIL_MASONRY
   },
@@ -173,10 +176,50 @@ function hash01(n: number): number {
   return x - Math.floor(x)
 }
 
+export interface FootprintObb2D {
+  x: number
+  z: number
+  ux: number
+  uz: number
+  hu: number
+  hv: number
+}
+
+/**
+ * Exact 2D Separating Axis Theorem (SAT) overlap test between two oriented building footprints,
+ * with an optional positive `marginM` buffer so sculpted cornices, awnings, and stoops never clip
+ * into neighboring procedural or OSM buildings.
+ */
+export function obbsOverlap2D(a: FootprintObb2D, b: FootprintObb2D, marginM = 0): boolean {
+  const dx = b.x - a.x
+  const dz = b.z - a.z
+  const ahu = a.hu + marginM
+  const ahv = a.hv + marginM
+  const bhu = b.hu
+  const bhv = b.hv
+  const rA = Math.hypot(ahu, ahv)
+  const rB = Math.hypot(bhu, bhv)
+  if (dx * dx + dz * dz >= (rA + rB) * (rA + rB)) return false
+
+  const axes: [number, number][] = [
+    [a.ux, a.uz],
+    [-a.uz, a.ux],
+    [b.ux, b.uz],
+    [-b.uz, b.ux]
+  ]
+  for (const [ax, az] of axes) {
+    const dist = Math.abs(dx * ax + dz * az)
+    const projA = ahu * Math.abs(a.ux * ax + a.uz * az) + ahv * Math.abs(-a.uz * ax + a.ux * az)
+    const projB = bhu * Math.abs(b.ux * ax + b.uz * az) + bhv * Math.abs(-b.uz * ax + b.ux * az)
+    if (dist >= projA + projB) return false
+  }
+  return true
+}
+
 function tryFit(spec: UsUrbanArchetypeSpec, input: UsUrbanFootprintInput): UsUrbanSlot | null {
   const { lengthM, widthM, heightM, baseY, groundY, ux, uz, seed } = input
   const sy = heightM / spec.nomH
-  if (sy < MIN_VERT_SCALE || sy > MAX_VERT_SCALE) return null
+  if (sy < MIN_VERT_SCALE || sy > (spec.maxVertScale ?? MAX_VERT_SCALE)) return null
 
   // Choose the orientation (0° or 90°) that best matches the archetype's W:D aspect ratio.
   const sx0 = (lengthM * FOOTPRINT_SAFETY_SCALE) / spec.nomW
@@ -258,7 +301,13 @@ export function matchUsUrbanSlot(input: UsUrbanFootprintInput): UsUrbanSlot | nu
   } else if (kindTag === 3 || (heightM >= 5.2 && heightM < 13.5 && area >= 135)) {
     // 3. Commercial district buildings: 3-story corner mixed-use & 1-2 story retail/market blocks.
     if (heightM >= 8.5) {
-      candidates.push(r < 0.62 ? 'commercial-corner' : 'apt-prewar', 'streetfront-mainst', 'commercial-retail')
+      candidates.push(
+        r < 0.62 ? 'commercial-corner' : 'apt-prewar',
+        r < 0.62 ? 'apt-prewar' : 'commercial-corner',
+        'apt-modern',
+        'streetfront-mainst',
+        'commercial-retail'
+      )
     } else {
       candidates.push(r < 0.74 ? 'commercial-retail' : 'commercial-corner', 'streetfront-mainst')
     }

@@ -12,7 +12,7 @@ import { waterGeometry, waterMesh } from '../water/waterMaterial'
 import { bedOfLine, buildTownRoad, buildTownRoadJunctions, decodeRoads, prepareRoadTileLayout, roadGround, roadRings, roadsBetween, type RoadData, type TownRoad, type TownRoads } from './legRoads'
 import { HighwayFurnitureCollector } from './highwayFurniture'
 import { accToGeometry, buildTownHouse, newAcc, type Acc, type TownLook } from './StationKitGeometry'
-import { matchUsUrbanSlot, type UsUrbanSlot } from './usUrbanMatch'
+import { matchUsUrbanSlot, obbsOverlap2D, type FootprintObb2D, type UsUrbanSlot } from './usUrbanMatch'
 import { TOWN_LOOKS } from './townLooks'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
 import { GLOBAL_STATIONS, getStationIndexById } from '../GlobalRailNetwork'
@@ -863,16 +863,77 @@ export class LegTowns {
     const houses = this.houses!, acc = newAcc(), { anchor } = tile, { looks, dryM = -Infinity } = this.line!, leg = (this.ownLeg() || null)?.leg
     const isUsa = lineCountry(this.line) === 'USA'
     const usUrbanSlots: UsUrbanSlot[] = []
-    for (let i = firstHouse(houses, k * TILE_M); i < houses.length && houses[i].past < (k + 1) * TILE_M; i++) {
+    const startIdx = firstHouse(houses, k * TILE_M)
+    let endIdx = startIdx
+    while (endIdx < houses.length && houses[endIdx].past < (k + 1) * TILE_M) endIdx++
+
+    // Pre-collect standing house footprints & multi-part wing parents in this tile so US urban GLB
+    // replacement never splits a multi-part building or clips sculpted awnings/arches into neighbors.
+    const standing: { i: number; h: TownHouse; at: StandingHouse; obb: FootprintObb2D }[] = []
+    const wingParents = new Set<number>()
+    if (isUsa) {
+      for (let i = Math.max(0, startIdx - 64); i < Math.min(houses.length, endIdx + 64); i++) {
+        const w = houses[i].wingOf
+        if (w !== undefined) wingParents.add(w)
+      }
+    }
+    for (let i = startIdx; i < endIdx; i++) {
       if (i % HOUSES_PER_CLOCK_CHECK === 0) yield
       const h = houses[i]
       if (!h.lengthM) continue
       if (this.landmarks.some((lm) => Math.abs(h.past - lm.past) <= lm.excludeAlongHalfM && Math.abs(h.lateralM - lm.lateralM) <= lm.excludeSideHalfM)) continue
-      const name = looks?.findLast(([from]) => h.past >= from)?.[1], look = name ? TOWN_LOOKS[name] : this.line!.look
       const at = this.standHouse(h, baseS)
       if (!at) continue
+      standing.push({
+        i,
+        h,
+        at,
+        obb: { x: at.x - anchor.x, z: at.z - anchor.z, ux: at.ux, uz: at.uz, hu: h.lengthM / 2, hv: h.widthM / 2 }
+      })
+    }
+
+    const OB_CELL_M = 32
+    const obGrid = new Map<string, number[]>()
+    if (isUsa) {
+      for (let si = 0; si < standing.length; si++) {
+        const o = standing[si].obb
+        const r = Math.hypot(o.hu, o.hv) + 1.0
+        const x0 = Math.floor((o.x - r) / OB_CELL_M), x1 = Math.floor((o.x + r) / OB_CELL_M)
+        const z0 = Math.floor((o.z - r) / OB_CELL_M), z1 = Math.floor((o.z + r) / OB_CELL_M)
+        for (let gx = x0; gx <= x1; gx++) {
+          for (let gz = z0; gz <= z1; gz++) {
+            const key = `${gx},${gz}`
+            const list = obGrid.get(key)
+            if (list) list.push(si)
+            else obGrid.set(key, [si])
+          }
+        }
+      }
+    }
+    const hasUrbanCollision = (si: number): boolean => {
+      const o = standing[si].obb
+      const r = Math.hypot(o.hu, o.hv) + 1.0
+      const x0 = Math.floor((o.x - r) / OB_CELL_M), x1 = Math.floor((o.x + r) / OB_CELL_M)
+      const z0 = Math.floor((o.z - r) / OB_CELL_M), z1 = Math.floor((o.z + r) / OB_CELL_M)
+      for (let gx = x0; gx <= x1; gx++) {
+        for (let gz = z0; gz <= z1; gz++) {
+          const list = obGrid.get(`${gx},${gz}`)
+          if (!list) continue
+          for (const oi of list) {
+            if (oi === si) continue
+            if (obbsOverlap2D(o, standing[oi].obb, 0.75)) return true
+          }
+        }
+      }
+      return false
+    }
+
+    for (let si = 0; si < standing.length; si++) {
+      if (si % HOUSES_PER_CLOCK_CHECK === 0) yield
+      const { i, h, at } = standing[si]
+      const name = looks?.findLast(([from]) => h.past >= from)?.[1], look = name ? TOWN_LOOKS[name] : this.line!.look
       const { x, z, ux, uz, base, top, floors, foot } = at
-      if (isUsa && Math.abs(h.lateralM) <= US_URBAN_REACH_M) {
+      if (isUsa && Math.abs(h.lateralM) <= US_URBAN_REACH_M && !wingParents.has(i) && !hasUrbanCollision(si)) {
         const urban = matchUsUrbanSlot({
           seed: h.wingOf ?? i,
           x: x - anchor.x,

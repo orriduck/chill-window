@@ -74,7 +74,7 @@
     "source": "terrarium",
     "groundCredit": "AWS Terrain Tiles, relative relief only",
     "over": [[2100, 225000]],
-    "under": [[250, 33560], [33590, 35290], [35320, 227000]],
+    "under": [[250, 400], [520, 33560], [33590, 35290], [35320, 227000]],
     "underM": { "street": 4.8, "lane": 4.2, "path": 3.0, "water": 3.5 },
     "subways": [],
     "gradeSeparatedRoadsOnly": true,
@@ -87,6 +87,9 @@
     "widths": "mapped",
     "skipDriveways": true,
     "skipDeadEndService": true,
+    "excludeBoxes": [
+      [35250, 35685, 50, 100]
+    ],
     "reachM": [[0, 500], [225377, 500]]
   }
 }

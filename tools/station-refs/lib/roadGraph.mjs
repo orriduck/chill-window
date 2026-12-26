@@ -41,8 +41,22 @@ const RAIL_DECK_RISE_M = new Map([
   [202357968, 7.2], [329068558, 6.9], [329068560, 6.9], [91874001, 6.9], [91873975, 6.9],
   [24213605, 6.8],
   [699559420, 7.2], [30749677, 7.2],
-  [112407178, 7.2], [112407182, 7.2], [129088508, 8.2], [129088511, 8.2],
+  [112407178, 7.2], [112407182, 7.2],
 ])
+// Station-kit OSM way IDs excluded from roadGraph:
+// - Lincoln Salt Creek Rdwy (129088508, 129088511): owned cleanly by lincoln-ne-omaha/crossings.ts at r > 2 km (eliminates stacked duplicate viaduct)
+// - Lincoln UNL parking-lot dead-end service stubs & severed N 17th St grass stub near Salt Creek Rdwy
+// - Omaha rail-crossing dead-end service spur (1253674252, 769227360) crashing into building a[241] at Pacific St & S 6th St
+const EXCLUDED_KIT_WAY_IDS = new Set([
+  129088508, 129088511,
+  867447708, 867447709, 867447710, 867447711, 867447712, 867447713, 867447717,
+  14149311, 129088506, 129584700, 217865064,
+  1253674252, 769227360,
+])
+// Surface streets that run cleanly parallel just outside the track rails without crossing them,
+// where ex.ballast padding would otherwise chop a dead-end square stump before an intersection.
+// - Omaha Pacific Street (187884259) approaching South 6th Street
+const NO_BALLAST_CUT_WAY_IDS = new Set([187884259, 14085422, 757073821])
 export const WATER_CLEARANCE_M = 3.0
 export const ROAD_OVERPASS_CLEARANCE_M = 5.0
 export const DEFAULT_BRIDGE_CLEARANCE_M = 3.0
@@ -429,6 +443,7 @@ export function normalizeRoadGraphInput(input) {
   } else if (streets?.ways?.length) {
     for (let i = 0; i < streets.ways.length; i++) {
       const [osmId, clsIdx, lanesRaw, widthDm, onewayRaw, surface, flags, layerRaw, ...flat] = streets.ways[i]
+      if (EXCLUDED_KIT_WAY_IDS.has(osmId)) continue
       const ptsRaw = []
       for (let k = 0; k + 1 < flat.length; k += 2) ptsRaw.push(toTarget(flat[k] / 10, flat[k + 1] / 10))
       const deduped = dedupePts(ptsRaw)
@@ -1850,9 +1865,10 @@ export function serializeRoadGraph(graph) {
     const pts = e.trimmedPts?.length >= 2 ? e.trimmedPts : e.collapsed ? [] : e.pts
     if (pts.length < 2) continue
     edgeIndexMap.set(i, edges.length)
+    const hasNoBallastWay = (e.osmIds ?? [e.osmId]).some((id) => NO_BALLAST_CUT_WAY_IDS.has(id))
     const flags =
       encodeRoadFlags({ bridge: e.bridge, oneway: Boolean(e.oneway), layer: e.layer }) |
-      (e.noBallastCut ? KIT_ROAD_FLAG_NO_BALLAST_CUT : 0) |
+      (e.noBallastCut || hasNoBallastWay ? KIT_ROAD_FLAG_NO_BALLAST_CUT : 0) |
       (e.pairId !== undefined ? KIT_ROAD_FLAG_PAIRED_DUAL : 0)
     const halfDm = Math.round(e.halfWidthM * 10)
     const flat = []
@@ -1861,7 +1877,13 @@ export function serializeRoadGraph(graph) {
   }
 
   const junctions = graph.junctions.map((j) => {
-    const flags = encodeRoadFlags({ bridge: j.bridge, oneway: false, layer: j.layer })
+    const hasNoBallastArm = (j.arms ?? []).some((a) => {
+      const e = graph.edges[a.edgeIdx]
+      return Boolean(e && (e.noBallastCut || (e.osmIds ?? [e.osmId]).some((id) => NO_BALLAST_CUT_WAY_IDS.has(id))))
+    })
+    const flags =
+      encodeRoadFlags({ bridge: j.bridge, oneway: false, layer: j.layer }) |
+      (hasNoBallastArm ? KIT_ROAD_FLAG_NO_BALLAST_CUT : 0)
     const flat = []
     for (const [x, y] of j.polygon) flat.push(dm(x), dm(y))
     return [j.dominantClsCode, flags, ...flat]
