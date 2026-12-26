@@ -9,6 +9,7 @@ import { CROSSINGS as NORTH_CROSSINGS } from '../../world/boston/portland/towns/
 import { surveyedLines } from '../../world/surveyedRail'
 import { TERMINUS_BUFFER_AHEAD_M } from '../../world/terminus'
 import { buildCrossing, buildMouth } from '../../world/stations/legCrossings'
+import { HighwayFurnitureCollector } from '../../world/stations/highwayFurniture'
 import { buildTownRoad, buildTownRoadJunctions, decodeRoads, bedOfLine, prepareRoadTileLayout, type TownRoad } from '../../world/stations/legRoads'
 import { APARTMENT_VARIANTS, EDGE_RIB_CODE, EDGE_STONE_CODE, FACADE_STYLES, SURF_ROOF, SURF_WALL, buildTownHouse, newAcc } from '../../world/stations/StationKitGeometry'
 import { TOWN_LOOKS } from '../../world/stations/townLooks'
@@ -279,4 +280,54 @@ it('keeps a path under the line beside Lake Zürich out of the water', async () 
   const under = crossingsOf(l.line.crossings).filter((c) => c.kind === 'under' && Number.isFinite(legWaterY(baseS + c.points[c.mid].past)))
   expect(under.length).toBeGreaterThan(10)
   for (const c of under) for (const p of c.points) expect(evaluateElevation(baseS + p.past) + p.h, `${Math.round(p.past)} m`).toBeGreaterThan(legWaterY(baseS + p.past))
+})
+
+it('flattens skewed interstate overbridge approaches (syr-km233 I-90) and anchors US highway furniture', () => {
+  const l = surveyedLines().find((o) => o.line.id === 'syracuse-albany')!
+  const list = crossingsOf(l.line.crossings)
+  const i90 = list.filter((c) => c.kind === 'over' && c.cls === 0 && Math.abs(c.points[c.mid].past - 233838) < 40)
+  expect(i90.length).toBe(2)
+  const world = (past: number, lat: number) => ({ x: past, z: lat })
+  const ground = (x: number, z: number) => applyCrossingsList(0, x, z, 0, list)
+  const furniture = new HighwayFurnitureCollector()
+  for (const c of i90) {
+    const acc = newAcc()
+    const anchor = { x: c.points[c.mid].past, y: 0, z: 0 }
+    buildCrossing(acc, c, list, { world, railY: () => 0, track2: () => TRACK2_M, ground, anchor, dryM: -100, steelBridges: true, electrified: false, furniture })
+    const roadCode = 16 / 255
+    const rows: number[] = []
+    for (let i = 0; i < acc.pos.length / 3; i++) {
+      if (Math.abs(acc.tint[i * 4 + 3] - roadCode) < 0.005 && acc.nrm[i * 3 + 1] > 0.9) rows.push(acc.pos[i * 3 + 1])
+    }
+    const maxDataH = Math.max(...c.points.map((p) => p.h))
+    expect(Math.max(...rows)).toBeLessThanOrEqual(maxDataH + 0.35)
+    for (let i = 0; i + 1 < rows.length; i += 2) {
+      expect(Math.abs(rows[i] - rows[i + 1])).toBeLessThanOrEqual(0.5)
+    }
+  }
+  expect(furniture.counts.barriers).toBeGreaterThan(100)
+  expect(furniture.counts.guardrails).toBeGreaterThan(30)
+  expect(furniture.counts.lights).toBeGreaterThanOrEqual(4)
+  expect(furniture.counts.delineators).toBeGreaterThanOrEqual(30)
+
+  // Highway ramp beside an elevated overbridge embankment (cls 5 oneway) must stay laterally flat (no 18.59 m sky-spike / 13.1 m twist).
+  const rampAcc = newAcc()
+  const rampWorld = (past: number, lat: number) => ({ x: lat, z: past })
+  const rampGround = (x: number, _z: number) => (x < 14 ? 4.3 : x < 17 ? 14.1 : 14.1 - (x - 17) * 0.4)
+  const ramp: TownRoad = { cls: 5, oneway: true, halfM: 4, points: [[0, 16], [10, 18]], from: 0, to: 10 }
+  buildTownRoad(rampAcc, ramp, rampWorld, rampGround, { x: 0, y: 0, z: 0 }, -Infinity)
+  const rampRows: number[] = []
+  for (let i = 0; i < rampAcc.pos.length / 3; i++) {
+    if (Math.abs(rampAcc.tint[i * 4 + 3] - (16 + 5) / 255) < 0.002 && rampAcc.nrm[i * 3 + 1] > 0.9) rampRows.push(rampAcc.pos[i * 3 + 1])
+  }
+  expect(Math.max(...rampRows)).toBeLessThanOrEqual(14.6)
+  for (let i = 0; i + 1 < rampRows.length; i += 2) {
+    expect(Math.abs(rampRows[i] - rampRows[i + 1])).toBeLessThanOrEqual(0.5)
+  }
+
+  // Ramp overlapping a cls 0 overbridge Crossing must report inside-other-highway so no mid-lane merge guardrail spawns.
+  const syrLayout = prepareRoadTileLayout([], world, () => 0, i90, () => 0)
+  const overMid = i90[1].points[i90[1].mid]
+  expect(syrLayout.isInsideOtherHighway(ramp, overMid.past, overMid.lat, overMid.h)).toBe(true)
+  expect(syrLayout.isInsideOtherHighway(ramp, overMid.past, overMid.lat + 40, overMid.h)).toBe(false)
 })

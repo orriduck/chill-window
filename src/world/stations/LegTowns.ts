@@ -10,6 +10,7 @@ import { riverSpot, riversOfLine, type River } from '../rivers'
 import { riverGeometry } from '../water/riverMesh'
 import { waterGeometry, waterMesh } from '../water/waterMaterial'
 import { bedOfLine, buildTownRoad, buildTownRoadJunctions, decodeRoads, prepareRoadTileLayout, roadGround, roadRings, roadsBetween, type RoadData, type TownRoad, type TownRoads } from './legRoads'
+import { HighwayFurnitureCollector } from './highwayFurniture'
 import { accToGeometry, buildTownHouse, newAcc, type Acc, type TownLook } from './StationKitGeometry'
 import { TOWN_LOOKS } from './townLooks'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
@@ -257,7 +258,8 @@ export class LegTowns {
     private readonly roadMaterial: THREE.Material | null = null,
     /** null for the world loop, and `false` while the route has no use for these houses. */
     private readonly ownLeg: () => TownLeg | false | null = () => null,
-    private readonly layer: 'line' | 'fork' = 'line'
+    private readonly layer: 'line' | 'fork' = 'line',
+    private readonly uDaylight?: THREE.Node<'float'>
   ) {
     this.group.name = 'LegTowns'
   }
@@ -480,7 +482,7 @@ export class LegTowns {
 
   private drop(k: number, t: TownTile): void {
     for (const m of t.group.children) {
-      if (!m.userData.isLegLandmark) (m as THREE.Mesh).geometry?.dispose()
+      if (!m.userData.isLegLandmark && !m.userData.sharedGeo) (m as THREE.Mesh).geometry?.dispose()
     }
     t.group.removeFromParent()
     this.tiles.delete(k)
@@ -490,7 +492,7 @@ export class LegTowns {
     const pt = this.pendingTiles.get(k)
     if (!pt) return
     for (const m of pt.group.children) {
-      if (!m.userData.isLegLandmark) (m as THREE.Mesh).geometry?.dispose()
+      if (!m.userData.isLegLandmark && !m.userData.sharedGeo) (m as THREE.Mesh).geometry?.dispose()
     }
     pt.group.removeFromParent()
     this.pendingTiles.delete(k)
@@ -608,9 +610,10 @@ export class LegTowns {
     const levels = [...(this.roads.levels ?? []), ...this.crossings.filter((c) => c.kind === 'level').map((c) => c.points[c.mid].past)]
     const onBed = bedOfLine(this.surface, levels, baseS), offBed = (x: number, z: number) => { const y = ground(x, z); return onBed(x, z, y) ? -Infinity : y }
     const tileRoads = roadsBetween(this.roads, from, from + TILE_M)
+    const furniture = lineCountry(this.line) === 'USA' ? new HighwayFurnitureCollector() : undefined
     for (const [i, road] of tileRoads.entries()) {
       if (i % ROADS_PER_CLOCK_CHECK === 0) yield
-      if (road.from >= from) buildTownRoad(streets, road, world, ground, anchor, Math.max(dryM, lakeY(baseS + road.from)), river, layout, onBed)
+      if (road.from >= from) buildTownRoad(streets, road, world, ground, anchor, Math.max(dryM, lakeY(baseS + road.from)), river, layout, onBed, furniture)
     }
     yield
     buildTownRoadJunctions(streets, roadsBetween(this.roads, from - 40, from + TILE_M + 40), from, from + TILE_M, world, offBed, anchor, Math.max(dryM, lakeY(baseS + from)), river, layout)
@@ -624,7 +627,7 @@ export class LegTowns {
       const skipLineBridge = this.landmarks.some(
         (lm) => lm.anchor === 'rail' && Math.abs(lm.lateralM) <= 5 && Math.abs(past - lm.past) <= lm.excludeAlongHalfM
       )
-      this.builder?.buildCrossing(streets, c, this.crossings, { world, railY, track2, ground, anchor, dryM: Math.max(dryM, lakeY(baseS + past)), steelBridges, electrified, skipLineBridge, stream: riverSpot(baseS + past, 0) ? undefined : stream })
+      this.builder?.buildCrossing(streets, c, this.crossings, { world, railY, track2, ground, anchor, dryM: Math.max(dryM, lakeY(baseS + past)), steelBridges, electrified, skipLineBridge, stream: riverSpot(baseS + past, 0) ? undefined : stream, furniture })
     }
     for (const m of this.mouths) {
       if (m.past < from || m.past >= from + TILE_M || (m.kind === 'stairs' && houses.some((h) => Math.hypot(h.past - m.past, h.lateralM - m.lat) < Math.max(h.lengthM, h.widthM) / 2 + STAIR_CLEAR_M))) continue
@@ -634,6 +637,9 @@ export class LegTowns {
     if (streets.idx.length === 0) return
     yield
     this.show(tile, streets, this.roadMaterial, `LegRoads_${k}`)
+    if (furniture && !furniture.empty) {
+      for (const m of furniture.buildMeshes(this.uDaylight)) tile.group.add(m)
+    }
   }
 
   private show(tile: TownTile, acc: Acc, material: THREE.Material, name: string): void {

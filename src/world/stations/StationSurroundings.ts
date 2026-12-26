@@ -701,8 +701,8 @@ export class StationSurroundingsSystem {
       uElevDatumM: uniforms.uElevDatumM,
       uFreshSnow: uniforms.uFreshSnow
     })
-    this.towns = new LegTowns(spline, surface, this.mats.facade, this.mats.road, () => portlandLeg(spline.portland, 'west'))
-    this.northTowns = new LegTowns(spline, surface, this.mats.facade, this.mats.road, () => portlandLeg(spline.portland, 'north') ?? false, 'fork')
+    this.towns = new LegTowns(spline, surface, this.mats.facade, this.mats.road, () => portlandLeg(spline.portland, 'west'), 'line', uniforms.uDaylight)
+    this.northTowns = new LegTowns(spline, surface, this.mats.facade, this.mats.road, () => portlandLeg(spline.portland, 'north') ?? false, 'fork', uniforms.uDaylight)
     this.bindHero = bindHero
   }
 
