@@ -24,6 +24,7 @@ flowchart LR
 | You need | Read |
 | --- | --- |
 | The input and the state of an area | Its card in [`docs/landscape/areas/`](../../../docs/landscape/areas), made from [`TEMPLATE.md`](../../../docs/landscape/areas/TEMPLATE.md). Filled example: [Zürich HB](../../../docs/landscape/areas/zurich-hb.md) |
+| Swarm-ready `20 km × 5 km` corridor refinement pass (6 lenses) | [`corridor-segment-refine`](../corridor-segment-refine/SKILL.md), planner [`planSegments.mjs`](../../../tools/station-refs/planSegments.mjs), card [`docs/landscape/segments/TEMPLATE.md`](../../../docs/landscape/segments/TEMPLATE.md) |
 | Rounds 1 and 2: scripts, their order, traps of the data | [`TOOLS.md`](../../../docs/landscape/areas/TOOLS.md) |
 | The inspector, and rounds 3 to 5: which check, when, and how to run it | [`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md) |
 | Pins, sources and faults of a known station | [`NOTES.md`](../../../docs/landscape/stations/NOTES.md) |
