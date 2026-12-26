@@ -402,8 +402,18 @@ export function travelAxis(feats, st) {
   const axis = principalAxisDeg(lines)
   if (axis == null) return { bearingDeg: round(routeBearing, 1), source: 'route-bearing (no main rail line within 450 m)' }
   const diff = (a, b) => Math.abs(((a - b + 540) % 360) - 180)
-  const oriented = diff(axis, routeBearing) <= 90 ? axis : (axis + 180) % 360
-  return { bearingDeg: round(oriented, 1), source: 'osm main-line axis within 450 m, oriented by the route bearing', routeBearingDeg: round(routeBearing, 1) }
+  const sep = diff(axis, routeBearing)
+  const oriented = sep <= 90 ? axis : (axis + 180) % 360
+  const nearPerp = Math.abs(sep - 90) < 15
+  if (nearPerp) {
+    console.warn(`[travelAxis] ${st.id}: track axis ${round(axis, 1)}° is near-perpendicular (${round(sep, 1)}°) to route chord ${round(routeBearing, 1)}° — verify travelBearingDeg against traced departure rail (never trust chord dot-product alone!)`)
+  }
+  return {
+    bearingDeg: round(oriented, 1),
+    source: 'osm main-line axis within 450 m, oriented by the route bearing',
+    routeBearingDeg: round(routeBearing, 1),
+    ...(nearPerp ? { nearPerpendicularWarning: true } : {})
+  }
 }
 
 export { lineLength, lineLengthInsideCircle, makeFrame, simplifyIndices, polygonArea, round, haversineM }

@@ -32,7 +32,7 @@ This skill governs the **station architecture and platform foreground** from the
 
 ### Order for one building
 
-1. Write `arch/<id>.arch.json`: hall size, bays and heights, roof type, platforms, exclude boxes, and the photo of a real platform sign. OSM level counts of halls are often wrong: check them against photos. European city platforms are asphalt, concrete or granite, not timber.
+1. Write `arch/<id>.arch.json`: hall size, bays and heights, roof type, platforms, exclude boxes, and the photo of a real platform sign. OSM level counts of halls are often wrong: check them against photos. European city platforms are asphalt, concrete or granite, not timber. Verify `travelBearingDeg` and `platformSideInGame` match `public/stations/<id>.json` and the real traced departure bearing (`< 45°`) — if a station track axis is within `±15°` of perpendicular to the straight-line route chord (e.g. Chicago Union N–S vs eastbound chord), verify orientation from satellite/OSM coordinates before authoring the hero GLB so headhouse and island platform never mirror onto the wrong side.
 2. Put the footprint and the aerial photo in the station frame before you model. The front of Zürich once faced the wrong street.
 3. Tier 2: add a driver of about 20 lines that calls `build_tier2_station_from_arch(arch_path, out_path)`. Tier 1: write a script of its own.
 4. Build, check and look: section 4.
