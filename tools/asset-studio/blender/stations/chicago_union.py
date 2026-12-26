@@ -80,8 +80,8 @@ def headhouse(limestone, trim_stone, bronze, glass, roof, dark_steel, amtrak_blu
     box(trim_stone, 13.6, 54.3, 16.35, 17.55, -59.4, 59.4)
     box(limestone, 13.8, 54.1, 17.55, 18.60, -59.2, 59.2)
     box(trim_stone, 13.2, 54.6, 18.60, 19.35, -59.8, 59.8)
-    # Dark-blue backlit architectural band accent on concourse entrance threshold
-    box(amtrak_blue, 13.70, 13.95, 5.20, 6.05, -18.0, 18.0)
+    # Dark-blue backlit architectural accent tucked flush inside the recessed colonnade wall (x=16.40..16.58)
+    box(amtrak_blue, 16.40, 16.58, 4.40, 5.10, -14.0, 14.0)
 
     # 4. Stepped upper 4-story limestone attic office wing (x in [-51.8, -19.0], y = 19.35..32.6 m)
     box(limestone, 19.0, 51.8, 19.35, 32.6, -55.8, 55.8)
@@ -223,6 +223,11 @@ def build(out: str):
             heroBoundsLocal=dict(alongMinM=-156, alongMaxM=170, leftMinM=1.65, leftMaxM=56),
         ),
     )
+    # Single side-platform station: keep traveler 3 on the depot platform (not ballast across Track 2)
+    import bpy
+    t3 = bpy.data.objects.get("socket_traveler_3")
+    if t3 is not None:
+        t3.location = (4.60, -24.0, 0.96)
 
     export_glb(out, merge_by_material=False)
 
