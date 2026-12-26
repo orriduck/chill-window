@@ -423,6 +423,8 @@ describe('Pass-1 v3 implementation gate (verifyPass1.mjs)', () => {
     expect(md).toContain('Highway cls1 under')
     expect(md).toContain('4-quadrant close-ups')
     expect(md).toContain('dense town/station road intersections')
+    expect(md).toContain('moving `INTERIOR` / seated `WINDOW` progression')
+    expect(md).toContain('pop-ins, window shadows/spills, eye-height clipping/floating, and smooth motion')
   })
 
   it('runs verifyPass1 cleanly on galesburg-chicago-union (non-suspects fast smoke)', async () => {

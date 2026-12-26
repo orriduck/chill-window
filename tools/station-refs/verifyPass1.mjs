@@ -1227,7 +1227,8 @@ export function formatPass1Report(report) {
   lines.push(
     '',
     '## Visual Capture Checklist',
-    `- Capture **4-quadrant close-ups** of every \`cls <= 1\` highway overpass/interchange (${hwyCount} merged window(s) on this leg) AND **1–2 dense town/station road intersections** (missing ramps, twisted decks, floating guardrails, broken curbs, buried signal poles).`
+    `- Capture **4-quadrant close-ups** of every \`cls <= 1\` highway overpass/interchange (${hwyCount} merged window(s) on this leg) AND **1–2 dense town/station road intersections** (missing ramps, twisted decks, floating guardrails, broken curbs, buried signal poles).`,
+    '- Capture **moving `INTERIOR` / seated `WINDOW` progression** (not static exterior stills only) through **dep/arr 2-min windows**, **every landmark bridge**, and **`cls <= 1` highway crossings** — checking pop-ins, window shadows/spills, eye-height clipping/floating, and smooth motion.'
   )
 
   if (report.failures.length > 0) {
