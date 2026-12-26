@@ -93,7 +93,7 @@ The game line follows the real line for 9.8 km only. At 11.6 km it can be more t
 
 1. Copy `zurich-sargans.json` to `<from>-<to>.json`. Set the stations, the map grid (`epsg`), the height datum and the ranges.
 2. Leave out `trackside`, `lakes`, `plain` or `pitsFromM` when you do not need them. `leadM` is 0 at a through station.
-3. Run the tools in the order of the table, then `lines.mjs`.
+3. Run the tools in the order of the table, then `lines.mjs`. Every new station/open-line PR must also meet the [Build-Time Refinement Baseline](../../../.agents/skills/area-design/SKILL.md#build-time-refinement-baseline-shift-left).
 
 Optional fields where the real tracks are not a pair at the usual distance:
 

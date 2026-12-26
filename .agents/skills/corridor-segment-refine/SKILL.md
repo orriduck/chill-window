@@ -9,6 +9,8 @@ description: Standardized 20 km x 5 km corridor segment refinement workflow for 
 
 Standardizes corridor polish into deterministic **20 km × 5 km** work units so Swarm workers can refine all open routes in parallel without file collisions, missed boundary seams, or regressions.
 
+> **Shift-left baseline:** New stations and open-line PRs are now expected to land the [Build-Time Refinement Baseline](../area-design/SKILL.md#build-time-refinement-baseline-shift-left) during Round 2. This full `20 km × 5 km` refinement workflow stays unchanged in scope, rigor, and steps so each pass can concentrate on deep visual polish, photo fidelity, micro-transitions, and edge cases.
+
 ## 1. Segment Spec, Architecture & File Map
 
 - **Footprint:** `[startKm, endKm]` along track (**20 km** nominal; trailing leg remainder `< 4 km` folds into the final segment so no tiny stub exists) × **`±2.5 km` lateral** (`5 km` corridor width: near `0–150 m`, mid `150–600 m` 3D roads/houses, far `600 m–2.5 km` terrain/water/horizon).
