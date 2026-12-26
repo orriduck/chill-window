@@ -394,3 +394,56 @@ it('anchors short steep-valley road-bridge abutments at grounded bank ends inste
     expect(Math.abs(cx)).toBeGreaterThanOrEqual(8.5)
   }
 })
+
+it('keeps open river-bridge ends elevated, promotes wet highway shorelines to causeways, blocks motorway T-snaps, and clears piers off parallel highways', () => {
+  const world = (past: number, lat: number) => ({ x: lat, z: past })
+  // 1. Open mid-river bridge end (e.g. I-84 / I-287 / GWB / Bear Mtn): dry bluff at lat=-20 (y=24), water at lat=+140 (y=1 < dryM=4.5).
+  const riverGround = (x: number, _z: number) => (x < 0 ? 24 : 1)
+  const riverBridge: TownRoad = { cls: 0, oneway: true, bridge: true, halfM: 5.75, points: [[0, -20], [0, 140]], from: 0, to: 0 }
+  const riverLayout = prepareRoadTileLayout([riverBridge], world, riverGround, undefined, undefined, 4.5)
+  expect(riverLayout.deckAt(riverBridge, 0)).toBeCloseTo(24, 1)
+  expect(riverLayout.deckAt(riverBridge, 160)).toBeCloseTo(24, 1)
+  expect(riverLayout.bridges.get(riverBridge)?.endBridgeConn).toBe(true)
+
+  // 2. Waterfront highway causeway (e.g. HHP SB at km 108.16): two non-bridge cls=0 segments sharing a wet joint (y=1.8 < dryM=4.5) between dry ends (y=11.4).
+  const coveGround = (_x: number, z: number) => (Math.abs(z - 150) < 40 ? 1.8 : 11.4)
+  const hwyA: TownRoad = { cls: 0, oneway: true, halfM: 5.75, points: [[0, 35], [150, 35]], from: 0, to: 150 }
+  const hwyB: TownRoad = { cls: 0, oneway: true, halfM: 5.75, points: [[150, 35], [300, 35]], from: 150, to: 300 }
+  const coveLayout = prepareRoadTileLayout([hwyA, hwyB], world, coveGround, undefined, undefined, 4.5)
+  expect(coveLayout.deckAt(hwyA, 150)).toBeCloseTo(11.4, 1)
+  expect(coveLayout.deckAt(hwyB, 0)).toBeCloseTo(11.4, 1)
+
+  // 3. Step 5 T-junction snap must NEVER bridge a loose stub onto a cls<=1 motorway or across mismatched bridge/ground states.
+  const mwy: TownRoad = { cls: 0, oneway: true, bridge: true, halfM: 5.75, points: [[0, 30], [200, 30]], from: 0, to: 200 }
+  const stub: TownRoad = { cls: 5, oneway: true, bridge: false, halfM: 2.5, points: [[80, 14], [100, 21]], from: 80, to: 100 }
+  const snapAcc = newAcc()
+  const flatGround = () => 10
+  const snapLayout = prepareRoadTileLayout([mwy, stub], world, flatGround)
+  buildTownRoadJunctions(snapAcc, [mwy, stub], 0, 200, world, flatGround, { x: 0, y: 0, z: 0 }, -Infinity, undefined, snapLayout)
+  expect(snapAcc.pos.length).toBe(0)
+
+  // 4. Crossing pier clearance check (road=null) must reject piers placed inside a lower parallel highway (e.g. GWB over HHP).
+  const hhp: TownRoad = { cls: 0, oneway: true, halfM: 5.75, points: [[0, -13], [200, -13]], from: 0, to: 200 }
+  const gwbLayout = prepareRoadTileLayout([hhp], world, flatGround)
+  expect(gwbLayout.clearForPier(null, -13, 100, 28)).toBe(false)
+  expect(gwbLayout.clearForPier(null, -25, 100, 28)).toBe(true)
+
+  // 5. Mountain side-slope bridge abutment (Bear Mountain Bridge / US-9): bridge endpoint matches landing highway embankment height,
+  //    deck stays laterally level (no 5.5 m sideways roll), and two-way cls<=1 width steps taper flush.
+  const cliffGround = (_x: number, z: number) => 48.6 + (z - 10) * 0.35
+  const brWide: TownRoad = { cls: 1, oneway: false, bridge: true, halfM: 5.5, points: [[10, 35], [10, 0]], from: 10, to: 10 }
+  const brNarrow: TownRoad = { cls: 1, oneway: false, bridge: true, halfM: 3.75, points: [[10, 60], [10, 35]], from: 10, to: 10 }
+  const landHwy: TownRoad = { cls: 1, oneway: false, bridge: false, halfM: 5.5, points: [[10, 0], [10, -25]], from: 10, to: 10 }
+  const cliffLayout = prepareRoadTileLayout([brNarrow, brWide, landHwy], world, cliffGround)
+  expect(cliffLayout.deckAt(brWide, 35)).toBeGreaterThan(49.8) // Matches embankment highway topG (~50.4 m), not raw gMid (48.6 m).
+  expect(cliffLayout.widths.get(brWide)?.leftStart).toBeCloseTo(3.75, 2)
+  const cliffAcc = newAcc()
+  buildTownRoad(cliffAcc, brWide, world, cliffGround, { x: 0, y: 0, z: 0 }, -Infinity, undefined, cliffLayout)
+  const deckRows: number[] = []
+  for (let i = 0; i < cliffAcc.pos.length / 3; i++) {
+    if (Math.abs(cliffAcc.tint[i * 4 + 3] - (16 + 1) / 255) < 0.002 && cliffAcc.nrm[i * 3 + 1] > 0.9) deckRows.push(cliffAcc.pos[i * 3 + 1])
+  }
+  for (let i = 0; i + 1 < deckRows.length; i += 2) {
+    expect(Math.abs(deckRows[i] - deckRows[i + 1])).toBeLessThanOrEqual(0.5)
+  }
+})

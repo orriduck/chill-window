@@ -894,7 +894,8 @@ export class LegTowns {
     const railY = (past: number) => this.spline.sampleLocal(baseS + past).worldPos.y, track2 = (past: number) => evaluateTrack2LateralOffset(baseS + past)
     const contextRoads = roadsBetween(this.roads, from - 600, from + TILE_M + 600)
     const tileCrossings = this.crossings.filter((c) => c.to >= from - 600 && c.from <= from + TILE_M + 600)
-    const layout = prepareRoadTileLayout(contextRoads, world, ground, tileCrossings, railY)
+    const tileDryM = Math.max(dryM, lakeY(baseS + from), lakeY(baseS + from + TILE_M * 0.5), lakeY(baseS + from + TILE_M))
+    const layout = prepareRoadTileLayout(contextRoads, world, ground, tileCrossings, railY, tileDryM)
     const levels = [...(this.roads.levels ?? []), ...this.crossings.filter((c) => c.kind === 'level').map((c) => c.points[c.mid].past)]
     const onBed = bedOfLine(this.surface, levels, baseS), offBed = (x: number, z: number) => { const y = ground(x, z); return onBed(x, z, y) ? -Infinity : y }
     const tileRoads = roadsBetween(this.roads, from, from + TILE_M)
@@ -915,7 +916,7 @@ export class LegTowns {
       const skipLineBridge = this.landmarks.some(
         (lm) => lm.anchor === 'rail' && Math.abs(lm.lateralM) <= 5 && Math.abs(past - lm.past) <= lm.excludeAlongHalfM
       )
-      this.builder?.buildCrossing(streets, c, this.crossings, { world, railY, track2, ground, anchor, dryM: Math.max(dryM, lakeY(baseS + past)), steelBridges, electrified, skipLineBridge, stream: riverSpot(baseS + past, 0) ? undefined : stream, furniture })
+      this.builder?.buildCrossing(streets, c, this.crossings, { world, railY, track2, ground, anchor, dryM: Math.max(dryM, lakeY(baseS + past)), steelBridges, electrified, skipLineBridge, stream: riverSpot(baseS + past, 0) ? undefined : stream, furniture, clearForPier: (x, z, deckY) => layout.clearForPier(null, x, z, deckY) })
     }
     for (const m of this.mouths) {
       if (m.past < from || m.past >= from + TILE_M || (m.kind === 'stairs' && houses.some((h) => Math.hypot(h.past - m.past, h.lateralM - m.lat) < Math.max(h.lengthM, h.widthM) / 2 + STAIR_CLEAR_M))) continue

@@ -22,6 +22,8 @@ export interface CrossingPlace {
   stream?: (position: number[], index: number[], flow: number[]) => void
   /** Optional US highway furniture collector anchored to exact computed overbridge deck/ramp edges. */
   furniture?: HighwayFurnitureCollector
+  /** Optional check that a bridge pier at world `(x, z)` does not block a lower street or parallel highway. */
+  clearForPier?: (x: number, z: number, deckY: number) => boolean
 }
 
 type Vec3 = [number, number, number]
@@ -330,12 +332,21 @@ function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], at: CrossingPl
   const abutCol = at.steelBridges ? GRANITE : CONCRETE
   const abutCode = at.steelBridges ? EDGE_STONE_CODE : EDGE_CONCRETE_CODE
   const t2 = at.track2(line[Math.floor(line.length / 2)].past), overWires = c.piers ? line : line.filter((s) => s.lat > -4.5 && s.lat < t2 + 4.5)
+  const openWaterEnd = (endIdx: 0 | 1): boolean => {
+    const atBoundary = endIdx === 0 ? c.lo === 0 : c.hi === c.points.length - 1
+    if (!atBoundary) return false
+    const s = endIdx === 0 ? line[0] : line[line.length - 1]
+    const gy = ground(s, 0)
+    return Number.isFinite(gy) && gy + at.anchor.y < at.dryM
+  }
+  const waterEnd: readonly [boolean, boolean] = [openWaterEnd(0), openWaterEnd(1)]
+  const hasJerseyBarriers = Boolean(at.furniture && !isPath && c.cls <= 1)
   strip(acc, line, (s) => [-edge[1].out, top(s) - depth], (s) => [edge[0].out, top(s) - depth], [0, -1], steelDeck ? SOFFIT_STEEL : SOFFIT, SURF_PLAIN)
   for (const { f, out, walk, ends: [e0, e1] } of edge) {
     const kerb = (s: Sample) => top(s) + KERB_M, inner = out - 0.3
     const wings: Sample[][] = [stretch(all, e0, e1)]
-    if (!c.stairs[0]) wings.push(stretch(all, e0 - WING_M, e0))
-    if (!c.stairs[1]) wings.push(stretch(all, e1, e1 + WING_M))
+    if (!c.stairs[0] && !waterEnd[0]) wings.push(stretch(all, e0 - WING_M, e0))
+    if (!c.stairs[1] && !waterEnd[1]) wings.push(stretch(all, e1, e1 + WING_M))
     for (const [a, b, lat] of [[e0, r0, line[0].lat], [r1, e1, line[line.length - 1].lat]]) {
       const from = (s: Sample) => { const o = (lat - s.lat) / (s.sideLat || 1e-6); return f * Math.min(out, Math.max(0, o * f)) }
       strip(acc, stretch(all, a, b), (s) => [from(s), top(s) - depth], (s) => [f * out, top(s) - depth], [0, -1], steelDeck ? SOFFIT_STEEL : SOFFIT, SURF_PLAIN)
@@ -356,7 +367,7 @@ function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], at: CrossingPl
       strip(acc, w, (s) => [f * inner, top(s)], (s) => [f * inner, kerb(s)], [-f, 0], FASCIA, SURF_PLAIN)
       strip(acc, w, (s) => [f * (c.halfM - 0.05), top(s) + (walk ? 0.12 : 0.01)], (s) => [f * inner, top(s) + (walk ? 0.12 : 0.01)], [0, 1], CONCRETE, SURF_PLAIN)
       if (walk) strip(acc, w, (s) => [f * (c.halfM - 0.05), top(s)], (s) => [f * (c.halfM - 0.05), top(s) + 0.12], [-f, 0], CAP, SURF_PLAIN)
-      railing(acc, w, f * (out - 0.15), kerb)
+      if (!hasJerseyBarriers || i > 0) railing(acc, w, f * (out - 0.15), kerb)
     })
     if (at.electrified !== false && overWires.length > 1) bothFaces(acc, overWires, f * (out - 0.12), (s) => kerb(s), (s) => kerb(s) + 1.7, SCREEN)
   }
@@ -383,12 +394,30 @@ function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], at: CrossingPl
     return { ring: ring.map((p) => ({ x: p.x - at.anchor.x, z: p.z - at.anchor.z })), foot: Math.min(...[...ring, o].map((p) => at.ground(p.x, p.z) - at.anchor.y).filter(Number.isFinite)) }
   }
   for (const r of piers) {
-    const s = sampleAt(line, r), { ring, foot } = wall(s, isPath ? 0.25 : 0.4, isPath ? 0.5 : 0.72)
-    if (inside(s.lat) || !Number.isFinite(foot) || top(s) - depth - foot < 1.5) continue
-    block(acc, ring, foot - 1, top(s) - depth + 0.3, CONCRETE, EDGE_CONCRETE_CODE)
+    let chosen: { s: Sample; ring: { x: number; z: number }[]; foot: number } | null = null
+    const nudges = own ? [0] : [0, 7, -7, 12, -12]
+    for (const nudge of nudges) {
+      const rr = r + nudge
+      if (rr < r0 + 2 || rr > r1 - 2) continue
+      const s = sampleAt(line, rr)
+      if (inside(s.lat)) continue
+      const { ring, foot } = wall(s, isPath ? 0.25 : 0.4, isPath ? 0.5 : 0.72)
+      if (!Number.isFinite(foot) || top(s) - depth - foot < 1.5) continue
+      if (at.clearForPier) {
+        const deckWorldY = top(s) + at.anchor.y
+        const clear = ring.every((pt) => at.clearForPier!(pt.x + at.anchor.x, pt.z + at.anchor.z, deckWorldY)) &&
+          at.clearForPier(s.x + at.anchor.x, s.z + at.anchor.z, deckWorldY)
+        if (!clear) continue
+      }
+      chosen = { s, ring, foot }
+      break
+    }
+    if (!chosen) continue
+    block(acc, chosen.ring, chosen.foot - 1, top(chosen.s) - depth + 0.3, CONCRETE, EDGE_CONCRETE_CODE)
   }
   for (const [end, s] of [line[0], line[line.length - 1]].entries()) {
     if (!c.stairs[end]) {
+      if (waterEnd[end]) continue
       if (s.lat > -ABUTMENT_CLEAR_M && s.lat < t2 + ABUTMENT_CLEAR_M) continue
       if (!endsOverBed(c, s)) {
         boxOn(acc, s, 0.5, wide - 0.02, shift, Math.min(lowest(s), top(s) - 2) - 1.5, top(s) - 0.35, abutCol, abutCode)
