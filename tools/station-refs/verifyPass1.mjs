@@ -43,6 +43,10 @@ const NEAR_PERP_MARGIN_DEG = 15
 const DEP_WINDOW_KM = 5
 const ARR_WINDOW_KM = 5
 const LANDMARK_HALF_KM = 1
+const HIGHWAY_HALF_KM = 0.5
+const CROSSING_KINDS = ['over', 'under', 'level', 'water']
+const CROSSING_HEAD_BYTES = 15
+const MAX_MARKDOWN_HWY_WINDOWS = 12
 
 export const HIGH_SEVERITY_SUSPECT_KINDS = new Set([
   'thing-in-train',
@@ -729,13 +733,120 @@ function summarizeWindow(id, label, fromKm, toKm, rows) {
 }
 
 /**
+ * Decode major grade-separated highway crossings (`cls <= 1`, `over` | `under`) from `CROSSINGS` data.
+ * Matches binary layout in `src/world/crossings.ts` `decodeCrossings`.
+ */
+export function extractHighwayCrossings(crossingData) {
+  if (!crossingData?.data) return []
+  const b = decodeBase64Bytes(crossingData.data)
+  const view = new DataView(b.buffer, b.byteOffset, b.byteLength)
+  const out = []
+  let start = 0
+  for (let i = 0; i < b.length;) {
+    const head = b[i]
+    const cls = b[i + 1]
+    const halfM = b[i + 2] * crossingData.halfM
+    const count = b[i + 3]
+    const mid = b[i + 4]
+    start += view.getUint16(i + 9, true)
+    let along = start
+    let side = view.getInt16(i + 11, true)
+    let h = view.getInt16(i + 13, true)
+    const pts = [{
+      past: crossingData.firstM + along * crossingData.alongM,
+      lat: side * crossingData.sideM,
+      h: h * crossingData.heightM
+    }]
+    i += CROSSING_HEAD_BYTES
+    for (let k = 1; k < count; k++, i += 3) {
+      along += view.getInt8(i)
+      side += view.getInt8(i + 1)
+      h += view.getInt8(i + 2)
+      pts.push({
+        past: crossingData.firstM + along * crossingData.alongM,
+        lat: side * crossingData.sideM,
+        h: h * crossingData.heightM
+      })
+    }
+    const kind = CROSSING_KINDS[head & 3]
+    if (cls <= 1 && (kind === 'over' || kind === 'under')) {
+      const mp = pts[Math.min(mid, pts.length - 1)]
+      out.push({
+        kind,
+        cls,
+        halfM: round2(halfM),
+        oneway: (head & 4) > 0,
+        pastM: mp.past,
+        km: round2(mp.past / 1000),
+        hM: round1(mp.h)
+      })
+    }
+  }
+  return out
+}
+
+/**
+ * Merge overlapping `±halfKm` windows around major highway crossings so divided carriageways collapse cleanly.
+ */
+export function mergeHighwayCrossingWindows(crossings = [], { legKm, halfKm = HIGHWAY_HALF_KM } = {}) {
+  if (!crossings.length) return []
+  const raw = crossings
+    .map((c) => {
+      const centerKm = c.km ?? c.pastM / 1000
+      const fromKm = Math.max(0, centerKm - halfKm)
+      const toKm = Number.isFinite(legKm) ? Math.min(legKm, centerKm + halfKm) : centerKm + halfKm
+      return { centerKm, fromKm, toKm, cls: c.cls, kind: c.kind }
+    })
+    .sort((a, b) => a.fromKm - b.fromKm || a.toKm - b.toKm)
+
+  const merged = []
+  for (const w of raw) {
+    const prev = merged[merged.length - 1]
+    if (prev && w.fromKm <= prev.toKm) {
+      prev.toKm = Math.max(prev.toKm, w.toKm)
+      prev.centers.push(w.centerKm)
+      prev.minCls = Math.min(prev.minCls, w.cls)
+      prev.kinds.add(w.kind)
+    } else {
+      merged.push({
+        fromKm: w.fromKm,
+        toKm: w.toKm,
+        centers: [w.centerKm],
+        minCls: w.cls,
+        kinds: new Set([w.kind])
+      })
+    }
+  }
+
+  return merged.map((m) => {
+    const avgCenter = m.centers.reduce((s, v) => s + v, 0) / m.centers.length
+    const kindLabel = [...m.kinds].sort().join('/')
+    const count = m.centers.length
+    const spanStr = m.toKm - m.fromKm > halfKm * 2 + 0.05
+      ? `${round2(m.fromKm)}–${round2(m.toKm)} km`
+      : `${round2(avgCenter)} ± ${halfKm} km`
+    return {
+      id: `hwy:${round2(avgCenter)}`,
+      label: `Highway cls${m.minCls} ${kindLabel} (${spanStr}, ${count}x)`,
+      fromKm: round2(m.fromKm),
+      toKm: round2(m.toKm),
+      centerKm: round2(avgCenter),
+      minCls: m.minCls,
+      kinds: [...m.kinds].sort(),
+      count
+    }
+  })
+}
+
+/**
  * Pure aggregation of open-line suspects globally, in 2-min dep/arr windows (`0–5 km` & last `5 km`),
- * and `±1 km` around every landmark bridge.
+ * `±1 km` around every landmark bridge, AND `±0.5 km` around every major highway crossing (`cls <= 1`).
  */
 export function aggregateSuspectWindows({
   suspects = [],
   legKm,
   landmarks = [],
+  highwayWindows = [],
   depWindowKm = DEP_WINDOW_KM,
   arrWindowKm = ARR_WINDOW_KM,
   landmarkHalfKm = LANDMARK_HALF_KM
@@ -757,7 +868,10 @@ export function aggregateSuspectWindows({
       const a = Math.max(0, centerKm - landmarkHalfKm)
       const b = Math.min(legKm, centerKm + landmarkHalfKm)
       return summarizeWindow(`lm:${lm.id}`, `Landmark ${lm.id} (${round1(centerKm)} ± ${landmarkHalfKm} km)`, a, b, suspects)
-    })
+    }),
+    ...highwayWindows.map((hw) =>
+      summarizeWindow(hw.id, hw.label, hw.fromKm, hw.toKm, suspects)
+    )
   ]
 
   const failures = []
@@ -781,7 +895,8 @@ export function aggregateSuspectWindows({
   const windowedTotal = windows.reduce((sum, w) => sum + w.total, 0)
   const windowedHighSev = windows.reduce((sum, w) => sum + w.highSeverityCount, 0)
   const status = failures.length > 0 ? 'FAIL' : warnings.length > 0 ? 'WARN' : 'PASS'
-  const summary = `global=${suspects.length} (thing-in-train=${thingInTrain}, land-over-rail=${landOverRail}); windows=${windows.length} (${windowedTotal} hits, ${windowedHighSev} high-sev)`
+  const hwyNote = highwayWindows.length > 0 ? `, hwy=${highwayWindows.length}` : ''
+  const summary = `global=${suspects.length} (thing-in-train=${thingInTrain}, land-over-rail=${landOverRail}); windows=${windows.length} (${windowedTotal} hits, ${windowedHighSev} high-sev${hwyNote})`
 
   return {
     status,
@@ -792,6 +907,7 @@ export function aggregateSuspectWindows({
     landOverRail,
     byKind,
     missingLandmarkGlbs,
+    highwayWindowCount: highwayWindows.length,
     windows,
     summary
   }
@@ -897,9 +1013,9 @@ export async function verifyPass1({
     const p = join(genDir, `${name}.ts`)
     return existsSync(p) ? import(pathToFileURL(p).href) : null
   }
-  const [roadsMod, scapeMod, profileMod] = leg
-    ? await Promise.all([loadGen('roads'), loadGen('scape'), loadGen('profile')])
-    : [null, null, null]
+  const [roadsMod, scapeMod, profileMod, crossingsMod] = leg
+    ? await Promise.all([loadGen('roads'), loadGen('scape'), loadGen('profile'), loadGen('crossings')])
+    : [null, null, null, null]
 
   const rows = []
   const failures = []
@@ -984,8 +1100,10 @@ export async function verifyPass1({
     record('Terrain voids/grade', terrainResult)
   }
 
-  // 6. Windowed suspects aggregation (global + dep/arr 5 km + landmark ±1 km)
+  // 6. Windowed suspects aggregation (global + dep/arr 5 km + landmark ±1 km + highway cls<=1 ±0.5 km)
   let suspectsResult = null
+  const highwayCrossings = crossingsMod?.CROSSINGS ? extractHighwayCrossings(crossingsMod.CROSSINGS) : []
+  const highwayWindows = mergeHighwayCrossingWindows(highwayCrossings, { legKm: legKm ?? undefined })
   if (leg) {
     const landmarks = readLandmarksStatic(root, leg)
     if (skipSuspects) {
@@ -998,8 +1116,9 @@ export async function verifyPass1({
         landOverRail: null,
         byKind: {},
         missingLandmarkGlbs: landmarks.filter((l) => !l.glbExists).map((l) => l.id),
+        highwayWindowCount: highwayWindows.length,
         windows: [],
-        summary: 'skipped (--skip-suspects)'
+        summary: `skipped (--skip-suspects)${highwayWindows.length > 0 ? `; hwyWindows=${highwayWindows.length}` : ''}`
       }
       if (suspectsResult.missingLandmarkGlbs.length > 0) {
         suspectsResult.status = 'FAIL'
@@ -1007,7 +1126,7 @@ export async function verifyPass1({
       }
     } else if (suspectsJson) {
       const loaded = JSON.parse(readFileSync(resolve(suspectsJson), 'utf8'))
-      suspectsResult = aggregateSuspectWindows({ suspects: loaded, legKm: legKm ?? 0, landmarks })
+      suspectsResult = aggregateSuspectWindows({ suspects: loaded, legKm: legKm ?? 0, landmarks, highwayWindows })
     } else if (fromStation) {
       const sub = runSuspectsSubprocess(root, fromStation)
       if (!sub.ok) {
@@ -1020,6 +1139,7 @@ export async function verifyPass1({
           landOverRail: null,
           byKind: {},
           missingLandmarkGlbs: landmarks.filter((l) => !l.glbExists).map((l) => l.id),
+          highwayWindowCount: highwayWindows.length,
           windows: [],
           summary: `not yet open in openStations.ts (${sub.error.slice(0, 72)})`
         }
@@ -1028,7 +1148,7 @@ export async function verifyPass1({
           suspectsResult.failures.push(`missing landmark GLB(s): ${suspectsResult.missingLandmarkGlbs.join(', ')}`)
         }
       } else {
-        suspectsResult = aggregateSuspectWindows({ suspects: sub.suspects, legKm: legKm ?? 0, landmarks })
+        suspectsResult = aggregateSuspectWindows({ suspects: sub.suspects, legKm: legKm ?? 0, landmarks, highwayWindows })
       }
     }
     if (suspectsResult) record('Windowed suspects', suspectsResult)
@@ -1080,17 +1200,35 @@ export function formatPass1Report(report) {
 
   const windows = report.checks.suspects?.windows ?? []
   if (windows.length > 0) {
+    const coreWins = windows.filter((w) => !w.id.startsWith('hwy:'))
+    const hwyWins = windows.filter((w) => w.id.startsWith('hwy:'))
+    const rankedHwy = [...hwyWins].sort((a, b) =>
+      b.highSeverityCount - a.highSeverityCount || b.total - a.total || a.fromKm - b.fromKm
+    )
+    const shownHwy = rankedHwy.slice(0, MAX_MARKDOWN_HWY_WINDOWS)
+    const shown = [...coreWins, ...shownHwy]
+    const omittedHwy = hwyWins.length - shownHwy.length
     lines.push(
       '',
-      '## Windowed Suspect Breakdown (2-min Dep/Arr + Landmark ±1 km)',
+      '## Windowed Suspect Breakdown (2-min Dep/Arr + Landmark ±1 km + Highway cls<=1 ±0.5 km)',
       '| Window | Range (km) | Total | High-Sev | Breakdown |',
       '| --- | --- | ---: | ---: | --- |',
-      ...windows.map((w) => {
+      ...shown.map((w) => {
         const kinds = Object.entries(w.byKind).map(([k, v]) => `${k}:${v}`).join(', ') || 'clean'
         return `| ${w.label} | ${w.fromKm}–${w.toKm} | ${w.total} | ${w.highSeverityCount} | ${kinds} |`
       })
     )
+    if (omittedHwy > 0) {
+      lines.push(`- _+${omittedHwy} additional lower-severity highway crossing window(s) omitted; run with \`--json\` for full list._`)
+    }
   }
+
+  const hwyCount = report.checks.suspects?.highwayWindowCount ?? 0
+  lines.push(
+    '',
+    '## Visual Capture Checklist',
+    `- Capture **4-quadrant close-ups** of every \`cls <= 1\` highway overpass/interchange (${hwyCount} merged window(s) on this leg) AND **1–2 dense town/station road intersections** (missing ramps, twisted decks, floating guardrails, broken curbs, buried signal poles).`
+  )
 
   if (report.failures.length > 0) {
     lines.push('', '## Failures', ...report.failures.map((f) => `- ${f}`))

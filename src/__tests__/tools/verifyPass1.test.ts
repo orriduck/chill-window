@@ -10,7 +10,10 @@ import {
   checkPass1Config,
   checkStationBearings,
   extractBlenderPyMaterialNames,
+  extractHighwayCrossings,
+  formatPass1Report,
   loadHeroMaterialRules,
+  mergeHighwayCrossingWindows,
   parseHeroMaterialRules,
   parseUrbanCoverGuards,
   verifyPass1
@@ -48,6 +51,56 @@ afterEach(() => {
     rmSync(tempDirs.pop()!, { recursive: true, force: true })
   }
 })
+
+function encodeCrossingsForTest(entries: Array<{
+  kind: 'over' | 'under' | 'level' | 'water'
+  cls: number
+  halfM?: number
+  oneway?: boolean
+  pastM: number
+  sideM?: number
+  hM?: number
+}>) {
+  const firstM = 0
+  const alongM = 0.5
+  const sideM = 0.5
+  const heightM = 0.1
+  const halfMUnit = 0.25
+  const kinds = { over: 0, under: 1, level: 2, water: 3 }
+  const chunks: Buffer[] = []
+  let prevStart = 0
+  for (const e of entries) {
+    const start = Math.round((e.pastM - firstM) / alongM)
+    const dStart = start - prevStart
+    prevStart = start
+    const head = (kinds[e.kind] & 3) | (e.oneway ? 4 : 0)
+    const buf = Buffer.alloc(15 + 3)
+    buf[0] = head
+    buf[1] = e.cls
+    buf[2] = Math.round((e.halfM ?? 3.75) / halfMUnit)
+    buf[3] = 2 // 2 points
+    buf[4] = 0 // mid
+    buf[5] = 0 // lo
+    buf[6] = 1 // hi
+    buf.writeInt8(0, 7)
+    buf.writeInt8(0, 8)
+    buf.writeUInt16LE(dStart, 9)
+    buf.writeInt16LE(Math.round((e.sideM ?? 0) / sideM), 11)
+    buf.writeInt16LE(Math.round((e.hM ?? 7) / heightM), 13)
+    buf.writeInt8(0, 15)
+    buf.writeInt8(10, 16)
+    buf.writeInt8(0, 17)
+    chunks.push(buf)
+  }
+  return {
+    firstM,
+    alongM,
+    sideM,
+    heightM,
+    halfM: halfMUnit,
+    data: Buffer.concat(chunks).toString('base64')
+  }
+}
 
 describe('Pass-1 v3 implementation gate (verifyPass1.mjs)', () => {
   it('validates Pass-1 v3 pre-bake config flags and enforces skipDeadEndService under --strict', () => {
@@ -311,6 +364,65 @@ describe('Pass-1 v3 implementation gate (verifyPass1.mjs)', () => {
     // Real repo galesburg-chicago-union check.
     const real = checkLazyLineImports({ legId: 'galesburg-chicago-union' })
     expect(real.status).toBe('PASS')
+  })
+
+  it('extracts and merges cls <= 1 highway crossing windows and renders them in the breakdown and checklist', () => {
+    const encoded = encodeCrossingsForTest([
+      { kind: 'level', cls: 2, pastM: 5_000, hM: 0 },                  // ignored: level + cls 2
+      { kind: 'water', cls: 0, pastM: 8_000, hM: -3 },                 // ignored: water
+      { kind: 'over', cls: 2, pastM: 12_000, hM: 7 },                  // ignored: cls 2
+      { kind: 'over', cls: 0, oneway: true, pastM: 20_000, hM: 7.5 },  // twin carriageway A -> merged
+      { kind: 'over', cls: 0, oneway: true, pastM: 20_030, hM: 7.8 },  // twin carriageway B -> merged
+      { kind: 'under', cls: 1, oneway: false, pastM: 30_000, hM: -5.5 } // distinct trunk underpass
+    ])
+    const extracted = extractHighwayCrossings(encoded)
+    expect(extracted).toHaveLength(3)
+    expect(extracted.map((c: { cls: number; kind: string; km: number }) => [c.cls, c.kind, c.km])).toEqual([
+      [0, 'over', 20],
+      [0, 'over', 20.03],
+      [1, 'under', 30]
+    ])
+
+    const windows = mergeHighwayCrossingWindows(extracted, { legKm: 40 })
+    expect(windows).toHaveLength(2)
+    expect(windows[0].count).toBe(2)
+    expect(windows[0].minCls).toBe(0)
+    expect(windows[0].kinds).toEqual(['over'])
+    expect(windows[1].count).toBe(1)
+    expect(windows[1].minCls).toBe(1)
+    expect(windows[1].kinds).toEqual(['under'])
+
+    const agg = aggregateSuspectWindows({
+      legKm: 40,
+      highwayWindows: windows,
+      suspects: [
+        { km: 20.2, right: 12, kind: 'street-in-air', size: 2.5, what: 'overpass ramp' },
+        { km: 25.0, right: 8, kind: 'street-gap', size: 5, what: 'outside highway window' }
+      ]
+    })
+    expect(agg.highwayWindowCount).toBe(2)
+    const hwy0 = agg.windows.find((w: { id: string }) => w.id === windows[0].id)
+    const hwy1 = agg.windows.find((w: { id: string }) => w.id === windows[1].id)
+    expect(hwy0?.total).toBe(1)
+    expect(hwy0?.highSeverityCount).toBe(1)
+    expect(hwy1?.total).toBe(0)
+
+    const md = formatPass1Report({
+      leg: 'test-a-b',
+      fromStation: 'test-a',
+      toStation: 'test-b',
+      legKm: 40,
+      strict: true,
+      overallStatus: 'WARN',
+      rows: [{ check: 'Windowed suspects', status: 'WARN', summary: agg.summary }],
+      failures: [],
+      warnings: [],
+      checks: { suspects: agg }
+    })
+    expect(md).toContain('Highway cls0 over')
+    expect(md).toContain('Highway cls1 under')
+    expect(md).toContain('4-quadrant close-ups')
+    expect(md).toContain('dense town/station road intersections')
   })
 
   it('runs verifyPass1 cleanly on galesburg-chicago-union (non-suspects fast smoke)', async () => {
