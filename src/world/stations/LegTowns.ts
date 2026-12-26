@@ -218,6 +218,251 @@ function withCrossings({ roads, longestM }: TownRoads, crossings: readonly Cross
   return { roads: [...roads, ...more].sort((a, b) => a.from - b.from), longestM: more.reduce((m, r) => Math.max(m, r.to - r.from), longestM) }
 }
 
+const HOUSE_SETBACK_M = 0.45
+const HOUSE_OVERLAP_TRIGGER_M = 0.85
+const MIN_HOUSE_DIM_M = 4.0
+const MAX_HOUSE_NUDGE_M = 12.0
+
+interface StreetSeg2D {
+  ax: number
+  az: number
+  bx: number
+  bz: number
+  halfM: number
+  minX: number
+  maxX: number
+  minZ: number
+  maxZ: number
+}
+
+/**
+ * Deterministically trims or nudges US open-line building bounding boxes away from overlapping
+ * streets and crossings (`cls <= 10`) without ever deleting a building. Large OSM buildings often
+ * encode L/U-shaped footprints as a single oriented bbox that swallows adjacent driveways or narrow
+ * streets; trimming the encroached half-face preserves the building on its real lot side.
+ */
+export function resolveHouseStreetOverlaps(
+  houses: TownHouse[],
+  roads: readonly TownRoad[],
+  crossings: readonly Crossing[] = []
+): number {
+  const CELL = 40
+  const cells = new Map<string, StreetSeg2D[]>()
+  const addSeg = (ax: number, az: number, bx: number, bz: number, halfM: number) => {
+    const seg: StreetSeg2D = {
+      ax, az, bx, bz, halfM,
+      minX: Math.min(ax, bx) - halfM,
+      maxX: Math.max(ax, bx) + halfM,
+      minZ: Math.min(az, bz) - halfM,
+      maxZ: Math.max(az, bz) + halfM
+    }
+    const x0 = Math.floor((seg.minX - 2) / CELL), x1 = Math.floor((seg.maxX + 2) / CELL)
+    const z0 = Math.floor((seg.minZ - 2) / CELL), z1 = Math.floor((seg.maxZ + 2) / CELL)
+    for (let x = x0; x <= x1; x++) {
+      for (let z = z0; z <= z1; z++) {
+        const key = `${x},${z}`
+        const list = cells.get(key)
+        if (list) list.push(seg)
+        else cells.set(key, [seg])
+      }
+    }
+  }
+  for (const r of roads) {
+    if (r.cls > 10 || r.points.length < 2) continue
+    for (let i = 1; i < r.points.length; i++) {
+      addSeg(r.points[i - 1][0], r.points[i - 1][1], r.points[i][0], r.points[i][1], r.halfM)
+    }
+  }
+  for (const c of crossings) {
+    if (c.kind === 'water' || c.cls > 10 || c.points.length < 2) continue
+    for (let i = 1; i < c.points.length; i++) {
+      addSeg(c.points[i - 1].past, c.points[i - 1].lat, c.points[i].past, c.points[i].lat, c.halfM)
+    }
+  }
+  if (cells.size === 0) return 0
+
+  const gatherSegs = (cx: number, cz: number, reach: number): StreetSeg2D[] => {
+    const out: StreetSeg2D[] = []
+    const seen = new Set<StreetSeg2D>()
+    const x0 = Math.floor((cx - reach) / CELL), x1 = Math.floor((cx + reach) / CELL)
+    const z0 = Math.floor((cz - reach) / CELL), z1 = Math.floor((cz + reach) / CELL)
+    for (let x = x0; x <= x1; x++) {
+      for (let z = z0; z <= z1; z++) {
+        const list = cells.get(`${x},${z}`)
+        if (!list) continue
+        for (const seg of list) {
+          if (seen.has(seg)) continue
+          seen.add(seg)
+          if (seg.maxX < cx - reach || seg.minX > cx + reach || seg.maxZ < cz - reach || seg.minZ > cz + reach) continue
+          out.push(seg)
+        }
+      }
+    }
+    return out
+  }
+
+  /** Computes sample points of `seg` (in house local coords) overlapping `[u0,u1]x[v0,v1]` expanded by `seg.halfM`. */
+  const hitPoints = (
+    seg: StreetSeg2D,
+    px: number,
+    pz: number,
+    cos: number,
+    sin: number,
+    u0: number,
+    u1: number,
+    v0: number,
+    v1: number,
+    margin: number
+  ): { pts: [number, number][]; maxDepth: number } | null => {
+    const r = seg.halfM + margin
+    const len = Math.hypot(seg.bx - seg.ax, seg.bz - seg.az)
+    const n = Math.max(1, Math.ceil(len / 1.0))
+    const dx = (seg.bx - seg.ax) / n, dz = (seg.bz - seg.az) / n
+    const pts: [number, number][] = []
+    let maxDepth = -Infinity
+    for (let k = 0; k <= n; k++) {
+      const sx = seg.ax + dx * k - px
+      const sz = seg.az + dz * k - pz
+      const u = sx * cos + sz * sin
+      const v = sz * cos - sx * sin
+      if (u <= u0 - r || u >= u1 + r || v <= v0 - r || v >= v1 + r) continue
+      const du = Math.max(u0 - u, u - u1)
+      const dv = Math.max(v0 - v, v - v1)
+      const depth = seg.halfM - (du > 0 && dv > 0 ? Math.hypot(du, dv) : Math.max(du, dv))
+      if (depth > maxDepth) maxDepth = depth
+      pts.push([u, v])
+    }
+    return pts.length > 0 ? { pts, maxDepth } : null
+  }
+
+  const maxDepthAgainst = (
+    segs: readonly StreetSeg2D[],
+    px: number,
+    pz: number,
+    cos: number,
+    sin: number,
+    u0: number,
+    u1: number,
+    v0: number,
+    v1: number
+  ): number => {
+    let worst = -Infinity
+    for (const seg of segs) {
+      const hit = hitPoints(seg, px, pz, cos, sin, u0, u1, v0, v1, 0)
+      if (hit && hit.maxDepth > worst) worst = hit.maxDepth
+    }
+    return worst
+  }
+
+  let adjusted = 0
+  for (const h of houses) {
+    if (!h.lengthM || !h.widthM) continue
+    const origMinLen = Math.min(MIN_HOUSE_DIM_M, h.lengthM)
+    const origMinWid = Math.min(MIN_HOUSE_DIM_M, h.widthM)
+    const reach = Math.hypot(h.lengthM, h.widthM) * 0.5 + MAX_HOUSE_NUDGE_M + 2
+    const segs = gatherSegs(h.past, h.lateralM, reach)
+    if (segs.length === 0) continue
+
+    const cos = Math.cos(h.turn), sin = Math.sin(h.turn)
+    let u0 = -h.lengthM * 0.5, u1 = h.lengthM * 0.5
+    let v0 = -h.widthM * 0.5, v1 = h.widthM * 0.5
+    let cx = h.past, cz = h.lateralM
+    let changed = false
+    const origSign = Math.sign(h.lateralM) || 1
+    const origTrackEdge = Math.abs(h.lateralM) - (Math.abs(sin) * h.lengthM + Math.abs(cos) * h.widthM) * 0.5
+
+    for (let pass = 0; pass < 4; pass++) {
+      let bestSeg: StreetSeg2D | null = null
+      let bestPts: [number, number][] = []
+      let bestDepth = HOUSE_OVERLAP_TRIGGER_M
+      for (const seg of segs) {
+        const hit = hitPoints(seg, cx, cz, cos, sin, u0, u1, v0, v1, HOUSE_SETBACK_M)
+        if (hit && hit.maxDepth > bestDepth) {
+          bestDepth = hit.maxDepth
+          bestSeg = seg
+          bestPts = hit.pts
+        }
+      }
+      if (!bestSeg) break
+
+      const r = bestSeg.halfM + HOUSE_SETBACK_M
+      let cutU1 = u1, cutU0 = u0, cutV1 = v1, cutV0 = v0
+      for (const [pu, pv] of bestPts) {
+        if (pu - r < cutU1) cutU1 = pu - r
+        if (pu + r > cutU0) cutU0 = pu + r
+        if (pv - r < cutV1) cutV1 = pv - r
+        if (pv + r > cutV0) cutV0 = pv + r
+      }
+      const curL = u1 - u0, curW = v1 - v0
+      const candidates: { area: number; u0: number; u1: number; v0: number; v1: number }[] = []
+      if (cutU1 - u0 >= origMinLen) candidates.push({ area: (cutU1 - u0) * curW, u0, u1: cutU1, v0, v1 })
+      if (u1 - cutU0 >= origMinLen) candidates.push({ area: (u1 - cutU0) * curW, u0: cutU0, u1, v0, v1 })
+      if (cutV1 - v0 >= origMinWid) candidates.push({ area: curL * (cutV1 - v0), u0, u1, v0, v1: cutV1 })
+      if (v1 - cutV0 >= origMinWid) candidates.push({ area: curL * (v1 - cutV0), u0, u1, v0: cutV0, v1 })
+
+      // Prefer a gentle full-size nudge for compact houses when the shift clears the street without hitting another one.
+      let nudged = false
+      if (Math.max(curL, curW) <= 18 || candidates.length === 0) {
+        const shifts: { du: number; dv: number; dist: number }[] = [
+          { du: cutU1 - u1, dv: 0, dist: Math.abs(cutU1 - u1) },
+          { du: cutU0 - u0, dv: 0, dist: Math.abs(cutU0 - u0) },
+          { du: 0, dv: cutV1 - v1, dist: Math.abs(cutV1 - v1) },
+          { du: 0, dv: cutV0 - v0, dist: Math.abs(cutV0 - v0) }
+        ].filter((s) => s.dist > 0.05 && s.dist <= MAX_HOUSE_NUDGE_M).sort((a, b) => a.dist - b.dist)
+        for (const s of shifts) {
+          const ncx = cx + s.du * cos - s.dv * sin
+          const ncz = cz + s.du * sin + s.dv * cos
+          const newEdge = Math.abs(ncz) - (Math.abs(sin) * curL + Math.abs(cos) * curW) * 0.5
+          if (Math.sign(ncz) !== origSign || (origTrackEdge >= BED_CLEAR_M && newEdge < BED_CLEAR_M)) continue
+          if (maxDepthAgainst(segs, ncx, ncz, cos, sin, u0, u1, v0, v1) < bestDepth - 0.5) {
+            cx = ncx
+            cz = ncz
+            nudged = true
+            changed = true
+            break
+          }
+        }
+      }
+      if (nudged) continue
+
+      if (candidates.length > 0) {
+        candidates.sort((a, b) => b.area - a.area)
+        const best = candidates[0]
+        u0 = best.u0
+        u1 = best.u1
+        v0 = best.v0
+        v1 = best.v1
+        changed = true
+      } else {
+        // Sandwiched tightly on all sides: clamp to the best edge preserving minimum building size (never delete).
+        const fallback = [
+          { dist: Math.abs(u1 - cutU1), u0, u1: Math.max(u0 + origMinLen, cutU1), v0, v1 },
+          { dist: Math.abs(cutU0 - u0), u0: Math.min(u1 - origMinLen, cutU0), u1, v0, v1 },
+          { dist: Math.abs(v1 - cutV1), u0, u1, v0, v1: Math.max(v0 + origMinWid, cutV1) },
+          { dist: Math.abs(v0 - cutV0), u0, u1, v0: Math.min(v1 - origMinWid, cutV0), v1 }
+        ].sort((a, b) => a.dist - b.dist)[0]
+        if (Math.abs((fallback.u1 - fallback.u0) - curL) < 0.05 && Math.abs((fallback.v1 - fallback.v0) - curW) < 0.05) break
+        u0 = fallback.u0
+        u1 = fallback.u1
+        v0 = fallback.v0
+        v1 = fallback.v1
+        changed = true
+      }
+    }
+
+    if (changed) {
+      const du = (u0 + u1) * 0.5
+      const dv = (v0 + v1) * 0.5
+      h.past = cx + du * cos - dv * sin
+      h.lateralM = cz + du * sin + dv * cos
+      h.lengthM = u1 - u0
+      h.widthM = v1 - v0
+      adjusted++
+    }
+  }
+  return adjusted
+}
+
 /** `base` is the lowest ground under the house, `top` the height of its ground floor, `floors` more wall below for a slope. */
 interface StandingHouse { x: number; z: number; ux: number; uz: number; base: number; top: number; floors: number; /** Depth of the base wall under `base`. */ foot: number }
 
@@ -394,6 +639,9 @@ export class LegTowns {
         this.builder = builder ?? null
         this.clearings = this.roads && withCrossings(this.roads, this.crossings)
         const houses = decodeTowns(d).map((h) => ({ ...h, past: toGame(h.past) }))
+        if (lineCountry(line) === 'USA' && this.roads) {
+          resolveHouseStreetOverlaps(houses, this.roads.roads, this.crossings)
+        }
         this.houses = houses
         this.bridges = (line.greatBridges ?? []).map((b) => ({ ...b, past: toGame(b.midM) }))
         this.landmarks = (landmarks ?? []).map((lm) => ({ ...lm, past: toGame(lm.pastM) }))

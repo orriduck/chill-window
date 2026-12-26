@@ -1012,11 +1012,13 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
       while (i + 1 < samples.length && samples[i + 1]?.elevated) i++
       const b = i
       const sa = samples[a]!, sb = samples[b]!
+      const abutStart = a > 0 && samples[a - 1]?.deck != null ? samples[a - 1]! : sa
+      const abutEnd = b < samples.length - 1 && samples[b + 1]?.deck != null ? samples[b + 1]! : sb
       if (a > 0 || !bridgeProfile.startBridgeConn) {
-        emitAbutment(acc, sa, -1, ground, anchor)
+        emitAbutment(acc, abutStart, -1, ground, anchor)
       }
       if (b < samples.length - 1 || !bridgeProfile.endBridgeConn) {
-        emitAbutment(acc, sb, 1, ground, anchor)
+        emitAbutment(acc, abutEnd, 1, ground, anchor)
       }
       const spanLen = sb.along - sa.along
       if (spanLen >= 18) {
@@ -1618,18 +1620,27 @@ function emitAbutment(
   anchor: { x: number; y: number; z: number }
 ): void {
   const deckY = (s.left + s.right) * 0.5
-  const g0 = ground(s.x, s.z), gL = ground(s.x + s.lx * s.halfL, s.z + s.lz * s.halfL), gR = ground(s.x - s.lx * s.halfR, s.z - s.lz * s.halfR)
-  const lowG = Math.min(...[g0, gL, gR].filter(Number.isFinite))
-  if (!Number.isFinite(lowG) || deckY - lowG < 0.35) return
-  // Embed 4.2 m back into the embankment/rock-cut slope so the abutment wall anchors solidly with no proud floating fin.
-  const tFront = -intoEmbankmentDir * 0.25
+  // Embed 4.2 m back into the embankment/rock-cut slope and keep front flush so no wing corner slices proud.
+  const tFront = -intoEmbankmentDir * 0.1
   const tBack = intoEmbankmentDir * 4.2
-  const ring = [
-    { x: s.x + s.ux * tFront + s.lx * s.halfL - anchor.x, z: s.z + s.uz * tFront + s.lz * s.halfL - anchor.z },
-    { x: s.x + s.ux * tBack + s.lx * s.halfL - anchor.x, z: s.z + s.uz * tBack + s.lz * s.halfL - anchor.z },
-    { x: s.x + s.ux * tBack - s.lx * s.halfR - anchor.x, z: s.z + s.uz * tBack - s.lz * s.halfR - anchor.z },
-    { x: s.x + s.ux * tFront - s.lx * s.halfR - anchor.x, z: s.z + s.uz * tFront - s.lz * s.halfR - anchor.z }
+  const worldRing = [
+    { x: s.x + s.ux * tFront + s.lx * s.halfL, z: s.z + s.uz * tFront + s.lz * s.halfL },
+    { x: s.x + s.ux * tBack + s.lx * s.halfL, z: s.z + s.uz * tBack + s.lz * s.halfL },
+    { x: s.x + s.ux * tBack - s.lx * s.halfR, z: s.z + s.uz * tBack - s.lz * s.halfR },
+    { x: s.x + s.ux * tFront - s.lx * s.halfR, z: s.z + s.uz * tFront - s.lz * s.halfR }
   ]
+  // Sample centerline, shoulders, AND all 4 abutment box corners (+ front midpoint) so steep V-notch slopes never leave a floating bottom edge.
+  const gSamples = [
+    ground(s.x, s.z),
+    ground(s.x + s.lx * s.halfL, s.z + s.lz * s.halfL),
+    ground(s.x - s.lx * s.halfR, s.z - s.lz * s.halfR),
+    ...worldRing.map((p) => ground(p.x, p.z)),
+    ground((worldRing[0].x + worldRing[3].x) * 0.5, (worldRing[0].z + worldRing[3].z) * 0.5)
+  ].filter(Number.isFinite)
+  if (!gSamples.length) return
+  const lowG = Math.min(...gSamples)
+  if (deckY - lowG < 0.35) return
+  const ring = worldRing.map((p) => ({ x: p.x - anchor.x, z: p.z - anchor.z }))
   emitBox(acc, ring, lowG - 2.2 - anchor.y, deckY - 0.15 - anchor.y, PIER_COLOUR, EDGE_CONCRETE_CODE)
 }
 
