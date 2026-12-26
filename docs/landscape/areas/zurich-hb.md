@@ -19,13 +19,13 @@ The filled example. State on 2026-12-23, after the ride of the owner to 190 km/h
 | Traced line | have | [`osm/zurich-hb.line.json`](../stations/osm/zurich-hb.line.json) | ODbL. On the left track of the real pair, at most 0.9 m off. Before: 5.3 m |
 | Rail height | have, to the stop at Sargans | `data/rail-network/swiss/zurich-wiedikon-sargans-profile.json.gz` on branch `data/global-rail-network` (Git LFS; never commit it to `main`) | swissTLM3D, LN02, © swisstopo. The first metre is the buffer stop, 47 m from the fold of the game line |
 | Ground, whole disk | have | `public/stations/zurich-hb.terrain.json`, 75 m | swissALTI3D, LN02, © swisstopo |
-| Ground beside the line | have, 1.3 to 13.8 km | `trackside` block of the same file, every 10 m, out to 42 m | From the 2 m tiles. A second railway in a cut leaves pits |
+| Ground beside the line | have, 0.9 to 20.6 km | `trackside` block of the same file, every 10 m, out to 42 m | From the 2 m tiles. A second railway in a cut leaves pits |
 | Tracks | have, to 13.3 km (`rails -- --line-m 13300`) | Kit field `railM` | ODbL |
 | Buildings, roads, water | have | `public/stations/zurich-hb.json` | ODbL. Many crossings have no level tag |
 | Mountains beyond 10 km | have | `skyline.mountains`, from `farskyline.py` | Low directions: 41 before, 17 after. The 17 lie between 272° and 312°, down the Limmat valley |
 | Land beside the open line | have, 8 to 88 km | `src/generated/lines/zurich-sargans/scape.ts` | Height tiles are metres off on lakes: levels come from the map |
-| Houses beside the open line | have, 8.4 to 84 km | `src/generated/lines/zurich-sargans/towns.ts` | ODbL. Most heights are estimates |
-| Streets beside the open line | have, 2 to 89 km | `src/generated/lines/zurich-sargans/roads.ts`, from `legroads.py` | ODbL, Geofabrik extract of Switzerland (554 MB). 1.5 km to each side up to 10 km, then 0.7 km |
+| Houses beside the open line | have, 8.4 to 84 km | `src/generated/lines/zurich-sargans/towns.ts` | ODbL, with the roof and storey tags. Most heights are estimates. The look `zurichsee` has roof shapes from 481 tagged roofs and **estimated** colours |
+| Streets beside the open line | have, 2 to 89 km | `src/generated/lines/zurich-sargans/roads.ts`, from `legroads.py` | ODbL, Geofabrik extract of Switzerland (554 MB). 1.5 km to each side up to 10 km, then 0.7 km. Width **mapped** from `width` or `lanes`, else **estimated** by class. Farm tracks within 160 m |
 | Streets, paths and streams across the open line | have, 8.3 to 79.7 km | `src/generated/lines/zurich-sargans/crossings.ts`, from `legcrossings.py` | What crosses: ODbL. Height: 2 m tiles of swissALTI3D, LN02. The 16 level crossings lie within 0.3 m of the surveyed rail |
 | Station building | have | `public/stations/zurich-hb.hero.glb` | |
 
@@ -70,7 +70,6 @@ First the ride sweep: 0 to 10.7 km (190 km/h is at 9,643 m). Then the seat: 0, 3
 - Tracks run through buildings at 600 to 1,440 m. The map has them so: depots F and G, the washing plant, the shops under the viaduct and the Kohlendreieck house. Leave them.
 - The bend of the game is not the bend of the map. At 20 to 22 km the Au peninsula falls on the lake, so its village is not drawn.
 - Seen from 200 m above at 12 km, the water of the kit and the water of the lake meet in a straight line.
-- The streets of `zurich-sargans` were baked before the rule that paints a street on the bed only at a level crossing of the map. Bake them again before you judge the underpasses.
 - The general water plane lies at height 0. Hide it where the rail runs near that level.
 
 ## 7. Budget left

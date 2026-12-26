@@ -19,6 +19,7 @@ Standardizes corridor polish into deterministic **20 km × 5 km** work units so 
 | Responsibility | Key Files |
 | --- | --- |
 | Segment planner, verifier & dynamic workflow | `tools/station-refs/planSegments.mjs`, `tools/station-refs/verifySegment.mjs`, `tools/station-refs/workflows/corridor_20x5_workflow.py`, `src/world/openStations.ts` |
+| Rebake of a leg's map data (one command) | `tools/station-refs/rebakeLeg.mjs`, `tools/station-refs/lines/<line>.json` |
 | Per-segment audit card template | `docs/landscape/segments/TEMPLATE.md` |
 | Open-line inspector & LiDAR check | `tools/station-refs/suspects.mjs`, `tools/station-refs/corridorCheck.mjs` |
 | Dual-light visual sweep & checks | `scripts/ride-sweep.mjs`, `docs/landscape/areas/CHECKS.md`, `docs/landscape/areas/TOOLS.md` |
@@ -34,14 +35,20 @@ Standardizes corridor polish into deterministic **20 km × 5 km** work units so 
    - Segment `s01` (`0–20 km`) owns the leg's `from` station (`hero.glb`, `arch.json`, `stationSignage.ts`, kit/pack).
    - A section-end terminus (`brunswick`, `salzburg-hbf`) is owned by the final segment of its inbound leg.
    - Non-terminal final segments check the `to` station's **arrival approach seam only**; they never edit the `to` station's hero or signage (owned by the next leg's `s01`).
-3. **Shared-code isolation:** Fixes to shared runtime builders (`StationKitGeometry.ts`, `legRoads.ts`, `LegTowns.ts`, `WorldStreamer.ts`) land in their own focused PR first (tested on two other legs). Segment PRs modify only their segment card, leg data, leg landmarks, or owned station assets.
-4. **GPU lock (`/tmp/chill-window-gpu.lock`):** WebGPU sweeps, Playwright screenshots, and `verify:route-stability` must acquire `/tmp/chill-window-gpu.lock` (one GPU browser run at a time across the host; do CPU/inspector work while waiting; release on exit via `trap`).
+3. **Shared-code isolation:** Fixes to shared runtime builders (`StationKitGeometry.ts`, `legRoads.ts`, `LegTowns.ts`, `WorldStreamer.ts`) land in their own focused PR first (tested on two other legs). One exception: a shared fix that only this leg's data can reach may stay in the segment PR; name it there. Segment PRs modify only their segment card, leg data, leg landmarks, or owned station assets.
+4. **GPU lock (`/tmp/chill-window-gpu.lock`):** WebGPU sweeps, Playwright screenshots, and `verify:route-stability` start through `/usr/bin/lockf -k -t 900 /tmp/chill-window-gpu.lock <command>` (one GPU browser run at a time across the host; do CPU/inspector work while waiting). `lockf` holds the lock for the time of the command. The empty file always exists and says nothing: do not test for it and do not delete it.
 5. **PR granularity & autonomous fix vs follow-up:**
    - Target **1 PR per refined segment** (or one cohesive batch PR when adjacent segments on one leg share a single rebake).
    - Fix all concrete P0/P1 faults autonomously before merge: zero `thing-in-train`, zero `land-over-rail`, zero new unverified inspector rows, green CI.
    - Defer to an explicit follow-up issue/card item **only** when a fix requires a cross-leg shared-engine redesign or external survey data that is unavailable; never silently ignore a red finding.
 
 ## 3. Six-Lens Audit & Fix Checklist
+
+**First pass: the settings of the leg, not single places.** An older leg lacks what the newer legs take from the map, and one rebake then clears more rows than a day of single fixes (Zürich `s01`: 362 to 249). Compare `tools/station-refs/lines/<line>.json` with a newer leg before you open one sheet:
+
+- `roads.widths: "mapped"` and `roads.tracksM`: street widths, bridge flags and farm tracks.
+- `towns.buildingTags` and `towns.looks`: roofs, storeys and a regional look (`src/world/stations/townLooks.ts`).
+- `trackside.toM`: measured ground beside the line, where the source has 2 m tiles or better.
 
 Audit every claimed segment across all six lenses and record outcomes in a card copied from `docs/landscape/segments/TEMPLATE.md`:
 
@@ -68,19 +75,23 @@ node tools/station-refs/suspects.mjs --line <fromStation> --from <inspectFromKm>
 # ... apply fixes & rebuild ...
 node tools/station-refs/suspects.mjs --line <fromStation> --from <inspectFromKm> --to <inspectToKm> --reach 600 --json /tmp/seg-after.json
 
+# 2b. Bake the map data of the whole leg after a change of tools/station-refs/lines/<line>.json (needs osmium and uv)
+#     PROFILE: the survey on branch data/global-rail-network (Git LFS), or the output of openline.py. REGION: a Geofabrik extract.
+node tools/station-refs/rebakeLeg.mjs <line> --profile PROFILE.json.gz --extract REGION.osm.pbf [--steps crossings,roads,towns,trackside] [--keep]
+
 # 3. Heights & LiDAR interchange levels (where LiDAR levels exist, e.g. boston-south)
 npm run check:heights
 node tools/station-refs/corridorCheck.mjs --levels <stationId>
 
-# 4. Dual-light WebGPU visual sweep (acquire /tmp/chill-window-gpu.lock first!)
+# 4. Dual-light WebGPU visual sweep (GPU lock; distances are metres from the stop)
 npm run build
-node scripts/ride-sweep.mjs --station <fromStation> --s <stopS> --from <m0> --to <m1> --step 250 --hour 13 --label noon --out /tmp/seg-sweep
-node scripts/ride-sweep.mjs --station <fromStation> --s <stopS> --from <m0> --to <m1> --step 250 --hour 17.8 --label lowsun --out /tmp/seg-sweep
+/usr/bin/lockf -k -t 900 /tmp/chill-window-gpu.lock node scripts/ride-sweep.mjs --station <fromStation> --from <m0> --to <m1> --step 250 --hour 13 --label noon --out /tmp/seg-sweep
+/usr/bin/lockf -k -t 900 /tmp/chill-window-gpu.lock node scripts/ride-sweep.mjs --station <fromStation> --from <m0> --to <m1> --step 250 --hour 17.8 --label lowsun --out /tmp/seg-sweep
 # Close-ups + satellite side-by-side (also works past Boston South where ride-sweep does not reach):
-node tools/station-refs/suspects.mjs --line <fromStation> --from <inspectFromKm> --to <inspectToKm> --limit 12 --sheet /tmp/seg-sheets
+/usr/bin/lockf -k -t 900 /tmp/chill-window-gpu.lock node tools/station-refs/suspects.mjs --line <fromStation> --from <inspectFromKm> --to <inspectToKm> --limit 12 --sheet /tmp/seg-sheets
 
 # 5. Performance, budgets, skills, docs, types & area tests
-npm run verify:route-stability   # under /tmp/chill-window-gpu.lock when geometry/materials changed
+/usr/bin/lockf -k -t 900 /tmp/chill-window-gpu.lock npm run verify:route-stability   # when geometry/materials changed
 npm run check:budgets && npm run check:skills && npm run docs:check && npm run typecheck
 npm run test:areas
 ```
@@ -93,6 +104,11 @@ npm run test:areas
 ## 5. Gotchas & Pitfalls
 
 - **Whole-leg rebakes:** Never invoke `legroads.py`, `legtowns.py`, `legcrossings.py`, or `legscape.py` on a 20 km sub-range—they overwrite the whole leg's generated file. Edit the leg's config for the segment's range, rebake the full leg, and diff `suspects.mjs --line <from>` across the entire leg so adjacent segments stay clean.
+- **Order of a rebake:** crossings, then streets, then houses; `trackCuts.mjs` after `trackside.py`, which writes its block without `cuts`. `rebakeLeg.mjs` keeps this order. Compare the inspector of the whole leg after each run.
+- **A longer `trackside` needs a check of the land, not only of the bake.** Print the land height at 18, 42 and 90 m beside the line, before and after. A change of the station disk can hide the strip (PR #609 did, from 9.9 km on), or put a false cliff beside it where the line comes back into the disk.
+- **A longer `trackside` needs the fence rule too.** `isThroughTrackside` in `surveyedRail.ts` stops the general fence where the strip builds the real edge. Two fences side by side mean that it does not cover the new part.
+- **`scape.ts` can be coarse:** its header names the land source. AWS Terrain Tiles are **estimated**, and a finer `scape.stepM` over them brings no gain.
+- **A street on a slope beside the line:** `buildTownRoad` puts both edges on the land, so a street above a wall or beside a portal tilts or breaks. That is shared code (section 2, rule 3); list the place as a follow-up.
 - **Boston–Brunswick branch (`boston-portland`, `portland-freeport`, `freeport-brunswick`):** Runs on its own route off the world loop, so `scripts/ride-sweep.mjs` does not cover it; use `suspects.mjs --line <from> --at KM,LEFT --sheet /tmp/...` or `--open 1` instead.
 - **Boston district rebake:** After any shared change to `StationKitGeometry.ts` or road levels, run `node tools/station-refs/boston-entry/bake.mjs` before `npm run packs:bake`, or `check:budgets` flags it stale.
 - **Initial JS cap (PR #605):** Never add static `import` statements to `src/generated/lines/*/profile.ts` or `bends.ts`; keep all measured line data behind lazy `loadProfile` / `loadBends` imports.
