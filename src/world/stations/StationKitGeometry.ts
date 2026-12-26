@@ -1675,10 +1675,10 @@ function streetTrack(placer: KitPlacer, x: number, z: number): [number, number] 
 }
 
 /** No pier or bank wall stands here: a track or its ballast is too near. */
-function besideRails(placer: KitPlacer, ex: KitExclusion, x: number, z: number): boolean {
+function besideRails(placer: KitPlacer, ex: KitExclusion, x: number, z: number, skipSharedBallast = false): boolean {
   const [ga, gl] = placer.track(x, z)
   return Math.abs(gl) < TRACK_CLEAR_M ||
-    ex.ballast.some((b) => ga > b.along0 - 2 && ga < b.along1 + 2 && gl > b.left0 - 2.2 && gl < b.left1 + 2.2) ||
+    ex.ballast.some((b) => (!skipSharedBallast || !b.shared) && ga > b.along0 - 2 && ga < b.along1 + 2 && gl > b.left0 - 2.2 && gl < b.left1 + 2.2) ||
     ex.rails.some((r) => ga > r.along0 - 2 && ga < r.along1 + 2 && Math.abs(gl - r.left) < TRACK_CLEAR_M)
 }
 
@@ -1987,13 +1987,14 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
     }
 
     const onTrack = (x: number, z: number): boolean => opts?.overTrack?.(x, z) === true || besideRails(placer, ex, x, z)
+    const abutmentOnTrack = (x: number, z: number): boolean => opts?.overTrack?.(x, z) === true || besideRails(placer, ex, x, z, true)
     if (emitSkirts && isBridge && !floorAt) {
       const high = (st: RibbonStation | undefined) => st !== undefined && !st.cut && st.dy >= BRIDGE_PARAPET_MIN_DY_M
       for (const [i, inward, runsOn] of [[0, 1, joined?.[0]], [stations.length - 1, -1, joined?.[1]]] as const) {
         const st = stations[i], b = st.bands[0]
         if (runsOn || !b || !high(st)) continue
         const x = st.cx + st.tx * inward * ABUTMENT_LEN_M * 0.5, z = st.cz + st.tz * inward * ABUTMENT_LEN_M * 0.5
-        if ([-1, -0.5, 0, 0.5, 1].some((q) => [-1, 0, 1].some((u) => onTrack(x + st.px * q * (bands[0].half + 0.4) + st.tx * u, z + st.pz * q * (bands[0].half + 0.4) + st.tz * u)))) continue
+        if ([-1, -0.5, 0, 0.5, 1].some((q) => [-1, 0, 1].some((u) => abutmentOnTrack(x + st.px * q * (bands[0].half + 0.4) + st.tx * u, z + st.pz * q * (bands[0].half + 0.4) + st.tz * u)))) continue
         const foot = Math.min(b.lowL, b.lowR) - ABUTMENT_FOOT_M, half = bands[0].half, top = Math.min(b.yL, b.yR)
         box(acc, x, z, st.tx, st.tz, ABUTMENT_LEN_M / 2, half + 0.3, foot, top - 0.08, rgb(STREET_WALL_COLOUR), EDGE_STONE_CODE)
         for (const q of [-1, 1]) box(acc, x + st.px * q * (half + 0.12), z + st.pz * q * (half + 0.12), st.tx, st.tz, ABUTMENT_LEN_M / 2, 0.24, foot, Math.max(b.yL, b.yR) + BRIDGE_PARAPET_H_M + 0.12, rgb(STREET_WALL_COLOUR), EDGE_STONE_CODE)
