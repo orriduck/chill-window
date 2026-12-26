@@ -219,6 +219,9 @@ def trace(line, roads, water):
                 prev, k = q, k + step
             if way.get("water"):
                 return out
+            # legroads.py ends a motorway at the mouth of its tunnel.
+            if "signs" in line.cfg["roads"] and way["cls"] <= 1 and any(o["tunnel"] and o["cls"] <= 1 for o, _ in nodes[key(way["ll"][-1 if step > 0 else 0])]):
+                return out
             best, score = None, -0.2
             for other, end in nodes[key(way["ll"][-1 if step > 0 else 0])]:
                 if id(other) in seen or other["path"] != way["path"] or len(other["p"]) < 2:

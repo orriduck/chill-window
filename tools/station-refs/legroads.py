@@ -48,9 +48,10 @@ BESIDE_M = 3
 PORTAL_M, BRIDGE_M, UNDER_M, CROSSING_M = 1, 12, 45, 30
 # The deck of a motorway over a tunnel mouth of the line goes on this far in front of it.
 MOUTH_M = 25
-# A motorway on a wall right above the line keeps on when it is this much nearer than BESIDE_M allows.
+# A road right beside the line keeps on when it is this much nearer than BESIDE_M allows.
 WALLED_M = 4
 SEARCH = 60
+LOST_M = 700
 # Two streets this near to each other meet.
 JOIN_M = 2
 # Motorway tunnels: a shorter one is a passage under a street or a bridge for deer, and stays open.
@@ -186,13 +187,13 @@ def covered(along, side, streets, bridge=False, cls=9):
         if isinstance(item, tuple):
             s, kind, c_cls = item
             # An elevated bridge/viaduct road is never covered by a rail underpass or level crossing below it,
-            # and a motorway/trunk is never covered by a lower-class ramp/street crossing beneath it.
+            # and a motorway/trunk is never covered by a lower-class ramp/street crossing beneath it, nor such a street by its deck.
             if bridge and kind in (1, 2):
                 continue
-            if cls <= 1 and c_cls > 1:
+            if (cls <= 1) != (c_cls <= 1) and (cls <= 1 or kind == 0):
                 continue
         else:
-            s = item
+            s, c_cls = item, cls
         if (q.max(0) < s.min(0) - 2).any() or (q.min(0) > s.max(0) + 2).any():
             continue
         a, d = s[:-1], np.diff(s, axis=0)
@@ -205,7 +206,8 @@ def covered(along, side, streets, bridge=False, cls=9):
         same = (off.min(1) < SAME_STREET_M) & (at > LAP_M) & (at < run[-1] - LAP_M)
         # Require tangent alignment so an overpass/viaduct crossing over a diagonal/perpendicular street is never cut.
         s_dir = d[near[:-1]] / np.maximum(size[near[:-1]], 1e-9)[:, None]
-        aligned = np.abs((q_dir * s_dir).sum(1)) > 0.85
+        # A street of another class under a skew deck is not the street on the deck.
+        aligned = np.abs((q_dir * s_dir).sum(1)) > (0.85 if cls == c_cls else 0.985)
         with_next = same[:-1] & same[1:] & aligned
         on |= np.concatenate([with_next, [False]]) | np.concatenate([[False], with_next])
     return on
@@ -218,7 +220,7 @@ def beside_bed(side, half, cls=9, slack=0):
         clear = bed_edge + half
         # Parallel motorways/trunks that stay strictly on one side of the tracks (never entering the rail bed)
         # nudge cleanly to the clearance line instead of being chopped into a dead-end wall.
-        min_keep = min(clear - BESIDE_M, bed_edge + 1.5 - slack) if cls <= 1 else clear - BESIDE_M
+        min_keep = min(clear - BESIDE_M, bed_edge + 1.5 - slack) if cls <= 1 else clear - BESIDE_M - slack
         away = side * sign
         for a, b in runs((np.abs(side) < clear) if sign > 0 else (away < clear) & (away > -CLEAR_RIGHT_M - half)):
             if away[a:b].min() >= min_keep:
@@ -265,7 +267,7 @@ def exit_signs(exits, high, place, cfg):
 
 def drop_loose(rows, streets, first, last):
     """Leaves out each service street and track that ends in the open, and then the one that led to it, until none is left.
-    Between `first` and `last` (metres along the line) no station kit goes on with a street."""
+    Between `first` and `last` (metres along the line) no station kit goes on with a street. The street behind a bridge over the line stays: a deck may not end in the air."""
     cells = defaultdict(set)
     def mark(k, pts):
         for a, b in zip(pts, pts[1:]):
@@ -282,7 +284,10 @@ def drop_loose(rows, streets, first, last):
             if first < q[0] < last and not any(o != k and o not in gone for a in (-1, 0, 1) for b in (-1, 0, 1) for o in cells.get((i + a, j + b), ())):
                 return True
         return False
-    small = [k for k, (head, _) in enumerate(rows) if head & 15 in (SERVICE, TRACK)]
+    from legcrossings import OVER
+    ends = [s[0][i] for s in streets if isinstance(s, tuple) and s[1] == OVER for i in (0, -1)]
+    behind = lambda k: any(np.hypot(*(np.subtract(e, q))) < LAP_M + JOIN_M for e in ends for q in (lines[k][0], lines[k][-1]) if abs(e[0] - q[0]) < 9)
+    small = [k for k, (head, _) in enumerate(rows) if head & 15 in (SERVICE, TRACK) and not behind(k)]
     while fresh := [k for k in small if k not in gone and loose(k)]:
         gone.update(fresh)
     return [r for k, r in enumerate(rows) if k not in gone], len(gone)
@@ -377,7 +382,12 @@ def main(name, profile, roads):
         k = [int(np.hypot(le - p[0][0], ln - p[0][1]).argmin())]
         for q in p[1:]:
             i = max(0, k[-1] - SEARCH)
-            k.append(i + int(np.hypot(le[i:k[-1] + SEARCH] - q[0], ln[i:k[-1] + SEARCH] - q[1]).argmin()))
+            near = np.hypot(le[i:k[-1] + SEARCH] - q[0], ln[i:k[-1] + SEARCH] - q[1])
+            # A street that comes back from far away can meet another part of a line that bends.
+            if near.min() > LOST_M:
+                i = max(0, SEARCH * int(np.hypot(le[::SEARCH] - q[0], ln[::SEARCH] - q[1]).argmin()) - SEARCH)
+                near = np.hypot(le[i:i + 2 * SEARCH] - q[0], ln[i:i + 2 * SEARCH] - q[1])
+            k.append(i + int(near.argmin()))
         k = np.array(k)
         d = p - np.column_stack([le[k], ln[k]])
         return k, at[k] + d[:, 0] * te[k] + d[:, 1] * tn[k] + lead, d[:, 0] * tn[k] - d[:, 1] * te[k]

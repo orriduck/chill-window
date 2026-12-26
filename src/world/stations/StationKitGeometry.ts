@@ -1697,8 +1697,11 @@ interface RibbonPath {
   deckY?: (a: number, l: number) => number
 }
 
+/** Between two decks too near for this grade a motorway keeps its height. */
+const MOTORWAY_DIP_GRADE = 0.03
 const BRIDGE_MAX_RAMP_GRADE = 0.06
 const BRIDGE_PARAPET_MIN_DY_M = 0.65
+const RAMP_HEAD_DY_M = 4
 const BRIDGE_PIER_MIN_DY_M = 2.0
 const BRIDGE_PIER_STEP_M = 28
 const BRIDGE_DECK_DEPTH_M = 0.55
@@ -1829,15 +1832,18 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
       const cx = placer.fx * a + placer.lx * l
       const cz = placer.fz * a + placer.lz * l
       const [ga, gl] = streetTrack(placer, cx, cz)
-      const crosses = !skipBallast && prevGl !== null && ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && Math.min(prevGl!, gl) < b.left1 + 1 + w && Math.max(prevGl!, gl) > b.left0 - 1 - w)
-      const cut = crosses || Math.hypot(a, l) > maxDistM || (!skipBallast && ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && gl - w < b.left1 + 1 && gl + w > b.left0 - 1)) || (!skipBallast && !isBridge && opts?.inYard?.(cx, cz) === true)
+      let dy = dyAt ? Math.max(0, dyAt(along, totalLen)) : 0
+      // The head of a ramp is in the air beside the ballast: it goes on up to its deck.
+      const overRails = gl - w < GAUGE_ROAD_M && gl + w > -TERMINUS_TRACK_SPACING_M - GAUGE_ROAD_M
+      const onBallast = !skipBallast && (dy < RAMP_HEAD_DY_M || overRails)
+      const crosses = onBallast && prevGl !== null && ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && Math.min(prevGl!, gl) < b.left1 + 1 + w && Math.max(prevGl!, gl) > b.left0 - 1 - w)
+      const cut = crosses || Math.hypot(a, l) > maxDistM || (onBallast && ex.ballast.some((b) => ga > b.along0 && ga < b.along1 && gl - w < b.left1 + 1 && gl + w > b.left0 - 1)) || (!skipBallast && !isBridge && opts?.inYard?.(cx, cz) === true)
       if (cut) {
         prevGl = null
         stations.push({ cx, cz, px: 0, pz: 0, gl, tx: 0, tz: 0, along, dy: 0, orig: isOrig[i], cut: true, over: false, deck: false, bands: [] })
         continue
       }
       prevGl = gl
-      let dy = dyAt ? Math.max(0, dyAt(along, totalLen)) : 0
       const floor = floorAt ? floorAt(along, totalLen) + dy : -Infinity
       const px = placer.fx * pa + placer.lx * pl
       const pz = placer.fz * pa + placer.lz * pl
@@ -2555,8 +2561,10 @@ function solveRoadGraphElevations(
   // Attach approach ramps onto connected non-bridge edges.
   for (const [ei, ramps] of approachRamps) {
     if (edgeDyAt[ei]) continue
+    const from = [0, 1].map((end) => Math.max(0, ...ramps.filter((r) => r.fromEnd === end).map((r) => r.startDy)))
+    const held = edgeDecs[ei].cls <= 1 && Math.min(...from) > 0.05 && edgeLens[ei] < (from[0] + from[1]) / MOTORWAY_DIP_GRADE
     edgeDyAt[ei] = (s: number, totalLen: number) => {
-      let dy = 0
+      let dy = held ? from[0] + (from[1] - from[0]) * clamp01(s / Math.max(1, totalLen)) : 0
       for (const r of ramps) {
         const d = r.fromEnd === 0 ? s : totalLen - s
         if (d <= r.runM && r.runM > 1e-4) {

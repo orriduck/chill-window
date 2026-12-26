@@ -122,7 +122,7 @@
     "source": "terrarium",
     "groundCredit": "AWS Terrain Tiles, clearance under a bridge estimated",
     "over": [[8700, 184200]],
-    "under": [[8700, 184200], [188850, 189100]],
+    "under": [[8700, 184200], [187500, 190800]],
     "subways": [],
     "gradeSeparatedRoadsOnly": true,
     "mappedRiverBridges": true,

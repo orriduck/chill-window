@@ -221,6 +221,8 @@ export interface RoadTileLayout {
   /** True when a highway/ramp edge sits inside or across the mouth of an intersecting/merging road (suppresses blocking guardrails/barriers). */
   isInsideOtherHighway(road: TownRoad, x: number, z: number, y: number, ox?: number, oz?: number): boolean
   junctionDeckY(arms: readonly { road: TownRoad; atEnd: boolean }[]): number | null
+  /** All these streets meet in a tunnel. */
+  isBored(arms: readonly { road: TownRoad; atEnd: boolean }[]): boolean
   /** How high the walls of all these streets go before a deck takes over. */
   junctionFillM(arms: readonly { road: TownRoad }[]): number
   clearForPier(road: TownRoad | null, x: number, z: number, deckY: number): boolean
@@ -791,6 +793,7 @@ export function prepareRoadTileLayout(
       }
       return best
     },
+    isBored: (arms) => arms.length > 0 && arms.every((a) => { const ys = bridges.get(a.road)?.ys; return ys !== undefined && ys[a.atEnd ? ys.length - 1 : 0] === -Infinity }),
     junctionFillM(arms) {
       const fills = arms.map((a) => bridges.get(a.road)?.fillM).filter((m) => m !== undefined)
       return fills.length ? Math.max(...fills) : BRIDGE_DRY_ELEV_MIN_M
@@ -1600,6 +1603,7 @@ export function buildTownRoadJunctions(
       if (a.road.cls < minCls) minCls = a.road.cls
       if (a.road.halfM > maxHalf) maxHalf = a.road.halfM
     }
+    if (layout?.isBored(c.arms)) continue
     const clusterDeckY = layout?.junctionDeckY(c.arms) ?? null
 
     // 1. Acute-angle split/merge gore fill (e.g. motorway carriageway + diverging/merging ramp).
@@ -1902,6 +1906,8 @@ const PORTAL_HIGH_M = 5.4
 const PORTAL_DEEP_M = 6
 /** Below the road the mouth goes down to the land, but no deeper than this: at the end of a deck it hangs in the rock. */
 const PORTAL_FOOT_M = 3
+/** On a slope the mouth stands on a base down to the land, on a high viaduct it hangs with the deck. */
+const PORTAL_BASE_M = 10
 const PORTAL_WALL_M = 1.1
 const PORTAL_DARK = rgb(0x101112)
 
@@ -1910,7 +1916,7 @@ function emitPortal(acc: Acc, s: { x: number; z: number; ux: number; uz: number;
   const at = (along: number, off: number) => ({ x: s.x + s.ux * along * into + s.lx * off, z: s.z + s.uz * along * into + s.lz * off })
   const left = s.halfL + 0.7, right = -s.halfR - 0.7, road = Math.max(s.left, s.right) - anchor.y
   const land = [at(-1, left + 1), at(-1, right - 1), at(PORTAL_DEEP_M, left), at(PORTAL_DEEP_M, right)].map((p) => ground(p.x, p.z)).filter(Number.isFinite)
-  const low = Math.max(Math.min(...land, s.left, s.right) - anchor.y - 1, road - PORTAL_FOOT_M)
+  const foot = Math.min(...land, s.left, s.right) - anchor.y - 1, low = road - foot < PORTAL_BASE_M ? foot : road - PORTAL_FOOT_M
   const box = (a0: number, a1: number, b0: number, b1: number, y0: number, y1: number, colour: [number, number, number], code: number) => {
     const ring = [at(a0, b0), at(a1, b0), at(a1, b1), at(a0, b1)].map((p) => ({ x: p.x - anchor.x, z: p.z - anchor.z }))
     emitBox(acc, ring, y0, y1, colour, code)
