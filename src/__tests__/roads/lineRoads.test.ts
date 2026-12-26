@@ -22,7 +22,8 @@ const PASSAGE_M = 50
 describe.each(MEASURED_LINES.filter((line) => line.roads))('streets beside the open line $id', (line) => {
   it('keeps off the tracks, except over a tunnel and at a crossing', async () => {
     const data = await line.roads!(), { roads } = decodeRoads(data), { tunnels, bridges } = line.profile!
-    expect(roads.length).toBeGreaterThan(1000)
+    // `albany-poughkeepsie` is a narrow Hudson shoreline corridor (~864 roads with skipDriveways: true).
+    expect(roads.length).toBeGreaterThan(800)
     const inside = (spans: readonly (readonly [number, number])[], past: number, marginM: number) => spans.some(([a, b]) => past > a + line.leadM - marginM && past < b + line.leadM + marginM)
     const faults: string[] = []
     for (const road of roads) road.points.forEach(([past, side], i) => {
