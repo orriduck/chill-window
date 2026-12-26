@@ -21,7 +21,7 @@ Departing Galesburg Amtrak Station (`237.9 m`) NNE (`37.4°`), the line crosses 
 - `public/stations/galesburg.terrain.json`: `n = 121`, `cellM = 150`, `minM = −47`, `maxM = +22`, `voidsFixed = 0`.
 - `public/stations/galesburg.json`: `124 KB` (`a = 127`, `b = 467`, `c = 164`, `e = 85`, `roads = 635`, `canopies = 0`).
 - `docs/landscape/stations/streets/galesburg.json`: `68 KB` (`576` ways, `773` junctions, `22` signals, `127` crossings).
-- Station pack: `galesburg` **498 KB raw / 215 KB gzip** (`files.hero` auto-discovered).
+- Station pack: `galesburg` **512 KB raw / 221 KB gzip** (`files.hero` auto-discovered).
 
 ## C. Roads, crossings, buildings, and water
 

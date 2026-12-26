@@ -1421,6 +1421,7 @@ export function* buildRingC(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       if (!local) continue
       const p = placeOutline(local, placer)
       if (placedBlocked(placer, p.xs, p.zs, p.cx, p.cz, ex)) continue
+      if (placer.farBlocked?.(p.cx, p.cz, Math.hypot(along, left))) continue
       const h = Math.max(4, (k === 0 ? p90Dm : meanDm) / 10)
       const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
       if (tooSteep(placer, g, p.radius, TILE_BOX_MAX_SLOPE)) continue
