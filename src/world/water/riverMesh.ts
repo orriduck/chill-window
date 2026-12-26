@@ -19,7 +19,7 @@ const MAX_FALL_AT_BED_END = 0.16
 /** The water of one river between two distances of its line, or null where none of it is in the land. */
 export function riverGeometry(river: River, fromM: number, toM: number, baseS: number, world: (past: number, lateralM: number) => { x: number; z: number }, surface: RiverGround, drawn: (x: number, z: number) => number, anchor: THREE.Vector3): THREE.BufferGeometry | null {
   const position: number[] = [], flow: number[] = [], index: number[] = [], { points, halfM } = river
-  const speed = river.alpine ? 1.2 + halfM * 0.03 : Math.max(0.35, 0.9 - halfM * 0.01)
+  const speed = river.alpine ? 1.35 + halfM * 0.03 : Math.max(0.75, 1.35 - halfM * 0.01)
   let before: { first: number; y: number; x: number; z: number; bed: number } | null = null
   for (let i = 0; i < points.length; i++) {
     const [past, lateralM] = points[i]

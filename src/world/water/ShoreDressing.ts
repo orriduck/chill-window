@@ -11,7 +11,7 @@ import type { SplineSample } from '../WorldSpline'
 import { SEASON_UNIFORMS } from '../SeasonUniforms'
 import { stationKitBanks } from '../stations/stationKits'
 import { shoreAt } from './ShoreMap'
-import { WATER_ENV } from './waterMaterial'
+import { WATER_ENV, measuredLineWaterKind } from './waterMaterial'
 
 interface ShoreLine { sampleCorridor(s: number): SplineSample }
 interface ShoreLand {
@@ -237,7 +237,7 @@ export class ShoreDressing {
           const over = waterY === -Infinity ? null : this.land.sampleRing0TriangleHeight(s, lat * side, memo).y - waterY
           if (over !== null && before !== null && over * before < 0) {
             const at = lat - STEP_M * (Math.abs(over) / (Math.abs(over) + Math.abs(before)))
-            const kind = river && river.out < 8 ? (river.river.alpine ? 'river' : 'brook') : line.alpine ? 'lake' : 'sea'
+            const kind = river && river.out < 8 ? (river.river.alpine ? 'river' : 'brook') : measuredLineWaterKind(line) === 'lake' ? 'lake' : measuredLineWaterKind(line) === 'river' ? 'river' : 'sea'
             this.scatter(out, s, at * side, kind, memo)
             if (kind === 'brook' || kind === 'lake' || kind === 'sea' || kind === 'river') {
               const p = this.line.sampleCorridor(s), land = before > 0 ? -side : side
