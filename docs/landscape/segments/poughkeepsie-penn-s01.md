@@ -3,31 +3,37 @@
 - **Leg:** `poughkeepsie-penn` (`poughkeepsie` → `new-york-penn`, `116,959 m`, `6` segments, terrain: `3dep`)
 - **Owned station:** `poughkeepsie` (`s01`)
 - **Arrival seam:** `new-york-penn` (`s06`)
-- **Settings audit (PR #618 baseline upgraded):** added `buildingTags: true`, `skipDriveways: true` (`gradeSeparatedRoadsOnly: true`, `widths: "mapped"`, `tracksM: 150`, `mappedRiverBridges: true` retained; existing 3DEP `crossings.ts` preserved).
+- **Settings audit (v3 Pass-1 baseline):** `buildingTags: true`, `skipDriveways: true`, `skipDeadEndService: true`, `gradeSeparatedRoadsOnly: true`, `widths: "mapped"`, `tracksM: 150`, `mappedRiverBridges: true`, `BRIDGE=128` (`166/3,075` road rows).
 
-## Six-Lens Summary & Rebake Impact
-1. **OSM Rebake (`roads.ts`, `towns.ts`):**
-   - `3,569` road rows (`360 km`, `44 KB` gzip, `13` level crossings, `0` bridges left to the kits).
-   - `19,666` houses + **`5,269` split wings** (`151.1 KB` gzip, `1,350` left to the kits).
-2. **Suspects (`suspects.mjs --reach 600`):**
-   - **Total:** **`526 → 367` (`-159` / `-30.2%`)**
-   - **`house-on-street`:** **`189 → 18` (`-171` / `-90.5%`)**
-   - `street-too-steep`: `127 → 117` (`-10`)
-   - `house-in-land`: `62 → 57` (`-5`)
-   - `street-ends-at-line`: `15 → 13` (`-2`)
-   - `street-gap`: `36 → 34` (`-2`)
-   - `street-cut-by-line`: `3 → 2` (`-1`)
-   - `street-in-air`: `15 → 26` (`+11` — elevated highway/ramp segments exposed by full `roads.ts` rebake while keeping existing 3DEP `crossings.ts`).
-   - `0` `thing-in-train`, `0` `land-over-rail`.
-3. **Checks:** `check:heights` median error `3.9 m` (`ok`, 55 places), `lineRoads.test.ts` PASS.
+## Hudson River Highway Corridor Refinement (Item 170)
+Focused end-to-end audit and systemic fixes along the parallel Hudson River highways (**Henry Hudson Pkwy / NY-9A, I-95 George Washington Bridge, I-287 Gov. Mario M. Cuomo / Tappan Zee Bridge, US-9 / Bear Mountain Bridge, and I-84 Newburgh-Beacon Bridge**):
 
-## Per-Segment `suspects.mjs` Scorecard (`--reach 600`)
-| Segment | Range (km) | Total (Before→After) | `house-on-street` | `bridge-as-bank` | `street-in-air` |
-| --- | --- | ---: | ---: | ---: | ---: |
-| `poughkeepsie-penn-s01` | 0–20 | 23 → 20 | 2 → 0 | 3 → 3 | 0 → 0 |
-| `poughkeepsie-penn-s02` | 20–40 | 48 → 39 | 8 → 1 | 3 → 3 | 0 → 0 |
-| `poughkeepsie-penn-s03` | 40–60 | 83 → 71 | 21 → 5 | 0 → 0 | 1 → 8 |
-| `poughkeepsie-penn-s04` | 60–80 | 91 → 54 | 40 → 3 | 2 → 2 | 0 → 2 |
-| `poughkeepsie-penn-s05` | 80–100 | 124 → 70 | 62 → 6 | 1 → 1 | 0 → 1 |
-| `poughkeepsie-penn-s06` | 100–116.96 | 157 → 113 | 56 → 3 | 1 → 1 | 14 → 15 |
-| **Total** | **116.96** | **526 → 367** | **189 → 18** | **10 → 10** | **15 → 26** |
+1. **Over-water river bridges, cliffside abutments & elevated viaduct handoffs (`legcrossings.py`, `legRoads.ts`, `legCrossings.ts`, `LegTowns.ts`):**
+   - Kept open `bridge=yes` ends of `OVER` crossings elevated instead of plunging to Hudson River/park DEM (`I-84`, `I-287` + shared-use path, `GWB`, `W 158th St HHP`).
+   - Pinned `BRIDGE=128` road endpoints in `prepareRoadTileLayout()` to matching `OVER` crossing decks and landing embankment highway heights (eliminating the vertical masonry wall step between Bear Mountain Bridge and US-9 east approach), left open mid-river bridge ends unpinned (propagating deck height horizontally on concrete piers instead of diving into water), kept dry-ground low-clearance bridge approaches (`< 1.8 m`) grounded on continuous coursed-stone retaining walls instead of floating over hollow air gaps, kept bridge decks laterally level on steep cliffside slopes, tapered two-way `cls <= 1` width steps flush, sealed retained junction apron perimeter masonry walls, and omitted redundant steel fence railings & mid-river abutment walls on US `cls <= 1` overbridges.
+   - Added `clearForPier` checks to `legCrossings.ts` `buildDeck()` so George Washington Bridge piers shift clear of parallel Henry Hudson Parkway lanes underneath.
+2. **Parallel highway continuity & waterfront causeways (`legroads.py`, `legRoads.ts`, `LegTowns.ts`):**
+   - Made `covered()` grade-separated and heading-aligned (`|dot| > 0.85`) and guarded `cls <= 1` motorways from lower-class crossings — eliminated the `22 m` Dyckman St HHP gap (`km 101.88`) and `59 m` Riverbank HHP viaduct gap (`km 107.80–107.86`).
+   - Allowed `beside_bed()` to nudge parallel `cls <= 1` highways staying clear of the rail bed (`>= bed_edge + 1.5 m`) — eliminated the `100 m` chopped HHP wall under the GWB (`km 103.97–104.07`).
+   - Promoted non-bridge `cls <= 1` / one-way ramp segments dipping below `dryM` across shoreline coves into elevated waterfront causeway decks (`HHP SB km 108.01–108.35`).
+   - Prevented `buildTownRoadJunctions()` Step 5 T-snaps from bridging loose stubs across grass onto `cls <= 1` motorways or across mismatched bridge/ground levels (eliminated the diagonal asphalt tongue at `km 107.60`).
+   - Kept elevated rooftop pedestrian bridges (`W 145th St` to Riverbank State Park, `km 107.27`) on their deck instead of dumping a `17 m` earth mound onto the Henry Hudson Parkway underneath.
+3. **Pass-1 v3 Gate (`verifyPass1.mjs --leg poughkeepsie-penn --strict`):**
+   - **PASS (exit 0, 0 failures)**: added `skipDeadEndService: true` and bound `pok_bronze` in `StationBuilder.ts` (`bindHeroStationGlb`).
+   - **Suspects (`suspects.mjs --line poughkeepsie --reach 600`):**
+     - **Total:** `319 → 271` (`-48`)
+     - **`street-in-water`:** **`2 → 0`** (100% eliminated on I-287 Tappan Zee)
+     - **`bridge-end-in-air`:** **`6 → 1`** (`-83.3%`)
+     - **`street-gap`:** **`33 → 23`** (`-10`, **`0` remaining `cls 0/1` highway gaps** across all 117 km!)
+     - **`street-under-land`:** **`43 → 32`** (`-11`, HHP Riverbank `1,666 m² / 1,282 m² / 977 m² / 821 m²` eliminated)
+     - **`street-too-steep`:** **`104 → 83`** (`-21`, Bear Mountain cliff roll & Riverbank `68%` HHP hump eliminated)
+     - `0` `thing-in-train`, `0` `land-over-rail`, `0` `street-in-water`, `0` `house-in-water`, `0` `house-on-street`.
+   - **Highway `cls <= 1` windows (`verifyPass1.mjs`):**
+     - `I-84 (21.97 ± 0.5 km)`: `5 → 0 hits (CLEAN)`
+     - `I-287 Tappan Zee (78.19–79.25 km)`: `8 (2 high-sev) → 2 (0 high-sev)`
+     - `GWB (104.05 ± 0.5 km)`: `11 → 5`
+     - `W 158th HHP (105.49 ± 0.5 km)`: `7 → 4 (0 high-sev)`
+     - `Bannerman Castle (28.9 ± 1 km)`: `1 high-sev → 0 (CLEAN)`
+     - `North River / Riverbank (107.1 ± 1 km)`: `24 (2 high-sev) → 20 (0 high-sev)`
+4. **Visual verification (WebGPU `1280×800`, 0 errors):**
+   - Verified 12 Before→After exterior 4-quadrant close-ups (`Poughkeepsie`, `I-84`, `Bear Mtn`, `Bear Mtn close-up`, `Peekskill`, `Croton`, `I-287`, `Spuyten/Dyckman`, `GWB`, `W 158th`, `Riverbank`, `Riverbank South`) AND 9 moving `INTERIOR` / seated `WINDOW` progression frames (`177–193 km/h`) through `I-84`, `I-287`, `W 158th HHP`, and `Riverbank HHP`.

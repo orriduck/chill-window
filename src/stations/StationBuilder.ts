@@ -2617,6 +2617,10 @@ export class StationManager {
         bound = this.heroLimestoneMat
       } else if (/_(glass|glazing|glass_block)$/.test(key)) {
         bound = this.heroWindowMat
+      } else if (/_bronze$/.test(key)) {
+        const srcCol = (src as THREE.MeshStandardMaterial | undefined)?.color
+        if (srcCol) obj.userData.heroBaseColor = srcCol.clone()
+        bound = this.heroIronMat
       }
 
       if (bound) {

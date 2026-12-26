@@ -105,10 +105,25 @@ def runs(keep):
     return zip(edges[::2], edges[1::2])
 
 
-def covered(along, side, streets):
+def covered(along, side, streets, bridge=False, cls=9):
     """Points that lie on a street of legcrossings.py and go along it. Both streets share LAP_M at its ends."""
     q, on = np.column_stack([along, side]), np.zeros(len(along), bool)
-    for s in streets:
+    if len(q) < 2:
+        return on
+    q_seg = np.diff(q, axis=0)
+    q_len = np.maximum(np.hypot(*q_seg.T), 1e-9)
+    q_dir = q_seg / q_len[:, None]
+    for item in streets:
+        if isinstance(item, tuple):
+            s, kind, c_cls = item
+            # An elevated bridge/viaduct road is never covered by a rail underpass or level crossing below it,
+            # and a motorway/trunk is never covered by a lower-class ramp/street crossing beneath it.
+            if bridge and kind in (1, 2):
+                continue
+            if cls <= 1 and c_cls > 1:
+                continue
+        else:
+            s = item
         if (q.max(0) < s.min(0) - 2).any() or (q.min(0) > s.max(0) + 2).any():
             continue
         a, d = s[:-1], np.diff(s, axis=0)
@@ -119,18 +134,25 @@ def covered(along, side, streets):
         run = np.concatenate([[0], np.cumsum(size)])
         at = run[near] + t[np.arange(len(q)), near] * size[near]
         same = (off.min(1) < SAME_STREET_M) & (at > LAP_M) & (at < run[-1] - LAP_M)
-        with_next = same[:-1] & same[1:]
+        # Require tangent alignment so an overpass/viaduct crossing over a diagonal/perpendicular street is never cut.
+        s_dir = d[near[:-1]] / np.maximum(size[near[:-1]], 1e-9)[:, None]
+        aligned = np.abs((q_dir * s_dir).sum(1)) > 0.85
+        with_next = same[:-1] & same[1:] & aligned
         on |= np.concatenate([with_next, [False]]) | np.concatenate([[False], with_next])
     return on
 
 
-def beside_bed(side, half):
+def beside_bed(side, half, cls=9):
     """Moves each stretch of a street that only touches the clearance of the bed to its edge."""
     out = side.copy()
-    for sign, clear in ((1, CLEAR_RIGHT_M + half), (-1, CLEAR_LEFT_M + half)):
+    for sign, bed_edge in ((1, CLEAR_RIGHT_M), (-1, CLEAR_LEFT_M)):
+        clear = bed_edge + half
+        # Parallel motorways/trunks that stay strictly on one side of the tracks (never entering the rail bed)
+        # nudge cleanly to the clearance line instead of being chopped into a dead-end wall.
+        min_keep = min(clear - BESIDE_M, bed_edge + 1.5) if cls <= 1 else clear - BESIDE_M
         away = side * sign
         for a, b in runs((np.abs(side) < clear) if sign > 0 else (away < clear) & (away > -CLEAR_RIGHT_M - half)):
-            if away[a:b].min() >= clear - BESIDE_M:
+            if away[a:b].min() >= min_keep:
                 out[a:b] = sign * (clear + UNIT_M)
     return out
 
@@ -138,7 +160,7 @@ def beside_bed(side, half):
 def main(name, profile, roads):
     from legcrossings import held
 
-    line, streets = load_line(name), held(name)
+    line, streets = load_line(name), held(name, meta=True)
     cfg, lead = line["roads"], line["leadM"]
     _, to_map = map_coordinates(line["epsg"])
     data = json.load(gzip.open(profile))
@@ -234,7 +256,7 @@ def main(name, profile, roads):
             keep &= np.abs(side) < cfg["tracksM"]
         elif w["cls"] == SERVICE:
             keep &= np.abs(side) < SERVICE_WITHIN_M
-        side = beside_bed(side, half)
+        side = beside_bed(side, half, w["cls"])
         past = at[k] + lead
         free = np.zeros(len(p), bool)
         for a, b in spans["TUNNELS"]:
@@ -246,7 +268,7 @@ def main(name, profile, roads):
         if w["tunnel"] and (not under or run[-1] > 2 * UNDER_M):
             continue
         w["bed"] = bed = (side < CLEAR_RIGHT_M + half) & (side > -CLEAR_LEFT_M - half) & ~free
-        done = covered(along, side, streets)
+        done = covered(along, side, streets, w["bridge"], w["cls"])
         keep &= ~done
         w.update(pts=p, run=run, node=node, along=along, side=side, keep=keep)
         under_past += [(round(past[i]), w["tunnel"]) for i in under]

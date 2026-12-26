@@ -144,8 +144,10 @@ const PIER_COLOUR = rgb(0x908c84)
 const ROAD_BRIDGE_CLEAR_M = 4.85
 /** Minimum clearance above water for an OSM road bridge. */
 const WATER_BRIDGE_CLEAR_M = 2.6
-/** Minimum height above terrain before emitting bridge soffit/parapets/abutments. */
+/** Minimum height above water before emitting bridge soffit/parapets/abutments. */
 const BRIDGE_ELEV_MIN_M = 0.45
+/** Minimum height above dry ground before emitting an open-underneath bridge deck (below this, sit on a solid retaining wall). */
+const BRIDGE_DRY_ELEV_MIN_M = 1.8
 /** Minimum height above terrain to place intermediate bridge piers. */
 const PIER_MIN_CLEAR_M = 2.2
 const PIER_PITCH_M = 20
@@ -197,7 +199,7 @@ export interface RoadTileLayout {
   /** True when a ramp edge sits inside or overlapping an adjacent motorway/trunk carriageway (suppresses mid-lane merge guardrails). */
   isInsideOtherHighway(road: TownRoad, x: number, z: number, y: number): boolean
   junctionDeckY(arms: readonly { road: TownRoad; atEnd: boolean }[]): number | null
-  clearForPier(road: TownRoad, x: number, z: number, deckY: number): boolean
+  clearForPier(road: TownRoad | null, x: number, z: number, deckY: number): boolean
 }
 
 function evalBridgeProfile(p: RoadBridgeProfile, dist: number): number | null {
@@ -255,12 +257,14 @@ export function prepareRoadTileLayout(
   world: (past: number, lateralM: number) => { x: number; z: number },
   ground: (x: number, z: number) => number,
   crossings?: readonly Crossing[],
-  railY?: (past: number) => number
+  railY?: (past: number) => number,
+  dryM = -Infinity
 ): RoadTileLayout {
   const seen = new Set<string>(), joints = new Set<string>(), pointKey = (p: TownRoad['points'][number]) => `${p[0]},${p[1]}`
   for (const road of roads) for (const key of new Set(road.points.map(pointKey))) (seen.has(key) ? joints : seen).add(key)
   const crossingSegs: CrossingSeg[] = []
   const overCrossingSegs: CrossingSeg[] = []
+  const overBridgeSegs: (CrossingSeg & { cls: number })[] = []
   if (crossings && railY) {
     for (const c of crossings) {
       for (let i = 1; i < c.points.length; i++) {
@@ -273,6 +277,7 @@ export function prepareRoadTileLayout(
         }
         if (c.kind === 'over') {
           if (c.cls <= 1) overCrossingSegs.push(seg)
+          if (c.cls <= 5) overBridgeSegs.push({ ...seg, cls: c.cls })
         } else {
           crossingSegs.push(seg)
         }
@@ -362,16 +367,39 @@ export function prepareRoadTileLayout(
     infos.push(info)
   }
 
-  // 1. Solve connected bridge elevation graph for explicit OSM bridge=yes roads.
+  // Promote non-bridge highways/ramps that dip below `dryM` (shoreline water encroachment) into waterfront causeway decks.
+  const waterBridgeRoads = new Set<TownRoad>()
+  if (Number.isFinite(dryM) && dryM > -1e5) {
+    for (const info of infos) {
+      if (info.road.bridge) continue
+      if (info.road.cls > 1 && !(info.road.cls === 5 && info.road.oneway)) continue
+      const nCheck = Math.max(2, Math.ceil(info.totalLen / 16))
+      let hasWet = false
+      for (let k = 0; k <= nCheck; k++) {
+        const sp = sampleAlongPolyline(info.pts, (info.totalLen * k) / nCheck)
+        const gy = ground(sp.x, sp.z)
+        if (Number.isFinite(gy) && gy < dryM + 0.15) { hasWet = true; break }
+      }
+      if (hasWet) {
+        waterBridgeRoads.add(info.road)
+        hasExplicitBridge = true
+      }
+    }
+  }
+
+  // 1. Solve connected bridge elevation graph for explicit OSM bridge=yes roads & waterfront highway causeways.
   const bridges = new Map<TownRoad, RoadBridgeProfile>()
+  const isBridgeRoad = (r: TownRoad) => Boolean(r.bridge || waterBridgeRoads.has(r))
   if (hasExplicitBridge) {
     const isBridgeCl = new Uint8Array(clusters.length)
     const pinned = new Uint8Array(clusters.length)
+    const overConn = new Uint8Array(clusters.length)
+    const openWaterEnd = new Uint8Array(clusters.length)
     const nodeY = new Float64Array(clusters.length).fill(NaN)
     const adj: { other: number; len: number }[][] = Array.from({ length: clusters.length }, () => [])
 
     for (const info of infos) {
-      if (!info.road.bridge) continue
+      if (!isBridgeRoad(info.road)) continue
       isBridgeCl[info.startCl] = 1
       isBridgeCl[info.endCl] = 1
       if (info.startCl !== info.endCl) {
@@ -380,21 +408,66 @@ export function prepareRoadTileLayout(
       }
     }
 
+    const matchOverCrossingY = (x: number, z: number, minCls: number): number | null => {
+      if (overBridgeSegs.length === 0 || minCls > 5) return null
+      let bestD = 14.0, bestY: number | null = null
+      for (const cs of overBridgeSegs) {
+        if (Math.abs(cs.cls - minCls) > 1 && !(minCls <= 5 && cs.cls <= 1)) continue
+        const dx = cs.bx - cs.ax, dz = cs.bz - cs.az, len2 = dx * dx + dz * dz
+        const t = len2 > 1e-6 ? Math.max(0, Math.min(1, ((x - cs.ax) * dx + (z - cs.az) * dz) / len2)) : 0
+        const d = Math.hypot(x - (cs.ax + dx * t), z - (cs.az + dz * t))
+        if (d < bestD) {
+          bestD = d
+          bestY = cs.yA + (cs.yB - cs.yA) * t
+        }
+      }
+      return bestY
+    }
+
+    const clusterGround = new Float64Array(clusters.length).fill(NaN)
     for (let ci = 0; ci < clusters.length; ci++) {
       if (!isBridgeCl[ci]) continue
       const cl = clusters[ci]
-      const bridgeArms = cl.arms.filter((a) => a.info.road.bridge).length
-      const hasLandArm = cl.arms.some((a) => !a.info.road.bridge)
+      const bridgeArms = cl.arms.filter((a) => isBridgeRoad(a.info.road)).length
+      const hasLandArm = cl.arms.some((a) => !isBridgeRoad(a.info.road))
+      const minBridgeCls = cl.arms.reduce((m, a) => (isBridgeRoad(a.info.road) ? Math.min(m, a.info.road.cls) : m), 9)
       const g = ground(cl.x, cl.z)
-      if ((hasLandArm || bridgeArms <= 1) && Number.isFinite(g) && g > -1e5) {
+      const isDry = Number.isFinite(g) && g > -1e5 && g >= dryM + 0.15
+      if (isDry) clusterGround[ci] = g
+      const overY = matchOverCrossingY(cl.x, cl.z, minBridgeCls)
+      if (overY !== null && (!isDry || overY > g + 0.6)) {
         pinned[ci] = 1
-        nodeY[ci] = g
-      } else if (Number.isFinite(g) && g > -1e5) {
+        overConn[ci] = 1
+        nodeY[ci] = overY
+      } else if ((hasLandArm || bridgeArms <= 1) && isDry) {
+        pinned[ci] = 1
+        // Match the flattened side-slope surface height of any landing non-bridge highway arm so bridge abutments
+        // never drop vertically below an embankment highway (e.g. Bear Mountain Bridge east approach on Anthony's Nose).
+        let pinY = g
+        for (const arm of cl.arms) {
+          const r = arm.info.road
+          if (isBridgeRoad(r) || (r.cls > 1 && !(r.cls === 5 && r.oneway))) continue
+          const dir = arm.atEnd ? arm.info.endDir : arm.info.startDir
+          const lx = dir.dz, lz = -dir.dx
+          const gL = ground(cl.x + lx * r.halfM, cl.z + lz * r.halfM)
+          const gR = ground(cl.x - lx * r.halfM, cl.z - lz * r.halfM)
+          if (Number.isFinite(gL) && Number.isFinite(gR) && Math.abs(gL - gR) > 1.0 && Math.min(gL, gR) < g - 0.6) {
+            const topG = Math.max(gL, g, gR)
+            const maxCross = Math.max(0.18, Math.min(0.45, r.halfM * 0.05))
+            pinY = Math.max(pinY, topG - maxCross * 0.5)
+          }
+        }
+        nodeY[ci] = pinY
+      } else if (!hasLandArm && !isDry) {
+        // Open bridge end over water (e.g. I-84, I-287, GWB, Bear Mtn) or wet waterfront causeway joint:
+        // never pin to riverbed below dryM; let harmonic relaxation carry the elevated deck height smoothly across.
+        if (bridgeArms <= 1) openWaterEnd[ci] = 1
+      } else if (isDry) {
         nodeY[ci] = g
       }
     }
 
-    // Harmonic (inverse-length-weighted) relaxation over interior bridge junctions.
+    // Harmonic (inverse-length-weighted) relaxation over interior & open-water bridge junctions.
     for (let iter = 0; iter < 32; iter++) {
       for (let ci = 0; ci < clusters.length; ci++) {
         if (!isBridgeCl[ci] || pinned[ci]) continue
@@ -406,16 +479,34 @@ export function prepareRoadTileLayout(
           num += oy * w
           den += w
         }
-        if (den > 0) nodeY[ci] = num / den
+        if (den > 0) {
+          let y = num / den
+          // Never let a dry interior bridge junction sink underground below natural cliff/bank crests.
+          const cg = clusterGround[ci]
+          if (Number.isFinite(cg) && y < cg) y = cg
+          nodeY[ci] = y
+        }
       }
     }
 
-    // Build per-road bridge profiles with crossing headroom & smooth vertical-curve guards.
+    // Build per-road bridge profiles with dense crest sampling, crossing headroom & smooth vertical-curve guards.
     for (const info of infos) {
-      if (!info.road.bridge) continue
+      if (!isBridgeRoad(info.road)) continue
       const y0 = nodeY[info.startCl], y1 = nodeY[info.endCl]
       if (!Number.isFinite(y0) || !Number.isFinite(y1)) continue
-      const { pts, dists, totalLen } = info
+      const { totalLen } = info
+      // Subdivide long straight bridge spans to <= 10 m so intermediate terrain crests never poke through deck asphalt.
+      const pts: { x: number; z: number }[] = [info.pts[0]]
+      const dists: number[] = [0]
+      for (let i = 1; i < info.pts.length; i++) {
+        const a = info.pts[i - 1], b = info.pts[i], seg = info.dists[i] - info.dists[i - 1]
+        const n = Math.max(1, Math.ceil(seg / 10))
+        for (let k = 1; k <= n; k++) {
+          const t = k / n
+          pts.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t })
+          dists.push(info.dists[i - 1] + seg * t)
+        }
+      }
       const ys: number[] = dists.map((d) => y0 + (y1 - y0) * (d / Math.max(1e-4, totalLen)))
 
       // Check headroom over any crossed underpass/water Crossing along this bridge.
@@ -450,18 +541,11 @@ export function prepareRoadTileLayout(
           }
         }
       }
-      // Never dip below natural interior terrain crests (centerline or uphill shoulder on a side-slope) on any bridge span.
+      // Never dip below natural interior centerline terrain crests on any bridge span.
+      // (Avoid lifting the whole span to an uphill cliff shoulder, which tents hillside ramps into sharp inverted-V peaks.)
       for (let k = 1; k + 1 < ys.length; k++) {
         const g = ground(pts[k].x, pts[k].z)
         if (Number.isFinite(g) && g > ys[k]) ys[k] = g
-        const dx = pts[k + 1].x - pts[k - 1].x, dz = pts[k + 1].z - pts[k - 1].z
-        const len = Math.hypot(dx, dz) || 1
-        const lx = dz / len, lz = -dx / len
-        const half = info.road.halfM
-        for (const sgn of [1, -1]) {
-          const ge = ground(pts[k].x + lx * half * sgn, pts[k].z + lz * half * sgn)
-          if (Number.isFinite(ge) && (!Number.isFinite(g) || ge - g <= 1.6) && ge > ys[k]) ys[k] = ge
-        }
       }
       // Smooth longitudinal vertical grade on interior points.
       for (let pass = 0; pass < 3; pass++) {
@@ -472,8 +556,8 @@ export function prepareRoadTileLayout(
         }
       }
 
-      const startBridgeConn = clusters[info.startCl].arms.some((a) => a.info !== info && a.info.road.bridge)
-      const endBridgeConn = clusters[info.endCl].arms.some((a) => a.info !== info && a.info.road.bridge)
+      const startBridgeConn = clusters[info.startCl].arms.some((a) => a.info !== info && isBridgeRoad(a.info.road)) || overConn[info.startCl] === 1 || openWaterEnd[info.startCl] === 1
+      const endBridgeConn = clusters[info.endCl].arms.some((a) => a.info !== info && isBridgeRoad(a.info.road)) || overConn[info.endCl] === 1 || openWaterEnd[info.endCl] === 1
       bridges.set(info.road, { dists, ys, pts, totalLen, startBridgeConn, endBridgeConn })
     }
   } else if (crossingSegs.length > 0) {
@@ -521,13 +605,14 @@ export function prepareRoadTileLayout(
     }
   }
 
-  // 2. Asymmetric median preservation & collinear width-step tapers for one-way motorways/trunks.
+  // 2. Asymmetric median preservation (one-way) & collinear width-step tapers (all cls <= 1 motorways/trunks).
   const widths = new Map<TownRoad, RoadWidthProfile>()
-  const onewayHighways = infos.filter((inf) => inf.road.cls <= 1 && inf.road.oneway)
-  for (const info of onewayHighways) {
+  const highways = infos.filter((inf) => inf.road.cls <= 1)
+  const onewayHighways = highways.filter((inf) => inf.road.oneway)
+  for (const info of highways) {
     const half = info.road.halfM
     let leftMid = half, rightMid = half
-    if (half > 6.0) {
+    if (info.road.oneway && half > 6.0) {
       const midSample = sampleAlongPolyline(info.pts, info.totalLen * 0.5)
       const lx = midSample.dz, lz = -midSample.dx
       for (const other of onewayHighways) {
@@ -658,13 +743,15 @@ export function prepareRoadTileLayout(
         if (d < cs.halfM + 2.2) return false
       }
       for (const inf of infos) {
-        if (inf.road === road || bridges.has(inf.road)) continue
+        if (inf.road === road) continue
+        if (road !== null && bridges.has(inf.road)) continue
         const reach = inf.road.halfM + 2.0
         if (x < inf.minX - reach || x > inf.maxX + reach || z < inf.minZ - reach || z > inf.maxZ + reach) continue
         const cp = closestPointOnPolyline(inf.pts, inf.dists, x, z)
         if (cp.dist < reach) {
-          const g = ground(cp.qx, cp.qz)
-          if (Number.isFinite(g) && deckY - g > 2.0) return false
+          const bp = bridges.get(inf.road)
+          const roadY = bp ? evalBridgeProfile(bp, cp.along) : ground(cp.qx, cp.qz)
+          if (roadY !== null && Number.isFinite(roadY) && deckY - roadY > 2.0) return false
         }
       }
       return true
@@ -848,17 +935,27 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
     if (deck !== null) {
       if (deck < dryM) { samples.push(null); continue }
       const clear = Number.isFinite(gMid) ? deck - gMid : 10
-      const crossBlend = Number.isFinite(gMid) && Number.isFinite(gLeft) && Number.isFinite(gRight)
-        ? Math.max(0, Math.min(1, 1 - clear / BRIDGE_ELEV_MIN_M))
+      const overWater = !Number.isFinite(gMid) || gMid < dryM + 0.5
+      const elevated = overWater ? clear > BRIDGE_ELEV_MIN_M : clear > BRIDGE_DRY_ELEV_MIN_M
+      const maxCross = Math.max(0.18, Math.min(0.45, Math.max(halfL, halfR) * 0.05))
+      const crossBlend = !elevated && Number.isFinite(gMid) && Number.isFinite(gLeft) && Number.isFinite(gRight)
+        ? Math.max(0, Math.min(1, 1 - clear / BRIDGE_DRY_ELEV_MIN_M))
         : 0
-      let left = deck + (crossBlend > 0 ? (gLeft - gMid) * crossBlend : 0)
-      let right = deck + (crossBlend > 0 ? (gRight - gMid) * crossBlend : 0)
+      const clampCross = (delta: number) => Math.max(-maxCross * 0.5, Math.min(maxCross * 0.5, delta))
+      let left = deck + (crossBlend > 0 ? clampCross((gLeft - gMid) * crossBlend) : 0)
+      let right = deck + (crossBlend > 0 ? clampCross((gRight - gMid) * crossBlend) : 0)
       let crown = 0
-      // Keep uphill embankment edges and centerline terrain from poking through a road bridge near sloped abutments.
-      if (Number.isFinite(gLeft) && gLeft > left) left = gLeft
-      if (Number.isFinite(gRight) && gRight > right) right = gRight
+      // Gently clear modest uphill terrain crests while keeping the bridge deck laterally level (never rolling sideways into a mountain wall).
+      const upExcess = Math.max(
+        Number.isFinite(gLeft) && gLeft - deck <= 1.6 ? gLeft - left : 0,
+        Number.isFinite(gRight) && gRight - deck <= 1.6 ? gRight - right : 0
+      )
+      if (upExcess > 0) {
+        left += upExcess
+        right += upExcess
+      }
       if (Number.isFinite(gMid) && gMid > (left + right) * 0.5) crown = gMid - (left + right) * 0.5
-      samples.push({ x: p.x, z: p.z, ux, uz, lx, lz, halfL, halfR, left, right, crown, feet: [Number.isFinite(gLeft) ? gLeft : left, Number.isFinite(gRight) ? gRight : right], along, deck, groundY: gMid, elevated: clear > BRIDGE_ELEV_MIN_M })
+      samples.push({ x: p.x, z: p.z, ux, uz, lx, lz, halfL, halfR, left, right, crown, feet: [Number.isFinite(gLeft) ? gLeft : left, Number.isFinite(gRight) ? gRight : right], along, deck, groundY: gMid, elevated })
       continue
     }
     if (gMid < dryM || onBed?.(p.x, p.z, gMid) || Math.min(gLeft, gRight) === -Infinity) {
@@ -1125,7 +1222,8 @@ function emitApronPolygon(
   anchor: { x: number; y: number; z: number },
   dryM: number,
   fixedY?: number | null,
-  skipCrown = false
+  skipCrown = false,
+  armEntries?: readonly { x: number; z: number; dx: number; dz: number }[]
 ): void {
   if (hull.length < 3) return
   let cx = 0, cz = 0
@@ -1155,10 +1253,38 @@ function emitApronPolygon(
   const midV = pushVert(acc, cx - anchor.x, cy + lift - anchor.y, cz - anchor.z, 0, 1, 0, tint, code, 0, 0)
   const rim = hull.map((p, i) => pushVert(acc, p.x - anchor.x, ys[i] + lift - anchor.y, p.z - anchor.z, 0, 1, 0, tint, code, 0, 0))
   for (let i = 0; i < rim.length; i++) upTri(acc, midV, rim[i], rim[(i + 1) % rim.length])
-  if (fixedY != null && fixedY - ground(cx, cz) > BRIDGE_ELEV_MIN_M) {
-    const sMid = pushVert(acc, cx - anchor.x, cy - DECK_THICK_M - anchor.y, cz - anchor.z, 0, -1, 0, SOFFIT_COLOUR, SURF_PLAIN)
-    const sRim = hull.map((p, i) => pushVert(acc, p.x - anchor.x, ys[i] - DECK_THICK_M - anchor.y, p.z - anchor.z, 0, -1, 0, SOFFIT_COLOUR, SURF_PLAIN))
-    for (let i = 0; i < sRim.length; i++) orientTri(acc, sMid, sRim[i], sRim[(i + 1) % sRim.length], [0, -1, 0])
+  if (fixedY != null) {
+    const gCenter = ground(cx, cz)
+    const overWater = !Number.isFinite(gCenter) || gCenter < dryM + 0.5
+    const isElev = overWater ? fixedY - gCenter > BRIDGE_ELEV_MIN_M : fixedY - gCenter > BRIDGE_DRY_ELEV_MIN_M
+    if (isElev) {
+      const sMid = pushVert(acc, cx - anchor.x, cy - DECK_THICK_M - anchor.y, cz - anchor.z, 0, -1, 0, SOFFIT_COLOUR, SURF_PLAIN)
+      const sRim = hull.map((p, i) => pushVert(acc, p.x - anchor.x, ys[i] - DECK_THICK_M - anchor.y, p.z - anchor.z, 0, -1, 0, SOFFIT_COLOUR, SURF_PLAIN))
+      for (let i = 0; i < sRim.length; i++) orientTri(acc, sMid, sRim[i], sRim[(i + 1) % sRim.length], [0, -1, 0])
+    } else {
+      // Seal outer perimeter retaining walls of grounded/retained highway junction aprons so 0.5 m endpoint gaps never slice walls open.
+      let alongAccum = 0
+      for (let i = 0; i < hull.length; i++) {
+        const j = (i + 1) % hull.length
+        const a = hull[i], b = hull[j]
+        const edgeLen = Math.hypot(b.x - a.x, b.z - a.z)
+        if (edgeLen < 0.2) continue
+        const ex = (a.x + b.x) * 0.5, ez = (a.z + b.z) * 0.5
+        let ox = (b.z - a.z) / edgeLen, oz = -(b.x - a.x) / edgeLen
+        if (ox * (ex - cx) + oz * (ez - cz) < 0) { ox = -ox; oz = -oz }
+        if (armEntries && armEntries.some((arm) => ox * arm.dx + oz * arm.dz > 0.72 && Math.hypot(ex - arm.x, ez - arm.z) < halfM + 2.5)) {
+          alongAccum += edgeLen
+          continue
+        }
+        const gA = ground(a.x, a.z), gB = ground(b.x, b.z)
+        if (!Number.isFinite(gA) || !Number.isFinite(gB)) { alongAccum += edgeLen; continue }
+        if (Math.max(ys[i] - gA, ys[j] - gB) < STREET_WALL_FROM_M) { alongAccum += edgeLen; continue }
+        const pA = [a.x - anchor.x, ys[i] + lift - anchor.y, a.z - anchor.z] as const
+        const pB = [b.x - anchor.x, ys[j] + lift - anchor.y, b.z - anchor.z] as const
+        streetWall(acc, pA, pB, gA - STREET_WALL_FOOT_M - anchor.y, gB - STREET_WALL_FOOT_M - anchor.y, alongAccum, alongAccum + edgeLen, ox, oz)
+        alongAccum += edgeLen
+      }
+    }
   }
 }
 
@@ -1463,9 +1589,16 @@ export function buildTownRoadJunctions(
           cornerPts.push({ x: s.x + s.dz * hL, z: s.z - s.dx * hL }, { x: s.x - s.dz * hR, z: s.z + s.dx * hR })
         }
       }
-      // On a flush bridge-to-land abutment seam, follow the ground cross-slope 2.5 cm underneath so flat deck height never clips white stripes.
-      const isAbutmentSeam = collinearSeam && c.arms.some((a) => !a.road.bridge)
-      emitApronPolygon(acc, convexHullXZ(cornerPts), minCls, maxHalf, collinearSeam ? -0.025 : -0.005, ground, anchor, dryM, isAbutmentSeam ? null : clusterDeckY, collinearSeam)
+      // On a flat ground abutment seam, follow ground cross-slope 2.5 cm underneath so flat deck height never clips white stripes;
+      // on a steep side-slope where the landing highway itself sits on a retaining wall, keep `clusterDeckY` so the apron never dives down the wall!
+      const hull = convexHullXZ(cornerPts)
+      const onRetainedSlope = clusterDeckY != null && hull.some((p) => {
+        const g = ground(p.x, p.z)
+        return Number.isFinite(g) && clusterDeckY - g >= STREET_WALL_FROM_M
+      })
+      const isAbutmentSeam = collinearSeam && c.arms.some((a) => !a.road.bridge) && !onRetainedSlope
+      const armEntries = c.arms.map((a) => ({ x: a.pts[0].x, z: a.pts[0].z, dx: a.dx, dz: a.dz }))
+      emitApronPolygon(acc, hull, minCls, maxHalf, collinearSeam ? -0.025 : -0.005, ground, anchor, dryM, isAbutmentSeam ? null : clusterDeckY, collinearSeam, armEntries)
     }
   }
 
@@ -1529,8 +1662,12 @@ export function buildTownRoadJunctions(
     let bestD = Infinity
     for (const other of paved) {
       if (other.road === arm.road) continue
+      // Never T-snap a loose stub across grass onto a limited-access motorway/trunk or across mismatched bridge/ground levels.
+      if (other.road.cls <= 1) continue
+      if (Boolean(arm.road.bridge) !== Boolean(other.road.bridge)) continue
       const maxReach = other.road.halfM + 4.8
       if (p.x < other.minX - maxReach || p.x > other.maxX + maxReach || p.z < other.minZ - maxReach || p.z > other.maxZ + maxReach) continue
+      const yArm = layout?.deckAt(arm.road, arm.atEnd ? arm.len : 0) ?? ground(p.x, p.z)
       for (let k = 0; k + 1 < other.pts.length; k++) {
         const a = other.pts[k], b = other.pts[k + 1]
         const abx = b.x - a.x, abz = b.z - a.z, len2 = abx * abx + abz * abz
@@ -1541,6 +1678,8 @@ export function buildTownRoadJunctions(
         if (d < 0.3 || d > maxReach || d >= bestD) continue
         // Target must lie generally ahead of the stub end (not behind or sideways onto a parallel carriageway).
         if ((dx * fx + dz * fz) / d < 0.65) continue
+        const yOther = ground(qx, qz)
+        if (Number.isFinite(yArm) && Number.isFinite(yOther) && Math.abs(yArm - yOther) > 1.8) continue
         const abLen = Math.sqrt(len2)
         const parallel = Math.abs((fx * abx + fz * abz) / abLen) > 0.88
         if (parallel && arm.road.cls === other.road.cls && arm.road.cls <= 1) continue

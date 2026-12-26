@@ -462,12 +462,34 @@ def shape(line, c, ground, kits):
     deck = kind == OVER and deck_settings(line, c)
     if kind == OVER:
         ends = [h[max(0, lo - 2):lo + 1].max(), h[hi:hi + 3].max()]
+        # An overbridge that is still tagged bridge=yes at the crossing boundary continues on a viaduct
+        # or river bridge (e.g. I-84, I-287, GWB, HHP): never plunge that open end down to river/park DEM.
+        open_lo = lo == 0 and c["ways"][0]["bridge"]
+        open_hi = hi == last and c["ways"][last]["bridge"]
         if deck:
             ends, stairs = [deck["overM"]] * 2, [True, True]
             inside = np.flatnonzero((side > deck["sideM"][0]) & (side < deck["sideM"][1]))
             lo, hi = inside[0], inside[-1]
         elif c["way"]["path"]:
-            stairs, clear = [e < STAIRS_M for e in ends], track_gap(p, kits) > STAIR_TRACK_M
+            # A high pedestrian bridge walking straight onto an elevated building/park rooftop (e.g. Riverbank State Park)
+            # must stay on its deck to the end instead of dumping a 13 m earth embankment onto highways underneath.
+            if lo > 0 and h[lo] >= 8.0 and h[:lo + 1].min() >= h[lo] - 1.5:
+                lo = 0
+                open_lo = True
+                ends[0] = max(h[0], DECK_MIN_M)
+            if hi < last and h[hi] >= 8.0 and h[hi:].min() >= h[hi] - 1.5:
+                hi = last
+                open_hi = True
+                ends[1] = max(h[last], DECK_MIN_M)
+            if open_lo and not open_hi:
+                ends[0] = max(ends[0], DECK_MIN_M, ends[1])
+            elif open_hi and not open_lo:
+                ends[1] = max(ends[1], DECK_MIN_M, ends[0])
+            elif open_lo and open_hi:
+                top = max(DECK_MIN_M, ends[0], ends[1])
+                ends = [top, top]
+            stairs = [False if open_lo else ends[0] < STAIRS_M, False if open_hi else ends[1] < STAIRS_M]
+            clear = track_gap(p, kits) > STAIR_TRACK_M
             for end in (0, 1):
                 if stairs[end]:
                     # Nearest to the line last. Beyond the tracks of a yard where they leave no room.
@@ -476,6 +498,20 @@ def shape(line, c, ground, kits):
                     if near:
                         lo, hi = (near[0], hi) if end == 0 else (lo, near[0])
                     ends[end] = DECK_MIN_M
+        else:
+            if open_lo and not open_hi:
+                if c["way"]["cls"] <= 1:
+                    ends[0] = max(ends[0], DECK_MIN_M, ends[1])
+                else:
+                    ends[0] = min(max(ends[0], DECK_MIN_M), max(DECK_MIN_M + 1.0, ends[1] + 1.0))
+            elif open_hi and not open_lo:
+                if c["way"]["cls"] <= 1:
+                    ends[1] = max(ends[1], DECK_MIN_M, ends[0])
+                else:
+                    ends[1] = min(max(ends[1], DECK_MIN_M), max(DECK_MIN_M + 1.0, ends[0] + 1.0))
+            elif open_lo and open_hi:
+                top = max(DECK_MIN_M, ends[0], ends[1])
+                ends = [top, top]
         if line.cfg["crossings"].get("gradeSeparatedRoadsOnly") and any(
             stairs[j] and not outside[k] for j, k in enumerate([lo, hi])
         ):
@@ -617,8 +653,8 @@ def encode(rows, lead):
     return first * UNIT_M, bytes(raw), wide
 
 
-def held(name, widths=False):
-    """The streets of crossings.ts as rows of (metres along the game line, metres to the right), with the half width of each if asked."""
+def held(name, widths=False, meta=False):
+    """The streets of crossings.ts as rows of (metres along the game line, metres to the right), with optional half width or (pts, kind, cls) metadata."""
     path = output(name, "crossings")
     if not path.exists():
         return []
@@ -631,9 +667,13 @@ def held(name, widths=False):
         n = raw[i + 3]
         start += int.from_bytes(raw[i + 9:i + 11], "little")
         steps = np.frombuffer(raw[i + 15:i + 15 + 3 * (n - 1)], np.int8).reshape(-1, 3)[:, :2].astype(int)
-        if raw[i] & 3 != WATER:
+        kind = raw[i] & 3
+        if kind != WATER:
             p = np.cumsum(np.vstack([[start, signed(raw[i + 11:i + 13])], steps]), axis=0) * UNIT_M + [first, 0]
-            out.append((p, raw[i + 2] * HALF_UNIT_M) if widths else p)
+            if meta:
+                out.append((p, kind, raw[i + 1]))
+            else:
+                out.append((p, raw[i + 2] * HALF_UNIT_M) if widths else p)
         i += 15 + 3 * (n - 1)
     return out
 
