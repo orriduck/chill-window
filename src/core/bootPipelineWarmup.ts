@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import type { PassNode } from 'three/webgpu'
 import { array, vec4, vertexIndex } from 'three/tsl'
 import type BloomNode from 'three/addons/tsl/display/BloomNode.js'
+import type GTAONode from 'three/addons/tsl/display/GTAONode.js'
 import { type AssetRegistry, type ModelKey } from './Assets'
 import { getAllSharedConsolidatedTrimMaterials } from './staticMerge'
 import { runPipelineWarmup, watchBatch, type WarmupBatch, type WarmupBatchRecord } from './pipelineWarmup'
@@ -124,6 +125,8 @@ export interface ScenePipelineWarmupOptions {
   csmShadowNode?: CsmShadowWarmupLike | null
   renderPipeline?: THREE.RenderPipeline | null
   bloomNode?: BloomNode | null
+  aoNode?: GTAONode | null
+  aoBlurNode?: unknown | null
   onStatus: (text: string, fraction: number) => void
   stallMs?: number
 }
@@ -691,6 +694,13 @@ interface BloomNodeInternals {
   updateBefore?: (frame: unknown) => void
 }
 
+interface AoNodeInternals {
+  _material: THREE.NodeMaterial | null
+  _aoRenderTarget: THREE.RenderTarget
+  setSize: (w: number, h: number) => void
+  updateBefore?: (frame: unknown) => void
+}
+
 interface RenderPipelineInternals {
   outputNode?: { textureNode?: RttNodeLike } | null
   _quadMesh: THREE.QuadMesh
@@ -698,15 +708,17 @@ interface RenderPipelineInternals {
 }
 
 /**
- * Precompiles the RenderPipeline final composite, FXAA RTT pass, and Bloom passes asynchronously so the
- * first `renderPipeline.render()` hits warm GPU pipelines instead of blocking synchronously.
+ * Precompiles the RenderPipeline final composite, FXAA RTT pass, GTAO + depth-aware blur passes, and
+ * Bloom passes asynchronously so the first `renderPipeline.render()` hits warm GPU pipelines.
  */
 export async function compilePostProcessAsync(
   renderer: THREE.WebGPURenderer,
   renderPipeline: THREE.RenderPipeline,
   scenePassNode: PassNode | null,
   bloomNode: BloomNode | null,
-  onItem?: (loaded: number, total: number) => void
+  onItem?: (loaded: number, total: number) => void,
+  aoNode?: GTAONode | null,
+  aoBlurNode?: unknown | null
 ): Promise<void> {
   const rp = renderPipeline as unknown as RenderPipelineInternals
   if (!rp._quadMesh || typeof rp._update !== 'function') return
@@ -715,8 +727,12 @@ export async function compilePostProcessAsync(
   const rttCandidate = rp.outputNode?.textureNode
   const rttNode = rttCandidate?.isRTTNode ? rttCandidate : null
   const bloom = bloomNode as unknown as BloomNodeInternals | null
+  const ao = aoNode as unknown as AoNodeInternals | null
+  const aoBlur = (aoBlurNode as RttNodeLike | null | undefined)?.isRTTNode
+    ? (aoBlurNode as RttNodeLike)
+    : null
 
-  // Suppress nested updateBefore renders while compiling post-process quads so PassNode/Bloom/RTT
+  // Suppress nested updateBefore renders while compiling post-process quads so PassNode/Bloom/GTAO/RTT
   // do not execute synchronous renders during compileAsync.
   const suppressed: Array<{ node: { updateBefore?: (frame: unknown) => void }; hadOwn: boolean; prev: ((frame: unknown) => void) | undefined }> = []
   const suppress = (node: { updateBefore?: (frame: unknown) => void } | null | undefined) => {
@@ -730,13 +746,15 @@ export async function compilePostProcessAsync(
   }
   suppress(scenePassNode as unknown as { updateBefore?: (frame: unknown) => void } | null)
   suppress(bloom)
+  suppress(ao)
+  suppress(aoBlur)
   suppress(rttNode)
 
   const prevToneMapping = renderer.toneMapping
   const prevColorSpace = renderer.outputColorSpace
   const tempQuad = new THREE.QuadMesh(rp._quadMesh.material as THREE.NodeMaterial)
   let done = 0
-  const totalSteps = 1 + (rttNode ? 1 : 0) + (bloom ? 2 + bloom._nMips : 0)
+  const totalSteps = 1 + (rttNode ? 1 : 0) + (ao ? 1 : 0) + (aoBlur ? 1 : 0) + (bloom ? 2 + bloom._nMips : 0)
   const report = () => onItem?.(done, totalSteps)
   const compileQuad = async (quad: THREE.QuadMesh, target: THREE.RenderTarget | null) => {
     const mat = quad.material as THREE.NodeMaterial
@@ -755,7 +773,7 @@ export async function compilePostProcessAsync(
   renderer.outputColorSpace = THREE.ColorManagement.workingColorSpace
   try {
     report()
-    // 1. Final RenderPipeline quad (canvas target) — triggers setup() on BloomNode and FXAA RTTNode.
+    // 1. Final RenderPipeline quad (canvas target) — triggers setup() on BloomNode, GTAONode and RTTNodes.
     await compileQuad(rp._quadMesh, null)
 
     const size = renderer.getDrawingBufferSize(new THREE.Vector2())
@@ -766,6 +784,17 @@ export async function compilePostProcessAsync(
     if (rttNode?._quadMesh?.material && rttNode.renderTarget) {
       rttNode.setSize(w, h)
       await compileQuad(rttNode._quadMesh, rttNode.renderTarget)
+    }
+
+    // 2b. Half-res GTAO pass and horizontal depth-aware blur RTT pass.
+    if (ao?._material && ao._aoRenderTarget) {
+      ao.setSize(w, h)
+      tempQuad.material = ao._material
+      await compileQuad(tempQuad, ao._aoRenderTarget)
+    }
+    if (aoBlur?._quadMesh?.material && aoBlur.renderTarget) {
+      aoBlur.setSize(w, h)
+      await compileQuad(aoBlur._quadMesh, aoBlur.renderTarget)
     }
 
     // 3. Bloom high-pass, 5 separable blur mip kernels, and composite pass (rgba16float, no-depth).
@@ -913,7 +942,7 @@ export async function warmScenePipelines(o: ScenePipelineWarmupOptions): Promise
     const rp = o.renderPipeline
     batches.push({
       name: 'PostProcessing',
-      compile: (onItem) => compilePostProcessAsync(renderer, rp, passNode, o.bloomNode ?? null, onItem)
+      compile: (onItem) => compilePostProcessAsync(renderer, rp, passNode, o.bloomNode ?? null, onItem, o.aoNode ?? null, o.aoBlurNode ?? null)
     })
   }
 

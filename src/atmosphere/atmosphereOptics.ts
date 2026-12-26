@@ -154,12 +154,13 @@ export function computeAtmosphereLightingProfile(params: {
     lerp(0.40, 0.64, daylightFactor) - goldenFactor * 0.08 + twilightFactor * 0.08
   )
   let envIntensity = lerp(0.38, 0.56, daylightFactor) + goldenFactor * 0.05 * (1 - nightFactor)
+  // Calibrated for AgX: warm luminous dusk highlights without clipping & readable night shadow floor
   let recommendedExposure =
-    lerp(1.06, 0.90, daylightFactor) + goldenFactor * 0.08 * (1 - nightFactor * 0.5)
+    lerp(1.10, 0.92, daylightFactor) + goldenFactor * 0.06 * (1 - nightFactor * 0.5)
 
-  // Dynamic Bloom: crisp highlight roll-off at noon, luminous warm halo for lamps & windows at dusk/night
-  const bloomThreshold = lerp(0.82, 1.18, daylightFactor) - goldenFactor * 0.08
-  const bloomStrength = lerp(0.25, 0.10, daylightFactor) + goldenFactor * 0.05
+  // Dynamic Bloom: crisp AgX highlight roll-off at noon/dusk, restrained warm halation at night (no blown-out bloom)
+  const bloomThreshold = lerp(0.94, 1.24, daylightFactor) - goldenFactor * 0.05
+  const bloomStrength = lerp(0.18, 0.08, daylightFactor) + goldenFactor * 0.035
 
   if (params.weather === 'snow') {
     fogDensity = lerp(0.00064, 0.00078, daylightFactor) + marshBoost * 0.00010

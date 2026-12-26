@@ -139,6 +139,7 @@ import { TERMINUS_CAR_COUNT, TERMINUS_CAR_PITCH_M as CARRIAGE_PITCH_M, isConsist
 import type { Trackside } from './trackside'
 import { trainWindowSpillNode, uTrainCenter, uTrainForward, uTrainSpill, uTrainSpillShiftM } from './trainWindowSpill'
 import { buildBoxGirderBridge, createBoxGirderMaterial } from './regions/BoxGirderBridge'
+import { applyWallGroundAndEaveAo, applyWeatherWetnessAlbedo, applyWeatherWetnessRoughness } from './surfaceShading'
 import { dominantRegion, type RegionWeights } from './regions/RegionSampler'
 import type { RegionId } from './regions/RegionSpec'
 import { worldXZ } from '../core/worldAnchor'
@@ -676,30 +677,55 @@ export class WorldStreamer {
       ? texture(stoneAlbedoMap, stoneUv).rgb.mul(mix(float(0.84), float(1.14), stoneGrain))
       : mix(color('#5e646d'), color('#939aa3'), stoneGrain)
     // Dark capillary-rise wet waterline band & subtle tidal moss right where stone piers meet water (y = 0..3.2m)!
+    const pierAboveWater = positionWorld.y.sub(this.uWaterY)
     const wetPierMask = float(1.0)
-      .sub(smoothstep(float(0.1), float(3.25), positionWorld.y.sub(this.uWaterY).add(stoneGrain.mul(1.05).sub(0.35))))
+      .sub(smoothstep(float(0.1), float(3.25), pierAboveWater.add(stoneGrain.mul(1.05).sub(0.35))))
       .mul(this.uWaterActive)
       .clamp(0.0, 1.0)
     const algaeBand = float(1.0)
-      .sub(smoothstep(float(0.1), float(1.45), positionWorld.y.sub(this.uWaterY).add(stoneGrain.mul(0.5))))
+      .sub(smoothstep(float(0.1), float(1.45), pierAboveWater.add(stoneGrain.mul(0.5))))
       .mul(this.uWaterActive)
       .mul(float(1.0).sub(this.uFrozenLake))
-    const wetStone = mix(stoneBase.mul(0.34), color('#182824'), algaeBand.mul(0.46))
-    const rainDarkStone = mix(stoneBase, stoneBase.mul(0.64), this.uWetness.mul(0.68))
-    const stoneWithWet = mix(rainDarkStone, wetStone, wetPierMask.mul(0.95))
-
     const stoneSnowTop = smoothstep(float(0.68), float(0.92), normalWorld.y)
       .mul(this.uGlobalSnowBoost)
       .mul(float(1.0).sub(wetPierMask))
       .mul(0.84)
-    this.viaductStoneMat.colorNode = mix(stoneWithWet, color('#e6eef6'), stoneSnowTop)
+    this.viaductStoneMat.colorNode = Fn(() => {
+      const grounded = applyWallGroundAndEaveAo(stoneBase, {
+        heightAboveBase: pierAboveWater.max(float(0.0)),
+        normalY: normalWorld.y,
+        uWetness: this.uWetness,
+        tilePitchM: 10.0,
+        baseDarken: 0.30,
+        baseDesat: 0.26,
+        overhangDarken: 0.34,
+        tonalAmp: 0.14
+      }).toVar()
+      const rainDark = applyWeatherWetnessAlbedo(grounded, {
+        uWetness: this.uWetness,
+        snowMask: stoneSnowTop,
+        sheenNoise: stoneGrain,
+        darkenStrength: 0.30
+      })
+      const wetStone = mix(grounded.mul(0.34), color('#182824'), algaeBand.mul(0.46))
+      const withWaterline = mix(rainDark, wetStone, wetPierMask.mul(0.95))
+      return mix(withWaterline, color('#e6eef6'), stoneSnowTop)
+    })()
     const stoneTexRough = stoneRoughMap ? texture(stoneRoughMap, stoneUv).r : float(0.86)
-    const rainStoneRough = mix(stoneTexRough, float(0.20), this.uWetness.mul(0.88))
-    this.viaductStoneMat.roughnessNode = mix(
-      mix(rainStoneRough, float(0.68), stoneSnowTop),
-      float(0.14),
-      wetPierMask.mul(0.95)
-    )
+    this.viaductStoneMat.roughnessNode = Fn(() => {
+      const rainStoneRough = applyWeatherWetnessRoughness(stoneTexRough, {
+        uWetness: this.uWetness,
+        snowMask: stoneSnowTop,
+        sheenNoise: stoneGrain,
+        wetRoughMin: 0.14,
+        wetRoughMax: 0.26
+      })
+      return mix(
+        mix(rainStoneRough, float(0.68), stoneSnowTop),
+        float(0.12),
+        wetPierMask.mul(0.95)
+      )
+    })()
     this.viaductStoneMat.emissiveNode = buildTrainWindowSpill(6.5, 0.48)
 
     this.catenarySteelMat = new THREE.MeshStandardNodeMaterial({
@@ -2537,7 +2563,7 @@ export class WorldStreamer {
         midSample.bridgeVariant === 'cable-stayed'
           ? buildCableStayedBridge(samples, this.structureMats, this.assets)
           : midSample.bridgeVariant === 'box-girder'
-            ? buildBoxGirderBridge(samples, (this.boxGirderMat ??= createBoxGirderMaterial()), DOUBLE_TRACK_CENTER_LAT_M)
+            ? buildBoxGirderBridge(samples, (this.boxGirderMat ??= createBoxGirderMaterial(this.uWetness)), DOUBLE_TRACK_CENTER_LAT_M)
             : midSample.bridgeVariant === 'steel-truss'
             ? buildSteelTrussBridge(samples, this.structureMats)
             : this.buildViaductAssembly(samples)

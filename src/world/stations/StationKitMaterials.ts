@@ -11,6 +11,7 @@ import { yardGroundColor, yardGroundShare } from './yardGround'
 import { trainWindowSpillNode } from '../trainWindowSpill'
 import type { ActiveRoadSplat } from './roadSplat'
 import { worldXZ } from '../../core/worldAnchor'
+import { buildWallGroundAndEaveAo, buildWeatherWetnessAlbedo, buildWeatherWetnessRoughness } from '../surfaceShading'
 
 type Node = any
 
@@ -253,10 +254,9 @@ export function createStationKitMaterials(
   const fascia = isShop.mul(step(3.4, yb)).mul(step(yb, 4.0))
   const sill = allowed.mul(float(1).sub(isGlass)).mul(float(1).sub(isShop)).mul(step(cu.abs(), wHalf.add(0.07))).mul(step(wl.sub(0.09), cy)).mul(step(cy, wl))
   const underSill = allowed.mul(float(1).sub(isGlass)).mul(step(cu.abs(), wHalf.add(0.05))).mul(smoothstep(wl.sub(1.6), wl.sub(0.1), cy)).mul(step(cy, wl.sub(0.09)))
-  const grime = float(1).sub(smoothstep(0, 2.8, yb)).mul(0.22)
-    .add(smoothstep(0.5, 0.85, streakN).mul(0.2))
-    .add(underSill.mul(smoothstep(0.35, 0.75, streakN).mul(0.25).add(0.08)))
-    .add(blotch.sub(0.5).mul(0.16))
+  const grime = smoothstep(0.5, 0.85, streakN).mul(0.18)
+    .add(underSill.mul(smoothstep(0.35, 0.75, streakN).mul(0.24).add(0.08)))
+    .add(blotch.sub(0.5).mul(0.14))
     .mul(facadeOn.max(isPlain)).mul(float(1).sub(isGlass.mul(0.7)))
   const uBrickShare = uniform(0)
   ;(uBrickShare as unknown as { onObjectUpdate: (fn: (frame: { object?: THREE.Object3D }, self: THREE.UniformNode<'float', number>) => void) => unknown }).onObjectUpdate(({ object }, self) => {
@@ -316,8 +316,10 @@ export function createStationKitMaterials(
   const roofAlb = mix(flatAlb, mix(tileAlb, base.mul(0.95), farFade), pitched)
   const snowTop = smoothstep(0.55, 0.9, n.y).mul(activeSnowMask).mul(isRoof)
 
-  // Flatten the 14-stage facade wall/roof albedo chain inside a TSL Fn() stack so Three.js Node.build()
+  // Flatten the facade wall/roof albedo chain inside a TSL Fn() stack so Three.js Node.build()
   // stays O(1) depth and avoids exponential Node.traverse() visits on iOS JavaScriptCore.
+  const facadeWallAoMask = facadeOn.max(isPlain).mul(float(1).sub(isGlass.mul(0.75)))
+  const facadeEaveMask = isWall.mul(vertical).mul(step(3.5, wallH))
   const albedo = Fn(() => {
     const wallAlb = base.mul(plaster).toVar()
     wallAlb.assign(mix(wallAlb, mix(wallAlb.mul(0.76), wallAlb.mul(float(0.95).add(grain.r.mul(0.1))), brickMortar), isBrick.mul(brickVis).mul(0.65)))
@@ -333,22 +335,74 @@ export function createStationKitMaterials(
     wallAlb.assign(mix(wallAlb, color('#5c6670'), curtainRib.mul(0.28).mul(float(1).sub(farFade))))
     wallAlb.assign(mix(wallAlb, base.mul(0.5), isGlass.mul(float(1).sub(inOpen))))
     wallAlb.assign(wallAlb.mul(float(1).sub(grime)))
+    wallAlb.assign(buildWallGroundAndEaveAo(wallAlb, {
+      heightAboveBase: yb,
+      distanceBelowEave: yt,
+      normalY: n.y,
+      wallMask: facadeWallAoMask,
+      eaveMask: facadeEaveMask,
+      seed: style,
+      uWetness,
+      tilePitchM: 18.0,
+      baseDarken: 0.28,
+      baseDesat: 0.26,
+      eaveDarken: 0.18,
+      overhangDarken: 0.30,
+      tonalAmp: 0.13
+    }))
+    wallAlb.assign(buildWeatherWetnessAlbedo(wallAlb, {
+      uWetness,
+      surfaceMask: facadeWallAoMask,
+      sheenNoise: blotch,
+      darkenStrength: 0.20
+    }))
     const alb = mix(wallAlb, frameCol, frame).toVar()
     alb.assign(mix(alb, wallAlb.mul(0.72), reveal))
     alb.assign(mix(alb, color('#0b0e11'), pane))
     alb.assign(mix(alb, mix(wallAlb, color('#2a333a'), cover.mul(0.8)), farFade))
-    const out = mix(base.mul(float(0.9).add(grain.g.mul(0.2))), alb, facadeOn.max(isPlain)).toVar()
-    out.assign(mix(out, roofAlb, isRoof))
+    const plainBase = buildWallGroundAndEaveAo(base.mul(float(0.9).add(grain.g.mul(0.2))), {
+      heightAboveBase: yb,
+      normalY: n.y,
+      seed: style,
+      uWetness,
+      tilePitchM: 18.0,
+      baseDarken: 0.26,
+      baseDesat: 0.24,
+      overhangDarken: 0.30,
+      tonalAmp: 0.11
+    })
+    const out = mix(plainBase, alb, facadeOn.max(isPlain)).toVar()
+    const wetRoofAlb = buildWeatherWetnessAlbedo(roofAlb, {
+      uWetness,
+      snowMask: snowTop,
+      sheenNoise: roofGrain,
+      darkenStrength: 0.32
+    })
+    out.assign(mix(out, wetRoofAlb, isRoof))
     out.assign(mix(out, color('#eef2f6'), snowTop.mul(0.85)))
     return out
   })()
 
-  const wet = uWetness.mul(0.6)
-  const wallRough = float(0.8).add(grain.r.mul(0.16)).sub(cornice.mul(0.1)).sub(sill.mul(0.15))
+  const wallRough = float(0.82).add(grain.r.mul(0.14)).sub(cornice.mul(0.1)).sub(sill.mul(0.15))
   const roughness = Fn(() => {
-    const r = mix(mix(wallRough, float(0.45), frame), float(0.06), pane).toVar()
-    r.assign(mix(r, mix(float(0.88).add(grain.b.mul(0.1)), mix(float(0.55), float(0.72), isTile).add(gap.mul(0.2)), pitched), isRoof))
-    r.assign(mix(r, float(0.3), wet.mul(float(1).sub(pane))))
+    const dryWallR = mix(mix(wallRough, float(0.45), frame), float(0.06), pane).toVar()
+    const wallR = buildWeatherWetnessRoughness(dryWallR, {
+      uWetness,
+      surfaceMask: float(1).sub(pane),
+      sheenNoise: blotch,
+      wetRoughMin: 0.22,
+      wetRoughMax: 0.38
+    }).toVar()
+    const dryRoofR = mix(float(0.88).add(grain.b.mul(0.1)), mix(float(0.62), float(0.76), isTile).add(gap.mul(0.16)), pitched).toVar()
+    const wetRoofR = buildWeatherWetnessRoughness(dryRoofR, {
+      uWetness,
+      snowMask: snowTop,
+      sheenNoise: roofGrain,
+      wetRoughMin: 0.08,
+      wetRoughMax: 0.20
+    }).toVar()
+    const r = mix(wallR, wetRoofR, isRoof).toVar()
+    r.assign(mix(r, float(0.76), snowTop.mul(0.85)))
     return r
   })()
 
@@ -373,7 +427,10 @@ export function createStationKitMaterials(
   })()
 
   const farLit = cover.mul(step(0.55, hash3(cellX, storeyIdx, style))).mul(night).mul(farFade)
-  const emissive = glassEmit.mul(pane).mul(float(1).sub(farFade)).add(color('#ffcf8a').mul(farLit.mul(0.9)))
+  const roofWetDrive = smoothstep(float(0.18), float(0.82), uWetness).mul(isRoof).mul(float(1).sub(snowTop))
+  const roofWetFres = float(1).sub(V.y.abs().clamp(0, 1)).pow(3.2)
+  const roofWetSheen = mix(color('#283c58'), color('#8aa4c0'), uDaylight).mul(roofWetDrive.mul(roofWetFres).mul(float(0.06).add(roofGrain.mul(0.05))))
+  const emissive = glassEmit.mul(pane).mul(float(1).sub(farFade)).add(color('#ffcf8a').mul(farLit.mul(0.9))).add(roofWetSheen)
   const makeFacade = (name: string, mask: Node) => {
     const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.82, metalness: 0.0 })
     m.name = name
@@ -471,14 +528,11 @@ export function createStationKitMaterials(
   const asphalt = vec3(0.11, 0.113, 0.12).mul(float(0.82).add(roadNoise.g.mul(0.3))).mul(float(0.92).add(grit.mul(0.16))).mul(float(1).sub(tireTrack.mul(0.1)))
   const paverGrid = step(0.06, fract(p.x.mul(2))).mul(step(0.06, fract(p.z.mul(4))))
   const paverCol = mix(color('#6f6a62'), color('#8d877d'), roadNoise.a).mul(mix(float(0.7), float(1), paverGrid))
-  let streetCol: Node = mix(asphalt, paverCol, pavers)
-  streetCol = mix(streetCol, color('#6e3a33'), step(9.5, cls).mul(isStreet).mul(float(1).sub(isTrack)).mul(0.8))
-  // Two wheel ruts of gravel or earth, with grass between them and at the ragged edges.
   const rut = float(1).sub(smoothstep(0.3, 0.55, aAbs.sub(0.78).abs().add(roadNoise.b.sub(0.5).mul(0.35))))
   const gravel = mix(color('#8f8778'), color('#6b5a43'), isOneway).mul(float(0.72).add(grit.mul(0.5)))
   const verge = mix(color('#59642f'), color('#6f6a45'), roadNoise.g).mul(float(0.75).add(grit.mul(0.4)))
-  streetCol = mix(streetCol, mix(verge, gravel, mix(rut.max(step(aAbs, halfW.sub(0.35)).mul(0.62)), rut, isOneway)), isTrack)
-  streetCol = streetCol.mul(float(1).sub(gutter.mul(0.35)))
+  const bikeLaneMask = step(9.5, cls).mul(isStreet).mul(float(1).sub(isTrack)).mul(0.8)
+  const trackGravelW = mix(rut.max(step(aAbs, halfW.sub(0.35)).mul(0.62)), rut, isOneway)
   const paint = markLine.max(zebra).max(stopBar).mul(paintWear)
   const lineCol = mix(uLaneColour, uCentreColour, step(aAbs, 0.19).mul(float(1).sub(isOneway)))
   const paintCol = mix(mix(lineCol, uLaneColour, stopBar), uZebraColour, zebra).mul(float(0.8).add(grit.mul(0.25)))
@@ -608,17 +662,17 @@ export function createStationKitMaterials(
     .mul(mix(float(1.0), float(0.48), kitPuddleMask))
   const snowedGroundCol = mix(dampGroundCol, kitSnowCol, groundSnowAmt)
   const detailedGroundCol = mix(rawGroundLin, snowedGroundCol, isGroundPlane)
-  // Subtle weathering & aggregate grain on vertical bridge parapets, piers, girders & cable-stayed towers (0 extra textures).
+  // Subtle weathering, wall-base/overhang AO & tile variation on bridge parapets, piers, girders & soffits (0 extra textures).
   const isBridgeWall = isPlainGround.mul(vertical).mul(isNotRedBuffer)
+  const isBridgeSoffit = isPlainGround.mul(smoothstep(float(-0.12), float(-0.72), n.y)).mul(isNotRedBuffer)
   const bridgeStreak = texture(noiseTex, vec2(wXZ.x.add(wXZ.y).mul(0.18), p.y.mul(0.05))).g
-  const bridgeWallCol = rawGroundLin
+  const bridgeWallRaw = rawGroundLin
     .mul(float(0.88).add(aggrG.mul(0.18)).add(speckR.sub(0.5).mul(0.1)))
     .mul(float(1).sub(smoothstep(0.52, 0.86, bridgeStreak).mul(0.16)))
-  const detailedPlainCol = mix(detailedGroundCol, bridgeWallCol, isBridgeWall)
+  const bridgeWallMask = isBridgeWall.max(isBridgeSoffit)
 
   // Subtle winter snow dusting on plowed street gutters and rail ballast shoulders (zero change in warm/no-snow seasons).
   const streetSnowEdge = gutter.mul(0.55).add(kitMid.g.mul(0.16)).mul(activeSnowMask)
-  streetCol = mix(streetCol, kitSnowCol, streetSnowEdge.clamp(0.0, 0.72))
   const bedBaseCol = mix(mix(ballastCol, uSleeperColour, sleeperCov), color('#6b5d52'), railCov.min(1))
   const bedSnowAmt = shoulder.mul(0.55).add(float(1).sub(railCov.min(1)).mul(0.22)).mul(activeSnowMask)
   const bedCol = mix(bedBaseCol, kitSnowCol, bedSnowAmt.clamp(0.0, 0.65))
@@ -671,13 +725,47 @@ export function createStationKitMaterials(
   const stain = smoothstep(0.5, 0.8, edgeStreak.mul(0.6).add(edgeMacro.b.mul(0.4))).mul(0.45)
 
   road.colorNode = Fn(() => {
+    const bridgeAo = buildWallGroundAndEaveAo(bridgeWallRaw.toVar(), {
+      heightAboveBase: p.y.max(float(0)),
+      normalY: n.y,
+      wallMask: bridgeWallMask.toVar(),
+      uWetness,
+      tilePitchM: 10.0,
+      baseDarken: 0.30,
+      baseDesat: 0.28,
+      overhangDarken: 0.32,
+      tonalAmp: 0.11
+    }).toVar()
+    const bridgeWet = buildWeatherWetnessAlbedo(bridgeAo, {
+      uWetness,
+      sheenNoise: bridgeStreak,
+      darkenStrength: 0.26
+    }).toVar()
+    const detailedPlainCol = mix(detailedGroundCol, bridgeWet, bridgeWallMask).toVar()
     const yard = yardGroundShare(undefined, float(1).sub(isGrassPad).mul(PAVED_MORE_M)).mul(isGroundPlane).mul(float(1).sub(groundSnowAmt.mul(0.7))).toVar()
     const groundPadCol = mix(detailedPlainCol, yardGroundColor(yardGrain), yard).toVar()
     const groundWithShoulder = mix(groundPadCol, groundPadCol.mul(vec3(0.74, 0.73, 0.70)), splatShoulderMask.mul(0.5)).toVar()
-    const splatAsphaltCol = mix(asphalt.mul(0.84), vec3(0.16, 0.16, 0.155), splatMajorCenter.mul(0.24)).toVar()
+    const splatAsphaltBase = mix(asphalt.mul(0.84), vec3(0.16, 0.16, 0.155), splatMajorCenter.mul(0.24)).toVar()
+    const splatAsphaltCol = buildWeatherWetnessAlbedo(splatAsphaltBase, {
+      uWetness,
+      snowMask: activeSnowMask,
+      sheenNoise: roadNoise.b,
+      darkenStrength: 0.36
+    }).toVar()
     const out = mix(groundWithShoulder, mix(splatAsphaltCol, kitSnowCol, activeSnowMask.mul(0.55)), splatAsphaltMask).toVar()
 
-    out.assign(mix(out, mix(streetCol, paintCol, paint.mul(step(0.35, grit.add(0.4)))), streetish))
+    const sCol = mix(asphalt, paverCol, pavers).toVar()
+    sCol.assign(mix(sCol, color('#6e3a33'), bikeLaneMask))
+    sCol.assign(mix(sCol, mix(verge, gravel, trackGravelW), isTrack))
+    sCol.assign(sCol.mul(float(1).sub(gutter.mul(0.35))))
+    sCol.assign(buildWeatherWetnessAlbedo(sCol, {
+      uWetness,
+      snowMask: activeSnowMask,
+      sheenNoise: roadNoise.b,
+      darkenStrength: 0.36
+    }))
+    sCol.assign(mix(sCol, kitSnowCol, streetSnowEdge.clamp(0.0, 0.72)))
+    out.assign(mix(out, mix(sCol, paintCol, paint.mul(step(0.35, grit.add(0.4)))), streetish))
     out.assign(mix(out, bedCol, isBed))
 
     const rlGrain = texture(noiseTex, p.xz.mul(0.9).add(p.y.mul(2.3))).g
@@ -699,9 +787,25 @@ export function createStationKitMaterials(
     const ribCol = mix(rTint.xyz.mul(float(0.62).add(rib.mul(0.62))), vec3(0.16, 0.165, 0.17), ribPost)
     const leaf = texture(noiseTex, vec2(span.x.mul(0.9), span.y.mul(0.9))).b.mul(0.55).add(edgeGrain.r.mul(0.45))
     const hedgeCol = rTint.xyz.mul(vec3(0.42, 0.5, 0.36)).mul(float(0.35).add(leaf.mul(1.3))).mul(float(0.6).add(smoothstep(0, 1.2, span.y).mul(0.5)))
-    const foot = smoothstep(0.7, -0.2, span.y).mul(0.3)
-    const masonry = mix(stoneCol, castCol, isCast).mul(float(1).sub(stain)).mul(float(1).sub(foot))
-    const edgeCol = mix(mix(masonry, ribCol, isRib), hedgeCol, isHedge).mul(float(1).sub(uWetness.mul(0.3)))
+    const foot = smoothstep(1.8, 0.0, span.y).mul(0.28)
+    const masonryRaw = mix(stoneCol, castCol, isCast).mul(float(1).sub(stain)).mul(float(1).sub(foot)).toVar()
+    const masonry = buildWallGroundAndEaveAo(masonryRaw, {
+      heightAboveBase: span.y.max(float(0)),
+      normalY: n.y,
+      uWetness,
+      tilePitchM: 12.0,
+      baseDarken: 0.16,
+      baseDesat: 0.24,
+      overhangDarken: 0.26,
+      tonalAmp: 0.10
+    }).toVar()
+    const edgeRaw = mix(mix(masonry, ribCol, isRib), hedgeCol, isHedge).toVar()
+    const edgeCol = buildWeatherWetnessAlbedo(edgeRaw, {
+      uWetness,
+      snowMask: activeSnowMask,
+      sheenNoise: edgeMacro.g,
+      darkenStrength: 0.28
+    }).toVar()
     out.assign(mix(out, edgeCol, isEdge))
     return out
   })()
@@ -713,33 +817,65 @@ export function createStationKitMaterials(
       groundSnowAmt
     ).toVar()
     const out = mix(float(0.9), groundDryRough, isGroundPlane).toVar()
-    out.assign(mix(out, mix(float(0.86).add(roadNoise.r.mul(0.1)), float(0.62), paint), streetish.max(splatAsphaltMask)))
-    const effectiveRoadWet = uWetness.mul(float(1).sub(groundSnowAmt.mul(isGroundPlane).mul(0.85))).toVar()
-    out.assign(mix(out, float(0.045), kitPuddleMask))
-    out.assign(mix(out, float(0.22).add(roadNoise.b.mul(0.2)), effectiveRoadWet.mul(0.85)))
-    const edgeRough = mix(
-      mix(float(0.82).add(edgeGrain.r.mul(0.12)), float(0.80).add(edgeMacro.g.mul(0.12)).sub(stain.mul(0.1)), isCast),
-      mix(float(0.44).sub(uWetness.mul(0.16)), float(0.94), isHedge),
+    const isRoadSurf = streetish.max(splatAsphaltMask).toVar()
+    const streetDryRough = mix(float(0.88).add(roadNoise.r.mul(0.08)), float(0.62), paint).toVar()
+    out.assign(mix(out, streetDryRough, isRoadSurf))
+    const roadSnowGate = groundSnowAmt.mul(isGroundPlane).max(activeSnowMask.mul(isRoadSurf)).toVar()
+    const roadSheen = roadNoise.b.mul(0.6).add(kitMid.a.mul(0.4)).toVar()
+    const roadWetRough = buildWeatherWetnessRoughness(out, {
+      uWetness,
+      snowMask: roadSnowGate,
+      sheenNoise: roadSheen,
+      wetRoughMin: 0.06,
+      wetRoughMax: 0.18
+    }).toVar()
+    const groundWetRough = buildWeatherWetnessRoughness(out, {
+      uWetness,
+      snowMask: groundSnowAmt.mul(isGroundPlane).toVar(),
+      sheenNoise: kitMid.a,
+      wetRoughMin: 0.16,
+      wetRoughMax: 0.30
+    }).toVar()
+    out.assign(mix(groundWetRough, roadWetRough, isRoadSurf))
+    out.assign(mix(out, float(0.04), kitPuddleMask))
+    const edgeDryRough = mix(
+      mix(float(0.84).add(edgeGrain.r.mul(0.10)), float(0.82).add(edgeMacro.g.mul(0.10)).sub(stain.mul(0.1)), isCast),
+      mix(float(0.44), float(0.94), isHedge),
       isRib.max(isHedge)
-    )
+    ).toVar()
+    const edgeRough = buildWeatherWetnessRoughness(edgeDryRough, {
+      uWetness,
+      snowMask: activeSnowMask,
+      surfaceMask: float(1).sub(isHedge).toVar(),
+      sheenNoise: edgeMacro.g,
+      wetRoughMin: 0.18,
+      wetRoughMax: 0.30
+    }).toVar()
     out.assign(mix(out, edgeRough, isEdge))
     out.assign(mix(out, float(0.85).sub(uWetness.mul(0.35)), isSteel))
     out.assign(mix(out, mix(float(0.26), float(0.12), uWetness), isHead))
     return out
   })()
   road.metalnessNode = isHead.mul(0.85).max(isRib.mul(0.34))
-  const bareBump = float(1).sub(groundSnowAmt.mul(0.7)).mul(aggrFade.mul(0.24).add(microFade.mul(0.14)))
-  const snowBump = groundSnowAmt.mul(0.14)
-  const gBumpX = kitAggr.g.sub(0.5).add(kitSpeckle.r.sub(0.5).mul(microFade)).mul(bareBump)
-    .add(kitMid.g.sub(0.5).mul(snowBump))
-    .mul(isGroundPlane)
-  const gBumpZ = kitAggr.a.sub(0.5).add(kitSpeckle.g.sub(0.5).mul(microFade)).mul(bareBump)
-    .add(snowDriftBand.sub(0.5).mul(snowBump))
-    .mul(isGroundPlane)
-  const stonesBare = float(1).sub(sleeperCov).mul(float(1).sub(railCov.min(1))).mul(float(1).sub(activeSnowMask.mul(0.5)))
-  const bedN = planarXzNormalWorld(bedStones.normalTS, mix(vec3(0, 1, 0), n, isBed), stonesBare.mul(BALLAST_BUMP))
-  road.normalNode = transformNormalToView(mix(n.add(vec3(gBumpX, float(0), gBumpZ)), bedN, isBed).normalize())
-  road.emissiveNode = trainWindowSpillNode(8.0, 0.40)
+  road.normalNode = Fn(() => {
+    const bareBump = float(1).sub(groundSnowAmt.mul(0.7)).mul(aggrFade.mul(0.24).add(microFade.mul(0.14))).toVar()
+    const snowBump = groundSnowAmt.mul(0.14).toVar()
+    const gBumpX = kitAggr.g.sub(0.5).add(kitSpeckle.r.sub(0.5).mul(microFade)).mul(bareBump)
+      .add(kitMid.g.sub(0.5).mul(snowBump))
+      .mul(isGroundPlane).toVar()
+    const gBumpZ = kitAggr.a.sub(0.5).add(kitSpeckle.g.sub(0.5).mul(microFade)).mul(bareBump)
+      .add(snowDriftBand.sub(0.5).mul(snowBump))
+      .mul(isGroundPlane).toVar()
+    const stonesBare = float(1).sub(sleeperCov).mul(float(1).sub(railCov.min(1))).mul(float(1).sub(activeSnowMask.mul(0.5))).toVar()
+    const bedN = planarXzNormalWorld(bedStones.normalTS, mix(vec3(0, 1, 0), n, isBed), stonesBare.mul(BALLAST_BUMP)).toVar()
+    return transformNormalToView(mix(n.add(vec3(gBumpX, float(0), gBumpZ)), bedN, isBed).normalize())
+  })()
+  const wetRoadDrive = smoothstep(float(0.18), float(0.82), uWetness).mul(float(1).sub(activeSnowMask.mul(0.85)))
+  const wetStreetFres = float(1).sub(V.y.abs().clamp(0, 1)).pow(3.0)
+  const wetStreetPool = sin(rAlong.mul(Math.PI / 14.0)).abs().pow(2.4).mul(smoothstep(halfW.add(0.5), halfW.mul(0.15), aAbs))
+  const wetStreetGlow = color('#ffbc68').mul(wetStreetPool.mul(night).mul(0.16)).add(mix(color('#2a4262'), color('#8ca6c2'), uDaylight).mul(wetStreetFres.mul(0.12)))
+  const wetStreetSheen = wetStreetGlow.mul(wetRoadDrive).mul(streetish.max(splatAsphaltMask)).mul(float(0.55).add(roadNoise.b.mul(0.65)))
+  road.emissiveNode = trainWindowSpillNode(8.0, 0.42).mul(float(0.9).add(uWetness.mul(0.55))).add(wetStreetSheen)
   const props = new THREE.MeshStandardNodeMaterial({ roughness: 0.5, metalness: 0.2 })
   props.name = 'StationKitStreetProps'
   const propGrain = texture(noiseTex, worldXZ().mul(0.7).add(positionWorld.y)).g

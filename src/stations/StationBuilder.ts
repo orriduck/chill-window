@@ -22,6 +22,7 @@ import {
 } from 'three/tsl'
 import { tslFbm3 } from '../core/tslNoise'
 import { trainWindowSpillNode } from '../world/trainWindowSpill'
+import { applyWallGroundAndEaveAo, applyWeatherWetnessAlbedo, applyWeatherWetnessRoughness } from '../world/surfaceShading'
 import type { StationPhase } from '../store/trainStore'
 import type { AssetRegistry, ModelKey } from '../core/Assets'
 import { trackMaterials } from '../world/trackGeometry'
@@ -1203,10 +1204,31 @@ export class StationManager {
     const stBase = ashlarTex
       ? texture(ashlarTex, stUv).rgb.mul(color('#b4bcc6'))
       : color('#7e8792')
-    const stWetBase = mix(stBase, stBase.mul(0.58), this.uWetness.mul(0.75))
     const stFrostEffective = stTopFrost.mul(this.uSnowCover)
+    const stGrounded = applyWallGroundAndEaveAo(stBase, {
+      heightAboveBase: metricLocal.y.max(float(0.0)),
+      normalY: normalLocal.y,
+      uWetness: this.uWetness,
+      tilePitchM: 12.0,
+      baseDarken: 0.26,
+      baseDesat: 0.24,
+      overhangDarken: 0.28,
+      tonalAmp: 0.11
+    })
+    const stWetBase = applyWeatherWetnessAlbedo(stGrounded, {
+      uWetness: this.uWetness,
+      snowMask: stFrostEffective,
+      sheenNoise: stFrostNoise,
+      darkenStrength: 0.30
+    })
     this.stoneMat.colorNode = mix(stWetBase, color('#d9e6f3'), stFrostEffective.mul(0.62))
-    const stWetRough = mix(float(0.84), float(0.18), this.uWetness.mul(0.90))
+    const stWetRough = applyWeatherWetnessRoughness(float(0.86), {
+      uWetness: this.uWetness,
+      snowMask: stFrostEffective,
+      sheenNoise: stFrostNoise,
+      wetRoughMin: 0.14,
+      wetRoughMax: 0.26
+    })
     this.stoneMat.roughnessNode = mix(stWetRough, float(0.24), stFrostEffective.mul(0.85))
 
     this.safetyYellowMat = new THREE.MeshStandardNodeMaterial({
@@ -1250,8 +1272,25 @@ export class StationManager {
     const limeBase = concretePbr.albedo
       ? texture(webp!.archConcrete.albedo, uv().mul(0.35)).rgb.mul(color('#ded4bf'))
       : color('#cfc4b0')
-    this.limestoneMat.colorNode = mix(limeBase, limeBase.mul(0.68), this.uWetness.mul(0.62))
-    this.limestoneMat.roughnessNode = mix(float(0.76), float(0.24), this.uWetness.mul(0.80))
+    const limeAo = applyWallGroundAndEaveAo(limeBase, {
+      heightAboveBase: metricLocal.y.max(float(0.0)),
+      normalY: normalLocal.y,
+      uWetness: this.uWetness,
+      tilePitchM: 14.0,
+      baseDarken: 0.26,
+      baseDesat: 0.24,
+      overhangDarken: 0.28,
+      tonalAmp: 0.11
+    })
+    this.limestoneMat.colorNode = applyWeatherWetnessAlbedo(limeAo, {
+      uWetness: this.uWetness,
+      darkenStrength: 0.24
+    })
+    this.limestoneMat.roughnessNode = applyWeatherWetnessRoughness(float(0.82), {
+      uWetness: this.uWetness,
+      wetRoughMin: 0.18,
+      wetRoughMax: 0.30
+    })
 
     // Contemporary Architectural Board-Formed Concrete (NYC / Arctic Terminal) + world-anchored rain puddles & canopy pools
     this.concreteArchMat = new THREE.MeshStandardNodeMaterial({
@@ -1359,10 +1398,23 @@ export class StationManager {
       roughness: 0.74,
       metalness: 0.0
     })
-    const slateBase = mix(color('#3b444e'), color('#232b34'), this.uWetness.mul(0.60))
     const snowThaw = smoothstep(float(0.20), float(0.58), this.uSnowCover)
+    const slateBase = applyWeatherWetnessAlbedo(color('#3b444e'), {
+      uWetness: this.uWetness,
+      snowMask: snowThaw,
+      darkenStrength: 0.34
+    })
     this.roofSnowMat.colorNode = mix(slateBase, color('#edf3f9'), snowThaw)
-    this.roofSnowMat.roughnessNode = mix(mix(float(0.66), float(0.20), this.uWetness.mul(0.85)), float(0.74), snowThaw)
+    this.roofSnowMat.roughnessNode = mix(
+      applyWeatherWetnessRoughness(float(0.74), {
+        uWetness: this.uWetness,
+        snowMask: snowThaw,
+        wetRoughMin: 0.09,
+        wetRoughMax: 0.20
+      }),
+      float(0.74),
+      snowThaw
+    )
 
     this.glassCanopyMat = new THREE.MeshStandardNodeMaterial({
       color: '#a8c4da',
@@ -1383,6 +1435,15 @@ export class StationManager {
       metalness: 0.80
     })
     this.roadMat = new THREE.MeshStandardNodeMaterial({ color: '#454c54', roughness: 0.92, metalness: 0.02 })
+    this.roadMat.colorNode = applyWeatherWetnessAlbedo(color('#454c54'), {
+      uWetness: this.uWetness,
+      darkenStrength: 0.36
+    })
+    this.roadMat.roughnessNode = applyWeatherWetnessRoughness(float(0.90), {
+      uWetness: this.uWetness,
+      wetRoughMin: 0.07,
+      wetRoughMax: 0.18
+    })
     this.swissRedMat = new THREE.MeshStandardNodeMaterial({ color: '#c81d25', roughness: 0.36, metalness: 0.14 })
     this.sapporoBoardTex = createSapporoDepartureBoardTexture()
     this.sapporoBoardMat = new THREE.MeshStandardNodeMaterial({
@@ -1452,8 +1513,8 @@ export class StationManager {
     ]
 
     // Regional urban facade palettes (Europe / Americas / East Asia / Silk Road) & insulated Arctic transit panels
-    const makeUrbanMat = (hex: string, rough = 0.84) =>
-      new THREE.MeshStandardNodeMaterial({
+    const makeUrbanMat = (hex: string, rough = 0.84, idx = 0) => {
+      const m = new THREE.MeshStandardNodeMaterial({
         color: hex,
         map: concretePbr.albedo ?? null,
         normalMap: concretePbr.normal ?? null,
@@ -1462,11 +1523,33 @@ export class StationManager {
         roughness: rough,
         metalness: 0.04
       })
+      const uTex = concretePbr.albedo ? texture(webp!.archConcrete.albedo, metricWallUv(0.24, 0.26)).rgb.mul(color(hex)) : color(hex)
+      m.colorNode = applyWeatherWetnessAlbedo(
+        applyWallGroundAndEaveAo(uTex, {
+          heightAboveBase: metricLocal.y.max(float(0.0)),
+          normalY: normalLocal.y,
+          seed: float(idx + 2),
+          uWetness: this.uWetness,
+          tilePitchM: 16.0,
+          baseDarken: 0.26,
+          baseDesat: 0.24,
+          overhangDarken: 0.28,
+          tonalAmp: 0.12
+        }),
+        { uWetness: this.uWetness, darkenStrength: 0.22 }
+      )
+      m.roughnessNode = applyWeatherWetnessRoughness(float(rough), {
+        uWetness: this.uWetness,
+        wetRoughMin: 0.20,
+        wetRoughMax: 0.34
+      })
+      return m
+    }
     this.urbanRegionalMats = [
-      makeUrbanMat('#c9baa3', 0.85), // Europe: warm historic sandstone/limestone
-      makeUrbanMat('#8b786c', 0.86), // Americas: brick-slate metropolitan brownstone
-      makeUrbanMat('#cfd6dd', 0.78), // East Asia: pale architectural mineral concrete
-      makeUrbanMat('#cea97c', 0.88) // Silk Road / Anatolia: sun-warmed ochre plaster
+      makeUrbanMat('#c9baa3', 0.85, 0), // Europe: warm historic sandstone/limestone
+      makeUrbanMat('#8b786c', 0.86, 1), // Americas: brick-slate metropolitan brownstone
+      makeUrbanMat('#cfd6dd', 0.78, 2), // East Asia: pale architectural mineral concrete
+      makeUrbanMat('#cea97c', 0.88, 3) // Silk Road / Anatolia: sun-warmed ochre plaster
     ]
     this.arcticPanelMat = new THREE.MeshStandardNodeMaterial({
       color: '#46586a',
@@ -1517,8 +1600,25 @@ export class StationManager {
     const hsTex = webp?.archConcrete.albedo ?? webp?.ashlarStone.albedo ?? null
     const hsGrain = hsTex ? mix(texture(hsTex, hsUv).rgb, color('#ffffff').rgb, float(0.32)) : color('#e8e2d6').rgb
     const hsBase = hsGrain.mul(vertexColor().rgb).mul(color('#f2e6cf').rgb)
-    this.heroSandstoneMat.colorNode = mix(hsBase, hsBase.mul(0.68), this.uWetness.mul(0.55))
-    this.heroSandstoneMat.roughnessNode = mix(float(0.84), float(0.32), this.uWetness.mul(0.75))
+    const hsAo = applyWallGroundAndEaveAo(hsBase, {
+      heightAboveBase: metricLocal.y.max(float(0.0)),
+      normalY: normalLocal.y,
+      uWetness: this.uWetness,
+      tilePitchM: 14.0,
+      baseDarken: 0.24,
+      baseDesat: 0.22,
+      overhangDarken: 0.28,
+      tonalAmp: 0.09
+    })
+    this.heroSandstoneMat.colorNode = applyWeatherWetnessAlbedo(hsAo, {
+      uWetness: this.uWetness,
+      darkenStrength: 0.26
+    })
+    this.heroSandstoneMat.roughnessNode = applyWeatherWetnessRoughness(float(0.84), {
+      uWetness: this.uWetness,
+      wetRoughMin: 0.18,
+      wetRoughMax: 0.30
+    })
 
     // 1b. Neutral vertex-colored architectural concrete & pale granite (Tier 2 regional headhouses & platform coping)
     this.heroConcreteMat = new THREE.MeshStandardNodeMaterial({
@@ -1576,11 +1676,19 @@ export class StationManager {
       metalness: 0.14
     })
     const hSlateNoise = tslFbm3(metricLocal.xz.mul(0.35))
-    const hSlateBase = mix(color('#434d5a'), color('#28313b'), this.uWetness.mul(0.55)).mul(
-      mix(float(0.88), float(1.10), hSlateNoise)
+    const hSlateSnow = smoothstep(float(0.30), float(0.72), this.uSnowCover).mul(0.34)
+    const hSlateBase = applyWeatherWetnessAlbedo(
+      color('#434d5a').mul(mix(float(0.88), float(1.10), hSlateNoise)),
+      { uWetness: this.uWetness, snowMask: hSlateSnow, sheenNoise: hSlateNoise, darkenStrength: 0.34 }
     )
-    this.heroSlateMat.colorNode = mix(hSlateBase, color('#d6e1ec'), smoothstep(float(0.30), float(0.72), this.uSnowCover).mul(0.34))
-    this.heroSlateMat.roughnessNode = mix(float(0.66), float(0.24), this.uWetness.mul(0.82))
+    this.heroSlateMat.colorNode = mix(hSlateBase, color('#d6e1ec'), hSlateSnow)
+    this.heroSlateMat.roughnessNode = applyWeatherWetnessRoughness(float(0.72), {
+      uWetness: this.uWetness,
+      snowMask: hSlateSnow,
+      sheenNoise: hSlateNoise,
+      wetRoughMin: 0.09,
+      wetRoughMax: 0.20
+    })
 
     // 4. Crisp SBB white tactile safety strip & buffer beam stripes
     this.heroTactileMat = new THREE.MeshStandardNodeMaterial({
@@ -3033,7 +3141,6 @@ export class StationManager {
       for (const bz of benchZs) {
         const benchAnchor = new THREE.Group()
         benchAnchor.position.set(canopyColX + sideSign * 0.55, PLATFORM_TOP_Y, bz)
-        benchAnchor.userData.contactAoFootprint = { width: 1.15, depth: 2.65, yOffset: 0.03 }
         group.add(benchAnchor)
         if (this.assets && this.assets.hasModel('station-bench')) {
           const b = this.assets.cloneModel('station-bench', { cloneMaterials: false })
@@ -3047,7 +3154,6 @@ export class StationManager {
       if (desc.stationTier !== 'halt') {
         const cartAnchor = new THREE.Group()
         cartAnchor.position.set(canopyColX + sideSign * 0.35, PLATFORM_TOP_Y, 1.8)
-        cartAnchor.userData.contactAoFootprint = { width: 1.35, depth: 2.0, yOffset: 0.03 }
         group.add(cartAnchor)
         if (this.assets && this.assets.hasModel('luggage-cart')) {
           const c = this.assets.cloneModel('luggage-cart', { cloneMaterials: false })
@@ -3064,7 +3170,6 @@ export class StationManager {
         const holder = new THREE.Group()
         holder.position.set(spec.localX, PLATFORM_TOP_Y, spec.localZ)
         holder.rotation.y = spec.baseYaw
-        holder.userData.contactAoFootprint = { width: 0.95, depth: 0.95, yOffset: 0.03 }
         group.add(holder)
       }
 
@@ -3074,7 +3179,6 @@ export class StationManager {
         const houseAnchor = new THREE.Group()
         houseAnchor.name = 'HeroStationHouse'
         houseAnchor.position.set(houseX, houseGroundY, -3.5)
-        houseAnchor.userData.contactAoFootprint = { width: 10.6, depth: 20.2, yOffset: 0.08 }
 
         if (desc.stationStyle === 'granite-terminal' && desc.stationTier === 'regional' && desc.settlementScale !== 'arctic-hub') {
           // Real-photo Granite Stone Regional Terminal (`03-bergen-stasjon.jpg`) with semicircular arched clock gable!
@@ -3162,11 +3266,6 @@ export class StationManager {
         cAnchor.position.set(vx, vy, vz)
         cAnchor.rotation.y = yaw
         cAnchor.scale.set(sc, scY, sc)
-        cAnchor.userData.contactAoFootprint = {
-          width: (job.isCityStation || isArcticHub ? 12.8 : 9.2) * sc,
-          depth: (job.isCityStation || isArcticHub ? 14.4 : 12.2) * sc,
-          yOffset: 0.08
-        }
 
         if (isArcticHub) {
           // Insulated Arctic steel-timber-glass transit modules instead of Swiss Alpine timber chalets!

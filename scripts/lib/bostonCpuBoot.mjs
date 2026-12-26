@@ -15,7 +15,6 @@ import { createEngineAudioController } from '../../src/audio/audioEntryControl'
 import { WorldStreamer } from '../../src/world/WorldStreamer'
 import { useTrainStore, loadPersistedJourneyProgress, savePersistedJourneyProgress } from '../../src/store/trainStore'
 import { Atmosphere } from '../../src/atmosphere/Atmosphere'
-import { ContactAOSystem } from '../../src/atmosphere/ContactAO'
 import { ValleyMistSystem } from '../../src/atmosphere/ValleyMist'
 import { stationPacks } from '../../src/world/stations/stationKits'
 
@@ -35,7 +34,6 @@ export async function boot(e) {
   const bootSnap = e.stationMotion.getSnapshot()
   const initial = { s: bootSnap.s, speed: bootSnap.speedMs, local: e.spline.bostonDeparture,
     station: bootSnap.currentStation?.stationId, next: bootSnap.nextStation.stationId }
-  e.contactAo = new ContactAOSystem()
   e.valleyMist = new ValleyMistSystem(e.spline)
   const w = e.worldStreamer = new WorldStreamer(e.spline, null, e.renderFoundation.uniforms)
   e.consist = new TrainConsist(e.assets)
