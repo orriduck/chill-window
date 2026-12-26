@@ -1,0 +1,171 @@
+{
+ "id": "toledo",
+ "generated": "2026-12-26",
+ "frame": {
+  "origin": [
+   41.6373608,
+   -83.5421015
+  ],
+  "travelBearingDeg": 107.9
+ },
+ "note": "Pictures with a known camera point and heading, in the track-local frame of osm/<id>.json. Links only; the scorer caches the images under .cache/ and never commits Google Earth.",
+ "sources": {
+  "panoramax": "empty",
+  "commons": "ok",
+  "manual": 0
+ },
+ "viewpoints": [
+  {
+   "id": "commons-173268879",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_Amtrak_station_(3).png",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/Toledo_Amtrak_station_%283%29.png/1280px-Toledo_Amtrak_station_%283%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2024-03-10",
+   "lat": 41.638183,
+   "lon": -83.541558,
+   "headingDeg": 186.70000000000005,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 102,
+   "serves": [
+    "street"
+   ],
+   "along": 14.9,
+   "left": 100.9,
+   "headingRelDeg": 79
+  },
+  {
+   "id": "commons-173268948",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_Amtrak_station_(8).png",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/Toledo_Amtrak_station_%288%29.png/1280px-Toledo_Amtrak_station_%288%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2024-03-10",
+   "lat": 41.638287,
+   "lon": -83.541663,
+   "headingDeg": 259.80999999999995,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 109,
+   "serves": [
+    "street"
+   ],
+   "along": 3,
+   "left": 109.2,
+   "headingRelDeg": 152
+  },
+  {
+   "id": "commons-173268917",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_Amtrak_station_(5).png",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Toledo_Amtrak_station_%285%29.png/1280px-Toledo_Amtrak_station_%285%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2024-03-10",
+   "lat": 41.638305,
+   "lon": -83.541655,
+   "headingDeg": 49.02999999999997,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 111,
+   "serves": [
+    "street"
+   ],
+   "along": 3,
+   "left": 111.3,
+   "headingRelDeg": -59
+  },
+  {
+   "id": "commons-173268937",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_Amtrak_station_(7).png",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/Toledo_Amtrak_station_%287%29.png/1280px-Toledo_Amtrak_station_%287%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2024-03-10",
+   "lat": 41.638313,
+   "lon": -83.541655,
+   "headingDeg": 218.11,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 112,
+   "serves": [
+    "street"
+   ],
+   "along": 2.8,
+   "left": 112.2,
+   "headingRelDeg": 110
+  },
+  {
+   "id": "commons-173268926",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_Amtrak_station_(6).png",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f5/Toledo_Amtrak_station_%286%29.png/1280px-Toledo_Amtrak_station_%286%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2024-03-10",
+   "lat": 41.638317,
+   "lon": -83.541633,
+   "headingDeg": 358.19000000000005,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 113,
+   "serves": [
+    "street"
+   ],
+   "along": 4.4,
+   "left": 113.1,
+   "headingRelDeg": -110
+  },
+  {
+   "id": "commons-173268846",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_Amtrak_station_(1).png",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Toledo_Amtrak_station_%281%29.png/1280px-Toledo_Amtrak_station_%281%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2024-03-10",
+   "lat": 41.63858,
+   "lon": -83.542083,
+   "headingDeg": 146.31,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 136,
+   "serves": [
+    "street"
+   ],
+   "along": -40.2,
+   "left": 129.5,
+   "headingRelDeg": 38
+  }
+ ],
+ "missing": [
+  {
+   "shot": "arrive",
+   "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+  },
+  {
+   "shot": "depart",
+   "how": "As arrive, for the departure side"
+  },
+  {
+   "shot": "exterior",
+   "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+  },
+  {
+   "shot": "skyline",
+   "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+  },
+  {
+   "shot": "aerial",
+   "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+  },
+  {
+   "shot": "horizon",
+   "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+  }
+ ]
+}

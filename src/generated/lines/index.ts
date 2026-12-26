@@ -249,6 +249,25 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     landmarks: () => import('./syracuse-albany/landmarks').then((m) => m.LANDMARKS)
   },
   {
+    id: 'toledo-cleveland',
+    from: 'toledo',
+    to: 'cleveland',
+    openSide: 0,
+    leadM: 0,
+    legM: 172021,
+    startLiftM: 176.9089,
+    loadProfile: () => import('./toledo-cleveland/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    arrive: { surveyM: 172021, fitM: [12000,158000], easeOutM: 0 },
+    scapeToM: 170400,
+    loadScape: () => import('./toledo-cleveland/scape').then((m) => ({ ...m.SCAPE, lakes: [[1600,170421,-6.3]] })),
+    loadCrossings: () => import('./toledo-cleveland/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./toledo-cleveland/rivers').then((m) => m.RIVERS),
+    towns: () => import('./toledo-cleveland/towns').then((m) => m.TOWNS),
+    looks: [[0,"new_england"]],
+    roads: () => import('./toledo-cleveland/roads').then((m) => m.ROADS),
+    landmarks: () => import('./toledo-cleveland/landmarks').then((m) => m.LANDMARKS)
+  },
+  {
     id: 'zurich-sargans',
     from: 'zurich-hb',
     to: 'sargans',

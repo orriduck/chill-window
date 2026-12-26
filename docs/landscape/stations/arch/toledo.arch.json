@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "id": "toledo",
+  "name": "Toledo",
+  "tier": "tier1-landmark",
+  "layout": "through",
+  "routeStationNumber": 152,
+  "travelBearingDeg": 107.9,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 4,
+  "realPlatformCount": 2,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 2,
+  "platformSurface": "concrete",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformHeightRealM": 0.45,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -156,
+    "alongMaxM": 92,
+    "leftMinM": -8.2,
+    "leftMaxM": 50
+  },
+  "excludeBoxes": [
+    {
+      "name": "mlk_plaza_headhouse",
+      "alongMin": -40,
+      "alongMax": 52,
+      "leftMin": 12.5,
+      "leftMax": 52
+    },
+    {
+      "name": "platform0",
+      "alongMin": -154,
+      "alongMax": 50,
+      "leftMin": -7.3,
+      "leftMax": -1.65
+    },
+    {
+      "name": "platform1",
+      "alongMin": -156,
+      "alongMax": 92,
+      "leftMin": 1.65,
+      "leftMax": 8.4
+    }
+  ],
+  "headhouse": {
+    "osmId": "way/430121151",
+    "architect": "Robert Crosbie (1950 Central Union Terminal / Martin Luther King Jr. Plaza)",
+    "inceptionYear": 1950,
+    "style": "1950 Streamline Moderne / Mid-Century Modern 4-story buff-brick terminal with continuous horizontal glass-block window ribbons, arched corrugated-metal vaulted glass-block concourse skybridge spanning above the tracks, verdigris/seafoam-green curved-bracket riveted steel butterfly platform canopies with industrial pendant lamps, and Amtrak platform signage",
+    "plinthDepthM": -2.4,
+    "eaveM": 16.4,
+    "roofTopM": 17.6,
+    "concourseClearanceM": 6.6
+  },
+  "signageAndFurniture": {
+    "operator": "Amtrak",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Toledo_Amtrak_station_(20).png",
+    "signPhotoRefSecondary": "https://commons.wikimedia.org/wiki/File:Toledo_Amtrak_Sign.JPG",
+    "signStyle": "amtrak-nec",
+    "trackLabels": [
+      "Track 1",
+      "Track 2"
+    ],
+    "verified": "photo"
+  }
+}

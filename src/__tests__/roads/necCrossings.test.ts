@@ -188,5 +188,28 @@ describe('Northeast Corridor and Maine coast rail-road crossings', () => {
         expect(y, `viaduct vertex at past=${past.toFixed(1)} must stay below local railY`).toBeLessThan(railYAt(past) - 0.5)
       }
     }
+
+    const withBridge = newAcc()
+    buildCrossing(withBridge, neponset, [neponset], {
+      world: (past, lat) => ({ x: lat, z: -past }),
+      railY: railYAt,
+      track2: () => TRACK2_M,
+      ground: () => -10,
+      anchor: { x: 0, y: 0, z: 0 },
+      dryM: -Infinity,
+      steelBridges: true
+    })
+    const suppressed = newAcc()
+    buildCrossing(suppressed, neponset, [neponset], {
+      world: (past, lat) => ({ x: lat, z: -past }),
+      railY: railYAt,
+      track2: () => TRACK2_M,
+      ground: () => -10,
+      anchor: { x: 0, y: 0, z: 0 },
+      dryM: -Infinity,
+      steelBridges: true,
+      skipLineBridge: true
+    })
+    expect(suppressed.pos.length).toBeLessThan(withBridge.pos.length)
   })
 })

@@ -584,7 +584,7 @@ export class LegTowns {
       }
       const rotY = Math.atan2(p.tangent.x, p.tangent.z) + THREE.MathUtils.degToRad(lm.yawDeg)
       void loadLandmarkTemplate(lm.url).then((template) => {
-        if (this.tiles.get(k) !== tile) return
+        if (this.tiles.get(k) !== tile && this.pendingTiles.get(k) !== tile) return
         const inst = template.clone(true)
         inst.name = `LegLandmark_${lm.id}`
         inst.userData.isLegLandmark = true
@@ -621,7 +621,10 @@ export class LegTowns {
       const { past } = c.points[c.mid]
       if (past < from || past >= from + TILE_M) continue
       yield
-      this.builder?.buildCrossing(streets, c, this.crossings, { world, railY, track2, ground, anchor, dryM: Math.max(dryM, lakeY(baseS + past)), steelBridges, electrified, stream: riverSpot(baseS + past, 0) ? undefined : stream })
+      const skipLineBridge = this.landmarks.some(
+        (lm) => lm.anchor === 'rail' && Math.abs(lm.lateralM) <= 5 && Math.abs(past - lm.past) <= lm.excludeAlongHalfM
+      )
+      this.builder?.buildCrossing(streets, c, this.crossings, { world, railY, track2, ground, anchor, dryM: Math.max(dryM, lakeY(baseS + past)), steelBridges, electrified, skipLineBridge, stream: riverSpot(baseS + past, 0) ? undefined : stream })
     }
     for (const m of this.mouths) {
       if (m.past < from || m.past >= from + TILE_M || (m.kind === 'stairs' && houses.some((h) => Math.hypot(h.past - m.past, h.lateralM - m.lat) < Math.max(h.lengthM, h.widthM) / 2 + STAIR_CLEAR_M))) continue

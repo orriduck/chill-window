@@ -106,6 +106,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'photo',
     note: 'ÖBB blue board with thin horizontal white divider, centered "Salzburg Hbf." and lower "← Südtiroler Platz" + Bahnsteig 4/5.'
   },
+  toledo: {
+    id: 'toledo',
+    style: 'amtrak-nec',
+    primary: 'Toledo, OH',
+    secondary: 'MARTIN LUTHER KING JR. PLAZA · AMTRAK',
+    trackTag: 'TRACK 1 / 2',
+    wayfinding: 'LAKE SHORE LIMITED',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Toledo_Amtrak_station_(20).png',
+    verified: 'photo',
+    note: 'Amtrak royal-blue/white "TOLEDO" / "Toledo, Ohio" platform nameplates verified against Wikimedia File:Toledo_Amtrak_station_(20).png & File:Toledo_Amtrak_Sign.JPG for 1950 Streamline Moderne Martin Luther King Jr. Plaza.'
+  },
   cleveland: {
     id: 'cleveland',
     style: 'amtrak-nec',

@@ -1,0 +1,107 @@
+{
+  "from": "toledo",
+  "to": "cleveland",
+  "legM": 172021,
+  "startLiftM": 176.9089,
+  "epsg": 32617,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "toledo",
+    "source": "terrarium",
+    "maxGrade": 10,
+    "via": [
+      [41.63234, -83.53008],
+      [41.56552, -83.42799],
+      [41.54434, -83.26538],
+      [41.51554, -82.96305],
+      [41.48818, -82.82229],
+      [41.47576, -82.81171],
+      [41.44063, -82.71867],
+      [41.38903, -82.55234],
+      [41.42107, -82.35667],
+      [41.37014, -82.09657],
+      [41.37631, -81.86431],
+      [41.49132, -81.72683],
+      [41.50022, -81.70853],
+      [41.5053241, -81.6961609]
+    ]
+  },
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "OpenStreetMap Lake Shore Limited / NS Chicago Line (Toledo to Cleveland)",
+    "reachM": 172021,
+    "kitCoverM": 0,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 250
+  },
+  "arrive": {
+    "surveyM": 172021,
+    "fitM": [12000, 158000],
+    "easeOutM": 0
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 1600,
+    "toM": 170421,
+    "box": [275000, 4573000, 455000, 4623000],
+    "stepM": 100,
+    "lakes": [
+      {
+        "names": ["Lake Erie"],
+        "levelM": 173.8,
+        "fromM": 1600,
+        "toM": 170421,
+        "overStopM": -6.3
+      }
+    ]
+  },
+  "towns": {
+    "fromM": 2000,
+    "toM": 170021,
+    "farLeftM": 850,
+    "farRightM": 850,
+    "buildingTags": true,
+    "looks": [[0, "new_england"]],
+    "riversFromM": 10500,
+    "riversToM": 161521,
+    "rivers": {
+      "Maumee River": 230.0,
+      "Crane Creek": 22.0,
+      "Toussaint Creek": 28.0,
+      "Portage River": 110.0,
+      "Mills Creek": 20.0,
+      "Pipe Creek": 16.0,
+      "Huron River": 95.0,
+      "Vermilion River": 120.0,
+      "West Branch Black River": 80.0,
+      "East Branch Black River": 65.0,
+      "West Branch Rocky River": 55.0,
+      "East Branch Rocky River": 85.0,
+      "Cuyahoga River": 100.0
+    }
+  },
+  "crossings": {
+    "source": "3dep",
+    "groundCredit": "USGS 3DEP 1 m, NAVD88",
+    "over": [[2100, 170021]],
+    "under": [[2100, 170021]],
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 2000,
+    "toM": 170021,
+    "widths": "mapped",
+    "tracksM": 150,
+    "skipDriveways": true,
+    "reachM": [[0, 500], [170021, 500]]
+  }
+}
