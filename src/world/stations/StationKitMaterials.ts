@@ -3,7 +3,7 @@ import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../../atmosphere/seasonalS
 import { BALLAST_BUMP, ballastSurface, bedSurfaceNode, sleeperCoverage } from '../trackBedPattern'
 import { SLEEPER_PATTERN_COLOUR } from '../trackGeometry'
 import { GROUND_PBR_SPECS, getLoadedGroundPbr, groundSurfaceNodes, planarXzNormalWorld } from '../../core/groundPbr'
-import { Fn, abs, attribute, cameraPosition, color, dot, float, floor, fract, fwidth, instanceIndex, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, positionLocal, positionWorld, screenCoordinate, sin, smoothstep, step, texture, time, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, abs, attribute, cameraPosition, color, dot, float, floor, fract, fwidth, instanceIndex, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, positionLocal, positionWorld, pow, screenCoordinate, sin, smoothstep, step, texture, time, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { getSharedTslNoiseTexture, tslFbm3 } from '../../core/tslNoise'
 import { INTERIOR_FACES, INTERIOR_VARIANTS, createFacadeInteriorAtlas } from './facadeInteriorAtlas'
 import { APARTMENT_VARIANTS, APARTMENT_MAX_LEVELS, FACADE_STYLES, ARCH_STYLE, EDGE_CONCRETE_CODE, EDGE_HEDGE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, PAD_EDGE_SPAN, RAIL_BED_CODE, RAIL_STEEL_CODE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
@@ -535,17 +535,26 @@ export function createStationKitMaterials(
   const isTrack = step(10.5, cls).mul(isStreet)
   const gutter = isStreet.mul(float(1).sub(isTrack)).mul(float(1).sub(isJunction)).mul(smoothstep(halfW.sub(0.5), halfW, aAbs))
   const pavers = isStreet.mul(step(6.5, cls)).mul(step(cls, 8.5))
+  const scans = getLoadedGroundPbr()
+  const asphaltScan = scans ? groundSurfaceNodes(scans.asphalt, worldXZ()) : null
+  const grassScan = scans ? groundSurfaceNodes(scans.grass, worldXZ()) : null
   const roadNoise = sampleHexRgba(noiseTex, p.xz.mul(0.055))
   const grit = texture(noiseTex, p.xz.mul(0.9)).g
-  // Subtle wheel-track polishing and paint wear (0 extra textures).
+  // Subtle wheel-track polishing and paint wear (real-scan asphalt_02 when loaded, procedural fallback in tests).
   const tireTrack = smoothstep(0.35, 0.0, aAbs.sub(laneW.mul(0.28)).abs()).add(smoothstep(0.35, 0.0, aAbs.sub(laneW.mul(0.72)).abs())).min(1)
   const paintWear = float(0.84).add(roadNoise.r.mul(0.2)).sub(tireTrack.mul(0.14)).clamp(0.52, 1.0)
-  const asphalt = vec3(0.11, 0.113, 0.12).mul(float(0.82).add(roadNoise.g.mul(0.3))).mul(float(0.92).add(grit.mul(0.16))).mul(float(1).sub(tireTrack.mul(0.1)))
+  const asphaltDetail = asphaltScan
+    ? pow(asphaltScan.detail.clamp(0.32, 2.4), vec3(1.38, 1.38, 1.38))
+    : vec3(1, 1, 1)
+  const asphalt = asphaltScan
+    ? vec3(0.084, 0.087, 0.094).mul(asphaltDetail).mul(float(0.86).add(roadNoise.g.mul(0.28))).mul(float(0.96).add(grit.mul(0.08))).mul(float(1).sub(tireTrack.mul(0.14)))
+    : vec3(0.11, 0.113, 0.12).mul(float(0.82).add(roadNoise.g.mul(0.3))).mul(float(0.92).add(grit.mul(0.16))).mul(float(1).sub(tireTrack.mul(0.1)))
   const paverGrid = step(0.06, fract(p.x.mul(2))).mul(step(0.06, fract(p.z.mul(4))))
   const paverCol = mix(color('#6f6a62'), color('#8d877d'), roadNoise.a).mul(mix(float(0.7), float(1), paverGrid))
   const rut = float(1).sub(smoothstep(0.3, 0.55, aAbs.sub(0.78).abs().add(roadNoise.b.sub(0.5).mul(0.35))))
   const gravel = mix(color('#8f8778'), color('#6b5a43'), isOneway).mul(float(0.72).add(grit.mul(0.5)))
-  const verge = mix(color('#59642f'), color('#6f6a45'), roadNoise.g).mul(float(0.75).add(grit.mul(0.4)))
+  const vergeBase = mix(color('#59642f'), color('#6f6a45'), roadNoise.g).mul(float(0.75).add(grit.mul(0.4)))
+  const verge = grassScan ? vergeBase.mul(grassScan.detail.clamp(0.52, 1.65)) : vergeBase
   const bikeLaneMask = step(9.5, cls).mul(isStreet).mul(float(1).sub(isTrack)).mul(0.8)
   const trackGravelW = mix(rut.max(step(aAbs, halfW.sub(0.35)).mul(0.62)), rut, isOneway)
   const paint = markLine.max(zebra).max(stopBar).mul(paintWear)
@@ -594,20 +603,22 @@ export function createStationKitMaterials(
   const speckR = mix(float(0.5), kitSpeckle.r, microFade)
   const speckG = mix(float(0.5), kitSpeckle.g, microFade)
 
-  const scans = getLoadedGroundPbr(), luma = vec3(0.2126, 0.7152, 0.0722)
+  const luma = vec3(0.2126, 0.7152, 0.0722)
+  // Reuse already-bound ballast scan at 3 m scale for yard gravel grain so StationKitRoad stays <= 15/16 fragment texture slots.
   const yardGrain = scans
-    ? mix(float(1), groundSurfaceNodes(scans.cess, worldXZ()).albedo.dot(luma).div(vec3(...GROUND_PBR_SPECS.cess.meanLinear).dot(luma)), float(1.6)).clamp(0.35, 2.2)
+    ? mix(float(1), groundSurfaceNodes(scans.ballast, worldXZ().mul(0.2)).albedo.dot(luma).div(vec3(...GROUND_PBR_SPECS.ballast.meanLinear).dot(luma)), float(1.4)).clamp(0.38, 2.1)
     : float(0.35).add(aggrG.mul(0.8)).add(kitSpeckle.r.mul(0.5))
   const rawGroundLin = rTint.xyz
 
-  // 1. Weathered concrete & compacted-gravel trackside paving aprons (eliminates flat beige slabs & 40 m checkerboards).
+  // 1. Weathered concrete & compacted-gravel trackside paving aprons (real aggregate grain + macro patina).
   const pavingUnified = mix(rawGroundLin, color('#78746c'), float(0.76))
   const pavingMineral = mix(color('#5c5851'), color('#8e8980'), kitMacro.g.mul(0.5).add(kitMid.g.mul(0.5)))
   const pavingBase = mix(pavingUnified, pavingMineral, float(0.65))
+  const pavingScanDetail = asphaltScan ? mix(float(1), asphaltDetail.dot(luma).clamp(0.58, 1.55), float(0.72)) : float(1)
   const pavingGrain = float(0.8).add(aggrG.mul(0.26)).add(speckR.sub(0.5).mul(0.26)).add(speckG.sub(0.5).mul(0.12))
   const pavingStain = smoothstep(0.48, 0.82, kitMid.b.mul(0.55).add(kitMacro.a.mul(0.45))).mul(0.32)
   const pavingCracks = smoothstep(0.62, 0.86, aggrB).mul(aggrFade).mul(0.22)
-  const pavingCol = pavingBase.mul(pavingGrain).mul(mix(float(1), yardGrain, 0.7)).mul(float(1).sub(pavingStain).sub(pavingCracks))
+  const pavingCol = pavingBase.mul(pavingGrain).mul(pavingScanDetail).mul(mix(float(1), yardGrain, 0.7)).mul(float(1).sub(pavingStain).sub(pavingCracks))
 
   // 2. Trackside yard ballast apron: crushed-granite speckle + rail corridor oil/soot staining.
   const ballastBase = mix(rawGroundLin, color('#524e48'), float(0.65))
@@ -615,18 +626,23 @@ export function createStationKitMaterials(
   const ballastOil = smoothstep(0.5, 0.8, kitMid.b.mul(0.6).add(kitMacro.a.mul(0.4))).mul(0.26)
   const ballastPadCol = (getLoadedGroundPbr() ? ballastSurface().albedo.mul(vec3(0.60, 0.62, 0.66)) : ballastBase.mul(ballastSpeck)).mul(float(1).sub(ballastOil))
 
-  // 3. Asphalt lots: weathered tarmac aggregate + macro mottling + tire/oil wear.
+  // 3. Asphalt lots: real-scan weathered tarmac aggregate + macro mottling + tire/oil wear.
   const lotBase = mix(rawGroundLin, color('#404245'), float(0.65))
   const lotGrain = float(0.8).add(kitMacro.g.mul(0.18)).add(aggrG.mul(0.16)).add(speckR.sub(0.5).mul(0.2))
   const lotWear = smoothstep(0.54, 0.82, kitMid.b.mul(0.55).add(kitMid.a.mul(0.45))).mul(0.26)
-  const lotCol = lotBase.mul(lotGrain).mul(float(1).sub(lotWear))
+  const lotCol = (asphaltScan
+    ? vec3(0.105, 0.108, 0.114).mul(asphaltDetail).mul(float(0.84).add(kitMacro.g.mul(0.24)))
+    : lotBase.mul(lotGrain)
+  ).mul(float(1).sub(lotWear))
 
-  // 4. Lawns / gardens / parks: organic dappled turf in warm seasons, dormant winter stubble under snow.
+  // 4. Lawns / gardens / parks: real-scan dappled meadow turf in warm seasons, dormant winter stubble under snow.
   const grassUnified = mix(rawGroundLin, color('#536138'), float(0.82))
   const grassMeadow = mix(color('#364724'), color('#746f3f'), kitMacro.g.mul(0.5).add(kitMid.a.mul(0.5)))
   const grassSoilPatch = smoothstep(0.62, 0.86, kitMid.b.mul(0.65).add(kitMacro.a.mul(0.35))).mul(0.32)
-  const grassSummer = mix(mix(grassUnified, grassMeadow, float(0.74)), color('#63543b'), grassSoilPatch)
-    .mul(float(0.82).add(aggrG.mul(0.26)).add(speckG.sub(0.5).mul(0.22)))
+  const grassSummerBase = mix(mix(grassUnified, grassMeadow, float(0.74)), color('#63543b'), grassSoilPatch)
+  const grassSummer = grassScan
+    ? mix(grassSummerBase, grassScan.albedo.mul(1.38), float(0.38)).mul(pow(grassScan.detail.clamp(0.32, 2.2), vec3(1.38, 1.38, 1.38))).mul(float(0.88).add(aggrG.mul(0.20)))
+    : grassSummerBase.mul(float(0.82).add(aggrG.mul(0.26)).add(speckG.sub(0.5).mul(0.22)))
   const grassDormant = mix(color('#585440'), color('#6e6850'), kitMid.g)
   const grassCol = mix(grassSummer, grassDormant, activeSnowMask.mul(0.8))
 
@@ -835,14 +851,23 @@ export function createStationKitMaterials(
   })
 
   road.roughnessNode = Fn(() => {
+    // Derive weathered asphalt micro-roughness directly from real-scan aggregate detail (bright stone = matte 0.94, dark binder = 0.66)
+    // to keep StationKitRoad strictly within the 16-texture WebGPU/WebGL2 per-stage sampler limit.
+    const asphaltBaseRough = asphaltScan
+      ? float(0.60).add(asphaltDetail.dot(luma).mul(0.24)).clamp(0.64, 0.96)
+      : float(0.88).add(roadNoise.r.mul(0.08))
     const groundDryRough = mix(
-      float(0.84).add(aggrG.mul(0.12)).sub(pavingStain.mul(0.35).mul(isPavingPad)),
+      mix(
+        float(0.84).add(aggrG.mul(0.12)).sub(pavingStain.mul(0.35).mul(isPavingPad)),
+        asphaltBaseRough,
+        isLotPad
+      ),
       mix(float(0.68), float(0.86), kitMacro.g.mul(0.5).add(aggrG.mul(0.5))),
       groundSnowAmt
     ).toVar()
     const out = mix(float(0.9), groundDryRough, isGroundPlane).toVar()
     const isRoadSurf = streetish.max(splatAsphaltMask).toVar()
-    const streetDryRough = mix(float(0.88).add(roadNoise.r.mul(0.08)), float(0.62), paint).toVar()
+    const streetDryRough = mix(asphaltBaseRough.sub(tireTrack.mul(0.08)).clamp(0.50, 0.96), float(0.62), paint).toVar()
     out.assign(mix(out, streetDryRough, isRoadSurf))
     const roadSnowGate = groundSnowAmt.mul(isGroundPlane).max(activeSnowMask.mul(isRoadSurf)).toVar()
     const roadSheen = roadNoise.b.mul(0.6).add(kitMid.a.mul(0.4)).toVar()
@@ -894,9 +919,21 @@ export function createStationKitMaterials(
       .add(snowDriftBand.sub(0.5).mul(snowBump))
       .mul(isGroundPlane)
       .add(roadMicro.dNz.mul(roadMicroMask)).toVar()
+    const baseN = n.add(vec3(gBumpX, float(0), gBumpZ)).normalize().toVar()
+    if (asphaltScan) {
+      const dryAsphMask = streetish.max(splatAsphaltMask).max(isLotPad.mul(isGroundPlane)).mul(float(1).sub(activeSnowMask.mul(0.82))).mul(float(1).sub(kitPuddleMask)).toVar()
+      const pavingMask = isPavingPad.mul(isGroundPlane).mul(float(1).sub(groundSnowAmt.mul(0.82))).mul(float(1).sub(kitPuddleMask)).toVar()
+      const asphN = planarXzNormalWorld(asphaltScan.normalTS, baseN, float(1.38)).toVar()
+      baseN.assign(mix(baseN, asphN, dryAsphMask.max(pavingMask.mul(0.62))).normalize())
+    }
+    if (grassScan) {
+      const lawnMask = isGrassPad.mul(isGroundPlane).mul(float(1).sub(groundSnowAmt.mul(0.85))).toVar()
+      const lawnN = planarXzNormalWorld(grassScan.normalTS, baseN, float(1.35)).toVar()
+      baseN.assign(mix(baseN, lawnN, lawnMask).normalize())
+    }
     const stonesBare = float(1).sub(sleeperCov).mul(float(1).sub(railCov.min(1))).mul(float(1).sub(activeSnowMask.mul(0.5))).toVar()
     const bedN = planarXzNormalWorld(bedStones.normalTS, mix(vec3(0, 1, 0), n, isBed), stonesBare.mul(BALLAST_BUMP)).toVar()
-    return transformNormalToView(mix(n.add(vec3(gBumpX, float(0), gBumpZ)), bedN, isBed).normalize())
+    return transformNormalToView(mix(baseN, bedN, isBed).normalize())
   })()
   const wetRoadDrive = smoothstep(float(0.16), float(0.80), uWetness).mul(float(1).sub(activeSnowMask.mul(0.85)))
   const wetStreetFres = float(1).sub(V.y.abs().clamp(0, 1)).pow(2.8)

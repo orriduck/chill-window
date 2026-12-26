@@ -129,6 +129,23 @@ export const BUDGET_LIMITS = {
     'snow-sastrugi_normal.ktx2',
     'snow-sastrugi_roughness.ktx2'
   ],
+  requiredGroundTextures: [
+    'gray-rocks_albedo.ktx2',
+    'gray-rocks_normal.ktx2',
+    'gray-rocks_roughness.ktx2',
+    'gravel-ground_albedo.ktx2',
+    'gravel-ground_normal.ktx2',
+    'gravel-ground_roughness.ktx2',
+    'forest-ground_albedo.ktx2',
+    'forest-ground_normal.ktx2',
+    'forest-ground_roughness.ktx2',
+    'road-asphalt_albedo.ktx2',
+    'road-asphalt_normal.ktx2',
+    'road-asphalt_roughness.ktx2',
+    'meadow-grass_albedo.ktx2',
+    'meadow-grass_normal.ktx2',
+    'meadow-grass_roughness.ktx2'
+  ],
   forbiddenPackages: [
     'howler',
     '@types/howler',
@@ -367,6 +384,24 @@ export async function evaluateBudgets(rootDir = process.cwd()) {
     missingPbr.length === 0
       ? `${BUDGET_LIMITS.requiredPbrTextures.length} KTX2 PBR maps (${formatBytes(pbrBytes)})`
       : `Missing PBR textures: ${missingPbr.join(', ')}`
+  )
+
+  // 5d. Shared Real-Scan Ground, Road & Grass KTX2 PBR library
+  const groundDir = join(root, 'public', 'textures', 'ground')
+  const missingGround = BUDGET_LIMITS.requiredGroundTextures.filter(
+    (rel) => !existsSync(join(groundDir, rel))
+  )
+  let groundBytes = 0
+  for (const rel of BUDGET_LIMITS.requiredGroundTextures) {
+    const p = join(groundDir, rel)
+    if (existsSync(p)) groundBytes += readFileSync(p).byteLength
+  }
+  addCheck(
+    'Shared KTX2 ground, road & grass scans',
+    missingGround.length === 0,
+    missingGround.length === 0
+      ? `${BUDGET_LIMITS.requiredGroundTextures.length} KTX2 ground maps (${formatBytes(groundBytes)})`
+      : `Missing ground textures: ${missingGround.join(', ')}`
   )
 
   // 6. wrangler.jsonc validity

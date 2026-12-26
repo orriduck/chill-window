@@ -35,6 +35,7 @@ import { clonePbrSetWithRepeat, getLoadedPbrLibrary, type PbrMaterialLibrary } f
 import { GROUND_PBR_SPECS, getLoadedGroundPbr, planarXzNormalWorld } from '../core/groundPbr'
 import {
   TERRAIN_LAYER_GRANITE,
+  TERRAIN_LAYER_GRASS,
   TERRAIN_LAYER_GROUND,
   TERRAIN_LAYER_SNOW,
   buildTerrainPbrArrays,
@@ -930,9 +931,11 @@ export class WorldStreamer {
     const graniteLayer = int(TERRAIN_LAYER_GRANITE)
     const snowLayer = int(TERRAIN_LAYER_SNOW)
     const groundLayer = int(TERRAIN_LAYER_GROUND)
-    const triRockLayer = arrays.hasGroundScan ? groundLayer : graniteLayer
-    const hasTriRockAlbedo = arrays.hasGroundScan || arrays.hasGraniteAlbedo
-    const hasTriRockNormal = arrays.hasGroundScan || arrays.hasGraniteNormal
+    const grassLayer = int(TERRAIN_LAYER_GRASS)
+    const triRockLayer = arrays.hasGraniteAlbedo ? graniteLayer : groundLayer
+    const hasTriRockAlbedo = arrays.hasGraniteAlbedo || arrays.hasGroundScan
+    const hasTriRockNormal = arrays.hasGraniteNormal || arrays.hasGroundScan
+    const triRockMeanLuma = arrays.hasGraniteAlbedo ? 0.075 : 0.145
 
     const triGraniteRgb = hasTriRockAlbedo
       ? texture(albedoArray, triUvX)
@@ -990,6 +993,11 @@ export class WorldStreamer {
     mat.maskNode = landMask(positionWorld.xz).or(fillMask.greaterThan(0.2))
 
     const groundSpec = GROUND_PBR_SPECS.ground
+    const grassSpec = GROUND_PBR_SPECS.grass
+    const activeGrassLayerId = arrays.hasGrassScan ? TERRAIN_LAYER_GRASS : TERRAIN_LAYER_GROUND
+    const activeGrassLayer = arrays.hasGrassScan ? grassLayer : groundLayer
+    const activeGrassSpec = arrays.hasGrassScan ? grassSpec : groundSpec
+    const hasMeadowSurfaceScan = arrays.hasGrassScan || arrays.hasGroundScan
     const realElevM = worldY.add(this.uElevDatumM).add(macroNoise.mul(140.0).sub(70.0)).add(rockRidges.mul(60.0))
     const lyingSnow = smoothstep(this.uSnowLineM.sub(SNOW_BAND_BELOW_M), this.uSnowLineM.add(SNOW_BAND_ABOVE_M), realElevM)
     const effectiveSnow = lyingSnow
@@ -1019,17 +1027,17 @@ export class WorldStreamer {
       .mul(float(1.0).sub(smoothstep(float(350.0), float(1400.0), camDist)))
       .mul(roadAsphaltMask)
 
-    const nearFade = float(1.0).sub(smoothstep(float(36.0), float(135.0), camDist))
-    const midFar = smoothstep(float(40.0), float(145.0), camDist)
+    const nearFade = float(1.0).sub(smoothstep(float(55.0), float(165.0), camDist))
+    const midFar = smoothstep(float(48.0), float(155.0), camDist)
     const wideMix = smoothstep(float(220.0), float(760.0), camDist)
-    const nearScan = arrays.hasGroundScan
-      ? groundSurfaceArrayNodes(albedoArray, normalRoughArray, TERRAIN_LAYER_GROUND, groundSpec.tileM, groundSpec.meanLinear, worldXZ())
+    const nearScan = hasMeadowSurfaceScan
+      ? groundSurfaceArrayNodes(albedoArray, normalRoughArray, activeGrassLayerId, activeGrassSpec.tileM, activeGrassSpec.meanLinear, worldXZ())
       : null
-    const meadowScan = arrays.hasGroundScan
-      ? groundSurfaceArrayNodes(albedoArray, normalRoughArray, TERRAIN_LAYER_GROUND, groundSpec.tileM, groundSpec.meanLinear, worldXZ().mul(HILL_SCAN_SCALE))
+    const meadowScan = hasMeadowSurfaceScan
+      ? groundSurfaceArrayNodes(albedoArray, normalRoughArray, activeGrassLayerId, activeGrassSpec.tileM, activeGrassSpec.meanLinear, worldXZ().mul(HILL_SCAN_SCALE))
       : null
-    const meadowWide = arrays.hasGroundScan
-      ? groundSurfaceArrayNodes(albedoArray, normalRoughArray, TERRAIN_LAYER_GROUND, groundSpec.tileM, groundSpec.meanLinear, worldXZ().mul(WIDE_HILL_SCAN_SCALE))
+    const meadowWide = hasMeadowSurfaceScan
+      ? groundSurfaceArrayNodes(albedoArray, normalRoughArray, activeGrassLayerId, activeGrassSpec.tileM, activeGrassSpec.meanLinear, worldXZ().mul(WIDE_HILL_SCAN_SCALE))
       : null
     const soilUv = vec2(
       worldXZ().x.mul(0.82).sub(worldXZ().y.mul(0.57)),
@@ -1077,7 +1085,7 @@ export class WorldStreamer {
         strataBand.mul(0.46)
       ).mul(mix(float(1.0), mix(float(0.64), float(0.84), farCont), creviceMask)).toVar()
       const triScanDetail = triGraniteRgb
-        ? triGraniteRgb.dot(vec3(0.2126, 0.7152, 0.0722)).div(float(0.145)).clamp(0.62, 1.48)
+        ? triGraniteRgb.dot(vec3(0.2126, 0.7152, 0.0722)).div(float(triRockMeanLuma)).clamp(0.55, 1.55)
         : float(1.0)
       const graniteCliffBase = (triGraniteRgb
         ? mix(graniteCliffProc, graniteCliffProc.mul(triScanDetail), mix(float(0.76), float(0.46), farCont))
@@ -1155,13 +1163,21 @@ export class WorldStreamer {
       groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(duffDetailMod), planarOk.mul(0.55)))
 
       if (nearScan) {
-        const meanLuma = vec3(...groundSpec.meanLinear).dot(vec3(0.2126, 0.7152, 0.0722))
-        const fineLuma = texture(albedoArray, worldXZ().div(0.65))
-          .depth(groundLayer)
-          .rgb.dot(vec3(0.2126, 0.7152, 0.0722))
-          .div(meanLuma)
-        const nearDetail = nearScan.detail.mul(mix(float(1.0), fineLuma, float(0.5))).mul(NEAR_GROUND_GAIN).clamp(0.3, 2.8).toVar()
-        groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(nearDetail), nearFade.mul(planarOk).mul(float(1.0).sub(REGION_FIELD_UNIFORMS.uPaddy.mul(0.7)))))
+        const baseDetail = pow(nearScan.detail.clamp(0.22, 2.8), vec3(1.45, 1.45, 1.45))
+        // Blend meso-scale (4.8 m) clump variation right into the near band so meadows show both crisp 2 m blades AND natural tuft/hollow breakup!
+        const mesoClump = meadowScan
+          ? pow(meadowScan.detail.clamp(0.35, 2.2), vec3(1.25, 1.25, 1.25))
+          : vec3(1.0, 1.0, 1.0)
+        const nearGain = arrays.hasGrassScan ? vec3(1.02, 1.06, 0.95) : NEAR_GROUND_GAIN
+        const nearDetail = baseDetail.mul(mix(vec3(1.0, 1.0, 1.0), mesoClump, float(0.52))).mul(nearGain).clamp(0.26, 2.5).toVar()
+        const grassTarget = arrays.hasGrassScan
+          ? mix(
+              groundVegetated.mul(nearDetail),
+              nearScan.albedo.mul(REGION_PALETTE_UNIFORMS.uGrassTint).mul(1.32).mul(mix(vec3(1.0, 1.0, 1.0), mesoClump, float(0.50))),
+              float(0.42).mul(float(1.0).sub(autumnWeight)).mul(float(1.0).sub(uDormant))
+            )
+          : groundVegetated.mul(nearDetail)
+        groundVegetated.assign(mix(groundVegetated, grassTarget, nearFade.mul(planarOk).mul(float(1.0).sub(REGION_FIELD_UNIFORMS.uPaddy.mul(0.7)))))
       }
 
       const soilDetail = arrays.hasGroundScan
@@ -1191,7 +1207,7 @@ export class WorldStreamer {
         .mul(midFar)
         .mul(float(1.0).sub(snowM))
       if (triGraniteRgb) {
-        const cragDetail = triGraniteRgb.dot(vec3(0.2126, 0.7152, 0.0722)).div(float(0.145)).add(triRock.sub(0.5).mul(0.32)).clamp(0.58, 1.44)
+        const cragDetail = triGraniteRgb.dot(vec3(0.2126, 0.7152, 0.0722)).div(float(triRockMeanLuma)).add(triRock.sub(0.5).mul(0.32)).clamp(0.52, 1.52)
         col.assign(mix(col, graniteCliffProc.mul(REGION_PALETTE_UNIFORMS.uRockTint).mul(cragDetail), farRock.mul(0.72)))
       }
       const shore = shoreGround(col, float(1), slope)
@@ -1223,8 +1239,8 @@ export class WorldStreamer {
       return col
     })()
 
-    // Crisp multi-scale TSL + WebP Triplanar Normal Relief (alpine granite strata + snow sastrugi + forest duff!)
-    const duffNrSample = arrays.hasGroundScan ? texture(normalRoughArray, duffUv).depth(groundLayer) : null
+    // Crisp multi-scale TSL + KTX2 Triplanar Normal Relief (alpine granite strata + snow sastrugi + meadow grass!)
+    const duffNrSample = hasMeadowSurfaceScan ? texture(normalRoughArray, duffUv).depth(activeGrassLayer) : null
     mat.normalNode = Fn(() => {
       const snowM = snowMask.toVar()
       const cliffM = cliffMask.toVar()
@@ -1257,7 +1273,7 @@ export class WorldStreamer {
       const nearOpenGround = nearFade.mul(planarNMask).mul(float(1.0).sub(snowM)).mul(float(1.0).sub(cliffM))
       const reliefWorld = normalWorld.add(baseRelief).add(rockRelief).add(snowRelief).add(duffRelief).normalize().toVar()
       const perturbedWorld = (nearScan
-        ? mix(reliefWorld, planarXzNormalWorld(nearScan.normalTS, normalWorld, float(1.0)), nearOpenGround).normalize()
+        ? mix(reliefWorld, planarXzNormalWorld(nearScan.normalTS, normalWorld, float(arrays.hasGrassScan ? 1.48 : 1.0)), nearOpenGround).normalize()
         : reliefWorld
       ).toVar()
       const perturbedView = transformNormalByViewMatrix(perturbedWorld, cameraViewMatrix).normalize().toVar()
