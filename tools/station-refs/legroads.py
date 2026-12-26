@@ -1,8 +1,8 @@
 """Real streets beside an open line, as rows of points in line coordinates.
 
-usage: legroads.py LINE PROFILE.json.gz ROADS.geojsonl
+usage: legroads.py LINE PROFILE.json.gz ROADS.geojsonl [FROM:TO,...]
 
-LINE and PROFILE are those of legscape.py; the result is src/generated/lines/<LINE>/roads.ts in the format of src/world/stations/legRoads.ts. ROADS holds the OSM streets and level crossings of the same extract:
+LINE and PROFILE are those of legscape.py; the result is src/generated/lines/<LINE>/roads.ts in the format of src/world/stations/legRoads.ts. Optional survey-distance windows preserve every road outside the reviewed area. ROADS holds the OSM streets and level crossings of the same extract:
   osmium tags-filter leg.osm.pbf w/highway n/railway=level_crossing -o roads.osm.pbf
   osmium export roads.osm.pbf --geometry-types=point,linestring -f geojsonseq -o ROADS.geojsonl
 The station kits draw their own streets within KIT_M of a stop, and the bridges over the line with KIT_APPROACH_M of street behind each end.
@@ -27,6 +27,16 @@ from line import ROOT, load_line, map_coordinates, output
 # Class of the station kits (ROAD_CODES in lib/kit.mjs). A ramp is a narrow street in one direction.
 CLASSES = {"motorway": 0, "trunk": 1, "primary": 2, "secondary": 3, "tertiary": 4, "unclassified": 5, "residential": 6, "living_street": 7, "pedestrian": 8, "service": 9,
            "motorway_link": 5, "trunk_link": 5, "primary_link": 5, "secondary_link": 5, "tertiary_link": 5}
+
+
+def highway_of(tags, keep_existing=False):
+    kind = tags.get("highway")
+    if keep_existing and kind == "construction" and (tags.get("bridge", "no") != "no" or tags.get("condition")):
+        # Existing roads closed for rehabilitation retain their physical surface.
+        return tags.get("construction")
+    return kind
+
+
 WIDTH_M = [16, 13, 11, 9.5, 8, 6.5, 6, 5, 6, 4]
 SERVICE, SERVICE_WITHIN_M, SERVICE_SKIP = 9, 260, {"parking_aisle", "drive-through"}
 DRIVEWAY_SKIP = {"driveway", "emergency_access", "parking"}
@@ -293,7 +303,7 @@ def drop_loose(rows, streets, first, last):
     return [r for k, r in enumerate(rows) if k not in gone], len(gone)
 
 
-def main(name, profile, roads):
+def main(name, profile, roads, windows=None):
     from legcrossings import held
 
     line, streets = load_line(name), held(name, meta=True)
@@ -337,7 +347,7 @@ def main(name, profile, roads):
             c = np.array(g["coordinates"], float)
             screens.append((np.column_stack(to_map(c[:, 0], c[:, 1])), number(tags.get("height", 0)) or WALL_HIGH_M))
             continue
-        cls, soft = CLASSES.get(tags.get("highway")), False
+        cls, soft = CLASSES.get(highway_of(tags, separated_motorway)), False
         track = tags.get("highway") == "track" and "tracksM" in cfg
         if track:
             cls, soft = track_of(tags)
@@ -549,7 +559,11 @@ export const ROADS = {{
   levelM: {json.dumps(sorted(level), separators=(',', ':'))}{extra}
 }} as const
 """
-    output(name, "roads").write_text(ts)
+    path = output(name, "roads")
+    if windows:
+        from crossing_windows import merge_road_windows
+        ts = merge_road_windows(path.read_text(), ts, windows)
+    path.write_text(ts)
     print(len(parts), "rows,", round(km), "km,", len(ts) // 1024, "KB,", len(gzip.compress(ts.encode())) // 1024, "KB gzip;", len(approach) // 2, "bridges left to the kits; streets under the line at", sorted(under_past), "level crossings:", len(crossings), f"loose ends left out: {trimmed}, motorway tunnel mouths: {len(set(portals))}, noise walls: {len(walls)}, exit signs: {len(signs)}")
 
 

@@ -67,7 +67,7 @@ it('opens the bed at both abutments on all twelve river crossings, including the
   const line = surveyedLines().find(l => l.line.from === 'providence')!
   const water = crossingsOf(line.line.crossings).filter(c => c.kind === 'water')
   expect(water).toHaveLength(12)
-  for (const [a, b] of [[8002, 8119], [11568, 11579], [13130, 13161], [13222, 13245], [16092, 16110], [17727, 17744], [24292, 24310], [26430, 26437], [45234, 45460], [46992, 47001], [49763, 49804], [56098, 56119]]) {
+  for (const [a, b] of [[8002, 8080], [11568, 11579], [13130, 13161], [13222, 13245], [16092, 16110], [17727, 17744], [24292, 24310], [26430, 26437], [45234, 45460], [46992, 47001], [49763, 49804], [56098, 56119]]) {
     const start = gamePast(line, a), end = gamePast(line, b)
     const c = water.find(c => c.points[c.mid].past > start && c.points[c.mid].past < end)!
     expect(c, `${a}-${b}`).toBeDefined()

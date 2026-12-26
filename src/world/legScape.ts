@@ -405,8 +405,13 @@ export function legScapeCover(s: number, lateralM: number): { forest: number; bu
     built += (((code >> 3) & 3) / 3) * w
     if (code & LAKE_COVER) lake += w
   }
-  const overWater = Math.abs(lateralM) < (c.offsets[0] ?? 16) + BED_FADE_M && openWaterBridgeShare(c, past, evaluateElevation(s), lakeAt(c, past)) > 0.4
-  return { forest, built, lake: overWater || lake > 0.5 || (riverSpot(s, lateralM)?.out ?? Infinity) < RIVER_BARE_M, steep: c.l.line.steepForest, crops: c.l.line.alpine }
+  const railY = evaluateElevation(s), water = lakeAt(c, past)
+  const overWater = Math.abs(lateralM) < (c.offsets[0] ?? 16) + BED_FADE_M && openWaterBridgeShare(c, past, railY, water) > 0.4
+  // A fine survey can recover a bank that the coarse water-cover cell submerged.
+  // Use the same mean shoreline as the land inside explicitly measured windows.
+  const measuredCoast = c.l.line.ground?.windows && c.ground && water && tracksideShare(c.ground, past, lateralM) > 0
+  const lakeCover = measuredCoast ? landOfLeg(railY - 0.6, s, lateralM, railY, 0, 0, 0) < water.y : lake > 0.5
+  return { forest, built, lake: overWater || lakeCover || (riverSpot(s, lateralM)?.out ?? Infinity) < RIVER_BARE_M, steep: c.l.line.steepForest, crops: c.l.line.alpine }
 }
 
 /** Level of the lake in view, in metres over the rail at the stop: null without a lake, undefined away from a measured line. */
