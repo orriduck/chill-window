@@ -494,6 +494,27 @@ def shape(line, c, ground, kits):
         h[lo:hi + 1] = need
         away = np.where(run < run[lo], run[lo] - run, np.maximum(0, run - run[hi]))
         h += lift * np.clip(1 - away / DECK_RAMP_M, 0, 1)
+        if not c["way"]["path"]:
+            # Fill 1-3 sample DEM troughs right behind overbridge abutments (from `ends` picking max of neighbors)
+            # and prevent sudden vertical drops immediately off the bridge deck end.
+            if not stairs[0] and lo > 0:
+                k0 = max(0, lo - 3)
+                peak = k0 + int(np.argmax(h[k0:lo]))
+                if peak < lo - 1:
+                    chord = np.interp(run[peak:lo + 1], [run[peak], run[lo]], [h[peak], h[lo]])
+                    h[peak:lo + 1] = np.maximum(h[peak:lo + 1], chord)
+                for j in range(lo - 1, -1, -1):
+                    ds = run[j + 1] - run[j]
+                    h[j] = max(h[j], h[j + 1] - 0.08 * ds)
+            if not stairs[1] and hi < last:
+                k1 = min(last, hi + 3)
+                peak = hi + 1 + int(np.argmax(h[hi + 1:k1 + 1]))
+                if peak > hi + 1:
+                    chord = np.interp(run[hi:peak + 1], [run[hi], run[peak]], [h[hi], h[peak]])
+                    h[hi:peak + 1] = np.maximum(h[hi:peak + 1], chord)
+                for j in range(hi + 1, last + 1):
+                    ds = run[j] - run[j - 1]
+                    h[j] = max(h[j], h[j - 1] - 0.08 * ds)
         if stairs[0]:
             p, at, h, run, side, off, m, hi, lo = p[lo:], at[lo:], h[lo:], run[lo:], side[lo:], off[lo:], m - lo, hi - lo, 0
         if stairs[1]:
