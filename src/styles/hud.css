@@ -116,7 +116,7 @@
   --ink-secondary: var(--ink);
   --housing-bg: var(--paper);
   --housing-bg-top: var(--paper);
-  --housing-hover: color-mix(in srgb, var(--ink) 7%, var(--paper));
+  --housing-hover: color-mix(in srgb, var(--ink) 10%, var(--paper));
   --backlight-panel-bg: var(--paper);
   --backlight-panel-shadow: none;
   --frame: none;
@@ -376,6 +376,32 @@
   color: var(--ink-secondary);
   font: 400 12px/1.35 var(--font-sans);
 }
+.carriage-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.carriage-section-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.carriage-variant-hint {
+  flex: none;
+  font-size: 10px;
+  color: var(--zone-ink);
+  white-space: nowrap;
+}
+.popover-hint-row {
+  padding: 10px var(--rail-inset);
+}
+.popover-hint-text {
+  display: block;
+  font: 400 11px/1.35 var(--font-sans);
+  color: var(--zone-ink);
+}
 
 .compact-close-btn, .nordic-close-btn {
   display: grid;
@@ -449,9 +475,10 @@
   padding-right: var(--rail-inset);
 }
 .compact-row-icon { display: inline-flex; align-items: center; color: var(--ink-secondary); }
-.compact-slider-row { display: flex; align-items: center; gap: 12px; padding: 0 14px; }
+.compact-slider-row { display: flex; align-items: center; gap: 10px; padding: 0 14px; }
+.compact-slider-label { flex: none; width: 38px; font: 400 12px/1.2 var(--font-sans); color: var(--ink-secondary); }
 .compact-slider-row .nordic-slider { flex: 1; min-width: 0; height: 44px; }
-.compact-slider-pct { width: 44px; text-align: center; font-size: 12px; font-variant-numeric: tabular-nums; }
+.compact-slider-pct { width: 40px; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
 .compact-drawer :is(.compact-track-btn, .popover-list-btn, .popover-choice-btn) svg, .compact-row-icon svg {
   flex: none; width: 19px; height: 19px;
 }
@@ -552,7 +579,7 @@
 
 .toast-banner {
   position: fixed;
-  top: 22px;
+  top: max(18px, calc(12px + env(safe-area-inset-top, 0px)));
   left: 50%;
   transform: translateX(-50%);
   width: max-content;
@@ -873,11 +900,13 @@
 .wayfind-options-stack .solari-popover-options { position: relative; inset: auto; width: 100%; max-height: none; transform: none; flex-shrink: 0; border: 0; box-shadow: none; }
 
 /* Align category, row glyphs and their labels down two shared columns. */
-.compact-drawer :is(.popover-choice-btn, .popover-list-btn, .compact-track-btn),
-.compact-slider-row { padding-inline: var(--rail-inset); gap: 22px; }
+.compact-drawer :is(.popover-choice-btn, .popover-list-btn, .compact-track-btn) {
+  padding-inline: var(--rail-inset);
+  gap: 22px;
+}
 .compact-drawer :is(.popover-choice-btn, .popover-list-btn, .compact-track-btn) svg,
 .compact-row-icon svg { width: 20px; height: 20px; flex: none; }
-.compact-slider-row { padding-right: 9px; }
+.compact-slider-row { padding-inline: var(--rail-inset); }
 
 /* Use the same icon and text axes for the header, both action rows and footer. */
 .menu-drawer { --menu-icon: 15px; --menu-gap: 5px; }
@@ -1043,8 +1072,8 @@
   .menu-drawer { --menu-icon: 14px; }
   .compact-drawer :is(.popover-choice-btn, .popover-list-btn, .compact-track-btn) svg,
   .compact-row-icon svg { width: 16px; height: 16px; }
-  .compact-drawer :is(.popover-choice-btn, .popover-list-btn, .compact-track-btn),
-  .compact-slider-row { padding-left: 16px; gap: 24px; }
+  .compact-drawer :is(.popover-choice-btn, .popover-list-btn, .compact-track-btn) { padding-left: 16px; gap: 24px; }
+  .compact-slider-row { padding-inline: 16px; gap: 10px; }
   .solari-block-next-station .wayfind-slot-core { padding-top: 4px; }
   .journey-carousel { flex: 1 1 0; width: auto; height: 48px; padding-inline: var(--rail-inset); }
   .solari-block { min-height: 44px; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -1158,4 +1187,6 @@
 @media (pointer: coarse) {
   .compact-close-btn { min-width: 44px; min-height: 44px; }
   .popover-choice-btn, .popover-list-btn, .compact-track-btn, .compact-car-chip { min-height: 44px; }
+  .compact-drawer .nordic-slider::-webkit-slider-thumb { width: 16px; height: 16px; margin-top: -7px; }
+  .compact-drawer .nordic-slider::-moz-range-thumb { width: 16px; height: 16px; }
 }

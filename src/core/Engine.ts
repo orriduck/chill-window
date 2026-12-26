@@ -1097,7 +1097,12 @@ export class Engine {
         getActiveSeatIndex: () => useTrainStore.getState().activeSeatIndex,
         resolveHoverMeta: (hit) => this.resolveCabinHoverMeta(hit),
         onHoverChange: (hover) => {
-          useTrainStore.getState().setHoveredInteractable(
+          const s = useTrainStore.getState()
+          if (hover && s.activeDrawer !== 'none') {
+            s.setHoveredInteractable(null)
+            return
+          }
+          s.setHoveredInteractable(
             hover
               ? {
                   label: hover.label,
@@ -1108,8 +1113,22 @@ export class Engine {
               : null
           )
         },
-        onInteract: (kind, propId) => this.handleCabinInteraction(kind, propId),
-        onSelectSeat: (seatIdx) => this.selectSeat(seatIdx, false),
+        onInteract: (kind, propId) => {
+          const s = useTrainStore.getState()
+          if (s.activeDrawer === 'view' || s.activeDrawer === 'sound' || s.activeDrawer === 'menu') {
+            s.setActiveDrawer('none')
+            return
+          }
+          this.handleCabinInteraction(kind, propId)
+        },
+        onSelectSeat: (seatIdx) => {
+          const s = useTrainStore.getState()
+          if (s.activeDrawer === 'view' || s.activeDrawer === 'sound' || s.activeDrawer === 'menu') {
+            s.setActiveDrawer('none')
+            return
+          }
+          this.selectSeat(seatIdx, false)
+        },
         onEmptyClick: () => {
           const s = useTrainStore.getState()
           if (s.activeDrawer !== 'none' && s.activeDrawer !== 'route') {
@@ -2750,6 +2769,8 @@ export class Engine {
         }
         if (action === 'close-overlay') {
           if (s.activeDrawer !== 'none') s.setActiveDrawer('none')
+        } else if (s.activeDrawer === 'route' || s.activeDrawer === 'journal') {
+          return
         } else if (action === 'view-window') s.setCameraMode('window')
         else if (action === 'view-exterior') s.setCameraMode('exterior')
         else if (action === 'seat-prev') s.actions.cycleSeat?.(-1)

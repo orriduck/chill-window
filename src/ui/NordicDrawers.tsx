@@ -1,9 +1,10 @@
-import React from 'react'
+import React, { useRef } from 'react'
 import { useTrainStore, type RenderQualityTier } from '../store/trainStore'
 import { APP_VERSION_TAG } from '../core/assetVersion'
 import { IconCabinMenu, IconDepart, IconHold, IconJournal, IconRouteAtlas } from './HudIcons'
 import { CarriageChips } from './CarriageChips'
 import { IconClose } from './PanelIcons'
+import { useDialogFocus } from './useDialogFocus'
 
 /**
  * Monochrome Options Popover anchored above Block 8 of the bottom Solari bar:
@@ -14,6 +15,10 @@ import { IconClose } from './PanelIcons'
  * - Discreet `/about` link & version tag
  */
 export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const activeDrawer = useTrainStore((s) => s.activeDrawer)
+  useDialogFocus(dialogRef, activeDrawer === 'menu', onClose)
+
   const stationPhase = useTrainStore((s) => s.stationPhase)
   const stationHold = useTrainStore((s) => s.stationHold)
   const legLoading = useTrainStore((s) => s.legLoadingPercent)
@@ -31,6 +36,7 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
 
   return (
     <div
+      ref={dialogRef}
       className="nordic-sheet menu-drawer compact-drawer solari-popover solari-popover-options"
       role="dialog"
       aria-label="Options Menu"
@@ -38,14 +44,16 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       <div className="compact-drawer-bar">
         <span className="sign-category"><IconCabinMenu size={23} /></span>
         <span className="popover-title">Options</span>
-        <button className="compact-close-btn" onClick={onClose} aria-label="Close Menu">
+        <button type="button" className="compact-close-btn" onClick={onClose} aria-label="Close Menu">
           <IconClose size={14} />
         </button>
       </div>
 
       <div className="menu-actions">
         <button
+          type="button"
           className="popover-choice-btn"
+          data-dialog-initial-focus
           onClick={() => setActiveDrawer('route')}
           aria-label="Itinerary"
         >
