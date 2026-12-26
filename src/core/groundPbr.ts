@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { float, mix, smoothstep, texture, vec2, vec3 } from 'three/tsl'
 import { withAssetVersion } from './assetVersion'
+import { BASIS_TRANSCODER_PATH, configureKtx2Loader, loadKtx2RgbaPixels, loadKtx2Texture } from './ktx2Loader'
 import { tslFbm3 } from './tslNoise'
 
 export const GROUND_PBR_SET_IDS = ['ballast', 'cess', 'ground'] as const
@@ -19,7 +20,7 @@ export const GROUND_PBR_SPECS: Record<GroundPbrSetId, GroundPbrSpec> = {
   ground: { file: 'forest-ground', tileM: 2.0, meanLinear: [0.2934, 0.2497, 0.1215] }
 }
 
-export const BASIS_TRANSCODER_PATH = '/basis/'
+export { BASIS_TRANSCODER_PATH }
 
 export interface GroundPbrSet {
   id: GroundPbrSetId
@@ -39,9 +40,9 @@ export function getLoadedGroundPbr(): GroundPbrLibrary | null {
 export function groundPbrUrls(id: GroundPbrSetId): { albedo: string; normal: string; roughness: string } {
   const f = GROUND_PBR_SPECS[id].file
   return {
-    albedo: `/textures/ground/${f}_albedo.ktx2`,
-    normal: `/textures/ground/${f}_normal.ktx2`,
-    roughness: `/textures/ground/${f}_roughness.ktx2`
+    albedo: withAssetVersion(`/textures/ground/${f}_albedo.ktx2`),
+    normal: withAssetVersion(`/textures/ground/${f}_normal.ktx2`),
+    roughness: withAssetVersion(`/textures/ground/${f}_roughness.ktx2`)
   }
 }
 
@@ -53,8 +54,7 @@ export async function loadGroundPbrLibrary(
 ): Promise<GroundPbrLibrary | null> {
   if (typeof window === 'undefined') return null
   try {
-    const { KTX2Loader } = await import('three/examples/jsm/loaders/KTX2Loader.js')
-    const workerLimit = Math.max(1, Math.floor(options?.workerLimit ?? 2))
+    configureKtx2Loader(renderer, options?.workerLimit ?? 2)
     const configure = (tex: THREE.Texture, isColor: boolean): THREE.Texture => {
       tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace
       tex.wrapS = THREE.RepeatWrapping
@@ -63,33 +63,25 @@ export async function loadGroundPbrLibrary(
       tex.needsUpdate = true
       return tex
     }
-    const loadSet = async (
-      activeLoader: InstanceType<typeof KTX2Loader>,
-      id: GroundPbrSetId,
-      unpackRgba: boolean
-    ): Promise<GroundPbrSet> => {
+    const loadCompressedSet = async (id: GroundPbrSetId): Promise<GroundPbrSet> => {
+      const u = groundPbrUrls(id)
+      const [albedo, normal, roughness] = await Promise.all([
+        loadKtx2Texture(u.albedo).then((t) => configure(t, true)),
+        loadKtx2Texture(u.normal).then((t) => configure(t, false)),
+        loadKtx2Texture(u.roughness).then((t) => configure(t, false))
+      ])
+      return { id, albedo, normal, roughness }
+    }
+    const loadRgbaSet = async (id: GroundPbrSetId): Promise<GroundPbrSet> => {
       const u = groundPbrUrls(id)
       const loadOne = async (url: string, isColor: boolean): Promise<THREE.Texture> => {
-        const tex = (await activeLoader.loadAsync(withAssetVersion(url))) as THREE.Texture
-        if (unpackRgba) {
-          const mip0 = (tex as THREE.CompressedTexture).mipmaps?.[0]
-          if (mip0?.data && mip0.width > 0 && mip0.height > 0) {
-            const dataTex = new THREE.DataTexture(
-              mip0.data,
-              mip0.width,
-              mip0.height,
-              THREE.RGBAFormat,
-              THREE.UnsignedByteType
-            )
-            dataTex.minFilter = THREE.LinearMipmapLinearFilter
-            dataTex.magFilter = THREE.LinearFilter
-            dataTex.generateMipmaps = true
-            dataTex.flipY = false
-            tex.dispose()
-            return configure(dataTex, isColor)
-          }
-        }
-        return configure(tex, isColor)
+        const { data, width, height } = await loadKtx2RgbaPixels(url)
+        const dataTex = new THREE.DataTexture(data, width, height, THREE.RGBAFormat, THREE.UnsignedByteType)
+        dataTex.minFilter = THREE.LinearMipmapLinearFilter
+        dataTex.magFilter = THREE.LinearFilter
+        dataTex.generateMipmaps = true
+        dataTex.flipY = false
+        return configure(dataTex, isColor)
       }
       const [albedo, normal, roughness] = await Promise.all([
         loadOne(u.albedo, true),
@@ -99,25 +91,13 @@ export async function loadGroundPbrLibrary(
       return { id, albedo, normal, roughness }
     }
 
-    // Load GPU-compressed ballast + cess first, dispose loader, then decode `ground` to RGBA8 sequentially
-    // so only one KTX2Loader instance is active at a time (zero multiple-loader warnings, zero GPU readbacks).
-    const loader = new KTX2Loader()
-      .setWorkerLimit(workerLimit)
-      .setTranscoderPath(BASIS_TRANSCODER_PATH)
-      .detectSupport(renderer)
-    const compressedSets = await Promise.all(
-      (['ballast', 'cess'] as const).map((id) => loadSet(loader, id, false))
-    )
-    loader.dispose()
+    const [ballast, cess, ground] = await Promise.all([
+      loadCompressedSet('ballast'),
+      loadCompressedSet('cess'),
+      loadRgbaSet('ground')
+    ])
 
-    const rgbaLoader = new KTX2Loader()
-      .setWorkerLimit(1)
-      .setTranscoderPath(BASIS_TRANSCODER_PATH)
-      .detectSupport({ isWebGPURenderer: true, hasFeature: () => false } as unknown as THREE.WebGPURenderer)
-    const groundSet = await loadSet(rgbaLoader, 'ground', true)
-    rgbaLoader.dispose()
-
-    activeGroundPbr = Object.fromEntries([...compressedSets, groundSet].map((s) => [s.id, s])) as GroundPbrLibrary
+    activeGroundPbr = { ballast, cess, ground }
     return activeGroundPbr
   } catch (err) {
     console.warn('[GroundPBR] KTX2 ground scans failed to load:', err)

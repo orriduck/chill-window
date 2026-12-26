@@ -96,6 +96,11 @@ function extractTextureRgba(
   scratchCtx: ScratchCtx2D | null
 ): Uint8Array | null {
   if (!tex) return null
+  const decoded = (tex.userData as { rgbaPixels?: { data: Uint8Array; width: number; height: number } } | undefined)
+    ?.rgbaPixels
+  if (decoded?.data && decoded.width > 0 && decoded.height > 0 && decoded.data.byteLength >= decoded.width * decoded.height * 4) {
+    return resampleRgbaPeriodic(decoded.data, decoded.width, decoded.height, size)
+  }
   const img = tex.image as
     | { data?: ArrayBufferView; width?: number; height?: number }
     | CanvasImageSource

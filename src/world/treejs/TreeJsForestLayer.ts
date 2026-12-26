@@ -14,6 +14,7 @@ import realistic from '@casmo/tree.js/styles/realistic'
 import { birch, elm, maple, pine, spruce } from '@casmo/tree.js/species'
 import { sceneSnow, snowCoverHooks } from '@casmo/tree.js/weather'
 import { withAssetVersion } from '../../core/assetVersion'
+import { loadKtx2RgbaPixels } from '../../core/ktx2Loader'
 import type { TreeSpeciesId } from '../FoliageLibrary'
 
 export interface TreeJsSpeciesSpec {
@@ -128,36 +129,52 @@ const LEAF_ALBEDO_GAIN = 1.4
 /** Leaves are fully rough (no specular glare on the cards) and lifted to the photo crown brightness. */
 const matteLeaves: PlantShaderHook = ({ color }) => ({ color: color.mul(LEAF_ALBEDO_GAIN), roughness: float(1) })
 
-const tex = (name: string) => withAssetVersion(`/textures/foliage/${name}.webp`)
+const tex = (name: string) => withAssetVersion(`/textures/foliage/${name}.ktx2`)
 
-/** Our CC0 bark and leaf maps in place of tree.js's own, keyed by the realistic Style's texture names. */
-const TEXTURE_URLS: Record<string, string> = {
-  'realistic/bark.png': tex('bark_conifer_albedo'),
-  'realistic/bark-normal.png': tex('bark_conifer_normal'),
-  'realistic/bark-papery.png': tex('bark_birch_albedo'),
-  'realistic/bark-papery-normal.png': tex('bark_birch_normal'),
-  'realistic/bark-smooth.png': tex('bark_maple_albedo'),
-  'realistic/bark-smooth-normal.png': tex('bark_maple_normal'),
-  'realistic/bark-plated.png': tex('bark_conifer_albedo'),
-  'realistic/bark-plated-normal.png': tex('bark_conifer_normal'),
-  'realistic/bark-fibrous.png': tex('bark_maple_albedo'),
-  'realistic/bark-fibrous-normal.png': tex('bark_maple_normal')
+/** Our CC0 bark maps in place of tree.js's own, keyed by the realistic Style's texture names. */
+const BARK_TEXTURE_KEYS: Record<string, string> = {
+  'realistic/bark.png': 'bark_conifer_albedo',
+  'realistic/bark-normal.png': 'bark_conifer_normal',
+  'realistic/bark-papery.png': 'bark_birch_albedo',
+  'realistic/bark-papery-normal.png': 'bark_birch_normal',
+  'realistic/bark-smooth.png': 'bark_maple_albedo',
+  'realistic/bark-smooth-normal.png': 'bark_maple_normal',
+  'realistic/bark-plated.png': 'bark_conifer_albedo',
+  'realistic/bark-plated-normal.png': 'bark_conifer_normal',
+  'realistic/bark-fibrous.png': 'bark_maple_albedo',
+  'realistic/bark-fibrous-normal.png': 'bark_maple_normal'
 }
 
 async function loadPixels(src: string): Promise<{ ctx: CanvasRenderingContext2D; canvas: HTMLCanvasElement; data: ImageData }> {
-  const img = new Image()
-  img.src = src
-  await img.decode()
+  const { data: rgba, width, height } = await loadKtx2RgbaPixels(src)
   const canvas = document.createElement('canvas')
-  canvas.width = img.naturalWidth
-  canvas.height = img.naturalHeight
+  canvas.width = width
+  canvas.height = height
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!
-  ctx.drawImage(img, 0, 0)
-  return { ctx, canvas, data: ctx.getImageData(0, 0, canvas.width, canvas.height) }
+  const imgData = ctx.createImageData(width, height)
+  imgData.data.set(rgba)
+  ctx.putImageData(imgData, 0, 0)
+  return { ctx, canvas, data: imgData }
 }
 
 const toUrl = (canvas: HTMLCanvasElement) =>
   new Promise<string>((res) => canvas.toBlob((b) => res(URL.createObjectURL(b!)), 'image/png'))
+
+async function barkTextureUrls(): Promise<Record<string, string>> {
+  const uniqueNames = [...new Set(Object.values(BARK_TEXTURE_KEYS))]
+  const resolved = new Map<string, string>()
+  await Promise.all(
+    uniqueNames.map(async (name) => {
+      const { canvas } = await loadPixels(tex(name))
+      resolved.set(name, await toUrl(canvas))
+    })
+  )
+  const out: Record<string, string> = {}
+  for (const [styleKey, name] of Object.entries(BARK_TEXTURE_KEYS)) {
+    out[styleKey] = resolved.get(name)!
+  }
+  return out
+}
 
 const luma = (px: Uint8ClampedArray, i: number) => 0.2126 * px[i] + 0.7152 * px[i + 1] + 0.0722 * px[i + 2]
 
@@ -355,7 +372,8 @@ export class TreeJsForestLayer {
   }
 
   public async build(): Promise<void> {
-    const urls: Record<string, string> = { ...TEXTURE_URLS, ...(await leafTextureUrls()) }
+    const [barks, leaves] = await Promise.all([barkTextureUrls(), leafTextureUrls()])
+    const urls: Record<string, string> = { ...barks, ...leaves }
     const groups = planTreeJsForestBuilds(this.speciesList)
     const jobs: Promise<void>[] = []
     for (const grp of groups) {

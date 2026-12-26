@@ -1,6 +1,8 @@
 import * as THREE from 'three/webgpu'
 import { attribute, color, float, mix, normalWorld, positionGeometry, positionLocal, positionWorld, sin, smoothstep, texture, uv, vec3 } from 'three/tsl'
+import { getActiveSharedTextureCache } from '../../core/Assets'
 import { withAssetVersion } from '../../core/assetVersion'
+import { loadKtx2Texture } from '../../core/ktx2Loader'
 import { tslTriplanarFbm } from '../../core/tslNoise'
 import { worldXZ } from '../../core/worldAnchor'
 import { legLineAt, legWaterY } from '../legScape'
@@ -127,7 +129,22 @@ function plantMaterial(reeds: boolean): THREE.MeshStandardNodeMaterial {
   const green = reeds ? mix(mix(color('#1d2a14'), color('#74803d'), up), color('#4a2d17'), shade) : mix(color('#141f10'), color('#4f6c31'), shade)
   let leaf: any = float(1)
   if (!reeds) {
-    const twig = texture(new THREE.TextureLoader().load(withAssetVersion('/textures/foliage/foliage_birch_albedo.webp')), uv())
+    const twigUrl = withAssetVersion('/textures/foliage/foliage_birch_albedo.ktx2')
+    const cache = getActiveSharedTextureCache()
+    const resident = cache?.peek(twigUrl) ?? null
+    const twigTex = resident ?? new THREE.Texture()
+    const twig = texture(twigTex, uv())
+    if (!resident && typeof window !== 'undefined') {
+      const load = cache ? cache.getOrLoad(twigUrl) : loadKtx2Texture(twigUrl)
+      load
+        .then((loaded) => {
+          loaded.colorSpace = THREE.SRGBColorSpace
+          loaded.needsUpdate = true
+          twig.value = loaded
+          mat.needsUpdate = true
+        })
+        .catch(() => {})
+    }
     mat.opacityNode = twig.a
     mat.alphaTest = 0.35
     leaf = smoothstep(0.42, 0.76, twig.g).mul(0.95).add(0.3)

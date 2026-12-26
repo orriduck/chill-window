@@ -91,7 +91,7 @@ export function evaluateRelease(rootDir = process.cwd()) {
     drift.length === 0 && stale.length === 0,
     drift.length || stale.length
       ? `drift: ${[...drift, ...stale].slice(0, 6).join(', ')}`
-      : `${Object.keys(live).length} GLB/WebP files hashed`
+      : `${Object.keys(live).length} GLB/KTX2/asset files hashed`
   )
 
   const shippedBad = Object.entries(live).filter(([rel, h]) => {
@@ -99,7 +99,7 @@ export function evaluateRelease(rootDir = process.cwd()) {
     return !existsSync(p) || createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, h.length) !== h
   })
   add(
-    'Every GLB/WebP in dist/ matches its manifest hash',
+    'Every GLB/KTX2/asset in dist/ matches its manifest hash',
     shippedBad.length === 0,
     shippedBad.length ? `missing or stale: ${shippedBad.slice(0, 6).map(([k]) => k).join(', ')}` : `${Object.keys(live).length} files byte-identical`
   )

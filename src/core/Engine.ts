@@ -931,7 +931,7 @@ export class Engine {
 
     store.setLoadingProgress(
       10,
-      'Loading 3D assets & WebP PBR library…',
+      'Loading 3D assets & KTX2 PBR library…',
       'ASSET FOUNDRY'
     )
     const maxAnisotropy = queryRendererMaxAnisotropy(this.renderer)
@@ -939,7 +939,11 @@ export class Engine {
       viewportWidth: initViewport.width,
       isWebGPU
     })
-    this.assets = new AssetRegistry(undefined, { maxAnisotropy })
+    this.assets = new AssetRegistry(undefined, {
+      maxAnisotropy,
+      renderer: this.renderer,
+      ktx2WorkerLimit
+    })
     const [, pbrLib] = await Promise.all([
       this.assets.loadAll((loaded, total) => {
         const pct = 10 + (loaded / Math.max(1, total)) * 40

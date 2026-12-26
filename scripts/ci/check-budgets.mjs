@@ -75,59 +75,59 @@ export const BUDGET_LIMITS = {
     'trees/riparian-willow.glb'
   ],
   requiredFoliageTextures: [
-    'foliage_conifer_albedo.webp',
-    'foliage_conifer_normal.webp',
-    'foliage_conifer_roughness.webp',
-    'foliage_birch_albedo.webp',
-    'foliage_birch_normal.webp',
-    'foliage_birch_roughness.webp',
-    'foliage_maple_albedo.webp',
-    'foliage_maple_normal.webp',
-    'foliage_maple_roughness.webp',
-    'bark_conifer_albedo.webp',
-    'bark_conifer_normal.webp',
-    'bark_birch_albedo.webp',
-    'bark_birch_normal.webp',
-    'bark_maple_albedo.webp',
-    'bark_maple_normal.webp'
+    'foliage_conifer_albedo.ktx2',
+    'foliage_conifer_normal.ktx2',
+    'foliage_conifer_roughness.ktx2',
+    'foliage_birch_albedo.ktx2',
+    'foliage_birch_normal.ktx2',
+    'foliage_birch_roughness.ktx2',
+    'foliage_maple_albedo.ktx2',
+    'foliage_maple_normal.ktx2',
+    'foliage_maple_roughness.ktx2',
+    'bark_conifer_albedo.ktx2',
+    'bark_conifer_normal.ktx2',
+    'bark_birch_albedo.ktx2',
+    'bark_birch_normal.ktx2',
+    'bark_maple_albedo.ktx2',
+    'bark_maple_normal.ktx2'
   ],
   requiredPbrTextures: [
-    'brushed-aluminum_albedo.webp',
-    'brushed-aluminum_normal.webp',
-    'brushed-aluminum_roughness.webp',
-    'mineral-composite_albedo.webp',
-    'mineral-composite_normal.webp',
-    'mineral-composite_roughness.webp',
-    'kvadrat-wool_albedo.webp',
-    'kvadrat-wool_normal.webp',
-    'kvadrat-wool_roughness.webp',
-    'sbb-dotted-fabric_albedo.webp',
-    'sbb-dotted-fabric_normal.webp',
-    'sbb-dotted-fabric_roughness.webp',
-    'perforated-ceiling_albedo.webp',
-    'perforated-ceiling_normal.webp',
-    'perforated-ceiling_roughness.webp',
-    'scandi-oak_albedo.webp',
-    'scandi-oak_normal.webp',
-    'scandi-oak_roughness.webp',
-    'smoked-walnut_albedo.webp',
-    'smoked-walnut_normal.webp',
-    'smoked-walnut_roughness.webp',
-    'ashlar-stone_albedo.webp',
-    'ashlar-stone_normal.webp',
-    'ashlar-stone_roughness.webp',
-    'arch-concrete_albedo.webp',
-    'arch-concrete_normal.webp',
-    'arch-concrete_roughness.webp',
-    'platform-deck_albedo.webp',
-    'platform-deck_normal.webp',
-    'platform-deck_roughness.webp',
-    'alpine-granite_albedo.webp',
-    'alpine-granite_normal.webp',
-    'alpine-granite_roughness.webp',
-    'snow-sastrugi_albedo.webp',
-    'snow-sastrugi_normal.webp',
-    'snow-sastrugi_roughness.webp'
+    'brushed-aluminum_albedo.ktx2',
+    'brushed-aluminum_normal.ktx2',
+    'brushed-aluminum_roughness.ktx2',
+    'mineral-composite_albedo.ktx2',
+    'mineral-composite_normal.ktx2',
+    'mineral-composite_roughness.ktx2',
+    'kvadrat-wool_albedo.ktx2',
+    'kvadrat-wool_normal.ktx2',
+    'kvadrat-wool_roughness.ktx2',
+    'sbb-dotted-fabric_albedo.ktx2',
+    'sbb-dotted-fabric_normal.ktx2',
+    'sbb-dotted-fabric_roughness.ktx2',
+    'perforated-ceiling_albedo.ktx2',
+    'perforated-ceiling_normal.ktx2',
+    'perforated-ceiling_roughness.ktx2',
+    'scandi-oak_albedo.ktx2',
+    'scandi-oak_normal.ktx2',
+    'scandi-oak_roughness.ktx2',
+    'smoked-walnut_albedo.ktx2',
+    'smoked-walnut_normal.ktx2',
+    'smoked-walnut_roughness.ktx2',
+    'ashlar-stone_albedo.ktx2',
+    'ashlar-stone_normal.ktx2',
+    'ashlar-stone_roughness.ktx2',
+    'arch-concrete_albedo.ktx2',
+    'arch-concrete_normal.ktx2',
+    'arch-concrete_roughness.ktx2',
+    'platform-deck_albedo.ktx2',
+    'platform-deck_normal.ktx2',
+    'platform-deck_roughness.ktx2',
+    'alpine-granite_albedo.ktx2',
+    'alpine-granite_normal.ktx2',
+    'alpine-granite_roughness.ktx2',
+    'snow-sastrugi_albedo.ktx2',
+    'snow-sastrugi_normal.ktx2',
+    'snow-sastrugi_roughness.ktx2'
   ],
   forbiddenPackages: [
     'howler',
@@ -333,7 +333,7 @@ export async function evaluateBudgets(rootDir = process.cwd()) {
       : `Missing required GLBs: ${missingModels.join(', ')}`
   )
 
-  // 5b. Foliage & Bark WebP PBR atlases
+  // 5b. Foliage & Bark KTX2 PBR atlases
   const foliageDir = join(root, 'public', 'textures', 'foliage')
   const missingFoliage = BUDGET_LIMITS.requiredFoliageTextures.filter(
     (rel) => !existsSync(join(foliageDir, rel))
@@ -344,14 +344,14 @@ export async function evaluateBudgets(rootDir = process.cwd()) {
     if (existsSync(p)) foliageBytes += readFileSync(p).byteLength
   }
   addCheck(
-    'Botanical foliage & bark WebP PBR textures',
+    'Botanical foliage & bark KTX2 PBR textures',
     missingFoliage.length === 0,
     missingFoliage.length === 0
-      ? `${BUDGET_LIMITS.requiredFoliageTextures.length} WebP maps totaling ${formatBytes(foliageBytes)}`
+      ? `${BUDGET_LIMITS.requiredFoliageTextures.length} KTX2 maps totaling ${formatBytes(foliageBytes)}`
       : `Missing foliage textures: ${missingFoliage.join(', ')}`
   )
 
-  // 5c. Shared High-Resolution WebP PBR Material Library
+  // 5c. Shared High-Resolution KTX2 PBR Material Library
   const pbrDir = join(root, 'public', 'textures', 'pbr')
   const missingPbr = BUDGET_LIMITS.requiredPbrTextures.filter(
     (rel) => !existsSync(join(pbrDir, rel))
@@ -362,10 +362,10 @@ export async function evaluateBudgets(rootDir = process.cwd()) {
     if (existsSync(p)) pbrBytes += readFileSync(p).byteLength
   }
   addCheck(
-    'Shared WebP PBR library',
+    'Shared KTX2 PBR library',
     missingPbr.length === 0,
     missingPbr.length === 0
-      ? `${BUDGET_LIMITS.requiredPbrTextures.length} PBR maps (${formatBytes(pbrBytes)})`
+      ? `${BUDGET_LIMITS.requiredPbrTextures.length} KTX2 PBR maps (${formatBytes(pbrBytes)})`
       : `Missing PBR textures: ${missingPbr.join(', ')}`
   )
 
@@ -418,14 +418,14 @@ export async function evaluateBudgets(rootDir = process.cwd()) {
     'Per-file SHA-256 asset hash manifest freshness',
     hashDriftIssues.length === 0,
     hashDriftIssues.length === 0
-      ? `${Object.keys(expectedHashes).length} GLB & WebP assets match live on-disk SHA-256 digests`
+      ? `${Object.keys(expectedHashes).length} GLB, KTX2 & static assets match live on-disk SHA-256 digests`
       : hashDriftIssues.slice(0, 6).join('; ') +
           (hashDriftIssues.length > 6 ? ` (+${hashDriftIssues.length - 6} more)` : '')
   )
 
   // 8. Zero unhashed static `/models/*`, `/textures/*` or `/audio/*` asset URLs bypassing `withAssetVersion()`
   const unhashedUrlHits = []
-  const staticAssetUrlRe = /(['"`])(\/(?:models|textures|audio)\/[^'"`\s]+?\.(?:glb|webp|mp3|m4a|ogg|opus))\1/g
+  const staticAssetUrlRe = /(['"`])(\/(?:models|textures|audio)\/[^'"`\s]+?\.(?:glb|webp|ktx2|mp3|m4a|ogg|opus))\1/g
   for (const file of srcFiles) {
     const relFile = file.replace(root + '/', '')
     if (relFile === 'src/generated/assetHashes.ts' || relFile === 'src/core/assetVersion.ts') {

@@ -6,8 +6,8 @@
  *   1. A folder is not a region id from `REGION_IDS` or `shared`.
  *   2. A region is over 90 KB GLB / 40 KB textures, or the shared kit over 1 MB / 0.5 MB, without a waiver.
  *   3. The boot manifest or any source file names a `/models/regions/` or `/textures/regions/` URL.
- *   4. A horizon band file (`public/textures/horizons/`, issue #224) is not `<id>_albedo.webp` /
- *      `<id>_emissive.webp` for an id in HorizonCatalog, is not 2048x512, is an albedo without alpha,
+ *   4. A horizon band file (`public/textures/horizons/`, issue #224) is not `<id>_albedo.ktx2` /
+ *      `<id>_emissive.ktx2` for an id in HorizonCatalog, is not 2048x512, is an albedo without alpha,
  *      is over its size cap, or its URL is named outside HorizonCatalog; or a band misses a file.
  *   5. A GLB name has no known kit prefix, misses its `socket_ground_*` / `socket_pier_foot_*` Empties,
  *      has footprint corners more than 5 cm apart in height or off the mesh base, is over its triangle
@@ -69,6 +69,32 @@ export function readWebpInfo(filepath) {
   return { width: b.readUInt16LE(26) & 0x3fff, height: b.readUInt16LE(28) & 0x3fff, alpha: false }
 }
 
+const KTX2_MAGIC = Buffer.from([0xab, 0x4b, 0x54, 0x58, 0x20, 0x32, 0x30, 0xbb, 0x0d, 0x0a, 0x1a, 0x0a])
+
+/** Canvas size, mip count, and alpha flag of a KTX2 file (header + Basic Data Format Descriptor). */
+export function readKtx2Info(filepath) {
+  const b = readFileSync(filepath)
+  if (b.length < 80 || !b.subarray(0, 12).equals(KTX2_MAGIC)) throw new Error('not a KTX2 file')
+  const width = b.readUInt32LE(20)
+  const height = b.readUInt32LE(24)
+  const levelCount = b.readUInt32LE(40)
+  const dfdOff = b.readUInt32LE(48)
+  const descSize = b.readUInt16LE(dfdOff + 10)
+  const colorModel = b[dfdOff + 12]
+  const sampleCount = Math.max(0, Math.floor((descSize - 24) / 16))
+  const channels = []
+  for (let i = 0; i < sampleCount; i++) {
+    channels.push(b[dfdOff + 28 + i * 16 + 3] & 0x0f)
+  }
+  const alpha =
+    colorModel === 163
+      ? channels.includes(15) // ETC1S: KHR_DF_CHANNEL_ETC1S_AAA
+      : colorModel === 166
+        ? channels.includes(3) // UASTC: KHR_DF_CHANNEL_UASTC_RGBA
+        : sampleCount >= 4
+  return { width, height, levelCount, alpha }
+}
+
 export function evaluateHorizons(root, srcFiles) {
   if (!existsSync(join(root, HORIZON_CATALOG))) return { ok: true, detail: `no ${HORIZON_CATALOG}` }
   const problems = []
@@ -79,9 +105,9 @@ export function evaluateHorizons(root, srcFiles) {
   let total = 0
   for (const f of files) {
     const name = f.split('/').pop()
-    const m = name.match(/^([a-z0-9-]+)_(albedo|emissive)\.webp$/)
+    const m = name.match(/^([a-z0-9-]+)_(albedo|emissive)\.ktx2$/)
     if (!m || !byId.has(m[1])) {
-      problems.push(`${name}: not <id>_albedo.webp / <id>_emissive.webp for a HorizonCatalog id`)
+      problems.push(`${name}: not <id>_albedo.ktx2 / <id>_emissive.ktx2 for a HorizonCatalog id`)
       continue
     }
     const bytes = statSync(f).size
@@ -89,7 +115,7 @@ export function evaluateHorizons(root, srcFiles) {
     const cap = m[2] === 'albedo' ? HORIZON_BUDGETS.albedoBytes : HORIZON_BUDGETS.emissiveBytes
     if (bytes > cap) problems.push(`${name}: ${kb(bytes)} > ${kb(cap)}`)
     try {
-      const info = readWebpInfo(f)
+      const info = readKtx2Info(f)
       if (info.width !== HORIZON_SIZE.width || info.height !== HORIZON_SIZE.height) problems.push(`${name}: ${info.width}x${info.height}, want ${HORIZON_SIZE.width}x${HORIZON_SIZE.height}`)
       if (m[2] === 'albedo' && !info.alpha) problems.push(`${name}: albedo has no alpha (the sky must be transparent)`)
     } catch (err) {
@@ -97,8 +123,8 @@ export function evaluateHorizons(root, srcFiles) {
     }
   }
   for (const b of bands) {
-    if (!existsSync(join(dir, `${b.id}_albedo.webp`))) problems.push(`${b.id}: missing ${b.id}_albedo.webp`)
-    if (b.emissive && !existsSync(join(dir, `${b.id}_emissive.webp`))) problems.push(`${b.id}: missing ${b.id}_emissive.webp`)
+    if (!existsSync(join(dir, `${b.id}_albedo.ktx2`))) problems.push(`${b.id}: missing ${b.id}_albedo.ktx2`)
+    if (b.emissive && !existsSync(join(dir, `${b.id}_emissive.ktx2`))) problems.push(`${b.id}: missing ${b.id}_emissive.ktx2`)
   }
   if (total > HORIZON_BUDGETS.totalBytes) problems.push(`horizon bands total ${kb(total)} > ${kb(HORIZON_BUDGETS.totalBytes)}`)
   const leaks = srcFiles

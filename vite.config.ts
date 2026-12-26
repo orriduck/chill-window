@@ -21,11 +21,13 @@ function previewGzipPlugin(): Plugin {
   return {
     name: 'chill-window-preview-gzip',
     configureServer(server) {
-      server.middlewares.use((req, _res, next) => {
+      server.middlewares.use((req, res, next) => {
         if (req.method === 'GET' || req.method === 'HEAD') {
           const [rawUrl, search = ''] = (req.url || '/').split('?')
           if (rawUrl === '/about' || rawUrl === '/about/') {
             req.url = `/about/index.html${search ? `?${search}` : ''}`
+          } else if (rawUrl.endsWith('.ktx2')) {
+            res.setHeader('Content-Type', 'image/ktx2')
           }
         }
         next()
@@ -38,6 +40,8 @@ function previewGzipPlugin(): Plugin {
         const [rawUrl, search = ''] = (req.url || '/').split('?')
         if (rawUrl === '/about' || rawUrl === '/about/') {
           req.url = `/about/index.html${search ? `?${search}` : ''}`
+        } else if (rawUrl.endsWith('.ktx2')) {
+          res.setHeader('Content-Type', 'image/ktx2')
         }
         const accept = String(req.headers['accept-encoding'] ?? '')
         if (!accept.includes('gzip')) return next()
