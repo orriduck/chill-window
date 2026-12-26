@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "id": "south-bend",
+  "name": "South Bend",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 151,
+  "travelBearingDeg": 114.3,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 2,
+  "realPlatformCount": 1,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "concrete",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformHeightRealM": 0.2,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -156,
+    "alongMaxM": 170,
+    "leftMinM": 1.65,
+    "leftMaxM": 27
+  },
+  "excludeBoxes": [
+    {
+      "name": "south_bend_headhouse",
+      "alongMin": -19,
+      "alongMax": 19,
+      "leftMin": 6.8,
+      "leftMax": 27
+    },
+    {
+      "name": "platform0",
+      "alongMin": -156,
+      "alongMax": 170,
+      "leftMin": 1.65,
+      "leftMax": 8.4
+    }
+  ],
+  "headhouse": {
+    "osmId": "way/129794275",
+    "architect": "Chicago South Shore and South Bend Railroad (1970)",
+    "inceptionYear": 1970,
+    "style": "1970 single-story utilitarian concrete-block depot painted deep cobalt blue with a continuous horizontal warm buff/tan belt-course stripe below the window sills, wide flat overhanging porch canopy with cream-beige fascia and slender tan steel columns, white roll-up baggage door, aqua/teal waiting benches, freestanding twin-post Amtrak South Bend, IN platform sign, and open-front steel-blue secondary trackside shelter",
+    "plinthDepthM": -2.4,
+    "eaveM": 3.85,
+    "roofTopM": 4.35
+  },
+  "signageAndFurniture": {
+    "operator": "Amtrak",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:South_Bend_(13551299765).jpg",
+    "signPhotoRefSecondary": "https://commons.wikimedia.org/wiki/File:South_Bend_Station_(23822027504)_(1).jpg",
+    "shelterPhotoRef": "https://commons.wikimedia.org/wiki/File:South_Bend_Amtrak_station.jpg",
+    "signStyle": "amtrak-nec",
+    "trackLabels": [
+      "Track 1",
+      "Track 2"
+    ],
+    "verified": "photo"
+  }
+}

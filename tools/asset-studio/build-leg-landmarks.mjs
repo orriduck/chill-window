@@ -85,6 +85,14 @@ const LEGS = {
       'cuyahoga-river-iron-curtain',
     ],
   },
+  'south-bend-toledo': {
+    script: 'tools/asset-studio/blender/landmarks/south_bend_toledo_landmarks.py',
+    names: [
+      'st-joseph-river-bridge-south-bend',
+      'elkhart-river-bridge-elkhart',
+      'tiffin-river-bridge-stryker',
+    ],
+  },
 }
 const spec = LEGS[leg]
 if (!spec) throw new Error(`Unknown leg: ${leg}`)

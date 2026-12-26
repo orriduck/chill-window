@@ -106,6 +106,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'photo',
     note: 'ÖBB blue board with thin horizontal white divider, centered "Salzburg Hbf." and lower "← Südtiroler Platz" + Bahnsteig 4/5.'
   },
+  'south-bend': {
+    id: 'south-bend',
+    style: 'amtrak-nec',
+    primary: 'South Bend, IN',
+    secondary: 'AMTRAK · LAKE SHORE LIMITED',
+    trackTag: 'TRACK 1 / 2',
+    wayfinding: 'TOLEDO · CLEVELAND · CHICAGO',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:South_Bend_(13551299765).jpg',
+    verified: 'photo',
+    note: 'Amtrak navy/brushed-silver twin-post freestanding platform sign and blue fascia boards verified against Wikimedia File:South_Bend_(13551299765).jpg & File:South_Bend_Station_(23822027504)_(1).jpg for 1970 CSS&SB cobalt-blue concrete-block depot.'
+  },
   toledo: {
     id: 'toledo',
     style: 'amtrak-nec',
