@@ -1,0 +1,771 @@
+{
+ "id": "toledo",
+ "name": "Toledo",
+ "generated": "2026-12-26",
+ "point": {
+  "lat": 41.6373608,
+  "lon": -83.5421015
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 26,
+   "candidates": 322,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "ok",
+   "count": 10
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 5
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q6776061",
+  "label": "Martin Luther King, Jr. Plaza",
+  "commonsCategory": "Martin Luther King, Jr. Plaza (Toledo)",
+  "image": "Toledo Amtrak.jpg",
+  "url": "https://www.wikidata.org/wiki/Q6776061",
+  "enwiki": "https://en.wikipedia.org/wiki/Martin_Luther_King_Jr._Plaza_(Toledo)"
+ },
+ "photos": [
+  {
+   "title": "Toledo Amtrak.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_Amtrak.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Toledo_Amtrak.jpg/960px-Toledo_Amtrak.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3072,
+   "height": 2304,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Prasenberg at English Wikipedia",
+   "captured": "2006-09-22",
+   "shows": "rolling-stock",
+   "description": "Toledo Amtrak Station, September 22nd, 2006",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "Toledo Amtrak station (15).png",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_Amtrak_station_(15).png",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Toledo_Amtrak_station_%2815%29.png/960px-Toledo_Amtrak_station_%2815%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2024-03-10",
+   "shows": "exterior",
+   "description": "Toledo Amtrak station",
+   "via": "category",
+   "distM": 82
+  },
+  {
+   "title": "Toledo Amtrak station (10).png",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_Amtrak_station_(10).png",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Toledo_Amtrak_station_%2810%29.png/960px-Toledo_Amtrak_station_%2810%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2024-03-10",
+   "shows": "exterior",
+   "description": "Toledo Amtrak station",
+   "via": "category",
+   "distM": 83
+  },
+  {
+   "title": "Toledo Amtrak station (13).png",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_Amtrak_station_(13).png",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Toledo_Amtrak_station_%2813%29.png/960px-Toledo_Amtrak_station_%2813%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2024-03-10",
+   "shows": "exterior",
+   "description": "Toledo Amtrak station",
+   "via": "category",
+   "distM": 85
+  },
+  {
+   "title": "Toledo Amtrak station (14).png",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_Amtrak_station_(14).png",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/Toledo_Amtrak_station_%2814%29.png/960px-Toledo_Amtrak_station_%2814%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2024-03-10",
+   "shows": "exterior",
+   "description": "Toledo Amtrak station",
+   "via": "category",
+   "distM": 85
+  },
+  {
+   "title": "Toledo Amtrak station (16).png",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_Amtrak_station_(16).png",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Toledo_Amtrak_station_%2816%29.png/960px-Toledo_Amtrak_station_%2816%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2024-03-10",
+   "shows": "exterior",
+   "description": "Toledo Amtrak station",
+   "via": "category",
+   "distM": 86
+  },
+  {
+   "title": "Toledo Amtrak station (12).png",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_Amtrak_station_(12).png",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/Toledo_Amtrak_station_%2812%29.png/960px-Toledo_Amtrak_station_%2812%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5712,
+   "height": 4284,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2024-03-10",
+   "shows": "exterior",
+   "description": "Toledo Amtrak station",
+   "via": "category",
+   "distM": 87
+  },
+  {
+   "title": "Nickel Plate Steam Engine No. 765.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Nickel_Plate_Steam_Engine_No._765.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Nickel_Plate_Steam_Engine_No._765.JPG/960px-Nickel_Plate_Steam_Engine_No._765.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4137,
+   "height": 2485,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Elevatorrailfan",
+   "captured": "2014-06-17",
+   "shows": "street",
+   "description": "Nickel Plate Steam Engine No. 765 parked at the Central Union Terminal in Toledo Ohio.",
+   "via": "category"
+  },
+  {
+   "title": "Toledo Amtrak Sign.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_Amtrak_Sign.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Toledo_Amtrak_Sign.JPG/960px-Toledo_Amtrak_Sign.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 2592,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Elevatorrailfan",
+   "captured": "2015-07-22",
+   "shows": "street",
+   "description": "Amtrak Station sign at Toledo Union Station.",
+   "via": "category"
+  },
+  {
+   "title": "National Train Day 2016 - Toledo 6 (26670017870).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:National_Train_Day_2016_-_Toledo_6_(26670017870).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/National_Train_Day_2016_-_Toledo_6_%2826670017870%29.jpg/960px-National_Train_Day_2016_-_Toledo_6_%2826670017870%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3456,
+   "height": 5184,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "jpmueller99 from Columbus, OH, USA",
+   "captured": "2016-05-07",
+   "shows": "rolling-stock",
+   "description": "The inside of Amtrak Baggage Car 61050 shows there is plenty of room for baggage. The car was part of an Amtrak Northeast Regional Trainset that was on display ",
+   "via": "category"
+  },
+  {
+   "title": "National Train Day 2016 - Toledo 7 (26943528335).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:National_Train_Day_2016_-_Toledo_7_(26943528335).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/National_Train_Day_2016_-_Toledo_7_%2826943528335%29.jpg/960px-National_Train_Day_2016_-_Toledo_7_%2826943528335%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3456,
+   "height": 5184,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "jpmueller99 from Columbus, OH, USA",
+   "captured": "2016-05-07",
+   "shows": "rolling-stock",
+   "description": "Amtrak 156 was on display at National Train Day in Toledo, OH",
+   "via": "category"
+  },
+  {
+   "title": "Martin Luther King Jr. Plaza.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Martin_Luther_King_Jr._Plaza.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Martin_Luther_King_Jr._Plaza.jpg/960px-Martin_Luther_King_Jr._Plaza.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6000,
+   "height": 3712,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Ɱ",
+   "captured": "2021-03-14",
+   "shows": "street",
+   "description": "Martin Luther King Jr. Plaza in Toledo, Ohio.",
+   "via": "category"
+  },
+  {
+   "title": "Toledo station platforms.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_station_platforms.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/Toledo_station_platforms.jpg/960px-Toledo_station_platforms.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2019-07-10",
+   "shows": "platform",
+   "description": "Toledo station platforms",
+   "via": "category"
+  },
+  {
+   "title": "Toledo station, abandoned platforms.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_station,_abandoned_platforms.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Toledo_station%2C_abandoned_platforms.jpg/960px-Toledo_station%2C_abandoned_platforms.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2019-07-10",
+   "shows": "platform",
+   "description": "Toledo station, abandoned platforms",
+   "via": "category"
+  },
+  {
+   "title": "AmtrakToledo2.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:AmtrakToledo2.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/AmtrakToledo2.JPG/960px-AmtrakToledo2.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1280,
+   "height": 960,
+   "licence": "CC BY 2.5",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.5",
+   "open": true,
+   "author": "No machine-readable author provided. Sensor assumed (based on copyright claims).",
+   "captured": "11 April 2",
+   "shows": "street",
+   "description": "Amtrak station, Toledo, Ohio, April 11, 2004",
+   "via": "category"
+  },
+  {
+   "title": "Interior of Toledo station, June 1983.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Interior_of_Toledo_station,_June_1983.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/a/a3/Interior_of_Toledo_station%2C_June_1983.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 500,
+   "height": 320,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Hikki Nagasaki",
+   "captured": "Taken in J",
+   "shows": "interior",
+   "description": "The interior of Martin Luther King, Jr. Plaza (Toledo station) in June 1983",
+   "via": "category"
+  },
+  {
+   "title": "Toledo station platforms, August 8, 1972.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_station_platforms,_August_8,_1972.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/5/5f/Toledo_station_platforms%2C_August_8%2C_1972.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 500,
+   "height": 320,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Hikki Nagasaki",
+   "captured": "Taken on 8",
+   "shows": "platform",
+   "description": "Toledo station in August 1972",
+   "via": "category"
+  },
+  {
+   "title": "20210906 03 Toledo, Ohio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20210906_03_Toledo,_Ohio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/20210906_03_Toledo%2C_Ohio.jpg/960px-20210906_03_Toledo%2C_Ohio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2736,
+   "height": 3648,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "davidwilson1949",
+   "captured": "2021-09-06",
+   "shows": "area",
+   "description": "Decay",
+   "via": "geosearch",
+   "distM": 299
+  },
+  {
+   "title": "20210906 02 Toledo, Ohio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20210906_02_Toledo,_Ohio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/20210906_02_Toledo%2C_Ohio.jpg/960px-20210906_02_Toledo%2C_Ohio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "davidwilson1949",
+   "captured": "2021-09-06",
+   "shows": "area",
+   "description": "Decay",
+   "via": "geosearch",
+   "distM": 360
+  },
+  {
+   "title": "Albert Neukom House.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albert_Neukom_House.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Albert_Neukom_House.jpg/960px-Albert_Neukom_House.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6016,
+   "height": 4000,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Nyttend",
+   "captured": "Taken on 2",
+   "shows": "street",
+   "description": "Front and southwestern side of the Albert Neukom House , located at 301 Broadway in Toledo , Ohio , United States . Built in 1888, it is listed on the National ",
+   "via": "geosearch",
+   "distM": 421
+  },
+  {
+   "title": "Old South End Toledo Arch, August 2022.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Old_South_End_Toledo_Arch,_August_2022.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Old_South_End_Toledo_Arch%2C_August_2022.jpg/960px-Old_South_End_Toledo_Arch%2C_August_2022.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4896,
+   "height": 3672,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "MrJacon000",
+   "captured": "2022-08-23",
+   "shows": "area",
+   "description": "Photo showing an arch signifying one of Toledo, Ohio's neighborhoods, Old South End.",
+   "via": "geosearch",
+   "distM": 422
+  },
+  {
+   "title": "Harrison and St. Clair in Toledo.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Harrison_and_St._Clair_in_Toledo.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/Harrison_and_St._Clair_in_Toledo.jpg/960px-Harrison_and_St._Clair_in_Toledo.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6016,
+   "height": 4000,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Nyttend",
+   "captured": "Taken on 2",
+   "shows": "street",
+   "description": "Buildings on the eastern corner of Saint Clair and Harrison Streets in Toledo , Ohio , United States . This block is part of the Saint Peter and Saint Paul Hist",
+   "via": "geosearch",
+   "distM": 546
+  },
+  {
+   "title": "Fifth Third Field - view from right field.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Fifth_Third_Field_-_view_from_right_field.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/10/Fifth_Third_Field_-_view_from_right_field.JPG/960px-Fifth_Third_Field_-_view_from_right_field.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5024,
+   "height": 1360,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Dlte",
+   "captured": "2010-08-25",
+   "shows": "skyline",
+   "description": "the view of Fifth Third Field and Toledo from first base line on August 25th, 2010",
+   "via": "geosearch",
+   "distM": 1234
+  },
+  {
+   "title": "View from my room (7593816288) (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:View_from_my_room_(7593816288)_(2).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d7/View_from_my_room_%287593816288%29_%282%29.jpg/960px-View_from_my_room_%287593816288%29_%282%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "BriYYZ from Toronto, Canada",
+   "captured": "2012-07-13",
+   "shows": "skyline",
+   "description": "Park Inn, Toledo O.",
+   "via": "geosearch",
+   "distM": 1323
+  },
+  {
+   "title": "Toledo skyline at night.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_skyline_at_night.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/Toledo_skyline_at_night.jpg/960px-Toledo_skyline_at_night.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1024,
+   "height": 440,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Joel Rossol from Wateville",
+   "captured": "2005-10-19",
+   "shows": "skyline",
+   "description": "[High Res ] If I told you the stars were digitally added... would you really be that upset??? FYI... I also did stitch this shot together from about separate im",
+   "via": "geosearch",
+   "distM": 1317
+  },
+  {
+   "title": "Toledo skyline (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_skyline_(1).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Toledo_skyline_%281%29.jpg/960px-Toledo_skyline_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1024,
+   "height": 676,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Joel Rossol from Wateville",
+   "captured": "2008-05-22",
+   "shows": "skyline",
+   "description": "shot raw... some improvement in Aperture 1.5",
+   "via": "geosearch",
+   "distM": 1317
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": [
+   {
+    "id": "16706748",
+    "viewer": "https://kartaview.org/details/48151/6",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMS5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzIvOS90aC80ODE1MV9mZjA3YV81ODljN2M5NDY4MzQ4LmpwZw",
+    "captured": "2017-02-09",
+    "azimuthDeg": "68.99",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "19969357",
+    "viewer": "https://kartaview.org/details/51581/1638",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMS5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzMvOS90aC81MTU4MV84MTYxMF81OGMwZWE5ZDRhNmIyLmpwZw",
+    "captured": "2017-03-08",
+    "azimuthDeg": "307.01",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "27634837",
+    "viewer": "https://kartaview.org/details/122009/1215",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMy5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzQvMTYvdGgvMTIyMDA5XzQzMjE4XzU4ZjNkZGM5MDQ3MjkuanBn",
+    "captured": "2017-04-16",
+    "azimuthDeg": "254.37",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "30743314",
+    "viewer": "https://kartaview.org/details/164545/1490",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMy5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzQvMzAvdGgvMTY0NTQ1X2RlNDhiXzU5MDY1NmI2NGIyOTAuanBn",
+    "captured": "2017-04-30",
+    "azimuthDeg": "208.12",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "31388081",
+    "viewer": "https://kartaview.org/details/165378/136",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMy5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzUvNC90aC8xNjUzNzhfN2YzMjRfNTkwYTVlNTU1NzRmMC5qcGc",
+    "captured": "2017-05-03",
+    "azimuthDeg": "163.93",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "31489552",
+    "viewer": "https://kartaview.org/details/165427/15969",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMy5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzUvNC90aC8xNjU0MjdfYWRiNThfNTkwYWI4NTQwYzA1OC5qcGc",
+    "captured": "2017-05-03",
+    "azimuthDeg": "311.55",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "31586736",
+    "viewer": "https://kartaview.org/details/165460/81",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMy5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzUvNC90aC8xNjU0NjBfZjhlNGNfNTkwYjM1NGRiMTk1NC5qcGc",
+    "captured": "2017-05-03",
+    "azimuthDeg": "63.58",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "32873591",
+    "viewer": "https://kartaview.org/details/167220/1444",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMy5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzUvMTAvdGgvMTY3MjIwXzkxZDAzXzU5MTM1MzgyMmFlNWEuanBn",
+    "captured": "2017-05-10",
+    "azimuthDeg": "236.8",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "34105160",
+    "viewer": "https://kartaview.org/details/170347/1957",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMy5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzUvMTUvdGgvMTcwMzQ3XzA0OGRjXzU5MTkxMDU4M2ZlZTQuanBn",
+    "captured": "2017-05-12",
+    "azimuthDeg": "308.48",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "36968728",
+    "viewer": "https://kartaview.org/details/332214/9987",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlNC5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzUvMjMvdGgvMzMyMjE0XzA0OGRjXzU5MjNiM2JkOGYyNGYuanBn",
+    "captured": "2017-05-22",
+    "azimuthDeg": "283.97",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   }
+  ]
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "\"Cab ride\" tour using GOPR0 @ 2021 Toledo event",
+   "url": "https://www.youtube.com/watch?v=yCvN0OlYN_k",
+   "channel": "Tim Moran",
+   "length": "12:01",
+   "published": "5y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "station position in the video not known",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=yCvN0OlYN_k&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Toledo Spain Walking Tour & the IMPRESSIVE Toledo Cathedral!",
+   "url": "https://www.youtube.com/watch?v=lgPxpDyVq1A",
+   "channel": "Swifty Travels",
+   "length": "30:01",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "chapter: Arriving in Toledo",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=lgPxpDyVq1A&t=0s"
+    },
+    {
+     "t": "7:00",
+     "shows": "chapter: Toledo Cathedral",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=lgPxpDyVq1A&t=420s"
+    },
+    {
+     "t": "21:58",
+     "shows": "chapter: Walking historic Toledo",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=lgPxpDyVq1A&t=1318s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Toledo Metro Station to Galleria Umberto | Naples Walking Tour 4K",
+   "url": "https://www.youtube.com/watch?v=gSxdS44hoHI",
+   "channel": "Travel Vibes",
+   "length": "5:24",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=gSxdS44hoHI&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Downtown Toledo, Ohio | Stunning 4K Drone Footage",
+   "url": "https://www.youtube.com/watch?v=YOpozNPnQEg",
+   "channel": "PrimoMedia - Chris Biela",
+   "length": "4:14",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=YOpozNPnQEg&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Toledo, Ohio - [4K] Drone Tour",
+   "url": "https://www.youtube.com/watch?v=3MhtZi-HIC8",
+   "channel": "Infinite Destinations",
+   "length": "9:13",
+   "published": "1mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=3MhtZi-HIC8&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "USGS 3D Elevation Program (lidar point clouds and DEMs)",
+    "url": "https://www.usgs.gov/3d-elevation-program",
+    "licence": "US public domain",
+    "use": "may be used freely",
+    "lod": "lidar point clouds"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Toledo Street Alicante",
+    "url": "https://sketchfab.com/3d-models/none-5ee50bbb0fe14d89a6e6b7f2818ccf31",
+    "licence": "Standard",
+    "downloadable": false,
+    "author": "3dfovea",
+    "published": "2022-03-21",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Santa María de Melque (Toledo, Spain)",
+    "url": "https://sketchfab.com/3d-models/none-36cacabf9f364f8cbd45ff659a6144d4",
+    "licence": "CC Attribution-NonCommercial",
+    "downloadable": true,
+    "author": "GlobalDigitalHeritage",
+    "published": "2019-10-10",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Castle of Consuegra (Toledo, Spain)",
+    "url": "https://sketchfab.com/3d-models/none-dd6b50b630904b569bace37e2bfaa559",
+    "licence": "CC Attribution-NonCommercial",
+    "downloadable": true,
+    "author": "GlobalDigitalHeritage",
+    "published": "2020-11-24",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Japanese armor, Edo period (1603-1868)",
+    "url": "https://sketchfab.com/3d-models/none-0480d3d8b5fe4d9dbfdee854ce9f4bcf",
+    "licence": "CC Attribution-NonCommercial",
+    "downloadable": true,
+    "author": "GlobalDigitalHeritage",
+    "published": "2023-05-16",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Rifle 23a Toledo",
+    "url": "https://sketchfab.com/3d-models/none-9d2549cdead24aa58c7dbda596a53cf6",
+    "licence": "CC Attribution-NonCommercial",
+    "downloadable": true,
+    "author": "GlobalDigitalHeritage",
+    "published": "2024-06-10",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Rifle 34a Toledo",
+    "url": "https://sketchfab.com/3d-models/none-21765c8fb2b24039a456517163132d4c",
+    "licence": "CC Attribution-NonCommercial",
+    "downloadable": true,
+    "author": "GlobalDigitalHeritage",
+    "published": "2024-06-10",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Rifle 32a Toledo",
+    "url": "https://sketchfab.com/3d-models/none-6e14d3a6b492409db6e60703750f3126",
+    "licence": "CC Attribution-NonCommercial",
+    "downloadable": true,
+    "author": "GlobalDigitalHeritage",
+    "published": "2024-06-10",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Rifle 18a Toledo",
+    "url": "https://sketchfab.com/3d-models/none-87a4a1bd8fcb40f98414a2f471838478",
+    "licence": "CC Attribution-NonCommercial",
+    "downloadable": true,
+    "author": "GlobalDigitalHeritage",
+    "published": "2024-06-10",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Cannon 43a Toledo",
+    "url": "https://sketchfab.com/3d-models/none-a1ea99eb842543c3a5c47a8c7ec4f544",
+    "licence": "CC Attribution-NonCommercial",
+    "downloadable": true,
+    "author": "GlobalDigitalHeritage",
+    "published": "2024-06-10",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Rifle 25a Toledo",
+    "url": "https://sketchfab.com/3d-models/none-0d160eb8dac04232bec543f97cfc1a4b",
+    "licence": "CC Attribution-NonCommercial",
+    "downloadable": true,
+    "author": "GlobalDigitalHeritage",
+    "published": "2024-06-10",
+    "kind": "photogrammetry"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/41.6373608/-83.5421015",
+  "overture": "https://explore.overturemaps.org/#16.5/41.6373608/-83.5421015",
+  "googleEarth3d": "https://earth.google.com/web/@41.6373608,-83.5421015,187a,1500d,35y,108h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/41.6373608/-83.5421015",
+  "mapillary": "https://www.mapillary.com/app/?lat=41.6373608&lng=-83.5421015&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/41.6373608/-83.5421015",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Toledo%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Toledo%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Toledo%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Toledo&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

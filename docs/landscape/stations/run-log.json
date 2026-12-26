@@ -2541,16 +2541,16 @@
    "endpoint": "geofabrik:us/ohio+us/michigan",
    "method": "name-match",
    "offsetFromTableM": 247,
-   "buildings": 5766,
+   "buildings": 5775,
    "rings": {
-    "A": 176,
-    "B": 5590,
-    "C": 41162,
+    "A": 222,
+    "B": 5553,
+    "C": 40563,
     "D": 1
    },
-   "committedBytes": 433428,
-   "bytes": 288310,
-   "png": 35655
+   "committedBytes": 480782,
+   "bytes": 337479,
+   "png": 34861
   },
   "cleveland": {
    "ok": true,
@@ -3280,6 +3280,16 @@
    "wikidata": "ok",
    "commons": "ok",
    "panoramax": "ok",
+   "mapillary": "needs-token",
+   "kartaview": "ok",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "toledo": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
    "mapillary": "needs-token",
    "kartaview": "ok",
    "sketchfab": "ok",

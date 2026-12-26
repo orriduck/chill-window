@@ -29,10 +29,17 @@ export const DEFAULT_DUAL_MIN_SEP_M = 1.5
 export const DEFAULT_SETBACK_MARGIN_M = 1.5
 export const RAIL_CLEARANCE_M = 6.5
 // Bridge rise above the approach terrain, in metres. On Chapel, Olive, Orms,
-// Main St (Poughkeepsie), US-9/20 & Riverside (Albany-Rensselaer), I-81 BUS ramps (Syracuse), and East Main St (Rochester)
+// Main St (Poughkeepsie), US-9/20 & Riverside (Albany-Rensselaer), I-81 BUS ramps (Syracuse), East Main St (Rochester),
+// and I-75 / Anthony Wayne Trail / Collingwood / Miami St / Oak St (Toledo),
 // the 0.55 m deck over the lowered rail bed needs extra height to keep the 5.6 m envelope clear.
 // Design allowance, not a surveyed road height.
-const RAIL_DECK_RISE_M = new Map([[94003135, 6.8], [216999486, 6.8], [579235147, 6.8], [479614133, 6.8], [33104246, 7.2], [385064470, 7.2], [131813362, 6.8], [5640051, 6.8], [42044192, 6.9], [42044193, 6.9], [42044201, 6.9], [43149224, 6.9], [48732028, 6.9]])
+const RAIL_DECK_RISE_M = new Map([
+  [94003135, 6.8], [216999486, 6.8], [579235147, 6.8], [479614133, 6.8],
+  [33104246, 7.2], [385064470, 7.2], [131813362, 6.8], [5640051, 6.8],
+  [42044192, 6.9], [42044193, 6.9], [42044201, 6.9], [43149224, 6.9], [48732028, 6.9],
+  [8778640, 7.2], [38425599, 7.7], [38425616, 7.2], [38425714, 7.7], [561390597, 7.2], [1333462014, 7.7],
+  [202357968, 7.2], [329068558, 6.9], [329068560, 6.9], [91874001, 6.9], [91873975, 6.9],
+])
 export const WATER_CLEARANCE_M = 3.0
 export const ROAD_OVERPASS_CLEARANCE_M = 5.0
 export const DEFAULT_BRIDGE_CLEARANCE_M = 3.0
@@ -1632,6 +1639,7 @@ export function buildGradeSeparation(edges, subsurfaceWays, { rails = [], water 
       accS += segLen
     }
 
+    if (RAIL_DECK_RISE_M.has(e.osmId)) crossesRail = true
     const obstacle =
       crossesRail && crossesWater
         ? 'rail+water'

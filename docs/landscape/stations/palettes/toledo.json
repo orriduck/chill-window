@@ -1,0 +1,236 @@
+{
+ "id": "toledo",
+ "generated": "2026-12-26",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#7a7979",
+   "share": 0.177
+  },
+  {
+   "hex": "#bab4ae",
+   "share": 0.146
+  },
+  {
+   "hex": "#a3948c",
+   "share": 0.138
+  },
+  {
+   "hex": "#e0d6c7",
+   "share": 0.122
+  },
+  {
+   "hex": "#ba9065",
+   "share": 0.106
+  },
+  {
+   "hex": "#7f97a7",
+   "share": 0.085
+  },
+  {
+   "hex": "#e0ba7f",
+   "share": 0.079
+  },
+  {
+   "hex": "#f7f4ee",
+   "share": 0.077
+  },
+  {
+   "hex": "#abc6da",
+   "share": 0.07
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#565f66",
+   "share": 0.107
+  },
+  {
+   "hex": "#7a7979",
+   "share": 0.106
+  },
+  {
+   "hex": "#353e48",
+   "share": 0.101
+  },
+  {
+   "hex": "#bab4ae",
+   "share": 0.087
+  },
+  {
+   "hex": "#a3948c",
+   "share": 0.083
+  },
+  {
+   "hex": "#e0d6c7",
+   "share": 0.073
+  },
+  {
+   "hex": "#69513d",
+   "share": 0.069
+  },
+  {
+   "hex": "#ba9065",
+   "share": 0.064
+  },
+  {
+   "hex": "#3d2e22",
+   "share": 0.063
+  },
+  {
+   "hex": "#996d4c",
+   "share": 0.061
+  },
+  {
+   "hex": "#7f97a7",
+   "share": 0.051
+  },
+  {
+   "hex": "#e0ba7f",
+   "share": 0.047
+  },
+  {
+   "hex": "#f7f4ee",
+   "share": 0.046
+  },
+  {
+   "hex": "#abc6da",
+   "share": 0.042
+  }
+ ],
+ "sources": [
+  {
+   "title": "Toledo Amtrak station (15).png",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_Amtrak_station_(15).png",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Cards84664"
+  },
+  {
+   "title": "Toledo Amtrak station (10).png",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_Amtrak_station_(10).png",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Cards84664"
+  },
+  {
+   "title": "Toledo Amtrak station (13).png",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_Amtrak_station_(13).png",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Cards84664"
+  },
+  {
+   "title": "Toledo Amtrak station (14).png",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_Amtrak_station_(14).png",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Cards84664"
+  },
+  {
+   "title": "Toledo Amtrak station (16).png",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_Amtrak_station_(16).png",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Cards84664"
+  },
+  {
+   "title": "Toledo Amtrak station (12).png",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_Amtrak_station_(12).png",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Cards84664"
+  },
+  {
+   "title": "Nickel Plate Steam Engine No. 765.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Nickel_Plate_Steam_Engine_No._765.JPG",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Elevatorrailfan"
+  },
+  {
+   "title": "Toledo Amtrak Sign.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_Amtrak_Sign.JPG",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Elevatorrailfan"
+  },
+  {
+   "title": "Martin Luther King Jr. Plaza.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Martin_Luther_King_Jr._Plaza.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Ɱ"
+  },
+  {
+   "title": "AmtrakToledo2.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:AmtrakToledo2.JPG",
+   "licence": "CC BY 2.5",
+   "shows": "street",
+   "author": "No machine-readable author provided. Sensor assumed (based on copyright claims)."
+  },
+  {
+   "title": "20210906 03 Toledo, Ohio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20210906_03_Toledo,_Ohio.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "area",
+   "author": "davidwilson1949"
+  },
+  {
+   "title": "20210906 02 Toledo, Ohio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20210906_02_Toledo,_Ohio.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "area",
+   "author": "davidwilson1949"
+  },
+  {
+   "title": "Albert Neukom House.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Albert_Neukom_House.jpg",
+   "licence": "Public domain",
+   "shows": "street",
+   "author": "Nyttend"
+  },
+  {
+   "title": "Old South End Toledo Arch, August 2022.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Old_South_End_Toledo_Arch,_August_2022.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "MrJacon000"
+  },
+  {
+   "title": "Harrison and St. Clair in Toledo.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Harrison_and_St._Clair_in_Toledo.jpg",
+   "licence": "Public domain",
+   "shows": "street",
+   "author": "Nyttend"
+  },
+  {
+   "title": "Fifth Third Field - view from right field.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Fifth_Third_Field_-_view_from_right_field.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "Dlte"
+  },
+  {
+   "title": "View from my room (7593816288) (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:View_from_my_room_(7593816288)_(2).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "skyline",
+   "author": "BriYYZ from Toronto, Canada"
+  },
+  {
+   "title": "Toledo skyline at night.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_skyline_at_night.jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "skyline",
+   "author": "Joel Rossol from Wateville"
+  },
+  {
+   "title": "Toledo skyline (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Toledo_skyline_(1).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "skyline",
+   "author": "Joel Rossol from Wateville"
+  }
+ ]
+}

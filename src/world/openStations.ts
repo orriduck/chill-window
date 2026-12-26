@@ -7,7 +7,7 @@ import { GLOBAL_LOOP_LENGTH_M, GLOBAL_STATIONS, GLOBAL_STATION_COUNT, getLegAtDi
  */
 export const OPEN_SECTIONS: readonly (readonly string[])[] = [
   ['zurich-hb', 'sargans', 'innsbruck-hbf', 'salzburg-hbf'],
-  ['cleveland', 'erie', 'buffalo-depew', 'rochester', 'syracuse', 'albany-rensselaer', 'poughkeepsie', 'new-york-penn', 'new-haven-union', 'providence', 'boston-south', 'portland-me', 'freeport', 'brunswick']
+  ['toledo', 'cleveland', 'erie', 'buffalo-depew', 'rochester', 'syracuse', 'albany-rensselaer', 'poughkeepsie', 'new-york-penn', 'new-haven-union', 'providence', 'boston-south', 'portland-me', 'freeport', 'brunswick']
 ]
 
 /** `?stations=all` opens every station and lets the train go round the world, for work on the closed ones. */
@@ -30,7 +30,7 @@ export function headingFrom(stationIndex: number, heading: 1 | -1): 1 | -1 {
 /** On the Northeast Corridor car 10 sets out in front: the rider's window then shows the platform at most stops. */
 export function setsOutTailFirst(s: number): boolean {
   const id = GLOBAL_STATIONS[getLegAtDistance(sectionStartS(s) + 1).leg.index].id
-  return id === 'cleveland' || id === 'erie' || id === 'buffalo-depew' || id === 'rochester' || id === 'syracuse' || id === 'albany-rensselaer' || id === 'poughkeepsie' || id === 'new-york-penn'
+  return id === 'toledo' || id === 'cleveland' || id === 'erie' || id === 'buffalo-depew' || id === 'rochester' || id === 'syracuse' || id === 'albany-rensselaer' || id === 'poughkeepsie' || id === 'new-york-penn'
 }
 
 /** Where the open section around `s` starts, or 0 outside the sections. */

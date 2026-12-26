@@ -77,6 +77,14 @@ const LEGS = {
       'ashtabula-river-arch-bridge',
     ],
   },
+  'toledo-cleveland': {
+    script: 'tools/asset-studio/blender/landmarks/toledo_cleveland_landmarks.py',
+    names: [
+      'maumee-river-swing-bridge',
+      'sandusky-bay-bascule-bridge',
+      'cuyahoga-river-iron-curtain',
+    ],
+  },
 }
 const spec = LEGS[leg]
 if (!spec) throw new Error(`Unknown leg: ${leg}`)

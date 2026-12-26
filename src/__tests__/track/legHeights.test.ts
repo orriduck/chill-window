@@ -21,4 +21,4 @@ it('lays the rail of every open leg at its real height', async () => {
   // The line as it was up to v2.4.305: level from Boston to Portland.
   const level = legs.filter(({ id }) => id.startsWith('boston-south')).map(({ id, rows }) => ({ id, rows: rows.map(row => ({ ...row, rail: 9.5 })) }))
   expect(faults(level)).toEqual(['boston-south – portland-me: the rail does not follow the real ground'])
-}, 30_000)
+}, 60_000)

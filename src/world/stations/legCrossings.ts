@@ -15,6 +15,8 @@ export interface CrossingPlace {
   steelBridges?: boolean
   /** Electrified overhead catenary territory (adds wire-protection screens on road overbridges). Defaults to true. */
   electrified?: boolean
+  /** Suppress generic rail bridge girders, abutments, and piers when a dedicated sculpted bridge landmark GLB spans this crossing. */
+  skipLineBridge?: boolean
   /** Takes the water of a stream: x, y, z around `anchor`, the triangles, and the current for each point. */
   stream?: (position: number[], index: number[], flow: number[]) => void
 }
@@ -582,7 +584,7 @@ export function buildCrossing(acc: Acc, c: Crossing, list: readonly Crossing[], 
   if (c.kind === 'level') buildLevel(acc, c, line, at)
   if (c.kind === 'under' || c.kind === 'water') {
     const shared = list.filter((o) => o !== c && sameBridge(o, c))
-    // One bridge over several streets belongs to the widest.
-    if (shared.every((o) => o.halfM < c.halfM || (o.halfM === c.halfM && list.indexOf(o) > list.indexOf(c)))) buildLineBridge(acc, c, shared, list.filter((o) => o !== c && !o.low && (o.kind === 'under' || o.kind === 'water')), at)
+    // One bridge over several streets belongs to the widest; skip when a dedicated rail-bridge landmark GLB owns the span.
+    if (!at.skipLineBridge && shared.every((o) => o.halfM < c.halfM || (o.halfM === c.halfM && list.indexOf(o) > list.indexOf(c)))) buildLineBridge(acc, c, shared, list.filter((o) => o !== c && !o.low && (o.kind === 'under' || o.kind === 'water')), at)
   }
 }
