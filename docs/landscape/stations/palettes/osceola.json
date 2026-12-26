@@ -1,0 +1,187 @@
+{
+ "id": "osceola",
+ "generated": "2026-12-26",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#ada094",
+   "share": 0.178
+  },
+  {
+   "hex": "#8f8479",
+   "share": 0.166
+  },
+  {
+   "hex": "#ded7ce",
+   "share": 0.132
+  },
+  {
+   "hex": "#bcbbb8",
+   "share": 0.125
+  },
+  {
+   "hex": "#656a6f",
+   "share": 0.122
+  },
+  {
+   "hex": "#845f4c",
+   "share": 0.103
+  },
+  {
+   "hex": "#e0bc8c",
+   "share": 0.068
+  },
+  {
+   "hex": "#f3f5f2",
+   "share": 0.068
+  },
+  {
+   "hex": "#7696b4",
+   "share": 0.038
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#ada094",
+   "share": 0.127
+  },
+  {
+   "hex": "#8f8479",
+   "share": 0.118
+  },
+  {
+   "hex": "#ded7ce",
+   "share": 0.094
+  },
+  {
+   "hex": "#bcbbb8",
+   "share": 0.089
+  },
+  {
+   "hex": "#656a6f",
+   "share": 0.087
+  },
+  {
+   "hex": "#594840",
+   "share": 0.086
+  },
+  {
+   "hex": "#322e2e",
+   "share": 0.085
+  },
+  {
+   "hex": "#845f4c",
+   "share": 0.074
+  },
+  {
+   "hex": "#335062",
+   "share": 0.058
+  },
+  {
+   "hex": "#e0bc8c",
+   "share": 0.048
+  },
+  {
+   "hex": "#f3f5f2",
+   "share": 0.048
+  },
+  {
+   "hex": "#cb7b51",
+   "share": 0.032
+  },
+  {
+   "hex": "#7696b4",
+   "share": 0.027
+  },
+  {
+   "hex": "#083277",
+   "share": 0.026
+  }
+ ],
+ "sources": [
+  {
+   "title": "Osceola Iowa Station Amtrak.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Osceola_Iowa_Station_Amtrak.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "exterior",
+   "author": "Steve Wilson"
+  },
+  {
+   "title": "Chicago, Burlington and Quincy Railroad (CB&Q) Depot Osceola, IA (38231893714).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Chicago,_Burlington_and_Quincy_Railroad_(CB%26Q)_Depot_Osceola,_IA_(38231893714).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "street",
+   "author": "Tyler Silvest from Olathe, Kansas"
+  },
+  {
+   "title": "Osceola station, July 2016.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Osceola_station,_July_2016.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "exterior",
+   "author": "Tyler Silvest from Olathe, Kansas"
+  },
+  {
+   "title": "Osceola station from the eastbound California Zephyr, July 2011.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Osceola_station_from_the_eastbound_California_Zephyr,_July_2011.jpg",
+   "licence": "CC BY 3.0",
+   "shows": "exterior",
+   "author": "Loco Steve"
+  },
+  {
+   "title": "Osceola Amtrak Station (3387601606).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Osceola_Amtrak_Station_(3387601606).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "exterior",
+   "author": "IAHilltopper"
+  },
+  {
+   "title": "Osceola Amtrak Station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Osceola_Amtrak_Station.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": ""
+  },
+  {
+   "title": "Amtrak Osceola.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Amtrak_Osceola.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Augiejv"
+  },
+  {
+   "title": "Chicago-Burlington-and-Quincy-Railroads-California-Zephyr-at-Osceola,-Iowa-in-August-1969.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Chicago-Burlington-and-Quincy-Railroads-California-Zephyr-at-Osceola,-Iowa-in-August-1969.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "street",
+   "author": "The Milwaukee Road Warrior"
+  },
+  {
+   "title": "The Dickinson Webster House.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:The_Dickinson_Webster_House.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Jim Roberts"
+  },
+  {
+   "title": "20160614 168 Osceola, Iowa.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20160614_168_Osceola,_Iowa.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "area",
+   "author": "David Wilson"
+  },
+  {
+   "title": "The George H. And Alice Spaulding Cowles House.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:The_George_H._And_Alice_Spaulding_Cowles_House.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Jim Roberts"
+  },
+  {
+   "title": "1890's J.V. Banta Victorian House (1902).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:1890%27s_J.V._Banta_Victorian_House_(1902).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "street",
+   "author": "Tyler Silvest"
+  }
+ ]
+}

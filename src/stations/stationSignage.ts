@@ -106,6 +106,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'photo',
     note: 'ÖBB blue board with thin horizontal white divider, centered "Salzburg Hbf." and lower "← Südtiroler Platz" + Bahnsteig 4/5.'
   },
+  'osceola': {
+    id: 'osceola',
+    style: 'amtrak-nec',
+    primary: 'Osceola, IA',
+    secondary: 'OSCEOLA · AMTRAK',
+    trackTag: 'TRACK 1 / 2',
+    wayfinding: 'CALIFORNIA ZEPHYR · OTTUMWA · GALESBURG',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Osceola_station,_July_2016.jpg',
+    verified: 'photo',
+    note: 'Amtrak twin-post brushed-aluminum "Osceola, IA" platform boards and route-map kiosk paired with the historic 1907 CB&Q Prairie/Craftsman brick depot.'
+  },
   'galesburg': {
     id: 'galesburg',
     style: 'amtrak-nec',

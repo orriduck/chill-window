@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "id": "osceola",
+  "name": "Osceola",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 148,
+  "travelBearingDeg": 55.2,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 2,
+  "realPlatformCount": 2,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "concrete",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformHeightRealM": 0.2,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -116,
+    "alongMaxM": 116,
+    "leftMinM": -25,
+    "leftMaxM": -1.68
+  },
+  "excludeBoxes": [
+    {
+      "name": "osceola_headhouse",
+      "alongMin": -16.5,
+      "alongMax": 23.5,
+      "leftMin": -25.5,
+      "leftMax": -7.2
+    },
+    {
+      "name": "platform0",
+      "alongMin": -116,
+      "alongMax": 116,
+      "leftMin": -7.12,
+      "leftMax": -1.65
+    }
+  ],
+  "headhouse": {
+    "osmId": "way/498093709",
+    "architect": "Chicago, Burlington & Quincy Railroad (1907); restored by City of Osceola / Amtrak (2010s)",
+    "inceptionYear": 1907,
+    "style": "1907 Prairie/Craftsman CB&Q combination brick depot (NRHP-listed) with warm reddish-brown brick walls, continuous cream limestone water table and window-sill belt course, projecting trackside telegraph bay window, steep dark-green shingled cross-gables over baggage/entry doors, deep overhanging hipped shingled roof supported by heavy angled wood knee brackets, brick chimney, concrete platform, and twin-post brushed-aluminum Amtrak signage with route-map kiosk",
+    "plinthDepthM": -2.4,
+    "eaveM": 4.25,
+    "roofTopM": 7.45
+  },
+  "signageAndFurniture": {
+    "operator": "Amtrak",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Osceola_station,_July_2016.jpg",
+    "signPhotoRefSecondary": "https://commons.wikimedia.org/wiki/File:Osceola_Iowa_Station_Amtrak.jpg",
+    "platformPhotoRef": "https://commons.wikimedia.org/wiki/File:Osceola_Amtrak_Station_platform.jpg",
+    "signStyle": "amtrak-nec",
+    "trackLabels": [
+      "Track 1",
+      "Track 2"
+    ],
+    "verified": "photo"
+  }
+}
