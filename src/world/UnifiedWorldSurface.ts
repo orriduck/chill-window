@@ -21,6 +21,8 @@ import {
   evaluateElevation,
   evaluateSurveyLift,
   isSurveyedCover,
+  onChicagoSouthApproach,
+  onPennEastApproach,
   onPennWestApproach,
   onSouthApproach,
   sampleCorridorTerrainHeight,
@@ -325,7 +327,7 @@ export class UnifiedWorldSurface {
   }
   // A street cover has its own roof. The mountain hood would raise the flanks by 20 m.
   private rockBoreFactor(s: number, factor: number): number {
-    return factor > 0 && !this.spline.bostonDeparture && (onSouthApproach(s) || onPennWestApproach(s) || isFreeCover(s)) ? 0 : factor
+    return factor > 0 && !this.spline.bostonDeparture && (onSouthApproach(s) || onPennWestApproach(s) || onPennEastApproach(s) || onChicagoSouthApproach(s) || isFreeCover(s)) ? 0 : factor
   }
 
   /** How far the land of the region rises with a measured rail. */

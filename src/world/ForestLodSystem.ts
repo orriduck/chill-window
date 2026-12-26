@@ -41,7 +41,7 @@ import { fieldRowTrees, openFieldShare } from './openFields'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { insideActiveTown } from './regions/WaterTownLayout'
 import { MAPPED_TREE_HOUSE_CLEAR_M, TREE_HOUSE_CLEAR_M, legHousesNear, legHousesVersion } from './stations/houseFootprints'
-import { STATION_KIT_LOAD_M, besideStationKitWater, insideStationKitCity, nearStationKitHouse, nearestStationKit, stationKitBuiltUpChangedStops, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitGreenAt, stationKitLandAt, stationKitTreeKeep, stationKitTrees } from './stations/stationKits'
+import { STATION_KIT_LOAD_M, besideStationKitWater, insideStationKitCity, insideStationKitWater, nearStationKitHouse, nearestStationKit, stationKitBuiltUpChangedStops, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitGreenAt, stationKitLandAt, stationKitTreeKeep, stationKitTrees } from './stations/stationKits'
 
 /** Built-up kit tiles beyond the city: share of trees dropped per unit footprint cover, and the cap (city centres keep few trees). */
 const BUILT_UP_THIN_PER_COVER = 3
@@ -1725,6 +1725,7 @@ export class ForestLodSystem {
         continue
       }
       if (insideActiveTown(surface.nearestS, projLat)) continue
+      if (usesKit && insideStationKitWater(wx, wz)) continue
       const inKitCity = usesKit && insideStationKitCity(surface.nearestS, wx, wz, this.surface.getStopWorldPos(), hash2D(seed * 1.73 + i * 3.07, 21.7))
       if (inKitCity && !stationKitGreenAt(wx, wz)) continue
       const builtCover = Math.max(stationKitBuiltUpCover(wx, wz), legHouses?.cover?.(wx, wz) ?? 0)
@@ -1864,12 +1865,14 @@ export class ForestLodSystem {
     const kitTrees = stationKitTrees()
     for (const t of kitTrees ? this.kitTreesBySlice.get(sl) ?? [] : []) {
       const wx = kitTrees![t], wz = kitTrees![t + 1]
+      if (insideStationKitWater(wx, wz)) continue
       if (nearStationKitHouse(wx, wz, MAPPED_TREE_HOUSE_CLEAR_M)) continue
       const surface = this.surface.evaluateWorldSurface(wx, wz)
       plant(wx, wz, kitTrees![t + 3], surface.lateralM, surface.nearestS)
     }
     const midK = KNOTS / 2
     for (const [wx, wz] of legScapeCover(sMid, -60) ? fieldRowTrees(kWX[midK], kWZ[midK], FIELD_ROW_REACH_M) : []) {
+      if (insideStationKitWater(wx, wz)) continue
       const { nearestS, lateralM } = this.surface.evaluateWorldSurface(wx, wz)
       if (Math.floor(nearestS / TREE_SLICE_STEP_M) !== sl || Math.abs(lateralM) < FIELD_ROW_CLEAR_M || Math.abs(openFieldShare(nearestS, lateralM)) < 0.6) continue
       if (legHouses?.near(wx, wz, TREE_HOUSE_CLEAR_M) || nearStationKitHouse(wx, wz, TREE_HOUSE_CLEAR_M)) continue

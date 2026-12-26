@@ -54,6 +54,8 @@ import { mergeStaticMeshesByMaterial } from '../core/staticMerge'
 import {
   TERRAIN_LATERAL_OFFSETS,
   isCityCover,
+  onChicagoSouthApproach,
+  onPennEastApproach,
   isBelowWaterPlane,
   isSurveyedCorridor,
   isSurveyedCover,
@@ -2657,7 +2659,7 @@ export class WorldStreamer {
       group.add(
         isSubseaTunnel
           ? buildSubseaTunnelSegment(samples, this.structureMats)
-          : buildMountainTunnelSegment(samples, this.structureMats, this.assets, this.spline.bostonDeparture || isCityCover(midSample.s) || freeCover, !this.spline.bostonDeparture && (freeCover || isCityCover(midSample.s)) ? COVER_CEILING_M : 0, freeCover && !isEarthCover(midSample.s))
+          : buildMountainTunnelSegment(samples, this.structureMats, this.assets, this.spline.bostonDeparture || isCityCover(midSample.s) || freeCover, !this.spline.bostonDeparture && (freeCover || isCityCover(midSample.s)) ? COVER_CEILING_M : 0, (freeCover && !isEarthCover(midSample.s)) || onChicagoSouthApproach(midSample.s) || onPennEastApproach(midSample.s))
       )
     }
     const hasSnowShed = samples.some((sp) => sp.snowShedFactor > 0.35)
