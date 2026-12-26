@@ -28,9 +28,7 @@ const TEX_ROOT = join(ROOT, 'public/textures')
 const UASTC_INTERIOR_NORMALS = new Set([
   'kvadrat-wool_normal',
   'sbb-dotted-fabric_normal',
-  'perforated-ceiling_normal',
-  'scandi-oak_normal',
-  'smoked-walnut_normal'
+  'perforated-ceiling_normal'
 ])
 
 const UASTC_FOLIAGE_ALPHA = new Set([

@@ -4,7 +4,7 @@ import { withAssetVersion } from './assetVersion'
 import { BASIS_TRANSCODER_PATH, configureKtx2Loader, loadKtx2RgbaPixels, loadKtx2Texture } from './ktx2Loader'
 import { buildHexTileCoords } from '../world/surfaceShading'
 
-export const GROUND_PBR_SET_IDS = ['ballast', 'cess', 'ground'] as const
+export const GROUND_PBR_SET_IDS = ['ballast', 'cess', 'ground', 'asphalt', 'grass'] as const
 export type GroundPbrSetId = (typeof GROUND_PBR_SET_IDS)[number]
 
 interface GroundPbrSpec {
@@ -13,11 +13,13 @@ interface GroundPbrSpec {
   meanLinear: [number, number, number]
 }
 
-/** CC0 Poly Haven scans (see REFERENCES.md); tile size is the scan's real-world width. */
+/** CC0 Poly Haven & ambientCG real-world scans (see REFERENCES.md); tileM is the scan's physical width. */
 export const GROUND_PBR_SPECS: Record<GroundPbrSetId, GroundPbrSpec> = {
   ballast: { file: 'gray-rocks', tileM: 0.6, meanLinear: [0.197, 0.175, 0.1366] },
   cess: { file: 'gravel-ground', tileM: 3.0, meanLinear: [0.2978, 0.2362, 0.1512] },
-  ground: { file: 'forest-ground', tileM: 2.0, meanLinear: [0.2934, 0.2497, 0.1215] }
+  ground: { file: 'forest-ground', tileM: 2.0, meanLinear: [0.2934, 0.2497, 0.1215] },
+  asphalt: { file: 'road-asphalt', tileM: 2.0, meanLinear: [0.0579, 0.0462, 0.0369] },
+  grass: { file: 'meadow-grass', tileM: 2.4, meanLinear: [0.0603, 0.1091, 0.0226] }
 }
 
 export { BASIS_TRANSCODER_PATH }
@@ -91,13 +93,15 @@ export async function loadGroundPbrLibrary(
       return { id, albedo, normal, roughness }
     }
 
-    const [ballast, cess, ground] = await Promise.all([
+    const [ballast, cess, asphalt, ground, grass] = await Promise.all([
       loadCompressedSet('ballast'),
       loadCompressedSet('cess'),
-      loadRgbaSet('ground')
+      loadCompressedSet('asphalt'),
+      loadRgbaSet('ground'),
+      loadRgbaSet('grass')
     ])
 
-    activeGroundPbr = { ballast, cess, ground }
+    activeGroundPbr = { ballast, cess, asphalt, ground, grass }
     return activeGroundPbr
   } catch (err) {
     console.warn('[GroundPBR] KTX2 ground scans failed to load:', err)

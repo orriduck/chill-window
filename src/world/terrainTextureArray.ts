@@ -8,19 +8,21 @@ import { buildHexTileCoords } from './surfaceShading'
 export const TERRAIN_LAYER_GRANITE = 0
 export const TERRAIN_LAYER_SNOW = 1
 export const TERRAIN_LAYER_GROUND = 2
-export const TERRAIN_ARRAY_LAYERS = 3
+export const TERRAIN_LAYER_GRASS = 3
+export const TERRAIN_ARRAY_LAYERS = 4
 export const TERRAIN_ARRAY_SIZE = 1024
 
 export interface TerrainPbrArrayPack {
-  /** 3-layer sRGB RGBA8 DataArrayTexture: [0]=alpineGranite, [1]=snowSastrugi, [2]=forestGround. */
+  /** 4-layer sRGB RGBA8 DataArrayTexture: [0]=alpineGranite, [1]=snowSastrugi, [2]=forestGround, [3]=meadowGrass. */
   albedoArray: THREE.DataArrayTexture
-  /** 3-layer linear RGBA8 DataArrayTexture: RGB=tangent normal, A=roughness. */
+  /** 4-layer linear RGBA8 DataArrayTexture: RGB=tangent normal, A=roughness. */
   normalRoughArray: THREE.DataArrayTexture
   hasGraniteAlbedo: boolean
   hasGraniteNormal: boolean
   hasSnowAlbedo: boolean
   hasSnowNormal: boolean
   hasGroundScan: boolean
+  hasGrassScan: boolean
   dispose: () => void
 }
 
@@ -236,10 +238,14 @@ export function buildTerrainPbrArrays(opts: {
   const groundAlbedoTex = groundScans?.ground.albedo ?? null
   const groundNormalTex = groundScans?.ground.normal ?? null
   const groundRoughTex = groundScans?.ground.roughness ?? null
+  const grassAlbedoTex = groundScans?.grass.albedo ?? null
+  const grassNormalTex = groundScans?.grass.normal ?? null
+  const grassRoughTex = groundScans?.grass.roughness ?? null
 
   const graniteAlbedoPx = extractTextureRgba(graniteAlbedoTex, size, scratchCtx)
   const snowAlbedoPx = extractTextureRgba(snowAlbedoTex, size, scratchCtx)
   const groundAlbedoPx = extractTextureRgba(groundAlbedoTex, size, scratchCtx)
+  const grassAlbedoPx = extractTextureRgba(grassAlbedoTex, size, scratchCtx)
 
   if (graniteAlbedoPx) copyRgbLayer(albedoData, TERRAIN_LAYER_GRANITE, layerBytes, graniteAlbedoPx)
   else fillLayerSolid(albedoData, TERRAIN_LAYER_GRANITE, layerBytes, [120, 128, 138, 255])
@@ -250,16 +256,22 @@ export function buildTerrainPbrArrays(opts: {
   if (groundAlbedoPx) copyRgbLayer(albedoData, TERRAIN_LAYER_GROUND, layerBytes, groundAlbedoPx)
   else fillLayerSolid(albedoData, TERRAIN_LAYER_GROUND, layerBytes, [147, 136, 98, 255])
 
+  if (grassAlbedoPx) copyRgbLayer(albedoData, TERRAIN_LAYER_GRASS, layerBytes, grassAlbedoPx)
+  else fillLayerSolid(albedoData, TERRAIN_LAYER_GRASS, layerBytes, [98, 118, 62, 255])
+
   const graniteNormalPx = extractTextureRgba(graniteNormalTex, size, scratchCtx)
   const graniteRoughPx = extractTextureRgba(graniteRoughTex, size, scratchCtx)
   const snowNormalPx = extractTextureRgba(snowNormalTex, size, scratchCtx)
   const snowRoughPx = extractTextureRgba(snowRoughTex, size, scratchCtx)
   const groundNormalPx = extractTextureRgba(groundNormalTex, size, scratchCtx)
   const groundRoughPx = extractTextureRgba(groundRoughTex, size, scratchCtx)
+  const grassNormalPx = extractTextureRgba(grassNormalTex, size, scratchCtx)
+  const grassRoughPx = extractTextureRgba(grassRoughTex, size, scratchCtx)
 
   packNormalRoughLayer(normalRoughData, TERRAIN_LAYER_GRANITE, layerBytes, graniteNormalPx, graniteRoughPx, 204)
   packNormalRoughLayer(normalRoughData, TERRAIN_LAYER_SNOW, layerBytes, snowNormalPx, snowRoughPx, 192)
   packNormalRoughLayer(normalRoughData, TERRAIN_LAYER_GROUND, layerBytes, groundNormalPx, groundRoughPx, 218)
+  packNormalRoughLayer(normalRoughData, TERRAIN_LAYER_GRASS, layerBytes, grassNormalPx, grassRoughPx, 224)
 
   const albedoArray = configureArrayTexture(albedoData, size, 'TerrainPbrAlbedoArray', true, anisotropy)
   const normalRoughArray = configureArrayTexture(normalRoughData, size, 'TerrainPbrNormalRoughArray', false, anisotropy)
@@ -272,6 +284,7 @@ export function buildTerrainPbrArrays(opts: {
     hasSnowAlbedo: snowAlbedoPx !== null,
     hasSnowNormal: snowNormalPx !== null,
     hasGroundScan: groundAlbedoPx !== null && groundNormalPx !== null,
+    hasGrassScan: grassAlbedoPx !== null && grassNormalPx !== null,
     dispose: () => {
       albedoArray.dispose()
       normalRoughArray.dispose()
