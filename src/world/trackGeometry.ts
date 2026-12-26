@@ -1,5 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { attribute, float, mix, normalLocal, smoothstep, color } from 'three/tsl'
+import { tslNoise2D } from '../core/tslNoise'
+import { worldXZ } from '../core/worldAnchor'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary } from '../core/pbrLibrary'
 import { SLEEPER_3D_FADE_END_M, createSleeperMaterial, createTrackBedMaterial, sharedSleeperGeometry, uTrackWet } from './trackBedPattern'
 import { SLEEPER_BOX_H_M, SLEEPER_POSE as POSE, SLEEPER_CELL_M, sleeperGrid, type SleeperGrid, type SleeperPoses } from './trackSection'
@@ -87,11 +89,15 @@ export const SLEEPER_PATTERN_COLOUR: Record<SleeperKind, string> = { timber: '#3
 const materials = new Map<SleeperKind, TrackMaterials>()
 
 function createRailMaterial(): THREE.MeshStandardNodeMaterial {
-  const rail = new THREE.MeshStandardNodeMaterial({ roughness: 0.4, metalness: 0.7 }), head = smoothstep(float(0.5), float(0.9), normalLocal.y)
+  const rail = new THREE.MeshStandardNodeMaterial({ roughness: 0.4, metalness: 0.7 })
+  const head = smoothstep(float(0.54), float(0.88), normalLocal.y)
+  const rustStreak = tslNoise2D(worldXZ().mul(1.35))
+  const webRust = mix(color('#422a1e'), color('#664230'), rustStreak)
+  const polishedBand = mix(color('#c6d0da'), color('#dde5ee'), rustStreak.mul(0.35))
   rail.name = 'TrackRail'
-  rail.colorNode = mix(color('#5b4334'), color('#b4bec9'), head)
-  rail.roughnessNode = mix(float(0.85), mix(float(0.24), float(0.09), uTrackWet.mul(0.85)), head)
-  rail.metalnessNode = mix(float(0.2), float(0.9), head)
+  rail.colorNode = mix(webRust, polishedBand, head)
+  rail.roughnessNode = mix(mix(float(0.84), float(0.94), rustStreak), mix(float(0.15), float(0.05), uTrackWet.mul(0.88)), head)
+  rail.metalnessNode = mix(float(0.16), float(0.95), head)
   return rail
 }
 

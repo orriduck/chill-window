@@ -5,12 +5,15 @@ import {
   color,
   cos,
   float,
+  floor,
+  Fn,
   fract,
   mix,
   normalLocal,
   normalView,
   positionLocal,
   positionViewDirection,
+  positionWorld,
   pow,
   sin,
   smoothstep,
@@ -20,7 +23,7 @@ import {
   vec2,
   vertexColor
 } from 'three/tsl'
-import { tslFbm3 } from '../core/tslNoise'
+import { tslFbm3, tslNoise2D } from '../core/tslNoise'
 import { trainWindowSpillNode } from '../world/trainWindowSpill'
 import { applyWallGroundAndEaveAo, applyWeatherWetnessAlbedo, applyWeatherWetnessRoughness } from '../world/surfaceShading'
 import type { StationPhase } from '../store/trainStore'
@@ -1492,7 +1495,8 @@ export class StationManager {
       roughness: 0.22,
       metalness: 0.04
     })
-    this.villageWindowMat.emissiveNode = color('#ffbc5e').mul(this.uWindowGlow.mul(2.4))
+    // Calibrated below the 1.12 bloom threshold so dusk/night windows glow warmly instead of clipping white
+    this.villageWindowMat.emissiveNode = color('#ffbc68').mul(this.uWindowGlow.mul(0.76).clamp(0.0, 0.90))
 
     const makeClapboardMat = (hex: string) =>
       new THREE.MeshStandardNodeMaterial({
@@ -1698,15 +1702,51 @@ export class StationManager {
     })
     this.heroTactileMat.emissiveNode = trainWindowSpillNode(7.8, 0.35)
 
-    // 5. Architectural station window glazing: dark reflective glass in daylight, warm backlit amber at dusk & night!
+    // 5. Architectural station window glazing: dark reflective glass in daylight, warm varied backlit
+    //    interiors with world-space mullions & transoms at dusk/night (peak emissive kept < 0.92 bloom ceiling).
     this.heroWindowMat = new THREE.MeshStandardNodeMaterial({
       color: '#2b3846',
       roughness: 0.16,
-      metalness: 0.14
+      metalness: 0.16
     })
-    const nightWindowFactor = smoothstep(float(0.62), float(1.18), this.uWindowGlow)
-    this.heroWindowMat.colorNode = mix(color('#2a3745'), color('#f5d89e'), nightWindowFactor.mul(0.85))
-    this.heroWindowMat.emissiveNode = color('#ffb854').mul(nightWindowFactor.mul(2.15))
+    const nightWindowFactor = smoothstep(float(0.58), float(1.18), this.uWindowGlow)
+    const winWorldU = positionWorld.x.add(positionWorld.z)
+    const winWorldV = positionWorld.y
+    const winMullion = smoothstep(float(0.075), float(0.045), abs(fract(winWorldU.div(1.95)).sub(0.5)).mul(1.95))
+    const winTransom = smoothstep(float(0.09), float(0.055), abs(fract(winWorldV.div(3.25)).sub(0.5)).mul(3.25))
+    const winFrame = winMullion.max(winTransom)
+    const winBayCell = vec2(floor(winWorldU.div(1.95)), floor(winWorldV.div(3.25)))
+    const winBaySeed = tslNoise2D(winBayCell.mul(0.53).add(vec2(11.3, 4.7)))
+    const winFine = tslNoise2D(vec2(winWorldU.mul(0.32), winWorldV.mul(0.45)))
+    const winHeightGrad = smoothstep(float(14.0), float(1.5), winWorldV).mul(0.30).add(0.70)
+    const winNdotV = abs(normalView.normalize().dot(positionViewDirection.normalize())).clamp(0.0, 1.0)
+    const winFres = pow(float(1.0).sub(winNdotV), float(3.2))
+
+    this.heroWindowMat.colorNode = Fn(() => {
+      const bayLit = mix(float(0.42), float(0.95), smoothstep(float(0.16), float(0.84), winBaySeed)).toVar()
+      const warmTint = mix(color('#d49e60'), color('#f0d09c'), winBaySeed.mul(0.7).add(winFine.mul(0.3))).toVar()
+      const skyRefl = mix(color('#1c2a3a'), color('#5b738b'), smoothstep(float(0.0), float(0.6), winNdotV)).toVar()
+      const glassDay = mix(color('#263442'), skyRefl, winFres.mul(0.65)).toVar()
+      const glassNight = mix(warmTint.mul(bayLit.mul(winHeightGrad)), color('#1c2a3a'), winFres.mul(0.36)).toVar()
+      const glassCol = mix(glassDay, glassNight, nightWindowFactor.mul(0.88)).toVar()
+      return mix(glassCol, color('#1f1d1c'), winFrame.mul(0.92))
+    })()
+
+    this.heroWindowMat.emissiveNode = Fn(() => {
+      const bayLit = mix(float(0.28), float(0.86), smoothstep(float(0.18), float(0.86), winBaySeed)).toVar()
+      const interiorVar = mix(float(0.72), float(1.08), winFine).toVar()
+      const warmEmit = mix(color('#c98544'), color('#f4c886'), winBaySeed.mul(0.65).add(winFine.mul(0.35))).toVar()
+      // Softly dimmed toward the soffit & grazing angles, strictly capped below the 1.12 bloom blowout threshold
+      const strength = nightWindowFactor
+        .mul(bayLit)
+        .mul(interiorVar)
+        .mul(winHeightGrad)
+        .mul(float(1.0).sub(winFres.mul(0.35)))
+        .mul(float(1.0).sub(winFrame))
+        .mul(0.84)
+        .clamp(0.0, 0.88)
+      return warmEmit.mul(strength)
+    })()
 
     // 6. Cast-iron Gleishalle trusses, columns, canopies & SBB benches (UV-free procedural metallic PBR)
     this.heroIronMat = new THREE.MeshStandardNodeMaterial({
