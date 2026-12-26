@@ -200,6 +200,8 @@ export interface RoadTileLayout {
   isInsideOtherHighway(road: TownRoad, x: number, z: number, y: number, ox?: number, oz?: number): boolean
   junctionDeckY(arms: readonly { road: TownRoad; atEnd: boolean }[]): number | null
   clearForPier(road: TownRoad | null, x: number, z: number, deckY: number): boolean
+  /** True when a non-bridge `cls === 9` service spur terminates at a dangling dead end (mirrors `skipDeadEndService`). */
+  isDeadEndService(road: TownRoad): boolean
 }
 
 function evalBridgeProfile(p: RoadBridgeProfile, dist: number): number | null {
@@ -672,9 +674,24 @@ export function prepareRoadTileLayout(
   }
 
   const bridgeList: { info: RoadInfo; profile: RoadBridgeProfile }[] = []
+  const deadEndServices = new Set<TownRoad>()
+  const nearRoadCrossing = (p: { x: number; z: number }): boolean => {
+    for (const cs of crossingSegs) {
+      if (cs.water) continue
+      const dx = cs.bx - cs.ax, dz = cs.bz - cs.az, len2 = dx * dx + dz * dz
+      const t = len2 > 1e-6 ? Math.max(0, Math.min(1, ((p.x - cs.ax) * dx + (p.z - cs.az) * dz) / len2)) : 0
+      if (Math.hypot(p.x - (cs.ax + dx * t), p.z - (cs.az + dz * t)) <= cs.halfM + 6.0) return true
+    }
+    return false
+  }
   for (const info of infos) {
     const profile = bridges.get(info.road)
     if (profile) bridgeList.push({ info, profile })
+    if (info.road.cls === 9 && !info.road.bridge) {
+      const startOpen = clusters[info.startCl].arms.length <= 1 && !nearRoadCrossing(info.pts[0])
+      const endOpen = clusters[info.endCl].arms.length <= 1 && !nearRoadCrossing(info.pts[info.pts.length - 1])
+      if (startOpen || endOpen) deadEndServices.add(info.road)
+    }
   }
 
   return {
@@ -744,6 +761,7 @@ export function prepareRoadTileLayout(
       return best
     },
     isJoint: (point) => joints.has(pointKey(point)),
+    isDeadEndService: (road) => deadEndServices.has(road),
     clearForPier(road, x, z, deckY) {
       if (excludePier?.(x, z)) return false
       for (const cs of crossingSegs) {
@@ -874,6 +892,7 @@ function streetWall(acc: Acc, a: readonly number[], b: readonly number[], footA:
 
 /** Lays one street on the land (or on an elevated bridge deck), in the asphalt and with the markings of the kit streets. */
 export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }, dryM: number, river?: (x: number, z: number) => { out: number; y: number } | null, layout?: RoadTileLayout, onBed?: OnBed, furniture?: HighwayFurnitureCollector): void {
+  if (furniture && layout?.isDeadEndService(road)) return
   const stepM = road.halfM >= WIDE_HALF_M ? WIDE_STEP_M : STEP_M
   const ends = road.points.map(([past, side]) => world(past, side)), line: { x: number; z: number }[] = []
   ends.forEach((p, i) => {

@@ -82,7 +82,13 @@ class Line:
         dist, e, n, z = (np.array([r[k] for r in s], float) for k in (0, 3, 4, 5))
         self.at = np.arange(0, dist[-1], 5.0)
         self.e, self.n, self.z = (np.interp(self.at, dist, v) for v in (e, n, z))
+        # Smooth the tangent vector over +/-20 m so discrete profile vertices on sharp rail curves
+        # never produce +/-7 m sawtooth projection kinks at +/-100 m lateral highway ramps (e.g. Kennedy).
         te, tn = np.gradient(self.e), np.gradient(self.n)
+        kern = np.exp(-0.5 * (np.arange(-6, 7) / 2.5) ** 2)
+        kern /= kern.sum()
+        te = np.convolve(np.pad(te, 6, mode="edge"), kern, mode="valid")
+        tn = np.convolve(np.pad(tn, 6, mode="edge"), kern, mode="valid")
         norm = np.hypot(te, tn)
         self.te, self.tn = te / norm, tn / norm
         text = output(name, "profile").read_text()
@@ -91,12 +97,26 @@ class Line:
     def place(self, p, near=None):
         """(surveyed distance, metres to the right, rail height) of map points, each near the one before."""
         out, k = [], near
+        n_at = len(self.at)
         for q in p:
-            lo, hi = (0, len(self.at)) if k is None else (max(0, k - 60), k + 60)
+            lo, hi = (0, n_at) if k is None else (max(0, k - 60), min(n_at, k + 60))
             k = lo + int(np.hypot(self.e[lo:hi] - q[0], self.n[lo:hi] - q[1]).argmin())
+            # Continuous projection along adjacent rail segment prevents discrete 5 m knot snapping jumps.
             d = q - np.array([self.e[k], self.n[k]])
             along = self.at[k] + d[0] * self.te[k] + d[1] * self.tn[k]
-            out.append((along, d[0] * self.tn[k] - d[1] * self.te[k], np.interp(along, self.at, self.z)))
+            kf = float(np.clip(along / 5.0, 0.0, n_at - 1.0001))
+            k0 = int(kf)
+            ft = kf - k0
+            ek = self.e[k0] + (self.e[k0 + 1] - self.e[k0]) * ft
+            nk = self.n[k0] + (self.n[k0 + 1] - self.n[k0]) * ft
+            tek = self.te[k0] + (self.te[k0 + 1] - self.te[k0]) * ft
+            tnk = self.tn[k0] + (self.tn[k0 + 1] - self.tn[k0]) * ft
+            tnorm = math.hypot(tek, tnk) or 1.0
+            tek, tnk = tek / tnorm, tnk / tnorm
+            dq = q - np.array([ek, nk])
+            along = max(0.0, min(self.at[-1], along + dq[0] * tek + dq[1] * tnk))
+            lat = dq[0] * tnk - dq[1] * tek
+            out.append((along, lat, np.interp(along, self.at, self.z)))
         return np.array(out)
 
     def crossing(self, p):
@@ -247,10 +267,10 @@ def trace(line, roads, water):
                 found.append({"s": s, "i": i, "t": t, "way": w, "kind": kind, "span": span, "subway": subway})
     found.sort(key=lambda c: c["s"])
 
-    # When a water crossing shares a >400 m viaduct with a dry bank road underpass, clamp the
-    # river's wideSpan before the road so the deeper river bed does not dig a pit beneath it.
+    # When a water crossing shares a multi-opening viaduct with a dry bank road underpass (e.g. Canton Viaduct),
+    # clamp the river's wideSpan before the road so the deeper river bed does not dig a pit beneath it.
     for c in found:
-        if c["kind"] != WATER or not c["span"] or (c["span"][1] - c["span"][0]) <= 400:
+        if c["kind"] != WATER or not c["span"]:
             continue
         a, b = c["span"]
         half_w = c["way"]["half"]
@@ -286,6 +306,32 @@ def trace(line, roads, water):
         c["mid"] = len(a)
         c["p"] = np.array([p for p, _ in reversed(a)] + [here] + [p for p, _ in b])
         c["ways"] = [q for _, q in reversed(a)] + [w] + [q for _, q in b]
+
+    # Trim duplicate shared continuation arms where a ramp/link OVER crossing merges at a Y-junction into
+    # an arterial/mainline OVER crossing's shared bridge continuation (e.g. W 158th St / HHP NB Exit 13).
+    over_roads = [c for c in crossings if c["kind"] == OVER and not c["way"]["path"]]
+    over_roads.sort(key=lambda c: (c["way"]["cls"], c["s"]))
+    owned_ways = set()
+    for c in over_roads:
+        m = c["mid"]
+        ways_list = c["ways"]
+        # Trim lower-side arm (0..m-1) at the first point belonging to an already-owned way outside c's own crossing way.
+        lo_keep = 0
+        for idx in range(m - 1, -1, -1):
+            if id(ways_list[idx]) in owned_ways and ways_list[idx] is not c["way"]:
+                lo_keep = idx + 1
+                break
+        hi_keep = len(ways_list) - 1
+        for idx in range(m + 1, len(ways_list)):
+            if id(ways_list[idx]) in owned_ways and ways_list[idx] is not c["way"]:
+                hi_keep = idx - 1
+                break
+        if lo_keep > 0 or hi_keep < len(ways_list) - 1:
+            c["p"] = c["p"][lo_keep:hi_keep + 1]
+            c["ways"] = ways_list[lo_keep:hi_keep + 1]
+            c["mid"] = m - lo_keep
+        for q in c["ways"]:
+            owned_ways.add(id(q))
     return crossings, [w for w in ways if not w["path"]], nodes
 
 

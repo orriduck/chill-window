@@ -87,6 +87,8 @@ export interface MeasuredLine {
   fieldFence?: false
   /** Bridges with a model of their own, over a gorge that the measured land is too coarse to hold. */
   greatBridges?: readonly GreatBridge[]
+  /** Smooth valley cuts under viaduct landmarks where coarse-stepped scape averages over a narrow valley (e.g. Canton Viaduct). */
+  valleys?: readonly { midM: number; halfSpanM: number; depthM: number; sideM?: number }[]
   /** Dedicated per-leg landmark GLBs (leg-scoped assets downloaded one leg ahead). */
   landmarks?: () => Promise<readonly LegLandmark[]>
   /** True where the mapped forests stand on the steep sides of a mountain valley. The sides next to the line are laid back for them. */

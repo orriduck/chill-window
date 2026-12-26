@@ -287,7 +287,8 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     towns: () => import('./providence-boston/towns').then((m) => m.TOWNS),
     looks: [[0,"nec_metro"],[12000,"new_england"],[54000,"nec_metro"]],
     roads: () => import('./providence-boston/roads').then((m) => m.ROADS),
-    landmarks: () => import('./providence-boston/landmarks').then((m) => m.LANDMARKS)
+    landmarks: () => import('./providence-boston/landmarks').then((m) => m.LANDMARKS),
+    valleys: [{"midM":45347,"halfSpanM":120,"depthM":12.2,"sideM":110}]
   },
   {
     id: 'rochester-syracuse',

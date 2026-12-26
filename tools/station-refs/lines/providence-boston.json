@@ -7,6 +7,14 @@
   "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
   "openSide": 0,
   "leadM": 0,
+  "valleys": [
+    {
+      "midM": 45347,
+      "halfSpanM": 120,
+      "depthM": 12.2,
+      "sideM": 110
+    }
+  ],
   "trace": {
     "stop": "providence",
     "source": "terrarium"

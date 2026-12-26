@@ -33,7 +33,7 @@ interface LegScape {
   /** [from, to, level over the rail at the stop]: where the water plane shows a lake. It would flood lower land outside. */
   lakes: readonly (readonly [number, number, number])[]
   /** `s` is the route distance of the middle, `reachM` the half width of the gorge along the line. */
-  gorges: readonly { s: number; reachM: number; depthM: number }[]
+  gorges: readonly { s: number; reachM: number; depthM: number; sideM: number }[]
 }
 
 /** The sides of a gorge go on to here beside the line and then give way to the measured land. */
@@ -92,11 +92,20 @@ function allScapes(): LegScape[] {
       ground: l.line.ground ? groundOfLine(l.line.ground) : null,
       cover,
       lakes: d.lakes,
-      gorges: (l.line.greatBridges ?? []).map((b) => ({
-        s: l.stopS + (l.reversal ? TERMINUS_BUFFER_AHEAD_M : 0) + gamePast(l, b.midM),
-        reachM: b.spanM / 2 + Math.max(b.beforeM, b.afterM),
-        depthM: b.depthM
-      }))
+      gorges: [
+        ...(l.line.greatBridges ?? []).map((b) => ({
+          s: l.stopS + (l.reversal ? TERMINUS_BUFFER_AHEAD_M : 0) + gamePast(l, b.midM),
+          reachM: b.spanM / 2 + Math.max(b.beforeM, b.afterM),
+          depthM: b.depthM,
+          sideM: GORGE_SIDE_M
+        })),
+        ...(l.line.valleys ?? []).map((v) => ({
+          s: l.stopS + (l.reversal ? TERMINUS_BUFFER_AHEAD_M : 0) + gamePast(l, v.midM),
+          reachM: v.halfSpanM,
+          depthM: v.depthM,
+          sideM: v.sideM ?? GORGE_SIDE_M
+        }))
+      ]
     }]
   }))
 }
@@ -237,9 +246,29 @@ function cutGorge(c: LegScape, y: number, s: number, lat: number, trackElev: num
     const d = Math.abs(((((s - g.s) % GLOBAL_LOOP_LENGTH_M) + GLOBAL_LOOP_LENGTH_M * 1.5) % GLOBAL_LOOP_LENGTH_M) - GLOBAL_LOOP_LENGTH_M / 2) / g.reachM
     if (d >= 1) continue
     const floor = trackElev - 1.5 - g.depthM * (1 - d ** 1.5)
-    return y > floor ? y + (floor - y) * (1 - ease((lat - GORGE_SIDE_M) / GORGE_SIDE_M)) : y
+    return y > floor ? y + (floor - y) * (1 - ease((lat - g.sideM) / g.sideM)) : y
   }
   return y
+}
+
+/** Share [0..1] of an open-water rail bridge span (profile.bridges crossing a mapped lake/estuary where both flanks are submerged). */
+function openWaterBridgeShare(scape: LegScape, past: number, trackElev: number, lake: { y: number; share: number } | null): number {
+  if (!lake || lake.share <= 0) return 0
+  const bridges = scape.l.profile?.bridges
+  if (!bridges?.length) return 0
+  const lead = scape.l.line.leadM
+  let spanIn = 0
+  for (const [a, b] of bridges) {
+    if (past < a + lead || past > b + lead) continue
+    const sIn = Math.min(ease((past - (a + lead)) / 12), ease(((b + lead) - past) / 12))
+    if (sIn > spanIn) spanIn = sIn
+  }
+  if (spanIn <= 0) return 0
+  const nearOff = scape.offsets[0] ?? 16
+  const hL = trackElev + heightAt(scape, past, -nearOff).h
+  const hR = trackElev + heightAt(scape, past, nearOff).h
+  const submerge = ease((lake.y - Math.max(hL, hR) + 0.2) / 1.4)
+  return spanIn * submerge * lake.share
 }
 
 /** World height with the measured land in place of the general one. `tunnel` keeps the hill over a bore. */
@@ -271,10 +300,21 @@ function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx
   const share = shareAt(hit, lat)
   if (share <= 0) return y
   const bed = lateralM > 0 ? BED_RIGHT_M : BED_LEFT_M
-  const w = share * ease((lat - bed) / BED_FADE_M) * (1 - tunnel * (1 - ease((lat - 60) / 160)))
+  const lake = lakeAt(scape, past)
+  const waterBridge = openWaterBridgeShare(scape, past, trackElev, lake)
+  const bedOpen = Math.max(ease((lat - bed) / BED_FADE_M), waterBridge)
+  const w = share * bedOpen * (1 - tunnel * (1 - ease((lat - 60) / 160)))
   const bore = tunnel > 0 && scape.ground ? tracksideShare(scape.ground, past, lateralM) : 0
   if (w <= 0 && bore <= 0) return y
-  const own = heightAt(scape, past, lateralM), slope = own.slope
+  let own = heightAt(scape, past, lateralM)
+  const nearOff = scape.offsets[0] ?? 16
+  if (waterBridge > 0 && lat < nearOff) {
+    const hL = heightAt(scape, past, -nearOff).h
+    const hR = heightAt(scape, past, nearOff).h
+    const t = (lateralM + nearOff) / (2 * nearOff)
+    own = { h: hL + (hR - hL) * t, slope: 0 }
+  }
+  const slope = own.slope
   const spread = line && lat > SPREAD_FROM_M ? spreadLevel(line, lat, wx, wz) : null
   const measured = spread === null ? own.h : own.h + (spread - trackElev - own.h) * ease((lat - SPREAD_FROM_M) / (SPREAD_FULL_M - SPREAD_FROM_M))
   const h = scape.l.line.steepForest ? layBack(measured, lat - bed) : measured
@@ -283,9 +323,9 @@ function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx
     ? (1 - Math.abs(Math.sin(wx * 0.0091 + wz * 0.0067 + 0.8)) * 1.25 + (0.5 - Math.abs(Math.cos(wx * 0.0213 - wz * 0.0177))) * 0.6) * crag
     : 0
   const roll = h > 1 ? Math.sin(wx * 0.013 - wz * 0.011) * Math.cos(wx * 0.007 + wz * 0.0093) * Math.min(3, h * 0.05) : 0
-  const open = y + (trackElev + h + rough + roll - y) * w, lake = lakeAt(scape, past)
+  const open = y + (trackElev + h + rough + roll - y) * w
   if (bore > 0) return open + (hillOverBore(scape.ground!, y, past, lateralM, trackElev, tunnel, evaluateTrack2LateralOffset(s), bed) - open) * bore
-  const land = scape.ground ? open + (applyTrackside(scape.ground, open, past, lateralM, trackElev, trackElev, 0, evaluateTrack2LateralOffset(s)) - open) * Math.min(1, (lat - bed) / GROUND_FROM_BED_M) : open
+  const land = scape.ground ? open + (applyTrackside(scape.ground, open, past, lateralM, trackElev, trackElev, 0, evaluateTrack2LateralOffset(s)) - open) * Math.min(1, Math.max(0, lat - bed) / GROUND_FROM_BED_M) * (1 - waterBridge) : open
   return lake ? land + (shoreProfile(land, lake.y, wx, wz) - land) * lake.share * w : land
 }
 
@@ -365,7 +405,8 @@ export function legScapeCover(s: number, lateralM: number): { forest: number; bu
     built += (((code >> 3) & 3) / 3) * w
     if (code & LAKE_COVER) lake += w
   }
-  return { forest, built, lake: lake > 0.5 || (riverSpot(s, lateralM)?.out ?? Infinity) < RIVER_BARE_M, steep: c.l.line.steepForest, crops: c.l.line.alpine }
+  const overWater = Math.abs(lateralM) < (c.offsets[0] ?? 16) + BED_FADE_M && openWaterBridgeShare(c, past, evaluateElevation(s), lakeAt(c, past)) > 0.4
+  return { forest, built, lake: overWater || lake > 0.5 || (riverSpot(s, lateralM)?.out ?? Infinity) < RIVER_BARE_M, steep: c.l.line.steepForest, crops: c.l.line.alpine }
 }
 
 /** Level of the lake in view, in metres over the rail at the stop: null without a lake, undefined away from a measured line. */
