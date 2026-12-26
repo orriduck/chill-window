@@ -1,0 +1,212 @@
+{
+ "id": "galesburg",
+ "generated": "2026-12-26",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#ded8d1",
+   "share": 0.205
+  },
+  {
+   "hex": "#cdc1bb",
+   "share": 0.178
+  },
+  {
+   "hex": "#73696a",
+   "share": 0.115
+  },
+  {
+   "hex": "#8f8280",
+   "share": 0.107
+  },
+  {
+   "hex": "#b69e90",
+   "share": 0.104
+  },
+  {
+   "hex": "#acaab9",
+   "share": 0.073
+  },
+  {
+   "hex": "#f3eff2",
+   "share": 0.07
+  },
+  {
+   "hex": "#7e79aa",
+   "share": 0.052
+  },
+  {
+   "hex": "#774c45",
+   "share": 0.049
+  },
+  {
+   "hex": "#555083",
+   "share": 0.047
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#ded8d1",
+   "share": 0.156
+  },
+  {
+   "hex": "#cdc1bb",
+   "share": 0.136
+  },
+  {
+   "hex": "#535153",
+   "share": 0.088
+  },
+  {
+   "hex": "#73696a",
+   "share": 0.088
+  },
+  {
+   "hex": "#8f8280",
+   "share": 0.082
+  },
+  {
+   "hex": "#b69e90",
+   "share": 0.079
+  },
+  {
+   "hex": "#413532",
+   "share": 0.067
+  },
+  {
+   "hex": "#acaab9",
+   "share": 0.056
+  },
+  {
+   "hex": "#f3eff2",
+   "share": 0.054
+  },
+  {
+   "hex": "#ae5e4e",
+   "share": 0.051
+  },
+  {
+   "hex": "#7e79aa",
+   "share": 0.04
+  },
+  {
+   "hex": "#774c45",
+   "share": 0.038
+  },
+  {
+   "hex": "#555083",
+   "share": 0.036
+  },
+  {
+   "hex": "#2f2b53",
+   "share": 0.03
+  }
+ ],
+ "sources": [
+  {
+   "title": "GalesburgStation2.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:GalesburgStation2.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Gfoley4"
+  },
+  {
+   "title": "GalesburgStation1.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:GalesburgStation1.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Gfoley4"
+  },
+  {
+   "title": "Galesburg Railroad Museum.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Galesburg_Railroad_Museum.jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "street",
+   "author": "Peter Van den Bossche"
+  },
+  {
+   "title": "GalesburgStation3.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:GalesburgStation3.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Gfoley4"
+  },
+  {
+   "title": "GalesburgStation4.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:GalesburgStation4.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Gfoley4"
+  },
+  {
+   "title": "Railway signals at Galesburg.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Railway_signals_at_Galesburg.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Gfoley4"
+  },
+  {
+   "title": "Galesburg station (2284456408).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Galesburg_station_(2284456408).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "exterior",
+   "author": "LHOON from Mechelen, Belgium"
+  },
+  {
+   "title": "BNSF RR P6081322.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:BNSF_RR_P6081322.JPG",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Chris Light"
+  },
+  {
+   "title": "Burlington Route P6081321.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Burlington_Route_P6081321.JPG",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Chris Light"
+  },
+  {
+   "title": "A spanking clean CB&Q boxcar.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:A_spanking_clean_CB%26Q_boxcar.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "street",
+   "author": "Phil Jern from Indianapolis, IN, USA"
+  },
+  {
+   "title": "Nebraska Zephyr 1968 Jupiter.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Nebraska_Zephyr_1968_Jupiter.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "street",
+   "author": "David Wilson from Oak Park, Illinois, USA"
+  },
+  {
+   "title": "Nebraska Zephyr 1968 Apollo.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Nebraska_Zephyr_1968_Apollo.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "street",
+   "author": "David Wilson from Oak Park, Illinois, USA"
+  },
+  {
+   "title": "19960107 09 BNSF Galesburg, IL (5400588591).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:19960107_09_BNSF_Galesburg,_IL_(5400588591).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "area",
+   "author": "David Wilson from Oak Park, Illinois, USA"
+  },
+  {
+   "title": "Carl-Sandburg-Remembrance-Rock.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Carl-Sandburg-Remembrance-Rock.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "MattHucke"
+  },
+  {
+   "title": "Knox County Courthouse (Illinois) 1981.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Knox_County_Courthouse_(Illinois)_1981.jpg",
+   "licence": "Public domain",
+   "shows": "area",
+   "author": "Calvin Beale"
+  }
+ ]
+}

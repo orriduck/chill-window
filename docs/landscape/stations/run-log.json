@@ -2239,9 +2239,9 @@
     "B": 467,
     "C": 1051
    },
-   "committedBytes": 154182,
-   "bytes": 126018,
-   "png": 16436
+   "committedBytes": 185402,
+   "bytes": 157053,
+   "png": 16475
   },
   "chicago-union": {
    "ok": true,
@@ -3302,6 +3302,16 @@
    "panoramax": "empty",
    "mapillary": "needs-token",
    "kartaview": "ok",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "galesburg": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "empty",
    "sketchfab": "ok",
    "youtube": "ok",
    "manual": "none"

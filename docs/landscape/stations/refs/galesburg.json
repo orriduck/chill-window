@@ -1,0 +1,647 @@
+{
+ "id": "galesburg",
+ "name": "Galesburg",
+ "generated": "2026-12-26",
+ "point": {
+  "lat": 40.944498,
+  "lon": -90.363513
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 30,
+   "candidates": 118,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "empty",
+   "count": 0
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 2
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 4
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q5518479",
+  "label": "Galesburg station",
+  "commonsCategory": "Galesburg station (Amtrak)",
+  "image": "Zephyr westbound arriving Galesburg.jpg",
+  "url": "https://www.wikidata.org/wiki/Q5518479",
+  "enwiki": "https://en.wikipedia.org/wiki/Galesburg_station"
+ },
+ "photos": [
+  {
+   "title": "Zephyr westbound arriving Galesburg.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Zephyr_westbound_arriving_Galesburg.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Zephyr_westbound_arriving_Galesburg.jpg/960px-Zephyr_westbound_arriving_Galesburg.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2592,
+   "height": 1944,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "jimmy thomas",
+   "captured": "2008-04-18",
+   "shows": "platform",
+   "description": "The Amtrak California Zephyr train arrives at Galesburg , Illinois .",
+   "via": "wikidata-image",
+   "distM": 32
+  },
+  {
+   "title": "GalesburgStation2.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:GalesburgStation2.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/GalesburgStation2.JPG/960px-GalesburgStation2.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3072,
+   "height": 2304,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Gfoley4",
+   "captured": "2011-01-05",
+   "shows": "exterior",
+   "description": "Looking down towards Chicago along track 1",
+   "via": "category",
+   "distM": 16
+  },
+  {
+   "title": "GalesburgStation1.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:GalesburgStation1.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/GalesburgStation1.JPG/960px-GalesburgStation1.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3072,
+   "height": 2304,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Gfoley4",
+   "captured": "2011-01-05",
+   "shows": "exterior",
+   "description": "Looking down the tracks towards Quincy , where the Illinois Zephyr and Carl Sandburg Amtrak trains run.",
+   "via": "category",
+   "distM": 18
+  },
+  {
+   "title": "19980321 07 Amtrak Galesburg, IL (6355692509).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:19980321_07_Amtrak_Galesburg,_IL_(6355692509).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/99/19980321_07_Amtrak_Galesburg%2C_IL_%286355692509%29.jpg/960px-19980321_07_Amtrak_Galesburg%2C_IL_%286355692509%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1799,
+   "height": 1128,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "David Wilson from Oak Park, Illinois, USA",
+   "captured": "1998-03-21",
+   "shows": "rolling-stock",
+   "description": "19980321 07 Amtrak Galesburg, IL",
+   "via": "category",
+   "distM": 18
+  },
+  {
+   "title": "19980321 05 Amtrak Galesburg, IL (6355693941).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:19980321_05_Amtrak_Galesburg,_IL_(6355693941).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/19980321_05_Amtrak_Galesburg%2C_IL_%286355693941%29.jpg/960px-19980321_05_Amtrak_Galesburg%2C_IL_%286355693941%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1799,
+   "height": 1128,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "David Wilson from Oak Park, Illinois, USA",
+   "captured": "1998-03-21",
+   "shows": "rolling-stock",
+   "description": "19980321 05 Amtrak Galesburg, IL",
+   "via": "category",
+   "distM": 23
+  },
+  {
+   "title": "19980321 04 Amtrak Galesburg, IL. (6355693667).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:19980321_04_Amtrak_Galesburg,_IL._(6355693667).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/19980321_04_Amtrak_Galesburg%2C_IL._%286355693667%29.jpg/960px-19980321_04_Amtrak_Galesburg%2C_IL._%286355693667%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1799,
+   "height": 1128,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "David Wilson from Oak Park, Illinois, USA",
+   "captured": "1998-03-21",
+   "shows": "platform",
+   "description": "19980321 04 Amtrak Galesburg, IL.",
+   "via": "category",
+   "distM": 23
+  },
+  {
+   "title": "Galesburg Railroad Museum.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Galesburg_Railroad_Museum.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Galesburg_Railroad_Museum.jpg/960px-Galesburg_Railroad_Museum.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2848,
+   "height": 2136,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Peter Van den Bossche",
+   "captured": "2007-12-07",
+   "shows": "street",
+   "description": "A Pullman car at the Galesburg Railway Museum off the Amtrak station.",
+   "via": "category",
+   "distM": 84
+  },
+  {
+   "title": "Amtrak anniversary engines at Galesburg.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Amtrak_anniversary_engines_at_Galesburg.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Amtrak_anniversary_engines_at_Galesburg.JPG/960px-Amtrak_anniversary_engines_at_Galesburg.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2592,
+   "height": 1936,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Gfoley4",
+   "captured": "2011-05-19",
+   "shows": "rolling-stock",
+   "description": "Amtrak 40th anniversary engines idling at Galesburg .",
+   "via": "category",
+   "distM": 203
+  },
+  {
+   "title": "GalesburgStation3.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:GalesburgStation3.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/GalesburgStation3.JPG/960px-GalesburgStation3.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3072,
+   "height": 2304,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Gfoley4",
+   "captured": "January 5,",
+   "shows": "exterior",
+   "description": "Looking at the station house from the platforms at en:Galesburg (Amtrak station) .",
+   "via": "category"
+  },
+  {
+   "title": "GalesburgStation4.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:GalesburgStation4.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/GalesburgStation4.JPG/960px-GalesburgStation4.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3072,
+   "height": 2304,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Gfoley4",
+   "captured": "2011-01-05",
+   "shows": "exterior",
+   "description": "Looking at the platforms at Galesburg (Amtrak station)",
+   "via": "category"
+  },
+  {
+   "title": "Railway signals at Galesburg.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Railway_signals_at_Galesburg.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Railway_signals_at_Galesburg.JPG/960px-Railway_signals_at_Galesburg.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Gfoley4",
+   "captured": "2011-06-26",
+   "shows": "exterior",
+   "description": "CB Q signals south of the Amtrak depot at Galesburg, Illinois.",
+   "via": "category"
+  },
+  {
+   "title": "Galesburg station (2284456408).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Galesburg_station_(2284456408).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/Galesburg_station_%282284456408%29.jpg/960px-Galesburg_station_%282284456408%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2848,
+   "height": 2136,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "LHOON from Mechelen, Belgium",
+   "captured": "2007-12-07",
+   "shows": "exterior",
+   "description": "Galesburg station",
+   "via": "category"
+  },
+  {
+   "title": "BNSF RR P6081322.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:BNSF_RR_P6081322.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2a/BNSF_RR_P6081322.JPG/960px-BNSF_RR_P6081322.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2304,
+   "height": 3072,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Chris Light",
+   "captured": "2012-06-08",
+   "shows": "street",
+   "description": "Commemorative stone for the restoration of the Galesburg Station in honor of the Burlington Northern and Santa Fe Railroad.",
+   "via": "category"
+  },
+  {
+   "title": "Burlington Route P6081321.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Burlington_Route_P6081321.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Burlington_Route_P6081321.JPG/960px-Burlington_Route_P6081321.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2304,
+   "height": 3072,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Chris Light",
+   "captured": "2012-06-08",
+   "shows": "street",
+   "description": "Commemorative stone for the restoration of the Galesburg Station in honor of the Burlington Route.",
+   "via": "category"
+  },
+  {
+   "title": "Galesburg station from platform, October 2018.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Galesburg_station_from_platform,_October_2018.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Galesburg_station_from_platform%2C_October_2018.jpg/960px-Galesburg_station_from_platform%2C_October_2018.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3226,
+   "height": 2150,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Charles Fulton",
+   "captured": "2018-10-19",
+   "shows": "platform",
+   "description": "Galesburg station in October 2018",
+   "via": "category"
+  },
+  {
+   "title": "Waiting to board Amtrak in Galesburg.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Waiting_to_board_Amtrak_in_Galesburg.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/Waiting_to_board_Amtrak_in_Galesburg.jpg/960px-Waiting_to_board_Amtrak_in_Galesburg.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1024,
+   "height": 742,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Doug Brown",
+   "captured": "2010-04-15",
+   "shows": "platform",
+   "description": "Taken at the Galesburg IL station as we waited to reboard for Glenwood Springs in mid-April.",
+   "via": "category"
+  },
+  {
+   "title": "A spanking clean CB&Q boxcar.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:A_spanking_clean_CB%26Q_boxcar.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/A_spanking_clean_CB%26Q_boxcar.jpg/960px-A_spanking_clean_CB%26Q_boxcar.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1600,
+   "height": 1063,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Phil Jern from Indianapolis, IN, USA",
+   "captured": "2007-05-11",
+   "shows": "street",
+   "description": "A spanking clean CB Q boxcar in the 1940's - 1950's paint scheme. At the railroad museum in Galesburg, IL",
+   "via": "geosearch",
+   "distM": 70
+  },
+  {
+   "title": "Nebraska Zephyr 1968 Jupiter.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Nebraska_Zephyr_1968_Jupiter.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Nebraska_Zephyr_1968_Jupiter.jpg/960px-Nebraska_Zephyr_1968_Jupiter.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1800,
+   "height": 1221,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "David Wilson from Oak Park, Illinois, USA",
+   "captured": "1968-01-20",
+   "shows": "street",
+   "description": "19680120 11 CB Q Galesburg, IL The Nebraska Zephyr-\"Train of the Gods\" car Jupiter, 1968.",
+   "via": "geosearch",
+   "distM": 167
+  },
+  {
+   "title": "Nebraska Zephyr 1968 Apollo.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Nebraska_Zephyr_1968_Apollo.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3e/Nebraska_Zephyr_1968_Apollo.jpg/960px-Nebraska_Zephyr_1968_Apollo.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1800,
+   "height": 1150,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "David Wilson from Oak Park, Illinois, USA",
+   "captured": "1968-01-20",
+   "shows": "street",
+   "description": "19680120 15 CB Q Galesburg, IL The Nebraska Zephyr, \"Train of the Gods\" car Apollo, 1968.",
+   "via": "geosearch",
+   "distM": 167
+  },
+  {
+   "title": "19960107 09 BNSF Galesburg, IL (5400588591).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:19960107_09_BNSF_Galesburg,_IL_(5400588591).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ac/19960107_09_BNSF_Galesburg%2C_IL_%285400588591%29.jpg/960px-19960107_09_BNSF_Galesburg%2C_IL_%285400588591%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1801,
+   "height": 1191,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "David Wilson from Oak Park, Illinois, USA",
+   "captured": "1996-01-07",
+   "shows": "area",
+   "description": "19960107 09 BNSF Galesburg, IL",
+   "via": "geosearch",
+   "distM": 823
+  },
+  {
+   "title": "Carl-Sandburg-Remembrance-Rock.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Carl-Sandburg-Remembrance-Rock.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/Carl-Sandburg-Remembrance-Rock.jpg/960px-Carl-Sandburg-Remembrance-Rock.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1800,
+   "height": 1200,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "MattHucke",
+   "captured": "2007-09-10",
+   "shows": "area",
+   "description": "Grave of Carl Sandburg, Galesburg IL",
+   "via": "geosearch",
+   "distM": 883
+  },
+  {
+   "title": "Knox County Courthouse (Illinois) 1981.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Knox_County_Courthouse_(Illinois)_1981.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/3/38/Knox_County_Courthouse_%28Illinois%29_1981.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 444,
+   "height": 672,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Calvin Beale",
+   "captured": "1981-07",
+   "shows": "area",
+   "description": "The current Knox County Courthouse in w:Galesburg, Illinois .",
+   "via": "geosearch",
+   "distM": 592
+  },
+  {
+   "title": "Galesburg Old Platform.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Galesburg_Old_Platform.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Galesburg_Old_Platform.jpg/960px-Galesburg_Old_Platform.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Gfoley4",
+   "captured": "2020-03-30",
+   "shows": "platform",
+   "description": "Former brick platform for CB Q, track used to continue behind this photograph",
+   "via": "geosearch"
+  },
+  {
+   "title": "Old Main, Knox College, Galesburg, Illinois (September 2026).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Old_Main,_Knox_College,_Galesburg,_Illinois_(September_2026).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Old_Main%2C_Knox_College%2C_Galesburg%2C_Illinois_%28September_2026%29.jpg/960px-Old_Main%2C_Knox_College%2C_Galesburg%2C_Illinois_%28September_2026%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5712,
+   "height": 4284,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Ben1152000",
+   "captured": "Taken on 6",
+   "shows": "interior",
+   "description": "Old Main, the Gothic Revival brick hall of Knox College in Galesburg, Illinois.",
+   "via": "geosearch"
+  },
+  {
+   "title": "M 4009005 ne 15 060 20210928.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4009005_ne_15_060_20210928.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/20/M_4009005_ne_15_060_20210928.tif/lossless-page1-960px-M_4009005_ne_15_060_20210928.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 10036,
+   "height": 12730,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von Illinois 2021 über das NAIP des USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "M 4009005 se 15 060 20210924.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4009005_se_15_060_20210924.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/M_4009005_se_15_060_20210924.tif/lossless-page1-960px-M_4009005_se_15_060_20210924.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 10050,
+   "height": 12916,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von Illinois 2021 über das NAIP des USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "M 4009006 ne 15 060 20210924.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4009006_ne_15_060_20210924.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/M_4009006_ne_15_060_20210924.tif/lossless-page1-960px-M_4009006_ne_15_060_20210924.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 10053,
+   "height": 12743,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von Illinois 2021 über das NAIP des USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "M 4009006 nw 15 060 20210924.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4009006_nw_15_060_20210924.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/M_4009006_nw_15_060_20210924.tif/lossless-page1-960px-M_4009006_nw_15_060_20210924.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 10185,
+   "height": 12741,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von Illinois 2021 über das NAIP des USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "M 4009006 sw 15 060 20210924.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4009006_sw_15_060_20210924.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ac/M_4009006_sw_15_060_20210924.tif/lossless-page1-960px-M_4009006_sw_15_060_20210924.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 10199,
+   "height": 12927,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von Illinois 2021 über das NAIP des USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "M 4009005 ne 15 1 20170809.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4009005_ne_15_1_20170809.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/M_4009005_ne_15_1_20170809.tif/lossless-page1-960px-M_4009005_ne_15_1_20170809.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6068,
+   "height": 7697,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von Illinois 2017 über das NAIP des USDA.",
+   "via": "geosearch-10km"
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "walking",
+   "title": "A Walk to Amtrak 382 from Galesburg Station (GBB) #chi #chicago #amtrak #trains #transit",
+   "url": "https://www.youtube.com/watch?v=AF8VN1uVqDE",
+   "channel": "Ron Con",
+   "length": "0:32",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=AF8VN1uVqDE&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Galesburg, IL  |  A 4K City Walking Tour",
+   "url": "https://www.youtube.com/watch?v=pcBYLT0DgQI",
+   "channel": "WanderingWalksofWonder",
+   "length": "24:15",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=pcBYLT0DgQI&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Drone view Taste of Galesburg!!! ",
+   "url": "https://www.youtube.com/watch?v=R6vUGdz5b1E",
+   "channel": "OfficialDDS",
+   "length": "5:53",
+   "published": "4mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=R6vUGdz5b1E&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Galesburg Drone Footage",
+   "url": "https://www.youtube.com/watch?v=R6PmraJafJ8",
+   "channel": "J Guanzon",
+   "length": "6:40",
+   "published": "9y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=R6PmraJafJ8&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "USGS 3D Elevation Program (lidar point clouds and DEMs)",
+    "url": "https://www.usgs.gov/3d-elevation-program",
+    "licence": "US public domain",
+    "use": "may be used freely",
+    "lod": "lidar point clouds"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Galesburg Speedway",
+    "url": "https://sketchfab.com/3d-models/none-e4eb1edb9e9e422bba14eb03806ab12d",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "skyzmedia",
+    "published": "2015-09-03",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "M177",
+    "url": "https://sketchfab.com/3d-models/none-487332bad66440cca07f62df4b9a90c6",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "JohnMichaelMagayano",
+    "published": "2019-10-25",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/40.944498/-90.363513",
+  "overture": "https://explore.overturemaps.org/#16.5/40.944498/-90.363513",
+  "googleEarth3d": "https://earth.google.com/web/@40.944498,-90.363513,235a,1500d,35y,33h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/40.944498/-90.363513",
+  "mapillary": "https://www.mapillary.com/app/?lat=40.944498&lng=-90.363513&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/40.944498/-90.363513",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Galesburg%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Galesburg%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Galesburg%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Galesburg&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

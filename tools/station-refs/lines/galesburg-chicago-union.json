@@ -1,0 +1,93 @@
+{
+  "from": "galesburg",
+  "to": "chicago-union",
+  "legM": 261096,
+  "startLiftM": 234.5289,
+  "epsg": 32616,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "galesburg",
+    "source": "terrarium",
+    "maxGrade": 10,
+    "via": [
+      [41.1671105, -90.0419486],
+      [41.3856334, -89.4646801],
+      [41.5470698, -89.118064],
+      [41.6623611, -88.5371246],
+      [41.779784, -88.1454167],
+      [41.8158552, -87.8711566],
+      [41.878641, -87.639093]
+    ]
+  },
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "OpenStreetMap California Zephyr / BNSF Mendota & Chicago Subdivisions (Galesburg to Chicago Union Station)",
+    "reachM": 261096,
+    "kitCoverM": 0,
+    "kitEndCoverM": 800,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 250
+  },
+  "arrive": {
+    "surveyM": 261096,
+    "fitM": [12000, 246000],
+    "easeOutM": 0
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 1600,
+    "toM": 259500,
+    "box": [205000, 4526000, 459000, 4648000],
+    "stepM": 100
+  },
+  "towns": {
+    "fromM": 2000,
+    "toM": 259100,
+    "farLeftM": 850,
+    "farRightM": 850,
+    "buildingTags": true,
+    "looks": [[0, "new_england"], [235000, "nec_metro"]],
+    "riversFromM": 2000,
+    "riversToM": 258800,
+    "rivers": {
+      "West Bureau Creek": 18.0,
+      "Big Bureau Creek": 26.0,
+      "Indian Creek": 18.0,
+      "Somonauk Creek": 16.0,
+      "Little Rock Creek": 14.0,
+      "Big Rock Creek": 18.0,
+      "Blackberry Creek": 16.0,
+      "Fox River": 115.0,
+      "West Branch DuPage River": 24.0,
+      "East Branch DuPage River": 22.0,
+      "Salt Creek": 22.0,
+      "Des Plaines River": 64.0,
+      "South Branch Chicago River": 68.0
+    }
+  },
+  "crossings": {
+    "source": "terrarium",
+    "groundCredit": "AWS Terrain Tiles, relative relief only",
+    "over": [[2100, 258800]],
+    "under": [[2100, 258800]],
+    "underM": { "street": 4.8, "lane": 4.2, "path": 3.0, "water": 3.5 },
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 2000,
+    "toM": 259100,
+    "widths": "mapped",
+    "tracksM": 150,
+    "skipDriveways": true,
+    "reachM": [[0, 500], [259100, 500]]
+  }
+}

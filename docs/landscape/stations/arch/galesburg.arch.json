@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "id": "galesburg",
+  "name": "Galesburg",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 149,
+  "travelBearingDeg": 37.4,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 3,
+  "realPlatformCount": 2,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "concrete",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformHeightRealM": 0.2,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -166,
+    "alongMaxM": 126,
+    "leftMinM": 1.68,
+    "leftMaxM": 46
+  },
+  "excludeBoxes": [
+    {
+      "name": "galesburg_headhouse",
+      "alongMin": -27,
+      "alongMax": 12,
+      "leftMin": 27.5,
+      "leftMax": 46
+    },
+    {
+      "name": "platform0",
+      "alongMin": -166,
+      "alongMax": 126,
+      "leftMin": 1.65,
+      "leftMax": 8.0
+    }
+  ],
+  "headhouse": {
+    "osmId": "way/188257452",
+    "architect": "City of Galesburg / Amtrak / IDOT (1984); Legat Architects expansion (2014-2015)",
+    "inceptionYear": 1984,
+    "style": "1984 traditional Midwest brick-and-gable Amtrak depot (expanded 2014-2015) with warm red-brown Purington brick wainscot base, cream clapboard upper walls, dark forest-green vertical mullions and eaves, steeply pitched shingled hipped roof with prominent central triangular gable over a 3-window trackside bay, flanking covered brick-pier portico wings, gooseneck eave lamps, and long brick-and-ribbed-glass trackside platform shelter with flanking steel canopies",
+    "plinthDepthM": -2.4,
+    "eaveM": 4.2,
+    "roofTopM": 8.8
+  },
+  "signageAndFurniture": {
+    "operator": "Amtrak",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:GalesburgStation3.JPG",
+    "signPhotoRefSecondary": "https://commons.wikimedia.org/wiki/File:GalesburgStation4.JPG",
+    "platformPhotoRef": "https://commons.wikimedia.org/wiki/File:GalesburgStation1.JPG",
+    "signStyle": "amtrak-nec",
+    "trackLabels": [
+      "Track 1",
+      "Track 2"
+    ],
+    "verified": "photo"
+  }
+}
