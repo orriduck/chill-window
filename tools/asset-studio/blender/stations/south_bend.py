@@ -275,6 +275,11 @@ def build(out: str):
             heroBoundsLocal=dict(alongMinM=-156, alongMaxM=170, leftMinM=1.65, leftMaxM=27),
         ),
     )
+    # Single side-platform station: keep traveler 3 on the depot platform (not ballast across Track 2)
+    import bpy
+    t3 = bpy.data.objects.get("socket_traveler_3")
+    if t3 is not None:
+        t3.location = (4.60, -24.0, 0.96)
 
     export_glb(out, merge_by_material=False)
 
