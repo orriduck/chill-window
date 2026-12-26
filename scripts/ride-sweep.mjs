@@ -6,12 +6,13 @@
  *   node scripts/ride-sweep.mjs --url http://127.0.0.1:5297/ --ranges 1240-2760:5 --label before
  *
  * Without --url it serves `dist` (npm run build first). Distances are route metres from the stop of --station (default
- * zurich-hb, route metre 0; give --s for another stop). --jobs splits the ride over that many browsers.
+ * zurich-hb). The script looks up the stop; --s gives another route metre, as for the way in of a terminus. --jobs splits the ride over that many browsers.
  * Writes <out>/<station>/<label>-<first>-<last>.jpg: 8 places per band, 2 bands per sheet.
  */
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import sharp from 'sharp'
+import { loadNetworkFacts } from '../tools/station-packs/bake.mjs'
 import { launchWebGpuBrowser, startPreview, waitFrames, withMutedQuery } from './lib/browser.mjs'
 
 const VIEWS = [
@@ -28,7 +29,7 @@ const W = 240
 const H = 160
 
 function parseArgs(argv) {
-  const o = { station: 'zurich-hb', s: 0, from: 0, to: 10650, step: 50, near: [], reach: 60, fine: 5, ranges: null, hour: 13, date: '2026-07-01', label: 'ride', out: '.verify/ride-sweep', url: null, port: 4243, jobs: 3 }
+  const o = { station: 'zurich-hb', s: null, from: 0, to: 10650, step: 50, near: [], reach: 60, fine: 5, ranges: null, hour: 13, date: '2026-07-01', label: 'ride', out: '.verify/ride-sweep', url: null, port: 4243, jobs: 3 }
   for (let i = 0; i < argv.length; i++) {
     const key = argv[i].replace(/^--/, ''), value = argv[++i]
     if (!(key in o)) throw new Error(`unknown option --${key}`)
@@ -105,6 +106,12 @@ async function ride(o, url, list, outDir) {
 }
 
 const o = parseArgs(process.argv.slice(2))
+if (o.s === null) {
+  const facts = await loadNetworkFacts(resolve(import.meta.dirname, '..')), stop = facts.stations[o.station]
+  await facts.close()
+  if (!stop) throw new Error(`Unknown station ${o.station}`)
+  o.s = stop.routeKm * 1_000
+}
 const outDir = resolve(o.out, o.station)
 mkdirSync(outDir, { recursive: true })
 const preview = o.url ? null : await startPreview(o.port)
