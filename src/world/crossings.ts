@@ -229,8 +229,9 @@ export function applyCrossingsList(y: number, past: number, lat: number, railY: 
       if (d < best) { best = d; h = a.h + (b.h - a.h) * t; run = a.run + (b.run - a.run) * t }
     }
     if (best > c.reachM) continue
-    const mid = p[c.mid].run, arm = run < mid ? mid : end - mid, left = run < mid ? run : end - run
-    const w = ease(left / Math.min(FADE_M, arm * 0.7)), level = y + (railY + h - deep - y) * w
+    const mid = p[c.mid].run, left = run < mid ? run : end - run
+    const arm = c.kind === 'over' ? (run < mid ? p[c.lo].run : end - p[c.hi].run) : (run < mid ? mid : end - mid)
+    const w = ease(left / Math.min(FADE_M, Math.max(1, arm * 0.7))), level = y + (railY + h - deep - y) * w
     const bank = Math.max(0, best - c.halfM - (deep ? 0 : VERGE_M)) * BANK_GRADE
     if (!deep) low = Math.max(low, level - bank)
     high = Math.min(high, level + bank)

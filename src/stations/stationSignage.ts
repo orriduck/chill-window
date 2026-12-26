@@ -106,6 +106,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'photo',
     note: 'ÖBB blue board with thin horizontal white divider, centered "Salzburg Hbf." and lower "← Südtiroler Platz" + Bahnsteig 4/5.'
   },
+  'omaha': {
+    id: 'omaha',
+    style: 'amtrak-nec',
+    primary: 'Omaha, NE',
+    secondary: 'OMAHA · AMTRAK',
+    trackTag: 'TRACK 1 / 2',
+    wayfinding: 'CALIFORNIA ZEPHYR · CRESTON · OSCEOLA · CHICAGO',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Omaha_Amtrak_Station_Platform_2024.jpg',
+    verified: 'photo',
+    note: 'Amtrak twin-post brushed-aluminum "Omaha, NE" platform boards beneath the long curved-knee-brace steel canopy paired with the 1983 Amtrak Type 50C variegated buff-brick & clerestory-glass depot south of historic Omaha Union Station (Durham Museum).'
+  },
   'osceola': {
     id: 'osceola',
     style: 'amtrak-nec',

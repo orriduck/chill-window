@@ -450,10 +450,18 @@ export function prepareRoadTileLayout(
           }
         }
       }
-      // Never dip below natural interior terrain crests on any bridge span.
+      // Never dip below natural interior terrain crests (centerline or uphill shoulder on a side-slope) on any bridge span.
       for (let k = 1; k + 1 < ys.length; k++) {
         const g = ground(pts[k].x, pts[k].z)
         if (Number.isFinite(g) && g > ys[k]) ys[k] = g
+        const dx = pts[k + 1].x - pts[k - 1].x, dz = pts[k + 1].z - pts[k - 1].z
+        const len = Math.hypot(dx, dz) || 1
+        const lx = dz / len, lz = -dx / len
+        const half = info.road.halfM
+        for (const sgn of [1, -1]) {
+          const ge = ground(pts[k].x + lx * half * sgn, pts[k].z + lz * half * sgn)
+          if (Number.isFinite(ge) && (!Number.isFinite(g) || ge - g <= 1.6) && ge > ys[k]) ys[k] = ge
+        }
       }
       // Smooth longitudinal vertical grade on interior points.
       for (let pass = 0; pass < 3; pass++) {
@@ -843,9 +851,14 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
       const crossBlend = Number.isFinite(gMid) && Number.isFinite(gLeft) && Number.isFinite(gRight)
         ? Math.max(0, Math.min(1, 1 - clear / BRIDGE_ELEV_MIN_M))
         : 0
-      const left = deck + (crossBlend > 0 ? (gLeft - gMid) * crossBlend : 0)
-      const right = deck + (crossBlend > 0 ? (gRight - gMid) * crossBlend : 0)
-      samples.push({ x: p.x, z: p.z, ux, uz, lx, lz, halfL, halfR, left, right, crown: 0, feet: [left, right], along, deck, groundY: gMid, elevated: clear > BRIDGE_ELEV_MIN_M })
+      let left = deck + (crossBlend > 0 ? (gLeft - gMid) * crossBlend : 0)
+      let right = deck + (crossBlend > 0 ? (gRight - gMid) * crossBlend : 0)
+      let crown = 0
+      // Keep uphill embankment edges and centerline terrain from poking through a road bridge near sloped abutments.
+      if (Number.isFinite(gLeft) && gLeft > left) left = gLeft
+      if (Number.isFinite(gRight) && gRight > right) right = gRight
+      if (Number.isFinite(gMid) && gMid > (left + right) * 0.5) crown = gMid - (left + right) * 0.5
+      samples.push({ x: p.x, z: p.z, ux, uz, lx, lz, halfL, halfR, left, right, crown, feet: [Number.isFinite(gLeft) ? gLeft : left, Number.isFinite(gRight) ? gRight : right], along, deck, groundY: gMid, elevated: clear > BRIDGE_ELEV_MIN_M })
       continue
     }
     if (gMid < dryM || onBed?.(p.x, p.z, gMid) || Math.min(gLeft, gRight) === -Infinity) {
@@ -893,7 +906,7 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
   // Check the ground at segment midpoints (center + edges + wide quarter-widths) so terrain triangle ridges never poke through asphalt.
   for (let i = 1; i < samples.length; i++) {
     const prev = samples[i - 1], cur = samples[i]
-    if (!prev || !cur || prev.deck !== null || cur.deck !== null) continue
+    if (!prev || !cur || (prev.elevated && cur.elevated)) continue
     const mx = (prev.x + cur.x) * 0.5, mz = (prev.z + cur.z) * 0.5
     const segCenterY = ((prev.left + prev.right) * 0.5 + prev.crown + (cur.left + cur.right) * 0.5 + cur.crown) * 0.5
     let bump = 0

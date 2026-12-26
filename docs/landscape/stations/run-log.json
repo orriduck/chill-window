@@ -2385,16 +2385,16 @@
    "endpoint": "geofabrik:us/nebraska+us/iowa",
    "method": "name-match",
    "offsetFromTableM": 109,
-   "buildings": 3487,
+   "buildings": 3445,
    "rings": {
-    "A": 330,
-    "B": 3157,
-    "C": 21120,
+    "A": 309,
+    "B": 3136,
+    "C": 21182,
     "D": 2
    },
-   "committedBytes": 526200,
-   "bytes": 429407,
-   "png": 30955
+   "committedBytes": 582858,
+   "bytes": 485620,
+   "png": 31286
   },
   "reno": {
    "ok": true,
@@ -3317,6 +3317,16 @@
    "manual": "none"
   },
   "osceola": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "ok",
+   "mapillary": "needs-token",
+   "kartaview": "ok",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "omaha": {
    "wikidata": "ok",
    "commons": "ok",
    "panoramax": "ok",

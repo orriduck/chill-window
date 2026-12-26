@@ -1,0 +1,950 @@
+{
+ "id": "omaha",
+ "name": "Omaha",
+ "generated": "2026-12-26",
+ "point": {
+  "lat": 41.2503569,
+  "lon": -95.9286468
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 38,
+   "candidates": 303,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "ok",
+   "count": 4
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "ok",
+   "count": 2
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 6
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q7089398",
+  "label": "Omaha",
+  "commonsCategory": "Omaha (Amtrak station)",
+  "image": "Amtrak Omaha Station.jpg",
+  "inception": "1983",
+  "url": "https://www.wikidata.org/wiki/Q7089398",
+  "enwiki": "https://en.wikipedia.org/wiki/Omaha_station"
+ },
+ "photos": [
+  {
+   "title": "Amtrak Omaha Station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Amtrak_Omaha_Station.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Amtrak_Omaha_Station.jpg/960px-Amtrak_Omaha_Station.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2500,
+   "height": 1545,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Augiejv",
+   "captured": "2011-08-26",
+   "shows": "exterior",
+   "description": "Amtrak Omaha Station with original CB Q depot behind it.",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "Omaha Amtrak Bus Stands 2024.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_Amtrak_Bus_Stands_2024.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5e/Omaha_Amtrak_Bus_Stands_2024.jpg/960px-Omaha_Amtrak_Bus_Stands_2024.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Declan M Martin",
+   "captured": "2024-02-21",
+   "shows": "exterior",
+   "description": "Bus Stands outside Omaha Amtrak Station in February 2024",
+   "via": "category",
+   "distM": 97
+  },
+  {
+   "title": "Omaha Amtrak Station Door 2024.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_Amtrak_Station_Door_2024.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Omaha_Amtrak_Station_Door_2024.jpg/960px-Omaha_Amtrak_Station_Door_2024.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3024,
+   "height": 4032,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Declan M Martin",
+   "captured": "2024-02-21",
+   "shows": "exterior",
+   "description": "Omaha Amtrak Station in February 2024",
+   "via": "category",
+   "distM": 140
+  },
+  {
+   "title": "Omaha Amtrak Station Waiting Room 2024.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_Amtrak_Station_Waiting_Room_2024.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Omaha_Amtrak_Station_Waiting_Room_2024.jpg/960px-Omaha_Amtrak_Station_Waiting_Room_2024.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Declan M Martin",
+   "captured": "2024-02-21",
+   "shows": "interior",
+   "description": "Omaha Amtrak Station Waiting Room in February 2024",
+   "via": "category",
+   "distM": 143
+  },
+  {
+   "title": "Omaha Amtrak Station Platform 2024.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_Amtrak_Station_Platform_2024.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Omaha_Amtrak_Station_Platform_2024.jpg/960px-Omaha_Amtrak_Station_Platform_2024.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Declan M Martin",
+   "captured": "2024-02-21",
+   "shows": "platform",
+   "description": "Omaha Amtrak Station platform in February 2024",
+   "via": "category",
+   "distM": 168
+  },
+  {
+   "title": "Omaha Amtrak Station 2024.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_Amtrak_Station_2024.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/19/Omaha_Amtrak_Station_2024.jpg/960px-Omaha_Amtrak_Station_2024.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Declan M Martin",
+   "captured": "2024-02-21",
+   "shows": "rolling-stock",
+   "description": "Omaha Amtrak Station in February 2024",
+   "via": "category",
+   "distM": 171
+  },
+  {
+   "title": "Amtrak Station Sign(Omaha) 2024.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Amtrak_Station_Sign(Omaha)_2024.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Amtrak_Station_Sign%28Omaha%29_2024.jpg/960px-Amtrak_Station_Sign%28Omaha%29_2024.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6048,
+   "height": 8064,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Declan M Martin",
+   "captured": "2024-02-21",
+   "shows": "exterior",
+   "description": "Sign on Pacific Street indicating the location of the Omaha Amtrak Station in February 2024",
+   "via": "category",
+   "distM": 208
+  },
+  {
+   "title": "California Zephyr at Omaha.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:California_Zephyr_at_Omaha.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/29/California_Zephyr_at_Omaha.jpg/960px-California_Zephyr_at_Omaha.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1600,
+   "height": 1200,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "kamzukakofun",
+   "captured": "2006-04-08",
+   "shows": "rolling-stock",
+   "description": "オマハに停車中のシカゴ行き列車",
+   "via": "category"
+  },
+  {
+   "title": "Amtrak Omaha Station (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Amtrak_Omaha_Station_(1).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Amtrak_Omaha_Station_%281%29.jpg/960px-Amtrak_Omaha_Station_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1937,
+   "height": 1256,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Augiejv",
+   "captured": "2011-08-26",
+   "shows": "exterior",
+   "description": "Amtrak Omaha Station with original CB Q depot behind it.",
+   "via": "category"
+  },
+  {
+   "title": "Omaha Amtrak Station 2025a.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_Amtrak_Station_2025a.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/26/Omaha_Amtrak_Station_2025a.jpg/960px-Omaha_Amtrak_Station_2025a.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6240,
+   "height": 4160,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Antony-22",
+   "captured": "2025-05-26",
+   "shows": "rolling-stock",
+   "description": "Omaha Amtrak Station in Omaha, Nebraska in 2025",
+   "via": "category"
+  },
+  {
+   "title": "The Burlington Station, Omaha, Nebraska (30624660607).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:The_Burlington_Station,_Omaha,_Nebraska_(30624660607).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/The_Burlington_Station%2C_Omaha%2C_Nebraska_%2830624660607%29.jpg/960px-The_Burlington_Station%2C_Omaha%2C_Nebraska_%2830624660607%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7053,
+   "height": 4789,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Tony Webster from Minneapolis, Minnesota, United States",
+   "captured": "2018-09-22",
+   "shows": "exterior",
+   "description": "The Burlington Station building, also known as Omaha Station (Chicago, Burlington, and Quincy Railroad) in downtown Omaha, Nebraska, a historic landmark and the",
+   "via": "geosearch",
+   "distM": 57
+  },
+  {
+   "title": "Omaha Union Station (The Durham Museum), 10th Street, Omaha, NE - 53711637936.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_Union_Station_(The_Durham_Museum),_10th_Street,_Omaha,_NE_-_53711637936.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Omaha_Union_Station_%28The_Durham_Museum%29%2C_10th_Street%2C_Omaha%2C_NE_-_53711637936.jpg/960px-Omaha_Union_Station_%28The_Durham_Museum%29%2C_10th_Street%2C_Omaha%2C_NE_-_53711637936.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3811,
+   "height": 2858,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "w_lemay",
+   "captured": "2023-07-26",
+   "shows": "street",
+   "description": "Built in 1931, this Art Deco-style building was designed by Gilbert Stanley Underwood to serve as Omaha Union Station.",
+   "via": "geosearch",
+   "distM": 159
+  },
+  {
+   "title": "Omaha Union Station (The Durham Museum), 10th Street, Omaha, NE - 53710723697.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_Union_Station_(The_Durham_Museum),_10th_Street,_Omaha,_NE_-_53710723697.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Omaha_Union_Station_%28The_Durham_Museum%29%2C_10th_Street%2C_Omaha%2C_NE_-_53710723697.jpg/960px-Omaha_Union_Station_%28The_Durham_Museum%29%2C_10th_Street%2C_Omaha%2C_NE_-_53710723697.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2874,
+   "height": 3832,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "w_lemay",
+   "captured": "2023-07-26",
+   "shows": "street",
+   "description": "Built in 1931, this Art Deco-style building was designed by Gilbert Stanley Underwood to serve as Omaha Union Station.",
+   "via": "geosearch",
+   "distM": 161
+  },
+  {
+   "title": "Omaha Union Station (The Durham Museum), 10th Street, Omaha, NE.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_Union_Station_(The_Durham_Museum),_10th_Street,_Omaha,_NE.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Omaha_Union_Station_%28The_Durham_Museum%29%2C_10th_Street%2C_Omaha%2C_NE.jpg/960px-Omaha_Union_Station_%28The_Durham_Museum%29%2C_10th_Street%2C_Omaha%2C_NE.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3808,
+   "height": 2856,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "w_lemay",
+   "captured": "2023-07-26",
+   "shows": "street",
+   "description": "Built in 1931, this Art Deco-style building was designed by Gilbert Stanley Underwood to serve as Omaha Union Station. In its time, Art Deco was actually known ",
+   "via": "geosearch",
+   "distM": 177
+  },
+  {
+   "title": "Wood Fired Pizza Oven @ Via Farina - Omaha, NE.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Wood_Fired_Pizza_Oven_@_Via_Farina_-_Omaha,_NE.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Wood_Fired_Pizza_Oven_%40_Via_Farina_-_Omaha%2C_NE.jpg/960px-Wood_Fired_Pizza_Oven_%40_Via_Farina_-_Omaha%2C_NE.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Shelby L. Bell",
+   "captured": "2016-07-10",
+   "shows": "area",
+   "description": "Pizza oven.",
+   "via": "geosearch",
+   "distM": 181
+  },
+  {
+   "title": "The View From the 10th Street Bridge, Looking West.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:The_View_From_the_10th_Street_Bridge,_Looking_West.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/The_View_From_the_10th_Street_Bridge%2C_Looking_West.jpg/960px-The_View_From_the_10th_Street_Bridge%2C_Looking_West.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4272,
+   "height": 2848,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Nastia Rodionova",
+   "captured": "2012-10-01",
+   "shows": "skyline",
+   "description": "Omaha Rail and Commerce Historic District",
+   "via": "geosearch",
+   "distM": 247
+  },
+  {
+   "title": "U.S. Post Office - Omaha, Nebraska (31970392988).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:U.S._Post_Office_-_Omaha,_Nebraska_(31970392988).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/U.S._Post_Office_-_Omaha%2C_Nebraska_%2831970392988%29.jpg/960px-U.S._Post_Office_-_Omaha%2C_Nebraska_%2831970392988%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7372,
+   "height": 4763,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Tony Webster from Minneapolis, Minnesota, United States",
+   "captured": "2018-09-22",
+   "shows": "street",
+   "description": "The USPS United States Post Office at 1124 Pacific Street in Omaha, Nebraska 68108.",
+   "via": "geosearch",
+   "distM": 256
+  },
+  {
+   "title": "United States Postal Service Office, Omaha, Nebraska (31970401828).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:United_States_Postal_Service_Office,_Omaha,_Nebraska_(31970401828).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/United_States_Postal_Service_Office%2C_Omaha%2C_Nebraska_%2831970401828%29.jpg/960px-United_States_Postal_Service_Office%2C_Omaha%2C_Nebraska_%2831970401828%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6928,
+   "height": 4627,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Tony Webster from Minneapolis, Minnesota, United States",
+   "captured": "2018-09-22",
+   "shows": "street",
+   "description": "The United States Postal Service (USPS) post office at 1124 Pacific Street, Omaha, Nebraska.",
+   "via": "geosearch",
+   "distM": 256
+  },
+  {
+   "title": "Omaha Medical College pathology.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_Medical_College_pathology.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/Omaha_Medical_College_pathology.jpg/960px-Omaha_Medical_College_pathology.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3908,
+   "height": 2785,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Unknown author Unknown author",
+   "captured": "1900",
+   "shows": "area",
+   "description": "Pathology Lab of Omaha Medical College in 1900",
+   "via": "geosearch",
+   "distM": 306
+  },
+  {
+   "title": "Omaha Medical College Building 1893.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_Medical_College_Building_1893.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Omaha_Medical_College_Building_1893.jpg/960px-Omaha_Medical_College_Building_1893.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2846,
+   "height": 3056,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Unknown author Unknown author",
+   "captured": "1893",
+   "shows": "street",
+   "description": "The original Omaha Medical College(now known as the University of Nebraska Medical School) building at the corner of 12th and Pacific Streets, Omaha, Nebraska i",
+   "via": "geosearch",
+   "distM": 306
+  },
+  {
+   "title": "OMAHA,NEBRASKA.USA. - panoramio - Roman Eugeniusz.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:OMAHA,NEBRASKA.USA._-_panoramio_-_Roman_Eugeniusz.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/OMAHA%2CNEBRASKA.USA._-_panoramio_-_Roman_Eugeniusz.jpg/960px-OMAHA%2CNEBRASKA.USA._-_panoramio_-_Roman_Eugeniusz.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1712,
+   "height": 2288,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Roman Eugeniusz",
+   "captured": "Taken on 5",
+   "shows": "area",
+   "description": "OMAHA,NEBRASKA.USA.",
+   "via": "geosearch",
+   "distM": 531
+  },
+  {
+   "title": "Omaha,Nebraska.USA. - panoramio - Roman Eugeniusz (3).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha,Nebraska.USA._-_panoramio_-_Roman_Eugeniusz_(3).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/Omaha%2CNebraska.USA._-_panoramio_-_Roman_Eugeniusz_%283%29.jpg/960px-Omaha%2CNebraska.USA._-_panoramio_-_Roman_Eugeniusz_%283%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2288,
+   "height": 1712,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Roman Eugeniusz",
+   "captured": "Taken on 5",
+   "shows": "skyline",
+   "description": "Omaha,Nebraska.USA.",
+   "via": "geosearch",
+   "distM": 657
+  },
+  {
+   "title": "Omaha ,Nebraska.USA. - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Omaha_,Nebraska.USA._-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/Omaha_%2CNebraska.USA._-_panoramio.jpg/960px-Omaha_%2CNebraska.USA._-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2288,
+   "height": 1712,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Roman Eugeniusz",
+   "captured": "Taken on 5",
+   "shows": "skyline",
+   "description": "Omaha ,Nebraska.USA.",
+   "via": "geosearch",
+   "distM": 809
+  },
+  {
+   "title": "13th and Farnum looking west.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:13th_and_Farnum_looking_west.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/13th_and_Farnum_looking_west.jpg/960px-13th_and_Farnum_looking_west.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2816,
+   "height": 2112,
+   "licence": "Public domain",
+   "open": true,
+   "author": "MONGO",
+   "captured": "2008-02-09",
+   "shows": "skyline",
+   "description": "A view of Omaha, Nebraska looking west from 11th and Farnum Streets. (Image upload title lists the incorrect cross street as 13th)",
+   "via": "geosearch",
+   "distM": 811
+  },
+  {
+   "title": "Burlington Station Inside Wall Detail.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Burlington_Station_Inside_Wall_Detail.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/c/c2/Burlington_Station_Inside_Wall_Detail.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 646,
+   "height": 826,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Chanfu7660",
+   "captured": "2017-07-14",
+   "shows": "interior",
+   "description": "Detail of the wall texture inside the Burlington Station, now headquarters of KETV.",
+   "via": "geosearch",
+   "distM": 67
+  },
+  {
+   "title": "O Town - panoramio - Masrur Odinaev.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:O_Town_-_panoramio_-_Masrur_Odinaev.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/O_Town_-_panoramio_-_Masrur_Odinaev.jpg/960px-O_Town_-_panoramio_-_Masrur_Odinaev.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3872,
+   "height": 2592,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Masrur Odinaev",
+   "captured": "Taken on 7",
+   "shows": "skyline",
+   "description": "O Town",
+   "via": "geosearch",
+   "distM": 884
+  },
+  {
+   "title": "OMAHA,NEBRASKA,USA. - panoramio - Roman Eugeniusz (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:OMAHA,NEBRASKA,USA._-_panoramio_-_Roman_Eugeniusz_(2).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/OMAHA%2CNEBRASKA%2CUSA._-_panoramio_-_Roman_Eugeniusz_%282%29.jpg/960px-OMAHA%2CNEBRASKA%2CUSA._-_panoramio_-_Roman_Eugeniusz_%282%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1752,
+   "height": 1164,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Roman Eugeniusz",
+   "captured": "20 January",
+   "shows": "skyline",
+   "description": "OMAHA,NEBRASKA,USA.",
+   "via": "geosearch",
+   "distM": 901
+  },
+  {
+   "title": "Barker Building northeast.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Barker_Building_northeast.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Barker_Building_northeast.jpg/960px-Barker_Building_northeast.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2816,
+   "height": 2112,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "MONGO",
+   "captured": "2012-07-04",
+   "shows": "landmark",
+   "description": "Barker Building in Omaha, Nebraska top northeast corner",
+   "via": "geosearch",
+   "distM": 1005
+  },
+  {
+   "title": "Barker Building window details a.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Barker_Building_window_details_a.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Barker_Building_window_details_a.jpg/960px-Barker_Building_window_details_a.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2505,
+   "height": 2004,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "MONGO",
+   "captured": "2012-07-04",
+   "shows": "landmark",
+   "description": "Barker Building in Omaha, Nebraska, window details, north side",
+   "via": "geosearch",
+   "distM": 1028
+  },
+  {
+   "title": "Barker Building window details b.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Barker_Building_window_details_b.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Barker_Building_window_details_b.jpg/960px-Barker_Building_window_details_b.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2758,
+   "height": 2035,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "MONGO",
+   "captured": "2012-07-04",
+   "shows": "landmark",
+   "description": "Barker Building in Omaha, Nebraska, window details, north side",
+   "via": "geosearch",
+   "distM": 1028
+  },
+  {
+   "title": "Barker Building northwest.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Barker_Building_northwest.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Barker_Building_northwest.jpg/960px-Barker_Building_northwest.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2762,
+   "height": 2041,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "MONGO",
+   "captured": "2012-07-04",
+   "shows": "landmark",
+   "description": "Barker Building in Omaha, Nebraska top northwest corner",
+   "via": "geosearch",
+   "distM": 1032
+  },
+  {
+   "title": "Barker Building northwest b.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Barker_Building_northwest_b.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Barker_Building_northwest_b.jpg/960px-Barker_Building_northwest_b.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2816,
+   "height": 2112,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "MONGO",
+   "captured": "2012-07-04",
+   "shows": "landmark",
+   "description": "Barker Building in Omaha, Nebraska, northwest corner top",
+   "via": "geosearch",
+   "distM": 1032
+  },
+  {
+   "title": "Market West.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Market_West.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/4/4e/Market_West.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 479,
+   "height": 720,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Market West",
+   "captured": "2011-08-31",
+   "shows": "landmark",
+   "description": "View of Market West looking north, with the Kimball Lofts Building in the foreground and the First National Tower in the distance. (Apparently downtown Omaha , ",
+   "via": "geosearch",
+   "distM": 674
+  },
+  {
+   "title": "Downtown Omaha viewed from Conagra Park.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Downtown_Omaha_viewed_from_Conagra_Park.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/Downtown_Omaha_viewed_from_Conagra_Park.jpg/960px-Downtown_Omaha_viewed_from_Conagra_Park.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 2252,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "WiinterU",
+   "captured": "2025-08-02",
+   "shows": "landmark",
+   "description": "Downtown Omaha viewed from Conagra Park",
+   "via": "geosearch"
+  },
+  {
+   "title": "Mutual of Omaha Tower rising over Old Market.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Mutual_of_Omaha_Tower_rising_over_Old_Market.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/Mutual_of_Omaha_Tower_rising_over_Old_Market.jpg/960px-Mutual_of_Omaha_Tower_rising_over_Old_Market.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2292,
+   "height": 3438,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "Hurstbergn",
+   "captured": "2025-11-01",
+   "shows": "landmark",
+   "description": "The Mutual of Omaha Headquarters Tower under construction; rises over the Old Market of Omaha",
+   "via": "geosearch"
+  },
+  {
+   "title": "Farnam Pier 2025a.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Farnam_Pier_2025a.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f5/Farnam_Pier_2025a.jpg/960px-Farnam_Pier_2025a.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6240,
+   "height": 4160,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Antony-22",
+   "captured": "2025-05-25",
+   "shows": "platform",
+   "description": "Farnam Pier in Omaha, Nebraska in 2025",
+   "via": "geosearch"
+  },
+  {
+   "title": "Farnam Pier 2025b.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Farnam_Pier_2025b.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Farnam_Pier_2025b.jpg/960px-Farnam_Pier_2025b.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6240,
+   "height": 4160,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Antony-22",
+   "captured": "2025-05-25",
+   "shows": "platform",
+   "description": "Farnam Pier in Omaha, Nebraska in 2025",
+   "via": "geosearch"
+  },
+  {
+   "title": "Farnam Pier 2025c.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Farnam_Pier_2025c.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/85/Farnam_Pier_2025c.jpg/960px-Farnam_Pier_2025c.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6240,
+   "height": 4160,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Antony-22",
+   "captured": "2025-05-25",
+   "shows": "platform",
+   "description": "Farnam Pier in Omaha, Nebraska in 2025",
+   "via": "geosearch"
+  }
+ ],
+ "street": {
+  "panoramax": [
+   {
+    "id": "4cc29423-582a-44e1-8e7c-c3a786afa7f9",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=4cc29423-582a-44e1-8e7c-c3a786afa7f9",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/4c/c2/94/23/582a-44e1-8e7c-c3a786afa7f9/thumb.jpg",
+    "captured": "2026-03-20",
+    "azimuthDeg": 90,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 138
+   },
+   {
+    "id": "6fb95aad-0982-4efd-a6fd-94e2d09f7656",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=6fb95aad-0982-4efd-a6fd-94e2d09f7656",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/6f/b9/5a/ad/0982-4efd-a6fd-94e2d09f7656/thumb.jpg",
+    "captured": "2026-03-20",
+    "azimuthDeg": 90,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 138
+   },
+   {
+    "id": "02e82177-be6d-441b-8d28-7f0e1461be4d",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=02e82177-be6d-441b-8d28-7f0e1461be4d",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/02/e8/21/77/be6d-441b-8d28-7f0e1461be4d/thumb.jpg",
+    "captured": "2026-03-20",
+    "azimuthDeg": 87,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 155
+   },
+   {
+    "id": "9e6cc72d-404d-4528-a0c1-1978bb4ab856",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=9e6cc72d-404d-4528-a0c1-1978bb4ab856",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/9e/6c/c7/2d/404d-4528-a0c1-1978bb4ab856/thumb.jpg",
+    "captured": "2026-03-20",
+    "azimuthDeg": 87,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 156
+   }
+  ],
+  "mapillary": [],
+  "kartaview": [
+   {
+    "id": "1357829857",
+    "viewer": "https://kartaview.org/details/3776457/514",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMTMub3BlbnN0cmVldGNhbS5vcmcvZmlsZXMvcGhvdG8vMjAyMS84LzEwL3RoLzM3NzY0NTdfMWUxZWVfNjExMWY2MmNiZGUxNC5qcGc",
+    "captured": "2021-08-08",
+    "azimuthDeg": "1.94",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "1357829989",
+    "viewer": "https://kartaview.org/details/3776461/12",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMTMub3BlbnN0cmVldGNhbS5vcmcvZmlsZXMvcGhvdG8vMjAyMS84LzEwL3RoLzM3NzY0NjFfOGRmN2JfNjExMWY3MTdiNDc3ZC5qcGc",
+    "captured": "2021-08-08",
+    "azimuthDeg": "245.36",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   }
+  ]
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "Cab ride in Omaha Zoo Railroad 104 \"Riva\"",
+   "url": "https://www.youtube.com/watch?v=eONrLIAxjiE",
+   "channel": "Banon Entertainment",
+   "length": "3:53",
+   "published": "8mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "station position in the video not known",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=eONrLIAxjiE&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "cab-ride",
+   "title": "Matt's Wild Omaha Cab Ride",
+   "url": "https://www.youtube.com/watch?v=U0b3bGMge_I",
+   "channel": "Matt Weinstein",
+   "length": "2:35",
+   "published": "17y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "station position in the video not known",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=U0b3bGMge_I&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "City Walks - Omaha Nebraska Virtual Treadmill Travel Tour - Virtual Walking Tour and Workout",
+   "url": "https://www.youtube.com/watch?v=6BFs1TQyQpw",
+   "channel": "City Walks",
+   "length": "59:09",
+   "published": "5y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "4:21",
+     "shows": "chapter: Exploring downtown Omaha",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=6BFs1TQyQpw&t=261s"
+    },
+    {
+     "t": "6:35",
+     "shows": "chapter: Omaha history and industry",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=6BFs1TQyQpw&t=395s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "The RiverFront Omaha Walking Tour | Everything You Need to See",
+   "url": "https://www.youtube.com/watch?v=6rb1PVtI05c",
+   "channel": "Fantabulous Travels",
+   "length": "1:18:36",
+   "published": "3mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=6rb1PVtI05c&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Omaha, Nebraska | 4K Drone Footage",
+   "url": "https://www.youtube.com/watch?v=erJXB9Ga6_w",
+   "channel": "TAPP Channel",
+   "length": "8:11",
+   "published": "5y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=erJXB9Ga6_w&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Flying  over Omaha, NE, USA - HD Photography Drone",
+   "url": "https://www.youtube.com/watch?v=caxa6joJdBg",
+   "channel": "OmahaTom",
+   "length": "7:54",
+   "published": "10y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=caxa6joJdBg&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "USGS 3D Elevation Program (lidar point clouds and DEMs)",
+    "url": "https://www.usgs.gov/3d-elevation-program",
+    "licence": "US public domain",
+    "use": "may be used freely",
+    "lod": "lidar point clouds"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Day 5: Old Market Omaha",
+    "url": "https://sketchfab.com/3d-models/none-d27a45aa19c14aec9b1e53762669cb54",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "jmill",
+    "published": "2021-06-29",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "WW2 German battery at longues sur mer",
+    "url": "https://sketchfab.com/3d-models/none-3242eda358884f4aa6688c054ee48926",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "AERGEO",
+    "published": "2016-12-24",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Roberts Skate Park in Omaha, Nebraska",
+    "url": "https://sketchfab.com/3d-models/none-911a91aa23ee4821a3f4278eb527ec21",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "aerialdigest",
+    "published": "2017-08-28",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Vintage Petrol Lighter - United Of Omaha - 1970s",
+    "url": "https://sketchfab.com/3d-models/none-9a9d96ee34b245fcb620420ba8156dce",
+    "licence": "Free Standard",
+    "downloadable": true,
+    "author": "jupp2000",
+    "published": "2025-09-25",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "44 - SOL - St Laurent - \"Amer Omaha beach\"",
+    "url": "https://sketchfab.com/3d-models/none-990cf61da5304b20a627fa429549112e",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "cdg",
+    "published": "2017-06-25",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Rock Creek - Transcontinental Telegraph Station",
+    "url": "https://sketchfab.com/3d-models/none-573dae86bdf7495cbee47770122d51d2",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "oc534",
+    "published": "2019-11-20",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Day of Infamy - Omaha beach",
+    "url": "https://sketchfab.com/3d-models/none-b21e28d501bc47329578c829f5afc78f",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "Dayofinfamy",
+    "published": "2016-10-29",
+    "kind": "model"
+   },
+   {
+    "name": "Omaha",
+    "url": "https://sketchfab.com/3d-models/none-4d69f074b99e4759b9a2b2adf3909f3b",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "max_romash",
+    "published": "2018-03-07",
+    "kind": "model"
+   },
+   {
+    "name": "Militech M-76e Omaha - Cyberpunk 2077",
+    "url": "https://sketchfab.com/3d-models/none-836ad10b38b146478afadbf4f61ad302",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "glitchlabXYZ",
+    "published": "2025-04-29",
+    "kind": "model"
+   },
+   {
+    "name": "cyberpunk 2077 - MILITECH M-76E OMAHA",
+    "url": "https://sketchfab.com/3d-models/none-440e957d9ed94c58bf87e1e23954f7c0",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "ernielo18",
+    "published": "2023-06-27",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/41.2503569/-95.9286468",
+  "overture": "https://explore.overturemaps.org/#16.5/41.2503569/-95.9286468",
+  "googleEarth3d": "https://earth.google.com/web/@41.2503569,-95.9286468,314a,1500d,35y,104h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/41.2503569/-95.9286468",
+  "mapillary": "https://www.mapillary.com/app/?lat=41.2503569&lng=-95.9286468&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/41.2503569/-95.9286468",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Omaha%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Omaha%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Omaha%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Omaha&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

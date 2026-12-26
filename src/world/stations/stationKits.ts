@@ -60,7 +60,8 @@ export const STATION_KIT_IDS: readonly string[] = [
   'south-bend',
   'chicago-union',
   'galesburg',
-  'osceola'
+  'osceola',
+  'omaha'
 ]
 
 // Districts retain the playable yard and its platform furniture. Some also
