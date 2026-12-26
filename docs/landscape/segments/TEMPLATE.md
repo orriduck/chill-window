@@ -38,6 +38,8 @@ Mark every value **measured**, **mapped**, or **estimated**. Save all Before/Aft
 | `npm run check:budgets` (JS gz / Shared / Leg / Pack) | | | within caps |
 | `verify:route-stability` (p95 ms / hitches > 50 ms, machine) | | | 45 fps held |
 | Tri-light + seated `WINDOW` close-ups (`/tmp/<task>/`, `13:00`/`18:36`/`21:18`, `kit.reveal >= 0.99`) | | | 0 errors; junctions, ramps, portals, facades checked |
+| Departure 2-min + Arrival 2-min video/frame gate (`WINDOW` + elevated overview; `suspects.mjs` entries inventoried) | | | all P0/P1 visible defects fixed before merge |
+| Station pack bearing sanity check (`travelBearingDeg` vs actual leg departure heading) | | | `pass` / `n/a` (never chord dot-product alone) |
 
 ## 4. Suspicious Places
 

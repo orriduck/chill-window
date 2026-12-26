@@ -100,6 +100,8 @@ npm run test:areas
 ```
 
 **Screenshot & QA verification rules:**
+- **Departure 2-min + Arrival 2-min video/frame-sequence & suspect audit gate (mandatory for implementation, refinement, and verification):** Record or step-capture video or dense frame sequences covering **the first 2 minutes after departure** AND **the last 2 minutes approaching arrival** (both seated `WINDOW` view and elevated overview). Cross-check and inventory every `suspects.mjs` entry falling inside those two windows, and fix all P0/P1 visible defects before merging.
+- **Station pack bearing sanity check (`travelBearingDeg`):** Whenever touching or verifying a station pack, confirm its `frame.travelBearingDeg` matches the actual leg departure heading from the traced line (never rely on straight-line chord dot-product alone, preventing 180°-reversed packs like `chicago-union`).
 - **Never commit screenshots, contact sheets, or `.verify/` artifacts to git, and never save them under `brain/`.** Write all Before/After inspection imagery strictly under `/tmp/<task>/` (e.g. `/tmp/seg-sweep`, `/tmp/seg-sheets`, `/tmp/seg-closeups`).
 - **Always wait for `kit.reveal >= 0.99`** before capturing any station or approach frame so fading kits never produce false defects.
 - **Tri-light + seated `WINDOW` + close-up crops:** Verify `0` console/page errors across `13:00` midday, `18:36` golden hour (`--hour 18.6` / `17.8`), `21:18` dusk/night, and seated `WINDOW` view. Zoom into close-up crops on **junctions, highway ramps & merge guardrails, bridge abutments, tunnel portals, and hero/street facades** before claiming a lens clean.
