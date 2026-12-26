@@ -57,9 +57,8 @@ export function resolveViewportSize(
 }
 
 /**
- * Only enable 4x MSAA post-processing on non-Retina desktop WebGPU displays (`dpr < 1.5`).
- * Mobile devices and WebGL 2 fallback skip 4x multisample RGBA16F renderbuffers and use
- * crisp FXAA + Bloom instead, cutting GPU VRAM and boosting mobile frame rate.
+ * Only enable 4x MSAA post-processing on non-Retina desktop WebGPU displays (`dpr < 1.5`) when
+ * single-pass MRT GTAO is inactive (WebGPU multisampled depth cannot be sampled by GTAONode).
  */
 export function shouldUseMsaaPostProcess(opts: {
   dpr: number
@@ -67,6 +66,18 @@ export function shouldUseMsaaPostProcess(opts: {
   isWebGPU: boolean
 }): boolean {
   return opts.isWebGPU && !isCompactMobileViewport(opts.viewportWidth) && opts.dpr < 1.5
+}
+
+/**
+ * Gate screen-space GTAO (single-pass MRT normals + depth-aware blur) strictly to the desktop
+ * WebGPU standard/high tier so phone, tablet, WebGL 2, and eco-tier frame pacing stays safe.
+ */
+export function shouldUseScreenSpaceAo(opts: {
+  viewportWidth: number
+  isWebGPU: boolean
+  renderQuality?: 'eco' | 'high' | 'ultra'
+}): boolean {
+  return opts.isWebGPU && !isCompactMobileViewport(opts.viewportWidth) && opts.renderQuality !== 'eco'
 }
 
 /**
@@ -104,6 +115,17 @@ export function resolveKtx2WorkerLimit(opts: {
 }): number {
   if (!opts.isWebGPU || isCompactMobileViewport(opts.viewportWidth)) return 1
   return 2
+}
+
+/**
+ * Desktop WebGPU allows full 16x anisotropic filtering (clamped to renderer capabilities) so grazing
+ * track ballast, roads, and facades stay sharp; mobile / WebGL 2 stays cleanly capped at 8x.
+ */
+export function resolveAnisotropyCap(opts: {
+  viewportWidth: number
+  isWebGPU: boolean
+}): 8 | 16 {
+  return opts.isWebGPU && !isCompactMobileViewport(opts.viewportWidth) ? 16 : 8
 }
 
 /**

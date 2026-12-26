@@ -3,6 +3,7 @@ import { Fn, abs, cameraPosition, cameraViewMatrix, clamp, color, cross, dFdx, d
 import { GROUND_PBR_SPECS, getLoadedGroundPbr, groundSurfaceNodes, planarXzNormalWorld } from '../core/groundPbr'
 import { tslFbm3 } from '../core/tslNoise'
 import { worldXZ } from '../core/worldAnchor'
+import { buildMicroDetailPerturb } from './surfaceShading'
 import { GAUGE_HALF_M, SLEEPER_FILL, SLEEPER_HALF_LENGTH_M, SLEEPER_PITCH_M, SLEEPER_WIDTH_M } from './trackSection'
 
 export * from './trackSection'
@@ -132,10 +133,32 @@ export function ballastSurface(surface: FloatNode = worldXZ(), across: FloatNode
     }
     return col
   })()
-  const normalTS = Fn(() =>
-    vec3(near.normalTS.x.add(bump.x.mul(far)), near.normalTS.y.sub(bump.y.mul(far)), near.normalTS.z).normalize()
-  )()
-  return { albedo, normalTS, roughness: near.roughness }
+  const camDist = cameraPosition.sub(positionWorld).length()
+  const normalTS = Fn(() => {
+    const micro = buildMicroDetailPerturb(surface, camDist, {
+      freq: 5.5,
+      normalStrength: 0.26,
+      roughStrength: 0.0,
+      fadeStartM: 10,
+      fadeEndM: 42
+    })
+    return vec3(
+      near.normalTS.x.add(bump.x.mul(far)).add(micro.dNx),
+      near.normalTS.y.sub(bump.y.mul(far)).add(micro.dNz),
+      near.normalTS.z
+    ).normalize()
+  })()
+  const roughness = Fn(() => {
+    const micro = buildMicroDetailPerturb(surface, camDist, {
+      freq: 5.5,
+      normalStrength: 0.0,
+      roughStrength: 0.09,
+      fadeStartM: 10,
+      fadeEndM: 42
+    })
+    return near.roughness.add(micro.dRough).clamp(0.45, 1.0)
+  })()
+  return { albedo, normalTS, roughness }
 }
 
 /** View-space normal of the stones. */
@@ -146,8 +169,8 @@ export const BALLAST_BUMP = 1.2
 
 /** 0 on dry track, 1 in heavy rain. */
 export const uTrackWet = uniform(0.05)
-const wetStone = (c: FloatNode): FloatNode => mix(c, c.mul(0.6), uTrackWet.mul(0.75))
-const wetSheen = (r: FloatNode): FloatNode => mix(r, float(0.26), uTrackWet.mul(0.84))
+const wetStone = (c: FloatNode): FloatNode => mix(c, c.mul(0.56), uTrackWet.mul(0.80))
+const wetSheen = (r: FloatNode): FloatNode => mix(r, float(0.18), uTrackWet.mul(0.88))
 
 /** Ballast bed with the filtered sleeper pattern; geometry uv = [across, along] in metres from the track centre. Without a sleeper colour it is plain ballast around tracks, and the uv is not used. */
 export function createTrackBedMaterial(sleeper: string | FloatNode | null, onLine = false): THREE.MeshStandardNodeMaterial {

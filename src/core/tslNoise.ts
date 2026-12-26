@@ -6,6 +6,7 @@ const NOISE_BASE_PERIOD = 16
 const INV_NOISE_PERIOD = 1.0 / NOISE_BASE_PERIOD
 
 let cachedNoiseTexture: THREE.DataTexture | null = null
+let targetNoiseAnisotropy = 4
 
 function hashGridPeriodic(ix: number, iy: number, period: number, seed: number): number {
   const wx = ((ix % period) + period) % period
@@ -84,8 +85,22 @@ function bakeSeamlessNoiseTexture(): THREE.DataTexture {
   tex.magFilter = THREE.LinearFilter
   tex.minFilter = THREE.LinearMipmapLinearFilter
   tex.generateMipmaps = true
+  tex.anisotropy = targetNoiseAnisotropy
   tex.needsUpdate = true
   return tex
+}
+
+/**
+ * Sets renderer-clamped anisotropic filtering (capped at 4x) on the shared procedural noise LUT:
+ * noise is isotropic and sampled 10+ times per fragment, so 4x keeps grazing roads & facades crisp
+ * while reserving full 16x anisotropy bandwidth for real PBR WebP textures (ballast, ground, stone).
+ */
+export function setSharedTslNoiseAnisotropy(anisotropy: number): void {
+  targetNoiseAnisotropy = Math.max(1, Math.min(4, Math.floor(Number.isFinite(anisotropy) ? anisotropy : 4)))
+  if (cachedNoiseTexture && cachedNoiseTexture.anisotropy !== targetNoiseAnisotropy) {
+    cachedNoiseTexture.anisotropy = targetNoiseAnisotropy
+    cachedNoiseTexture.needsUpdate = true
+  }
 }
 
 /**
