@@ -56,6 +56,22 @@ A ride that continues between two stops also downloads the leg it is on.
 - The terminal of Boston South carries the rails, so it has no simple form.
 - To see the wait, slow the network in the browser tools and clear the `chill-window-packs-v1` cache.
 
+## Texture pool inventory
+
+All textures under `public/textures/` are KTX2 (Basis Universal, baked mipmaps, **0 WebP files**). Every file is accounted
+for by `scripts/ci/check-asset-classes.mjs` and has a matching content hash in `src/generated/assetHashes.ts`.
+
+| Pool | Directory | Files | Size | Loading class | Loader | Encoding profile |
+| --- | --- | ---: | ---: | --- | --- | --- |
+| Shared PBR | `public/textures/pbr/` | 36 (12 families × 3 maps) | 2.65 MB | Shared (boot) | `src/core/pbrLibrary.ts` | UASTC interior normals (`kvadrat-wool`, `sbb-dotted-fabric`, `perforated-ceiling`); ETC1S for other normals (q255), albedos (q180), roughness (q160) |
+| Ground scans | `public/textures/ground/` | 15 (5 families × 3 maps) | 1.92 MB | Shared (boot) | `src/core/groundPbr.ts` | ETC1S linear normals/roughness & sRGB albedos |
+| Foliage & bark | `public/textures/foliage/` | 15 (3 species) | 0.84 MB | Shared (boot) | `TreeJsForestLayer.ts` / `ShoreDressing.ts` | UASTC alpha-cutout leaf albedos; ETC1S bark & normal/roughness maps |
+| Horizons & skylines | `public/textures/horizons/` | 5 (3 bands) | 0.61 MB | On-demand regional & horizons | `HorizonCatalog.ts` / `RegionAssetStreamer.ts` | ETC1S sRGB q220 (`2048×512`) |
+
+Total: **71 KTX2 files** (66 boot textures = 5.41 MB; 5 lazy horizon textures = 0.61 MB). US facade brick/limestone/clapboard
+and road/curb micro-detail enrichments reuse the already-bound `SharedSeamlessTslNoiseLUT` and ground scans (0 extra texture
+files, 0 MB boot bloat).
+
 ## Later: PWA
 
 Not built yet. The plan: cache the shared assets at install, and leg assets when they are first fetched.
