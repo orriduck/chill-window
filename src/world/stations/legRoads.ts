@@ -196,8 +196,8 @@ export interface RoadTileLayout {
   widths: Map<TownRoad, RoadWidthProfile>
   deckAt(road: TownRoad, dist: number): number | null
   isSharedBridgeEdge(road: TownRoad, x: number, z: number, ox: number, oz: number, y: number): boolean
-  /** True when a ramp edge sits inside or overlapping an adjacent motorway/trunk carriageway (suppresses mid-lane merge guardrails). */
-  isInsideOtherHighway(road: TownRoad, x: number, z: number, y: number): boolean
+  /** True when a highway/ramp edge sits inside or across the mouth of an intersecting/merging road (suppresses blocking guardrails/barriers). */
+  isInsideOtherHighway(road: TownRoad, x: number, z: number, y: number, ox?: number, oz?: number): boolean
   junctionDeckY(arms: readonly { road: TownRoad; atEnd: boolean }[]): number | null
   clearForPier(road: TownRoad | null, x: number, z: number, deckY: number): boolean
 }
@@ -258,7 +258,8 @@ export function prepareRoadTileLayout(
   ground: (x: number, z: number) => number,
   crossings?: readonly Crossing[],
   railY?: (past: number) => number,
-  dryM = -Infinity
+  dryM = -Infinity,
+  excludePier?: (x: number, z: number) => boolean
 ): RoadTileLayout {
   const seen = new Set<string>(), joints = new Set<string>(), pointKey = (p: TownRoad['points'][number]) => `${p[0]},${p[1]}`
   for (const road of roads) for (const key of new Set(road.points.map(pointKey))) (seen.has(key) ? joints : seen).add(key)
@@ -451,8 +452,9 @@ export function prepareRoadTileLayout(
           const lx = dir.dz, lz = -dir.dx
           const gL = ground(cl.x + lx * r.halfM, cl.z + lz * r.halfM)
           const gR = ground(cl.x - lx * r.halfM, cl.z - lz * r.halfM)
-          if (Number.isFinite(gL) && Number.isFinite(gR) && Math.abs(gL - gR) > 1.0 && Math.min(gL, gR) < g - 0.6) {
-            const topG = Math.max(gL, g, gR)
+          const highG = Math.max(gL, gR), lowG = Math.min(gL, gR)
+          if (Number.isFinite(gL) && Number.isFinite(gR) && highG - lowG > 1.0 && lowG < g - 0.6) {
+            const topG = Math.min(Math.max(highG, g), g + 1.8)
             const maxCross = Math.max(0.18, Math.min(0.45, r.halfM * 0.05))
             pinY = Math.max(pinY, topG - maxCross * 0.5)
           }
@@ -685,42 +687,49 @@ export function prepareRoadTileLayout(
     isSharedBridgeEdge(road, x, z, ox, oz, y) {
       // Probe slightly outside the edge: an interior seam between two joining/parallel bridge decks
       // steps into another bridge deck's interior, whereas a true outer bridge edge steps into open air.
-      const px = x + ox * 0.45, pz = z + oz * 0.45
+      const px = x + ox * 0.65, pz = z + oz * 0.65
       for (const b of bridgeList) {
         if (b.info.road === road) continue
         const wp = widths.get(b.info.road)
         const maxH = wp ? Math.max(wp.leftMid, wp.rightMid) : b.info.road.halfM
-        const reach = maxH + 0.25
+        const reach = maxH + 0.5
         if (px < b.info.minX - reach || px > b.info.maxX + reach || pz < b.info.minZ - reach || pz > b.info.maxZ + reach) continue
         const cp = closestPointOnPolyline(b.profile.pts, b.profile.dists, px, pz)
-        if (cp.dist > maxH - 0.1) continue
+        if (cp.dist > maxH + 0.25) continue
         const otherY = evalBridgeProfile(b.profile, cp.along)
-        if (otherY !== null && Math.abs(otherY - y) < 1.35) return true
+        if (otherY !== null && Math.abs(otherY - y) < 1.8) return true
       }
       return false
     },
-    isInsideOtherHighway(road, x, z, y) {
-      if (road.cls !== 5 || !road.oneway) return false
+    isInsideOtherHighway(road, x, z, y, ox = 0, oz = 0) {
+      const isRamp = road.cls === 5 && road.oneway
+      if (!isRamp && road.cls > 1) return false
+      const px = x + ox * 0.55, pz = z + oz * 0.55
       for (const cs of overCrossingSegs) {
         const dx = cs.bx - cs.ax, dz = cs.bz - cs.az, len2 = dx * dx + dz * dz
-        const t = len2 > 1e-6 ? Math.max(0, Math.min(1, ((x - cs.ax) * dx + (z - cs.az) * dz) / len2)) : 0
-        const d = Math.hypot(x - (cs.ax + dx * t), z - (cs.az + dz * t))
+        const t = len2 > 1e-6 ? Math.max(0, Math.min(1, ((px - cs.ax) * dx + (pz - cs.az) * dz) / len2)) : 0
+        const d = Math.hypot(px - (cs.ax + dx * t), pz - (cs.az + dz * t))
         if (d <= cs.halfM + 1.0) {
           const otherY = cs.yA + (cs.yB - cs.yA) * t
           if (Math.abs(otherY - y) < 3.5) return true
         }
       }
       for (const inf of infos) {
-        if (inf.road === road || inf.road.cls > 1) continue
+        if (inf.road === road) continue
+        // Ramps suppress edges inside/facing highways or joining ramps/secondaries; highways suppress edges across joining ramps/secondaries (cls <= 5).
+        if (inf.road.cls > 5) continue
+        // Skip collinear same-class continuations (their outer edge continues our outer edge!).
         const wp = widths.get(inf.road)
         const maxH = wp ? Math.max(wp.leftMid, wp.rightMid) : inf.road.halfM
-        const reach = maxH + 0.85
-        if (x < inf.minX - reach || x > inf.maxX + reach || z < inf.minZ - reach || z > inf.maxZ + reach) continue
-        const cp = closestPointOnPolyline(inf.pts, inf.dists, x, z)
+        const reach = maxH + (isRamp ? 0.9 : 0.75)
+        if (px < inf.minX - reach || px > inf.maxX + reach || pz < inf.minZ - reach || pz > inf.maxZ + reach) continue
+        const cp = closestPointOnPolyline(inf.pts, inf.dists, px, pz)
         if (cp.dist > reach) continue
+        // For same-class continuation touching only at the shared tip, require the probe to step clearly *into* the other carriageway's body (not just touch its cap).
+        if (!isRamp && inf.road.cls === road.cls && (cp.along < 0.8 || cp.along > inf.totalLen - 0.8)) continue
         const otherBridge = bridges.get(inf.road)
         const otherY = otherBridge ? evalBridgeProfile(otherBridge, cp.along) : ground(cp.qx, cp.qz)
-        if (otherY !== null && Number.isFinite(otherY) && Math.abs(otherY - y) < 3.0) return true
+        if (otherY !== null && Number.isFinite(otherY) && Math.abs(otherY - y) < 2.8) return true
       }
       return false
     },
@@ -736,6 +745,7 @@ export function prepareRoadTileLayout(
     },
     isJoint: (point) => joints.has(pointKey(point)),
     clearForPier(road, x, z, deckY) {
+      if (excludePier?.(x, z)) return false
       for (const cs of crossingSegs) {
         const dx = cs.bx - cs.ax, dz = cs.bz - cs.az, len2 = dx * dx + dz * dz
         const t = len2 > 1e-6 ? Math.max(0, Math.min(1, ((x - cs.ax) * dx + (z - cs.az) * dz) / len2)) : 0
@@ -945,8 +955,10 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
       let left = deck + (crossBlend > 0 ? clampCross((gLeft - gMid) * crossBlend) : 0)
       let right = deck + (crossBlend > 0 ? clampCross((gRight - gMid) * crossBlend) : 0)
       let crown = 0
-      // Gently clear modest uphill terrain crests while keeping the bridge deck laterally level (never rolling sideways into a mountain wall).
-      const upExcess = Math.max(
+      // Gently clear modest uphill terrain crests on interior samples while keeping the bridge deck laterally level
+      // (skip pinned land-abutment endpoints so they stay flush with the joining approach road instead of stepping up).
+      const isPinnedLandEnd = (i === 0 && !bridgeProfile?.startBridgeConn) || (i === line.length - 1 && !bridgeProfile?.endBridgeConn)
+      const upExcess = isPinnedLandEnd ? 0 : Math.max(
         Number.isFinite(gLeft) && gLeft - deck <= 1.6 ? gLeft - left : 0,
         Number.isFinite(gRight) && gRight - deck <= 1.6 ? gRight - right : 0
       )
@@ -972,19 +984,20 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
       if (midR > -Infinity) crown = Math.max(crown, midR - (0.25 * gLeft + 0.75 * gRight))
     }
     let finalL = gLeft, finalR = gRight
-    if (isHighway && Math.abs(gLeft - gRight) > 1.0 && Math.min(gLeft, gRight) < gMid - 0.6) {
-      // On highway/ramp embankments where one shoulder falls sharply toward a rail bed or valley,
-      // keep the carriageway flat laterally at the top edge and let `streetWall` support the lower shoulder
-      // instead of spiking the high edge with `crown` or banking 13 m sideways (syr-km233 I-90 on-ramp!).
-      const topG = Math.max(gLeft, gMid, gRight)
+    const highG = Math.max(gLeft, gRight), lowG = Math.min(gLeft, gRight)
+    if (isHighway && highG - lowG > 1.0 && lowG < gMid - 0.6) {
+      // On highway/ramp embankments & cliffside shelves where one shoulder falls sharply toward a rail bed or valley,
+      // keep the carriageway laterally level instead of banking sideways (syr-km233 I-90, Bear Mtn Goat Trail),
+      // while capping uplift to <= 1.8 m above centerline so sheer uphill rock-cut cliffs never launch the road into the air.
+      const topG = Math.min(Math.max(highG, gMid), gMid + 1.8)
       const maxCross = Math.max(0.18, Math.min(0.45, Math.max(halfL, halfR) * 0.05))
-      const lowG = Math.max(topG - maxCross, Math.min(gLeft, gRight))
-      finalL = gLeft >= gRight ? topG : lowG
-      finalR = gRight >= gLeft ? topG : lowG
+      const clampedLow = Math.max(topG - maxCross, lowG)
+      finalL = gLeft >= gRight ? topG : clampedLow
+      finalR = gRight >= gLeft ? topG : clampedLow
       crown = 0
-    } else if (wide && isHighway && Math.abs(gLeft - gRight) > 1.5 && Math.min(gLeft, gRight) < gMid - 1.0) {
-      const maxGround = Math.max(gLeft, gMid, gRight)
-      crown = Math.min(crown, Math.max(0, maxGround - Math.max(gLeft, gRight) + 0.15))
+    } else if (wide && isHighway && highG - lowG > 1.5 && lowG < gMid - 1.0) {
+      const maxGround = Math.min(Math.max(highG, gMid), gMid + 1.8)
+      crown = Math.min(crown, Math.max(0, maxGround - Math.min(highG, maxGround) + 0.15))
     }
     samples.push({ x: p.x, z: p.z, ux, uz, lx, lz, halfL, halfR, left: finalL, right: finalR, crown, feet: [gLeft, gRight], along, deck: null, groundY: gMid, elevated: false })
   }
@@ -1001,6 +1014,9 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
     }
   }
   // Check the ground at segment midpoints (center + edges + wide quarter-widths) so terrain triangle ridges never poke through asphalt.
+  // Accumulate per-vertex max bump cleanly (never double-adding += on interior vertices across adjacent segments).
+  const isHwRoad = road.cls <= 1 || (road.cls === 5 && road.oneway)
+  const midBumps = new Float64Array(samples.length)
   for (let i = 1; i < samples.length; i++) {
     const prev = samples[i - 1], cur = samples[i]
     if (!prev || !cur || (prev.elevated && cur.elevated)) continue
@@ -1014,21 +1030,36 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
     const segLeftY = (prev.left + prev.crown + cur.left + cur.crown) * 0.5
     const segRightY = (prev.right + prev.crown + cur.right + cur.crown) * 0.5
     const gEdgeL = ground(mx + lx * halfL, mz + lz * halfL)
-    if (gEdgeL > segLeftY && !onBed?.(mx + lx * halfL, mz + lz * halfL, gEdgeL)) bump = Math.max(bump, gEdgeL - segLeftY)
+    if (gEdgeL > segLeftY && !onBed?.(mx + lx * halfL, mz + lz * halfL, gEdgeL)) {
+      const limL = isHwRoad && Number.isFinite(gMid) ? Math.min(gEdgeL, gMid + 1.8) : gEdgeL
+      bump = Math.max(bump, limL - segLeftY)
+    }
     const gEdgeR = ground(mx - lx * halfR, mz - lz * halfR)
-    if (gEdgeR > segRightY && !onBed?.(mx - lx * halfR, mz - lz * halfR, gEdgeR)) bump = Math.max(bump, gEdgeR - segRightY)
+    if (gEdgeR > segRightY && !onBed?.(mx - lx * halfR, mz - lz * halfR, gEdgeR)) {
+      const limR = isHwRoad && Number.isFinite(gMid) ? Math.min(gEdgeR, gMid + 1.8) : gEdgeR
+      bump = Math.max(bump, limR - segRightY)
+    }
     if (wide) {
       const gQL = ground(mx + lx * halfL * 0.5, mz + lz * halfL * 0.5)
       const segQL = 0.5 * (segCenterY + segLeftY)
-      if (gQL > segQL && !onBed?.(mx + lx * halfL * 0.5, mz + lz * halfL * 0.5, gQL)) bump = Math.max(bump, gQL - segQL)
+      if (gQL > segQL && !onBed?.(mx + lx * halfL * 0.5, mz + lz * halfL * 0.5, gQL)) {
+        const limQL = isHwRoad && Number.isFinite(gMid) ? Math.min(gQL, gMid + 1.8) : gQL
+        bump = Math.max(bump, limQL - segQL)
+      }
       const gQR = ground(mx - lx * halfR * 0.5, mz - lz * halfR * 0.5)
       const segQR = 0.5 * (segCenterY + segRightY)
-      if (gQR > segQR && !onBed?.(mx - lx * halfR * 0.5, mz - lz * halfR * 0.5, gQR)) bump = Math.max(bump, gQR - segQR)
+      if (gQR > segQR && !onBed?.(mx - lx * halfR * 0.5, mz - lz * halfR * 0.5, gQR)) {
+        const limQR = isHwRoad && Number.isFinite(gMid) ? Math.min(gQR, gMid + 1.8) : gQR
+        bump = Math.max(bump, limQR - segQR)
+      }
     }
     if (bump > 0) {
-      prev.crown += bump
-      cur.crown += bump
+      if (bump > midBumps[i - 1]) midBumps[i - 1] = bump
+      if (bump > midBumps[i]) midBumps[i] = bump
     }
+  }
+  for (let i = 0; i < samples.length; i++) {
+    if (samples[i] && midBumps[i] > 0) samples[i]!.crown += midBumps[i]
   }
   const held: number[] = []
   if (layout) {
@@ -1084,17 +1115,22 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
           if (k === 0) sharedL = isShared
           else sharedR = isShared
           if (isShared) continue
-          // On US highway/trunk bridges where real profiled F-shape Jersey barriers sit flush on the deck edge,
-          // render the thick concrete girder fascia only (no boxy flat parapet hiding the Jersey barrier!).
-          deckSide(acc, before[k], pair[k], before[1 - k], Boolean(furniture && road.cls <= 1))
+          // On US highway/trunk/ramp bridges where real profiled F-shape Jersey barriers or guardrails sit flush on the deck edge,
+          // render the thick concrete girder fascia only (no boxy flat parapet clashing with profiled barriers!).
+          deckSide(acc, before[k], pair[k], before[1 - k], Boolean(furniture && (road.cls <= 1 || (road.cls === 5 && road.oneway))))
         }
       }
     }
     if (wantHw) {
-      if (road.cls === 5 && road.oneway && layout) {
+      if (layout && (road.cls <= 1 || (road.cls === 5 && road.oneway))) {
         const yL = s.left + s.crown, yR = s.right + s.crown
-        if (!sharedL && layout.isInsideOtherHighway(road, s.x + s.lx * s.halfL, s.z + s.lz * s.halfL, yL)) sharedL = true
-        if (!sharedR && layout.isInsideOtherHighway(road, s.x - s.lx * s.halfR, s.z - s.lz * s.halfR, yR)) sharedR = true
+        if (!sharedL && layout.isInsideOtherHighway(road, s.x + s.lx * s.halfL, s.z + s.lz * s.halfL, yL, s.lx, s.lz)) sharedL = true
+        if (!sharedR && layout.isInsideOtherHighway(road, s.x - s.lx * s.halfR, s.z - s.lz * s.halfR, yR, -s.lx, -s.lz)) sharedR = true
+        // Suppress orphaned guardrail shards on tiny grounded at-grade junction slices inside multi-arm intersections.
+        if (!s.elevated && road.junction && totalLen < 7.5) {
+          sharedL = true
+          sharedR = true
+        }
       }
       hwRun.push({
         lx, ly, lz,

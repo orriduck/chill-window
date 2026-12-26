@@ -263,6 +263,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     scapeToM: 114960,
     loadScape: () => import('./poughkeepsie-penn/scape').then((m) => ({ ...m.SCAPE, lakes: [[2800,109000,-12.18]] })),
     loadCrossings: () => import('./poughkeepsie-penn/crossings').then((m) => m.CROSSINGS),
+    loadGround: () => import('./poughkeepsie-penn/ground').then((m) => m.GROUND),
     loadRivers: () => import('./poughkeepsie-penn/rivers').then((m) => m.RIVERS),
     towns: () => import('./poughkeepsie-penn/towns').then((m) => m.TOWNS),
     looks: [[0,"new_england"],[92000,"nec_metro"]],

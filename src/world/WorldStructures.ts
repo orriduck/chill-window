@@ -842,11 +842,29 @@ export function buildMountainTunnelSegment(
       portal.quaternion.setFromRotationMatrix(basis)
       portal.scale.set(1.62, 1.14, 1.0)
       g.add(portal)
-      // Close the punched Ring 0 portal opening beside the ballast bed (same guard as city-cover portals).
+      // Close the punched Ring 0 portal opening beside the ballast bed (same guard as city-cover portals)
+      // plus flared masonry portal wing walls sealing the Ring 0 vertical cut beside the tracks (4.3 m+ clear of both tracks).
       const apron = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.4, PORTAL_APRON_M), mats.stoneMat)
       apron.position.copy(portalCenter).addScaledVector(up, -0.75).addScaledVector(tmpFwd, PORTAL_APRON_M / 2 - 1.5)
       apron.quaternion.setFromRotationMatrix(basis)
       g.add(apron)
+      const wingLen = PORTAL_APRON_M - 1.2
+      for (const side of [-1, 1]) {
+        const shape = new THREE.Shape()
+        shape.moveTo(-1.5, -1.5)
+        shape.lineTo(wingLen - 1.5, -1.5)
+        shape.lineTo(wingLen - 1.5, 2.2)
+        shape.lineTo(-1.5, 9.6)
+        shape.closePath()
+        const wingGeo = new THREE.ExtrudeGeometry(shape, { depth: 1.8, bevelEnabled: false })
+        // Shape lies in XY (X = forward along portal +Z, Y = height +Y); rotate so depth spans local X and shape-X spans local Z.
+        wingGeo.rotateY(-Math.PI / 2)
+        wingGeo.translate(side * 7.2 + 0.9, 0, 0)
+        const wing = new THREE.Mesh(wingGeo, mats.stoneMat)
+        wing.position.copy(portalCenter)
+        wing.quaternion.setFromRotationMatrix(basis)
+        g.add(wing)
+      }
     } else {
       const portal = new THREE.Mesh(new THREE.BoxGeometry(16.2, 8.2, 1.6), mats.stoneMat)
       portal.position.set(portalCenter.x, portalCenter.y + 3.9, portalCenter.z)

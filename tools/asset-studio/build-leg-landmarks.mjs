@@ -21,7 +21,7 @@ const leg = legIdx >= 0 ? process.argv[legIdx + 1] : 'poughkeepsie-penn'
 const LEGS = {
   'poughkeepsie-penn': {
     script: 'tools/asset-studio/blender/landmarks/hudson_landmarks.py',
-    names: ['north-river-riverbank', 'dia-beacon', 'bannerman-castle'],
+    names: ['north-river-riverbank', 'dia-beacon', 'bannerman-castle', 'bear-mountain-bridge'],
   },
   'albany-poughkeepsie': {
     script: 'tools/asset-studio/blender/landmarks/albany_poughkeepsie_landmarks.py',

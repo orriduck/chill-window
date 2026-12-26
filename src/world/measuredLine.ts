@@ -110,6 +110,8 @@ export interface LegLandmark {
   excludeSideHalfM: number
   /** When true on a rail-anchored bridge/viaduct, bends mesh vertices smoothly along WorldSpline(past + z). */
   followTrack?: true
+  /** When true, suppress generic procedural road-bridge piers inside this landmark's footprint (e.g. suspension bridge span). */
+  excludePiers?: boolean
   /** Vite ?url asset path for the Meshopt-compressed GLB (leg-scoped). */
   url: string
 }

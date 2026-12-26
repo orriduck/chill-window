@@ -37,6 +37,14 @@
     "sigmaM": 250,
     "releaseM": [110000, 116359]
   },
+  "openGround": {
+    "source": "3dep",
+    "fromM": 45200,
+    "toM": 46400,
+    "stepM": 5,
+    "offsets": [4, 8, 12, 18, 24, 32, 42, 52, 62, 75, 90, 115, 160, 220],
+    "fillPits": false
+  },
   "scape": {
     "lazy": true,
     "fromM": 1600,
