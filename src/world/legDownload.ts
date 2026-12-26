@@ -1,7 +1,13 @@
 import { MEASURED_LINES } from '../generated/lines'
+import { GLOBAL_STATIONS, getStationIndexById } from './GlobalRailNetwork'
 import { stationPacks } from './stations/stationKits'
 
 const COAST_STATIONS = ['portland-me', 'freeport', 'brunswick']
+
+function isUsStation(id: string): boolean {
+  const idx = getStationIndexById(id)
+  return idx > 0 && GLOBAL_STATIONS[idx - 1]?.country === 'USA'
+}
 
 /** Every file that only the leg `from` - `to` needs: the pack of the stop it runs to, and the land along its line. */
 async function legFiles(from: string, to: string): Promise<Promise<unknown>[]> {
@@ -10,6 +16,9 @@ async function legFiles(from: string, to: string): Promise<Promise<unknown>[]> {
   const files = [...packs.downloads(to)]
   if (line?.towns) files.push(line.towns())
   if (line?.roads) files.push(line.roads())
+  if (isUsStation(from) || isUsStation(to)) {
+    files.push(import('./stations/usUrbanKit').then((m) => Promise.all(m.prefetchUsUrbanKit())))
+  }
   if (line?.landmarks) {
     files.push(
       line.landmarks().then((list) =>

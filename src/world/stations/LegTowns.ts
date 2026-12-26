@@ -12,6 +12,7 @@ import { waterGeometry, waterMesh } from '../water/waterMaterial'
 import { bedOfLine, buildTownRoad, buildTownRoadJunctions, decodeRoads, prepareRoadTileLayout, roadGround, roadRings, roadsBetween, type RoadData, type TownRoad, type TownRoads } from './legRoads'
 import { HighwayFurnitureCollector } from './highwayFurniture'
 import { accToGeometry, buildTownHouse, newAcc, type Acc, type TownLook } from './StationKitGeometry'
+import { matchUsUrbanSlot, type UsUrbanSlot } from './usUrbanMatch'
 import { TOWN_LOOKS } from './townLooks'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
 import { GLOBAL_STATIONS, getStationIndexById } from '../GlobalRailNetwork'
@@ -29,6 +30,8 @@ const LINE_LEAD_M = 8_100
 const CORNERS_WITHIN_M = 750
 /** Closer houses have a window row on each floor, and eaves and balconies where the region has them. */
 const DETAIL_WITHIN_M = 600
+/** Near-corridor band on US legs upgraded from generic boxes to GPU-instanced Blender urban buildings. */
+const US_URBAN_REACH_M = 220
 const BED_CLEAR_M = 13
 /** Where the line of the game bends otherwise than the map, a far house can come down beside another stretch of the line. It is left out this near to it. */
 const STRAY_WITHIN_M = 600
@@ -731,6 +734,7 @@ export class LegTowns {
   private drop(k: number, t: TownTile): void {
     for (const m of t.group.children) {
       if (!m.userData.isLegLandmark && !m.userData.sharedGeo) (m as THREE.Mesh).geometry?.dispose()
+      if (m instanceof THREE.InstancedMesh) m.dispose()
     }
     t.group.removeFromParent()
     this.tiles.delete(k)
@@ -741,6 +745,7 @@ export class LegTowns {
     if (!pt) return
     for (const m of pt.group.children) {
       if (!m.userData.isLegLandmark && !m.userData.sharedGeo) (m as THREE.Mesh).geometry?.dispose()
+      if (m instanceof THREE.InstancedMesh) m.dispose()
     }
     pt.group.removeFromParent()
     this.pendingTiles.delete(k)
@@ -784,6 +789,8 @@ export class LegTowns {
 
   private *build(tile: TownTile, k: number, baseS: number): Generator<void, void, void> {
     const houses = this.houses!, acc = newAcc(), { anchor } = tile, { looks, dryM = -Infinity } = this.line!, leg = (this.ownLeg() || null)?.leg
+    const isUsa = lineCountry(this.line) === 'USA'
+    const usUrbanSlots: UsUrbanSlot[] = []
     for (let i = firstHouse(houses, k * TILE_M); i < houses.length && houses[i].past < (k + 1) * TILE_M; i++) {
       if (i % HOUSES_PER_CLOCK_CHECK === 0) yield
       const h = houses[i]
@@ -793,7 +800,40 @@ export class LegTowns {
       const at = this.standHouse(h, baseS)
       if (!at) continue
       const { x, z, ux, uz, base, top, floors, foot } = at
+      if (isUsa && Math.abs(h.lateralM) <= US_URBAN_REACH_M) {
+        const urban = matchUsUrbanSlot({
+          seed: h.wingOf ?? i,
+          x: x - anchor.x,
+          z: z - anchor.z,
+          ux,
+          uz,
+          lengthM: h.lengthM,
+          widthM: h.widthM,
+          heightM: h.heightM + floors,
+          baseY: base - anchor.y,
+          groundY: top - anchor.y,
+          flags: h.flags
+        })
+        if (urban) {
+          usUrbanSlots.push(urban)
+          continue
+        }
+      }
       buildTownHouse(acc, h.wingOf ?? i, x - anchor.x, z - anchor.z, ux, uz, h.lengthM / 2, h.widthM / 2, base - anchor.y - foot, top - anchor.y, h.heightM + floors, look, Math.abs(h.lateralM) < DETAIL_WITHIN_M, h.flags)
+    }
+    if (usUrbanSlots.length > 0) {
+      const uDay = this.uDaylight
+      void import('./usUrbanKit')
+        .then(({ buildUsUrbanInstancedMeshes }) => buildUsUrbanInstancedMeshes(usUrbanSlots, uDay, `LegUsUrban_${k}`))
+        .then((meshes) => {
+          const active = this.tiles.get(k) === tile || this.pendingTiles.get(k) === tile
+          if (!active) {
+            for (const m of meshes) m.dispose()
+            return
+          }
+          for (const m of meshes) tile.group.add(m)
+        }, (err) => { console.warn('[LegTowns] usUrbanKit failed:', err) })
+      yield
     }
     const drawn = roadGround(this.surface, leg)
     for (const [i, river] of this.rivers.entries()) {
