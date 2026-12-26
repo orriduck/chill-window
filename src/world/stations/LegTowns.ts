@@ -292,6 +292,8 @@ function withCrossings({ roads, longestM }: TownRoads, crossings: readonly Cross
   return { roads: [...roads, ...more].sort((a, b) => a.from - b.from), longestM: more.reduce((m, r) => Math.max(m, r.to - r.from), longestM) }
 }
 
+/** No tree stands this near to the mouth of a road tunnel. */
+const PORTAL_CLEAR_M = 11
 const HOUSE_SETBACK_M = 0.45
 const HOUSE_OVERLAP_TRIGGER_M = 0.85
 const MIN_HOUSE_DIM_M = 4.0
@@ -781,7 +783,13 @@ export class LegTowns {
       const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => [cx + fx * hu * a + rx * hv * b, cz + fz * hu * a + rz * hv * b])
       out.add(ring)
     }
-    if (this.clearings) for (const road of roadsBetween(this.clearings, ...reach)) for (const ring of roadRings(road, ...reach, TREE_REACH_M, this.world(baseS))) out.add(ring)
+    const world = this.world(baseS)
+    for (const [at, side] of this.roads?.portals ?? []) {
+      if (at < reach[0] || at > reach[1] || Math.abs(side) > TREE_REACH_M) continue
+      const { x, z } = world(at, side)
+      out.add([-1, -1, 1, -1, 1, 1, -1, 1].map((v, i) => (i % 2 ? z : x) + v * PORTAL_CLEAR_M))
+    }
+    if (this.clearings) for (const road of roadsBetween(this.clearings, ...reach)) for (const ring of roadRings(road, ...reach, TREE_REACH_M, world)) out.add(ring)
     return out
   }
 

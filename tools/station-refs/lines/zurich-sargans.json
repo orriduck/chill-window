@@ -96,7 +96,7 @@
   },
   "roads": {
     "widths": "mapped",
-    "boredM": [[65250, 65660]],
+    "boredM": [[65250, 65660], [66030, 66100]],
     "hardShoulders": true,
     "signs": [[0, "ch"]],
     "skipDeadEndService": true,
