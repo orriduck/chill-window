@@ -1348,7 +1348,10 @@ export class Soundscape {
     this.spaces?.update(motion, now)
     this.stationAmbience?.update(motion, now)
     this.passingTrain?.update(motion, now)
-    if (motion.switchHit) this.runOverSwitch(motion.switchHit, (motion.speedKmh ?? 0) / 3.6, now)
+    if (motion.switchHit) {
+      const speedMs = (motion.speedKmh !== undefined ? Math.max(0, motion.speedKmh) : this.speedRatio * 200) / 3.6
+      this.runOverSwitch(motion.switchHit, speedMs, now)
+    }
     this.hvacGain?.gain.setTargetAtTime(mix.hvacGain, now, 0.28)
 
     this.tractionOsc?.frequency.setTargetAtTime(mix.tractionHz, now, 0.16)
@@ -1516,7 +1519,9 @@ export class Soundscape {
     if (!this.ctx || !this.railsBus || !this.noiseBuffer || now - this.lastSwitchAt < SWITCH_GAP_SEC) return
     this.lastSwitchAt = now
     this.switchCount += 1
-    playSwitchKnock(this.ctx, this.noiseBuffer, this.railsBus, now, speedMs, strength)
+    playSwitchKnock(this.ctx, this.noiseBuffer, this.railsBus, now, speedMs, strength, {
+      interior: this.lastCameraIsInterior
+    })
     this.emitCreak(this.creaks.onSwitch(strength, now), now + 0.05)
   }
 
