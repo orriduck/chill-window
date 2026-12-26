@@ -11,6 +11,7 @@ import { gridKey, layKitTracks, packKitTracks, type KitTrackInput, type KitTrack
 import { DOUBLE_TRACK_SPACING_M } from '../GlobalRailNetwork'
 import type { LineJoins } from '../lineJoins'
 import { KIT_TRACK_STEP_M, RAIL_STACK_M, buildKitTrackGraph, gameTracksAt, kitFlatY, type KitTrackGraph, type KitLineRow } from './kitTrackGraph'
+import { matchUsUrbanSlot, type UsUrbanSlot } from './usUrbanMatch'
 
 /** Kit file v1 (tools/station-refs/lib/kit.mjs). Positions are in the track-local frame [along, left]. */
 export interface StationKitData {
@@ -1175,7 +1176,11 @@ function largeRoofShare(near: number[][]): (hull: [number, number][]) => boolean
 }
 
 /** Ring B: per-building massing, pitched or flat roofs. Split into square chunks so each chunk frustum-culls on its own. */
-export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, chunkM: number, accs: Map<string, Acc>, out: KitPlacement[], rows = kit.b, indexBase = 0, country?: string, rooftops?: RooftopProps): Generator<void, void, void> {
+/** Ring B / corridor-near US urban upgrade reach (m from stop), visible during the 2-minute dwell and approach. */
+const RING_B_US_URBAN_REACH_M = 1200
+const RING_B_US_URBAN_MIN_FILL = 0.84
+
+export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, chunkM: number, accs: Map<string, Acc>, out: KitPlacement[], rows = kit.b, indexBase = 0, country?: string, rooftops?: RooftopProps, urbanSlots?: UsUrbanSlot[]): Generator<void, void, void> {
   const na = isNorthAmerica(country)
   for (let n = 0; n < rows.length; n++) {
     const row = rows[n]
@@ -1192,6 +1197,29 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
     if (tooSteep(placer, g, p.radius)) continue
     const area = outlineArea(local)
+    if (urbanSlots && country === 'USA' && h >= 5.2 && Math.hypot(ca, cl) <= RING_B_US_URBAN_REACH_M) {
+      const urbanOb = orientedBox(p.xs, p.zs)
+      if (urbanOb && urbanOb.fill >= RING_B_US_URBAN_MIN_FILL) {
+        const slot = matchUsUrbanSlot({
+          seed: i,
+          x: urbanOb.cx,
+          z: urbanOb.cz,
+          ux: urbanOb.ux,
+          uz: urbanOb.uz,
+          lengthM: urbanOb.hu * 2,
+          widthM: urbanOb.hv * 2,
+          heightM: h,
+          baseY: g.base,
+          groundY: g.top
+        })
+        if (slot) {
+          urbanSlots.push(slot)
+          out.push({ ring: 'B', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
+          if ((i & 15) === 15) yield
+          continue
+        }
+      }
+    }
     const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : pick(plasterOf(kit), i * 7 + 3))
     const ob = h <= (na ? 11.5 : RING_B_PITCH_MAX_H) ? orientedBox(p.xs, p.zs) : null
     const pitched = na

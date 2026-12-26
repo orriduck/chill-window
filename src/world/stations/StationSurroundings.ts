@@ -5,6 +5,7 @@ import type { PortlandRoute } from '../boston/portland/route'
 import type { Leg } from '../boston/portland/track'
 import { portlandLeg } from '../boston/portland/towns'
 import { LegTowns } from './LegTowns'
+import type { UsUrbanSlot } from './usUrbanMatch'
 import type { River } from '../rivers'
 import { takeKitWater } from '../water/kitWater'
 import { waterMesh, type WaterKind } from '../water/waterMaterial'
@@ -722,6 +723,7 @@ function emptyStats(): Record<KitMeshGroup, StationKitRingStat> {
 export class StationSurroundingsSystem {
   public readonly group = new THREE.Group()
   private readonly mats: StationKitMaterials
+  private readonly uDaylight: Node
   private readonly kits = new Map<string, ActiveKit>()
   private readonly ringOn: Record<RingId, boolean> = { A: true, B: true, C: true, D: true }
   private cameraPos: THREE.Vector3 | null = null
@@ -767,6 +769,7 @@ export class StationSurroundingsSystem {
     private readonly fetchLandmarks: (id: string) => Promise<ArrayBuffer | null> = fetchKit === stationKitText ? stationKitLandmarks : async () => null
   ) {
     this.group.name = 'StationSurroundings'
+    this.uDaylight = uniforms.uDaylight
     this.mats = createStationKitMaterials(uniforms.uDaylight, uniforms.uWetness, uniforms.uSnowCover, {
       uSnowLineM: uniforms.uSnowLineM,
       uElevDatumM: uniforms.uElevDatumM,
@@ -1469,12 +1472,29 @@ export class StationSurroundingsSystem {
     }
     kit.progress = 0.55
     const bChunks = new Map<string, Acc>()
-    yield* buildRingB(data, placer, ex, RING_B_CHUNK_M, bChunks, kit.placements, data.b, 0, kit.country, rooftops)
+    const urbanSlots: UsUrbanSlot[] | undefined = kit.country === 'USA' ? [] : undefined
+    yield* buildRingB(data, placer, ex, RING_B_CHUNK_M, bChunks, kit.placements, data.b, 0, kit.country, rooftops, urbanSlots)
     kit.progress = 0.8
     this.addRooftopProps(kit, rooftops)
-    yield
     const corridorNear = new Map<string, Acc>()
-    if (data.e?.length) yield* buildRingB(data, placer, ex, CORRIDOR_NEAR_CHUNK_M, corridorNear, kit.placements, data.e, data.b.length, kit.country)
+    if (data.e?.length) yield* buildRingB(data, placer, ex, CORRIDOR_NEAR_CHUNK_M, corridorNear, kit.placements, data.e, data.b.length, kit.country, undefined, urbanSlots)
+    if (urbanSlots && urbanSlots.length > 0) {
+      const uDay = this.uDaylight
+      void import('./usUrbanKit')
+        .then(({ buildUsUrbanInstancedMeshes }) => buildUsUrbanInstancedMeshes(urbanSlots, uDay, `StationUsUrban_${kit.id}`))
+        .then((meshes) => {
+          if (kit.aborted) {
+            for (const m of meshes) m.dispose()
+            return
+          }
+          for (const m of meshes) {
+            m.userData.kitReveal = kit.reveal
+            kit.ringMeshes.B.push(m)
+            kit.ringStats.B.meshes++
+            kit.group.add(m)
+          }
+        }, (err) => { console.warn('[StationSurroundings] usUrbanKit failed:', err) })
+    }
     const farChunks = new Map<string, Acc>()
     yield* buildRingBFar(data, placer, ex, RING_B_FAR_CHUNK_M, farChunks, data.bf, 0, data.b, kit.country)
     const corridorFar = new Map<string, Acc>()
