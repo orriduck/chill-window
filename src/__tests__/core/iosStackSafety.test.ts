@@ -137,6 +137,7 @@ describe('iOS JavaScriptCore stack safety', () => {
       await renderer.init()
 
       // 1. Bounded Node.traverse() visits (previously water=32,636,603 and kitFacade=511,924).
+      expect(measureNodeTraverse(water.positionNode).visits).toBeLessThan(1_000)
       expect(measureNodeTraverse(water.colorNode).visits).toBeLessThan(1_000)
       expect(measureNodeTraverse(water.opacityNode).visits).toBeLessThan(1_000)
       expect(measureNodeTraverse(terrainMat.colorNode).visits).toBeLessThan(1_000)

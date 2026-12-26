@@ -29,7 +29,7 @@ import { tslFbm3, tslFbm3Pair, tslRidgedFbm2, tslTriplanarFbm } from '../core/ts
 import { ShoreDressing } from './water/ShoreDressing'
 import { ShoreMap, landMask } from './water/ShoreMap'
 import { shoreGround, uShoreSand } from './water/shoreGround'
-import { WATER_ENV, WATER_LOOKS, setWaterWeather, waterGeometry, waterMesh, type WaterKind } from './water/waterMaterial'
+import { WATER_ENV, WATER_LOOKS, measuredLineWaterKind, openWaterGeometry, setWaterWeather, waterMesh, type WaterKind } from './water/waterMaterial'
 import { getProceduralTextureLibrary } from '../core/proceduralPbr'
 import { clonePbrSetWithRepeat, getLoadedPbrLibrary, type PbrMaterialLibrary } from '../core/pbrLibrary'
 import { GROUND_PBR_SPECS, getLoadedGroundPbr, planarXzNormalWorld } from '../core/groundPbr'
@@ -1359,7 +1359,7 @@ export class WorldStreamer {
   }
 
   private createWaterMesh(): THREE.Mesh {
-    const h = 5400, mesh = waterMesh(waterGeometry([-h, 0, -h, h, 0, -h, -h, 0, h, h, 0, h], [0, 2, 1, 1, 2, 3]), 'lake', 'FjordWaterPlane')
+    const mesh = waterMesh(openWaterGeometry(5400), 'lake', 'FjordWaterPlane')
     mesh.frustumCulled = false
     return mesh
   }
@@ -1932,7 +1932,9 @@ export class WorldStreamer {
     const waterY = Math.min(evaluateSurveyLift(trainS), evaluateSurveyLift(trainS - WATER_VIEW_M), evaluateSurveyLift(trainS + WATER_VIEW_M))
     this.shoreFocus.copy(atmosphereInfo.focusPos)
     if (!this.spline.bostonDeparture) this.shoreDressing.update(trainS, `${this.spline.getAnchorS()}:${this.spline.getRebaseVersion()}`, this.spline.originOffset)
-    this.waterMesh.position.set(atmosphereInfo.focusPos.x, waterY, atmosphereInfo.focusPos.z)
+    const snapWaterX = Math.round(atmosphereInfo.focusPos.x / 16) * 16
+    const snapWaterZ = Math.round(atmosphereInfo.focusPos.z / 16) * 16
+    this.waterMesh.position.set(snapWaterX, waterY, snapWaterZ)
     const wLeft = sampleLandformWeights(trainS, -45)
     const wAhead = sampleLandformWeights(trainS + 320, -45)
     const wBehind = sampleLandformWeights(Math.max(0, trainS - 200), -45)
@@ -1953,10 +1955,15 @@ export class WorldStreamer {
     }
     this.uWaterY.value = this.waterMesh.position.y
     const measured = legLineAt(trainS, 1)?.line, kind: WaterKind = lake != null
-      ? (measured?.alpine ? 'lake' : 'sea')
+      ? measuredLineWaterKind(measured)
       : wLeft.marsh > Math.max(0.14, wLeft.coast, wLeft.riverForest) ? 'still' : wLeft.riverForest > wLeft.coast ? 'river' : 'sea'
     this.waterMesh.userData.water = WATER_LOOKS[kind]
-    uShoreSand.value = THREE.MathUtils.damp(uShoreSand.value, measured ? (measured.alpine ? 0 : 1) : THREE.MathUtils.clamp(wLeft.coast * 1.3, 0, 0.7) * (1 - liveSnow), 0.4, SHORE_STEP_S)
+    const shoreSandTarget = measured ? (kind === 'sea' ? 1 : kind === 'lake' ? 0.35 : 0) : THREE.MathUtils.clamp(wLeft.coast * 1.3, 0, 0.7) * (1 - liveSnow)
+    uShoreSand.value = THREE.MathUtils.damp(uShoreSand.value, shoreSandTarget, 0.4, SHORE_STEP_S)
+    const fx = this.uTrainForward.value.x
+    const fz = this.uTrainForward.value.z
+    const fLen = Math.hypot(fx, fz) || 1
+    WATER_ENV.uRiverFlow.value.set((fx / fLen) * 1.35, (fz / fLen) * 1.35)
     setWaterWeather({
       elapsed,
       sunDir: atmosphereInfo.sunDir,

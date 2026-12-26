@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, abs, attribute, cameraPosition, color, exp, float, fract, mix, modelWorldMatrix, positionLocal, positionWorld, pow, reflect, sin, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, abs, attribute, cameraPosition, color, cos, exp, float, fract, mix, modelWorldMatrix, positionLocal, positionWorld, pow, reflect, sin, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { tslFbm3, tslRidgedFbm2 } from '../../core/tslNoise'
 import { WORLD_ANCHOR_PERIOD_M, worldXZ } from '../../core/worldAnchor'
 import { yardGroundShare } from '../stations/yardGround'
@@ -20,23 +20,118 @@ export interface WaterLook {
   /** Surf at the shore, and white water where a river is shallow. */
   surf: number
   riffle: number
+  /** Mirror-reflection strength boost (high on calm lakes, natural on open sea). */
+  reflectivity: number
+  /** Whitecap foam on steep wind-chopped crests (ocean / coastal sea). */
+  chop: number
+  /** Directional current streak visibility & bank/pier eddy foam (rivers & streams). */
+  flowVis: number
+  /** Fine cross-breeze capillary ripple lanes & glassy calm patches (lakes & still water). */
+  capillary: number
 }
 
 export const WATER_LOOKS = {
-  /** Alpine lakes: teal and clear at the edge. */
-  lake: { body: 0x2a6870, murk: 0.42, ripple: 0.085, swell: 0.12, surf: 0.1, riffle: 0 },
-  /** The Inn and its valley: pale, grey-green with rock flour. */
-  river: { body: 0x7d9c90, murk: 1.7, ripple: 0.1, swell: 0.1, surf: 0, riffle: 1 },
-  /** Lowland rivers and brooks of the Northeast: brown-green. */
-  creek: { body: 0x46513a, murk: 1.1, ripple: 0.065, swell: 0.05, surf: 0, riffle: 0.35 },
-  /** Long Island Sound, Casco Bay, harbours. */
-  sea: { body: 0x2f5058, murk: 0.75, ripple: 0.13, swell: 0.34, surf: 1, riffle: 0 },
-  /** Rivers and harbours between walls. */
-  city: { body: 0x3c6058, murk: 1.2, ripple: 0.08, swell: 0.08, surf: 0, riffle: 0 },
-  /** Canals and bogs. */
-  still: { body: 0x35402e, murk: 1.6, ripple: 0.03, swell: 0, surf: 0, riffle: 0 }
+  /** Clear freshwater lakes (Great Lakes, Alpine lakes): glassy mirror Fresnel, fine capillary breeze lanes, cobalt-jade tint. */
+  lake: {
+    body: 0x165668,
+    murk: 0.34,
+    ripple: 0.044,
+    swell: 0.05,
+    surf: 0.16,
+    riffle: 0,
+    reflectivity: 1.72,
+    chop: 0,
+    flowVis: 0,
+    capillary: 1.0
+  },
+  /** Major rivers (Hudson, Inn, Rhine): directional flow advection, elongated riffle threads, bank/pier eddy foam, mineral emerald-slate tint. */
+  river: {
+    body: 0x2f5a52,
+    murk: 1.28,
+    ripple: 0.072,
+    swell: 0.03,
+    surf: 0,
+    riffle: 1.0,
+    reflectivity: 0.92,
+    chop: 0,
+    flowVis: 1.0,
+    capillary: 0
+  },
+  /** Lowland rivers, creeks and brooks (Fox River, New England streams): olive-emerald current streaks & bank riffles. */
+  creek: {
+    body: 0x2e4b3c,
+    murk: 1.18,
+    ripple: 0.062,
+    swell: 0.02,
+    surf: 0,
+    riffle: 0.85,
+    reflectivity: 0.88,
+    chop: 0,
+    flowVis: 0.9,
+    capillary: 0
+  },
+  /** Open ocean, Long Island Sound, Casco Bay, coastal harbours: tall rolling 3D swells, crisp whitecap crests, animated shoreline surf, deep pelagic teal-navy. */
+  sea: {
+    body: 0x0b2d3e,
+    murk: 0.56,
+    ripple: 0.145,
+    swell: 1.0,
+    surf: 1.0,
+    riffle: 0,
+    reflectivity: 0.94,
+    chop: 1.0,
+    flowVis: 0,
+    capillary: 0
+  },
+  /** Urban rivers and harbours between stone quay walls. */
+  city: {
+    body: 0x284b48,
+    murk: 1.15,
+    ripple: 0.06,
+    swell: 0.04,
+    surf: 0,
+    riffle: 0,
+    reflectivity: 1.15,
+    chop: 0,
+    flowVis: 0.18,
+    capillary: 0.35
+  },
+  /** Canals, ponds and marshes: mirror-still dark water. */
+  still: {
+    body: 0x263625,
+    murk: 1.55,
+    ripple: 0.024,
+    swell: 0,
+    surf: 0,
+    riffle: 0,
+    reflectivity: 1.45,
+    chop: 0,
+    flowVis: 0,
+    capillary: 0.42
+  }
 } as const satisfies Record<string, WaterLook>
 export type WaterKind = keyof typeof WATER_LOOKS
+
+const GREAT_LAKES_LINES = new Set([
+  'cleveland-erie',
+  'erie-buffalo',
+  'toledo-cleveland',
+  'chicago-south-bend',
+  'south-bend-toledo'
+])
+
+const RIVER_CORRIDOR_LINES = new Set([
+  'albany-poughkeepsie',
+  'poughkeepsie-penn'
+])
+
+/** Resolves the water biome for a measured line's wide water sheet (`lakes`). */
+export function measuredLineWaterKind(line: { id: string; alpine?: boolean } | null | undefined): WaterKind {
+  if (!line) return 'sea'
+  if (line.alpine || GREAT_LAKES_LINES.has(line.id)) return 'lake'
+  if (RIVER_CORRIDOR_LINES.has(line.id)) return 'river'
+  return 'sea'
+}
 
 /** The state of sky and weather, written once for each frame. */
 export const WATER_ENV = {
@@ -55,6 +150,8 @@ export const WATER_ENV = {
   uBridgeCentre: uniform(new THREE.Vector3()),
   uBridgeAlong: uniform(new THREE.Vector3(0, 0, 1)),
   uBridge: uniform(0),
+  /** Fallback downstream flow vector (m/s, world XZ) for wide rivers whose meshes carry zero per-vertex aFlow. */
+  uRiverFlow: uniform(new THREE.Vector2(0, 1.35)),
   /** Scroll of each wave layer in tiles, kept under 1 so that the shader keeps its precision on a long ride. */
   uScroll: uniform(new THREE.Vector4())
 }
@@ -105,6 +202,40 @@ const REFLECT_STEPS_M = [7, 18, 42, 95, 210, 470, 1100, 2600]
 /** Trees and houses stand on the land that the water mirrors. */
 const BANK_COVER_M = 9
 
+/**
+ * Three-train 2nd-order Stokes ocean swell (sharper peaked crests, broader rounded troughs).
+ * Evaluated with identical world-space phases in both vertex displacement and fragment shading
+ * so 3D rolling swells, sunlit wave faces, subsurface crest glow, and wind-streaked whitecaps stay locked together.
+ */
+function oceanSwellField(p: Node, clock: Node, windScale: Node): { height: Node; slope: Node; crest: Node; ridge: Node } {
+  // Wave 1: dominant ~42 m rolling swell; Wave 2: ~26 m cross-swell; Wave 3: ~14 m wind chop swell.
+  const th1: Node = p.x.mul(0.125).add(p.y.mul(0.082)).sub(clock.mul(1.52)).toVar()
+  const th2: Node = p.x.mul(0.072).sub(p.y.mul(0.228)).sub(clock.mul(2.05)).toVar()
+  const th3: Node = p.x.mul(-0.31).add(p.y.mul(0.29)).sub(clock.mul(2.85)).toVar()
+
+  const a1: Node = float(0.34).mul(windScale).toVar()
+  const a2: Node = float(0.20).mul(windScale).toVar()
+  const a3: Node = float(0.105).mul(windScale).toVar()
+
+  // 2nd-order Stokes elevation: sin(th) + 0.26 * sin(2*th) sculpts steeper crests & broad troughs.
+  const h1: Node = sin(th1).add(sin(th1.mul(2)).mul(0.26)).mul(a1).toVar()
+  const h2: Node = sin(th2).add(sin(th2.mul(2)).mul(0.24)).mul(a2).toVar()
+  const h3: Node = sin(th3).add(sin(th3.mul(2)).mul(0.2)).mul(a3).toVar()
+  const height: Node = h1.add(h2).add(h3).toVar()
+
+  // Exact analytical derivatives d(height)/dx, d(height)/dz for matching lighting & wave-face glints.
+  const d1: Node = cos(th1).add(cos(th1.mul(2)).mul(0.52)).mul(a1).toVar()
+  const d2: Node = cos(th2).add(cos(th2.mul(2)).mul(0.48)).mul(a2).toVar()
+  const d3: Node = cos(th3).add(cos(th3.mul(2)).mul(0.4)).mul(a3).toVar()
+  const sx: Node = d1.mul(0.125).add(d2.mul(0.072)).add(d3.mul(-0.31)).toVar()
+  const sz: Node = d1.mul(0.082).add(d2.mul(-0.228)).add(d3.mul(0.29)).toVar()
+
+  // Normalized crestness and linear ridge alignment (peaks of dominant swell train).
+  const crest: Node = height.div(windScale.mul(0.56).max(0.1)).toVar()
+  const ridge: Node = smoothstep(0.62, 0.98, sin(th1).mul(0.7).add(sin(th2).mul(0.3))).toVar()
+  return { height, slope: vec2(sx, sz), crest, ridge }
+}
+
 /** Mean slope and lost slope of one layer at world place `p`, for water that a current carries. */
 function waveLayer(l: WaveLayer, scroll: Node, p: Node, flow: Node | null): { slope: Node; height: Node; lost: Node } {
   const len = tilesOf(l), at = (q: Node) => vec2(q.x.mul(l.a).add(q.y.mul(l.b)), q.y.mul(l.a).sub(q.x.mul(l.b))).div(WORLD_ANCHOR_PERIOD_M).sub(vec2(scroll, 0))
@@ -146,7 +277,22 @@ function iceColour(p: Node): Node {
   return mix(mix(plate, color('#d8e7f4'), drift), color('#eef5fc'), ridge.mul(0.78)).mul(mix(float(0.38), float(1.04), WATER_ENV.uDaylight))
 }
 
-function perWater(fallback: WaterLook): Record<'uBody' | 'uMurk' | 'uRipple' | 'uSwell' | 'uSurf' | 'uRiffle' | 'uQuay' | 'uLaid' | 'uReveal', Node> {
+type WaterUniformKey =
+  | 'uBody'
+  | 'uMurk'
+  | 'uRipple'
+  | 'uSwell'
+  | 'uSurf'
+  | 'uRiffle'
+  | 'uReflectivity'
+  | 'uChop'
+  | 'uFlowVis'
+  | 'uCapillary'
+  | 'uQuay'
+  | 'uLaid'
+  | 'uReveal'
+
+function perWater(fallback: WaterLook): Record<WaterUniformKey, Node> {
   const of = (object?: THREE.Object3D) => (object?.userData.water as WaterLook | undefined) ?? fallback
   const bind = <T>(u: T, set: (self: T, look: WaterLook, object?: THREE.Object3D) => void): T => {
     ;(u as any).onObjectUpdate(({ object }: { object?: THREE.Object3D }, self: T) => set(self, of(object), object))
@@ -159,6 +305,10 @@ function perWater(fallback: WaterLook): Record<'uBody' | 'uMurk' | 'uRipple' | '
     uSwell: bind(uniform(0), (u, l) => { u.value = l.swell }),
     uSurf: bind(uniform(0), (u, l) => { u.value = l.surf }),
     uRiffle: bind(uniform(0), (u, l) => { u.value = l.riffle }),
+    uReflectivity: bind(uniform(1), (u, l) => { u.value = l.reflectivity }),
+    uChop: bind(uniform(0), (u, l) => { u.value = l.chop }),
+    uFlowVis: bind(uniform(0), (u, l) => { u.value = l.flowVis }),
+    uCapillary: bind(uniform(0), (u, l) => { u.value = l.capillary }),
     uQuay: bind(uniform(0), (u, _, o) => { u.value = o?.userData.quay ? 1 : 0 }),
     uLaid: bind(uniform(0), (u, _, o) => { u.value = o?.userData.laid ? 1 : 0 }),
     uReveal: bind(uniform(1), (u, _, o) => { u.value = (o?.userData.kitReveal as number | undefined) ?? 1 })
@@ -181,103 +331,201 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
   mat.polygonOffsetFactor = -2
   mat.polygonOffsetUnits = -4
   const e = WATER_ENV, u = perWater(WATER_LOOKS.lake)
+
+  // Vertex displacement: quay drop for city cuts + shoreline-safe 3D Stokes swells for open ocean/sea.
+  // Wrapped in a single TSL Fn() with flat .toVar() statements to keep Node.build() stack depth <= 35 on iOS JSC.
+  const waterDisplace = Fn(() => {
+    const vWorld = (modelWorldMatrix.mul(vec4(positionLocal, 1)) as Node).xyz.toVar()
+    const vXZ = vWorld.xz.toVar()
+    const inNear = nearShoreShare(vXZ).toVar()
+    const quayDrop = u.uQuay.mul(inNear).mul(QUAY_DROP_M).toVar()
+
+    // Ocean swells only on open sea meshes (not irregular station-kit quay/laid polygons) and safely tapered to 0 at shorelines.
+    const seaWeight = smoothstep(0.35, 0.9, u.uSwell).mul(float(1).sub(u.uQuay.max(u.uLaid))).mul(float(1).sub(e.uFrozen)).toVar()
+    const vDist = cameraPosition.sub(vWorld).length().toVar()
+    const distFade = smoothstep(760, 140, vDist).toVar()
+    const vBed = shoreNear(vXZ).bed.toVar()
+    const vCover = shoreNear(vXZ, float(2.2)).cover.toVar()
+    const vDepth = vWorld.y.sub(vBed).max(0).toVar()
+    const shoreSafe = mix(float(1), smoothstep(0.55, 2.8, vDepth).mul(smoothstep(0.75, 0.99, vCover)), inNear).toVar()
+    const windScale = e.uWind.mul(0.55).add(0.75).toVar()
+    const pV = worldXZ().toVar()
+    const swellV = oceanSwellField(pV, e.uClock, windScale)
+    const heave = swellV.height.mul(seaWeight).mul(shoreSafe).mul(distFade).toVar()
+    return positionLocal.add(vec3(float(0), heave.sub(quayDrop), float(0)))
+  })
+
   // Compute water colour + opacity inside a single TSL Fn() stack so every intermediate `.toVar()` / `.assign()`
   // lowers into flat sequential statements rather than a deep recursive expression tree (keeps Three.js Node.build()
   // stack depth O(1) and avoids exponential Node.traverse() blowup across REFLECT_STEPS_M on iOS JSC).
   const waterShade = Fn(() => {
-    const p = worldXZ().toVar(), here = positionWorld, flow = attribute('aFlow', 'vec2') as Node
+    const p = worldXZ().toVar(), here = positionWorld, rawFlow = attribute('aFlow', 'vec2') as Node
     const toEye = cameraPosition.sub(here), dist = toEye.length().toVar(), view = toEye.div(dist.max(0.001)).toVar()
-    const speed = flow.length().toVar()
 
-    // Ripples
+    // Use per-vertex downstream river flow when present, falling back to valley tangent flow on wide river sheets (e.g. Hudson).
+    const hasVertFlow = rawFlow.dot(rawFlow).greaterThan(0.0004)
+    const flow = hasVertFlow.select(rawFlow, e.uRiverFlow.mul(u.uFlowVis)).toVar()
+    const speed = flow.length().toVar()
+    const flowDir = flow.div(speed.max(0.001)).toVar()
+    const flowPerp = vec2(flowDir.y.negate(), flowDir.x).toVar()
+
+    // Depth & shoreline mask (evaluated early so ocean swells & river bank eddies know shoreline proximity).
+    const xz = here.xz.toVar(), isNear = nearShoreShare(xz).toVar()
+    const bedRaw = shoreNear(xz)
+    const measuredRaw = here.y.sub(bedRaw.bed).toVar()
+    const inward = shoreNear(xz, float(2.6)).cover.sub(0.5).mul(2).clamp(0, 1).toVar()
+    const sheet = float(1).sub(smoothstep(0.1, 0.5, measuredRaw)).max(u.uLaid).toVar()
+    const nearDepthRaw = measuredRaw.max(inward.mul(2.6).mul(sheet)).max(0).toVar()
+    const depthRaw = mix(float(3), nearDepthRaw, isNear.mul(float(1).sub(u.uQuay))).toVar()
+    const swellShoreMask = mix(float(1), smoothstep(0.35, 2.4, depthRaw), isNear).toVar()
+
+    // Base wave texture layers (advected along river flow when flowing)
     const [scrollA, scrollB, scrollC] = [e.uScroll.x, e.uScroll.y, e.uScroll.z]
     const a = waveLayer(WAVE_LAYERS[0], scrollA, p, flow), b = waveLayer(WAVE_LAYERS[1], scrollB, p, flow), c = waveLayer(WAVE_LAYERS[2], scrollC, p, null)
-    // Gusts: patches of calm and of ruffled water.
-    const gust = mix(float(0.55), float(1.3), smoothstep(0.3, 0.72, tslFbm3(p.mul(18 / 450).add(vec2(e.uClock.mul(0.02), 0))))).toVar()
-    const rms = u.uRipple.mul(e.uWind.mul(1.5).add(0.45)).mul(gust).add(speed.mul(0.018)).mul(float(1).sub(e.uFrozen.mul(0.94))).toVar()
-    const [wa, wb, wc] = [float(0.72), float(0.62), u.uSwell]
-    const slope = a.slope.mul(wa).add(b.slope.mul(wb)).add(c.slope.mul(wc)).mul(rms).toVar()
-    const lost = a.lost.mul(wa.mul(wa)).add(b.lost.mul(wb.mul(wb))).add(c.lost.mul(wc.mul(wc))).mul(rms).mul(rms).toVar()
+
+    // Biome 1 (Lake): Calm glassy cat's-paw lanes + crisp fine cross-breeze capillary ripples (no extra textures).
+    const gustRaw = smoothstep(0.24, 0.74, tslFbm3(p.mul(16 / 450).add(vec2(e.uClock.mul(0.018), 0)))).toVar()
+    const lakeCalm = mix(float(0.14), float(1.22), smoothstep(0.36, 0.76, gustRaw)).toVar()
+    const gust = mix(mix(float(0.55), float(1.3), gustRaw), lakeCalm, u.uCapillary).toVar()
+    const capUv1 = vec2(p.x.mul(0.42).add(p.y.mul(0.26)), p.y.mul(0.42).sub(p.x.mul(0.26))).add(vec2(e.uClock.mul(0.08), e.uClock.mul(-0.04))).toVar()
+    const capUv2 = vec2(p.x.mul(-0.29).add(p.y.mul(0.45)), p.y.mul(-0.29).sub(p.x.mul(0.45))).add(vec2(e.uClock.mul(-0.06), e.uClock.mul(0.07))).toVar()
+    const capS1 = texture(waveTexture(), capUv1.div(9.5)).rg.sub(0.5).mul(2).toVar()
+    const capS2 = texture(waveTexture(), capUv2.div(12.5)).rg.sub(0.5).mul(2).toVar()
+    const capSlope = capS1.add(capS2).mul(0.036).mul(u.uCapillary).mul(lakeCalm).mul(smoothstep(280, 22, dist)).toVar()
+
+    // Biome 2 (Sea): Rolling 2nd-order Stokes swells — taller macro waves with steepened sunlit faces & dark troughs.
+    const windScale = e.uWind.mul(0.55).add(0.75).toVar()
+    const seaSwell = oceanSwellField(p, e.uClock, windScale)
+    const seaNormalGain = u.uSwell.mul(swellShoreMask).mul(float(1).sub(e.uFrozen)).toVar()
+    const swellSlope = seaSwell.slope.mul(seaNormalGain).mul(2.15).toVar()
+
+    // Biome 3 (River): Anisotropic elongated current threads advected downstream along flowDir.
+    // Reuses waveTexture() stretched ~4.8x along the flow so rivers show continuous sleek current filaments, not polka dots.
+    const alongF = p.dot(flowDir).sub(e.uClock.mul(speed.mul(1.3).max(0.85))).toVar()
+    const acrossF = p.dot(flowPerp).toVar()
+    const flowTexUv1 = vec2(alongF.mul(0.014), acrossF.mul(0.072)).toVar()
+    const flowTexUv2 = vec2(alongF.mul(0.024).add(0.31), acrossF.mul(0.115).sub(0.19)).toVar()
+    const flowS1 = texture(waveTexture(), flowTexUv1).toVar()
+    const flowS2 = texture(waveTexture(), flowTexUv2).toVar()
+    const riverThread = flowS1.b.sub(0.5).mul(1.3).add(flowS2.b.sub(0.5).mul(0.9)).toVar()
+    const riverFlowGain = u.uFlowVis.mul(smoothstep(0.15, 0.7, speed)).mul(float(1).sub(e.uFrozen)).toVar()
+    const rAcrossSlope = flowS1.g.sub(0.5).mul(2).add(flowS2.g.sub(0.5).mul(1.45)).mul(0.088).toVar()
+    const rAlongSlope = flowS1.r.sub(0.5).mul(2).mul(0.028).toVar()
+    const riverSlope = flowPerp.mul(rAcrossSlope).add(flowDir.mul(rAlongSlope)).mul(riverFlowGain).toVar()
+
+    // Combine slopes & micro-roughness (keeping lakes sleek/mirror-clean, seas sculpted, rivers flow-aligned)
+    const rms = u.uRipple.mul(e.uWind.mul(1.45).add(0.45)).mul(gust).add(speed.mul(0.012)).mul(float(1).sub(e.uFrozen.mul(0.94))).toVar()
+    const [wa, wb, wc] = [float(0.72), float(0.62), u.uSwell.mul(0.5)]
+    const baseSlope = a.slope.mul(wa).add(b.slope.mul(wb)).add(c.slope.mul(wc)).mul(rms).mul(mix(float(1), float(0.62), riverFlowGain)).toVar()
+    const slope = baseSlope.add(swellSlope).add(capSlope).add(riverSlope).toVar()
+    const lostBase = a.lost.mul(wa.mul(wa)).add(b.lost.mul(wb.mul(wb))).add(c.lost.mul(wc.mul(wc))).mul(rms).mul(rms).toVar()
+    // Lakes have much lower unresolved sub-pixel roughness so sky & bank reflections stay crisp and glassy.
+    const lost = lostBase.mul(mix(float(1), float(0.38), u.uCapillary)).toVar()
     const sigma = lost.sqrt().toVar()
     const raw = vec3(slope.x.negate(), 1, slope.y.negate()).normalize().toVar()
     // Never let a ripple turn its back to the eye.
     const n = raw.add(view.mul(float(0.03).sub(raw.dot(view)).max(0))).normalize().toVar()
     const nv = n.dot(view).clamp(0.001, 1).toVar()
-    // Mean Fresnel of a rough sea (Bruneton, Neyret and Holzschuch 2010).
-    const fresnel = float(0.02).add(pow(float(1).sub(nv), exp(sigma.mul(-2.69)).mul(5)).mul(0.98).div(pow(sigma, 1.5).mul(22.7).add(1))).toVar()
+    // Mean Fresnel of a rough sea (Bruneton, Neyret and Holzschuch 2010), boosted cleanly for mirror-calm lakes.
+    const fresnelBase = float(0.02).add(pow(float(1).sub(nv), exp(sigma.mul(-2.69)).mul(5)).mul(0.98).div(pow(sigma, 1.5).mul(22.7).add(1))).toVar()
+    const lakeMirrorBoost = pow(float(1).sub(nv), 3.0).mul(0.34).add(0.065).mul(u.uCapillary).mul(float(1).sub(e.uOvercast.mul(0.25))).toVar()
+    const fresnel = fresnelBase.mul(u.uReflectivity).add(lakeMirrorBoost).clamp(0.02, 0.96).toVar()
 
-    // Depth. A sheet without a bed gets one from its distance to the edge, and mapped water has no shoal where two rings of land meet.
-    const xz = here.xz.toVar(), isNear = nearShoreShare(xz).toVar(), bedHere = shoreNear(xz.add(slope.mul(0.6)))
+    // Refracted depth for bed visibility & beer-lambert absorption
+    const bedHere = shoreNear(xz.add(slope.mul(0.55)))
     const measured = here.y.sub(bedHere.bed).toVar()
-    const inward = shoreNear(xz, float(2.6)).cover.sub(0.5).mul(2).clamp(0, 1).toVar()
-    const sheet = float(1).sub(smoothstep(0.1, 0.5, measured)).max(u.uLaid).toVar()
     const nearDepth = measured.max(inward.mul(2.6).mul(sheet)).max(0).toVar()
-    // City water stands in an open cut between walls: no bed lies under it.
     const depth = mix(float(3), nearDepth, isNear.mul(float(1).sub(u.uQuay))).toVar()
     const grain = tslFbm3(p.mul(300 / 450)).sub(0.5).toVar()
     const edge = mix(float(1), smoothstep(0.015, 0.11, depth.add(grain.mul(0.09))), isNear).mul(float(1).sub(yardGroundShare().mul(u.uQuay).mul(float(1).sub(isNear)))).toVar()
     const path = depth.div(float(1).sub(float(1).sub(view.y.mul(view.y)).mul(0.5625)).sqrt().max(0.6)).toVar()
     const through = exp(path.mul(u.uMurk).negate()).toVar()
 
-    // Light
+    // Light & biome-specific water body scattering
     const day = e.uDaylight, sunUp = smoothstep(0.02, 0.22, e.uSunDir.y).mul(float(1).sub(e.uOvercast.mul(0.84))).mul(mix(float(0.06), float(1), day)).toVar()
     const skylight = mix(e.uSkyHorizon, e.uSkyZenith, 0.35).mul(mix(float(0.18), float(0.62), day)).toVar()
     const light = skylight.add(e.uSunColor.mul(sunUp).mul(e.uSunDir.y.clamp(0, 1).mul(0.62))).toVar()
-    const forward = smoothstep(-0.35, 0.6, view.negate().dot(e.uSunDir)).toVar()
-    const crest = smoothstep(0.4, 2.2, a.height.mul(0.6).add(c.height.mul(0.8))).mul(u.uSwell).mul(forward).mul(sunUp).toVar()
-    const body = u.uBody.mul(light).add(u.uBody.mul(vec3(0.5, 1.1, 0.95)).mul(crest)).toVar()
+    const forward = smoothstep(-0.35, 0.65, view.negate().dot(e.uSunDir)).toVar()
+    // Ocean wave crests get restrained pelagic emerald-teal translucency while troughs stay deep Atlantic navy.
+    const crestLift = smoothstep(0.45, 1.35, seaSwell.crest.add(c.height.mul(0.2))).mul(seaNormalGain).toVar()
+    const troughDark = mix(float(1), mix(float(0.64), float(1.16), smoothstep(-0.9, 0.9, seaSwell.crest)), seaNormalGain.mul(0.9)).toVar()
+    const sss = vec3(0.04, 0.28, 0.32).mul(crestLift).mul(forward.mul(0.7).add(0.3)).mul(sunUp).mul(0.55).toVar()
+    // River longitudinal current ribbons (subtle mineral emerald/olive sheen variation along flowDir)
+    const riverRibbon = mix(float(0.84), float(1.22), smoothstep(-0.55, 0.65, riverThread)).toVar()
+    const body = u.uBody.mul(light).mul(troughDark).mul(mix(float(1), riverRibbon, riverFlowGain.mul(0.82))).add(sss).toVar()
 
-    // What the water mirrors: the banks from the shore map, then the sky.
-    const r0 = reflect(view.negate(), n).toVar(), r = vec3(r0.x, abs(r0.y).add(sigma.mul(0.55)).max(0.012), r0.z).normalize().toVar()
+    // Reflections: banks from the shore map, then sky, clouds, horizon glow, and sun disc.
+    const r0 = reflect(view.negate(), n).toVar(), r = vec3(r0.x, abs(r0.y).add(sigma.mul(0.55)).max(0.01), r0.z).normalize().toVar()
     const hidden = float(0).toVar(), bankFar = float(0).toVar()
     for (const d of REFLECT_STEPS_M) {
       const q = xz.add(r.xz.mul(d)).toVar(), land = (d < 480 ? shoreNear(q, float(Math.min(3, Math.log2(d / 12 + 1)))) : shoreFar(q, float(1))) as { bed: Node; cover: Node }
-      const top = land.bed.add(smoothstep(0.6, 5, land.bed.sub(here.y)).mul(BANK_COVER_M)).toVar(), soft = float(d).mul(sigma.mul(0.35).add(0.035)).add(0.5).toVar()
+      const top = land.bed.add(smoothstep(0.6, 5, land.bed.sub(here.y)).mul(BANK_COVER_M)).toVar(), soft = float(d).mul(sigma.mul(0.35).add(0.032)).add(0.45).toVar()
       const inMap = d < 480 ? nearShoreShare(q) : float(1)
       const hit = smoothstep(soft.negate(), soft, top.sub(here.y.add(r.y.mul(d)))).mul(inMap).toVar()
       bankFar.assign(mix(bankFar, float(1 - Math.exp(-d / 2200)), hit.mul(float(1).sub(hidden))))
       hidden.assign(hidden.max(hit))
     }
-    const bank = mix((e.uBank as Node).mul(light).mul(0.9), e.uSkyHorizon.mul(mix(float(0.3), float(0.8), day)), bankFar).toVar()
+    const bank = mix((e.uBank as Node).mul(light).mul(0.92), e.uSkyHorizon.mul(mix(float(0.32), float(0.82), day)), bankFar).toVar()
     const sky = skyToward(r.y).toVar()
     const toSun = r.dot(e.uSunDir).clamp(0, 1).toVar()
-    sky.assign(sky.add(e.uSunColor.mul(pow(toSun, 9).mul(0.16).add(pow(toSun, 60).mul(0.3))).mul(sunUp)))
-    const wisp = smoothstep(0.52, 0.82, tslFbm3(vec2(r.x.mul(0.32), r.z.mul(0.62)).div(r.y.add(0.38)).add(vec2(e.uClock.mul(0.008), 0)))).mul(smoothstep(0.05, 0.34, r.y)).mul(day).toVar()
-    sky.assign(mix(sky, mix(e.uSkyHorizon, e.uSunColor, 0.42), wisp.mul(0.14)))
+    // Cleaner sun-disc & horizon aureole reflection on lakes and golden-hour ocean
+    const sunHalo = pow(toSun, 8).mul(0.18).add(pow(toSun, 55).mul(mix(float(0.32), float(0.7), u.uCapillary))).toVar()
+    const sunDisc = pow(toSun, 340).mul(mix(float(0.28), float(1.05), u.uCapillary)).toVar()
+    sky.assign(sky.add(e.uSunColor.mul(sunHalo.add(sunDisc)).mul(sunUp)))
+    const wisp = smoothstep(0.44, 0.78, tslFbm3(vec2(r.x.mul(0.32), r.z.mul(0.62)).div(r.y.add(0.34)).add(vec2(e.uClock.mul(0.008), 0)))).mul(smoothstep(0.03, 0.36, r.y)).mul(day).toVar()
+    sky.assign(mix(sky, mix(e.uSkyHorizon, e.uSunColor, 0.48), wisp.mul(mix(float(0.16), float(0.38), u.uCapillary))))
     const arc = exp(r.y.sub(sin(r.x.mul(3.6).add(r.z.mul(2.4)).add(e.uClock.mul(0.28))).mul(0.08).add(0.16)).abs().mul(-7.5)).toVar()
     const curtain = arc.mul(sin(r.x.mul(16).add(r.z.mul(12)).add(e.uClock.mul(0.45))).mul(0.3).add(0.7)).toVar()
     sky.assign(sky.add(mix(color('#2ef5a8'), color('#9c5cf6'), smoothstep(0.12, 0.38, r.y)).mul(curtain).mul(e.uAurora)))
     const mirror = mix(sky, bank as Node, hidden.mul(0.94)).toVar()
 
-    // Sun and moon on the ripples; the slope that is too fine to see widens the path.
-    const rough = lost.mul(2).add(mix(float(0.0011), float(0.006), e.uOvercast)).min(0.2).toVar()
+    // Sun and moon specular glints: sharper sun path on mirror lakes, wider faceted sparkle on ocean swells.
+    const minRough = mix(float(0.0012), float(0.0005), u.uCapillary).toVar()
+    const rough = lost.mul(2).add(mix(minRough, float(0.006), e.uOvercast)).min(0.2).toVar()
     const half = e.uSunDir.add(view).normalize().toVar()
-    const sunSpec = e.uSunColor.mul(ggx(n.dot(half).clamp(0, 1), rough)).mul(sunUp).mul(0.021).mul(float(1).sub(hidden.mul(0.8))).min(2.6).toVar()
+    const specGain = mix(float(0.022), float(0.032), u.uCapillary.max(u.uChop.mul(0.55))).toVar()
+    const sunSpec = e.uSunColor.mul(ggx(n.dot(half).clamp(0, 1), rough)).mul(sunUp).mul(specGain).mul(float(1).sub(hidden.mul(0.8))).min(2.0).toVar()
     const moonHalf = vec3(-0.402, 0.746, -0.517).add(view).normalize().toVar()
     const moonSpec = color('#a8ccf5').mul(ggx(n.dot(moonHalf).clamp(0, 1), rough.add(0.004))).mul(float(1).sub(day)).mul(float(1).sub(e.uOvercast.mul(0.75))).mul(0.006).min(1).toVar()
 
-    // Foam: surf that runs up a sea shore, and white water over the shallows of a river.
-    const lace = smoothstep(0.25, 1.5, b.height.add(a.height.mul(0.7)).add(grain.mul(2.2))).toVar()
-    const along = tslFbm3(p.mul(54 / 450)).toVar(), beat = fract(e.uClock.mul(0.115).add(along.mul(1.7))).toVar()
+    // Foam: (1) ocean shoreline surf + wind-streaked ridge whitecaps, (2) lake gentle shoreline lap, (3) river bank/pier current-edge foam.
+    const lace = smoothstep(0.22, 1.45, b.height.add(a.height.mul(0.7)).add(grain.mul(2.1))).toVar()
+    const along = tslFbm3(p.mul(54 / 450)).toVar(), beat = fract(e.uClock.mul(0.125).add(along.mul(1.7))).toVar()
     const runs = (from: number, to: number, wide: number, phase: Node) => {
       const at = mix(float(from), float(to), phase)
       return smoothstep(wide, 0, abs(depth.sub(at))).mul(smoothstep(0, 0.16, phase)).mul(smoothstep(1, 0.62, phase))
     }
-    const lap = smoothstep(0.2, 0.03, depth).mul(sin(e.uClock.mul(0.72).add(along.mul(9))).mul(0.22).add(0.62)).toVar()
-    const surf = runs(0.85, 0.06, 0.13, beat).max(runs(0.85, 0.06, 0.1, fract(beat.add(0.5))).mul(0.7)).mul(smoothstep(0.35, 0.6, along)).mul(lace.mul(0.75).add(0.35)).add(lap.mul(lace.mul(0.6).add(0.4))).mul(smoothstep(0.995, 0.93, shoreNear(xz, float(4)).cover)).toVar()
-    const rapid = smoothstep(0.58, 0.8, tslFbm3(p.mul(36 / 450).add(vec2(3.1, 7.7))).add(smoothstep(0.9, 0.1, depth).mul(0.2))).mul(lace).mul(smoothstep(0.6, 1.8, speed)).toVar()
-    const foam = surf.mul(u.uSurf).mul(e.uWind.mul(0.8).add(0.55)).add(rapid.mul(u.uRiffle).mul(0.7)).mul(isNear).mul(float(1).sub(e.uFrozen)).mul(smoothstep(420, 90, dist)).clamp(0, 0.92).toVar()
+    const lap = smoothstep(0.24, 0.03, depth).mul(sin(e.uClock.mul(0.75).add(along.mul(9))).mul(0.22).add(0.64)).toVar()
+    const surfMask = smoothstep(0.995, 0.92, shoreNear(xz, float(4)).cover).toVar()
+    const surf = runs(1.25, 0.06, 0.18, beat).max(runs(1.25, 0.06, 0.13, fract(beat.add(0.5))).mul(0.75)).mul(smoothstep(0.3, 0.58, along)).mul(lace.mul(0.75).add(0.35)).add(lap.mul(lace.mul(0.6).add(0.45))).mul(surfMask).toVar()
 
+    // Crisp wind-streaked ocean whitecap ribbons riding strictly steep wave peaks (aligned with swell ridges, not round dots).
+    const windStreakUv = vec2(p.x.mul(0.062).add(p.y.mul(0.041)).sub(e.uClock.mul(0.12)), p.y.mul(0.019).sub(p.x.mul(0.028))).toVar()
+    const windStreak = smoothstep(0.42, 0.82, texture(waveTexture(), windStreakUv).b).toVar()
+    const peakMask = smoothstep(0.64, 1.22, seaSwell.crest.add(a.height.mul(0.18))).mul(seaSwell.ridge.mul(0.55).add(0.45)).toVar()
+    const whitecap = peakMask.mul(windStreak.mul(0.75).add(0.25)).mul(lace.mul(0.55).add(0.45)).mul(u.uChop).mul(swellShoreMask).mul(e.uWind.mul(0.65).add(0.58)).mul(smoothstep(680, 100, dist)).mul(0.86).toVar()
+
+    // River current-edge foam strictly along shallow banks, rocky shallows, and bridge-pier wakes (zero mid-channel polka dots!).
     const shade = bridgeShade().toVar()
+    const streakFilament = smoothstep(0.36, 0.84, riverThread).toVar()
+    const shallowBank = smoothstep(0.62, 0.05, depth).mul(isNear).toVar()
+    const bankFoam = shallowBank.mul(streakFilament.mul(0.7).add(0.3)).mul(0.55).toVar()
+    const pierWake = float(1).sub(shade).mul(2.1).clamp(0, 1).mul(streakFilament).mul(0.48).toVar()
+    const shallowRapid = smoothstep(0.55, 0.08, depth).mul(isNear).mul(smoothstep(0.42, 0.82, flowS2.b)).mul(smoothstep(0.85, 1.6, speed)).mul(0.45).toVar()
+    const riverFoam = bankFoam.add(pierWake).add(shallowRapid).mul(u.uRiffle).mul(riverFlowGain).toVar()
+
+    const shoreFoam = surf.mul(u.uSurf).mul(e.uWind.mul(0.8).add(0.6)).mul(isNear).toVar()
+    const foam = shoreFoam.add(whitecap).add(riverFoam).mul(float(1).sub(e.uFrozen)).mul(smoothstep(540, 90, dist)).clamp(0, 0.84).toVar()
+
     // Quay-wall ambient occlusion darkening right against vertical canal/harbour walls so city water feels grounded
     const quayEdgeAo = mix(float(1), float(0.62).add(inward.mul(0.38)), u.uQuay.mul(isNear)).toVar()
     body.assign(body.mul(shade).mul(quayEdgeAo))
     const ice = iceColour(p).toVar()
     const veil = float(1).sub(through).toVar(), pass = float(1).sub(fresnel).toVar()
-    const water = mirror.mul(fresnel).mul(mix(float(1), quayEdgeAo.mul(0.35).add(0.65), u.uQuay)).add(body.mul(pass).mul(veil)).add(sunSpec.mul(1.18).add(moonSpec).mul(shade)).toVar()
+    const water = mirror.mul(fresnel).mul(mix(float(1), quayEdgeAo.mul(0.35).add(0.65), u.uQuay)).add(body.mul(pass).mul(veil)).add(sunSpec.mul(1.1).add(moonSpec).mul(shade)).toVar()
     // Where the land stood over the water it is cut away, and nothing lies below.
     const opaque = float(1).sub(pass.mul(through)).max(u.uQuay).max(mix(u.uLaid, bedHere.laid.greaterThan(0.45).and(measured.lessThan(0.05)).select(float(1), float(0)), isNear)).toVar()
-    const white = light.mul(1.05).mul(shade).toVar()
+    const white = light.mul(0.96).mul(shade).toVar()
     const colour = mix(water.div(opaque.max(0.02)), white, foam).toVar()
     const frozen = mix(ice, mirror, fresnel.mul(0.55)).add(sunSpec.mul(0.35)).toVar()
     const finalRgb: Node = mix(colour, frozen, e.uFrozen)
@@ -285,8 +533,7 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
     return vec4(finalRgb, finalAlpha)
   })
   const waterOut = waterShade()
-  const vertexXZ = (modelWorldMatrix.mul(vec4(positionLocal, 1)) as Node).xz
-  mat.positionNode = positionLocal.sub(vec3(float(0), u.uQuay.mul(nearShoreShare(vertexXZ)).mul(QUAY_DROP_M), float(0)))
+  mat.positionNode = waterDisplace()
   mat.colorNode = vec4(waterOut.rgb, 1)
   mat.opacityNode = waterOut.a
   return mat
@@ -308,6 +555,47 @@ export function waterGeometry(position: ArrayLike<number>, index: ArrayLike<numb
   g.setAttribute('aFlow', new THREE.BufferAttribute(flow ? Float32Array.from(flow) : new Float32Array(count * 2), 2))
   g.setIndex(new THREE.BufferAttribute(Uint32Array.from(index), 1))
   return g
+}
+
+/**
+ * Concentrated open-water grid for `FjordWaterPlane`: ~5–12 m vertex spacing near the train/shoreline
+ * so 3D ocean swells roll smoothly without floating-point stretch, tapering out to full `halfExtentM` draw distance.
+ */
+export function openWaterGeometry(halfExtentM = 5400, segments = 88): THREE.BufferGeometry {
+  const n = segments + 1
+  const coords = new Float32Array(n)
+  for (let i = 0; i < n; i++) {
+    const u = (i / segments) * 2 - 1
+    const a = Math.abs(u)
+    coords[i] = Math.sign(u) * halfExtentM * (0.045 * a + 0.105 * a * a + 0.85 * Math.pow(a, 3.6))
+  }
+  const position = new Float32Array(n * n * 3)
+  let p = 0
+  for (let iz = 0; iz < n; iz++) {
+    const z = coords[iz]
+    for (let ix = 0; ix < n; ix++) {
+      position[p++] = coords[ix]
+      position[p++] = 0
+      position[p++] = z
+    }
+  }
+  const index = new Uint32Array(segments * segments * 6)
+  let k = 0
+  for (let iz = 0; iz < segments; iz++) {
+    for (let ix = 0; ix < segments; ix++) {
+      const a = iz * n + ix
+      const b = a + 1
+      const c = a + n
+      const d = c + 1
+      index[k++] = a
+      index[k++] = c
+      index[k++] = b
+      index[k++] = b
+      index[k++] = c
+      index[k++] = d
+    }
+  }
+  return waterGeometry(position, index)
 }
 
 /** A level sheet inside a ring of x and z. */

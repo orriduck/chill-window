@@ -7,6 +7,7 @@ import { WorldSpline } from '../../world/WorldSpline'
 import { loadScapes } from '../../world/legScape'
 import { riverSpot } from '../../world/rivers'
 import { takeKitWater } from '../../world/water/kitWater'
+import { WATER_LOOKS, measuredLineWaterKind, openWaterGeometry } from '../../world/water/waterMaterial'
 
 const INN_S = 227_800
 /** The middle of the Vadiesen tunnel, a gallery under a green bank. */
@@ -66,5 +67,56 @@ describe('water and its shores', () => {
     expect(streets.index!.count).toBe(6)
     expect(water.contains(at.x, at.z)).toBe(true)
     expect(water.contains(105, 5)).toBe(false)
+  })
+
+  it('distinguishes sea, lake, and river water biome parameters and corridor mappings', () => {
+    const { sea, lake, river, creek } = WATER_LOOKS
+    // Sea leads in rolling swells, shoreline surf, and whitecap chop.
+    expect(sea.swell).toBeGreaterThan(lake.swell * 4)
+    expect(sea.chop).toBeGreaterThan(0.5)
+    expect(sea.surf).toBeGreaterThan(lake.surf * 2)
+    // Lake leads in glassy Fresnel reflectivity and fine capillary breeze ripples with no whitecaps.
+    expect(lake.reflectivity).toBeGreaterThan(sea.reflectivity * 1.4)
+    expect(lake.capillary).toBeGreaterThan(0.8)
+    expect(lake.chop).toBe(0)
+    // Rivers & creeks carry directional flow streaks & riffles without ocean swells or coastal surf.
+    expect(river.flowVis).toBeGreaterThan(0.8)
+    expect(creek.flowVis).toBeGreaterThan(0.7)
+    expect(river.riffle).toBeGreaterThan(0.8)
+    expect(river.swell).toBeLessThan(0.1)
+    expect(river.surf).toBe(0)
+
+    // US Great Lakes, Hudson River, Atlantic coast, and Alpine corridors map to their true water biome.
+    expect(measuredLineWaterKind({ id: 'cleveland-erie' })).toBe('lake')
+    expect(measuredLineWaterKind({ id: 'erie-buffalo' })).toBe('lake')
+    expect(measuredLineWaterKind({ id: 'toledo-cleveland' })).toBe('lake')
+    expect(measuredLineWaterKind({ id: 'zurich-sargans', alpine: true })).toBe('lake')
+    expect(measuredLineWaterKind({ id: 'poughkeepsie-penn' })).toBe('river')
+    expect(measuredLineWaterKind({ id: 'albany-poughkeepsie' })).toBe('river')
+    expect(measuredLineWaterKind({ id: 'penn-new-haven' })).toBe('sea')
+    expect(measuredLineWaterKind({ id: 'new-haven-providence' })).toBe('sea')
+  })
+
+  it('builds a concentrated open-water mesh with fine near-shore spacing and full draw extent', () => {
+    const geom = openWaterGeometry(5400, 88)
+    const pos = geom.getAttribute('position') as THREE.BufferAttribute
+    expect(pos.count).toBe(89 * 89)
+    let minX = Infinity
+    let maxX = -Infinity
+    let minStepNearOrigin = Infinity
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i)
+      const z = pos.getZ(i)
+      expect(Number.isFinite(x) && Number.isFinite(z)).toBe(true)
+      if (x < minX) minX = x
+      if (x > maxX) maxX = x
+      if (Math.abs(z) < 1e-3 && Math.abs(x) > 1e-3) {
+        minStepNearOrigin = Math.min(minStepNearOrigin, Math.abs(x))
+      }
+    }
+    expect(minX).toBeCloseTo(-5400, 1)
+    expect(maxX).toBeCloseTo(5400, 1)
+    expect(minStepNearOrigin).toBeLessThan(12)
+    geom.dispose()
   })
 })
