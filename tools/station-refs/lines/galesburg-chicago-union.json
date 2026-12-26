@@ -63,11 +63,11 @@
       "Little Rock Creek": 14.0,
       "Big Rock Creek": 18.0,
       "Blackberry Creek": 16.0,
-      "Fox River": 115.0,
+      "Fox River": 68.0,
       "West Branch DuPage River": 24.0,
       "East Branch DuPage River": 22.0,
       "Salt Creek": 22.0,
-      "Des Plaines River": 64.0,
+      "Des Plaines River": 40.0,
       "South Branch Chicago River": 68.0
     }
   },
@@ -86,8 +86,8 @@
     "fromM": 2000,
     "toM": 259100,
     "widths": "mapped",
-    "tracksM": 150,
     "skipDriveways": true,
+    "skipDeadEndService": true,
     "reachM": [[0, 500], [259100, 500]]
   }
 }

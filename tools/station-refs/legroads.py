@@ -202,6 +202,8 @@ def main(name, profile, roads):
         for i, c in enumerate(w["ll"]):
             arms[key(c)] += 1 if i in (0, len(w["ll"]) - 1) else 2
             widest[key(c)].append(w)
+    if cfg.get("skipDeadEndService"):
+        ways = [w for w in ways if w["cls"] != SERVICE or (arms[key(w["ll"][0])] > 1 and arms[key(w["ll"][-1])] > 1)]
 
     def place(p):
         k = [int(np.hypot(le - p[0][0], ln - p[0][1]).argmin())]

@@ -525,6 +525,15 @@ def shape(line, c, ground, kits):
     # Beside a sharp bend a street can lie next to two places of the line: it ends where it goes over from one to the other.
     turns = np.flatnonzero(np.abs(np.diff(at[:, 0])) > 4 * STEP_M)
     first, end = max([first, *(turns[turns < m] + 1)]), min([end, *(turns[turns >= m] + 1)])
+    # If an underpass approach reaches a mapped road bridge (e.g. a river bridge), stop at its bank abutment
+    # so legRoads.ts renders the bridge deck with BRIDGE=128 cleanly over the water.
+    if kind == UNDER:
+        br_lo = [i + 1 for i in range(first, lo) if c["ways"][i]["bridge"]]
+        br_hi = [i for i in range(hi + 1, end - 1) if c["ways"][i]["bridge"]]
+        if br_lo:
+            first = max(first, max(br_lo))
+        if br_hi:
+            end = min(end, min(br_hi) + 1)
     lo, hi = max(lo, first), min(hi, end - 1)
     # A service street or track whose way goes up a cliff beside the bridge ends at its foot.
     if kind == UNDER and not c["way"]["path"] and c["way"]["cls"] >= CLIFF_CLASS:

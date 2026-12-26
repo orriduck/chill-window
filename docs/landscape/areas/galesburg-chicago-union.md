@@ -25,10 +25,10 @@ Departing Galesburg Amtrak Station (`237.9 m`) NNE (`37.4°`), the line crosses 
 
 ## C. Roads, crossings, buildings, and water
 
-- `crossings.ts`: **348 crossings** (with `gradeSeparatedRoadsOnly: true`, `mappedRiverBridges: true`, and US `underM: { street: 4.8, lane: 4.2, path: 3.0, water: 3.5 }`), `0` mouths (`23.5 KB raw / 15.3 KB gz`).
-- `roads.ts`: **10,700 rows**, **1,457 km** (`197 KB raw / 127 KB gz`), `widths: "mapped"` (`100%` OSM widths + `BRIDGE=128` on Pass 1), `418` level crossings.
+- `crossings.ts`: **348 crossings** (with `gradeSeparatedRoadsOnly: true`, `mappedRiverBridges: true`, US `underM: { street: 4.8, lane: 4.2, path: 3.0, water: 3.5 }`, and outer `bridge=yes` handoff so underpass approaches stop at bridge abutments and let `BRIDGE=128` span adjacent rivers cleanly), `0` mouths (`23.5 KB raw / 15.3 KB gz`).
+- `roads.ts`: **9,876 rows**, **1,376 km** (`182 KB raw / 118 KB gz`), `widths: "mapped"` (`100%` OSM widths + `BRIDGE=128` on Pass 1), `skipDeadEndService: true` (drops dead-end loading alleys & bluff stubs; omits unmapped `highway=track` dirt stubs), `418` level crossings.
 - `towns.ts`: **77,956 houses**, **7,619 wings** (`918 KB raw / 454 KB gz`, `buildingTags: true`, `looks: [[0, "new_england"], [235000, "nec_metro"]]`).
-- `rivers.ts`: 13 named rivers & creeks (West/Big Bureau Creek, Indian/Somonauk/Little Rock/Big Rock/Blackberry Creek, Fox River, West/East Branch DuPage River, Salt Creek, Des Plaines River, South Branch Chicago River).
+- `rivers.ts`: 13 named rivers & creeks (West/Big Bureau Creek, Indian/Somonauk/Little Rock/Big Rock/Blackberry Creek, Fox River `68 m` split channel at Hurds Island, West/East Branch DuPage River, Salt Creek, Des Plaines River `40 m`, South Branch Chicago River).
 - `scape.ts`: **2,580 cross-sections** (`262 KB raw / 75.7 KB gz`, `0` void cells, `0` cliff spikes).
 
 ## D. Station building, photo-backed signage, and dedicated Leg landmarks
@@ -45,11 +45,14 @@ Departing Galesburg Amtrak Station (`237.9 m`) NNE (`37.4°`), the line crosses 
 
 ## E. Inspector & 2-minute departure/arrival audit
 
-- `node tools/station-refs/suspects.mjs --line galesburg`: **231 suspects** across 261.1 km (`0` `thing-in-train`, `0` `land-over-rail`; reduced from `278` after adding US `underM`, cutting `bridge-as-bank` `34 -> 6`, `street-cut-by-line` `34 -> 5`, `street-gap` `7 -> 2`, `street-ends-at-line` `32 -> 19`).
+- `node tools/station-refs/suspects.mjs --line galesburg`: **206 suspects** across 261.1 km (`0` `thing-in-train`, `0` `land-over-rail`, `1` `street-in-water` across the entire 261 km corridor; reduced from `278 -> 231 -> 206` after adding US `underM`, outer-bridge abutment handoff, `skipDeadEndService`, and river width calibration).
 - `node tools/station-refs/suspects.mjs galesburg`: **6 suspects** (`4` minor residential `bridge-end` over Cedar Fork 264–1139 m out, `2` real downtown Galesburg buildings `2720 m²` & `3804 m²` 350 m left; `0` `street-in-water`, `0` `house-in-water`, `0` `street-in-house`).
-- **2-minute departure/arrival window inventory**:
-  - Galesburg (`0–5 km`): `0` `thing-in-train`, `0` `land-over-rail`, `0` `street-cut-by-line`, `0` `street-gap`, `0` `street-ends-at-line`; 4 `bridge-as-bank` inside the 2 km kit (`km 0.43, 0.93, 1.11, 1.45` — verified via `08`/`09`: kit rail/road bridges, non-blocking) + 1 `street-too-steep` (`km 2.48` East Fremont St underpass approach, verified clean via `12`).
-  - Chicago approach (`255–261.1 km`): `0` `thing-in-train`, `0` `land-over-rail`, `0` `street-cut-by-line`, `0` `street-gap`, `0` `street-ends-at-line`; 2 `house-in-land` (`km 258.25, 258.44` beside Dan Ryan/Union Ave cut), 3 `street-under-land` (`km 255.96, 258.56` Dan Ryan ramp tolerance), 8 `street-too-steep` Pilsen underpass ramp approaches (verified visually via `20`–`24`).
+- **2-minute departure/arrival & `±1 km` landmark window inventory**:
+  - Galesburg (`0–5 km`): `0` `thing-in-train`, `0` `land-over-rail`, `0` `street-cut-by-line`, `0` `street-gap`, `0` `street-ends-at-line`, `0` `street-in-water`, `0` `house-in-water`; 4 `bridge-as-bank` inside the 2 km kit (`km 0.43, 0.93, 1.11, 1.45` — verified via `08`/`09`: kit rail/road bridges) + 1 `street-too-steep` (`km 2.48` East Fremont St underpass approach, verified clean via `12`).
+  - Big Bureau Creek `±1 km` (`88.9–90.9 km`): `0` `street-in-water`, `0` `house-in-water`, `0` `street-gap`, `0` `street-ends-at-line` (2 valley-wall `land-step` + 1 minor `0.2 m` `street-under-land` 107 m left).
+  - Fox River Aurora `±1 km` (`198.9–200.9 km`): `0` `street-in-water` (North Ave Fox River bridge handed off cleanly to `BRIDGE=128`), `0` `street-gap`, `0` `street-ends-at-line`.
+  - Des Plaines River `±1 km` (`241.9–243.9 km`): `0` `house-in-water`, `0` `street-in-water`, `0` `street-gap`, `0` `street-ends-at-line`.
+  - Chicago approach (`255–261.1 km`): `0` `thing-in-train`, `0` `land-over-rail`, `0` `street-cut-by-line`, `0` `street-gap`, `0` `street-ends-at-line`, `0` `street-in-water`, `0` `house-in-water`; 2 `house-in-land` (`km 258.25, 258.44` beside Dan Ryan/Union Ave cut), 3 `street-under-land` (`km 255.96, 258.56` Dan Ryan ramp tolerance), 6 `street-too-steep` Pilsen underpass ramp approaches (verified visually via `20`–`24`).
 - `node tools/station-refs/verifySegment.mjs --segment galesburg-chicago-union-s01`: **`0` defects, `0` missing data** (`voids: 0`, `cliff spikes: 0`, `lazy import ok: true`).
 - WebGPU QA (`1280×800`, `kit.reveal = 1.0`, `0` console/page errors, `53.4–61.0 FPS` across 24 shots covering tri-light `13:00`/`18:36`/`21:18`, seated `WINDOW` + overviews, Galesburg departure/arrival 2 min, Chicago approach 2 min + handoff, and all 3 Leg landmarks).
 
