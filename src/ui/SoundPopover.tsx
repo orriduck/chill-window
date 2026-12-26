@@ -1,10 +1,15 @@
-import React from 'react'
+import React, { useRef } from 'react'
 import { useTrainStore } from '../store/trainStore'
 import { RADIO_CHANNELS } from '../audio/radioChannels'
 import { SelectedShape } from './SelectedShape'
 import { IconClose, IconMusic, IconRails } from './PanelIcons'
+import { useDialogFocus } from './useDialogFocus'
 
 export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const activeDrawer = useTrainStore((s) => s.activeDrawer)
+  useDialogFocus(dialogRef, activeDrawer === 'sound', onClose)
+
   const railsVolume = useTrainStore((s) => s.railsVolume)
   const radioVolume = useTrainStore((s) => s.radioVolume)
   const radioChannel = useTrainStore((s) => s.radioChannel)
@@ -15,6 +20,7 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
 
   return (
     <div
+      ref={dialogRef}
       className="nordic-sheet sound-drawer compact-drawer solari-popover solari-popover-audio"
       role="dialog"
       aria-label="Sound and Music"
@@ -22,15 +28,16 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
       <div className="compact-drawer-bar">
         <span className="sign-category"><IconMusic size={23} /></span>
         <span className="popover-title">Sound</span>
-        <button className="compact-close-btn" onClick={onClose} aria-label="Close Sound">
+        <button type="button" className="compact-close-btn" onClick={onClose} aria-label="Close Sound">
           <IconClose size={14} />
         </button>
       </div>
 
       <div className="compact-slider-row">
-        <span className="compact-row-icon" title="Rails & Environment">
+        <span className="compact-row-icon" aria-hidden="true">
           <IconRails size={15} />
         </span>
+        <span className="compact-slider-label" aria-hidden="true">Rails</span>
         <input
           className="nordic-slider"
           type="range"
@@ -38,6 +45,7 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
           max={1}
           step={0.02}
           value={railsVolume}
+          data-dialog-initial-focus
           aria-valuetext={`${Math.round(railsVolume * 100)}%`}
           aria-label="Rails and Environment Volume"
           onChange={(e) => setRailsVolume(parseFloat(e.target.value))}
@@ -46,9 +54,10 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
       </div>
 
       <div className="compact-slider-row">
-        <span className="compact-row-icon" title="Background Music">
+        <span className="compact-row-icon" aria-hidden="true">
           <IconMusic size={15} />
         </span>
+        <span className="compact-slider-label" aria-hidden="true">Music</span>
         <input
           className="nordic-slider"
           type="range"
@@ -77,6 +86,7 @@ export const SoundPopover: React.FC<{ onClose: () => void }> = ({ onClose }) => 
           return (
             <button
               key={ch.id}
+              type="button"
               aria-pressed={on}
               aria-label={ch.label}
               title={`${ch.label} · ${ch.tagline}`}

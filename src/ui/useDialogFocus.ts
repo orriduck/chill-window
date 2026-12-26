@@ -44,7 +44,11 @@ export function useDialogFocus(
     dialog.addEventListener('keydown', onKeyDown)
     return () => {
       dialog.removeEventListener('keydown', onKeyDown)
-      if (opener?.isConnected && !opener.closest('[inert]')) opener.focus({ preventScroll: true })
+      const current = document.activeElement
+      const shouldRestore = !current || current === document.body || dialog.contains(current)
+      if (shouldRestore && opener?.isConnected && !opener.closest('[inert]')) {
+        opener.focus({ preventScroll: true })
+      }
     }
   }, [ref, visible])
 }

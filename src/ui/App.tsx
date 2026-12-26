@@ -268,12 +268,10 @@ export const App: React.FC = () => {
 
   const bottomScrimOpacity = Math.min(0.82, Math.max(0.42, daylightFactor * snowCover * 0.72 + 0.34))
 
-  const showHoverTag = hoveredInteractable !== null && cameraMode === 'window'
+  const showHoverTag = hoveredInteractable !== null && cameraMode === 'window' && activeDrawer === 'none'
+  const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1440
   const hoverTagX = hoveredInteractable
-    ? Math.min(
-        (typeof window !== 'undefined' ? window.innerWidth : 1440) - 210,
-        Math.max(18, hoveredInteractable.screenX + 14)
-      )
+    ? Math.min(Math.max(12, viewportW - 196), Math.max(12, hoveredInteractable.screenX + 14))
     : 0
   const hoverTagY = hoveredInteractable
     ? Math.max(18, hoveredInteractable.screenY - 28)

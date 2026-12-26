@@ -316,10 +316,14 @@
 }
 
 .journal-modal .drawer-header { margin-inline: -16px; }
+.journal-modal .sign-category { background: var(--ink); color: var(--paper); }
 .journal-modal .drawer-header > div { display: flex; flex-direction: column-reverse; gap: 3px; padding-block: 8px; }
+.journal-modal .nordic-close-btn { width: 52px; min-height: 60px; border-left: var(--seam); color: var(--ink); }
+.journal-modal .nordic-close-btn:hover { background: var(--housing-hover); }
+.journal-modal .nordic-close-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
 .journal-stamp-cell:first-child { grid-column: 1 / -1; }
 .journal-stamp-cell:first-child .journal-stamp-val { font-size: 28px; font-weight: 500; letter-spacing: -0.02em; }
-.journal-stamp-cell .nordic-eyebrow { letter-spacing: 0; font-size: 12px; text-transform: none; }
+.journal-stamp-cell .nordic-eyebrow { letter-spacing: 0; font-size: 12px; text-transform: none; color: var(--zone-ink); }
 .journal-stamp-bar {
   display: grid;
   grid-template-columns: 1.6fr 1fr 1fr;
@@ -354,18 +358,24 @@
   resize: vertical;
   min-height: 76px;
   padding: 10px 12px;
-  border: 1px solid var(--housing-border);
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
   border-radius: var(--radius-bar);
-  background: var(--housing-well);
-  color: var(--ink-primary);
+  background: var(--housing-hover);
+  color: var(--ink);
   font-family: var(--font-sans);
   font-size: 13px;
   line-height: 1.5;
+  user-select: text;
+}
+
+.journal-textarea::placeholder {
+  color: var(--zone-ink);
 }
 
 .journal-textarea:focus {
-  outline: none;
-  border-color: var(--signal-amber-line);
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+  border-color: var(--ink);
 }
 
 .journal-compose-foot {
@@ -377,25 +387,36 @@
 
 .journal-hint {
   font-size: 11px;
-  color: var(--ink-secondary);
+  color: var(--zone-ink);
 }
 
 .journal-save-btn {
   min-height: 44px;
   flex: none;
-  padding: 7px 16px;
-  border: 1px solid rgba(255, 240, 185, 0.48);
+  padding: 7px 18px;
+  border: 0;
   border-radius: var(--radius-bar);
-  background: var(--backlight-amber-bg);
-  color: var(--ink-on-signal);
+  background: var(--ink);
+  color: var(--paper);
   font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.journal-save-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 84%, var(--paper));
+}
+
+.journal-save-btn:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
 }
 
 .journal-save-btn:disabled {
-  opacity: 0.36;
+  background: var(--housing-hover);
+  color: var(--zone-ink);
   cursor: default;
 }
 
@@ -408,21 +429,21 @@
   min-height: 88px;
 }
 
-.journal-empty strong { display: block; font-size: 17px; color: white; margin-bottom: 4px; }
+.journal-empty strong { display: block; font-size: 17px; font-weight: 500; color: var(--ink); margin-bottom: 4px; }
 .journal-empty {
   padding: 20px 12px;
   text-align: left;
   font-size: 13px;
-  color: var(--ink-secondary);
+  color: var(--zone-ink);
   border-top: var(--seam);
   border-radius: var(--radius-bar);
 }
 
 .journal-entry-card {
   padding: 11px 13px;
-  border: 1px solid var(--housing-border-subtle);
+  border: var(--seam);
   border-radius: var(--radius-bar);
-  background: var(--housing-well);
+  background: var(--housing-hover);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -434,12 +455,12 @@
   align-items: center;
   gap: 5px;
   font-size: 10.5px;
-  color: var(--ink-secondary);
+  color: var(--zone-ink);
   font-variant-numeric: tabular-nums;
 }
 
 .journal-entry-station {
-  color: var(--signal-amber);
+  color: var(--ink);
   font-weight: 500;
 }
 
@@ -449,29 +470,30 @@
   margin-left: auto;
   border: none;
   background: transparent;
-  color: var(--ink-whisper);
+  color: var(--zone-ink);
   font-size: 10.5px;
   cursor: pointer;
   padding: 0 2px;
 }
 
 .journal-delete-btn:hover {
-  color: var(--ink-primary);
+  color: var(--ink);
 }
 
 .journal-entry-body {
   margin: 0;
   font-size: 13px;
   line-height: 1.5;
-  color: var(--ink-primary);
+  color: var(--ink);
   white-space: pre-wrap;
+  user-select: text;
 }
 
 .journal-entry-car {
   font-size: 10px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--ink-faint);
+  color: var(--zone-ink);
 }
 
 @media (max-width: 480px) {

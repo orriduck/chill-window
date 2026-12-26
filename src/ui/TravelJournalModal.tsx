@@ -1,5 +1,5 @@
 import { IconJournal } from './HudIcons'
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { useTrainStore } from '../store/trainStore'
 import { formatLatLon, formatUtcOffset } from '../world/GlobalRailNetwork'
 import { getCarInteriorSpec } from '../train-interior/CarInteriorSpec'
@@ -10,6 +10,7 @@ import {
   type TravelJournalEntry
 } from '../train-interior/travelJournal'
 import { formatClock12, formatTemperatureC, formatWeatherLabel } from './nordicFormat'
+import { useDialogFocus } from './useDialogFocus'
 
 /**
  * Lazy-loaded Travel Journal modal.
@@ -18,11 +19,14 @@ import { formatClock12, formatTemperatureC, formatWeatherLabel } from './nordicF
  * Zero station/biome/time/weather override controls (preserves Zero-Switch Immersion UX).
  */
 export const TravelJournalModal: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogFocus(dialogRef, true, onClose)
   const activeCarriage = useTrainStore((s) => s.activeCarriage)
   const stationPhase = useTrainStore((s) => s.stationPhase)
   const currentStationName = useTrainStore((s) => s.currentStationName)
   const nextStationName = useTrainStore((s) => s.nextStationName)
   const timeOfDay = useTrainStore((s) => s.timeOfDay)
+  const night = useTrainStore((s) => s.daylightFactor < 0.25)
   const localTimeLabel = useTrainStore((s) => s.localTimeLabel)
   const localZoneLabel = useTrainStore((s) => s.localZoneLabel)
   const ianaTimeZone = useTrainStore((s) => s.ianaTimeZone)
@@ -74,7 +78,9 @@ export const TravelJournalModal: React.FC<{ onClose: () => void }> = ({ onClose 
 
   return (
     <div
+      ref={dialogRef}
       className="atlas-backdrop journal-backdrop"
+      data-light={night ? 'night' : 'day'}
       role="dialog"
       aria-modal="true"
       aria-label="Travel Journal"
@@ -90,6 +96,7 @@ export const TravelJournalModal: React.FC<{ onClose: () => void }> = ({ onClose 
             <h3 className="drawer-title">Travel Journal</h3>
           </div>
           <button
+            type="button"
             className="nordic-close-btn"
             onClick={onClose}
             aria-label="Close Travel Journal"
@@ -125,6 +132,7 @@ export const TravelJournalModal: React.FC<{ onClose: () => void }> = ({ onClose 
             rows={3}
             maxLength={600}
             value={draft}
+            data-dialog-initial-focus
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Write a note…"
             aria-label="Write a Travel Journal note"

@@ -143,6 +143,11 @@ body {
   transform: scale(1.14);
 }
 
+.nordic-slider:focus-visible {
+  outline: 2px solid var(--ink, var(--signal-amber));
+  outline-offset: -2px;
+}
+
 .nordic-slider::-moz-range-track {
   height: 2px;
   border-radius: 999px;

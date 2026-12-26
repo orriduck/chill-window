@@ -149,6 +149,7 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
         data-pick={id}
         aria-label={ariaLabel}
         aria-expanded={ariaExpanded}
+        title={compactValue === undefined ? expandLabel ?? ariaLabel : undefined}
         onClick={onClick}
       >
         {inner}
