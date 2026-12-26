@@ -2,11 +2,12 @@
 /**
  * Bakes the map data of a whole open leg again: extract, filters and leg scripts in the right order. Run it after a change of tools/station-refs/lines/<LINE>.json.
  *
- * usage: node tools/station-refs/rebakeLeg.mjs LINE --profile PROFILE.json.gz --extract REGION.osm.pbf [--steps crossings,roads,towns] [--keep]
+ * usage: node tools/station-refs/rebakeLeg.mjs LINE --profile PROFILE.json.gz --extract REGION.osm.pbf [--steps crossings,roads,towns] [--keep] [--pin]
  *
  * PROFILE is the rail of the leg: the survey on branch data/global-rail-network, or the output of openline.py. REGION is a Geofabrik extract; a bare name is
  * looked up in the extracts of the cache. Steps: crossings, roads, towns (these three without --steps), scape, trackside, ground. `scape` is for a leg without tidal
- * water, `trackside` and `ground` for a leg with that block (`openGround`) in its settings. --keep takes the map files of the last run. Needs osmium and uv.
+ * water, `trackside` and `ground` for a leg with that block (`openGround`) in its settings. --keep takes the map files of the last run.
+ * --pin adds the ground tiles that a longer `openGround` needs to the list of its source. Needs osmium and uv.
  */
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
@@ -41,7 +42,7 @@ const args = process.argv.slice(2), line = args[0]
 const option = (name, or) => { const i = args.indexOf(`--${name}`); return i < 0 ? or : args[i + 1] }
 const steps = option('steps', 'crossings,roads,towns').split(','), profile = option('profile'), region = option('extract')
 const settings = resolve(ROOT, `tools/station-refs/lines/${line}.json`)
-if (!line || line.startsWith('--') || !existsSync(settings) || !profile || !region || steps.some((s) => !ALL.includes(s))) throw new Error(`usage: rebakeLeg.mjs LINE --profile FILE --extract FILE [--steps ${ALL.join(',')}] [--keep]`)
+if (!line || line.startsWith('--') || !existsSync(settings) || !profile || !region || steps.some((s) => !ALL.includes(s))) throw new Error(`usage: rebakeLeg.mjs LINE --profile FILE --extract FILE [--steps ${ALL.join(',')}] [--keep] [--pin]`)
 const config = JSON.parse(readFileSync(settings, 'utf8')), dir = resolve(CACHE, 'legs', line), rail = resolve(profile)
 const extract = [region, resolve(CACHE, 'extracts', region)].find((f) => existsSync(f))
 if (!extract || !existsSync(rail)) throw new Error(`Not found: ${extract ? rail : region}`)
@@ -79,12 +80,14 @@ if (missing.length) {
 }
 // legroads.py leaves out what crossings.ts holds, so the crossings come first.
 if (steps.includes('crossings')) await python('crossings', 'legcrossings.py', file('roads'), file('water'))
+// legtowns.py keeps the houses off the streets of roads.ts.
+const roads = steps.includes('roads') ? python('roads', 'legroads.py', file('roads')) : null
 await Promise.all([
-  steps.includes('roads') && python('roads', 'legroads.py', file('roads')),
-  steps.includes('towns') && python('towns', 'legtowns.py', file('buildings'), ...(config.towns?.rivers ? [file('rivers')] : [])),
+  roads,
+  steps.includes('towns') && Promise.resolve(roads).then(() => python('towns', 'legtowns.py', file('buildings'), ...(config.towns?.rivers ? [file('rivers')] : []))),
   steps.includes('scape') && python('scape', 'legscape.py', file('cover')),
   steps.includes('trackside') && python('trackside', 'trackside.py'),
-  steps.includes('ground') && python('ground', 'trackside.py', 'open')
+  steps.includes('ground') && python('ground', 'trackside.py', 'open', ...(args.includes('--pin') ? ['--pin'] : []))
 ])
 await run('index', 'node', 'tools/station-refs/lib/lines.mjs')
 // trackside.py writes the block without its cuts.

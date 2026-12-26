@@ -5,7 +5,7 @@
 """Measure the ground beside a surveyed line and add it to the terrain file.
 
 Run after the terrain bake of the station:
-uv run tools/station-refs/trackside.py <line> <profile.json.gz> [arrive | open]
+uv run tools/station-refs/trackside.py <line> <profile.json.gz> [arrive | open [--pin]]
 
 The terrain grid of a station blurs cuttings and embankments. This step reads
 fine ground tiles across the line and stores the ground height against the
@@ -13,7 +13,8 @@ surveyed rail, at the lateral vertices of the near terrain mesh.
 Without `arrive` it measures behind the first station, by metres past the fold.
 With it, before the last station (`arrive.trackside`), by metres along from the stop.
 With `open` it measures the open line (`openGround`), by metres past the fold like the other data of the line, out to 220 m, and
-writes src/generated/lines/<line>/ground.ts: a kit is far away there. Raise `openGround.toM` for the next part of the line.
+writes src/generated/lines/<line>/ground.ts: a kit is far away there. Raise `openGround.toM` for the next part of the line;
+`--pin` then adds its tiles to the list of the source.
 <line> names lines/<line>.json. Its `trackside.source` is the folder with a
 tiles.py: ground_at(station, points) returns height(e, n) in the grid and the
 height datum of the profile. <profile.json.gz> is the surveyed line of branch
@@ -98,12 +99,14 @@ def on_traced_track(station, epsg, east, north):
 
 OPEN_OFFSETS = [4, 7.5, 11.5, 18, 28, 42, 65, 100, 150, 220]
 OPEN_UNITS_M = [.1, .1, .15, .15, .2, .25, .3, .4, .5, .8]
+# A byte c holds unit * c * (1 + |c| / OPEN_CURVE) metres: fine steps near the rail level, and 38 m at the first offset.
+OPEN_CURVE = 64
 # The ground model holds the surface of a lake. The game needs its bed.
 LAKE_BAND_M = 0.4
 LAKE_BED_M = 4
 
 
-def main_open(name, path):
+def main_open(name, path, pin=False):
     line = load_line(name)
     cfg, lead = line["openGround"], line["leadM"]
     start, end = cfg["fromM"], cfg["toM"]
@@ -117,12 +120,18 @@ def main_open(name, path):
     de, dn = de / length, dn / length
     offsets = np.array([o * side for side in (1, -1) for o in OPEN_OFFSETS])
     pe, pn = e[:, None] - dn[:, None] * offsets, n[:, None] + de[:, None] * offsets
-    ground = importlib.import_module(f"{cfg['source']}.tiles").ground_at(name, list(zip(pe.ravel(), pn.ravel())))
+    tiles, places = importlib.import_module(f"{cfg['source']}.tiles"), list(zip(pe.ravel(), pn.ravel()))
+    if pin:
+        tiles.pin(name, places)
+    ground = tiles.ground_at(name, places)
     over = np.array([ground(a, b) for a, b in zip(pe.ravel(), pn.ravel())]).reshape(pe.shape)
     for lake in line["scape"].get("lakes", []):
         inside = (past >= lake["fromM"]) & (past <= lake["toM"])
         over[inside[:, None] & (np.abs(over - lake["levelM"]) < LAKE_BAND_M)] -= LAKE_BED_M
-    codes = np.clip(np.rint((over - z[:, None]) / np.array(OPEN_UNITS_M * 2)), -127, 127).astype("i1")
+    units = (over - z[:, None]) / np.array(OPEN_UNITS_M * 2)
+    half = OPEN_CURVE / 2
+    codes = np.clip(np.rint(np.sign(units) * (np.sqrt(half**2 + OPEN_CURVE * np.abs(units)) - half)), -127, 127).astype("i1")
+    print("heights over the reach of a byte:", int((np.abs(codes) == 127).sum()))
     # crossings.ts cuts the streets under the line, so a short pit in the strip is filled.
     codes = fill_pits(codes, 0, len(OPEN_OFFSETS))
     text = base64.b64encode(codes.tobytes()).decode()
@@ -133,6 +142,7 @@ export const GROUND = {{
   stepM: {STEP_M},
   offsets: {json.dumps(OPEN_OFFSETS)},
   unitsM: {json.dumps(OPEN_UNITS_M)},
+  curve: {OPEN_CURVE},
   h: '{text}'
 }}
 """)
@@ -206,4 +216,4 @@ def main(name, path, end_of_line="depart"):
 
 
 if __name__ == "__main__":
-    main_open(*sys.argv[1:3]) if sys.argv[3:] == ["open"] else main(*sys.argv[1:])
+    main_open(*sys.argv[1:3], "--pin" in sys.argv) if sys.argv[3:4] == ["open"] else main(*sys.argv[1:])

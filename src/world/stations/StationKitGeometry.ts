@@ -3,6 +3,7 @@ import { buildMappedDecks, buildStays, layOnDecks, mappedDecks, type MappedDeck 
 import { TERMINUS_TRACK_SPACING_M } from '../terminus'
 import * as THREE from 'three/webgpu'
 import { inlayFrontages } from './StationFrontage'
+import { photo } from './townLooks'
 import { SLEEPER_PITCH_M } from '../trackBedPattern'
 import { GAUGE_HALF_M, SLEEPER_POSE, trackNodes, type SleeperPoses, type TrackNode } from '../trackSection'
 import { type NetTrack } from '../trackNetwork'
@@ -219,7 +220,7 @@ export function accTriangles(acc: Acc): number {
 
 const SWISS_PLASTER = [0xf1ebdc, 0xe9dcc0, 0xebd4a0, 0xd8c3a0, 0xc9b48a, 0xdcb8a0, 0xc8ccbd, 0xb9bdba, 0xa9a59d, 0xe6d2b4, 0xd6a58a, 0xe3e0d4]
 const SWISS_OFFICE = [0xc6cacb, 0xb7bcbf, 0xd2d2cc, 0xa9b0b5]
-const ROOF_TILE = [0x8e4b3b, 0x7c4334, 0x9a5a45, 0x6b3d33]
+const ROOF_TILE = photo(0x8e4b3b, 0x7c4334, 0x9a5a45, 0x6b3d33)
 const ROOF_SLATE = [0x55595c, 0x4a4e52, 0x62666a]
 /** North American dark asphalt shingle & slate roofs in linear light (matching townLooks photo-calibrated shingles). */
 const ROOF_SHINGLE_NA = [0x0d0e10, 0x131416, 0x090a0c, 0x191715, 0x101113]

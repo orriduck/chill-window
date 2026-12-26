@@ -1,7 +1,7 @@
 import type { TownLook } from './StationKitGeometry'
 
 /** The house material reads a tint as linear light. A colour from a photo must be turned into it, or a red roof looks pink. */
-const photo = (...hex: number[]) => hex.map((h) => [16, 8, 0].reduce((out, bit) => out | (Math.round(255 * Math.pow(((h >> bit) & 255) / 255, 2.2)) << bit), 0))
+export const photo = (...hex: number[]) => hex.map((h) => [16, 8, 0].reduce((out, bit) => out | (Math.round(255 * Math.pow(((h >> bit) & 255) / 255, 2.2)) << bit), 0))
 const GRAVEL = photo(0x8c8a85, 0x7d7b77, 0x969590), TIMBER = photo(0x6b4d33, 0x7a5a3c, 0x59402b, 0x8a6a48)
 
 /**

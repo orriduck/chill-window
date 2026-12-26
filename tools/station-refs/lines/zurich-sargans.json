@@ -43,7 +43,7 @@
   "openGround": {
     "source": "swissalti3d",
     "fromM": 19900,
-    "toM": 41000
+    "toM": 61000
   },
   "scape": {
     "lazy": true,
@@ -77,7 +77,11 @@
     "fromM": 8400,
     "toM": 84000,
     "farLeftM": 3800,
-    "farRightM": 1800
+    "farRightM": 1800,
+    "riversFromM": 40000,
+    "riversToM": 60000,
+    "riversSideM": 1200,
+    "rivers": { "Linth": 25, "Wägitaler Aa": 14 }
   },
   "crossings": {
     "source": "swissalti3d",
@@ -85,6 +89,7 @@
     "under": [[13800, 79700]],
     "decks": [{ "atM": 606, "overM": 8.6, "sideM": [-69, 85], "piersM": [-38.7, -23.2, 11.3, 43.8, 63.2] }],
     "subways": [[4800, 79700]],
+    "closedSubways": [[23650, 23730], [27040, 27120], [27800, 27880]],
     "streetMouths": [[3100, 3300, -8, 4.5]]
   },
   "roads": {

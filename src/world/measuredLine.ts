@@ -69,7 +69,7 @@ export interface MeasuredLine {
   /** Fills `crossings` (world/legScape.ts, loadScapes). */
   loadCrossings?: () => Promise<CrossingData>
   /** Measured ground beside the open line, in metres over the rail, out to the last offset (tools/station-refs/trackside.py, open). */
-  ground?: { startM: number; stepM: number; offsets: readonly number[]; unitsM: readonly number[]; h: string }
+  ground?: { startM: number; stepM: number; offsets: readonly number[]; unitsM: readonly number[]; curve: number; h: string }
   /** Fills `ground` (world/legScape.ts, loadScapes). */
   loadGround?: () => Promise<NonNullable<MeasuredLine['ground']>>
   /** Rivers beside the line: [half width, along, right of the line, along, right, ...] in metres, downstream. */

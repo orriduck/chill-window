@@ -70,7 +70,7 @@ describe('ground beside the line', () => {
   })
 })
 
-it('stands on measured ground between 20 and 40 km too, with the lake beside it free of islands', () => {
+it('stands on measured ground between 20 and 60 km too, with the lake beside it free of islands', () => {
   const ground = MEASURED_LINES.find((line) => line.id === 'zurich-sargans')!.ground!, strip = groundOfLine(ground)
   const spline = new WorldSpline(fold + 1), surface = new UnifiedWorldSurface(spline)
   const over = (d: number, lat: number) => {
@@ -81,8 +81,12 @@ it('stands on measured ground between 20 and 40 km too, with the lake beside it 
     const p = spline.sampleLocal(s)
     return surface.evaluateWorldSurface(p.worldPos.x - p.flatLeft.x * lat, p.worldPos.z - p.flatLeft.z * lat).height - p.worldPos.y
   }
-  for (const d of [21_000, 26_000, 33_500, 38_500]) for (const lat of [28, 100]) expect(Math.abs(over(d, lat) - tracksideHeight(strip, d, lat)), `${d} m`).toBeLessThan(0.6)
+  for (const d of [21_000, 26_000, 33_500, 38_500, 44_000, 52_000, 59_000]) for (const lat of [28, 100]) expect(Math.abs(over(d, lat) - tracksideHeight(strip, d, lat)), `${d} m`).toBeLessThan(0.6)
   for (const d of [24_500, 25_500, 28_000]) for (const lat of [-60, -100, -150]) expect(over(d, lat) + spline.sampleLocal(fold + d).worldPos.y, `${d} m`).toBeLessThan(legWaterY(fold + d) - 1)
+  // The tunnel at Ziegelbrücke: the hill over the bore runs into the measured slopes, with no cliff between them.
+  const hill = [-65, -42, -28, -14, 0, 14, 28, 42, 65].map((lat) => over(57_600, lat))
+  expect(Math.min(...hill.slice(0, 6))).toBeGreaterThan(8)
+  for (let i = 1; i < hill.length; i++) expect(Math.abs(hill[i] - hill[i - 1])).toBeLessThan(26)
 })
 
 describe('bridges of a surveyed cutting', () => {

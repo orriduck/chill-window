@@ -77,10 +77,10 @@ export function tracksideFromJson(json: TracksideJson & { h: string }): Tracksid
 const GROUND_FADE_M = 200
 const GROUND_SIDE_FADE_M = 120
 
-/** The strip of an open line (`ground` of its data): the units grow with the distance from the line. */
-export function groundOfLine(g: { startM: number; stepM: number; offsets: readonly number[]; unitsM: readonly number[]; h: string }): Trackside {
+/** The strip of an open line (`ground` of its data): the units grow with the distance from the line, and by `curve` with the height, so that a mountain side fits in a byte. */
+export function groundOfLine(g: { startM: number; stepM: number; offsets: readonly number[]; unitsM: readonly number[]; curve: number; h: string }): Trackside {
   const codes = Int8Array.from(atob(g.h), (c) => c.charCodeAt(0)), n = g.offsets.length
-  return { startM: g.startM, stepM: g.stepM, offsets: [...g.offsets], unitM: 0.01, fadeM: GROUND_FADE_M, sideFadeM: GROUND_SIDE_FADE_M, h: Int16Array.from(codes, (v, i) => Math.round(v * g.unitsM[i % n] * 100)), rows: codes.length / (2 * n) }
+  return { startM: g.startM, stepM: g.stepM, offsets: [...g.offsets], unitM: 0.01, fadeM: GROUND_FADE_M, sideFadeM: GROUND_SIDE_FADE_M, h: Int16Array.from(codes, (v, i) => Math.round(v * (1 + Math.abs(v) / g.curve) * g.unitsM[i % n] * 100)), rows: codes.length / (2 * n) }
 }
 
 /** Ground over the surveyed rail, `lateralM` to the right of the line. */
@@ -94,6 +94,13 @@ export function tracksideHeight(t: Trackside, pastFoldM: number, lateralM: numbe
   const r0 = Math.floor(r), v = r - r0
   const at = (row: number, c: number) => t.h[(row * 2 + (lateralM > 0 ? 1 : 0)) * n + c] * t.unitM
   return (at(r0, k) * (1 - u) + at(r0, k + 1) * u) * (1 - v) + (at(r0 + 1, k) * (1 - u) + at(r0 + 1, k + 1) * u) * v
+}
+
+/** The measured ground over the rail across a bore, where the strip has no gap for the bed. */
+export function groundOverBore(t: Trackside, pastFoldM: number, lateralM: number): number {
+  const from = t.offsets[0], u = Math.min(1, Math.max(0, (lateralM + from) / (2 * from)))
+  if (u <= 0 || u >= 1) return tracksideHeight(t, pastFoldM, lateralM)
+  return tracksideHeight(t, pastFoldM, -from) * (1 - u) + tracksideHeight(t, pastFoldM, from) * u
 }
 
 /** Ground over the rail under a bridge of the line, or null beside one. */
