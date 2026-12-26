@@ -9,15 +9,23 @@ export const RELEASE_AUTHOR = Object.freeze({
 
 export const NPM_REGISTRY_PREFIX = 'https://registry.npmjs.org/'
 
-const SEMVER_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
+const SEMVER_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:\.(0|[1-9]\d*))?$/
 
 export function parseSemver(version) {
   if (typeof version !== 'string') {
-    throw new Error(`Invalid semver "${String(version)}": expected X.Y.Z string`)
+    throw new Error(`Invalid version "${String(version)}": expected X.Y.S.P (or legacy X.Y.Z) string`)
   }
   const match = SEMVER_RE.exec(version.trim())
   if (!match) {
-    throw new Error(`Invalid semver "${version}": expected X.Y.Z (digits only)`)
+    throw new Error(`Invalid version "${version}": expected X.Y.S.P (or legacy X.Y.Z, digits only)`)
+  }
+  if (match[4] !== undefined) {
+    return {
+      major: Number(match[1]),
+      minor: Number(match[2]),
+      stations: Number(match[3]),
+      patch: Number(match[4])
+    }
   }
   return {
     major: Number(match[1]),
@@ -27,7 +35,10 @@ export function parseSemver(version) {
 }
 
 export function nextPatchVersion(version) {
-  const { major, minor, patch } = parseSemver(version)
+  const { major, minor, stations, patch } = parseSemver(version)
+  if (stations !== undefined) {
+    return `${major}.${minor}.${stations}.${patch + 1}`
+  }
   return `${major}.${minor}.${patch + 1}`
 }
 
@@ -245,8 +256,8 @@ then runs docs:sync to keep README.md, AGENTS.md, and public/about/index.html in
 
 Options:
   --dry-run        Preview version bump and validate lockfile without editing files
-  --to <X.Y.Z>     Set an explicit semver instead of patch + 1
-  --base <X.Y.Z>   Compute next patch from <X.Y.Z> instead of current package.json
+  --to <version>   Set an explicit X.Y.S.P (or X.Y.Z) version instead of patch + 1
+  --base <version> Compute next patch from <version> instead of current package.json
   --skip-docs      Skip running docs:sync
   --root <dir>     Repository root directory (default: cwd)
   -h, --help       Show this help`)

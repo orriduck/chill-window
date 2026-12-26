@@ -9,7 +9,7 @@ import {
   parseSemver
 } from './bump-version.mjs'
 
-export const AUTO_BUMP_SUBJECT_RE = /^chore\(release\): bump version to v(\d+\.\d+\.\d+)$/
+export const AUTO_BUMP_SUBJECT_RE = /^chore\(release\): bump version to v(\d+\.\d+\.\d+(?:\.\d+)?)$/
 
 export const ALLOWED_BUMP_FILES = Object.freeze([
   'package.json',

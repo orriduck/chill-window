@@ -43,7 +43,7 @@ Debugging: `?debugCamera=1` adds a free camera API (`window.__chillDebug.camera`
 2. Follow the [test rules in `AGENTS.md`](AGENTS.md#tests). CI runs only the `core` tests, so run the groups of your change with `npm run test:areas` and name them in the PR.
 3. Run `npm run verify:release -- --ci` (all test groups and every gate without a browser). Then run the browser checks that your change needs, one by one, and compare them with `main`: some are red there too ([list](docs/landscape/areas/CHECKS.md#red-on-main)).
 4. Report numbers and what you looked at in the PR text. Do not commit screenshots, videos, scorecards or other verification output.
-5. One PR alone raises the version in its last commit (`npm run version:bump`). When several PRs are in flight, `npm run merge:pr` sets the version at the merge.
+5. Versions use `major.feature.openStations.patch` (e.g. `2.4.23.0`, where `openStations` is `OPEN_STATION_COUNT` in `src/world/openStations.ts`). PRs that open new stations set `<openStations>` and reset `<patch>` to `0` (`npm run version:bump -- --to <major>.<feature>.<openStations>.0`); patch PRs bump `<patch>` via `npm run version:bump` or `npm run merge:pr`.
 
 The [pull request template](.github/pull_request_template.md) asks for the same.
 
@@ -74,7 +74,7 @@ npm run smoke:deploy            # Post-deploy check of the live Worker: version 
 npm run smoke:live              # Local real-time WebGPU load of the live site (`-- --preview` for dist/): passes once the loading screen clears and a non-black frame renders
 npm run docs:sync               # Regenerate the marked README.md / AGENTS.md / CONTRIBUTING.md sections from code
 npm run docs:check              # Fail when README.md / AGENTS.md / CONTRIBUTING.md drift from code
-npm run version:bump            # Auto-increment the patch version in package.json, package-lock.json and synced docs (--dry-run to preview)
+npm run version:bump            # Auto-increment the patch version (`major.feature.openStations.patch`) in package.json, package-lock.json and synced docs (--dry-run to preview)
 npm run merge:pr                # Rebase onto origin/main, auto-bump patch version, sync docs, verify release gates and fast-forward push to main (--dry-run / --no-push)
 npm run verify:release          # One-command release guard: every gate plus the WebGPU player baseline, visual and region checks (`-- --ci` skips the browser)
 npm run verify:player           # WebGPU player baseline: every car, seat and camera view, asset hashes, version tag (local GPU)
