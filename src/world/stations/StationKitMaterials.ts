@@ -533,22 +533,25 @@ export function createStationKitMaterials(
   const stopAcross = mix(step(0.15, rAcross), float(1), fullStop).mul(crossInner)
   const stopBar = isZebra.mul(hasStop).mul(step(4.15, rAlong)).mul(step(rAlong, 4.70)).mul(stopAcross)
   const isTrack = step(10.5, cls).mul(isStreet)
-  const gutter = isStreet.mul(float(1).sub(isTrack)).mul(float(1).sub(isJunction)).mul(smoothstep(halfW.sub(0.5), halfW, aAbs))
+  const gutter = isStreet.mul(float(1).sub(isTrack)).mul(float(1).sub(isJunction)).mul(smoothstep(halfW.sub(0.85), halfW, aAbs))
+  const curbSeam = isStreet.mul(float(1).sub(isTrack)).mul(float(1).sub(isJunction)).mul(smoothstep(halfW.sub(0.28), halfW, aAbs))
   const pavers = isStreet.mul(step(6.5, cls)).mul(step(cls, 8.5))
   const scans = getLoadedGroundPbr()
   const asphaltScan = scans ? groundSurfaceNodes(scans.asphalt, worldXZ()) : null
   const grassScan = scans ? groundSurfaceNodes(scans.grass, worldXZ()) : null
   const roadNoise = sampleHexRgba(noiseTex, p.xz.mul(0.055))
   const grit = texture(noiseTex, p.xz.mul(0.9)).g
-  // Subtle wheel-track polishing and paint wear (real-scan asphalt_02 when loaded, procedural fallback in tests).
-  const tireTrack = smoothstep(0.35, 0.0, aAbs.sub(laneW.mul(0.28)).abs()).add(smoothstep(0.35, 0.0, aAbs.sub(laneW.mul(0.72)).abs())).min(1)
-  const paintWear = float(0.84).add(roadNoise.r.mul(0.2)).sub(tireTrack.mul(0.14)).clamp(0.52, 1.0)
+  // Subtle wheel-track polishing, stronger aggregate contrast, and paint wear (real-scan asphalt_02 when loaded, 0 extra textures).
+  const tireTrackRaw = smoothstep(0.42, 0.0, aAbs.sub(laneW.mul(0.28)).abs()).add(smoothstep(0.42, 0.0, aAbs.sub(laneW.mul(0.72)).abs())).min(1)
+  const tireTrack = tireTrackRaw.mul(float(1).sub(isJunction)).mul(float(0.78).add(roadNoise.g.mul(0.32))).clamp(0, 1)
+  const paintWear = float(0.84).add(roadNoise.r.mul(0.2)).sub(tireTrack.mul(0.16)).clamp(0.50, 1.0)
   const asphaltDetail = asphaltScan
-    ? pow(asphaltScan.detail.clamp(0.32, 2.4), vec3(1.38, 1.38, 1.38))
+    ? pow(asphaltScan.detail.clamp(0.26, 2.6), vec3(1.72, 1.72, 1.72))
     : vec3(1, 1, 1)
+  const asphaltGrit = float(0.90).add(grit.mul(0.22))
   const asphalt = asphaltScan
-    ? vec3(0.084, 0.087, 0.094).mul(asphaltDetail).mul(float(0.86).add(roadNoise.g.mul(0.28))).mul(float(0.96).add(grit.mul(0.08))).mul(float(1).sub(tireTrack.mul(0.14)))
-    : vec3(0.11, 0.113, 0.12).mul(float(0.82).add(roadNoise.g.mul(0.3))).mul(float(0.92).add(grit.mul(0.16))).mul(float(1).sub(tireTrack.mul(0.1)))
+    ? vec3(0.078, 0.081, 0.088).mul(asphaltDetail).mul(float(0.84).add(roadNoise.g.mul(0.32))).mul(asphaltGrit).mul(float(1).sub(tireTrack.mul(0.20)))
+    : vec3(0.102, 0.106, 0.114).mul(float(0.78).add(roadNoise.g.mul(0.36))).mul(float(0.86).add(grit.mul(0.28))).mul(float(1).sub(tireTrack.mul(0.16)))
   const paverGrid = step(0.06, fract(p.x.mul(2))).mul(step(0.06, fract(p.z.mul(4))))
   const paverCol = mix(color('#6f6a62'), color('#8d877d'), roadNoise.a).mul(mix(float(0.7), float(1), paverGrid))
   const rut = float(1).sub(smoothstep(0.3, 0.55, aAbs.sub(0.78).abs().add(roadNoise.b.sub(0.5).mul(0.35))))
@@ -631,7 +634,7 @@ export function createStationKitMaterials(
   const lotGrain = float(0.8).add(kitMacro.g.mul(0.18)).add(aggrG.mul(0.16)).add(speckR.sub(0.5).mul(0.2))
   const lotWear = smoothstep(0.54, 0.82, kitMid.b.mul(0.55).add(kitMid.a.mul(0.45))).mul(0.26)
   const lotCol = (asphaltScan
-    ? vec3(0.105, 0.108, 0.114).mul(asphaltDetail).mul(float(0.84).add(kitMacro.g.mul(0.24)))
+    ? vec3(0.094, 0.097, 0.104).mul(asphaltDetail).mul(float(0.80).add(kitMacro.g.mul(0.28))).mul(float(0.93).add(grit.mul(0.16)))
     : lotBase.mul(lotGrain)
   ).mul(float(1).sub(lotWear))
 
@@ -788,7 +791,7 @@ export function createStationKitMaterials(
     const sCol = mix(asphalt, paverCol, pavers).toVar()
     sCol.assign(mix(sCol, color('#6e3a33'), bikeLaneMask))
     sCol.assign(mix(sCol, mix(verge, gravel, trackGravelW), isTrack))
-    sCol.assign(sCol.mul(float(1).sub(gutter.mul(0.35))))
+    sCol.assign(sCol.mul(float(1).sub(gutter.mul(0.32).add(curbSeam.mul(0.22)).clamp(0, 0.50))))
     sCol.assign(buildWeatherWetnessAlbedo(sCol, {
       uWetness,
       snowMask: activeSnowMask,
@@ -854,7 +857,7 @@ export function createStationKitMaterials(
     // Derive weathered asphalt micro-roughness directly from real-scan aggregate detail (bright stone = matte 0.94, dark binder = 0.66)
     // to keep StationKitRoad strictly within the 16-texture WebGPU/WebGL2 per-stage sampler limit.
     const asphaltBaseRough = asphaltScan
-      ? float(0.60).add(asphaltDetail.dot(luma).mul(0.24)).clamp(0.64, 0.96)
+      ? float(0.56).add(asphaltDetail.dot(luma).mul(0.28)).clamp(0.56, 0.96)
       : float(0.88).add(roadNoise.r.mul(0.08))
     const groundDryRough = mix(
       mix(
@@ -867,7 +870,7 @@ export function createStationKitMaterials(
     ).toVar()
     const out = mix(float(0.9), groundDryRough, isGroundPlane).toVar()
     const isRoadSurf = streetish.max(splatAsphaltMask).toVar()
-    const streetDryRough = mix(asphaltBaseRough.sub(tireTrack.mul(0.08)).clamp(0.50, 0.96), float(0.62), paint).toVar()
+    const streetDryRough = mix(asphaltBaseRough.sub(tireTrack.mul(0.16)).add(gutter.mul(0.06)).clamp(0.42, 0.96), float(0.62), paint).toVar()
     out.assign(mix(out, streetDryRough, isRoadSurf))
     const roadSnowGate = groundSnowAmt.mul(isGroundPlane).max(activeSnowMask.mul(isRoadSurf)).toVar()
     const roadSheen = roadNoise.b.mul(0.6).add(kitMid.a.mul(0.4)).toVar()
@@ -923,7 +926,7 @@ export function createStationKitMaterials(
     if (asphaltScan) {
       const dryAsphMask = streetish.max(splatAsphaltMask).max(isLotPad.mul(isGroundPlane)).mul(float(1).sub(activeSnowMask.mul(0.82))).mul(float(1).sub(kitPuddleMask)).toVar()
       const pavingMask = isPavingPad.mul(isGroundPlane).mul(float(1).sub(groundSnowAmt.mul(0.82))).mul(float(1).sub(kitPuddleMask)).toVar()
-      const asphN = planarXzNormalWorld(asphaltScan.normalTS, baseN, float(1.38)).toVar()
+      const asphN = planarXzNormalWorld(asphaltScan.normalTS, baseN, float(1.58)).toVar()
       baseN.assign(mix(baseN, asphN, dryAsphMask.max(pavingMask.mul(0.62))).normalize())
     }
     if (grassScan) {
