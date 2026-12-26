@@ -1,0 +1,96 @@
+{
+  "from": "cleveland",
+  "to": "erie",
+  "legM": 152302,
+  "startLiftM": 175.3131,
+  "epsg": 32617,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "cleveland",
+    "source": "terrarium",
+    "maxGrade": 10,
+    "via": [
+      [41.64677, -81.40517],
+      [41.73833, -81.22962],
+      [41.80862, -80.94314],
+      [41.87875, -80.78909],
+      [41.95148, -80.54681],
+      [42.1205288, -80.0820363]
+    ]
+  },
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "OpenStreetMap Lake Shore Limited / CSX Erie West Subdivision (Cleveland to Erie)",
+    "reachM": 152302,
+    "kitCoverM": 0,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 250
+  },
+  "arrive": {
+    "surveyM": 152302,
+    "fitM": [12000, 138000],
+    "easeOutM": 0
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 1600,
+    "toM": 150700,
+    "box": [430000, 4584000, 588000, 4676000],
+    "stepM": 100,
+    "lakes": [
+      {
+        "names": ["Lake Erie"],
+        "levelM": 173.8,
+        "fromM": 1600,
+        "toM": 150700,
+        "overStopM": -4.7
+      }
+    ]
+  },
+  "towns": {
+    "fromM": 2000,
+    "toM": 150300,
+    "farLeftM": 850,
+    "farRightM": 850,
+    "buildingTags": true,
+    "looks": [[0, "new_england"]],
+    "riversFromM": 10500,
+    "riversToM": 141800,
+    "rivers": {
+      "Chagrin River": 52.0,
+      "Grand River": 72.0,
+      "Cowles Creek": 18.0,
+      "Ashtabula River": 55.0,
+      "Conneaut Creek": 48.0,
+      "Turkey Creek": 16.0,
+      "Raccoon Creek": 18.0,
+      "Crooked Creek": 18.0,
+      "Elk Creek": 28.0,
+      "Walnut Creek": 24.0
+    }
+  },
+  "crossings": {
+    "source": "3dep",
+    "groundCredit": "USGS 3DEP 1 m, NAVD88",
+    "over": [[2100, 150300]],
+    "under": [[2100, 150300]],
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 2000,
+    "toM": 150300,
+    "widths": "mapped",
+    "tracksM": 150,
+    "skipDriveways": true,
+    "reachM": [[0, 500], [150300, 500]]
+  }
+}

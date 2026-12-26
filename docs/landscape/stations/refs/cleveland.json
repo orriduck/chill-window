@@ -1,0 +1,927 @@
+{
+ "id": "cleveland",
+ "name": "Cleveland",
+ "generated": "2026-12-25",
+ "point": {
+  "lat": 41.5053241,
+  "lon": -81.6961609
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 32,
+   "candidates": 327,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "ok",
+   "count": 8
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "ok",
+   "count": 7
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 6
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q4354189",
+  "label": "Cleveland Lakefront station",
+  "commonsCategory": "Cleveland Lakefront station",
+  "image": "Cleveland Amtrak.jpg",
+  "inception": "1977",
+  "url": "https://www.wikidata.org/wiki/Q4354189",
+  "enwiki": "https://en.wikipedia.org/wiki/Cleveland_Lakefront_Station"
+ },
+ "photos": [
+  {
+   "title": "Cleveland Amtrak.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Amtrak.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/Cleveland_Amtrak.jpg/960px-Cleveland_Amtrak.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1298,
+   "height": 670,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+   "open": true,
+   "author": "Hillrhpc",
+   "captured": "2007-06-02",
+   "shows": "exterior",
+   "description": "Cleveland Lakefront Station serving Amtrak in Cleveland, Ohio",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "Cleveland August 2015 10 (Cleveland Lakefront Station).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_August_2015_10_(Cleveland_Lakefront_Station).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/77/Cleveland_August_2015_10_%28Cleveland_Lakefront_Station%29.jpg/960px-Cleveland_August_2015_10_%28Cleveland_Lakefront_Station%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6000,
+   "height": 4000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Michael Barera",
+   "captured": "2015-08-19",
+   "shows": "exterior",
+   "description": "Cleveland Lakefront Station in Cleveland , Ohio ( United States ).",
+   "via": "category",
+   "distM": 57
+  },
+  {
+   "title": "FirstEnergy Stadium (8395621289).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:FirstEnergy_Stadium_(8395621289).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/FirstEnergy_Stadium_%288395621289%29.jpg/960px-FirstEnergy_Stadium_%288395621289%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4662,
+   "height": 2952,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Erik Drost",
+   "captured": "2013-01-19",
+   "shows": "exterior",
+   "description": "Home of the Cleveland Browns",
+   "via": "category",
+   "distM": 141
+  },
+  {
+   "title": "Cleveland Memorial Shoreway.png",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Memorial_Shoreway.png",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/Cleveland_Memorial_Shoreway.png/960px-Cleveland_Memorial_Shoreway.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2021-09-19",
+   "shows": "exterior",
+   "description": "Cleveland, Ohio",
+   "via": "category",
+   "distM": 202
+  },
+  {
+   "title": "Cleveland Lakefront Amtrak.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Lakefront_Amtrak.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Cleveland_Lakefront_Amtrak.jpg/960px-Cleveland_Lakefront_Amtrak.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3008,
+   "height": 1688,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Ted Eytan",
+   "captured": "2013-08-23",
+   "shows": "exterior",
+   "description": "Amtrak station",
+   "via": "category",
+   "distM": 293
+  },
+  {
+   "title": "Cleveland Amtrak 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Amtrak_1.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/Cleveland_Amtrak_1.jpg/960px-Cleveland_Amtrak_1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1536,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+   "open": true,
+   "author": "Hillrhpc",
+   "captured": "2007-06-02",
+   "shows": "exterior",
+   "description": "Cleveland Lakefront Station serving Amtrak in Cleveland, Ohio",
+   "via": "category"
+  },
+  {
+   "title": "ClevelandMall.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:ClevelandMall.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/33/ClevelandMall.jpg/960px-ClevelandMall.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2376,
+   "height": 3583,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Lisa Chamberlain from East Village, NYC",
+   "captured": "2005-08-27",
+   "shows": "skyline",
+   "description": "Mall and Lake Erie, with Browns stadium to the left. Cleveland, Ohio, United States.",
+   "via": "category"
+  },
+  {
+   "title": "Cleveland Lakefront Station platform.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Lakefront_Station_platform.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/23/Cleveland_Lakefront_Station_platform.jpg/960px-Cleveland_Lakefront_Station_platform.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4608,
+   "height": 3456,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Adam Moss",
+   "captured": "2015-12-31",
+   "shows": "platform",
+   "description": "The Amtrak platform at Cleveland lakefront Station",
+   "via": "category"
+  },
+  {
+   "title": "Cleveland Lakefront Station platform.png",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Lakefront_Station_platform.png",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/Cleveland_Lakefront_Station_platform.png/960px-Cleveland_Lakefront_Station_platform.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2021-02-22",
+   "shows": "platform",
+   "description": "Cleveland Lakefront Station",
+   "via": "category"
+  },
+  {
+   "title": "Cleveland Lakefront Station platform (2).png",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Lakefront_Station_platform_(2).png",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/Cleveland_Lakefront_Station_platform_%282%29.png/960px-Cleveland_Lakefront_Station_platform_%282%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2021-02-22",
+   "shows": "platform",
+   "description": "Cleveland Lakefront Station",
+   "via": "category"
+  },
+  {
+   "title": "Cleveland Lakefront Station - waiting room.png",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Lakefront_Station_-_waiting_room.png",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Cleveland_Lakefront_Station_-_waiting_room.png/960px-Cleveland_Lakefront_Station_-_waiting_room.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2021-02-22",
+   "shows": "interior",
+   "description": "Cleveland Lakefront Station",
+   "via": "category"
+  },
+  {
+   "title": "Cleveland Lakefront Station - waiting room (2).png",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Lakefront_Station_-_waiting_room_(2).png",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Cleveland_Lakefront_Station_-_waiting_room_%282%29.png/960px-Cleveland_Lakefront_Station_-_waiting_room_%282%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2021-02-22",
+   "shows": "interior",
+   "description": "Cleveland Lakefront Station",
+   "via": "category"
+  },
+  {
+   "title": "Cleveland Lakefront Station - waiting room (3).png",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Lakefront_Station_-_waiting_room_(3).png",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c5/Cleveland_Lakefront_Station_-_waiting_room_%283%29.png/960px-Cleveland_Lakefront_Station_-_waiting_room_%283%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2021-02-22",
+   "shows": "interior",
+   "description": "Cleveland Lakefront Station",
+   "via": "category"
+  },
+  {
+   "title": "Cleveland Lakefront Station - waiting room (4).png",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Lakefront_Station_-_waiting_room_(4).png",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Cleveland_Lakefront_Station_-_waiting_room_%284%29.png/960px-Cleveland_Lakefront_Station_-_waiting_room_%284%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3173,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2021-02-22",
+   "shows": "interior",
+   "description": "Cleveland Lakefront Station",
+   "via": "category"
+  },
+  {
+   "title": "Cleveland Amtrak from Convention Center.png",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Amtrak_from_Convention_Center.png",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/Cleveland_Amtrak_from_Convention_Center.png/960px-Cleveland_Amtrak_from_Convention_Center.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2023-03-26",
+   "shows": "interior",
+   "description": "Cleveland",
+   "via": "category"
+  },
+  {
+   "title": "Cleveland Amtrak sign.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Amtrak_sign.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/f/f8/Cleveland_Amtrak_sign.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 171,
+   "height": 77,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+   "open": true,
+   "author": "Hillrhpc",
+   "captured": "2007-06-02",
+   "shows": "platform",
+   "description": "Platform sign at Cleveland Lakefront Station serving Amtrak in Cleveland, Ohio",
+   "via": "category"
+  },
+  {
+   "title": "Cleveland August 2015 11 (Cleveland Convention Center).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_August_2015_11_(Cleveland_Convention_Center).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Cleveland_August_2015_11_%28Cleveland_Convention_Center%29.jpg/960px-Cleveland_August_2015_11_%28Cleveland_Convention_Center%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6000,
+   "height": 4000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Michael Barera",
+   "captured": "2015-08-19",
+   "shows": "area",
+   "description": "The Cleveland Convention Center in Cleveland , Ohio ( United States ).",
+   "via": "geosearch",
+   "distM": 57
+  },
+  {
+   "title": "Cleveland August 2015 12 (downtown).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_August_2015_12_(downtown).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/Cleveland_August_2015_12_%28downtown%29.jpg/960px-Cleveland_August_2015_12_%28downtown%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6000,
+   "height": 4000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Michael Barera",
+   "captured": "2015-08-19",
+   "shows": "skyline",
+   "description": "A view of downtown Cleveland , Ohio ( United States ).",
+   "via": "geosearch",
+   "distM": 57
+  },
+  {
+   "title": "Cleveland August 2015 11 (Cleveland Convention Center) (cropped).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_August_2015_11_(Cleveland_Convention_Center)_(cropped).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/Cleveland_August_2015_11_%28Cleveland_Convention_Center%29_%28cropped%29.jpg/960px-Cleveland_August_2015_11_%28Cleveland_Convention_Center%29_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3171,
+   "height": 1607,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Michael Barera",
+   "captured": "2015-08-19",
+   "shows": "area",
+   "description": "The Cleveland Convention Center in Cleveland , Ohio ( United States ).",
+   "via": "geosearch",
+   "distM": 57
+  },
+  {
+   "title": "FirstEnergy Stadium Fireworks (51629382248).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:FirstEnergy_Stadium_Fireworks_(51629382248).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/FirstEnergy_Stadium_Fireworks_%2851629382248%29.jpg/960px-FirstEnergy_Stadium_Fireworks_%2851629382248%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6048,
+   "height": 4024,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Erik Drost",
+   "captured": "2021-10-21",
+   "shows": "area",
+   "description": "FirstEnergy Stadium Fireworks",
+   "via": "geosearch",
+   "distM": 63
+  },
+  {
+   "title": "2021 NFL Draft Cleveland (51141643478).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2021_NFL_Draft_Cleveland_(51141643478).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/2021_NFL_Draft_Cleveland_%2851141643478%29.jpg/960px-2021_NFL_Draft_Cleveland_%2851141643478%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6048,
+   "height": 4024,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Erik Drost",
+   "captured": "2021-04-24",
+   "shows": "interior",
+   "description": "2021 NFL Draft Cleveland",
+   "via": "geosearch",
+   "distM": 74
+  },
+  {
+   "title": "Cleveland Hotel Construction (14129757178).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Hotel_Construction_(14129757178).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ac/Cleveland_Hotel_Construction_%2814129757178%29.jpg/960px-Cleveland_Hotel_Construction_%2814129757178%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4928,
+   "height": 2897,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Erik Drost",
+   "captured": "2014-05-31",
+   "shows": "skyline",
+   "description": "Cleveland Hotel Construction",
+   "via": "geosearch",
+   "distM": 77
+  },
+  {
+   "title": "Cleveland Skyline from the Mall.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Skyline_from_the_Mall.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Cleveland_Skyline_from_the_Mall.jpg/960px-Cleveland_Skyline_from_the_Mall.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5472,
+   "height": 3648,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Kevin Payravi",
+   "captured": "2017-07-15",
+   "shows": "skyline",
+   "description": "Standing on the Cleveland Mall in downtown Cleveland , Ohio , looking at the skyline. The building in the middle-left is the Huntington Convention Center of Cle",
+   "via": "geosearch",
+   "distM": 84
+  },
+  {
+   "title": "Cleveland Skyline (28318959836).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Skyline_(28318959836).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/Cleveland_Skyline_%2828318959836%29.jpg/960px-Cleveland_Skyline_%2828318959836%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6000,
+   "height": 4000,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Erik Drost",
+   "captured": "2016-07-15",
+   "shows": "skyline",
+   "description": "Cleveland Skyline",
+   "via": "geosearch",
+   "distM": 89
+  },
+  {
+   "title": "Grafitti outside of Cleveland Browns Stadium - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Grafitti_outside_of_Cleveland_Browns_Stadium_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/Grafitti_outside_of_Cleveland_Browns_Stadium_-_panoramio.jpg/960px-Grafitti_outside_of_Cleveland_Browns_Stadium_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2448,
+   "height": 1632,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "kegger",
+   "captured": "Taken on 1",
+   "shows": "street",
+   "description": "Grafitti outside of Cleveland Browns Stadium",
+   "via": "geosearch",
+   "distM": 101
+  },
+  {
+   "title": "Cleveland Skyline (27456204850).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Skyline_(27456204850).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Cleveland_Skyline_%2827456204850%29.jpg/960px-Cleveland_Skyline_%2827456204850%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 6000,
+   "height": 4000,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Erik Drost",
+   "captured": "2016-06-12",
+   "shows": "skyline",
+   "description": "Cleveland Skyline",
+   "via": "geosearch",
+   "distM": 107
+  },
+  {
+   "title": "Cleveland Hilton.png",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Hilton.png",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e2/Cleveland_Hilton.png/960px-Cleveland_Hilton.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3024,
+   "height": 4032,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cards84664",
+   "captured": "2023-03-26",
+   "shows": "landmark",
+   "description": "Cleveland, Ohio",
+   "via": "geosearch"
+  },
+  {
+   "title": "2025 Pride in the CLE, Cleveland, Ohio-21.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2025_Pride_in_the_CLE,_Cleveland,_Ohio-21.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7d/2025_Pride_in_the_CLE%2C_Cleveland%2C_Ohio-21.jpg/960px-2025_Pride_in_the_CLE%2C_Cleveland%2C_Ohio-21.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 8256,
+   "height": 5504,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Erik Drost",
+   "captured": "2025-06-07",
+   "shows": "street",
+   "description": "2025 Pride in the CLE Cleveland, Ohio Pride in the CLE 2025 took place on Saturday, June 7, 2025. The event featured a march that stepped off from Public Square",
+   "via": "geosearch"
+  },
+  {
+   "title": "2025 Pride in the CLE, Cleveland, Ohio-19.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2025_Pride_in_the_CLE,_Cleveland,_Ohio-19.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/2025_Pride_in_the_CLE%2C_Cleveland%2C_Ohio-19.jpg/960px-2025_Pride_in_the_CLE%2C_Cleveland%2C_Ohio-19.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 8256,
+   "height": 5504,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Erik Drost",
+   "captured": "2025-06-07",
+   "shows": "street",
+   "description": "2025 Pride in the CLE Cleveland, Ohio Pride in the CLE 2025 took place on Saturday, June 7, 2025. The event featured a march that stepped off from Public Square",
+   "via": "geosearch"
+  },
+  {
+   "title": "2025 Pride in the CLE, Cleveland, Ohio-20.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2025_Pride_in_the_CLE,_Cleveland,_Ohio-20.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/2025_Pride_in_the_CLE%2C_Cleveland%2C_Ohio-20.jpg/960px-2025_Pride_in_the_CLE%2C_Cleveland%2C_Ohio-20.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 8256,
+   "height": 5504,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Erik Drost",
+   "captured": "2025-06-07",
+   "shows": "street",
+   "description": "2025 Pride in the CLE Cleveland, Ohio Pride in the CLE 2025 took place on Saturday, June 7, 2025. The event featured a march that stepped off from Public Square",
+   "via": "geosearch"
+  },
+  {
+   "title": "2025 Pride in the CLE, Cleveland, Ohio-28.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2025_Pride_in_the_CLE,_Cleveland,_Ohio-28.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/2025_Pride_in_the_CLE%2C_Cleveland%2C_Ohio-28.jpg/960px-2025_Pride_in_the_CLE%2C_Cleveland%2C_Ohio-28.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 8256,
+   "height": 5504,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Erik Drost",
+   "captured": "2025-06-07",
+   "shows": "street",
+   "description": "2025 Pride in the CLE Cleveland, Ohio Pride in the CLE 2025 took place on Saturday, June 7, 2025. The event featured a march that stepped off from Public Square",
+   "via": "geosearch"
+  },
+  {
+   "title": "Cleveland Lunar Eclipse (52088982445).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Lunar_Eclipse_(52088982445).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/Cleveland_Lunar_Eclipse_%2852088982445%29.jpg/960px-Cleveland_Lunar_Eclipse_%2852088982445%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 8256,
+   "height": 5503,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Erik Drost",
+   "captured": "2022-05-15",
+   "shows": "landmark",
+   "description": "Cleveland Lunar Eclipse",
+   "via": "geosearch"
+  }
+ ],
+ "street": {
+  "panoramax": [
+   {
+    "id": "4f627509-062a-406b-bf23-20c184517b71",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=4f627509-062a-406b-bf23-20c184517b71",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/4f/62/75/09/062a-406b-bf23-20c184517b71/thumb.jpg",
+    "captured": "2025-10-28",
+    "azimuthDeg": 417,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 78
+   },
+   {
+    "id": "28417f81-9e0e-4801-b8ce-99b8704f4907",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=28417f81-9e0e-4801-b8ce-99b8704f4907",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/28/41/7f/81/9e0e-4801-b8ce-99b8704f4907/thumb.jpg",
+    "captured": "2025-10-28",
+    "azimuthDeg": 415,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 78
+   },
+   {
+    "id": "686443f5-c153-4596-bf57-f2e91641b183",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=686443f5-c153-4596-bf57-f2e91641b183",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/68/64/43/f5/c153-4596-bf57-f2e91641b183/thumb.jpg",
+    "captured": "2025-10-28",
+    "azimuthDeg": 61,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 78
+   },
+   {
+    "id": "47c1f11e-5875-4557-ba93-7ff6153e1157",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=47c1f11e-5875-4557-ba93-7ff6153e1157",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/47/c1/f1/1e/5875-4557-ba93-7ff6153e1157/thumb.jpg",
+    "captured": "2025-10-28",
+    "azimuthDeg": 60,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 84
+   },
+   {
+    "id": "a6c2e1b1-6264-4e6f-a0f9-b08bca4f9f8e",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=a6c2e1b1-6264-4e6f-a0f9-b08bca4f9f8e",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/a6/c2/e1/b1/6264-4e6f-a0f9-b08bca4f9f8e/thumb.jpg",
+    "captured": "2025-10-28",
+    "azimuthDeg": 240,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 131
+   },
+   {
+    "id": "049b28a1-ea7c-4d0f-870c-5a60440b6f85",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=049b28a1-ea7c-4d0f-870c-5a60440b6f85",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/04/9b/28/a1/ea7c-4d0f-870c-5a60440b6f85/thumb.jpg",
+    "captured": "2025-10-28",
+    "azimuthDeg": 240,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 131
+   },
+   {
+    "id": "98fc7299-0cf6-47a4-9142-0bc31dc2ade4",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=98fc7299-0cf6-47a4-9142-0bc31dc2ade4",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/98/fc/72/99/0cf6-47a4-9142-0bc31dc2ade4/thumb.jpg",
+    "captured": "2025-10-28",
+    "azimuthDeg": 243,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 131
+   },
+   {
+    "id": "580a81a5-43e1-4fb6-a315-709c47eba6ba",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=580a81a5-43e1-4fb6-a315-709c47eba6ba",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/58/0a/81/a5/43e1-4fb6-a315-709c47eba6ba/thumb.jpg",
+    "captured": "2025-10-28",
+    "azimuthDeg": 246,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 131
+   }
+  ],
+  "mapillary": [],
+  "kartaview": [
+   {
+    "id": "7075905",
+    "viewer": "https://kartaview.org/details/13959/312",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMS5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE2LzgvMjMvdGgvMTM5NTlfOGI0N2RfNTdiY2M3OGYzNTE4MS5qcGc",
+    "captured": "2016-08-23",
+    "azimuthDeg": "2.06",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "13277434",
+    "viewer": "https://kartaview.org/details/29062/33",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMS5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE2LzEyLzExL3RoLzI5MDYyXzU0ZjRjXzU4NGRkM2I2MzgzNjMuanBn",
+    "captured": "2016-12-11",
+    "azimuthDeg": "0",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "33266167",
+    "viewer": "https://kartaview.org/details/167699/539",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMy5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzUvMTIvdGgvMTY3Njk5X2NjODMwXzU5MTUxMWIwODI4ZGEuanBn",
+    "captured": "2017-05-11",
+    "azimuthDeg": "262.15",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "74485797",
+    "viewer": "https://kartaview.org/details/499487/910",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlNS5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzcvMjUvdGgvNDk5NDg3XzM0N2NlXzE1LmpwZw",
+    "captured": "2017-07-24",
+    "azimuthDeg": "215.2",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "260128685",
+    "viewer": "https://kartaview.org/details/1224583/209",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlOC5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE4LzYvNi90aC8xMjI0NTgzX2NlM2NjXzViMTc4NWFkNmE5YTYuanBn",
+    "captured": "2018-06-06",
+    "azimuthDeg": "59.31",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "260134289",
+    "viewer": "https://kartaview.org/details/1224593/244",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlOC5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE4LzYvNi90aC8xMjI0NTkzXzg4ZmI0XzViMTc4OGY4YmM4MDAuanBn",
+    "captured": "2018-06-06",
+    "azimuthDeg": "58.59",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "341212181",
+    "viewer": "https://kartaview.org/details/1318735/3130",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlOC5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE4LzEyLzI0L3RoLzEzMTg3MzVfM2FjNjZfNWMyMTQyODM1MzE0Yy5qcGc",
+    "captured": "2018-12-24",
+    "azimuthDeg": "294",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   }
+  ]
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "Cab Ride on CSX 1976 Through Cleveland, Ohio!",
+   "url": "https://www.youtube.com/watch?v=BtEe79aLEH0",
+   "channel": "Nikobobiko",
+   "length": "11:39",
+   "published": "3y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "station position in the video not known",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=BtEe79aLEH0&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "cab-ride",
+   "title": "cabride on the Cleveland, Akron and Columbus.",
+   "url": "https://www.youtube.com/watch?v=WT5ZSKqlxng",
+   "channel": "Andrew Treece",
+   "length": "4:22",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "station position in the video not known",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=WT5ZSKqlxng&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Road Tour – Driving POV into Cleveland, Ohio and Edgewater Park on Lake Erie",
+   "url": "https://www.youtube.com/watch?v=zqWDh7DBenA",
+   "channel": "ROAD TOUR",
+   "length": "21:31",
+   "published": "5mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:15",
+     "shows": "chapter: Driving POV through Cleveland Ohio",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=zqWDh7DBenA&t=15s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Cleveland Downtown Night Tour, 4K UHD Walking tour of Cleveland, OHIO, USA",
+   "url": "https://www.youtube.com/watch?v=v7AJykfamqY",
+   "channel": "Julia Drive & Walk",
+   "length": "12:16",
+   "published": "7d ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=v7AJykfamqY&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Lake Erie Cleveland Ohio drone video ",
+   "url": "https://www.youtube.com/watch?v=iE4Teq0LtmM",
+   "channel": "Travel with Amos ",
+   "length": "12:00",
+   "published": "3mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=iE4Teq0LtmM&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Cleveland Ohio Western Suburbs And Lake Erie Drone Footage",
+   "url": "https://www.youtube.com/watch?v=_7ybIgf6G9M",
+   "channel": "TAPP Channel",
+   "length": "2:41",
+   "published": "8y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=_7ybIgf6G9M&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "USGS 3D Elevation Program (lidar point clouds and DEMs)",
+    "url": "https://www.usgs.gov/3d-elevation-program",
+    "licence": "US public domain",
+    "use": "may be used freely",
+    "lod": "lidar point clouds"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "2024.56 Antefix in the Form of a Maiden",
+    "url": "https://sketchfab.com/3d-models/none-9b55c1e8c1264006b21019f34ce016ac",
+    "licence": "CC0 Public Domain",
+    "downloadable": true,
+    "author": "clevelandart",
+    "published": "2025-04-14",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Saint Sebastian",
+    "url": "https://sketchfab.com/3d-models/none-375c75e8d8fd480483d93556cd40cfef",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "turbulentorbit",
+    "published": "2019-09-04",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Steggie II",
+    "url": "https://sketchfab.com/3d-models/none-0c223a53c4bb45489ab2f1801761d2d1",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "CMNH",
+    "published": "2022-09-15",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "1964.88 Armor for Man and Horse",
+    "url": "https://sketchfab.com/3d-models/none-faca2ad557f64809b598c3a646a8804f",
+    "licence": "CC0 Public Domain",
+    "downloadable": true,
+    "author": "clevelandart",
+    "published": "2022-01-21",
+    "kind": "model"
+   },
+   {
+    "name": "1972.158 Pair of Guardian Kings (Nio)",
+    "url": "https://sketchfab.com/3d-models/none-2b0872d545f943e5aa1fcd23568cc405",
+    "licence": "CC0 Public Domain",
+    "downloadable": true,
+    "author": "clevelandart",
+    "published": "2022-01-21",
+    "kind": "model"
+   },
+   {
+    "name": "1924.859 Table Fountain",
+    "url": "https://sketchfab.com/3d-models/none-c03c9b6836aa42328803baeef085be40",
+    "licence": "CC0 Public Domain",
+    "downloadable": true,
+    "author": "clevelandart",
+    "published": "2022-05-16",
+    "kind": "model"
+   },
+   {
+    "name": "1980.16 Piggy Bank",
+    "url": "https://sketchfab.com/3d-models/none-14bfd106baf14d62aebf6eafbe25b3c3",
+    "licence": "CC0 Public Domain",
+    "downloadable": true,
+    "author": "clevelandart",
+    "published": "2019-03-19",
+    "kind": "model"
+   },
+   {
+    "name": "1976.60 Figure of Daoist Immortal He Xiangu",
+    "url": "https://sketchfab.com/3d-models/none-5906d7cce06041729039423f36c974d5",
+    "licence": "CC0 Public Domain",
+    "downloadable": true,
+    "author": "clevelandart",
+    "published": "2022-06-28",
+    "kind": "model"
+   },
+   {
+    "name": "1967.34 Plate With Winged Griffin",
+    "url": "https://sketchfab.com/3d-models/none-5802382f24eb490caacbcb0e1de3fb22",
+    "licence": "CC0 Public Domain",
+    "downloadable": true,
+    "author": "clevelandart",
+    "published": "2023-05-03",
+    "kind": "model"
+   },
+   {
+    "name": "2020.215 Pair of Guardian Figures (Zuishin)",
+    "url": "https://sketchfab.com/3d-models/none-cb74e1c1c6a64e7491e4e94ddb9acbbc",
+    "licence": "CC0 Public Domain",
+    "downloadable": true,
+    "author": "clevelandart",
+    "published": "2022-09-14",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/41.5053241/-81.6961609",
+  "overture": "https://explore.overturemaps.org/#16.5/41.5053241/-81.6961609",
+  "googleEarth3d": "https://earth.google.com/web/@41.5053241,-81.6961609,199a,1500d,35y,59h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/41.5053241/-81.6961609",
+  "mapillary": "https://www.mapillary.com/app/?lat=41.5053241&lng=-81.6961609&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/41.5053241/-81.6961609",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Cleveland%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Cleveland%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Cleveland%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Cleveland&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

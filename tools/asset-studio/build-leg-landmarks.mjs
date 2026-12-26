@@ -69,6 +69,14 @@ const LEGS = {
       'lake-shore-railway-museum-northeast',
     ],
   },
+  'cleveland-erie': {
+    script: 'tools/asset-studio/blender/landmarks/cleveland_erie_landmarks.py',
+    names: [
+      'chagrin-river-bridge-willoughby',
+      'grand-river-viaduct-painesville',
+      'ashtabula-river-arch-bridge',
+    ],
+  },
 }
 const spec = LEGS[leg]
 if (!spec) throw new Error(`Unknown leg: ${leg}`)

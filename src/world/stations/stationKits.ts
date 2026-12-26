@@ -4,7 +4,7 @@ import { GLOBAL_LOOP_LENGTH_M, getStationIndexById, getStationStopS } from '../G
 import type { StationPackLoader } from './StationPackLoader'
 import type { YardGrass } from './yardGrass'
 import { terminusFoldForStop } from '../terminus'
-import { departureCover, departureProfile, departureProfileHeight, isMeasuredStop } from '../railProfile'
+import { departureCover, departureProfile, departureProfileHeight, hasMeasuredSide, isMeasuredStop } from '../railProfile'
 import type { HouseFootprints } from './houseFootprints'
 import { levelAt, makeLevelGround, underLevels, type LevelGround, type LevelsMeta } from './levelGround'
 import { applyTrackside, cutRiver, cutTracks, riverAt, tracksideFromJson, tracksideShare, viaductTracks, type Trackside, type TracksideJson } from './trackside'
@@ -54,7 +54,8 @@ export const STATION_KIT_IDS: readonly string[] = [
   'syracuse',
   'rochester',
   'buffalo-depew',
-  'erie'
+  'erie',
+  'cleveland'
 ]
 
 // Districts retain the playable yard and its platform furniture. Some also
@@ -102,6 +103,18 @@ export const STATION_KIT_CITY_FADE_M = 300
 /** The kit is fetched and built inside this route distance of the stop, and freed beyond the release distance. */
 export const STATION_KIT_LOAD_M = 30_000
 export const STATION_KIT_RELEASE_M = 32_000
+/** On a measured open line (`legScape`), a station kit only owns the ±10 km realTrack zone and must unload before the open spline can curve back across its rigid 10 km map. */
+export const MEASURED_KIT_LOAD_M = 13_500
+export const MEASURED_KIT_RELEASE_M = 15_000
+
+/** True when a station kit at `stopS` should be mounted at `trainS` (tightened to ±13.5/15 km on measured open lines). */
+export function stationKitInActiveRange(id: string, stopS: number, trainS: number, rangeM: number): boolean {
+  const along = alongFromStop(trainS, stopS)
+  const limit = hasMeasuredSide(id, along)
+    ? (rangeM >= STATION_KIT_RELEASE_M ? MEASURED_KIT_RELEASE_M : MEASURED_KIT_LOAD_M)
+    : rangeM
+  return Math.abs(along) <= limit
+}
 
 export interface StationKitStop {
   id: string
@@ -120,7 +133,7 @@ export function hasStationKit(id: string): boolean {
 }
 
 /** Stations shipping a sculpted Pack v2 `hero-station.glb` (authoritative source is `StationPackLoader.entry(id)?.files.hero`). */
-export const HERO_STATION_IDS: readonly string[] = ['zurich-hb', 'boston-south', 'new-haven-union', 'providence', 'poughkeepsie', 'albany-rensselaer', 'syracuse', 'rochester', 'buffalo-depew', 'erie']
+export const HERO_STATION_IDS: readonly string[] = ['zurich-hb', 'boston-south', 'new-haven-union', 'providence', 'poughkeepsie', 'albany-rensselaer', 'syracuse', 'rochester', 'buffalo-depew', 'erie', 'cleveland']
 
 export function kitDrawsStationHouse(id: string): boolean {
   return hasStationKit(id) && !STATION_DISTRICT_IDS.includes(id)
@@ -490,11 +503,13 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
   const toFoot = (level: number, weight: number) => (LEVEL_APRON_KIT_IDS.includes(k.id) ? level : dropToBallastFoot(level, ground, lateralM, weight))
   let datum = 0
   const measured = isMeasuredStop(k.id) && terrain?.trackside !== undefined
+  const fadesOnLine = isMeasuredStop(k.id) || hasMeasuredSide(k.id, k.along)
+  const line = fadesOnLine ? 1 - ease((Math.abs(k.along) - REAL_LINE_FROM_M) / (REAL_LINE_END_M - REAL_LINE_FROM_M)) : 1
+  if (line <= 0) return y
   if (terrain && p.fx !== undefined && r < outer) {
     const at = (x: number, z: number) => sampleStationKitTerrain(terrain, x * p.fx! + z * (p.fz ?? 0), x * (p.lx ?? 0) + z * (p.lz ?? 0))
     const rel = at(dx, dz)
     const atStop = p.y - STATION_KIT_GROUND_BELOW_RAIL_M
-    const line = isMeasuredStop(k.id) ? 1 - ease((Math.abs(k.along) - REAL_LINE_FROM_M) / (REAL_LINE_END_M - REAL_LINE_FROM_M)) : 1
     const radial = (1 - ease((r - (outer - TERRAIN_FADE_M)) / TERRAIN_FADE_M)) * line
     const lat = Math.abs(lateralM)
     let w = ease((lat - TERRAIN_LAT_INNER_M) / (TERRAIN_LAT_OUTER_M - TERRAIN_LAT_INNER_M))

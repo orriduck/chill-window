@@ -148,7 +148,9 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], at: Crossing
       right = right * ownR + (r + crown) * (1 - ownR)
     }
     if (c.kind === 'level') {
-      const beside = (off: number) => { const lat = s.lat + s.sideLat * off; return lat > -PANEL_SIDE_M - 1.5 && lat < at.track2(s.past) + PANEL_SIDE_M + 1.5 }
+      const t2 = at.track2(s.past)
+      const onApron = s.lat > -PANEL_SIDE_M - 0.5 && s.lat < t2 + PANEL_SIDE_M + 0.5
+      const beside = (off: number) => { const lat = s.lat + s.sideLat * off; return onApron || (lat > -PANEL_SIDE_M - 1.5 && lat < t2 + PANEL_SIDE_M + 1.5) }
       if (beside(c.halfM)) left = Math.min(left, s.rail - PANEL_LOW_M - 0.01)
       if (beside(-c.halfM)) right = Math.min(right, s.rail - PANEL_LOW_M - 0.01)
     }

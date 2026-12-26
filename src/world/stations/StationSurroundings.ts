@@ -85,7 +85,7 @@ import { secondTrackAt, type LinePoints } from '../secondTrack'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
 import { levelAt } from './levelGround'
 import { coverRoof, hasTrackside, openingAway, tracksideHeight, type Trackside } from './trackside'
-import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitGrass, setStationKitPanoramaFor, setStationKitTreesFor, setStationKitWater, setBesideTracks, setSimpleStation, setYardGantries, stationKitCorridor, stationKitCorridorCover, stationKitHero, stationKitLandmarks, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange } from './stationKits'
+import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitGrass, setStationKitPanoramaFor, setStationKitTreesFor, setStationKitWater, setBesideTracks, setSimpleStation, setYardGantries, stationKitCorridor, stationKitCorridorCover, stationKitHero, stationKitInActiveRange, stationKitLandmarks, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange, type StationKitStop } from './stationKits'
 import { kitFootprints } from './houseFootprints'
 import { unpackKitRows } from './kitRows'
 import { yardGrassOf } from './yardGrass'
@@ -723,6 +723,10 @@ export class StationSurroundingsSystem {
     return k.frameVersion === this.spline.getFrameVersion?.()
   }
 
+  private activeKitsInRange(trainS: number, rangeM: number): readonly StationKitStop[] {
+    return this.kitsInRange(trainS, rangeM).filter((k) => stationKitInActiveRange(k.id, k.stopS, trainS, rangeM))
+  }
+
   update(trainS: number, dt: number, cameraPos: THREE.Vector3 | null = null, camera?: THREE.Camera): void {
     if (camera instanceof THREE.PerspectiveCamera) this.uWirePxScale.value = wirePxScale(camera)
     this.lastTrainS = trainS
@@ -730,12 +734,12 @@ export class StationSurroundingsSystem {
       if (!this.matchesFrame(k)) this.freeKit(k.key)
     }
 
-    const keepList = this.kitsInRange(trainS, STATION_KIT_RELEASE_M)
+    const keepList = this.activeKitsInRange(trainS, STATION_KIT_RELEASE_M)
     const keepKeys = new Set(keepList.map((k) => this.kitKey(k.id, k.stopS)))
     for (const k of this.kits.values()) {
       k.releasing = !keepKeys.has(k.key)
     }
-    for (const near of this.kitsInRange(trainS, STATION_KIT_LOAD_M)) {
+    for (const near of this.activeKitsInRange(trainS, STATION_KIT_LOAD_M)) {
       const key = this.kitKey(near.id, near.stopS)
       if (!this.kits.has(key)) this.start(near.id, near.stopS)
     }
@@ -792,7 +796,7 @@ export class StationSurroundingsSystem {
    * REVEAL_SECONDS, which would draw it for seconds around the new stop.
    */
   dropUnlessNear(trainS: number): void {
-    const keepKeys = new Set(this.kitsInRange(trainS, STATION_KIT_RELEASE_M).map((k) => this.kitKey(k.id, k.stopS)))
+    const keepKeys = new Set(this.activeKitsInRange(trainS, STATION_KIT_RELEASE_M).map((k) => this.kitKey(k.id, k.stopS)))
     for (const k of [...this.kits.values()]) {
       // Dispose lights, road splats and vegetation masks before the streamer
       // rebuilds the same kilometre in a different frame, without a fade.
@@ -823,7 +827,7 @@ export class StationSurroundingsSystem {
 
   /** Whether any kit near `trainS` still has work to do before it is drawn, and combined progress (0..1). */
   bootState(trainS: number): { pending: boolean; progress: number; terminalError?: boolean } {
-    const wanted = this.kitsInRange(trainS, STATION_KIT_LOAD_M)
+    const wanted = this.activeKitsInRange(trainS, STATION_KIT_LOAD_M)
     if (wanted.length === 0) return { pending: false, progress: 1 }
     let pending = false
     let sum = 0

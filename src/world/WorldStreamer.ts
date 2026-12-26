@@ -111,6 +111,7 @@ import type { StationLayoutExport, StationSurroundingsDiagnostics, StationSurrou
 import type { RingId } from './stations/StationKitGeometry'
 import {
   STATION_KIT_LOAD_M,
+  stationKitInActiveRange,
   insideStationKitCity,
   stationKitsInRange,
   stationKitTerrain,
@@ -1455,7 +1456,10 @@ export class WorldStreamer {
   /** Whether the station kit near `trainS` is still loading, building or compiling, and its progress (0..1). */
   public getStationKitBootState(trainS: number): { pending: boolean; progress: number; terminalError?: boolean } {
     if (this.stationSurroundings) return this.stationSurroundings.bootState(trainS)
-    return nearestStationKit(trainS, STATION_KIT_LOAD_M) ? { pending: true, progress: 0 } : { pending: false, progress: 1 }
+    const near = nearestStationKit(trainS, STATION_KIT_LOAD_M)
+    return near && stationKitInActiveRange(near.id, near.stopS, trainS, STATION_KIT_LOAD_M)
+      ? { pending: true, progress: 0 }
+      : { pending: false, progress: 1 }
   }
 
   /** True while a scenery chunk (station kit, water towns, horizon bands) is still being fetched. */

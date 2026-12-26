@@ -1,0 +1,213 @@
+{
+ "id": "cleveland",
+ "generated": "2026-12-25",
+ "frame": {
+  "origin": [
+   41.5053241,
+   -81.6961609
+  ],
+  "travelBearingDeg": 58.6
+ },
+ "note": "Pictures with a known camera point and heading, in the track-local frame of osm/<id>.json. Links only; the scorer caches the images under .cache/ and never commits Google Earth.",
+ "sources": {
+  "panoramax": "ok",
+  "commons": "ok",
+  "manual": 0
+ },
+ "viewpoints": [
+  {
+   "id": "commons-52694120",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:FirstEnergy_Stadium_exterior_2016.jpg",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/FirstEnergy_Stadium_exterior_2016.jpg/1280px-FirstEnergy_Stadium_exterior_2016.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2016-10-06",
+   "lat": 41.505039,
+   "lon": -81.695525,
+   "headingDeg": 242.91191709844566,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 62,
+   "serves": [
+    "street"
+   ],
+   "along": 28.7,
+   "left": -54.6,
+   "headingRelDeg": -176
+  },
+  {
+   "id": "commons-131414981",
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Lakefront_Station,_browns_stadium_(2).png",
+   "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/Cleveland_Lakefront_Station%2C_browns_stadium_%282%29.png/1280px-Cleveland_Lakefront_Station%2C_browns_stadium_%282%29.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "licence": "CC BY-SA 4.0",
+   "captured": "2022-08-26",
+   "lat": 41.505006,
+   "lon": -81.695503,
+   "headingDeg": 300.11,
+   "pano": false,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 65,
+   "serves": [
+    "street"
+   ],
+   "along": 28.3,
+   "left": -58.7,
+   "headingRelDeg": -118
+  },
+  {
+   "id": "panoramax-4f627509",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=4f627509-062a-406b-bf23-20c184517b71",
+   "image": "https://panoramax.openstreetmap.fr/derivates/4f/62/75/09/062a-406b-bf23-20c184517b71/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2025-10-28",
+   "lat": 41.505916667,
+   "lon": -81.696661111,
+   "headingDeg": 417,
+   "pano": false,
+   "fovDeg": 65,
+   "eyeM": 2.2,
+   "distM": 78,
+   "serves": [
+    "street"
+   ],
+   "along": -1.2,
+   "left": 77.9,
+   "headingRelDeg": -2
+  },
+  {
+   "id": "panoramax-e0797f88",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=e0797f88-aa88-4781-b522-74cd892361aa",
+   "image": "https://panoramax.openstreetmap.fr/derivates/e0/79/7f/88/aa88-4781-b522-74cd892361aa/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2025-10-28",
+   "lat": 41.505711111,
+   "lon": -81.696983333,
+   "headingDeg": 413,
+   "pano": false,
+   "fovDeg": 65,
+   "eyeM": 2.2,
+   "distM": 81,
+   "serves": [
+    "street"
+   ],
+   "along": -36,
+   "left": 72.4,
+   "headingRelDeg": -6
+  },
+  {
+   "id": "panoramax-7d27372f",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=7d27372f-1dbe-4c52-babf-72bd3dd3a55f",
+   "image": "https://panoramax.openstreetmap.fr/derivates/7d/27/37/2f/1dbe-4c52-babf-72bd3dd3a55f/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2025-10-28",
+   "lat": 41.506105556,
+   "lon": -81.696311111,
+   "headingDeg": 419,
+   "pano": false,
+   "fovDeg": 65,
+   "eyeM": 2.2,
+   "distM": 88,
+   "serves": [
+    "street"
+   ],
+   "along": 34.6,
+   "left": 80.7,
+   "headingRelDeg": 0
+  },
+  {
+   "id": "panoramax-5a428e37",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=5a428e37-cb31-49ff-bbe0-299e75d3ed84",
+   "image": "https://panoramax.openstreetmap.fr/derivates/5a/42/8e/37/cb31-49ff-bbe0-299e75d3ed84/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2025-10-28",
+   "lat": 41.505480556,
+   "lon": -81.697269444,
+   "headingDeg": 410,
+   "pano": false,
+   "fovDeg": 65,
+   "eyeM": 2.2,
+   "distM": 94,
+   "serves": [
+    "street"
+   ],
+   "along": -69.7,
+   "left": 62.9,
+   "headingRelDeg": -9
+  },
+  {
+   "id": "panoramax-3df23a09",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=3df23a09-b228-4dda-aad6-1e66f46dc8aa",
+   "image": "https://panoramax.openstreetmap.fr/derivates/3d/f2/3a/09/b228-4dda-aad6-1e66f46dc8aa/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2025-10-28",
+   "lat": 41.5064425,
+   "lon": -81.6957393,
+   "headingDeg": 60,
+   "pano": true,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 129,
+   "serves": [
+    "street"
+   ],
+   "along": 94.8,
+   "left": 87.9,
+   "headingRelDeg": 1
+  },
+  {
+   "id": "panoramax-4191e3f9",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=4191e3f9-f349-4c6b-945c-599713148ada",
+   "image": "https://panoramax.openstreetmap.fr/derivates/41/91/e3/f9/f349-4c6b-945c-599713148ada/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2025-10-28",
+   "lat": 41.5063561,
+   "lon": -81.6969246,
+   "headingDeg": 243,
+   "pano": true,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 131,
+   "serves": [
+    "street"
+   ],
+   "along": 5.5,
+   "left": 131.1,
+   "headingRelDeg": -176
+  }
+ ],
+ "missing": [
+  {
+   "shot": "arrive",
+   "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+  },
+  {
+   "shot": "depart",
+   "how": "As arrive, for the departure side"
+  },
+  {
+   "shot": "exterior",
+   "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+  },
+  {
+   "shot": "skyline",
+   "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+  },
+  {
+   "shot": "aerial",
+   "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+  },
+  {
+   "shot": "horizon",
+   "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+  }
+ ]
+}

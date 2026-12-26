@@ -424,10 +424,11 @@ export function resolvePlatformPidSpec(desc: StationDescriptor, localSolarTime =
     const isPenn = desc.stationId === 'new-york-penn'
     const isDowneaster = desc.stationId === 'portland-me' || desc.stationId === 'freeport' || desc.stationId === 'brunswick'
     const isNec = isBoston || isPenn || desc.stationId === 'providence' || desc.stationId === 'new-haven-union'
+    const isLakeShoreOnly = desc.stationId === 'cleveland' || desc.stationId === 'erie'
     const isMta = desc.stationId === 'poughkeepsie' || desc.stationId === 'new-haven-union'
     const trackLabel = isBoston ? 'Track 4' : isPenn ? 'Track 9' : 'Track 1'
-    const svc1 = isDowneaster ? 'DWN' : isNec ? 'ACELA' : 'EMP'
-    const svc2 = isDowneaster ? 'DWN' : isMta ? 'MNR' : isNec ? 'NER' : 'LSL'
+    const svc1 = isDowneaster ? 'DWN' : isNec ? 'ACELA' : isLakeShoreOnly ? 'LSL' : 'EMP'
+    const svc2 = isDowneaster ? 'DWN' : isMta ? 'MNR' : isNec ? 'NER' : isLakeShoreOnly ? 'CAP' : 'LSL'
     const dest1 = isBoston && bostonDeparture ? portlandStops[1].name : next1.name
     const dest2 = isBoston && bostonDeparture ? 'Portland (ME)' : next2.name
     const accentHex = isMta ? (desc.stationId === 'poughkeepsie' ? '#009b3a' : '#d21b2c') : isBoston || desc.stationId === 'providence' ? '#7a2582' : '#0082ba'
