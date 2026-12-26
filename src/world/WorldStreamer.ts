@@ -139,7 +139,13 @@ import { TERMINUS_CAR_COUNT, TERMINUS_CAR_PITCH_M as CARRIAGE_PITCH_M, isConsist
 import type { Trackside } from './trackside'
 import { trainWindowSpillNode, uTrainCenter, uTrainForward, uTrainSpill, uTrainSpillShiftM } from './trainWindowSpill'
 import { buildBoxGirderBridge, createBoxGirderMaterial } from './regions/BoxGirderBridge'
-import { applyWallGroundAndEaveAo, applyWeatherWetnessAlbedo, applyWeatherWetnessRoughness } from './surfaceShading'
+import {
+  buildMicroDetailPerturb,
+  buildTriplanarNormalDelta,
+  buildWallGroundAndEaveAo,
+  buildWeatherWetnessAlbedo,
+  buildWeatherWetnessRoughness
+} from './surfaceShading'
 import { dominantRegion, type RegionWeights } from './regions/RegionSampler'
 import type { RegionId } from './regions/RegionSpec'
 import { worldXZ } from '../core/worldAnchor'
@@ -151,7 +157,6 @@ export const CHUNK_LENGTH_M = 60
 const CODE_RETRY_MS = 15_000
 const NEAR_GROUND_GAIN = vec3(1.32, 1.36, 1.12)
 const MACRO_RELIEF_FREQ = 0.012
-const FAR_ROCK_SCALE = 1 / 80
 const HILL_SCAN_SCALE = 0.42
 const WIDE_HILL_SCAN_SCALE = 0.10
 const SOIL_SCAN_TILE_M = 2.4
@@ -691,38 +696,46 @@ export class WorldStreamer {
       .mul(float(1.0).sub(wetPierMask))
       .mul(0.84)
     this.viaductStoneMat.colorNode = Fn(() => {
-      const grounded = applyWallGroundAndEaveAo(stoneBase, {
+      const grounded = buildWallGroundAndEaveAo(stoneBase, {
         heightAboveBase: pierAboveWater.max(float(0.0)),
         normalY: normalWorld.y,
         uWetness: this.uWetness,
         tilePitchM: 10.0,
-        baseDarken: 0.30,
-        baseDesat: 0.26,
-        overhangDarken: 0.34,
-        tonalAmp: 0.14
+        baseDarken: 0.40,
+        baseDesat: 0.30,
+        overhangDarken: 0.38,
+        tonalAmp: 0.16
       }).toVar()
-      const rainDark = applyWeatherWetnessAlbedo(grounded, {
+      const rainDark = buildWeatherWetnessAlbedo(grounded, {
         uWetness: this.uWetness,
         snowMask: stoneSnowTop,
         sheenNoise: stoneGrain,
-        darkenStrength: 0.30
+        darkenStrength: 0.34
       })
-      const wetStone = mix(grounded.mul(0.34), color('#182824'), algaeBand.mul(0.46))
+      const wetStone = mix(grounded.mul(0.30), color('#182824'), algaeBand.mul(0.50))
       const withWaterline = mix(rainDark, wetStone, wetPierMask.mul(0.95))
       return mix(withWaterline, color('#e6eef6'), stoneSnowTop)
     })()
     const stoneTexRough = stoneRoughMap ? texture(stoneRoughMap, stoneUv).r : float(0.86)
     this.viaductStoneMat.roughnessNode = Fn(() => {
-      const rainStoneRough = applyWeatherWetnessRoughness(stoneTexRough, {
+      const stoneCamDist = cameraPosition.sub(positionWorld).length()
+      const micro = buildMicroDetailPerturb(stoneUv.mul(6.0), stoneCamDist, {
+        freq: 3.6,
+        normalStrength: 0.0,
+        roughStrength: 0.08,
+        fadeStartM: 16,
+        fadeEndM: 60
+      })
+      const rainStoneRough = buildWeatherWetnessRoughness(stoneTexRough.add(micro.dRough).clamp(0.32, 0.98), {
         uWetness: this.uWetness,
         snowMask: stoneSnowTop,
         sheenNoise: stoneGrain,
-        wetRoughMin: 0.14,
-        wetRoughMax: 0.26
+        wetRoughMin: 0.12,
+        wetRoughMax: 0.24
       })
       return mix(
         mix(rainStoneRough, float(0.68), stoneSnowTop),
-        float(0.12),
+        float(0.10),
         wetPierMask.mul(0.95)
       )
     })()
@@ -893,38 +906,50 @@ export class WorldStreamer {
     const rockRidges = tslRidgedFbm2(warpedXZ.mul(0.046))
     const triRock = tslTriplanarFbm(positionWorld, normalWorld, 0.085)
 
-    // True World-Space Triplanar WebP PBR Sampling for Alpine Granite (zero UV stretching on steep cliffs!)
-    const triWeightsRaw = pow(abs(normalWorld).add(vec3(0.001, 0.001, 0.001)), vec3(4.0, 4.0, 4.0))
+    // True World-Space Triplanar WebP PBR Sampling for Steep Cliffs, Gorge Cuts & Embankments (zero UV stretching!):
+    // Sample the real photo-scanned ground/rock layer triplanarly with horizontal sedimentary strata aspect (no Voronoi cells!)
+    const triWeightsRaw = pow(abs(normalWorld).add(vec3(0.001, 0.001, 0.001)), vec3(6.0, 6.0, 6.0))
     const triWeightSum = triWeightsRaw.x.add(triWeightsRaw.y).add(triWeightsRaw.z)
     const triW = triWeightsRaw.div(triWeightSum)
-    const triUvX = positionWorld.zy.mul(0.024)
-    const triUvY = worldXZ().mul(0.024)
-    const triUvZ = positionWorld.xy.mul(0.024)
+    const triUvX = vec2(positionWorld.z.mul(0.068), positionWorld.y.mul(0.135))
+    const triUvY = worldXZ().mul(0.075)
+    const triUvZ = vec2(positionWorld.x.mul(0.068), positionWorld.y.mul(0.135))
 
     // Pack all 7 terrain PBR maps (granite + snow + forest-ground) into TWO 2D DataArrayTextures
     // (1 sRGB albedo array + 1 linear normal/roughness array) -> frees 5 WebGPU fragment slots (15/16 -> 10/16)!
     const groundScans = getLoadedGroundPbr()
-    const arrays = buildTerrainPbrArrays({ webp, pbr, groundScans, size: this.terrainArraySize })
+    const arrays = buildTerrainPbrArrays({
+      webp,
+      pbr,
+      groundScans,
+      size: this.terrainArraySize,
+      anisotropy: this.assets?.getTargetAnisotropy() ?? 8
+    })
     this.terrainPbrArrays = arrays
     const { albedoArray, normalRoughArray } = arrays
     const graniteLayer = int(TERRAIN_LAYER_GRANITE)
     const snowLayer = int(TERRAIN_LAYER_SNOW)
     const groundLayer = int(TERRAIN_LAYER_GROUND)
+    const triRockLayer = arrays.hasGroundScan ? groundLayer : graniteLayer
+    const hasTriRockAlbedo = arrays.hasGroundScan || arrays.hasGraniteAlbedo
+    const hasTriRockNormal = arrays.hasGroundScan || arrays.hasGraniteNormal
 
-    const triGraniteRgb = arrays.hasGraniteAlbedo
+    const triGraniteRgb = hasTriRockAlbedo
       ? texture(albedoArray, triUvX)
-          .depth(graniteLayer)
+          .depth(triRockLayer)
           .rgb.mul(triW.x)
-          .add(texture(albedoArray, triUvY).depth(graniteLayer).rgb.mul(triW.y))
-          .add(texture(albedoArray, triUvZ).depth(graniteLayer).rgb.mul(triW.z))
+          .add(texture(albedoArray, triUvY).depth(triRockLayer).rgb.mul(triW.y))
+          .add(texture(albedoArray, triUvZ).depth(triRockLayer).rgb.mul(triW.z))
       : null
 
-    const triGraniteNorm = arrays.hasGraniteNormal
-      ? texture(normalRoughArray, triUvX)
-          .depth(graniteLayer)
-          .rgb.mul(triW.x)
-          .add(texture(normalRoughArray, triUvY).depth(graniteLayer).rgb.mul(triW.y))
-          .add(texture(normalRoughArray, triUvZ).depth(graniteLayer).rgb.mul(triW.z))
+    const triGraniteNormX = hasTriRockNormal
+      ? texture(normalRoughArray, triUvX).depth(triRockLayer).rgb
+      : null
+    const triGraniteNormY = hasTriRockNormal
+      ? texture(normalRoughArray, triUvY).depth(triRockLayer).rgb
+      : null
+    const triGraniteNormZ = hasTriRockNormal
+      ? texture(normalRoughArray, triUvZ).depth(triRockLayer).rgb
       : null
 
     // Derive cliff micro-roughness from triplanar granite albedo + rock ridges
@@ -1051,8 +1076,11 @@ export class WorldStreamer {
         color('#535e6b'),
         strataBand.mul(0.46)
       ).mul(mix(float(1.0), mix(float(0.64), float(0.84), farCont), creviceMask)).toVar()
+      const triScanDetail = triGraniteRgb
+        ? triGraniteRgb.dot(vec3(0.2126, 0.7152, 0.0722)).div(float(0.145)).clamp(0.62, 1.48)
+        : float(1.0)
       const graniteCliffBase = (triGraniteRgb
-        ? mix(graniteCliffProc, graniteCliffProc.mul(triGraniteRgb.mul(1.42)), mix(float(0.72), float(0.46), farCont))
+        ? mix(graniteCliffProc, graniteCliffProc.mul(triScanDetail), mix(float(0.76), float(0.46), farCont))
         : graniteCliffProc
       ).toVar()
       const ledgeMossMask = smoothstep(float(0.55), float(0.85), strataBand)
@@ -1119,11 +1147,12 @@ export class WorldStreamer {
       const steppeEarth = mix(color('#7b5b3c'), color('#a87e52'), ridges)
       const steppeFloor = mix(steppeGrass, steppeEarth, smoothstep(float(0.50), float(0.84), ridges).mul(0.55)).toVar()
 
+      const planarOk = float(1.0).sub(smoothstep(float(0.14), float(0.38), slope)).toVar()
       const groundVegetated = mix(coastalMeadow, autumnFloor, autumnWeight).toVar()
       groundVegetated.assign(mix(groundVegetated, marshFloor, marshWeight.mul(0.92)))
       groundVegetated.assign(mix(groundVegetated, riverFloor, riverWeight.mul(0.76)))
       groundVegetated.assign(mix(groundVegetated, steppeFloor, steppeWeight.mul(0.92)))
-      groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(duffDetailMod), float(0.55)))
+      groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(duffDetailMod), planarOk.mul(0.55)))
 
       if (nearScan) {
         const meanLuma = vec3(...groundSpec.meanLinear).dot(vec3(0.2126, 0.7152, 0.0722))
@@ -1132,7 +1161,7 @@ export class WorldStreamer {
           .rgb.dot(vec3(0.2126, 0.7152, 0.0722))
           .div(meanLuma)
         const nearDetail = nearScan.detail.mul(mix(float(1.0), fineLuma, float(0.5))).mul(NEAR_GROUND_GAIN).clamp(0.3, 2.8).toVar()
-        groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(nearDetail), nearFade.mul(float(1.0).sub(REGION_FIELD_UNIFORMS.uPaddy.mul(0.7)))))
+        groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(nearDetail), nearFade.mul(planarOk).mul(float(1.0).sub(REGION_FIELD_UNIFORMS.uPaddy.mul(0.7)))))
       }
 
       const soilDetail = arrays.hasGroundScan
@@ -1143,13 +1172,14 @@ export class WorldStreamer {
         : vec3(1.0, 1.0, 1.0)
       if (meadowScan && meadowWide) {
         const meadowDetail = mix(meadowScan.detail, meadowWide.detail, wideMix).sub(1.0).mul(1.65).add(1.0).clamp(0.45, 1.85).toVar()
-        groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(meadowDetail), midFar))
+        groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(meadowDetail), midFar.mul(planarOk)))
       }
       const dryPatch = smoothstep(float(0.42), float(0.74), macroHue).mul(midFar)
       const lushPatch = float(1.0).sub(smoothstep(float(0.26), float(0.5), macroHue)).mul(midFar)
       groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(vec3(1.14, 1.05, 0.84)), dryPatch.mul(0.6)))
       groundVegetated.assign(mix(groundVegetated, groundVegetated.mul(vec3(0.76, 0.86, 0.78)), lushPatch.mul(0.55)))
-      const hillSoil = mix(color('#4a3a28'), color('#6e5639'), midN).mul(REGION_PALETTE_UNIFORMS.uSoilTint).mul(soilDetail)
+      const triSoilDetail = mix(vec3(0.72).add(triRock.mul(0.56)), soilDetail, planarOk)
+      const hillSoil = mix(color('#4a3a28'), color('#6e5639'), midN).mul(REGION_PALETTE_UNIFORMS.uSoilTint).mul(triSoilDetail)
       groundVegetated.assign(mix(groundVegetated, hillSoil, soilPatch.mul(0.6)))
       groundVegetated.assign(mix(groundVegetated, paddy.color, paddyMask))
       const fieldMask = abs(patchAttr.w).mul(float(1.0).sub(smoothstep(float(0.03), float(0.09), slope)))
@@ -1157,13 +1187,12 @@ export class WorldStreamer {
 
       const col = mix(groundVegetated, snowField, snowM).toVar()
       col.assign(mix(col, graniteCliff, cliffM.mul(0.95)))
-      const farRock = smoothstep(float(0.3), float(0.55), slope.add(ridges.mul(0.2).sub(0.1)).add(macroTone.mul(0.12)))
+      const farRock = smoothstep(float(0.28), float(0.52), slope.add(ridges.mul(0.2).sub(0.1)).add(macroTone.mul(0.12)))
         .mul(midFar)
         .mul(float(1.0).sub(snowM))
-      if (arrays.hasGraniteAlbedo) {
-        const cragAlbedo = texture(albedoArray, worldXZ().mul(FAR_ROCK_SCALE)).depth(graniteLayer).rgb
-        const cragDetail = cragAlbedo.dot(vec3(0.2126, 0.7152, 0.0722)).mul(2.2).clamp(0.6, 1.4)
-        col.assign(mix(col, graniteCliffProc.mul(REGION_PALETTE_UNIFORMS.uRockTint).mul(cragDetail), farRock.mul(0.7)))
+      if (triGraniteRgb) {
+        const cragDetail = triGraniteRgb.dot(vec3(0.2126, 0.7152, 0.0722)).div(float(0.145)).add(triRock.sub(0.5).mul(0.32)).clamp(0.58, 1.44)
+        col.assign(mix(col, graniteCliffProc.mul(REGION_PALETTE_UNIFORMS.uRockTint).mul(cragDetail), farRock.mul(0.72)))
       }
       const shore = shoreGround(col, float(1), slope)
       col.assign(shore.color)
@@ -1206,12 +1235,11 @@ export class WorldStreamer {
         strataGrad.mul(cliffM.mul(0.32)),
         detailNoise.sub(0.5).mul(reliefStrength).add(microFleck.sub(0.5).mul(0.20))
       ).toVar()
-      const rockRelief = triGraniteNorm
-        ? (() => {
-            const rockN = triGraniteNorm.sub(vec3(0.5, 0.5, 0.5)).mul(cliffM.mul(0.62))
-            return vec3(rockN.x, rockN.y.mul(0.6), rockN.z)
-          })()
+      const rockRelief = (triGraniteNormX && triGraniteNormY && triGraniteNormZ
+        ? buildTriplanarNormalDelta(triGraniteNormX, triGraniteNormY, triGraniteNormZ, triW, cliffM.mul(0.76))
         : vec3(0.0, 0.0, 0.0)
+      ).toVar()
+      const planarNMask = float(1.0).sub(smoothstep(float(0.14), float(0.38), slope)).toVar()
       const snowRelief = arrays.hasSnowNormal
         ? (() => {
             const sN = texture(normalRoughArray, snowUv).depth(snowLayer).rgb.sub(vec3(0.5, 0.5, 0.5)).mul(snowM.mul(0.42))
@@ -1222,11 +1250,11 @@ export class WorldStreamer {
         ? (() => {
             const dN = duffNrSample
               .rgb.sub(vec3(0.5, 0.5, 0.5))
-              .mul(float(1.0).sub(snowM).mul(float(1.0).sub(cliffM)).mul(0.38))
+              .mul(float(1.0).sub(snowM).mul(float(1.0).sub(cliffM)).mul(planarNMask).mul(0.38))
             return vec3(dN.x, float(0.0), dN.y)
           })()
         : vec3(0.0, 0.0, 0.0)
-      const nearOpenGround = nearFade.mul(float(1.0).sub(snowM)).mul(float(1.0).sub(cliffM))
+      const nearOpenGround = nearFade.mul(planarNMask).mul(float(1.0).sub(snowM)).mul(float(1.0).sub(cliffM))
       const reliefWorld = normalWorld.add(baseRelief).add(rockRelief).add(snowRelief).add(duffRelief).normalize().toVar()
       const perturbedWorld = (nearScan
         ? mix(reliefWorld, planarXzNormalWorld(nearScan.normalTS, normalWorld, float(1.0)), nearOpenGround).normalize()
@@ -1253,7 +1281,7 @@ export class WorldStreamer {
       if (meadowScan && meadowWide) {
         const grassN = mix(meadowScan.normalTS, meadowWide.normalTS, wideMix)
         const scanN = soilNormalTS ? mix(grassN, soilNormalTS, soilPatch.mul(float(1.0).sub(wideMix)).mul(0.7)).normalize() : grassN
-        farWorld.assign(mix(farWorld, planarXzNormalWorld(scanN, farWorld, float(1.0)), midFar.mul(farReliefFade).mul(float(1.0).sub(snowM)).mul(0.78)).normalize())
+        farWorld.assign(mix(farWorld, planarXzNormalWorld(scanN, farWorld, float(1.0)), midFar.mul(farReliefFade).mul(planarNMask).mul(float(1.0).sub(snowM)).mul(0.78)).normalize())
       }
       const farView = transformNormalByViewMatrix(farWorld, cameraViewMatrix).normalize().toVar()
       // Attenuate high-frequency normal perturbation smoothly across Ring 1/2 to eliminate grazing-angle terrain shimmer

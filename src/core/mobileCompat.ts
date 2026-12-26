@@ -118,6 +118,17 @@ export function resolveKtx2WorkerLimit(opts: {
 }
 
 /**
+ * Desktop WebGPU allows full 16x anisotropic filtering (clamped to renderer capabilities) so grazing
+ * track ballast, roads, and facades stay sharp; mobile / WebGL 2 stays cleanly capped at 8x.
+ */
+export function resolveAnisotropyCap(opts: {
+  viewportWidth: number
+  isWebGPU: boolean
+}): 8 | 16 {
+  return opts.isWebGPU && !isCompactMobileViewport(opts.viewportWidth) ? 16 : 8
+}
+
+/**
  * Choose terrain PBR DataArrayTexture resolution: full 1024 on desktop WebGPU,
  * 512 on mobile or WebGL 2 fallback (4x less CPU+GPU texture memory and 4x faster boot pack).
  */

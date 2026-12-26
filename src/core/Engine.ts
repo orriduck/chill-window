@@ -38,6 +38,7 @@ import type { depthAwareBlur as DepthAwareBlurFn } from 'three/addons/tsl/displa
 import { FrameLimiter, TARGET_FPS } from './FrameLimiter'
 import { computeOptimalDpr } from './renderQuality'
 import {
+  resolveAnisotropyCap,
   resolveKtx2WorkerLimit,
   resolveTerrainArraySize,
   resolveViewportSize,
@@ -52,6 +53,7 @@ import { stripAssetQuery } from './assetVersion'
 import type { ClassMaskResult } from './frameClassMask'
 import { loadSharedPbrLibrary, type PbrMaterialLibrary } from './pbrLibrary'
 import { loadGroundPbrLibrary } from './groundPbr'
+import { setSharedTslNoiseAnisotropy } from './tslNoise'
 import {
   RenderFoundation,
   type RenderFoundationDiagnostics
@@ -954,7 +956,9 @@ export class Engine {
       'Loading 3D assets & WebP PBR library…',
       'ASSET FOUNDRY'
     )
-    const maxAnisotropy = queryRendererMaxAnisotropy(this.renderer)
+    const anisoCap = resolveAnisotropyCap({ viewportWidth: initViewport.width, isWebGPU })
+    const maxAnisotropy = queryRendererMaxAnisotropy(this.renderer, anisoCap)
+    setSharedTslNoiseAnisotropy(maxAnisotropy)
     const ktx2WorkerLimit = resolveKtx2WorkerLimit({
       viewportWidth: initViewport.width,
       isWebGPU
@@ -1539,9 +1543,9 @@ export class Engine {
         aoPass = this.aoFn(scenePassDepth, scenePassNormal, this.cameraRig.camera)
         aoPass.resolutionScale = 0.5
         aoPass.samples.value = 12
-        aoPass.radius.value = 2.4
-        aoPass.thickness.value = 1.8
-        aoPass.scale.value = 1.25
+        aoPass.radius.value = 2.6
+        aoPass.thickness.value = 1.85
+        aoPass.scale.value = 1.42
 
         const aoTex = aoPass.getTextureNode()
         const aoStep = vec2(float(2.0)).div(screenSize)
@@ -1579,7 +1583,7 @@ export class Engine {
           const luma = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722)).toVar()
           // Preserve emissive lamps & specular highlights; keep night shadow floor legible
           const lightPreserve = float(1.0).sub(smoothstep(float(0.65), float(2.2), luma).mul(0.85))
-          const shadowFloor = mix(float(0.26), float(0.42), this.uPostNight)
+          const shadowFloor = mix(float(0.22), float(0.38), this.uPostNight)
           const clampedAo = aoSmoothed.clamp(shadowFloor, float(1.0))
           const occWeight = distFade.mul(lightPreserve).mul(isSky.select(float(0.0), float(1.0)))
           const aoFactor = mix(float(1.0), clampedAo, occWeight)

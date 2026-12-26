@@ -5,7 +5,7 @@ import { tslNoise2D } from '../../core/tslNoise'
 import type { SplineSample } from '../WorldSpline'
 import { mergeStaticMeshesByMaterial } from '../../core/staticMerge'
 import { worldXZ } from '../../core/worldAnchor'
-import { applyWallGroundAndEaveAo, applyWeatherWetnessAlbedo, applyWeatherWetnessRoughness } from '../surfaceShading'
+import { buildWallGroundAndEaveAo, buildWeatherWetnessAlbedo, buildWeatherWetnessRoughness } from '../surfaceShading'
 
 /**
  * Chinese high-speed rail box-girder viaduct (Jiangnan bridge kit): a continuous concrete box girder
@@ -55,20 +55,20 @@ export function createBoxGirderMaterial(uWetness: any = uniform(0.05)): THREE.Me
     const col = mix(color('#c2bfb6'), color('#a19d94'), tone).toVar()
     col.assign(col.mul(float(1).sub(hJoint.max(vJoint).mul(0.09))))
     col.assign(mix(col, color('#7d786e'), streak.mul(0.32)))
-    col.assign(applyWallGroundAndEaveAo(col, {
+    col.assign(buildWallGroundAndEaveAo(col, {
       heightAboveBase: y.max(float(0)),
       normalY: normalWorld.y,
       uWetness,
       tilePitchM: 12.0,
-      baseDarken: 0.24,
-      baseDesat: 0.25,
-      overhangDarken: 0.34,
-      tonalAmp: 0.11
+      baseDarken: 0.34,
+      baseDesat: 0.28,
+      overhangDarken: 0.40,
+      tonalAmp: 0.13
     }))
-    col.assign(applyWeatherWetnessAlbedo(col, {
+    col.assign(buildWeatherWetnessAlbedo(col, {
       uWetness,
       sheenNoise: tone,
-      darkenStrength: 0.26
+      darkenStrength: 0.30
     }))
     col.assign(mix(col, color('#4a463e'), wetBand.mul(0.85)))
     col.assign(mix(col, color('#333a2c'), algae.mul(0.75)))
@@ -77,11 +77,11 @@ export function createBoxGirderMaterial(uWetness: any = uniform(0.05)): THREE.Me
   })()
 
   mat.roughnessNode = Fn(() => {
-    const weatherRough = applyWeatherWetnessRoughness(float(0.88), {
+    const weatherRough = buildWeatherWetnessRoughness(float(0.88), {
       uWetness,
       sheenNoise: tone,
-      wetRoughMin: 0.16,
-      wetRoughMax: 0.30
+      wetRoughMin: 0.14,
+      wetRoughMax: 0.26
     })
     return mix(mix(weatherRough, float(0.22), wetBand), float(0.95), contact)
   })()
