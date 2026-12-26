@@ -183,7 +183,7 @@ If the answer is empty, compare with the satellite picture. Only then write "not
 
 ```sh
 npm run build
-node scripts/ride-sweep.mjs --station <id> --s <route metre of its stop> --from 0 --to <m> --step 50 --near <cover and bridge distances, with commas> --label before
+node scripts/ride-sweep.mjs --station <id> --from 0 --to <m> --step 50 --near <cover and bridge distances, with commas> --label before
 ```
 
 - A terminus has two legs. Sweep the way in too: `--s <route metre of the next arrival> --ranges "-1500--500:50"`. At Zürich the fix of the way out put a ramp of ballast across the way in.

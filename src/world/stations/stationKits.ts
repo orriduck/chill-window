@@ -505,7 +505,7 @@ export function applyStationKitFlatten(y: number, s: number, lateralM: number, t
   const measured = isMeasuredStop(k.id) && terrain?.trackside !== undefined
   const fadesOnLine = isMeasuredStop(k.id) || hasMeasuredSide(k.id, k.along)
   const line = fadesOnLine ? 1 - ease((Math.abs(k.along) - REAL_LINE_FROM_M) / (REAL_LINE_END_M - REAL_LINE_FROM_M)) : 1
-  if (line <= 0) return y
+  if (line <= 0) return besideLine(y, s, k, terrain, lateralM, trackElev, p.y, foot)
   if (terrain && p.fx !== undefined && r < outer) {
     const at = (x: number, z: number) => sampleStationKitTerrain(terrain, x * p.fx! + z * (p.fz ?? 0), x * (p.lx ?? 0) + z * (p.lz ?? 0))
     const rel = at(dx, dz)

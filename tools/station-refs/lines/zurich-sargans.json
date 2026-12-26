@@ -36,7 +36,7 @@
     "source": "swissalti3d",
     "fromM": 900,
     "fadeM": 120,
-    "toM": 13800,
+    "toM": 20600,
     "pitsFromM": 12900,
     "roof": { "fromM": 1190, "toM": 1350, "left": [6.6, 6.6, 6.6, 6.6, 6.6, 6.6], "right": [6.6, 6.6, 6.6, 5.6, 4.4, 4.4] }
   },
@@ -67,6 +67,8 @@
     }
   },
   "towns": {
+    "buildingTags": true,
+    "looks": [[0, "zurichsee"]],
     "fromM": 8400,
     "toM": 84000,
     "farLeftM": 3800,
@@ -81,6 +83,8 @@
     "streetMouths": [[3100, 3300, -8, 4.5]]
   },
   "roads": {
+    "widths": "mapped",
+    "tracksM": 160,
     "fromM": 1700,
     "toM": 90000,
     "reachM": [[10000, 1500], [12000, 700]]

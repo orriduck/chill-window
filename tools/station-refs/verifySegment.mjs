@@ -33,6 +33,8 @@ const MAX_LEVEL_OFFSET_M = 0.6
 const OVERSIZED_FOOTPRINT_M2 = 2_500
 const OVERSIZED_DIM_M = 80
 const OVERSIZED_HEIGHT_M = 35
+/** Farther out a plain box does not show from the seat. */
+const OVERSIZED_WITHIN_M = 600
 const TERRAIN_VOID_M = -150
 const TERRAIN_SPIKE_M = 120
 const MAX_RAIL_GRADE_PER_MILLE = 45
@@ -431,7 +433,7 @@ export async function verifySegment({
         if (((h.flags >> 5) & 3) !== 0) materialTagged++
       }
       const areaM2 = h.lengthM * h.widthM
-      const isOversized = areaM2 >= OVERSIZED_FOOTPRINT_M2 || Math.max(h.lengthM, h.widthM) >= OVERSIZED_DIM_M || h.heightM >= OVERSIZED_HEIGHT_M
+      const isOversized = Math.abs(h.lateralM) <= OVERSIZED_WITHIN_M && (areaM2 >= OVERSIZED_FOOTPRINT_M2 || Math.max(h.lengthM, h.widthM) >= OVERSIZED_DIM_M || h.heightM >= OVERSIZED_HEIGHT_M)
       if (isOversized) {
         const coveredByLandmark = landmarksAll.some(
           (lm) => Math.abs(h.past - lm.pastM) <= lm.excludeAlongHalfM && Math.abs(h.lateralM - lm.lateralM) <= lm.excludeSideHalfM
@@ -453,7 +455,7 @@ export async function verifySegment({
       warnings.push('[environment] towns.ts has no OSM building flags array (buildingTags not baked)')
     }
     if (oversizedCandidates.length > 0) {
-      warnings.push(`[assets] ${oversizedCandidates.length} oversized generic building box(es) in slice (largest: ${oversizedCandidates[0].lengthM}x${oversizedCandidates[0].widthM}x${oversizedCandidates[0].heightM} m at km ${oversizedCandidates[0].km})`)
+      warnings.push(`[assets] ${oversizedCandidates.length} oversized generic building box(es) within ${OVERSIZED_WITHIN_M} m of the line (largest: ${oversizedCandidates[0].lengthM}x${oversizedCandidates[0].widthM}x${oversizedCandidates[0].heightM} m at km ${oversizedCandidates[0].km})`)
     }
     environmentSummary = {
       buildingsTotal: inSlice.length,
@@ -477,6 +479,11 @@ export async function verifySegment({
   const isEstimatedTerrain = !['3dep', 'swissalti3d', 'massgis', '3dep (portland)'].includes(terrainSource)
   if (isEstimatedTerrain) {
     warnings.push(`[terrain] height source "${terrainSource}" is DEM-based (mark estimated in segment card)`)
+  }
+  // The line settings name the source of the crossings. The land beside the line has its own source, in the head of scape.ts.
+  const landSource = /Heights: ([^.]+)\./.exec(scapeMod ? readFileSync(join(root, `${genBase}/scape.ts`), 'utf8').slice(0, 400) : '')?.[1] ?? null
+  if (landSource === 'AWS Terrain Tiles' && !isEstimatedTerrain) {
+    warnings.push(`[terrain] the land of scape.ts comes from ${landSource}: mark it estimated. Only the crossings and the measured strip beside the line use "${terrainSource}"`)
   }
   if (scapeMod?.SCAPE) {
     const s = scapeMod.SCAPE
@@ -561,8 +568,9 @@ export async function verifySegment({
 
     terrainSummary = {
       source: terrainSource,
+      landSource,
       datum: lineCfg.heightDatum ?? 'unspecified',
-      estimated: isEstimatedTerrain,
+      estimated: isEstimatedTerrain || landSource === 'AWS Terrain Tiles',
       rowsInSlice,
       minRelHeightM: Number.isFinite(minRelM) ? round1(minRelM) : null,
       maxRelHeightM: Number.isFinite(maxRelM) ? round1(maxRelM) : null,
@@ -654,7 +662,7 @@ export function formatReportMarkdown(report) {
     lines.push('- Missing `scape.ts` data for this leg.')
   } else {
     const t = lenses.terrain
-    lines.push(`- Source: \`${t.source}\` (datum: ${t.datum}, estimated: ${t.estimated}), rows: ${t.rowsInSlice}, rel height: [${t.minRelHeightM}, ${t.maxRelHeightM}] m, voids: **${t.voidCells}**, cliff spikes: **${t.cliffSpikes}** (max jump ${t.maxHeightJumpM} m), max rail grade: ${t.maxRailGradePerMille} ‰`)
+    lines.push(`- Source: crossings \`${t.source}\`, land \`${t.landSource}\` (datum: ${t.datum}, estimated: ${t.estimated}), rows: ${t.rowsInSlice}, rel height: [${t.minRelHeightM}, ${t.maxRelHeightM}] m, voids: **${t.voidCells}**, cliff spikes: **${t.cliffSpikes}** (max jump ${t.maxHeightJumpM} m), max rail grade: ${t.maxRailGradePerMille} ‰`)
   }
 
   if (report.defects.length) {

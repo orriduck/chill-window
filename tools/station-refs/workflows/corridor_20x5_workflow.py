@@ -83,8 +83,12 @@ GPU_VERIFY_SCHEMA: dict[str, Any] = {
 
 
 def repo_root() -> Path:
-    """Resolve repository root from this file's location."""
-    return Path(__file__).resolve().parents[3]
+    """Resolve repository root from this file's location, or from the working directory when the source runs through `exec`."""
+    here = globals().get("__file__")
+    if here and Path(here).name == "corridor_20x5_workflow.py":
+        return Path(here).resolve().parents[3]
+    proc = subprocess.run(["git", "rev-parse", "--show-toplevel"], check=True, capture_output=True, text=True)
+    return Path(proc.stdout.strip())
 
 
 def load_segment_plan(
@@ -212,7 +216,8 @@ def build_gpu_verify_prompt(seg: dict[str, Any], refine_res: dict[str, Any]) -> 
     return "\n".join(
         [
             f"GPU dual-light verification for segment {seg['id']} on branch `{refine_res['branch']}`.",
-            f"Acquire `{GPU_LOCK_PATH}` before launching any WebGPU browser and release it on exit.",
+            f"Start every WebGPU browser through `/usr/bin/lockf -k -t 900 {GPU_LOCK_PATH} <command>`. "
+            "The lock file always exists: never test for it, and never delete it.",
             "Build `dist/` (`npm run build`), then capture noon (`--hour 13`) and low-sun (`--hour 17.8`) "
             f"views across {m0}..{m1} m into `/tmp/{seg['id']}-verify/` (never commit screenshots).",
             "For Boston-Brunswick branch legs, use `suspects.mjs --line <from> --at KM,0 --sheet /tmp/...`.",

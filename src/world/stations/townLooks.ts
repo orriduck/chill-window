@@ -21,6 +21,13 @@ export const TOWN_LOOKS = {
     roofs: photo(0x7f3527, 0x8a3e2d, 0x71301f, 0x94482f, 0x693527, 0x5b4238),
     hipped: 0.06, flat: 0.05, flatRoofs: GRAVEL, timber: TIMBER, alpine: { rise: 0.45, eavesM: 1, across: 0.4, timberGables: 0.45, balcony: 0.4 }
   },
+  /** Left shore of Lake Zürich. Of the 481 tagged roofs within 600 m of km 8.3 to 20.5, 38 % are flat, and 13 % of the pitched ones have a hip. Colours are estimated from satellite pictures and cab views. */
+  zurichsee: {
+    walls: photo(0xf4f1e8, 0xefe8d6, 0xe9dcc0, 0xebe0c8, 0xf5f3ee, 0xd9d3c6, 0xdcc8a8, 0xcfcac0),
+    industrialWalls: photo(0xd2d2cc, 0xc6cacb, 0xb7bcbf, 0xe3e0d4, 0xcfcac0),
+    roofs: photo(0x7a3f30, 0x86493a, 0x6b3a2e, 0x8f5443, 0x5a4a42, 0x5a5957),
+    hipped: 0.13, flat: 0.38, flatRoofs: GRAVEL, timber: TIMBER
+  },
   /** Northeast Corridor urban approaches (NYC, New Haven, Providence, Boston): red brick, brownstone, limestone and muted concrete under dark shingle or flat tar roofs. Estimated from cab views. */
   nec_metro: {
     walls: photo(0x8e4236, 0x9c503f, 0x7c392f, 0x8a6958, 0x9b7c68, 0xb5b2ac, 0x9e9fa2, 0xc7c4bc, 0xaba8a0, 0x8c9398),
