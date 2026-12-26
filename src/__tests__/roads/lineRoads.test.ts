@@ -324,4 +324,10 @@ it('flattens skewed interstate overbridge approaches (syr-km233 I-90) and anchor
   for (let i = 0; i + 1 < rampRows.length; i += 2) {
     expect(Math.abs(rampRows[i] - rampRows[i + 1])).toBeLessThanOrEqual(0.5)
   }
+
+  // Ramp overlapping a cls 0 overbridge Crossing must report inside-other-highway so no mid-lane merge guardrail spawns.
+  const syrLayout = prepareRoadTileLayout([], world, () => 0, i90, () => 0)
+  const overMid = i90[1].points[i90[1].mid]
+  expect(syrLayout.isInsideOtherHighway(ramp, overMid.past, overMid.lat, overMid.h)).toBe(true)
+  expect(syrLayout.isInsideOtherHighway(ramp, overMid.past, overMid.lat + 40, overMid.h)).toBe(false)
 })

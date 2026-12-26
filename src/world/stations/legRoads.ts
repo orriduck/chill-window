@@ -260,17 +260,22 @@ export function prepareRoadTileLayout(
   const seen = new Set<string>(), joints = new Set<string>(), pointKey = (p: TownRoad['points'][number]) => `${p[0]},${p[1]}`
   for (const road of roads) for (const key of new Set(road.points.map(pointKey))) (seen.has(key) ? joints : seen).add(key)
   const crossingSegs: CrossingSeg[] = []
+  const overCrossingSegs: CrossingSeg[] = []
   if (crossings && railY) {
     for (const c of crossings) {
-      if (c.kind === 'over') continue
       for (let i = 1; i < c.points.length; i++) {
         const p0 = c.points[i - 1], p1 = c.points[i]
         const w0 = world(p0.past, p0.lat), w1 = world(p1.past, p1.lat)
-        crossingSegs.push({
+        const seg: CrossingSeg = {
           ax: w0.x, az: w0.z, bx: w1.x, bz: w1.z,
           yA: railY(p0.past) + p0.h, yB: railY(p1.past) + p1.h,
           halfM: c.halfM, water: c.kind === 'water'
-        })
+        }
+        if (c.kind === 'over') {
+          if (c.cls <= 1) overCrossingSegs.push(seg)
+        } else {
+          crossingSegs.push(seg)
+        }
       }
     }
   }
@@ -603,17 +608,26 @@ export function prepareRoadTileLayout(
     },
     isInsideOtherHighway(road, x, z, y) {
       if (road.cls !== 5 || !road.oneway) return false
+      for (const cs of overCrossingSegs) {
+        const dx = cs.bx - cs.ax, dz = cs.bz - cs.az, len2 = dx * dx + dz * dz
+        const t = len2 > 1e-6 ? Math.max(0, Math.min(1, ((x - cs.ax) * dx + (z - cs.az) * dz) / len2)) : 0
+        const d = Math.hypot(x - (cs.ax + dx * t), z - (cs.az + dz * t))
+        if (d <= cs.halfM + 1.0) {
+          const otherY = cs.yA + (cs.yB - cs.yA) * t
+          if (Math.abs(otherY - y) < 3.5) return true
+        }
+      }
       for (const inf of infos) {
         if (inf.road === road || inf.road.cls > 1) continue
         const wp = widths.get(inf.road)
         const maxH = wp ? Math.max(wp.leftMid, wp.rightMid) : inf.road.halfM
-        const reach = maxH + 0.55
+        const reach = maxH + 0.85
         if (x < inf.minX - reach || x > inf.maxX + reach || z < inf.minZ - reach || z > inf.maxZ + reach) continue
         const cp = closestPointOnPolyline(inf.pts, inf.dists, x, z)
         if (cp.dist > reach) continue
         const otherBridge = bridges.get(inf.road)
         const otherY = otherBridge ? evalBridgeProfile(otherBridge, cp.along) : ground(cp.qx, cp.qz)
-        if (otherY !== null && Number.isFinite(otherY) && Math.abs(otherY - y) < 2.0) return true
+        if (otherY !== null && Number.isFinite(otherY) && Math.abs(otherY - y) < 3.0) return true
       }
       return false
     },
