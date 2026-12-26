@@ -5,7 +5,7 @@
  * Encodes PNG/WebP source textures into GPU-compressed Basis Universal KTX2 textures with
  * full baked mipmap chains (`--genmipmap`, top-down rows matching Three.js `flipY = false`):
  *   - High-detail close-up interior normal maps (`kvadrat-wool`, `sbb-dotted-fabric`,
- *     `perforated-ceiling`, `scandi-oak`, `smoked-walnut`): linear UASTC q=2 + RDO 2.5 + Zstd 19.
+ *     `perforated-ceiling`): linear UASTC q=2 + RDO 2.5 + Zstd 19.
  *   - Alpha-cutout foliage albedos (`foliage_*_albedo`): sRGB UASTC q=2 + RDO 2.0 + Zstd 19.
  *   - Other normal maps: linear ETC1S clevel=3 qlevel=255 (matches `public/textures/ground/*_normal.ktx2`).
  *   - Roughness maps: linear ETC1S clevel=3 qlevel=160 (45+ dB PSNR on scalar roughness).
