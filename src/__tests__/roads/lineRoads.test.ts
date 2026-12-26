@@ -15,7 +15,7 @@ import { APARTMENT_VARIANTS, EDGE_RIB_CODE, EDGE_STONE_CODE, FACADE_STYLES, SURF
 import { TOWN_LOOKS } from '../../world/stations/townLooks'
 import { getStationIndexById } from '../../world/GlobalRailNetwork'
 import { evaluateElevation, getSegmentLevelCrossingS } from '../../world/WorldSpline'
-import { decodeTowns } from '../../world/stations/LegTowns'
+import { decodeTowns, resolveHouseStreetOverlaps, type TownHouse } from '../../world/stations/LegTowns'
 
 const PORTAL_M = 6
 const PASSAGE_M = 50
@@ -330,4 +330,67 @@ it('flattens skewed interstate overbridge approaches (syr-km233 I-90) and anchor
   const overMid = i90[1].points[i90[1].mid]
   expect(syrLayout.isInsideOtherHighway(ramp, overMid.past, overMid.lat, overMid.h)).toBe(true)
   expect(syrLayout.isInsideOtherHighway(ramp, overMid.past, overMid.lat + 40, overMid.h)).toBe(false)
+})
+
+it('resolves US house-on-street bounding-box overlaps without deleting buildings', () => {
+  const houses: TownHouse[] = [
+    // Oversized 60x26 m warehouse whose inner edge (lat 27..53) overlaps a cls 6 street running at lat = 29 (halfM 2.75).
+    { past: 100, lateralM: 40, turn: 0, lengthM: 60, widthM: 26, heightM: 8 },
+    // Compact 10x8 m house grazed by a street -> nudged at full size rather than deleted.
+    { past: 200, lateralM: 35, turn: 0, lengthM: 10, widthM: 8, heightM: 6 },
+    // Sandwiched building between two close parallel streets -> clamped to >= 4 m, never deleted.
+    { past: 300, lateralM: 40, turn: 0, lengthM: 12, widthM: 10, heightM: 6 }
+  ]
+  const roads: TownRoad[] = [
+    { cls: 6, oneway: false, halfM: 2.75, points: [[60, 29], [140, 29]], from: 60, to: 140 },
+    { cls: 6, oneway: false, halfM: 2.75, points: [[180, 32], [220, 32]], from: 180, to: 220 },
+    { cls: 6, oneway: false, halfM: 2.75, points: [[280, 36.5], [320, 36.5]], from: 280, to: 320 },
+    { cls: 6, oneway: false, halfM: 2.75, points: [[280, 43.5], [320, 43.5]], from: 280, to: 320 }
+  ]
+  const adjusted = resolveHouseStreetOverlaps(houses, roads)
+  expect(adjusted).toBe(3)
+  expect(houses).toHaveLength(3)
+  // Large warehouse trimmed cleanly clear of street at lat 29 + 2.75 = 31.75 m.
+  expect(houses[0].lateralM - houses[0].widthM * 0.5).toBeGreaterThanOrEqual(31.75)
+  expect(houses[0].lengthM).toBe(60)
+  // Compact house nudged away from track at full 10x8 m size.
+  expect(houses[1].lengthM).toBe(10)
+  expect(houses[1].widthM).toBe(8)
+  expect(houses[1].lateralM - houses[1].widthM * 0.5).toBeGreaterThanOrEqual(34.75)
+  // Sandwiched building kept alive at >= 4 m minimum size.
+  expect(houses[2].lengthM).toBeGreaterThanOrEqual(4)
+  expect(houses[2].widthM).toBeGreaterThanOrEqual(4)
+})
+
+it('anchors short steep-valley road-bridge abutments at grounded bank ends instead of mid-span', () => {
+  const world = (past: number, lat: number) => ({ x: lat, z: past })
+  // Steep V-notch: banks at x = -11 (y = 20) and x = +10.5 (y = 29), plunging to y = 14 at center.
+  const ground = (x: number, _z: number) => {
+    if (x <= -10) return 20
+    if (x >= 9.5) return 29
+    return 14
+  }
+  const bridge: TownRoad = { cls: 6, oneway: false, bridge: true, halfM: 2.75, points: [[0, 10.5], [0, -11]], from: 0, to: 0 }
+  const layout = prepareRoadTileLayout([bridge], world, ground)
+  const acc = newAcc()
+  buildTownRoad(acc, bridge, world, ground, { x: 0, y: 0, z: 0 }, -Infinity, undefined, layout)
+  // Tall vertical abutment faces (EDGE_CONCRETE_CODE) must sit near the outer banks (|x| >= 8.5), not mid-notch.
+  const concreteCode = 13 / 255
+  const abutCenters: number[] = []
+  for (let i = 0; i < acc.idx.length; i += 6) {
+    const i0 = acc.idx[i]
+    if (Math.abs(acc.tint[i0 * 4 + 3] - concreteCode) > 0.002) continue
+    const xs: number[] = [], ys: number[] = []
+    for (let k = 0; k < 6; k++) {
+      const vi = acc.idx[i + k]
+      xs.push(acc.pos[vi * 3])
+      ys.push(acc.pos[vi * 3 + 1])
+    }
+    const spanY = Math.max(...ys) - Math.min(...ys)
+    const spanX = Math.max(...xs) - Math.min(...xs)
+    if (spanY > 3.5 && spanX < 5) abutCenters.push((Math.min(...xs) + Math.max(...xs)) * 0.5)
+  }
+  for (const cx of abutCenters) {
+    expect(Math.abs(cx)).toBeGreaterThanOrEqual(8.5)
+  }
 })

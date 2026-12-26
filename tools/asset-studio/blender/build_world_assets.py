@@ -1368,15 +1368,18 @@ def build_tunnel_portal(out_dir):
     stone = mats['stone_ashlar']
     snow = mats['roof_snow']
 
-    arch_r = 3.60
-    arch_cy = 2.65
+    arch_r = 3.36
+    arch_cy = 2.40
     wall_half_w = 6.8
     wall_bot = -2.2
     wall_top = 8.05
     wall_depth = 2.15
-    arch_segs = 20
+    back_d = -1.85
+    arch_segs = 24
 
     # 1. Single watertight extruded headwall around the smooth semicircular arch bore (zero box gaps!)
+    # Scaled by (1.62, 1.14, 1.0) in WorldStructures.ts -> opening ±5.44 m wide x 6.57 m tall, tucked cleanly
+    # inside the ±5.55 m x 6.80 m dark rock bore vault with back_d extending -1.85 m into the bore to seal curves.
     bm = bmesh.new()
     half_d = wall_depth * 0.5
     # Build outer rectangular boundary + semicircular arch opening as radial strip quads for clean topology.
@@ -1398,8 +1401,8 @@ def build_tunnel_portal(out_dir):
         oy = arch_cy + dy * t_hit
         front_inner.append(bm.verts.new((ix, iy, half_d)))
         front_outer.append(bm.verts.new((ox, oy, half_d)))
-        back_inner.append(bm.verts.new((ix, iy, -half_d)))
-        back_outer.append(bm.verts.new((ox, oy, -half_d)))
+        back_inner.append(bm.verts.new((ix, iy, back_d)))
+        back_outer.append(bm.verts.new((ox, oy, back_d)))
 
     for i in range(arch_segs):
         bm.faces.new((front_inner[i], front_outer[i], front_outer[i + 1], front_inner[i + 1]))
@@ -1416,19 +1419,21 @@ def build_tunnel_portal(out_dir):
     pier_h = arch_cy - wall_bot
     pier_cy = wall_bot + pier_h * 0.5
     pier_w = wall_half_w - arch_r
+    pier_d = half_d - back_d
+    pier_cz = (half_d + back_d) * 0.5
     for s in (-1, 1):
-        add_box(f'tp_pier_{s:+.0f}', (pier_w, pier_h, wall_depth), (s * (arch_r + pier_w * 0.5), pier_cy, 0), material=stone, parent=root, bevel=0.02, bevel_segments=1, uv_scale=0.35, smooth=False)
+        add_box(f'tp_pier_{s:+.0f}', (pier_w, pier_h, pier_d), (s * (arch_r + pier_w * 0.5), pier_cy, pier_cz), material=stone, parent=root, bevel=0.02, bevel_segments=1, uv_scale=0.35, smooth=False)
         # Deeply grounded flared wing buttresses anchoring cleanly into steep rock-cut slopes
         add_box(f'tp_wing_{s:+.0f}', (4.2, 7.6, 1.55), (s * 7.6, 1.6, 0.95), (0, -s * 0.32, 0), material=stone, parent=root, bevel=0.02, bevel_segments=1, uv_scale=0.35, smooth=False)
         add_box(f'tp_wing_cap_{s:+.0f}', (4.35, 0.30, 1.72), (s * 7.6, 5.45, 0.95), (0, -s * 0.32, 0), material=snow, parent=root, bevel=0.04, bevel_segments=1)
 
     # Stepped dressed ashlar cornice parapet + winter-only snow cap
-    add_box('tp_cornice', (wall_half_w * 2.0 + 0.7, 0.48, wall_depth + 0.42), (0, wall_top + 0.22, 0), material=stone, parent=root, bevel=0.02, bevel_segments=1, uv_scale=0.35, smooth=False)
-    add_box('tp_snow_top', (wall_half_w * 2.0 + 0.5, 0.42, wall_depth + 0.25), (0, wall_top + 0.62, 0), material=snow, parent=root, bevel=0.05, bevel_segments=1)
+    add_box('tp_cornice', (wall_half_w * 2.0 + 0.7, 0.48, pier_d + 0.42), (0, wall_top + 0.22, pier_cz), material=stone, parent=root, bevel=0.02, bevel_segments=1, uv_scale=0.35, smooth=False)
+    add_box('tp_snow_top', (wall_half_w * 2.0 + 0.5, 0.42, pier_d + 0.25), (0, wall_top + 0.62, pier_cz), material=snow, parent=root, bevel=0.05, bevel_segments=1)
 
-    # 2. Continuous interlocking radial arch ring (zero gaps between voussoirs!) + sculpted central keystone
+    # 2. Continuous interlocking radial arch ring proud of headwall front face (zero Z-fighting on intrados!) + sculpted keystone
     n_vous = 19
-    vous_r = arch_r + 0.32
+    vous_r = arch_r + 0.38
     arc_step = (math.pi * vous_r) / (n_vous - 1)
     for i in range(n_vous):
         t = i / (n_vous - 1)
@@ -1437,10 +1442,12 @@ def build_tunnel_portal(out_dir):
         r_here = vous_r + (0.09 if is_key else 0.0)
         vx = math.cos(ang) * r_here
         vy = arch_cy + math.sin(ang) * r_here
-        rad_thick = 0.84 if is_key else 0.64
+        rad_thick = 0.80 if is_key else 0.62
         tang_wide = arc_step * (1.28 if is_key else 1.18)
-        depth_v = wall_depth + (0.38 if is_key else 0.24)
-        add_box(f'tp_vous_{i}', (rad_thick, tang_wide, depth_v), (vx, vy, 0), (0, 0, ang), material=stone, parent=root, bevel=0.015, bevel_segments=1, uv_scale=0.35, smooth=False)
+        front_v = half_d + (0.24 if is_key else 0.16)
+        back_v = half_d - 0.08
+        depth_v = front_v - back_v
+        add_box(f'tp_vous_{i}', (rad_thick, tang_wide, depth_v), (vx, vy, (front_v + back_v) * 0.5), (0, 0, ang), material=stone, parent=root, bevel=0.015, bevel_segments=1, uv_scale=0.35, smooth=False)
 
     export_glb(os.path.join(out_dir, 'world', 'tunnel-portal.glb'))
 

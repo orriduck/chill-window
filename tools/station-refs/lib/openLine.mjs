@@ -185,7 +185,7 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
     land(start)
     const tile = towns.start(k, baseS)
     while (tile.job && !tile.job.next().done);
-    const meshes = tile.group.children.filter((c) => c.geometry), at = tile.anchor
+    const meshes = tile.group.children.filter((c) => c.geometry && c.geometry.index && !c.isInstancedMesh), at = tile.anchor
     clearance(start, meshes, at)
     const roadMesh = meshes.find((c) => c.name.startsWith('LegRoads'))
     const drawn = roadMesh ? pavement(roadMesh, at, ground) : null
