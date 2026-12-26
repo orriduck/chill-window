@@ -48,6 +48,7 @@
     "toM": 126400,
     "farLeftM": 850,
     "farRightM": 850,
+    "buildingTags": true,
     "looks": [[0, "new_england"]],
     "riversFromM": 10500,
     "riversToM": 117900,
@@ -68,6 +69,7 @@
     "over": [[2100, 126400]],
     "under": [[2100, 126400]],
     "subways": [],
+    "gradeSeparatedRoadsOnly": true,
     "mappedRiverBridges": true,
     "trackSpacingM": 4.2
   },
@@ -76,6 +78,7 @@
     "toM": 126400,
     "widths": "mapped",
     "tracksM": 150,
+    "skipDriveways": true,
     "reachM": [[0, 500], [126400, 500]]
   }
 }
