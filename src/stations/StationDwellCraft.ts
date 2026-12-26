@@ -424,7 +424,7 @@ export function resolvePlatformPidSpec(desc: StationDescriptor, localSolarTime =
     const isPenn = desc.stationId === 'new-york-penn'
     const isDowneaster = desc.stationId === 'portland-me' || desc.stationId === 'freeport' || desc.stationId === 'brunswick'
     const isNec = isBoston || isPenn || desc.stationId === 'providence' || desc.stationId === 'new-haven-union'
-    const isLakeShoreOnly = desc.stationId === 'south-bend' || desc.stationId === 'toledo' || desc.stationId === 'cleveland' || desc.stationId === 'erie'
+    const isLakeShoreOnly = desc.stationId === 'chicago-union' || desc.stationId === 'south-bend' || desc.stationId === 'toledo' || desc.stationId === 'cleveland' || desc.stationId === 'erie'
     const isMta = desc.stationId === 'poughkeepsie' || desc.stationId === 'new-haven-union'
     const trackLabel = isBoston ? 'Track 4' : isPenn ? 'Track 9' : 'Track 1'
     const svc1 = isDowneaster ? 'DWN' : isNec ? 'ACELA' : isLakeShoreOnly ? 'LSL' : 'EMP'

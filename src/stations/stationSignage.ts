@@ -106,6 +106,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'photo',
     note: 'ÖBB blue board with thin horizontal white divider, centered "Salzburg Hbf." and lower "← Südtiroler Platz" + Bahnsteig 4/5.'
   },
+  'chicago-union': {
+    id: 'chicago-union',
+    style: 'amtrak-nec',
+    primary: 'Chicago, IL',
+    secondary: 'UNION STATION · AMTRAK',
+    trackTag: 'TRACK 1 / 2',
+    wayfinding: 'LAKE SHORE LIMITED · SOUTH BEND · NEW YORK',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Chicago_(ILL)_Union_Station_1925,_South_Canal_St._(4788473859).jpg',
+    verified: 'photo',
+    note: 'Amtrak royal-blue/white "Chicago · Union Station" hanging nameplates paired with the 1925 Graham, Anderson, Probst & White Beaux-Arts Bedford limestone headhouse and Great Hall clerestory.'
+  },
   'south-bend': {
     id: 'south-bend',
     style: 'amtrak-nec',

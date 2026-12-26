@@ -2,7 +2,7 @@
   "from": "chicago-union",
   "to": "south-bend",
   "legM": 135005,
-  "startLiftM": 181.0,
+  "startLiftM": 176.6589,
   "epsg": 32616,
   "heightDatum": "AWS Terrain Tiles, relative relief only",
   "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
@@ -69,8 +69,8 @@
     }
   },
   "crossings": {
-    "source": "3dep",
-    "groundCredit": "USGS 3DEP 1 m, NAVD88",
+    "source": "terrarium",
+    "groundCredit": "AWS Terrain Tiles, relative relief only",
     "over": [[2100, 132400]],
     "under": [[2100, 132400]],
     "subways": [],

@@ -49,6 +49,25 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     landmarks: () => import('./buffalo-rochester/landmarks').then((m) => m.LANDMARKS)
   },
   {
+    id: 'chicago-south-bend',
+    from: 'chicago-union',
+    to: 'south-bend',
+    openSide: 0,
+    leadM: 0,
+    legM: 135005,
+    startLiftM: 176.6589,
+    loadProfile: () => import('./chicago-south-bend/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    arrive: { surveyM: 135005, fitM: [10000,125000], easeOutM: 0 },
+    scapeToM: 133400,
+    loadScape: () => import('./chicago-south-bend/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),
+    loadCrossings: () => import('./chicago-south-bend/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./chicago-south-bend/rivers').then((m) => m.RIVERS),
+    towns: () => import('./chicago-south-bend/towns').then((m) => m.TOWNS),
+    looks: [[0,"new_england"]],
+    roads: () => import('./chicago-south-bend/roads').then((m) => m.ROADS),
+    landmarks: () => import('./chicago-south-bend/landmarks').then((m) => m.LANDMARKS)
+  },
+  {
     id: 'cleveland-erie',
     from: 'cleveland',
     to: 'erie',
