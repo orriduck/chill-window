@@ -103,6 +103,7 @@ npm run test:areas
 **Screenshot & 4-Quadrant Full-Frame Visual Gate:**
 - Run `node tools/station-refs/verifyPass1.mjs --leg <line> --strict` first so config flags, hero GLB material bindings, station bearings, bidirectional urban tunnel covers, DEM voids, lazy imports, and windowed suspects (`0–5 km`, last `5 km`, landmark `±1 km`) are verified in code.
 - Capture **departure 2-min (`0..+2.5 km`)**, **arrival 2-min (`-2.5..0 km`)**, and **every landmark bridge (`±1 km`)** across `13:00` midday, `18:36` golden hour (`--hour 18.6` / `17.8`), `21:18` dusk/night, and seated `WINDOW` view with `0` console/page errors, always waiting for `kit.reveal >= 0.99`.
+- Never validate with exterior stills alone: also capture **moving `INTERIOR` / seated `WINDOW` progression** through the dep/arr 2-min windows, landmark bridges, and `cls <= 1` highway crossings — checking pop-ins, window shadows/spills, eye-height clipping/floating, and smooth motion.
 - Save all imagery strictly under `/tmp/<task>/` (never `brain/` or git). Scan **all 4 quadrants + frame edges** (never the center hero alone): any broken/cut-off street, floating slab/pier, water/track clipping, or stretched UV anywhere in frame is a hard blocker — **never mark `PASS (non-blocking)`**.
 - Report exact before/after inspector counts, `verifyPass1.mjs` readiness table, and visual findings directly in chat and the PR body.
 
