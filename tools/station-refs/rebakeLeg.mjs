@@ -66,7 +66,7 @@ function run(label, command, ...argv) {
     })
   })
 }
-const python = (label, script, ...argv) => run(label, 'uv', 'run', '--with', 'pyproj', ...(script === 'legcrossings.py' || script === 'trackside.py' ? [] : ['--with', 'numpy', '--with', 'pillow', 'python']), `tools/station-refs/${script}`, line, rail, ...argv)
+const python = (label, script, ...argv) => run(label, 'uv', 'run', '--with', 'pyproj', '--with', 'pillow', ...(script === 'legcrossings.py' || script === 'trackside.py' ? [] : ['--with', 'numpy', 'python']), `tools/station-refs/${script}`, line, rail, ...argv)
 
 const wanted = Object.entries(FILES).filter(([name, [, , readers]]) => readers.some((s) => steps.includes(s)) && (name !== 'rivers' || config.towns?.rivers))
 const missing = wanted.filter(([name]) => !args.includes('--keep') || !existsSync(file(name)))

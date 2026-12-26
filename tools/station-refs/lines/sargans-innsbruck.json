@@ -71,6 +71,7 @@
     "lazy": true
   },
   "towns": {
+    "buildingTags": true,
     "fromM": 8400,
     "toM": 181750,
     "farLeftM": 2200,
@@ -116,14 +117,18 @@
   "crossings": {
     "source": "terrarium",
     "groundCredit": "AWS Terrain Tiles, clearance under a bridge estimated",
-    "over": [],
+    "over": [[2100, 181600]],
     "under": [[2100, 181600]],
     "subways": [],
-    "lineBridgesOnly": true,
+    "gradeSeparatedRoadsOnly": true,
     "mappedRiverBridges": true,
     "underM": { "street": 5.7, "lane": 4.8, "path": 3.4, "water": 3 }
   },
   "roads": {
+    "widths": "mapped",
+    "hardShoulders": true,
+    "skipDeadEndService": true,
+    "tracksM": 160,
     "fromM": 1700,
     "toM": 188450,
     "reachM": [

@@ -184,7 +184,7 @@ def main(name, profile, roads):
     reach = np.interp(at, *zip(*cfg["reachM"]))
 
     skip_service = SERVICE_SKIP | (DRIVEWAY_SKIP if cfg.get("skipDriveways") else set())
-    separated_motorway = bool(line.get("crossings", {}).get("gradeSeparatedRoadsOnly"))
+    separated_motorway = bool(line.get("crossings", {}).get("gradeSeparatedRoadsOnly")) and not cfg.get("hardShoulders")
     ways, seen, crossings = [], set(), []
     for row in open(roads):
         f = json.loads(row.lstrip("\x1e"))
