@@ -527,7 +527,13 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
         const waterY = lake != null ? evaluateElevation(legScapeStopS(ev.nearestS)) + lake : null
         if (legScapeCover(ev.nearestS, ev.lateralM)?.lake) return true
         if (waterY != null && typeof ev.height === 'number' && ev.height < waterY + 0.5) return true
-        return legScapeShare(ev.nearestS) > 0.5 && Math.abs(alongFromStop(ev.nearestS, stopS)) > radiusM + 2_000
+        if (legScapeShare(ev.nearestS) > 0.5) {
+          const along = Math.abs(alongFromStop(ev.nearestS, stopS))
+          if (along > radiusM + 2_000) return true
+          // Beyond the station's 2 km inner kit, yield the near-track corridor (±200 m) to the open leg's own roads, overbridges and towns.
+          if (along > 2_000 && Math.abs(ev.lateralM) < 200) return true
+        }
+        return false
       })
     },
     line(along: number) {

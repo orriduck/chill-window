@@ -101,6 +101,14 @@ const LEGS = {
       'calumet-river-lift-bridge',
     ],
   },
+  'galesburg-chicago-union': {
+    script: 'tools/asset-studio/blender/landmarks/galesburg_chicago_union_landmarks.py',
+    names: [
+      'big-bureau-creek-viaduct',
+      'fox-river-aurora-bridge',
+      'des-plaines-river-bridge',
+    ],
+  },
 }
 const spec = LEGS[leg]
 if (!spec) throw new Error(`Unknown leg: ${leg}`)

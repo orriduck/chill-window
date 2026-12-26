@@ -106,6 +106,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'photo',
     note: 'ÖBB blue board with thin horizontal white divider, centered "Salzburg Hbf." and lower "← Südtiroler Platz" + Bahnsteig 4/5.'
   },
+  'galesburg': {
+    id: 'galesburg',
+    style: 'amtrak-nec',
+    primary: 'Galesburg, IL',
+    secondary: 'GALESBURG · AMTRAK',
+    trackTag: 'TRACK 1 / 2',
+    wayfinding: 'CALIFORNIA ZEPHYR · NAPERVILLE · CHICAGO',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:GalesburgStation3.JPG',
+    verified: 'photo',
+    note: 'Amtrak "Galesburg, IL" platform boards and trackside gable nameplate paired with the 1984/2015 Purington brick-wainscot and steep-gable Galesburg Amtrak depot.'
+  },
   'chicago-union': {
     id: 'chicago-union',
     style: 'amtrak-nec',

@@ -164,4 +164,16 @@ describe('measured land beside the open line Zürich-Sargans', () => {
     // Midtown skyline tower (d[92]) stays on Manhattan.
     expect(placer.farBlocked!(...toLocal(47, 2039), Math.hypot(47, 2039))).toBe(false)
   })
+
+  it('drops Ring C/D station fillers beyond 2 km that land inside an open leg near-track corridor', () => {
+    const chiS = getStationStopS(getStationIndexById('chicago-union'))
+    const { spline, surface } = ground(chiS)
+    const anchor = spline.sampleLocal(chiS).worldPos.clone()
+    const placer = makePlacer(spline, surface, chiS, anchor)
+    const toLocal = (along: number, left: number) => [placer.fx * along + placer.lx * left, placer.fz * along + placer.lz * left] as const
+    // Streeterville tower at (-2302, +1029) in chicago-union kit frame lands right on the Dan Ryan overpass of galesburg-chicago-union (km 258.55).
+    expect(placer.farBlocked!(...toLocal(-2302, 1029), Math.hypot(-2302, 1029))).toBe(true)
+    // Farther downtown Chicago skyline tower off the open-line corridor stays visible.
+    expect(placer.farBlocked!(...toLocal(-2273, 1450), Math.hypot(-2273, 1450))).toBe(false)
+  })
 })

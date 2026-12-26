@@ -6,6 +6,7 @@
   "chicago-union": [["step",1975,113],["hole",1037,79]],
   "edirne": [["hole",-368,-21]],
   "eskisehir": [["hole",-342,-12]],
+  "galesburg": [["step",1096,11],["step",1107,-12]],
   "innsbruck-hbf": [["step",-1045,389],["step",-1248,1155],["step",-347,-7],["step",-515,-54],["step",-1013,485],["step",-1012,458],["step",127,-56],["hole",-373,-9],["in the ground",-802,-194]],
   "kars": [["hole",138,15]],
   "nis": [["hole",-237,-20],["hole",342,5]],

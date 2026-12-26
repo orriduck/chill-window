@@ -114,6 +114,25 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     legM: 13854
   },
   {
+    id: 'galesburg-chicago-union',
+    from: 'galesburg',
+    to: 'chicago-union',
+    openSide: 0,
+    leadM: 0,
+    legM: 261096,
+    startLiftM: 234.5289,
+    loadProfile: () => import('./galesburg-chicago-union/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    arrive: { surveyM: 261096, fitM: [12000,246000], easeOutM: 0 },
+    scapeToM: 259500,
+    loadScape: () => import('./galesburg-chicago-union/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),
+    loadCrossings: () => import('./galesburg-chicago-union/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./galesburg-chicago-union/rivers').then((m) => m.RIVERS),
+    towns: () => import('./galesburg-chicago-union/towns').then((m) => m.TOWNS),
+    looks: [[0,"new_england"],[235000,"nec_metro"]],
+    roads: () => import('./galesburg-chicago-union/roads').then((m) => m.ROADS),
+    landmarks: () => import('./galesburg-chicago-union/landmarks').then((m) => m.LANDMARKS)
+  },
+  {
     id: 'innsbruck-salzburg',
     from: 'innsbruck-hbf',
     to: 'salzburg-hbf',
