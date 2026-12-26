@@ -44,7 +44,8 @@ State on 2026-12-23. The method is in the [`area-design`](../../../.agents/skill
 - The smooth grey hill over the tunnel mouth at km 91.1 to 91.3 of the real line, and its grey side toward the valley. It is the general tunnel hill, not the measured land. A wider blend between the two changed nothing.
 - Far steep faces, also in the Trisanna gorge, show the plain grey rock surface.
 - Wiesberg castle beside the Trisanna bridge. It is a plain house today.
-- A road bridge over the line is not drawn: the street stops at the bed. It needs fine ground tiles for `legcrossings.py`.
+- The motorways A13, A14, S16 and A12 beside the line follow the map with even grades, tunnel mouths, medians, guard rails, noise walls and exit signs. Heights of decks and the room under them are **estimated**. The height of a noise wall is 3.5 m where the map has none.
+- `verifyPass1.mjs --strict` still fails on two old points: the kit of Sargans faces along the Zürich side of its curve (112.8° from the way to Buchs), and five land points at km 108.8 to 109.1 lie 155 to 192 m under the rail, in the valley floor.
 - 35 mapped bridges of the line stay a bank, most of them shorter than 20 m: the map shows nothing under them. `npm run audit:loop -- --leg sargans` lists them.
 - Streets cross the bed at the level crossings of the map: 33 places.
 - Station buildings and platforms of the stations on the way.

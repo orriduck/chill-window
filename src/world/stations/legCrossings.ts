@@ -20,7 +20,7 @@ export interface CrossingPlace {
   skipLineBridge?: boolean
   /** Takes the water of a stream: x, y, z around `anchor`, the triangles, and the current for each point. */
   stream?: (position: number[], index: number[], flow: number[]) => void
-  /** Optional US highway furniture collector anchored to exact computed overbridge deck/ramp edges. */
+  /** Optional highway furniture collector anchored to exact computed overbridge deck/ramp edges. */
   furniture?: HighwayFurnitureCollector
   /** Optional check that a bridge pier at world `(x, z)` does not block a lower street or parallel highway. */
   clearForPier?: (x: number, z: number, deckY: number) => boolean
@@ -163,29 +163,34 @@ function rampRetainingWall(acc: Acc, p: [number, number], q: [number, number], y
   quad(acc, [[p[0], f0, p[1]], [q[0], f1, q[1]], [q[0], y1, q[1]], [p[0], y0, p[1]]], [nx, 0, nz], CONCRETE, EDGE_CONCRETE_CODE, [[run0, 0], [run1, 0], [run1, y1 - f1], [run0, y0 - f0]])
 }
 
-/** True when anchor-local `(x, y, z)` lies inside another same-level overbridge deck (e.g. W 158th St / HHP ramp Y-junction). */
-function nearOtherOverDeck(c: Crossing, list: readonly Crossing[], x: number, y: number, z: number, at: CrossingPlace, padM = 1.6): boolean {
-  const { anchor } = at
+interface DeckSpan { ax: number; az: number; dx: number; dz: number; len2: number; y0: number; y1: number; halfM: number }
+
+const NEAR_DECK_M = 40
+const deckSpans = new WeakMap<CrossingPlace, DeckSpan[]>()
+
+/** The other overbridge decks near `c`, laid out once: a leg has hundreds of them, and each place on a deck asks. */
+function spansNear(c: Crossing, list: readonly Crossing[], at: CrossingPlace): DeckSpan[] {
+  const known = deckSpans.get(at)
+  if (known) return known
+  const { anchor } = at, out: DeckSpan[] = []
   for (const o of list) {
-    if (o === c || o.kind !== 'over' || o.cls >= PATH_CLS) continue
-    const pts = o.points
-    if (pts.length < 2) continue
-    const maxReach = o.halfM + padM
+    if (o === c || o.kind !== 'over' || o.cls >= PATH_CLS || o.to < c.from - NEAR_DECK_M || o.from > c.to + NEAR_DECK_M) continue
+    const pts = o.points.map((p) => { const w = at.world(p.past, p.lat); return { x: w.x - anchor.x, z: w.z - anchor.z, y: at.railY(p.past) - anchor.y + p.h + surfaceLift(o) } })
     for (let i = 1; i < pts.length; i++) {
-      const p0 = pts[i - 1], p1 = pts[i]
-      const w0 = at.world(p0.past, p0.lat), w1 = at.world(p1.past, p1.lat)
-      const ax = w0.x - anchor.x, az = w0.z - anchor.z
-      const bx = w1.x - anchor.x, bz = w1.z - anchor.z
-      const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz
-      const t = len2 > 1e-6 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2)) : 0
-      const d = Math.hypot(x - (ax + dx * t), z - (az + dz * t))
-      if (d <= maxReach) {
-        const oy = (at.railY(p0.past + (p1.past - p0.past) * t) - anchor.y) + (p0.h + (p1.h - p0.h) * t) + surfaceLift(o)
-        if (Math.abs(oy - y) < 1.8) return true
-      }
+      const a = pts[i - 1], b = pts[i], dx = b.x - a.x, dz = b.z - a.z
+      out.push({ ax: a.x, az: a.z, dx, dz, len2: dx * dx + dz * dz, y0: a.y, y1: b.y, halfM: o.halfM })
     }
   }
-  return false
+  deckSpans.set(at, out)
+  return out
+}
+
+/** True when anchor-local `(x, y, z)` lies inside another same-level overbridge deck (e.g. W 158th St / HHP ramp Y-junction). */
+function nearOtherOverDeck(c: Crossing, list: readonly Crossing[], x: number, y: number, z: number, at: CrossingPlace, padM = 1.6): boolean {
+  return spansNear(c, list, at).some((q) => {
+    const t = q.len2 > 1e-6 ? Math.max(0, Math.min(1, ((x - q.ax) * q.dx + (z - q.az) * q.dz) / q.len2)) : 0
+    return Math.hypot(x - (q.ax + q.dx * t), z - (q.az + q.dz * t)) <= q.halfM + padM && Math.abs(q.y0 + (q.y1 - q.y0) * t - y) < 1.8
+  })
 }
 
 /** Splits a sample sequence into contiguous runs where `keep(s)` holds (preserving join endpoints for clean breaks). */
@@ -420,7 +425,7 @@ function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], list: readonly
     const s = endIdx === 0 ? line[0] : line[line.length - 1]
     const gy = ground(s, 0)
     // Open boundary over water OR still > 2.5 m aloft handing off to a continuing legRoads bridge deck: never cap with a stone abutment or wing wall.
-    return !Number.isFinite(gy) || gy + at.anchor.y < at.dryM || top(s) - gy > 2.5
+    return !Number.isFinite(gy) || gy + at.anchor.y < at.dryM || (at.furniture?.style !== 'eu' && top(s) - gy > 2.5)
   }
   const joinedOverEnd = (endIdx: 0 | 1): boolean => {
     if (isPath) return false
@@ -428,7 +433,7 @@ function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], list: readonly
     return nearOtherOverDeck(c, list, s.x, top(s), s.z, at, 1.8)
   }
   const waterEnd: readonly [boolean, boolean] = [openViaductEnd(0) || joinedOverEnd(0), openViaductEnd(1) || joinedOverEnd(1)]
-  const hasJerseyBarriers = Boolean(at.furniture && !isPath && (c.cls <= 1 || (c.cls === 5 && c.oneway)))
+  const hasJerseyBarriers = Boolean(at.furniture?.style === 'us' && !isPath && (c.cls <= 1 || (c.cls === 5 && c.oneway)))
   strip(acc, line, (s) => [-edge[1].out, top(s) - depth], (s) => [edge[0].out, top(s) - depth], [0, -1], steelDeck ? SOFFIT_STEEL : SOFFIT, SURF_PLAIN)
   for (const { f, out, walk, ends: [e0, e1] } of edge) {
     const kerb = (s: Sample) => top(s) + KERB_M, inner = out - 0.3

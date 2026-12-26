@@ -20,7 +20,7 @@ const CACHE = process.env.CHILL_REFS_CACHE_DIR ?? resolve(homedir(), '.cache/chi
 const ALL = ['crossings', 'roads', 'towns', 'scape', 'trackside', 'ground']
 /** Map files: osmium filter, geometry types, and the steps that read them. */
 const FILES = {
-  roads: [['w/highway', 'n/railway=level_crossing'], 'point,linestring', ['crossings', 'roads']],
+  roads: [['w/highway', 'n/railway=level_crossing', 'n/highway=motorway_junction', 'w/wall=noise_barrier', 'w/barrier=noise_barrier'], 'point,linestring', ['crossings', 'roads']],
   water: [['w/waterway=river,stream,canal'], 'linestring', ['crossings']],
   buildings: [['a/building'], 'polygon', ['towns']],
   rivers: [['w/waterway=river'], 'linestring', ['towns']],
@@ -66,7 +66,7 @@ function run(label, command, ...argv) {
     })
   })
 }
-const python = (label, script, ...argv) => run(label, 'uv', 'run', '--with', 'pyproj', ...(script === 'legcrossings.py' || script === 'trackside.py' ? [] : ['--with', 'numpy', '--with', 'pillow', 'python']), `tools/station-refs/${script}`, line, rail, ...argv)
+const python = (label, script, ...argv) => run(label, 'uv', 'run', '--with', 'pyproj', '--with', 'pillow', ...(script === 'legcrossings.py' || script === 'trackside.py' ? [] : ['--with', 'numpy', 'python']), `tools/station-refs/${script}`, line, rail, ...argv)
 
 const wanted = Object.entries(FILES).filter(([name, [, , readers]]) => readers.some((s) => steps.includes(s)) && (name !== 'rivers' || config.towns?.rivers))
 const missing = wanted.filter(([name]) => !args.includes('--keep') || !existsSync(file(name)))
