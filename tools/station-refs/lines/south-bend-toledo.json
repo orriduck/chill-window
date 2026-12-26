@@ -1,0 +1,90 @@
+{
+  "from": "south-bend",
+  "to": "toledo",
+  "legM": 241145,
+  "startLiftM": 212.0,
+  "epsg": 32616,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "south-bend",
+    "source": "terrarium",
+    "maxGrade": 10,
+    "via": [
+      [41.6573387, -86.2070018],
+      [41.6735234, -85.9864121],
+      [41.6401347, -85.9244011],
+      [41.5831955, -85.8207977],
+      [41.4616098, -85.5236866],
+      [41.4434907, -85.2408401],
+      [41.4315624, -85.0247098],
+      [41.4480671, -84.7462188],
+      [41.5003527, -84.4305685],
+      [41.558833, -84.0738084],
+      [41.6272976, -83.6493547],
+      [41.6373608, -83.5421015]
+    ]
+  },
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "OpenStreetMap Lake Shore Limited / NS Chicago Line (South Bend to Toledo)",
+    "reachM": 241145,
+    "kitCoverM": 0,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 250
+  },
+  "arrive": {
+    "surveyM": 241145,
+    "fitM": [12000, 226000],
+    "easeOutM": 0
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 1600,
+    "toM": 239500,
+    "box": [554000, 4575000, 810000, 4630000],
+    "stepM": 100
+  },
+  "towns": {
+    "fromM": 2000,
+    "toM": 239100,
+    "farLeftM": 850,
+    "farRightM": 850,
+    "buildingTags": true,
+    "looks": [[0, "new_england"]],
+    "riversFromM": 2000,
+    "riversToM": 237400,
+    "rivers": {
+      "St. Joseph River": 95.0,
+      "Elkhart River": 52.0,
+      "Pigeon River": 24.0,
+      "Cedar Creek": 22.0,
+      "Tiffin River": 48.0,
+      "Bean Creek": 28.0,
+      "Swan Creek": 24.0
+    }
+  },
+  "crossings": {
+    "source": "3dep",
+    "groundCredit": "USGS 3DEP 1 m, NAVD88",
+    "over": [[2100, 237400]],
+    "under": [[2100, 237400]],
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 2000,
+    "toM": 239100,
+    "widths": "mapped",
+    "tracksM": 150,
+    "skipDriveways": true,
+    "reachM": [[0, 500], [239100, 500]]
+  }
+}
