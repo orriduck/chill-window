@@ -37,7 +37,8 @@ const JOIN_PIECE_M = 2.5
 /** The two sides of a sliver run together: the cosine between them. */
 const SLIVER_COS = 0.8
 const STONE = rgb(0x8c867a), COPING = rgb(0xa39d90)
-const BANK_GROUND = [rgb(GRASS[0]), rgb(GRASS[0]), rgb(GRASS[1]), rgb(0x5d5340), rgb(0x3d372b), rgb(0x2b2820)]
+let bankGroundCache: [number, number, number][] | null = null
+const bankGround = () => (bankGroundCache ??= [rgb(GRASS[0]), rgb(GRASS[0]), rgb(GRASS[1]), rgb(0x5d5340), rgb(0x3d372b), rgb(0x2b2820)])
 
 type P = readonly [x: number, y: number, z: number]
 
@@ -218,7 +219,7 @@ function bank(acc: Acc, a: P, b: P, outA: readonly [number, number], outB: reado
     const wide = 1 + (roll(at(0), at(2)) - 0.5) * 2 * BANK_UNEVEN
     const row = BANK_M.map(([into, up], i) => {
       const d = into <= 0 ? into : into * wide
-      return pushVert(acc, at(0) - ox * d, at(1) + up, at(2) - oz * d, -ox * 0.3, 0.95, -oz * 0.3, BANK_GROUND[i], SURF_PLAIN)
+      return pushVert(acc, at(0) - ox * d, at(1) + up, at(2) - oz * d, -ox * 0.3, 0.95, -oz * 0.3, bankGround()[i], SURF_PLAIN)
     })
     if (k < n) banks.push(at(0) - ox * BANK_M[3][0] * wide, at(1) - QUAY_DROP_M, at(2) - oz * BANK_M[3][0] * wide, ox, oz)
     if (before) for (let i = 0; i + 1 < row.length; i++) {
