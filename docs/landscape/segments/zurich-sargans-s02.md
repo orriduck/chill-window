@@ -32,10 +32,10 @@ Before is `main` at `35a7601b` (after PR #610).
 | Metric / Gate | Before | After | Delta / Verdict |
 | --- | ---: | ---: | --- |
 | `verifySegment.mjs` | | 0 defects, 4 warnings | `warn`, as before |
-| Inspector, 20 to 40 km | 512 | 468 | −44 |
-| Inspector, whole leg | 1,527 | 1,382 | −145 |
-| `street-too-steep`, segment | 82 | 64 | −18 |
-| `street-in-air`, segment | 14 | 2 | −12; a street on a wall that reaches the land no longer counts |
+| Inspector, 20 to 40 km | 512 | 474 | −38 |
+| Inspector, whole leg | 1,527 | 1,390 | −137 |
+| `street-too-steep`, segment | 82 | 68 | −14 |
+| `street-in-air`, segment | 14 | 4 | −10; a street on a wall that reaches the land no longer counts |
 | `street-gap`, segment | 43 | 31 | −12 |
 | `street-under-land`, segment | 16 | 20 | +4, at most 0.9 m |
 | `thing-in-train` / `land-over-rail` | 0 / 0 | 0 / 0 | ok |

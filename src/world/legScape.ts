@@ -51,6 +51,8 @@ const FAR_FULL_M = 1_600
 const BED_LEFT_M = 9
 const BED_RIGHT_M = 13
 const BED_FADE_M = 14
+/** Measured ground stands in full this far from the bed. */
+const GROUND_FROM_BED_M = 2
 const LAKE_COVER = 32
 /** Nothing grows or stands closer to the water of a river than this. */
 export const RIVER_BARE_M = 2.5
@@ -257,7 +259,7 @@ function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx
   if (share <= 0) return y
   const bed = lateralM > 0 ? BED_RIGHT_M : BED_LEFT_M
   const w = share * ease((lat - bed) / BED_FADE_M) * (1 - tunnel * (1 - ease((lat - 60) / 160)))
-  if (w <= 0 && !scape.ground) return y
+  if (w <= 0) return y
   const own = heightAt(scape, past, lateralM), slope = own.slope
   const spread = line && lat > SPREAD_FROM_M ? spreadLevel(line, lat, wx, wz) : null
   const measured = spread === null ? own.h : own.h + (spread - trackElev - own.h) * ease((lat - SPREAD_FROM_M) / (SPREAD_FULL_M - SPREAD_FROM_M))
@@ -268,7 +270,7 @@ function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx
     : 0
   const roll = h > 1 ? Math.sin(wx * 0.013 - wz * 0.011) * Math.cos(wx * 0.007 + wz * 0.0093) * Math.min(3, h * 0.05) : 0
   const open = y + (trackElev + h + rough + roll - y) * w, lake = lakeAt(scape, past)
-  const land = scape.ground ? applyTrackside(scape.ground, open, past, lateralM, trackElev, trackElev, 0, evaluateTrack2LateralOffset(s)) : open
+  const land = scape.ground ? open + (applyTrackside(scape.ground, open, past, lateralM, trackElev, trackElev, 0, evaluateTrack2LateralOffset(s)) - open) * Math.min(1, (lat - bed) / GROUND_FROM_BED_M) : open
   return lake ? land + (shoreProfile(land, lake.y, wx, wz) - land) * lake.share * w : land
 }
 
