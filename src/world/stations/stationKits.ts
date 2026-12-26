@@ -56,7 +56,8 @@ export const STATION_KIT_IDS: readonly string[] = [
   'buffalo-depew',
   'erie',
   'cleveland',
-  'toledo'
+  'toledo',
+  'south-bend'
 ]
 
 // Districts retain the playable yard and its platform furniture. Some also

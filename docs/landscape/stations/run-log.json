@@ -3295,6 +3295,16 @@
    "sketchfab": "ok",
    "youtube": "ok",
    "manual": "none"
+  },
+  "south-bend": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "ok",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
   }
  },
  "overpassEndpoints": {

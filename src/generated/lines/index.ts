@@ -230,6 +230,25 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     greatBridges: [{"midM":110330,"spanM":120,"riseM":15,"beforeM":50,"afterM":45,"depthM":86}]
   },
   {
+    id: 'south-bend-toledo',
+    from: 'south-bend',
+    to: 'toledo',
+    openSide: 0,
+    leadM: 0,
+    legM: 241145,
+    startLiftM: 216.6689,
+    loadProfile: () => import('./south-bend-toledo/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    arrive: { surveyM: 241145, fitM: [12000,226000], easeOutM: 0 },
+    scapeToM: 239500,
+    loadScape: () => import('./south-bend-toledo/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),
+    loadCrossings: () => import('./south-bend-toledo/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./south-bend-toledo/rivers').then((m) => m.RIVERS),
+    towns: () => import('./south-bend-toledo/towns').then((m) => m.TOWNS),
+    looks: [[0,"new_england"]],
+    roads: () => import('./south-bend-toledo/roads').then((m) => m.ROADS),
+    landmarks: () => import('./south-bend-toledo/landmarks').then((m) => m.LANDMARKS)
+  },
+  {
     id: 'syracuse-albany',
     from: 'syracuse',
     to: 'albany-rensselaer',

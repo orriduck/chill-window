@@ -1,0 +1,668 @@
+{
+ "id": "south-bend",
+ "name": "South Bend",
+ "generated": "2026-12-26",
+ "point": {
+  "lat": 41.678255,
+  "lon": -86.287422
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 25,
+   "candidates": 102,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "ok",
+   "count": 1
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 4
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q7566299",
+  "label": "South Bend station",
+  "commonsCategory": "South Bend station",
+  "image": "South Bend (13551299765).jpg",
+  "url": "https://www.wikidata.org/wiki/Q7566299",
+  "enwiki": "https://en.wikipedia.org/wiki/South_Bend_station"
+ },
+ "photos": [
+  {
+   "title": "Old South Shore platform (41985535051).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Old_South_Shore_platform_(41985535051).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7b/Old_South_Shore_platform_%2841985535051%29.jpg/960px-Old_South_Shore_platform_%2841985535051%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Charles Fulton",
+   "captured": "2018-05-07",
+   "shows": "platform",
+   "description": "South Shore Line trains terminated here until 1992.",
+   "via": "category",
+   "distM": 20
+  },
+  {
+   "title": "South Bend Amtrak station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:South_Bend_Amtrak_station.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/South_Bend_Amtrak_station.jpg/960px-South_Bend_Amtrak_station.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2592,
+   "height": 1944,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Bill McChesney from USA",
+   "captured": "2009-07-24",
+   "shows": "exterior",
+   "description": "A platform shelter at the South Bend, Indiana Amtrak station.",
+   "via": "category"
+  },
+  {
+   "title": "Capitol Limited (South Bend).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Capitol_Limited_(South_Bend).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f0/Capitol_Limited_%28South_Bend%29.jpg/960px-Capitol_Limited_%28South_Bend%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5323,
+   "height": 1167,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Chris Light",
+   "captured": "2013-06-18",
+   "shows": "exterior",
+   "description": "Capitol Limited in South Bend Station, Indiana.",
+   "via": "category"
+  },
+  {
+   "title": "Capitol Limited P6180136.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Capitol_Limited_P6180136.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Capitol_Limited_P6180136.JPG/960px-Capitol_Limited_P6180136.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3072,
+   "height": 2304,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Chris Light",
+   "captured": "2013-06-18",
+   "shows": "exterior",
+   "description": "Capitol Limited in South Bend Station, Indiana.",
+   "via": "category"
+  },
+  {
+   "title": "Capitol Limited P6180137.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Capitol_Limited_P6180137.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Capitol_Limited_P6180137.JPG/960px-Capitol_Limited_P6180137.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3072,
+   "height": 2304,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Chris Light",
+   "captured": "2013-06-18",
+   "shows": "exterior",
+   "description": "Capitol Limited in South Bend Station, Indiana.",
+   "via": "category"
+  },
+  {
+   "title": "Capitol Limited P6180139.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Capitol_Limited_P6180139.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Capitol_Limited_P6180139.JPG/960px-Capitol_Limited_P6180139.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3072,
+   "height": 2304,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Chris Light",
+   "captured": "2013-06-18",
+   "shows": "exterior",
+   "description": "Capitol Limited in South Bend Station, Indiana.",
+   "via": "category"
+  },
+  {
+   "title": "Capitol Limited at South Bend station from parking lot, June 2013.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Capitol_Limited_at_South_Bend_station_from_parking_lot,_June_2013.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ec/Capitol_Limited_at_South_Bend_station_from_parking_lot%2C_June_2013.jpg/960px-Capitol_Limited_at_South_Bend_station_from_parking_lot%2C_June_2013.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2987,
+   "height": 1710,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Chris Light",
+   "captured": "2013-06-18",
+   "shows": "exterior",
+   "description": "The Capitol Limited at South Bend Station, Indiana in June 2013",
+   "via": "category"
+  },
+  {
+   "title": "Capitol Limited at South Bend, June 2013.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Capitol_Limited_at_South_Bend,_June_2013.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/Capitol_Limited_at_South_Bend%2C_June_2013.jpg/960px-Capitol_Limited_at_South_Bend%2C_June_2013.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3032,
+   "height": 2058,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Chris Light",
+   "captured": "2013-06-18",
+   "shows": "rolling-stock",
+   "description": "The Capitol Limited at South Bend Station, Indiana in June 2013",
+   "via": "category"
+  },
+  {
+   "title": "GEDC2228 (9295763679).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:GEDC2228_(9295763679).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/GEDC2228_%289295763679%29.jpg/960px-GEDC2228_%289295763679%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Adam Moss from East Amherst, New York, United States",
+   "captured": "2013-07-12",
+   "shows": "street",
+   "description": "GE DIGITAL CAMERA",
+   "via": "category"
+  },
+  {
+   "title": "O'Brien Electric Priming Company.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:O%27Brien_Electric_Priming_Company.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/O%27Brien_Electric_Priming_Company.jpg/960px-O%27Brien_Electric_Priming_Company.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2816,
+   "height": 1584,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Nyttend",
+   "captured": "Taken on 1",
+   "shows": "street",
+   "description": "Front of the O'Brien Electric Priming Company , located at 2001 W. Washington Street in South Bend , Indiana , United States . Built in 1882, it is listed on th",
+   "via": "geosearch",
+   "distM": 786
+  },
+  {
+   "title": "19681229 21 South Shore Line, South Bend, IN (6686991801).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:19681229_21_South_Shore_Line,_South_Bend,_IN_(6686991801).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/19681229_21_South_Shore_Line%2C_South_Bend%2C_IN_%286686991801%29.jpg/960px-19681229_21_South_Shore_Line%2C_South_Bend%2C_IN_%286686991801%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1801,
+   "height": 1200,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "David Wilson",
+   "captured": "1968-12-29",
+   "shows": "landmark",
+   "description": "South Shore Line , South Bend, IN",
+   "via": "geosearch",
+   "distM": 1150
+  },
+  {
+   "title": "South Bend Brewing Association rear.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:South_Bend_Brewing_Association_rear.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/South_Bend_Brewing_Association_rear.jpg/960px-South_Bend_Brewing_Association_rear.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2816,
+   "height": 2112,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Nyttend",
+   "captured": "Taken on 1",
+   "shows": "landmark",
+   "description": "Part of the South Bend Brewing Association complex, located at 1636 W. Lincolnway ( U.S. Route 20 ) in South Bend , Indiana , United States . Built in 1905, it ",
+   "via": "geosearch",
+   "distM": 1277
+  },
+  {
+   "title": "19680810 02 South Shore Line, South Bend, Indiana (6050728753).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:19680810_02_South_Shore_Line,_South_Bend,_Indiana_(6050728753).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/19680810_02_South_Shore_Line%2C_South_Bend%2C_Indiana_%286050728753%29.jpg/960px-19680810_02_South_Shore_Line%2C_South_Bend%2C_Indiana_%286050728753%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1800,
+   "height": 1225,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "David Wilson",
+   "captured": "1968-08-10",
+   "shows": "street",
+   "description": "South Shore Line , South Bend, Indiana",
+   "via": "geosearch",
+   "distM": 1363
+  },
+  {
+   "title": "20150824 04 SB Transpo bus, South Bend, Indiana (20786055838).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20150824_04_SB_Transpo_bus,_South_Bend,_Indiana_(20786055838).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/20150824_04_SB_Transpo_bus%2C_South_Bend%2C_Indiana_%2820786055838%29.jpg/960px-20150824_04_SB_Transpo_bus%2C_South_Bend%2C_Indiana_%2820786055838%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2816,
+   "height": 2112,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "David Wilson from Oak Park, Illinois, USA",
+   "captured": "2015-08-24",
+   "shows": "landmark",
+   "description": "20150824 04 SB Transpo bus, South Bend, Indiana",
+   "via": "geosearch"
+  },
+  {
+   "title": "Race and ethnicity 2020 South Bend, IN.png",
+   "page": "https://commons.wikimedia.org/wiki/File:Race_and_ethnicity_2020_South_Bend,_IN.png",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/Race_and_ethnicity_2020_South_Bend%2C_IN.png/960px-Race_and_ethnicity_2020_South_Bend%2C_IN.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2400,
+   "height": 2404,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "CensusDots",
+   "captured": "2024-03-03",
+   "shows": "street",
+   "description": "Map of the distribution of races and ethnicities in US cities, inspired by similar maps created by Dustin Cable and others. Blue is White, Green is Black, Red i",
+   "via": "geosearch"
+  },
+  {
+   "title": "St. Adalbert Catholic Church, South Bend, IN.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:St._Adalbert_Catholic_Church,_South_Bend,_IN.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/St._Adalbert_Catholic_Church%2C_South_Bend%2C_IN.jpg/960px-St._Adalbert_Catholic_Church%2C_South_Bend%2C_IN.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3000,
+   "height": 4000,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Kinnybark",
+   "captured": "Taken on 6",
+   "shows": "landmark",
+   "description": "St. Adalbert Catholic Church in South Bend, IN, listed on the National Register of Historic Places",
+   "via": "geosearch"
+  },
+  {
+   "title": "Schuyler Colfax gravesite.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Schuyler_Colfax_gravesite.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Schuyler_Colfax_gravesite.jpg/960px-Schuyler_Colfax_gravesite.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2343,
+   "height": 3264,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Mouseionguy",
+   "captured": "2016-11-16",
+   "shows": "landmark",
+   "description": "Gravesite of former Speaker of the House and Vice President Schuyler Colfax, Jr., from the South Bend City Cemetery in South Bend, Indiana.",
+   "via": "geosearch",
+   "distM": 1617
+  },
+  {
+   "title": "Notre Dame team (1442665373).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Notre_Dame_team_(1442665373).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/Notre_Dame_team_%281442665373%29.jpg/960px-Notre_Dame_team_%281442665373%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1280,
+   "height": 960,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "freeflight046 from Mishawaka, USA",
+   "captured": "2007-09-22",
+   "shows": "area",
+   "description": "Notre Dame team",
+   "via": "geosearch",
+   "distM": 830
+  },
+  {
+   "title": "Notre Dame team (1443531420).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Notre_Dame_team_(1443531420).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ac/Notre_Dame_team_%281443531420%29.jpg/960px-Notre_Dame_team_%281443531420%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1280,
+   "height": 960,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "freeflight046 from Mishawaka, USA",
+   "captured": "2007-09-22",
+   "shows": "area",
+   "description": "Notre Dame team",
+   "via": "geosearch",
+   "distM": 830
+  },
+  {
+   "title": "Notre Dame team (1443530728).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Notre_Dame_team_(1443530728).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Notre_Dame_team_%281443530728%29.jpg/960px-Notre_Dame_team_%281443530728%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1280,
+   "height": 960,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "freeflight046 from Mishawaka, USA",
+   "captured": "2007-09-22",
+   "shows": "area",
+   "description": "Notre Dame team",
+   "via": "geosearch",
+   "distM": 830
+  },
+  {
+   "title": "19680810 03 South Shore Line, South Bend, Indiana (6051280064).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:19680810_03_South_Shore_Line,_South_Bend,_Indiana_(6051280064).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/19680810_03_South_Shore_Line%2C_South_Bend%2C_Indiana_%286051280064%29.jpg/960px-19680810_03_South_Shore_Line%2C_South_Bend%2C_Indiana_%286051280064%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1800,
+   "height": 1221,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "David Wilson",
+   "captured": "1968-08-10",
+   "shows": "landmark",
+   "description": "South Shore Line , South Bend, Indiana",
+   "via": "geosearch",
+   "distM": 1718
+  },
+  {
+   "title": "Children's Dispensary in South Bend.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Children%27s_Dispensary_in_South_Bend.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4b/Children%27s_Dispensary_in_South_Bend.jpg/960px-Children%27s_Dispensary_in_South_Bend.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2816,
+   "height": 1584,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Nyttend",
+   "captured": "Taken on 6",
+   "shows": "street",
+   "description": "Front of the Children's Dispensary , located at 1045 W. Washington Street in South Bend , Indiana , United States . Built in 1910, it is listed on the National ",
+   "via": "geosearch",
+   "distM": 1759
+  },
+  {
+   "title": "19681229 22 South Shore Line, South Bend, Indiana (6686992659).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:19681229_22_South_Shore_Line,_South_Bend,_Indiana_(6686992659).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/19681229_22_South_Shore_Line%2C_South_Bend%2C_Indiana_%286686992659%29.jpg/960px-19681229_22_South_Shore_Line%2C_South_Bend%2C_Indiana_%286686992659%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1800,
+   "height": 1173,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "David Wilson",
+   "captured": "1968-12-29",
+   "shows": "landmark",
+   "description": "South Shore Line , South Bend, Indiana",
+   "via": "geosearch",
+   "distM": 1873
+  },
+  {
+   "title": "South Bend Black History Matters Wiki-a-Thon.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:South_Bend_Black_History_Matters_Wiki-a-Thon.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/27/South_Bend_Black_History_Matters_Wiki-a-Thon.JPG/960px-South_Bend_Black_History_Matters_Wiki-a-Thon.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Biggbad18",
+   "captured": "2016-02-18",
+   "shows": "landmark",
+   "description": "Kathleen Ryan Instructs Attendees on How to Edit Wikipedia Pages at the South Bend Civil Rights Heritage Center",
+   "via": "geosearch",
+   "distM": 1888
+  },
+  {
+   "title": "South Bend (13551299765).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:South_Bend_(13551299765).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/South_Bend_%2813551299765%29.jpg/960px-South_Bend_%2813551299765%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4044,
+   "height": 2691,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Ryan Stavely",
+   "captured": "2013-10-18",
+   "shows": "rolling-stock",
+   "description": "Lake Shore Limited 12",
+   "via": "wikidata-image",
+   "distM": 111877
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": [
+   {
+    "id": "207101737",
+    "viewer": "https://kartaview.org/details/1132597/19",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlNy5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE4LzMvNS90aC8xMTMyNTk3X2U4OTY2XzVhOWQ0YzEzYmFkMjkuanBn",
+    "captured": "2018-03-05",
+    "azimuthDeg": "274.97",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   }
+  ]
+ },
+ "videos": [
+  {
+   "kind": "walking",
+   "title": "Driving Through South Bend, Indiana 🚗 | Scenic City Tour + Real Street Views",
+   "url": "https://www.youtube.com/watch?v=foL7cfxkfd4",
+   "channel": "OCV Travel",
+   "length": "10:59",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=foL7cfxkfd4&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Exploring DOWNTOWN BEND Oregon | FULL Oregon Walking Tour 🤯 | Living in Central Oregon",
+   "url": "https://www.youtube.com/watch?v=HphbffD_zps",
+   "channel": "Lifestyle In Bend Oregon",
+   "length": "15:00",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "chapter: Downtown Bend introduction",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=HphbffD_zps&t=0s"
+    },
+    {
+     "t": "5:28",
+     "shows": "chapter: Old Bend and McMenamins",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=HphbffD_zps&t=328s"
+    },
+    {
+     "t": "13:37",
+     "shows": "chapter: Final thoughts on Bend living",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=HphbffD_zps&t=817s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "South Bend, Indiana Drone Footage | Mavic 2 & DJI FPV",
+   "url": "https://www.youtube.com/watch?v=cyYAFpfq4wo",
+   "channel": "Chad Casey",
+   "length": "4:20",
+   "published": "5y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=cyYAFpfq4wo&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "South Bend Police drone program provides first responders with eyes in the sky",
+   "url": "https://www.youtube.com/watch?v=DnF8wL_cKpg",
+   "channel": "WSBT-TV",
+   "length": "2:03",
+   "published": "9mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=DnF8wL_cKpg&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "USGS 3D Elevation Program (lidar point clouds and DEMs)",
+    "url": "https://www.usgs.gov/3d-elevation-program",
+    "licence": "US public domain",
+    "use": "may be used freely",
+    "lod": "lidar point clouds"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Horseshoe Bend, Colorado River, Arizona USA",
+    "url": "https://sketchfab.com/3d-models/none-8e573cf7be0b483cad37189a604c0a78",
+    "licence": "Standard",
+    "downloadable": false,
+    "author": "LibanCiel",
+    "published": "2022-10-23",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "southbend main street",
+    "url": "https://sketchfab.com/3d-models/none-c7d47020bf874b068c54baecbc6b2737",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "hempmilk1",
+    "published": "2022-04-02",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Bothwell, Medieval Castle, Scotland",
+    "url": "https://sketchfab.com/3d-models/none-4402e2be90344e3983abf4d9fe28cdfa",
+    "licence": "Standard",
+    "downloadable": false,
+    "author": "LibanCiel",
+    "published": "2021-10-09",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Jake Webster - Concrete Sculpture Woman",
+    "url": "https://sketchfab.com/3d-models/none-9bcc8e8570b74c0e9585110d398a51d9",
+    "licence": "Editorial",
+    "downloadable": false,
+    "author": "chrisprice",
+    "published": "2020-06-27",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Newberry Volcano, Oregon - LiDAR Surface Model",
+    "url": "https://sketchfab.com/3d-models/none-1a543059a680439d9e70b9c188b8dd35",
+    "licence": "Editorial",
+    "downloadable": false,
+    "author": "smartmAPPS",
+    "published": "2018-02-03",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Magritte Skull",
+    "url": "https://sketchfab.com/3d-models/none-8fd45e3b845840349d75739e762833c9",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "michiganherpetology",
+    "published": "2022-03-30",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Architectural Fragment: South Bend, Indiana",
+    "url": "https://sketchfab.com/3d-models/none-e8887ce5e8c540e88e5e771359878310",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "archlib",
+    "published": "2017-03-02",
+    "kind": "model"
+   },
+   {
+    "name": "South Bend Blockout",
+    "url": "https://sketchfab.com/3d-models/none-1105b87e9651477491ade8dfe2bd9f1f",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "jbeebe3",
+    "published": "2020-09-03",
+    "kind": "model"
+   },
+   {
+    "name": "South Bend Inn",
+    "url": "https://sketchfab.com/3d-models/none-f6dc738862a44a39b155ba379eaee63d",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "archlib",
+    "published": "2015-05-04",
+    "kind": "model"
+   },
+   {
+    "name": "Chalfant Neighborhood, South Bend",
+    "url": "https://sketchfab.com/3d-models/none-12d9b926811c46a9b7f164d4c49879b6",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "IU3D",
+    "published": "2025-10-02",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/41.678255/-86.287422",
+  "overture": "https://explore.overturemaps.org/#16.5/41.678255/-86.287422",
+  "googleEarth3d": "https://earth.google.com/web/@41.678255,-86.287422,211a,1500d,35y,114h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/41.678255/-86.287422",
+  "mapillary": "https://www.mapillary.com/app/?lat=41.678255&lng=-86.287422&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/41.678255/-86.287422",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=South%20Bend%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Bend%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=South%20Bend%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=South%20Bend&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}
