@@ -66,10 +66,14 @@ const GROUND_FLOOR_M = 4.2
 /** Camera distance band where ring B hands over from per-building massing to merged far blocks (metres). */
 export const STATION_KIT_B_LOD_M: [number, number] = [1300, 1700]
 
+/** Sin-free Jorge Jimenez Interleaved Gradient Noise (IGN) for artifact-free screen-space dithering. */
+function screenIgn(p: Node): Node {
+  return fract(float(52.9829189).mul(fract(dot(p, vec2(0.06711056, 0.00583715)))))
+}
+
 function ditherMask(uReveal: Node): Node {
-  const p = floor(screenCoordinate.xy)
-  const n = fract(p.x.mul(0.0671).add(p.y.mul(0.00583)).mul(52.98).sin().mul(43758.5453))
-  return n.lessThan(uReveal)
+  const n = screenIgn(floor(screenCoordinate.xy))
+  return uReveal.greaterThanEqual(0.999).or(n.lessThan(uReveal))
 }
 
 export function createStationKitMaterials(
@@ -457,8 +461,7 @@ export function createStationKitMaterials(
     m.maskNode = mask
     return m
   }
-  const sp = floor(screenCoordinate.xy)
-  const lodCut = float(STATION_KIT_B_LOD_M[0]).add(fract(sp.x.mul(0.1307).add(sp.y.mul(0.0217)).mul(91.7).sin().mul(24634.6345)).mul(STATION_KIT_B_LOD_M[1] - STATION_KIT_B_LOD_M[0]))
+  const lodCut = float(STATION_KIT_B_LOD_M[0]).add(screenIgn(floor(screenCoordinate.xy)).mul(STATION_KIT_B_LOD_M[1] - STATION_KIT_B_LOD_M[0]))
   const facade = makeFacade('StationKitFacade', ditherMask(uReveal))
   const facadeNear = makeFacade('StationKitFacadeNear', ditherMask(uReveal).and(dist.lessThan(lodCut)))
   const facadeFar = makeFacade('StationKitFacadeFar', ditherMask(uReveal).and(dist.greaterThanEqual(lodCut)))
