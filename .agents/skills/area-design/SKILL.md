@@ -104,7 +104,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | **A. Data** | Open data | Round 1 | Round 1 may stop |
 | **B. Ground and tracks** | A | Yard, beds, ballast, grass, water | No track ends in the open, no bed floats, the line has the tracks of the map: two where it has two, and each junction and flyover |
-| **C. Roads and edges** | A, B | Bridges, cuttings, walls, fences | Each crossing of the strip list stands at its level: deck, opening or level crossing. The inspector has no new `street-*`, `bridge-*` or `land-*` row. The eye finds no wrong side, missing deck or double copy: the tool cannot see these. Leave paint, signals and facades for round 3 |
+| **C. Roads and edges** | A, B | Bridges, cuttings, walls, fences | Each crossing of the strip list stands at its level: deck, opening or level crossing. The inspector has no new `street-*`, `bridge-*` or `land-*` row. The eye finds no wrong side, missing deck or double copy: the tool cannot see these. Meet the build-time baseline below (outer-curb signals, crossings, `BRIDGE=128`); leave deep polish, photo calibration and edge cases for round 3 |
 | **D. Station building** | A, photos | Hall, front, platforms | Each front faces the right street |
 | **E. Line to the next stop** | A, C | Open line, towns, horizon | The inspector has a verdict for the worst 20 rows of the leg. The end of the city data cannot be seen, the next stop is reached at its real height, and the 2 km seam between 3D streets and painted streets shows no break |
 
@@ -118,7 +118,20 @@ flowchart LR
 
 **Output:** one PR for each package, with a bake that passes.
 
-**Stop when** the "Done when" of the package holds and the inspector shows nothing new. Leave the look for round 3.
+### Build-Time Refinement Baseline (shift-left)
+
+Every new station or open-line PR lands this structural and asset-hygiene baseline during Round 2 so known regressions never defer to post-pass refinement. The full `20 km × 5 km` refinement workflow ([`corridor-segment-refine`](../corridor-segment-refine/SKILL.md)) stays unchanged in scope, rigor, and steps.
+
+- **Roads & crossings:** Real OSM road widths (`roads.widths: "mapped"`), `BRIDGE=128` header bit (`tools/station-refs/legroads.py`), and connected bridges, underpasses, and MUTCD/local grade crossings (no roads abruptly ending at tracks).
+- **Intersection signals:** Outer-curb pole placement per PR #585 — zero poles inside asphalt or crosswalks, grounded curb plinths.
+- **Station signage:** Photo-backed nameplates, track/platform labels, and wayfinding per [`station-signage`](../station-signage/SKILL.md) (real text, regional style, no overlapping orthogonal boards).
+- **Textures & anti-tiling:** Real-scan CC0 KTX2 PBR maps and 3-tap hex-lattice anti-tiling (`buildHexTileCoords` / `sampleHexRgba` in `src/world/surfaceShading.ts`; zero WebP in `public/textures/`, zero legacy fallbacks; PR #613, #615, #616).
+- **Asset classes & lazy line data:** Honest boot / train / region pool classification per `scripts/ci/check-asset-classes.mjs` (PR #617) and lazy `loadProfile` / `loadBends` imports for `profile.ts` and `bends.ts` (PR #605).
+- **Leg landmarks:** Dedicated Blender Meshopt hero GLBs for major leg landmarks built with the leg (`tools/asset-studio/build-leg-landmarks.mjs`), not deferred to flat boxes.
+- **Window & dual-light check:** Seated `WINDOW` view check for mid-view pop-ins and train shadows (PR #607) plus dual-light `ride-sweep.mjs` (`--hour 13` and `--hour 17.8`, PR #587).
+- **Inspector & curl-back guards:** Zero `thing-in-train` / `land-over-rail` suspects on new legs (`node tools/station-refs/suspects.mjs --line <first station>`); keep `KitPlacer.farBlocked()` guarding nearby 10 km kits against curling-line overlap.
+
+**Stop when** the "Done when" of the package holds, the build-time baseline above is met, and the inspector shows nothing new. Leave deep visual polish, photo fidelity, micro-transitions, and edge cases for round 3 and `corridor-segment-refine`.
 
 ## Round 3: refine it
 

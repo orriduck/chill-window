@@ -80,6 +80,8 @@ Pack size and size of the leg against the limits of [`ASSET_LOADING.md`](../../A
 
 ## 10. Work packages
 
+Packages B–E must meet the [Build-Time Refinement Baseline](../../../.agents/skills/area-design/SKILL.md#build-time-refinement-baseline-shift-left); the full `20 km × 5 km` refinement pass (`corridor-segment-refine`) stays unchanged.
+
 | Package | State | Next step |
 | --- | --- | --- |
 | A Data | | |
