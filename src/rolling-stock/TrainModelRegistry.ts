@@ -26,9 +26,13 @@ function ownPack(id: 'cr220j' | 'avelia' | 'inoui' | 'cr400bf' | 'e5' | 'lyria' 
   }
 }
 
-/** Every model that a train of this type needs. */
+/** Every model that a train of this type needs (including train-specific sleeper cabins). */
 export function trainModelKeys(spec: TrainModelSpec): ModelKey[] {
-  return [...new Set(Object.values(spec.assetPack) as ModelKey[])]
+  const keys = Object.values(spec.assetPack) as ModelKey[]
+  if (spec.id === 'cr220j-fuxing' || spec.id === 'cr400bf-fuxing') {
+    keys.push('cr200j-wy', 'cr200j-we')
+  }
+  return [...new Set(keys)]
 }
 
 export { DEFAULT_PLAYER_TRAIN_ID }

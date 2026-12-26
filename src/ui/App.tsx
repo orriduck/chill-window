@@ -5,8 +5,6 @@ import { ViewpointFadeOverlay } from './ViewpointFadeOverlay'
 const DitherBackground = React.lazy(() => import('./DitherBackground').then(m => ({ default: m.DitherBackground })))
 import { StationBoarding } from './StationBoarding'
 import { StationScene } from './StationScene'
-import { SolariBar } from './SolariBar'
-import { StandbyOverlay } from './StandbyOverlay'
 import { APP_VERSION_TAG } from '../core/assetVersion'
 import { scheduleIdleWork } from '../core/mobileCompat'
 import { resolveShortcutAction } from './keyboardShortcuts'
@@ -14,6 +12,8 @@ import { keepRideCode } from '../core/appVersion'
 import { panel } from './panel'
 import { DrawerStage } from './DrawerStage'
 
+const solariBar = panel(() => import('./SolariBar').then((m) => m.SolariBar))
+const standby = panel(() => import('./StandbyOverlay').then((m) => m.StandbyOverlay))
 const atlas = panel(() => import('./RouteAtlasModal').then((m) => m.RouteAtlasModal))
 const view = panel(() => import('./ViewPopover').then((m) => m.ViewPopover))
 const menu = panel(() => import('./NordicDrawers').then((m) => m.MenuSheet))
@@ -219,7 +219,7 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (!entryKnown) return
     return scheduleIdleWork(
-      () => { for (const { load } of [atlas, view, sound, menu, journal]) void load() },
+      () => { for (const { load } of [solariBar, standby, atlas, view, sound, menu, journal]) void load() },
       { timeoutMs: 1000, fallbackDelayMs: 300 }
     )
   }, [entryKnown])
@@ -364,7 +364,7 @@ export const App: React.FC = () => {
 
           {/* Journey telemetry and controls share one sign. */}
           <div className="hud-bottom">
-            <SolariBar
+            <solariBar.Panel
               timeOfDay={timeOfDay}
               localZoneLabel={localZoneLabel}
               daylightFactor={daylightFactor}
@@ -395,7 +395,7 @@ export const App: React.FC = () => {
       )}
 
       {ready && entered && (
-        <StandbyOverlay
+        <standby.Panel
           visible={backgroundPaused && !jumpLoading}
           timeOfDay={timeOfDay}
           localZoneLabel={localZoneLabel}

@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { DepartureBoard } from '../../ui/DepartureBoard'
 import framing from '../../ui/art/station-framing.json'
 import { StationBoarding } from '../../ui/StationBoarding'
-import { stationPortrait } from '../../ui/StationScene'
+import { stationPortrait } from '../../ui/stationPortraits'
 import { GLOBAL_STATIONS } from '../../world/GlobalRailNetwork'
 
 describe('station illustrations', () => {

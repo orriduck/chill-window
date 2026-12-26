@@ -6,8 +6,9 @@ export type AssetCategory = 'train' | 'interior' | 'prop' | 'station' | 'world' 
 
 export interface AssetManifestEntry {
   url: string
-  wave: 1 | 2 | 'train'
+  wave: 1 | 2 | 'train' | 'region'
   category: AssetCategory
+  region?: string
   optional?: boolean
 }
 
@@ -96,7 +97,7 @@ export function queryRendererMaxAnisotropy(
 }
 
 /**
- * Enforce global anisotropic filtering + trilinear mipmap discipline on every cached WebP PBR map
+ * Enforce global anisotropic filtering + trilinear mipmap discipline on every cached KTX2 PBR map
  * and every loaded GLB texture (`albedo`, `normal`, `roughness`, `metalness`, `ao`, `emissive`),
  * fixing grazing-angle blur along the 300 m train body, viaduct masonry, platforms, and rails.
  */

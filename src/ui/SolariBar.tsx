@@ -4,13 +4,11 @@ import { LEG_WAIT_COUNT_SEC } from '../stations/StationMotion'
 import type { ActiveDrawer, CameraMode, CarriageId, StationPhase, WeatherPreset } from '../store/trainStore'
 import type { RegionId } from '../world/regions/RegionSpec'
 import { getRadioChannelShortLabel, type RadioChannelId } from '../audio/radioChannels'
-import { GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
 import { getRegionSpec } from '../world/regions/RegionRegistry'
-import { countryPlate } from './PlacePanel'
+import { JourneyCarousel } from './JourneyCarousel'
 import { FlipValue, useReadingChange } from './FlipValue'
 import { JourneyValue } from './JourneyValue'
 import { SelectedShape } from './SelectedShape'
-import { useSignWidth } from './useSignWidth'
 import { formatClock24, formatSolariEta } from './nordicFormat'
 import {
   IconAudio,
@@ -186,14 +184,6 @@ export const SolariBlock: React.FC<SolariBlockProps> = ({
   )
 }
 
-const stationCountries = new Map(GLOBAL_STATIONS.map(({ name, country }) => [name, country]))
-
-/** The place sign turns between station and region every 10 s; a click turns it at once and starts the 10 s again. */
-export const JOURNEY_CAROUSEL_MS = 10_000
-
-/** Crossing into another country or region interrupts the sign for 10 s, then the turns resume. */
-export const JOURNEY_CROSSING_MS = 10_000
-
 /** How long the clock stays inverted after the train enters another time zone. */
 export const ZONE_CHANGE_MS = 4_000
 
@@ -209,58 +199,6 @@ function useBriefly(key: string, ms: number) {
     return () => window.clearTimeout(timer)
   }, [key, ms])
   return on
-}
-
-export function JourneyCarousel({ station, atStation, region, country }: {
-  station: string
-  atStation: boolean
-  region: string
-  country: string
-}) {
-  const [showRegion, setShowRegion] = useState(false)
-  const [crossing, setCrossing] = useState(false)
-  const placeKey = `${region}|${country}`
-  const lastPlace = useRef(placeKey)
-  useEffect(() => {
-    if (lastPlace.current === placeKey) return
-    lastPlace.current = placeKey
-    setCrossing(true)
-  }, [placeKey])
-  useEffect(() => {
-    const timer = crossing
-      ? window.setTimeout(() => setCrossing(false), JOURNEY_CROSSING_MS)
-      : window.setTimeout(() => setShowRegion(value => !value), JOURNEY_CAROUSEL_MS)
-    return () => window.clearTimeout(timer)
-  }, [showRegion, crossing, placeKey])
-  const face = crossing ? 'crossing' : showRegion ? 'region' : 'station'
-  const place = crossing || showRegion ? region : station
-  const nation = countryPlate(crossing || showRegion ? country : stationCountries.get(station) ?? country).name
-  const label = nation && nation !== place ? `${place}, ${nation}` : place
-  const next = face === 'station' && !atStation
-  const reading = crossing ? `Entering ${label}` : next ? `Next station ${label}` : label
-
-  const { sign, sizer } = useSignWidth(reading)
-  const text = <>
-    {next && <span className="journey-next">Next</span>}
-    {crossing && <span className="journey-next">Entering</span>}
-    {place}{label !== place && <>, <span className="journey-country">{nation}</span></>}
-  </>
-
-  return (
-    <button
-      type="button"
-      ref={sign}
-      className="journey-carousel"
-      data-face={face}
-      aria-label={`${reading}. Show ${showRegion === crossing ? 'region' : 'station'}`}
-      onClick={() => crossing ? setCrossing(false) : setShowRegion(value => !value)}
-    >
-      <FlipValue flipKey={`${face}:${reading}`} className="journey-carousel-name" fade>
-        {text}
-      </FlipValue>
-      <span ref={sizer} className="journey-sizer" aria-hidden="true">{text}</span>
-    </button>
-  )
 }
 
 export interface SolariBarProps {

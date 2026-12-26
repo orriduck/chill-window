@@ -639,19 +639,6 @@ export function buildCarriageCabinProps(
   return { root, props }
 }
 
-/**
- * Mount all 6 curated sculpted Blender cozy cabin props inside the Panorama Lounge.
- */
-export function buildLoungeCabinProps(
-  palette: TrainMaterialPalette,
-  assets?: AssetRegistry | null
-): {
-  root: THREE.Group
-  props: MountedCabinProp[]
-} {
-  return buildCarriageCabinProps('lounge', palette, assets)
-}
-
 /** Keep the physical footprint and socket height fixed, even while responding to a tap. */
 export function updateCabinPropsAnimation(
   props: MountedCabinProp[],

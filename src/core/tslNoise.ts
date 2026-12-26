@@ -93,7 +93,7 @@ function bakeSeamlessNoiseTexture(): THREE.DataTexture {
 /**
  * Sets renderer-clamped anisotropic filtering (capped at 4x) on the shared procedural noise LUT:
  * noise is isotropic and sampled 10+ times per fragment, so 4x keeps grazing roads & facades crisp
- * while reserving full 16x anisotropy bandwidth for real PBR WebP textures (ballast, ground, stone).
+ * while reserving full 16x anisotropy bandwidth for real PBR KTX2 textures (ballast, ground, stone).
  */
 export function setSharedTslNoiseAnisotropy(anisotropy: number): void {
   targetNoiseAnisotropy = Math.max(1, Math.min(4, Math.floor(Number.isFinite(anisotropy) ? anisotropy : 4)))

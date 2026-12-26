@@ -1,29 +1,45 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { GLOBAL_STATIONS } from '../world/GlobalRailNetwork'
-import framing from './art/station-framing.json'
 import depot from './art/depot.webp'
+import type { StationPortrait } from './stationPortraits'
 
-const files = import.meta.glob<string>('./art/stations/*.webp', {
-  query: '?url', import: 'default', eager: true
-})
-const focalPoints: Readonly<Record<string, number>> = framing
-const stations = new Map(GLOBAL_STATIONS.map(stop => [stop.name, stop]))
+type PortraitsModule = typeof import('./stationPortraits')
 
-export function stationPortrait(name?: string) {
-  const station = name && stations.get(name)
-  if (!station) return
-  const src = files[`./art/stations/${station.id}.webp`]
-  return src ? { id: station.id, src, x: focalPoints[station.id] ?? 50 } : undefined
+let portraitsMod: PortraitsModule | null = null
+let portraitsPromise: Promise<PortraitsModule> | null = null
+
+function loadPortraits(): Promise<PortraitsModule> {
+  if (portraitsMod) return Promise.resolve(portraitsMod)
+  portraitsPromise ??= import('./stationPortraits').then((m) => {
+    portraitsMod = m
+    return m
+  })
+  return portraitsPromise
 }
 
 /** The depot stays painted until the next image is decoded. Only the scenery fades. */
 export function StationScene({ name }: { name?: string }) {
-  const photo = stationPortrait(name)
+  const [photo, setPhoto] = useState<StationPortrait | undefined>(() =>
+    portraitsMod ? portraitsMod.stationPortrait(name) : undefined
+  )
   const { id, src, x } = photo ?? {}
   const fallback = useRef<HTMLImageElement>(null)
   const frame = useRef<HTMLDivElement>(null)
   const veil = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState<string>()
+
+  useLayoutEffect(() => {
+    let cancelled = false
+    if (portraitsMod) {
+      setPhoto(portraitsMod.stationPortrait(name))
+      return
+    }
+    void loadPortraits().then((m) => {
+      if (!cancelled) setPhoto(m.stationPortrait(name))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [name])
 
   useLayoutEffect(() => {
     const host = frame.current!

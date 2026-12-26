@@ -2,10 +2,12 @@ import React, { useRef } from 'react'
 import type { StationPhase } from '../store/trainStore'
 import type { RegionId } from '../world/regions/RegionSpec'
 import { DepartureBoard } from './DepartureBoard'
-import { formatCompactEta, formatSolariEta } from './nordicFormat'
+import { useReadingChange } from './FlipValue'
+import { JourneyValue } from './JourneyValue'
+import { formatClock24, formatCompactEta, formatSolariEta } from './nordicFormat'
 import { StationScene } from './StationScene'
 import { useDialogFocus } from './useDialogFocus'
-import { IconAudio, IconAudioMuted } from './HudIcons'
+import { IconAudio, IconAudioMuted, IconClock, IconHold, IconNextStop } from './HudIcons'
 
 export interface StandbyOverlayProps {
   visible: boolean
@@ -50,6 +52,8 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null)
   useDialogFocus(dialogRef, visible, onResume)
+  const zoneText = localZoneLabel || 'UTC'
+  const clock = useReadingChange<HTMLElement>(zoneText)
   if (!visible) return null
 
   const nextStop = formatSolariEta({
@@ -72,6 +76,10 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
   const audioShort = backgroundAudioEnabled ? 'On' : 'Off'
   const audible = backgroundAudioEnabled && !audioMuted
   const departureLabel = serviceEnded ? 'End of route' : nextStop.atStation ? (stationHold ? 'Departure' : 'Departs in') : 'ETA'
+  const countdown = serviceEnded ? 'Choose station' : compactEta
+  const eventLabel = `${departureLabel} ${countdown}`
+  const localTime = formatClock24(timeOfDay)
+  const timeLabel = `Local time ${localTime} ${zoneText}`
   const audioAria = audioMuted && backgroundAudioEnabled
     ? 'Background audio: On (sound muted)'
     : `Background audio: ${audioShort}`
@@ -96,7 +104,18 @@ export const StandbyOverlay: React.FC<StandbyOverlayProps> = ({
           atStation={nextStop.atStation}
           country={currentCountry}
           regionId={currentRegionId}
-          timing={{ event: departureLabel, countdown: serviceEnded ? 'Choose station' : compactEta, timeOfDay, zone: localZoneLabel }}
+          timingSlot={
+            <div className="departure-line">
+              <div role="group" aria-label={eventLabel} title={eventLabel}>
+                {countdown === 'HOLD' ? <IconHold size={16} /> : <IconNextStop size={16} />}
+                <strong aria-hidden="true"><JourneyValue value={countdown} /></strong>
+              </div>
+              <div role="group" aria-label={timeLabel} title={timeLabel}>
+                <IconClock size={16} />
+                <strong ref={clock} aria-hidden="true"><JourneyValue value={localTime} /></strong>
+              </div>
+            </div>
+          }
           primary="Resume"
           onContinue={onResume}
           onChooseStation={onChooseStation}

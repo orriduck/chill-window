@@ -217,13 +217,6 @@ export const IconClock: React.FC<HudIconProps> = (p) => (
   </Svg>
 )
 
-export const IconRegionPin: React.FC<HudIconProps> = (p) => (
-  <Svg {...p}>
-    <path d="M10 17s5.2-4.6 5.2-8.4a5.2 5.2 0 1 0-10.4 0C4.8 12.4 10 17 10 17z" />
-    <circle cx="10" cy="8.6" r="1.7" />
-  </Svg>
-)
-
 export const IconSpeedGauge: React.FC<HudIconProps> = (p) => (
   <Svg {...p}>
     <path d="M3.1 14.8a7.8 7.8 0 1 1 13.8 0M10 12l4-4.5" />
