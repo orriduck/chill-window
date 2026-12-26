@@ -48,6 +48,16 @@ function rideThrough(section: readonly string[]) {
       last = place()
       world = spline.getFrameVersion()
     }
+    // Fast-forward the stationary middle of a long dwell so 120s stops stay quick in CI.
+    const midDwell = motion.phase === 'dwelling' && motion.speedMs === 0 && last !== null && motion.dwellRemainingSec > 2
+      && !(press && motion.dwellRemainingSec < 20) && motion.dwellElapsedSec > 0.5
+    if (midDwell) {
+      const before = spline.getFrameVersion()
+      motion.step(0.1)
+      spline.follow(motion)
+      if (inner.has(stationId) && spline.getFrameVersion() !== before) jumps.push(`${stationId} new world`)
+      continue
+    }
     // The rider starts every second departure with the button.
     if (motion.phase === 'dwelling' && press && motion.dwellRemainingSec < 20) {
       motion.departNow()
