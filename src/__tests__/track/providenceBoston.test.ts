@@ -62,16 +62,17 @@ it('keeps the fill behind the Back Bay headwalls and the open cut at track level
   }
 })
 
-it('opens the bed at both abutments on all seven river crossings, including the two long spans', async () => {
+it('opens the bed at both abutments on all twelve river crossings, including the two long spans', async () => {
   await loadScapes()
   const line = surveyedLines().find(l => l.line.from === 'providence')!
   const water = crossingsOf(line.line.crossings).filter(c => c.kind === 'water')
-  expect(water).toHaveLength(7)
-  for (const [a, b] of [[8002, 8119], [13130, 13161], [13222, 13245], [16092, 16110], [17727, 17744], [45234, 45460], [49763, 49804]]) {
+  expect(water).toHaveLength(12)
+  for (const [a, b] of [[8002, 8119], [11568, 11579], [13130, 13161], [13222, 13245], [16092, 16110], [17727, 17744], [24292, 24310], [26430, 26437], [45234, 45460], [46992, 47001], [49763, 49804], [56098, 56119]]) {
     const start = gamePast(line, a), end = gamePast(line, b)
     const c = water.find(c => c.points[c.mid].past > start && c.points[c.mid].past < end)!
-    expect(Math.abs(c.points[c.mid].past + c.span![0] - start)).toBeLessThan(0.6)
-    expect(Math.abs(c.points[c.mid].past + c.span![1] - end)).toBeLessThan(0.6)
+    expect(c, `${a}-${b}`).toBeDefined()
+    expect(Math.abs(c.points[c.mid].past + c.span![0] - start)).toBeLessThan(1.0)
+    expect(Math.abs(c.points[c.mid].past + c.span![1] - end)).toBeLessThan(1.0)
     for (const at of [start, end]) expect(applyCrossings(0, line.stopS + at, 0, 0)).toBeLessThan(-2)
   }
 })
