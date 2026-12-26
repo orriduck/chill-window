@@ -1,0 +1,171 @@
+{
+ "id": "lincoln-ne",
+ "generated": "2026-12-26",
+ "frame": {
+  "origin": [
+   40.81589,
+   -96.713918
+  ],
+  "travelBearingDeg": 5
+ },
+ "note": "Pictures with a known camera point and heading, in the track-local frame of osm/<id>.json. Links only; the scorer caches the images under .cache/ and never commits Google Earth.",
+ "sources": {
+  "panoramax": "ok",
+  "commons": "empty",
+  "manual": 0
+ },
+ "viewpoints": [
+  {
+   "id": "panoramax-0c5709d9",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=0c5709d9-bc86-4a2b-bfb3-5ca3dc0bbb18",
+   "image": "https://panoramax.openstreetmap.fr/derivates/0c/57/09/d9/bc86-4a2b-bfb3-5ca3dc0bbb18/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2025-08-23",
+   "lat": 40.815858333,
+   "lon": -96.713763889,
+   "headingDeg": 180,
+   "pano": false,
+   "fovDeg": 74,
+   "eyeM": 2.2,
+   "distM": 13,
+   "serves": [
+    "street"
+   ],
+   "along": -2.4,
+   "left": -13.2,
+   "headingRelDeg": 175
+  },
+  {
+   "id": "panoramax-985d9809",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=985d9809-57a6-4b3f-86e9-cc05128e59f6",
+   "image": "https://panoramax.openstreetmap.fr/derivates/98/5d/98/09/57a6-4b3f-86e9-cc05128e59f6/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2025-08-23",
+   "lat": 40.816155556,
+   "lon": -96.713763889,
+   "headingDeg": 181,
+   "pano": false,
+   "fovDeg": 74,
+   "eyeM": 2.2,
+   "distM": 32,
+   "serves": [
+    "street"
+   ],
+   "along": 30.5,
+   "left": -10.3,
+   "headingRelDeg": 176
+  },
+  {
+   "id": "panoramax-42c7942f",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=42c7942f-0a75-4e2a-8a55-cda48146a319",
+   "image": "https://panoramax.openstreetmap.fr/derivates/42/c7/94/2f/0a75-4e2a-8a55-cda48146a319/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2025-08-23",
+   "lat": 40.815488889,
+   "lon": -96.713763889,
+   "headingDeg": 180,
+   "pano": false,
+   "fovDeg": 74,
+   "eyeM": 2.2,
+   "distM": 46,
+   "serves": [
+    "street"
+   ],
+   "along": -43.3,
+   "left": -16.8,
+   "headingRelDeg": 175
+  },
+  {
+   "id": "panoramax-e44cc1c4",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=e44cc1c4-0830-4ce9-ba31-7bef60cdfcf0",
+   "image": "https://panoramax.openstreetmap.fr/derivates/e4/4c/c1/c4/0830-4ce9-ba31-7bef60cdfcf0/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2025-08-23",
+   "lat": 40.816544444,
+   "lon": -96.713761111,
+   "headingDeg": 181,
+   "pano": false,
+   "fovDeg": 74,
+   "eyeM": 2.2,
+   "distM": 74,
+   "serves": [
+    "street"
+   ],
+   "along": 73.6,
+   "left": -6.8,
+   "headingRelDeg": 176
+  },
+  {
+   "id": "panoramax-e18693fc",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=e18693fc-a884-4e88-918b-5fa953e6e600",
+   "image": "https://panoramax.openstreetmap.fr/derivates/e1/86/93/fc/a884-4e88-918b-5fa953e6e600/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2025-08-23",
+   "lat": 40.815205556,
+   "lon": -96.713769444,
+   "headingDeg": 180,
+   "pano": false,
+   "fovDeg": 74,
+   "eyeM": 2.2,
+   "distM": 77,
+   "serves": [
+    "street"
+   ],
+   "along": -74.7,
+   "left": -19.1,
+   "headingRelDeg": 175
+  },
+  {
+   "id": "panoramax-a0a1e95a",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=a0a1e95a-b5aa-427b-afe7-53a38cd6b056",
+   "image": "https://panoramax.openstreetmap.fr/derivates/a0/a1/e9/5a/b5aa-427b-afe7-53a38cd6b056/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2025-08-23",
+   "lat": 40.814830556,
+   "lon": -96.713766667,
+   "headingDeg": 181,
+   "pano": false,
+   "fovDeg": 74,
+   "eyeM": 2.2,
+   "distM": 118,
+   "serves": [
+    "street"
+   ],
+   "along": -116.2,
+   "left": -23,
+   "headingRelDeg": 176
+  }
+ ],
+ "missing": [
+  {
+   "shot": "arrive",
+   "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+  },
+  {
+   "shot": "depart",
+   "how": "As arrive, for the departure side"
+  },
+  {
+   "shot": "exterior",
+   "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+  },
+  {
+   "shot": "skyline",
+   "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+  },
+  {
+   "shot": "aerial",
+   "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+  },
+  {
+   "shot": "horizon",
+   "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+  }
+ ]
+}

@@ -30,8 +30,8 @@ describe('Shuttle between the open stations', () => {
     advanceMotionInBackground(motion, 24 * 3600, id => calls.push(id))
     advanceMotionInBackground(motion, 1 * 3600, id => calls.push(id))
     expect(calls.slice(14, 22)).toEqual(['syracuse', 'rochester', 'buffalo-depew', 'erie', 'cleveland', 'toledo', 'south-bend', 'chicago-union'])
-    advanceMotionInBackground(motion, 16 * 3600, id => calls.push(id))
-    expect(calls.slice(22, 25)).toEqual(['galesburg', 'osceola', 'omaha'])
+    advanceMotionInBackground(motion, 18 * 3600, id => calls.push(id))
+    expect(calls.slice(22, 26)).toEqual(['galesburg', 'osceola', 'omaha', 'lincoln-ne'])
   })
 
   it('goes on the same way when a ride back is loaded again', () => {

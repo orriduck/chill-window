@@ -126,6 +126,15 @@ const LEGS = {
       'west-nodaway-river-bridge',
     ],
   },
+  'lincoln-ne-omaha': {
+    script: 'tools/asset-studio/blender/landmarks/lincoln_ne_omaha_landmarks.py',
+    names: [
+      'platte-river-ashland-bridge',
+      'salt-creek-ashland-bridge',
+      'west-papillion-creek-bridge',
+      'big-papillion-creek-bridge',
+    ],
+  },
 }
 const spec = LEGS[leg]
 if (!spec) throw new Error(`Unknown leg: ${leg}`)

@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "id": "lincoln-ne",
+  "name": "Lincoln",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 146,
+  "travelBearingDeg": 0.0,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 4,
+  "realPlatformCount": 1,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "concrete",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformHeightRealM": 0.2,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -120,
+    "alongMaxM": 120,
+    "leftMinM": -26.0,
+    "leftMaxM": -1.68
+  },
+  "excludeBoxes": [
+    {
+      "name": "lincoln_headhouse",
+      "alongMin": -20.0,
+      "alongMax": 18.0,
+      "leftMin": -26.0,
+      "leftMax": -10.5
+    },
+    {
+      "name": "platform0",
+      "alongMin": -120,
+      "alongMax": 120,
+      "leftMin": -7.12,
+      "leftMax": -1.65
+    }
+  ],
+  "headhouse": {
+    "osmId": "way/208153138",
+    "architect": "Sinclair Hille Architects (opened June 26, 2012, West Haymarket redevelopment)",
+    "inceptionYear": 2012,
+    "style": "2012 contemporary brick-and-steel Haymarket Amtrak station (277 Pinnacle Arena Dr, replacing the 1927 CB&Q depot nearby) composed of two warm reddish-terracotta brick pavilions accented with contrasting vertical buff-tan brick bands and crisp white limestone cornice/stringcourse trim, linked by a central glass-enclosed waiting room beneath an arched curved barrel-vault ribbed skylight, a brick-pier and dark-steel V-brace colonnade, a tall signature vertical station pylon, and an 800-ft single-column Y-strut butterfly steel platform canopy with twin-post brushed-aluminum Amtrak Lincoln, NE signage",
+    "plinthDepthM": -2.4,
+    "eaveM": 4.95,
+    "roofTopM": 6.25
+  },
+  "signageAndFurniture": {
+    "operator": "Amtrak",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Lincoln,_Nebraska_Amtrak_station_from_NE_1.JPG",
+    "signPhotoRefSecondary": "https://commons.wikimedia.org/wiki/File:Lincoln,_Nebraska_Amtrak_station_from_SE_1.JPG",
+    "platformPhotoRef": "https://commons.wikimedia.org/wiki/File:Lincoln,_Nebraska_Amtrak_station_from_SE_2.JPG",
+    "signStyle": "amtrak-nec",
+    "trackLabels": [
+      "Track 1",
+      "Track 2"
+    ],
+    "verified": "photo"
+  }
+}

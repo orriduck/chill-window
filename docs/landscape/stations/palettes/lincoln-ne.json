@@ -1,0 +1,292 @@
+{
+ "id": "lincoln-ne",
+ "generated": "2026-12-26",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#6a6b6e",
+   "share": 0.158
+  },
+  {
+   "hex": "#8e857e",
+   "share": 0.157
+  },
+  {
+   "hex": "#a8a199",
+   "share": 0.124
+  },
+  {
+   "hex": "#ded9d0",
+   "share": 0.124
+  },
+  {
+   "hex": "#c7bdb3",
+   "share": 0.111
+  },
+  {
+   "hex": "#926551",
+   "share": 0.108
+  },
+  {
+   "hex": "#c8846c",
+   "share": 0.085
+  },
+  {
+   "hex": "#f6f7f2",
+   "share": 0.071
+  },
+  {
+   "hex": "#e1b688",
+   "share": 0.065
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#515053",
+   "share": 0.13
+  },
+  {
+   "hex": "#6a6b6e",
+   "share": 0.103
+  },
+  {
+   "hex": "#8e857e",
+   "share": 0.103
+  },
+  {
+   "hex": "#333339",
+   "share": 0.099
+  },
+  {
+   "hex": "#a8a199",
+   "share": 0.081
+  },
+  {
+   "hex": "#ded9d0",
+   "share": 0.081
+  },
+  {
+   "hex": "#c7bdb3",
+   "share": 0.073
+  },
+  {
+   "hex": "#926551",
+   "share": 0.071
+  },
+  {
+   "hex": "#c8846c",
+   "share": 0.056
+  },
+  {
+   "hex": "#5e362a",
+   "share": 0.054
+  },
+  {
+   "hex": "#f6f7f2",
+   "share": 0.046
+  },
+  {
+   "hex": "#e1b688",
+   "share": 0.042
+  },
+  {
+   "hex": "#395880",
+   "share": 0.042
+  },
+  {
+   "hex": "#739cc8",
+   "share": 0.019
+  }
+ ],
+ "sources": [
+  {
+   "title": "Lincoln, Nebraska Amtrak station from NE 1.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Lincoln,_Nebraska_Amtrak_station_from_NE_1.JPG",
+   "licence": "CC0",
+   "shows": "exterior",
+   "author": "Ammodramus"
+  },
+  {
+   "title": "Lincoln, Nebraska Amtrak station from SE 1.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Lincoln,_Nebraska_Amtrak_station_from_SE_1.JPG",
+   "licence": "CC0",
+   "shows": "exterior",
+   "author": "Ammodramus"
+  },
+  {
+   "title": "Lincoln, Nebraska Amtrak station from SE 2.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Lincoln,_Nebraska_Amtrak_station_from_SE_2.JPG",
+   "licence": "CC0",
+   "shows": "exterior",
+   "author": "Ammodramus"
+  },
+  {
+   "title": "Lincoln, Nebraska Amtrak station from SE 3.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Lincoln,_Nebraska_Amtrak_station_from_SE_3.JPG",
+   "licence": "CC0",
+   "shows": "exterior",
+   "author": "Ammodramus"
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 01 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_01_of_27.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "CrunchySkies"
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 18 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_18_of_27.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "CrunchySkies"
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 20 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_20_of_27.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "CrunchySkies"
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 19 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_19_of_27.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "CrunchySkies"
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 16 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_16_of_27.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "CrunchySkies"
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 17 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_17_of_27.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "CrunchySkies"
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 15 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_15_of_27.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "CrunchySkies"
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 13 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_13_of_27.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "CrunchySkies"
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 07 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_07_of_27.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "CrunchySkies"
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 06 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_06_of_27.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "CrunchySkies"
+  },
+  {
+   "title": "Lincoln, Nebraska Haymarket 8th and P NW corner 1.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Lincoln,_Nebraska_Haymarket_8th_and_P_NW_corner_1.JPG",
+   "licence": "CC0",
+   "shows": "street",
+   "author": "Ammodramus"
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 05 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_05_of_27.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "CrunchySkies"
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 04 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_04_of_27.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "landmark",
+   "author": "CrunchySkies"
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 08 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_08_of_27.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "CrunchySkies"
+  },
+  {
+   "title": "Grand Manse Pavilion (WNW), Lincoln, Nebraska, USA.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Grand_Manse_Pavilion_(WNW),_Lincoln,_Nebraska,_USA.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Hanyou23"
+  },
+  {
+   "title": "Georgian Place, Lincoln, Nebraska, USA.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Georgian_Place,_Lincoln,_Nebraska,_USA.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Hanyou23"
+  },
+  {
+   "title": "Government Square, Lincoln, Nebraska, USA.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Government_Square,_Lincoln,_Nebraska,_USA.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Hanyou23"
+  },
+  {
+   "title": "Georgian Place (from NE), Lincoln, Nebraska, USA.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Georgian_Place_(from_NE),_Lincoln,_Nebraska,_USA.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Hanyou23"
+  },
+  {
+   "title": "P Street District, Lincoln, Nebraska, USA.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:P_Street_District,_Lincoln,_Nebraska,_USA.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Hanyou23"
+  },
+  {
+   "title": "Chicken Shwarama plate.jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Chicken_Shwarama_plate.jpeg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "area",
+   "author": "User:CrunchySkies"
+  },
+  {
+   "title": "Packard pedal car (1715781873).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Packard_pedal_car_(1715781873).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "area",
+   "author": "JOHN LLOYD from Concrete, Washington, United States"
+  },
+  {
+   "title": "AZLK Moskvich pedal car (1730702975).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:AZLK_Moskvich_pedal_car_(1730702975).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "area",
+   "author": "JOHN LLOYD from Concrete, Washington, United States"
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 24 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_24_of_27.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "skyline",
+   "author": "CrunchySkies"
+  }
+ ]
+}

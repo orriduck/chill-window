@@ -1,0 +1,97 @@
+{
+  "from": "lincoln-ne",
+  "to": "omaha",
+  "legM": 88325,
+  "startLiftM": 344.9473,
+  "epsg": 32614,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "lincoln-ne",
+    "source": "terrarium",
+    "maxGrade": 10,
+    "via": [
+      [40.820754, -96.711096],
+      [40.869006, -96.619433],
+      [40.921506, -96.519165],
+      [40.980703, -96.423711],
+      [41.049691, -96.346233],
+      [41.062470, -96.324900],
+      [41.115284, -96.273103],
+      [41.179298, -96.192589],
+      [41.180859, -96.076914],
+      [41.199057, -96.024073],
+      [41.242518, -95.943328],
+      [41.250357, -95.928647]
+    ]
+  },
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "OpenStreetMap California Zephyr / BNSF Creston & Omaha Subdivisions (Lincoln to Omaha via Ashland & Platte River)",
+    "reachM": 88325,
+    "kitCoverM": 0,
+    "kitEndCoverM": 800,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 250
+  },
+  "arrive": {
+    "surveyM": 88325,
+    "fitM": [10000, 78000],
+    "easeOutM": 0
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 1600,
+    "toM": 86725,
+    "box": [679946, 4513228, 765938, 4579068],
+    "stepM": 100
+  },
+  "towns": {
+    "fromM": 2000,
+    "toM": 86325,
+    "farLeftM": 850,
+    "farRightM": 850,
+    "buildingTags": true,
+    "looks": [[0, "new_england"]],
+    "riversFromM": 2000,
+    "riversToM": 86100,
+    "rivers": {
+      "Antelope Creek": 14.0,
+      "Deadmans Run": 14.0,
+      "Salt Creek": 28.0,
+      "Camp Creek": 12.0,
+      "Dee Creek": 14.0,
+      "Greenwood Creek": 12.0,
+      "Wahoo Creek": 18.0,
+      "Platte River": 220.0,
+      "Western Sarpy Ditch": 12.0,
+      "South Papillion Creek": 16.0,
+      "West Papillion Creek": 26.0,
+      "Big Papillion Creek": 28.0
+    }
+  },
+  "crossings": {
+    "source": "terrarium",
+    "groundCredit": "AWS Terrain Tiles, relative relief only",
+    "over": [[2040, 86200]],
+    "under": [[250, 87500]],
+    "underM": { "street": 4.8, "lane": 4.2, "path": 3.0, "water": 3.5 },
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 2000,
+    "toM": 86325,
+    "widths": "mapped",
+    "skipDriveways": true,
+    "skipDeadEndService": true,
+    "reachM": [[0, 500], [86325, 500]]
+  }
+}

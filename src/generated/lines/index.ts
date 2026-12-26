@@ -152,6 +152,25 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     fieldFence: false
   },
   {
+    id: 'lincoln-ne-omaha',
+    from: 'lincoln-ne',
+    to: 'omaha',
+    openSide: 0,
+    leadM: 0,
+    legM: 88325,
+    startLiftM: 344.9473,
+    loadProfile: () => import('./lincoln-ne-omaha/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    arrive: { surveyM: 88325, fitM: [10000,78000], easeOutM: 0 },
+    scapeToM: 86700,
+    loadScape: () => import('./lincoln-ne-omaha/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),
+    loadCrossings: () => import('./lincoln-ne-omaha/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./lincoln-ne-omaha/rivers').then((m) => m.RIVERS),
+    towns: () => import('./lincoln-ne-omaha/towns').then((m) => m.TOWNS),
+    looks: [[0,"new_england"]],
+    roads: () => import('./lincoln-ne-omaha/roads').then((m) => m.ROADS),
+    landmarks: () => import('./lincoln-ne-omaha/landmarks').then((m) => m.LANDMARKS)
+  },
+  {
     id: 'new-haven-providence',
     from: 'new-haven-union',
     to: 'providence',

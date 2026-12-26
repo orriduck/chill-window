@@ -106,6 +106,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'photo',
     note: 'ÖBB blue board with thin horizontal white divider, centered "Salzburg Hbf." and lower "← Südtiroler Platz" + Bahnsteig 4/5.'
   },
+  'lincoln-ne': {
+    id: 'lincoln-ne',
+    style: 'amtrak-nec',
+    primary: 'Lincoln, NE',
+    secondary: 'LINCOLN · HAYMARKET',
+    trackTag: 'TRACK 1 / 2',
+    wayfinding: 'CALIFORNIA ZEPHYR · OMAHA · DENVER · CHICAGO',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Lincoln,_Nebraska_Amtrak_station_from_NE_1.JPG',
+    verified: 'photo',
+    note: 'Amtrak twin-post brushed-aluminum "Lincoln, NE" platform boards beneath the 800-ft Y-strut steel butterfly canopy paired with the 2012 Sinclair Hille West Haymarket reddish-terracotta brick, curved-skylight & V-brace colonnade station.'
+  },
   'omaha': {
     id: 'omaha',
     style: 'amtrak-nec',
