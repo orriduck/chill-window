@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { OPEN_SECTIONS } from '../../world/openStations'
 import {
   planCorridorSegments,
   sliceLegSegments
@@ -14,7 +15,7 @@ describe('20 km x 5 km corridor segment planner & verifier', () => {
     const plan = planCorridorSegments()
 
     expect(plan.missingOpenLegs).toEqual([])
-    expect(plan.totals.legs).toBe(15)
+    expect(plan.totals.legs).toBe(OPEN_SECTIONS.reduce((n, section) => n + section.length - 1, 0))
     expect(plan.summaryByPriority.map((g: { priority: string }) => g.priority)).toEqual(['P1', 'P2', 'P3'])
 
     // Priority order is strictly non-decreasing across legs (P1 Chicago<->NY -> P2 NEC/Maine -> P3 Europe).
