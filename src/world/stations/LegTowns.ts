@@ -188,6 +188,70 @@ const DECK_SIDE_M = 2
 let landmarkLoaderPromise: Promise<import('three/addons/loaders/GLTFLoader.js').GLTFLoader> | null = null
 const landmarkTemplates = new Map<string, Promise<THREE.Group>>()
 
+function curveLandmarkAlongSpline(
+  inst: THREE.Group,
+  spline: StationSplineLike,
+  anchorS: number,
+  anchor: THREE.Vector3
+): void {
+  inst.updateMatrixWorld(true)
+  const sampleCache = new Map<number, ReturnType<StationSplineLike['sampleLocal']>>()
+  const sampleAt = (vz: number) => {
+    const key = Math.round(vz * 4)
+    let s = sampleCache.get(key)
+    if (!s) {
+      s = spline.sampleLocal(anchorS + vz)
+      sampleCache.set(key, s)
+    }
+    return s
+  }
+  const v = new THREE.Vector3()
+  const n = new THREE.Vector3()
+  const normalMat = new THREE.Matrix3()
+  const meshes: THREE.Mesh[] = []
+  inst.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) meshes.push(obj)
+  })
+  for (const mesh of meshes) {
+    const mw = mesh.matrixWorld.clone()
+    normalMat.getNormalMatrix(mw)
+    const geo = mesh.geometry.clone()
+    const pos = geo.getAttribute('position') as THREE.BufferAttribute
+    const norm = geo.getAttribute('normal') as THREE.BufferAttribute | undefined
+    const posArr = new Float32Array(pos.count * 3)
+    const normArr = norm ? new Float32Array(norm.count * 3) : null
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(mw)
+      const q = sampleAt(v.z)
+      posArr[i * 3] = q.worldPos.x + q.flatLeft.x * v.x - anchor.x
+      posArr[i * 3 + 1] = q.worldPos.y + v.y - anchor.y
+      posArr[i * 3 + 2] = q.worldPos.z + q.flatLeft.z * v.x - anchor.z
+      if (norm && normArr) {
+        n.fromBufferAttribute(norm, i).applyMatrix3(normalMat).normalize()
+        const lx = q.flatLeft.x, lz = q.flatLeft.z
+        const hx = lx * n.x - lz * n.z
+        const hy = n.y
+        const hz = lz * n.x + lx * n.z
+        const len = Math.hypot(hx, hy, hz) || 1
+        normArr[i * 3] = hx / len
+        normArr[i * 3 + 1] = hy / len
+        normArr[i * 3 + 2] = hz / len
+      }
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3))
+    if (normArr) geo.setAttribute('normal', new THREE.BufferAttribute(normArr, 3))
+    geo.computeBoundingBox()
+    geo.computeBoundingSphere()
+    mesh.geometry = geo
+  }
+  inst.traverse((obj) => {
+    obj.position.set(0, 0, 0)
+    obj.rotation.set(0, 0, 0)
+    obj.scale.set(1, 1, 1)
+    obj.updateMatrix()
+  })
+}
+
 function loadLandmarkTemplate(url: string): Promise<THREE.Group> {
   let pending = landmarkTemplates.get(url)
   if (!pending) {
@@ -733,7 +797,11 @@ export class LegTowns {
 
   private drop(k: number, t: TownTile): void {
     for (const m of t.group.children) {
-      if (!m.userData.isLegLandmark && !m.userData.sharedGeo) (m as THREE.Mesh).geometry?.dispose()
+      if (m.userData.ownedLandmarkGeo) {
+        m.traverse((obj) => { if (obj instanceof THREE.Mesh) obj.geometry?.dispose() })
+      } else if (!m.userData.isLegLandmark && !m.userData.sharedGeo) {
+        (m as THREE.Mesh).geometry?.dispose()
+      }
       if (m instanceof THREE.InstancedMesh) m.dispose()
     }
     t.group.removeFromParent()
@@ -744,7 +812,11 @@ export class LegTowns {
     const pt = this.pendingTiles.get(k)
     if (!pt) return
     for (const m of pt.group.children) {
-      if (!m.userData.isLegLandmark && !m.userData.sharedGeo) (m as THREE.Mesh).geometry?.dispose()
+      if (m.userData.ownedLandmarkGeo) {
+        m.traverse((obj) => { if (obj instanceof THREE.Mesh) obj.geometry?.dispose() })
+      } else if (!m.userData.isLegLandmark && !m.userData.sharedGeo) {
+        (m as THREE.Mesh).geometry?.dispose()
+      }
       if (m instanceof THREE.InstancedMesh) m.dispose()
     }
     pt.group.removeFromParent()
@@ -878,8 +950,13 @@ export class LegTowns {
         const inst = template.clone(true)
         inst.name = `LegLandmark_${lm.id}`
         inst.userData.isLegLandmark = true
-        inst.position.set(wx - anchor.x, wy - anchor.y, wz - anchor.z)
-        inst.rotation.set(0, rotY, 0)
+        if (lm.followTrack && lm.anchor === 'rail') {
+          curveLandmarkAlongSpline(inst, this.spline, baseS + lm.past, anchor)
+          inst.userData.ownedLandmarkGeo = true
+        } else {
+          inst.position.set(wx - anchor.x, wy - anchor.y, wz - anchor.z)
+          inst.rotation.set(0, rotY, 0)
+        }
         tile.group.add(inst)
       }, () => {})
       yield

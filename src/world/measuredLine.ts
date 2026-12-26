@@ -108,6 +108,8 @@ export interface LegLandmark {
   excludeAlongHalfM: number
   /** Half-extent laterally (m) suppressing generic towns.ts boxes and trees under this landmark. */
   excludeSideHalfM: number
+  /** When true on a rail-anchored bridge/viaduct, bends mesh vertices smoothly along WorldSpline(past + z). */
+  followTrack?: true
   /** Vite ?url asset path for the Meshopt-compressed GLB (leg-scoped). */
   url: string
 }

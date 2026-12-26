@@ -67,7 +67,7 @@
     "farLeftM": 850,
     "farRightM": 850,
     "buildingTags": true,
-    "looks": [[0, "new_england"]],
+    "looks": [[0, "midwest_metro"], [10000, "midwest_town"], [158000, "midwest_metro"]],
     "riversFromM": 10500,
     "riversToM": 161521,
     "rivers": {

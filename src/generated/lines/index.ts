@@ -63,7 +63,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadCrossings: () => import('./chicago-south-bend/crossings').then((m) => m.CROSSINGS),
     loadRivers: () => import('./chicago-south-bend/rivers').then((m) => m.RIVERS),
     towns: () => import('./chicago-south-bend/towns').then((m) => m.TOWNS),
-    looks: [[0,"new_england"]],
+    looks: [[0,"midwest_metro"],[36000,"midwest_town"]],
     roads: () => import('./chicago-south-bend/roads').then((m) => m.ROADS),
     landmarks: () => import('./chicago-south-bend/landmarks').then((m) => m.LANDMARKS)
   },
@@ -128,7 +128,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadCrossings: () => import('./galesburg-chicago-union/crossings').then((m) => m.CROSSINGS),
     loadRivers: () => import('./galesburg-chicago-union/rivers').then((m) => m.RIVERS),
     towns: () => import('./galesburg-chicago-union/towns').then((m) => m.TOWNS),
-    looks: [[0,"new_england"],[235000,"nec_metro"]],
+    looks: [[0,"midwest_town"],[235000,"midwest_metro"]],
     roads: () => import('./galesburg-chicago-union/roads').then((m) => m.ROADS),
     landmarks: () => import('./galesburg-chicago-union/landmarks').then((m) => m.LANDMARKS)
   },
@@ -166,7 +166,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadCrossings: () => import('./lincoln-ne-omaha/crossings').then((m) => m.CROSSINGS),
     loadRivers: () => import('./lincoln-ne-omaha/rivers').then((m) => m.RIVERS),
     towns: () => import('./lincoln-ne-omaha/towns').then((m) => m.TOWNS),
-    looks: [[0,"new_england"]],
+    looks: [[0,"plains_town"],[76000,"midwest_metro"]],
     roads: () => import('./lincoln-ne-omaha/roads').then((m) => m.ROADS),
     landmarks: () => import('./lincoln-ne-omaha/landmarks').then((m) => m.LANDMARKS)
   },
@@ -185,7 +185,8 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadRivers: () => import('./new-haven-providence/rivers').then((m) => m.RIVERS),
     towns: () => import('./new-haven-providence/towns').then((m) => m.TOWNS),
     looks: [[0,"nec_metro"],[12000,"new_england"],[168000,"nec_metro"]],
-    roads: () => import('./new-haven-providence/roads').then((m) => m.ROADS)
+    roads: () => import('./new-haven-providence/roads').then((m) => m.ROADS),
+    landmarks: () => import('./new-haven-providence/landmarks').then((m) => m.LANDMARKS)
   },
   {
     id: 'omaha-osceola',
@@ -202,7 +203,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadCrossings: () => import('./omaha-osceola/crossings').then((m) => m.CROSSINGS),
     loadRivers: () => import('./omaha-osceola/rivers').then((m) => m.RIVERS),
     towns: () => import('./omaha-osceola/towns').then((m) => m.TOWNS),
-    looks: [[0,"new_england"]],
+    looks: [[0,"midwest_metro"],[12000,"plains_town"]],
     roads: () => import('./omaha-osceola/roads').then((m) => m.ROADS),
     landmarks: () => import('./omaha-osceola/landmarks').then((m) => m.LANDMARKS)
   },
@@ -221,7 +222,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadCrossings: () => import('./osceola-galesburg/crossings').then((m) => m.CROSSINGS),
     loadRivers: () => import('./osceola-galesburg/rivers').then((m) => m.RIVERS),
     towns: () => import('./osceola-galesburg/towns').then((m) => m.TOWNS),
-    looks: [[0,"new_england"]],
+    looks: [[0,"plains_town"],[95000,"midwest_town"]],
     roads: () => import('./osceola-galesburg/roads').then((m) => m.ROADS),
     landmarks: () => import('./osceola-galesburg/landmarks').then((m) => m.LANDMARKS)
   },
@@ -239,7 +240,8 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadRivers: () => import('./penn-new-haven/rivers').then((m) => m.RIVERS),
     towns: () => import('./penn-new-haven/towns').then((m) => m.TOWNS),
     looks: [[0,"nec_metro"],[28000,"new_england"],[105000,"nec_metro"]],
-    roads: () => import('./penn-new-haven/roads').then((m) => m.ROADS)
+    roads: () => import('./penn-new-haven/roads').then((m) => m.ROADS),
+    landmarks: () => import('./penn-new-haven/landmarks').then((m) => m.LANDMARKS)
   },
   {
     id: 'portland-freeport',
@@ -283,7 +285,8 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadRivers: () => import('./providence-boston/rivers').then((m) => m.RIVERS),
     towns: () => import('./providence-boston/towns').then((m) => m.TOWNS),
     looks: [[0,"nec_metro"],[12000,"new_england"],[54000,"nec_metro"]],
-    roads: () => import('./providence-boston/roads').then((m) => m.ROADS)
+    roads: () => import('./providence-boston/roads').then((m) => m.ROADS),
+    landmarks: () => import('./providence-boston/landmarks').then((m) => m.LANDMARKS)
   },
   {
     id: 'rochester-syracuse',
@@ -339,7 +342,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadCrossings: () => import('./south-bend-toledo/crossings').then((m) => m.CROSSINGS),
     loadRivers: () => import('./south-bend-toledo/rivers').then((m) => m.RIVERS),
     towns: () => import('./south-bend-toledo/towns').then((m) => m.TOWNS),
-    looks: [[0,"new_england"]],
+    looks: [[0,"midwest_town"]],
     roads: () => import('./south-bend-toledo/roads').then((m) => m.ROADS),
     landmarks: () => import('./south-bend-toledo/landmarks').then((m) => m.LANDMARKS)
   },
@@ -377,7 +380,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadCrossings: () => import('./toledo-cleveland/crossings').then((m) => m.CROSSINGS),
     loadRivers: () => import('./toledo-cleveland/rivers').then((m) => m.RIVERS),
     towns: () => import('./toledo-cleveland/towns').then((m) => m.TOWNS),
-    looks: [[0,"new_england"]],
+    looks: [[0,"midwest_metro"],[10000,"midwest_town"],[158000,"midwest_metro"]],
     roads: () => import('./toledo-cleveland/roads').then((m) => m.ROADS),
     landmarks: () => import('./toledo-cleveland/landmarks').then((m) => m.LANDMARKS)
   },
