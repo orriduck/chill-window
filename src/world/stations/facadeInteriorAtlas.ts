@@ -80,36 +80,66 @@ export function createFacadeInteriorAtlas(): THREE.DataTexture {
   }
   ROOMS.forEach((room, v) => {
     const wall = hex(room.wall)
+    const lampCol = hex(room.lamp)
+    const isOffice = v === 1
     cell(v, 0, (x, y) => {
       const r = rects(room.back, x, y)
-      if (r) return [r, 1]
-      if (y < 0.035) return [wall, 0.7]
-      return [wall, 0.92 + 0.08 * y]
+      // Soft corner & ceiling-cove AO + warm radial downward pool from the room's ceiling lamp
+      const edgeAo = 0.74 + 0.26 * Math.sin(Math.min(1, Math.max(0, x)) * Math.PI)
+      const vertGrad = 0.68 + 0.34 * Math.pow(y, 0.75) - 0.14 * Math.max(0, y - 0.86) / 0.14
+      const lampDist = Math.hypot((x - 0.52) * 1.15, (y - 0.84) * 1.35)
+      const lampPool = Math.exp(-lampDist * lampDist * 3.2) * (isOffice ? 0.22 : 0.34)
+      const shade = edgeAo * vertGrad + lampPool
+      if (r) {
+        // Soft drape folds on side curtains & warm lamp shade glow
+        const isDrape = x < 0.095 || x > 0.905
+        const fold = isDrape ? 0.80 + 0.20 * Math.sin(x * Math.PI * 36) : 1.0
+        return [r, Math.min(1.22, (0.78 + 0.24 * vertGrad + lampPool * 0.5) * fold)]
+      }
+      if (y < 0.045) return [wall, 0.55 * edgeAo]
+      const tinted: Rgb = [
+        Math.min(255, wall[0] * (1 - lampPool * 0.35) + lampCol[0] * lampPool * 0.35),
+        Math.min(255, wall[1] * (1 - lampPool * 0.35) + lampCol[1] * lampPool * 0.35),
+        Math.min(255, wall[2] * (1 - lampPool * 0.35) + lampCol[2] * lampPool * 0.35)
+      ]
+      return [tinted, Math.min(1.18, shade)]
     })
     cell(v, 1, (x, y) => {
       const r = rects(room.side, x, y)
-      if (r) return [r, 0.92]
-      if (y < 0.035) return [wall, 0.65]
-      return [wall, 0.85 + 0.06 * y]
+      const depthFade = 0.62 + 0.38 * (1 - x * 0.55)
+      const vertGrad = 0.66 + 0.32 * Math.pow(y, 0.8)
+      if (r) return [r, Math.min(1.12, depthFade * (0.82 + 0.18 * y))]
+      if (y < 0.045) return [wall, 0.52 * depthFade]
+      return [wall, depthFade * vertGrad]
     })
     const floor = hex(room.floor)
     cell(v, 2, (x, y) => {
+      const floorAo = 0.68 + 0.32 * Math.sin(Math.min(1, Math.max(0, x)) * Math.PI) * (0.75 + 0.25 * (1 - y))
       if (room.floorKind === 'planks') {
         const plank = Math.floor(x * 9)
-        const seam = (x * 9) % 1 < 0.06 ? 0.7 : 1
-        return [floor, seam * (0.85 + 0.3 * jitter(plank, Math.floor(y * 3 + plank * 0.37)))]
+        const seam = (x * 9) % 1 < 0.06 ? 0.68 : 1
+        return [floor, floorAo * seam * (0.84 + 0.28 * jitter(plank, Math.floor(y * 3 + plank * 0.37)))]
       }
       if (room.floorKind === 'tiles') {
         const odd = (Math.floor(x * 8) + Math.floor(y * 8)) & 1
-        return [odd ? floor : hex(0x8f8f88), 1]
+        const grout = (x * 8) % 1 < 0.06 || (y * 8) % 1 < 0.06 ? 0.72 : 1
+        return [odd ? floor : hex(0xa2a099), floorAo * grout]
       }
-      return [floor, 0.9 + 0.1 * jitter(Math.floor(x * 40), Math.floor(y * 40))]
+      return [floor, floorAo * (0.88 + 0.12 * jitter(Math.floor(x * 40), Math.floor(y * 40)))]
     })
     const ceiling = hex(room.ceiling)
     cell(v, 3, (x, y) => {
       const d = Math.hypot(x - 0.5, y - 0.45)
-      if (d < 0.09) return [hex(room.lamp), 1.15]
-      return [ceiling, 1 - 0.25 * Math.min(1, d * 1.6)]
+      if (isOffice) {
+        // Recessed office fluorescent troffer bars instead of a single dot
+        const inTroffer = Math.abs(y - 0.46) < 0.10 && (Math.abs(x - 0.28) < 0.16 || Math.abs(x - 0.72) < 0.16)
+        if (inTroffer) return [lampCol, 1.24]
+        const glow = Math.exp(-Math.pow((y - 0.46) * 4.2, 2)) * 0.22
+        return [ceiling, 0.78 + glow]
+      }
+      if (d < 0.09) return [lampCol, 1.22]
+      const halo = Math.exp(-d * d * 8.5) * 0.28
+      return [ceiling, 0.74 + halo - 0.18 * Math.min(1, d * 1.4)]
     })
   })
   const tex = new THREE.DataTexture(data, SIZE, SIZE, THREE.RGBAFormat)

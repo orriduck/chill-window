@@ -269,11 +269,23 @@ export function createWindowGlazingMaterial(
     frostRing.max(condensation.mul(0.88)).max(snowFlecks.mul(0.35)).max(frit)
   )
 
-  // Warm inviting amber glow strictly on OUTWARD-FACING exterior panes (`isExterior`) at dusk & night!
+  // Physically grounded exterior coach window optics:
+  // - Vertical cabin depth profile (bright overhead ceiling lighting strip near top, darker seat-back silhouettes below)
+  // - Proper Fresnel transmission attenuation (grazing angles reflect the sky cleanly instead of glowing like flat mustard stickers!)
+  const extInteriorGrad = smoothstep(float(0.08), float(0.82), paneUv.y).mul(0.55).add(0.45)
+  const extSeatBand = mix(float(0.56), float(1.0), smoothstep(float(0.28), float(0.56), paneUv.y))
+  const extBayVar = sin(positionLocal.z.mul(1.15)).mul(0.14).add(0.86)
+  const extTransmit = float(1.0).sub(fresnel.mul(0.72)).clamp(0.18, 1.0)
   const warmGlowStrength = shared.uInteriorGlow
-    .mul(duskMask.mul(0.90).add(0.04))
-    .mul(isSkylight ? 0.55 : 1.0)
+    .mul(duskMask.mul(0.86).add(0.02))
+    .mul(isSkylight ? 0.50 : 1.0)
     .mul(isExterior)
+    .mul(extInteriorGrad)
+    .mul(extSeatBand)
+    .mul(extBayVar)
+    .mul(extTransmit)
+  const extSkyRefl = mix(color('#2d435a'), shared.uSkyHorizon.mul(1.15), fresnel.mul(0.75).add(0.15))
+    .mul(fresnel.mul(0.42).mul(shared.uDaylight.mul(0.75).add(0.20)).mul(isExterior))
   const interiorEdgeCol = color('#ffca78').mul(lampGhostRaw.add(edgeWarmReflect).mul(0.65))
   const rainGlintTint = mix(
     shared.uSkyHorizon.mul(0.85).add(color('#dcebf8').mul(0.45)),
@@ -301,8 +313,9 @@ export function createWindowGlazingMaterial(
     .add(color('#ffffff').mul(ceilingStrip.mul(1.2)))
     .mul(wallBands)
   const dayRefl = daylight.mul(isInterior).mul(fresnel.mul(0.9).add(0.15)).mul(isSkylight ? 0.3 : 1.0).mul(float(1.0).sub(frit))
-  mat.emissiveNode = color('#ffbc68')
-    .mul(warmGlowStrength.mul(fresnel.mul(0.35).add(0.42)))
+  mat.emissiveNode = color('#ffc476')
+    .mul(warmGlowStrength.mul(0.74))
+    .add(extSkyRefl)
     .add(interiorEdgeCol)
     .add(precipGlintCol)
     .add(cabinReflCol.mul(cabinRefl.mul(1.8)))
