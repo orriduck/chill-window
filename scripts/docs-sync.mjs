@@ -30,7 +30,7 @@ export const SCRIPT_DESCRIPTIONS = {
   'smoke:live': 'Local real-time WebGPU load of the live site (`-- --preview` for dist/): passes once the loading screen clears and a non-black frame renders',
   'docs:sync': 'Regenerate the marked README.md / AGENTS.md / CONTRIBUTING.md sections from code',
   'docs:check': 'Fail when README.md / AGENTS.md / CONTRIBUTING.md drift from code',
-  'version:bump': 'Auto-increment the patch version in package.json, package-lock.json and synced docs (--dry-run to preview)',
+  'version:bump': 'Auto-increment the patch version (`major.feature.openStations.patch`) in package.json, package-lock.json and synced docs (--dry-run to preview)',
   'merge:pr': 'Rebase onto origin/main, auto-bump patch version, sync docs, verify release gates and fast-forward push to main (--dry-run / --no-push)',
   'verify:release': 'One-command release guard: every gate plus the WebGPU player baseline, visual and region checks (`-- --ci` skips the browser)',
   'verify:player': 'WebGPU player baseline: every car, seat and camera view, asset hashes, version tag (local GPU)',

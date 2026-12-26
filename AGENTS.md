@@ -28,6 +28,7 @@ Chill Window 2.0 is a 3D globe-trotting scenic railway focus experience built wi
   - `npm run docs:check` (run `npm run docs:sync` after changing stations, cars, scripts, shortcuts or the version)
   - `npx wrangler deploy --dry-run`
 - **Lighting Changes**: run `npm run bench:lighting -- --label before` before and `-- --label after --compare before` after; report the numbers and visual findings in chat without recording or committing media.
+- **Versioning (`major.feature.openStations.patch`)**: Use 4-part versions (e.g. `2.4.23.0`), where `openStations` matches `OPEN_STATION_COUNT` in `src/world/openStations.ts`. Every PR that opens new stations bumps `<openStations>` and resets `<patch>` to `0` (`npm run version:bump -- --to <major>.<feature>.<openStations>.0`); patch/fix PRs bump `<patch>` (`npm run version:bump` / `npm run merge:pr`). Run `npm run docs:sync` whenever the version changes.
 - **Scope & Hygiene**: Edit only files relevant to the current task. Document major architectural or visual references in [`REFERENCES.md`](REFERENCES.md). Do not reintroduce retired libraries (`howler`, `@react-three/*`, `three-stdlib`, `tailwindcss`).
 
 ## Tests

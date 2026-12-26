@@ -118,6 +118,23 @@ describe('version bump helpers (scripts/bump-version.mjs)', () => {
     expect(() => assertCleanLockfileRegistries(dirty)).toThrow(/https:\/\/registry\.npmjs\.org\//)
   })
 
+  it('updates package.json and package-lock.json with minimal diff for 4-part major.feature.openStations.patch versions', () => {
+    const pkgBefore = makeFixturePkg('2.4.23.0')
+    const pkgAfter = updatePackageVersionText(pkgBefore, '2.4.23.1') as string
+    expect(JSON.parse(pkgAfter).version).toBe('2.4.23.1')
+    expect(pkgAfter.split('\n').filter((line: string, i: number) => line !== pkgBefore.split('\n')[i])).toEqual([
+      '  "version": "2.4.23.1",'
+    ])
+
+    const lockBefore = makeFixtureLock('2.4.23.0')
+    const lockAfter = updateLockfileVersionText(lockBefore, '2.4.23.1') as string
+    const parsedLock = JSON.parse(lockAfter)
+    expect(parsedLock.version).toBe('2.4.23.1')
+    expect(parsedLock.packages[''].version).toBe('2.4.23.1')
+    expect(parsedLock.packages['node_modules/three'].version).toBe('0.187.0')
+    expect(lockAfter.split('\n').filter((line: string, i: number) => line !== lockBefore.split('\n')[i])).toHaveLength(2)
+  })
+
   it('updates package.json and package-lock.json with minimal diff and untouched dependency versions', () => {
     const pkgBefore = makeFixturePkg('2.4.119')
     const pkgAfter = updatePackageVersionText(pkgBefore, '2.4.120') as string
@@ -189,6 +206,14 @@ describe('fast-forward merge helper (scripts/merge-pr.mjs)', () => {
     expect(isValidBranchName('orriduck/cw-tool-autoversion')).toBe(false)
     expect(isValidBranchName('feat_underscore')).toBe(false)
 
+    expect(
+      isAutoBumpCommit('chore(release): bump version to v2.4.23.1', [
+        'package.json',
+        'package-lock.json',
+        'README.md',
+        'public/about/index.html'
+      ])
+    ).toBe(true)
     expect(
       isAutoBumpCommit('chore(release): bump version to v2.4.120', [
         'package.json',
