@@ -1,53 +1,75 @@
 # Segment card: zurich-sargans-s01
 
-Copy this file to `docs/landscape/segments/<segment-id>.md` (use the exact ID from `node tools/station-refs/planSegments.mjs`).
-Workflow & pass bars: [`.agents/skills/corridor-segment-refine/SKILL.md`](../../../.agents/skills/corridor-segment-refine/SKILL.md).
-Mark every value **measured**, **mapped**, or **estimated**. Never commit screenshots or `.verify/` outputs—inspect zoomed-in close-ups under `/tmp/` and summarize results here.
+Workflow and pass bars: [`corridor-segment-refine`](../../../.agents/skills/corridor-segment-refine/SKILL.md). Area card: [`zurich-hb.md`](../areas/zurich-hb.md).
+Every value is **measured**, **mapped** or **estimated**.
 
 ## 1. Segment Metadata
 
 | Field | Value |
 | --- | --- |
-| Segment ID & Priority | `<lineId>-s<NN>` (`P1` / `P2` / `P3`) |
-| Line & Stations | `<fromStation>` → `<toStation>` (`<lineId>`) |
-| Track Range & Width | `<startKm>–<endKm> km` (`±2.5 km` lateral; inspect `<inspectFromKm>–<inspectToKm> km`) |
-| Owned Station(s) / Arrival Seam | Owned: `<stationId or —>` · Arrival seam only: `<stationId or —>` |
-| Terrain / Height Source | `<3dep / swissalti3d / terrarium / estimated-dem>` (datum: `<NAVD88 / LN02 / ...>`) |
-| Worker / Branch / PR | `<worker>` · `<branch>` · `#<pr>` |
+| Segment ID & Priority | `zurich-sargans-s01` (`P3`) |
+| Line & Stations | `zurich-hb` → `sargans` (`zurich-sargans`) |
+| Track Range & Width | `0–20 km` (`±2.5 km` lateral; inspect `0–20.5 km`) |
+| Owned Station(s) / Arrival Seam | Owned: `zurich-hb` · Arrival seam only: — |
+| Terrain / Height Source | Beside the line to 42 m: swissALTI3D, **measured** (LN02). Station disk: swissALTI3D, **measured**. Beyond both: AWS Terrain Tiles, **estimated** |
+| Worker / Branch / PR | Scytale · `chen-zurich-segment-s01` · `#610` |
 
 ## 2. Six-Lens Audit & Fix Checklist
 
 | # | Lens | Status | Data Basis | Key Findings | Fix / PR / Follow-up |
 | --- | --- | --- | --- | --- | --- |
-| 1 | **Station (if present)** — hero GLB, canopies/platforms, photo-backed `station-signage` & PID, zero clipping | `pass` / `fixed` / `n/a` | measured / mapped / estimated | | |
-| 2 | **Roads** — OSM `lanes`/`width`/`surface`, split carriageways, PR #585 outer-curb signals & crosswalk stop bars, MUTCD/local grade crossings, zero dead-end roads at rail | `pass` / `fixed` | | | |
-| 3 | **Bridges & Tunnels** — `BRIDGE=128` separation, clearances, pier/abutment seating, tunnel portal/floor seals, zero sky/light leaks (noon & `--hour 17.8`) | `pass` / `fixed` | | | |
-| 4 | **Environment Detail** — real OSM building tags/roofs/materials, curb/lot aprons, forest/water shoreline, `farBlocked()` water guard, PR #607 seated shadows/night spill & zero mid-view pop-ins | `pass` / `fixed` | | | |
-| 5 | **Asset Hygiene** — Leg-class Meshopt landmark GLBs, dead assets removed, KTX2 & caps (`JS <= 550 KB gz`, `Shared <= 20 MB`, `Leg <= 40 MB`, `Pack <= 8/3 MB`, zero static line imports) | `pass` / `fixed` | | | |
-| 6 | **Terrain Calibration** — 1 m LiDAR / 3DEP bare-earth (else DEM marked **estimated**), bathymetry void clamping, zero cliff spikes, `check:heights` ok | `pass` / `fixed` | | | |
+| 1 | **Station** | `pass` | measured, mapped | Hero, kit, arch and signage are there; the station was finished before | None |
+| 2 | **Roads** | `fixed` | mapped; width by class where the map has none | All streets had the width of their class, so 238 rows were houses in a street | `roads.widths: mapped`, farm tracks within 160 m, crossings baked again. Left: streets on a slope, section 5 |
+| 3 | **Bridges & Tunnels** | `fixed` | mapped, measured | Bridge flags were missing. Low sun lights the walls and rails inside the covers at 2.7 to 4.7 km | Bridge flags baked. The light is a follow-up |
+| 4 | **Environment Detail** | `fixed` | mapped; colours **estimated** | Roofs had no shape from the map; two fences stood side by side at 14 to 18 km | `buildingTags`, look `zurichsee`; the general fence gives way to the measured edge |
+| 5 | **Asset Hygiene** | `pass` | measured | No new asset. 27 large plain halls within 600 m | Follow-up |
+| 6 | **Terrain Calibration** | `fixed` | measured to 42 m, else **estimated** | Measured ground ended at 13.8 km. PR #609 hid it from 9.9 km on | Strip goes to 20.6 km, and stands past the station disk again |
 
 ## 3. Before / After Metrics
 
+Before is `main` at `5eb4995a` (after PR #609).
+
 | Metric / Gate | Before | After | Delta / Verdict |
 | --- | ---: | ---: | --- |
-| Non-GPU slice check (`verifySegment.mjs --segment <id>`) | | | `ok` (0 defects) |
-| Inspector total (`suspects.mjs --line`) | | | new: `0`, gone: `0` |
-| `thing-in-train` / `land-over-rail` | | | must be `0 / 0` |
-| `npm run check:heights` | | | `ok` |
-| `corridorCheck.mjs --levels` (if LiDAR) | | | `n/a` or `0 steps / 0 low` |
-| `npm run check:budgets` (JS gz / Shared / Leg / Pack) | | | within caps |
-| `verify:route-stability` (p95 ms / hitches > 50 ms, machine) | | | 45 fps held |
-| Dual-light close-up inspection (`/tmp/`, noon + `--hour 17.8`) | | | poles, seams, shards, lighting checked |
+| `verifySegment.mjs` | | 0 defects, 5 warnings | `warn`, section 4 |
+| Inspector, 0 to 20.5 km | 365 | 239 | −126 |
+| Inspector, whole leg | 2,013 | 1,527 | −486 |
+| `house-on-street`, segment | 238 | 134 | −104 |
+| `house-in-land`, segment | 8 | 17 | +9: the measured slope is steeper than the old land; section 4 |
+| `thing-in-train` / `land-over-rail` | 0 / 0 | 0 / 0 | ok |
+| `npm run check:heights` | | rail 84.6 m, ground 94.7 m | `ok` |
+| `corridorCheck.mjs --levels` | | | `n/a` |
+| `npm run check:budgets` | | pass | within caps |
+| `verify:route-stability` (six fixed places, one at Zürich HB; MacBook Pro, display on) | | 44.9 to 45.0 fps, p95 33.4 ms, 0 hitches | 45 fps held |
+| Ride sweep, each 1 km, noon and `--hour 17.8` | 0 errors | 0 errors | sheets opened |
 
 ## 4. Suspicious Places
 
-List the worst inspector rows in `[inspectFromKm, inspectToKm]` plus eye-found issues from zoomed-in `/tmp/` close-ups. Verdicts: `fixed`, `right as drawn`, `wrong map data`, `follow-up`.
+The second source is the aerial photo beside each close-up. Past about 15 km its place is off, so there the verdict rests on the map and the measured ground.
 
-| No. | Place (km & side; lat/lon) | Lens | Rule or Eye Finding | Second Source | Verdict | Fix or Follow-up |
+| No. | Place (km & side) | Lens | Rule or Eye Finding | Second Source | Verdict | Fix or Follow-up |
 | ---: | --- | --- | --- | --- | --- | --- |
-| 1 | | | | | | |
+| 1 | 14 to 18, both | 4 | Two fences side by side | Pictures of the ride | `fixed` | `isThroughTrackside` |
+| 2 | 9.9 to 20.6, both | 6 | Measured ground not drawn after PR #609 | Land height at 28 m, up to 6 m off | `fixed` | `applyStationKitFlatten`, test in `cityCutting.test.ts` |
+| 3 | 4.75 right | 2 | Seestrasse breaks at the portal and climbs 85 % | Photo: the street runs on beside the portal | `follow-up` | Streets on a slope |
+| 4 | 13.50 right | 2 | Tischenloostrasse tilts above the wall | Photo: level beside the line | `follow-up` | Streets on a slope |
+| 5 | 19.24 right | 2 | 14 m of a street are missing close to the line | Map: the street goes on | `follow-up` | Streets on a slope |
+| 6 | 15.98 right | 2 | A service road climbs the bank | Map and measured ground | `follow-up` | Streets on a slope |
+| 7 | 13.06 and 13.16 left | 4, 5 | Large halls stand 9 to 10 m in the slope | Photo: a sewage plant with open basins, and a car park | `wrong map data` | The map tags the plant as one building |
+| 8 | 12.75 right | 4 | A house corner hangs 2.6 m behind the wall | Close-up: the base wall ends above the land at one corner, low behind the wall | `follow-up` | Base walls of `LegTowns.ts` on a steep slope |
+| 9 | 11.71, 11.76, 13.45, 17.66 and 20.15 | 4 | The land covers 7 to 14 m of a house | Measured slope | `right as drawn` | The houses stand in the slope; no roof is covered |
+| 10 | 11.39 left | 2 | A street stops at the line and goes on behind it | A subway joins the two ends in the picture | `right as drawn` | None |
+| 11 | 12.61 left | 2 | A street hangs 1.6 m over the land | The gap does not show from the window | `right as drawn` | None |
+| 12 | 11.11 left | 3 | The footbridge Kronenbachweg ends 3.6 m over the land | Close-up: a steep earth ramp | `follow-up` | Bridge ends, shared |
+| 13 | 12.22 right | 2 | 45 m of a street are missing | Close-up and photo: the street is whole | `right as drawn` | None |
+
+Not looked at one by one: the other rows, most of them houses 1 to 5 m in a street more than 100 m from the line.
 
 ## 5. Follow-Ups & Boundary Handoff
 
-- **Boundary notes for adjacent segments (`s<N-1>` / `s<N+1>`):**
-- **Deferred follow-ups (cross-leg engine or missing external data only):**
+- **Boundary note for `s02`:** the measured strip ends at 20.6 km, 0.6 km into `s02`. Raise `trackside.toM` there and bake with `rebakeLeg.mjs --steps trackside`.
+- **Streets on a slope (shared code, one change for all):** `buildTownRoad` puts both edges of a street on the land. Beside a wall or a portal the street then tilts, breaks or climbs too much. Close to the line, the rule for the track bed cuts it (19.24 km). It needs a level cross-section with its own height along the street, and a wall or bank to the land.
+- **Low sun in the covers (shared code):** at 17.8 h the sun lights walls and rails inside the covers at 2.7 to 4.7 km.
+- **Roofs of the kit, 0 to 10.5 km (shared code):** all pitched roofs take one pink tile palette from `StationKitGeometry.ts`. A kit cannot take a regional look yet.
+- **Large halls:** the sewage plant of Thalwil and 26 other large footprints are plain boxes.
+- **Land beyond 42 m:** AWS Terrain Tiles. A 2 m source for `scape.ts` does not exist yet.

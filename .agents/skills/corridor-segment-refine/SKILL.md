@@ -109,6 +109,7 @@ npm run test:areas
 - **A longer `trackside` needs the fence rule too.** `isThroughTrackside` in `surveyedRail.ts` stops the general fence where the strip builds the real edge. Two fences side by side mean that it does not cover the new part.
 - **`scape.ts` can be coarse:** its header names the land source. AWS Terrain Tiles are **estimated**, and a finer `scape.stepM` over them brings no gain.
 - **A street on a slope beside the line:** `buildTownRoad` puts both edges on the land, so a street above a wall or beside a portal tilts or breaks. That is shared code (section 2, rule 3); list the place as a follow-up.
+- **The aerial photo of a sheet can be off:** its place comes from the simple line of the Itinerary map. At Zürich it is some 100 m off past 15 km. Find a crossing in both pictures before you trust it; else use the map and the measured ground.
 - **Boston–Brunswick branch (`boston-portland`, `portland-freeport`, `freeport-brunswick`):** Runs on its own route off the world loop, so `scripts/ride-sweep.mjs` does not cover it; use `suspects.mjs --line <from> --at KM,LEFT --sheet /tmp/...` or `--open 1` instead.
 - **Boston district rebake:** After any shared change to `StationKitGeometry.ts` or road levels, run `node tools/station-refs/boston-entry/bake.mjs` before `npm run packs:bake`, or `check:budgets` flags it stale.
 - **Initial JS cap (PR #605):** Never add static `import` statements to `src/generated/lines/*/profile.ts` or `bends.ts`; keep all measured line data behind lazy `loadProfile` / `loadBends` imports.
