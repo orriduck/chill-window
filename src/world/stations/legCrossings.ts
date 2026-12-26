@@ -20,7 +20,7 @@ export interface CrossingPlace {
   skipLineBridge?: boolean
   /** Takes the water of a stream: x, y, z around `anchor`, the triangles, and the current for each point. */
   stream?: (position: number[], index: number[], flow: number[]) => void
-  /** Optional US highway furniture collector anchored to exact computed overbridge deck/ramp edges. */
+  /** Optional highway furniture collector anchored to exact computed overbridge deck/ramp edges. */
   furniture?: HighwayFurnitureCollector
   /** Optional check that a bridge pier at world `(x, z)` does not block a lower street or parallel highway. */
   clearForPier?: (x: number, z: number, deckY: number) => boolean
@@ -340,7 +340,7 @@ function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], at: CrossingPl
     return Number.isFinite(gy) && gy + at.anchor.y < at.dryM
   }
   const waterEnd: readonly [boolean, boolean] = [openWaterEnd(0), openWaterEnd(1)]
-  const hasJerseyBarriers = Boolean(at.furniture && !isPath && c.cls <= 1)
+  const hasJerseyBarriers = Boolean(at.furniture?.style === 'us' && !isPath && c.cls <= 1)
   strip(acc, line, (s) => [-edge[1].out, top(s) - depth], (s) => [edge[0].out, top(s) - depth], [0, -1], steelDeck ? SOFFIT_STEEL : SOFFIT, SURF_PLAIN)
   for (const { f, out, walk, ends: [e0, e1] } of edge) {
     const kerb = (s: Sample) => top(s) + KERB_M, inner = out - 0.3

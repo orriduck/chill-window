@@ -8,7 +8,9 @@ LINE and PROFILE are those of legscape.py; the result is src/generated/lines/<LI
 The station kits draw their own streets within KIT_M of a stop, and the bridges over the line with KIT_APPROACH_M of street behind each end.
 legcrossings.py holds the streets that cross the line on the open part, with their heights: run it first, this file leaves them out.
 A street goes on over a tunnel of the line and at a level crossing of the map. At every other place it stops at the bed,
-also where it passes under the line: paint on the bed would read as a level crossing. Needs numpy, and pyproj outside Switzerland.
+also where it passes under the line: paint on the bed would read as a level crossing.
+With `signs` in the line settings the file also holds the furniture of the motorways that the map knows: the ends of their tunnels, their noise walls and
+the names of their exits (`w/wall=noise_barrier w/barrier=noise_barrier n/highway=motorway_junction` in the filter above). Needs numpy, and pyproj outside Switzerland.
 Then run node tools/station-refs/lib/lines.mjs, and bake the packs of both stops: their painted streets leave out what this file holds.
 """
 import base64
@@ -44,9 +46,22 @@ CLEAR_LEFT_M, CLEAR_RIGHT_M = 7, 11
 # A street that comes this much too near and turns away again runs on beside the bed. It is not cut.
 BESIDE_M = 3
 PORTAL_M, BRIDGE_M, UNDER_M, CROSSING_M = 1, 12, 45, 30
+# The deck of a motorway over a tunnel mouth of the line goes on this far in front of it.
+MOUTH_M = 25
+# A motorway on a wall right above the line keeps on when it is this much nearer than BESIDE_M allows.
+WALLED_M = 4
 SEARCH = 60
+# Two streets this near to each other meet.
+JOIN_M = 2
+# Motorway tunnels: a shorter one is a passage under a street or a bridge for deer, and stays open.
+OPEN_TUNNEL_M = 90
+# A noise wall belongs to a motorway this near, and stands this far from the line. Its height where the map has none is estimated.
+WALL_ROAD_M, WALL_LINE_M, WALL_REACH_M, WALL_HIGH_M = 32, 14, 420, 3.5
+EXIT_REACH_M, EXIT_AHEAD_M = 400, 1000
 SAME_STREET_M, LAP_M = 1.6, 4
-STEP_M, KEEP_M, FLAT_M, UNIT_M, MIN_M, LINK_M = 4, 60, 0.6, 0.5, 12, 1.5
+# Between the two carriageways of a motorway: the median with its guard rails, how far apart they still belong together, and the narrowest lane.
+MEDIAN_M, MEDIAN_REACH_M, MEDIAN_STEP_M, NARROW_LANE_M = 1.6, 30, 12, 3.25
+STEP_M, KEEP_M, FLAT_M, UNIT_M, MIN_M, LINK_M, JUMP_M = 4, 60, 0.6, 0.5, 12, 1.5, 250
 
 
 def number(text):
@@ -72,6 +87,38 @@ def width_of(tags, cls, separated_motorway=False):
     return lanes * (3.75 if ramp else LANE_M[min(cls, 5)]) + (MOTORWAY_EDGE_M if cls == 0 else 1.75 if ramp else EDGE_M)
 
 
+def keep_apart(ways):
+    """Narrows the carriageways of a motorway so that a median stays between them. `ways` holds (points on the map, width, lanes); the result is the widths."""
+    mid, way, index = [], [], []
+    for k, (p, _, _) in enumerate(ways):
+        for a, b in zip(p, p[1:]):
+            size = math.hypot(*(b - a))
+            n = max(1, round(size / MEDIAN_STEP_M))
+            for t in (np.arange(n) + 0.5) / n:
+                mid.append(a + (b - a) * t)
+                way.append((b - a) / max(size, 1e-9))
+                index.append(k)
+    out = [w for _, w, _ in ways]
+    if not mid:
+        return out
+    mid, way, index, cells = np.array(mid), np.array(way), np.array(index), defaultdict(list)
+    for i, c in enumerate(np.floor(mid / MEDIAN_REACH_M).astype(int)):
+        cells[tuple(c)].append(i)
+    gaps = defaultdict(list)
+    for (x, y), here in cells.items():
+        there = np.array([i for a in (-1, 0, 1) for b in (-1, 0, 1) for i in cells.get((x + a, y + b), ())])
+        for i in here:
+            d = mid[there] - mid[i]
+            side = np.abs(d[:, 0] * way[i][1] - d[:, 1] * way[i][0])
+            beside = (way[there] @ way[i] < -0.95) & (np.abs(d @ way[i]) < MEDIAN_STEP_M) & (side < MEDIAN_REACH_M) & (index[there] != index[i])
+            if beside.any():
+                gaps[index[i]].append(side[beside].min())
+    for k, gap in gaps.items():
+        _, width, lanes = ways[k]
+        out[k] = min(width, max(lanes * NARROW_LANE_M + EDGE_M, float(np.percentile(gap, 25)) - MEDIAN_M))
+    return out
+
+
 def track_of(tags):
     surface, grade = tags.get("surface"), tags.get("tracktype")
     if surface in PAVED or surface is None and grade == "grade1":
@@ -79,12 +126,34 @@ def track_of(tags):
     return TRACK, surface in SOFT or surface is None and grade in ("grade4", "grade5")
 
 
+def tunnel_chains(ways):
+    """The length of the whole tunnel that each motorway tunnel way is a part of, by its index."""
+    at, group = defaultdict(list), {}
+    tunnels = [i for i, w in enumerate(ways) if w["tunnel"] and w["high"]]
+    for i in tunnels:
+        for c in (ways[i]["ll"][0], ways[i]["ll"][-1]):
+            at[key(c)].append(i)
+    for i in tunnels:
+        if i in group:
+            continue
+        chain, work = {i}, [i]
+        while work:
+            for c in (ways[(j := work.pop())]["ll"][0], ways[j]["ll"][-1]):
+                fresh = set(at[key(c)]) - chain
+                chain |= fresh
+                work += fresh
+        size = sum(np.hypot(*np.diff(ways[j]["p"], axis=0).T).sum() for j in chain)
+        group.update(dict.fromkeys(chain, size))
+    return group
+
+
 def key(p):
     return round(p[0], 6), round(p[1], 6)
 
 
-def simplify(p):
-    """Drops points on the line between their neighbours. A point stays every KEEP_M."""
+def simplify(p, place=None):
+    """Drops points on the line between their neighbours. A point stays every KEEP_M, on the map and in `place` (metres along the line and to its right):
+    on the inner side of a bend a short way goes far along the line."""
     out, i = [0], 0
     while i < len(p) - 1:
         j = i + 1
@@ -92,7 +161,7 @@ def simplify(p):
             d = p[k] - p[i]
             n = math.hypot(*d)
             q = p[i + 1:k] - p[i]
-            if n > KEEP_M or (np.abs(q[:, 0] * d[1] - q[:, 1] * d[0]) > FLAT_M * n).any():
+            if n > KEEP_M or (place is not None and np.abs(place[k] - place[i]).max() > KEEP_M) or (np.abs(q[:, 0] * d[1] - q[:, 1] * d[0]) > FLAT_M * n).any():
                 break
             j = k
         out.append(j)
@@ -142,19 +211,81 @@ def covered(along, side, streets, bridge=False, cls=9):
     return on
 
 
-def beside_bed(side, half, cls=9):
+def beside_bed(side, half, cls=9, slack=0):
     """Moves each stretch of a street that only touches the clearance of the bed to its edge."""
     out = side.copy()
     for sign, bed_edge in ((1, CLEAR_RIGHT_M), (-1, CLEAR_LEFT_M)):
         clear = bed_edge + half
         # Parallel motorways/trunks that stay strictly on one side of the tracks (never entering the rail bed)
         # nudge cleanly to the clearance line instead of being chopped into a dead-end wall.
-        min_keep = min(clear - BESIDE_M, bed_edge + 1.5) if cls <= 1 else clear - BESIDE_M
+        min_keep = min(clear - BESIDE_M, bed_edge + 1.5 - slack) if cls <= 1 else clear - BESIDE_M
         away = side * sign
         for a, b in runs((np.abs(side) < clear) if sign > 0 else (away < clear) & (away > -CLEAR_RIGHT_M - half)):
             if away[a:b].min() >= min_keep:
                 out[a:b] = sign * (clear + UNIT_M)
     return out
+
+
+def exit_signs(exits, high, place, cfg):
+    """[metres along, metres right, colours of the country, number, name, metres to the exit] of the signs at an exit and before it."""
+    starts, ends, through = defaultdict(list), defaultdict(list), defaultdict(list)
+    for w in high:
+        if w["cls"] == 0:
+            ends[key(w["ll"][-1])].append(w)
+            for i, c in enumerate(w["ll"]):
+                through[key(c)].append((w, i))
+        elif w["cls"] == 5:
+            starts[key(w["ll"][0])].append(w)
+    out = []
+    for c, name, ref in exits:
+        here = next(iter(through[key(c)]), None)
+        if here is None or not starts[key(c)]:
+            continue
+        w, i = here
+        q, left, spots = w["p"][i], EXIT_AHEAD_M, [(w["p"][i], 0)]
+        while True:
+            if i == 0:
+                before = next((o for o in ends[key(w["ll"][0])] if o is not w), None)
+                if before is None:
+                    break
+                w, i = before, len(before["p"]) - 1
+                continue
+            d = np.hypot(*(w["p"][i - 1] - q))
+            if d >= left:
+                spots.append((q + (w["p"][i - 1] - q) * left / d, EXIT_AHEAD_M))
+                break
+            left, q, i = left - d, w["p"][i - 1], i - 1
+        for p, ahead in spots:
+            _, along, side = place(np.array([p]))
+            if 14 < abs(side[0]) < EXIT_REACH_M and cfg["fromM"] < along[0] < cfg["toM"]:
+                land = [k for a, k in cfg["signs"] if a <= along[0]][-1]
+                out.append([round(float(along[0])), round(float(side[0])), land, ref, name, ahead])
+    return out
+
+
+def drop_loose(rows, streets, first, last):
+    """Leaves out each service street and track that ends in the open, and then the one that led to it, until none is left.
+    Between `first` and `last` (metres along the line) no station kit goes on with a street."""
+    cells = defaultdict(set)
+    def mark(k, pts):
+        for a, b in zip(pts, pts[1:]):
+            n = max(1, math.ceil(math.hypot(*(b - a)) / JOIN_M))
+            for q in a + (b - a) * np.linspace(0, 1, n + 1)[:, None]:
+                cells[int(q[0] // JOIN_M), int(q[1] // JOIN_M)].add(k)
+    lines = [np.array(pts, float) * UNIT_M for _, pts in rows]
+    for k, pts in enumerate(lines + [np.asarray(s[0] if isinstance(s, tuple) else s, float) for s in streets]):
+        mark(k, pts)
+    gone = set()
+    def loose(k):
+        for q in (lines[k][0], lines[k][-1]):
+            i, j = int(q[0] // JOIN_M), int(q[1] // JOIN_M)
+            if first < q[0] < last and not any(o != k and o not in gone for a in (-1, 0, 1) for b in (-1, 0, 1) for o in cells.get((i + a, j + b), ())):
+                return True
+        return False
+    small = [k for k, (head, _) in enumerate(rows) if head & 15 in (SERVICE, TRACK)]
+    while fresh := [k for k in small if k not in gone and loose(k)]:
+        gone.update(fresh)
+    return [r for k, r in enumerate(rows) if k not in gone], len(gone)
 
 
 def main(name, profile, roads):
@@ -184,8 +315,8 @@ def main(name, profile, roads):
     reach = np.interp(at, *zip(*cfg["reachM"]))
 
     skip_service = SERVICE_SKIP | (DRIVEWAY_SKIP if cfg.get("skipDriveways") else set())
-    separated_motorway = bool(line.get("crossings", {}).get("gradeSeparatedRoadsOnly"))
-    ways, seen, crossings = [], set(), []
+    separated_motorway = bool(line.get("crossings", {}).get("gradeSeparatedRoadsOnly")) and not cfg.get("hardShoulders")
+    ways, seen, crossings, screens, exits = [], set(), [], [], []
     for row in open(roads):
         f = json.loads(row.lstrip("\x1e"))
         tags, g = f["properties"], f["geometry"]
@@ -194,6 +325,12 @@ def main(name, profile, roads):
                 q = np.array(to_map(*g["coordinates"]))
                 if np.hypot(le - q[0], ln - q[1]).min() < 8:
                     crossings.append(q)
+            elif tags.get("highway") == "motorway_junction" and tags.get("name") and not tags["name"].startswith(("Parkplatz", "Rast")) and "signs" in cfg:
+                exits.append((np.array(g["coordinates"], float), tags["name"].split(";")[0], tags.get("ref", "")))
+            continue
+        if "signs" in cfg and "noise_barrier" in (tags.get("wall"), tags.get("barrier")):
+            c = np.array(g["coordinates"], float)
+            screens.append((np.column_stack(to_map(c[:, 0], c[:, 1])), number(tags.get("height", 0)) or WALL_HIGH_M))
             continue
         cls, soft = CLASSES.get(tags.get("highway")), False
         track = tags.get("highway") == "track" and "tracksM" in cfg
@@ -203,7 +340,9 @@ def main(name, profile, roads):
             surf = tags.get("surface")
             if surf in SOFT or surf in UNPAVED_GRAVEL:
                 cls, soft = TRACK, surf in SOFT
-        if cls is None or tags.get("area") == "yes" or tags.get("service") in skip_service or tags.get("covered") == "yes":
+        # A gallery of a motorway (covered=yes) reads as a tunnel with two mouths.
+        gallery = tags.get("covered") == "yes"
+        if cls is None or tags.get("area") == "yes" or tags.get("service") in skip_service or gallery and not ("signs" in cfg and cls <= 1):
             continue
         c = np.array(g["coordinates"], float)
         x, y = to_map(c[:, 0], c[:, 1])
@@ -215,8 +354,15 @@ def main(name, profile, roads):
             continue
         seen.add(ident)
         ways.append({"cls": cls, "track": track, "oneway": soft if cls == TRACK else tags.get("oneway") in ("yes", "1") or tags["highway"].startswith("motorway"),
-                     "own": width_of(tags, cls, separated_motorway) if cfg.get("widths") == "mapped" else None, "bare": tags.get("lane_markings") == "no", "bridge": tags.get("bridge", "no") != "no", "tunnel": tags.get("tunnel", "no") != "no",
-                     "ll": c, "p": np.column_stack([x, y])})
+                     "own": width_of(tags, cls, separated_motorway) if cfg.get("widths") == "mapped" else None, "bare": tags.get("lane_markings") == "no", "bridge": tags.get("bridge", "no") != "no", "tunnel": gallery or tags.get("tunnel", "no") != "no",
+                     "high": tags["highway"].startswith(("motorway", "trunk")), "ll": c, "p": np.column_stack([x, y])})
+
+        if ways[-1]["own"] and cls <= 1 and ways[-1]["oneway"]:
+            ways[-1]["lanes"] = int(number(tags.get("lanes", 0))) or 2
+    if "signs" in cfg:
+        twins = [w for w in ways if "lanes" in w]
+        for w, width in zip(twins, keep_apart([(w["p"], w["own"], w["lanes"]) for w in twins])):
+            w["own"] = width
 
     # Where three or more arms meet, a marked street loses its paint for the width of the widest other arm.
     arms, widest = Counter(), defaultdict(list)
@@ -237,7 +383,10 @@ def main(name, profile, roads):
         return k, at[k] + d[:, 0] * te[k] + d[:, 1] * tn[k] + lead, d[:, 0] * tn[k] - d[:, 1] * te[k]
 
     prepared, approach, under_past = [], {}, []
-    for w in ways:
+    chains = tunnel_chains(ways) if "signs" in cfg else {}
+    inside = Counter(key(c) for i in chains for c in (ways[i]["ll"][0], ways[i]["ll"][-1]))
+    portals = []
+    for i, w in enumerate(ways):
         p, node = [w["p"][0]], [0]
         for a, b in zip(w["p"], w["p"][1:]):
             m = max(1, math.ceil(math.hypot(*(b - a)) / STEP_M))
@@ -256,14 +405,25 @@ def main(name, profile, roads):
             keep &= np.abs(side) < cfg["tracksM"]
         elif w["cls"] == SERVICE:
             keep &= np.abs(side) < SERVICE_WITHIN_M
-        side = beside_bed(side, half, w["cls"])
+        side = beside_bed(side, half, w["cls"], WALLED_M if "signs" in cfg else 0)
         past = at[k] + lead
         free = np.zeros(len(p), bool)
         for a, b in spans["TUNNELS"]:
-            free |= (past > a + lead + PORTAL_M) & (past < b + lead - PORTAL_M)
+            over = PORTAL_M - (MOUTH_M if w["high"] and "signs" in cfg else 0)
+            free |= (past > a + lead + over) & (past < b + lead - over)
         in_kit = min(r[len(r) // 2] for r in radius) < KIT_LINE_M
         run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
         under = [] if w["bridge"] else [i for i in np.flatnonzero(side[:-1] * side[1:] <= 0) if abs(side[i]) < 8 and any(a + lead - BRIDGE_M < past[i] < b + lead + BRIDGE_M for a, b in spans["BRIDGES"])]
+        if i in chains:
+            if chains[i] < OPEN_TUNNEL_M:
+                w["tunnel"] = False
+            else:
+                portals += [(round(along[k]), round(side[k])) for k, c in ((0, w["ll"][0]), (-1, w["ll"][-1])) if inside[key(c)] == 1 and arms[key(c)] > 1 and abs(side[k]) < reach.max()]
+        # Here the hill of the game is thicker than the real one, and the highway stays in its tunnel.
+        for a, b in cfg.get("boredM", []) if w["high"] else []:
+            hidden = keep & (along > a) & (along < b)
+            keep &= ~hidden
+            portals += [(round(along[m]), round(side[m])) for i0, i1 in runs(hidden) for m, o in ((i0, i0 - 1), (i1 - 1, i1)) if 0 <= o < len(p) and keep[o]]
         # The map calls a short passage under the line a tunnel. Every other tunnel is out of sight.
         if w["tunnel"] and (not under or run[-1] > 2 * UNDER_M):
             continue
@@ -285,6 +445,25 @@ def main(name, profile, roads):
             for q in crossings:
                 w["bed"] &= np.hypot(*(w["pts"] - q).T) > CROSSING_M
         w["keep"] &= ~w["bed"]
+
+    walls, high = [], [w for w in prepared if w["high"]]
+    if screens and high:
+        road = np.vstack([w["pts"] for w in high])
+        for p, tall in screens:
+            run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+            at_m = np.linspace(0, run[-1], max(2, math.ceil(run[-1] / STEP_M) + 1))
+            q = np.column_stack([np.interp(at_m, run, p[:, 0]), np.interp(at_m, run, p[:, 1])])
+            if np.hypot(le[::40] - q[len(q) // 2, 0], ln[::40] - q[len(q) // 2, 1]).min() > 1500:
+                continue
+            _, along, side = place(q)
+            near = np.array([np.hypot(*(road - v).T).min() < WALL_ROAD_M for v in q])
+            keep = near & (np.abs(side) > WALL_LINE_M) & (np.abs(side) < WALL_REACH_M) & (along > cfg["fromM"]) & (along < cfg["toM"])
+            for a, b in runs(keep):
+                if b - a < 3:
+                    continue
+                part = np.column_stack([along[a:b], side[a:b]])
+                walls.append([round(tall * 10), *(round(v / UNIT_M) for k in simplify(part) for v in part[k])])
+    signs = exit_signs(exits, [w for w in ways if w["high"]], place, cfg) if exits else []
 
     level = []
     for q in crossings:
@@ -309,30 +488,38 @@ def main(name, profile, roads):
         for a, b in runs(w["keep"]):
             # A short way of the map between two others is a part of a street, not a scrap that the clearances left.
             link = a == 0 and b == len(p) and all(arms[key(c)] > 1 for c in (w["ll"][0], w["ll"][-1]))
-            if run[b - 1] - run[a] < (LINK_M if link else MIN_M):
+            scrap = w["high"] and "signs" in cfg and np.abs(w["side"][a:b]).max() < 40
+            if run[b - 1] - run[a] < (LINK_M if link and not scrap else MIN_M):
                 continue
             cuts = [a, *(i for i in range(a + 1, b - 1) if plain[i] != plain[i + 1 if plain[i] else i - 1]), b - 1]
             cuts = sorted(set(cuts))
             for i, j in zip(cuts, cuts[1:]):
                 part = np.arange(i, j + 1)
-                pick = part[simplify(p[part])]
+                pick = part[simplify(p[part], np.column_stack([w["along"], w["side"]])[part])]
                 head = w["cls"] + (ONEWAY if w["oneway"] else 0) + (JUNCTION if plain[(i + j) // 2] else 0) + (BRIDGE if w["bridge"] else 0)
                 if w["own"]:
                     head += OWN_WIDTH + (min(255, round(w["own"] / WIDTH_UNIT_M)) << 8)
                 rows.append((head, [(round(w["along"][q] / UNIT_M), round(w["side"][q] / UNIT_M)) for q in pick]))
             km += (run[b - 1] - run[a]) / 1000
 
+    trimmed = 0
+    if cfg.get("skipDeadEndService") and "signs" in cfg:
+        rows, trimmed = drop_loose(rows, streets, max(cfg["fromM"], KIT_M) + 100, min(cfg["toM"], dist[-1] - KIT_M) - 100)
+
     parts = []
     for head, pts in rows:
         out = [[pts[0]]]
         for a, b in zip(pts, pts[1:]):
-            # On the inner side of a bend two near points can lie far apart along the line: a new row starts there.
-            if max(abs(b[0] - a[0]), abs(b[1] - a[1])) > 127:
+            # On the inner side of a bend two near points can lie far apart along the line. The street goes on over a short jump, and a new row starts after a long one.
+            jump = max(abs(b[0] - a[0]), abs(b[1] - a[1]))
+            if jump > JUMP_M / UNIT_M:
                 out.append([b])
                 continue
-            if len(out[-1]) == 255:
-                out.append([a])
-            out[-1].append(b)
+            n = math.ceil(jump / 127) or 1
+            for q in ([round(u + (v - u) * k / n) for u, v in zip(a, b)] for k in range(1, n + 1)):
+                if len(out[-1]) == 255:
+                    out.append([out[-1][-1]])
+                out[-1].append(q)
         parts += [(head, q) for q in out if len(q) > 1]
     parts.sort(key=lambda q: q[1][0][0])
     first = last = parts[0][1][0][0]
@@ -342,15 +529,16 @@ def main(name, profile, roads):
         raw += bytes([head & 255, *([head >> 8] if head & OWN_WIDTH else []), len(pts)]) + gap.to_bytes(2, "little") + pts[0][1].to_bytes(2, "little", signed=True)
         for a, b in zip(pts, pts[1:]):
             raw += bytes([(b[0] - a[0]) & 255, (b[1] - a[1]) & 255])
+    extra = "" if "signs" not in cfg else "".join(f",\n  {k}: {json.dumps(sorted(v), separators=(',', ':'), ensure_ascii=False)}" for k, v in (("portals", set(portals)), ("walls", walls), ("exits", signs)))
     ts = f"""// Generated by tools/station-refs/legroads.py. Rail: {line["railCredit"]}. Streets: © OpenStreetMap contributors, ODbL 1.0.
 export const ROADS = {{
   firstM: {first * UNIT_M:.1f}, alongM: {UNIT_M}, sideM: {UNIT_M},
   data: '{base64.b64encode(raw).decode()}',
-  levelM: {json.dumps(sorted(level), separators=(',', ':'))}
+  levelM: {json.dumps(sorted(level), separators=(',', ':'))}{extra}
 }} as const
 """
     output(name, "roads").write_text(ts)
-    print(len(parts), "rows,", round(km), "km,", len(ts) // 1024, "KB,", len(gzip.compress(ts.encode())) // 1024, "KB gzip;", len(approach) // 2, "bridges left to the kits; streets under the line at", sorted(under_past), "level crossings:", len(crossings))
+    print(len(parts), "rows,", round(km), "km,", len(ts) // 1024, "KB,", len(gzip.compress(ts.encode())) // 1024, "KB gzip;", len(approach) // 2, "bridges left to the kits; streets under the line at", sorted(under_past), "level crossings:", len(crossings), f"loose ends left out: {trimmed}, motorway tunnel mouths: {len(set(portals))}, noise walls: {len(walls)}, exit signs: {len(signs)}")
 
 
 if __name__ == "__main__":
