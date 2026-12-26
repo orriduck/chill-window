@@ -1,4 +1,5 @@
-import { abs, color, dot, float, floor, fract, min, mix, mod, smoothstep, sin, vec3 } from 'three/tsl'
+import { abs, color, dot, float, floor, fract, min, mix, mod, smoothstep, sin, vec2, vec3 } from 'three/tsl'
+import { tslFbm3, tslFbm3Pair } from '../core/tslNoise'
 import { WORLD_ANCHOR_PERIOD_M, worldXZ } from '../core/worldAnchor'
 import { legScapeCover } from './legScape'
 import { SEASON_UNIFORMS } from './SeasonUniforms'
@@ -74,27 +75,56 @@ export function fieldRowTrees(wx: number, wz: number, reachM: number): [number, 
 const permNode = (v: Node): Node => mod(v.mul(34).add(1).mul(v), 289)
 const hashNode = (i: Node, j: Node): Node => permNode(mod(permNode(mod(i, 289)).add(mod(j, 289)), 289)).div(289)
 
-/** `ground` with the fields drawn on it, by the share of openFieldShare. The detail of the ground scan stays. */
+/**
+ * `ground` with organic multi-scale meadow/pasture variation drawn on it.
+ * - Non-crop open grass & village lawns (`share < 0`, e.g. New England) use purely organic domain-warped
+ *   noise blending with zero rectangular grid borders and zero parallel mowed-stripe banding.
+ * - Agricultural crop regions (`share > 0`) warp field boundaries with multi-scale noise and feather edges
+ *   smoothly (no dark ruler-straight seam grooves or hard square-wave mowing bands).
+ * Reuses the already-bound `SharedSeamlessTslNoiseLUT` (0 extra textures, flat `.toVar()` graph for iOS JSC).
+ */
 export function openFieldColor(ground: Node, share: Node, camDist: Node): Node {
-  const raw = worldXZ(), p = raw.sub(floor(raw.div(WORLD_ANCHOR_PERIOD_M)).mul(WORLD_ANCHOR_PERIOD_M))
-  const along = p.x.mul(COS).sub(p.y.mul(SIN)), across = p.x.mul(SIN).add(p.y.mul(COS))
-  const v = across.div(FIELD_WIDE_M), j = floor(v), u = along.div(FIELD_LONG_M).add(hashNode(j, float(3))), i = floor(u)
-  const h = hashNode(i, j).mul(share.lessThan(0).select(MOWN_BELOW, 1)), tone = hashNode(i.add(11), j)
-  const luma = dot(ground, vec3(0.33, 0.34, 0.33))
-  const detail = luma.div(0.075).clamp(0.55, 1.6)
-  const near = (from: number, to: number) => float(1).sub(smoothstep(float(from), float(to), camDist))
-
-  const meadow = ground.mul(mix(float(0.7), float(1.12), tone))
-  const swath = smoothstep(float(-0.3), float(0.3), sin(across.mul(Math.PI / 3))).sub(0.5).mul(near(160, 520)).mul(0.34)
+  const raw = worldXZ().toVar()
+  const p = raw.sub(floor(raw.div(WORLD_ANCHOR_PERIOD_M)).mul(WORLD_ANCHOR_PERIOD_M)).toVar()
+  const warp = tslFbm3Pair(p.mul(0.0085)).mul(22.0).toVar()
+  const warped = p.add(warp).toVar()
+  const patchMacro = tslFbm3(warped.mul(0.011)).toVar()
+  const patchMid = tslFbm3(warped.mul(0.032).add(vec2(19.7, 7.3))).toVar()
+  const patchFine = tslFbm3(p.mul(0.095).add(vec2(43.1, 29.4))).toVar()
   const { uDormant, uRootLeaf, uGrainGreen, uGrainRipe, uStubble } = SEASON_UNIFORMS
-  const mown = ground.mul(mix(vec3(1.7, 1.5, 0.95), vec3(1.12, 1.12, 1.05), uDormant)).mul(mix(float(1), float(1.18), tone)).mul(swath.add(1))
-  const drill = sin(across.mul((2 * Math.PI) / 0.75)).mul(near(18, 60)).mul(0.16).add(1)
+
+  // Organic multi-scale meadow variation (shared by non-crop open ground and pasture plots; zero stripes or square seams).
+  const lushMix = smoothstep(float(0.24), float(0.76), patchMacro.mul(0.62).add(patchMid.mul(0.38))).toVar()
+  const warmSun = smoothstep(float(0.36), float(0.82), patchMid.mul(0.55).add(patchFine.mul(0.45))).toVar()
+  const coolTone = mix(vec3(0.86, 0.94, 0.84), vec3(1.12, 1.09, 0.90), lushMix).toVar()
+  const organicTint = mix(coolTone, mix(vec3(1.15, 1.08, 0.88), vec3(1.04, 1.03, 0.98), uDormant), warmSun.mul(0.45)).toVar()
+  const organicMeadow = ground.mul(organicTint).mul(float(0.92).add(patchFine.mul(0.16))).toVar()
+
+  // Crop regions (`share > 0`) use domain-warped coordinates with softly feathered borders and gentle drill rows.
+  const near = (from: number, to: number) => float(1).sub(smoothstep(float(from), float(to), camDist))
+  const along = warped.x.mul(COS).sub(warped.y.mul(SIN)).toVar()
+  const across = warped.x.mul(SIN).add(warped.y.mul(COS)).toVar()
+  const v = across.div(FIELD_WIDE_M).toVar()
+  const j = floor(v).toVar()
+  const u = along.div(FIELD_LONG_M).add(hashNode(j, float(3))).toVar()
+  const i = floor(u).toVar()
+  const h = hashNode(i, j).toVar()
+  const tone = hashNode(i.add(11), j).toVar()
+  const luma = dot(ground, vec3(0.33, 0.34, 0.33)).toVar()
+  const detail = luma.div(0.075).clamp(0.55, 1.6).toVar()
+
+  const pastureWave = sin(across.mul(Math.PI / 9).add(patchMid.mul(3.2))).mul(near(120, 420)).mul(0.035).toVar()
+  const pasture = organicMeadow.mul(mix(float(0.92), float(1.08), tone)).mul(pastureWave.add(1)).toVar()
+  const drill = sin(across.mul((2 * Math.PI) / 0.75)).mul(near(14, 48)).mul(0.09).add(1).toVar()
   const earth = color('#554a3b')
   const root = mix(earth, color('#3f5c24'), uRootLeaf)
   const grain = mix(mix(mix(earth, color('#5a7430'), uGrainGreen), color('#b09a54'), uGrainRipe), color('#a08a5a'), uStubble)
-  const crop = mix(root, grain, h.greaterThan(ROOT_CROP_BELOW).select(1, 0)).mul(detail).mul(mix(float(0.9), float(1.1), tone)).mul(drill)
+  const crop = mix(root, grain, h.greaterThan(ROOT_CROP_BELOW).select(1, 0)).mul(detail).mul(mix(float(0.9), float(1.1), tone)).mul(drill).toVar()
 
-  const field = h.lessThan(MEADOW_BELOW).select(meadow, h.lessThan(MOWN_BELOW).select(mown, crop))
-  const edge = min(float(0.5).sub(abs(fract(u).sub(0.5))).mul(FIELD_LONG_M), float(0.5).sub(abs(fract(v).sub(0.5))).mul(FIELD_WIDE_M))
-  return mix(ground.mul(0.72), field, smoothstep(float(0.4), float(1.3), edge).max(near(200, 700).oneMinus()))
+  const cropField = h.lessThan(MEADOW_BELOW).select(organicMeadow, h.lessThan(MOWN_BELOW).select(pasture, crop)).toVar()
+  const edge = min(float(0.5).sub(abs(fract(u).sub(0.5))).mul(FIELD_LONG_M), float(0.5).sub(abs(fract(v).sub(0.5))).mul(FIELD_WIDE_M)).toVar()
+  const edgeFeather = smoothstep(float(0.0), float(4.2), edge).toVar()
+  const cropBlended = mix(organicMeadow, cropField, edgeFeather).toVar()
+
+  return share.lessThan(0).select(organicMeadow, cropBlended)
 }
