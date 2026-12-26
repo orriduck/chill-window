@@ -288,6 +288,13 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
         walls.add(`${Math.round(at(position.getX, anchor.x))},${Math.round(at(position.getZ, anchor.z))}`)
       }
     }
+    // The soffit under a street shows that a deck carries it.
+    const decked = new Set(), { normal } = mesh.geometry.attributes
+    for (let t = 0; t < idx.length; t += 3) {
+      if (normal.getY(idx[t]) > -0.9) continue
+      const [xs, zs] = [[position.getX, anchor.x], [position.getZ, anchor.z]].map(([g, o]) => [0, 1, 2].map((i) => (g.call(position, idx[t + i]) + o) / 3))
+      for (let i = Math.floor(Math.min(...xs)); i <= Math.floor(Math.max(...xs)); i++) for (let j = Math.floor(Math.min(...zs)); j <= Math.floor(Math.max(...zs)); j++) decked.add(`${i},${j}`)
+    }
     for (let t = 0; t < idx.length; t += 3) {
       const v = [idx[t], idx[t + 1], idx[t + 2]], cls = tint.array[v[0] * 4 + 3] - ROAD_MARK_CODE
       if (cls < 0 || cls > 11 || mesh.geometry.attributes.normal.getY(v[0]) < 0.9) continue
@@ -307,7 +314,7 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
       if (area < 0.3) continue
       const river = surface.riverNear?.(x, z), lake = leg.branch ? 0.8 : m.scape.legWaterY(s)
       if (over < -COVERED_M && (right < BED_M[0] || right > BED_M[1])) add('street-under-land', s, right, area, `a street of class ${cls} lies up to ${(-over).toFixed(1)} m under the land`)
-      else if (over > HANGS_M && !(over < STREET_WALL_M && wallAt(x, z)) && !(river && river.out < 12) && !streets.onDeck(s - baseS, right)) add('street-in-air', s, right, over, `a street of class ${cls} hangs ${over.toFixed(1)} m over the land`)
+      else if (over > HANGS_M && !(over < STREET_WALL_M && wallAt(x, z)) && !(river && river.out < 12) && !streets.onDeck(s - baseS, right) && !decked.has(`${Math.floor(x / 3)},${Math.floor(z / 3)}`)) add('street-in-air', s, right, over, `a street of class ${cls} hangs ${over.toFixed(1)} m over the land`)
       if (y < Math.max(lake, river && river.out < -1 ? river.y : -Infinity) + 0.05) add('street-in-water', s, right, area, `a street of class ${cls} lies in the water`)
       if (grade > STEEP && rise > 1) add('street-too-steep', s, right, rise, `a street of class ${cls} climbs ${Math.round(grade * 100)} %`)
     }

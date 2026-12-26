@@ -20,7 +20,7 @@ export interface CrossingPlace {
   skipLineBridge?: boolean
   /** Takes the water of a stream: x, y, z around `anchor`, the triangles, and the current for each point. */
   stream?: (position: number[], index: number[], flow: number[]) => void
-  /** Optional US highway furniture collector anchored to exact computed overbridge deck/ramp edges. */
+  /** Optional highway furniture collector anchored to exact computed overbridge deck/ramp edges. */
   furniture?: HighwayFurnitureCollector
   /** Optional check that a bridge pier at world `(x, z)` does not block a lower street or parallel highway. */
   clearForPier?: (x: number, z: number, deckY: number) => boolean
@@ -420,7 +420,7 @@ function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], list: readonly
     const s = endIdx === 0 ? line[0] : line[line.length - 1]
     const gy = ground(s, 0)
     // Open boundary over water OR still > 2.5 m aloft handing off to a continuing legRoads bridge deck: never cap with a stone abutment or wing wall.
-    return !Number.isFinite(gy) || gy + at.anchor.y < at.dryM || top(s) - gy > 2.5
+    return !Number.isFinite(gy) || gy + at.anchor.y < at.dryM || (at.furniture?.style !== 'eu' && top(s) - gy > 2.5)
   }
   const joinedOverEnd = (endIdx: 0 | 1): boolean => {
     if (isPath) return false
@@ -428,7 +428,7 @@ function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], list: readonly
     return nearOtherOverDeck(c, list, s.x, top(s), s.z, at, 1.8)
   }
   const waterEnd: readonly [boolean, boolean] = [openViaductEnd(0) || joinedOverEnd(0), openViaductEnd(1) || joinedOverEnd(1)]
-  const hasJerseyBarriers = Boolean(at.furniture && !isPath && (c.cls <= 1 || (c.cls === 5 && c.oneway)))
+  const hasJerseyBarriers = Boolean(at.furniture?.style === 'us' && !isPath && (c.cls <= 1 || (c.cls === 5 && c.oneway)))
   strip(acc, line, (s) => [-edge[1].out, top(s) - depth], (s) => [edge[0].out, top(s) - depth], [0, -1], steelDeck ? SOFFIT_STEEL : SOFFIT, SURF_PLAIN)
   for (const { f, out, walk, ends: [e0, e1] } of edge) {
     const kerb = (s: Sample) => top(s) + KERB_M, inner = out - 0.3

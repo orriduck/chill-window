@@ -20,7 +20,7 @@ const CACHE = process.env.CHILL_REFS_CACHE_DIR ?? resolve(homedir(), '.cache/chi
 const ALL = ['crossings', 'roads', 'towns', 'scape', 'trackside', 'ground']
 /** Map files: osmium filter, geometry types, and the steps that read them. */
 const FILES = {
-  roads: [['w/highway', 'n/railway=level_crossing'], 'point,linestring', ['crossings', 'roads']],
+  roads: [['w/highway', 'n/railway=level_crossing', 'n/highway=motorway_junction', 'w/wall=noise_barrier', 'w/barrier=noise_barrier'], 'point,linestring', ['crossings', 'roads']],
   water: [['w/waterway=river,stream,canal'], 'linestring', ['crossings']],
   buildings: [['a/building'], 'polygon', ['towns']],
   rivers: [['w/waterway=river'], 'linestring', ['towns']],
