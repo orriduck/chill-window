@@ -6,7 +6,6 @@ import { useDialogFocus } from './useDialogFocus'
 import { IconNextStop } from './HudIcons'
 import { LoadingCell } from './LoadingCell'
 import { useWidthEase } from './useWidthEase'
-import { JourneyValue } from './JourneyValue'
 import { formatClock24, formatTemperatureC, formatWeatherLabel } from './nordicFormat'
 
 /** Preparation can complete on its own. Only the board button commits a ride; an early click waits for the rest. */
@@ -45,7 +44,7 @@ export function StationBoarding({ selection, boarding = false, onCancel, onBoard
         <div className="entry-choice" ref={choice}>
           {ready ? (
             <div className="solari-block boarding-status boarding-conditions">
-              <span><JourneyValue value={formatClock24(time)} /> {zone} · {formatWeatherLabel(weather)} {formatTemperatureC(temperature)}</span>
+              <span>{formatClock24(time)} {zone} · {formatWeatherLabel(weather)} {formatTemperatureC(temperature)}</span>
             </div>
           ) : unavailable ? (
             <div className="solari-block boarding-status" role="alert">Track 4 unavailable. Cancel to keep your ride.</div>

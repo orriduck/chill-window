@@ -48,7 +48,7 @@ import {
   terrainCloudShadowNode
 } from './terrainCloudShadows'
 import { disposeChunkOwnedResources, disposeObject3D } from '../core/disposeUtils'
-import { type AssetRegistry, type ModelKey } from '../core/Assets'
+import { type AssetRegistry, type ModelKey, regionModelKeys } from '../core/Assets'
 import { mergeStaticMeshesByMaterial } from '../core/staticMerge'
 import {
   TERRAIN_LATERAL_OFFSETS,
@@ -558,6 +558,7 @@ export class WorldStreamer {
   private readonly uCloudShadowOffset = uniform(new THREE.Vector2(0, 0))
   private readonly uCloudShadowStrength = uniform(0.0)
   private readonly regionAssets: RegionAssetStreamer | null
+  private lastRegionModelCheckS = Number.NaN
   private waterTowns: WaterTownSystem | null = null
   private hubSkyline: HubSkylineSystem | null = null
   readonly legDownload = new LegDownload()
@@ -637,7 +638,7 @@ export class WorldStreamer {
     // Single Authoritative Continuous World Surface (shared by Ring 0/1/2, ForestLod, GroundCover & props!)
     this.unifiedSurface = new UnifiedWorldSurface(spline)
 
-    // 1. Upgraded Triplanar WebP PBR + TSL Multi-Biome Terrain Material (shared across Ring 0, Ring 1, Ring 2!)
+    // 1. Upgraded Triplanar KTX2 PBR + TSL Multi-Biome Terrain Material (shared across Ring 0, Ring 1, Ring 2!)
     this.terrainMat = this.createTerrainMaterial(pbr, webp)
 
     // 2-Ring Seamless Outer Terrain System (Ring 1 Mid ±1,200m + Ring 2 Far ±3,800m -> 2 draw calls!)
@@ -659,13 +660,13 @@ export class WorldStreamer {
 
     const buildTrainWindowSpill = trainWindowSpillNode
 
-    // 2. Shared WebP PBR sets
+    // 2. Shared KTX2 PBR sets
     const railMetalSet = clonePbrSetWithRepeat(webp?.brushedMetal, 0.6, 0.6)
     const sleeperWoodSet = clonePbrSetWithRepeat(webp?.smokedWalnut, 0.8, 0.8)
     const ashlarSet = clonePbrSetWithRepeat(webp?.ashlarStone, 0.25, 0.25)
     const cragRockSet = clonePbrSetWithRepeat(webp?.alpineGranite, 0.35, 0.35)
 
-    // 3. Weathered Ashlar Stone Masonry Viaduct (1024px WebP PBR + TSL Snow Coping + Wet Waterline Piers + Night Window Spill!)
+    // 3. Weathered Ashlar Stone Masonry Viaduct (KTX2 PBR + TSL Snow Coping + Wet Waterline Piers + Night Window Spill!)
     const stoneNormalMap = ashlarSet.normal ?? pbr?.ashlarStone.normal ?? null
     const stoneRoughMap = ashlarSet.roughness ?? pbr?.ashlarStone.roughness ?? null
     const stoneAlbedoMap = ashlarSet.albedo ?? pbr?.ashlarStone.albedo ?? null
@@ -1817,6 +1818,15 @@ export class WorldStreamer {
     this.uFrozenLake.value = biomeNow.frozenLake
     this.lastRegionWeights = updateRegionPaletteUniforms(trainS)
     this.regionAssets?.update(trainS)
+    if (this.assets && this.regionAssets && (!Number.isFinite(this.lastRegionModelCheckS) || Math.abs(trainS - this.lastRegionModelCheckS) >= 500)) {
+      this.lastRegionModelCheckS = trainS
+      for (const regionId of this.regionAssets.getStats().wantedRegions) {
+        const keys = regionModelKeys(regionId)
+        if (keys.length > 0 && !this.assets.hasModels(keys)) {
+          void this.assets.loadModels(keys)
+        }
+      }
+    }
 
     // Live train carriage position & direction for dusk/night/rain/tunnel golden window light spill onto viaduct parapet & rails!
     const trainSmp = this.spline.sampleLocal(trainS)

@@ -476,8 +476,8 @@ export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
   'seat-inoui': { url: withAssetVersion('/models/interior/seat-inoui.glb'), wave: 'train', category: 'interior' },
   'seat-cr220j-standard': { url: withAssetVersion('/models/interior/seat-cr220j-standard.glb'), wave: 'train', category: 'interior' },
   'cafe-cr220j': { url: withAssetVersion('/models/interior/cafe-cr220j.glb'), wave: 'train', category: 'interior' },
-  'cr200j-wy': { url: withAssetVersion('/models/interior/cr200j-wy.glb'), wave: 1, category: 'interior' },
-  'cr200j-we': { url: withAssetVersion('/models/interior/cr200j-we.glb'), wave: 1, category: 'interior' },
+  'cr200j-wy': { url: withAssetVersion('/models/interior/cr200j-wy.glb'), wave: 'train', category: 'interior' },
+  'cr200j-we': { url: withAssetVersion('/models/interior/cr200j-we.glb'), wave: 'train', category: 'interior' },
   'seat-cr220j': { url: withAssetVersion('/models/interior/seat-cr220j.glb'), wave: 'train', category: 'interior' },
   // Wave 1: Authentic Double-Ended SBB Giruno & Nightjet Train Shells
   'giruno-power': { url: withAssetVersion('/models/train/giruno-power.glb'), wave: 1, category: 'train' },
@@ -527,8 +527,8 @@ export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
   // Wave 2: Urban Approaches, Villages, Landmarks, Marsh Botanicals & Cable-Stayed Bridge Pylon
   'chalet-a': { url: withAssetVersion('/models/world/chalet-a.glb'), wave: 2, category: 'world' },
   'chalet-b': { url: withAssetVersion('/models/world/chalet-b.glb'), wave: 2, category: 'world' },
-  'hokkaido-house-flat': { url: withAssetVersion('/models/world/hokkaido-house-flat.glb'), wave: 2, category: 'world' },
-  'hokkaido-house-gable': { url: withAssetVersion('/models/world/hokkaido-house-gable.glb'), wave: 2, category: 'world' },
+  'hokkaido-house-flat': { url: withAssetVersion('/models/world/hokkaido-house-flat.glb'), wave: 'region', region: 'hokkaido', category: 'world' },
+  'hokkaido-house-gable': { url: withAssetVersion('/models/world/hokkaido-house-gable.glb'), wave: 'region', region: 'hokkaido', category: 'world' },
   'city-block-a': { url: withAssetVersion('/models/world/city-block-a.glb'), wave: 2, category: 'world' },
   'city-block-b': { url: withAssetVersion('/models/world/city-block-b.glb'), wave: 2, category: 'world' },
   'city-block-c': { url: withAssetVersion('/models/world/city-block-c.glb'), wave: 2, category: 'world' },
@@ -554,9 +554,13 @@ export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
 
 export const ALL_MODEL_KEYS = Object.keys(ASSET_MANIFEST) as ModelKey[]
 export const WAVE1_MODEL_KEYS = ALL_MODEL_KEYS.filter((k) => ASSET_MANIFEST[k].wave === 1)
-/** Loaded at the start. The models of a `'train'` entry load when a train of that type is needed. */
-export const BOOT_MODEL_KEYS = ALL_MODEL_KEYS.filter((k) => ASSET_MANIFEST[k].wave !== 'train')
+/** Loaded at the start. `'train'` entries load on demand per train type; `'region'` entries load when nearing their region. */
+export const BOOT_MODEL_KEYS = ALL_MODEL_KEYS.filter((k) => ASSET_MANIFEST[k].wave === 1 || ASSET_MANIFEST[k].wave === 2)
 export const WAVE2_MODEL_KEYS = ALL_MODEL_KEYS.filter((k) => ASSET_MANIFEST[k].wave === 2)
+
+export function regionModelKeys(regionId: string): ModelKey[] {
+  return ALL_MODEL_KEYS.filter((k) => ASSET_MANIFEST[k].wave === 'region' && ASSET_MANIFEST[k].region === regionId)
+}
 
 export type CustomModelLoadFn = (key: ModelKey, entry: AssetManifestEntry) => Promise<THREE.Group | null>
 

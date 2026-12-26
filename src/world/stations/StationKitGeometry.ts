@@ -4572,13 +4572,6 @@ export function* splitAccByGridSteps(acc: Acc, chunkM: number, far?: { fromM: nu
   return [...chunks.values()].map((c) => c.acc)
 }
 
-export function splitAccByGrid(acc: Acc, chunkM: number, far?: { fromM: number; chunkM: number }): Acc[] {
-  const steps = splitAccByGridSteps(acc, chunkM, far)
-  let r = steps.next()
-  while (!r.done) r = steps.next()
-  return r.value
-}
-
 type AnyVertexAttr = THREE.BufferAttribute | THREE.InterleavedBufferAttribute
 
 function readRawAttrElem(attr: AnyVertexAttr, i: number, k: number): number {

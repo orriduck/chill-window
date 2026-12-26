@@ -35,12 +35,6 @@ export const DEPARTURE_CHIME_LEAD_SEC = 2.6
 export const LEG_WAIT_LIMIT_SEC = 45
 /** The countdown stands here until the leg is ready. */
 export const LEG_WAIT_COUNT_SEC = 5
-/** Extra dwell buffer per 15 MB over the first 15 MB of leg assets, capped at `LEG_WAIT_LIMIT_SEC`. */
-export function adaptiveDwellSec(legBytes: number): number {
-  const mb = Math.max(0, legBytes) / (1024 * 1024)
-  const extraSteps = Math.max(0, Math.floor((mb - 15) / 15))
-  return Math.min(LEG_WAIT_LIMIT_SEC, DEFAULT_DWELL_SEC + extraSteps * 6)
-}
 /** Distance from the departure platform across which traction tapers gently to give leg assets extra compile/load buffer. */
 const THROAT_BUFFER_M = 400
 

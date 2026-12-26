@@ -1,13 +1,10 @@
 import { lazy, Suspense } from 'react'
 const TrainPicker = lazy(() => import('./TrainPicker').then(m => ({ default: m.TrainPicker })))
 import type { RegionId } from '../world/regions/RegionSpec'
-import { useReadingChange } from './FlipValue'
-import { JourneyValue } from './JourneyValue'
 import { PlaceLine } from './PlacePanel'
 import { getRegionSpec } from '../world/regions/RegionRegistry'
-import { JourneyCarousel } from './SolariBar'
-import { IconClock, IconHold, IconNextStop, IconRouteAtlas, Svg } from './HudIcons'
-import { formatClock24 } from './nordicFormat'
+import { JourneyCarousel } from './JourneyCarousel'
+import { IconNextStop, IconRouteAtlas, Svg } from './HudIcons'
 import { LoadingCell } from './LoadingCell'
 import { useWidthEase } from './useWidthEase'
 
@@ -16,7 +13,7 @@ export interface DepartureBoardProps {
   atStation: boolean
   country: string
   regionId: RegionId
-  timing?: { event: string; countdown: string; timeOfDay: number; zone: string }
+  timingSlot?: React.ReactNode
 }
 
 interface DepartureActions {
@@ -28,15 +25,11 @@ interface DepartureActions {
 }
 
 export function DepartureBoard({
-  station, atStation, country, regionId, timing, primary, onContinue, onChooseStation, audio, loading
+  station, atStation, country, regionId, timingSlot, primary, onContinue, onChooseStation, audio, loading
 }: DepartureBoardProps & DepartureActions) {
   const choice = useWidthEase<HTMLDivElement>(loading === undefined ? 'choice' : 'loading')
-  const zoneText = timing?.zone || 'UTC'
-  const clock = useReadingChange<HTMLElement>(zoneText)
-  const localTime = timing ? formatClock24(timing.timeOfDay) : ''
-  const timeLabel = `Local time ${localTime} ${zoneText}`
-  const eventLabel = timing ? `${timing.event} ${timing.countdown}` : ''
-  const canChooseTrain = !timing && loading === undefined
+  const hasTiming = Boolean(timingSlot)
+  const canChooseTrain = !hasTiming && loading === undefined
   const region = getRegionSpec(regionId)?.name ?? regionId
   const phase = atStation ? 'At platform' : 'Next station'
   return (
@@ -56,18 +49,7 @@ export function DepartureBoard({
           <span className="journey-value-announcement">
             Current location <PlaceLine country={country} regionId={regionId} />
           </span>
-          {timing && (
-            <div className="departure-line">
-              <div role="group" aria-label={eventLabel} title={eventLabel}>
-                {timing.countdown === 'HOLD' ? <IconHold size={16} /> : <IconNextStop size={16} />}
-                <strong aria-hidden="true"><JourneyValue value={timing.countdown} /></strong>
-              </div>
-              <div role="group" aria-label={timeLabel} title={timeLabel}>
-                <IconClock size={16} />
-                <strong ref={clock} aria-hidden="true"><JourneyValue value={localTime} /></strong>
-              </div>
-            </div>
-          )}
+          {timingSlot}
         </div>
         {canChooseTrain && <Suspense fallback={<div className="train-picker" />}><TrainPicker /></Suspense>}
         <div className="entry-choice" ref={choice}>
@@ -75,9 +57,9 @@ export function DepartureBoard({
             <LoadingCell label="Preparing your ride" name="Loading progress" progress={loading} />
           ) : <>
           <button type="button" className="solari-block entry-btn-primary"
-            data-entry-action={timing ? undefined : 'continue'} data-testid={timing ? 'standby-resume' : undefined}
-            data-dialog-initial-focus={timing ? true : undefined} autoFocus={!timing}
-            aria-label={timing ? 'Resume view' : undefined} onClick={onContinue}>
+            data-entry-action={hasTiming ? undefined : 'continue'} data-testid={hasTiming ? 'standby-resume' : undefined}
+            data-dialog-initial-focus={hasTiming ? true : undefined} autoFocus={!hasTiming}
+            aria-label={hasTiming ? 'Resume view' : undefined} onClick={onContinue}>
             {primary}<IconNextStop size={17} />
           </button>
           {audio}

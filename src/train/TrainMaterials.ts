@@ -1432,7 +1432,7 @@ export class TrainMaterialPalette {
       )
       cutMat.name = src.name
 
-      // Attach shared non-wood Swiss/Nordic WebP PBR maps onto cutaway structural walls, roofs, baffles & sunshades!
+      // Attach shared non-wood Swiss/Nordic KTX2 PBR maps onto cutaway structural walls, roofs, baffles & sunshades!
       if (pbr) {
         if (key === 'ext_ivory' || key === 'ext_dark_steel' || key === 'theme_brass') {
           const s = clonePbrSetWithRepeat(pbr.brushedAluminum, 1.6, 1.6)

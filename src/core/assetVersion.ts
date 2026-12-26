@@ -13,18 +13,9 @@ export const APP_VERSION: string =
 export const APP_VERSION_TAG = `v${APP_VERSION}`
 
 /**
- * Look up the deterministic 8-char SHA-256 content hash for a static `/models/*` or `/textures/*` path.
- */
-export function getAssetHash(rawUrl: string): string | undefined {
-  if (!rawUrl) return undefined
-  const pathPart = stripAssetQuery(rawUrl)
-  return ASSET_HASHES[pathPart]
-}
-
-/**
- * Append per-file `?h=<8-char-sha256>` (idempotently) for any known static `/models/*` or
- * `/textures/*` asset in `ASSET_HASHES`, falling back to `?v=<APP_VERSION>` only for unknown
- * dynamic paths. Changing a single vertex in a Blender GLB or pixel in a WebP texture
+ * Append per-file `?h=<8-char-sha256>` (idempotently) for any known static `/models/*`,
+ * `/textures/*`, or `/audio/*` asset in `ASSET_HASHES`, falling back to `?v=<APP_VERSION>` only
+ * for unknown dynamic paths. Changing a single vertex in a Blender GLB or pixel in a KTX2 texture
  * automatically busts `immutable` browser/CDN caches for that exact file while keeping all
  * unchanged assets cached for 1 year.
  */

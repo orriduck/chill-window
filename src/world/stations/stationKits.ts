@@ -864,19 +864,6 @@ export function setStationKitTreesFor(key: string, next: Float64Array | null): v
   recordBuiltUpChange(key)
 }
 
-/** OSM street and park trees of the loaded kit, four numbers each: world x, world z, track s, crown scale. The forest system grows them. */
-export function setStationKitTrees(next: Float64Array | null): void {
-  if (next === null) {
-    if (kitTreesMap.size === 0) return
-    kitTreesMap.clear()
-    mergedKitTrees = null
-    mergedKitTreesDirty = false
-    recordBuiltUpChange(DEFAULT_KIT_KEY)
-    return
-  }
-  setStationKitTreesFor(DEFAULT_KIT_KEY, next)
-}
-
 export function stationKitTrees(): Float64Array | null {
   if (mergedKitTreesDirty) {
     mergedKitTreesDirty = false
@@ -945,17 +932,6 @@ export function setStationKitPanoramaFor(key: string, next: StationKitPanorama |
   if (next) kitPanoramas.set(key, next)
   else kitPanoramas.delete(key)
   if (prev) releaseEvictedPanorama(prev)
-}
-
-export function setStationKitPanorama(next: StationKitPanorama | null): void {
-  if (next === null) {
-    if (kitPanoramas.size === 0) return
-    const evicted = [...kitPanoramas.values()]
-    kitPanoramas.clear()
-    for (const p of evicted) releaseEvictedPanorama(p)
-    return
-  }
-  setStationKitPanoramaFor(DEFAULT_KIT_KEY, next)
 }
 
 let stationKitCurtainActive = false

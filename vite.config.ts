@@ -175,7 +175,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           three: ['three/webgpu', 'three/tsl'],
-          vendor: ['react', 'react-dom', 'zustand', 'camera-controls', 'simplex-noise']
+          vendor: ['react', 'react-dom', 'zustand', 'simplex-noise']
         }
       }
     }

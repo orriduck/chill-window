@@ -33,46 +33,6 @@ export const IconCarBistro: React.FC<HudIconProps> = (p) => (
   </Svg>
 )
 
-export const IconPropSpeaker: React.FC<HudIconProps> = (p) => (
-  <Svg {...p}>
-    <rect x="4" y="4.5" width="12" height="11" rx="2.2" />
-    <circle cx="10" cy="10" r="3" />
-    <circle cx="10" cy="10" r="0.9" fill="currentColor" stroke="none" />
-  </Svg>
-)
-
-export const IconPropThrow: React.FC<HudIconProps> = (p) => (
-  <Svg {...p}>
-    <path d="M4.5 6.5c2-1.5 4.5-1.5 6.5 0s4.5 1.5 4.5 0v7.5c-1.5 1.2-3.5 1.2-5.5 0s-3.5-1.2-5.5 0V6.5z" />
-    <path d="M4.5 10.5c2-1.2 4-1.2 5.5 0s3.5 1.2 5.5 0" />
-  </Svg>
-)
-
-export const IconPropLamp: React.FC<HudIconProps> = (p) => (
-  <Svg {...p}>
-    <path d="M6 10a4 4 0 018 0H6z" />
-    <path d="M7.5 10v4.5h5V10" />
-    <path d="M6.5 16h7" />
-    <path d="M8 6.2a2 2 0 014 0" />
-  </Svg>
-)
-
-export const IconPropPlant: React.FC<HudIconProps> = (p) => (
-  <Svg {...p}>
-    <path d="M10 15.5V7.5" />
-    <path d="M10 11.5C7 11.2 5.2 9.2 5 6.5c2.6.2 4.6 1.8 5 5z" />
-    <path d="M10 9.5c2.6-.3 4.5-2 4.8-4.5-2.5.2-4.3 1.7-4.8 4.5z" />
-    <path d="M7 15.5h6" />
-  </Svg>
-)
-
-export const IconPropLaptop: React.FC<HudIconProps> = (p) => (
-  <Svg {...p}>
-    <rect x="4.5" y="5" width="11" height="7.8" rx="1.2" />
-    <path d="M2.5 15h15" />
-  </Svg>
-)
-
 export const IconRails: React.FC<HudIconProps> = (p) => (
   <Svg {...p}>
     <path d="M7 3.5L4.5 16.5M13 3.5l2.5 13" />

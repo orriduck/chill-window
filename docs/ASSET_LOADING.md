@@ -4,7 +4,9 @@
 
 | Class | What | When it downloads | Cap |
 | --- | --- | --- | --- |
-| Shared | Used everywhere: trains, seats, trees, generic buildings, road and ground materials. All of `public/models` and `public/textures` | At the first load, behind the progress bar. A train other than the Giruno loads when it is needed | 20 MB |
+| Shared (boot) | Default Giruno train, shared cabin furniture/props, trees, universal world/station models (`wave: 1 \| 2`), and boot KTX2 PBR, ground, and foliage textures | At the first load, behind the progress bar | 20 MB |
+| On-demand train fleet | Non-Giruno national rolling-stock exteriors & train-specific interiors (`wave: 'train'`) | Only when that train type is selected or spawns | 12 MB |
+| On-demand regional & horizons | Region-scoped models (`wave: 'region'`, `public/models/regions/`) and horizon/skyline KTX2 panoramas (`public/textures/horizons/`, `public/textures/regions/`) | Near their region via `RegionAssetStreamer` / `WorldStreamer` | 4 MB |
 | Leg | Used by one leg or its stations: landmark models, station packs, station pictures, line data | One leg ahead of the train | 40 MB for each leg |
 
 The first script keeps its own limit (550 KB gzip), and the frame rate rules do not change. One station
@@ -18,7 +20,8 @@ KTX2, PNG and `.bin` files as they are, so these count at file size.
 
 - A leg counts both of its stations, so a station between two legs counts in each.
 - The three legs from Boston to Brunswick share one folder (`src/world/boston/portland`). Each counts all of it.
-- Horizon bands count as shared, because many legs show them. They download near their region, not at the first load.
+- Horizon bands and region-scoped models count in the On-demand regional & horizons class, never at the first load.
+- Non-Giruno national rolling-stock models (`wave: 'train'`) count in the On-demand train fleet class and download only when selected or spawned.
 - Fonts, the About page and code outside the first script are in no class. The check prints the files it can measure.
 
 ## How a leg downloads
