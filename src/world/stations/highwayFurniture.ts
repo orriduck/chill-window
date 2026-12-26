@@ -76,8 +76,9 @@ const MAX_DELINEATORS_PER_TILE = 900
  * safety hardware with zero guessed destination/exit/route-number text.
  */
 export class HighwayFurnitureCollector {
-  private readonly barriers: SpanPlacement[] = []
-  private readonly guardrails: SpanPlacement[] = []
+  readonly style: 'us' | 'eu' = 'us'
+  protected readonly barriers: SpanPlacement[] = []
+  protected readonly guardrails: SpanPlacement[] = []
   private readonly lights: PointPlacement[] = []
   private readonly delineators: PointPlacement[] = []
   private readonly lightSites: { x: number; z: number }[] = []
@@ -240,7 +241,7 @@ export class HighwayFurnitureCollector {
     return true
   }
 
-  private pushSpan(
+  protected pushSpan(
     out: SpanPlacement[],
     x0: number, y0: number, z0: number,
     x1: number, y1: number, z1: number,
@@ -396,7 +397,7 @@ interface SharedAssets {
 let cachedAssets: SharedAssets | null = null
 let cachedDaylight: Node | undefined
 
-function tintGeo(geo: THREE.BufferGeometry, hex: number): THREE.BufferGeometry {
+export function tintGeo(geo: THREE.BufferGeometry, hex: number): THREE.BufferGeometry {
   const g = geo.index ? geo.toNonIndexed() : geo
   if (g.hasAttribute('uv')) g.deleteAttribute('uv')
   const n = g.getAttribute('position').count
@@ -412,7 +413,7 @@ function tintGeo(geo: THREE.BufferGeometry, hex: number): THREE.BufferGeometry {
 }
 
 /** Extrudes a closed 2D cross-section `[x, y]` CCW along `z in [-halfLen, +halfLen]` with crisp flat-shaded normals. */
-function extrudeProfileZ(profile: readonly [number, number][], halfLen: number, capHex: number, sideHex: (segIdx: number) => number): THREE.BufferGeometry {
+export function extrudeProfileZ(profile: readonly [number, number][], halfLen: number, capHex: number, sideHex: (segIdx: number) => number): THREE.BufferGeometry {
   const pos: number[] = []
   const col: number[] = []
   const c = new THREE.Color()

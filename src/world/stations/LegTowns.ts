@@ -11,6 +11,8 @@ import { riverGeometry } from '../water/riverMesh'
 import { waterGeometry, waterMesh } from '../water/waterMaterial'
 import { bedOfLine, buildTownRoad, buildTownRoadJunctions, decodeRoads, prepareRoadTileLayout, roadGround, roadRings, roadsBetween, type RoadData, type TownRoad, type TownRoads } from './legRoads'
 import { HighwayFurnitureCollector } from './highwayFurniture'
+import { EuropeHighwayFurniture, SignAtlas } from './europeHighwayFurniture'
+import type { GradeSample } from './highwayGrade'
 import { accToGeometry, buildTownHouse, newAcc, type Acc, type TownLook } from './StationKitGeometry'
 import { matchUsUrbanSlot, type UsUrbanSlot } from './usUrbanMatch'
 import { TOWN_LOOKS } from './townLooks'
@@ -57,6 +59,11 @@ const GRASS_REACH_M = 130
 const GRASS_PIECE_M = 120
 const GRASS_PIECES = 24
 const ROADS_PER_CLOCK_CHECK = 2
+/** The heights of a highway depend on the land this far beyond the tile. */
+const HIGHWAY_REACH_M = 1_500
+/** A street over a bored part of the line lies this high over the rails. */
+const OVER_BORE_M = 7.6
+const OVER_RIVER_M = 1.5
 
 /** A line with houses. It is the same object for the whole ride. */
 export interface TownLine {
@@ -563,6 +570,9 @@ export class LegTowns {
   private frame = ''
   private lastKitTerrainVersion = stationKitTerrainVersion()
 
+  private signs: SignAtlas | null | undefined
+  private gradeSeen = new WeakMap<TownRoad, GradeSample[]>()
+
   constructor(
     private readonly spline: StationSplineLike,
     private readonly surface: StationSurfaceLike,
@@ -608,6 +618,7 @@ export class LegTowns {
     const frame = `${this.spline.getAnchorS()}:${this.spline.getRebaseVersion?.() ?? 0}:${portlandCrossingsVersion()}`
     if (frame !== this.frame) {
       this.clear()
+      this.gradeSeen = new WeakMap()
       this.grassPieces.clear()
       this.lastKitTerrainVersion = stationKitTerrainVersion()
     }
@@ -619,6 +630,7 @@ export class LegTowns {
     if (kitTerrainVer !== this.lastKitTerrainVersion) {
       const loadedIds = stationKitTerrainLoadedIds(this.lastKitTerrainVersion)
       this.lastKitTerrainVersion = kitTerrainVer
+      this.gradeSeen = new WeakMap()
       const changedRanges: [number, number][] = []
       let unknownLoaded = loadedIds === null
       if (loadedIds) {
@@ -733,6 +745,9 @@ export class LegTowns {
     this.line = null
     this.houses = null
     this.roads = null
+    this.signs?.dispose()
+    this.signs = undefined
+    this.gradeSeen = new WeakMap()
     this.rivers = []
     this.crossings = []
     this.mouths = []
@@ -993,14 +1008,28 @@ export class LegTowns {
           return Math.abs(dx * ex.tx + dz * ex.tz) <= ex.alongH && Math.abs(dx * ex.lx + dz * ex.lz) <= ex.sideH
         })
       : undefined
-    const layout = prepareRoadTileLayout(contextRoads, world, ground, tileCrossings, railY, tileDryM, excludePier)
+    // The lines with exit signs in their data are the ones whose motorways follow the rules of Switzerland, Austria and Germany.
+    const europe = this.roads.exits !== undefined
+    if (europe) {
+      const have = new Set(contextRoads)
+      for (const r of roadsBetween(this.roads, from - HIGHWAY_REACH_M, from + TILE_M + HIGHWAY_REACH_M)) if ((r.cls <= 1 || (r.cls === 5 && r.oneway)) && !have.has(r)) contextRoads.push(r)
+    }
+    const layout = prepareRoadTileLayout(contextRoads, world, ground, tileCrossings, railY, tileDryM, excludePier, europe ? {
+      cover: (x, z) => { const at = this.surface.evaluateWorldSurface(x, z) as { lateralM: number; tunnelFactor?: number; trackElev?: number }; return (at.tunnelFactor ?? 0) > 0.3 && Math.abs(at.lateralM) < 9.5 && at.trackElev !== undefined ? at.trackElev + OVER_BORE_M : -Infinity },
+      water: (x, z) => { const r = river?.(x, z); return r && r.out < 0.5 ? r.y + OVER_RIVER_M : -Infinity },
+      seen: this.gradeSeen,
+      portals: (this.roads.portals ?? []).filter(([past]) => past > from - HIGHWAY_REACH_M && past < from + TILE_M + HIGHWAY_REACH_M).map(([past, side]) => world(past, side))
+    } : undefined)
     const levels = [...(this.roads.levels ?? []), ...this.crossings.filter((c) => c.kind === 'level').map((c) => c.points[c.mid].past)]
     const onBed = bedOfLine(this.surface, levels, baseS), offBed = (x: number, z: number) => { const y = ground(x, z); return onBed(x, z, y) ? -Infinity : y }
     const tileRoads = roadsBetween(this.roads, from, from + TILE_M)
-    const furniture = lineCountry(this.line) === 'USA' ? new HighwayFurnitureCollector() : undefined
+    const local = (past: number, side: number) => { const p = world(past, side); return { x: p.x - anchor.x, z: p.z - anchor.z } }
+    if (europe && this.signs === undefined) this.signs = SignAtlas.of(this.roads.exits!)
+    const europeFurniture = europe ? new EuropeHighwayFurniture(this.signs, this.roads.exits!.filter((e) => e.past >= from && e.past < from + TILE_M).map((sign) => ({ ...local(sign.past, sign.lateralM), sign }))) : undefined
+    const furniture = europeFurniture ?? (lineCountry(this.line) === 'USA' ? new HighwayFurnitureCollector() : undefined)
     for (const [i, road] of tileRoads.entries()) {
       if (i % ROADS_PER_CLOCK_CHECK === 0) yield
-      if (road.from >= from) buildTownRoad(streets, road, world, ground, anchor, Math.max(dryM, lakeY(baseS + road.from)), river, layout, onBed, furniture)
+      if (road.from >= from) buildTownRoad(streets, road, world, ground, anchor, Math.max(dryM, lakeY(baseS + road.from)), river, layout, onBed, furniture, this.roads.portals)
     }
     yield
     buildTownRoadJunctions(streets, roadsBetween(this.roads, from - 40, from + TILE_M + 40), from, from + TILE_M, world, offBed, anchor, Math.max(dryM, lakeY(baseS + from)), river, layout)
@@ -1024,6 +1053,10 @@ export class LegTowns {
     if (streets.idx.length === 0) return
     yield
     this.show(tile, streets, this.roadMaterial, `LegRoads_${k}`)
+    if (europeFurniture) for (const [i, w] of (this.roads.walls ?? []).entries()) {
+      if (w.from < from || w.from >= from + TILE_M) continue
+      europeFurniture.addWall(w.points.map(([past, side]) => local(past, side)), w.highM, (x, z) => ground(x + anchor.x, z + anchor.z) - anchor.y, i)
+    }
     if (furniture && !furniture.empty) {
       for (const m of furniture.buildMeshes(this.uDaylight)) tile.group.add(m)
     }

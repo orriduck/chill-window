@@ -24,7 +24,7 @@ from collections import defaultdict
 
 import numpy as np
 
-from legroads import CLASSES, MARKED_CLASS, WIDTH_M, key, width_of
+from legroads import CLASSES, MARKED_CLASS, WIDTH_M, keep_apart, key, number, width_of
 from line import ROOT, load_line, map_coordinates, output
 
 OVER, UNDER, LEVEL, WATER = 0, 1, 2, 3
@@ -151,6 +151,8 @@ def trace(line, roads, water):
              "oneway": tags.get("oneway") in ("yes", "1") or kind.startswith("motorway"), "bridge": tags.get("bridge", "no") != "no", "tunnel": tags.get("tunnel", "no") != "no", "layer": layer}
         if not path and line.cfg["roads"].get("widths") == "mapped":
             w["half"] = width_of(tags, w["cls"]) / 2
+            if w["cls"] <= 1 and w["oneway"]:
+                w["lanes"] = int(number(tags.get("lanes", 0))) or 2
         if cfg.get("gradeSeparatedRoadsOnly") and not line.cfg["roads"].get("hardShoulders") and kind == "motorway" and w["oneway"] and tags.get("lanes", "").isdigit():
             # Separate carriageways, e.g. the Bronx River Parkway. Each mapped
             # centreline owns only its lanes plus a narrow shoulder.
@@ -158,6 +160,10 @@ def trace(line, roads, water):
         ways.append(w)
         for end in (0, -1):
             nodes[key(ll[end])].append((w, end))
+    if "signs" in line.cfg["roads"]:
+        twins = [w for w in ways if "lanes" in w]
+        for w, width in zip(twins, keep_apart([(w["p"], 2 * w["half"], w["lanes"]) for w in twins])):
+            w["half"] = width / 2
     streams = []
     for tags, ll in read(water):
         p = np.column_stack(to_map(ll[:, 0], ll[:, 1]))
@@ -211,6 +217,9 @@ def trace(line, roads, water):
 
     found = []
     for w in ways + streams:
+        # A long motorway tunnel under the line is out of sight: legroads.py ends the road at its mouths.
+        if "signs" in line.cfg["roads"] and w["tunnel"] and not w.get("water") and w["cls"] <= 1 and np.hypot(*np.diff(w["p"], axis=0).T).sum() > 120:
+            continue
         for s, i, t in line.crossing(w["p"]):
             tunnel = span_at(line.tunnels, s, 8)
             if tunnel and tunnel[1] - tunnel[0] > TUNNEL_MIN_M:

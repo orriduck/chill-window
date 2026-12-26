@@ -117,7 +117,7 @@
   "crossings": {
     "source": "terrarium",
     "groundCredit": "AWS Terrain Tiles, clearance under a bridge estimated",
-    "over": [[2100, 181600]],
+    "over": [[2100, 181600], [186800, 187600]],
     "under": [[2100, 181600]],
     "subways": [],
     "gradeSeparatedRoadsOnly": true,
@@ -127,6 +127,7 @@
   "roads": {
     "widths": "mapped",
     "hardShoulders": true,
+    "signs": [[0, "ch"], [18000, "at"]],
     "skipDeadEndService": true,
     "tracksM": 160,
     "fromM": 1700,

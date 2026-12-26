@@ -4,6 +4,7 @@ import type { Crossing } from '../crossings'
 import { RING0_MAX_LATERAL_M, RING1_GRID_STEP_M } from '../UnifiedWorldSurface'
 import { EDGE_CONCRETE_CODE, EDGE_STONE_CODE, STREET_WALL_COLOUR, ROAD_HALF_WIDTH_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
 import type { HighwayFurnitureCollector, HighwayFurnitureSample } from './highwayFurniture'
+import { gradeHighways, type GradeLand } from './highwayGrade'
 
 /** Streets beside an open line. A street is `class + 16 if one way + 32 without paint + 64 with a width of its own + 128 if on a bridge, that width in 0.25 m, count, gap to the start of the street before (2 bytes), side (2 bytes)`, then steps along and to the right. */
 export interface RoadData {
@@ -13,7 +14,16 @@ export interface RoadData {
   data: string
   /** Level crossings, in data metres. */
   levelM?: readonly number[]
+  /** Mouths of motorway tunnels: metres along and to the right. */
+  portals?: readonly (readonly number[])[]
+  /** Noise walls of the motorways: height in 0.1 m, then along and right of each corner in half metres. */
+  walls?: readonly (readonly number[])[]
+  /** Exit signs of the motorways: metres along and to the right, country, number, name, metres to the exit. */
+  exits?: readonly (readonly [number, number, string, string, string, number])[]
 }
+
+export interface NoiseWall { highM: number; points: [past: number, lateralM: number][]; from: number }
+export interface ExitSign { past: number; lateralM: number; country: string; ref: string; name: string; aheadM: number }
 
 export interface TownRoad {
   /** Class of the station kits: 0 motorway to 10 busway, and 11 for a farm track. `oneway` marks a track of earth and grass. */
@@ -36,6 +46,9 @@ export interface TownRoads {
   longestM: number
   /** Level crossings of the map, in metres along the line. */
   levels?: readonly number[]
+  portals?: readonly (readonly [past: number, lateralM: number])[]
+  walls?: readonly NoiseWall[]
+  exits?: readonly ExitSign[]
 }
 
 export function decodeRoads(d: RoadData, toGame: (dataM: number) => number = (m) => m): TownRoads {
@@ -58,7 +71,14 @@ export function decodeRoads(d: RoadData, toGame: (dataM: number) => number = (m)
     roads.push({ cls, oneway, junction, bridge, halfM: own || ROAD_HALF_WIDTH_M[cls], points, from: Math.min(...pasts), to: Math.max(...pasts) })
   }
   roads.sort((a, c) => a.from - c.from)
-  return { roads, longestM: roads.reduce((m, r) => Math.max(m, r.to - r.from), 0), levels: d.levelM?.map(toGame) }
+  return { roads, longestM: roads.reduce((m, r) => Math.max(m, r.to - r.from), 0), levels: d.levelM?.map(toGame),
+    portals: d.portals?.map(([along, side]) => [toGame(along), side] as const),
+    walls: d.walls?.map(([high, ...at]) => {
+      const points = Array.from({ length: at.length / 2 }, (_, i): [number, number] => [toGame(at[2 * i] * d.alongM), at[2 * i + 1] * d.sideM])
+      return { highM: high / 10, points, from: Math.min(...points.map((p) => p[0])) }
+    }),
+    exits: d.exits?.map(([along, lateralM, country, ref, name, aheadM]) => ({ past: toGame(along), lateralM, country, ref, name, aheadM }))
+  }
 }
 
 export function roadsBetween({ roads, longestM }: TownRoads, from: number, to: number): TownRoad[] {
@@ -164,6 +184,8 @@ export interface RoadBridgeProfile {
   /** True when the start or end connects to another bridge segment (no end abutment wall needed there). */
   startBridgeConn: boolean
   endBridgeConn: boolean
+  /** The road stands on a wall up to this height, and on a deck over deeper ground. A mapped bridge has none: it is a deck from end to end. */
+  fillM?: number
 }
 
 export interface RoadWidthProfile {
@@ -199,6 +221,8 @@ export interface RoadTileLayout {
   /** True when a highway/ramp edge sits inside or across the mouth of an intersecting/merging road (suppresses blocking guardrails/barriers). */
   isInsideOtherHighway(road: TownRoad, x: number, z: number, y: number, ox?: number, oz?: number): boolean
   junctionDeckY(arms: readonly { road: TownRoad; atEnd: boolean }[]): number | null
+  /** How high the walls of all these streets go before a deck takes over. */
+  junctionFillM(arms: readonly { road: TownRoad }[]): number
   clearForPier(road: TownRoad | null, x: number, z: number, deckY: number): boolean
 }
 
@@ -215,6 +239,7 @@ function evalBridgeProfile(p: RoadBridgeProfile, dist: number): number | null {
   }
   const y0 = p.ys[lo], y1 = p.ys[hi]
   if (y0 === null || y1 === null) return null
+  if (y0 === -Infinity || y1 === -Infinity) return -Infinity
   const span = p.dists[hi] - p.dists[lo]
   const t = span > 1e-4 ? (dist - p.dists[lo]) / span : 0
   return y0 + (y1 - y0) * t
@@ -259,7 +284,8 @@ export function prepareRoadTileLayout(
   crossings?: readonly Crossing[],
   railY?: (past: number) => number,
   dryM = -Infinity,
-  excludePier?: (x: number, z: number) => boolean
+  excludePier?: (x: number, z: number) => boolean,
+  grade?: Pick<GradeLand, 'cover' | 'water' | 'seen' | 'portals'>
 ): RoadTileLayout {
   const seen = new Set<string>(), joints = new Set<string>(), pointKey = (p: TownRoad['points'][number]) => `${p[0]},${p[1]}`
   for (const road of roads) for (const key of new Set(road.points.map(pointKey))) (seen.has(key) ? joints : seen).add(key)
@@ -607,6 +633,11 @@ export function prepareRoadTileLayout(
     }
   }
 
+  if (grade) {
+    const ends = (crossings ?? []).filter((c) => c.kind !== 'water').flatMap((c) => [c.points[0], c.points[c.points.length - 1]].map((p) => world(p.past, p.lat)))
+    gradeHighways(infos, clusters.length, { ground, dryM, ends, ...grade }, bridges)
+  }
+
   // 2. Asymmetric median preservation (one-way) & collinear width-step tapers (all cls <= 1 motorways/trunks).
   const widths = new Map<TownRoad, RoadWidthProfile>()
   const highways = infos.filter((inf) => inf.road.cls <= 1)
@@ -739,9 +770,13 @@ export function prepareRoadTileLayout(
         const p = bridges.get(a.road)
         if (!p) continue
         const y = a.atEnd ? p.ys[p.ys.length - 1] : p.ys[0]
-        if (y !== null) best = best === null ? y : Math.max(best, y)
+        if (y !== null && y > -Infinity) best = best === null ? y : Math.max(best, y)
       }
       return best
+    },
+    junctionFillM(arms) {
+      const fills = arms.map((a) => bridges.get(a.road)?.fillM).filter((m) => m !== undefined)
+      return fills.length ? Math.max(...fills) : BRIDGE_DRY_ELEV_MIN_M
     },
     isJoint: (point) => joints.has(pointKey(point)),
     clearForPier(road, x, z, deckY) {
@@ -754,7 +789,7 @@ export function prepareRoadTileLayout(
       }
       for (const inf of infos) {
         if (inf.road === road) continue
-        if (road !== null && bridges.has(inf.road)) continue
+        if (road !== null && bridges.has(inf.road) && bridges.get(inf.road)!.fillM === undefined) continue
         const reach = inf.road.halfM + 2.0
         if (x < inf.minX - reach || x > inf.maxX + reach || z < inf.minZ - reach || z > inf.maxZ + reach) continue
         const cp = closestPointOnPolyline(inf.pts, inf.dists, x, z)
@@ -873,7 +908,7 @@ function streetWall(acc: Acc, a: readonly number[], b: readonly number[], footA:
 }
 
 /** Lays one street on the land (or on an elevated bridge deck), in the asphalt and with the markings of the kit streets. */
-export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }, dryM: number, river?: (x: number, z: number) => { out: number; y: number } | null, layout?: RoadTileLayout, onBed?: OnBed, furniture?: HighwayFurnitureCollector): void {
+export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }, dryM: number, river?: (x: number, z: number) => { out: number; y: number } | null, layout?: RoadTileLayout, onBed?: OnBed, furniture?: HighwayFurnitureCollector, portals?: TownRoads['portals']): void {
   const stepM = road.halfM >= WIDE_HALF_M ? WIDE_STEP_M : STEP_M
   const ends = road.points.map(([past, side]) => world(past, side)), line: { x: number; z: number }[] = []
   ends.forEach((p, i) => {
@@ -925,6 +960,7 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
     groundY: number
     elevated: boolean
   }
+  const elevM = bridgeProfile?.fillM ?? BRIDGE_DRY_ELEV_MIN_M, bored = new Set<number>()
   const samples: (Sample | null)[] = [], holes = new Map<number, Pick<Sample, 'x' | 'z' | 'ux' | 'uz' | 'lx' | 'lz' | 'halfL' | 'halfR' | 'along'>>()
   let along = 0
   for (let i = 0; i < line.length; i++) {
@@ -937,7 +973,7 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
     const bridgeDeck = layout?.deckAt(road, along) ?? null
     const riverDeck = over?.[i] ?? null
     const deck = bridgeDeck !== null && riverDeck !== null ? Math.max(bridgeDeck, riverDeck) : (bridgeDeck ?? riverDeck)
-    if (deck === -Infinity) { samples.push(null); continue }
+    if (deck === -Infinity) { if (bridgeDeck === -Infinity) bored.add(i); samples.push(null); continue }
     const gMid = ground(p.x, p.z)
     // Under a bridge of the line the edge of a street can reach into the abutment, where the bed lies on top.
     const edgeAt = (off: number) => { const x = p.x + lx * off, z = p.z + lz * off, y = ground(x, z); return y > gMid && onBed?.(x, z, y) ? gMid : y }
@@ -946,7 +982,9 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
       if (deck < dryM) { samples.push(null); continue }
       const clear = Number.isFinite(gMid) ? deck - gMid : 10
       const overWater = !Number.isFinite(gMid) || gMid < dryM + 0.5
-      const elevated = overWater ? clear > BRIDGE_ELEV_MIN_M : clear > BRIDGE_DRY_ELEV_MIN_M
+      // On a slope the outer edge stands higher than the middle.
+      const outer = bridgeProfile?.fillM === undefined ? clear : Math.max(clear, ...[gLeft, gRight].filter(Number.isFinite).map((g) => deck - g))
+      const elevated = overWater ? clear > BRIDGE_ELEV_MIN_M : outer > elevM
       const maxCross = Math.max(0.18, Math.min(0.45, Math.max(halfL, halfR) * 0.05))
       const crossBlend = !elevated && Number.isFinite(gMid) && Number.isFinite(gLeft) && Number.isFinite(gRight)
         ? Math.max(0, Math.min(1, 1 - clear / BRIDGE_DRY_ELEV_MIN_M))
@@ -1117,7 +1155,7 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
           if (isShared) continue
           // On US highway/trunk/ramp bridges where real profiled F-shape Jersey barriers or guardrails sit flush on the deck edge,
           // render the thick concrete girder fascia only (no boxy flat parapet clashing with profiled barriers!).
-          deckSide(acc, before[k], pair[k], before[1 - k], Boolean(furniture && (road.cls <= 1 || (road.cls === 5 && road.oneway))))
+          deckSide(acc, before[k], pair[k], before[1 - k], furniture?.style === 'us' && (road.cls <= 1 || (road.cls === 5 && road.oneway)))
         }
       }
     }
@@ -1148,6 +1186,13 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
     before = pair
   }
   if (wantHw) flushHw()
+
+  // The mouths of the tunnels: where the road goes into a spur of the land, and where the map has a tunnel.
+  for (const i of bored) for (const step of [-1, 1] as const) if (samples[i - step]) emitPortal(acc, samples[i - step]!, step, ground, anchor)
+  if (portals?.length && (road.cls <= 1 || (road.cls === 5 && road.oneway))) for (const [i, k, step] of [[0, 0, -1], [road.points.length - 1, samples.length - 1, 1]] as const) {
+    const [past, side] = road.points[i], s = samples[k]
+    if (s && portals.some((p) => Math.abs(p[0] - past) < PORTAL_NEAR_M && Math.abs(p[1] - side) < PORTAL_NEAR_M)) emitPortal(acc, s, step, ground, anchor)
+  }
 
   // Emit bridge abutments and clear-span concrete piers for elevated highway/road bridge runs.
   if (bridgeProfile) {
@@ -1259,7 +1304,8 @@ function emitApronPolygon(
   dryM: number,
   fixedY?: number | null,
   skipCrown = false,
-  armEntries?: readonly { x: number; z: number; dx: number; dz: number }[]
+  armEntries?: readonly { x: number; z: number; dx: number; dz: number }[],
+  fillM = BRIDGE_DRY_ELEV_MIN_M
 ): void {
   if (hull.length < 3) return
   let cx = 0, cz = 0
@@ -1292,7 +1338,7 @@ function emitApronPolygon(
   if (fixedY != null) {
     const gCenter = ground(cx, cz)
     const overWater = !Number.isFinite(gCenter) || gCenter < dryM + 0.5
-    const isElev = overWater ? fixedY - gCenter > BRIDGE_ELEV_MIN_M : fixedY - gCenter > BRIDGE_DRY_ELEV_MIN_M
+    const isElev = overWater ? fixedY - gCenter > BRIDGE_ELEV_MIN_M : fixedY - gCenter > fillM
     if (isElev) {
       const sMid = pushVert(acc, cx - anchor.x, cy - DECK_THICK_M - anchor.y, cz - anchor.z, 0, -1, 0, SOFFIT_COLOUR, SURF_PLAIN)
       const sRim = hull.map((p, i) => pushVert(acc, p.x - anchor.x, ys[i] - DECK_THICK_M - anchor.y, p.z - anchor.z, 0, -1, 0, SOFFIT_COLOUR, SURF_PLAIN))
@@ -1634,7 +1680,7 @@ export function buildTownRoadJunctions(
       })
       const isAbutmentSeam = collinearSeam && c.arms.some((a) => !a.road.bridge) && !onRetainedSlope
       const armEntries = c.arms.map((a) => ({ x: a.pts[0].x, z: a.pts[0].z, dx: a.dx, dz: a.dz }))
-      emitApronPolygon(acc, hull, minCls, maxHalf, collinearSeam ? -0.025 : -0.005, ground, anchor, dryM, isAbutmentSeam ? null : clusterDeckY, collinearSeam, armEntries)
+      emitApronPolygon(acc, hull, minCls, maxHalf, collinearSeam ? -0.025 : -0.005, ground, anchor, dryM, isAbutmentSeam ? null : clusterDeckY, collinearSeam, armEntries, layout?.junctionFillM(c.arms))
     }
   }
 
@@ -1830,6 +1876,35 @@ function emitAbutment(
   if (deckY - lowG < 0.35) return
   const ring = worldRing.map((p) => ({ x: p.x - anchor.x, z: p.z - anchor.z }))
   emitBox(acc, ring, lowG - 2.2 - anchor.y, deckY - 0.15 - anchor.y, PIER_COLOUR, EDGE_CONCRETE_CODE)
+}
+
+const PORTAL_NEAR_M = 5
+const PORTAL_HIGH_M = 5.4
+const PORTAL_DEEP_M = 6
+/** Below the road the mouth goes down to the land, but no deeper than this: at the end of a deck it hangs in the rock. */
+const PORTAL_FOOT_M = 3
+const PORTAL_WALL_M = 1.1
+const PORTAL_DARK = rgb(0x101112)
+
+/** The concrete mouth of a motorway tunnel at a road sample. `into` is the way into the hill along the road. */
+function emitPortal(acc: Acc, s: { x: number; z: number; ux: number; uz: number; lx: number; lz: number; halfL: number; halfR: number; left: number; right: number }, into: -1 | 1, ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }): void {
+  const at = (along: number, off: number) => ({ x: s.x + s.ux * along * into + s.lx * off, z: s.z + s.uz * along * into + s.lz * off })
+  const left = s.halfL + 0.7, right = -s.halfR - 0.7, road = Math.max(s.left, s.right) - anchor.y
+  const land = [at(-1, left + 1), at(-1, right - 1), at(PORTAL_DEEP_M, left), at(PORTAL_DEEP_M, right)].map((p) => ground(p.x, p.z)).filter(Number.isFinite)
+  const low = Math.max(Math.min(...land, s.left, s.right) - anchor.y - 1, road - PORTAL_FOOT_M)
+  const box = (a0: number, a1: number, b0: number, b1: number, y0: number, y1: number, colour: [number, number, number], code: number) => {
+    const ring = [at(a0, b0), at(a1, b0), at(a1, b1), at(a0, b1)].map((p) => ({ x: p.x - anchor.x, z: p.z - anchor.z }))
+    emitBox(acc, ring, y0, y1, colour, code)
+    const v = ring.map((p) => pushVert(acc, p.x, y1, p.z, 0, 1, 0, colour, SURF_PLAIN))
+    upTri(acc, v[0], v[1], v[2])
+    upTri(acc, v[0], v[2], v[3])
+  }
+  const top = road + PORTAL_HIGH_M
+  box(0.3, PORTAL_DEEP_M, right - PORTAL_WALL_M, left + PORTAL_WALL_M, low, top + 0.9, PIER_COLOUR, EDGE_CONCRETE_CODE)
+  box(0.2, 0.5, right, left, road - 0.4, top, PORTAL_DARK, SURF_PLAIN)
+  box(-1.2, 0.35, left, left + PORTAL_WALL_M, low, top + 1.3, DECK_COLOUR, EDGE_CONCRETE_CODE)
+  box(-1.2, 0.35, right - PORTAL_WALL_M, right, low, top + 1.3, DECK_COLOUR, EDGE_CONCRETE_CODE)
+  box(-1.2, 0.35, right, left, top, top + 1.3, DECK_COLOUR, EDGE_CONCRETE_CODE)
 }
 
 function emitBridgePiers(
