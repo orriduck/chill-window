@@ -151,7 +151,7 @@ def trace(line, roads, water):
              "oneway": tags.get("oneway") in ("yes", "1") or kind.startswith("motorway"), "bridge": tags.get("bridge", "no") != "no", "tunnel": tags.get("tunnel", "no") != "no", "layer": layer}
         if not path and line.cfg["roads"].get("widths") == "mapped":
             w["half"] = width_of(tags, w["cls"]) / 2
-        if cfg.get("gradeSeparatedRoadsOnly") and kind == "motorway" and w["oneway"] and tags.get("lanes", "").isdigit():
+        if cfg.get("gradeSeparatedRoadsOnly") and not line.cfg["roads"].get("hardShoulders") and kind == "motorway" and w["oneway"] and tags.get("lanes", "").isdigit():
             # Separate carriageways, e.g. the Bronx River Parkway. Each mapped
             # centreline owns only its lanes plus a narrow shoulder.
             w["half"] = min(w["half"], 1.75 * int(tags["lanes"]) + 0.25)
