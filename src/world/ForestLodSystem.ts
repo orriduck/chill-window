@@ -923,12 +923,12 @@ export class ForestLodSystem {
       )
 
       // 3D Hemispheric Crown Ambient Occlusion: darker inner/bottom canopy crevices, luminous sunlit upper shell
-      const aoFloor = tier === 'near' ? float(0.42) : mix(float(0.48), float(0.72), localFoliageSoftness)
+      const aoFloor = tier === 'near' ? float(0.38) : mix(float(0.45), float(0.70), localFoliageSoftness)
       const verticalAO = smoothstep(float(0.9), float(spec.heightM * 0.88), positionGeometry.y)
       const hemiDomeAO = smoothstep(float(-0.55), float(0.85), domeVecWorld.y).mul(0.60).add(crownRadialFrac.mul(0.40))
       const canopyAO = mix(
         aoFloor,
-        float(1.22),
+        float(1.24),
         verticalAO.mul(0.54).add(hemiDomeAO.mul(0.46)).clamp(0.0, 1.0)
       )
       // Per-instance micro hue & value variation (distinct individual trees inside groves)

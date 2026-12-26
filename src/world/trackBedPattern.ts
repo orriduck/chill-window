@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
-import { Fn, abs, cameraPosition, cameraViewMatrix, clamp, color, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, log2, mix, normalWorld, normalWorldGeometry, positionWorld, pow, screenCoordinate, sin, smoothstep, step, texture, transformNormalByViewMatrix, uniform, uv, vec2, vec3 } from 'three/tsl'
+import { Fn, abs, cameraPosition, cameraViewMatrix, clamp, color, cross, dFdx, dFdy, dot, float, floor, fract, fwidth, log2, mix, normalLocal, normalWorld, normalWorldGeometry, positionLocal, positionWorld, pow, screenCoordinate, sin, smoothstep, step, texture, transformNormalByViewMatrix, uniform, uv, vec2, vec3 } from 'three/tsl'
 import { GROUND_PBR_SPECS, getLoadedGroundPbr, groundSurfaceNodes, planarXzNormalWorld } from '../core/groundPbr'
-import { tslFbm3 } from '../core/tslNoise'
+import { tslFbm3, tslNoise2D } from '../core/tslNoise'
 import { worldXZ } from '../core/worldAnchor'
 import { buildMicroDetailPerturb } from './surfaceShading'
 import { GAUGE_HALF_M, SLEEPER_FILL, SLEEPER_HALF_LENGTH_M, SLEEPER_PITCH_M, SLEEPER_WIDTH_M } from './trackSection'
@@ -66,7 +66,9 @@ export function sharedSleeperGeometry(): THREE.BoxGeometry {
   return yardSleeperGeom
 }
 
-/** 3D sleeper material that dithers out by camera distance onto the bed pattern. */
+/** 3D sleeper material that dithers out by camera distance onto the bed pattern.
+ *  Adds per-tie wood/concrete tonal variation, center-gauge oil/brake-dust shading, and
+ *  forged-iron tie-plate/fastener contrast at both rail seats (0 new textures). */
 export function createSleeperMaterial(base: { color: string; map?: THREE.Texture | null; normalMap?: THREE.Texture | null }): THREE.MeshStandardNodeMaterial {
   const mat = new THREE.MeshStandardNodeMaterial({
     color: base.color,
@@ -77,6 +79,49 @@ export function createSleeperMaterial(base: { color: string; map?: THREE.Texture
     alphaTest: 0.5
   })
   mat.name = 'TrackSleeper3d'
+  const baseCol = color(base.color)
+  const topMask = smoothstep(float(0.55), float(0.85), normalLocal.y)
+  const absX = abs(positionLocal.x)
+  const absZ = abs(positionLocal.z)
+  const railDist = abs(absX.sub(float(GAUGE_HALF_M)))
+  const plateMask = smoothstep(float(0.175), float(0.135), railDist)
+    .mul(smoothstep(float(0.125), float(0.085), absZ))
+    .mul(topMask)
+  const clipMask = smoothstep(float(0.135), float(0.105), abs(railDist.sub(float(0.095))))
+    .mul(smoothstep(float(0.065), float(0.035), absZ))
+    .mul(topMask)
+
+  mat.colorNode = Fn(() => {
+    const texRgb: FloatNode = base.map ? texture(base.map, uv()).rgb : vec3(1.0, 1.0, 1.0)
+    const tieCell = floor(worldXZ().mul(1.65)).toVar()
+    const tieHash = tslNoise2D(tieCell.mul(0.37).add(vec2(7.1, 13.4))).toVar()
+    const grain = tslNoise2D(worldXZ().mul(vec2(2.8, 0.95))).toVar()
+    // Subtle wood/concrete weathering & per-tie tonal variation
+    const toneVar = mix(float(0.80), float(1.16), tieHash.mul(0.68).add(grain.mul(0.32))).toVar()
+    const warmShift = mix(vec3(0.96, 0.95, 0.92), vec3(1.06, 1.00, 0.94), tieHash).toVar()
+    const col = baseCol.mul(texRgb).mul(toneVar).mul(warmShift).toVar()
+    // Center-gauge oil/diesel drip & brake-dust patina along sleeper top
+    const gaugeOil = smoothstep(float(0.62), float(0.12), absX)
+      .mul(mix(float(0.32), float(0.88), grain))
+      .mul(topMask)
+      .toVar()
+    const rustBand = smoothstep(float(0.34), float(0.04), railDist).mul(topMask).toVar()
+    col.assign(mix(col, col.mul(vec3(0.56, 0.54, 0.52)), gaugeOil.mul(0.58)))
+    col.assign(mix(col, col.mul(vec3(0.76, 0.56, 0.44)), rustBand.mul(0.42)))
+    // Dark oxidized forged-iron tie plate + subtle steel fastener clip edge highlights
+    col.assign(mix(col, color('#2c241f'), plateMask.mul(0.88)))
+    col.assign(mix(col, color('#5d5854'), clipMask.mul(0.55)))
+    return col
+  })()
+
+  mat.roughnessNode = Fn(() => {
+    const grain = tslNoise2D(worldXZ().mul(vec2(2.4, 1.1))).toVar()
+    const baseR = mix(float(0.84), float(0.96), grain).toVar()
+    const plateR = mix(baseR, float(0.56), plateMask).toVar()
+    return mix(plateR, float(0.42), clipMask)
+  })()
+
+  mat.metalnessNode = plateMask.mul(0.48).add(clipMask.mul(0.24)).clamp(0.04, 0.78)
   mat.opacityNode = sleeper3dOpacity(cameraPosition.sub(positionWorld).length())
   return mat
 }
@@ -92,8 +137,8 @@ const SCAN_TEXELS = 1024
 const CLUMP_LEVELS = 5
 /** The scan is of warm gravel; track ballast is grey granite. */
 const GRANITE = vec3(0.88, 0.95, 1.13)
-const RUST = vec3(0.7, 0.47, 0.34)
-const OIL = vec3(0.6, 0.58, 0.57)
+const RUST = vec3(0.66, 0.43, 0.30)
+const OIL = vec3(0.44, 0.42, 0.41)
 
 export interface BallastSurface { albedo: FloatNode; normalTS: FloatNode; roughness: FloatNode }
 
@@ -127,9 +172,10 @@ export function ballastSurface(surface: FloatNode = worldXZ(), across: FloatNode
     col.assign(col.mul(clumps).mul(mix(float(0.72), float(1.22), wide)).mul(mix(float(0.88), float(1.1), patch)))
     if (across) {
       const d = abs(across).toVar(), rail = abs(d.sub(GAUGE_HALF_M)).toVar()
-      const rust = smoothstep(0.85, 0.05, rail).mul(mix(float(0.45), float(1), patch)).toVar()
-      const oil = smoothstep(0.6, 0.1, d).mul(smoothstep(0.42, 0.7, wide.mul(0.5).add(patch.mul(0.5)))).mul(0.7).toVar()
-      col.assign(col.mul(mix(vec3(1), RUST, rust)).mul(mix(vec3(1), OIL, oil)).mul(mix(float(0.96), float(1.14), smoothstep(1.35, 1.9, d))))
+      const rust = smoothstep(0.72, 0.04, rail).mul(mix(float(0.50), float(1.0), patch)).toVar()
+      const oilCenter = smoothstep(0.48, 0.06, d).mul(smoothstep(0.32, 0.68, wide.mul(0.45).add(patch.mul(0.55)))).mul(0.84).toVar()
+      const brakeDust = smoothstep(1.08, 0.16, rail).mul(0.28).mul(mix(float(0.55), float(1.0), wide)).toVar()
+      col.assign(col.mul(mix(vec3(1), RUST, rust)).mul(mix(vec3(1), OIL, oilCenter)).mul(float(1.0).sub(brakeDust)).mul(mix(float(0.95), float(1.16), smoothstep(1.32, 1.9, d))))
     }
     return col
   })()
@@ -186,8 +232,20 @@ export function createTrackBedMaterial(sleeper: string | FloatNode | null, onLin
     return mat
   }
   const cov = sleeperCoverage(uv().x, uv().y)
-  mat.colorNode = wetStone(mix(ballast, typeof sleeper === 'string' ? color(sleeper) : sleeper, cov))
-  mat.roughnessNode = wetSheen(mix(roughness, float(0.9), cov))
+  const baseSleeper = typeof sleeper === 'string' ? color(sleeper) : sleeper
+  const variedSleeper = Fn(() => {
+    const tieIdx = floor(uv().y.div(SLEEPER_PITCH_M)).toVar()
+    const tieTone = tslNoise2D(vec2(tieIdx.mul(0.41), uv().x.mul(0.18).add(3.7))).toVar()
+    const railDist = abs(abs(uv().x).sub(float(GAUGE_HALF_M))).toVar()
+    const plate = smoothstep(float(0.18), float(0.11), railDist).toVar()
+    const oil = smoothstep(float(0.58), float(0.08), abs(uv().x)).toVar()
+    const col = baseSleeper.mul(mix(float(0.82), float(1.14), tieTone)).toVar()
+    col.assign(mix(col, col.mul(vec3(0.60, 0.58, 0.56)), oil.mul(0.48)))
+    col.assign(mix(col, color('#2c241f'), plate.mul(0.68)))
+    return col
+  })()
+  mat.colorNode = wetStone(mix(ballast, variedSleeper, cov))
+  mat.roughnessNode = wetSheen(mix(roughness, float(0.88), cov))
   mat.normalNode = ballastNormalNode(normalTS, float(1).sub(cov))
   return mat
 }

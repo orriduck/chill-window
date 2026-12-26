@@ -377,8 +377,8 @@ export function createStructureMaterials(
   const windowGlowMat = new THREE.MeshStandardNodeMaterial({
     color: '#ffe2a8',
     map: pbr?.windowMuntin ?? null,
-    emissive: '#ffbc5e',
-    emissiveIntensity: 1.9,
+    emissive: '#ffbd68',
+    emissiveIntensity: 0.92,
     roughness: 0.25,
     metalness: 0.04
   })
