@@ -8,7 +8,8 @@ import { LegTowns } from './LegTowns'
 import type { River } from '../rivers'
 import { takeKitWater } from '../water/kitWater'
 import { waterMesh, type WaterKind } from '../water/waterMaterial'
-import { uniform } from 'three/tsl'
+import { attribute, color, dot, float, floor, fract, instanceIndex, mix, normalWorld, screenCoordinate, sin, smoothstep, step, uniform, vec2, vec3 } from 'three/tsl'
+import { WORLD_ANCHOR_PERIOD_M } from '../../core/worldAnchor'
 import { buildBostonHarbour, type BostonHarbour } from './BostonHarbour'
 import { pennWestGallery } from './PennWestGallery'
 import { computeStationYardLayout } from '../../stations/StationYardArchitect'
@@ -41,6 +42,10 @@ import {
   buildTram,
   buildStreetProps,
   type StreetProps,
+  type RooftopProps,
+  newRooftopProps,
+  extractBakedFlatRoofProps,
+  extractParkingLotCars,
   buildTrackside,
   buildWater,
   collectStreetTrees,
@@ -77,7 +82,16 @@ import { setYardGround, yardGroundTexture } from './yardGround'
 import { startKitTracks } from './kitTrackJob'
 import { viaductDeck } from './viaduct'
 import { WIRE_FADE_END_M, createCatenaryWireMaterial, wirePxScale } from '../trackside/catenaryWire'
-import { createStreetPropGeometries, streetPropColourHex } from './streetPropGeometry'
+import {
+  ROOFTOP_HVAC_COLOURS,
+  ROOFTOP_PENTHOUSE_COLOURS,
+  ROOFTOP_WATER_TOWER_COLOURS,
+  type RooftopPropGeometries,
+  type StreetPropGeometries,
+  createRooftopPropGeometries,
+  createStreetPropGeometries,
+  streetPropColourHex
+} from './streetPropGeometry'
 import { PANORAMA_WIDTH, paintStationPanorama, stationPanoramaShapes } from './StationPanorama'
 import { evaluateElevation, evaluateTrack2LateralOffset, isSurveyedCover } from '../WorldSpline'
 import { legLakeOverStop, legScapeCover, legScapeShare, legScapeStopS } from '../legScape'
@@ -641,6 +655,52 @@ type KitRangeLookup = (s: number, rangeM: number) => { id: string; stopS: number
 type KitMeshGroup = RingId | 'Bfar' | 'roads'
 const MESH_GROUPS: readonly KitMeshGroup[] = ['A', 'B', 'Bfar', 'C', 'D', 'roads']
 
+function propDitherMask(uReveal: Node): Node {
+  const ign = fract(float(52.9829189).mul(fract(dot(floor(screenCoordinate.xy), vec2(0.06711056, 0.00583715)))))
+  return uReveal.greaterThanEqual(0.999).or(ign.lessThan(uReveal))
+}
+
+/** Lightweight 0-texture PBR vehicle material: glossy clearcoat paint, reflective glass, matte tyres, subtle dusk taillights & headlights. */
+function createVehicleMaterial(uDaylight: Node, uWetness: Node, uSnowCover: Node, uReveal: Node, parkedLot: boolean): THREE.MeshStandardNodeMaterial {
+  const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.25 })
+  mat.name = parkedLot ? 'StationKitLotVehicles' : 'StationKitStreetVehicles'
+  const vCol = attribute('color', 'vec3')
+  const isTaillight = step(float(0.85), vCol.x).mul(step(vCol.y, float(0.22))).mul(step(vCol.z, float(0.22)))
+  const isHeadlight = step(float(0.90), vCol.x).mul(step(float(0.84), vCol.y)).mul(step(vCol.z, float(0.78)))
+  const isGlass = step(vCol.x, float(0.16)).mul(step(float(0.11), vCol.z)).mul(step(vCol.x.add(0.02), vCol.z))
+  const isBody = step(float(0.85), vCol.x).mul(step(float(0.85), vCol.y)).mul(step(float(0.85), vCol.z))
+  const isAlloy = step(float(0.45), vCol.x).mul(step(vCol.x, float(0.74)))
+  const topSnow = smoothstep(float(0.68), float(0.92), normalWorld.y).mul(uSnowCover.mul(0.55)).clamp(0, 0.55)
+  mat.colorNode = mix(vec3(1, 1, 1), vec3(0.92, 0.95, 0.99), topSnow)
+  const baseRough = mix(float(0.86), float(0.22), isBody)
+  const roughGlass = mix(baseRough, float(0.09), isGlass)
+  mat.roughnessNode = mix(roughGlass, float(0.28), isAlloy).sub(uWetness.mul(0.14)).clamp(0.06, 0.92)
+  mat.metalnessNode = isBody.mul(0.32).max(isAlloy.mul(0.72)).max(isGlass.mul(0.18))
+  // Strictly ascending smoothstep edges for WGSL conformance: night = 0 at midday, 1 at dusk/night.
+  const night = float(1).sub(smoothstep(float(0.16), float(0.62), uDaylight))
+  const instHash = fract(sin(float(instanceIndex).mul(19.193).add(parkedLot ? 7.31 : 1.17)).mul(43758.5453))
+  const tailLit = step(float(parkedLot ? 0.70 : 0.22), instHash)
+  const headLit = step(float(parkedLot ? 0.88 : 0.58), instHash)
+  const dayTail = color('#680c08').mul(isTaillight).mul(0.28)
+  // ACES-tuned subtle ruby-red LED taillights & warm headlights at dusk/night (0 in daylight)
+  const duskTail = color('#ff381c').mul(isTaillight).mul(tailLit).mul(night).mul(parkedLot ? 4.8 : 5.6)
+  const duskHead = color('#fff1cc').mul(isHeadlight).mul(headLit).mul(night).mul(parkedLot ? 2.4 : 3.2)
+  mat.emissiveNode = dayTail.add(duskTail).add(duskHead)
+  mat.maskNode = propDitherMask(uReveal)
+  return mat
+}
+
+/** Lightweight 0-texture PBR material for instanced 3D rooftop mechanicals (HVAC chillers, penthouses, timber water towers). */
+function createRooftopMaterial(uWetness: Node, uSnowCover: Node, uReveal: Node): THREE.MeshStandardNodeMaterial {
+  const mat = new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.14 })
+  mat.name = 'StationKitRooftopProps'
+  const topSnow = smoothstep(float(0.62), float(0.90), normalWorld.y).mul(uSnowCover.mul(0.72)).clamp(0, 0.75)
+  mat.colorNode = mix(vec3(1, 1, 1), vec3(0.90, 0.94, 0.99), topSnow)
+  mat.roughnessNode = float(0.78).sub(uWetness.mul(0.24)).clamp(0.25, 0.92)
+  mat.maskNode = propDitherMask(uReveal)
+  return mat
+}
+
 function emptyStats(): Record<KitMeshGroup, StationKitRingStat> {
   const z = () => ({ triangles: 0, meshes: 0, buildings: 0 })
   return { A: z(), B: z(), Bfar: z(), C: z(), D: z(), roads: z() }
@@ -670,6 +730,11 @@ export class StationSurroundingsSystem {
   private bindYardTrains: YardTrainBinder | null = null
   private readonly uWirePxScale = uniform(0.00075)
   private readonly wireMat = createCatenaryWireMaterial(this.uWirePxScale)
+  private readonly vehicleMat: THREE.MeshStandardNodeMaterial
+  private readonly lotVehicleMat: THREE.MeshStandardNodeMaterial
+  private readonly rooftopMat: THREE.MeshStandardNodeMaterial
+  private vehicleGeos: StreetPropGeometries | null = null
+  private rooftopGeos: RooftopPropGeometries | null = null
 
   constructor(
     private readonly spline: StationSplineLike,
@@ -701,6 +766,9 @@ export class StationSurroundingsSystem {
       uElevDatumM: uniforms.uElevDatumM,
       uFreshSnow: uniforms.uFreshSnow
     })
+    this.vehicleMat = createVehicleMaterial(uniforms.uDaylight, uniforms.uWetness, uniforms.uSnowCover, this.mats.uReveal, false)
+    this.lotVehicleMat = createVehicleMaterial(uniforms.uDaylight, uniforms.uWetness, uniforms.uSnowCover, this.mats.uReveal, true)
+    this.rooftopMat = createRooftopMaterial(uniforms.uWetness, uniforms.uSnowCover, this.mats.uReveal)
     this.towns = new LegTowns(spline, surface, this.mats.facade, this.mats.road, () => portlandLeg(spline.portland, 'west'), 'line', uniforms.uDaylight)
     this.northTowns = new LegTowns(spline, surface, this.mats.facade, this.mats.road, () => portlandLeg(spline.portland, 'north') ?? false, 'fork', uniforms.uDaylight)
     this.bindHero = bindHero
@@ -921,6 +989,17 @@ export class StationSurroundingsSystem {
     this.northTowns.dispose()
     this.mats.dispose()
     this.wireMat.dispose()
+    this.vehicleMat.dispose()
+    this.lotVehicleMat.dispose()
+    this.rooftopMat.dispose()
+    if (this.vehicleGeos) {
+      for (const g of Object.values(this.vehicleGeos)) g.dispose()
+      this.vehicleGeos = null
+    }
+    if (this.rooftopGeos) {
+      for (const g of Object.values(this.rooftopGeos)) g.dispose()
+      this.rooftopGeos = null
+    }
     this.group.removeFromParent()
   }
 
@@ -1188,6 +1267,7 @@ export class StationSurroundingsSystem {
       const isInst = mesh instanceof THREE.InstancedMesh
       const propKind = mesh.userData?.prop
       const isSignal = propKind === 'signals' || propKind === 'signalMasts' || mesh.name.endsWith('_signals') || mesh.name.endsWith('_signalMasts')
+      const isBakedCars = isInst && (propKind === 'cars' || mesh.name.endsWith('_cars'))
       const targetMat = isInst
         ? isSignal
           ? this.mats.signalProps
@@ -1201,6 +1281,14 @@ export class StationSurroundingsSystem {
               : this.mats.facade
       if (Array.isArray(origMat)) origMat.forEach((m) => m.dispose())
       else origMat?.dispose()
+
+      // Upgrade baked street cars into crisp multi-silhouette sedan / SUV / box-truck InstancedMeshes with dusk taillights.
+      if (isBakedCars) {
+        this.mountUpgradedBakedCars(kit, mesh)
+        geom.dispose()
+        mesh.dispose()
+        continue
+      }
 
       // Split baked roads (`roads_outer` into the city and the corridor + drop
       // redundant >= 2005 m street ribbons already drawn by Road Stage B2 `roads.png` SDF) so frustum culling
@@ -1312,10 +1400,16 @@ export class StationSurroundingsSystem {
     const tracks = yield* kitTrackInput(graph, placer, ex, { sleepers: true, paint: true, bedCells, railCells: { chunkM: KIT_RAIL_3D_CHUNK_M } }), laidTracks = startKitTracks(tracks.input)
     yield
     const accs: Record<KitMeshGroup, Acc[]> = { A: [], B: [], Bfar: [], C: [], D: [], roads: [] }
+    const rooftops = newRooftopProps()
     if (!baked.has('A')) {
       const a = newAcc()
-      yield* buildRingA(data, placer, ex, a, kit.placements, { stationBuilding: !hasHeroStation(kit.id) && !kit.heroRoot, country: kit.country })
+      yield* buildRingA(data, placer, ex, a, kit.placements, { stationBuilding: !hasHeroStation(kit.id) && !kit.heroRoot, country: kit.country, rooftops })
       accs.A.push(a)
+    } else {
+      for (const m of kit.ringMeshes.A) {
+        const mat = m.parent === kit.bakedRoot ? kit.bakedRoot.matrix.clone().multiply(m.matrix) : m.matrix
+        extractBakedFlatRoofProps(m, mat, placer, kit.country, rooftops)
+      }
     }
     if (kit.id === 'new-york-penn' && baked.has('A')) accs.A.push(yield* pennWestGallery(placer))
     kit.progress = 0.1
@@ -1369,8 +1463,10 @@ export class StationSurroundingsSystem {
     }
     kit.progress = 0.55
     const bChunks = new Map<string, Acc>()
-    yield* buildRingB(data, placer, ex, RING_B_CHUNK_M, bChunks, kit.placements, data.b, 0, kit.country)
+    yield* buildRingB(data, placer, ex, RING_B_CHUNK_M, bChunks, kit.placements, data.b, 0, kit.country, rooftops)
     kit.progress = 0.8
+    this.addRooftopProps(kit, rooftops)
+    yield
     const corridorNear = new Map<string, Acc>()
     if (data.e?.length) yield* buildRingB(data, placer, ex, CORRIDOR_NEAR_CHUNK_M, corridorNear, kit.placements, data.e, data.b.length, kit.country)
     const farChunks = new Map<string, Acc>()
@@ -1429,6 +1525,8 @@ export class StationSurroundingsSystem {
       add('roads', pieceGeometry(rails), this.mats.road, `rails3d_${i}`, KIT_RAIL_3D_CULL_M)
       yield
     }
+    this.addParkingLotCars(kit, data, graph, placer, ex)
+    yield
     for (const p of kit.placements) if (p.ring !== 'A' || p.index >= 0) kit.ringStats[p.ring].buildings++
   }
 
@@ -1509,28 +1607,224 @@ export class StationSurroundingsSystem {
     }
   }
 
-  private addStreetProps(kit: ActiveKit, props: StreetProps): void {
-    const geos = createStreetPropGeometries()
+  private getVehicleGeos(): StreetPropGeometries {
+    return (this.vehicleGeos ??= createStreetPropGeometries())
+  }
+
+  private getRooftopGeos(): RooftopPropGeometries {
+    return (this.rooftopGeos ??= createRooftopPropGeometries())
+  }
+
+  private mountUpgradedBakedCars(kit: ActiveKit, src: THREE.InstancedMesh): void {
+    const n = src.count
+    if (n <= 0) return
+    const geos = this.getVehicleGeos()
+    const buckets: { kind: 'cars' | 'suvs' | 'trucks'; geo: THREE.BufferGeometry; idx: number[] }[] = [
+      { kind: 'cars', geo: geos.car, idx: [] },
+      { kind: 'suvs', geo: geos.suv, idx: [] },
+      { kind: 'trucks', geo: geos.truck, idx: [] }
+    ]
+    for (let i = 0; i < n; i++) {
+      const r = Math.abs(Math.sin(i * 41.31 + 1.7) * 43758.5453) % 1
+      buckets[r < 0.56 ? 0 : r < 0.90 ? 1 : 2].idx.push(i)
+    }
+    const m = new THREE.Matrix4()
+    const c = new THREE.Color()
+    for (const b of buckets) {
+      if (b.idx.length === 0) continue
+      const mesh = new THREE.InstancedMesh(b.geo, this.vehicleMat, b.idx.length)
+      mesh.name = `StationKit_${kit.id}_${b.kind}`
+      mesh.position.copy(src.position)
+      mesh.rotation.copy(src.rotation)
+      mesh.scale.copy(src.scale)
+      for (let k = 0; k < b.idx.length; k++) {
+        const oi = b.idx[k]
+        src.getMatrixAt(oi, m)
+        mesh.setMatrixAt(k, m)
+        if (b.kind === 'trucks') mesh.setColorAt(k, c.setHex(streetPropColourHex('trucks', oi)))
+        else if (src.instanceColor) {
+          src.getColorAt(oi, c)
+          mesh.setColorAt(k, c)
+        } else {
+          mesh.setColorAt(k, c.setHex(streetPropColourHex(b.kind, oi)))
+        }
+      }
+      mesh.computeBoundingSphere()
+      mesh.castShadow = false
+      mesh.receiveShadow = false
+      mesh.matrixAutoUpdate = false
+      mesh.updateMatrix()
+      mesh.userData.sharedGeo = true
+      mesh.userData.kitReveal = kit.reveal
+      mesh.userData.kitRoadPaint = kit.roadPaint
+      mesh.userData.kitBrickShare = kit.brickShare
+      kit.ringMeshes.roads.push(mesh)
+      this.registerStreetPropCache(kit, mesh, true)
+      kit.bakedRoot.add(mesh)
+    }
+  }
+
+  private addRooftopProps(kit: ActiveKit, rooftops: RooftopProps): void {
+    const geos = this.getRooftopGeos()
+    const m = new THREE.Matrix4()
+    const q = new THREE.Quaternion()
+    const up = new THREE.Vector3(0, 1, 0)
+    const p = new THREE.Vector3()
+    const s = new THREE.Vector3()
+    const c = new THREE.Color()
+    const defs: [string, THREE.BufferGeometry, number[], readonly number[]][] = [
+      ['rooftopHvac', geos.hvac, rooftops.hvac, ROOFTOP_HVAC_COLOURS],
+      ['rooftopPenthouse', geos.penthouse, rooftops.penthouses, ROOFTOP_PENTHOUSE_COLOURS],
+      ['rooftopWaterTower', geos.waterTower, rooftops.waterTowers, ROOFTOP_WATER_TOWER_COLOURS]
+    ]
+    for (const [name, geo, list, palette] of defs) {
+      const n = Math.floor(list.length / 7)
+      if (!n) continue
+      const mesh = new THREE.InstancedMesh(geo, this.rooftopMat, n)
+      mesh.name = `StationKit_${kit.id}_${name}`
+      for (let i = 0; i < n; i++) {
+        const o = i * 7
+        q.setFromAxisAngle(up, list[o + 3])
+        mesh.setMatrixAt(i, m.compose(p.set(list[o], list[o + 1], list[o + 2]), q, s.set(list[o + 4], list[o + 5], list[o + 6])))
+        const hex = palette[Math.floor((Math.abs(Math.sin(i * 19.37 + 3.1) * 43758.5453) % 1) * palette.length) % palette.length]
+        mesh.setColorAt(i, c.setHex(hex))
+      }
+      mesh.computeBoundingSphere()
+      mesh.castShadow = false
+      mesh.receiveShadow = true
+      mesh.matrixAutoUpdate = false
+      mesh.updateMatrix()
+      mesh.userData.sharedGeo = true
+      mesh.userData.kitReveal = kit.reveal
+      mesh.userData.kitRoadPaint = kit.roadPaint
+      mesh.userData.kitBrickShare = kit.brickShare
+      kit.ringMeshes.A.push(mesh)
+      kit.group.add(mesh)
+    }
+  }
+
+  private addParkingLotCars(kit: ActiveKit, data: StationKitData, graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion): void {
+    kit.group.updateMatrixWorld(true)
+    const invGroup = kit.group.matrixWorld.clone().invert()
+    const toGroup = (obj: THREE.Object3D) => invGroup.clone().multiply(obj.matrixWorld)
+
+    const roadMeshes: { mesh: THREE.Mesh; matrix: THREE.Matrix4 }[] = []
+    for (const m of kit.ringMeshes.roads) {
+      if (m instanceof THREE.InstancedMesh) continue
+      if (m.name.endsWith('_water') || m.name.endsWith('_quays') || m.name.endsWith('_wires') || m.name.includes('_rails3d_')) continue
+      roadMeshes.push({ mesh: m, matrix: toGroup(m) })
+    }
+    if (roadMeshes.length === 0) return
+
+    const buildingMeshes: { mesh: THREE.Mesh; matrix: THREE.Matrix4 }[] = []
+    for (const m of kit.ringMeshes.A) {
+      if (m instanceof THREE.InstancedMesh) continue
+      buildingMeshes.push({ mesh: m, matrix: toGroup(m) })
+    }
+    for (const m of kit.heroMeshes) {
+      if (m instanceof THREE.InstancedMesh) continue
+      buildingMeshes.push({ mesh: m, matrix: toGroup(m) })
+    }
+
+    const existingPropPositions: Float32Array[] = []
+    const v = new THREE.Vector3()
+    for (const cache of kit.streetPropCaches) {
+      if (cache.totalCount === 0) continue
+      const arr = new Float32Array(cache.totalCount * 3)
+      if (cache.inBakedRoot) {
+        const bm = kit.bakedRoot.matrix
+        for (let i = 0; i < cache.totalCount; i++) {
+          v.set(cache.positions[i * 3], cache.positions[i * 3 + 1], cache.positions[i * 3 + 2]).applyMatrix4(bm)
+          arr[i * 3] = v.x; arr[i * 3 + 1] = v.y; arr[i * 3 + 2] = v.z
+        }
+      } else {
+        arr.set(cache.positions)
+      }
+      existingPropPositions.push(arr)
+    }
+
+    const railPolylines = graph.runs.map((run) => run.pts.map(({ x, z }) => [x, z] as const))
+    const o = this.spline.originOffset
+    const wrap = (x: number) => ((x % WORLD_ANCHOR_PERIOD_M) + WORLD_ANCHOR_PERIOD_M) % WORLD_ANCHOR_PERIOD_M
+    const lot = extractParkingLotCars({
+      roadMeshes,
+      buildingMeshes,
+      ringBPlacements: kit.placements.filter((pl) => pl.ring === 'B'),
+      waters: kit.waters,
+      existingPropPositions,
+      railPolylines,
+      railYard: railYardAt(data),
+      placer,
+      ex,
+      worldAnchorBaseX: kit.anchor.x - o.x + wrap(o.x),
+      worldAnchorBaseZ: kit.anchor.z - o.z + wrap(o.z)
+    })
+
+    const geos = this.getVehicleGeos()
     const m = new THREE.Matrix4()
     const q = new THREE.Quaternion()
     const up = new THREE.Vector3(0, 1, 0)
     const p = new THREE.Vector3()
     const one = new THREE.Vector3(1, 1, 1)
     const c = new THREE.Color()
-    const lists: ['lamps' | 'cars' | 'bollards' | 'signals' | 'signalMasts', THREE.BufferGeometry, number[]][] = [
+    const kinds: ['lotCars' | 'lotSuvs' | 'lotTrucks', 'cars' | 'suvs' | 'trucks', THREE.BufferGeometry, number[]][] = [
+      ['lotCars', 'cars', geos.car, lot.cars],
+      ['lotSuvs', 'suvs', geos.suv, lot.suvs],
+      ['lotTrucks', 'trucks', geos.truck, lot.trucks]
+    ]
+    for (const [name, colorKind, geo, list] of kinds) {
+      const n = Math.floor(list.length / 4)
+      if (!n) continue
+      const mesh = new THREE.InstancedMesh(geo, this.lotVehicleMat, n)
+      mesh.name = `StationKit_${kit.id}_${name}`
+      for (let i = 0; i < n; i++) {
+        q.setFromAxisAngle(up, list[i * 4 + 3])
+        mesh.setMatrixAt(i, m.compose(p.set(list[i * 4], list[i * 4 + 1], list[i * 4 + 2]), q, one))
+        mesh.setColorAt(i, c.setHex(streetPropColourHex(colorKind, i + 137)))
+      }
+      mesh.computeBoundingSphere()
+      mesh.castShadow = false
+      mesh.receiveShadow = false
+      mesh.matrixAutoUpdate = false
+      mesh.updateMatrix()
+      mesh.userData.sharedGeo = true
+      mesh.userData.kitReveal = kit.reveal
+      mesh.userData.kitRoadPaint = kit.roadPaint
+      mesh.userData.kitBrickShare = kit.brickShare
+      kit.ringMeshes.roads.push(mesh)
+      this.registerStreetPropCache(kit, mesh, false)
+      kit.group.add(mesh)
+    }
+  }
+
+  private addStreetProps(kit: ActiveKit, props: StreetProps): void {
+    const geos = this.getVehicleGeos()
+    const m = new THREE.Matrix4()
+    const q = new THREE.Quaternion()
+    const up = new THREE.Vector3(0, 1, 0)
+    const p = new THREE.Vector3()
+    const one = new THREE.Vector3(1, 1, 1)
+    const c = new THREE.Color()
+    const sedans: number[] = [], suvs: number[] = [], trucks: number[] = []
+    for (let i = 0; i + 3 < props.cars.length; i += 4) {
+      const r = Math.abs(Math.sin((i / 4) * 41.31 + 1.7) * 43758.5453) % 1
+      const dst = r < 0.56 ? sedans : r < 0.90 ? suvs : trucks
+      dst.push(props.cars[i], props.cars[i + 1], props.cars[i + 2], props.cars[i + 3])
+    }
+    const lists: ['lamps' | 'cars' | 'suvs' | 'trucks' | 'bollards' | 'signals' | 'signalMasts', THREE.BufferGeometry, number[]][] = [
       ['lamps', geos.lamp, props.lamps],
-      ['cars', geos.car, props.cars],
+      ['cars', geos.car, sedans],
+      ['suvs', geos.suv, suvs],
+      ['trucks', geos.truck, trucks],
       ['bollards', geos.bollard, props.bollards],
       ['signals', geos.signal, props.signals],
       ['signalMasts', geos.signalMast, props.signalMasts ?? []]
     ]
     for (const [name, geo, list] of lists) {
       const n = list.length / 4
-      if (!n) {
-        geo.dispose()
-        continue
-      }
-      const mat = name === 'signals' || name === 'signalMasts' ? this.mats.signalProps : this.mats.props
+      if (!n) continue
+      const isVehicle = name === 'cars' || name === 'suvs' || name === 'trucks'
+      const mat = name === 'signals' || name === 'signalMasts' ? this.mats.signalProps : isVehicle ? this.vehicleMat : this.mats.props
       const mesh = new THREE.InstancedMesh(geo, mat, n)
       mesh.name = `StationKit_${kit.id}_${name}`
       for (let i = 0; i < n; i++) {
@@ -1543,6 +1837,7 @@ export class StationSurroundingsSystem {
       mesh.receiveShadow = false
       mesh.matrixAutoUpdate = false
       mesh.updateMatrix()
+      mesh.userData.sharedGeo = true
       mesh.userData.kitReveal = kit.reveal
       mesh.userData.kitRoadPaint = kit.roadPaint
       mesh.userData.kitBrickShare = kit.brickShare
@@ -1809,7 +2104,7 @@ export class StationSurroundingsSystem {
     k.streetPropCaches.length = 0
     for (const list of Object.values(k.ringMeshes)) {
       for (const m of list) {
-        m.geometry.dispose()
+        if (!m.userData?.sharedGeo) m.geometry.dispose()
         if (m instanceof THREE.InstancedMesh) m.dispose()
       }
     }

@@ -51,8 +51,8 @@ const ASPECT = HORIZON_IMAGE_HEIGHT / HORIZON_IMAGE_WIDTH
 /** Procedural far-hills ring: shows wherever no textured regional ring does, so every bearing has a band. */
 export const PROCEDURAL_RING_ID = 'horizon-procedural'
 export const PROCEDURAL_RADIUS_M = 7800
-const PROCEDURAL_RELIEF_PER_HILL_M = 3.4
-const PROCEDURAL_RELIEF_MIN_M = 45
+const PROCEDURAL_RELIEF_PER_HILL_M = 3.2
+const PROCEDURAL_RELIEF_MIN_M = 36
 const PROCEDURAL_RELIEF_MAX_M = 330
 const PROCEDURAL_RELIEF_EASE_PER_S = 0.25
 const PROCEDURAL_NEAR_HAZE = 0.56
@@ -330,24 +330,33 @@ class ProceduralRing {
     const circle = vec2(cos(ang), sin(ang))
     const ridged2D = (p: Node): Node => float(1).sub(tslNoise2D(p).mul(2).sub(1).abs())
     const alpineFactor = smoothstep(float(120), float(340), this.uRelief)
+    const lowlandFactor = float(1).sub(alpineFactor)
     const sampleNearProfile = (a: Node): Node => {
       const c = vec2(cos(a), sin(a))
-      const smoothBase = tslNoise2D(c.mul(2.6).add(vec2(13.1, 7.7))).mul(0.42)
+      const smoothBase = tslNoise2D(c.mul(2.6).add(vec2(13.1, 7.7))).mul(0.32)
         .add(tslNoise2D(c.mul(9.0).add(vec2(3.3, 41.9))).mul(0.18))
-        .add(tslNoise2D(c.mul(31.0).add(vec2(71.3, 5.1))).mul(0.06))
-        .add(0.04)
+        .add(tslNoise2D(c.mul(26.0).add(vec2(53.7, 19.3))).mul(0.12))
+        .add(tslNoise2D(c.mul(64.0).add(vec2(71.3, 5.1))).mul(0.075))
+        .add(0.03)
+      // Coastal headland / bay dips & wooded treeline silhouette serration on low-relief horizons
+      const coveMod = mix(float(1.0), tslNoise2D(c.mul(5.5).add(vec2(41.2, 9.7))).mul(0.55).add(0.45), lowlandFactor)
+      const treeline = tslNoise2D(c.mul(108.0).add(vec2(17.1, 63.4))).mul(0.085).mul(lowlandFactor)
       const peakDetail = ridged2D(c.mul(5.5).add(vec2(13.1, 7.7))).pow(1.6).mul(0.22)
         .add(ridged2D(c.mul(16.0).add(vec2(3.3, 41.9))).pow(1.8).mul(0.09))
-      return smoothBase.add(peakDetail.mul(mix(float(0.35), float(1.0), alpineFactor)))
+      return smoothBase.mul(coveMod).add(peakDetail.mul(mix(float(0.34), float(1.0), alpineFactor))).add(treeline)
     }
     const sampleFarProfile = (a: Node): Node => {
       const c = vec2(cos(a), sin(a))
-      const smoothBase = tslNoise2D(c.mul(1.7).add(vec2(29.5, 61.2))).mul(0.55)
-        .add(tslNoise2D(c.mul(6.5).add(vec2(17.9, 2.4))).mul(0.2))
-        .add(0.22)
+      const smoothBase = tslNoise2D(c.mul(1.9).add(vec2(29.5, 61.2))).mul(0.38)
+        .add(tslNoise2D(c.mul(7.5).add(vec2(17.9, 2.4))).mul(0.20))
+        .add(tslNoise2D(c.mul(22.0).add(vec2(47.3, 83.1))).mul(0.12))
+        .add(tslNoise2D(c.mul(54.0).add(vec2(11.9, 37.6))).mul(0.065))
+        .add(0.14)
+      const coveMod = mix(float(1.0), tslNoise2D(c.mul(4.8).add(vec2(67.4, 23.1))).mul(0.50).add(0.50), lowlandFactor)
+      const treeline = tslNoise2D(c.mul(96.0).add(vec2(31.7, 14.9))).mul(0.07).mul(lowlandFactor)
       const peakDetail = ridged2D(c.mul(4.2).add(vec2(29.5, 61.2))).pow(1.6).mul(0.24)
         .add(ridged2D(c.mul(12.5).add(vec2(17.9, 2.4))).pow(1.8).mul(0.11))
-      return smoothBase.add(peakDetail.mul(mix(float(0.3), float(1.0), alpineFactor)))
+      return smoothBase.mul(coveMod).add(peakDetail.mul(mix(float(0.28), float(1.0), alpineFactor))).add(treeline)
     }
     const angP = ang.add(PROCEDURAL_SLOPE_DANG)
     const angM = ang.sub(PROCEDURAL_SLOPE_DANG)
@@ -570,7 +579,14 @@ class CityRing {
     const lights = this.emissiveNode.rgb.mul(smoothstep(0.12, 0.7, atm.night)).mul(EMISSIVE_GAIN)
     mat.colorNode = mix(finalAlbedo.mul(atm.light), atm.fogColor, haze).add(lights.mul(float(1).sub(haze.mul(0.7))))
     const skirtFade = smoothstep(float(-CITY_RING_SKIRT_DEPTH_M), float(-CITY_RING_SKIRT_DEPTH_M + SKIRT_FADE_M), above)
-    mat.opacityNode = this.albedoNode.a.mul(this.uWeight).mul(skirtFade)
+    // Gentle periodic treeline / coastal bluff silhouette breakup on low-elevation terrain crests (never clips buildings)
+    const crestCircle = vec2(cos(ang), sin(ang))
+    const crestNoise = tslNoise2D(crestCircle.mul(44.0).add(vec2(9.3, 21.7))).mul(0.58)
+      .add(tslNoise2D(crestCircle.mul(112.0).add(vec2(37.1, 6.4))).mul(0.42))
+    const lowCoastal = float(1).sub(smoothstep(float(90.0), float(260.0), relElevM))
+    const crestEdge = smoothstep(float(0.15), float(0.95), this.albedoNode.a).mul(float(1).sub(smoothstep(float(0.96), float(1.0), this.albedoNode.a)))
+    const crestBreak = mix(float(1.0), smoothstep(float(0.24), float(0.76), crestNoise.add(this.albedoNode.a.sub(0.5).mul(0.75))), isTerrain.mul(lowCoastal).mul(crestEdge))
+    mat.opacityNode = this.albedoNode.a.mul(crestBreak).mul(this.uWeight).mul(skirtFade)
     this.mat = mat
     this.mesh = new THREE.Mesh(stripGeometry(RING_SEGMENTS, true), mat)
     this.mesh.name = `HorizonBand_${CITY_RING_ID}`

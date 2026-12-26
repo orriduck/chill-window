@@ -41,11 +41,15 @@ const KINDS = {
 
 /** Plants at the edge: reeds stand in the shallow water in beds, bushes on the land behind them. */
 const REEDS = 0, BUSHES = 1
-const MAX_PLANTS = [900, 700]
+const MAX_PLANTS = [1400, 1000]
 const REED_BED_M = 26
-const REED_BED_SHARE = 0.55
-const PLANT_REACH_M = 260
+const REED_BED_SHARE = 0.62
+const COASTAL_REED_BED_SHARE = 0.42
+const PLANT_REACH_M = 280
 const PLANT_MOVE_M = 60
+
+const REED_TINTS = [0x9aa462, 0xb2ad6a, 0x7c8f4c, 0xc0b072, 0x899a58]
+const BUSH_TINTS = [0x6f8d4e, 0x5c7c42, 0x829954, 0x526e3c, 0x7a8a4c]
 
 const roll = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v) }
 
@@ -59,9 +63,9 @@ function stoneMaterial(): THREE.MeshStandardNodeMaterial {
   return mat
 }
 
-const REED_BLADES = 34
-const REED_HEADS = 5
-const REED_HIGH_M = 1.7
+const REED_BLADES = 40
+const REED_HEADS = 7
+const REED_HIGH_M = 1.85
 
 /** A clump of reeds: tall narrow blades that lean out, and a few brown heads (shade 1). */
 function reedGeometry(): THREE.BufferGeometry {
@@ -187,6 +191,7 @@ export class ShoreDressing {
       mesh.visible = false
       mesh.frustumCulled = false
       mesh.receiveShadow = true
+      mesh.setColorAt(0, new THREE.Color(1, 1, 1))
       this.plants.push(mesh)
       this.group.add(mesh)
     }
@@ -234,9 +239,10 @@ export class ShoreDressing {
             const at = lat - STEP_M * (Math.abs(over) / (Math.abs(over) + Math.abs(before)))
             const kind = river && river.out < 8 ? (river.river.alpine ? 'river' : 'brook') : line.alpine ? 'lake' : 'sea'
             this.scatter(out, s, at * side, kind, memo)
-            if (kind === 'brook' || kind === 'lake') {
+            if (kind === 'brook' || kind === 'lake' || kind === 'sea' || kind === 'river') {
               const p = this.line.sampleCorridor(s), land = before > 0 ? -side : side
-              grow(plants, p.worldPos.x + p.flatRight.x * at * side, waterY, p.worldPos.z + p.flatRight.z * at * side, p.flatRight.x * land, p.flatRight.z * land, (dl) => this.land.sampleRing0TriangleHeight(s, at * side + dl * land, memo).y)
+              const coastal = kind === 'sea' || kind === 'river'
+              grow(plants, p.worldPos.x + p.flatRight.x * at * side, waterY, p.worldPos.z + p.flatRight.z * at * side, p.flatRight.x * land, p.flatRight.z * land, (dl) => this.land.sampleRing0TriangleHeight(s, at * side + dl * land, memo).y, coastal)
             }
           }
           before = over
@@ -281,7 +287,7 @@ export class ShoreDressing {
 
   private plant(at: THREE.Vector3): void {
     this.plantedAt.copy(at)
-    const near = PLANT_REACH_M + PLANT_MOVE_M, counts = this.plants.map(() => 0), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), v = new THREE.Vector3()
+    const near = PLANT_REACH_M + PLANT_MOVE_M, counts = this.plants.map(() => 0), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), v = new THREE.Vector3(), tint = new THREE.Color()
     const railPts: number[] = []
     for (let s = this.trainS - near; s <= this.trainS + near; s += 10) {
       const rp = this.line.sampleCorridor(s).worldPos
@@ -299,30 +305,48 @@ export class ShoreDressing {
         if (counts[kind] >= mesh.instanceMatrix.count || Math.hypot(rows[i] - at.x, rows[i + 2] - at.z) > near) continue
         if (nearRail(rows[i], rows[i + 2])) continue
         const size = rows[i + 3]
-        mesh.setMatrixAt(counts[kind]++, m.compose(p.set(rows[i] - this.origin.x, rows[i + 1] - this.origin.y, rows[i + 2] - this.origin.z), q.setFromAxisAngle(up, rows[i + 4]), v.set(size, size, size)))
+        const idx = counts[kind]++
+        mesh.setMatrixAt(idx, m.compose(p.set(rows[i] - this.origin.x, rows[i + 1] - this.origin.y, rows[i + 2] - this.origin.z), q.setFromAxisAngle(up, rows[i + 4]), v.set(size, size, size)))
+        const pal = kind === REEDS ? REED_TINTS : BUSH_TINTS
+        const h = roll(rows[i] * 0.37, rows[i + 2] * 0.53)
+        mesh.setColorAt(idx, tint.setHex(pal[Math.floor(h * pal.length) % pal.length]).multiplyScalar(0.84 + roll(rows[i + 2], rows[i]) * 0.30))
       }
     }
     for (const { plants } of this.pieces.values()) put(plants)
     const beds: number[] = []
-    for (const [x, y, z, ox, oz] of stationKitBanks()) if (Math.hypot(x - at.x, z - at.z) < near) grow(beds, x, y, z, ox, oz, (d) => y + Math.max(-0.4, Math.min(1.1, d * 0.28)))
+    for (const [x, y, z, ox, oz] of stationKitBanks()) if (Math.hypot(x - at.x, z - at.z) < near) grow(beds, x, y, z, ox, oz, (d) => y + Math.max(-0.4, Math.min(1.1, d * 0.28)), false)
     put(beds)
     this.plants.forEach((mesh, i) => {
       mesh.count = counts[i]
       mesh.visible = counts[i] > 0
       mesh.instanceMatrix.needsUpdate = true
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
     })
   }
 }
 
 /** One stand of plants at a point of the water line: rows of x, y, z, size, turn, kind. `ground` is the height so far toward the land. */
-function grow(out: number[], x: number, waterY: number, z: number, ox: number, oz: number, ground: (landM: number) => number): void {
+function grow(out: number[], x: number, waterY: number, z: number, ox: number, oz: number, ground: (landM: number) => number, coastal = false): void {
   const bed = roll(Math.floor(x / REED_BED_M), Math.floor(z / REED_BED_M)), a = roll(x, z), b = roll(z, x)
-  if (bed < REED_BED_SHARE) for (let i = 0; i < 2; i++) {
-    const d = -0.9 + 1.5 * roll(x + i * 5.3, z), side = (roll(z + i * 3.1, x) - 0.5) * 4
-    out.push(x + ox * d - oz * side, Math.max(waterY - 0.4, ground(d)), z + oz * d + ox * side, 0.8 + 0.5 * a, b * 40 + i, REEDS)
+  const share = coastal ? COASTAL_REED_BED_SHARE : REED_BED_SHARE
+  if (bed < share) {
+    const clumps = coastal ? (a > 0.5 ? 2 : 1) : (a > 0.42 ? 3 : 2)
+    for (let i = 0; i < clumps; i++) {
+      const d = -0.8 + 1.65 * roll(x + i * 5.3, z), side = (roll(z + i * 3.1, x) - 0.5) * 4.2
+      const gy = ground(d)
+      if (gy - waterY > 2.2) continue
+      out.push(x + ox * d - oz * side, Math.max(waterY - 0.35, gy - 0.04), z + oz * d + ox * side, 0.78 + 0.58 * roll(a + i * 1.7, b), b * 40 + i * 2.1, REEDS)
+    }
   }
-  if (a > 0.45) {
-    const d = 2.4 + 2.6 * b
-    out.push(x + ox * d, ground(d) - 0.05, z + oz * d, 1.6 + 1.9 * roll(b, a), a * 40, BUSHES)
+  const bushThresh = coastal ? 0.58 : 0.38
+  if (a > bushThresh) {
+    const count = !coastal && b > 0.62 ? 2 : 1
+    for (let j = 0; j < count; j++) {
+      const d = 2.1 + 2.8 * roll(b + j * 3.7, a)
+      const side = (roll(x + j * 7.1, z) - 0.5) * 3.2
+      const gy = ground(d)
+      if (gy < waterY + 0.08 || gy - waterY > 3.6) continue
+      out.push(x + ox * d - oz * side, gy - 0.08, z + oz * d + ox * side, 1.35 + 1.75 * roll(b, a + j * 2.3), a * 40 + j * 1.9, BUSHES)
+    }
   }
 }
