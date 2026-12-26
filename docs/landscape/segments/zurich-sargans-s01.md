@@ -20,7 +20,7 @@ Every value is **measured**, **mapped** or **estimated**.
 | --- | --- | --- | --- | --- | --- |
 | 1 | **Station** | `pass` | measured, mapped | Hero, kit, arch and signage are there; the station was finished before | None |
 | 2 | **Roads** | `fixed` | mapped; width by class where the map has none | All streets had the width of their class, so 238 rows were houses in a street | `roads.widths: mapped`, farm tracks within 160 m, crossings baked again. Left: streets on a slope, section 5 |
-| 3 | **Bridges & Tunnels** | `fixed` | mapped, measured | Bridge flags were missing. Low sun lights the walls and rails inside the covers at 2.7 to 4.7 km | Bridge flags baked. The light is a follow-up |
+| 3 | **Bridges & Tunnels** | `fixed` | mapped, measured | Bridge flags were missing. Low sun lit the walls and rails inside the covers at 2.7 to 4.7 km | Bridge flags baked. The bore casts a shadow since #614 |
 | 4 | **Environment Detail** | `fixed` | mapped; colours **estimated** | Roofs had no shape from the map; two fences stood side by side at 14 to 18 km | `buildingTags`, look `zurichsee`; the general fence gives way to the measured edge |
 | 5 | **Asset Hygiene** | `pass` | measured | No new asset. 27 large plain halls within 600 m | Follow-up |
 | 6 | **Terrain Calibration** | `fixed` | measured to 42 m, else **estimated** | Measured ground ended at 13.8 km. PR #609 hid it from 9.9 km on | Strip goes to 20.6 km, and stands past the station disk again |
@@ -51,9 +51,9 @@ The second source is the aerial photo beside each close-up. Past about 15 km its
 | ---: | --- | --- | --- | --- | --- | --- |
 | 1 | 14 to 18, both | 4 | Two fences side by side | Pictures of the ride | `fixed` | `isThroughTrackside` |
 | 2 | 9.9 to 20.6, both | 6 | Measured ground not drawn after PR #609 | Land height at 28 m, up to 6 m off | `fixed` | `applyStationKitFlatten`, test in `cityCutting.test.ts` |
-| 3 | 4.75 right | 2 | Seestrasse breaks at the portal and climbs 85 % | Photo: the street runs on beside the portal | `follow-up` | Streets on a slope |
-| 4 | 13.50 right | 2 | Tischenloostrasse tilts above the wall | Photo: level beside the line | `follow-up` | Streets on a slope |
-| 5 | 19.24 right | 2 | 14 m of a street are missing close to the line | Map: the street goes on | `follow-up` | Streets on a slope |
+| 3 | 4.75 right | 2 | Seestrasse breaks at the portal and climbs 85 % | Photo: the street runs on beside the portal | `fixed` (#614) | `levelStreet` goes level over a notch, and over a short hole beside a cover |
+| 4 | 13.50 right | 2 | Tischenloostrasse tilts above the wall | Photo: level beside the line | `fixed` (#612) | `levelStreet` |
+| 5 | 19.24 right | 2 | 14 m of a street are missing close to the line | Map: the street goes on | `fixed` (#614) | `beside_bed` |
 | 6 | 15.98 right | 2 | A service road climbs the bank | Map and measured ground | `follow-up` | Streets on a slope |
 | 7 | 13.06 and 13.16 left | 4, 5 | Large halls stand 9 to 10 m in the slope | Photo: a sewage plant with open basins, and a car park | `wrong map data` | The map tags the plant as one building |
 | 8 | 12.75 right | 4 | A house corner hangs 2.6 m behind the wall | Close-up: the base wall ends above the land at one corner, low behind the wall | `follow-up` | Base walls of `LegTowns.ts` on a steep slope |
@@ -69,7 +69,7 @@ Not looked at one by one: the other rows, most of them houses 1 to 5 m in a stre
 
 - **Boundary note for `s02`:** the measured strip ends at 20.6 km, 0.6 km into `s02`. Raise `trackside.toM` there and bake with `rebakeLeg.mjs --steps trackside`.
 - **Streets on a slope (shared code, one change for all):** `buildTownRoad` puts both edges of a street on the land. Beside a wall or a portal the street then tilts, breaks or climbs too much. Close to the line, the rule for the track bed cuts it (19.24 km). It needs a level cross-section with its own height along the street, and a wall or bank to the land.
-- **Low sun in the covers (shared code):** at 17.8 h the sun lights walls and rails inside the covers at 2.7 to 4.7 km.
-- **Roofs of the kit, 0 to 10.5 km (shared code):** all pitched roofs take one pink tile palette from `StationKitGeometry.ts`. A kit cannot take a regional look yet.
+- **Roofs of the kit, 0 to 10.5 km (shared code):** the pink tiles are red-brown since #614. A kit cannot take a regional look yet.
+- **Leftover pass (#614):** the inspector shows 222 before and 115 after for 0 to 20 km; houses in a street went from 130 to 28.
 - **Large halls:** the sewage plant of Thalwil and 26 other large footprints are plain boxes.
 - **Land beyond 42 m:** AWS Terrain Tiles. A 2 m source for `scape.ts` does not exist yet.

@@ -49,7 +49,7 @@ Standardizes corridor polish into deterministic **20 km × 5 km** work units so 
 - `roads.widths: "mapped"` and `roads.tracksM`: street widths, bridge flags and farm tracks.
 - `towns.buildingTags` and `towns.looks`: roofs, storeys and a regional look (`src/world/stations/townLooks.ts`).
 - `trackside.toM`: measured ground beside the line for the first 20 km, where the source has 2 m tiles or better.
-- `openGround`: the same past 20 km, out to 220 m. Raise `openGround.toM` for the next segment and bake with `--steps ground`. A station pack ends 30 km from its stop, so it cannot hold this ground.
+- `openGround`: the same past 20 km, out to 220 m. Raise `openGround.toM` for the next segment and bake with `--steps ground --pin`. A station pack ends 30 km from its stop, so it cannot hold this ground.
 
 Audit every claimed segment across all six lenses and record outcomes in a card copied from `docs/landscape/segments/TEMPLATE.md`:
 
@@ -78,7 +78,7 @@ node tools/station-refs/suspects.mjs --line <fromStation> --from <inspectFromKm>
 
 # 2b. Bake the map data of the whole leg after a change of tools/station-refs/lines/<line>.json (needs osmium and uv)
 #     PROFILE: the survey on branch data/global-rail-network (Git LFS), or the output of openline.py. REGION: a Geofabrik extract.
-node tools/station-refs/rebakeLeg.mjs <line> --profile PROFILE.json.gz --extract REGION.osm.pbf [--steps crossings,roads,towns,trackside,ground] [--keep]
+node tools/station-refs/rebakeLeg.mjs <line> --profile PROFILE.json.gz --extract REGION.osm.pbf [--steps crossings,roads,towns,trackside,ground] [--keep] [--pin]
 
 # 3. Heights & LiDAR interchange levels (where LiDAR levels exist, e.g. boston-south)
 npm run check:heights
@@ -108,11 +108,17 @@ npm run test:areas
 - **Order of a rebake:** crossings, then streets, then houses; `trackCuts.mjs` after `trackside.py`, which writes its block without `cuts`. `rebakeLeg.mjs` keeps this order. Compare the inspector of the whole leg after each run.
 - **A longer `trackside` needs a check of the land, not only of the bake.** Print the land height at 18, 42 and 90 m beside the line, before and after. A change of the station disk can hide the strip (PR #609 did, from 9.9 km on), or put a false cliff beside it where the line comes back into the disk.
 - **A longer `trackside` needs the fence rule too.** `isThroughTrackside` in `surveyedRail.ts` stops the general fence where the strip builds the real edge. Two fences side by side mean that it does not cover the new part.
+- **A house that is on no map:** the line of the game bends otherwise than the real one, so a house 1.4 km beside km 41 came down on the bed at km 44. `standHouse` in `LegTowns.ts` leaves such a house out within 600 m of the line. The inspector skips a house of another stretch, so look for one from above, and compare with the list of `decodeTowns`.
+- **Houses in a street:** `legtowns.py` cuts an L or U outline into boxes, and moves a wall that stands on the asphalt of `roads.ts` by at most 35 % of the house. More than 150 m from the line, a house that would lose more moves as a whole, at most 12 m. It reads `roads.ts`, so bake the streets first. What is left is mostly a yard street that runs into a hall.
+- **A hill with a flat top, or a cliff beside a tunnel:** the heights of `ground.ts` are bytes. `trackside.py` prints how many reach the limit (38 m at 4 m from the line, 151 m at 100 m). Over a tunnel the measured hill is drawn, with the hood of the portal at each end.
+- **A river beside the line needs `towns.rivers`:** the measured ground holds its trench, but not its water. Name the river and its width, and limit it with `riversFromM`, `riversToM` and `riversSideM`.
+- **A check of a place against the official Swiss map:** `https://wms.geo.admin.ch/` serves `ch.swisstopo.swissimage` (photo) and `ch.swisstopo.pixelkarte-farbe` (map) for a box in EPSG:2056, the grid of the profile. Unlike the photo of a sheet, it is on the metre.
+- **`npm run build` takes 5 to 10 minutes after a change of the shared builders or `src/generated/lines/index.ts`:** `prebuild` bakes every station pack again. Collect such changes, and start one build.
 - **`scape.ts` can be coarse:** its header names the land source. AWS Terrain Tiles are **estimated**, and a finer `scape.stepM` over them brings no gain.
 - **A street on a slope beside the line:** `levelStreet` in `legRoads.ts` lifts it by at most 2 m, nearly level across, with a stone wall down to the land. A joint with another street keeps its height. A street on a steeper cliff still tilts: its place on the map or the land is wrong there, so check both.
 - **Ground tiles hold the surface of a lake:** `trackside.py` cuts the bed 4 m deeper where the ground lies within 0.4 m of `lakes.levelM`. If islands show in a lake, compare that level with the tiles: Lake Zürich is 405.7 m in swissALTI3D and 406 m in the settings.
-- **A path under the line beside a lake:** the one water plane floods all land below its level. `crossings.ts` keeps such a path 0.35 m over the lake.
-- **Tiles for a wider strip:** a `KeyError` of `trackside.py` names a tile that `swissalti3d/<line>.tiles` does not list. Add its key, year and SHA-256.
+- **A path under the line beside a lake:** the one water plane floods all land below its level. `crossings.ts` keeps such a path 0.35 m over the lake. If less than 2 m is left under the rail, list the path in `crossings.closedSubways`: only the stair houses stand then.
+- **Tiles for a wider strip:** a `KeyError` of `trackside.py` names a tile that `swissalti3d/<line>.tiles` does not list. For `ground`, `--pin` adds it with its year and SHA-256.
 - **`vite preview --outDir` still serves `dist` of this worktree**, and a running preview keeps the old index after a build. For a "before" picture start the preview in a worktree of `main`, and compare the `index-*.js` name of both.
 - **The aerial photo of a sheet can be off:** its place comes from the simple line of the Itinerary map. At Zürich it is some 100 m off past 15 km. Find a crossing in both pictures before you trust it; else use the map and the measured ground.
 - **Boston–Brunswick branch (`boston-portland`, `portland-freeport`, `freeport-brunswick`):** Runs on its own route off the world loop, so `scripts/ride-sweep.mjs` does not cover it; use `suspects.mjs --line <from> --at KM,LEFT --sheet /tmp/...` or `--open 1` instead.

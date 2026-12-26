@@ -47,10 +47,10 @@ Before is `main` at `35a7601b` (after PR #610).
 
 | No. | Place (km & side) | Lens | Rule or Eye Finding | Second Source | Verdict | Fix or Follow-up |
 | ---: | --- | --- | --- | --- | --- | --- |
-| 1 | 23.72, 27.11, 27.87 and 31.36 | 3 | A path under the line lies 0.8 to 3 m below the lake | Close-up of 23.75 and 27.11: a pond with a street in it | `fixed` | `keepDry`; three of these tunnels are now lower than a person |
+| 1 | 23.72, 27.11, 27.87 and 31.36 | 3 | A path under the line lies 0.8 to 3 m below the lake | Close-up of 23.75 and 27.11: a pond with a street in it | `fixed` | `keepDry`. Three of these tunnels were then lower than a person. Since #614 they are closed subways with stair houses (`closedSubways`) |
 | 2 | 25.5 right | 2 | The lake street tilts with the slope | Close-up | `fixed` | `levelStreet` |
 | 3 | 31.11 and 29.8 right | 2 | A street breaks above the line | Close-up | `fixed` | `levelStreet` |
-| 4 | 31.14 right | 2 | A service street lies on a cliff of 250 % | Measured ground | `follow-up` | The place of the street on the map is a few metres off |
+| 4 | 31.14 right | 2 | A service street lies on a cliff of 250 % | Measured ground | `fixed` (#614) | The street ends at the foot of the cliff (`CLIFF_M`) |
 | 5 | 22.20 and 36.05 right | 4 | A large house stands 8 to 11 m in a service street | Close-up: a service street runs into the box of the house | `follow-up` | A house is drawn as the box around its outline |
 
 Not looked at one by one: the other rows, most of them houses 1 to 5 m in a street more than 60 m from the line.
@@ -58,6 +58,6 @@ Not looked at one by one: the other rows, most of them houses 1 to 5 m in a stre
 ## 5. Follow-Ups & Boundary Handoff
 
 - **Boundary note for `s03`:** the measured ground is full to 40.6 km and ends at 41 km. Raise `openGround.toM` and bake with `rebakeLeg.mjs --steps ground`.
-- **Houses in a street (shared bake, one change for all):** `legtowns.py` draws the box around an outline. A house of an L shape then covers the street in its corner.
+- **Houses in a street:** #614 cuts L shapes into boxes and moves houses off the asphalt. Of 294 rows, 42 are left, 18 of them within 150 m of the line, where the map stays as it is.
 - **Large halls:** 66 large footprints are plain boxes.
 - **Land beyond 220 m:** AWS Terrain Tiles.

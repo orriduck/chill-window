@@ -29,6 +29,9 @@ const CORNERS_WITHIN_M = 750
 /** Closer houses have a window row on each floor, and eaves and balconies where the region has them. */
 const DETAIL_WITHIN_M = 600
 const BED_CLEAR_M = 13
+/** Where the line of the game bends otherwise than the map, a far house can come down beside another stretch of the line. It is left out this near to it. */
+const STRAY_WITHIN_M = 600
+const STRAY_M = 50
 /** A house does not stand on ground that falls more than this share of its length. */
 const MAX_FALL = 0.45
 /** Houses stand in a slope: up to `share` of the height goes into the hill, the foundation shows at most `footM`, and up to `floorsM` of more floors show below. */
@@ -106,8 +109,26 @@ export interface TownHouse {
   lengthM: number
   widthM: number
   heightM: number
-  /** Optional packed OSM tags: bits 0..1 roof (0 auto, 1 flat, 2 gabled, 3 hipped), 2..4 kind, 5..6 material. */
+  /** Optional packed OSM tags: bits 0..1 roof (0 auto, 1 flat, 2 gabled, 3 hipped), 2..4 kind, 5..6 material, 7 a wing. */
   flags?: number
+  /** A wing: the index of its house, whose colours and roof it takes. */
+  wingOf?: number
+}
+
+const WING_FLAG = 128
+const WING_REACH_M = 150
+
+/** The house of a wing: the nearest one with the same height and tags. */
+function houseOfWing(houses: readonly TownHouse[], i: number): number {
+  const w = houses[i]
+  let best = i, near = Infinity
+  for (const step of [-1, 1]) {
+    for (let k = i + step; k >= 0 && k < houses.length && Math.abs(houses[k].past - w.past) < WING_REACH_M; k += step) {
+      const h = houses[k], d = Math.hypot(h.past - w.past, h.lateralM - w.lateralM)
+      if (d < near && h.heightM === w.heightM && h.flags === w.flags! - WING_FLAG) [best, near] = [k, d]
+    }
+  }
+  return best
 }
 
 export function decodeTowns(d: TownData): TownHouse[] {
@@ -127,6 +148,7 @@ export function decodeTowns(d: TownData): TownHouse[] {
       ...(fl ? { flags: fl[i] } : {})
     })
   }
+  for (let i = 0; i < n; i++) if (out[i].flags! & WING_FLAG) out[i].wingOf = houseOfWing(out, i)
   return out
 }
 
@@ -488,7 +510,8 @@ export class LegTowns {
     const { x, z, ux, uz } = placeHouse(this.spline, baseS, h)
     const own = this.surface.evaluateWorldSurface(x, z)
     if (own.leg && own.leg !== leg) return null
-    if (Math.abs(own.lateralM) < Math.min(Math.abs(h.lateralM), BED_CLEAR_M)) return null
+    const out = Math.abs(own.lateralM), meant = Math.abs(h.lateralM)
+    if (out < Math.min(meant, BED_CLEAR_M) || (out < STRAY_WITHIN_M && meant - out > STRAY_M)) return null
     const waterY = Math.max(dryM, lakeY(own.nearestS))
     if (own.height! < waterY || legScapeCover(own.nearestS, own.lateralM)?.lake) return null
     let base = own.height!, top = base, floors = 0
@@ -520,7 +543,7 @@ export class LegTowns {
       const at = this.standHouse(h, baseS)
       if (!at) continue
       const { x, z, ux, uz, base, top, floors, foot } = at
-      buildTownHouse(acc, i, x - anchor.x, z - anchor.z, ux, uz, h.lengthM / 2, h.widthM / 2, base - anchor.y - foot, top - anchor.y, h.heightM + floors, look, Math.abs(h.lateralM) < DETAIL_WITHIN_M, h.flags)
+      buildTownHouse(acc, h.wingOf ?? i, x - anchor.x, z - anchor.z, ux, uz, h.lengthM / 2, h.widthM / 2, base - anchor.y - foot, top - anchor.y, h.heightM + floors, look, Math.abs(h.lateralM) < DETAIL_WITHIN_M, h.flags)
     }
     const drawn = roadGround(this.surface, leg)
     for (const [i, river] of this.rivers.entries()) {

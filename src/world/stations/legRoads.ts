@@ -654,10 +654,49 @@ const STREET_FALL = 0.06
 const STREET_GRADE = 0.14
 /** A street on a slope stands on a wall up to this high at its middle. */
 const STREET_RAISE_M = 2
+/** Over a short notch in the land, beside a wall or a portal, a street goes level on a higher wall. */
+const NOTCH_REACH_M = 24
+const NOTCH_RAISE_M = 4
+/** A service street or track that climbs more than this runs over a cliff of the land: it stops there. A rest shorter than CLIFF_REST_M goes too. */
+const CLIFF_CLASS = 9
+const CLIFF_GRADE = 0.7
+const CLIFF_REST_M = 12
+/** Longest hole in the land under one edge that a street goes over. */
+const HOLE_M = 14
 const STREET_WALL_FROM_M = 0.25
 const STREET_WALL_FOOT_M = 0.5
 
 interface StreetRow { along: number; halfL: number; halfR: number; left: number; right: number; crown: number; deck: number | null }
+
+/** How far the land lies under an even street between the two sides of a notch, for each row. */
+function notches(run: readonly StreetRow[], level: readonly number[]): number[] {
+  return run.map((r, i) => {
+    const rim = (step: 1 | -1) => {
+      let top = -Infinity
+      for (let k = i + step; run[k] && Math.abs(run[k].along - r.along) <= NOTCH_REACH_M; k += step) top = Math.max(top, level[k] - Math.abs(run[k].along - r.along) * STREET_GRADE)
+      return top
+    }
+    return Math.min(rim(1), rim(-1)) - level[i]
+  })
+}
+
+/** Leaves out the parts of a service street that run over a cliff. */
+function dropCliffs(rows: (StreetRow | null)[]): void {
+  const level = rows.map((r) => (r && r.deck === null ? (r.left + r.right) / 2 + r.crown : NaN)), steep = new Set<number>()
+  for (let i = 1; i < rows.length; i++) {
+    const p = rows[i - 1], q = rows[i]
+    if (p && q && Math.abs(level[i] - level[i - 1]) > CLIFF_GRADE * (q.along - p.along)) steep.add(i - 1).add(i)
+  }
+  if (!steep.size) return
+  for (const i of steep) rows[i] = null
+  for (let a = 0; a < rows.length; a++) {
+    if (!rows[a]) continue
+    let b = a
+    while (rows[b + 1]) b++
+    if (rows[b]!.along - rows[a]!.along < CLIFF_REST_M) rows.fill(null, a, b + 1)
+    a = b
+  }
+}
 
 /** Lifts a street off a slope until it lies nearly level across and climbs evenly. It never goes under the land. `held` are the places along it that keep their height. */
 function levelStreet(rows: readonly (StreetRow | null)[], held: readonly number[]): void {
@@ -670,7 +709,8 @@ function levelStreet(rows: readonly (StreetRow | null)[], held: readonly number[
     for (let i = run.length - 2; i >= 0; i--) even[i] = Math.max(even[i], even[i + 1] - (run[i + 1].along - run[i].along) * STREET_GRADE)
     const stops = [...held, run[0].along, run[run.length - 1].along]
     const half = run.map((r) => Math.abs(r.left - r.right) / 2), flat = run.map((r) => ((r.halfL + r.halfR) * STREET_FALL) / 2)
-    const raise = run.map((r, i) => stops.some((d) => Math.abs(d - r.along) < 0.1) ? 0 : Math.min(STREET_RAISE_M, Math.max(even[i] - level[i], half[i] - flat[i] - r.crown, (half[i] - flat[i]) / 2, 0)))
+    const notch = notches(run, level)
+    const raise = run.map((r, i) => stops.some((d) => Math.abs(d - r.along) < 0.1) ? 0 : Math.min(Math.max(STREET_RAISE_M, Math.min(NOTCH_RAISE_M, notch[i])), Math.max(even[i] - level[i], half[i] - flat[i] - r.crown, (half[i] - flat[i]) / 2, 0)))
     // No part may climb more than the land does there, or more than an even street.
     const slack = (i: number, k: number) => {
       const d = run[Math.max(i, k)].along - run[Math.min(i, k)].along, rise = level[i] - level[k]
@@ -749,7 +789,7 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
     groundY: number
     elevated: boolean
   }
-  const samples: (Sample | null)[] = []
+  const samples: (Sample | null)[] = [], holes = new Map<number, Pick<Sample, 'x' | 'z' | 'ux' | 'uz' | 'lx' | 'lz' | 'halfL' | 'halfR' | 'along'>>()
   let along = 0
   for (let i = 0; i < line.length; i++) {
     const p = line[i]
@@ -777,7 +817,11 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
       samples.push({ x: p.x, z: p.z, ux, uz, lx, lz, halfL, halfR, left, right, crown: 0, feet: [left, right], along, deck, groundY: gMid, elevated: clear > BRIDGE_ELEV_MIN_M })
       continue
     }
-    if (gMid < dryM || onBed?.(p.x, p.z, gMid) || Math.min(gLeft, gRight) === -Infinity) { samples.push(null); continue }
+    if (gMid < dryM || onBed?.(p.x, p.z, gMid) || Math.min(gLeft, gRight) === -Infinity) {
+      if (gMid >= dryM && !onBed?.(p.x, p.z, gMid)) holes.set(i, { x: p.x, z: p.z, ux, uz, lx, lz, halfL, halfR, along })
+      samples.push(null)
+      continue
+    }
     // The crown of a hill between the two edges (or at quarter-width on wide carriageways) would show through the street.
     let crown = Math.max(0, gMid - (gLeft + gRight) / 2)
     if (wide) {
@@ -786,6 +830,18 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
       if (midR > -Infinity) crown = Math.max(crown, midR - (0.25 * gLeft + 0.75 * gRight))
     }
     samples.push({ x: p.x, z: p.z, ux, uz, lx, lz, halfL, halfR, left: gLeft, right: gRight, crown, feet: [gLeft, gRight], along, deck: null, groundY: gMid, elevated: false })
+  }
+  // Beside a cover of the line an edge can lie over a hole in the land: the street goes on over a short one.
+  for (const i of holes.keys()) {
+    let b = i
+    while (holes.has(b + 1)) b++
+    const p = samples[i - 1], q = samples[b + 1]
+    if (!p || !q || p.deck !== null || q.deck !== null || q.along - p.along > HOLE_M) continue
+    for (let k = i; k <= b; k++) {
+      const at = holes.get(k)!, t = (at.along - p.along) / (q.along - p.along), mix = (u: number, v: number) => u + (v - u) * t
+      const left = mix(p.left, q.left), right = mix(p.right, q.right)
+      samples[k] = { ...at, left, right, crown: mix(p.crown, q.crown), feet: [left, right], deck: null, groundY: mix(p.groundY, q.groundY), elevated: false }
+    }
   }
   // Check the ground at each segment midpoint so a terrain triangle ridge between consecutive cross-sections never pokes through.
   for (let i = 1; i < samples.length; i++) {
@@ -809,6 +865,7 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
     })
     levelStreet(samples, held)
   }
+  if (road.cls >= CLIFF_CLASS) dropCliffs(samples)
   let before: [number, number] | null = null
   for (let i = 0; i < samples.length; i++) {
     const s = samples[i]

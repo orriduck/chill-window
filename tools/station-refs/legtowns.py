@@ -5,8 +5,9 @@ usage: legtowns.py LINE PROFILE.json.gz BUILDINGS.geojsonl [RIVERS.geojsonl]
 LINE and PROFILE are those of legscape.py; the result is src/generated/lines/<LINE>/towns.ts. BUILDINGS holds the OSM building outlines of the same extract:
   osmium tags-filter leg.osm.pbf a/building -o bld.osm.pbf
   osmium export bld.osm.pbf --geometry-types=polygon -f geojsonseq -o BUILDINGS.geojsonl
-RIVERS holds the OSM river centre lines (w/waterway=river). Those that `towns.rivers` of LINE names with a width go into rivers.ts beside it, between `riversFromM` and `riversToM`: a station kit draws its own mapped water up to 10.5 km from the stop.
+RIVERS holds the OSM river centre lines (w/waterway=river). Those that `towns.rivers` of LINE names with a width go into rivers.ts beside it, between `riversFromM` and `riversToM`, up to `riversSideM` beside the line: a station kit draws its own mapped water up to 10.5 km from the stop.
 Close to the line every house stays. Far from it only the larger ones do. Houses of the station kits are left out. Needs numpy and pillow, and pyproj outside Switzerland.
+With `buildingTags`, and `widths: mapped` for the streets, it reads roads.ts and crossings.ts of the line: run it after legroads.py.
 Then run node tools/station-refs/lib/lines.mjs.
 """
 import base64
@@ -26,6 +27,17 @@ NEAR_AREA_M2, FAR_AREA_M2 = 45, 130
 CLEAR_LEFT_M, CLEAR_RIGHT_M = 9, 13
 ALONG_M, SIDE_M, SIZE_M, HEIGHT_M = 1.25, 0.25, 0.5, 0.5
 RIVER_STEP_M = 25
+COARSE = 20
+# A house with wings, of at least this area and this near, is drawn as up to so many boxes.
+WINGS_MOST, WINGS_WITHIN_M, WINGS_FROM_M2 = 4, 600, 90
+WING_FILL, WING_GAIN, WING_MIN_M, WING_AREA_M2 = 0.85, 0.08, 2.5, 18
+# A wall that the map puts on the asphalt of a drawn street moves back to STREET_CLEAR_M beside it.
+STREET_STEP_M, STREET_CELL_M, STREET_CLEAR_M, ROAD_UNIT_M = 1, 16, 0.3, 0.5
+TRIM_MOST, TRIM_KEEP_M, TRIMS = 0.35, 3, 12
+# A house this far out that would lose too much moves off the asphalt as a whole, at most this far.
+SHIFT_FROM_M, SHIFT_MOST_M = 150, 12
+# Bit 7 of the flags: a wing, which has the colours of the house beside it. LARGE_M2: a house without a roof tag over this is flat, as in buildTownHouse.
+WING, FLAT, LARGE_M2 = 128, 1, 420
 # Barns and sheds stand in the fields beside the track: small ones count there. The game draws a house under 40 m2 in timber.
 BARNS, BARN_AREA_M2, BARN_WITHIN_M = {"barn", "farm_auxiliary", "shed", "hut", "cabin"}, 12, 250
 SKIP = {"no", "roof", "greenhouse", "carport", "bridge", "ruins", "construction"}
@@ -51,7 +63,7 @@ def number(text):
 
 
 def building_flags(tags):
-    """Packs real OSM building/roof/material tags into 1 byte: bits 0..1 roof, 2..4 kind, 5..6 mat."""
+    """Packs real OSM building/roof/material tags into 1 byte: bits 0..1 roof, 2..4 kind, 5..6 mat. Bit 7 marks a wing."""
     b = str(tags.get("building", "yes")).lower()
     rs = str(tags.get("roof:shape", "")).lower()
     bm = str(tags.get("building:material", "")).lower()
@@ -115,25 +127,149 @@ def kit_cells(name, to_map):
     return cells
 
 
-def box(x, y):
-    """Smallest box around an outline, narrowed to the area of the outline."""
-    area = abs(np.dot(x[:-1], y[1:]) - np.dot(x[1:], y[:-1])) / 2
+def area_of(p):
+    x, y = p[:, 0], p[:, 1]
+    return abs(np.dot(x, np.roll(y, -1)) - np.dot(np.roll(x, -1), y)) / 2
+
+
+def half(p, axis, at, low):
+    """The part of an outline on one side of a cut."""
+    out, side = [], (at - p[:, axis]) * (1 if low else -1)
+    for i in range(len(p)):
+        j = (i + 1) % len(p)
+        if side[i] >= 0:
+            out.append(p[i])
+        if side[i] * side[j] < 0:
+            out.append(p[i] + (p[j] - p[i]) * (side[i] / (side[i] - side[j])))
+    return np.array(out).reshape(-1, 2)
+
+
+def wings(p, most):
+    """Cuts an outline that fills its box badly, as an L or a U does, into at most `most` parts that fill theirs."""
+    size = np.prod(np.ptp(p, axis=0))
+    if most < 2 or area_of(p) > WING_FILL * size:
+        return [p]
     best = None
+    for axis in (0, 1):
+        for at in np.unique(np.round(p[:, axis], 1)):
+            parts = [half(p, axis, at, low) for low in (True, False)]
+            if any(len(q) < 3 or np.ptp(q, axis=0).min() < WING_MIN_M or area_of(q) < WING_AREA_M2 for q in parts):
+                continue
+            left = sum(np.prod(np.ptp(q, axis=0)) for q in parts)
+            if best is None or left < best[0]:
+                best = left, parts
+    if best is None or best[0] > size * (1 - WING_GAIN):
+        return [p]
+    first = wings(best[1][0], most - 1)
+    return first + wings(best[1][1], most - len(first))
+
+
+def boxes(x, y, split):
+    """Boxes over an outline along its best axes, each narrowed to the area of its part around the middle of it: [(east, north, angle, length, width)], the largest first."""
+    p = np.column_stack([x, y])[:-1]
+    area, best = area_of(p), None
     for dx, dy in zip(np.diff(x), np.diff(y)):
         n = math.hypot(dx, dy)
         if n < 0.5:
             continue
         ux, uy = dx / n, dy / n
-        u, v = x * ux + y * uy, y * ux - x * uy
-        size = np.ptp(u) * np.ptp(v)
+        size = np.ptp(x * ux + y * uy) * np.ptp(y * ux - x * uy)
         if best is None or size < best[0]:
-            best = size, ux, uy, (u.min() + u.max()) / 2, (v.min() + v.max()) / 2, np.ptp(u), np.ptp(v)
+            best = size, ux, uy
     if best is None or area < 1:
-        return None
-    size, ux, uy, um, vm, lu, lv = best
-    if lv > lu:
-        ux, uy, um, vm, lu, lv = -uy, ux, vm, -um, lv, lu
-    return um * ux - vm * uy, um * uy + vm * ux, math.atan2(uy, ux), lu, lv * max(0.45, area / size), area
+        return [], area
+    _, ux, uy = best
+    out = []
+    for q in wings(np.column_stack([p[:, 0] * ux + p[:, 1] * uy, p[:, 1] * ux - p[:, 0] * uy]), WINGS_MOST if split else 1):
+        low, span = q.min(axis=0), np.ptp(q, axis=0)
+        part, wide = area_of(q), int(span[1] > span[0])
+        r, s = q - low, np.roll(q - low, -1, axis=0)
+        cross = r[:, 0] * s[:, 1] - s[:, 0] * r[:, 1]
+        centre, slim = ((r + s) * cross[:, None]).sum(axis=0) / (3 * cross.sum()), 1 - wide
+        width = span[slim] * max(0.45, part / np.prod(span))
+        mid = low + span / 2
+        mid[slim] = low[slim] + np.clip(centre[slim], width / 2, span[slim] - width / 2)
+        angle = math.atan2(uy, ux) + wide * math.pi / 2
+        out.append((mid[0] * ux - mid[1] * uy, mid[0] * uy + mid[1] * ux, angle, span[wide], width))
+    return sorted(out, key=lambda b: -b[3] * b[4]), area
+
+
+def drawn_streets(name):
+    """Points every STREET_STEP_M along the streets of roads.ts and crossings.ts, by cell: metres along the game line, metres to the right, half width."""
+    from legcrossings import held
+
+    text = output(name, "roads").read_text()
+    first = float(text.split("firstM: ")[1].split(",")[0])
+    raw, i, start, ways = base64.b64decode(text.split("data: '")[1].split("'")[0]), 0, 0, []
+    while i < len(raw):
+        own = raw[i] & 64
+        half = raw[i + 1] / 8 if own else 0
+        i += 1 if own else 0
+        n = raw[i + 1]
+        start += int.from_bytes(raw[i + 2:i + 4], "little")
+        side = int.from_bytes(raw[i + 4:i + 6], "little", signed=True)
+        steps = np.frombuffer(raw[i + 6:i + 6 + 2 * (n - 1)], np.int8).reshape(-1, 2).astype(int)
+        if half:
+            ways.append((np.cumsum(np.vstack([[start, side], steps]), axis=0) * ROAD_UNIT_M + [first, 0], half))
+        i += 6 + 2 * (n - 1)
+    ways += [(p, half) for p, half in held(name, True)]
+    out = []
+    for p, half in ways:
+        run = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]
+        at = np.linspace(0, run[-1], max(2, round(run[-1] / STREET_STEP_M) + 1))
+        out.append(np.column_stack([np.interp(at, run, p[:, 0]), np.interp(at, run, p[:, 1]), np.full(len(at), half)]))
+    points = np.vstack(out)
+    cell = np.floor(points[:, :2] / STREET_CELL_M).astype(int)
+    order = np.lexsort(cell.T)
+    points, cell = points[order], cell[order]
+    cuts = np.flatnonzero(np.any(np.diff(cell, axis=0), axis=1)) + 1
+    return {tuple(c[0]): p for c, p in zip(np.split(cell, cuts), np.split(points, cuts))}
+
+
+def off_streets(streets, along, lat, turn, lu, lv):
+    """Moves the walls of a box off the asphalt. Where that costs more than TRIM_MOST of its area, a far box moves as a whole and a near one stays: the street really runs in there."""
+    reach = math.hypot(lu, lv) / 2 + 12
+    a0, a1, b0, b1 = (math.floor(v / STREET_CELL_M) for v in (along - reach, along + reach, lat - reach, lat + reach))
+    near = [streets[c] for a in range(a0, a1 + 1) for b in range(b0, b1 + 1) if (c := (a, b)) in streets]
+    same = along, lat, lu, lv
+    if not near:
+        return same
+    p = np.vstack(near)
+    c, s = math.cos(turn), math.sin(turn)
+    u, v, half = (p[:, 0] - along) * c + (p[:, 1] - lat) * s, (p[:, 1] - lat) * c - (p[:, 0] - along) * s, p[:, 2] + STREET_CLEAR_M
+    box = [-lu / 2, lu / 2, -lv / 2, lv / 2]
+
+    def shifted():
+        um = vm = 0.0
+        for _ in range(TRIMS if abs(lat) > SHIFT_FROM_M else 0):
+            du, dv = np.abs(u - um) - lu / 2, np.abs(v - vm) - lv / 2
+            depth = half - np.where((du > 0) & (dv > 0), np.hypot(du, dv), np.maximum(du, dv))
+            k = int(depth.argmax())
+            if depth[k] < 0.05:
+                return along + um * c - vm * s, lat + um * s + vm * c, lu, lv
+            if du[k] > dv[k]:
+                um += math.copysign(half[k] - du[k], um - u[k])
+            else:
+                vm += math.copysign(half[k] - dv[k], vm - v[k])
+            if math.hypot(um, vm) > SHIFT_MOST_M:
+                break
+        return same
+
+    for _ in range(TRIMS):
+        du, dv = np.maximum(box[0] - u, u - box[1]), np.maximum(box[2] - v, v - box[3])
+        depth = half - np.where((du > 0) & (dv > 0), np.hypot(du, dv), np.maximum(du, dv))
+        k = int(depth.argmax())
+        if depth[k] < 0.05:
+            wide, deep = box[1] - box[0], box[3] - box[2]
+            um, vm = (box[0] + box[1]) / 2, (box[2] + box[3]) / 2
+            return (along + um * c - vm * s, lat + um * s + vm * c, wide, deep) if wide * deep > (1 - TRIM_MOST) * lu * lv and min(wide, deep) > TRIM_KEEP_M else shifted()
+        moves = [(u[k] + half[k] - box[0]) / (box[1] - box[0]), (box[1] - u[k] + half[k]) / (box[1] - box[0]),
+                 (v[k] + half[k] - box[2]) / (box[3] - box[2]), (box[3] - v[k] + half[k]) / (box[3] - box[2])]
+        side = int(np.argmin(moves))
+        if moves[side] > TRIM_MOST:
+            return shifted()
+        box[side] = (u if side < 2 else v)[k] + half[k] * (1 if side % 2 == 0 else -1)
+    return shifted()
 
 
 def river_runs(path, widths, to_map, le, ln, at, first_m, last_m, side_m, lead):
@@ -180,7 +316,8 @@ def main(name, profile, buildings, rivers=None):
     le, ln = np.interp(at, dist, e), np.interp(at, dist, n)
     te, tn = np.gradient(le), np.gradient(ln)
     use_tags = bool(cfg.get("buildingTags"))
-    rows, twice, taken = [], 0, set().union(*(kit_cells(k, to_map) for k in (line["from"], line["to"])))
+    streets = drawn_streets(name) if use_tags and line["roads"].get("widths") == "mapped" else None
+    rows, twice, extra, taken = [], 0, 0, set().union(*(kit_cells(k, to_map) for k in (line["from"], line["to"])))
     for text in open(buildings):
         f = json.loads(text.lstrip("\x1e"))
         tags, g = f["properties"], f["geometry"]
@@ -188,30 +325,46 @@ def main(name, profile, buildings, rivers=None):
             continue
         ring = np.array(g["coordinates"][0][0] if g["type"] == "MultiPolygon" else g["coordinates"][0])
         x, y = to_map(ring[:, 0], ring[:, 1])
+        if np.hypot(le[::COARSE] - x[0], ln[::COARSE] - y[0]).min() > max(far_left, far_right) + 10 * COARSE:
+            continue
         r = np.hypot(le - x[0], ln - y[0])
-        if r.min() > max(far_left, far_right) or not (b := box(x, y)):
+        if r.min() > max(far_left, far_right):
             continue
-        cx, cy, angle, lu, lv, area = b
-        k = int(np.hypot(le - cx, ln - cy).argmin())
-        t = math.hypot(te[k], tn[k])
-        ux, uy = te[k] / t, tn[k] / t
-        dx, dy = cx - le[k], cy - ln[k]
-        along, lat = at[k] + dx * ux + dy * uy, dx * uy - dy * ux
-        side = abs(lat)
-        if not first_m < along < last_m or side > (far_right if lat > 0 else far_left):
+        found, area = boxes(x, y, use_tags and r.min() < WINGS_WITHIN_M and area_of(np.column_stack([x, y])[:-1]) > WINGS_FROM_M2)
+        if not found:
             continue
-        barn = tags["building"] in BARNS and side < BARN_WITHIN_M
-        if area < (BARN_AREA_M2 if barn else NEAR_AREA_M2 if side < NEAR_M else FAR_AREA_M2):
-            continue
-        if (int(cx / KIT_CELL_M), int(cy / KIT_CELL_M)) in taken:
+        if (int(found[0][0] / KIT_CELL_M), int(found[0][1] / KIT_CELL_M)) in taken:
             twice += 1
             continue
-        # Clockwise from the heading of the line, seen from above.
-        turn = (math.atan2(uy, ux) - angle) % math.pi
-        reach = abs(math.sin(turn)) * lu / 2 + abs(math.cos(turn)) * lv / 2
-        if side - reach < (CLEAR_RIGHT_M if lat > 0 else CLEAR_LEFT_M):
-            continue
-        rows.append((along + lead, lat, turn, lu, lv, height(tags, area, use_tags), building_flags(tags) if use_tags else 0))
+        flags = building_flags(tags) if use_tags else 0
+        if len(found) > 1 and not flags & 3 and area > LARGE_M2:
+            flags |= FLAT
+        tall, drawn = height(tags, area, use_tags), 0
+        for cx, cy, angle, lu, lv in found:
+            k = int(np.hypot(le - cx, ln - cy).argmin())
+            t = math.hypot(te[k], tn[k])
+            ux, uy = te[k] / t, tn[k] / t
+            dx, dy = cx - le[k], cy - ln[k]
+            along, lat = at[k] + dx * ux + dy * uy, dx * uy - dy * ux
+            side = abs(lat)
+            if not first_m < along < last_m or side > (far_right if lat > 0 else far_left):
+                continue
+            barn = tags["building"] in BARNS and side < BARN_WITHIN_M
+            if area < (BARN_AREA_M2 if barn else NEAR_AREA_M2 if side < NEAR_M else FAR_AREA_M2):
+                continue
+            # Clockwise from the heading of the line, seen from above.
+            turn = (math.atan2(uy, ux) - angle) % math.pi
+            reach = abs(math.sin(turn)) * lu / 2 + abs(math.cos(turn)) * lv / 2
+            if side - reach < (CLEAR_RIGHT_M if lat > 0 else CLEAR_LEFT_M):
+                continue
+            along += lead
+            if streets and side < WINGS_WITHIN_M + 50:
+                along, lat, lu, lv = off_streets(streets, along, lat, turn, lu, lv)
+                if lv > lu:
+                    turn, lu, lv = (turn + math.pi / 2) % math.pi, lv, lu
+            rows.append((along, lat, turn, lu, lv, tall, flags | (WING if drawn else 0)))
+            drawn += 1
+        extra += max(0, drawn - 1)
     a = np.array(sorted(rows))
     first = a[0, 0]
     small = lambda v, unit: np.clip(np.round(v / unit), 1, 255).astype("u1")
@@ -226,7 +379,7 @@ def main(name, profile, buildings, rivers=None):
              spread(np.floor(a[:, 2] / math.pi * 256).astype("u1")), *(spread(small(a[:, i], u)) for i, u in ((3, SIZE_M), (4, SIZE_M), (5, HEIGHT_M)))]
     text = base64.b64encode(b"".join(p.tobytes() for p in parts)).decode()
     flags_line = f"\n  flags: '{base64.b64encode(spread(a[:, 6].astype('u1')).tobytes()).decode()}'," if use_tags else ""
-    water = river_runs(rivers, cfg["rivers"], to_map, le, ln, at, cfg.get("riversFromM", first_m), cfg.get("riversToM", last_m), max(far_left, far_right), lead) if rivers else []
+    water = river_runs(rivers, cfg["rivers"], to_map, le, ln, at, cfg.get("riversFromM", first_m), cfg.get("riversToM", last_m), cfg.get("riversSideM", max(far_left, far_right)), lead) if rivers else []
     ts = f"""// Generated by tools/station-refs/legtowns.py. Rail: {line["railCredit"]}. Buildings: © OpenStreetMap contributors, ODbL 1.0.
 export const TOWNS = {{
   firstM: {first:.2f}, alongM: {ALONG_M}, sideM: {SIDE_M}, sizeM: {SIZE_M}, heightM: {HEIGHT_M}, count: {len(steps)},{flags_line}
@@ -243,7 +396,7 @@ export const RIVERS: readonly (readonly number[])[] = {json.dumps(water, separat
     for k in range(first_m // 1000, last_m // 1000 + 1, 4):
         m = (a[:, 0] >= k * 1000) & (a[:, 0] < k * 1000 + 4000)
         print(k, "near", (m & near).sum(), "far left", (m & ~near & (a[:, 1] < 0)).sum(), "far right", (m & ~near & (a[:, 1] > 0)).sum())
-    print(len(a), "houses", len(ts), "bytes,", twice, "left to the kits,", len(gzip.compress(ts.encode())), "gzip")
+    print(len(a) - extra, "houses,", extra, "wings,", len(ts), "bytes,", twice, "left to the kits,", len(gzip.compress(ts.encode())), "gzip")
 
 
 if __name__ == "__main__":

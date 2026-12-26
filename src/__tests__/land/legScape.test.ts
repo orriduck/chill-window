@@ -98,7 +98,7 @@ describe('measured land beside the open line Zürich-Sargans', () => {
 
   it('puts no house in Lake Zürich where the bend of the game carries a village over the water', () => {
     const at = 21_600, { spline, surface } = ground(at), { line, past, toGame } = legLineAt(at, 0)!
-    const houses = decodeTowns(TOWNS).map((h) => ({ ...h, past: toGame(h.past) })).filter((h) => Math.abs(h.past - past) < 500 && h.lateralM < 0)
+    const houses = decodeTowns(TOWNS).map((h) => ({ ...h, past: toGame(h.past) })).filter((h) => Math.abs(h.past - past) < 1_500 && h.lateralM < 0)
     const towns = new LegTowns(spline, surface, new THREE.MeshStandardNodeMaterial()), lake = evaluateElevation(legScapeStopS(at)) + legLakeOverStop(at)!
     Object.assign(towns, { line, houses })
     towns.update(at, 1, 60_000)
@@ -113,6 +113,22 @@ describe('measured land beside the open line Zürich-Sargans', () => {
     })
     expect(corners).toBeGreaterThan(500)
     expect(wet / corners).toBeLessThan(0.01)
+  }, 60_000)
+
+  it('puts no house beside the train that belongs to a town on another stretch of a bend', () => {
+    const at = 44_250, { spline, surface } = ground(at), { line, past, toGame } = legLineAt(at, 0)!
+    const houses = decodeTowns(TOWNS).map((h) => ({ ...h, past: toGame(h.past) })).filter((h) => Math.abs(h.past - past + 3_100) < 300 && h.lateralM < -1_200)
+    expect(houses.length).toBeGreaterThan(50)
+    const towns = new LegTowns(spline, surface, new THREE.MeshStandardNodeMaterial())
+    Object.assign(towns, { line, houses })
+    towns.update(at, 1, 60_000)
+    let near = 0
+    towns.group.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return
+      const p = o.geometry.getAttribute('position'), base = o.parent!.position
+      for (let i = 0; i < p.count; i += 5) if (Math.abs(surface.evaluateWorldSurface(p.getX(i) + base.x + spline.originOffset.x, p.getZ(i) + base.z + spline.originOffset.z).lateralM) < 150) near++
+    })
+    expect(near).toBe(0)
   }, 60_000)
 
   it('rebuilds open-line towns and roads when a station kit terrain disk loads later', () => {

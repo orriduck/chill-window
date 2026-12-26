@@ -41,10 +41,12 @@ PAVED, SOFT = {"asphalt", "concrete", "paved", "paving_stones", "concrete:plates
 UNPAVED_GRAVEL = {"gravel", "unpaved", "compacted", "fine_gravel", "pebblestone", "crushed_limestone"}
 KIT_M, KIT_LINE_M, KIT_APPROACH_M = 1986, 10450, 56
 CLEAR_LEFT_M, CLEAR_RIGHT_M = 7, 11
+# A street that comes this much too near and turns away again runs on beside the bed. It is not cut.
+BESIDE_M = 3
 PORTAL_M, BRIDGE_M, UNDER_M, CROSSING_M = 1, 12, 45, 30
 SEARCH = 60
 SAME_STREET_M, LAP_M = 1.6, 4
-STEP_M, KEEP_M, FLAT_M, UNIT_M, MIN_M = 4, 60, 0.6, 0.5, 12
+STEP_M, KEEP_M, FLAT_M, UNIT_M, MIN_M, LINK_M = 4, 60, 0.6, 0.5, 12, 1.5
 
 
 def number(text):
@@ -120,6 +122,17 @@ def covered(along, side, streets):
         with_next = same[:-1] & same[1:]
         on |= np.concatenate([with_next, [False]]) | np.concatenate([[False], with_next])
     return on
+
+
+def beside_bed(side, half):
+    """Moves each stretch of a street that only touches the clearance of the bed to its edge."""
+    out = side.copy()
+    for sign, clear in ((1, CLEAR_RIGHT_M + half), (-1, CLEAR_LEFT_M + half)):
+        away = side * sign
+        for a, b in runs((np.abs(side) < clear) if sign > 0 else (away < clear) & (away > -CLEAR_RIGHT_M - half)):
+            if away[a:b].min() >= clear - BESIDE_M:
+                out[a:b] = sign * (clear + UNIT_M)
+    return out
 
 
 def main(name, profile, roads):
@@ -219,6 +232,7 @@ def main(name, profile, roads):
             keep &= np.abs(side) < cfg["tracksM"]
         elif w["cls"] == SERVICE:
             keep &= np.abs(side) < SERVICE_WITHIN_M
+        side = beside_bed(side, half)
         past = at[k] + lead
         free = np.zeros(len(p), bool)
         for a, b in spans["TUNNELS"]:
@@ -269,7 +283,9 @@ def main(name, profile, roads):
                 if arms[key(c)] > 2 and others:
                     plain |= np.abs(run - run[i]) <= max(others) + 2
         for a, b in runs(w["keep"]):
-            if run[b - 1] - run[a] < MIN_M:
+            # A short way of the map between two others is a part of a street, not a scrap that the clearances left.
+            link = a == 0 and b == len(p) and all(arms[key(c)] > 1 for c in (w["ll"][0], w["ll"][-1]))
+            if run[b - 1] - run[a] < (LINK_M if link else MIN_M):
                 continue
             cuts = [a, *(i for i in range(a + 1, b - 1) if plain[i] != plain[i + 1 if plain[i] else i - 1]), b - 1]
             cuts = sorted(set(cuts))

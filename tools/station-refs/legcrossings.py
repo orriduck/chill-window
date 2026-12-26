@@ -11,7 +11,7 @@ LINE, PROFILE and ROADS are those of legroads.py. WATER holds the streams of the
   osmium export water.osm.pbf --geometry-types=linestring -f geojsonseq -o WATER.geojsonl
 The result is src/generated/lines/<LINE>/crossings.ts in the format of src/world/crossings.ts. The map says what crosses; fine ground tiles
 (`crossings` in lines/<LINE>.json: source, fromM, toM) say how high. A deck lies on a straight line between its two ends, because the ground
-model leaves bridges out. `subways` holds the ranges with foot tunnels that have no bridge in the survey, `streetMouths` those with street
+model leaves bridges out. `closedSubways` holds foot tunnels too low to show open beside a lake: only their stair houses stand. `subways` holds the ranges with foot tunnels that have no bridge in the survey, `streetMouths` those with street
 tunnels beside the line (and the way from there, along the line and to the right, to the street of the station kit): where the ground does not fall to them, they get a mouth in the slope or a stair house (MOUTHS). Run legroads.py after it: it leaves out the streets that this file holds, then lines.mjs.
 """
 import base64
@@ -45,6 +45,8 @@ UNDER_MIN_M = 1.6
 PASSAGE_M = 3.3
 # A street falls at most this much from one side of the bed to the other.
 UNDER_FALL_M = 1.2
+# From this class on, a street under the line ends where the ground beside it rises or falls this much within two steps.
+CLIFF_CLASS, CLIFF_M = 9, 3
 # A foot tunnel comes out in the open where its end lies this low, this near the bed, and the path stays below the rail behind it.
 LOW_M, LOW_AFTER_M, LOW_REACH_M, LOW_RUN_M = 1.6, 1.2, 12, 8
 STREET_MOUTH, STAIR_HOUSE = 0, 1
@@ -285,8 +287,8 @@ def street_mouths(line, streets, nodes):
     return out
 
 
-def subway_ends(line, c, ground, streets, kits):
-    """Which ends of a foot tunnel come out in the open, and the stair houses at the others."""
+def subway_ends(line, c, ground, streets, kits, closed=False):
+    """Which ends of a foot tunnel come out in the open, and the stair houses at the others. A `closed` one has no open end."""
     p, m = c["p"], c["mid"]
     k0 = int(np.hypot(line.e - p[m][0], line.n - p[m][1]).argmin())
     at = np.vstack([line.place(p[m::-1], k0)[::-1][:-1], line.place(p[m:], k0)])
@@ -298,7 +300,7 @@ def subway_ends(line, c, ground, streets, kits):
             i += step
         after = [i + step * k for k in range(1, round(LOW_RUN_M / STEP_M) + 2) if 0 <= i + step * k < len(p)]
         side = at[i, 1]
-        low = h[i] <= -LOW_M and all(h[k] <= -LOW_AFTER_M for k in after) and DECK_LEFT_M - LOW_REACH_M < side < DECK_RIGHT_M + LOW_REACH_M
+        low = not closed and h[i] <= -LOW_M and all(h[k] <= -LOW_AFTER_M for k in after) and DECK_LEFT_M - LOW_REACH_M < side < DECK_RIGHT_M + LOW_REACH_M
         ends.append((bool(low), i))
     out = []
     for (low, i), step in zip(ends, (-1, 1)):
@@ -524,6 +526,11 @@ def shape(line, c, ground, kits):
     turns = np.flatnonzero(np.abs(np.diff(at[:, 0])) > 4 * STEP_M)
     first, end = max([first, *(turns[turns < m] + 1)]), min([end, *(turns[turns >= m] + 1)])
     lo, hi = max(lo, first), min(hi, end - 1)
+    # A service street or track whose way goes up a cliff beside the bridge ends at its foot.
+    if kind == UNDER and not c["way"]["path"] and c["way"]["cls"] >= CLIFF_CLASS:
+        cliff = np.abs(h[2:] - h[:-2]) > CLIFF_M
+        first = max([first, *(i + 2 for i in np.flatnonzero(cliff) if i + 2 <= lo)])
+        end = min([end, *(i + 1 for i in np.flatnonzero(cliff) if i >= hi)])
     pick = [first + i for i in thin(np.column_stack([at[first:end, :2], h[first:end]]), {lo - first, m - first, hi - first})]
     return {"pts": np.column_stack([at[pick, :2], h[pick]]), "mid": pick.index(m), "lo": pick.index(lo), "hi": pick.index(hi), "stairs": stairs}
 
@@ -563,8 +570,8 @@ def encode(rows, lead):
     return first * UNIT_M, bytes(raw), wide
 
 
-def held(name):
-    """The streets of crossings.ts as rows of (metres along the game line, metres to the right)."""
+def held(name, widths=False):
+    """The streets of crossings.ts as rows of (metres along the game line, metres to the right), with the half width of each if asked."""
     path = output(name, "crossings")
     if not path.exists():
         return []
@@ -578,7 +585,8 @@ def held(name):
         start += int.from_bytes(raw[i + 9:i + 11], "little")
         steps = np.frombuffer(raw[i + 15:i + 15 + 3 * (n - 1)], np.int8).reshape(-1, 3)[:, :2].astype(int)
         if raw[i] & 3 != WATER:
-            out.append(np.cumsum(np.vstack([[start, signed(raw[i + 11:i + 13])], steps]), axis=0) * UNIT_M + [first, 0])
+            p = np.cumsum(np.vstack([[start, signed(raw[i + 11:i + 13])], steps]), axis=0) * UNIT_M + [first, 0]
+            out.append((p, raw[i + 2] * HALF_UNIT_M) if widths else p)
         i += 15 + 3 * (n - 1)
     return out
 
@@ -597,8 +605,9 @@ def main(name, profile, roads, water):
         gap = min([math.hypot(s - o[0], side - o[1]) for k, o in enumerate(mouths) if k != i], default=math.inf)
         mouths[i] = (*mouths[i][:3], min(half, gap / 2 - 0.2), STREET_MOUTH)
     for c in crossings:
-        if c["subway"]:
-            c["low"], houses = subway_ends(line, c, ground, streets, kits)
+        closed = c["way"]["path"] and c["kind"] == UNDER and any(a <= c["s"] <= b for a, b in line.cfg["crossings"].get("closedSubways", []))
+        if c["subway"] or closed:
+            c["low"], houses = subway_ends(line, c, ground, streets, kits, closed)
             mouths += houses
             print(f"{c['s']:7.0f} subway, open ends {c['low']}, stair houses at", *(f"{e[1]:.0f}" for e in houses))
             if not any(c["low"]):

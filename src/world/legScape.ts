@@ -5,7 +5,7 @@ import type { MeasuredLine } from './measuredLine'
 import { resetRailProfiles } from './railProfile'
 import { riverSpot, shoreNoise } from './rivers'
 import { nearestStationKit } from './stations/stationKits'
-import { applyTrackside, groundOfLine, type Trackside } from './stations/trackside'
+import { applyTrackside, groundOfLine, groundOverBore, tracksideShare, type Trackside } from './stations/trackside'
 import { gamePast, resetSurveyedLines, surveyPast, surveyedLines, type SurveyedLine } from './surveyedRail'
 import { TERMINUS_BUFFER_AHEAD_M } from './terminus'
 import { computeTunnelFactor, evaluateElevation, evaluateTrack2LateralOffset, isCityCover } from './WorldSpline'
@@ -53,6 +53,12 @@ const BED_RIGHT_M = 13
 const BED_FADE_M = 14
 /** Measured ground stands in full this far from the bed. */
 const GROUND_FROM_BED_M = 2
+/** Rock over a bore, from the rail, as wide as the portal on each side of the two tracks. It then falls at this grade to a lower measured side. */
+const BORE_ROOF_M = 8.6
+const BORE_HALF_M = 7.5
+const BORE_GRADE = 1.2
+/** The portal and its hood keep their own shape up to this tunnel share. */
+const BORE_FROM = 0.6
 const LAKE_COVER = 32
 /** Nothing grows or stands closer to the water of a river than this. */
 export const RIVER_BARE_M = 2.5
@@ -252,6 +258,13 @@ function layBack(h: number, outM: number): number {
   return over > 0 ? Math.sign(h) * (most + over * ease((outM - 50) / 90)) : h
 }
 
+/** A tunnel runs through the measured hill, not through a made one. */
+function hillOverBore(ground: Trackside, y: number, past: number, lateralM: number, trackElev: number, tunnel: number, track2M: number, bed: number): number {
+  const closed = ease((tunnel - BORE_FROM) / (1 - BORE_FROM)), out = Math.max(0, Math.abs(lateralM - track2M / 2) - track2M / 2 - BORE_HALF_M)
+  const hill = trackElev + Math.max(groundOverBore(ground, past, lateralM), BORE_ROOF_M * closed - out * BORE_GRADE - (1 - closed) * BORE_ROOF_M)
+  return y + (hill - y) * Math.max(closed, Math.min(1, Math.max(0, Math.abs(lateralM) - bed) / GROUND_FROM_BED_M))
+}
+
 function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx: number, wz: number, tunnel: number, line?: LineSamples | null): number {
   const { scape, past } = locate(s), lat = Math.abs(lateralM)
   if (!scape) return y
@@ -259,7 +272,8 @@ function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx
   if (share <= 0) return y
   const bed = lateralM > 0 ? BED_RIGHT_M : BED_LEFT_M
   const w = share * ease((lat - bed) / BED_FADE_M) * (1 - tunnel * (1 - ease((lat - 60) / 160)))
-  if (w <= 0) return y
+  const bore = tunnel > 0 && scape.ground ? tracksideShare(scape.ground, past, lateralM) : 0
+  if (w <= 0 && bore <= 0) return y
   const own = heightAt(scape, past, lateralM), slope = own.slope
   const spread = line && lat > SPREAD_FROM_M ? spreadLevel(line, lat, wx, wz) : null
   const measured = spread === null ? own.h : own.h + (spread - trackElev - own.h) * ease((lat - SPREAD_FROM_M) / (SPREAD_FULL_M - SPREAD_FROM_M))
@@ -270,6 +284,7 @@ function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx
     : 0
   const roll = h > 1 ? Math.sin(wx * 0.013 - wz * 0.011) * Math.cos(wx * 0.007 + wz * 0.0093) * Math.min(3, h * 0.05) : 0
   const open = y + (trackElev + h + rough + roll - y) * w, lake = lakeAt(scape, past)
+  if (bore > 0) return open + (hillOverBore(scape.ground!, y, past, lateralM, trackElev, tunnel, evaluateTrack2LateralOffset(s), bed) - open) * bore
   const land = scape.ground ? open + (applyTrackside(scape.ground, open, past, lateralM, trackElev, trackElev, 0, evaluateTrack2LateralOffset(s)) - open) * Math.min(1, (lat - bed) / GROUND_FROM_BED_M) : open
   return lake ? land + (shoreProfile(land, lake.y, wx, wz) - land) * lake.share * w : land
 }

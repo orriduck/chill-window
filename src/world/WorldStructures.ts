@@ -763,7 +763,10 @@ export function buildMountainTunnelSegment(
     vaultGeom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2))
     vaultGeom.setIndex(indices)
     vaultGeom.computeVertexNormals()
-    g.add(new THREE.Mesh(vaultGeom, urbanCover ? mats.dryConcreteMat : mats.tunnelRockMat))
+    const vault = new THREE.Mesh(vaultGeom, urbanCover ? mats.dryConcreteMat : mats.tunnelRockMat)
+    // The land casts no shadow, so the bore keeps the sun off its own walls, the track and the train.
+    vault.castShadow = vault.receiveShadow = true
+    g.add(vault)
   }
 
   if (free) for (const part of freeCoverShell(samples, boreCenterLeftX, boreHalfW + FREE_WALL_M, cityCeilingM + FREE_ROOF_M, mats.dryConcreteMat)) g.add(part)

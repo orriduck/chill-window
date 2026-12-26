@@ -264,6 +264,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadScape: () => import('./zurich-sargans/scape').then((m) => ({ ...m.SCAPE, lakes: [[10600,45000,-2],[58600,75500,11]] })),
     loadCrossings: () => import('./zurich-sargans/crossings').then((m) => m.CROSSINGS),
     loadGround: () => import('./zurich-sargans/ground').then((m) => m.GROUND),
+    loadRivers: () => import('./zurich-sargans/rivers').then((m) => m.RIVERS),
     alpine: true,
     towns: () => import('./zurich-sargans/towns').then((m) => m.TOWNS),
     looks: [[0,"zurichsee"]],
