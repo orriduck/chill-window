@@ -442,19 +442,17 @@ export function prepareRoadTileLayout(
           }
         }
       }
-      // On long viaducts (> 90 m), never dip below natural interior terrain crests.
-      if (totalLen > 90) {
+      // Never dip below natural interior terrain crests on any bridge span.
+      for (let k = 1; k + 1 < ys.length; k++) {
+        const g = ground(pts[k].x, pts[k].z)
+        if (Number.isFinite(g) && g > ys[k]) ys[k] = g
+      }
+      // Smooth longitudinal vertical grade on interior points.
+      for (let pass = 0; pass < 3; pass++) {
         for (let k = 1; k + 1 < ys.length; k++) {
-          const g = ground(pts[k].x, pts[k].z)
-          if (Number.isFinite(g) && g > ys[k]) ys[k] = g
-        }
-        // Smooth longitudinal vertical grade on interior points.
-        for (let pass = 0; pass < 3; pass++) {
-          for (let k = 1; k + 1 < ys.length; k++) {
-            const dPrev = dists[k] - dists[k - 1], dNext = dists[k + 1] - dists[k]
-            const interp = (ys[k - 1] * dNext + ys[k + 1] * dPrev) / Math.max(1e-4, dPrev + dNext)
-            if (interp > ys[k]) ys[k] = interp
-          }
+          const dPrev = dists[k] - dists[k - 1], dNext = dists[k + 1] - dists[k]
+          const interp = (ys[k - 1] * dNext + ys[k + 1] * dPrev) / Math.max(1e-4, dPrev + dNext)
+          if (interp > ys[k]) ys[k] = interp
         }
       }
 
@@ -843,15 +841,32 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
       samples[k] = { ...at, left, right, crown: mix(p.crown, q.crown), feet: [left, right], deck: null, groundY: mix(p.groundY, q.groundY), elevated: false }
     }
   }
-  // Check the ground at each segment midpoint so a terrain triangle ridge between consecutive cross-sections never pokes through.
+  // Check the ground at segment midpoints (center + edges + wide quarter-widths) so terrain triangle ridges never poke through asphalt.
   for (let i = 1; i < samples.length; i++) {
     const prev = samples[i - 1], cur = samples[i]
     if (!prev || !cur || prev.deck !== null || cur.deck !== null) continue
     const mx = (prev.x + cur.x) * 0.5, mz = (prev.z + cur.z) * 0.5
     const segCenterY = ((prev.left + prev.right) * 0.5 + prev.crown + (cur.left + cur.right) * 0.5 + cur.crown) * 0.5
+    let bump = 0
     const gMid = ground(mx, mz)
-    if (gMid > segCenterY && !onBed?.(mx, mz, gMid)) {
-      const bump = gMid - segCenterY
+    if (gMid > segCenterY && !onBed?.(mx, mz, gMid)) bump = Math.max(bump, gMid - segCenterY)
+    const lx = (prev.lx + cur.lx) * 0.5, lz = (prev.lz + cur.lz) * 0.5
+    const halfL = (prev.halfL + cur.halfL) * 0.5, halfR = (prev.halfR + cur.halfR) * 0.5
+    const segLeftY = (prev.left + prev.crown + cur.left + cur.crown) * 0.5
+    const segRightY = (prev.right + prev.crown + cur.right + cur.crown) * 0.5
+    const gEdgeL = ground(mx + lx * halfL, mz + lz * halfL)
+    if (gEdgeL > segLeftY && !onBed?.(mx + lx * halfL, mz + lz * halfL, gEdgeL)) bump = Math.max(bump, gEdgeL - segLeftY)
+    const gEdgeR = ground(mx - lx * halfR, mz - lz * halfR)
+    if (gEdgeR > segRightY && !onBed?.(mx - lx * halfR, mz - lz * halfR, gEdgeR)) bump = Math.max(bump, gEdgeR - segRightY)
+    if (wide) {
+      const gQL = ground(mx + lx * halfL * 0.5, mz + lz * halfL * 0.5)
+      const segQL = 0.5 * (segCenterY + segLeftY)
+      if (gQL > segQL && !onBed?.(mx + lx * halfL * 0.5, mz + lz * halfL * 0.5, gQL)) bump = Math.max(bump, gQL - segQL)
+      const gQR = ground(mx - lx * halfR * 0.5, mz - lz * halfR * 0.5)
+      const segQR = 0.5 * (segCenterY + segRightY)
+      if (gQR > segQR && !onBed?.(mx - lx * halfR * 0.5, mz - lz * halfR * 0.5, gQR)) bump = Math.max(bump, gQR - segQR)
+    }
+    if (bump > 0) {
       prev.crown += bump
       cur.crown += bump
     }
@@ -1078,9 +1093,12 @@ function emitStripBetween(
     if (a.elevated || b.elevated) continue
     const mx = (a.lx + a.rx + b.lx + b.rx) * 0.25, mz = (a.lz + a.rz + b.lz + b.rz) * 0.25
     const segY = ((a.ly + a.ry) * 0.5 + a.crown + (b.ly + b.ry) * 0.5 + b.crown) * 0.5
-    const gm = ground(mx, mz)
-    if (gm > segY) {
-      const bump = gm - segY
+    let bump = Math.max(0, ground(mx, mz) - segY)
+    const elx = (a.lx + b.lx) * 0.5, elz = (a.lz + b.lz) * 0.5
+    const erx = (a.rx + b.rx) * 0.5, erz = (a.rz + b.rz) * 0.5
+    bump = Math.max(bump, ground(elx, elz) - ((a.ly + a.crown + b.ly + b.crown) * 0.5))
+    bump = Math.max(bump, ground(erx, erz) - ((a.ry + a.crown + b.ry + b.crown) * 0.5))
+    if (bump > 0) {
       a.crown += bump
       b.crown += bump
     }

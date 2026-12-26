@@ -281,7 +281,8 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
     const { position, tint } = mesh.geometry.attributes, idx = mesh.geometry.index.array, cells = new Map(), { ROAD_MARK_CODE } = m.geometry
     const walls = new Set(), reach = [-9, -6, -3, 0, 3, 6, 9], wallAt = (x, z) => reach.some((i) => reach.some((j) => walls.has(`${Math.round((x + i) / 3)},${Math.round((z + j) / 3)}`)))
     for (let t = 0; t < idx.length; t += 3) {
-      if (tint.array[idx[t] * 4 + 3] !== m.geometry.EDGE_STONE_CODE) continue
+      const code = tint.array[idx[t] * 4 + 3]
+      if (code !== m.geometry.EDGE_STONE_CODE && code !== m.geometry.EDGE_CONCRETE_CODE) continue
       for (const [i, j] of [[0, 1], [1, 2], [2, 0]]) for (const f of [0, .25, .5, .75]) {
         const at = (g, o) => (g.call(position, idx[t + i]) * (1 - f) + g.call(position, idx[t + j]) * f + o) / 3
         walls.add(`${Math.round(at(position.getX, anchor.x))},${Math.round(at(position.getZ, anchor.z))}`)
@@ -434,6 +435,7 @@ function streetIndex(roads, crossings, station) {
   }
   const at = (x, y) => cells.get(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`) ?? []
   for (const c of crossings) if (c.kind === 'over') decks.push({ c, points: c.points.slice(Math.max(0, c.lo - 1), c.hi + 2).map((p) => [p.past, p.lat]) })
+  for (const r of roads) if (r.bridge) decks.push({ c: { from: r.from, to: r.to, halfM: r.halfM }, points: r.points })
   decks.sort((a, b) => a.c.from - b.c.from)
   return {
     onDeck: (past, right) => decks.some(({ c, points }) => past > c.from - 30 && past < c.to + 30 && points.some((p, i) => i > 0 && toSegment([past, right], points[i - 1], p) < c.halfM + 10)),
