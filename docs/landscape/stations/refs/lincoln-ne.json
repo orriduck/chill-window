@@ -1,0 +1,937 @@
+{
+ "id": "lincoln-ne",
+ "name": "Lincoln",
+ "generated": "2026-12-26",
+ "point": {
+  "lat": 40.81589,
+  "lon": -96.713918
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 37,
+   "candidates": 304,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "ok",
+   "count": 4
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "ok",
+   "count": 1
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 6
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q6550397",
+  "label": "Lincoln",
+  "commonsCategory": "Lincoln, Nebraska (Amtrak station)",
+  "image": "Lincoln, Nebraska Amtrak station from NE 1.JPG",
+  "inception": "2012",
+  "url": "https://www.wikidata.org/wiki/Q6550397",
+  "enwiki": "https://en.wikipedia.org/wiki/Lincoln_station_(Nebraska)"
+ },
+ "photos": [
+  {
+   "title": "Lincoln, Nebraska Amtrak station from NE 1.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Lincoln,_Nebraska_Amtrak_station_from_NE_1.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Lincoln%2C_Nebraska_Amtrak_station_from_NE_1.JPG/960px-Lincoln%2C_Nebraska_Amtrak_station_from_NE_1.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1646,
+   "height": 777,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Ammodramus",
+   "captured": "2012-07-08",
+   "shows": "exterior",
+   "description": "Amtrak station in Lincoln, Nebraska; seen from the northeast. The active railroad tracks are behind (west of) the building.",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "Lincoln, Nebraska Amtrak station from SE 1.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Lincoln,_Nebraska_Amtrak_station_from_SE_1.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Lincoln%2C_Nebraska_Amtrak_station_from_SE_1.JPG/960px-Lincoln%2C_Nebraska_Amtrak_station_from_SE_1.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2497,
+   "height": 1416,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Ammodramus",
+   "captured": "2012-07-08",
+   "shows": "exterior",
+   "description": "Amtrak station in Lincoln, Nebraska; seen from the southeast, from the O Street overpass. The tracks in the foreground were being removed when the photo was tak",
+   "via": "category"
+  },
+  {
+   "title": "Lincoln, Nebraska Amtrak station from SE 2.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Lincoln,_Nebraska_Amtrak_station_from_SE_2.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Lincoln%2C_Nebraska_Amtrak_station_from_SE_2.JPG/960px-Lincoln%2C_Nebraska_Amtrak_station_from_SE_2.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2155,
+   "height": 1187,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Ammodramus",
+   "captured": "2012-07-08",
+   "shows": "exterior",
+   "description": "Amtrak station in Lincoln, Nebraska; seen from the southeast. The active tracks are behind (west of) the building.",
+   "via": "category"
+  },
+  {
+   "title": "Lincoln, Nebraska Amtrak station from SE 3.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Lincoln,_Nebraska_Amtrak_station_from_SE_3.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Lincoln%2C_Nebraska_Amtrak_station_from_SE_3.JPG/960px-Lincoln%2C_Nebraska_Amtrak_station_from_SE_3.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1101,
+   "height": 583,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Ammodramus",
+   "captured": "2012-07-08",
+   "shows": "exterior",
+   "description": "Amtrak station in Lincoln, Nebraska; seen from the southeast. The active tracks are behind (west of) the station.",
+   "via": "category"
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 01 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_01_of_27.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/86/Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_01_of_27.jpg/960px-Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_01_of_27.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "CrunchySkies",
+   "captured": "2013-09-02",
+   "shows": "landmark",
+   "description": "The top of en:Pinnacle Bank Arena as seen from the roof of \"Red 1\", one of four West Haymarket parking garages designed to serve the Arena and nearby railyard e",
+   "via": "geosearch",
+   "distM": 127
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 18 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_18_of_27.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_18_of_27.jpg/960px-Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_18_of_27.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "CrunchySkies",
+   "captured": "2013-09-02",
+   "shows": "landmark",
+   "description": "A monitor located within the \"Railyard\" area, located directly south of en:Pinnacle Bank Arena . Image taken 2 September 2013.",
+   "via": "geosearch",
+   "distM": 175
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 20 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_20_of_27.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_20_of_27.jpg/960px-Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_20_of_27.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "CrunchySkies",
+   "captured": "2013-09-02",
+   "shows": "landmark",
+   "description": "An elevated view of development in the West Haymarket, facing west from the \"Railyard\" area, near en:Pinnacle Bank Arena . Image taken 2 September 2013.",
+   "via": "geosearch",
+   "distM": 175
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 19 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_19_of_27.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_19_of_27.jpg/960px-Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_19_of_27.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "CrunchySkies",
+   "captured": "2013-09-02",
+   "shows": "landmark",
+   "description": "A view facing north in the \"Railyard\" area in the West Haymarket, en:Pinnacle Bank Arena seen in the background. Image taken 2 September 2013.",
+   "via": "geosearch",
+   "distM": 175
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 16 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_16_of_27.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_16_of_27.jpg/960px-Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_16_of_27.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "CrunchySkies",
+   "captured": "2013-09-02",
+   "shows": "landmark",
+   "description": "A block of buildings on Canopy St, directly south of en:Pinnacle Bank Arena . Image taken 2 September 2013.",
+   "via": "geosearch",
+   "distM": 223
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 17 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_17_of_27.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_17_of_27.jpg/960px-Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_17_of_27.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2448,
+   "height": 3264,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "CrunchySkies",
+   "captured": "2013-09-02",
+   "shows": "landmark",
+   "description": "A view facing east of the \"Railyard\" business area, located directly south of en:Pinnacle Bank Arena . Image taken 2 September 2013.",
+   "via": "geosearch",
+   "distM": 223
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 15 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_15_of_27.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/27/Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_15_of_27.jpg/960px-Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_15_of_27.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2448,
+   "height": 3264,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "CrunchySkies",
+   "captured": "2013-09-02",
+   "shows": "exterior",
+   "description": "A view near the bottom of the pedestrian ramp connecting Canopy St to the North Lobby entrance of en:Pinnacle Bank Arena . Image taken 2 September 2013.",
+   "via": "geosearch",
+   "distM": 244
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 13 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_13_of_27.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/29/Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_13_of_27.jpg/960px-Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_13_of_27.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2448,
+   "height": 3264,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "CrunchySkies",
+   "captured": "2013-09-02",
+   "shows": "exterior",
+   "description": "The east side of en:Pinnacle Bank Arena as seen from the pedestrian ramp connecting to the North Lobby entrance. Image taken 2 September 2013.",
+   "via": "geosearch",
+   "distM": 268
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 07 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_07_of_27.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_07_of_27.jpg/960px-Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_07_of_27.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "CrunchySkies",
+   "captured": "2013-09-02",
+   "shows": "skyline",
+   "description": "A view from the North Lobby area of en:Pinnacle Bank Arena facing the incomplete portion of the connecting pedestrian ramp. Image taken 2 September 2013.",
+   "via": "geosearch",
+   "distM": 345
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 06 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_06_of_27.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/34/Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_06_of_27.jpg/960px-Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_06_of_27.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "CrunchySkies",
+   "captured": "2013-09-02",
+   "shows": "landmark",
+   "description": "A view of the north side of en:Pinnacle Bank Arena from the North Lobby area. Image taken 2 September 2013.",
+   "via": "geosearch",
+   "distM": 363
+  },
+  {
+   "title": "Lincoln, Nebraska Haymarket 8th and P NW corner 1.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Lincoln,_Nebraska_Haymarket_8th_and_P_NW_corner_1.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/Lincoln%2C_Nebraska_Haymarket_8th_and_P_NW_corner_1.JPG/960px-Lincoln%2C_Nebraska_Haymarket_8th_and_P_NW_corner_1.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2560,
+   "height": 1262,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Ammodramus",
+   "captured": "2012-07-10",
+   "shows": "street",
+   "description": "Haymarket District in Lincoln, Nebraska: northwest corner of 8th and P Streets. P runs westward to the left; 8th runs northward at the right edge of the photo.",
+   "via": "geosearch",
+   "distM": 367
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 05 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_05_of_27.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_05_of_27.jpg/960px-Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_05_of_27.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2448,
+   "height": 3264,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "CrunchySkies",
+   "captured": "2013-09-02",
+   "shows": "skyline",
+   "description": "A view from the North Lobby area of en:Pinnacle Bank Arena facing the connecting pedestrian ramp. Image taken 2 September 2013.",
+   "via": "geosearch",
+   "distM": 373
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 04 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_04_of_27.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_04_of_27.jpg/960px-Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_04_of_27.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "CrunchySkies",
+   "captured": "2013-09-02",
+   "shows": "landmark",
+   "description": "A view of the North Lobby area of en:Pinnacle Bank Arena . Image taken 2 September 2013.",
+   "via": "geosearch",
+   "distM": 373
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 08 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_08_of_27.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_08_of_27.jpg/960px-Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_08_of_27.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "CrunchySkies",
+   "captured": "2013-09-02",
+   "shows": "skyline",
+   "description": "A view from the North Lobby area of en:Pinnacle Bank Arena facing down the connecting pedestrian ramp. Image taken 2 September 2013.",
+   "via": "geosearch",
+   "distM": 384
+  },
+  {
+   "title": "Grand Manse Pavilion (WNW), Lincoln, Nebraska, USA.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Grand_Manse_Pavilion_(WNW),_Lincoln,_Nebraska,_USA.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Grand_Manse_Pavilion_%28WNW%29%2C_Lincoln%2C_Nebraska%2C_USA.jpg/960px-Grand_Manse_Pavilion_%28WNW%29%2C_Lincoln%2C_Nebraska%2C_USA.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Hanyou23",
+   "captured": "2015-05-18",
+   "shows": "street",
+   "description": "Photo of Grand Manse Pavilion, 100 N. 9th Street, Lincoln, Nebraska. Photo is of the west side of the building from the west-northwest. The Grand Manse Pavilion",
+   "via": "geosearch",
+   "distM": 516
+  },
+  {
+   "title": "Georgian Place, Lincoln, Nebraska, USA.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Georgian_Place,_Lincoln,_Nebraska,_USA.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/Georgian_Place%2C_Lincoln%2C_Nebraska%2C_USA.jpg/960px-Georgian_Place%2C_Lincoln%2C_Nebraska%2C_USA.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Hanyou23",
+   "captured": "2015-05-18",
+   "shows": "street",
+   "description": "Photo of the Georgian Place (west side), 139 N. 11th Street, Lincoln Nebraska; as seen from the south side of Old City Hall, 916 \"O\" Street. The Downtown YMCA c",
+   "via": "geosearch",
+   "distM": 576
+  },
+  {
+   "title": "Lincoln City Hall.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lincoln_City_Hall.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Lincoln_City_Hall.jpg/960px-Lincoln_City_Hall.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4585,
+   "height": 3654,
+   "licence": "Public domain",
+   "open": true,
+   "author": "David Murphy",
+   "captured": "1981-08",
+   "shows": "interior",
+   "description": "Exterior of City Hall in Lincoln , Nebraska , United States . Built in 1874 at 920 O Street, it is listed on the National Register of Historic Places .",
+   "via": "geosearch",
+   "distM": 584
+  },
+  {
+   "title": "Government Square, Lincoln, Nebraska, USA.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Government_Square,_Lincoln,_Nebraska,_USA.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Government_Square%2C_Lincoln%2C_Nebraska%2C_USA.jpg/960px-Government_Square%2C_Lincoln%2C_Nebraska%2C_USA.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Hanyou23",
+   "captured": "2015-05-18",
+   "shows": "street",
+   "description": "Photo is of Government square, Lincoln, Nebraska. Photo is taken at the northwest corner of 10th \"O\" Streets, looking northwest into the square. The square is s",
+   "via": "geosearch",
+   "distM": 614
+  },
+  {
+   "title": "Lincoln, Nebraska on Flight from Las Vegas, Nevada to Detroit, Michigan (6120499862).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Lincoln,_Nebraska_on_Flight_from_Las_Vegas,_Nevada_to_Detroit,_Michigan_(6120499862).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Lincoln%2C_Nebraska_on_Flight_from_Las_Vegas%2C_Nevada_to_Detroit%2C_Michigan_%286120499862%29.jpg/960px-Lincoln%2C_Nebraska_on_Flight_from_Las_Vegas%2C_Nevada_to_Detroit%2C_Michigan_%286120499862%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1600,
+   "height": 1200,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Ken Lund from Reno, Nevada, USA",
+   "captured": "2011-09-02",
+   "shows": "aerial",
+   "description": "The City of Lincoln is the capital and the second-most populous city of the US state of Nebraska, after Omaha. Lincoln is also the county seat of Lancaster Coun",
+   "via": "geosearch",
+   "distM": 629
+  },
+  {
+   "title": "Aerial view of the old Haymarket and West Haymarket, Lincoln, Nebraska, USA.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Aerial_view_of_the_old_Haymarket_and_West_Haymarket,_Lincoln,_Nebraska,_USA.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/96/Aerial_view_of_the_old_Haymarket_and_West_Haymarket%2C_Lincoln%2C_Nebraska%2C_USA.jpg/960px-Aerial_view_of_the_old_Haymarket_and_West_Haymarket%2C_Lincoln%2C_Nebraska%2C_USA.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Hanyou23",
+   "captured": "2015-05-21",
+   "shows": "aerial",
+   "description": "Aerial view of the old Haymarket and West Haymarket; as seen from the Que Place Garage, 1111 \"Q\" Street in Lincoln, Nebraska. Photo is looking west (and slightl",
+   "via": "geosearch",
+   "distM": 726
+  },
+  {
+   "title": "Georgian Place (from NE), Lincoln, Nebraska, USA.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Georgian_Place_(from_NE),_Lincoln,_Nebraska,_USA.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Georgian_Place_%28from_NE%29%2C_Lincoln%2C_Nebraska%2C_USA.jpg/960px-Georgian_Place_%28from_NE%29%2C_Lincoln%2C_Nebraska%2C_USA.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2736,
+   "height": 3648,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Hanyou23",
+   "captured": "2015-05-21",
+   "shows": "street",
+   "description": "Photo of the Georgian Place, 139 N. 11th Street in Lincoln Nebraska; as seen from the northeast corner of N. 11th and \"P\" Streets, looking southwest.",
+   "via": "geosearch",
+   "distM": 728
+  },
+  {
+   "title": "P Street District, Lincoln, Nebraska, USA.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:P_Street_District,_Lincoln,_Nebraska,_USA.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/P_Street_District%2C_Lincoln%2C_Nebraska%2C_USA.jpg/960px-P_Street_District%2C_Lincoln%2C_Nebraska%2C_USA.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Hanyou23",
+   "captured": "2015-05-21",
+   "shows": "street",
+   "description": "The P Street District, as seen from the northeast corner of N. 11th \"P\" Streets, Lincoln, Nebraska.",
+   "via": "geosearch",
+   "distM": 729
+  },
+  {
+   "title": "Aerial view of downtown Lincoln, Nebraska, USA (looking southeast).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Aerial_view_of_downtown_Lincoln,_Nebraska,_USA_(looking_southeast).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Aerial_view_of_downtown_Lincoln%2C_Nebraska%2C_USA_%28looking_southeast%29.jpg/960px-Aerial_view_of_downtown_Lincoln%2C_Nebraska%2C_USA_%28looking_southeast%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Hanyou23",
+   "captured": "2015-05-21",
+   "shows": "aerial",
+   "description": "Aerial view of downtown Lincoln, Nebraska; as seen from the Que Place Garage, 1111 \"Q\" Street. Photo is looking Southeast across downtown.",
+   "via": "geosearch",
+   "distM": 737
+  },
+  {
+   "title": "Chicken Shwarama plate.jpeg",
+   "page": "https://commons.wikimedia.org/wiki/File:Chicken_Shwarama_plate.jpeg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/Chicken_Shwarama_plate.jpeg/960px-Chicken_Shwarama_plate.jpeg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "User:CrunchySkies",
+   "captured": "19 April 2",
+   "shows": "area",
+   "description": "A \"Chicken Shwarama rice bowl\" restaurant dish.",
+   "via": "geosearch",
+   "distM": 1016
+  },
+  {
+   "title": "Atrium-Sears - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Atrium-Sears_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Atrium-Sears_-_panoramio.jpg/960px-Atrium-Sears_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1536,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "dahusker",
+   "captured": "Taken on 2",
+   "shows": "interior",
+   "description": "Atrium/Sears/",
+   "via": "geosearch",
+   "distM": 1022
+  },
+  {
+   "title": "Packard pedal car (1715781873).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Packard_pedal_car_(1715781873).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Packard_pedal_car_%281715781873%29.jpg/960px-Packard_pedal_car_%281715781873%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2448,
+   "height": 1632,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "JOHN LLOYD from Concrete, Washington, United States",
+   "captured": "2000-01-19",
+   "shows": "area",
+   "description": "Packard pedal car",
+   "via": "geosearch",
+   "distM": 1025
+  },
+  {
+   "title": "AZLK Moskvich pedal car (1730702975).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:AZLK_Moskvich_pedal_car_(1730702975).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/AZLK_Moskvich_pedal_car_%281730702975%29.jpg/960px-AZLK_Moskvich_pedal_car_%281730702975%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2448,
+   "height": 1632,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "JOHN LLOYD from Concrete, Washington, United States",
+   "captured": "2000-01-19",
+   "shows": "area",
+   "description": "AZLK Moskvich pedal car",
+   "via": "geosearch",
+   "distM": 1029
+  },
+  {
+   "title": "Pinnacle Bank Arena, 2 Sep 2013, 24 of 27.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Pinnacle_Bank_Arena,_2_Sep_2013,_24_of_27.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_24_of_27.jpg/960px-Pinnacle_Bank_Arena%2C_2_Sep_2013%2C_24_of_27.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2448,
+   "height": 3264,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "CrunchySkies",
+   "captured": "2013-09-02",
+   "shows": "skyline",
+   "description": "A view from Canopy St of a portion of en:Pinnacle Bank Arena and the attached parking garage. Image taken 2 September 2013.",
+   "via": "geosearch"
+  },
+  {
+   "title": "CB^Q Locomotive 710 on display at Lincoln Station. NE. - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:CB%5EQ_Locomotive_710_on_display_at_Lincoln_Station._NE._-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/CB%5EQ_Locomotive_710_on_display_at_Lincoln_Station._NE._-_panoramio.jpg/960px-CB%5EQ_Locomotive_710_on_display_at_Lincoln_Station._NE._-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2611,
+   "height": 1778,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Loco Steve",
+   "captured": "4 March 20",
+   "shows": "rolling-stock",
+   "description": "CB Q Locomotive 710 on display at Lincoln Station. NE.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Locomotive 710 @ Lincoln Nebraska Depot - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Locomotive_710_@_Lincoln_Nebraska_Depot_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e7/Locomotive_710_%40_Lincoln_Nebraska_Depot_-_panoramio.jpg/960px-Locomotive_710_%40_Lincoln_Nebraska_Depot_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2933,
+   "height": 2002,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Loco Steve",
+   "captured": "Taken on 2",
+   "shows": "rolling-stock",
+   "description": "Locomotive 710 @ Lincoln Nebraska Depot",
+   "via": "geosearch"
+  },
+  {
+   "title": "Memorial Stadium Lincoln Nebraska.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Memorial_Stadium_Lincoln_Nebraska.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4a/Memorial_Stadium_Lincoln_Nebraska.jpg/960px-Memorial_Stadium_Lincoln_Nebraska.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 14400,
+   "height": 7200,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "Branvil",
+   "captured": "2025-08-19",
+   "shows": "aerial",
+   "description": "360 aerial photograph of Huskers Stadium",
+   "via": "geosearch"
+  },
+  {
+   "title": "Memorial Stadium Lincoln Nebraska (cropped).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Memorial_Stadium_Lincoln_Nebraska_(cropped).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/Memorial_Stadium_Lincoln_Nebraska_%28cropped%29.jpg/960px-Memorial_Stadium_Lincoln_Nebraska_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 14400,
+   "height": 5344,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "Branvil",
+   "captured": "2025-08-19",
+   "shows": "aerial",
+   "description": "360 aerial photograph of Huskers Stadium",
+   "via": "geosearch"
+  },
+  {
+   "title": "Memorial Stadium (Nebraska Cornhuskers).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Memorial_Stadium_(Nebraska_Cornhuskers).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Memorial_Stadium_%28Nebraska_Cornhuskers%29.jpg/960px-Memorial_Stadium_%28Nebraska_Cornhuskers%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7733,
+   "height": 5524,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "Quintin Soloviev",
+   "captured": "2026-11-14",
+   "shows": "aerial",
+   "description": "Aerial view of Memorial Stadium in Lincoln, Nebraska, the 82,841-seat home of the Nebraska Cornhuskers football team since 1923.",
+   "via": "geosearch"
+  }
+ ],
+ "street": {
+  "panoramax": [
+   {
+    "id": "0c5709d9-bc86-4a2b-bfb3-5ca3dc0bbb18",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=0c5709d9-bc86-4a2b-bfb3-5ca3dc0bbb18",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/0c/57/09/d9/bc86-4a2b-bfb3-5ca3dc0bbb18/thumb.jpg",
+    "captured": "2025-08-23",
+    "azimuthDeg": 180,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 13
+   },
+   {
+    "id": "0281433b-1546-4c31-ad5d-e1a4714fda47",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=0281433b-1546-4c31-ad5d-e1a4714fda47",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/02/81/43/3b/1546-4c31-ad5d-e1a4714fda47/thumb.jpg",
+    "captured": "2025-08-23",
+    "azimuthDeg": 180,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 18
+   },
+   {
+    "id": "2dce0fbc-0d9a-4951-add6-410ce0d2cb7d",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=2dce0fbc-0d9a-4951-add6-410ce0d2cb7d",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/2d/ce/0f/bc/0d9a-4951-add6-410ce0d2cb7d/thumb.jpg",
+    "captured": "2025-09-05",
+    "azimuthDeg": 3,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 176
+   },
+   {
+    "id": "24dbd638-5e40-4664-93fe-bd55fef7f64b",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=24dbd638-5e40-4664-93fe-bd55fef7f64b",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/24/db/d6/38/5e40-4664-93fe-bd55fef7f64b/thumb.jpg",
+    "captured": "2025-09-05",
+    "azimuthDeg": 3,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 176
+   }
+  ],
+  "mapillary": [],
+  "kartaview": [
+   {
+    "id": "1995433321",
+    "viewer": "https://kartaview.org/details/9074185/357",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMTMub3BlbnN0cmVldGNhbS5vcmcvZmlsZXMvcGhvdG8vMjAyNC82LzI0L3RoLzkwNzQxODVfMzk4OTRlNGRlZDEyYmIyODg4ZjRiNGFkYWRjMGEwNjUuanBn",
+    "captured": "2024-06-24",
+    "azimuthDeg": "352.48",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   }
+  ]
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "Lincoln to Cleethorpes – Hastings DEMU cab ride — 1 July 2017 – audio from back cab",
+   "url": "https://www.youtube.com/watch?v=Ohy8GbHPLNg",
+   "channel": "Hastings Diesels Ltd",
+   "length": "1:01:04",
+   "published": "8y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "chapter: LINCOLN CENTRAL",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=Ohy8GbHPLNg&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "cab-ride",
+   "title": "Cleethorpes to Lincoln – Hastings DEMU cab ride — 1 July 2017 – audio from back cab",
+   "url": "https://www.youtube.com/watch?v=RmF81bgyp2U",
+   "channel": "Hastings Diesels Ltd",
+   "length": "1:00:09",
+   "published": "8y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "58:55",
+     "shows": "chapter: LINCOLN CENTRAL",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=RmF81bgyp2U&t=3535s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Lincoln Station Tour (MBTA)",
+   "url": "https://www.youtube.com/watch?v=Y97N5OFy5XU",
+   "channel": "B&M1030RailFan",
+   "length": "2:27",
+   "published": "2mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=Y97N5OFy5XU&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "LINCOLN | 4K Narrated Walking Tour | Let's Walk 2021",
+   "url": "https://www.youtube.com/watch?v=2vY1vLo_Sq8",
+   "channel": "Let's Walk!",
+   "length": "33:18",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:53",
+     "shows": "chapter: Lincoln Cathedral",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=2vY1vLo_Sq8&t=53s"
+    },
+    {
+     "t": "2:01",
+     "shows": "chapter: Lincoln Cathedral",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=2vY1vLo_Sq8&t=121s"
+    },
+    {
+     "t": "3:07",
+     "shows": "chapter: Lincoln Cathedral",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=2vY1vLo_Sq8&t=187s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Lincoln - 4K Cinematic Drone Video",
+   "url": "https://www.youtube.com/watch?v=34IFtkgxhpg",
+   "channel": "Airsty",
+   "length": "1:41",
+   "published": "2y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=34IFtkgxhpg&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Lincoln City Sunset Tour | Drone Video",
+   "url": "https://www.youtube.com/watch?v=t6SBbntihKk",
+   "channel": "Drone Codez",
+   "length": "8:43",
+   "published": "5mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=t6SBbntihKk&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "USGS 3D Elevation Program (lidar point clouds and DEMs)",
+    "url": "https://www.usgs.gov/3d-elevation-program",
+    "licence": "US public domain",
+    "use": "may be used freely",
+    "lod": "lidar point clouds"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Lincoln's Inn Chapel Undercroft",
+    "url": "https://sketchfab.com/3d-models/none-922db2c7667243fcb98ca8fca706f44b",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "artfletch",
+    "published": "2023-06-14",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "“Amelia’s Hat”  Amelia Earhart",
+    "url": "https://sketchfab.com/3d-models/none-df3a3a9d79064b67bfa63f346e680e01",
+    "licence": "Editorial",
+    "downloadable": false,
+    "author": "gregoryarbit",
+    "published": "2021-04-13",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Lincoln's Inn Drawing Room",
+    "url": "https://sketchfab.com/3d-models/none-ae0bc85fcd2e4e819005f6cb4a5638d4",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "artfletch",
+    "published": "2023-06-10",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Locomovil Alegría photogrammetry scan",
+    "url": "https://sketchfab.com/3d-models/none-211a624abfbb4dc79455b91cd64f8bf9",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "miguelbandera",
+    "published": "2018-09-15",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Mount Rushmore",
+    "url": "https://sketchfab.com/3d-models/none-2b0516bd02094b0dbbf51fecf30b849e",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "CyArk",
+    "published": "2016-08-22",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Lincoln Square NY City",
+    "url": "https://sketchfab.com/3d-models/none-714fe331927949db8765cbf681caf11e",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "333DDD-oficial",
+    "published": "2023-01-20",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Lincoln Memorial",
+    "url": "https://sketchfab.com/3d-models/none-5bf2b94005e24f428dc82a2e033135d4",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "CyArk",
+    "published": "2020-04-10",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Lincolns Inn Chapel Undercroft",
+    "url": "https://sketchfab.com/3d-models/none-759c2d04033f4c75bb948217e564fe52",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "artfletch",
+    "published": "2019-02-16",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Lincoln Cathedral West Entrance",
+    "url": "https://sketchfab.com/3d-models/none-c28f330ef9ad43368d7f79a3599a62ef",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "JackMGlauser",
+    "published": "2017-03-19",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Pleasanton Gas Station",
+    "url": "https://sketchfab.com/3d-models/none-16bde5f43cac4264becdc5ea2cbf15da",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "toeppen",
+    "published": "2018-12-26",
+    "kind": "photogrammetry"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/40.81589/-96.713918",
+  "overture": "https://explore.overturemaps.org/#16.5/40.81589/-96.713918",
+  "googleEarth3d": "https://earth.google.com/web/@40.81589,-96.713918,358a,1500d,35y,5h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/40.81589/-96.713918",
+  "mapillary": "https://www.mapillary.com/app/?lat=40.81589&lng=-96.713918&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/40.81589/-96.713918",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Lincoln%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Lincoln%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Lincoln%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Lincoln&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

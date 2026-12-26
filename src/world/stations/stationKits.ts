@@ -61,7 +61,8 @@ export const STATION_KIT_IDS: readonly string[] = [
   'chicago-union',
   'galesburg',
   'osceola',
-  'omaha'
+  'omaha',
+  'lincoln-ne'
 ]
 
 // Districts retain the playable yard and its platform furniture. Some also
