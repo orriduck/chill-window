@@ -461,11 +461,15 @@ def shape(line, c, ground, kits):
     stairs = [False, False]
     deck = kind == OVER and deck_settings(line, c)
     if kind == OVER:
-        ends = [h[max(0, lo - 2):lo + 1].max(), h[hi:hi + 3].max()]
-        # An overbridge that is still tagged bridge=yes at the crossing boundary continues on a viaduct
-        # or river bridge (e.g. I-84, I-287, GWB, HHP): never plunge that open end down to river/park DEM.
+        # Smoothly anchor deck ends to local bank ground (median of adjacent samples prevents noisy
+        # DEM spikes like US-75 km 24.44 from creating a 12 m roller-coaster hump right at the abutment).
+        ends = [float(np.median(h[max(0, lo - 2):min(last + 1, lo + 2)])), float(np.median(h[max(0, hi - 1):min(last + 1, hi + 3)]))]
         open_lo = lo == 0 and c["ways"][0]["bridge"]
         open_hi = hi == last and c["ways"][last]["bridge"]
+        if not open_lo and lo >= 3:
+            ends[0] = min(ends[0], float(np.median(h[:lo])) + 0.35)
+        if not open_hi and last - hi >= 3:
+            ends[1] = min(ends[1], float(np.median(h[hi + 1:])) + 0.35)
         if deck:
             ends, stairs = [deck["overM"]] * 2, [True, True]
             inside = np.flatnonzero((side > deck["sideM"][0]) & (side < deck["sideM"][1]))
@@ -527,9 +531,37 @@ def shape(line, c, ground, kits):
             lateral = np.abs(np.gradient(at[lo:hi + 1, 0], run[lo:hi + 1])) * c["way"]["half"]
             near |= np.minimum(off[lo:hi + 1], np.abs(side[lo:hi + 1] - spacing)) <= lateral + 1.7
         lift = max(0, DECK_MIN_M - need[near].min())
+        lift_lo = lift_hi = lift
+        if lift > 0 and hi > lo and not deck and not c["way"]["path"]:
+            # Pivot about an already-high hillside abutment instead of lifting it above the bluff
+            # (prevents roller-coaster abutment humps like US-75 La Platte km 24.44).
+            low_end = 0 if ends[0] < ends[1] else 1
+            high_end = 1 - low_end
+            if ends[high_end] >= DECK_MIN_M:
+                u = np.linspace(0.0, 1.0, hi - lo + 1)
+                w_low = (1.0 - u) if low_end == 0 else u
+                req = DECK_MIN_M - need
+                mask = near & (req > 0) & (w_low > 1e-4)
+                extra = float((req[mask] / w_low[mask]).max()) if mask.any() else 0.0
+                raise_low = min(extra, max(0.0, ends[high_end] - ends[low_end]))
+                new_ends = [ends[0], ends[1]]
+                new_ends[low_end] += raise_low
+                need2 = np.array([np.interp(i, [lo, hi], new_ends) for i in range(lo, hi + 1)])
+                rem = max(0.0, DECK_MIN_M - float(need2[near].min()))
+                new_ends[0] += rem
+                new_ends[1] += rem
+                need = need2 + rem
+                lift_lo = new_ends[0] - ends[0]
+                lift_hi = new_ends[1] - ends[1]
+            else:
+                need = need + lift
+        else:
+            need = need + lift
         h[lo:hi + 1] = need
-        away = np.where(run < run[lo], run[lo] - run, np.maximum(0, run - run[hi]))
-        h += lift * np.clip(1 - away / DECK_RAMP_M, 0, 1)
+        if lo > 0 and lift_lo > 0:
+            h[:lo] += lift_lo * np.clip(1 - (run[lo] - run[:lo]) / DECK_RAMP_M, 0, 1)
+        if hi < last and lift_hi > 0:
+            h[hi + 1:] += lift_hi * np.clip(1 - (run[hi + 1:] - run[hi]) / DECK_RAMP_M, 0, 1)
         if not c["way"]["path"]:
             # Fill 1-3 sample DEM troughs right behind overbridge abutments (from `ends` picking max of neighbors)
             # and prevent sudden vertical drops immediately off the bridge deck end.
@@ -551,6 +583,14 @@ def shape(line, c, ground, kits):
                 for j in range(hi + 1, last + 1):
                     ds = run[j] - run[j - 1]
                     h[j] = max(h[j], h[j - 1] - 0.08 * ds)
+            # Smooth approach ramps outside the bridge deck so hillside bluffs blend cleanly without
+            # roller-coaster kinks into connecting legRoads segments (e.g. US-75 La Platte km 24.44).
+            for _ in range(2):
+                h_prev = h.copy()
+                for j in range(1, lo):
+                    h[j] = 0.25 * h_prev[j - 1] + 0.5 * h_prev[j] + 0.25 * h_prev[j + 1]
+                for j in range(hi + 1, last):
+                    h[j] = 0.25 * h_prev[j - 1] + 0.5 * h_prev[j] + 0.25 * h_prev[j + 1]
         if stairs[0]:
             p, at, h, run, side, off, m, hi, lo = p[lo:], at[lo:], h[lo:], run[lo:], side[lo:], off[lo:], m - lo, hi - lo, 0
         if stairs[1]:
@@ -678,6 +718,170 @@ def held(name, widths=False, meta=False):
     return out
 
 
+def _seg_hit_2d(ax, ay, bx, by, cx, cy, dx, dy):
+    """Returns (t, u, sin_angle) when 2D segments AB and CD intersect, else None."""
+    rx, ry, sx, sy = bx - ax, by - ay, dx - cx, dy - cy
+    det = rx * sy - ry * sx
+    rlen, slen = math.hypot(rx, ry), math.hypot(sx, sy)
+    if rlen < 1e-6 or slen < 1e-6 or abs(det) < 1e-9:
+        return None
+    sin_ang = abs(det) / (rlen * slen)
+    qx, qy = cx - ax, cy - ay
+    t = (qx * sy - qy * sx) / det
+    u = (qx * ry - qy * rx) / det
+    if 0.0 <= t <= 1.0 and 0.0 <= u <= 1.0:
+        return t, u, sin_ang
+    return None
+
+
+def _pt_to_poly_dist(px, py, pts2):
+    best = math.inf
+    for i in range(len(pts2) - 1):
+        ax, ay = pts2[i]
+        dx, dy = pts2[i + 1][0] - ax, pts2[i + 1][1] - ay
+        l2 = dx * dx + dy * dy
+        t = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / l2)) if l2 > 1e-9 else 0.0
+        best = min(best, math.hypot(px - (ax + dx * t), py - (ay + dy * t)))
+    return best
+
+
+def separate_over_layers(rows, line):
+    """Separates intersecting multi-level OVER viaducts by OSM layer (e.g. I-80/US-75 Kennedy stack)
+    and computes custom pier `legs` that never punch through lower viaduct decks or crowd skewed tracks."""
+    over_idx = [i for i, (c, _) in enumerate(rows) if c["kind"] == OVER and not c["way"]["path"]]
+    if not over_idx:
+        return {}
+
+    # 1. Detect XZ intersections between pairs of OVER crossings (non-parallel crossings only: |sin| > 0.22).
+    # Order lower -> higher by (OSM layer, highway cls so ramps fly over mainlines on equal layer).
+    def tier_key(i):
+        w = rows[i][0]["way"]
+        return (w["layer"], w["cls"], rows[i][0]["s"])
+
+    # Lower Tier-1 open viaducts in a multi-level stack stay closer to clean rail headroom (~8.5-10 m)
+    # so Tier 2 (~15 m) and Tier 3 (~21 m) stack cleanly without extreme tower heights.
+    over_ordered = sorted(over_idx, key=tier_key)
+    over_hits = defaultdict(list)  # higher_idx -> list of (lower_idx, hit_s, hit_lat, lower_h)
+    has_stack_overlap = set()
+
+    for a_pos, ia in enumerate(over_ordered):
+        ca, ra = rows[ia]
+        pa = ra["pts"]
+        for ib in over_ordered[a_pos + 1:]:
+            cb, rb = rows[ib]
+            pb = rb["pts"]
+            if pa[:, 0].max() < pb[:, 0].min() - 12 or pb[:, 0].max() < pa[:, 0].min() - 12:
+                continue
+            for j in range(len(pb) - 1):
+                for k in range(len(pa) - 1):
+                    hit = _seg_hit_2d(pb[j, 0], pb[j, 1], pb[j + 1, 0], pb[j + 1, 1], pa[k, 0], pa[k, 1], pa[k + 1, 0], pa[k + 1, 1])
+                    if not hit:
+                        continue
+                    t, u, sin_ang = hit
+                    if sin_ang < 0.12:
+                        continue
+                    # Separate strictly when OSM explicitly assigns a higher grade-separated layer (e.g. I-80/US-75 Kennedy 3-tier stack).
+                    ha = pa[k, 2] + u * (pa[k + 1, 2] - pa[k, 2])
+                    if cb["way"]["layer"] > ca["way"]["layer"]:
+                        hx = pb[j, 0] + t * (pb[j + 1, 0] - pb[j, 0])
+                        hy = pb[j, 1] + t * (pb[j + 1, 1] - pb[j, 1])
+                        over_hits[ib].append((ia, hx, hy, ha))
+                        has_stack_overlap.add(ia)
+                        has_stack_overlap.add(ib)
+
+    # 2. Lift higher-tier OVER crossings cleanly by >= 5.8 m above every crossed lower OVER deck.
+    LAYER_CLEAR_M = 5.8
+    for ib in over_ordered:
+        if ib not in over_hits:
+            continue
+        cb, rb = rows[ib]
+        pb = rb["pts"]
+        run = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(pb[:, :2], axis=0).T))])
+        # Re-evaluate lower deck heights dynamically (in case Tier 2 already lifted above Tier 1 before Tier 3!).
+        req_boost = 0.0
+        for ia, hx, hy, _ in over_hits[ib]:
+            pa = rows[ia][1]["pts"]
+            # Sample lower height at closest point to (hx, hy)
+            d2 = (pa[:, 0] - hx) ** 2 + (pa[:, 1] - hy) ** 2
+            k0 = int(np.argmin(d2))
+            ha = float(pa[k0, 2])
+            # Sample current height of B at (hx, hy)
+            d2b = (pb[:, 0] - hx) ** 2 + (pb[:, 1] - hy) ** 2
+            kb = int(np.argmin(d2b))
+            hb = float(pb[kb, 2])
+            need = (ha + LAYER_CLEAR_M) - hb
+            if need > req_boost:
+                req_boost = need
+        if req_boost > 0.1:
+            # Lift the open viaduct span uniformly and taper smoothly along any non-bridge approach.
+            lo, hi = rb["lo"], rb["hi"]
+            away = np.where(run < run[lo], run[lo] - run, np.maximum(0.0, run - run[hi]))
+            pb[:, 2] += req_boost * np.clip(1.0 - away / 90.0, 0.0, 1.0)
+            print(f"  [stack] s={cb['s']:7.1f} layer={cb['way']['layer']} cls={cb['way']['cls']} lifted +{req_boost:.1f} m -> mid h={pb[rb['mid'], 2]:.1f} m")
+
+    # 3. Emit custom `legs` pier lateral positions for:
+    #    (a) multi-level stack OVER crossings (never place a pier inside any lower OVER crossing's deck!),
+    #    (b) steeply skewed OVER viaducts (|sin(angle_to_track)| < 0.55, e.g. Lincoln Salt Creek Rdwy)
+    #        so elongated track-parallel pier walls never intrude onto Track 2 or squeeze the train!
+    custom_legs = {}
+    t2 = line.cfg["crossings"].get("trackSpacingM") or 4.2
+    for i in over_idx:
+        c, r = rows[i]
+        pts = r["pts"][r["lo"]:r["hi"] + 1]
+        if len(pts) < 2:
+            continue
+        # Measure skew sine relative to rail (+past axis) near mid
+        p_span = pts[-1, :2] - pts[0, :2]
+        span_len = float(np.hypot(*p_span))
+        sine = abs(float(p_span[1])) / max(1e-6, span_len)
+        skewed = sine < 0.55 and span_len > 60.0
+        stacked = i in has_stack_overlap
+        if not stacked and not skewed:
+            continue
+
+        # Collect lower/other OVER crossing polylines that piers of `i` must strictly avoid.
+        avoid_polys = []
+        if stacked:
+            for j in over_idx:
+                if j == i:
+                    continue
+                cj, rj = rows[j]
+                if rj["pts"][:, 0].max() < pts[:, 0].min() - 15 or pts[:, 0].max() < rj["pts"][:, 0].min() - 15:
+                    continue
+                # Avoid piercing any lower or same-height deck beneath us
+                if rj["pts"][rj["mid"], 2] <= r["pts"][r["mid"], 2] + 1.5:
+                    avoid_polys.append((rj["pts"][:, :2], cj["way"]["half"] + 4.5))
+
+        run = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(pts[:, :2], axis=0).T))])
+        at = np.arange(0.0, run[-1], 1.0)
+        s_at = np.interp(at, run, pts[:, 0])
+        lat_at = np.interp(at, run, pts[:, 1])
+        # Track clearance expands on steep skew because legCrossings stretches pier wall length by 1/sine.
+        rail_pad = 13.5 if skewed else 6.8
+        ok = (at > 10.0) & (at < run[-1] - 10.0) & ((lat_at < -rail_pad) | (lat_at > t2 + rail_pad))
+        if avoid_polys:
+            for k in np.flatnonzero(ok):
+                px, py = float(s_at[k]), float(lat_at[k])
+                if any(_pt_to_poly_dist(px, py, ap) < rad for ap, rad in avoid_polys):
+                    ok[k] = False
+        free = at[ok]
+        pitch = 28.0 if stacked else 26.0
+        legs, last_r = [], 0.0
+        while run[-1] - last_r > pitch * 0.9:
+            cand = free[(free >= last_r + pitch * 0.72) & (free <= last_r + pitch * 1.45)]
+            if len(cand):
+                nxt = float(cand[len(cand) // 2])
+            else:
+                after = free[free >= last_r + pitch * 0.72]
+                if not len(after):
+                    break
+                nxt = float(after[0])
+            legs.append(round(float(np.interp(nxt, at, lat_at)), 1))
+            last_r = nxt
+        custom_legs[i] = legs
+    return custom_legs
+
+
 def main(name, profile, roads, water):
     line = Line(name, profile)
     crossings, streets, nodes = trace(line, roads, water)
@@ -707,17 +911,27 @@ def main(name, profile, roads, water):
         h = r["pts"][:, 2]
         print(label, f"at the line {h[r['mid']]:5.1f} m, deck ends {h[r['lo']]:5.1f} {h[r['hi']]:5.1f}, far ends {h[0]:5.1f} {h[-1]:5.1f}", "stairs" if any(r["stairs"]) else "")
         rows.append((c, r))
+    custom_legs = separate_over_layers(rows, line)
     first, raw, wide = encode(rows, line.cfg["leadM"])
     extra = f"  wideSpans: {json.dumps(wide)},\n" if wide else ""
     credit = f'Rail and ground: {line.cfg["railCredit"]}'
     if "groundCredit" in line.cfg["crossings"]:
         credit = f'Rail: {line.cfg["railCredit"]}. Ground: {line.cfg["crossings"]["groundCredit"]}'
+    all_legs = []
+    for idx, (c, r) in enumerate(rows):
+        if c["kind"] != OVER or deck_settings(line, c):
+            continue
+        legs = custom_legs.get(idx)
+        if legs is None:
+            legs = pier_sides(line, r, kits)
+        if legs is not None:
+            all_legs.append([round(c["s"] + line.cfg["leadM"]), *legs])
     ts = f"""// Generated by tools/station-refs/legcrossings.py. {credit}. Streets and streams: © OpenStreetMap contributors, ODbL 1.0.
 export const CROSSINGS = {{
   firstM: {first:.1f}, alongM: {UNIT_M}, sideM: {UNIT_M}, heightM: {HEIGHT_M}, halfM: {HALF_UNIT_M},
   data: '{base64.b64encode(raw).decode()}',
 {extra}  piers: {json.dumps([[round(c["s"] + line.cfg["leadM"]), *d["piersM"]] for c, _ in rows if c["kind"] == OVER and (d := deck_settings(line, c))], separators=(",", ":"))},
-  legs: {json.dumps([[round(c["s"] + line.cfg["leadM"]), *legs] for c, r in rows if c["kind"] == OVER and not deck_settings(line, c) and (legs := pier_sides(line, r, kits)) is not None], separators=(",", ":"))},
+  legs: {json.dumps(all_legs, separators=(",", ":"))},
   yards: {json.dumps([[round(m + line.cfg["leadM"]), *f] for m in (c["s"] for c, _ in rows if c["kind"] != LEVEL) if (f := yard_sides(line, m, kits))], separators=(",", ":"))},
   mouths: {json.dumps([[round(s + line.cfg["leadM"]), round(side, 1), round(turn), round(half, 2), kind] for s, side, turn, half, kind in sorted(mouths)], separators=(",", ":"))}
 }} as const

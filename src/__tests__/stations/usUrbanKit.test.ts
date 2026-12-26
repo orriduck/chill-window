@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { NodeIO } from '@gltf-transform/core'
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions'
 import { MeshoptDecoder } from 'meshoptimizer'
-import { US_URBAN_SPECS, matchUsUrbanSlot, type UsUrbanArchetypeId } from '../../world/stations/usUrbanMatch'
+import { US_URBAN_SPECS, matchUsUrbanSlot, obbsOverlap2D, type UsUrbanArchetypeId } from '../../world/stations/usUrbanMatch'
 
 const MODELS_DIR = resolve(process.cwd(), 'src/world/stations/usUrbanModels')
 const GLB_FILES: Record<UsUrbanArchetypeId, string> = {
@@ -93,5 +93,20 @@ describe('US Urban & Town Architecture Kit (Batch 1)', () => {
     expect(matchUsUrbanSlot({ seed: 1, x: 0, z: 0, ux: 1, uz: 0, lengthM: 10, widthM: 8, heightM: 5.5, baseY: 0, groundY: 0, flags: 1 << 2 })).toBeNull()
     expect(matchUsUrbanSlot({ seed: 2, x: 0, z: 0, ux: 1, uz: 0, lengthM: 22, widthM: 14, heightM: 12, baseY: 0, groundY: 0, flags: 4 << 2 })).toBeNull()
     expect(matchUsUrbanSlot({ seed: 3, x: 0, z: 0, ux: 1, uz: 0, lengthM: 18, widthM: 12, heightM: 14, baseY: 0, groundY: 0, flags: 128 })).toBeNull()
+  })
+
+  it('prevents 1-story commercial-retail stretching onto 3-story blocks and detects neighboring OBB collisions', () => {
+    // penn-new-haven #18284 regression: 22.5 x 9.0 m, 10.5 m tall must pick a multi-story brick archetype, never 1-story commercial-retail.
+    const slot = matchUsUrbanSlot({ seed: 18284, x: 0, z: 0, ux: 0.2, uz: 0.98, lengthM: 22.5, widthM: 9.0, heightM: 10.5, baseY: 0, groundY: 0, flags: 0 })
+    expect(slot).not.toBeNull()
+    expect(slot!.archetype).not.toBe('commercial-retail')
+    expect(slot!.archetype).toBe('apt-prewar')
+
+    // 2D SAT collision guard with architectural overhang margin catches closely-abutting neighbors.
+    const a = { x: 0, z: 0, ux: 1, uz: 0, hu: 10, hv: 5 }
+    const colliding = { x: 0, z: 10.4, ux: 1, uz: 0, hu: 7, hv: 5 }
+    const clear = { x: 0, z: 12.0, ux: 1, uz: 0, hu: 7, hv: 5 }
+    expect(obbsOverlap2D(a, colliding, 0.75)).toBe(true)
+    expect(obbsOverlap2D(a, clear, 0.75)).toBe(false)
   })
 })

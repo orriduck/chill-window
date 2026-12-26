@@ -260,6 +260,127 @@ def build_river_viaduct_with_truss(
     export_glb(str(out_path), merge_by_material=False)
 
 
+def build_plattsmouth_highway_bridge(out_path: Path):
+    """444 m historic 1929 Plattsmouth Missouri River Highway Bridge (former US-34 / CR L35) at pastM 35467, lat +77.2 m.
+
+    Photo- & elevation-verified against the real 1929 steel cantilevered through-truss highway bridge
+    running parallel ~77 m south of the BNSF Plattsmouth Rail Bridge across the Missouri River,
+    calibrated directly against UnifiedWorldSurface at lat +77.2 m (relative to railY(35467) = 321.03 m):
+      - Missouri River water surface = -1.83 m, riverbed = -27.5 m
+      - West Nebraska bluff abutment (z = -220 m == pastM 35247): deck meets Livingston Rd flush at y = +7.95 m
+      - Main 123 m (402 ft) riveted steel cantilevered through-truss navigation span (z = -112 .. +11 m == pastM 35355..35478)
+        at y = +7.35 m (+9.18 m clear above Missouri River water surface -1.83 m!)
+      - East Iowa steel plate-girder approach viaduct (z = +11 .. +220 m == pastM 35478..35687)
+        descending smoothly (~4.0% grade) to meet Lambert Ave flush at y = -1.10 m on the Iowa bank
+      - Tall battered concrete river piers rising ~8.5 m cleanly out of the water and anchored below riverbed (-32 m)
+    """
+    reset_scene()
+    root = make_group("Plattsmouth_Highway_Bridge")
+    mat_steel = make_pbr_material("PHB_Steel", "#586066", roughness=0.58, metallic=0.52)
+    mat_conc = make_pbr_material("PHB_Concrete", "#a29d92", roughness=0.86)
+    mat_deck = make_pbr_material("PHB_AsphaltDeck", "#3d4044", roughness=0.88)
+
+    bm_steel = bmesh.new()
+    bm_conc = bmesh.new()
+    bm_deck = bmesh.new()
+
+    # Smooth longitudinal deck height y(z) relative to railY(35467) = 321.03 m (water surface = -1.83 m):
+    # z = -220 (pastM 35247, NE bluff Livingston Rd): y = +7.95 m (flush with terrain +7.88 m!)
+    # z = -112 (west main truss pier):                y = +7.35 m (+9.18 m above Missouri River water!)
+    # z =  +11 (east main truss pier):                y = +7.35 m (+9.18 m above Missouri River water!)
+    # z = +220 (pastM 35687, IA bank Lambert Ave):    y = -1.10 m (flush with terrain -1.27 m!)
+    knots = [(-224.0, 8.15), (-220.0, 7.95), (-112.0, 7.35), (11.0, 7.35), (220.0, -1.10), (224.0, -1.26)]
+
+    def deck_y(z):
+        if z <= knots[0][0]:
+            return knots[0][1]
+        for (z0, y0), (z1, y1) in zip(knots, knots[1:]):
+            if z <= z1:
+                t = (z - z0) / (z1 - z0)
+                return y0 + (y1 - y0) * t
+        return knots[-1][1]
+
+    half_w = 4.0  # 2-lane highway bridge (7.0 m roadway + 0.5 m curbs each side)
+    # 1. Segmented sloped asphalt deck + concrete curbs + steel guardrails along full 448 m span
+    seg_zs = [(-224.0 + i * (448.0 / 36.0)) for i in range(37)]
+    for za, zb in zip(seg_zs, seg_zs[1:]):
+        ya, yb = deck_y(za), deck_y(zb)
+        # Roadway slab (asphalt top + deck thickness 0.65 m)
+        add_beam_between(bm_deck, (0.0, ya - 0.32, za), (0.0, yb - 0.32, zb), half_w * 2.0, 0.64)
+        # Left & right raised bridge curbs + top rail bar
+        for sx in (-half_w + 0.18, half_w - 0.18):
+            add_beam_between(bm_conc, (sx, ya + 0.12, za), (sx, yb + 0.12, zb), 0.36, 0.24)
+            add_beam_between(bm_steel, (sx, ya + 0.92, za), (sx, yb + 0.92, zb), 0.14, 0.14)
+            add_beam_between(bm_steel, (sx, ya + 0.54, za), (sx, yb + 0.54, zb), 0.10, 0.10)
+            box(bm_steel, sx - 0.08, sx + 0.08, ya + 0.12, ya + 0.98, za - 0.08, za + 0.08)
+
+    # 2. Main 123 m cantilevered through-truss span (z = -112 .. +11, 10 panels)
+    tz0, tz1 = -112.0, 11.0
+    panels = 10
+    dz = (tz1 - tz0) / panels
+
+    def truss_top_y(i):
+        zi = tz0 + i * dz
+        base = deck_y(zi)
+        # Classic 1929 cantilevered through-truss silhouette: tall tower peaks over piers + graceful arch center
+        u = (i / panels) * 2.0 - 1.0
+        h = 9.2 + 4.4 * (1.0 - 0.68 * u * u)
+        return base + h
+
+    for sx in (-half_w - 0.28, half_w + 0.28):
+        add_beam_between(bm_steel, (sx, deck_y(tz0) - 0.4, tz0), (sx, deck_y(tz1) - 0.4, tz1), 0.46, 0.72)
+        add_beam_between(bm_steel, (sx, deck_y(tz0), tz0), (sx, truss_top_y(1), tz0 + dz), 0.44, 0.44)
+        add_beam_between(bm_steel, (sx, truss_top_y(panels - 1), tz1 - dz), (sx, deck_y(tz1), tz1), 0.44, 0.44)
+        for i in range(1, panels - 1):
+            z0, z1 = tz0 + i * dz, tz0 + (i + 1) * dz
+            add_beam_between(bm_steel, (sx, truss_top_y(i), z0), (sx, truss_top_y(i + 1), z1), 0.42, 0.42)
+        for i in range(1, panels):
+            zi = tz0 + i * dz
+            add_beam_between(bm_steel, (sx, deck_y(zi), zi), (sx, truss_top_y(i), zi), 0.26, 0.26)
+            if i < panels - 1:
+                zn = tz0 + (i + 1) * dz
+                if i % 2 == 1:
+                    add_beam_between(bm_steel, (sx, deck_y(zi), zi), (sx, truss_top_y(i + 1), zn), 0.24, 0.24)
+                else:
+                    add_beam_between(bm_steel, (sx, truss_top_y(i), zi), (sx, deck_y(zn), zn), 0.24, 0.24)
+    # Overhead sway portals & top lateral bracing
+    for i in range(1, panels):
+        zi = tz0 + i * dz
+        yt = truss_top_y(i)
+        add_beam_between(bm_steel, (-half_w - 0.28, yt, zi), (half_w + 0.28, yt, zi), 0.30, 0.30)
+        add_beam_between(bm_steel, (-half_w - 0.28, yt - 1.1, zi), (half_w + 0.28, yt - 1.1, zi), 0.20, 0.20)
+        if i < panels - 1:
+            zn = tz0 + (i + 1) * dz
+            ytn = truss_top_y(i + 1)
+            add_beam_between(bm_steel, (-half_w - 0.28, yt, zi), (half_w + 0.28, ytn, zn), 0.14, 0.14)
+            add_beam_between(bm_steel, (half_w + 0.28, yt, zi), (-half_w - 0.28, ytn, zn), 0.14, 0.14)
+
+    # 3. West & East steel deck plate-girder approach spans beneath the deck
+    for za, zb in ((-220.0, tz0), (tz1, 220.0)):
+        ya, yb = deck_y(za), deck_y(zb)
+        for sx in (-half_w + 0.75, half_w - 0.75):
+            add_beam_between(bm_steel, (sx, ya - 1.45, za), (sx, yb - 1.45, zb), 0.42, 2.05)
+
+    # 4. Tall battered concrete river piers with ice-cutwater pedestals grounded deep below riverbed (-32 m)
+    for pz, hz, main in ((-166.0, 1.5, False), (tz0, 2.5, True), (tz1, 2.5, True), (64.0, 1.5, False), (116.0, 1.5, False), (168.0, 1.5, False)):
+        cap_top = deck_y(pz) - (0.65 if main else 2.40)
+        w_cap = half_w + (1.4 if main else 0.9)
+        box(bm_conc, -w_cap, w_cap, cap_top - 1.2, cap_top + 0.05, pz - hz - 0.3, pz + hz + 0.3)
+        for cx in (-half_w + 1.1, half_w - 1.1):
+            box(bm_conc, cx - 1.0, cx + 1.0, -32.0, cap_top - 1.15, pz - hz * 0.85, pz + hz * 0.85)
+        box(bm_conc, -w_cap - 0.4, w_cap + 0.4, -32.0, -2.6, pz - hz * 1.15, pz + hz * 1.15)
+
+    # 5. Concrete bank abutments seated cleanly at Nebraska west bluff (-220) and Iowa east bank (+220)
+    for az in (-220.0, 220.0):
+        ay = deck_y(az)
+        box(bm_conc, -half_w - 1.4, half_w + 1.4, ay - 16.0, ay - 0.15, az - 4.0, az + 4.0)
+
+    finish_bm_mesh("PHB_SteelTruss", bm_steel, mat_steel, root, uv_scale=1.0)
+    finish_bm_mesh("PHB_ConcretePiers", bm_conc, mat_conc, root, uv_scale=1.0)
+    finish_bm_mesh("PHB_AsphaltDeck", bm_deck, mat_deck, root, uv_scale=1.0)
+    export_glb(str(out_path), merge_by_material=False)
+
+
 def main(out_dir: str):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -267,6 +388,8 @@ def main(out_dir: str):
     build_platte_river_rail_bridge(out / "platte-river-rail-bridge.raw.glb")
     # 2. Plattsmouth Missouri River Rail Bridge (512 m, pastM 35521)
     build_plattsmouth_missouri_river_bridge(out / "plattsmouth-missouri-river-bridge.raw.glb")
+    # 2b. Plattsmouth Missouri River Highway Bridge (423 m historic 1929 truss, pastM 35467, lat +75 m)
+    build_plattsmouth_highway_bridge(out / "plattsmouth-highway-bridge.raw.glb")
     # 3. East Nishnabotna River Bridge at Red Oak, IA (146 m, pastM 93150)
     build_river_viaduct_with_truss(
         out / "east-nishnabotna-river-bridge.raw.glb",

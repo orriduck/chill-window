@@ -1170,6 +1170,7 @@ export class StationManager {
   private readonly heroRibbedGlassMat: THREE.MeshStandardNodeMaterial
   private readonly roadMat: THREE.MeshStandardNodeMaterial
   private readonly swissRedMat: THREE.MeshStandardNodeMaterial
+  private readonly amtrakBlueMat: THREE.MeshStandardNodeMaterial
   private readonly sapporoBoardMat: THREE.MeshStandardNodeMaterial
   private readonly sapporoBoardTex: THREE.CanvasTexture | null
   private readonly clockMat: THREE.MeshStandardNodeMaterial
@@ -1452,6 +1453,7 @@ export class StationManager {
       wetRoughMax: 0.18
     })
     this.swissRedMat = new THREE.MeshStandardNodeMaterial({ color: '#c81d25', roughness: 0.36, metalness: 0.14 })
+    this.amtrakBlueMat = new THREE.MeshStandardNodeMaterial({ color: '#0f56a3', roughness: 0.44, metalness: 0.22 })
     this.sapporoBoardTex = createSapporoDepartureBoardTexture()
     this.sapporoBoardMat = new THREE.MeshStandardNodeMaterial({
       color: '#ffffff',
@@ -2136,6 +2138,7 @@ export class StationManager {
       this.ironMat,
       this.roadMat,
       this.swissRedMat,
+      this.amtrakBlueMat,
       this.sapporoBoardMat,
       this.lampBulbMat,
       this.lampHaloMat,
@@ -2605,6 +2608,7 @@ export class StationManager {
       else if (key === 'lamp_glow') bound = this.lampBulbMat
       else if (key === 'safety_tactile') bound = this.heroTactileMat
       else if (key === 'swiss_red') bound = this.swissRedMat
+      else if (key === 'chi_amtrak_blue' || /_amtrak_blue$/.test(key)) bound = this.amtrakBlueMat
       else if (key === 'clock_face') bound = this.clockMat
       else if (key === 'sign_board' || key === 'departure_board') bound = signMat ?? this.ironMat
       else if (/_brick$/.test(key)) {
@@ -2617,7 +2621,7 @@ export class StationManager {
         bound = this.heroLimestoneMat
       } else if (/_(glass|glazing|glass_block)$/.test(key)) {
         bound = this.heroWindowMat
-      } else if (/_bronze$/.test(key)) {
+      } else if (/_(bronze|dark_steel)$/.test(key)) {
         const srcCol = (src as THREE.MeshStandardMaterial | undefined)?.color
         if (srcCol) obj.userData.heroBaseColor = srcCol.clone()
         bound = this.heroIronMat
@@ -3729,6 +3733,7 @@ export class StationManager {
       this.smokeMat,
       this.roadMat,
       this.swissRedMat,
+      this.amtrakBlueMat,
       this.sapporoBoardMat,
       this.clockMat,
       this.arcticPanelMat,

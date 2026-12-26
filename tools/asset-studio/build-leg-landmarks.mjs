@@ -122,6 +122,7 @@ const LEGS = {
     names: [
       'platte-river-rail-bridge',
       'plattsmouth-missouri-river-bridge',
+      'plattsmouth-highway-bridge',
       'east-nishnabotna-river-bridge',
       'west-nodaway-river-bridge',
     ],

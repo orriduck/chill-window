@@ -270,6 +270,8 @@ def main(name, profile, roads):
         w["bed"] = bed = (side < CLEAR_RIGHT_M + half) & (side > -CLEAR_LEFT_M - half) & ~free
         done = covered(along, side, streets, w["bridge"], w["cls"])
         keep &= ~done
+        for p0, p1, s0, s1 in cfg.get("excludeBoxes", []):
+            keep &= ~((along >= p0) & (along <= p1) & (side >= s0) & (side <= s1))
         w.update(pts=p, run=run, node=node, along=along, side=side, keep=keep)
         under_past += [(round(past[i]), w["tunnel"]) for i in under]
         crosses = w["bridge"] and bed.any() and side.min() < 0 < side.max()
