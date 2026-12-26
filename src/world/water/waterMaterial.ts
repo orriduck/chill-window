@@ -208,31 +208,37 @@ const BANK_COVER_M = 9
  * so 3D rolling swells, sunlit wave faces, subsurface crest glow, and wind-streaked whitecaps stay locked together.
  */
 function oceanSwellField(p: Node, clock: Node, windScale: Node): { height: Node; slope: Node; crest: Node; ridge: Node } {
-  // Wave 1: dominant ~42 m rolling swell; Wave 2: ~26 m cross-swell; Wave 3: ~14 m wind chop swell.
-  const th1: Node = p.x.mul(0.125).add(p.y.mul(0.082)).sub(clock.mul(1.52)).toVar()
-  const th2: Node = p.x.mul(0.072).sub(p.y.mul(0.228)).sub(clock.mul(2.05)).toVar()
-  const th3: Node = p.x.mul(-0.31).add(p.y.mul(0.29)).sub(clock.mul(2.85)).toVar()
+  // Four non-orthogonal wave trains with gentle spatial phase wobble so crests break into organic
+  // coastal swells rather than a periodic 2D checkerboard lattice of round peaks.
+  const warp: Node = sin(p.x.mul(0.017).sub(p.y.mul(0.023)).add(clock.mul(0.18))).mul(1.15).toVar()
+  const th1: Node = p.x.mul(0.118).add(p.y.mul(0.074)).add(warp.mul(0.55)).sub(clock.mul(1.42)).toVar()
+  const th2: Node = p.x.mul(0.056).sub(p.y.mul(0.172)).sub(warp.mul(0.45)).sub(clock.mul(1.88)).toVar()
+  const th3: Node = p.x.mul(-0.245).add(p.y.mul(0.195)).add(warp.mul(0.35)).sub(clock.mul(2.45)).toVar()
+  const th4: Node = p.x.mul(0.285).add(p.y.mul(0.135)).sub(clock.mul(2.75)).toVar()
 
-  const a1: Node = float(0.34).mul(windScale).toVar()
-  const a2: Node = float(0.20).mul(windScale).toVar()
-  const a3: Node = float(0.105).mul(windScale).toVar()
+  const a1: Node = float(0.28).mul(windScale).toVar()
+  const a2: Node = float(0.16).mul(windScale).toVar()
+  const a3: Node = float(0.085).mul(windScale).toVar()
+  const a4: Node = float(0.055).mul(windScale).toVar()
 
-  // 2nd-order Stokes elevation: sin(th) + 0.26 * sin(2*th) sculpts steeper crests & broad troughs.
-  const h1: Node = sin(th1).add(sin(th1.mul(2)).mul(0.26)).mul(a1).toVar()
-  const h2: Node = sin(th2).add(sin(th2.mul(2)).mul(0.24)).mul(a2).toVar()
-  const h3: Node = sin(th3).add(sin(th3.mul(2)).mul(0.2)).mul(a3).toVar()
-  const height: Node = h1.add(h2).add(h3).toVar()
+  // 2nd-order Stokes elevation: sin(th) + 0.22 * sin(2*th) sculpts natural ocean swells & broad troughs.
+  const h1: Node = sin(th1).add(sin(th1.mul(2)).mul(0.22)).mul(a1).toVar()
+  const h2: Node = sin(th2).add(sin(th2.mul(2)).mul(0.20)).mul(a2).toVar()
+  const h3: Node = sin(th3).add(sin(th3.mul(2)).mul(0.16)).mul(a3).toVar()
+  const h4: Node = sin(th4).mul(a4).toVar()
+  const height: Node = h1.add(h2).add(h3).add(h4).toVar()
 
-  // Exact analytical derivatives d(height)/dx, d(height)/dz for matching lighting & wave-face glints.
-  const d1: Node = cos(th1).add(cos(th1.mul(2)).mul(0.52)).mul(a1).toVar()
-  const d2: Node = cos(th2).add(cos(th2.mul(2)).mul(0.48)).mul(a2).toVar()
-  const d3: Node = cos(th3).add(cos(th3.mul(2)).mul(0.4)).mul(a3).toVar()
-  const sx: Node = d1.mul(0.125).add(d2.mul(0.072)).add(d3.mul(-0.31)).toVar()
-  const sz: Node = d1.mul(0.082).add(d2.mul(-0.228)).add(d3.mul(0.29)).toVar()
+  // Analytical derivatives d(height)/dx, d(height)/dz for matching lighting & wave-face glints.
+  const d1: Node = cos(th1).add(cos(th1.mul(2)).mul(0.44)).mul(a1).toVar()
+  const d2: Node = cos(th2).add(cos(th2.mul(2)).mul(0.40)).mul(a2).toVar()
+  const d3: Node = cos(th3).add(cos(th3.mul(2)).mul(0.32)).mul(a3).toVar()
+  const d4: Node = cos(th4).mul(a4).toVar()
+  const sx: Node = d1.mul(0.118).add(d2.mul(0.056)).add(d3.mul(-0.245)).add(d4.mul(0.285)).toVar()
+  const sz: Node = d1.mul(0.074).add(d2.mul(-0.172)).add(d3.mul(0.195)).add(d4.mul(0.135)).toVar()
 
-  // Normalized crestness and linear ridge alignment (peaks of dominant swell train).
-  const crest: Node = height.div(windScale.mul(0.56).max(0.1)).toVar()
-  const ridge: Node = smoothstep(0.62, 0.98, sin(th1).mul(0.7).add(sin(th2).mul(0.3))).toVar()
+  // Normalized crestness and irregular swell alignment (avoid sharp lattice hotspots).
+  const crest: Node = height.div(windScale.mul(0.54).max(0.1)).toVar()
+  const ridge: Node = smoothstep(0.55, 0.96, sin(th1).mul(0.6).add(sin(th3).mul(0.25)).add(sin(th4).mul(0.15))).toVar()
   return { height, slope: vec2(sx, sz), crest, ridge }
 }
 
@@ -393,11 +399,11 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
     const capS2 = texture(waveTexture(), capUv2.div(12.5)).rg.sub(0.5).mul(2).toVar()
     const capSlope = capS1.add(capS2).mul(0.036).mul(u.uCapillary).mul(lakeCalm).mul(smoothstep(280, 22, dist)).toVar()
 
-    // Biome 2 (Sea): Rolling 2nd-order Stokes swells — taller macro waves with steepened sunlit faces & dark troughs.
+    // Biome 2 (Sea): Rolling 2nd-order Stokes swells — natural macro waves with sunlit faces & deep troughs.
     const windScale = e.uWind.mul(0.55).add(0.75).toVar()
     const seaSwell = oceanSwellField(p, e.uClock, windScale)
     const seaNormalGain = u.uSwell.mul(swellShoreMask).mul(float(1).sub(e.uFrozen)).toVar()
-    const swellSlope = seaSwell.slope.mul(seaNormalGain).mul(2.15).toVar()
+    const swellSlope = seaSwell.slope.mul(seaNormalGain).mul(1.45).toVar()
 
     // Biome 3 (River): Anisotropic elongated current threads advected downstream along flowDir.
     // Reuses waveTexture() stretched ~4.8x along the flow so rivers show continuous sleek current filaments, not polka dots.
@@ -446,10 +452,11 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
     const skylight = mix(e.uSkyHorizon, e.uSkyZenith, 0.35).mul(mix(float(0.18), float(0.62), day)).toVar()
     const light = skylight.add(e.uSunColor.mul(sunUp).mul(e.uSunDir.y.clamp(0, 1).mul(0.62))).toVar()
     const forward = smoothstep(-0.35, 0.65, view.negate().dot(e.uSunDir)).toVar()
-    // Ocean wave crests get restrained pelagic emerald-teal translucency while troughs stay deep Atlantic navy.
-    const crestLift = smoothstep(0.45, 1.35, seaSwell.crest.add(c.height.mul(0.2))).mul(seaNormalGain).toVar()
-    const troughDark = mix(float(1), mix(float(0.64), float(1.16), smoothstep(-0.9, 0.9, seaSwell.crest)), seaNormalGain.mul(0.9)).toVar()
-    const sss = vec3(0.04, 0.28, 0.32).mul(crestLift).mul(forward.mul(0.7).add(0.3)).mul(sunUp).mul(0.55).toVar()
+    // Subtle backlit pelagic depth sheen on irregular swells (zero bright cyan polka-dot hotspots).
+    const swellBreak = a.height.mul(0.45).add(b.height.mul(0.35)).toVar()
+    const crestLift = smoothstep(0.55, 1.55, seaSwell.crest.add(swellBreak)).mul(seaNormalGain).toVar()
+    const troughDark = mix(float(1), mix(float(0.82), float(1.09), smoothstep(-0.95, 0.95, seaSwell.crest.add(swellBreak.mul(0.4)))), seaNormalGain.mul(0.85)).toVar()
+    const sss = vec3(0.014, 0.068, 0.078).mul(crestLift).mul(smoothstep(0.05, 0.78, forward)).mul(sunUp).mul(0.24).toVar()
     // River longitudinal current ribbons (subtle mineral emerald/olive sheen variation along flowDir)
     const riverRibbon = mix(float(0.84), float(1.22), smoothstep(-0.55, 0.65, riverThread)).toVar()
     const body = u.uBody.mul(light).mul(troughDark).mul(mix(float(1), riverRibbon, riverFlowGain.mul(0.82))).add(sss).toVar()
@@ -499,11 +506,14 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
     const surfMask = smoothstep(0.995, 0.92, shoreNear(xz, float(4)).cover).toVar()
     const surf = runs(1.25, 0.06, 0.18, beat).max(runs(1.25, 0.06, 0.13, fract(beat.add(0.5))).mul(0.75)).mul(smoothstep(0.3, 0.58, along)).mul(lace.mul(0.75).add(0.35)).add(lap.mul(lace.mul(0.6).add(0.45))).mul(surfMask).toVar()
 
-    // Crisp wind-streaked ocean whitecap ribbons riding strictly steep wave peaks (aligned with swell ridges, not round dots).
-    const windStreakUv = vec2(p.x.mul(0.062).add(p.y.mul(0.041)).sub(e.uClock.mul(0.12)), p.y.mul(0.019).sub(p.x.mul(0.028))).toVar()
-    const windStreak = smoothstep(0.42, 0.82, texture(waveTexture(), windStreakUv).b).toVar()
-    const peakMask = smoothstep(0.64, 1.22, seaSwell.crest.add(a.height.mul(0.18))).mul(seaSwell.ridge.mul(0.55).add(0.45)).toVar()
-    const whitecap = peakMask.mul(windStreak.mul(0.75).add(0.25)).mul(lace.mul(0.55).add(0.45)).mul(u.uChop).mul(swellShoreMask).mul(e.uWind.mul(0.65).add(0.58)).mul(smoothstep(680, 100, dist)).mul(0.86).toVar()
+    // Subtle wind-streaked ocean whitecap wisps (strongly anisotropic wind lanes + irregular wave chop, zero polka-dot blobs).
+    const windStreakUv1 = vec2(p.x.mul(0.018).add(p.y.mul(0.011)).sub(e.uClock.mul(0.045)), p.y.mul(0.095).sub(p.x.mul(0.145))).toVar()
+    const windStreakUv2 = vec2(p.x.mul(0.036).add(p.y.mul(0.022)).sub(e.uClock.mul(0.085)).add(0.41), p.y.mul(0.165).sub(p.x.mul(0.245)).sub(0.27)).toVar()
+    const windStreak1 = smoothstep(0.52, 0.88, texture(waveTexture(), windStreakUv1).b).toVar()
+    const windStreak2 = smoothstep(0.48, 0.86, texture(waveTexture(), windStreakUv2).b).toVar()
+    const foamFilaments = windStreak1.mul(windStreak2.mul(0.75).add(0.25)).mul(lace.mul(0.65).add(0.35)).toVar()
+    const peakMask = smoothstep(0.72, 1.48, seaSwell.crest.mul(0.65).add(a.height.mul(0.55)).add(b.height.mul(0.42))).mul(seaSwell.ridge.mul(0.35).add(0.65)).toVar()
+    const whitecap = peakMask.mul(foamFilaments).mul(u.uChop).mul(swellShoreMask).mul(e.uWind.mul(0.65).add(0.42)).mul(smoothstep(560, 75, dist)).mul(0.44).toVar()
 
     // River current-edge foam strictly along shallow banks, rocky shallows, and bridge-pier wakes (zero mid-channel polka dots!).
     const shade = bridgeShade().toVar()

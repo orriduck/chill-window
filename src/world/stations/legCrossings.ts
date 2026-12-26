@@ -102,6 +102,28 @@ function sampleStreet(c: Crossing, at: CrossingPlace): Sample[] {
       out.push({ past, lat, h: b ? mix(a.h, b.h) : a.h, run: b ? mix(a.run, b.run) : a.run, x: w.x - at.anchor.x, z: w.z - at.anchor.z, ux: 0, uz: 0, sideLat: 0, rail: at.railY(past) - at.anchor.y })
     }
   }
+  if (c.kind === 'over' && c.cls < PATH_CLS && out.length >= 5) {
+    // Smooth discrete spline-projection sawtooth kinks on curved-track overbridges (e.g. US-75/I-80 Kennedy),
+    // pinning both endpoints and the track-crossing core (|lat| <= 10 m) so clearances & legRoad joins stay exact.
+    const smoothW = out.map((s, i) => {
+      if (i === 0 || i === out.length - 1) return 0
+      const aLat = Math.abs(s.lat)
+      if (aLat <= 10) return 0
+      return smoothstep(Math.min(1, (aLat - 10) / 14))
+    })
+    for (let pass = 0; pass < 32; pass++) {
+      const nx = out.map((s) => s.x), nz = out.map((s) => s.z)
+      for (let i = 1; i < out.length - 1; i++) {
+        const w = smoothW[i]
+        if (w <= 0) continue
+        const tx = 0.25 * out[i - 1].x + 0.5 * out[i].x + 0.25 * out[i + 1].x
+        const tz = 0.25 * out[i - 1].z + 0.5 * out[i].z + 0.25 * out[i + 1].z
+        nx[i] = out[i].x + (tx - out[i].x) * w
+        nz[i] = out[i].z + (tz - out[i].z) * w
+      }
+      for (let i = 1; i < out.length - 1; i++) { out[i].x = nx[i]; out[i].z = nz[i] }
+    }
+  }
   out.forEach((s, i) => {
     const a = out[Math.max(0, i - 1)], b = out[Math.min(out.length - 1, i + 1)], len = Math.hypot(b.x - a.x, b.z - a.z) || 1
     s.ux = (b.x - a.x) / len
@@ -141,8 +163,48 @@ function rampRetainingWall(acc: Acc, p: [number, number], q: [number, number], y
   quad(acc, [[p[0], f0, p[1]], [q[0], f1, q[1]], [q[0], y1, q[1]], [p[0], y0, p[1]]], [nx, 0, nz], CONCRETE, EDGE_CONCRETE_CODE, [[run0, 0], [run1, 0], [run1, y1 - f1], [run0, y0 - f0]])
 }
 
+/** True when anchor-local `(x, y, z)` lies inside another same-level overbridge deck (e.g. W 158th St / HHP ramp Y-junction). */
+function nearOtherOverDeck(c: Crossing, list: readonly Crossing[], x: number, y: number, z: number, at: CrossingPlace, padM = 1.6): boolean {
+  const { anchor } = at
+  for (const o of list) {
+    if (o === c || o.kind !== 'over' || o.cls >= PATH_CLS) continue
+    const pts = o.points
+    if (pts.length < 2) continue
+    const maxReach = o.halfM + padM
+    for (let i = 1; i < pts.length; i++) {
+      const p0 = pts[i - 1], p1 = pts[i]
+      const w0 = at.world(p0.past, p0.lat), w1 = at.world(p1.past, p1.lat)
+      const ax = w0.x - anchor.x, az = w0.z - anchor.z
+      const bx = w1.x - anchor.x, bz = w1.z - anchor.z
+      const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz
+      const t = len2 > 1e-6 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / len2)) : 0
+      const d = Math.hypot(x - (ax + dx * t), z - (az + dz * t))
+      if (d <= maxReach) {
+        const oy = (at.railY(p0.past + (p1.past - p0.past) * t) - anchor.y) + (p0.h + (p1.h - p0.h) * t) + surfaceLift(o)
+        if (Math.abs(oy - y) < 1.8) return true
+      }
+    }
+  }
+  return false
+}
+
+/** Splits a sample sequence into contiguous runs where `keep(s)` holds (preserving join endpoints for clean breaks). */
+function filterRuns(line: readonly Sample[], keep: (s: Sample) => boolean): Sample[][] {
+  const runs: Sample[][] = []
+  let cur: Sample[] = []
+  for (const s of line) {
+    if (keep(s)) cur.push(s)
+    else {
+      if (cur.length >= 2) runs.push(cur)
+      cur = []
+    }
+  }
+  if (cur.length >= 2) runs.push(cur)
+  return runs
+}
+
 /** The street itself: at its own height on a bridge, under one and on the tracks, elsewhere on the land. */
-function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], at: CrossingPlace): void {
+function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readonly Crossing[], at: CrossingPlace): void {
   const [r0, r1] = [c.points[c.lo].run, c.points[c.hi].run], lift = surfaceLift(c), { anchor } = at
   const isPath = c.cls >= PATH_CLS, code = isPath ? SURF_PLAIN : ROAD_MARK_CODE + c.cls
   const plain = (s: Sample) => c.kind === 'level' && s.lat > -6 && s.lat < at.track2(s.past) + 6
@@ -187,8 +249,8 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], at: Crossing
     let lg = -Infinity, rg = -Infinity
     // On overbridge approach ramps, use a unified deck weight across the carriageway so skewed abutments never twist laterally.
     const own = c.kind === 'over' ? Math.max(ownL, ownR) : Math.min(ownL, ownR)
+    const wx = s.x + anchor.x, wz = s.z + anchor.z
     if (own < 1) {
-      const wx = s.x + anchor.x, wz = s.z + anchor.z
       const lRaw = at.ground(wx + px, wz + pz), rRaw = at.ground(wx - px, wz - pz), mid = at.ground(wx, wz)
       if (mid < at.dryM || Math.min(lRaw, rRaw) === -Infinity) { before = null; prevEdge = null; continue }
       lg = lRaw - anchor.y
@@ -209,6 +271,11 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], at: Crossing
         const targetR = r >= l ? topG : lowG
         left = deckY * own + targetL * (1 - own)
         right = deckY * own + targetR * (1 - own)
+        // Never allow an overbridge approach to sink underneath a rising hillside embankment (e.g. Kennedy I-80).
+        if (Math.abs(s.lat) > BED_RIGHT_M) {
+          left = Math.max(left, targetL)
+          right = Math.max(right, targetR)
+        }
       } else {
         const crown = Math.max(0, mid - (lRaw + rRaw) / 2)
         const maxCap = Math.max(lRaw, mid, rRaw) + 0.15
@@ -216,6 +283,16 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], at: Crossing
         const baseR = Math.min(maxCap, rRaw + crown) + lift - anchor.y
         left = left * ownL + baseL * (1 - ownL)
         right = right * ownR + baseR * (1 - ownR)
+      }
+    } else if (c.kind === 'over' && Math.abs(s.lat) > BED_RIGHT_M) {
+      // Keep overbridge abutment ends cleanly above rising hillside ground so terrain never slices/chops a deck end.
+      const lRaw = at.ground(wx + px, wz + pz), rRaw = at.ground(wx - px, wz - pz), mid = at.ground(wx, wz)
+      if (Number.isFinite(mid) && Number.isFinite(lRaw) && Number.isFinite(rRaw)) {
+        const topG = Math.max(lRaw, mid, rRaw) + lift - anchor.y
+        if (topG > deckY && topG - deckY < 4.5) {
+          left = Math.max(left, topG)
+          right = Math.max(right, topG)
+        }
       }
     }
     if (c.kind === 'level') {
@@ -244,11 +321,16 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], at: Crossing
     }
     if (wantHw) {
       const elevated = own >= 0.98
+      const lx = s.x + px, lz = s.z + pz, rx = s.x - px, rz = s.z - pz
+      const sharedL = elevated && nearOtherOverDeck(c, list, lx + s.uz * 0.5, left, lz - s.ux * 0.5, at, 1.4)
+      const sharedR = elevated && nearOtherOverDeck(c, list, rx - s.uz * 0.5, right, rz + s.ux * 0.5, at, 1.4)
       hwSamples.push({
-        lx: s.x + px, ly: left, lz: s.z + pz,
-        rx: s.x - px, ry: right, rz: s.z - pz,
+        lx, ly: left, lz,
+        rx, ry: right, rz,
         lg, rg,
         elevated,
+        sharedL,
+        sharedR,
         approach: !elevated,
         cls: c.cls,
         oneway: c.oneway,
@@ -321,7 +403,7 @@ function holdDeckHeight(c: Crossing, line: Sample[]): void {
 }
 
 /** A bridge over the line: deck, parapets, a screen over the wires, abutments with wing walls, piers beside the tracks, stairs. */
-function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], at: CrossingPlace): void {
+function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], list: readonly Crossing[], at: CrossingPlace): void {
   const isPath = c.cls >= PATH_CLS, up = c.points[c.hi].lat > c.points[c.lo].lat, lift = surfaceLift(c)
   const [r0, r1] = [c.points[c.lo].run, c.points[c.hi].run], line = all.filter((s) => s.run >= r0 - 0.01 && s.run <= r1 + 0.01)
   if (line.length < 2) return
@@ -332,15 +414,21 @@ function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], at: CrossingPl
   const abutCol = at.steelBridges ? GRANITE : CONCRETE
   const abutCode = at.steelBridges ? EDGE_STONE_CODE : EDGE_CONCRETE_CODE
   const t2 = at.track2(line[Math.floor(line.length / 2)].past), overWires = c.piers ? line : line.filter((s) => s.lat > -4.5 && s.lat < t2 + 4.5)
-  const openWaterEnd = (endIdx: 0 | 1): boolean => {
+  const openViaductEnd = (endIdx: 0 | 1): boolean => {
     const atBoundary = endIdx === 0 ? c.lo === 0 : c.hi === c.points.length - 1
     if (!atBoundary) return false
     const s = endIdx === 0 ? line[0] : line[line.length - 1]
     const gy = ground(s, 0)
-    return Number.isFinite(gy) && gy + at.anchor.y < at.dryM
+    // Open boundary over water OR still > 2.5 m aloft handing off to a continuing legRoads bridge deck: never cap with a stone abutment or wing wall.
+    return !Number.isFinite(gy) || gy + at.anchor.y < at.dryM || top(s) - gy > 2.5
   }
-  const waterEnd: readonly [boolean, boolean] = [openWaterEnd(0), openWaterEnd(1)]
-  const hasJerseyBarriers = Boolean(at.furniture && !isPath && c.cls <= 1)
+  const joinedOverEnd = (endIdx: 0 | 1): boolean => {
+    if (isPath) return false
+    const s = endIdx === 0 ? line[0] : line[line.length - 1]
+    return nearOtherOverDeck(c, list, s.x, top(s), s.z, at, 1.8)
+  }
+  const waterEnd: readonly [boolean, boolean] = [openViaductEnd(0) || joinedOverEnd(0), openViaductEnd(1) || joinedOverEnd(1)]
+  const hasJerseyBarriers = Boolean(at.furniture && !isPath && (c.cls <= 1 || (c.cls === 5 && c.oneway)))
   strip(acc, line, (s) => [-edge[1].out, top(s) - depth], (s) => [edge[0].out, top(s) - depth], [0, -1], steelDeck ? SOFFIT_STEEL : SOFFIT, SURF_PLAIN)
   for (const { f, out, walk, ends: [e0, e1] } of edge) {
     const kerb = (s: Sample) => top(s) + KERB_M, inner = out - 0.3
@@ -357,19 +445,27 @@ function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], at: CrossingPl
         const gy = ground(s, f * out)
         return Number.isFinite(gy) ? Math.min(top(s) - 0.2, gy - 0.4) : top(s) - depth - 1.5
       }
-      if (i === 0 && steelDeck) {
-        strip(acc, w, (s) => [f * out, foot(s)], (s) => [f * out, top(s)], [f, 0], STEEL_GIRDER, EDGE_RIB_CODE)
-        strip(acc, w, (s) => [f * out, top(s)], (s) => [f * out, kerb(s)], [f, 0], FASCIA, EDGE_CONCRETE_CODE)
-      } else {
-        strip(acc, w, (s) => [f * out, foot(s)], (s) => [f * out, kerb(s)], [f, 0], i === 0 ? FASCIA : abutCol, i === 0 ? EDGE_CONCRETE_CODE : abutCode)
+      // Keep the merge mouth open where another same-level overbridge deck joins this edge (zero T-bone parapet wall),
+      // while preserving the continuous outer parapet on the opposite side of a Y-junction.
+      const runs = (!isPath && i === 0)
+        ? filterRuns(w, (s) => !nearOtherOverDeck(c, list, s.x + s.uz * f * (out + 0.15), top(s), s.z - s.ux * f * (out + 0.15), at, 0.55))
+        : [w]
+      for (const seg of runs) {
+        if (i === 0 && steelDeck) {
+          strip(acc, seg, (s) => [f * out, foot(s)], (s) => [f * out, top(s)], [f, 0], STEEL_GIRDER, EDGE_RIB_CODE)
+          strip(acc, seg, (s) => [f * out, top(s)], (s) => [f * out, kerb(s)], [f, 0], FASCIA, EDGE_CONCRETE_CODE)
+        } else {
+          strip(acc, seg, (s) => [f * out, foot(s)], (s) => [f * out, kerb(s)], [f, 0], i === 0 ? FASCIA : abutCol, i === 0 ? EDGE_CONCRETE_CODE : abutCode)
+        }
+        strip(acc, seg, (s) => [f * out, kerb(s)], (s) => [f * inner, kerb(s)], [0, 1], CAP, SURF_PLAIN)
+        strip(acc, seg, (s) => [f * inner, top(s)], (s) => [f * inner, kerb(s)], [-f, 0], FASCIA, SURF_PLAIN)
+        strip(acc, seg, (s) => [f * (c.halfM - 0.05), top(s) + (walk ? 0.12 : 0.01)], (s) => [f * inner, top(s) + (walk ? 0.12 : 0.01)], [0, 1], CONCRETE, SURF_PLAIN)
+        if (walk) strip(acc, seg, (s) => [f * (c.halfM - 0.05), top(s)], (s) => [f * (c.halfM - 0.05), top(s) + 0.12], [-f, 0], CAP, SURF_PLAIN)
+        if (!hasJerseyBarriers) railing(acc, seg, f * (out - 0.15), kerb)
       }
-      strip(acc, w, (s) => [f * out, kerb(s)], (s) => [f * inner, kerb(s)], [0, 1], CAP, SURF_PLAIN)
-      strip(acc, w, (s) => [f * inner, top(s)], (s) => [f * inner, kerb(s)], [-f, 0], FASCIA, SURF_PLAIN)
-      strip(acc, w, (s) => [f * (c.halfM - 0.05), top(s) + (walk ? 0.12 : 0.01)], (s) => [f * inner, top(s) + (walk ? 0.12 : 0.01)], [0, 1], CONCRETE, SURF_PLAIN)
-      if (walk) strip(acc, w, (s) => [f * (c.halfM - 0.05), top(s)], (s) => [f * (c.halfM - 0.05), top(s) + 0.12], [-f, 0], CAP, SURF_PLAIN)
-      if (!hasJerseyBarriers || i > 0) railing(acc, w, f * (out - 0.15), kerb)
     })
-    if (at.electrified !== false && overWires.length > 1) bothFaces(acc, overWires, f * (out - 0.12), (s) => kerb(s), (s) => kerb(s) + 1.7, SCREEN)
+    // European electrified lines keep wire-protection screens over catenary; US overbridges use continuous unified parapets/Jersey barriers without mid-span concrete slab stubs.
+    if (at.electrified !== false && !at.steelBridges && overWires.length > 1) bothFaces(acc, overWires, f * (out - 0.12), (s) => kerb(s), (s) => kerb(s) + 1.7, SCREEN)
   }
   const shift = (edge[0].out - edge[1].out) / 2, wide = (edge[0].out + edge[1].out) / 2
   const supports: number[] = [r0]
@@ -693,13 +789,13 @@ export function buildCrossing(acc: Acc, c: Crossing, list: readonly Crossing[], 
   const line = sampleStreet(c, at)
   if (c.kind === 'over') holdDeckHeight(c, line)
   if (c.low) {
-    paveStreet(acc, c, line.filter((s) => s.lat * c.low! > 9), at)
+    paveStreet(acc, c, line.filter((s) => s.lat * c.low! > 9), list, at)
     footMouth(acc, c, c.low, at)
     return
   }
   if (c.kind === 'water') buildWater(c, line, at)
-  else paveStreet(acc, c, line, at)
-  if (c.kind === 'over') buildDeck(acc, c, line, at)
+  else paveStreet(acc, c, line, list, at)
+  if (c.kind === 'over') buildDeck(acc, c, line, list, at)
   if (c.kind === 'level') buildLevel(acc, c, line, at)
   if (c.kind === 'under' || c.kind === 'water') {
     const shared = list.filter((o) => o !== c && sameBridge(o, c))
