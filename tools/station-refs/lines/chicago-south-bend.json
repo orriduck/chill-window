@@ -1,0 +1,89 @@
+{
+  "from": "chicago-union",
+  "to": "south-bend",
+  "legM": 135005,
+  "startLiftM": 176.6589,
+  "epsg": 32616,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "chicago-union",
+    "source": "terrarium",
+    "maxGrade": 10,
+    "via": [
+      [41.8499527, -87.6367855],
+      [41.7847443, -87.6350864],
+      [41.7539137, -87.5907884],
+      [41.7181708, -87.5410297],
+      [41.6877652, -87.501756],
+      [41.6423418, -87.429702],
+      [41.605351, -87.3104686],
+      [41.6170696, -87.1112354],
+      [41.5997508, -86.895588],
+      [41.6081252, -86.733241],
+      [41.7076616, -86.5480512],
+      [41.6779866, -86.2875582]
+    ]
+  },
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "OpenStreetMap Lake Shore Limited / NS Chicago Line (Chicago Union to South Bend)",
+    "reachM": 135005,
+    "kitCoverM": 0,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 250
+  },
+  "arrive": {
+    "surveyM": 135005,
+    "fitM": [10000, 125000],
+    "easeOutM": 0
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 1600,
+    "toM": 133400,
+    "box": [440000, 4595000, 566000, 4642000],
+    "stepM": 100
+  },
+  "towns": {
+    "fromM": 2000,
+    "toM": 133000,
+    "farLeftM": 850,
+    "farRightM": 850,
+    "buildingTags": true,
+    "looks": [[0, "new_england"]],
+    "riversFromM": 2000,
+    "riversToM": 132400,
+    "rivers": {
+      "South Branch Chicago River": 68.0,
+      "Calumet River": 84.0,
+      "Grand Calumet River": 36.0,
+      "Little Calumet River": 28.0,
+      "Salt Creek": 18.0,
+      "Trail Creek": 22.0
+    }
+  },
+  "crossings": {
+    "source": "terrarium",
+    "groundCredit": "AWS Terrain Tiles, relative relief only",
+    "over": [[2100, 132400]],
+    "under": [[2100, 132400]],
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 2000,
+    "toM": 133000,
+    "widths": "mapped",
+    "tracksM": 150,
+    "skipDriveways": true,
+    "reachM": [[0, 500], [133000, 500]]
+  }
+}

@@ -28,7 +28,7 @@ describe('Shuttle between the open stations', () => {
     expect(day.movedM).toBeGreaterThan(1_500_000)
     expect(calls).toEqual(['new-haven-union', 'providence', 'boston-south', 'portland-me', 'freeport', 'brunswick', 'freeport', 'portland-me', 'boston-south', 'providence', 'new-haven-union', 'new-york-penn', 'poughkeepsie', 'albany-rensselaer'])
     advanceMotionInBackground(motion, 24 * 3600, id => calls.push(id))
-    expect(calls.slice(14, 21)).toEqual(['syracuse', 'rochester', 'buffalo-depew', 'erie', 'cleveland', 'toledo', 'south-bend'])
+    expect(calls.slice(14, 22)).toEqual(['syracuse', 'rochester', 'buffalo-depew', 'erie', 'cleveland', 'toledo', 'south-bend', 'chicago-union'])
   })
 
   it('goes on the same way when a ride back is loaded again', () => {

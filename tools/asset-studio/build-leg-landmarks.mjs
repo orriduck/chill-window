@@ -93,6 +93,14 @@ const LEGS = {
       'tiffin-river-bridge-stryker',
     ],
   },
+  'chicago-south-bend': {
+    script: 'tools/asset-studio/blender/landmarks/chicago_south_bend_landmarks.py',
+    names: [
+      'south-branch-chicago-river-bridge',
+      'englewood-corridor-viaduct',
+      'calumet-river-lift-bridge',
+    ],
+  },
 }
 const spec = LEGS[leg]
 if (!spec) throw new Error(`Unknown leg: ${leg}`)

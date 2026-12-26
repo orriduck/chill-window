@@ -3,6 +3,7 @@
   "aktau-port": [["step",-229,-41],["hole",-224,-41]],
   "basel-sbb": [["hole",313,-87],["hole",563,-98]],
   "belgrade-centar": [["hole",-333,-17],["hole",168,-9],["hole",210,-48]],
+  "chicago-union": [["step",1033,90],["step",1038,115],["hole",981,107],["hole",1138,138],["hole",928,116],["in the ground",618,49],["in the ground",650,49],["in the ground",678,51],["in the ground",722,61]],
   "edirne": [["hole",-368,-21]],
   "eskisehir": [["hole",-342,-12]],
   "innsbruck-hbf": [["step",-1045,389],["step",-1248,1155],["step",-347,-7],["step",-515,-54],["step",-1013,485],["step",-1012,458],["step",127,-56],["hole",-373,-9],["in the ground",-802,-194]],

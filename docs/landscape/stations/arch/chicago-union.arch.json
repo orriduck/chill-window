@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "id": "chicago-union",
+  "name": "Chicago Union Station",
+  "tier": "tier1-landmark",
+  "layout": "through",
+  "routeStationNumber": 150,
+  "travelBearingDeg": 357.7,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 14,
+  "realPlatformCount": 8,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "concrete",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformHeightRealM": 0.2,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -156,
+    "alongMaxM": 170,
+    "leftMinM": 1.65,
+    "leftMaxM": 56
+  },
+  "excludeBoxes": [
+    {
+      "name": "union_station_headhouse",
+      "alongMin": -62,
+      "alongMax": 62,
+      "leftMin": 12,
+      "leftMax": 56
+    },
+    {
+      "name": "platform0",
+      "alongMin": -156,
+      "alongMax": 170,
+      "leftMin": 1.65,
+      "leftMax": 8.4
+    }
+  ],
+  "headhouse": {
+    "osmId": "way/203442440",
+    "architect": "Graham, Anderson, Probst & White (1925)",
+    "inceptionYear": 1925,
+    "style": "1925 monumental Beaux-Arts Indiana Bedford limestone terminal with towering Corinthian colonnade, carved entablature frieze, stepped 8-story attic office wings with recessed bronze-framed window bays, raised barrel-vaulted Great Hall clerestory skylight, dark-steel Amtrak concourse canopy, concrete platform with yellow tactile edge, and backlit Chicago Union Station hanging signage",
+    "plinthDepthM": -2.4,
+    "eaveM": 18.8,
+    "roofTopM": 34.0,
+    "greatHallTopM": 38.5
+  },
+  "signageAndFurniture": {
+    "operator": "Amtrak",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Chicago_(ILL)_Union_Station_1925,_South_Canal_St._(4788473859).jpg",
+    "signPhotoRefSecondary": "https://commons.wikimedia.org/wiki/File:Chicago_-_Union_Station_(6250580549).jpg",
+    "platformPhotoRef": "https://commons.wikimedia.org/wiki/File:20160904_04_Metra_@_Union_Station_(38370868876).jpg",
+    "signStyle": "amtrak-nec",
+    "trackLabels": [
+      "Track 1",
+      "Track 2"
+    ],
+    "verified": "photo"
+  }
+}
