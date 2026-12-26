@@ -1227,8 +1227,10 @@ export function formatPass1Report(report) {
   lines.push(
     '',
     '## Visual Capture Checklist',
-    `- Capture **4-quadrant close-ups** of every \`cls <= 1\` highway overpass/interchange (${hwyCount} merged window(s) on this leg) AND **1–2 dense town/station road intersections** (missing ramps, twisted decks, floating guardrails, broken curbs, buried signal poles).`,
-    '- Capture **moving `INTERIOR` / seated `WINDOW` progression** (not static exterior stills only) through **dep/arr 2-min windows**, **every landmark bridge**, and **`cls <= 1` highway crossings** — checking pop-ins, window shadows/spills, eye-height clipping/floating, and smooth motion.'
+    '- **Real-world reference BEFORE fixing:** verify satellite/aerial layout and photo references (flat traffic circle vs grade-separated deck vs retaining wall) before editing or rebaking any road, highway, bridgehead, ramp, or interchange — never patch blind from `suspects` counts alone.',
+    `- **Dual angles for interchanges & bridgeheads:** capture BOTH **(a) a bird's-eye top-down overview** (ramp/deck connectivity) AND **(b) a tight road-level close-up** for every \`cls <= 1\` highway overpass/interchange (${hwyCount} merged window(s) on this leg), traffic circle, or bridge approach touched, plus **1–2 dense town/station road intersections** (missing ramps, twisted decks, floating guardrails, broken curbs, buried signal poles).`,
+    '- Capture **moving `INTERIOR` / seated `WINDOW` progression** (not static exterior stills only) through **dep/arr 2-min windows**, **every landmark bridge**, and **`cls <= 1` highway crossings** — checking pop-ins, window shadows/spills, eye-height clipping/floating, and smooth motion.',
+    '- **NO "better than before" PASS:** improvement over a prior screenshot never passes review. Any visible **stub road plunging into a wall, kinked/floating guardrail, colliding/stacked masonry retaining walls, hollow tented deck, or unnatural roller-coaster hump** is an automatic **FAIL**, even if pre-existing or `suspects` counts dropped.'
   )
 
   if (report.failures.length > 0) {
