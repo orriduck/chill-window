@@ -146,6 +146,12 @@ export const App: React.FC = () => {
 
   const closeDrawer = useCallback(() => setActiveDrawer('none'), [setActiveDrawer])
 
+  const lastStreamingLabel = useRef('')
+  const isStreaming = Boolean(streamingStatus?.active)
+  if (isStreaming && streamingStatus?.label) {
+    lastStreamingLabel.current = streamingStatus.label
+  }
+
   const [entered, setEntered] = useState(false)
   const [showLoadingCurtain, setShowLoadingCurtain] = useState(true)
   const [jumpCurtain, setJumpCurtain] = useState<JumpLoading | null>(null)
@@ -313,42 +319,41 @@ export const App: React.FC = () => {
             </div>
           )}
 
-          {/* Top-left minimal monochrome streaming loader — strictly visible while station/scenery assets load */}
-          {streamingStatus?.active && (
-            <div
-              className="streaming-loader"
-              role="status"
-              aria-live="polite"
-              data-testid="streaming-loader"
+          {/* Top-left flush streaming loader — fades in/out while station/scenery assets load */}
+          <div
+            className={`streaming-loader${isStreaming ? ' is-visible' : ''}`}
+            role="status"
+            aria-live="polite"
+            aria-hidden={!isStreaming}
+            data-testid="streaming-loader"
+          >
+            <svg
+              className="streaming-loader-ring"
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              aria-hidden="true"
             >
-              <svg
-                className="streaming-loader-ring"
-                width="16"
-                height="16"
-                viewBox="0 0 16 16"
-                aria-hidden="true"
-              >
-                <circle
-                  cx="8"
-                  cy="8"
-                  r="5.5"
-                  fill="none"
-                  stroke="rgba(244, 244, 240, 0.20)"
-                  strokeWidth="2.1"
-                />
-                <path
-                  d="M8 2.5 A5.5 5.5 0 0 1 13.5 8"
-                  fill="none"
-                  stroke="var(--signal-amber)"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                />
-              </svg>
-              <span className="streaming-loader-label">
-                {streamingStatus.label}
-              </span>
-            </div>
-          )}
+              <circle
+                cx="8"
+                cy="8"
+                r="5.5"
+                fill="none"
+                stroke="rgba(244, 244, 240, 0.20)"
+                strokeWidth="2.1"
+              />
+              <path
+                d="M8 2.5 A5.5 5.5 0 0 1 13.5 8"
+                fill="none"
+                stroke="var(--signal-amber)"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+              />
+            </svg>
+            <span className="streaming-loader-label">
+              {isStreaming ? streamingStatus?.label : lastStreamingLabel.current}
+            </span>
+          </div>
 
           <div
             className="hud-edge-scrim hud-edge-scrim-bottom"
