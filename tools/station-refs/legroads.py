@@ -278,7 +278,7 @@ def main(name, profile, roads):
                 pick = part[simplify(p[part])]
                 head = w["cls"] + (ONEWAY if w["oneway"] else 0) + (JUNCTION if plain[(i + j) // 2] else 0) + (BRIDGE if w["bridge"] else 0)
                 if w["own"]:
-                    head += OWN_WIDTH + (round(w["own"] / WIDTH_UNIT_M) << 8)
+                    head += OWN_WIDTH + (min(255, round(w["own"] / WIDTH_UNIT_M)) << 8)
                 rows.append((head, [(round(w["along"][q] / UNIT_M), round(w["side"][q] / UNIT_M)) for q in pick]))
             km += (run[b - 1] - run[a]) / 1000
 

@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "id": "cleveland",
+  "name": "Cleveland",
+  "tier": "tier1-landmark",
+  "layout": "through",
+  "routeStationNumber": 153,
+  "travelBearingDeg": 58.6,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 4,
+  "realPlatformCount": 1,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "concrete",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformHeightRealM": 0.45,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -156,
+    "alongMaxM": 170,
+    "leftMinM": 1.65,
+    "leftMaxM": 58
+  },
+  "excludeBoxes": [
+    {
+      "name": "lakefront_headhouse",
+      "alongMin": -26,
+      "alongMax": 26,
+      "leftMin": 25,
+      "leftMax": 58
+    },
+    {
+      "name": "platform0",
+      "alongMin": -156,
+      "alongMax": 170,
+      "leftMin": 1.65,
+      "leftMax": 8.4
+    }
+  ],
+  "headhouse": {
+    "osmId": "way/131429481",
+    "architect": "Amtrak Lakefront Modernist Depot (1975/1977)",
+    "inceptionYear": 1977,
+    "style": "1977 single-story Modernist reddish-brown split-face masonry Amtrak terminal with vibrant royal-blue metal parapet fascia, central sawtooth roof skylight monitor, exposed white steel space-frame truss porte-cochere on cylindrical concrete columns, blue-trimmed covered trackside walkway, concrete platform with globe lamp posts, and Amtrak boarding canopy",
+    "plinthDepthM": -2.4,
+    "eaveM": 5.15,
+    "roofTopM": 5.65,
+    "skylightMonitorTopM": 6.85
+  },
+  "signageAndFurniture": {
+    "operator": "Amtrak",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Cleveland_Lakefront_Amtrak.jpg",
+    "signStyle": "amtrak-nec",
+    "trackLabels": [
+      "Track 1",
+      "Track 2"
+    ],
+    "verified": "photo"
+  }
+}

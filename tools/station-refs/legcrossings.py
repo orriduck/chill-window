@@ -159,7 +159,8 @@ def trace(line, roads, water):
     streams = []
     for tags, ll in read(water):
         p = np.column_stack(to_map(ll[:, 0], ll[:, 1]))
-        if np.hypot(*(coarse - p[len(p) // 2]).T).min() > 8000:
+        step = max(1, len(p) // 20)
+        if min(np.hypot(*(coarse - pt).T).min() for pt in p[::step]) > 8000:
             continue
         half = float(tags["width"]) / 2 if tags.get("width", "").replace(".", "", 1).isdigit() else WATER_HALF_M[tags["waterway"]]
         if cfg.get("mappedRiverBridges"):

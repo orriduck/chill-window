@@ -49,6 +49,25 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     landmarks: () => import('./buffalo-rochester/landmarks').then((m) => m.LANDMARKS)
   },
   {
+    id: 'cleveland-erie',
+    from: 'cleveland',
+    to: 'erie',
+    openSide: 0,
+    leadM: 0,
+    legM: 152302,
+    startLiftM: 175.3131,
+    loadProfile: () => import('./cleveland-erie/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    arrive: { surveyM: 152302, fitM: [12000,138000], easeOutM: 0 },
+    scapeToM: 150700,
+    loadScape: () => import('./cleveland-erie/scape').then((m) => ({ ...m.SCAPE, lakes: [[1600,150700,-4.7]] })),
+    loadCrossings: () => import('./cleveland-erie/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./cleveland-erie/rivers').then((m) => m.RIVERS),
+    towns: () => import('./cleveland-erie/towns').then((m) => m.TOWNS),
+    looks: [[0,"new_england"]],
+    roads: () => import('./cleveland-erie/roads').then((m) => m.ROADS),
+    landmarks: () => import('./cleveland-erie/landmarks').then((m) => m.LANDMARKS)
+  },
+  {
     id: 'erie-buffalo',
     from: 'erie',
     to: 'buffalo-depew',

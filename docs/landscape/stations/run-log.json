@@ -2557,16 +2557,16 @@
    "endpoint": "geofabrik:us/ohio",
    "method": "name-match",
    "offsetFromTableM": 721,
-   "buildings": 997,
+   "buildings": 1011,
    "rings": {
-    "A": 45,
-    "B": 952,
-    "C": 20517,
+    "A": 44,
+    "B": 967,
+    "C": 20737,
     "D": 16
    },
-   "committedBytes": 367755,
-   "bytes": 310422,
-   "png": 31275
+   "committedBytes": 407493,
+   "bytes": 349315,
+   "png": 31951
   },
   "portland-union": {
    "ok": false,
@@ -3270,6 +3270,16 @@
    "wikidata": "ok",
    "commons": "ok",
    "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "ok",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "cleveland": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "ok",
    "mapillary": "needs-token",
    "kartaview": "ok",
    "sketchfab": "ok",

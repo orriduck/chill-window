@@ -106,6 +106,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'photo',
     note: 'ÖBB blue board with thin horizontal white divider, centered "Salzburg Hbf." and lower "← Südtiroler Platz" + Bahnsteig 4/5.'
   },
+  cleveland: {
+    id: 'cleveland',
+    style: 'amtrak-nec',
+    primary: 'Cleveland, OH',
+    secondary: 'LAKEFRONT STATION · AMTRAK',
+    trackTag: 'TRACK 1 / 2',
+    wayfinding: 'LAKE SHORE LIMITED',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Cleveland_Lakefront_Amtrak.jpg',
+    verified: 'photo',
+    note: 'Amtrak royal-blue/white "Cleveland, OH" nameplate with Amtrak travelmark badge for 1977 Lakefront Station.'
+  },
   erie: {
     id: 'erie',
     style: 'amtrak-nec',

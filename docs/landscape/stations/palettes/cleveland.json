@@ -1,0 +1,257 @@
+{
+ "id": "cleveland",
+ "generated": "2026-12-25",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#99897b",
+   "share": 0.157
+  },
+  {
+   "hex": "#737578",
+   "share": 0.156
+  },
+  {
+   "hex": "#aaa29a",
+   "share": 0.155
+  },
+  {
+   "hex": "#c4bcb5",
+   "share": 0.146
+  },
+  {
+   "hex": "#e5d3c0",
+   "share": 0.125
+  },
+  {
+   "hex": "#88624b",
+   "share": 0.089
+  },
+  {
+   "hex": "#f5f0eb",
+   "share": 0.06
+  },
+  {
+   "hex": "#dfa476",
+   "share": 0.057
+  },
+  {
+   "hex": "#91a9d3",
+   "share": 0.054
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#565759",
+   "share": 0.144
+  },
+  {
+   "hex": "#99897b",
+   "share": 0.109
+  },
+  {
+   "hex": "#737578",
+   "share": 0.107
+  },
+  {
+   "hex": "#aaa29a",
+   "share": 0.107
+  },
+  {
+   "hex": "#38373b",
+   "share": 0.104
+  },
+  {
+   "hex": "#c4bcb5",
+   "share": 0.1
+  },
+  {
+   "hex": "#e5d3c0",
+   "share": 0.087
+  },
+  {
+   "hex": "#88624b",
+   "share": 0.062
+  },
+  {
+   "hex": "#f5f0eb",
+   "share": 0.041
+  },
+  {
+   "hex": "#dfa476",
+   "share": 0.039
+  },
+  {
+   "hex": "#91a9d3",
+   "share": 0.037
+  },
+  {
+   "hex": "#4e0d0a",
+   "share": 0.029
+  },
+  {
+   "hex": "#2964a3",
+   "share": 0.019
+  },
+  {
+   "hex": "#cb2023",
+   "share": 0.014
+  }
+ ],
+ "sources": [
+  {
+   "title": "Cleveland Amtrak.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Amtrak.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Hillrhpc"
+  },
+  {
+   "title": "Cleveland August 2015 10 (Cleveland Lakefront Station).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_August_2015_10_(Cleveland_Lakefront_Station).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Michael Barera"
+  },
+  {
+   "title": "FirstEnergy Stadium (8395621289).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:FirstEnergy_Stadium_(8395621289).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "exterior",
+   "author": "Erik Drost"
+  },
+  {
+   "title": "Cleveland Memorial Shoreway.png",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Memorial_Shoreway.png",
+   "licence": "CC BY-SA 4.0",
+   "shows": "exterior",
+   "author": "Cards84664"
+  },
+  {
+   "title": "Cleveland Lakefront Amtrak.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Lakefront_Amtrak.jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "exterior",
+   "author": "Ted Eytan"
+  },
+  {
+   "title": "Cleveland Amtrak 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Amtrak_1.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Hillrhpc"
+  },
+  {
+   "title": "ClevelandMall.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:ClevelandMall.jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "skyline",
+   "author": "Lisa Chamberlain from East Village, NYC"
+  },
+  {
+   "title": "Cleveland August 2015 11 (Cleveland Convention Center).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_August_2015_11_(Cleveland_Convention_Center).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Michael Barera"
+  },
+  {
+   "title": "Cleveland August 2015 12 (downtown).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_August_2015_12_(downtown).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Michael Barera"
+  },
+  {
+   "title": "Cleveland August 2015 11 (Cleveland Convention Center) (cropped).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_August_2015_11_(Cleveland_Convention_Center)_(cropped).jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "area",
+   "author": "Michael Barera"
+  },
+  {
+   "title": "FirstEnergy Stadium Fireworks (51629382248).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:FirstEnergy_Stadium_Fireworks_(51629382248).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "area",
+   "author": "Erik Drost"
+  },
+  {
+   "title": "Cleveland Hotel Construction (14129757178).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Hotel_Construction_(14129757178).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "skyline",
+   "author": "Erik Drost"
+  },
+  {
+   "title": "Cleveland Skyline from the Mall.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Skyline_from_the_Mall.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "skyline",
+   "author": "Kevin Payravi"
+  },
+  {
+   "title": "Cleveland Skyline (28318959836).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Skyline_(28318959836).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "skyline",
+   "author": "Erik Drost"
+  },
+  {
+   "title": "Grafitti outside of Cleveland Browns Stadium - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Grafitti_outside_of_Cleveland_Browns_Stadium_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "kegger"
+  },
+  {
+   "title": "Cleveland Skyline (27456204850).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Skyline_(27456204850).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "skyline",
+   "author": "Erik Drost"
+  },
+  {
+   "title": "Cleveland Hilton.png",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Hilton.png",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Cards84664"
+  },
+  {
+   "title": "2025 Pride in the CLE, Cleveland, Ohio-21.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2025_Pride_in_the_CLE,_Cleveland,_Ohio-21.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "street",
+   "author": "Erik Drost"
+  },
+  {
+   "title": "2025 Pride in the CLE, Cleveland, Ohio-19.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2025_Pride_in_the_CLE,_Cleveland,_Ohio-19.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "street",
+   "author": "Erik Drost"
+  },
+  {
+   "title": "2025 Pride in the CLE, Cleveland, Ohio-20.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2025_Pride_in_the_CLE,_Cleveland,_Ohio-20.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "street",
+   "author": "Erik Drost"
+  },
+  {
+   "title": "2025 Pride in the CLE, Cleveland, Ohio-28.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2025_Pride_in_the_CLE,_Cleveland,_Ohio-28.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "street",
+   "author": "Erik Drost"
+  },
+  {
+   "title": "Cleveland Lunar Eclipse (52088982445).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Cleveland_Lunar_Eclipse_(52088982445).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "landmark",
+   "author": "Erik Drost"
+  }
+ ]
+}

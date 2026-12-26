@@ -401,7 +401,7 @@ export class TrackNetwork {
         out[side] = [t, y]
         continue
       }
-      const crossPad = signed <= 0 && Math.abs(dy) < 0.05 && this.rank[track] < this.rank[h.track] ? 0.14 : 0
+      const crossPad = signed <= 0 && Math.abs(dy) < 0.05 && this.rank[track] < this.rank[h.track] ? BALLAST_TROUGH_HALF_M : 0
       const t = Math.max(crossPad, (d * h.cos) / (1 + h.cos)), gap = 2 * (t - BALLAST_SHOULDER_OUT_M)
       if (gap >= OPEN_M || t >= best[side]) continue
       best[side] = t

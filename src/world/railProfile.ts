@@ -51,6 +51,11 @@ export const measuredLegM = (from: string, to: string): number | null => MEASURE
 /** A through station whose own legs have a measured height near the stop only. */
 export const isMeasuredStop = (stationId: string): boolean => MEASURED_STOPS.some((m) => m.id === stationId)
 
+/** True when a measured open line (`legScape`) runs on the `along` side of `stationId` (`along >= 0`: departing `from`, `along < 0`: arriving `to`). */
+export const hasMeasuredSide = (stationId: string, along: number): boolean =>
+  stationId !== 'boston-south' &&
+  MEASURED_LINES.some((l) => (along >= 0 ? l.from === stationId : l.to === stationId) && Boolean(l.scape || l.loadScape))
+
 /** Side with the open view on the surveyed line beside a station: the one that arrives at negative distances, else the one that departs. */
 export function openSideAt(stationId: string, along: number): -1 | 1 | 0 {
   return (MEASURED_STOPS.find((m) => m.id === stationId) ?? MEASURED_LINES.find((l) => (along < 0 ? l.to : l.from) === stationId))?.openSide ?? 0

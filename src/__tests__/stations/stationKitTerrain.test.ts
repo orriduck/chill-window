@@ -6,11 +6,14 @@ import { RING2_GRID_STEP_M, UnifiedWorldSurface } from '../../world/UnifiedWorld
 import { WorldSpline } from '../../world/WorldSpline'
 import {
   STATION_KIT_GROUND_BELOW_RAIL_M,
+  STATION_KIT_LOAD_M,
   STATION_KIT_TERRAIN_OUTER_M,
   decodeStationKitTerrain,
+  stationKitInActiveRange,
   stationTerrainRadius,
   setStationKitTerrain
 } from '../../world/stations/stationKits'
+import { loadScapes } from '../../world/legScape'
 
 describe('station kit terrain grid', () => {
   afterEach(() => setStationKitTerrain('zurich-hb', null))
@@ -80,6 +83,34 @@ describe('station kit terrain grid', () => {
     } finally {
       setStationKitTerrain(id, null)
       setRealTrackLine(id, line)
+    }
+  })
+
+  it('does not let a 10 km station kit pull open-line terrain into Lake Erie when a measured leg curves back within 10 km', async () => {
+    await loadScapes()
+    const clevS = getStationStopS(getStationIndexById('cleveland'))
+    const erieS = getStationStopS(getStationIndexById('erie'))
+    const clevTerrain = decodeStationKitTerrain(JSON.parse(readFileSync('public/stations/cleveland.terrain.json', 'utf8')))
+    const erieTerrain = decodeStationKitTerrain(JSON.parse(readFileSync('public/stations/erie.terrain.json', 'utf8')))
+    try {
+      setStationKitTerrain('cleveland', clevTerrain)
+      setStationKitTerrain('erie', erieTerrain)
+      expect(stationKitInActiveRange('cleveland', clevS, clevS + 20_000, STATION_KIT_LOAD_M)).toBe(false)
+      expect(stationKitInActiveRange('erie', erieS, erieS - 17_275, STATION_KIT_LOAD_M)).toBe(false)
+      const spline = new WorldSpline()
+      const surface = new UnifiedWorldSurface(spline)
+      for (const s of [clevS + 20_000, clevS + 135_000]) {
+        spline.rebaseToS(s)
+        surface.syncActiveRingBounds({ focusS: s })
+        const p = spline.sampleLocal(s)
+        const gL = surface.evaluateWorldSurface(p.worldPos.x + p.flatLeft.x * 50, p.worldPos.z + p.flatLeft.z * 50).height
+        const gR = surface.evaluateWorldSurface(p.worldPos.x - p.flatLeft.x * 50, p.worldPos.z - p.flatLeft.z * 50).height
+        expect(gL).toBeGreaterThan(p.worldPos.y - 5)
+        expect(gR).toBeGreaterThan(p.worldPos.y - 5)
+      }
+    } finally {
+      setStationKitTerrain('cleveland', null)
+      setStationKitTerrain('erie', null)
     }
   })
 })
