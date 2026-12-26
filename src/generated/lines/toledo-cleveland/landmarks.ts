@@ -33,8 +33,8 @@ export const LANDMARKS: readonly LegLandmark[] = [
     lateralM: 0,
     yawDeg: 0,
     anchor: 'rail',
-    excludeAlongHalfM: 58,
-    excludeSideHalfM: 16,
+    excludeAlongHalfM: 64,
+    excludeSideHalfM: 18,
     url: cuyahogaRiverIronCurtainUrl
   }
 ]

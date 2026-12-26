@@ -165,6 +165,7 @@ export class ShoreDressing {
   private readonly material = stoneMaterial()
   private readonly plants: THREE.InstancedMesh[] = []
   private readonly plantedAt = new THREE.Vector3(Number.NaN, 0, 0)
+  private trainS = 0
 
   constructor(private readonly line: ShoreLine, private readonly land: ShoreLand, geometries: readonly THREE.BufferGeometry[]) {
     this.group.name = 'ShoreDressing'
@@ -193,6 +194,7 @@ export class ShoreDressing {
 
   /** `frame` changes when the drawn line moves in the world, `origin` is the offset of the scene. */
   update(trainS: number, frame: string, origin: THREE.Vector3): void {
+    this.trainS = trainS
     const here = Math.floor(trainS / PIECE_M), from = here - BEHIND_M / PIECE_M, to = here + AHEAD_M / PIECE_M
     for (const k of this.pieces.keys()) if (k < from || k > to) { this.pieces.delete(k); this.dirty = true }
     let built = ++this.frames % FRAMES_PER_PIECE, waiting = false
@@ -280,10 +282,22 @@ export class ShoreDressing {
   private plant(at: THREE.Vector3): void {
     this.plantedAt.copy(at)
     const near = PLANT_REACH_M + PLANT_MOVE_M, counts = this.plants.map(() => 0), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), v = new THREE.Vector3()
+    const railPts: number[] = []
+    for (let s = this.trainS - near; s <= this.trainS + near; s += 10) {
+      const rp = this.line.sampleCorridor(s).worldPos
+      railPts.push(rp.x, rp.z)
+    }
+    const nearRail = (x: number, z: number): boolean => {
+      for (let i = 0; i < railPts.length; i += 2) {
+        if (Math.hypot(x - railPts[i], z - railPts[i + 1]) < 9.5) return true
+      }
+      return false
+    }
     const put = (rows: readonly number[]) => {
       for (let i = 0; i < rows.length; i += 6) {
         const kind = rows[i + 5], mesh = this.plants[kind]
         if (counts[kind] >= mesh.instanceMatrix.count || Math.hypot(rows[i] - at.x, rows[i + 2] - at.z) > near) continue
+        if (nearRail(rows[i], rows[i + 2])) continue
         const size = rows[i + 3]
         mesh.setMatrixAt(counts[kind]++, m.compose(p.set(rows[i] - this.origin.x, rows[i + 1] - this.origin.y, rows[i + 2] - this.origin.z), q.setFromAxisAngle(up, rows[i + 4]), v.set(size, size, size)))
       }

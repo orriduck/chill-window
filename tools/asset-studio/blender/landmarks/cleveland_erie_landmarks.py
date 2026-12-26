@@ -31,7 +31,7 @@ from station_common import (
 )
 
 
-def add_concrete_arch_ring(bm, z_center, half_span, y_spring, y_crown, x_right, x_left, thickness=1.55, segs=12):
+def add_concrete_arch_ring(bm, z_center, half_span, y_spring, y_crown, x_right, x_left, thickness=1.55, segs=20):
     """Solid barrel arch rib spanning [z_center - half_span, z_center + half_span] with clean soffit & extrados."""
     rise = y_crown - y_spring
     for i in range(segs):
@@ -59,11 +59,45 @@ def add_concrete_arch_ring(bm, z_center, half_span, y_spring, y_crown, x_right, 
             bm.verts.new((x_left, e1y, e1z)),
             bm.verts.new((x_right, e1y, e1z)),
         ]
-        # Soffit, extrados, and both side faces
-        bm.faces.new((v[0], v[3], v[2], v[1]))
-        bm.faces.new((v[4], v[5], v[6], v[7]))
-        bm.faces.new((v[0], v[4], v[7], v[3]))
-        bm.faces.new((v[1], v[2], v[6], v[5]))
+        # Outward-facing soffit (-Y), extrados (+Y), and both side faces (-X / +X)
+        bm.faces.new((v[0], v[1], v[2], v[3]))
+        bm.faces.new((v[4], v[7], v[6], v[5]))
+        bm.faces.new((v[0], v[3], v[7], v[4]))
+        bm.faces.new((v[1], v[5], v[6], v[2]))
+
+
+def add_spandrel_fill(bm, z_center, half_span, y_spring, y_crown, y_top, x_right, x_left, thickness=1.45, segs=20):
+    """Smooth closed-spandrel masonry fill walls conforming exactly to the arch extrados up to y_top (zero stair-steps)."""
+    rise = y_crown - y_spring
+    for i in range(segs):
+        a0 = math.pi * i / segs
+        a1 = math.pi * (i + 1) / segs
+        z0 = z_center - half_span * math.cos(a0) + (-math.cos(a0)) * (thickness * 0.6)
+        y0 = y_spring + rise * math.sin(a0) + math.sin(a0) * (thickness * 0.6)
+        z1 = z_center - half_span * math.cos(a1) + (-math.cos(a1)) * (thickness * 0.6)
+        y1 = y_spring + rise * math.sin(a1) + math.sin(a1) * (thickness * 0.6)
+        if y0 >= y_top and y1 >= y_top:
+            continue
+        yb0 = min(y0, y_top)
+        yb1 = min(y1, y_top)
+        v = [
+            bm.verts.new((x_right, yb0, z0)),
+            bm.verts.new((x_left, yb0, z0)),
+            bm.verts.new((x_left, yb1, z1)),
+            bm.verts.new((x_right, yb1, z1)),
+            bm.verts.new((x_right, y_top, z0)),
+            bm.verts.new((x_left, y_top, z0)),
+            bm.verts.new((x_left, y_top, z1)),
+            bm.verts.new((x_right, y_top, z1)),
+        ]
+        bm.faces.new((v[0], v[1], v[2], v[3]))
+        bm.faces.new((v[4], v[7], v[6], v[5]))
+        bm.faces.new((v[0], v[3], v[7], v[4]))
+        bm.faces.new((v[1], v[5], v[6], v[2]))
+        if i == 0:
+            bm.faces.new((v[0], v[4], v[5], v[1]))
+        if i == segs - 1:
+            bm.faces.new((v[3], v[2], v[6], v[7]))
 
 
 def build_chagrin_river_bridge_willoughby(out_path: Path):
@@ -154,19 +188,20 @@ def build_grand_river_viaduct_painesville(out_path: Path):
     # Central 42 m main river arch (-21..+21) + two 33 m flanking valley arches (-56..-23, +23..+56)
     spans = [(-39.5, 16.5, -16.5, -4.4), (0.0, 20.5, -18.5, -3.8), (39.5, 16.5, -16.5, -4.4)]
     for zc, hs, y_sp, y_cr in spans:
-        add_concrete_arch_ring(bm_conc, zc, hs, y_sp, y_cr, x_right - 0.35, x_left + 0.35, thickness=1.55, segs=12)
+        add_concrete_arch_ring(bm_conc, zc, hs, y_sp, y_cr, x_right - 0.35, x_left + 0.35, thickness=1.55, segs=20)
         # Open-spandrel concrete columns rising from arch extrados to cantilevered deck soffit (-3.10 m)
         rise = y_cr - y_sp
         for k in range(1, 7):
             frac = -1.0 + 2.0 * k / 7.0
             ang = math.acos(-frac)
             zs = zc + hs * frac
-            ys = y_sp + rise * math.sin(ang) + 1.15
-            if ys < -3.20:
+            # Seat strictly inside the arch barrel extrados so no column base pokes below the soffit
+            ys = y_sp + rise * math.sin(ang) + 0.85 * math.sin(ang)
+            if ys < -3.35:
                 for xs in (x_left + 0.15, x_right - 0.15):
-                    box(bm_trim, xs - 0.45, xs + 0.45, ys, -2.95, zs - 0.55, zs + 0.55)
-                # Transverse spandrel tie wall
-                box(bm_conc, x_right + 0.25, x_left - 0.25, ys, -2.95, zs - 0.38, zs + 0.38)
+                    box(bm_trim, xs - 0.42, xs + 0.42, ys, -2.95, zs - 0.50, zs + 0.50)
+                # Recessed transverse spandrel tie beam strictly inside outer arch faces
+                box(bm_conc, x_right + 0.55, x_left - 0.55, ys + 0.35, -2.95, zs - 0.32, zs + 0.32)
 
     # Massive battered reinforced-concrete gorge piers plunging -34 m into Grand River valley
     for zp, hw in ((-57.0, 3.2), (-21.0, 2.8), (21.0, 2.8), (57.0, 3.2)):
@@ -204,20 +239,13 @@ def build_ashtabula_river_arch_bridge(out_path: Path):
         box(bm_stone, xs - 0.34, xs + 0.34, -1.75, 1.38, z_min, z_max)
         box(bm_spandrel, xs - 0.44, xs + 0.44, 1.38, 1.62, z_min, z_max)
 
-    # Three stately 1904 closed-spandrel semicircular stone/concrete barrel arches (-27, 0, +27 m)
+    # Three stately 1904 closed-spandrel semicircular stone/concrete barrel arches (-26, 0, +26 m)
     for zc in (-26.0, 0.0, 26.0):
         hs = 11.2
         y_sp, y_cr = -13.2, -3.2
-        add_concrete_arch_ring(bm_stone, zc, hs, y_sp, y_cr, x_right - 0.40, x_left + 0.40, thickness=1.45, segs=12)
-        # Closed-spandrel masonry fill walls above each arch haunch up to -2.50 m
-        rise = y_cr - y_sp
-        for k in range(10):
-            f0 = -1.0 + 2.0 * k / 10.0
-            f1 = -1.0 + 2.0 * (k + 1) / 10.0
-            fm = 0.5 * (f0 + f1)
-            ym = y_sp + rise * math.sin(math.acos(-fm)) + 1.05
-            if ym < -2.55:
-                box(bm_spandrel, x_right - 0.25, x_left + 0.25, ym, -2.45, zc + hs * f0, zc + hs * f1)
+        add_concrete_arch_ring(bm_stone, zc, hs, y_sp, y_cr, x_right - 0.40, x_left + 0.40, thickness=1.45, segs=20)
+        # Smooth closed-spandrel masonry fill walls conforming to the arch extrados up to -2.45 m
+        add_spandrel_fill(bm_spandrel, zc, hs, y_sp, y_cr, -2.45, x_right - 0.25, x_left + 0.25, thickness=1.45, segs=20)
 
     # Heavy cut-stone gorge piers & abutments plunging -26 m into Ashtabula River gorge
     for zp, hw in ((-41.0, 3.6), (-13.0, 2.2), (13.0, 2.2), (41.0, 3.6)):
