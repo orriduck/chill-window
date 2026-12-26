@@ -118,9 +118,9 @@ const SNOW_AMOUNT_SCALE = 0.75
 
 /** Crown lit as one volume, back-light capped well below tree.js's realistic default so back-lit conifers keep their colour. */
 const MATERIAL_FEATURES = {
-  crownNormals: 0.75,
-  translucency: { strength: 0.22, edge: 0.45, ambient: 0.45 },
-  occlusion: { strength: 0.65 }
+  crownNormals: 0.82,
+  translucency: { strength: 0.34, edge: 0.56, ambient: 0.38 },
+  occlusion: { strength: 0.76 }
 }
 
 /** Open-line photos put crown colour at about twice tree.js's realistic leaf albedo under our light. */

@@ -896,11 +896,21 @@ export class ForestLodSystem {
         .mul(crownInstanceMatrix.mul(vec4(float(0.0), crownCenterLocalY, float(0.0), float(1.0))))
         .xyz
       const crownSeedXZ = anchoredXZ(crownOriginWorld.xz)
-      const domeVecWorld = positionWorld
-        .sub(crownOriginWorld)
+      const crownOffsetWorld = positionWorld.sub(crownOriginWorld)
+      const crownRadialFrac = crownOffsetWorld.length().div(float(Math.max(1.0, spec.radiusM))).clamp(0.0, 1.0)
+      const domeVecWorld = crownOffsetWorld
         .add(vec3(float(0.0), float(spec.heightM * 0.16), float(0.0)))
         .normalize()
-      const domeView = transformNormalByViewMatrix(domeVecWorld, cameraViewMatrix).normalize()
+      // Travelling world-space wind-gust wave subtly ripples canopy normals & sunlit highlight sheen
+      const gustPhase = this.uWindTime.mul(1.85).add(worldXZ().x.mul(0.065)).add(worldXZ().y.mul(0.048))
+      const gustRipple = sin(gustPhase).mul(0.5).add(0.5)
+      const gustTilt = vec3(
+        sin(gustPhase.mul(1.3)).mul(0.085),
+        float(0.0),
+        cos(gustPhase.mul(1.1)).mul(0.075)
+      ).mul(tier === 'far' ? float(0.0) : smoothstep(float(1.2), float(spec.heightM * 0.8), positionGeometry.y))
+      const windDomeWorld = domeVecWorld.add(gustTilt).normalize()
+      const domeView = transformNormalByViewMatrix(windDomeWorld, cameraViewMatrix).normalize()
       const domeBlend = spec.rounded && tier !== 'near' ? float(1.0) : tier === 'near' ? float(0.68) : tier === 'mid' ? float(0.76) : float(0.84)
       mat.normalNode = mix(normalViewGeometry, domeView, domeBlend).normalize()
 
@@ -912,12 +922,14 @@ export class ForestLodSystem {
         smoothstep(float(45.0), float(260.0), fragCamDist)
       )
 
-      // Root-to-ground AO darkening (softens gently on distant hillsides so far conifers don't crush to black cutouts!)
-      const aoFloor = tier === 'near' ? float(0.50) : mix(float(0.54), float(0.74), localFoliageSoftness)
+      // 3D Hemispheric Crown Ambient Occlusion: darker inner/bottom canopy crevices, luminous sunlit upper shell
+      const aoFloor = tier === 'near' ? float(0.42) : mix(float(0.48), float(0.72), localFoliageSoftness)
+      const verticalAO = smoothstep(float(0.9), float(spec.heightM * 0.88), positionGeometry.y)
+      const hemiDomeAO = smoothstep(float(-0.55), float(0.85), domeVecWorld.y).mul(0.60).add(crownRadialFrac.mul(0.40))
       const canopyAO = mix(
         aoFloor,
-        float(1.16),
-        smoothstep(float(0.9), float(spec.heightM * 0.86), positionGeometry.y)
+        float(1.22),
+        verticalAO.mul(0.54).add(hemiDomeAO.mul(0.46)).clamp(0.0, 1.0)
       )
       // Per-instance micro hue & value variation (distinct individual trees inside groves)
       const instHue = tslNoise2D(crownSeedXZ.mul(0.19))
@@ -981,16 +993,21 @@ export class ForestLodSystem {
       }
 
       // Cohesive 3D crown lighting identical across Near/Mid/Far so LOD handoffs are visually invisible!
-      const sunDot = domeVecWorld.dot(this.uSunDir)
+      const sunDot = windDomeWorld.dot(this.uSunDir)
       const sunlitFac = smoothstep(float(-0.35), float(0.72), sunDot).mul(this.uDaylight)
-      const topLitFac = smoothstep(float(-0.42), float(0.75), domeVecWorld.y)
-      const shadowCoolTint = mix(color('#4a5a44'), color('#66755c'), localFoliageSoftness.mul(0.65))
+      const topLitFac = smoothstep(float(-0.42), float(0.78), windDomeWorld.y)
+      const shadowCoolTint = mix(color('#445643'), color('#64765e'), localFoliageSoftness.mul(0.65))
       const crownShade = mix(
         shadowCoolTint,
-        color('#fff6e4'),
-        sunlitFac.mul(0.58).add(topLitFac.mul(0.42)).clamp(0.0, 1.0)
+        color('#fff7e6'),
+        sunlitFac.mul(0.60).add(topLitFac.mul(0.40)).clamp(0.0, 1.0)
       )
-      baseCol = baseCol.mul(mix(vec3(1.0, 1.0, 1.0), crownShade, float(0.5)))
+      // Subtle wind-gust sunlit sheen rippling across upper/outer leaf faces
+      const gustSheen = gustRipple
+        .mul(sunlitFac)
+        .mul(crownRadialFrac)
+        .mul(tier === 'far' ? float(0.03) : float(0.095))
+      baseCol = baseCol.mul(mix(vec3(1.0, 1.0, 1.0), crownShade, float(0.54))).mul(gustSheen.add(1.0))
 
       // Unified world-space snow math across ALL 3 LOD tiers (Near/Mid/Far):
       // Smoothly catches soft sunlit snow cushions on alpine upper boughs when terrain is snow-covered
@@ -1034,18 +1051,22 @@ export class ForestLodSystem {
 
       mat.colorNode = finalCol
 
-      // Subsurface Back-Scattering (Golden-hour backlit translucency glowing through leaves & snow-dusted needles!)
+      // Dual-lobe sun-aligned subsurface back-scattering:
+      // broad thin-leaf wrap scatter + tight golden rim glow through backlit outer boughs!
       const viewDir = cameraPosition.sub(positionWorld).normalize()
-      const backScatter = pow(viewDir.negate().dot(this.uSunDir).clamp(0.0, 1.0), float(3.0))
-      const outerCrown = smoothstep(float(-0.18), float(0.86), domeVecWorld.y.add(tipGrad.mul(0.48)))
-      const sssGlow = backScatter
+      const backCos = viewDir.negate().dot(this.uSunDir).clamp(0.0, 1.0)
+      const backBroad = pow(backCos, float(2.2)).mul(0.55)
+      const backRim = pow(backCos, float(6.0)).mul(0.85)
+      const outerCrown = smoothstep(float(-0.18), float(0.86), windDomeWorld.y.add(tipGrad.mul(0.44)).add(crownRadialFrac.mul(0.28)))
+      const sssGlow = backBroad
+        .add(backRim)
         .mul(outerCrown)
         .mul(float(1.0).sub(upSnow.mul(0.82)))
         .mul(this.uDaylight)
         .mul(float(spec.translucencyWeight))
       mat.emissiveNode = color(spec.translucencyHex)
         .rgb.mul(this.uSunColor.rgb)
-        .mul(sssGlow.mul(tier === 'far' ? 0.36 : 0.56))
+        .mul(sssGlow.mul(tier === 'far' ? 0.40 : 0.68))
 
       if (tier === 'near') {
         mat.positionNode = windSwayed

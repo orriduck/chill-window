@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, int, texture, vec3 } from 'three/tsl'
+import { Fn, float, int, smoothstep, texture, vec3 } from 'three/tsl'
 import type { PbrMaterialLibrary } from '../core/pbrLibrary'
 import type { GroundPbrLibrary, GroundSurfaceNodes } from '../core/groundPbr'
 import type { getProceduralTextureLibrary } from '../core/proceduralPbr'
@@ -330,4 +330,26 @@ export function groundSurfaceArrayNodes(
   const detail = albedo.div(vec3(meanLinear[0], meanLinear[1], meanLinear[2]))
 
   return { albedo, detail, normalTS, roughness }
+}
+
+/**
+ * Branchless height-modulated terrain splat weight (replaces soft linear fades).
+ * Compares `overlayHeight` against `baseHeight` around `blend` so rock/gravel peeks sharply
+ * between grass blades, soil settles naturally in hollows/crevices, and snow catches raised
+ * drifts/ridges first while leaving fractured crags crisp.
+ * Uses flat `.toVar()` math so iOS JSC `Node.build()` depth stays O(1).
+ */
+export function buildHeightBlendMask(
+  baseHeight: any,
+  overlayHeight: any,
+  blend: any,
+  depth = 0.16
+): any {
+  const b = blend.clamp(0.0, 1.0).toVar()
+  const t = b.mul(2.0).add(overlayHeight.sub(baseHeight).mul(0.85)).sub(0.5).toVar()
+  const raw = smoothstep(float(0.5 - depth), float(0.5 + depth), t).toVar()
+  return raw
+    .mul(smoothstep(float(0.0), float(0.06), b))
+    .max(smoothstep(float(0.94), float(1.0), b))
+    .clamp(0.0, 1.0)
 }

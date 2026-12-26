@@ -94,11 +94,11 @@ export function openFieldColor(ground: Node, share: Node, camDist: Node): Node {
   const { uDormant, uRootLeaf, uGrainGreen, uGrainRipe, uStubble } = SEASON_UNIFORMS
 
   // Organic multi-scale meadow variation (shared by non-crop open ground and pasture plots; zero stripes or square seams).
-  const lushMix = smoothstep(float(0.24), float(0.76), patchMacro.mul(0.62).add(patchMid.mul(0.38))).toVar()
-  const warmSun = smoothstep(float(0.36), float(0.82), patchMid.mul(0.55).add(patchFine.mul(0.45))).toVar()
-  const coolTone = mix(vec3(0.86, 0.94, 0.84), vec3(1.12, 1.09, 0.90), lushMix).toVar()
-  const organicTint = mix(coolTone, mix(vec3(1.15, 1.08, 0.88), vec3(1.04, 1.03, 0.98), uDormant), warmSun.mul(0.45)).toVar()
-  const organicMeadow = ground.mul(organicTint).mul(float(0.92).add(patchFine.mul(0.16))).toVar()
+  const lushMix = smoothstep(float(0.22), float(0.76), patchMacro.mul(0.60).add(patchMid.mul(0.40))).toVar()
+  const warmSun = smoothstep(float(0.34), float(0.82), patchMid.mul(0.52).add(patchFine.mul(0.48))).toVar()
+  const coolTone = mix(vec3(0.83, 0.93, 0.81), vec3(1.14, 1.10, 0.88), lushMix).toVar()
+  const organicTint = mix(coolTone, mix(vec3(1.17, 1.09, 0.86), vec3(1.04, 1.03, 0.98), uDormant), warmSun.mul(0.48)).toVar()
+  const organicMeadow = ground.mul(organicTint).mul(float(0.90).add(patchFine.mul(0.20))).toVar()
 
   // Crop regions (`share > 0`) use domain-warped coordinates with softly feathered borders and gentle drill rows.
   const near = (from: number, to: number) => float(1).sub(smoothstep(float(from), float(to), camDist))
