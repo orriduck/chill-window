@@ -5,9 +5,10 @@ import type { MeasuredLine } from './measuredLine'
 import { resetRailProfiles } from './railProfile'
 import { riverSpot, shoreNoise } from './rivers'
 import { nearestStationKit } from './stations/stationKits'
+import { applyTrackside, groundOfLine, type Trackside } from './stations/trackside'
 import { gamePast, resetSurveyedLines, surveyPast, surveyedLines, type SurveyedLine } from './surveyedRail'
 import { TERMINUS_BUFFER_AHEAD_M } from './terminus'
-import { computeTunnelFactor, evaluateElevation, isCityCover } from './WorldSpline'
+import { computeTunnelFactor, evaluateElevation, evaluateTrack2LateralOffset, isCityCover } from './WorldSpline'
 
 /**
  * The real land beside an open line, as cross-sections over the surveyed rail (tools/station-refs/legscape.py):
@@ -25,6 +26,8 @@ interface LegScape {
   rows: number
   /** Per row: the left offsets, then the right ones. */
   heights: Int16Array
+  /** Measured ground beside the line, for a part of it. */
+  ground: Trackside | null
   /** forest share 0..7, houses 0..3 << 3, lake 32 */
   cover: Uint8Array
   /** [from, to, level over the rail at the stop]: where the water plane shows a lake. It would flood lower land outside. */
@@ -48,6 +51,8 @@ const FAR_FULL_M = 1_600
 const BED_LEFT_M = 9
 const BED_RIGHT_M = 13
 const BED_FADE_M = 14
+/** Measured ground stands in full this far from the bed. */
+const GROUND_FROM_BED_M = 2
 const LAKE_COVER = 32
 /** Nothing grows or stands closer to the water of a river than this. */
 export const RIVER_BARE_M = 2.5
@@ -78,6 +83,7 @@ function allScapes(): LegScape[] {
       offsets: d.offsets,
       rows: cover.length / (2 * d.offsets.length),
       heights: new Int16Array(bytes(d.heights).buffer),
+      ground: l.line.ground ? groundOfLine(l.line.ground) : null,
       cover,
       lakes: d.lakes,
       gorges: (l.line.greatBridges ?? []).map((b) => ({
@@ -102,6 +108,9 @@ export async function loadScapes(): Promise<void> {
         : undefined,
       line.loadScape && !line.scape
         ? line.loadScape().then((s) => { line.scape ??= s })
+        : undefined,
+      line.loadGround && !line.ground
+        ? line.loadGround().then((g) => { line.ground ??= g })
         : undefined,
       line.loadRivers && !line.rivers
         ? line.loadRivers().catch(() => []).then((r) => { line.rivers ??= r })
@@ -260,7 +269,8 @@ function landOfLeg(y: number, s: number, lateralM: number, trackElev: number, wx
     ? (1 - Math.abs(Math.sin(wx * 0.0091 + wz * 0.0067 + 0.8)) * 1.25 + (0.5 - Math.abs(Math.cos(wx * 0.0213 - wz * 0.0177))) * 0.6) * crag
     : 0
   const roll = h > 1 ? Math.sin(wx * 0.013 - wz * 0.011) * Math.cos(wx * 0.007 + wz * 0.0093) * Math.min(3, h * 0.05) : 0
-  const land = y + (trackElev + h + rough + roll - y) * w, lake = lakeAt(scape, past)
+  const open = y + (trackElev + h + rough + roll - y) * w, lake = lakeAt(scape, past)
+  const land = scape.ground ? open + (applyTrackside(scape.ground, open, past, lateralM, trackElev, trackElev, 0, evaluateTrack2LateralOffset(s)) - open) * Math.min(1, (lat - bed) / GROUND_FROM_BED_M) : open
   return lake ? land + (shoreProfile(land, lake.y, wx, wz) - land) * lake.share * w : land
 }
 

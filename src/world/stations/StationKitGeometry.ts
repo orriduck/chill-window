@@ -1617,7 +1617,7 @@ const BRIDGE_DECK_DEPTH_M = 0.55
 const BRIDGE_PARAPET_H_M = 0.85
 /** A side of a raised street higher than this is a stone wall, not a kerb. */
 const STREET_WALL_MIN_M = 0.6
-const STREET_WALL_COLOUR = 0x8c867a
+export const STREET_WALL_COLOUR = 0x8c867a
 const ABUTMENT_LEN_M = 1.4
 const DECK_PAINT_STEP_M = 8
 /** Pavement and quay beside the lanes of a street deck. */

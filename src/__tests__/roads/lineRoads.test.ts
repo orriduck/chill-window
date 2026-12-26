@@ -3,7 +3,7 @@ import { MEASURED_LINES } from '../../generated/lines'
 // @ts-expect-error untyped build tool
 import { clearanceSweep } from '../../../tools/station-packs/clearance.mjs'
 import { applyCrossings, applyCrossingsList, crossingAt, crossingsOf, decodeCrossings, mouthsOf, type Crossing } from '../../world/crossings'
-import { loadScapes } from '../../world/legScape'
+import { legWaterY, loadScapes } from '../../world/legScape'
 import { CROSSINGS as COAST_CROSSINGS } from '../../world/boston/portland/towns/coastCrossings'
 import { CROSSINGS as NORTH_CROSSINGS } from '../../world/boston/portland/towns/northCrossings'
 import { surveyedLines } from '../../world/surveyedRail'
@@ -13,7 +13,7 @@ import { buildTownRoad, buildTownRoadJunctions, decodeRoads, bedOfLine, prepareR
 import { APARTMENT_VARIANTS, EDGE_RIB_CODE, EDGE_STONE_CODE, FACADE_STYLES, SURF_ROOF, SURF_WALL, buildTownHouse, newAcc } from '../../world/stations/StationKitGeometry'
 import { TOWN_LOOKS } from '../../world/stations/townLooks'
 import { getStationIndexById } from '../../world/GlobalRailNetwork'
-import { getSegmentLevelCrossingS } from '../../world/WorldSpline'
+import { evaluateElevation, getSegmentLevelCrossingS } from '../../world/WorldSpline'
 import { decodeTowns } from '../../world/stations/LegTowns'
 
 const PORTAL_M = 6
@@ -231,7 +231,9 @@ describe.each(surveyedLines().filter(({ line }) => line.crossings))('crossings o
       clear(at, c.from, c.to, (acc) => buildCrossing(acc, c, list, place))
       if (c.kind === 'under' && !c.low) for (const lat of [-4, 2, 8]) {
         const street = crossingAt(c, lat)
-        if (street.h > -2.5 || land(lat, street.past) > street.h + 0.05) faults.push(`${at} is closed ${lat} m to the side`)
+        // A path beside a lake cannot go lower than its water.
+        const lake = legWaterY(baseS + street.past) - evaluateElevation(baseS + street.past) + 0.5
+        if (street.h > Math.max(-2.5, lake) || land(lat, street.past) > street.h + 0.05) faults.push(`${at} is closed ${lat} m to the side`)
       }
     }
     expect(faults).toEqual([])
@@ -255,4 +257,25 @@ it('lays no street on the bed beside an underpass, and keeps the one below the b
   const heights = acc.pos.filter((_, i) => i % 3 === 1)
   expect(heights.length).toBeGreaterThan(8)
   expect(Math.max(...heights)).toBeLessThan(-4.5)
+})
+
+it('carries a street along a slope nearly level on a wall, and leaves its height alone where another street joins', () => {
+  const world = (past: number, lat: number) => ({ x: lat, z: past }), slope = (x: number) => x * 0.6, anchor = { x: 0, y: 0, z: 0 }
+  const street: TownRoad = { cls: 6, oneway: false, halfM: 2.5, points: [[0, 20], [60, 20], [120, 20]], from: 0, to: 120 }
+  const side: TownRoad = { cls: 6, oneway: false, halfM: 2.5, points: [[60, 20], [60, 60]], from: 60, to: 60 }
+  const acc = newAcc()
+  buildTownRoad(acc, street, world, slope, anchor, -Infinity, undefined, prepareRoadTileLayout([street, side], world, slope))
+  const edge = (z: number, x: number) => { for (let i = 0; i < acc.pos.length; i += 3) if (acc.nrm[i + 1] > 0.9 && Math.abs(acc.pos[i] - x) < 0.01 && Math.abs(acc.pos[i + 2] - z) < 4) return acc.pos[i + 1]; return NaN }
+  expect(Math.abs(edge(30, 22.5) - edge(30, 17.5))).toBeLessThan(0.5)
+  expect(edge(30, 22.5)).toBeGreaterThan(slope(22.5))
+  expect(edge(60, 22.5) - edge(60, 17.5)).toBeCloseTo(3, 1)
+  expect(Math.min(...acc.pos.filter((_, i) => i % 3 === 1 && Math.abs(acc.pos[i + 1] - 30) < 4))).toBeLessThan(slope(17.5))
+})
+
+it('keeps a path under the line beside Lake Zürich out of the water', async () => {
+  await loadScapes()
+  const l = surveyedLines().find((o) => o.line.id === 'zurich-sargans')!, baseS = l.stopS + TERMINUS_BUFFER_AHEAD_M
+  const under = crossingsOf(l.line.crossings).filter((c) => c.kind === 'under' && Number.isFinite(legWaterY(baseS + c.points[c.mid].past)))
+  expect(under.length).toBeGreaterThan(10)
+  for (const c of under) for (const p of c.points) expect(evaluateElevation(baseS + p.past) + p.h, `${Math.round(p.past)} m`).toBeGreaterThan(legWaterY(baseS + p.past))
 })

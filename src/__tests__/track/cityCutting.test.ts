@@ -1,14 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { getStationIndexById, getStationStopS } from '../../world/GlobalRailNetwork'
-import { loadScapes } from '../../world/legScape'
+import { MEASURED_LINES } from '../../generated/lines'
+import { legWaterY, loadScapes } from '../../world/legScape'
 import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
 import { computeTunnelFactor, evaluateElevation, isBelowWaterPlane, WorldSpline } from '../../world/WorldSpline'
 import { departureProfile, departureProfileHeight, type DepartureProfile } from '../../world/railProfile'
 import { terminusFoldForStop } from '../../world/terminus'
 import { buildLineBridges, newAcc, type KitPlacer } from '../../world/stations/StationKitGeometry'
 import { decodeStationKitTerrain, setStationKitTerrain } from '../../world/stations/stationKits'
-import { applyTrackside, openingDepth, tracksideFromJson, tracksideHeight } from '../../world/stations/trackside'
+import { applyTrackside, groundOfLine, openingDepth, tracksideFromJson, tracksideHeight } from '../../world/stations/trackside'
 
 const stopS = getStationStopS(getStationIndexById('zurich-hb'))
 const fold = terminusFoldForStop(1, stopS)!.foldS
@@ -67,6 +68,21 @@ describe('ground beside the line', () => {
     }
     setStationKitTerrain('zurich-hb', null)
   })
+})
+
+it('stands on measured ground between 20 and 40 km too, with the lake beside it free of islands', () => {
+  const ground = MEASURED_LINES.find((line) => line.id === 'zurich-sargans')!.ground!, strip = groundOfLine(ground)
+  const spline = new WorldSpline(fold + 1), surface = new UnifiedWorldSurface(spline)
+  const over = (d: number, lat: number) => {
+    const s = fold + d
+    spline.rebaseToS(s)
+    spline.recenterOriginImmediate(s)
+    surface.ensureCacheAround(s)
+    const p = spline.sampleLocal(s)
+    return surface.evaluateWorldSurface(p.worldPos.x - p.flatLeft.x * lat, p.worldPos.z - p.flatLeft.z * lat).height - p.worldPos.y
+  }
+  for (const d of [21_000, 26_000, 33_500, 38_500]) for (const lat of [28, 100]) expect(Math.abs(over(d, lat) - tracksideHeight(strip, d, lat)), `${d} m`).toBeLessThan(0.6)
+  for (const d of [24_500, 25_500, 28_000]) for (const lat of [-60, -100, -150]) expect(over(d, lat) + spline.sampleLocal(fold + d).worldPos.y, `${d} m`).toBeLessThan(legWaterY(fold + d) - 1)
 })
 
 describe('bridges of a surveyed cutting', () => {

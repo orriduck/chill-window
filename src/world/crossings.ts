@@ -1,6 +1,7 @@
 import { GLOBAL_LOOP_LENGTH_M } from './GlobalRailNetwork'
-import { gamePast, surveyedLines } from './surveyedRail'
+import { gamePast, surveyPast, surveyedLines, type SurveyedLine } from './surveyedRail'
 import { TERMINUS_BUFFER_AHEAD_M } from './terminus'
+import { evaluateElevation } from './WorldSpline'
 
 /**
  * Streets, paths and streams that cross a measured line (tools/station-refs/legcrossings.py), with their surveyed height over the rail.
@@ -113,6 +114,19 @@ const CELL_M = 64
 const REACH_M = 34
 const DEEP_REACH_M = 75
 
+/** A street under the line stays this far over the lake beside it. The one water plane of the game would flood a lower one. */
+const DRY_STREET_M = 0.35
+
+function keepDry(l: SurveyedLine, baseS: number, list: readonly Crossing[]): void {
+  for (const c of list) {
+    if (c.kind !== 'under') continue
+    const at = surveyPast(l, c.points[c.mid].past), lake = l.line.scape?.lakes.find(([a, b]) => at > a && at < b)
+    if (!lake) continue
+    const floor = evaluateElevation(l.stopS) + lake[2] + DRY_STREET_M
+    for (const p of c.points as CrossingPoint[]) p.h = Math.max(p.h, floor - evaluateElevation(baseS + p.past))
+  }
+}
+
 export interface LineCrossings { baseS: number; lengthM: number; list: Crossing[]; mouths: TunnelMouth[]; cells: Map<number, Crossing[]> }
 let lines: { data: CrossingData; at: LineCrossings }[] | null = null
 
@@ -120,7 +134,7 @@ function all(): { data: CrossingData; at: LineCrossings }[] {
   return (lines ??= surveyedLines().flatMap((l) => {
     const data = l.line.crossings
     if (!data) return []
-    const list = decodeCrossings(data, (m) => gamePast(l, m)), cells = new Map<number, Crossing[]>()
+    const baseS = l.stopS + (l.reversal ? TERMINUS_BUFFER_AHEAD_M : 0), list = decodeCrossings(data, (m) => gamePast(l, m)), cells = new Map<number, Crossing[]>()
     for (const [past, a, b] of data.wideSpans ?? []) {
       const middle = gamePast(l, past)
       const c = list.find(c => (c.kind === 'water' || c.kind === 'under') && Math.abs(c.points[c.mid].past - middle) < 0.5)
@@ -130,12 +144,13 @@ function all(): { data: CrossingData; at: LineCrossings }[] {
       c.from = Math.min(c.from, start)
       c.to = Math.max(c.to, end)
     }
+    keepDry(l, baseS, list)
     for (const c of list) for (let k = Math.floor((c.from - c.reachM) / CELL_M); k <= Math.floor((c.to + c.reachM) / CELL_M); k++) cells.set(k, [...(cells.get(k) ?? []), c])
     for (const [past, ...piers] of data.piers ?? []) for (const c of list) if (c.kind === 'over' && Math.abs(c.points[c.mid].past - gamePast(l, past)) < 3) c.piers = piers
     for (const [past, ...legs] of data.legs ?? []) for (const c of list) if (c.kind === 'over' && Math.abs(c.points[c.mid].past - gamePast(l, past)) < 3) c.legs = legs
     for (const [past, ...sides] of data.yards ?? []) for (const c of list) if (c.kind !== 'level' && Math.abs(c.points[c.mid].past - gamePast(l, past)) < 3) c.yard = sides
     const mouths = (data.mouths ?? []).map(([past, lat, turn, halfM, kind]): TunnelMouth => ({ past: gamePast(l, past), lat, turn: (turn * Math.PI) / 180, halfM, kind: MOUTHS[kind] }))
-    return [{ data, at: { baseS: l.stopS + (l.reversal ? TERMINUS_BUFFER_AHEAD_M : 0), lengthM: l.lengthM, list, mouths, cells } }]
+    return [{ data, at: { baseS, lengthM: l.lengthM, list, mouths, cells } }]
   }))
 }
 

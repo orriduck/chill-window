@@ -50,6 +50,7 @@ export function linesIndex() {
     if (has('crossings')) {
       row.push(`loadCrossings: () => import('./${id}/crossings').then((m) => m.CROSSINGS)`)
     }
+    if (has('ground')) row.push(`loadGround: () => import('./${id}/ground').then((m) => m.GROUND)`)
     if (has('rivers')) row.push(`loadRivers: () => import('./${id}/rivers').then((m) => m.RIVERS)`)
     if (c.alpine) row.push('alpine: true')
     if (has('towns')) row.push(`towns: () => import('./${id}/towns').then((m) => m.TOWNS)`)

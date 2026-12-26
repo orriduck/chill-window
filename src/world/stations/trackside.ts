@@ -13,6 +13,8 @@ export interface TracksideJson {
   gap?: readonly [number, number]
   /** Metres to full use of the measured ground at its start or at the gap, where the ground on both sides is level. */
   fadeM?: number
+  /** Metres past the last offset over which the measured ground gives way. */
+  sideFadeM?: number
   viaduct?: ViaductJson
   /** Rivers in the station frame, as rows of [along, left, half width in m, water level over the terrain datum in dm]. */
   rivers?: readonly (readonly (readonly [number, number, number, number])[])[]
@@ -33,7 +35,7 @@ export interface ViaductJson {
 
 export interface Trackside extends TracksideJson {
   /** Rows along the line; each row holds the left offsets, then the right ones, over the surveyed rail in `unitM`. */
-  h: Int8Array
+  h: Int8Array | Int16Array
   rows: number
 }
 
@@ -70,6 +72,15 @@ export function makeTrackside(meta: TracksideJson, h: Int8Array): Trackside {
 
 export function tracksideFromJson(json: TracksideJson & { h: string }): Trackside {
   return makeTrackside(json, Int8Array.from(atob(json.h), (c) => c.charCodeAt(0)))
+}
+
+const GROUND_FADE_M = 200
+const GROUND_SIDE_FADE_M = 120
+
+/** The strip of an open line (`ground` of its data): the units grow with the distance from the line. */
+export function groundOfLine(g: { startM: number; stepM: number; offsets: readonly number[]; unitsM: readonly number[]; h: string }): Trackside {
+  const codes = Int8Array.from(atob(g.h), (c) => c.charCodeAt(0)), n = g.offsets.length
+  return { startM: g.startM, stepM: g.stepM, offsets: [...g.offsets], unitM: 0.01, fadeM: GROUND_FADE_M, sideFadeM: GROUND_SIDE_FADE_M, h: Int16Array.from(codes, (v, i) => Math.round(v * g.unitsM[i % n] * 100)), rows: codes.length / (2 * n) }
 }
 
 /** Ground over the surveyed rail, `lateralM` to the right of the line. */
@@ -200,7 +211,7 @@ export function tracksideShare(t: Trackside, pastFoldM: number, lateralM: number
   if (!hasTrackside(t, pastFoldM)) return 0
   const before = t.gap && pastFoldM <= t.gap[0], from = t.gap && !before ? t.gap[1] : t.startM, to = before ? t.gap![0] : endOf(t)
   const fadeIn = !before && t.fadeM ? t.fadeM : FADE_IN_M, fadeOut = before && t.fadeM ? t.fadeM : FADE_OUT_M
-  return ease((pastFoldM - from) / fadeIn) * ease((to - pastFoldM) / fadeOut) * (1 - ease((lat - far) / SIDE_FADE_M))
+  return ease((pastFoldM - from) / fadeIn) * ease((to - pastFoldM) / fadeOut) * (1 - ease((lat - far) / (t.sideFadeM ?? SIDE_FADE_M)))
 }
 
 /**
