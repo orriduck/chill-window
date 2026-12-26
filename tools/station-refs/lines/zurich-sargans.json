@@ -67,6 +67,8 @@
     }
   },
   "towns": {
+    "buildingTags": true,
+    "looks": [[0, "zurichsee"]],
     "fromM": 8400,
     "toM": 84000,
     "farLeftM": 3800,
@@ -81,6 +83,8 @@
     "streetMouths": [[3100, 3300, -8, 4.5]]
   },
   "roads": {
+    "widths": "mapped",
+    "tracksM": 160,
     "fromM": 1700,
     "toM": 90000,
     "reachM": [[10000, 1500], [12000, 700]]
