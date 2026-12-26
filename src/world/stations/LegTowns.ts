@@ -3,6 +3,7 @@ import { legLakeOverStop, legLineAt, legScapeCover, legScapeStopS } from '../leg
 import type { GreatBridge, LegLandmark, MeasuredLine, TownData } from '../measuredLine'
 import { crossingsOf, decodeCrossings, mouthsOf, portlandCrossingsVersion, type Crossing, type CrossingData, type TunnelMouth } from '../crossings'
 import { evaluateElevation, evaluateTrack2LateralOffset } from '../WorldSpline'
+import { RING0_MAX_LATERAL_M } from '../UnifiedWorldSurface'
 import { HouseFootprints, setLegHouses, stopGroundNear } from './houseFootprints'
 import { buildGreatBridge } from './greatBridge'
 import { riverSpot, riversOfLine, type River } from '../rivers'
@@ -34,6 +35,8 @@ const MAX_FALL = 0.45
 const SLOPE = { share: 0.4, footM: 3, floorsM: 9 }
 const FOOT_M = 1.6
 const FAR_FOOT_M = 5
+/** Farther out the drawn land is a coarse grid, which can lie well under the corner of a house on a slope. */
+const FINE_LAND_M = RING0_MAX_LATERAL_M - 24
 /** From the centre of a stair house to a house. */
 const STAIR_CLEAR_M = 3
 const REVEAL_SECONDS = 1.6
@@ -193,7 +196,7 @@ function withCrossings({ roads, longestM }: TownRoads, crossings: readonly Cross
 }
 
 /** `base` is the lowest ground under the house, `top` the height of its ground floor, `floors` more wall below for a slope. */
-interface StandingHouse { x: number; z: number; ux: number; uz: number; base: number; top: number; floors: number; near: boolean }
+interface StandingHouse { x: number; z: number; ux: number; uz: number; base: number; top: number; floors: number; /** Depth of the base wall under `base`. */ foot: number }
 
 interface TownTile {
   /** World position of the group. */
@@ -503,7 +506,7 @@ export class LegTowns {
       floors = sunk - top
       if (floors > SLOPE.floorsM) return null
     }
-    return { x, z, ux, uz, base, top, floors, near }
+    return { x, z, ux, uz, base, top, floors, foot: Math.abs(own.lateralM) < FINE_LAND_M ? FOOT_M : FAR_FOOT_M }
   }
 
   private *build(tile: TownTile, k: number, baseS: number): Generator<void, void, void> {
@@ -516,8 +519,8 @@ export class LegTowns {
       const name = looks?.findLast(([from]) => h.past >= from)?.[1], look = name ? TOWN_LOOKS[name] : this.line!.look
       const at = this.standHouse(h, baseS)
       if (!at) continue
-      const { x, z, ux, uz, base, top, floors, near } = at
-      buildTownHouse(acc, i, x - anchor.x, z - anchor.z, ux, uz, h.lengthM / 2, h.widthM / 2, base - anchor.y - (near ? FOOT_M : FAR_FOOT_M), top - anchor.y, h.heightM + floors, look, Math.abs(h.lateralM) < DETAIL_WITHIN_M, h.flags)
+      const { x, z, ux, uz, base, top, floors, foot } = at
+      buildTownHouse(acc, i, x - anchor.x, z - anchor.z, ux, uz, h.lengthM / 2, h.widthM / 2, base - anchor.y - foot, top - anchor.y, h.heightM + floors, look, Math.abs(h.lateralM) < DETAIL_WITHIN_M, h.flags)
     }
     const drawn = roadGround(this.surface, leg)
     for (const [i, river] of this.rivers.entries()) {

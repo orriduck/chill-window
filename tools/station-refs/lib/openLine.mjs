@@ -24,8 +24,9 @@ const TRACK_HALF_M = 1.6
 const COVERED_M = 0.05
 /** So far over the land a street hangs. Its own bridges are left out. */
 const HANGS_M = 1.2
+/** A street on a slope has a wall under its low side; its middle is at most about this high. */
+const STREET_WALL_M = 4.5
 const STEEP = 0.4
-const HOUSE_FOOT_M = 1.6
 /** So much of its height may stand in a slope. */
 const HOUSE_SUNK = 0.7
 const HOUSE_IN_STREET_M = 1
@@ -275,9 +276,17 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
     }
   }
 
-  /** Every triangle of asphalt against the land under it. Returns a test for asphalt at a place. */
+  /** Every triangle of asphalt against the land under it. A street on a wall that reaches the land does not hang. Returns a test for asphalt at a place. */
   function pavement(mesh, anchor, ground) {
     const { position, tint } = mesh.geometry.attributes, idx = mesh.geometry.index.array, cells = new Map(), { ROAD_MARK_CODE } = m.geometry
+    const walls = new Set(), reach = [-9, -6, -3, 0, 3, 6, 9], wallAt = (x, z) => reach.some((i) => reach.some((j) => walls.has(`${Math.round((x + i) / 3)},${Math.round((z + j) / 3)}`)))
+    for (let t = 0; t < idx.length; t += 3) {
+      if (tint.array[idx[t] * 4 + 3] !== m.geometry.EDGE_STONE_CODE) continue
+      for (const [i, j] of [[0, 1], [1, 2], [2, 0]]) for (const f of [0, .25, .5, .75]) {
+        const at = (g, o) => (g.call(position, idx[t + i]) * (1 - f) + g.call(position, idx[t + j]) * f + o) / 3
+        walls.add(`${Math.round(at(position.getX, anchor.x))},${Math.round(at(position.getZ, anchor.z))}`)
+      }
+    }
     for (let t = 0; t < idx.length; t += 3) {
       const v = [idx[t], idx[t + 1], idx[t + 2]], cls = tint.array[v[0] * 4 + 3] - ROAD_MARK_CODE
       if (cls < 0 || cls > 11 || mesh.geometry.attributes.normal.getY(v[0]) < 0.9) continue
@@ -297,7 +306,7 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
       if (area < 0.3) continue
       const river = surface.riverNear?.(x, z), lake = leg.branch ? 0.8 : m.scape.legWaterY(s)
       if (over < -COVERED_M && (right < BED_M[0] || right > BED_M[1])) add('street-under-land', s, right, area, `a street of class ${cls} lies up to ${(-over).toFixed(1)} m under the land`)
-      else if (over > HANGS_M && !(river && river.out < 12) && !streets.onDeck(s - baseS, right)) add('street-in-air', s, right, over, `a street of class ${cls} hangs ${over.toFixed(1)} m over the land`)
+      else if (over > HANGS_M && !(over < STREET_WALL_M && wallAt(x, z)) && !(river && river.out < 12) && !streets.onDeck(s - baseS, right)) add('street-in-air', s, right, over, `a street of class ${cls} hangs ${over.toFixed(1)} m over the land`)
       if (y < Math.max(lake, river && river.out < -1 ? river.y : -Infinity) + 0.05) add('street-in-water', s, right, area, `a street of class ${cls} lies in the water`)
       if (grade > STEEP && rise > 1) add('street-too-steep', s, right, rise, `a street of class ${cls} climbs ${Math.round(grade * 100)} %`)
     }
@@ -337,7 +346,7 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
       // A house on a seam of the land says no more than the seam.
       if (corners.some(([x, z]) => Math.abs(near(x, z).nearestS - s) > OTHER_STRETCH_M)) continue
       const land = corners.map(([x, z]) => ground(x, z)).filter(Number.isFinite), size = `${Math.round(h.lengthM)} x ${Math.round(h.widthM)} m house`
-      const gap = at.base - HOUSE_FOOT_M - Math.min(...land), sunk = Math.max(...land) - at.top
+      const gap = at.base - at.foot - Math.min(...land), sunk = Math.max(...land) - at.top
       if (gap > 0.2) add('house-in-air', s, h.lateralM, gap, `a corner of a ${size} hangs ${gap.toFixed(1)} m over the land`)
       if (sunk > h.heightM * HOUSE_SUNK) add('house-in-land', s, h.lateralM, sunk, `the land covers ${sunk.toFixed(1)} m of a ${size}`)
       const lake = leg.branch ? -Infinity : m.scape.legWaterY(s)

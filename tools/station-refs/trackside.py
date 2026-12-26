@@ -12,7 +12,7 @@ fine ground tiles across the line and stores the ground height against the
 surveyed rail, at the lateral vertices of the near terrain mesh.
 Without `arrive` it measures behind the first station, by metres past the fold.
 With it, before the last station (`arrive.trackside`), by metres along from the stop.
-With `open` it measures the open line (`openGround`), by metres past the fold like the other data of the line, out to 150 m, and
+With `open` it measures the open line (`openGround`), by metres past the fold like the other data of the line, out to 220 m, and
 writes src/generated/lines/<line>/ground.ts: a kit is far away there. Raise `openGround.toM` for the next part of the line.
 <line> names lines/<line>.json. Its `trackside.source` is the folder with a
 tiles.py: ground_at(station, points) returns height(e, n) in the grid and the
@@ -96,11 +96,11 @@ def on_traced_track(station, epsg, east, north):
     return e, n
 
 
-OPEN_OFFSETS = [4, 7.5, 11.5, 18, 28, 42, 65, 100, 150]
-OPEN_UNITS_M = [.1, .1, .15, .15, .2, .25, .3, .4, .5]
+OPEN_OFFSETS = [4, 7.5, 11.5, 18, 28, 42, 65, 100, 150, 220]
+OPEN_UNITS_M = [.1, .1, .15, .15, .2, .25, .3, .4, .5, .8]
 # The ground model holds the surface of a lake. The game needs its bed.
-LAKE_BAND_M = 0.25
-LAKE_BED_M = 1.5
+LAKE_BAND_M = 0.4
+LAKE_BED_M = 4
 
 
 def main_open(name, path):

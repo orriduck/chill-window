@@ -2,7 +2,7 @@ import type { WorldSurfaceSample } from '../UnifiedWorldSurface'
 import type { Leg } from '../boston/portland/track'
 import type { Crossing } from '../crossings'
 import { RING0_MAX_LATERAL_M, RING1_GRID_STEP_M } from '../UnifiedWorldSurface'
-import { EDGE_CONCRETE_CODE, ROAD_HALF_WIDTH_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
+import { EDGE_CONCRETE_CODE, EDGE_STONE_CODE, STREET_WALL_COLOUR, ROAD_HALF_WIDTH_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
 
 /** Streets beside an open line. A street is `class + 16 if one way + 32 without paint + 64 with a width of its own + 128 if on a bridge, that width in 0.25 m, count, gap to the start of the street before (2 bytes), side (2 bytes)`, then steps along and to the right. */
 export interface RoadData {
@@ -187,6 +187,8 @@ interface CrossingSeg {
 }
 
 export interface RoadTileLayout {
+  /** Whether another street shares this point of a street: both must have one height there. */
+  isJoint(point: TownRoad['points'][number]): boolean
   bridges: Map<TownRoad, RoadBridgeProfile>
   widths: Map<TownRoad, RoadWidthProfile>
   deckAt(road: TownRoad, dist: number): number | null
@@ -252,6 +254,8 @@ export function prepareRoadTileLayout(
   crossings?: readonly Crossing[],
   railY?: (past: number) => number
 ): RoadTileLayout {
+  const seen = new Set<string>(), joints = new Set<string>(), pointKey = (p: TownRoad['points'][number]) => `${p[0]},${p[1]}`
+  for (const road of roads) for (const key of new Set(road.points.map(pointKey))) (seen.has(key) ? joints : seen).add(key)
   const crossingSegs: CrossingSeg[] = []
   if (crossings && railY) {
     for (const c of crossings) {
@@ -606,6 +610,7 @@ export function prepareRoadTileLayout(
       }
       return best
     },
+    isJoint: (point) => joints.has(pointKey(point)),
     clearForPier(road, x, z, deckY) {
       for (const cs of crossingSegs) {
         const dx = cs.bx - cs.ax, dz = cs.bz - cs.az, len2 = dx * dx + dz * dz
@@ -642,6 +647,53 @@ function decks(line: readonly { x: number; z: number }[], ground: (x: number, z:
     i = b
   }
   return out
+}
+
+/** Fall across a street, and the steepest climb along it, where the land allows more. */
+const STREET_FALL = 0.06
+const STREET_GRADE = 0.14
+/** A street on a slope stands on a wall up to this high at its middle. */
+const STREET_RAISE_M = 2
+const STREET_WALL_FROM_M = 0.25
+const STREET_WALL_FOOT_M = 0.5
+
+interface StreetRow { along: number; halfL: number; halfR: number; left: number; right: number; crown: number; deck: number | null }
+
+/** Lifts a street off a slope until it lies nearly level across and climbs evenly. It never goes under the land. `held` are the places along it that keep their height. */
+function levelStreet(rows: readonly (StreetRow | null)[], held: readonly number[]): void {
+  for (let a = 0; a < rows.length; a++) {
+    if (!rows[a] || rows[a]!.deck !== null) continue
+    let b = a
+    while (b + 1 < rows.length && rows[b + 1] && rows[b + 1]!.deck === null) b++
+    const run = rows.slice(a, b + 1) as StreetRow[], level = run.map((r) => (r.left + r.right) / 2 + r.crown), even = [...level]
+    for (let i = 1; i < run.length; i++) even[i] = Math.max(even[i], even[i - 1] - (run[i].along - run[i - 1].along) * STREET_GRADE)
+    for (let i = run.length - 2; i >= 0; i--) even[i] = Math.max(even[i], even[i + 1] - (run[i + 1].along - run[i].along) * STREET_GRADE)
+    const stops = [...held, run[0].along, run[run.length - 1].along]
+    const half = run.map((r) => Math.abs(r.left - r.right) / 2), flat = run.map((r) => ((r.halfL + r.halfR) * STREET_FALL) / 2)
+    const raise = run.map((r, i) => stops.some((d) => Math.abs(d - r.along) < 0.1) ? 0 : Math.min(STREET_RAISE_M, Math.max(even[i] - level[i], half[i] - flat[i] - r.crown, (half[i] - flat[i]) / 2, 0)))
+    // No part may climb more than the land does there, or more than an even street.
+    const slack = (i: number, k: number) => {
+      const d = run[Math.max(i, k)].along - run[Math.min(i, k)].along, rise = level[i] - level[k]
+      return Math.max(d * STREET_GRADE, Math.abs(rise)) - rise
+    }
+    for (let i = 1; i < run.length; i++) raise[i] = Math.min(raise[i], raise[i - 1] + slack(i, i - 1))
+    for (let i = run.length - 2; i >= 0; i--) raise[i] = Math.min(raise[i], raise[i + 1] + slack(i, i + 1))
+    run.forEach((r, i) => {
+      const fall = Math.min(half[i], Math.max(flat[i], half[i] - r.crown - raise[i], half[i] - 2 * raise[i])) * Math.sign(r.left - r.right)
+      r.left = level[i] + raise[i] + fall
+      r.right = level[i] + raise[i] - fall
+      r.crown = 0
+    })
+    a = b
+  }
+}
+
+/** The wall under the edge of a street that stands off the land, in the masonry of the kit streets. */
+function streetWall(acc: Acc, a: readonly number[], b: readonly number[], footA: number, footB: number, alongA: number, alongB: number, ox: number, oz: number): void {
+  const colour = rgb(STREET_WALL_COLOUR), feet = [Math.min(a[1], footA), Math.min(b[1], footB)]
+  const v = ([[a, a[1], 0], [b, b[1], 1], [b, feet[1], 1], [a, feet[0], 0]] as const).map(([p, y, end]) => pushVert(acc, p[0], y, p[2], ox, 0, oz, colour, EDGE_STONE_CODE, end ? alongB : alongA, y - feet[end]))
+  orientTri(acc, v[0], v[1], v[2], [ox, 0, oz])
+  orientTri(acc, v[0], v[2], v[3], [ox, 0, oz])
 }
 
 /** Lays one street on the land (or on an elevated bridge deck), in the asphalt and with the markings of the kit streets. */
@@ -690,6 +742,8 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
     left: number
     right: number
     crown: number
+    /** Land under both edges. */
+    feet: [number, number]
     along: number
     deck: number | null
     groundY: number
@@ -720,7 +774,7 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
         : 0
       const left = deck + (crossBlend > 0 ? (gLeft - gMid) * crossBlend : 0)
       const right = deck + (crossBlend > 0 ? (gRight - gMid) * crossBlend : 0)
-      samples.push({ x: p.x, z: p.z, ux, uz, lx, lz, halfL, halfR, left, right, crown: 0, along, deck, groundY: gMid, elevated: clear > BRIDGE_ELEV_MIN_M })
+      samples.push({ x: p.x, z: p.z, ux, uz, lx, lz, halfL, halfR, left, right, crown: 0, feet: [left, right], along, deck, groundY: gMid, elevated: clear > BRIDGE_ELEV_MIN_M })
       continue
     }
     if (gMid < dryM || onBed?.(p.x, p.z, gMid) || Math.min(gLeft, gRight) === -Infinity) { samples.push(null); continue }
@@ -731,7 +785,7 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
       if (midL > -Infinity) crown = Math.max(crown, midL - (0.75 * gLeft + 0.25 * gRight))
       if (midR > -Infinity) crown = Math.max(crown, midR - (0.25 * gLeft + 0.75 * gRight))
     }
-    samples.push({ x: p.x, z: p.z, ux, uz, lx, lz, halfL, halfR, left: gLeft, right: gRight, crown, along, deck: null, groundY: gMid, elevated: false })
+    samples.push({ x: p.x, z: p.z, ux, uz, lx, lz, halfL, halfR, left: gLeft, right: gRight, crown, feet: [gLeft, gRight], along, deck: null, groundY: gMid, elevated: false })
   }
   // Check the ground at each segment midpoint so a terrain triangle ridge between consecutive cross-sections never pokes through.
   for (let i = 1; i < samples.length; i++) {
@@ -746,6 +800,15 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
       cur.crown += bump
     }
   }
+  const held: number[] = []
+  if (layout) {
+    let d = 0
+    ends.forEach((p, i) => {
+      if (i > 0) d += Math.hypot(p.x - ends[i - 1].x, p.z - ends[i - 1].z)
+      if (layout.isJoint(road.points[i])) held.push(d)
+    })
+    levelStreet(samples, held)
+  }
   let before: [number, number] | null = null
   for (let i = 0; i < samples.length; i++) {
     const s = samples[i]
@@ -758,6 +821,12 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
       upTri(acc, before[0], before[1], pair[1])
       upTri(acc, before[0], pair[1], pair[0])
       const prev = samples[i - 1]!
+      if (!s.elevated && !prev.elevated) for (const k of [0, 1] as const) {
+        const [y0, y1] = k === 0 ? [prev.left, s.left] : [prev.right, s.right], sign = k === 0 ? 1 : -1
+        if (Math.max(y0 - prev.feet[k], y1 - s.feet[k]) < STREET_WALL_FROM_M) continue
+        const at = (v: number) => acc.pos.slice(3 * v, 3 * v + 3)
+        streetWall(acc, at(before[k]), at(pair[k]), prev.feet[k] - STREET_WALL_FOOT_M - anchor.y, s.feet[k] - STREET_WALL_FOOT_M - anchor.y, prev.along, s.along, s.lx * sign, s.lz * sign)
+      }
       if (s.elevated || prev.elevated) {
         deckSoffit(acc, before[0], before[1], pair[1], pair[0])
         for (const k of [0, 1]) {

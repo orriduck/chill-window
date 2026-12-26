@@ -68,9 +68,11 @@ describe('real towns beside the line Boston–Portland', () => {
     const heights: number[] = []
     towns.group.traverse(o => {
       if (!(o instanceof THREE.Mesh)) return
-      const p = o.geometry.getAttribute('position'), at = o.parent!.position
+      const p = o.geometry.getAttribute('position'), up = o.geometry.getAttribute('normal'), at = o.parent!.position
       if (!o.name.startsWith('LegRoads')) { vertices += p.count; return }
       for (let i = 0; i < p.count; i += 97) {
+        // The foot of a wall under a street lies in the land.
+        if (up.getY(i) < 0.9) continue
         const land = surface.evaluateWorldSurface(p.getX(i) + at.x + spline.originOffset.x, p.getZ(i) + at.z + spline.originOffset.z)
         if (Math.abs(land.lateralM) < 180) heights.push(p.getY(i) + at.y + spline.originOffset.y - surface.sampleRing0TriangleHeight(land.nearestS, land.lateralM).y)
       }
