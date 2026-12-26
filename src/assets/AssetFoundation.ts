@@ -106,7 +106,9 @@ export function applyTextureSamplingDiscipline(
 ): THREE.Texture | null {
   if (!tex) return null
   tex.colorSpace = options.isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace
-  tex.generateMipmaps = true
+  if (!(tex as THREE.CompressedTexture).isCompressedTexture) {
+    tex.generateMipmaps = true
+  }
   tex.minFilter = THREE.LinearMipmapLinearFilter
   tex.magFilter = THREE.LinearFilter
   tex.anisotropy = resolveTargetAnisotropy(options.anisotropy)

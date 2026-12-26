@@ -3,8 +3,8 @@ import type { RegionId } from './RegionSpec'
 /**
  * Far horizon bands (issue #224): offline 2048x512 panoramas drawn as one ring or arc 2–5 km out in
  * place of 3D far content. A regional band rings every view inside its region; a city skyline arc fades
- * in near its hub. Files: `public/textures/horizons/<id>_albedo.webp` (RGBA, transparent sky, matte,
- * no baked sun or haze) and, for skylines, `<id>_emissive.webp` (RGB night lights on black, pixel-aligned).
+ * in near its hub. Files: `public/textures/horizons/<id>_albedo.ktx2` (RGBA, transparent sky, matte,
+ * no baked sun or haze) and, for skylines, `<id>_emissive.ktx2` (RGB night lights on black, pixel-aligned).
  * Loaded with the region through `RegionAssetStreamer`; lit, hazed and lit up at night in the shader.
  */
 
@@ -100,8 +100,8 @@ export function horizonBandsOf(region: RegionId): HorizonBandSpec[] {
 
 export function horizonBandPaths(band: HorizonBandSpec): { albedo: string; emissive: string | null } {
   return {
-    albedo: `${HORIZON_TEXTURE_ROOT}${band.id}_albedo.webp`,
-    emissive: band.emissive ? `${HORIZON_TEXTURE_ROOT}${band.id}_emissive.webp` : null
+    albedo: `${HORIZON_TEXTURE_ROOT}${band.id}_albedo.ktx2`,
+    emissive: band.emissive ? `${HORIZON_TEXTURE_ROOT}${band.id}_emissive.ktx2` : null
   }
 }
 

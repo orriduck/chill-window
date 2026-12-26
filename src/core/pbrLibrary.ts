@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { SharedTextureCache } from './Assets'
 import { withAssetVersion } from './assetVersion'
+import { loadKtx2RgbaPixels } from './ktx2Loader'
 import {
   DEFAULT_ANISOTROPY_CAP,
   applyTextureSamplingDiscipline,
@@ -115,16 +116,21 @@ export function clonePbrSetWithRepeat(
   }
 }
 
+const TERRAIN_ARRAY_FAMILIES = new Set<PbrFamilyId>(['alpine-granite', 'snow-sastrugi'])
+
 async function loadFamily(
   cache: SharedTextureCache,
   id: PbrFamilyId,
   anisotropy: number
 ): Promise<PbrTextureSet | null> {
   try {
+    const albedoUrl = withAssetVersion(`/textures/pbr/${id}_albedo.ktx2`)
+    const normalUrl = withAssetVersion(`/textures/pbr/${id}_normal.ktx2`)
+    const roughnessUrl = withAssetVersion(`/textures/pbr/${id}_roughness.ktx2`)
     const [albedo, normal, roughness] = await Promise.all([
-      cache.getOrLoad(withAssetVersion(`/textures/pbr/${id}_albedo.webp`)),
-      cache.getOrLoad(withAssetVersion(`/textures/pbr/${id}_normal.webp`)),
-      cache.getOrLoad(withAssetVersion(`/textures/pbr/${id}_roughness.webp`))
+      cache.getOrLoad(albedoUrl),
+      cache.getOrLoad(normalUrl),
+      cache.getOrLoad(roughnessUrl)
     ])
     configureLoadedPbrTexture(albedo, true, 1, 1, anisotropy)
     configureLoadedPbrTexture(normal, false, 1, 1, anisotropy)
@@ -137,7 +143,7 @@ async function loadFamily(
 }
 
 /**
- * Preload all shared tileable WebP PBR material families ONCE through `SharedTextureCache`
+ * Preload all shared tileable KTX2 PBR material families ONCE through `SharedTextureCache`
  * with renderer-capped anisotropic filtering & trilinear mipmap discipline.
  * Safe no-op returning `null` in synchronous Node/Vitest environments without browser fetch.
  */
@@ -154,6 +160,24 @@ export async function loadSharedPbrLibrary(
     if (!set) return null
     byId[set.id] = set
   }
+
+  // Decode CPU RGBA8 mip-0 buffers for the two families packed into TerrainPbrArrayPack while
+  // keeping their GPU textures block-compressed for mesh materials.
+  await Promise.all(
+    [...TERRAIN_ARRAY_FAMILIES].flatMap((id) => {
+      const set = byId[id]
+      const entries: [THREE.Texture, string][] = [
+        [set.albedo, withAssetVersion(`/textures/pbr/${id}_albedo.ktx2`)],
+        [set.normal, withAssetVersion(`/textures/pbr/${id}_normal.ktx2`)],
+        [set.roughness, withAssetVersion(`/textures/pbr/${id}_roughness.ktx2`)]
+      ]
+      return entries.map(async ([tex, url]) => {
+        if (!tex.userData.rgbaPixels) {
+          tex.userData.rgbaPixels = await loadKtx2RgbaPixels(url)
+        }
+      })
+    })
+  )
 
   const lib: PbrMaterialLibrary = {
     brushedAluminum: byId['brushed-aluminum'],

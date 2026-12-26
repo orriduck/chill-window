@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import type { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { disposeObject3D } from './disposeUtils'
 import { withAssetVersion } from './assetVersion'
+import { configureKtx2Loader, loadKtx2Texture } from './ktx2Loader'
 import {
   DEFAULT_ANISOTROPY_CAP,
   applyTextureSamplingDiscipline,
@@ -46,8 +47,11 @@ function createDefaultTextureLoadFn(): TextureLoadFn {
   }
   const fallbackLoader = new THREE.TextureLoader()
 
-  return (url: string) =>
-    new Promise<THREE.Texture>((resolve, reject) => {
+  return (url: string) => {
+    if (/\.ktx2(\?|$)/i.test(url)) {
+      return loadKtx2Texture(url)
+    }
+    return new Promise<THREE.Texture>((resolve, reject) => {
       if (bitmapLoader) {
         bitmapLoader.load(
           url,
@@ -82,6 +86,13 @@ function createDefaultTextureLoadFn(): TextureLoadFn {
         )
       }
     })
+  }
+}
+
+let activeSharedTextureCache: SharedTextureCache | null = null
+
+export function getActiveSharedTextureCache(): SharedTextureCache | null {
+  return activeSharedTextureCache
 }
 
 /**
@@ -107,7 +118,9 @@ export class SharedTextureCache {
   setMaxAnisotropy(maxAnisotropy: number): number {
     this.targetAnisotropy = resolveTargetAnisotropy(maxAnisotropy)
     for (const tex of this.resolvedTextures.values()) {
-      tex.generateMipmaps = true
+      if (!(tex as THREE.CompressedTexture).isCompressedTexture) {
+        tex.generateMipmaps = true
+      }
       tex.minFilter = THREE.LinearMipmapLinearFilter
       tex.magFilter = THREE.LinearFilter
       tex.anisotropy = this.targetAnisotropy
@@ -134,7 +147,9 @@ export class SharedTextureCache {
     const promise = this.loadFn(key)
       .then((tex) => {
         tex.userData.sharedUri = key
-        tex.generateMipmaps = true
+        if (!(tex as THREE.CompressedTexture).isCompressedTexture) {
+          tex.generateMipmaps = true
+        }
         tex.minFilter = THREE.LinearMipmapLinearFilter
         tex.magFilter = THREE.LinearFilter
         tex.anisotropy = this.targetAnisotropy
@@ -566,16 +581,25 @@ export class AssetRegistry implements AssetLayerContract<ModelKey> {
 
   constructor(
     sharedTextureCache?: SharedTextureCache,
-    options?: { customModelLoadFn?: CustomModelLoadFn; maxAnisotropy?: number }
+    options?: {
+      customModelLoadFn?: CustomModelLoadFn
+      maxAnisotropy?: number
+      renderer?: THREE.WebGPURenderer
+      ktx2WorkerLimit?: number
+    }
   ) {
+    if (options?.renderer) {
+      configureKtx2Loader(options.renderer, options.ktx2WorkerLimit)
+    }
     this.sharedTextureCache =
       sharedTextureCache ?? new SharedTextureCache(undefined, options?.maxAnisotropy ?? DEFAULT_ANISOTROPY_CAP)
+    activeSharedTextureCache = this.sharedTextureCache
     if (typeof options?.maxAnisotropy === 'number') {
       this.sharedTextureCache.setMaxAnisotropy(options.maxAnisotropy)
     }
     this.customModelLoadFn = options?.customModelLoadFn
     this.loadingManager.addHandler(
-      /\.(webp|png|jpe?g|avif)(\?.*)?$/i,
+      /\.(ktx2|webp|png|jpe?g|avif)(\?.*)?$/i,
       this.sharedTextureCache.createManagerHandler()
     )
   }
@@ -606,6 +630,7 @@ export class AssetRegistry implements AssetLayerContract<ModelKey> {
       await MeshoptDecoder.ready
       const loader = new GLTFLoader(this.loadingManager)
       loader.setMeshoptDecoder(MeshoptDecoder)
+      loader.setKTX2Loader(this.sharedTextureCache.createManagerHandler() as unknown as Parameters<GLTFLoader['setKTX2Loader']>[0])
       return loader
     })
     return this.loaderPromise
@@ -774,10 +799,10 @@ export class AssetRegistry implements AssetLayerContract<ModelKey> {
     return WAVE1_MODEL_KEYS.filter((k) => this.templates.has(k))
   }
 
-  /** Lazy per-region asset (GLB or WebP) outside the boot manifest. */
+  /** Lazy per-region asset (GLB, KTX2, or WebP) outside the boot manifest. */
   async loadRegionAsset(url: string): Promise<void> {
     if (this.disposed) return
-    if (/\.webp(\?|$)/i.test(url)) {
+    if (/\.(ktx2|webp)(\?|$)/i.test(url)) {
       await this.sharedTextureCache.getOrLoad(url)
       return
     }
@@ -792,7 +817,7 @@ export class AssetRegistry implements AssetLayerContract<ModelKey> {
   }
 
   releaseRegionAsset(url: string): void {
-    if (/\.webp(\?|$)/i.test(url)) {
+    if (/\.(ktx2|webp)(\?|$)/i.test(url)) {
       this.sharedTextureCache.release(url)
       return
     }

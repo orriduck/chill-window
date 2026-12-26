@@ -9,7 +9,7 @@
  *   - silver-birch.glb   (Nordic Silver Birch)
  *   - tundra-pine.glb    (Subarctic Wind-Sculpted Pine)
  *
- * Each GLB references shared external WebP PBR foliage & bark textures (`../../textures/foliage/*.webp`)
+ * Each GLB references shared external KTX2 PBR foliage & bark textures (`../../textures/foliage/*.ktx2`)
  * and is Meshopt-compressed with zero duplicated image bytes.
  */
 
@@ -17,7 +17,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Document, NodeIO } from '@gltf-transform/core'
-import { ALL_EXTENSIONS, EXTTextureWebP } from '@gltf-transform/extensions'
+import { ALL_EXTENSIONS, KHRTextureBasisu } from '@gltf-transform/extensions'
 import { dedup, meshopt, prune } from '@gltf-transform/functions'
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'
 import { injectExternalImageUrisIntoGlb } from './optimize-assets.mjs'
@@ -546,7 +546,7 @@ async function exportTreeGlb(spec, io) {
   const { trunk, canopy } = spec.build()
   const doc = new Document()
   const buf = doc.createBuffer('tree_buf')
-  doc.createExtension(EXTTextureWebP).setRequired(false)
+  doc.createExtension(KHRTextureBasisu).setRequired(false)
 
   const makeExtTex = (filename) => {
     const diskPath = join(FOLIAGE_TEX_DIR, filename)
@@ -554,23 +554,23 @@ async function exportTreeGlb(spec, io) {
       throw new Error(`Missing foliage texture ${diskPath}`)
     }
     return doc
-      .createTexture(filename.replace(/\.webp$/, ''))
-      .setMimeType('image/webp')
+      .createTexture(filename.replace(/\.ktx2$/, ''))
+      .setMimeType('image/ktx2')
       .setExtras({ externalUri: `../../textures/foliage/${filename}` })
   }
 
   const barkMat = doc
     .createMaterial(`${spec.id}_bark`)
-    .setBaseColorTexture(makeExtTex(`${spec.barkPrefix}_albedo.webp`))
-    .setNormalTexture(makeExtTex(`${spec.barkPrefix}_normal.webp`))
+    .setBaseColorTexture(makeExtTex(`${spec.barkPrefix}_albedo.ktx2`))
+    .setNormalTexture(makeExtTex(`${spec.barkPrefix}_normal.ktx2`))
     .setRoughnessFactor(0.90)
     .setMetallicFactor(0.02)
 
   const canopyMat = doc
     .createMaterial(`${spec.id}_canopy`)
-    .setBaseColorTexture(makeExtTex(`${spec.foliagePrefix}_albedo.webp`))
-    .setNormalTexture(makeExtTex(`${spec.foliagePrefix}_normal.webp`))
-    .setMetallicRoughnessTexture(makeExtTex(`${spec.foliagePrefix}_roughness.webp`))
+    .setBaseColorTexture(makeExtTex(`${spec.foliagePrefix}_albedo.ktx2`))
+    .setNormalTexture(makeExtTex(`${spec.foliagePrefix}_normal.ktx2`))
+    .setMetallicRoughnessTexture(makeExtTex(`${spec.foliagePrefix}_roughness.ktx2`))
     .setRoughnessFactor(0.76)
     .setMetallicFactor(0.0)
     .setDoubleSided(true)
