@@ -2,6 +2,7 @@
 // Built via tools/asset-studio/build-leg-landmarks.mjs from tools/asset-studio/blender/landmarks/hudson_landmarks.py.
 import type { LegLandmark } from '../../../world/measuredLine'
 import bannermanCastleUrl from './landmarks/bannerman-castle.glb?url'
+import bearMountainBridgeUrl from './landmarks/bear-mountain-bridge.glb?url'
 import diaBeaconUrl from './landmarks/dia-beacon.glb?url'
 import northRiverUrl from './landmarks/north-river-riverbank.glb?url'
 
@@ -25,6 +26,17 @@ export const LANDMARKS: readonly LegLandmark[] = [
     excludeAlongHalfM: 70,
     excludeSideHalfM: 90,
     url: bannermanCastleUrl
+  },
+  {
+    id: 'bear-mountain-bridge',
+    pastM: 45785.5,
+    lateralM: 35,
+    yawDeg: -2.27,
+    anchor: 'water',
+    excludeAlongHalfM: 28,
+    excludeSideHalfM: 240,
+    excludePiers: true,
+    url: bearMountainBridgeUrl
   },
   {
     id: 'north-river-riverbank',

@@ -142,10 +142,13 @@ export class HighwayFurnitureCollector {
         const ix = (lvx / lLen) * inwardSign, iz = (lvz / lLen) * inwardSign
 
         const useBarrier =
-          (elevatedSeg && (isInterstate || isTrunk || avgWidth >= 4.5)) ||
+          (elevatedSeg && (isInterstate || isTrunk || isRamp || avgWidth >= 4.5)) ||
           (isInterstate && a.oneway && side === 'L' && maxDrop >= 0.0)
+        // Require a genuine embankment drop (>= 0.80 m) on non-interstate at-grade trunks/ramps so flat Y-intersection
+        // grass islands don't collect stray W-beam guardrail stubs along 25 cm lawn curbs.
+        const railDropMin = isInterstate ? GUARDRAIL_MIN_EMBANK_M : 0.80
         const useGuardrail = !useBarrier && (
-          ((isInterstate || isTrunk || isRamp) && (approachSeg || maxDrop >= GUARDRAIL_MIN_EMBANK_M)) ||
+          ((isInterstate || isTrunk || isRamp) && (approachSeg || maxDrop >= railDropMin)) ||
           elevatedSeg
         )
 

@@ -972,7 +972,28 @@ export class LegTowns {
     const contextRoads = roadsBetween(this.roads, from - 600, from + TILE_M + 600)
     const tileCrossings = this.crossings.filter((c) => c.to >= from - 600 && c.from <= from + TILE_M + 600)
     const tileDryM = Math.max(dryM, lakeY(baseS + from), lakeY(baseS + from + TILE_M * 0.5), lakeY(baseS + from + TILE_M))
-    const layout = prepareRoadTileLayout(contextRoads, world, ground, tileCrossings, railY, tileDryM)
+    const pierExcludes = this.landmarks
+      .filter((lm) => lm.excludePiers && lm.past >= from - 600 && lm.past <= from + TILE_M + 600)
+      .map((lm) => {
+        const p = this.spline.sampleLocal(baseS + lm.past)
+        return {
+          cx: p.worldPos.x - p.flatLeft.x * lm.lateralM,
+          cz: p.worldPos.z - p.flatLeft.z * lm.lateralM,
+          tx: p.tangent.x,
+          tz: p.tangent.z,
+          lx: p.flatLeft.x,
+          lz: p.flatLeft.z,
+          alongH: lm.excludeAlongHalfM,
+          sideH: lm.excludeSideHalfM
+        }
+      })
+    const excludePier = pierExcludes.length
+      ? (x: number, z: number) => pierExcludes.some((ex) => {
+          const dx = x - ex.cx, dz = z - ex.cz
+          return Math.abs(dx * ex.tx + dz * ex.tz) <= ex.alongH && Math.abs(dx * ex.lx + dz * ex.lz) <= ex.sideH
+        })
+      : undefined
+    const layout = prepareRoadTileLayout(contextRoads, world, ground, tileCrossings, railY, tileDryM, excludePier)
     const levels = [...(this.roads.levels ?? []), ...this.crossings.filter((c) => c.kind === 'level').map((c) => c.points[c.mid].past)]
     const onBed = bedOfLine(this.surface, levels, baseS), offBed = (x: number, z: number) => { const y = ground(x, z); return onBed(x, z, y) ? -Infinity : y }
     const tileRoads = roadsBetween(this.roads, from, from + TILE_M)

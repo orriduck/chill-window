@@ -943,7 +943,7 @@ export function sampleCorridorTerrainHeight(
   const doubleCenterLat = track2Lat * 0.5
   const doubleHalfSpan = track2Lat * 0.5
   const latFromDoubleTrack = Math.max(0, Math.abs(lateralM - doubleCenterLat) - doubleHalfSpan)
-  const tunnelBoreRoofClose = smoothstep(0.36, 0.46, tunnelFactor)
+  const tunnelBoreRoofClose = smoothstep(0.42, 0.48, tunnelFactor)
   const roadbedFlat =
     (1.0 - smoothstep(4.8, 14.5, latFromDoubleTrack)) * (1.0 - viaductFactor) * (1.0 - tunnelBoreRoofClose)
   const trackCrownY = trackElev - crownBelowRailM

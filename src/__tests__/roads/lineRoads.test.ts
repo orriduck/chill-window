@@ -446,4 +446,29 @@ it('keeps open river-bridge ends elevated, promotes wet highway shorelines to ca
   for (let i = 0; i + 1 < deckRows.length; i += 2) {
     expect(Math.abs(deckRows[i] - deckRows[i + 1])).toBeLessThanOrEqual(0.5)
   }
+
+  // 6. Bear Mountain East Approach systemic guards:
+  //    (a) Steep uphill cliff shelf caps uplift to <= 2.4 m above centerline (never launches road 6+ m into air).
+  //    (b) Trunk/highway suppresses guardrails/barriers across joining ramp & secondary mouths (both sides).
+  //    (c) Landmark pier exclusion callback clears generic columns inside suspension bridge spans.
+  const sheerCliff = (x: number, _z: number) => 50 + x * 1.4 // +5.25 m uphill at halfM=3.75
+  const shelfRoad: TownRoad = { cls: 1, oneway: false, halfM: 3.75, points: [[0, 0], [40, 0]], from: 0, to: 40 }
+  const shelfAcc = newAcc()
+  buildTownRoad(shelfAcc, shelfRoad, world, sheerCliff, { x: 0, y: 0, z: 0 }, -Infinity)
+  const shelfYs: number[] = []
+  for (let i = 0; i < shelfAcc.pos.length / 3; i++) {
+    if (Math.abs(shelfAcc.tint[i * 4 + 3] - (16 + 1) / 255) < 0.002 && shelfAcc.nrm[i * 3 + 1] > 0.9) shelfYs.push(shelfAcc.pos[i * 3 + 1])
+  }
+  expect(Math.max(...shelfYs)).toBeLessThanOrEqual(52.2) // <= gMid(50) + 1.8 + lift
+
+  const trunkMain: TownRoad = { cls: 1, oneway: false, halfM: 5.5, points: [[0, 0], [40, 0]], from: 0, to: 40 }
+  const joiningSec: TownRoad = { cls: 3, oneway: true, halfM: 1.875, points: [[20, -25], [20, 0]], from: 20, to: 20 }
+  const juncLayout = prepareRoadTileLayout([trunkMain, joiningSec], world, flatGround, undefined, undefined, -Infinity, (x, _z) => x > 10 && x < 200)
+  // Left edge of trunkMain at z=20 facing joiningSec (x=-5.5, outward ox=-1) is blocked by joiningSec.
+  expect(juncLayout.isInsideOtherHighway(trunkMain, -5.5, 20, 10, -1, 0)).toBe(true)
+  // Opposite outer edge (x=+5.5, outward ox=+1) stays clear for continuous outer guardrail.
+  expect(juncLayout.isInsideOtherHighway(trunkMain, 5.5, 20, 10, 1, 0)).toBe(false)
+  // Landmark excludePier suppresses piers inside suspension span x in (10, 200).
+  expect(juncLayout.clearForPier(trunkMain, 80, 35, 55)).toBe(false)
+  expect(juncLayout.clearForPier(trunkMain, -20, 35, 55)).toBe(true)
 })

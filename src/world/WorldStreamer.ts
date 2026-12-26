@@ -2950,11 +2950,12 @@ export class WorldStreamer {
         const tfA = samples[r].tunnelFactor
         const tfB = samples[r + 1].tunnelFactor
         const isSubseaRow = samples[r].tunnelStyle === 'subsea' || samples[r + 1].tunnelStyle === 'subsea'
-        // Open strictly the portal transition row-pair framed by tunnel portal (zero sagging snow veil inside arch!)
+        // Open strictly the single portal crossing row matching WorldStructures (tunnelFactor crossing 0.45),
+        // so the row immediately outside the portal stays solid right up to the stone headwall (zero ground void).
         const city = (tfA > 0.3 || tfB > 0.3) && isCityCover(samples[r].s)
         const openPortal = city
           ? isSurveyedCover(samples[r].s) !== isSurveyedCover(samples[r + 1].s)
-          : ((tfA < 0.46 && tfB >= 0.36) || (tfA >= 0.36 && tfB < 0.46)) && [samples[r].s, samples[r + 1].s].every((s) => !isFreeCover(s) || isEarthCover(s))
+          : ((tfA < 0.45 && tfB >= 0.45) || (tfA >= 0.45 && tfB < 0.45)) && [samples[r].s, samples[r + 1].s].every((s) => !isFreeCover(s) || isEarthCover(s))
         const portalCols = isSubseaRow
           ? [cCenterLeft, cCenterRight, cTrack2Right, cSubseaRight]
           : [cCenterLeft, cCenterRight, cTrack2Right]
