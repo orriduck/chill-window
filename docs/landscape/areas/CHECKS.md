@@ -6,6 +6,8 @@ How to look, how to find suspicious places and how to check them: the commands o
 
 | Check | When | Reason |
 | --- | --- | --- |
+| **Departure 2-min + Arrival 2-min video/frame-sequence & suspect audit gate** | Every leg/corridor initial implementation, refinement, and verification PR | Captures **first 2 min after departure** and **last 2 min approaching arrival** (seated `WINDOW` + elevated overview), cross-inventories every `suspects.mjs` entry in those windows, and fixes all P0/P1 visible defects before merge |
+| **Station pack bearing sanity check (`travelBearingDeg`)** | Whenever creating, rederiving, or verifying a station pack | Confirms `frame.travelBearingDeg` matches the actual leg departure heading (never straight-line chord dot-product alone), preventing 180°-reversed packs like `chicago-union` |
 | Ride sweep, before and after | Each PR that changes a picture: the changed stretch. At the end of a package the city end of the leg, tunnel mouths, covers and one place each 5 km. For geometry of the open line take the sheets of the inspector | Found what fixed pictures missed: four tunnel mouths and a paved street over the tracks at Zürich (#512), a village in the lake (#523) |
 | **The inspector of the open line**, 50 s for all legs, 5 to 20 s for one | Each PR that changes land, streets, bridges, rivers, houses, a kit or a line: before the first change, after each package and pass, and on the last commit. Not for models, trees, signals or paint: it does not see them | A bridge wall stood across the rails between Boston and Portland, and nobody had looked there (#596) |
 | Real side, order and level of roads, decks and water, against map, photo and LiDAR | End of round 2 (packages C and E), before round 3 | The inspector compares the game with its own data only |
@@ -65,6 +67,8 @@ Repeat the first view at -10, -6, -3, -1, -0.4, 0.4, 1, 3, 6, 10 and 11.6 km. Th
 
 ### Before you trust a picture
 
+- **Departure 2-min + Arrival 2-min video/frame-sequence & suspect audit gate (mandatory for implementation, refinement, and verification).** Record or step-capture video or dense frame sequences covering **the first 2 minutes after departure** AND **the last 2 minutes approaching arrival** (both seated `WINDOW` view and elevated overview). Cross-check and inventory every `suspects.mjs` entry falling inside those two windows, and fix all P0/P1 visible defects before merging.
+- **Station pack bearing sanity check (`travelBearingDeg`).** Confirm every station kit's `frame.travelBearingDeg` matches the actual leg departure heading from the traced line (never rely on straight-line chord dot-product alone, preventing 180°-reversed packs like `chicago-union`).
 - **Save under `/tmp/<task>/` only.** Never write Before/After screenshots or contact sheets under `brain/` or inside the repo.
 - **Wait for `kit.reveal >= 0.99` (and warm up).** After a jump, the station kit fades in asynchronously (`StationSurroundings.ts`); wait until `kit.reveal >= 0.99` (or put the first view twice and judge the second) so fading meshes never read as missing geometry.
 - **Tri-light + seated `WINDOW` + close-up crops.** Verify `0` console/page errors across `13:00` midday, `18:36` golden hour, `21:18` dusk/night, and seated `WINDOW` view (`#607`). Always capture zoomed close-up crops on junctions, overbridge ramps/merge guardrails, tunnel portals, and station/street facades.
