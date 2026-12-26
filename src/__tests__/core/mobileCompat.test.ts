@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   resolveAudioContextConstructor,
   scheduleIdleWork,
-  shouldResumeAudioContextState
+  shouldResumeAudioContextState,
+  shouldUseScreenSpaceAo
 } from '../../core/mobileCompat'
 
 describe('mobileCompat & iOS Safari compatibility policies', () => {
@@ -51,5 +52,13 @@ describe('mobileCompat & iOS Safari compatibility policies', () => {
     expect(fakeRic).toHaveBeenCalledWith(cb, { timeout: 2000 })
     cancelNative()
     expect(cancelRic).toHaveBeenCalledWith(99)
+  })
+
+  it('gates screen-space GTAO strictly to desktop WebGPU standard/high tiers', () => {
+    expect(shouldUseScreenSpaceAo({ viewportWidth: 1280, isWebGPU: true, renderQuality: 'high' })).toBe(true)
+    expect(shouldUseScreenSpaceAo({ viewportWidth: 1280, isWebGPU: true, renderQuality: 'ultra' })).toBe(true)
+    expect(shouldUseScreenSpaceAo({ viewportWidth: 1280, isWebGPU: true, renderQuality: 'eco' })).toBe(false)
+    expect(shouldUseScreenSpaceAo({ viewportWidth: 390, isWebGPU: true, renderQuality: 'high' })).toBe(false)
+    expect(shouldUseScreenSpaceAo({ viewportWidth: 1280, isWebGPU: false, renderQuality: 'high' })).toBe(false)
   })
 })

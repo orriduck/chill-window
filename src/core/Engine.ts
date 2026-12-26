@@ -5,16 +5,26 @@ import * as THREE from 'three/webgpu'
 import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
 import { resolveShortcutAction } from '../ui/keyboardShortcuts'
 import {
+  Fn,
+  convertToTexture,
   dot,
   float,
   fract,
+  isBackgroundDepth,
   mix,
+  mrt,
+  normalView,
+  output,
   pass,
+  perspectiveDepthToViewZ,
+  reference,
   renderOutput,
   screenCoordinate,
+  screenSize,
   screenUV,
   sin,
   smoothstep,
+  uniform,
   vec2,
   vec3,
   vec4
@@ -22,15 +32,20 @@ import {
 import type { bloom as BloomFn } from 'three/addons/tsl/display/BloomNode.js'
 import type BloomNode from 'three/addons/tsl/display/BloomNode.js'
 import type { fxaa as FxaaFn } from 'three/addons/tsl/display/FXAANode.js'
+import type { ao as AoFn } from 'three/addons/tsl/display/GTAONode.js'
+import type GTAONode from 'three/addons/tsl/display/GTAONode.js'
+import type { depthAwareBlur as DepthAwareBlurFn } from 'three/addons/tsl/display/depthAwareBlur.js'
 import { FrameLimiter, TARGET_FPS } from './FrameLimiter'
 import { computeOptimalDpr } from './renderQuality'
 import {
+  resolveAnisotropyCap,
   resolveKtx2WorkerLimit,
   resolveTerrainArraySize,
   resolveViewportSize,
   shouldRunFullBootPipelineWarmup,
   shouldUseCanvasAntialias,
-  shouldUseMsaaPostProcess
+  shouldUseMsaaPostProcess,
+  shouldUseScreenSpaceAo
 } from './mobileCompat'
 import { AssetRegistry } from './Assets'
 import type { ScenePipelineWarmupReport } from './bootPipelineWarmup'
@@ -38,6 +53,7 @@ import { stripAssetQuery } from './assetVersion'
 import type { ClassMaskResult } from './frameClassMask'
 import { loadSharedPbrLibrary, type PbrMaterialLibrary } from './pbrLibrary'
 import { loadGroundPbrLibrary } from './groundPbr'
+import { setSharedTslNoiseAnisotropy } from './tslNoise'
 import {
   RenderFoundation,
   type RenderFoundationDiagnostics
@@ -53,7 +69,6 @@ import {
   type PlanetaryClimateSnapshot
 } from '../atmosphere/GlobalClimateClock'
 import type { ValleyMistSystem } from '../atmosphere/ValleyMist'
-import type { ContactAOSystem } from '../atmosphere/ContactAO'
 import { WorldSpline, getSegmentLevelCrossingS } from '../world/WorldSpline'
 import { bridgeUnderLine } from '../world/crossings'
 import { REAL_TRACK_BLEND_END_M } from '../generated/realTrack'
@@ -151,6 +166,7 @@ export interface VisualDiagnostics {
   msaaSamples: number
   fxaaActive: boolean
   bloomActive: boolean
+  gtaoActive: boolean
   envBakeDurationMs: number
   iblState: { primary: string; secondary: string; blend: number; dominant: string }
   csmDiagnostics: ReturnType<Atmosphere['getCsmDiagnostics']>
@@ -195,7 +211,6 @@ export interface VisualDiagnostics {
   concentricTerrain: ConcentricTerrainStats
   consistMetrics: ConsistMetrics
   groundCoverInstances: number
-  contactAoInstances: number
   totalModelBudgetMb: number
   webglFallback: boolean
   renderFoundation: RenderFoundationDiagnostics
@@ -591,7 +606,6 @@ export class Engine {
   private climateClock = new GlobalClimateClock()
   private lastClimate!: PlanetaryClimateSnapshot
   private valleyMist!: ValleyMistSystem
-  private contactAo!: ContactAOSystem
   private spline!: WorldSpline
   private worldStreamer!: WorldStreamer
   private bladeGrass: BladeGrassField | null = null
@@ -640,10 +654,17 @@ export class Engine {
   private renderPipeline: THREE.RenderPipeline | null = null
   private bloomFn: typeof BloomFn | null = null
   private fxaaFn: typeof FxaaFn | null = null
+  private aoFn: typeof AoFn | null = null
+  private depthAwareBlurFn: typeof DepthAwareBlurFn | null = null
   private compileChain: Promise<void> = Promise.resolve()
   private bloomNode: BloomNode | null = null
+  private gtaoNode: GTAONode | null = null
+  private aoBlurRttNode: { dispose?: () => void } | null = null
+  private readonly uPostGolden = uniform(0.0)
+  private readonly uPostNight = uniform(0.0)
   private pipelineMsaaSamples = 0
   private pipelineFxaaActive = false
+  private pipelineGtaoActive = false
   private debugDisablePostProcess = false
   private debugSkipRender = false
   private shadowMapRenderCount = -1
@@ -843,12 +864,13 @@ export class Engine {
     const cameraRigModulePromise = import('../camera/CameraRig')
     const postProcessModulePromise = Promise.all([
       import('three/addons/tsl/display/BloomNode.js'),
-      import('three/addons/tsl/display/FXAANode.js')
+      import('three/addons/tsl/display/FXAANode.js'),
+      import('three/addons/tsl/display/GTAONode.js'),
+      import('three/addons/tsl/display/depthAwareBlur.js')
     ])
     const bootWarmupModulePromise = import('./bootPipelineWarmup')
     const atmosphereModulePromise = import('../atmosphere/Atmosphere')
     const valleyMistModulePromise = import('../atmosphere/ValleyMist')
-    const contactAoModulePromise = import('../atmosphere/ContactAO')
     const cabinInteractionModulePromise = import('../train/CabinInteraction')
     const scapesReady = loadScapes()
     const savedJourney = openJourney(loadPersistedJourneyProgress())
@@ -934,7 +956,9 @@ export class Engine {
       'Loading 3D assets & KTX2 PBR library…',
       'ASSET FOUNDRY'
     )
-    const maxAnisotropy = queryRendererMaxAnisotropy(this.renderer)
+    const anisoCap = resolveAnisotropyCap({ viewportWidth: initViewport.width, isWebGPU })
+    const maxAnisotropy = queryRendererMaxAnisotropy(this.renderer, anisoCap)
+    setSharedTslNoiseAnisotropy(maxAnisotropy)
     const ktx2WorkerLimit = resolveKtx2WorkerLimit({
       viewportWidth: initViewport.width,
       isWebGPU
@@ -974,17 +998,14 @@ export class Engine {
       'WORLD CORRIDOR'
     )
     this.scene = new THREE.Scene()
-    const [{ Atmosphere: AtmosphereCtor }, { ContactAOSystem: ContactAOSystemCtor }, { ValleyMistSystem: ValleyMistSystemCtor }] =
-      await Promise.all([atmosphereModulePromise, contactAoModulePromise, valleyMistModulePromise])
+    const [{ Atmosphere: AtmosphereCtor }, { ValleyMistSystem: ValleyMistSystemCtor }] =
+      await Promise.all([atmosphereModulePromise, valleyMistModulePromise])
     if (this.disposed) return
     this.atmosphere = new AtmosphereCtor(this.scene, this.renderFoundation.uniforms)
 
     await Promise.all([journeyReady, scapesReady])
     if (this.disposed) return
     this.initializeJourney(bootS)
-
-    this.contactAo = new ContactAOSystemCtor()
-    this.scene.add(this.contactAo.group)
 
     this.valleyMist = new ValleyMistSystemCtor(this.spline)
     this.scene.add(this.valleyMist.group)
@@ -1009,7 +1030,6 @@ export class Engine {
     }
     this.worldStreamer.setAsyncCompiler(asyncCompile)
     this.worldStreamer.setHorizonBandAtmosphere(this.atmosphere.horizonBandNodes)
-    this.worldStreamer.onChunksChanged = () => this.refreshContactAo()
     this.scene.add(this.worldStreamer.group)
 
     store.setLoadingProgress(
@@ -1035,7 +1055,6 @@ export class Engine {
     if (this.disposed) return
     this.trainExteriors = new TrainExteriorsCtor(this.consist.palette, this.assets)
     this.stationManager = new StationManagerCtor(this.spline, this.assets, this.trainExteriors)
-    this.stationManager.onStationsChanged = () => this.refreshContactAo()
     this.stationManager.setAsyncCompiler(asyncCompile)
     this.worldStreamer.setHeroStationBinder((id, root) => this.stationManager.bindHeroStationGlb(id, root))
     this.worldStreamer.setYardTrainBinder((id, cars, group) => this.stationManager.bindYardTrains(id, cars, group))
@@ -1123,7 +1142,7 @@ export class Engine {
       this.lastClimate.dayOfYear
     )
     this.atmosphere.initEnvironment(this.renderer)
-    this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
+    this.syncPostProcessAtmosphere()
 
     const initExtLum = this.computeExteriorLuminance(focusSmp.tunnelFactor)
     this.worldStreamer.rebuildAround(snap.s)
@@ -1162,8 +1181,6 @@ export class Engine {
       skyZenith: this.atmosphere.skyZenithColor,
       daylightFactor: this.atmosphere.daylightFactor
     })
-    this.contactAo.setDaylight(this.atmosphere.daylightFactor)
-    this.refreshContactAo()
 
     this.consist.update(this.spline, snap.s, {
       dt: 0,
@@ -1241,10 +1258,13 @@ export class Engine {
     if (this.backendLabel === 'WebGPU') await this.worldStreamer.forestLod.enableTreeJs()
 
     store.setLoadingProgress(60, 'Pipelines …', 'TSL PIPELINES')
-    const [{ bloom: bloomFn }, { fxaa: fxaaFn }] = await postProcessModulePromise
+    const [{ bloom: bloomFn }, { fxaa: fxaaFn }, { ao: aoFn }, { depthAwareBlur: depthAwareBlurFn }] =
+      await postProcessModulePromise
     if (this.disposed) return
     this.bloomFn = bloomFn
     this.fxaaFn = fxaaFn
+    this.aoFn = aoFn
+    this.depthAwareBlurFn = depthAwareBlurFn
     this.setupPostProcessing()
     const warmup = await bootWarmupModulePromise
     if (this.disposed) return
@@ -1316,6 +1336,8 @@ export class Engine {
             : null,
           renderPipeline: this.renderPipeline,
           bloomNode: this.bloomNode,
+          aoNode: this.gtaoNode,
+          aoBlurNode: this.aoBlurRttNode,
           onStatus: (text, fraction) => store.setLoadingProgress(Math.max(useTrainStore.getState().loadingProgress, 60 + fraction * 9), text)
         })
       const job = this.compileChain.then(run, run)
@@ -1467,62 +1489,161 @@ export class Engine {
     this.scheduleTick()
   }
 
-  private buildRenderPipeline(msaaSamples: number, useFxaa: boolean): boolean {
+  private syncPostProcessAtmosphere(): void {
+    this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
+    this.uPostGolden.value = this.atmosphere.goldenFactor
+    this.uPostNight.value = this.atmosphere.nightFactor
+    if (this.bloomNode) {
+      this.bloomNode.threshold.value = this.atmosphere.bloomThreshold
+      this.bloomNode.strength.value = this.atmosphere.bloomStrength
+    }
+  }
+
+  private disposePostProcessNodes(): void {
+    this.gtaoNode?.dispose()
+    this.gtaoNode = null
+    this.aoBlurRttNode?.dispose?.()
+    this.aoBlurRttNode = null
+    this.bloomNode?.dispose?.()
+    this.bloomNode = null
+    this.renderPipeline = null
+    this.scenePassNode = null
+    this.pipelineMsaaSamples = 0
+    this.pipelineFxaaActive = false
+    this.pipelineGtaoActive = false
+  }
+
+  private buildRenderPipeline(msaaSamples: number, useFxaa: boolean, useGtao: boolean): boolean {
+    this.disposePostProcessNodes()
     try {
-      const scenePass = pass(this.scene, this.cameraRig.camera, { samples: msaaSamples })
-      const scenePassColor = scenePass.getTextureNode('output')
-      // Half-res soft-knee Bloom for warm lamps, snow glints & dusk station lights
       if (!this.bloomFn || !this.fxaaFn) return false
-      const bloomPass = this.bloomFn(scenePassColor, 0.12, 0.36, 1.12)
-      bloomPass.smoothWidth.value = 0.14
+      const effectiveSamples = useGtao ? 0 : msaaSamples
+      const scenePass = pass(this.scene, this.cameraRig.camera, { samples: effectiveSamples })
+      const enableAo = Boolean(useGtao && this.aoFn && this.depthAwareBlurFn)
+      if (enableAo) {
+        // Single-pass MRT normals: opaque depth-writing meshes write view-space normals (alpha=1);
+        // transparent overlays (cabin glass, rain, mist, halos) write alpha=0 under NormalBlending
+        // so they never overwrite underlying opaque world normals.
+        const mrtNormal = Fn((_args: unknown, builder: unknown) => {
+          const b = builder as { material?: THREE.Material; geometry?: THREE.BufferGeometry }
+          if (!b.material || b.material.transparent || !b.material.depthWrite || !b.geometry?.getAttribute?.('normal')) {
+            return vec4(0.0, 0.0, 0.0, 0.0)
+          }
+          return vec4(normalView, float(1.0))
+        })()
+        const sceneMrt = mrt({ output, normal: mrtNormal })
+        sceneMrt.setBlendMode('normal', new THREE.BlendMode(THREE.NormalBlending))
+        scenePass.setMRT(sceneMrt)
+      }
+
+      const scenePassColor = scenePass.getTextureNode('output')
+      let aoPass: GTAONode | null = null
+      let aoBlurH: ReturnType<typeof convertToTexture> | null = null
+      let litColor: any = scenePassColor
+
+      if (enableAo && this.aoFn && this.depthAwareBlurFn) {
+        const scenePassDepth = scenePass.getTextureNode('depth')
+        const scenePassNormal = scenePass.getTextureNode('normal')
+        aoPass = this.aoFn(scenePassDepth, scenePassNormal, this.cameraRig.camera)
+        aoPass.resolutionScale = 0.5
+        aoPass.samples.value = 12
+        aoPass.radius.value = 2.6
+        aoPass.thickness.value = 1.85
+        aoPass.scale.value = 1.42
+
+        const aoTex = aoPass.getTextureNode()
+        const aoStep = vec2(float(2.0)).div(screenSize)
+        const blurHExpr = this.depthAwareBlurFn(
+          aoTex,
+          scenePassDepth,
+          vec2(aoStep.x, float(0.0)),
+          this.cameraRig.camera,
+          float(2.6),
+          float(2.2)
+        )
+        aoBlurH = convertToTexture(blurHExpr, null, null, {
+          resolutionScale: 0.5,
+          format: THREE.RedFormat,
+          type: THREE.UnsignedByteType,
+          depthBuffer: false
+        })
+        const aoSmoothed = this.depthAwareBlurFn(
+          aoBlurH,
+          scenePassDepth,
+          vec2(float(0.0), aoStep.y),
+          this.cameraRig.camera,
+          float(2.6),
+          float(2.2)
+        )
+
+        const camNear = reference('near', 'float', this.cameraRig.camera)
+        const camFar = reference('far', 'float', this.cameraRig.camera)
+        litColor = Fn(() => {
+          const col = scenePassColor.toVar()
+          const rawDepth = scenePassDepth.r.toVar()
+          const isSky = isBackgroundDepth(rawDepth)
+          const viewZ = perspectiveDepthToViewZ(rawDepth, camNear, camFar).abs().toVar()
+          const distFade = float(1.0).sub(smoothstep(float(180.0), float(420.0), viewZ)).toVar()
+          const luma = dot(col.rgb, vec3(0.2126, 0.7152, 0.0722)).toVar()
+          // Preserve emissive lamps & specular highlights; keep night shadow floor legible
+          const lightPreserve = float(1.0).sub(smoothstep(float(0.65), float(2.2), luma).mul(0.85))
+          const shadowFloor = mix(float(0.22), float(0.38), this.uPostNight)
+          const clampedAo = aoSmoothed.clamp(shadowFloor, float(1.0))
+          const occWeight = distFade.mul(lightPreserve).mul(isSky.select(float(0.0), float(1.0)))
+          const aoFactor = mix(float(1.0), clampedAo, occWeight)
+          return vec4(col.rgb.mul(aoFactor), col.a)
+        })()
+      }
+
+      // Half-res soft-knee Bloom for warm lamps, snow glints & dusk station lights
+      const bloomPass = this.bloomFn(scenePassColor, 0.10, 0.36, 1.12)
+      bloomPass.smoothWidth.value = 0.16
       bloomPass.setResolutionScale(0.5)
+
+      // Linear HDR look directly feeding Three.js WebGPU/TSL AgX tone mapping (renderOutput):
+      // cleanly replaces the old post-tonemap split-tone & shadow-crushing cubic S-curve.
+      const hdrCombined = Fn(() => {
+        const hdr = litColor.rgb.add(bloomPass.rgb).max(vec3(0.0)).toVar()
+        const luma = dot(hdr, vec3(0.2126, 0.7152, 0.0722)).toVar()
+        const duskHi = smoothstep(float(0.18), float(1.4), luma).mul(this.uPostGolden)
+        hdr.assign(hdr.mul(mix(vec3(1.0, 1.0, 1.0), vec3(1.045, 1.01, 0.945), duskHi)))
+        const nightToe = smoothstep(float(0.10), float(0.0), luma).mul(this.uPostNight)
+        hdr.assign(hdr.add(vec3(0.0022, 0.0032, 0.0052).mul(nightToe)))
+        return vec4(hdr, scenePassColor.a)
+      })()
 
       const pipeline = new THREE.RenderPipeline(this.renderer)
       this.scenePassNode = scenePass
-      const combined = scenePassColor.add(bloomPass)
-      const toneMapped = renderOutput(combined)
+      const toneMapped = renderOutput(hdrCombined)
 
-      // Single-pass TSL Filmic Color Grading & Sky De-Banding (ZERO extra render passes!):
-      // 1. Cool Nordic slate-indigo shadow / warm creamy amber highlight split toning
-      // 2. Subtle micro-contrast S-curve for rich editorial depth
-      // 3. Gentle 12% optical vignette focusing the eye into the scenic panorama
-      // 4. Sub-LSB Interleaved Gradient Noise (IGN) dither eliminating 8-bit twilight/aurora banding
-      let graded = toneMapped.rgb.clamp(0.0, 1.0)
-      const luma = dot(graded, vec3(0.2126, 0.7152, 0.0722))
-      const shW = smoothstep(float(0.54), float(0.05), luma).mul(smoothstep(float(0.0), float(0.07), luma))
-      const hiW = smoothstep(float(0.46), float(0.94), luma)
-      graded = graded
-        .add(vec3(-0.013, -0.003, 0.022).mul(shW))
-        .add(vec3(0.017, 0.007, -0.011).mul(hiW))
-        .clamp(0.0, 1.0)
+      const finalOut = Fn(() => {
+        const rgb = toneMapped.rgb.clamp(0.0, 1.0).toVar()
+        const vigDist = screenUV.sub(0.5).mul(vec2(1.0, 0.86)).length()
+        const vignette = float(1.0).sub(smoothstep(float(0.42), float(0.96), vigDist).mul(0.09))
+        rgb.assign(rgb.mul(vignette))
 
-      const sCurve = graded.mul(graded).mul(vec3(3.0, 3.0, 3.0).sub(graded.mul(2.0)))
-      graded = mix(graded, sCurve, float(0.16))
+        const sc = screenCoordinate.xy
+        const ignDither = fract(
+          sin(sc.x.mul(0.06711056).add(sc.y.mul(0.00583715)).mul(52.9829189)).mul(43758.5453)
+        )
+        rgb.assign(rgb.add(ignDither.sub(0.5).mul(1.6 / 255.0)).clamp(0.0, 1.0))
+        return vec4(rgb, toneMapped.a)
+      })()
 
-      const vigDist = screenUV.sub(0.5).mul(vec2(1.0, 0.86)).length()
-      const vignette = float(1.0).sub(smoothstep(float(0.38), float(0.94), vigDist).mul(0.12))
-      graded = graded.mul(vignette)
-
-      const sc = screenCoordinate.xy
-      const ignDither = fract(
-        sin(sc.x.mul(0.06711056).add(sc.y.mul(0.00583715)).mul(52.9829189)).mul(43758.5453)
-      )
-      graded = graded.add(ignDither.sub(0.5).mul(1.6 / 255.0)).clamp(0.0, 1.0)
-
-      const gradedOut = vec4(graded, toneMapped.a)
       pipeline.outputColorTransform = false
-      pipeline.outputNode = useFxaa ? this.fxaaFn(gradedOut) : gradedOut
+      pipeline.outputNode = useFxaa ? this.fxaaFn(finalOut) : finalOut
 
       this.bloomNode = bloomPass
+      this.gtaoNode = aoPass
+      this.aoBlurRttNode = aoBlurH as unknown as { dispose?: () => void } | null
       this.renderPipeline = pipeline
-      this.pipelineMsaaSamples = msaaSamples
+      this.pipelineMsaaSamples = effectiveSamples
       this.pipelineFxaaActive = useFxaa
+      this.pipelineGtaoActive = Boolean(aoPass)
+      this.syncPostProcessAtmosphere()
       return true
     } catch {
-      this.bloomNode = null
-      this.renderPipeline = null
-      this.pipelineMsaaSamples = 0
-      this.pipelineFxaaActive = false
+      this.disposePostProcessNodes()
       return false
     }
   }
@@ -1567,20 +1688,20 @@ export class Engine {
   }
 
   private setupPostProcessing(): void {
-    // Retina- and mobile-aware 3-tier graceful fallback ladder:
-    // - On non-Retina 1.0x desktop WebGPU displays: keep full 4x MSAA + Bloom + FXAA.
-    // - On Retina desktop (dpr >= 1.5), mobile viewports, or WebGL 2 fallback: skip redundant 4x MSAA
-    //   on top of FXAA so we avoid heavy multisample RGBA16F resolve stalls and mobile VRAM pressure.
+    // 3-tier graceful fallback ladder:
+    // - Desktop WebGPU standard/high tier: single-pass MRT normals + half-res GTAO + Bloom + AgX + FXAA.
+    // - Phone / compact viewport / WebGL 2 / eco tier: Bloom + AgX + FXAA (no GTAO MRT overhead).
+    // - Minimal fallback: Bloom + AgX without FXAA.
     const dpr = this.renderer?.getPixelRatio() ?? 1
     const { width: viewportWidth } = resolveViewportSize()
-    const useMsaa = shouldUseMsaaPostProcess({
-      dpr,
-      viewportWidth,
-      isWebGPU: this.backendLabel === 'WebGPU'
-    })
-    if (useMsaa && this.buildRenderPipeline(4, true)) return
-    if (this.buildRenderPipeline(0, true)) return
-    this.buildRenderPipeline(0, false)
+    const isWebGPU = this.backendLabel === 'WebGPU'
+    const renderQuality = useTrainStore.getState().renderQuality
+    const useGtao = shouldUseScreenSpaceAo({ viewportWidth, isWebGPU, renderQuality })
+    const useMsaa = !useGtao && shouldUseMsaaPostProcess({ dpr, viewportWidth, isWebGPU })
+    if (useGtao && this.buildRenderPipeline(0, true, true)) return
+    if (useMsaa && this.buildRenderPipeline(4, true, false)) return
+    if (this.buildRenderPipeline(0, true, false)) return
+    this.buildRenderPipeline(0, false, false)
   }
 
   private renderFrame(): void {
@@ -1594,20 +1715,11 @@ export class Engine {
         this.renderPipeline.render()
         return
       } catch {
-        this.renderPipeline = null
-        this.bloomNode = null
-        this.pipelineMsaaSamples = 0
-        this.pipelineFxaaActive = false
+        this.disposePostProcessNodes()
         this.renderer.setRenderTarget(null)
       }
     }
     this.renderer.render(this.scene, this.cameraRig.camera)
-  }
-
-  private refreshContactAo(): void {
-    if (!this.contactAo || !this.stationManager || !this.worldStreamer) return
-    this.contactAo.group.position.set(0, 0, 0)
-    this.contactAo.rebuildFromRoots([this.stationManager.group, this.worldStreamer.group])
   }
 
   private countVisibleShadowCasters(): number {
@@ -1753,11 +1865,7 @@ export class Engine {
       this.lastClimate.dayOfYear,
       easeWeather ? 0 : undefined
     )
-    this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
-    if (this.bloomNode) {
-      this.bloomNode.threshold.value = this.atmosphere.bloomThreshold
-      this.bloomNode.strength.value = this.atmosphere.bloomStrength
-    }
+    this.syncPostProcessAtmosphere()
 
     const extLum = this.computeExteriorLuminance(focusSmp.tunnelFactor)
     this.worldStreamer.update(snap.s, this.elapsed, {
@@ -1793,8 +1901,6 @@ export class Engine {
       skyZenith: this.atmosphere.skyZenithColor,
       daylightFactor: this.atmosphere.daylightFactor
     }, easeWeather ? 0 : undefined)
-    this.contactAo.setDaylight(this.atmosphere.daylightFactor)
-    this.refreshContactAo()
     this.consist.update(this.spline, snap.s, {
       dt: 1 / 60,
       elapsed: this.elapsed,
@@ -2554,6 +2660,14 @@ export class Engine {
       }
       if (state.renderQuality !== prev.renderQuality) {
         this.applyDisplayResolution()
+        const wantAo = shouldUseScreenSpaceAo({
+          viewportWidth: resolveViewportSize().width,
+          isWebGPU: this.backendLabel === 'WebGPU',
+          renderQuality: state.renderQuality
+        })
+        if (wantAo !== this.pipelineGtaoActive) {
+          this.setupPostProcessing()
+        }
       }
       if (state.railsVolume !== prev.railsVolume) {
         this.soundscape.setRailsVolume(state.railsVolume)
@@ -2966,7 +3080,6 @@ export class Engine {
       this.worldStreamer.applyOriginShift(originDelta)
       this.stationManager.applyOriginShift(originDelta)
       this.valleyMist.applyOriginShift(originDelta)
-      this.contactAo.applyOriginShift(originDelta)
       this.cameraRig.applyOriginShift(originDelta)
       this.atmosphere.csmShadowNode.forceUpdateAllCascades()
     }
@@ -2993,11 +3106,7 @@ export class Engine {
       this.lastClimate.dayOfYear,
       dt
     )
-    this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
-    if (this.bloomNode) {
-      this.bloomNode.threshold.value = this.atmosphere.bloomThreshold
-      this.bloomNode.strength.value = this.atmosphere.bloomStrength
-    }
+    this.syncPostProcessAtmosphere()
 
     const extLum = this.computeExteriorLuminance(focusSmp.tunnelFactor)
     const tAtm1 = performance.now()
@@ -3128,7 +3237,6 @@ export class Engine {
       skyZenith: this.atmosphere.skyZenithColor,
       daylightFactor: this.atmosphere.daylightFactor
     }, dt)
-    this.contactAo.setDaylight(this.atmosphere.daylightFactor)
     const tMist1 = performance.now()
 
     // 7. Update pure native Web Audio soundscape & generative Focus Music (zero per-frame allocations)
@@ -3327,11 +3435,7 @@ export class Engine {
       this.lastClimate.dayOfYear,
       ease ? 0 : undefined
     )
-    this.renderer.toneMappingExposure = this.atmosphere.recommendedExposure
-    if (this.bloomNode) {
-      this.bloomNode.threshold.value = this.atmosphere.bloomThreshold
-      this.bloomNode.strength.value = this.atmosphere.bloomStrength
-    }
+    this.syncPostProcessAtmosphere()
     const extLum = this.computeExteriorLuminance(smp.tunnelFactor)
     const pose = this.consist.getActiveCarriageWorldPose(s.activeCarriage, s.activeSeatIndex)
     this.worldStreamer.update(snap.s, this.elapsed, {
@@ -3555,6 +3659,7 @@ export class Engine {
           msaaSamples: this.pipelineMsaaSamples,
           fxaaActive: this.pipelineFxaaActive,
           bloomActive: Boolean(this.bloomNode),
+          gtaoActive: this.pipelineGtaoActive,
           envBakeDurationMs: this.atmosphere.envBakeDurationMs,
           iblState: { ...this.atmosphere.activeIblState },
           csmDiagnostics: this.atmosphere.getCsmDiagnostics(),
@@ -3600,7 +3705,6 @@ export class Engine {
           consistMetrics: this.consist.getConsistMetrics(),
           groundCoverInstances:
             this.worldStreamer.getGroundCoverCount() + (this.bladeGrass?.getActiveInstanceCount() ?? 0),
-          contactAoInstances: this.contactAo.getInstanceCount(),
           totalModelBudgetMb: this.measureLoadedModelBudgetMb(),
           webglFallback: this.backendLabel !== 'WebGPU',
           renderFoundation: this.renderFoundation.getDiagnostics(),
@@ -4259,7 +4363,7 @@ export class Engine {
             { tag: 'station', root: this.stationManager.group },
             { tag: 'terrain', root: this.worldStreamer.group }
           ],
-          [this.atmosphere.group, this.valleyMist.group, this.contactAo.group, this.worldStreamer.getStationSurroundingsForTest()?.releasingGroupForTest() ?? null].filter((o): o is THREE.Object3D => o !== null),
+          [this.atmosphere.group, this.valleyMist.group, this.worldStreamer.getStationSurroundingsForTest()?.releasingGroupForTest() ?? null].filter((o): o is THREE.Object3D => o !== null),
           this.canvas,
           only ?? null
         )
@@ -4648,7 +4752,7 @@ export class Engine {
     this.unsubscribeTrain?.()
     this.trainExteriors?.dispose()
     this.valleyMist?.dispose()
-    this.contactAo?.dispose()
+    this.disposePostProcessNodes()
     this.atmosphere?.dispose()
     this.soundscape?.dispose()
     this.renderer?.dispose()

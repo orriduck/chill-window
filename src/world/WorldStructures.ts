@@ -7,6 +7,7 @@ import {
   mix,
   normalView,
   normalWorld,
+  positionLocal,
   positionViewDirection,
   positionWorld,
   pow,
@@ -18,6 +19,7 @@ import {
   vec2,
   vec3
 } from 'three/tsl'
+import { applyWallGroundAndEaveAo, applyWeatherWetnessAlbedo, applyWeatherWetnessRoughness } from './surfaceShading'
 import { tslFbm3 } from '../core/tslNoise'
 import type { AssetRegistry, ModelKey } from '../core/Assets'
 import { consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial } from '../core/staticMerge'
@@ -124,21 +126,41 @@ export function createStructureMaterials(
     ? texture(concreteSet.albedo, concreteWallUv).rgb.mul(color('#b7bfc8'))
     : color('#969fa8')
   const concWetBand = float(1.0).sub(smoothstep(float(0.05), float(2.85), positionWorld.y)).clamp(0.0, 1.0)
-  const concRain = mix(concTex, concTex.mul(0.62), uWetness.mul(0.46))
+  const concAo = applyWallGroundAndEaveAo(concTex, {
+    heightAboveBase: positionWorld.y.max(float(0.0)),
+    normalY: normalWorld.y,
+    uWetness,
+    tilePitchM: 12.0,
+    baseDarken: 0.26,
+    baseDesat: 0.24,
+    overhangDarken: 0.32,
+    tonalAmp: 0.11
+  })
+  const concRain = applyWeatherWetnessAlbedo(concAo, {
+    uWetness,
+    snowMask: concSnowTop,
+    darkenStrength: 0.28
+  })
   const concBase = mix(concRain, concTex.mul(0.32), concWetBand.mul(0.92))
   concreteMat.colorNode = mix(concBase, color('#e6eef6'), concSnowTop.mul(float(1.0).sub(concWetBand)))
   const concBaseRough = concreteSet.roughness
     ? texture(concreteSet.roughness, concreteWallUv).r
-    : float(0.82)
+    : float(0.84)
+  const concWetRough = applyWeatherWetnessRoughness(concBaseRough, {
+    uWetness,
+    snowMask: concSnowTop,
+    wetRoughMin: 0.16,
+    wetRoughMax: 0.28
+  })
   concreteMat.roughnessNode = mix(
-    mix(mix(concBaseRough, float(0.24), uWetness.mul(0.85)), float(0.70), concSnowTop),
-    float(0.14),
+    mix(concWetRough, float(0.70), concSnowTop),
+    float(0.12),
     concWetBand.mul(0.92)
   )
 
   const dryConcreteMat = concreteMat.clone()
   dryConcreteMat.colorNode = mix(concRain.mul(vec3(2.3, 2.1, 1.85)), color('#e6eef6'), concSnowTop)
-  dryConcreteMat.roughnessNode = mix(mix(concBaseRough, float(0.24), uWetness.mul(0.85)), float(0.70), concSnowTop)
+  dryConcreteMat.roughnessNode = mix(concWetRough, float(0.70), concSnowTop)
 
   const timberMat = new THREE.MeshStandardNodeMaterial({
     color: '#886044',
@@ -164,15 +186,25 @@ export function createStructureMaterials(
     metalness: 0.02
   })
   // Thaw cleanly from snowy white into dark wet slate roof when uSnowCover drops in warm corridors!
-  const slateRoof = mix(color('#3b444e'), color('#252d36'), uWetness.mul(0.55))
+  const slateSnow = smoothstep(float(0.22), float(0.62), uSnowCover)
+  const slateRoof = applyWeatherWetnessAlbedo(color('#3b444e'), {
+    uWetness,
+    snowMask: slateSnow,
+    darkenStrength: 0.34
+  })
   const snowSastrugiTex = snowSet.albedo
     ? texture(snowSet.albedo, worldXZ().mul(0.08)).rgb
     : color('#edf4fb')
-  snowCapMat.colorNode = mix(slateRoof, snowSastrugiTex, smoothstep(float(0.22), float(0.62), uSnowCover))
+  snowCapMat.colorNode = mix(slateRoof, snowSastrugiTex, slateSnow)
   snowCapMat.roughnessNode = mix(
-    mix(float(0.68), float(0.22), uWetness.mul(0.88)),
+    applyWeatherWetnessRoughness(float(0.74), {
+      uWetness,
+      snowMask: slateSnow,
+      wetRoughMin: 0.09,
+      wetRoughMax: 0.20
+    }),
     snowSet.roughness ? texture(snowSet.roughness, worldXZ().mul(0.10)).r : float(0.74),
-    smoothstep(float(0.22), float(0.62), uSnowCover)
+    slateSnow
   )
 
   const urbanWallUv = vec2(positionWorld.x.add(positionWorld.z).mul(0.14), positionWorld.y.mul(0.16))
@@ -181,35 +213,74 @@ export function createStructureMaterials(
     normalMap: concreteSet.normal ?? pbr?.ashlarStone.normal ?? null,
     normalScale: new THREE.Vector2(0.72, 0.72),
     roughnessMap: concreteSet.roughness,
-    roughness: 0.78,
+    roughness: 0.80,
     metalness: 0.05
   })
   const urbanSnowTop = smoothstep(float(0.72), float(0.95), normalWorld.y).mul(uSnowCover).mul(0.82)
   const urbanTex = concreteSet.albedo
     ? texture(concreteSet.albedo, urbanWallUv).rgb.mul(color('#d8d0c2'))
     : color('#c7c1b6')
-  const urbanWall = mix(urbanTex, urbanTex.mul(0.68), uWetness.mul(0.42))
+  const urbanAo = applyWallGroundAndEaveAo(urbanTex, {
+    heightAboveBase: positionLocal.y.max(float(0.0)),
+    normalY: normalWorld.y,
+    uWetness,
+    tilePitchM: 16.0,
+    baseDarken: 0.28,
+    baseDesat: 0.24,
+    overhangDarken: 0.28,
+    tonalAmp: 0.13
+  })
+  const urbanWall = applyWeatherWetnessAlbedo(urbanAo, {
+    uWetness,
+    snowMask: urbanSnowTop,
+    darkenStrength: 0.22
+  })
   urbanFacadeMat.colorNode = mix(urbanWall, color('#e8eff7'), urbanSnowTop)
   const urbanBaseRough = concreteSet.roughness
     ? texture(concreteSet.roughness, urbanWallUv).r
-    : float(0.78)
-  urbanFacadeMat.roughnessNode = mix(urbanBaseRough, float(0.26), uWetness.mul(0.78))
+    : float(0.82)
+  urbanFacadeMat.roughnessNode = applyWeatherWetnessRoughness(urbanBaseRough, {
+    uWetness,
+    snowMask: urbanSnowTop,
+    wetRoughMin: 0.20,
+    wetRoughMax: 0.34
+  })
 
-  const urbanRegionalMats = ['#c9baa3', '#8c796c', '#ced5dc', '#cfa97c'].map((hex) => {
+  const urbanRegionalMats = ['#c9baa3', '#8c796c', '#ced5dc', '#cfa97c'].map((hex, idx) => {
     const m = new THREE.MeshStandardNodeMaterial({
       color: hex,
       normalMap: concreteSet.normal ?? pbr?.ashlarStone.normal ?? null,
       normalScale: new THREE.Vector2(0.70, 0.70),
       roughnessMap: concreteSet.roughness,
-      roughness: 0.82,
+      roughness: 0.84,
       metalness: 0.04
     })
     const regTex = concreteSet.albedo
       ? texture(concreteSet.albedo, urbanWallUv).rgb.mul(color(hex))
       : color(hex)
-    const regWall = mix(regTex, regTex.mul(0.68), uWetness.mul(0.42))
+    const regAo = applyWallGroundAndEaveAo(regTex, {
+      heightAboveBase: positionLocal.y.max(float(0.0)),
+      normalY: normalWorld.y,
+      seed: float(idx + 1),
+      uWetness,
+      tilePitchM: 16.0,
+      baseDarken: 0.28,
+      baseDesat: 0.24,
+      overhangDarken: 0.28,
+      tonalAmp: 0.13
+    })
+    const regWall = applyWeatherWetnessAlbedo(regAo, {
+      uWetness,
+      snowMask: urbanSnowTop,
+      darkenStrength: 0.22
+    })
     m.colorNode = mix(regWall, color('#e8eff7'), urbanSnowTop)
-    m.roughnessNode = mix(urbanBaseRough, float(0.26), uWetness.mul(0.78))
+    m.roughnessNode = applyWeatherWetnessRoughness(urbanBaseRough, {
+      uWetness,
+      snowMask: urbanSnowTop,
+      wetRoughMin: 0.20,
+      wetRoughMax: 0.34
+    })
     return m
   })
 
@@ -312,28 +383,49 @@ export function createStructureMaterials(
     metalness: 0.04
   })
 
-  const makeClap = (hex: string) =>
-    new THREE.MeshStandardNodeMaterial({
+  const makeClap = (hex: string, idx: number) => {
+    const m = new THREE.MeshStandardNodeMaterial({
       color: hex,
       map: clapSet.albedo ?? pbr?.timberClapboard.albedo ?? null,
       normalMap: clapSet.normal ?? pbr?.timberClapboard.normal ?? null,
       normalScale: new THREE.Vector2(1.05, 1.05),
       roughnessMap: clapSet.roughness ?? pbr?.timberClapboard.roughness ?? null,
-      roughness: clapSet.roughness ? 0.96 : 0.80,
+      roughness: clapSet.roughness ? 0.96 : 0.82,
       metalness: 0.02
     })
+    const clapTex = clapSet.albedo ?? pbr?.timberClapboard.albedo ?? null
+    const clapBase = clapTex ? texture(clapTex, urbanWallUv.mul(1.8)).rgb.mul(color(hex)) : color(hex)
+    m.colorNode = applyWeatherWetnessAlbedo(
+      applyWallGroundAndEaveAo(clapBase, {
+        heightAboveBase: positionLocal.y.max(float(0.0)),
+        normalY: normalWorld.y,
+        seed: float(idx + 5),
+        uWetness,
+        tilePitchM: 14.0,
+        baseDarken: 0.26,
+        baseDesat: 0.22,
+        overhangDarken: 0.28,
+        tonalAmp: 0.12
+      }),
+      { uWetness, darkenStrength: 0.20 }
+    )
+    m.roughnessNode = applyWeatherWetnessRoughness(float(0.82), { uWetness, wetRoughMin: 0.24, wetRoughMax: 0.38 })
+    return m
+  }
 
   const cnTileMat = new THREE.MeshStandardNodeMaterial({
     color: '#4a4846',
     roughness: 0.86,
     metalness: 0.02
   })
+  cnTileMat.colorNode = applyWeatherWetnessAlbedo(color('#4a4846'), { uWetness, darkenStrength: 0.34 })
+  cnTileMat.roughnessNode = applyWeatherWetnessRoughness(float(0.84), { uWetness, wetRoughMin: 0.09, wetRoughMax: 0.20 })
 
   const chaletWallMats = [
-    makeClap('#8c382c'),
-    makeClap('#be8846'),
-    makeClap('#3b5163'),
-    makeClap('#dcd4c5')
+    makeClap('#8c382c', 0),
+    makeClap('#be8846', 1),
+    makeClap('#3b5163', 2),
+    makeClap('#dcd4c5', 3)
   ]
 
   const beaconConeMat = new THREE.MeshBasicNodeMaterial({
@@ -1401,7 +1493,6 @@ export function buildLevelCrossing(
     carAnchor.position.set(carLocalX, carYCenter + 0.06, carLocalZ)
     carAnchor.rotation.set(0, -Math.PI * 0.5, 0)
     carAnchor.rotateX(-roadPitch)
-    carAnchor.userData.contactAoFootprint = { width: 2.25, depth: 4.9, yOffset: 0.05 }
     g.add(carAnchor)
 
     const carGlb = assets.cloneModel('nordic-car', { cloneMaterials: false })
@@ -1540,9 +1631,6 @@ export function buildBiomeLandmark(
       hideSnow: opts?.hideSnow,
       castShadow: opts?.castShadow ?? true
     })
-    if (opts?.aoWidth && opts?.aoDepth) {
-      glb.userData.contactAoFootprint = { width: opts.aoWidth, depth: opts.aoDepth, yOffset: 0.08 }
-    }
     consolidateUntexturedStaticMeshes(glb)
     mergeStaticMeshesByMaterial(glb)
     return glb
@@ -1919,7 +2007,6 @@ function mountHokkaidoHouse(
   bindWorldGlbMaterials(house, mats, { wallMat, roofMat, hideSnow, castShadow: false })
   house.position.set(x, y, z)
   house.rotation.y = rotY
-  house.userData.contactAoFootprint = { width: 8.6, depth: 11.4, yOffset: 0.08 }
   return house
 }
 
@@ -1980,7 +2067,6 @@ export function buildSettlementApproachCluster(
 
       const bAnchor = new THREE.Group()
       bAnchor.position.set(dx, localY, dz)
-      bAnchor.userData.contactAoFootprint = { width: 13.5, depth: 15.0, yOffset: 0.08 }
       g.add(bAnchor)
 
       if (assets && assets.hasModel(key)) {

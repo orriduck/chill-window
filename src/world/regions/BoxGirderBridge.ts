@@ -1,10 +1,11 @@
 import { BRIDGE_BED_Y } from '../trackBedPattern'
 import * as THREE from 'three/webgpu'
-import { color, float, fract, mix, normalWorld, positionWorld, smoothstep, step, vec2 } from 'three/tsl'
+import { Fn, color, float, fract, mix, normalWorld, positionWorld, smoothstep, step, uniform, vec2 } from 'three/tsl'
 import { tslNoise2D } from '../../core/tslNoise'
 import type { SplineSample } from '../WorldSpline'
 import { mergeStaticMeshesByMaterial } from '../../core/staticMerge'
 import { worldXZ } from '../../core/worldAnchor'
+import { buildWallGroundAndEaveAo, buildWeatherWetnessAlbedo, buildWeatherWetnessRoughness } from '../surfaceShading'
 
 /**
  * Chinese high-speed rail box-girder viaduct (Jiangnan bridge kit): a continuous concrete box girder
@@ -37,8 +38,8 @@ function girderProfile(c: number): [number, number][] {
   ]
 }
 
-/** Weathered concrete: mottled tone, formwork joints, rain streaks, a darker underside, and a wet, darkened pier foot at the waterline. */
-export function createBoxGirderMaterial(): THREE.MeshStandardNodeMaterial {
+/** Weathered concrete: mottled tone, formwork joints, rain streaks, wall-base/underside AO, and live weather wetness. */
+export function createBoxGirderMaterial(uWetness: any = uniform(0.05)): THREE.MeshStandardNodeMaterial {
   const mat = new THREE.MeshStandardNodeMaterial({ roughness: 0.88, metalness: 0 })
   const y = positionWorld.y
   const u = positionWorld.x.add(positionWorld.z)
@@ -46,19 +47,44 @@ export function createBoxGirderMaterial(): THREE.MeshStandardNodeMaterial {
   const streak = smoothstep(0.45, 0.9, tslNoise2D(vec2(u.mul(0.55), y.mul(0.035))))
   const hJoint = smoothstep(0.93, 0.98, fract(y.div(1.2)))
   const vJoint = smoothstep(0.95, 0.99, fract(u.div(2.4)))
-  let col: any = mix(color('#c2bfb6'), color('#a19d94'), tone)
-  col = col.mul(float(1).sub(hJoint.max(vJoint).mul(0.09)))
-  col = mix(col, color('#7d786e'), streak.mul(0.32))
-  const under = smoothstep(-0.3, -0.8, normalWorld.y)
-  col = col.mul(float(1).sub(under.mul(0.3)))
-  const wet = float(1).sub(smoothstep(1.4, 2.6, y.add(tslNoise2D(vec2(u.mul(0.3), float(0.5))).mul(0.6))))
+  const wetBand = float(1).sub(smoothstep(1.4, 2.6, y.add(tslNoise2D(vec2(u.mul(0.3), float(0.5))).mul(0.6))))
   const algae = float(1).sub(smoothstep(0.2, 0.9, y))
   const contact = step(0.9, normalWorld.y).mul(float(1).sub(step(0.3, y)))
-  col = mix(col, color('#4a463e'), wet.mul(0.85))
-  col = mix(col, color('#333a2c'), algae.mul(0.75))
-  col = mix(col, color('#1c1f1b'), contact)
-  mat.colorNode = col
-  mat.roughnessNode = mix(mix(float(0.88), float(0.32), wet), float(0.95), contact)
+
+  mat.colorNode = Fn(() => {
+    const col = mix(color('#c2bfb6'), color('#a19d94'), tone).toVar()
+    col.assign(col.mul(float(1).sub(hJoint.max(vJoint).mul(0.09))))
+    col.assign(mix(col, color('#7d786e'), streak.mul(0.32)))
+    col.assign(buildWallGroundAndEaveAo(col, {
+      heightAboveBase: y.max(float(0)),
+      normalY: normalWorld.y,
+      uWetness,
+      tilePitchM: 12.0,
+      baseDarken: 0.34,
+      baseDesat: 0.28,
+      overhangDarken: 0.40,
+      tonalAmp: 0.13
+    }))
+    col.assign(buildWeatherWetnessAlbedo(col, {
+      uWetness,
+      sheenNoise: tone,
+      darkenStrength: 0.30
+    }))
+    col.assign(mix(col, color('#4a463e'), wetBand.mul(0.85)))
+    col.assign(mix(col, color('#333a2c'), algae.mul(0.75)))
+    col.assign(mix(col, color('#1c1f1b'), contact))
+    return col
+  })()
+
+  mat.roughnessNode = Fn(() => {
+    const weatherRough = buildWeatherWetnessRoughness(float(0.88), {
+      uWetness,
+      sheenNoise: tone,
+      wetRoughMin: 0.14,
+      wetRoughMax: 0.26
+    })
+    return mix(mix(weatherRough, float(0.22), wetBand), float(0.95), contact)
+  })()
   return mat
 }
 

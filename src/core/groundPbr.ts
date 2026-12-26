@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu'
-import { float, mix, smoothstep, texture, vec2, vec3 } from 'three/tsl'
+import { Fn, texture, vec3 } from 'three/tsl'
 import { withAssetVersion } from './assetVersion'
 import { BASIS_TRANSCODER_PATH, configureKtx2Loader, loadKtx2RgbaPixels, loadKtx2Texture } from './ktx2Loader'
-import { tslFbm3 } from './tslNoise'
+import { buildHexTileCoords } from '../world/surfaceShading'
 
 export const GROUND_PBR_SET_IDS = ['ballast', 'cess', 'ground'] as const
 export type GroundPbrSetId = (typeof GROUND_PBR_SET_IDS)[number]
@@ -105,25 +105,6 @@ export async function loadGroundPbrLibrary(
   }
 }
 
-const ROT_C = Math.cos(0.83)
-const ROT_S = Math.sin(0.83)
-
-/**
- * Two-sample anti-tiling: the second tap is rotated, rescaled and offset, and a low-frequency
- * noise picks between them so the tile grid never repeats visibly.
- */
-function antiTileUvs(xz: any, tileM: number) {
-  const uvA = xz.div(tileM)
-  const uvB = vec2(
-    uvA.x.mul(ROT_C).sub(uvA.y.mul(ROT_S)),
-    uvA.x.mul(ROT_S).add(uvA.y.mul(ROT_C))
-  )
-    .mul(0.77)
-    .add(vec2(0.37, 0.61))
-  const pick = smoothstep(float(0.38), float(0.62), tslFbm3(xz.mul(0.09 / tileM)))
-  return { uvA, uvB, pick }
-}
-
 export interface GroundSurfaceNodes {
   /** Linear albedo. */
   albedo: any
@@ -134,21 +115,36 @@ export interface GroundSurfaceNodes {
   roughness: any
 }
 
+/**
+ * 3-tap hex-lattice stochastic ground sampler (replaces legacy 2-tap fixed-angle anti-tiling).
+ * Explicit screen-space gradients preserve full 16x anisotropic filtering with zero cell-boundary
+ * mip seams, zero repeating distance grids, and O(1) flat iOS JSC Node.build() depth.
+ */
 export function groundSurfaceNodes(set: GroundPbrSet, xz: any): GroundSurfaceNodes {
   const spec = GROUND_PBR_SPECS[set.id]
-  const { uvA, uvB, pick } = antiTileUvs(xz, spec.tileM)
-  const albedo = mix(texture(set.albedo, uvA).rgb, texture(set.albedo, uvB).rgb, pick)
-  // Rows are stored top-down (no flipY), so the OpenGL green axis points along -v.
-  const nA = texture(set.normal, uvA).rgb.mul(2.0).sub(1.0).mul(vec3(1.0, -1.0, 1.0))
-  const nBRaw = texture(set.normal, uvB).rgb.mul(2.0).sub(1.0).mul(vec3(1.0, -1.0, 1.0))
-  const nB = vec3(
-    nBRaw.x.mul(ROT_C).add(nBRaw.y.mul(ROT_S)),
-    nBRaw.y.mul(ROT_C).sub(nBRaw.x.mul(ROT_S)),
-    nBRaw.z
-  )
-  const nMix = mix(nA, nB, pick)
-  const normalTS = vec3(nMix.x, nMix.y, nMix.z.max(0.05)).normalize()
-  const roughness = mix(texture(set.roughness, uvA).r, texture(set.roughness, uvB).r, pick)
+  const albedo = Fn(() => {
+    const h = buildHexTileCoords(xz.div(spec.tileM))
+    const a1 = texture(set.albedo, h.uv1).grad(h.gx, h.gy).rgb.toVar()
+    const a2 = texture(set.albedo, h.uv2).grad(h.gx, h.gy).rgb.toVar()
+    const a3 = texture(set.albedo, h.uv3).grad(h.gx, h.gy).rgb.toVar()
+    return a1.mul(h.w1).add(a2.mul(h.w2)).add(a3.mul(h.w3))
+  })()
+  const normalTS = Fn(() => {
+    const h = buildHexTileCoords(xz.div(spec.tileM))
+    // Rows are stored top-down (no flipY), so the OpenGL green axis points along -v.
+    const n1 = texture(set.normal, h.uv1).grad(h.gx, h.gy).rgb.toVar()
+    const n2 = texture(set.normal, h.uv2).grad(h.gx, h.gy).rgb.toVar()
+    const n3 = texture(set.normal, h.uv3).grad(h.gx, h.gy).rgb.toVar()
+    const nBlend = n1.mul(h.w1).add(n2.mul(h.w2)).add(n3.mul(h.w3)).mul(2.0).sub(1.0).mul(vec3(1.0, -1.0, 1.0)).toVar()
+    return vec3(nBlend.x, nBlend.y, nBlend.z.max(0.05)).normalize()
+  })()
+  const roughness = Fn(() => {
+    const h = buildHexTileCoords(xz.div(spec.tileM))
+    const r1 = texture(set.roughness, h.uv1).grad(h.gx, h.gy).r.toVar()
+    const r2 = texture(set.roughness, h.uv2).grad(h.gx, h.gy).r.toVar()
+    const r3 = texture(set.roughness, h.uv3).grad(h.gx, h.gy).r.toVar()
+    return r1.mul(h.w1).add(r2.mul(h.w2)).add(r3.mul(h.w3))
+  })()
   const detail = albedo.div(vec3(...spec.meanLinear))
   return { albedo, detail, normalTS, roughness }
 }

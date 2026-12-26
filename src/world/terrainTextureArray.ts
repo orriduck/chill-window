@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu'
-import { float, int, mix, smoothstep, texture, vec2, vec3 } from 'three/tsl'
+import { Fn, int, texture, vec3 } from 'three/tsl'
 import type { PbrMaterialLibrary } from '../core/pbrLibrary'
 import type { GroundPbrLibrary, GroundSurfaceNodes } from '../core/groundPbr'
 import type { getProceduralTextureLibrary } from '../core/proceduralPbr'
-import { tslFbm3 } from '../core/tslNoise'
+import { buildHexTileCoords } from './surfaceShading'
 
 export const TERRAIN_LAYER_GRANITE = 0
 export const TERRAIN_LAYER_SNOW = 1
@@ -220,7 +220,7 @@ export function buildTerrainPbrArrays(opts: {
     opts.anisotropy ??
     webp?.alpineGranite.albedo.anisotropy ??
     groundScans?.ground.albedo.anisotropy ??
-    4
+    8
 
   const layerBytes = size * size * 4
   const albedoData = new Uint8Array(layerBytes * TERRAIN_ARRAY_LAYERS)
@@ -279,12 +279,10 @@ export function buildTerrainPbrArrays(opts: {
   }
 }
 
-const ROT_C = Math.cos(0.83)
-const ROT_S = Math.sin(0.83)
-
 /**
- * TextureArray equivalent of `groundSurfaceNodes`: samples albedo from `albedoArray[layer]`
- * and tangent-space normal (RGB) + roughness (A) from a single `normalRoughArray[layer]` tap per UV.
+ * TextureArray 3-tap hex-lattice stochastic sampler (replaces legacy 2-tap fixed-angle anti-tiling).
+ * Samples albedo from `albedoArray[layer]` and tangent-space normal (RGB) + roughness (A) from
+ * `normalRoughArray[layer]` with explicit gradients preserving 16x anisotropy and zero tiling grids.
  */
 export function groundSurfaceArrayNodes(
   albedoArray: THREE.DataArrayTexture,
@@ -294,35 +292,28 @@ export function groundSurfaceArrayNodes(
   meanLinear: readonly [number, number, number],
   xz: any
 ): GroundSurfaceNodes {
-  const uvA = xz.div(tileM)
-  const uvB = vec2(
-    uvA.x.mul(ROT_C).sub(uvA.y.mul(ROT_S)),
-    uvA.x.mul(ROT_S).add(uvA.y.mul(ROT_C))
-  )
-    .mul(0.77)
-    .add(vec2(0.37, 0.61))
-  const pick = smoothstep(float(0.38), float(0.62), tslFbm3(xz.mul(0.09 / tileM)))
   const layerNode = int(layer)
 
-  const albedo = mix(
-    texture(albedoArray, uvA).depth(layerNode).rgb,
-    texture(albedoArray, uvB).depth(layerNode).rgb,
-    pick
-  )
+  const albedo = Fn(() => {
+    const h = buildHexTileCoords(xz.div(tileM))
+    const a1 = texture(albedoArray, h.uv1).depth(layerNode).grad(h.gx, h.gy).rgb.toVar()
+    const a2 = texture(albedoArray, h.uv2).depth(layerNode).grad(h.gx, h.gy).rgb.toVar()
+    const a3 = texture(albedoArray, h.uv3).depth(layerNode).grad(h.gx, h.gy).rgb.toVar()
+    return a1.mul(h.w1).add(a2.mul(h.w2)).add(a3.mul(h.w3))
+  })()
 
-  const nrA = texture(normalRoughArray, uvA).depth(layerNode)
-  const nrB = texture(normalRoughArray, uvB).depth(layerNode)
+  const nrCombined = Fn(() => {
+    const h = buildHexTileCoords(xz.div(tileM))
+    const n1 = texture(normalRoughArray, h.uv1).depth(layerNode).grad(h.gx, h.gy).toVar()
+    const n2 = texture(normalRoughArray, h.uv2).depth(layerNode).grad(h.gx, h.gy).toVar()
+    const n3 = texture(normalRoughArray, h.uv3).depth(layerNode).grad(h.gx, h.gy).toVar()
+    return n1.mul(h.w1).add(n2.mul(h.w2)).add(n3.mul(h.w3))
+  })()
+
   // Rows are stored top-down (flipY = false), so the OpenGL green axis points along -v.
-  const nA = nrA.rgb.mul(2.0).sub(1.0).mul(vec3(1.0, -1.0, 1.0))
-  const nBRaw = nrB.rgb.mul(2.0).sub(1.0).mul(vec3(1.0, -1.0, 1.0))
-  const nB = vec3(
-    nBRaw.x.mul(ROT_C).add(nBRaw.y.mul(ROT_S)),
-    nBRaw.y.mul(ROT_C).sub(nBRaw.x.mul(ROT_S)),
-    nBRaw.z
-  )
-  const nMix = mix(nA, nB, pick)
-  const normalTS = vec3(nMix.x, nMix.y, nMix.z.max(0.05)).normalize()
-  const roughness = mix(nrA.a, nrB.a, pick)
+  const nUnpacked = nrCombined.rgb.mul(2.0).sub(1.0).mul(vec3(1.0, -1.0, 1.0))
+  const normalTS = vec3(nUnpacked.x, nUnpacked.y, nUnpacked.z.max(0.05)).normalize()
+  const roughness = nrCombined.a
   const detail = albedo.div(vec3(meanLinear[0], meanLinear[1], meanLinear[2]))
 
   return { albedo, detail, normalTS, roughness }

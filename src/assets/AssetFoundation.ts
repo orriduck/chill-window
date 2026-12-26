@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 
-export const DEFAULT_ANISOTROPY_CAP = 8
+export const DEFAULT_ANISOTROPY_CAP = 16
 
 export type AssetCategory = 'train' | 'interior' | 'prop' | 'station' | 'world' | 'tree'
 
