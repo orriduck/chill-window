@@ -2570,6 +2570,38 @@ export class StationManager {
     const avoidSockets: PidAvoidSocket[] = []
     const overheadMeshes: THREE.Mesh[] = []
     const euler = new THREE.Euler()
+    const authoredMats = new Map<string, THREE.MeshStandardNodeMaterial>()
+    const bindAuthoredPbr = (key: string, src: THREE.MeshStandardMaterial, finish: 'metal' | 'mineral' | 'paint' | 'cmu') => {
+      const cached = authoredMats.get(key)
+      if (cached) return cached
+      // Keep the Blender/GLB linear tint and PBR factors; a shared grey metal or
+      // limestone shader would erase the patina, blue CMU and teal seating.
+      const mat = new THREE.MeshStandardNodeMaterial({
+        name: key,
+        color: src.color.clone(),
+        roughness: src.roughness,
+        metalness: src.metalness
+      })
+      const wallUv = metricWallUv(1, 1)
+      const grain = tslFbm3(wallUv.mul(finish === 'metal' ? vec2(3, 80) : vec2(28, 28)))
+      const amplitude = finish === 'mineral' || finish === 'cmu' ? 0.12 : 0.035
+      let tone = color(src.color).mul(float(1).add(grain.sub(0.5).mul(amplitude)))
+      if (finish === 'cmu') {
+        // Painted 400 x 200 mm block courses, with recessed joints in the same blue.
+        const row = floor(wallUv.y.div(0.2))
+        const u = wallUv.x.div(0.4).add(row.mul(0.5))
+        const joint = smoothstep(float(0.025), float(0.025).add(fwidth(u)), fract(u))
+          .mul(smoothstep(float(0.035), float(0.035).add(fwidth(wallUv.y).div(0.2)), fract(wallUv.y.div(0.2))))
+        tone = tone.mul(mix(float(0.78), float(1), joint))
+      }
+      mat.colorNode = applyWeatherWetnessAlbedo(tone, { uWetness: this.uWetness, darkenStrength: 0.16 })
+      mat.roughnessNode = applyWeatherWetnessRoughness(
+        float(src.roughness).add(grain.sub(0.5).mul(amplitude)).clamp(0.04, 1),
+        { uWetness: this.uWetness, wetRoughMin: 0.18, wetRoughMax: 0.32 }
+      )
+      authoredMats.set(key, mat)
+      return mat
+    }
 
     heroRoot.updateMatrixWorld(true)
     heroRoot.traverse((obj) => {
@@ -2611,7 +2643,18 @@ export class StationManager {
       else if (key === 'chi_amtrak_blue' || /_amtrak_blue$/.test(key)) bound = this.amtrakBlueMat
       else if (key === 'clock_face') bound = this.clockMat
       else if (key === 'sign_board' || key === 'departure_board') bound = signMat ?? this.ironMat
-      else if (/_brick$/.test(key)) {
+      else if (key === 'alb_copper' || key === 'roc_copper' || key === 'syr_trim' ||
+        key === 'cle_white_steel' || key === 'tol_vault_roof' || key === 'tol_verdigris' ||
+        key === 'sb_aluminum' || key === 'sb_white_trim') {
+        bound = bindAuthoredPbr(key, src as THREE.MeshStandardMaterial, 'metal')
+        overheadMeshes.push(obj)
+      } else if (key === 'erie_terra' || key === 'sb_buff_tan') {
+        bound = bindAuthoredPbr(key, src as THREE.MeshStandardMaterial, 'mineral')
+      } else if (key === 'sb_cmu_blue') {
+        bound = bindAuthoredPbr(key, src as THREE.MeshStandardMaterial, 'cmu')
+      } else if (key === 'sb_teal_seat') {
+        bound = bindAuthoredPbr(key, src as THREE.MeshStandardMaterial, 'paint')
+      } else if (/_brick$/.test(key)) {
         const srcCol = (src as THREE.MeshStandardMaterial | undefined)?.color
         if (srcCol) obj.userData.heroBaseColor = srcCol.clone()
         bound = this.heroBrickMat
@@ -2722,6 +2765,8 @@ export class StationManager {
       pidBoard?.dispose()
       signMat?.dispose()
       signTex?.dispose()
+      for (const mat of authoredMats.values()) mat.dispose()
+      authoredMats.clear()
     }
   }
 
