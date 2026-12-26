@@ -1357,49 +1357,90 @@ def build_observatory(out_dir):
 
 def build_tunnel_portal(out_dir):
     """
-    Sculpted cut-stone arched railway tunnel portal with radial stone voussoirs, prominent keystone,
-    stepped cornice parapet, battered wing buttresses & generous clearance (3.45m radius @ y=2.65m).
+    Sculpted cut-stone arched railway tunnel portal with a watertight curved arch headwall,
+    continuous interlocking radial voussoirs, prominent keystone, stepped cornice parapet,
+    deeply grounded battered wing buttresses & generous clearance (3.45m radius @ y=2.65m).
     """
     reset_scene()
     mats = get_world_materials()
     root = make_group('TunnelPortalRoot', (0, 0, 0))
 
     stone = mats['stone_ashlar']
-    stone_dk = mats['stone_dark']
     snow = mats['roof_snow']
 
-    # 1. Main cut-stone masonry portal headwall with semicircular arch cutout via clean extruded piers & spandrels
-    # Left & right massive piers (x: +/-3.45 .. +/-6.4, y: -1.4 .. 6.2)
-    for s in (-1, 1):
-        add_box(f'tp_pier_{s:+.0f}', (2.95, 7.6, 2.05), (s * 4.92, 2.4, 0), material=stone, parent=root, bevel=0.05)
-        # Flared battered wing buttress wall angling outward to anchor cleanly into mountainside!
-        add_box(f'tp_wing_{s:+.0f}', (3.8, 6.2, 1.45), (s * 7.1, 1.8, 0.85), (0, -s * 0.32, 0), material=stone, parent=root, bevel=0.06)
-        add_box(f'tp_wing_cap_{s:+.0f}', (3.95, 0.32, 1.65), (s * 7.1, 5.0, 0.85), (0, -s * 0.32, 0), material=snow, parent=root, bevel=0.08)
-
-    # Spandrel wall above arch (y = 6.1 .. 7.8) + stepped cornice parapet & snow cap
-    add_box('tp_spandrel_top', (12.8, 1.9, 2.05), (0, 6.95, 0), material=stone, parent=root, bevel=0.05)
-    add_box('tp_cornice', (13.4, 0.42, 2.45), (0, 8.02, 0), material=stone_dk, parent=root, bevel=0.04)
-    add_box('tp_snow_top', (13.2, 0.48, 2.25), (0, 8.42, 0), material=snow, parent=root, bevel=0.14)
-
-    # 2. Radial cut-stone arch voussoir blocks + prominent sculpted central keystone!
-    n_vous = 15
-    arch_r = 3.68
+    arch_r = 3.60
     arch_cy = 2.65
+    wall_half_w = 6.8
+    wall_bot = -2.2
+    wall_top = 8.05
+    wall_depth = 2.15
+    arch_segs = 20
+
+    # 1. Single watertight extruded headwall around the smooth semicircular arch bore (zero box gaps!)
+    bm = bmesh.new()
+    half_d = wall_depth * 0.5
+    # Build outer rectangular boundary + semicircular arch opening as radial strip quads for clean topology.
+    front_inner = []
+    front_outer = []
+    back_inner = []
+    back_outer = []
+    for i in range(arch_segs + 1):
+        ang = (i / arch_segs) * math.pi  # 0 (+X) -> pi (-X)
+        ix = math.cos(ang) * arch_r
+        iy = arch_cy + math.sin(ang) * arch_r
+        # Project ray from arch center to outer headwall rectangle (x in [-wall_half_w, wall_half_w], y <= wall_top).
+        dx = math.cos(ang)
+        dy = math.sin(ang)
+        tx = (wall_half_w / abs(dx)) if abs(dx) > 1e-5 else 1e9
+        ty = ((wall_top - arch_cy) / dy) if dy > 1e-5 else 1e9
+        t_hit = min(tx, ty)
+        ox = dx * t_hit
+        oy = arch_cy + dy * t_hit
+        front_inner.append(bm.verts.new((ix, iy, half_d)))
+        front_outer.append(bm.verts.new((ox, oy, half_d)))
+        back_inner.append(bm.verts.new((ix, iy, -half_d)))
+        back_outer.append(bm.verts.new((ox, oy, -half_d)))
+
+    for i in range(arch_segs):
+        bm.faces.new((front_inner[i], front_outer[i], front_outer[i + 1], front_inner[i + 1]))
+        bm.faces.new((back_inner[i + 1], back_outer[i + 1], back_outer[i], back_inner[i]))
+        # Intrados (inner arch soffit lining)
+        bm.faces.new((front_inner[i + 1], back_inner[i + 1], back_inner[i], front_inner[i]))
+        # Outer rim
+        bm.faces.new((front_outer[i], back_outer[i], back_outer[i + 1], front_outer[i + 1]))
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    finalize_bmesh('tp_headwall', bm, stone, parent=root, uv_mode='cubic', uv_scale=0.35, bevel=0.0, bevel_segments=1, smooth=False)
+
+    # Lower solid piers continuing smoothly from arch springing line (y = arch_cy) deep into cut (y = wall_bot).
+    pier_h = arch_cy - wall_bot
+    pier_cy = wall_bot + pier_h * 0.5
+    pier_w = wall_half_w - arch_r
+    for s in (-1, 1):
+        add_box(f'tp_pier_{s:+.0f}', (pier_w, pier_h, wall_depth), (s * (arch_r + pier_w * 0.5), pier_cy, 0), material=stone, parent=root, bevel=0.02, bevel_segments=1, uv_scale=0.35, smooth=False)
+        # Deeply grounded flared wing buttresses anchoring cleanly into steep rock-cut slopes
+        add_box(f'tp_wing_{s:+.0f}', (4.2, 7.6, 1.55), (s * 7.6, 1.6, 0.95), (0, -s * 0.32, 0), material=stone, parent=root, bevel=0.02, bevel_segments=1, uv_scale=0.35, smooth=False)
+        add_box(f'tp_wing_cap_{s:+.0f}', (4.35, 0.30, 1.72), (s * 7.6, 5.45, 0.95), (0, -s * 0.32, 0), material=snow, parent=root, bevel=0.04, bevel_segments=1)
+
+    # Stepped dressed ashlar cornice parapet + winter-only snow cap
+    add_box('tp_cornice', (wall_half_w * 2.0 + 0.7, 0.48, wall_depth + 0.42), (0, wall_top + 0.22, 0), material=stone, parent=root, bevel=0.02, bevel_segments=1, uv_scale=0.35, smooth=False)
+    add_box('tp_snow_top', (wall_half_w * 2.0 + 0.5, 0.42, wall_depth + 0.25), (0, wall_top + 0.62, 0), material=snow, parent=root, bevel=0.05, bevel_segments=1)
+
+    # 2. Continuous interlocking radial arch ring (zero gaps between voussoirs!) + sculpted central keystone
+    n_vous = 19
+    vous_r = arch_r + 0.32
+    arc_step = (math.pi * vous_r) / (n_vous - 1)
     for i in range(n_vous):
         t = i / (n_vous - 1)
         ang = t * math.pi  # 0 (+X) -> pi (-X)
         is_key = i == n_vous // 2
-        vx = math.cos(ang) * arch_r
-        vy = arch_cy + math.sin(ang) * arch_r
-        vw = 0.68 if is_key else 0.56
-        vh = 0.92 if is_key else 0.68
-        vd = 2.45 if is_key else 2.22
-        add_box(f'tp_vous_{i}', (vh, vw, vd), (vx, vy, 0), (0, 0, ang), material=stone_dk if is_key or i % 2 == 0 else stone, parent=root, bevel=0.03)
-        # Spandrel masonry filler behind outer arch corners
-        if i in (1, 2, 3, 11, 12, 13):
-            sx = math.cos(ang) * 4.55
-            sy = arch_cy + math.sin(ang) * 4.55
-            add_box(f'tp_fill_{i}', (1.6, 1.4, 1.98), (sx, sy, 0), material=stone, parent=root, bevel=0.02)
+        r_here = vous_r + (0.09 if is_key else 0.0)
+        vx = math.cos(ang) * r_here
+        vy = arch_cy + math.sin(ang) * r_here
+        rad_thick = 0.84 if is_key else 0.64
+        tang_wide = arc_step * (1.28 if is_key else 1.18)
+        depth_v = wall_depth + (0.38 if is_key else 0.24)
+        add_box(f'tp_vous_{i}', (rad_thick, tang_wide, depth_v), (vx, vy, 0), (0, 0, ang), material=stone, parent=root, bevel=0.015, bevel_segments=1, uv_scale=0.35, smooth=False)
 
     export_glb(os.path.join(out_dir, 'world', 'tunnel-portal.glb'))
 

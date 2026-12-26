@@ -1,5 +1,6 @@
 import { BED_LEFT_M, BED_RIGHT_M, crossingAt, crossingSkew, openingOf, PATH_CLS, WATER_DEPTH_M, type Crossing, type TunnelMouth } from '../crossings'
 import { EDGE_CONCRETE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, ROAD_LIFT_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
+import type { HighwayFurnitureCollector, HighwayFurnitureSample } from './highwayFurniture'
 
 /** What a crossing needs to know about its place. Heights are world heights, `x` and `z` are metres from `anchor`. */
 export interface CrossingPlace {
@@ -19,6 +20,8 @@ export interface CrossingPlace {
   skipLineBridge?: boolean
   /** Takes the water of a stream: x, y, z around `anchor`, the triangles, and the current for each point. */
   stream?: (position: number[], index: number[], flow: number[]) => void
+  /** Optional US highway furniture collector anchored to exact computed overbridge deck/ramp edges. */
+  furniture?: HighwayFurnitureCollector
 }
 
 type Vec3 = [number, number, number]
@@ -172,20 +175,46 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], at: Crossing
   }
   let before: [number, number] | null = null
   let prevEdge: { lx: number; lz: number; ly: number; lg: number; rx: number; rz: number; ry: number; rg: number; run: number; ownL: number; ownR: number } | null = null
+  const hwSamples: HighwayFurnitureSample[] = []
+  const wantHw = Boolean(at.furniture && c.kind === 'over' && (c.cls <= 1 || (c.cls === 5 && c.oneway)))
   for (const s of pts) {
     const [ownL, ownR] = ends.map((e, i) => weightAt(s.run, e, ramps[i])), px = s.uz * c.halfM, pz = -s.ux * c.halfM
     if (inPanel(s)) { before = null; prevEdge = null; continue }
-    let left = s.rail + s.h + lift, right = left
+    const deckY = s.rail + s.h + lift
+    let left = deckY, right = deckY
     let lg = -Infinity, rg = -Infinity
-    if (Math.min(ownL, ownR) < 1) {
+    // On overbridge approach ramps, use a unified deck weight across the carriageway so skewed abutments never twist laterally.
+    const own = c.kind === 'over' ? Math.max(ownL, ownR) : Math.min(ownL, ownR)
+    if (own < 1) {
       const wx = s.x + anchor.x, wz = s.z + anchor.z
-      const l = at.ground(wx + px, wz + pz), r = at.ground(wx - px, wz - pz), mid = at.ground(wx, wz)
-      if (mid < at.dryM || Math.min(l, r) === -Infinity) { before = null; prevEdge = null; continue }
-      lg = l - anchor.y
-      rg = r - anchor.y
-      const crown = Math.max(0, mid - (l + r) / 2) + lift - anchor.y
-      left = left * ownL + (l + crown) * (1 - ownL)
-      right = right * ownR + (r + crown) * (1 - ownR)
+      const lRaw = at.ground(wx + px, wz + pz), rRaw = at.ground(wx - px, wz - pz), mid = at.ground(wx, wz)
+      if (mid < at.dryM || Math.min(lRaw, rRaw) === -Infinity) { before = null; prevEdge = null; continue }
+      lg = lRaw - anchor.y
+      rg = rRaw - anchor.y
+      if (c.kind === 'over') {
+        // Ignore rail-bed drop-offs under skewed highway shoulders, cap crown spikes, and keep carriageway flat
+        // laterally (no 7.6 m twin-carriageway embankment twist!) — retaining walls hold up the lower outer slope.
+        const latL = s.lat + s.sideLat * c.halfM
+        const latR = s.lat - s.sideLat * c.halfM
+        const lInBed = latL > -BED_LEFT_M && latL < BED_RIGHT_M
+        const rInBed = latR > -BED_LEFT_M && latR < BED_RIGHT_M
+        const l = lInBed ? mid : lRaw
+        const r = rInBed ? mid : rRaw
+        const topG = Math.max(l, mid, r) + lift - anchor.y
+        const maxCross = Math.max(0.18, Math.min(0.45, c.halfM * 0.04))
+        const lowG = Math.max(topG - maxCross, Math.min(l, r) + lift - anchor.y)
+        const targetL = l >= r ? topG : lowG
+        const targetR = r >= l ? topG : lowG
+        left = deckY * own + targetL * (1 - own)
+        right = deckY * own + targetR * (1 - own)
+      } else {
+        const crown = Math.max(0, mid - (lRaw + rRaw) / 2)
+        const maxCap = Math.max(lRaw, mid, rRaw) + 0.15
+        const baseL = Math.min(maxCap, lRaw + crown) + lift - anchor.y
+        const baseR = Math.min(maxCap, rRaw + crown) + lift - anchor.y
+        left = left * ownL + baseL * (1 - ownL)
+        right = right * ownR + baseR * (1 - ownR)
+      }
     }
     if (c.kind === 'level') {
       const t2 = at.track2(s.past)
@@ -203,17 +232,31 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], at: Crossing
       upTri(acc, before[0], before[1], pair[1])
       upTri(acc, before[0], pair[1], pair[0])
       if (c.kind === 'over' && prevEdge) {
-        if (Math.min(prevEdge.ownL, ownL) < 1 && (s.run <= ends[0][0] - WING_M + STEP_M || s.run >= ends[0][1] + WING_M - STEP_M)) {
+        if (Math.min(prevEdge.ownL, own) < 1 && (s.run <= ends[0][0] - WING_M + STEP_M || s.run >= ends[0][1] + WING_M - STEP_M)) {
           rampRetainingWall(acc, [prevEdge.lx, prevEdge.lz], [s.x + px, s.z + pz], prevEdge.ly, left, prevEdge.lg, lg, s.uz, -s.ux, prevEdge.run, s.run)
         }
-        if (Math.min(prevEdge.ownR, ownR) < 1 && (s.run <= ends[1][0] - WING_M + STEP_M || s.run >= ends[1][1] + WING_M - STEP_M)) {
+        if (Math.min(prevEdge.ownR, own) < 1 && (s.run <= ends[1][0] - WING_M + STEP_M || s.run >= ends[1][1] + WING_M - STEP_M)) {
           rampRetainingWall(acc, [s.x - px, s.z - pz], [prevEdge.rx, prevEdge.rz], right, prevEdge.ry, rg, prevEdge.rg, -s.uz, s.ux, s.run, prevEdge.run)
         }
       }
     }
+    if (wantHw) {
+      const elevated = own >= 0.98
+      hwSamples.push({
+        lx: s.x + px, ly: left, lz: s.z + pz,
+        rx: s.x - px, ry: right, rz: s.z - pz,
+        lg, rg,
+        elevated,
+        approach: !elevated,
+        cls: c.cls,
+        oneway: c.oneway,
+        along: s.run
+      })
+    }
     before = pair
-    prevEdge = { lx: s.x + px, lz: s.z + pz, ly: left, lg, rx: s.x - px, rz: s.z - pz, ry: right, rg, run: s.run, ownL, ownR }
+    prevEdge = { lx: s.x + px, lz: s.z + pz, ly: left, lg, rx: s.x - px, rz: s.z - pz, ry: right, rg, run: s.run, ownL: own, ownR: own }
   }
+  if (wantHw && hwSamples.length >= 2) at.furniture!.addRun(hwSamples)
 }
 
 const runAt = (line: readonly Sample[], lat: number) => line.reduce((m, s) => (Math.abs(s.lat - lat) < Math.abs(m.lat - lat) ? s : m))
