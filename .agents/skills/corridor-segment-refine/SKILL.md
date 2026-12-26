@@ -9,7 +9,7 @@ description: Standardized 20 km x 5 km corridor segment refinement workflow for 
 
 Standardizes corridor polish into deterministic **20 km × 5 km** work units so Swarm workers can refine all open routes in parallel without file collisions, missed boundary seams, or regressions.
 
-> **Shift-left baseline (v2, PRs #615–#640):** New stations and open-line PRs land the [Build-Time Refinement Baseline v2](../area-design/SKILL.md#build-time-refinement-baseline-v2-shift-left-prs-615640) during Round 2. This full `20 km × 5 km` refinement workflow stays unchanged in scope, rigor, and steps so each pass concentrates on deep visual polish, photo fidelity, micro-transitions, and edge cases.
+> **Pass-1 Single-Shot Gate (v3):** Every new station and open-line PR must pass `node tools/station-refs/verifyPass1.mjs --leg <west>-<east> --strict` and the [Pass-1 Single-Shot Flow + 4-Quadrant Full-Frame Visual Gate](../area-design/SKILL.md#pass-1-single-shot-flow--4-quadrant-full-frame-visual-gate-v3) during Round 2. This full `20 km × 5 km` refinement workflow stays unchanged in scope, rigor, and steps so each pass concentrates on deep visual polish, photo fidelity, micro-transitions, and edge cases.
 
 ## 1. Segment Spec, Architecture & File Map
 
@@ -20,7 +20,7 @@ Standardizes corridor polish into deterministic **20 km × 5 km** work units so 
 
 | Responsibility | Key Files |
 | --- | --- |
-| Segment planner, verifier & dynamic workflow | `tools/station-refs/planSegments.mjs`, `tools/station-refs/verifySegment.mjs`, `tools/station-refs/workflows/corridor_20x5_workflow.py`, `src/world/openStations.ts` |
+| Segment planner, Pass-1 gate & verifier | `tools/station-refs/planSegments.mjs`, `tools/station-refs/verifyPass1.mjs`, `tools/station-refs/verifySegment.mjs`, `tools/station-refs/workflows/corridor_20x5_workflow.py`, `src/world/openStations.ts` |
 | Rebake of a leg's map data (one command) | `tools/station-refs/rebakeLeg.mjs`, `tools/station-refs/lines/<line>.json` |
 | Per-segment audit card template | `docs/landscape/segments/TEMPLATE.md` |
 | Open-line inspector & LiDAR check | `tools/station-refs/suspects.mjs`, `tools/station-refs/corridorCheck.mjs` |
@@ -72,7 +72,8 @@ node tools/station-refs/planSegments.mjs --priority P1 --format md
 node tools/station-refs/planSegments.mjs --line erie-buffalo --format json
 python3 tools/station-refs/workflows/corridor_20x5_workflow.py --priority P1 --dry-run
 
-# 2. Fast non-GPU 6-lens segment verifier + open-line inspector (±0.5 km overlap)
+# 2. Fast non-GPU Pass-1 gate + 6-lens segment verifier + open-line inspector (±0.5 km overlap)
+node tools/station-refs/verifyPass1.mjs --leg <line> --strict
 node tools/station-refs/verifySegment.mjs --segment <segmentId>
 node tools/station-refs/suspects.mjs --line <fromStation> --from <inspectFromKm> --to <inspectToKm> --reach 600 --json /tmp/seg-before.json
 # ... apply fixes & rebuild ...
@@ -99,13 +100,11 @@ npm run check:budgets && npm run check:skills && npm run docs:check && npm run t
 npm run test:areas
 ```
 
-**Screenshot & QA verification rules:**
-- **Departure 2-min + Arrival 2-min video/frame-sequence & suspect audit gate (mandatory for implementation, refinement, and verification):** Record or step-capture video or dense frame sequences covering **the first 2 minutes after departure (`0..+2.5 km`)** AND **the last 2 minutes approaching arrival (`-2.5..0 km`)** (both seated `WINDOW` view and elevated overview). Cross-check and inventory every `suspects.mjs` entry falling inside those two windows, verify track heading, station side, rivers, air-rights/bridges, and tunnels against real satellite/photo/cab-video references, and fix all P0/P1 visible defects before merging.
-- **Station pack bearing & urban cover sanity checks (`travelBearingDeg`, `isCityCover`, `insideStationKitWater`):** Whenever touching or verifying a station pack or urban tunnel approach, confirm `frame.travelBearingDeg` matches the traced departure/arrival rail (`< 45°`, guarding near-perpendicular chord flips like Chicago Union), confirm `arch.json` agrees on `platformSideInGame`, confirm flat urban/sub-river tunnels on **both** arrival and departure sides are in `isCityCover`/`rockBoreFactor` (no 50 m rock mountains in flat cities like Chicago South or NYC East River Tunnels), and confirm zero trees stand inside `insideStationKitWater`.
-- **Never commit screenshots, contact sheets, or `.verify/` artifacts to git, and never save them under `brain/`.** Write all Before/After inspection imagery strictly under `/tmp/<task>/` (e.g. `/tmp/seg-sweep`, `/tmp/seg-sheets`, `/tmp/seg-closeups`).
-- **Always wait for `kit.reveal >= 0.99`** before capturing any station or approach frame so fading kits never produce false defects.
-- **Tri-light + seated `WINDOW` + 4-quadrant full-frame scan:** Verify `0` console/page errors across `13:00` midday, `18:36` golden hour (`--hour 18.6` / `17.8`), `21:18` dusk/night, and seated `WINDOW` view. Zoom into close-up crops on **junctions, highway ramps & merge guardrails, bridge abutments, tunnel portals, and hero/street facades**, and scan **all 4 quadrants + edges** of every shot (never the center hero alone) for cut-off streets/trails, floating slabs/piers, shoreline/track clipping, or stretched masonry UVs; cross-check `suspects.mjs` within `±1 km` of every major landmark bridge/crossing. Any visible broken street, floating edge, or clipping defect blocks `PASS` (never waive as non-blocking).
-- Report exact before/after inspector counts, metrics, and visual findings directly in chat and the PR body.
+**Screenshot & 4-Quadrant Full-Frame Visual Gate:**
+- Run `node tools/station-refs/verifyPass1.mjs --leg <line> --strict` first so config flags, hero GLB material bindings, station bearings, bidirectional urban tunnel covers, DEM voids, lazy imports, and windowed suspects (`0–5 km`, last `5 km`, landmark `±1 km`) are verified in code.
+- Capture **departure 2-min (`0..+2.5 km`)**, **arrival 2-min (`-2.5..0 km`)**, and **every landmark bridge (`±1 km`)** across `13:00` midday, `18:36` golden hour (`--hour 18.6` / `17.8`), `21:18` dusk/night, and seated `WINDOW` view with `0` console/page errors, always waiting for `kit.reveal >= 0.99`.
+- Save all imagery strictly under `/tmp/<task>/` (never `brain/` or git). Scan **all 4 quadrants + frame edges** (never the center hero alone): any broken/cut-off street, floating slab/pier, water/track clipping, or stretched UV anywhere in frame is a hard blocker — **never mark `PASS (non-blocking)`**.
+- Report exact before/after inspector counts, `verifyPass1.mjs` readiness table, and visual findings directly in chat and the PR body.
 
 ## 5. Gotchas & Pitfalls
 
