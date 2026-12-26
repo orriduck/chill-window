@@ -31,6 +31,8 @@ let activeMode: LoaderMode | null = null
 let activeLoaderPromise: Promise<KTX2Loader> | null = null
 let activeLoaderInstance: KTX2Loader | null = null
 let inFlightCount = 0
+let configVersion = 0
+let activeConfigVersion = -1
 
 const pendingQueue: Record<LoaderMode, Array<() => void>> = {
   compressed: [],
@@ -46,8 +48,11 @@ export function configureKtx2Loader(renderer: THREE.WebGPURenderer | null, worke
   const changed = runtimeConfig.renderer !== renderer || runtimeConfig.workerLimit !== nextLimit
   runtimeConfig.renderer = renderer
   runtimeConfig.workerLimit = nextLimit
-  if (changed && activeMode === 'compressed' && inFlightCount === 0) {
-    disposeActiveLoader()
+  if (changed) {
+    configVersion++
+    if (inFlightCount === 0) {
+      disposeActiveLoader()
+    }
   }
 }
 
@@ -68,26 +73,64 @@ function disposeActiveLoader(): void {
   activeLoaderInstance = null
   activeLoaderPromise = null
   activeMode = null
+  activeConfigVersion = -1
 }
 
 function loadKtx2Class(): Promise<typeof import('three/examples/jsm/loaders/KTX2Loader.js')> {
-  ktx2ModulePromise ??= import('three/examples/jsm/loaders/KTX2Loader.js')
+  if (!ktx2ModulePromise) {
+    ktx2ModulePromise = import('three/examples/jsm/loaders/KTX2Loader.js').catch((err) => {
+      ktx2ModulePromise = null
+      throw err
+    })
+  }
   return ktx2ModulePromise
 }
 
 function createLoaderForMode(mode: LoaderMode): Promise<KTX2Loader> {
-  return loadKtx2Class().then(({ KTX2Loader: KTX2LoaderCtor }) => {
-    const loader = new KTX2LoaderCtor()
-      .setWorkerLimit(runtimeConfig.workerLimit)
-      .setTranscoderPath(BASIS_TRANSCODER_PATH)
-    if (mode === 'rgba' || !runtimeConfig.renderer) {
-      loader.detectSupport(RGBA_ONLY_RENDERER)
-    } else {
-      loader.detectSupport(runtimeConfig.renderer)
-    }
-    activeLoaderInstance = loader
-    return loader
-  })
+  const p = loadKtx2Class()
+    .then(({ KTX2Loader: KTX2LoaderCtor }) => {
+      const loader = new KTX2LoaderCtor()
+        .setWorkerLimit(runtimeConfig.workerLimit)
+        .setTranscoderPath(BASIS_TRANSCODER_PATH)
+      try {
+        if (mode === 'rgba' || !runtimeConfig.renderer) {
+          loader.detectSupport(RGBA_ONLY_RENDERER)
+        } else {
+          loader.detectSupport(runtimeConfig.renderer)
+        }
+      } catch (err) {
+        try {
+          loader.dispose()
+        } catch {
+          // ignore dispose errors on failed init
+        }
+        throw err
+      }
+      activeLoaderInstance = loader
+      return loader
+    })
+    .catch((err) => {
+      if (activeLoaderPromise === p) {
+        disposeActiveLoader()
+      }
+      throw err
+    })
+  return p
+}
+
+function startQueuedMode(mode: LoaderMode): void {
+  const canReuse =
+    activeMode === mode &&
+    activeLoaderPromise !== null &&
+    activeConfigVersion === configVersion
+  if (!canReuse) {
+    disposeActiveLoader()
+    activeMode = mode
+    activeConfigVersion = configVersion
+    activeLoaderPromise = createLoaderForMode(mode)
+  }
+  const batch = pendingQueue[mode].splice(0)
+  for (const start of batch) start()
 }
 
 function pumpQueues(): void {
@@ -95,29 +138,22 @@ function pumpQueues(): void {
   const other: LoaderMode | null = activeMode === 'compressed' ? 'rgba' : activeMode === 'rgba' ? 'compressed' : null
 
   if (other && pendingQueue[other].length > 0) {
-    disposeActiveLoader()
-    activeMode = other
-    activeLoaderPromise = createLoaderForMode(other)
-    const batch = pendingQueue[other].splice(0)
-    for (const start of batch) start()
+    startQueuedMode(other)
     return
   }
 
   if (activeMode && pendingQueue[activeMode].length > 0) {
-    const batch = pendingQueue[activeMode].splice(0)
-    for (const start of batch) start()
+    startQueuedMode(activeMode)
     return
   }
 
-  if (!activeMode) {
-    const nextMode: LoaderMode | null =
-      pendingQueue.compressed.length > 0 ? 'compressed' : pendingQueue.rgba.length > 0 ? 'rgba' : null
-    if (nextMode) {
-      activeMode = nextMode
-      activeLoaderPromise = createLoaderForMode(nextMode)
-      const batch = pendingQueue[nextMode].splice(0)
-      for (const start of batch) start()
-    }
+  if (pendingQueue.compressed.length > 0) {
+    startQueuedMode('compressed')
+    return
+  }
+
+  if (pendingQueue.rgba.length > 0) {
+    startQueuedMode('rgba')
   }
 }
 
@@ -149,14 +185,18 @@ function runWithLoader<T>(mode: LoaderMode, task: (loader: KTX2Loader) => Promis
     }
 
     const other: LoaderMode = mode === 'compressed' ? 'rgba' : 'compressed'
-    if (activeMode === null) {
-      activeMode = mode
-      activeLoaderPromise = createLoaderForMode(mode)
-      start()
-    } else if (activeMode === mode && pendingQueue[other].length === 0) {
+    if (
+      activeMode === mode &&
+      activeLoaderPromise !== null &&
+      activeConfigVersion === configVersion &&
+      pendingQueue[other].length === 0
+    ) {
       start()
     } else {
       pendingQueue[mode].push(start)
+      if (inFlightCount === 0) {
+        pumpQueues()
+      }
     }
   })
 }
