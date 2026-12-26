@@ -59,6 +59,7 @@
     "toM": 115000,
     "farLeftM": 580,
     "farRightM": 580,
+    "buildingTags": true,
     "looks": [[0, "new_england"], [92000, "nec_metro"]],
     "riversFromM": 10500,
     "riversToM": 108000,
@@ -84,6 +85,7 @@
     "toM": 115000,
     "widths": "mapped",
     "tracksM": 150,
+    "skipDriveways": true,
     "reachM": [[0, 260], [115000, 260]]
   }
 }
