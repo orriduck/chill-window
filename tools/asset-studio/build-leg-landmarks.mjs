@@ -109,6 +109,14 @@ const LEGS = {
       'des-plaines-river-bridge',
     ],
   },
+  'osceola-galesburg': {
+    script: 'tools/asset-studio/blender/landmarks/osceola_galesburg_landmarks.py',
+    names: [
+      'des-moines-river-viaduct',
+      'skunk-river-bridge',
+      'burlington-mississippi-lift-bridge',
+    ],
+  },
 }
 const spec = LEGS[leg]
 if (!spec) throw new Error(`Unknown leg: ${leg}`)

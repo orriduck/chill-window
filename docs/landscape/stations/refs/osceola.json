@@ -1,0 +1,578 @@
+{
+ "id": "osceola",
+ "name": "Osceola",
+ "generated": "2026-12-26",
+ "point": {
+  "lat": 41.037158,
+  "lon": -93.76507
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 15,
+   "candidates": 19,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "ok",
+   "count": 10
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "ok",
+   "count": 2
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 4
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 6
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q7106364",
+  "label": "Osceola station",
+  "commonsCategory": "Osceola station",
+  "image": "Osceola Iowa Station Amtrak.jpg",
+  "url": "https://www.wikidata.org/wiki/Q7106364",
+  "enwiki": "https://en.wikipedia.org/wiki/Osceola_station"
+ },
+ "photos": [
+  {
+   "title": "Osceola Iowa Station Amtrak.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Osceola_Iowa_Station_Amtrak.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Osceola_Iowa_Station_Amtrak.jpg/960px-Osceola_Iowa_Station_Amtrak.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2665,
+   "height": 1779,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Steve Wilson",
+   "captured": "2011-07-24",
+   "shows": "exterior",
+   "description": "From the eastbound California Zephyr .",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "Chicago, Burlington and Quincy Railroad (CB&Q) Depot Osceola, IA (38231893714).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Chicago,_Burlington_and_Quincy_Railroad_(CB%26Q)_Depot_Osceola,_IA_(38231893714).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/32/Chicago%2C_Burlington_and_Quincy_Railroad_%28CB%26Q%29_Depot_Osceola%2C_IA_%2838231893714%29.jpg/960px-Chicago%2C_Burlington_and_Quincy_Railroad_%28CB%26Q%29_Depot_Osceola%2C_IA_%2838231893714%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5581,
+   "height": 3035,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Tyler Silvest from Olathe, Kansas",
+   "captured": "2017-12-09",
+   "shows": "street",
+   "description": "Chicago, Burlington and Quincy Railroad (CB Q) and Amtrak Station 251 North Main Street in Osceola, IA Built in Unknown Osceola is an Amtrak intercity train sta",
+   "via": "category",
+   "distM": 7
+  },
+  {
+   "title": "Osceola station, July 2016.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Osceola_station,_July_2016.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/34/Osceola_station%2C_July_2016.jpg/960px-Osceola_station%2C_July_2016.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4135,
+   "height": 2526,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Tyler Silvest from Olathe, Kansas",
+   "captured": "2016-07-01",
+   "shows": "exterior",
+   "description": "Osceola station in July 2016",
+   "via": "category",
+   "distM": 7
+  },
+  {
+   "title": "Osceola station from the eastbound California Zephyr, July 2011.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Osceola_station_from_the_eastbound_California_Zephyr,_July_2011.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c5/Osceola_station_from_the_eastbound_California_Zephyr%2C_July_2011.jpg/960px-Osceola_station_from_the_eastbound_California_Zephyr%2C_July_2011.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2082,
+   "height": 1499,
+   "licence": "CC BY 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/3.0",
+   "open": true,
+   "author": "Loco Steve",
+   "captured": "Taken on 2",
+   "shows": "exterior",
+   "description": "Osceola station viewed from the eastbound California Zephyr in July 2011",
+   "via": "category",
+   "distM": 9
+  },
+  {
+   "title": "Osceola Amtrak Station platform.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Osceola_Amtrak_Station_platform.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/Osceola_Amtrak_Station_platform.jpg/960px-Osceola_Amtrak_Station_platform.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1280,
+   "height": 1024,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Matt Emerson",
+   "captured": "2009-03-26",
+   "shows": "platform",
+   "description": "The platform at Osceola Station.",
+   "via": "category",
+   "distM": 65
+  },
+  {
+   "title": "Osceola Amtrak Station (3387601606).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Osceola_Amtrak_Station_(3387601606).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Osceola_Amtrak_Station_%283387601606%29.jpg/960px-Osceola_Amtrak_Station_%283387601606%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1280,
+   "height": 1024,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "IAHilltopper",
+   "captured": "2009-03-26",
+   "shows": "exterior",
+   "description": "Waiting for the California Zephyr at the Osceola Amtrak station.",
+   "via": "category",
+   "distM": 65
+  },
+  {
+   "title": "Osceola Amtrak Station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Osceola_Amtrak_Station.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Osceola_Amtrak_Station.jpg/960px-Osceola_Amtrak_Station.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1809,
+   "height": 1305,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+   "open": true,
+   "author": "",
+   "shows": "exterior",
+   "via": "category"
+  },
+  {
+   "title": "Amtrak Osceola.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Amtrak_Osceola.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/Amtrak_Osceola.jpg/960px-Amtrak_Osceola.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3072,
+   "height": 1728,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Augiejv",
+   "captured": "2010-02-24",
+   "shows": "exterior",
+   "description": "Yeah baby yeah!",
+   "via": "category"
+  },
+  {
+   "title": "Chicago-Burlington-and-Quincy-Railroads-California-Zephyr-at-Osceola,-Iowa-in-August-1969.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Chicago-Burlington-and-Quincy-Railroads-California-Zephyr-at-Osceola,-Iowa-in-August-1969.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8f/Chicago-Burlington-and-Quincy-Railroads-California-Zephyr-at-Osceola%2C-Iowa-in-August-1969.jpg/960px-Chicago-Burlington-and-Quincy-Railroads-California-Zephyr-at-Osceola%2C-Iowa-in-August-1969.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1363,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "The Milwaukee Road Warrior",
+   "captured": "Taken in A",
+   "shows": "street",
+   "description": "Gorgeous photo of the California Zephyr at Osceola, Iowa in August 1969. A viewing of the 1966 timetable shows this to be a \"conditional\" stop at 8:22am. E7A 99",
+   "via": "category"
+  },
+  {
+   "title": "20160614 170 BNSF Osceola, Iowa (37803159251).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20160614_170_BNSF_Osceola,_Iowa_(37803159251).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/20160614_170_BNSF_Osceola%2C_Iowa_%2837803159251%29.jpg/960px-20160614_170_BNSF_Osceola%2C_Iowa_%2837803159251%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2816,
+   "height": 2112,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "David Wilson from Oak Park, Illinois, USA",
+   "captured": "2016-06-14",
+   "shows": "rolling-stock",
+   "description": "20160614 170 BNSF Osceola, Iowa",
+   "via": "geosearch",
+   "distM": 23
+  },
+  {
+   "title": "The Dickinson Webster House.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:The_Dickinson_Webster_House.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/The_Dickinson_Webster_House.jpg/960px-The_Dickinson_Webster_House.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4016,
+   "height": 4491,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Jim Roberts",
+   "captured": "Taken on 1",
+   "shows": "area",
+   "description": "Dickinson Webster House",
+   "via": "geosearch",
+   "distM": 189
+  },
+  {
+   "title": "20160614 168 Osceola, Iowa.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20160614_168_Osceola,_Iowa.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/20160614_168_Osceola%2C_Iowa.jpg/960px-20160614_168_Osceola%2C_Iowa.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2816,
+   "height": 2112,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "David Wilson",
+   "captured": "2016-06-14",
+   "shows": "area",
+   "description": "Osceola Commercial Historic District in Osceola, Iowa",
+   "via": "geosearch",
+   "distM": 352
+  },
+  {
+   "title": "The George H. And Alice Spaulding Cowles House.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:The_George_H._And_Alice_Spaulding_Cowles_House.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b1/The_George_H._And_Alice_Spaulding_Cowles_House.jpg/960px-The_George_H._And_Alice_Spaulding_Cowles_House.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4016,
+   "height": 3690,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Jim Roberts",
+   "captured": "Taken on 1",
+   "shows": "area",
+   "description": "George H. and Alice Spaulding Cowles House",
+   "via": "geosearch",
+   "distM": 478
+  },
+  {
+   "title": "1890's J.V. Banta Victorian House (1902).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:1890%27s_J.V._Banta_Victorian_House_(1902).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b0/1890%27s_J.V._Banta_Victorian_House_%281902%29.jpg/960px-1890%27s_J.V._Banta_Victorian_House_%281902%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4869,
+   "height": 3221,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Tyler Silvest",
+   "captured": "2016-07-01",
+   "shows": "street",
+   "description": "1890's J.V. Banta Victorian House 222 West McLane Street in Osceola, IA Built in 1902 The J.V. Banta House is a historic residence located in Osceola, Iowa. J.V",
+   "via": "geosearch"
+  },
+  {
+   "title": "M 4109358 se 15 060 20210908.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4109358_se_15_060_20210908.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/M_4109358_se_15_060_20210908.tif/lossless-page1-960px-M_4109358_se_15_060_20210908.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 9791,
+   "height": 12734,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von Iowa 2021 über das NAIP des USDA.",
+   "via": "geosearch"
+  }
+ ],
+ "street": {
+  "panoramax": [
+   {
+    "id": "be9c73d2-8a43-496f-849a-7e77152c838b",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=be9c73d2-8a43-496f-849a-7e77152c838b",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/be/9c/73/d2/8a43-496f-849a-7e77152c838b/thumb.jpg",
+    "captured": "2024-06-13",
+    "azimuthDeg": 227,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 48
+   },
+   {
+    "id": "11e6c40f-6aa3-4d2d-8cc9-1e219ff1ce42",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=11e6c40f-6aa3-4d2d-8cc9-1e219ff1ce42",
+    "thumb": "https://panoramax.ign.fr/api/pictures/11e6c40f-6aa3-4d2d-8cc9-1e219ff1ce42/thumb.jpg",
+    "captured": "2024-06-13",
+    "azimuthDeg": 227,
+    "pano": true,
+    "licence": "etalab-2.0",
+    "distM": 48
+   },
+   {
+    "id": "3dd8cdb4-2c4d-468f-8baa-a9a3bc6151cf",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=3dd8cdb4-2c4d-468f-8baa-a9a3bc6151cf",
+    "thumb": "https://panoramax.ign.fr/api/pictures/3dd8cdb4-2c4d-468f-8baa-a9a3bc6151cf/thumb.jpg",
+    "captured": "2024-06-13",
+    "azimuthDeg": 359,
+    "pano": true,
+    "licence": "etalab-2.0",
+    "distM": 49
+   },
+   {
+    "id": "b467cfdf-d545-460d-91a2-13dcf63bb7f4",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=b467cfdf-d545-460d-91a2-13dcf63bb7f4",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/b4/67/cf/df/d545-460d-91a2-13dcf63bb7f4/thumb.jpg",
+    "captured": "2024-06-13",
+    "azimuthDeg": 359,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 49
+   },
+   {
+    "id": "a07a4568-4fde-4121-8cad-ef09b76bfdcd",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=a07a4568-4fde-4121-8cad-ef09b76bfdcd",
+    "thumb": "https://panoramax.ign.fr/api/pictures/a07a4568-4fde-4121-8cad-ef09b76bfdcd/thumb.jpg",
+    "captured": "2024-06-13",
+    "azimuthDeg": 359,
+    "pano": true,
+    "licence": "etalab-2.0",
+    "distM": 50
+   },
+   {
+    "id": "7a02ab74-dafd-4e00-8dcd-af6de82d0a9b",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=7a02ab74-dafd-4e00-8dcd-af6de82d0a9b",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/7a/02/ab/74/dafd-4e00-8dcd-af6de82d0a9b/thumb.jpg",
+    "captured": "2024-06-13",
+    "azimuthDeg": 359,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 50
+   },
+   {
+    "id": "71e3d254-f290-4c91-8b3e-2e08961fec12",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=71e3d254-f290-4c91-8b3e-2e08961fec12",
+    "thumb": "https://panoramax.ign.fr/api/pictures/71e3d254-f290-4c91-8b3e-2e08961fec12/thumb.jpg",
+    "captured": "2024-06-13",
+    "azimuthDeg": 359,
+    "pano": true,
+    "licence": "etalab-2.0",
+    "distM": 50
+   },
+   {
+    "id": "ff93348f-9058-436a-9864-549090addc59",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=ff93348f-9058-436a-9864-549090addc59",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/ff/93/34/8f/9058-436a-9864-549090addc59/thumb.jpg",
+    "captured": "2024-06-13",
+    "azimuthDeg": 359,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 50
+   },
+   {
+    "id": "8f1fb9da-d5b3-41e3-88ee-7c65e31d9847",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=8f1fb9da-d5b3-41e3-88ee-7c65e31d9847",
+    "thumb": "https://panoramax.ign.fr/api/pictures/8f1fb9da-d5b3-41e3-88ee-7c65e31d9847/thumb.jpg",
+    "captured": "2024-06-13",
+    "azimuthDeg": 360,
+    "pano": true,
+    "licence": "etalab-2.0",
+    "distM": 50
+   },
+   {
+    "id": "2e19db09-b3e8-4f07-984e-7dcc7826dc02",
+    "viewer": "https://api.panoramax.xyz/#focus=pic&pic=2e19db09-b3e8-4f07-984e-7dcc7826dc02",
+    "thumb": "https://panoramax.openstreetmap.fr/derivates/2e/19/db/09/b3e8-4f07-984e-7dcc7826dc02/thumb.jpg",
+    "captured": "2024-06-13",
+    "azimuthDeg": 360,
+    "pano": true,
+    "licence": "CC-BY-SA-4.0",
+    "distM": 50
+   }
+  ],
+  "mapillary": [],
+  "kartaview": [
+   {
+    "id": "343080325",
+    "viewer": "https://kartaview.org/details/1320491/2",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlNC5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE4LzEyLzMwL3RoLzEzMjA0OTFfMF85OWNkOV8zLmpwZw",
+    "captured": "2018-12-30",
+    "azimuthDeg": "169.42",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "343082497",
+    "viewer": "https://kartaview.org/details/1320493/817",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlNC5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE4LzEyLzMwL3RoLzEzMjA0OTNfMTZfOTQwYjNfMTguanBn",
+    "captured": "2018-12-30",
+    "azimuthDeg": "189.61",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   }
+  ]
+ },
+ "videos": [
+  {
+   "kind": "walking",
+   "title": "Exploring Osceola, Iowa Amtrak Station | Touring EVERY Amtrak Station!",
+   "url": "https://www.youtube.com/watch?v=8DkBcL0uebU",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "Osceola 1907 CB&Q brick depot exterior, platform, signage and tracks",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=8DkBcL0uebU&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "station",
+   "title": "Amtrak California Zephyr arriving in Osceola, IA 5-19-25",
+   "url": "https://www.youtube.com/watch?v=hWanm7VzfAs",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "California Zephyr Superliner arrival and stop at Osceola brick depot platform",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=hWanm7VzfAs&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "window-ride",
+   "title": "Amtrak California Zephyr #6 ride Ottumwa to Burlington, Iowa",
+   "url": "https://www.youtube.com/watch?v=UTUGS45JCSY",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "Eastbound California Zephyr #6 window view along BNSF Ottumwa Sub (Des Moines River, Skunk River, Mount Pleasant, Burlington)",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=UTUGS45JCSY&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "window-ride",
+   "title": "Amtrak California Zephyr west over Mississippi River & through Burlington, Iowa",
+   "url": "https://www.youtube.com/watch?v=awkCJ2-cfTk",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "Crossing BNSF Bridge 204.66 vertical-lift span over the Mississippi River into Burlington, IA",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=awkCJ2-cfTk&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "window-ride",
+   "title": "Crossing the Mighty MISSISSIPPI River, into BURLINGTON, Iowa, Amtrak's CALIFORNIA ZEPHYR",
+   "url": "https://www.youtube.com/watch?v=ZgLpellaA48",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "Burlington Mississippi River vertical-lift bridge steel truss & river approach",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=ZgLpellaA48&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "window-ride",
+   "title": "Amtrak California Zephyr Part 8: Ottumwa, IA to Chicago, IL",
+   "url": "https://www.youtube.com/watch?v=sfLMqxOsQU4",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "Eastbound Ottumwa -> Mount Pleasant -> Burlington -> Mississippi River -> Galesburg corridor window views",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=sfLMqxOsQU4&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "USGS 3D Elevation Program (lidar point clouds and DEMs)",
+    "url": "https://www.usgs.gov/3d-elevation-program",
+    "licence": "US public domain",
+    "use": "may be used freely",
+    "lod": "lidar point clouds"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "FHSAA Osceola Award",
+    "url": "https://sketchfab.com/3d-models/none-93680d0fff054376a8eea88615cedbbc",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "pbmspecialties3d",
+    "published": "2016-05-25",
+    "kind": "model"
+   },
+   {
+    "name": "Metal Ball Peen Hammer w/ Waffle Grip",
+    "url": "https://sketchfab.com/3d-models/none-98eab11d47d9414fb6bb2a6c4e8a060b",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "jeremyweed",
+    "published": "2026-03-15",
+    "kind": "model"
+   },
+   {
+    "name": "Hand-crank Drill",
+    "url": "https://sketchfab.com/3d-models/none-fb4f18f2d7e24612b1fb0544da649d82",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "jeremyweed",
+    "published": "2026-03-15",
+    "kind": "model"
+   },
+   {
+    "name": "Hay/Sack Bag Hook w/ Wood Handle",
+    "url": "https://sketchfab.com/3d-models/none-d2a138c0222c496389e5930413bda5e4",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "jeremyweed",
+    "published": "2026-03-15",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/41.037158/-93.76507",
+  "overture": "https://explore.overturemaps.org/#16.5/41.037158/-93.76507",
+  "googleEarth3d": "https://earth.google.com/web/@41.037158,-93.76507,345a,1500d,35y,55h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/41.037158/-93.76507",
+  "mapillary": "https://www.mapillary.com/app/?lat=41.037158&lng=-93.76507&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/41.037158/-93.76507",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Osceola%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Osceola%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Osceola%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Osceola&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

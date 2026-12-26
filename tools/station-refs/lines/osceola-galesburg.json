@@ -1,0 +1,87 @@
+{
+  "from": "osceola",
+  "to": "galesburg",
+  "legM": 317277,
+  "startLiftM": 343.9289,
+  "epsg": 32615,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "osceola",
+    "source": "terrarium",
+    "maxGrade": 10,
+    "via": [
+      [41.014566, -93.309798],
+      [41.031354, -92.807436],
+      [41.017324, -92.413786],
+      [41.010911, -91.96244],
+      [40.971385, -91.550926],
+      [40.805794, -91.101322],
+      [40.906541, -90.648433],
+      [40.944498, -90.363513]
+    ]
+  },
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "OpenStreetMap California Zephyr / BNSF Ottumwa Subdivision (Osceola to Galesburg)",
+    "reachM": 317277,
+    "kitCoverM": 0,
+    "kitEndCoverM": 800,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 250
+  },
+  "arrive": {
+    "surveyM": 317277,
+    "fitM": [12000, 302000],
+    "easeOutM": 0
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 1600,
+    "toM": 315677,
+    "box": [423688, 4505997, 733919, 4561122],
+    "stepM": 100
+  },
+  "towns": {
+    "fromM": 2000,
+    "toM": 315277,
+    "farLeftM": 850,
+    "farRightM": 850,
+    "buildingTags": true,
+    "looks": [[0, "new_england"]],
+    "riversFromM": 2000,
+    "riversToM": 315000,
+    "rivers": {
+      "White Breast Creek": 18.0,
+      "Middle Avery Creek": 14.0,
+      "Des Moines River": 110.0,
+      "Skunk River": 72.0,
+      "Long Creek": 18.0,
+      "Mississippi River": 230.0
+    }
+  },
+  "crossings": {
+    "source": "terrarium",
+    "groundCredit": "AWS Terrain Tiles, relative relief only",
+    "over": [[2100, 315000]],
+    "under": [[2100, 315000]],
+    "underM": { "street": 4.8, "lane": 4.2, "path": 3.0, "water": 3.5 },
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 2000,
+    "toM": 315277,
+    "widths": "mapped",
+    "skipDriveways": true,
+    "skipDeadEndService": true,
+    "reachM": [[0, 500], [315277, 500]]
+  }
+}

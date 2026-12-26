@@ -169,6 +169,25 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     roads: () => import('./new-haven-providence/roads').then((m) => m.ROADS)
   },
   {
+    id: 'osceola-galesburg',
+    from: 'osceola',
+    to: 'galesburg',
+    openSide: 0,
+    leadM: 0,
+    legM: 317277,
+    startLiftM: 343.9289,
+    loadProfile: () => import('./osceola-galesburg/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    arrive: { surveyM: 317277, fitM: [12000,302000], easeOutM: 0 },
+    scapeToM: 315600,
+    loadScape: () => import('./osceola-galesburg/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),
+    loadCrossings: () => import('./osceola-galesburg/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./osceola-galesburg/rivers').then((m) => m.RIVERS),
+    towns: () => import('./osceola-galesburg/towns').then((m) => m.TOWNS),
+    looks: [[0,"new_england"]],
+    roads: () => import('./osceola-galesburg/roads').then((m) => m.ROADS),
+    landmarks: () => import('./osceola-galesburg/landmarks').then((m) => m.LANDMARKS)
+  },
+  {
     id: 'penn-new-haven',
     from: 'new-york-penn',
     to: 'new-haven-union',

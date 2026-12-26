@@ -1,0 +1,87 @@
+{
+ "id": "osceola",
+ "generated": "2026-12-26",
+ "frame": {
+  "origin": [
+   41.0372498,
+   -93.7651546
+  ],
+  "travelBearingDeg": 55.2
+ },
+ "note": "Pictures with a known camera point and heading, in the track-local frame of osm/<id>.json. Links only; the scorer caches the images under .cache/ and never commits Google Earth.",
+ "sources": {
+  "panoramax": "ok",
+  "commons": "empty",
+  "manual": 0
+ },
+ "viewpoints": [
+  {
+   "id": "panoramax-4ba5fc19",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=4ba5fc19-e33f-43f0-a56d-ce9e94c3703b",
+   "image": "https://panoramax.openstreetmap.fr/derivates/4b/a5/fc/19/e33f-43f0-a56d-ce9e94c3703b/sd.jpg",
+   "licence": "CC-BY-SA-4.0",
+   "captured": "2024-06-13",
+   "lat": 41.037253974,
+   "lon": -93.765657294,
+   "headingDeg": 360,
+   "pano": true,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 42,
+   "serves": [
+    "street"
+   ],
+   "along": -34.4,
+   "left": 24.4,
+   "headingRelDeg": -55
+  },
+  {
+   "id": "panoramax-7bd0a766",
+   "source": "panoramax",
+   "page": "https://api.panoramax.xyz/#focus=pic&pic=7bd0a766-a877-40f5-8165-4817651b7890",
+   "image": "https://panoramax.ign.fr/api/pictures/7bd0a766-a877-40f5-8165-4817651b7890/sd.jpg",
+   "licence": "etalab-2.0",
+   "captured": "2024-06-13",
+   "lat": 41.037263356,
+   "lon": -93.765699581,
+   "headingDeg": 180,
+   "pano": true,
+   "fovDeg": 60,
+   "eyeM": 2.2,
+   "distM": 46,
+   "serves": [
+    "street"
+   ],
+   "along": -36.7,
+   "left": 27.3,
+   "headingRelDeg": 125
+  }
+ ],
+ "missing": [
+  {
+   "shot": "arrive",
+   "how": "Cab-ride or window video in the card (look only): note the timestamp and the route distance in \"viewpoints\" with \"serves\": [\"arrive\"]; no frame is copied"
+  },
+  {
+   "shot": "depart",
+   "how": "As arrive, for the departure side"
+  },
+  {
+   "shot": "exterior",
+   "how": "Google Earth view at the station building (look only): pass it with --earth-view; or a Commons exterior photo with its camera point"
+  },
+  {
+   "shot": "skyline",
+   "how": "Commons or Panoramax photo from a raised point (bridge, tower) looking at the skyline bearing in the card; add its camera point and heading"
+  },
+  {
+   "shot": "aerial",
+   "how": "Google Earth oblique view (look only, --earth-view) or a Commons aerial photo with a known camera point"
+  },
+  {
+   "shot": "horizon",
+   "how": "Panoramax 360° picture from a raised open point within 2 km, or a Commons panorama with its camera point"
+  }
+ ]
+}

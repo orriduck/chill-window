@@ -2279,15 +2279,15 @@
    "endpoint": "geofabrik:us/iowa",
    "method": "name-match",
    "offsetFromTableM": 897,
-   "buildings": 851,
+   "buildings": 849,
    "rings": {
-    "A": 160,
-    "B": 691,
+    "A": 152,
+    "B": 697,
     "C": 271
    },
-   "committedBytes": 157395,
-   "bytes": 123549,
-   "png": 17899
+   "committedBytes": 161314,
+   "bytes": 127184,
+   "png": 17959
   },
   "portland-me": {
    "ok": true,
@@ -3312,6 +3312,16 @@
    "panoramax": "empty",
    "mapillary": "needs-token",
    "kartaview": "empty",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "osceola": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "ok",
+   "mapillary": "needs-token",
+   "kartaview": "ok",
    "sketchfab": "ok",
    "youtube": "ok",
    "manual": "none"
