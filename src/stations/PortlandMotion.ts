@@ -1,6 +1,7 @@
 import {
   APPROACH_TRIGGER_M,
   DEPARTURE_CHIME_LEAD_SEC,
+  INITIAL_BOOT_DWELL_SEC,
   StationMotion as Regular,
   computeDavisDragMps2,
   type StationMotionEvents,
@@ -105,7 +106,7 @@ export class PortlandMotion extends Regular {
         !(saved.speedMs >= 0 && saved.speedMs <= PORTLAND_MAX_MS + 1e-6) ||
         typeof saved.hold !== 'boolean' ||
         !['departing', 'approaching', 'braking', 'cruising', 'dwelling'].includes(saved.phase) ||
-        !(saved.dwell >= 0 && saved.dwell <= TURN_SEC)) return
+        !(saved.dwell >= 0 && saved.dwell <= Math.max(TURN_SEC, this.dwellDurationSec, INITIAL_BOOT_DWELL_SEC))) return
     if (['spur', 'coastTurn', 'coast', 'freeport', 'extension', 'brunswick', 'freBack', 'ptcBack'].includes(saved.stage)) {
       const east = saved.stage === 'extension' || saved.stage === 'brunswick' || saved.stage === 'freBack'
       const inbound = saved.next === PORTLAND

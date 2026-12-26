@@ -28,11 +28,11 @@ export const MAX_CRUISE_KMH = 200
 
 export const APPROACH_TRIGGER_M = 3400
 export const BRAKING_TRIGGER_M = 1650
-export const DEFAULT_DWELL_SEC = 28
-export const INITIAL_BOOT_DWELL_SEC = 24
+export const DEFAULT_DWELL_SEC = 120
+export const INITIAL_BOOT_DWELL_SEC = 120
 export const DEPARTURE_CHIME_LEAD_SEC = 2.6
 /** The longest stand for the files of the next leg. After it the train leaves with the simple models. */
-export const LEG_WAIT_LIMIT_SEC = 45
+export const LEG_WAIT_LIMIT_SEC = 120
 /** The countdown stands here until the leg is ready. */
 export const LEG_WAIT_COUNT_SEC = 5
 /** Distance from the departure platform across which traction tapers gently to give leg assets extra compile/load buffer. */
@@ -140,7 +140,7 @@ export class StationMotion {
     const stop = saved && bostonStops[saved.next - SOUTH]
     const previous = saved && bostonStops[saved.next - SOUTH - 1]
     if (!saved || !stop || typeof saved.hold !== 'boolean' ||
-        !Number.isFinite(saved.dwell) || saved.dwell < 0 || saved.dwell > LEG_WAIT_LIMIT_SEC ||
+        !Number.isFinite(saved.dwell) || saved.dwell < 0 || saved.dwell > Math.max(LEG_WAIT_LIMIT_SEC, this.dwellDurationSec, INITIAL_BOOT_DWELL_SEC) ||
         !Number.isFinite(saved.speedMs) || saved.speedMs < 0 || saved.speedMs > MAX_CRUISE_KMH / 3.6 ||
         (saved.phase === 'dwelling'
           ? Math.abs(this.s - stop.stopS) > 0.06 || saved.speedMs !== 0
@@ -413,7 +413,7 @@ export class StationMotion {
 
   /**
    * Initialize the train calmly docked & dwelling at a station platform on fresh boot
-   * (`speedMs = 0`, `phase = 'dwelling'`, `dwellRemainingSec = 16s`, Hold & Depart immediately active).
+   * (`speedMs = 0`, `phase = 'dwelling'`, `dwellRemainingSec = 120s`, Hold & Depart immediately active).
    */
   public startAtStationDwell(stationIndex = 1, dwellSec = INITIAL_BOOT_DWELL_SEC): StationDescriptor {
     const index = Math.max(1, Math.floor(stationIndex))

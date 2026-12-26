@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_CRUISE_KMH,
+  DEFAULT_DWELL_SEC,
   INITIAL_BOOT_DWELL_SEC,
+  LEG_WAIT_LIMIT_SEC,
   StationMotion
 } from '../../stations/StationMotion'
 import { getStationStopS } from '../../world/GlobalRailNetwork'
@@ -11,7 +13,10 @@ import { CONSIST_TOTAL_LENGTH_M } from '../../train/TrainConsist'
 import { advanceMotionInBackground } from '../../core/backgroundAdvance'
 
 describe('StationMotion live stop-start choreography', () => {
-  it('starts a fresh journey at the first open station with a 16s initial dwell', () => {
+  it('starts a fresh journey at the first open station with a 120s (2-minute) initial and default dwell', () => {
+    expect(DEFAULT_DWELL_SEC).toBe(120)
+    expect(INITIAL_BOOT_DWELL_SEC).toBe(120)
+    expect(LEG_WAIT_LIMIT_SEC).toBe(120)
     expect(INITIAL_TRAIN_STATE.stationPhase).toBe('dwelling')
     expect(INITIAL_TRAIN_STATE.speedKmh).toBe(0)
     expect(INITIAL_TRAIN_STATE.distanceM).toBe(0)

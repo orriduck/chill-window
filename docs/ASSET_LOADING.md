@@ -7,7 +7,7 @@
 | Shared (boot) | Default Giruno train, shared cabin furniture/props, trees, universal world/station models (`wave: 1 \| 2`), and boot KTX2 PBR, ground, and foliage textures | At the first load, behind the progress bar | 20 MB |
 | On-demand train fleet | Non-Giruno national rolling-stock exteriors & train-specific interiors (`wave: 'train'`) | Only when that train type is selected or spawns | 12 MB |
 | On-demand regional & horizons | Region-scoped models (`wave: 'region'`, `public/models/regions/`) and horizon/skyline KTX2 panoramas (`public/textures/horizons/`, `public/textures/regions/`) | Near their region via `RegionAssetStreamer` / `WorldStreamer` | 4 MB |
-| Leg | Used by one leg or its stations: landmark models, station packs, station pictures, line data | One leg ahead of the train | 40 MB for each leg |
+| Leg | Used by one leg or its stations: landmark models, station packs, station pictures, line data | One leg ahead of the train | 120 MB for each leg |
 
 The first script keeps its own limit (550 KB gzip), and the frame rate rules do not change. One station
 pack has at most 8 MB raw and 3 MB gzip (`check:packs`). Regions and station models keep their smaller limits
@@ -33,7 +33,7 @@ A ride that continues between two stops also downloads the leg it is on.
 1. The files go to the browser cache. The existing loaders take them from there near the place.
 2. While the train stands, `StationMotion.waitsForLeg()` stops the countdown at 5 s and holds "Depart".
    The button fills like the bar of the start screen and shows the share of files that are here.
-3. A failed file, or 45 s at the platform, lets the train go. A leg that failed on the way gets one more try at the
+3. A failed file, or 120 s at the platform, lets the train go. A leg that failed on the way gets one more try at the
    platform. A station whose pack is still missing when the train comes near gets the simple platform and house.
 4. Behind the train the loaders release the station packs (32 km), the houses of the line and the coast stations.
 

@@ -2,7 +2,7 @@ import { PROVIDENCE_S, PORTLAND, PORTLAND_S } from '../../world/boston/BostonSer
 import { GLOBAL_LOOP_LENGTH_M, sceneryS } from '../../world/GlobalRailNetwork'
 import { describe, expect, it } from 'vitest'
 import { advanceMotionInBackground } from '../../core/backgroundAdvance'
-import { StationMotion, INITIAL_BOOT_DWELL_SEC } from '../../stations/StationMotion'
+import { DEFAULT_DWELL_SEC, StationMotion, INITIAL_BOOT_DWELL_SEC } from '../../stations/StationMotion'
 import { loadPersistedJourneyProgress } from '../../store/trainStore'
 import { bostonEta, bostonGeo, bostonStops, BUFFER_S, SOUTH, SOUTH_S } from '../../world/boston/BostonDeparture'
 import { WorldSpline } from '../../world/WorldSpline'
@@ -24,7 +24,7 @@ describe('Boston departure, independent of the global circuit', () => {
     expect(Math.abs(bostonEta(m.s, m.getNextStation().stopS, 0, 192) - 301)).toBeLessThan(15)
     let maxStep = 0
     const stops: string[] = []
-    for (let i = 1; i <= 600 * 45; ++i) {
+    for (let i = 1; i <= (600 + DEFAULT_DWELL_SEC - 28) * 45; ++i) {
       const before = m.s
       const event = m.step(1 / 45)
       if (event.arrivedAtStation) stops.push(event.arrivedAtStation.stationId)
@@ -98,7 +98,7 @@ describe('Boston departure, independent of the global circuit', () => {
       expect(advanceMotionInBackground(m, 3600).movedM).toBe(0)
       expect(m.s).toBe(stop)
       m.setHold(false)
-      if (background) advanceMotionInBackground(m, 90)
+      if (background) advanceMotionInBackground(m, DEFAULT_DWELL_SEC + 10)
       else {
         expect(m.departNow().departedFromStation?.stationId).toBe('boston-south')
         m.step(.1)
@@ -123,7 +123,7 @@ describe('Boston departure, independent of the global circuit', () => {
     const m = new StationMotion()
     m.startBoston()
     const ids: string[] = []
-    const result = advanceMotionInBackground(m, 1800, id => ids.push(id))
+    const result = advanceMotionInBackground(m, 2000, id => ids.push(id))
     expect(result.stationsPassed).toBe(2)
     expect(ids).toEqual([])
     expect(m.s).toBeCloseTo(bostonStops[2].stopS)
