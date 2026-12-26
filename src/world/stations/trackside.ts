@@ -33,7 +33,7 @@ export interface ViaductJson {
 
 export interface Trackside extends TracksideJson {
   /** Rows along the line; each row holds the left offsets, then the right ones, over the surveyed rail in `unitM`. */
-  h: Int8Array
+  h: Int8Array | Int16Array
   rows: number
 }
 
@@ -70,6 +70,14 @@ export function makeTrackside(meta: TracksideJson, h: Int8Array): Trackside {
 
 export function tracksideFromJson(json: TracksideJson & { h: string }): Trackside {
   return makeTrackside(json, Int8Array.from(atob(json.h), (c) => c.charCodeAt(0)))
+}
+
+const GROUND_FADE_M = 200
+
+/** The strip of an open line (`ground` of its data): the units grow with the distance from the line. */
+export function groundOfLine(g: { startM: number; stepM: number; offsets: readonly number[]; unitsM: readonly number[]; h: string }): Trackside {
+  const codes = Int8Array.from(atob(g.h), (c) => c.charCodeAt(0)), n = g.offsets.length
+  return { startM: g.startM, stepM: g.stepM, offsets: [...g.offsets], unitM: 0.01, fadeM: GROUND_FADE_M, h: Int16Array.from(codes, (v, i) => Math.round(v * g.unitsM[i % n] * 100)), rows: codes.length / (2 * n) }
 }
 
 /** Ground over the surveyed rail, `lateralM` to the right of the line. */

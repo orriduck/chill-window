@@ -5,8 +5,8 @@
  * usage: node tools/station-refs/rebakeLeg.mjs LINE --profile PROFILE.json.gz --extract REGION.osm.pbf [--steps crossings,roads,towns] [--keep]
  *
  * PROFILE is the rail of the leg: the survey on branch data/global-rail-network, or the output of openline.py. REGION is a Geofabrik extract; a bare name is
- * looked up in the extracts of the cache. Steps: crossings, roads, towns (these three without --steps), scape, trackside. `scape` is for a leg without tidal
- * water, `trackside` for a leg with that block in its settings. --keep takes the map files of the last run. Needs osmium and uv.
+ * looked up in the extracts of the cache. Steps: crossings, roads, towns (these three without --steps), scape, trackside, ground. `scape` is for a leg without tidal
+ * water, `trackside` and `ground` for a leg with that block (`openGround`) in its settings. --keep takes the map files of the last run. Needs osmium and uv.
  */
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const CACHE = process.env.CHILL_REFS_CACHE_DIR ?? resolve(homedir(), '.cache/chill-window/station-refs')
-const ALL = ['crossings', 'roads', 'towns', 'scape', 'trackside']
+const ALL = ['crossings', 'roads', 'towns', 'scape', 'trackside', 'ground']
 /** Map files: osmium filter, geometry types, and the steps that read them. */
 const FILES = {
   roads: [['w/highway', 'n/railway=level_crossing'], 'point,linestring', ['crossings', 'roads']],
@@ -46,6 +46,7 @@ const config = JSON.parse(readFileSync(settings, 'utf8')), dir = resolve(CACHE, 
 const extract = [region, resolve(CACHE, 'extracts', region)].find((f) => existsSync(f))
 if (!extract || !existsSync(rail)) throw new Error(`Not found: ${extract ? rail : region}`)
 if (steps.includes('trackside') && !config.trackside) throw new Error(`${line} has no trackside block`)
+if (steps.includes('ground') && !config.openGround) throw new Error(`${line} has no openGround block`)
 mkdirSync(dir, { recursive: true })
 const file = (name, type = 'geojsonl') => resolve(dir, `${name}.${type}`)
 
@@ -82,7 +83,8 @@ await Promise.all([
   steps.includes('roads') && python('roads', 'legroads.py', file('roads')),
   steps.includes('towns') && python('towns', 'legtowns.py', file('buildings'), ...(config.towns?.rivers ? [file('rivers')] : [])),
   steps.includes('scape') && python('scape', 'legscape.py', file('cover')),
-  steps.includes('trackside') && python('trackside', 'trackside.py')
+  steps.includes('trackside') && python('trackside', 'trackside.py'),
+  steps.includes('ground') && python('ground', 'trackside.py', 'open')
 ])
 await run('index', 'node', 'tools/station-refs/lib/lines.mjs')
 // trackside.py writes the block without its cuts.

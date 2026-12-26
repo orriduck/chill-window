@@ -40,6 +40,11 @@
     "pitsFromM": 12900,
     "roof": { "fromM": 1190, "toM": 1350, "left": [6.6, 6.6, 6.6, 6.6, 6.6, 6.6], "right": [6.6, 6.6, 6.6, 5.6, 4.4, 4.4] }
   },
+  "openGround": {
+    "source": "swissalti3d",
+    "fromM": 19900,
+    "toM": 41000
+  },
   "scape": {
     "lazy": true,
     "fromM": 8000,
