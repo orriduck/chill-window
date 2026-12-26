@@ -57,7 +57,7 @@ if (process.argv.includes('--fetch')) {
   for (const piece of pieces) {
     const lines = osmium('export', '-f', 'geojsonseq', '-x', 'print_record_separator=false', '-a', 'type,id', '--geometry-types=polygon,linestring', join(raw, `${piece.leg}-${piece.i}.osm.pbf`)).toString().split('\n').filter(Boolean)
     const ways = lines.map(line => JSON.parse(line)).filter(f => f.properties['@type'] === 'way')
-    const roads = ways.filter(f => f.properties.highway && f.geometry.type === 'LineString').map(({ properties: { '@id': id, highway, tunnel, oneway, lanes, width, surface, lane_markings, tracktype }, geometry }) => ({ id, highway, tunnel, oneway, lanes, width, surface, lane_markings, tracktype, points: geometry.coordinates }))
+    const roads = ways.filter(f => f.properties.highway && f.geometry.type === 'LineString').map(({ properties: { '@id': id, highway, bridge, tunnel, oneway, lanes, width, surface, lane_markings, tracktype }, geometry }) => ({ id, highway, bridge, tunnel, oneway, lanes, width, surface, lane_markings, tracktype, points: geometry.coordinates }))
     writeFileSync(file(piece).replace('.json', '.roads.json'), JSON.stringify(roads))
     const elements = ways.filter(f => f.properties.building && f.geometry.type !== 'LineString').map(({ properties: { '@id': id, '@type': _, ...tags }, geometry: { type, coordinates } }) =>
       ({ id, tags, geometry: (type === 'MultiPolygon' ? coordinates[0][0] : coordinates[0]).map(([lon, lat]) => ({ lat, lon })) }))
@@ -153,11 +153,16 @@ const LANE_M = [3.5, 3.5, 3.5, 3.25, 3.0, 2.75]
 const PLAIN_WIDTH_M = { 5: 5, 6: 5.5, 11: 3 }
 const SOFT_SURFACE = new Set(['grass', 'ground', 'dirt', 'earth', 'mud', 'sand'])
 const GRAVEL_SURFACE = new Set(['gravel', 'unpaved', 'compacted', 'fine_gravel', 'pebblestone'])
-const TRACK_CLS = 11, MARKED_CLASS = 4, ONEWAY_BIT = 16, JUNCTION_BIT = 32, OWN_WIDTH_BIT = 64, WIDTH_UNIT_M = 0.25
+const TRACK_CLS = 11, MARKED_CLASS = 4, ONEWAY_BIT = 16, JUNCTION_BIT = 32, OWN_WIDTH_BIT = 64, BRIDGE_BIT = 128, WIDTH_UNIT_M = 0.25
 const ROAD_REACH_M = 700, ROAD_STEP_M = 60, ROAD_FLAT_M = 0.8, ROAD_UNIT = { alongM: 0.5, sideM: 0.5 }
 /** The streets of a station plan end here, so both overlap by some metres. */
 const ROAD_STATION = { along: 322, side: 132 }
 const SAME_STREET_M = 1.6, LAP_M = 4
+// Road-aware building clipping/shifting (ported from tools/station-refs/legtowns.py).
+const STREET_STEP_M = 1, STREET_CELL_M = 16, STREET_CLEAR_M = 0.3
+const TRIM_MOST = 0.35, TRIM_KEEP_M = 3, TRIMS = 12
+const SHIFT_FROM_M = 150, SHIFT_MOST_M = 12
+const STREET_CHECK_WITHIN_M = REACH_M
 
 function loadHeldCrossings(leg) {
   const path = join(OUT, `${leg}Crossings.ts`)
@@ -169,7 +174,7 @@ function loadHeldCrossings(leg) {
   const b = Buffer.from(b64, 'base64'), streets = []
   let start = 0
   for (let i = 0; i < b.length;) {
-    const head = b[i], count = b[i + 3]
+    const head = b[i], halfM = b[i + 2] * 0.25, count = b[i + 3]
     start += b.readUInt16LE(i + 9)
     let along = start, side = b.readInt16LE(i + 11)
     i += 15
@@ -188,7 +193,7 @@ function loadHeldCrossings(leg) {
         if (s < minS) minS = s; if (s > maxS) maxS = s
         if (k > 0) run.push(run[k - 1] + Math.hypot(a - pts[k - 1][0], s - pts[k - 1][1]))
       }
-      streets.push({ pts, run, minA, maxA, minS, maxS, total: run.at(-1) })
+      streets.push({ pts, run, halfM, minA, maxA, minS, maxS, total: run.at(-1) })
     }
   }
   return streets
@@ -275,6 +280,7 @@ function bakeRoads(leg, north, s) {
       const isTrack = cls === TRACK_CLS
       const oneway = isTrack ? SOFT_SURFACE.has(way.surface) : (way.oneway === 'yes' || way.oneway === '1' || way.highway.startsWith('motorway'))
       const bare = way.lane_markings === 'no'
+      const bridge = Boolean(way.bridge && way.bridge !== 'no')
       const line = way.points.map(local), dense = [], nodeIdx = [0]
       line.forEach(([x, y], i) => {
         const [a, b] = line[i + 1] ?? [x, y], n = Math.max(1, Math.ceil(Math.hypot(a - x, b - y) / 5))
@@ -296,7 +302,7 @@ function bakeRoads(leg, north, s) {
         })
       }
       let run = [], runPlain = 0
-      const close = () => { if (run.length > 1) rows.push({ cls, oneway, junction: Boolean(runPlain), widthM, points: simplify(run) }); run = [] }
+      const close = () => { if (run.length > 1) rows.push({ cls, oneway, junction: Boolean(runPlain), bridge, widthM, points: simplify(run) }); run = [] }
       for (let di = 0; di < dense.length; di++) {
         const [x, y] = dense[di]
         if (Math.min(...[0, .25, .5, .75, 1].map(u => { const p = rail[Math.round(u * (rail.length - 1))]; return Math.hypot(p[0] - x, p[1] - y) })) > PIECE_M / 2 + ROAD_REACH_M) { close(); continue }
@@ -318,12 +324,136 @@ function bakeRoads(leg, north, s) {
       close()
     }
   }
-  return rows
+  return { rows, held }
+}
+
+function cellKey(a, b) {
+  return (a + 200000) * 100000 + (b + 50000)
+}
+
+/** Points every STREET_STEP_M along the drawn streets of roads.ts and crossings.ts, bucketed by STREET_CELL_M. */
+function buildStreetGrid(parts, held) {
+  const grid = new Map()
+  const addPoint = (along, side, half) => {
+    const k = cellKey(Math.floor(along / STREET_CELL_M), Math.floor(side / STREET_CELL_M))
+    let arr = grid.get(k)
+    if (!arr) { arr = []; grid.set(k, arr) }
+    arr.push(along, side, half)
+  }
+  const addPolyline = (pts, half) => {
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1], [bx, by] = pts[i]
+      const len = Math.hypot(bx - ax, by - ay)
+      const steps = Math.max(1, Math.round(len / STREET_STEP_M))
+      const from = i === 1 ? 0 : 1
+      for (let k = from; k <= steps; k++) {
+        const t = k / steps
+        addPoint(ax + (bx - ax) * t, ay + (by - ay) * t, half)
+      }
+    }
+  }
+  for (const { widthByte, list } of parts) {
+    const half = widthByte / 8
+    const pts = list.map(([a, s]) => [a * ROAD_UNIT.alongM, s * ROAD_UNIT.sideM])
+    addPolyline(pts, half)
+  }
+  for (const st of held) addPolyline(st.pts, st.halfM)
+  return grid
+}
+
+/** Moves the walls of a box off the asphalt; where trimming loses > TRIM_MOST, a far box shifts as a whole. */
+function offStreets(streets, along, lat, turn, lu, lv) {
+  const reach = Math.hypot(lu, lv) / 2 + 12
+  const a0 = Math.floor((along - reach) / STREET_CELL_M), a1 = Math.floor((along + reach) / STREET_CELL_M)
+  const b0 = Math.floor((lat - reach) / STREET_CELL_M), b1 = Math.floor((lat + reach) / STREET_CELL_M)
+  const us = [], vs = [], halves = []
+  const c = Math.cos(turn), s = Math.sin(turn)
+  for (let a = a0; a <= a1; a++) {
+    for (let b = b0; b <= b1; b++) {
+      const arr = streets.get(cellKey(a, b))
+      if (!arr) continue
+      for (let i = 0; i < arr.length; i += 3) {
+        const da = arr[i] - along, dl = arr[i + 1] - lat
+        us.push(da * c + dl * s)
+        vs.push(dl * c - da * s)
+        halves.push(arr[i + 2] + STREET_CLEAR_M)
+      }
+    }
+  }
+  const same = [along, lat, lu, lv, false]
+  const n = us.length
+  if (!n) return same
+
+  const shifted = () => {
+    if (Math.abs(lat) <= SHIFT_FROM_M) return same
+    let um = 0, vm = 0
+    for (let iter = 0; iter < TRIMS; iter++) {
+      let bestK = -1, bestDepth = -Infinity, bestDu = 0, bestDv = 0
+      for (let i = 0; i < n; i++) {
+        const du = Math.abs(us[i] - um) - lu / 2
+        const dv = Math.abs(vs[i] - vm) - lv / 2
+        const dist = du > 0 && dv > 0 ? Math.hypot(du, dv) : Math.max(du, dv)
+        const depth = halves[i] - dist
+        if (depth > bestDepth) { bestDepth = depth; bestK = i; bestDu = du; bestDv = dv }
+      }
+      if (bestDepth < 0.05) {
+        return [along + um * c - vm * s, lat + um * s + vm * c, lu, lv, um !== 0 || vm !== 0]
+      }
+      if (bestDu > bestDv) {
+        const sign = um - us[bestK] >= 0 ? 1 : -1
+        um += sign * (halves[bestK] - bestDu)
+      } else {
+        const sign = vm - vs[bestK] >= 0 ? 1 : -1
+        vm += sign * (halves[bestK] - bestDv)
+      }
+      if (Math.hypot(um, vm) > SHIFT_MOST_M) break
+    }
+    return same
+  }
+
+  let b0u = -lu / 2, b1u = lu / 2, b0v = -lv / 2, b1v = lv / 2
+  let touched = false
+  for (let iter = 0; iter < TRIMS; iter++) {
+    let bestK = -1, bestDepth = -Infinity
+    for (let i = 0; i < n; i++) {
+      const du = Math.max(b0u - us[i], us[i] - b1u)
+      const dv = Math.max(b0v - vs[i], vs[i] - b1v)
+      const dist = du > 0 && dv > 0 ? Math.hypot(du, dv) : Math.max(du, dv)
+      const depth = halves[i] - dist
+      if (depth > bestDepth) { bestDepth = depth; bestK = i }
+    }
+    if (bestDepth < 0.05) {
+      const wide = b1u - b0u, deep = b1v - b0v
+      if (wide * deep > (1 - TRIM_MOST) * lu * lv && Math.min(wide, deep) > TRIM_KEEP_M) {
+        const um = (b0u + b1u) / 2, vm = (b0v + b1v) / 2
+        return [along + um * c - vm * s, lat + um * s + vm * c, wide, deep, touched]
+      }
+      return shifted()
+    }
+    const u = us[bestK], v = vs[bestK], half = halves[bestK]
+    const spanU = b1u - b0u, spanV = b1v - b0v
+    const m0 = (u + half - b0u) / spanU
+    const m1 = (b1u - u + half) / spanU
+    const m2 = (v + half - b0v) / spanV
+    const m3 = (b1v - v + half) / spanV
+    let side = 0, bestMove = m0
+    if (m1 < bestMove) { side = 1; bestMove = m1 }
+    if (m2 < bestMove) { side = 2; bestMove = m2 }
+    if (m3 < bestMove) { side = 3; bestMove = m3 }
+    if (bestMove > TRIM_MOST) return shifted()
+    touched = true
+    if (side === 0) b0u = u + half
+    else if (side === 1) b1u = u - half
+    else if (side === 2) b0v = v + half
+    else b1v = v - half
+    if (b1u - b0u <= TRIM_KEEP_M || b1v - b0v <= TRIM_KEEP_M) return shifted()
+  }
+  return shifted()
 }
 
 function writeRoads(leg, rows) {
-  const q = rows.map(({ cls, oneway, junction, widthM, points }) => ({
-    head: cls + (oneway ? ONEWAY_BIT : 0) + (junction ? JUNCTION_BIT : 0) + OWN_WIDTH_BIT,
+  const q = rows.map(({ cls, oneway, junction, bridge, widthM, points }) => ({
+    head: cls + (oneway ? ONEWAY_BIT : 0) + (junction ? JUNCTION_BIT : 0) + OWN_WIDTH_BIT + (bridge ? BRIDGE_BIT : 0),
     widthByte: Math.max(1, Math.min(255, Math.round(widthM / WIDTH_UNIT_M))),
     points: points.map(p => [Math.round(p.along / ROAD_UNIT.alongM), Math.round(p.side / ROAD_UNIT.sideM)])
   }))
@@ -350,7 +480,9 @@ function writeRoads(leg, rows) {
   const text = `// Generated by tools/station-refs/portland/towns.mjs. Streets: © OpenStreetMap contributors, ODbL 1.0.\nexport const ROADS = {\n  firstM: ${(first * ROAD_UNIT.alongM).toFixed(1)}, alongM: ${ROAD_UNIT.alongM}, sideM: ${ROAD_UNIT.sideM},\n  data: '${Buffer.from(bytes).toString('base64')}'\n} as const\n`
   writeFileSync(join(OUT, `${leg}Roads.ts`), text)
   const km = rows.reduce((sum, { points }) => sum + points.reduce((l, p, i) => i ? l + Math.hypot(p.x - points[i - 1].x, p.y - points[i - 1].y) : 0, 0), 0) / 1000
-  console.log(leg, parts.length, 'streets,', km.toFixed(0), 'km,', (text.length / 1024).toFixed(0), 'KB,', (gzipSync(text).length / 1024).toFixed(0), 'KB gzip')
+  const bridges = parts.filter(p => (p.head & BRIDGE_BIT) !== 0).length
+  console.log(leg, parts.length, 'streets,', bridges, 'bridges,', km.toFixed(0), 'km,', (text.length / 1024).toFixed(0), 'KB,', (gzipSync(text).length / 1024).toFixed(0), 'KB gzip')
+  return parts
 }
 
 mkdirSync(OUT, { recursive: true })
@@ -358,10 +490,13 @@ const only = process.argv.includes('--leg') ? process.argv[process.argv.indexOf(
 for (const [leg, line] of Object.entries(legs)) {
   if (only && leg !== only) continue
   const north = leg !== 'west', seen = new Set(), rows = []
+  let adjusted = 0
   // Metres along the game line from Boston South, in the direction of increasing s.
   const s = journey => north ? journey - 2 * portlandGeometry.stop : -journey
-  writeRoads(leg, bakeRoads(leg, north, s))
+  const { rows: roadRows, held } = bakeRoads(leg, north, s)
+  const roadParts = writeRoads(leg, roadRows)
   if (process.argv.includes('--roads')) continue
+  const streetGrid = buildStreetGrid(roadParts, held)
   for (const piece of pieces.filter(p => p.leg === leg)) {
     if (!existsSync(file(piece))) throw new Error(`Run with --fetch first: ${file(piece)} is missing`)
     const { lat: lat0, lon: lon0 } = piece.points[0], kx = EARTH_M * Math.cos(lat0 * Math.PI / 180)
@@ -377,18 +512,30 @@ for (const [leg, line] of Object.entries(legs)) {
         (!fit || ring.every(p => { const q = place(rail, ...p, north); return q.off < STRIP_M && Math.abs(s(q.journey) + d) < STRIP_ALONG_M })))
       if (drawn) continue
       seen.add(id)
-      const lateral = at.dx * at.ty - at.dy * at.tx
+      let lateral = at.dx * at.ty - at.dy * at.tx, along = s(at.journey)
       // Clockwise from the heading of the line, seen from above.
-      const turn = (((Math.atan2(at.ty, at.tx) - Math.atan2(b.uy, b.ux)) % Math.PI) + Math.PI) % Math.PI
-      const half = Math.abs(Math.sin(turn)) * b.lu / 2 + Math.abs(Math.cos(turn)) * b.lv / 2
+      let turn = (((Math.atan2(at.ty, at.tx) - Math.atan2(b.uy, b.ux)) % Math.PI) + Math.PI) % Math.PI
+      let lu = b.lu, lv = b.lv
+      let half = Math.abs(Math.sin(turn)) * lu / 2 + Math.abs(Math.cos(turn)) * lv / 2
       if (Math.abs(lateral) - half < (lateral > 0 ? CLEAR_M.right : CLEAR_M.left)) continue
-      rows.push([s(at.journey), lateral, turn, b.lu, b.lv, height(tags, b.area), b.area, buildingFlags(tags)])
+      if (Math.abs(lateral) < STREET_CHECK_WITHIN_M) {
+        let changed = false
+        ;[along, lateral, lu, lv, changed] = offStreets(streetGrid, along, lateral, turn, lu, lv)
+        if (lv > lu) {
+          turn = (turn + Math.PI / 2) % Math.PI
+          ;[lu, lv] = [lv, lu]
+        }
+        if (changed) adjusted++
+        half = Math.abs(Math.sin(turn)) * lu / 2 + Math.abs(Math.cos(turn)) * lv / 2
+        if (Math.abs(lateral) - half < (lateral > 0 ? CLEAR_M.right : CLEAR_M.left)) continue
+      }
+      rows.push([along, lateral, turn, lu, lv, height(tags, b.area), b.area, buildingFlags(tags)])
     }
   }
   const byKm = Map.groupBy(rows, row => Math.floor(row[0] / 1000)), kept = []
   for (const list of byKm.values()) kept.push(...list.sort((a, b) => b[6] / (60 + Math.abs(b[1])) ** 2 - a[6] / (60 + Math.abs(a[1])) ** 2).slice(0, MAX_PER_KM))
   kept.sort((a, b) => a[0] - b[0])
-  console.log(leg, rows.length, 'houses,', kept.length, 'kept;', 'most per km', Math.max(...[...byKm.values()].map(list => list.length)))
+  console.log(leg, rows.length, 'houses,', kept.length, 'kept,', adjusted, 'clipped/shifted off streets;', 'most per km', Math.max(...[...byKm.values()].map(list => list.length)))
   if (process.argv.includes('--count')) { console.log([...byKm].sort((a, b) => a[0] - b[0]).map(([km, l]) => `${km}:${l.length}`).join(' ')); continue }
   const byte = (v, unit) => Math.max(1, Math.min(255, Math.round(v / unit)))
   const steps = [], firstM = kept[0][0]
