@@ -2340,30 +2340,30 @@
    "endpoint": "geofabrik:us/nebraska",
    "method": "name-match",
    "offsetFromTableM": 548,
-   "buildings": 985,
+   "buildings": 4594,
    "rings": {
-    "A": 91,
-    "B": 894,
-    "C": 303
+    "A": 283,
+    "B": 4311,
+    "C": 1510
    },
-   "committedBytes": 172612,
-   "bytes": 138931,
-   "png": 16396
+   "committedBytes": 300788,
+   "bytes": 199092,
+   "png": 22224
   },
   "hastings-ne": {
    "ok": true,
    "endpoint": "geofabrik:us/nebraska",
    "method": "name-match",
    "offsetFromTableM": 499,
-   "buildings": 706,
+   "buildings": 8725,
    "rings": {
-    "A": 132,
-    "B": 574,
-    "C": 906
+    "A": 354,
+    "B": 8371,
+    "C": 4486
    },
-   "committedBytes": 153183,
-   "bytes": 126947,
-   "png": 13642
+   "committedBytes": 392200,
+   "bytes": 198374,
+   "png": 27515
   },
   "lincoln-ne": {
    "ok": true,
