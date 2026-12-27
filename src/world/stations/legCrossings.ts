@@ -152,22 +152,31 @@ const surfaceLift = (c: Crossing) => (c.cls >= PATH_CLS ? ROAD_LIFT_M - 0.06 : r
 
 const smoothstep = (t: number) => t * t * (3 - 2 * t)
 
-/** Required approach ramp length (m) so an elevated overbridge descends smoothly instead of plunging in BLEND_M. */
+/** Required approach ramp length (m) so overbridges and stepped level/under crossings ease smoothly at <= 0.07/0.08 grade instead of plunging in BLEND_M. */
 function overbridgeRampM(c: Crossing, line: readonly Sample[], end: number, dir: -1 | 1, at: CrossingPlace): number {
-  if (c.kind !== 'over') return BLEND_M
+  if (line.length < 2) return BLEND_M
   const sEnd = sampleAt(line, end), deckY = sEnd.rail + sEnd.h
   const farRun = dir < 0 ? line[0].run : line[line.length - 1].run
   const avail = Math.abs(end - farRun)
   if (avail < BLEND_M) return BLEND_M
-  const maxGrade = c.cls <= 1 ? 0.1 : 0.12
-  let maxDrop = 0
-  for (let d = BLEND_M; d <= Math.min(avail, 120); d += STEP_M * 2) {
+  const isOver = c.kind === 'over'
+  const maxGrade = isOver ? (c.cls <= 1 ? 0.07 : 0.08) : 0.07
+  const maxScan = Math.min(avail, isOver ? 120 : 80)
+  let maxDelta = 0
+  for (let d = BLEND_M; d <= maxScan; d += STEP_M * 2) {
     const s = sampleAt(line, end + dir * d)
     const gy = at.ground(s.x + at.anchor.x, s.z + at.anchor.z) - at.anchor.y
-    if (Number.isFinite(gy) && gy > -1e5) maxDrop = Math.max(maxDrop, deckY - gy)
+    if (!Number.isFinite(gy) || gy <= -1e5) continue
+    if (isOver) {
+      maxDelta = Math.max(maxDelta, deckY - gy)
+    } else {
+      const delta = Math.abs(deckY - gy)
+      // Only extend level/under ramps when a real embankment/cut step exceeds maxGrade (never sink gentle hillsides).
+      if (delta > d * maxGrade) maxDelta = Math.max(maxDelta, delta)
+    }
   }
-  if (maxDrop <= 0.6) return BLEND_M
-  return Math.max(BLEND_M, Math.min(avail, maxDrop / maxGrade))
+  if (maxDelta <= 0.6) return BLEND_M
+  return Math.max(BLEND_M, Math.min(avail, maxDelta / maxGrade))
 }
 
 /** Grounded concrete retaining wall under elevated approach-ramp edges outside bridge wing walls. */
@@ -319,7 +328,52 @@ function layCrossing(c: ProfiledCrossing, line: readonly Sample[], at: CrossingP
     }
     return { s, along: s.run, halfL: c.halfM, halfR: c.halfM, left, right, crown: 0, deck: null, own, lg, rg }
   })
-  if (c.kind !== 'over') {
+  if (c.kind === 'over') {
+    // 2-pass upward-preserving grade smoother after the topG hillside clamp: eases jagged steps without ever
+    // lowering track-spanning deck clearance (|lat| <= BED_RIGHT_M) or dipping beneath the hillside ground.
+    const overMaxGrade = c.cls <= 1 ? 0.07 : 0.08
+    const canAdjust = (i: number) => {
+      const r = rows[i]
+      if (!r || Math.abs(r.s.lat) <= BED_RIGHT_M) return false
+      if ((i === 0 || i === rows.length - 1) && r.own < 0.05) return false
+      return true
+    }
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 1; i < rows.length; i++) {
+        const prev = rows[i - 1], cur = rows[i]
+        if (!prev || !cur || !canAdjust(i)) continue
+        const maxDrop = Math.abs(cur.along - prev.along) * overMaxGrade
+        if (prev.left - cur.left > maxDrop) cur.left = prev.left - maxDrop
+        if (prev.right - cur.right > maxDrop) cur.right = prev.right - maxDrop
+      }
+      for (let i = rows.length - 2; i >= 0; i--) {
+        const cur = rows[i], next = rows[i + 1]
+        if (!cur || !next || !canAdjust(i)) continue
+        const maxDrop = Math.abs(next.along - cur.along) * overMaxGrade
+        if (next.left - cur.left > maxDrop) cur.left = next.left - maxDrop
+        if (next.right - cur.right > maxDrop) cur.right = next.right - maxDrop
+      }
+      const nextL = rows.map((r) => r?.left ?? 0)
+      const nextR = rows.map((r) => r?.right ?? 0)
+      for (let i = 1; i + 1 < rows.length; i++) {
+        const prev = rows[i - 1], cur = rows[i], next = rows[i + 1]
+        if (!prev || !cur || !next || !canAdjust(i) || cur.own >= 1) continue
+        const dPrev = Math.abs(cur.along - prev.along), dNext = Math.abs(next.along - cur.along)
+        const span = dPrev + dNext
+        if (span <= 1e-4) continue
+        const interpL = (prev.left * dNext + next.left * dPrev) / span
+        const interpR = (prev.right * dNext + next.right * dPrev) / span
+        if (interpL > cur.left) nextL[i] = 0.5 * cur.left + 0.5 * interpL
+        if (interpR > cur.right) nextR[i] = 0.5 * cur.right + 0.5 * interpR
+      }
+      for (let i = 1; i + 1 < rows.length; i++) {
+        if (rows[i] && canAdjust(i) && rows[i]!.own < 1) {
+          rows[i]!.left = nextL[i]
+          rows[i]!.right = nextR[i]
+        }
+      }
+    }
+  } else {
     if (c.bridgeApproach && at.river) {
       // The crossing owns the street through both banks. Use the same
       // bank heights and freeboard as the other river bridges on this leg.

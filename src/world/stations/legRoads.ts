@@ -664,14 +664,7 @@ export function prepareRoadTileLayout(
         }
       }
       if (maxBoost > 0.05 && !grade) {
-        const halfRamp = Math.max(35, Math.min(70, totalLen * 0.5))
-        for (let k = 1; k + 1 < ys.length; k++) {
-          const off = Math.abs(dists[k] - boostCenter)
-          if (off < halfRamp) {
-            const w = 0.5 * (1 + Math.cos((Math.PI * off) / halfRamp))
-            ys[k] += maxBoost * w
-          }
-        }
+        applyGradeLimitedBridgeBoost(dists, ys, boostCenter, maxBoost)
       }
       // Never dip below natural interior centerline terrain crests on any bridge span.
       // (Avoid lifting the whole span to an uphill cliff shoulder, which tents hillside ramps into sharp inverted-V peaks.)
@@ -1040,7 +1033,61 @@ export function decks(line: readonly { x: number; z: number }[], ground: (x: num
 
 /** Fall across a street, and the steepest climb along it, where the land allows more. */
 const STREET_FALL = 0.06
-const STREET_GRADE = 0.14
+const STREET_GRADE = 0.08
+/** Maximum approach easing grade on explicit OSM bridges lifted over a crossing/creek. */
+const BRIDGE_APPROACH_GRADE = 0.07
+
+/**
+ * Applies a grade-limited (<= 0.07) linear/parabolic vertical curve boost around `boostCenter`
+ * while keeping both bridge endpoints pinned, preventing steep ski-jump humps on short 20–50 m spans.
+ */
+export function applyGradeLimitedBridgeBoost(
+  dists: readonly number[],
+  ys: number[],
+  boostCenter: number,
+  maxBoost: number,
+  maxGrade = BRIDGE_APPROACH_GRADE
+): void {
+  const n = ys.length
+  if (n < 3 || maxBoost <= 0.05) return
+  const totalLen = dists[n - 1] - dists[0]
+  if (totalLen <= 1e-4) return
+  const baseSlope = (ys[n - 1] - ys[0]) / totalLen
+  const effGrade = Math.max(maxGrade, Math.abs(baseSlope))
+  const upGrade = Math.max(0.01, effGrade - Math.max(0, baseSlope))
+  const downGrade = Math.max(0.01, effGrade - Math.max(0, -baseSlope))
+  const boost = new Float64Array(n)
+  for (let k = 1; k + 1 < n; k++) {
+    const d = dists[k] - dists[0]
+    const rem = dists[n - 1] - dists[k]
+    const off = Math.max(0, Math.abs(dists[k] - boostCenter) - 8)
+    const tent = Math.max(0, maxBoost - off * maxGrade)
+    boost[k] = Math.min(tent, d * upGrade, rem * downGrade)
+  }
+  // 2 passes of distance-weighted parabolic rounding at the crest and approach toes (never increases max grade).
+  for (let pass = 0; pass < 2; pass++) {
+    const next = boost.slice()
+    for (let k = 1; k + 1 < n; k++) {
+      const dPrev = dists[k] - dists[k - 1]
+      const dNext = dists[k + 1] - dists[k]
+      const span = dPrev + dNext
+      if (span <= 1e-4) continue
+      const interp = (boost[k - 1] * dNext + boost[k + 1] * dPrev) / span
+      next[k] = 0.5 * boost[k] + 0.5 * interp
+    }
+    for (let k = 1; k + 1 < n; k++) boost[k] = next[k]
+  }
+  // Strict forward/backward grade guard on the resulting boost so non-uniform sampling never exceeds effGrade.
+  for (let k = 1; k + 1 < n; k++) {
+    const span = dists[k] - dists[k - 1]
+    if (span > 1e-4) boost[k] = Math.min(boost[k], boost[k - 1] + upGrade * span)
+  }
+  for (let k = n - 2; k >= 1; k--) {
+    const span = dists[k + 1] - dists[k]
+    if (span > 1e-4) boost[k] = Math.min(boost[k], boost[k + 1] + downGrade * span)
+  }
+  for (let k = 1; k + 1 < n; k++) ys[k] += boost[k]
+}
 /** A street on a slope stands on a wall up to this high at its middle. */
 const STREET_RAISE_M = 2
 /** Over a short notch in the land, beside a wall or a portal, a street goes level on a higher wall. */
@@ -1096,15 +1143,32 @@ export function levelStreet(rows: readonly (StreetRow | null)[], joints: readonl
     let b = a
     while (b + 1 < rows.length && rows[b + 1] && rows[b + 1]!.deck === null) b++
     const run = rows.slice(a, b + 1) as StreetRow[], level = run.map((r) => (r.left + r.right) / 2 + r.crown), last = run.length - 1
+    const prevDeck = a > 0 && rows[a - 1] && rows[a - 1]!.deck !== null ? rows[a - 1]! : null
+    const nextDeck = b + 1 < rows.length && rows[b + 1] && rows[b + 1]!.deck !== null ? rows[b + 1]! : null
+    const openStart = (climbs && Boolean(rows[a - 1])) || prevDeck !== null
+    const openEnd = (climbs && Boolean(rows[b + 1])) || nextDeck !== null
     const half = run.map((r) => Math.abs(r.left - r.right) / 2), flat = run.map((r) => ((r.halfL + r.halfR) * STREET_FALL) / 2)
     const fixed = run.map((r, i) => {
       const joint = joints.find((j) => Math.abs(j.along - r.along) < 0.1)
-      return joint ? Math.max(0, (joint.y ?? level[i]) - level[i]) : (i === 0 && !(climbs && rows[a - 1])) || (i === last && !(climbs && rows[b + 1])) ? 0 : null
+      return joint ? Math.max(0, (joint.y ?? level[i]) - level[i]) : (i === 0 && !openStart) || (i === last && !openEnd) ? 0 : null
     })
     const even = level.map((y, i) => y + (fixed[i] ?? 0)), notch = notches(run, level)
+    if (prevDeck && fixed[0] === null) {
+      const deckY = (prevDeck.left + prevDeck.right) / 2 + prevDeck.crown
+      even[0] = Math.max(even[0], deckY - Math.abs(run[0].along - prevDeck.along) * STREET_GRADE)
+    }
+    if (nextDeck && fixed[last] === null) {
+      const deckY = (nextDeck.left + nextDeck.right) / 2 + nextDeck.crown
+      even[last] = Math.max(even[last], deckY - Math.abs(nextDeck.along - run[last].along) * STREET_GRADE)
+    }
     for (let i = 1; i < run.length; i++) even[i] = Math.max(even[i], even[i - 1] - (run[i].along - run[i - 1].along) * STREET_GRADE)
     for (let i = last - 1; i >= 0; i--) even[i] = Math.max(even[i], even[i + 1] - (run[i + 1].along - run[i].along) * STREET_GRADE)
-    const raise = run.map((r, i) => fixed[i] ?? Math.min(Math.max(STREET_RAISE_M, Math.min(NOTCH_RAISE_M, notch[i])), Math.max(even[i] - level[i], half[i] - flat[i] - r.crown, (half[i] - flat[i]) / 2, 0)))
+    const hasAdjDeck = prevDeck !== null || nextDeck !== null
+    const raise = run.map((r, i) => {
+      if (fixed[i] !== null) return fixed[i]!
+      const maxRaise = Math.max(STREET_RAISE_M, Math.min(NOTCH_RAISE_M, hasAdjDeck ? Math.max(notch[i], even[i] - level[i]) : notch[i]))
+      return Math.min(maxRaise, Math.max(even[i] - level[i], half[i] - flat[i] - r.crown, (half[i] - flat[i]) / 2, 0))
+    })
     // No part may climb more than the land does there, or more than an even street.
     const slack = (i: number, k: number) => {
       const d = run[Math.max(i, k)].along - run[Math.min(i, k)].along, rise = level[i] - level[k]
@@ -1290,8 +1354,8 @@ function layStreet(road: TownRoad, world: (past: number, lateralM: number) => { 
     }
   }
   // Check the ground at segment midpoints (center + edges + wide quarter-widths) so terrain triangle ridges never poke through asphalt.
-  // Accumulate per-vertex max bump cleanly (never double-adding += on interior vertices across adjacent segments).
-  const isHwRoad = road.cls <= 1 || (road.cls === 5 && road.oneway)
+  // Accumulate per-vertex max bump cleanly (never double-adding += on interior vertices across adjacent segments),
+  // capping edge-ridge uplift to gMid + 1.8 m for ALL road classes so single-triangle bank spikes never launch rural/town roads.
   const midBumps = new Float64Array(samples.length)
   for (let i = 1; i < samples.length; i++) {
     const prev = samples[i - 1], cur = samples[i]
@@ -1307,25 +1371,25 @@ function layStreet(road: TownRoad, world: (past: number, lateralM: number) => { 
     const segRightY = (prev.right + prev.crown + cur.right + cur.crown) * 0.5
     const gEdgeL = ground(mx + lx * halfL, mz + lz * halfL)
     if (gEdgeL > segLeftY && !onBed?.(mx + lx * halfL, mz + lz * halfL, gEdgeL)) {
-      const limL = isHwRoad && Number.isFinite(gMid) ? Math.min(gEdgeL, gMid + 1.8) : gEdgeL
+      const limL = Number.isFinite(gMid) ? Math.min(gEdgeL, gMid + 1.8) : gEdgeL
       bump = Math.max(bump, limL - segLeftY)
     }
     const gEdgeR = ground(mx - lx * halfR, mz - lz * halfR)
     if (gEdgeR > segRightY && !onBed?.(mx - lx * halfR, mz - lz * halfR, gEdgeR)) {
-      const limR = isHwRoad && Number.isFinite(gMid) ? Math.min(gEdgeR, gMid + 1.8) : gEdgeR
+      const limR = Number.isFinite(gMid) ? Math.min(gEdgeR, gMid + 1.8) : gEdgeR
       bump = Math.max(bump, limR - segRightY)
     }
     if (wide) {
       const gQL = ground(mx + lx * halfL * 0.5, mz + lz * halfL * 0.5)
       const segQL = 0.5 * (segCenterY + segLeftY)
       if (gQL > segQL && !onBed?.(mx + lx * halfL * 0.5, mz + lz * halfL * 0.5, gQL)) {
-        const limQL = isHwRoad && Number.isFinite(gMid) ? Math.min(gQL, gMid + 1.8) : gQL
+        const limQL = Number.isFinite(gMid) ? Math.min(gQL, gMid + 1.8) : gQL
         bump = Math.max(bump, limQL - segQL)
       }
       const gQR = ground(mx - lx * halfR * 0.5, mz - lz * halfR * 0.5)
       const segQR = 0.5 * (segCenterY + segRightY)
       if (gQR > segQR && !onBed?.(mx - lx * halfR * 0.5, mz - lz * halfR * 0.5, gQR)) {
-        const limQR = isHwRoad && Number.isFinite(gMid) ? Math.min(gQR, gMid + 1.8) : gQR
+        const limQR = Number.isFinite(gMid) ? Math.min(gQR, gMid + 1.8) : gQR
         bump = Math.max(bump, limQR - segQR)
       }
     }
@@ -1344,7 +1408,8 @@ function layStreet(road: TownRoad, world: (past: number, lateralM: number) => { 
       if (i > 0) d += Math.hypot(p.x - ends[i - 1].x, p.z - ends[i - 1].z)
       if (layout.isJoint(road.points[i])) joints.push({ along: d, y: layout.jointY(road.points[i]) })
     })
-    levelStreet(samples, joints, bridgeProfile?.fillM !== undefined)
+    const hasDeck = samples.some((s) => s !== null && s.deck !== null)
+    levelStreet(samples, joints, bridgeProfile?.fillM !== undefined || hasDeck)
   }
   if (road.cls >= CLIFF_CLASS) dropCliffs(samples)
   const laid = { samples, bored, totalLen }
@@ -1363,8 +1428,8 @@ function laidY({ samples }: LaidStreet, dist: number, side = 0): number | null {
 /** Lays one street on the land (or on an elevated bridge deck), in the asphalt and with the markings of the kit streets. */
 export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }, dryM: number, river?: (x: number, z: number) => { out: number; y: number } | null, layout?: RoadTileLayout, onBed?: OnBed, furniture?: HighwayFurnitureCollector, portals?: TownRoads['portals']): void {
   if (furniture && layout?.isDeadEndService(road)) return
-  const { samples, bored, totalLen } = layStreet(road, world, ground, dryM, river, layout, onBed), bridgeProfile = layout?.bridges.get(road), markHalf = layout?.widths.get(road)?.markHalfM ?? road.halfM
-  const lift = roadLiftM(road.cls), tint: [number, number, number] = [markHalf / 16, road.oneway ? 1 : 0, road.junction ? 1 : 0], code = ROAD_MARK_CODE + road.cls
+  const { samples, bored, totalLen } = layStreet(road, world, ground, dryM, river, layout, onBed), bridgeProfile = layout?.bridges.get(road)
+  const lift = roadLiftM(road.cls), code = ROAD_MARK_CODE + road.cls
   let before: [number, number] | null = null
   const wantHw = Boolean(furniture && (road.cls <= 1 || (road.cls === 5 && road.oneway) || bridgeProfile))
   let hwRun: HighwayFurnitureSample[] = []
@@ -1379,9 +1444,12 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
     const ry = s.right + s.crown + lift - anchor.y
     const lx = s.x + s.lx * s.halfL - anchor.x, lz = s.z + s.lz * s.halfL - anchor.z
     const rx = s.x - s.lx * s.halfR - anchor.x, rz = s.z - s.lz * s.halfR - anchor.z
+    // Keep tint.x (halfW/16) and centered span.x synchronized with physical tapered/asymmetric half-widths.
+    const localHalf = Math.min(16, (s.halfL + s.halfR) * 0.5)
+    const rowTint: [number, number, number] = [localHalf / 16, road.oneway ? 1 : 0, road.junction ? 1 : 0]
     const pair: [number, number] = [
-      pushVert(acc, lx, ly, lz, 0, 1, 0, tint, code, markHalf, s.along),
-      pushVert(acc, rx, ry, rz, 0, 1, 0, tint, code, -markHalf, s.along)
+      pushVert(acc, lx, ly, lz, 0, 1, 0, rowTint, code, localHalf, s.along),
+      pushVert(acc, rx, ry, rz, 0, 1, 0, rowTint, code, -localHalf, s.along)
     ]
     let sharedL = false, sharedR = false
     if (before) {
