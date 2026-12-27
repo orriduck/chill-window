@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { Triangle, Vector3 } from 'three/webgpu'
+import { Mesh, MeshBasicMaterial, Raycaster, Triangle, Vector3 } from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
 import { MEASURED_LINES } from '../../generated/lines'
 // @ts-expect-error untyped build tool
@@ -225,6 +225,28 @@ function inTrain(from: number, to: number, build: (acc: Built) => void): string[
 }
 
 await loadScapes()
+
+it('carries both Rhine bridge walkways and the full width of the portal feet above the river', () => {
+  const list = crossingsOf(MEASURED_LINES.find(l => l.id === 'sargans-innsbruck')!.crossings)
+  const river = list.find(c => c.kind === 'water' && Math.abs(c.points[c.mid].past - 16_562) < 2)!
+  const acc = newAcc()
+  buildCrossing(acc, river, list, {
+    world: (past, lat) => ({ x: lat, z: -past }), railY: () => 0, track2: () => TRACK2_M,
+    ground: () => -4, anchor: { x: 0, y: 0, z: -16_562 }, dryM: -Infinity
+  })
+  const deck = new Mesh(geometry.accToGeometry(acc), new MeshBasicMaterial())
+  const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
+  // The square feet reach 445 mm below rail top. A downward ray must hit the floor before that.
+  for (const z of [-31, -1, 29]) for (const offset of [2.4, 2.62, 3.08, 3.7, 4.35]) {
+    for (const x of [-offset, TRACK2_M + offset]) {
+      ray.ray.origin.set(x, 0, z)
+      const hit = ray.intersectObject(deck)[0]
+      expect(hit?.distance ?? Infinity, `floor at ${x}, ${z}`).toBeLessThanOrEqual(0.445)
+    }
+  }
+  deck.geometry.dispose()
+  deck.material.dispose()
+})
 
 it('keeps the Michigan Street rail piers clear of both lanes of diagonal Bronson Street', () => {
   const list = crossingsOf(MEASURED_LINES.find(l => l.id === 'south-bend-toledo')!.crossings)

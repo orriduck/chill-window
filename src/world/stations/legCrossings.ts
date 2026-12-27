@@ -780,6 +780,8 @@ function spiralStairs(acc: Acc, end: Sample, out: number, half: number, topY: nu
 }
 
 const DECK_SIDE_M = 4.7
+// Below the ballast crown, with 45 mm of embedment for the portal feet (bottom at rail - 0.445 m).
+const WALKWAY_DROP_M = 0.4
 const DECK_BED_M = 0.62
 const ABUTMENT_M = 12
 const HEADROOM_M = 2.3
@@ -810,9 +812,10 @@ function buildLineBridge(acc: Acc, c: Crossing, beside: readonly Crossing[], nea
       block(acc, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([k, l]) => ({ x: x + k * 0.03, z: z + l * 0.03 })), y - 0.08, y + RAIL_TOP_M - 0.1, STEEL, SURF_PLAIN)
     }
   }
-  const spans = Math.max(1, Math.ceil((b - a) / 8))
-  for (let i = 0; i < spans; i++) {
-    const p = [place(left, a + ((b - a) * i) / spans), place(left, a + ((b - a) * (i + 1)) / spans), place(right, a + ((b - a) * (i + 1)) / spans), place(right, a + ((b - a) * i) / spans)]
+  // Take both faces to the same skewed edges as the girders, including the abutment seats.
+  for (let i = 1; i < offs.length; i++) {
+    const p = [place(left, offs[i - 1]), place(left, offs[i]), place(right, offs[i]), place(right, offs[i - 1])]
+    quad(acc, p.map((v) => [v.x, v.y - WALKWAY_DROP_M, v.z]), [0, 1, 0], CONCRETE, SURF_PLAIN)
     quad(acc, p.map((v) => [v.x, v.y - depth, v.z]), [0, -1, 0], steelSpan ? SOFFIT_STEEL : SOFFIT, SURF_PLAIN)
   }
   const under = [c, ...near].flatMap((o) => [left, right].flatMap((lat) => { const s = crossingAt(o, lat), [u, v] = openingOf(o); return s.past + v > here + a - ABUTMENT_M && s.past + u < here + b + ABUTMENT_M ? [s.h - (o.kind === 'water' ? WATER_DEPTH_M : 0)] : [] }))

@@ -295,6 +295,23 @@ describe('StationMotion Border Decel, Neutral Coast & Re-Acceleration', () => {
     expect(recoveredSpeedKmh).toBeGreaterThan(120)
   })
 
+  it('holds the Rhine speed limit from the first step across the neutral boundary in either direction', () => {
+    const rhine = getBorderCrossingById('sargans--innsbruck-hbf')!
+    for (const heading of [1, -1] as const) {
+      const motion = new StationMotion()
+      motion.jumpToCruisingS(rhine.borderS - heading * 265, heading)
+      let peak = 0
+      for (let i = 0; i < 2000; i++) {
+        motion.step(1 / 45)
+        const past = heading * (motion.s - rhine.borderS)
+        if (past > rhine.neutralHalfSpanM) break
+        if (past >= -rhine.neutralHalfSpanM) peak = Math.max(peak, motion.speedMs * 3.6)
+      }
+      expect(peak).toBeGreaterThan(40)
+      expect(peak).toBeLessThanOrEqual(45)
+    }
+  })
+
   it('never gets stuck in neutral section after a background fast-forward skip', () => {
     const maineQc = getBorderCrossingById('us-ca-maine-quebec')!
     const motion = new StationMotion(maineQc.borderS, 192)
