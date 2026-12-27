@@ -85,8 +85,8 @@ describe('the download of the next leg', () => {
       advanceMotionInBackground(motion, 5)
     }
     expect(run).toEqual([
-      'new-haven-union', 'providence', 'boston-south', 'portland-me', 'freeport', 'brunswick',
-      'freeport', 'portland-me', 'boston-south', 'providence', 'new-haven-union', 'new-york-penn', 'poughkeepsie', 'albany-rensselaer', 'syracuse', 'rochester', 'buffalo-depew', 'erie', 'cleveland', 'toledo'
+      'new-haven-union', 'providence', 'boston-south', 'portland-me', 'freeport', 'brunswick', 'waterville-me', 'brunswick',
+      'freeport', 'portland-me', 'boston-south', 'providence', 'new-haven-union', 'new-york-penn', 'poughkeepsie', 'albany-rensselaer', 'syracuse', 'rochester', 'buffalo-depew', 'erie'
     ])
     expect(planned.slice(0, run.length)).toEqual(run)
     expect(cameFrom).toEqual(['new-york-penn', ...run.slice(0, -1)])

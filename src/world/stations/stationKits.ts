@@ -63,7 +63,8 @@ export const STATION_KIT_IDS: readonly string[] = [
   'osceola',
   'omaha',
   'lincoln-ne',
-  'hastings-ne'
+  'hastings-ne',
+  'waterville-me'
 ]
 
 // Districts retain the playable yard and its platform furniture. Some also

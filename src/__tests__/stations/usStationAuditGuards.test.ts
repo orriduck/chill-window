@@ -45,7 +45,8 @@ const US_KIT_STATIONS = [
   'new-york-penn',
   'new-haven-union',
   'providence',
-  'boston-south'
+  'boston-south',
+  'waterville-me'
 ] as const
 
 const US_RIDEWAY_LEGS: readonly (readonly [string, string, string])[] = [

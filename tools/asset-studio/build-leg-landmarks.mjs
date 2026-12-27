@@ -144,6 +144,15 @@ const LEGS = {
       'school-creek-sutton-bridge',
     ],
   },
+  'brunswick-waterville-me': {
+    script: 'tools/asset-studio/blender/landmarks/brunswick_waterville_me_landmarks.py',
+    names: [
+      'androscoggin-river-brunswick-bridge',
+      'augusta-kennebec-rail-bridge',
+      'sebasticook-river-winslow-bridge',
+      'ticonic-kennebec-waterville-bridge',
+    ],
+  },
   'penn-new-haven': {
     script: 'tools/asset-studio/blender/landmarks/penn_new_haven_landmarks.py',
     names: [

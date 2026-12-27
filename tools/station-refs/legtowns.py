@@ -110,7 +110,10 @@ def height(tags, area, use_tags=False):
 
 def kit_cells(name, to_map):
     """Ground cells under the houses that the kit of a stop already draws."""
-    kit = json.loads((ROOT / f"public/stations/{name}.json").read_text())
+    kit_path = ROOT / f"public/stations/{name}.json"
+    if not kit_path.exists():
+        return set()
+    kit = json.loads(kit_path.read_text())
     lat, lon = json.loads((ROOT / f"docs/landscape/stations/osm/{name}.json").read_text())["frame"]["origin"]
     b, ky = math.radians(kit["travelBearingDeg"]), 6371008.8 * math.pi / 180
     kx = ky * math.cos(math.radians(lat))

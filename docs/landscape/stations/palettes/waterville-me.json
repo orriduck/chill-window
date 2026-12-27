@@ -1,0 +1,176 @@
+{
+ "id": "waterville-me",
+ "generated": "2026-12-27",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#e0dedc",
+   "share": 0.191
+  },
+  {
+   "hex": "#676d6f",
+   "share": 0.162
+  },
+  {
+   "hex": "#c3c6ca",
+   "share": 0.149
+  },
+  {
+   "hex": "#828b8f",
+   "share": 0.148
+  },
+  {
+   "hex": "#a9a9a6",
+   "share": 0.105
+  },
+  {
+   "hex": "#ab8568",
+   "share": 0.09
+  },
+  {
+   "hex": "#dba57a",
+   "share": 0.089
+  },
+  {
+   "hex": "#fafbf9",
+   "share": 0.066
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#e0dedc",
+   "share": 0.118
+  },
+  {
+   "hex": "#474d50",
+   "share": 0.101
+  },
+  {
+   "hex": "#332d2e",
+   "share": 0.101
+  },
+  {
+   "hex": "#676d6f",
+   "share": 0.1
+  },
+  {
+   "hex": "#c3c6ca",
+   "share": 0.092
+  },
+  {
+   "hex": "#828b8f",
+   "share": 0.092
+  },
+  {
+   "hex": "#886440",
+   "share": 0.072
+  },
+  {
+   "hex": "#a9a9a6",
+   "share": 0.065
+  },
+  {
+   "hex": "#ab8568",
+   "share": 0.056
+  },
+  {
+   "hex": "#dba57a",
+   "share": 0.055
+  },
+  {
+   "hex": "#643e2b",
+   "share": 0.055
+  },
+  {
+   "hex": "#fafbf9",
+   "share": 0.041
+  },
+  {
+   "hex": "#ce634a",
+   "share": 0.028
+  },
+  {
+   "hex": "#b2983b",
+   "share": 0.023
+  }
+ ],
+ "sources": [
+  {
+   "title": "Two-cent bridge, Waterville, Maine.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Two-cent_bridge,_Waterville,_Maine.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "area",
+   "author": "Sarah Brewer"
+  },
+  {
+   "title": "WatervilleME Downtown.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:WatervilleME_Downtown.jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "street",
+   "author": "Doug Kerr"
+  },
+  {
+   "title": "EdmandsMartin2013-05-04.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:EdmandsMartin2013-05-04.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "Garrett Fitzgerald"
+  },
+  {
+   "title": "Two Cent Bridge in Waterville, Maine - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Two_Cent_Bridge_in_Waterville,_Maine_-_panoramio.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "area",
+   "author": "Martin Ibert"
+  },
+  {
+   "title": "Waterville, United States (Unsplash).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Waterville,_United_States_(Unsplash).jpg",
+   "licence": "CC0",
+   "shows": "area",
+   "author": "Katie Chase katherinechasephotography"
+  },
+  {
+   "title": "Fort Halifax Maine NHL 5.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Fort_Halifax_Maine_NHL_5.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "ArkyMaine"
+  },
+  {
+   "title": "Fort Halifax Maine 3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Fort_Halifax_Maine_3.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "ArkyMaine"
+  },
+  {
+   "title": "WatervilleME FirstBaptistChurch.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:WatervilleME_FirstBaptistChurch.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Magicpiano"
+  },
+  {
+   "title": "WatervilleME MainStreet.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:WatervilleME_MainStreet.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Magicpiano"
+  },
+  {
+   "title": "WinslowME BrickSchool1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:WinslowME_BrickSchool1.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Magicpiano"
+  },
+  {
+   "title": "WinslowME BrickSchool2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:WinslowME_BrickSchool2.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "landmark",
+   "author": "Magicpiano"
+  }
+ ]
+}

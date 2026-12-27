@@ -421,7 +421,7 @@ export function resolvePlatformPidSpec(desc: StationDescriptor, localSolarTime =
   if (desc.country === 'USA') {
     const isBoston = desc.stationId === 'boston-south'
     const isPenn = desc.stationId === 'new-york-penn'
-    const isDowneaster = desc.stationId === 'portland-me' || desc.stationId === 'freeport' || desc.stationId === 'brunswick'
+    const isDowneaster = desc.stationId === 'portland-me' || desc.stationId === 'freeport' || desc.stationId === 'brunswick' || desc.stationId === 'waterville-me'
     const isNec = isBoston || isPenn || desc.stationId === 'providence' || desc.stationId === 'new-haven-union'
     const isZephyr = desc.stationId === 'galesburg' || desc.stationId === 'osceola' || desc.stationId === 'omaha' || desc.stationId === 'lincoln-ne' || desc.stationId === 'hastings-ne'
     const isLakeShoreOnly = desc.stationId === 'chicago-union' || desc.stationId === 'south-bend' || desc.stationId === 'toledo' || desc.stationId === 'cleveland' || desc.stationId === 'erie'

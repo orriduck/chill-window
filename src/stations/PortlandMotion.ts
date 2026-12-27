@@ -7,17 +7,17 @@ import {
   type StationMotionEvents,
 } from './StationMotion'
 import { getStationIndexById, getStationStopS } from '../world/GlobalRailNetwork'
-import { headingFrom } from '../world/openStations'
+import { OPEN_SECTIONS, headingFrom, isStationOpen } from '../world/openStations'
 import { getStationDescriptor } from '../world/BiomeRegistry'
 import { PORTLAND_ROUTE_ID, type BostonProgress, type PortlandStage } from '../store/trainStore'
 import { BRUNSWICK, BRUNSWICK_S, FREEPORT, FREEPORT_S, PORTLAND, PORTLAND_S, SOUTH, SOUTH_S, retiredBostonDistance } from '../world/boston/BostonService'
+import { registerBrunswickApproach } from '../world/boston/ProvidenceApproach'
 import { PortlandRoute } from '../world/boston/portland/route'
 import { LINE_BRAKE_MPS2, PORTLAND_MAX_MS, portlandLimitMs, portlandSecondsLeft } from '../world/boston/portland/speed'
 import { portlandGeometry as rail } from '../world/boston/portland/geometry'
 import { coastLimit, coastSeconds } from '../world/boston/portland/coastSpeed'
 import { portlandStops } from '../world/boston/portlandStops'
 
-const hastings = getStationStopS(getStationIndexById('hastings-ne'))
 const dt = 1 / 45,
   brake = 0.52
 /** Stand at Allston while the driver walks to the other cab. */
@@ -28,6 +28,10 @@ const freeport = rail.freeport - 20
 // Place the reference coach east of the stop node so the rear power car
 // of the ten-unit train clears the Union Street sidewalk.
 const brunswick = rail.brunswick - 12
+registerBrunswickApproach((offsetM, out) => {
+  const p = rail.coastPosition(brunswick - offsetM)
+  return out.set(p.x, p.y, p.z)
+})
 const stops = [
   { ...portlandStops[0], stopS: SOUTH_S, latDeg: 42.352271, lonDeg: -71.055242 },
   { ...portlandStops[1], stopS: SOUTH_S - rail.end, latDeg: 43.6533124, lonDeg: -70.2913568 },
@@ -44,7 +48,10 @@ const stops = [
 // The world coordinate always has the same orientation. Only the leading end changes.
 export class PortlandMotion extends Regular {
   static serves(s: number) {
-    return s >= hastings && s <= BRUNSWICK_S
+    const section = OPEN_SECTIONS[1]
+    const first = getStationStopS(getStationIndexById(section[0]))
+    const last = getStationStopS(getStationIndexById(section[section.length - 1]))
+    return s >= first && s <= last
   }
   readonly portlandRoute = new PortlandRoute()
   stage: PortlandStage = 'launch'
@@ -54,7 +61,7 @@ export class PortlandMotion extends Regular {
   private announced = false
   private back = false
   constructor(s: number, kmh: number, saved?: BostonProgress, goesBack = false) {
-    const branch = saved || retiredBostonDistance(s) || (s === SOUTH_S && !goesBack) || s === PORTLAND_S || s === FREEPORT_S || s === BRUNSWICK_S
+    const branch = saved || retiredBostonDistance(s) || (s === SOUTH_S && !goesBack) || s === PORTLAND_S || s === FREEPORT_S || (s === BRUNSWICK_S && (goesBack || !isStationOpen(BRUNSWICK)))
     super(branch ? SOUTH_S : s, kmh)
     if (!branch) return
     this.startBoston()
@@ -88,8 +95,10 @@ export class PortlandMotion extends Regular {
   override resumeAtDistance(s: number, dwellSec?: number, heading: 1 | -1 = 1) {
     super.resumeAtDistance(s, dwellSec, heading)
     if (this.phase !== 'dwelling') return
-    if (this.nextStationIndex === SOUTH && heading === 1) this.joinBranch()
-    else this.heading = headingFrom(this.nextStationIndex - 1, heading)
+    const dir = headingFrom(this.nextStationIndex - 1, heading)
+    if (this.nextStationIndex === SOUTH && dir === 1) this.joinBranch()
+    else if (this.nextStationIndex === BRUNSWICK && dir === -1) this.joinBranchAtBrunswick()
+    else this.heading = dir
   }
 
   private joinBranch() {
@@ -97,6 +106,16 @@ export class PortlandMotion extends Regular {
     this.stage = 'launch'
     this.announced = this.back = false
     this.d = this.carry = 0
+    this.publish()
+  }
+
+  private joinBranchAtBrunswick() {
+    this.bostonDeparture = true
+    this.stage = 'brunswick'
+    this.nextStationIndex = BRUNSWICK
+    this.announced = this.back = false
+    this.d = brunswick
+    this.carry = 0
     this.publish()
   }
 
@@ -256,7 +275,7 @@ export class PortlandMotion extends Regular {
     if (next === SOUTH) return this.stage === 'launch' ? PORTLAND : SOUTH - 1
     if (next === PORTLAND) return this.onCoast ? SOUTH : FREEPORT
     if (next === FREEPORT) return this.east ? PORTLAND : BRUNSWICK
-    return FREEPORT
+    return this.stage === 'brunswick' || !isStationOpen(BRUNSWICK) ? FREEPORT : BRUNSWICK + 1
   }
   override atServiceEnd() {
     return false
@@ -312,6 +331,7 @@ export class PortlandMotion extends Regular {
       // The last few centimetres snap to the platform without calling advance().
       if (events.arrivedAtStation && inbound) this.backM += previousS - this.s
       if (events.arrivedAtStation?.index === SOUTH) this.joinBranch()
+      else if (events.arrivedAtStation?.index === BRUNSWICK && inbound) this.joinBranchAtBrunswick()
       return events
     }
     const events: StationMotionEvents = {}
@@ -395,6 +415,13 @@ export class PortlandMotion extends Regular {
         }
         events.arrivedAtStation = this.getNextStation()
         if (shore) {
+          if (this.east && this.nextStationIndex === BRUNSWICK && isStationOpen(BRUNSWICK)) {
+            this.bostonDeparture = false
+            super.startAtStationDwell(BRUNSWICK, this.dwellDurationSec)
+            this.dwellElapsedSec = (wholeTicks - i - 1) * dt
+            this.dwellRemainingSec = Math.max(0, this.dwellRemainingSec - this.dwellElapsedSec)
+            return events
+          }
           this.stage = this.east ? this.nextStationIndex === BRUNSWICK ? 'brunswick' : 'freBack'
             : this.nextStationIndex === FREEPORT ? 'freeport' : 'ptcBack'
           continue

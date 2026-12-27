@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "id": "waterville-me",
+  "name": "Waterville",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 167,
+  "travelBearingDeg": 24.1,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 2,
+  "realPlatformCount": 1,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformHeightRealM": 0.25,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -115,
+    "alongMaxM": 115,
+    "leftMinM": 1.68,
+    "leftMaxM": 24.0
+  },
+  "excludeBoxes": [
+    {
+      "name": "waterville_headhouse",
+      "alongMin": -20.0,
+      "alongMax": 20.0,
+      "leftMin": 8.2,
+      "leftMax": 24.0
+    },
+    {
+      "name": "platform0",
+      "alongMin": -115.0,
+      "alongMax": 115.0,
+      "leftMin": 1.65,
+      "leftMax": 7.15
+    }
+  ],
+  "headhouse": {
+    "osmId": "way/16036120",
+    "architect": "Maine Central Railroad College Avenue Station (inspired by the 1889 Romanesque-Revival brick depot & Downeaster canopy)",
+    "inceptionYear": 1889,
+    "style": "Classic Maine Central Railroad red-brick New England regional depot along College Avenue with hammered Maine granite plinth and stringcourse trim, steep charcoal-slate hip-and-gable roof with central gabled clock dormer, bracketed timber-and-dark-iron trackside canopy sheltering the boarding platform, slatted benches, warm waiting-room fenestration, and Amtrak Downeaster marine-navy Waterville, ME signage",
+    "plinthDepthM": -2.4,
+    "eaveM": 4.95,
+    "roofTopM": 8.45
+  },
+  "signageAndFurniture": {
+    "operator": "Amtrak Downeaster",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Maine_Central_S1_958_at_Waterville,_ME_yards_on_February_7,_1970_(25948409644).jpg",
+    "signStyle": "amtrak-downeaster",
+    "trackLabels": [
+      "Track 1",
+      "Track 2"
+    ],
+    "verified": "photo"
+  }
+}

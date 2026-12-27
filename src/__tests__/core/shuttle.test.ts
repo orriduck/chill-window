@@ -17,7 +17,7 @@ describe('Shuttle between the open stations', () => {
     expect(calls).toEqual(['sargans', 'innsbruck-hbf', 'salzburg-hbf', 'innsbruck-hbf', 'sargans', 'zurich-hb', 'sargans'])
   })
 
-  it('runs Penn to Brunswick via South, returns via Penn, Poughkeepsie, Albany, Syracuse, Rochester, Buffalo-Depew, Erie and Cleveland to Toledo and keeps going without calling at Allston', () => {
+  it('runs Penn to Waterville via South and Brunswick, returns via Penn, Poughkeepsie, Albany, Syracuse, Rochester, Buffalo-Depew, Erie and Cleveland to Toledo and keeps going without calling at Allston', () => {
     const from = GLOBAL_STATIONS.findIndex((st) => st.id === 'new-york-penn')
     const motion = new PortlandMotion(getStationStopS(from + 1), 192)
     motion.startFromStation(from)
@@ -26,12 +26,12 @@ describe('Shuttle between the open stations', () => {
     const day = advanceMotionInBackground(motion, 24 * 3600, id => calls.push(id))
     expect(day.stationsPassed).toBe(calls.length)
     expect(day.movedM).toBeGreaterThan(1_500_000)
-    expect(calls).toEqual(['new-haven-union', 'providence', 'boston-south', 'portland-me', 'freeport', 'brunswick', 'freeport', 'portland-me', 'boston-south', 'providence', 'new-haven-union', 'new-york-penn', 'poughkeepsie', 'albany-rensselaer'])
+    expect(calls.slice(0, 14)).toEqual(['new-haven-union', 'providence', 'boston-south', 'portland-me', 'freeport', 'brunswick', 'waterville-me', 'brunswick', 'freeport', 'portland-me', 'boston-south', 'providence', 'new-haven-union', 'new-york-penn'])
     advanceMotionInBackground(motion, 24 * 3600, id => calls.push(id))
-    advanceMotionInBackground(motion, 1 * 3600, id => calls.push(id))
-    expect(calls.slice(14, 22)).toEqual(['syracuse', 'rochester', 'buffalo-depew', 'erie', 'cleveland', 'toledo', 'south-bend', 'chicago-union'])
-    advanceMotionInBackground(motion, 21 * 3600, id => calls.push(id))
-    expect(calls.slice(22, 27)).toEqual(['galesburg', 'osceola', 'omaha', 'lincoln-ne', 'hastings-ne'])
+    advanceMotionInBackground(motion, 5 * 3600, id => calls.push(id))
+    expect(calls.slice(14, 24)).toEqual(['poughkeepsie', 'albany-rensselaer', 'syracuse', 'rochester', 'buffalo-depew', 'erie', 'cleveland', 'toledo', 'south-bend', 'chicago-union'])
+    advanceMotionInBackground(motion, 22 * 3600, id => calls.push(id))
+    expect(calls.slice(24, 29)).toEqual(['galesburg', 'osceola', 'omaha', 'lincoln-ne', 'hastings-ne'])
   })
 
   it('goes on the same way when a ride back is loaded again', () => {

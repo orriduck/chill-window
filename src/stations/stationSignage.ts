@@ -348,6 +348,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     photoRef: 'https://commons.wikimedia.org/wiki/File:Brunswick_Maine_Amtrak.jpg',
     verified: 'photo',
     note: 'Amtrak Downeaster marine navy terminus nameplate for Brunswick Maine Street Station.'
+  },
+  'waterville-me': {
+    id: 'waterville-me',
+    style: 'amtrak-downeaster',
+    primary: 'Waterville, ME',
+    secondary: 'COLLEGE AVENUE · AMTRAK DOWNEASTER',
+    trackTag: 'TRACK 1 / 2',
+    wayfinding: '← COLLEGE AVE / DOWNTOWN WATERVILLE',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Maine_Central_S1_958_at_Waterville,_ME_yards_on_February_7,_1970_(25948409644).jpg',
+    verified: 'photo',
+    note: 'Amtrak Downeaster marine navy nameplate with red/white accent bar paired with the College Avenue Maine Central red-brick station site beside Waterville Yard.'
   }
 }
 
