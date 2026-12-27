@@ -134,7 +134,10 @@ export class ConcentricTerrainSystem {
     this.foldMaskS.set(nearestSArr)
     this.foldMaskLat.set(ring.lateralArr)
     // Ring 0 does not draw the return over the inbound line a second time.
-    const outside = (s: number) => s <= ring0MinS || s >= ring0MaxS || (s > fold.foldS && s < fold.throatS + FOLD_OVERLAP_M)
+    // Keep a grid cell level at both ends. Otherwise the 22 m recess under
+    // Ring 0 pulls the forecourt down between its last row and the buffers.
+    const arrivalEnd = fold.foldS - FOLD_OVERLAP_M
+    const outside = (s: number) => s <= ring0MinS || s >= ring0MaxS || (s >= arrivalEnd && s < fold.throatS + FOLD_OVERLAP_M)
     for (let i = 0; i < nearestSArr.length; i++) if (outside(nearestSArr[i])) this.foldMaskLat[i] = RING0_MAX_LATERAL_M
     for (let s = ring0MinS + FOLD_MASK_PITCH_M; s < ring0MaxS; s += FOLD_MASK_PITCH_M) {
       if (s > fold.foldS && s < fold.throatS) continue
@@ -145,7 +148,7 @@ export class ConcentricTerrainSystem {
           const i = iz * n + ix
           if (!outside(nearestSArr[i])) continue
           const dx = centerWX + (ix - half) * gridStep - p.x, dz = centerWZ + (iz - half) * gridStep - p.z, ahead = (dx * t.x + dz * t.z) / flat
-          if (Math.abs(ahead) > FOLD_MASK_PITCH_M) continue
+          if (Math.abs(ahead) > FOLD_MASK_PITCH_M || (s <= fold.foldS && s + ahead >= arrivalEnd)) continue
           if (s >= fold.throatS && s < fold.throatS + RING0_MAX_LATERAL_M && (dx + p.x - first.x) * out.x + (dz + p.z - first.z) * out.z < FOLD_OVERLAP_M) continue
           const d = Math.hypot(dx, dz)
           if (d < this.foldMaskLat[i]) {

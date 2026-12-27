@@ -7,7 +7,7 @@ import { GLOBAL_LOOP_LENGTH_M, GLOBAL_STATIONS, GLOBAL_STATION_COUNT, getLegAtDi
  */
 export const OPEN_SECTIONS: readonly (readonly string[])[] = [
   ['zurich-hb', 'sargans', 'innsbruck-hbf', 'salzburg-hbf'],
-  ['fort-morgan', 'mccook', 'hastings-ne', 'lincoln-ne', 'omaha', 'osceola', 'galesburg', 'chicago-union', 'south-bend', 'toledo', 'cleveland', 'erie', 'buffalo-depew', 'rochester', 'syracuse', 'albany-rensselaer', 'poughkeepsie', 'new-york-penn', 'new-haven-union', 'providence', 'boston-south', 'portland-me', 'freeport', 'brunswick', 'waterville-me', 'jackman-me', 'saint-georges-qc']
+  ['fort-morgan', 'mccook', 'hastings-ne', 'lincoln-ne', 'omaha', 'osceola', 'galesburg', 'chicago-union', 'south-bend', 'toledo', 'cleveland', 'erie', 'buffalo-depew', 'rochester', 'syracuse', 'albany-rensselaer', 'poughkeepsie', 'new-york-penn', 'new-haven-union', 'providence', 'boston-south', 'portland-me', 'freeport', 'brunswick', 'waterville-me', 'jackman-me', 'saint-georges-qc', 'quebec-city']
 ]
 
 /** `?stations=all` opens every station and lets the train go round the world, for work on the closed ones. */

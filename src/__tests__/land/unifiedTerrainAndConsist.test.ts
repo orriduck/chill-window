@@ -16,6 +16,20 @@ import { setTerrainSessionSeed } from '../../world/TerrainPatchField'
 import { sample } from '../support/sample'
 
 describe('Wave A Pillar 1: UnifiedWorldSurface, 3-Ring Concentric Terrain & Zero-Floating-Tree Invariant', () => {
+  it('keeps streets on the open approach when the line ends at Gare du Palais', () => {
+    const stop = getGlobalStationById('quebec-city').stationDistanceM
+    const focus = stop - 3650
+    const spline = new WorldSpline(focus)
+    const surface = new UnifiedWorldSurface(spline)
+    surface.ensureCacheAround(focus)
+    for (let s = stop - 4210; s <= stop - 4170; s += 2) {
+      const p = spline.sampleLocal(s)
+      const street = p.worldPos.clone().addScaledVector(p.flatLeft, -18)
+      const projected = surface.evaluateWorldSurface(street.x, street.z)
+      expect(Math.abs(projected.nearestS - s)).toBeLessThan(2)
+    }
+  })
+
   it('evaluates continuous heights across Ring 0, Ring 1 and Ring 2 with snapped vertex stability', () => {
     setTerrainSessionSeed(20261213)
     const spline = new WorldSpline()

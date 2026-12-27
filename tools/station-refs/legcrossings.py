@@ -533,7 +533,11 @@ def shape(line, c, ground, kits):
         # A centreline just outside the rail bed still leaves the whole bridgehead
         # on that sloping triangle. Keep the deck through both shoulders to the bank.
         lateral_half = np.abs(np.gradient(at[:, 0], run)) * c["way"]["half"]
-        outside = (side + lateral_half < -18) | (side - lateral_half > 22)
+        # A parallel street or trail under the same viaduct needs the full
+        # deck overhead. Keep the abutment fill beyond its outer shoulder.
+        left, right = next(((a, b) for start, end, a, b in
+                            line.cfg["crossings"].get("deckLimits", []) if start <= c["s"] <= end), (-18, 22))
+        outside = (side + lateral_half < left) | (side - lateral_half > right)
     lo = hi = m
     tag = {OVER: "bridge", UNDER: "tunnel"}.get(kind)
     while lo > 0 and (not outside[lo] or tag and c["ways"][lo - 1][tag]):
@@ -710,6 +714,14 @@ def shape(line, c, ground, kits):
         lo_e, hi_e = max(0, lo - 4), min(last, hi + 4)
         bed_idx = np.flatnonzero(bed[lo_e:hi_e + 1]) + lo_e
         b0, b1 = (int(bed_idx[0]), int(bed_idx[-1])) if len(bed_idx) else (m, m)
+        # A proposed line through a graded station apron has no existing
+        # crossing platform in the DEM. Tie both shoulders to rail height,
+        # then limit the approach to the local design grade on the way out.
+        for start, end, grade in line.cfg["crossings"].get("gradedLevelRanges", []):
+            if start <= c["s"] <= end:
+                runout = np.maximum(0, np.maximum(run[b0]-run, run-run[b1]))
+                limit = grade * runout
+                h = np.clip(h, -limit, limit)
         lo_r, hi_r = max(0, min(lo, b0 - 3)), min(last, max(hi, b1 + 3))
         h[lo_r:b0 + 1] = np.interp(run[lo_r:b0 + 1], [run[lo_r], run[b0]], [h[lo_r], 0]) if b0 > lo_r else 0
         h[b0:b1 + 1] = 0

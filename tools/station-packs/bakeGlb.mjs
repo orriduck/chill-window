@@ -435,6 +435,10 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     if (low > lakeClamp.thresh) return undefined
     return lakeClamp.keepLower ? Math.min(low + 0.02, lakeClamp.level) : lakeClamp.level
   }
+  // The Saint-Charles and Saint Lawrence polygons run across the cut.
+  // Keep each long sheet below the terminal instead of draping it on the bluffs.
+  if (id === 'quebec-city') placer.waterLevel = w =>
+    Math.max(w.a1 - w.a0, w.l1 - w.l0) > 2_800 ? -5 : undefined
   const ex = surrMod.stationExclusion(id, stopS)
   const below = beside ? viaductMod.openUnderViaduct(ex, beside) : ex
 

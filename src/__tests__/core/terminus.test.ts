@@ -99,18 +99,15 @@ describe('reversal modes (terminus & through-reverse)', () => {
   it('reverses at zurich-hb, budapest-keleti, szeged, baku-central, and beyneu with every car and the passenger seat in place (under 1 cm)', () => {
     expect(TERMINUS_CAR_PITCH_M).toBe(CARRIAGE_PITCH_M)
     // Lap 0: Zürich #1 (F->T), Budapest-Keleti #8 (T->F), Szeged #9 (F->T), Baku Central #28 (T->F), Beyneu #30 (F->T).
-    // With 5 reversals per lap (odd), lap 1 flips parity relative to lap 0.
+    // Gare du Palais is the sixth reversal. A complete lap preserves parity.
     for (const lap of [0, 1]) {
-      const flip = lap % 2 === 1
-      for (const [idx, baseBefore] of [
+      for (const [idx, expectedBefore] of [
         [zurichIdx, false],
         [budapestIdx, true],
         [szegedIdx, false],
         [bakuIdx, true],
         [beyneuIdx, false]
       ] as const) {
-        // The open section starts at Zürich, on each lap with car 1 in front.
-        const expectedBefore = flip && idx !== zurichIdx ? !baseBefore : baseBefore
         const motion = new StationMotion(0)
         motion.startAtStationDwell(lap * GLOBAL_STATION_COUNT + idx, 1)
         const stopS = motion.s

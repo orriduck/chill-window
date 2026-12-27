@@ -34,6 +34,9 @@ export const RAIL_CLEARANCE_M = 6.5
 // the 0.55 m deck over the lowered rail bed needs extra height to keep the 5.6 m envelope clear.
 // Design allowance, not a surveyed road height.
 const RAIL_DECK_RISE_M = new Map([
+  // Autoroute Dufferin-Montmorency over the curved north approach to Gare du Palais.
+  [25290916, 10.8], [25290919, 10.8], [118535482, 10.8], [613811058, 10.8],
+  [1106132890, 10.8], [1430926082, 10.8], [1431066160, 10.8], [1589899051, 10.8],
   [94003135, 6.8], [216999486, 6.8], [579235147, 6.8], [479614133, 6.8],
   [33104246, 7.2], [385064470, 7.2], [131813362, 6.8], [5640051, 6.8],
   [42044192, 6.9], [42044193, 6.9], [42044201, 6.9], [43149224, 6.9], [48732028, 6.9],

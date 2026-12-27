@@ -19,6 +19,13 @@ const legIdx = process.argv.indexOf('--leg')
 const leg = legIdx >= 0 ? process.argv[legIdx + 1] : 'poughkeepsie-penn'
 
 const LEGS = {
+  'saint-georges-qc-quebec-city': {
+    script: 'tools/asset-studio/blender/landmarks/saint_georges_qc_quebec_city.py',
+    names: [
+      'pont-de-quebec', 'beauce-chaudiere', 'levis-chaudiere', 'saint-charles',
+      'vallee-jonction', 'chateau-beauce', 'chateau-frontenac', 'bassin-louise-silos',
+    ],
+  },
   'poughkeepsie-penn': {
     script: 'tools/asset-studio/blender/landmarks/hudson_landmarks.py',
     names: ['north-river-riverbank', 'dia-beacon', 'bannerman-castle', 'bear-mountain-bridge'],

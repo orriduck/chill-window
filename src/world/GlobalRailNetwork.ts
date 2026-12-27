@@ -1340,6 +1340,29 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
       { kind: 'rail', share: 0.8, elevationHintM: 220 }
     ]
   },
+  {
+    id: 'quebec-city',
+    name: 'Québec City',
+    localName: 'Gare du Palais',
+    country: 'Canada',
+    lat: 46.8174,
+    lon: -71.2138,
+    tz: -5,
+    iana: 'America/Toronto',
+    elevM: 12,
+    profile: 'maritime-atlantic',
+    tier: 'hub',
+    operator: 'VIA Rail Canada',
+    trunk: 'Chaudière · Québec',
+    terminus: true,
+    inSegments: [
+      { kind: 'rail', share: 3516 / 116159 }, // Proposed connector to the Québec Central right of way
+      { kind: 'rail', share: 36483 / 116159 }, // Proposed restoration to Vallée-Jonction
+      { kind: 'rail', share: 54528 / 116159 },
+      { kind: 'bridge', share: 988 / 116159 }, // Pont de Québec
+      { kind: 'rail', share: 20644 / 116159 }
+    ]
+  },
   { id: 'nuuk-greenland', name: 'Nuuk (Greenland)', country: 'Greenland', lat: 64.18, lon: -51.72, tz: -2, iana: 'America/Nuuk', elevM: 24, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Labrador–Greenland Subsea Tunnel', hasPier: true },
   { id: 'tasiilaq', name: 'Tasiilaq', country: 'Greenland', lat: 65.61, lon: -37.64, tz: -2, iana: 'America/Nuuk', elevM: 18, profile: 'north-atlantic', tier: 'halt', style: 'alpine-halt', inKind: 'wilderness-overland' },
   { id: 'reykjavik', name: 'Reykjavík', country: 'Iceland', lat: 64.15, lon: -21.94, tz: 0, iana: 'Atlantic/Reykjavik', elevM: 14, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Denmark Strait Subsea Tunnel', hasPier: true },

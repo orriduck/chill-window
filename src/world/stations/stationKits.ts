@@ -68,7 +68,8 @@ export const STATION_KIT_IDS: readonly string[] = [
   'mccook',
   'jackman-me',
   'fort-morgan',
-  'saint-georges-qc'
+  'saint-georges-qc',
+  'quebec-city'
 ]
 
 // Districts retain the playable yard and its platform furniture. Some also

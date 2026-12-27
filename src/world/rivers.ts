@@ -10,6 +10,8 @@ import type { GreatBridge, MeasuredLine } from './measuredLine'
 export interface River {
   /** A surveyed bridge approach fixes the bank rather than leaving a procedural shoreline. */
   surveyedBanks?: boolean
+  /** A broad channel with a single, deck-referenced water level across the mapped reach. */
+  broadChannel?: boolean
   halfM: number
   alpine: boolean
   /** Metres along the line from its first stop, metres to its right; downstream. */
@@ -34,6 +36,9 @@ export interface RiverSpot {
 const CELL_M = 50
 /** The banks end here, measured from the edge of the water. */
 export const RIVER_BANK_M = 30
+// A bridge high above a broad river needs enough run for its approach
+// slopes to meet the banks without forming a vertical wall.
+const bankReach = (river: River) => river.broadChannel ? Math.max(RIVER_BANK_M, 2.5 * Math.abs(river.bridges[0].h)) : RIVER_BANK_M
 /** No water on the bed of the line. */
 export const RIVER_CLEAR_M = 16
 /** Out here the land grid gets too wide for a bed: the water lies on the land. */
@@ -66,7 +71,13 @@ const byLine = new WeakMap<object, LineRivers>()
 /** The bridges of the line over a river, and the segments of the river that pass under them. */
 function lineBridges(line: RiverLine, halfM: number, points: River['points']): { bridges: River['bridges']; under: Set<number> } {
   const bridges: { past: number; h: number }[] = [], under = new Set<number>(), nearLine = RIVER_CLEAR_M + halfM * 0.6
-  const water = crossingsOf(line.crossings).filter((c) => c.kind === 'water' && Math.abs(c.halfM - halfM) < SAME_HALF_M)
+  // Crossing half-width is one byte. A saturated width on a long span
+  // (Pont de Québec) must still match the mapped channel at that crossing.
+  const packedMax = 255 * (line.crossings?.halfM ?? 0)
+  const water = crossingsOf(line.crossings).filter((c) => c.kind === 'water' && (
+    Math.abs(c.halfM - halfM) < SAME_HALF_M ||
+    (halfM > BED_END_M && c.halfM === packedMax && c.span !== null && c.span[1] - c.span[0] >= 2 * halfM)
+  ))
   for (let i = 0; i + 1 < points.length; i++) {
     const [a0, l0] = points[i], [a1, l1] = points[i + 1]
     if (l0 * l1 > 0 || l0 === l1) continue
@@ -90,12 +101,13 @@ function riversOf(line: RiverLine, toGame: (m: number) => number): LineRivers {
     const { bridges, under } = lineBridges(line, halfM, points)
     passages.push(under)
     const surveyedBanks = bridges.some(b => line.crossings?.aprons?.some(([m]) => Math.abs(toGame(m) - b.past) < 1))
-    return { halfM, surveyedBanks, alpine: line.alpine === true, points, bridges }
+    const broadChannel = halfM > BED_END_M && bridges.length === 1
+    return { halfM, surveyedBanks, broadChannel, alpine: line.alpine === true, points, bridges }
   })
   const cells: LineRivers['cells'] = new Map()
   rivers.forEach((r, k) => {
     for (let i = 0; i + 1 < r.points.length; i++) {
-      const [a0, l0] = r.points[i], [a1, l1] = r.points[i + 1], reach = r.halfM + RIVER_BANK_M
+      const [a0, l0] = r.points[i], [a1, l1] = r.points[i + 1], reach = r.halfM + bankReach(r)
       const under: Under = gorges.some(([mid, half]) => Math.abs(a0 - mid) < half) ? 'gorge' : passages[k].has(i) ? 'bridge' : null
       if (!under && (l0 * l1 < 0 || Math.min(Math.abs(l0), Math.abs(l1)) < RIVER_CLEAR_M + r.halfM * 0.6)) continue
       for (let c = Math.floor((Math.min(a0, a1) - reach) / CELL_M); c <= Math.floor((Math.max(a0, a1) + reach) / CELL_M); c++) {
@@ -126,7 +138,7 @@ export function riverSpot(s: number, lateralM: number): RiverSpot | null {
     const river = rivers[k], [a0, l0] = river.points[i], [a1, l1] = river.points[i + 1], da = a1 - a0, dl = l1 - l0
     const t = Math.min(1, Math.max(0, ((at.past - a0) * da + (lateralM - l0) * dl) / Math.max(1e-6, da * da + dl * dl)))
     const out = Math.hypot(at.past - a0 - da * t, lateralM - l0 - dl * t) - river.halfM
-    if (out < RIVER_BANK_M && (!best || out < best.out)) best = { river, i, t, out, baseS: s - at.past, gorge: under === 'gorge' }
+    if (out < bankReach(river) && (!best || out < best.out)) best = { river, i, t, out, baseS: s - at.past, gorge: under === 'gorge' || Boolean(river.broadChannel) }
   }
   return best
 }
@@ -134,7 +146,7 @@ export function riverSpot(s: number, lateralM: number): RiverSpot | null {
 const ease = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c) }
 
 /** How far a river is let into the land at this distance from the line. */
-export const riverBedShare = (lateralM: number) => ease((BED_END_M - Math.abs(lateralM)) / (BED_END_M - BED_FULL_M))
+export const riverBedShare = (lateralM: number, river?: River) => river?.broadChannel ? 1 : ease((BED_END_M - Math.abs(lateralM)) / (BED_END_M - BED_FULL_M))
 
 /** Uneven edges and bars, 0 on average, about -1 to 1. */
 export function shoreNoise(x: number, z: number): number {
@@ -143,7 +155,7 @@ export function shoreNoise(x: number, z: number): number {
 
 /** Height of the land with the river let in. `level` is the height of the water at the spot. */
 export function cutRiverBed(y: number, spot: RiverSpot, level: number, lateralM: number, x: number, z: number): number {
-  const { halfM, alpine } = spot.river, share = riverBedShare(lateralM) * (spot.gorge ? 1 : ease((Math.abs(lateralM) - RIVER_CLEAR_M + 4) / 6))
+  const { halfM, alpine } = spot.river, share = riverBedShare(lateralM, spot.river) * (spot.gorge ? 1 : ease((Math.abs(lateralM) - RIVER_CLEAR_M + 4) / 6))
   if (share <= 0) return y
   const out = spot.out + shoreNoise(x, z) * Math.min(spot.river.surveyedBanks ? 0.4 : 3.2, halfM * 0.3)
   let cut: number
@@ -151,7 +163,8 @@ export function cutRiverBed(y: number, spot: RiverSpot, level: number, lateralM:
     const bar = alpine ? Math.max(0, Math.sin(x * 0.021 + z * 0.017) * Math.cos(z * 0.019 - x * 0.013) - 0.35) * 2.6 : 0
     cut = level - Math.min(-out * 0.32, halfM * 0.12 + 0.7) + bar * ease((halfM + out * 1.4) / halfM)
   } else cut = level + (out < 2.6 ? out * 0.24 : 0.62 + (out - 2.6) * 0.58)
-  cut += Math.max(0, y - cut) * ease((spot.out - RIVER_BANK_M * 0.5) / (RIVER_BANK_M * 0.5))
+  const reach = bankReach(spot.river)
+  cut += Math.max(0, y - cut) * ease((spot.out - reach * 0.5) / (reach * 0.5))
   // The far bank of a river on a slope would stand lower than its water.
   const held = out > 0 && out < 9 ? Math.max(y, level + Math.min(0.5, out * 0.24)) : y
   return y + (Math.min(held, cut) - y) * share

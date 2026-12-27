@@ -32,7 +32,14 @@ export function surveyedLines(): readonly SurveyedLine[] {
   }))
 }
 
-const loop = (d: number) => ((d % GLOBAL_LOOP_LENGTH_M) + GLOBAL_LOOP_LENGTH_M) % GLOBAL_LOOP_LENGTH_M
+// Every elevation sample checks the signed distance to each measured line.
+// Avoid repeated floating-point remainders within a lap. Keep the addition
+// before the subtraction so the old rounding at station boundaries is exact.
+function loop(d: number): number {
+  const length = GLOBAL_LOOP_LENGTH_M
+  const shifted = (d > -length && d < length ? d : d % length) + length
+  return shifted < length ? shifted : shifted === 2 * length ? 0 : shifted - length
+}
 
 export const pastOf = (l: SurveyedLine, s: number) => loop(s - l.startS)
 

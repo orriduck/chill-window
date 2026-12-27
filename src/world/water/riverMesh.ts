@@ -28,7 +28,7 @@ export function riverGeometry(river: River, fromM: number, toM: number, baseS: n
     const own = surface.evaluateWorldSurface(at.x, at.z), spot = riverSpot(own.nearestS, own.lateralM)
     // The bend of the game line is not that of the map: a far river can fold onto the line.
     if (spot?.river !== river || spot.out > -halfM * 0.4) { before = null; continue }
-    const wide = halfM + UNDER_BANK_M, px = (-(b.z - a.z) / n) * wide, pz = ((b.x - a.x) / n) * wide, bed = riverBedShare(own.lateralM)
+    const wide = halfM + UNDER_BANK_M, px = (-(b.z - a.z) / n) * wide, pz = ((b.x - a.x) / n) * wide, bed = riverBedShare(own.lateralM, river)
     const land = bed < 1 ? Math.max(drawn(at.x, at.z), Math.min(drawn(at.x + px, at.z + pz), drawn(at.x - px, at.z - pz))) + LIFT_M : 0
     const y = (surface.riverY?.(river, i, baseS) ?? land) * bed + land * (1 - bed)
     if (!Number.isFinite(y)) { before = null; continue }

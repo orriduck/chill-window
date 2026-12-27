@@ -2947,6 +2947,22 @@
    "committedBytes": 387569,
    "bytes": 261949,
    "png": 32977
+  },
+  "quebec-city": {
+   "ok": true,
+   "endpoint": "geofabrik:quebec",
+   "method": "name-match",
+   "offsetFromTableM": 23,
+   "buildings": 6858,
+   "rings": {
+    "A": 195,
+    "B": 6663,
+    "C": 28945,
+    "D": 16
+   },
+   "committedBytes": 762866,
+   "bytes": 584451,
+   "png": 41462
   }
  },
  "visual": {
@@ -3426,6 +3442,16 @@
    "panoramax": "empty",
    "mapillary": "needs-token",
    "kartaview": "empty",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "quebec-city": {
+   "wikidata": "no-wikidata-tag",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "ok",
    "sketchfab": "ok",
    "youtube": "ok",
    "manual": "none"
