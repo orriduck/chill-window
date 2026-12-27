@@ -30,6 +30,26 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     legM: 193927
   },
   {
+    id: 'brunswick-waterville-me',
+    from: 'brunswick',
+    to: 'waterville-me',
+    openSide: 0,
+    leadM: 0,
+    legM: 84874,
+    startLiftM: 14.1504,
+    loadProfile: () => import('./brunswick-waterville-me/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./brunswick-waterville-me/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
+    arrive: { surveyM: 84874, fitM: [10000,75000], easeOutM: 15000 },
+    scapeToM: 83250,
+    loadScape: () => import('./brunswick-waterville-me/scape').then((m) => ({ ...m.SCAPE, lakes: [[2200,53400,-19.75]] })),
+    loadCrossings: () => import('./brunswick-waterville-me/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./brunswick-waterville-me/rivers').then((m) => m.RIVERS),
+    towns: () => import('./brunswick-waterville-me/towns').then((m) => m.TOWNS),
+    looks: [[0,"new_england"]],
+    roads: () => import('./brunswick-waterville-me/roads').then((m) => m.ROADS),
+    landmarks: () => import('./brunswick-waterville-me/landmarks').then((m) => m.LANDMARKS)
+  },
+  {
     id: 'buffalo-rochester',
     from: 'buffalo-depew',
     to: 'rochester',

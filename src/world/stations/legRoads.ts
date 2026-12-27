@@ -2006,7 +2006,7 @@ export function buildTownRoadJunctions(
     const p = arm.pts[0]
     // Direction extending forward past the stub end is (-arm.dx, -arm.dz).
     const fx = -arm.dx, fz = -arm.dz
-    let bestTarget: { x: number; z: number; cls: number; halfM: number } | null = null
+    let bestTarget: { x: number; z: number; cls: number; halfM: number; road: TownRoad; dist: number } | null = null
     let bestD = Infinity
     for (const other of paved) {
       if (other.road === arm.road) continue
@@ -2016,33 +2016,41 @@ export function buildTownRoadJunctions(
       const maxReach = other.road.halfM + 4.8
       if (p.x < other.minX - maxReach || p.x > other.maxX + maxReach || p.z < other.minZ - maxReach || p.z > other.maxZ + maxReach) continue
       const yArm = layout?.deckAt(arm.road, arm.atEnd ? arm.len : 0) ?? ground(p.x, p.z)
+      let accDist = 0
       for (let k = 0; k + 1 < other.pts.length; k++) {
         const a = other.pts[k], b = other.pts[k + 1]
         const abx = b.x - a.x, abz = b.z - a.z, len2 = abx * abx + abz * abz
-        if (len2 < 0.25) continue
+        const abLen = Math.sqrt(len2)
+        if (len2 < 0.25) { accDist += abLen; continue }
         const t = Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.z - a.z) * abz) / len2))
         const qx = a.x + abx * t, qz = a.z + abz * t
         const dx = qx - p.x, dz = qz - p.z, d = Math.hypot(dx, dz)
-        if (d < 0.3 || d > maxReach || d >= bestD) continue
+        if (d < 0.3 || d > maxReach || d >= bestD) { accDist += abLen; continue }
         // Target must lie generally ahead of the stub end (not behind or sideways onto a parallel carriageway).
-        if ((dx * fx + dz * fz) / d < 0.65) continue
+        if ((dx * fx + dz * fz) / d < 0.65) { accDist += abLen; continue }
         const yOther = ground(qx, qz)
-        if (Number.isFinite(yArm) && Number.isFinite(yOther) && Math.abs(yArm - yOther) > 1.8) continue
-        const abLen = Math.sqrt(len2)
+        if (Number.isFinite(yArm) && Number.isFinite(yOther) && Math.abs(yArm - yOther) > 1.8) { accDist += abLen; continue }
         const parallel = Math.abs((fx * abx + fz * abz) / abLen) > 0.88
-        if (parallel && arm.road.cls === other.road.cls && arm.road.cls <= 1) continue
+        if (parallel && arm.road.cls === other.road.cls && arm.road.cls <= 1) { accDist += abLen; continue }
         bestD = d
-        bestTarget = { x: qx, z: qz, cls: other.road.cls, halfM: other.road.halfM }
+        bestTarget = { x: qx, z: qz, cls: other.road.cls, halfM: other.road.halfM, road: other.road, dist: accDist + abLen * t }
+        accDist += abLen
       }
     }
     if (bestTarget) {
       const dx = bestTarget.x - p.x, dz = bestTarget.z - p.z, n = Math.hypot(dx, dz) || 1
       const lx = dz / n, lz = -dx / n
       const h0 = arm.road.halfM, h1 = Math.min(arm.road.halfM * 1.35, Math.max(arm.road.halfM, bestTarget.halfM))
+      const laidArm = layout?.laid.get(arm.road)
+      const laidOther = layout?.laid.get(bestTarget.road)
+      const y0 = laidArm ? laidY(laidArm, arm.atEnd ? arm.len : 0) : null
+      const y1 = laidOther ? laidY(laidOther, bestTarget.dist) : null
+      const yStart = y0 ?? y1
+      const yEnd = y1 ?? y0
       emitStripBetween(
         acc,
-        [{ x: p.x + lx * h0, z: p.z + lz * h0 }, { x: bestTarget.x + lx * h1, z: bestTarget.z + lz * h1 }],
-        [{ x: p.x - lx * h0, z: p.z - lz * h0 }, { x: bestTarget.x - lx * h1, z: bestTarget.z - lz * h1 }],
+        [{ x: p.x + lx * h0, z: p.z + lz * h0, y: yStart }, { x: bestTarget.x + lx * h1, z: bestTarget.z + lz * h1, y: yEnd }],
+        [{ x: p.x - lx * h0, z: p.z - lz * h0, y: yStart }, { x: bestTarget.x - lx * h1, z: bestTarget.z - lz * h1, y: yEnd }],
         Math.min(arm.road.cls, bestTarget.cls),
         Math.max(h0, h1),
         -0.005,

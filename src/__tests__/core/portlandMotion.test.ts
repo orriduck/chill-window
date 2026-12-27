@@ -3,7 +3,7 @@ import { Vector3 } from 'three/webgpu'
 import { advanceMotionInBackground } from '../../core/backgroundAdvance'
 import { PortlandMotion, TURN_SEC } from '../../stations/PortlandMotion'
 import { openJourney, PORTLAND_ROUTE_ID, loadPersistedJourneyProgress, savePersistedJourneyProgress } from '../../store/trainStore'
-import { sceneryShift, LEG_GRID_M, GLOBAL_STATION_COUNT, getStationPlatformSide } from '../../world/GlobalRailNetwork'
+import { sceneryShift, LEG_GRID_M, GLOBAL_STATION_COUNT, getStationIndexById, getStationPlatformSide, getStationStopS } from '../../world/GlobalRailNetwork'
 import { BRUNSWICK_S, FREEPORT_S, PORTLAND_S, SOUTH, SOUTH_S } from '../../world/boston/BostonService'
 import { portlandGeometry as rail } from '../../world/boston/portland/geometry'
 import { PORTLAND_MAX_MS, portlandLimitMs } from '../../world/boston/portland/speed'
@@ -189,7 +189,7 @@ describe('Return from Portland Transportation Center', () => {
   })
 
   it('boards Portland, changes ends twice and brakes into South before leaving for Providence', () => {
-    let motion = new PortlandMotion(BRUNSWICK_S, 192)
+    let motion = new PortlandMotion(BRUNSWICK_S, 192, undefined, true)
     for (let i = 0; i < 3000 && motion.stage !== 'ptcBack'; i++) motion.step(1)
     expect(motion.getCurrentStation()?.stationId).toBe('portland-me')
     expect(motion.heading).toBe(-1)
@@ -269,7 +269,7 @@ describe('Downeaster', () => {
   })
 
   it('clears both Brunswick pedestrian crossings with the playable train and flags the longer survey envelope', () => {
-    const m = new PortlandMotion(BRUNSWICK_S, 192)
+    const m = new PortlandMotion(BRUNSWICK_S, 192, undefined, true)
     const at = rail.junction - m.portlandRoute.distance
     const edge = (id: number) => {
       const f = features.find(f => f.node === id)!
@@ -290,20 +290,48 @@ describe('Downeaster', () => {
     expect(m.getSnapshot().distanceToNextStationM).toBeCloseTo(13854.292, 2)
   })
 
-  it('recovers untagged rides on the former line without awarding a replacement stamp', () => {
+  it('recovers untagged rides on the former line without awarding a replacement stamp or clobbering rides north of Brunswick', () => {
     const saved = loadPersistedJourneyProgress({ getItem: () => JSON.stringify({
       routeDistanceM: (PORTLAND_S + 500) - sceneryShift(PORTLAND_S),
       visitedStationIds: ['portland-me', 'bangor', 'moncton', 'st-johns'],
     }) })
     expect(openJourney({ routeDistanceM: BRUNSWICK_S - 1, visitedStationIds: [] })?.routeDistanceM).toBe(PORTLAND_S)
     expect(openJourney(saved)).toMatchObject({ routeDistanceM: PORTLAND_S, visitedStationIds: ['portland-me'] })
+    const watervilleS = getStationStopS(getStationIndexById('waterville-me'))
+    expect(openJourney({ routeDistanceM: BRUNSWICK_S, visitedStationIds: ['brunswick'] })?.routeDistanceM).toBe(BRUNSWICK_S)
+    expect(openJourney({ routeDistanceM: BRUNSWICK_S + 10_000, visitedStationIds: ['brunswick'] })?.routeDistanceM).toBe(BRUNSWICK_S + 10_000)
+    expect(openJourney({ routeDistanceM: watervilleS, visitedStationIds: ['waterville-me'] })?.routeDistanceM).toBe(watervilleS)
+  })
+
+  it('hands off symmetrically between the Portland branch and mainline at Brunswick and serves OPEN_SECTIONS[1] dynamically', () => {
+    const watervilleS = getStationStopS(getStationIndexById('waterville-me'))
+    expect(PortlandMotion.serves(BRUNSWICK_S)).toBe(true)
+    expect(PortlandMotion.serves(watervilleS)).toBe(true)
+    expect(PortlandMotion.serves(watervilleS + 10)).toBe(false)
+
+    // Boarding Brunswick forward departs on the mainline toward Waterville.
+    const fwd = new PortlandMotion(BRUNSWICK_S, 192)
+    fwd.resumeAtDistance(BRUNSWICK_S)
+    expect(fwd.bostonDeparture).toBe(false)
+    expect(fwd.heading).toBe(1)
+    expect(fwd.departNow().departedFromStation?.stationId).toBe('brunswick')
+    expect(fwd.getNextStation().stationId).toBe('waterville-me')
+
+    // Arriving at Brunswick from Freeport hands off to mainline heading north to Waterville,
+    // and returning from Waterville hands off back to the Portland branch heading south to Freeport.
+    const m = new PortlandMotion(FREEPORT_S, 192)
+    const calls: string[] = []
+    for (let i = 0; i < 6000 && calls.length < 4; i++) {
+      advanceMotionInBackground(m, 10, (id) => calls.push(id))
+    }
+    expect(calls).toEqual(['brunswick', 'waterville-me', 'brunswick', 'freeport'])
   })
 
   it('runs both ways, resumes each move and turns without a passenger stop at the junction', () => {
     let m = new PortlandMotion(PORTLAND_S, 192), distance = 0, last = Infinity
     const calls: string[] = [], steps: string[] = []
-    for (let i = 0; i < 45 * 6000 && m.stage !== 'north'; i++) {
-      if (m.stage !== steps.at(-1)) {
+    for (let i = 0; i < 45 * 14000 && m.stage !== 'north'; i++) {
+      if (m.bostonDeparture && m.stage !== steps.at(-1)) {
         steps.push(m.stage)
         const before = m
         m = reload(m)
@@ -312,17 +340,19 @@ describe('Downeaster', () => {
         expect(m.heading).toBe(before.heading)
         expect(m.getNextStation().stationId).toBe(before.getNextStation().stationId)
       }
-      const s = m.s, event = m.step(1 / 45), snap = m.getSnapshot()
-      const run = Math.abs(m.s - s)
-      if (run > 1 || snap.accelerationMs2 < -0.5201) throw Error('Jump or hard brake at ' + s)
-      distance += run
+      const s = m.s, wasBranch = m.bostonDeparture, event = m.step(wasBranch ? 1 / 45 : 0.25), snap = m.getSnapshot()
+      if (wasBranch && m.bostonDeparture) {
+        const run = Math.abs(m.s - s)
+        if (run > 1 || snap.accelerationMs2 < -0.5201) throw Error('Jump or hard brake at ' + s)
+        distance += run
+        if (snap.distanceToNextStationM > last + 1e-5 && !event.departedFromStation) throw Error('Distance increased at ' + s)
+      }
       if (event.arrivedAtStation) calls.push(event.arrivedAtStation.stationId)
-      if (snap.distanceToNextStationM > last + 1e-5 && !event.departedFromStation) throw Error('Distance increased at ' + s)
       last = snap.distanceToNextStationM
     }
-    expect(calls).toEqual(['freeport', 'brunswick', 'freeport', 'portland-me'])
+    expect(calls).toEqual(['freeport', 'brunswick', 'waterville-me', 'brunswick', 'freeport', 'portland-me'])
     expect(steps).toEqual(['end', 'spur', 'coastTurn', 'coast', 'freeport', 'extension', 'brunswick', 'extension', 'freBack', 'coast', 'coastTurn', 'spur', 'ptcBack'])
     expect(distance / 2).toBeCloseTo(46141.225, 2)
     expect(m.getNextStation().stationId).toBe('boston-south')
-  })
+  }, 15_000)
 })

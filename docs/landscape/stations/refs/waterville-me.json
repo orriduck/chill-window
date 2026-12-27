@@ -1,0 +1,495 @@
+{
+ "id": "waterville-me",
+ "name": "Waterville",
+ "generated": "2026-12-27",
+ "point": {
+  "lat": 44.561128,
+  "lon": -69.625914
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "no-wikidata-tag"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 17,
+   "candidates": 52,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "empty",
+   "count": 0
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 5
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 6
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "photos": [
+  {
+   "title": "Two-cent bridge, Waterville, Maine.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Two-cent_bridge,_Waterville,_Maine.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/Two-cent_bridge%2C_Waterville%2C_Maine.JPG/960px-Two-cent_bridge%2C_Waterville%2C_Maine.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5184,
+   "height": 3456,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Sarah Brewer",
+   "captured": "Taken on 5",
+   "shows": "area",
+   "description": "Two Cent Bridge, Spans the Kennebec River at Temple St. Waterville and Winslow",
+   "via": "geosearch",
+   "distM": 1173
+  },
+  {
+   "title": "WatervilleME Downtown.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:WatervilleME_Downtown.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/WatervilleME_Downtown.jpg/960px-WatervilleME_Downtown.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3072,
+   "height": 2304,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Doug Kerr",
+   "captured": "2012-10-01",
+   "shows": "street",
+   "description": "Waterville Main Street Historic District , Waterville, Maine.",
+   "via": "geosearch",
+   "distM": 1330
+  },
+  {
+   "title": "EdmandsMartin2013-05-04.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:EdmandsMartin2013-05-04.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/EdmandsMartin2013-05-04.jpg/960px-EdmandsMartin2013-05-04.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1468,
+   "height": 2444,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Garrett Fitzgerald",
+   "captured": "2013-05-04",
+   "shows": "street",
+   "description": "Lance Edmands (director) and Kyle Martin (producer) answer questions after the first Maine screening of Bluebird (2013 film) at the Railroad Square Cinema in Wa",
+   "via": "geosearch",
+   "distM": 548
+  },
+  {
+   "title": "Two Cent Bridge in Waterville, Maine - panoramio.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Two_Cent_Bridge_in_Waterville,_Maine_-_panoramio.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/Two_Cent_Bridge_in_Waterville%2C_Maine_-_panoramio.jpg/960px-Two_Cent_Bridge_in_Waterville%2C_Maine_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Martin Ibert",
+   "captured": "Taken on 1",
+   "shows": "area",
+   "description": "Two Cent Bridge in Waterville, Maine",
+   "via": "geosearch"
+  },
+  {
+   "title": "Waterville, United States (Unsplash).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Waterville,_United_States_(Unsplash).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Waterville%2C_United_States_%28Unsplash%29.jpg/960px-Waterville%2C_United_States_%28Unsplash%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5184,
+   "height": 3456,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Katie Chase katherinechasephotography",
+   "captured": "2016-05-26",
+   "shows": "area",
+   "description": "Waterville, United States",
+   "via": "geosearch"
+  },
+  {
+   "title": "Fort Halifax Maine NHL 5.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Fort_Halifax_Maine_NHL_5.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/88/Fort_Halifax_Maine_NHL_5.jpg/960px-Fort_Halifax_Maine_NHL_5.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1542,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "ArkyMaine",
+   "captured": "2018-09-13",
+   "shows": "landmark",
+   "description": "Fort Halifax, Maine",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Fort Halifax Maine 3.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Fort_Halifax_Maine_3.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c2/Fort_Halifax_Maine_3.jpg/960px-Fort_Halifax_Maine_3.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2148,
+   "height": 1535,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "ArkyMaine",
+   "captured": "2018-09-13",
+   "shows": "landmark",
+   "description": "Fort Halifax Maine NHL 4",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Gordon Center building.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Gordon_Center_building.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ac/Gordon_Center_building.jpg/960px-Gordon_Center_building.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2400,
+   "height": 1600,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Communications and Engagement",
+   "captured": "2023-10-17",
+   "shows": "aerial",
+   "description": "WATERVILLE, MAINE – OCTOBER 17: Images of the Gordon Center for the Creative and Performing Arts at Colby College on October 17, 2023. (Photo by Maine Drone Ima",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "Arial view of Colby College.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Arial_view_of_Colby_College.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/Arial_view_of_Colby_College.jpg/960px-Arial_view_of_Colby_College.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5272,
+   "height": 3948,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Communications and Engagement",
+   "captured": "2023-08-22",
+   "shows": "aerial",
+   "description": "WATERVILLE, MAINE – AUGUST 22: General aerial images from Colby College and downtown Waterville on Wednesday, August 22, 2023. (Photo by Maine Drone Imaging)",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "M 4406927 ne 19 060 20210827.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4406927_ne_19_060_20210827.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1b/M_4406927_ne_19_060_20210827.tif/lossless-page1-960px-M_4406927_ne_19_060_20210827.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 9294,
+   "height": 12544,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von Maine aus 2021 über das NAIP der USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "M 4406927 se 19 060 20210827.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4406927_se_19_060_20210827.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/M_4406927_se_19_060_20210827.tif/lossless-page1-960px-M_4406927_se_19_060_20210827.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 9304,
+   "height": 12730,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von Maine aus 2021 über das NAIP der USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "M 4406928 nw 19 060 20210904.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4406928_nw_19_060_20210904.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/M_4406928_nw_19_060_20210904.tif/lossless-page1-960px-M_4406928_nw_19_060_20210904.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 9417,
+   "height": 12539,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von Maine aus 2021 über das NAIP der USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "M 4406928 sw 19 060 20210904.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4406928_sw_19_060_20210904.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/M_4406928_sw_19_060_20210904.tif/lossless-page1-960px-M_4406928_sw_19_060_20210904.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 9427,
+   "height": 12724,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von Maine aus 2021 über das NAIP der USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "WatervilleME FirstBaptistChurch.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:WatervilleME_FirstBaptistChurch.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/3/32/WatervilleME_FirstBaptistChurch.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 680,
+   "height": 1024,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Magicpiano",
+   "captured": "2018-08-06",
+   "shows": "landmark",
+   "description": "First Baptist Church , Waterville, Maine.",
+   "via": "geosearch"
+  },
+  {
+   "title": "WatervilleME MainStreet.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:WatervilleME_MainStreet.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/25/WatervilleME_MainStreet.jpg/960px-WatervilleME_MainStreet.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1024,
+   "height": 680,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Magicpiano",
+   "captured": "2018-08-06",
+   "shows": "street",
+   "description": "Waterville Main Street Historic District , Waterville, Maine.",
+   "via": "geosearch"
+  },
+  {
+   "title": "WinslowME BrickSchool1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:WinslowME_BrickSchool1.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/58/WinslowME_BrickSchool1.jpg/960px-WinslowME_BrickSchool1.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1024,
+   "height": 680,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Magicpiano",
+   "captured": "2022-07-27",
+   "shows": "landmark",
+   "description": "Brick School , Winslow, Maine",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "WinslowME BrickSchool2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:WinslowME_BrickSchool2.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/WinslowME_BrickSchool2.jpg/960px-WinslowME_BrickSchool2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1024,
+   "height": 680,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Magicpiano",
+   "captured": "2022-07-27",
+   "shows": "landmark",
+   "description": "Brick School , Winslow, Maine",
+   "via": "geosearch-10km"
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "Steam Locomotive Cab Ride on the Wiscasset, Waterville and Farmingon Narrow Gauge railroad",
+   "url": "https://www.youtube.com/watch?v=vJTBLI2xKuM",
+   "channel": "Railyard Productions",
+   "length": "2:02",
+   "published": "12y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "station position in the video not known",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=vJTBLI2xKuM&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "cab-ride",
+   "title": "OpenBVE Cab Ride - Irish Rail 29000 Class - Waterville to Waterville Ferry",
+   "url": "https://www.youtube.com/watch?v=ZIvKWiSqfyI",
+   "channel": "tunneltrain 96",
+   "length": "12:36",
+   "published": "3y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "7:36",
+     "shows": "arrival: last 5 minutes into the station (inferred from the title)",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=ZIvKWiSqfyI&t=456s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Waterville Maine Relaxing Virtual Walking Tour - Cozy Small Town Stroll Video for Treadmill 4k",
+   "url": "https://www.youtube.com/watch?v=KSRE9kop0pA",
+   "channel": "City Walks",
+   "length": "32:35",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=KSRE9kop0pA&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Walk around downtown Waterville, ME 2025-02-08",
+   "url": "https://www.youtube.com/watch?v=pcxyYarOO_Y",
+   "channel": "Jeff Allen",
+   "length": "10:21",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=pcxyYarOO_Y&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Waterville Drone footage of Head of Falls River Walk",
+   "url": "https://www.youtube.com/watch?v=gcRnqWMiJ4A",
+   "channel": "Aerial Imaging Services Of Maine",
+   "length": "0:58",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=gcRnqWMiJ4A&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Welcome To Waterville Maine - 4K DJI Mavic Pro Drone Edit",
+   "url": "https://www.youtube.com/watch?v=ROLQ8Xme_Xw",
+   "channel": "skijay1997",
+   "length": "4:27",
+   "published": "9y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=ROLQ8Xme_Xw&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "USGS 3D Elevation Program (lidar point clouds and DEMs)",
+    "url": "https://www.usgs.gov/3d-elevation-program",
+    "licence": "US public domain",
+    "use": "may be used freely",
+    "lod": "lidar point clouds"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Cahersavane Early Medieval Ringfort",
+    "url": "https://sketchfab.com/3d-models/none-5ada85cb10a24411b14f0c903f3f3315",
+    "licence": "Standard",
+    "downloadable": false,
+    "author": "hiddenkerry",
+    "published": "2018-02-07",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Ohio - Historic Electric Railroad Bridge",
+    "url": "https://sketchfab.com/3d-models/none-1bd1e3d8fc3146aeaba6cad8a90df6ca",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "rfarrell",
+    "published": "2016-07-08",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Charlie Chaplin - Waterville",
+    "url": "https://sketchfab.com/3d-models/none-fa9da5d55b0a48ad8b2c584049b20e21",
+    "licence": "CC0 Public Domain",
+    "downloadable": true,
+    "author": "CoKerry3D",
+    "published": "2018-11-29",
+    "kind": "model"
+   },
+   {
+    "name": "Mick O'Dwyer",
+    "url": "https://sketchfab.com/3d-models/none-8b1e40d69d3f42b3ba1ef46289ae50d1",
+    "licence": "CC0 Public Domain",
+    "downloadable": true,
+    "author": "CoKerry3D",
+    "published": "2018-11-29",
+    "kind": "model"
+   },
+   {
+    "name": "Carroll County, NH",
+    "url": "https://sketchfab.com/3d-models/none-524c954252b34d69abca7bf4878a46e9",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "murylosb",
+    "published": "2015-02-11",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/44.561128/-69.625914",
+  "overture": "https://explore.overturemaps.org/#16.5/44.561128/-69.625914",
+  "googleEarth3d": "https://earth.google.com/web/@44.561128,-69.625914,34a,1500d,35y,24h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/44.561128/-69.625914",
+  "mapillary": "https://www.mapillary.com/app/?lat=44.561128&lng=-69.625914&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/44.561128/-69.625914",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Waterville%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Waterville%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Waterville%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Waterville&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

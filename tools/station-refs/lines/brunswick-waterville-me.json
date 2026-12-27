@@ -1,0 +1,125 @@
+{
+  "from": "brunswick",
+  "to": "waterville-me",
+  "legM": 84874,
+  "startLiftM": 14.1504,
+  "epsg": 32619,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "brunswick",
+    "source": "terrarium",
+    "maxGrade": 10,
+    "via": [
+      [43.965369, -69.925308],
+      [44.009626, -69.876921],
+      [44.056603, -69.821979],
+      [44.102616, -69.77539],
+      [44.162302, -69.766844],
+      [44.221354, -69.764231],
+      [44.277363, -69.792753],
+      [44.333603, -69.763914],
+      [44.389334, -69.727258],
+      [44.448539, -69.689857],
+      [44.504901, -69.672473],
+      [44.561128, -69.625914]
+    ]
+  },
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "OpenStreetMap Maine Central Lower Road & East Augusta Industrial Track (Brunswick to Waterville via Topsham, Gardiner, Augusta & Kennebec River)",
+    "reachM": 84874,
+    "kitCoverM": 0,
+    "kitEndCoverM": 800,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 250
+  },
+  "arrive": {
+    "surveyM": 84874,
+    "fitM": [10000, 75000],
+    "easeOutM": 15000
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 250,
+    "toM": 83274,
+    "box": [418468, 4858507, 454348, 4938389],
+    "stepM": 100,
+    "lakes": [
+      {
+        "names": ["Kennebec River", "Androscoggin River", "Merrymeeting Bay", "Cathance River", "Abagadasset River"],
+        "crossingM": 54241,
+        "levelM": 0.0,
+        "overStopM": -19.75,
+        "fromM": 2200,
+        "toM": 53400
+      }
+    ]
+  },
+  "towns": {
+    "fromM": 2000,
+    "toM": 82874,
+    "farLeftM": 850,
+    "farRightM": 850,
+    "buildingTags": true,
+    "looks": [[0, "new_england"]],
+    "riversFromM": 1600,
+    "riversToM": 82800,
+    "rivers": {
+      "Androscoggin River": 120.0,
+      "Cathance River": 10.0,
+      "Abagadasset River": 16.0,
+      "Cobbosseecontee Stream": 14.0,
+      "Bond Brook": 12.0,
+      "Kennebec River": 65.0,
+      "Sebasticook River": 26.0,
+      "Goff Brook": 10.0
+    }
+  },
+  "crossings": {
+    "source": "terrarium",
+    "groundCredit": "AWS Terrain Tiles, relative relief only",
+    "over": [[2000, 82740]],
+    "overAt": [[2640, 2700]],
+    "inferredLevelRanges": [[2000, 53550], [54500, 82740]],
+    "under": [[1250, 13180], [13260, 42990], [43180, 53630], [53670, 54085], [54135, 82874], [83300, 83550]],
+    "underM": { "street": 4.8, "lane": 4.2, "path": 3.0, "water": 3.5 },
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trimLevelBridges": true,
+    "columnBents": [[2600, 2750], [48550, 48750]],
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 2000,
+    "toM": 82874,
+    "widths": "mapped",
+    "dividedWidths": {
+      "Brunswick-Topsham Bypass": 4.2,
+      "Route 196": 4.2
+    },
+    "skipDriveways": true,
+    "skipDeadEndService": true,
+    "excludeBoxes": [
+      [2620, 2675, 6, 24],
+      [13160, 13230, -10, 20],
+      [50245, 50275, 42, 65],
+      [50340, 50368, -35, -10],
+      [53640, 53860, 25, 62],
+      [54090, 54135, -22, 12],
+      [80580, 80635, 110, 195]
+    ],
+    "splitMedian": {
+      "name": "Brunswick-Topsham Bypass",
+      "bounds": [-69.96, 43.92, -69.93, 43.94],
+      "medianM": 3.5
+    },
+    "reachM": [[0, 500], [82874, 500]]
+  }
+}

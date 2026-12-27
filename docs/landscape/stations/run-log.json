@@ -2903,6 +2903,21 @@
    "committedBytes": 393072,
    "bytes": 332174,
    "png": 29171
+  },
+  "waterville-me": {
+   "ok": true,
+   "endpoint": "geofabrik:us/maine",
+   "method": "override",
+   "offsetFromTableM": 1114,
+   "buildings": 532,
+   "rings": {
+    "A": 34,
+    "B": 498,
+    "C": 666
+   },
+   "committedBytes": 213620,
+   "bytes": 175879,
+   "png": 24287
   }
  },
  "visual": {
@@ -3353,6 +3368,16 @@
    "mapillary": "needs-token",
    "kartaview": "ok",
    "sketchfab": "error",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "waterville-me": {
+   "wikidata": "no-wikidata-tag",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "empty",
+   "sketchfab": "ok",
    "youtube": "ok",
    "manual": "none"
   }

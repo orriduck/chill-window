@@ -255,7 +255,7 @@ def trace(line, roads, water):
             else:
                 here_xy = w["p"][i] + (w["p"][i + 1] - w["p"][i]) * t
                 near_lc = bool(len(level_pts) and np.hypot(*(level_pts - here_xy).T).min() < 20)
-                if w["bridge"] or (w["layer"] > 0 and not span) or (tunnel and not w["tunnel"] and w["layer"] >= 0):
+                if w["bridge"] or (w["layer"] > 0 and not span) or (tunnel and not w["tunnel"] and w["layer"] >= 0) or (span_at(cfg.get("overAt", []), s, 0) and not w["path"]):
                     kind = OVER
                 elif span or w["tunnel"] or w["layer"] < 0:
                     kind = UNDER
@@ -264,10 +264,21 @@ def trace(line, roads, water):
             if cfg.get("lineBridgesOnly") and kind not in (UNDER, WATER):
                 continue
             if cfg.get("gradeSeparatedRoadsOnly") and not (kind == WATER and cfg.get("mappedRiverBridges")):
-                # Only real OSM railway=level_crossing nodes become at-grade crossings; never invent crossings at untagged intersections.
+                # Only real OSM railway=level_crossing nodes become at-grade crossings; never invent crossings at untagged intersections,
+                # except on explicitly configured disused rail ranges where OSM removed level_crossing tags on real paved public roads.
+                inferred_level = (
+                    kind == LEVEL
+                    and not w["path"]
+                    and 2 <= w["cls"] <= 8
+                    and not w["bridge"]
+                    and not w["tunnel"]
+                    and w["layer"] == 0
+                    and not span
+                    and span_at(cfg.get("inferredLevelRanges", []), s, 0) is not None
+                )
                 if kind == WATER:
                     continue
-                if kind == LEVEL and not near_lc:
+                if kind == LEVEL and not near_lc and not inferred_level:
                     continue
                 if kind == UNDER and not (span or w["tunnel"] or w["layer"] < 0):
                     continue
@@ -402,7 +413,10 @@ def kit_outlines(line):
     edges, rings, tracks = [], [], []
     to_map = map_coordinates(line.cfg["epsg"])[1]
     for stop in (line.cfg["from"], line.cfg["to"]):
-        kit = json.loads((ROOT / f"public/stations/{stop}.json").read_text())
+        kit_path = ROOT / f"public/stations/{stop}.json"
+        if not kit_path.exists():
+            continue
+        kit = json.loads(kit_path.read_text())
         frame = json.loads((ROOT / f"docs/landscape/stations/osm/{stop}.json").read_text())["frame"]
         (lat, lon), turn = frame["origin"], math.radians(frame["travelBearingDeg"])
         rows = [np.array(r[5:]) / 10 for r in kit.get("a", [])] + [np.array(r[1:], float) for k in "be" for r in kit.get(k) or []] + [np.array(r) / 10 for r in kit.get("rails", [])]

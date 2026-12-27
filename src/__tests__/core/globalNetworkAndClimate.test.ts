@@ -261,9 +261,14 @@ describe('GlobalClimateClock real IANA civil clock, astronomical solar lighting 
     expect(legStructures(jackmanLeg).map((st) => st.kind)).toEqual(['tunnel', 'bridge'])
     expect(mainBridge(jackmanLeg)).toEqual([viaductSeg.startM, viaductSeg.endM])
 
-    // Bridge segment sets gorgeCarve: true by default
+    // Bridge segment sets gorgeCarve: true by default (measured legs clear synthetic segments and use surveyed bridges)
     const watervilleLeg = GLOBAL_LEGS.find((l) => l.toStationId === 'waterville-me')!
-    expect(watervilleLeg.segments.find((seg) => seg.kind === 'bridge')?.gorgeCarve).toBe(true)
+    expect(watervilleLeg.segments).toEqual([])
+    const bridgeSegs = buildLegSegmentsFromSpec(84_874, [
+      { kind: 'rail', share: 0.92 },
+      { kind: 'bridge', share: 0.08 }
+    ])
+    expect(bridgeSegs.find((seg) => seg.kind === 'bridge')?.gorgeCarve).toBe(true)
 
     // Subsea bore spec honors exact subseaBoreKm * 1000 and bathymetryDepthM
     const subseaSegs = buildLegSegmentsFromSpec(71_000, [

@@ -584,6 +584,7 @@ export class WorldSpline {
   private readonly positiveKnots = new KnotArray(2048)
   private readonly negativeKnots = new KnotArray(1024)
   private anchorS = 0
+  private lastFollowS: number | null = null
   private rebaseVersion = 0
   private frameVersion = 0
   /** Turn and shift from the survey of the Boston branch, or from the knots, to this world. */
@@ -602,6 +603,7 @@ export class WorldSpline {
    */
   public rebaseToS(targetS: number): void {
     this.startKnots(Number.isFinite(targetS) ? targetS : 0)
+    this.lastFollowS = Number.isFinite(targetS) ? targetS : 0
     this.frameVersion++
     // The parts of the branch that are in the world keep their turn.
     if (!this.bostonDeparture) this.frame = { x: 0, z: 0, turn: 0, cos: 1, sin: 0 }
@@ -626,18 +628,22 @@ export class WorldSpline {
    */
   public follow(motion: { s: number; bostonDeparture: boolean; portlandRoute?: WorldSpline['portland'] }): boolean {
     const { s, bostonDeparture } = motion, portland = (bostonDeparture && motion.portlandRoute) || null
-    if (portland === this.portland) return false
-    const pose = () => {
-      const p = this.sampleWorldPosition(s), a = this.sampleWorldPosition(s - 0.25), b = this.sampleWorldPosition(s + 0.25)
+    if (portland === this.portland) {
+      this.lastFollowS = s
+      return false
+    }
+    const poseAt = (atS: number) => {
+      const p = this.sampleWorldPosition(atS), a = this.sampleWorldPosition(atS - 0.25), b = this.sampleWorldPosition(atS + 0.25)
       return { x: p.x, z: p.z, heading: Math.atan2(b.x - a.x, b.z - a.z) }
     }
-    const was = pose()
+    const was = poseAt(this.lastFollowS ?? s)
     this.bostonDeparture = bostonDeparture
     this.portland = portland
     this.frame = { x: 0, z: 0, turn: 0, cos: 1, sin: 0 }
     this.startKnots(s)
-    const is = pose(), turn = was.heading - is.heading, cos = Math.cos(turn), sin = Math.sin(turn)
+    const is = poseAt(s), turn = was.heading - is.heading, cos = Math.cos(turn), sin = Math.sin(turn)
     this.frame = { x: was.x - is.x * cos - is.z * sin, z: was.z - is.z * cos + is.x * sin, turn, cos, sin }
+    this.lastFollowS = s
     return true
   }
 
