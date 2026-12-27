@@ -92,6 +92,7 @@ First the ride sweep: 0 to 10.7 km (190 km/h is at 9,643 m). Then the seat: 0, 3
 
 - PRs #493 to #499, 25 rounds. The station hall came before that, in #490.
 - **Measured:** line, rail height to Sargans, ground beside the line, lake levels, house positions and ground sizes.
+- Houses within 220 m of the line are Blender models or stand on their real outline with modelled windows. Which model stands at a place, its colours, balconies, hedges, fences and cars are **estimated**: the map gives the outline, some roof shapes and some heights.
 - **Estimated:** most house heights, wall heights, colours. The survey and the game leg differ by 52 m, taken up between 76 and 80.6 km.
 - **Estimated at the crossings:** the shape of decks, piers, stairs, tunnel mouths, stair houses and barriers. The deck of the Negrellisteg is 8.6 m over the rail, clear of our wires; its piers stand in gaps between the mapped tracks. Decks lie up to 1.3 m higher than the survey, because our wires hang higher than the Swiss ones.
 - **Motorway A3 to Sargans:** even grades, tunnel mouths, medians, guard rails and exit signs from the map; heights of decks **estimated**. From 65.25 to 65.66 km the game hill is thicker than the real one, and the A3 stays in its tunnel (`roads.boredM`).

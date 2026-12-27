@@ -133,6 +133,9 @@ npm run test:areas
 - **Two carriageways at different heights:** `sideBySide` in `highwayGrade.ts` links them by the gap across, not by the distance of their samples. The map tags a deck along a slope as `bridge`, but it rests on that slope: the land counts for it too, and `fair` takes out the kinks after that. Real carriageways do differ where the ends of the links differ by more than 3.5 m (A3 at the Walensee).
 - **Long blocks under a skew bridge:** a pier wall along the tracks is 1 / sine of the skew too long. European decks stand on two columns across the street, clear of tracks, streets and rivers.
 - **A deck over the line that ends at a tunnel:** its mouth is in `portals` of `roads.ts`, but `crossings.ts` draws the deck. `buildDeck` asks `tunnelAt` and sets the mouth.
+- **Houses near an alpine leg are models:** within 220 m of the line `euHouseMatch.ts` picks a model of `euHouseModels/` for the outline on the map and stretches it by at most 2. A house that no model fits is drawn on its real outline with modelled windows. Within 900 m of the train you see models, farther out plain houses of the same size, colour and roof. Build the kit with `BLENDER_PYTHON=<python with bpy 5.3> node tools/asset-studio/build-eu-house-kit.mjs [model…]`, and restart the build after a new model: a model without a file keeps the whole piece plain.
+- **Side of the line:** `lateralM` grows to the right, `left` of the debug camera to the left. At a terminus the place along the line can be a sentinel, so compare the train with a house in x and z.
+- **Trees among the houses of a line with `looks`:** `addTown` ran only for a line with one `look`. The alpine legs now thin and shrink the trees in their towns. The US lines with `looks` still do not.
 - **GPU contention:** A browser run stalled `> 60 s` usually means another worker holds the GPU—always honor `/tmp/chill-window-gpu.lock`.
 
 ## 6. Open Gaps

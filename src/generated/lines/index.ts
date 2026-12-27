@@ -324,6 +324,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadRivers: () => import('./sargans-innsbruck/rivers').then((m) => m.RIVERS),
     alpine: true,
     towns: () => import('./sargans-innsbruck/towns').then((m) => m.TOWNS),
+    looks: [[0,"zurichsee"],[17500,"vorarlberg"],[80000,"tirol"]],
     roads: () => import('./sargans-innsbruck/roads').then((m) => m.ROADS),
     fieldFence: false,
     steepForest: true,

@@ -20,6 +20,7 @@ KTX2, PNG and `.bin` files as they are, so these count at file size.
 
 - A leg counts both of its stations, so a station between two legs counts in each.
 - The three legs from Boston to Brunswick share one folder (`src/world/boston/portland`). Each counts all of it.
+- The three alpine legs share the house kit (`src/world/stations/euHouseModels`, 3.8 MB). Each counts all of it.
 - Horizon bands and region-scoped models count in the On-demand regional & horizons class, never at the first load.
 - Non-Giruno national rolling-stock models (`wave: 'train'`) count in the On-demand train fleet class and download only when selected or spawned.
 - Fonts, the About page and code outside the first script are in no class. The check prints the files it can measure.

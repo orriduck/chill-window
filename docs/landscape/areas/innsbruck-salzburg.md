@@ -26,6 +26,7 @@ State on 2026-12-24. The method is in the [`area-design`](../../../.agents/skill
 
 ## 3. Left over
 
+- Houses within 220 m of the line are Blender models or stand on their real outline with modelled windows. Which model stands at a place, its colours, balconies, hedges, fences and cars are **estimated**: the map gives the outline, some roof shapes and some heights.
 - The motorways A12, A93, A8 and A1 beside the line follow the map with even grades, medians, guard rails, noise walls and exit signs. Heights of decks and the room under them are **estimated**. The height of a noise wall is 3.5 m where the map has none.
 - 22 mapped bridges of the line stay a bank. The map shows nothing under 12 of them, all shorter than 15 m. One is the viaduct at Innsbruck, which has its own model. The other 9 stand in the last 8.8 km before Salzburg, where the station has no measured ground: there the water of the Saalach lies on the slope of the coarse land. `node tools/station-refs/suspects.mjs --line innsbruck-hbf --kind bridge-as-bank` lists them.
 - Streets and farm tracks cross the bed at the level crossings of the map: 28 places.

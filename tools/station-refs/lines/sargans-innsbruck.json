@@ -72,6 +72,7 @@
   },
   "towns": {
     "buildingTags": true,
+    "looks": [[0, "zurichsee"], [17500, "vorarlberg"], [80000, "tirol"]],
     "fromM": 8400,
     "toM": 181750,
     "farLeftM": 2200,

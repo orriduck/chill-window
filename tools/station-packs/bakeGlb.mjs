@@ -31,6 +31,21 @@ export const BAKE_GLB_SCHEMA_VERSION = 8
 /** Scale factor encoded into Int16 `_SPAN` (50 units/m = 0.02 m precision, range +-655 m). */
 export const BAKED_SPAN_SCALE = 0.02
 
+const ALPINE = new Set(['Switzerland', 'Austria', 'Germany'])
+/** EU_HOUSE_REACH_M of euHousePieces.ts. */
+const HOMES_WITHIN_M = 220
+/** Yards reach this far from the line (EU_YARD_REACH_M), and a street this much farther still counts. */
+const STREETS_WITHIN_M = 150
+
+/** Streets beside the line as [half width, points] in decimetres: the yards of the houses keep off them. */
+function streetsNearLine(kit, geom, placer) {
+  const near = (a, l) => Math.abs(placer.track(placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l)[1]) < STREETS_WITHIN_M
+  return kit.roads.flatMap((row) => {
+    const { coordOffset, halfWidthM } = geom.decodeKitRoad(row), points = row.slice(coordOffset)
+    for (let i = 0; i + 1 < points.length; i += 2) if (near(points[i] / 10, points[i + 1] / 10)) return [[Math.round(halfWidthM * 10), ...points]]
+    return []
+  })
+}
 const REPO_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const ROAD_MAX_DIST_M = 2_000
 const NEAR_STREET_RADIUS_M = 600
@@ -431,10 +446,13 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   }
   const ringA = geomMod.newAcc()
   const stationCountry = net.GLOBAL_STATIONS[stationIdx - 1]?.country
+  // The runtime draws the ordinary houses near an alpine line as models, so the pack leaves them out.
+  const homeRows = [], withYards = ALPINE.has(stationCountry), withHomes = withYards && id !== 'zurich-hb' && !kit.districtWays
   drain(
     geomMod.buildRingA(kit, placer, ex, ringA, placements, {
       stationBuilding: !hasHero,
       country: stationCountry,
+      ...(withHomes ? { homes: (h) => { if (Math.abs(placer.track(h.cx, h.cz)[1]) > HOMES_WITHIN_M) return null; homeRows.push(h.seed); return geomMod.newAcc() } } : {}),
       ...(bostonDeparture ? {} : { covered: (along) => splineMod.computeTunnelFactor(stopS + along) > 0 }),
       ...(heroBounds ? { skipCanopiesInBox: heroBounds } : {}),
       ...(landmarkBounds ? { skipLandmarksInBox: landmarkBounds } : {})
@@ -707,6 +725,8 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     ...(kit.railM ? { railM: kit.railM } : {}),
     ...(grass ? { grass } : {}),
     ...(kit.e ? { e: kit.e } : {}),
+    ...(homeRows.length ? { ha: homeRows.map((i) => kit.a[i]) } : {}),
+    ...(withYards ? { hr: streetsNearLine(kit, geomMod, placer) } : {}),
     ...(kit.ef ? { ef: kit.ef } : {}),
     ...(kit.ct ? { ct: kit.ct } : {}),
     ...(kit.rM ? { rM: kit.rM } : {}),

@@ -6,6 +6,9 @@ import type { Leg } from '../boston/portland/track'
 import { portlandLeg } from '../boston/portland/towns'
 import { LegTowns } from './LegTowns'
 import type { UsUrbanSlot } from './usUrbanMatch'
+import { EU_HOUSE_REACH_M, EU_YARD_REACH_M, EuHousePieces } from './euHousePieces'
+import { HouseFootprints } from './houseFootprints'
+import type { TownLookName } from './townLooks'
 import type { River } from '../rivers'
 import { takeKitWater } from '../water/kitWater'
 import { waterMesh, type WaterKind } from '../water/waterMaterial'
@@ -29,6 +32,8 @@ import {
   buildRingA,
   buildRingB,
   buildRingBFar,
+  kitObstacles,
+  type KitHomes,
   buildRingC,
   buildRingD,
   buildGround,
@@ -129,6 +134,12 @@ const REVEAL_SECONDS = 2.5
 /** Distance beyond which small hero platform furniture (`hero_detail`) projects < 0.25 px and culls smoothly. */
 const HERO_DETAIL_CULL_M = 750
 /** Chunks are centred on the stop: each ring of blocks inside 2 km is one draw call. */
+/** Look of the houses beside a stop, by country. */
+const HOME_LOOKS: Record<string, TownLookName> = { Switzerland: 'zurichsee', Austria: 'tirol', Germany: 'bavaria' }
+const YARD_TRACK_CLEAR_M = 2.5
+/** A box fills at least this share of an outline that a model may replace. */
+const HOME_MIN_FILL = 0.8
+const HOME_BED_CLEAR_M = 9
 export const RING_B_CHUNK_M = 4_000
 export const RING_B_FAR_CHUNK_M = 4_000
 /** Corridor near blocks (2-10 km along the line): wide chunks bound the draw calls. */
@@ -643,6 +654,7 @@ interface ActiveKit {
   waters: ((x: number, z: number) => boolean)[]
   banks: number[][]
   ringMeshes: Record<KitMeshGroup, THREE.Mesh[]>
+  homes?: { pieces: EuHousePieces; group: THREE.Group }
   streetPropCaches: StreetPropCullCache[]
   ringStats: Record<KitMeshGroup, StationKitRingStat>
   placements: KitPlacement[]
@@ -861,6 +873,12 @@ export class StationSurroundingsSystem {
       this.syncKitReveal(k)
       k.group.position.set(k.anchor.x - o.x, k.anchor.y - o.y, k.anchor.z - o.z)
       this.applyRingVisibility(k)
+      if (k.homes) {
+        k.homes.group.visible = this.ringOn.B && !this.roadIsolation
+        const train = this.spline.sampleLocal(trainS).worldPos
+        k.homes.pieces.show(train.x - k.anchor.x, train.z - k.anchor.z)
+        for (const m of k.homes.group.children) m.userData.kitReveal = k.reveal
+      }
     }
     this.mats.uReveal.value = primaryReveal
     this.mats.setRoadSplat(this.getActiveRoadSplat())
@@ -1473,11 +1491,18 @@ export class StationSurroundingsSystem {
     kit.progress = 0.55
     const bChunks = new Map<string, Acc>()
     const urbanSlots: UsUrbanSlot[] | undefined = kit.country === 'USA' ? [] : undefined
-    yield* buildRingB(data, placer, ex, RING_B_CHUNK_M, bChunks, kit.placements, data.b, 0, kit.country, rooftops, urbanSlots)
+    const homes = yield* this.startHomes(kit, data, graph, placer)
+    yield* buildRingB(data, placer, ex, RING_B_CHUNK_M, bChunks, kit.placements, data.b, 0, kit.country, rooftops, urbanSlots, homes?.take)
     kit.progress = 0.8
     this.addRooftopProps(kit, rooftops)
     const corridorNear = new Map<string, Acc>()
-    if (data.e?.length) yield* buildRingB(data, placer, ex, CORRIDOR_NEAR_CHUNK_M, corridorNear, kit.placements, data.e, data.b.length, kit.country, undefined, urbanSlots)
+    if (data.e?.length) yield* buildRingB(data, placer, ex, CORRIDOR_NEAR_CHUNK_M, corridorNear, kit.placements, data.e, data.b.length, kit.country, undefined, urbanSlots, homes?.take)
+    if (data.ha?.length) {
+      const a = newAcc()
+      yield* buildRingA({ ...data, a: data.ha, station: null }, placer, ex, a, kit.placements, { stationBuilding: false, country: kit.country, rooftops, homes: homes?.take })
+      accs.A.push(a)
+    }
+    if (homes) yield* homes.finish()
     if (urbanSlots && urbanSlots.length > 0) {
       const uDay = this.uDaylight
       void import('./usUrbanKit')
@@ -1554,6 +1579,54 @@ export class StationSurroundingsSystem {
     this.addParkingLotCars(kit, data, graph, placer, ex)
     yield
     for (const p of kit.placements) if (p.ring !== 'A' || p.index >= 0) kit.ringStats[p.ring].buildings++
+  }
+
+  /** Models for the houses near the line at a stop in the Alps. */
+  private *startHomes(kit: ActiveKit, data: StationKitData, graph: KitTrackGraph, placer: KitPlacer): Generator<void, { take: KitHomes; finish: () => Generator<void, void, void> } | null, void> {
+    const look = kit.country && HOME_LOOKS[kit.country]
+    if (!look) return null
+    const obstacles = new HouseFootprints(), group = new THREE.Group(), facade = this.mats.facadeNear
+    const surfaceAt = (x: number, z: number) => {
+      const along = placer.track(x, z)[0], focusS = kit.stopS + (Math.abs(along) > STATION_KIT_LOAD_M ? 0 : along)
+      return withCacheFocus(this.surface, this.spline.getAnchorS(), this.spline.getRebaseVersion?.() ?? 0, focusS, () => this.surface.evaluateWorldSurface(x + kit.anchor.x, z + kit.anchor.z))
+    }
+    yield* kitObstacles(data, placer, EU_YARD_REACH_M + 60, obstacles)
+    for (const run of graph.runs) {
+      for (let i = 1; i < run.pts.length; i++) {
+        const a = run.pts[i - 1], b = run.pts[i], long = Math.hypot(b.x - a.x, b.z - a.z) || 1, x = ((b.z - a.z) / long) * YARD_TRACK_CLEAR_M, z = (-(b.x - a.x) / long) * YARD_TRACK_CLEAR_M
+        obstacles.add([a.x + x, a.z + z, b.x + x, b.z + z, b.x - x, b.z - z, a.x - x, a.z - z])
+      }
+      yield
+    }
+    const pieces = new EuHousePieces(group, `StationHomes_${kit.id}`, this.uDaylight, {
+      free: (x, z, marginM) => !obstacles.near(x, z, marginM),
+      height: (x, z) => Math.abs(surfaceAt(x, z).lateralM) < HOME_BED_CLEAR_M || kit.waters.some((wet) => wet(x, z)) ? null : placer.ground(x, z).mid
+    }, STATION_KIT_B_LOD_M[1])
+    return {
+      take: (h) => {
+        // Beside the departure line of a terminus the placer has no distance to the line.
+        const own = surfaceAt(h.cx, h.cz), aside = own.lateralM
+        if (Math.abs(aside) > EU_HOUSE_REACH_M) return null
+        const line = this.spline.sampleLocal(own.nearestS).worldPos, x = line.x - kit.anchor.x - h.cx, z = line.z - kit.anchor.z - h.cz, off = Math.hypot(x, z) || 1
+        return pieces.take({
+          aside, seed: h.seed, look, yard: true, x: h.cx, z: h.cz, xs: h.xs, zs: h.zs, box: h.fill >= HOME_MIN_FILL, ux: h.ux, uz: h.uz, lengthM: h.hu * 2, widthM: h.hv * 2, heightM: h.heightM,
+          baseY: h.base, groundY: h.top, flags: 0, toLine: [x / off, z / off]
+        })?.acc ?? null
+      },
+      finish: function* (this: void) {
+        yield* pieces.build((geometry, n) => {
+          const far = new THREE.Mesh(geometry, facade)
+          far.name = `StationHomesFar_${kit.id}_${n}`
+          far.matrixAutoUpdate = false
+          far.userData.kitReveal = kit.reveal
+          far.userData.kitBrickShare = kit.brickShare
+          group.add(far)
+          return far
+        })
+        kit.homes = { pieces, group }
+        kit.group.add(group)
+      }
+    }
   }
 
   /** Gantries and wires over the yard tracks, and the trains that stand on them. */
@@ -2125,6 +2198,7 @@ export class StationSurroundingsSystem {
     k.trainCleanup?.()
     k.trainCleanup = null
     k.aborted = true
+    k.homes?.pieces.dispose()
     k.job = null
     k.data = null
     k.streetPropCaches.length = 0

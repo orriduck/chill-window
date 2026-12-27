@@ -46,6 +46,10 @@ import { STATION_KIT_LOAD_M, besideStationKitWater, insideStationKitCity, inside
 /** Built-up kit tiles beyond the city: share of trees dropped per unit footprint cover, and the cap (city centres keep few trees). */
 const BUILT_UP_THIN_PER_COVER = 3
 const BUILT_UP_MAX_THIN = 0.92
+/** From this share of houses on the ground, the trees of a measured town are garden trees: most have leaves, and they are smaller. */
+const GARDEN_COVER = 0.03
+const GARDEN_BROADLEAF = 0.85
+const GARDEN_TREE_SIZE = 0.6
 const BUILT_UP_REACH_M = 6_000
 /** Beside a measured line the forest share of the land decides; meadows keep a few single trees. */
 const LAND_FOREST_FILL = 1.1
@@ -1728,7 +1732,7 @@ export class ForestLodSystem {
       if (usesKit && insideStationKitWater(wx, wz)) continue
       const inKitCity = usesKit && insideStationKitCity(surface.nearestS, wx, wz, this.surface.getStopWorldPos(), hash2D(seed * 1.73 + i * 3.07, 21.7))
       if (inKitCity && !stationKitGreenAt(wx, wz)) continue
-      const builtCover = Math.max(stationKitBuiltUpCover(wx, wz), legHouses?.cover?.(wx, wz) ?? 0)
+      const townCover = legHouses?.cover?.(wx, wz) ?? 0, garden = townCover > GARDEN_COVER, builtCover = Math.max(stationKitBuiltUpCover(wx, wz), townCover)
       if (builtCover > 0 && hash2D(seed * 2.11 + i * 1.37, 9.1) < Math.min(BUILT_UP_MAX_THIN, builtCover * BUILT_UP_THIN_PER_COVER)) continue
       const treeKeep = stationKitTreeKeep(wx, wz)
       if (treeKeep < 1 && hash2D(seed * 1.29 + i * 2.53, 13.3) >= treeKeep) continue
@@ -1814,6 +1818,7 @@ export class ForestLodSystem {
       }
       if (chosen === 'riparian-willow' && regionGrowsSpecies(regionW, 'weeping-willow')) chosen = 'weeping-willow'
       if (inKitCity) chosen = CITY_TREE_SPECIES
+      else if (garden && hash2D(seed * 4.3 + i * 2.9, 5.7) < GARDEN_BROADLEAF) chosen = hash2D(seed * 6.1 + i * 1.3, 8.9) < 0.6 ? CITY_TREE_SPECIES : 'silver-birch'
 
       const spIdx = this.speciesIndexById.get(chosen) ?? 0
       const spec = SPECIES_LIST[spIdx]
@@ -1821,7 +1826,8 @@ export class ForestLodSystem {
       const placedY = anchorY - rootEmbed
       const forestLandformWeight = Math.min(1, (lw.woodland + lw.mountain * 0.95 + lw.riverForest * 0.85) * 1.35)
       const nearSignal = isNearSignalOnSide(surface.nearestS, projLat, signalSites)
-      const { sx, sy, sz } = computeTreeScale({
+      const size = garden ? GARDEN_TREE_SIZE : 1
+      const full = computeTreeScale({
         speciesId: spec.id,
         isConifer: spec.isConifer,
         lateralM: projLat,
@@ -1835,6 +1841,7 @@ export class ForestLodSystem {
         r3,
         r4
       })
+      const sx = full.sx * size, sy = full.sy * size, sz = full.sz * size
       const yaw = r2 * Math.PI * 2
       const cy = Math.cos(yaw)
       const syaw = Math.sin(yaw)

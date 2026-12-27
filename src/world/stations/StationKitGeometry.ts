@@ -74,6 +74,10 @@ export interface StationKitData {
   signals?: number[]
   /** Corridor massing 2-10 km along the real line: [heightDm, x0, y0, ...] metres (same as `b`). */
   e?: number[][]
+  /** Rows of `a` near an alpine line that the pack does not draw: the runtime draws a model there. */
+  ha?: number[][]
+  /** Streets near an alpine line, as [half width, points] in decimetres. */
+  hr?: number[][]
   /** Corridor far blocks: merged hulls [heightDm, x0, y0, ...] metres (same as `bf`). */
   ef?: number[][]
   /** Corridor 250 m tiles that hold drawn buildings: [i along, j left, footprint %]. */
@@ -238,7 +242,7 @@ function hash(n: number): number {
   return x - Math.floor(x)
 }
 
-function pick<T>(list: readonly T[], n: number): T {
+export function pick<T>(list: readonly T[], n: number): T {
   return list[Math.floor(hash(n) * list.length) % list.length]
 }
 
@@ -746,7 +750,30 @@ export interface FootprintBox {
   left1: number
 }
 
+/** A mapped house beside the line: its outline, and the box around it that it fills to `fill`. */
+export interface KitHome {
+  seed: number
+  xs: number[]
+  zs: number[]
+  cx: number
+  cz: number
+  ux: number
+  uz: number
+  hu: number
+  hv: number
+  fill: number
+  heightM: number
+  base: number
+  top: number
+}
+
+/** Takes a house that a model replaces: the plain house then goes into the returned `Acc`. */
+export type KitHomes = (house: KitHome) => Acc | null
+
 export interface RingAOptions {
+  /** Offered the ordinary buildings first. */
+  homes?: KitHomes
+
   /** Draw the OSM station building (false when a sculpted hero GLB draws the station instead). */
   stationBuilding: boolean
   /** Skip OSM canopies and station-hall footprints overlapping these track-local box(es) (used when a hero GLB owns the footprint). */
@@ -852,7 +879,7 @@ function boxesNearlyEqual(a: FootprintBox, b: FootprintBox, tol = 2.0): boolean 
 }
 
 /** Ring A: per-building footprint, height, roof shape and colour; the station building; platform canopies. */
-export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, acc: Acc, out: KitPlacement[], opts: RingAOptions): Generator<void, void, void> {
+export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, ringAcc: Acc, out: KitPlacement[], opts: RingAOptions): Generator<void, void, void> {
   const stationBox = kit.station?.pts?.length ? outlineBox(outlineFromFlat(kit.station.pts, 0, 0.1)) : null
   const water = kitWater(kit)
   for (let i = 0; i < kit.a.length; i++) {
@@ -865,6 +892,7 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     if (!opts.stationBuilding && kind === KIND_TRAIN_STATION) continue
     // Prevent duplicate `kind=10` (building=train_station) polygons in `kit.a` (e.g. linz-hbf `a[10]`) from double-rendering over `kit.station.pts`
     if (opts.stationBuilding && kind === KIND_TRAIN_STATION && stationBox && boxesNearlyEqual(outlineBox(local), stationBox)) continue
+    let acc = ringAcc
     const h = Math.max(2.5, hDm / 10)
     const p = placeOutline(local, placer), over = spansCoveredLine(placer, p, opts.covered)
     if (!over && !opts.stationBuilding && opts.skipCanopiesInBox && outlineOverlapsBoxes(local, opts.skipCanopiesInBox)) continue
@@ -879,6 +907,9 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     const wallHex = kind === KIND_MUSEUM && colour < 0 ? STATION_STONE : colour >= 0 ? colour : glass ? GLASS : kind === 1 || kind === 2 ? pick(SWISS_OFFICE, i) : pick(plasterOf(kit), i * 7 + 3)
     const wallC = rgb(wallHex)
     const ob = orientedBox(p.xs, p.zs)
+    if (opts.homes && !glass && kind !== KIND_CHURCH && kind !== KIND_MUSEUM && kind !== KIND_TRAIN_STATION && !kit.apartmentFronts?.[i]) {
+      acc = opts.homes({ ...ob, xs: p.xs, zs: p.zs, seed: i, heightM: h, base: g.base, top: g.top }) ?? ringAcc
+    }
     const na = isNorthAmerica(opts.country)
     const untaggedPitch = roof === 0 && (na
       ? h <= 11.5 && outlineArea(local) < 260 && ob.hv < 9.5 && !FLAT_ROOF_KINDS.has(kind) && hash(i * 1.31 + 5) < 0.72
@@ -903,6 +934,7 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     out.push({ ring: 'A', index: i, local, heightM: h, xz: flatXZ(p.xs, p.zs) })
     if ((i & 7) === 7) yield
   }
+  const acc = ringAcc
   if (opts.stationBuilding && kit.station) {
     const local = outlineFromFlat(kit.station.pts, 0, 0.1)
     // The game line and its station yard run through the real station: keep the wings outside the yard (the stop frame is straight there).
@@ -1180,7 +1212,7 @@ function largeRoofShare(near: number[][]): (hull: [number, number][]) => boolean
 const RING_B_US_URBAN_REACH_M = 1200
 const RING_B_US_URBAN_MIN_FILL = 0.84
 
-export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, chunkM: number, accs: Map<string, Acc>, out: KitPlacement[], rows = kit.b, indexBase = 0, country?: string, rooftops?: RooftopProps, urbanSlots?: UsUrbanSlot[]): Generator<void, void, void> {
+export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, chunkM: number, accs: Map<string, Acc>, out: KitPlacement[], rows = kit.b, indexBase = 0, country?: string, rooftops?: RooftopProps, urbanSlots?: UsUrbanSlot[], homes?: KitHomes): Generator<void, void, void> {
   const na = isNorthAmerica(country)
   // For US Ring B urban replacement, index neighboring footprint OBBs once so sculpted GLBs
   // (awnings, pilasters, cornices) never collide into adjacent procedural/OSM buildings.
@@ -1268,6 +1300,7 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
         }
       }
     }
+    acc = homes?.({ ...orientedBox(p.xs, p.zs), xs: p.xs, zs: p.zs, seed: i, heightM: h, base: g.base, top: g.top }) ?? acc
     const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : pick(plasterOf(kit), i * 7 + 3))
     const ob = h <= (na ? 11.5 : RING_B_PITCH_MAX_H) ? orientedBox(p.xs, p.zs) : null
     const pitched = na
@@ -6313,4 +6346,28 @@ export function extractParkingLotCars(opts: ExtractParkingLotCarsOptions): Parke
     }
   }
   return out
+}
+
+/** Outlines of the mapped houses and streets within `reachM` of the line, for things that must keep off them. */
+export function* kitObstacles(kit: StationKitData, placer: KitPlacer, reachM: number, out: { add(ring: number[]): void }): Generator<void, void, void> {
+  const near = (x: number, z: number) => Math.abs(placer.track(x, z)[1]) < reachM
+  let n = 0
+  for (const rows of [kit.b, kit.e]) for (const row of rows ?? []) {
+    if ((++n & 63) === 0) yield
+    const p = placeOutline(outlineFromFlat(row, 1, 1), placer)
+    if (near(p.cx, p.cz)) out.add(flatXZ(p.xs, p.zs))
+  }
+  for (const row of kit.ha ?? []) {
+    const p = placeOutline(outlineFromFlat(row, 5, 0.1), placer)
+    out.add(flatXZ(p.xs, p.zs))
+  }
+  for (const row of kit.hr ?? []) {
+    if ((++n & 63) === 0) yield
+    const halfWidthM = row[0] / 10, { xs, zs } = placeOutline(outlineFromFlat(row, 1, 0.1), placer)
+    for (let i = 1; i < xs.length; i++) {
+      if (!near(xs[i], zs[i]) && !near(xs[i - 1], zs[i - 1])) continue
+      const long = Math.hypot(xs[i] - xs[i - 1], zs[i] - zs[i - 1]) || 1, ox = ((zs[i] - zs[i - 1]) / long) * halfWidthM, oz = (-(xs[i] - xs[i - 1]) / long) * halfWidthM
+      out.add([xs[i - 1] + ox, zs[i - 1] + oz, xs[i] + ox, zs[i] + oz, xs[i] - ox, zs[i] - oz, xs[i - 1] - ox, zs[i - 1] - oz])
+    }
+  }
 }
