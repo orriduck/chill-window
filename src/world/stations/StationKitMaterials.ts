@@ -6,6 +6,18 @@ import { GROUND_PBR_SPECS, getLoadedGroundPbr, groundSurfaceNodes, planarXzNorma
 import { Fn, abs, attribute, cameraPosition, color, dot, float, floor, fract, fwidth, instanceIndex, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, positionLocal, positionWorld, pow, screenCoordinate, sin, smoothstep, step, texture, time, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { getSharedTslNoiseTexture, tslFbm3 } from '../../core/tslNoise'
 import { INTERIOR_FACES, INTERIOR_VARIANTS, createFacadeInteriorAtlas } from './facadeInteriorAtlas'
+import {
+  CENTRE_CLEAR_M,
+  EU_MW_LANE_DIV_M,
+  EU_MW_LANE_W_M,
+  EU_MW_SHOULDER_M,
+  ONE_WAY_STREET_LANE_M,
+  TWO_WAY_LANE_PAIR_M,
+  US_DOUBLE_CENTRE_MAX_CLS,
+  US_DOUBLE_CENTRE_MIN_HALF_M,
+  US_MW_LANE_M,
+  US_MW_SHOULDER_M
+} from './roadMarkingRules'
 import { APARTMENT_VARIANTS, APARTMENT_MAX_LEVELS, FACADE_STYLES, ARCH_STYLE, EDGE_CONCRETE_CODE, EDGE_HEDGE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, PAD_EDGE_SPAN, RAIL_BED_CODE, RAIL_STEEL_CODE, ROAD_MARK_CODE, ROAD_ZEBRA_CODE } from './StationKitGeometry'
 import { yardGroundColor, yardGroundShare } from './yardGround'
 import { trainWindowSpillNode } from '../trainWindowSpill'
@@ -577,20 +589,33 @@ export function createStationKitMaterials(
   const isJunction = step(0.5, rTint.z).mul(isStreet)
   const aAbs = rAcross.abs()
   const major = step(cls, 4.5).mul(isStreet).mul(float(1).sub(isJunction))
-  const minLanes = mix(float(2), float(1), isOneway)
-  // A carriageway of a motorway has a hard shoulder outside its lanes.
+  const w = halfW.mul(2)
+  // A carriageway of a motorway has a hard shoulder outside its lanes (EU: 4 m shoulder; US separated: lanes * 3.5 + 1.0 m).
   const hardShoulder = step(cls, 0.5).mul(isStreet).mul(isOneway)
-  const lanes = mix(floor(halfW.mul(2).div(3.2)), floor(halfW.mul(2).sub(3).div(3.6)), hardShoulder).max(minLanes)
-  const laneW = mix(halfW.mul(2).div(lanes), float(3.75), hardShoulder)
+  const usMotorway = hardShoulder.mul(uDoubleCentre)
+  const euMotorway = hardShoulder.mul(float(1).sub(uDoubleCentre))
+  // Snap two-way streets to even lane counts (>= 2), eliminating odd 3-lane two-way ghosts on ~11 m primaries.
+  const twoWayLanes = floor(w.div(TWO_WAY_LANE_PAIR_M)).mul(2).max(2)
+  const oneWayStreetLanes = floor(w.div(ONE_WAY_STREET_LANE_M)).max(1)
+  const streetLanes = mix(twoWayLanes, oneWayStreetLanes, isOneway)
+  const euMwLanes = floor(w.sub(EU_MW_SHOULDER_M).div(EU_MW_LANE_DIV_M)).max(1)
+  const usMwLanes = floor(w.sub(US_MW_SHOULDER_M).div(US_MW_LANE_M).add(0.5)).max(1)
+  const mwLanes = mix(euMwLanes, usMwLanes, uDoubleCentre)
+  const lanes = mix(streetLanes, mwLanes, hardShoulder)
+  const usMwLaneW = w.sub(0.9).div(lanes).clamp(2.8, 3.75)
+  const laneW = mix(mix(w.div(lanes), float(EU_MW_LANE_W_M), euMotorway), usMwLaneW, usMotorway)
   const paved = laneW.mul(lanes).mul(0.5)
   const dLane = fract(rAcross.add(paved).div(laneW).add(0.5)).sub(0.5).abs().mul(laneW)
   const inner = step(aAbs, paved.sub(0.8))
   const singleCentre = step(aAbs, 0.08)
   const doubleCentreLine = step(aAbs.sub(0.095).abs(), 0.055)
-  const arterialTwoWay = step(cls, 2.5).mul(step(1.5, lanes)).mul(uDoubleCentre)
-  const centre = mix(singleCentre, doubleCentreLine, uDoubleCentre).mul(step(3.5, lanes).max(arterialTwoWay)).mul(float(1).sub(isOneway))
+  const arterialTwoWay = step(cls, US_DOUBLE_CENTRE_MAX_CLS).mul(step(US_DOUBLE_CENTRE_MIN_HALF_M, halfW)).mul(step(1.5, lanes)).mul(uDoubleCentre)
+  const hasCentre = step(3.5, lanes).max(arterialTwoWay).mul(float(1).sub(isOneway))
+  const centre = mix(singleCentre, doubleCentreLine, uDoubleCentre).mul(hasCentre)
+  // Suppress dashed lane bars inside the solid/double centerline band so no dash bleeds down the double-yellow gap.
+  const clearCentre = float(1).sub(hasCentre.mul(step(aAbs, CENTRE_CLEAR_M)))
   const dash = step(fract(rAlong.div(mix(uDashPitch, uMotorwayPitch, hardShoulder).max(1))), uDashDuty)
-  const laneLine = step(dLane, 0.07).mul(inner).mul(dash).max(centre)
+  const laneLine = step(dLane, 0.07).mul(inner).mul(clearCentre).mul(dash).max(centre)
   const edgeLine = step(aAbs.sub(mix(halfW.sub(0.45), paved, hardShoulder)).abs(), 0.07)
   const markLine = major.mul(laneLine.max(edgeLine))
   // Crosswalk stripes (rAlong <= 3.25 m) + optional stop line behind crosswalk (rAlong in [4.15, 4.70 m], encoded in rTint.z: 0.5 = approaching half, 1.0 = full oneway width).
@@ -642,7 +667,10 @@ export function createStationKitMaterials(
   const bikeLaneMask = step(9.5, cls).mul(isStreet).mul(float(1).sub(isTrack)).mul(0.8)
   const trackGravelW = mix(rut.max(step(aAbs, halfW.sub(0.35)).mul(0.62)), rut, isOneway)
   const paint = markLine.max(zebra).max(stopBar).mul(paintWear)
-  const lineCol = mix(uLaneColour, uCentreColour, step(aAbs, 0.19).mul(float(1).sub(isOneway)))
+  // Two-way centerlines use uCentreColour; US/CA one-way left edge lines (rAcross > 0) also use yellow uCentreColour per MUTCD.
+  const isCentreCol = step(aAbs, 0.19).mul(float(1).sub(isOneway))
+    .max(step(0.0, rAcross).mul(edgeLine).mul(isOneway).mul(uDoubleCentre))
+  const lineCol = mix(uLaneColour, uCentreColour, isCentreCol)
   const paintCol = mix(mix(lineCol, uLaneColour, stopBar), uZebraColour, zebra).mul(float(0.8).add(grit.mul(0.25)))
   const streetish = isStreet.max(isZebra)
   const isBed = step(RAIL_BED_CODE - 0.5, roadCode).mul(step(roadCode, RAIL_BED_CODE + 0.5))

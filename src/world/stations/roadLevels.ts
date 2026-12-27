@@ -73,11 +73,11 @@ interface Road { cls: number; oneway: boolean; bridge: boolean; half: number; pt
 interface Cover { road: Road; y: number; off: number; ua: number; ul: number }
 
 /**
- * Clamp abrupt LiDAR edge drops and unphysical bridge grade spikes while keeping shared road junctions flush.
- * Non-bridge endpoints remain strictly pinned so bridge-to-street joins stay continuous; bridge-only junctions
- * synchronize to the max incident elevation so under-bridge clearances never shrink.
+ * Clamp abrupt LiDAR edge drops and unphysical upward/downward grade spikes across bridge and approach segments
+ * while keeping shared road junctions flush. Non-bridge endpoints remain strictly pinned so bridge-to-street joins
+ * stay continuous; bridge-only junctions synchronize to the max incident elevation so under-bridge clearances never shrink.
  */
-function clampBridgeElevations(roads: Road[]): void {
+export function clampBridgeElevations(roads: Road[]): void {
   const endKey = (p: P3) => `${Math.round(p[0] * 5)},${Math.round(p[1] * 5)}`
   const endpointGroups = new Map<string, { road: Road; idx: number }[]>()
   for (const r of roads) {
@@ -89,9 +89,11 @@ function clampBridgeElevations(roads: Road[]): void {
       list.push({ road: r, idx })
     }
   }
+  const bridgeEndKeys = new Set<string>()
   // Equalize tiny (< 1.0 m) bridge-to-bridge endpoint mismatches (e.g. LiDAR edge-drop outliers at deck seams).
   const pinnedKeys = new Set<string>()
   for (const [k, list] of endpointGroups) {
+    if (list.some((e) => e.road.bridge)) bridgeEndKeys.add(k)
     if (list.some((e) => !e.road.bridge)) {
       pinnedKeys.add(k)
       continue
@@ -109,10 +111,35 @@ function clampBridgeElevations(roads: Road[]): void {
     }
   }
   const isPinned = (r: Road, i: number) => (i === 0 || i === r.pts.length - 1) && pinnedKeys.has(endKey(r.pts[i]))
+  const isBridgeOrApproach = (r: Road) =>
+    r.bridge || (r.pts.length >= 2 && (bridgeEndKeys.has(endKey(r.pts[0])) || bridgeEndKeys.has(endKey(r.pts[r.pts.length - 1]))))
+  const maxGradeOf = (r: Road) => (r.cls <= 1 ? 0.08 : r.cls <= 7 ? 0.10 : 0.14)
+
+  // First pass: clamp isolated single-vertex upward AND downward LiDAR spikes on all bridge & approach segments
+  // before directional sweeps so upward outliers get pulled down instead of lifting neighboring vertices.
+  for (let spikePass = 0; spikePass < 3; spikePass++) {
+    for (const r of roads) {
+      if (!isBridgeOrApproach(r) || r.pts.length < 3) continue
+      const maxGrade = maxGradeOf(r)
+      for (let i = 1; i + 1 < r.pts.length; i++) {
+        const dPrev = r.run[i] - r.run[i - 1]
+        const dNext = r.run[i + 1] - r.run[i]
+        if (dPrev <= 0.05 || dNext <= 0.05) continue
+        const yPrev = r.pts[i - 1][2], yNext = r.pts[i + 1][2], y = r.pts[i][2]
+        const maxPrev = maxGrade * dPrev, maxNext = maxGrade * dNext
+        if (y - yPrev > maxPrev && y - yNext > maxNext) {
+          r.pts[i][2] = Math.min(yPrev + maxPrev, yNext + maxNext)
+        } else if (yPrev - y > maxPrev && yNext - y > maxNext) {
+          r.pts[i][2] = Math.max(yPrev - maxPrev, yNext - maxNext)
+        }
+      }
+    }
+  }
+
   for (let pass = 0; pass < 4; pass++) {
     for (const r of roads) {
-      if (!r.bridge || r.pts.length < 3) continue
-      const maxGrade = r.cls <= 1 ? 0.14 : r.cls <= 7 ? 0.16 : 0.22
+      if (!isBridgeOrApproach(r) || r.pts.length < 3) continue
+      const maxGrade = maxGradeOf(r)
       for (let i = 1; i < r.pts.length; i++) {
         if (isPinned(r, i)) continue
         const span = r.run[i] - r.run[i - 1]
@@ -216,8 +243,9 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     // The surface.
     let last: [number, number] | null = null, base = 0
     r.pts.forEach(([a, l, y], i) => {
-      const [sa, sl] = r.side[i], tint: [number, number, number] = [Math.min(1, r.half / 16), r.oneway ? 1 : 0, 0]
-      const row = () => [1, -1].map((f) => { const [x, z] = world(a + sa * r.half * f, l + sl * r.half * f); return pushVert(acc, x, y + lift, z, 0, 1, 0, tint, ROAD_MARK_CODE + r.cls, r.half * f, r.run[i] - base) }) as [number, number]
+      const markHalf = Math.min(16, r.half)
+      const [sa, sl] = r.side[i], tint: [number, number, number] = [markHalf / 16, r.oneway ? 1 : 0, 0]
+      const row = () => [1, -1].map((f) => { const [x, z] = world(a + sa * r.half * f, l + sl * r.half * f); return pushVert(acc, x, y + lift, z, 0, 1, 0, tint, ROAD_MARK_CODE + r.cls, markHalf * f, r.run[i] - base) }) as [number, number]
       const v = row()
       if (last) {
         orientTri(acc, last[0], last[1], v[1], [0, 1, 0])
