@@ -9,7 +9,7 @@ import { buildGreatBridge } from './greatBridge'
 import { riverSpot, riversOfLine, type River } from '../rivers'
 import { riverGeometry } from '../water/riverMesh'
 import { waterGeometry, waterMesh } from '../water/waterMaterial'
-import { bedOfLine, buildTownRoad, buildTownRoadJunctions, decodeRoads, prepareRoadTileLayout, roadGround, roadRings, roadsBetween, type RoadData, type TownRoad, type TownRoads } from './legRoads'
+import { bedOfLine, buildTownRoad, buildTownRoadJunctions, decodeRoads, PORTAL_NEAR_M, prepareRoadTileLayout, roadGround, roadRings, roadsBetween, type RoadData, type TownRoad, type TownRoads } from './legRoads'
 import { HighwayFurnitureCollector } from './highwayFurniture'
 import { EuropeHighwayFurniture, SignAtlas } from './europeHighwayFurniture'
 import type { GradeSample } from './highwayGrade'
@@ -1083,11 +1083,12 @@ export class LegTowns {
       const have = new Set(contextRoads)
       for (const r of roadsBetween(this.roads, from - HIGHWAY_REACH_M, from + TILE_M + HIGHWAY_REACH_M)) if ((r.cls <= 1 || (r.cls === 5 && r.oneway)) && !have.has(r)) contextRoads.push(r)
     }
+    const mouthsAt = (this.roads.portals ?? []).filter(([past]) => past > from - HIGHWAY_REACH_M && past < from + TILE_M + HIGHWAY_REACH_M).map(([past, side]) => world(past, side))
     const layout = prepareRoadTileLayout(contextRoads, world, ground, tileCrossings, railY, tileDryM, excludePier, europe ? {
       cover: (x, z) => { const at = this.surface.evaluateWorldSurface(x, z) as { lateralM: number; tunnelFactor?: number; trackElev?: number }; return (at.tunnelFactor ?? 0) > 0.3 && Math.abs(at.lateralM) < 9.5 && at.trackElev !== undefined ? at.trackElev + OVER_BORE_M : -Infinity },
       water: (x, z) => { const r = river?.(x, z); return r && r.out < 0.5 ? r.y + OVER_RIVER_M : -Infinity },
       seen: this.gradeSeen,
-      portals: (this.roads.portals ?? []).filter(([past]) => past > from - HIGHWAY_REACH_M && past < from + TILE_M + HIGHWAY_REACH_M).map(([past, side]) => world(past, side))
+      portals: mouthsAt
     } : undefined)
     const levels = [...(this.roads.levels ?? []), ...this.crossings.filter((c) => c.kind === 'level').map((c) => c.points[c.mid].past)]
     const onBed = bedOfLine(this.surface, levels, baseS), offBed = (x: number, z: number) => { const y = ground(x, z); return onBed(x, z, y) ? -Infinity : y }
@@ -1112,7 +1113,7 @@ export class LegTowns {
       const skipLineBridge = this.landmarks.some(
         (lm) => lm.anchor === 'rail' && Math.abs(lm.lateralM) <= 5 && Math.abs(past - lm.past) <= lm.excludeAlongHalfM
       )
-      this.builder?.buildCrossing(streets, c, this.crossings, { world, railY, track2, ground, anchor, dryM: Math.max(dryM, lakeY(baseS + past)), steelBridges, electrified, skipLineBridge, stream: riverSpot(baseS + past, 0) ? undefined : stream, furniture, clearForPier: (x, z, deckY) => layout.clearForPier(null, x, z, deckY) })
+      this.builder?.buildCrossing(streets, c, this.crossings, { world, railY, track2, ground, anchor, dryM: Math.max(dryM, lakeY(baseS + past)), steelBridges, electrified, skipLineBridge, stream: riverSpot(baseS + past, 0) ? undefined : stream, furniture, clearForPier: (x, z, deckY) => layout.clearForPier(null, x, z, deckY) && !(europe && (river?.(x, z)?.out ?? 1) < 0.5), tunnelAt: (x, z) => mouthsAt.some((p) => Math.hypot(p.x - x, p.z - z) < PORTAL_NEAR_M) })
     }
     for (const m of this.mouths) {
       if (m.past < from || m.past >= from + TILE_M || (m.kind === 'stairs' && houses.some((h) => Math.hypot(h.past - m.past, h.lateralM - m.lat) < Math.max(h.lengthM, h.widthM) / 2 + STAIR_CLEAR_M))) continue

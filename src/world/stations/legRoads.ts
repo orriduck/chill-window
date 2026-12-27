@@ -175,6 +175,8 @@ const PIER_PITCH_M = 20
 const MEDIAN_CLEAR_M = 1.6
 /** A street that stays longer than this over its river lies beside it on the map. */
 const DECK_MAX_M = 260
+/** A road this near to a deck over the line goes on from it. */
+const DECK_JOIN_M = 14
 
 export interface RoadBridgeProfile {
   dists: number[]
@@ -293,22 +295,23 @@ export function prepareRoadTileLayout(
 ): RoadTileLayout {
   const seen = new Set<string>(), joints = new Set<string>(), pointKey = (p: TownRoad['points'][number]) => `${p[0]},${p[1]}`
   for (const road of roads) for (const key of new Set(road.points.map(pointKey))) (seen.has(key) ? joints : seen).add(key)
-  const crossingSegs: CrossingSeg[] = []
+  const crossingSegs: (CrossingSeg & { cls: number })[] = []
   const overCrossingSegs: CrossingSeg[] = []
-  const overBridgeSegs: (CrossingSeg & { cls: number })[] = []
+  const overBridgeSegs: (CrossingSeg & { cls: number })[] = [], overEnds: { x: number; z: number }[] = []
   if (crossings && railY) {
     for (const c of crossings) {
+      if (c.kind === 'over' && c.cls <= 5) overEnds.push(...[c.points[0], c.points[c.points.length - 1]].map((p) => world(p.past, p.lat)))
       for (let i = 1; i < c.points.length; i++) {
         const p0 = c.points[i - 1], p1 = c.points[i]
         const w0 = world(p0.past, p0.lat), w1 = world(p1.past, p1.lat)
-        const seg: CrossingSeg = {
-          ax: w0.x, az: w0.z, bx: w1.x, bz: w1.z,
+        const seg: CrossingSeg & { cls: number } = {
+          cls: c.cls, ax: w0.x, az: w0.z, bx: w1.x, bz: w1.z,
           yA: railY(p0.past) + p0.h, yB: railY(p1.past) + p1.h,
           halfM: c.halfM, water: c.kind === 'water'
         }
         if (c.kind === 'over') {
           if (c.cls <= 1) overCrossingSegs.push(seg)
-          if (c.cls <= 5) overBridgeSegs.push({ ...seg, cls: c.cls })
+          if (c.cls <= 5) overBridgeSegs.push(seg)
         } else {
           crossingSegs.push(seg)
         }
@@ -441,7 +444,7 @@ export function prepareRoadTileLayout(
 
     const matchOverCrossingY = (x: number, z: number, minCls: number): number | null => {
       if (overBridgeSegs.length === 0 || minCls > 5) return null
-      let bestD = 14.0, bestY: number | null = null
+      let bestD = DECK_JOIN_M, bestY: number | null = null
       for (const cs of overBridgeSegs) {
         if (Math.abs(cs.cls - minCls) > 1 && !(minCls <= 5 && cs.cls <= 1)) continue
         const dx = cs.bx - cs.ax, dz = cs.bz - cs.az, len2 = dx * dx + dz * dz
@@ -465,7 +468,9 @@ export function prepareRoadTileLayout(
       const g = ground(cl.x, cl.z)
       const isDry = Number.isFinite(g) && g > -1e5 && g >= dryM + 0.15
       if (isDry) clusterGround[ci] = g
-      const overY = matchOverCrossingY(cl.x, cl.z, minBridgeCls)
+      // A street that comes from the land and passes under the middle of a deck does not join it.
+      const joins = !hasLandArm || cl.arms.some((a) => a.info.road.bridge && a.info.road.cls === 5 && a.info.road.oneway) || overEnds.some((e) => Math.hypot(e.x - cl.x, e.z - cl.z) < DECK_JOIN_M)
+      const overY = joins ? matchOverCrossingY(cl.x, cl.z, minBridgeCls) : null
       if (overY !== null && (!isDry || overY > g + 0.6)) {
         pinned[ci] = 1
         overConn[ci] = 1
@@ -563,7 +568,7 @@ export function prepareRoadTileLayout(
           }
         }
       }
-      if (maxBoost > 0.05) {
+      if (maxBoost > 0.05 && !grade) {
         const halfRamp = Math.max(35, Math.min(70, totalLen * 0.5))
         for (let k = 1; k + 1 < ys.length; k++) {
           const off = Math.abs(dists[k] - boostCenter)
@@ -639,7 +644,7 @@ export function prepareRoadTileLayout(
 
   if (grade) {
     const ends = (crossings ?? []).filter((c) => c.kind !== 'water').flatMap((c) => [c.points[0], c.points[c.points.length - 1]].map((p) => world(p.past, p.lat)))
-    gradeHighways(infos, clusters.length, { ground, dryM, ends, ...grade }, bridges)
+    gradeHighways(infos, clusters.length, { ground, dryM, ends, unders: crossingSegs.filter((c) => !c.water), ...grade }, bridges)
   }
 
   // 2. Asymmetric median preservation (one-way) & collinear width-step tapers (all cls <= 1 motorways/trunks).
@@ -890,8 +895,8 @@ function dropCliffs(rows: (StreetRow | null)[]): void {
   }
 }
 
-/** Lifts a street off a slope until it lies nearly level across and climbs evenly. It never goes under the land. `held` are the places along it that keep their height. */
-function levelStreet(rows: readonly (StreetRow | null)[], held: readonly number[]): void {
+/** Lifts a street off a slope until it lies nearly level across and climbs evenly. It never goes under the land. `held` are the places along it that keep their height. With `climbs` it goes on into its climb to a bridge. */
+function levelStreet(rows: readonly (StreetRow | null)[], held: readonly number[], climbs: boolean): void {
   for (let a = 0; a < rows.length; a++) {
     if (!rows[a] || rows[a]!.deck !== null) continue
     let b = a
@@ -899,7 +904,7 @@ function levelStreet(rows: readonly (StreetRow | null)[], held: readonly number[
     const run = rows.slice(a, b + 1) as StreetRow[], level = run.map((r) => (r.left + r.right) / 2 + r.crown), even = [...level]
     for (let i = 1; i < run.length; i++) even[i] = Math.max(even[i], even[i - 1] - (run[i].along - run[i - 1].along) * STREET_GRADE)
     for (let i = run.length - 2; i >= 0; i--) even[i] = Math.max(even[i], even[i + 1] - (run[i + 1].along - run[i].along) * STREET_GRADE)
-    const stops = [...held, run[0].along, run[run.length - 1].along]
+    const stops = [...held, ...(climbs && rows[a - 1] ? [] : [run[0].along]), ...(climbs && rows[b + 1] ? [] : [run[run.length - 1].along])]
     const half = run.map((r) => Math.abs(r.left - r.right) / 2), flat = run.map((r) => ((r.halfL + r.halfR) * STREET_FALL) / 2)
     const notch = notches(run, level)
     const raise = run.map((r, i) => stops.some((d) => Math.abs(d - r.along) < 0.1) ? 0 : Math.min(Math.max(STREET_RAISE_M, Math.min(NOTCH_RAISE_M, notch[i])), Math.max(even[i] - level[i], half[i] - flat[i] - r.crown, (half[i] - flat[i]) / 2, 0)))
@@ -1128,9 +1133,10 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
       if (i > 0) d += Math.hypot(p.x - ends[i - 1].x, p.z - ends[i - 1].z)
       if (layout.isJoint(road.points[i])) held.push(d)
     })
-    levelStreet(samples, held)
+    levelStreet(samples, held, bridgeProfile?.fillM !== undefined)
   }
   if (road.cls >= CLIFF_CLASS) dropCliffs(samples)
+  ;(globalThis as any).__roadProbe?.(road, samples)
   let before: [number, number] | null = null
   const wantHw = Boolean(furniture && (road.cls <= 1 || (road.cls === 5 && road.oneway) || bridgeProfile))
   let hwRun: HighwayFurnitureSample[] = []
@@ -1901,7 +1907,7 @@ function emitAbutment(
   emitBox(acc, ring, lowG - 2.2 - anchor.y, deckY - 0.15 - anchor.y, PIER_COLOUR, EDGE_CONCRETE_CODE)
 }
 
-const PORTAL_NEAR_M = 5
+export const PORTAL_NEAR_M = 5
 const PORTAL_HIGH_M = 5.4
 const PORTAL_DEEP_M = 6
 /** Below the road the mouth goes down to the land, but no deeper than this: at the end of a deck it hangs in the rock. */
@@ -1912,7 +1918,7 @@ const PORTAL_WALL_M = 1.1
 const PORTAL_DARK = rgb(0x101112)
 
 /** The concrete mouth of a motorway tunnel at a road sample. `into` is the way into the hill along the road. */
-function emitPortal(acc: Acc, s: { x: number; z: number; ux: number; uz: number; lx: number; lz: number; halfL: number; halfR: number; left: number; right: number }, into: -1 | 1, ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }): void {
+export function emitPortal(acc: Acc, s: { x: number; z: number; ux: number; uz: number; lx: number; lz: number; halfL: number; halfR: number; left: number; right: number }, into: -1 | 1, ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }): void {
   const at = (along: number, off: number) => ({ x: s.x + s.ux * along * into + s.lx * off, z: s.z + s.uz * along * into + s.lz * off })
   const left = s.halfL + 0.7, right = -s.halfR - 0.7, road = Math.max(s.left, s.right) - anchor.y
   const land = [at(-1, left + 1), at(-1, right - 1), at(PORTAL_DEEP_M, left), at(PORTAL_DEEP_M, right)].map((p) => ground(p.x, p.z)).filter(Number.isFinite)

@@ -1,5 +1,6 @@
 import { BED_LEFT_M, BED_RIGHT_M, crossingAt, crossingSkew, openingOf, PATH_CLS, WATER_DEPTH_M, type Crossing, type TunnelMouth } from '../crossings'
 import { EDGE_CONCRETE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, ROAD_LIFT_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
+import { emitPortal } from './legRoads'
 import type { HighwayFurnitureCollector, HighwayFurnitureSample } from './highwayFurniture'
 
 /** What a crossing needs to know about its place. Heights are world heights, `x` and `z` are metres from `anchor`. */
@@ -24,6 +25,8 @@ export interface CrossingPlace {
   furniture?: HighwayFurnitureCollector
   /** Optional check that a bridge pier at world `(x, z)` does not block a lower street or parallel highway. */
   clearForPier?: (x: number, z: number, deckY: number) => boolean
+  /** Mouth of a mapped tunnel at world `(x, z)`. */
+  tunnelAt?: (x: number, z: number) => boolean
 }
 
 type Vec3 = [number, number, number]
@@ -37,6 +40,9 @@ const BLEND_M = 8
 const KERB_M = 0.28
 const RAIL_TOP_M = 1.1
 const PIER_PITCH_M = 21
+/** Columns under a motorway: half their side, and from the edge of the deck to their middle. */
+const COLUMN_HALF_M = 0.65
+const COLUMN_IN_M = 1.9
 /** Below this sine of the angle to the line a pier does not get longer. */
 const MIN_SINE = 0.35
 /** From the middle of a track to the middle of an abutment: nothing can stand nearer. */
@@ -494,7 +500,22 @@ function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], list: readonly
     const ring = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([u, v]) => at.world(mid + u * long, s.lat + v * half))
     return { ring: ring.map((p) => ({ x: p.x - at.anchor.x, z: p.z - at.anchor.z })), foot: Math.min(...[...ring, o].map((p) => at.ground(p.x, p.z) - at.anchor.y).filter(Number.isFinite)) }
   }
-  for (const r of piers) {
+  const onColumns = at.furniture?.style === 'eu' && !own && !isPath && wide > COLUMN_IN_M + 1
+  /** Two columns across the street. */
+  const columns = (s: Sample) => [1, -1].map((f) => {
+    const off = shift + f * (wide - COLUMN_IN_M), x = s.x + s.uz * off, z = s.z - s.ux * off
+    const ring = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([u, v]) => ({ x: x + (s.ux * u + s.uz * v) * COLUMN_HALF_M, z: z + (s.uz * u - s.ux * v) * COLUMN_HALF_M }))
+    return { ring, lat: s.lat + s.sideLat * off, foot: Math.min(...ring.map((p) => at.ground(p.x + at.anchor.x, p.z + at.anchor.z) - at.anchor.y).filter(Number.isFinite)) }
+  })
+  if (onColumns) for (const r of piers) for (const nudge of [0, 3, -3, 6, -6, 9, -9]) {
+    const rr = r + nudge
+    if (rr < r0 + 4 || rr > r1 - 4) continue
+    const s = sampleAt(line, rr), pair = columns(s)
+    if (pair.some(({ lat, ring, foot }) => inside(lat) || !Number.isFinite(foot) || top(s) - depth - foot < 1.5 || (at.clearForPier && !ring.every((p) => at.clearForPier!(p.x + at.anchor.x, p.z + at.anchor.z, top(s) + at.anchor.y))))) continue
+    for (const { ring, foot } of pair) block(acc, ring, foot - 1, top(s) - depth + 0.3, CONCRETE, EDGE_CONCRETE_CODE)
+    break
+  }
+  for (const r of onColumns ? [] : piers) {
     let chosen: { s: Sample; ring: { x: number; z: number }[]; foot: number } | null = null
     const nudges = own ? [0] : [0, 7, -7, 12, -12]
     for (const nudge of nudges) {
@@ -515,6 +536,10 @@ function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], list: readonly
     }
     if (!chosen) continue
     block(acc, chosen.ring, chosen.foot - 1, top(chosen.s) - depth + 0.3, CONCRETE, EDGE_CONCRETE_CODE)
+  }
+  if (c.cls <= 1) for (const [end, s] of [all[0], all[all.length - 1]].entries()) {
+    const x = s.x + at.anchor.x, z = s.z + at.anchor.z, y = top(s) + at.anchor.y
+    if (at.tunnelAt?.(x, z)) emitPortal(acc, { ...s, x, z, lx: s.uz, lz: -s.ux, halfL: edge[0].out, halfR: edge[1].out, left: y, right: y }, end ? 1 : -1, at.ground, at.anchor)
   }
   for (const [end, s] of [line[0], line[line.length - 1]].entries()) {
     if (!c.stairs[end]) {

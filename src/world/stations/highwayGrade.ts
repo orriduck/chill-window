@@ -32,6 +32,8 @@ export interface GradeLand {
   portals?: readonly { x: number; z: number }[]
   /** Ends of the streets of crossings.ts. They lie on the land. */
   ends: readonly { x: number; z: number }[]
+  /** Pieces of the ways that go under the line, with their height at both ends. */
+  unders?: readonly { ax: number; az: number; bx: number; bz: number; yA: number; yB: number; halfM: number; cls: number }[]
   /** The land under each road, from tile to tile. */
   seen: WeakMap<TownRoad, GradeSample[]>
 }
@@ -59,15 +61,24 @@ const OPENING_M = 30
 /** From the asphalt of one road to that of the road over it. */
 const OVER_ROAD_M = 5.4
 const OVER_WET_M = 0.6
+/** The same over a path and over a street that go on under the line, and how far their cutting reaches beside them. */
+const OVER_PATH_M = 3
+const OVER_STREET_M = 4.6
+const PATH_CLASS = 9
+const CUTTING_M = 5
 /** Over higher ground the road stands on a viaduct, over lower ground on a wall. */
 export const VIADUCT_FROM_M = 4.2
 const BRIDGE_FROM_M = 0.45
 const PIN_REACH_M = 6
 const SWEEPS = 60
 const LINK_GAP_M = 2
+/** The median of a motorway. */
+const MEDIAN_GAP_M = 4
+const PARALLEL = 0.94
 /** On a steep slope one carriageway stands over the other. */
 const LINK_FALL_M = 3.5
 const LINK_CELL_M = 26
+const FAIR_ROUNDS = 40
 
 const isMain = (r: TownRoad) => r.cls <= 1
 const isRamp = (r: TownRoad) => r.cls === 5 && r.oneway
@@ -124,14 +135,16 @@ type Link = readonly [number, number, number, number]
 function sideBySide(net: readonly Strand[], crossing: ReadonlySet<string>): Link[] {
   const cells = new Map<string, [number, number][]>(), out: Link[] = [], cell = (v: number) => Math.floor(v / LINK_CELL_M)
   net.forEach(({ s }, k) => s.forEach((q, i) => { const key = `${cell(q.x)},${cell(q.z)}`, l = cells.get(key); if (l) l.push([k, i]); else cells.set(key, [[k, i]]) }))
+  const way = net.map(({ s }) => s.map((_, i) => { const a = s[Math.max(0, i - 1)], b = s[Math.min(s.length - 1, i + 1)], n = Math.hypot(b.x - a.x, b.z - a.z) || 1; return { x: (b.x - a.x) / n, z: (b.z - a.z) / n } }))
   net.forEach(({ r, s }, k) => s.forEach((q, i) => {
-    const best = new Map<number, [number, number]>()
+    const best = new Map<number, [number, number]>(), u = way[k][i]
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [o, j] of cells.get(`${cell(q.x) + a},${cell(q.z) + b}`) ?? []) {
       if (o <= k || crossing.has(`${k},${o}`)) continue
-      const p = net[o].s[j]
+      const p = net[o].s[j], v = way[o][j]
       if (!q.free && !p.free && Math.abs(p.g - q.g) > LINK_FALL_M) continue
-      const d = Math.hypot(p.x - q.x, p.z - q.z)
-      if (d < r.road.halfM + net[o].r.road.halfM + LINK_GAP_M && d < (best.get(o)?.[1] ?? Infinity)) best.set(o, [j, d])
+      const dx = p.x - q.x, dz = p.z - q.z, ahead = Math.abs(dx * u.x + dz * u.z), gap = Math.abs(dx * u.z - dz * u.x) - r.road.halfM - net[o].r.road.halfM
+      const pair = isMain(r.road) && isMain(net[o].r.road) && Math.abs(u.x * v.x + u.z * v.z) > PARALLEL
+      if (ahead <= SAMPLE_M / 2 + 0.5 && gap < (pair ? MEDIAN_GAP_M : LINK_GAP_M) && ahead < (best.get(o)?.[1] ?? Infinity)) best.set(o, [j, ahead])
     }
     for (const [o, [j]] of best) out.push([k, i, o, j])
   }))
@@ -185,6 +198,12 @@ export function gradeHighways(roads: readonly GradeRoad[], joints: number, land:
     for (const h of hit(over, under)) lifted.push({ over, under, ...h })
   }
 
+  const spans: { over: GradeRoad; da: number; y: number; halfM: number }[] = []
+  for (const u of land.unders ?? []) {
+    const way: GradeRoad = { road: { cls: u.cls, oneway: false, halfM: u.halfM, points: [], from: 0, to: 0 }, pts: [{ x: u.ax, z: u.az }, { x: u.bx, z: u.bz }], dists: [0, 1], totalLen: 1, startCl: -1, endCl: -1, minX: Math.min(u.ax, u.bx), maxX: Math.max(u.ax, u.bx), minZ: Math.min(u.az, u.bz), maxZ: Math.max(u.az, u.bz) }
+    for (const over of roads) if (over.road.bridge) for (const h of hit(over, way)) spans.push({ over, da: h.da, y: u.yA + (u.yB - u.yA) * h.db + (u.cls >= PATH_CLASS ? OVER_PATH_M : OVER_STREET_M), halfM: u.halfM + CUTTING_M })
+  }
+
   const crossing = new Set<string>()
   net.forEach((a, k) => net.forEach((b, o) => {
     if (o <= k || [a.r.startCl, a.r.endCl].some((c) => c === b.r.startCl || c === b.r.endCl)) return
@@ -208,6 +227,7 @@ export function gradeHighways(roads: readonly GradeRoad[], joints: number, land:
         const k = net.findIndex((n) => n.r === l.under), y = k >= 0 && ys[k] ? heightAt(net[k].s, ys[k], l.db) : land.ground(l.x, l.z)
         if (Number.isFinite(y)) s.forEach((q, i) => { if (Math.abs(q.d - l.da) < Math.max(SAMPLE_M, l.under.road.halfM + 2)) need[i] = Math.max(need[i], y + OVER_ROAD_M) })
       }
+      for (const u of spans) if (u.over === r) s.forEach((q, i) => { if (Math.abs(q.d - u.da) < Math.max(SAMPLE_M, u.halfM)) need[i] = Math.max(need[i], u.y) })
       return need
     })
     const holds = net.map(({ s }) => s.map((q) => !q.free))
@@ -225,7 +245,8 @@ export function gradeHighways(roads: readonly GradeRoad[], joints: number, land:
       const joint = new Float64Array(joints).fill(-Infinity)
       ys = net.map(({ s }, k) => Float64Array.from(s, (q, i) => {
         const even = Number.isFinite(high[k][i]) && Number.isFinite(low[k][i]) ? (high[k][i] + low[k][i]) / 2 : q.g
-        return Math.max(even, floor[k][i], q.free && !net[k].r.road.bridge ? q.g : -Infinity)
+        // A bridge that the map draws along a slope rests on it.
+        return Math.max(even, floor[k][i], q.free && (!net[k].r.road.bridge || q.g - even < spurOf[k][i]) ? q.g : -Infinity)
       }))
       const even = ys.map((y) => y.slice())
       if (pass === 0) {
@@ -240,7 +261,15 @@ export function gradeHighways(roads: readonly GradeRoad[], joints: number, land:
       }
       if (pass < 5) {
         let spurs = 0
-        net.forEach(({ s }, k) => s.forEach((q, i) => { if (holds[k][i] && q.g - even[k][i] > spurOf[k][i] && land.cover(q.x, q.z) === -Infinity) { holds[k][i] = false; tunnel[k][i] = true; spurs++ } }))
+        const spur = (k: number, i: number) => net[k].s[i].g - even[k][i] > spurOf[k][i]
+        // The upper carriageway on a slope stands in the open while the lower one does.
+        const beside = new Set(links.flatMap(([k, i, o, j]) => (spur(k, i) === spur(o, j) ? [] : [`${k},${i}`, `${o},${j}`])))
+        net.forEach(({ s }, k) => s.forEach((q, i) => {
+          if (!holds[k][i] || !spur(k, i) || land.cover(q.x, q.z) > -Infinity || (q.g - even[k][i] < SPUR_M && beside.has(`${k},${i}`))) return
+          holds[k][i] = false
+          tunnel[k][i] = true
+          spurs++
+        }))
         if (spurs) continue
       }
       // The land may not stand over the road: it goes up to it, but for the spurs.
@@ -254,6 +283,8 @@ export function gradeHighways(roads: readonly GradeRoad[], joints: number, land:
     spread(net.map((n) => ({ ...n, grade: PIN_GRADE, hill: undefined })), top, cap, -1, links)
     net.forEach(({ s }, k) => s.forEach((q, i) => { ys[k][i] = Math.max(Math.min(ys[k][i], top[k][i]), holds[k][i] ? q.g : -Infinity) }))
   }
+
+  fair()
 
   // A bridge that ends at a mapped mouth goes into the hill as soon as the land stands over it.
   net.forEach(({ r, s }, k) => s.forEach((q, i) => { if (r.road.bridge && spurOf[k][i] === PORTAL_SPUR_M && q.g - ys[k][i] > PORTAL_SPUR_M) tunnel[k][i] = true }))
@@ -288,6 +319,36 @@ export function gradeHighways(roads: readonly GradeRoad[], joints: number, land:
     if (!p) continue
     p.startBridgeConn = arms[r.startCl].some((o) => o !== r && inAir(o, r.startCl))
     p.endBridgeConn = arms[r.endCl].some((o) => o !== r && inAir(o, r.endCl))
+  }
+
+  /** Takes the kinks out of the heights: the road bends up and down as slowly as the land under it lets it. */
+  function fair(): void {
+    const low = net.map(({ r, s }, k) => s.map((q, i) => {
+      const over = lifted.some((l) => l.over === r && Math.abs(q.d - l.da) < Math.max(SAMPLE_M, l.under.road.halfM + 2)) || spans.some((u) => u.over === r && Math.abs(q.d - u.da) < Math.max(SAMPLE_M, u.halfM))
+      const under = over ? ys[k][i] : -Infinity
+      return tunnel[k][i] ? under : Math.max(under, Math.min(ys[k][i], q.g))
+    }))
+    const ends: [number, number, number][][] = Array.from({ length: joints }, () => [])
+    net.forEach(({ r, s }, k) => { ends[r.startCl].push([k, 0, 1]); ends[r.endCl].push([k, s.length - 1, s.length - 2]) })
+    for (let round = 0; round < FAIR_ROUNDS; round++) {
+      net.forEach(({ s }, k) => {
+        const y = ys[k]
+        for (let i = 1; i + 1 < s.length; i++) {
+          const a = s[i].d - s[i - 1].d, b = s[i + 1].d - s[i].d
+          y[i] = Math.max(low[k][i], (y[i] + (y[i - 1] * b + y[i + 1] * a) / Math.max(1e-4, a + b)) / 2)
+        }
+      })
+      ends.forEach((at, c) => {
+        if (at.length < 2 || pins.has(c)) return
+        const y = Math.max(...at.map(([k, i]) => low[k][i]), at.reduce((sum, [k, i, next]) => sum + (ys[k][i] + ys[k][next]) / 2, 0) / at.length)
+        for (const [k, i] of at) ys[k][i] = y
+      })
+      for (const [k, i, o, j] of links) {
+        const y = (ys[k][i] + ys[o][j]) / 2
+        ys[k][i] = Math.max(low[k][i], y)
+        ys[o][j] = Math.max(low[o][j], y)
+      }
+    }
   }
 
   /** A tunnel that lies just under the land all the way is no tunnel: the road goes over that land. */
@@ -329,6 +390,7 @@ export function gradeHighways(roads: readonly GradeRoad[], joints: number, land:
       const half = l.under.road.halfM + 1
       for (const d of [Math.max(0, l.da - half), Math.min(l.over.totalLen, l.da + half)]) { ask(l.over, d, y); climb(l.over, d, y) }
     }
+    for (const u of spans) if (!main.has(u.over)) for (const d of [Math.max(0, u.da - u.halfM), u.da, Math.min(u.over.totalLen, u.da + u.halfM)]) { ask(u.over, d, u.y); climb(u.over, d, u.y) }
     for (let c = 0; c < joints; c++) if (joint[c] > -Infinity && arms[c].some((o) => !main.has(o)) && !pins.has(c)) raise(c, joint[c])
     const reached = new Set<GradeRoad>(need.keys())
     for (let n = 0; work.length && n < 4000; n++) {
@@ -351,7 +413,8 @@ export function gradeHighways(roads: readonly GradeRoad[], joints: number, land:
         any = true
         return y
       })
-      if (any) put(r, s, out)
+      // The first sample on the land is the foot of the climb.
+      if (any) put(r, s, out.map((y, i) => y ?? (out[i - 1] != null || out[i + 1] != null ? s[i].g : null)))
     }
   }
 }
