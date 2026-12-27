@@ -9,7 +9,7 @@ description: Standardized 20 km x 5 km corridor segment refinement workflow for 
 
 Standardizes corridor polish into deterministic **20 km × 5 km** work units so Swarm workers can refine all open routes in parallel without file collisions, missed boundary seams, or regressions.
 
-> **Pass-1 Single-Shot Gate (v3):** Every new station and open-line PR must pass `node tools/station-refs/verifyPass1.mjs --leg <west>-<east> --strict` and the [Pass-1 Single-Shot Flow + 4-Quadrant Full-Frame Visual Gate](../area-design/SKILL.md#pass-1-single-shot-flow--4-quadrant-full-frame-visual-gate-v3) during Round 2. This full `20 km × 5 km` refinement workflow stays unchanged in scope, rigor, and steps so each pass concentrates on deep visual polish, photo fidelity, micro-transitions, and edge cases.
+> **Pass-1 Single-Shot Gate (v3):** Every new station and open-line PR must pass `node tools/station-refs/runLeg.mjs <west>-<east>` and the [Pass-1 Single-Shot Flow + 4-Quadrant Full-Frame Visual Gate](../area-design/SKILL.md#pass-1-single-shot-flow--4-quadrant-full-frame-visual-gate-v3) during Round 2. This full `20 km × 5 km` refinement workflow stays unchanged in scope, rigor, and steps so each pass concentrates on deep visual polish, photo fidelity, micro-transitions, and edge cases.
 
 ## 1. Segment Spec, Architecture & File Map
 
@@ -72,12 +72,9 @@ node tools/station-refs/planSegments.mjs --priority P1 --format md
 node tools/station-refs/planSegments.mjs --line erie-buffalo --format json
 python3 tools/station-refs/workflows/corridor_20x5_workflow.py --priority P1 --dry-run
 
-# 2. Fast non-GPU Pass-1 gate + 6-lens segment verifier + open-line inspector (±0.5 km overlap)
-node tools/station-refs/verifyPass1.mjs --leg <line> --strict
+# 2. All checks without a GPU, each fault graded P0 / P1 / P2, before and after; then the 6-lens segment verifier
+node tools/station-refs/runLeg.mjs <line> --from <inspectFromKm> --to <inspectToKm> --base origin/main
 node tools/station-refs/verifySegment.mjs --segment <segmentId>
-node tools/station-refs/suspects.mjs --line <fromStation> --from <inspectFromKm> --to <inspectToKm> --reach 600 --json /tmp/seg-before.json
-# ... apply fixes & rebuild ...
-node tools/station-refs/suspects.mjs --line <fromStation> --from <inspectFromKm> --to <inspectToKm> --reach 600 --json /tmp/seg-after.json
 
 # 2b. Bake the map data of the whole leg after a change of tools/station-refs/lines/<line>.json (needs osmium and uv)
 #     PROFILE: the survey on branch data/global-rail-network (Git LFS), or the output of openline.py. REGION: a Geofabrik extract.
@@ -100,12 +97,7 @@ npm run check:budgets && npm run check:skills && npm run docs:check && npm run t
 npm run test:areas
 ```
 
-**Screenshot & 4-Quadrant Full-Frame Visual Gate:**
-- Run `node tools/station-refs/verifyPass1.mjs --leg <line> --strict` first so config flags, hero GLB material bindings, station bearings, bidirectional urban tunnel covers, DEM voids, lazy imports, and windowed suspects (`0–5 km`, last `5 km`, landmark `±1 km`) are verified in code.
-- Capture **departure 2-min (`0..+2.5 km`)**, **arrival 2-min (`-2.5..0 km`)**, and **every landmark bridge (`±1 km`)** across `13:00` midday, `18:36` golden hour (`--hour 18.6` / `17.8`), `21:18` dusk/night, and seated `WINDOW` view with `0` console/page errors, always waiting for `kit.reveal >= 0.99`.
-- **Mandatory dual angles for complex interchanges / bridgeheads:** for every complex interchange, traffic circle, or bridge approach touched, capture BOTH **(a) a bird's-eye top-down overview** showing how all ramps/decks connect AND **(b) a tight road-level close-up**, in addition to **moving `INTERIOR` / seated `WINDOW` progression** (never exterior stills alone) through dep/arr 2-min windows, landmark bridges, and `cls <= 1` highway crossings.
-- Save all imagery strictly under `/tmp/<task>/` (never `brain/` or git). Scan **all 4 quadrants + frame edges** (never the center hero alone) with **no "better than before" PASS**: improvement over a prior screenshot never passes review. Any visible **stub road plunging into a wall, kinked/floating guardrail, colliding/stacked masonry retaining walls, hollow tented deck, unnatural roller-coaster hump**, broken/cut-off street, floating slab/pier, water/track clipping, or stretched UV anywhere in frame is an automatic **FAIL**, even if pre-existing or `suspects` counts dropped — **never mark `PASS (non-blocking)`**.
-- Report exact before/after inspector counts, `verifyPass1.mjs` readiness table, and visual findings directly in chat and the PR body.
+**Pictures:** the [visual gate of `area-design`](../area-design/SKILL.md#pass-1-single-shot-flow--4-quadrant-full-frame-visual-gate-v3) holds here too. Report the table of levels from `runLeg.mjs` and what you saw in chat and in the PR body.
 
 ## 5. Gotchas & Pitfalls
 

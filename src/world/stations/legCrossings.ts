@@ -1,6 +1,6 @@
 import { BED_LEFT_M, BED_RIGHT_M, crossingAt, crossingSkew, openingOf, PATH_CLS, WATER_DEPTH_M, type Crossing, type TunnelMouth } from '../crossings'
+import { STREET_WALL_FOOT_M, STREET_WALL_FROM_M, emitPortal, levelStreet, streetWall, type StreetRow } from './legRoads'
 import { EDGE_CONCRETE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, ROAD_LIFT_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
-import { emitPortal } from './legRoads'
 import type { HighwayFurnitureCollector, HighwayFurnitureSample } from './highwayFurniture'
 
 /** What a crossing needs to know about its place. Heights are world heights, `x` and `z` are metres from `anchor`. */
@@ -27,6 +27,8 @@ export interface CrossingPlace {
   clearForPier?: (x: number, z: number, deckY: number) => boolean
   /** Mouth of a mapped tunnel at world `(x, z)`. */
   tunnelAt?: (x: number, z: number) => boolean
+  /** Heights of the places where other streets meet this one, in metres along it. */
+  joints?: readonly { run: number; y: number }[]
 }
 
 type Vec3 = [number, number, number]
@@ -214,11 +216,11 @@ function filterRuns(line: readonly Sample[], keep: (s: Sample) => boolean): Samp
   return runs
 }
 
+interface PavedRow extends StreetRow { s: Sample; /** How much of its height comes from the crossing and not from the land. */ own: number; lg: number; rg: number }
+
 /** The street itself: at its own height on a bridge, under one and on the tracks, elsewhere on the land. */
-function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readonly Crossing[], at: CrossingPlace): void {
+function layCrossing(c: Crossing, line: readonly Sample[], at: CrossingPlace): { rows: (PavedRow | null)[]; ends: number[][] } {
   const [r0, r1] = [c.points[c.lo].run, c.points[c.hi].run], lift = surfaceLift(c), { anchor } = at
-  const isPath = c.cls >= PATH_CLS, code = isPath ? SURF_PLAIN : ROAD_MARK_CODE + c.cls
-  const plain = (s: Sample) => c.kind === 'level' && s.lat > -6 && s.lat < at.track2(s.past) + 6
   const ends = c.kind === 'over' ? [1, -1].map((f) => deckEnds(c, line, f)) : [[r0, r1], [r0, r1]]
   const ramps = ends.map(([a, b]) => [overbridgeRampM(c, line, a, -1, at), overbridgeRampM(c, line, b, 1, at)] as const)
   const inPanel = (s: Sample) => c.kind === 'level' && s.lat > -PANEL_SIDE_M + 0.15 && s.lat < at.track2(s.past) + PANEL_SIDE_M - 0.15
@@ -248,13 +250,9 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
     if (run > b) return smoothstep(1 - Math.min(1, (run - b) / rampHi))
     return 1
   }
-  let before: [number, number] | null = null
-  let prevEdge: { lx: number; lz: number; ly: number; lg: number; rx: number; rz: number; ry: number; rg: number; run: number; ownL: number; ownR: number } | null = null
-  const hwSamples: HighwayFurnitureSample[] = []
-  const wantHw = Boolean(at.furniture && c.kind === 'over' && (c.cls <= 1 || (c.cls === 5 && c.oneway)))
-  for (const s of pts) {
+  const rows = pts.map((s): PavedRow | null => {
     const [ownL, ownR] = ends.map((e, i) => weightAt(s.run, e, ramps[i])), px = s.uz * c.halfM, pz = -s.ux * c.halfM
-    if (inPanel(s)) { before = null; prevEdge = null; continue }
+    if (inPanel(s)) return null
     const deckY = s.rail + s.h + lift
     let left = deckY, right = deckY
     let lg = -Infinity, rg = -Infinity
@@ -263,7 +261,7 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
     const wx = s.x + anchor.x, wz = s.z + anchor.z
     if (own < 1) {
       const lRaw = at.ground(wx + px, wz + pz), rRaw = at.ground(wx - px, wz - pz), mid = at.ground(wx, wz)
-      if (mid < at.dryM || Math.min(lRaw, rRaw) === -Infinity) { before = null; prevEdge = null; continue }
+      if (mid < at.dryM || Math.min(lRaw, rRaw) === -Infinity) return null
       lg = lRaw - anchor.y
       rg = rRaw - anchor.y
       if (c.kind === 'over') {
@@ -306,6 +304,35 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
         }
       }
     }
+    return { s, along: s.run, halfL: c.halfM, halfR: c.halfM, left, right, crown: 0, deck: null, own, lg, rg }
+  })
+  if (c.kind !== 'over') {
+    const nearest = (run: number) => rows.reduce<PavedRow | null>((m, r) => (r && (!m || Math.abs(r.along - run) < Math.abs(m.along - run)) ? r : m), null)
+    const joints = (at.joints ?? []).flatMap(({ run, y }) => { const r = nearest(run); return r && r.own < 1 && Math.abs(r.along - run) < STEP_M ? [{ along: r.along, y: y + lift - anchor.y }] : [] })
+    levelStreet(rows, [...rows.flatMap((r) => (r && r.own >= 1 ? [{ along: r.along, y: null }] : [])), ...joints])
+  }
+  return { rows, ends }
+}
+
+/** The middle of the street of a crossing as it is drawn, in world metres. */
+export function crossingHeights(c: Crossing, at: CrossingPlace): ({ x: number; z: number; y: number } | null)[] {
+  const line = sampleStreet(c, at)
+  if (c.kind === 'over') holdDeckHeight(c, line)
+  return layCrossing(c, line, at).rows.map((r) => r && { x: r.s.x + at.anchor.x, z: r.s.z + at.anchor.z, y: (r.left + r.right) / 2 - surfaceLift(c) + at.anchor.y })
+}
+
+function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readonly Crossing[], at: CrossingPlace): void {
+  const lift = surfaceLift(c), { rows, ends } = layCrossing(c, line, at)
+  const isPath = c.cls >= PATH_CLS, code = isPath ? SURF_PLAIN : ROAD_MARK_CODE + c.cls
+  const plain = (s: Sample) => c.kind === 'level' && s.lat > -6 && s.lat < at.track2(s.past) + 6
+  let before: [number, number] | null = null
+  let prevEdge: { lx: number; lz: number; ly: number; lg: number; rx: number; rz: number; ry: number; rg: number; run: number; ownL: number; ownR: number } | null = null
+  const hwSamples: HighwayFurnitureSample[] = []
+  const wantHw = Boolean(at.furniture && c.kind === 'over' && (c.cls <= 1 || (c.cls === 5 && c.oneway)))
+  for (const r of rows) {
+    if (!r) { before = null; prevEdge = null; continue }
+    const { s, own, lg, rg } = r, px = s.uz * c.halfM, pz = -s.ux * c.halfM
+    let { left, right } = r
     if (c.kind === 'level') {
       const t2 = at.track2(s.past)
       const onApron = s.lat > -PANEL_SIDE_M - 0.5 && s.lat < t2 + PANEL_SIDE_M + 0.5
@@ -329,6 +356,12 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
           rampRetainingWall(acc, [s.x - px, s.z - pz], [prevEdge.rx, prevEdge.rz], right, prevEdge.ry, rg, prevEdge.rg, -s.uz, s.ux, s.run, prevEdge.run)
         }
       }
+    }
+    if (before && prevEdge && c.kind !== 'over' && !isPath && own < 1 && prevEdge.ownL < 1) for (const k of [0, 1] as const) {
+      const [y0, y1, g0, g1] = k ? [prevEdge.ry, right, prevEdge.rg, rg] : [prevEdge.ly, left, prevEdge.lg, lg], sign = k ? -1 : 1
+      if (Math.max(y0 - g0, y1 - g1) - lift < STREET_WALL_FROM_M) continue
+      const p = k ? [prevEdge.rx, y0, prevEdge.rz] : [prevEdge.lx, y0, prevEdge.lz], q = k ? [s.x - px, y1, s.z - pz] : [s.x + px, y1, s.z + pz]
+      streetWall(acc, p, q, g0 - STREET_WALL_FOOT_M, g1 - STREET_WALL_FOOT_M, prevEdge.run, s.run, s.uz * sign, -s.ux * sign)
     }
     if (wantHw) {
       const elevated = own >= 0.98

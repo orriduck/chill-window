@@ -82,8 +82,8 @@ describe('real towns beside the line Boston–Portland', () => {
     })
     expect(heights.length).toBeGreaterThan(20)
     expect(Math.min(...heights)).toBeGreaterThan(0.1)
-    // River-bank approach road near the Comeau Bridge sits up to ~2.1 m above the sloped bank.
-    expect(Math.max(...heights)).toBeLessThan(2.2)
+    // On a slope the outer edge of a level street stands on a wall.
+    expect(Math.max(...heights)).toBeLessThan(3.5)
     expect(houses.length).toBeGreaterThan(100)
     expect(vertices / houses.length).toBeGreaterThan(24)
     towns.dispose()

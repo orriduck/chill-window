@@ -43,18 +43,24 @@ flowchart LR
 | Trains, outside and inside | [`rolling-stock-craft`](../rolling-stock-craft/SKILL.md) |
 | Score of a finished area or of a train | [`landscape-acceptance`](../landscape-acceptance/SKILL.md), [`train-acceptance`](../train-acceptance/SKILL.md) |
 
-## The inspector runs in every round
+## One command runs in every round
 
-`node tools/station-refs/suspects.mjs --line <first station of the leg>` builds an open leg with the code of the game, measures it and lists the faults, the worst first. No browser, no build, 5 to 20 s for a leg, about 50 s for all. It decides what you fix next, and if a PR is ready. Commands, kinds and the comparison: [`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md), "The inspector of the open line".
+```sh
+node tools/station-refs/runLeg.mjs <west>-<east> --base origin/main --look 8                               # checks, faults with a level, what is new, pictures
+node tools/station-refs/runLeg.mjs <west>-<east> --profile PROFILE.json.gz --extract REGION.osm.pbf       # bakes the map data first
+```
 
-| When | Do | Go on when |
-| --- | --- | --- |
-| **Before the first change** | Run it on fresh `main` with `--json`, and keep the file. This is the baseline | You have the counts of each leg you will touch |
-| **Round 2, after each package** | Run it again and compare | Nothing new. No `thing-in-train` and no `land-over-rail` on the leg |
-| **Round 3, before and after each pass** | Take the next fault from the top of the list. Compare after the fix | The kind you worked on went down, no other kind went up |
-| **Rounds 4 and 5** | The list is the first half of round 4. Run it again after each fix and after the last bake | The worst 20 of the leg and the worst 3 of each kind have a verdict |
-| **Before the PR is ready** | Rebase, run it on `main` and on your last commit, compare | No new row, or a verdict for each. The table of counts is in the PR text |
+It bakes the leg if you give it the data, runs `verifyPass1.mjs`, the rail heights and the inspector, and gives each fault a level: **P0, P1 or P2**. The levels and all fault classes that we know are in one file, [`faults.mjs`](../../../tools/station-refs/lib/faults.mjs) (`runLeg.mjs --faults` prints the table). No skill repeats them. The report has the place, the size and the reason of each row. Details: [`CHECKS.md`](../../../docs/landscape/areas/CHECKS.md), "The inspector of the open line".
 
+| When | Go on when |
+| --- | --- |
+| **Before the first change**, on fresh `main` | You have the counts of each leg you will touch |
+| **Round 2, after each package** | No new P0 or P1 |
+| **Round 3, before and after each pass** | The class you worked on went down, no other went up |
+| **Rounds 4 and 5**, after each fix and the last bake | A new leg has no P0 or P1, or a verdict with a picture for each that is left |
+| **Before the PR is ready**, with `--base origin/main` | It ends with 0. The table of levels is in the PR text |
+
+- **A person found a fault that the report does not have?** Add its class to `faults.mjs`, then stop it: first in the builder, else with a check. Text in a skill is the last choice.
 - **Which legs?** Data of one line: that leg. A kit, a ground file or a rail height of a station: the legs on both sides. Shared code for land, streets, bridges, rivers or houses: `--line all`.
 - **Fix from the top, by cause.** Look at the worst five of a kind first: one rule is often behind hundreds of rows. A bridge wall in the train came from one builder at seven places (#599).
 - **Counts alone hide a fault.** One gone and one new give the same number. Compare the rows.
@@ -120,19 +126,12 @@ flowchart LR
 
 ### Pass-1 Single-Shot Flow + 4-Quadrant Full-Frame Visual Gate (v3)
 
-Every new station or open-line PR ships structural, material, bearing, tunnel, terrain, and lazy-loading invariants **verified in code on the first PR** instead of falling back into multi-pass refinement. The full `20 km × 5 km` refinement workflow ([`corridor-segment-refine`](../corridor-segment-refine/SKILL.md)) remains unchanged for deep visual polish, photo fidelity, and edge cases.
+1. **Copy the settings of a new leg.** `runLeg.mjs` names each setting that `tools/station-refs/lines/<west>-<east>.json` lacks.
+2. **Hero and landmarks:** the station hero GLB (`tools/asset-studio/`), the landmark GLBs of the leg (`tools/asset-studio/build-leg-landmarks.mjs`) and photo-backed [`station-signage`](../station-signage/SKILL.md).
+3. **Run `runLeg.mjs`** until the leg has no P0 or P1. It holds the settings, materials, bearings, tunnel covers, height data, imports, streets, bridges, motorways, land and houses. Do not search for these by eye.
+4. **Then look at what it cannot measure**, with `kit.reveal >= 0.99` and no console error, at `13:00`, `18:36` and `21:18`: the first and last `2.5 km`, each landmark bridge (`±1 km`), 1 or 2 dense street crossings, and moving `INTERIOR` and `WINDOW` views. For each interchange, traffic circle or bridge approach that you touch, take one picture from above and one close to the road. Read the whole frame with its edges. A fault that a rider sees is a **FAIL**, also when it was there before: there is no "better than before" PASS. Pictures go under `/tmp/<task>/`.
 
-**Pass-1 Single-Shot Flow (run in order):**
-1. **Pre-bake config:** Set `roads.widths: "mapped"`, `roads.skipDeadEndService: true`, `crossings.gradeSeparatedRoadsOnly: true`, `crossings.mappedRiverBridges: true`, `towns.buildingTags: true`, and `profile.lazy` / `scape.lazy: true` in `tools/station-refs/lines/<west>-<east>.json` before the first bake (`BRIDGE=128` baked first pass; dynamic `overbridgeRampM()` + smoothstep + retaining walls, divided-ramp twist clamp, real-OSM `highwayFurniture.ts`, outer-curb signals).
-2. **Hero & landmarks:** Build station hero GLB (`tools/asset-studio/`) and dedicated leg landmark GLBs (`tools/asset-studio/build-leg-landmarks.mjs`), ship photo-backed [`station-signage`](../station-signage/SKILL.md), keep `0` WebP in `public/textures/`, `StationKitRoad <= 15/16` texture slots, iOS JSC `Fn().toVar()` depth `<= 35`, lazy SSR globals (`kitWater.ts`), `9.5 m` `ShoreDressing.ts` clearance, watertight extruded tunnel portals, and `insideStationKitWater` tree filtering.
-3. **Executable Pass-1 gate (mandatory before visual QA and PR):**
-   ```sh
-   node tools/station-refs/verifyPass1.mjs --leg <west>-<east> --strict
-   ```
-   Enforces in code: (a) all Pass-1 v3 line config flags + `BRIDGE=128`, (b) 100% of `.hero.glb` / Blender `.py` material names mapped in `StationBuilder.ts` (`bindHeroStationGlb`, zero Play-Doh fallback), (c) station `travelBearingDeg` aligned `< 45°` with traced `rideWays.json`, OSM/arch parity, and `±15°` near-perpendicular chord warnings, (d) any `TUNNELS` span `> 800 m` within `4.5 km` of a station guarded in **both** `isCityCover` (`WorldSpline.ts`) and `rockBoreFactor` (`UnifiedWorldSurface.ts`), (e) `0` DEM `voidCells` in `scape.ts`, `0` `thing-in-train` / `land-over-rail`, plus exact windowed `suspects.mjs` counts in **2-min dep/arr windows (`0–5 km` & last `5 km`), `±1 km` around every landmark bridge, AND `±500 m` around every `cls <= 1` highway overpass/underpass**, and (f) zero static imports in `src/generated/lines/index.ts`.
-4. **4-Quadrant Full-Frame Visual Gate (mandatory before merge):** Save all Before/After imagery under `/tmp/<task>/` (never `brain/` or git), wait for `kit.reveal >= 0.99`, and capture **departure 2-min (`0..+2.5 km`)**, **arrival 2-min (`-2.5..0 km`)**, **every landmark bridge (`±1 km`)**, **both (a) a bird's-eye top-down overview (ramp/deck connectivity) and (b) a tight road-level close-up** for every `cls <= 1` highway overpass/interchange, traffic circle, or bridge approach touched, and **1–2 dense town/station road intersections** across `13:00` midday, `18:36` golden hour, `21:18` dusk/night, plus **moving `INTERIOR` / seated `WINDOW` progression** (never exterior stills alone; check pop-ins, window shadows/spills, eye-height clipping/floating, and smooth motion) with `0` console/page errors. Scan **all 4 quadrants + frame edges** (never judge from the center hero alone) with **no "better than before" PASS**: any visible **stub road plunging into a wall, kinked/floating guardrail, colliding/stacked masonry retaining walls, hollow tented deck, unnatural roller-coaster hump**, broken/cut-off street or trail, missing ramp, twisted deck, floating slab/wing/pier, broken curb, buried signal pole, water/track clipping, or stretched UV anywhere in frame is an automatic **FAIL**, even if pre-existing or `suspects` counts dropped (**never mark `PASS (non-blocking)`**).
-
-**Stop when** the "Done when" of the package holds, `verifyPass1.mjs --strict` has zero failures with every windowed suspect resolved or verified, and the 4-Quadrant Full-Frame Visual Gate is clean. Leave deep visual polish, photo fidelity, micro-transitions, and edge cases for round 3 and `corridor-segment-refine`.
+**Stop when** the "Done when" of the package holds, `runLeg.mjs` shows no P0 or P1 without a verdict, and the 4-Quadrant Full-Frame Visual Gate is clean. Leave deep visual polish, photo fidelity, micro-transitions, and edge cases for round 3 and `corridor-segment-refine`.
 
 ## Round 3: refine it
 

@@ -220,13 +220,14 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
   sight(ranked)
   return ranked
 
-  /** From where a rider sees each place over the land: `seat`, `outside` from the camera over the train, or null. Trees and houses do not count. */
+  /** From where a rider sees each place over the land: `seat`, `outside` from the camera over the train, or null. Nothing is seen from a tunnel. Trees and houses do not count. */
   function sight(list) {
     let here = -Infinity
     for (const f of [...list].sort((a, b) => a.s - b.s)) {
       if (Math.abs(f.s - here) > 1_000) goTo(here = f.s)
       const p = spline.sampleLocal(f.s), x = p.worldPos.x - p.flatLeft.x * f.right, z = p.worldPos.z - p.flatLeft.z * f.right, y = surface.evaluateWorldSurface(x, z).height + 2
       const clear = (up) => SIGHT_M.some((d) => {
+        if (!open(f.s + d)) return false
         const e = spline.sampleLocal(f.s + d).worldPos, dx = x - e.x, dz = z - e.z, n = Math.ceil(Math.hypot(dx, dz) / 10)
         for (let k = 1; k < n; k++) if (surface.evaluateWorldSurface(e.x + (dx * k) / n, e.z + (dz * k) / n).height > e.y + up + ((y - e.y - up) * k) / n) return false
         return true

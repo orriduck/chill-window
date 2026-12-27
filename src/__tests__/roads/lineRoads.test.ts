@@ -261,16 +261,19 @@ it('lays no street on the bed beside an underpass, and keeps the one below the b
   expect(Math.max(...heights)).toBeLessThan(-4.5)
 })
 
-it('carries a street along a slope nearly level on a wall, and leaves its height alone where another street joins', () => {
+it('carries a street along a slope nearly level on a wall, and joins another street there at one level height', () => {
   const world = (past: number, lat: number) => ({ x: lat, z: past }), slope = (x: number) => x * 0.6, anchor = { x: 0, y: 0, z: 0 }
   const street: TownRoad = { cls: 6, oneway: false, halfM: 2.5, points: [[0, 20], [60, 20], [120, 20]], from: 0, to: 120 }
   const side: TownRoad = { cls: 6, oneway: false, halfM: 2.5, points: [[60, 20], [60, 60]], from: 60, to: 60 }
   const acc = newAcc()
-  buildTownRoad(acc, street, world, slope, anchor, -Infinity, undefined, prepareRoadTileLayout([street, side], world, slope))
+  const layout = prepareRoadTileLayout([street, side], world, slope), sideAcc = newAcc()
+  buildTownRoad(acc, street, world, slope, anchor, -Infinity, undefined, layout)
+  buildTownRoad(sideAcc, side, world, slope, anchor, -Infinity, undefined, layout)
   const edge = (z: number, x: number) => { for (let i = 0; i < acc.pos.length; i += 3) if (acc.nrm[i + 1] > 0.9 && Math.abs(acc.pos[i] - x) < 0.01 && Math.abs(acc.pos[i + 2] - z) < 4) return acc.pos[i + 1]; return NaN }
   expect(Math.abs(edge(30, 22.5) - edge(30, 17.5))).toBeLessThan(0.5)
   expect(edge(30, 22.5)).toBeGreaterThan(slope(22.5))
-  expect(edge(60, 22.5) - edge(60, 17.5)).toBeCloseTo(3, 1)
+  expect(Math.abs(edge(60, 22.5) - edge(60, 17.5))).toBeLessThan(0.5)
+  expect((sideAcc.pos[1] + sideAcc.pos[4]) / 2).toBeCloseTo((edge(60, 22.5) + edge(60, 17.5)) / 2, 1)
   expect(Math.min(...acc.pos.filter((_, i) => i % 3 === 1 && Math.abs(acc.pos[i + 1] - 30) < 4))).toBeLessThan(slope(17.5))
 })
 
