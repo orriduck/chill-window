@@ -492,6 +492,8 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     })
   )
   record('city ground', streets)
+  drain(geomMod.buildSurfacePads(kit, placer, below, streets, water))
+  record('surface pads', streets)
   if (levels) {
     const yard = lines ? JSON.parse(readFileSync(join(REPO_ROOT, 'src/world/boston/terminalTracks.json'), 'utf8')).map(t => t.map(([left, y, along]) => [along, left, y])) : []
     const levelTracks = [...Object.values(lines ?? { line: gameTracks(spline, splineMod.evaluateTrack2LateralOffset, stopS, anchor, ROAD_MAX_DIST_M).main }).map(rows => rows.map(p => [placer.fx * p.x + placer.fz * p.z, placer.lx * p.x + placer.lz * p.z, p.y])), ...yard]
@@ -696,6 +698,10 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
     return placer.routeS(x, z) > stopS + ex.trackEndAlong && Math.abs(placer.track(x, z)[1]) < geomMod.TRACKSIDE_HALF_M - 4
   })
+  const vergeTrees =
+    Math.floor((kit.trees?.length ?? 0) / 2) < geomMod.STREET_TREE_SYNTH_MAX_OSM
+      ? geomMod.synthesizeVergeStreetTrees(kit, placer, below)
+      : []
   const trimmed = {
     v: kit.v,
     id: kit.id,
@@ -716,6 +722,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     ...(kit.green ? { green: kit.green } : {}),
     ...(kit.trees ? { trees: kit.trees } : {}),
     ...(kit.rimTrees ? { rimTrees: kit.rimTrees } : {}),
+    ...(vergeTrees.length ? { vergeTrees } : {}),
     c: kit.c ?? [],
     d: kit.d ?? [],
     roads: [],

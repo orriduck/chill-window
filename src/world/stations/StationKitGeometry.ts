@@ -46,12 +46,20 @@ export interface StationKitData {
   water?: number[][][]
   /** Parks, woods, cemeteries: outer ring [x0, y0, ...] decimetres. */
   green?: number[][]
+  /** Optional class per `green` row: 0 = park/forest/cemetery, 1 = pitch, 2 = playground. */
+  greenClasses?: number[]
+  /** Surface `amenity=parking` polygons (>= 120 m², <= 1.2 km): outer ring [x0, y0, ...] decimetres. */
+  parking?: number[][]
+  /** Ring A `highway=footway` polylines (<= 500 m): [x0, y0, x1, y1, ...] decimetres. */
+  footways?: number[][]
   /** Built share of a block up to which its open ground is gardens; small towns are greener than cities. */
   gardenCover?: number
   /** Street and park trees near the stop: [x0, y0, x1, y1, ...] decimetres. */
   trees?: number[]
   /** Trees on the rim of a surveyed cutting, added by the pack bake (railEdges.ts); same form as `trees`. */
   rimTrees?: number[]
+  /** Deterministic verge street trees precomputed at bake time when OSM `trees` has < 40 entries; same form as `trees`. */
+  vergeTrees?: number[]
   c: number[][]
   d: number[][]
   roads: number[][]
@@ -3631,6 +3639,132 @@ const SERVICE_CURB_TOP_COLOUR = 0x9c988f
 const SERVICE_CURB_FACE_COLOUR = 0x7c7871
 const SERVICE_STUB_PAD_EXTRA_M = 3.6
 const SERVICE_STUB_LINK_DIST_M = 4.5
+export const FOOTWAY_WIDTH_M = 1.6
+export const FOOTWAY_HALF_M = FOOTWAY_WIDTH_M * 0.5
+export const FOOTWAY_LIFT_M = ROAD_LIFT_M - 0.035
+export const PARKING_LOT_LIFT_M = GROUND_LIFT_M + 0.02
+export const PITCH_TURF_LIFT_M = GROUND_LIFT_M + 0.01
+
+/**
+ * Emits subtle 1.6 m raised concrete footway/curb ribbons for Ring A OSM `highway=footway` ways (`<= 500 m`),
+ * sitting cleanly below drivable road asphalt (`FOOTWAY_LIFT_M < ROAD_LIFT_M`) and strictly clear of rail ballast,
+ * yards, water, and drivable road carriageways.
+ */
+export function* buildFootways(
+  kit: Pick<StationKitData, 'footways' | 'roads' | 'rails'>,
+  placer: KitPlacer,
+  ex: KitExclusion,
+  acc: Acc,
+  water: ReturnType<typeof kitWater>,
+  inYard?: (x: number, z: number) => boolean
+): Generator<void, void, void> {
+  const footways = kit.footways
+  if (!footways?.length) return
+  yield
+  const yardCheck = inYard ?? betweenTracks(kit as StationKitData, placer)
+  const topCol = rgb(SERVICE_CURB_TOP_COLOUR)
+  const faceCol = rgb(SERVICE_CURB_FACE_COLOUR)
+
+  const cellM = 20
+  const roadGrid = new Map<string, [number, number, number, number, number][]>()
+  for (const row of kit.roads ?? []) {
+    const dec = decodeKitRoad(row)
+    if (dec.bridge || dec.layer !== 0) continue
+    const pts = outlineFromFlat(row, dec.coordOffset, 0.1)
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [a0, l0] = pts[i], [a1, l1] = pts[i + 1]
+      if (Math.min(Math.hypot(a0, l0), Math.hypot(a1, l1)) > RING_A_APRON_MAX_DIST_M + 30) continue
+      const pad = dec.halfWidthM + 1
+      const ga0 = Math.floor((Math.min(a0, a1) - pad) / cellM), ga1 = Math.floor((Math.max(a0, a1) + pad) / cellM)
+      const gl0 = Math.floor((Math.min(l0, l1) - pad) / cellM), gl1 = Math.floor((Math.max(l0, l1) + pad) / cellM)
+      const seg: [number, number, number, number, number] = [a0, l0, a1, l1, dec.halfWidthM]
+      for (let ga = ga0; ga <= ga1; ga++) {
+        for (let gl = gl0; gl <= gl1; gl++) {
+          const k = `${ga},${gl}`
+          let list = roadGrid.get(k)
+          if (!list) roadGrid.set(k, (list = []))
+          list.push(seg)
+        }
+      }
+    }
+  }
+
+  const hitsRoad = (a: number, l: number): boolean => {
+    const list = roadGrid.get(`${Math.floor(a / cellM)},${Math.floor(l / cellM)}`)
+    if (!list) return false
+    for (let i = 0; i < list.length; i++) {
+      const [a0, l0, a1, l1, half] = list[i]
+      if (pointToSegDist2D(a, l, a0, l0, a1, l1) < Math.max(0.5, half - 0.1)) return true
+    }
+    return false
+  }
+
+  const clearAt = (a: number, l: number): boolean => {
+    if (Math.hypot(a, l) > RING_A_APRON_MAX_DIST_M + 2 || water.contains(a, l)) return false
+    const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
+    if (yardCheck(x, z)) return false
+    const [ga, gl] = streetTrack(placer, x, z)
+    if (ga < ex.trackEndAlong && gl > ex.trackMinLeft - 1.2 && gl < ex.trackMaxLeft + 1.2) return false
+    if (ex.ballast.some((b) => ga > b.along0 - 1.2 && ga < b.along1 + 1.2 && gl > b.left0 - 1.2 && gl < b.left1 + 1.2)) return false
+    if (ex.rails.some((r) => ga > r.along0 - 1.2 && ga < r.along1 + 1.2 && Math.abs(gl - r.left) < 3.4)) return false
+    if (ex.boxes.some((b) => ga > b.along0 - 0.3 && ga < b.along1 + 0.3 && gl > b.left0 - 0.3 && gl < b.left1 + 0.3)) return false
+    if (hitsRoad(a, l)) return false
+    return true
+  }
+
+  const sample = (a: number, l: number) => {
+    const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
+    const g = placer.ground(x, z), y = kitFlatY(g, placer.track(x, z)[1]) + FOOTWAY_LIFT_M
+    return { x, z, y, low: g.low - 0.05 }
+  }
+
+  let stepsDone = 0
+  for (const flat of footways) {
+    const pts = outlineFromFlat(flat, 0, 0.1)
+    if (pts.length < 2) continue
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [a0, l0] = pts[i], [a1, l1] = pts[i + 1]
+      const segLen = Math.hypot(a1 - a0, l1 - l0)
+      if (segLen < 0.4 || Math.min(Math.hypot(a0, l0), Math.hypot(a1, l1)) > RING_A_APRON_MAX_DIST_M) continue
+      const steps = Math.max(1, Math.ceil(segLen / 6))
+      const ta = (a1 - a0) / segLen, tl = (l1 - l0) / segLen
+      const pa = -tl, pl = ta
+      const rNx = placer.fx * pa + placer.lx * pl
+      const rNz = placer.fz * pa + placer.lz * pl
+      for (let k = 0; k < steps; k++) {
+        if (++stepsDone >= 24) { stepsDone = 0; yield }
+        const t0 = k / steps, t1 = (k + 1) / steps
+        const sa0 = a0 + (a1 - a0) * t0, sl0 = l0 + (l1 - l0) * t0
+        const sa1 = a0 + (a1 - a0) * t1, sl1 = l0 + (l1 - l0) * t1
+        const ma = (sa0 + sa1) * 0.5, ml = (sl0 + sl1) * 0.5
+        if (!clearAt(ma, ml) || !clearAt(sa0, sl0) || !clearAt(sa1, sl1)) continue
+        const pL0 = sample(sa0 - pa * FOOTWAY_HALF_M, sl0 - pl * FOOTWAY_HALF_M)
+        const pR0 = sample(sa0 + pa * FOOTWAY_HALF_M, sl0 + pl * FOOTWAY_HALF_M)
+        const pR1 = sample(sa1 + pa * FOOTWAY_HALF_M, sl1 + pl * FOOTWAY_HALF_M)
+        const pL1 = sample(sa1 - pa * FOOTWAY_HALF_M, sl1 - pl * FOOTWAY_HALF_M)
+        const vL0 = pushSkirtVert(acc, pL0.x, pL0.y, pL0.z, 0, 1, 0, topCol)
+        const vR0 = pushSkirtVert(acc, pR0.x, pR0.y, pR0.z, 0, 1, 0, topCol)
+        const vR1 = pushSkirtVert(acc, pR1.x, pR1.y, pR1.z, 0, 1, 0, topCol)
+        const vL1 = pushSkirtVert(acc, pL1.x, pL1.y, pL1.z, 0, 1, 0, topCol)
+        upTri(acc, vL0, vR0, vR1)
+        upTri(acc, vL0, vR1, vL1)
+        // Left & right raised concrete curb skirts
+        const cR0 = pushSkirtVert(acc, pR0.x, pR0.y, pR0.z, rNx, 0, rNz, faceCol)
+        const cRb0 = pushSkirtVert(acc, pR0.x, pR0.low, pR0.z, rNx, 0, rNz, faceCol)
+        const cRb1 = pushSkirtVert(acc, pR1.x, pR1.low, pR1.z, rNx, 0, rNz, faceCol)
+        const cR1 = pushSkirtVert(acc, pR1.x, pR1.y, pR1.z, rNx, 0, rNz, faceCol)
+        orientTri(acc, cR0, cRb0, cRb1, [rNx, 0, rNz])
+        orientTri(acc, cR0, cRb1, cR1, [rNx, 0, rNz])
+        const cL0 = pushSkirtVert(acc, pL0.x, pL0.y, pL0.z, -rNx, 0, -rNz, faceCol)
+        const cLb0 = pushSkirtVert(acc, pL0.x, pL0.low, pL0.z, -rNx, 0, -rNz, faceCol)
+        const cLb1 = pushSkirtVert(acc, pL1.x, pL1.low, pL1.z, -rNx, 0, -rNz, faceCol)
+        const cL1 = pushSkirtVert(acc, pL1.x, pL1.y, pL1.z, -rNx, 0, -rNz, faceCol)
+        orientTri(acc, cL0, cLb0, cLb1, [-rNx, 0, -rNz])
+        orientTri(acc, cL0, cLb1, cL1, [-rNx, 0, -rNz])
+      }
+    }
+  }
+}
 
 /** A street that ends at the railway ends in a round place to turn. */
 function emitTurnHeads(heads: readonly { p: [number, number]; r: number; cls: number }[], placer: KitPlacer, acc: Acc, maxDistM: number): void {
@@ -3854,6 +3988,7 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       }
     }
     yield* emitRingAServiceAprons(serviceApronPaths, allEndpoints, placer, ex, water, inYard, acc, opts?.skipServiceAprons)
+    yield* buildFootways(kit, placer, ex, acc, water, inYard)
     if (omitCorridor) yield* ribbons(placer, ex, opts?.farCrossings ?? acc, laidFar, maxDistM, ROAD_STEP_NEAR_M, { corridorStep: ROAD_STEP_CORRIDOR_M, skirts: true })
     return
   }
@@ -3983,6 +4118,7 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
 
   // 5. Subtle tunnel portal headwalls / recessed mouths.
   emitTunnelPortals(rg, placer, ex, acc, maxDistM)
+  yield* buildFootways(kit, placer, ex, acc, water, inYard)
   if (import.meta.env.SSR && kit.frontageSections?.length) {
     inlayFrontages(kit, placer, ex, acc, (poly, reserve) => {
       const [cx, cz] = centroid(poly.map(([x, z]) => [x, z]))
@@ -5231,9 +5367,249 @@ export function* buildWater(kit: StationKitData, placer: KitPlacer, acc: Acc, ma
   }
 }
 
-/** Street and park trees from OSM, kept off the ballast: world x, world z, track s and crown scale per tree, for the forest system. */
+/** Minimum OSM tree count below which deterministic verge street trees are synthesized along `cls 4..6` roads. */
+export const STREET_TREE_SYNTH_MAX_OSM = 40
+const VERGE_TREE_MAX_RADIUS_M = 900
+const VERGE_TREE_STEP_M = 22
+const VERGE_TREE_MIN_SPACING_M = 12
+const VERGE_TREE_MAX_COUNT = 360
+const VERGE_TREE_ROAD_CLEAR_M = 1.8
+const VERGE_TREE_BUILDING_CLEAR_M = 3.5
+const VERGE_TREE_RAIL_CLEAR_M = 9.0
+const VERGE_TREE_STOP_SIGHTLINE_M = 24
+
+function ringMinEdgeDist(ring: readonly [number, number][], a: number, l: number): number {
+  let best = Infinity
+  for (let i = 0, n = ring.length; i < n; i++) {
+    const [a0, l0] = ring[i], [a1, l1] = ring[(i + 1) % n]
+    const d = pointToSegDist2D(a, l, a0, l0, a1, l1)
+    if (d < best) best = d
+  }
+  return best
+}
+
+/**
+ * Synthesizes deterministic verge street trees (flat decimetre `[a0, l0, ...]` pairs) along ground-level `cls 4..6`
+ * residential/collector roads whenever OSM `kit.trees` has fewer than 40 trees (`< 80` coordinates). Every tree is
+ * kept strictly clear of rail ballast, yard/station sightlines, all drivable roads, footways, building footprints,
+ * parking lots, and water.
+ */
+export function synthesizeVergeStreetTrees(
+  kit: Partial<Pick<StationKitData, 'trees' | 'rimTrees' | 'roads' | 'footways' | 'a' | 'b' | 'station' | 'canopies' | 'platforms' | 'water' | 'parking' | 'rails'>>,
+  placer: KitPlacer,
+  ex: KitExclusion
+): number[] {
+  const osmTreeCount = Math.floor((kit.trees?.length ?? 0) / 2)
+  if (osmTreeCount >= STREET_TREE_SYNTH_MAX_OSM || !kit.roads?.length) return []
+
+  const cellM = 20
+  const roadGrid = new Map<string, [number, number, number, number, number][]>()
+  const eligibleRoads: { idx: number; halfWidthM: number; pts: [number, number][] }[] = []
+
+  const addSegToGrid = (grid: Map<string, [number, number, number, number, number][]>, a0: number, l0: number, a1: number, l1: number, half: number, pad: number) => {
+    const ga0 = Math.floor((Math.min(a0, a1) - pad) / cellM), ga1 = Math.floor((Math.max(a0, a1) + pad) / cellM)
+    const gl0 = Math.floor((Math.min(l0, l1) - pad) / cellM), gl1 = Math.floor((Math.max(l0, l1) + pad) / cellM)
+    const seg: [number, number, number, number, number] = [a0, l0, a1, l1, half]
+    for (let ga = ga0; ga <= ga1; ga++) {
+      for (let gl = gl0; gl <= gl1; gl++) {
+        const k = `${ga},${gl}`
+        let list = grid.get(k)
+        if (!list) grid.set(k, (list = []))
+        list.push(seg)
+      }
+    }
+  }
+
+  for (let ri = 0; ri < kit.roads.length; ri++) {
+    const row = kit.roads[ri]
+    const dec = decodeKitRoad(row)
+    if (dec.bridge || dec.layer !== 0) continue
+    const pts = outlineFromFlat(row, dec.coordOffset, 0.1)
+    if (pts.length < 2) continue
+    let anyNear = false
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [a0, l0] = pts[i], [a1, l1] = pts[i + 1]
+      if (Math.min(Math.hypot(a0, l0), Math.hypot(a1, l1)) > VERGE_TREE_MAX_RADIUS_M + 40) continue
+      anyNear = true
+      addSegToGrid(roadGrid, a0, l0, a1, l1, dec.halfWidthM, dec.halfWidthM + VERGE_TREE_ROAD_CLEAR_M + 1)
+    }
+    if (anyNear && dec.cls >= 4 && dec.cls <= 6) {
+      eligibleRoads.push({ idx: ri, halfWidthM: dec.halfWidthM, pts })
+    }
+  }
+  if (!eligibleRoads.length) return []
+
+  const footGrid = new Map<string, [number, number, number, number, number][]>()
+  for (const flat of kit.footways ?? []) {
+    const pts = outlineFromFlat(flat, 0, 0.1)
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [a0, l0] = pts[i], [a1, l1] = pts[i + 1]
+      if (Math.min(Math.hypot(a0, l0), Math.hypot(a1, l1)) > VERGE_TREE_MAX_RADIUS_M + 20) continue
+      addSegToGrid(footGrid, a0, l0, a1, l1, FOOTWAY_HALF_M, FOOTWAY_HALF_M + 1.5)
+    }
+  }
+
+  const railGrid = new Map<string, [number, number, number, number, number][]>()
+  for (const flat of kit.rails ?? []) {
+    const pts = outlineFromFlat(flat, 0, 0.1)
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const [a0, l0] = pts[i], [a1, l1] = pts[i + 1]
+      if (Math.min(Math.hypot(a0, l0), Math.hypot(a1, l1)) > VERGE_TREE_MAX_RADIUS_M + 30) continue
+      addSegToGrid(railGrid, a0, l0, a1, l1, VERGE_TREE_RAIL_CLEAR_M, VERGE_TREE_RAIL_CLEAR_M + 1)
+    }
+  }
+
+  interface PolyItem { ring: [number, number][]; a0: number; a1: number; l0: number; l1: number; margin: number }
+  const polyGrid = new Map<string, PolyItem[]>()
+  const addPoly = (ring: [number, number][], margin: number) => {
+    if (ring.length < 3) return
+    let a0 = Infinity, a1 = -Infinity, l0 = Infinity, l1 = -Infinity
+    for (const [a, l] of ring) {
+      if (a < a0) a0 = a; if (a > a1) a1 = a
+      if (l < l0) l0 = l; if (l > l1) l1 = l
+    }
+    const ca = (a0 + a1) * 0.5, cl = (l0 + l1) * 0.5
+    if (Math.hypot(ca, cl) > VERGE_TREE_MAX_RADIUS_M + 120) return
+    const item: PolyItem = { ring, a0, a1, l0, l1, margin }
+    const ga0 = Math.floor((a0 - margin) / cellM), ga1 = Math.floor((a1 + margin) / cellM)
+    const gl0 = Math.floor((l0 - margin) / cellM), gl1 = Math.floor((l1 + margin) / cellM)
+    for (let ga = ga0; ga <= ga1; ga++) {
+      for (let gl = gl0; gl <= gl1; gl++) {
+        const k = `${ga},${gl}`
+        let list = polyGrid.get(k)
+        if (!list) polyGrid.set(k, (list = []))
+        list.push(item)
+      }
+    }
+  }
+  for (const row of kit.a ?? []) addPoly(outlineFromFlat(row, 5, 0.1), VERGE_TREE_BUILDING_CLEAR_M)
+  for (const row of kit.b ?? []) addPoly(outlineFromFlat(row, 1, 1), VERGE_TREE_BUILDING_CLEAR_M)
+  if (kit.station?.pts?.length) addPoly(outlineFromFlat(kit.station.pts, 0, 0.1), VERGE_TREE_BUILDING_CLEAR_M + 2)
+  for (const row of kit.canopies ?? []) addPoly(outlineFromFlat(row, 1, 0.1), VERGE_TREE_BUILDING_CLEAR_M)
+  for (const row of kit.platforms ?? []) {
+    const pts = outlineFromFlat(row.slice(3) as number[], 0, 0.1)
+    if (pts.length >= 3) addPoly(pts, VERGE_TREE_BUILDING_CLEAR_M)
+  }
+  for (const flat of kit.parking ?? []) addPoly(outlineFromFlat(flat, 0, 0.1), 1.5)
+
+  const water = kitWater(kit as StationKitData)
+  const treeCellM = VERGE_TREE_MIN_SPACING_M
+  const treeGrid = new Map<string, [number, number][]>()
+  const registerTree = (a: number, l: number) => {
+    const k = `${Math.floor(a / treeCellM)},${Math.floor(l / treeCellM)}`
+    let list = treeGrid.get(k)
+    if (!list) treeGrid.set(k, (list = []))
+    list.push([a, l])
+  }
+  for (const src of [kit.trees, kit.rimTrees]) {
+    if (!src) continue
+    for (let i = 0; i + 1 < src.length; i += 2) registerTree(src[i] / 10, src[i + 1] / 10)
+  }
+
+  const hitsGridSeg = (grid: Map<string, [number, number, number, number, number][]>, a: number, l: number, extra: number): boolean => {
+    const list = grid.get(`${Math.floor(a / cellM)},${Math.floor(l / cellM)}`)
+    if (!list) return false
+    for (let i = 0; i < list.length; i++) {
+      const [a0, l0, a1, l1, half] = list[i]
+      if (pointToSegDist2D(a, l, a0, l0, a1, l1) < half + extra) return true
+    }
+    return false
+  }
+
+  const hitsPoly = (a: number, l: number): boolean => {
+    const list = polyGrid.get(`${Math.floor(a / cellM)},${Math.floor(l / cellM)}`)
+    if (!list) return false
+    for (let i = 0; i < list.length; i++) {
+      const p = list[i]
+      if (a < p.a0 - p.margin || a > p.a1 + p.margin || l < p.l0 - p.margin || l > p.l1 + p.margin) continue
+      if (ringContains(p.ring, a, l) || ringMinEdgeDist(p.ring, a, l) < p.margin) return true
+    }
+    return false
+  }
+
+  const tooCloseToTree = (a: number, l: number): boolean => {
+    const ca = Math.floor(a / treeCellM), cl = Math.floor(l / treeCellM)
+    for (let da = -1; da <= 1; da++) {
+      for (let dl = -1; dl <= 1; dl++) {
+        const list = treeGrid.get(`${ca + da},${cl + dl}`)
+        if (!list) continue
+        for (let i = 0; i < list.length; i++) {
+          if (Math.hypot(a - list[i][0], l - list[i][1]) < VERGE_TREE_MIN_SPACING_M) return true
+        }
+      }
+    }
+    return false
+  }
+
+  const canPlace = (a: number, l: number): boolean => {
+    const dist = Math.hypot(a, l)
+    if (dist < VERGE_TREE_STOP_SIGHTLINE_M || dist > VERGE_TREE_MAX_RADIUS_M) return false
+    if (water.contains(a, l) || water.contains(a + 2, l) || water.contains(a - 2, l) || water.contains(a, l + 2) || water.contains(a, l - 2)) return false
+    const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
+    const [ga, gl] = placer.track(x, z)
+    if (ga < ex.trackEndAlong + 10 && gl > ex.trackMinLeft - 8 && gl < ex.trackMaxLeft + 8) return false
+    if (ex.ballast.some((b) => ga > b.along0 - 6 && ga < b.along1 + 6 && gl > b.left0 - 6 && gl < b.left1 + 6)) return false
+    if (ex.boxes.some((b) => ga > b.along0 - 8 && ga < b.along1 + 8 && gl > b.left0 - 8 && gl < b.left1 + 8)) return false
+    if (ex.rails.some((r) => ga > r.along0 - 6 && ga < r.along1 + 6 && Math.abs(gl - r.left) < 10)) return false
+    if (hitsGridSeg(railGrid, a, l, 0)) return false
+    if (hitsGridSeg(roadGrid, a, l, VERGE_TREE_ROAD_CLEAR_M)) return false
+    if (hitsGridSeg(footGrid, a, l, 0.9)) return false
+    if (hitsPoly(a, l)) return false
+    if (tooCloseToTree(a, l)) return false
+    return true
+  }
+
+  // Sort eligible roads nearest-first so Ring A residential streets always get populated before outer edges.
+  eligibleRoads.sort((u, v) => {
+    const mu = u.pts[Math.floor(u.pts.length / 2)], mv = v.pts[Math.floor(v.pts.length / 2)]
+    return Math.hypot(mu[0], mu[1]) - Math.hypot(mv[0], mv[1]) || u.idx - v.idx
+  })
+
+  const out: number[] = []
+  let placed = 0
+  for (const road of eligibleRoads) {
+    if (placed >= VERGE_TREE_MAX_COUNT) break
+    let accum = hash(road.idx * 13.7 + 2.3) * VERGE_TREE_STEP_M
+    for (let i = 0; i + 1 < road.pts.length && placed < VERGE_TREE_MAX_COUNT; i++) {
+      const [a0, l0] = road.pts[i], [a1, l1] = road.pts[i + 1]
+      const segLen = Math.hypot(a1 - a0, l1 - l0)
+      if (segLen < 6) continue
+      const ta = (a1 - a0) / segLen, tl = (l1 - l0) / segLen
+      const pa = -tl, pl = ta
+      let s = VERGE_TREE_STEP_M - accum
+      while (s < segLen - 3 && placed < VERGE_TREE_MAX_COUNT) {
+        const ba = a0 + ta * s, bl = l0 + tl * s
+        for (const side of [-1, 1] as const) {
+          if (placed >= VERGE_TREE_MAX_COUNT) break
+          const seed = road.idx * 97.3 + i * 19.1 + Math.round(s) * 3.7 + side * 5.3
+          if (hash(seed) > 0.78) continue
+          const off = road.halfWidthM + 2.8 + (hash(seed + 1.9) - 0.5) * 0.7
+          const alongJit = (hash(seed + 4.1) - 0.5) * 3.0
+          const ca = ba + pa * side * off + ta * alongJit
+          const cl = bl + pl * side * off + tl * alongJit
+          if (!canPlace(ca, cl)) continue
+          registerTree(ca, cl)
+          out.push(Math.round(ca * 10), Math.round(cl * 10))
+          placed++
+        }
+        s += VERGE_TREE_STEP_M
+      }
+      accum = segLen - (s - VERGE_TREE_STEP_M)
+      if (accum < 0 || accum > VERGE_TREE_STEP_M) accum = 0
+    }
+  }
+  return out
+}
+
+/** Street and park trees from OSM (plus deterministic verge trees along `cls 4..6` roads when OSM has < 40 trees), kept off the ballast: world x, world z, track s and crown scale per tree, for the forest system. */
 export function* collectStreetTrees(kit: StationKitData, placer: KitPlacer, ex: KitExclusion, anchor: { x: number; z: number }, stopS: number, out: number[]): Generator<void, void, void> {
-  const pts = [...(kit.trees ?? []), ...(kit.rimTrees ?? [])]
+  const synth =
+    kit.vergeTrees !== undefined
+      ? kit.vergeTrees
+      : Math.floor((kit.trees?.length ?? 0) / 2) < STREET_TREE_SYNTH_MAX_OSM && (kit.roads?.length ?? 0) > 0
+        ? synthesizeVergeStreetTrees(kit, placer, ex)
+        : []
+  const pts = [...(kit.trees ?? []), ...(kit.rimTrees ?? []), ...synth]
   for (let i = 0; i + 1 < pts.length; i += 2) {
     if ((i & 127) === 126) yield
     const a = pts[i] / 10, l = pts[i + 1] / 10
@@ -5462,10 +5838,16 @@ const GROUND_BULGE_M = 0.12
 const TRACKSIDE_BULGE_M = 0.08
 /** Farther from the line a patch of open ground between the houses is too small to see. */
 const GROUND_FINE_M = 260
-const PAVING = [0x8e8a81, 0x87847c, 0x938f86, 0x8a877f]
+export const PAVING = [0x8e8a81, 0x87847c, 0x938f86, 0x8a877f]
 /** Open ground classes under the city: OSM green (parks, woods, cemeteries) and gardens are grass; built-up blocks are paving or asphalt lots. */
 export const GRASS = [0x5b6a3c, 0x55643a, 0x637042, 0x5f6b45]
-const LOT_ASPHALT = [0x4c4d4f, 0x47484a, 0x515254]
+export const GREEN_CLASS_PARK = 0
+export const GREEN_CLASS_PITCH = 1
+export const GREEN_CLASS_PLAYGROUND = 2
+/** Subtle athletic-field (`leisure=pitch`) and playground (`leisure=playground`) turf accents (all stay inside `isGrassPad` in StationKitMaterials). */
+export const PITCH_TURF = [0x4b7438, 0x517a3d, 0x476e34]
+export const PLAYGROUND_TURF = [0x6e7d40, 0x738244, 0x69783e]
+export const LOT_ASPHALT = [0x4c4d4f, 0x47484a, 0x515254]
 const LOT_BLOCK_CELLS = 3
 const LOT_SHARE = 0.4
 
@@ -5488,19 +5870,29 @@ export function defaultGardenCoverForKit(kit: Partial<Pick<StationKitData, 'id' 
 }
 
 /**
- * Ground class colours at kit-local (along, left): the land keeps its own grass inside OSM green and where buildings
- * cover under the garden threshold (10 % default, 24 % for North American kits) of the 3 x 3 cells around; else an
- * asphalt lot or paving per block of cells. A surveyed footway needs a laid surface under it: `laid` says where.
+ * Ground class colours at kit-local (along, left): OSM `kit.parking` polygons take priority as `LOT_ASPHALT`;
+ * OSM `green` polygons and residential blocks under the garden threshold keep natural grass (or subtle pitch/playground
+ * turf when laid); built-up blocks get paving (falling back to the `LOT_SHARE` hash only when `kit.parking` is empty).
  */
-export function groundClasses(kit: Pick<StationKitData, 'green'> & Partial<Pick<StationKitData, 'id' | 'a' | 'b' | 'e' | 'gardenCover' | 'roads'>> | null, laid?: (a: number, l: number) => boolean, country?: string): ((a: number, l: number, i: number, j: number) => readonly number[] | null) & { town?: boolean; laid?: (a: number, l: number) => boolean } {
-  const rings = (kit?.green ?? []).map((flat) => {
+export function groundClasses(
+  kit: Pick<StationKitData, 'green'> & Partial<Pick<StationKitData, 'id' | 'a' | 'b' | 'e' | 'gardenCover' | 'roads' | 'parking' | 'greenClasses'>> | null,
+  laid?: (a: number, l: number) => boolean,
+  country?: string
+): ((a: number, l: number, i: number, j: number) => readonly number[] | null) & { town?: boolean; laid?: (a: number, l: number) => boolean } {
+  const toBounds = (flat: number[]) => {
     const ring = outlineFromFlat(flat, 0, 0.1)
     let a0 = Infinity, a1 = -Infinity, l0 = Infinity, l1 = -Infinity
     for (const [a, l] of ring) {
       a0 = Math.min(a0, a); a1 = Math.max(a1, a); l0 = Math.min(l0, l); l1 = Math.max(l1, l)
     }
     return { ring, a0, a1, l0, l1 }
-  })
+  }
+  const parkingRings = (kit?.parking ?? []).map(toBounds)
+  const hasParking = parkingRings.length > 0
+  const rings = (kit?.green ?? []).map((flat, idx) => ({
+    ...toBounds(flat),
+    cls: kit?.greenClasses?.[idx] ?? GREEN_CLASS_PARK
+  }))
   const built = new Map<string, number>()
   const addFootprint = (ring: [number, number][]) => {
     let area = 0, ca = 0, cl = 0
@@ -5515,24 +5907,25 @@ export function groundClasses(kit: Pick<StationKitData, 'green'> & Partial<Pick<
   }
   for (const row of kit?.a ?? []) addFootprint(outlineFromFlat(row, 5, 0.1))
   for (const row of [...(kit?.b ?? []), ...(kit?.e ?? [])]) addFootprint(outlineFromFlat(row, 1, 1))
-  // Ring A industrial/postal service-road lots (e.g. waterfront freight/postal aprons where hero GLBs exclude kit.a)
-  // get weathered asphalt lot ground instead of exposing bare open-country terrain.
+  // Ring A industrial/postal service-road lots (fallback when OSM `kit.parking` is empty).
   const serviceLotCells = new Set<string>()
-  for (const row of kit?.roads ?? []) {
-    const dec = decodeKitRoad(row)
-    if (dec.cls !== SERVICE_ROAD_CLS || dec.bridge || dec.layer < 0) continue
-    const pts = outlineFromFlat(row, dec.coordOffset, 0.1)
-    if (pts.length < 2) continue
-    walkPolyline(pts, 20, (a, l) => {
-      if (Math.hypot(a, l) > RING_A_APRON_MAX_DIST_M - 20) return
-      const ci = Math.floor(a / GROUND_CELL_M), cj = Math.floor(l / GROUND_CELL_M)
-      for (let di = -1; di <= 1; di++) {
-        for (let dj = -1; dj <= 1; dj++) {
-          const ca = (ci + di + 0.5) * GROUND_CELL_M, cl = (cj + dj + 0.5) * GROUND_CELL_M
-          if (Math.hypot(ca, cl) <= RING_A_APRON_MAX_DIST_M) serviceLotCells.add(`${ci + di},${cj + dj}`)
+  if (!hasParking) {
+    for (const row of kit?.roads ?? []) {
+      const dec = decodeKitRoad(row)
+      if (dec.cls !== SERVICE_ROAD_CLS || dec.bridge || dec.layer < 0) continue
+      const pts = outlineFromFlat(row, dec.coordOffset, 0.1)
+      if (pts.length < 2) continue
+      walkPolyline(pts, 20, (a, l) => {
+        if (Math.hypot(a, l) > RING_A_APRON_MAX_DIST_M - 20) return
+        const ci = Math.floor(a / GROUND_CELL_M), cj = Math.floor(l / GROUND_CELL_M)
+        for (let di = -1; di <= 1; di++) {
+          for (let dj = -1; dj <= 1; dj++) {
+            const ca = (ci + di + 0.5) * GROUND_CELL_M, cl = (cj + dj + 0.5) * GROUND_CELL_M
+            if (Math.hypot(ca, cl) <= RING_A_APRON_MAX_DIST_M) serviceLotCells.add(`${ci + di},${cj + dj}`)
+          }
         }
-      }
-    })
+      })
+    }
   }
   const measured = built.size > 0, gardens = defaultGardenCoverForKit(kit, country)
   const cover = (a: number, l: number) => {
@@ -5542,18 +5935,149 @@ export function groundClasses(kit: Pick<StationKitData, 'green'> & Partial<Pick<
     return sum / (9 * GROUND_CELL_M * GROUND_CELL_M)
   }
   const classOf = (a: number, l: number, i: number, j: number) => {
-    for (const g of rings) if (a >= g.a0 && a <= g.a1 && l >= g.l0 && l <= g.l1 && ringContains(g.ring, a, l)) return laid?.(a, l) ? GRASS : null
+    for (const p of parkingRings) if (a >= p.a0 && a <= p.a1 && l >= p.l0 && l <= p.l1 && ringContains(p.ring, a, l)) return LOT_ASPHALT
+    for (const g of rings) {
+      if (a >= g.a0 && a <= g.a1 && l >= g.l0 && l <= g.l1 && ringContains(g.ring, a, l)) {
+        if (!laid?.(a, l)) return null
+        return g.cls === GREEN_CLASS_PITCH ? PITCH_TURF : g.cls === GREEN_CLASS_PLAYGROUND ? PLAYGROUND_TURF : GRASS
+      }
+    }
     if (measured) {
       const c = cover(a, l)
       if (c < gardens) {
         if (laid?.(a, l)) return c > 0 ? GRASS : null
-        if (serviceLotCells.has(`${i},${j}`)) return LOT_ASPHALT
+        if (!hasParking && serviceLotCells.has(`${i},${j}`)) return LOT_ASPHALT
         return null
       }
     }
+    if (hasParking) return PAVING
     return hash(Math.floor(i / LOT_BLOCK_CELLS) * 7.31 + Math.floor(j / LOT_BLOCK_CELLS) * 91.7) < LOT_SHARE ? LOT_ASPHALT : PAVING
   }
   return Object.assign(classOf, { laid, ...(kit?.gardenCover ? { town: true } : {}) })
+}
+
+/**
+ * Emits exact triangulated OSM surface pads for `kit.parking` (`LOT_ASPHALT`, driving stall striping + parked lot cars)
+ * and subtle `pitch`/`playground` turf accents from `kit.green` + `kit.greenClasses`, strictly clear of rail ballast,
+ * station platform boxes, and water. Emits 0 triangles when neither `kit.parking` nor `pitch`/`playground` entries exist.
+ */
+export function* buildSurfacePads(
+  kit: Partial<Pick<StationKitData, 'parking' | 'green' | 'greenClasses'>>,
+  placer: KitPlacer,
+  ex: KitExclusion,
+  acc: Acc,
+  water?: ReturnType<typeof kitWater>,
+  maxDistM = 1200
+): Generator<void, void, void> {
+  const parking = kit.parking ?? []
+  const green = kit.green ?? []
+  const greenClasses = kit.greenClasses ?? []
+  const hasAccentGreen = greenClasses.some((c) => c === GREEN_CLASS_PITCH || c === GREEN_CLASS_PLAYGROUND)
+  if (!parking.length && !hasAccentGreen) return
+
+  const parkingBounds = parking.map((flat) => {
+    const ring = outlineFromFlat(flat, 0, 0.1)
+    let a0 = Infinity, a1 = -Infinity, l0 = Infinity, l1 = -Infinity
+    for (const [a, l] of ring) {
+      if (a < a0) a0 = a; if (a > a1) a1 = a
+      if (l < l0) l0 = l; if (l > l1) l1 = l
+    }
+    return { ring, a0, a1, l0, l1 }
+  })
+
+  const pointClear = (a: number, l: number, checkParking: boolean): boolean => {
+    if (water?.contains(a, l)) return false
+    if (checkParking) {
+      for (const p of parkingBounds) {
+        if (a >= p.a0 && a <= p.a1 && l >= p.l0 && l <= p.l1 && ringContains(p.ring, a, l)) return false
+      }
+    }
+    const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
+    const [ga, gl] = placer.track(x, z)
+    if (ga < ex.trackEndAlong && gl > ex.trackMinLeft - 1.0 && gl < ex.trackMaxLeft + 1.0) return false
+    if (ex.ballast.some((b) => ga > b.along0 - 1.2 && ga < b.along1 + 1.2 && gl > b.left0 - 1.2 && gl < b.left1 + 1.2)) return false
+    if (ex.rails.some((r) => ga > r.along0 - 1.0 && ga < r.along1 + 1.0 && Math.abs(gl - r.left) < 3.2)) return false
+    if (ex.boxes.some((b) => ga > b.along0 && ga < b.along1 && gl > b.left0 && gl < b.left1)) return false
+    return true
+  }
+
+  const maxE2 = 20 * 20
+  const emitPoly = (ring: [number, number][], liftM: number, c: [number, number, number], checkParking: boolean) => {
+    if (ring.length < 3) return
+    const contour = ring.map(([a, l]) => new THREE.Vector2(a, l))
+    const tris = THREE.ShapeUtils.triangulateShape(contour, [])
+    if (!tris.length) return
+    const vertCache = new Map<string, number>()
+    const vertOf = (a: number, l: number): number => {
+      const k = `${Math.round(a * 10)},${Math.round(l * 10)}`
+      let vi = vertCache.get(k)
+      if (vi === undefined) {
+        const x = placer.fx * a + placer.lx * l, z = placer.fz * a + placer.lz * l
+        vi = pushVert(acc, x, placer.ground(x, z).high + liftM, z, 0, 1, 0, c, SURF_PLAIN)
+        vertCache.set(k, vi)
+      }
+      return vi
+    }
+    const refine = (p0: [number, number], p1: [number, number], p2: [number, number], depth: number): void => {
+      const d01 = (p1[0] - p0[0]) ** 2 + (p1[1] - p0[1]) ** 2
+      const d12 = (p2[0] - p1[0]) ** 2 + (p2[1] - p1[1]) ** 2
+      const d20 = (p0[0] - p2[0]) ** 2 + (p0[1] - p2[1]) ** 2
+      const l01 = d01 > maxE2, l12 = d12 > maxE2, l20 = d20 > maxE2
+      const count = (l01 ? 1 : 0) + (l12 ? 1 : 0) + (l20 ? 1 : 0)
+      if (count === 0 || depth >= 4) {
+        const ma = (p0[0] + p1[0] + p2[0]) / 3, ml = (p0[1] + p1[1] + p2[1]) / 3
+        if (!pointClear(ma, ml, checkParking) || !pointClear(p0[0], p0[1], false) || !pointClear(p1[0], p1[1], false) || !pointClear(p2[0], p2[1], false)) return
+        upTri(acc, vertOf(p0[0], p0[1]), vertOf(p1[0], p1[1]), vertOf(p2[0], p2[1]))
+        return
+      }
+      const mid = (u: [number, number], v: [number, number]): [number, number] => [(u[0] + v[0]) * 0.5, (u[1] + v[1]) * 0.5]
+      if (count === 3) {
+        const m01 = mid(p0, p1), m12 = mid(p1, p2), m20 = mid(p2, p0)
+        refine(p0, m01, m20, depth + 1)
+        refine(m01, p1, m12, depth + 1)
+        refine(m20, m12, p2, depth + 1)
+        refine(m01, m12, m20, depth + 1)
+        return
+      }
+      if (count === 1) {
+        const [a, b, d] = l01 ? [p0, p1, p2] : l12 ? [p1, p2, p0] : [p2, p0, p1]
+        const m = mid(a, b)
+        refine(a, m, d, depth + 1)
+        refine(m, b, d, depth + 1)
+        return
+      }
+      const [a, b, d] = !l20 ? [p0, p1, p2] : !l01 ? [p1, p2, p0] : [p2, p0, p1]
+      const mab = mid(a, b), mbd = mid(b, d)
+      refine(mab, b, mbd, depth + 1)
+      refine(a, mab, d, depth + 1)
+      refine(mab, mbd, d, depth + 1)
+    }
+    for (const [i, j, k] of tris) refine(ring[i], ring[j], ring[k], 0)
+  }
+
+  // 1. Subtle pitch & playground turf accents
+  if (hasAccentGreen) {
+    for (let i = 0; i < green.length; i++) {
+      const cls = greenClasses[i]
+      if (cls !== GREEN_CLASS_PITCH && cls !== GREEN_CLASS_PLAYGROUND) continue
+      const ring = outlineFromFlat(green[i], 0, 0.1)
+      if (ring.length < 3) continue
+      const [ca, cl] = centroid(ring)
+      if (Math.hypot(ca, cl) > maxDistM) continue
+      const col = rgb(pick(cls === GREEN_CLASS_PITCH ? PITCH_TURF : PLAYGROUND_TURF, i * 17 + 3))
+      emitPoly(ring, PITCH_TURF_LIFT_M, col, true)
+      if ((i & 7) === 7) yield
+    }
+  }
+
+  // 2. Exact OSM amenity=parking surface pads (LOT_ASPHALT -> stall striping + extractParkingLotCars)
+  for (let i = 0; i < parkingBounds.length; i++) {
+    const { ring, a0, a1, l0, l1 } = parkingBounds[i]
+    if (ring.length < 3) continue
+    if (Math.hypot((a0 + a1) * 0.5, (l0 + l1) * 0.5) > maxDistM) continue
+    emitPoly(ring, PARKING_LOT_LIFT_M, rgb(pick(LOT_ASPHALT, i * 23 + 5)), false)
+    if ((i & 7) === 7) yield
+  }
 }
 
 /**

@@ -70,8 +70,43 @@ function encodeLines(pts, frame, tol) {
 }
 
 const GREEN_MIN_M2 = 400
+const GREEN_MIN_RING_A_M2 = 150
 const GREEN_RADIUS_M = 2300
+const PARKING_MIN_M2 = 120
+const PARKING_RADIUS_M = 1200
+const FOOTWAY_RADIUS_M = 500
 const TREE_RADIUS_M = 2000
+export const TREE_ROW_STEP_M = 10
+
+/** Sample points along a `natural=tree_row` polyline every `stepM` metres (~10 m intervals). */
+export function interpolateTreeRow(pts, stepM = TREE_ROW_STEP_M) {
+  if (!pts.length) return []
+  const out = [[round(pts[0][0], 1), round(pts[0][1], 1)]]
+  if (pts.length === 1) return out
+  let carry = 0
+  let total = 0
+  for (let i = 1; i < pts.length; i++) {
+    const [a0, l0] = pts[i - 1]
+    const [a1, l1] = pts[i]
+    const seg = Math.hypot(a1 - a0, l1 - l0)
+    if (seg < 1e-6) continue
+    total += seg
+    let pos = stepM - carry
+    while (pos <= seg + 1e-6) {
+      const t = Math.min(1, pos / seg)
+      out.push([round(a0 + (a1 - a0) * t, 1), round(l0 + (l1 - l0) * t, 1)])
+      pos += stepM
+    }
+    carry = seg - (pos - stepM)
+  }
+  const last = pts[pts.length - 1]
+  const prev = out[out.length - 1]
+  const tail = Math.hypot(last[0] - prev[0], last[1] - prev[1])
+  if ((out.length === 1 && total >= 2) || tail >= stepM * 0.5) {
+    out.push([round(last[0], 1), round(last[1], 1)])
+  }
+  return out
+}
 
 function encodeLine(pts, frame, tol, withLL = nearOrigin(pts)) {
   const s = simp(pts, tol)
@@ -577,6 +612,7 @@ export function derive(st, resolved, src, ground = null) {
   }))
 
   const roads = []
+  const footways = []
   const roadKm = counter()
   const rails = []
   const railKm = counter()
@@ -584,10 +620,33 @@ export function derive(st, resolved, src, ground = null) {
   const canopies = []
   const water = []
   const green = []
+  const parking = []
   const trees = []
   const landmarks = []
   for (const f of feats) {
     const t = f.tags
+    if (t.highway === 'footway' && f.kind === 'line') {
+      const isTunnel = Boolean(t.tunnel && t.tunnel !== 'no')
+      const isCovered = t.covered === 'yes'
+      const layerNum = t.layer !== undefined && t.layer !== null && t.layer !== '' ? Number(t.layer) : NaN
+      const isSubsurface = Number.isFinite(layerNum) && layerNum < 0
+      if (!isTunnel && !isCovered && !isSubsurface && t.indoor !== 'yes' && t.footway !== 'crossing') {
+        for (const run of f.lines.flatMap((l) => clipLineToCircle(l, FOOTWAY_RADIUS_M))) {
+          let len = 0
+          for (let i = 1; i < run.length; i++) len += Math.hypot(run[i][0] - run[i - 1][0], run[i][1] - run[i - 1][1])
+          if (len < 3) continue
+          const enc = encodeLine(run, frame, 1.5, false)
+          if (enc.local.length >= 2) {
+            footways.push({
+              id: f.id,
+              ...(t.footway ? { fw: t.footway } : {}),
+              ...(t.surface ? { surface: t.surface } : {}),
+              ...enc
+            })
+          }
+        }
+      }
+    }
     if (t.highway && f.kind === 'line' && !['footway', 'cycleway', 'path', 'steps', 'platform', 'elevator', 'corridor', 'bridleway'].includes(t.highway)) {
       const len = f.lines.reduce((s, l) => s + lineLengthInsideCircle(l, RADIUS_M), 0)
       if (len > 0) bump(roadKm, t.highway, len / 1000)
@@ -633,14 +692,43 @@ export function derive(st, resolved, src, ground = null) {
     } else if (t.waterway && f.kind === 'line' && ['river', 'canal'].includes(t.waterway)) {
       for (const enc of f.lines.flatMap((l) => encodeLines(l, frame, 5))) water.push({ id: f.id, n: t.name, waterway: t.waterway, ...enc })
     }
+    if (t.amenity === 'parking' && f.kind === 'area') {
+      const layerNum = t.layer !== undefined && t.layer !== null && t.layer !== '' ? Number(t.layer) : NaN
+      const nonSurface =
+        t.parking === 'underground' ||
+        t.parking === 'multi-storey' ||
+        t.parking === 'rooftop' ||
+        t.location === 'underground' ||
+        (Number.isFinite(layerNum) && layerNum < 0)
+      const area = ringsArea(f.rings)
+      if (!nonSurface && area >= PARKING_MIN_M2 && Math.hypot(...featureCentre(f)) <= PARKING_RADIUS_M) {
+        const { ll: _ll, ...enc } = encodeRings(f.rings, frame, 1.5)
+        if (enc.local.length) {
+          parking.push({
+            id: f.id,
+            ...(t.surface ? { surface: t.surface } : {}),
+            areaM2: Math.round(area),
+            ...enc
+          })
+        }
+      }
+    }
     const lc = LANDUSE_CLASS(t)
-    if (['park', 'forest', 'cemetery'].includes(lc) && f.kind === 'area' && ringsArea(f.rings) >= GREEN_MIN_M2 && Math.hypot(...featureCentre(f)) <= GREEN_RADIUS_M) {
-      green.push({ id: f.id, cls: lc, ...encodeRings(f.rings, frame, 3) })
+    const dGreen = ['park', 'forest', 'cemetery'].includes(lc) && f.kind === 'area' ? Math.hypot(...featureCentre(f)) : Infinity
+    const greenMin = dGreen <= NEAR_RING_M ? GREEN_MIN_RING_A_M2 : GREEN_MIN_M2
+    if (dGreen <= GREEN_RADIUS_M && ringsArea(f.rings) >= greenMin) {
+      const greenCls = t.leisure === 'pitch' ? 'pitch' : t.leisure === 'playground' ? 'playground' : lc
+      green.push({ id: f.id, cls: greenCls, ...encodeRings(f.rings, frame, 3) })
     }
     if (t.natural === 'tree' && f.kind === 'point' && Math.hypot(...f.pt) <= TREE_RADIUS_M) {
       trees.push(frame.enToTrack(...f.pt).map((v) => round(v, 1)))
     } else if (t.natural === 'tree_row' && f.kind === 'line') {
-      for (const enc of f.lines.flatMap((l) => encodeLines(l, frame, 2))) trees.push(...enc.local.filter(([a, l]) => Math.hypot(a, l) <= TREE_RADIUS_M))
+      for (const run of f.lines.flatMap((l) => clipLineToCircle(l, TREE_RADIUS_M))) {
+        const local = simp(run, 1.5).map(([e, n]) => frame.enToTrack(e, n))
+        for (const pt of interpolateTreeRow(local, TREE_ROW_STEP_M)) {
+          if (Math.hypot(pt[0], pt[1]) <= TREE_RADIUS_M) trees.push(pt)
+        }
+      }
     }
     const isLandmark =
       (t.tourism && t.name && (t.tourism !== 'artwork' || t.wikidata)) ||
@@ -786,9 +874,11 @@ export function derive(st, resolved, src, ground = null) {
       station: { building: sb, platforms, canopies },
       rails,
       roads,
+      ...(footways.length ? { footways } : {}),
       buildings,
       water,
       green,
+      ...(parking.length ? { parking } : {}),
       trees,
       landmarks,
       rings: {
