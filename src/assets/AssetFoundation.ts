@@ -21,18 +21,6 @@ export interface TexturePoolStats {
   mipmapsEnforced: boolean
 }
 
-export interface GpuResourceSnapshot {
-  geometries: number
-  textures: number
-  timestampMs: number
-}
-
-export interface GpuResourceDelta {
-  geoDelta: number
-  texDelta: number
-  isLeakFree: boolean
-}
-
 export interface AssetLayerStats {
   loadedCount: number
   totalCount: number
@@ -124,37 +112,4 @@ export function applyTextureSamplingDiscipline(
   }
   tex.needsUpdate = true
   return tex
-}
-
-/**
- * Capture a deterministic GPU memory snapshot from `renderer.info.memory`.
- */
-export function captureGpuResourceSnapshot(
-  renderer: { info?: { memory?: { geometries?: number; textures?: number } } } | null | undefined,
-  timestampMs = typeof performance !== 'undefined' ? performance.now() : Date.now()
-): GpuResourceSnapshot {
-  const mem = renderer?.info?.memory
-  return {
-    geometries: mem?.geometries ?? 0,
-    textures: mem?.textures ?? 0,
-    timestampMs
-  }
-}
-
-/**
- * Compute deterministic geometry/texture delta (`geoDelta === 0 && texDelta === 0` invariant).
- */
-export function computeGpuResourceDelta(
-  start: GpuResourceSnapshot,
-  end: GpuResourceSnapshot,
-  tolerance = 0
-): GpuResourceDelta {
-  const geoDelta = end.geometries - start.geometries
-  const texDelta = end.textures - start.textures
-  const tol = Math.max(0, tolerance)
-  return {
-    geoDelta,
-    texDelta,
-    isLeakFree: Math.abs(geoDelta) <= tol && Math.abs(texDelta) <= tol
-  }
 }

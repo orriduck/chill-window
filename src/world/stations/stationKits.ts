@@ -637,7 +637,6 @@ export interface StationKitBuiltUp {
 
 /** Land-cover classes of a kit (outer.mjs landCoverGrid), in code order. */
 export const LAND_COVER_CLASSES = '.fspobwx' // x reserves mapped pavement in sparse districts.
-export const LAND_COVER_NONE = 0
 /** Share of the region forest kept on each land-cover class: woods keep it, fields, towns and water lose almost all. */
 export const LAND_COVER_TREE_KEEP = [1, 1, 0.35, 0.3, 0.03, 0.06, 0, 0]
 /** The grid's last kilometre blends back to the region forest, so there is no square edge at 10 km. */

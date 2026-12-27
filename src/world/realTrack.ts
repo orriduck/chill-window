@@ -15,7 +15,6 @@ interface RealTrackStop {
 let stops: RealTrackStop[] | null = null
 const lines: Record<string, RealTrackLine> = {}
 let trackVersion = 0
-let lastChangedTrackId: string | null = null
 
 /** Decodes `track.bin` (little-endian Int16 curvature in 1e-6/m, inbound then outbound) from a station pack. */
 export function decodeRealTrackBin(
@@ -49,7 +48,6 @@ export function setRealTrackLine(id: string, line: RealTrackLine | null): void {
   }
   stops = null
   trackVersion++
-  lastChangedTrackId = id
 }
 
 export function hasRealTrackLine(id: string): boolean {
@@ -65,17 +63,11 @@ export function clearRealTrackLines(): void {
   if (!changed) return
   stops = null
   trackVersion++
-  lastChangedTrackId = null
 }
 
 /** Monotonic counter bumped whenever a streamed real-track line is registered or evicted. */
 export function realTrackVersion(): number {
   return trackVersion
-}
-
-/** Station id whose real-track line was most recently added or removed. */
-export function lastChangedRealTrackId(): string | null {
-  return lastChangedTrackId
 }
 
 export function realTrackLine(id: string): RealTrackLine | null {

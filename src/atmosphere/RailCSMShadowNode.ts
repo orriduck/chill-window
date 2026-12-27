@@ -114,31 +114,6 @@ export function snapCascadeCenterToTexelGrid(
   return out.set(sx, sy, centerLightSpace.z)
 }
 
-function smoothstepJS(edge0: number, edge1: number, x: number): number {
-  const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(1e-6, edge1 - edge0)))
-  return t * t * (3 - 2 * t)
-}
-
-export function evaluateCsmBlendWeights(
-  viewDistM: number,
-  splitsM: readonly [number, number, number] = CSM_CASCADE_SPLITS_M
-): [number, number, number] {
-  const [s0, s1, s2] = splitsM
-  if (viewDistM < 0 || viewDistM >= s2) return [0, 0, 0]
-
-  const half01 = CSM_BLEND_BAND_01_M * 0.5
-  const half12 = CSM_BLEND_BAND_12_M * 0.5
-
-  const t01 = smoothstepJS(s0 - half01, s0 + half01, viewDistM)
-  const t12 = smoothstepJS(s1 - half12, s1 + half12, viewDistM)
-  const farFade = 1.0 - smoothstepJS(s2 - CSM_FAR_FADEOUT_M, s2, viewDistM)
-
-  const w0 = 1.0 - t01
-  const w1 = t01 * (1.0 - t12)
-  const w2 = t12 * farFade
-  return [w0, w1, w2]
-}
-
 const _csmCameraToLight = new THREE.Matrix4()
 const _csmLightSpaceFrustum = new CSMFrustum()
 const _csmCenter = new THREE.Vector3()

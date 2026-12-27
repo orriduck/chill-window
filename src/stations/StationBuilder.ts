@@ -74,7 +74,6 @@ import { resolveRegionalParkedTrainSpec, resolveYardTrainSpec } from '../rolling
 import type { TrainModelSpec } from '../rolling-stock/TrainModelSpec'
 import type { TrainExterior, TrainExteriors } from '../train/TrainExteriors'
 
-export const PLATFORM_INNER_EDGE_X = -1.68 // Legacy -X edge reference (0.16m clear of 1.52m carriage half-width)
 export const PLATFORM_INNER_EDGE_ABS_X = 1.68
 export const PLATFORM_WIDTH_M = 5.4
 export const PLATFORM_LENGTH_M = 310.0 // Full 16-car (~301m) platform span: z in [-277m .. +33m]
