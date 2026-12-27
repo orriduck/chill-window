@@ -41,6 +41,7 @@ State on 2026-12-23. The method is in the [`area-design`](../../../.agents/skill
 
 ## 4. Left over
 
+- Houses within 220 m of the line are Blender models or stand on their real outline with modelled windows. Which model stands at a place, its colours, balconies, hedges, fences and cars are **estimated**: the map gives the outline, some roof shapes and some heights.
 - The smooth grey hill over the tunnel mouth at km 91.1 to 91.3 of the real line, and its grey side toward the valley. It is the general tunnel hill, not the measured land. A wider blend between the two changed nothing.
 - Far steep faces, also in the Trisanna gorge, show the plain grey rock surface.
 - Wiesberg castle beside the Trisanna bridge. It is a plain house today.

@@ -16,6 +16,7 @@ import { EuropeHighwayFurniture, SignAtlas } from './europeHighwayFurniture'
 import type { GradeSample } from './highwayGrade'
 import { accToGeometry, buildTownHouse, newAcc, type Acc, type TownLook } from './StationKitGeometry'
 import { matchUsUrbanSlot, obbsOverlap2D, type FootprintObb2D, type UsUrbanSlot } from './usUrbanMatch'
+import { EU_YARD_REACH_M, EuHousePieces } from './euHousePieces'
 import { TOWN_LOOKS } from './townLooks'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
 import { GLOBAL_STATIONS, getStationIndexById } from '../GlobalRailNetwork'
@@ -549,6 +550,7 @@ interface TownTile {
   group: THREE.Group
   job: Generator<void, void, void> | null
   reveal: number
+  homes?: EuHousePieces
 }
 
 /** The real houses beside a measured open line, in the facade material of the station kits. */
@@ -689,11 +691,12 @@ export class LegTowns {
         this.group.add(pt.group)
       }
     }
-    const o = this.spline.originOffset
+    const o = this.spline.originOffset, train = this.spline.sampleLocal(trainS).worldPos
     for (const t of this.tiles.values()) {
       if (!t.job) t.reveal = Math.min(1, t.reveal + dt / REVEAL_SECONDS)
       t.group.position.copy(t.anchor).sub(o)
       for (const m of t.group.children) m.userData.kitReveal = t.reveal
+      t.homes?.show(train.x - t.anchor.x, train.z - t.anchor.z)
     }
   }
 
@@ -772,7 +775,7 @@ export class LegTowns {
       if (!h.lengthM || Math.abs(h.lateralM) > TREE_REACH_M) continue
       const { x, z, ux, uz } = placeHouse(this.spline, baseS, h), hu = h.lengthM / 2, hv = h.widthM / 2
       const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => [x + ux * hu * a - uz * hv * b, z + uz * hu * a + ux * hv * b])
-      if (this.line?.look) out.addTown(ring, h.lengthM * h.widthM)
+      if (this.line?.look || this.roads?.exits) out.addTown(ring, h.lengthM * h.widthM)
       else out.add(ring)
     }
     const reach = [past - HOUSE_REACH_ALONG_M, end] as const
@@ -821,6 +824,7 @@ export class LegTowns {
   }
 
   private drop(k: number, t: TownTile): void {
+    t.homes?.dispose()
     for (const m of t.group.children) {
       if (m.userData.ownedLandmarkGeo) {
         m.traverse((obj) => { if (obj instanceof THREE.Mesh) obj.geometry?.dispose() })
@@ -836,6 +840,7 @@ export class LegTowns {
   private dropPending(k: number): void {
     const pt = this.pendingTiles.get(k)
     if (!pt) return
+    pt.homes?.dispose()
     for (const m of pt.group.children) {
       if (m.userData.ownedLandmarkGeo) {
         m.traverse((obj) => { if (obj instanceof THREE.Mesh) obj.geometry?.dispose() })
@@ -888,6 +893,7 @@ export class LegTowns {
     const houses = this.houses!, acc = newAcc(), { anchor } = tile, { looks, dryM = -Infinity } = this.line!, leg = (this.ownLeg() || null)?.leg
     const isUsa = lineCountry(this.line) === 'USA'
     const usUrbanSlots: UsUrbanSlot[] = []
+    const euHouses = this.roads?.exits !== undefined
     const startIdx = firstHouse(houses, k * TILE_M)
     let endIdx = startIdx
     while (endIdx < houses.length && houses[endIdx].past < (k + 1) * TILE_M) endIdx++
@@ -896,7 +902,7 @@ export class LegTowns {
     // replacement never splits a multi-part building or clips sculpted awnings/arches into neighbors.
     const standing: { i: number; h: TownHouse; at: StandingHouse; obb: FootprintObb2D }[] = []
     const wingParents = new Set<number>()
-    if (isUsa) {
+    if (isUsa || euHouses) {
       for (let i = Math.max(0, startIdx - 64); i < Math.min(houses.length, endIdx + 64); i++) {
         const w = houses[i].wingOf
         if (w !== undefined) wingParents.add(w)
@@ -953,6 +959,23 @@ export class LegTowns {
       return false
     }
 
+    const outlines = new HouseFootprints()
+    const homes = !euHouses ? undefined : new EuHousePieces(tile.group, `LegHouses_${k}`, this.uDaylight, {
+      free: (x: number, z: number, marginM: number) => !outlines.near(x, z, marginM),
+      height: (x: number, z: number) => {
+        const land = this.surface.evaluateWorldSurface(x + anchor.x, z + anchor.z)
+        return Math.abs(land.lateralM) < BED_CLEAR_M || land.height! < Math.max(dryM, lakeY(land.nearestS)) + 0.3 ? null : land.height! - anchor.y
+      }
+    })
+    if (euHouses) {
+      for (const { obb: o } of standing) outlines.add([[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => [o.x + o.ux * o.hu * a - o.uz * o.hv * b, o.z + o.uz * o.hu * a + o.ux * o.hv * b]))
+      const world = this.world(baseS), reach = [k * TILE_M - HOUSE_REACH_ALONG_M, (k + 1) * TILE_M + HOUSE_REACH_ALONG_M] as const
+      for (const road of roadsBetween(this.roads!, ...reach)) {
+        for (const ring of roadRings(road, ...reach, EU_YARD_REACH_M + 60, world)) outlines.add(ring.map((v, j) => v - (j % 2 ? anchor.z : anchor.x)))
+      }
+      yield
+    }
+
     for (let si = 0; si < standing.length; si++) {
       if (si % HOUSES_PER_CLOCK_CHECK === 0) yield
       const { i, h, at } = standing[si]
@@ -977,7 +1000,30 @@ export class LegTowns {
           continue
         }
       }
-      buildTownHouse(acc, h.wingOf ?? i, x - anchor.x, z - anchor.z, ux, uz, h.lengthM / 2, h.widthM / 2, base - anchor.y - foot, top - anchor.y, h.heightM + floors, look, Math.abs(h.lateralM) < DETAIL_WITHIN_M, h.flags)
+      let into = acc, flags: number | undefined = h.flags
+      if (homes) {
+        const line = this.world(baseS)(h.past, 0), off = Math.hypot(line.x - x, line.z - z) || 1
+        const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
+        const home = homes.take({
+          aside: h.lateralM, box: true, xs: corners.map(([a, b]) => x - anchor.x + (ux * a * h.lengthM - uz * b * h.widthM) / 2), zs: corners.map(([a, b]) => z - anchor.z + (uz * a * h.lengthM + ux * b * h.widthM) / 2), seed: h.wingOf ?? i, look: name, yard: h.wingOf === undefined && !wingParents.has(i), x: x - anchor.x, z: z - anchor.z, ux, uz,
+          lengthM: h.lengthM, widthM: h.widthM, heightM: h.heightM + floors, baseY: base - anchor.y, groundY: top - anchor.y, flags: (h.flags ?? 0) & ~WING_FLAG, toLine: [(line.x - x) / off, (line.z - z) / off]
+        })
+        if (home) {
+          into = home.acc
+          flags = ((h.flags ?? 0) & ~3) | home.roofKind
+        }
+      }
+      buildTownHouse(into, h.wingOf ?? i, x - anchor.x, z - anchor.z, ux, uz, h.lengthM / 2, h.widthM / 2, base - anchor.y - foot, top - anchor.y, h.heightM + floors, look, Math.abs(h.lateralM) < DETAIL_WITHIN_M, flags)
+    }
+    if (homes) {
+      yield* homes.build((geometry, n) => {
+        const far = new THREE.Mesh(geometry, this.material)
+        far.name = `LegHousesFar_${n}`
+        far.userData.kitBrickShare = 0
+        this.add(tile, far)
+        return far
+      })
+      tile.homes = homes
     }
     if (usUrbanSlots.length > 0) {
       const uDay = this.uDaylight

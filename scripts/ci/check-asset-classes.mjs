@@ -50,6 +50,7 @@ export function readLegs(source) {
     id: block.match(/ id: '([^']+)'/)[1],
     from: block.match(/ from: '([^']+)'/)[1],
     to: block.match(/ to: '([^']+)'/)[1],
+    alpine: / looks: .*"(zurichsee|vorarlberg|tirol|bavaria)"/.test(block),
     lineFiles: [...block.matchAll(/import\('\.\/([^']+)'\)/g)].map((m) => `${m[1]}.ts`)
   }))
 }
@@ -65,6 +66,8 @@ export function evaluateAssetClasses(root) {
     return existsSync(file) ? transferred(file) : 0
   }
   const coast = sum(filesUnder(join(root, COAST_DIR)).filter((f) => /\.(glb|json)$/.test(f) || f.includes('/towns/')))
+
+  const alpineHouses = sum(filesUnder(join(root, 'src/world/stations/euHouseModels')))
 
   const modelWaves = readModelManifestWaves(readFileSync(join(root, 'src/core/Assets.ts'), 'utf8'))
   const allModelFiles = filesUnder(join(root, 'public/models'))
@@ -115,11 +118,12 @@ export function evaluateAssetClasses(root) {
   const catalogTotal = sum(allModelFiles) + sum(allTextureFiles)
   const accounted = sharedBoot + fleetModels + regionalTotal === catalogTotal && orphanedFiles.length === 0
 
-  const legs = readLegs(readFileSync(join(root, LINES_DIR, 'index.ts'), 'utf8')).map(({ id, from, to, lineFiles }) => ({
+  const legs = readLegs(readFileSync(join(root, LINES_DIR, 'index.ts'), 'utf8')).map(({ id, from, to, alpine, lineFiles }) => ({
     id,
     bytes: [from, to].reduce((n, st) => n + (packs.get(st) ?? 0) + art(st), 0) +
       sum(lineFiles.map((f) => join(root, LINES_DIR, f))) +
       sum(filesUnder(join(root, LINES_DIR, id, 'landmarks')).filter((f) => /\.(glb|ktx2|webp)$/.test(f))) +
+      (alpine ? alpineHouses : 0) +
       ([from, to].some((st) => COAST_STATIONS.includes(st)) ? coast : 0),
     stations: [from, to]
   }))

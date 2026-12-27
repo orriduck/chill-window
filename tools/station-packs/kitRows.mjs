@@ -2,7 +2,7 @@
 // `unpackKitRows` in src/world/stations/kitRows.ts reads them back in the browser.
 
 /** Row key -> count of leading values that are not coordinates. */
-export const DELTA_ROWS = { b: 1, bf: 1, e: 1, ef: 1, rails: 0, green: 0 }
+export const DELTA_ROWS = { b: 1, bf: 1, e: 1, ef: 1, rails: 0, green: 0, ha: 5, hr: 1 }
 
 export function packKitRows(kit) {
   const out = { ...kit, delta: 1 }

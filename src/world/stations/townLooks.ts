@@ -15,6 +15,13 @@ export const TOWN_LOOKS = {
     roofs: photo(0x5a5957, 0x686663, 0x4b4744, 0x5b4238, 0x6d3f31, 0x777470),
     hipped: 0.1, flat: 0.2, flatRoofs: GRAVEL, timber: TIMBER, alpine: { rise: 0.42, eavesM: 1.1, across: 0.4, timberGables: 0.5, balcony: 0.45 }
   },
+  /** Rhine valley and Walgau: Swiss roofs over plaster walls, among them many flat new houses. Colours are estimated from satellite pictures. */
+  vorarlberg: {
+    walls: photo(0xf4f1e8, 0xf0e9d6, 0xeadfc4, 0xf5f3ee, 0xddd6c8, 0xe6d3ac, 0xd3cdc0),
+    industrialWalls: photo(0xd2d2cc, 0xc6cacb, 0xb7bcbf, 0xe3e0d4),
+    roofs: photo(0x6f4033, 0x7c4a3b, 0x5f3a2f, 0x5a4a42, 0x5a5957, 0x686663),
+    hipped: 0.12, flat: 0.22, flatRoofs: GRAVEL, timber: TIMBER, alpine: { rise: 0.55, eavesM: 0.8, across: 0.3, timberGables: 0.3, balcony: 0.35 }
+  },
   /** 83 % gables, 5 % hipped, 4 % flat. Most are red. */
   bavaria: {
     walls: photo(0xf6f4ec, 0xf4f0e2, 0xf1e9cf, 0xefe3bd, 0xf5f3ee, 0xe9e3d3),

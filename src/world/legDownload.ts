@@ -1,7 +1,9 @@
 import { MEASURED_LINES } from '../generated/lines'
 import { GLOBAL_STATIONS, getStationIndexById } from './GlobalRailNetwork'
 import { stationPacks } from './stations/stationKits'
+import type { TownLookName } from './stations/townLooks'
 
+const EUROPE_LOOKS = new Set<TownLookName>(['tirol', 'vorarlberg', 'bavaria', 'zurichsee'])
 const COAST_STATIONS = ['portland-me', 'freeport', 'brunswick']
 
 function isUsStation(id: string): boolean {
@@ -18,6 +20,9 @@ async function legFiles(from: string, to: string): Promise<Promise<unknown>[]> {
   if (line?.roads) files.push(line.roads())
   if (isUsStation(from) || isUsStation(to)) {
     files.push(import('./stations/usUrbanKit').then((m) => Promise.all(m.prefetchUsUrbanKit())))
+  }
+  if (line?.looks?.some(([, look]) => EUROPE_LOOKS.has(look))) {
+    files.push(import('./stations/euHouseKit').then((m) => Promise.all(m.prefetchEuHouseKit())))
   }
   if (line?.landmarks) {
     files.push(
