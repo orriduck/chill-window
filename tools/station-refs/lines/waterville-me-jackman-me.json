@@ -50,6 +50,9 @@
     "stepM": 100
   },
   "valleys": [
+    { "midM": 9310, "halfSpanM": 120, "depthM": 6, "sideM": 26 },
+    { "midM": 46300, "halfSpanM": 110, "depthM": 5, "sideM": 25 },
+    { "midM": 100610, "halfSpanM": 120, "depthM": 9, "sideM": 30 },
     { "midM": 130230, "halfSpanM": 140, "depthM": 14, "sideM": 35 }
   ],
   "towns": {
@@ -77,7 +80,8 @@
     "groundCredit": "AWS Terrain Tiles, relative relief only",
     "over": [[2000, 65000], [86000, 92000], [102500, 108200], [128000, 149000]],
     "inferredLevelRanges": [[2000, 28160], [28480, 108500], [128000, 149000]],
-    "under": [[2000, 65000], [86000, 92000], [102500, 108200], [128000, 149000]],
+    "relativeLevelRanges": [[10800, 11100], [24000, 25200], [30500, 31200], [36500, 38000], [64500, 67500], [88000, 89500]],
+    "under": [[2000, 66000], [66350, 67500], [86000, 92000], [102500, 108200], [128000, 149000]],
     "underM": { "street": 4.8, "lane": 4.2, "path": 3.0, "water": 3.5 },
     "subways": [],
     "gradeSeparatedRoadsOnly": true,

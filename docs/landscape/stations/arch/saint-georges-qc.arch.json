@@ -20,7 +20,7 @@
     "alongMinM": -115,
     "alongMaxM": 115,
     "leftMinM": 1.68,
-    "leftMaxM": 24.5
+    "leftMaxM": 28.6
   },
   "excludeBoxes": [
     {
@@ -29,7 +29,7 @@
       "alongMaxM": 20.5,
       "alongMax": 20.5,
       "leftMin": 8.2,
-      "leftMax": 24.5
+      "leftMax": 28.6
     },
     {
       "name": "platform0",

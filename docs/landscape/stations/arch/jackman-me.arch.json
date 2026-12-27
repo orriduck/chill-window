@@ -19,16 +19,16 @@
   "heroBoundsLocal": {
     "alongMinM": -115,
     "alongMaxM": 115,
-    "leftMinM": -24.5,
+    "leftMinM": -29.4,
     "leftMaxM": -1.68
   },
   "excludeBoxes": [
     {
       "name": "jackman_headhouse",
-      "alongMin": -19.0,
-      "alongMaxM": 19.0,
-      "alongMax": 19.0,
-      "leftMin": -24.5,
+      "alongMin": -22.0,
+      "alongMaxM": 16.0,
+      "alongMax": 16.0,
+      "leftMin": -29.4,
       "leftMax": -10.5
     },
     {
