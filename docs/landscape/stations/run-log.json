@@ -2606,15 +2606,15 @@
    "endpoint": "geofabrik:us/pennsylvania",
    "method": "name-match",
    "offsetFromTableM": 181,
-   "buildings": 7420,
+   "buildings": 11962,
    "rings": {
-    "A": 262,
-    "B": 7158,
-    "C": 19956
+    "A": 316,
+    "B": 11646,
+    "C": 32869
    },
-   "committedBytes": 601861,
-   "bytes": 420471,
-   "png": 43177
+   "committedBytes": 715223,
+   "bytes": 440821,
+   "png": 46414
   },
   "providence": {
    "ok": true,
@@ -2923,15 +2923,15 @@
    "endpoint": "geofabrik:us/maine",
    "method": "override",
    "offsetFromTableM": 817,
-   "buildings": 760,
+   "buildings": 933,
    "rings": {
-    "A": 99,
-    "B": 661,
-    "C": 442
+    "A": 103,
+    "B": 830,
+    "C": 601
    },
-   "committedBytes": 102203,
-   "bytes": 76651,
-   "png": 11788
+   "committedBytes": 109141,
+   "bytes": 79317,
+   "png": 12055
   }
  },
  "visual": {
