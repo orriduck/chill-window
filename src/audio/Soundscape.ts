@@ -2,6 +2,7 @@ import type { CameraMode, StationPhase, WeatherPreset } from '../store/trainStor
 import type { TunnelStyle } from '../world/GlobalRailNetwork'
 import { AcousticSpaces, type SpaceWeights } from './acousticSpaces'
 import { BodyCreaks, type Creak, type CreakCause } from './bodyCreaks'
+import { playBreakerClunk, type BreakerEventKind } from './breakerClunk'
 import { PassingTrainSound, type PassingEncounter, type PassingSound } from './passingTrain'
 import { resolveRainOnGlass, type RainOnGlass } from './rainOnGlass'
 import { StationAmbience } from './stationAmbience'
@@ -89,6 +90,8 @@ export interface TrainAudioMotion {
   passing?: PassingEncounter
   /** Strength [0..1] of the switch under the rider's car in this frame, 0 for none */
   switchHit?: number
+  /** True while coasting through a border neutral section (VCB open: zero traction/regen/HVAC power) */
+  neutralSection?: boolean
 }
 
 export interface TrainSoundMix {
@@ -164,6 +167,11 @@ export interface SoundscapeTopologyDiagnostics {
   stationPresence: number
   creakCount: Record<CreakCause, number>
   switchCount: number
+  neutralSection: boolean
+  breakerEventCount: number
+  breakerOpenCount: number
+  breakerCloseCount: number
+  lastBreakerEvent: BreakerEventKind | null
   passingTrain: PassingSound
   chimeTriggerCount: number
   lastChimeKind: 'arrival' | 'departure' | null
@@ -262,6 +270,8 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   const isSubseaTunnel = motion.tunnelStyle === 'subsea'
   const viaduct = clamp(motion.viaductFactor ?? 0)
   const isInterior = motion.cameraMode === 'window'
+  const neutralSection = motion.neutralSection === true
+  const neutralJointBoost = neutralSection ? 1 : 0
 
   const exteriorCutoffHz = isInterior ? 840 : 14500
   const interiorPresenceCutoffHz = isInterior ? 12000 : 650
@@ -317,7 +327,7 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   const tractionHz = computeTractionInverterHz(speedKmh, pullingDrive)
   const tractionOnset = 0.42 + 0.58 * smoothstep(0, 10, speedKmh)
   const tractionGain =
-    pullingDrive > 0.001
+    !neutralSection && pullingDrive > 0.001
       ? pullingDrive * tractionOnset * (0.011 + speedNorm65 * 0.036) * inverterViewScale
       : 0
 
@@ -325,7 +335,7 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   const regenZeroFade = smoothstep(0, 5.5, speedKmh)
   const brakeHz = 56 + speedNorm65 * 212 + brakingDrive * 16
   const brakeInverterGain =
-    brakingDrive > 0.001
+    !neutralSection && brakingDrive > 0.001
       ? brakingDrive * regenZeroFade * (0.012 + speedNorm65 * 0.038) * inverterViewScale
       : 0
 
@@ -353,11 +363,16 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   const railGain =
     Math.pow(speed200, 0.82) *
     (isInterior ? 0.145 : 0.215) *
-    (1 + bridgeOrStationJointAccent * 0.42)
-  const railFreqHz = isInterior
-    ? 175 + speed200 * 145 + bridgeOrStationJointAccent * 95
-    : 460 + speed200 * 440 + bridgeOrStationJointAccent * 190
-  const railQ = isInterior ? 1.25 + bridgeOrStationJointAccent * 0.65 : 2.15 + bridgeOrStationJointAccent * 0.8
+    (1 + bridgeOrStationJointAccent * 0.42) *
+    (1 + neutralJointBoost * 0.38)
+  const railFreqHz =
+    (isInterior
+      ? 175 + speed200 * 145 + bridgeOrStationJointAccent * 95
+      : 460 + speed200 * 440 + bridgeOrStationJointAccent * 190) +
+    neutralJointBoost * 65
+  const railQ =
+    (isInterior ? 1.25 + bridgeOrStationJointAccent * 0.65 : 2.15 + bridgeOrStationJointAccent * 0.8) +
+    neutralJointBoost * 0.45
 
   // --- Weather & Exposed-Bridge Crosswind ---
   const windTunnelAtten = isSubseaTunnel ? 0.90 : 0.72
@@ -378,7 +393,8 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
     ((isInterior ? 460 : 820) + speed200 * 240 + viaduct * 360) * (isSubseaTunnel ? 1 - tunnel * 0.24 : 1.0)
 
   // Pressurized-cabin HVAC airflow bed: cozy, subtle, gently present inside window/cabin even at 0 km/h.
-  const hvacGain = isInterior ? 0.032 + speed200 * 0.012 : 0
+  // Spools down smoothly to 0 during border neutral-section power loss.
+  const hvacGain = isInterior && !neutralSection ? 0.032 + speed200 * 0.012 : 0
 
   out.rollingGain = railBodyGain
   out.railBodyGain = railBodyGain
@@ -516,6 +532,12 @@ export class Soundscape {
   private lastDoorState: 'open' | 'closed' | null = null
   private lastDoorProgress: number | null = null
   private lastTunnelZone: 'outside' | 'inside' | null = null
+  private lastNeutralSection = false
+  private hvacSpoolUntil = -10
+  private breakerEventCount = 0
+  private breakerOpenCount = 0
+  private breakerCloseCount = 0
+  private lastBreakerEvent: BreakerEventKind | null = null
 
   // Passing Doppler per-kind rate limiters (in ctx.currentTime seconds)
   private readonly lastWhooshAt: Record<PassingWhooshKind, number> = {
@@ -626,6 +648,11 @@ export class Soundscape {
       stationPresence: Math.round((this.stationAmbience?.presence ?? 0) * 1000) / 1000,
       creakCount: { ...this.creakCount },
       switchCount: this.switchCount,
+      neutralSection: this.lastNeutralSection,
+      breakerEventCount: this.breakerEventCount,
+      breakerOpenCount: this.breakerOpenCount,
+      breakerCloseCount: this.breakerCloseCount,
+      lastBreakerEvent: this.lastBreakerEvent,
       passingTrain: { ...(this.passingTrain?.state ?? { doppler: 1, roar: 0, air: 0, pan: 0, thump: 0 }) },
       chimeTriggerCount: this.chimeTriggerCount,
       lastChimeKind: this.lastChimeKind,
@@ -1318,6 +1345,13 @@ export class Soundscape {
       tunnelTransition = true
     }
 
+    const neutralSection = motion.neutralSection === true
+    let breakerEvent: BreakerEventKind | null = null
+    if (neutralSection !== this.lastNeutralSection) {
+      breakerEvent = neutralSection ? 'open' : 'close'
+      this.lastNeutralSection = neutralSection
+    }
+
     const mix = computeTrainSoundMixInto(motion, this.cachedMix)
     this.lastCameraIsInterior = motion.cameraMode === 'window'
     const rain = resolveRainOnGlass(motion, this.rain)
@@ -1336,9 +1370,9 @@ export class Soundscape {
     this.railSingGain?.gain.setTargetAtTime(mix.railSingGain, now, 0.24)
 
     this.tractionFilter?.frequency.setTargetAtTime(mix.tractionFilterHz, now, 0.18)
-    this.tractionGain?.gain.setTargetAtTime(mix.tractionGain, now, 0.18)
+    this.tractionGain?.gain.setTargetAtTime(mix.tractionGain, now, neutralSection ? 0.08 : 0.18)
     this.brakeGain?.gain.setTargetAtTime(mix.brakeGain, now, 0.14)
-    this.brakeInverterGain?.gain.setTargetAtTime(mix.brakeInverterGain, now, 0.14)
+    this.brakeInverterGain?.gain.setTargetAtTime(mix.brakeInverterGain, now, neutralSection ? 0.08 : 0.14)
 
     this.windBp?.frequency.setTargetAtTime(mix.windCutoffHz, now, 0.28)
     this.windGain?.gain.setTargetAtTime(mix.windGain, now, 0.32)
@@ -1352,7 +1386,13 @@ export class Soundscape {
       const speedMs = (motion.speedKmh !== undefined ? Math.max(0, motion.speedKmh) : this.speedRatio * 200) / 3.6
       this.runOverSwitch(motion.switchHit, speedMs, now)
     }
-    this.hvacGain?.gain.setTargetAtTime(mix.hvacGain, now, 0.28)
+    if (neutralSection) {
+      this.hvacSpoolUntil = -10
+    } else if (breakerEvent === 'close') {
+      this.hvacSpoolUntil = now + 2.5
+    }
+    const hvacTc = neutralSection ? 0.45 : now < this.hvacSpoolUntil ? 0.75 : 0.28
+    this.hvacGain?.gain.setTargetAtTime(mix.hvacGain, now, hvacTc)
 
     this.tractionOsc?.frequency.setTargetAtTime(mix.tractionHz, now, 0.16)
     this.tractionFifthOsc?.frequency.setTargetAtTime(mix.tractionFifthHz, now, 0.16)
@@ -1362,6 +1402,22 @@ export class Soundscape {
     this.brakeHarm?.frequency.setTargetAtTime(mix.brakeHz * 2.0, now, 0.14)
 
     this.emitCreak(this.creaks.step(motion, now), now + 0.02)
+
+    if (breakerEvent && this.noiseBuffer && this.railsBus) {
+      this.breakerEventCount += 1
+      if (breakerEvent === 'open') this.breakerOpenCount += 1
+      else this.breakerCloseCount += 1
+      this.lastBreakerEvent = breakerEvent
+      playBreakerClunk(
+        this.ctx,
+        this.noiseBuffer,
+        this.railsBus,
+        now,
+        breakerEvent,
+        this.lastCameraIsInterior,
+        this.breakerEventCount - 1
+      )
+    }
 
     if (doorEvent) {
       this.playDoorFoley(doorEvent)
@@ -2003,6 +2059,8 @@ export class Soundscape {
     this.lastDoorState = null
     this.lastDoorProgress = null
     this.lastTunnelZone = null
+    this.lastNeutralSection = false
+    this.hvacSpoolUntil = -10
     void ctx.close()
   }
 }
