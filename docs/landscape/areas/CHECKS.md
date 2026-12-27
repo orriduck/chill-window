@@ -6,7 +6,7 @@ How to look, how to find suspicious places and how to check them: the commands o
 
 | Check | When | Reason |
 | --- | --- | --- |
-| **Pass-1 executable gate: `node tools/station-refs/verifyPass1.mjs --leg <west>-<east> --strict`** | Every new leg/station Pass-1 PR and before starting refinement | Enforces in code: Pass-1 v3 line config flags (`widths: "mapped"`, `gradeSeparatedRoadsOnly`, `buildingTags`, `mappedRiverBridges`, `skipDeadEndService`, `BRIDGE=128`), 100% hero GLB/`.py` material-key binding in `StationBuilder.ts`, `travelBearingDeg` alignment (`< 45°`) + near-perpendicular chord warnings, bidirectional `isCityCover`/`rockBoreFactor` guards on `> 800 m` approach tunnels, `0` DEM `voidCells`, `0` `thing-in-train`/`land-over-rail`, windowed suspects in **dep/arr `0–5 km`, landmark `±1 km`, & `cls <= 1` highway crossings `±500 m`**, and zero static line imports |
+| **All checks of a leg: `node tools/station-refs/runLeg.mjs <west>-<east> [--base REF]`**, 10 s to 1 min | Every PR that adds or changes a leg, land, streets, bridges, rivers or houses | One report: settings, hero materials, bearings, tunnel covers, height data, imports (`verifyPass1.mjs`), rail heights and the inspector. Each fault has a level, P0 to P2 ([`faults.mjs`](../../../tools/station-refs/lib/faults.mjs)) |
 | **4-Quadrant Full-Frame Visual Gate (dep/arr 2-min + landmark `±1 km` + `cls <= 1` highways & intersections + moving `INTERIOR`)** | Every leg/corridor initial implementation, refinement, and verification PR | Captures **first 2 min after departure (`0..+2.5 km`)**, **last 2 min approaching arrival (`-2.5..0 km`)**, **every landmark bridge (`±1 km`)**, **both (a) a bird's-eye top-down overview and (b) a tight road-level close-up** for every `cls <= 1` highway overpass/interchange, traffic circle, or bridge approach touched, and **1–2 dense town/station road intersections** across `13:00`/`18:36`/`21:18` + **moving `INTERIOR` / seated `WINDOW` progression** (never exterior stills alone); scans **all 4 quadrants + edges** with **no "better than before" PASS** — any visible stub road plunging into a wall, kinked/floating guardrail, colliding/stacked masonry retaining walls, hollow tented deck, unnatural roller-coaster hump, missing ramp, twisted deck, floating slab/pier, broken curb, buried signal pole, or water/track clipping is an automatic **FAIL**, even if pre-existing or `suspects` counts dropped (never `PASS (non-blocking)`) |
 | Ride sweep, before and after | Each PR that changes a picture: the changed stretch. At the end of a package the city end of the leg, tunnel mouths, covers and one place each 5 km. For geometry of the open line take the sheets of the inspector | Found what fixed pictures missed: four tunnel mouths and a paved street over the tracks at Zürich (#512), a village in the lake (#523) |
 | **The inspector of the open line**, 50 s for all legs, 5 to 20 s for one | Each PR that changes land, streets, bridges, rivers, houses, a kit or a line: before the first change, after each package and pass, and on the last commit. Not for models, trees, signals or paint: it does not see them | A bridge wall stood across the rails between Boston and Portland, and nobody had looked there (#596) |
@@ -67,7 +67,7 @@ Repeat the first view at -10, -6, -3, -1, -0.4, 0.4, 1, 3, 6, 10 and 11.6 km. Th
 
 ### Before you trust a picture
 
-- **Run `node tools/station-refs/verifyPass1.mjs --leg <west>-<east> --strict` first.** Verifies config flags, hero GLB material keys, station bearings (`< 45°` + `±15°` perpendicular trap), bidirectional urban tunnel covers, DEM `voidCells === 0`, lazy imports, and windowed `suspects.mjs` across dep/arr `5 km` and every landmark `±1 km` in code before taking screenshots.
+- **Run `runLeg.mjs` first.** A picture of a leg with a P0 shows a fault that the report has already.
 - **4-Quadrant Full-Frame Visual Gate (dep/arr 2-min + landmark `±1 km` + tri-light + moving `INTERIOR`).** Capture **first 2 min after departure (`0..+2.5 km`)**, **last 2 min approaching arrival (`-2.5..0 km`)**, **every landmark bridge (`±1 km`)**, and **both (a) a bird's-eye top-down overview (ramp/deck connectivity) and (b) a tight road-level close-up** for every touched complex interchange, traffic circle, or bridgehead at `13:00` midday, `18:36` golden hour, `21:18` dusk/night, plus **moving `INTERIOR` / seated `WINDOW` progression** (never exterior stills alone; check pop-ins, window shadows/spills, eye-height clipping/floating, and smooth motion) with `0` console/page errors, `kit.reveal >= 0.99`, saved strictly under `/tmp/<task>/`. Scan **all 4 quadrants + edges** (never the center subject alone) with **no "better than before" PASS**: any visible stub road plunging into a wall, kinked/floating guardrail, colliding/stacked masonry retaining walls, hollow tented deck, unnatural roller-coaster hump, broken/cut-off street, floating slab/wing/pier, water/track clipping, or stretched masonry UV anywhere in frame is an automatic **FAIL**, even if pre-existing or if `suspects` counts dropped (**never mark `PASS (non-blocking)`**).
 - **Same light.** Keep `hour` and `--date` equal in both sheets. Two sheets with different dates had another sun and another grass.
 - **Same state.** Bake both sides new. A forced bake of one station can leave an old cache entry: compare the hash of the served pack.
@@ -120,20 +120,8 @@ node tools/station-refs/suspects.mjs --line boston-south --at 48.66,0 --open 1  
 
 ### Compare before and after
 
-Write both files with the same `--line`, the first from `main` and the second from your commit. Then:
+`node tools/station-refs/runLeg.mjs <west>-<east> --base origin/main` measures both commits with the checks of your branch, grades each row and lists what is new and what is gone. The table goes in the PR text. Fix each new P0 and P1, or give it a verdict.
 
-```sh
-node -e '
-const [a, b] = process.argv.slice(1).map((f) => JSON.parse(require("fs").readFileSync(f)))
-const same = (x, y) => x.leg === y.leg && x.kind === y.kind && Math.abs(x.km - y.km) < 0.06 && Math.abs(x.right - y.right) < 60
-const fresh = b.filter((y) => !a.some((x) => same(x, y))), gone = a.filter((x) => !b.some((y) => same(x, y))), n = (l, k) => l.filter((f) => f.kind === k).length
-console.log("| Kind | Before | After | New | Gone |\n| --- | ---: | ---: | ---: | ---: |")
-for (const k of new Set([...a, ...b].map((f) => f.kind))) console.log(`| ${k} | ${n(a, k)} | ${n(b, k)} | ${n(fresh, k)} | ${n(gone, k)} |`)
-for (const f of fresh) console.log(f.leg, "km", f.km, f.right, "m right", f.kind, f.size.toFixed(1), f.what)
-' /tmp/before.json /tmp/after.json
-```
-
-- The table goes in the PR text. Each row under it is new: fix it, or give it a verdict.
 - The same code gives the same list each time, so a difference comes from your change. A new row with a size just over its limit (a street that hangs 1.2 m, land 0.1 m over a street) was often there before, just under the limit. Look at it, then say so.
 - A line that was traced again has other kilometres: all its rows look new. Compare the counts and the worst 20 there.
 
@@ -145,6 +133,8 @@ for (const f of fresh) console.log(f.leg, "km", f.km, f.right, "m right", f.kind
 | `land-step`, `land-seam` | A cliff in the land; a cliff where the land of two stretches of a winding line meets | `legscape.py`, `legScape.ts`, the end of a data set |
 | `bridge-as-bank` | A mapped bridge of the line stands on solid land or in the water: nothing is open under it. A landmark model on top does not change that | `legcrossings.py`: no crossing in the data cuts the ground there |
 | `bridge-end-in-air`, `street-cut-by-line`, `street-ends-at-line`, `street-gap` | A street over, under or beside the line does not go on | `legcrossings.py`, then `legroads.py`: one leaves out what the other draws |
+| `support-in-street`, `support-too-big` | A pier or an end wall stands in a street, is far longer than its deck is wide, or reaches past it | `buildDeck` in `legCrossings.ts`, `emitAbutment` in `legRoads.ts` |
+| `streets-collide`, `carriageways-overlap`, `median-step`, `highway-uneven` | Two streets lie in each other, the two halves of a motorway overlap or stand at two heights, or a motorway goes up and down | `highwayGrade.ts`, `levelStreet` and `giveWayToCrossings` in `legRoads.ts` |
 | `street-in-air`, `street-under-land`, `street-in-water`, `street-too-steep` | The pavement does not lie on its land | `legRoads.ts`, the ground beside a crossing |
 | `house-in-air`, `house-in-land`, `house-in-water`, `house-on-street` | The house does not stand on free ground | `legtowns.py`, `standHouse` in `LegTowns.ts`, the width of the street |
 

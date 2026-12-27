@@ -10,7 +10,7 @@
  * `--line` rides the open legs from stop to stop (lib/openLine.mjs) and prints the worst places first, with their kilometre from the first stop of the leg.
  * `--each N` keeps the worst N of each kind.
  * With --sheet and --open it needs a fresh `npm run build`. Each picture of --sheet shows the game from above, the game from the side (on the open line: from the
- * train), and the satellite view, the first and the last north up and in one scale. The pictures are for the eye only: write them outside the repository.
+ * train, and from the camera outside), and the satellite view, the first and the last north up and in one scale. The pictures are for the eye only: write them outside the repository.
  * `--open N` stands at place N of the list in a muted browser window, until you close it.
  */
 import { spawn } from 'node:child_process'
@@ -256,7 +256,8 @@ async function show(list, stay) {
     for (const [i, spot] of [...list.entries()].sort(([, a], [, b]) => a.s - b.s)) {
       if (!page || spot.ride) await start(spot)
       const shots = []
-      for (const side of stay ? [true] : [false, true]) {
+      // From above, from the side or the train, and on the open line from the camera outside.
+      for (const side of stay ? [true] : spot.fromTrain ? [false, true, 'outside'] : [false, true]) {
         await page.evaluate(async ({ s, base, at, bearing, half, fov, side, own, ride, fromTrain, first }) => {
           const e = window.__CHILL_WINDOW_ENGINE__, cam = window.__chillDebug.camera
           if (first) {
@@ -275,7 +276,8 @@ async function show(list, stay) {
           const [fx, fz] = own ? [0, 1] : dir(f), [lx, lz] = own ? [1, 0] : dir(l), [ox, oz] = own ?? [o[0], o[2]], x = ox + fx * at[0] + lx * at[1], z = oz + fz * at[0] + lz * at[1]
           const nx = fx * Math.cos(bearing) + lx * Math.sin(bearing), nz = fz * Math.cos(bearing) + lz * Math.sin(bearing), y = cam.groundY([x, 0, z])
           const h = half / Math.tan((fov * Math.PI) / 360)
-          if (side && fromTrain) cam.set({ position: { along: base - Math.max(25, Math.abs(at[1]) * 0.6), left: Math.sign(at[1]) * 2, up: 7 }, lookAt: [x, y + 1, z], fov })
+          if (side === 'outside') cam.set({ position: { along: base - 95, left: at[1] * 0.35 - Math.sign(at[1]) * 25, up: 34 }, lookAt: [x, y, z], fov })
+          else if (side && fromTrain) cam.set({ position: { along: base - Math.max(25, Math.abs(at[1]) * 0.6), left: Math.sign(at[1]) * 2, up: 7 }, lookAt: [x, y + 1, z], fov })
           else cam.set(side ? { position: [x - nx * half * 0.8, y + half * 0.35, z - nz * half * 0.8], lookAt: [x, y, z], fov } : { position: [x - nx, y + h, z - nz], lookAt: [x, y, z], fov })
         }, { ...spot, half: HALF_M, fov: FOV, side, first: stay || !side })
         if (stay) continue
@@ -289,8 +291,8 @@ async function show(list, stay) {
       }
       const tiles = await Promise.all([...shots, await satellite(spot, px)].map((b) => sharp(b).resize(px, px, { fit: 'cover' }).toBuffer()))
       const text = `${i + 1}  ${spot.text}`.replace(/[<&]/g, ' ')
-      const label = Buffer.from(`<svg width="${px * 3}" height="26"><rect width="100%" height="100%" fill="#111"/><text x="8" y="18" font-size="15" font-family="sans-serif" fill="#fff">${text}</text></svg>`)
-      await sharp({ create: { width: px * 3, height: px + 26, channels: 3, background: '#111' } })
+      const label = Buffer.from(`<svg width="${px * tiles.length}" height="26"><rect width="100%" height="100%" fill="#111"/><text x="8" y="18" font-size="15" font-family="sans-serif" fill="#fff">${text}</text></svg>`)
+      await sharp({ create: { width: px * tiles.length, height: px + 26, channels: 3, background: '#111' } })
         .composite([{ input: label, left: 0, top: 0 }, ...tiles.map((input, k) => ({ input, left: k * px, top: 26 }))])
         .jpeg({ quality: 82 }).toFile(resolve(dir, `${spot.name}-${String(i + 1).padStart(2, '0')}.jpg`))
     }

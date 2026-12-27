@@ -7,6 +7,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { loadSourceModules } from '../../../scripts/lib/ssr.mjs'
 import { loadStationRoadGraph } from '../../station-packs/bakeGlb.mjs'
 import { clearanceSweep } from '../../station-packs/clearance.mjs'
+import { readRoads, roadShape } from './roadShape.mjs'
 
 const MODULES = {
   open: '/src/world/openStations.ts', net: '/src/world/GlobalRailNetwork.ts', map: '/src/ui/worldMapData.ts', splines: '/src/world/WorldSpline.ts',
@@ -38,7 +39,7 @@ const OTHER_STRETCH_M = 1_000
 const SEAM_STEP_M = 32
 /** The land beside a bridge or an underpass is a wall. */
 const WALL_M = 14
-const ABUTMENT_REACH_M = 30
+const ABUTMENT_REACH_M = 45
 /** The bed hides what lies under it. */
 const BED_M = [-8.5, 12.7]
 /** A street comes down from its bridge within this distance. */
@@ -50,8 +51,15 @@ const BESIDE_LINE_M = 30
 const OPEN_UNDER_M = 1.5
 const GAP_M = [3, 60]
 const JOIN_M = 3
+/** A motorway that is not drawn between two blocks this high is in a tunnel. */
+const MOUTH_HIGH_M = 5
+const MOUTH_REACH_M = 25
 /** Service roads, footpaths and farm tracks really do end in a yard or a field. */
 const PATH_CLASS = 8
+/** A rider looks at a place from here, metres along the line from it, and from this high over the rail. */
+const SIGHT_M = [0, -60, 60, -150, 150, -300, 300]
+const SEAT_UP_M = 2.6
+const OUTSIDE_UP_M = 30
 /** Suspects of one kind this near to each other are one place. */
 const SAME_PLACE_M = 45
 
@@ -73,6 +81,12 @@ export const KINDS = {
   'street-in-water': { weight: 1, most: 60, size: 'm2' },
   'street-gap': { weight: 2, most: 40, size: 'm long' },
   'street-ends-at-line': { weight: 1.5, most: 12, size: 'm wide' },
+  'support-in-street': { weight: 6, most: 12, size: 'm high' },
+  'support-too-big': { weight: 5, most: 15, size: 'm high' },
+  'streets-collide': { weight: 12, most: 4, size: 'm apart' },
+  'carriageways-overlap': { weight: 8, most: 8, size: 'm wide' },
+  'median-step': { weight: 10, most: 4, size: 'm high' },
+  'highway-uneven': { weight: 3, most: 15, size: '% of grade' },
   'house-in-air': { weight: 15, most: 10, size: 'm high' },
   'house-in-land': { weight: 5, most: 10, size: 'm deep' },
   'house-in-water': { weight: 25, most: 4, size: 'corners' },
@@ -80,6 +94,9 @@ export const KINDS = {
 }
 
 export async function openWorld() {
+  // The house models of the US do not load without a browser. The houses are measured from the data.
+  const { warn, error } = console
+  for (const [name, log] of [['warn', warn], ['error', error]]) console[name] = (...a) => { if (!String(a[0]).includes('usUrbanKit')) log(...a) }
   const { server, modules } = await loadSourceModules(Object.values(MODULES)), m = Object.fromEntries(Object.keys(MODULES).map((k, i) => [k, modules[i]]))
   const undelta = (text) => { let v = 0; return text.split(',').map((d) => (v += Number(d))) }
   for (const [id, l] of Object.entries(m.deltas.REAL_TRACK_LINE_DELTAS)) m.real.setRealTrackLine(id, { terminus: l.terminus, inbound: undelta(l.inbound), outbound: undelta(l.outbound) })
@@ -142,10 +159,10 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
   }
   const surface = new m.surfaces.UnifiedWorldSurface(spline), found = [], legKey = leg.branch?.leg
   let tileS = 0
-  const add = (kind, s, right, size, what) => {
+  const add = (kind, s, right, size, what, deep) => {
     const km = leg.fromStop(s)
     if (s < leg.fromS || s > leg.toS || km < fromM || km > toM || Math.abs(right) > reachM) return
-    found.push({ kind, s, km, right, size, what })
+    found.push({ kind, s, km, right, size, what, deep })
   }
   const goTo = (s) => {
     if (spline.portland) spline.portland.distance = leg.branch.d(s)
@@ -176,7 +193,7 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
   const atAbutment = (s, right) => Math.abs(right) < ABUTMENT_REACH_M && abutments.some((b) => {
     const skew = b.openAt ? Math.max(...[-1, 1].map((side) => Math.abs(b.openAt(side * right) - b.openAt(0)))) : 0
     return s > leg.spec.startS + b.startM - skew - WALL_M && s < leg.spec.startS + b.endM + skew + WALL_M
-  })
+  }) || (Math.abs(right) < ABUTMENT_REACH_M && bridges.some(([a, b]) => s > a - WALL_M && s < b + WALL_M))
   for (let k = Math.max(0, Math.floor((first - baseS) / TILE_M)); k * TILE_M + baseS < last; k++) {
     const from = k * TILE_M, start = baseS + from
     tileS = start + TILE_M / 2
@@ -189,7 +206,9 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
     clearance(start, meshes, at)
     const roadMesh = meshes.find((c) => c.name.startsWith('LegRoads'))
     const drawn = roadMesh ? pavement(roadMesh, at, ground) : null
-    if (drawn) gaps(from, drawn)
+    const read = roadMesh && readRoads(roadMesh, at, m.geometry)
+    if (drawn) gaps(from, drawn, read.boxes)
+    if (read) roadShape(read, ground, (kind, x, z, size, what) => { const p = near(x, z); add(kind, p.nearestS, p.lateralM, size, what) })
     houses(from, ground)
     decks(from, ground)
     towns.clear()
@@ -197,7 +216,25 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
   }
   cuts()
   towns.dispose()
-  return rank(found)
+  const ranked = rank(found)
+  sight(ranked)
+  return ranked
+
+  /** From where a rider sees each place over the land: `seat`, `outside` from the camera over the train, or null. Nothing is seen from a tunnel. Trees and houses do not count. */
+  function sight(list) {
+    let here = -Infinity
+    for (const f of [...list].sort((a, b) => a.s - b.s)) {
+      if (Math.abs(f.s - here) > 1_000) goTo(here = f.s)
+      const p = spline.sampleLocal(f.s), x = p.worldPos.x - p.flatLeft.x * f.right, z = p.worldPos.z - p.flatLeft.z * f.right, y = surface.evaluateWorldSurface(x, z).height + 2
+      const clear = (up) => SIGHT_M.some((d) => {
+        if (!open(f.s + d)) return false
+        const e = spline.sampleLocal(f.s + d).worldPos, dx = x - e.x, dz = z - e.z, n = Math.ceil(Math.hypot(dx, dz) / 10)
+        for (let k = 1; k < n; k++) if (surface.evaluateWorldSurface(e.x + (dx * k) / n, e.z + (dz * k) / n).height > e.y + up + ((y - e.y - up) * k) / n) return false
+        return true
+      })
+      f.seen = clear(SEAT_UP_M) ? 'seat' : clear(OUTSIDE_UP_M) ? 'outside' : null
+    }
+  }
 
   function land(start) {
     const strip = new Map(), rowY = (s, lat) => surface.sampleRing0TriangleHeight(s, lat, strip, legKey).y
@@ -313,8 +350,8 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
       const area = Math.abs(ny) / 2, grade = Math.hypot(nx, nz) / (Math.abs(ny) || 1e-9), rise = Math.max(...p.map((q) => q[1])) - Math.min(...p.map((q) => q[1]))
       if (area < 0.3) continue
       const river = surface.riverNear?.(x, z), lake = leg.branch ? 0.8 : m.scape.legWaterY(s)
-      if (over < -COVERED_M && (right < BED_M[0] || right > BED_M[1])) add('street-under-land', s, right, area, `a street of class ${cls} lies up to ${(-over).toFixed(1)} m under the land`)
-      else if (over > HANGS_M && !(over < STREET_WALL_M && wallAt(x, z)) && !(river && river.out < 12) && !streets.onDeck(s - baseS, right) && !decked.has(`${Math.floor(x / 3)},${Math.floor(z / 3)}`)) add('street-in-air', s, right, over, `a street of class ${cls} hangs ${over.toFixed(1)} m over the land`)
+      if (over < -COVERED_M && (right < BED_M[0] || right > BED_M[1])) add('street-under-land', s, right, area, `a street of class ${cls} lies up to ${(-over).toFixed(1)} m under the land`, -over)
+      else if (over > HANGS_M && (right < BED_M[0] || right > BED_M[1]) && !(over < STREET_WALL_M && wallAt(x, z)) && !(river && river.out < 12) && !streets.onDeck(s - baseS, right) && !decked.has(`${Math.floor(x / 3)},${Math.floor(z / 3)}`)) add('street-in-air', s, right, over, `a street of class ${cls} hangs ${over.toFixed(1)} m over the land`)
       if (y < Math.max(lake, river && river.out < -1 ? river.y : -Infinity) + 0.05) add('street-in-water', s, right, area, `a street of class ${cls} lies in the water`)
       if (grade > STEEP && rise > 1) add('street-too-steep', s, right, rise, `a street of class ${cls} climbs ${Math.round(grade * 100)} %`)
     }
@@ -330,16 +367,18 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
   }
 
   /** Streets of the data that the game leaves out in part. */
-  function gaps(from, drawn) {
-    const world = towns.world(baseS)
+  function gaps(from, drawn, boxes) {
+    const world = towns.world(baseS), mouths = boxes.filter((b) => b.y1 - b.y0 > MOUTH_HIGH_M).map((b) => b.ring[0])
+    const atMouth = ([past, right]) => { const { x, z } = world(past, right); return mouths.some((q) => Math.hypot(q[0] - x, q[1] - z) < MOUTH_REACH_M) }
     for (const road of towns.roads?.roads ?? []) {
       if (road.from < from || road.from >= from + TILE_M || road.cls >= PATH_CLASS) continue
-      let long = 0, mid = null
-      const close = () => { if (long > 8) add('street-gap', baseS + mid[0], mid[1], long, `${Math.round(long)} m of a street of class ${road.cls} are on the map and not drawn`); long = 0; mid = null }
+      let long = 0, mid = null, last = null
+      const highway = road.cls <= 1 || (road.cls === 5 && road.oneway)
+      const close = () => { if (long > 8 && !(highway && atMouth(mid) && atMouth(last))) add('street-gap', baseS + mid[0], mid[1], long, `${Math.round(long)} m of a street of class ${road.cls} are on the map and not drawn`); long = 0; mid = null }
       for (const [past, right, step] of walk(road.points, 4)) {
         const { x, z } = world(past, right)
         if (Math.abs(right) > reachM || !open(baseS + past) || drawn(x, z)) close()
-        else { long += step; mid ??= [past, right] }
+        else { long += step; mid ??= [past, right]; last = [past, right] }
       }
       close()
     }
@@ -485,7 +524,7 @@ function rank(found) {
     near.last = f.s
     near.count++
     if (AREA_KINDS.has(f.kind)) near.size += f.size
-    if (f.size > near.worst) Object.assign(near, { worst: f.size, what: f.what, s: f.s, km: f.km, right: f.right, ...(AREA_KINDS.has(f.kind) ? {} : { size: f.size }) })
+    if (f.size > near.worst) Object.assign(near, { worst: f.size, what: f.what, deep: f.deep, s: f.s, km: f.km, right: f.right, ...(AREA_KINDS.has(f.kind) ? {} : { size: f.size }) })
   }
   for (const f of out) {
     const { weight, most } = KINDS[f.kind]

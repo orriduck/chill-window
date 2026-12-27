@@ -81,6 +81,58 @@ export function decodeRoads(d: RoadData, toGame: (dataM: number) => number = (m)
   }
 }
 
+const TWICE_M = 1.5
+const TWICE_MIN_M = 4
+const PIECE_MIN_M = 0.5
+
+/** A crossing of the line lays its own part of the street. The street gives way there, else it lies in the crossing at another height. */
+export function giveWayToCrossings(town: TownRoads, crossings: readonly Crossing[]): TownRoads {
+  const own = crossings.filter((c) => c.kind !== 'water')
+  const roads = town.roads.flatMap((road) => {
+    const near = own.filter((c) => c.cls === road.cls && c.from < road.to + TWICE_M && c.to > road.from - TWICE_M)
+    if (!near.length || road.bridge) return [road]
+    const run = [0]
+    for (let i = 1; i < road.points.length; i++) run.push(run[i - 1] + Math.hypot(road.points[i][0] - road.points[i - 1][0], road.points[i][1] - road.points[i - 1][1]))
+    const total = run[run.length - 1], at = (d: number): [number, number, number, number] => {
+      const i = Math.max(1, run.findIndex((r) => r >= d)), [a, b] = [road.points[i - 1], road.points[i]], n = run[i] - run[i - 1] || 1, t = (d - run[i - 1]) / n
+      return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, (b[0] - a[0]) / n, (b[1] - a[1]) / n]
+    }
+    const parts: { from: number; to: number; start?: [number, number]; end?: [number, number] }[] = [{ from: 0, to: total }]
+    for (const c of near) {
+      const on = (d: number) => {
+        const [x, y, ux, uy] = at(d)
+        return c.points.some((q, i) => {
+          const p = c.points[i - 1]
+          if (!p) return false
+          const dx = q.past - p.past, dy = q.lat - p.lat, len = Math.hypot(dx, dy)
+          if (len < 0.01 || Math.abs(dx * ux + dy * uy) < 0.9 * len) return false
+          const t = ((x - p.past) * dx + (y - p.lat) * dy) / (len * len)
+          return t >= 0 && t <= 1 && Math.abs((x - p.past) * dy - (y - p.lat) * dx) / len < TWICE_M
+        })
+      }
+      for (let d = 0; d <= total; d++) {
+        if (!on(d)) continue
+        const a = d
+        while (d + 1 <= total && on(d + 1)) d++
+        if (d - a < TWICE_MIN_M) continue
+        const tip = (from: number): [number, number] | undefined => {
+          const [x, y] = at(from), p = [c.points[0], c.points[c.points.length - 1]].find((e) => Math.hypot(e.past - x, e.lat - y) < 2 * TWICE_M)
+          return p && [p.past, p.lat]
+        }
+        const start = tip(a), end = tip(d), part = parts.find((r) => r.from <= a && r.to >= d)
+        if (part) parts.splice(parts.indexOf(part), 1, { ...part, to: a, end: start ?? part.end }, { ...part, from: d, start: end ?? part.start })
+      }
+    }
+    if (parts.length === 1) return [road]
+    return parts.filter((r) => r.to - r.from > PIECE_MIN_M).map((r): TownRoad => {
+      const [a, b] = [at(r.from), at(r.to)], points: TownRoad['points'] = [r.start ?? [a[0], a[1]], ...road.points.filter((_, i) => run[i] > r.from + PIECE_MIN_M && run[i] < r.to - PIECE_MIN_M), r.end ?? [b[0], b[1]]]
+      const pasts = points.map((p) => p[0])
+      return { ...road, points, from: Math.min(...pasts), to: Math.max(...pasts) }
+    })
+  })
+  return { ...town, roads: roads.sort((a, b) => a.from - b.from) }
+}
+
 export function roadsBetween({ roads, longestM }: TownRoads, from: number, to: number): TownRoad[] {
   let lo = 0, hi = roads.length
   while (lo < hi) {
@@ -133,6 +185,13 @@ export function bedOfLine(surface: RoadGround, levels: readonly number[], baseS:
     const { leg, lateralM: lat, nearestS: s, trackElev: rail } = surface.evaluateWorldSurface(x, z)
     if (leg || rail === undefined || lat < -BED_LEFT_M || lat > BED_RIGHT_M || y < rail - BED_LOW_M || y > rail + BED_HIGH_M) return false
     return !levels.some((m) => Math.abs(baseS + m - s) < CROSSING_REACH_M)
+  }
+}
+
+export function onRails(surface: RoadGround): (x: number, z: number) => boolean {
+  return (x, z) => {
+    const { lateralM: lat, trackElev, tunnelFactor = 0 } = surface.evaluateWorldSurface(x, z)
+    return trackElev !== undefined && tunnelFactor < 0.3 && lat > -BED_LEFT_M && lat < BED_RIGHT_M
   }
 }
 
@@ -214,8 +273,16 @@ interface CrossingSeg {
 }
 
 export interface RoadTileLayout {
-  /** Whether another street shares this point of a street: both must have one height there. */
+  /** Whether this point of a street is its end or shared with another one: all streets have one height there. */
   isJoint(point: TownRoad['points'][number]): boolean
+  /** Beside the rails and under a bridge a street keeps the height of the land. */
+  keepsLand(x: number, z: number): boolean
+  /** Height of the level place where streets meet, off a slope of the land. Null where the land, a bridge or a crossing of the line gives it. */
+  jointY(point: TownRoad['points'][number]): number | null
+  /** The same places on a crossing, in metres along its street. */
+  crossingJoints(c: Crossing): readonly { run: number; y: number }[]
+  /** The rows of the streets that are laid. */
+  laid: Map<TownRoad, LaidStreet>
   bridges: Map<TownRoad, RoadBridgeProfile>
   widths: Map<TownRoad, RoadWidthProfile>
   deckAt(road: TownRoad, dist: number): number | null
@@ -291,13 +358,22 @@ export function prepareRoadTileLayout(
   railY?: (past: number) => number,
   dryM = -Infinity,
   excludePier?: (x: number, z: number) => boolean,
-  grade?: Pick<GradeLand, 'cover' | 'water' | 'seen' | 'portals'>
+  grade?: Pick<GradeLand, 'cover' | 'water' | 'seen' | 'portals'>,
+  /** The middle of a crossing as it is drawn. */
+  crossingRows?: (c: Crossing) => readonly ({ x: number; z: number; y: number } | null)[] | undefined,
+  onTrack: (x: number, z: number) => boolean = () => false
 ): RoadTileLayout {
-  const seen = new Set<string>(), joints = new Set<string>(), pointKey = (p: TownRoad['points'][number]) => `${p[0]},${p[1]}`
-  for (const road of roads) for (const key of new Set(road.points.map(pointKey))) (seen.has(key) ? joints : seen).add(key)
+  const atPoint = new Map<string, { road: TownRoad; i: number }[]>(), jointYs = new Map<string, number | null>(), pointKey = (p: TownRoad['points'][number]) => `${p[0]},${p[1]}`
+  for (const road of roads) road.points.forEach((p, i) => {
+    const key = pointKey(p), list = atPoint.get(key)
+    if (list) list.push({ road, i })
+    else atPoint.set(key, [{ road, i }])
+  })
+  const isJoint = (p: TownRoad['points'][number]) => { const at = atPoint.get(pointKey(p)); return at !== undefined && (at.length > 1 || at[0].i === 0 || at[0].i === at[0].road.points.length - 1) }
   const crossingSegs: (CrossingSeg & { cls: number })[] = []
   const overCrossingSegs: CrossingSeg[] = []
   const overBridgeSegs: (CrossingSeg & { cls: number })[] = [], overEnds: { x: number; z: number }[] = []
+  const overSegs: CrossingSeg[] = []
   if (crossings && railY) {
     for (const c of crossings) {
       if (c.kind === 'over' && c.cls <= 5) overEnds.push(...[c.points[0], c.points[c.points.length - 1]].map((p) => world(p.past, p.lat)))
@@ -311,6 +387,7 @@ export function prepareRoadTileLayout(
         }
         if (c.kind === 'over') {
           if (c.cls <= 1) overCrossingSegs.push(seg)
+          overSegs.push(seg)
           if (c.cls <= 5) overBridgeSegs.push(seg)
         } else {
           crossingSegs.push(seg)
@@ -732,9 +809,106 @@ export function prepareRoadTileLayout(
     }
   }
 
+  const keepsLand = (x: number, z: number) => onTrack(x, z) || overSegs.some((s) => {
+    const dx = s.bx - s.ax, dz = s.bz - s.az, t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / (dx * dx + dz * dz || 1)))
+    return Math.hypot(x - s.ax - dx * t, z - s.az - dz * t) < s.halfM + UNDER_DECK_M && s.yA + (s.yB - s.yA) * t - ground(x, z) > UNDER_DECK_M
+  })
+  /** The points of a street that lie so near to this one that they are the same place. */
+  const cells = new Map<string, string[]>(), cellOf = (key: string) => key.split(',').map((v) => Math.floor(Number(v) / JUNCTION_CLUSTER_M))
+  for (const [key, [{ road, i }]] of atPoint) if (isJoint(road.points[i])) { const cell = cellOf(key).join(), list = cells.get(cell); if (list) list.push(key); else cells.set(cell, [key]) }
+  const samePlace = (start: string): string[] => {
+    const out = [start]
+    for (const key of out) {
+      const [a, b] = cellOf(key), [x, y] = key.split(',').map(Number)
+      for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) for (const o of cells.get(`${a + i},${b + j}`) ?? []) {
+        const [u, v] = o.split(',').map(Number)
+        if (!out.includes(o) && Math.hypot(u - x, v - y) < JUNCTION_CLUSTER_M) out.push(o)
+      }
+    }
+    return out
+  }
+  type Arm = { line: { x: number; z: number }[]; halfM: number }
+  const armsAt = (list: readonly { road: TownRoad; i: number }[]) => list.flatMap(({ road, i }) => [-1, 1].flatMap((step): Arm[] => {
+    const line: Arm['line'] = []
+    for (let k = i, reach = 0; road.points[k] && reach < NOTCH_REACH_M; k += step) {
+      const q = world(...road.points[k]), last = line[line.length - 1]
+      if (last) reach += Math.hypot(q.x - last.x, q.z - last.z)
+      line.push(q)
+    }
+    return line.length < 2 ? [] : [{ line, halfM: road.halfM }]
+  }))
+  const levelJoint = (p: { x: number; z: number }, arms: readonly Arm[]): number | null => {
+    const land = ground(p.x, p.z)
+    if (!Number.isFinite(land)) return null
+    let y = land
+    for (const { line, halfM } of arms) {
+      const { dx, dz } = sampleAlongPolyline(line, 0), long = line.reduce((sum, q, k) => sum + (k ? Math.hypot(q.x - line[k - 1].x, q.z - line[k - 1].z) : 0), 0)
+      for (const side of [-1, 1]) y = Math.max(y, ground(p.x + dz * side * halfM, p.z - dx * side * halfM) - halfM * STREET_FALL)
+      for (let d = STEP_M / 2; d <= Math.min(long, NOTCH_REACH_M); d += STEP_M / 2) {
+        const q = sampleAlongPolyline(line, d)
+        y = Math.max(y, ground(q.x, q.z) - d * STREET_GRADE)
+      }
+    }
+    return Math.min(y, land + STREET_RAISE_M)
+  }
+  // A crossing and the streets that end on it meet at one height.
+  const laidByCrossing = (crossings ?? []).filter((c) => c.kind !== 'water').map((c) => {
+    const line = c.points.map((q) => world(q.past, q.lat)), dists = [0]
+    for (let i = 1; i < line.length; i++) dists.push(dists[i - 1] + Math.hypot(line[i].x - line[i - 1].x, line[i].z - line[i - 1].z))
+    return { c, line, dists, reachM: Math.max(c.halfM, JUNCTION_CLUSTER_M) }
+  })
+  const crossingUnder = (p: { x: number; z: number }) => laidByCrossing.find(({ line, dists, reachM }) => closestPointOnPolyline(line, dists, p.x, p.z).dist < reachM)
+  const crossingJoints = new Map<Crossing, { run: number; y: number }[]>()
+  const jointsOn = (c: Crossing) => {
+    const known = crossingJoints.get(c), way = laidByCrossing.find((l) => l.c === c)
+    if (known || !way || c.kind === 'over') return known ?? []
+    const out: { run: number; y: number }[] = [], { line, dists, reachM } = way
+    crossingJoints.set(c, out)
+    const seen = new Set<string>(), ends = [0, line.length - 1].map((i) => ({ p: line[i], list: [] as { road: TownRoad; i: number }[] }))
+    const places = [...atPoint].flatMap(([key, [{ road, i }]]) => {
+      const [past, lat] = road.points[i]
+      if (seen.has(key) || past < c.from - reachM || past > c.to + reachM || !isJoint([past, lat])) return []
+      const p = world(past, lat)
+      if (closestPointOnPolyline(line, dists, p.x, p.z).dist >= reachM) return []
+      const same = samePlace(key)
+      for (const k of same) seen.add(k)
+      return [{ p, list: same.flatMap((k) => atPoint.get(k)!) }]
+    })
+    for (const { p, list } of [...ends.filter((e) => !places.some((q) => Math.hypot(q.p.x - e.p.x, q.p.z - e.p.z) < JUNCTION_CLUSTER_M)), ...places]) {
+      if (keepsLand(p.x, p.z) || list.some(({ road }) => bridges.has(road))) continue
+      const { along } = closestPointOnPolyline(line, dists, p.x, p.z), k = Math.max(1, dists.findIndex((d) => d >= along)), at = sampleAlongPolyline(line, along)
+      const y = levelJoint(at, [...armsAt(list), { line: [at, ...line.slice(k)], halfM: c.halfM }, { line: [at, ...line.slice(0, k).reverse()], halfM: c.halfM }].filter((arm) => arm.line.length > 1))
+      if (y !== null) out.push({ run: c.points[k - 1].run + ((c.points[k].run - c.points[k - 1].run) * (along - dists[k - 1])) / (dists[k] - dists[k - 1] || 1), y })
+    }
+    return out
+  }
+  /** Height of the street of a crossing where another one ends on it. */
+  const crossingY = (p: { x: number; z: number }): number | null => {
+    const at = crossingUnder(p), rows = at && crossingRows?.(at.c), land = ground(p.x, p.z)
+    let best = Infinity, y: number | null = null
+    for (let i = 1; rows && i < rows.length; i++) {
+      const [a, b] = [rows[i - 1], rows[i]]
+      if (!a || !b) continue
+      const dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1))), d = Math.hypot(p.x - a.x - dx * t, p.z - a.z - dz * t)
+      if (d < best) { best = d; y = a.y + (b.y - a.y) * t }
+    }
+    return y !== null && y - land < NOTCH_RAISE_M ? y : null
+  }
+
   return {
     bridges,
     widths,
+    laid: new Map(),
+    keepsLand,
+    jointY(point) {
+      const key = pointKey(point), known = jointYs.get(key)
+      if (known !== undefined) return known
+      const same = samePlace(key), list = same.flatMap((k) => atPoint.get(k) ?? []), p = world(...point)
+      const free = isJoint(point) && !list.some(({ road }) => bridges.has(road)) && !keepsLand(p.x, p.z), y = !free ? null : crossingUnder(p) ? crossingY(p) : levelJoint(p, armsAt(list))
+      for (const k of same) jointYs.set(k, y)
+      return y
+    },
+    crossingJoints: jointsOn,
     deckAt(road, dist) {
       const p = bridges.get(road)
       return p ? evalBridgeProfile(p, dist) : null
@@ -803,7 +977,7 @@ export function prepareRoadTileLayout(
       const fills = arms.map((a) => bridges.get(a.road)?.fillM).filter((m) => m !== undefined)
       return fills.length ? Math.max(...fills) : BRIDGE_DRY_ELEV_MIN_M
     },
-    isJoint: (point) => joints.has(pointKey(point)),
+    isJoint,
     isDeadEndService: (road) => deadEndServices.has(road),
     clearForPier(road, x, z, deckY) {
       if (excludePier?.(x, z)) return false
@@ -858,12 +1032,14 @@ const NOTCH_RAISE_M = 4
 const CLIFF_CLASS = 9
 const CLIFF_GRADE = 0.7
 const CLIFF_REST_M = 12
+/** So far beside and over a street a deck covers it. */
+const UNDER_DECK_M = 2
 /** Longest hole in the land under one edge that a street goes over. */
 const HOLE_M = 14
-const STREET_WALL_FROM_M = 0.25
-const STREET_WALL_FOOT_M = 0.5
+export const STREET_WALL_FROM_M = 0.25
+export const STREET_WALL_FOOT_M = 0.5
 
-interface StreetRow { along: number; halfL: number; halfR: number; left: number; right: number; crown: number; deck: number | null }
+export interface StreetRow { along: number; halfL: number; halfR: number; left: number; right: number; crown: number; deck: number | null }
 
 /** How far the land lies under an even street between the two sides of a notch, for each row. */
 function notches(run: readonly StreetRow[], level: readonly number[]): number[] {
@@ -895,26 +1071,29 @@ function dropCliffs(rows: (StreetRow | null)[]): void {
   }
 }
 
-/** Lifts a street off a slope until it lies nearly level across and climbs evenly. It never goes under the land. `held` are the places along it that keep their height. With `climbs` it goes on into its climb to a bridge. */
-function levelStreet(rows: readonly (StreetRow | null)[], held: readonly number[], climbs: boolean): void {
+/** Lifts a street off a slope until it lies nearly level across and climbs evenly. It never goes under the land. `joints` are the places along it with a height of their own, null for the land. With `climbs` it goes on into its climb to a bridge. */
+export function levelStreet(rows: readonly (StreetRow | null)[], joints: readonly { along: number; y: number | null }[], climbs = false): void {
   for (let a = 0; a < rows.length; a++) {
     if (!rows[a] || rows[a]!.deck !== null) continue
     let b = a
     while (b + 1 < rows.length && rows[b + 1] && rows[b + 1]!.deck === null) b++
-    const run = rows.slice(a, b + 1) as StreetRow[], level = run.map((r) => (r.left + r.right) / 2 + r.crown), even = [...level]
-    for (let i = 1; i < run.length; i++) even[i] = Math.max(even[i], even[i - 1] - (run[i].along - run[i - 1].along) * STREET_GRADE)
-    for (let i = run.length - 2; i >= 0; i--) even[i] = Math.max(even[i], even[i + 1] - (run[i + 1].along - run[i].along) * STREET_GRADE)
-    const stops = [...held, ...(climbs && rows[a - 1] ? [] : [run[0].along]), ...(climbs && rows[b + 1] ? [] : [run[run.length - 1].along])]
+    const run = rows.slice(a, b + 1) as StreetRow[], level = run.map((r) => (r.left + r.right) / 2 + r.crown), last = run.length - 1
     const half = run.map((r) => Math.abs(r.left - r.right) / 2), flat = run.map((r) => ((r.halfL + r.halfR) * STREET_FALL) / 2)
-    const notch = notches(run, level)
-    const raise = run.map((r, i) => stops.some((d) => Math.abs(d - r.along) < 0.1) ? 0 : Math.min(Math.max(STREET_RAISE_M, Math.min(NOTCH_RAISE_M, notch[i])), Math.max(even[i] - level[i], half[i] - flat[i] - r.crown, (half[i] - flat[i]) / 2, 0)))
+    const fixed = run.map((r, i) => {
+      const joint = joints.find((j) => Math.abs(j.along - r.along) < 0.1)
+      return joint ? Math.max(0, (joint.y ?? level[i]) - level[i]) : (i === 0 && !(climbs && rows[a - 1])) || (i === last && !(climbs && rows[b + 1])) ? 0 : null
+    })
+    const even = level.map((y, i) => y + (fixed[i] ?? 0)), notch = notches(run, level)
+    for (let i = 1; i < run.length; i++) even[i] = Math.max(even[i], even[i - 1] - (run[i].along - run[i - 1].along) * STREET_GRADE)
+    for (let i = last - 1; i >= 0; i--) even[i] = Math.max(even[i], even[i + 1] - (run[i + 1].along - run[i].along) * STREET_GRADE)
+    const raise = run.map((r, i) => fixed[i] ?? Math.min(Math.max(STREET_RAISE_M, Math.min(NOTCH_RAISE_M, notch[i])), Math.max(even[i] - level[i], half[i] - flat[i] - r.crown, (half[i] - flat[i]) / 2, 0)))
     // No part may climb more than the land does there, or more than an even street.
     const slack = (i: number, k: number) => {
       const d = run[Math.max(i, k)].along - run[Math.min(i, k)].along, rise = level[i] - level[k]
       return Math.max(d * STREET_GRADE, Math.abs(rise)) - rise
     }
-    for (let i = 1; i < run.length; i++) raise[i] = Math.min(raise[i], raise[i - 1] + slack(i, i - 1))
-    for (let i = run.length - 2; i >= 0; i--) raise[i] = Math.min(raise[i], raise[i + 1] + slack(i, i + 1))
+    for (let i = 1; i < run.length; i++) if (fixed[i] === null) raise[i] = Math.min(raise[i], raise[i - 1] + slack(i, i - 1))
+    for (let i = last - 1; i >= 0; i--) if (fixed[i] === null) raise[i] = Math.min(raise[i], raise[i + 1] + slack(i, i + 1))
     run.forEach((r, i) => {
       const fall = Math.min(half[i], Math.max(flat[i], half[i] - r.crown - raise[i], half[i] - 2 * raise[i])) * Math.sign(r.left - r.right)
       r.left = level[i] + raise[i] + fall
@@ -926,16 +1105,45 @@ function levelStreet(rows: readonly (StreetRow | null)[], held: readonly number[
 }
 
 /** The wall under the edge of a street that stands off the land, in the masonry of the kit streets. */
-function streetWall(acc: Acc, a: readonly number[], b: readonly number[], footA: number, footB: number, alongA: number, alongB: number, ox: number, oz: number): void {
+export function streetWall(acc: Acc, a: readonly number[], b: readonly number[], footA: number, footB: number, alongA: number, alongB: number, ox: number, oz: number): void {
   const colour = rgb(STREET_WALL_COLOUR), feet = [Math.min(a[1], footA), Math.min(b[1], footB)]
   const v = ([[a, a[1], 0], [b, b[1], 1], [b, feet[1], 1], [a, feet[0], 0]] as const).map(([p, y, end]) => pushVert(acc, p[0], y, p[2], ox, 0, oz, colour, EDGE_STONE_CODE, end ? alongB : alongA, y - feet[end]))
   orientTri(acc, v[0], v[1], v[2], [ox, 0, oz])
   orientTri(acc, v[0], v[2], v[3], [ox, 0, oz])
 }
 
-/** Lays one street on the land (or on an elevated bridge deck), in the asphalt and with the markings of the kit streets. */
-export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }, dryM: number, river?: (x: number, z: number) => { out: number; y: number } | null, layout?: RoadTileLayout, onBed?: OnBed, furniture?: HighwayFurnitureCollector, portals?: TownRoads['portals']): void {
-  if (furniture && layout?.isDeadEndService(road)) return
+interface Sample {
+  x: number
+  z: number
+  ux: number
+  uz: number
+  lx: number
+  lz: number
+  halfL: number
+  halfR: number
+  left: number
+  right: number
+  crown: number
+  /** Land under both edges. */
+  feet: [number, number]
+  along: number
+  deck: number | null
+  groundY: number
+  elevated: boolean
+}
+
+interface LaidStreet {
+  /** A row each few metres, null where the street is left out. */
+  samples: (Sample | null)[]
+  /** Rows in a tunnel. */
+  bored: Set<number>
+  totalLen: number
+}
+
+/** The rows of a street on the land or on a bridge deck. */
+function layStreet(road: TownRoad, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, dryM: number, river?: (x: number, z: number) => { out: number; y: number } | null, layout?: RoadTileLayout, onBed?: OnBed): LaidStreet {
+  const known = layout?.laid.get(road)
+  if (known) return known
   const stepM = road.halfM >= WIDE_HALF_M ? WIDE_STEP_M : STEP_M
   const ends = road.points.map(([past, side]) => world(past, side)), line: { x: number; z: number }[] = []
   ends.forEach((p, i) => {
@@ -948,7 +1156,6 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
   for (let i = 1; i < line.length; i++) totalLen += Math.hypot(line[i].x - line[i - 1].x, line[i].z - line[i - 1].z)
   const widthProfile = layout?.widths.get(road)
   const bridgeProfile = layout?.bridges.get(road)
-  const markHalf = widthProfile ? widthProfile.markHalfM : road.halfM
   const halfAt = (d: number): [number, number] => {
     if (!widthProfile) return [road.halfM, road.halfM]
     let hl = widthProfile.leftMid, hr = widthProfile.rightMid
@@ -965,28 +1172,8 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
     }
     return [hl, hr]
   }
-  const lift = roadLiftM(road.cls), tint: [number, number, number] = [markHalf / 16, road.oneway ? 1 : 0, road.junction ? 1 : 0], code = ROAD_MARK_CODE + road.cls
   const over = river ? decks(line, ground, river) : null
   const wide = road.halfM >= WIDE_HALF_M
-  interface Sample {
-    x: number
-    z: number
-    ux: number
-    uz: number
-    lx: number
-    lz: number
-    halfL: number
-    halfR: number
-    left: number
-    right: number
-    crown: number
-    /** Land under both edges. */
-    feet: [number, number]
-    along: number
-    deck: number | null
-    groundY: number
-    elevated: boolean
-  }
   const elevM = bridgeProfile?.fillM ?? BRIDGE_DRY_ELEV_MIN_M, bored = new Set<number>()
   const samples: (Sample | null)[] = [], holes = new Map<number, Pick<Sample, 'x' | 'z' | 'ux' | 'uz' | 'lx' | 'lz' | 'halfL' | 'halfR' | 'along'>>()
   let along = 0
@@ -1126,17 +1313,34 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
   for (let i = 0; i < samples.length; i++) {
     if (samples[i] && midBumps[i] > 0) samples[i]!.crown += midBumps[i]
   }
-  const held: number[] = []
   if (layout) {
+    const joints: { along: number; y: number | null }[] = samples.flatMap((s) => (s && layout.keepsLand(s.x, s.z) ? { along: s.along, y: null } : []))
     let d = 0
     ends.forEach((p, i) => {
       if (i > 0) d += Math.hypot(p.x - ends[i - 1].x, p.z - ends[i - 1].z)
-      if (layout.isJoint(road.points[i])) held.push(d)
+      if (layout.isJoint(road.points[i])) joints.push({ along: d, y: layout.jointY(road.points[i]) })
     })
-    levelStreet(samples, held, bridgeProfile?.fillM !== undefined)
+    levelStreet(samples, joints, bridgeProfile?.fillM !== undefined)
   }
   if (road.cls >= CLIFF_CLASS) dropCliffs(samples)
-  ;(globalThis as any).__roadProbe?.(road, samples)
+  const laid = { samples, bored, totalLen }
+  layout?.laid.set(road, laid)
+  return laid
+}
+
+/** Height of the middle of a street that lies on the land, `dist` along it. Null on a bridge and where the street is left out. */
+function laidY({ samples }: LaidStreet, dist: number, side = 0): number | null {
+  const i = samples.findIndex((s) => s !== null && s.along >= dist - 0.01), q = samples[i], p = samples[i - 1] ?? q
+  if (!p || !q || p.deck !== null || q.deck !== null) return null
+  const y = (s: Sample) => (s.left + s.right) / 2 + ((s.left - s.right) / 2) * side + s.crown, t = q === p ? 0 : (dist - p.along) / (q.along - p.along)
+  return y(p) + (y(q) - y(p)) * t
+}
+
+/** Lays one street on the land (or on an elevated bridge deck), in the asphalt and with the markings of the kit streets. */
+export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, lateralM: number) => { x: number; z: number }, ground: (x: number, z: number) => number, anchor: { x: number; y: number; z: number }, dryM: number, river?: (x: number, z: number) => { out: number; y: number } | null, layout?: RoadTileLayout, onBed?: OnBed, furniture?: HighwayFurnitureCollector, portals?: TownRoads['portals']): void {
+  if (furniture && layout?.isDeadEndService(road)) return
+  const { samples, bored, totalLen } = layStreet(road, world, ground, dryM, river, layout, onBed), bridgeProfile = layout?.bridges.get(road), markHalf = layout?.widths.get(road)?.markHalfM ?? road.halfM
+  const lift = roadLiftM(road.cls), tint: [number, number, number] = [markHalf / 16, road.oneway ? 1 : 0, road.junction ? 1 : 0], code = ROAD_MARK_CODE + road.cls
   let before: [number, number] | null = null
   const wantHw = Boolean(furniture && (road.cls <= 1 || (road.cls === 5 && road.oneway) || bridgeProfile))
   let hwRun: HighwayFurnitureSample[] = []
@@ -1300,17 +1504,17 @@ function sampleAlongPolyline(pts: readonly { x: number; z: number }[], dist: num
   return { x: last.x, z: last.z, dx: 1, dz: 0 }
 }
 
-function convexHullXZ(points: readonly { x: number; z: number }[]): { x: number; z: number }[] {
+function convexHullXZ<P extends { x: number; z: number }>(points: readonly P[]): P[] {
   if (points.length <= 3) return [...points]
   const sorted = [...points].sort((a, b) => a.x - b.x || a.z - b.z)
-  const cross = (o: { x: number; z: number }, a: { x: number; z: number }, b: { x: number; z: number }) =>
+  const cross = (o: P, a: P, b: P) =>
     (a.x - o.x) * (b.z - o.z) - (a.z - o.z) * (b.x - o.x)
-  const lower: { x: number; z: number }[] = []
+  const lower: P[] = []
   for (const p of sorted) {
     while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 1e-4) lower.pop()
     lower.push(p)
   }
-  const upper: { x: number; z: number }[] = []
+  const upper: P[] = []
   for (let i = sorted.length - 1; i >= 0; i--) {
     const p = sorted[i]
     while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 1e-4) upper.pop()
@@ -1323,7 +1527,8 @@ function convexHullXZ(points: readonly { x: number; z: number }[]): { x: number;
 
 function emitApronPolygon(
   acc: Acc,
-  hull: readonly { x: number; z: number }[],
+  /** `y`: height of the street that ends there, where it is not the land. */
+  hull: readonly { x: number; z: number; y?: number | null }[],
   cls: number,
   halfM: number,
   liftOffset: number,
@@ -1340,10 +1545,10 @@ function emitApronPolygon(
   for (const p of hull) { cx += p.x; cz += p.z }
   cx /= hull.length
   cz /= hull.length
-  const sampleY = (x: number, z: number) => (fixedY != null ? fixedY : ground(x, z))
-  const cy = sampleY(cx, cz)
+  const laid = fixedY == null ? hull.flatMap((p) => p.y ?? []) : []
+  const cy = fixedY ?? Math.max(ground(cx, cz), laid.length === hull.length ? laid.reduce((a, b) => a + b) / laid.length : -Infinity)
   if (cy < dryM || cy === -Infinity) return
-  const ys = hull.map((p) => sampleY(p.x, p.z))
+  const ys = hull.map((p) => fixedY ?? p.y ?? ground(p.x, p.z))
   if (ys.some((y) => y < dryM || y === -Infinity)) return
   let crown = 0
   if (fixedY == null && !skipCrown) {
@@ -1363,10 +1568,10 @@ function emitApronPolygon(
   const midV = pushVert(acc, cx - anchor.x, cy + lift - anchor.y, cz - anchor.z, 0, 1, 0, tint, code, 0, 0)
   const rim = hull.map((p, i) => pushVert(acc, p.x - anchor.x, ys[i] + lift - anchor.y, p.z - anchor.z, 0, 1, 0, tint, code, 0, 0))
   for (let i = 0; i < rim.length; i++) upTri(acc, midV, rim[i], rim[(i + 1) % rim.length])
-  if (fixedY != null) {
+  if (fixedY != null || laid.length) {
     const gCenter = ground(cx, cz)
     const overWater = !Number.isFinite(gCenter) || gCenter < dryM + 0.5
-    const isElev = overWater ? fixedY - gCenter > BRIDGE_ELEV_MIN_M : fixedY - gCenter > fillM
+    const isElev = fixedY != null && (overWater ? fixedY - gCenter > BRIDGE_ELEV_MIN_M : fixedY - gCenter > fillM)
     if (isElev) {
       const sMid = pushVert(acc, cx - anchor.x, cy - DECK_THICK_M - anchor.y, cz - anchor.z, 0, -1, 0, SOFFIT_COLOUR, SURF_PLAIN)
       const sRim = hull.map((p, i) => pushVert(acc, p.x - anchor.x, ys[i] - DECK_THICK_M - anchor.y, p.z - anchor.z, 0, -1, 0, SOFFIT_COLOUR, SURF_PLAIN))
@@ -1536,6 +1741,7 @@ export function buildTownRoadJunctions(
   }
 
   const owned = (past: number) => past >= fromM && past < toM
+  const armY = (a: RoadArm, d: number, side: 1 | -1) => (layout ? laidY(layStreet(a.road, world, ground, dryM, river, layout), a.atEnd ? a.len - d : d, a.atEnd ? -side : side) : null)
   const openMotorwayEnds: { clusterIdx: number; arm: RoadArm }[] = []
 
   // Helper: follow collinear same-class continuations past short junction-marked stubs (e.g. 6.5 m `j=1` slices).
@@ -1689,15 +1895,15 @@ export function buildTownRoadJunctions(
       needsCap = maxHalf >= WIDE_HALF_M || dot > -0.985 || effDiff >= 0.5
     }
     if (needsCap) {
-      const cornerPts: { x: number; z: number }[] = []
+      const cornerPts: { x: number; z: number; y: number | null }[] = []
       for (const a of c.arms) {
         const p0 = a.pts[0]
         const [hL, hR] = armEndHalves(a)
-        cornerPts.push({ x: p0.x + a.dz * hL, z: p0.z - a.dx * hL }, { x: p0.x - a.dz * hR, z: p0.z + a.dx * hR })
+        cornerPts.push({ x: p0.x + a.dz * hL, z: p0.z - a.dx * hL, y: armY(a, 0, 1) }, { x: p0.x - a.dz * hR, z: p0.z + a.dx * hR, y: armY(a, 0, -1) })
         const step = c.arms.length >= 3 ? Math.min(2.2, a.len * 0.4) : Math.min(1.4, a.len * 0.25)
         if (step > 0.3) {
           const s = sampleAlongPolyline(a.pts, step)
-          cornerPts.push({ x: s.x + s.dz * hL, z: s.z - s.dx * hL }, { x: s.x - s.dz * hR, z: s.z + s.dx * hR })
+          cornerPts.push({ x: s.x + s.dz * hL, z: s.z - s.dx * hL, y: armY(a, step, 1) }, { x: s.x - s.dz * hR, z: s.z + s.dx * hR, y: armY(a, step, -1) })
         }
       }
       // On a flat ground abutment seam, follow ground cross-slope 2.5 cm underneath so flat deck height never clips white stripes;
