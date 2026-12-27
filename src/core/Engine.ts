@@ -70,11 +70,13 @@ import {
 } from '../atmosphere/GlobalClimateClock'
 import type { ValleyMistSystem } from '../atmosphere/ValleyMist'
 import { WorldSpline, getSegmentLevelCrossingS } from '../world/WorldSpline'
-import { bridgeUnderLine } from '../world/crossings'
+import { bridgeUnderLine, crossingsOf, PATH_CLS, type Crossing } from '../world/crossings'
+import { surveyedLines, surveyPast } from '../world/surveyedRail'
+import { trackBed } from '../audio/railAcoustics'
 import { REAL_TRACK_BLEND_END_M } from '../generated/realTrack'
 import { legScapeShare, loadScapes } from '../world/legScape'
 import { hasRealTrackLine, realTrackVersion } from '../world/realTrack'
-import { setConsistForwardForTest } from '../world/terminus'
+import { setConsistForwardForTest, TERMINUS_BUFFER_AHEAD_M } from '../world/terminus'
 import type { WorldStreamer } from '../world/WorldStreamer'
 import type { ForestLodStats, GroundContactAudit } from '../world/ForestLodSystem'
 import type { ConcentricTerrainStats } from '../world/ConcentricTerrainSystem'
@@ -673,6 +675,8 @@ export class Engine {
   }
   private readonly borderDiagScratch = createBorderCrossingSample()
   private lastAudioS: number | null = null
+  private audioCrossings: readonly Crossing[] | null = null
+  private levelMetres: number[] = []
   private readonly pidRouteScratch: SbbPidRouteState = {
     currentStationIndex: 0,
     nextStationIndex: 1,
@@ -797,6 +801,38 @@ export class Engine {
     if (!route) return loc
     const { lat, lon, elevationM, normals } = route.place(this.surveyAt(s))
     return { ...loc, lat, lon, elevationM, corridorClimate: { ...loc.corridorClimate, ...normals } }
+  }
+
+  private readRailAudioLocation(loc: GlobalLocationSample, motion: TrainAudioMotion): void {
+    const crossing = loc.prevStation.levelCrossingLocalS
+    motion.levelCrossing = crossing !== null && Math.abs(loc.localS - crossing) < 24
+    motion.trackBed = trackBed(loc.activeCountry, loc.nextStation.trunkName)
+    if (this.spline.portland) {
+      motion.levelCrossing = this.spline.portland.nearLevelCrossing(loc.s)
+      return
+    }
+    const american = loc.activeCountry === 'USA' || loc.activeCountry === 'Canada'
+    if (!american && loc.prevStation.id !== 'sargans') return
+    for (const l of surveyedLines()) {
+      if (l.line.from !== loc.prevStation.id || l.line.to !== loc.nextStation.id) continue
+      const past = loc.localS - (l.reversal ? TERMINUS_BUFFER_AHEAD_M : 0)
+      if (l.line.id === 'sargans-innsbruck') {
+        motion.trackBed = trackBed(loc.activeCountry, loc.nextStation.trunkName, surveyPast(l, past))
+      } else if (l.line.crossings) {
+        // Rebuild only when a line's loaded survey changes. Footpaths and
+        // bridges do not ring the bell. The same window works in reverse.
+        const rows = crossingsOf(l.line.crossings)
+        if (rows !== this.audioCrossings) {
+          this.audioCrossings = rows
+          this.levelMetres = rows.filter(c => c.kind === 'level' && c.cls !== PATH_CLS).map(c => c.points[c.mid].past)
+        }
+        for (const m of this.levelMetres) if (Math.abs(m - past) < 24) {
+          motion.levelCrossing = true
+          break
+        }
+      }
+      break
+    }
   }
 
   private surveyAt(s: number): { x: number; z: number } {
@@ -2649,7 +2685,7 @@ export class Engine {
         if (this.stationMotion.atServiceEnd()) return store.setActiveDrawer('route')
         const ev = this.stationMotion.departNow()
         if (ev.departedFromStation) {
-          this.soundscape.playStationChime('departure')
+          this.soundscape.playStationChime('departure', ev.departedFromStation.country)
           this.soundscape.playAirBrakeRelease(0.11)
           useTrainStore.getState().showToast(`Departing ${ev.departedFromStation.name}`)
           this.syncTelemetryToStore()
@@ -3120,13 +3156,13 @@ export class Engine {
     }
     if (events.arrivedAtStation) {
       if (!this.stationMotion.bostonDeparture || this.portlandMotion) store.recordVisitedStation(events.arrivedAtStation.stationId)
-      this.soundscape.playStationChime('arrival')
+      this.soundscape.playStationChime('arrival', events.arrivedAtStation.country)
       this.soundscape.playAirBrakeRelease(0.12)
       store.showToast(this.stationMotion.atServiceEnd() ? 'End of route · Choose a station in the Itinerary' : `Arrived at ${events.arrivedAtStation.name}`)
       store.illuminatePlace(6000)
     }
     if (events.departureChimeFor) {
-      this.soundscape.playStationChime('departure')
+      this.soundscape.playStationChime('departure', events.departureChimeFor.country)
     }
     if (events.departedFromStation) {
       this.soundscape.playAirBrakeRelease(0.09)
@@ -3329,6 +3365,10 @@ export class Engine {
 
     // 7. Update pure native Web Audio soundscape & generative Focus Music (zero per-frame allocations)
     const audioMotion = this.audioMotionScratch
+    audioMotion.train = store.playerTrain
+    audioMotion.branch = this.stationMotion.bostonDeparture
+    audioMotion.country = audioMotion.branch ? 'USA' : locNow.activeCountry
+    this.readRailAudioLocation(locNow, audioMotion)
     audioMotion.speedRatio = Math.min(1, snap.speedMs / (200 / 3.6))
     audioMotion.acceleration = snap.accelerationMs2
     audioMotion.weather = this.lastClimate.dominantWeather
@@ -3348,7 +3388,10 @@ export class Engine {
     audioMotion.viaductFactor = Math.max(focusSmp.viaductFactor, Math.min(1, Math.max(0, (bridgeM - 15) / 45)))
     audioMotion.snowShedFactor = focusSmp.snowShedFactor
     audioMotion.distanceToNextStationM = snap.distanceToNextStationM
-    audioMotion.stationDistanceM = this.stationMotion.distanceToNearestStop()
+    // The branch reverses away from the platforms. Its world s belongs to another line.
+    audioMotion.stationDistanceM = audioMotion.branch
+      ? snap.currentStation ? Math.abs(snap.s - snap.currentStation.stopS) : snap.distanceToNextStationM
+      : this.stationMotion.distanceToNearestStop()
     audioMotion.curvature = focusSmp.curvature
     audioMotion.trainHeadingRad = focusSmp.heading + (this.spline.heading < 0 ? Math.PI : 0)
     const view = this.cameraRig.camera.matrixWorld.elements
