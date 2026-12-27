@@ -35,13 +35,13 @@ import { disposeObject3D } from '../core/disposeUtils'
 import type { TreeSpeciesId } from './FoliageLibrary'
 import { sampleBiomeAt } from './BiomeRegistry'
 import { getLegAtDistance, getStationPlatformSideAtS, sceneryIndex, sceneryS } from './GlobalRailNetwork'
-import { legScapeCover } from './legScape'
-import { beforeRiver } from './rivers'
+import { legScapeCover, RIVER_BARE_M } from './legScape'
+import { beforeRiver, riverSpot } from './rivers'
 import { fieldRowTrees, openFieldShare } from './openFields'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { insideActiveTown } from './regions/WaterTownLayout'
 import { MAPPED_TREE_HOUSE_CLEAR_M, TREE_HOUSE_CLEAR_M, legHousesNear, legHousesVersion } from './stations/houseFootprints'
-import { STATION_KIT_LOAD_M, besideStationKitWater, insideStationKitCity, insideStationKitWater, nearStationKitHouse, nearestStationKit, stationKitBuiltUpChangedStops, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitGreenAt, stationKitLandAt, stationKitTreeKeep, stationKitTrees } from './stations/stationKits'
+import { STATION_KIT_LOAD_M, besideStationKitWater, insideLegWater, insideStationKitCity, insideStationKitWater, nearStationKitHouse, nearestStationKit, stationKitBuiltUpChangedStops, stationKitBuiltUpCover, stationKitBuiltUpVersion, stationKitGreenAt, stationKitLandAt, stationKitTreeKeep, stationKitTrees } from './stations/stationKits'
 
 /** Built-up kit tiles beyond the city: share of trees dropped per unit footprint cover, and the cap (city centres keep few trees). */
 const BUILT_UP_THIN_PER_COVER = 3
@@ -1538,6 +1538,11 @@ export class ForestLodSystem {
     const sMid = sStart + TREE_SLICE_STEP_M * 0.5
     // The Portland line shares numeric distances with Providence. Only South Station belongs to both routes.
     const usesKit = !route || (route.leg === 'west' && nearestStationKit(sMid, STATION_KIT_LOAD_M)?.id === 'boston-south')
+    // River beds continue through the land-cover fade at stops. The Portland
+    // branch shares route distances with another line, so only use its world masks.
+    const inRiver = (x: number, z: number, s: number, lat: number, checkedRiver = false) =>
+      insideLegWater(x, z) ||
+      (!route && !checkedRiver && (riverSpot(s, lat)?.out ?? Infinity) < RIVER_BARE_M)
     const biomeMid = sampleBiomeAt(sMid)
     const regionMidW = sampleRegionWeights(sMid)
     const framingMid = sampleRegionFraming(regionMidW)
@@ -1729,7 +1734,7 @@ export class ForestLodSystem {
         continue
       }
       if (insideActiveTown(surface.nearestS, projLat)) continue
-      if (usesKit && insideStationKitWater(wx, wz)) continue
+      if ((usesKit && insideStationKitWater(wx, wz)) || inRiver(wx, wz, surface.nearestS, projLat, !!land && !onBank)) continue
       const inKitCity = usesKit && insideStationKitCity(surface.nearestS, wx, wz, this.surface.getStopWorldPos(), hash2D(seed * 1.73 + i * 3.07, 21.7))
       if (inKitCity && !stationKitGreenAt(wx, wz)) continue
       const townCover = legHouses?.cover?.(wx, wz) ?? 0, garden = townCover > GARDEN_COVER, builtCover = Math.max(stationKitBuiltUpCover(wx, wz), townCover)
@@ -1856,6 +1861,7 @@ export class ForestLodSystem {
 
     const cityIdx = this.speciesIndexById.get(CITY_TREE_SPECIES) ?? 0
     const plant = (wx: number, wz: number, scale: number, projLat: number, nearestS: number) => {
+      if (insideStationKitWater(wx, wz) || inRiver(wx, wz, nearestS, projLat)) return
       const tri1 = this.surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M)
       const tri2 = this.surface.sampleGridTriangleHeight(wx, wz, RING2_GRID_STEP_M)
       let anchorY = Math.min(tri1.y, tri2.y)
@@ -1872,14 +1878,12 @@ export class ForestLodSystem {
     const kitTrees = stationKitTrees()
     for (const t of kitTrees ? this.kitTreesBySlice.get(sl) ?? [] : []) {
       const wx = kitTrees![t], wz = kitTrees![t + 1]
-      if (insideStationKitWater(wx, wz)) continue
       if (nearStationKitHouse(wx, wz, MAPPED_TREE_HOUSE_CLEAR_M)) continue
       const surface = this.surface.evaluateWorldSurface(wx, wz)
       plant(wx, wz, kitTrees![t + 3], surface.lateralM, surface.nearestS)
     }
     const midK = KNOTS / 2
     for (const [wx, wz] of legScapeCover(sMid, -60) ? fieldRowTrees(kWX[midK], kWZ[midK], FIELD_ROW_REACH_M) : []) {
-      if (insideStationKitWater(wx, wz)) continue
       const { nearestS, lateralM } = this.surface.evaluateWorldSurface(wx, wz)
       if (Math.floor(nearestS / TREE_SLICE_STEP_M) !== sl || Math.abs(lateralM) < FIELD_ROW_CLEAR_M || Math.abs(openFieldShare(nearestS, lateralM)) < 0.6) continue
       if (legHouses?.near(wx, wz, TREE_HOUSE_CLEAR_M) || nearStationKitHouse(wx, wz, TREE_HOUSE_CLEAR_M)) continue

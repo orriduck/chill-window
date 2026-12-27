@@ -22,7 +22,7 @@ import { EU_YARD_REACH_M, EuHousePieces } from './euHousePieces'
 import { TOWN_LOOKS } from './townLooks'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
 import { GLOBAL_STATIONS, getStationIndexById } from '../GlobalRailNetwork'
-import { stationKitStops, stationKitTerrain, stationKitTerrainLoadedIds, stationKitTerrainVersion, stationTerrainRadius } from './stationKits'
+import { setLegTreeWater, stationKitStops, stationKitTerrain, stationKitTerrainLoadedIds, stationKitTerrainVersion, stationTerrainRadius } from './stationKits'
 import type { Leg } from '../boston/portland/track'
 import type { StationSplineLike, StationSurfaceLike } from './StationSurroundings'
 
@@ -607,6 +607,8 @@ interface TownTile {
   group: THREE.Group
   job: Generator<void, void, void> | null
   reveal: number
+  midS: number
+  water?: HouseFootprints
   lots?: UsTownLots
   homes?: EuHousePieces
 }
@@ -737,7 +739,10 @@ export class LegTowns {
     }
     const end = performance.now() + budgetMs
     for (const [, t] of [...this.tiles].sort(([a], [b]) => away(a) - away(b))) {
-      while (t.job && performance.now() < end) if (t.job.next().done) t.job = null
+      while (t.job && performance.now() < end) if (t.job.next().done) {
+        t.job = null
+        if (t.water) setLegTreeWater(t.midS, t.water, true)
+      }
     }
     for (const [k, pt] of [...this.pendingTiles].sort(([a], [b]) => away(a) - away(b))) {
       while (pt.job && performance.now() < end) if (pt.job.next().done) pt.job = null
@@ -746,6 +751,7 @@ export class LegTowns {
         const old = this.tiles.get(k)
         if (old) this.drop(k, old)
         pt.reveal = 1
+        if (pt.water) setLegTreeWater(pt.midS, pt.water, true)
         this.tiles.set(k, pt)
         this.group.add(pt.group)
       }
@@ -887,6 +893,7 @@ export class LegTowns {
   }
 
   private drop(k: number, t: TownTile): void {
+    if (t.water) setLegTreeWater(t.midS, t.water, false)
     t.lots?.dispose()
     t.homes?.dispose()
     for (const m of t.group.children) {
@@ -919,8 +926,8 @@ export class LegTowns {
   }
 
   private start(k: number, baseS: number, staged = false): TownTile {
-    const mid = this.spline.sampleLocal(baseS + (k + 0.5) * TILE_M)
-    const tile: TownTile = { anchor: mid.worldPos.clone(), group: new THREE.Group(), job: null, reveal: staged ? 1 : 0 }
+    const midS = baseS + (k + 0.5) * TILE_M, mid = this.spline.sampleLocal(midS)
+    const tile: TownTile = { midS, anchor: mid.worldPos.clone(), group: new THREE.Group(), job: null, reveal: staged ? 1 : 0 }
     tile.job = this.build(tile, k, baseS)
     if (!staged) this.group.add(tile.group)
     return tile
@@ -1218,6 +1225,14 @@ export class LegTowns {
   }
 
   private add(tile: TownTile, mesh: THREE.Mesh): void {
+    if (mesh.userData.water && mesh.geometry.index) {
+      const water = tile.water ??= new HouseFootprints(0.01)
+      const pos = mesh.geometry.getAttribute('position'), index = mesh.geometry.index
+      for (let i = 0; i < index.count; i += 3) {
+        water.add([index.getX(i), index.getX(i + 1), index.getX(i + 2)].flatMap(v =>
+          [pos.getX(v) + tile.anchor.x, pos.getZ(v) + tile.anchor.z]))
+      }
+    }
     mesh.userData.kitReveal = 0
     mesh.matrixAutoUpdate = false
     tile.group.add(mesh)

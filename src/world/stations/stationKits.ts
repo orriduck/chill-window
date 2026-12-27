@@ -696,7 +696,22 @@ const kitWaters = new Map<string, KitWaterTest>()
 
 /** The mapped water of a loaded kit (world/water/kitWater.ts), in metres around the stop. */
 export function setStationKitWater(key: string, water: KitWaterTest | null): void {
-  if (water ? kitWaters.set(key, water) : kitWaters.delete(key)) builtUpVersion++
+  if (water ? kitWaters.set(key, water) : kitWaters.delete(key)) recordBuiltUpChange(key)
+}
+
+// A curved line can put the drawn river outside its along/side buffer. Keep its
+// actual triangles separate from kit banks, which encourage extra shoreline trees.
+const legTreeWater = new Set<HouseFootprints>()
+
+export function setLegTreeWater(midS: number, water: HouseFootprints, active: boolean): void {
+  if (active) legTreeWater.add(water)
+  else if (!legTreeWater.delete(water)) return
+  recordBuiltUpChange(midS)
+}
+
+export function insideLegWater(wx: number, wz: number): boolean {
+  for (const water of legTreeWater) if (water.near(wx, wz, 0.01)) return true
+  return false
 }
 
 /** Rows of x, y, z and the way to the land in x and z on the water line of the natural banks, in the world. */
@@ -772,10 +787,10 @@ let builtUpVersion = 0
 const BUILT_UP_LOG_MAX = 24
 const builtUpChangeLog: { version: number; stopS: number }[] = []
 
-function recordBuiltUpChange(key: string): void {
+function recordBuiltUpChange(key: string | number): void {
   builtUpVersion++
-  const at = key.lastIndexOf('@')
-  const parsed = at >= 0 ? Number(key.slice(at + 1)) : Number.NaN
+  const at = typeof key === 'string' ? key.lastIndexOf('@') : -1
+  const parsed = typeof key === 'number' ? key : at >= 0 ? Number(key.slice(at + 1)) : Number.NaN
   builtUpChangeLog.push({ version: builtUpVersion, stopS: Number.isFinite(parsed) ? parsed : Number.NaN })
   if (builtUpChangeLog.length > BUILT_UP_LOG_MAX) builtUpChangeLog.shift()
 }
