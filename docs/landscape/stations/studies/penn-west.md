@@ -13,3 +13,28 @@ The [game sequence](../../../../src/world/GlobalRailNetwork.ts) is Poughkeepsie 
 [Turner](https://www.turnerconstruction.com/projects/brookfield-financial-properties-manhattan-west-platform) identifies 16 spans between Ninth and Dyer, bounded by West 31st and West 33rd. [Entuitive](https://www.entuitive.com/projects/manhattan-west-platform) describes the precast box girders. The map supplies the two Manhattan West tower footprints, five other buildings, 63 tree locations and the endpoints of [Ninth Avenue](https://www.openstreetmap.org/way/350726030). Those features sit on an upper surface. The corresponding three merged far hulls are removed. No photographs, third-party meshes or map tiles ship with this work.
 
 The 13 m plaza height, compressed street tie-ins, girder spacing, flared enclosure, low-detail crowns and gallery details are design estimates. The 150 m DEM cannot resolve the rail profile. No terrain or rail datum moved. The train follows different curves on successive laps, reaching +24.26 and −44.19 m left at a route offset of −600 m. A fixed wide shell clears both. The 24 bays on the left follow the actual spline from −594 to −306 m and reveal the existing platform end. Fittings use reflected colour. No light pool, track, catenary, stop, save, route or weather changes were made. Full west and east tunnels, surveyed heights, surrounding street grades, underground lighting and the full 21-track station remain open.
+
+## Approach enclosures
+
+Checked 2026-12-27. The [Amtrak track plan](https://media.amtrak.com/wp-content/uploads/2017/05/NYP_Track-Map_FINAL-1.pdf)
+places JO east of the platforms. The game keeps this lead underground to the existing
+bore. The return at +320 m follows the change in the model roof width. Column flanges,
+service benches, fixtures and cable elevations are estimates. Compare the
+[Queens portals](https://commons.wikimedia.org/wiki/File:Aerial_Photo_of_East_River_Tunnel_Portals.jpg)
+and [Sunnyside](https://commons.wikimedia.org/wiki/File:Sunnyside_Yard_East_jeh.JPG)
+for the transition to open yard tracks. The station enclosure does not extend to Queens.
+
+On the west, the [61st Street cutting](https://commons.wikimedia.org/wiki/File:Empire_Connection_fr_61_St_jeh.jpg)
+and [Freedom Tunnel](https://commons.wikimedia.org/wiki/File:Freedom_tunnel.jpg)
+show the transition from a retained cut to overhead cover. The profile supplies
+the gaps between covers. Concrete returns, service walks and the six-metre overlap
+at each bore follow the running curve. The lining keeps the sky open. Its dimensions
+fit the two playable tracks. The rigid waterfront and variable curve still diverge
+outside the lining, so the exterior shoreline needs a separate registration check.
+The right gallery under Manhattan West ends at the Ninth Avenue return.
+
+Further out, the [Riverside Drive viaduct](https://commons.wikimedia.org/wiki/File:RSD_Viaduct_GT_jeh.JPG)
+and the [Hell Gate approach](https://commons.wikimedia.org/wiki/File:Hell_Gate_Bridge_seen_from_Queens.jpg)
+are controls for the open line. Neither structure supplies dimensions for Penn.
+[Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer)
+was used for plan context only. No imagery or external meshes are distributed.

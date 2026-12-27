@@ -23,18 +23,49 @@ export function addPennWest({ box, solid }, deck, world, geom, acc, ground) {
     box(-41.36, -40.74, a + 0.7, a + 6.3, 4.49, 4.69, 0x22282c)
     box(-41.29, -40.81, a + 0.82, a + 6.18, 4.34, 4.5, 0xffefd2)
   }
-  // Seventh Avenue to the last mapped JO connection. The open sides
-  // continue the station grid without assigning a tube or inventing a portal.
+  // Seventh Avenue to the last mapped JO connection. Carry the platform
+  // enclosure under the street, then step it in at the narrower east roof.
+  // The existing game bore owns the opening and the two running tracks.
   const steel = 0x0c0f11, concrete = 0x201e1c
   box(-44, 14, 120.94, 320, 9.15, 9.65, concrete)
   box(-14, 14, 320, 371.1, 9.15, 9.65, concrete)
+  // The nearest street facade reaches 11 m left of the station axis.
+  // Return the lining behind the bore jambs, leaving both tracks clear.
+  const left = 10
+  box(left, 44, 120, 121, -1.5, 9.2, concrete)
+  box(6.6, left, 369.8, 371.1, -1.5, 9.2, concrete)
+  box(-14, -10.6, 369.8, 371.1, -1.5, 9.2, concrete)
+  box(-10.6, 6.6, 369.8, 371.1, 7.6, 9.2, concrete)
+  box(-44, -13.4, 319.2, 320, -1.5, 9.2, concrete)
+  for (const [start, end, right] of [[121, 320, -44], [320, 371.1, -14]]) {
+    for (const [edge, inward] of [[left, -1], [right, 1]]) {
+      const run = (d, width, bottom, top, tint) => {
+        const x = edge + inward * d
+        box(x - width / 2, x + width / 2, start, end, bottom, top, tint)
+      }
+      run(0.22, 0.64, -1.6, 9.22, 0x464648)
+      run(1.75, 3.2, -1.1, 0.63, 0x33383a)
+      run(1.78, 3.24, 0.63, 0.76, 0x78736a)
+      for (const h of [1.92, 2.3, 2.56, 4.6]) run(0.69, 0.34, h, h + 0.16, h === 2.3 ? 0x78412c : steel)
+    }
+    // Concrete service walks stay outside both running tracks and masts.
+    box(4.4, left - 3, start, end, -1.4, 0.08, 0x393f43)
+    box(right + 3, -9, start, end, -1.4, 0.08, 0x393f43)
+  }
   for (let a = 126; a < 371.1; a += 12) {
     const right = a < 320 ? -42 : -12.8
     box(right - 1, 13, a - 0.43, a + 0.43, 8.32, 9.16, steel)
     box(right - 1, 13, a - 0.57, a + 0.57, 8.18, 8.38, concrete)
-    for (const l of [right, 12]) {
+    for (const l of [right, left - 2]) {
       box(l - 0.78, l + 0.78, a - 0.78, a + 0.78, -1.6, 1.05, concrete)
       box(l - 0.48, l + 0.48, a - 0.48, a + 0.48, 1.05, 8.32, steel)
+      for (const z of [a - 0.46, a + 0.46]) box(l - 0.65, l + 0.65, z - 0.07, z + 0.07, 1.05, 8.32, 0x525b5c)
+      box(l - 0.68, l + 0.68, a - 0.55, a + 0.55, 1.2, 1.5, 0xb49152)
+      if (a + 7 > (l === -42 ? 320 : 371)) continue
+      const x = l - Math.sign(l) * 1.5
+      for (const z of [a + 1, a + 6]) box(x - 0.08, x + 0.08, z - 0.08, z + 0.08, 4.6, 9.18, steel)
+      box(x - 0.32, x + 0.32, a + 0.7, a + 6.3, 4.49, 4.69, 0x22282c)
+      box(x - 0.25, x + 0.25, a + 0.82, a + 6.18, 4.34, 4.5, 0xffefd2)
     }
   }
   const [, , halfDm, a0, l0, a1, l1] = deck.ninth
