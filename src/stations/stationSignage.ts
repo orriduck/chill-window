@@ -106,6 +106,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'photo',
     note: 'ÖBB blue board with thin horizontal white divider, centered "Salzburg Hbf." and lower "← Südtiroler Platz" + Bahnsteig 4/5.'
   },
+  'hastings-ne': {
+    id: 'hastings-ne',
+    style: 'amtrak-nec',
+    primary: 'Hastings, NE',
+    secondary: 'HASTINGS · BURLINGTON STATION',
+    trackTag: 'TRACK 1 / 2',
+    wayfinding: 'CALIFORNIA ZEPHYR · LINCOLN · DENVER · CHICAGO',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Burlington_Station_(Hastings,_Nebraska)_from_SW_1.JPG',
+    verified: 'photo',
+    note: 'Amtrak "Hastings, NE" platform boards and HASTINGS canopy gable signage beneath the Y-braced Spanish-tile canopy beside Thomas Rogers Kimball\'s 1902 Spanish Colonial Revival Burlington Station.'
+  },
   'lincoln-ne': {
     id: 'lincoln-ne',
     style: 'amtrak-nec',

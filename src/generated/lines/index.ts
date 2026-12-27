@@ -133,6 +133,25 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     landmarks: () => import('./galesburg-chicago-union/landmarks').then((m) => m.LANDMARKS)
   },
   {
+    id: 'hastings-ne-lincoln-ne',
+    from: 'hastings-ne',
+    to: 'lincoln-ne',
+    openSide: 0,
+    leadM: 0,
+    legM: 155159,
+    startLiftM: 581.7372,
+    loadProfile: () => import('./hastings-ne-lincoln-ne/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    arrive: { surveyM: 155159, fitM: [10000,145000], easeOutM: 0 },
+    scapeToM: 153500,
+    loadScape: () => import('./hastings-ne-lincoln-ne/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),
+    loadCrossings: () => import('./hastings-ne-lincoln-ne/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./hastings-ne-lincoln-ne/rivers').then((m) => m.RIVERS),
+    towns: () => import('./hastings-ne-lincoln-ne/towns').then((m) => m.TOWNS),
+    looks: [[0,"plains_town"]],
+    roads: () => import('./hastings-ne-lincoln-ne/roads').then((m) => m.ROADS),
+    landmarks: () => import('./hastings-ne-lincoln-ne/landmarks').then((m) => m.LANDMARKS)
+  },
+  {
     id: 'innsbruck-salzburg',
     from: 'innsbruck-hbf',
     to: 'salzburg-hbf',

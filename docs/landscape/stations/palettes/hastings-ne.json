@@ -1,0 +1,138 @@
+{
+ "id": "hastings-ne",
+ "generated": "2026-12-27",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#d8d5d5",
+   "share": 0.134
+  },
+  {
+   "hex": "#a6a6a2",
+   "share": 0.126
+  },
+  {
+   "hex": "#bdbebd",
+   "share": 0.126
+  },
+  {
+   "hex": "#787f7f",
+   "share": 0.122
+  },
+  {
+   "hex": "#96908b",
+   "share": 0.12
+  },
+  {
+   "hex": "#7f6663",
+   "share": 0.116
+  },
+  {
+   "hex": "#6e5551",
+   "share": 0.115
+  },
+  {
+   "hex": "#e9cbb2",
+   "share": 0.074
+  },
+  {
+   "hex": "#f5f1e6",
+   "share": 0.067
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#505253",
+   "share": 0.094
+  },
+  {
+   "hex": "#4b413e",
+   "share": 0.089
+  },
+  {
+   "hex": "#d8d5d5",
+   "share": 0.088
+  },
+  {
+   "hex": "#a6a6a2",
+   "share": 0.082
+  },
+  {
+   "hex": "#bdbebd",
+   "share": 0.082
+  },
+  {
+   "hex": "#787f7f",
+   "share": 0.08
+  },
+  {
+   "hex": "#96908b",
+   "share": 0.079
+  },
+  {
+   "hex": "#7f6663",
+   "share": 0.076
+  },
+  {
+   "hex": "#6e5551",
+   "share": 0.075
+  },
+  {
+   "hex": "#5f6769",
+   "share": 0.074
+  },
+  {
+   "hex": "#333031",
+   "share": 0.074
+  },
+  {
+   "hex": "#e9cbb2",
+   "share": 0.048
+  },
+  {
+   "hex": "#f5f1e6",
+   "share": 0.044
+  },
+  {
+   "hex": "#e77c5b",
+   "share": 0.016
+  }
+ ],
+ "sources": [
+  {
+   "title": "19950723 01 Burlington Northern Hastings, Nebraska (5361370446).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:19950723_01_Burlington_Northern_Hastings,_Nebraska_(5361370446).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "exterior",
+   "author": "David Wilson from Oak Park, Illinois, USA"
+  },
+  {
+   "title": "Hastings Amtrak station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Hastings_Amtrak_station.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "exterior",
+   "author": "samswitzer"
+  },
+  {
+   "title": "Burlington Station (Hastings, Nebraska) from NW.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Burlington_Station_(Hastings,_Nebraska)_from_NW.JPG",
+   "licence": "Public domain",
+   "shows": "exterior",
+   "author": "Ammodramus"
+  },
+  {
+   "title": "Burlington Station (Hastings, Nebraska) from SW 1.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Burlington_Station_(Hastings,_Nebraska)_from_SW_1.JPG",
+   "licence": "Public domain",
+   "shows": "exterior",
+   "author": "Ammodramus"
+  },
+  {
+   "title": "Burlington Station (Hastings, Nebraska) from SW 2.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Burlington_Station_(Hastings,_Nebraska)_from_SW_2.JPG",
+   "licence": "Public domain",
+   "shows": "exterior",
+   "author": "Ammodramus"
+  }
+ ]
+}

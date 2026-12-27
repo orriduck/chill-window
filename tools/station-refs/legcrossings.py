@@ -709,7 +709,8 @@ def shape(line, c, ground, kits):
     first, end = max([first, *(turns[turns < m] + 1)]), min([end, *(turns[turns >= m] + 1)])
     # Leave separate road bridges to legRoads unless a continuous approach
     # carries the river deck as part of the crossing itself.
-    if kind == UNDER and not span_at(line.cfg["crossings"].get("bridgeApproaches", []), c["s"], 0):
+    trim_bridges = kind == UNDER or (kind == LEVEL and line.cfg["crossings"].get("trimLevelBridges"))
+    if trim_bridges and not span_at(line.cfg["crossings"].get("bridgeApproaches", []), c["s"], 0):
         br_lo = [i + 1 for i in range(first, lo) if c["ways"][i]["bridge"]]
         br_hi = [i for i in range(hi + 1, end - 1) if c["ways"][i]["bridge"]]
         if br_lo:

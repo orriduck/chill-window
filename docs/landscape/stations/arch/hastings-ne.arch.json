@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "id": "hastings-ne",
+  "name": "Hastings",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 145,
+  "travelBearingDeg": 86.9,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 3,
+  "realPlatformCount": 1,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "concrete",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformHeightRealM": 0.2,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -115,
+    "alongMaxM": 115,
+    "leftMinM": 1.68,
+    "leftMaxM": 44.5
+  },
+  "excludeBoxes": [
+    {
+      "name": "hastings_headhouse",
+      "alongMin": -40.5,
+      "alongMax": 40.5,
+      "leftMin": 1.8,
+      "leftMax": 45.0
+    },
+    {
+      "name": "platform0",
+      "alongMin": -115,
+      "alongMax": 115,
+      "leftMin": 1.65,
+      "leftMax": 7.4
+    }
+  ],
+  "headhouse": {
+    "osmId": "way/267599294",
+    "architect": "Thomas Rogers Kimball (1902, Chicago, Burlington & Quincy Railroad; NRHP 1978)",
+    "inceptionYear": 1902,
+    "style": "1902 Spanish Colonial Revival Burlington Station (501 W 1st St, Hastings, NE): warm tan-buff brick lower story, grey-taupe stucco upper clerestory and central projecting gabled clock pediment with round station clock and carved corbels, deep chocolate-brown Spanish clay barrel-tile hipped roofs with broad overhanging bracketed eaves and continuous wrap-around veranda colonnade, single-story east and west flanking wings, black wrought-iron perimeter garden fence, and a trackside covered breezeway leading to a Y-braced gabled tile platform canopy carrying the HASTINGS gable board and Amtrak Hastings, NE signage",
+    "plinthDepthM": -2.4,
+    "eaveM": 3.85,
+    "roofTopM": 9.85
+  },
+  "signageAndFurniture": {
+    "operator": "Amtrak",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Burlington_Station_(Hastings,_Nebraska)_from_SW_1.JPG",
+    "signPhotoRefSecondary": "https://commons.wikimedia.org/wiki/File:Hastings_Amtrak_station.jpg",
+    "platformPhotoRef": "https://commons.wikimedia.org/wiki/File:Burlington_Station_(Hastings,_Nebraska)_from_N.JPG",
+    "signStyle": "amtrak-nec",
+    "trackLabels": [
+      "Track 1",
+      "Track 2"
+    ],
+    "verified": "photo"
+  }
+}
