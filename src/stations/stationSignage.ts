@@ -106,6 +106,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'photo',
     note: 'ÖBB blue board with thin horizontal white divider, centered "Salzburg Hbf." and lower "← Südtiroler Platz" + Bahnsteig 4/5.'
   },
+  mccook: {
+    id: 'mccook',
+    style: 'amtrak-nec',
+    primary: 'McCook, NE',
+    secondary: 'MCCOOK · BURLINGTON DEPOT (1926)',
+    trackTag: 'TRACK 1 / 2',
+    wayfinding: 'CALIFORNIA ZEPHYR · HASTINGS · DENVER · CHICAGO',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:McCook_station,_June_2022.jpg',
+    verified: 'photo',
+    note: 'Amtrak twin-post brushed-aluminum "McCook, NE" platform signs on concrete pedestals and entrance canopy signs beside the 1926 Tudor Revival red-brick CB&Q McCook Depot.'
+  },
   'hastings-ne': {
     id: 'hastings-ne',
     style: 'amtrak-nec',

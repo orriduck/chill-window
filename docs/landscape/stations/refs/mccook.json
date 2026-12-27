@@ -1,0 +1,237 @@
+{
+ "id": "mccook",
+ "name": "McCook",
+ "generated": "2026-12-27",
+ "point": {
+  "lat": 40.197511,
+  "lon": -100.625564
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 6,
+   "candidates": 7,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "ok",
+   "count": 1
+  },
+  "sketchfab": {
+   "status": "error",
+   "error": "HTTP 504 <html> <head><title>504 Gateway Time-out</title></head> <body> <center><h1>504 Gateway Time-out</h1></center> </body"
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 2
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q6800520",
+  "label": "McCook station",
+  "commonsCategory": "McCook station",
+  "image": "McCook, Nebraska RR station from SE.JPG",
+  "url": "https://www.wikidata.org/wiki/Q6800520",
+  "enwiki": "https://en.wikipedia.org/wiki/McCook_station"
+ },
+ "photos": [
+  {
+   "title": "McCook, Nebraska RR station from SE.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:McCook,_Nebraska_RR_station_from_SE.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/McCook%2C_Nebraska_RR_station_from_SE.JPG/960px-McCook%2C_Nebraska_RR_station_from_SE.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2116,
+   "height": 1236,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Ammodramus",
+   "captured": "2011-03-23",
+   "shows": "exterior",
+   "description": "Railroad depot in McCook, Nebraska ; seen from the southeast. The Gothic Revival depot was built in 1925.",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "McCook station building, June 2022.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:McCook_station_building,_June_2022.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/McCook_station_building%2C_June_2022.jpg/960px-McCook_station_building%2C_June_2022.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "David Wilson from Oak Park, Illinois, USA",
+   "captured": "2022-06-12",
+   "shows": "exterior",
+   "description": "McCook station in June 2012",
+   "via": "category",
+   "distM": 30
+  },
+  {
+   "title": "McCook station, June 2022.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:McCook_station,_June_2022.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/McCook_station%2C_June_2022.jpg/960px-McCook_station%2C_June_2022.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "David Wilson from Oak Park, Illinois, USA",
+   "captured": "2022-06-12",
+   "shows": "exterior",
+   "description": "McCook station in June 2022",
+   "via": "category",
+   "distM": 30
+  },
+  {
+   "title": "McCook station, June 1979.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:McCook_station,_June_1979.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/7/70/McCook_station%2C_June_1979.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 500,
+   "height": 320,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Hikki Nagasaki",
+   "captured": "Taken in J",
+   "shows": "exterior",
+   "description": "McCook station in June 1979",
+   "via": "category",
+   "distM": 40
+  },
+  {
+   "title": "McCook station, August 13, 1988.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:McCook_station,_August_13,_1988.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/b/b6/McCook_station%2C_August_13%2C_1988.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 500,
+   "height": 320,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Hikki Nagasaki",
+   "captured": "Taken on 1",
+   "shows": "exterior",
+   "description": "McCook station in August 1988",
+   "via": "category",
+   "distM": 66
+  },
+  {
+   "title": "McCook, Nebraska RR station from NW.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:McCook,_Nebraska_RR_station_from_NW.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/McCook%2C_Nebraska_RR_station_from_NW.JPG/960px-McCook%2C_Nebraska_RR_station_from_NW.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2105,
+   "height": 1119,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Ammodramus",
+   "captured": "2011-03-23",
+   "shows": "exterior",
+   "description": "Railroad depot in McCook, Nebraska ; seen from the northwest. The Gothic Revival depot was built in 1925.",
+   "via": "category"
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": [
+   {
+    "id": "606540610",
+    "viewer": "https://kartaview.org/details/2093074/835",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMTMub3BlbnN0cmVldGNhbS5vcmcvZmlsZXMvcGhvdG8vMjAyMC8zLzI0L3RoLzIwOTMwNzRfMTZfZTE1NzZfMzYuanBn",
+    "captured": "2020-03-23",
+    "azimuthDeg": "0",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   }
+  ]
+ },
+ "videos": [
+  {
+   "kind": "drone",
+   "title": "McCook, Nebraska From Above 🚁 Family Roots, George Norris Park & Small-Town History",
+   "url": "https://www.youtube.com/watch?v=N9caqjNsyhQ",
+   "channel": "Jt Baren",
+   "length": "8:01",
+   "published": "6mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=N9caqjNsyhQ&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "DJI Phantom Vision 2+ Flyover of McCook NE",
+   "url": "https://www.youtube.com/watch?v=RiivAIEuPpc",
+   "channel": "Lucas Sahm",
+   "length": "6:42",
+   "published": "11y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=RiivAIEuPpc&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "USGS 3D Elevation Program (lidar point clouds and DEMs)",
+    "url": "https://www.usgs.gov/3d-elevation-program",
+    "licence": "US public domain",
+    "use": "may be used freely",
+    "lod": "lidar point clouds"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": []
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/40.197511/-100.625564",
+  "overture": "https://explore.overturemaps.org/#16.5/40.197511/-100.625564",
+  "googleEarth3d": "https://earth.google.com/web/@40.197511,-100.625564,764a,1500d,35y,93h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/40.197511/-100.625564",
+  "mapillary": "https://www.mapillary.com/app/?lat=40.197511&lng=-100.625564&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/40.197511/-100.625564",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=McCook%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=McCook%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=McCook%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=McCook&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

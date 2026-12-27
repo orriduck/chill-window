@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { loadKtx2Texture } from '../../core/ktx2Loader'
 import { legLakeOverStop, legLineAt, legScapeCover, legScapeStopS } from '../legScape'
 import type { GreatBridge, LegLandmark, MeasuredLine, TownData } from '../measuredLine'
 import { crossingsOf, decodeCrossings, mouthsOf, portlandCrossingsVersion, type Crossing, type CrossingData, type TunnelMouth } from '../crossings'
@@ -200,6 +201,26 @@ function placeHouse(spline: StationSplineLike, baseS: number, h: TownHouse): { x
 const DECK_SIDE_M = 2
 let landmarkLoaderPromise: Promise<import('three/addons/loaders/GLTFLoader.js').GLTFLoader> | null = null
 const landmarkTemplates = new Map<string, Promise<THREE.Group>>()
+const landmarkKtx2Cache = new Map<string, Promise<THREE.Texture>>()
+
+function loadLandmarkKtx2(url: string, srgb: boolean, repeat?: readonly [number, number]): Promise<THREE.Texture> {
+  const key = `${url}|${srgb ? 's' : 'l'}|${repeat ? `${repeat[0]}x${repeat[1]}` : ''}`
+  let pending = landmarkKtx2Cache.get(key)
+  if (!pending) {
+    pending = loadKtx2Texture(url).then((tex) => {
+      tex.wrapS = THREE.RepeatWrapping
+      tex.wrapT = THREE.RepeatWrapping
+      tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
+      tex.anisotropy = 8
+      if (repeat) tex.repeat.set(repeat[0], repeat[1])
+      tex.needsUpdate = true
+      return tex
+    })
+    pending.catch(() => { landmarkKtx2Cache.delete(key) })
+    landmarkKtx2Cache.set(key, pending)
+  }
+  return pending
+}
 
 export function curveLandmarkAlongSpline(
   inst: THREE.Group,
@@ -265,7 +286,7 @@ export function curveLandmarkAlongSpline(
   })
 }
 
-function loadLandmarkTemplate(url: string): Promise<THREE.Group> {
+function loadLandmarkTemplate(url: string, textures?: LegLandmark['textures']): Promise<THREE.Group> {
   let pending = landmarkTemplates.get(url)
   if (!pending) {
     landmarkLoaderPromise ??= Promise.all([
@@ -279,12 +300,44 @@ function loadLandmarkTemplate(url: string): Promise<THREE.Group> {
     })
     pending = landmarkLoaderPromise.then(async (loader) => {
       const gltf = await loader.loadAsync(url)
+      const bindJobs: Promise<void>[] = []
       gltf.scene.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {
           obj.castShadow = true
           obj.receiveShadow = true
+          if (textures) {
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
+            for (const m of mats) {
+              if (!(m instanceof THREE.MeshStandardMaterial)) continue
+              const key = (m.name || '').replace(/\.\d+$/, '')
+              const binding = textures[key]
+              if (!binding) continue
+              if (binding.albedo) {
+                bindJobs.push(loadLandmarkKtx2(binding.albedo, true, binding.repeat).then((tex) => {
+                  m.map = tex
+                  m.color.setHex(0xffffff)
+                  m.needsUpdate = true
+                }, () => {}))
+              }
+              if (binding.normal) {
+                bindJobs.push(loadLandmarkKtx2(binding.normal, false, binding.repeat).then((tex) => {
+                  m.normalMap = tex
+                  m.normalScale.set(0.85, 0.85)
+                  m.needsUpdate = true
+                }, () => {}))
+              }
+              if (binding.roughness) {
+                bindJobs.push(loadLandmarkKtx2(binding.roughness, false, binding.repeat).then((tex) => {
+                  m.roughnessMap = tex
+                  m.roughness = 1.0
+                  m.needsUpdate = true
+                }, () => {}))
+              }
+            }
+          }
         }
       })
+      if (bindJobs.length) await Promise.all(bindJobs)
       return gltf.scene
     })
     pending.catch(() => { landmarkTemplates.delete(url) })
@@ -1041,7 +1094,7 @@ export class LegTowns {
         wy = Math.min(centerY, minCornerY + 4.5)
       }
       const rotY = Math.atan2(p.tangent.x, p.tangent.z) + THREE.MathUtils.degToRad(lm.yawDeg)
-      void loadLandmarkTemplate(lm.url).then((template) => {
+      void loadLandmarkTemplate(lm.url, lm.textures).then((template) => {
         if (this.tiles.get(k) !== tile && this.pendingTiles.get(k) !== tile) return
         const inst = template.clone(true)
         inst.name = `LegLandmark_${lm.id}`

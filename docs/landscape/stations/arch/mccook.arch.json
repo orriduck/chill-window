@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "id": "mccook",
+  "name": "McCook",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 144,
+  "travelBearingDeg": 92.9,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 4,
+  "realPlatformCount": 1,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "concrete",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformHeightRealM": 0.2,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -116,
+    "alongMaxM": 116,
+    "leftMinM": -7.2,
+    "leftMaxM": 31.5
+  },
+  "excludeBoxes": [
+    {
+      "name": "mccook_headhouse",
+      "alongMin": -20.0,
+      "alongMax": 22.0,
+      "leftMin": 11.5,
+      "leftMax": 32.5
+    },
+    {
+      "name": "platform0",
+      "alongMin": -116,
+      "alongMax": 116,
+      "leftMin": -7.2,
+      "leftMax": -1.65
+    },
+    {
+      "name": "platform_north_apron",
+      "alongMin": -48,
+      "alongMax": 96,
+      "leftMin": 1.65,
+      "leftMax": 13.5
+    }
+  ],
+  "headhouse": {
+    "osmId": "way/403559520",
+    "architect": "Chicago, Burlington & Quincy Railroad (1925-1926, opened April 13, 1926)",
+    "inceptionYear": 1926,
+    "style": "1926 Tudor/Gothic Revival CB&Q McCook Depot (100 South St / Norris Ave, McCook, NE): two-story red-brown brick massing on a heavy rusticated red-brown sandstone ashlar base plinth; taller west passenger waiting room wing articulated by stepped brick buttresses with peaked sandstone coping finials, three monumental pointed-arch ground-floor window bays, paired upper sash windows, and an iconic wrap-around checkerboard stone-and-brick diamond frieze band beneath the parapet cornice; lower east BNSF division-office wing with paired rectangular windows and east fire-escape balcony; tie-rod suspended steel entrance canopies, SW ADA concrete ramp with pipe railings, BNSF lattice microwave radio tower, open concrete Amtrak platforms with yellow tactile strips, black heritage acorn lampposts, and twin-post brushed-aluminum Amtrak McCook, NE signs",
+    "plinthDepthM": -2.4,
+    "eaveM": 9.6,
+    "roofTopM": 11.4
+  },
+  "signageAndFurniture": {
+    "operator": "Amtrak",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:McCook_station,_June_2022.jpg",
+    "signPhotoRefSecondary": "https://commons.wikimedia.org/wiki/File:McCook_station_building,_June_2022.jpg",
+    "platformPhotoRef": "https://commons.wikimedia.org/wiki/File:McCook,_Nebraska_RR_station_from_SE.JPG",
+    "signStyle": "amtrak-nec",
+    "trackLabels": [
+      "Track 1",
+      "Track 2"
+    ],
+    "verified": "photo"
+  }
+}

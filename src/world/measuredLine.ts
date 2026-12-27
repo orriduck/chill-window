@@ -119,6 +119,13 @@ export interface LegLandmark {
   excludePiers?: boolean
   /** Vite ?url asset path for the Meshopt-compressed GLB (leg-scoped). */
   url: string
+  /** Optional per-leg KTX2 PBR texture bindings keyed by Blender material name (lazy-loaded per leg, never in boot). */
+  textures?: Readonly<Record<string, {
+    albedo?: string
+    normal?: string
+    roughness?: string
+    repeat?: readonly [number, number]
+  }>>
 }
 
 /** A tied arch of `spanM` with its middle at `midM` of the line, rising `riseM` over the deck, `depthM` over the gorge. */

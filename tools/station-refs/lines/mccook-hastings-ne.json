@@ -1,0 +1,104 @@
+{
+  "from": "mccook",
+  "to": "hastings-ne",
+  "legM": 212528,
+  "startLiftM": 758.9666,
+  "epsg": 32614,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "mccook",
+    "source": "terrarium",
+    "maxGrade": 10,
+    "via": [
+      [40.196540, -100.600580],
+      [40.225888, -100.490865],
+      [40.243752, -100.351795],
+      [40.271710, -100.216266],
+      [40.295681, -100.080604],
+      [40.305239, -99.941004],
+      [40.284657, -99.802504],
+      [40.257598, -99.668129],
+      [40.248893, -99.554942],
+      [40.345338, -99.511285],
+      [40.419480, -99.411774],
+      [40.455962, -99.280348],
+      [40.477136, -99.131647],
+      [40.495533, -99.000320],
+      [40.535174, -98.867170],
+      [40.588236, -98.743064],
+      [40.615534, -98.616632],
+      [40.591206, -98.477729],
+      [40.583821, -98.387633]
+    ]
+  },
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "OpenStreetMap California Zephyr / BNSF Hastings Subdivision (McCook to Hastings via Indianola, Cambridge, Holbrook, Arapahoe, Oxford, Holdrege, Minden & Kenesaw)",
+    "reachM": 212528,
+    "kitCoverM": 0,
+    "kitEndCoverM": 800,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 250
+  },
+  "arrive": {
+    "surveyM": 212528,
+    "fitM": [10000, 200000],
+    "easeOutM": 0
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 1600,
+    "toM": 210928,
+    "box": [355636, 4444783, 557823, 4502713],
+    "stepM": 100
+  },
+  "towns": {
+    "fromM": 2000,
+    "toM": 210528,
+    "farLeftM": 850,
+    "farRightM": 850,
+    "buildingTags": true,
+    "looks": [[0, "plains_town"]],
+    "riversFromM": 2000,
+    "riversToM": 210700,
+    "rivers": {
+      "Republican River": 38.0,
+      "Red Willow Creek": 14.0,
+      "Red Willow Canal": 8.0,
+      "Coon Creek": 12.0,
+      "Medicine Creek": 18.0,
+      "Cambridge Canal": 8.0,
+      "Muddy Creek": 14.0,
+      "Turkey Creek": 12.0,
+      "Sacramento Creek": 10.0,
+      "Sand Creek": 12.0
+    }
+  },
+  "crossings": {
+    "source": "terrarium",
+    "groundCredit": "AWS Terrain Tiles, relative relief only",
+    "over": [[2000, 210528]],
+    "under": [[250, 212300]],
+    "underM": { "street": 4.8, "lane": 4.2, "path": 3.0, "water": 3.5 },
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trimLevelBridges": true,
+    "columnBents": [[175850, 176200]],
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 2000,
+    "toM": 210528,
+    "widths": "mapped",
+    "skipDriveways": true,
+    "skipDeadEndService": true,
+    "reachM": [[0, 500], [210528, 500]]
+  }
+}

@@ -2340,15 +2340,15 @@
    "endpoint": "geofabrik:us/nebraska",
    "method": "name-match",
    "offsetFromTableM": 548,
-   "buildings": 994,
+   "buildings": 985,
    "rings": {
-    "A": 93,
-    "B": 901,
-    "C": 298
+    "A": 91,
+    "B": 894,
+    "C": 303
    },
-   "committedBytes": 158626,
-   "bytes": 124807,
-   "png": 16519
+   "committedBytes": 172612,
+   "bytes": 138931,
+   "png": 16396
   },
   "hastings-ne": {
    "ok": true,
@@ -3378,6 +3378,16 @@
    "mapillary": "needs-token",
    "kartaview": "empty",
    "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "mccook": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "ok",
+   "sketchfab": "error",
    "youtube": "ok",
    "manual": "none"
   }
