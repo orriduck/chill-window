@@ -1,4 +1,7 @@
 import { expect, it } from 'vitest'
+import { loadScapes } from '../../world/legScape'
+import { buildCrossing } from '../../world/stations/legCrossings'
+import { newAcc, ROAD_MARK_CODE } from '../../world/stations/StationKitGeometry'
 import { CROSSINGS as JACKMAN } from '../../generated/lines/jackman-me-saint-georges-qc/crossings'
 import { CROSSINGS } from '../../generated/lines/waterville-me-jackman-me/crossings'
 import { getStationIndexById, getStationStopS } from '../../world/GlobalRailNetwork'
@@ -48,5 +51,40 @@ it('joins both Main Street approaches across the double track leaving Jackman', 
     // The crossing format quantizes each horizontal coordinate to 0.5 m.
     expect(Math.abs(offset.dot(forward) - street)).toBeLessThan(.5)
     expect(p.h).toBe(0)
+  }
+})
+
+it('continues the Jackman double yellow and both asphalt edges from the cut station mesh', async () => {
+  await loadScapes()
+  const road = decodeCrossings(JACKMAN).find(c => c.kind === 'level' && Math.abs(c.points[c.mid].past - 452) < 2)!
+  const stop = getStationStopS(getStationIndexById('jackman-me'))
+  const spline = new WorldSpline(stop), origin = spline.sampleLocal(stop)
+  const forward = origin.tangent.clone().setY(0).normalize()
+  const acc = newAcc()
+  buildCrossing(acc, road, [road], {
+    anchor: origin.worldPos, track2: () => 4.2, ground: () => origin.worldPos.y - .4, dryM: -Infinity,
+    world: (past, lat) => {
+      const q = spline.sampleLocal(stop + past)
+      return q.worldPos.clone().addScaledVector(q.flatLeft, -lat)
+    },
+    railY: past => spline.sampleLocal(stop + past).worldPos.y
+  })
+
+  // Measured in the station frame from Jackman's decoded roads_near mesh.
+  // The paint shader uses metres across the street and along it.
+  const pavement = []
+  for (let i = 0; i < acc.pos.length / 3; i++) {
+    if (acc.tint[4 * i + 3] * 255 !== ROAD_MARK_CODE + 1) continue
+    const p = origin.worldPos.clone().fromArray(acc.pos, 3 * i)
+    const offset = acc.span[2 * i], run = acc.span[2 * i + 1]
+    const t = (run - 56.8) / (85.2 - 56.8)
+    expect(Math.abs(p.dot(origin.flatLeft) - (79.312 - 26.956 * t + offset * 1.042 / 3.3))).toBeLessThan(.025)
+    expect(Math.abs(p.dot(forward) - (438.1495 + 8.9725 * t + offset * 3.1365 / 3.3))).toBeLessThan(.025)
+    pavement.push({ run, offset, y: p.y })
+  }
+  for (const [run, y] of [[56.8, .1655], [85.2, -.1892]]) {
+    for (const edge of [-3.3, 3.3]) {
+      expect(pavement.some(p => Math.abs(p.run - run) < .025 && Math.abs(p.offset - edge) < .01 && Math.abs(p.y - y) < .01)).toBe(true)
+    }
   }
 })

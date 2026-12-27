@@ -7,7 +7,11 @@ import { evaluateElevation } from './WorldSpline'
  * Streets, paths and streams that cross a measured line (tools/station-refs/legcrossings.py), with their surveyed height over the rail.
  * The land follows them here: a cut down to a street under the line, a bank up to a bridge. src/world/stations/legCrossings.ts builds the rest.
  */
+type PavingEnd = readonly [past: number, right: number, surfaceOverRail: number, paintRun: number]
+
 export interface CrossingData {
+  /** Crossing, unrounded half width and the cut ends of the baked station street. */
+  stationJoins?: readonly (readonly [number, number, PavingEnd, PavingEnd])[]
   firstM: number
   alongM: number
   sideM: number
@@ -25,6 +29,8 @@ export interface CrossingData {
   legs?: readonly (readonly number[])[]
   /** Crossing, flat half width, outer half width, then triples of past, right and relative elevation. */
   approachGrades?: readonly (readonly number[])[]
+  /** Road bench in coarse terrain: flat and outer radii, then triples of survey distance, right, height over rail. */
+  roadGrades?: readonly (readonly number[])[]
   /** Survey intervals with open column bents instead of solid pier walls. */
   columnBents?: readonly (readonly number[])[]
   /** Bridges with tracks of a station beside the line, on or under them: metres along the line, then the sides (-1 left, 1 right). */
@@ -59,6 +65,7 @@ export interface Crossing {
   span: readonly [number, number] | null
   skewPierClearance?: boolean
   bridgeApproach?: boolean
+  stationJoin?: readonly [PavingEnd, PavingEnd]
   from: number
   to: number
   /** A foot tunnel that comes out in the open on one side only: 1 on the right of the line, -1 on the left. */
@@ -113,6 +120,13 @@ export function decodeCrossings(d: CrossingData, toGame: (dataM: number) => numb
       points, mid, lo, hi, span: span[0] || span[1] ? span : null, from: Math.min(...pasts), to: Math.max(...pasts),
       reachM: kind === 'under' || kind === 'water' ? Math.min(DEEP_REACH_M, Math.max(REACH_M, halfM + VERGE_M - points[mid].h / BANK_GRADE)) : REACH_M
     })
+  }
+  for (const [m, half, a, b] of d.stationJoins ?? []) {
+    const c = out.find(o => o.kind === 'level' && Math.abs(o.points[o.mid].past - toGame(m)) < 1)
+    if (!c || !(a[1] < 0 && b[1] > 0 && half > 0)) throw new Error(`Invalid station road join at ${m}`)
+    const end = ([past, lat, h, run]: PavingEnd): PavingEnd => [toGame(past), lat, h, run]
+    c.stationJoin = [end(a), end(b)]
+    c.halfM = half
   }
   for (const [a, b] of d.columnBents ?? []) {
     const start = toGame(a), end = toGame(b)
@@ -182,9 +196,46 @@ function keepDry(l: SurveyedLine, baseS: number, list: readonly Crossing[]): voi
 }
 
 export interface LineCrossings { baseS: number; lengthM: number; list: Crossing[]; mouths: TunnelMouth[]; cells: Map<number, Crossing[]> }
-let lines: { data: CrossingData; at: LineCrossings }[] | null = null
+interface RoadGrade {
+  flat: number
+  radius: number
+  points: { past: number; lat: number; h: number }[]
+}
 
-function all(): { data: CrossingData; at: LineCrossings }[] {
+function indexRoadGrades(data: CrossingData, line: SurveyedLine) {
+  const cells = new Map<number, RoadGrade[]>()
+  for (const [flat, radius, ...v] of data.roadGrades ?? []) {
+    if (flat < 0 || radius <= flat || v.length < 6 || v.length % 3) throw new Error(`Invalid road grade on ${line.line.id}`)
+    const points = Array.from({ length: v.length / 3 }, (_, i) => ({ past: gamePast(line, v[i * 3]), lat: v[i * 3 + 1], h: v[i * 3 + 2] }))
+    const pasts = points.map(p => p.past), grade = { flat, radius, points }
+    for (let k = Math.floor((Math.min(...pasts) - radius) / CELL_M); k <= Math.floor((Math.max(...pasts) + radius) / CELL_M); k++) {
+      cells.set(k, [...(cells.get(k) ?? []), grade])
+    }
+  }
+  return cells
+}
+
+// At a bend, use the nearest point on the whole centreline. Blending each
+// segment independently would produce a hump where their shoulders overlap.
+function gradeRoad(y: number, past: number, lat: number, railY: number, grades: RoadGrade[]) {
+  if (lat > -BED_LEFT_M && lat < BED_RIGHT_M) return y
+  for (const { flat, radius, points } of grades) {
+    let best = radius, h = 0
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i], dp = b.past - a.past, dl = b.lat - a.lat
+      const t = Math.min(1, Math.max(0, ((past - a.past) * dp + (lat - a.lat) * dl) / Math.max(1e-6, dp * dp + dl * dl)))
+      const d = Math.hypot(past - a.past - dp * t, lat - a.lat - dl * t)
+      if (d < best) { best = d; h = a.h + (b.h - a.h) * t }
+    }
+    if (best < radius) y += (railY + h - y) * ease((radius - best) / (radius - flat))
+  }
+  return y
+}
+
+interface IndexedLine { grades?: Map<number, RoadGrade[]>; data: CrossingData; at: LineCrossings }
+let lines: IndexedLine[] | null = null
+
+function all(): IndexedLine[] {
   return (lines ??= surveyedLines().flatMap((l) => {
     const data = l.line.crossings
     if (!data) return []
@@ -204,7 +255,7 @@ function all(): { data: CrossingData; at: LineCrossings }[] {
     for (const [past, ...legs] of data.legs ?? []) for (const c of list) if (c.kind === 'over' && Math.abs(c.points[c.mid].past - gamePast(l, past)) < 3) c.legs = legs
     for (const [past, ...sides] of data.yards ?? []) for (const c of list) if (c.kind !== 'level' && Math.abs(c.points[c.mid].past - gamePast(l, past)) < 3) c.yard = sides
     const mouths = (data.mouths ?? []).map(([past, lat, turn, halfM, kind]): TunnelMouth => ({ past: gamePast(l, past), lat, turn: (turn * Math.PI) / 180, halfM, kind: MOUTHS[kind] }))
-    return [{ data, at: { baseS, lengthM: l.lengthM, list, mouths, cells } }]
+    return [{ data, grades: data.roadGrades && indexRoadGrades(data, l), at: { baseS, lengthM: l.lengthM, list, mouths, cells } }]
   }))
 }
 
@@ -216,12 +267,12 @@ export function resetCrossings(): void {
 export const mouthsOf = (data: CrossingData | undefined): readonly TunnelMouth[] => (data && all().find((l) => l.data === data)?.at.mouths) || []
 export const crossingsOf = (data: CrossingData | undefined): readonly Crossing[] => (data && all().find((l) => l.data === data)?.at.list) || []
 
-function near(s: number): { past: number; list: readonly Crossing[] } | null {
-  for (const { at } of all()) {
+function near(s: number): { past: number; list: readonly Crossing[]; grades?: RoadGrade[] } | null {
+  for (const { at, grades } of all()) {
     const past = (((s - at.baseS) % GLOBAL_LOOP_LENGTH_M) + GLOBAL_LOOP_LENGTH_M) % GLOBAL_LOOP_LENGTH_M
     if (past > at.lengthM) continue
-    const list = at.cells.get(Math.floor(past / CELL_M))
-    if (list) return { past, list }
+    const cell = Math.floor(past / CELL_M), list = at.cells.get(cell), road = grades?.get(cell)
+    if (list || road) return { past, list: list ?? [], grades: road }
   }
   return null
 }
@@ -254,7 +305,9 @@ export function openingOf(c: Crossing): [number, number] {
 /** Height of the land with the streets that cross the line cut in or banked up. */
 export function applyCrossings(y: number, s: number, lat: number, railY: number): number {
   const at = near(s)
-  return at ? applyCrossingsList(y, at.past, lat, railY, at.list) : y
+  if (!at) return y
+  const ground = applyCrossingsList(y, at.past, lat, railY, at.list)
+  return at.grades ? gradeRoad(ground, at.past, lat, railY, at.grades) : ground
 }
 
 /** Shared terrain grading for any list of crossings around `past` (used by both measured lines and Portland/Maine coast). */

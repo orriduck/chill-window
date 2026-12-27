@@ -397,7 +397,12 @@ def main(name, profile, roads, windows=None):
             if surf in SOFT or surf in UNPAVED_GRAVEL:
                 cls, soft = TRACK, surf in SOFT
         # A gallery of a motorway (covered=yes) reads as a tunnel with two mouths.
-        gallery = tags.get("covered") == "yes"
+        # Open-sided customs booths carry the mapped lanes through the canopy.
+        # Match the OSM node as well as the road name, never a tunnel.
+        canopy = (tags.get("covered") == "yes" and tags.get("tunnel", "no") == "no"
+                  and any(tags.get("name") == name and node in g["coordinates"]
+                          for name, node in cfg.get("openCanopies", [])))
+        gallery = tags.get("covered") == "yes" and not canopy
         if cls is None or tags.get("area") == "yes" or tags.get("service") in skip_service or gallery and not ("signs" in cfg and cls <= 1):
             continue
         c = np.array(g["coordinates"], float)

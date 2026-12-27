@@ -99,11 +99,13 @@
         "node": [-70.2517034, 45.6233818],
         "cls": 1,
         "halfM": 3.3,
-        "approachM": [[455.5, -21], [452, 0], [449, 19]]
+        "approachM": [[455.5, -21], [452, 0], [449, 19]],
+        "pavingEnds": [[454.22, -9.28, 0.162, 56.8], [449.374, 18.706, -0.193, 85.2]]
       }
     ],
-    "relativeLevelRanges": [[56500, 59000], [65500, 66700]],
+    "relativeLevelRanges": [[56500, 59000], [65500, 66700], [69230, 69280]],
     "under": [[1500, 5000], [17600, 69800]],
+    "aprons": [[68832, 68728, -81, -11, 5, 35], [68832, 68790, 48, -10, 5, 35], [68832, 68960, 77, -10, 6, 38]],
     "underM": { "street": 4.8, "lane": 4.2, "path": 3.0, "water": 3.5 },
     "subways": [],
     "gradeSeparatedRoadsOnly": true,
@@ -117,6 +119,11 @@
     "widths": "mapped",
     "skipDriveways": true,
     "skipDeadEndService": true,
+    "openCanopies": [
+      ["Route du Président-Kennedy", [-70.3973731, 45.8063352]],
+      ["Route du Président-Kennedy", [-70.397302, 45.8063801]],
+      ["Route du Président-Kennedy", [-70.3972363, 45.8064259]]
+    ],
     "excludeBoxes": [
       [20750, 22050, -45, 45],
       [25150, 26200, -140, 140],
