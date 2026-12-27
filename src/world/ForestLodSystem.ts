@@ -156,7 +156,7 @@ interface SpeciesVisualSpec {
   heightM: number
   radiusM: number
   weeping?: boolean
-  /** Street tree: mid and far tiers draw a round crown on crossed cards over a trunk. */
+  /** Street tree: the mid tier draws a round crown on crossed cards over a trunk. */
   rounded?: boolean
 }
 
@@ -460,26 +460,21 @@ function buildMidFoliageGeom(spec: SpeciesVisualSpec): THREE.BufferGeometry {
 }
 
 function buildFarImpostorGeom(spec: SpeciesVisualSpec): THREE.BufferGeometry {
-  if (spec.rounded) return buildRoundCrownGeom(spec, 2, false)
+  if (spec.rounded) return buildRoundCrownGeom(spec, 1, false)
   const acc: CardAcc = { positions: [], normals: [], uvs: [], indices: [] }
   const h = spec.heightM
   const w = spec.radiusM * (spec.isConifer ? 1.88 : 2.18)
-  const crownCenter: [number, number, number] = [0, h * 0.52, 0]
-  // 2 orthogonal tapered foliage cards = 4 triangles per distant horizon tree!
-  for (let i = 0; i < 2; i++) {
-    const a = (i / 2) * Math.PI + 0.38
-    pushTaperedCard(
-      acc,
-      [0, spec.isConifer ? h * 0.10 : h * 0.22, 0],
-      [0, 1, 0],
-      [-Math.sin(a), 0.12, Math.cos(a)],
-      w,
-      spec.isConifer ? w * 0.18 : spec.weeping ? w * 0.5 : w * 0.72,
-      spec.isConifer ? h * 0.90 : spec.weeping ? h * 0.84 : h * 0.78,
-      0.0,
-      crownCenter
-    )
-  }
+  pushTaperedCard(
+    acc,
+    [0, spec.isConifer ? h * 0.10 : h * 0.22, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+    w,
+    spec.isConifer ? w * 0.18 : spec.weeping ? w * 0.5 : w * 0.72,
+    spec.isConifer ? h * 0.90 : spec.weeping ? h * 0.84 : h * 0.78,
+    0,
+    [0, h * 0.52, 0]
+  )
   return finalizeCardGeom(acc)
 }
 
@@ -664,7 +659,7 @@ interface CachedTreeSlice {
  * - Near Shadowed (`<= 46m`): 3D baked GLB trees casting shadows into CSM Cascade 0/1
  * - Near (`46–86m`): 3D baked GLB trees (zero shadow casting) with screen-space IGN dither fade-out
  * - Mid (`64–420m`): Lean volumetric multi-plane textured foliage clusters (zero shadow casting)
- * - Far (`350–1420m`): 2-card orthogonal textured impostors with aerial perspective horizon blend
+ * - Far (`335–1140m`): upright camera-facing impostors with aerial perspective horizon blend
  *
  * Uses per-slice cached placement (`Map<number, CachedTreeSlice>`), 1-slice-per-frame incremental
  * cruising build (<2ms/frame!), and 4-quadrant spatial frustum culling so off-screen trees never
@@ -1074,6 +1069,15 @@ export class ForestLodSystem {
 
       if (tier === 'near') {
         mat.positionNode = windSwayed
+      } else if (tier === 'far') {
+        // positionLocal already includes the instance transform. Keep its height and
+        // tapered half-width, rotating only the horizontal axis around the trunk.
+        const pivot = crownInstanceMatrix.mul(vec4(0, 0, 0, 1)).xz
+        const eye = cameraPosition.xz.sub(crownOriginWorld.xz)
+        const right = vec2(eye.y, eye.x.negate()).div(eye.length().max(0.001))
+        const width = positionLocal.xz.sub(pivot).length().mul(uv().x.sub(0.5).sign())
+        const point = pivot.add(right.mul(width))
+        mat.positionNode = vec3(point.x, positionLocal.y, point.y)
       }
 
       return mat
@@ -2119,7 +2123,7 @@ export class ForestLodSystem {
             writeInstance(pool.midCanopy.instanceMatrix.array as Float32Array, c.mid++, basis, bOff, lx, ly, lz)
           }
 
-          // Tier 3: Far 2-Card Orthogonal Impostors
+          // Tier 3: Far billboards
           if (distSq >= farMinSq && distSq <= farSpawnMaxSq && c.far < MAX_FAR) {
             writeInstance(pool.farImpostor.instanceMatrix.array as Float32Array, c.far++, basis, bOff, lx, ly, lz)
           }
