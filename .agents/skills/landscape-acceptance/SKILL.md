@@ -31,7 +31,7 @@ npm run score:landscape -- --station <id> --runs 3 --approach [--earth-view "<Ea
 npm run score:landscape -- --station <id> --skip-capture --baseline <last scorecard.json>
 ```
 
-Output: `docs/landscape/stations/evidence/<version>/<id>/score/scorecard.{md,json}` with the side-by-sides.
+Local output (never committed, per `AGENTS.md` Verification reporting): `docs/landscape/stations/evidence/<version>/<id>/score/scorecard.{md,json}` with the side-by-sides.
 Use real WebGPU renders only, never fakes.
 
 ## 2. Scale (0–4 per dimension)
@@ -145,7 +145,7 @@ It renders the seat view at Zürich HB +45 km and a seat and a window shot (seat
 `alps`, `france`, `danube`, takes the object-ID mask of the same pose, and compares each class with matched photos in
 `docs/landscape/open-line/refs.json` (one box per class per photo). Per class and shot: detail = edge density ratio,
 variation = luma spread ratio, colour = mean-colour distance, periodicity caps a tiled class at 2. Limits are
-`OPEN_LINE_RULES` in `scripts/score-open-line.mjs`. It writes `docs/landscape/open-line/evidence/<version>/` and a
+`OPEN_LINE_RULES` in `scripts/score-open-line.mjs`. It writes local uncommitted output to `docs/landscape/open-line/evidence/<version>/` (never committed) and a
 blind judge pack in `.verify/open-line/judge/pack/` (scores `ground` and `trees` 0–4). Use `--baseline` to compare.
 
 ## 4c. Cruise audit: one ride, four faults, two lights

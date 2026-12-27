@@ -15,12 +15,14 @@ pack has at most 8 MB raw and 3 MB gzip (`check:packs`). Regions and station mod
 
 ## What is counted
 
-Bytes as the live site sends them. Cloudflare compresses JSON and JS; the check uses gzip for these. It sends GLB, WebP,
-KTX2, PNG and `.bin` files as they are, so these count at file size.
+Bytes as the live site sends them. Cloudflare compresses JSON and JS; the check uses gzip for these. It sends GLB, WebP (`src/ui/art/stations/*.webp` station portraits and leg landmarks; `public/textures/` has `0` WebP files),
+KTX2, PNG and `.bin` files as they are, so these count at file size. `check-asset-classes.mjs` measures in binary **MiB** (`1024²` bytes, printed as `MB`).
 
 - A leg counts both of its stations, so a station between two legs counts in each.
 - The three legs from Boston to Brunswick share one folder (`src/world/boston/portland`). Each counts all of it.
-- The three alpine legs share the house kit (`src/world/stations/euHouseModels`, 3.8 MB). Each counts all of it.
+- US legs (`country: 'USA'`) share `src/world/stations/usUrbanModels` (`0.34 MiB`, #660).
+- Pilot legs in `src/world/stations/usHouseLegs.json` (`penn-new-haven`, `lincoln-ne-omaha`) also count `src/world/stations/usHouseModels` (`0.92 MiB`, #677).
+- The three alpine legs share the house kit (`src/world/stations/euHouseModels`, `3.83 MiB`). Each counts all of it.
 - Horizon bands and region-scoped models count in the On-demand regional & horizons class, never at the first load.
 - Non-Giruno national rolling-stock models (`wave: 'train'`) count in the On-demand train fleet class and download only when selected or spawned.
 - Fonts, the About page and code outside the first script are in no class. The check prints the files it can measure.
