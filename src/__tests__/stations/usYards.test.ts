@@ -4,7 +4,7 @@ import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/exte
 import { MeshoptDecoder } from 'meshoptimizer'
 import { readFileSync } from 'node:fs'
 import { grade, Obstacles, planLot, type Home } from '../../world/stations/usYards'
-import { obbsOverlap2D } from '../../world/stations/usUrbanMatch'
+import { matchUsUrbanSlot, obbsOverlap2D } from '../../world/stations/usUrbanMatch'
 import dims from '../../world/stations/usHouseModels/dimensions.json'
 
 const home: Home = {
@@ -25,6 +25,35 @@ const home: Home = {
   wing: false
 }
 const street = { x: 0, z: -17, hu: 40, hv: 3, ux: 1, uz: 0, street: true }
+
+// Penn–New Haven km 60.543, in the untagged corner building's local frame.
+const corner = { ...home, seed: 37738, hu: 7.25, hv: 4.75, height: 8, flags: 0, plains: false }
+it('keeps the upper-storey storefront on an untagged corner without overriding a tagged house', () => {
+  const grid = new Obstacles()
+  grid.add(corner)
+  const urban = matchUsUrbanSlot({
+    ...corner,
+    lengthM: 14.5,
+    widthM: 9.5,
+    heightM: 8,
+    baseY: 0,
+    groundY: 0
+  })
+  expect(urban?.archetype).toBe('commercial-corner')
+  expect(planLot(corner, corner, grid, () => 0)).toBeNull()
+  expect(planLot({ ...corner, flags: 6 }, corner, grid, () => 0)?.replace).toBe(true)
+})
+it('leaves a window setback when the neighbouring privacy fence is built before the shop', () => {
+  const grid = new Obstacles()
+  const house = { ...corner, seed: 37724, hu: 9, hv: 4.25, x: 1.81, z: 14.82, ux: 0.999962, uz: -0.008727 }
+  grid.add(corner)
+  grid.add(house)
+  const panels = planLot(house, house, grid, () => 0)!.slots.filter((s) => s.id === 'privacy')
+  expect(panels.length).toBeGreaterThan(0)
+  expect(panels.some((p) => obbsOverlap2D(p, corner, 2))).toBe(false)
+  expect(grid.blocked(corner, 0.75)).toBe(false)
+})
+
 function testBlock() {
   const grid = new Obstacles()
   grid.add(home)

@@ -1,5 +1,5 @@
 import dims from './usHouseModels/dimensions.json'
-import { obbsOverlap2D, type FootprintObb2D as Box } from './usUrbanMatch'
+import { matchUsUrbanSlot, obbsOverlap2D, type FootprintObb2D as Box } from './usUrbanMatch'
 import type { TownRoad } from './legRoads'
 
 export type Model = keyof typeof dims
@@ -16,6 +16,7 @@ export interface Slot extends Box {
 }
 interface Obstacle extends Box {
   street?: boolean
+  yardPart?: boolean
 }
 export interface Home extends Box {
   seed: number
@@ -58,6 +59,16 @@ export class Obstacles {
   blocked(b: Box, margin = 0, ignore?: Box) {
     for (const other of this.near(b, margin)) {
       if (other !== ignore && obbsOverlap2D(b, other, margin)) return true
+    }
+    return false
+  }
+
+  /** Leave a clear strip at least as wide as the opaque panel is tall. Test mapped walls
+   * already registered on both sides of tile boundaries, even before their models load. */
+  screensWall(b: Box) {
+    const setback = Math.ceil(dims.privacy[2])
+    for (const other of this.near(b, setback)) {
+      if (other.street === undefined && !other.yardPart && obbsOverlap2D(b, other, setback)) return true
     }
     return false
   }
@@ -198,13 +209,27 @@ export function planLot(h: Home, original: Box, grid: Obstacles, sample: Sample)
     (kind < 4 && ((h.flags & 3) === 1 || area > (kind === 0 ? 255 : 360)))
   )
     return null
+  const land = grade(original, sample)
+  if (!land) return null
+  // Without a mapped use or roof, keep an existing multi-storey corner shop.
+  // Let the normal urban path apply its full neighbour and ground checks.
+  if (!h.flags && !h.wing && area >= 135) {
+    const prior = matchUsUrbanSlot({
+      ...original,
+      seed: h.seed,
+      lengthM: h.hu * 2,
+      widthM: h.hv * 2,
+      heightM: h.height,
+      baseY: land.low,
+      groundY: land.high
+    })
+    if (prior?.archetype === 'commercial-corner') return null
+  }
   const { face: b, street } = frontage(original, grid)
   const slots: Slot[] = []
   const { seed, roof } = h
   const blocked = grid.blocked(original, 0.75)
   const id = h.wing || blocked ? undefined : match(h, b)
-  const land = grade(b, sample)
-  if (!land) return null
   const wall = id === 'barn' ? 0x64120c : id === 'colonial' || id === 'split' || ((h.flags >> 5) & 3) === 1 ? h.brick : h.wall
   const put = (id: Model, box: Box, y: number, sy = 1) => {
     slots.push({ ...box, id, y, sy, seed, wall, roof })
@@ -229,7 +254,7 @@ export function planLot(h: Home, original: Box, grid: Obstacles, sample: Sample)
         put(part, box, door ? base.high : base.high + 0.86)
         // Keep the upper row below even the steepest procedural eave.
         if (h.height * 0.66 >= 5.32 && !door) put('window', box, base.high + 3.52)
-        grid.add(box)
+        grid.add({ ...box, yardPart: true })
       }
     }
     return slots.length ? { slots, replace: false } : null
@@ -249,11 +274,11 @@ export function planLot(h: Home, original: Box, grid: Obstacles, sample: Sample)
     hv: depth / 2
   })
   const place = (part: Model, box: Box, slope: number, posts = false) => {
-    if (grid.blocked(box, 0.005)) return false
+    if (grid.blocked(box, 0.005) || (part === 'privacy' && grid.screensWall(box))) return false
     const ground = grade(box, sample, posts)
     if (!ground || ground.high - ground.low > slope) return false
     put(part, box, ground.high, part === 'shed' ? 0.71 : 1)
-    grid.add(box)
+    grid.add({ ...box, yardPart: true })
     return true
   }
   const u = (doorX * 2 * house.hu) / w
@@ -289,7 +314,7 @@ export function planLot(h: Home, original: Box, grid: Obstacles, sample: Sample)
       put('walk', slab, (heights[i] + heights[i + 1]) / 2)
       slots[slots.length - 1].rise = heights[i + 1] - heights[i]
     }
-    grid.add(path)
+    grid.add({ ...path, yardPart: true })
     return end
   }
   const links: number[] = []
@@ -299,7 +324,7 @@ export function planLot(h: Home, original: Box, grid: Obstacles, sample: Sample)
     const base = grade(steps, sample)
     if (!base || grid.blocked(steps, 0.01, original) || land.high - base.low > 0.6 * sy || base.high > land.high + 0.05) continue
     put('steps', steps, land.high, sy)
-    grid.add(steps)
+    grid.add({ ...steps, yardPart: true })
     const end = connect(x, stepStart + 0.97, 1.1)
     if (end === undefined) continue
     links.push(x)
