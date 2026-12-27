@@ -247,19 +247,34 @@ describe('GlobalClimateClock real IANA civil clock, astronomical solar lighting 
       }
     }
 
-    // Track B multi-segment legs: waterville-me -> jackman-me has rail + tunnel + viaduct (gorgeCarve: false) + rail
+    // Track B multi-segment legs: measured legs clear synthetic segments and use surveyed tunnels/bridges,
+    // while closed Track B legs (jackman-me -> saint-georges-qc) and buildLegSegmentsFromSpec preserve ordered segments[].
     const jackmanLeg = GLOBAL_LEGS.find((l) => l.toStationId === 'jackman-me')!
-    const tunnelSeg = jackmanLeg.segments.find((seg) => seg.kind === 'tunnel')!
-    const viaductSeg = jackmanLeg.segments.find((seg) => seg.kind === 'viaduct')!
+    expect(jackmanLeg.segments).toEqual([])
+    const jackmanSegs = buildLegSegmentsFromSpec(151_000, [
+      { kind: 'rail', share: 0.65, elevationHintM: 210 },
+      { kind: 'tunnel', share: 0.25, elevationHintM: 365 },
+      { kind: 'viaduct', share: 0.1, elevationHintM: 280 }
+    ])
+    const tunnelSeg = jackmanSegs.find((seg) => seg.kind === 'tunnel')!
+    const viaductSeg = jackmanSegs.find((seg) => seg.kind === 'viaduct')!
     expect(tunnelSeg).toBeDefined()
     expect(viaductSeg).toBeDefined()
     expect(viaductSeg.gorgeCarve).toBe(false)
-    expect(jackmanLeg.tunnelStyle).toBe('mountain')
-    expect(computeTunnelFactor(jackmanLeg.startS + (tunnelSeg.startM + tunnelSeg.endM) * 0.5)).toBeGreaterThan(0.9)
-    expect(computeTunnelStyle(jackmanLeg.startS + (tunnelSeg.startM + tunnelSeg.endM) * 0.5)).toBe('mountain')
-    expect(computeViaductFactor(jackmanLeg.startS + (viaductSeg.startM + viaductSeg.endM) * 0.5)).toBeGreaterThan(0.9)
-    expect(legStructures(jackmanLeg).map((st) => st.kind)).toEqual(['tunnel', 'bridge'])
-    expect(mainBridge(jackmanLeg)).toEqual([viaductSeg.startM, viaductSeg.endM])
+
+    // Closed Track B leg jackman-me -> saint-georges-qc keeps live segments[] (tunnel + rail)
+    const saintGeorgesLeg = GLOBAL_LEGS.find((l) => l.toStationId === 'saint-georges-qc')!
+    const sgTunnelSeg = saintGeorgesLeg.segments.find((seg) => seg.kind === 'tunnel')!
+    expect(sgTunnelSeg).toBeDefined()
+    expect(saintGeorgesLeg.tunnelStyle).toBe('mountain')
+    expect(computeTunnelFactor(saintGeorgesLeg.startS + (sgTunnelSeg.startM + sgTunnelSeg.endM) * 0.5)).toBeGreaterThan(0.9)
+    expect(computeTunnelStyle(saintGeorgesLeg.startS + (sgTunnelSeg.startM + sgTunnelSeg.endM) * 0.5)).toBe('mountain')
+    expect(legStructures(saintGeorgesLeg).map((st) => st.kind)).toEqual(['tunnel'])
+
+    // Closed non-surveyed viaduct/bridge segment retains computeViaductFactor & mainBridge
+    const nuukLeg2 = GLOBAL_LEGS.find((l) => l.fromStationId === 'nuuk-greenland')!
+    expect(computeViaductFactor(nuukLeg2.startS + (nuukLeg2.viaductRangeInLeg[0] + nuukLeg2.viaductRangeInLeg[1]) * 0.5)).toBeGreaterThan(0.9)
+    expect(mainBridge(nuukLeg2)).toEqual(nuukLeg2.viaductRangeInLeg)
 
     // Bridge segment sets gorgeCarve: true by default (measured legs clear synthetic segments and use surveyed bridges)
     const watervilleLeg = GLOBAL_LEGS.find((l) => l.toStationId === 'waterville-me')!

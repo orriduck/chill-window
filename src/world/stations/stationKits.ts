@@ -65,7 +65,8 @@ export const STATION_KIT_IDS: readonly string[] = [
   'lincoln-ne',
   'hastings-ne',
   'waterville-me',
-  'mccook'
+  'mccook',
+  'jackman-me'
 ]
 
 // Districts retain the playable yard and its platform furniture. Some also

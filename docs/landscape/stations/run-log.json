@@ -2917,6 +2917,21 @@
    "committedBytes": 213620,
    "bytes": 175879,
    "png": 24287
+  },
+  "jackman-me": {
+   "ok": true,
+   "endpoint": "geofabrik:us/maine",
+   "method": "override",
+   "offsetFromTableM": 817,
+   "buildings": 760,
+   "rings": {
+    "A": 99,
+    "B": 661,
+    "C": 442
+   },
+   "committedBytes": 102203,
+   "bytes": 76651,
+   "png": 11788
   }
  },
  "visual": {

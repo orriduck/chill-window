@@ -47,7 +47,8 @@ const US_KIT_STATIONS = [
   'new-haven-union',
   'providence',
   'boston-south',
-  'waterville-me'
+  'waterville-me',
+  'jackman-me'
 ] as const
 
 const US_RIDEWAY_LEGS: readonly (readonly [string, string, string])[] = [
@@ -66,7 +67,8 @@ const US_RIDEWAY_LEGS: readonly (readonly [string, string, string])[] = [
   ['syracuse', 'albany-rensselaer', 'syracuse-albany'],
   ['albany-rensselaer', 'poughkeepsie', 'albany-poughkeepsie'],
   ['poughkeepsie', 'new-york-penn', 'poughkeepsie-penn'],
-  ['new-york-penn', 'new-haven-union', 'penn-new-haven']
+  ['new-york-penn', 'new-haven-union', 'penn-new-haven'],
+  ['waterville-me', 'jackman-me', 'waterville-me-jackman-me']
 ]
 
 describe('US open station 2-minute approach & bearing audit guards', () => {

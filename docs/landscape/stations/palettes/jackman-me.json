@@ -1,0 +1,18 @@
+{
+  "id": "jackman-me",
+  "generated": "2026-12-27",
+  "method": "Northern Maine Moose River / Jackman village architectural palette grounded in Jackman Commons references (weathered cedar clapboard, Maine granite ashlar, white trim, Monson blue-gray slate roofs, dark timber eaves).",
+  "wall": [
+    { "hex": "#d9d6cf", "share": 0.24 },
+    { "hex": "#a8927a", "share": 0.22 },
+    { "hex": "#8c7a66", "share": 0.18 },
+    { "hex": "#b7b2a8", "share": 0.16 },
+    { "hex": "#7f878b", "share": 0.12 },
+    { "hex": "#9b5c49", "share": 0.08 }
+  ],
+  "roof": [
+    { "hex": "#3d454c", "share": 0.42 },
+    { "hex": "#4c545a", "share": 0.34 },
+    { "hex": "#5f4c41", "share": 0.24 }
+  ]
+}
