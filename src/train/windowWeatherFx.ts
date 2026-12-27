@@ -18,6 +18,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { WeatherPreset } from '../store/trainStore'
 import { tslFbm3, tslNoise2D } from '../core/tslNoise'
 
+/** Temporarily suspend glass rain and condensation overlays; world weather stays active. */
+export const ENABLE_WINDOW_WEATHER_EFFECTS = false
+
 /** Wetness below this threshold is strictly dry clear weather (zero wet-window streaks & condensation). */
 export const DRY_WETNESS_CUTOFF = 0.22
 /** Wetness threshold above which cozy beverage steam receives a wet-weather atmosphere lift. */
@@ -141,8 +144,8 @@ export function computeWindowWeatherState(input: WindowWeatherInput): WindowWeat
   const cozySteam = clamp01(wetSteamCue * 0.72 + cabinWarmCue)
 
   return {
-    rainGlass,
-    condensation,
+    rainGlass: ENABLE_WINDOW_WEATHER_EFFECTS ? rainGlass : 0,
+    condensation: ENABLE_WINDOW_WEATHER_EFFECTS ? condensation : 0,
     slipstreamShear,
     rainFlowSpeed,
     cozySteam
