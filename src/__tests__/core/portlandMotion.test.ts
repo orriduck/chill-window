@@ -4,7 +4,7 @@ import { advanceMotionInBackground } from '../../core/backgroundAdvance'
 import { PortlandMotion, TURN_SEC } from '../../stations/PortlandMotion'
 import { openJourney, PORTLAND_ROUTE_ID, loadPersistedJourneyProgress, savePersistedJourneyProgress } from '../../store/trainStore'
 import { sceneryShift, LEG_GRID_M, GLOBAL_STATION_COUNT, getStationPlatformSide } from '../../world/GlobalRailNetwork'
-import { BRUNSWICK_S, FREEPORT_S, MONCTON_S, PORTLAND_S, SOUTH, SOUTH_S } from '../../world/boston/BostonService'
+import { BRUNSWICK_S, FREEPORT_S, PORTLAND_S, SOUTH, SOUTH_S } from '../../world/boston/BostonService'
 import { portlandGeometry as rail } from '../../world/boston/portland/geometry'
 import { PORTLAND_MAX_MS, portlandLimitMs } from '../../world/boston/portland/speed'
 import { WorldSpline } from '../../world/WorldSpline'
@@ -292,9 +292,10 @@ describe('Downeaster', () => {
 
   it('recovers untagged rides on the former line without awarding a replacement stamp', () => {
     const saved = loadPersistedJourneyProgress({ getItem: () => JSON.stringify({
-      routeDistanceM: (PORTLAND_S + 500) - sceneryShift(PORTLAND_S), visitedStationIds: ['portland-me', 'bangor'],
+      routeDistanceM: (PORTLAND_S + 500) - sceneryShift(PORTLAND_S),
+      visitedStationIds: ['portland-me', 'bangor', 'moncton', 'st-johns'],
     }) })
-    expect(openJourney({ routeDistanceM: MONCTON_S - 1, visitedStationIds: [] })?.routeDistanceM).toBe(PORTLAND_S)
+    expect(openJourney({ routeDistanceM: BRUNSWICK_S - 1, visitedStationIds: [] })?.routeDistanceM).toBe(PORTLAND_S)
     expect(openJourney(saved)).toMatchObject({ routeDistanceM: PORTLAND_S, visitedStationIds: ['portland-me'] })
   })
 

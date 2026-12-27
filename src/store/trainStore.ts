@@ -1,5 +1,5 @@
 import { DEFAULT_PLAYER_TRAIN_ID, type PlayerTrainId } from '../rolling-stock/playerFleet'
-import { PORTLAND, PORTLAND_S, MONCTON_S, retiredBostonDistance, SOUTH_S } from '../world/boston/BostonService'
+import { BRUNSWICK_S, PORTLAND, PORTLAND_S, retiredBostonDistance, SOUTH_S } from '../world/boston/BostonService'
 import { isRideOpen, isStationOpen } from '../world/openStations'
 import { rideStorage } from '../debug/localDebugSession'
 import { create } from 'zustand'
@@ -103,6 +103,17 @@ export interface PersistedJourneyProgress {
   backgroundTrack?: RadioChannelId | null
 }
 
+const RETIRED_STATION_IDS: ReadonlySet<string> = new Set([
+  'bangor',
+  'moncton',
+  'halifax',
+  'sydney-ns',
+  'port-aux-basques',
+  'deer-lake',
+  'gander',
+  'st-johns'
+])
+
 /** Saves count in the scenery distance, so they stay at their place when a leg gets another length. The Boston lines count from Boston South. */
 const toSavedM = (s: number, boston: boolean): number => (boston ? s - sceneryShift(SOUTH_S) : sceneryS(s))
 const fromSavedM = (m: number, boston: boolean): number => (boston ? m + sceneryShift(SOUTH_S) : routeS(m))
@@ -120,7 +131,7 @@ export function loadPersistedJourneyProgress(
       return null
     }
     const visited = Array.isArray(parsed.visitedStationIds)
-      ? parsed.visitedStationIds.filter((id): id is string => typeof id === 'string' && id.length > 0 && id !== 'bangor')
+      ? parsed.visitedStationIds.filter((id): id is string => typeof id === 'string' && id.length > 0 && !RETIRED_STATION_IDS.has(id))
       : ['zurich-hb']
     const byWorcester = (parsed.boston?.route as string | undefined) === WORCESTER_ROUTE_ID
     if (byWorcester) parsed.boston!.route = PORTLAND_ROUTE_ID
@@ -157,7 +168,7 @@ export function openJourney(saved: PersistedJourneyProgress | null): PersistedJo
   // distance alone cannot identify either traversal of the switch.
   if (saved && !saved.boston && isStationOpen(PORTLAND - 1)) {
     const offset = saved.routeDistanceM % GLOBAL_LOOP_LENGTH_M
-    if (offset > PORTLAND_S && offset < MONCTON_S)
+    if (offset > PORTLAND_S && offset < BRUNSWICK_S)
       return { ...saved, routeDistanceM: PORTLAND_S }
   }
   // Opening a second section does not move the first station for new riders.

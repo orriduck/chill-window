@@ -7,11 +7,15 @@ import {
   GLOBAL_REAL_CIRCUIT_KM,
   GLOBAL_STATION_COUNT,
   GLOBAL_STATIONS,
+  SCENERY_LOOP_M,
+  buildLegSegmentsFromSpec,
   getGlobalStationById,
   getStationPlatformSide,
   interpolateLongitude,
   sampleGlobalLocation
 } from '../../world/GlobalRailNetwork'
+import { computeTunnelFactor, computeTunnelStyle, computeViaductFactor } from '../../world/WorldSpline'
+import { legStructures, mainBridge } from '../../world/regions/LegStructures'
 import {
   computeLocalSolarTime,
   formatCivilTimeInZone
@@ -51,7 +55,7 @@ describe('GlobalRailNetwork dense 1:1 real-world planetary loop', () => {
   it('preserves all 23 owner-approved anchor hubs in exact Eastbound order with Zürich HB at index 0 and true 1:1 real-world distance', () => {
     expect(GLOBAL_STATION_COUNT).toBe(GLOBAL_STATIONS.length)
     expect(GLOBAL_STATION_COUNT).toBeGreaterThanOrEqual(160)
-    expect(GLOBAL_STATION_COUNT).toBeLessThanOrEqual(195)
+    expect(GLOBAL_STATION_COUNT).toBeLessThanOrEqual(225)
     expect(GLOBAL_LEGS).toHaveLength(GLOBAL_STATION_COUNT)
 
     // All 23 owner-approved anchor hubs in exact Eastbound order
@@ -194,7 +198,8 @@ describe('GlobalClimateClock real IANA civil clock, astronomical solar lighting 
     const boston = formatCivilTimeInZone(winterMs, getGlobalStationById('boston-south').ianaTimeZone, -5)
     const sfo = formatCivilTimeInZone(winterMs, getGlobalStationById('san-francisco-bay').ianaTimeZone, -8)
     const sapporo = formatCivilTimeInZone(winterMs, getGlobalStationById('sapporo-station').ianaTimeZone, 9)
-    const stJohns = formatCivilTimeInZone(winterMs, getGlobalStationById('st-johns').ianaTimeZone, -3.5)
+    const stJohns = formatCivilTimeInZone(winterMs, 'America/St_Johns', -3.5)
+    const saintGeorges = formatCivilTimeInZone(winterMs, getGlobalStationById('saint-georges-qc').ianaTimeZone, -5)
 
     expect(zurich.timeLabel).toBe('6:30 PM')
     expect(zurich.zoneLabel).toBe('UTC+1')
@@ -206,6 +211,72 @@ describe('GlobalClimateClock real IANA civil clock, astronomical solar lighting 
     expect(sapporo.zoneLabel).toBe('UTC+9')
     expect(stJohns.timeLabel).toBe('2:00 PM')
     expect(stJohns.zoneLabel).toBe('UTC-3:30')
+    expect(saintGeorges.timeLabel).toBe('12:30 PM')
+    expect(saintGeorges.zoneLabel).toBe('UTC-5')
+  })
+
+  it('builds backward-compatible ordered leg segments[] and preserves Nuuk scenery anchor and parity', () => {
+    // Re-pinning moncton -> nuuk-greenland keeps SCENERY_LOOP_M and downstream sceneryStartS byte-identical
+    expect(SCENERY_LOOP_M).toBe(44_770_521)
+    const nuukLeg = GLOBAL_LEGS.find((l) => l.fromStationId === 'nuuk-greenland')!
+    expect(nuukLeg.sceneryStartS).toBe(39_859_424)
+
+    // Platform side parity preserved across Brunswick, the 3 Track B stops, and Nuuk..Basel SBB
+    expect(getStationPlatformSide(getGlobalStationById('brunswick').stationNumber)).toBe(-1)
+    expect(getStationPlatformSide(getGlobalStationById('waterville-me').stationNumber)).toBe(1)
+    expect(getStationPlatformSide(getGlobalStationById('jackman-me').stationNumber)).toBe(-1)
+    expect(getStationPlatformSide(getGlobalStationById('saint-georges-qc').stationNumber)).toBe(1)
+    expect(getStationPlatformSide(getGlobalStationById('nuuk-greenland').stationNumber)).toBe(1)
+    expect(getStationPlatformSide(getGlobalStationById('inverness').stationNumber)).toBe(-1)
+    expect(getStationPlatformSide(getGlobalStationById('basel-sbb').stationNumber)).toBe(-1)
+
+    // Every non-empty segments[] partitions [0, leg.lengthM] contiguously in order and keeps non-rail clear of station yards
+    for (const leg of GLOBAL_LEGS) {
+      if (leg.segments.length === 0) continue
+      expect(leg.segments[0].startM).toBe(0)
+      expect(leg.segments[leg.segments.length - 1].endM).toBe(leg.lengthM)
+      const safePad = Math.min(5200, Math.round(leg.lengthM * 0.14))
+      for (let i = 0; i < leg.segments.length; i++) {
+        const seg = leg.segments[i]
+        expect(seg.endM).toBeGreaterThan(seg.startM)
+        if (i > 0) expect(seg.startM).toBe(leg.segments[i - 1].endM)
+        if (seg.kind !== 'rail') {
+          expect(seg.startM).toBeGreaterThanOrEqual(safePad)
+          expect(seg.endM).toBeLessThanOrEqual(leg.lengthM - safePad)
+        }
+      }
+    }
+
+    // Track B multi-segment legs: waterville-me -> jackman-me has rail + tunnel + viaduct (gorgeCarve: false) + rail
+    const jackmanLeg = GLOBAL_LEGS.find((l) => l.toStationId === 'jackman-me')!
+    const tunnelSeg = jackmanLeg.segments.find((seg) => seg.kind === 'tunnel')!
+    const viaductSeg = jackmanLeg.segments.find((seg) => seg.kind === 'viaduct')!
+    expect(tunnelSeg).toBeDefined()
+    expect(viaductSeg).toBeDefined()
+    expect(viaductSeg.gorgeCarve).toBe(false)
+    expect(jackmanLeg.tunnelStyle).toBe('mountain')
+    expect(computeTunnelFactor(jackmanLeg.startS + (tunnelSeg.startM + tunnelSeg.endM) * 0.5)).toBeGreaterThan(0.9)
+    expect(computeTunnelStyle(jackmanLeg.startS + (tunnelSeg.startM + tunnelSeg.endM) * 0.5)).toBe('mountain')
+    expect(computeViaductFactor(jackmanLeg.startS + (viaductSeg.startM + viaductSeg.endM) * 0.5)).toBeGreaterThan(0.9)
+    expect(legStructures(jackmanLeg).map((st) => st.kind)).toEqual(['tunnel', 'bridge'])
+    expect(mainBridge(jackmanLeg)).toEqual([viaductSeg.startM, viaductSeg.endM])
+
+    // Bridge segment sets gorgeCarve: true by default
+    const watervilleLeg = GLOBAL_LEGS.find((l) => l.toStationId === 'waterville-me')!
+    expect(watervilleLeg.segments.find((seg) => seg.kind === 'bridge')?.gorgeCarve).toBe(true)
+
+    // Subsea bore spec honors exact subseaBoreKm * 1000 and bathymetryDepthM
+    const subseaSegs = buildLegSegmentsFromSpec(71_000, [
+      { kind: 'bridge', share: 0.1, elevationHintM: 18 },
+      { kind: 'subsea', share: 0.2, subseaBoreKm: 10, bathymetryDepthM: -240 },
+      { kind: 'rail', share: 0.7, elevationHintM: 22 }
+    ])
+    const subsea = subseaSegs.find((seg) => seg.kind === 'subsea')!
+    expect(subsea.endM - subsea.startM).toBe(10_000)
+    expect(subsea.bathymetryDepthM).toBe(-240)
+    expect(subsea.gorgeCarve).toBe(false)
+    expect(subseaSegs[0].startM).toBe(0)
+    expect(subseaSegs[subseaSegs.length - 1].endM).toBe(71_000)
   })
 
   it('computes real longitude-driven local solar time and latitude/season-aware solar elevation', () => {
