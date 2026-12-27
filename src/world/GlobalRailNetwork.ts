@@ -2,6 +2,7 @@ import type { WeatherPreset } from '../store/trainStore'
 import type { TreeSpeciesId } from './FoliageLibrary'
 import type { RegionId } from './regions/RegionSpec'
 import { hasDepartureProfile, measuredLegM } from './railProfile'
+import { resolveBorderLocalS } from './borderCrossing'
 
 export const CORRIDOR_TRANSITION_M = 3600
 export const STATION_CORRIDOR_HOLD_M = 480
@@ -2031,11 +2032,33 @@ export function getStationIndexById(id: string): number {
   return getGlobalStationById(id).stationNumber
 }
 
+/**
+ * Active country at continuous world arc-length `s`, snapped strictly to `borderS`
+ * on international legs so HUD, timezone, and trackside signage transition together.
+ */
+export function countryAtS(s: number): string {
+  const { leg, localS } = getLegAtDistance(s)
+  const prevStation = GLOBAL_STATIONS[leg.fromStationIndex]
+  const nextStation = GLOBAL_STATIONS[leg.toStationIndex]
+  if (prevStation.country === nextStation.country) return prevStation.country
+  const borderLocalS = resolveBorderLocalS(
+    prevStation.id,
+    nextStation.id,
+    leg.lengthM,
+    leg.viaductRangeInLeg,
+    leg.tunnelRangeInLeg,
+    leg.legKind
+  )
+  return localS < borderLocalS ? prevStation.country : nextStation.country
+}
+
 export interface GlobalLocationSample {
   s: number
   loopS: number
   lat: number
   lon: number
+  /** Active country strictly snapped to `borderS` on international legs. */
+  activeCountry: string
   ianaTimeZone: string
   timezoneOffsetHours: number
   currentLeg: number // 0 .. N-1
@@ -2124,9 +2147,28 @@ export function sampleGlobalLocation(s: number): GlobalLocationSample {
   const nearestStation = isCloserToPrev ? prevStation : nextStation
   const distToNearestStation = Math.min(distToPrev, distToNext)
 
-  // Real IANA civil timezone & UTC offset switch cleanly at the midpoint between stations
-  const ianaTimeZone = nearestStation.ianaTimeZone
-  const timezoneOffsetHours = nearestStation.timezoneOffsetHours
+  // Snap country & international timezone strictly to the physical border line on cross-country legs,
+  // while keeping domestic timezone flips at the midpoint between stations.
+  const isCrossCountryLeg = prevStation.country !== nextStation.country
+  const borderLocalS = isCrossCountryLeg
+    ? resolveBorderLocalS(
+        prevStation.id,
+        nextStation.id,
+        leg.lengthM,
+        leg.viaductRangeInLeg,
+        leg.tunnelRangeInLeg,
+        leg.legKind
+      )
+    : null
+  const countryStation =
+    borderLocalS === null ? prevStation : localS < borderLocalS ? prevStation : nextStation
+  const activeCountry = countryStation.country
+
+  // Real IANA civil timezone & UTC offset switch cleanly at borderS on international legs,
+  // or at the midpoint between stations on domestic legs.
+  const tzStation = borderLocalS === null ? nearestStation : countryStation
+  const ianaTimeZone = tzStation.ianaTimeZone
+  const timezoneOffsetHours = tzStation.timezoneOffsetHours
 
   // Corridor climate transitions smoothly over [480 m .. 480 + 3,600 m] after leaving `prevStation`
   // so every station stop + 310 m platform sits 100% anchored inside its native corridor!
@@ -2189,6 +2231,7 @@ export function sampleGlobalLocation(s: number): GlobalLocationSample {
     loopS,
     lat,
     lon,
+    activeCountry,
     ianaTimeZone,
     timezoneOffsetHours,
     currentLeg: leg.index,

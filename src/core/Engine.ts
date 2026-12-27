@@ -123,6 +123,14 @@ import {
   type GlobalLocationSample
 } from '../world/GlobalRailNetwork'
 import {
+  createBorderCrossingSample,
+  getBorderCrossingById,
+  getBorderCrossings,
+  sampleBorderCrossingAtS,
+  type BorderCrossingPhase,
+  type BorderCrossingStyle
+} from '../world/borderCrossing'
+import {
   formatActiveLandformLabel,
   sampleLandformWeights,
   sampleSettlementDensity,
@@ -367,6 +375,25 @@ export interface SceneTriangleEntry {
   materialType: string
 }
 
+export interface BorderCrossingDiagnostics {
+  crossingId: string | null
+  style: BorderCrossingStyle | null
+  fromCountry: string | null
+  toCountry: string | null
+  activeCountry: string
+  phase: BorderCrossingPhase
+  distanceToBorderM: number | null
+  speedKmh: number
+  speedCapKmh: number | null
+  effectiveTargetKmh: number
+  tractionEffort: number
+  isCoasting: boolean
+  inNeutralSection: boolean
+  powerFactor: number
+  borderS: number | null
+  totalCrossings: number
+}
+
 export interface ChillWindowEngineHandle {
   getVisualDiagnostics: () => VisualDiagnostics
   getPipelineWarmupDiagnostics: () => ScenePipelineWarmupReport | null
@@ -388,6 +415,7 @@ export interface ChillWindowEngineHandle {
   }
   setViewpointProfileForTest: (profileId: ViewpointProfileId, immediate?: boolean) => void
   getMotionDiagnostics: () => StationMotionSnapshot
+  getBorderCrossingDiagnostics: () => BorderCrossingDiagnostics
   getPerfProfile: () => PerfProfileReport
   departNow: () => void
   findInteractiveFixtureScreenPoint: (
@@ -476,6 +504,7 @@ export interface ChillWindowEngineHandle {
   jumpToStationDwell: (stationIndex?: number) => void
   jumpToBiome: (biomeId: BiomeId, viaduct?: boolean) => void
   jumpToS: (targetS: number) => void
+  jumpToBorderCrossingForTest: (id: string, offsetM?: number) => BorderCrossingDiagnostics | null
   focusLocomotiveCloseup: () => void
   focusCarriageExteriorCloseup: (carriage: CarriageId, side?: 1 | -1) => void
   setExteriorZoomForTest: (options: {
@@ -639,8 +668,10 @@ export class Engine {
     gradePct: 0,
     viaductFactor: 0,
     snowShedFactor: 0,
-    distanceToNextStationM: 0
+    distanceToNextStationM: 0,
+    neutralSection: false
   }
+  private readonly borderDiagScratch = createBorderCrossingSample()
   private lastAudioS: number | null = null
   private readonly pidRouteScratch: SbbPidRouteState = {
     currentStationIndex: 0,
@@ -785,6 +816,34 @@ export class Engine {
     this.stationMotion.jumpToCruisingS(targetS)
   }
 
+  private buildBorderCrossingDiagnostics(): BorderCrossingDiagnostics {
+    const snap = this.stationMotion.getSnapshot()
+    const sample = sampleBorderCrossingAtS(snap.s, this.stationMotion.heading, this.borderDiagScratch)
+    const spec = sample.crossing
+    return {
+      crossingId: spec?.id ?? null,
+      style: spec?.style ?? null,
+      fromCountry: spec?.fromCountry ?? null,
+      toCountry: spec?.toCountry ?? null,
+      activeCountry: sample.activeCountry,
+      phase: sample.phase,
+      distanceToBorderM: Number.isFinite(sample.distanceToBorderM)
+        ? Math.round(sample.distanceToBorderM * 100) / 100
+        : null,
+      speedKmh: Math.round(snap.speedKmh * 100) / 100,
+      speedCapKmh: Number.isFinite(sample.speedCapKmh)
+        ? Math.round(sample.speedCapKmh * 100) / 100
+        : null,
+      effectiveTargetKmh: Math.round(snap.effectiveTargetKmh * 100) / 100,
+      tractionEffort: Math.round(snap.tractionEffort * 1000) / 1000,
+      isCoasting: snap.isCoasting,
+      inNeutralSection: snap.inNeutralSection,
+      powerFactor: snap.borderPowerFactor,
+      borderS: spec ? spec.borderS : null,
+      totalCrossings: getBorderCrossings().length
+    }
+  }
+
   private initializeJourney(bootS: number): void {
     this.spline = new WorldSpline(bootS)
     this.spline.portland = this.portlandMotion?.portlandRoute ?? null
@@ -838,7 +897,7 @@ export class Engine {
       stationPhase: snap.phase,
       currentStationName: snap.currentStation?.name ?? null,
       nextStationName: snap.nextStation.name,
-      currentCountry: corridorStation.country,
+      currentCountry: loc.activeCountry,
       currentRegionId: corridorStation.region
     })
   }
@@ -2838,7 +2897,7 @@ export class Engine {
       dwellRemainingSec: Math.ceil(snap.dwellRemainingSec),
       currentBiomeId: biome.primary.id,
       currentRegionSubtitle: loc.corridorStation.corridorSubtitle,
-      currentCountry: loc.corridorStation.country,
+      currentCountry: loc.activeCountry,
       currentRegionId: loc.corridorStation.region,
       currentLegIndex: portland ? portland.legIndex : local ? SOUTH - 1 : loc.currentLeg,
       currentStationStyle: loc.nearestStation.stationStyle,
@@ -3284,6 +3343,7 @@ export class Engine {
     const riderS = this.consist.carArcS(snap.s, this.consist.getCarriageIndex(store.activeCarriage))
     audioMotion.passing = this.passingTrain.encounterFor(riderS, renderedCameraMode === 'window' ? 0 : this.cameraRig.camera.position.distanceTo(activeCarPose.cabinCenter))
     audioMotion.switchHit = this.consist.switchHit
+    audioMotion.neutralSection = snap.inNeutralSection
     this.soundscape.update(audioMotion)
 
     // 7b. Real passing-object aerodynamic Doppler impulses driven by live world geometry
@@ -3761,6 +3821,7 @@ export class Engine {
         this.startViewpointTransition(profileId, immediate)
       },
       getMotionDiagnostics: () => this.stationMotion.getSnapshot(),
+      getBorderCrossingDiagnostics: () => this.buildBorderCrossingDiagnostics(),
       departNow: () => {
         useTrainStore.getState().actions.departNow?.()
       },
@@ -4437,6 +4498,16 @@ export class Engine {
         this.jumpToCruisingForTest(targetS)
         this.syncAfterJump(true)
         this.renderFrame()
+      },
+      jumpToBorderCrossingForTest: (id: string, offsetM = -300) => {
+        const spec = getBorderCrossingById(id)
+        if (!spec) return null
+        useTrainStore.getState().showToast(null)
+        const targetS = Math.max(0, spec.borderS + offsetM)
+        this.jumpToCruisingForTest(targetS)
+        this.syncAfterJump(true)
+        this.renderFrame()
+        return this.buildBorderCrossingDiagnostics()
       },
       focusLocomotiveCloseup: () => {
         this.cancelPendingViewpointFade()
