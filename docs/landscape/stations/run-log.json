@@ -2218,15 +2218,15 @@
    "endpoint": "geofabrik:us/connecticut",
    "method": "name-match",
    "offsetFromTableM": 394,
-   "buildings": 5179,
+   "buildings": 5276,
    "rings": {
-    "A": 209,
-    "B": 4970,
-    "C": 36050
+    "A": 198,
+    "B": 5078,
+    "C": 36826
    },
-   "committedBytes": 577575,
-   "bytes": 427119,
-   "png": 41150
+   "committedBytes": 635890,
+   "bytes": 478489,
+   "png": 41365
   },
   "galesburg": {
    "ok": true,
@@ -2248,16 +2248,16 @@
    "endpoint": "geofabrik:us/illinois+us/indiana",
    "method": "name-match",
    "offsetFromTableM": 169,
-   "buildings": 5468,
+   "buildings": 5463,
    "rings": {
-    "A": 224,
-    "B": 5244,
-    "C": 51391,
-    "D": 175
+    "A": 167,
+    "B": 5296,
+    "C": 51757,
+    "D": 192
    },
-   "committedBytes": 1104292,
-   "bytes": 966870,
-   "png": 38894
+   "committedBytes": 1171218,
+   "bytes": 1029061,
+   "png": 39173
   },
   "south-bend": {
    "ok": true,
@@ -2324,16 +2324,16 @@
    "endpoint": "geofabrik:us/massachusetts",
    "method": "table-fallback",
    "offsetFromTableM": 0,
-   "buildings": 9463,
+   "buildings": 9738,
    "rings": {
-    "A": 387,
-    "B": 9076,
-    "C": 39825,
-    "D": 22
+    "A": 398,
+    "B": 9339,
+    "C": 41993,
+    "D": 144
    },
-   "committedBytes": 922042,
-   "bytes": 693817,
-   "png": 45850
+   "committedBytes": 1064855,
+   "bytes": 821852,
+   "png": 46479
   },
   "mccook": {
    "ok": true,
@@ -2524,16 +2524,16 @@
    "endpoint": "geofabrik:us/new-york+us/new-jersey",
    "method": "name-match",
    "offsetFromTableM": 238,
-   "buildings": 10342,
+   "buildings": 10356,
    "rings": {
-    "A": 637,
-    "B": 9705,
-    "C": 53422,
-    "D": 1109
+    "A": 629,
+    "B": 9727,
+    "C": 53957,
+    "D": 1181
    },
-   "committedBytes": 845543,
-   "bytes": 622419,
-   "png": 44771
+   "committedBytes": 920498,
+   "bytes": 695407,
+   "png": 44651
   },
   "toledo": {
    "ok": true,
@@ -2621,15 +2621,15 @@
    "endpoint": "geofabrik:us/rhode-island",
    "method": "name-match",
    "offsetFromTableM": 282,
-   "buildings": 10471,
+   "buildings": 10602,
    "rings": {
-    "A": 272,
-    "B": 10199,
-    "C": 43933
+    "A": 266,
+    "B": 10336,
+    "C": 56656
    },
-   "committedBytes": 851910,
-   "bytes": 580083,
-   "png": 54338
+   "committedBytes": 921082,
+   "bytes": 638105,
+   "png": 54671
   },
   "wendover": {
    "ok": true,
@@ -2908,15 +2908,15 @@
    "endpoint": "geofabrik:us/maine",
    "method": "override",
    "offsetFromTableM": 1114,
-   "buildings": 532,
+   "buildings": 4105,
    "rings": {
-    "A": 34,
-    "B": 498,
-    "C": 666
+    "A": 337,
+    "B": 3768,
+    "C": 7175
    },
-   "committedBytes": 213620,
-   "bytes": 175879,
-   "png": 24287
+   "committedBytes": 391379,
+   "bytes": 275652,
+   "png": 30102
   },
   "jackman-me": {
    "ok": true,
