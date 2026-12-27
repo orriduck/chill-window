@@ -273,6 +273,7 @@ export class StationMotion {
     viaductFactor: number
     localTargetKmh: number
     borderPhase: BorderCrossingPhase
+    neutralEntryM: number
     inNeutralSection: boolean
     borderPowerFactor: number
     borderTargetKmh: number
@@ -281,6 +282,7 @@ export class StationMotion {
       grade: 0, tunnelFactor: bostonTunnel(atS), viaductFactor: 0,
       localTargetKmh: this.departureLimitKmh(atS),
       borderPhase: 'none',
+      neutralEntryM: Infinity,
       inNeutralSection: false,
       borderPowerFactor: 1,
       borderTargetKmh: DEFAULT_BORDER_TARGET_KMH
@@ -350,6 +352,7 @@ export class StationMotion {
       viaductFactor,
       localTargetKmh: cappedTargetKmh,
       borderPhase: border.phase,
+      neutralEntryM: border.distanceToBorderM - (border.crossing?.neutralHalfSpanM ?? 0),
       inNeutralSection: border.inNeutralSection,
       borderPowerFactor: border.powerFactor,
       borderTargetKmh: border.crossing?.targetSpeedKmh ?? DEFAULT_BORDER_TARGET_KMH
@@ -660,7 +663,7 @@ export class StationMotion {
         this.isCoasting = true
         this.tractionEffort = 0
         const netAccel = -dragMps2 - gradeMps2
-        this.speedMs = Math.max(4.0, this.speedMs + netAccel * dt)
+        this.speedMs = clamp(this.speedMs + netAccel * dt, 4.0, localTargetMs)
       } else {
         // Authentic power -> coast -> re-power high-speed cruising cycle!
         const inBorderApproach = ctx.borderPhase === 'approach'
@@ -679,7 +682,7 @@ export class StationMotion {
 
         const maxTraction = computeMaxTractionAccelMps2(this.speedMs)
         const maxRegenDecel = inBorderApproach ? 0.98 : 0.82
-        const overspeedMarginMs = inBorderApproach ? 0.05 : 2.4 / 3.6
+        const overspeedMarginMs = inBorderApproach ? 0 : 2.4 / 3.6
         const borderApproachEffort = (overspeed: number): number => {
           // Track the 0.42 m/s^2 border approach envelope smoothly with feedforward + proportional regen trim.
           const neededRegen = clamp(0.42 + overspeed * 0.65 - dragMps2 - gradeMps2, 0.06, maxRegenDecel)
@@ -718,6 +721,10 @@ export class StationMotion {
             const netAccel = effort * maxTraction - dragMps2 - gradeMps2
             this.speedMs = Math.max(4.0, Math.min(localTargetMs + 0.15, this.speedMs + netAccel * dt))
           }
+        }
+        // Context is sampled before moving. The last approach tick can already cross the power-off board.
+        if (inBorderApproach && this.speedMs * dt >= ctx.neutralEntryM) {
+          this.speedMs = Math.min(this.speedMs, ctx.borderTargetKmh / 3.6)
         }
       }
 
