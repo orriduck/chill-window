@@ -39,7 +39,7 @@ const OTHER_STRETCH_M = 1_000
 const SEAM_STEP_M = 32
 /** The land beside a bridge or an underpass is a wall. */
 const WALL_M = 14
-const ABUTMENT_REACH_M = 30
+const ABUTMENT_REACH_M = 45
 /** The bed hides what lies under it. */
 const BED_M = [-8.5, 12.7]
 /** A street comes down from its bridge within this distance. */
@@ -51,6 +51,9 @@ const BESIDE_LINE_M = 30
 const OPEN_UNDER_M = 1.5
 const GAP_M = [3, 60]
 const JOIN_M = 3
+/** A motorway that is not drawn between two blocks this high is in a tunnel. */
+const MOUTH_HIGH_M = 5
+const MOUTH_REACH_M = 25
 /** Service roads, footpaths and farm tracks really do end in a yard or a field. */
 const PATH_CLASS = 8
 /** A rider looks at a place from here, metres along the line from it, and from this high over the rail. */
@@ -156,10 +159,10 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
   }
   const surface = new m.surfaces.UnifiedWorldSurface(spline), found = [], legKey = leg.branch?.leg
   let tileS = 0
-  const add = (kind, s, right, size, what) => {
+  const add = (kind, s, right, size, what, deep) => {
     const km = leg.fromStop(s)
     if (s < leg.fromS || s > leg.toS || km < fromM || km > toM || Math.abs(right) > reachM) return
-    found.push({ kind, s, km, right, size, what })
+    found.push({ kind, s, km, right, size, what, deep })
   }
   const goTo = (s) => {
     if (spline.portland) spline.portland.distance = leg.branch.d(s)
@@ -190,7 +193,7 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
   const atAbutment = (s, right) => Math.abs(right) < ABUTMENT_REACH_M && abutments.some((b) => {
     const skew = b.openAt ? Math.max(...[-1, 1].map((side) => Math.abs(b.openAt(side * right) - b.openAt(0)))) : 0
     return s > leg.spec.startS + b.startM - skew - WALL_M && s < leg.spec.startS + b.endM + skew + WALL_M
-  })
+  }) || (Math.abs(right) < ABUTMENT_REACH_M && bridges.some(([a, b]) => s > a - WALL_M && s < b + WALL_M))
   for (let k = Math.max(0, Math.floor((first - baseS) / TILE_M)); k * TILE_M + baseS < last; k++) {
     const from = k * TILE_M, start = baseS + from
     tileS = start + TILE_M / 2
@@ -203,8 +206,9 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
     clearance(start, meshes, at)
     const roadMesh = meshes.find((c) => c.name.startsWith('LegRoads'))
     const drawn = roadMesh ? pavement(roadMesh, at, ground) : null
-    if (drawn) gaps(from, drawn)
-    if (roadMesh) roadShape(readRoads(roadMesh, at, m.geometry), ground, (kind, x, z, size, what) => { const p = near(x, z); add(kind, p.nearestS, p.lateralM, size, what) })
+    const read = roadMesh && readRoads(roadMesh, at, m.geometry)
+    if (drawn) gaps(from, drawn, read.boxes)
+    if (read) roadShape(read, ground, (kind, x, z, size, what) => { const p = near(x, z); add(kind, p.nearestS, p.lateralM, size, what) })
     houses(from, ground)
     decks(from, ground)
     towns.clear()
@@ -345,8 +349,8 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
       const area = Math.abs(ny) / 2, grade = Math.hypot(nx, nz) / (Math.abs(ny) || 1e-9), rise = Math.max(...p.map((q) => q[1])) - Math.min(...p.map((q) => q[1]))
       if (area < 0.3) continue
       const river = surface.riverNear?.(x, z), lake = leg.branch ? 0.8 : m.scape.legWaterY(s)
-      if (over < -COVERED_M && (right < BED_M[0] || right > BED_M[1])) add('street-under-land', s, right, area, `a street of class ${cls} lies up to ${(-over).toFixed(1)} m under the land`)
-      else if (over > HANGS_M && !(over < STREET_WALL_M && wallAt(x, z)) && !(river && river.out < 12) && !streets.onDeck(s - baseS, right) && !decked.has(`${Math.floor(x / 3)},${Math.floor(z / 3)}`)) add('street-in-air', s, right, over, `a street of class ${cls} hangs ${over.toFixed(1)} m over the land`)
+      if (over < -COVERED_M && (right < BED_M[0] || right > BED_M[1])) add('street-under-land', s, right, area, `a street of class ${cls} lies up to ${(-over).toFixed(1)} m under the land`, -over)
+      else if (over > HANGS_M && (right < BED_M[0] || right > BED_M[1]) && !(over < STREET_WALL_M && wallAt(x, z)) && !(river && river.out < 12) && !streets.onDeck(s - baseS, right) && !decked.has(`${Math.floor(x / 3)},${Math.floor(z / 3)}`)) add('street-in-air', s, right, over, `a street of class ${cls} hangs ${over.toFixed(1)} m over the land`)
       if (y < Math.max(lake, river && river.out < -1 ? river.y : -Infinity) + 0.05) add('street-in-water', s, right, area, `a street of class ${cls} lies in the water`)
       if (grade > STEEP && rise > 1) add('street-too-steep', s, right, rise, `a street of class ${cls} climbs ${Math.round(grade * 100)} %`)
     }
@@ -362,16 +366,18 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
   }
 
   /** Streets of the data that the game leaves out in part. */
-  function gaps(from, drawn) {
-    const world = towns.world(baseS)
+  function gaps(from, drawn, boxes) {
+    const world = towns.world(baseS), mouths = boxes.filter((b) => b.y1 - b.y0 > MOUTH_HIGH_M).map((b) => b.ring[0])
+    const atMouth = ([past, right]) => { const { x, z } = world(past, right); return mouths.some((q) => Math.hypot(q[0] - x, q[1] - z) < MOUTH_REACH_M) }
     for (const road of towns.roads?.roads ?? []) {
       if (road.from < from || road.from >= from + TILE_M || road.cls >= PATH_CLASS) continue
-      let long = 0, mid = null
-      const close = () => { if (long > 8) add('street-gap', baseS + mid[0], mid[1], long, `${Math.round(long)} m of a street of class ${road.cls} are on the map and not drawn`); long = 0; mid = null }
+      let long = 0, mid = null, last = null
+      const highway = road.cls <= 1 || (road.cls === 5 && road.oneway)
+      const close = () => { if (long > 8 && !(highway && atMouth(mid) && atMouth(last))) add('street-gap', baseS + mid[0], mid[1], long, `${Math.round(long)} m of a street of class ${road.cls} are on the map and not drawn`); long = 0; mid = null }
       for (const [past, right, step] of walk(road.points, 4)) {
         const { x, z } = world(past, right)
         if (Math.abs(right) > reachM || !open(baseS + past) || drawn(x, z)) close()
-        else { long += step; mid ??= [past, right] }
+        else { long += step; mid ??= [past, right]; last = [past, right] }
       }
       close()
     }
@@ -517,7 +523,7 @@ function rank(found) {
     near.last = f.s
     near.count++
     if (AREA_KINDS.has(f.kind)) near.size += f.size
-    if (f.size > near.worst) Object.assign(near, { worst: f.size, what: f.what, s: f.s, km: f.km, right: f.right, ...(AREA_KINDS.has(f.kind) ? {} : { size: f.size }) })
+    if (f.size > near.worst) Object.assign(near, { worst: f.size, what: f.what, deep: f.deep, s: f.s, km: f.km, right: f.right, ...(AREA_KINDS.has(f.kind) ? {} : { size: f.size }) })
   }
   for (const f of out) {
     const { weight, most } = KINDS[f.kind]

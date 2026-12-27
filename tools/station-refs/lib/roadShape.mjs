@@ -6,12 +6,14 @@
 const CELL = 12
 /** Of a support: lower than this over the land it is the edge of a bank, so far past the deck it carries nothing, so many deck widths long it is a wall. */
 const SHOWN_M = 2
-const PAST_DECK_M = 1.5
+const PAST_DECK_M = 3
 const LONG_M = 12
+/** With asphalt this far out on both sides it stands in a street. On one side only it is the wall beside the street. */
+const LANE_M = 1.2
 const DECK_WIDTHS = 1.25
 /** From the asphalt of one street to the one above it. Less is no bridge, and more than a joint of two pieces is a fault. */
 const JOINT_M = 0.35
-const CLEAR_M = 3.8
+const CLEAR_M = 3
 const PATH_CLEAR_M = 2.2
 const PATH_CLASS = 8
 /** Two carriageways of one motorway: so near to each other they share one median, and so much step in it is a wall. */
@@ -102,7 +104,13 @@ export function roadShape({ boxes, streets, asphalt }, ground, add) {
       const d = (k / n - 0.5) * long, x = mid[0] + axis[0] * d, z = mid[1] + axis[1] * d, land = ground(x, z)
       if (deckAt(x, z)) carries = true
       else if (y1 - land > SHOWN_M) past += long / (n + 1)
-      blocked ??= asphalt(x, z).find((s) => s.y > land - 0.5 && s.y < y1 - PATH_CLEAR_M) ?? null
+      const under = (o) => asphalt(x - axis[1] * o, z + axis[0] * o).find((s) => s.y > land - 0.5 && s.y < y1 - PATH_CLEAR_M), out = Math.min(du, dv) / 2 + LANE_M
+      if (!blocked && under(out) && under(-out)) blocked = under(0) ?? null
+      // An end wall with a street on it, and the same street at its foot.
+      for (const o of [out, -out]) {
+        const foot = under(o), top = foot && asphalt(x - axis[1] * o * 0.3, z + axis[0] * o * 0.3).concat(asphalt(x + axis[1] * o, z - axis[0] * o)).find((s) => s.cls === foot.cls && Math.abs(s.y - y1) < 1.2)
+        if (top) blocked ??= foot
+      }
     }
     // A wall of a bridge of the line has no asphalt on it.
     if (!carries && !blocked) return

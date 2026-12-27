@@ -21,25 +21,30 @@ const area = (share) => (f) => Math.sqrt(f.size) * share
 /**
  * Each fault class: the kinds of the inspector or the check that finds it, who stops it, and the PRs where it came up.
  * `stop`: `builder` cannot draw it any more, `gate` finds it, `text` is only written down.
- * `metres` turns the size of a row into what a rider sees of it. `most` is the worst level that the rule may give: a weak rule gives no P0.
+ * `metres` turns the size of a row into what a rider sees of it. `most` is the worst level that the rule may give, and `places` how many points of a place it
+ * needs for more than P2. Both come from pictures: 31 rows, one of each kind on two lines, 2026-12-26. `side`: nobody sees it from the seat.
  */
 export const FAULTS = [
   { id: 'Thing in the train', kinds: ['thing-in-train'], stop: 'builder', by: 'legCrossings.ts, walls along the tracks', from: '#599 #601', always: 'P0' },
   { id: 'Land over a rail', kinds: ['land-over-rail'], stop: 'gate', by: 'inspector', from: '#596', always: 'P0' },
-  { id: 'Support in a street, or a wall in place of a pier', kinds: ['support-in-street', 'support-too-big'], stop: 'gate', by: 'inspector', from: '#663 #667', metres: (f) => f.size },
-  { id: 'Streets in one another, a deck without room', kinds: ['streets-collide'], stop: 'gate', by: 'inspector', from: '#598 #663 #667', metres: (f) => f.size },
+  { id: 'Support in a street', kinds: ['support-in-street'], stop: 'gate', by: 'inspector', from: '#663 #667', metres: (f) => f.size },
+  { id: 'Wall in place of a pier, or a support past its deck', kinds: ['support-too-big'], stop: 'gate', by: 'inspector', from: '#663', metres: (f) => f.size, most: 'P1' },
+  { id: 'Streets in one another, a deck without room', kinds: ['streets-collide'], stop: 'gate', by: 'inspector', from: '#598 #663 #667', metres: (f) => f.size, places: 3 },
   { id: 'Carriageways on each other, or a step in the median', kinds: ['carriageways-overlap', 'median-step'], stop: 'gate', by: 'inspector', from: '#585 #663', metres: (f) => f.size },
-  { id: 'Motorway like a roller coaster', kinds: ['highway-uneven'], stop: 'gate', by: 'inspector', from: '#640 #663 #667', metres: (f) => f.size * 0.125 },
-  { id: 'Motorway or street that breaks off', kinds: ['street-gap', 'street-cut-by-line'], stop: 'gate', by: 'inspector', from: '#595 #598 #663', metres: capped(40, 0.25) },
-  { id: 'Street that ends at the line', kinds: ['street-ends-at-line'], stop: 'gate', by: 'inspector; most of them are real', from: '#596', metres: capped(12, 0.25), most: 'P2' },
-  { id: 'Street in the air, or a bridge end in the air', kinds: ['street-in-air', 'bridge-end-in-air'], stop: 'gate', by: 'inspector', from: '#637 #638', metres: (f) => f.size },
+  { id: 'Motorway like a roller coaster', kinds: ['highway-uneven'], stop: 'gate', by: 'inspector', from: '#640 #663 #667', metres: (f) => f.size * 0.0625, places: 2 },
+  { id: 'Motorway or street that breaks off', kinds: ['street-gap'], stop: 'gate', by: 'inspector', from: '#595 #598 #663', metres: capped(40, 0.25) },
+  { id: 'Street that ends at the line', kinds: ['street-ends-at-line', 'street-cut-by-line'], stop: 'gate', by: 'inspector; most of them are real', from: '#596', metres: capped(12, 0.25), most: 'P2' },
+  { id: 'Street in the air', kinds: ['street-in-air'], stop: 'gate', by: 'inspector', from: '#637 #638', metres: (f) => f.size },
+  { id: 'Bridge end in the air', kinds: ['bridge-end-in-air'], stop: 'gate', by: 'inspector; it does not see a ramp that turns', from: '#637', metres: (f) => f.size, most: 'P2' },
   { id: 'Street that tips over or climbs a cliff', kinds: ['street-too-steep'], stop: 'gate', by: 'inspector', from: '#612 #640', metres: capped(10) },
-  { id: 'Street under the land or in the water', kinds: ['street-under-land', 'street-in-water'], stop: 'gate', by: 'inspector', from: '#571 #612 #638', metres: area(0.25) },
-  { id: 'Bridge of the line on solid land', kinds: ['bridge-as-bank'], stop: 'gate', by: 'inspector', from: '#595 #668', metres: capped(60, 0.1), most: 'P1' },
-  { id: 'Cliff in the land', kinds: ['land-step', 'land-seam'], stop: 'gate', by: 'inspector', from: '#497 #631', metres: capped(30) },
+  { id: 'Street in the water', kinds: ['street-in-water'], stop: 'gate', by: 'inspector', from: '#571 #612', metres: area(0.25) },
+  { id: 'Land over a street', kinds: ['street-under-land'], stop: 'gate', by: 'inspector', from: '#638', metres: (f) => (f.deep < 0.2 ? 0 : area(0.25)(f)) },
+  { id: 'Bridge of the line on solid land', kinds: ['bridge-as-bank'], stop: 'gate', by: 'inspector', from: '#595 #668', metres: capped(60, 0.05), most: 'P1', side: true },
+  { id: 'Cliff in the land', kinds: ['land-step'], stop: 'gate', by: 'inspector', from: '#497 #631', metres: capped(30) },
+  { id: 'Cliff where two stretches meet', kinds: ['land-seam'], stop: 'gate', by: 'inspector; far away, behind trees', from: '#497', metres: capped(30), most: 'P2' },
   { id: 'House in the air or in the water', kinds: ['house-in-air', 'house-in-water'], stop: 'gate', by: 'inspector', from: '#523 #614', metres: capped(10) },
   { id: 'House in a street', kinds: ['house-on-street'], stop: 'gate', by: 'inspector; legtowns.py moves it first', from: '#614 #642', metres: capped(3), most: 'P1' },
-  { id: 'House in a slope', kinds: ['house-in-land'], stop: 'gate', by: 'inspector', from: '#596', metres: capped(3), most: 'P1' },
+  { id: 'House in a slope', kinds: ['house-in-land'], stop: 'gate', by: 'inspector', from: '#596', metres: capped(3), most: 'P2' },
   { id: 'Settings of an older line', check: 'Pre-bake config', stop: 'gate', by: 'verifyPass1.mjs', from: '#632 #634', always: 'P1' },
   { id: 'Model without its material', check: 'Hero GLB materials', stop: 'gate', by: 'verifyPass1.mjs', from: '#639 #667 #669', always: 'P0' },
   { id: 'City turned round its station', check: 'Station bearings', stop: 'gate', by: 'verifyPass1.mjs', from: '#649', always: 'P0' },
@@ -58,13 +63,13 @@ const BY_CHECK = new Map(FAULTS.filter((c) => c.check).map((c) => [c.check, c]))
 
 export const levelOfCheck = (check) => BY_CHECK.get(check)?.always ?? 'P1'
 
-/** The level of a row of the inspector, and how large a rider sees it. A row without `seen` was measured where nobody looked. */
+/** The level of a row of the inspector, and how large a rider sees it. */
 export function gradeRow(row) {
   const c = BY_KIND.get(row.kind)
   if (!c) throw new Error(`No fault class for ${row.kind}: add it to tools/station-refs/lib/faults.mjs`)
   if (c.always) return { ...row, level: c.always, deg: null }
   const degrees = (m, far) => (Math.atan(m / Math.hypot(row.right, far)) * 180) / Math.PI
-  const deg = !row.seen ? 0 : degrees(c.metres(row), row.seen === 'seat' ? SEAT_M : OUTSIDE_M)
+  const deg = !row.seen ? 0 : degrees(c.metres(row), row.seen === 'seat' && !c.side ? SEAT_M : OUTSIDE_M)
   const level = deg >= P0_DEG ? 'P0' : deg >= P1_DEG ? 'P1' : 'P2'
-  return { ...row, deg: Number(deg.toFixed(1)), level: c.most && c.most > level ? c.most : level }
+  return { ...row, deg: Number(deg.toFixed(1)), level: c.places > row.count ? 'P2' : c.most && c.most > level ? c.most : level }
 }
