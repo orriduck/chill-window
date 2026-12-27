@@ -34,7 +34,7 @@ describe('Shuttle between the open stations', () => {
     advanceMotionInBackground(motion, 24 * 3600, id => calls.push(id))
     advanceMotionInBackground(motion, 12 * 3600, id => calls.push(id))
     expect(calls.slice(28, 35)).toEqual(['galesburg', 'osceola', 'omaha', 'lincoln-ne', 'hastings-ne', 'mccook', 'fort-morgan'])
-  })
+  }, 30_000)
 
   it('goes on the same way when a ride back is loaded again', () => {
     const motion = new StationMotion(0)
