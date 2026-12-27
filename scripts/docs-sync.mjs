@@ -55,7 +55,7 @@ export const SCRIPT_DESCRIPTIONS = {
   'verify:stability': 'Fixed-view temporal stability gate: full-frame flicker on fixed stretches with wind frozen, including a multi-track station; fails above a 2% spike (local GPU)',
   'refs:stations': 'Station reference pipeline: manifest, 5 km OSM rings with visibility and cost estimates, open photo / street / 3D links, station cards, runtime kits (`-- osm|visual|cards|kit|status`)',
   'assets:hashes': 'Regenerate src/generated/assetHashes.ts',
-  'assets:build': 'Rebuild Blender GLBs, WebP PBR maps and foliage textures',
+  'assets:build': 'Rebuild Blender GLBs, KTX2 PBR maps and foliage textures',
   'assets:optimize': 'Meshopt / dedup / prune every GLB',
   'assets:horizons': 'Fill the colour under transparent horizon band texels (no dark fringe)',
 }

@@ -30,7 +30,7 @@ The near grass uses Three.js Grassworks, a commercial library that loads only fr
 - **Rendering:** Three.js WebGPU with TSL node materials (`three/webgpu`, `three/tsl`), automatic WebGL2 fallback, AgX tone mapping. Our own TSL sky and height fog.
 - **UI and state:** React 19 and Zustand, plain CSS tokens, self-hosted fonts.
 - **Sound:** native Web Audio synthesis only.
-- **Assets:** Blender 5.3 (`tools/asset-studio/`), Meshopt GLBs, WebP and KTX2 textures, every URL content-hashed through `withAssetVersion()`.
+- **Assets:** Blender 5.3 (`tools/asset-studio/`), Meshopt GLBs, KTX2 textures (station portraits in `src/ui/art/stations/` use WebP), every URL content-hashed through `withAssetVersion()`.
 - **Trees:** [@casmo/tree.js](https://github.com/Casmo/tree.js) forests on WebGPU; the classic `ForestLodSystem` on WebGL2.
 - **World data:** OpenStreetMap and national terrain surveys; sources and licences in [`REFERENCES.md`](REFERENCES.md).
 - **Hosting:** Cloudflare Workers Static Assets.
@@ -91,7 +91,7 @@ npm run verify:stability        # Fixed-view temporal stability gate: full-frame
 npm run refs:stations           # Station reference pipeline: manifest, 5 km OSM rings with visibility and cost estimates, open photo / street / 3D links, station cards, runtime kits (`-- osm|visual|cards|kit|status`)
 npm run audit:loop              # Full-loop headless world audit every 2 km: floating trees, track clearance, bridge decks, tunnel cover (weekly CI)
 npm run assets:hashes           # Regenerate src/generated/assetHashes.ts
-npm run assets:build            # Rebuild Blender GLBs, WebP PBR maps and foliage textures
+npm run assets:build            # Rebuild Blender GLBs, KTX2 PBR maps and foliage textures
 npm run assets:optimize         # Meshopt / dedup / prune every GLB
 npm run assets:horizons         # Fill the colour under transparent horizon band texels (no dark fringe)
 npm run verify:stations         # Station shot pack, per-ring cost (--rings), approach/dwell/departure run (--approach) and OSM layout check (--layout) (local GPU)

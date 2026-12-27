@@ -25,7 +25,7 @@ npm run score:landscape -- --train --skip-capture --baseline <last scorecard.jso
 # --shots seat-day,table recaptures only those shots while you iterate
 ```
 
-Output: `docs/landscape/train/evidence/<version>/score/scorecard.{md,json}`, the renders and the render/photo
+Local output (never committed, per `AGENTS.md` Verification reporting): `docs/landscape/train/evidence/<version>/score/scorecard.{md,json}`, the renders and the render/photo
 side-by-sides. Real WebGPU renders only.
 
 ## 2. Shots

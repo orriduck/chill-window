@@ -29,7 +29,7 @@ Steps 1 and 2 of the [handbook](TRAIN_HANDBOOK.md): pictures, their list in `doc
 
 ## Stage 3 — Evaluate Materials & Lighting
 
-- **Non-Wood Architectural PBR**: Bind exclusively through `TrainMaterialPalette.bindGlbMaterials()` to the shared tileable WebP PBR library (`public/textures/pbr/`) via `SharedTextureCache` (`8×` anisotropy cap, trilinear mipmaps, strict `tex.image != null` guard before cloning).
+- **Non-Wood Architectural PBR**: Bind exclusively through `TrainMaterialPalette.bindGlbMaterials()` to the shared tileable KTX2 PBR library (`public/textures/pbr/`) via `SharedTextureCache` (`8×` anisotropy cap, trilinear mipmaps, strict `tex.image != null` guard before cloning).
 - **WebGPU/TSL Only**: Import exclusively from `three/webgpu` and `three/tsl`. Never introduce legacy GLSL `ShaderMaterial` or `RawShaderMaterial`.
 - **Glazing Contrast**: Keep the central interior glazing optically clear with Fresnel sky reflection and corner-only frost, paired with warm dusk/night exterior contrast.
 - **Zero Runtime Shader Recompiles**: Drive interior lighting strictly through the permanently mounted, floor-cleared `PointLight` rig (`lightY - distance > 0`) modulated by `intensity` and emissive uniforms only — zero runtime `scene.add` / `scene.remove` or light visibility toggling.
@@ -76,7 +76,7 @@ Lights, seats, coffee, journal, window blinds, berth curtains, compartment doors
 ## Stage 6 — Build, Content-Hash & Static CI Gates
 
 ```sh
-npm run assets:build        # Blender 5.3 export -> Meshopt/WebP optimize -> auto-refresh SHA-256 manifest
+npm run assets:build        # Blender 5.3 export -> Meshopt/KTX2 optimize -> auto-refresh SHA-256 manifest
 npm run check:interiors     # Sockets, floor contact and duplicate meshes
 ```
 

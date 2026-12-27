@@ -81,7 +81,7 @@ Pack size, leg size, Shared boot (`<= 12 MB` target / `<= 20 MB` CI cap), Initia
 
 ## 10. Work packages
 
-Packages B–E must meet the [Build-Time Refinement Baseline v2](../../../.agents/skills/area-design/SKILL.md#build-time-refinement-baseline-v2-shift-left-prs-615640); the full `20 km × 5 km` refinement pass (`corridor-segment-refine`) stays unchanged.
+Packages B–E must meet the [Pass-1 Single-Shot Flow + 4-Quadrant Full-Frame Visual Gate (v3)](../../../.agents/skills/area-design/SKILL.md#pass-1-single-shot-flow--4-quadrant-full-frame-visual-gate-v3); the full `20 km × 5 km` refinement pass (`corridor-segment-refine`) stays unchanged.
 
 | Package | State | Next step |
 | --- | --- | --- |
