@@ -210,6 +210,25 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     landmarks: () => import('./lincoln-ne-omaha/landmarks').then((m) => m.LANDMARKS)
   },
   {
+    id: 'mccook-hastings-ne',
+    from: 'mccook',
+    to: 'hastings-ne',
+    openSide: 0,
+    leadM: 0,
+    legM: 212528,
+    startLiftM: 758.9666,
+    loadProfile: () => import('./mccook-hastings-ne/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    arrive: { surveyM: 212528, fitM: [10000,200000], easeOutM: 0 },
+    scapeToM: 210900,
+    loadScape: () => import('./mccook-hastings-ne/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),
+    loadCrossings: () => import('./mccook-hastings-ne/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./mccook-hastings-ne/rivers').then((m) => m.RIVERS),
+    towns: () => import('./mccook-hastings-ne/towns').then((m) => m.TOWNS),
+    looks: [[0,"plains_town"]],
+    roads: () => import('./mccook-hastings-ne/roads').then((m) => m.ROADS),
+    landmarks: () => import('./mccook-hastings-ne/landmarks').then((m) => m.LANDMARKS)
+  },
+  {
     id: 'new-haven-providence',
     from: 'new-haven-union',
     to: 'providence',

@@ -136,6 +136,24 @@ const LEGS = {
       'big-papillion-creek-bridge',
     ],
   },
+  'mccook-hastings-ne': {
+    script: 'tools/asset-studio/blender/landmarks/mccook_hastings_ne_landmarks.py',
+    names: [
+      'red-willow-creek-bridge',
+      'coon-creek-indianola-bridge',
+      'medicine-creek-cambridge-bridge',
+      'muddy-creek-arapahoe-bridge',
+      'turkey-creek-oxford-bridge',
+      'sand-creek-kenesaw-bridge',
+      'concrete-grain-elevator-complex',
+      'coop-steel-silo-battery',
+      'nebraska-brick-main-st-block',
+      'bnsf-yard-shop-and-hoppers',
+      'plains-ranch-farmstead',
+      'plains-water-tower',
+      'plains-utility-substation',
+    ],
+  },
   'hastings-ne-lincoln-ne': {
     script: 'tools/asset-studio/blender/landmarks/hastings_ne_lincoln_ne_landmarks.py',
     names: [
@@ -201,7 +219,7 @@ for (const name of spec.names) {
   const doc = await io.read(rawPath)
   await doc.transform(
     dedup(),
-    prune(),
+    prune({ keepAttributes: true }),
     weld({ overwrite: true }),
     quantize({ quantizePosition: 14, quantizeNormal: 8, quantizeTexcoord: 12 }),
     reorder({ encoder: MeshoptEncoder, target: 'size' })

@@ -26,12 +26,23 @@ async function legFiles(from: string, to: string): Promise<Promise<unknown>[]> {
   }
   if (line?.landmarks) {
     files.push(
-      line.landmarks().then((list) =>
-        Promise.all(list.map((lm) => fetch(lm.url).then((r) => {
+      line.landmarks().then((list) => {
+        const urls = new Set<string>()
+        for (const lm of list) {
+          urls.add(lm.url)
+          if (lm.textures) {
+            for (const mat of Object.values(lm.textures)) {
+              if (mat.albedo) urls.add(mat.albedo)
+              if (mat.normal) urls.add(mat.normal)
+              if (mat.roughness) urls.add(mat.roughness)
+            }
+          }
+        }
+        return Promise.all([...urls].map((u) => fetch(u).then((r) => {
           if (!r.ok) throw new Error(`HTTP ${r.status}`)
           return r.arrayBuffer()
         })))
-      )
+      })
     )
   }
   if (COAST_STATIONS.includes(from) || COAST_STATIONS.includes(to)) {

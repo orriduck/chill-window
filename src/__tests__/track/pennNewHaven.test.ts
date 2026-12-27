@@ -6,6 +6,7 @@ import { applyLegScape, legLakeOverStop, legScapeCover, loadScapes } from '../..
 import { riverSpot } from '../../world/rivers'
 import { evaluateElevation, isSurveyedCover, surveyedTunnelFactor } from '../../world/WorldSpline'
 
+const mccook = GLOBAL_STATIONS.findIndex((s) => s.id === 'mccook')
 const hastings = GLOBAL_STATIONS.findIndex((s) => s.id === 'hastings-ne')
 const lincoln = GLOBAL_STATIONS.findIndex((s) => s.id === 'lincoln-ne')
 const omaha = GLOBAL_STATIONS.findIndex((s) => s.id === 'omaha')
@@ -34,6 +35,7 @@ const stop = getStationStopS(penn + 1)
 describe('Toledo to Providence via Cleveland, Erie, Buffalo-Depew, Rochester, Syracuse, Albany-Rensselaer, Poughkeepsie, Penn and New Haven', () => {
   beforeAll(loadScapes)
   it('offers both directions and keeps unfinished legs closed', () => {
+    expect(sectionAhead(mccook, 1)).toEqual([mccook, hastings, lincoln, omaha, osceola, galesburg, chicago, southBend, toledo, cleveland, erie, buffalo, rochester, syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville])
     expect(sectionAhead(hastings, 1)).toEqual([hastings, lincoln, omaha, osceola, galesburg, chicago, southBend, toledo, cleveland, erie, buffalo, rochester, syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville])
     expect(sectionAhead(lincoln, 1)).toEqual([lincoln, omaha, osceola, galesburg, chicago, southBend, toledo, cleveland, erie, buffalo, rochester, syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville])
     expect(sectionAhead(omaha, 1)).toEqual([omaha, osceola, galesburg, chicago, southBend, toledo, cleveland, erie, buffalo, rochester, syracuse, albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville])
@@ -50,13 +52,13 @@ describe('Toledo to Providence via Cleveland, Erie, Buffalo-Depew, Rochester, Sy
     expect(sectionAhead(albany, 1)).toEqual([albany, poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville])
     expect(sectionAhead(poughkeepsie, 1)).toEqual([poughkeepsie, penn, haven, providence, boston, portland, freeport, brunswick, waterville])
     expect(sectionAhead(penn, 1)).toEqual([penn, haven, providence, boston, portland, freeport, brunswick, waterville])
-    expect(sectionAhead(haven, -1)).toEqual([haven, penn, poughkeepsie, albany, syracuse, rochester, buffalo, erie, cleveland, toledo, southBend, chicago, galesburg, osceola, omaha, lincoln, hastings])
-    expect(isStationOpen(hastings - 1)).toBe(false)
-    expect(sectionAhead(providence, -1)).toEqual([providence, haven, penn, poughkeepsie, albany, syracuse, rochester, buffalo, erie, cleveland, toledo, southBend, chicago, galesburg, osceola, omaha, lincoln, hastings])
-    expect(sectionAhead(portland, -1)).toEqual([portland, boston, providence, haven, penn, poughkeepsie, albany, syracuse, rochester, buffalo, erie, cleveland, toledo, southBend, chicago, galesburg, osceola, omaha, lincoln, hastings])
-    expect(sectionAhead(freeport, -1)).toEqual([freeport, portland, boston, providence, haven, penn, poughkeepsie, albany, syracuse, rochester, buffalo, erie, cleveland, toledo, southBend, chicago, galesburg, osceola, omaha, lincoln, hastings])
-    expect(sectionAhead(brunswick, -1)).toEqual([brunswick, freeport, portland, boston, providence, haven, penn, poughkeepsie, albany, syracuse, rochester, buffalo, erie, cleveland, toledo, southBend, chicago, galesburg, osceola, omaha, lincoln, hastings])
-    expect(sectionAhead(waterville, -1)).toEqual([waterville, brunswick, freeport, portland, boston, providence, haven, penn, poughkeepsie, albany, syracuse, rochester, buffalo, erie, cleveland, toledo, southBend, chicago, galesburg, osceola, omaha, lincoln, hastings])
+    expect(sectionAhead(haven, -1)).toEqual([haven, penn, poughkeepsie, albany, syracuse, rochester, buffalo, erie, cleveland, toledo, southBend, chicago, galesburg, osceola, omaha, lincoln, hastings, mccook])
+    expect(isStationOpen(mccook - 1)).toBe(false)
+    expect(sectionAhead(providence, -1)).toEqual([providence, haven, penn, poughkeepsie, albany, syracuse, rochester, buffalo, erie, cleveland, toledo, southBend, chicago, galesburg, osceola, omaha, lincoln, hastings, mccook])
+    expect(sectionAhead(portland, -1)).toEqual([portland, boston, providence, haven, penn, poughkeepsie, albany, syracuse, rochester, buffalo, erie, cleveland, toledo, southBend, chicago, galesburg, osceola, omaha, lincoln, hastings, mccook])
+    expect(sectionAhead(freeport, -1)).toEqual([freeport, portland, boston, providence, haven, penn, poughkeepsie, albany, syracuse, rochester, buffalo, erie, cleveland, toledo, southBend, chicago, galesburg, osceola, omaha, lincoln, hastings, mccook])
+    expect(sectionAhead(brunswick, -1)).toEqual([brunswick, freeport, portland, boston, providence, haven, penn, poughkeepsie, albany, syracuse, rochester, buffalo, erie, cleveland, toledo, southBend, chicago, galesburg, osceola, omaha, lincoln, hastings, mccook])
+    expect(sectionAhead(waterville, -1)).toEqual([waterville, brunswick, freeport, portland, boston, providence, haven, penn, poughkeepsie, albany, syracuse, rochester, buffalo, erie, cleveland, toledo, southBend, chicago, galesburg, osceola, omaha, lincoln, hastings, mccook])
     expect(isStationOpen(waterville + 1)).toBe(false)
     expect(isRideOpen(getStationStopS(toledo + 1) + 40_000)).toBe(true)
     expect(isRideOpen(getStationStopS(cleveland + 1) + 40_000)).toBe(true)
