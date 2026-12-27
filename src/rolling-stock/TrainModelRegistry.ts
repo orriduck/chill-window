@@ -269,8 +269,8 @@ export function getPlayerFlagshipSpec(): TrainModelSpec {
 }
 
 /**
- * Resolve the authentic regional Track 2 passing-train rolling-stock specification from
- * the current corridor's `stationCountry` and `continentBand`.
+ * Regional fleet lookup for parked and yard trains. Live oncoming trains instead
+ * cycle through the full TRAIN_MODEL_LIST, independently of the corridor's country.
  */
 export function resolveRegionalPassingTrainSpec(
   stationCountry?: string | null,

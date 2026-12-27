@@ -7,16 +7,17 @@ import { BOGIE_OFFSET_Z, CARRIAGE_LENGTH_M, CARRIAGE_PITCH_M } from './CarriageB
 import { instanceCarParts, type TrainCarPart, type TrainExteriors } from './TrainExteriors'
 import type { TrainModelId, TrainModelSpec } from '../rolling-stock/TrainModelSpec'
 import {
+  TRAIN_MODEL_LIST,
   TRAIN_MODEL_REGISTRY,
-  getPlayerFlagshipSpec,
-  resolveRegionalPassingTrainSpec
+  getPlayerFlagshipSpec
 } from '../rolling-stock/TrainModelRegistry'
 
 export const PASSING_TRAIN_CAR_COUNT = 9 // Lead Power Car + 7 Coaches + Rear Power Car (~170 m)
 export const PASSING_TRAIN_SPEED_KMH = 165
 export const PASSING_TRAIN_SPEED_MS = PASSING_TRAIN_SPEED_KMH / 3.6
-export const PASSING_TRAIN_MIN_INTERVAL_SEC = 35
-export const PASSING_TRAIN_MAX_INTERVAL_SEC = 50
+// Eligible open-mainline cruise time between encounters: 28–32 minutes, averaging 30.
+export const PASSING_TRAIN_MIN_INTERVAL_SEC = 1680
+export const PASSING_TRAIN_MAX_INTERVAL_SEC = 1920
 export const PASSING_TRAIN_SPAWN_AHEAD_M = 820
 export const PASSING_TRAIN_DESPAWN_BEHIND_M = 420
 
@@ -28,11 +29,6 @@ interface TrainSet {
   lead: THREE.InstancedMesh[]
   coach: THREE.InstancedMesh[]
   rear: THREE.InstancedMesh[]
-}
-
-export interface PassingTrainRegionContext {
-  stationCountry?: string | null
-  continentBand?: string | null
 }
 
 export interface PassingTrainStateSnapshot {
@@ -51,9 +47,9 @@ export interface PassingTrainStateSnapshot {
 }
 
 /**
- * The oncoming regional express on Track 2 (`+4.20 m`, out to `+8.76 m` around even-station island platforms).
+ * The oncoming express on Track 2 (`+4.20 m`, out to `+8.76 m` around even-station island platforms).
  *
- * - `TrainModelRegistry` picks the type by region; it draws the same model as the player's train of that type.
+ * - Encounters cycle through the full fleet across countries, using the player's model of each type.
  * - Only cars inside the camera view are instanced; nothing draws between encounters.
  * - A new type is built and compiled while no train is on the line.
  */
@@ -67,8 +63,8 @@ export class PassingTrainSystem {
   private headS = 0
   /** The way of the player's train when this one came: it runs against it. */
   private way: 1 | -1 = 1
-  private cooldownSec = 26 // First encounter arrives ~26s into open mainline cruise, then 35-50s
   private seedState = 0x51a7c3
+  private cooldownSec = this.nextIntervalSec()
   private encountersCompleted = 0
   private readonly encounter: PassingEncounter = { active: false, noseM: 0, tailM: 0, sideM: 0, awayM: 0, speedMs: PASSING_TRAIN_SPEED_MS, carM: CARRIAGE_PITCH_M }
 
@@ -136,7 +132,7 @@ export class PassingTrainSystem {
   }
 
   private nextIntervalSec(): number {
-    // Deterministic LCG inside [35 .. 50] seconds
+    // Deterministic jitter around 30 minutes, including the first encounter and resets.
     this.seedState = (Math.imul(this.seedState, 1664525) + 1013904223) >>> 0
     const u = this.seedState / 4294967296
     return PASSING_TRAIN_MIN_INTERVAL_SEC + u * (PASSING_TRAIN_MAX_INTERVAL_SEC - PASSING_TRAIN_MIN_INTERVAL_SEC)
@@ -146,15 +142,11 @@ export class PassingTrainSystem {
     return this.current?.spec ?? getPlayerFlagshipSpec()
   }
 
-  /** Choose the train type of the region for the next encounter. */
-  public setRegionContext(region?: PassingTrainRegionContext | null): TrainModelSpec {
-    const resolved = resolveRegionalPassingTrainSpec(
-      region?.stationCountry,
-      region?.continentBand,
-      this.encountersCompleted
-    )
-    if (resolved.id !== this.current?.spec.id) this.applySpec(resolved)
-    return this.getActiveModelSpec()
+  /** Prepare only the next type; wait for its lazy-loaded assets and shaders before spawning. */
+  private prepareNextTrain(): boolean {
+    const spec = TRAIN_MODEL_LIST[this.encountersCompleted % TRAIN_MODEL_LIST.length]
+    if (spec.id !== this.current?.spec.id) this.applySpec(spec)
+    return this.current?.spec.id === spec.id && this.current.ready
   }
 
   public setModelForTest(id: TrainModelId): void {
@@ -180,7 +172,7 @@ export class PassingTrainSystem {
     }
   }
 
-  public reset(cooldownSec = 28): void {
+  public reset(cooldownSec = this.nextIntervalSec()): void {
     this.active = false
     this.headS = 0
     this.cooldownSec = cooldownSec
@@ -188,18 +180,14 @@ export class PassingTrainSystem {
   }
 
   /**
-   * Deterministic showcase / test trigger placing the oncoming 9-car regional express on Track 2
+   * Deterministic showcase / test trigger placing the oncoming 9-car express on Track 2
    * `leadAheadM` ahead of the player's `trainS`.
    */
   public spawnNow(
     spline: WorldSpline,
     trainS: number,
-    leadAheadM = 65,
-    region?: PassingTrainRegionContext | null
+    leadAheadM = 65
   ): void {
-    if (region) {
-      this.setRegionContext(region)
-    }
     this.active = true
     this.way = spline.heading
     this.headS = trainS + this.way * leadAheadM
@@ -213,20 +201,15 @@ export class PassingTrainSystem {
     trainS: number,
     dt: number,
     playerSpeedMs: number,
-    stationPhase: StationPhase,
-    region?: PassingTrainRegionContext | null
+    stationPhase: StationPhase
   ): void {
     this.viewFrustum = null
-
-    if (!this.active && region) {
-      this.setRegionContext(region)
-    }
 
     if (!this.active) {
       // Spawn periodically while cruising on open mainline (safely suppressed during station dwells/approaches)
       const distStation = distanceToNearestStation(trainS)
       const canSpawn =
-        this.current?.ready === true &&
+        this.prepareNextTrain() &&
         !spline.bostonDeparture &&
         stationPhase === 'cruising' &&
         playerSpeedMs >= 16.0 &&
@@ -235,7 +218,6 @@ export class PassingTrainSystem {
       if (canSpawn) {
         this.cooldownSec -= Math.max(0, dt)
         if (this.cooldownSec <= 0) {
-          if (region) this.setRegionContext(region)
           this.active = true
           this.way = spline.heading
           this.headS = trainS + this.way * PASSING_TRAIN_SPAWN_AHEAD_M

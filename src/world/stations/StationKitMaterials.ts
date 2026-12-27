@@ -1038,18 +1038,11 @@ export function createStationKitMaterials(
   })()
   const wetRoadDrive = smoothstep(float(0.16), float(0.80), uWetness).mul(float(1).sub(activeSnowMask.mul(0.85)))
   const wetStreetFres = float(1).sub(V.y.abs().clamp(0, 1)).pow(2.8)
-  const streetPoolWave = sin(rAlong.mul(Math.PI / 18.0)).abs().pow(3.6)
-  const streetPoolAcross = smoothstep(halfW.add(0.8), halfW.mul(0.12), aAbs)
-  const curbPoolAcross = smoothstep(halfW.sub(4.4).max(float(0.2)), halfW.sub(0.6).max(float(0.4)), aAbs)
-    .mul(smoothstep(halfW.add(0.4), halfW.sub(0.25).max(float(0.1)), aAbs))
-  const wetStreetPool = streetPoolWave.mul(streetPoolAcross)
-  // Soft curb-anchored warm streetlight pools on dry night streets (0 in daylight, 0 extra PointLights, no road-spanning stripes!).
-  const dryStreetPool = color('#ffbe6c')
-    .mul(streetPoolWave.mul(curbPoolAcross.mul(0.82).add(streetPoolAcross.mul(0.18))).mul(float(0.72).add(roadNoise.g.mul(0.42))).mul(night).mul(0.11))
-    .mul(streetish)
-  const wetStreetGlow = color('#ffc06c').mul(wetStreetPool.mul(night).mul(0.28)).add(mix(color('#2d486c'), color('#94b0cc'), uDaylight).mul(wetStreetFres.mul(0.20)))
+  // No streetlamp positions feed this shared road material: periodic warm pools would light unlit roads too.
+  // Keep only the wet sky sheen and the light from the actual train; physical lamp heads glow in props below.
+  const wetStreetGlow = mix(color('#2d486c'), color('#94b0cc'), uDaylight).mul(wetStreetFres.mul(0.20))
   const wetStreetSheen = wetStreetGlow.mul(wetRoadDrive).mul(streetish.max(splatAsphaltMask)).mul(float(0.58).add(roadNoise.b.mul(0.62)))
-  road.emissiveNode = trainWindowSpillNode(8.0, 0.42).mul(float(0.9).add(uWetness.mul(0.72))).add(dryStreetPool).add(wetStreetSheen)
+  road.emissiveNode = trainWindowSpillNode(8.0, 0.42).mul(float(0.9).add(uWetness.mul(0.72))).add(wetStreetSheen)
   const props = new THREE.MeshStandardNodeMaterial({ roughness: 0.5, metalness: 0.2 })
   props.name = 'StationKitStreetProps'
   const propGrain = texture(noiseTex, worldXZ().mul(0.7).add(positionWorld.y)).g
