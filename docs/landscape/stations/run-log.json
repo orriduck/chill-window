@@ -2203,15 +2203,15 @@
    "endpoint": "geofabrik:us/colorado",
    "method": "name-match",
    "offsetFromTableM": 406,
-   "buildings": 3657,
+   "buildings": 5597,
    "rings": {
-    "A": 298,
-    "B": 3359,
-    "C": 211
+    "A": 494,
+    "B": 5103,
+    "C": 2071
    },
-   "committedBytes": 243427,
-   "bytes": 159687,
-   "png": 19310
+   "committedBytes": 368599,
+   "bytes": 240919,
+   "png": 23044
   },
   "new-haven-union": {
    "ok": true,
@@ -3402,6 +3402,16 @@
    "mapillary": "needs-token",
    "kartaview": "ok",
    "sketchfab": "error",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "fort-morgan": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "empty",
+   "sketchfab": "ok",
    "youtube": "ok",
    "manual": "none"
   }

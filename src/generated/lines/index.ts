@@ -126,6 +126,25 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     landmarks: () => import('./erie-buffalo/landmarks').then((m) => m.LANDMARKS)
   },
   {
+    id: 'fort-morgan-mccook',
+    from: 'fort-morgan',
+    to: 'mccook',
+    openSide: 0,
+    leadM: 0,
+    legM: 284309,
+    startLiftM: 1312.6066,
+    loadProfile: () => import('./fort-morgan-mccook/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    arrive: { surveyM: 284309, fitM: [10000,270000], easeOutM: 0 },
+    scapeToM: 282700,
+    loadScape: () => import('./fort-morgan-mccook/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),
+    loadCrossings: () => import('./fort-morgan-mccook/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./fort-morgan-mccook/rivers').then((m) => m.RIVERS),
+    towns: () => import('./fort-morgan-mccook/towns').then((m) => m.TOWNS),
+    looks: [[0,"plains_town"]],
+    roads: () => import('./fort-morgan-mccook/roads').then((m) => m.ROADS),
+    landmarks: () => import('./fort-morgan-mccook/landmarks').then((m) => m.LANDMARKS)
+  },
+  {
     id: 'freeport-brunswick',
     from: 'freeport',
     to: 'brunswick',

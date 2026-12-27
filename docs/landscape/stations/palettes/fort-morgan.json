@@ -1,0 +1,153 @@
+{
+ "id": "fort-morgan",
+ "generated": "2026-12-27",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#bbafa3",
+   "share": 0.146
+  },
+  {
+   "hex": "#877e78",
+   "share": 0.123
+  },
+  {
+   "hex": "#ad9689",
+   "share": 0.1
+  },
+  {
+   "hex": "#cdcac1",
+   "share": 0.097
+  },
+  {
+   "hex": "#dc9176",
+   "share": 0.094
+  },
+  {
+   "hex": "#e6ded1",
+   "share": 0.093
+  },
+  {
+   "hex": "#ddc2a9",
+   "share": 0.089
+  },
+  {
+   "hex": "#929596",
+   "share": 0.086
+  },
+  {
+   "hex": "#bb7661",
+   "share": 0.071
+  },
+  {
+   "hex": "#88584d",
+   "share": 0.056
+  },
+  {
+   "hex": "#f8f6ef",
+   "share": 0.047
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#bbafa3",
+   "share": 0.114
+  },
+  {
+   "hex": "#877e78",
+   "share": 0.096
+  },
+  {
+   "hex": "#4f4a49",
+   "share": 0.083
+  },
+  {
+   "hex": "#ad9689",
+   "share": 0.078
+  },
+  {
+   "hex": "#65686b",
+   "share": 0.077
+  },
+  {
+   "hex": "#cdcac1",
+   "share": 0.076
+  },
+  {
+   "hex": "#dc9176",
+   "share": 0.073
+  },
+  {
+   "hex": "#e6ded1",
+   "share": 0.073
+  },
+  {
+   "hex": "#ddc2a9",
+   "share": 0.07
+  },
+  {
+   "hex": "#929596",
+   "share": 0.067
+  },
+  {
+   "hex": "#392d2d",
+   "share": 0.058
+  },
+  {
+   "hex": "#bb7661",
+   "share": 0.056
+  },
+  {
+   "hex": "#88584d",
+   "share": 0.044
+  },
+  {
+   "hex": "#f8f6ef",
+   "share": 0.037
+  }
+ ],
+ "sources": [
+  {
+   "title": "Amtrak Station (Fort Morgan, Colorado).JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Amtrak_Station_(Fort_Morgan,_Colorado).JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Jeffrey Beall"
+  },
+  {
+   "title": "Lincoln School (Fort Morgan, Colorado).JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Lincoln_School_(Fort_Morgan,_Colorado).JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "Jeffrey Beall"
+  },
+  {
+   "title": "Fort Morgan State Armory.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Fort_Morgan_State_Armory.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "Jeffrey Beall"
+  },
+  {
+   "title": "Fort Morgan City Hall.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Fort_Morgan_City_Hall.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "Jeffrey Beall"
+  },
+  {
+   "title": "Farmers State Bank Building.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Farmers_State_Bank_Building.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "Jeffrey Beall"
+  },
+  {
+   "title": "Aerial view of Fort Morgan, Colorado, June 2017.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Aerial_view_of_Fort_Morgan,_Colorado,_June_2017.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "area",
+   "author": "Pi.1415926535"
+  }
+ ]
+}

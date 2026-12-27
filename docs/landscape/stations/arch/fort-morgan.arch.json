@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "id": "fort-morgan",
+  "name": "Fort Morgan",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 143,
+  "travelBearingDeg": 87.2,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 3,
+  "realPlatformCount": 1,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "concrete",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformHeightRealM": 0.2,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -116,
+    "alongMaxM": 116,
+    "leftMinM": 1.65,
+    "leftMaxM": 22.0
+  },
+  "excludeBoxes": [
+    {
+      "name": "fort_morgan_headhouse",
+      "alongMin": -16.0,
+      "alongMax": 27.5,
+      "leftMin": 4.2,
+      "leftMax": 21.5
+    },
+    {
+      "name": "platform0",
+      "alongMin": -116,
+      "alongMax": 116,
+      "leftMin": 1.65,
+      "leftMax": 6.2
+    }
+  ],
+  "headhouse": {
+    "osmId": "way/607175058",
+    "architect": "Chicago, Burlington & Quincy Railroad (1922-1923)",
+    "inceptionYear": 1923,
+    "style": "1923 CB&Q Fort Morgan Prairie/Craftsman brick-and-stucco depot (300 S Main St, Fort Morgan, CO): single-story 39 m x 12 m massing on a concrete water-table foundation plinth, lower red-brown kiln-fired clay brick wainscot capped by a continuous light sandstone/concrete sill belt course, roughcast warm grey-tan pebble-dash stucco upper walls, projecting central trackside operator bay window and matching north street wing, broad overhanging terracotta-red ribbed clay-tile hipped roof with exposed timber eave brackets and red-brick chimney, dark-framed tall multi-pane double-hung windows, trackside corrugated relay/utility shed, open concrete Amtrak platform with yellow tactile edge strip, wooden/steel platform poles with cobra-head lamps, classic FT. MORGAN eave signboards, and twin-post brushed-aluminum Amtrak Fort Morgan, CO platform signs",
+    "plinthDepthM": -2.4,
+    "eaveM": 4.2,
+    "roofTopM": 7.6
+  },
+  "signageAndFurniture": {
+    "operator": "Amtrak",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Amtrak_Station_(Fort_Morgan,_Colorado).JPG",
+    "signStyle": "amtrak-nec",
+    "trackLabels": [
+      "Track 1",
+      "Track 2"
+    ],
+    "verified": "photo"
+  }
+}
