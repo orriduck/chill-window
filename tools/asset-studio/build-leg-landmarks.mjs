@@ -136,6 +136,26 @@ const LEGS = {
       'big-papillion-creek-bridge',
     ],
   },
+  'fort-morgan-mccook': {
+    script: 'tools/asset-studio/blender/landmarks/fort_morgan_mccook_landmarks.py',
+    names: [
+      'beaver-creek-fort-morgan-bridge',
+      'brush-beaver-creek-bridge',
+      'akron-arroyo-viaduct',
+      'haigler-republican-river-bridge',
+      'parks-republican-river-viaduct',
+      'trenton-republican-river-bridge',
+      'frenchman-creek-culbertson-bridge',
+      'colorado-sugar-mill-warehouse',
+      'high-plains-grain-terminal',
+      'high-plains-coop-silos',
+      'colorado-brick-main-st-block',
+      'high-plains-bnsf-yard-shop',
+      'high-plains-cattle-ranch',
+      'high-plains-water-tower',
+      'high-plains-substation',
+    ],
+  },
   'mccook-hastings-ne': {
     script: 'tools/asset-studio/blender/landmarks/mccook_hastings_ne_landmarks.py',
     names: [

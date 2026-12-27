@@ -1,0 +1,280 @@
+{
+ "id": "fort-morgan",
+ "name": "Fort Morgan",
+ "generated": "2026-12-27",
+ "point": {
+  "lat": 40.24708,
+  "lon": -103.802865
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 6,
+   "candidates": 6,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "empty",
+   "count": 0
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 2
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 4
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q5471709",
+  "label": "Fort Morgan",
+  "commonsCategory": "Fort Morgan (Amtrak station)",
+  "image": "Amtrak Station (Fort Morgan, Colorado).JPG",
+  "url": "https://www.wikidata.org/wiki/Q5471709",
+  "enwiki": "https://en.wikipedia.org/wiki/Fort_Morgan_station"
+ },
+ "photos": [
+  {
+   "title": "Amtrak Station (Fort Morgan, Colorado).JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Amtrak_Station_(Fort_Morgan,_Colorado).JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Amtrak_Station_%28Fort_Morgan%2C_Colorado%29.JPG/960px-Amtrak_Station_%28Fort_Morgan%2C_Colorado%29.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4138,
+   "height": 2718,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Jeffrey Beall",
+   "captured": "2012-03-05",
+   "shows": "exterior",
+   "description": "The Amtrak station in Fort Morgan, Colorado.",
+   "via": "wikidata-image",
+   "distM": 41
+  },
+  {
+   "title": "Lincoln School (Fort Morgan, Colorado).JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Lincoln_School_(Fort_Morgan,_Colorado).JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Lincoln_School_%28Fort_Morgan%2C_Colorado%29.JPG/960px-Lincoln_School_%28Fort_Morgan%2C_Colorado%29.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3840,
+   "height": 2044,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Jeffrey Beall",
+   "shows": "street",
+   "description": "Lincoln School (Fort Morgan, Colorado).JPG",
+   "via": "commons-category"
+  },
+  {
+   "title": "Fort Morgan State Armory.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Fort_Morgan_State_Armory.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/Fort_Morgan_State_Armory.JPG/960px-Fort_Morgan_State_Armory.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4212,
+   "height": 2988,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Jeffrey Beall",
+   "shows": "street",
+   "description": "Fort Morgan State Armory.JPG",
+   "via": "commons-category"
+  },
+  {
+   "title": "Fort Morgan City Hall.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Fort_Morgan_City_Hall.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Fort_Morgan_City_Hall.JPG/960px-Fort_Morgan_City_Hall.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3434,
+   "height": 2531,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Jeffrey Beall",
+   "shows": "street",
+   "description": "Fort Morgan City Hall.JPG",
+   "via": "commons-category"
+  },
+  {
+   "title": "Farmers State Bank Building.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Farmers_State_Bank_Building.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Farmers_State_Bank_Building.JPG/960px-Farmers_State_Bank_Building.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3955,
+   "height": 3291,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Jeffrey Beall",
+   "shows": "street",
+   "description": "Farmers State Bank Building.JPG",
+   "via": "commons-category"
+  },
+  {
+   "title": "Aerial view of Fort Morgan, Colorado, June 2017.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Aerial_view_of_Fort_Morgan,_Colorado,_June_2017.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Aerial_view_of_Fort_Morgan%2C_Colorado%2C_June_2017.JPG/960px-Aerial_view_of_Fort_Morgan%2C_Colorado%2C_June_2017.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4320,
+   "height": 3240,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Pi.1415926535",
+   "shows": "area",
+   "description": "Aerial view of Fort Morgan, Colorado, June 2017.JPG",
+   "via": "commons-category"
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": []
+ },
+ "videos": [
+  {
+   "kind": "walking",
+   "title": "6 months after Hometown Takeover, Ft Morgan seeing jump in tourism",
+   "url": "https://www.youtube.com/watch?v=lsdMXE9Yg7c",
+   "channel": "Denver7",
+   "length": "2:22",
+   "published": "3y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=lsdMXE9Yg7c&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Walking tour of the east platform in Ft. Morgan on 29JULY2025",
+   "url": "https://www.youtube.com/watch?v=MfHogX2iGDo",
+   "channel": "Michael Jensen",
+   "length": "4:58",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=MfHogX2iGDo&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Fort Morgan, AL View of the beach and peninsula from above (Drone)",
+   "url": "https://www.youtube.com/watch?v=VW4KGKhnntg",
+   "channel": "Billy Williamson",
+   "length": "3:12",
+   "published": "2mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=VW4KGKhnntg&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Fort Morgan Construction: Monitor Progress with Drone Technology (303-Drones)",
+   "url": "https://www.youtube.com/watch?v=1E97NvVtQAw",
+   "channel": "303-Drones | Construction Site Monitoring",
+   "length": "8:00",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=1E97NvVtQAw&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "USGS 3D Elevation Program (lidar point clouds and DEMs)",
+    "url": "https://www.usgs.gov/3d-elevation-program",
+    "licence": "US public domain",
+    "use": "may be used freely",
+    "lod": "lidar point clouds"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "release": "2026-12-16.0",
+    "schemaVersion": "2.1.0",
+    "s3": "s3://overturemaps-us-west-2/release/2026-12-16.0/theme=buildings/type=building/*",
+    "vintage": "2026-12-16 release (OSM edits through 2026-11-28, Microsoft ML Buildings 2026-12-04, Esri Community Maps, USGS 3DEP)",
+    "licence": "ODbL 1.0",
+    "attribution": "Overture Maps Foundation (overturemaps.org, release 2026-12-16.0, ODbL 1.0); © OpenStreetMap contributors (ODbL 1.0); Microsoft ML Buildings (ODbL 1.0); Esri Community Maps contributors (CC BY 4.0); USGS 3DEP (Public Domain)",
+    "use": "may be used offline with ODbL attribution via --buildings-supplement overture; fills gaps where OSM has few buildings and backfills heights onto OSM ways",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Siebe Gorman 6 Bolt Diving Helmet",
+    "url": "https://sketchfab.com/3d-models/none-3587a511a11e470ca0cfd0fb85d887a6",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "ChrisHarvey",
+    "published": "2018-02-12",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Fort Morgan",
+    "url": "https://sketchfab.com/3d-models/none-9c7ea32c5b3c457ea1cd680639848bb2",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "johnnokomis",
+    "published": "2024-09-08",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/40.24708/-103.802865",
+  "overture": "https://explore.overturemaps.org/#16.5/40.24708/-103.802865",
+  "googleEarth3d": "https://earth.google.com/web/@40.24708,-103.802865,1318a,1500d,35y,87h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/40.24708/-103.802865",
+  "mapillary": "https://www.mapillary.com/app/?lat=40.24708&lng=-103.802865&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/40.24708/-103.802865",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Fort%20Morgan%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Fort%20Morgan%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Fort%20Morgan%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Fort%20Morgan&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

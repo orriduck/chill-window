@@ -27,6 +27,7 @@ function angDiffDeg(a: number, b: number): number {
 }
 
 const US_KIT_STATIONS = [
+  'fort-morgan',
   'mccook',
   'hastings-ne',
   'lincoln-ne',
@@ -52,6 +53,7 @@ const US_KIT_STATIONS = [
 ] as const
 
 const US_RIDEWAY_LEGS: readonly (readonly [string, string, string])[] = [
+  ['fort-morgan', 'mccook', 'fort-morgan-mccook'],
   ['mccook', 'hastings-ne', 'mccook-hastings-ne'],
   ['hastings-ne', 'lincoln-ne', 'hastings-ne-lincoln-ne'],
   ['lincoln-ne', 'omaha', 'lincoln-ne-omaha'],

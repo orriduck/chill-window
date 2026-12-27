@@ -1,0 +1,106 @@
+{
+  "from": "fort-morgan",
+  "to": "mccook",
+  "legM": 284309,
+  "startLiftM": 1312.6066,
+  "epsg": 32613,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "fort-morgan",
+    "source": "terrarium",
+    "maxGrade": 10,
+    "via": [
+      [40.253806, -103.625718],
+      [40.225909, -103.465176],
+      [40.161642, -103.318263],
+      [40.151272, -103.144609],
+      [40.148735, -102.968978],
+      [40.132388, -102.794157],
+      [40.11476, -102.608764],
+      [40.108283, -102.44713],
+      [40.08744, -102.275813],
+      [40.08307, -102.105133],
+      [40.02217, -101.949922],
+      [40.02815, -101.778909],
+      [40.032791, -101.59502],
+      [40.097505, -101.44029],
+      [40.128764, -101.288053],
+      [40.169489, -101.124288],
+      [40.194935, -100.952276],
+      [40.220959, -100.760678],
+      [40.197319, -100.625594]
+    ]
+  },
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "OpenStreetMap California Zephyr / BNSF Brush Subdivision (Fort Morgan to McCook via Brush, Akron, Otis, Yuma, Wray, CO/NE border, Haigler, Benkelman, Stratton, Trenton & Culbertson)",
+    "reachM": 284309,
+    "kitCoverM": 0,
+    "kitEndCoverM": 800,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 250
+  },
+  "arrive": {
+    "surveyM": 284309,
+    "fitM": [10000, 270000],
+    "easeOutM": 0
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 1600,
+    "toM": 282709,
+    "box": [599322, 4431488, 874873, 4464367],
+    "stepM": 100
+  },
+  "towns": {
+    "fromM": 2000,
+    "toM": 282309,
+    "farLeftM": 850,
+    "farRightM": 850,
+    "buildingTags": true,
+    "looks": [[0, "plains_town"]],
+    "riversFromM": 2000,
+    "riversToM": 282500,
+    "rivers": {
+      "Republican River": 42.0,
+      "North Fork Republican River": 28.0,
+      "Frenchman Creek": 18.0,
+      "Beaver Creek": 16.0,
+      "Muddy Creek": 14.0,
+      "Driftwood Creek": 14.0,
+      "Bijou Creek": 14.0,
+      "Rock Creek": 12.0,
+      "Buffalo Creek": 12.0,
+      "Upper Platte and Beaver Canal": 10.0,
+      "Fort Morgan Canal": 8.0,
+      "Culbertson Extension Canal": 8.0,
+      "Haiger Canal": 8.0
+    }
+  },
+  "crossings": {
+    "source": "terrarium",
+    "groundCredit": "AWS Terrain Tiles, relative relief only",
+    "over": [[2000, 282309]],
+    "under": [[250, 284050]],
+    "underM": { "street": 4.8, "lane": 4.2, "path": 3.0, "water": 3.5 },
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trimLevelBridges": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 2000,
+    "toM": 282309,
+    "widths": "mapped",
+    "skipDriveways": true,
+    "skipDeadEndService": true,
+    "reachM": [[0, 500], [282309, 500]]
+  }
+}

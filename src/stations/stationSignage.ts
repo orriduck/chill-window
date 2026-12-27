@@ -106,6 +106,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'photo',
     note: 'ÖBB blue board with thin horizontal white divider, centered "Salzburg Hbf." and lower "← Südtiroler Platz" + Bahnsteig 4/5.'
   },
+  'fort-morgan': {
+    id: 'fort-morgan',
+    style: 'amtrak-nec',
+    primary: 'Fort Morgan, CO',
+    secondary: 'FT. MORGAN · BURLINGTON DEPOT (1923)',
+    trackTag: 'TRACK 1 / 2',
+    wayfinding: 'CALIFORNIA ZEPHYR · MCCOOK · DENVER · CHICAGO',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Amtrak_Station_(Fort_Morgan,_Colorado).JPG',
+    verified: 'photo',
+    note: 'Classic CB&Q "FT. MORGAN" under-eave nameboards and twin-post brushed-aluminum Amtrak "Fort Morgan, CO" platform signs beside the 1923 Prairie/Craftsman brick-and-stucco Fort Morgan Depot.'
+  },
   mccook: {
     id: 'mccook',
     style: 'amtrak-nec',
