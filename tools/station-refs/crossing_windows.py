@@ -36,7 +36,7 @@ def merge_windows(before, after, windows):
         last = start
     result = re.sub(r"\bfirstM: [\d.]+", f"firstM: {first:.1f}", before)
     result = re.sub(r"data: '[^']+'", f"data: '{base64.b64encode(raw).decode()}'", result)
-    for key in ("wideSpans", "piers", "legs", "yards", "mouths"):
+    for key in ("wideSpans", "piers", "legs", "yards", "mouths", "aprons", "entrances"):
         pattern = rf"  {key}: (\[[^\n]*\]),?\n"
         a, b = re.search(pattern, before), re.search(pattern, after)
         old_rows, new_rows = json.loads(a[1]) if a else [], json.loads(b[1]) if b else []
@@ -47,7 +47,7 @@ def merge_windows(before, after, windows):
         if a:
             result = re.sub(pattern, lambda _: line, result)
         elif merged:
-            result = result.replace("} as const", line + "} as const")
+            result = result.replace("  data: ", line + "  data: ")
     return result
 
 

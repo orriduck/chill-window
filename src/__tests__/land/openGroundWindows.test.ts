@@ -13,4 +13,8 @@ it('uses each measured ground window and leaves the unmeasured land between them
   expect(height(windows, 2500)).toBeCloseTo(height(continuous, 2500), 5)
   expect(height(windows, 1500)).toBe(-1)
   expect(height(continuous, 1500)).toBeGreaterThan(3)
+  const bank = groundOfLine({ ...data, windows: [[0, 1000, 0, 65]] })
+  expect(height(bank, 500)).toBeCloseTo(height(continuous, 500), 5)
+  expect(applyTrackside(bank, -1, 500, -30, 0, 0, 0)).toBe(-1)
+  expect(applyTrackside(bank, -1, 500, 85, 0, 0, 0)).toBe(-1)
 })

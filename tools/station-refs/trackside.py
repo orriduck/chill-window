@@ -117,7 +117,7 @@ def main_open(name, path, pin=False):
     dist, east, north, rail = (np.array([r[k] for r in rows]) for k in (0, 3, 4, 5))
     past = np.arange(start, end + 1, step_m)
     windows = cfg.get("windows", [[start, end]])
-    measured = np.array([any(a <= s <= b for a, b in windows) for s in past])
+    measured = np.array([any(a <= s <= b for a, b, *_ in windows) for s in past])
     x = past - lead
     e, n, z = (np.interp(x, dist, v) for v in (east, north, rail))
     de, dn = (np.interp(x + 12, dist, v) - np.interp(x - 12, dist, v) for v in (east, north))

@@ -23,6 +23,10 @@ export interface CrossingData {
   yards?: readonly (readonly number[])[]
   /** Metres along the line and right of it, degrees from the line into the tunnel, half the width, index in `MOUTHS`. */
   mouths?: readonly (readonly number[])[]
+  /** Crossing, intersection centre (past, right), relative grade, flat and outer radii, optional parapet opening (past, right, radius). */
+  aprons?: readonly (readonly number[])[]
+  /** Crossing, deck end and depth of an elevated building entrance. */
+  entrances?: readonly (readonly number[])[]
 }
 
 export type CrossingKind = 'over' | 'under' | 'level' | 'water'
@@ -57,6 +61,8 @@ export interface Crossing {
   legs?: readonly number[]
   /** Sides where other tracks of a station lie beside the line, on the same bridge or under it. */
   yard?: readonly number[]
+  aprons?: { past: number; lat: number; h: number; flat: number; radius: number; mouth?: [number, number, number] }[]
+  entrance?: { end: number; depth: number }
 }
 export interface CrossingPoint { past: number; lat: number; h: number; run: number }
 
@@ -95,6 +101,20 @@ export function decodeCrossings(d: CrossingData, toGame: (dataM: number) => numb
       points, mid, lo, hi, span: span[0] || span[1] ? span : null, from: Math.min(...pasts), to: Math.max(...pasts),
       reachM: kind === 'under' || kind === 'water' ? Math.min(DEEP_REACH_M, Math.max(REACH_M, halfM + VERGE_M - points[mid].h / BANK_GRADE)) : REACH_M
     })
+  }
+  const bridgeAt = (m: number) => out.find(c => c.kind === 'over' && Math.abs(c.points[c.mid].past - toGame(m)) < 1)
+  for (const [m, past, lat, h, flat, radius, x, z, width] of d.aprons ?? []) {
+    const c = bridgeAt(m)
+    if (!c) throw new Error(`Missing road junction bridge at ${m}`)
+    c.aprons ??= []
+    c.aprons.push({ past: toGame(past), lat, h, flat, radius, mouth: width ? [toGame(x), z, width] : undefined })
+    c.from = Math.min(c.from, toGame(past) - radius)
+    c.to = Math.max(c.to, toGame(past) + radius)
+  }
+  for (const [m, end, depth] of d.entrances ?? []) {
+    const c = bridgeAt(m)
+    if (!c || c.cls < PATH_CLS) throw new Error(`Missing pedestrian bridge at ${m}`)
+    c.entrance = { end, depth }
   }
   return out
 }
@@ -236,7 +256,14 @@ export function applyCrossingsList(y: number, past: number, lat: number, railY: 
     if (!deep) low = Math.max(low, level - bank)
     high = Math.min(high, level + bank)
   }
-  return Math.min(Math.max(y, low), high)
+  let result = Math.min(Math.max(y, low), high)
+  // A side street arriving on a bridge shares the approach's grade across its whole width.
+  if (!inBed) for (const c of list) if (c.aprons) for (const a of c.aprons) {
+    if (lat * a.lat <= 0) continue
+    const distance = Math.hypot(past - a.past, lat - a.lat)
+    if (distance < a.radius) result += (railY + a.h - result) * ease((a.radius - distance) / (a.radius - a.flat))
+  }
+  return result
 }
 
 /** Whether a fence or railing beside the line has a gap here: a level crossing, or a bridge of the line with its own railing. */

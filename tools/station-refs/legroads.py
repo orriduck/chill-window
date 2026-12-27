@@ -371,6 +371,9 @@ def main(name, profile, roads, windows=None):
         ways.append({"cls": cls, "track": track, "oneway": soft if cls == TRACK else tags.get("oneway") in ("yes", "1") or tags["highway"].startswith("motorway"),
                      "own": width_of(tags, cls, separated_motorway) if cfg.get("widths") == "mapped" else None, "bare": tags.get("lane_markings") == "no", "bridge": tags.get("bridge", "no") != "no", "tunnel": gallery or tags.get("tunnel", "no") != "no",
                      "high": tags["highway"].startswith(("motorway", "trunk")), "ll": c, "p": np.column_stack([x, y])})
+        # Some MassGIS widths describe both carriageways on each one-way way.
+        if ways[-1]["oneway"] and tags.get("name") in cfg.get("dividedWidths", {}):
+            ways[-1]["own"] = cfg["dividedWidths"][tags["name"]]
 
         if ways[-1]["own"] and cls <= 1 and ways[-1]["oneway"]:
             ways[-1]["lanes"] = int(number(tags.get("lanes", 0))) or 2

@@ -218,6 +218,33 @@ function inTrain(from: number, to: number, build: (acc: Built) => void): string[
 }
 
 await loadScapes()
+it('brings west Barton Street up to the Broad Street deck without filling the railway cutting', () => {
+  const list = crossingsOf(MEASURED_LINES.find(l => l.id === 'providence-boston')!.crossings)
+  const broad = list.find(c => c.cls === 2 && Math.abs(c.points[c.mid].past - 6743) < 1)!
+  const deck = crossingAt(broad, -16).h
+  for (const [past, right] of [[6764, -16], [6760.5, -19], [6758.5, -20.5]]) {
+    expect(Math.abs(applyCrossingsList(0, past, right, 0, list) - deck)).toBeLessThan(0.2)
+  }
+  expect(applyCrossingsList(0, 6764, 0, 0, list)).toBe(0)
+})
+
+it('carries the Sing Sing walkway into a grounded entrance at the west end', () => {
+  const list = crossingsOf(MEASURED_LINES.find(l => l.id === 'poughkeepsie-penn')!.crossings)
+  const path = list.find(c => c.kind === 'over' && Math.abs(c.points[c.mid].past - 69365) < 2)!
+  const door = path.points.at(-1)!, acc = newAcc()
+  buildCrossing(acc, path, list, {
+    world: (past, lat) => ({ x: lat, z: past - door.past }), railY: () => 0, track2: () => TRACK2_M,
+    ground: () => -1, anchor: { x: 0, y: 0, z: 0 }, dryM: -Infinity
+  })
+  const face: number[] = []
+  for (let i = 0; i < acc.pos.length; i += 3) {
+    if (Math.abs(acc.pos[i] - door.lat) < 0.3 && Math.abs(acc.pos[i + 2]) < 2.5) face.push(acc.pos[i + 1])
+  }
+  expect(Math.min(...face)).toBeLessThan(-1)
+  expect(Math.max(...face)).toBeGreaterThan(door.h + 2)
+  expect(path.points[path.hi].lat).toBeCloseTo(door.lat)
+})
+
 describe.each(surveyedLines().filter(({ line }) => line.crossings))('crossings of the open line $line.id', ({ line, stopS, reversal }) => {
   const baseS = stopS + (reversal ? TERMINUS_BUFFER_AHEAD_M : 0), list = crossingsOf(line.crossings)
   const land = (lat: number, past: number) => applyCrossings(-0.6, baseS + past, lat, 0)

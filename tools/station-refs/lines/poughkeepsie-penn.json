@@ -40,8 +40,8 @@
   "openGround": {
     "source": "3dep",
     "fromM": 45200,
-    "toM": 108900,
-    "windows": [[45200, 46400], [107400, 108900]],
+    "toM": 108435,
+    "windows": [[45200, 46400], [107960, 108435, 0, 65]],
     "stepM": 5,
     "offsets": [4, 8, 12, 18, 24, 32, 42, 52, 62, 75, 90, 115, 160, 220],
     "fillPits": false
@@ -80,6 +80,7 @@
     }
   },
   "crossings": {
+    "entrances": [[69365, 1, 4.5]],
     "source": "3dep",
     "groundCredit": "USGS 3DEP 1 m, NAVD88",
     "over": [[2100, 108400]],

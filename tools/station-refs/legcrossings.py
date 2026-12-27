@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["numpy==2.5.5", "rasterio==1.5.2"]
+# dependencies = ["numpy==2.5.5", "pyproj==3.8.0", "rasterio==1.5.2"]
 # ///
 """Streets, paths and streams that cross an open line, with their surveyed heights.
 
@@ -968,6 +968,17 @@ def main(name, profile, roads, water, windows=None):
             if not any(c["low"]):
                 continue
         r = shape(line, c, ground, kits)
+        if r and c["kind"] == OVER:
+            for centre, end, depth in line.cfg["crossings"].get("entrances", []):
+                if abs(c["s"] - centre) < 1:
+                    # The mapped connector is an elevated passage to a building.
+                    # Carry the deck all the way to its door, with no earthen ramp.
+                    if not c["way"]["path"] or r["stairs"][end]:
+                        raise ValueError("Expected a footbridge without stairs")
+                    index = -1 if end else 0
+                    key = "hi" if end else "lo"
+                    r["pts"][index, 2] = r["pts"][r[key], 2]
+                    r[key] = len(r["pts"]) - 1 if end else 0
         label = f"{c['s']:7.0f} {'over under level water'.split()[c['kind']]:5} {c['way']['name'][:22]:22} class {c['way']['cls']:2}"
         if r is None:
             print(label, "insufficient clearance, not drawn")
@@ -978,6 +989,9 @@ def main(name, profile, roads, water, windows=None):
     custom_legs = separate_over_layers(rows, line)
     first, raw, wide = encode(rows, line.cfg["leadM"])
     extra = f"  wideSpans: {json.dumps(wide)},\n" if wide else ""
+    for key in ("aprons", "entrances"):
+        if controls := line.cfg["crossings"].get(key):
+            extra += f"  {key}: {json.dumps(controls)},\n"
     credit = f'Rail and ground: {line.cfg["railCredit"]}'
     if "groundCredit" in line.cfg["crossings"]:
         credit = f'Rail: {line.cfg["railCredit"]}. Ground: {line.cfg["crossings"]["groundCredit"]}'
