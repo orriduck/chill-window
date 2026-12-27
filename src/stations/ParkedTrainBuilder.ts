@@ -26,6 +26,31 @@ export function buildParkedNeighborTrain(trackLocalX: number, spec: TrainModelSp
   return group
 }
 
+/** A yard can span both sides of the camera while every parked car is out of view. */
+function cullParkedParts(mesh: THREE.InstancedMesh): void {
+  const { material, geometry } = mesh
+  if (mesh.count < 2 || !(material instanceof THREE.MeshStandardNodeMaterial)) return
+  if (material.transparent || material.positionNode || material.displacementMap || !geometry.boundingSphere) return
+
+  // Instance matrices stay fixed. The parent still moves on floating-origin shifts.
+  const part = geometry.boundingSphere
+  const matrix = new THREE.Matrix4()
+  const bounds = Array.from({ length: mesh.count }, (_, i) => {
+    mesh.getMatrixAt(i, matrix)
+    return part.clone().applyMatrix4(matrix)
+  })
+  const world = new THREE.Sphere()
+  mesh.intersectsFrustum = (frustum) => {
+    if (!frustum.intersectsObject(mesh)) return false
+    for (const bound of bounds) {
+      world.copy(bound).applyMatrix4(mesh.matrixWorld)
+      world.radius += 1 // Leave a metre of slack at the edge of the view.
+      if (frustum.intersectsSphere(world)) return true
+    }
+    return false
+  }
+}
+
 /** Any number of standing trains of one type in one set of instanced meshes. */
 export function buildParkedCars(cars: readonly ParkedCar[], spec: TrainModelSpec, exterior: TrainExterior): THREE.Group {
   const group = new THREE.Group()
@@ -36,6 +61,7 @@ export function buildParkedCars(cars: readonly ParkedCar[], spec: TrainModelSpec
     for (const mesh of instanceCarParts(exterior[part], poses.length, `Parked_${part}_${spec.id}`)) {
       poses.forEach((c, i) => mesh.setMatrixAt(i, c.matrix))
       mesh.computeBoundingSphere()
+      cullParkedParts(mesh)
       group.add(mesh)
     }
   }

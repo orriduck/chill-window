@@ -643,6 +643,8 @@ export class GroundCoverRing {
   private buildStep(st: number): CachedCoverStep {
     const s0 = st * RING_STEP_M, seed = sceneryIndex(st, RING_STEP_M)
     const ground = legGroundNear(s0, s0 + RING_STEP_M)
+    // Reuse exact Ring 0 vertex heights only within this step. Later builds may see new terrain.
+    const heights = new Map<number, number>()
     const grassPerStep = 480
     const nearPerStep = 640
     const shrubPerStep = 68
@@ -732,7 +734,7 @@ export class GroundCoverRing {
       const settle = sampleSettlementDensity(s)
       if (settle.zone === 'approach' && Math.abs(lateral) < 42 && r4 > 0.35) continue
 
-      const groundTri = this.surface.sampleRing0TriangleHeight(s, lateral)
+      const groundTri = this.surface.sampleRing0TriangleHeight(s, lateral, heights)
       const y = groundTri.y
       if (y < legWaterY(s) + BEACH_M || (riverSpot(s, lateral)?.out ?? Infinity) < RIVER_BARE_M) continue
       const isWetlandEdge = lw.marsh + lw.riverForest > 0.26
@@ -833,6 +835,7 @@ export class GroundCoverRing {
   private buildFarStep(fst: number): CachedCoverStep {
     const s0 = fst * FAR_STEP_M, seed = sceneryIndex(fst, FAR_STEP_M)
     const ground = legGroundNear(s0, s0 + FAR_STEP_M)
+    const heights = new Map<number, number>()
     const farCount = 192
     const segIdx = getLegAtDistance(s0 + FAR_STEP_M * 0.5).segIndex
     const crS = getSegmentLevelCrossingS(segIdx)
@@ -906,7 +909,7 @@ export class GroundCoverRing {
       const settle = sampleSettlementDensity(s)
       if (settle.zone === 'approach' && Math.abs(lateral) < 42 && r4 > 0.35) continue
 
-      const groundTri = this.surface.sampleRing0TriangleHeight(s, lateral)
+      const groundTri = this.surface.sampleRing0TriangleHeight(s, lateral, heights)
       const y = groundTri.y
       if (y < legWaterY(s) + BEACH_M || (riverSpot(s, lateral)?.out ?? Infinity) < RIVER_BARE_M) continue
       const isWetlandEdge = lw.marsh + lw.riverForest > 0.26

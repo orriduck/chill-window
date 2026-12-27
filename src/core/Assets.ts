@@ -556,7 +556,6 @@ export const ALL_MODEL_KEYS = Object.keys(ASSET_MANIFEST) as ModelKey[]
 export const WAVE1_MODEL_KEYS = ALL_MODEL_KEYS.filter((k) => ASSET_MANIFEST[k].wave === 1)
 /** Loaded at the start. `'train'` entries load on demand per train type; `'region'` entries load when nearing their region. */
 export const BOOT_MODEL_KEYS = ALL_MODEL_KEYS.filter((k) => ASSET_MANIFEST[k].wave === 1 || ASSET_MANIFEST[k].wave === 2)
-export const WAVE2_MODEL_KEYS = ALL_MODEL_KEYS.filter((k) => ASSET_MANIFEST[k].wave === 2)
 
 export function regionModelKeys(regionId: string): ModelKey[] {
   return ALL_MODEL_KEYS.filter((k) => ASSET_MANIFEST[k].wave === 'region' && ASSET_MANIFEST[k].region === regionId)

@@ -170,8 +170,6 @@ export const CHUNK_BACK_COUNT = 16 // -960m behind train (structures/viaducts/tu
 export const CHUNK_AHEAD_COUNT = 32 // +1,980m ahead of train
 export const RING0_BACK_CHUNKS = 12 // -720m Ring 0 high-detail corridor terrain
 export const RING0_AHEAD_CHUNKS = 23 // +1,440m Ring 0 high-detail corridor terrain
-export const RAIL_GAUGE_M = 1.435
-export const HALF_GAUGE_M = RAIL_GAUGE_M * 0.5
 const STRUCTURE_SHADOW_DIST_M = 150
 /** From the first coach back past the end of the train, also after a terminus reversal. */
 const CONSIST_CLEAR_M = TERMINUS_CAR_COUNT * CARRIAGE_PITCH_M + 10

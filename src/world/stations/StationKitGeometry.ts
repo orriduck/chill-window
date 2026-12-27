@@ -219,10 +219,6 @@ export function newAcc(): Acc {
   return { pos: [], nrm: [], tint: [], span: [], idx: [] }
 }
 
-export function accTriangles(acc: Acc): number {
-  return acc.idx.length / 3
-}
-
 const SWISS_PLASTER = [0xf1ebdc, 0xe9dcc0, 0xebd4a0, 0xd8c3a0, 0xc9b48a, 0xdcb8a0, 0xc8ccbd, 0xb9bdba, 0xa9a59d, 0xe6d2b4, 0xd6a58a, 0xe3e0d4]
 const SWISS_OFFICE = [0xc6cacb, 0xb7bcbf, 0xd2d2cc, 0xa9b0b5]
 const ROOF_TILE = photo(0x8e4b3b, 0x7c4334, 0x9a5a45, 0x6b3d33)

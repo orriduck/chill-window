@@ -13,7 +13,6 @@ export const TRACK_ENVELOPE_HALF_W = 1.62
 export const PID_BOARD_WIDTH_M = 1.64
 export const PID_BOARD_HEIGHT_M = 0.54
 export const PID_BOARD_DEPTH_M = 0.085
-export const PID_MIN_CLEARANCE_ABOVE_PLATFORM_M = 2.10
 export const PID_MIN_SIGN_SEPARATION_M = 2.4
 export const PID_MIN_TRACK_CLEARANCE_M = 0.32
 
