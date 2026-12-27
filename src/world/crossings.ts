@@ -16,6 +16,10 @@ export interface CrossingData {
   data: string
   /** Crossing centre and both ends in survey metres for bridges wider than the byte offsets. */
   wideSpans?: readonly (readonly number[])[]
+  /** Survey ranges where one rail deck crosses streets at different angles. */
+  skewPierClearance?: readonly (readonly number[])[]
+  /** Survey ranges where the approach also crosses a river on a road bridge. */
+  bridgeApproaches?: readonly (readonly number[])[]
   /** Places with room for a pier: metres along the line, then metres to the right of it. */
   piers?: readonly (readonly number[])[]
   legs?: readonly (readonly number[])[]
@@ -49,6 +53,8 @@ export interface Crossing {
   hi: number
   /** Surveyed ends of the railway bridge over it, in metres along the line from the crossing. */
   span: readonly [number, number] | null
+  skewPierClearance?: boolean
+  bridgeApproach?: boolean
   from: number
   to: number
   /** A foot tunnel that comes out in the open on one side only: 1 on the right of the line, -1 on the left. */
@@ -103,6 +109,12 @@ export function decodeCrossings(d: CrossingData, toGame: (dataM: number) => numb
     })
   }
   const bridgeAt = (m: number) => out.find(c => c.kind === 'over' && Math.abs(c.points[c.mid].past - toGame(m)) < 1)
+  for (const [start, end] of d.skewPierClearance ?? []) {
+    for (const c of out) if (c.kind === 'under' && c.points[c.mid].past >= toGame(start) && c.points[c.mid].past <= toGame(end)) c.skewPierClearance = true
+  }
+  for (const [start, end] of d.bridgeApproaches ?? []) {
+    for (const c of out) if ((c.kind === 'under' || c.kind === 'level') && c.points[c.mid].past >= toGame(start) && c.points[c.mid].past <= toGame(end)) c.bridgeApproach = true
+  }
   for (const [m, past, lat, h, flat, radius, x, z, width] of d.aprons ?? []) {
     const c = bridgeAt(m)
     if (!c) throw new Error(`Missing road junction bridge at ${m}`)

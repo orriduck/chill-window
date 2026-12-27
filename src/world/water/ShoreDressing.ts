@@ -6,6 +6,7 @@ import { loadKtx2Texture } from '../../core/ktx2Loader'
 import { tslTriplanarFbm } from '../../core/tslNoise'
 import { worldXZ } from '../../core/worldAnchor'
 import { legLineAt, legWaterY } from '../legScape'
+import { crossingAt, crossingsOf, crossingSkew } from '../crossings'
 import { riverSpot } from '../rivers'
 import type { SplineSample } from '../WorldSpline'
 import { SEASON_UNIFORMS } from '../SeasonUniforms'
@@ -225,8 +226,14 @@ export class ShoreDressing {
 
   private build(piece: number): { stones: Float32Array; plants: number[] } {
     const out: number[] = [], plants: number[] = [], memo = new Map<number, number>()
-    const s0 = piece * PIECE_M, line = legLineAt(s0, 1)?.line
-    if (!line) return { stones: new Float32Array(), plants }
+    const s0 = piece * PIECE_M, leg = legLineAt(s0, 1)
+    if (!leg) return { stones: new Float32Array(), plants }
+    const { line, past } = leg
+    // Along the Elkhart the road under the rail bridge can share a bank
+    // with the stream. Keep the whole plant clump clear of the pavement.
+    const roads = line.id === 'south-bend-toledo' ? crossingsOf(line.crossings).filter(c =>
+      (c.kind === 'under' || c.kind === 'level') && c.to >= past - 10 && c.from <= past + PIECE_M + 10
+    ) : []
     for (let s = s0; s < s0 + PIECE_M; s += ROW_M) {
       const lake = legWaterY(s)
       if (lake === -Infinity && !line.rivers) break
@@ -237,6 +244,10 @@ export class ShoreDressing {
           const over = waterY === -Infinity ? null : this.land.sampleRing0TriangleHeight(s, lat * side, memo).y - waterY
           if (over !== null && before !== null && over * before < 0) {
             const at = lat - STEP_M * (Math.abs(over) / (Math.abs(over) + Math.abs(before)))
+            if (river && roads.some(c => Math.abs(crossingAt(c, at * side).past - (past + s - s0)) <= (c.halfM + 6) * crossingSkew(c))) {
+              before = over
+              continue
+            }
             const kind = river && river.out < 8 ? (river.river.alpine ? 'river' : 'brook') : measuredLineWaterKind(line) === 'lake' ? 'lake' : measuredLineWaterKind(line) === 'river' ? 'river' : 'sea'
             this.scatter(out, s, at * side, kind, memo)
             if (kind === 'brook' || kind === 'lake' || kind === 'sea' || kind === 'river') {

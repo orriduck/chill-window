@@ -250,6 +250,8 @@ export interface RoadBridgeProfile {
   ys: (number | null)[]
   pts: { x: number; z: number }[]
   totalLen: number
+  /** Match the approach height at both dry bank abutments. */
+  joinBanks?: boolean
   /** True when the start or end connects to another bridge segment (no end abutment wall needed there). */
   startBridgeConn: boolean
   endBridgeConn: boolean
@@ -1013,7 +1015,7 @@ export function prepareRoadTileLayout(
 }
 
 /** Height of the street on its decks for each point, null on land, and -Infinity where it is left out. */
-function decks(line: readonly { x: number; z: number }[], ground: (x: number, z: number) => number, river: (x: number, z: number) => { out: number; y: number } | null): (number | null)[] {
+export function decks(line: readonly { x: number; z: number }[], ground: (x: number, z: number) => number, river: (x: number, z: number) => { out: number; y: number } | null, stepM = STEP_M): (number | null)[] {
   const spots = line.map((p) => river(p.x, p.z)), out: (number | null)[] = line.map(() => null)
   for (let i = 0; i < line.length; i++) {
     if (!((spots[i]?.out ?? 1) < 0.5)) continue
@@ -1022,7 +1024,7 @@ function decks(line: readonly { x: number; z: number }[], ground: (x: number, z:
     while (a > 0 && (spots[a - 1]?.out ?? Infinity) < DECK_FROM_M) a--
     const run = Math.hypot(line[b].x - line[a].x, line[b].z - line[a].z), top = Math.max(...spots.slice(a, b + 1).map((s) => s!.y)) + DECK_OVER_WATER_M
     const y0 = Math.max(top, ground(line[a].x, line[a].z)), y1 = Math.max(top, ground(line[b].x, line[b].z))
-    for (let k = a; k <= b; k++) out[k] = run > DECK_MAX_M || (b - a) * STEP_M > run * 1.6 + 30 ? -Infinity : y0 + ((y1 - y0) * (k - a)) / Math.max(1, b - a)
+    for (let k = a; k <= b; k++) out[k] = run > DECK_MAX_M || (b - a) * stepM > run * 1.6 + 30 ? -Infinity : y0 + ((y1 - y0) * (k - a)) / Math.max(1, b - a)
     i = b
   }
   return out
@@ -1193,7 +1195,13 @@ function layStreet(road: TownRoad, world: (past: number, lateralM: number) => { 
     const lx = uz, lz = -ux
     const [halfL, halfR] = halfAt(along)
     const bridgeDeck = layout?.deckAt(road, along) ?? null
-    const riverDeck = over?.[i] ?? null
+    let riverDeck = over?.[i] ?? null
+    if (bridgeProfile?.joinBanks && riverDeck !== null && bridgeDeck !== null) {
+      // Ease freeboard back to the mapped abutment heights over dry ground.
+      const { ys } = bridgeProfile
+      const start = ys[0] ?? Infinity, end = ys[ys.length - 1] ?? Infinity
+      riverDeck = Math.min(riverDeck, start + 0.08 * along, end + 0.08 * (totalLen - along))
+    }
     const deck = bridgeDeck !== null && riverDeck !== null ? Math.max(bridgeDeck, riverDeck) : (bridgeDeck ?? riverDeck)
     if (deck === -Infinity) { if (bridgeDeck === -Infinity) bored.add(i); samples.push(null); continue }
     const gMid = ground(p.x, p.z)

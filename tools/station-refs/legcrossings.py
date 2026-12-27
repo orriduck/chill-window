@@ -25,7 +25,7 @@ from collections import defaultdict
 import numpy as np
 
 from legroads import CLASSES, MARKED_CLASS, WIDTH_M, highway_of, keep_apart, key, number, width_of
-from line import ROOT, load_line, map_coordinates, output
+from line import ROOT, load_line, map_coordinates, output, river_width
 
 OVER, UNDER, LEVEL, WATER = 0, 1, 2, 3
 PATHS = {"footway": 1.5, "cycleway": 1.75, "path": 1.25, "track": 1.75, "steps": 1.25}
@@ -191,10 +191,6 @@ def trace(line, roads, water):
         if min(np.hypot(*(coarse - pt).T).min() for pt in p[::step]) > 8000:
             continue
         half = float(tags["width"]) / 2 if tags.get("width", "").replace(".", "", 1).isdigit() else WATER_HALF_M[tags["waterway"]]
-        if cfg.get("mappedRiverBridges"):
-            width = line.cfg["towns"]["rivers"].get(tags.get("name"))
-            if width is not None:
-                half = width / 2
         streams.append({"p": p, "ll": ll, "path": False, "cls": 0, "half": half, "name": tags.get("name", ""), "oneway": False, "bridge": False, "tunnel": tags.get("tunnel", "no") != "no", "water": True})
 
     def walk(way, i, t, step):
@@ -276,7 +272,12 @@ def trace(line, roads, water):
                 span = None
             subway = w["path"] and kind == UNDER and not span
             if kind is not None and any(a <= s <= b for a, b in cfg["over" if kind == OVER else "subways" if subway else "under"]) and not (w["path"] and kind == LEVEL and not w["farm"]):
-                found.append({"s": s, "i": i, "t": t, "way": w, "kind": kind, "span": span, "subway": subway})
+                way = w
+                if kind == WATER and cfg.get("mappedRiverBridges"):
+                    width = river_width(line.cfg["towns"], w["name"], s)
+                    if width is not None:
+                        way = dict(w, half=width / 2)
+                found.append({"s": s, "i": i, "t": t, "way": way, "kind": kind, "span": span, "subway": subway})
     found.sort(key=lambda c: c["s"])
 
     # When a water crossing shares a multi-opening viaduct with a dry bank road underpass (e.g. Canton Viaduct),
@@ -703,9 +704,9 @@ def shape(line, c, ground, kits):
     # Beside a sharp bend a street can lie next to two places of the line: it ends where it goes over from one to the other.
     turns = np.flatnonzero(np.abs(np.diff(at[:, 0])) > 4 * STEP_M)
     first, end = max([first, *(turns[turns < m] + 1)]), min([end, *(turns[turns >= m] + 1)])
-    # If an underpass approach reaches a mapped road bridge (e.g. a river bridge), stop at its bank abutment
-    # so legRoads.ts renders the bridge deck with BRIDGE=128 cleanly over the water.
-    if kind == UNDER:
+    # Leave separate road bridges to legRoads unless a continuous approach
+    # carries the river deck as part of the crossing itself.
+    if kind == UNDER and not span_at(line.cfg["crossings"].get("bridgeApproaches", []), c["s"], 0):
         br_lo = [i + 1 for i in range(first, lo) if c["ways"][i]["bridge"]]
         br_hi = [i for i in range(hi + 1, end - 1) if c["ways"][i]["bridge"]]
         if br_lo:
@@ -989,7 +990,7 @@ def main(name, profile, roads, water, windows=None):
     custom_legs = separate_over_layers(rows, line)
     first, raw, wide = encode(rows, line.cfg["leadM"])
     extra = f"  wideSpans: {json.dumps(wide)},\n" if wide else ""
-    for key in ("aprons", "entrances"):
+    for key in ("aprons", "entrances", "skewPierClearance", "bridgeApproaches"):
         if controls := line.cfg["crossings"].get(key):
             extra += f"  {key}: {json.dumps(controls)},\n"
     credit = f'Rail and ground: {line.cfg["railCredit"]}'

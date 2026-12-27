@@ -1,5 +1,5 @@
 import { BED_LEFT_M, BED_RIGHT_M, crossingAt, crossingSkew, openingOf, PATH_CLS, WATER_DEPTH_M, type Crossing, type TunnelMouth } from '../crossings'
-import { STREET_WALL_FOOT_M, STREET_WALL_FROM_M, emitPortal, levelStreet, streetWall, type StreetRow } from './legRoads'
+import { STREET_WALL_FOOT_M, STREET_WALL_FROM_M, decks, emitPortal, levelStreet, streetWall, type StreetRow } from './legRoads'
 import { EDGE_CONCRETE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, ROAD_LIFT_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
 import type { HighwayFurnitureCollector, HighwayFurnitureSample } from './highwayFurniture'
 
@@ -16,6 +16,7 @@ export interface CrossingPlace {
   /** Metres from the travelled track to the second one on its right. */
   track2: (past: number) => number
   ground: (x: number, z: number) => number
+  river?: (x: number, z: number) => { out: number; y: number } | null
   anchor: { x: number; y: number; z: number }
   /** Water covers lower ground. */
   dryM: number
@@ -319,6 +320,33 @@ function layCrossing(c: ProfiledCrossing, line: readonly Sample[], at: CrossingP
     return { s, along: s.run, halfL: c.halfM, halfR: c.halfM, left, right, crown: 0, deck: null, own, lg, rg }
   })
   if (c.kind !== 'over') {
+    if (c.bridgeApproach && at.river) {
+      // The crossing owns the street through both banks. Use the same
+      // bank heights and freeboard as the other river bridges on this leg.
+      const heights = decks(pts.map((p) => ({ x: p.x + anchor.x, z: p.z + anchor.z })), at.ground, at.river, STEP_M)
+      rows.forEach((r, i) => {
+        const h = heights[i]
+        if (!r || (r.own >= 1 && c.kind !== 'level') || h === null || !Number.isFinite(h)) return
+        r.deck = r.left = r.right = h + lift - anchor.y
+      })
+      // Run the raised deck back onto both banks without moving the rail panels.
+      for (const step of [1, -1]) {
+        let approach = -Infinity, bank = -Infinity
+        for (let i = step > 0 ? 0 : rows.length - 1; i >= 0 && i < rows.length; i += step) {
+          const r = rows[i], prev = rows[i - step]
+          if (!r || (r.own >= 1 && c.kind !== 'level')) approach = -Infinity
+          else if (r.deck !== null) bank = approach = r.deck
+          else if (prev && Number.isFinite(approach)) {
+            approach -= Math.abs(r.along - prev.along) * 0.08
+            // Keep the short link from the crossing panels to the deck
+            // above the old dip into the riverbed.
+            if (r.own >= 1) approach = Math.max(approach, Math.min(bank, r.s.rail + lift))
+            r.left = Math.max(r.left, approach)
+            r.right = Math.max(r.right, approach)
+          }
+        }
+      }
+    }
     const nearest = (run: number) => rows.reduce<PavedRow | null>((m, r) => (r && (!m || Math.abs(r.along - run) < Math.abs(m.along - run)) ? r : m), null)
     const joints = (at.joints ?? []).flatMap(({ run, y }) => { const r = nearest(run); return r && r.own < 1 && Math.abs(r.along - run) < STEP_M ? [{ along: r.along, y: y + lift - anchor.y }] : [] })
     levelStreet(rows, [...rows.flatMap((r) => (r && r.own >= 1 ? [{ along: r.along, y: null }] : [])), ...joints])
@@ -338,7 +366,7 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
   const isPath = c.cls >= PATH_CLS, code = isPath ? SURF_PLAIN : ROAD_MARK_CODE + c.cls
   const plain = (s: Sample) => c.kind === 'level' && s.lat > -6 && s.lat < at.track2(s.past) + 6
   let before: [number, number] | null = null
-  let prevEdge: { lx: number; lz: number; ly: number; lg: number; rx: number; rz: number; ry: number; rg: number; run: number; ownL: number; ownR: number } | null = null
+  let prevEdge: { bridge: boolean; lx: number; lz: number; ly: number; lg: number; rx: number; rz: number; ry: number; rg: number; run: number; ownL: number; ownR: number } | null = null
   const hwSamples: HighwayFurnitureSample[] = []
   const wantHw = Boolean(at.furniture && c.kind === 'over' && (c.cls <= 1 || (c.cls === 5 && c.oneway)))
   for (const r of rows) {
@@ -369,7 +397,12 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
         }
       }
     }
-    if (before && prevEdge && c.kind !== 'over' && !isPath && own < 1 && prevEdge.ownL < 1) for (const k of [0, 1] as const) {
+    if (prevEdge?.bridge && r.deck !== null) {
+      const bottom = r.deck - 0.6, back = prevEdge.ly - 0.6
+      quad(acc, [[prevEdge.lx, back, prevEdge.lz], [prevEdge.rx, back, prevEdge.rz], [s.x - px, bottom, s.z - pz], [s.x + px, bottom, s.z + pz]], [0, -1, 0], SOFFIT, SURF_PLAIN)
+      streetWall(acc, [prevEdge.lx, prevEdge.ly, prevEdge.lz], [s.x + px, left, s.z + pz], back, bottom, prevEdge.run, s.run, s.uz, -s.ux)
+      streetWall(acc, [prevEdge.rx, prevEdge.ry, prevEdge.rz], [s.x - px, right, s.z - pz], back, bottom, prevEdge.run, s.run, -s.uz, s.ux)
+    } else if (before && prevEdge && c.kind !== 'over' && !isPath && own < 1 && prevEdge.ownL < 1) for (const k of [0, 1] as const) {
       const [y0, y1, g0, g1] = k ? [prevEdge.ry, right, prevEdge.rg, rg] : [prevEdge.ly, left, prevEdge.lg, lg], sign = k ? -1 : 1
       if (Math.max(y0 - g0, y1 - g1) - lift < STREET_WALL_FROM_M) continue
       const p = k ? [prevEdge.rx, y0, prevEdge.rz] : [prevEdge.lx, y0, prevEdge.lz], q = k ? [s.x - px, y1, s.z - pz] : [s.x + px, y1, s.z + pz]
@@ -394,7 +427,7 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
       })
     }
     before = pair
-    prevEdge = { lx: s.x + px, lz: s.z + pz, ly: left, lg, rx: s.x - px, rz: s.z - pz, ry: right, rg, run: s.run, ownL: own, ownR: own }
+    prevEdge = { bridge: r.deck !== null, lx: s.x + px, lz: s.z + pz, ly: left, lg, rx: s.x - px, rz: s.z - pz, ry: right, rg, run: s.run, ownL: own, ownR: own }
   }
   if (wantHw && hwSamples.length >= 2) at.furniture!.addRun(hwSamples)
 }
@@ -734,7 +767,15 @@ function buildLineBridge(acc: Acc, c: Crossing, beside: readonly Crossing[], nea
     const seat = Math.min(...ring.map((v) => v.y)) - DECK_BED_M - 0.04
     block(acc, ring, Math.min(baseFoot, seat - 2), seat, abutCol, abutCode)
   }
-  const streets = [c, ...beside].filter((o) => o.kind === 'under').map((o) => ({ at: o.points[o.mid].past - here, half: (o.halfM + 1) * crossingSkew(o) }))
+  const streets = [c, ...beside].filter((o) => o.kind === 'under').map((o) => {
+    const half = (o.halfM + 1) * crossingSkew(o)
+    if (!c.skewPierClearance || o === c) return { at: o.points[o.mid].past - here, half }
+    // A pier follows the main street. A second street can sweep across either
+    // end of the pier even when its centre clears the road at the running rail.
+    const offsets = [left + 0.8, 0, right - 0.8].map((lat) => crossingAt(o, lat).past - crossingAt(c, lat).past)
+    const lo = Math.min(...offsets), hi = Math.max(...offsets)
+    return { at: (lo + hi) / 2, half: half + (hi - lo) / 2 }
+  })
   const count = Math.ceil((b - a) / PIER_PITCH_M) - 1
   for (let k = 1; k <= count; k++) {
     let off = a + ((b - a) * k) / (count + 1)
