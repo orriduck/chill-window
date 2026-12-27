@@ -1,0 +1,616 @@
+{
+ "id": "denver-union",
+ "name": "Denver Union",
+ "generated": "2026-12-27",
+ "point": {
+  "lat": 39.7536475,
+  "lon": -105.0007721
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 19,
+   "candidates": 85,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "ok",
+   "count": 3
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 6
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q3550021",
+  "label": "Union Station",
+  "commonsCategory": "Union Station (Denver)",
+  "image": "Denver union station.jpg",
+  "inception": "1881",
+  "url": "https://www.wikidata.org/wiki/Q3550021",
+  "enwiki": "https://en.wikipedia.org/wiki/Denver_Union_Station"
+ },
+ "photos": [
+  {
+   "title": "Denver union station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Denver_union_station.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Denver_union_station.jpg/960px-Denver_union_station.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2592,
+   "height": 1944,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Darkshark0159 at English Wikipedia",
+   "captured": "21 August ",
+   "shows": "exterior",
+   "description": "Denver Union Station, 7/15/2006, 7:01 am Ski Train to depart soon. Picture I photographed. Public Domain.",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "Denver Union Station Story (44028427210).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Denver_Union_Station_Story_(44028427210).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/Denver_Union_Station_Story_%2844028427210%29.jpg/960px-Denver_Union_Station_Story_%2844028427210%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 7952,
+   "height": 5304,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "Mobilus In Mobili",
+   "captured": "2018-10-30",
+   "shows": "exterior",
+   "description": "Denver Union Station.",
+   "via": "category",
+   "distM": 11
+  },
+  {
+   "title": "2015-10-10 13-36-44 USA Denver P JH - 53384966633.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2015-10-10_13-36-44_USA_Denver_P_JH_-_53384966633.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b2/2015-10-10_13-36-44_USA_Denver_P_JH_-_53384966633.jpg/960px-2015-10-10_13-36-44_USA_Denver_P_JH_-_53384966633.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4288,
+   "height": 2848,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Jan Helebrant",
+   "captured": "2015-10-10",
+   "shows": "exterior",
+   "description": "Denver Union Station, Denver walk author: Jan Helebrant location: Denver, Colorado, United States of America remark: GPS location for rough location only www.ju",
+   "via": "category",
+   "distM": 54
+  },
+  {
+   "title": "Denver Union Station - June 2022 - Sarah Stierch 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Denver_Union_Station_-_June_2022_-_Sarah_Stierch_01.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a4/Denver_Union_Station_-_June_2022_-_Sarah_Stierch_01.jpg/960px-Denver_Union_Station_-_June_2022_-_Sarah_Stierch_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3960,
+   "height": 3015,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "Missvain",
+   "captured": "Taken on 2",
+   "shows": "exterior",
+   "description": "Denver Union Station, Denver, Colorado",
+   "via": "category",
+   "distM": 87
+  },
+  {
+   "title": "Denver Union Station and trainshed, October 2018.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Denver_Union_Station_and_trainshed,_October_2018.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/58/Denver_Union_Station_and_trainshed%2C_October_2018.jpg/960px-Denver_Union_Station_and_trainshed%2C_October_2018.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Charles Fulton",
+   "captured": "2018-10-20",
+   "shows": "exterior",
+   "description": "Trainshed and station in Denver in October 2018",
+   "via": "category",
+   "distM": 90
+  },
+  {
+   "title": "Denver Union Station - June 2022 - Sarah Stierch 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Denver_Union_Station_-_June_2022_-_Sarah_Stierch_02.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/Denver_Union_Station_-_June_2022_-_Sarah_Stierch_02.jpg/960px-Denver_Union_Station_-_June_2022_-_Sarah_Stierch_02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4032,
+   "height": 3024,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "Missvain",
+   "captured": "Taken on 2",
+   "shows": "exterior",
+   "description": "Denver Union Station, Denver, Colorado",
+   "via": "category",
+   "distM": 102
+  },
+  {
+   "title": "DNC Denver 08 (2809667530) (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:DNC_Denver_08_(2809667530)_(2).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/DNC_Denver_08_%282809667530%29_%282%29.jpg/960px-DNC_Denver_08_%282809667530%29_%282%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 3000,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Kelly DeLay",
+   "captured": "2008-08-26",
+   "shows": "rolling-stock",
+   "description": "Democratic National Convention in Denver, CO",
+   "via": "category",
+   "distM": 111
+  },
+  {
+   "title": "Railroad Tracks Denver Union Station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Railroad_Tracks_Denver_Union_Station.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Railroad_Tracks_Denver_Union_Station.jpg/960px-Railroad_Tracks_Denver_Union_Station.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4087,
+   "height": 3232,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Keybarbara",
+   "captured": "2018-09-29",
+   "shows": "street",
+   "description": "A view of Denver's Union Station from the railroad tracks.",
+   "via": "category",
+   "distM": 142
+  },
+  {
+   "title": "US-CO - North America - Road Trip - The West - Rocky Mountains (4891824005).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:US-CO_-_North_America_-_Road_Trip_-_The_West_-_Rocky_Mountains_(4891824005).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/US-CO_-_North_America_-_Road_Trip_-_The_West_-_Rocky_Mountains_%284891824005%29.jpg/960px-US-CO_-_North_America_-_Road_Trip_-_The_West_-_Rocky_Mountains_%284891824005%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4288,
+   "height": 2848,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "CGP Grey",
+   "captured": "2009-08-10",
+   "shows": "street",
+   "description": "north america, road trip, the west, rocky mountains",
+   "via": "category",
+   "distM": 286
+  },
+  {
+   "title": "DISTANT VIEW OF VIADUCT, LOOKING NORTHEAST - Twentieth Street Viaduct, Spans Platte River Valley between Thirty-third Avenue and Blake Street, Denver, Denver County, CO HAER COLO,16-DENV,59-3.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:DISTANT_VIEW_OF_VIADUCT,_LOOKING_NORTHEAST_-_Twentieth_Street_Viaduct,_Spans_Platte_River_Valley_between_Thirty-third_Avenue_and_Blake_Street,_Denver,_Denver_County,_CO_HAER_COLO,16-DENV,59-3.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/DISTANT_VIEW_OF_VIADUCT%2C_LOOKING_NORTHEAST_-_Twentieth_Street_Viaduct%2C_Spans_Platte_River_Valley_between_Thirty-third_Avenue_and_Blake_Street%2C_Denver%2C_Denver_County%2C_CO_HAER_COLO%2C16-DENV%2C59-3.tif/lossy-page1-960px-thumbnail.tif.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5100,
+   "height": 4092,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Related names: Crocker , Herbert Samuel Blodget Construction Company Milwaukee B",
+   "captured": "Documentat",
+   "shows": "street",
+   "via": "category"
+  },
+  {
+   "title": "17th Ave PC230196.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:17th_Ave_PC230196.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/17th_Ave_PC230196.JPG/960px-17th_Ave_PC230196.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3072,
+   "height": 2304,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Chris Light",
+   "captured": "2007-12-23",
+   "shows": "street",
+   "description": "Union Station in Denver is at the end of 17th Street.",
+   "via": "category"
+  },
+  {
+   "title": "16th Street Mall (10094529836).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:16th_Street_Mall_(10094529836).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/16th_Street_Mall_%2810094529836%29.jpg/960px-16th_Street_Mall_%2810094529836%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5026,
+   "height": 2992,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "KimonBerlin",
+   "captured": "2013-09-28",
+   "shows": "street",
+   "description": "16th Street Mall",
+   "via": "category"
+  },
+  {
+   "title": "16th Street Mall (10094580263).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:16th_Street_Mall_(10094580263).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/16th_Street_Mall_%2810094580263%29.jpg/960px-16th_Street_Mall_%2810094580263%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5622,
+   "height": 3260,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "KimonBerlin",
+   "captured": "2013-09-28",
+   "shows": "street",
+   "description": "16th Street Mall",
+   "via": "category"
+  },
+  {
+   "title": "Travel by Train (Unsplash).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Travel_by_Train_(Unsplash).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/Travel_by_Train_%28Unsplash%29.jpg/960px-Travel_by_Train_%28Unsplash%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5785,
+   "height": 3691,
+   "licence": "CC0",
+   "licenceUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+   "open": true,
+   "author": "Andrew Preble apreble",
+   "captured": "2017-01-08",
+   "shows": "rolling-stock",
+   "description": "Andrew Preble 2017",
+   "via": "category"
+  },
+  {
+   "title": "Upstairs Circus (23195883266).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Upstairs_Circus_(23195883266).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/Upstairs_Circus_%2823195883266%29.jpg/960px-Upstairs_Circus_%2823195883266%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4000,
+   "height": 2666,
+   "licence": "CC BY-SA 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/2.0",
+   "open": true,
+   "author": "H. Michael Miley from Schaumburg, USA",
+   "captured": "2015-11-17",
+   "shows": "rolling-stock",
+   "description": "one of the absolute best signs I've ever seen. I just wish I had done it justice with my photo! a href=\" https://upstairscircus.com/ \" rel=\"noreferrer nofollow\"",
+   "via": "subcategory:Union Station (Denver) at night",
+   "distM": 272
+  },
+  {
+   "title": "Under Track tunnel P7230242 Track access.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Under_Track_tunnel_P7230242_Track_access.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Under_Track_tunnel_P7230242_Track_access.JPG/960px-Under_Track_tunnel_P7230242_Track_access.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2048,
+   "height": 1536,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Chris Light",
+   "captured": "2007-07-23",
+   "shows": "platform",
+   "description": "Undertrack walkways move passengers to any one of several train platforms without crossing the tracks themselves. Union Station, Denver.",
+   "via": "subcategory:Interior of Union Station (Denver)"
+  },
+  {
+   "title": "Under Track tunnel PC230166.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Under_Track_tunnel_PC230166.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Under_Track_tunnel_PC230166.JPG/960px-Under_Track_tunnel_PC230166.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3072,
+   "height": 2304,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Chris Light",
+   "captured": "2007-12-23",
+   "shows": "platform",
+   "description": "Undertrack walkways move passengers to any one of several train platforms without crossing the tracks themselves. Union Station, Denver.",
+   "via": "subcategory:Interior of Union Station (Denver)"
+  },
+  {
+   "title": "Denver, Colorado (2025) - 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Denver,_Colorado_(2025)_-_02.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/Denver%2C_Colorado_%282025%29_-_02.jpg/960px-Denver%2C_Colorado_%282025%29_-_02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3024,
+   "height": 4032,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Another Believer",
+   "captured": "2025-12-24",
+   "shows": "interior",
+   "description": "Denver, Colorado (2025)",
+   "via": "subcategory:Interior of Union Station (Denver)"
+  },
+  {
+   "title": "5 Miscellaneous Union Pacific from Roger Puta (27419513820).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:5_Miscellaneous_Union_Pacific_from_Roger_Puta_(27419513820).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/5_Miscellaneous_Union_Pacific_from_Roger_Puta_%2827419513820%29.jpg/960px-5_Miscellaneous_Union_Pacific_from_Roger_Puta_%2827419513820%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1222,
+   "height": 1993,
+   "licence": "Public domain",
+   "open": true,
+   "author": "railfan 44",
+   "captured": "2016-06-15",
+   "shows": "interior",
+   "description": "UP sign for the Portland Rose at Denver Union Station in April 1971.",
+   "via": "subcategory:Interior of Union Station (Denver)"
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": [
+   {
+    "id": "751092",
+    "viewer": "https://kartaview.org/details/2409/397",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMS5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE2LzQvMTgvdGgvMjQwOV8xNmFkYV81NzE1MDkzZjg0MzkyLmpwZWc",
+    "captured": "2016-04-14",
+    "azimuthDeg": "303",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "286425615",
+    "viewer": "https://kartaview.org/details/1266687/0",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlOC5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE4LzcvMTYvdGgvMTI2NjY4N19jZTIwZF8wLmpwZw",
+    "captured": "2018-07-11",
+    "azimuthDeg": "0",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "440540345",
+    "viewer": "https://kartaview.org/details/1564169/1485",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMTEub3BlbnN0cmVldGNhbS5vcmcvZmlsZXMvcGhvdG8vMjAxOS82LzIyL3RoLzE1NjQxNjlfZDEzZGNfMTQ4NS5qcGc",
+    "captured": "2019-06-20",
+    "azimuthDeg": "0",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   }
+  ]
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "UP4014 Big Boy Cab Ride from Greeley CO to Denver with Shots in Cheyenne, 7/17/25",
+   "url": "https://www.youtube.com/watch?v=xBMO4mN4W8E",
+   "channel": "Ethan Whetstone",
+   "length": "25:08",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "20:08",
+     "shows": "arrival: last 5 minutes into the station (inferred from the title)",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=xBMO4mN4W8E&t=1208s"
+    }
+   ]
+  },
+  {
+   "kind": "cab-ride",
+   "title": "Denver Union Station to Winter Park - cab ride",
+   "url": "https://www.youtube.com/watch?v=vKigS3NK7zU",
+   "channel": "Long Boring Videos",
+   "length": "2:19:01",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "departure: platform, station throat and first kilometres (inferred from the title)",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=vKigS3NK7zU&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Denver, Colorado, Walking Tour (Union Station)",
+   "url": "https://www.youtube.com/watch?v=ZAYvMVtvlik",
+   "channel": "Gentle Gypsy",
+   "length": "5:49",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=ZAYvMVtvlik&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Denver Colorado 4K Walking Tour | Downtown, LoDo, Union Station & Golden Triangle #walkingtour",
+   "url": "https://www.youtube.com/watch?v=ELPpu-ULH_A",
+   "channel": "4K City Visuals",
+   "length": "2:53:07",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=ELPpu-ULH_A&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Denver by Drone in 4K",
+   "url": "https://www.youtube.com/watch?v=I_PLLXgma9g",
+   "channel": "Blue Mantle Films",
+   "length": "4:05",
+   "published": "10y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=I_PLLXgma9g&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Denver, Colorado By Night | 4K Drone Footage",
+   "url": "https://www.youtube.com/watch?v=X6b8UM3MJbw",
+   "channel": "TAPP Channel",
+   "length": "4:52",
+   "published": "6y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=X6b8UM3MJbw&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "USGS 3D Elevation Program (lidar point clouds and DEMs)",
+    "url": "https://www.usgs.gov/3d-elevation-program",
+    "licence": "US public domain",
+    "use": "may be used freely",
+    "lod": "lidar point clouds"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "release": "2026-12-16.0",
+    "schemaVersion": "2.1.0",
+    "s3": "s3://overturemaps-us-west-2/release/2026-12-16.0/theme=buildings/type=building/*",
+    "vintage": "2026-12-16 release (OSM edits through 2026-11-28, Microsoft ML Buildings 2026-12-04, Esri Community Maps, USGS 3DEP)",
+    "licence": "ODbL 1.0",
+    "attribution": "Overture Maps Foundation (overturemaps.org, release 2026-12-16.0, ODbL 1.0); © OpenStreetMap contributors (ODbL 1.0); Microsoft ML Buildings (ODbL 1.0); Esri Community Maps contributors (CC BY 4.0); USGS 3DEP (Public Domain)",
+    "use": "may be used offline with ODbL attribution via --buildings-supplement overture; fills gaps where OSM has few buildings and backfills heights onto OSM ways",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "The Story of a Pikes Peaker - Robert Garrison",
+    "url": "https://sketchfab.com/3d-models/none-2525d509b8b4424da77959a23bed2129",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "vibrantnebula",
+    "published": "2017-06-13",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Stegosaurus stenops vs Allosaurus fragilis",
+    "url": "https://sketchfab.com/3d-models/none-800d25faa9514698898dd10fe401bc2c",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "vibrantnebula",
+    "published": "2016-09-08",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Chamberlin Observatory - Denver, Colorado USA",
+    "url": "https://sketchfab.com/3d-models/none-0b51dde4c1f74ffd8d121859275342a4",
+    "licence": "CC Attribution-NonCommercial-ShareAlike",
+    "downloadable": true,
+    "author": "vibrantnebula",
+    "published": "2017-07-02",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Alley wall in Denver",
+    "url": "https://sketchfab.com/3d-models/none-a3f60cc2959f4370837ac5d6ff144a3e",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "Saulius.Zaura",
+    "published": "2024-04-25",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Denver Scan",
+    "url": "https://sketchfab.com/3d-models/none-696ac75593e448378c8ae742b8abc7d7",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "madjin",
+    "published": "2022-12-15",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Best Burger in Denver",
+    "url": "https://sketchfab.com/3d-models/none-c50d90f7834c4725badb7d6c3f8dd52f",
+    "licence": "Standard",
+    "downloadable": false,
+    "author": "Saulius.Zaura",
+    "published": "2024-02-20",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Colorado Convention Center in Denver",
+    "url": "https://sketchfab.com/3d-models/none-15ce3ecdd4ce4d96adc0c162f3c27e5a",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "droneU",
+    "published": "2020-04-10",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Phone Cam Test: Denver Museum",
+    "url": "https://sketchfab.com/3d-models/none-a15813160d854f2984aba9b432faee58",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "diervek",
+    "published": "2018-05-09",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Denver Street Art: RiNo mural",
+    "url": "https://sketchfab.com/3d-models/none-797a83e8d7274a7692e3aadc730847aa",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "vibrantnebula",
+    "published": "2016-09-16",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Denver Union Station",
+    "url": "https://sketchfab.com/3d-models/none-4050a0ff85b54871baf4095308b67838",
+    "licence": "Standard",
+    "downloadable": false,
+    "author": "Macwelshman",
+    "published": "2023-03-09",
+    "kind": "model"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/39.7536475/-105.0007721",
+  "overture": "https://explore.overturemaps.org/#16.5/39.7536475/-105.0007721",
+  "googleEarth3d": "https://earth.google.com/web/@39.7536475,-105.0007721,1580a,1500d,35y,45h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/39.7536475/-105.0007721",
+  "mapillary": "https://www.mapillary.com/app/?lat=39.7536475&lng=-105.0007721&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/39.7536475/-105.0007721",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Denver%20Union%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Denver%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Denver%20Union%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Denver%20Union&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

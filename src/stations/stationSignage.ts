@@ -107,6 +107,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'photo',
     note: 'ÖBB blue board with thin horizontal white divider, centered "Salzburg Hbf." and lower "← Südtiroler Platz" + Bahnsteig 4/5.'
   },
+  'denver-union': {
+    id: 'denver-union',
+    style: 'amtrak-nec',
+    primary: 'Denver, CO',
+    secondary: 'UNION STATION · MILE HIGH CITY (1914)',
+    trackTag: 'TRACK 1 / 2',
+    wayfinding: 'CALIFORNIA ZEPHYR · FORT MORGAN · CHICAGO · SAN FRANCISCO',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Denver_union_station.jpg',
+    verified: 'photo',
+    note: '1914 Gove & Walsh Beaux-Arts Denver Union Station headhouse on Wynkoop St paired with the 2014 SOM swooping white PTFE Train Hall canopy and Amtrak Denver, CO platform signage.'
+  },
   'fort-morgan': {
     id: 'fort-morgan',
     style: 'amtrak-nec',

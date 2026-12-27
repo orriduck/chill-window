@@ -107,6 +107,25 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     landmarks: () => import('./cleveland-erie/landmarks').then((m) => m.LANDMARKS)
   },
   {
+    id: 'denver-union-fort-morgan',
+    from: 'denver-union',
+    to: 'fort-morgan',
+    openSide: 0,
+    leadM: 0,
+    legM: 125564,
+    startLiftM: 1565.3266,
+    loadProfile: () => import('./denver-union-fort-morgan/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    arrive: { surveyM: 125564, fitM: [10000,115000], easeOutM: 0 },
+    scapeToM: 123900,
+    loadScape: () => import('./denver-union-fort-morgan/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),
+    loadCrossings: () => import('./denver-union-fort-morgan/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./denver-union-fort-morgan/rivers').then((m) => m.RIVERS),
+    towns: () => import('./denver-union-fort-morgan/towns').then((m) => m.TOWNS),
+    looks: [[0,"midwest_metro"],[18000,"plains_town"]],
+    roads: () => import('./denver-union-fort-morgan/roads').then((m) => m.ROADS),
+    landmarks: () => import('./denver-union-fort-morgan/landmarks').then((m) => m.LANDMARKS)
+  },
+  {
     id: 'erie-buffalo',
     from: 'erie',
     to: 'buffalo-depew',

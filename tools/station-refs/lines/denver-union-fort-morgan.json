@@ -1,0 +1,111 @@
+{
+  "from": "denver-union",
+  "to": "fort-morgan",
+  "legM": 125564,
+  "startLiftM": 1565.3266,
+  "epsg": 32613,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "denver-union",
+    "source": "terrarium",
+    "maxGrade": 10,
+    "via": [
+      [39.765012, -104.992649],
+      [39.776524, -104.979521],
+      [39.796357, -104.953420],
+      [39.802730, -104.945045],
+      [39.855749, -104.883010],
+      [39.903284, -104.827813],
+      [39.951087, -104.772792],
+      [39.996272, -104.715804],
+      [40.048906, -104.666012],
+      [40.097915, -104.606757],
+      [40.103191, -104.530697],
+      [40.139764, -104.461663],
+      [40.166671, -104.396260],
+      [40.169765, -104.310914],
+      [40.172807, -104.225178],
+      [40.197840, -104.149898],
+      [40.229804, -104.078863],
+      [40.248099, -104.000413],
+      [40.242377, -103.918014],
+      [40.245889, -103.829776],
+      [40.2469463, -103.8028561]
+    ]
+  },
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "OpenStreetMap California Zephyr / BNSF Brush Subdivision (Denver Union Station to Fort Morgan via South Platte River, Globeville, Commerce City, Barr Lake, Hudson, Keenesburg, Roggen & Wiggins)",
+    "reachM": 125564,
+    "kitCoverM": 0,
+    "kitEndCoverM": 800,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 250
+  },
+  "arrive": {
+    "surveyM": 125564,
+    "fitM": [10000, 115000],
+    "easeOutM": 0
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 1600,
+    "toM": 123964,
+    "box": [495714, 4396681, 607135, 4461804],
+    "stepM": 100
+  },
+  "towns": {
+    "fromM": 2000,
+    "toM": 123564,
+    "farLeftM": 850,
+    "farRightM": 850,
+    "buildingTags": true,
+    "looks": [[0, "midwest_metro"], [18000, "plains_town"]],
+    "riversFromM": 2000,
+    "riversToM": 123564,
+    "rivers": {
+      "South Platte River": 48.0,
+      "Sand Creek": 26.0,
+      "Cherry Creek": 18.0,
+      "Clear Creek": 22.0,
+      "First Creek": 14.0,
+      "Second Creek": 12.0,
+      "Third Creek": 12.0,
+      "Box Elder Creek": 18.0,
+      "Lost Creek": 16.0,
+      "Kiowa Creek": 24.0,
+      "Bijou Creek": 32.0,
+      "Burlington Canal": 12.0,
+      "O'Brian Canal": 10.0,
+      "High Line Canal": 10.0,
+      "Fort Morgan Canal": 10.0,
+      "Riverside Canal": 10.0
+    }
+  },
+  "crossings": {
+    "source": "terrarium",
+    "groundCredit": "AWS Terrain Tiles, relative relief only",
+    "over": [[2000, 123564]],
+    "under": [[2000, 125314]],
+    "underM": { "street": 4.8, "lane": 4.2, "path": 3.0, "water": 3.5 },
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trimLevelBridges": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 2000,
+    "toM": 123564,
+    "widths": "mapped",
+    "skipDriveways": true,
+    "skipDeadEndService": true,
+    "reachM": [[0, 500], [123564, 500]]
+  }
+}

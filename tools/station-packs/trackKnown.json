@@ -4,6 +4,7 @@
   "basel-sbb": [["hole",313,-87],["hole",563,-98]],
   "belgrade-centar": [["hole",-333,-17],["hole",168,-9],["hole",210,-48]],
   "chicago-union": [["step",1975,113],["hole",1037,79]],
+  "denver-union": [["step",1296,349]],
   "edirne": [["hole",-368,-21]],
   "eskisehir": [["hole",-342,-12]],
   "galesburg": [["step",1096,11],["step",1107,-12]],

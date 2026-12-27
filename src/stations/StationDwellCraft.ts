@@ -485,7 +485,7 @@ export function resolvePlatformPidSpec(desc: StationDescriptor, localSolarTime =
     const isPenn = desc.stationId === 'new-york-penn'
     const isDowneaster = desc.stationId === 'portland-me' || desc.stationId === 'freeport' || desc.stationId === 'brunswick' || desc.stationId === 'waterville-me' || desc.stationId === 'jackman-me'
     const isNec = isBoston || isPenn || desc.stationId === 'providence' || desc.stationId === 'new-haven-union'
-    const isZephyr = desc.stationId === 'galesburg' || desc.stationId === 'osceola' || desc.stationId === 'omaha' || desc.stationId === 'lincoln-ne' || desc.stationId === 'hastings-ne' || desc.stationId === 'mccook' || desc.stationId === 'fort-morgan'
+    const isZephyr = desc.stationId === 'denver-union' || desc.stationId === 'galesburg' || desc.stationId === 'osceola' || desc.stationId === 'omaha' || desc.stationId === 'lincoln-ne' || desc.stationId === 'hastings-ne' || desc.stationId === 'mccook' || desc.stationId === 'fort-morgan'
     const isLakeShoreOnly = desc.stationId === 'chicago-union' || desc.stationId === 'south-bend' || desc.stationId === 'toledo' || desc.stationId === 'cleveland' || desc.stationId === 'erie'
     const isMta = desc.stationId === 'poughkeepsie' || desc.stationId === 'new-haven-union'
     const trackLabel = isBoston ? 'Track 4' : isPenn ? 'Track 9' : 'Track 1'
