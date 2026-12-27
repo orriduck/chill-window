@@ -993,6 +993,7 @@ export async function verifyPass1({
   station = null,
   strict = false,
   suspectsJson = null,
+  suspectsRows = null,
   skipSuspects = false
 } = {}) {
   if (!leg && !station) {
@@ -1106,7 +1107,10 @@ export async function verifyPass1({
   const highwayWindows = mergeHighwayCrossingWindows(highwayCrossings, { legKm: legKm ?? undefined })
   if (leg) {
     const landmarks = readLandmarksStatic(root, leg)
-    if (skipSuspects) {
+    if (suspectsRows !== null) {
+      if (!Array.isArray(suspectsRows)) throw new Error('suspectsRows must be the full-leg rows array')
+      suspectsResult = aggregateSuspectWindows({ suspects: suspectsRows, legKm: legKm ?? 0, landmarks, highwayWindows })
+    } else if (skipSuspects) {
       suspectsResult = {
         status: 'WARN',
         failures: [],

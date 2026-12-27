@@ -120,7 +120,9 @@ node tools/station-refs/suspects.mjs --line boston-south --at 48.66,0 --open 1  
 
 ### Compare before and after
 
-`node tools/station-refs/runLeg.mjs <west>-<east> --base origin/main` measures both commits with the checks of your branch, grades each row and lists what is new and what is gone. The table goes in the PR text. Fix each new P0 and P1, or give it a verdict.
+`node tools/station-refs/runLeg.mjs <west>-<east> --base origin/main` measures both commits with the checks of your branch. It matches each place once and lists added, gone and worsened rows (a worse tier or larger original size). `diff.json` also includes `fresh`, the union of added and worsened current rows. The table goes in the PR text. Current P0/P1 rows always block, including unchanged baseline rows and unresolved **needs-review** rows; any worsened row also blocks, even within P2. A likely false positive retains its measured severity and a review reason; the tool does not treat it as a visual verdict or automatically waive it.
+
+Pass-1 always runs with `strict: true`. One full-leg scan supplies the departure/arrival 5 km, landmark ±1 km and highway ±0.5 km windows, including empty windows. `--from`/`--to` only limits the comparison table and `faults.json`; full-leg checks and current P0/P1 blockers remain in force. `full-leg-faults.json` and `pass1.json` retain the complete rows and window breakdown outside the repository.
 
 - The same code gives the same list each time, so a difference comes from your change. A new row with a size just over its limit (a street that hangs 1.2 m, land 0.1 m over a street) was often there before, just under the limit. Look at it, then say so.
 - A line that was traced again has other kilometres: all its rows look new. Compare the counts and the worst 20 there.
