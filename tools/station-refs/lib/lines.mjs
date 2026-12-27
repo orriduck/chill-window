@@ -58,7 +58,8 @@ export function linesIndex() {
     if (c.towns?.looks) row.push(`looks: ${JSON.stringify(c.towns.looks)}`)
     if (has('roads')) {
       const limit = c.roads?.matchBridgeApproachesM
-      const data = limit ? `({ ...m.ROADS, matchBridgeApproachesM: ${limit} })` : 'm.ROADS'
+      const extras = [...(limit ? [`matchBridgeApproachesM: ${limit}`] : []), ...(c.roads?.wallColours ? [`wallColours: ${JSON.stringify(c.roads.wallColours)}`] : [])]
+      const data = extras.length ? `({ ...m.ROADS, ${extras.join(', ')} })` : 'm.ROADS'
       row.push(`roads: () => import('./${id}/roads').then((m) => ${data})`)
     }
     if (has('landmarks')) row.push(`landmarks: () => import('./${id}/landmarks').then((m) => m.LANDMARKS)`)

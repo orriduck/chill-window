@@ -8,6 +8,7 @@
  * looked up in the extracts of the cache. Steps: crossings, roads, towns (these three without --steps), scape, trackside, ground. `scape` is for a leg without tidal
  * water, `trackside` and `ground` for a leg with that block (`openGround`) in its settings. --keep takes the map files of the last run.
  * --pin adds the ground tiles that a longer `openGround` needs to the list of its source. Needs osmium and uv.
+ * --service-only with --steps roads refreshes class-9 service streets while preserving every other road and level crossing.
  */
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
@@ -43,6 +44,7 @@ const option = (name, or) => { const i = args.indexOf(`--${name}`); return i < 0
 const steps = option('steps', 'crossings,roads,towns').split(','), profile = option('profile'), region = option('extract')
 const settings = resolve(ROOT, `tools/station-refs/lines/${line}.json`)
 if (!line || line.startsWith('--') || !existsSync(settings) || !profile || !region || steps.some((s) => !ALL.includes(s))) throw new Error(`usage: rebakeLeg.mjs LINE --profile FILE --extract FILE [--steps ${ALL.join(',')}] [--keep] [--pin]`)
+if (args.includes('--service-only') && (steps.length !== 1 || steps[0] !== 'roads')) throw new Error('--service-only requires --steps roads')
 const config = JSON.parse(readFileSync(settings, 'utf8')), dir = resolve(CACHE, 'legs', line), rail = resolve(profile)
 const extract = [region, resolve(CACHE, 'extracts', region)].find((f) => existsSync(f))
 if (!extract || !existsSync(rail)) throw new Error(`Not found: ${extract ? rail : region}`)
@@ -81,7 +83,7 @@ if (missing.length) {
 // legroads.py leaves out what crossings.ts holds, so the crossings come first.
 if (steps.includes('crossings')) await python('crossings', 'legcrossings.py', file('roads'), file('water'))
 // legtowns.py keeps the houses off the streets of roads.ts.
-const roads = steps.includes('roads') ? python('roads', 'legroads.py', file('roads')) : null
+const roads = steps.includes('roads') ? python('roads', 'legroads.py', file('roads'), ...(args.includes('--service-only') ? ['service'] : [])) : null
 await Promise.all([
   roads,
   steps.includes('towns') && Promise.resolve(roads).then(() => python('towns', 'legtowns.py', file('buildings'), ...(config.towns?.rivers ? [file('rivers')] : []))),

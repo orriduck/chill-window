@@ -22,6 +22,7 @@ export interface RoadData {
   exits?: readonly (readonly [number, number, string, string, string, number])[]
   /** Maximum length of an unsized bridge-to-fork connector in this bake. */
   matchBridgeApproachesM?: number
+  wallColours?: readonly (readonly [fromM: number, toM: number, colour: number])[]
 }
 
 export interface NoiseWall { highM: number; points: [past: number, lateralM: number][]; from: number }
@@ -35,6 +36,7 @@ export interface TownRoad {
   bridgeApproachM?: number
   /** True when the OSM way is tagged `bridge=yes` / `viaduct`. */
   bridge?: boolean
+  wallColour?: number
   halfM: number
   /** Metres along the line and metres right of it. */
   points: [past: number, lateralM: number][]
@@ -73,6 +75,8 @@ export function decodeRoads(d: RoadData, toGame: (dataM: number) => number = (m)
     const pasts = points.map((p) => p[0])
     roads.push({ cls, oneway, junction, bridge, halfM: own || ROAD_HALF_WIDTH_M[cls], points, from: Math.min(...pasts), to: Math.max(...pasts) })
     if (d.matchBridgeApproachesM && junction && !oneway && !bridge && own) roads[roads.length - 1].bridgeApproachM = d.matchBridgeApproachesM
+    const wallColour = d.wallColours?.find(([from, to]) => points.every(([past]) => past >= toGame(from) && past <= toGame(to)))?.[2]
+    if (wallColour !== undefined) roads[roads.length - 1].wallColour = wallColour
   }
   roads.sort((a, c) => a.from - c.from)
   return { roads, longestM: roads.reduce((m, r) => Math.max(m, r.to - r.from), 0), levels: d.levelM?.map(toGame),
@@ -1109,8 +1113,8 @@ export function levelStreet(rows: readonly (StreetRow | null)[], joints: readonl
 }
 
 /** The wall under the edge of a street that stands off the land, in the masonry of the kit streets. */
-export function streetWall(acc: Acc, a: readonly number[], b: readonly number[], footA: number, footB: number, alongA: number, alongB: number, ox: number, oz: number): void {
-  const colour = rgb(STREET_WALL_COLOUR), feet = [Math.min(a[1], footA), Math.min(b[1], footB)]
+export function streetWall(acc: Acc, a: readonly number[], b: readonly number[], footA: number, footB: number, alongA: number, alongB: number, ox: number, oz: number, wallColour = STREET_WALL_COLOUR): void {
+  const colour = rgb(wallColour), feet = [Math.min(a[1], footA), Math.min(b[1], footB)]
   const v = ([[a, a[1], 0], [b, b[1], 1], [b, feet[1], 1], [a, feet[0], 0]] as const).map(([p, y, end]) => pushVert(acc, p[0], y, p[2], ox, 0, oz, colour, EDGE_STONE_CODE, end ? alongB : alongA, y - feet[end]))
   orientTri(acc, v[0], v[1], v[2], [ox, 0, oz])
   orientTri(acc, v[0], v[2], v[3], [ox, 0, oz])
@@ -1372,7 +1376,7 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
         const [y0, y1] = k === 0 ? [prev.left, s.left] : [prev.right, s.right], sign = k === 0 ? 1 : -1
         if (Math.max(y0 - prev.feet[k], y1 - s.feet[k]) < STREET_WALL_FROM_M) continue
         const at = (v: number) => acc.pos.slice(3 * v, 3 * v + 3)
-        streetWall(acc, at(before[k]), at(pair[k]), prev.feet[k] - STREET_WALL_FOOT_M - anchor.y, s.feet[k] - STREET_WALL_FOOT_M - anchor.y, prev.along, s.along, s.lx * sign, s.lz * sign)
+        streetWall(acc, at(before[k]), at(pair[k]), prev.feet[k] - STREET_WALL_FOOT_M - anchor.y, s.feet[k] - STREET_WALL_FOOT_M - anchor.y, prev.along, s.along, s.lx * sign, s.lz * sign, road.wallColour)
       }
       if (s.elevated || prev.elevated) {
         deckSoffit(acc, before[0], before[1], pair[1], pair[0])
@@ -1542,7 +1546,8 @@ function emitApronPolygon(
   fixedY?: number | null,
   skipCrown = false,
   armEntries?: readonly { x: number; z: number; dx: number; dz: number }[],
-  fillM = BRIDGE_DRY_ELEV_MIN_M
+  fillM = BRIDGE_DRY_ELEV_MIN_M,
+  wallColour = STREET_WALL_COLOUR
 ): void {
   if (hull.length < 3) return
   let cx = 0, cz = 0
@@ -1600,7 +1605,7 @@ function emitApronPolygon(
         if (Math.max(ys[i] - gA, ys[j] - gB) < STREET_WALL_FROM_M) { alongAccum += edgeLen; continue }
         const pA = [a.x - anchor.x, ys[i] + lift - anchor.y, a.z - anchor.z] as const
         const pB = [b.x - anchor.x, ys[j] + lift - anchor.y, b.z - anchor.z] as const
-        streetWall(acc, pA, pB, gA - STREET_WALL_FOOT_M - anchor.y, gB - STREET_WALL_FOOT_M - anchor.y, alongAccum, alongAccum + edgeLen, ox, oz)
+        streetWall(acc, pA, pB, gA - STREET_WALL_FOOT_M - anchor.y, gB - STREET_WALL_FOOT_M - anchor.y, alongAccum, alongAccum + edgeLen, ox, oz, wallColour)
         alongAccum += edgeLen
       }
     }
@@ -1925,7 +1930,7 @@ export function buildTownRoadJunctions(
       })
       const isAbutmentSeam = collinearSeam && c.arms.some((a) => !a.road.bridge) && !onRetainedSlope
       const armEntries = c.arms.map((a) => ({ x: a.pts[0].x, z: a.pts[0].z, dx: a.dx, dz: a.dz }))
-      emitApronPolygon(acc, hull, minCls, maxHalf, collinearSeam ? -0.025 : -0.005, ground, anchor, dryM, isAbutmentSeam ? null : clusterDeckY, collinearSeam, armEntries, layout?.junctionFillM(c.arms))
+      emitApronPolygon(acc, hull, minCls, maxHalf, collinearSeam ? -0.025 : -0.005, ground, anchor, dryM, isAbutmentSeam ? null : clusterDeckY, collinearSeam, armEntries, layout?.junctionFillM(c.arms), c.arms.find((a) => a.road.wallColour !== undefined)?.road.wallColour)
     }
   }
 

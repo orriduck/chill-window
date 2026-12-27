@@ -370,7 +370,7 @@ def main(name, profile, roads, windows=None):
         seen.add(ident)
         ways.append({"cls": cls, "track": track, "oneway": soft if cls == TRACK else tags.get("oneway") in ("yes", "1") or tags["highway"].startswith("motorway"),
                      "own": width_of(tags, cls, separated_motorway) if cfg.get("widths") == "mapped" else None, "bare": tags.get("lane_markings") == "no", "bridge": tags.get("bridge", "no") != "no", "tunnel": gallery or tags.get("tunnel", "no") != "no",
-                     "high": tags["highway"].startswith(("motorway", "trunk")), "ll": c, "p": np.column_stack([x, y])})
+                     "high": tags["highway"].startswith(("motorway", "trunk")), "name": tags.get("name"), "ll": c, "p": np.column_stack([x, y])})
         ways[-1]["unsized"] = not tags.get("width") and not tags.get("lanes")
         # Some MassGIS widths describe both carriageways on each one-way way.
         if ways[-1]["oneway"] and tags.get("name") in cfg.get("dividedWidths", {}):
@@ -407,7 +407,9 @@ def main(name, profile, roads, windows=None):
                         w["own"] = span["own"]
                         bridge_forks.add(key(w["ll"][-1 - end]))
     if cfg.get("skipDeadEndService"):
-        ways = [w for w in ways if w["cls"] != SERVICE or (arms[key(w["ll"][0])] > 1 and arms[key(w["ll"][-1])] > 1)]
+        ways = [w for w in ways if w["cls"] != SERVICE or
+                (cfg.get("keepNamedService") and (w["name"] or w["bridge"])) or
+                (arms[key(w["ll"][0])] > 1 and arms[key(w["ll"][-1])] > 1)]
 
     def place(p):
         k = [int(np.hypot(le - p[0][0], ln - p[0][1]).argmin())]

@@ -1,5 +1,13 @@
 import { expect, it } from 'vitest'
-import { applyTrackside, groundOfLine } from '../../world/stations/trackside'
+import { applyTrackside, groundOfLine, tracksideHeight } from '../../world/stations/trackside'
+
+it('keeps centimetre-scale height changes on a surveyed cliff instead of metre-high bands', () => {
+  const bytes = new Uint8Array(16), view = new DataView(bytes.buffer)
+  for (let i = 0; i < 8; i++) view.setInt16(i * 2, i < 4 ? 1601 : 1602, true)
+  const strip = groundOfLine({ startM: 0, stepM: 5, offsets: [18, 40], unitsM: [0.15, 0.15], curve: 64, heightUnitM: 0.05, h: btoa(String.fromCharCode(...bytes)) })
+  expect(tracksideHeight(strip, 0, 30)).toBeCloseTo(80.05, 5)
+  expect(tracksideHeight(strip, 2.5, 30)).toBeCloseTo(80.075, 5)
+})
 
 it('uses each measured ground window and leaves the unmeasured land between them alone', () => {
   const data = {

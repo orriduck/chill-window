@@ -52,7 +52,8 @@ def merge_windows(before, after, windows):
 
 
 def merge_road_windows(before, after, windows):
-    ranges = [tuple(map(float, part.split(":"))) for part in windows.split(",")]
+    service_only = windows == "service"
+    ranges = [] if service_only else [tuple(map(float, part.split(":"))) for part in windows.split(",")]
     selected = lambda a, b: any(a <= hi and b >= lo for lo, hi in ranges)
 
     def records(text):
@@ -76,7 +77,8 @@ def merge_road_windows(before, after, windows):
     new_unit, new = records(after)
     if unit != new_unit:
         raise ValueError("A window rebake cannot change the road encoding scale")
-    rows = sorted([r for r in old if not selected(r[1], r[2])] + [r for r in new if selected(r[1], r[2])], key=lambda r: r[0])
+    chosen = lambda r: r[4][0] & 15 == 9 if service_only else selected(r[1], r[2])
+    rows = sorted([r for r in old if not chosen(r)] + [r for r in new if chosen(r)], key=lambda r: r[0])
     first = last = rows[0][0]
     raw = bytearray()
     for start, _, _, width, data in rows:
@@ -88,7 +90,7 @@ def merge_road_windows(before, after, windows):
     result = re.sub(r"data: '[^']+'", f"data: '{base64.b64encode(raw).decode()}'", result)
     pattern = r"levelM: (\[[^\n]*\])"
     old_levels, new_levels = (json.loads(re.search(pattern, text)[1]) for text in (before, after))
-    levels = sorted([m for m in old_levels if not selected(m, m)] + [m for m in new_levels if selected(m, m)])
+    levels = old_levels if service_only else sorted([m for m in old_levels if not selected(m, m)] + [m for m in new_levels if selected(m, m)])
     if levels != old_levels:
         result = re.sub(pattern, lambda _: f"levelM: {json.dumps(levels)}", result)
     return result

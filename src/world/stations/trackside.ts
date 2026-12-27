@@ -81,8 +81,13 @@ export function tracksideFromJson(json: TracksideJson & { h: string }): Tracksid
 const GROUND_FADE_M = 200
 const GROUND_SIDE_FADE_M = 120
 
-/** The strip of an open line (`ground` of its data): the units grow with the distance from the line, and by `curve` with the height, so that a mountain side fits in a byte. */
-export function groundOfLine(g: { startM: number; stepM: number; offsets: readonly number[]; unitsM: readonly number[]; curve: number; h: string; windows?: readonly GroundWindow[] }): Trackside {
+/** Open-line ground: fine signed 16-bit samples when requested, otherwise the compact curved byte encoding. */
+export function groundOfLine(g: { startM: number; stepM: number; offsets: readonly number[]; unitsM: readonly number[]; curve: number; h: string; heightUnitM?: number; windows?: readonly GroundWindow[] }): Trackside {
+  if (g.heightUnitM !== undefined) {
+    const bytes = Uint8Array.from(atob(g.h), (c) => c.charCodeAt(0)), view = new DataView(bytes.buffer)
+    const h = Int16Array.from({ length: bytes.length / 2 }, (_, i) => view.getInt16(i * 2, true))
+    return { startM: g.startM, stepM: g.stepM, offsets: [...g.offsets], unitM: g.heightUnitM, fadeM: GROUND_FADE_M, sideFadeM: GROUND_SIDE_FADE_M, windows: g.windows, h, rows: h.length / (2 * g.offsets.length) }
+  }
   const codes = Int8Array.from(atob(g.h), (c) => c.charCodeAt(0)), n = g.offsets.length
   return { startM: g.startM, stepM: g.stepM, offsets: [...g.offsets], unitM: 0.01, fadeM: GROUND_FADE_M, sideFadeM: GROUND_SIDE_FADE_M, windows: g.windows, h: Int16Array.from(codes, (v, i) => Math.round(v * (1 + Math.abs(v) / g.curve) * g.unitsM[i % n] * 100)), rows: codes.length / (2 * n) }
 }
