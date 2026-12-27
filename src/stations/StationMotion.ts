@@ -21,6 +21,12 @@ import {
 } from '../world/WorldSpline'
 import { headingFrom } from '../world/openStations'
 import { terminusDepartureS, terminusFoldForStop, terminusFoldNear } from '../world/terminus'
+import {
+  DEFAULT_BORDER_TARGET_KMH,
+  createBorderCrossingSample,
+  sampleBorderCrossingAtS,
+  type BorderCrossingPhase
+} from '../world/borderCrossing'
 
 export const DEFAULT_CRUISE_KMH = 192
 export const MIN_CRUISE_KMH = 60
@@ -60,6 +66,10 @@ export interface StationMotionSnapshot {
   gradePct: number
   /** Track-aware target speed envelope (km/h) accounting for curves, viaducts & tunnels */
   effectiveTargetKmh: number
+  /** True while coasting through a border neutral section (VCB open: tractionEffort === 0) */
+  inNeutralSection: boolean
+  /** Border crossing power factor (`1` normal, `0` inside neutral section) */
+  borderPowerFactor: number
   phase: StationPhase
   hold: boolean
   dwellRemainingSec: number
@@ -116,6 +126,8 @@ export class StationMotion {
   public dragDecelMps2 = 0
   public gradePct = 0
   public effectiveTargetKmh = DEFAULT_CRUISE_KMH
+  public inNeutralSection = false
+  public borderPowerFactor = 1
   public phase: StationPhase = 'cruising'
   public hold = false
   public dwellRemainingSec = 0
@@ -134,6 +146,7 @@ export class StationMotion {
   public backM = 0
   private departedFromS: number | null = null
   private readonly localStations = new Map<number, StationDescriptor>()
+  private readonly borderScratch = createBorderCrossingSample()
 
   public startBoston(saved?: BostonProgress): void {
     this.bostonDeparture = true
@@ -259,10 +272,18 @@ export class StationMotion {
     tunnelFactor: number
     viaductFactor: number
     localTargetKmh: number
+    borderPhase: BorderCrossingPhase
+    inNeutralSection: boolean
+    borderPowerFactor: number
+    borderTargetKmh: number
   } {
     if (this.bostonDeparture) return {
       grade: 0, tunnelFactor: bostonTunnel(atS), viaductFactor: 0,
-      localTargetKmh: this.departureLimitKmh(atS)
+      localTargetKmh: this.departureLimitKmh(atS),
+      borderPhase: 'none',
+      inNeutralSection: false,
+      borderPowerFactor: 1,
+      borderTargetKmh: DEFAULT_BORDER_TARGET_KMH
     }
     const yPrev = evaluateElevation(Math.max(0, atS - 8))
     const yNext = evaluateElevation(atS + 8)
@@ -312,10 +333,27 @@ export class StationMotion {
     )
 
     const south = atS % GLOBAL_LOOP_LENGTH_M
-    if (south <= SOUTH_S && south > SOUTH_S - 2_000) {
-      return { grade, tunnelFactor, viaductFactor, localTargetKmh: Math.min(localTargetKmh, bostonLimit(south)) }
+    let cappedTargetKmh =
+      south <= SOUTH_S && south > SOUTH_S - 2_000
+        ? Math.min(localTargetKmh, bostonLimit(south))
+        : localTargetKmh
+
+    // Apply border crossing speed cap (40–50 km/h, default 45) AFTER the MIN_CRUISE_KMH (60) clamp.
+    const border = sampleBorderCrossingAtS(atS, this.heading, this.borderScratch)
+    if (border.speedCapKmh < cappedTargetKmh) {
+      cappedTargetKmh = border.speedCapKmh
     }
-    return { grade, tunnelFactor, viaductFactor, localTargetKmh }
+
+    return {
+      grade,
+      tunnelFactor,
+      viaductFactor,
+      localTargetKmh: cappedTargetKmh,
+      borderPhase: border.phase,
+      inNeutralSection: border.inNeutralSection,
+      borderPowerFactor: border.powerFactor,
+      borderTargetKmh: border.crossing?.targetSpeedKmh ?? DEFAULT_BORDER_TARGET_KMH
+    }
   }
 
   private refreshTrackTelemetry(): void {
@@ -323,6 +361,20 @@ export class StationMotion {
     this.gradePct = ctx.grade * 100
     this.dragDecelMps2 = computeDavisDragMps2(this.speedMs, ctx.tunnelFactor)
     this.effectiveTargetKmh = ctx.localTargetKmh
+    this.inNeutralSection = this.phase === 'dwelling' ? false : ctx.inNeutralSection
+    this.borderPowerFactor = this.phase === 'dwelling' ? 1 : ctx.borderPowerFactor
+  }
+
+  /** Refresh track telemetry & border neutral state after an O(1) background fast-forward jump. */
+  public syncAfterFastForward(): void {
+    this.refreshTrackTelemetry()
+    if (this.inNeutralSection) {
+      this.isCoasting = true
+      this.tractionEffort = 0
+      this.speedMs = Math.min(this.speedMs, this.effectiveTargetKmh / 3.6)
+    } else if (this.phase === 'cruising') {
+      this.speedMs = Math.min(this.speedMs, this.effectiveTargetKmh / 3.6)
+    }
   }
 
   public getNextStation(): StationDescriptor {
@@ -469,8 +521,8 @@ export class StationMotion {
     const ctx = this.sampleTrackContext(this.s)
     this.speedMs = Math.min(this.targetCruiseKmh, ctx.localTargetKmh) / 3.6
     this.accelerationMs2 = 0
-    this.tractionEffort = 0.25
-    this.isCoasting = false
+    this.tractionEffort = ctx.inNeutralSection ? 0 : 0.25
+    this.isCoasting = ctx.inNeutralSection
     this.phase = 'cruising'
     this.hold = false
     this.dwellRemainingSec = 0
@@ -523,6 +575,8 @@ export class StationMotion {
     this.gradePct = ctx.grade * 100
     this.dragDecelMps2 = dragMps2
     this.effectiveTargetKmh = ctx.localTargetKmh
+    this.inNeutralSection = this.phase === 'dwelling' ? false : ctx.inNeutralSection
+    this.borderPowerFactor = this.phase === 'dwelling' ? 1 : ctx.borderPowerFactor
 
     if (this.phase === 'dwelling') {
       this.s = nextSt.stopS
@@ -531,6 +585,8 @@ export class StationMotion {
       this.tractionEffort = 0
       this.isCoasting = false
       this.dragDecelMps2 = 0
+      this.inNeutralSection = false
+      this.borderPowerFactor = 1
       this.dwellElapsedSec += dt
 
       if (this.atServiceEnd()) this.hold = true
@@ -599,45 +655,69 @@ export class StationMotion {
     }
 
     if (this.phase === 'cruising') {
-      // Authentic power -> coast -> re-power high-speed cruising cycle!
-      const upperCoastMs = localTargetMs - 0.18
-      const coastBandKmh = ctx.grade > 0.005 ? 10.5 : 14.5
-      const lowerCoastMs = Math.max(MIN_CRUISE_KMH / 3.6, localTargetMs - coastBandKmh / 3.6)
-
-      if (!this.isCoasting && this.speedMs >= upperCoastMs) {
+      if (ctx.inNeutralSection) {
+        // VCB open inside border neutral section: zero traction pull, zero regen backfeed, pure Davis drag + grade coast.
         this.isCoasting = true
-      } else if (this.isCoasting && this.speedMs <= lowerCoastMs) {
-        this.isCoasting = false
-      }
-
-      const maxTraction = computeMaxTractionAccelMps2(this.speedMs)
-      const maxRegenDecel = 0.82
-
-      if (this.isCoasting) {
-        // Pure coasting under Davis aero/rolling drag + grade; gently feather regen brake ONLY if overspeeding a curve/tunnel!
-        const overspeedMs = this.speedMs - (localTargetMs + 2.4 / 3.6)
-        const desiredEffort =
-          overspeedMs > 0 ? -clamp(0.10 + overspeedMs * 0.075, 0.10, 0.42) : 0
-        const effort = this.slewEffort(desiredEffort, dt, 0.78)
-        const driveAccel = effort >= 0 ? effort * maxTraction : effort * maxRegenDecel
-        const netAccel = driveAccel - dragMps2 - gradeMps2
+        this.tractionEffort = 0
+        const netAccel = -dragMps2 - gradeMps2
         this.speedMs = Math.max(4.0, this.speedMs + netAccel * dt)
       } else {
-        const deficitMs = localTargetMs - this.speedMs
-        if (deficitMs < -2.4 / 3.6) {
-          // Entered a lower-speed curve, viaduct or tunnel: ease into coast / light regen trim
+        // Authentic power -> coast -> re-power high-speed cruising cycle!
+        const inBorderApproach = ctx.borderPhase === 'approach'
+        const upperCoastMs = localTargetMs - 0.18
+        const coastBandKmh = inBorderApproach ? 3.0 : (ctx.grade > 0.005 ? 10.5 : 14.5)
+        const coastFloorMs = inBorderApproach
+          ? Math.max(4.0, (ctx.borderTargetKmh - 3.0) / 3.6)
+          : MIN_CRUISE_KMH / 3.6
+        const lowerCoastMs = Math.max(coastFloorMs, localTargetMs - coastBandKmh / 3.6)
+
+        if (!this.isCoasting && this.speedMs >= upperCoastMs) {
           this.isCoasting = true
-          const desiredEffort = -clamp(0.12 + (-deficitMs) * 0.065, 0.12, 0.45)
-          const effort = this.slewEffort(desiredEffort, dt, 0.72)
-          const netAccel = effort * maxRegenDecel - dragMps2 - gradeMps2
+        } else if (this.isCoasting && this.speedMs <= lowerCoastMs) {
+          this.isCoasting = false
+        }
+
+        const maxTraction = computeMaxTractionAccelMps2(this.speedMs)
+        const maxRegenDecel = inBorderApproach ? 0.98 : 0.82
+        const overspeedMarginMs = inBorderApproach ? 0.05 : 2.4 / 3.6
+        const borderApproachEffort = (overspeed: number): number => {
+          // Track the 0.42 m/s^2 border approach envelope smoothly with feedforward + proportional regen trim.
+          const neededRegen = clamp(0.42 + overspeed * 0.65 - dragMps2 - gradeMps2, 0.06, maxRegenDecel)
+          return -clamp(neededRegen / maxRegenDecel, 0.08, 0.98)
+        }
+
+        if (this.isCoasting) {
+          // Pure coasting under Davis aero/rolling drag + grade; gently feather regen brake ONLY if overspeeding!
+          const overspeedMs = this.speedMs - (localTargetMs + overspeedMarginMs)
+          const desiredEffort =
+            overspeedMs > 0
+              ? inBorderApproach
+                ? borderApproachEffort(overspeedMs)
+                : -clamp(0.10 + overspeedMs * 0.075, 0.10, 0.42)
+              : 0
+          const effort = this.slewEffort(desiredEffort, dt, inBorderApproach ? 1.15 : 0.78)
+          const driveAccel = effort >= 0 ? effort * maxTraction : effort * maxRegenDecel
+          const netAccel = driveAccel - dragMps2 - gradeMps2
           this.speedMs = Math.max(4.0, this.speedMs + netAccel * dt)
         } else {
-          // Smooth electric traction pull to climb back up toward upper coast threshold
-          const gradeComp = Math.max(0, ctx.grade) * 22
-          const desiredEffort = clamp(0.42 + Math.max(0, deficitMs) * 0.095 + gradeComp, 0.36, 0.95)
-          const effort = this.slewEffort(desiredEffort, dt, 0.62)
-          const netAccel = effort * maxTraction - dragMps2 - gradeMps2
-          this.speedMs = Math.max(4.0, Math.min(localTargetMs + 0.15, this.speedMs + netAccel * dt))
+          const deficitMs = localTargetMs - this.speedMs
+          if (deficitMs < -overspeedMarginMs) {
+            // Entered a lower-speed curve, viaduct, tunnel, or border approach: ease into coast / regen trim
+            this.isCoasting = true
+            const desiredEffort = inBorderApproach
+              ? borderApproachEffort(-deficitMs)
+              : -clamp(0.12 + (-deficitMs) * 0.065, 0.12, 0.45)
+            const effort = this.slewEffort(desiredEffort, dt, inBorderApproach ? 1.15 : 0.72)
+            const netAccel = effort * maxRegenDecel - dragMps2 - gradeMps2
+            this.speedMs = Math.max(4.0, this.speedMs + netAccel * dt)
+          } else {
+            // Smooth electric traction pull to climb back up toward upper coast threshold
+            const gradeComp = Math.max(0, ctx.grade) * 22
+            const desiredEffort = clamp(0.42 + Math.max(0, deficitMs) * 0.095 + gradeComp, 0.36, 0.95)
+            const effort = this.slewEffort(desiredEffort, dt, 0.62)
+            const netAccel = effort * maxTraction - dragMps2 - gradeMps2
+            this.speedMs = Math.max(4.0, Math.min(localTargetMs + 0.15, this.speedMs + netAccel * dt))
+          }
         }
       }
 
@@ -744,6 +824,8 @@ export class StationMotion {
       dragDecelMps2: this.dragDecelMps2,
       gradePct: this.gradePct,
       effectiveTargetKmh: this.effectiveTargetKmh,
+      inNeutralSection: this.inNeutralSection,
+      borderPowerFactor: this.borderPowerFactor,
       phase: this.phase,
       hold: this.hold,
       dwellRemainingSec: this.dwellRemainingSec,

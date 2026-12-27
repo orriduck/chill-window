@@ -74,11 +74,14 @@ export function advanceMotionInBackground(
       remaining > 5 &&
       dist > APPROACH_TRIGGER_M + 400
     ) {
-      const cruiseMs = Math.max(12, motion.speedMs || motion.targetCruiseKmh / 3.6)
+      const cruiseMs = motion.inNeutralSection
+        ? Math.max(12, motion.targetCruiseKmh / 3.6)
+        : Math.max(12, motion.speedMs || motion.targetCruiseKmh / 3.6)
       const safeDist = dist - (APPROACH_TRIGGER_M + 200)
       const skipSec = Math.min(remaining, safeDist / cruiseMs)
       if (skipSec > 0.5) {
         motion.advance(cruiseMs * skipSec)
+        motion.syncAfterFastForward()
         remaining -= skipSec
         continue
       }
