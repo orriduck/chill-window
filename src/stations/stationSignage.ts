@@ -394,6 +394,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     verified: 'photo',
     note: 'Amtrak Downeaster marine navy nameplate paired with the 1910 Canadian Pacific / Moosehead Subdivision northern Maine timber-and-granite halt station beside US 201 and Wood Pond.'
   },
+  'quebec-city': {
+    id: 'quebec-city',
+    style: 'via-rail-canada',
+    primary: 'Québec, QC',
+    secondary: 'GARE DU PALAIS · VIA RAIL CANADA',
+    trackTag: 'VOIE 1 / TRACK 1',
+    wayfinding: 'VIEUX-QUÉBEC / OLD QUÉBEC →',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:GarePalaisQuebec.JPG',
+    verified: 'photo',
+    note: 'VIA gold on the clock entrance. Platform and bilingual wayfinding text adapted for the game.'
+  },
   'saint-georges-qc': {
     id: 'saint-georges-qc',
     style: 'via-rail-canada',

@@ -1,0 +1,200 @@
+{
+ "id": "quebec-city",
+ "generated": "2026-12-27",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#a6a096",
+   "share": 0.182
+  },
+  {
+   "hex": "#6c6d6b",
+   "share": 0.172
+  },
+  {
+   "hex": "#abb7bd",
+   "share": 0.157
+  },
+  {
+   "hex": "#8b8780",
+   "share": 0.154
+  },
+  {
+   "hex": "#ccd4d5",
+   "share": 0.149
+  },
+  {
+   "hex": "#eeede7",
+   "share": 0.109
+  },
+  {
+   "hex": "#dcc19f",
+   "share": 0.076
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#a6a096",
+   "share": 0.121
+  },
+  {
+   "hex": "#6c6d6b",
+   "share": 0.114
+  },
+  {
+   "hex": "#abb7bd",
+   "share": 0.104
+  },
+  {
+   "hex": "#8b8780",
+   "share": 0.102
+  },
+  {
+   "hex": "#ccd4d5",
+   "share": 0.099
+  },
+  {
+   "hex": "#51504e",
+   "share": 0.086
+  },
+  {
+   "hex": "#372e25",
+   "share": 0.08
+  },
+  {
+   "hex": "#eeede7",
+   "share": 0.072
+  },
+  {
+   "hex": "#dcc19f",
+   "share": 0.051
+  },
+  {
+   "hex": "#654322",
+   "share": 0.05
+  },
+  {
+   "hex": "#995b2c",
+   "share": 0.049
+  },
+  {
+   "hex": "#d5771a",
+   "share": 0.031
+  },
+  {
+   "hex": "#215d67",
+   "share": 0.03
+  },
+  {
+   "hex": "#2ea8bb",
+   "share": 0.011
+  }
+ ],
+ "sources": [
+  {
+   "title": "Québec, Gare du Palais2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Qu%C3%A9bec,_Gare_du_Palais2.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Claude Boucher"
+  },
+  {
+   "title": "Ancien guichet de la Gare du Palais.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ancien_guichet_de_la_Gare_du_Palais.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Aquastephie"
+  },
+  {
+   "title": "Gare du palais-Plafond.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Gare_du_palais-Plafond.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Prométhée33"
+  },
+  {
+   "title": "Gare du palais-Fronton.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Gare_du_palais-Fronton.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Prométhée33"
+  },
+  {
+   "title": "Gare du Palais de Québec (vue latérale).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Gare_du_Palais_de_Qu%C3%A9bec_(vue_lat%C3%A9rale).jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Pascal Germain"
+  },
+  {
+   "title": "Gare du Palais de Québec (facade).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Gare_du_Palais_de_Qu%C3%A9bec_(facade).jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "exterior",
+   "author": "Pascal Germain"
+  },
+  {
+   "title": "Quebec - Jerome d'Aviau (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Quebec_-_Jerome_d%27Aviau_(2).jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "area",
+   "author": "Selbymay"
+  },
+  {
+   "title": "Quebec - Jerome d'Aviau (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Quebec_-_Jerome_d%27Aviau_(1).jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "area",
+   "author": "Selbymay"
+  },
+  {
+   "title": "Fontaine Eclatement II & Édifice Services Canada.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Fontaine_Eclatement_II_%26_%C3%89difice_Services_Canada.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "area",
+   "author": "Eric Fortin"
+  },
+  {
+   "title": "SAAQ Québec.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SAAQ_Qu%C3%A9bec.jpg",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "Elias Touil"
+  },
+  {
+   "title": "Métrobus 800 RTC Québec.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:M%C3%A9trobus_800_RTC_Qu%C3%A9bec.JPG",
+   "licence": "CC BY-SA 3.0",
+   "shows": "street",
+   "author": "Renaudp10"
+  },
+  {
+   "title": "La Place Telus - 14.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:La_Place_Telus_-_14.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Jeangagnon"
+  },
+  {
+   "title": "La Place Telus - 15.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:La_Place_Telus_-_15.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Jeangagnon"
+  },
+  {
+   "title": "Eclatement II, Daudelin 19.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Eclatement_II,_Daudelin_19.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Cephas"
+  },
+  {
+   "title": "Eclatement II, Daudelin 18.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Eclatement_II,_Daudelin_18.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Cephas"
+  }
+ ]
+}

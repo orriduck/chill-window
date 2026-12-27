@@ -10,7 +10,8 @@ import { applyRegionPlainMacro } from './regions/RegionPlain'
 import { regionWeightOf, sampleRegionWeights } from './regions/RegionSampler'
 import { applyStationKitFlatten, sampleStationKitTerrain, stationKitTerrain, trackCrownBelowRail, type LineFoot, type StopWorldPos } from './stations/stationKits'
 import { coverRoof } from './stations/trackside'
-import { canonicalCorridorS } from './terminus'
+import { canonicalCorridorS, terminusFoldNear } from './terminus'
+import { isStationOpen } from './openStations'
 import {
   TERRAIN_LATERAL_OFFSETS,
   WorldSpline,
@@ -385,6 +386,13 @@ export class UnifiedWorldSurface {
     let own = this.riverLevels.get(river)
     if (!own) this.riverLevels.set(river, (own = new Float64Array(river.points.length * 2).fill(NaN)))
     const n = river.points.length, levels = own
+    if (river.broadChannel) {
+      // The bridge survey gives one datum for this whole tidal reach. Bank
+      // heights from the approaches would make artificial falls under the truss.
+      const bridge = river.bridges[0]
+      if (Number.isNaN(levels[0])) levels[0] = this.spline.sampleLocal(baseS + bridge.past).worldPos.y + bridge.h
+      return levels[0]
+    }
     const raw = (i: number) => (Number.isNaN(levels[i]) ? (levels[i] = this.riverBankY(river, i, baseS) - RIVER_BELOW_BANK_M) : levels[i])
     const level = (i: number) => {
       if (!Number.isNaN(levels[n + i])) return levels[n + i]
@@ -410,7 +418,7 @@ export class UnifiedWorldSurface {
   public riverNear(wx: number, wz: number): { out: number; y: number } | null {
     if (this.spline.bostonDeparture) return null
     const at = this.projectWorldXZToSpline(wx, wz), spot = riverSpot(at.s, at.lateralM)
-    return spot && riverBedShare(at.lateralM) > 0.5 ? { out: spot.out, y: this.riverY(spot.river, spot.i + spot.t, spot.baseS) } : null
+    return spot && riverBedShare(at.lateralM, spot.river) > 0.5 ? { out: spot.out, y: this.riverY(spot.river, spot.i + spot.t, spot.baseS) } : null
   }
 
   private riverBankY(river: River, i: number, baseS: number): number {
@@ -534,8 +542,13 @@ export class UnifiedWorldSurface {
     // Strictly snapped to a fixed 384m grid that stays with the stations so coarse scan & spline projection never drift across rebuilds!
     const centerS = sceneryFloor(focusS, CACHE_GRID_SNAP_S)
     const minS = centerS - CACHE_HALF_SPAN_S
-    const maxS = centerS + CACHE_HALF_SPAN_S
-    const count = Math.floor((maxS - minS) / CACHE_STEP_S) + 1
+    // At the end of an open section there is no outbound corridor. Its
+    // mirrored centreline would compete with the inbound street elevations.
+    const fold = terminusFoldNear(centerS, CACHE_HALF_SPAN_S)
+    const end = fold?.mode === 'terminus' && isStationOpen(fold.stationIndex1Based - 1) &&
+      !isStationOpen(fold.stationIndex1Based) && focusS <= fold.throatS ? fold.foldS : Infinity
+    const maxS = Math.min(centerS + CACHE_HALF_SPAN_S, end)
+    const count = Math.ceil((maxS - minS) / CACHE_STEP_S) + 1
 
     this.spline.ensureCoverage(minS - 20, maxS + 20)
 
@@ -555,7 +568,7 @@ export class UnifiedWorldSurface {
     const autumnArr = new Float32Array(count)
 
     for (let i = 0; i < count; i++) {
-      const s = canonicalCorridorS(minS + i * CACHE_STEP_S)
+      const s = canonicalCorridorS(Math.min(maxS, minS + i * CACHE_STEP_S))
       this.spline.sampleWorldPosition(s, this.tmpWorldPos)
       this.spline.sampleWorldPosition(s - 1.0, this.tmpPrev)
       this.spline.sampleWorldPosition(canonicalCorridorS(s + 1.0) === s + 1.0 ? s + 1.0 : s, this.tmpNext)

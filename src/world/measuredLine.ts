@@ -105,6 +105,8 @@ export interface LegLandmark {
   pastM: number
   /** Right of the line (+ = right/west on southbound Hudson Line, - = left/east). */
   lateralM: number
+  /** Ground landmark beyond a terminal, measured along the last inbound tangent. */
+  beyondM?: number
   /** Additional yaw around +Y in degrees relative to track tangent (+Z forward, +X flatLeft). */
   yawDeg: number
   /** Whether y=0 of the GLB sits on the leg water plane ('water'), sampled terrain ('ground'), or railhead ('rail'). */

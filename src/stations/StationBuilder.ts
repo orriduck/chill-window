@@ -20,9 +20,11 @@ import {
   smoothstep,
   step,
   texture,
+  transformNormalToView,
   uniform,
   uv,
   vec2,
+  vec3,
   vertexColor
 } from 'three/tsl'
 import { tslFbm3 } from '../core/tslNoise'
@@ -2588,6 +2590,41 @@ export class StationManager {
       const grain = tslFbm3(wallUv.mul(finish === 'metal' ? vec2(3, 80) : vec2(28, 28)))
       const amplitude = finish === 'mineral' || finish === 'cmu' ? 0.12 : 0.035
       let tone = color(src.color).mul(float(1).add(grain.sub(0.5).mul(amplitude)))
+      // Gare du Palais. Its metal ribs are modelled, with mottled panels
+      // between them. The masonry has wider joints in the carved ashlar.
+      const copper = key === 'palais_copper'
+      const ashlar = key === 'palais_ashlar'
+      const masonry = ashlar || key === 'palais_brick'
+      if (copper || masonry) {
+        const wash = tslFbm3(wallUv.mul(vec2(1.23, 0.46)))
+        const flecks = tslFbm3(wallUv.mul(6.2))
+        const relief = wash.sub(0.5).mul(0.14).add(flecks.sub(0.5).mul(0.08))
+        const tangent = vec3(normalLocal.z, 0, normalLocal.x.negate())
+        mat.normalNode = transformNormalToView(normalLocal.add(tangent.mul(relief))
+          .add(normalLocal.cross(tangent).mul(flecks.sub(0.5).mul(0.11))).normalize())
+        mat.roughnessNode = applyWeatherWetnessRoughness(
+          float(src.roughness).add(relief.mul(1.7)).clamp(0.1, 0.98),
+          { uWetness: this.uWetness, wetRoughMin: 0.19, wetRoughMax: 0.37 }
+        )
+        if (copper) {
+          const sheet = floor(wallUv.x.div(0.78))
+          const stain = fract(sin(sheet.mul(45.93)).mul(711.2)).sub(0.5)
+          const patina = wash.mul(0.64).add(stain.mul(0.18)).add(0.17).clamp(0, 1)
+          tone = mix(color('#345957'), color('#83a99f'), patina).mul(flecks.mul(0.16).add(0.92))
+        } else {
+          const course = wallUv.y.div(ashlar ? 0.42 : 0.102)
+          const row = floor(course)
+          const joint = wallUv.x.div(ashlar ? 0.85 : 0.265).add(row.mul(0.5))
+          const variation = fract(sin(floor(joint).mul(52.1).add(row.mul(37.7))).mul(917.51))
+          const stone = color(src.color).mul(variation.mul(0.26).add(0.86))
+          const mask = smoothstep(float(0.015), float(0.065), fract(joint))
+            .mul(smoothstep(float(0.01), float(0.095), fract(course)))
+          const visible = float(1).sub(smoothstep(float(0.16), float(0.68), fwidth(course)))
+          const bed = ashlar ? color('#967f66') : color('#bba383')
+          tone = mix(color(src.color), mix(bed, stone, mask), visible)
+            .mul(wash.mul(0.34).add(0.83)).mul(flecks.mul(0.20).add(0.9))
+        }
+      }
       if (finish === 'cmu') {
         // Painted 400 x 200 mm block courses, with recessed joints in the same blue.
         const row = floor(wallUv.y.div(0.2))
@@ -2597,7 +2634,7 @@ export class StationManager {
         tone = tone.mul(mix(float(0.78), float(1), joint))
       }
       mat.colorNode = applyWeatherWetnessAlbedo(tone, { uWetness: this.uWetness, darkenStrength: 0.16 })
-      mat.roughnessNode = applyWeatherWetnessRoughness(
+      if (!mat.roughnessNode) mat.roughnessNode = applyWeatherWetnessRoughness(
         float(src.roughness).add(grain.sub(0.5).mul(amplitude)).clamp(0.04, 1),
         { uWetness: this.uWetness, wetRoughMin: 0.18, wetRoughMax: 0.32 }
       )
@@ -2645,12 +2682,12 @@ export class StationManager {
       else if (key === 'chi_amtrak_blue' || /_amtrak_blue$/.test(key)) bound = this.amtrakBlueMat
       else if (key === 'clock_face') bound = this.clockMat
       else if (key === 'sign_board' || key === 'departure_board') bound = signMat ?? this.ironMat
-      else if (key === 'alb_copper' || key === 'roc_copper' || key === 'syr_trim' ||
+      else if (key === 'palais_copper' || key === 'alb_copper' || key === 'roc_copper' || key === 'syr_trim' ||
         key === 'cle_white_steel' || key === 'tol_vault_roof' || key === 'tol_verdigris' ||
         key === 'sb_aluminum' || key === 'sb_white_trim') {
         bound = bindAuthoredPbr(key, src as THREE.MeshStandardMaterial, 'metal')
         overheadMeshes.push(obj)
-      } else if (key === 'erie_terra' || key === 'sb_buff_tan') {
+      } else if (key === 'palais_brick' || key === 'palais_ashlar' || key === 'erie_terra' || key === 'sb_buff_tan') {
         bound = bindAuthoredPbr(key, src as THREE.MeshStandardMaterial, 'mineral')
       } else if (key === 'sb_cmu_blue') {
         bound = bindAuthoredPbr(key, src as THREE.MeshStandardMaterial, 'cmu')

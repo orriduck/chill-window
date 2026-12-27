@@ -408,6 +408,26 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     landmarks: () => import('./rochester-syracuse/landmarks').then((m) => m.LANDMARKS)
   },
   {
+    id: 'saint-georges-qc-quebec-city',
+    from: 'saint-georges-qc',
+    to: 'quebec-city',
+    openSide: 0,
+    leadM: 0,
+    legM: 116159,
+    loadProfile: () => import('./saint-georges-qc-quebec-city/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./saint-georges-qc-quebec-city/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
+    arrive: { surveyM: 116159, fitM: [8000,108000], easeOutM: 8000 },
+    scapeToM: 114950,
+    loadScape: () => import('./saint-georges-qc-quebec-city/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),
+    loadCrossings: () => import('./saint-georges-qc-quebec-city/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./saint-georges-qc-quebec-city/rivers').then((m) => m.RIVERS),
+    towns: () => import('./saint-georges-qc-quebec-city/towns').then((m) => m.TOWNS),
+    looks: [[0,"new_england"]],
+    roads: () => import('./saint-georges-qc-quebec-city/roads').then((m) => m.ROADS),
+    landmarks: () => import('./saint-georges-qc-quebec-city/landmarks').then((m) => m.LANDMARKS),
+    valleys: [{"midM":93894,"halfSpanM":190,"depthM":38,"sideM":114},{"midM":95021,"halfSpanM":473,"depthM":52,"sideM":80}]
+  },
+  {
     id: 'sargans-innsbruck',
     from: 'sargans',
     to: 'innsbruck-hbf',

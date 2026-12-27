@@ -83,7 +83,7 @@ async function mergeLegBuildings(osmPath, overturePath, heightsPath, outPath) {
     if (!lineText) continue
     const f = JSON.parse(lineText)
     const props = f.properties ?? {}
-    if (!props.height && props['@type'] && props['@id'] != null) {
+    if (!props.height && !props['building:levels'] && props['@type'] && props['@id'] != null) {
       const h = heights[`${props['@type']}/${props['@id']}`]
       if (typeof h === 'number' && Number.isFinite(h) && h > 0 && h < 400) props.height = String(h)
     }

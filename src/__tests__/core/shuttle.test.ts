@@ -17,7 +17,7 @@ describe('Shuttle between the open stations', () => {
     expect(calls).toEqual(['sargans', 'innsbruck-hbf', 'salzburg-hbf', 'innsbruck-hbf', 'sargans', 'zurich-hb', 'sargans'])
   })
 
-  it('runs Penn to Saint-Georges via South, Brunswick, Waterville and Jackman, returns via Penn, Poughkeepsie, Albany, Syracuse, Rochester, Buffalo-Depew, Erie and Cleveland to McCook and keeps going without calling at Allston', () => {
+  it('runs Penn to Québec City via South, Brunswick, Waterville and Jackman, returns via Penn, Poughkeepsie, Albany, Syracuse, Rochester, Buffalo-Depew, Erie and Cleveland to McCook and keeps going without calling at Allston', () => {
     const from = GLOBAL_STATIONS.findIndex((st) => st.id === 'new-york-penn')
     const motion = new PortlandMotion(getStationStopS(from + 1), 192)
     motion.startFromStation(from)
@@ -25,15 +25,19 @@ describe('Shuttle between the open stations', () => {
     // A single elapsed interval must cross both service boundaries, even after many stops.
     const day = advanceMotionInBackground(motion, 24 * 3600, id => calls.push(id))
     expect(day.stationsPassed).toBe(calls.length)
-    expect(day.movedM).toBeGreaterThan(1_500_000)
-    advanceMotionInBackground(motion, 8 * 3600, id => calls.push(id))
-    expect(calls.slice(0, 18)).toEqual(['new-haven-union', 'providence', 'boston-south', 'portland-me', 'freeport', 'brunswick', 'waterville-me', 'jackman-me', 'saint-georges-qc', 'jackman-me', 'waterville-me', 'brunswick', 'freeport', 'portland-me', 'boston-south', 'providence', 'new-haven-union', 'new-york-penn'])
+    // The restored valley adds 232 km to the round trip. By the first day
+    // we must already be back across the border, heading for Brunswick.
+    expect(calls.at(-1)).toBe('waterville-me')
+    expect(motion.heading).toBe(-1)
+    const returnTrip = advanceMotionInBackground(motion, 14 * 3600, id => calls.push(id))
+    expect(day.movedM + returnTrip.movedM).toBeGreaterThan(2_000_000)
+    expect(calls.slice(0, 20)).toEqual(['new-haven-union', 'providence', 'boston-south', 'portland-me', 'freeport', 'brunswick', 'waterville-me', 'jackman-me', 'saint-georges-qc', 'quebec-city', 'saint-georges-qc', 'jackman-me', 'waterville-me', 'brunswick', 'freeport', 'portland-me', 'boston-south', 'providence', 'new-haven-union', 'new-york-penn'])
     advanceMotionInBackground(motion, 24 * 3600, id => calls.push(id))
-    advanceMotionInBackground(motion, 7 * 3600, id => calls.push(id))
-    expect(calls.slice(18, 28)).toEqual(['poughkeepsie', 'albany-rensselaer', 'syracuse', 'rochester', 'buffalo-depew', 'erie', 'cleveland', 'toledo', 'south-bend', 'chicago-union'])
+    advanceMotionInBackground(motion, 10 * 3600, id => calls.push(id))
+    expect(calls.slice(20, 30)).toEqual(['poughkeepsie', 'albany-rensselaer', 'syracuse', 'rochester', 'buffalo-depew', 'erie', 'cleveland', 'toledo', 'south-bend', 'chicago-union'])
     advanceMotionInBackground(motion, 24 * 3600, id => calls.push(id))
     advanceMotionInBackground(motion, 12 * 3600, id => calls.push(id))
-    expect(calls.slice(28, 35)).toEqual(['galesburg', 'osceola', 'omaha', 'lincoln-ne', 'hastings-ne', 'mccook', 'fort-morgan'])
+    expect(calls.slice(30, 37)).toEqual(['galesburg', 'osceola', 'omaha', 'lincoln-ne', 'hastings-ne', 'mccook', 'fort-morgan'])
   }, 30_000)
 
   it('goes on the same way when a ride back is loaded again', () => {

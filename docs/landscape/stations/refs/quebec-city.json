@@ -1,0 +1,709 @@
+{
+ "id": "quebec-city",
+ "name": "Québec City",
+ "generated": "2026-12-27",
+ "point": {
+  "lat": 46.8174,
+  "lon": -71.2138
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "no-wikidata-tag"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 24,
+   "candidates": 300,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "ok",
+   "count": 10
+  },
+  "sketchfab": {
+   "status": "ok",
+   "count": 10
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 4
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "photos": [
+  {
+   "title": "Québec, Gare du Palais2.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Qu%C3%A9bec,_Gare_du_Palais2.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Qu%C3%A9bec%2C_Gare_du_Palais2.jpg/960px-Qu%C3%A9bec%2C_Gare_du_Palais2.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3072,
+   "height": 2304,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "http://creativecommons.org/licenses/by-sa/3.0/",
+   "open": true,
+   "author": "Claude Boucher",
+   "captured": "2007-07-13",
+   "shows": "exterior",
+   "description": "Le hall de la gare du Palais de Québec",
+   "via": "geosearch",
+   "distM": 7
+  },
+  {
+   "title": "Hall de la Gare du Palais de Québec..jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Hall_de_la_Gare_du_Palais_de_Qu%C3%A9bec..jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Hall_de_la_Gare_du_Palais_de_Qu%C3%A9bec..jpg/960px-Hall_de_la_Gare_du_Palais_de_Qu%C3%A9bec..jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4256,
+   "height": 2832,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Eric Fortin",
+   "captured": "2012-06-16",
+   "shows": "interior",
+   "description": "En plus d'accueillir les passagers, cette gare ferroviaire et routière, abrite de belles boutiques et restaurants. Située au 320 Abraham-Martin dans le Vieux Qu",
+   "via": "geosearch",
+   "distM": 7
+  },
+  {
+   "title": "Ancien guichet de la Gare du Palais.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ancien_guichet_de_la_Gare_du_Palais.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/Ancien_guichet_de_la_Gare_du_Palais.jpg/960px-Ancien_guichet_de_la_Gare_du_Palais.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1739,
+   "height": 913,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Aquastephie",
+   "captured": "2012-06-16",
+   "shows": "exterior",
+   "description": "Disused ticket counter in the railway station gare du Palais, in Québec, Quebec, Canada",
+   "via": "geosearch",
+   "distM": 7
+  },
+  {
+   "title": "Gare du palais-Plafond.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Gare_du_palais-Plafond.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Gare_du_palais-Plafond.JPG/960px-Gare_du_palais-Plafond.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2304,
+   "height": 1728,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Prométhée33",
+   "captured": "2011-06-05",
+   "shows": "exterior",
+   "description": "Plafond de la fr:Gare du Palais de Québec",
+   "via": "geosearch",
+   "distM": 8
+  },
+  {
+   "title": "Gare du palais-Fronton.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Gare_du_palais-Fronton.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/Gare_du_palais-Fronton.JPG/960px-Gare_du_palais-Fronton.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2304,
+   "height": 1728,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Prométhée33",
+   "captured": "2011-06-05",
+   "shows": "exterior",
+   "description": "Fronton de la fr:Gare du Palais de Québec",
+   "via": "geosearch",
+   "distM": 8
+  },
+  {
+   "title": "Gare du Palais de Québec (vue latérale).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Gare_du_Palais_de_Qu%C3%A9bec_(vue_lat%C3%A9rale).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Gare_du_Palais_de_Qu%C3%A9bec_%28vue_lat%C3%A9rale%29.jpg/960px-Gare_du_Palais_de_Qu%C3%A9bec_%28vue_lat%C3%A9rale%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2781,
+   "height": 1854,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Pascal Germain",
+   "captured": "2012-06-16",
+   "shows": "exterior",
+   "description": "Édifice fédéral, 330, Gare-du-Palais (vue latérale). Un autobus arrive à la gare!",
+   "via": "geosearch",
+   "distM": 12
+  },
+  {
+   "title": "Gare du Palais de Québec (facade).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Gare_du_Palais_de_Qu%C3%A9bec_(facade).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Gare_du_Palais_de_Qu%C3%A9bec_%28facade%29.jpg/960px-Gare_du_Palais_de_Qu%C3%A9bec_%28facade%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1767,
+   "height": 1178,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Pascal Germain",
+   "captured": "2012-06-16",
+   "shows": "exterior",
+   "description": "Gare du Palais de Québec (facade)",
+   "via": "geosearch",
+   "distM": 12
+  },
+  {
+   "title": "Quebec - Jerome d'Aviau (2).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Quebec_-_Jerome_d%27Aviau_(2).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Quebec_-_Jerome_d%27Aviau_%282%29.jpg/960px-Quebec_-_Jerome_d%27Aviau_%282%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3123,
+   "height": 4715,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Selbymay",
+   "captured": "2012-04-19",
+   "shows": "area",
+   "description": "French comics artist Jérôme d'Aviau in Québec, april 2012",
+   "via": "geosearch",
+   "distM": 58
+  },
+  {
+   "title": "Quebec - Jerome d'Aviau (1).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Quebec_-_Jerome_d%27Aviau_(1).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Quebec_-_Jerome_d%27Aviau_%281%29.jpg/960px-Quebec_-_Jerome_d%27Aviau_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2878,
+   "height": 4344,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Selbymay",
+   "captured": "2012-04-19",
+   "shows": "area",
+   "description": "French comics artist Jérôme d'Aviau in Québec, april 2012",
+   "via": "geosearch",
+   "distM": 58
+  },
+  {
+   "title": "Fontaine Eclatement II & Édifice Services Canada.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Fontaine_Eclatement_II_%26_%C3%89difice_Services_Canada.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/Fontaine_Eclatement_II_%26_%C3%89difice_Services_Canada.jpg/960px-Fontaine_Eclatement_II_%26_%C3%89difice_Services_Canada.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3928,
+   "height": 2684,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Eric Fortin",
+   "captured": "2012-06-16",
+   "shows": "area",
+   "description": "La Fontaine Éclatement II est l'oeuvre du sculpteur québecois Charles Daudelin qui s'affirma comme pionnier dans l'intégration de l'art à l'espace public. Situé",
+   "via": "geosearch",
+   "distM": 58
+  },
+  {
+   "title": "SAAQ Québec.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:SAAQ_Qu%C3%A9bec.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/SAAQ_Qu%C3%A9bec.jpg/960px-SAAQ_Qu%C3%A9bec.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4885,
+   "height": 3257,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Elias Touil",
+   "captured": "2012-06-16",
+   "shows": "street",
+   "description": "Siège social de la Société d'assurance-automobile du Québec, boulevard Jean-Lesage, dans l'arrondissement La Cité-Limoilou de la ville de Québec.",
+   "via": "geosearch",
+   "distM": 103
+  },
+  {
+   "title": "Métrobus 800 RTC Québec.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:M%C3%A9trobus_800_RTC_Qu%C3%A9bec.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b9/M%C3%A9trobus_800_RTC_Qu%C3%A9bec.JPG/960px-M%C3%A9trobus_800_RTC_Qu%C3%A9bec.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4607,
+   "height": 2434,
+   "licence": "CC BY-SA 3.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+   "open": true,
+   "author": "Renaudp10",
+   "captured": "2012-06-16",
+   "shows": "street",
+   "description": "A Nova Bus LFS articulated bus on the Réseau de transport de la capitale Metrobus 800 run makes a stop near the Quebec City courthouse, on Jean-Lesage boulevard",
+   "via": "geosearch",
+   "distM": 160
+  },
+  {
+   "title": "Vieux-Quebec Ornate Glass (17304404669).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Vieux-Quebec_Ornate_Glass_(17304404669).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Vieux-Quebec_Ornate_Glass_%2817304404669%29.jpg/960px-Vieux-Quebec_Ornate_Glass_%2817304404669%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "Tony Webster from Minneapolis, Minnesota, United States",
+   "captured": "2014-07-29",
+   "shows": "interior",
+   "description": "Vieux-Quebec",
+   "via": "geosearch"
+  },
+  {
+   "title": "Locomotive Via Rail Canada 914 EPA-42a (8176651586).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Locomotive_Via_Rail_Canada_914_EPA-42a_(8176651586).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Locomotive_Via_Rail_Canada_914_EPA-42a_%288176651586%29.jpg/960px-Locomotive_Via_Rail_Canada_914_EPA-42a_%288176651586%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4288,
+   "height": 2848,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "abdallahh from Montréal, Canada",
+   "captured": "2012-08-12",
+   "shows": "rolling-stock",
+   "description": "Locomotive Via Rail Canada 914 EPA-42a",
+   "via": "geosearch"
+  },
+  {
+   "title": "La Place Telus - 14.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:La_Place_Telus_-_14.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/La_Place_Telus_-_14.jpg/960px-La_Place_Telus_-_14.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Jeangagnon",
+   "captured": "2023-01-03",
+   "shows": "street",
+   "description": "La Place Telus, 300, rue Saint-Paul, Québec",
+   "via": "geosearch"
+  },
+  {
+   "title": "La Place Telus - 15.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:La_Place_Telus_-_15.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d4/La_Place_Telus_-_15.jpg/960px-La_Place_Telus_-_15.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3264,
+   "height": 2448,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Jeangagnon",
+   "captured": "2023-01-03",
+   "shows": "street",
+   "description": "La Place Telus, 300, rue Saint-Paul, Québec",
+   "via": "geosearch"
+  },
+  {
+   "title": "Eclatement II, Daudelin 19.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Eclatement_II,_Daudelin_19.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4d/Eclatement_II%2C_Daudelin_19.jpg/960px-Eclatement_II%2C_Daudelin_19.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5370,
+   "height": 3580,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cephas",
+   "captured": "2019-09-21",
+   "shows": "street",
+   "description": "Éclatement II, sculpture-fontaine de Charles Daudelin, place de la Gare, Québec",
+   "via": "geosearch"
+  },
+  {
+   "title": "Eclatement II, Daudelin 18.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Eclatement_II,_Daudelin_18.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a2/Eclatement_II%2C_Daudelin_18.jpg/960px-Eclatement_II%2C_Daudelin_18.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5454,
+   "height": 3636,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Cephas",
+   "captured": "2019-09-21",
+   "shows": "street",
+   "description": "Éclatement II, sculpture-fontaine de Charles Daudelin, place de la Gare, Québec",
+   "via": "geosearch"
+  },
+  {
+   "title": "Quais Gare du Palais.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Quais_Gare_du_Palais.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/Quais_Gare_du_Palais.jpg/960px-Quais_Gare_du_Palais.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3847,
+   "height": 2885,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Gabriel Picard",
+   "captured": "2024-02-23",
+   "shows": "platform",
+   "description": "Quais de la Gare du Palais à Québec.",
+   "via": "geosearch"
+  },
+  {
+   "title": "VIA Rail cab car 2312.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:VIA_Rail_cab_car_2312.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/VIA_Rail_cab_car_2312.jpg/960px-VIA_Rail_cab_car_2312.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4080,
+   "height": 3060,
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0",
+   "open": true,
+   "author": "7beachbum",
+   "captured": "2025-12-09",
+   "shows": "platform",
+   "description": "A train on the platform of Gare du Palais in Quebec City",
+   "via": "geosearch"
+  },
+  {
+   "title": "Drapeau du Québec - Siège de la SAAQ.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Drapeau_du_Qu%C3%A9bec_-_Si%C3%A8ge_de_la_SAAQ.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b6/Drapeau_du_Qu%C3%A9bec_-_Si%C3%A8ge_de_la_SAAQ.jpg/960px-Drapeau_du_Qu%C3%A9bec_-_Si%C3%A8ge_de_la_SAAQ.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 4860,
+   "height": 3238,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Gabriel Picard",
+   "captured": "2024-03-15",
+   "shows": "aerial",
+   "description": "Flag of Quebec floating on the headquarters of Société de l'assurance automobile du Québec in Quebec City.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Société de l'assurance automobile du Québec - Vue aérienne 03-2024.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Soci%C3%A9t%C3%A9_de_l%27assurance_automobile_du_Qu%C3%A9bec_-_Vue_a%C3%A9rienne_03-2024.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/Soci%C3%A9t%C3%A9_de_l%27assurance_automobile_du_Qu%C3%A9bec_-_Vue_a%C3%A9rienne_03-2024.jpg/960px-Soci%C3%A9t%C3%A9_de_l%27assurance_automobile_du_Qu%C3%A9bec_-_Vue_a%C3%A9rienne_03-2024.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 5464,
+   "height": 3640,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Gabriel Picard",
+   "captured": "2024-03-15",
+   "shows": "aerial",
+   "description": "Aerial view of the headquarters of Société de l'assurance automobile du Québec (SAAQ) in Quebec City.",
+   "via": "geosearch"
+  },
+  {
+   "title": "Rue Henderson - Quebec 1941.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Rue_Henderson_-_Quebec_1941.jpg",
+   "thumb": "https://upload.wikimedia.org/wikipedia/commons/8/80/Rue_Henderson_-_Quebec_1941.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+   "width": 960,
+   "height": 554,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Photographe inconnu, Archives de la Ville de Québec, Q-C1-14-N001668.",
+   "captured": "1941",
+   "shows": "platform",
+   "description": "Rue Henderson, Québec, 1941 « Vers 1842, la rue Henderson est ouverte pour relier la rue Saint-Paul et le quai Orléans, en bordure de la rivière Saint-Charles, ",
+   "via": "geosearch"
+  },
+  {
+   "title": "Ville de Québec vue vers la Haute-Ville depuis les Halles du Palais. 11-d.na.civile-82-2983.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Ville_de_Qu%C3%A9bec_vue_vers_la_Haute-Ville_depuis_les_Halles_du_Palais._11-d.na.civile-82-2983.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/Ville_de_Qu%C3%A9bec_vue_vers_la_Haute-Ville_depuis_les_Halles_du_Palais._11-d.na.civile-82-2983.jpg/960px-Ville_de_Qu%C3%A9bec_vue_vers_la_Haute-Ville_depuis_les_Halles_du_Palais._11-d.na.civile-82-2983.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1500,
+   "height": 968,
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+   "open": true,
+   "author": "Groupe de recherche en art du Québec",
+   "captured": "1982",
+   "shows": "interior",
+   "via": "geosearch"
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": [
+   {
+    "id": "5087789",
+    "viewer": "https://kartaview.org/details/10693/639",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMS5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE2LzcvMjkvdGgvMTA2OTNfZmU1OGNfNTc5Yjk0NDlkYmI1OS5qcGc",
+    "captured": "2016-07-24",
+    "azimuthDeg": "167.63",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "19267723",
+    "viewer": "https://kartaview.org/details/50839/42",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMS5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzMvNC90aC81MDgzOV81MDZiNF81OGJiMmVjN2NlYTllLmpwZw",
+    "captured": "2017-03-04",
+    "azimuthDeg": "210.11",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "19369141",
+    "viewer": "https://kartaview.org/details/50958/842",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMS5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzMvNS90aC81MDk1OF82Yzk0Nl81OGJjNmZjNDFiMjZiLmpwZw",
+    "captured": "2017-03-05",
+    "azimuthDeg": "156.63",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "21932188",
+    "viewer": "https://kartaview.org/details/55093/307",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMS5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzMvMjEvdGgvNTUwOTNfMTFmODlfNThkMDYyZTliNjU3MC5qcGc",
+    "captured": "2017-03-20",
+    "azimuthDeg": "170.65",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "22008382",
+    "viewer": "https://kartaview.org/details/55138/168",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMS5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzMvMjEvdGgvNTUxMzhfY2MzMjFfNThkMGEzNjI2ZTRiMy5qcGc",
+    "captured": "2017-03-20",
+    "azimuthDeg": "13.32",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "22009383",
+    "viewer": "https://kartaview.org/details/55139/7",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMS5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzMvMjEvdGgvNTUxMzlfNzk2N2VfNThkMGE0MDA4ODQyNC5qcGc",
+    "captured": "2017-03-20",
+    "azimuthDeg": "142.87",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "22638085",
+    "viewer": "https://kartaview.org/details/64624/46",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMy5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzMvMjQvdGgvNjQ2MjRfN2RmN2RfNThkNDdhYWNjNWY3Yi5qcGc",
+    "captured": "2017-03-23",
+    "azimuthDeg": "323.82",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "33539444",
+    "viewer": "https://kartaview.org/details/168276/10402",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMy5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzUvMTMvdGgvMTY4Mjc2XzJkZGYxXzU5MTY3ZDkwNzM0YWUuanBn",
+    "captured": "2017-05-12",
+    "azimuthDeg": "128.91",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "34438371",
+    "viewer": "https://kartaview.org/details/187229/12",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlMy5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzUvMTUvdGgvMTg3MjI5X2RlZTdlXzU5MWEyM2UzNjE0NDQuanBn",
+    "captured": "2017-05-15",
+    "azimuthDeg": "158.78",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   },
+   {
+    "id": "34442116",
+    "viewer": "https://kartaview.org/details/187231/522",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlNC5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzUvMTUvdGgvMTg3MjMxXzJmYmYwXzU5MWEyNmI1ZTRlZGUuanBn",
+    "captured": "2017-05-15",
+    "azimuthDeg": "14.73",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   }
+  ]
+ },
+ "videos": [
+  {
+   "kind": "walking",
+   "title": "Quebec City  to Levis - Quebec Canada Tour Thru My Dash Cam | Dash Cam Video",
+   "url": "https://www.youtube.com/watch?v=MIx2Ki3bfZc",
+   "channel": "Tour Thru My Dash Cam",
+   "length": "31:02",
+   "published": "1y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=MIx2Ki3bfZc&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Quebec City Taxi Tour 11/23/19",
+   "url": "https://www.youtube.com/watch?v=wAtrZXfrBp4",
+   "channel": "Brian LaFollette",
+   "length": "1:04",
+   "published": "5y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=wAtrZXfrBp4&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "🇨🇦 ⚜️ Québec City 4K 60fps HDR Drone Tour | Sainte-Foy & Pierre Laporte Bridge (DJI Mini 5 Pro)",
+   "url": "https://www.youtube.com/watch?v=UxnTl1425ys",
+   "channel": "Marwan Zakaria",
+   "length": "5:36",
+   "published": "12d ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=UxnTl1425ys&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Québec City and Lévis From Above | 4K Drone Film",
+   "url": "https://www.youtube.com/watch?v=FgZ7CRTtgSA",
+   "channel": "One Day - One Flight",
+   "length": "1:50",
+   "published": "5d ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "chapter: Québec above the river",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=FgZ7CRTtgSA&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "NRCan Automatically Extracted Buildings (Canada)",
+    "url": "https://open.canada.ca/data/en/dataset/7a5cda52-c7df-427f-9ced-26f19a8a64d6",
+    "licence": "Open Government Licence - Canada",
+    "use": "footprints may be used with attribution",
+    "lod": "footprints (some with heights)"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "release": "2026-12-16.0",
+    "schemaVersion": "2.1.0",
+    "s3": "s3://overturemaps-us-west-2/release/2026-12-16.0/theme=buildings/type=building/*",
+    "vintage": "2026-12-16 release (OSM edits through 2026-11-28, Microsoft ML Buildings 2026-12-04, Esri Community Maps, USGS 3DEP)",
+    "licence": "ODbL 1.0",
+    "attribution": "Overture Maps Foundation (overturemaps.org, release 2026-12-16.0, ODbL 1.0); © OpenStreetMap contributors (ODbL 1.0); Microsoft ML Buildings (ODbL 1.0); Esri Community Maps contributors (CC BY 4.0); USGS 3DEP (Public Domain)",
+    "use": "may be used offline with ODbL attribution via --buildings-supplement overture; fills gaps where OSM has few buildings and backfills heights onto OSM ways",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": [
+   {
+    "name": "Le Lapin Sauté, Québec City, CA",
+    "url": "https://sketchfab.com/3d-models/none-90a96dc8aa0a4ef08dcfea7fdd90b968",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "uomdigitisation",
+    "published": "2016-06-13",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Porte Kent, Québec City, CA",
+    "url": "https://sketchfab.com/3d-models/none-91461dd95ec44735b9bf31b86048c5e0",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "uomdigitisation",
+    "published": "2016-06-16",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Château Frontenac, Québec City, CA",
+    "url": "https://sketchfab.com/3d-models/none-2c5ee27794bf4d578c4580f43c734c98",
+    "licence": "CC Attribution-NonCommercial-ShareAlike",
+    "downloadable": true,
+    "author": "uomdigitisation",
+    "published": "2016-06-09",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Bronze relief, Montmorency monument, Québec City",
+    "url": "https://sketchfab.com/3d-models/none-1b8868b0ef17484499f5c5ca0bca4647",
+    "licence": "CC Attribution-NonCommercial-ShareAlike",
+    "downloadable": true,
+    "author": "uomdigitisation",
+    "published": "2016-06-18",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Dumpster, Quebec City, Canada",
+    "url": "https://sketchfab.com/3d-models/none-1ed9406300fb4d24a2a5632cb94ed41e",
+    "licence": "CC Attribution",
+    "downloadable": true,
+    "author": "halfmeta",
+    "published": "2022-01-17",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "WIP: Jeanne-d'Arc Statue: Quebec City",
+    "url": "https://sketchfab.com/3d-models/none-22cdf76d3175462394bc1905694fc7db",
+    "licence": "Standard (view only; no licence label)",
+    "downloadable": false,
+    "author": "uomdigitisation",
+    "published": "2017-05-18",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Roue Solterra",
+    "url": "https://sketchfab.com/3d-models/none-2f12840fdd034063a616eae6786b18b2",
+    "licence": "CC Attribution-NonCommercial-ShareAlike",
+    "downloadable": true,
+    "author": "bernardmunger",
+    "published": "2023-09-29",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Roues de Pneus Escape1",
+    "url": "https://sketchfab.com/3d-models/none-caf632fb30c84282bc88cc9afb8b92d6",
+    "licence": "CC Attribution-NonCommercial-ShareAlike",
+    "downloadable": true,
+    "author": "bernardmunger",
+    "published": "2023-09-29",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "Roues de Pneus Solterra",
+    "url": "https://sketchfab.com/3d-models/none-9ef213ad24e84386ae3774bf1e338888",
+    "licence": "CC Attribution-NonCommercial-ShareAlike",
+    "downloadable": true,
+    "author": "bernardmunger",
+    "published": "2023-09-29",
+    "kind": "photogrammetry"
+   },
+   {
+    "name": "pneus Escape2",
+    "url": "https://sketchfab.com/3d-models/none-6e90a8693b094dc490eb196c443045d4",
+    "licence": "CC Attribution-NonCommercial-ShareAlike",
+    "downloadable": true,
+    "author": "bernardmunger",
+    "published": "2023-09-29",
+    "kind": "photogrammetry"
+   }
+  ]
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/46.8174/-71.2138",
+  "overture": "https://explore.overturemaps.org/#16.5/46.8174/-71.2138",
+  "googleEarth3d": "https://earth.google.com/web/@46.8174,-71.2138,12a,1500d,35y,25h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/46.8174/-71.2138",
+  "mapillary": "https://www.mapillary.com/app/?lat=46.8174&lng=-71.2138&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/46.8174/-71.2138",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Qu%C3%A9bec%20City%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Qu%C3%A9bec%20City%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Qu%C3%A9bec%20City%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Qu%C3%A9bec%20City&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

@@ -100,16 +100,28 @@ function foldForStop(stationIndex1Based: number, stopS: number, mode: ReversalMo
   return { stationIndex1Based, mode, stopS, foldS, throatS, junctionEndS: throatS + TERMINUS_JUNCTION_M }
 }
 
+// Each terrain and spline sample checks for folds. Reuse the same three laps
+// until the train crosses the loop seam or the test override changes the list.
+let cached: { lap: number; stations: typeof REVERSAL_STATIONS; folds: TerminusFold[] } | undefined
+
+function foldsAround(lap: number): TerminusFold[] {
+  if (cached?.lap === lap && cached.stations === REVERSAL_STATIONS) return cached.folds
+  const folds: TerminusFold[] = []
+  for (let k = lap - 1; k <= lap + 1; k++) {
+    for (const { idx, mode } of REVERSAL_STATIONS) {
+      folds.push(foldForStop(idx, k * GLOBAL_LOOP_LENGTH_M + getStationStopS(idx), mode))
+    }
+  }
+  cached = { lap, stations: REVERSAL_STATIONS, folds }
+  return folds
+}
+
 /** The reversal fold whose influence (inbound mirror window, return or junction range) contains `s`, if any. */
 export function terminusFoldNear(s: number, marginM = TERMINUS_STUB_M + TERMINUS_JUNCTION_M + 4000): TerminusFold | null {
   if (!REVERSAL_STATIONS.length || !Number.isFinite(s)) return null
   const lap = Math.floor(s / GLOBAL_LOOP_LENGTH_M)
-  for (let k = lap - 1; k <= lap + 1; k++) {
-    for (const { idx, mode } of REVERSAL_STATIONS) {
-      const stopS = k * GLOBAL_LOOP_LENGTH_M + getStationStopS(idx)
-      const f = foldForStop(idx, stopS, mode)
-      if (s >= f.foldS - marginM && s <= f.junctionEndS + marginM) return f
-    }
+  for (const f of foldsAround(lap)) {
+    if (s >= f.foldS - marginM && s <= f.junctionEndS + marginM) return f
   }
   return null
 }
@@ -118,16 +130,13 @@ export function terminusFoldNear(s: number, marginM = TERMINUS_STUB_M + TERMINUS
 export function terminusFoldBefore(s: number, reachM: number): TerminusFold | null {
   if (!REVERSAL_STATIONS.length || !Number.isFinite(s)) return null
   const lap = Math.floor(s / GLOBAL_LOOP_LENGTH_M)
-  let best: TerminusFold | null = null
-  for (let k = lap - 1; k <= lap; k++) {
-    for (const { idx, mode } of REVERSAL_STATIONS) {
-      const stopS = k * GLOBAL_LOOP_LENGTH_M + getStationStopS(idx)
-      if (s <= stopS || s - stopS > reachM + 2 * TERMINUS_BUFFER_AHEAD_M || (best && stopS < best.stopS)) continue
-      const f = foldForStop(idx, stopS, mode)
-      if (s > f.foldS && s - f.foldS < reachM) best = f
-    }
+  const folds = foldsAround(lap)
+  // Stop order is monotonic, so only the nearest earlier fold can be in reach.
+  for (let i = 2 * REVERSAL_STATIONS.length - 1; i >= 0; i--) {
+    const f = folds[i]
+    if (s > f.foldS) return s - f.foldS < reachM ? f : null
   }
-  return best
+  return null
 }
 
 /** Reversal fold for any reversing stop (`'terminus'` or `'through-reverse'`), else `null`. */
@@ -156,10 +165,10 @@ export function canonicalCorridorS(s: number): number {
 export function terminusReversalsBefore(s: number): number {
   if (!REVERSAL_STATIONS.length || !Number.isFinite(s)) return 0
   const lap = Math.floor(s / GLOBAL_LOOP_LENGTH_M)
-  let count = lap * REVERSAL_STATIONS.length
-  for (const { idx, mode } of REVERSAL_STATIONS) {
-    if (s > foldForStop(idx, lap * GLOBAL_LOOP_LENGTH_M + getStationStopS(idx), mode).foldS) count++
-  }
+  const n = REVERSAL_STATIONS.length
+  const folds = foldsAround(lap)
+  let count = lap * n
+  for (let i = n; i < 2 * n && s > folds[i].foldS; i++) count++
   return count
 }
 

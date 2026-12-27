@@ -18,6 +18,8 @@ const MAX_KAPPA_RATE = 7.5e-5
 
 /** Where a line must head when the next station's bearing alone does not pick it (e.g. a terminus that leaves backwards). */
 const LINE_VIA = {
+  // The curve north of the Saint-Charles begins just beyond the crossover.
+  'quebec-city': { outboundRampM: 100 },
   // The straight portions of the two covered platforms end before both
   // curves. Keep the eight-car loading area straight between these points.
   providence: { straightM: [188, 28], rampM: 48 },
@@ -407,7 +409,7 @@ export async function buildRealLine(st, { refresh = false, terminus = false, set
   })
   if (!outbound) throw new Error(`${st.id}: no real outbound line from a track within 12 m of the stop; rederive the card so its origin snaps onto a track`)
   const legIn = pursue(inbound.pts, [0, 0], Math.PI, via.straightM?.[0] ?? -PLATFORM_SPAN_M[0], terminus ? straightLead(TERMINUS_CROSSOVER_START_M + TERMINUS_CROSSOVER_M - fold) : null, undefined, via.rampM)
-  const legOut = pursue(outbound.pts, [fold, 0], terminus ? Math.PI : 0, via.straightM?.[1] ?? PLATFORM_SPAN_M[1], terminus ? terminusStub(legIn.raw, fold) : null, via.outboundEndM, via.rampM)
+  const legOut = pursue(outbound.pts, [fold, 0], terminus ? Math.PI : 0, via.straightM?.[1] ?? PLATFORM_SPAN_M[1], terminus ? terminusStub(legIn.raw, fold) : null, via.outboundEndM, via.outboundRampM ?? via.rampM)
   const round = (p) => p.map(([a, l]) => [Math.round(a * 10) / 10, Math.round(l * 10) / 10])
   const out = {
     id: st.id,

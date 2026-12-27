@@ -22,10 +22,11 @@ describe('measured lines', () => {
       const leg = GLOBAL_LEGS.find((l) => l.fromStationId === line.from && l.toStationId === line.to)!
       if (line.legM) expect(Math.abs(leg.lengthM - line.legM)).toBeLessThanOrEqual(LEG_GRID_M / 2)
     }
-    for (const [id, before] of [['linz-hbf', 550_480], ['boston-south', 35_704_490], ['paris-gare-de-lyon', 44_161_607]] as const) {
+    for (const [id, before] of [['linz-hbf', 550_480], ['boston-south', 35_704_490], ['saint-georges-qc', 36_226_444], ['paris-gare-de-lyon', 44_161_607]] as const) {
       const stop = getStationStopS(getStationIndexById(id))
       expect(sceneryS(stop)).toBe(before)
-      expect(sceneryShift(stop) % LEG_GRID_M).toBe(0)
+      // A negative offset (Boston) gives a signed zero remainder.
+      expect(Math.abs(sceneryShift(stop) % LEG_GRID_M)).toBe(0)
     }
   })
 

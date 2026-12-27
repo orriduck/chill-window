@@ -1080,8 +1080,8 @@ export class LegTowns {
     for (const lm of this.landmarks) {
       if (lm.past < k * TILE_M || lm.past >= (k + 1) * TILE_M) continue
       const p = this.spline.sampleLocal(baseS + lm.past)
-      const wx = p.worldPos.x - p.flatLeft.x * lm.lateralM
-      const wz = p.worldPos.z - p.flatLeft.z * lm.lateralM
+      const wx = p.worldPos.x - p.flatLeft.x * lm.lateralM + p.tangent.x * (lm.beyondM ?? 0)
+      const wz = p.worldPos.z - p.flatLeft.z * lm.lateralM + p.tangent.z * (lm.beyondM ?? 0)
       let wy: number
       if (lm.anchor === 'rail') {
         wy = p.worldPos.y

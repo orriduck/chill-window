@@ -56,6 +56,9 @@ describe('Open station photo-backed signage & US PID boards', () => {
     expect(por.headerTitle).toContain('Downeaster')
     expect(por.rows[0].service).toBe('DWN')
 
+    const qc = resolvePlatformPidSpec(getStationDescriptor(getStationIndexById('quebec-city')))
+    expect(OPEN_STATION_SIGNAGE['quebec-city'].style).toBe('via-rail-canada')
+    expect(qc.headerTitle).toBe('Départs / Departures · VIA Rail')
     const sg = resolvePlatformPidSpec(getStationDescriptor(getStationIndexById('saint-georges-qc')))
     expect(OPEN_STATION_SIGNAGE['saint-georges-qc'].style).toBe('via-rail-canada')
     expect(sg.headerTitle).toContain('VIA Rail')

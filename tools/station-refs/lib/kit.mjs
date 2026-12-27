@@ -641,6 +641,25 @@ export function keepAdded(kit, before) {
 
 export function writeKit(id, osmDir, outDir) {
   const osm = JSON.parse(readFileSync(join(osmDir, `${id}.json`), 'utf8'))
+  if (id === 'quebec-city') {
+    // Mapped courtyard trees would grow through the enclosed walk to the
+    // platform ends. Keep the source intact and clear only the hero footprint.
+    const arch = JSON.parse(readFileSync(join(osmDir, '..', 'arch', id + '.arch.json'), 'utf8'))
+    osm.trees = (osm.trees ?? []).filter(([a, l]) => !arch.excludeBoxes.some((box) =>
+      a >= box.alongMin && a <= box.alongMax && l >= box.leftMin && l <= box.leftMax))
+    // The running pair already owns the bend north of the Saint-Charles.
+    // Retain the separate yard roads, leaving out the short switch fans that
+    // intersect the game pair or enter the bank under the motorway ramps.
+    const approach = new Set([
+      'way/583094777', 'way/323166589', 'way/1038346051',
+      'way/103874201', 'way/103870920', 'way/1183293215',
+      'way/972980290', 'way/323166595', 'way/103870035',
+      // Four adjacent yard roads run into the bank under the Dufferin
+      // approaches about 950 m before the stop, where the pair curves.
+      'way/103860646', 'way/103862151', 'way/103872124', 'way/323166580'
+    ])
+    osm.rails = osm.rails.filter((r) => !approach.has(r.id))
+  }
   // The Amtrak pair on the east curve is already drawn by the moving
   // line. Counting it again as yard sidings puts masts between the rails.
   if (id === 'providence') {

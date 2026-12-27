@@ -1,0 +1,46 @@
+{
+  "from": "saint-georges-qc",
+  "to": "quebec-city",
+  "legM": 116159,
+  "epsg": 32619,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), proposed Saint-Georges connection and restoration of Québec Central",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "saint-georges-qc",
+    "source": "terrarium",
+    "maxGrade": 18,
+    "via": [[46.1330224,-70.6902918],[46.3709988,-70.9220827],[46.7415966,-71.2856118],[46.7498098,-71.290538],[46.8187093,-71.2144405]],
+    "segments": [
+      {"startM":0,"endM":3516,"status":"proposed connector from the inherited game platform"},
+      {"startM":3516,"endM":39999,"status":"proposed restoration of Québec Central including the rail trail"},
+      {"startM":39999,"endM":94527,"status":"mapped Vallée subdivision including construction, Charny yard and Bridge subdivision"},
+      {"startM":94527,"endM":95515,"status":"Pont de Québec, OSM way 25734029"},
+      {"startM":95515,"endM":116159,"status":"mapped VIA approach to covered way 510228036"}
+    ]
+  },
+  "profile": {
+    "lazy": true, "secondDifferences": true,
+    "path": "Proposed Saint-Georges connection and Québec Central restoration, Vallée-Jonction, Sainte-Marie, Charny, Pont de Québec, Sainte-Foy and Gare du Palais",
+    "reachM": 116159, "kitCoverM": 0, "kitEndCoverM": 250,
+    "sharedM": 0, "partM": 0, "lowM": 0, "sigmaM": 100
+  },
+  "arrive": {"surveyM":116159, "fitM":[8000,108000], "easeOutM":8000},
+  "scape": {"lazy":true,"fromM":250,"toM":115000,"box":[312730,5099023,379608,5198082],"stepM":100},
+  "valleys": [{"midM":93894,"halfSpanM":190,"depthM":38,"sideM":114},{"midM":95021,"halfSpanM":473,"depthM":52,"sideM":80}],
+  "towns": {
+    "fromM":1500,"toM":114659,"farLeftM":850,"farRightM":850,"buildingTags":true,"looks":[[0,"new_england"]],
+    "riversFromM":1500,"riversToM":114659,
+    "rivers":{"Rivière Chaudière":110,"Rivière Famine":45,"Rivière Saint-Charles":65,"Rivière Etchemin":70,"Rivière Beaurivage":45,"Fleuve Saint-Laurent":860,"Saint-Laurent":860,"Rivière Bélair":18}
+  },
+  "crossings": {
+    "source":"terrarium","groundCredit":"AWS Terrain Tiles, relative relief only",
+    "over":[[1500,114659]],"under":[[1500,114659],[115762,115910]],
+    "underM":{"street":4.8,"lane":4.2,"path":3.0,"water":3.5},
+    "deckLimits":[[95784,95796,-38,30],[104745,104784,-26,42],[106845,106930,-45,52]],
+    "gradedLevelRanges":[[1500,3516,0.06]],
+    "inferredLevelRanges":[[1500,39999]],"subways":[],"gradeSeparatedRoadsOnly":true,"mappedRiverBridges":true,"trimLevelBridges":true,"trackSpacingM":4.2
+  },
+  "roads":{"bridgeApproaches":[[null,94299,94352]],"fromM":1500,"toM":114659,"widths":"mapped","skipDriveways":true,"skipDeadEndService":true,"reachM":[[0,500],[114659,500]]}
+}

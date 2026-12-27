@@ -45,3 +45,26 @@ it('has land on the line before and behind the near ground', () => {
     rings.dispose()
   }
 }, 60_000)
+
+it('keeps land under the headhouse and forecourt beyond the buffers at Gare du Palais', () => {
+  const stop = getStationStopS(getStationIndexById('quebec-city'))
+  const spline = new WorldSpline(stop), surface = new UnifiedWorldSurface(spline)
+  surface.ensureCacheAround(stop)
+  const rings = new ConcentricTerrainSystem(spline, surface, new THREE.MeshStandardMaterial())
+  const { worldPos, pos, tangent, flatRight } = spline.sampleLocal(stop)
+  rings.rebuildAround(stop, worldPos, stop - 720, stop + 1440)
+  rings.group.updateMatrixWorld(true)
+  const ring = rings.group.children[0] as THREE.Mesh
+  for (const along of [26, 32, 40, 48, 60, 90, 150, 230, 470]) {
+    for (const side of [-60, 0, 60]) {
+      const eye = pos.clone().addScaledVector(tangent, along).addScaledVector(flatRight, side)
+      eye.y += 200
+      const ray = new THREE.Raycaster(eye, new THREE.Vector3(0, -1, 0))
+      const hits = ray.intersectObject(ring)
+      expect(hits.length, `ground at ${along}, ${side}`).toBeGreaterThan(0)
+      // The terminal apron is level. A recessed triangle still registers a hit.
+      if (along <= 60) expect(hits[0].point.y).toBeGreaterThan(pos.y - 1)
+    }
+  }
+  rings.dispose()
+})

@@ -248,20 +248,22 @@ const STOP_ALONG_M = {
   'budapest-keleti': 27,
   szeged: 50,
   'istanbul-marmaray': 20,
-  'baku-central': -86
+  'baku-central': -86,
+  // From the headhouse centre to 32 m before the buffers on covered track 510228036.
+  'quebec-city': -132
 }
 
 /**
  * Dead-end termini whose inbound direction of travel must face toward the buffers/headhouse even when the coarse
  * route bearing points outward (e.g. west-end Budapest-Keleti, arrived at from the east).
  */
-const TERMINUS_IDS = new Set(['zurich-hb', 'budapest-keleti', 'szeged', 'baku-central'])
+const TERMINUS_IDS = new Set(['zurich-hb', 'budapest-keleti', 'szeged', 'baku-central', 'quebec-city'])
 
 /**
  * Stations whose real through main line runs beneath a terminal or a station deck
  * (e.g. İstanbul Marmaray beneath Sirkeci Garı).
  */
-const ALLOW_TUNNEL_SNAP = new Set(['istanbul-marmaray', 'providence'])
+const ALLOW_TUNNEL_SNAP = new Set(['istanbul-marmaray', 'providence', 'quebec-city'])
 
 function orientTerminusAxis(feats, lat, lon, axis) {
   const frame = makeFrame(lat, lon, axis.bearingDeg)
