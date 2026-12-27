@@ -66,7 +66,7 @@ export function takeKitWater(geometry: THREE.BufferGeometry, matrix: THREE.Matri
   }
   const idx = tris.map(weld), contains = testOf(points, idx), open = joinAreas(points, idx, contains)
   const banks: number[] = []
-  return { water: waterGeometry(points.flat(), idx), walls: quays ? wallsAround(open, dense, banks) : null, slopes: quays ? null : slopesAround(open, dense), contains, banks }
+  return { water: waterGeometry(points.flat(), idx), walls: quays ? wallsAround(open, dense, banks) : null, slopes: quays ? null : slopesAround(open, dense), contains: idx.length === tris.length ? contains : testOf(points, idx), banks }
 }
 
 function testOf(points: readonly P[], idx: readonly number[]): KitWater['contains'] {
