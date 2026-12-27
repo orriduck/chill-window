@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
  * Local frame: x = lateral (+x away from the track), y = up from rail head, z = travel direction of the
  * trains the signal governs; lamps face -z, toward the approaching train.
  */
-export type SignalFamily = 'ch' | 'de' | 'fr' | 'cn' | 'osjd' | 'jp' | 'us' | 'uk'
+export type SignalFamily = 'ch' | 'de' | 'fr' | 'cn' | 'osjd' | 'jp' | 'us' | 'ca' | 'uk'
 export type SignalAspect = 'clear' | 'caution' | 'stop'
 /**
  * Live aspect state including country-authentic compound approach indications:
@@ -18,10 +18,11 @@ export type SignalAspect = 'clear' | 'caution' | 'stop'
 export type LiveSignalAspect = 'clear' | 'approach' | 'caution' | 'stop'
 export type SignalRole = 'distant' | 'home' | 'starter' | 'block'
 
-export const SIGNAL_FAMILIES: readonly SignalFamily[] = ['ch', 'de', 'fr', 'cn', 'osjd', 'jp', 'us', 'uk']
+export const SIGNAL_FAMILIES: readonly SignalFamily[] = ['ch', 'de', 'fr', 'cn', 'osjd', 'jp', 'us', 'ca', 'uk']
 
 export function signalFamilyForCountry(country: string): SignalFamily {
-  if (country === 'USA' || country === 'Canada') return 'us'
+  if (country === 'USA') return 'us'
+  if (country === 'Canada') return 'ca'
   if (country === 'China') return 'cn'
   if (country === 'Russia' || country === 'Kazakhstan' || country === 'Azerbaijan' || country === 'Georgia') return 'osjd'
   if (country === 'Japan') return 'jp'
@@ -256,8 +257,9 @@ function build(family: SignalFamily): SignalStyle {
       parts.push(...mastFoundationAndRelayBox(4.55))
       break
     }
-    case 'us': {
-      // North American searchlight: round black target with one lens, ladder and platform on the mast.
+    case 'us':
+    case 'ca': {
+      // North American searchlight (US & Canada): round black target with one lens, ladder and platform on the mast.
       parts.push(cyl(0.1, 0.12, 4.6, 0, 0, 0, C_GALV))
       parts.push(disc(0.46, 0.05, 0, 4.95, 0.0, C_BLACK, 24))
       parts.push(painted(new THREE.CylinderGeometry(0.17, 0.17, 0.34, 12).rotateX(Math.PI / 2).translate(0, 4.95, 0.2), C_BLACK))

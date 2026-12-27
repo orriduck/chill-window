@@ -1,3 +1,4 @@
+import { isInsideBorderSlash } from './borderCrossing'
 import type { TreeSpeciesId } from './FoliageLibrary'
 import { getNearestStationAtDistance, sceneryMarks, sceneryS, type LandformWeights } from './GlobalRailNetwork'
 import type { RegionId } from './regions/RegionSpec'
@@ -478,6 +479,7 @@ export interface CorridorClearanceCheck {
  * tunnel, snow-shed, level-crossing, and station-yard clearance envelopes.
  */
 export function isTreeClearOfCorridor(c: CorridorClearanceCheck): boolean {
+  if (isInsideBorderSlash(c.s, c.lateralM)) return false
   const absLat = Math.abs(c.lateralM)
   if (c.isFarFill) {
     if (absLat < 120) return false

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { abs, float, mix, normalView, positionViewDirection, pow, uniform, vec3 } from 'three/tsl'
 import { useTrainStore, type StationPhase, type TrainState } from '../../store/trainStore'
-import { getNearestStationAtDistance, sceneryMarks, stationZoneCapAtS } from '../GlobalRailNetwork'
+import { countryAtS, getNearestStationAtDistance, sceneryMarks, stationZoneCapAtS } from '../GlobalRailNetwork'
 import { isTerminusStationIndex } from '../terminus'
 import { clearOfTracks } from '../stations/stationKits'
 import type { SplineSample } from '../WorldSpline'
@@ -193,12 +193,12 @@ export function signalSitesInRange(minS: number, maxS: number): SignalSite[] {
     const near = getNearestStationAtDistance(probe)
     if (seenStops.has(near.stopS)) continue
     seenStops.add(near.stopS)
-    const family = signalFamilyForCountry(near.station.country)
     const stop = near.stopS
     const isTerminus = isTerminusStationIndex(near.stationIndex1Based)
     const add = (s: number, track: 1 | 2, role: SignalRole) => {
       const ss = snap(s)
       if (ss >= minS && ss <= maxS) {
+        const family = signalFamilyForCountry(countryAtS(ss))
         sites.push({
           s: ss,
           track,
@@ -210,11 +210,12 @@ export function signalSitesInRange(minS: number, maxS: number): SignalSite[] {
         })
       }
     }
+    const stopFamily = signalFamilyForCountry(countryAtS(stop))
     add(stop - HOME_BEFORE_STOP_M, 1, 'home')
     add(stop + STARTER_AFTER_STOP_M, 1, 'starter')
     add(stop + HOME_BEFORE_STOP_M, 2, 'home')
     add(stop - STARTER_AFTER_STOP_M, 2, 'starter')
-    if (familyHasDistantSignal(family)) {
+    if (familyHasDistantSignal(stopFamily)) {
       add(stop - HOME_BEFORE_STOP_M - DISTANT_BEFORE_HOME_M, 1, 'distant')
       add(stop + HOME_BEFORE_STOP_M + DISTANT_BEFORE_HOME_M, 2, 'distant')
     }
@@ -222,11 +223,10 @@ export function signalSitesInRange(minS: number, maxS: number): SignalSite[] {
   for (const { s } of sceneryMarks(minS, maxS, BLOCK_SIGNAL_SPACING_M, SIGNAL_PHASE_M)) {
     const near = getNearestStationAtDistance(s)
     if (near.distanceM < STATION_BLOCK_CLEAR_M) continue
-    const family = signalFamilyForCountry(near.station.country)
     const cap1 = stationZoneCapAtS(s)
     const s2 = s + SIGNAL_SNAP_M * 2
-    sites.push({ s, track: 1, role: 'block', family, speedLimitKmh: cap1 })
-    sites.push({ s: s2, track: 2, role: 'block', family, speedLimitKmh: stationZoneCapAtS(s2) })
+    sites.push({ s, track: 1, role: 'block', family: signalFamilyForCountry(countryAtS(s)), speedLimitKmh: cap1 })
+    sites.push({ s: s2, track: 2, role: 'block', family: signalFamilyForCountry(countryAtS(s2)), speedLimitKmh: stationZoneCapAtS(s2) })
   }
   return sites
 }

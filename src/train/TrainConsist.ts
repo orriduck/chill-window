@@ -112,6 +112,7 @@ export interface ConsistVisualOptions {
   lodState?: LodState
   activeCarriage: CarriageId
   cabinLampsOn: boolean
+  cabinPowerFactor?: number
   stoveLit: boolean
   curtainsClosed: boolean
   berthCurtainsClosed?: boolean
@@ -146,6 +147,7 @@ export class TrainConsist {
   private readonly rigLampA = new THREE.PointLight(0xffcb82, 0, 2.42, 1.8)
   private readonly rigLampB = new THREE.PointLight(0xffcb82, 0, 2.42, 1.8)
   private readonly rigStoveLight = new THREE.PointLight(0xff7828, 0, 1.55, 2.0)
+  private smoothedBorderPowerFactor = 1
   private selectableCars!: Record<CarriageId, BuiltCarriage>
 
   /** Arc-length offsets of all cars relative to `trainS`, the middle of the first coach */
@@ -727,15 +729,23 @@ export class TrainConsist {
     this.palette.shared.uTunnelGlassMask.value = tunnelClearMask
 
     const extLum = opts.exteriorLuminance ?? opts.daylightFactor
+    const targetPowerFactor = THREE.MathUtils.clamp(opts.cabinPowerFactor ?? 1, 0, 1)
+    this.smoothedBorderPowerFactor = THREE.MathUtils.lerp(
+      this.smoothedBorderPowerFactor,
+      targetPowerFactor,
+      !changedCar && dt > 0 ? Math.min(1, dt * 5.0) : 1
+    )
+    const powerGlowScale = THREE.MathUtils.lerp(0.18, 1.0, this.smoothedBorderPowerFactor)
+    const powerStoveScale = THREE.MathUtils.lerp(0.42, 1.0, this.smoothedBorderPowerFactor)
     const cozinessBoost = THREE.MathUtils.lerp(1.42, 0.86, THREE.MathUtils.clamp(extLum, 0, 1))
-    const targetInteriorGlow = opts.cabinLampsOn ? cozinessBoost : 0.08
+    const targetInteriorGlow = opts.cabinLampsOn ? cozinessBoost * powerGlowScale : 0.08
     this.palette.shared.uInteriorGlow.value = THREE.MathUtils.lerp(
       this.palette.shared.uInteriorGlow.value,
       targetInteriorGlow,
       !changedCar && dt > 0 ? Math.min(1, dt * 6.0) : 1
     )
     const targetStove = opts.stoveLit
-      ? THREE.MathUtils.lerp(1.35, 0.92, THREE.MathUtils.clamp(extLum, 0, 1))
+      ? THREE.MathUtils.lerp(1.35, 0.92, THREE.MathUtils.clamp(extLum, 0, 1)) * powerStoveScale
       : 0.0
     this.palette.shared.uStoveGlow.value = THREE.MathUtils.lerp(
       this.palette.shared.uStoveGlow.value,
@@ -984,9 +994,11 @@ export class TrainConsist {
       // Sync active carriage interior PointLight descriptors onto the single permanent 3-light rig!
       if (isSelected) {
         const nightLampBoost = THREE.MathUtils.lerp(1.75, 0.82, THREE.MathUtils.clamp(extLum, 0, 1))
+        const lampPowerScale = THREE.MathUtils.lerp(0.16, 1.0, this.smoothedBorderPowerFactor)
+        const stovePowerScale = THREE.MathUtils.lerp(0.42, 1.0, this.smoothedBorderPowerFactor)
         const lampIntensity =
           vis.enableInteriorLightIntensity && showDetailedInterior && opts.cabinLampsOn
-            ? 2.25 * nightLampBoost
+            ? 2.25 * nightLampBoost * lampPowerScale
             : 0.0
         this.activeInteriorLightRig.position.copy(car.root.position)
         this.activeInteriorLightRig.quaternion.copy(car.root.quaternion)
@@ -1020,7 +1032,7 @@ export class TrainConsist {
           const hearthBoost = THREE.MathUtils.lerp(1.42, 0.92, THREE.MathUtils.clamp(extLum, 0, 1))
           const stoveInt =
             vis.enableInteriorLightIntensity && showDetailedInterior && opts.stoveLit
-              ? 2.2 * flicker * hearthBoost
+              ? 2.2 * flicker * hearthBoost * stovePowerScale
               : 0.0
           this.rigStoveLight.position.copy(car.stoveLight.position)
           this.rigStoveLight.color.copy(car.stoveLight.color)
