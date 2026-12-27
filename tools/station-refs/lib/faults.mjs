@@ -21,8 +21,9 @@ const area = (share) => (f) => Math.sqrt(f.size) * share
 /**
  * Each fault class: the kinds of the inspector or the check that finds it, who stops it, and the PRs where it came up.
  * `stop`: `builder` cannot draw it any more, `gate` finds it, `text` is only written down.
- * `metres` turns the size of a row into what a rider sees of it. `most` is the worst level that the rule may give, and `places` how many points of a place it
- * needs for more than P2. Both come from pictures: 31 rows, one of each kind on two lines, 2026-12-26. `side`: nobody sees it from the seat.
+ * `metres` turns the size of a row into what a rider sees of it. `most` limits severity only where specified.
+ * `review` explains a likely false positive; `places` asks for review when too few points support a row.
+ * Neither review rule lowers the measured severity. `side`: nobody sees it from the seat.
  */
 export const FAULTS = [
   { id: 'Thing in the train', kinds: ['thing-in-train'], stop: 'builder', by: 'legCrossings.ts, walls along the tracks', from: '#599 #601', always: 'P0' },
@@ -33,18 +34,18 @@ export const FAULTS = [
   { id: 'Carriageways on each other, or a step in the median', kinds: ['carriageways-overlap', 'median-step'], stop: 'gate', by: 'inspector', from: '#585 #663', metres: (f) => f.size },
   { id: 'Motorway like a roller coaster', kinds: ['highway-uneven'], stop: 'gate', by: 'inspector', from: '#640 #663 #667', metres: (f) => f.size * 0.0625, places: 2 },
   { id: 'Motorway or street that breaks off', kinds: ['street-gap'], stop: 'gate', by: 'inspector', from: '#595 #598 #663', metres: capped(40, 0.25) },
-  { id: 'Street that ends at the line', kinds: ['street-ends-at-line', 'street-cut-by-line'], stop: 'gate', by: 'inspector; most of them are real', from: '#596', metres: capped(12, 0.25), most: 'P2' },
+  { id: 'Street that ends at the line', kinds: ['street-ends-at-line', 'street-cut-by-line'], stop: 'gate', by: 'inspector', from: '#596', metres: capped(12, 0.25), review: 'Check whether the mapped street really ends at the line.' },
   { id: 'Street in the air', kinds: ['street-in-air'], stop: 'gate', by: 'inspector', from: '#637 #638', metres: (f) => f.size },
-  { id: 'Bridge end in the air', kinds: ['bridge-end-in-air'], stop: 'gate', by: 'inspector; it does not see a ramp that turns', from: '#637', metres: (f) => f.size, most: 'P2' },
+  { id: 'Bridge end in the air', kinds: ['bridge-end-in-air'], stop: 'gate', by: 'inspector', from: '#637', metres: (f) => f.size, review: 'Check for a turning ramp the inspector cannot see.' },
   { id: 'Street that tips over or climbs a cliff', kinds: ['street-too-steep'], stop: 'gate', by: 'inspector; the builder levels the places where streets meet (jointY), a cliff of the land stays', from: '#612 #640', metres: capped(10) },
   { id: 'Street in the water', kinds: ['street-in-water'], stop: 'gate', by: 'inspector', from: '#571 #612', metres: area(0.25) },
   { id: 'Land over a street', kinds: ['street-under-land'], stop: 'gate', by: 'inspector', from: '#638', metres: (f) => (f.deep < 0.2 ? 0 : area(0.25)(f)) },
   { id: 'Bridge of the line on solid land', kinds: ['bridge-as-bank'], stop: 'gate', by: 'inspector', from: '#595 #668', metres: capped(60, 0.05), most: 'P1', side: true },
   { id: 'Cliff in the land', kinds: ['land-step'], stop: 'gate', by: 'inspector', from: '#497 #631', metres: capped(30) },
-  { id: 'Cliff where two stretches meet', kinds: ['land-seam'], stop: 'gate', by: 'inspector; far away, behind trees', from: '#497', metres: capped(30), most: 'P2' },
+  { id: 'Cliff where two stretches meet', kinds: ['land-seam'], stop: 'gate', by: 'inspector', from: '#497', metres: capped(30), review: 'Check visibility and the seam against a second source.' },
   { id: 'House in the air or in the water', kinds: ['house-in-air', 'house-in-water'], stop: 'gate', by: 'inspector', from: '#523 #614', metres: capped(10) },
   { id: 'House in a street', kinds: ['house-on-street'], stop: 'gate', by: 'inspector; legtowns.py moves it first', from: '#614 #642', metres: capped(3), most: 'P1' },
-  { id: 'House in a slope', kinds: ['house-in-land'], stop: 'gate', by: 'inspector', from: '#596', metres: capped(3), most: 'P2' },
+  { id: 'House in a slope', kinds: ['house-in-land'], stop: 'gate', by: 'inspector', from: '#596', metres: capped(3), review: 'Check the building foundation and local ground.' },
   { id: 'Settings of an older line', check: 'Pre-bake config', stop: 'gate', by: 'verifyPass1.mjs', from: '#632 #634', always: 'P1' },
   { id: 'Model without its material', check: 'Hero GLB materials', stop: 'gate', by: 'verifyPass1.mjs', from: '#639 #667 #669', always: 'P0' },
   { id: 'City turned round its station', check: 'Station bearings', stop: 'gate', by: 'verifyPass1.mjs', from: '#649', always: 'P0' },
@@ -67,9 +68,39 @@ export const levelOfCheck = (check) => BY_CHECK.get(check)?.always ?? 'P1'
 export function gradeRow(row) {
   const c = BY_KIND.get(row.kind)
   if (!c) throw new Error(`No fault class for ${row.kind}: add it to tools/station-refs/lib/faults.mjs`)
-  if (c.always) return { ...row, level: c.always, deg: null }
+  if (c.always) return { ...row, level: c.always, deg: null, status: 'detected' }
   const degrees = (m, far) => (Math.atan(m / Math.hypot(row.right, far)) * 180) / Math.PI
   const deg = !row.seen ? 0 : degrees(c.metres(row), row.seen === 'seat' && !c.side ? SEAT_M : OUTSIDE_M)
   const level = deg >= P0_DEG ? 'P0' : deg >= P1_DEG ? 'P1' : 'P2'
-  return { ...row, deg: Number(deg.toFixed(1)), level: c.places > row.count ? 'P2' : c.most && c.most > level ? c.most : level }
+  const reviewReason = c.review ?? (c.places > row.count ? `Only ${row.count} sample(s); review this place before signoff.` : null)
+  return { ...row, deg: Number(deg.toFixed(1)), level: c.most && c.most > level ? c.most : level, status: reviewReason ? 'needs-review' : 'detected', reviewReason }
+}
+
+/** Match each place once, then compare severity AND the original size (before angular caps). */
+export function compareFaults(rows, old) {
+  const candidates = []
+  rows.forEach((r, i) => old.forEach((o, j) => {
+    if (r.kind === o.kind && Math.abs(r.km - o.km) < 0.06 && Math.abs(r.right - o.right) < 60) {
+      candidates.push({ i, j, distance: Math.hypot((r.km - o.km) * 1000, r.right - o.right) })
+    }
+  }))
+  candidates.sort((a, b) => a.distance - b.distance || a.i - b.i || a.j - b.j)
+  const matchedRows = new Set(), matchedOld = new Set(), worsened = []
+  for (const { i, j } of candidates) {
+    if (matchedRows.has(i) || matchedOld.has(j)) continue
+    matchedRows.add(i)
+    matchedOld.add(j)
+    const before = old[j], after = rows[i], reasons = []
+    if (after.level < before.level) reasons.push('severity')
+    if (Math.abs(after.size) > Math.abs(before.size)) reasons.push('size')
+    if (reasons.length) worsened.push({ before, after, reasons })
+  }
+  const added = rows.filter((_, i) => !matchedRows.has(i))
+  // Keep fresh as the regression set, including changed places, for existing consumers.
+  return { added, fresh: [...added, ...worsened.map((w) => w.after)], gone: old.filter((_, j) => !matchedOld.has(j)), worsened }
+}
+
+/** A baseline never waives current P0/P1, including unresolved review rows. */
+export function blocksFinder({ failed = [], rows = [], diff = null } = {}) {
+  return [...failed, ...rows].some((f) => f.level !== 'P2') || (diff?.worsened.length ?? 0) > 0
 }

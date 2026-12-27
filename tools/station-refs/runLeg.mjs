@@ -7,16 +7,17 @@
  *        node tools/station-refs/runLeg.mjs --faults                                                                             # the list of fault classes
  *
  * LINE is a file of tools/station-refs/lines/. Its stations must be open on your branch (src/world/openStations.ts).
- * --base REF measures that commit too, with the checks of this one, and lists what is new and what is gone.
+ * --base REF measures that commit too, with the checks of this one, and lists added, gone and worsened places.
  * --look N takes pictures of the N worst faults and of N places without a P0 or P1, in DIR/look: look at both. It needs a fresh `npm run build`.
- * Without --base it ends with 1 when a P0 or P1 is left, with --base when a P0 or P1 is new. The report is DIR/report.md, all rows are in DIR/faults.json. DIR is /tmp/run-leg/LINE.
+ * It ends with 1 when a current P0/P1 is left (including needs-review), a check fails, or a matched fault worsens.
+ * Pass-1 windows always use a single full-leg scan, even with --from/--to. The report is DIR/report.md; rows are in DIR/faults.json.
  */
 import { execFileSync, spawn } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { FAULTS, LEVELS, gradeRow, levelOfCheck } from './lib/faults.mjs'
-import { verifyPass1 } from './verifyPass1.mjs'
+import { FAULTS, LEVELS, blocksFinder, compareFaults, gradeRow, levelOfCheck } from './lib/faults.mjs'
+import { inspectLeg } from './lib/finder.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..'), args = process.argv.slice(2), line = args[0]
 const option = (name, or) => { const i = args.indexOf(`--${name}`); return i < 0 ? or : args[i + 1] }
@@ -36,16 +37,22 @@ if (option('profile')) {
   await run(ROOT, 'tools/station-refs/rebakeLeg.mjs', line, ...pass, ...['--keep', '--pin'].filter((f) => args.includes(f)))
 }
 
-const base = option('base'), [checks, heights, rows, old] = await Promise.all([verifyPass1({ leg: line, skipSuspects: true }), railHeights(), inspect(ROOT, 'faults'), base ? atBase(base) : null])
+const base = option('base'), [{ checks, fullRows, rows }, heights, old] = await Promise.all([
+  inspectLeg({ leg: line, inspect: () => inspect(ROOT, 'full-leg-faults'), fromKm, toKm }),
+  railHeights(),
+  base ? atBase(base) : null
+])
 const failed = [...checks.failures.map((text) => ({ check: /^\[(.*?)\]/.exec(text)[1], text: text.replace(/^\[.*?\] /, '') })), ...heights].map((f) => ({ ...f, level: levelOfCheck(f.check) }))
-// A row that got worse is new too.
-const fresh = old && rows.filter((r) => !old.some((o) => same(r, o) && o.level <= r.level)), gone = old && old.filter((o) => !rows.some((r) => same(r, o)))
+const diff = old && compareFaults(rows, old), { added, gone, worsened } = diff ?? {}
+writeFileSync(resolve(out, 'full-leg-faults.json'), JSON.stringify(fullRows, null, 1))
 writeFileSync(resolve(out, 'faults.json'), JSON.stringify(rows, null, 1))
+writeFileSync(resolve(out, 'pass1.json'), JSON.stringify(checks, null, 1))
+if (diff) writeFileSync(resolve(out, 'diff.json'), JSON.stringify(diff, null, 1))
 const report = write()
 writeFileSync(resolve(out, 'report.md'), report)
 console.log(report)
 if (option('look')) await look(Number(option('look')))
-process.exit([...failed, ...(fresh ?? rows)].some((f) => f.level !== 'P2') ? 1 : 0)
+process.exit(blocksFinder({ failed, rows: fullRows, diff }) ? 1 : 0)
 
 function run(cwd, script, ...argv) {
   return new Promise((done, fail) => {
@@ -58,7 +65,7 @@ function run(cwd, script, ...argv) {
 
 async function inspect(root, name) {
   const file = resolve(out, `${name}.json`)
-  await run(root, 'tools/station-refs/suspects.mjs', '--line', station, ...range, '--limit', '0', '--json', file, ...(option('jobs') ? ['--jobs', option('jobs')] : []))
+  await run(root, 'tools/station-refs/suspects.mjs', '--line', station, '--limit', '0', '--json', file, ...(option('jobs') ? ['--jobs', option('jobs')] : []))
   return JSON.parse(readFileSync(file, 'utf8')).map(gradeRow).sort((a, b) => a.level.localeCompare(b.level) || (b.deg ?? 90) - (a.deg ?? 90))
 }
 
@@ -80,15 +87,13 @@ async function atBase(ref) {
   try {
     symlinkSync(resolve(ROOT, 'node_modules'), resolve(dir, 'node_modules'))
     for (const file of ['suspects.mjs', 'lib/openLine.mjs', 'lib/roadShape.mjs']) cpSync(resolve(ROOT, 'tools/station-refs', file), resolve(dir, 'tools/station-refs', file))
-    return await inspect(dir, 'base-faults')
+    const full = await inspect(dir, 'base-full-leg-faults'), rows = full.filter((r) => r.km >= fromKm && r.km <= toKm)
+    writeFileSync(resolve(out, 'base-faults.json'), JSON.stringify(rows, null, 1))
+    return rows
   } finally {
     rmSync(resolve(dir, 'node_modules'), { force: true })
     drop()
   }
-}
-
-function same(a, b) {
-  return a.kind === b.kind && Math.abs(a.km - b.km) < 0.06 && Math.abs(a.right - b.right) < 60
 }
 
 function count(list, level) {
@@ -96,19 +101,26 @@ function count(list, level) {
 }
 
 function write() {
-  const where = (f) => `km ${f.km.toFixed(2)}, ${Math.abs(f.right)} m ${f.right < 0 ? 'left' : 'right'}`, bad = (fresh ?? rows).filter((f) => f.level !== 'P2'), most = 40
+  const where = (f) => `km ${f.km.toFixed(2)}, ${Math.abs(f.right)} m ${f.right < 0 ? 'left' : 'right'}`, bad = fullRows.filter((f) => f.level !== 'P2'), most = 40
   const kinds = [...new Set([...rows, ...(old ?? [])].map((f) => f.kind))], cell = (list, k) => ['P0', 'P1', 'P2'].map((l) => count(list.filter((f) => f.kind === k), l)).join(' / ')
+  const windows = checks.checks.suspects.windows
   return [
     `# ${line}${range.length ? `, km ${fromKm} to ${Number.isFinite(toKm) ? toKm : 'the end'}` : ''}`, '',
-    `| Level | ${old ? `At ${base} | Now | New | Gone` : 'Faults'} |`, `| --- | ${old ? '---: | ---: | ---: | ---:' : '---:'} |`,
-    ...['P0', 'P1', 'P2'].map((l) => `| ${l} | ${old ? `${count(old, l)} | ${count(rows, l)} | ${count(fresh, l)} | ${count(gone, l)}` : count(rows, l)} |`), '',
+    'Pass-1 is strict. Checks, suspect windows and current P0/P1 blockers cover the **whole leg**; the comparison table uses the requested range.', '',
+    `| Level | ${old ? `At ${base} | Now | Added | Worsened | Gone` : 'Faults'} |`, `| --- | ${old ? '---: | ---: | ---: | ---: | ---:' : '---:'} |`,
+    ...['P0', 'P1', 'P2'].map((l) => `| ${l} | ${old ? `${count(old, l)} | ${count(rows, l)} | ${count(added, l)} | ${count(worsened.map((w) => w.after), l)} | ${count(gone, l)}` : count(rows, l)} |`), '',
     ...Object.entries(LEVELS).map(([l, text]) => `- **${l}**: ${text}`), '',
+    'A **needs-review** row keeps its measured level: a possible false positive is not a P2 waiver. Current P0/P1 and any worsening block this run, even with --base.', '',
     '## Checks of the whole line', '',
-    ...(failed.length ? failed.map((f) => `- **${f.level}** ${f.check}: ${f.text}`) : ['- All pass.']), ...checks.warnings.filter((w) => !w.includes('--skip-suspects')).map((w) => `- Warning: ${w}`), '',
+    ...(failed.length ? failed.map((f) => `- **${f.level}** ${f.check}: ${f.text}`) : ['- All pass.']), ...checks.warnings.map((w) => `- Warning: ${w}`), '',
+    '## Full-leg suspect windows', '',
+    '| Window | Range (km) | Total | High-severity |', '| --- | --- | ---: | ---: |',
+    ...windows.map((w) => `| ${w.label} | ${w.fromKm}–${w.toKm} | ${w.total} | ${w.highSeverityCount} |`), '',
     `## Kinds (P0 / P1 / P2)`, '', `| Kind | ${old ? `At ${base} | Now` : 'Now'} |`, `| --- | ${old ? '---: | ---:' : '---:'} |`, ...kinds.map((k) => `| ${k} | ${old ? `${cell(old, k)} | ` : ''}${cell(rows, k)} |`), '',
-    `## ${old ? 'New places' : 'Places'} to fix`, '',
-    ...(bad.length ? bad.slice(0, most).map((f, i) => `${i + 1}. **${f.level}** ${where(f)}, ${f.lat.toFixed(5)},${f.lon.toFixed(5)}: ${f.what} (${f.kind}${f.deg === null ? '' : `, ${f.deg} degrees from the ${f.seen === 'seat' ? 'seat' : 'camera outside'}`})`) : ['None.']),
-    ...(bad.length > most ? [``, `${bad.length - most} more are in faults.json.`] : []), ''
+    ...(old ? ['## Worsened places', '', ...worsened.map(({ before, after, reasons }) => `- **${before.level} → ${after.level}**, size ${before.size} → ${after.size}: ${after.kind}, ${where(after)} (${reasons.join(', ')})`), ...(worsened.length ? [] : ['None.']), ''] : []),
+    '## Current places to fix or review (whole leg)', '',
+    ...(bad.length ? bad.slice(0, most).map((f, i) => `${i + 1}. **${f.level}** [${f.status}] ${where(f)}, ${f.lat.toFixed(5)},${f.lon.toFixed(5)}: ${f.what} (${f.kind}${f.deg === null ? '' : `, ${f.deg} degrees from the ${f.seen === 'seat' ? 'seat' : 'camera outside'}`})${f.reviewReason ? ` — ${f.reviewReason}` : ''}`) : ['None.']),
+    ...(bad.length > most ? [``, `${bad.length - most} more are in full-leg-faults.json.`] : []), ''
   ].join('\n')
 }
 
