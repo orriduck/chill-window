@@ -5,6 +5,23 @@ import { createInterface } from 'node:readline'
 import { USER_AGENT } from './http.mjs'
 import { CACHE_DIR, TOOL_DIR } from './paths.mjs'
 
+export const DEFAULT_OVERTURE_RELEASE = '2026-12-16.0'
+
+export function overtureAttribution(release = DEFAULT_OVERTURE_RELEASE) {
+  return {
+    source: `OpenStreetMap contributors via Geofabrik + Overture Maps buildings (${release})`,
+    attribution: `Overture Maps Foundation (overturemaps.org, release ${release}, ODbL 1.0); © OpenStreetMap contributors (ODbL 1.0); Microsoft ML Buildings (ODbL 1.0); Esri Community Maps contributors (CC BY 4.0); USGS 3DEP (Public Domain)`,
+    license: 'ODbL 1.0',
+    licenseUrl: 'https://opendatacommons.org/licenses/odbl/',
+    copyrightUrl: 'https://www.openstreetmap.org/copyright',
+    overtureRelease: release
+  }
+}
+
+export function overtureCacheDir() {
+  return join(CACHE_DIR, 'overture')
+}
+
 // Regional OSM extracts from Geofabrik, cut locally with osmium-tool (brew install osmium-tool).
 // Raw .osm.pbf files live in .cache/station-refs/extracts and never go into git.
 const DIR = join(CACHE_DIR, 'extracts')
@@ -140,24 +157,105 @@ export function cutStation(st, regions) {
   return out
 }
 
+function featureToElement(f) {
+  const { '@type': type, '@id': id, ...tags } = f.properties ?? {}
+  const g = f.geometry
+  if (!g) return null
+  if (g.type === 'Point') return { type: 'node', id, tags, lat: g.coordinates[1], lon: g.coordinates[0] }
+  if (g.type === 'LineString') return { type: 'way', id, tags, line: g.coordinates }
+  if (g.type === 'Polygon' || g.type === 'MultiPolygon') return { type: type === 'relation' ? 'relation' : 'way', id, tags, polygons: polys(g) }
+  return null
+}
+
+/** Parse newline-delimited GeoJSON (geojsonseq) text into Overpass-like elements. */
+export function parseGeojsonSeq(text) {
+  const elements = []
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.replace(/^\x1e/, '').trim()
+    if (!line) continue
+    const el = featureToElement(JSON.parse(line))
+    if (el) elements.push(el)
+  }
+  return elements
+}
+
+export async function readGeojsonSeq(path) {
+  const elements = []
+  const rl = createInterface({ input: createReadStream(path), crlfDelay: Infinity })
+  for await (const rawLine of rl) {
+    const line = rawLine.replace(/^\x1e/, '').trim()
+    if (!line) continue
+    const el = featureToElement(JSON.parse(line))
+    if (el) elements.push(el)
+  }
+  return elements
+}
+
 /** Stream osmium's GeoJSON export as Overpass-like elements: node / way / relation with geometry. */
 export async function readElements(pbf) {
   const geo = pbf.replace(/\.osm\.pbf$/, '.geojsonseq')
   if (!existsSync(geo) || statSync(geo).mtimeMs < statSync(pbf).mtimeMs) {
     run('osmium', ['export', '--overwrite', '-f', 'geojsonseq', '-x', 'print_record_separator=false', '-a', 'type,id', '--geometry-types', 'point,linestring,polygon', '-o', geo, pbf])
   }
-  const elements = []
-  const rl = createInterface({ input: createReadStream(geo), crlfDelay: Infinity })
-  for await (const line of rl) {
-    if (!line) continue
-    const f = JSON.parse(line)
-    const { '@type': type, '@id': id, ...tags } = f.properties
-    const g = f.geometry
-    if (g.type === 'Point') elements.push({ type: 'node', id, tags, lat: g.coordinates[1], lon: g.coordinates[0] })
-    else if (g.type === 'LineString') elements.push({ type: 'way', id, tags, line: g.coordinates })
-    else if (g.type === 'Polygon' || g.type === 'MultiPolygon') elements.push({ type: type === 'relation' ? 'relation' : 'way', id, tags, polygons: polys(g) })
+  return readGeojsonSeq(geo)
+}
+
+/**
+ * Keep every Geofabrik OSM element intact, backfill missing `height` tags on OSM buildings from Overture's
+ * `osm_record_id -> height` map, and append only non-OSM Overture building footprints.
+ */
+export function mergeOvertureSupplement(elements, supplementElements, osmHeights = {}) {
+  let backfilledHeights = 0
+  const existingKeys = new Set()
+  const merged = elements.map((el) => {
+    const key = `${el.type}/${el.id}`
+    existingKeys.add(key)
+    const tags = el.tags ?? {}
+    if (tags.building && tags.building !== 'no' && !tags.height) {
+      const h = osmHeights[key]
+      if (typeof h === 'number' && Number.isFinite(h) && h > 0 && h < 400) {
+        backfilledHeights++
+        return { ...el, tags: { ...tags, height: String(h) } }
+      }
+    }
+    return el
+  })
+  let added = 0
+  for (const el of supplementElements) {
+    const key = `${el.type}/${el.id}`
+    if (existingKeys.has(key)) continue
+    if (!el.tags?.building || el.tags.building === 'no') continue
+    existingKeys.add(key)
+    merged.push(el)
+    added++
   }
-  return elements
+  return { elements: merged, added, backfilledHeights }
+}
+
+export async function fetchOvertureSupplement(id, bbox, { release = DEFAULT_OVERTURE_RELEASE, refresh = false } = {}) {
+  const cacheDir = overtureCacheDir()
+  mkdirSync(cacheDir, { recursive: true })
+  const geoPath = join(cacheDir, `${id}.${release}.non-osm.geojsonl`)
+  const heightsPath = join(cacheDir, `${id}.${release}.osm-heights.json`)
+  const bboxArg = bbox.map((v) => Number(v).toFixed(6)).join(',')
+  const args = [
+    'run', '--with', 'duckdb', 'python', join(TOOL_DIR, 'overture_buildings.py'),
+    `--bbox=${bboxArg}`, '--release', release, '--non-osm-only',
+    '--out', geoPath, '--heights-out', heightsPath,
+    ...(refresh ? ['--refresh'] : [])
+  ]
+  run('uv', args)
+  const elements = await readGeojsonSeq(geoPath)
+  const osmHeights = existsSync(heightsPath) ? JSON.parse(readFileSync(heightsPath, 'utf8')) : {}
+  return { geoPath, heightsPath, elements, osmHeights, release }
+}
+
+export async function applyOvertureSupplement(st, elements, { release = DEFAULT_OVERTURE_RELEASE, refresh = false, bbox = null } = {}) {
+  const c = overrideCenter(st)
+  const box = bbox ?? cutBox(c.lat, c.lon)
+  const fetched = await fetchOvertureSupplement(st.id, box, { release, refresh })
+  const merged = mergeOvertureSupplement(elements, fetched.elements, fetched.osmHeights)
+  return { ...merged, release: fetched.release, geoPath: fetched.geoPath, heightsPath: fetched.heightsPath }
 }
 
 export function regionTimestamp(id) {

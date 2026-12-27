@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Station reference pipeline. Usage: npm run refs:stations -- <command> [--only a,b] [--pilot] [--refresh]
+// Station reference pipeline. Usage: npm run refs:stations -- <command> [--only a,b] [--pilot] [--refresh] [--buildings-supplement overture] [--overture-release 2026-12-16.0]
 // Commands: manifest | osm | rails | streets | road-graph | qa-overlay | visual | viewpoints | cards | kit | track | corridor | train | all | status
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -7,7 +7,7 @@ import { readManifest, writeManifest } from './lib/manifest.mjs'
 import { MAP_DIR, OSM_DIR, OUT_DIR, REFS_DIR, ROOT, STREETS_DIR } from './lib/paths.mjs'
 import { gzipSync } from 'node:zlib'
 import { endpointLog, fetchArea, fetchFar, resolveStation } from './lib/osm.mjs'
-import { cutStation, dropRegion, ensureRegion, hasOsmium, prefetch, readElements, regionTimestamp, regionsFor, stationPbf } from './lib/extract.mjs'
+import { DEFAULT_OVERTURE_RELEASE, applyOvertureSupplement, cutStation, dropRegion, ensureRegion, hasOsmium, prefetch, readElements, regionTimestamp, regionsFor, stationPbf } from './lib/extract.mjs'
 import { derive, snapToTrack } from './lib/derive.mjs'
 import { loadGround } from './lib/terrain.mjs'
 import { collectVisual } from './lib/visual.mjs'
@@ -56,6 +56,11 @@ function updateRunLog(section, id, value) {
 }
 
 const SOURCE = opt('source') ?? (hasOsmium() ? 'extract' : 'overpass')
+const BUILDINGS_SUPPLEMENT = opt('buildings-supplement')
+if (BUILDINGS_SUPPLEMENT && BUILDINGS_SUPPLEMENT !== 'overture') {
+  throw new Error(`unsupported --buildings-supplement "${BUILDINGS_SUPPLEMENT}" (supported: overture)`)
+}
+const OVERTURE_RELEASE = opt('overture-release') ?? DEFAULT_OVERTURE_RELEASE
 const regionTimes = new Map()
 
 async function loadSource(st) {
@@ -63,6 +68,11 @@ async function loadSource(st) {
     const resolved = await resolveStation(st, { refresh: flag('refresh') })
     const raw = await fetchArea(st, resolved, { refresh: flag('refresh') })
     const farRaw = await fetchFar(st, resolved, { refresh: flag('refresh') })
+    if (BUILDINGS_SUPPLEMENT === 'overture') {
+      const merged = await applyOvertureSupplement(st, raw.elements, { release: OVERTURE_RELEASE, refresh: flag('refresh') })
+      raw.elements = merged.elements
+      raw.buildingsSupplement = { provider: 'overture', release: merged.release, added: merged.added, backfilledHeights: merged.backfilledHeights }
+    }
     return { resolved, src: { raw, farRaw }, endpoint: raw.endpoint }
   }
   const regions = regionsFor(st)
@@ -74,12 +84,18 @@ async function loadSource(st) {
       if (!regionTimes.has(r.id)) regionTimes.set(r.id, regionTimestamp(r.id))
     }
   }
-  const elements = await readElements(cutStation(st, regions))
+  let elements = await readElements(cutStation(st, regions))
+  let buildingsSupplement
+  if (BUILDINGS_SUPPLEMENT === 'overture') {
+    const merged = await applyOvertureSupplement(st, elements, { release: OVERTURE_RELEASE, refresh: flag('refresh') })
+    elements = merged.elements
+    buildingsSupplement = { provider: 'overture', release: merged.release, added: merged.added, backfilledHeights: merged.backfilledHeights }
+  }
   const resolved = await resolveStation(st, { elements })
   const endpoint = `geofabrik:${regions.map((r) => r.id).join('+')}`
   const osmBase = prev?.osmDataTimestamp ?? regionTimes.get(regions[0].id)
   const fetchedAt = prev?.fetched ?? new Date().toISOString().slice(0, 10)
-  const raw = { center: { lat: resolved.lat, lon: resolved.lon }, endpoint, osmBase, fetchedAt, elements }
+  const raw = { center: { lat: resolved.lat, lon: resolved.lon }, endpoint, osmBase, fetchedAt, elements, ...(buildingsSupplement ? { buildingsSupplement } : {}) }
   return { resolved, src: { raw, full: true }, endpoint, regions }
 }
 
@@ -207,7 +223,9 @@ if (cmd === 'track') {
 }
 if (cmd === 'corridor') {
   const { writeCorridor } = await import('./lib/corridor.mjs')
-  for (const st of selectStations(manifest, { defaultPilot: true })) console.log('corridor', JSON.stringify(await writeCorridor(st)))
+  for (const st of selectStations(manifest, { defaultPilot: true })) {
+    console.log('corridor', JSON.stringify(await writeCorridor(st, { buildingsSupplement: BUILDINGS_SUPPLEMENT, overtureRelease: OVERTURE_RELEASE, refresh: flag('refresh') })))
+  }
 }
 if (cmd === 'prefetch') {
   const todo = selectStations(manifest).filter((st) => {
