@@ -2293,16 +2293,16 @@
    "ok": true,
    "endpoint": "geofabrik:us/maine",
    "method": "name-match",
-   "offsetFromTableM": 446,
-   "buildings": 2139,
+   "offsetFromTableM": 72,
+   "buildings": 5190,
    "rings": {
-    "A": 48,
-    "B": 2091,
-    "C": 6328
+    "A": 128,
+    "B": 5062,
+    "C": 20513
    },
-   "committedBytes": 347629,
-   "bytes": 263809,
-   "png": 33497
+   "committedBytes": 492486,
+   "bytes": 339477,
+   "png": 36118
   },
   "bangor": {
    "ok": true,
@@ -2370,31 +2370,30 @@
    "endpoint": "geofabrik:us/nebraska",
    "method": "name-match",
    "offsetFromTableM": 564,
-   "buildings": 4322,
+   "buildings": 4400,
    "rings": {
-    "A": 105,
-    "B": 4217,
-    "C": 35123
+    "A": 111,
+    "B": 4289,
+    "C": 38066
    },
-   "committedBytes": 535630,
-   "bytes": 424961,
-   "png": 34543
+   "committedBytes": 546356,
+   "bytes": 430490,
+   "png": 34627
   },
   "omaha": {
    "ok": true,
    "endpoint": "geofabrik:us/nebraska+us/iowa",
    "method": "name-match",
    "offsetFromTableM": 109,
-   "buildings": 3445,
+   "buildings": 6117,
    "rings": {
-    "A": 309,
-    "B": 3136,
-    "C": 21182,
-    "D": 2
+    "A": 344,
+    "B": 5773,
+    "C": 43004
    },
-   "committedBytes": 582858,
-   "bytes": 485620,
-   "png": 31286
+   "committedBytes": 666624,
+   "bytes": 503064,
+   "png": 34912
   },
   "reno": {
    "ok": true,
@@ -2879,30 +2878,30 @@
    "endpoint": "geofabrik:us/maine",
    "method": "name-match",
    "offsetFromTableM": 8,
-   "buildings": 558,
+   "buildings": 1035,
    "rings": {
-    "A": 193,
-    "B": 365,
-    "C": 332
+    "A": 245,
+    "B": 790,
+    "C": 2934
    },
-   "committedBytes": 266751,
-   "bytes": 232469,
-   "png": 23720
+   "committedBytes": 310309,
+   "bytes": 264128,
+   "png": 24800
   },
   "brunswick": {
    "ok": true,
    "endpoint": "geofabrik:us/maine",
    "method": "name-match",
    "offsetFromTableM": 27,
-   "buildings": 1591,
+   "buildings": 4703,
    "rings": {
-    "A": 272,
-    "B": 1319,
-    "C": 1235
+    "A": 471,
+    "B": 4232,
+    "C": 5729
    },
-   "committedBytes": 393072,
-   "bytes": 332174,
-   "png": 29171
+   "committedBytes": 537398,
+   "bytes": 406021,
+   "png": 34256
   },
   "waterville-me": {
    "ok": true,
