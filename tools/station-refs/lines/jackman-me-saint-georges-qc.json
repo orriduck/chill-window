@@ -1,0 +1,118 @@
+{
+  "from": "jackman-me",
+  "to": "saint-georges-qc",
+  "legM": 71123,
+  "epsg": 32619,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "jackman-me",
+    "source": "terrarium",
+    "maxGrade": 25,
+    "via": [
+      [45.622, -70.275],
+      [45.646, -70.296],
+      [45.695, -70.315],
+      [45.755, -70.348],
+      [45.783, -70.362],
+      [45.806, -70.398],
+      [45.854, -70.427],
+      [45.898, -70.445],
+      [45.948, -70.446],
+      [45.995, -70.476],
+      [46.040, -70.506],
+      [46.066, -70.542],
+      [46.082, -70.598],
+      [46.0885, -70.642],
+      [46.094, -70.6625],
+      [46.10912, -70.66786]
+    ]
+  },
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "Moosehead Subdivision departure, Boundary Mountains Tunnel (5.20-17.345 km), US-201 / Armstrong-Jackman Maine-Quebec International Border Crossing (25.675 km), Route 173 / Riviere du Loup Valley (Saint-Theophile, Saint-Come-Liniere), Chaudiere River Bridge & Gare de Saint-Georges, Quebec",
+    "reachM": 71123,
+    "kitCoverM": 0,
+    "kitEndCoverM": 800,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 120
+  },
+  "arrive": {
+    "surveyM": 71123,
+    "fitM": [8000, 63000],
+    "easeOutM": 8000
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 250,
+    "toM": 70000,
+    "box": [369608, 5051335, 404331, 5109023],
+    "stepM": 100
+  },
+  "valleys": [
+    { "midM": 2300, "halfSpanM": 75, "depthM": 10, "sideM": 30 },
+    { "midM": 62710, "halfSpanM": 95, "depthM": 12, "sideM": 30 },
+    { "midM": 68830, "halfSpanM": 140, "depthM": 14, "sideM": 35 }
+  ],
+  "towns": {
+    "fromM": 1500,
+    "toM": 69800,
+    "farLeftM": 850,
+    "farRightM": 850,
+    "buildingTags": true,
+    "looks": [[0, "new_england"]],
+    "riversFromM": 1500,
+    "riversToM": 69800,
+    "rivers": {
+      "Moose River": 28.0,
+      "Rivière Chaudière": 95.0,
+      "Rivière du Loup": 36.0,
+      "Rivière Famine": 26.0,
+      "Rivière Pozer": 18.0,
+      "Rivière Metgermette Sud": 14.0,
+      "Rivière Metgermette Nord": 14.0,
+      "Rivière du Portage": 12.0,
+      "Rivière du Monument": 12.0
+    }
+  },
+  "crossings": {
+    "source": "terrarium",
+    "groundCredit": "AWS Terrain Tiles, relative relief only",
+    "over": [[1500, 5000], [17600, 69800]],
+    "inferredLevelRanges": [
+      [1500, 5000],
+      [26200, 39500],
+      [55500, 62500],
+      [65700, 66550],
+      [66720, 67500],
+      [69230, 69800]
+    ],
+    "under": [[1500, 5000], [17600, 69800]],
+    "underM": { "street": 4.8, "lane": 4.2, "path": 3.0, "water": 3.5 },
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trimLevelBridges": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 1500,
+    "toM": 69800,
+    "widths": "mapped",
+    "skipDriveways": true,
+    "skipDeadEndService": true,
+    "excludeBoxes": [
+      [20750, 22050, -45, 45],
+      [25150, 26200, -140, 140],
+      [64900, 65650, -40, 40],
+      [67960, 68150, -40, 40],
+      [68500, 69230, -40, 40]
+    ],
+    "reachM": [[0, 500], [69800, 500]]
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "id": "saint-georges-qc",
+  "name": "Saint-Georges",
+  "country": "Canada",
+  "generated": "2026-12-27",
+  "sourceStatus": {
+    "commons": { "status": "ok", "count": 4 },
+    "wikidata": { "status": "ok", "count": 1 }
+  },
+  "references": [
+    {
+      "source": "commons",
+      "title": "File:Saint-George-de-Beauce centre-ville en 2022.jpg",
+      "url": "https://commons.wikimedia.org/wiki/File:Saint-George-de-Beauce_centre-ville_en_2022.jpg",
+      "kind": "area",
+      "note": "Downtown Saint-Georges-de-Beauce skyline and Chaudiere River banks in Chaudiere-Appalaches, Quebec."
+    },
+    {
+      "source": "commons",
+      "title": "File:Centre CulturelMarie-Fitzbach.jpg",
+      "url": "https://commons.wikimedia.org/wiki/File:Centre_CulturelMarie-Fitzbach.jpg",
+      "kind": "street",
+      "note": "Historic brick-and-stone civic architecture in downtown Saint-Georges, Quebec."
+    },
+    {
+      "source": "commons",
+      "title": "File:Vue générale de Saint-Georges Beauce 1910.jpg",
+      "url": "https://commons.wikimedia.org/wiki/File:Vue_g%C3%A9n%C3%A9rale_de_Saint-Georges_Beauce_1910.jpg",
+      "kind": "skyline",
+      "note": "Historic Chaudiere River valley panorama and Quebec Central Railway era town fabric in Saint-Georges, Beauce."
+    },
+    {
+      "source": "commons",
+      "title": "File:RuisseauArdoise.jpg",
+      "url": "https://commons.wikimedia.org/wiki/File:RuisseauArdoise.jpg",
+      "kind": "river",
+      "note": "Chaudiere-Appalaches slate-and-spruce watercourse landscape surrounding Saint-Georges, Quebec."
+    }
+  ]
+}

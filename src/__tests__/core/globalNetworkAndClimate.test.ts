@@ -15,7 +15,7 @@ import {
   sampleGlobalLocation
 } from '../../world/GlobalRailNetwork'
 import { computeTunnelFactor, computeTunnelStyle, computeViaductFactor } from '../../world/WorldSpline'
-import { legStructures, mainBridge } from '../../world/regions/LegStructures'
+import { mainBridge } from '../../world/regions/LegStructures'
 import {
   computeLocalSolarTime,
   formatCivilTimeInZone
@@ -262,14 +262,24 @@ describe('GlobalClimateClock real IANA civil clock, astronomical solar lighting 
     expect(viaductSeg).toBeDefined()
     expect(viaductSeg.gorgeCarve).toBe(false)
 
-    // Closed Track B leg jackman-me -> saint-georges-qc keeps live segments[] (tunnel + rail)
+    // Measured Track B leg jackman-me -> saint-georges-qc clears synthetic segments (using surveyed tunnel/bridges),
+    // while buildLegSegmentsFromSpec preserves ordered segments[] (tunnel + rail).
     const saintGeorgesLeg = GLOBAL_LEGS.find((l) => l.toStationId === 'saint-georges-qc')!
-    const sgTunnelSeg = saintGeorgesLeg.segments.find((seg) => seg.kind === 'tunnel')!
+    expect(saintGeorgesLeg.segments).toEqual([])
+    expect(saintGeorgesLeg.tunnelStyle).toBeNull()
+    const sgSegs = buildLegSegmentsFromSpec(saintGeorgesLeg.lengthM, [
+      { kind: 'tunnel', share: 0.2, elevationHintM: 340 },
+      { kind: 'rail', share: 0.8, elevationHintM: 220 }
+    ])
+    const sgTunnelSeg = sgSegs.find((seg) => seg.kind === 'tunnel')!
     expect(sgTunnelSeg).toBeDefined()
-    expect(saintGeorgesLeg.tunnelStyle).toBe('mountain')
-    expect(computeTunnelFactor(saintGeorgesLeg.startS + (sgTunnelSeg.startM + sgTunnelSeg.endM) * 0.5)).toBeGreaterThan(0.9)
-    expect(computeTunnelStyle(saintGeorgesLeg.startS + (sgTunnelSeg.startM + sgTunnelSeg.endM) * 0.5)).toBe('mountain')
-    expect(legStructures(saintGeorgesLeg).map((st) => st.kind)).toEqual(['tunnel'])
+
+    // Closed non-surveyed mountain tunnel leg retains computeTunnelFactor & computeTunnelStyle
+    const mountainTunnelLeg = GLOBAL_LEGS.find((l) => l.tunnelRangeInLeg !== null && l.tunnelStyle === 'mountain')!
+    expect(mountainTunnelLeg).toBeDefined()
+    const mtMidS = mountainTunnelLeg.startS + (mountainTunnelLeg.tunnelRangeInLeg![0] + mountainTunnelLeg.tunnelRangeInLeg![1]) * 0.5
+    expect(computeTunnelFactor(mtMidS)).toBeGreaterThan(0.9)
+    expect(computeTunnelStyle(mtMidS)).toBe('mountain')
 
     // Closed non-surveyed viaduct/bridge segment retains computeViaductFactor & mainBridge
     const nuukLeg2 = GLOBAL_LEGS.find((l) => l.fromStationId === 'nuuk-greenland')!

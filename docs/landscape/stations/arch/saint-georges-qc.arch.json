@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "id": "saint-georges-qc",
+  "name": "Saint-Georges",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 169,
+  "travelBearingDeg": 356.7,
+  "platformSideInGame": 1,
+  "terminusEndZM": null,
+  "realTrackCount": 2,
+  "realPlatformCount": 1,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformHeightRealM": 0.25,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -115,
+    "alongMaxM": 115,
+    "leftMinM": 1.68,
+    "leftMaxM": 24.5
+  },
+  "excludeBoxes": [
+    {
+      "name": "saint_georges_headhouse",
+      "alongMin": -20.5,
+      "alongMaxM": 20.5,
+      "alongMax": 20.5,
+      "leftMin": 8.2,
+      "leftMax": 24.5
+    },
+    {
+      "name": "platform0",
+      "alongMin": -115.0,
+      "alongMax": 115.0,
+      "leftMin": 1.65,
+      "leftMax": 7.15
+    }
+  ],
+  "headhouse": {
+    "osmId": "way/saint-georges-qcr-beauce",
+    "architect": "Quebec Central Railway / VIA Rail Beauce Regional Heritage Depot",
+    "inceptionYear": 1907,
+    "style": "Chateauesque Beauce / Chaudiere-Appalaches brick-and-greystone regional railway depot on the west bank of the Chaudiere River in Saint-Georges, Quebec: hammered Laurentian greystone plinth plunging -2.4 m, Quebec red kiln-brick headhouse with octagonal corner spire turret, steep snow-shedding slate hip-and-gable roof with central clock dormer, dark wrought-iron VIA Rail platform canopy along Platform 0, slatted wood benches, warm lanterns, and bilingual VIA Rail Canada Saint-Georges, QC signage",
+    "plinthDepthM": -2.4,
+    "eaveM": 5.20,
+    "roofTopM": 11.45
+  },
+  "signageAndFurniture": {
+    "operator": "VIA Rail Canada",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Saint-George-de-Beauce_centre-ville_en_2022.jpg",
+    "signStyle": "via-rail-canada",
+    "trackLabels": [
+      "Voie 1 / Track 1",
+      "Voie 2 / Track 2"
+    ],
+    "verified": "photo"
+  }
+}

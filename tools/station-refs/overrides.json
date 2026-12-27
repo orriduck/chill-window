@@ -23,5 +23,10 @@
     "lat": 45.625070,
     "lon": -70.246487,
     "note": "Historic Canadian Pacific / Central Maine & Quebec Moosehead Subdivision station and passing siding yard in Jackman, Maine, centered on the 720 m straight tangent immediately east of the US-201 Main Street crossing."
+  },
+  "saint-georges-qc": {
+    "lat": 46.109120,
+    "lon": -70.667860,
+    "note": "Gare de Saint-Georges Beauce regional station site on the flat west-bank Chaudiere River terrace in Saint-Georges, Quebec (191.5 m elev, 21.7 m above the Chaudiere River, bearing 356.7 deg), immediately north of the Chaudiere River railway bridge."
   }
 }

@@ -2932,6 +2932,21 @@
    "committedBytes": 109141,
    "bytes": 79317,
    "png": 12055
+  },
+  "saint-georges-qc": {
+   "ok": true,
+   "endpoint": "geofabrik:quebec",
+   "method": "override",
+   "offsetFromTableM": 1306,
+   "buildings": 5117,
+   "rings": {
+    "A": 552,
+    "B": 4565,
+    "C": 5161
+   },
+   "committedBytes": 387569,
+   "bytes": 261949,
+   "png": 32977
   }
  },
  "visual": {
