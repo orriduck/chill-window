@@ -521,6 +521,26 @@ export function resolvePlatformPidSpec(desc: StationDescriptor, localSolarTime =
       ]
     }
   }
+  if (desc.country === 'Canada') {
+    return {
+      bgHex: '#12151a',
+      headerBgHex: '#1d2229',
+      headerTextHex: '#f8fafc',
+      accentHex: '#f2b705',
+      borderHex: '#d4a62a',
+      rowTextHex: '#f4f7fb',
+      timeHex: '#ffd268',
+      serviceBadgeBg: '#f2b705',
+      serviceBadgeText: '#14171c',
+      headerTitle: 'Départs / Departures · VIA Rail',
+      platformLabel: 'Voie 1',
+      footerLabel: `VIA RAIL CANADA · ${desc.name}`,
+      rows: [
+        { service: 'VIA', destination: next1.name, timeLabel: dep1, trackLabel: '1', highlight: true },
+        { service: 'VIA', destination: next2.name, timeLabel: dep2, trackLabel: '2', highlight: false }
+      ]
+    }
+  }
   return {
     bgHex: '#101e30',
     headerBgHex: '#172c47',

@@ -13,6 +13,7 @@ export type OperatorSignStyle =
   | 'oebb-blue'
   | 'amtrak-nec'
   | 'amtrak-downeaster'
+  | 'via-rail-canada'
   | 'mbta-commuter'
   | 'mta-metro-north-hudson'
   | 'mta-metro-north-nh'
@@ -392,6 +393,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     photoRef: 'https://commons.wikimedia.org/wiki/File:Jackman,_Maine_-_panoramio.jpg',
     verified: 'photo',
     note: 'Amtrak Downeaster marine navy nameplate paired with the 1910 Canadian Pacific / Moosehead Subdivision northern Maine timber-and-granite halt station beside US 201 and Wood Pond.'
+  },
+  'saint-georges-qc': {
+    id: 'saint-georges-qc',
+    style: 'via-rail-canada',
+    primary: 'Saint-Georges, QC',
+    secondary: 'GARE DE SAINT-GEORGES · BEAUCE / CHAUDIÈRE',
+    trackTag: 'VOIE 1 / TRACK 1',
+    wayfinding: '← CENTRE-VILLE / RIVIÈRE CHAUDIÈRE',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Saint-George-de-Beauce_centre-ville_en_2022.jpg',
+    verified: 'photo',
+    note: 'VIA Rail Canada charcoal-black and gold bilingual station nameplate paired with the chateauesque Beauce brick-and-greystone Gare de Saint-Georges beside the Chaudiere River.'
   }
 }
 
@@ -969,6 +981,49 @@ export function paintStationSignBoard(
         ctx.fillStyle = '#d4e6fc'
         fitText(ctx, lower, 25, 18, 948, 600, SANS)
         ctx.fillText(lower, 38, 212)
+      }
+      break
+    }
+
+    case 'via-rail-canada': {
+      // VIA Rail Canada charcoal-black board with signature VIA gold top bar & crisp white bilingual lettering.
+      const grad = ctx.createLinearGradient(0, 0, 0, H)
+      grad.addColorStop(0, '#1a1e24')
+      grad.addColorStop(1, '#0f1216')
+      ctx.fillStyle = grad
+      ctx.fillRect(0, 0, W, H)
+
+      // Signature VIA Rail gold header bar + thin crimson Canadian accent rule
+      ctx.fillStyle = '#f2b705'
+      ctx.fillRect(0, 0, W, 52)
+      ctx.fillStyle = '#c8102e'
+      ctx.fillRect(0, 52, W, 8)
+
+      ctx.fillStyle = '#14171c'
+      ctx.textAlign = 'left'
+      ctx.textBaseline = 'middle'
+      ctx.font = `800 28px ${SANS}`
+      ctx.fillText('VIA Rail Canada', 36, 27)
+
+      if (cfg.trackTag) {
+        ctx.fillStyle = '#14171c'
+        ctx.textAlign = 'right'
+        ctx.font = `700 22px ${SANS}`
+        ctx.fillText(cfg.trackTag, W - 36, 27)
+      }
+
+      // Main crisp white station name
+      ctx.fillStyle = '#ffffff'
+      ctx.textAlign = 'left'
+      ctx.textBaseline = 'middle'
+      fitText(ctx, cfg.primary, 86, 44, 940, 700, SANS)
+      ctx.fillText(cfg.primary, 38, 138)
+
+      const lower = [cfg.secondary, cfg.wayfinding].filter(Boolean).join('   ·   ')
+      if (lower) {
+        ctx.fillStyle = '#f3d87a'
+        fitText(ctx, lower, 24, 17, 948, 600, SANS)
+        ctx.fillText(lower, 38, 214)
       }
       break
     }

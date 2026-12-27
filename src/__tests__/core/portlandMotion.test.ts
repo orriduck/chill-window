@@ -306,10 +306,12 @@ describe('Downeaster', () => {
   it('hands off symmetrically between the Portland branch and mainline at Brunswick and serves OPEN_SECTIONS[1] dynamically', () => {
     const watervilleS = getStationStopS(getStationIndexById('waterville-me'))
     const jackmanS = getStationStopS(getStationIndexById('jackman-me'))
+    const saintGeorgesS = getStationStopS(getStationIndexById('saint-georges-qc'))
     expect(PortlandMotion.serves(BRUNSWICK_S)).toBe(true)
     expect(PortlandMotion.serves(watervilleS)).toBe(true)
     expect(PortlandMotion.serves(jackmanS)).toBe(true)
-    expect(PortlandMotion.serves(jackmanS + 10)).toBe(false)
+    expect(PortlandMotion.serves(saintGeorgesS)).toBe(true)
+    expect(PortlandMotion.serves(saintGeorgesS + 10)).toBe(false)
 
     // Boarding Brunswick forward departs on the mainline toward Waterville.
     const fwd = new PortlandMotion(BRUNSWICK_S, 192)
@@ -319,14 +321,14 @@ describe('Downeaster', () => {
     expect(fwd.departNow().departedFromStation?.stationId).toBe('brunswick')
     expect(fwd.getNextStation().stationId).toBe('waterville-me')
 
-    // Arriving at Brunswick from Freeport hands off to mainline heading north to Waterville & Jackman,
-    // and returning from Jackman hands off back to the Portland branch heading south to Freeport.
+    // Arriving at Brunswick from Freeport hands off to mainline heading north to Waterville, Jackman & Saint-Georges,
+    // and returning from Saint-Georges hands off back to the Portland branch heading south to Freeport.
     const m = new PortlandMotion(FREEPORT_S, 192)
     const calls: string[] = []
-    for (let i = 0; i < 10000 && calls.length < 6; i++) {
+    for (let i = 0; i < 12000 && calls.length < 8; i++) {
       advanceMotionInBackground(m, 10, (id) => calls.push(id))
     }
-    expect(calls).toEqual(['brunswick', 'waterville-me', 'jackman-me', 'waterville-me', 'brunswick', 'freeport'])
+    expect(calls).toEqual(['brunswick', 'waterville-me', 'jackman-me', 'saint-georges-qc', 'jackman-me', 'waterville-me', 'brunswick', 'freeport'])
   })
 
   it('runs both ways, resumes each move and turns without a passenger stop at the junction', () => {
@@ -352,7 +354,7 @@ describe('Downeaster', () => {
       if (event.arrivedAtStation) calls.push(event.arrivedAtStation.stationId)
       last = snap.distanceToNextStationM
     }
-    expect(calls).toEqual(['freeport', 'brunswick', 'waterville-me', 'jackman-me', 'waterville-me', 'brunswick', 'freeport', 'portland-me'])
+    expect(calls).toEqual(['freeport', 'brunswick', 'waterville-me', 'jackman-me', 'saint-georges-qc', 'jackman-me', 'waterville-me', 'brunswick', 'freeport', 'portland-me'])
     expect(steps).toEqual(['end', 'spur', 'coastTurn', 'coast', 'freeport', 'extension', 'brunswick', 'extension', 'freBack', 'coast', 'coastTurn', 'spur', 'ptcBack'])
     expect(distance / 2).toBeCloseTo(46141.225, 2)
     expect(m.getNextStation().stationId).toBe('boston-south')

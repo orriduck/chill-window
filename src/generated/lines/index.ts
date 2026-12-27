@@ -210,6 +210,26 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     fieldFence: false
   },
   {
+    id: 'jackman-me-saint-georges-qc',
+    from: 'jackman-me',
+    to: 'saint-georges-qc',
+    openSide: 0,
+    leadM: 0,
+    legM: 71123,
+    loadProfile: () => import('./jackman-me-saint-georges-qc/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./jackman-me-saint-georges-qc/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
+    arrive: { surveyM: 71123, fitM: [8000,63000], easeOutM: 8000 },
+    scapeToM: 69950,
+    loadScape: () => import('./jackman-me-saint-georges-qc/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),
+    loadCrossings: () => import('./jackman-me-saint-georges-qc/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./jackman-me-saint-georges-qc/rivers').then((m) => m.RIVERS),
+    towns: () => import('./jackman-me-saint-georges-qc/towns').then((m) => m.TOWNS),
+    looks: [[0,"new_england"]],
+    roads: () => import('./jackman-me-saint-georges-qc/roads').then((m) => m.ROADS),
+    landmarks: () => import('./jackman-me-saint-georges-qc/landmarks').then((m) => m.LANDMARKS),
+    valleys: [{"midM":2300,"halfSpanM":75,"depthM":10,"sideM":30},{"midM":62710,"halfSpanM":95,"depthM":12,"sideM":30},{"midM":68830,"halfSpanM":140,"depthM":14,"sideM":35}]
+  },
+  {
     id: 'lincoln-ne-omaha',
     from: 'lincoln-ne',
     to: 'omaha',

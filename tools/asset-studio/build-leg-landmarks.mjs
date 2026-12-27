@@ -208,6 +208,23 @@ const LEGS = {
       'jackman-logging-camp-cabins',
     ],
   },
+  'jackman-me-saint-georges-qc': {
+    script: 'tools/asset-studio/blender/landmarks/jackman_me_saint_georges_qc_landmarks.py',
+    names: [
+      'jackman-moose-river-bridge',
+      'boundary-mountains-south-portal',
+      'boundary-mountains-north-portal',
+      'sandy-bay-snow-shed',
+      'us-cbp-jackman-customs-post',
+      'cbsa-armstrong-customs-station',
+      'saint-theophile-spruce-mill',
+      'beauce-sugar-shack-and-barn',
+      'riviere-du-loup-liniere-bridge',
+      'saint-come-timber-depot',
+      'saint-georges-chaudiere-bridge',
+      'beauce-brick-textile-mill',
+    ],
+  },
   'penn-new-haven': {
     script: 'tools/asset-studio/blender/landmarks/penn_new_haven_landmarks.py',
     names: [

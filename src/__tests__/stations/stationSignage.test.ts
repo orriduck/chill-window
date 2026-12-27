@@ -55,5 +55,11 @@ describe('Open station photo-backed signage & US PID boards', () => {
     const por = resolvePlatformPidSpec(getStationDescriptor(getStationIndexById('portland-me')))
     expect(por.headerTitle).toContain('Downeaster')
     expect(por.rows[0].service).toBe('DWN')
+
+    const sg = resolvePlatformPidSpec(getStationDescriptor(getStationIndexById('saint-georges-qc')))
+    expect(OPEN_STATION_SIGNAGE['saint-georges-qc'].style).toBe('via-rail-canada')
+    expect(sg.headerTitle).toContain('VIA Rail')
+    expect(sg.platformLabel).toBe('Voie 1')
+    expect(sg.rows[0].service).toBe('VIA')
   })
 })

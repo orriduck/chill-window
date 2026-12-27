@@ -1,0 +1,18 @@
+{
+  "id": "saint-georges-qc",
+  "generated": "2026-12-27",
+  "method": "Beauce / Chaudiere-Appalaches Quebec vernacular architectural palette grounded in Saint-Georges Wikimedia Commons references (Quebec red kiln brick, Laurentian greystone, pale clapboard, standing-seam tin & dark slate roofs).",
+  "wall": [
+    { "hex": "#d8d4cc", "share": 0.24 },
+    { "hex": "#9f4d3d", "share": 0.22 },
+    { "hex": "#b4b2ac", "share": 0.18 },
+    { "hex": "#a58e76", "share": 0.16 },
+    { "hex": "#858d91", "share": 0.12 },
+    { "hex": "#76695b", "share": 0.08 }
+  ],
+  "roof": [
+    { "hex": "#3d4a4b", "share": 0.42 },
+    { "hex": "#4d555c", "share": 0.34 },
+    { "hex": "#5c4a3e", "share": 0.24 }
+  ]
+}
