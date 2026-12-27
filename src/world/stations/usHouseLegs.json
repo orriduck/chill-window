@@ -1,1 +1,22 @@
-["penn-new-haven", "lincoln-ne-omaha"]
+[
+  "lincoln-ne-omaha",
+  "omaha-osceola",
+  "osceola-galesburg",
+  "galesburg-chicago-union",
+  "chicago-south-bend",
+  "south-bend-toledo",
+  "toledo-cleveland",
+  "cleveland-erie",
+  "erie-buffalo",
+  "buffalo-rochester",
+  "rochester-syracuse",
+  "syracuse-albany",
+  "albany-poughkeepsie",
+  "poughkeepsie-penn",
+  "penn-new-haven",
+  "new-haven-providence",
+  "providence-boston",
+  "boston-portland",
+  "portland-freeport",
+  "freeport-brunswick"
+]
