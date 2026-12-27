@@ -58,7 +58,10 @@
     "buildingTags": true,
     "looks": [[0, "midwest_town"]],
     "riversFromM": 2000,
-    "riversToM": 237400,
+    "riversToM": 239700,
+    "riverReaches": {
+      "Elkhart River": [[58000, 69000, 16], [69000, 73000, 14]]
+    },
     "rivers": {
       "St. Joseph River": 95.0,
       "Elkhart River": 52.0,
@@ -73,10 +76,12 @@
     "source": "terrarium",
     "groundCredit": "AWS Terrain Tiles, relative relief only",
     "over": [[2100, 237400]],
-    "under": [[2100, 237400]],
+    "under": [[2100, 237400], [239453, 239489]],
     "subways": [],
     "gradeSeparatedRoadsOnly": true,
     "mappedRiverBridges": true,
+    "bridgeApproaches": [[62760, 62770], [67460, 67465], [71640, 71645]],
+    "skewPierClearance": [[3262, 3382]],
     "trackSpacingM": 4.2
   },
   "roads": {
@@ -85,6 +90,7 @@
     "widths": "mapped",
     "tracksM": 150,
     "skipDriveways": true,
+    "serviceDeckApproaches": [[2300, 2650, 20]],
     "reachM": [[0, 500], [239100, 500]]
   }
 }

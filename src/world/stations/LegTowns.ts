@@ -1102,8 +1102,16 @@ export class LegTowns {
       seen: this.gradeSeen,
       portals: mouthsAt
     } : undefined, (c) => c.low ? undefined : this.builder?.crossingHeights(c, crossingPlace(c)), onRails(this.surface))
+    if (this.line?.id === 'south-bend-toledo') {
+      // Pigeon Street and South Hawley Street have surveyed dry abutments
+      // just inside the river buffer. Keep the deck joined to the bank roads.
+      for (const [road, profile] of layout.bridges) {
+        const [past] = road.points[0]
+        if (Math.abs(past - 67607) < 2 || Math.abs(past - 239043) < 2) profile.joinBanks = true
+      }
+    }
     this.line?.fitBridges?.(layout.bridges)
-    const crossingPlace = (c: Crossing): CrossingPlace => ({ world, railY, track2, ground, anchor, dryM: Math.max(dryM, lakeY(baseS + c.points[c.mid].past)), joints: layout.crossingJoints(c) })
+    const crossingPlace = (c: Crossing): CrossingPlace => ({ world, railY, track2, ground, river, anchor, dryM: Math.max(dryM, lakeY(baseS + c.points[c.mid].past)), joints: layout.crossingJoints(c) })
     const levels = [...(this.roads.levels ?? []), ...this.crossings.filter((c) => c.kind === 'level').map((c) => c.points[c.mid].past)]
     const onBed = bedOfLine(this.surface, levels, baseS), offBed = (x: number, z: number) => { const y = ground(x, z); return onBed(x, z, y) ? -Infinity : y }
     const tileRoads = roadsBetween(this.roads, from, from + TILE_M)

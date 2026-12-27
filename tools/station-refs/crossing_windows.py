@@ -36,7 +36,7 @@ def merge_windows(before, after, windows):
         last = start
     result = re.sub(r"\bfirstM: [\d.]+", f"firstM: {first:.1f}", before)
     result = re.sub(r"data: '[^']+'", f"data: '{base64.b64encode(raw).decode()}'", result)
-    for key in ("wideSpans", "piers", "legs", "yards", "mouths", "aprons", "entrances"):
+    for key in ("wideSpans", "piers", "legs", "yards", "mouths", "aprons", "entrances", "skewPierClearance", "bridgeApproaches"):
         pattern = rf"  {key}: (\[[^\n]*\]),?\n"
         a, b = re.search(pattern, before), re.search(pattern, after)
         old_rows, new_rows = json.loads(a[1]) if a else [], json.loads(b[1]) if b else []
@@ -52,8 +52,9 @@ def merge_windows(before, after, windows):
 
 
 def merge_road_windows(before, after, windows):
-    service_only = windows == "service"
-    ranges = [] if service_only else [tuple(map(float, part.split(":"))) for part in windows.split(",")]
+    service_only = windows == "service" or windows.startswith("service:")
+    windows = windows.removeprefix("service:")
+    ranges = [] if windows == "service" else [tuple(map(float, part.split(":"))) for part in windows.split(",")]
     selected = lambda a, b: any(a <= hi and b >= lo for lo, hi in ranges)
 
     def records(text):
@@ -77,7 +78,7 @@ def merge_road_windows(before, after, windows):
     new_unit, new = records(after)
     if unit != new_unit:
         raise ValueError("A window rebake cannot change the road encoding scale")
-    chosen = lambda r: r[4][0] & 15 == 9 if service_only else selected(r[1], r[2])
+    chosen = lambda r: (not service_only or r[4][0] & 15 == 9) and (not ranges or selected(r[1], r[2]))
     rows = sorted([r for r in old if not chosen(r)] + [r for r in new if chosen(r)], key=lambda r: r[0])
     first = last = rows[0][0]
     raw = bytearray()

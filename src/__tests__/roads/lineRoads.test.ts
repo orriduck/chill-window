@@ -4,13 +4,16 @@ import { describe, expect, it } from 'vitest'
 import { MEASURED_LINES } from '../../generated/lines'
 // @ts-expect-error untyped build tool
 import { clearanceSweep } from '../../../tools/station-packs/clearance.mjs'
+// @ts-expect-error untyped build tool
+import { readRoads, roadShape } from '../../../tools/station-refs/lib/roadShape.mjs'
+import * as geometry from '../../world/stations/StationKitGeometry'
 import { applyCrossings, applyCrossingsList, crossingAt, crossingsOf, decodeCrossings, mouthsOf, type Crossing } from '../../world/crossings'
 import { legWaterY, loadScapes } from '../../world/legScape'
 import { CROSSINGS as COAST_CROSSINGS } from '../../world/boston/portland/towns/coastCrossings'
 import { CROSSINGS as NORTH_CROSSINGS } from '../../world/boston/portland/towns/northCrossings'
 import { surveyedLines } from '../../world/surveyedRail'
 import { TERMINUS_BUFFER_AHEAD_M } from '../../world/terminus'
-import { buildCrossing, buildMouth } from '../../world/stations/legCrossings'
+import { buildCrossing, buildMouth, crossingHeights } from '../../world/stations/legCrossings'
 import { HighwayFurnitureCollector } from '../../world/stations/highwayFurniture'
 import { buildTownRoad, buildTownRoadJunctions, decodeRoads, bedOfLine, prepareRoadTileLayout, type TownRoad } from '../../world/stations/legRoads'
 import { APARTMENT_VARIANTS, EDGE_RIB_CODE, EDGE_STONE_CODE, FACADE_STYLES, SURF_ROOF, SURF_WALL, buildTownHouse, newAcc } from '../../world/stations/StationKitGeometry'
@@ -222,6 +225,42 @@ function inTrain(from: number, to: number, build: (acc: Built) => void): string[
 }
 
 await loadScapes()
+
+it('keeps the Michigan Street rail piers clear of both lanes of diagonal Bronson Street', () => {
+  const list = crossingsOf(MEASURED_LINES.find(l => l.id === 'south-bend-toledo')!.crossings)
+  const streets = list.filter(c => c.kind === 'under' && Math.abs(c.points[c.mid].past - 3330) < 30)
+  expect(streets).toHaveLength(2)
+  const acc = newAcc(), anchor = { x: 0, y: 0, z: 0 }
+  const ground = (x: number, z: number) => applyCrossingsList(-0.6, -z, x, 0, streets)
+  for (const c of streets) buildCrossing(acc, c, streets, {
+    world: (past, lat) => ({ x: lat, z: -past }), railY: () => 0, track2: () => 4.2, ground, anchor, dryM: -Infinity
+  })
+  const mesh = geometry.accToGeometry(acc)
+  const drawn = readRoads({ geometry: mesh }, anchor, geometry)
+  const faults: string[] = []
+  roadShape(drawn, ground, (kind: string) => faults.push(kind))
+  mesh.dispose()
+  expect(drawn.boxes.length).toBeGreaterThan(2)
+  expect(faults).not.toContain('support-in-street')
+})
+
+it('carries North 1100 West above the Elkhart River without a step at either bank', () => {
+  const list = crossingsOf(MEASURED_LINES.find(l => l.id === 'south-bend-toledo')!.crossings)
+  const road = list.find(c => c.kind === 'level' && Math.abs(c.points[c.mid].past - 62767) < 2)!
+  const rows = crossingHeights(road, {
+    world: (past, lat) => ({ x: lat, z: -past }), railY: () => 0, track2: () => 4.2,
+    ground: () => -2.5, anchor: { x: 0, y: 0, z: 0 }, dryM: -Infinity,
+    river: x => ({ out: Math.abs(x + 38) - 8, y: -1.5 })
+  }).filter(r => r && r.x < -8)
+  const span = rows.filter(r => Math.abs(r!.x + 38) < 8)
+  expect(span.length).toBeGreaterThan(3)
+  for (const r of span) expect(r!.y).toBeGreaterThan(-0.5)
+  for (let i = 1; i < rows.length; i++) {
+    const a = rows[i - 1]!, b = rows[i]!
+    expect(Math.abs(a.y - b.y)).toBeLessThan(0.15 * Math.hypot(a.x - b.x, a.z - b.z))
+  }
+})
+
 it('carries West 130th Street across Manhattanville to Broadway', async () => {
   const { roads } = decodeRoads(await MEASURED_LINES.find(l => l.id === 'poughkeepsie-penn')!.roads!())
   const street = roads.find(r => r.cls === 6 && r.points.some(([s, lat]) => Math.hypot(s - 107910, lat + 57) < 2))!

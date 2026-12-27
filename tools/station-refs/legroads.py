@@ -510,6 +510,31 @@ def main(name, profile, roads, windows=None):
                 walls.append([round(tall * 10), *(round(v / UNIT_M) for k in simplify(part) for v in part[k])])
     signs = exit_signs(exits, [w for w in ways if w["high"]], place, cfg) if exits else []
 
+    # A rail-side service deck can end inside the cut of the cross street.
+    # Carry its grade to dry ground along the two mapped, unbranched approaches.
+    for start, end, distance in cfg.get("serviceDeckApproaches", []):
+        for deck in prepared:
+            if deck["cls"] != SERVICE or not deck["bridge"] or not start <= deck["along"].mean() <= end:
+                continue
+            for tip in (0, -1):
+                joint = key(deck["ll"][tip])
+                if arms[joint] != 2:
+                    continue
+                for arm in widest[joint]:
+                    if arm is deck or arm["bridge"] or arm["cls"] != SERVICE or "keep" not in arm:
+                        continue
+                    order = np.arange(len(arm["run"]))
+                    if key(arm["ll"][-1]) == joint:
+                        order = order[::-1]
+                    path = order[np.abs(arm["run"][order] - arm["run"][order[0]]) <= distance]
+                    if len(path) < 2 or len(path) == len(order) or not arm["keep"][path].all():
+                        continue
+                    for field in ("pts", "along", "side", "keep"):
+                        extra = arm[field][path[1:]]
+                        deck[field] = np.concatenate([extra[::-1], deck[field]] if tip == 0 else [deck[field], extra])
+                    arm["keep"][path[:-1]] = False
+                    deck["run"] = np.r_[0, np.cumsum(np.hypot(*np.diff(deck["pts"], axis=0).T))]
+
     level = []
     for q in crossings:
         k = int(np.hypot(le - q[0], ln - q[1]).argmin())

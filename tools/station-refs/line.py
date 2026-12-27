@@ -10,6 +10,14 @@ def load_line(name):
     return json.loads((ROOT / f"tools/station-refs/lines/{name}.json").read_text())
 
 
+def river_width(towns, name, along):
+    """Mapped full width in metres for a reach, shared by rail openings and river beds."""
+    for start, end, width in towns.get("riverReaches", {}).get(name, []):
+        if start <= along < end:
+            return width
+    return towns["rivers"].get(name)
+
+
 def output(name, part):
     folder = ROOT / f"src/generated/lines/{name}"
     folder.mkdir(parents=True, exist_ok=True)
