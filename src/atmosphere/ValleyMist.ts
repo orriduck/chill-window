@@ -17,6 +17,7 @@ import { tslFbm3 } from '../core/tslNoise'
 import { disposeObject3D } from '../core/disposeUtils'
 import type { WeatherPreset } from '../store/trainStore'
 import { sceneryFloor } from '../world/GlobalRailNetwork'
+import { insideStationKitCity, type StopWorldPos } from '../world/stations/stationKits'
 import { sampleLandformWeights } from '../world/TerrainPatchField'
 import { WorldSpline, sampleCorridorTerrainHeight } from '../world/WorldSpline'
 import { worldXZ } from '../core/worldAnchor'
@@ -24,6 +25,15 @@ import { easeToward } from './atmosphereOptics'
 
 const MAX_MIST_RIBBONS = 24
 const MIST_STEP_M = 140
+export const VALLEY_MIST_STATION_FACTOR_CUTOFF = 0.05
+
+/** Target mist ribbon opacity: strictly 0 in clear weather so no mist sheet appears on clear days. */
+export function valleyMistTargetOpacity(weather: WeatherPreset, marsh: number, riverForest: number): number {
+  if (weather === 'clear') return 0
+  const weatherBoost = weather === 'mist' ? 0.42 : weather === 'snow' ? 0.24 : 0.28
+  const marshMistBoost = marsh * 0.16 + riverForest * 0.08
+  return Math.min(0.46, weatherBoost + marshMistBoost)
+}
 
 /**
  * Overland-Grade Ground-Hugging Volumetric Valley & Fjord Mist Ribbon System (`ValleyMistSystem`):
@@ -40,7 +50,7 @@ export class ValleyMistSystem {
   private readonly mesh: THREE.InstancedMesh
 
   private readonly uTime = uniform(0.0)
-  private readonly uMistOpacity = uniform(0.24)
+  private readonly uMistOpacity = uniform(0.0)
   private readonly uSunDir = uniform(new THREE.Vector3(0.5, 0.3, 0.6))
   private readonly uSunColor = uniform(new THREE.Color('#ffebc2'))
   private readonly uSkyHorizon = uniform(new THREE.Color('#c2dcf0'))
@@ -48,6 +58,28 @@ export class ValleyMistSystem {
   private readonly uDaylight = uniform(0.8)
 
   private lastMistStep = Number.NaN
+  private stopWorldPosVersion = -1
+  private stopWorldPosFn?: StopWorldPos
+
+  private getStopWorldPos(): StopWorldPos {
+    const v = this.spline.getRebaseVersion()
+    if (!this.stopWorldPosFn || v !== this.stopWorldPosVersion) {
+      this.stopWorldPosVersion = v
+      this.stopWorldPosFn = (stopS) => {
+        const { worldPos } = this.spline.sampleLocal(stopS)
+        return { x: worldPos.x, y: worldPos.y, z: worldPos.z }
+      }
+    }
+    return this.stopWorldPosFn
+  }
+
+  public getDiagnostics(): { opacity: number; ribbonCount: number; visible: boolean } {
+    return {
+      opacity: this.uMistOpacity.value,
+      ribbonCount: this.mesh.count,
+      visible: this.mesh.visible
+    }
+  }
 
   constructor(spline: WorldSpline) {
     this.spline = spline
@@ -141,21 +173,21 @@ export class ValleyMistSystem {
     this.uDaylight.value = atmosphereInfo.daylightFactor
 
     const lwNow = sampleLandformWeights(trainS, -40)
-    const marshMistBoost = lwNow.marsh * 0.16 + lwNow.riverForest * 0.08
-    const weatherBoost = weather === 'mist' ? 0.42 : weather === 'snow' ? 0.24 : weather === 'rain' ? 0.28 : 0.18
-    const target = Math.min(0.46, weatherBoost + marshMistBoost)
+    const target = valleyMistTargetOpacity(weather, lwNow.marsh, lwNow.riverForest)
     this.uMistOpacity.value = easeDt === undefined ? target : easeToward(this.uMistOpacity.value, target, easeDt)
 
     const stepIdx = sceneryFloor(trainS, MIST_STEP_M)
     if (stepIdx !== this.lastMistStep) {
       this.populateMist(trainS)
     }
+    this.mesh.visible = this.mesh.count > 0 && this.uMistOpacity.value > 0.001
   }
 
   private populateMist(trainS: number): void {
     this.group.position.set(0, 0, 0)
     const centerS = sceneryFloor(trainS, MIST_STEP_M)
     this.lastMistStep = centerS
+    const stopPos = this.getStopWorldPos()
 
     const dummy = new THREE.Object3D()
     let count = 0
@@ -163,6 +195,8 @@ export class ValleyMistSystem {
     for (let st = -2; st <= 5 && count < MAX_MIST_RIBBONS; st++) {
       const s = centerS + st * MIST_STEP_M + 60
       const smp = this.spline.sampleLocal(s)
+      if (smp.stationFactor > VALLEY_MIST_STATION_FACTOR_CUTOFF) continue
+      if (insideStationKitCity(s, smp.worldPos.x, smp.worldPos.z, stopPos)) continue
 
       const lw = sampleLandformWeights(s, -40)
       const isWetBasin = lw.marsh + lw.riverForest + lw.coast > 0.28
@@ -188,6 +222,9 @@ export class ValleyMistSystem {
 
       for (const [lat, hOff, width, depth, rot] of layers) {
         if (count >= MAX_MIST_RIBBONS) break
+        const worldX = smp.worldPos.x + smp.flatRight.x * lat
+        const worldZ = smp.worldPos.z + smp.flatRight.z * lat
+        if (insideStationKitCity(s, worldX, worldZ, stopPos)) continue
         const groundY = sampleCorridorTerrainHeight(
           s,
           lat,
@@ -211,7 +248,7 @@ export class ValleyMistSystem {
     }
 
     this.mesh.count = count
-    this.mesh.visible = count > 0
+    this.mesh.visible = count > 0 && this.uMistOpacity.value > 0.001
     if (count > 0) this.mesh.instanceMatrix.needsUpdate = true
   }
 
