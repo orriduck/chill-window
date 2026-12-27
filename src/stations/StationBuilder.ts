@@ -60,9 +60,12 @@ import {
 import {
   CANOPY_POOL_LIGHT_CONFIG,
   buildHangingPlatformPidBoard,
+  clampCanopyLightUnderSoffit,
   computePlatformPidPlacement,
   createCanopyPoolEmissiveNode,
   createPlatformPuddleNodes,
+  stationCanopyDuskStrength,
+  stationLampGlow,
   stationWindowGlow,
   type BuiltPlatformPid,
   type PidAvoidSocket
@@ -1124,7 +1127,7 @@ export class StationManager {
 
   private readonly uTime = uniform(0.0)
   private readonly uDaylight = uniform(0.85)
-  private readonly uLampGlow = uniform(1.0)
+  private readonly uLampGlow = uniform(0.0)
   private readonly uWindowGlow = uniform(1.0)
   private readonly uWetness = uniform(0.08)
   private readonly uSnowCover = uniform(0.6)
@@ -2285,8 +2288,8 @@ export class StationManager {
       }
     }
 
-    const duskStrength = THREE.MathUtils.clamp((0.88 - daylightFactor) / 0.72, 0.25, 1.0)
-    this.uLampGlow.value = THREE.MathUtils.lerp(0.52, 1.48, duskStrength)
+    const duskStrength = stationCanopyDuskStrength(daylightFactor)
+    this.uLampGlow.value = stationLampGlow(daylightFactor)
     this.uWindowGlow.value = stationWindowGlow(daylightFactor)
 
     this.ensureStationsNear(trainS, true)
@@ -2692,6 +2695,12 @@ export class StationManager {
         overheadMeshes.push(obj)
       }
     })
+
+    if (overheadMeshes.length > 0 && canopyLights.length > 0) {
+      for (let i = 0; i < canopyLights.length; i++) {
+        clampCanopyLightUnderSoffit(canopyLights[i], overheadMeshes, PLATFORM_TOP_Y)
+      }
+    }
 
     // Mount a crisp, country-authentic double-sided hanging departure PID board inside the dwell window view!
     let pidBoard: BuiltPlatformPid | null = null
@@ -3278,8 +3287,8 @@ export class StationManager {
       const { yardLayout } = job
       if (hasHeroStation(desc.stationId)) {
         job.canopyLightLocalPositions.push(
-          new THREE.Vector3(canopyColX - sideSign * 0.4, PLATFORM_TOP_Y + 3.6, -18),
-          new THREE.Vector3(canopyColX - sideSign * 0.4, PLATFORM_TOP_Y + 3.6, 14)
+          new THREE.Vector3(canopyColX - sideSign * 0.4, PLATFORM_TOP_Y + 2.45, -18),
+          new THREE.Vector3(canopyColX - sideSign * 0.4, PLATFORM_TOP_Y + 2.45, 14)
         )
         job.stage = 2
         return null

@@ -23,12 +23,71 @@ export function stationWindowGlow(daylightFactor: number): number {
   return lit * Math.min(1, dusk / 0.25)
 }
 
+/** Canopy dusk strength: strictly 0.0 in full daylight (daylightFactor >= 0.88), smoothly ramping to 1.0 at twilight/night. */
+export function stationCanopyDuskStrength(daylightFactor: number): number {
+  const t = Math.min(1, Math.max(0, (0.88 - daylightFactor) / 0.72))
+  return t * t * (3 - 2 * t)
+}
+
+/** Canopy lamp glow uniform: 0.0 in full daylight, ramping smoothly up to 1.48 at dusk/night. */
+export function stationLampGlow(daylightFactor: number): number {
+  return 1.48 * stationCanopyDuskStrength(daylightFactor)
+}
+
+/**
+ * Clamp a station-local canopy PointLight socket strictly beneath any overhead canopy roof/soffit
+ * so an unshadowed PointLight never floats above a low gabled canopy roof and casts a phantom spot.
+ */
+export function clampCanopyLightUnderSoffit(
+  pos: THREE.Vector3,
+  overheadMeshes: THREE.Object3D[],
+  platformTopY = DWELL_PLATFORM_TOP_Y
+): THREE.Vector3 {
+  if (overheadMeshes.length === 0) return pos
+  const probeBottomY = platformTopY + 1.5
+  const probeTopY = pos.y + 0.35
+  const span = probeTopY - probeBottomY
+  if (span <= 0.1) return pos
+
+  const rayUp = new THREE.Raycaster(
+    new THREE.Vector3(pos.x, probeBottomY, pos.z),
+    new THREE.Vector3(0, 1, 0),
+    0.05,
+    span
+  )
+  const rayDown = new THREE.Raycaster(
+    new THREE.Vector3(pos.x, probeTopY, pos.z),
+    new THREE.Vector3(0, -1, 0),
+    0.05,
+    span
+  )
+
+  let minHitY = Number.POSITIVE_INFINITY
+  for (const hit of rayUp.intersectObjects(overheadMeshes, false)) {
+    if (hit.point.y >= platformTopY + 1.6 && hit.point.y < minHitY) {
+      minHitY = hit.point.y
+    }
+  }
+  for (const hit of rayDown.intersectObjects(overheadMeshes, false)) {
+    if (hit.point.y >= platformTopY + 1.6 && hit.point.y < minHitY) {
+      minHitY = hit.point.y
+    }
+  }
+
+  if (Number.isFinite(minHitY) && minHitY <= pos.y + 0.30) {
+    const lowCanopyCapY = platformTopY + 2.45
+    const soffitSafeY = minHitY < 4.5 ? Math.min(minHitY - 0.35, lowCanopyCapY) : minHitY - 0.35
+    pos.y = Math.min(pos.y, Math.max(platformTopY + 2.0, soffitSafeY))
+  }
+  return pos
+}
+
 /** Calibrated permanent 2-PointLight canopy pool parameters (zero runtime light add/remove, zero bloom blowout). */
 export const CANOPY_POOL_LIGHT_CONFIG = {
   colorHex: 0xffbe66,
   distanceM: 24,
   decay: 1.75,
-  dayIntensity: 1.2,
+  dayIntensity: 0.0,
   nightIntensity: 6.2,
   poolRadiusM: 5.4,
   poolEmissivePeak: 0.24,
@@ -116,8 +175,11 @@ export function createCanopyPoolEmissiveNode(
   const inv2r2 = float(1.0 / (2.0 * CANOPY_POOL_LIGHT_CONFIG.poolRadiusM * CANOPY_POOL_LIGHT_CONFIG.poolRadiusM))
   const dA = positionLocal.xz.sub(uPoolA.xz)
   const dB = positionLocal.xz.sub(uPoolB.xz)
-  const poolA = exp(dA.dot(dA).mul(inv2r2).negate())
-  const poolB = exp(dB.dot(dB).mul(inv2r2).negate())
+  // Y-height band guard: never project 2D xz ground pools onto roofs/parapets above the luminaire.
+  const belowA = float(1.0).sub(smoothstep(uPoolA.y.sub(0.30), uPoolA.y.sub(0.20), positionLocal.y))
+  const belowB = float(1.0).sub(smoothstep(uPoolB.y.sub(0.30), uPoolB.y.sub(0.20), positionLocal.y))
+  const poolA = exp(dA.dot(dA).mul(inv2r2).negate()).mul(belowA)
+  const poolB = exp(dB.dot(dB).mul(inv2r2).negate()).mul(belowB)
   const combined = poolA.add(poolB).clamp(0.0, 1.0)
   const wetGain = float(0.75).add(puddleMask.mul(0.85))
   const strength = uLampGlow
