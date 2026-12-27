@@ -238,6 +238,12 @@ describe('Overture Maps buildings offline supplement workflow', () => {
       },
       {
         type: 'way',
+        id: 552466158,
+        tags: { building: 'office', 'building:levels': '30', name: 'Existing Levels Tower' },
+        polygons: [[SQUARE_B]]
+      },
+      {
+        type: 'way',
         id: 9001,
         tags: { railway: 'rail', usage: 'main' },
         line: [[-100.625, 40.2], [-100.615, 40.2]]
@@ -263,12 +269,13 @@ describe('Overture Maps buildings offline supplement workflow', () => {
 
     const merged = mergeOvertureSupplement(osmElements, parsed, {
       'way/552466156': 8.4,
-      'way/552466157': 4.1
+      'way/552466157': 4.1,
+      'way/552466158': 26.0
     })
 
     expect(merged.added).toBe(1)
     expect(merged.backfilledHeights).toBe(1)
-    expect(merged.elements).toHaveLength(4)
+    expect(merged.elements).toHaveLength(5)
 
     const station = merged.elements.find((e: { id: unknown }) => e.id === 552466156)
     expect(station.tags).toEqual({
@@ -280,6 +287,10 @@ describe('Overture Maps buildings offline supplement workflow', () => {
     // Existing OSM height tag stays untouched.
     const existingTall = merged.elements.find((e: { id: unknown }) => e.id === 552466157)
     expect(existingTall.tags.height).toBe('11.5')
+    // Existing OSM building:levels tag is not overridden by an ML height estimate.
+    const existingLevels = merged.elements.find((e: { id: unknown }) => e.id === 552466158)
+    expect(existingLevels.tags.height).toBeUndefined()
+    expect(existingLevels.tags['building:levels']).toBe('30')
     // Non-building rail ways stay intact.
     expect(merged.elements.find((e: { id: unknown }) => e.id === 9001)?.tags.railway).toBe('rail')
     // Non-OSM Overture building appended.
