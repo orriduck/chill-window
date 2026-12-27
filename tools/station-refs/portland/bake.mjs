@@ -114,7 +114,12 @@ function bake(site, elements) {
     else if (t.railway === 'rail') plan.tracks.push(flat(p))
     else if (t.amenity === 'parking' && closed(p) && !/underground|multi-storey/.test(t.parking ?? '')) plan.parking.push(flat(p.slice(0, -1)))
     else if (t.natural === 'water' && closed(p)) plan.water.push(flat(p.slice(0, -1)))
-    else if (/^(fence|wall|retaining_wall)$/.test(t.barrier ?? '')) plan.fences.push(flat(p))
+    else if (/^(fence|wall|retaining_wall)$/.test(t.barrier ?? '')) {
+      // These chain-link screens follow the bridge parapets in the Pike
+      // tiles. A second fence at station grade cuts through all eight lanes.
+      if (site.pack === 'r2-lansdowne' && (e.id === 822646982 || e.id === 835177515)) continue
+      plan.fences.push(flat(p))
+    }
     else if (t.highway) {
       if (spec.coveredWalk?.way === e.id && t.highway === 'footway' && t.covered === 'yes' && !t.tunnel) {
         coveredWalk(plan, p, spec.coveredWalk)

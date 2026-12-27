@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, it, vi } from 'vitest'
-import { Box3, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three/webgpu'
+import { Box3, BufferGeometry, DoubleSide, Float32BufferAttribute, Group, Line3, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { SOUTH_S } from '../../world/boston/BostonService'
@@ -239,5 +239,29 @@ it('keeps every Pike lane clear under the skew Beacon, Carlton and Commonwealth 
       }
     }
     expect(metres).toBeGreaterThan(900)
+  }
+})
+
+it('keeps the ground fences of Lansdowne off the travel lanes below the road bridges', () => {
+  const site = portlandStationSites.find(s => s.pack === 'r2-lansdowne')!
+  const origin = alignment.position('west', site.d)
+  const read = (pack: string) => JSON.parse(readFileSync('src/world/boston/portland/stationPlans/' + pack + '.json', 'utf8'))
+  const angle = 20.321733 * Math.PI / 180
+  const fences: number[][] = read(site.pack!).fences
+  for (const d of [3660, 4240]) {
+    const offset = origin.clone().sub(alignment.position('west', d)).applyAxisAngle(new Vector3(0, 1, 0), -angle)
+    const roads = read('r2-pike-' + d).beams
+    for (const [, x, z, u, v, , , w, h] of roads) {
+      if (w !== 15000 || h !== 380) continue
+      const lane = new Line3(new Vector3(x / 1000, 0, z / 1000), new Vector3(u / 1000, 0, v / 1000))
+      for (const points of fences) for (let i = 2; i < points.length; i += 2) {
+        const a = new Vector3(points[i - 2] + offset.x, 0, points[i - 1] + offset.z)
+        const b = new Vector3(points[i] + offset.x, 0, points[i + 1] + offset.z)
+        const edge = new Line3(a, b)
+        const foot = edge.closestPointToPoint(lane.getCenter(new Vector3()), true, new Vector3())
+        const distance = lane.closestPointToPoint(foot, true, new Vector3()).distanceTo(foot)
+        expect(distance, `Pike fence at ${points[i]},${points[i + 1]}`).toBeGreaterThan(6.5)
+      }
+    }
   }
 })
