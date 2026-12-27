@@ -993,7 +993,7 @@ export class TrainConsist {
 
       // Sync active carriage interior PointLight descriptors onto the single permanent 3-light rig!
       if (isSelected) {
-        const nightLampBoost = THREE.MathUtils.lerp(1.75, 0.82, THREE.MathUtils.clamp(extLum, 0, 1))
+        const nightLampBoost = THREE.MathUtils.lerp(1.75, 0.35, THREE.MathUtils.clamp(extLum, 0, 1))
         const lampPowerScale = THREE.MathUtils.lerp(0.16, 1.0, this.smoothedBorderPowerFactor)
         const stovePowerScale = THREE.MathUtils.lerp(0.42, 1.0, this.smoothedBorderPowerFactor)
         const lampIntensity =

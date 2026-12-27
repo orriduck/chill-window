@@ -778,7 +778,7 @@ def _clamp_z(z, p_cfg, margin=6.0):
     return max(lo, min(hi, z))
 
 
-def create_tier2_sockets(root, arch):
+def create_tier2_sockets(root, arch, canopy_eave_h=None):
     """Create canonical socket_* Empties (sign, clock, <=2 canopy lights, 4 travelers, footprint & exclude boxes)."""
     sock_grp = make_group('station_sockets', (0.0, 0.0, 0.0), parent=root)
 
@@ -800,9 +800,19 @@ def create_tier2_sockets(root, arch):
     make_socket('socket_clock_0', (pxc - side_sign * 1.0, 3.85, _clamp_z(7.4, player_plat)), rot_y=0.0, parent=sock_grp, extras={'kind': f'{op}_clock'})
     make_socket('socket_clock_1', (ixc, 3.85, _clamp_z(6.0, island_plat)), rot_y=0.0, parent=sock_grp, extras={'kind': f'{op}_clock'})
 
-    # Permanent 2-PointLight canopy pool sockets (strictly <= 2!)
-    make_socket('socket_canopy_light_0', (pxc - side_sign * 0.7, 4.65, _clamp_z(-17.0, player_plat)), parent=sock_grp, extras={'kind': 'canopy_light'})
-    make_socket('socket_canopy_light_1', (pxc - side_sign * 0.7, 4.65, _clamp_z(10.0, player_plat)), parent=sock_grp, extras={'kind': 'canopy_light'})
+    # Permanent 2-PointLight canopy pool sockets (strictly <= 2!, tucked cleanly beneath canopy soffits)
+    if canopy_eave_h is not None:
+        canopy_light_y = min(4.65, float(canopy_eave_h) - 0.25)
+    else:
+        can_cfg = arch.get('canopies', {}) if isinstance(arch.get('canopies'), dict) else {}
+        if 'eaveHeightAbovePlatformM' in can_cfg:
+            canopy_light_y = min(4.65, PLATFORM_TOP_Y + float(can_cfg['eaveHeightAbovePlatformM']) - 0.25)
+        elif 'canopyEaveY' in can_cfg:
+            canopy_light_y = min(4.65, float(can_cfg['canopyEaveY']) - 0.25)
+        else:
+            canopy_light_y = 3.40
+    make_socket('socket_canopy_light_0', (pxc - side_sign * 0.7, canopy_light_y, _clamp_z(-17.0, player_plat)), parent=sock_grp, extras={'kind': 'canopy_light'})
+    make_socket('socket_canopy_light_1', (pxc - side_sign * 0.7, canopy_light_y, _clamp_z(10.0, player_plat)), parent=sock_grp, extras={'kind': 'canopy_light'})
 
     # Permanent 4-instance animated traveler pool sockets (exact PLATFORM_TOP_Y = 0.96 m!)
     make_socket('socket_traveler_0', (pxc - side_sign * 1.45, PLATFORM_TOP_Y, _clamp_z(-16.2, player_plat)), rot_y=-side_sign * 1.45, parent=sock_grp, extras={'kind': 'traveler'})

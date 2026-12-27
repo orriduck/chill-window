@@ -160,8 +160,8 @@ export function createWindowGlazingMaterial(
   shared: TrainSharedUniforms,
   uPartOpacity: THREE.UniformNode<'float', number>,
   isSkylight = false
-): THREE.MeshStandardNodeMaterial {
-  const mat = new THREE.MeshStandardNodeMaterial({
+): THREE.MeshPhysicalNodeMaterial {
+  const mat = new THREE.MeshPhysicalNodeMaterial({
     color: '#1e2e3b',
     roughness: 0.08,
     metalness: 0.16,
@@ -268,6 +268,11 @@ export function createWindowGlazingMaterial(
     float(0.54),
     frostRing.max(condensation.mul(0.88)).max(snowFlecks.mul(0.35)).max(frit)
   )
+  // Suppress direct & IBL GGX pinpoint specular in interior (`window`) view so cabin PointLights
+  // (`rigLampA/B`) never burn a phantom glowing orb onto the outside scenery; artistic Fresnel
+  // and cabin reflections are synthesized in `emissiveNode`. Exterior views keep full PBR glint.
+  mat.specularIntensityNode = isExterior
+  mat.metalnessNode = isExterior.mul(0.16)
 
   // Physically grounded exterior coach window optics:
   // - Vertical cabin depth profile (bright overhead ceiling lighting strip near top, darker seat-back silhouettes below)
