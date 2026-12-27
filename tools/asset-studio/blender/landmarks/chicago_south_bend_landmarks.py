@@ -1,7 +1,7 @@
 """Dedicated per-leg Lake Shore / NS Chicago Line landmarks (Chicago Union <-> South Bend).
 
 Generates Meshopt-ready GLBs directly into src/generated/lines/chicago-south-bend/landmarks/:
-  1. south-branch-chicago-river-bridge.glb -- 81 m vertical-lift steel truss approach bridge over South Branch Chicago River (pastM 2529)
+  1. south-branch-chicago-river-bridge.glb -- 83.1 m vertical-lift steel truss approach bridge over South Branch Chicago River (pastM 2529)
   2. englewood-corridor-viaduct.glb        -- 196 m multi-span steel plate-girder & riveted truss viaduct at Englewood / South Side Chicago (pastM 10950)
   3. calumet-river-lift-bridge.glb         -- 102 m Calumet River vertical-lift rail bridge with twin steel counterweight towers (pastM 20968)
 
@@ -11,6 +11,7 @@ Coordinate convention (glTF Y-up via station_common):
   -X = right of rail (-flatLeft, south / inland side)
   +Y = up (0 at railhead for anchor='rail')
 """
+from math import cos, pi, sin
 from pathlib import Path
 import sys
 
@@ -18,6 +19,7 @@ import bmesh
 
 BLENDER = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BLENDER))
+from landmarks.bridge_sections import section_deck
 from station_common import (
     add_beam_between,
     add_quad_box as box,
@@ -27,6 +29,138 @@ from station_common import (
     make_pbr_material,
     reset_scene,
 )
+
+
+def build_canal_street(out_path: Path):
+    """Bridge 458 in its lowered position. See REFERENCES.md for photo and survey limits."""
+    reset_scene()
+    root = make_group("South_Branch_Chicago_River_Bridge")
+    iron, paint, stone, deck = (bmesh.new() for _ in range(4))
+    beam = add_beam_between
+    # Existing double-track centre and rail datum. Fit the 83.1 m lift span between
+    # the tower faces. Keep the side girders clear of both cars.
+    centre = -2.1
+    sides = (centre - 6.2, centre + 6.2)
+    half = 41.55
+    box(deck, -8.38, 4.18, -1.8, -1.05, -half, half)
+    panels = 12
+    joints = [-half + 2 * half * i / panels for i in range(panels + 1)]
+    crown = [12.8 - 1.6 * (z / half) ** 2 for z in joints]
+
+    for x, sign in zip(sides, (-1, 1)):
+        rail = x + sign * 1.28
+        box(iron, x - .24, x + .24, -1.76, .38, -half, half)
+        box(paint, x - .33, x + .33, .32, .46, -half, half)
+        box(deck, min(x, rail), max(x, rail), -.23, -.10, -half, half)
+        for y in (.47, 1.02):
+            beam(iron, (rail, y, -half), (rail, y, half), .065, .065)
+        for i, (z, h) in enumerate(zip(joints, crown)):
+            # Paired flanges with lacing between them, visible at window height.
+            for dz in (-.19, .19):
+                box(paint, x - .23, x + .23, .38, h, z + dz - .05, z + dz + .05)
+            for j in range(18):
+                dz = .19 if j % 2 else -.19
+                beam(iron, (x, .4 + j * (h - .4) / 18, z - dz),
+                     (x, .4 + (j + 1) * (h - .4) / 18, z + dz), .075, .075)
+            for y in (.6, h - .2):
+                box(iron, x - .26, x + .26, y - .33, y + .33, z - .53, z + .53)
+            if i == panels:
+                break
+            end = joints[i + 1]
+            beam(paint, (x, h, z), (x, crown[i + 1], end), .63, .61)
+            # Diagonals fall toward midspan, not an alternating Warren pattern.
+            hi, lo = ((z, h), end) if z < 0 else ((end, crown[i + 1]), z)
+            for dx in (-.16, .16):
+                beam(paint, (x + dx, hi[1], hi[0]), (x + dx, .47, lo), .12, .38)
+            for j in range(3):
+                p = z + (end - z) * j / 3
+                box(iron, rail - .046, rail + .046, -.12, 1.07, p - .046, p + .046)
+                beam(iron, (x, -1.42, p), (rail, -.15, p), .12, .12)
+                box(paint, x - .28, x + .28, -1.72, .34, p - .055, p + .055)
+        box(iron, rail - .046, rail + .046, -.12, 1.07, half - .046, half + .046)
+
+    for i, (z, h) in enumerate(zip(joints, crown)):
+        beam(paint, (sides[0], h, z), (sides[1], h, z), .42, .46)
+        if i < panels:
+            for a, b in (sides, sides[::-1]):
+                beam(iron, (a, h, z), (b, crown[i + 1], joints[i + 1]), .16, .16)
+
+    # Central machinery house with a ridge, overhanging eaves and raised window sills.
+    box(iron, -8.55, 4.35, 12.85, 13.23, -5, 5)
+    box(stone, -7.4, 3.2, 13.22, 16.65, -4.35, 4.35)
+    for sign in (-1, 1):
+        beam(deck, (centre, 18.1, 0), (centre + sign * 5.86, 16.55, 0), 9.8, .24, True)
+        x = centre + sign * 5.3
+        for z in (-2.8, 0, 2.8):
+            box(deck, x - .06, x + .06, 14.5, 16, z - .92, z + .92)
+            box(paint, x - .12, x + .12, 14.4, 14.54, z - 1, z + 1)
+            box(iron, x - .1, x + .1, 14.5, 16, z - .045, z + .045)
+        z = sign * 4.35
+        for x in (-5, -2.1, .8):
+            box(deck, x - .85, x + .85, 14.5, 16, z - .06, z + .06)
+        # Gable infill in the plane of each end wall.
+        for dx in (-5.3, 5.3):
+            face = [(centre, 16.6, z), (centre + dx, 16.6, z), (centre, 18, z)]
+            if dx * sign < 0:
+                face.reverse()
+            stone.faces.new([stone.verts.new(v) for v in face])
+
+    for sign in (-1, 1):
+        # About 59 m overall, including the pier head below rail level.
+        inner, outer = sign * 42, sign * 48
+        z = sign * 45
+        box(stone, -10, 5.8, -20, -1.75, z - 4.4, z + 4.4)
+        box(stone, -10.35, 6.15, -2.52, -1.81, z - 4.6, z + 4.6)
+        box(deck, -8.38, 4.18, -1.78, -1.05, min(sign * half, outer + sign * .45), max(sign * half, outer + sign * .45))
+        for x in sides:
+            for p in (inner, outer):
+                box(iron, x - .42, x + .42, -1.78, 54, p - .42, p + .42)
+                box(paint, x - .62, x + .62, -1.78, -.93, p - .62, p + .62)
+            for y in range(0, 54, 6):
+                beam(iron, (x, y, inner), (x, y, outer), .32, .35)
+                for a, b in ((inner, outer), (outer, inner)):
+                    beam(iron, (x, y, a), (x, y + 6, b), .23, .25)
+            # Sheave rim and spokes in the vertical plane. A paired return drops
+            # to the strapped concrete counterweight on the outside of each tower.
+            def rim(n):
+                angle = n * pi / 12
+                return (x, 54.4 + 1.75 * sin(angle), z + 1.75 * cos(angle))
+
+            for j in range(24):
+                beam(iron, rim(j), rim(j + 1), .75, .23)
+                if j % 3 == 0:
+                    beam(paint, (x, 54.4, z), rim(j), .26, .18)
+            for dx in (-.18, .18):
+                beam(iron, (x + dx, 54.4, z - sign * 1.75), (x + dx, 11.2, sign * half), .10, .10)
+                beam(iron, (x + dx, 54.4, z + sign * 1.75), (x + dx, 50, sign * 49.9), .10, .10)
+        for y in range(12, 54, 6):
+            for p in (inner, outer):
+                beam(iron, (sides[0], y, p), (sides[1], y, p), .35, .4)
+                for a, b in (sides, sides[::-1]):
+                    beam(iron, (a, y, p), (b, y + 6, p), .24, .26)
+        box(iron, -9.45, 5.25, 52.7, 53.8, z - 5.7, z + 5.7)
+        weight = sign * 49.9
+        box(stone, -8.8, 4.6, 44.3, 50, weight - 1.25, weight + 1.25)
+        for x in (-8.3, -5.1, .9, 4.1):
+            box(iron, x - .19, x + .19, 44.14, 50.18, weight - 1.33, weight + 1.33)
+            # Compensation chains return to the tower below the weight.
+            def chain(n):
+                t = n / 12
+                return (x, 44.2 - 15 * t - 42 * t * (1 - t), weight - sign * 1.9 * t)
+
+            for j in range(12):
+                beam(iron, chain(j), chain(j + 1), .14, .14)
+
+    for label, mesh, color, rough, metal in (
+        ("WeatheredIron", iron, "#493e38", .71, .45),
+        ("LiftTruss", paint, "#ac9575", .68, .28),
+        ("Concrete", stone, "#a59a84", .91, 0),
+        ("Deck", deck, "#383638", .8, .1),
+    ):
+        section_deck(mesh, 42)
+        mat = make_pbr_material(f"SBCR_{label}", color, roughness=rough, metallic=metal)
+        finish_bm_mesh(f"SBCR_{label}", mesh, mat, root, uv_scale=1.0)
+    export_glb(str(out_path), merge_by_material=False)
 
 
 def add_lift_tower(bm_steel, x_left, x_right, z_center, y_top=24.0, y_bot=-1.6):
@@ -145,8 +279,8 @@ def build_englewood_viaduct(out_path: Path):
 def main(out_dir: str):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    # 1. South Branch Chicago River vertical-lift approach bridge (81 m, pastM 2529)
-    build_lift_bridge(out / "south-branch-chicago-river-bridge.raw.glb", "South_Branch_Chicago_River_Bridge", "SBCR", 84.0, 32.0, 22.0, "#3b4249")
+    # 1. South Branch Chicago River vertical-lift approach bridge (83.1 m, pastM 2529)
+    build_canal_street(out / "south-branch-chicago-river-bridge.raw.glb")
     # 2. Englewood Corridor Viaduct (196 m, pastM 10950)
     build_englewood_viaduct(out / "englewood-corridor-viaduct.raw.glb")
     # 3. Calumet River Vertical-Lift Bridge (102 m, pastM 20968)
