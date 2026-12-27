@@ -19,7 +19,7 @@ async function legFiles(from: string, to: string): Promise<Promise<unknown>[]> {
   if (line?.towns) files.push(line.towns())
   if (line?.roads) files.push(line.roads())
   if (isUsStation(from) || isUsStation(to)) {
-    files.push(import('./stations/usUrbanKit').then((m) => Promise.all(m.prefetchUsUrbanKit())))
+    files.push(import('./stations/usUrbanKit').then((m) => Promise.all(m.prefetchUsUrbanKit(line?.id))))
   }
   if (line?.looks?.some(([, look]) => EUROPE_LOOKS.has(look))) {
     files.push(import('./stations/euHouseKit').then((m) => Promise.all(m.prefetchEuHouseKit())))

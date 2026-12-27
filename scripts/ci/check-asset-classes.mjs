@@ -67,6 +67,11 @@ export function evaluateAssetClasses(root) {
   }
   const coast = sum(filesUnder(join(root, COAST_DIR)).filter((f) => /\.(glb|json)$/.test(f) || f.includes('/towns/')))
 
+  const network = readFileSync(join(root, 'src/world/GlobalRailNetwork.ts'), 'utf8')
+  const usa = new Set([...network.matchAll(/\{ id: '([^']+)',[^\n]+?country: 'USA'/g)].map(m => m[1]))
+  const pilots = JSON.parse(readFileSync(join(root, 'src/world/stations/usHouseLegs.json'), 'utf8'))
+  const urban = sum(filesUnder(join(root, 'src/world/stations/usUrbanModels')))
+  const residential = sum(filesUnder(join(root, 'src/world/stations/usHouseModels')))
   const alpineHouses = sum(filesUnder(join(root, 'src/world/stations/euHouseModels')))
 
   const modelWaves = readModelManifestWaves(readFileSync(join(root, 'src/core/Assets.ts'), 'utf8'))
@@ -123,6 +128,8 @@ export function evaluateAssetClasses(root) {
     bytes: [from, to].reduce((n, st) => n + (packs.get(st) ?? 0) + art(st), 0) +
       sum(lineFiles.map((f) => join(root, LINES_DIR, f))) +
       sum(filesUnder(join(root, LINES_DIR, id, 'landmarks')).filter((f) => /\.(glb|ktx2|webp)$/.test(f))) +
+      (usa.has(from) || usa.has(to) ? urban : 0) +
+      (pilots.includes(id) ? residential : 0) +
       (alpine ? alpineHouses : 0) +
       ([from, to].some((st) => COAST_STATIONS.includes(st)) ? coast : 0),
     stations: [from, to]

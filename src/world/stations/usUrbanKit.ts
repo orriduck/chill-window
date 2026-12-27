@@ -9,6 +9,7 @@
  * `US_Detail_Mixed` w/ vertex colors), rendered per tile/station via GPU `THREE.InstancedMesh`
  * with shared lean TSL materials (flat graph, iOS JSC stack depth <= 8, zero extra textures).
  */
+import pilots from './usHouseLegs.json'
 import * as THREE from 'three/webgpu'
 import { color, float, floor, fract, mix, positionWorld, sin, smoothstep, vec3 } from 'three/tsl'
 import type { UsUrbanArchetypeId, UsUrbanSlot } from './usUrbanMatch'
@@ -63,14 +64,16 @@ function getLoader(): Promise<import('three/addons/loaders/GLTFLoader.js').GLTFL
   return loaderPromise
 }
 
-/** Prefetch all 8 Meshopt US urban GLBs into browser cache (called by `LegDownload` on US legs). */
-export function prefetchUsUrbanKit(): Promise<unknown>[] {
-  return Object.values(US_URBAN_URLS).map((url) =>
+/** Prefetch the urban set on US legs and the residential set on its two pilot legs. */
+export function prefetchUsUrbanKit(legId?: string): Promise<unknown>[] {
+  const files: Promise<unknown>[] = Object.values(US_URBAN_URLS).map((url) =>
     fetch(url).then((r) => {
       if (!r.ok) throw new Error(`HTTP ${r.status}`)
       return r.arrayBuffer()
     })
   )
+  if (pilots.includes(legId ?? '')) files.push(import('./usHouseKit').then(m => m.prefetchHouses()))
+  return files
 }
 
 /**

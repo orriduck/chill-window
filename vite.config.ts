@@ -118,7 +118,7 @@ function basisTranscoderPlugin(): Plugin {
 }
 
 /** Data of one leg: `legDownload.ts` loads it one leg ahead. */
-const LINE_DATA = /\/src\/(generated\/lines\/[^/]+\/(towns|roads|landmarks)\.ts|world\/boston\/portland\/(towns|stationPlans)\/)/
+const LINE_DATA = /\/src\/(generated\/lines\/[^/]+\/(towns|roads|landmarks)\.ts|world\/boston\/portland\/(towns|stationPlans)\/|world\/stations\/us(TownLots|HouseKit|Yards|UrbanKit)\.ts)/
 
 /** Lists the code files of this build in index.html, for `keepRideCode`. */
 function rideCodePlugin(): Plugin {
@@ -131,7 +131,7 @@ function rideCodePlugin(): Plugin {
         tag: 'script',
         attrs: { type: 'application/json', id: 'ride-code' },
         children: JSON.stringify(Object.values(bundle ?? {})
-          .filter((f) => f.fileName.endsWith('.js') && !(f.type === 'chunk' && LINE_DATA.test(f.facadeModuleId ?? '')))
+          .filter((f) => f.fileName.endsWith('.js') && !(f.type === 'chunk' && (LINE_DATA.test(f.facadeModuleId ?? '') || f.name === 'usUrbanKit')))
           .map((f) => `/${f.fileName}`)),
         injectTo: 'body'
       }]
