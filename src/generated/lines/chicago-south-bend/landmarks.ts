@@ -13,6 +13,7 @@ export const LANDMARKS: readonly LegLandmark[] = [
     lateralM: 0,
     yawDeg: 0,
     anchor: 'rail',
+    followTrack: true,
     excludeAlongHalfM: 46,
     excludeSideHalfM: 16,
     url: southBranchChicagoRiverUrl

@@ -1,9 +1,10 @@
 """Dedicated per-leg Hudson Line landmarks (New York Penn <-> Poughkeepsie).
 
-Generates three Meshopt-ready GLBs directly into src/generated/lines/poughkeepsie-penn/landmarks/:
+Generates four Meshopt-ready GLBs directly into src/generated/lines/poughkeepsie-penn/landmarks/:
   1. north-river-riverbank.glb  -- North River Wastewater Treatment Plant & Riverbank State Park (km 106.9, 109,597 m2, OSM height 29.5 m)
   2. dia-beacon.glb             -- Dia:Beacon 1929 Nabisco Daylight Factory with north-facing sawtooth skylights (km 24.0, 16,120 m2, photo-estimated height)
   3. bannerman-castle.glb       -- Bannerman's Castle arsenal ruins & Pollepel Island (km 28.9, 1,657 m2, photo-estimated height)
+  4. bear-mountain-bridge.glb   -- Bear Mountain Bridge at Anthony's Nose (km 45.79)
 
 Coordinate convention (glTF Y-up via station_common):
   +Z = forward along rail (southbound Poughkeepsie -> Penn)
@@ -21,6 +22,7 @@ BLENDER = Path(__file__).resolve().parents[1]
 ROOT = BLENDER.parents[2]
 sys.path.insert(0, str(BLENDER))
 from station_common import (
+    add_beam_between as beam,
     add_quad_box as box,
     export_glb,
     finish_bm_mesh,
@@ -350,217 +352,242 @@ def build_bannerman_castle(out_path: Path):
     export_glb(out_path)
 
 
-def add_strut(bm, p0, p1, half_w, half_h):
-    """Rectangular steel structural strut/cable/chord from 3D point p0 to p1."""
-    dx, dy, dz = p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]
-    L = math.sqrt(dx * dx + dy * dy + dz * dz)
-    if L < 1e-4:
-        return
-    ux, uy, uz = dx / L, dy / L, dz / L
-    # Pick a stable perpendicular basis (prefer world Y or Z)
-    if abs(uy) < 0.92:
-        rx, ry, rz = uz, 0.0, -ux
-    else:
-        rx, ry, rz = 0.0, -uz, uy
-    rL = math.sqrt(rx * rx + ry * ry + rz * rz)
-    rx, ry, rz = rx / rL, ry / rL, rz / rL
-    sx = uy * rz - uz * ry
-    sy = uz * rx - ux * rz
-    sz = ux * ry - uy * rx
-
-    def ring(pt):
-        return [
-            bm.verts.new((pt[0] + rx * half_w + sx * half_h, pt[1] + ry * half_w + sy * half_h, pt[2] + rz * half_w + sz * half_h)),
-            bm.verts.new((pt[0] - rx * half_w + sx * half_h, pt[1] - ry * half_w + sy * half_h, pt[2] - rz * half_w + sz * half_h)),
-            bm.verts.new((pt[0] - rx * half_w - sx * half_h, pt[1] - ry * half_w - sy * half_h, pt[2] - rz * half_w - sz * half_h)),
-            bm.verts.new((pt[0] + rx * half_w - sx * half_h, pt[1] + ry * half_w - sy * half_h, pt[2] + rz * half_w - sz * half_h)),
-        ]
-
-    a = ring(p0)
-    b = ring(p1)
-    for i in range(4):
-        j = (i + 1) % 4
-        bm.faces.new((a[i], a[j], b[j], b[i]))
-    bm.faces.new((a[3], a[2], a[1], a[0]))
-    bm.faces.new((b[0], b[1], b[2], b[3]))
-
-
 def build_bear_mountain_bridge(out_path: Path):
-    """Bear Mountain Bridge (1924 steel suspension bridge across the Hudson at Anthony's Nose, km 45.79).
+    """Bear Mountain Bridge, looking west (-X) from Anthony's Nose at km 45.7855.
 
-    Anchored at water level (`y = 0` = Hudson River surface, `pastM = 45785.5`, `lateralM = 35.0`, `yawDeg = -2.27`):
-      - `-X` runs straight west along the main river span (`x = 0` to `x = -230 m`, real half-span = 248.5 m).
-      - `+X` runs east onto the Anthony's Nose granite cliff (`x = 0` to `x = +34 m`).
-      - Live `legRoads.ts` deck sits at `y = 51.05 m` (`55.6 m` world - `4.55 m` water), width `halfM = 3.75 m` (`z = [-3.75, +3.75]`).
-      - East tower sits at `x = -10.0 m` (east shoreline rocky ledge) with portal legs at `z = +-7.8 m` (clear of lanes & R#366).
-      - Backstay cables land on twin granite cliff anchorages at `x = +26..+34 m`, `z = +-10.8 m` (strictly outside both US-6/202 & NY-9D ramp).
+    NYSBA's 1,632 ft suspended span and the OSM US 6/202 centreline set the
+    length. The eastern portal, yaw, saddle heights and rock anchors retain
+    the existing water-relative registration. Members and panel spacing are
+    estimated from Nathan Holth's HistoricBridges photos (7179, 8292, 8007,
+    7029, 7065, 8148) and Esri World Imagery. Only the main span has hangers.
     """
     reset_scene()
     root = make_group("BearMountain_Bridge")
+    steel, shadow, cable, stone, concrete = [bmesh.new() for _ in range(5)]
+    east, west = -10.0, -507.4
+    landing, hillside = -645.0, -795.0
+    # LegTowns tile 15 in the landmark frame. The baked road ends midriver
+    # at x=-223.15, y=55.525 world minus 4.553 water, 3.75 m either side.
+    # Join under a short expansion strip. Never cover the existing lanes.
+    seam, deck = -223.15, 50.972
+    leg_z, saddle = 8.0, 108.1
+    bottom = deck - 6.4
 
-    mat_steel = make_pbr_material("BMB_Steel", "#464d54", roughness=0.58, metallic=0.68)
-    mat_steel_dark = make_pbr_material("BMB_SteelDark", "#333940", roughness=0.64, metallic=0.62)
-    mat_cable = make_pbr_material("BMB_Cable", "#5b6268", roughness=0.45, metallic=0.78)
-    mat_stone = make_pbr_material("BMB_Granite", "#7b7870", roughness=0.90)
-    mat_conc = make_pbr_material("BMB_Concrete", "#96938a", roughness=0.86)
+    def bar(mesh, start, end, width):
+        # Omit the end faces of members joined into other steel.
+        beam(mesh, start, end, width, width)
 
-    bm_steel = bmesh.new()
-    bm_dark = bmesh.new()
-    bm_cable = bmesh.new()
-    bm_stone = bmesh.new()
-    bm_conc = bmesh.new()
+    def portal_rib(mesh, x, width, height):
+        # A swept strip keeps the arch watertight even after quantization.
+        previous = None
+        for i in range(-12, 13):
+            angle = i * 1.41 / 12
+            ring = []
+            for side, offset in [(-1, -1), (1, -1), (1, 1), (-1, 1)]:
+                radius = 6.85 + offset * height / 2
+                ring.append(mesh.verts.new((x + side * width / 2,
+                                            deck + 2.25 + radius * math.cos(angle),
+                                            radius * math.sin(angle))))
+            if previous:
+                for k in range(4):
+                    mesh.faces.new((previous[k - 1], previous[k], ring[k], ring[k - 1]))
+            else:
+                mesh.faces.new(ring[::-1])
+            previous = ring
+        mesh.faces.new(previous)
 
-    deck_y = 51.05     # Matches live road deck (55.6 m world - 4.55 m Hudson water)
-    tower_x = -10.0    # East shoreline tower (lat ~ +45 m)
-    tower_top = 107.0  # 107 m (351 ft) above river — authentic Bear Mountain Bridge height
-    leg_z = 8.0        # Tower leg centerlines (16 m center-to-center; wide clear portal)
+    def tower(x, near):
+        # Built-up posts with dark recessed webs, paired edge plates and
+        # open lacing. Only the foreground tower needs the fine lattices.
+        for sign in (-1, 1):
+            z = sign * leg_z
+            box(stone, x - 4.6, x + 4.6, -10, 9, z - 3.6, z + 3.6)
+            box(concrete, x - 4, x + 4, 9, 14.5, z - 3.1, z + 3.1)
+            box(stone, x - 4.3, x + 4.3, 14.5, 15.6, z - 3.4, z + 3.4)
+            box(shadow, x - 2.8, x + 2.8, 15.6, 16.1, z - 2, z + 2)
+            for lo, hi, hx, hz in [(16, 34, 2.45, 1.75), (34, 52, 2.2, 1.6),
+                                   (52, 74, 1.9, 1.45), (74, 94, 1.65, 1.3), (94, 107, 1.45, 1.2)]:
+                box(shadow, x - hx + .25, x + hx - .25, lo, hi, z - hz + .25, z + hz - .25)
+                for side in (-1, 1):
+                    face = x + side * (hx - .4)
+                    for edge in (-1, 1):
+                        rim = z + edge * (hz - .35)
+                        box(steel, face - .4, face + .4, lo, hi, rim - .35, rim + .35)
+                    if near:
+                        for plane, radius, gap in [('x', hx, hz - .6), ('z', hz, hx - .7)]:
+                            steps = round((hi - lo) / gap)
+                            def joint(i):
+                                y = lo + (hi - lo) * i / steps
+                                offset = gap if i % 2 else -gap
+                                if plane == 'x':
+                                    return x + side * (radius - .13), y, z + offset
+                                return x + offset, y, z + side * (radius - .13)
+                            for i in range(steps):
+                                bar(steel, joint(i), joint(i + 1), .16)
+                box(cable, x - hx - .1, x + hx + .1, hi - .26, hi + .1, z - hz - .1, z + hz + .1)
+            box(shadow, x - 2, x + 2, 107, 107.5, z - 1.4, z + 1.4)
+            box(steel, x - 1.4, x + 1.4, 107.5, 108.55, z - .85, z + .85)
 
-    # 1. Twin granite/concrete shoreline pier pedestals under east tower (plunging to -10 m below river/rock!)
-    for sign in (-1.0, 1.0):
-        zc = sign * leg_z
-        box(bm_stone, tower_x - 4.6, tower_x + 4.6, -10.0, 9.0, zc - 3.6, zc + 3.6)
-        box(bm_conc, tower_x - 4.0, tower_x + 4.0, 9.0, 14.5, zc - 3.1, zc + 3.1)
-        box(bm_stone, tower_x - 4.3, tower_x + 4.3, 14.5, 15.6, zc - 3.4, zc + 3.4)
-    # Submerged tie wall connecting twin pedestals at water line
-    box(bm_stone, tower_x - 3.2, tower_x + 3.2, -10.0, 6.5, -leg_z + 2.5, leg_z - 2.5)
+        # Two tall X panels above the spandrel and a shallower crown truss.
+        for lo, hi in [(16.4, 30.2), (30.2, 44.0), (63, 82), (82, 101)]:
+            mid = (lo + hi) / 2
+            for side in (-1, 1):
+                beam(steel, (x + side * .3, lo, -7 * side), (x + side * .3, hi, 7 * side), .54, .64)
+            box(steel, x - .68, x + .68, mid - .65, mid + .65, -.75, .75)
+            box(cable, x - .25, x + .25, mid - .18, mid + .18, -7, 7)
+        for y in (44, 63, 101, 106):
+            box(steel, x - .65, x + .65, y - .42, y + .42, -7, 7)
+        box(steel, x - .5, x + .5, 45.8, 46.2, -7, 7)
+        for i in range(10):
+            a, b = -7 + i * 1.4, -7 + (i + 1) * 1.4
+            bar(steel, (x, 44 + 2 * (i % 2), a), (x, 46 - 2 * (i % 2), b), .36)
+        for i in (-1, 0, 1):
+            for side in (-1, 1):
+                bar(steel, (x + side * .2, 101, i * 4.6 - side * 2.3),
+                     (x + side * .2, 106, i * 4.6 + side * 2.3), .33)
 
-    # 2. East riveted steel suspension tower legs (tapered box columns from y=15.5 to y=107.0)
-    tiers = [
-        (15.5, 34.0, 2.5, 1.8),
-        (34.0, 52.0, 2.2, 1.6),
-        (52.0, 74.0, 1.9, 1.45),
-        (74.0, 94.0, 1.65, 1.3),
-        (94.0, tower_top, 1.45, 1.2),
-    ]
-    for sign in (-1.0, 1.0):
-        zc = sign * leg_z
-        for y0, y1, hx, hz in tiers:
-            box(bm_steel, tower_x - hx, tower_x + hx, y0, y1, zc - hz, zc + hz)
-            # Riveted flange collars at each splice tier
-            box(bm_dark, tower_x - hx - 0.2, tower_x + hx + 0.2, y1 - 0.5, y1 + 0.2, zc - hz - 0.2, zc + hz + 0.2)
-        # Cable saddle housing atop each tower leg
-        box(bm_dark, tower_x - 2.2, tower_x + 2.2, tower_top, tower_top + 2.2, zc - 1.5, zc + 1.5)
+        # Curved portal rib with narrow outer flanges and an open spandrel.
+        # Its springings are above the walkways, outside both travel lanes.
+        def arch(z):
+            return deck + 2.25 + math.sqrt(6.85 ** 2 - z ** 2)
 
-    # Horizontal cross-struts & iconic 1924 X-braced steel portal frames (below & above roadway!)
-    strut_ys = [22.0, 35.0, 46.8, 63.0, 78.0, 92.5, 104.5]
-    for sy in strut_ys:
-        box(bm_steel, tower_x - 1.1, tower_x + 1.1, sy - 1.0, sy + 1.0, -leg_z + 1.1, leg_z - 1.1)
-    # X-bracing panels (omit roadway portal bay 46.8..63.0 so traffic passes cleanly through!)
-    x_bays = [(22.0, 35.0), (35.0, 46.8), (63.0, 78.0), (78.0, 92.5), (92.5, 104.5)]
-    for ya, yb in x_bays:
-        add_strut(bm_dark, (tower_x, ya, -leg_z + 1.2), (tower_x, yb, leg_z - 1.2), 0.35, 0.35)
-        add_strut(bm_dark, (tower_x, ya, leg_z - 1.2), (tower_x, yb, -leg_z + 1.2), 0.35, 0.35)
-    # Arched knee braces framing the roadway portal (y = 58..63)
-    for sign in (-1.0, 1.0):
-        add_strut(bm_steel, (tower_x, 57.5, sign * (leg_z - 1.2)), (tower_x, 62.5, sign * (leg_z - 4.4)), 0.45, 0.55)
+        portal_rib(shadow, x, .72, .52)
+        for face in (x - .39, x + .39):
+            portal_rib(steel, face, .16, .69)
+        for sign in (-1, 1):
+            for z in (2, 4.5, 6.3):
+                bar(steel, (x, arch(z), sign * z), (x, 63, sign * (z - 1.8)), .28)
+            bar(steel, (x, arch(4.5), sign * 4.5), (x, 63, sign * 4.5), .28)
 
-    # 3. Steel Warren-truss stiffening girders flanking & supporting the main river deck (`x = -224 .. +2`)
-    #    Positioned at z = +-4.55 m (outside the 3.75 m road deck + Jersey barrier, cleanly inside the 8.0 m tower legs!)
-    truss_z = 4.55
-    truss_bot = deck_y - 5.2   # 45.85 m
-    truss_top = deck_y + 0.35  # 51.40 m (flush with concrete deck fascia / barrier foot)
-    x_west, x_east_truss = -224.0, 2.0
-    panel = 10.0
-    n_panels = int(round((x_east_truss - x_west) / panel))
-    dx_p = (x_east_truss - x_west) / n_panels
+    tower(east, True)
+    tower(west, False)
 
-    for sign in (-1.0, 1.0):
-        zc = sign * truss_z
-        # Continuous top & bottom steel truss chords
-        box(bm_steel, x_west, x_east_truss, truss_top - 0.45, truss_top, zc - 0.32, zc + 0.32)
-        box(bm_steel, x_west, x_east_truss, truss_bot, truss_bot + 0.48, zc - 0.34, zc + 0.34)
-        for i in range(n_panels + 1):
-            xi = x_west + i * dx_p
-            # Vertical truss post
-            box(bm_dark, xi - 0.22, xi + 0.22, truss_bot + 0.4, truss_top - 0.4, zc - 0.22, zc + 0.22)
-            if i < n_panels:
-                xj = xi + dx_p
-                # Alternating Warren diagonal
-                if i % 2 == 0:
-                    add_strut(bm_dark, (xi, truss_bot + 0.3, zc), (xj, truss_top - 0.3, zc), 0.20, 0.22)
-                else:
-                    add_strut(bm_dark, (xi, truss_top - 0.3, zc), (xj, truss_bot + 0.3, zc), 0.20, 0.22)
-    # Cross floor-beams & lower lateral sway struts beneath deck soffit (every panel)
-    for i in range(n_panels + 1):
-        xi = x_west + i * dx_p
-        box(bm_dark, xi - 0.25, xi + 0.25, truss_bot + 0.1, truss_bot + 0.55, -truss_z, truss_z)
-        box(bm_steel, xi - 0.28, xi + 0.28, deck_y - 1.45, deck_y - 0.90, -truss_z - 0.4, truss_z + 0.4)
+    # Continuous suspended floor and twin pedestrian walks. West of the
+    # road tile the landmark supplies the deck down to the west abutment.
+    box(shadow, hillside, seam, deck - .85, deck, -3.75, 3.75)
+    box(cable, seam - .25, seam + .25, deck - .35, deck + .014, -3.8, 3.8)
+    for sign in (-1, 1):
+        z = sign * 4.82
+        box(concrete, landing, 0, deck - .7, deck + .14, z - 1.04, z + 1.04)
+        box(concrete, landing, seam, deck, deck + .86, sign * 3.75 - .19, sign * 3.75 + .19)
+        box(concrete, seam, 0, deck - .72, deck - .1, sign * 3.6 - .26, sign * 3.6 + .26)
+        # Keep the walk clear of the portal legs.
+        outer = 5.62 * sign
+        for y in (deck + .59, deck + 1.32):
+            box(steel, landing, 0, y - .075, y + .075, outer - .075, outer + .075)
+        for i in range(161):
+            x = landing * i / 160
+            bar(steel, (x, deck + .1, outer), (x, deck + 1.33, outer), .18)
 
-    # 4. East approach under-deck steel girder span (`x = -10 .. +36 m`, sloping cleanly from tower deck_y=51.05 up to cliff landing y=53.55!)
-    #    Matches the exact soffit of R#368..R#371 (55.6 -> 58.4 m world) with zero air gap and stays well above tunnel roof (~35 m).
-    def east_deck_y(x):
-        if x <= 0.0:
-            return deck_y
-        return deck_y + min(1.0, x / 42.0) * 2.85
+    # Deck trusses on both shores carry themselves. No suspended side spans.
+    for z in (-5.12, 5.12):
+        for y in (bottom, deck - .9):
+            box(steel, landing, 16, y - .24, y + .24, z - .26, z + .26)
 
-    n_east = 6
-    for i in range(n_east):
-        x0 = tower_x + (36.0 - tower_x) * (i / n_east)
-        x1 = tower_x + (36.0 - tower_x) * ((i + 1) / n_east)
-        y0, y1 = east_deck_y(x0), east_deck_y(x1)
-        for zc in (-4.4, -1.5, 1.5, 4.4):
-            add_strut(bm_steel, (x0, y0 - 1.55, zc), (x1, y1 - 1.55, zc), 0.34, 0.95)
-        # Cross sway diaphragm at each bay
-        box(bm_dark, x1 - 0.22, x1 + 0.22, y1 - 2.35, y1 - 0.75, -4.6, 4.6)
+    def truss(start, end, count, bot):
+        for i in range(count):
+            x = start + (end - start) * i / count
+            box(shadow, x - .19, x + .19, deck - 1.42, deck - .8, -5.45, 5.45)
+            box(cable, x - .16, x + .16, bot - .18, bot + .18, -5.2, 5.2)
+            xn = start + (end - start) * (i + 1) / count
+            side = 5.12 if i % 2 else -5.12
+            bar(shadow, (x, bot, side), (xn, bot, -side), .2)
+            for z in (-5.12, 5.12):
+                bar(steel, (x, bot, z), (x, deck - .9, z), .3)
+                bar(cable, (x, bot if i % 2 else deck - .9, z),
+                    (xn, deck - .9 if i % 2 else bot, z), .33)
 
-    # Sculpted granite-masonry east approach cliff pier at x = +15..+19.5 m (lat ~ +17 m, real cliff ~ 26 m, plunges deep to y=8 m!)
-    pier_x = 17.2
-    pier_top = east_deck_y(pier_x) - 2.35
-    for zc in (-4.4, 0.0, 4.4):
-        # Tapered lower stone shaft & upper pilaster
-        box(bm_stone, pier_x - 2.3, pier_x + 2.3, 8.0, 28.0, zc - 1.35, zc + 1.35)
-        box(bm_stone, pier_x - 1.9, pier_x + 1.9, 28.0, pier_top - 0.8, zc - 1.1, zc + 1.1)
-    # Continuous concrete pier cap beam + arched spandrel apron supporting both main deck & diverging NY-9D ramp
-    box(bm_stone, pier_x - 1.7, pier_x + 1.7, pier_top - 3.6, pier_top - 0.8, -5.6, 5.6)
-    box(bm_conc, pier_x - 2.2, pier_x + 2.2, pier_top - 0.9, pier_top + 0.15, -6.2, 6.2)
+    panels = 64
+    truss(west, east, panels, bottom)
+    truss(landing, west, 16, bottom)
+    truss(east, 16, 4, bottom)
 
-    # 5. Twin Main Suspension Cables & Vertical Suspender Ropes
-    #    Real Bear Mountain Bridge main span = 497 m -> half-span = 248.5 m (low point at x = -10 - 248.5 = -258.5 m, y = 55.2 m).
-    half_span = 248.5
-    cable_low_y = deck_y + 4.2   # 55.25 m at mid-span
-    cable_top_y = tower_top + 1.1
-    sag = cable_top_y - cable_low_y
+    # Paired ropes at each floor beam, clamped to the main cable. Segment
+    # joints are shared with the hangers so no gap opens near the saddles.
+    for sign in (-1, 1):
+        z = sign * leg_z
+        low = deck + 4.2
 
-    def main_cable_y(x):
-        # Parabolic catenary approximation: y = low + sag * ((x - x_mid) / half_span)^2
-        u = (x - (tower_x - half_span)) / half_span
-        return cable_low_y + sag * u * u
+        def point(i):
+            u = i / panels
+            return west + (east - west) * u, low + (saddle - low) * (2 * u - 1) ** 2, z
 
-    n_cable_segs = 22
-    xs_west = [tower_x + (x_west - tower_x) * (i / n_cable_segs) for i in range(n_cable_segs + 1)]
-    for sign in (-1.0, 1.0):
-        zc = sign * leg_z
-        # Main span sweeping cables (tower -> west over Hudson)
-        for i in range(n_cable_segs):
-            x0, x1 = xs_west[i], xs_west[i + 1]
-            add_strut(bm_cable, (x0, main_cable_y(x0), zc), (x1, main_cable_y(x1), zc), 0.34, 0.34)
-        # Vertical steel suspender hangers every 10 m along river span (connect cable -> deck outrigger at z = +-truss_z)
-        for i in range(1, n_panels):
-            xi = x_west + i * dx_p
-            if xi > tower_x - 3.0:
+        for i in range(panels):
+            x, y, _ = point(i)
+            bar(cable, point(i), point(i + 1), .46)
+            if i == 0:
                 continue
-            cy = main_cable_y(xi)
-            # Outrigger floor beam stub from truss to cable plane + vertical suspender
-            box(bm_dark, xi - 0.18, xi + 0.18, deck_y - 1.35, deck_y - 0.90, min(sign * truss_z, zc), max(sign * truss_z, zc))
-            add_strut(bm_cable, (xi, deck_y - 0.95, zc), (xi, cy, zc), 0.09, 0.09)
+            box(shadow, x - .43, x + .43, y - .36, y + .36, z - .33, z + .33)
+            beam(steel, (x, bottom, sign * 5.1), (x, bottom, z), .65, .42, cap_ends=True)
+            bar(cable, (x, deck - 1, sign * 5.1), (x, bottom, z), .24)
+            for dx in (-.21, .21):
+                bar(cable, (x + dx, bottom, z), (x + dx, y, z), .125)
 
-        # East backstay cables sweeping dramatically from the 107 m tower top down into authentic rock-cut granite cliff
-        # anchorages tucked cleanly BELOW the east approach roadway (x = +24..+30 m, y = 48.5 m < 53 m deck, z = +-9.4 m)!
-        # Zero obstruction of the flat east plateau, zero clipping with R#366 (z >= -7.45 m) or R#371 (z <= +6.0 m).
-        anch_x, anch_y, anch_z = 26.5, 48.2, sign * 9.4
-        add_strut(bm_cable, (tower_x, cable_top_y, zc), (anch_x, anch_y, anch_z), 0.34, 0.34)
-        # Compact rock-cut granite anchorage chamber embedded deeply into the granite cliff face below the roadway
-        box(bm_stone, anch_x - 2.6, anch_x + 4.4, 24.0, anch_y + 0.6, anch_z - 1.7, anch_z + 1.7)
-        box(bm_conc, anch_x - 2.8, anch_x + 4.6, anch_y + 0.6, anch_y + 1.15, anch_z - 1.85, anch_z + 1.85)
+        for tower_x, anchor_x in ((east, 26.5), (west, -635)):
+            az = sign * 9.4
+            bar(cable, (tower_x, saddle, z), (anchor_x, 48.2, az), .46)
+            box(stone, anchor_x - 2.6, anchor_x + 4.4, 24, 48.8, az - 1.7, az + 1.7)
+            box(concrete, anchor_x - 2.8, anchor_x + 4.6, 48.8, 49.35, az - 1.85, az + 1.85)
 
-    for name, bm, mat in [
-        ("BMB_Steel", bm_steel, mat_steel),
-        ("BMB_SteelDark", bm_dark, mat_steel_dark),
-        ("BMB_Cable", bm_cable, mat_cable),
-        ("BMB_Granite", bm_stone, mat_stone),
-        ("BMB_Concrete", bm_conc, mat_conc),
+    # Outboard lamps and edge markings continue the road beyond the tile.
+    for sign in (-1, 1):
+        box(concrete, hillside, seam, deck - .04, deck + .055, sign * 3.15 - .1, sign * 3.15 + .1)
+    for i in range(10):
+        x = seam - 20 - i * 41
+        z = (1 if i % 2 else -1) * 3.75
+        beam(steel, (x, deck, z), (x, deck + 8, z), .18, .18, cap_ends=True)
+        bar(steel, (x, deck + 7.8, z), (x, deck + 8.8, z * .4), .14)
+        beam(concrete, (x, deck + 8.8, z * .4), (x, deck + 8.8, z * .2), .32, .18, cap_ends=True)
+
+    # The coarser western terrain lies ~19 m below US 6 at the landing.
+    # Continue the mapped straight west approach across the abutment
+    # to where the hillside meets the deck (~x=-790, z=0). The splayed
+    # shoulders disappear into terrain. The toll road beyond is off tile.
+    for sign in (-1, 1):
+        beam(stone, (hillside, deck - .56, sign * 4.6), (landing, deck - .56, sign * 4.6),
+             1.8, 1.06, cap_ends=True)
+    # Rock fill beneath the approach, with a shallow batter on both flanks.
+    upper = [(landing, -5.6), (landing, 5.6), (hillside, 5.6), (hillside, -5.6)]
+    lower = [(landing, -22), (landing, 22), (hillside, 7), (hillside, -7)]
+    low = [stone.verts.new((x, 24, z)) for x, z in lower]
+    high = [stone.verts.new((x, deck - .8, z)) for x, z in upper]
+    stone.faces.new(low)
+    stone.faces.new(high[::-1])
+    for i in range(4):
+        j = (i + 1) % 4
+        stone.faces.new((low[j], low[i], high[i], high[j]))
+
+    for x in (-559, -602):
+        for z in (-5.12, 5.12):
+            box(stone, x - 2.1, x + 2.1, 0, bottom - .8, z - 1.6, z + 1.6)
+        box(concrete, x - 2.4, x + 2.4, bottom - .8, bottom, -7, 7)
+    box(stone, landing, landing + 9, 0, bottom, -7, 7)
+    box(concrete, landing, landing + 4, bottom, deck - .8, -6, 6)
+
+    # East approach rises onto the measured shelf above Anthony's Nose.
+    def approach(x):
+        return deck + max(x, 0) / 42 * 2.85
+
+    for x0, x1 in [(east, 0), (0, 17.2), (17.2, 36)]:
+        for z in (-4.4, -1.5, 1.5, 4.4):
+            beam(steel, (x0, approach(x0) - 1.55, z), (x1, approach(x1) - 1.55, z), .68, 1.9)
+        box(shadow, x1 - .22, x1 + .22, approach(x1) - 2.35, approach(x1) - .75, -4.6, 4.6)
+    pier_top = approach(17.2) - 2.35
+    for z in (-4.4, 0, 4.4):
+        box(stone, 14.9, 19.5, 8, 28, z - 1.35, z + 1.35)
+        box(stone, 15.3, 19.1, 28, pier_top - .8, z - 1.1, z + 1.1)
+    box(stone, 15.5, 18.9, pier_top - 3.6, pier_top - .8, -5.6, 5.6)
+    box(concrete, 15, 19.4, pier_top - .9, pier_top + .15, -6.2, 6.2)
+
+    for name, bm, tint, roughness, metal in [
+        ("BMB_Steel", steel, "#b7bfc4", .54, .15),
+        ("BMB_SteelDark", shadow, "#555b61", .81, .0),
+        ("BMB_Cable", cable, "#88939d", .5, .32),
+        ("BMB_Granite", stone, "#827d73", .92, .0),
+        ("BMB_Concrete", concrete, "#aaa69e", .86, .0),
     ]:
-        finish_bm_mesh(name, bm, mat, root)
+        mat = make_pbr_material(name, tint, roughness=roughness, metallic=metal)
+        finish_bm_mesh(name, bm, mat, root, uv_scale=1.0)
     export_glb(out_path)
 
 

@@ -2,11 +2,8 @@
 
 Generates Meshopt-ready GLBs directly into src/generated/lines/penn-new-haven/landmarks/:
   1. hell-gate-bridge.glb        -- 460 m Gustav Lindenthal & Henry Hornbostel 1917 Hell Gate Bridge
-                                    over the East River (pastM 11563): iconic 310 m spandrel-braced
-                                    through-arch painted Hell Gate Red (#7a2b25), framed by twin 76 m
-                                    neoclassical granite-faced masonry anchorage towers with recessed
-                                    tall arched portals, rusticated ashlar plinths & stepped cornices,
-                                    plus concrete/granite approach viaduct spans.
+                                    over the East River (pastM 11563): 23-panel spandrel-braced
+                                    through-arch, pierced Romanesque portals and steel approaches.
   2. devon-housatonic-bridge.glb -- 330 m 1905 NYNH&H Devon Railroad Bridge over the Housatonic River
                                     between Stratford & Milford, CT (pastM 101826): Scherzer rolling-
                                     lift bascule channel span with circular rocker cradle, suspended
@@ -87,9 +84,13 @@ def add_arched_portal_wall(bm, x0, x1, z_center, half_z, y_bot, y_spring, y_top,
     if x1 > xm_w + arch_r + 0.2:
         box(bm, xm_w + arch_r, x1, y_bot, y_spring, za, zb)
     # Spandrel blocks over the semicircular arch intrados up to y_top
+    # Use uniform chordwise spacing only on the small attic arches, where
+    # equal angles would collapse the springing in the 25 cm spline bins.
+    def angle(i):
+        return math.acos(1 - 2 * i / segs) if arch_r < 2 else math.pi * i / segs
+
     for i in range(segs):
-        a0 = math.pi * i / segs
-        a1 = math.pi * (i + 1) / segs
+        a0, a1 = angle(i), angle(i + 1)
         ax0 = xm_w - arch_r * math.cos(a0)
         ay0 = y_spring + arch_r * math.sin(a0)
         ax1 = xm_w - arch_r * math.cos(a1)
@@ -118,21 +119,104 @@ def add_arched_portal_wall(bm, x0, x1, z_center, half_z, y_bot, y_spring, y_top,
         box(bm, xm_w + arch_r, x1, y_spring, y_top, za, zb)
 
 
-def build_hell_gate_bridge(out_path: Path):
-    """460 m 1917 Hell Gate Bridge (East River, pastM 11563, span [-230..+230]).
+def hell_gate_tower(stone, trim, dark, zt, depth):
+    """Hornbostel's hollow tower. Both the side and end arches open into the chamber."""
+    half_width = 17.0
+    # Carry the wall centres on the existing foundations. Keep the base buried
+    # and let the survey set the deck level, independent of the real tidal datum.
+    for bm, pad, bottom, top in (
+        (stone, 1.0, -28, -14), (stone, 0.4, -14, -1.25),
+        (trim, 0.85, -14.4, -13.4), (trim, 0.7, -2.1, -1.2),
+    ):
+        box(bm, XM - half_width - pad, XM + half_width + pad, bottom, top,
+            zt - depth - pad, zt + depth + pad)
 
-    Signature features:
-      - 310 m (z in [-155..+155]) parabolic spandrel-braced steel through-arch in weathered Hell Gate Red
-      - Lower arch rib springs from granite skewbacks at y = -18.5 m up to +38.0 m at crown
-      - Upper arch chord curves gracefully from +19.0 m at towers up to +47.5 m at crown (classic reverse-curve ends)
-      - Twin 72 m neoclassical Hornbostel granite masonry anchorage towers at z = +/-163 m
-        with wide track portal opening (strictly clear of tracks & catenary!), recessed arched side reliefs,
-        rusticated lower bases plunging to y = -28 m, and stepped classical attic cornices
-      - Concrete-and-granite arched approach viaduct spans ([-230..-170] and [+170..+230])
+    # Make a wall in local XY, then turn it around the tower axis. A closed
+    # window texture would hide the river during the ride through the portal.
+    for forward in (True, False):
+        span, reach = (half_width, depth) if forward else (depth - 1.6, half_width)
+        for side in (-1, 1):
+            first_stone, first_trim, first_dark = len(stone.verts), len(trim.verts), len(dark.verts)
+            if forward:
+                add_arched_portal_wall(stone, -10, 10, reach - 0.8, 0.8, -1.25, 10, 22, 9.15)
+                # Walkways have their own small portals either side of the railway.
+                for sign in (-1, 1):
+                    x = sign * 13.5
+                    add_arched_portal_wall(stone, x - 3.5, x + 3.5, reach - 0.8, 0.8,
+                                           -1.25, 5.1, 22, 2.2, 8)
+            else:
+                add_arched_portal_wall(stone, -span, span, reach - 0.8, 0.8,
+                                       -1.25, 11, 22, 7.0)
+            # Tall narrow loopholes below the crown, with stone reveals.
+            for sign in (-1, 1):
+                x = sign * (13.5 if forward else 10.0)
+                box(dark, x - 0.21, x + 0.21, 11.8, 17.8, reach - 0.16, reach + 0.19)
+                for dx in (-0.35, 0.35):
+                    box(trim, x + dx - 0.14, x + dx + 0.14, 11.6, 18.0, reach - 0.1, reach + 0.45)
+                for y in (11.6, 18.0):
+                    box(trim, x - 0.6, x + 0.6, y - 0.22, y + 0.22, reach - 0.1, reach + 0.48)
+            # Pierced attic set between continuous sill and coping.
+            bays = 8 if forward else 6
+            pitch = 2 * span / bays
+            for i in range(bays):
+                x = -span + pitch * i
+                add_arched_portal_wall(trim, x, x + pitch, reach - 0.8, 0.8,
+                                       23.6, 24.6, 26.0, 1.03, 6)
+            for bm, start in ((stone, first_stone), (trim, first_trim), (dark, first_dark)):
+                bm.verts.ensure_lookup_table()
+                for i in range(start, len(bm.verts)):
+                    v = bm.verts[i]
+                    a, y, b = v.co
+                    x, z = (a, b) if forward else (b, -a)
+                    v.co = (XM + side * x, y, zt + side * z)
+
+    # Stepped projecting cornice and roof. Use the same two stone materials
+    # across both towers and the approach bents.
+    for bm, pad, low, high in (
+        (trim, 0.3, 21.1, 21.65), (stone, 0.55, 21.65, 22.4),
+        (trim, 0.95, 22.4, 23.1), (stone, 0.35, 23.1, 23.65),
+        (trim, 0.28, 26.0, 26.45),
+    ):
+        box(bm, XM - half_width - pad, XM + half_width + pad, low, high,
+            zt - depth - pad, zt + depth + pad)
+
+
+def hell_gate_balustrade(steel, dark, x, start, end, bays, lattice):
+    """Open steel railing with flat, crossed straps on the river span."""
+    seg_box(steel, x - 0.14, x + 0.14, -0.31, 0.06, start, end)
+    seg_box(dark, x - 0.11, x + 0.11, 1.31, 1.44, start, end)
+    pitch = (end - start) / bays
+    for i in range(bays + 1):
+        z = start + i * pitch
+        box(steel, x - 0.09, x + 0.09, 0, 1.37, max(start, z - 0.16), min(end, z + 0.16))
+    if not lattice:
+        seg_box(steel, x - 0.06, x + 0.06, 0.55, 0.65, start, end)
+        return
+
+    # Each thin strap is a double-sided sheet. Keep each pair of end vertices
+    # at the same Z so the spline's 25 cm sample bins cannot collapse its width.
+    steps = bays * 5
+    for i in range(steps - 1):
+        a = start + (end - start) * i / steps
+        b = start + (end - start) * (i + 2) / steps
+        for sign in (-1, 1):
+            px = x + sign * 0.035
+            ya, yb = (0.02, 1.35) if sign > 0 else (1.35, 0.02)
+            steel.faces.new([steel.verts.new((px, y + h, z))
+                             for z, y, h in ((a, ya, -0.04), (b, yb, -0.04),
+                                             (b, yb, 0.04), (a, ya, 0.04))])
+
+
+def build_hell_gate_bridge(out_path: Path):
+    """Hell Gate Bridge, Penn +11,563 m, with approaches to +/-230 m.
+
+    Panel spacing and truss centres from Oviatt-Lawrence, STRUCTURE (2013).
+    Portal openings, walkway section and faded paint estimated from the Acela
+    approach and Astoria side views. All dimensions local to the railhead.
     """
     reset_scene()
     root = make_group("Hell_Gate_Bridge")
-    mat_red = make_pbr_material("HGB_HellGateRed", "#7d2e27", roughness=0.58, metallic=0.46)
+    mat_red = make_pbr_material("HGB_HellGateRed", "#a5685d", roughness=0.64, metallic=0.31, double_sided=True)
     mat_dark = make_pbr_material("HGB_SteelDark", "#3a3635", roughness=0.64, metallic=0.52)
     mat_granite = make_pbr_material("HGB_Granite", "#aba396", roughness=0.86)
     mat_trim = make_pbr_material("HGB_GraniteTrim", "#c4bcb0", roughness=0.82)
@@ -144,34 +228,51 @@ def build_hell_gate_bridge(out_path: Path):
     bm_trim = bmesh.new()
     bm_deck = bmesh.new()
 
-    # Wide 4-track prototype arch spacing centered at xm = -2.10: x_left = +5.60, x_right = -9.80 (15.4 m clear)
-    x_left = XM + 7.70   # +5.60
-    x_right = XM - 7.70  # -9.80
-    z_arch = 155.0
+    # 60 ft between truss centres, 23 bays of 42.5 ft between tower faces.
+    x_left, x_right = XM + 9.144, XM - 9.144
+    n_panels = 23
+    z_arch = 0.5 * n_panels * 42.5 * 0.3048
     z_min, z_max = -230.0, 230.0
+    tower_z = 163.5
+    tower_depth = tower_z - z_arch
+    tower_end = tower_z + tower_depth
 
-    # Continuous segmented ballast deck trough strictly below sleepers (y <= -1.05 m)
-    seg_box(bm_deck, x_right - 0.55, x_left + 0.55, -2.35, -1.05, z_min, z_max, step=8.0)
-    # Heavy plate floor-girders along outer edges + steel maintenance walkway railing
-    for xs in (x_left + 0.30, x_right - 0.30):
-        seg_box(bm_red, xs - 0.38, xs + 0.38, -2.65, 1.35, -z_arch, z_arch, step=8.0)
-        seg_box(bm_red, xs - 0.52, xs + 0.52, 1.25, 1.48, -z_arch, z_arch, step=8.0)
+    seg_box(bm_deck, x_right - 0.55, x_left + 0.55, -2.35, -1.05, z_min, z_max)
+    for side in (-1, 1):
+        truss = XM + side * 9.144
+        outer = XM + side * 14.1  # 93 ft floor truss, including walks
+        walk = sorted((truss, outer))
+        seg_box(bm_dark, *walk, -0.62, -0.25, z_min, z_max)
+        seg_box(bm_red, truss - 0.4, truss + 0.4, -2.65, -0.31, z_min, z_max)
+        hell_gate_balustrade(bm_red, bm_dark, outer, -z_arch, z_arch, n_panels * 4, True)
+        for a, b in ((z_min, -tower_end), (tower_end, z_max)):
+            hell_gate_balustrade(bm_red, bm_dark, outer, a, b, 16, False)
 
-    # 1. Iconic 310 m Spandrel-Braced Steel Through-Arch (22 panels of 14.09 m)
-    n_panels = 22
+    # 1. Spandrel-braced arch and transverse deck framing.
     z_nodes = [-z_arch + (2.0 * z_arch) * i / n_panels for i in range(n_panels + 1)]
 
     def y_lower(z):
         u = z / z_arch  # -1..+1
-        return 36.5 - 55.0 * (u * u)  # -18.5 m at skewbacks -> +36.5 m at crown
+        return 36.5 - 55.0 * u * u
 
     def y_upper(z):
-        u = abs(z) / z_arch  # 0..1
-        # Classic Lindenthal reverse curve: rises steeply over center, flattens gracefully into granite towers
-        return 46.8 - 27.5 * (u ** 1.75) + 4.2 * (u ** 4.0)  # +23.5 m at towers -> +46.8 m at crown
+        u = abs(z) / z_arch
+        return 46.8 - 29.8 * (2 * u * u - u ** 3)
+
+    def floor_beam(z):
+        # Keep the central crossbeam below the deck. Only the outboard
+        # cantilevers rise to meet the walks.
+        add_beam_between(bm_dark, (x_right, -1.7, z), (x_left, -1.7, z), 0.55, 1.0)
+        for sign in (-1, 1):
+            add_beam_between(bm_dark, (XM + sign * 9.14, -0.97, z),
+                             (XM + sign * 14.1, -0.97, z), 0.55, 0.74, True)
+            add_beam_between(bm_red, (XM + sign * 9.14, -2.32, z),
+                             (XM + sign * 13.95, -0.91, z), 0.36, 0.43)
+
+    for z in z_nodes:
+        floor_beam(z)
 
     for xt in (x_left, x_right):
-        # Bottom chord floor-beam stringer connecting towers
         for i in range(n_panels):
             za, zb = z_nodes[i], z_nodes[i + 1]
             yl0, yl1 = y_lower(za), y_lower(zb)
@@ -187,12 +288,17 @@ def build_hell_gate_bridge(out_path: Path):
                 add_beam_between(bm_red, (xt, yl0, za), (xt, yu1, zb), 0.56, 0.56)
             else:
                 add_beam_between(bm_red, (xt, yu0, za), (xt, yl1, zb), 0.56, 0.56)
-            # Vertical steel suspender hangers dropping from lower arch rib down to deck where rib is above deck
+            # Paired flanges and gusseted shoes on the passenger-facing hangers.
+            # Where the arch drops below the deck the spandrel post already
+            # crosses the floor. Do not add a coincident second post there.
             if yl0 > 1.2:
-                add_beam_between(bm_red, (xt, -1.65, za), (xt, yl0, za), 0.52, 0.58)
-            else:
-                # Below-deck spandrel column rising from lower arch rib up to deck floor girder
-                add_beam_between(bm_red, (xt, yl0, za), (xt, -1.65, za), 0.64, 0.64)
+                box(bm_red, xt - 0.21, xt + 0.21, -1.65, yl0, za - 0.23, za + 0.23)
+                for dx in (-0.25, 0.25):
+                    box(bm_red, xt + dx - 0.06, xt + dx + 0.06, -1.65, yl0, za - 0.36, za + 0.36)
+                box(bm_dark, xt - 0.4, xt + 0.4, -0.29, 0.32, za - 0.61, za + 0.61)
+                for sign in (-1, 1):
+                    add_beam_between(bm_red, (xt, yl0 - 2.5, za),
+                                     (xt, yl0 - 0.55, za + sign * 1.42), 0.52, 0.47)
         # Final post at +z_arch
         add_beam_between(bm_red, (xt, y_lower(z_arch), z_arch), (xt, y_upper(z_arch), z_arch), 0.78, 0.78)
 
@@ -211,10 +317,6 @@ def build_hell_gate_bridge(out_path: Path):
                 add_beam_between(bm_red, (x_left, yl, z), (x_right, yu, z), 0.34, 0.34)
         elif yl <= -3.2:
             add_beam_between(bm_red, (x_right, yl, z), (x_left, yl, z), 0.72, 0.72)
-            # Under-deck transverse floor beam
-            add_beam_between(bm_dark, (x_right, -2.15, z), (x_left, -2.15, z), 0.58, 0.72)
-        else:
-            add_beam_between(bm_dark, (x_right, -2.15, z), (x_left, -2.15, z), 0.58, 0.72)
 
     # Lateral X-bracing between adjacent panels along upper chord (and lower rib where high)
     for i in range(n_panels):
@@ -227,69 +329,16 @@ def build_hell_gate_bridge(out_path: Path):
             add_beam_between(bm_red, (x_right, yla, za), (x_left, ylb, zb), 0.36, 0.36)
             add_beam_between(bm_red, (x_left, yla, za), (x_right, ylb, zb), 0.36, 0.36)
 
-    # 2. Twin Monumental Henry Hornbostel Neoclassical Granite Anchorage Towers at z = +/-163.5 m
-    # Tracks pass through a 14.0 m wide x 18.0 m tall arched portal centered at XM = -2.10!
-    for sign in (-1.0, 1.0):
-        zt = sign * 163.5
-        tw_half_z = 8.5
-        # Massive submerged granite base below deck (solid across full width, y = -28..-2.2 m)
-        box(bm_granite, x_right - 7.8, x_left + 7.8, -28.0, -14.0, zt - tw_half_z - 1.4, zt + tw_half_z + 1.4)
-        box(bm_granite, x_right - 6.8, x_left + 6.8, -14.0, -2.2, zt - tw_half_z - 0.6, zt + tw_half_z + 0.6)
-        # Rusticated granite belt cornice at water/plinth line & deck line
-        box(bm_trim, x_right - 7.2, x_left + 7.2, -14.4, -13.4, zt - tw_half_z - 1.0, zt + tw_half_z + 1.0)
-        box(bm_trim, x_right - 7.1, x_left + 7.1, -2.6, -1.6, zt - tw_half_z - 0.9, zt + tw_half_z + 0.9)
-
-        # Monumental twin pylons flanking the tracks (x_left+0.2..x_left+6.8 and x_right-6.8..x_right-0.2)
-        # Rising from deck (-2.2 m) up to +43.5 m, bridged overhead by a massive arched granite portal lintel (y = 14..43.5 m)
-        add_arched_portal_wall(
-            bm_granite,
-            x_right - 6.5, x_left + 6.5,
-            z_center=zt, half_z=tw_half_z,
-            y_bot=-2.2, y_spring=13.5, y_top=43.0,
-            arch_r=7.0, segs=12,
-        )
-        # Projecting corner pilasters & vertical architectural recesses on both tower faces
-        for sx in (x_right - 6.9, x_left + 5.1):
-            box(bm_trim, sx, sx + 1.8, -2.2, 43.2, zt - tw_half_z - 0.55, zt - tw_half_z + 1.2)
-            box(bm_trim, sx, sx + 1.8, -2.2, 43.2, zt + tw_half_z - 1.2, zt + tw_half_z + 0.55)
-        # Sculpted Hornbostel neoclassical recessed blind-arch gallery panels & rusticated stone bands on both outer flanks (+/-X)
-        for side_x, out_dir in ((x_left + 6.5, 1.0), (x_right - 6.5, -1.0)):
-            xa, xb = (side_x - 0.15, side_x + 0.55) if out_dir > 0 else (side_x - 0.55, side_x + 0.15)
-            # Three vertical fluted stone piers framing twin tall recessed gallery bays on each side wall
-            for zp_off in (-5.6, 0.0, 5.6):
-                box(bm_trim, xa, xb, -1.6, 42.2, zt + zp_off - 1.15, zt + zp_off + 1.15)
-            # Dark recessed tall arched gallery windows inside the side bays (y = 6..24 m and 31..39 m)
-            wx0, wx1 = (side_x - 0.05, side_x + 0.14) if out_dir > 0 else (side_x - 0.14, side_x + 0.05)
-            for wb_off in (-2.8, 2.8):
-                box(bm_dark, wx0, wx1, 6.5, 24.5, zt + wb_off - 1.35, zt + wb_off + 1.35)
-                box(bm_dark, wx0, wx1, 31.0, 39.2, zt + wb_off - 1.35, zt + wb_off + 1.35)
-                # Horizontal dressed-stone window sills & lintel bands
-                box(bm_trim, xa, xb, 5.6, 6.5, zt + wb_off - 1.65, zt + wb_off + 1.65)
-                box(bm_trim, xa, xb, 24.5, 25.4, zt + wb_off - 1.65, zt + wb_off + 1.65)
-                box(bm_trim, xa, xb, 30.2, 31.0, zt + wb_off - 1.65, zt + wb_off + 1.65)
-                box(bm_trim, xa, xb, 39.2, 40.0, zt + wb_off - 1.65, zt + wb_off + 1.65)
-            # Horizontal rusticated ashlar stringcourse bands across the lower plinth
-            for yr in (-10.0, -6.2, 13.5, 19.0):
-                box(bm_trim, xa, xb, yr, yr + 0.65, zt - tw_half_z - 0.3, zt + tw_half_z + 0.3)
-        # Classical projecting mid-cornice & monumental stepped granite roof cornice + attic parapet
-        box(bm_trim, x_right - 7.1, x_left + 7.1, 27.5, 29.0, zt - tw_half_z - 0.8, zt + tw_half_z + 0.8)
-        box(bm_trim, x_right - 7.4, x_left + 7.4, 42.2, 44.2, zt - tw_half_z - 1.1, zt + tw_half_z + 1.1)
-        box(bm_granite, x_right - 6.2, x_left + 6.2, 44.2, 48.2, zt - tw_half_z + 0.4, zt + tw_half_z - 0.4)
-        box(bm_trim, x_right - 6.6, x_left + 6.6, 48.0, 49.0, zt - tw_half_z + 0.1, zt + tw_half_z - 0.1)
-
-    # 3. Approach Concrete/Granite Viaduct Spans beyond the Towers ([-230..-172] & [+172..+230])
-    for sign in (-1.0, 1.0):
-        z_start = sign * 172.0
-        z_end = sign * 230.0
-        za, zb = sorted((z_start, z_end))
-        # Approach parapet walls & heavy deck-girder viaduct edge fascia
-        for xs in (x_left + 0.25, x_right - 0.25):
-            seg_box(bm_granite, xs - 0.45, xs + 0.45, -3.2, 1.15, za, zb, step=7.5)
-            seg_box(bm_trim, xs - 0.58, xs + 0.58, 1.05, 1.32, za, zb, step=7.5)
-        # Concrete viaduct bents / arched piers every 24 m plunging deep to y = -28 m
-        for zp in (sign * 194.0, sign * 218.0):
-            box(bm_granite, x_right - 1.6, x_left + 1.6, -28.0, -2.35, zp - 2.4, zp + 2.4)
-            box(bm_trim, x_right - 2.0, x_left + 2.0, -3.1, -2.25, zp - 2.8, zp + 2.8)
+    # 2. Hornbostel towers and braced deck approaches.
+    for sign in (-1, 1):
+        hell_gate_tower(bm_granite, bm_trim, bm_dark, sign * tower_z, tower_depth)
+        for dz in (194.0, 218.0):
+            z = sign * dz
+            box(bm_granite, x_right - 1.6, x_left + 1.6, -28.0, -2.35, z - 2.4, z + 2.4)
+            box(bm_trim, x_right - 2.0, x_left + 2.0, -3.1, -2.25, z - 2.8, z + 2.8)
+        for i in range(6):
+            z = sign * (tower_end + (i + 0.5) * (z_max - tower_end) / 6)
+            floor_beam(z)
 
     finish_bm_mesh("HellGate_RedArchSteel", bm_red, mat_red, root, uv_scale=1.0)
     finish_bm_mesh("HellGate_DarkSteel", bm_dark, mat_dark, root, uv_scale=1.0)

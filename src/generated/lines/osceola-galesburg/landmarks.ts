@@ -33,6 +33,7 @@ export const LANDMARKS: readonly LegLandmark[] = [
     lateralM: 0,
     yawDeg: 0,
     anchor: 'rail',
+    followTrack: true,
     excludeAlongHalfM: 132,
     excludeSideHalfM: 20,
     url: burlingtonLiftUrl

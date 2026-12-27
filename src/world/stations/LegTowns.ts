@@ -201,7 +201,7 @@ const DECK_SIDE_M = 2
 let landmarkLoaderPromise: Promise<import('three/addons/loaders/GLTFLoader.js').GLTFLoader> | null = null
 const landmarkTemplates = new Map<string, Promise<THREE.Group>>()
 
-function curveLandmarkAlongSpline(
+export function curveLandmarkAlongSpline(
   inst: THREE.Group,
   spline: StationSplineLike,
   anchorS: number,
@@ -210,11 +210,11 @@ function curveLandmarkAlongSpline(
   inst.updateMatrixWorld(true)
   const sampleCache = new Map<number, ReturnType<StationSplineLike['sampleLocal']>>()
   const sampleAt = (vz: number) => {
-    const key = Math.round(vz * 4)
-    let s = sampleCache.get(key)
+    // Cache repeated glTF cross sections exactly. Rounding to 25 cm collapses thin posts and lacing.
+    let s = sampleCache.get(vz)
     if (!s) {
       s = spline.sampleLocal(anchorS + vz)
-      sampleCache.set(key, s)
+      sampleCache.set(vz, s)
     }
     return s
   }
