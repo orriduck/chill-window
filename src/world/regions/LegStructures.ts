@@ -27,6 +27,17 @@ const legRange = (l: SurveyedLine, [a, b]: readonly [number, number]): [number, 
 export function legStructures(leg: GlobalLegSpec): LegStructure[] {
   const l = surveyedLeg(leg)
   if (!l) {
+    if (leg.segments.length > 0) {
+      const out: LegStructure[] = []
+      for (const seg of leg.segments) {
+        if (seg.kind === 'viaduct' || seg.kind === 'bridge') {
+          out.push({ kind: 'bridge', startM: seg.startM, endM: seg.endM })
+        } else if (seg.kind === 'tunnel' || seg.kind === 'subsea') {
+          out.push({ kind: 'tunnel', startM: seg.startM, endM: seg.endM })
+        }
+      }
+      return out
+    }
     const [v0, v1] = leg.viaductRangeInLeg, tunnel = leg.tunnelRangeInLeg
     return [{ kind: 'bridge', startM: v0, endM: v1 }, ...(tunnel ? [{ kind: 'tunnel' as const, startM: tunnel[0], endM: tunnel[1] }] : [])]
   }
@@ -55,6 +66,18 @@ export function bridgesWithoutOpening(leg: GlobalLegSpec): [number, number][] {
 /** The longest mapped bridge of a surveyed leg, or the bridge of the formula. */
 export function mainBridge(leg: GlobalLegSpec): [number, number] {
   const l = surveyedLeg(leg)
-  if (!l?.profile?.bridges.length) return leg.viaductRangeInLeg
+  if (!l?.profile?.bridges.length) {
+    if (leg.segments.length > 0) {
+      let best: [number, number] | null = null
+      for (const seg of leg.segments) {
+        if (seg.kind !== 'viaduct' && seg.kind !== 'bridge') continue
+        if (!best || seg.endM - seg.startM > best[1] - best[0]) {
+          best = [seg.startM, seg.endM]
+        }
+      }
+      if (best) return best
+    }
+    return leg.viaductRangeInLeg
+  }
   return legRange(l, l.profile.bridges.reduce((best, b) => (b[1] - b[0] > best[1] - best[0] ? b : best)))
 }

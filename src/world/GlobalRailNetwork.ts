@@ -27,8 +27,28 @@ export const ISLAND_PLATFORM_TRACK2_LAT_M = 8.76
 
 export type StationTier = 'halt' | 'regional' | 'hub'
 export type LegKind = 'real-osm' | 'subsea-tunnel' | 'wilderness-overland'
+export type LegSegmentKind = 'rail' | 'viaduct' | 'tunnel' | 'bridge' | 'subsea'
 export type TunnelStyle = 'mountain' | 'subsea'
 export type SettlementScale = 'village' | 'town' | 'city' | 'arctic-hub'
+
+export interface LegSegmentSpec {
+  kind: LegSegmentKind
+  startM: number
+  endM: number
+  elevationHintM?: number
+  bathymetryDepthM?: number
+  subseaBoreKm?: number
+  gorgeCarve: boolean
+}
+
+export interface CompactLegSegmentInput {
+  kind: LegSegmentKind
+  share: number
+  elevationHintM?: number
+  bathymetryDepthM?: number
+  subseaBoreKm?: number
+  gorgeCarve?: boolean
+}
 
 export type StationStyle =
   | 'swiss-gleishalle'
@@ -135,6 +155,7 @@ export interface GlobalStationSpec {
   viaductRangeInLeg: [number, number]
   tunnelRangeInLeg: [number, number] | null
   tunnelStyle: TunnelStyle | null
+  segments: readonly LegSegmentSpec[]
   snowShedRangeInLeg: [number, number] | null
   levelCrossingLocalS: number | null
   landformAffinity: LandformWeights
@@ -166,6 +187,7 @@ export interface GlobalLegSpec {
   viaductRangeInLeg: [number, number]
   tunnelRangeInLeg: [number, number] | null
   tunnelStyle: TunnelStyle | null
+  segments: readonly LegSegmentSpec[]
   snowShedRangeInLeg: [number, number] | null
   levelCrossingLocalS: number | null
 }
@@ -177,9 +199,9 @@ export interface GlobalLegSpec {
  */
 export function getStationPlatformSide(stationIndex1Based: number): 1 | -1 {
   const safe = (Math.max(1, Math.floor(stationIndex1Based)) - 1) % COMPACT_STATIONS.length + 1
-  // Brunswick and Moncton both board on the right. Keep the surveyed
-  // platform sides of the remaining Atlantic and European stations fixed.
-  return (safe > BRUNSWICK_INDEX ? safe - 1 : safe) % 2 === 1 ? 1 : -1
+  // Keep the surveyed platform sides of Nuuk through Basel SBB fixed as
+  // North Atlantic corridor stops change ahead of Nuuk.
+  return (safe >= NUUK_INDEX ? safe + NUUK_PARITY_SHIFT : safe) % 2 === 1 ? 1 : -1
 }
 
 const EARTH_MEAN_RADIUS_KM = 6371.0088
@@ -1047,6 +1069,8 @@ interface CompactStationRow {
   anchor?: boolean
   /** Inbound leg kind (defaults to `'real-osm'`). */
   inKind?: LegKind
+  /** Optional ordered engineering segments for the inbound leg (`[0, lengthM]`). */
+  inSegments?: readonly CompactLegSegmentInput[]
   /** Inbound special link label (e.g. `'Bering Strait Subsea Tunnel'`). */
   specialLink?: string
   hasPier?: boolean
@@ -1266,13 +1290,55 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
   { id: 'portland-me', operator: 'Amtrak Downeaster', trunk: 'Downeaster', name: 'Portland (ME)', country: 'USA', lat: 43.6533124, lon: -70.2913568, tz: -5, iana: 'America/New_York', elevM: 12, profile: 'maritime-atlantic', tier: 'regional', hasPier: true },
   { id: 'freeport', operator: 'Amtrak Downeaster', trunk: 'Downeaster', name: 'Freeport', country: 'USA', lat: 43.8551113, lon: -70.1021295, tz: -5, iana: 'America/New_York', elevM: 39.4, profile: 'maritime-atlantic', tier: 'regional' },
   { id: 'brunswick', operator: 'Amtrak Downeaster', trunk: 'Downeaster', name: 'Brunswick', country: 'USA', lat: 43.9116329, lon: -69.9653832, tz: -5, iana: 'America/New_York', elevM: 19.8, profile: 'maritime-atlantic', tier: 'regional' },
-  { id: 'moncton', name: 'Moncton', country: 'Canada', lat: 46.09, lon: -64.78, tz: -4, iana: 'America/Halifax', elevM: 15, profile: 'maritime-atlantic', tier: 'regional' },
-  { id: 'halifax', name: 'Halifax', country: 'Canada', lat: 44.64, lon: -63.57, tz: -4, iana: 'America/Halifax', elevM: 14, profile: 'maritime-atlantic', tier: 'regional', hasPier: true },
-  { id: 'sydney-ns', name: 'Sydney (NS)', country: 'Canada', lat: 46.14, lon: -60.19, tz: -4, iana: 'America/Halifax', elevM: 12, profile: 'maritime-atlantic', tier: 'regional', hasPier: true },
-  { id: 'port-aux-basques', name: 'Port aux Basques', country: 'Canada', lat: 47.57, lon: -59.14, tz: -3.5, iana: 'America/St_Johns', elevM: 10, profile: 'maritime-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Cabot Strait Subsea Tunnel', hasPier: true },
-  { id: 'deer-lake', name: 'Deer Lake', country: 'Canada', lat: 49.17, lon: -57.43, tz: -3.5, iana: 'America/St_Johns', elevM: 22, profile: 'maritime-atlantic', tier: 'regional' },
-  { id: 'gander', name: 'Gander', country: 'Canada', lat: 48.95, lon: -54.61, tz: -3.5, iana: 'America/St_Johns', elevM: 142, profile: 'maritime-atlantic', tier: 'regional' },
-  { id: 'st-johns', name: "St. John's", country: 'Canada', lat: 47.56, lon: -52.71, tz: -3.5, iana: 'America/St_Johns', elevM: 18, profile: 'maritime-atlantic', tier: 'regional', hasPier: true },
+  {
+    id: 'waterville-me',
+    name: 'Waterville',
+    country: 'USA',
+    lat: 44.552,
+    lon: -69.6317,
+    tz: -5,
+    iana: 'America/New_York',
+    elevM: 34,
+    profile: 'maritime-atlantic',
+    tier: 'regional',
+    inSegments: [
+      { kind: 'rail', share: 0.92, elevationHintM: 45 },
+      { kind: 'bridge', share: 0.08, elevationHintM: 30 }
+    ]
+  },
+  {
+    id: 'jackman-me',
+    name: 'Jackman',
+    country: 'USA',
+    lat: 45.6275,
+    lon: -70.2564,
+    tz: -5,
+    iana: 'America/New_York',
+    elevM: 365,
+    profile: 'maritime-atlantic',
+    tier: 'halt',
+    inSegments: [
+      { kind: 'rail', share: 0.65, elevationHintM: 210 },
+      { kind: 'tunnel', share: 0.25, elevationHintM: 365 },
+      { kind: 'viaduct', share: 0.1, elevationHintM: 280 }
+    ]
+  },
+  {
+    id: 'saint-georges-qc',
+    name: 'Saint-Georges',
+    country: 'Canada',
+    lat: 46.1208,
+    lon: -70.6697,
+    tz: -5,
+    iana: 'America/Toronto',
+    elevM: 195,
+    profile: 'maritime-atlantic',
+    tier: 'regional',
+    inSegments: [
+      { kind: 'tunnel', share: 0.2, elevationHintM: 340 },
+      { kind: 'rail', share: 0.8, elevationHintM: 220 }
+    ]
+  },
   { id: 'nuuk-greenland', name: 'Nuuk (Greenland)', country: 'Greenland', lat: 64.18, lon: -51.72, tz: -2, iana: 'America/Nuuk', elevM: 24, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Labrador–Greenland Subsea Tunnel', hasPier: true },
   { id: 'tasiilaq', name: 'Tasiilaq', country: 'Greenland', lat: 65.61, lon: -37.64, tz: -2, iana: 'America/Nuuk', elevM: 18, profile: 'north-atlantic', tier: 'halt', style: 'alpine-halt', inKind: 'wilderness-overland' },
   { id: 'reykjavik', name: 'Reykjavík', country: 'Iceland', lat: 64.15, lon: -21.94, tz: 0, iana: 'Atlantic/Reykjavik', elevM: 14, profile: 'north-atlantic', tier: 'regional', inKind: 'subsea-tunnel', specialLink: 'Denmark Strait Subsea Tunnel', hasPier: true },
@@ -1294,7 +1360,8 @@ const COMPACT_STATIONS: readonly CompactStationRow[] = [
   { id: 'dijon-ville', name: 'Dijon-Ville', country: 'France', lat: 47.32, lon: 5.03, tz: 1, iana: 'Europe/Paris', elevM: 247, profile: 'eurostar-france', tier: 'regional' },
   { id: 'basel-sbb', name: 'Basel SBB', country: 'Switzerland', lat: 47.55, lon: 7.59, tz: 1, iana: 'Europe/Zurich', elevM: 277, profile: 'swiss-alps', tier: 'hub' }
 ] as const
-const BRUNSWICK_INDEX = COMPACT_STATIONS.findIndex(row => row.id === 'brunswick') + 1
+const NUUK_INDEX = COMPACT_STATIONS.findIndex(row => row.id === 'nuuk-greenland') + 1
+const NUUK_PARITY_SHIFT = NUUK_INDEX % 2 === 1 ? 0 : 1
 
 const NON_ASCII_RE = /[^\x00-\x7F]/
 
@@ -1306,20 +1373,201 @@ function formatSignTitle(name: string, localName: string): string {
   return upper
 }
 
+/**
+ * Partition `[0, lengthM]` into ordered engineering segments, keeping every non-`'rail'`
+ * structure inside `[safePad, lengthM - safePad]` and honoring `subseaBoreKm * 1000` for `'subsea'`.
+ */
+export function buildLegSegmentsFromSpec(
+  lengthM: number,
+  inSegments: readonly CompactLegSegmentInput[]
+): readonly LegSegmentSpec[] {
+  const safePad = Math.min(5200, Math.round(lengthM * 0.14))
+  const interiorStart = safePad
+  const interiorEnd = Math.max(interiorStart, lengthM - safePad)
+  const interiorLen = interiorEnd - interiorStart
+
+  const fixedLengths: (number | null)[] = inSegments.map((seg) =>
+    seg.kind === 'subsea' && seg.subseaBoreKm !== undefined && seg.subseaBoreKm > 0
+      ? Math.round(seg.subseaBoreKm * 1000)
+      : null
+  )
+  const totalFixedRaw = fixedLengths.reduce<number>((acc, len) => acc + (len ?? 0), 0)
+  const fixedScale = totalFixedRaw > interiorLen && totalFixedRaw > 0 ? interiorLen / totalFixedRaw : 1
+  const resolvedFixed = fixedLengths.map((len) => (len !== null ? Math.round(len * fixedScale) : null))
+  const totalFixed = resolvedFixed.reduce<number>((acc, len) => acc + (len ?? 0), 0)
+  const remainingInterior = Math.max(0, interiorLen - totalFixed)
+  const flexShareSum = inSegments.reduce(
+    (acc, seg, idx) => (resolvedFixed[idx] === null ? acc + Math.max(0, seg.share) : acc),
+    0
+  )
+  const lastFlexIdx = inSegments.reduce((last, _seg, idx) => (resolvedFixed[idx] === null ? idx : last), -1)
+
+  const raw: LegSegmentSpec[] = []
+  if (interiorStart > 0) {
+    raw.push({ kind: 'rail', startM: 0, endM: interiorStart, gorgeCarve: false })
+  }
+
+  let flexUsed = 0
+  let cursor = interiorStart
+  for (let i = 0; i < inSegments.length; i++) {
+    const seg = inSegments[i]
+    let span: number
+    if (resolvedFixed[i] !== null) {
+      span = Math.min(interiorEnd - cursor, resolvedFixed[i]!)
+    } else if (i === lastFlexIdx) {
+      span = Math.min(interiorEnd - cursor, Math.max(0, remainingInterior - flexUsed))
+    } else {
+      span = flexShareSum > 0
+        ? Math.min(interiorEnd - cursor, Math.round((Math.max(0, seg.share) / flexShareSum) * remainingInterior))
+        : 0
+      flexUsed += span
+    }
+    const startM = cursor
+    const endM = cursor + Math.max(0, span)
+    cursor = endM
+    if (endM <= startM) continue
+    raw.push({
+      kind: seg.kind,
+      startM,
+      endM,
+      gorgeCarve: seg.gorgeCarve ?? (seg.kind === 'bridge'),
+      ...(seg.elevationHintM !== undefined ? { elevationHintM: seg.elevationHintM } : {}),
+      ...(seg.bathymetryDepthM !== undefined ? { bathymetryDepthM: seg.bathymetryDepthM } : {}),
+      ...(seg.subseaBoreKm !== undefined ? { subseaBoreKm: seg.subseaBoreKm } : {})
+    })
+  }
+
+  if (cursor < lengthM) {
+    raw.push({ kind: 'rail', startM: cursor, endM: lengthM, gorgeCarve: false })
+  }
+
+  const merged: LegSegmentSpec[] = []
+  for (const seg of raw) {
+    const prev = merged[merged.length - 1]
+    if (
+      prev &&
+      prev.kind === 'rail' &&
+      seg.kind === 'rail' &&
+      prev.gorgeCarve === seg.gorgeCarve &&
+      (prev.elevationHintM === undefined || seg.elevationHintM === undefined || prev.elevationHintM === seg.elevationHintM)
+    ) {
+      merged[merged.length - 1] = {
+        ...prev,
+        ...(seg.elevationHintM !== undefined ? { elevationHintM: seg.elevationHintM } : {}),
+        endM: seg.endM
+      }
+    } else {
+      merged.push(seg)
+    }
+  }
+  return merged
+}
+
+function synthesizeLegacySegments(
+  lengthM: number,
+  viaductRangeInLeg: [number, number],
+  tunnelRangeInLeg: [number, number] | null,
+  tunnelStyle: TunnelStyle | null
+): readonly LegSegmentSpec[] {
+  const structures: LegSegmentSpec[] = []
+  const [v0, v1] = viaductRangeInLeg
+  if (v0 < v1 && v0 >= 0 && v0 < lengthM) {
+    structures.push({
+      kind: 'bridge',
+      startM: v0,
+      endM: Math.min(v1, lengthM),
+      gorgeCarve: true
+    })
+  }
+  if (tunnelRangeInLeg && tunnelRangeInLeg[0] < tunnelRangeInLeg[1]) {
+    const t0 = Math.max(0, tunnelRangeInLeg[0])
+    const t1 = Math.min(lengthM, tunnelRangeInLeg[1])
+    if (t1 > t0) {
+      structures.push({
+        kind: tunnelStyle === 'subsea' ? 'subsea' : 'tunnel',
+        startM: t0,
+        endM: t1,
+        gorgeCarve: false
+      })
+    }
+  }
+  structures.sort((a, b) => a.startM - b.startM)
+
+  const segments: LegSegmentSpec[] = []
+  let cursor = 0
+  for (const st of structures) {
+    if (st.startM > cursor) {
+      segments.push({ kind: 'rail', startM: cursor, endM: st.startM, gorgeCarve: false })
+    }
+    const clampedStart = Math.max(cursor, st.startM)
+    if (st.endM > clampedStart) {
+      segments.push({ ...st, startM: clampedStart })
+      cursor = st.endM
+    }
+  }
+  if (cursor < lengthM) {
+    segments.push({ kind: 'rail', startM: cursor, endM: lengthM, gorgeCarve: false })
+  }
+  return segments
+}
+
 function buildLegStructures(
   lengthM: number,
   legKind: LegKind,
   profile: CorridorProfile,
-  toIsReversal: boolean
+  toIsReversal: boolean,
+  inSegments?: readonly CompactLegSegmentInput[]
 ): {
   viaductRangeInLeg: [number, number]
   tunnelRangeInLeg: [number, number] | null
   tunnelStyle: TunnelStyle | null
+  segments: readonly LegSegmentSpec[]
   snowShedRangeInLeg: [number, number] | null
   levelCrossingLocalS: number | null
 } {
   // Keep every structure strictly clear of station yards & approach ramps (>= 5,000 m from ends)
   const safePad = Math.min(5200, Math.round(lengthM * 0.14))
+
+  if (inSegments && inSegments.length > 0) {
+    const segments = buildLegSegmentsFromSpec(lengthM, inSegments)
+    let bestBridge: [number, number] | null = null
+    let bestTunnel: [number, number] | null = null
+    let hasSubsea = false
+    let hasTunnel = false
+    for (const seg of segments) {
+      if (seg.kind === 'viaduct' || seg.kind === 'bridge') {
+        if (!bestBridge || seg.endM - seg.startM > bestBridge[1] - bestBridge[0]) {
+          bestBridge = [seg.startM, seg.endM]
+        }
+      } else if (seg.kind === 'subsea' || seg.kind === 'tunnel') {
+        if (seg.kind === 'subsea') hasSubsea = true
+        else hasTunnel = true
+        if (!bestTunnel || seg.endM - seg.startM > bestTunnel[1] - bestTunnel[0]) {
+          bestTunnel = [seg.startM, seg.endM]
+        }
+      }
+    }
+    const viaductRangeInLeg: [number, number] = bestBridge ?? [lengthM + 2000, lengthM + 2000]
+    const tunnelRangeInLeg = bestTunnel
+    const tunnelStyle: TunnelStyle | null = hasSubsea ? 'subsea' : hasTunnel ? 'mountain' : null
+    const snowShedRangeInLeg: [number, number] | null =
+      profile.snowShed && tunnelRangeInLeg && tunnelRangeInLeg[1] + 3600 < lengthM - safePad
+        ? [tunnelRangeInLeg[1] + 2200, tunnelRangeInLeg[1] + 2520]
+        : null
+    const levelCrossingLocalS =
+      legKind === 'real-osm' && !profile.mountainTunnel && !toIsReversal && lengthM >= 16000
+        ? Math.round(lengthM - 2220)
+        : null
+    return {
+      viaductRangeInLeg,
+      tunnelRangeInLeg,
+      tunnelStyle,
+      segments,
+      snowShedRangeInLeg,
+      levelCrossingLocalS
+    }
+  }
+
   const vStart = Math.max(safePad, Math.round(lengthM * 0.28))
   const vLen = Math.min(820, Math.max(460, Math.round(lengthM * 0.006)))
   const viaductRangeInLeg: [number, number] = [vStart, vStart + vLen]
@@ -1358,6 +1606,7 @@ function buildLegStructures(
     viaductRangeInLeg,
     tunnelRangeInLeg,
     tunnelStyle,
+    segments: synthesizeLegacySegments(lengthM, viaductRangeInLeg, tunnelRangeInLeg, tunnelStyle),
     snowShedRangeInLeg,
     levelCrossingLocalS
   }
@@ -1399,10 +1648,10 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
           : toProfile.sinuosity
 
     const rawKm = haversineDistanceKm(fromRow.lat, fromRow.lon, toRow.lat, toRow.lon)
-    // Keep the existing scenery origin at Portland and Moncton. These two
+    // Keep the existing scenery origin at Portland and Nuuk. These two
     // controls also keep saved journeys and terrain seeds past Maine fixed.
     const sceneryM = fromRow.id === 'boston-south' ? 176435
-      : toRow.id === 'moncton' ? 36_461_986 - sceneryStartS
+      : toRow.id === 'nuuk-greenland' ? Math.max(12_000, 39_859_424 - sceneryStartS)
       : Math.max(12_000, Math.round(rawKm * sinuosity * 1000))
     const legM = measuredLegM(fromRow.id, toRow.id)
     const lengthM = legM === null ? sceneryM : sceneryM + Math.round((legM - sceneryM) / LEG_GRID_M) * LEG_GRID_M
@@ -1411,10 +1660,10 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
     cumulativeDistancesM[i + 1] = endS
 
     const toIsReversal = Boolean(toRow.reversal ?? toRow.terminus)
-    const generic = buildLegStructures(lengthM, legKind, toProfile, toIsReversal)
+    const generic = buildLegStructures(lengthM, legKind, toProfile, toIsReversal, toRow.inSegments)
     // A surveyed or measured line brings its own tunnels, bridges and crossings; never inject procedural crossings or generic viaducts.
     const structs = hasDepartureProfile(fromRow.id)
-      ? { ...generic, viaductRangeInLeg: [lengthM + 2_000, lengthM + 2_000] as [number, number], tunnelRangeInLeg: null, tunnelStyle: null, snowShedRangeInLeg: null, levelCrossingLocalS: null }
+      ? { ...generic, viaductRangeInLeg: [lengthM + 2_000, lengthM + 2_000] as [number, number], tunnelRangeInLeg: null, tunnelStyle: null, segments: [] as readonly LegSegmentSpec[], snowShedRangeInLeg: null, levelCrossingLocalS: null }
       : legM !== null
         ? { ...generic, levelCrossingLocalS: null }
         : generic
@@ -1512,6 +1761,7 @@ function buildGlobalNetwork(): BuiltGlobalNetwork {
       viaductRangeInLeg: outboundLeg.viaductRangeInLeg,
       tunnelRangeInLeg: outboundLeg.tunnelRangeInLeg,
       tunnelStyle: inboundLeg.tunnelStyle,
+      segments: outboundLeg.segments,
       snowShedRangeInLeg: outboundLeg.snowShedRangeInLeg,
       levelCrossingLocalS: outboundLeg.levelCrossingLocalS,
       landformAffinity: profile.landformAffinity,
@@ -1915,11 +2165,24 @@ export function sampleGlobalLocation(s: number): GlobalLocationSample {
 
   const [v0, v1] = leg.viaductRangeInLeg
   const isMegaBridge = leg.isMegaBridgeLeg && localS >= v0 - 20 && localS <= v1 + 20
-  const isTunnelZone = Boolean(
+  let isTunnelZone = false
+  let activeTunnelStyle: TunnelStyle | null = null
+  if (leg.segments.length > 0) {
+    for (const seg of leg.segments) {
+      if ((seg.kind === 'tunnel' || seg.kind === 'subsea') && localS >= seg.startM - 12 && localS <= seg.endM + 12) {
+        isTunnelZone = true
+        activeTunnelStyle = seg.kind === 'subsea' ? 'subsea' : 'mountain'
+        if (activeTunnelStyle === 'subsea') break
+      }
+    }
+  } else if (
     leg.tunnelRangeInLeg &&
-      localS >= leg.tunnelRangeInLeg[0] - 12 &&
-      localS <= leg.tunnelRangeInLeg[1] + 12
-  )
+    localS >= leg.tunnelRangeInLeg[0] - 12 &&
+    localS <= leg.tunnelRangeInLeg[1] + 12
+  ) {
+    isTunnelZone = true
+    activeTunnelStyle = leg.tunnelStyle
+  }
 
   return {
     s,
@@ -1945,7 +2208,7 @@ export function sampleGlobalLocation(s: number): GlobalLocationSample {
     elevationM: lerp(prevStation.elevationM, nextStation.elevationM, legProgress),
     isMegaBridge,
     isTunnelZone,
-    tunnelStyle: isTunnelZone ? leg.tunnelStyle : null,
+    tunnelStyle: isTunnelZone ? activeTunnelStyle : null,
     legTunnelStyle: leg.tunnelStyle,
     stationTier: nearestStation.stationTier,
     settlementScale: nearestStation.settlementScale

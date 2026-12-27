@@ -187,6 +187,16 @@ export function computeStationFactor(s: number): number {
 
 export function computeViaductFactor(s: number): number {
   const { leg, localS } = getLegAtDistance(s)
+  if (leg.segments.length > 0) {
+    let best = 0
+    for (const seg of leg.segments) {
+      if (seg.kind !== 'viaduct' && seg.kind !== 'bridge') continue
+      const enter = smootherstep(seg.startM - 35, seg.startM + 25, localS)
+      const exit = 1.0 - smootherstep(seg.endM - 25, seg.endM + 35, localS)
+      best = Math.max(best, enter * exit)
+    }
+    return best
+  }
   const [vStart, vEnd] = leg.viaductRangeInLeg
   const enter = smootherstep(vStart - 35, vStart + 25, localS)
   const exit = 1.0 - smootherstep(vEnd - 25, vEnd + 35, localS)
@@ -198,8 +208,18 @@ export function computeViaductFactor(s: number): number {
  */
 function computeViaductElevationRamp(s: number): number {
   const { leg, localS } = getLegAtDistance(s)
-  const [vStart, vEnd] = leg.viaductRangeInLeg
   const rampM = leg.isMegaBridgeLeg ? 920 : 740
+  if (leg.segments.length > 0) {
+    let best = 0
+    for (const seg of leg.segments) {
+      if (seg.kind !== 'viaduct' && seg.kind !== 'bridge') continue
+      const enter = smootherstep(seg.startM - rampM, seg.startM + 40, localS)
+      const exit = 1.0 - smootherstep(seg.endM - 40, seg.endM + rampM, localS)
+      best = Math.max(best, enter * exit)
+    }
+    return best
+  }
+  const [vStart, vEnd] = leg.viaductRangeInLeg
   const enter = smootherstep(vStart - rampM, vStart + 40, localS)
   const exit = 1.0 - smootherstep(vEnd - 40, vEnd + rampM, localS)
   return enter * exit
@@ -289,6 +309,16 @@ export function isSurveyedCorridor(s: number): boolean {
 
 function legTunnelFactor(s: number): number {
   const { leg, localS } = getLegAtDistance(s)
+  if (leg.segments.length > 0) {
+    let best = 0
+    for (const seg of leg.segments) {
+      if (seg.kind !== 'tunnel' && seg.kind !== 'subsea') continue
+      const enter = smootherstep(seg.startM - 20, seg.startM + 12, localS)
+      const exit = 1.0 - smootherstep(seg.endM - 12, seg.endM + 20, localS)
+      best = Math.max(best, enter * exit)
+    }
+    return best
+  }
   if (!leg.tunnelRangeInLeg) return 0
   const [tStart, tEnd] = leg.tunnelRangeInLeg
   const enter = smootherstep(tStart - 20, tStart + 12, localS)
@@ -301,13 +331,35 @@ function legTunnelFactor(s: number): number {
  * or `null` if the leg has no tunnel.
  */
 export function computeTunnelStyle(s: number): TunnelStyle | null {
-  const { leg } = getLegAtDistance(s)
+  const { leg, localS } = getLegAtDistance(s)
+  if (leg.segments.length > 0) {
+    let fallback: TunnelStyle | null = null
+    for (const seg of leg.segments) {
+      if (seg.kind !== 'tunnel' && seg.kind !== 'subsea') continue
+      const style: TunnelStyle = seg.kind === 'subsea' ? 'subsea' : 'mountain'
+      const rampM = style === 'subsea' ? 760 : 700
+      if (localS >= seg.startM - rampM && localS <= seg.endM + rampM) {
+        if (style === 'subsea') return 'subsea'
+        fallback = style
+      }
+    }
+    if (fallback) return fallback
+  }
   if (leg.tunnelRangeInLeg) return leg.tunnelStyle ?? 'mountain'
   return surveyedTunnelFactor(s) > 0 ? 'mountain' : null
 }
 
 function computeTunnelInnerMassif(s: number): number {
   const { leg, localS } = getLegAtDistance(s)
+  if (leg.segments.length > 0) {
+    let best = 0
+    for (const seg of leg.segments) {
+      if (seg.kind !== 'tunnel' && seg.kind !== 'subsea') continue
+      const f = smootherstep(seg.startM + 4, seg.startM + 68, localS) * (1.0 - smootherstep(seg.endM - 68, seg.endM - 4, localS))
+      best = Math.max(best, f)
+    }
+    return best
+  }
   if (!leg.tunnelRangeInLeg) {
     const at = isCityCover(s) ? null : surveyedLineAt(s)
     return at ? departureInnerMassif(at.l.profile!, surveyPast(at.l, at.past)) : 0
@@ -321,6 +373,16 @@ function computeTunnelInnerMassif(s: number): number {
  */
 function computeTunnelSoftGate(s: number): number {
   const { leg, localS } = getLegAtDistance(s)
+  if (leg.segments.length > 0) {
+    let best = 0
+    for (const seg of leg.segments) {
+      if (seg.kind !== 'tunnel' && seg.kind !== 'subsea') continue
+      const rampM = seg.kind === 'subsea' ? 760 : 700
+      const f = smootherstep(seg.startM - rampM, seg.startM + 40, localS) * (1.0 - smootherstep(seg.endM - 40, seg.endM + rampM, localS))
+      best = Math.max(best, f)
+    }
+    return best
+  }
   if (!leg.tunnelRangeInLeg) return 0
   const [tStart, tEnd] = leg.tunnelRangeInLeg
   const rampM = leg.tunnelStyle === 'subsea' ? 760 : 700
@@ -408,7 +470,7 @@ function evaluateBaseElevation(s: number): number {
   const viaductLift = viaductElevRamp * (leg.isMegaBridgeLeg ? 4.4 : biome.fjordWeight > 0.45 ? 3.2 : 2.4)
   // Smooth C2 coastal dive approach into pressurized subsea bored tunnels (grade <= 1.5%, floor >= +5.2m!)
   const subseaDive =
-    leg.tunnelStyle === 'subsea'
+    computeTunnelStyle(s) === 'subsea'
       ? tunnelSoft * Math.min(5.4, Math.max(0, baseElev - 5.2))
       : 0
   return baseElev + undulation + viaductLift - subseaDive
