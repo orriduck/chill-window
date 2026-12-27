@@ -15,7 +15,8 @@ import { HighwayFurnitureCollector } from './highwayFurniture'
 import { EuropeHighwayFurniture, SignAtlas } from './europeHighwayFurniture'
 import type { GradeSample } from './highwayGrade'
 import { accToGeometry, buildTownHouse, newAcc, type Acc, type TownLook } from './StationKitGeometry'
-import { matchUsUrbanSlot, obbsOverlap2D, type FootprintObb2D, type UsUrbanSlot } from './usUrbanMatch'
+import type { FootprintObb2D } from './usUrbanMatch'
+import type { UsTownLots } from './usTownLots'
 import { EU_YARD_REACH_M, EuHousePieces } from './euHousePieces'
 import { TOWN_LOOKS } from './townLooks'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
@@ -34,8 +35,6 @@ const LINE_LEAD_M = 8_100
 const CORNERS_WITHIN_M = 750
 /** Closer houses have a window row on each floor, and eaves and balconies where the region has them. */
 const DETAIL_WITHIN_M = 600
-/** Near-corridor band on US legs upgraded from generic boxes to GPU-instanced Blender urban buildings. */
-const US_URBAN_REACH_M = 220
 const BED_CLEAR_M = 13
 /** Where the line of the game bends otherwise than the map, a far house can come down beside another stretch of the line. It is left out this near to it. */
 const STRAY_WITHIN_M = 600
@@ -69,6 +68,7 @@ const OVER_RIVER_M = 1.5
 
 /** A line with houses. It is the same object for the whole ride. */
 export interface TownLine {
+  id?: string
   /** Starting station id, used to resolve country road markings & facade masonry rules when not overridden. */
   from?: string
   towns?: () => Promise<TownData>
@@ -550,6 +550,7 @@ interface TownTile {
   group: THREE.Group
   job: Generator<void, void, void> | null
   reveal: number
+  lots?: UsTownLots
   homes?: EuHousePieces
 }
 
@@ -558,6 +559,7 @@ export class LegTowns {
   readonly group = new THREE.Group()
   private readonly tiles = new Map<number, TownTile>()
   private readonly pendingTiles = new Map<number, TownTile>()
+  private usa?: typeof import('./usTownLots')
   private houses: TownHouse[] | null = null
   private roads: TownRoads | null = null
   private rivers: readonly River[] = []
@@ -696,6 +698,7 @@ export class LegTowns {
       if (!t.job) t.reveal = Math.min(1, t.reveal + dt / REVEAL_SECONDS)
       t.group.position.copy(t.anchor).sub(o)
       for (const m of t.group.children) m.userData.kitReveal = t.reveal
+      t.lots?.show(train.x - t.anchor.x, train.z - t.anchor.z)
       t.homes?.show(train.x - t.anchor.x, train.z - t.anchor.z)
     }
   }
@@ -714,10 +717,12 @@ export class LegTowns {
       line.roads?.(),
       line.loadCrossings?.() ?? Promise.resolve(line.crossings),
       (line.crossings || line.loadCrossings) && import('./legCrossings'),
-      line.landmarks?.()
+      line.landmarks?.(),
+      lineCountry(line) === 'USA' ? import('./usTownLots').catch(() => undefined) : undefined
     ]).then(
-      ([d, roads, crossingData, builder, landmarks]) => {
+      ([d, roads, crossingData, builder, landmarks, usa]) => {
         if (line !== this.line) return
+        this.usa = usa
         this.roads = roads ? decodeRoads(roads, toGame) : null
         this.crossings = line.crossings ? crossingsOf(line.crossings) : crossingData ? decodeCrossings(crossingData, toGame) : []
         this.mouths = mouthsOf(line.crossings)
@@ -749,6 +754,7 @@ export class LegTowns {
 
   private forget(keepHousesMask = false): void {
     if (this.houses && !keepHousesMask) setLegHouses(null, null, this.layer)
+    this.usa = undefined
     this.line = null
     this.houses = null
     this.roads = null
@@ -824,6 +830,7 @@ export class LegTowns {
   }
 
   private drop(k: number, t: TownTile): void {
+    t.lots?.dispose()
     t.homes?.dispose()
     for (const m of t.group.children) {
       if (m.userData.ownedLandmarkGeo) {
@@ -840,6 +847,7 @@ export class LegTowns {
   private dropPending(k: number): void {
     const pt = this.pendingTiles.get(k)
     if (!pt) return
+    pt.lots?.dispose()
     pt.homes?.dispose()
     for (const m of pt.group.children) {
       if (m.userData.ownedLandmarkGeo) {
@@ -892,7 +900,6 @@ export class LegTowns {
   private *build(tile: TownTile, k: number, baseS: number): Generator<void, void, void> {
     const houses = this.houses!, acc = newAcc(), { anchor } = tile, { looks, dryM = -Infinity } = this.line!, leg = (this.ownLeg() || null)?.leg
     const isUsa = lineCountry(this.line) === 'USA'
-    const usUrbanSlots: UsUrbanSlot[] = []
     const euHouses = this.roads?.exits !== undefined
     const startIdx = firstHouse(houses, k * TILE_M)
     let endIdx = startIdx
@@ -923,40 +930,18 @@ export class LegTowns {
       })
     }
 
-    const OB_CELL_M = 32
-    const obGrid = new Map<string, number[]>()
-    if (isUsa) {
-      for (let si = 0; si < standing.length; si++) {
-        const o = standing[si].obb
-        const r = Math.hypot(o.hu, o.hv) + 1.0
-        const x0 = Math.floor((o.x - r) / OB_CELL_M), x1 = Math.floor((o.x + r) / OB_CELL_M)
-        const z0 = Math.floor((o.z - r) / OB_CELL_M), z1 = Math.floor((o.z + r) / OB_CELL_M)
-        for (let gx = x0; gx <= x1; gx++) {
-          for (let gz = z0; gz <= z1; gz++) {
-            const key = `${gx},${gz}`
-            const list = obGrid.get(key)
-            if (list) list.push(si)
-            else obGrid.set(key, [si])
-          }
-        }
+    const pilot = this.usa?.hasHousing(this.line!.id)
+    const lots = this.usa && new this.usa.UsTownLots(tile.group, `LegUsUrban_${k}`, this.uDaylight, !pilot ? undefined : (x, z) => {
+      const wx = x + anchor.x, wz = z + anchor.z
+      return this.usa!.ground(this.surface, wx, wz, baseS + k * TILE_M, TILE_M, leg, BED_CLEAR_M, dryM, lakeY, anchor.y)
+    })
+    if (lots) {
+      for (const { obb } of standing) lots.grid.add(obb)
+      if (pilot && this.clearings) {
+        lots.boundaries(this.clearings, this.world(baseS), anchor, houses, firstHouse(houses, k * TILE_M - 150),
+          startIdx, endIdx, k * TILE_M, (k + 1) * TILE_M, h => placeHouse(this.spline, baseS, h), wingParents, this.landmarks)
+        yield
       }
-    }
-    const hasUrbanCollision = (si: number): boolean => {
-      const o = standing[si].obb
-      const r = Math.hypot(o.hu, o.hv) + 1.0
-      const x0 = Math.floor((o.x - r) / OB_CELL_M), x1 = Math.floor((o.x + r) / OB_CELL_M)
-      const z0 = Math.floor((o.z - r) / OB_CELL_M), z1 = Math.floor((o.z + r) / OB_CELL_M)
-      for (let gx = x0; gx <= x1; gx++) {
-        for (let gz = z0; gz <= z1; gz++) {
-          const list = obGrid.get(`${gx},${gz}`)
-          if (!list) continue
-          for (const oi of list) {
-            if (oi === si) continue
-            if (obbsOverlap2D(o, standing[oi].obb, 0.75)) return true
-          }
-        }
-      }
-      return false
     }
 
     const outlines = new HouseFootprints()
@@ -981,25 +966,9 @@ export class LegTowns {
       const { i, h, at } = standing[si]
       const name = looks?.findLast(([from]) => h.past >= from)?.[1], look = name ? TOWN_LOOKS[name] : this.line!.look
       const { x, z, ux, uz, base, top, floors, foot } = at
-      if (isUsa && Math.abs(h.lateralM) <= US_URBAN_REACH_M && !wingParents.has(i) && !hasUrbanCollision(si)) {
-        const urban = matchUsUrbanSlot({
-          seed: h.wingOf ?? i,
-          x: x - anchor.x,
-          z: z - anchor.z,
-          ux,
-          uz,
-          lengthM: h.lengthM,
-          widthM: h.widthM,
-          heightM: h.heightM + floors,
-          baseY: base - anchor.y,
-          groundY: top - anchor.y,
-          flags: h.flags
-        })
-        if (urban) {
-          usUrbanSlots.push(urban)
-          continue
-        }
-      }
+      const us = lots?.take(standing[si].obb, h, i, h.heightM + floors, base - anchor.y, top - anchor.y,
+        h.wingOf !== undefined || wingParents.has(i), look, name === 'plains_town' || name === 'midwest_metro', foot)
+      if (us) continue
       let into = acc, flags: number | undefined = h.flags
       if (homes) {
         const line = this.world(baseS)(h.past, 0), off = Math.hypot(line.x - x, line.z - z) || 1
@@ -1025,18 +994,9 @@ export class LegTowns {
       })
       tile.homes = homes
     }
-    if (usUrbanSlots.length > 0) {
-      const uDay = this.uDaylight
-      void import('./usUrbanKit')
-        .then(({ buildUsUrbanInstancedMeshes }) => buildUsUrbanInstancedMeshes(usUrbanSlots, uDay, `LegUsUrban_${k}`))
-        .then((meshes) => {
-          const active = this.tiles.get(k) === tile || this.pendingTiles.get(k) === tile
-          if (!active) {
-            for (const m of meshes) m.dispose()
-            return
-          }
-          for (const m of meshes) tile.group.add(m)
-        }, (err) => { console.warn('[LegTowns] usUrbanKit failed:', err) })
+    if (lots) {
+      lots.build(this.material)
+      tile.lots = lots
       yield
     }
     const drawn = roadGround(this.surface, leg)
