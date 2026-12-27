@@ -10,6 +10,8 @@ import { resolveSpaceWeights } from '../../audio/acousticSpaces'
 import { BodyCreaks, CREAK_CAUSE_GAP_SEC } from '../../audio/bodyCreaks'
 import { resolvePassingSound } from '../../audio/passingTrain'
 import { resolveRainOnGlass } from '../../audio/rainOnGlass'
+import { PLAYER_TRAINS } from '../../rolling-stock/playerFleet'
+import { StationSignals } from '../../audio/stationSignals'
 import { stationPresence } from '../../audio/stationAmbience'
 import { loadPersistedJourneyProgress, savePersistedJourneyProgress } from '../../store/trainStore'
 
@@ -448,6 +450,26 @@ describe('what the rider hears of the place', () => {
     expect(beside.thump).toBeGreaterThan(at(-80, { viewHeadingRad: Math.PI / 2 }).thump)
   })
 
+  it('queues one group per 30 m on US ballast, with no repeats or scheduled slab joints', async () => {
+    vi.useFakeTimers()
+    const { getLastCtx } = installFakeWebAudio()
+    const s = new Soundscape()
+    await s.unlockAndUnmute()
+    s.update({ ...cruise, country: 'USA', trackBed: 'ballasted' })
+    const ctx = getLastCtx()!
+    for (let i = 0; i <= 10; i++) {
+      ctx.currentTime = 1 + i * 0.35
+      s.runLookaheadScheduler()
+    }
+    // At 50 m/s the 3.5 s elapsed plus 2.5 s lookahead cover 300 m.
+    expect(s.getTopologyDiagnostics().railPulseCount).toBe(10)
+    s.update({ ...cruise, trackBed: 'slab' })
+    ctx.currentTime += 5
+    s.runLookaheadScheduler()
+    expect(s.getTopologyDiagnostics().railPulseCount).toBe(10)
+    s.dispose()
+  })
+
   it('knocks once for each bogie that meets a switch', async () => {
     vi.useFakeTimers()
     const { getLastCtx } = installFakeWebAudio()
@@ -470,6 +492,72 @@ describe('what the rider hears of the place', () => {
     const buses = getLastCtx()!.createdPanners.slice(-2).map((pan) => pan.connections[0] as FakeAudioNode & { gain: FakeAudioParam })
     expect(s.getTopologyDiagnostics().rainPatterGain).toBeGreaterThan(0)
     expect(buses.map((bus) => bus.gain.value)).toEqual([0, 0])
+    s.dispose()
+  })
+})
+
+describe('station calls', () => {
+  it('changes the horn envelope and cabin cue when switching trains at the same platform', () => {
+    const calls = new Set<string>(), cues = new Set<number>()
+    for (const { id: train } of PLAYER_TRAINS) {
+      const ctx = new FakeAudioContext()
+      const audio = ctx as unknown as BaseAudioContext
+      const signals = new StationSignals(audio, audio.destination, audio.destination)
+      signals.update({ ...cruise, train, country: 'France', speedKmh: 9, stationPhase: 'departing', stationDistanceM: 5 }, 1)
+      const pipes = ctx.createdOscillators.splice(0)
+      expect(pipes.map(p => p.frequency.value)).toEqual([370, 740, 660, 1320])
+      calls.add(pipes.map(p => p.stoppedAt).join(','))
+      signals.chime('departure', 'USA')
+      expect(ctx.createdOscillators).toHaveLength(2)
+      cues.add(ctx.createdOscillators[0].frequency.value)
+    }
+    expect(calls.size).toBe(PLAYER_TRAINS.length)
+    expect(cues.size).toBe(PLAYER_TRAINS.length)
+  })
+
+  it.each([
+    ['amtrak-acela', [311, 370, 415, 494, 622]],
+    ['amtrak-avelia-liberty', [370, 660, 370]]
+  ] as const)('sounds the %s call in Boston', (train, frequencies) => {
+    const ctx = new FakeAudioContext()
+    const audio = ctx as unknown as BaseAudioContext
+    const signals = new StationSignals(audio, audio.destination, audio.destination)
+    signals.update({ ...cruise, train, country: 'USA', levelCrossing: true }, 0.8)
+    ctx.createdOscillators.length = 0
+    signals.update({ ...cruise, train, country: 'USA', speedKmh: 9, stationPhase: 'departing', stationDistanceM: 4 }, 1)
+    expect(ctx.createdOscillators.map(p => p.frequency.value)).toEqual(frequencies.flatMap(hz => [hz, hz * 2]))
+  })
+
+  it.each(['USA', 'Canada', 'Switzerland'])('gates the bell, horns and PA cues in %s', async country => {
+    vi.useFakeTimers()
+    const { getLastCtx } = installFakeWebAudio()
+    const s = new Soundscape()
+    await s.unlockAndUnmute()
+    const ctx = getLastCtx()!
+    const american = country !== 'Switzerland'
+    const near = { ...cruise, country, stationDistanceM: 4, distanceToNextStationM: 4 }
+    s.update(near)
+    expect(s.getTopologyDiagnostics()).toMatchObject({ hornTriggerCount: 0, bellTriggerCount: 0, chimeTriggerCount: 0 })
+    s.update({ ...cruise, country, levelCrossing: true })
+    expect(s.getTopologyDiagnostics().bellTriggerCount).toBe(american ? 1 : 0)
+    s.update({ ...cruise, country })
+    ctx.currentTime += 10
+    for (let i = 0; i < 20; i++) {
+      s.update({ ...near, speedKmh: 10, stationPhase: 'braking' })
+      ctx.currentTime += 0.1
+      s.runLookaheadScheduler()
+    }
+    s.playStationChime('arrival', country)
+    expect(s.getTopologyDiagnostics()).toMatchObject({ hornTriggerCount: 1, bellTriggerCount: american ? 4 : 0, chimeTriggerCount: 1 })
+    s.update({ ...near, speedKmh: 0, stationPhase: 'dwelling' })
+    ctx.currentTime += 20
+    s.runLookaheadScheduler()
+    expect(s.getTopologyDiagnostics().bellTriggerCount).toBe(american ? 4 : 0)
+    s.playStationChime('departure', country)
+    ctx.currentTime += 2
+    s.playStationChime('departure', country)
+    s.update({ ...near, speedKmh: 4, stationPhase: 'departing' })
+    expect(s.getTopologyDiagnostics()).toMatchObject({ hornTriggerCount: 2, bellTriggerCount: american ? 5 : 0, chimeTriggerCount: 2 })
     s.dispose()
   })
 })

@@ -11,7 +11,7 @@ import {
   Soundscape,
   computeTrainSoundMixInto,
   type TrainAudioMotion,
-  type TrainSoundMix
+  createEmptyMix
 } from '../../audio/Soundscape'
 import { INITIAL_TRAIN_STATE, useTrainStore } from '../../store/trainStore'
 
@@ -201,39 +201,6 @@ function makeNoiseBuffer(ctx: FakeAudioContext, seconds = 1.5): AudioBuffer {
   return buf as unknown as AudioBuffer
 }
 
-function emptyMix(): TrainSoundMix {
-  return {
-    rollingGain: 0,
-    railBodyGain: 0,
-    rollingCutoffHz: 0,
-    railSingGain: 0,
-    railSingFreqHz: 0,
-    railSingQ: 0,
-    tractionGain: 0,
-    brakeGain: 0,
-    tractionHz: 0,
-    tractionFifthHz: 0,
-    tractionOctaveHz: 0,
-    tractionFilterHz: 0,
-    brakeHz: 0,
-    brakeInverterGain: 0,
-    railInterval: 0,
-    railGain: 0,
-    railFreqHz: 0,
-    railQ: 0,
-    bridgeOrStationJointAccent: 0,
-    brakePulseInterval: 0,
-    brakePulseGain: 0,
-    windGain: 0,
-    windCutoffHz: 0,
-    hvacGain: 0,
-    exteriorCutoffHz: 0,
-    interiorPresenceCutoffHz: 0,
-    interiorPresenceGain: 0,
-    stoveHearthActive: false
-  }
-}
-
 const origWindow = (globalThis as Record<string, unknown>).window
 const origDocument = (globalThis as Record<string, unknown>).document
 const origAudioContext = (globalThis as Record<string, unknown>).AudioContext
@@ -297,8 +264,8 @@ describe('border neutral-section audio (breakerClunk + Soundscape)', () => {
 
   it('drops traction, brake inverter, and HVAC gains to 0 while boosting crisp rail-joint clacks in neutral section', () => {
     // Interior pulling
-    const normal = computeTrainSoundMixInto({ ...BASE_MOTION, neutralSection: false }, emptyMix())
-    const neutral = computeTrainSoundMixInto({ ...BASE_MOTION, neutralSection: true }, emptyMix())
+    const normal = computeTrainSoundMixInto({ ...BASE_MOTION, neutralSection: false }, createEmptyMix())
+    const neutral = computeTrainSoundMixInto({ ...BASE_MOTION, neutralSection: true }, createEmptyMix())
 
     expect(normal.tractionGain).toBeGreaterThan(0)
     expect(normal.hvacGain).toBeGreaterThan(0)
@@ -314,7 +281,7 @@ describe('border neutral-section audio (breakerClunk + Soundscape)', () => {
     expect(neutral.railSingGain).toBeCloseTo(normal.railSingGain, 6)
 
     // Omitting neutralSection behaves identically to false
-    const omitted = computeTrainSoundMixInto({ ...BASE_MOTION }, emptyMix())
+    const omitted = computeTrainSoundMixInto({ ...BASE_MOTION }, createEmptyMix())
     expect(omitted.tractionGain).toBeCloseTo(normal.tractionGain, 8)
     expect(omitted.hvacGain).toBeCloseTo(normal.hvacGain, 8)
     expect(omitted.railGain).toBeCloseTo(normal.railGain, 8)
@@ -326,16 +293,16 @@ describe('border neutral-section audio (breakerClunk + Soundscape)', () => {
       tractionEffort: -0.7,
       stationPhase: 'braking'
     }
-    const normalBrake = computeTrainSoundMixInto({ ...brakingMotion, neutralSection: false }, emptyMix())
-    const neutralBrake = computeTrainSoundMixInto({ ...brakingMotion, neutralSection: true }, emptyMix())
+    const normalBrake = computeTrainSoundMixInto({ ...brakingMotion, neutralSection: false }, createEmptyMix())
+    const neutralBrake = computeTrainSoundMixInto({ ...brakingMotion, neutralSection: true }, createEmptyMix())
     expect(normalBrake.brakeInverterGain).toBeGreaterThan(0)
     expect(neutralBrake.brakeInverterGain).toBe(0)
     expect(neutralBrake.tractionGain).toBe(0)
     expect(neutralBrake.hvacGain).toBe(0)
 
     // Exterior view also drops traction/regen and boosts rail clacks
-    const extNormal = computeTrainSoundMixInto({ ...BASE_MOTION, cameraMode: 'exterior', neutralSection: false }, emptyMix())
-    const extNeutral = computeTrainSoundMixInto({ ...BASE_MOTION, cameraMode: 'exterior', neutralSection: true }, emptyMix())
+    const extNormal = computeTrainSoundMixInto({ ...BASE_MOTION, cameraMode: 'exterior', neutralSection: false }, createEmptyMix())
+    const extNeutral = computeTrainSoundMixInto({ ...BASE_MOTION, cameraMode: 'exterior', neutralSection: true }, createEmptyMix())
     expect(extNormal.tractionGain).toBeGreaterThan(0)
     expect(extNeutral.tractionGain).toBe(0)
     expect(extNeutral.brakeInverterGain).toBe(0)

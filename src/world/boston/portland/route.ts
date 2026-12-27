@@ -208,6 +208,10 @@ export class PortlandRoute {
   /** A bridge of the line with its own railings. */
   bridge(s: number): boolean { return this.works(SOUTH_S - s).bridge(SOUTH_S - s) > 0 }
 
+  nearLevelCrossing(s: number): boolean {
+    return this.works(SOUTH_S - s).crossing(SOUTH_S - s) > 0
+  }
+
   stationFactor(s: number): number {
     const site = this.siteAt(s)
     const crossing = this.works(SOUTH_S - s).crossing(SOUTH_S - s)

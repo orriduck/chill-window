@@ -1,3 +1,6 @@
+import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
+import { DRIVES, driveHz, rollingProfile, type TrackBed } from './railAcoustics'
+import { StationSignals } from './stationSignals'
 import type { CameraMode, StationPhase, WeatherPreset } from '../store/trainStore'
 import type { TunnelStyle } from '../world/GlobalRailNetwork'
 import { AcousticSpaces, type SpaceWeights } from './acousticSpaces'
@@ -42,13 +45,12 @@ export const BACKGROUND_FADE_TIME_CONSTANT = 0.5
 export const BACKGROUND_FADE_OUT_SEC = 1.6
 export const BACKGROUND_FADE_IN_SEC = 2.4
 
-/** Authentic Swiss / Nordic 3-tone harmonic station chime pitches (Hz). */
-export const SWISS_CHIME_FREQUENCIES = {
-  arrival: [698.46, 880.0, 1046.5] as readonly [number, number, number], // F5 -> A5 -> C6
-  departure: [523.25, 783.99, 659.25] as readonly [number, number, number] // C5 -> G5 -> E5
-} as const
-
 export interface TrainAudioMotion {
+  train?: TrainModelId
+  country?: string
+  trackBed?: TrackBed
+  branch?: boolean
+  levelCrossing?: boolean
   speedRatio: number
   /** Physical acceleration in m/s^2 (positive = pulling, negative = braking) */
   acceleration: number
@@ -100,7 +102,7 @@ export interface TrainSoundMix {
   /** Semantic alias of rollingGain representing deep air-suspension rolling body (42-180 Hz) */
   railBodyGain: number
   rollingCutoffHz: number
-  /** Continuous damped steel-on-steel rail sing bed (240-760 Hz) */
+  /** Continuous damped steel-on-steel rail sing bed (190-960 Hz) */
   railSingGain: number
   railSingFreqHz: number
   railSingQ: number
@@ -109,7 +111,7 @@ export interface TrainSoundMix {
   brakeGain: number
   tractionHz: number
   tractionFifthHz: number
-  tractionOctaveHz: number
+  gearHz: number
   tractionFilterHz: number
   brakeHz: number
   brakeInverterGain: number
@@ -173,6 +175,9 @@ export interface SoundscapeTopologyDiagnostics {
   breakerCloseCount: number
   lastBreakerEvent: BreakerEventKind | null
   passingTrain: PassingSound
+  railPulseCount: number
+  hornTriggerCount: number
+  bellTriggerCount: number
   chimeTriggerCount: number
   lastChimeKind: 'arrival' | 'departure' | null
   doorOpenTriggerCount: number
@@ -211,20 +216,7 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t)
 }
 
-/**
- * Computes a warm, musical SBB Giruno / Stadler electric traction inverter sweep (Hz)
- * with 3 gentle gear-stepped harmonic shelves across 0 -> 58 km/h and smooth cruise glide above.
- */
-function computeTractionInverterHz(speedKmh: number, pulling: number): number {
-  const s = clamp(speedKmh / 58, 0, 1)
-  // Strictly monotonic gear-stepped curve (derivative stays in [0.48..1.52]):
-  // produces 3 subtle musical PWM converter steps between 0 and 58 km/h.
-  const stepped = s - (0.52 / (6 * Math.PI)) * Math.sin(6 * Math.PI * s)
-  const highCrawl = clamp((speedKmh - 58) / 142, 0, 1)
-  return 78 + stepped * 236 + highCrawl * 48 + pulling * 14
-}
-
-function createEmptyMix(): TrainSoundMix {
+export function createEmptyMix(): TrainSoundMix {
   return {
     rollingGain: 0,
     railBodyGain: 0,
@@ -236,7 +228,7 @@ function createEmptyMix(): TrainSoundMix {
     brakeGain: 0,
     tractionHz: 78,
     tractionFifthHz: 116.84,
-    tractionOctaveHz: 156,
+    gearHz: 156,
     tractionFilterHz: 340,
     brakeHz: 56,
     brakeInverterGain: 0,
@@ -262,8 +254,6 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   const speedKmh = motion.speedKmh !== undefined ? Math.max(0, motion.speedKmh) : speed * 200
   const speed200 = clamp(speedKmh / 200, 0, 1)
   const accel = clamp(motion.acceleration / 1.4, -1, 1)
-  const rawPulling = Math.max(0, accel)
-  const rawBraking = Math.max(0, -accel)
   const phase = motion.stationPhase
 
   const tunnel = clamp(motion.tunnelFactor ?? 0)
@@ -277,80 +267,39 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   const interiorPresenceCutoffHz = isInterior ? 12000 : 650
   const interiorPresenceGain = isInterior ? 1.0 : 0.3162 // -10 dB muffled exterior bleed
 
-  // --- Subdued Underfloor Electric Traction Purr (Swiss Nightjet / SBB Pressurized Cabin Balance) ---
-  // Strictly subordinate to the hero rolling rail/environment bed inside cabins, driven smoothly by
-  // tractionEffort, fading cleanly to near-zero during isCoasting under Davis aerodynamic/rolling drag!
-  const isDwellingStop = phase === 'dwelling' && speedKmh < 0.25 && Math.abs(motion.acceleration) < 0.02
+  // Effort already includes grade compensation. A slowing train can be
+  // coasting or even pulling uphill. Infer brake load only for a braking
+  // controller reporting zero effort (the Portland envelope).
+  const drive = DRIVES[motion.train ?? 'sbb-giruno-rabe501']
   const dragDecel = Math.max(0, motion.dragDecelMps2 ?? 0)
-  const dragNorm = clamp(dragDecel / 0.26, 0, 1)
-  const gradeScale = 1 + clamp((motion.gradePct ?? 0) * 0.075, -0.14, 0.22)
-  const hasExplicitEffort = typeof motion.tractionEffort === 'number'
-
-  let pullingDrive = 0
-  let brakingDrive = 0
-  if (!isDwellingStop) {
-    if (hasExplicitEffort) {
-      const effPull = Math.max(0, motion.tractionEffort ?? 0)
-      const effBrake = Math.max(0, -(motion.tractionEffort ?? 0))
-      if (motion.isCoasting) {
-        // Coasting taper: aerodynamic & rolling drag naturally replace inverter thrust -> near-zero purr
-        const coastFade = clamp(1 - dragNorm * 0.88, 0.04, 0.24)
-        pullingDrive = effPull * 0.09 * coastFade
-        brakingDrive = effBrake * 0.32
-      } else {
-        // Soft drag taper at high cruise speeds so inverter stays whisper-soft under the rail bed
-        const dragTaper = 1 - dragNorm * 0.18
-        pullingDrive = clamp(effPull * gradeScale * dragTaper, 0, 1)
-        brakingDrive = Math.max(effBrake, phase === 'braking' ? 0.52 : 0)
-      }
-    } else if (motion.isCoasting) {
-      const coastFade = clamp(1 - dragNorm * 0.88, 0.04, 0.22)
-      pullingDrive = rawPulling * 0.08 * coastFade
-      brakingDrive = 0
-    } else {
-      const dragTaper = 1 - dragNorm * 0.16
-      pullingDrive = clamp(
-        Math.max(rawPulling, phase === 'departing' ? 0.62 : 0) * gradeScale * dragTaper,
-        0,
-        1
-      )
-      brakingDrive = Math.max(
-        rawBraking,
-        phase === 'braking' ? 0.56 : phase === 'approaching' ? 0.26 : 0
-      )
-    }
-  }
-
-  const speedNorm65 = clamp(speedKmh / 65, 0, 1)
-  // Deeply attenuated inside pressurized double-glazed cabins (0.20x vs 0.64x open exterior)
-  const inverterViewScale = isInterior ? 0.20 : 0.64
-  const tractionHz = computeTractionInverterHz(speedKmh, pullingDrive)
+  const effort = motion.tractionEffort ?? accel
+  const powered = phase !== 'dwelling' && !neutralSection && !motion.isCoasting
+  const pullingDrive = powered ? clamp(effort) : 0
+  const decel = clamp((-motion.acceleration - dragDecel) / 1.05)
+  const brakingDrive = motion.isCoasting ? 0 : phase === 'braking' && effort === 0 ? decel : clamp(-effort)
+  const speedNorm65 = clamp(speedKmh / 65)
+  const inverterViewScale = (isInterior ? 0.20 : 0.64) * drive.level
+  const fundamental = driveHz(drive, speedKmh)
+  const tractionHz = fundamental + pullingDrive * 14
   const tractionOnset = 0.42 + 0.58 * smoothstep(0, 10, speedKmh)
-  const tractionGain =
-    !neutralSection && pullingDrive > 0.001
-      ? pullingDrive * tractionOnset * (0.011 + speedNorm65 * 0.036) * inverterViewScale
-      : 0
-
-  // Smooth regenerative braking harmonic glide -> 0 at 0 km/h (also deeply refined inside cabin)
+  const tractionGain = pullingDrive * tractionOnset * (0.011 + speedNorm65 * 0.036) * inverterViewScale
   const regenZeroFade = smoothstep(0, 5.5, speedKmh)
-  const brakeHz = 56 + speedNorm65 * 212 + brakingDrive * 16
-  const brakeInverterGain =
-    !neutralSection && brakingDrive > 0.001
-      ? brakingDrive * regenZeroFade * (0.012 + speedNorm65 * 0.038) * inverterViewScale
-      : 0
+  const brakeHz = fundamental * drive.regenRatio + brakingDrive * 16
+  const brakeInverterGain = powered ? brakingDrive * regenZeroFade * (0.012 + speedNorm65 * 0.038) * inverterViewScale : 0
 
   // --- Hero Bed 1: Warm Air-Suspension Welded-Rail & Ballast Rolling Body (42–180 Hz) ---
+  const bed = rollingProfile(motion.trackBed, motion.country, motion.branch)
   const railBodyGain =
-    (0.018 + Math.pow(speed200, 0.88) * 0.34) * (1 + viaduct * 0.14)
+    bed.body * Math.pow(speed200, 0.88) * 0.358 * (1 + viaduct * 0.14)
   const rollingCutoffHz = isInterior ? 74 + speed200 * 106 : 185 + speed200 * 155
 
-  // --- Hero Bed 2: Continuous Damped Steel-on-Steel Rail Sing (240–760 Hz) ---
+  // --- Hero Bed 2: Continuous Damped Steel-on-Steel Rail Sing (190–960 Hz) ---
   const railSingGain =
-    Math.pow(speed200, 1.12) * (isInterior ? 0.145 : 0.235) * (1 + viaduct * 0.32)
-  const railSingFreqHz = 240 + speed200 * 520
-  const railSingQ = isInterior ? 1.35 + viaduct * 0.45 : 2.1 + viaduct * 0.65
+    bed.sing * Math.pow(speed200, 1.12) * (isInterior ? 0.145 : 0.235) * (1 + viaduct * 0.32)
+  const railSingFreqHz = bed.lowHz + speed200 * (bed.highHz - bed.lowHz)
+  const railSingQ = bed.q * (isInterior ? 1.35 + viaduct * 0.45 : 2.1 + viaduct * 0.65)
 
-  // --- Hero Bed 3: Rhythmic Double-Bogie `ba-dum ... ba-dum` Welded-Rail / Bridge / Station-Frog Clacks ---
+  // Ballasted texture only. Switch impacts are independent events on both beds.
   const nearStationFactor =
     typeof motion.distanceToNextStationM === 'number'
       ? 1 - smoothstep(140, 480, Math.abs(motion.distanceToNextStationM))
@@ -358,10 +307,9 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
         ? 0.45
         : 0
   const bridgeOrStationJointAccent = clamp(Math.max(viaduct * 0.92, nearStationFactor * 0.78))
-  // Welded rail joint spacing ~25–38m mapped to natural double-bogie cadence across 15 -> 200 km/h
-  const railInterval = 1 / (0.68 + Math.pow(speed200, 0.92) * 1.48 + bridgeOrStationJointAccent * 0.28)
+  const railInterval = bed.spacingM / Math.max(1, speedKmh / 3.6)
   const railGain =
-    Math.pow(speed200, 0.82) *
+    bed.joint * Math.pow(speed200, 0.82) *
     (isInterior ? 0.145 : 0.215) *
     (1 + bridgeOrStationJointAccent * 0.42) *
     (1 + neutralJointBoost * 0.38)
@@ -392,9 +340,8 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   const windCutoffHz =
     ((isInterior ? 460 : 820) + speed200 * 240 + viaduct * 360) * (isSubseaTunnel ? 1 - tunnel * 0.24 : 1.0)
 
-  // Pressurized-cabin HVAC airflow bed: cozy, subtle, gently present inside window/cabin even at 0 km/h.
-  // Spools down smoothly to 0 during border neutral-section power loss.
-  const hvacGain = isInterior && !neutralSection ? 0.032 + speed200 * 0.012 : 0
+  const blower = (phase === 'dwelling' ? 0.68 : 1) * (1 - 0.42 * clamp(motion.doorOpenProgress ?? 0))
+  const hvacGain = neutralSection ? 0 : blower * (0.032 + speed200 * 0.012) * (isInterior ? 1 : 0.18)
 
   out.rollingGain = railBodyGain
   out.railBodyGain = railBodyGain
@@ -406,7 +353,7 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   out.brakeGain = brakingDrive * regenZeroFade * (0.022 + speed200 * 0.12)
   out.tractionHz = tractionHz
   out.tractionFifthHz = tractionHz * 1.498
-  out.tractionOctaveHz = tractionHz * 2.0
+  out.gearHz = drive.meshHzPerKmh * speedKmh
   out.tractionFilterHz = isInterior ? 310 + speedNorm65 * 140 : 660 + speedNorm65 * 340
   out.brakeHz = brakeHz
   out.brakeInverterGain = brakeInverterGain
@@ -473,7 +420,9 @@ export class Soundscape {
   private hearthBus: GainNode | null = null
   private hvacBus: GainNode | null = null
   private foleyBus: GainNode | null = null
-  private chimeFilter: BiquadFilterNode | null = null
+  private signals: StationSignals | null = null
+  private jointBus: GainNode | null = null
+  private compressorHum: GainNode | null = null
 
   // Continuous environment & propulsion nodes
   private rollingLp: BiquadFilterNode | null = null
@@ -514,7 +463,8 @@ export class Soundscape {
   private running = false
 
   // Scheduler cursors (in AudioContext seconds)
-  private nextRailPulseAt = 0
+  private lastRailPulseAt: number | null = null
+  private railPulseCount = 0
   private nextBrakePulseAt = 0
   private nextCrackleAt = 0
   private nextRainDropAt = 0
@@ -548,8 +498,6 @@ export class Soundscape {
   }
 
   // Lightweight diagnostic counters (zero allocations)
-  private chimeTriggerCount = 0
-  private lastChimeKind: 'arrival' | 'departure' | null = null
   private doorOpenTriggerCount = 0
   private doorCloseTriggerCount = 0
   private foleyTriggerCount = 0
@@ -654,8 +602,11 @@ export class Soundscape {
       breakerCloseCount: this.breakerCloseCount,
       lastBreakerEvent: this.lastBreakerEvent,
       passingTrain: { ...(this.passingTrain?.state ?? { doppler: 1, roar: 0, air: 0, pan: 0, thump: 0 }) },
-      chimeTriggerCount: this.chimeTriggerCount,
-      lastChimeKind: this.lastChimeKind,
+      railPulseCount: this.railPulseCount,
+      hornTriggerCount: this.signals?.horns ?? 0,
+      bellTriggerCount: this.signals?.bells ?? 0,
+      chimeTriggerCount: this.signals?.chimes ?? 0,
+      lastChimeKind: this.signals?.lastChime ?? null,
       doorOpenTriggerCount: this.doorOpenTriggerCount,
       doorCloseTriggerCount: this.doorCloseTriggerCount,
       foleyTriggerCount: this.foleyTriggerCount,
@@ -887,19 +838,18 @@ export class Soundscape {
     this.glassBus?.gain.setTargetAtTime(this.railsVolume, now, timeConstant)
     this.radioBus.gain.setTargetAtTime(this.radioTargetGain(), now, timeConstant)
     if (this.hearthBus) {
-      this.hearthBus.gain.setTargetAtTime(Math.max(0.22, this.railsVolume * 0.65), now, timeConstant)
+      this.hearthBus.gain.setTargetAtTime(this.railsVolume * 0.65, now, timeConstant)
     }
     if (this.hvacBus) {
-      this.hvacBus.gain.setTargetAtTime(Math.max(0.32, this.railsVolume * 0.88), now, timeConstant)
+      this.hvacBus.gain.setTargetAtTime(this.railsVolume * 0.88, now, timeConstant)
     }
     if (this.foleyBus) {
-      this.foleyBus.gain.setTargetAtTime(Math.max(0.45, this.railsVolume * 0.85), now, timeConstant)
+      this.foleyBus.gain.setTargetAtTime(this.railsVolume * 0.85, now, timeConstant)
     }
   }
 
   private syncScheduleCursorsToNow(now: number, leadSec = 0.06): void {
     const minNext = now + leadSec
-    if (this.nextRailPulseAt < now + 0.02) this.nextRailPulseAt = minNext + 0.08
     if (this.nextBrakePulseAt < now + 0.02) this.nextBrakePulseAt = minNext + 0.12
     if (this.nextCrackleAt < now + 0.02) this.nextCrackleAt = minNext + 0.2
     if (this.nextRainDropAt < now + 0.02) this.nextRainDropAt = minNext + 0.1
@@ -931,6 +881,7 @@ export class Soundscape {
     if (!this.running || !this.ctx || this.muted) return
     const now = this.ctx.currentTime
     const horizon = now + FOCUS_SCHEDULER_LOOKAHEAD_SEC
+    this.signals?.scheduleBell(now)
 
     // Always clamp cursors forward so pause/sleep/tab-return never burst-schedules stale events
     this.syncScheduleCursorsToNow(now, 0.05)
@@ -938,14 +889,19 @@ export class Soundscape {
     // 1. Continuous Welded-Rail Double-Bogie `ba-dum ... ba-dum` Cadence (continues smoothly in background!)
     if (this.speedRatio >= 0.04 && this.cachedMix.railGain > 0.002) {
       let railGuard = 0
-      const interval = Math.max(0.28, Math.min(2.2, this.cachedMix.railInterval))
-      while (this.nextRailPulseAt < horizon && railGuard < 10) {
+      const interval = Math.max(0.28, this.cachedMix.railInterval)
+      // Follow speed changes from the last queued impact, even if it is
+      // still ahead of the audio clock. Never queue the same stroke twice.
+      let next = this.lastRailPulseAt === null ? now + 0.13 : Math.max(now + 0.05, this.lastRailPulseAt + interval)
+      while (next < horizon && railGuard < 10) {
         railGuard += 1
-        this.emitRailClack(this.cachedMix, this.nextRailPulseAt)
-        this.nextRailPulseAt += interval
+        this.emitRailClack(this.cachedMix, next)
+        this.railPulseCount++
+        this.lastRailPulseAt = next
+        next += interval
       }
     } else {
-      this.nextRailPulseAt = Math.max(this.nextRailPulseAt, now + 0.3)
+      this.lastRailPulseAt = null
     }
 
     // 3. Regenerative / Pneumatic Air Brake Pulses
@@ -1073,22 +1029,26 @@ export class Soundscape {
     const hasReverb = Boolean(this.spaces)
 
     const hearthBus = ctx.createGain()
-    hearthBus.gain.value = Math.max(0.22, this.railsVolume * 0.65)
+    hearthBus.gain.value = this.railsVolume * 0.65
     hearthBus.connect(interiorPresenceFilter)
 
     const hvacBus = ctx.createGain()
-    hvacBus.gain.value = Math.max(0.32, this.railsVolume * 0.88)
+    hvacBus.gain.value = this.railsVolume * 0.88
     hvacBus.connect(interiorPresenceFilter)
 
     const foleyBus = ctx.createGain()
-    foleyBus.gain.value = Math.max(0.45, this.railsVolume * 0.85)
+    foleyBus.gain.value = this.railsVolume * 0.85
     foleyBus.connect(interiorPresenceFilter)
 
     const chimeFilter = ctx.createBiquadFilter()
     chimeFilter.type = 'lowpass'
     chimeFilter.frequency.value = 3400
     chimeFilter.Q.value = 0.55
-    chimeFilter.connect(master)
+    chimeFilter.connect(foleyBus)
+    this.signals = new StationSignals(ctx, railsBus, chimeFilter)
+    this.jointBus = ctx.createGain()
+    this.jointBus.gain.value = 0
+    this.jointBus.connect(railsBus)
 
     this.ctx = ctx
     this.masterGain = master
@@ -1105,7 +1065,6 @@ export class Soundscape {
     this.hearthBus = hearthBus
     this.hvacBus = hvacBus
     this.foleyBus = foleyBus
-    this.chimeFilter = chimeFilter
     this.noiseBuffer = this.createNoiseBuffer(ctx)
 
     // --- Hero Track, Air-Suspension Rolling Body, Rail Sing & Weather Bus ---
@@ -1156,7 +1115,7 @@ export class Soundscape {
     rollingLp.Q.value = 0.72
     this.rollingLp = rollingLp
 
-    // 2. Continuous damped steel-on-steel welded rail sing (240–760 Hz)
+    // 2. Continuous damped steel-on-steel welded rail sing (190–960 Hz)
     const railSingBp = ctx.createBiquadFilter()
     railSingBp.type = 'bandpass'
     railSingBp.frequency.value = 340
@@ -1197,7 +1156,7 @@ export class Soundscape {
 
     // Pressurized-cabin HVAC airflow shimmer (present inside window/cabin even at 0 km/h)
     const hvacGain = ctx.createGain()
-    hvacGain.gain.value = 0.032
+    hvacGain.gain.value = 0
     hvacGain.connect(hvacBus)
     this.hvacGain = hvacGain
 
@@ -1207,12 +1166,29 @@ export class Soundscape {
     hvacBodyBp.Q.value = 0.85
     const hvacAirBp = ctx.createBiquadFilter()
     hvacAirBp.type = 'bandpass'
-    hvacAirBp.frequency.value = 1420
+    hvacAirBp.frequency.value = 790
     hvacAirBp.Q.value = 0.9
     const hvacAirTrim = ctx.createGain()
-    hvacAirTrim.gain.value = 0.24
+    hvacAirTrim.gain.value = 0.13
     noise.connect(hvacBodyBp).connect(hvacGain)
     noise.connect(hvacAirBp).connect(hvacAirTrim).connect(hvacGain)
+
+    // The ceiling vents stay dry. Only the outside roof unit reflects off
+    // tunnels, parapets and canopies. Use the second and fourth harmonics
+    // of the 31.5 Hz HVAC band in Fig. 6, avoiding sub-bass in the cabin.
+    // https://www.acoustics.asn.au/conference_proceedings/ICSV14/papers/p421.pdf
+    this.compressorHum = ctx.createGain()
+    this.compressorHum.gain.value = 0
+    this.compressorHum.connect(railsBus)
+    for (const hz of [63, 126]) {
+      const motor = ctx.createOscillator()
+      motor.frequency.value = hz
+      const trim = ctx.createGain()
+      trim.gain.value = hz === 63 ? 1 : 0.36
+      motor.connect(trim).connect(this.compressorHum)
+      motor.start()
+      this.steadySources.push(motor)
+    }
 
     noise.start()
     this.steadySources.push(noise)
@@ -1242,7 +1218,6 @@ export class Soundscape {
 
     const tractionHarm = ctx.createOscillator()
     tractionHarm.type = 'sine'
-    tractionHarm.detune.value = 5
     tractionHarm.frequency.value = 156
     const harmGain = ctx.createGain()
     harmGain.gain.value = 0.12
@@ -1294,7 +1269,7 @@ export class Soundscape {
 
     this.running = true
     const now = ctx.currentTime
-    this.nextRailPulseAt = now + 0.35
+    this.lastRailPulseAt = null
     this.nextBrakePulseAt = now + 0.45
     this.nextCrackleAt = now + 0.4
     this.nextRainDropAt = now + 0.25
@@ -1358,6 +1333,9 @@ export class Soundscape {
     if (!this.running || !this.ctx || this.muted) return
     const now = this.ctx.currentTime
     this.speedRatio = clamp(motion.speedRatio)
+    this.signals?.update(motion, now)
+    // Silence impacts already in the lookahead queue at a slab boundary or stop.
+    this.jointBus?.gain.setTargetAtTime(mix.railGain > 0 && this.speedRatio >= 0.04 ? 1 : 0, now, 0.05)
 
     this.exteriorFilter?.frequency.setTargetAtTime(mix.exteriorCutoffHz, now, 0.22)
     this.interiorPresenceFilter?.frequency.setTargetAtTime(mix.interiorPresenceCutoffHz, now, 0.22)
@@ -1393,13 +1371,15 @@ export class Soundscape {
     }
     const hvacTc = neutralSection ? 0.45 : now < this.hvacSpoolUntil ? 0.75 : 0.28
     this.hvacGain?.gain.setTargetAtTime(mix.hvacGain, now, hvacTc)
+    const hum = motion.stationPhase === 'dwelling' ? 0.00042 : 0.00075
+    this.compressorHum?.gain.setTargetAtTime(neutralSection ? 0 : hum, now, hvacTc)
 
     this.tractionOsc?.frequency.setTargetAtTime(mix.tractionHz, now, 0.16)
     this.tractionFifthOsc?.frequency.setTargetAtTime(mix.tractionFifthHz, now, 0.16)
-    this.tractionHarm?.frequency.setTargetAtTime(mix.tractionOctaveHz, now, 0.16)
+    this.tractionHarm?.frequency.setTargetAtTime(mix.gearHz, now, 0.16)
     this.brakeOsc?.frequency.setTargetAtTime(mix.brakeHz, now, 0.14)
     this.brakeFifthOsc?.frequency.setTargetAtTime(mix.brakeHz * 1.498, now, 0.14)
-    this.brakeHarm?.frequency.setTargetAtTime(mix.brakeHz * 2.0, now, 0.14)
+    this.brakeHarm?.frequency.setTargetAtTime(mix.gearHz, now, 0.14)
 
     this.emitCreak(this.creaks.step(motion, now), now + 0.02)
 
@@ -1623,50 +1603,8 @@ export class Soundscape {
     src.start(time, Math.random() * 1.4, 0.04)
   }
 
-  /**
-   * 3-Tone Swiss / Nordic Harmonic Chime (refined additive bell/marimba triad):
-   * - Arrival: F5 -> A5 -> C6
-   * - Departure: C5 -> G5 -> E5
-   */
-  public playStationChime(kind: 'arrival' | 'departure' = 'arrival'): void {
-    if (!this.running || !this.ctx || !this.masterGain || this.muted) return
-    const dest = this.chimeFilter ?? this.masterGain
-    const notes = SWISS_CHIME_FREQUENCIES[kind]
-    this.chimeTriggerCount += 1
-    this.lastChimeKind = kind
-
-    const baseTime = this.ctx.currentTime
-    for (let idx = 0; idx < notes.length; idx++) {
-      const freq = notes[idx]
-      const t = baseTime + idx * 0.26
-
-      // Fundamental warm bell tone
-      const osc = this.ctx.createOscillator()
-      osc.type = 'sine'
-      osc.frequency.value = freq
-
-      // Soft marimba/celesta 2nd harmonic with quicker decay for wooden-bell warmth
-      const over = this.ctx.createOscillator()
-      over.type = 'triangle'
-      over.frequency.value = freq * 2.0
-      const overEnv = this.ctx.createGain()
-      overEnv.gain.setValueAtTime(0.0001, t)
-      overEnv.gain.linearRampToValueAtTime(0.024, t + 0.012)
-      overEnv.gain.exponentialRampToValueAtTime(0.0003, t + 0.36)
-
-      const env = this.ctx.createGain()
-      env.gain.setValueAtTime(0.0001, t)
-      env.gain.linearRampToValueAtTime(0.092, t + 0.018)
-      env.gain.exponentialRampToValueAtTime(0.0005, t + 1.15)
-
-      osc.connect(env).connect(dest)
-      over.connect(overEnv).connect(dest)
-
-      osc.start(t)
-      over.start(t)
-      osc.stop(t + 1.2)
-      over.stop(t + 0.42)
-    }
+  public playStationChime(kind: 'arrival' | 'departure', country: string): void {
+    if (this.running && !this.muted) this.signals?.chime(kind, country)
   }
 
   /**
@@ -1909,7 +1847,7 @@ export class Soundscape {
    * Authentic double-bogie welded-rail / expansion-joint / station-frog cadence (`ba-dum ... ba-dum`).
    */
   private emitRailClack(mix: TrainSoundMix, time: number): void {
-    if (!this.ctx || !this.railsBus || !this.noiseBuffer) return
+    if (!this.ctx || !this.jointBus || !this.noiseBuffer) return
     const axleGap = Math.max(0.052, Math.min(0.115, 0.11 - this.speedRatio * 0.052))
     const bogieGap = Math.max(0.19, Math.min(0.42, 0.39 - this.speedRatio * 0.18))
     const accent = mix.bridgeOrStationJointAccent
@@ -1929,7 +1867,7 @@ export class Soundscape {
       g.gain.setValueAtTime(0.0008, t)
       g.gain.exponentialRampToValueAtTime(Math.max(0.002, mix.railGain * weights[i]), t + 0.007)
       g.gain.exponentialRampToValueAtTime(0.0008, t + (accent > 0.35 ? 0.082 : 0.068))
-      src.connect(bp).connect(g).connect(this.railsBus)
+      src.connect(bp).connect(g).connect(this.jointBus)
       src.start(t, (i * 0.31) % 1.2, 0.09)
     }
   }
@@ -2031,7 +1969,9 @@ export class Soundscape {
     this.hearthBus = null
     this.hvacBus = null
     this.foleyBus = null
-    this.chimeFilter = null
+    this.signals = null
+    this.jointBus = null
+    this.compressorHum = null
     this.rollingLp = null
     this.rollingGain = null
     this.railSingBp = null
