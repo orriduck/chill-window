@@ -76,6 +76,7 @@
     "widths": "mapped",
     "tracksM": 150,
     "skipDriveways": true,
+    "skipDeadEndService": true, "keepNamedService": true,
     "reachM": [[0, 500], [95900, 500]]
   }
 }

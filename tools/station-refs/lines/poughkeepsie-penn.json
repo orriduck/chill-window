@@ -43,6 +43,8 @@
     "toM": 108435,
     "windows": [[45200, 46400], [107960, 108435, 0, 65]],
     "stepM": 5,
+    "heightUnitM": 0.01,
+    "fineWindows": [[45200, 46400, 75, 220]],
     "offsets": [4, 8, 12, 18, 24, 32, 42, 52, 62, 75, 90, 115, 160, 220],
     "fillPits": false
   },
@@ -99,6 +101,7 @@
     "skipDriveways": true,
     "skipDeadEndService": true,
     "matchBridgeApproachesM": 12,
+    "wallColours": [[45200, 46400, 7367522]],
     "reachM": [[0, 260], [107550, 260], [107680, 460], [108180, 460], [108300, 260], [115000, 260]]
   }
 }
