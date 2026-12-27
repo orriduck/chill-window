@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { borderCrossingsInRange, type BorderCrossingSpec } from '../borderCrossing'
+import { bridgeUnderLine } from '../crossings'
 import { GLOBAL_LOOP_LENGTH_M } from '../GlobalRailNetwork'
 import { clearOfTracks } from '../stations/stationKits'
 import { SINGLE_TRACK_M, surveyedSecondTrackDrop } from '../surveyedRail'
@@ -10,6 +11,12 @@ export interface BorderStructureContext {
   track2LateralM(s: number): number
   sampleGroundY?(smp: SplineSample, lat: number): number
   hasOverhead?(s: number): boolean
+}
+
+// buildLineBridge in legCrossings.ts places the 30 cm coping inside the 4.7 m deck edge.
+const parapet = { lateralM: 4.7 - 0.15, upM: -0.08 }
+export function borderParapetAt(s: number) {
+  return bridgeUnderLine(s) > 0 ? parapet : null
 }
 
 const BORDER_QUERY_PAD_M = 220
@@ -78,7 +85,7 @@ export class BorderCrossingStructures {
   private readonly rangeScratch: BorderCrossingSpec[] = []
   private readonly up = new THREE.Vector3(0, 1, 0)
   private readonly fwd = new THREE.Vector3()
-  private readonly right = new THREE.Vector3()
+  private readonly left = new THREE.Vector3()
   private readonly base = new THREE.Matrix4()
   private readonly local = new THREE.Matrix4()
   private readonly out = new THREE.Matrix4()
@@ -129,13 +136,14 @@ export class BorderCrossingStructures {
 
   private setWorldBase(wx: number, wy: number, wz: number, smp: SplineSample, yawOffset = 0): void {
     this.fwd.set(smp.tangent.x, 0, smp.tangent.z).normalize()
-    this.right.set(smp.flatRight.x, 0, smp.flatRight.z).normalize()
+    // A reflected instance culls the outward faces of the plinth and plaque.
+    this.left.crossVectors(this.up, this.fwd)
     if (yawOffset !== 0) {
       this.q.setFromAxisAngle(this.up, yawOffset)
       this.fwd.applyQuaternion(this.q)
-      this.right.applyQuaternion(this.q)
+      this.left.applyQuaternion(this.q)
     }
-    this.base.makeBasis(this.right, this.up, this.fwd).setPosition(wx, wy, wz)
+    this.base.makeBasis(this.left, this.up, this.fwd).setPosition(wx, wy, wz)
   }
 
   /** Ground Y relative to spline sample at lateral offset `lat`, falling back cleanly to rail level. */
@@ -228,11 +236,12 @@ export class BorderCrossingStructures {
             }
           } else if (spec.style === 'river-bridge') {
             // Parapet boundary plaques flanking mid-bridge span
-            const rightEdge = (oneTrack ? 0 : t2Lat) + 3.45
-            for (const lat of [-3.45, rightEdge]) {
+            const mount = borderParapetAt(worldBorderS)
+            const edge = mount?.lateralM ?? 3.45
+            for (const lat of [-edge, (oneTrack ? 0 : t2Lat) + edge]) {
               const wx = borderSmp.pos.x + borderSmp.flatRight.x * lat
               const wz = borderSmp.pos.z + borderSmp.flatRight.z * lat
-              this.setWorldBase(wx, borderSmp.pos.y, wz, borderSmp)
+              this.setWorldBase(wx, borderSmp.pos.y + (mount?.upM ?? 0), wz, borderSmp)
 
               nBox = this.put(this.boxes, nBox, MAX_BOXES, 0, 0.88, 0, 0.18, 1.76, 0.92, C_GRANITE_BODY)
               nBox = this.put(this.boxes, nBox, MAX_BOXES, 0, 1.28, 0.0, 0.22, 0.52, 0.64, C_BRASS_PLAQUE)

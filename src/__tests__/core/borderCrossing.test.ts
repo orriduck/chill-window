@@ -34,7 +34,7 @@ describe('Border Crossing Registry & Country Physics', () => {
     )
     const crossings = getBorderCrossings()
 
-    expect(crossings.length).toBe(expectedLegs.length)
+    expect(new Set(crossings.map((c) => c.legIndex))).toEqual(new Set(expectedLegs.map((l) => l.index)))
     expect(crossings.length).toBeGreaterThanOrEqual(20)
 
     const ids = new Set<string>()
@@ -92,12 +92,12 @@ describe('Border Crossing Registry & Country Physics', () => {
   it('snaps countryAtS and sampleGlobalLocation.activeCountry strictly to borderS on every crossing (never flipping prematurely)', () => {
     for (const spec of getBorderCrossings()) {
       const leg = GLOBAL_LEGS[spec.legIndex]
-      const earlyInLegS = leg.startS + Math.min(3_000, spec.borderLocalS * 0.5)
+      const earlyInLegS = Math.max(leg.startS, spec.borderS - 3_000)
       const beforeS = spec.borderS - 1
       const atS = spec.borderS
       const afterS = spec.borderS + 1
 
-      // Early in leg (past the 2,280 m corridorStation midpoint!) must still be fromCountry
+      // The approach must still be in fromCountry, including on a transit leg.
       expect(countryAtS(earlyInLegS)).toBe(spec.fromCountry)
       expect(sampleGlobalLocation(earlyInLegS).activeCountry).toBe(spec.fromCountry)
 
@@ -116,6 +116,28 @@ describe('Border Crossing Registry & Country Physics', () => {
       // Multi-lap wraparound parity
       expect(countryAtS(GLOBAL_LOOP_LENGTH_M + beforeS)).toBe(spec.fromCountry)
       expect(countryAtS(GLOBAL_LOOP_LENGTH_M + afterS)).toBe(spec.toCountry)
+    }
+  })
+
+  it('crosses Liechtenstein between the Rhine and Schaanwald without a second power cut or a mid-Alps border', () => {
+    const leg = GLOBAL_LEGS.find((l) => l.fromStationId === 'sargans')!
+    const [rhine, schaanwald] = borderCrossingsInRange(leg.startS, leg.endS)
+    expect(rhine).toMatchObject({ borderLocalS: 16_562, style: 'river-bridge', neutralSection: true })
+    expect(schaanwald).toMatchObject({ borderLocalS: 25_525, style: 'open-rail', neutralSection: false })
+    for (const [metres, country, zone] of [
+      [16_561, 'Switzerland', 'Europe/Zurich'],
+      [16_562, 'Liechtenstein', 'Europe/Vaduz'],
+      [25_524, 'Liechtenstein', 'Europe/Vaduz'],
+      [25_525, 'Austria', 'Europe/Vienna'],
+      [95_057, 'Austria', 'Europe/Vienna']
+    ] as const) {
+      const s = leg.startS + metres
+      expect(sampleGlobalLocation(s)).toMatchObject({ activeCountry: country, ianaTimeZone: zone })
+      for (const heading of [1, -1] as const) {
+        const sample = sampleBorderCrossingAtS(s, heading)
+        expect(sample.activeCountry).toBe(country)
+        expect(sample.inNeutralSection).toBe(metres < 17_000)
+      }
     }
   })
 

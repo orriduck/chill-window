@@ -74,6 +74,7 @@ export interface BorderCrossingSample {
 }
 
 interface BorderPairOverride {
+  transit?: { country: string; exitLocalS: number; exitId: string }
   id?: string
   style?: BorderCrossingStyle
   borderLocalS?: number
@@ -88,10 +89,16 @@ interface BorderPairOverride {
 
 /**
  * Optional per-pair overrides keyed by `${fromStationId}->${toStationId}`.
- * Keep pure data with zero runtime reference to `GLOBAL_LEGS` so `GlobalRailNetwork`
- * can call `resolveBorderLocalS` safely without any circular-init TDZ risk.
+ * The lazy registry resolves these after the network has been built.
  */
 const BORDER_PAIR_OVERRIDES: Readonly<Record<string, BorderPairOverride>> = {
+  // Rhine centreline at Buchs, then 8,963 m through Liechtenstein (see REFERENCES.md).
+  // One game neutral section at the change of signal family. ÖBB continues through Schaanwald.
+  'sargans->innsbruck-hbf': {
+    style: 'river-bridge',
+    borderLocalS: 16_562,
+    transit: { country: 'Liechtenstein', exitLocalS: 25_525, exitId: 'li-at-schaanwald' }
+  },
   'jackman-me->saint-georges-qc': {
     id: 'us-ca-maine-quebec',
     style: 'forest-slash',
@@ -136,7 +143,7 @@ function clamp(v: number, lo: number, hi: number): number {
 
 /**
  * Pure single-source-of-truth resolver for the exact leg-local `borderLocalS` (m from `leg.startS`).
- * Shared by `GlobalRailNetwork` (`countryAtS` / `sampleGlobalLocation`) and the `BorderCrossingSpec` registry.
+ * For a transit leg this is the first border.
  */
 export function resolveBorderLocalS(
   fromStationId: string,
@@ -169,7 +176,7 @@ export function resolveBorderLocalS(
 
 interface BorderRegistryCache {
   readonly list: readonly BorderCrossingSpec[]
-  readonly byLegIndex: readonly (BorderCrossingSpec | null)[]
+  readonly byLegIndex: readonly (readonly BorderCrossingSpec[] | null)[]
   readonly byId: ReadonlyMap<string, BorderCrossingSpec>
   readonly byPairKey: ReadonlyMap<string, BorderCrossingSpec>
   readonly maxSlashReachM: number
@@ -181,7 +188,7 @@ function ensureRegistry(): BorderRegistryCache {
   if (cachedRegistry) return cachedRegistry
 
   const list: BorderCrossingSpec[] = []
-  const byLegIndex: (BorderCrossingSpec | null)[] = new Array(GLOBAL_LEGS.length).fill(null)
+  const byLegIndex: (BorderCrossingSpec[] | null)[] = new Array(GLOBAL_LEGS.length).fill(null)
   const byId = new Map<string, BorderCrossingSpec>()
   const byPairKey = new Map<string, BorderCrossingSpec>()
   let maxSlashReachM = 0
@@ -215,7 +222,7 @@ function ensureRegistry(): BorderRegistryCache {
       toStationId: toSt.id,
       legIndex: leg.index,
       fromCountry: fromSt.country,
-      toCountry: toSt.country,
+      toCountry: ov?.transit?.country ?? toSt.country,
       borderLocalS,
       borderS: leg.startS + borderLocalS,
       style,
@@ -232,9 +239,18 @@ function ensureRegistry(): BorderRegistryCache {
       slashReachM
     }
 
-    list.push(spec)
-    byLegIndex[leg.index] = spec
-    byId.set(spec.id, spec)
+    const borders = [spec]
+    if (ov?.transit) {
+      const { country, exitLocalS, exitId } = ov.transit
+      borders.push({
+        ...spec, id: exitId, fromCountry: country, toCountry: toSt.country,
+        borderLocalS: exitLocalS, borderS: leg.startS + exitLocalS,
+        style: 'open-rail', neutralSection: false
+      })
+    }
+    list.push(...borders)
+    byLegIndex[leg.index] = borders
+    for (const border of borders) byId.set(border.id, border)
     byPairKey.set(pairKey, spec)
   }
 
@@ -253,9 +269,15 @@ export function getBorderCrossingById(id: string): BorderCrossingSpec | undefine
   return reg.byId.get(id) ?? reg.byPairKey.get(id)
 }
 
-/** O(1) lookup of the border crossing on `legIndex`, or `null` if domestic. */
-export function getBorderCrossingForLeg(legIndex: number): BorderCrossingSpec | null {
-  return ensureRegistry().byLegIndex[legIndex] ?? null
+/** Nearest crossing in either heading, or the first if no position is supplied. */
+export function getBorderCrossingForLeg(legIndex: number, localS = 0): BorderCrossingSpec | null {
+  const borders = ensureRegistry().byLegIndex[legIndex]
+  if (!borders) return null
+  let nearest = borders[0]
+  for (let i = 1; i < borders.length; i++) {
+    if (Math.abs(borders[i].borderLocalS - localS) < Math.abs(nearest.borderLocalS - localS)) nearest = borders[i]
+  }
+  return nearest
 }
 
 /**
@@ -321,8 +343,7 @@ export function sampleBorderCrossingAtS(
 ): BorderCrossingSample {
   const dst = out ?? createBorderCrossingSample()
   const { leg, localS } = getLegAtDistance(s)
-  const reg = ensureRegistry()
-  const spec = reg.byLegIndex[leg.index]
+  const spec = getBorderCrossingForLeg(leg.index, localS)
 
   if (!spec) {
     dst.crossing = null
@@ -393,7 +414,7 @@ export function isInsideBorderSlash(s: number, lateralM: number): boolean {
   if (absLat > reg.maxSlashReachM) return false
 
   const { leg, localS } = getLegAtDistance(s)
-  const spec = reg.byLegIndex[leg.index]
+  const spec = getBorderCrossingForLeg(leg.index, localS)
   if (!spec || spec.style !== 'forest-slash' || spec.slashHalfWidthM <= 0) return false
   if (absLat > spec.slashReachM) return false
 
