@@ -79,9 +79,9 @@ function block(acc: Acc, ring: readonly { x: number; z: number }[], y0: number, 
 }
 
 /** Box around a point on a street: half sizes along it and across it. */
-function boxOn(acc: Acc, s: Sample, alongM: number, acrossM: number, shiftM: number, y0: number, y1: number, colour: Vec3, code: number): void {
+function boxOn(acc: Acc, s: Sample, alongM: number, acrossM: number, shiftM: number, y0: number, y1: number, colour: Vec3, code: number, soffit = false): void {
   const x = s.x + s.uz * shiftM, z = s.z - s.ux * shiftM
-  block(acc, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => ({ x: x + s.ux * alongM * a + s.uz * acrossM * b, z: z + s.uz * alongM * a - s.ux * acrossM * b })), y0, y1, colour, code)
+  block(acc, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => ({ x: x + s.ux * alongM * a + s.uz * acrossM * b, z: z + s.uz * alongM * a - s.ux * acrossM * b })), y0, y1, colour, code, soffit)
 }
 
 /** A long face beside a street between two lines, each given as metres to the side and height. `n` is its normal across and up. */
@@ -611,7 +611,7 @@ function buildDeck(acc: Acc, c: ProfiledCrossing, all: readonly Sample[], list: 
     const ring = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([u, v]) => at.world(mid + u * long, s.lat + v * half))
     return { ring: ring.map((p) => ({ x: p.x - at.anchor.x, z: p.z - at.anchor.z })), foot: Math.min(...[...ring, o].map((p) => at.ground(p.x, p.z) - at.anchor.y).filter(Number.isFinite)) }
   }
-  const onColumns = at.furniture?.style === 'eu' && !own && !isPath && wide > COLUMN_IN_M + 1
+  const onColumns = (c.columnBent || (at.furniture?.style === 'eu' && !own)) && !isPath && wide > COLUMN_IN_M + 1
   /** Two columns across the street. */
   const columns = (s: Sample) => [1, -1].map((f) => {
     const off = shift + f * (wide - COLUMN_IN_M), x = s.x + s.uz * off, z = s.z - s.ux * off
@@ -623,7 +623,9 @@ function buildDeck(acc: Acc, c: ProfiledCrossing, all: readonly Sample[], list: 
     if (rr < r0 + 4 || rr > r1 - 4) continue
     const s = sampleAt(line, rr), pair = columns(s)
     if (pair.some(({ lat, ring, foot }) => inside(lat) || !Number.isFinite(foot) || top(s) - depth - foot < 1.5 || (at.clearForPier && !ring.every((p) => at.clearForPier!(p.x + at.anchor.x, p.z + at.anchor.z, top(s) + at.anchor.y))))) continue
-    for (const { ring, foot } of pair) block(acc, ring, foot - 1, top(s) - depth + 0.3, CONCRETE, EDGE_CONCRETE_CODE)
+    const soffit = top(s) - depth
+    for (const { ring, foot } of pair) block(acc, ring, foot - 1, soffit + (c.columnBent ? -0.6 : 0.3), CONCRETE, EDGE_CONCRETE_CODE)
+    if (c.columnBent) boxOn(acc, s, 0.85, wide - 0.55, shift, soffit - 0.7, soffit + 0.15, CAP, EDGE_CONCRETE_CODE, true)
     break
   }
   for (const r of onColumns ? [] : piers) {
@@ -949,7 +951,7 @@ const sameBridge = (a: Crossing, b: Crossing) => a.span !== null && b.span !== n
 /** Everything above the land where a street, path or stream crosses a measured line. `list` are all crossings of the line. */
 export function buildCrossing(acc: Acc, c: Crossing, list: readonly Crossing[], at: CrossingPlace): void {
   const line = sampleStreet(c, at)
-  if (c.aprons) for (const s of line) for (const a of c.aprons) {
+  if (c.kind !== 'water' && c.aprons) for (const s of line) for (const a of c.aprons) {
     const d = Math.hypot(s.past - a.past, s.lat - a.lat)
     if (d < a.radius && s.lat * a.lat > 0) s.h += (a.h - s.h) * smoothstep(Math.min(1, (a.radius - d) / (a.radius - a.flat)))
   }

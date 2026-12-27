@@ -24,7 +24,7 @@ from collections import defaultdict
 
 import numpy as np
 
-from legroads import CLASSES, MARKED_CLASS, WIDTH_M, highway_of, keep_apart, key, number, width_of
+from legroads import CLASSES, MARKED_CLASS, WIDTH_M, highway_of, keep_apart, key, number, separate_split, width_of
 from line import ROOT, load_line, map_coordinates, output, river_width
 
 OVER, UNDER, LEVEL, WATER = 0, 1, 2, 3
@@ -177,9 +177,12 @@ def trace(line, roads, water):
             # Separate carriageways, e.g. the Bronx River Parkway. Each mapped
             # centreline owns only its lanes plus a narrow shoulder.
             w["half"] = min(w["half"], 1.75 * int(tags["lanes"]) + 0.25)
+        if line.cfg["roads"].get("splitMedian") and kind == "motorway" and not tags.get("lanes"):
+            w["forward"] = int(number(tags.get("lanes:forward", 0)))
         ways.append(w)
         for end in (0, -1):
             nodes[key(ll[end])].append((w, end))
+    separate_split(ways, line.cfg["roads"])
     if "signs" in line.cfg["roads"]:
         twins = [w for w in ways if "lanes" in w]
         for w, width in zip(twins, keep_apart([(w["p"], 2 * w["half"], w["lanes"]) for w in twins])):
@@ -987,10 +990,25 @@ def main(name, profile, roads, water, windows=None):
         h = r["pts"][:, 2]
         print(label, f"at the line {h[r['mid']]:5.1f} m, deck ends {h[r['lo']]:5.1f} {h[r['hi']]:5.1f}, far ends {h[0]:5.1f} {h[-1]:5.1f}", "stairs" if any(r["stairs"]) else "")
         rows.append((c, r))
+    # An exit and the mainline sharing a fork on one slab share its elevation.
+    if spec := line.cfg["roads"].get("splitMedian"):
+        for c, r in rows:
+            if c["kind"] != OVER or c["way"]["cls"] != 5:
+                continue
+            for main, deck in rows:
+                if main["kind"] != OVER or main["way"]["name"] != spec["name"] or main["way"]["layer"] != c["way"]["layer"]:
+                    continue
+                if abs(main["s"] - c["s"]) > main["way"]["half"]:
+                    continue
+                if not np.array_equal(main["way"]["ll"][0], c["way"]["ll"][0]):
+                    continue
+                pts = deck["pts"]
+                order = np.argsort(pts[:, 1])
+                r["pts"][:, 2] = np.interp(r["pts"][:, 1], pts[order, 1], pts[order, 2])
     custom_legs = separate_over_layers(rows, line)
     first, raw, wide = encode(rows, line.cfg["leadM"])
     extra = f"  wideSpans: {json.dumps(wide)},\n" if wide else ""
-    for key in ("aprons", "entrances", "skewPierClearance", "bridgeApproaches"):
+    for key in ("aprons", "entrances", "skewPierClearance", "bridgeApproaches", "columnBents", "approachGrades"):
         if controls := line.cfg["crossings"].get(key):
             extra += f"  {key}: {json.dumps(controls)},\n"
     credit = f'Rail and ground: {line.cfg["railCredit"]}'

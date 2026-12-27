@@ -380,6 +380,9 @@ export function prepareRoadTileLayout(
     else atPoint.set(key, [{ road, i }])
   })
   const isJoint = (p: TownRoad['points'][number]) => { const at = atPoint.get(pointKey(p)); return at !== undefined && (at.length > 1 || at[0].i === 0 || at[0].i === at[0].road.points.length - 1) }
+  // A street from the railway underpass joins its own river bridge at grade.
+  // A common endpoint on the graded bank needs no second deck above the street.
+  const banks = crossings?.flatMap(c => c.kind === 'water' || c.kind === 'under' ? c.aprons ?? [] : []) ?? []
   const crossingSegs: (CrossingSeg & { cls: number })[] = []
   const overCrossingSegs: CrossingSeg[] = []
   const overBridgeSegs: (CrossingSeg & { cls: number })[] = [], overEnds: { x: number; z: number }[] = []
@@ -645,6 +648,11 @@ export function prepareRoadTileLayout(
             const hit = segIntersectXZ(a.x, a.z, b.x, b.z, cs.ax, cs.az, cs.bx, cs.bz)
             if (!hit) continue
             const dHit = dists[i] + (dists[i + 1] - dists[i]) * hit.t
+            if (!cs.water && cs.cls === info.road.cls && banks.length) {
+              const end = dHit < totalLen / 2 ? 0 : info.road.points.length - 1
+              const [past, lat] = info.road.points[end]
+              if (Math.min(dHit, totalLen - dHit) < 6 && banks.some(a => Math.hypot(a.past - past, a.lat - lat) <= a.radius)) continue
+            }
             const underY = cs.yA + (cs.yB - cs.yA) * hit.u
             const deckHere = y0 + (y1 - y0) * (dHit / Math.max(1e-4, totalLen))
             const req = underY + (cs.water ? WATER_BRIDGE_CLEAR_M : ROAD_BRIDGE_CLEAR_M)
