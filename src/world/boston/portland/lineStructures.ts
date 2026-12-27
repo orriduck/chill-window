@@ -23,7 +23,11 @@ export function buildLineStructure(id: string, d: number, feature: LineFeature, 
   }
   if (feature.span) {
     const atD = (at: number) => coast ? rail.coastPosition(at) : rail.position('north', at)
-    const origin = atD(d), n = Math.ceil(feature.span / PIER_GAP_M), c = Math.cos(AZIMUTH), s = Math.sin(AZIMUTH)
+    // Two contiguous three-span sections of the Grand Junction bridge.
+    // The middle plate girder is shared by the two track beds.
+    const south = feature.way === 150052475, north = feature.way === 1501638159
+    const charles = south || north
+    const origin = atD(d), n = charles ? 3 : Math.ceil(feature.span / PIER_GAP_M), c = Math.cos(AZIMUTH), s = Math.sin(AZIMUTH)
     const at = (k: number) => {
       const here = d + feature.span! * (0.5 - k / n), p = atD(here).sub(origin)
       return { d: here, x: p.x * c - p.z * s, y: p.y, z: p.x * s + p.z * c }
@@ -35,7 +39,18 @@ export function buildLineStructure(id: string, d: number, feature: LineFeature, 
       const beside = (left: number): Point => [x + u[1] * left, z - u[0] * left]
       const [mx, mz] = beside(middle)
       m.box('paint', mx, y - 1.3, mz, u, length, .86, width, '#746f68')
-      for (const left of [DECK.left - .1, DECK.right + .1]) {
+      if (charles) {
+        for (const left of [DECK.left - .1, middle, DECK.right + .1]) {
+          const [gx, gz] = beside(left)
+          m.box('paint', gx, y - 1.3, gz, u, length - .04, 2.45, .16, '#764d42')
+          for (const h of [-1.29, 1.12]) m.box('paint', gx, y + h, gz, u, length - .02, .09, .44, '#93594a')
+          const bays = Math.ceil(length / 2.6)
+          for (let i = 0; i <= bays; i++) {
+            const t = (i / bays - .5) * (length - .22)
+            m.box('paint', gx + u[0] * t, y - 1.23, gz + u[1] * t, u, .1, 2.37, .35, '#603d36')
+          }
+        }
+      } else for (const left of [DECK.left - .1, DECK.right + .1]) {
         const [gx, gz] = beside(left)
         m.box('paint', gx, y - 1.4, gz, u, length, 1.35, .24, '#525653')
         for (const h of [.48, .99]) m.box('paint', gx, y + h, gz, u, length, .06, .06, '#737975')
@@ -46,7 +61,8 @@ export function buildLineStructure(id: string, d: number, feature: LineFeature, 
         }
       }
       for (const [end, side] of k === n - 1 ? [[a, 1], [b, -1]] as const : [[a, 1]] as const) {
-        const abutment = end === b || k === 0, from = start - end.d
+        if (south && end === b) continue // One river pier at the join, owned by the northern section.
+        const abutment = end === b || (k === 0 && !north), from = start - end.d
         const foot = abutment ? -5.5 : land.ground(from, middle) - land.altitude(from) - 1
         const long = abutment ? 1.2 : 2, shift = abutment ? side * long / 2 : 0
         m.box('paint', end.x + u[1] * middle + u[0] * shift, end.y + foot, end.z - u[0] * middle + u[1] * shift, u, long, -1.3 - foot, width - (abutment ? 0 : 1.4), '#9a948a')

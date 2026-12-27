@@ -196,8 +196,48 @@ it('keeps the same vegetation exclusions when the road tiles change beside the P
     await vi.waitFor(() => expect(parent.getObjectByName('StationHero_r2-pike-5400')).toBeDefined())
     expect(legHousesVersion()).toBe(before)
     expect(covered()).toBe(true)
+
+    // A point on the surveyed deck, visible from both legs at Allston.
+    const deck = spline.fromSurvey(4618.53, -1457.58, new Vector3()).add(spline.originOffset)
+    const bend = spline.fromSurvey(4697, -1454.27, new Vector3()).add(spline.originOffset)
+    for (const leg of ['west', 'north'] as const) {
+      route.leg = leg
+      const block = SOUTH_S - (leg === 'west' ? 5400 : 4900)
+      const ground = stopGroundNear(block - 1, block + 1)
+      expect(ground?.near(deck.x, deck.z, 0), leg).toBe(true)
+      expect(ground?.near(bend.x, bend.z, 0), leg).toBe(true)
+    }
   } finally {
     scenes.dispose()
   }
   expect(stopGroundNear(SOUTH_S - 4410, SOUTH_S - 4390)).toBeNull()
+})
+
+it('keeps every Pike lane clear under the skew Beacon, Carlton and Commonwealth bridges', () => {
+  const ray = new Raycaster()
+  for (const pack of ['r2-pike-4240', 'r2-pike-4820']) {
+    const plan = JSON.parse(readFileSync('src/world/boston/portland/stationPlans/' + pack + '.json', 'utf8'))
+    const steps = corridorSteps(pack, plan)
+    let step = steps.next()
+    while (!step.done) step = steps.next()
+    const road = step.value
+    road.updateMatrixWorld(true)
+    let metres = 0
+    for (const [, x, z, u, v, y, endY, width, height] of plan.beams) {
+      if (width !== 15000 || height !== 380) continue
+      const forward = new Vector3(u - x, endY - y, v - z)
+      ray.far = forward.length() / 1000
+      metres += ray.far
+      forward.normalize()
+      const across = new Vector3(-forward.z, 0, forward.x)
+      // Follow all four lanes at windscreen height, including the outside lanes.
+      for (const lane of [-1.5, -.5, .5, 1.5]) {
+        const eye = new Vector3(x, y + height / 2, z).multiplyScalar(.001).addScaledVector(across, lane * 3.55)
+        eye.y += 1.5
+        ray.set(eye, forward)
+        expect(ray.intersectObject(road).length, `${pack} at ${x},${z}, lane ${lane}`).toBe(0)
+      }
+    }
+    expect(metres).toBeGreaterThan(900)
+  }
 })

@@ -10,7 +10,7 @@ import { riverSpot, riversOfLine, type River } from '../rivers'
 import { riverGeometry } from '../water/riverMesh'
 import { waterGeometry, waterMesh } from '../water/waterMaterial'
 import type { CrossingPlace } from './legCrossings'
-import { bedOfLine, buildTownRoad, buildTownRoadJunctions, decodeRoads, giveWayToCrossings, onRails, PORTAL_NEAR_M, prepareRoadTileLayout, roadGround, roadRings, roadsBetween, type RoadData, type TownRoad, type TownRoads } from './legRoads'
+import { bedOfLine, buildTownRoad, buildTownRoadJunctions, decodeRoads, giveWayToCrossings, onRails, PORTAL_NEAR_M, prepareRoadTileLayout, roadGround, roadRings, roadsBetween, type RoadData, type RoadTileLayout, type TownRoad, type TownRoads } from './legRoads'
 import { HighwayFurnitureCollector } from './highwayFurniture'
 import { EuropeHighwayFurniture, SignAtlas } from './europeHighwayFurniture'
 import type { GradeSample } from './highwayGrade'
@@ -81,6 +81,10 @@ export interface TownLine {
   crossings?: CrossingData
   /** Lazy-loaded crossing data (keeps per-leg crossings out of initial JS). */
   loadCrossings?: () => Promise<CrossingData>
+  /** Branches may have already registered their decoded streets for terrain grading. */
+  registeredCrossings?: () => readonly Crossing[]
+  /** Surveyed approach profiles for bridges between the streets of a branch. */
+  fitBridges?: (bridges: RoadTileLayout['bridges']) => void
   /** Whether overhead catenary wires run above the tracks (adds wire-protection screens on overbridges). Defaults to true. */
   electrified?: boolean
   greatBridges?: readonly GreatBridge[]
@@ -724,7 +728,7 @@ export class LegTowns {
         if (line !== this.line) return
         this.usa = usa
         this.roads = roads ? decodeRoads(roads, toGame) : null
-        this.crossings = line.crossings ? crossingsOf(line.crossings) : crossingData ? decodeCrossings(crossingData, toGame) : []
+        this.crossings = line.crossings ? crossingsOf(line.crossings) : crossingData ? line.registeredCrossings?.() ?? decodeCrossings(crossingData, toGame) : []
         this.mouths = mouthsOf(line.crossings)
         this.builder = builder ?? null
         if (this.roads) this.roads = giveWayToCrossings(this.roads, this.crossings)
@@ -1098,6 +1102,7 @@ export class LegTowns {
       seen: this.gradeSeen,
       portals: mouthsAt
     } : undefined, (c) => c.low ? undefined : this.builder?.crossingHeights(c, crossingPlace(c)), onRails(this.surface))
+    this.line?.fitBridges?.(layout.bridges)
     const crossingPlace = (c: Crossing): CrossingPlace => ({ world, railY, track2, ground, anchor, dryM: Math.max(dryM, lakeY(baseS + c.points[c.mid].past)), joints: layout.crossingJoints(c) })
     const levels = [...(this.roads.levels ?? []), ...this.crossings.filter((c) => c.kind === 'level').map((c) => c.points[c.mid].past)]
     const onBed = bedOfLine(this.surface, levels, baseS), offBed = (x: number, z: number) => { const y = ground(x, z); return onBed(x, z, y) ? -Infinity : y }

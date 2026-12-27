@@ -139,7 +139,7 @@ def siding(d, a, b):
         beam(d, p-n*1.22, p+n*1.22, -.09, .23, .11, TIE)
 
 
-def overpass(d, a, b, width):
+def overpass(d, a, b, width, junction=None, attached=False):
     # Span only the mapped crossing. The backs of the two abutments turn
     # down into the street banks. Keep the entire rail + Pike aperture clear.
     u, v = normal(a-b), (b-a)/np.linalg.norm(b-a)
@@ -147,10 +147,17 @@ def overpass(d, a, b, width):
         beam(d, p, q, 7.98, width, .46, ASPHALT)
         for sign in (-1, 1):
             curb = sign*u*(width/2-.6)
-            beam(d, p+curb, q+curb, 8.55, 1.2, .88, CEMENT)
+            # Leave the mouth of Essex Street open on the Commonwealth Avenue deck.
+            intervals = [(0, np.linalg.norm(q-p))]
+            if junction is not None and np.dot(junction-p, curb) > 0:
+                offset = np.dot(junction-p, v)
+                intervals = [(0, min(intervals[0][1], offset-7)), (max(0, offset+7), intervals[0][1])]
+            for lo, hi in intervals:
+                if hi > lo:
+                    beam(d, p+curb+lo*v, p+curb+hi*v, 8.55, 1.2, .88, CEMENT)
         for f in np.linspace(-.46, .46, math.ceil(width/2.4)):
             beam(d, p+f*width*u, q+f*width*u, 7.26, .37, 1.02, GREEN if d > 2800 else GIRDER)
-    for p in (a, b):
+    for p in ((a,) if attached else (a, b)):
         post(d, p, u, -.44, 7.83, 1.8, width, CEMENT)
 
 
@@ -175,10 +182,66 @@ for line in (folder/'west.geojsonl').open():
     t = item['properties']
     if t.get('@type') != 'way' or item['geometry']['type'] != 'LineString':
         continue
-    if t['@id'] in cross or t['@id'] in yard|fan or t.get('barrier') or t.get('ref') == 'I 90':
+    if t['@id'] in (1454034176, 1449623846) or t['@id'] in cross or t['@id'] in yard|fan or t.get('barrier') or t.get('ref') == 'I 90':
         geom = sh.transform(shape(item['geometry']), local)
         if sh.dwithin(geom, axis, 120):
             ways[t['@id']] = t, geom
+
+# Fit the three skew bridges to the full corridor. Fixed offsets along a
+# crossing miss the outer lanes of I-90, especially on the acute diagonals.
+pike = sh.union_all([line.buffer((3.55*int(tags['lanes'])+.8)/2)
+                     for tags, line in ways.values()
+                     if tags.get('highway') == 'motorway' and tags.get('ref') == 'I 90'])
+paired = {1364675670: 1364675671, 196203198: 196203203}
+
+
+def skew_bridge(key, d, centre, along):
+    width = cross[key]
+    if key in paired:
+        # Each pair shares one slab. Project the separation across the street,
+        # not along the track where the two intersections are further apart.
+        other = np.array(ways[paired[key]][1].intersection(axis).coords[0])
+        width += abs(np.dot(other-centre, normal(along)))
+        centre = (centre+other)/2
+
+    def bearing(direction):
+        edge = normal(along)*width/2
+        for length in range(14, 181):
+            p = centre+direction*length
+            wall = LineString([p-edge, p+edge])
+            if wall.distance(axis) > 10 and wall.distance(pike) > 2.5:
+                return p
+        raise ValueError(f'No clear bearing for bridge {key}')
+
+    a, b = bearing(-along), bearing(along)
+    junction = None
+    if key == 196203198:
+        # The short Essex Street bridge joins the southern edge. Its upper
+        # end bears on this deck instead of continuing through both lanes.
+        essex = ways[1388647120][1]
+        foot = np.array(essex.coords[-1])
+        edge_normal = normal(along)
+        if np.dot(foot-centre, edge_normal) < 0:
+            edge_normal = -edge_normal
+        junction = centre + along*np.dot(foot-centre, along) + edge_normal*width/2
+        length = np.dot(foot-junction, edge_normal)
+        overpass(d, junction+edge_normal*length, junction, cross[1388647120], attached=True)
+    overpass(d, a, b, width, junction)
+    # On a skew bridge the space for bents runs diagonally under the deck.
+    # Search beneath individual stringers, between the railway and the Pike.
+    for f in np.linspace(-.46, .46, math.ceil(width/2.4))[::2]:
+        start = a + normal(along)*f*width
+        for offset in np.arange(3, np.linalg.norm(b-a)-3, .5):
+            pt = start+along*offset
+            if Point(pt).distance(pike) < 1.25:
+                break
+            if Point(pt).distance(axis) < 3.9:
+                continue
+            k = station(pt)
+            if np.dot(pt-rail[k], side(k)) > 3.9:
+                post(d, pt, normal(along), -.44, 6.77, 1.10, 1.22, CEMENT)
+                break
+
 
 for key, (tags, line) in sorted(ways.items()):
     if key in cross:
@@ -191,6 +254,11 @@ for key, (tags, line) in sorted(ways.items()):
         u = delta/np.linalg.norm(delta)
         if np.dot(u, side(d)) < 0:
             u = -u
+        if key in paired.values() or key == 1388647120:
+            continue
+        if key in paired or key == 1388687882:
+            skew_bridge(key, d, np.array(hit.coords[0]), u)
+            continue
         # At the east throat the tracks lie south of the Pike. By Cambridge St
         # both road carriageways have swung north of the track fan.
         low, high = (-25, 55) if d < 1840 else (-15, 56) if d < 5200 else (-18, 81)
@@ -267,6 +335,20 @@ for ids in [(8650520, 1328696701, 26404831), (8650886, 931394069)]:
             for p in safe:
                 post(d, p, n, -.72, level-1.8, 1.3, 1.38, CEMENT, bridge=True)
 
+# The west and north arms share vegetation here, but the street changes
+# owner on the bend. Keep both halves of the Harry Agganis Way / Buick
+# Street corner clear in the same survey frame as the viaduct.
+def campus_corner(ways, anchor):
+    rings = []
+    for way, half in ((1454034176, 3), (1449623846, 5.25)):
+        coords = np.array(ways[way][1].coords)-anchor
+        points = [(x*c-z*s, x*s+z*c) for z, x in coords]
+        for a, b in zip(points, points[1:]):
+            poly = LineString([a, b]).buffer(half, cap_style='square')
+            rings.append([round(v, 2) for xy in list(poly.exterior.coords)[:-1] for v in xy])
+    return rings
+
+
 print('Road crossings', len(cross), 'missing', cross.keys()-ways.keys())
 clearings = {}
 tiles = [dict(leg='west', pack='r2-allston-viaduct', d=5500)]
@@ -284,6 +366,8 @@ for d, rows in parts.items():
             for piece in sh.get_parts(sh.clip_by_rect(area, x, z, x+32, z+32)):
                 if piece.geom_type == 'Polygon' and piece.area > .01:
                     ground.append([round(v, 2) for xy in list(piece.exterior.coords)[:-1] for v in xy])
+    if d == 5400:
+        ground.extend(campus_corner(ways, rail[d]))
     clearings[pack] = ground
     plan = dict(colours=['#'+v for v in palette], beams=rows)
     (folder/(pack+'.json')).write_text(json.dumps(plan, separators=(',', ':'))+'\n')

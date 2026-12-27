@@ -246,6 +246,33 @@ function simplify(points) {
 const pike = new Set([8651186, 8640461, 1312526591, 8645007, 86479053, 1221455510,
   86479058, 327500936, 8814367, 8646132, 8650558, 34951024, 8650886, 931394069,
   1328696701, 26404831, 138749275, 263264144, 1452782157, 834057750, 834057749])
+// These north-arm OSM ways also project onto the surveyed west-arm
+// Pike tiles as the train changes ends. Keep one owner on both arms.
+const allstonPike = new Set([8646132, 8650520, 8650558, 8650886, 8814367, 26404831,
+  34951024, 86479058, 327500936, 931394069, 1328696701])
+const memorialSpan = new Set([1469311105, 1469311106, 1469311107, 1469311108, 518381821])
+
+/** One four-lane flyover above the rotary. The two OSM directions carry
+ * the width of the entire bridge. Join the east end to the same midpoint
+ * as the Memorial Drive railway crossing baked by crossings.py. */
+function memorialFlyover(ways, local) {
+  const east = ways.find(w => w.id === 26284986), west = ways.find(w => w.id === 8614906)
+  const other = west.points.slice().reverse()
+  const run = points => {
+    const xy = points.map(local), dist = [0]
+    for (let i = 1; i < xy.length; i++) dist.push(dist[i - 1] + Math.hypot(xy[i][0] - xy[i - 1][0], xy[i][1] - xy[i - 1][1]))
+    return dist.map(d => d / dist.at(-1))
+  }
+  const a = run(east.points), b = run(other)
+  east.points = east.points.map((p, i) => {
+    const j = Math.max(1, b.findIndex(t => t >= a[i])), t = (a[i] - b[j - 1]) / (b[j] - b[j - 1])
+    return p.map((v, k) => (v + other[j - 1][k] * (1 - t) + other[j][k] * t) / 2)
+  })
+  east.oneway = 'no'
+  east.lanes = '4'
+  ways.splice(ways.indexOf(west), 1)
+}
+
 function bakeRoads(leg, north, s) {
   const rows = []
   const held = loadHeldCrossings(leg)
@@ -257,13 +284,18 @@ function bakeRoads(leg, north, s) {
     const own = [piece.points[0].journey + (piece.i ? 200 : 0), piece.points.at(-1).journey - 194]
     const sitesHere = sites.filter(site => (site.leg === 'north') === north && Boolean(site.coast) === coastOnly)
     const pieceWays = JSON.parse(readFileSync(file(piece).replace('.json', '.roads.json')))
+    if (leg === 'north' && piece.i === 0) memorialFlyover(pieceWays, local)
     const arms = new Map(), widest = new Map()
     for (const way of pieceWays) {
+      if (leg === 'north' && (allstonPike.has(way.id) || memorialSpan.has(way.id))) continue
       let cls = ROADS[way.highway]
       if (cls === undefined || (way.tunnel && way.tunnel !== 'no')) continue
       const surf = way.surface
       if ((cls === 5 || cls === 6) && (SOFT_SURFACE.has(surf) || GRAVEL_SURFACE.has(surf))) cls = TRACK_CLS
-      const w = mappedRoadWidth(way, cls)
+      // Each one-lane slip beside the flyover repeats a 13.7 m tag.
+      // Allow a 3.5 m lane plus two 0.5 m shoulders on its own axis.
+      const slip = way._memorialSlip = leg === 'north' && (way.id === 8615109 || way.id === 1095710709)
+      const w = slip ? 4.5 : mappedRoadWidth(way, cls)
       way._cls = cls; way._width = w
       way.points.forEach((pt, idx) => {
         const k = llKey(pt)
@@ -311,7 +343,8 @@ function bakeRoads(leg, north, s) {
         const bed = side > 0 ? side < CLEAR_M.right - 2 + half : -side < CLEAR_M.left - 2 + half
         const station = sitesHere.some(site => Math.abs(along + site.d) < (site.groundFit ? ROAD_STATION.along : HALL_M) && Math.abs(side) < (site.groundFit ? ROAD_STATION.side : HALL_M))
         const inModel = !north && pike.has(way.id) && at.journey < 8330 && Math.abs(side) < 199
-        const done = held.length > 0 && coveredByCrossing(along, side, held)
+        // Beyond the merge the crossing owns the full six-lane section.
+        const done = (way._memorialSlip && side > -64) || (held.length > 0 && coveredByCrossing(along, side, held))
         if (outside || bed || station || inModel || done) { close(); continue }
         if (run.length > 0 && plain[di] !== runPlain) {
           const last = run.at(-1)

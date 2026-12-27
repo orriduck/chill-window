@@ -78,7 +78,9 @@ function inWorldAxes(flat: number[], turn: number): [number, number][] {
 
 /** What trees keep free of, and what grass keeps free of, in world x and z. */
 function clearings(site: Site, spline: WorldSpline) {
-  const houses = new HouseFootprints(), ground = new HouseFootprints(1), turn = modelTurn(spline), c = Math.cos(turn), s = Math.sin(turn), origin = spline.portland!.onLeg(armOf(site), () => spline.sampleWorldPosition(SOUTH_S - site.d))
+  const houses = new HouseFootprints(), ground = new HouseFootprints(1), turn = modelTurn(spline), c = Math.cos(turn), s = Math.sin(turn)
+  // Share the model's survey anchor even when the active rail doubles back.
+  const origin = siteAnchor(site, spline.portland!, spline).add(spline.originOffset)
   const add = (ring: number[], trees: boolean) => {
     const world = ring.map((v, i) => i % 2 ? origin.z - ring[i - 1] * s + v * c : origin.x + v * c + ring[i + 1] * s)
     ground.add(world)
@@ -205,6 +207,7 @@ function within(site: Site, route: Route, loadM: number, forkM: number): boolean
   }
   if (site.coast) return false
   const past = portlandGeometry.toe - site.d
+  if (site.at && route.leg === 'north') return Math.abs(route.distance - portlandGeometry.toe) + Math.abs(past) <= forkM
   if (past < 0) return Math.abs(route.distance - site.d) <= loadM
   if (past > FORK_SITE_M) return site.leg === route.leg && Math.abs(route.distance - site.d) <= loadM
   return (site.leg === route.leg ? Math.abs(route.distance - site.d) : Math.abs(route.distance - portlandGeometry.toe) + past) <= forkM
@@ -317,7 +320,12 @@ export class PortlandStationScenes {
     const near = [...this.corridor, ...this.clear, ...this.slots.values()].filter(slot => slot.footprints)
     // A station and the roads on either side can occupy the same tree block.
     const at = (key: 'footprints' | 'ground') => (from: number, to: number) => {
-      const hits = near.filter(({ site }) => (armOf(site) === route?.leg || (site.feature?.water && !site.coast)) && SOUTH_S - site.d > from - 400 && SOUTH_S - site.d < to + 400)
+      const hits = near.filter(({ site }) => {
+        // On the north arm, decreasing distance can put a tree block far
+        // from the west tile's chainage while still directly under its deck.
+        if (site.at) return from <= SOUTH_S - portlandGeometry.toe + FORK_KEEP_M && to >= SOUTH_S - portlandGeometry.toe - FORK_KEEP_M
+        return (armOf(site) === route?.leg || (site.feature?.water && !site.coast)) && SOUTH_S - site.d > from - 400 && SOUTH_S - site.d < to + 400
+      })
         .map(slot => slot[key]!)
       if (hits.length < 2) return hits[0] ?? null
       return {

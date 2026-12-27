@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three/webgpu'
 import { SOUTH_S } from '../../world/boston/BostonService'
+import { portlandGeometry } from '../../world/boston/portland/geometry'
 import { PortlandRoute, portlandStationSites } from '../../world/boston/portland/route'
 import { portlandTowns } from '../../world/boston/portland/towns'
 import { TOWNS as COAST } from '../../world/boston/portland/towns/coast'
@@ -48,6 +49,19 @@ describe('real towns beside the line Boston–Portland', () => {
     expect(faults.slice(0, 5)).toEqual([])
     const [from, to] = leg === 'coast' ? [185_000, 186_000] : leg === 'west' ? [-4_000, -3_000] : [20_000, 21_000], near = roadsBetween(all, from, to)
     expect(new Set(near)).toEqual(new Set(all.roads.filter(road => road.from < to && road.to >= from)))
+  })
+
+  it('carries Memorial Drive over the Grand Junction on one continuous span', async () => {
+    const { line, toGame } = portlandTowns('north')(SOUTH_S)
+    await line.loadCrossings!()
+    const centre = toGame(6409 - 2 * portlandGeometry.stop)
+    const decks = line.registeredCrossings!().filter(c => c.kind === 'over' && Math.abs(c.points[c.mid].past - centre) < 20)
+    expect(decks).toHaveLength(1)
+    const deck = decks[0]
+    expect(deck.points[deck.lo].lat).toBeLessThan(-13)
+    expect(deck.points[deck.hi].lat).toBeGreaterThan(17)
+    expect(deck.legs).toEqual([])
+    expect(Math.min(...deck.points.slice(deck.lo, deck.hi + 1).map(p => p.h))).toBeGreaterThan(6.5)
   })
 
   it('draws nearly all the houses of Haverhill on its slopes, and its streets on the land', () => {
