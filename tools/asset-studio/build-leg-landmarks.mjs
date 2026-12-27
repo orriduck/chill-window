@@ -136,6 +136,14 @@ const LEGS = {
       'big-papillion-creek-bridge',
     ],
   },
+  'hastings-ne-lincoln-ne': {
+    script: 'tools/asset-studio/blender/landmarks/hastings_ne_lincoln_ne_landmarks.py',
+    names: [
+      'big-blue-river-crete-bridge',
+      'salt-creek-lincoln-bridge',
+      'school-creek-sutton-bridge',
+    ],
+  },
   'penn-new-haven': {
     script: 'tools/asset-studio/blender/landmarks/penn_new_haven_landmarks.py',
     names: [

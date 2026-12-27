@@ -1,0 +1,393 @@
+{
+ "id": "hastings-ne",
+ "name": "Hastings",
+ "generated": "2026-12-27",
+ "point": {
+  "lat": 40.5838217,
+  "lon": -98.3876133
+ },
+ "note": "Links and licence notes only. No photo, video or model is copied into the repo. Thumbnails are hot links for review, not assets.",
+ "sourceStatus": {
+  "wikidata": {
+   "status": "ok"
+  },
+  "commons": {
+   "status": "ok",
+   "count": 12,
+   "candidates": 21,
+   "notOpen": 0
+  },
+  "panoramax": {
+   "status": "empty",
+   "count": 0
+  },
+  "mapillary": {
+   "status": "needs-token"
+  },
+  "kartaview": {
+   "status": "ok",
+   "count": 1
+  },
+  "sketchfab": {
+   "status": "error",
+   "error": "HTTP 504 <html> <head><title>504 Gateway Time-out</title></head> <body> <center><h1>504 Gateway Time-out</h1></center> </body"
+  },
+  "youtube": {
+   "status": "ok",
+   "count": 6
+  },
+  "manual": {
+   "status": "none",
+   "count": 0
+  }
+ },
+ "wikidata": {
+  "status": "ok",
+  "qid": "Q5680255",
+  "label": "Hastings",
+  "commonsCategory": "Burlington Station (Hastings, Nebraska)",
+  "image": "Burlington Station (Hastings, Nebraska) from N.JPG",
+  "inception": "1902",
+  "url": "https://www.wikidata.org/wiki/Q5680255",
+  "enwiki": "https://en.wikipedia.org/wiki/Hastings_station_(Nebraska)"
+ },
+ "photos": [
+  {
+   "title": "Burlington Station (Hastings, Nebraska) from N.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Burlington_Station_(Hastings,_Nebraska)_from_N.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/Burlington_Station_%28Hastings%2C_Nebraska%29_from_N.JPG/960px-Burlington_Station_%28Hastings%2C_Nebraska%29_from_N.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2205,
+   "height": 644,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Ammodramus",
+   "captured": "2010-05-31",
+   "shows": "exterior",
+   "description": "Burlington Station in Hastings, Nebraska ; seen from the north. The Spanish Colonial Revival building was constructed in 1900, and is listed in the National Reg",
+   "via": "wikidata-image"
+  },
+  {
+   "title": "19950723 01 Burlington Northern Hastings, Nebraska (5361370446).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:19950723_01_Burlington_Northern_Hastings,_Nebraska_(5361370446).jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9d/19950723_01_Burlington_Northern_Hastings%2C_Nebraska_%285361370446%29.jpg/960px-19950723_01_Burlington_Northern_Hastings%2C_Nebraska_%285361370446%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 1800,
+   "height": 1230,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "David Wilson from Oak Park, Illinois, USA",
+   "captured": "1995-07-23",
+   "shows": "exterior",
+   "description": "Burlington Station in Hastings, Nebraska in 1995. The Spanish Colonial Revival building was constructed in 1900, and is listed in the National Register of Histo",
+   "via": "category",
+   "distM": 1039
+  },
+  {
+   "title": "Hastings Amtrak station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Hastings_Amtrak_station.jpg",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Hastings_Amtrak_station.jpg/960px-Hastings_Amtrak_station.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 3648,
+   "height": 2736,
+   "licence": "CC BY 2.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/2.0",
+   "open": true,
+   "author": "samswitzer",
+   "captured": "2008-05-23",
+   "shows": "exterior",
+   "description": "A platform at the Amtrak station in Hastings, Nebraska.",
+   "via": "category"
+  },
+  {
+   "title": "Burlington Station (Hastings, Nebraska) from NW.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Burlington_Station_(Hastings,_Nebraska)_from_NW.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/Burlington_Station_%28Hastings%2C_Nebraska%29_from_NW.JPG/960px-Burlington_Station_%28Hastings%2C_Nebraska%29_from_NW.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2219,
+   "height": 811,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Ammodramus",
+   "captured": "2010-05-31",
+   "shows": "exterior",
+   "description": "Burlington Station in Hastings, Nebraska ; seen from the northwest. The Spanish Colonial Revival building was constructed in 1902, and is listed in the National",
+   "via": "category"
+  },
+  {
+   "title": "Burlington Station (Hastings, Nebraska) from SW 1.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Burlington_Station_(Hastings,_Nebraska)_from_SW_1.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/Burlington_Station_%28Hastings%2C_Nebraska%29_from_SW_1.JPG/960px-Burlington_Station_%28Hastings%2C_Nebraska%29_from_SW_1.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2224,
+   "height": 856,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Ammodramus",
+   "captured": "2010-05-31",
+   "shows": "exterior",
+   "description": "Burlington Station in Hastings, Nebraska ; seen from the southwest. The Spanish Colonial Revival building was constructed in 1900, and is listed in the National",
+   "via": "category"
+  },
+  {
+   "title": "Burlington Station (Hastings, Nebraska) from SW 2.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:Burlington_Station_(Hastings,_Nebraska)_from_SW_2.JPG",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f3/Burlington_Station_%28Hastings%2C_Nebraska%29_from_SW_2.JPG/960px-Burlington_Station_%28Hastings%2C_Nebraska%29_from_SW_2.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 2334,
+   "height": 920,
+   "licence": "Public domain",
+   "open": true,
+   "author": "Ammodramus",
+   "captured": "2010-05-31",
+   "shows": "exterior",
+   "description": "Burlington Station in Hastings, Nebraska ; seen from the southwest. The Spanish Colonial Revival building was constructed in 1900, and is listed in the National",
+   "via": "category"
+  },
+  {
+   "title": "M 4009821 se 14 060 20200710.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4009821_se_14_060_20200710.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/M_4009821_se_14_060_20200710.tif/lossless-page1-960px-M_4009821_se_14_060_20200710.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 9560,
+   "height": 12300,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von Nebraska 2020 über das NAIP des USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "M 4009822 sw 14 060 20200710.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4009822_sw_14_060_20200710.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/M_4009822_sw_14_060_20200710.tif/lossless-page1-960px-M_4009822_sw_14_060_20200710.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 9560,
+   "height": 12300,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von Nebraska 2020 über das NAIP des USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "M 4009829 nw 14 060 20200710.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4009829_nw_14_060_20200710.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/M_4009829_nw_14_060_20200710.tif/lossless-page1-960px-M_4009829_nw_14_060_20200710.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 9550,
+   "height": 12280,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von Nebraska 2020 über das NAIP des USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "M 4009829 se 14 060 20200710.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4009829_se_14_060_20200710.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/M_4009829_se_14_060_20200710.tif/lossless-page1-960px-M_4009829_se_14_060_20200710.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 9570,
+   "height": 12290,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von Nebraska 2020 über das NAIP des USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "M 4009829 sw 14 060 20200710.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4009829_sw_14_060_20200710.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/M_4009829_sw_14_060_20200710.tif/lossless-page1-960px-M_4009829_sw_14_060_20200710.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 9570,
+   "height": 12280,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von Nebraska 2020 über das NAIP des USDA.",
+   "via": "geosearch-10km"
+  },
+  {
+   "title": "M 4009830 ne 14 060 20200710.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:M_4009830_ne_14_060_20200710.tif",
+   "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1f/M_4009830_ne_14_060_20200710.tif/lossless-page1-960px-M_4009830_ne_14_060_20200710.tif.png?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "width": 9580,
+   "height": 12300,
+   "licence": "Public domain",
+   "open": true,
+   "author": "NOAA Office for Coastal Management / The USDA-FSA Aerial Photography Field offic",
+   "captured": "Published ",
+   "shows": "aerial",
+   "description": "Luftaufnahmen von Nebraska 2020 über das NAIP des USDA.",
+   "via": "geosearch-10km"
+  }
+ ],
+ "street": {
+  "panoramax": [],
+  "mapillary": [],
+  "kartaview": [
+   {
+    "id": "89864877",
+    "viewer": "https://kartaview.org/details/518961/3600",
+    "thumb": "https://cdn.kartaview.org/pr:sharp/aHR0cHM6Ly9zdG9yYWdlNS5vcGVuc3RyZWV0Y2FtLm9yZy9maWxlcy9waG90by8yMDE3LzgvNy90aC81MTg5NjFfZDM2NDFfNTk4OTEwNzdhYzliOC5qcGc",
+    "captured": "2017-08-08",
+    "azimuthDeg": "91.5",
+    "licence": "CC BY-SA 4.0 (KartaView)"
+   }
+  ]
+ },
+ "videos": [
+  {
+   "kind": "cab-ride",
+   "title": "Lincoln to Peterborough via Spalding — Hastings DEMU cab ride — 1 July 2017",
+   "url": "https://www.youtube.com/watch?v=mkgExp2t1Aw",
+   "channel": "Hastings Diesels Ltd",
+   "length": "1:02:55",
+   "published": "8y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "57:55",
+     "shows": "arrival: last 5 minutes into the station (inferred from the title)",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=mkgExp2t1Aw&t=3475s"
+    }
+   ]
+  },
+  {
+   "kind": "cab-ride",
+   "title": "Cleethorpes to Lincoln – Hastings DEMU cab ride — 1 July 2017 – audio from back cab",
+   "url": "https://www.youtube.com/watch?v=RmF81bgyp2U",
+   "channel": "Hastings Diesels Ltd",
+   "length": "1:00:09",
+   "published": "8y ago",
+   "licence": "YouTube standard licence (link only)",
+   "onRoute": true,
+   "timestamps": [
+    {
+     "t": "55:09",
+     "shows": "arrival: last 5 minutes into the station (inferred from the title)",
+     "source": "title",
+     "url": "https://www.youtube.com/watch?v=RmF81bgyp2U&t=3309s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "Hastings Walking Tour 4K | From Hastings Station to Hastings Pier",
+   "url": "https://www.youtube.com/watch?v=fH7TWm36nq4",
+   "channel": "Spectrum Walking Tours",
+   "length": "15:12",
+   "published": "6mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "chapter: Hastings Train Station",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=fH7TWm36nq4&t=0s"
+    },
+    {
+     "t": "14:07",
+     "shows": "chapter: Hastings Pier",
+     "source": "chapter",
+     "url": "https://www.youtube.com/watch?v=fH7TWm36nq4&t=847s"
+    }
+   ]
+  },
+  {
+   "kind": "walking",
+   "title": "HASTINGS UK - Hastings Town Centre & Old Town Walking Tour 4K",
+   "url": "https://www.youtube.com/watch?v=KnVrRCEY_SY",
+   "channel": "TV Journeys",
+   "length": "26:17",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=KnVrRCEY_SY&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Hastings Seafront | A Cinematic Drone Film",
+   "url": "https://www.youtube.com/watch?v=Nyi4bYd0d90",
+   "channel": "Aerodrone UK",
+   "length": "4:07",
+   "published": "11mo ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=Nyi4bYd0d90&t=0s"
+    }
+   ]
+  },
+  {
+   "kind": "drone",
+   "title": "Hastings Point - Australia - Includes 4K Drone Footage",
+   "url": "https://www.youtube.com/watch?v=sLmsl4KD5hM",
+   "channel": "Gavin Hart Media",
+   "length": "6:36",
+   "published": "4y ago",
+   "licence": "YouTube standard licence (link only)",
+   "timestamps": [
+    {
+     "t": "0:00",
+     "shows": "whole video (no chapter names the station)",
+     "source": "none",
+     "url": "https://www.youtube.com/watch?v=sLmsl4KD5hM&t=0s"
+    }
+   ]
+  }
+ ],
+ "threeD": {
+  "openData": [
+   {
+    "name": "USGS 3D Elevation Program (lidar point clouds and DEMs)",
+    "url": "https://www.usgs.gov/3d-elevation-program",
+    "licence": "US public domain",
+    "use": "may be used freely",
+    "lod": "lidar point clouds"
+   },
+   {
+    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
+    "url": "https://docs.overturemaps.org/guides/buildings/",
+    "licence": "ODbL 1.0",
+    "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+    "lod": "footprints + height/levels"
+   },
+   {
+    "name": "Microsoft Global ML Building Footprints",
+    "url": "https://github.com/microsoft/GlobalMLBuildingFootprints",
+    "licence": "ODbL 1.0",
+    "use": "footprints may be used with attribution (also inside Overture)",
+    "lod": "footprints, some heights"
+   }
+  ],
+  "sketchfab": []
+ },
+ "links": {
+  "osm": "https://www.openstreetmap.org/#map=16/40.5838217/-98.3876133",
+  "overture": "https://explore.overturemaps.org/#16.5/40.5838217/-98.3876133",
+  "googleEarth3d": "https://earth.google.com/web/@40.5838217,-98.3876133,587a,1500d,35y,87h,60t,0r",
+  "commonsMap": "https://commons.wikimedia.org/wiki/Special:Map/16/40.5838217/-98.3876133",
+  "mapillary": "https://www.mapillary.com/app/?lat=40.5838217&lng=-98.3876133&z=17",
+  "panoramax": "https://api.panoramax.xyz/#focus=map&map=17/40.5838217/-98.3876133",
+  "youtubeCabRide": "https://www.youtube.com/results?search_query=Hastings%20cab%20ride",
+  "youtubeWalk": "https://www.youtube.com/results?search_query=Hastings%20station%20walking%20tour",
+  "youtubeDrone": "https://www.youtube.com/results?search_query=Hastings%20drone",
+  "sketchfab": "https://sketchfab.com/search?q=Hastings&type=models",
+  "polycam": "https://poly.cam/explore",
+  "superSplat": "https://superspl.at/"
+ }
+}

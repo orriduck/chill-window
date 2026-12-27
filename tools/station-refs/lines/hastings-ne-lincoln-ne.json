@@ -1,0 +1,99 @@
+{
+  "from": "hastings-ne",
+  "to": "lincoln-ne",
+  "legM": 155159,
+  "startLiftM": 581.7372,
+  "epsg": 32614,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "hastings-ne",
+    "source": "terrarium",
+    "maxGrade": 10,
+    "via": [
+      [40.584848, -98.363297],
+      [40.589742, -98.245562],
+      [40.617098, -98.109967],
+      [40.603800, -97.957259],
+      [40.621213, -97.840207],
+      [40.630871, -97.692779],
+      [40.640146, -97.540330],
+      [40.647447, -97.416725],
+      [40.655706, -97.276991],
+      [40.647079, -97.122429],
+      [40.622064, -96.991492],
+      [40.681010, -96.887015],
+      [40.766128, -96.824136],
+      [40.768445, -96.782446],
+      [40.785104, -96.740156],
+      [40.799468, -96.724404],
+      [40.815905, -96.714138]
+    ]
+  },
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "OpenStreetMap California Zephyr / BNSF Hastings Subdivision (Hastings to Lincoln via Sutton, Fairmont, Friend & Crete)",
+    "reachM": 155159,
+    "kitCoverM": 0,
+    "kitEndCoverM": 800,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 250
+  },
+  "arrive": {
+    "surveyM": 155159,
+    "fitM": [10000, 145000],
+    "easeOutM": 0
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 1600,
+    "toM": 153559,
+    "box": [547823, 4488739, 696796, 4524837],
+    "stepM": 100
+  },
+  "towns": {
+    "fromM": 2000,
+    "toM": 153159,
+    "farLeftM": 850,
+    "farRightM": 850,
+    "buildingTags": true,
+    "looks": [[0, "plains_town"]],
+    "riversFromM": 2000,
+    "riversToM": 153400,
+    "rivers": {
+      "School Creek": 10.0,
+      "South Fork Johnson Creek": 10.0,
+      "Big Blue River": 42.0,
+      "Haines Branch Salt Creek": 14.0,
+      "Cheese Creek": 10.0,
+      "Holmes Creek": 10.0,
+      "Salt Creek": 28.0
+    }
+  },
+  "crossings": {
+    "source": "terrarium",
+    "groundCredit": "AWS Terrain Tiles, relative relief only",
+    "over": [[2000, 153159]],
+    "under": [[250, 154500]],
+    "underM": { "street": 4.8, "lane": 4.2, "path": 3.0, "water": 3.5 },
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trimLevelBridges": true,
+    "columnBents": [[105500, 105790]],
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 2000,
+    "toM": 153159,
+    "widths": "mapped",
+    "skipDriveways": true,
+    "skipDeadEndService": true,
+    "reachM": [[0, 500], [153159, 500]]
+  }
+}

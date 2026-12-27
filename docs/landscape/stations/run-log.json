@@ -2355,15 +2355,15 @@
    "endpoint": "geofabrik:us/nebraska",
    "method": "name-match",
    "offsetFromTableM": 499,
-   "buildings": 695,
+   "buildings": 706,
    "rings": {
-    "A": 133,
-    "B": 562,
-    "C": 904
+    "A": 132,
+    "B": 574,
+    "C": 906
    },
-   "committedBytes": 142086,
-   "bytes": 116533,
-   "png": 13417
+   "committedBytes": 153183,
+   "bytes": 126947,
+   "png": 13642
   },
   "lincoln-ne": {
    "ok": true,
@@ -3343,6 +3343,16 @@
    "mapillary": "needs-token",
    "kartaview": "ok",
    "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "hastings-ne": {
+   "wikidata": "ok",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "ok",
+   "sketchfab": "error",
    "youtube": "ok",
    "manual": "none"
   }

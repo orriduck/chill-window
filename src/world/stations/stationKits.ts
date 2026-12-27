@@ -62,7 +62,8 @@ export const STATION_KIT_IDS: readonly string[] = [
   'galesburg',
   'osceola',
   'omaha',
-  'lincoln-ne'
+  'lincoln-ne',
+  'hastings-ne'
 ]
 
 // Districts retain the playable yard and its platform furniture. Some also
