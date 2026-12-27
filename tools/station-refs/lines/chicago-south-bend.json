@@ -73,6 +73,8 @@
     "groundCredit": "AWS Terrain Tiles, relative relief only",
     "over": [[2100, 132400]],
     "under": [[2100, 132400]],
+    "underM": { "street": 4.8, "lane": 4.2, "path": 3.0, "water": 3.5 },
+    "columnBents": [[16154, 16157]],
     "subways": [],
     "gradeSeparatedRoadsOnly": true,
     "mappedRiverBridges": true,

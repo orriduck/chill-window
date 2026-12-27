@@ -20,11 +20,28 @@ Departing Chicago Union Station passes through the concourse tunnel (`0.2–0.7 
 
 ## C. Roads, crossings, buildings, and water
 
-- `crossings.ts`: **124 crossings**, 0 mouths (`8.9 KB raw / 6.1 KB gz`, AWS Terrain Tiles `terrarium`).
-- `roads.ts`: **8,398 rows**, **957 km** (`142 KB raw / 91 KB gz`), `0` bridges left to kits, `122` level crossings.
+- `crossings.ts`: **127 crossings**, 0 mouths (`9,335 B raw / 6,239 B gz`, AWS Terrain Tiles `terrarium`).
+- `roads.ts`: **8,388 rows**, **940 km** of road polylines (`146,283 B raw / 93,600 B gz`), `0` bridges left to kits, `122` level crossings.
 - `towns.ts`: **46,938 houses**, **2,554 wings** (`517 KB raw / 251 KB gz`).
 - `rivers.ts`: **4.7 KB raw**.
 - `scape.ts`: **1,319 cross-sections** (`134 KB raw / 46.3 KB gz`).
+
+### Chicago underpasses
+
+From Union Station, the track crosses [West Pershing Road](https://www.openstreetmap.org/way/1326376760) at 6,092.5 m and the [north](https://www.openstreetmap.org/way/31445634) and [south](https://www.openstreetmap.org/way/435379907) carriageways of West Garfield Boulevard at 9,338.5 and 9,380 m. Keep both Garfield streets in the same 62 m railway opening. The [Skyway ramp](https://www.openstreetmap.org/way/31449333) at 16,155.5 m crosses at a shallow angle. Pairs of columns keep the space under the ramp open where a continuous wall would run beside the tracks.
+
+Checked the Illinois OSM extract against [Esri World Imagery](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) on 2026-12-27. Use the mapped ways to locate these structures. The in-game route positions can differ from the map. The 4.8 m street depression below the rail and the pier shapes are modelling estimates. Aerial imagery does not establish field clearances or the exact pier locations.
+
+For a local rebuild, pass `6081:6103,9327:9389,16154:16157` to `legcrossings.py`, then run `legroads.py` in a scratch tree with those crossings. Use the Illinois roads and water extract from −87.72, 41.705 to −87.548, 41.909. Keep the existing longitudinal roads. A long road can change its segmentation outside a cut and overlap the original mesh. Apply the following to the original and rebuilt `roads.ts` text to keep only the three transverse approaches.
+
+```python
+from crossing_windows import merge_road_windows
+
+streets = "6090:6095,9336:9341,9378:9382"
+edges = "6090:6090,6095:6095,9336:9336,9341:9341,9378:9378,9382:9382"
+local = merge_road_windows(original, rebuilt, streets)
+result = merge_road_windows(local, original, edges)
+```
 
 ## D. Station building, photo-backed signage, and dedicated Leg landmarks
 
@@ -37,7 +54,7 @@ Departing Chicago Union Station passes through the concourse tunnel (`0.2–0.7 
   2. `englewood-corridor-viaduct.glb` — **14.0 KB raw / 2.1 KB gz**, `996 tris`, `3 draws` (`pastM 10950`, 196 m steel plate-girder viaduct).
   3. `calumet-river-lift-bridge.glb` — **15.5 KB raw / 3.1 KB gz**, `996 tris`, `3 draws` (`pastM 20968`, 102 m vertical-lift rail bridge with twin counterweight towers).
 
-## E. Verification
+## E. Original station verification
 
 - `npm run check:station-heroes`: PASS.
 - `npm run check:heights -- --fetch`: `chicago-union – south-bend` `ok` (68 places, median error `0.9 m`, worst `9.2 m`).
