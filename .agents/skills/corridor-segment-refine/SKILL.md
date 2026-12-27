@@ -137,6 +137,10 @@ npm run test:areas
 - **White land beside many bridges:** `buildCrossing` runs as one step. A search over all crossings of the leg for each place on a deck blocks the page for seconds, and the land comes too late. Take the near decks once per crossing (`spansNear` in `legCrossings.ts`). A still picture before the station loads does not show this; a ride does.
 - **A false ridge 30 to 200 m beside the line near a stop:** the `*.terrain.json` of the station has no `"trackDatum": true`, so its land stands on another zero than the rail. Sargans and Salzburg had ridges of 15 to 30 m from this.
 - **Land that comes late:** the fine land of a station arrives after the first street tiles. Whatever keeps heights of the land (`gradeSeen` in `LegTowns.ts`) must be emptied when `stationKitTerrainVersion()` changes. If not, a motorway stands 40 m high on piers. Only a run in the browser shows this; the inspector loads the land first.
+- **A box with a road on its roof under a motorway bridge:** a street under the deck was taken for a ramp that joins it. In `legRoads.ts` a street with an arm on the land takes the height of a deck only near an end of that deck. A ramp still joins anywhere.
+- **Two carriageways at different heights:** `sideBySide` in `highwayGrade.ts` links them by the gap across, not by the distance of their samples. The map tags a deck along a slope as `bridge`, but it rests on that slope: the land counts for it too, and `fair` takes out the kinks after that. Real carriageways do differ where the ends of the links differ by more than 3.5 m (A3 at the Walensee).
+- **Long blocks under a skew bridge:** a pier wall along the tracks is 1 / sine of the skew too long. European decks stand on two columns across the street, clear of tracks, streets and rivers.
+- **A deck over the line that ends at a tunnel:** its mouth is in `portals` of `roads.ts`, but `crossings.ts` draws the deck. `buildDeck` asks `tunnelAt` and sets the mouth.
 - **GPU contention:** A browser run stalled `> 60 s` usually means another worker holds the GPU—always honor `/tmp/chill-window-gpu.lock`.
 
 ## 6. Open Gaps
