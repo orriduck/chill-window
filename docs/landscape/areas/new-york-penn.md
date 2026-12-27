@@ -2,10 +2,10 @@
 
 ## Place and service
 
-[New York Moynihan / Penn](../stations/new-york-penn.md) is the southern end of the shuttle.
+[New York Moynihan / Penn](../stations/new-york-penn.md) is a through stop on the open section.
 [New Haven Union](../stations/new-haven-union.md) is 120,774 m from Penn.
 Intermediate towns are scenery on this timetable.
-The train turns at Penn and continues through New Haven to [Providence](new-haven-providence.md).
+From Poughkeepsie the train continues through Penn and New Haven to [Providence](new-haven-providence.md).
 
 ## A. Inputs
 
@@ -53,7 +53,9 @@ Three-lane motorway carriageways use an estimated 3.5 m per lane and 0.25 m shou
 ## D. Station buildings
 
 Penn's west wall returns and steelwork follow the existing bays from −430 to −306 m.
-The open-sided roof extends from +121 to +371 m. Beam pitch and heights follow the pack.
+The roof and side walls extend from +121 to +371 m, narrowing at +320 m.
+The [approach study](../stations/studies/penn-west.md#approach-enclosures) describes the
+lined cuts west of the station and the limits of the model.
 At New Haven the [Blender model](../../../tools/asset-studio/blender/stations/new_haven_union.py)
 fits the mapped quadrilateral. It has a stone base, five arched window bays, brick office wings,
 an attic band and the street marquee. The two inner platforms fit the playable tracks.

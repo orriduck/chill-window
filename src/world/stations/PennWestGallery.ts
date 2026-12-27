@@ -1,3 +1,4 @@
+import { gamePast, surveyedLines } from '../surveyedRail'
 import { box, newAcc, SURF_PLAIN, tri, type Acc, type KitPlacer } from './StationKitGeometry'
 
 // The station axis is fixed, but a lap can take the running line to either
@@ -12,8 +13,63 @@ export function* pennWestGallery(placer: KitPlacer): Generator<void, Acc, void> 
   const amber: Colour = [0.64, 0.36, 0.08]
   const lamp: Colour = [1, 0.89, 0.68]
 
+  type Section = ReturnType<KitPlacer['line']>
+  // Share the end sections across bay joints, including on the curve.
+  const span = (p: Section, q: Section) => (left: number, right: number, bottom: number, top: number, c: Colour, followGrade = false) => {
+    const section = (r: Section) => [[left, bottom], [right, bottom], [right, top], [left, top]]
+      .map(([l, h]) => [r.x + r.lx * l, h + (followGrade ? r.y ?? 0 : 0), r.z + r.lz * l])
+    const v = [...section(p), ...section(q)]
+    const inside = [0, 1, 2].map(k => (v[0][k] + v[2][k] + v[4][k] + v[6][k]) / 4)
+    for (const [a, b, d, e] of [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]) {
+      tri(acc, [v[a], v[b], v[d]], c, SURF_PLAIN, inside)
+      tri(acc, [v[a], v[d], v[e]], c, SURF_PLAIN, inside)
+    }
+  }
+
+  // The Empire Connection runs in an open cut between successive covers.
+  // Fit the lining to the live spline, independent of the rigid Hudson quay.
+  // Extend behind each headwall so the sampled bore and the cut overlap.
+  const hudson = surveyedLines().find(l => l.line.to === 'new-york-penn')
+  if (hudson?.profile) {
+    const covers = hudson.profile.tunnels
+    for (let i = 1; i < covers.length; i++) {
+      const from = gamePast(hudson, covers[i - 1][1]) - hudson.lengthM
+      const to = gamePast(hudson, covers[i][0]) - hudson.lengthM
+      if (from < -2300 || to > -600) continue
+      const bays = Math.ceil((to - from + 12) / 8)
+      let start = placer.line(from - 6)
+      for (let j = 1; j <= bays; j++) {
+        const end = placer.line(from - 6 + (to - from + 12) * j / bays)
+        const strip = span(start, end)
+        strip(-15.6, 11.4, -6, -0.42, shadow, true)
+        for (const sign of [-1, 1]) {
+          const edge = (d: number) => -2.1 + sign * d
+          const wall = (a: number, b: number, low: number, high: number, c: Colour) =>
+            strip(edge(a), edge(b), low, high, c, true)
+          wall(7.8, 13.5, -0.48, 6.55, stone)
+          wall(7.65, 13.55, 6.55, 6.85, steel)
+          wall(6.3, 7.85, -0.48, 0.55, steel)
+          wall(6.25, 7.85, 0.55, 0.68, stone)
+          for (const h of [1.35, 1.62, 4.15]) wall(7.52, 7.82, h, h + 0.12, shadow)
+          const l = edge(7.57), y = end.y ?? 0
+          box(acc, end.x + end.lx * l, end.z + end.lz * l, end.lx, end.lz, 0.32, 0.22, y + 0.65, y + 6.55, steel, SURF_PLAIN)
+        }
+        start = end
+        if (j % 4 === 0) yield
+      }
+    }
+  }
+
   // 24 bays. The last one opens onto the existing platform at -306.
   let p = placer.line(-594)
+  // Tie the angled walls back to the tunnel jambs under the first girder.
+  const throat = placer.line(-602), tie = span(throat, p)
+  tie(-16.55, -16, -1, 11, stone)
+  tie(12.6, 13, -1, 11, stone)
+  const back = span(throat, placer.line(-600))
+  back(-16.55, -9.6, -1, 11, stone)
+  back(5.4, 13, -1, 11, stone)
+  back(-9.6, 5.4, 7.8, 11, stone)
   for (let i = 0; i < 24; i++) {
     const q = placer.line(-582 + 12 * i)
     const y = ((p.y ?? 0) + (q.y ?? 0)) / 2
@@ -22,17 +78,7 @@ export function* pennWestGallery(placer: KitPlacer): Generator<void, Acc, void> 
     const pier = (l: number, s: number, w: number, d: number, bottom: number, top: number, c: Colour) =>
       box(acc, p.x + uz * l + ux * s, p.z - ux * l + uz * s, ux, uz, d / 2, w / 2, bottom, top, c, SURF_PLAIN)
 
-    // Share the end sections across bay joints, including on the curve.
-    const strip = (left: number, right: number, bottom: number, top: number, c: Colour, followGrade = false) => {
-      const section = (r: typeof p) => [[left, bottom], [right, bottom], [right, top], [left, top]]
-        .map(([l, h]) => [r.x + r.lx * l, h + (followGrade ? r.y ?? 0 : 0), r.z + r.lz * l])
-      const v = [...section(p), ...section(q)]
-      const inside = [0, 1, 2].map(k => (v[0][k] + v[2][k] + v[4][k] + v[6][k]) / 4)
-      for (const [a, b, d, e] of [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]) {
-        tri(acc, [v[a], v[b], v[d]], c, SURF_PLAIN, inside)
-        tri(acc, [v[a], v[d], v[e]], c, SURF_PLAIN, inside)
-      }
-    }
+    const strip = span(p, q)
     const deck = y + 0.74
     // Stay clear of the 2.85 m mast and its footing. Turn the concrete
     // shoulder out into the wider throat as the gallery wall opens up.
@@ -42,6 +88,18 @@ export function* pennWestGallery(placer: KitPlacer): Generator<void, Acc, void> 
     strip(6.2, 6.55, 0.74, 1.06, steel, true)
     if (i >= 12) strip(14, 32, -1.4, 0.28, steel, true)
     const ceiling = i < 13 ? 11 : 9.16
+    // The plaza spans the wider approach envelope of every lap. Close
+    // the right side under its girders up to the Ninth Avenue return.
+    if (i < 14) {
+      strip(-16.55, -16, -1, ceiling, stone)
+      strip(-16.1, -8.95, -1, 0.22, steel, true)
+      strip(-16.1, -13.5, 0.22, 0.72, shadow, true)
+      strip(-16.1, -13.45, 0.72, 0.86, stone, true)
+      for (const h of [1.9, 2.25, 4.6]) strip(-16.1, -15.72, h, h + 0.14, shadow, true)
+      pier(-15.3, 1, 1.2, 1.45, deck, deck + 0.72, stone)
+      pier(-15.3, 1, 0.85, 0.85, deck + 0.72, ceiling, steel)
+      pier(-15.3, 1, 0.94, 0.94, deck + 0.9, deck + 1.16, amber)
+    }
     if (i < 12 || i % 4 === 0) {
       strip(12.6, 13, deck - 0.12, ceiling, i < 2 ? stone : steel)
       for (const h of [1.92, 2.3, 2.56, 4.6]) strip(12.18, 12.65, h, h + 0.16, h === 2.3 ? rust : shadow)
