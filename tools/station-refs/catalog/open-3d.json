@@ -93,8 +93,13 @@
   {
    "name": "Overture Maps buildings (global; OSM + ML footprints, heights where known)",
    "url": "https://docs.overturemaps.org/guides/buildings/",
+   "release": "2026-12-16.0",
+   "schemaVersion": "2.1.0",
+   "s3": "s3://overturemaps-us-west-2/release/2026-12-16.0/theme=buildings/type=building/*",
+   "vintage": "2026-12-16 release (OSM edits through 2026-11-28, Microsoft ML Buildings 2026-12-04, Esri Community Maps, USGS 3DEP)",
    "licence": "ODbL 1.0",
-   "use": "may be used with ODbL attribution; fills gaps where OSM has few buildings",
+   "attribution": "Overture Maps Foundation (overturemaps.org, release 2026-12-16.0, ODbL 1.0); © OpenStreetMap contributors (ODbL 1.0); Microsoft ML Buildings (ODbL 1.0); Esri Community Maps contributors (CC BY 4.0); USGS 3DEP (Public Domain)",
+   "use": "may be used offline with ODbL attribution via --buildings-supplement overture; fills gaps where OSM has few buildings and backfills heights onto OSM ways",
    "lod": "footprints + height/levels",
    "global": true
   },

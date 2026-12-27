@@ -8,7 +8,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { cutStation, readElements, regionsFor } from './extract.mjs'
+import { DEFAULT_OVERTURE_RELEASE, applyOvertureSupplement, cutStation, mergeOvertureSupplement, overtureAttribution, readElements, regionsFor } from './extract.mjs'
 import { makeFrame, simplifyIndices } from './geo.mjs'
 import { LANDUSE_CLASS, MAJOR_ROADS, RADIUS_M, featureCentre, ringsArea, toFeatures } from './osm.mjs'
 import { buildingHeight } from './rings.mjs'
@@ -103,7 +103,7 @@ function openRing(ring) {
   return n > 1 && ring[0][0] === ring[n - 1][0] && ring[0][1] === ring[n - 1][1] ? ring.slice(0, -1) : ring
 }
 
-export async function deriveCorridor(st, { elements = null } = {}) {
+export async function deriveCorridor(st, { elements = null, buildingsSupplement = null, overtureRelease = DEFAULT_OVERTURE_RELEASE, overtureSupplement = null, refresh = false } = {}) {
   const linePath = join(OSM_DIR, `${st.id}.line.json`)
   if (!existsSync(linePath)) throw new Error(`${st.id}: no real line (run refs:stations -- track first)`)
   const real = JSON.parse(readFileSync(linePath, 'utf8'))
@@ -111,7 +111,13 @@ export async function deriveCorridor(st, { elements = null } = {}) {
   const frame = makeFrame(lat0, lon0, real.frame.travelBearingDeg)
   const lines = ['inbound', 'outbound'].map((leg) => lineWithin(real[leg].line, CORRIDOR_LINE_M))
   const dist = lineIndex(lines, CORRIDOR_WATER_HALF_M)
-  const els = elements ?? (await readElements(cutStation(st, regionsFor(st))))
+  let els = elements ?? (await readElements(cutStation(st, regionsFor(st))))
+  if (overtureSupplement) {
+    els = mergeOvertureSupplement(els, overtureSupplement.elements ?? [], overtureSupplement.osmHeights ?? {}).elements
+  } else if (buildingsSupplement === 'overture' && elements === null) {
+    els = (await applyOvertureSupplement(st, els, { release: overtureRelease, refresh })).elements
+  }
+  const overtureMeta = buildingsSupplement === 'overture' || overtureSupplement ? overtureAttribution(overtureRelease) : null
   const feats = toFeatures({ elements: els }, frame)
   const coastCorridor = coastlineWaterPolygons(feats, CORRIDOR_WATER_RADIUS_M + 100).map((p, i) => ({
     id: `coastline/${i}`,
@@ -202,8 +208,7 @@ export async function deriveCorridor(st, { elements = null } = {}) {
   }
   return {
     id: st.id,
-    attribution: real.attribution,
-    license: real.license,
+    ...(overtureMeta ? { source: overtureMeta.source, attribution: overtureMeta.attribution, license: overtureMeta.license, overtureRelease: overtureMeta.overtureRelease } : { attribution: real.attribution, license: real.license }),
     frame: real.frame,
     params: { lineM: CORRIDOR_LINE_M, buildingHalfM: CORRIDOR_BUILDING_HALF_M, majorRoadHalfM: CORRIDOR_MAJOR_ROAD_HALF_M, minorRoadHalfM: CORRIDOR_MINOR_ROAD_HALF_M, greenHalfM: CORRIDOR_GREEN_HALF_M, waterHalfM: CORRIDOR_WATER_HALF_M, waterRadiusM: CORRIDOR_WATER_RADIUS_M, tileM: CORRIDOR_TILE_M },
     buildings,

@@ -44,10 +44,11 @@ docs/landscape/stations/
 public/stations/<id>.json   runtime kit (rings A–D, roads, canopies) for stations in src/world/stations/stationKits.ts (ODbL)
 src/world/stations/          kit registry, lazy runtime (StationSurroundings), geometry and shared materials
 tools/station-refs/
-├── cli.mjs                  npm run refs:stations -- manifest|prefetch|osm|streets|visual|cards|kit|status
+├── cli.mjs                  npm run refs:stations -- manifest|prefetch|osm|streets|visual|cards|kit|corridor|status
+├── overture_buildings.py    offline Overture Maps buildings supplement (DuckDB anonymous S3 GeoParquet)
 ├── catalog/open-3d.json     open 3D datasets and their licences
 ├── overrides.json           (optional) hand-fixed station points
-└── lib/                     geo, http (cache, back-off), extract, osm, derive, streets, rings, outer, terrain, raster, visual, videos, cards
+└── lib/                     geo, http (cache, back-off), extract, osm, derive, streets, rings, outer, terrain, raster, visual, videos, cards, corridor
 ```
 
 ## Runtime path
@@ -103,6 +104,16 @@ connection, so run `prefetch --jobs 3` beside `osm` to download regions ahead; `
 region that is still downloading. Raw downloads stay in
 `.cache/station-refs/` (git-ignored): extracts, Overpass results, terrain tiles, API responses. A run resumes where it stopped; `--refresh` refetches, `--rederive` rebuilds from the cache.
 
+Opt-in Overture Maps buildings supplement (offline bake only, zero runtime API calls): pass
+`--buildings-supplement overture` (with optional `--overture-release 2026-12-16.0`) to
+`npm run refs:stations -- osm`, `npm run refs:stations -- corridor`, or
+`node tools/station-refs/rebakeLeg.mjs`. `tools/station-refs/overture_buildings.py` (run via
+`uv run --with duckdb`) queries `s3://overturemaps-us-west-2/release/2026-12-16.0/theme=buildings/type=building/*`
+anonymously with explicit `bbox.xmin/xmax/ymin/ymax` row-group pushdown and caches raw `.geojsonl`
+and height maps only under git-ignored `~/.cache/chill-window/station-refs/overture/`. All existing
+Geofabrik OSM elements stay intact; only non-OSM Overture footprints are appended and missing
+heights on OSM building ways are backfilled when available.
+
 ## Network notes (2026-12-15)
 
 | Host | Result from this network |
@@ -127,6 +138,8 @@ When every mirror fails, `osm` pauses 10 minutes and retries the same station (u
 ## Licences
 
 Map data © OpenStreetMap contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/).
-Derived files in `osm/` and `maps/` are ODbL. Photos, street images, videos and 3D captures are
-linked, never copied; each link carries its licence. Terrain: AWS Terrain Tiles
+Derived files in `osm/` and `maps/` are ODbL. When `--buildings-supplement overture` is used,
+derived `osm/<id>.{json,massing.json.gz,corridor.json.gz}` and `src/generated/lines/<LINE>/towns.ts`
+carry the combined ODbL attribution: `Overture Maps Foundation (overturemaps.org, release 2026-12-16.0, ODbL 1.0); © OpenStreetMap contributors (ODbL 1.0); Microsoft ML Buildings (ODbL 1.0); Esri Community Maps contributors (CC BY 4.0); USGS 3DEP (Public Domain)`.
+Photos, street images, videos and 3D captures are linked, never copied; each link carries its licence. Terrain: AWS Terrain Tiles
 ([attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)).

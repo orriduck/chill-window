@@ -23,6 +23,7 @@ import { PLATFORM_SPAN_M, clipLineToCircle, clipRingToSquare, principalAxisDeg }
 import { OUTER_MIN_HEIGHT_M, analyseRings, buildingHeight, buildingsFromFeatures, farBuildings, farLandmarks, landmarksFromFeatures } from './rings.mjs'
 import { deriveOuter } from './outer.mjs'
 import { coastlineWaterPolygons } from './coastline.mjs'
+import { overtureAttribution } from './extract.mjs'
 import { YARD_RAIL_TOLERANCE_M } from './yardRails.mjs'
 
 const LATLON_M = 300
@@ -761,12 +762,13 @@ export function derive(st, resolved, src, ground = null) {
   delete rings.outerVisible
 
   const png = renderMap(feats, stationBuilding, frame)
+  const attribution = raw.buildingsSupplement?.provider === 'overture' ? overtureAttribution(raw.buildingsSupplement.release) : ATTRIBUTION
 
   return {
     data: {
       id: st.id,
       name: st.name,
-      ...ATTRIBUTION,
+      ...attribution,
       osmDataTimestamp: raw.osmBase,
       fetched: raw.fetchedAt,
       endpoint: raw.endpoint,
@@ -804,7 +806,7 @@ export function derive(st, resolved, src, ground = null) {
     },
     massing: {
       id: st.id,
-      ...ATTRIBUTION,
+      ...attribution,
       ring: `B: ${NEAR_RING_M}-${RADIUS_M} m`,
       frame: { origin: [resolved.lat, resolved.lon], travelBearingDeg: axis.bearingDeg },
       columns: 'each row: [heightM, heightSource (0 height tag, 1 levels, 2 type default), along0, left0, along1, left1, ...] footprint simplified to 2 m, metres in the track-local frame',
