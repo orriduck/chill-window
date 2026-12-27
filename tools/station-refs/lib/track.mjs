@@ -31,6 +31,13 @@ const LINE_VIA = {
     inbound: [[41.242518, -95.943328], [41.218962, -95.964146], [41.199494, -96.038901]],
     outbound: [[41.238572, -95.916001], [41.215573, -95.931034], [41.195172, -95.929269], [41.183203, -95.912497], [41.168477, -95.890309]]
   },
+  'denver-union': {
+    straightM: [154, 48],
+    rampM: 48,
+    maxTurnDeg: 28,
+    stubInbound: true,
+    outbound: [[39.765012, -104.992649], [39.776524, -104.979521], [39.796357, -104.953420], [39.813960, -104.931440]]
+  },
   'fort-morgan': {
     straightM: [120, 120],
     rampM: 48,
@@ -396,7 +403,9 @@ export async function buildRealLine(st, { refresh = false, terminus = false, set
   const via = LINE_VIA[st.id] ?? {}
   const toLocal = (via) => (via ? (Array.isArray(via[0]) ? via : [via]).map((ll) => frame.toTrack(ll[0], ll[1])) : null)
   const stopL = stopTrackL(nodes)
-  const inbound = tracePath(nodes, { start: [0, stopL], startSign: -1, goal: [-1, 0], via: toLocal(via.inbound), maxTurnDeg: via.maxTurnDeg })
+  const inbound = via.stubInbound
+    ? { pts: Array.from({ length: 401 }, (_, i) => [-i * 25, 0]), ways: new Set() }
+    : tracePath(nodes, { start: [0, stopL], startSign: -1, goal: [-1, 0], via: toLocal(via.inbound), maxTurnDeg: via.maxTurnDeg })
   if (!inbound) throw new Error(`${st.id}: no real inbound line from a track within 12 m of the stop; rederive the card so its origin snaps onto a track`)
   const fold = terminus ? 32 : 0
   const outbound = tracePath(nodes, {

@@ -2187,16 +2187,16 @@
    "endpoint": "geofabrik:us/colorado",
    "method": "name-match",
    "offsetFromTableM": 409,
-   "buildings": 8965,
+   "buildings": 8997,
    "rings": {
-    "A": 307,
-    "B": 8658,
-    "C": 80526,
-    "D": 21
+    "A": 281,
+    "B": 8716,
+    "C": 81986,
+    "D": 23
    },
-   "committedBytes": 1454254,
-   "bytes": 1233362,
-   "png": 54573
+   "committedBytes": 1555346,
+   "bytes": 1330744,
+   "png": 54656
   },
   "fort-morgan": {
    "ok": true,
@@ -3448,6 +3448,16 @@
   },
   "quebec-city": {
    "wikidata": "no-wikidata-tag",
+   "commons": "ok",
+   "panoramax": "empty",
+   "mapillary": "needs-token",
+   "kartaview": "ok",
+   "sketchfab": "ok",
+   "youtube": "ok",
+   "manual": "none"
+  },
+  "denver-union": {
+   "wikidata": "ok",
    "commons": "ok",
    "panoramax": "empty",
    "mapillary": "needs-token",

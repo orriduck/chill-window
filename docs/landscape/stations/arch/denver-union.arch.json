@@ -1,0 +1,67 @@
+{
+  "schemaVersion": 1,
+  "id": "denver-union",
+  "name": "Denver Union",
+  "tier": "tier1-hub",
+  "layout": "through",
+  "routeStationNumber": 142,
+  "travelBearingDeg": 44.8,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 8,
+  "realPlatformCount": 4,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "concrete",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformHeightRealM": 0.2,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -156,
+    "alongMaxM": 82,
+    "leftMinM": -104,
+    "leftMaxM": 8
+  },
+  "excludeBoxes": [
+    {
+      "name": "denver_union_headhouse",
+      "alongMin": -86.0,
+      "alongMax": 78.0,
+      "leftMin": -102.0,
+      "leftMax": -44.0
+    },
+    {
+      "name": "denver_union_train_hall",
+      "alongMin": -92.0,
+      "alongMax": 52.0,
+      "leftMin": -44.0,
+      "leftMax": 8.0
+    },
+    {
+      "name": "platform0",
+      "alongMin": -156.0,
+      "alongMax": 50.0,
+      "leftMin": -7.12,
+      "leftMax": -1.65
+    }
+  ],
+  "headhouse": {
+    "osmId": "way/25650822",
+    "architect": "Gove & Walsh (1914 Beaux-Arts headhouse); Skidmore, Owings & Merrill (2014 Train Hall canopy)",
+    "inceptionYear": 1914,
+    "style": "1914 Beaux-Arts Denver Union Station headhouse (1701 Wynkoop St, Denver, CO) on the southeast (-X) side of the tracks paired with the iconic 2014 SOM swooping white PTFE tensile-fabric open-air Train Hall canopy: central 24 m Colorado limestone Beaux-Arts Great Hall pavilion featuring three monumental arched windows, paired classical pilasters, dentil entablature, projecting cornice, rooftop stone balustrade, sculpted central arched clock pediment, illuminated Wynkoop and trackside entry marquees, flanking 3-story warm buff-brick and limestone wings, soaring double-wing arched white PTFE train hall canopy on brushed tubular steel arch ribs spanning across the tracks and concourse, concrete Amtrak island and outer platforms with yellow tactile edges, slatted benches, and Amtrak Denver, CO platform signage",
+    "plinthDepthM": -2.6,
+    "eaveM": 21.8,
+    "roofTopM": 27.6
+  },
+  "signageAndFurniture": {
+    "operator": "Amtrak",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Denver_union_station.jpg",
+    "signStyle": "amtrak-nec",
+    "trackLabels": [
+      "Track 1",
+      "Track 2"
+    ],
+    "verified": "photo"
+  }
+}

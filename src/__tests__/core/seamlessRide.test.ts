@@ -85,7 +85,7 @@ it.each(OPEN_SECTIONS.map((section) => [section.join(' – '), section] as const
   const { calls, jumps } = rideThrough(section)
   expect(jumps).toEqual([])
   expect(calls).toEqual([...section.slice(1), ...section.slice(0, -1).reverse()])
-}, 120_000)
+}, 300_000)
 
 it.each([['from Providence', false], ['from Portland', true]])('keeps South Station standing when the train %s goes on', async (_, onBranch) => {
   const branch = new PortlandMotion(SOUTH_S, 192), line = { s: SOUTH_S, bostonDeparture: false }

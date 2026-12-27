@@ -143,6 +143,27 @@ const LEGS = {
       'big-papillion-creek-bridge',
     ],
   },
+  'denver-union-fort-morgan': {
+    script: 'tools/asset-studio/blender/landmarks/denver_union_fort_morgan_landmarks.py',
+    names: [
+      'south-platte-i25-viaduct',
+      'globeville-i70-rail-bridge',
+      'sand-creek-commerce-city-viaduct',
+      'i76-commerce-city-bridge',
+      'barr-lake-canal-bridge',
+      'box-elder-creek-hudson-bridge',
+      'kiowa-creek-wiggins-bridge',
+      'bijou-creek-viaduct',
+      'denver-lodo-brick-warehouse',
+      'commerce-city-refinery-complex',
+      'front-range-bnsf-yard-shop',
+      'front-range-grain-terminal',
+      'front-range-coop-silos',
+      'front-range-brick-main-st',
+      'front-range-cattle-ranch',
+      'front-range-water-tower',
+    ],
+  },
   'fort-morgan-mccook': {
     script: 'tools/asset-studio/blender/landmarks/fort_morgan_mccook_landmarks.py',
     names: [

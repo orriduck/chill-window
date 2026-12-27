@@ -1,0 +1,183 @@
+{
+ "id": "denver-union",
+ "generated": "2026-12-27",
+ "method": "k-means (k=14) over building-like pixels of up to 30 photos (the matched viewpoints first, then Commons classes street, exterior, area, skyline, landmark), 160 px wide, equal weight per photo; sky, vegetation, the lowest 20 % and pixels darker than 0.15 or brighter than 0.96 dropped; each photo scaled so its 90th-percentile building value is 0.9 (gain 1 to 2.2); wall colours are clusters with share >= 2.5 %, value >= 0.42 and saturation <= 0.5",
+ "wall": [
+  {
+   "hex": "#e1dbd1",
+   "share": 0.183
+  },
+  {
+   "hex": "#767578",
+   "share": 0.17
+  },
+  {
+   "hex": "#918d8b",
+   "share": 0.156
+  },
+  {
+   "hex": "#cbc4bc",
+   "share": 0.152
+  },
+  {
+   "hex": "#aca9a6",
+   "share": 0.139
+  },
+  {
+   "hex": "#f2f1ed",
+   "share": 0.089
+  },
+  {
+   "hex": "#7b634d",
+   "share": 0.069
+  },
+  {
+   "hex": "#c09971",
+   "share": 0.042
+  }
+ ],
+ "clusters": [
+  {
+   "hex": "#e1dbd1",
+   "share": 0.118
+  },
+  {
+   "hex": "#49474a",
+   "share": 0.111
+  },
+  {
+   "hex": "#767578",
+   "share": 0.11
+  },
+  {
+   "hex": "#918d8b",
+   "share": 0.1
+  },
+  {
+   "hex": "#cbc4bc",
+   "share": 0.098
+  },
+  {
+   "hex": "#5a5d64",
+   "share": 0.098
+  },
+  {
+   "hex": "#aca9a6",
+   "share": 0.09
+  },
+  {
+   "hex": "#393431",
+   "share": 0.074
+  },
+  {
+   "hex": "#f2f1ed",
+   "share": 0.057
+  },
+  {
+   "hex": "#7b634d",
+   "share": 0.044
+  },
+  {
+   "hex": "#1a2b42",
+   "share": 0.041
+  },
+  {
+   "hex": "#2e4c6b",
+   "share": 0.027
+  },
+  {
+   "hex": "#c09971",
+   "share": 0.027
+  },
+  {
+   "hex": "#c35e34",
+   "share": 0.006
+  }
+ ],
+ "sources": [
+  {
+   "title": "Denver union station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Denver_union_station.jpg",
+   "licence": "Public domain",
+   "shows": "exterior",
+   "author": "Darkshark0159 at English Wikipedia"
+  },
+  {
+   "title": "Denver Union Station Story (44028427210).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Denver_Union_Station_Story_(44028427210).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "exterior",
+   "author": "Mobilus In Mobili"
+  },
+  {
+   "title": "2015-10-10 13-36-44 USA Denver P JH - 53384966633.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:2015-10-10_13-36-44_USA_Denver_P_JH_-_53384966633.jpg",
+   "licence": "CC0",
+   "shows": "exterior",
+   "author": "Jan Helebrant"
+  },
+  {
+   "title": "Denver Union Station - June 2022 - Sarah Stierch 01.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Denver_Union_Station_-_June_2022_-_Sarah_Stierch_01.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "exterior",
+   "author": "Missvain"
+  },
+  {
+   "title": "Denver Union Station and trainshed, October 2018.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Denver_Union_Station_and_trainshed,_October_2018.jpg",
+   "licence": "CC BY 2.0",
+   "shows": "exterior",
+   "author": "Charles Fulton"
+  },
+  {
+   "title": "Denver Union Station - June 2022 - Sarah Stierch 02.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Denver_Union_Station_-_June_2022_-_Sarah_Stierch_02.jpg",
+   "licence": "CC BY 4.0",
+   "shows": "exterior",
+   "author": "Missvain"
+  },
+  {
+   "title": "Railroad Tracks Denver Union Station.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Railroad_Tracks_Denver_Union_Station.jpg",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Keybarbara"
+  },
+  {
+   "title": "US-CO - North America - Road Trip - The West - Rocky Mountains (4891824005).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:US-CO_-_North_America_-_Road_Trip_-_The_West_-_Rocky_Mountains_(4891824005).jpg",
+   "licence": "CC BY 2.0",
+   "shows": "street",
+   "author": "CGP Grey"
+  },
+  {
+   "title": "DISTANT VIEW OF VIADUCT, LOOKING NORTHEAST - Twentieth Street Viaduct, Spans Platte River Valley between Thirty-third Avenue and Blake Street, Denver, Denver County, CO HAER COLO,16-DENV,59-3.tif",
+   "page": "https://commons.wikimedia.org/wiki/File:DISTANT_VIEW_OF_VIADUCT,_LOOKING_NORTHEAST_-_Twentieth_Street_Viaduct,_Spans_Platte_River_Valley_between_Thirty-third_Avenue_and_Blake_Street,_Denver,_Denver_County,_CO_HAER_COLO,16-DENV,59-3.tif",
+   "licence": "Public domain",
+   "shows": "street",
+   "author": "Related names: Crocker , Herbert Samuel Blodget Construction Company Milwaukee B"
+  },
+  {
+   "title": "17th Ave PC230196.JPG",
+   "page": "https://commons.wikimedia.org/wiki/File:17th_Ave_PC230196.JPG",
+   "licence": "CC BY-SA 4.0",
+   "shows": "street",
+   "author": "Chris Light"
+  },
+  {
+   "title": "16th Street Mall (10094529836).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:16th_Street_Mall_(10094529836).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "street",
+   "author": "KimonBerlin"
+  },
+  {
+   "title": "16th Street Mall (10094580263).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:16th_Street_Mall_(10094580263).jpg",
+   "licence": "CC BY-SA 2.0",
+   "shows": "street",
+   "author": "KimonBerlin"
+  }
+ ]
+}
