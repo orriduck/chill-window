@@ -711,6 +711,16 @@ def shape(line, c, ground, kits):
         bed_idx = np.flatnonzero(bed[lo_e:hi_e + 1]) + lo_e
         b0, b1 = (int(bed_idx[0]), int(bed_idx[-1])) if len(bed_idx) else (m, m)
         lo_r, hi_r = max(0, min(lo, b0 - 3)), min(last, max(hi, b1 + 3))
+        # The nearby landscape uses DEM relief relative to the rail. On estimated
+        # alignments an absolute DEM offset would otherwise become a cliff at the
+        # crossing. Preserve the crossfall and limit each climb out of the bed.
+        if span_at(line.cfg["crossings"].get("relativeLevelRanges", []), c["s"], 0):
+            h -= h[m]
+            for edge, step, stop in ((b0, -1, -1), (b1, 1, len(h))):
+                h[edge] = 0
+                for j in range(edge + step, stop, step):
+                    rise = 0.10 * abs(run[j] - run[j - step])
+                    h[j] = np.clip(h[j], h[j - step] - rise, h[j - step] + rise)
         h[lo_r:b0 + 1] = np.interp(run[lo_r:b0 + 1], [run[lo_r], run[b0]], [h[lo_r], 0]) if b0 > lo_r else 0
         h[b0:b1 + 1] = 0
         h[b1:hi_r + 1] = np.interp(run[b1:hi_r + 1], [run[b1], run[hi_r]], [0, h[hi_r]]) if hi_r > b1 else 0
@@ -965,6 +975,36 @@ def separate_over_layers(rows, line):
     return custom_legs
 
 
+def departure_level(line, roads, spec):
+    """Join the flat station street where the estimated open-line trace diverges from the mapped crossing."""
+    node = spec["node"]
+    with open(roads) as source:
+        features = (json.loads(row.lstrip("\x1e")) for row in source)
+        mapped = any(f["properties"].get("railway") == "level_crossing" and f["geometry"]["coordinates"] == node
+                     for f in features)
+    if not mapped or not any(tags.get("name") == spec["street"] and np.any(np.all(ll == node, axis=1))
+                             for tags, ll in read(roads)):
+        raise ValueError(f"Missing mapped crossing at {node}")
+
+    # A station street is drawn in the tangent frame. The controls below
+    # were projected with makePlacer.track along the *curved* departure
+    # spline and end just inside the two baked approaches.
+    points = np.array(spec["approachM"], dtype=float)
+    if points.shape != (3, 2) or not (points[0, 1] < 0 == points[1, 1] < points[2, 1]):
+        raise ValueError(f"Expected left, centre and right controls at {node}")
+    # Only the crossing panel and its shoulders are at rail height. Leave
+    # at least 8 m at both ends for the road renderer to blend into the
+    # station street. The second track lies to the right of the first.
+    right = line.cfg["crossings"]["trackSpacingM"] + 4
+    if points[0, 1] > -12 or points[2, 1] < right + 8:
+        raise ValueError(f"Short crossing approach at {node}")
+    side = [points[0, 1], -4, 0, right, points[2, 1]]
+    pts = np.column_stack((np.interp(side, points[:, 1], points[:, 0]), side, np.zeros(5)))
+    way = dict(cls=spec["cls"], half=spec["halfM"], oneway=False, path=False)
+    return (dict(kind=LEVEL, s=points[1, 0], span=None, way=way),
+            dict(pts=pts, mid=2, lo=1, hi=3, stairs=[False, False]))
+
+
 def main(name, profile, roads, water, windows=None):
     line = Line(name, profile)
     crossings, streets, nodes = trace(line, roads, water)
@@ -1005,6 +1045,8 @@ def main(name, profile, roads, water, windows=None):
         h = r["pts"][:, 2]
         print(label, f"at the line {h[r['mid']]:5.1f} m, deck ends {h[r['lo']]:5.1f} {h[r['hi']]:5.1f}, far ends {h[0]:5.1f} {h[-1]:5.1f}", "stairs" if any(r["stairs"]) else "")
         rows.append((c, r))
+    for spec in line.cfg["crossings"].get("departureLevels", []):
+        rows.append(departure_level(line, roads, spec))
     # An exit and the mainline sharing a fork on one slab share its elevation.
     if spec := line.cfg["roads"].get("splitMedian"):
         for c, r in rows:

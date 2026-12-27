@@ -52,6 +52,7 @@ from station_common import (
     reset_scene,
 )
 from station_tier2 import create_tier2_sockets
+from maritime_depot import entrance, sash
 
 
 def add_cylinder_post(bm, cx, cz, y0, y1, r=0.075, segs=8):
@@ -143,7 +144,8 @@ def build_jackman_depot(bm_stone, bm_ashlar, bm_wood, bm_roof, bm_iron, bm_steel
     y_ridge = 7.65
 
     # 1. Deep hammered Maine granite plinth plunging to -2.4 m below railhead
-    box(bm_stone, x_town - 1.4, x_track + 0.8, -2.4, y_plat + 0.68, z0 - 2.2, z1 + 2.2)
+    box(bm_stone, x_town - .10, x_track + 0.8, -2.4, y_plat - .04, z0 - 2.2, z1 + 2.2)
+    box(bm_stone, x_town - .1, x_track + .1, y_plat - .04, y_plat + .68, z0, z1)
     # Granite corner quoins / piers
     for cx in (x_town - 0.12, x_track + 0.12):
         for cz in (z0 - 0.12, -5.0, 5.0, z1 + 0.12):
@@ -198,6 +200,9 @@ def build_jackman_depot(bm_stone, bm_ashlar, bm_wood, bm_roof, bm_iron, bm_steel
             box(bm_iron, wx + sign_x * 0.04, wx + sign_x * 0.12, y_plat + 3.04, y_plat + 3.16, wz - 0.80, wz + 0.80)
             box(bm_iron, wx + sign_x * 0.04, wx + sign_x * 0.09, y_plat + 2.26, y_plat + 2.34, wz - 0.74, wz + 0.74)
 
+            sash(bm_iron, wx, wz, y_plat + 1.56, y_plat + 3.05, .72, sign_x)
+            box(bm_iron, wx - .10, wx + .10, y_plat + 1.56, y_plat + 3.05, wz - .035, wz + .035)
+
     # 8. Warm lanterns under the trackside eaves & round clock on the bay gable
     for lz in (-10.0, -4.4, 4.4, 10.0):
         box(bm_iron, x_track + 0.35, x_track + 0.65, y_eave - 0.35, y_eave - 0.06, lz - 0.12, lz + 0.12)
@@ -212,9 +217,14 @@ def build_jackman_depot(bm_stone, bm_ashlar, bm_wood, bm_roof, bm_iron, bm_steel
                 (cx + 0.04, cy - cr, cz - cr),
                 (cx + 0.04, cy + cr, cz - cr))
 
+    # The timber hood protects the street entrance and carries the nameboard.
+    box(bm_roof, x_town - 2.45, x_town, 3.76, 3.92, -3.5, 3.5)
+    for z in (-3.15, 3.15):
+        box(bm_iron, x_town - 2.2, x_town - 2.0, y_plat, 3.8, z - .10, z + .10)
+        add_beam_between(bm_iron, (x_town - 2.1, 3.05, z), (x_town - .6, 3.78, z), .11, .11)
     # Trackside & town-side headhouse nameboards
     add_board(bm_sign, uv_sign, bm_steel, x_bay + 0.12, y_eave - 0.36, 0.0, 3.8, 0.68, facing="x")
-    add_board(bm_sign, uv_sign, bm_steel, x_town - 0.12, y_eave - 0.36, 0.0, 3.8, 0.68, facing="x")
+    add_board(bm_sign, uv_sign, bm_steel, x_town - 2.44, 4.02, 0.0, 4.0, 0.78, facing="x")
 
 
 def build_island_canopy_and_furniture(bm_roof, bm_iron, bm_steel, bm_lamp, bm_sign, uv_sign, bm_furn):
@@ -322,6 +332,8 @@ def build(out: str):
     )
     build_island_canopy_and_furniture(bm_roof, bm_iron, bm_steel, bm_lamp, bm_sign, uv_sign, bm_furn)
 
+    entrance(bm_asph, bm_stone, bm_iron, bm_steel, bm_win, bm_roof, -23.0, -1, 11, 4.5)
+
     # Merge ashlar chimney/quoins into bm_stone to stay at exact 12 draw calls (<= 12 static hero cap!)
     for f in bm_ashlar.faces:
         verts = [bm_stone.verts.new(v.co) for v in f.verts]
@@ -347,7 +359,7 @@ def build(out: str):
         dict(name="platform0", leftMin=-7.12, leftMax=-1.68, alongMin=-115.0, alongMax=115.0, role="player"),
     ]
     exclude_boxes = [
-        dict(name="jackman_headhouse", alongMin=-22.0, alongMax=16.0, leftMin=-24.5, leftMax=-10.5),
+        dict(name="jackman_headhouse", alongMin=-22.0, alongMax=16.0, leftMin=-29.4, leftMax=-10.5),
         dict(name="platform0", alongMin=-115.0, alongMax=115.0, leftMin=-7.12, leftMax=-1.65),
     ]
     create_tier2_sockets(
@@ -355,7 +367,7 @@ def build(out: str):
         dict(
             platforms=platforms,
             excludeBoxes=exclude_boxes,
-            heroBoundsLocal=dict(alongMinM=-115, alongMaxM=115, leftMinM=-24.5, leftMaxM=-1.68),
+            heroBoundsLocal=dict(alongMinM=-115, alongMaxM=115, leftMinM=-29.4, leftMaxM=-1.68),
         ),
     )
     import bpy

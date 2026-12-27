@@ -29,7 +29,7 @@ Coordinate convention (glTF Y-up via station_common):
   +Z = forward along rail (Jackman -> Boundary Mountains -> US-CA Border -> Saint-Georges)
   +X = left of rail (+flatLeft)
   -X = right of rail (-flatLeft; Track 2 at x = -4.20 m)
-  +Y = up (0 at railhead for anchor='rail'; railhead deck <= -1.05 m, strictly clearing Track 1 [-1.62..+1.62] & Track 2 [-5.82..-2.58]!)
+  +Y = up (0 at railhead for anchor='rail'; girder tops <= -1.05 m, steel floor below the track bed, strictly clearing Track 1 [-1.62..+1.62] & Track 2 [-5.82..-2.58]!)
 """
 import math
 from pathlib import Path
@@ -235,6 +235,10 @@ def build_jackman_moose_river_bridge(out_dir: Path):
 
     x_r, x_l = -6.70, 2.50
     y_deck = -1.12
+    # Continuous floor on the three girders, including the abutment
+    # seats. Subdivide with the grade and meet the track at BRIDGE_BED_Y.
+    for z in range(-70, 70, 4):
+        box(bm_steel, x_r, x_l, y_deck - .06, -.32, z, z + 4)
     # Three 36 m plate-girder spans (-54..+54) + flanking granite abutments (-70..-54, +54..+70)
     for sx in (x_r, -2.10, x_l):
         box(bm_steel, sx - 0.32, sx + 0.32, y_deck - 2.35, y_deck, -56.0, 56.0)
@@ -246,10 +250,17 @@ def build_jackman_moose_river_bridge(out_dir: Path):
     # Under-deck cross-frames & handrail walkways strictly outside swept envelopes
     for z in range(-54, 55, 6):
         box(bm_steel, x_r, x_l, y_deck - 1.95, y_deck - 0.45, z - 0.14, z + 0.14)
-    for rx in (x_r - 0.45, x_l + 0.45):
-        box(bm_steel, rx - 0.06, rx + 0.06, y_deck + 0.95, y_deck + 1.07, -56.0, 56.0)
-        for z in range(-54, 55, 4):
-            box(bm_steel, rx - 0.06, rx + 0.06, y_deck, y_deck + 1.05, z - 0.06, z + 0.06)
+    for edge, side in ((x_r, -1), (x_l, 1)):
+        rx = edge + side * .72
+        x0, x1 = sorted((edge - side * .30, rx + side * .13))
+        walk = y_deck + .16
+        box(bm_steel, x0, x1, y_deck - .07, walk, -56, 56)
+        for height in (.54, 1.08):
+            box(bm_steel, rx - .045, rx + .045, walk + height - .04, walk + height + .04, -56, 56)
+        for z in range(-54, 55, 3):
+            box(bm_steel, x0, x1, y_deck - .36, y_deck, z - .09, z + .09)
+            box(bm_steel, rx - .12, rx + .12, walk - .02, walk + .065, z - .12, z + .12)
+            box(bm_steel, rx - .05, rx + .05, walk, walk + 1.08, z - .05, z + .05)
 
     # Two river piers + massive granite abutments plunging to -20 m
     for pz in (-18.0, 18.0):

@@ -52,6 +52,7 @@ from station_common import (
     reset_scene,
 )
 from station_tier2 import create_tier2_sockets
+from maritime_depot import entrance, sash
 
 
 def add_cylinder_post(bm, cx, cz, y0, y1, r=0.075, segs=8):
@@ -89,12 +90,23 @@ def add_octagonal_turret(bm_stone, bm_brick, bm_slate, bm_iron, bm_win, cx, cz, 
     # Iron finial on turret apex
     add_cylinder_post(bm_iron, cx, cz, 10.55, 11.45, r=0.06, segs=6)
 
-    # Turret warm windows around visible outer faces
+    # Orient the glazing and frame to each octagonal facet.
+    from mathutils import Matrix, Vector
     for i in range(segs):
-        ang = 2 * math.pi * (i + 0.5) / segs + math.pi / 8
-        wx = cx + (radius + 0.03) * math.cos(ang)
-        wz = cz + (radius + 0.03) * math.sin(ang)
-        box(bm_win, wx - 0.24, wx + 0.24, 3.10, 4.95, wz - 0.24, wz + 0.24)
+        ang = i * math.pi / 4
+        def panel(bm, d, lo, hi, a, b):
+            first = len(bm.verts)
+            x = radius * math.cos(math.pi / 8) + d
+            box(bm, x - .04, x + .04, lo, hi, a, b)
+            bm.verts.ensure_lookup_table()
+            transform = Matrix.Translation(Vector((cx, 0, cz))) @ Matrix.Rotation(-ang, 4, 'Y')
+            bmesh.ops.transform(bm, matrix=transform, verts=list(bm.verts)[first:])
+        panel(bm_win, 0, 3.10, 4.95, -.43, .43)
+        for z in (-.43, 0, .43):
+            panel(bm_iron, .07, 3.08, 4.97, z - .03, z + .03)
+        panel(bm_iron, .07, 4.17, 4.24, -.43, .43)
+        for y in (3.03, 4.95):
+            panel(bm_stone, .08, y, y + .09, -.52, .52)
 
 
 def add_uv_quad(bm, uv_layer, p0, p1, p2, p3, uvs=((0.0, 1.0), (0.0, 0.0), (1.0, 0.0), (1.0, 1.0))):
@@ -229,8 +241,14 @@ def build_gare_saint_georges_headhouse(bm_conc, bm_brick, bm_stone, bm_slate, bm
     add_pitched_roof(bm_slate, x_track - 1.25, x_street + 1.25, z0 - 1.20, z1 + 1.20, y_eave=5.20, y_ridge=8.95, ridge_inset_z=3.8)
     add_cross_gable(bm_brick, bm_slate, x_track - 0.70, x_street + 0.70, -5.8, 5.8, y_eave=5.65, y_peak=8.85)
     #    Roof crest iron railing & snow-guards along eaves
-    box(bm_iron, 14.94, 15.06, 8.95, 9.35, z0 + 4.0, z1 - 4.0)
-    box(bm_steel, x_track - 0.85, x_track - 0.75, 5.55, 5.66, z0 + 1.0, z1 - 1.0)
+    box(bm_iron, 14.91, 15.09, 8.87, 9.22, z0 + 4.0, z1 - 4.0)
+    # Short snow fences on both pitches, seated in standing seam brackets.
+    for ex in (x_track - .8, x_street + .8):
+        for a, b in ((-16, -6.5), (6.5, 16)):
+            box(bm_steel, ex - .05, ex + .05, 5.55, 5.66, a, b)
+            for i in range(7):
+                z = a + (b - a) * i / 6
+                box(bm_steel, ex - .045, ex + .045, 5.34, 5.60, z - .05, z + .05)
     #    Twin Quebec brick chimneys with dressed stone caps
     for chz in (-9.6, 11.4):
         box(bm_brick, 14.0, 16.0, 5.2, 9.85, chz - 0.78, chz + 0.78)
@@ -244,6 +262,9 @@ def build_gare_saint_georges_headhouse(bm_conc, bm_brick, bm_stone, bm_slate, bm
         wx_s = (x_street + 0.70) if is_center else x_street
         hw = 0.84 if is_center else 0.74
         y_bot, y_top = (1.65, 3.98) if wz == 0.0 else (2.15, 3.96)
+        sash(bm_iron, wx_t, wz, y_bot, y_top, hw, -1)
+        sash(bm_iron, wx_s, wz, y_bot, y_top, hw, 1)
+        box(bm_iron, wx_s + .06, wx_s + .14, 2.92, 3.0, wz - hw, wz + hw)
         # Trackside (-X)
         box(bm_win, wx_t - 0.06, wx_t + 0.06, y_bot, y_top, wz - hw, wz + hw)
         box(bm_iron, wx_t - 0.10, wx_t + 0.02, y_bot - 0.04, y_top + 0.04, wz - 0.05, wz + 0.05)
@@ -255,6 +276,8 @@ def build_gare_saint_georges_headhouse(bm_conc, bm_brick, bm_stone, bm_slate, bm
         box(bm_iron, wx_s - 0.02, wx_s + 0.10, y_bot - 0.04, y_top + 0.04, wz - 0.05, wz + 0.05)
         box(bm_stone, wx_s - 0.06, wx_s + 0.18, y_bot - 0.15, y_bot, wz - hw - 0.13, wz + hw + 0.13)
         box(bm_stone, wx_s - 0.06, wx_s + 0.18, y_top, y_top + 0.24, wz - hw - 0.15, wz + hw + 0.15)
+
+    entrance(bm_conc, bm_stone, bm_iron, bm_steel, bm_win, bm_slate, x_street + 0.70, 1, 13, 5.1)
 
     # 7. Illuminated gable clock on trackside (-X) and town (+X) dormers
     for cx, flip in ((x_track - 0.78, False), (x_street + 0.78, True)):
@@ -284,8 +307,8 @@ def build_gare_saint_georges_headhouse(bm_conc, bm_brick, bm_stone, bm_slate, bm
         box(bm_lamp, x_street + 1.55, x_street + 2.02, 4.18, 4.30, lz - 0.22, lz + 0.22)
 
     # 9. Trackside (-X) and town-side (+X) VIA Rail bilingual "Saint-Georges, QC" fascia boards
-    add_board(bm_sign, uv_sign, bm_steel, x_track - 0.88, 4.72, 0.0, width=3.70, height=0.72, facing="x")
-    add_board(bm_sign, uv_sign, bm_steel, x_street + 3.30, 4.78, 0.0, width=3.70, height=0.72, facing="x")
+    add_board(bm_sign, uv_sign, bm_steel, x_track - 0.88, 4.72, 0.0, width=4.50, height=0.92, facing="x")
+    add_board(bm_sign, uv_sign, bm_steel, x_street + 3.30, 4.78, 0.0, width=4.50, height=0.92, facing="x")
 
 
 def build_via_canopy_and_furniture(bm_conc, bm_slate, bm_iron, bm_steel, bm_lamp, bm_sign, uv_sign):
@@ -369,6 +392,10 @@ def build(out: str):
 
     assert min(v.co.y for v in bm_conc.verts) <= -1.0, "Headhouse plinth must plunge <= -1.0 m"
 
+    for mesh in (bm_slate, bm_brick, bm_stone):
+        for face in mesh.faces:
+            face.smooth = False
+
     # Exactly 12 draw calls (<= 12 static hero limit), EVERY material bound in StationBuilder.ts!
     finish_bm_mesh("asphalt_platform", bm_plat, mats["asphalt_platform"], root, uv_scale=1.0)
     finish_bm_mesh("safety_tactile", bm_tact, mats["safety_tactile"], root, uv_scale=1.0)
@@ -387,7 +414,7 @@ def build(out: str):
         dict(name="platform0", leftMin=1.68, leftMax=7.08, alongMin=-115.0, alongMax=115.0, role="player"),
     ]
     exclude_boxes = [
-        dict(name="saint_georges_headhouse", alongMin=-20.5, alongMax=20.5, leftMin=8.2, leftMax=24.5),
+        dict(name="saint_georges_headhouse", alongMin=-20.5, alongMax=20.5, leftMin=8.2, leftMax=28.6),
         dict(name="platform0", alongMin=-115.0, alongMax=115.0, leftMin=1.65, leftMax=7.15),
     ]
     create_tier2_sockets(
@@ -395,7 +422,7 @@ def build(out: str):
         dict(
             platforms=platforms,
             excludeBoxes=exclude_boxes,
-            heroBoundsLocal=dict(alongMinM=-115, alongMaxM=115, leftMinM=1.68, leftMaxM=24.5),
+            heroBoundsLocal=dict(alongMinM=-115, alongMaxM=115, leftMinM=1.68, leftMaxM=28.6),
         ),
     )
     # Place all 4 travelers cleanly on Platform 0 (+X left side, strictly clear of Track 1 & Track 2!)

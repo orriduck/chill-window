@@ -27,7 +27,7 @@ Coordinate convention (glTF Y-up via station_common):
   +Z = forward along rail (northbound Waterville -> Appalachian Pass -> Jackman)
   +X = left of rail (+flatLeft)
   -X = right of rail (-flatLeft; Track 2 at x = -4.20 m)
-  +Y = up (0 at railhead for anchor='rail'; railhead deck <= -1.05 m, strictly clearing Track 1 [-1.62..+1.62] & Track 2 [-5.82..-2.58]!)
+  +Y = up (0 at railhead for anchor='rail'; girder tops <= -1.05 m, steel floor below the track bed, strictly clearing Track 1 [-1.62..+1.62] & Track 2 [-5.82..-2.58]!)
 """
 import math
 from pathlib import Path
@@ -207,10 +207,21 @@ def add_granite_abutment(bm_stone, z_face, direction, depth=20.0, len_z=7.5):
     box(bm_stone, X_LEFT_CLEAR + 0.8, X_LEFT_CLEAR + 3.2, -depth, 1.35, za, zb)
 
 
+def add_bridge_floor(bm_steel, za, zb, base):
+    # Carry the ballast tray to BRIDGE_BED_Y. Short sections follow the
+    # longitudinal grade rather than cutting a chord between abutments.
+    bays = math.ceil((zb - za) / 4)
+    step = (zb - za) / bays
+    for i in range(bays):
+        z = za + step * i
+        box(bm_steel, X_RIGHT_CLEAR, X_LEFT_CLEAR, base, -.32, z, z + step)
+
+
 def add_deck_truss_bay(bm_steel, za, zb, y_top=-1.10, y_bot=-6.80, panels=6):
     """Deep riveted steel deck-truss span strictly below railhead (y <= -1.10 m)."""
     span = zb - za
     dz = span / panels
+    add_bridge_floor(bm_steel, za, zb, y_top - .04)
     for gx in (X_LEFT_CLEAR - 0.8, X_LEFT_CLEAR - 3.2, X_RIGHT_CLEAR + 3.2, X_RIGHT_CLEAR + 0.8):
         box(bm_steel, gx - 0.24, gx + 0.24, y_top - 0.36, y_top, za, zb)
         box(bm_steel, gx - 0.24, gx + 0.24, y_bot, y_bot + 0.36, za + dz * 0.5, zb - dz * 0.5)
@@ -228,14 +239,22 @@ def add_deck_truss_bay(bm_steel, za, zb, y_top=-1.10, y_bot=-6.80, panels=6):
         zp = za + i * dz
         box(bm_steel, X_RIGHT_CLEAR - 0.3, X_LEFT_CLEAR + 0.3, y_top - 0.45, y_top - 0.05, zp - 0.16, zp + 0.16)
         box(bm_steel, X_RIGHT_CLEAR + 0.6, X_LEFT_CLEAR - 0.6, y_bot + 0.05, y_bot + 0.35, zp - 0.14, zp + 0.14)
-    for xs in (X_LEFT_CLEAR + 0.28, X_RIGHT_CLEAR - 0.28):
-        box(bm_steel, xs - 0.14, xs + 0.14, y_top - 0.10, y_top + 0.22, za, zb)
-        box(bm_steel, xs - 0.05, xs + 0.05, 0.96, 1.06, za, zb)
-        box(bm_steel, xs - 0.04, xs + 0.04, 0.42, 0.50, za, zb)
-        zc = za + 3.0
-        while zc < zb - 1.0:
-            box(bm_steel, xs - 0.05, xs + 0.05, y_top, 1.06, zc - 0.05, zc + 0.05)
-            zc += 4.0
+    # Carry each inspection walk back to the outer longitudinal girder.
+    # Seat the post shoes on the walk, with a bracket under every shoe.
+    for edge, side in ((X_LEFT_CLEAR, 1), (X_RIGHT_CLEAR, -1)):
+        x = edge + side * .28
+        inner = edge - side * .8
+        x0, x1 = sorted((inner, x + side * .14))
+        walk = y_top + .18
+        box(bm_steel, x0, x1, y_top - .08, walk, za, zb)
+        for height in (.54, 1.08):
+            box(bm_steel, x - .045, x + .045, walk + height - .04, walk + height + .04, za, zb)
+        bays = math.ceil(span / 3.0)
+        for i in range(bays + 1):
+            z = za + .18 + (span - .36) * i / bays
+            box(bm_steel, x0, x1, y_top - .32, y_top, z - .07, z + .07)
+            box(bm_steel, x - .12, x + .12, walk - .02, walk + .065, z - .12, z + .12)
+            box(bm_steel, x - .05, x + .05, walk, walk + 1.08, z - .05, z + .05)
 
 
 def add_steel_trestle_tower(bm_steel, bm_stone, z_center, y_top=-6.70, y_bot=-34.0, half_z=5.5):
@@ -276,6 +295,7 @@ def add_warren_through_truss(bm_steel, za, zb, panels=7, y_bot=-1.20, y_top=7.40
     """Riveted Warren through-truss clearing Track 1 & Track 2 (overhead y >= 7.05 m!)."""
     span = zb - za
     dz = span / panels
+    add_bridge_floor(bm_steel, za, zb, y_bot)
     xl, xr = X_LEFT_CLEAR + 0.40, X_RIGHT_CLEAR - 0.40
     for xs in (xl, xr):
         box(bm_steel, xs - 0.26, xs + 0.26, y_bot - 0.22, y_bot + 0.22, za, zb)
@@ -291,6 +311,11 @@ def add_warren_through_truss(bm_steel, za, zb, panels=7, y_bot=-1.20, y_top=7.40
                 add_beam_between(bm_steel, (xs, y_top, z0), (xs, y_bot, z1), 0.24, 0.26)
             else:
                 add_beam_between(bm_steel, (xs, y_bot, z0), (xs, y_top, z1), 0.24, 0.26)
+    # Bearing seats close the gap between bottom chord and granite cap.
+    for z in (za + .6, zb - .6):
+        box(bm_steel, xr - .32, xl + .32, -1.83, y_bot - .14, z - .53, z + .53)
+        for x in (xr, xl):
+            box(bm_steel, x - .48, x + .48, -2.28, -1.81, z - .47, z + .47)
     for i in range(1, panels):
         zp = za + i * dz
         box(bm_steel, xr, xl, y_top - 0.28, y_top + 0.22, zp - 0.18, zp + 0.18)

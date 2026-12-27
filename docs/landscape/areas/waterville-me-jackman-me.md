@@ -29,6 +29,14 @@ Departing Waterville (`35.3 m`) along the active **Waterville Subdivision** & **
 - `rivers.ts`: 8 calibrated rivers & streams (`Kennebec River` `65 m`, `Dead River` `32 m`, `Moose River` `28 m`, `Carrabassett River` `24 m`, `Messalonskee Stream` `14 m`, `Wesserunsett Stream` `12 m`, `Parlin Stream` `12 m`, `Austin Stream` `10 m`).
 - `scape.ts`: `stepM: 100`, `fromM: 250`, `toM: 149800`, `voidCells = 0`; gorge valley carve (`midM: 130230, halfSpanM: 140, depthM: 14, sideM: 35`) beneath the Moose River Viaduct with `0` `land-step` faults.
 
+### Street and bridge refinement
+
+Waterville has 14 mapped parking areas and nine footways in the station kit. Jackman's extract contains neither within the kit filter. Its entrance terrace is part of the depot model. The slatted seats, planters and bollards at both stations are design details. The mapped building outlines and Overture 2026-12-16.0 heights are unchanged.
+
+The Bingham streets use the existing OSM road lines. On the selected level crossings, the local elevation samples are relative to the rail, with a 10% cap on the approach grade before quantization. This estimates the transition across an alignment whose absolute height is uncertain. The bridge cut depths at 9.31, 46.30 and 100.61 km are estimates for the existing spans. They do not identify new waterways. In particular, [Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) shows agricultural land at the 46.30 km sample.
+
+The track-facing floor of each modelled steel bridge follows the grade. Post feet sit on the inspection walk, supported by transverse brackets. Outstanding checks include Main Street underpasses near 3 km, the I-95 approach, the Skowhegan stubs, Austin Stream street continuity and the elevated roadway near 77.47 km.
+
 ## D. Station hero, photo-backed signage, and ~40% Leg-class asset library (`43.42 MiB`)
 
 - **Jackman Appalachian Halt Hero** (`public/stations/jackman-me.hero.glb`, `tools/asset-studio/blender/stations/jackman_me.py`, `docs/landscape/stations/arch/jackman-me.arch.json`):

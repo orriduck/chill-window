@@ -219,6 +219,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadProfile: () => import('./jackman-me-saint-georges-qc/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
     loadBends: () => import('./jackman-me-saint-georges-qc/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
     arrive: { surveyM: 71123, fitM: [8000,63000], easeOutM: 8000 },
+    preferLine: [[63200,68260,-550,550,260]],
     scapeToM: 69950,
     loadScape: () => import('./jackman-me-saint-georges-qc/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),
     loadCrossings: () => import('./jackman-me-saint-georges-qc/crossings').then((m) => m.CROSSINGS),
@@ -503,7 +504,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     looks: [[0,"new_england"]],
     roads: () => import('./waterville-me-jackman-me/roads').then((m) => m.ROADS),
     landmarks: () => import('./waterville-me-jackman-me/landmarks').then((m) => m.LANDMARKS),
-    valleys: [{"midM":130230,"halfSpanM":140,"depthM":14,"sideM":35}]
+    valleys: [{"midM":9310,"halfSpanM":120,"depthM":6,"sideM":26},{"midM":46300,"halfSpanM":110,"depthM":5,"sideM":25},{"midM":100610,"halfSpanM":120,"depthM":9,"sideM":30},{"midM":130230,"halfSpanM":140,"depthM":14,"sideM":35}]
   },
   {
     id: 'zurich-sargans',

@@ -28,6 +28,12 @@ Departing Jackman (`369.4 m`) along the active **Moosehead Subdivision** (`0–2
 - `towns.ts` & `rivers.ts`: `buildingTags: true` + Overture Maps backfill (`625` houses, `124` wings), 9 calibrated Maine/Québec rivers (`Rivière Chaudière` `95 m`, `Rivière du Loup` `36 m`, `Moose River` `28 m`, `Rivière Famine` `26 m`, `Rivière Pozer` `18 m`, etc.).
 - `scape.ts`: `stepM: 100`, `fromM: 250`, `toM: 70000`, `voidCells = 0`; 3 river valley carves (`2,300 m` Moose River, `62,710 m` Rivière du Loup, `68,830 m` Rivière Chaudière).
 
+### Street and bridge refinement
+
+Main Street crosses the railway at [the mapped US 201 level crossing](https://www.openstreetmap.org/#map=19/45.6233818/-70.2517034). The estimated line projects that road intersection about 64 m from the tagged node. The deck instead joins the two existing approaches around 452 m past the stop. The road segment from (386.1, 230.4) to (454.6, 29.8) metres in the station frame was projected with `makePlacer.track` onto the curved departure spline. Generation requires the tagged node on the named road. The Moose River inspection walk and its handrail brackets sit on the outer girders.
+
+Saint-Georges has 19 mapped parking areas and two footways. The entrance terrace, benches and planting are modelled details. The turret panes follow the eight wall planes, and brackets support the eave guards. The approach uses relative open-line relief between 63.20 and 68.26 km with a blended edge. The OSM water outlines and the rail profile remain unchanged. The border road gap near 25.93 km and steep banks along the Chaudière near 68.72–68.97 km still need review against local elevation data.
+
 ## D. Station hero, VIA Rail bilingual signage, and ~40% Leg-class asset library
 
 - **Gare de Saint-Georges Hero** (`public/stations/saint-georges-qc.hero.glb`, `tools/asset-studio/blender/stations/saint_georges_qc.py`, `docs/landscape/stations/arch/saint-georges-qc.arch.json`):

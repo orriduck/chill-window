@@ -50,6 +50,7 @@ from station_common import (
     reset_scene,
 )
 from station_tier2 import create_tier2_sockets
+from maritime_depot import entrance, sash
 
 
 def add_cylinder_post(bm, cx, cz, y0, y1, r=0.075, segs=8):
@@ -183,6 +184,9 @@ def build_maine_central_headhouse(bm_conc, bm_brick, bm_stone, bm_slate, bm_iron
         wx_s = (x_street + 0.65) if is_center else x_street
         hw = 0.82 if is_center else 0.72
         y_bot, y_top = (1.65, 3.85) if wz == 0.0 else (2.08, 3.82)
+        sash(bm_iron, wx_t, wz, y_bot, y_top, hw, -1)
+        sash(bm_iron, wx_s, wz, y_bot, y_top, hw, 1)
+        box(bm_iron, wx_s + .06, wx_s + .14, 2.92, 3.0, wz - hw, wz + hw)
         # Trackside (-X)
         box(bm_win, wx_t - 0.06, wx_t + 0.06, y_bot, y_top, wz - hw, wz + hw)
         box(bm_iron, wx_t - 0.10, wx_t + 0.02, y_bot - 0.04, y_top + 0.04, wz - 0.05, wz + 0.05)
@@ -194,6 +198,8 @@ def build_maine_central_headhouse(bm_conc, bm_brick, bm_stone, bm_slate, bm_iron
         box(bm_iron, wx_s - 0.02, wx_s + 0.10, y_bot - 0.04, y_top + 0.04, wz - 0.05, wz + 0.05)
         box(bm_stone, wx_s - 0.06, wx_s + 0.18, y_bot - 0.14, y_bot, wz - hw - 0.12, wz + hw + 0.12)
         box(bm_stone, wx_s - 0.06, wx_s + 0.18, y_top, y_top + 0.22, wz - hw - 0.14, wz + hw + 0.14)
+
+    entrance(bm_conc, bm_stone, bm_iron, bm_steel, bm_win, bm_slate, x_street + 0.65, 1, 14, 5.7)
 
     # 6. Illuminated station clock mounted in the trackside & street-side cross-gable dormers
     for cx, flip in ((x_track - 0.72, False), (x_street + 0.72, True)):
@@ -224,8 +230,8 @@ def build_maine_central_headhouse(bm_conc, bm_brick, bm_stone, bm_slate, bm_iron
         box(bm_lamp, x_street + 1.50, x_street + 1.95, 4.08, 4.19, lz - 0.20, lz + 0.20)
 
     # 8. Trackside (-X) and College Avenue (+X) Waterville, ME fascia boards
-    add_board(bm_sign, uv_sign, bm_steel, x_track - 0.82, 4.55, 0.0, width=3.50, height=0.68, facing="x")
-    add_board(bm_sign, uv_sign, bm_steel, x_street + 3.15, 4.62, 0.0, width=3.50, height=0.68, facing="x")
+    add_board(bm_sign, uv_sign, bm_steel, x_track - 0.82, 4.55, 0.0, width=4.30, height=0.86, facing="x")
+    add_board(bm_sign, uv_sign, bm_steel, x_street + 3.15, 4.62, 0.0, width=4.30, height=0.86, facing="x")
 
 
 def build_downeaster_canopy_and_furniture(bm_conc, bm_slate, bm_iron, bm_steel, bm_lamp, bm_sign, uv_sign):
@@ -328,7 +334,7 @@ def build(out: str):
         dict(name="platform0", leftMin=1.68, leftMax=7.08, alongMin=-115.0, alongMax=115.0, role="player"),
     ]
     exclude_boxes = [
-        dict(name="waterville_headhouse", alongMin=-20.0, alongMax=20.0, leftMin=8.2, leftMax=24.0),
+        dict(name="waterville_headhouse", alongMin=-20.0, alongMax=20.0, leftMin=8.2, leftMax=29.0),
         dict(name="platform0", alongMin=-115.0, alongMax=115.0, leftMin=1.65, leftMax=7.15),
     ]
     create_tier2_sockets(
@@ -336,7 +342,7 @@ def build(out: str):
         dict(
             platforms=platforms,
             excludeBoxes=exclude_boxes,
-            heroBoundsLocal=dict(alongMinM=-115, alongMaxM=115, leftMinM=1.68, leftMaxM=24.0),
+            heroBoundsLocal=dict(alongMinM=-115, alongMaxM=115, leftMinM=1.68, leftMaxM=29.0),
         ),
     )
     # Place all 4 travelers cleanly on Platform 0 (+X left side, strictly clear of Track 1 & Track 2!)
