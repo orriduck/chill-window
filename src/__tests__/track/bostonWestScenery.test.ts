@@ -74,6 +74,17 @@ it('puts the two Pike decks above the train and neither on the stopping plan', a
     })
     return scene
   }))
+  // An upward ray starting above the footing can miss the inside of a solid
+  // column. Sweep across the carriage at eye height, finer than a pier width.
+  const bridge = meshes[tiles.findIndex(t => t.pack === 'r2-allston-viaduct')]
+  const across = new Raycaster(undefined, undefined, 0, 3.1)
+  for (let d = 5220; d <= 5730; d += .5) {
+    const p = point(d), f = point(d + 1).sub(point(d - 1))
+    across.ray.direction.set(-f.z, 0, f.x).normalize()
+    across.ray.origin.copy(p).addScaledVector(across.ray.direction, -1.55)
+    across.ray.origin.y += 2.4
+    expect(across.intersectObject(bridge).length, `Pike pier at ${d} m`).toBe(0)
+  }
   // Up to Back Bay the district of South Station draws the surveyed bridges for both lines.
   const city = await district()
   city.position.y = point(0).y

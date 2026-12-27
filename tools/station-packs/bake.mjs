@@ -208,6 +208,7 @@ export async function buildPacks({ stationsDir, stations, tracks, bakeScene = nu
           ...(footway ? [footway, readFileSync(join(__dirname, 'footway.mjs')), readFileSync(join(__dirname, '../station-refs/lib/geo.mjs'))] : []),
           rawKitBuf,
           ...(levels ? [levels] : []),
+          ...(boston ? [readFileSync(join(localDir, 'SouthBayCut.ts'))] : []),
           ...(id === 'shanghai-hongqiao' ? [readFileSync(join(__dirname, 'shenlanRoad.mjs')), readFileSync(join(__dirname, '../station-refs/lib/geo.mjs'))] : []),
           ...(id === 'beijing-south' ? [
             readFileSync(join(__dirname, 'beijingSouth.mjs')),

@@ -43,9 +43,8 @@ rail height beyond the station are provisional.
 ## South Bay and the Pike cut: surveyed levels
 
 The kit draws the roads, the ground, the walls and the covers from
-[boston-south.json](../levels/boston-south.json) and its baked file. No bridge
-or wall between the station and Back Bay is modelled by hand. The builder is
-[roadlevels.py](../roadlevels.py). It uses these sources, checked on 2026-12-24.
+[boston-south.json](../levels/boston-south.json) and its baked file.
+[roadlevels.py](../roadlevels.py) uses these sources, checked on 2026-12-24.
 
 * © OpenStreetMap contributors, ODbL. Two API 0.6 boxes in the settings file.
   `layer`, `bridge`, `tunnel`, `cutting`, `embankment`, `width` and `lanes`
@@ -60,6 +59,15 @@ near the track by the difference, so that each road keeps its measured height
 **over the drawn rail**. A deck gets at least 6.45 m over the rail. The deck
 thickness, the pier positions, the parapets and the arcade between Tremont and
 Arlington Streets are visual estimates.
+
+[SouthBayCut.ts](../../../src/world/boston/SouthBayCut.ts) refines the survey
+during the Boston district bake. It matches wall ends in the station frame
+and joins gaps beneath the viaduct and street decks. A narrow verge keeps
+coarse ground triangles behind the facing. On the rail side of the Pike a
+curb and beam take the place of the full-height parapet. Wall returns,
+the shape of the taper at the ramp, facing materials and guard dimensions
+are estimates. See the [visual references](../../../REFERENCES.md).
+Recheck the matches and the seated view if the survey is regenerated.
 
 Rebuild:
 
