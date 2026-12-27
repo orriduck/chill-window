@@ -93,6 +93,14 @@ The blind judges score `roads` on the window and air shots (`roads-air`). The sc
 (plastic look, glass vs wet, contact shadow,
 reflections, dark detail). Do not repeat its checks here.
 
+**Close-up street-surface gate.** Every station acceptance pass (`depot-street` + `aerial` at noon and low sun) must verify:
+1. **Parking, parks & lawns:** zero unstriped flat gray `PAVING` slabs spanning residential blocks or depot forecourts where OSM maps parking, parks, or lawns.
+2. **Street & park trees:** visible street/park tree canopy (`> 0` trees in Ring A residential streets/parks even when OSM `natural=tree` is empty).
+3. **1-story Overture facades:** zero windowless white-gray Overture boxes (`>= 2.6 m` footprints show windows, siding/brick, and varied tones).
+4. **Clear-weather atmosphere & apron roughness:** zero horizontal mist sheets slicing buildings and zero mirror-like `roughness < 0.3` aprons in clear weather.
+
+A fail on any of these four checks blocks acceptance until fixed.
+
 **Performance is frame-time stability, not render load.** `npm run verify:route-stability` (run by the scorer)
 rides real route segments at the 45 fps cap and records every rendered frame: dense city (Zürich HB out),
 mountains (Sargans to Innsbruck), station approaches (Innsbruck, Wien), open country (Linz to Wien, east of Wien).
