@@ -3,7 +3,7 @@ import { Mesh, Raycaster, Vector3 } from 'three/webgpu'
 import { beforeAll, expect, it } from 'vitest'
 // @ts-expect-error untyped station bake
 import { addPlatformBays } from '../../../tools/station-packs/districtPlatforms.mjs'
-import { getStationIndexById, getStationStopS } from '../../world/GlobalRailNetwork'
+import { getStationIndexById, getStationStopS, GLOBAL_LOOP_LENGTH_M } from '../../world/GlobalRailNetwork'
 import { loadScapes } from '../../world/legScape'
 import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
 import { WorldSpline } from '../../world/WorldSpline'
@@ -21,14 +21,34 @@ function checkSides(mesh: Mesh, eye: Vector3, left: Vector3, reach: number, left
   }
 }
 
-it('encloses the West Side cuts and both sides under the Manhattan West deck', () => {
-  const stop = getStationStopS(getStationIndexById('new-york-penn'))
+const penn = getStationStopS(getStationIndexById('new-york-penn'))
+
+function approach(stop: number) {
   const spline = new WorldSpline(stop), anchor = spline.sampleLocal(stop).worldPos
   const placer = makePlacer(spline, new UnifiedWorldSurface(spline), stop, anchor)
   const gallery = pennWestGallery(placer)
   let step = gallery.next()
   while (!step.done) step = gallery.next()
-  const mesh = new Mesh(geometry.accToGeometry(step.value))
+  return { mesh: new Mesh(geometry.accToGeometry(step.value)), spline, anchor }
+}
+
+it('keeps daylight out beside both JO tunnel walls without closing either track on successive laps', () => {
+  for (const lap of [0, 1, 2]) {
+    const stop = penn + lap * GLOBAL_LOOP_LENGTH_M
+    const { mesh, spline, anchor } = approach(stop)
+    const p = spline.sampleLocal(stop + 366)
+    for (const left of [-8.15, -4.2, 0, 3.95]) {
+      const eye = p.worldPos.clone().sub(anchor).addScaledVector(p.flatLeft, left)
+      eye.y += 2.4
+      const ray = new Raycaster(eye, p.tangent.clone().normalize(), 0, 8)
+      expect(ray.intersectObject(mesh).length > 0).toBe(left < -5 || left > 3)
+    }
+  }
+})
+
+it('encloses the West Side cuts and both sides under the Manhattan West deck', () => {
+  const stop = penn
+  const { mesh, spline, anchor } = approach(stop)
   for (const along of [-2130, -1510, -1375, -580, -540, -445]) {
     const p = spline.sampleLocal(stop + along)
     const eye = p.worldPos.clone().sub(anchor)

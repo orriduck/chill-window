@@ -26,6 +26,14 @@ export function* pennWestGallery(placer: KitPlacer): Generator<void, Acc, void> 
     }
   }
 
+  // JO joins a fixed-width station box to the moving bore frame. Land
+  // both returns inside the 0.9 m concrete shell, outside its 5.35 m
+  // clear half-width, even when the curve changes on the next lap.
+  const jo = span(placer.line(369.5), placer.line(371))
+  jo(3.65, 8.65, -1.5, 9.2, steel)
+  jo(-12.85, -7.85, -1.5, 9.2, steel)
+  jo(-7.85, 3.65, 7.2, 9.2, steel)
+
   // The Empire Connection runs in an open cut between successive covers.
   // Fit the lining to the live spline, independent of the rigid Hudson quay.
   // Extend behind each headwall so the sampled bore and the cut overlap.
