@@ -3174,17 +3174,12 @@ export class Engine {
       doorsCommandOpen: snap.doorsOpen,
       pidRoute: this.pidRouteScratch
     })
-    const nearestCorridor = getNearestStationAtDistance(snap.s).station
     this.passingTrain.update(
       this.spline,
       snap.s,
       dt,
       snap.speedMs,
-      snap.phase,
-      {
-        stationCountry: nearestCorridor.country,
-        continentBand: nearestCorridor.continentBand
-      }
+      snap.phase
     )
     const tTrain1 = performance.now()
 
@@ -3737,11 +3732,7 @@ export class Engine {
       getPassingTrainDiagnostics: () => this.passingTrain.getSnapshot(),
       spawnPassingTrainForTest: (leadAheadM = 65, modelId) => {
         const snap = this.stationMotion.getSnapshot()
-        const st = getNearestStationAtDistance(snap.s).station
-        this.passingTrain.spawnNow(this.spline, snap.s, leadAheadM, {
-          stationCountry: st.country,
-          continentBand: st.continentBand
-        })
+        this.passingTrain.spawnNow(this.spline, snap.s, leadAheadM)
         if (modelId) this.passingTrain.setModelForTest(modelId)
         this.renderFrame()
         return this.passingTrain.getSnapshot()
