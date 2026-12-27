@@ -38,7 +38,8 @@ if (option('profile')) {
 
 const base = option('base'), [checks, heights, rows, old] = await Promise.all([verifyPass1({ leg: line, skipSuspects: true }), railHeights(), inspect(ROOT, 'faults'), base ? atBase(base) : null])
 const failed = [...checks.failures.map((text) => ({ check: /^\[(.*?)\]/.exec(text)[1], text: text.replace(/^\[.*?\] /, '') })), ...heights].map((f) => ({ ...f, level: levelOfCheck(f.check) }))
-const fresh = old && rows.filter((r) => !old.some((o) => same(r, o))), gone = old && old.filter((o) => !rows.some((r) => same(r, o)))
+// A row that got worse is new too.
+const fresh = old && rows.filter((r) => !old.some((o) => same(r, o) && o.level <= r.level)), gone = old && old.filter((o) => !rows.some((r) => same(r, o)))
 writeFileSync(resolve(out, 'faults.json'), JSON.stringify(rows, null, 1))
 const report = write()
 writeFileSync(resolve(out, 'report.md'), report)
