@@ -1,23 +1,25 @@
 import * as THREE from 'three/webgpu'
-import { SCENERY_LOOP_M, getNearestStationAtDistance, sceneryMarks } from '../GlobalRailNetwork'
+import { borderCrossingsInRange } from '../borderCrossing'
+import { GLOBAL_LOOP_LENGTH_M, SCENERY_LOOP_M, countryAtS, getNearestStationAtDistance, sceneryMarks } from '../GlobalRailNetwork'
 import { clearOfTracks } from '../stations/stationKits'
 import type { SplineSample } from '../WorldSpline'
 import { familyHasDistantSignal, signalFamilyForCountry, type SignalFamily } from './signalStyles'
 
-export type SignKind = 'distance' | 'speed'
+export type SignKind = 'distance' | 'speed' | 'power-off' | 'power-on'
 export type MicroSignKind = 'hectometre' | 'countdown' | 'whistle'
 
 const MILE_M = 1609.344
 const SPEED_BOARD_BEFORE_STOP_M = 1500
+const BORDER_SPEED_BEFORE_NEUTRAL_M = 600
 const DISTANT_SIGNAL_BEFORE_STOP_M = 1830
 const WHISTLE_BOARD_BEFORE_STOP_M = 360
 const HECTOMETRE_STEP_M = 200
 const SIGN_SNAP_M = 60
 const SIGN_LAT_M = 3.5
 const BOLLARD_LAT_M = 3.25
-const MAX_POSTS = 112
-const MAX_PLATES = 260
-const MAX_SEGMENTS = 1440
+const MAX_POSTS = 128
+const MAX_PLATES = 296
+const MAX_SEGMENTS = 1600
 
 export interface SignSite {
   s: number
@@ -48,7 +50,7 @@ interface SignLook {
   diamond?: boolean
 }
 
-/** Distance posts: kilometres everywhere except miles in the USA, Canada (railway miles) and the UK. */
+/** Distance posts: kilometres everywhere (including Canada) except miles in the USA and the UK. */
 export function distanceUnitM(family: SignalFamily): number {
   return family === 'us' || family === 'uk' ? MILE_M : 1000
 }
@@ -68,6 +70,7 @@ const DISTANCE_LOOK: Record<SignalFamily, SignLook> = {
   osjd: { postH: 1.1, postR: 0.08, postColor: '#d8d6d0', plateW: 0.42, plateH: 0.32, border: '#141516', face: '#ecebe6', ink: '#141516' },
   jp: { postH: 1.2, postR: 0.07, postColor: '#e4e2dc', plateW: 0.36, plateH: 0.3, border: null, face: '#ecebe6', ink: '#141516' },
   us: { postH: 2.0, postR: 0.035, postColor: '#9aa0a3', plateW: 0.34, plateH: 0.46, border: null, face: '#ecebe6', ink: '#141516' },
+  ca: { postH: 1.9, postR: 0.035, postColor: '#9aa0a3', plateW: 0.42, plateH: 0.34, border: '#141516', face: '#ecebe6', ink: '#141516' },
   uk: { postH: 1.4, postR: 0.035, postColor: '#9aa0a3', plateW: 0.44, plateH: 0.3, border: null, face: '#ecebe6', ink: '#141516' }
 }
 
@@ -79,7 +82,30 @@ const SPEED_LOOK: Record<SignalFamily, SignLook> = {
   osjd: { postH: 2.2, postR: 0.05, postColor: '#d8d6d0', plateW: 0.46, plateH: 0.6, border: '#141516', face: '#ecebe6', ink: '#141516' },
   jp: { postH: 2.2, postR: 0.05, postColor: '#e4e2dc', plateW: 0.54, plateH: 0.54, border: '#141516', face: '#f2c418', ink: '#141516', diamond: true },
   us: { postH: 2.4, postR: 0.04, postColor: '#9aa0a3', plateW: 0.52, plateH: 0.52, border: '#141516', face: '#f2c418', ink: '#141516', diamond: true },
+  ca: { postH: 2.4, postR: 0.04, postColor: '#9aa0a3', plateW: 0.56, plateH: 0.62, border: '#141516', face: '#ecebe6', ink: '#141516' },
   uk: { postH: 2.0, postR: 0.04, postColor: '#9aa0a3', plateW: 0.62, plateH: 0.5, border: '#141516', face: '#ecebe6', ink: '#141516' }
+}
+
+const POWER_OFF_LOOK: SignLook = {
+  postH: 2.45,
+  postR: 0.04,
+  postColor: '#7d8084',
+  plateW: 0.72,
+  plateH: 0.42,
+  border: '#141516',
+  face: '#f59e0b',
+  ink: '#141516'
+}
+
+const POWER_ON_LOOK: SignLook = {
+  postH: 2.45,
+  postR: 0.04,
+  postColor: '#7d8084',
+  plateW: 0.72,
+  plateH: 0.42,
+  border: '#141516',
+  face: '#15803d',
+  ink: '#ecebe6'
 }
 
 /** Seven-segment layout: [x, y, horizontal] in units of digit width, origin at the digit centre. */
@@ -101,13 +127,12 @@ function snap(s: number): number {
   return Math.round(s / SIGN_SNAP_M) * SIGN_SNAP_M
 }
 
-/** Distance posts on track 1 and station-approach speed boards on both tracks within [minS, maxS]. */
+/** Distance posts on track 1, station-approach speed boards, and border neutral-section POWER OFF / POWER ON boards within [minS, maxS]. */
 export function signSitesInRange(minS: number, maxS: number): SignSite[] {
   const sites: SignSite[] = []
   for (const unit of [1000, MILE_M]) {
     for (const { s, k } of sceneryMarks(minS, maxS, unit)) {
-      const near = getNearestStationAtDistance(s)
-      const family = signalFamilyForCountry(near.station.country)
+      const family = signalFamilyForCountry(countryAtS(s))
       if (distanceUnitM(family) !== unit) continue
       const loopS = (((k * unit) % SCENERY_LOOP_M) + SCENERY_LOOP_M) % SCENERY_LOOP_M
       const n = Math.round(loopS / unit) % 1000
@@ -119,12 +144,53 @@ export function signSitesInRange(minS: number, maxS: number): SignSite[] {
     const near = getNearestStationAtDistance(probe)
     if (seen.has(near.stopS)) continue
     seen.add(near.stopS)
-    const family = signalFamilyForCountry(near.station.country)
-    const label = speedBoardLabel(family)
     const a = snap(near.stopS - SPEED_BOARD_BEFORE_STOP_M) + 20
     const b = snap(near.stopS + SPEED_BOARD_BEFORE_STOP_M) - 20
-    if (a >= minS && a <= maxS) sites.push({ s: a, track: 1, kind: 'speed', family, label })
-    if (b >= minS && b <= maxS) sites.push({ s: b, track: 2, kind: 'speed', family, label })
+    if (a >= minS && a <= maxS) {
+      const famA = signalFamilyForCountry(countryAtS(a))
+      sites.push({ s: a, track: 1, kind: 'speed', family: famA, label: speedBoardLabel(famA) })
+    }
+    if (b >= minS && b <= maxS) {
+      const famB = signalFamilyForCountry(countryAtS(b))
+      sites.push({ s: b, track: 2, kind: 'speed', family: famB, label: speedBoardLabel(famB) })
+    }
+  }
+
+  // Neutral-section POWER OFF / POWER ON boards and approach speed board around international crossings
+  const borderPad = BORDER_SPEED_BEFORE_NEUTRAL_M + 300
+  const lo = minS - borderPad
+  const hi = maxS + borderPad
+  const lapStart = Math.floor(lo / GLOBAL_LOOP_LENGTH_M)
+  const lapEnd = Math.floor(hi / GLOBAL_LOOP_LENGTH_M)
+  for (const spec of borderCrossingsInRange(lo, hi)) {
+    if (!spec.neutralSection) continue
+    const half = spec.neutralHalfSpanM
+    for (let lap = lapStart; lap <= lapEnd; lap++) {
+      const worldBorderS = lap * GLOBAL_LOOP_LENGTH_M + spec.borderS
+      if (worldBorderS < lo || worldBorderS > hi) continue
+      const off1 = worldBorderS - half
+      const on1 = worldBorderS + half
+      const warn1 = off1 - BORDER_SPEED_BEFORE_NEUTRAL_M
+      const warn2 = on1 + BORDER_SPEED_BEFORE_NEUTRAL_M
+      if (warn1 >= minS && warn1 <= maxS) {
+        sites.push({ s: warn1, track: 1, kind: 'speed', family: signalFamilyForCountry(countryAtS(warn1)), label: String(Math.round(spec.targetSpeedKmh)) })
+      }
+      if (off1 >= minS && off1 <= maxS) {
+        sites.push({ s: off1, track: 1, kind: 'power-off', family: signalFamilyForCountry(countryAtS(off1)), label: 'OFF' })
+      }
+      if (on1 >= minS && on1 <= maxS) {
+        sites.push({ s: on1, track: 1, kind: 'power-on', family: signalFamilyForCountry(countryAtS(on1)), label: 'ON' })
+      }
+      if (on1 >= minS && on1 <= maxS) {
+        sites.push({ s: on1, track: 2, kind: 'power-off', family: signalFamilyForCountry(countryAtS(on1)), label: 'OFF' })
+      }
+      if (off1 >= minS && off1 <= maxS) {
+        sites.push({ s: off1, track: 2, kind: 'power-on', family: signalFamilyForCountry(countryAtS(off1)), label: 'ON' })
+      }
+      if (warn2 >= minS && warn2 <= maxS) {
+        sites.push({ s: warn2, track: 2, kind: 'speed', family: signalFamilyForCountry(countryAtS(warn2)), label: String(Math.round(spec.targetSpeedKmh)) })
+      }
+    }
   }
   return sites
 }
@@ -143,19 +209,19 @@ export function microDetailSitesInRange(minS: number, maxS: number): MicroSignSi
     const near = getNearestStationAtDistance(probe)
     if (seen.has(near.stopS)) continue
     seen.add(near.stopS)
-    const family = signalFamilyForCountry(near.station.country)
     const stop = near.stopS
 
     const whistleS = snap(stop - WHISTLE_BOARD_BEFORE_STOP_M) + 12
     if (whistleS >= minS && whistleS <= maxS) {
-      sites.push({ s: whistleS, track: 1, kind: 'whistle', family, value: 1 })
+      sites.push({ s: whistleS, track: 1, kind: 'whistle', family: signalFamilyForCountry(countryAtS(whistleS)), value: 1 })
     }
 
-    const baseBefore = familyHasDistantSignal(family) ? DISTANT_SIGNAL_BEFORE_STOP_M : 630
+    const stopFamily = signalFamilyForCountry(countryAtS(stop))
+    const baseBefore = familyHasDistantSignal(stopFamily) ? DISTANT_SIGNAL_BEFORE_STOP_M : 630
     for (let stripes = 1; stripes <= 3; stripes++) {
       const s = snap(stop - baseBefore - stripes * 100) + 12
       if (s >= minS && s <= maxS) {
-        sites.push({ s, track: 1, kind: 'countdown', family, value: stripes })
+        sites.push({ s, track: 1, kind: 'countdown', family: signalFamilyForCountry(countryAtS(s)), value: stripes })
       }
     }
   }
@@ -166,7 +232,7 @@ export function microDetailSitesInRange(minS: number, maxS: number): MicroSignSi
     if (mod5 === 0) continue // km post already stands here
     const near = getNearestStationAtDistance(s)
     if (near.distanceM < 420) continue
-    const family = signalFamilyForCountry(near.station.country)
+    const family = signalFamilyForCountry(countryAtS(s))
     sites.push({ s, track: 1, kind: 'hectometre', family, value: mod5 * 2 })
   }
 
@@ -267,12 +333,21 @@ export class TracksideSigns {
     let nPlate = 0
     let nSeg = 0
 
-    // 1. Primary distance posts & station-approach speed boards (with plinths, clamps & diamond speed plaques)
+    // 1. Primary distance posts, speed boards & neutral-section POWER OFF / POWER ON boards
     for (const site of signSitesInRange(minS, maxS)) {
-      if (nPost >= MAX_POSTS || nPlate + 4 > MAX_PLATES || nSeg + site.label.length * 7 > MAX_SEGMENTS) break
+      const isPowerBoard = site.kind === 'power-off' || site.kind === 'power-on'
+      const segNeed = isPowerBoard ? 16 : site.label.length * 7
+      if (nPost >= MAX_POSTS || nPlate + 4 > MAX_PLATES || nSeg + segNeed > MAX_SEGMENTS) break
       const smp = ctx.sampleLocal(site.s)
       if (ctx.skip(site.s, smp)) continue
-      const look = site.kind === 'speed' ? SPEED_LOOK[site.family] : DISTANCE_LOOK[site.family]
+      const look =
+        site.kind === 'power-off'
+          ? POWER_OFF_LOOK
+          : site.kind === 'power-on'
+            ? POWER_ON_LOOK
+            : site.kind === 'speed'
+              ? SPEED_LOOK[site.family]
+              : DISTANCE_LOOK[site.family]
       if (!this.setBaseFrame(site.s, smp, site.track, SIGN_LAT_M, ctx.track2LateralM(site.s))) continue
 
       const plateY = look.postH - look.plateH * 0.5
@@ -285,6 +360,49 @@ export class TracksideSigns {
         this.put(this.plates, nPlate++, 0, plateY, -0.01, look.plateW + 0.055, look.plateH + 0.055, 0.02, look.border, rotZ)
       }
       this.put(this.plates, nPlate++, 0, plateY, -0.03, look.plateW, look.plateH, 0.025, look.face, rotZ)
+
+      if (site.kind === 'power-off') {
+        // High-contrast 'OFF' block glyphs (+x is left when facing approaching train along -z)
+        const stroke = 0.034
+        const h = 0.22
+        const halfH = h * 0.5 - stroke * 0.5
+        // 'O' at cx = +0.20
+        this.put(this.segments, nSeg++, 0.252, plateY, -0.048, stroke, h, 0.008, look.ink)
+        this.put(this.segments, nSeg++, 0.148, plateY, -0.048, stroke, h, 0.008, look.ink)
+        this.put(this.segments, nSeg++, 0.20, plateY + halfH, -0.048, 0.138, stroke, 0.008, look.ink)
+        this.put(this.segments, nSeg++, 0.20, plateY - halfH, -0.048, 0.138, stroke, 0.008, look.ink)
+        // 'F' at cx = 0.0
+        this.put(this.segments, nSeg++, 0.052, plateY, -0.048, stroke, h, 0.008, look.ink)
+        this.put(this.segments, nSeg++, 0.0, plateY + halfH, -0.048, 0.138, stroke, 0.008, look.ink)
+        this.put(this.segments, nSeg++, 0.012, plateY + 0.005, -0.048, 0.114, stroke, 0.008, look.ink)
+        // 'F' at cx = -0.20
+        this.put(this.segments, nSeg++, -0.148, plateY, -0.048, stroke, h, 0.008, look.ink)
+        this.put(this.segments, nSeg++, -0.20, plateY + halfH, -0.048, 0.138, stroke, 0.008, look.ink)
+        this.put(this.segments, nSeg++, -0.188, plateY + 0.005, -0.048, 0.114, stroke, 0.008, look.ink)
+        // Top/bottom broken-breaker indicator bars (UIC EL1 cue)
+        this.put(this.segments, nSeg++, 0.19, plateY + 0.165, -0.048, 0.22, 0.024, 0.008, look.ink)
+        this.put(this.segments, nSeg++, -0.19, plateY + 0.165, -0.048, 0.22, 0.024, 0.008, look.ink)
+        continue
+      }
+
+      if (site.kind === 'power-on') {
+        // High-contrast 'ON' block glyphs (+x is left when facing approaching train along -z)
+        const stroke = 0.036
+        const h = 0.22
+        const halfH = h * 0.5 - stroke * 0.5
+        // 'O' at cx = +0.13
+        this.put(this.segments, nSeg++, 0.185, plateY, -0.048, stroke, h, 0.008, look.ink)
+        this.put(this.segments, nSeg++, 0.075, plateY, -0.048, stroke, h, 0.008, look.ink)
+        this.put(this.segments, nSeg++, 0.13, plateY + halfH, -0.048, 0.146, stroke, 0.008, look.ink)
+        this.put(this.segments, nSeg++, 0.13, plateY - halfH, -0.048, 0.146, stroke, 0.008, look.ink)
+        // 'N' at cx = -0.13
+        this.put(this.segments, nSeg++, -0.075, plateY, -0.048, stroke, h, 0.008, look.ink)
+        this.put(this.segments, nSeg++, -0.185, plateY, -0.048, stroke, h, 0.008, look.ink)
+        this.put(this.segments, nSeg++, -0.13, plateY, -0.048, stroke, 0.23, 0.008, look.ink, -0.52)
+        // Continuous closed-breaker top bar (UIC EL2 cue)
+        this.put(this.segments, nSeg++, 0, plateY + 0.165, -0.048, 0.58, 0.026, 0.008, look.ink)
+        continue
+      }
 
       // Numeric digits (remain upright even inside diamond speed-limit plaques)
       const chars = site.label.length

@@ -1803,6 +1803,7 @@ export class WorldStreamer {
       cloudCover?: number
       auroraVisibility?: number
       cabinLampsOn?: boolean
+      cabinPowerFactor?: number
       focusPos: THREE.Vector3
       speedMs?: number
       cameraMode?: string
@@ -1867,7 +1868,8 @@ export class WorldStreamer {
     const extLum = atmosphereInfo.exteriorLuminance ?? atmosphereInfo.daylightFactor
     const duskSpill = THREE.MathUtils.clamp((0.72 - extLum) / 0.52, 0, 1)
     const wetSpillBoost = 1.0 + liveWetness * 0.45
-    this.uTrainSpill.value = (atmosphereInfo.cabinLampsOn === false ? 0.08 : 1.0) * duskSpill * wetSpillBoost
+    const spillPowerScale = THREE.MathUtils.lerp(0.18, 1.0, THREE.MathUtils.clamp(atmosphereInfo.cabinPowerFactor ?? 1, 0, 1))
+    this.uTrainSpill.value = (atmosphereInfo.cabinLampsOn === false ? 0.08 : spillPowerScale) * duskSpill * wetSpillBoost
     this.uTrainSpillShiftM.value = !this.spline.bostonDeparture && isConsistReversedAtS(trainS) ? -2 * CARRIAGE_PITCH_M : 0
 
     // Update Concentric Outer Terrain Rings (Ring 1 ±1,600m + Ring 2 ±5,200m) FIRST so UnifiedWorldSurface bounds stay exact!

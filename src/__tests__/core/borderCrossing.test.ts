@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import * as THREE from 'three/webgpu'
+import { isTreeClearOfCorridor } from '../../world/ForestFraming'
+import { BorderCrossingStructures } from '../../world/trackside/BorderCrossingStructures'
+import type { SplineSample } from '../../world/WorldSpline'
 import {
   GLOBAL_LEGS,
   GLOBAL_LOOP_LENGTH_M,
@@ -285,5 +289,73 @@ describe('StationMotion Border Decel, Neutral Coast & Re-Acceleration', () => {
     expect(motion.inNeutralSection).toBe(false)
     expect(motion.borderPowerFactor).toBe(1)
     expect(motion.effectiveTargetKmh).toBeGreaterThan(100)
+  })
+
+  it('clears The Slash across all forest tiers inside isTreeClearOfCorridor', () => {
+    const maineQc = getBorderCrossingById('us-ca-maine-quebec')!
+    const base = {
+      platLatM: 120,
+      isTallFraming: false,
+      viaductFactor: 0,
+      tunnelFactor: 0,
+      snowShedFactor: 0,
+      stationFactor: 0,
+      levelCrossingS: null,
+      signalSites: [] as const
+    }
+
+    for (const lat of [-280, -140, -30, 30, 140, 280]) {
+      const slashS = maineQc.borderS + lat * Math.tan(maineQc.slashAngleRad)
+      expect(isTreeClearOfCorridor({ ...base, s: slashS, lateralM: lat, isFarFill: Math.abs(lat) >= 120 })).toBe(false)
+      expect(isTreeClearOfCorridor({ ...base, s: slashS + 30, lateralM: lat, isFarFill: Math.abs(lat) >= 120 })).toBe(true)
+    }
+  })
+
+  it('uses 0 draw calls off-border and spawns IBC obelisk, repeaters & insulators on Maine-Quebec border', () => {
+    const maineQc = getBorderCrossingById('us-ca-maine-quebec')!
+    const structures = new BorderCrossingStructures()
+    const makeSample = (s: number): SplineSample => ({
+      s,
+      pos: new THREE.Vector3(0, 0, s - maineQc.borderS),
+      worldPos: new THREE.Vector3(0, 0, s),
+      tangent: new THREE.Vector3(0, 0, 1),
+      flatRight: new THREE.Vector3(1, 0, 0),
+      flatLeft: new THREE.Vector3(-1, 0, 0),
+      up: new THREE.Vector3(0, 1, 0),
+      curvature: 0,
+      grade: 0,
+      viaductFactor: 0,
+      tunnelFactor: 0,
+      snowShedFactor: 0,
+      stationFactor: 0,
+      bridgeVariant: 'concrete-arch'
+    } as unknown as SplineSample)
+    const ctx = {
+      sampleLocal: makeSample,
+      track2LateralM: () => 4.2,
+      sampleGroundY: () => 0,
+      hasOverhead: () => true
+    }
+
+    // Domestic segment far from any border crossing -> strictly 0 draw calls
+    structures.rebuild(500, 1500, ctx)
+    expect(structures.getStats().drawCalls).toBe(0)
+    expect(structures.getStats().boxes).toBe(0)
+    expect(structures.getStats().tapers).toBe(0)
+    expect(structures.getStats().discs).toBe(0)
+
+    // Maine-Quebec border chunk -> IBC obelisks + 10 ridge repeaters + 3x2 insulator assemblies
+    structures.rebuild(maineQc.borderS - 500, maineQc.borderS + 500, ctx)
+    const stats = structures.getStats()
+    expect(stats.drawCalls).toBe(3)
+    expect(stats.boxes).toBeGreaterThanOrEqual(30)
+    expect(stats.tapers).toBeGreaterThanOrEqual(20)
+    expect(stats.discs).toBeGreaterThanOrEqual(50)
+
+    // Moving back off-border cleanly resets all meshes to 0 draw calls
+    structures.rebuild(500, 1500, ctx)
+    expect(structures.getStats().drawCalls).toBe(0)
+
+    structures.dispose()
   })
 })
