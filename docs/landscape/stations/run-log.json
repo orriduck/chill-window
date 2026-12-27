@@ -2346,8 +2346,8 @@
     "B": 4311,
     "C": 1510
    },
-   "committedBytes": 300788,
-   "bytes": 199092,
+   "committedBytes": 302142,
+   "bytes": 200446,
    "png": 22224
   },
   "hastings-ne": {
@@ -2361,8 +2361,8 @@
     "B": 8371,
     "C": 4486
    },
-   "committedBytes": 392200,
-   "bytes": 198374,
+   "committedBytes": 393230,
+   "bytes": 199404,
    "png": 27515
   },
   "lincoln-ne": {

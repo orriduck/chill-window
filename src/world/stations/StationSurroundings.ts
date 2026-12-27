@@ -37,6 +37,7 @@ import {
   buildRingC,
   buildRingD,
   buildGround,
+  buildSurfacePads,
   groundClasses,
   railYardAt,
   emitBufferStops,
@@ -1457,6 +1458,7 @@ export class StationSurroundingsSystem {
       const classOf = groundClasses(data)
       yield* buildTrackside(placer, ex, paved, ROAD_MAX_DIST_M, water, classOf)
       yield* buildGround(placer, ex, paved, ROAD_MAX_DIST_M, water, classOf, { radiusM: reachM, keep: (a, l) => cityTiles.has(builtUpTileKey(Math.floor(a / tileM), Math.floor(l / tileM))) })
+      yield* buildSurfacePads(data, placer, ex, paved, water)
       yield* buildRoads(data, placer, ex, paved, reachM, { omitCorridorRoads: Boolean(kit.roadSplatTexture) })
       yield* buildTram(data, placer, ex, paved, ROAD_MAX_DIST_M)
     }

@@ -190,7 +190,22 @@ export const MATERIAL_CODES = ['', 'plaster', 'brick', 'concrete', 'stone', 'san
 export const KIND_CODES = ['', 'commercial', 'office', 'retail', 'apartments', 'residential', 'house', 'church', 'school', 'hotel', 'train_station', 'roof', 'kiosk', 'industrial', 'public', 'civic', 'university', 'hospital', 'museum']
 export const ROAD_CODES = ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'pedestrian', 'service', 'busway']
 export const PLATFORM_SURFACE_CODES = ['', 'asphalt', 'paved', 'paving_stones', 'concrete', 'wood', 'gravel', 'cobblestone', 'stone', 'sett']
+export const GREEN_CLASS_CODES = ['park', 'pitch', 'playground']
 const PLATFORM_RADIUS_M = 350
+
+/**
+ * Auto-compute `gardenCover` from `osm.summary.landuseMixPct.residential` for residential/suburban towns
+ * (`residential >= 20%` and `buildingCoverPct < 24%`), preserving dense city cores (e.g. `boston-south`, `zurich-hb`)
+ * and explicit hand-tuned overrides via `keepAdded()`.
+ */
+export function computeGardenCover(summary) {
+  const resPct = Number(summary?.landuseMixPct?.residential ?? 0)
+  const bldCovPct = Number(summary?.buildingCoverPct ?? 0)
+  if (!Number.isFinite(resPct) || resPct < 20) return undefined
+  if (Number.isFinite(bldCovPct) && bldCovPct >= 24) return undefined
+  const raw = 0.16 + (resPct / 100) * 0.24
+  return Math.round(Math.min(0.28, Math.max(0.18, raw)) * 100) / 100
+}
 
 const NAMED_COLOURS = {
   white: 0xf2f0ea, grey: 0x9a9a96, gray: 0x9a9a96, lightgrey: 0xc4c3bf, darkgrey: 0x5f605e, beige: 0xd9cdb0, cream: 0xeee3c8,
@@ -497,7 +512,13 @@ export function buildKit(osm, massing, streets = null, palette = null, corridor 
     if (!w.local?.length || !Array.isArray(w.local[0][0])) continue
     for (const rings of waterAreas(w.local)) water.push(rings.map((r) => ringPts(r, dm)))
   }
-  const green = osmGreen.filter((g) => g.local?.[0]?.length >= 3).map((g) => ringPts(g.local[0], dm))
+  const greenEntries = osmGreen.filter((g) => g.local?.[0]?.length >= 3)
+  const green = greenEntries.map((g) => ringPts(g.local[0], dm))
+  const greenClasses = greenEntries.map((g) => (g.cls === 'pitch' ? 1 : g.cls === 'playground' ? 2 : 0))
+  const hasGreenClasses = greenClasses.some((c) => c > 0)
+  const parking = (osm.parking ?? []).filter((p) => p.local?.[0]?.length >= 3).map((p) => ringPts(p.local[0], dm))
+  const footways = (osm.footways ?? []).filter((fw) => fw.local?.length >= 2).map((fw) => fw.local.flatMap(([x, y]) => [dm(x), dm(y)]))
+  const gardenCover = computeGardenCover(osm.summary)
   const rails = []
   for (const r of osm.rails ?? []) {
     if (!isKitRail(r)) continue
@@ -529,6 +550,10 @@ export function buildKit(osm, massing, streets = null, palette = null, corridor 
     ...(osm.rings?.D?.cover ? { lc: osm.rings.D.cover } : {}),
     water,
     green,
+    ...(hasGreenClasses ? { greenClasses } : {}),
+    ...(parking.length ? { parking } : {}),
+    ...(footways.length ? { footways } : {}),
+    ...(gardenCover !== undefined ? { gardenCover } : {}),
     trees,
     rails,
     tram,
