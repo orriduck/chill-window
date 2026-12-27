@@ -8,7 +8,7 @@ import { SLEEPER_PITCH_M } from '../trackBedPattern'
 import { GAUGE_HALF_M, SLEEPER_POSE, trackNodes, type SleeperPoses, type TrackNode } from '../trackSection'
 import { type NetTrack } from '../trackNetwork'
 import { gridKey, layKitTracks, packKitTracks, type KitTrackInput, type KitTrackOptions, type KitTrackResult, type TrackPiece } from './kitTrackLay'
-import { DOUBLE_TRACK_SPACING_M } from '../GlobalRailNetwork'
+import { DOUBLE_TRACK_SPACING_M, GLOBAL_STATIONS } from '../GlobalRailNetwork'
 import type { LineJoins } from '../lineJoins'
 import { KIT_TRACK_STEP_M, RAIL_STACK_M, buildKitTrackGraph, gameTracksAt, kitFlatY, type KitTrackGraph, type KitLineRow } from './kitTrackGraph'
 import { matchUsUrbanSlot, obbsOverlap2D, type FootprintObb2D, type UsUrbanSlot } from './usUrbanMatch'
@@ -227,6 +227,20 @@ const ROOF_SLATE = [0x55595c, 0x4a4e52, 0x62666a]
 const ROOF_SHINGLE_NA = [0x0d0e10, 0x131416, 0x090a0c, 0x191715, 0x101113]
 const ROOF_FLAT_GREY = [0x8c8a85, 0x7d7b77, 0x969590]
 const isNorthAmerica = (country?: string) => country === 'USA' || country === 'Canada'
+const stationCountryById = new Map<string, string>(GLOBAL_STATIONS.map((s) => [s.id, s.country]))
+/** Minimum building height (m) that receives procedural facade windows/courses instead of blank `SURF_PLAIN`. */
+export const FACADE_WALL_MIN_H_M = 2.6
+/** Warm US residential brick (r-b >= 0.06 -> brick courses) and clapboard siding (r-b < 0.06 -> horizontal clapboard) for gray-skewed `kit.pal`. */
+const US_RESIDENTIAL_WARM_WALLS = [
+  0xb37b67,
+  0x9f6b5c,
+  0xc4a282,
+  0xab866e,
+  0xe2ded6,
+  0xd2cec6,
+  0xc1c7bc,
+  0xb9c1c8
+] as const
 const FLAT_ROOF_KINDS = new Set([1, 2, 3, 4, 8, 9, 13, 14, 15, 16, 17, 18])
 const GLASS = 0x7f97a6
 const CANOPY = 0x9fa3a3
@@ -243,6 +257,32 @@ export function pick<T>(list: readonly T[], n: number): T {
 }
 
 const plasterCache = new WeakMap<StationKitData, readonly number[]>()
+const graySkewCache = new WeakMap<StationKitData, boolean>()
+
+/** True when >= 50% of a kit's measured palette weight is desaturated neutral gray (chroma < 0.08). */
+export function isGraySkewedPalette(pal?: readonly number[]): boolean {
+  if (!pal || pal.length < 2) return false
+  let total = 0
+  let gray = 0
+  for (let i = 0; i + 1 < pal.length; i += 2) {
+    const hex = pal[i], w = Math.max(1, pal[i + 1])
+    const r = ((hex >> 16) & 255) / 255
+    const g = ((hex >> 8) & 255) / 255
+    const b = (hex & 255) / 255
+    total += w
+    if (Math.max(r, g, b) - Math.min(r, g, b) < 0.08) gray += w
+  }
+  return total > 0 && gray / total >= 0.5
+}
+
+function kitHasGraySkewedPalette(kit: StationKitData): boolean {
+  let v = graySkewCache.get(kit)
+  if (v === undefined) {
+    v = isGraySkewedPalette(kit.pal)
+    graySkewCache.set(kit, v)
+  }
+  return v
+}
 
 /** Wall colours for untagged buildings: the kit's measured palette (weighted by share), else the Swiss pack. */
 function plasterOf(kit: StationKitData): readonly number[] {
@@ -255,6 +295,13 @@ function plasterOf(kit: StationKitData): readonly number[] {
     plasterCache.set(kit, (list = out))
   }
   return list
+}
+
+function untaggedWallHex(kit: StationKitData, seed: number, na: boolean, h: number, kind = 0): number {
+  if (na && kind === 0 && h <= 11.5 && kitHasGraySkewedPalette(kit) && hash(seed * 5.13 + 0.7) < 0.58) {
+    return pick(US_RESIDENTIAL_WARM_WALLS, seed * 11 + 5)
+  }
+  return pick(plasterOf(kit), seed * 7 + 3)
 }
 
 export function rgb(hex: number): [number, number, number] {
@@ -900,21 +947,26 @@ export function* buildRingA(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     }
     const g = groundSpan(placer, p.xs, p.zs, p.cx, p.cz, true)
     const glass = MATERIAL_GLASS.has(material)
-    const wallHex = kind === KIND_MUSEUM && colour < 0 ? STATION_STONE : colour >= 0 ? colour : glass ? GLASS : kind === 1 || kind === 2 ? pick(SWISS_OFFICE, i) : pick(plasterOf(kit), i * 7 + 3)
+    const na = isNorthAmerica(opts.country)
+    const wallHex = kind === KIND_MUSEUM && colour < 0 ? STATION_STONE : colour >= 0 ? colour : glass ? GLASS : kind === 1 || kind === 2 ? pick(SWISS_OFFICE, i) : placer.committed ? pick(plasterOf(kit), i * 7 + 3) : untaggedWallHex(kit, i, na, h, kind)
     const wallC = rgb(wallHex)
     const ob = orientedBox(p.xs, p.zs)
     if (opts.homes && !glass && kind !== KIND_CHURCH && kind !== KIND_MUSEUM && kind !== KIND_TRAIN_STATION && !kit.apartmentFronts?.[i]) {
       acc = opts.homes({ ...ob, xs: p.xs, zs: p.zs, seed: i, heightM: h, base: g.base, top: g.top }) ?? ringAcc
     }
-    const na = isNorthAmerica(opts.country)
     const untaggedPitch = roof === 0 && (na
       ? h <= 11.5 && outlineArea(local) < 260 && ob.hv < 9.5 && !FLAT_ROOF_KINDS.has(kind) && hash(i * 1.31 + 5) < 0.72
       : h <= RING_B_PITCH_MAX_H && hash(i * 1.31 + 5) < RING_B_PITCHED_SHARE)
     const pitched = (ROOF_PITCHED.has(roof) || untaggedPitch) && ob.fill > 0.72 && ob.hv > 2 && ob.hv < 18 && kind !== KIND_CHURCH
-    const roofH = pitched ? Math.min(ob.hv * 0.7, Math.max(2.2, h * 0.28)) : 0
+    const roofH = pitched
+      ? placer.committed
+        ? Math.min(ob.hv * 0.7, Math.max(2.2, h * 0.28))
+        : Math.min(ob.hv * 0.7, h < 4.8 ? Math.min(Math.max(0.8, h * 0.28), Math.max(0.4, h - 2.2)) : Math.max(2.2, h * 0.28))
+      : 0
     const eave = g.top + h - roofH
     const apartment = kind === 4 ? apartmentStyle(kit.apartmentFronts?.[i]) : null
-    const surf = glass ? SURF_GLASS : h < 4.5 ? SURF_PLAIN : kind === KIND_MUSEUM ? SURF_ARCH_WALL
+    const wallMinH = placer.committed ? 4.5 : FACADE_WALL_MIN_H_M
+    const surf = glass ? SURF_GLASS : h < wallMinH ? SURF_PLAIN : kind === KIND_MUSEUM ? SURF_ARCH_WALL
       : apartment === null ? wallSurf(i) : SURF_WALL + 4 * apartment
     walls(acc, p.xs, p.zs, g.base, () => eave, wallC, surf, wallFoot(placer, p.xs, p.zs, g.top))
     if (pitched) {
@@ -1297,15 +1349,17 @@ export function* buildRingB(kit: StationKitData, placer: KitPlacer, ex: KitExclu
       }
     }
     acc = homes?.({ ...orientedBox(p.xs, p.zs), xs: p.xs, zs: p.zs, seed: i, heightM: h, base: g.base, top: g.top }) ?? acc
-    const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : pick(plasterOf(kit), i * 7 + 3))
+    const wallC = rgb(h > 30 ? pick(SWISS_OFFICE, i) : untaggedWallHex(kit, i, na, h, 0))
     const ob = h <= (na ? 11.5 : RING_B_PITCH_MAX_H) ? orientedBox(p.xs, p.zs) : null
     const pitched = na
       ? ob !== null && area < 260 && ob.fill > 0.72 && ob.hv > 2.5 && ob.hv < 9.5 && hash(i * 1.31 + 5) < 0.72
       : ob !== null && ob.fill > 0.72 && ob.hv > 2.5 && ob.hv < 14 && hash(i * 1.31 + 5) < RING_B_PITCHED_SHARE
-    const roofH = pitched ? Math.min(ob!.hv * 0.7, Math.max(2.2, h * 0.28)) : 0
+    const roofH = pitched
+      ? Math.min(ob!.hv * 0.7, h < 4.8 ? Math.min(Math.max(0.8, h * 0.28), Math.max(0.4, h - 2.2)) : Math.max(2.2, h * 0.28))
+      : 0
     const eave = g.top + h - roofH
     const resLevels = na && pitched && h >= 4.5 ? Math.max(2, Math.min(3, Math.round((eave - g.top) / 3.0))) : 0
-    const surf = h < 4.5 ? SURF_PLAIN : resLevels > 0 ? SURF_WALL + 4 * apartmentStyle([resLevels, i + 1])! : wallSurf(i)
+    const surf = h < FACADE_WALL_MIN_H_M ? SURF_PLAIN : resLevels > 0 ? SURF_WALL + 4 * apartmentStyle([resLevels, i + 1])! : wallSurf(i)
     walls(acc, p.xs, p.zs, g.base - p.radius * 0.15, () => eave, wallC, surf, wallFoot(placer, p.xs, p.zs, g.top))
     if (pitched) pitchedRoof(acc, ob!, eave, eave + roofH, hash(i * 2.7 + 1) < (na ? 0.16 : 0.35), rgb(na ? pick(ROOF_SHINGLE_NA, i * 3 + 1) : hash(i * 4.1 + 2) < SLATE_SHARE ? pick(ROOF_SLATE, i) : pick(ROOF_TILE, i * 3 + 1)), wallC, p.xs, p.zs)
     else {
@@ -5421,14 +5475,24 @@ const TOWN_YARD_M = 3
 const FORECOURT_M = 80
 
 /** Built-up share of the 3 x 3 cells around a ground cell below which the ground is gardens, not paving. */
-const GARDEN_COVER_MAX = 0.1
+export const GARDEN_COVER_MAX = 0.1
+/** North American residential blocks keep lawns up to 24% 3x3 footprint cover when `kit.gardenCover` is unset. */
+export const GARDEN_COVER_MAX_NA = 0.24
+
+/** Effective garden-cover threshold for a kit: explicit `kit.gardenCover`, else 0.24 for US/CA kits (excluding committed Boston South district) and 0.10 elsewhere. */
+export function defaultGardenCoverForKit(kit: Partial<Pick<StationKitData, 'id' | 'gardenCover'>> | null, country?: string): number {
+  if (kit?.gardenCover !== undefined) return kit.gardenCover
+  if (kit?.id === 'boston-south') return GARDEN_COVER_MAX
+  const resolvedCountry = country ?? (kit?.id ? stationCountryById.get(kit.id) : undefined)
+  return isNorthAmerica(resolvedCountry) ? GARDEN_COVER_MAX_NA : GARDEN_COVER_MAX
+}
 
 /**
  * Ground class colours at kit-local (along, left): the land keeps its own grass inside OSM green and where buildings
- * cover under 10 % of the 3 x 3 cells around; else an asphalt lot or paving per block of cells. A surveyed footway
- * needs a laid surface under it: `laid` says where.
+ * cover under the garden threshold (10 % default, 24 % for North American kits) of the 3 x 3 cells around; else an
+ * asphalt lot or paving per block of cells. A surveyed footway needs a laid surface under it: `laid` says where.
  */
-export function groundClasses(kit: Pick<StationKitData, 'green'> & Partial<Pick<StationKitData, 'a' | 'b' | 'e' | 'gardenCover' | 'roads'>> | null, laid?: (a: number, l: number) => boolean): ((a: number, l: number, i: number, j: number) => readonly number[] | null) & { town?: boolean; laid?: (a: number, l: number) => boolean } {
+export function groundClasses(kit: Pick<StationKitData, 'green'> & Partial<Pick<StationKitData, 'id' | 'a' | 'b' | 'e' | 'gardenCover' | 'roads'>> | null, laid?: (a: number, l: number) => boolean, country?: string): ((a: number, l: number, i: number, j: number) => readonly number[] | null) & { town?: boolean; laid?: (a: number, l: number) => boolean } {
   const rings = (kit?.green ?? []).map((flat) => {
     const ring = outlineFromFlat(flat, 0, 0.1)
     let a0 = Infinity, a1 = -Infinity, l0 = Infinity, l1 = -Infinity
@@ -5470,7 +5534,7 @@ export function groundClasses(kit: Pick<StationKitData, 'green'> & Partial<Pick<
       }
     })
   }
-  const measured = built.size > 0, gardens = kit?.gardenCover ?? GARDEN_COVER_MAX
+  const measured = built.size > 0, gardens = defaultGardenCoverForKit(kit, country)
   const cover = (a: number, l: number) => {
     const ci = Math.floor(a / GROUND_CELL_M), cj = Math.floor(l / GROUND_CELL_M)
     let sum = 0

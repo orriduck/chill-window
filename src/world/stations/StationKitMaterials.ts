@@ -75,6 +75,16 @@ export interface StationKitSnowUniforms {
 /** Paving beside a track is as rough as the railway ground for this much more. */
 const PAVED_MORE_M = 11
 const GROUND_FLOOR_M = 4.2
+/** Dry paving apron roughness floor (no dry-stain gloss reduction). */
+export const KIT_PAVING_DRY_ROUGH_MIN = 0.84
+/** Wetness range that drives rain puddles on kit paving/lots (strictly dry in clear/lightly damp weather). */
+export const KIT_PUDDLE_WETNESS_ONSET = 0.35
+export const KIT_PUDDLE_WETNESS_FULL = 0.80
+/** Minimum roughness inside kit rain puddles (avoids mirror-flat aprons). */
+export const KIT_PUDDLE_ROUGHNESS_FLOOR = 0.08
+/** Wall-height band (eave - base, metres) that activates single-storey residential window & clapboard layout. */
+export const KIT_ONE_STOREY_MIN_WALL_M = 1.9
+export const KIT_ONE_STOREY_MAX_WALL_M = 4.6
 /** Camera distance band where ring B hands over from per-building massing to merged far blocks (metres). */
 export const STATION_KIT_B_LOD_M: [number, number] = [1300, 1700]
 
@@ -182,7 +192,9 @@ export function createStationKitMaterials(
   const slot = style.sub(FACADE_STYLES)
   const tagged = step(0, slot).mul(step(slot, (APARTMENT_MAX_LEVELS - 1) * APARTMENT_VARIANTS - 1)).mul(isWall)
   const levels = floor(slot.div(APARTMENT_VARIANTS)).add(2).max(1)
-  const storey = mix(mix(float(3.0).add(sh(0.381).mul(0.6)), float(7.5), isArch), wallH.div(levels).max(0.01), tagged)
+  const isOneStorey = step(wallH, KIT_ONE_STOREY_MAX_WALL_M).mul(step(KIT_ONE_STOREY_MIN_WALL_M, wallH)).mul(isWall).mul(float(1).sub(isArch).sub(tagged))
+  const baseStorey = mix(mix(float(3.0).add(sh(0.381).mul(0.6)), float(7.5), isArch), wallH.div(levels).max(0.01), tagged)
+  const storey = mix(baseStorey, wallH.clamp(KIT_ONE_STOREY_MIN_WALL_M, 3.6), isOneStorey)
   const groundOn = step(7, wallH).mul(isWall).mul(float(1).sub(isArch).sub(tagged))
   const shopfront = step(0.45, sh(0.53)).mul(groundOn)
   const isGround = groundOn.mul(step(yb, GROUND_FLOOR_M))
@@ -202,8 +214,9 @@ export function createStationKitMaterials(
   const wl = mix(upLow, mix(float(1.0), float(0.42), shopfront), isGround)
   const wh = mix(mix(upHigh, upHigh.min(storey.sub(0.6)), tagged), mix(float(2.6), float(3.15), shopfront), isGround)
   const roomTop = yb.sub(cy).add(wh)
-  const allowed = facadeOn.mul(blankReturn.oneMinus()).mul(step(roomTop, wallH.sub(0.55)).max(isGlass))
-    .mul(mix(step(1.5, cellX.abs().add(1)), step(0, yb), tagged))
+  const eaveMargin = mix(float(0.55), float(0.28), isOneStorey)
+  const allowed = facadeOn.mul(blankReturn.oneMinus()).mul(step(roomTop, wallH.sub(eaveMargin)).max(isGlass))
+    .mul(mix(step(1.5, cellX.abs().add(1)), step(0, yb), tagged.max(isOneStorey)))
   const fw = mix(float(0.07), float(0.05), isGlass)
   const archOk = (x: Node, y: Node, half: Node, top: Node) => mix(float(1), step(x.mul(x).add(y.sub(top.sub(half)).max(0).pow(2)), half.mul(half)), isArch)
   const inOpen = allowed.mul(step(cu.abs(), wHalf)).mul(step(wl, cy)).mul(step(cy, wh)).mul(archOk(cu, cy, wHalf, wh))
@@ -394,7 +407,7 @@ export function createStationKitMaterials(
   // Flatten the facade wall/roof albedo chain inside a TSL Fn() stack so Three.js Node.build()
   // stays O(1) depth and avoids exponential Node.traverse() visits on iOS JavaScriptCore.
   const facadeWallAoMask = facadeOn.max(isPlain).mul(float(1).sub(isGlass.mul(0.75)))
-  const facadeEaveMask = isWall.mul(vertical).mul(step(3.5, wallH))
+  const facadeEaveMask = isWall.mul(vertical).mul(step(2.0, wallH))
   const albedo = Fn(() => {
     const wallAlb = base.mul(plaster).toVar()
     const brickFace = wallAlb.mul(float(0.95).add(grain.r.mul(0.1)).add(brickTone))
@@ -811,7 +824,7 @@ export function createStationKitMaterials(
 
   const groundRainWet = uWetness.mul(float(1).sub(groundSnowAmt.mul(0.85)))
   // World-anchored rain puddles on kit paving aprons & asphalt lots (reuses already-fetched kitMacro & kitMid: 0 extra fetches/textures/draws!)
-  const kitPuddleOnset = smoothstep(float(0.18), float(0.72), groundRainWet)
+  const kitPuddleOnset = smoothstep(float(KIT_PUDDLE_WETNESS_ONSET), float(KIT_PUDDLE_WETNESS_FULL), groundRainWet)
   const kitPuddleBasin = kitMacro.g.mul(0.62).add(kitMid.a.mul(0.38))
   const kitPuddleThresh = mix(float(0.88), float(0.55), kitPuddleOnset)
   const kitPuddleMask = smoothstep(kitPuddleThresh.sub(0.055), kitPuddleThresh.add(0.025), kitPuddleBasin)
@@ -987,7 +1000,7 @@ export function createStationKitMaterials(
       : float(0.88).add(roadNoise.r.mul(0.08))
     const groundDryRough = mix(
       mix(
-        float(0.84).add(aggrG.mul(0.12)).sub(pavingStain.mul(0.35).mul(isPavingPad)),
+        float(KIT_PAVING_DRY_ROUGH_MIN).add(aggrG.mul(0.12)),
         asphaltBaseRough,
         isLotPad
       ),
@@ -1010,13 +1023,14 @@ export function createStationKitMaterials(
     const groundWetRough = buildWeatherWetnessRoughness(out, {
       uWetness,
       snowMask: groundSnowAmt.mul(isGroundPlane).toVar(),
+      surfaceMask: float(1).sub(isGrassPad).toVar(),
       sheenNoise: kitMid.a,
       wetRoughMin: 0.14,
       wetRoughMax: 0.26
     }).toVar()
     out.assign(mix(groundWetRough, roadWetRough, isRoadSurf))
-    out.assign(out.add(roadMicro.dRough.mul(isRoadSurf.max(bridgeWallMask)).mul(float(1).sub(kitPuddleMask))).clamp(0.03, 0.98))
-    out.assign(mix(out, float(0.03), kitPuddleMask))
+    out.assign(out.add(roadMicro.dRough.mul(isRoadSurf.max(bridgeWallMask)).mul(float(1).sub(kitPuddleMask))).clamp(0.045, 0.98))
+    out.assign(mix(out, float(KIT_PUDDLE_ROUGHNESS_FLOOR), kitPuddleMask))
     const edgeDryRough = mix(
       mix(float(0.84).add(edgeGrain.r.mul(0.10)), float(0.82).add(edgeMacro.g.mul(0.10)).sub(stain.mul(0.1)), isCast),
       mix(float(0.44), float(0.94), isHedge),
