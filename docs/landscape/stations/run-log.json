@@ -2446,78 +2446,78 @@
    "endpoint": "geofabrik:us/new-york",
    "method": "name-match",
    "offsetFromTableM": 425,
-   "buildings": 885,
+   "buildings": 6040,
    "rings": {
-    "A": 69,
-    "B": 816,
-    "C": 4576,
+    "A": 77,
+    "B": 5963,
+    "C": 36635,
     "D": 1
    },
-   "committedBytes": 223108,
-   "bytes": 183895,
-   "png": 18903
+   "committedBytes": 361910,
+   "bytes": 203646,
+   "png": 25454
   },
   "rochester": {
    "ok": true,
    "endpoint": "geofabrik:us/new-york",
    "method": "name-match",
    "offsetFromTableM": 400,
-   "buildings": 2766,
+   "buildings": 7465,
    "rings": {
-    "A": 172,
-    "B": 2594,
-    "C": 7268
+    "A": 177,
+    "B": 7288,
+    "C": 60482
    },
-   "committedBytes": 559699,
-   "bytes": 457590,
-   "png": 39369
+   "committedBytes": 685135,
+   "bytes": 475522,
+   "png": 44956
   },
   "syracuse": {
    "ok": true,
    "endpoint": "geofabrik:us/new-york",
    "method": "name-match",
    "offsetFromTableM": 356,
-   "buildings": 5731,
+   "buildings": 5786,
    "rings": {
-    "A": 30,
-    "B": 5701,
-    "C": 37028,
+    "A": 31,
+    "B": 5755,
+    "C": 37471,
     "D": 4
    },
-   "committedBytes": 387999,
-   "bytes": 232739,
-   "png": 35623
+   "committedBytes": 397103,
+   "bytes": 235819,
+   "png": 35648
   },
   "albany-rensselaer": {
    "ok": true,
    "endpoint": "geofabrik:us/new-york",
    "method": "name-match",
    "offsetFromTableM": 175,
-   "buildings": 2458,
+   "buildings": 4422,
    "rings": {
-    "A": 108,
-    "B": 2350,
-    "C": 20183,
+    "A": 268,
+    "B": 4154,
+    "C": 25223,
     "D": 5
    },
-   "committedBytes": 438053,
-   "bytes": 355859,
-   "png": 35552
+   "committedBytes": 533865,
+   "bytes": 409472,
+   "png": 38840
   },
   "poughkeepsie": {
    "ok": true,
    "endpoint": "geofabrik:us/new-york",
    "method": "name-match",
    "offsetFromTableM": 368,
-   "buildings": 4227,
+   "buildings": 4490,
    "rings": {
-    "A": 309,
-    "B": 3918,
-    "C": 8487
+    "A": 316,
+    "B": 4174,
+    "C": 13061
    },
-   "committedBytes": 407811,
-   "bytes": 298352,
-   "png": 29805
+   "committedBytes": 429611,
+   "bytes": 311723,
+   "png": 30184
   },
   "new-york-penn": {
    "ok": true,
