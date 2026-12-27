@@ -2233,15 +2233,15 @@
    "endpoint": "geofabrik:us/illinois",
    "method": "name-match",
    "offsetFromTableM": 581,
-   "buildings": 594,
+   "buildings": 8961,
    "rings": {
-    "A": 127,
-    "B": 467,
-    "C": 1051
+    "A": 424,
+    "B": 8537,
+    "C": 8860
    },
-   "committedBytes": 185402,
-   "bytes": 157053,
-   "png": 16475
+   "committedBytes": 460340,
+   "bytes": 251345,
+   "png": 29802
   },
   "chicago-union": {
    "ok": true,
@@ -2264,30 +2264,30 @@
    "endpoint": "geofabrik:us/indiana+us/michigan",
    "method": "name-match",
    "offsetFromTableM": 289,
-   "buildings": 8915,
+   "buildings": 9712,
    "rings": {
     "A": 245,
-    "B": 8670,
-    "C": 16446
+    "B": 9467,
+    "C": 21902
    },
-   "committedBytes": 480941,
-   "bytes": 281159,
-   "png": 35805
+   "committedBytes": 547511,
+   "bytes": 319815,
+   "png": 37012
   },
   "osceola": {
    "ok": true,
    "endpoint": "geofabrik:us/iowa",
    "method": "name-match",
    "offsetFromTableM": 897,
-   "buildings": 849,
+   "buildings": 2557,
    "rings": {
-    "A": 152,
-    "B": 697,
-    "C": 271
+    "A": 548,
+    "B": 2009,
+    "C": 758
    },
-   "committedBytes": 161314,
-   "bytes": 127184,
-   "png": 17959
+   "committedBytes": 314650,
+   "bytes": 247061,
+   "png": 21715
   },
   "portland-me": {
    "ok": true,
@@ -2540,32 +2540,32 @@
    "endpoint": "geofabrik:us/ohio+us/michigan",
    "method": "name-match",
    "offsetFromTableM": 247,
-   "buildings": 5775,
+   "buildings": 6578,
    "rings": {
-    "A": 222,
-    "B": 5553,
-    "C": 40563,
+    "A": 325,
+    "B": 6253,
+    "C": 42699,
     "D": 1
    },
-   "committedBytes": 480782,
-   "bytes": 337479,
-   "png": 34861
+   "committedBytes": 536593,
+   "bytes": 371789,
+   "png": 35556
   },
   "cleveland": {
    "ok": true,
    "endpoint": "geofabrik:us/ohio",
    "method": "name-match",
    "offsetFromTableM": 721,
-   "buildings": 1011,
+   "buildings": 1091,
    "rings": {
-    "A": 44,
-    "B": 967,
-    "C": 20737,
+    "A": 58,
+    "B": 1033,
+    "C": 22290,
     "D": 16
    },
-   "committedBytes": 407493,
-   "bytes": 349315,
-   "png": 31951
+   "committedBytes": 416151,
+   "bytes": 355482,
+   "png": 32130
   },
   "portland-union": {
    "ok": false,

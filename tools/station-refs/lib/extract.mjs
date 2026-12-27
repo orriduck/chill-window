@@ -211,7 +211,7 @@ export function mergeOvertureSupplement(elements, supplementElements, osmHeights
     const key = `${el.type}/${el.id}`
     existingKeys.add(key)
     const tags = el.tags ?? {}
-    if (tags.building && tags.building !== 'no' && !tags.height) {
+    if (tags.building && tags.building !== 'no' && !tags.height && !tags['building:levels']) {
       const h = osmHeights[key]
       if (typeof h === 'number' && Number.isFinite(h) && h > 0 && h < 400) {
         backfilledHeights++
