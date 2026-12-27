@@ -52,6 +52,7 @@
     "toM": 115000,
     "box": [575000, 4505000, 608000, 4625000],
     "stepM": 80,
+    "preferLine": [[107600, 108630, -1200, -105, 180]],
     "lakes": [
       {
         "names": ["Hudson River"],
@@ -97,6 +98,7 @@
     "tracksM": 150,
     "skipDriveways": true,
     "skipDeadEndService": true,
-    "reachM": [[0, 260], [115000, 260]]
+    "matchBridgeApproachesM": 12,
+    "reachM": [[0, 260], [107550, 260], [107680, 460], [108180, 460], [108300, 260], [115000, 260]]
   }
 }

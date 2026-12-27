@@ -371,6 +371,7 @@ def main(name, profile, roads, windows=None):
         ways.append({"cls": cls, "track": track, "oneway": soft if cls == TRACK else tags.get("oneway") in ("yes", "1") or tags["highway"].startswith("motorway"),
                      "own": width_of(tags, cls, separated_motorway) if cfg.get("widths") == "mapped" else None, "bare": tags.get("lane_markings") == "no", "bridge": tags.get("bridge", "no") != "no", "tunnel": gallery or tags.get("tunnel", "no") != "no",
                      "high": tags["highway"].startswith(("motorway", "trunk")), "ll": c, "p": np.column_stack([x, y])})
+        ways[-1]["unsized"] = not tags.get("width") and not tags.get("lanes")
         # Some MassGIS widths describe both carriageways on each one-way way.
         if ways[-1]["oneway"] and tags.get("name") in cfg.get("dividedWidths", {}):
             ways[-1]["own"] = cfg["dividedWidths"][tags["name"]]
@@ -388,6 +389,23 @@ def main(name, profile, roads, windows=None):
         for i, c in enumerate(w["ll"]):
             arms[key(c)] += 1 if i in (0, len(w["ll"]) - 1) else 2
             widest[key(c)].append(w)
+    # A short unsized continuation carries the full viaduct width to the fork.
+    # Leave tagged widths and the individual branches beyond the fork alone.
+    bridge_forks = set()
+    if limit := cfg.get("matchBridgeApproachesM"):
+        for w in ways:
+            if not w["unsized"] or w["bridge"] or w["oneway"] or w["cls"] > MARKED_CLASS:
+                continue
+            if np.hypot(*np.diff(w["p"], axis=0).T).sum() > limit:
+                continue
+            for end in (0, -1):
+                at_end = key(w["ll"][end])
+                if arms[at_end] != 2 or arms[key(w["ll"][-1 - end])] < 3:
+                    continue
+                for span in widest[at_end]:
+                    if span["bridge"] and span["cls"] == w["cls"] and not span["oneway"] and span["own"]:
+                        w["own"] = span["own"]
+                        bridge_forks.add(key(w["ll"][-1 - end]))
     if cfg.get("skipDeadEndService"):
         ways = [w for w in ways if w["cls"] != SERVICE or (arms[key(w["ll"][0])] > 1 and arms[key(w["ll"][-1])] > 1)]
 
@@ -517,6 +535,10 @@ def main(name, profile, roads, windows=None):
             if run[b - 1] - run[a] < (LINK_M if link and not scrap else MIN_M):
                 continue
             cuts = [a, *(i for i in range(a + 1, b - 1) if plain[i] != plain[i + 1 if plain[i] else i - 1]), b - 1]
+            # The inbound carriageway loses paint at the end of its way.
+            # The normal outgoing cuts above miss that final unpainted run.
+            if w["oneway"] and key(w["ll"][-1]) in bridge_forks and b == len(p):
+                cuts.extend(i for i in range(a + 1, b - 1) if plain[i] and not plain[i - 1])
             cuts = sorted(set(cuts))
             for i, j in zip(cuts, cuts[1:]):
                 part = np.arange(i, j + 1)

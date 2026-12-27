@@ -110,6 +110,19 @@ function allScapes(): LegScape[] {
   }))
 }
 
+let lineWindows: { from: number; to: number; left: number; right: number; blend: number }[] = []
+
+/** At the outer edge of a station's rigid map, a bend can put inland streets on the river.
+ * Blend back to the route-aligned survey inside reviewed strips only. */
+export function blendStationTerrain(station: number, line: number, s: number, lateralM: number): number {
+  if (station === line) return line
+  for (const w of lineWindows) {
+    const inside = Math.min(s - w.from, w.to - s, lateralM - w.left, w.right - lateralM)
+    if (inside > 0) return station + (line - station) * ease(inside / w.blend)
+  }
+  return station
+}
+
 /** Loads the land that is not part of the first script. Call it before the first terrain is built. */
 export async function loadScapes(): Promise<void> {
   let loadedProfile = false
@@ -140,6 +153,12 @@ export async function loadScapes(): Promise<void> {
     resetSurveyedLines()
   }
   scapes = null
+  lineWindows = surveyedLines().flatMap(l => {
+    const base = l.stopS + (l.reversal ? TERMINUS_BUFFER_AHEAD_M : 0)
+    return (l.line.preferLine ?? []).map(([from, to, left, right, blend]) => ({
+      from: base + gamePast(l, from), to: base + gamePast(l, to), left, right, blend
+    }))
+  })
   freeCovers.clear()
   resetCrossings()
 }

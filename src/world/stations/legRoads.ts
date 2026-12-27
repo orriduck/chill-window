@@ -20,6 +20,8 @@ export interface RoadData {
   walls?: readonly (readonly number[])[]
   /** Exit signs of the motorways: metres along and to the right, country, number, name, metres to the exit. */
   exits?: readonly (readonly [number, number, string, string, string, number])[]
+  /** Maximum length of an unsized bridge-to-fork connector in this bake. */
+  matchBridgeApproachesM?: number
 }
 
 export interface NoiseWall { highM: number; points: [past: number, lateralM: number][]; from: number }
@@ -30,6 +32,7 @@ export interface TownRoad {
   cls: number
   oneway: boolean
   junction?: boolean
+  bridgeApproachM?: number
   /** True when the OSM way is tagged `bridge=yes` / `viaduct`. */
   bridge?: boolean
   halfM: number
@@ -69,6 +72,7 @@ export function decodeRoads(d: RoadData, toGame: (dataM: number) => number = (m)
     }
     const pasts = points.map((p) => p[0])
     roads.push({ cls, oneway, junction, bridge, halfM: own || ROAD_HALF_WIDTH_M[cls], points, from: Math.min(...pasts), to: Math.max(...pasts) })
+    if (d.matchBridgeApproachesM && junction && !oneway && !bridge && own) roads[roads.length - 1].bridgeApproachM = d.matchBridgeApproachesM
   }
   roads.sort((a, c) => a.from - c.from)
   return { roads, longestM: roads.reduce((m, r) => Math.max(m, r.to - r.from), 0), levels: d.levelM?.map(toGame),
@@ -1896,13 +1900,19 @@ export function buildTownRoadJunctions(
     }
     if (needsCap) {
       const cornerPts: { x: number; z: number; y: number | null }[] = []
+      // A full-width bridge forks into two one-way carriageways. Carry its
+      // outside edges to the separated arms instead of pinching at the node.
+      const stem = c.arms.length === 3 && c.arms.find(a => a.road.bridgeApproachM && a.road.halfM === maxHalf)
+      const fork = stem && c.arms.every(a => a === stem || (a.road.oneway && a.road.cls === stem.road.cls)) &&
+        chainArm(stem, stem.road.bridgeApproachM!).segs.some(s => s.road.bridge && s.road.halfM === maxHalf)
       for (const a of c.arms) {
         const p0 = a.pts[0]
         const [hL, hR] = armEndHalves(a)
         cornerPts.push({ x: p0.x + a.dz * hL, z: p0.z - a.dx * hL, y: armY(a, 0, 1) }, { x: p0.x - a.dz * hR, z: p0.z + a.dx * hR, y: armY(a, 0, -1) })
-        const step = c.arms.length >= 3 ? Math.min(2.2, a.len * 0.4) : Math.min(1.4, a.len * 0.25)
+        const taper = fork && a.road.oneway
+        const step = taper ? maxHalf * 1.5 : c.arms.length >= 3 ? Math.min(2.2, a.len * 0.4) : Math.min(1.4, a.len * 0.25)
         if (step > 0.3) {
-          const s = sampleAlongPolyline(a.pts, step)
+          const s = sampleAlongPolyline(taper ? chainArm(a, step).pts : a.pts, step)
           cornerPts.push({ x: s.x + s.dz * hL, z: s.z - s.dx * hL, y: armY(a, step, 1) }, { x: s.x - s.dz * hR, z: s.z + s.dx * hR, y: armY(a, step, -1) })
         }
       }

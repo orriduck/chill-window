@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { Triangle, Vector3 } from 'three/webgpu'
 import { describe, expect, it } from 'vitest'
 import { MEASURED_LINES } from '../../generated/lines'
 // @ts-expect-error untyped build tool
@@ -14,7 +16,9 @@ import { buildTownRoad, buildTownRoadJunctions, decodeRoads, bedOfLine, prepareR
 import { APARTMENT_VARIANTS, EDGE_RIB_CODE, EDGE_STONE_CODE, FACADE_STYLES, SURF_ROOF, SURF_WALL, buildTownHouse, newAcc } from '../../world/stations/StationKitGeometry'
 import { TOWN_LOOKS } from '../../world/stations/townLooks'
 import { getStationIndexById } from '../../world/GlobalRailNetwork'
-import { evaluateElevation, getSegmentLevelCrossingS } from '../../world/WorldSpline'
+import { evaluateElevation, getSegmentLevelCrossingS, WorldSpline } from '../../world/WorldSpline'
+import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
+import { decodeStationKitTerrain, setStationKitTerrain, stationKitTerrain } from '../../world/stations/stationKits'
 import { decodeTowns, resolveHouseStreetOverlaps, type TownHouse } from '../../world/stations/LegTowns'
 
 const PORTAL_M = 6
@@ -218,6 +222,48 @@ function inTrain(from: number, to: number, build: (acc: Built) => void): string[
 }
 
 await loadScapes()
+it('carries West 130th Street across Manhattanville to Broadway', async () => {
+  const { roads } = decodeRoads(await MEASURED_LINES.find(l => l.id === 'poughkeepsie-penn')!.roads!())
+  const street = roads.find(r => r.cls === 6 && r.points.some(([s, lat]) => Math.hypot(s - 107910, lat + 57) < 2))!
+  const [s, lat] = street.points.at(-1)!
+  expect(lat).toBeLessThan(-320)
+  expect(roads.some(r => r.cls === 2 && r.points.some(([x, z]) => x === s && z === lat))).toBe(true)
+})
+
+it('keeps Manhattanville dry and the Hudson wet when Penn terrain loads', () => {
+  const id = 'new-york-penn', old = stationKitTerrain(id)
+  const base = surveyedLines().find(l => l.line.id === 'poughkeepsie-penn')!.stopS
+  setStationKitTerrain(id, decodeStationKitTerrain(JSON.parse(readFileSync(`public/stations/${id}.terrain.json`, 'utf8'))))
+  try {
+    const spline = new WorldSpline(base + 107980), surface = new UnifiedWorldSurface(spline)
+    surface.ensureCacheAround(base + 107980)
+    for (const past of [107885, 107980, 108060]) {
+      const s = base + past, p = spline.sampleLocal(s)
+      const shore = (left: number) => surface.evaluateWorldSurface(p.worldPos.x + p.flatLeft.x * left, p.worldPos.z + p.flatLeft.z * left).height - legWaterY(s)
+      for (const left of [210, 260, 320, 380]) expect(shore(left)).toBeGreaterThan(1)
+      expect(shore(-80)).toBeLessThan(0)
+    }
+  } finally {
+    setStationKitTerrain(id, old)
+  }
+})
+
+it('keeps the full width of Riverside Drive from the viaduct to the split', async () => {
+  const { roads } = decodeRoads(await MEASURED_LINES.find(l => l.id === 'poughkeepsie-penn')!.roads!())
+  const viaduct = roads.find(r => r.bridge && r.cls === 3 && Math.abs(r.to - 108056) < 1)!
+  const approach = roads.filter(r => r.cls === 3 && !r.oneway && r.from >= viaduct.to && r.to <= 108065)
+  expect(approach.length).toBeGreaterThan(0)
+  for (const road of approach) expect(road.halfM).toBe(viaduct.halfM)
+
+  // Just beyond the fork, the outside shoulders must narrow gradually.
+  const acc = newAcc(), nearby = roads.filter(r => r.cls === 3 && r.to >= 108056 && r.from <= 108075)
+  buildTownRoadJunctions(acc, nearby, 108064, 108066, (x, z) => ({ x, z }), () => 0, { x: 0, y: 0, z: 0 }, -Infinity)
+  const vertex = (i: number) => new Vector3(acc.pos[3 * acc.idx[i]], 0, acc.pos[3 * acc.idx[i] + 2])
+  for (const point of [new Vector3(108068, 0, -70.7), new Vector3(108068, 0, -82.7)]) {
+    expect(acc.idx.some((_, i) => i % 3 === 0 && Triangle.containsPoint(point, vertex(i), vertex(i + 1), vertex(i + 2)))).toBe(true)
+  }
+})
+
 it('brings west Barton Street up to the Broad Street deck without filling the railway cutting', () => {
   const list = crossingsOf(MEASURED_LINES.find(l => l.id === 'providence-boston')!.crossings)
   const broad = list.find(c => c.cls === 2 && Math.abs(c.points[c.mid].past - 6743) < 1)!

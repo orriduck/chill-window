@@ -51,6 +51,8 @@ export interface MeasuredLine {
   secondTrackUnder?: readonly [number, number]
   /** Ground beside the line behind `from`. */
   trackside?: { fromM: number; toM: number }
+  /** Where the station's outer terrain disk misses the surveyed line. [from, to, minRight, maxRight, blend] in metres. */
+  preferLine?: readonly (readonly [number, number, number, number, number])[]
   scape?: {
     startM: number
     stepM: number
