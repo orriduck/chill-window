@@ -9,9 +9,12 @@ import type { Leg } from '../boston/portland/track'
 import type { LegLandmark } from '../measuredLine'
 import { legScapeCover } from '../legScape'
 import { roadsBetween, type TownRoads } from './legRoads'
-import pilots from './usHouseLegs.json'
+import houseLegs from './usHouseLegs.json'
 
-export const hasHousing = (legId?: string) => pilots.includes(legId ?? '')
+// LegTowns loads this module only for US lines. Boston–Brunswick is the one US
+// service with unnamed town streams, shared across the forks and all three legs.
+const coastEnabled = ['boston-portland', 'portland-freeport', 'freeport-brunswick'].every((id) => houseLegs.includes(id))
+export const hasHousing = (legId?: string) => legId === undefined ? coastEnabled : houseLegs.includes(legId)
 
 export function ground(
   surface: StationSurfaceLike,

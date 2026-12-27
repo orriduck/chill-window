@@ -6,6 +6,25 @@ import { readFileSync } from 'node:fs'
 import { grade, Obstacles, planLot, type Home } from '../../world/stations/usYards'
 import { matchUsUrbanSlot, obbsOverlap2D } from '../../world/stations/usUrbanMatch'
 import dims from '../../world/stations/usHouseModels/dimensions.json'
+import { MEASURED_LINES } from '../../generated/lines'
+import { getGlobalStationById } from '../../world/GlobalRailNetwork'
+import { OPEN_SECTIONS } from '../../world/openStations'
+import { portlandTowns } from '../../world/boston/portland/towns'
+import { hasHousing } from '../../world/stations/usTownLots'
+import houseLegs from '../../world/stations/usHouseLegs.json'
+
+it('loads homes only for open US legs, including the shared Boston–Brunswick town streams', () => {
+  const openUS = OPEN_SECTIONS.flatMap((section) =>
+    section.slice(1).flatMap((to, i) => {
+      const from = section[i]
+      if ([from, to].some((id) => getGlobalStationById(id).country !== 'USA')) return []
+      return [MEASURED_LINES.find((line) => line.from === from && line.to === to)?.id]
+    })
+  )
+  expect([...houseLegs].sort()).toEqual(openUS.sort())
+  for (const line of MEASURED_LINES) expect(hasHousing(line.id), line.id).toBe(openUS.includes(line.id))
+  for (const arm of ['west', 'north', 'coast'] as const) expect(hasHousing(portlandTowns(arm)(0).line.id), arm).toBe(true)
+})
 
 const home: Home = {
   x: 0,
