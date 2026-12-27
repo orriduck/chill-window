@@ -3,6 +3,12 @@ import { STREET_WALL_FOOT_M, STREET_WALL_FROM_M, emitPortal, levelStreet, street
 import { EDGE_CONCRETE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, ROAD_LIFT_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
 import type { HighwayFurnitureCollector, HighwayFurnitureSample } from './highwayFurniture'
 
+export interface ProfiledCrossing extends Crossing {
+  arch?: { start: number; end: number; rise: number }
+  gradedCut?: boolean
+  levelApproach?: boolean
+}
+
 /** What a crossing needs to know about its place. Heights are world heights, `x` and `z` are metres from `anchor`. */
 export interface CrossingPlace {
   world: (past: number, lateralM: number) => { x: number; z: number }
@@ -219,7 +225,7 @@ function filterRuns(line: readonly Sample[], keep: (s: Sample) => boolean): Samp
 interface PavedRow extends StreetRow { s: Sample; /** How much of its height comes from the crossing and not from the land. */ own: number; lg: number; rg: number }
 
 /** The street itself: at its own height on a bridge, under one and on the tracks, elsewhere on the land. */
-function layCrossing(c: Crossing, line: readonly Sample[], at: CrossingPlace): { rows: (PavedRow | null)[]; ends: number[][] } {
+function layCrossing(c: ProfiledCrossing, line: readonly Sample[], at: CrossingPlace): { rows: (PavedRow | null)[]; ends: number[][] } {
   const [r0, r1] = [c.points[c.lo].run, c.points[c.hi].run], lift = surfaceLift(c), { anchor } = at
   const ends = c.kind === 'over' ? [1, -1].map((f) => deckEnds(c, line, f)) : [[r0, r1], [r0, r1]]
   const ramps = ends.map(([a, b]) => [overbridgeRampM(c, line, a, -1, at), overbridgeRampM(c, line, b, 1, at)] as const)
@@ -246,6 +252,9 @@ function layCrossing(c: Crossing, line: readonly Sample[], at: CrossingPlace): {
     pts.push(s)
   }
   const weightAt = (run: number, [a, b]: readonly number[], [rampLo, rampHi]: readonly [number, number]) => {
+    // Soldiers Field Road stays in its cut beyond the bridge. The bank
+    // next to the tracks is not a valid pavement height for either lane.
+    if (c.gradedCut) return smoothstep(Math.max(0, 1 - Math.max(0, a - run, run - b) / 32))
     if (run < a) return smoothstep(1 - Math.min(1, (a - run) / rampLo))
     if (run > b) return smoothstep(1 - Math.min(1, (run - b) / rampHi))
     return 1
@@ -274,7 +283,10 @@ function layCrossing(c: Crossing, line: readonly Sample[], at: CrossingPlace): {
         const l = lInBed ? mid : lRaw
         const r = rInBed ? mid : rRaw
         const topG = Math.max(l, mid, r) + lift - anchor.y
-        const maxCross = Math.max(0.18, Math.min(0.45, c.halfM * 0.04))
+        // The common Memorial Drive slab straddles the crown of the
+        // approach embankment. Keep both edges above the crown.
+        const flat = c.levelApproach && s.run > r1 ? smoothstep(Math.min(1, (line[line.length - 1].run - s.run) / 25)) : 0
+        const maxCross = (1 - flat) * Math.max(0.18, Math.min(0.45, c.halfM * 0.04))
         const lowG = Math.max(topG - maxCross, Math.min(l, r) + lift - anchor.y)
         const targetL = l >= r ? topG : lowG
         const targetR = r >= l ? topG : lowG
@@ -446,12 +458,38 @@ function holdDeckHeight(c: Crossing, line: Sample[]): void {
   else if (s.run > b.run && s.run <= to + STEP_M) s.h = Math.max(s.h, b.h)
 }
 
+/** BU Bridge. Follow the same street samples as the pavement, including the skew over the railway. */
+function throughArch(acc: Acc, line: readonly Sample[], arch: NonNullable<ProfiledCrossing['arch']>, half: number, top: (s: Sample) => number): void {
+  const a = runTo(line, arch.start), b = runTo(line, arch.end), panels = 16
+  const ribs = Array.from({ length: panels + 1 }, (_, i) => sampleAt(line, a + (b - a) * i / panels))
+  const green = rgb(0x567568), edge = half - .55
+  const crown = (s: Sample) => {
+    const t = (s.run - a) / (b - a)
+    return top(s) + .3 + arch.rise * 4 * t * (1 - t)
+  }
+  for (const off of [-edge, edge]) {
+    for (const height of [0, -2.1]) {
+      const y = (s: Sample) => crown(s) + height
+      for (const f of [-1, 1]) {
+        strip(acc, ribs, s => [off + f * .22, y(s) - .28], s => [off + f * .22, y(s) + .28], [f, 0], green, SURF_PLAIN)
+        strip(acc, ribs, s => [off - .22, y(s) + f * .28], s => [off + .22, y(s) + f * .28], [0, f], green, SURF_PLAIN)
+      }
+    }
+    for (const s of ribs) {
+      boxOn(acc, s, .16, .17, off, crown(s) - 2.1, crown(s), green, SURF_PLAIN)
+      if (crown(s) > top(s) + 2.1) boxOn(acc, s, .075, .075, off, top(s), crown(s) - 2.1, STEEL, SURF_PLAIN)
+    }
+  }
+  for (const s of ribs.slice(5, -5)) boxOn(acc, s, .18, edge, 0, crown(s) - .25, crown(s) + .12, green, SURF_PLAIN)
+}
+
 /** A bridge over the line: deck, parapets, a screen over the wires, abutments with wing walls, piers beside the tracks, stairs. */
-function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], list: readonly Crossing[], at: CrossingPlace): void {
+function buildDeck(acc: Acc, c: ProfiledCrossing, all: readonly Sample[], list: readonly Crossing[], at: CrossingPlace): void {
   const isPath = c.cls >= PATH_CLS, up = c.points[c.hi].lat > c.points[c.lo].lat, lift = surfaceLift(c)
   const [r0, r1] = [c.points[c.lo].run, c.points[c.hi].run], line = all.filter((s) => s.run >= r0 - 0.01 && s.run <= r1 + 0.01)
   if (line.length < 2) return
   const depth = isPath ? 0.55 : 0.8, top = (s: Sample) => s.rail + s.h + lift, ground = (s: Sample, off = 0) => at.ground(s.x + s.uz * off + at.anchor.x, s.z - s.ux * off + at.anchor.z) - at.anchor.y
+  if (c.arch) throughArch(acc, line, c.arch, c.halfM, top)
   const paved = up ? [c.pave[1], c.pave[0]] : [c.pave[0], c.pave[1]]
   const edge = [1, -1].map((f, k) => ({ f, out: deckOut(c, f), walk: paved[k], ends: deckEnds(c, all, f) }))
   const steelDeck = Boolean(at.steelBridges && !isPath && c.cls <= 1)

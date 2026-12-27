@@ -1,7 +1,8 @@
 import type { TownLeg, TownLine, TownPlace } from '../../stations/LegTowns'
+import type { ProfiledCrossing } from '../../stations/legCrossings'
 import type { PortlandRoute } from './route'
 import type { Leg } from './track'
-import { registerPortlandCrossings, type CrossingData } from '../../crossings'
+import { portlandCrossingsOf, registerPortlandCrossings, type CrossingData } from '../../crossings'
 import { roadMarkingColours } from '../../stations/roadMarkingRules'
 import { TOWN_LOOKS } from '../../stations/townLooks'
 import { SOUTH_S } from '../BostonService'
@@ -9,8 +10,38 @@ import { SOUTH_S } from '../BostonService'
 /** Brings the start of both legs, 7.2 km before Boston South, to a positive distance. */
 const LEAD_M = 8_000
 const toGame = (m: number) => m + LEAD_M
-const loadLegCrossings = (leg: 'coast' | 'north', loader: () => Promise<CrossingData>) => () =>
-  loader().then(data => { registerPortlandCrossings(leg, data, toGame); return data })
+interface BostonBridgeData extends CrossingData {
+  /** Centre marks of paired carriageways with baked approach profiles. */
+  gradedCuts?: readonly number[]
+  /** Clear-span road decks supported at their two abutments only. */
+  singleSpans?: readonly number[]
+  /** Crossing centre, two bearing offsets, rise and remaining approach piers, in metres. */
+  throughArches?: readonly (readonly number[])[]
+}
+
+const loadLegCrossings = (leg: 'coast' | 'north', loader: () => Promise<BostonBridgeData>) => () => loader().then(d => {
+  const streets: ProfiledCrossing[] = registerPortlandCrossings(leg, d, toGame)
+  const bridgeAt = (m: number) => streets.find(c => c.kind === 'over' && Math.abs(c.points[c.mid].past - toGame(m)) < 1)
+  for (const m of d.singleSpans ?? []) {
+    const c = bridgeAt(m)
+    if (!c) throw new Error(`Missing single-span bridge at ${m}`)
+    c.legs = []
+    c.levelApproach = true
+  }
+  for (const [m, start, end, rise, ...approaches] of d.throughArches ?? []) {
+    const c = bridgeAt(m)
+    if (!c) throw new Error(`Missing arch bridge at ${m}`)
+    c.arch = { start, end, rise }
+    c.legs = [start, end, ...approaches]
+  }
+  // Both directions of Soldiers Field Road share the same graded cut.
+  for (const m of d.gradedCuts ?? []) {
+    const c = streets.find(c => c.kind === 'under' && Math.abs(c.points[c.mid].past - toGame(m)) < 1)
+    if (!c) throw new Error(`Missing road underpass at ${m}`)
+    c.gradedCut = true
+  }
+  return d
+})
 
 const look = TOWN_LOOKS.new_england
 const dryM = 0.8
@@ -29,6 +60,20 @@ const LINES: Record<Leg | 'coast', TownLine> = {
     from: 'boston-south',
     towns: () => import('./towns/north').then(m => m.TOWNS),
     roads: () => import('./towns/northRoads').then(m => m.ROADS),
+    registeredCrossings: () => portlandCrossingsOf('north'),
+    fitBridges(bridges) {
+      // Memorial Drive crosses both arms of the BU rotary. Bare earth has
+      // no deck there. Preserve the two measured tie-ins and estimate the
+      // vertical curve between them from a 5.5 m lift over the rotary.
+      for (const [road, { dists, totalLen, ys }] of bridges) {
+        if (road.cls !== 1 || !road.bridge || Math.abs(road.from - toGame(-4892)) > 2 || Math.abs(road.points[0][1] + 250) > 2) continue
+        for (let i = 1; i < ys.length - 1; i++) {
+          const approach = Math.min(dists[i], totalLen - dists[i])
+          const y = ys[i]
+          if (y !== null) ys[i] = y + 5.5 * Math.sin(Math.min(1, approach / 81) * Math.PI / 2)
+        }
+      }
+    },
     loadCrossings: loadLegCrossings('north', () => import('./towns/northCrossings').then(m => m.CROSSINGS)),
     electrified: false,
     look, dryM, roadPaint, brickShare: 1

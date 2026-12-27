@@ -339,6 +339,38 @@ def build_leg(leg: str, geom: dict, pbf_dir: Path):
                 nodes[key(ll[end])].append((w, end))
         proc.wait()
 
+    # Memorial Drive is a single four-lane span over the Grand Junction.
+    # The two OSM directions each carry the width of the entire pavement.
+    # Combine the approaches up to the shared eastern node before walking
+    # continuations, so neither direction doubles back along the other.
+    memorial = None
+    if leg == "north":
+        by_id = {w["id"]: w for w in ways}
+        pairs = [(1469311105, 1469311106), (1469311107, 1469311108)]
+        points = []
+        for index, (east, west) in enumerate(pairs):
+            a, b = by_id[east]["p"], by_id[west]["p"][::-1]
+            t = np.linspace(0, 1, max(len(a), len(b)))
+
+            def resample(line):
+                run = np.r_[0, np.cumsum(np.hypot(*np.diff(line, axis=0).T))]
+                return np.column_stack([np.interp(t * run[-1], run, xy) for xy in line.T])
+
+            points.extend(((resample(a) + resample(b)) / 2)[min(index, 1):])
+        p = np.array(points)
+        ll = np.column_stack(tr.transform(*p.T, direction="INVERSE"))
+        # The two slip lanes join the main lanes on this span. The
+        # eastern continuation is wider still. Estimate six 3.5 m lanes
+        # between the sidewalks from the aerial and the mapped lane counts.
+        memorial = dict(by_id[pairs[0][0]], p=p, ll=ll, layer=1, oneway=False, half=3 * LANE_M[1])
+        replaced = {wid for pair in pairs for wid in pair}
+        ways = [w for w in ways if w["id"] not in replaced] + [memorial]
+        for wid in replaced:
+            for end in (0, -1):
+                nodes[key(by_id[wid]["ll"][end])].remove((by_id[wid], end))
+        for end in (0, -1):
+            nodes[key(ll[end])].append((memorial, end))
+
     lc_arr = np.array(lc_pts) if lc_pts else np.empty((0, 2))
 
     def place(p, near=None):
@@ -377,8 +409,15 @@ def build_leg(leg: str, geom: dict, pbf_dir: Path):
                     hits.append((float(s_grid[k] + (s_grid[k + 1] - s_grid[k]) * u), i, tc))
         return hits
 
+    def soldiers_field(way):
+        return leg == "north" and way["id"] in (807640154, 328015592)
+
     def walk(way, i, t, step):
         out, left, prev = [], REACH_M, way["p"][i] + (way["p"][i + 1] - way["p"][i]) * t
+        # Keep the paired Soldiers Field Road approaches in the same
+        # underpass profile up to the switch where the rail arms diverge.
+        if soldiers_field(way) and (way["p"][i + 1, 0] - way["p"][i, 0]) * step < 0:
+            left = 335.0
         k = i + 1 if step > 0 else i
         seen = {id(way)}
         heading = way["p"][i + 1] - way["p"][i]
@@ -397,6 +436,8 @@ def build_leg(leg: str, geom: dict, pbf_dir: Path):
                 if d > 0.01:
                     heading = (q - prev) / d
                 prev, k = q, k + step
+            if leg == "north" and way["id"] == 518381821:
+                break  # Hand the pavement back at the mapped eastern junction.
             best, score = None, -0.2
             for other, end in nodes[key(way["ll"][-1 if step > 0 else 0])]:
                 if id(other) in seen or len(other["p"]) < 2:
@@ -489,6 +530,9 @@ def build_leg(leg: str, geom: dict, pbf_dir: Path):
         h = np.array([ground_grid.ground_over_rail(start_d + s_v, lat_v) for s_v, lat_v in at])
         run = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
         outside = (side < DECK_LEFT_M) | (side > DECK_RIGHT_M)
+        if w is memorial:
+            # Clear the bed with the entire skewed deck, including its corners.
+            outside = (side < -14.0) | (side > 18.0)
         lo = hi = mid
         tag = {OVER: "bridge", UNDER: "tunnel"}.get(c["kind"])
         while lo > 0 and (not outside[lo] or (tag and way_seq[lo - 1][tag])):
@@ -511,6 +555,23 @@ def build_leg(leg: str, geom: dict, pbf_dir: Path):
             h[lo : hi + 1] = need
             away = np.where(run < run[lo], run[lo] - run, np.maximum(0.0, run - run[hi]))
             h += lift * np.clip(1.0 - away / DECK_RAMP_M, 0.0, 1.0)
+            if leg == "north" and w["id"] == 262605757:
+                # Run the south approach down to the Commonwealth Avenue
+                # landing outside the arch, clear of Soldiers Field Road.
+                # Keep the deck level through the southern arch bearing.
+                # A ramp to the rail centre lowers the skew girder over track 2.
+                h[:mid] = np.interp(run[:mid], [0, run[lo], run[mid]-32], [3.5, 3.7, h[mid]])
+            if w is memorial:
+                # Bare earth dips into the cut. Carry a level deck between
+                # the abutments and grade continuously to the two tie-ins.
+                # Way 518381821 is nearly straight. Off the rail its
+                # nearest sample jumps at the curve. Interpolate between
+                # the mapped tie-ins rather than folding the pavement.
+                join = next(idx for idx in range(mid, len(p)) if way_seq[idx]["id"] == 518381821) - 1
+                for axis in (0, 1):
+                    at[join:, axis] = np.interp(run[join:], [run[join], run[-1]], [at[join, axis], at[-1, axis]])
+                deck = max(DECK_MIN_M, *ends)
+                h = np.interp(run, [0, run[lo], run[hi], run[-1]], [h[0], deck, deck, h[-1]])
         elif c["kind"] == UNDER:
             ends = [float(h[max(0, lo - 1) : lo + 1].min()), float(h[hi : hi + 2].min())]
             away = np.where(run < run[lo], run[lo] - run, np.maximum(0.0, run - run[hi]))
@@ -519,6 +580,16 @@ def build_leg(leg: str, geom: dict, pbf_dir: Path):
             h -= np.where(run < run[mid], ends[0] - level[0], ends[1] - level[1]) * ramp
             h[lo : hi + 1] = np.interp(run[lo : hi + 1], [run[lo], run[hi]], level)
             h -= max(0.0, float(h[lo : hi + 1].max()) + UNDER_CLEAR_M) * ramp
+            if soldiers_field(w):
+                # Bare-earth samples inside the paired cut vary between lanes.
+                # Keep a common low point, with smooth approaches on both sides.
+                # The first 150 m out of the fork are the level yard apron.
+                apron = int(np.argmin(np.abs(at[:, 0] + start_d - 150)))
+                west = 0 if apron < mid else len(run) - 1
+                knots = {0: h[0], len(run) - 1: h[-1], lo: -UNDER_CLEAR_M, hi: -UNDER_CLEAR_M,
+                         west: -0.22, apron: -0.22}
+                indices = sorted(knots)
+                h = np.interp(run, run[indices], [knots[idx] for idx in indices])
             if c["span"] and (c["span"][1] - c["span"][0]) > 250.0:
                 c["span"] = None
         else:
@@ -551,6 +622,18 @@ def build_leg(leg: str, geom: dict, pbf_dir: Path):
 
     first_m, raw, wide = encode_crossings(rows)
     extra = f"  wideSpans: {json.dumps(wide, separators=(',', ':'))},\n" if wide else ""
+    # The BU through arch clears both the Grand Junction and the river.
+    # Lateral bearing positions and rise are estimates from the aerial and
+    # side elevation. The two outer piers support the approach spans.
+    graded = [round(c["s_data"], 1) for c, _ in rows if soldiers_field(c["way"])]
+    if graded:
+        extra += f"  gradedCuts: {json.dumps(graded)},\n"
+    for c, _ in rows:
+        if c["way"] is memorial:
+            extra += f"  singleSpans: [{c['s_data']:.1f}],\n"
+        if leg == "north" and c["way"]["id"] == 262605757:
+            mark = round(c["s_data"], 1)
+            extra += f"  throughArches: [[{mark}, 20, -34, 11, 62, -60]],\n"
     ts = f"""// Generated by tools/station-refs/portland/crossings.py. Ground: USGS 3DEP 1 m. Streets: © OpenStreetMap contributors, ODbL 1.0.
 export const CROSSINGS = {{
   firstM: {first_m:.1f}, alongM: {UNIT_M}, sideM: {UNIT_M}, heightM: {HEIGHT_M}, halfM: {HALF_UNIT_M},
