@@ -7,6 +7,7 @@ import { readFileSync, existsSync } from 'node:fs'
 import { loadSourceModules } from '../../../scripts/lib/ssr.mjs'
 import { loadStationRoadGraph } from '../../station-packs/bakeGlb.mjs'
 import { clearanceSweep } from '../../station-packs/clearance.mjs'
+import { readRoads, roadShape } from './roadShape.mjs'
 
 const MODULES = {
   open: '/src/world/openStations.ts', net: '/src/world/GlobalRailNetwork.ts', map: '/src/ui/worldMapData.ts', splines: '/src/world/WorldSpline.ts',
@@ -52,6 +53,10 @@ const GAP_M = [3, 60]
 const JOIN_M = 3
 /** Service roads, footpaths and farm tracks really do end in a yard or a field. */
 const PATH_CLASS = 8
+/** A rider looks at a place from here, metres along the line from it, and from this high over the rail. */
+const SIGHT_M = [0, -60, 60, -150, 150, -300, 300]
+const SEAT_UP_M = 2.6
+const OUTSIDE_UP_M = 30
 /** Suspects of one kind this near to each other are one place. */
 const SAME_PLACE_M = 45
 
@@ -73,6 +78,12 @@ export const KINDS = {
   'street-in-water': { weight: 1, most: 60, size: 'm2' },
   'street-gap': { weight: 2, most: 40, size: 'm long' },
   'street-ends-at-line': { weight: 1.5, most: 12, size: 'm wide' },
+  'support-in-street': { weight: 6, most: 12, size: 'm high' },
+  'support-too-big': { weight: 5, most: 15, size: 'm high' },
+  'streets-collide': { weight: 12, most: 4, size: 'm apart' },
+  'carriageways-overlap': { weight: 8, most: 8, size: 'm wide' },
+  'median-step': { weight: 10, most: 4, size: 'm high' },
+  'highway-uneven': { weight: 3, most: 15, size: '% of grade' },
   'house-in-air': { weight: 15, most: 10, size: 'm high' },
   'house-in-land': { weight: 5, most: 10, size: 'm deep' },
   'house-in-water': { weight: 25, most: 4, size: 'corners' },
@@ -80,6 +91,9 @@ export const KINDS = {
 }
 
 export async function openWorld() {
+  // The house models of the US do not load without a browser. The houses are measured from the data.
+  const { warn, error } = console
+  for (const [name, log] of [['warn', warn], ['error', error]]) console[name] = (...a) => { if (!String(a[0]).includes('usUrbanKit')) log(...a) }
   const { server, modules } = await loadSourceModules(Object.values(MODULES)), m = Object.fromEntries(Object.keys(MODULES).map((k, i) => [k, modules[i]]))
   const undelta = (text) => { let v = 0; return text.split(',').map((d) => (v += Number(d))) }
   for (const [id, l] of Object.entries(m.deltas.REAL_TRACK_LINE_DELTAS)) m.real.setRealTrackLine(id, { terminus: l.terminus, inbound: undelta(l.inbound), outbound: undelta(l.outbound) })
@@ -190,6 +204,7 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
     const roadMesh = meshes.find((c) => c.name.startsWith('LegRoads'))
     const drawn = roadMesh ? pavement(roadMesh, at, ground) : null
     if (drawn) gaps(from, drawn)
+    if (roadMesh) roadShape(readRoads(roadMesh, at, m.geometry), ground, (kind, x, z, size, what) => { const p = near(x, z); add(kind, p.nearestS, p.lateralM, size, what) })
     houses(from, ground)
     decks(from, ground)
     towns.clear()
@@ -197,7 +212,24 @@ export async function inspectLeg({ m }, leg, { reachM = 600, fromM = 0, toM = In
   }
   cuts()
   towns.dispose()
-  return rank(found)
+  const ranked = rank(found)
+  sight(ranked)
+  return ranked
+
+  /** From where a rider sees each place over the land: `seat`, `outside` from the camera over the train, or null. Trees and houses do not count. */
+  function sight(list) {
+    let here = -Infinity
+    for (const f of [...list].sort((a, b) => a.s - b.s)) {
+      if (Math.abs(f.s - here) > 1_000) goTo(here = f.s)
+      const p = spline.sampleLocal(f.s), x = p.worldPos.x - p.flatLeft.x * f.right, z = p.worldPos.z - p.flatLeft.z * f.right, y = surface.evaluateWorldSurface(x, z).height + 2
+      const clear = (up) => SIGHT_M.some((d) => {
+        const e = spline.sampleLocal(f.s + d).worldPos, dx = x - e.x, dz = z - e.z, n = Math.ceil(Math.hypot(dx, dz) / 10)
+        for (let k = 1; k < n; k++) if (surface.evaluateWorldSurface(e.x + (dx * k) / n, e.z + (dz * k) / n).height > e.y + up + ((y - e.y - up) * k) / n) return false
+        return true
+      })
+      f.seen = clear(SEAT_UP_M) ? 'seat' : clear(OUTSIDE_UP_M) ? 'outside' : null
+    }
+  }
 
   function land(start) {
     const strip = new Map(), rowY = (s, lat) => surface.sampleRing0TriangleHeight(s, lat, strip, legKey).y
