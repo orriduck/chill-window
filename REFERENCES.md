@@ -111,3 +111,7 @@ The [area card](docs/landscape/areas/freeport-brunswick.md) links the Downeaster
 ## Gare du Palais and Pont de Québec
 
 [Leg notes and source coverage](docs/landscape/areas/saint-georges-qc-quebec-city.md) distinguish the proposed connector, railway restoration and mapped approach. The painted station portrait and clock pavilion reference Gilbert Bochenek’s public-domain [GarePalaisQuebec.JPG](https://commons.wikimedia.org/wiki/File:GarePalaisQuebec.JPG). The bridge model uses [Infrastructure Canada’s span dimensions](https://www.canada.ca/en/housing-infrastructure-communities/news/2024/05/backgrounder-did-you-know-that-the-quebec-bridge-by-numbers.html). Map inputs include OpenStreetMap and Overture Maps buildings 2026-12-16.0 under ODbL 1.0.
+
+### Waterville – Jackman – Saint-Georges road approaches (2026-12-27)
+
+The [Kennebec](docs/landscape/areas/waterville-me-jackman-me.md) and [Chaudière](docs/landscape/areas/jackman-me-saint-georges-qc.md) notes describe the road and bank adjustments. Road centrelines, bridge tags and covered inspection lanes come from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. [Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) was a visual cross-check only. No imagery is distributed. Local grades are estimates from the existing AWS Terrarium relief, adjoining decks and in-game ground samples.

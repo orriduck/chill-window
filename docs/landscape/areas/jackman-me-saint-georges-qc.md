@@ -65,3 +65,9 @@ Saint-Georges has 19 mapped parking areas and two footways. The entrance terrace
 - `node tools/station-refs/runLeg.mjs jackman-me-saint-georges-qc --jobs 1`: **`0` P0**, `51` P1, `71` P2 (`0` `thing-in-train`, `0` `land-over-rail`, `0` `street-in-water`, `0` `house-in-water`, `0` `house-in-air`, `0` Departure suspects).
 - **Live 1280×800 WebGPU Border Crossing & Visual Verification (`consoleErrors = 0`, `pageErrors = 0`)**:
   - `us-ca-maine-quebec` (`borderS = 36,216,756`, `borderLocalS = 25,675 m`, `forest-slash`): strict `USA` (`-50 m`) → `Canada` (`0 m` & `+50 m`), live neutral-section coast (`maxNeutralTraction === 0`, `minPowerFactor === 0` emergency cabin dimming, `approach → neutral → recover`, `44.97 km/h` entry coasting uphill without stalling, `42.2–45.2 km/h` verified on flat track in `borderCrossing.test.ts`), `0` draw calls off-border, `The Slash` clearing, granite IBC obelisks, neutral-section `ON` sign & US→CA `km/60` signs visually verified alongside Chaudière River bridge and Gare de Saint-Georges.
+
+## Road approaches, December 2026
+
+At Jackman the departure spline has already curved away from the straight station frame. The Main Street paving ends come from the decoded station street mesh. Its two cut centres in local (left, forward) metres are (79.312, 438.150) and (52.356, 447.122). Project each onto the departure spline, subtract rail height from surface height and retain the original paint distances of 56.8 and 85.2 m. Recheck these ends if the station street is recut.
+
+At the border the mapped covered lanes run beneath an inspection canopy. The generator keeps these short surface ways where they fall outside the existing rail exclusion. Three patches on the Chaudière banks blend the coarse river cut into the neighbouring relief. The 6e Avenue Sud approach uses the local change in ground height. All four height transitions are estimates.

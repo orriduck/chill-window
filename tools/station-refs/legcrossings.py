@@ -1077,7 +1077,13 @@ def main(name, profile, roads, water, windows=None):
     custom_legs = separate_over_layers(rows, line)
     first, raw, wide = encode(rows, line.cfg["leadM"])
     extra = f"  wideSpans: {json.dumps(wide)},\n" if wide else ""
-    for key in ("aprons", "entrances", "skewPierClearance", "bridgeApproaches", "columnBents", "approachGrades"):
+    # Keep the two station ribbon edges at centimetre precision. The ordinary
+    # half-metre crossing samples still control the terrain and the gates.
+    joins = [[spec["approachM"][1][0], spec["halfM"], *spec["pavingEnds"]]
+             for spec in line.cfg["crossings"].get("departureLevels", []) if "pavingEnds" in spec]
+    if joins:
+        extra += f"  stationJoins: {json.dumps(joins)},\n"
+    for key in ("aprons", "entrances", "skewPierClearance", "bridgeApproaches", "columnBents", "approachGrades", "roadGrades"):
         if controls := line.cfg["crossings"].get(key):
             extra += f"  {key}: {json.dumps(controls)},\n"
     credit = f'Rail and ground: {line.cfg["railCredit"]}'

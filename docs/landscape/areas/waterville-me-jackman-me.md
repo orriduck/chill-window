@@ -71,3 +71,9 @@ The track-facing floor of each modelled steel bridge follows the grade. Post fee
   - Shared boot: **`11.46 MB / 20.00 MB`** (64 GLBs / 66 KTX2 — strictly flat)
   - Initial JS: **`1.71 MB` raw / `501.5 KB` gzip** across 3 initial chunks (limits `<= 3.00 MB` / `<= 550.0 KB`)
 - **Gates (all PASS)**: `npm run typecheck`, `npm run check:station-heroes` (54 heroes + NEC corridor), `npm run test:ci -- --maxWorkers=1` (27/27 files), targeted suites (`portlandMotion`, `usYards`, `lineRoads`, `pennNewHaven`, `usStationAuditGuards`, `stationSignage` — 6/6 files, 103 tests), `npm run build`, `npm run check:packs` (59 packs), `npm run check:budgets`, `npm run docs:check`, `npm run check:release` (`2.4.29.0`), `npm run check:heights` (`27/27 ok`), and 10× 1280×800 WebGPU screenshots (`consoleErrors=0`, `pageErrors=0`).
+
+## Road approaches, December 2026
+
+The I-95 approach follows the existing deck down to the bank. At Skowhegan, the coarse water grid covers the last stretch of Island Avenue before its mapped bridge, so the deck continues across that approach. Austin Drive follows the mapped street across the simulated railway near Austin Stream. The crossing type there is inferred.
+
+The road profiles beside Austin Stream, on Canada Road at km 77.47 and at Schoolhouse Brook Road use survey distance, right offset and estimated height relative to the running rail, all in metres. Each profile starts with the widths of the flat and blended sections measured from the street centre. These heights interpolate the existing ground and bridge approaches. There is no survey of pavement elevations.

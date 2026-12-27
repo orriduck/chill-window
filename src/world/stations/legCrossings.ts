@@ -234,10 +234,31 @@ function filterRuns(line: readonly Sample[], keep: (s: Sample) => boolean): Samp
 
 interface PavedRow extends StreetRow { s: Sample; /** How much of its height comes from the crossing and not from the land. */ own: number; lg: number; rg: number }
 
+/** The kit and the crossing must share a single painted straight, including
+ * the pavement UVs. Only the part between the two baked cuts is missing. */
+function stationPaving(c: Crossing, at: CrossingPlace): (PavedRow | null)[] {
+  const [[a, left, h0, start], [b, right, h1, end]] = c.stationJoin!
+  const p = at.world(a, left), q = at.world(b, right)
+  const dx = q.x - p.x, dz = q.z - p.z, length = Math.hypot(dx, dz)
+  const row = (lat: number, h: number): PavedRow => {
+    const t = (lat - left) / (right - left), past = a + t * (b - a), run = start + t * (end - start)
+    const rail = at.railY(past) - at.anchor.y
+    const s = { past, lat, rail, run, h, x: p.x - at.anchor.x + t * dx, z: p.z - at.anchor.z + t * dz,
+      ux: dx / length, uz: dz / length, sideLat: (a - b) / length }
+    return { s, along: run, halfL: c.halfM, halfR: c.halfM, left: rail + h, right: rail + h, crown: 0, deck: null, own: 1, lg: -Infinity, rg: -Infinity }
+  }
+  const edge = PANEL_SIDE_M - 0.15, track = at.track2(c.points[c.mid].past), apron = -PANEL_LOW_M - 0.01
+  // The two unpainted shoulders meet the existing flangeway panels. A
+  // centimetre of overlap absorbs the station mesh's position quantization.
+  return [row(left - .01, h0), row(-5, apron), row(-edge, apron), null,
+    row(track + edge, apron), row(track + 5, apron), row(right + .01, h1)]
+}
+
 /** The street itself: at its own height on a bridge, under one and on the tracks, elsewhere on the land. */
 function layCrossing(c: ProfiledCrossing, line: readonly Sample[], at: CrossingPlace): { rows: (PavedRow | null)[]; ends: number[][] } {
   const [r0, r1] = [c.points[c.lo].run, c.points[c.hi].run], lift = surfaceLift(c), { anchor } = at
   const ends = c.kind === 'over' ? [1, -1].map((f) => deckEnds(c, line, f)) : [[r0, r1], [r0, r1]]
+  if (c.stationJoin) return { rows: stationPaving(c, at), ends }
   const ramps = ends.map(([a, b]) => [overbridgeRampM(c, line, a, -1, at), overbridgeRampM(c, line, b, 1, at)] as const)
   const inPanel = (s: Sample) => c.kind === 'level' && s.lat > -PANEL_SIDE_M + 0.15 && s.lat < at.track2(s.past) + PANEL_SIDE_M - 0.15
   // Insert exact panel-edge samples on level crossings so the asphalt meets the crossing deck with zero gap.
