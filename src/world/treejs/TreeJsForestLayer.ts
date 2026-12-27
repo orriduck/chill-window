@@ -309,6 +309,40 @@ export function stripFruitAndFlowers<T extends { fruit?: unknown; flowers?: unkn
   return rest as T
 }
 
+/** The atlas encloses a sphere. The upright card's right axis is horizontal
+ * for every azimuth, so bound it with the widest branch about the bake centre.
+ * Leave one texel per side in a 64 px view for filtering and reprojection. */
+export function impostorHalfWidth(center: readonly number[], half: number, parts: readonly Float32Array[]): number {
+  let radiusSq = 0
+  for (const p of parts) {
+    for (let i = 0; i < p.length; i += 3) {
+      const x = p[i] - center[0], z = p[i + 2] - center[2]
+      radiusSq = Math.max(radiusSq, x * x + z * z)
+    }
+  }
+  return radiusSq > 0 && half > 0 ? Math.min(1, Math.sqrt(radiusSq) / half + 1 / 32) : 1
+}
+
+/**
+ * tree.js subdivides its octahedral billboard into four wind rows. Interpolate
+ * sway between the foot and tip instead. The indirect draw reads its index
+ * count from a byte offset in the shared argument buffer, not the geometry.
+ */
+export function simplifyImpostorCard(geometry: THREE.BufferGeometry, halfWidth = 1): void {
+  const { indirect, indirectOffset } = geometry
+  const pos = geometry.getAttribute('position')
+  if (!indirect || typeof indirectOffset !== 'number' || pos.count !== 10 || geometry.index?.count !== 24) return
+  const first = indirectOffset / Uint32Array.BYTES_PER_ELEMENT
+  if (indirect.array[first] !== 24) return
+  // tree.js derives the four atlas projections from positionGeometry.xy.
+  // Move the sample coordinates with the edges to avoid squeezing the crown.
+  for (let i = 0; i < pos.count; i++) pos.setX(i, Math.sign(pos.getX(i)) * halfWidth)
+  pos.needsUpdate = true
+  geometry.setIndex([0, 1, 9, 0, 9, 8])
+  indirect.array[first] = 6
+  indirect.needsUpdate = true
+}
+
 /**
  * Configures shadow casting and receiving on tree.js Detail Level indirect meshes:
  * - Full: casts & receives shadows (keeps near-window tree shadows grounding the corridor)
@@ -326,6 +360,11 @@ export function configureDetailLevelShadows(forest: Forest): boolean {
       const cast = level === DetailLevel.Full
       const receive = level !== DetailLevel.Impostor
       for (const mesh of meshes) {
+        if (level === DetailLevel.Impostor && variant.impostor) {
+          const { center, half } = variant.impostor.bounds
+          const { wood, leaves } = variant.data
+          simplifyImpostorCard(mesh.geometry, impostorHalfWidth(center, half, [wood.positions, leaves.positions]))
+        }
         mesh.castShadow = cast
         mesh.receiveShadow = receive
       }
