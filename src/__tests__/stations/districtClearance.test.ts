@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { beforeAll, expect, it } from 'vitest'
-import { Mesh, Vector3, type Object3D } from 'three/webgpu'
+import { Mesh, Ray, Vector3, type Object3D } from 'three/webgpu'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { SOUTH_S } from '../../world/boston/BostonService'
@@ -129,4 +129,30 @@ it('paints the lanes along the whole length of a road, also far from the station
     }
   })
   expect(long).toBeGreaterThan(100)
+})
+
+it('lets riders see through the Pike barrier beside the Back Bay approach', () => {
+  const spline = new WorldSpline(SOUTH_S)
+  spline.bostonDeparture = true
+  spline.portland = new PortlandRoute()
+  const datum = spline.sampleLocal(SOUTH_S).worldPos.y
+  const hit = new Vector3()
+  let blocked = 0
+  // At seated eye height, look across the shoulder to the first lane.
+  // The guard beam and its posts can obscure part of the approach.
+  for (let d = 1600; d <= 1780; d += 5) {
+    const { worldPos, flatLeft } = spline.sampleLocal(SOUTH_S - d)
+    const eye = worldPos.clone()
+    eye.y += 2.4 - datum
+    const ray = new Ray(eye, flatLeft.clone())
+    for (let step = 0; step <= 10; step++) {
+      const p = ray.at(step, hit)
+      const triangles = cells.get(`${Math.floor(p.x / CELL_M)},${Math.floor(p.z / CELL_M)}`) ?? []
+      if (!triangles.some(t => ray.intersectTriangle(new Vector3().fromArray(t), new Vector3().fromArray(t, 3),
+        new Vector3().fromArray(t, 6), false, hit) && hit.distanceTo(eye) < 10)) continue
+      blocked++
+      break
+    }
+  }
+  expect(blocked).toBeLessThan(20)
 })

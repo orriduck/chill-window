@@ -1,0 +1,173 @@
+import { box, rgb, SURF_PLAIN, type Acc } from '../stations/StationKitGeometry'
+import type { RoadLevels } from '../stations/roadLevels'
+
+type Point = [number, number, number]
+type Wall = number[]
+type Strip = (p: Point[], n: Point, colour: Point) => void
+
+// Survey coordinates, in metres along and left of the South Station frame.
+// Match the physical ends, not the array order of the OSM extract.
+const near = (p: number[], a: number, l: number) => Math.hypot(a - p[0], l - p[1]) < 1
+
+export function southBayCut(data: RoadLevels) {
+  // At the split both rail surveys detect the same step. Keep the longer
+  // strand. West of Arlington the Pike edge itself carries the bank.
+  const walls: Wall[] = []
+  for (const w of data.walls) {
+    if (walls.some(other => near(other, w[0], w[1]) && near(other.slice(-7), w[w.length - 7], w[w.length - 6]))) continue
+    if (near(w, -599.89, 707.56) || near(w, -366.35, 7.04)) continue
+    if (near(w, -761.59, 1267.3)) {
+      // Where the two edges meet, end the rail-side curb under the
+      // road shoulder. Keep the section beside the wider verge.
+      const start = w.findIndex((v, i) => i % 6 === 1 && v < 1030)
+      if (start > 0) walls.push([...w.slice(start - 1, -1), 0])
+    } else if (near(w, -635.33, 908.71)) walls.push([...w.slice(0, -1), 0])
+    else walls.push(w)
+  }
+  const strand = (a: number, l: number) => walls.find(w => near(w, a, l))
+  const join = (first: Wall | undefined, last: Wall | undefined, bend: number[][]) => {
+    if (!first || !last) return
+    const p = first.slice(-7, -1), q = last.slice(0, 6)
+    const path = [p, ...bend, q], run = [0]
+    for (let i = 1; i < path.length; i++) run.push(run[i - 1] + Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]))
+    const rows = bend.flatMap(([a, l], i) => {
+      const t = run[i + 1] / run[run.length - 1]
+      const u = path[i + 2][0] - path[i][0], v = path[i + 2][1] - path[i][1], len = Math.hypot(u, v)
+      const sign = v * p[4] - u * p[5] < 0 ? -1 : 1
+      return [a, l, p[2] + t * (q[2] - p[2]), p[3] + t * (q[3] - p[3]), sign * v / len, -sign * u / len]
+    })
+    walls.splice(walls.indexOf(first), 1)
+    walls.splice(walls.indexOf(last), 1)
+    walls.push([...first.slice(0, -1), ...rows, ...last])
+  }
+  // The class-2 returns break under the elevated spans. Follow the open
+  // ramp outside the travelled lanes. Interpolate only between measured ends.
+  join(strand(-391.61, 51.36), strand(-452.61, 96.87), [[-429.3, 72.1], [-438.9, 80.5], [-446.8, 89]])
+  join(strand(-434.69, 65.5), strand(-467.46, 104.73), [[-449, 78.6], [-457.4, 88.7], [-463, 97]])
+  // Follow the one-metre ground break round the three ramp noses.
+  // The upper return on the east ramp is a separate tier above the cut.
+  const ramp = strand(-420.25, 69.82)
+  if (ramp) walls.splice(walls.indexOf(ramp), 1, [-429.5, 88, 0, 3.55, 1, 0, -429, 80, -1, 3.68, 1, 0.1,
+    -426.7, 74, -3.6, 3.74, 0.86, 0.51, -424, 71, -4.4, 3.69, 0.48, 0.88, ...ramp])
+  const fork = strand(-449.16, 67.63)
+  if (fork) walls.splice(walls.indexOf(fork), 1, [-460.5, 79, -3.6, -1.12, 0.72, 0.69,
+    -455, 72.6, -3.8, -0.1, 0.66, 0.75, ...fork])
+  walls.push([-483.3, 105.2, -1.9, 0.3, 0.7, 0.71, -479.5, 103.8, -2.7, 0.61, 0.4, 0.92,
+    -474.3, 101, -4.5, 0.56, 0.34, 0.94, -468, 100, -5, 0.42, 0.13, 0.99, 0])
+  // The street decks interrupt the survey at the lip, but their bearing
+  // faces continue below the street. Join only across the mapped spans.
+  join(strand(-677.78, 1126.82), strand(-705.62, 1201.85), [])
+  join(strand(-631.32, 1028.23), strand(-677.78, 1126.82), [[-673.25, 1119.52]])
+  const overlap = strand(-673.25, 1119.52)
+  if (overlap && !strand(-677.78, 1126.82)) walls.splice(walls.indexOf(overlap), 1)
+  join(strand(-775.63, 1262.02), strand(-704.34, 1070.09), [])
+  join(strand(-556.19, 660.79), strand(-589.02, 855.04), [])
+  join(strand(-556.19, 660.79), strand(-610.8, 943.27), [])
+  join(strand(-551.4, 551.56), strand(-556.19, 660.79), [])
+  join(strand(-550.16, 472.43), strand(-551.4, 551.56), [])
+  join(strand(-537.68, 387.21), strand(-550.16, 472.43), [[-546.7, 431], [-549.2, 448]])
+  // On the other side of the railway, follow the class-2 break where
+  // the street shields it from above. Keep the setback at the abutment.
+  const bank = strand(-642.73, 806.08)
+  if (bank) walls.splice(walls.indexOf(bank), 1, [
+    -664, 903, 0.46, 4.6, -0.96, -0.28, -661, 893, 0.45, 6.9, -0.97, -0.24,
+    -656.5, 872, 0.44, 7.32, -0.98, -0.2, -652, 850, 0.44, 7.55, -0.98, -0.2,
+    -647.4, 829, 0.44, 8.2, -0.98, -0.2, ...bank])
+  const abutment = strand(-726.39, 1061.49)
+  if (abutment) walls.splice(walls.indexOf(abutment), 1, [
+    -731, 1046, 2.6, 5.25, -0.96, 0.28, -728, 1054, 2.1, 5.87, -0.97, 0.26,
+    ...abutment.slice(0, -1), -722.9, 1069, 0.5, 7.56, -0.98, -0.18,
+    -726, 1076, 0.5, 7.18, -0.91, -0.42, -730, 1085, 0.6, 5.8, -0.91, -0.42, 0])
+  // The gore between the entrance ramp and the Pike narrows to a point.
+  // Turn the wall back along the slip lane instead of spanning its mouth.
+  const gore = strand(-538.13, 329.69)
+  if (gore) {
+    walls.splice(walls.indexOf(gore), 1, [...gore.slice(0, -1), -541.7, 358, -0.05, 2.36, 1, 0, -542.3, 366, -0.1, 1.6, 1, 0,
+      -542.7, 371, -0.15, 0.05, 1, 0, 0])
+  }
+  const slip = strand(-537.68, 387.21)
+  if (slip) walls.splice(walls.indexOf(slip), 1, [-511.9, 343, 0.5, 0.85, 0.73, 0.68, -521, 354, 0.23, 2.35, 0.81, 0.59,
+    -528.8, 366, -0.04, 3.3, 0.9, 0.44, -534, 377, -0.18, 3.82, 0.94, 0.34, ...slip])
+
+  // A coarse ground triangle can reach through a vertical face. Set
+  // back the break in slope under the verge, keeping the original high
+  // side beyond it. Only touch vertices immediately beside this cut.
+  const { v } = data.ground
+  const result = [...v]
+  const cells = new Map<number, number[]>()
+  for (let i = 0; i < v.length; i += 3) {
+    const key = Math.floor(v[i] / 8) * 1000 + Math.floor(v[i + 1] / 8)
+    if (!cells.has(key)) cells.set(key, [])
+    cells.get(key)!.push(i)
+  }
+  for (const w of walls) for (let j = 6; j + 5 < w.length; j += 6) {
+    const a = w[j - 6], l = w[j - 5], u = w[j] - a, z = w[j + 1] - l
+    const throat = l < 10 && l > 3 && a > -370 && a < -285
+    const ramp = l > 45 && l < 210 && a < -375 && a > -510
+    const pike = l > 250 && l < 1270 && a < -500 && a > -780
+    if (!throat && !ramp && !pike) continue
+    for (let x = Math.floor((Math.min(a, a + u) - 3) / 8); x <= Math.floor((Math.max(a, a + u) + 3) / 8); x++) {
+      for (let y = Math.floor((Math.min(l, l + z) - 3) / 8); y <= Math.floor((Math.max(l, l + z) + 3) / 8); y++) {
+        for (const i of cells.get(x * 1000 + y) ?? []) {
+          const da = v[i] - a, dl = v[i + 1] - l
+          const t = (u * da + z * dl) / (u * u + z * z)
+          if (!(t >= 0 && t <= 1)) continue
+          const side = (da - t * u) * w[j + 4] + (dl - t * z) * w[j + 5]
+          if (side < -2 || side > 1.6) continue
+          const foot = w[j - 4] + t * (w[j + 2] - w[j - 4])
+          result[i + 2] = Math.min(result[i + 2], foot - 0.12)
+        }
+      }
+    }
+  }
+  return { ...data, walls, ground: { ...data.ground, v: result } }
+}
+
+// The mainline and its ramp meet at the South Bay merge. Model the
+// rail-facing barrier as a steel beam on a concrete retaining curb.
+export const pikeEdge = (first: Point) => near(first, -757.46, 1275.31) || near(first, -564.14, 338.38)
+
+const STEEL = rgb(0x85847d), EDGE = rgb(0xb7b3a6), SHADE = rgb(0x514f49)
+const FORMS = [0x998a74, 0x948672, 0x9e907a, 0x928573, 0xa09280].map(rgb)
+
+export function buildPikeEdge(acc: Acc, quad: Strip, world: (a: number, l: number) => [number, number],
+  at: (t: number, inset: number, up: number) => Point, n: Point, length: number) {
+  const back: Point = [-n[0], 0, -n[2]]
+  const up: Point = [0, 1, 0]
+  const rows = Math.max(1, Math.round(length / 3.6))
+  for (let i = 0; i < rows; i++) {
+    const a = i / rows, b = (i + 1) / rows
+    const strip = (x: number, y: number, x1: number, y1: number, normal: Point, colour: Point) =>
+      quad([at(a, x, y), at(b, x, y), at(b, x1, y1), at(a, x1, y1)], normal, colour)
+    const [along, left, road] = at((a + b) / 2, 0.24, 0)
+    const [x, z] = world(along, left)
+    // Formwork, darker kick and a projecting coping. All faces share
+    // edges, including on the curved approaches after GLB quantisation.
+    const tone = FORMS[Math.abs(Math.round(left)) % FORMS.length]
+    strip(0, -2.95, 0, -0.32, n, tone)
+    strip(0, -0.32, 0, -0.22, n, SHADE)
+    strip(0, -0.22, -0.09, -0.16, n, STEEL)
+    strip(-0.09, -0.16, -0.09, 0.12, n, EDGE)
+    strip(-0.09, 0.12, 0.46, 0.12, up, EDGE)
+    strip(0.46, 0.12, 0.46, -0.04, back, STEEL)
+    box(acc, x, z, n[0], n[2], 0.09, 0.085, road + 0.08, road + 0.88, SHADE, SURF_PLAIN)
+    strip(0.32, 0.56, 0.32, 0.86, n, STEEL)
+    strip(0.32, 0.86, 0.45, 0.86, up, EDGE)
+    strip(0.45, 0.86, 0.45, 0.56, back, STEEL)
+    strip(0.45, 0.56, 0.32, 0.56, [0, -1, 0], SHADE)
+  }
+}
+
+/** Precast facing with a continuous toe and coping. Divide the face
+ * itself into bands so no overlay can flicker on the quantised mesh. */
+export function southBayFacing(quad: Strip, corners: Point[], n: Point) {
+  const [a, b, c, d] = corners
+  const colour = FORMS[Math.abs(Math.round((a[0] + a[1]) / 5)) % FORMS.length]
+  const top = (p: Point, depth: number): Point => [p[0], p[1], p[2] - depth]
+  const toe = (p: Point, q: Point): Point => [p[0], p[1], Math.min(p[2] + 1.08, q[2] - 0.44)]
+  const l = toe(a, d), r = toe(b, c)
+  quad([a, b, r, l], n, rgb(0x736c60))
+  quad([l, r, top(c, 0.31), top(d, 0.31)], n, colour)
+  quad([top(d, 0.31), top(c, 0.31), top(c, 0.23), top(d, 0.23)], n, SHADE)
+  quad([top(d, 0.23), top(c, 0.23), c, d], n, EDGE)
+}

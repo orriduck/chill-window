@@ -1,4 +1,5 @@
 import { box, orientTri, pushSkirtVert, pushVert, rgb, ROAD_MARK_CODE, SURF_PLAIN, type Acc, type StationKitData } from './StationKitGeometry'
+import { buildPikeEdge, pikeEdge, southBayCut, southBayFacing } from '../boston/SouthBayCut'
 import { levelAt, type LevelGround } from './levelGround'
 
 /**
@@ -184,6 +185,8 @@ function roadIndex(roads: Road[]): (a: number, l: number, reach: number) => Cove
 
 export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: LevelGround, tracks: readonly (readonly (readonly number[])[])[], acc: Acc): Generator<void, void, void> {
   const world = (a: number, l: number): [number, number] => [frame.fx * a + frame.lx * l, frame.fz * a + frame.lz * l]
+  const boston = data.id === 'boston-south'
+  if (boston) data = southBayCut(data)
   const roads = data.roads.map(decode)
   clampBridgeElevations(roads)
   const over = roadIndex(roads)
@@ -242,6 +245,12 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
           let e = k + 1
           while (e < n && open(e)) e++
           const w = r.half * f, inner = (r.half - PARAPET_THICK_M) * f, low = r.bridge ? -SLAB_M : -0.2
+          if (boston && f === -1 && r.cls === 0 && !r.bridge && pikeEdge(r.pts[0])) {
+            buildPikeEdge(acc, quad, world, (t, inset, up) => at(k + (e - k) * t, w + inset, up),
+              normal(-out[0], -out[1]), len * (e - k) / n)
+            k = e
+            continue
+          }
           quad([at(k, w, low), at(e, w, low), at(e, w, PARAPET_M), at(k, w, PARAPET_M)], normal(out[0] * f, out[1] * f), CONCRETE)
           quad([at(k, inner, 0), at(e, inner, 0), at(e, inner, PARAPET_M), at(k, inner, PARAPET_M)], normal(-out[0] * f, -out[1] * f), CONCRETE)
           quad([at(k, inner, PARAPET_M), at(e, inner, PARAPET_M), at(e, w, PARAPET_M), at(k, w, PARAPET_M)], [0, 1, 0], CONCRETE_CAP)
@@ -359,12 +368,18 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     const part = (f0: number, f1: number, road: number | null) => {
       const [p, q] = [f0, f1].map((f) => from.map((v, c) => v + (to[c] - v) * f)), n = [p[4], p[5]]
       const cap = w[w.length - 1] ? WALL_CAP_M : 0.05, [pt, qt] = [p, q].map((e) => road === null ? e[3] + cap : Math.min(e[3], road - 0.1))
-      quad([at(p, -WALL_HALF_M, p[2] - 0.8), at(q, -WALL_HALF_M, q[2] - 0.8), at(q, -WALL_HALF_M, qt), at(p, -WALL_HALF_M, pt)], normal(-n[0], -n[1]), PIER)
+      const face = [at(p, -WALL_HALF_M, p[2] - 0.8), at(q, -WALL_HALF_M, q[2] - 0.8), at(q, -WALL_HALF_M, qt), at(p, -WALL_HALF_M, pt)]
+      const front = normal(-n[0], -n[1])
+      if (boston && pt > p[2] && qt > q[2]) southBayFacing(quad, face, front)
+      else quad(face, front, PIER)
       if (road !== null) return
       quad([at(p, WALL_HALF_M, p[3] - 0.2), at(q, WALL_HALF_M, q[3] - 0.2), at(q, WALL_HALF_M, qt), at(p, WALL_HALF_M, pt)], normal(n[0], n[1]), CONCRETE)
       quad([at(p, -WALL_HALF_M, pt), at(q, -WALL_HALF_M, qt), at(q, WALL_HALF_M, qt), at(p, WALL_HALF_M, pt)], [0, 1, 0], CONCRETE)
       quad([at(p, WALL_HALF_M, p[3] - 0.03), at(q, WALL_HALF_M, q[3] - 0.03), at(q, VERGE_M, q[3] - 0.03), at(p, VERGE_M, p[3] - 0.03)], [0, 1, 0], LAND[0])
-      for (const [e, t, f] of [[p, pt, -1], [q, qt, 1]] as const) quad([at(e, -WALL_HALF_M, e[3] - 0.2), at(e, WALL_HALF_M, e[3] - 0.2), at(e, WALL_HALF_M, t), at(e, -WALL_HALF_M, t)], normal(((to[0] - from[0]) / len) * f, ((to[1] - from[1]) / len) * f), CONCRETE)
+      for (const [e, t, f] of [[p, pt, -1], [q, qt, 1]] as const) {
+        if (boston && (f === -1 ? i > 6 || f0 > 0 : i + 12 < w.length || f1 < 1)) continue
+        quad([at(e, -WALL_HALF_M, e[3] - 0.2), at(e, WALL_HALF_M, e[3] - 0.2), at(e, WALL_HALF_M, t), at(e, -WALL_HALF_M, t)], normal(((to[0] - from[0]) / len) * f, ((to[1] - from[1]) / len) * f), CONCRETE)
+      }
     }
     underStreets([from[0], from[1], from[3]], [to[0], to[1], to[3]], part)
   }
