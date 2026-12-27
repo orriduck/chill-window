@@ -587,3 +587,45 @@ it('keeps open river-bridge ends elevated, promotes wet highway shorelines to ca
   expect(juncLayout.clearForPier(trunkMain, 80, 35, 55)).toBe(false)
   expect(juncLayout.clearForPier(trunkMain, -20, 35, 55)).toBe(true)
 })
+
+it('keeps the I-90 through decks apart and guards the median above the Cleveland tracks', () => {
+  const list = crossingsOf(MEASURED_LINES.find(l => l.id === 'toledo-cleveland')!.crossings)
+  const through = list.filter(c => c.kind === 'over' && c.cls === 0 && Math.abs(c.points[c.mid].past - 163515) < 21)
+    .sort((a, b) => a.points[a.mid].past - b.points[b.mid].past)
+  expect(through).toHaveLength(2)
+  const [east, west] = through
+  const gap = (lat: number) => [crossingAt(east, lat).past + east.halfM, crossingAt(west, lat).past - west.halfM]
+  for (let lat = -135; lat <= 135; lat++) {
+    const [a, b] = gap(lat)
+    expect(b - a, `median at ${lat} m`).toBeGreaterThan(1.6)
+  }
+  class Barriers extends HighwayFurnitureCollector {
+    guardsMedian() {
+      return this.barriers.some(({ x, z }) => {
+        const [a, b] = gap(z)
+        return Math.abs(z) < 4 && x > a - 0.5 && x < b + 0.5
+      })
+    }
+  }
+  for (const c of through) {
+    const furniture = new Barriers()
+    buildCrossing(newAcc(), c, list, {
+      world: (x, z) => ({ x, z }), railY: () => 0, track2: () => TRACK2_M, ground: () => 0,
+      anchor: { x: 0, y: 0, z: 0 }, dryM: -Infinity, furniture
+    })
+    expect(furniture.guardsMedian()).toBe(true)
+  }
+})
+
+it('continues two-way US 6 through the Huron stream and out to the next junction', async () => {
+  const line = MEASURED_LINES.find(l => l.id === 'toledo-cleveland')!
+  const { roads } = decodeRoads(await line.roads!())
+  const highway = roads.filter(r => r.cls === 2 && !r.oneway && r.to > 82320 && r.from < 83010 &&
+    r.points.every(([, right]) => Math.abs(right + 22) < 4)).sort((a, b) => a.from - b.from)
+  let end = 82320
+  for (const r of highway) {
+    expect(r.from, `gap beyond ${end} m`).toBeLessThanOrEqual(end)
+    end = Math.max(end, r.to)
+  }
+  expect(end).toBeGreaterThanOrEqual(83010)
+})

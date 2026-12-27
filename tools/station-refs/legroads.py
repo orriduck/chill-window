@@ -98,6 +98,47 @@ def width_of(tags, cls, separated_motorway=False):
     return lanes * (3.75 if ramp else LANE_M[min(cls, 5)]) + (MOTORWAY_EDGE_M if cls == 0 else 1.75 if ramp else EDGE_M)
 
 
+def separate_split(ways, cfg):
+    """The inner branch of a divided motorway can have only a directional lane count.
+    Keep the forward-only branch clear of the opposing through lanes in both bakes.
+    Project in metres before clipping at the crossing/approach hand-off."""
+    spec = cfg.get("splitMedian")
+    if not spec:
+        return
+    west, south, east, north = spec["bounds"]
+    def inside(ll):
+        return (ll[:, 0] >= west) & (ll[:, 0] <= east) & (ll[:, 1] >= south) & (ll[:, 1] <= north)
+    near = [w for w in ways if w["cls"] == 0 and w["oneway"] and w["name"] == spec["name"] and inside(w["ll"]).any()]
+    # Segment direction distinguishes the opposite roadway from a parallel branch.
+    pairs = [(a, b, w["lanes"]) for w in near if not w.get("forward") and "lanes" in w for a, b in zip(w["p"], w["p"][1:])]
+    for w in near:
+        if not (lanes := w.get("forward")):
+            continue
+        half = 1.75 * lanes + 0.25
+        if "half" in w:
+            w["half"] = half
+        else:
+            w["own"] = 2 * half
+        p = w["p"]
+        tangent = np.gradient(p, axis=0)
+        for i in np.flatnonzero(inside(w["ll"])):
+            v = tangent[i] / max(1e-6, np.linalg.norm(tangent[i]))
+            best, offset = math.inf, 0
+            for a, b, other in pairs:
+                d = b - a
+                n = np.linalg.norm(d)
+                if n < 0.01 or v @ d > -0.9 * n:
+                    continue
+                t = np.clip((p[i] - a) @ d / (n * n), 0, 1)
+                delta = p[i] - (a + t * d)
+                distance = np.linalg.norm(delta)
+                if distance < best:
+                    best = distance
+                    clear = half + 1.75 * other + 0.5 + spec["medianM"]
+                    offset = max(0, clear - distance) * delta / max(distance, 1e-6)
+            p[i] += offset
+
+
 def keep_apart(ways):
     """Narrows the carriageways of a motorway so that a median stays between them. `ways` holds (points on the map, width, lanes); the result is the widths."""
     mid, way, index = [], [], []
@@ -371,6 +412,8 @@ def main(name, profile, roads, windows=None):
         ways.append({"cls": cls, "track": track, "oneway": soft if cls == TRACK else tags.get("oneway") in ("yes", "1") or tags["highway"].startswith("motorway"),
                      "own": width_of(tags, cls, separated_motorway) if cfg.get("widths") == "mapped" else None, "bare": tags.get("lane_markings") == "no", "bridge": tags.get("bridge", "no") != "no", "tunnel": gallery or tags.get("tunnel", "no") != "no",
                      "high": tags["highway"].startswith(("motorway", "trunk")), "name": tags.get("name"), "ll": c, "p": np.column_stack([x, y])})
+        if cfg.get("splitMedian") and cls == 0 and not tags.get("lanes"):
+            ways[-1]["forward"] = int(number(tags.get("lanes:forward", 0)))
         ways[-1]["unsized"] = not tags.get("width") and not tags.get("lanes")
         # Some MassGIS widths describe both carriageways on each one-way way.
         if ways[-1]["oneway"] and tags.get("name") in cfg.get("dividedWidths", {}):
@@ -378,6 +421,7 @@ def main(name, profile, roads, windows=None):
 
         if ways[-1]["own"] and cls <= 1 and ways[-1]["oneway"]:
             ways[-1]["lanes"] = int(number(tags.get("lanes", 0))) or 2
+    separate_split(ways, cfg)
     if "signs" in cfg:
         twins = [w for w in ways if "lanes" in w]
         for w, width in zip(twins, keep_apart([(w["p"], w["own"], w["lanes"]) for w in twins])):
@@ -566,11 +610,24 @@ def main(name, profile, roads, windows=None):
             # The normal outgoing cuts above miss that final unpainted run.
             if w["oneway"] and key(w["ll"][-1]) in bridge_forks and b == len(p):
                 cuts.extend(i for i in range(a + 1, b - 1) if plain[i] and not plain[i - 1])
+            # Continue an existing bridge over a submerged approach in the coarse lake grid.
+            extensions = [(lo, hi) for name, lo, hi in cfg.get("bridgeApproaches", []) if w["name"] == name]
+            for lo, hi in extensions:
+                for m in (lo, hi):
+                    if min(w["along"][a], w["along"][b - 1]) < m < max(w["along"][a], w["along"][b - 1]):
+                        cuts.append(a + int(np.argmin(np.abs(w["along"][a:b] - m))))
+            fills = [(lo, hi) for name, lo, hi in cfg.get("bridgeFillSides", []) if w["name"] == name]
+            for lo, hi in fills:
+                for side in (lo, hi):
+                    if min(w["side"][a], w["side"][b - 1]) < side < max(w["side"][a], w["side"][b - 1]):
+                        cuts.append(a + int(np.argmin(np.abs(w["side"][a:b] - side))))
             cuts = sorted(set(cuts))
             for i, j in zip(cuts, cuts[1:]):
                 part = np.arange(i, j + 1)
                 pick = part[simplify(p[part], np.column_stack([w["along"], w["side"]])[part])]
                 head = w["cls"] + (ONEWAY if w["oneway"] else 0) + (JUNCTION if plain[(i + j) // 2] else 0) + (BRIDGE if w["bridge"] else 0)
+                if any(lo <= w["along"][(i + j) // 2] <= hi for lo, hi in extensions) or any(lo <= w["side"][(i + j) // 2] <= hi for lo, hi in fills):
+                    head |= BRIDGE
                 if w["own"]:
                     head += OWN_WIDTH + (min(255, round(w["own"] / WIDTH_UNIT_M)) << 8)
                 rows.append((head, [(round(w["along"][q] / UNIT_M), round(w["side"][q] / UNIT_M)) for q in pick]))

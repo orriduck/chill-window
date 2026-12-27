@@ -79,8 +79,8 @@
       "Pipe Creek": 16.0,
       "Huron River": 95.0,
       "Vermilion River": 120.0,
-      "West Branch Black River": 80.0,
-      "East Branch Black River": 65.0,
+      "West Branch Black River": 20.0,
+      "East Branch Black River": 26.0,
       "West Branch Rocky River": 55.0,
       "East Branch Rocky River": 85.0,
       "Cuyahoga River": 100.0
@@ -94,12 +94,36 @@
     "subways": [],
     "gradeSeparatedRoadsOnly": true,
     "mappedRiverBridges": true,
-    "trackSpacingM": 4.2
+    "trackSpacingM": 4.2,
+    "aprons": [
+      [130030.5, 129999, 16, -5.4, 16, 29],
+      [130030.5, 130078, 30, -5.7, 23, 38],
+      [130945, 130942, 76, -2.2, 17, 43],
+      [130945, 130946, -20, -5.7, 7, 22],
+      [130945, 130955, 26, -5.2, 16, 45],
+      [130945, 131023, 31, -5.2, 32, 56],
+      [130945, 131078, 30, -5, 29, 45],
+      [131609.5, 131590, 90, -7.8, 20, 44],
+      [131609.5, 131592, -105, -8.9, 12, 29],
+      [131609.5, 131666, 51, -6.8, 15, 37]
+    ],
+    "approachGrades": [
+      [163514, 36, 64, 163426, -650, 0, 163435, -550, 6, 163441, -505, 8.4, 163475, -340, 8.7, 163489, -228, 9.3, 163490, -180, 9.3, 163492, -164, -1.5, 163493, -145, -1.5],
+      [163514, 34, 54, 163501, 146, -0.4, 163503, 180, -0.4, 163515, 215, 5.5, 163523, 233, 5.5, 163533, 290, 3.7, 163592, 390, 1.5, 163660, 480, 0]
+    ],
+    "columnBents": [[85960, 86036]]
   },
   "roads": {
     "fromM": 2000,
     "toM": 170021,
     "widths": "mapped",
+    "bridgeApproaches": [["Cleveland Road West", 82330, 82490], ["West Bridge Street", 129991, 130012.5]],
+    "bridgeFillSides": [["Northwest Freeway", 165, 220]],
+    "splitMedian": {
+      "name": "Northwest Freeway",
+      "bounds": [-81.791, 41.464, -81.777, 41.472],
+      "medianM": 3.5
+    },
     "tracksM": 150,
     "skipDriveways": true,
     "reachM": [[0, 500], [170021, 500]]

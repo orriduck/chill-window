@@ -34,9 +34,19 @@ Rail elevation starts at Toledo with `startLiftM: 176.9089` (putting Toledo rail
 The [24 USGS 3DEP 1 m GeoTIFF tiles](../../../tools/station-refs/3dep/toledo-cleveland.txt) provide bare-earth LiDAR (NAD83 UTM 17N, NAVD88 metres) across all 22 10-km cells of the 172.0 km northern Ohio corridor.
 Along the open line, `legcrossings.py` resolves 219 road/rail/water crossings and bridges (`gradeSeparatedRoadsOnly: true`, `mappedRiverBridges: true`) including East Broadway, I-280, SR 2, I-80/I-90 Ohio Turnpike, I-480, I-71, I-90 Northwest Freeway, Cleveland Memorial Shoreway (US 6 / SR 2), and every mapped river/creek crossing, with flat aprons at every real US MUTCD level crossing (0 `thing-in-train`, 0 `land-over-rail`).
 Generic rail bridge piers/girders (`legCrossings.ts`) are suppressed wherever a dedicated Blender 5.3 rail-bridge landmark GLB spans the crossing (`skipLineBridge`), preventing doubled piers.
-`legroads.py` exports 6,995 road ribbons (918 km, 87 KB gzip) with OSM `lanes`/`width`/`surface`, `skipDriveways: true`, `BRIDGE=128` grade-separated highway overpasses, and 206 real OSM level crossings.
+`legroads.py` exports 7,005 road ribbons (about 908 km in the line frame, 88 KB gzip) with OSM `lanes`/`width`/`surface`, `skipDriveways: true`, `BRIDGE=128` grade-separated highway overpasses, and 206 real OSM level crossings.
 `legtowns.py` exports 13,679 building footprints (80.0 KB gzip) with OSM `buildingTags` (`flags` roof/kind/material metadata) plus river ribbons for Maumee River, Crane Creek, Toussaint Creek, Portage River, Mills Creek, Pipe Creek, Huron River, Vermilion River, West/East Branch Black River, West/East Branch Rocky River, and Cuyahoga River.
 `legscape.py` exports 1,689 cross-sections (46.2 KB gzip, lazy-loaded) with Lake Erie & Sandusky Bay water plane (`levelM: 173.8`, `overStopM: −6.3`, km 1.6 to 170.4).
+
+### Huron, Elyria and I-90
+
+Checked 2026-12-27 against [Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer), the Ohio OSM extract above and the 1 m USGS bare-earth grid. The imagery was used for visual comparison only. The positions below use the survey profile in UTM 17N.
+
+- At [Huron](https://www.openstreetmap.org/#map=18/41.423157/-82.639474), the continuous two-lane US 6 crosses a short stream. Carry the approaches over the coarse lake cells. At [SR 2](https://www.openstreetmap.org/#map=18/41.406026/-82.603263), use pairs of columns with a cap at the skew crossings. The column section and cap dimensions are estimates.
+- At [West Bridge Street](https://www.openstreetmap.org/#map=18/41.370553/-82.117444) and [East Bridge Street](https://www.openstreetmap.org/#map=18/41.369633/-82.097873), approximate the channels as 20 and 26 m wide. The bare-earth transects put the banks roughly 5–8 m below the local rail profile. The Washington Avenue junction with Depot Street is about 5 m below it. Use bank grades where road decks meet underpass approaches, with limited shoreline variation in these cuts.
+- On [I-90](https://www.openstreetmap.org/#map=18/41.467380/-81.783774), the inner eastbound branch has `lanes:forward=2`. Keep it clear of the opposing four-lane deck. The 3.5 m design allowance for the median includes rounding and parapet clearance. Approach profiles interpolate the two embankments sampled on either side of the lower streets. The transitions into the coarser terrain are estimated. The DEM does not measure the deck.
+
+For a windowed bake use `85960:85961,130025:130040,130942:130950,131600:131760,163490:163540` for crossings and `82325:82500,130001:130013,130920:130970,131600:131685,163400:163720` for streets. Recompute the river ribbons with `legtowns.py` using the same water extract. Preserve the existing house bake.
 
 ## D. Station building, photo-backed signage, and dedicated Leg landmarks
 

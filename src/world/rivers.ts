@@ -8,6 +8,8 @@ import type { GreatBridge, MeasuredLine } from './measuredLine'
  * grass and the houses all ask here.
  */
 export interface River {
+  /** A surveyed bridge approach fixes the bank rather than leaving a procedural shoreline. */
+  surveyedBanks?: boolean
   halfM: number
   alpine: boolean
   /** Metres along the line from its first stop, metres to its right; downstream. */
@@ -87,7 +89,8 @@ function riversOf(line: RiverLine, toGame: (m: number) => number): LineRivers {
     const points = lengthen(Array.from({ length: v.length / 2 }, (_, k): [number, number] => [toGame(v[2 * k]), v[2 * k + 1]]))
     const { bridges, under } = lineBridges(line, halfM, points)
     passages.push(under)
-    return { halfM, alpine: line.alpine === true, points, bridges }
+    const surveyedBanks = bridges.some(b => line.crossings?.aprons?.some(([m]) => Math.abs(toGame(m) - b.past) < 1))
+    return { halfM, surveyedBanks, alpine: line.alpine === true, points, bridges }
   })
   const cells: LineRivers['cells'] = new Map()
   rivers.forEach((r, k) => {
@@ -142,7 +145,7 @@ export function shoreNoise(x: number, z: number): number {
 export function cutRiverBed(y: number, spot: RiverSpot, level: number, lateralM: number, x: number, z: number): number {
   const { halfM, alpine } = spot.river, share = riverBedShare(lateralM) * (spot.gorge ? 1 : ease((Math.abs(lateralM) - RIVER_CLEAR_M + 4) / 6))
   if (share <= 0) return y
-  const out = spot.out + shoreNoise(x, z) * Math.min(3.2, halfM * 0.3)
+  const out = spot.out + shoreNoise(x, z) * Math.min(spot.river.surveyedBanks ? 0.4 : 3.2, halfM * 0.3)
   let cut: number
   if (out <= 0) {
     const bar = alpine ? Math.max(0, Math.sin(x * 0.021 + z * 0.017) * Math.cos(z * 0.019 - x * 0.013) - 0.35) * 2.6 : 0

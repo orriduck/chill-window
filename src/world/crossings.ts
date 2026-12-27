@@ -23,6 +23,10 @@ export interface CrossingData {
   /** Places with room for a pier: metres along the line, then metres to the right of it. */
   piers?: readonly (readonly number[])[]
   legs?: readonly (readonly number[])[]
+  /** Crossing, flat half width, outer half width, then triples of past, right and relative elevation. */
+  approachGrades?: readonly (readonly number[])[]
+  /** Survey intervals with open column bents instead of solid pier walls. */
+  columnBents?: readonly (readonly number[])[]
   /** Bridges with tracks of a station beside the line, on or under them: metres along the line, then the sides (-1 left, 1 right). */
   yards?: readonly (readonly number[])[]
   /** Metres along the line and right of it, degrees from the line into the tunnel, half the width, index in `MOUTHS`. */
@@ -65,6 +69,8 @@ export interface Crossing {
   piers?: readonly number[]
   /** The same for a plain bridge over the tracks of a station. */
   legs?: readonly number[]
+  columnBent?: boolean
+  approachGrades?: { flat: number; radius: number; points: { past: number; lat: number; h: number }[] }[]
   /** Sides where other tracks of a station lie beside the line, on the same bridge or under it. */
   yard?: readonly number[]
   aprons?: { past: number; lat: number; h: number; flat: number; radius: number; mouth?: [number, number, number] }[]
@@ -108,6 +114,10 @@ export function decodeCrossings(d: CrossingData, toGame: (dataM: number) => numb
       reachM: kind === 'under' || kind === 'water' ? Math.min(DEEP_REACH_M, Math.max(REACH_M, halfM + VERGE_M - points[mid].h / BANK_GRADE)) : REACH_M
     })
   }
+  for (const [a, b] of d.columnBents ?? []) {
+    const start = toGame(a), end = toGame(b)
+    for (const c of out) if (c.kind === 'over' && c.points[c.mid].past >= start && c.points[c.mid].past <= end) c.columnBent = true
+  }
   const bridgeAt = (m: number) => out.find(c => c.kind === 'over' && Math.abs(c.points[c.mid].past - toGame(m)) < 1)
   for (const [start, end] of d.skewPierClearance ?? []) {
     for (const c of out) if (c.kind === 'under' && c.points[c.mid].past >= toGame(start) && c.points[c.mid].past <= toGame(end)) c.skewPierClearance = true
@@ -116,12 +126,24 @@ export function decodeCrossings(d: CrossingData, toGame: (dataM: number) => numb
     for (const c of out) if ((c.kind === 'under' || c.kind === 'level') && c.points[c.mid].past >= toGame(start) && c.points[c.mid].past <= toGame(end)) c.bridgeApproach = true
   }
   for (const [m, past, lat, h, flat, radius, x, z, width] of d.aprons ?? []) {
-    const c = bridgeAt(m)
-    if (!c) throw new Error(`Missing road junction bridge at ${m}`)
+    const c = bridgeAt(m) ?? out.find(o => (o.kind === 'under' || o.kind === 'water') && Math.abs(o.points[o.mid].past - toGame(m)) < 1)
+    if (!c) throw new Error(`Missing road junction crossing at ${m}`)
     c.aprons ??= []
     c.aprons.push({ past: toGame(past), lat, h, flat, radius, mouth: width ? [toGame(x), z, width] : undefined })
     c.from = Math.min(c.from, toGame(past) - radius)
     c.to = Math.max(c.to, toGame(past) + radius)
+  }
+  for (const [m, flat, radius, ...v] of d.approachGrades ?? []) {
+    const c = bridgeAt(m)
+    if (!c || v.length < 6 || v.length % 3 || radius <= flat) throw new Error(`Invalid approach grade at ${m}`)
+    const points = Array.from({ length: v.length / 3 }, (_, i) => ({ past: toGame(v[i * 3]), lat: v[i * 3 + 1], h: v[i * 3 + 2] }))
+    if (points.some((p, i) => i > 0 && p.lat <= points[i - 1].lat)) throw new Error(`Unordered approach profile at ${m}`)
+    c.approachGrades ??= []
+    c.approachGrades.push({ flat, radius, points })
+    for (const p of points) {
+      c.from = Math.min(c.from, p.past - radius)
+      c.to = Math.max(c.to, p.past + radius)
+    }
   }
   for (const [m, end, depth] of d.entrances ?? []) {
     const c = bridgeAt(m)
@@ -275,6 +297,18 @@ export function applyCrossingsList(y: number, past: number, lat: number, railY: 
     const distance = Math.hypot(past - a.past, lat - a.lat)
     if (distance < a.radius) result += (railY + a.h - result) * ease((a.radius - distance) / (a.radius - a.flat))
   }
+  // The road beyond a bridge can remain several metres above the coarse terrain.
+  // Use the surveyed transverse profile only between its abutment and the end of the fill.
+  if (!inBed) for (const c of list) if (c.approachGrades) for (const { points, flat, radius } of c.approachGrades) {
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i]
+      if (lat < a.lat || lat > b.lat) continue
+      const t = (lat - a.lat) / (b.lat - a.lat)
+      const distance = Math.abs(past - (a.past + t * (b.past - a.past)))
+      if (distance < radius) result += (railY + a.h + t * (b.h - a.h) - result) * ease((radius - distance) / (radius - flat))
+      break
+    }
+  }
   return result
 }
 
@@ -306,7 +340,7 @@ export function registerPortlandCrossings(leg: PortlandCrossingLeg, data: Crossi
   if (existing) return existing.list
   const list = decodeCrossings(data, toGame)
   for (const [past, a, b] of data.wideSpans ?? []) {
-    const middle = toGame(past), c = list.find((o) => o.kind === 'under' && Math.abs(o.points[o.mid].past - middle) < 0.5)
+    const middle = toGame(past), c = list.find((o) => (o.kind === 'under' || o.kind === 'water') && Math.abs(o.points[o.mid].past - middle) < 0.5)
     if (!c) continue
     const start = toGame(a), end = toGame(b)
     c.span = [start - c.points[c.mid].past, end - c.points[c.mid].past]
