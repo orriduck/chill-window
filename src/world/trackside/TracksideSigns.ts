@@ -3,6 +3,7 @@ import { borderCrossingsInRange } from '../borderCrossing'
 import { GLOBAL_LOOP_LENGTH_M, SCENERY_LOOP_M, countryAtS, getNearestStationAtDistance, sceneryMarks } from '../GlobalRailNetwork'
 import { clearOfTracks } from '../stations/stationKits'
 import type { SplineSample } from '../WorldSpline'
+import { borderParapetAt } from './BorderCrossingStructures'
 import { familyHasDistantSignal, signalFamilyForCountry, type SignalFamily } from './signalStyles'
 
 export type SignKind = 'distance' | 'speed' | 'power-off' | 'power-on'
@@ -316,7 +317,7 @@ export class TracksideSigns {
     mesh.setColorAt(i, this.col.set(c))
   }
 
-  private setBaseFrame(s: number, smp: SplineSample, track: 1 | 2, latM: number, track2LatM: number): boolean {
+  private setBaseFrame(s: number, smp: SplineSample, track: 1 | 2, latM: number, track2LatM: number, upM = -0.3): boolean {
     const dir = track === 1 ? 1 : -1
     const lat = clearOfTracks(s, track === 1 ? -latM : track2LatM + latM)
     if (lat === null) return false
@@ -324,7 +325,7 @@ export class TracksideSigns {
     this.side.set(smp.flatRight.x, 0, smp.flatRight.z).multiplyScalar(lat < 0 ? -1 : 1)
     this.base
       .makeBasis(this.side, this.up, this.fwd)
-      .setPosition(smp.pos.x + smp.flatRight.x * lat, smp.pos.y - 0.3, smp.pos.z + smp.flatRight.z * lat)
+      .setPosition(smp.pos.x + smp.flatRight.x * lat, smp.pos.y + upM, smp.pos.z + smp.flatRight.z * lat)
     return true
   }
 
@@ -348,7 +349,8 @@ export class TracksideSigns {
             : site.kind === 'speed'
               ? SPEED_LOOK[site.family]
               : DISTANCE_LOOK[site.family]
-      if (!this.setBaseFrame(site.s, smp, site.track, SIGN_LAT_M, ctx.track2LateralM(site.s))) continue
+      const mount = isPowerBoard ? borderParapetAt(site.s) : null
+      if (!this.setBaseFrame(site.s, smp, site.track, mount?.lateralM ?? SIGN_LAT_M, ctx.track2LateralM(site.s), mount?.upM)) continue
 
       const plateY = look.postH - look.plateH * 0.5
       const rotZ = look.diamond ? Math.PI * 0.25 : 0
