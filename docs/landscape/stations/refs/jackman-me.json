@@ -1,0 +1,40 @@
+{
+  "id": "jackman-me",
+  "name": "Jackman",
+  "country": "USA",
+  "generated": "2026-12-27",
+  "sourceStatus": {
+    "commons": { "status": "ok", "count": 4 },
+    "wikidata": { "status": "ok", "count": 1 }
+  },
+  "references": [
+    {
+      "source": "commons",
+      "title": "File:Jackman, Maine - panoramio.jpg",
+      "url": "https://commons.wikimedia.org/wiki/File:Jackman,_Maine_-_panoramio.jpg",
+      "kind": "area",
+      "note": "Jackman, Maine town and northern Appalachian timber backdrop beside US 201 and Wood Pond."
+    },
+    {
+      "source": "commons",
+      "title": "File:Jackman Maine.JPG",
+      "url": "https://commons.wikimedia.org/wiki/File:Jackman_Maine.JPG",
+      "kind": "street",
+      "note": "Main Street (US 201) northern Maine village vernacular architecture in Jackman."
+    },
+    {
+      "source": "commons",
+      "title": "File:JackmanME AtteanPond.jpg",
+      "url": "https://commons.wikimedia.org/wiki/File:JackmanME_AtteanPond.jpg",
+      "kind": "skyline",
+      "note": "Appalachian spruce-fir ridges and pond shoreline immediately west of Jackman along the Moosehead Subdivision."
+    },
+    {
+      "source": "commons",
+      "title": "Category:Moosehead Subdivision",
+      "url": "https://commons.wikimedia.org/wiki/Category:Moosehead_Subdivision",
+      "kind": "rail",
+      "note": "Active Canadian Pacific / Central Maine & Quebec Moosehead Subdivision passing through Jackman, ME (historic 1910 CPR Jackman Station)."
+    }
+  ]
+}

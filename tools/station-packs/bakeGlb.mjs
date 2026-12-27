@@ -418,6 +418,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     : id === 'albany-rensselaer' ? { thresh: -6.5, level: -8.35, rMin: 2_800 }
     : id === 'syracuse' ? { thresh: -3.5, level: -5.84, rMin: 1_200 }
     : id === 'rochester' ? { thresh: 1.5, level: -1.65, rMin: 2_800, keepLower: true }
+    : id === 'jackman-me' ? { thresh: 15, level: -17.0, rMin: 1_200, keepLower: true }
     : null
   if (lakeClamp) placer.waterLevel = (w) => {
     const rMin = Math.hypot(w.a0 > 0 ? w.a0 : w.a1 < 0 ? w.a1 : 0, w.l0 > 0 ? w.l0 : w.l1 < 0 ? w.l1 : 0)

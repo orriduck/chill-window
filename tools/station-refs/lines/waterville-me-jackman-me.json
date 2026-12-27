@@ -1,0 +1,100 @@
+{
+  "from": "waterville-me",
+  "to": "jackman-me",
+  "legM": 151000,
+  "epsg": 32619,
+  "heightDatum": "AWS Terrain Tiles, relative relief only",
+  "railCredit": "© OpenStreetMap contributors (ODbL), relief estimated from AWS Terrain Tiles",
+  "openSide": 0,
+  "leadM": 0,
+  "trace": {
+    "stop": "waterville-me",
+    "source": "terrarium",
+    "maxGrade": 20,
+    "via": [
+      [44.630421, -69.58708],
+      [44.68, -69.6285],
+      [44.76, -69.712],
+      [44.86, -69.805],
+      [44.95, -69.861],
+      [45.06, -69.884],
+      [45.18, -69.983],
+      [45.35, -69.986],
+      [45.495, -70.062],
+      [45.61154, -70.05798],
+      [45.62507, -70.246487]
+    ]
+  },
+  "profile": {
+    "lazy": true,
+    "secondDifferences": true,
+    "path": "OpenStreetMap Waterville Subdivision, Hinckley Branch, Kennebec River Valley, Appalachian Pass Bore & Moosehead Subdivision (Waterville to Jackman via Skowhegan, Solon, Bingham, The Forks, Coburn Mountain Pass & Long Pond)",
+    "reachM": 151000,
+    "kitCoverM": 0,
+    "kitEndCoverM": 800,
+    "sharedM": 0,
+    "partM": 0,
+    "lowM": 0,
+    "sigmaM": 250
+  },
+  "arrive": {
+    "surveyM": 151000,
+    "fitM": [15000, 136000],
+    "easeOutM": 15000
+  },
+  "scape": {
+    "lazy": true,
+    "fromM": 250,
+    "toM": 149800,
+    "box": [399340, 4930889, 457198, 5057656],
+    "stepM": 100
+  },
+  "valleys": [
+    { "midM": 130230, "halfSpanM": 140, "depthM": 14, "sideM": 35 }
+  ],
+  "towns": {
+    "fromM": 2000,
+    "toM": 149000,
+    "farLeftM": 850,
+    "farRightM": 850,
+    "buildingTags": true,
+    "looks": [[0, "new_england"]],
+    "riversFromM": 1800,
+    "riversToM": 149000,
+    "rivers": {
+      "Kennebec River": 65.0,
+      "Carrabassett River": 24.0,
+      "Dead River": 32.0,
+      "Moose River": 28.0,
+      "Messalonskee Stream": 14.0,
+      "Wesserunsett Stream": 12.0,
+      "Austin Stream": 10.0,
+      "Parlin Stream": 12.0
+    }
+  },
+  "crossings": {
+    "source": "terrarium",
+    "groundCredit": "AWS Terrain Tiles, relative relief only",
+    "over": [[2000, 65000], [86000, 92000], [102500, 108200], [128000, 149000]],
+    "inferredLevelRanges": [[2000, 28160], [28480, 108500], [128000, 149000]],
+    "under": [[2000, 65000], [86000, 92000], [102500, 108200], [128000, 149000]],
+    "underM": { "street": 4.8, "lane": 4.2, "path": 3.0, "water": 3.5 },
+    "subways": [],
+    "gradeSeparatedRoadsOnly": true,
+    "mappedRiverBridges": true,
+    "trimLevelBridges": true,
+    "trackSpacingM": 4.2
+  },
+  "roads": {
+    "fromM": 2000,
+    "toM": 149000,
+    "widths": "mapped",
+    "skipDriveways": true,
+    "skipDeadEndService": true,
+    "excludeBoxes": [
+      [28160, 28480, -25, 25],
+      [108820, 109600, -140, -10]
+    ],
+    "reachM": [[0, 500], [149000, 500]]
+  }
+}

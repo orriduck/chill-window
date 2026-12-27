@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "id": "jackman-me",
+  "name": "Jackman",
+  "tier": "tier2-regional",
+  "layout": "through",
+  "routeStationNumber": 168,
+  "travelBearingDeg": 253.9,
+  "platformSideInGame": -1,
+  "terminusEndZM": null,
+  "realTrackCount": 2,
+  "realPlatformCount": 1,
+  "gameYardTrackCount": 2,
+  "gameYardPlatformCount": 1,
+  "platformSurface": "asphalt",
+  "safetyLineStyle": "amtrak-yellow-tactile",
+  "platformHeightRealM": 0.25,
+  "platformTopGameM": 0.96,
+  "heroBoundsLocal": {
+    "alongMinM": -115,
+    "alongMaxM": 115,
+    "leftMinM": -24.5,
+    "leftMaxM": -1.68
+  },
+  "excludeBoxes": [
+    {
+      "name": "jackman_headhouse",
+      "alongMin": -19.0,
+      "alongMaxM": 19.0,
+      "alongMax": 19.0,
+      "leftMin": -24.5,
+      "leftMax": -10.5
+    },
+    {
+      "name": "platform0",
+      "alongMin": -115.0,
+      "alongMax": 115.0,
+      "leftMin": -7.12,
+      "leftMax": -1.65
+    }
+  ],
+  "headhouse": {
+    "osmId": "way/118456720",
+    "architect": "Canadian Pacific / Moosehead Subdivision Northern Maine Timber Halt Depot",
+    "inceptionYear": 1889,
+    "style": "Historic northern Maine Appalachian timber-and-granite halt station beside the Moosehead Subdivision passing siding in Jackman, Maine: hammered Maine granite foundation plinth plunging -2.4 m, weathered cedar clapboard & dark timber-framed passenger house with projecting telegrapher bay window, steep Monson-slate gable roof with deep snow-shedding bracketed eaves and granite chimney, timber-and-iron platform shelter canopy along island Platform 0, slatted wood benches, warm lanterns, and Amtrak Downeaster / North Woods Jackman, ME signage",
+    "plinthDepthM": -2.4,
+    "eaveM": 4.45,
+    "roofTopM": 7.65
+  },
+  "signageAndFurniture": {
+    "operator": "Amtrak Downeaster",
+    "signPhotoRef": "https://commons.wikimedia.org/wiki/File:Jackman,_Maine_-_panoramio.jpg",
+    "signStyle": "amtrak-downeaster",
+    "trackLabels": [
+      "Track 1",
+      "Track 2"
+    ],
+    "verified": "photo"
+  }
+}

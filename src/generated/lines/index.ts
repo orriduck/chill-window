@@ -447,6 +447,26 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     landmarks: () => import('./toledo-cleveland/landmarks').then((m) => m.LANDMARKS)
   },
   {
+    id: 'waterville-me-jackman-me',
+    from: 'waterville-me',
+    to: 'jackman-me',
+    openSide: 0,
+    leadM: 0,
+    legM: 151000,
+    loadProfile: () => import('./waterville-me-jackman-me/profile').then((m) => ({ sharedM: 0, partM: 0, lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    loadBends: () => import('./waterville-me-jackman-me/bends').then((m) => ({ stepM: m.STEP_M, values: m.BENDS })),
+    arrive: { surveyM: 151000, fitM: [15000,136000], easeOutM: 15000 },
+    scapeToM: 149750,
+    loadScape: () => import('./waterville-me-jackman-me/scape').then((m) => ({ ...m.SCAPE, lakes: [] })),
+    loadCrossings: () => import('./waterville-me-jackman-me/crossings').then((m) => m.CROSSINGS),
+    loadRivers: () => import('./waterville-me-jackman-me/rivers').then((m) => m.RIVERS),
+    towns: () => import('./waterville-me-jackman-me/towns').then((m) => m.TOWNS),
+    looks: [[0,"new_england"]],
+    roads: () => import('./waterville-me-jackman-me/roads').then((m) => m.ROADS),
+    landmarks: () => import('./waterville-me-jackman-me/landmarks').then((m) => m.LANDMARKS),
+    valleys: [{"midM":130230,"halfSpanM":140,"depthM":14,"sideM":35}]
+  },
+  {
     id: 'zurich-sargans',
     from: 'zurich-hb',
     to: 'sargans',

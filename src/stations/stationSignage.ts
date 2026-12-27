@@ -370,6 +370,17 @@ export const OPEN_STATION_SIGNAGE: Readonly<Record<string, StationSignageConfig>
     photoRef: 'https://commons.wikimedia.org/wiki/File:Maine_Central_S1_958_at_Waterville,_ME_yards_on_February_7,_1970_(25948409644).jpg',
     verified: 'photo',
     note: 'Amtrak Downeaster marine navy nameplate with red/white accent bar paired with the College Avenue Maine Central red-brick station site beside Waterville Yard.'
+  },
+  'jackman-me': {
+    id: 'jackman-me',
+    style: 'amtrak-downeaster',
+    primary: 'Jackman, ME',
+    secondary: 'MOOSEHEAD SUBDIVISION · NORTH WOODS HALT',
+    trackTag: 'TRACK 1 / 2',
+    wayfinding: '→ MAIN STREET (US 201) / MOOSE RIVER',
+    photoRef: 'https://commons.wikimedia.org/wiki/File:Jackman,_Maine_-_panoramio.jpg',
+    verified: 'photo',
+    note: 'Amtrak Downeaster marine navy nameplate paired with the 1910 Canadian Pacific / Moosehead Subdivision northern Maine timber-and-granite halt station beside US 201 and Wood Pond.'
   }
 }
 

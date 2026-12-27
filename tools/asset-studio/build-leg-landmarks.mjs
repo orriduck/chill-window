@@ -171,6 +171,23 @@ const LEGS = {
       'ticonic-kennebec-waterville-bridge',
     ],
   },
+  'waterville-me-jackman-me': {
+    script: 'tools/asset-studio/blender/landmarks/waterville_me_jackman_me_landmarks.py',
+    names: [
+      'shawmut-kennebec-bridge',
+      'skowhegan-lumber-mill',
+      'madison-kennebec-mill-bridge',
+      'solon-slate-granite-quarry',
+      'bingham-logging-yard',
+      'wyman-dam-hydro-powerhouse',
+      'the-forks-kennebec-trestle',
+      'appalachian-pass-south-portal',
+      'appalachian-pass-north-portal',
+      'appalachian-pass-snow-shed',
+      'moose-river-appalachian-viaduct',
+      'jackman-logging-camp-cabins',
+    ],
+  },
   'penn-new-haven': {
     script: 'tools/asset-studio/blender/landmarks/penn_new_haven_landmarks.py',
     names: [
