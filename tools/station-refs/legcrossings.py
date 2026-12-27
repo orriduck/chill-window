@@ -1,10 +1,10 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["numpy==2.5.5", "rasterio==1.5.2"]
+# dependencies = ["numpy==2.5.5", "pyproj==3.8.0", "rasterio==1.5.2"]
 # ///
 """Streets, paths and streams that cross an open line, with their surveyed heights.
 
-usage: uv run tools/station-refs/legcrossings.py LINE PROFILE.json.gz ROADS.geojsonl WATER.geojsonl
+usage: uv run tools/station-refs/legcrossings.py LINE PROFILE.json.gz ROADS.geojsonl WATER.geojsonl [FROM:TO,...]
 
 LINE, PROFILE and ROADS are those of legroads.py. WATER holds the streams of the same extract:
   osmium tags-filter leg.osm.pbf w/waterway=river,stream,canal -o water.osm.pbf
@@ -24,7 +24,7 @@ from collections import defaultdict
 
 import numpy as np
 
-from legroads import CLASSES, MARKED_CLASS, WIDTH_M, keep_apart, key, number, width_of
+from legroads import CLASSES, MARKED_CLASS, WIDTH_M, highway_of, keep_apart, key, number, width_of
 from line import ROOT, load_line, map_coordinates, output
 
 OVER, UNDER, LEVEL, WATER = 0, 1, 2, 3
@@ -155,7 +155,7 @@ def trace(line, roads, water):
                 level_pts.append(q)
     level_pts = np.array(level_pts) if level_pts else np.empty((0, 2))
     for tags, ll in read(roads):
-        kind = tags.get("highway")
+        kind = highway_of(tags, cfg.get("gradeSeparatedRoadsOnly"))
         if kind not in CLASSES and kind not in PATHS or tags.get("area") == "yes":
             continue
         p = np.column_stack(to_map(ll[:, 0], ll[:, 1]))
@@ -510,6 +510,12 @@ def shape(line, c, ground, kits):
     side, off, last = at[:, 1], np.abs(at[:, 1]), len(p) - 1
     run = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
     outside = (side < DECK_LEFT_M) | (side > DECK_RIGHT_M)
+    if kind == OVER and not c["way"]["path"] and line.cfg["crossings"].get("gradeSeparatedRoadsOnly"):
+        # The visible land interpolates to its first full bank rows at -18/+22 m.
+        # A centreline just outside the rail bed still leaves the whole bridgehead
+        # on that sloping triangle. Keep the deck through both shoulders to the bank.
+        lateral_half = np.abs(np.gradient(at[:, 0], run)) * c["way"]["half"]
+        outside = (side + lateral_half < -18) | (side - lateral_half > 22)
     lo = hi = m
     tag = {OVER: "bridge", UNDER: "tunnel"}.get(kind)
     while lo > 0 and (not outside[lo] or tag and c["ways"][lo - 1][tag]):
@@ -940,7 +946,7 @@ def separate_over_layers(rows, line):
     return custom_legs
 
 
-def main(name, profile, roads, water):
+def main(name, profile, roads, water, windows=None):
     line = Line(name, profile)
     crossings, streets, nodes = trace(line, roads, water)
     tunnels = street_mouths(line, streets, nodes)
@@ -962,6 +968,17 @@ def main(name, profile, roads, water):
             if not any(c["low"]):
                 continue
         r = shape(line, c, ground, kits)
+        if r and c["kind"] == OVER:
+            for centre, end, depth in line.cfg["crossings"].get("entrances", []):
+                if abs(c["s"] - centre) < 1:
+                    # The mapped connector is an elevated passage to a building.
+                    # Carry the deck all the way to its door, with no earthen ramp.
+                    if not c["way"]["path"] or r["stairs"][end]:
+                        raise ValueError("Expected a footbridge without stairs")
+                    index = -1 if end else 0
+                    key = "hi" if end else "lo"
+                    r["pts"][index, 2] = r["pts"][r[key], 2]
+                    r[key] = len(r["pts"]) - 1 if end else 0
         label = f"{c['s']:7.0f} {'over under level water'.split()[c['kind']]:5} {c['way']['name'][:22]:22} class {c['way']['cls']:2}"
         if r is None:
             print(label, "insufficient clearance, not drawn")
@@ -972,6 +989,9 @@ def main(name, profile, roads, water):
     custom_legs = separate_over_layers(rows, line)
     first, raw, wide = encode(rows, line.cfg["leadM"])
     extra = f"  wideSpans: {json.dumps(wide)},\n" if wide else ""
+    for key in ("aprons", "entrances"):
+        if controls := line.cfg["crossings"].get(key):
+            extra += f"  {key}: {json.dumps(controls)},\n"
     credit = f'Rail and ground: {line.cfg["railCredit"]}'
     if "groundCredit" in line.cfg["crossings"]:
         credit = f'Rail: {line.cfg["railCredit"]}. Ground: {line.cfg["crossings"]["groundCredit"]}'
@@ -994,7 +1014,11 @@ export const CROSSINGS = {{
   mouths: {json.dumps([[round(s + line.cfg["leadM"]), round(side, 1), round(turn), round(half, 2), kind] for s, side, turn, half, kind in sorted(mouths)], separators=(",", ":"))}
 }} as const
 """
-    output(name, "crossings").write_text(ts)
+    path = output(name, "crossings")
+    if windows:
+        from crossing_windows import merge_windows
+        ts = merge_windows(path.read_text(), ts, windows)
+    path.write_text(ts)
     print(len(rows), "crossings,", len(mouths), "mouths,", len(ts), "bytes,", len(gzip.compress(ts.encode())), "gzip")
 
 

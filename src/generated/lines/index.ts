@@ -260,6 +260,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     legM: 116959,
     startLiftM: 6,
     loadProfile: () => import('./poughkeepsie-penn/profile').then((m) => ({ sharedM: 0, partM: 0, releaseM: [110000,116359], lowM: 0, cm: m.CM, tunnels: m.TUNNELS, bridges: m.BRIDGES })),
+    preferLine: [[107600,108630,-1200,-105,180]],
     scapeToM: 114960,
     loadScape: () => import('./poughkeepsie-penn/scape').then((m) => ({ ...m.SCAPE, lakes: [[2800,109000,-12.18]] })),
     loadCrossings: () => import('./poughkeepsie-penn/crossings').then((m) => m.CROSSINGS),
@@ -267,7 +268,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     loadRivers: () => import('./poughkeepsie-penn/rivers').then((m) => m.RIVERS),
     towns: () => import('./poughkeepsie-penn/towns').then((m) => m.TOWNS),
     looks: [[0,"new_england"],[92000,"nec_metro"]],
-    roads: () => import('./poughkeepsie-penn/roads').then((m) => m.ROADS),
+    roads: () => import('./poughkeepsie-penn/roads').then((m) => ({ ...m.ROADS, matchBridgeApproachesM: 12 })),
     landmarks: () => import('./poughkeepsie-penn/landmarks').then((m) => m.LANDMARKS)
   },
   {

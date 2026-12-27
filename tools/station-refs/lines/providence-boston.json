@@ -53,6 +53,11 @@
     }
   },
   "crossings": {
+    "aprons": [
+      [6743, 6764, -16, 7.8, 12, 60, 6759.5, -19, 4],
+      [59227, 59218, -27.5, 8.2, 15, 55, 59218, -27.5, 11],
+      [59227, 59220, 72, 4.6, 17, 58]
+    ],
     "source": "3dep",
     "groundCredit": "USGS 3DEP 1 m, NAVD88",
     "over": [
@@ -74,6 +79,8 @@
     "trackSpacingM": 4.2
   },
   "roads": {
+    "excludeBoxes": [[6770, 6776, -22, -15]],
+    "dividedWidths": {"Hyde Park Avenue": 8.5},
     "widths": "mapped",
     "tracksM": 160,
     "skipDriveways": true,

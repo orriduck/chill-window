@@ -3,7 +3,7 @@ import * as THREE from 'three/webgpu'
 import { SOUTH_S } from './boston/BostonDeparture'
 import { GLOBAL_LOOP_LENGTH_M, sceneryFloor } from './GlobalRailNetwork'
 import type { Leg } from './boston/portland/track'
-import { applyLegScape, isEarthCover, isFreeCover } from './legScape'
+import { applyLegScape, blendStationTerrain, isEarthCover, isFreeCover } from './legScape'
 import { applyCrossings } from './crossings'
 import { cutRiverBed, riverBedShare, riverSpot, type River } from './rivers'
 import { applyRegionPlainMacro } from './regions/RegionPlain'
@@ -358,8 +358,9 @@ export class UnifiedWorldSurface {
     }
     // Distances on the Portland branch overlap the measured line from Providence.
     if (this.spline.bostonDeparture) return applyStationKitFlatten(y, s, lateralM, trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
-    const land = applyStationKitFlatten(applyLegScape(y, s, lateralM, trackElev, wx, wz, tunnelFactor > 0 && isFreeCover(s) ? 0 : tunnelFactor, this.cache),
-      s, lateralM, trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
+    const line = applyLegScape(y, s, lateralM, trackElev, wx, wz, tunnelFactor > 0 && isFreeCover(s) ? 0 : tunnelFactor, this.cache)
+    const station = applyStationKitFlatten(line, s, lateralM, trackElev, wx, wz, this.getStopWorldPos(), lineFoot(proj))
+    const land = blendStationTerrain(station, line, s, lateralM)
     const river = this.dry ? null : riverSpot(s, lateralM)
     const wet = river ? cutRiverBed(land, river, this.riverY(river.river, river.i + river.t, river.baseS), lateralM, wx, wz) : land
     const ground = this.dry ? wet : applyCrossings(wet, s, lateralM, trackElev)

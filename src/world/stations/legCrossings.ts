@@ -491,8 +491,15 @@ function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], list: readonly
       }
       // Keep the merge mouth open where another same-level overbridge deck joins this edge (zero T-bone parapet wall),
       // while preserving the continuous outer parapet on the opposite side of a Y-junction.
-      const runs = (!isPath && i === 0)
-        ? filterRuns(w, (s) => !nearOtherOverDeck(c, list, s.x + s.uz * f * (out + 0.15), top(s), s.z - s.ux * f * (out + 0.15), at, 0.55))
+      const runs = (!isPath && (i === 0 || c.aprons))
+        ? filterRuns(w, (s) => {
+          const x = s.x + s.uz * f * (out + 0.15), z = s.z - s.ux * f * (out + 0.15)
+          for (const { mouth } of c.aprons ?? []) if (mouth) {
+            const p = at.world(mouth[0], mouth[1])
+            if (Math.hypot(p.x - at.anchor.x - x, p.z - at.anchor.z - z) < mouth[2]) return false
+          }
+          return !nearOtherOverDeck(c, list, x, top(s), z, at, 0.55)
+        })
         : [w]
       for (const seg of runs) {
         if (i === 0 && steelDeck) {
@@ -575,6 +582,19 @@ function buildDeck(acc: Acc, c: Crossing, all: readonly Sample[], list: readonly
     if (at.tunnelAt?.(x, z)) emitPortal(acc, { ...s, x, z, lx: s.uz, lz: -s.ux, halfL: edge[0].out, halfR: edge[1].out, left: y, right: y }, end ? 1 : -1, at.ground, at.anchor)
   }
   for (const [end, s] of [line[0], line[line.length - 1]].entries()) {
+    if (c.entrance?.end === end) {
+      // The last mapped footway segment reaches a gatehouse above the bank.
+      // Its short vestibule joins the adjacent building and supports the deck.
+      const dir = end ? 1 : -1, depth = c.entrance.depth, y = top(s)
+      const along = (d: number) => ({ ...s, x: s.x + dir * s.ux * d, z: s.z + dir * s.uz * d })
+      const centre = along(depth / 2), half = wide + 0.65
+      const foot = Math.min(...[s, along(depth)].flatMap(p => [ground(p, half), ground(p, -half)]))
+      boxOn(acc, centre, depth / 2 + 0.1, half, 0, foot - 0.6, y + 2.85, GRANITE, EDGE_STONE_CODE)
+      boxOn(acc, centre, depth / 2 + 0.32, half + 0.22, 0, y + 2.85, y + 3.1, CAP, EDGE_CONCRETE_CODE)
+      boxOn(acc, along(-0.13), 0.05, 1.1, 0, y, y + 2.35, STEEL, SURF_PLAIN)
+      for (const side of [-1, 1]) boxOn(acc, along(-0.2), 0.03, 0.43, side * 0.53, y + 1, y + 2.15, SOFFIT_STEEL, SURF_PLAIN)
+      continue
+    }
     if (!c.stairs[end]) {
       if (waterEnd[end]) continue
       if (s.lat > -ABUTMENT_CLEAR_M && s.lat < t2 + ABUTMENT_CLEAR_M) continue
@@ -850,6 +870,10 @@ const sameBridge = (a: Crossing, b: Crossing) => a.span !== null && b.span !== n
 /** Everything above the land where a street, path or stream crosses a measured line. `list` are all crossings of the line. */
 export function buildCrossing(acc: Acc, c: Crossing, list: readonly Crossing[], at: CrossingPlace): void {
   const line = sampleStreet(c, at)
+  if (c.aprons) for (const s of line) for (const a of c.aprons) {
+    const d = Math.hypot(s.past - a.past, s.lat - a.lat)
+    if (d < a.radius && s.lat * a.lat > 0) s.h += (a.h - s.h) * smoothstep(Math.min(1, (a.radius - d) / (a.radius - a.flat)))
+  }
   if (c.kind === 'over') holdDeckHeight(c, line)
   if (c.low) {
     paveStreet(acc, c, line.filter((s) => s.lat * c.low! > 9), list, at)

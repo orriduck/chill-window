@@ -40,7 +40,8 @@
   "openGround": {
     "source": "3dep",
     "fromM": 45200,
-    "toM": 46400,
+    "toM": 108435,
+    "windows": [[45200, 46400], [107960, 108435, 0, 65]],
     "stepM": 5,
     "offsets": [4, 8, 12, 18, 24, 32, 42, 52, 62, 75, 90, 115, 160, 220],
     "fillPits": false
@@ -51,6 +52,7 @@
     "toM": 115000,
     "box": [575000, 4505000, 608000, 4625000],
     "stepM": 80,
+    "preferLine": [[107600, 108630, -1200, -105, 180]],
     "lakes": [
       {
         "names": ["Hudson River"],
@@ -79,6 +81,7 @@
     }
   },
   "crossings": {
+    "entrances": [[69365, 1, 4.5]],
     "source": "3dep",
     "groundCredit": "USGS 3DEP 1 m, NAVD88",
     "over": [[2100, 108400]],
@@ -95,6 +98,7 @@
     "tracksM": 150,
     "skipDriveways": true,
     "skipDeadEndService": true,
-    "reachM": [[0, 260], [115000, 260]]
+    "matchBridgeApproachesM": 12,
+    "reachM": [[0, 260], [107550, 260], [107680, 460], [108180, 460], [108300, 260], [115000, 260]]
   }
 }

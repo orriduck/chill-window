@@ -39,6 +39,7 @@ export function linesIndex() {
     if (c.secondTrackUnder) row.push(`secondTrackUnder: ${JSON.stringify(c.secondTrackUnder)}`)
     if (c.trackside) row.push(`trackside: { fromM: ${c.trackside.fromM}, toM: ${c.trackside.toM} }`)
     if (has('scape')) {
+      if (c.scape.preferLine) row.push(`preferLine: ${JSON.stringify(c.scape.preferLine)}`)
       const lakes = JSON.stringify((c.scape.lakes ?? []).map((l) => [l.fromM, l.toM, l.overStopM]))
       // A lazy scape stays out of the first script: the game loads it before it builds the land.
       if (c.scape.lazy) row.push(`scapeToM: ${scapeEnd(id)}`, `loadScape: () => import('./${id}/scape').then((m) => ({ ...m.SCAPE, lakes: ${lakes} }))`)
@@ -55,7 +56,11 @@ export function linesIndex() {
     if (c.alpine) row.push('alpine: true')
     if (has('towns')) row.push(`towns: () => import('./${id}/towns').then((m) => m.TOWNS)`)
     if (c.towns?.looks) row.push(`looks: ${JSON.stringify(c.towns.looks)}`)
-    if (has('roads')) row.push(`roads: () => import('./${id}/roads').then((m) => m.ROADS)`)
+    if (has('roads')) {
+      const limit = c.roads?.matchBridgeApproachesM
+      const data = limit ? `({ ...m.ROADS, matchBridgeApproachesM: ${limit} })` : 'm.ROADS'
+      row.push(`roads: () => import('./${id}/roads').then((m) => ${data})`)
+    }
     if (has('landmarks')) row.push(`landmarks: () => import('./${id}/landmarks').then((m) => m.LANDMARKS)`)
     if (c.fieldFence === false) row.push('fieldFence: false')
     if (c.steepForest) row.push('steepForest: true')

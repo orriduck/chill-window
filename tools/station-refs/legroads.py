@@ -1,8 +1,8 @@
 """Real streets beside an open line, as rows of points in line coordinates.
 
-usage: legroads.py LINE PROFILE.json.gz ROADS.geojsonl
+usage: legroads.py LINE PROFILE.json.gz ROADS.geojsonl [FROM:TO,...]
 
-LINE and PROFILE are those of legscape.py; the result is src/generated/lines/<LINE>/roads.ts in the format of src/world/stations/legRoads.ts. ROADS holds the OSM streets and level crossings of the same extract:
+LINE and PROFILE are those of legscape.py; the result is src/generated/lines/<LINE>/roads.ts in the format of src/world/stations/legRoads.ts. Optional survey-distance windows preserve every road outside the reviewed area. ROADS holds the OSM streets and level crossings of the same extract:
   osmium tags-filter leg.osm.pbf w/highway n/railway=level_crossing -o roads.osm.pbf
   osmium export roads.osm.pbf --geometry-types=point,linestring -f geojsonseq -o ROADS.geojsonl
 The station kits draw their own streets within KIT_M of a stop, and the bridges over the line with KIT_APPROACH_M of street behind each end.
@@ -27,6 +27,16 @@ from line import ROOT, load_line, map_coordinates, output
 # Class of the station kits (ROAD_CODES in lib/kit.mjs). A ramp is a narrow street in one direction.
 CLASSES = {"motorway": 0, "trunk": 1, "primary": 2, "secondary": 3, "tertiary": 4, "unclassified": 5, "residential": 6, "living_street": 7, "pedestrian": 8, "service": 9,
            "motorway_link": 5, "trunk_link": 5, "primary_link": 5, "secondary_link": 5, "tertiary_link": 5}
+
+
+def highway_of(tags, keep_existing=False):
+    kind = tags.get("highway")
+    if keep_existing and kind == "construction" and (tags.get("bridge", "no") != "no" or tags.get("condition")):
+        # Existing roads closed for rehabilitation retain their physical surface.
+        return tags.get("construction")
+    return kind
+
+
 WIDTH_M = [16, 13, 11, 9.5, 8, 6.5, 6, 5, 6, 4]
 SERVICE, SERVICE_WITHIN_M, SERVICE_SKIP = 9, 260, {"parking_aisle", "drive-through"}
 DRIVEWAY_SKIP = {"driveway", "emergency_access", "parking"}
@@ -293,7 +303,7 @@ def drop_loose(rows, streets, first, last):
     return [r for k, r in enumerate(rows) if k not in gone], len(gone)
 
 
-def main(name, profile, roads):
+def main(name, profile, roads, windows=None):
     from legcrossings import held
 
     line, streets = load_line(name), held(name, meta=True)
@@ -337,7 +347,7 @@ def main(name, profile, roads):
             c = np.array(g["coordinates"], float)
             screens.append((np.column_stack(to_map(c[:, 0], c[:, 1])), number(tags.get("height", 0)) or WALL_HIGH_M))
             continue
-        cls, soft = CLASSES.get(tags.get("highway")), False
+        cls, soft = CLASSES.get(highway_of(tags, separated_motorway)), False
         track = tags.get("highway") == "track" and "tracksM" in cfg
         if track:
             cls, soft = track_of(tags)
@@ -361,6 +371,10 @@ def main(name, profile, roads):
         ways.append({"cls": cls, "track": track, "oneway": soft if cls == TRACK else tags.get("oneway") in ("yes", "1") or tags["highway"].startswith("motorway"),
                      "own": width_of(tags, cls, separated_motorway) if cfg.get("widths") == "mapped" else None, "bare": tags.get("lane_markings") == "no", "bridge": tags.get("bridge", "no") != "no", "tunnel": gallery or tags.get("tunnel", "no") != "no",
                      "high": tags["highway"].startswith(("motorway", "trunk")), "ll": c, "p": np.column_stack([x, y])})
+        ways[-1]["unsized"] = not tags.get("width") and not tags.get("lanes")
+        # Some MassGIS widths describe both carriageways on each one-way way.
+        if ways[-1]["oneway"] and tags.get("name") in cfg.get("dividedWidths", {}):
+            ways[-1]["own"] = cfg["dividedWidths"][tags["name"]]
 
         if ways[-1]["own"] and cls <= 1 and ways[-1]["oneway"]:
             ways[-1]["lanes"] = int(number(tags.get("lanes", 0))) or 2
@@ -375,6 +389,23 @@ def main(name, profile, roads):
         for i, c in enumerate(w["ll"]):
             arms[key(c)] += 1 if i in (0, len(w["ll"]) - 1) else 2
             widest[key(c)].append(w)
+    # A short unsized continuation carries the full viaduct width to the fork.
+    # Leave tagged widths and the individual branches beyond the fork alone.
+    bridge_forks = set()
+    if limit := cfg.get("matchBridgeApproachesM"):
+        for w in ways:
+            if not w["unsized"] or w["bridge"] or w["oneway"] or w["cls"] > MARKED_CLASS:
+                continue
+            if np.hypot(*np.diff(w["p"], axis=0).T).sum() > limit:
+                continue
+            for end in (0, -1):
+                at_end = key(w["ll"][end])
+                if arms[at_end] != 2 or arms[key(w["ll"][-1 - end])] < 3:
+                    continue
+                for span in widest[at_end]:
+                    if span["bridge"] and span["cls"] == w["cls"] and not span["oneway"] and span["own"]:
+                        w["own"] = span["own"]
+                        bridge_forks.add(key(w["ll"][-1 - end]))
     if cfg.get("skipDeadEndService"):
         ways = [w for w in ways if w["cls"] != SERVICE or (arms[key(w["ll"][0])] > 1 and arms[key(w["ll"][-1])] > 1)]
 
@@ -504,6 +535,10 @@ def main(name, profile, roads):
             if run[b - 1] - run[a] < (LINK_M if link and not scrap else MIN_M):
                 continue
             cuts = [a, *(i for i in range(a + 1, b - 1) if plain[i] != plain[i + 1 if plain[i] else i - 1]), b - 1]
+            # The inbound carriageway loses paint at the end of its way.
+            # The normal outgoing cuts above miss that final unpainted run.
+            if w["oneway"] and key(w["ll"][-1]) in bridge_forks and b == len(p):
+                cuts.extend(i for i in range(a + 1, b - 1) if plain[i] and not plain[i - 1])
             cuts = sorted(set(cuts))
             for i, j in zip(cuts, cuts[1:]):
                 part = np.arange(i, j + 1)
@@ -549,7 +584,11 @@ export const ROADS = {{
   levelM: {json.dumps(sorted(level), separators=(',', ':'))}{extra}
 }} as const
 """
-    output(name, "roads").write_text(ts)
+    path = output(name, "roads")
+    if windows:
+        from crossing_windows import merge_road_windows
+        ts = merge_road_windows(path.read_text(), ts, windows)
+    path.write_text(ts)
     print(len(parts), "rows,", round(km), "km,", len(ts) // 1024, "KB,", len(gzip.compress(ts.encode())) // 1024, "KB gzip;", len(approach) // 2, "bridges left to the kits; streets under the line at", sorted(under_past), "level crossings:", len(crossings), f"loose ends left out: {trimmed}, motorway tunnel mouths: {len(set(portals))}, noise walls: {len(walls)}, exit signs: {len(signs)}")
 
 

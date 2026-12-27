@@ -2,6 +2,8 @@
  * Ground beside a surveyed line (`trackside` of the terrain file, tools/station-refs/trackside.py). Distances along it are
  * metres past the fold of a reversing station, or metres along from the stop of a through station (negative on the arrival side).
  */
+export type GroundWindow = readonly [from: number, to: number, minRight?: number, maxRight?: number]
+
 export interface TracksideJson {
   startM: number
   stepM: number
@@ -11,6 +13,8 @@ export interface TracksideJson {
   openings?: readonly (readonly [number, number, number])[]
   /** Not measured: the yard of a through station that has data on both sides. */
   gap?: readonly [number, number]
+  /** Individually measured open-line windows; the rows between them have no survey. */
+  windows?: readonly GroundWindow[]
   /** Metres to full use of the measured ground at its start or at the gap, where the ground on both sides is level. */
   fadeM?: number
   /** Metres past the last offset over which the measured ground gives way. */
@@ -78,9 +82,9 @@ const GROUND_FADE_M = 200
 const GROUND_SIDE_FADE_M = 120
 
 /** The strip of an open line (`ground` of its data): the units grow with the distance from the line, and by `curve` with the height, so that a mountain side fits in a byte. */
-export function groundOfLine(g: { startM: number; stepM: number; offsets: readonly number[]; unitsM: readonly number[]; curve: number; h: string }): Trackside {
+export function groundOfLine(g: { startM: number; stepM: number; offsets: readonly number[]; unitsM: readonly number[]; curve: number; h: string; windows?: readonly GroundWindow[] }): Trackside {
   const codes = Int8Array.from(atob(g.h), (c) => c.charCodeAt(0)), n = g.offsets.length
-  return { startM: g.startM, stepM: g.stepM, offsets: [...g.offsets], unitM: 0.01, fadeM: GROUND_FADE_M, sideFadeM: GROUND_SIDE_FADE_M, h: Int16Array.from(codes, (v, i) => Math.round(v * (1 + Math.abs(v) / g.curve) * g.unitsM[i % n] * 100)), rows: codes.length / (2 * n) }
+  return { startM: g.startM, stepM: g.stepM, offsets: [...g.offsets], unitM: 0.01, fadeM: GROUND_FADE_M, sideFadeM: GROUND_SIDE_FADE_M, windows: g.windows, h: Int16Array.from(codes, (v, i) => Math.round(v * (1 + Math.abs(v) / g.curve) * g.unitsM[i % n] * 100)), rows: codes.length / (2 * n) }
 }
 
 /** Ground over the surveyed rail, `lateralM` to the right of the line. */
@@ -208,6 +212,7 @@ export function viaductTracks(t: TracksideJson, along: number): [number, number]
 /** Whether the ground is measured there, at least `marginM` before the end of a measured part. */
 export function hasTrackside(t: Trackside, pastFoldM: number, marginM = 0): boolean {
   if (pastFoldM < t.startM || pastFoldM > endOf(t) - marginM) return false
+  if (t.windows && !t.windows.some(([a, b]) => pastFoldM >= a && pastFoldM <= b - marginM)) return false
   return !t.gap || pastFoldM <= t.gap[0] - marginM || pastFoldM >= t.gap[1]
 }
 
@@ -216,9 +221,14 @@ export function tracksideShare(t: Trackside, pastFoldM: number, lateralM: number
   const lat = Math.abs(lateralM), far = t.offsets[t.offsets.length - 1]
   const ease = (x: number) => { const c = Math.min(1, Math.max(0, x)); return c * c * (3 - 2 * c) }
   if (!hasTrackside(t, pastFoldM)) return 0
-  const before = t.gap && pastFoldM <= t.gap[0], from = t.gap && !before ? t.gap[1] : t.startM, to = before ? t.gap![0] : endOf(t)
+  const window = t.windows?.find(([a, b]) => pastFoldM >= a && pastFoldM <= b)
+  const before = t.gap && pastFoldM <= t.gap[0], from = window?.[0] ?? (t.gap && !before ? t.gap[1] : t.startM), to = window?.[1] ?? (before ? t.gap![0] : endOf(t))
   const fadeIn = !before && t.fadeM ? t.fadeM : FADE_IN_M, fadeOut = before && t.fadeM ? t.fadeM : FADE_OUT_M
-  return ease((pastFoldM - from) / fadeIn) * ease((to - pastFoldM) / fadeOut) * (1 - ease((lat - far) / (t.sideFadeM ?? SIDE_FADE_M)))
+  const side = window?.[2] !== undefined && window[3] !== undefined
+    ? ease(Math.min(lateralM - window[2], window[3] - lateralM) / 20)
+    : 1 - ease((lat - far) / (t.sideFadeM ?? SIDE_FADE_M))
+  const fade = Math.min(fadeOut, (to - from) / 2)
+  return side * ease((pastFoldM - from) / fadeIn) * ease((to - pastFoldM) / (window ? fade : fadeOut))
 }
 
 /**

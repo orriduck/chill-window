@@ -1,6 +1,7 @@
 import type { CrossingData } from './crossings'
 import type { RoadData } from './stations/legRoads'
 import type { TownLookName } from './stations/townLooks'
+import type { GroundWindow } from './stations/trackside'
 
 /** Survey data of one open line, from `from` to `to` (tools/station-refs/lines/<id>.json). Distances count from the stop or the fold of `from`. */
 export interface MeasuredLine {
@@ -50,6 +51,8 @@ export interface MeasuredLine {
   secondTrackUnder?: readonly [number, number]
   /** Ground beside the line behind `from`. */
   trackside?: { fromM: number; toM: number }
+  /** Where the station's outer terrain disk misses the surveyed line. [from, to, minRight, maxRight, blend] in metres. */
+  preferLine?: readonly (readonly [number, number, number, number, number])[]
   scape?: {
     startM: number
     stepM: number
@@ -69,7 +72,7 @@ export interface MeasuredLine {
   /** Fills `crossings` (world/legScape.ts, loadScapes). */
   loadCrossings?: () => Promise<CrossingData>
   /** Measured ground beside the open line, in metres over the rail, out to the last offset (tools/station-refs/trackside.py, open). */
-  ground?: { startM: number; stepM: number; offsets: readonly number[]; unitsM: readonly number[]; curve: number; h: string }
+  ground?: { startM: number; stepM: number; offsets: readonly number[]; unitsM: readonly number[]; curve: number; h: string; windows?: readonly GroundWindow[] }
   /** Fills `ground` (world/legScape.ts, loadScapes). */
   loadGround?: () => Promise<NonNullable<MeasuredLine['ground']>>
   /** Rivers beside the line: [half width, along, right of the line, along, right, ...] in metres, downstream. */
