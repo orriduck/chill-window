@@ -22,7 +22,15 @@ Gilbert Bochenek’s [street elevation](https://commons.wikimedia.org/wiki/File:
 
 The kit retains the source survey. Thirteen approach ways are omitted from the rendered track, including four yard tracks that intersect the bank about 950 m before the stop. The outward curve ramps in over 100 m after the crossover. The elevated Autoroute Dufferin-Montmorency needs extra clearance over the curved terminal approach. The vertical allowances are game dimensions. The Pont de Québec roadway and truss are part of one model, with track laid by the track tool. The Boulevard Champlain, Henri-IV and Charest approaches leave room for parallel streets under their decks. Esri World Imagery was consulted for visual comparison only.
 
-The water crossing format stores half-width in quarter metres in a single byte. The St Lawrence is mapped at 430 m half-width, beyond that field’s 63.75 m limit. Where this saturated crossing falls on a span wider than the mapped channel, the river mesh uses the full channel geometry and a single level from the deck profile. At Pont de Québec the estimated water level is 47.8 m below the track. This is an approximation for scenery and does not model tides.
+The water crossing format stores half-width in quarter metres in a single byte. The St Lawrence is modelled at 360 m half-width, beyond that field’s 63.75 m limit. Where this saturated crossing falls on a span wider than the mapped channel, the river mesh uses the full channel geometry and a single level from the deck profile. At Pont de Québec the estimated water level is 47.8 m below the track. This is an approximation for scenery and does not model tides.
+
+### Approaches and forecourt
+
+The yard paving ends in the incoming frame. At the reversal the outgoing normal had swapped the two edges of the strip between 32 and 34 m, twisting it across the tracks. The shed columns outside the central island now reach below the yard surface.
+
+The entrance paving follows the oblique near edge of the mapped street. The ramp cheeks close down to the foundation, and the bollards stand behind the lowered curb. The Saint-Charles and Saint Lawrence polygons share a quay elevation at the railway truss. The station apron is 0.40 m below the rail. The water mesh starts 2 cm above it before the renderer lowers the water inside the quay.
+
+The channel width at Pont de Québec is an estimate from the two mapped banks and [Esri World Imagery](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer), checked visually on 2026-12-27. It leaves the riverside streets on land. The valley cut tapers laterally outside the truss. Local road grades ease the approaches at the waterfront, the ramp north of the bridge, Henri-IV and Charest. They interpolate relative heights from adjoining road surfaces and do not change the rail profile.
 
 ## Inputs and rebuild
 

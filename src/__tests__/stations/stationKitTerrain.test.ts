@@ -13,10 +13,31 @@ import {
   stationTerrainRadius,
   setStationKitTerrain
 } from '../../world/stations/stationKits'
+import { kitWater } from '../../world/stations/StationKitGeometry'
 import { loadScapes } from '../../world/legScape'
 
 describe('station kit terrain grid', () => {
   afterEach(() => setStationKitTerrain('zurich-hb', null))
+
+  it('keeps the approach to Jackman on the shore of Long Pond', async () => {
+    await loadScapes()
+    const water = kitWater(JSON.parse(readFileSync('public/stations/jackman-me.json', 'utf8')))
+    const stopS = getStationStopS(getStationIndexById('jackman-me'))
+    const spline = new WorldSpline(stopS)
+    const stop = spline.sampleLocal(stopS)
+    const forward = stop.tangent.clone().setY(0).normalize()
+    for (let m = 7_000; m <= 10_500; m += 10) {
+      const d = spline.sampleLocal(stopS - m).worldPos.clone().sub(stop.worldPos)
+      for (const side of [-6, 0, 6]) {
+        expect(water.contains(d.dot(forward), d.dot(stop.flatLeft) + side), `${m} m before the stop`).toBe(false)
+      }
+    }
+    // Cottage lots on the outside of the bend must stay on dry land.
+    for (const [a, l] of [[-8949, 1608], [-8799, 1693], [-8744, 1735], [-8700, 1740]]) {
+      expect(water.contains(a, l)).toBe(false)
+    }
+    expect(water.contains(-8664, 1400)).toBe(true)
+  }, 30_000)
 
   it('lays the grid away from the line and leaves the rail corridor and the far land alone', () => {
     const spline = new WorldSpline()

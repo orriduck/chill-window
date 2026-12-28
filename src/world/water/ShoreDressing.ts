@@ -229,9 +229,10 @@ export class ShoreDressing {
     const s0 = piece * PIECE_M, leg = legLineAt(s0, 1)
     if (!leg) return { stones: new Float32Array(), plants }
     const { line, past } = leg
-    // Along the Elkhart the road under the rail bridge can share a bank
-    // with the stream. Keep the whole plant clump clear of the pavement.
-    const roads = line.id === 'south-bend-toledo' ? crossingsOf(line.crossings).filter(c =>
+    // Boulevard Champlain and the road beside the Elkhart share river
+    // banks with the railway. Keep the whole clump off the carriageways.
+    const roadside = line.id === 'saint-georges-qc-quebec-city' || line.id === 'south-bend-toledo'
+    const roads = roadside ? crossingsOf(line.crossings).filter(c =>
       (c.kind === 'under' || c.kind === 'level') && c.to >= past - 10 && c.from <= past + PIECE_M + 10
     ) : []
     for (let s = s0; s < s0 + PIECE_M; s += ROW_M) {
