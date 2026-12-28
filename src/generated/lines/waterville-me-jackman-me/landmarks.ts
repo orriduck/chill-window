@@ -48,6 +48,14 @@ import hydroAlbedo from './landmarks/hydro_weathered_concrete_albedo.ktx2?url'
 import hydroNormal from './landmarks/hydro_weathered_concrete_normal.ktx2?url'
 import hydroRough from './landmarks/hydro_weathered_concrete_roughness.ktx2?url'
 
+import riprapAlbedo from './landmarks/long_pond_riprap_albedo.ktx2?url'
+import riprapNormal from './landmarks/long_pond_riprap_normal.ktx2?url'
+import riprapRough from './landmarks/long_pond_riprap_roughness.ktx2?url'
+
+import timberAlbedo from './landmarks/north_woods_timber_albedo.ktx2?url'
+import timberNormal from './landmarks/north_woods_timber_normal.ktx2?url'
+import timberRough from './landmarks/north_woods_timber_roughness.ktx2?url'
+
 const MAINE_PBR: NonNullable<LegLandmark['textures']> = {
   maine_granite_ashlar: { albedo: graniteAlbedo, normal: graniteNormal, roughness: graniteRough, repeat: [1, 1] },
   weathered_bridge_steel: { albedo: steelAlbedo, normal: steelNormal, roughness: steelRough, repeat: [1, 1] },
@@ -56,7 +64,9 @@ const MAINE_PBR: NonNullable<LegLandmark['textures']> = {
   slate_shingle_roof: { albedo: slateAlbedo, normal: slateNormal, roughness: slateRough, repeat: [1, 1] },
   granite_cliff_lichen: { albedo: cliffAlbedo, normal: cliffNormal, roughness: cliffRough, repeat: [1, 1] },
   kineo_red_mill_brick: { albedo: brickAlbedo, normal: brickNormal, roughness: brickRough, repeat: [1, 1] },
-  hydro_weathered_concrete: { albedo: hydroAlbedo, normal: hydroNormal, roughness: hydroRough, repeat: [1, 1] }
+  hydro_weathered_concrete: { albedo: hydroAlbedo, normal: hydroNormal, roughness: hydroRough, repeat: [1, 1] },
+  long_pond_riprap: { albedo: riprapAlbedo, normal: riprapNormal, roughness: riprapRough, repeat: [1, 1] },
+  north_woods_timber: { albedo: timberAlbedo, normal: timberNormal, roughness: timberRough, repeat: [1, 1] }
 }
 
 export const LANDMARKS: readonly LegLandmark[] = [
