@@ -29,7 +29,7 @@ function fixture() {
       seatLabel: 'Window · Forward', eyeAboveRail: 2.47, fov: 54, readout: 'At End · 0 m', carRailS: 19906, heading: 1, wanted: direction, tangent: [0, 0, 1] }
   })
   const record = { revision, sourceState: { revision, tree: 'b'.repeat(40), workingDiffSha256: 'c'.repeat(64), packIndexSha256: 'd'.repeat(64) }, sample, qualified: true, errors: [], located: { frame: 10 },
-    settled: { frame: 15, backend: 'WebGPU', legReady: true, chunksLoading: false, kits: [{ id: 'hub', state: 'ready', reveal: 1 }], towns: [{ pending: 0, jobs: 0, revealing: 0 }] }, frames }
+    settled: { scene: { ready: true }, frame: 15, backend: 'WebGPU', legReady: true, chunksLoading: false, kits: [{ id: 'hub', state: 'ready', reveal: 1 }], towns: [{ pending: 0, jobs: 0, revealing: 0 }] }, frames }
   const captures = importCaptures(plan, [record], root)
   return { root, inventory, sample, plan, record, captures }
 }

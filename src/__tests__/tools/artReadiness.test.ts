@@ -32,6 +32,22 @@ describe('submitted native world readiness', () => {
     p.forestStaleMountedKeys = []; p.forestStaleUnloadedKeys = [2, 80]
     expect(readinessProblems(f)).toContain('world-visible-forest-stale')
   })
+  it('accepts same-object freshly rebuilt tags separately from genuinely stale mounted keys', () => {
+    const f = frame(), p = f.submitted.worldReadyProof as typeof f.submitted.worldReadyProof & { forestFreshRebuiltTaggedKeys: number[]; forestStaleMountedKeys: number[]; forestStaleUnloadedKeys: number[] }
+    p.forestStale = 2; p.forestFreshRebuiltTaggedKeys = [2]; p.forestStaleMountedKeys = []; p.forestStaleUnloadedKeys = [80]
+    expect(readinessProblems(f)).toEqual([])
+    p.forestStaleMountedKeys = [2]
+    expect(readinessProblems(f)).toContain('world-stale-classification-conflict')
+    p.forestStaleMountedKeys = []; p.versions.forestBuiltUp = false
+    expect(readinessProblems(f)).toContain('world-version-mismatch')
+  })
+  it('uses processed native track versions instead of a historical neighbor-key flag', () => {
+    const f = frame(), p = f.submitted.worldReadyProof as typeof f.submitted.worldReadyProof & { realTrackVersion: number; registeredRealTrackVersion: number }
+    p.realTrackVersion = 7; p.registeredRealTrackVersion = 7; p.versions.nearTrack = false
+    expect(readinessProblems(f)).toEqual([])
+    p.registeredRealTrackVersion = 6
+    expect(readinessProblems(f)).toContain('world-real-track-version')
+  })
   it('rejects unscoped stale counts and missing native collections', () => {
     const f = frame(); f.submitted.worldReadyProof.forestStale = 1
     expect(readinessProblems(f)).toContain('world-stale-scope-unknown')
