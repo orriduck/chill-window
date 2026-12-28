@@ -77,3 +77,13 @@ The track-facing floor of each modelled steel bridge follows the grade. Post fee
 The I-95 approach follows the existing deck down to the bank. At Skowhegan, the coarse water grid covers the last stretch of Island Avenue before its mapped bridge, so the deck continues across that approach. Austin Drive follows the mapped street across the simulated railway near Austin Stream. The crossing type there is inferred.
 
 The road profiles beside Austin Stream, on Canada Road at km 77.47 and at Schoolhouse Brook Road use survey distance, right offset and estimated height relative to the running rail, all in metres. Each profile starts with the widths of the flat and blended sections measured from the street centre. These heights interpolate the existing ground and bridge approaches. There is no survey of pavement elevations.
+
+### Road continuity along the Kennebec
+
+The December 27 road review used the original OSM centre lines and [Esri aerial imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer). The roads are mapped. Their crossings of the simulated alignment are inferred. Height controls interpolate adjoining rail-relative relief and shoulders, without a pavement survey.
+
+Both Main Street carriageways near km 3 stay on the underpass profile until the inner shoulder clears the bank. Near Skowhegan, Railroad Street and French Street now reach the line at their mapped angles. The narrower exclusion keeps the stretch where French Street would run along the rails out of the road bake. On short approaches, the crossing mesh hands the road back to the ordinary street mesh ahead of the fork. Each control gives the street name, survey distance and maximum approach length in metres.
+
+The trunk crossing is limited to Commercial Street at km 28.899. At Mayfield Road the approach follows the bend onto the highway. The two highway surfaces still differ by about half a metre near km 66.197. On Coburn Avenue the three nearby crossings each stop before the next bend.
+
+The Pierce Hill and Wallingford road crossings use the adjoining relief. At km 90.229 the Main Street approaches use a 17% grade limit before quantisation. The approach ends before the US 201 junction so the side street and the highway share ground there.

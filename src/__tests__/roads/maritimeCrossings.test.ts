@@ -26,6 +26,19 @@ it('keeps the six Bingham residential streets across the line without a cliff at
   }
 })
 
+it('carries Pierce Hill and Wallingford roads across the rail gap between their mapped approaches', () => {
+  const roads = decodeCrossings(CROSSINGS)
+  for (const at of [69320, 108408]) {
+    const crossing = roads.find(c => c.kind === 'level' && Math.abs(c.points[c.mid].past - at) < 1)
+    expect(crossing, `missing crossing at ${at} m`).toBeDefined()
+    const { points, mid } = crossing!
+    expect(points[mid].h).toBe(0)
+    const ends = [points[0].lat, points.at(-1)!.lat]
+    expect(Math.min(...ends)).toBeLessThan(-11)
+    expect(Math.max(...ends)).toBeGreaterThan(14)
+  }
+})
+
 it('joins both Main Street approaches across the double track leaving Jackman', () => {
   const road = decodeCrossings(JACKMAN).find(c => c.kind === 'level' && Math.abs(c.points[c.mid].past - 452) < 2)
   expect(road?.cls).toBe(1)
