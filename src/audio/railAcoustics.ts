@@ -29,18 +29,45 @@ const ALPINE =        { body: 1,    sing: 1,    lowHz: 240, highHz: 760, q: 1,  
 const NORTH_AMERICA = { body: 1.08, sing: 0.92, lowHz: 210, highHz: 680, q: 1,   joint: 0.66, spacingM: 30 }
 const BRANCH =        { body: 1.14, sing: 0.87, lowHz: 190, highHz: 620, q: 0.9, joint: 1, spacingM: 24 }
 
+export interface HvacAuxProfile {
+  /** Interior cabin diffuser airflow gain multiplier (lower in quiet sleepers, higher in older express stock) */
+  cabinLevel: number
+  /** Warm low-mid supply-duct resonance center frequency (Hz) */
+  ductHz: number
+  /** Upper cabin slot-diffuser air shimmer center frequency (Hz) */
+  airHz: number
+  /** Relative gain of upper slot-diffuser air shimmer */
+  airTrim: number
+  /** Exterior roof compressor / auxiliary converter / HEP fundamental (Hz; paired with 2x harmonic) */
+  auxHz: number
+  /** Exterior roof compressor / auxiliary supply hum multiplier */
+  auxLevel: number
+  /** Exterior power-car forced-air traction cooling blower center frequency (Hz) */
+  blowerHz: number
+  /** Exterior forced-air cooling blower wash strength (prominent on Acela / CR220J / TGV power cars) */
+  blowerLevel: number
+}
+
 // See docs/TRACTION_AUDIO.md for the measured inputs and the limits of
 // the model. Speeds are voicing estimates, not OEM controller set points.
 // Each band starts at its own speed in pull and regen. In asynchronous
 // mode the carrier is independent of motor rotation (optionally swept).
 // Synchronous PWM locks it to an odd multiple of the stator frequency.
 type Band = readonly [pullKmh: number, brakeKmh: number, mode: 'async' | 'sync', hzOrPulses: number, rampHzPerKmh?: number]
-interface Drive {
+export interface Drive {
+  /** True when traction motors & gears sit under passenger coaches; false when concentrated in end power cars */
+  distributed: boolean
   electricalHzPerKmh: number
   meshHzPerKmh: number
-  level: number
+  /** Cabin traction transmission factor (higher on distributed EMUs, distant & muffled in unpowered trailers) */
+  cabinLevel: number
+  /** Open-air exterior traction transmission factor */
+  exteriorLevel: number
+  /** Pre-cabin traction low-pass cutoff (Hz): lower in unpowered trailers far from the power cars */
+  cabinCutoffHz: number
   asyncVoice?: 'lower' | 'double'
   bands: readonly Band[]
+  hvac: HvacAuxProfile
 }
 
 const axleHz = (diameterM: number) => 1 / (3.6 * Math.PI * diameterM)
@@ -49,52 +76,105 @@ const acela = axleHz(1.016) * 71 / 23 * 2
 
 export const DRIVES: Record<TrainModelId, Drive> = {
   'sbb-giruno-rabe501': {
-    electricalHzPerKmh: 6076 * 2 / (60 * 250), meshHzPerKmh: 7.6, level: 1, asyncVoice: 'double',
+    distributed: true,
+    electricalHzPerKmh: 6076 * 2 / (60 * 250),
+    meshHzPerKmh: 7.6,
+    cabinLevel: 0.25,
+    exteriorLevel: 0.62,
+    cabinCutoffHz: 980,
+    asyncVoice: 'double',
     bands: [[0, 0, 'async', 510], [42, 36, 'sync', 15], [60, 55, 'sync', 9],
-      [96, 84, 'sync', 5], [145, 130, 'sync', 1]]
+      [96, 84, 'sync', 5], [145, 130, 'sync', 1]],
+    hvac: { cabinLevel: 0.94, ductHz: 235, airHz: 790, airTrim: 0.13, auxHz: 66.8, auxLevel: 0.92, blowerHz: 390, blowerLevel: 0.22 }
   },
   'amtrak-avelia-liberty': {
-    electricalHzPerKmh: acela, meshHzPerKmh: 71 * axleHz(1.016), level: 0.87, asyncVoice: 'lower',
+    distributed: false,
+    electricalHzPerKmh: acela,
+    meshHzPerKmh: 71 * axleHz(1.016),
+    cabinLevel: 0.145,
+    exteriorLevel: 0.64,
+    cabinCutoffHz: 780,
+    asyncVoice: 'lower',
     bands: [[0, 0, 'async', 850], [30, 24, 'async', 1000], [118, 104, 'sync', 15],
-      [150, 138, 'sync', 9], [196, 182, 'sync', 1]]
+      [150, 138, 'sync', 9], [196, 182, 'sync', 1]],
+    hvac: { cabinLevel: 0.92, ductHz: 240, airHz: 810, airTrim: 0.125, auxHz: 60, auxLevel: 1.0, blowerHz: 430, blowerLevel: 0.58 }
   },
   'amtrak-acela': {
-    electricalHzPerKmh: acela, meshHzPerKmh: 71 * axleHz(1.016), level: 1.1,
+    distributed: false,
+    electricalHzPerKmh: acela,
+    meshHzPerKmh: 71 * axleHz(1.016),
+    cabinLevel: 0.165,
+    exteriorLevel: 0.74,
+    cabinCutoffHz: 730,
     bands: [[0, 0, 'async', 300], [28, 23, 'sync', 15], [43, 38, 'sync', 9],
-      [70, 62, 'sync', 7], [92, 81, 'sync', 5], [128, 115, 'sync', 1]]
+      [70, 62, 'sync', 7], [92, 81, 'sync', 5], [128, 115, 'sync', 1]],
+    hvac: { cabinLevel: 1.14, ductHz: 268, airHz: 910, airTrim: 0.155, auxHz: 60, auxLevel: 1.25, blowerHz: 355, blowerLevel: 1.0 }
   },
   'sncf-tgv-m': {
-    electricalHzPerKmh: duplex, meshHzPerKmh: 6.4, level: 0.9,
+    distributed: false,
+    electricalHzPerKmh: duplex,
+    meshHzPerKmh: 6.4,
+    cabinLevel: 0.125,
+    exteriorLevel: 0.62,
+    cabinCutoffHz: 740,
     bands: [[0, 0, 'async', 600, 3.125], [80, 76, 'async', 850], [94, 88, 'sync', 15],
-      [124, 118, 'sync', 9], [180, 166, 'sync', 5], [238, 224, 'sync', 1]]
+      [124, 118, 'sync', 9], [180, 166, 'sync', 5], [238, 224, 'sync', 1]],
+    hvac: { cabinLevel: 0.88, ductHz: 228, airHz: 760, airTrim: 0.115, auxHz: 50, auxLevel: 0.86, blowerHz: 410, blowerLevel: 0.48 }
   },
   'tgv-lyria': {
-    electricalHzPerKmh: duplex, meshHzPerKmh: 7.4, level: 0.97,
+    distributed: false,
+    electricalHzPerKmh: duplex,
+    meshHzPerKmh: 7.4,
+    cabinLevel: 0.145,
+    exteriorLevel: 0.68,
+    cabinCutoffHz: 730,
     bands: [[0, 0, 'async', 500], [55, 46, 'sync', 15], [74, 65, 'sync', 9],
-      [118, 106, 'sync', 5], [186, 172, 'sync', 1]]
+      [118, 106, 'sync', 5], [186, 172, 'sync', 1]],
+    hvac: { cabinLevel: 1.02, ductHz: 252, airHz: 850, airTrim: 0.14, auxHz: 50, auxLevel: 1.04, blowerHz: 375, blowerLevel: 0.72 }
   },
   'cr220j-fuxing': {
-    electricalHzPerKmh: 4.43 * 2 * axleHz(1.25), meshHzPerKmh: 174.97 / 20, level: 1.12, asyncVoice: 'double',
+    distributed: false,
+    electricalHzPerKmh: 4.43 * 2 * axleHz(1.25),
+    meshHzPerKmh: 174.97 / 20,
+    cabinLevel: 0.15,
+    exteriorLevel: 0.76,
+    cabinCutoffHz: 710,
+    asyncVoice: 'double',
     bands: [[0, 0, 'async', 350], [34, 31, 'sync', 15], [46, 44, 'sync', 9],
-      [74, 68, 'sync', 5], [105, 91, 'sync', 1]]
+      [74, 68, 'sync', 5], [105, 91, 'sync', 1]],
+    hvac: { cabinLevel: 1.10, ductHz: 262, airHz: 885, airTrim: 0.148, auxHz: 50, auxLevel: 1.18, blowerHz: 335, blowerLevel: 0.94 }
   },
-  'cr400bf-fuxing': {
-    electricalHzPerKmh: 5508 * 2 / (60 * 350), meshHzPerKmh: 5508 * 35 / (60 * 350), level: 0.82,
-    bands: [[0, 0, 'async', 150], [8, 6, 'async', 150, 7.5], [28, 26, 'async', 300],
-      [38, 33, 'sync', 15], [68, 59, 'sync', 9], [110, 99, 'sync', 5], [182, 170, 'sync', 1]]
+  'crh2e-longitudinal': {
+    distributed: true,
+    electricalHzPerKmh: 85 / 28 * 2 * axleHz(0.86),
+    meshHzPerKmh: 85 * axleHz(0.86),
+    cabinLevel: 0.22,
+    exteriorLevel: 0.58,
+    cabinCutoffHz: 880,
+    bands: [[0, 0, 'async', 400], [18, 14, 'async', 400, 9.5], [58, 50, 'sync', 9],
+      [92, 82, 'sync', 5], [134, 120, 'sync', 3], [172, 158, 'sync', 1]],
+    hvac: { cabinLevel: 0.78, ductHz: 205, airHz: 640, airTrim: 0.10, auxHz: 50, auxLevel: 0.78, blowerHz: 360, blowerLevel: 0.18 }
   },
-  'e5-shinkansen': {
-    electricalHzPerKmh: 82 / 31 * 2 * axleHz(0.86), meshHzPerKmh: 82 * axleHz(0.86), level: 0.8,
-    bands: [[0, 0, 'async', 500, 10], [50, 42, 'async', 1000],
-      [125, 116, 'sync', 15], [168, 152, 'sync', 9], [225, 209, 'sync', 1]]
+  'jr285-sunrise': {
+    distributed: true,
+    electricalHzPerKmh: 96 / 17 * 2 * axleHz(0.86),
+    meshHzPerKmh: 96 * axleHz(0.86),
+    cabinLevel: 0.24,
+    exteriorLevel: 0.60,
+    cabinCutoffHz: 920,
+    bands: [[0, 0, 'async', 330], [14, 11, 'async', 330, 18.5], [44, 38, 'sync', 11],
+      [62, 54, 'sync', 7], [84, 74, 'sync', 3], [104, 93, 'sync', 1]],
+    hvac: { cabinLevel: 0.74, ductHz: 195, airHz: 610, airTrim: 0.095, auxHz: 60, auxLevel: 0.75, blowerHz: 340, blowerLevel: 0.16 }
   }
 }
 
-interface DriveTones {
+export interface DriveTones {
   tractionHz: number
   tractionSideHz: number
+  tractionMotorHz: number
   brakeHz: number
   brakeSideHz: number
+  brakeMotorHz: number
   gearHz: number
 }
 
@@ -111,12 +191,15 @@ function inverterTones(drive: Drive, kmh: number, stator: number, braking: boole
   // Reinforce the measured ~1 kHz and ~700 Hz regions on the Giruno and
   // Chinese power car. Single-pulse operation has no separate carrier.
   const side = single ? 12 * stator : async && drive.asyncVoice === 'double' ? 2 * carrier : carrier - offset
+  const motorBody = Math.max(42, Math.min(340, 52 + 2 * stator))
   if (braking) {
     out.brakeHz = main
     out.brakeSideHz = side
+    out.brakeMotorHz = motorBody
   } else {
     out.tractionHz = main
     out.tractionSideHz = side
+    out.tractionMotorHz = motorBody
   }
 }
 

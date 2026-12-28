@@ -1,52 +1,178 @@
 import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
-import type { TrainAudioMotion } from './Soundscape'
+import type { DoorFoleyKind, TrainAudioMotion } from './Soundscape'
 
 type Call = 'arrival' | 'departure'
 
-// Nathan K5LA nominal pitches, 0/3/5/8/12 semitones. EN 15153-2 §5.2.1
-// low/high pair, about ten semitones. Brief station calls are artistic timings.
-// https://www.vibrationdata.com/Newsletters/June2003_NL.pdf#page=7
-// https://preview.sist.si/sist-preview/60709/5c9b4872fa8b453ba8a76e30561c4610/SIST-EN-15153-2-2020.pdf#page=9
-// https://www.youtube.com/watch?v=AbsHd2xqEaU
-const K5LA = [311, 370, 415, 494, 622]
-const EUROPE = [370, 660]
 const northAmerican = (country?: string) => country === 'USA' || country === 'Canada'
 
-// Original PA cues. A single US ping, a Canadian fourth, a three-tone
-// European cue. The references establish the setting, not operator melodies.
-// https://community.sbb.ch/en/d/13457-wie-kommen-die-ansagen-der-sbb-in-den-zug
-// https://www.youtube.com/watch?v=-M0kAhh2SDI
-// https://www.youtube.com/watch?v=QTYSiyZA178
-// Each PA has its own resonator, note spacing and ring-down. Horn valve
-// timing (seconds) and octave strength are design values. The recordings
-// document the use of these signals, not measured envelopes or PA pitches.
-interface Voice {
+export interface DoorSignalSpec {
+  /** Pulse frequencies (Hz) played on door close (`'close'`) */
+  closeHz: readonly number[]
+  /** Optional pulse frequencies (Hz) played on door open (`'open'`) */
+  openHz?: readonly number[]
+  /** Duration of each pulse (s) */
+  pulseSec: number
+  /** Start-to-start spacing between pulses (s) */
+  stepSec: number
+  /** Linear peak gain on the outside/vestibule bus */
+  level: number
+  /** Oscillator waveform ('sine' for chime/beep, 'triangle' for TGV electro-buzzer) */
+  wave?: OscillatorType
+}
+
+// Each train owns its physical horn pipes, onboard PA chime melody and vestibule
+// door-warning cue regardless of the corridor country being previewed; only
+// operational grade-crossing bell rules depend on the corridor country.
+// References: see docs/TRACTION_AUDIO.md.
+export interface TrainSignalVoice {
+  /** Horn pipe fundamental frequencies (Hz) */
+  pipes: readonly number[]
+  /** True when all pipes sound simultaneously as a multi-chime chord; false for sequential calls */
+  chord: boolean
   attack: number
   hold: number
   octave: number
-  paHz: number[]
+  /** Brass/reed low-pass formant multiplier relative to pipe fundamental */
+  reedFormant: number
+  arrivalPaHz: readonly number[]
+  departurePaHz: readonly number[]
   gap: number
   decay: number
+  door: DoorSignalSpec
 }
-const VOICES: Record<TrainModelId, Voice> = {
-  // https://www.youtube.com/watch?v=R1y4ir-lekw (Giruno at Zürich)
-  'sbb-giruno-rabe501': { attack: 0.065, hold: 0.22, octave: 0.27, paHz: [554, 659, 831], gap: 0.26, decay: 1.05 },
-  // https://www.youtube.com/watch?v=OadUjBkliNo (low-high-low test call)
-  'amtrak-avelia-liberty': { attack: 0.04, hold: 0.16, octave: 0.19, paHz: [740, 880], gap: 0.21, decay: 0.88 },
-  // https://www.youtube.com/watch?v=OuzCEoGhhLg (Acela 2173 K5LA)
-  'amtrak-acela': { attack: 0.085, hold: 0.28, octave: 0.37, paHz: [660, 825], gap: 0.31, decay: 1.18 },
-  // TGV family horn and on-board PA proxies for both Duplex variants.
-  // https://www.youtube.com/watch?v=uQlJZrDLvJ4 and https://www.youtube.com/watch?v=2gbTONnjoDM
-  'sncf-tgv-m': { attack: 0.045, hold: 0.18, octave: 0.22, paHz: [622, 831], gap: 0.23, decay: 0.93 },
-  'tgv-lyria': { attack: 0.075, hold: 0.24, octave: 0.32, paHz: [587, 698, 784], gap: 0.29, decay: 1.12 },
-  // Chinese low air whistle. Use the low pipe as a proxy on home territory.
-  // https://m.thepaper.cn/newsDetail_forward_15455034
-  'cr220j-fuxing': { attack: 0.095, hold: 0.32, octave: 0.41, paHz: [523, 784], gap: 0.34, decay: 1.23 },
-  'cr400bf-fuxing': { attack: 0.055, hold: 0.20, octave: 0.24, paHz: [698, 831, 932], gap: 0.24, decay: 0.97 },
-  // https://katomodels.net/soundbox/lineup/e5e6/ (horn and departure buzzer)
-  'e5-shinkansen': { attack: 0.035, hold: 0.15, octave: 0.15, paHz: [784, 988], gap: 0.19, decay: 0.76 }
+
+export const VOICES: Record<TrainModelId, TrainSignalVoice> = {
+  // SBB Giruno (Stadler SMILE EC250): Zöllner Makrofon EN 15153-2 370/660 Hz two-tone,
+  // SBB 3-tone triad (C#5-E5-G#5), Stadler TSI-PRM dual-tone plug-door warning.
+  'sbb-giruno-rabe501': {
+    pipes: [370, 660],
+    chord: false,
+    attack: 0.065,
+    hold: 0.22,
+    octave: 0.26,
+    reedFormant: 3.4,
+    arrivalPaHz: [554.37, 659.25, 830.61],
+    departurePaHz: [830.61, 659.25, 554.37],
+    gap: 0.26,
+    decay: 1.05,
+    door: { closeHz: [1760, 1480], openHz: [1760], pulseSec: 0.09, stepSec: 0.14, level: 0.011 }
+  },
+
+  // Amtrak NextGen Acela (Alstom Avelia Liberty): recorded low-high-low 370/660/370 Hz call,
+  // modern bright 2-tone PA cue (F#5-B5), ADA 3-pulse closing alert.
+  'amtrak-avelia-liberty': {
+    pipes: [370, 660, 370],
+    chord: false,
+    attack: 0.04,
+    hold: 0.16,
+    octave: 0.20,
+    reedFormant: 3.6,
+    arrivalPaHz: [739.99, 987.77],
+    departurePaHz: [987.77, 739.99],
+    gap: 0.21,
+    decay: 0.88,
+    door: { closeHz: [1568, 1568, 1568], pulseSec: 0.085, stepSec: 0.145, level: 0.010 }
+  },
+
+  // Amtrak Acela Express (2000 Gen-1): Nathan AirChime K5LA 5-chime chord (D#4-F#4-G#4-B4-D#5),
+  // classic Amtrak warm 2-tone PA chime (E5-C5), 2-pulse ADA door closing tone.
+  'amtrak-acela': {
+    pipes: [311, 370, 415, 494, 622],
+    chord: true,
+    attack: 0.085,
+    hold: 0.28,
+    octave: 0.34,
+    reedFormant: 3.8,
+    arrivalPaHz: [659.25, 523.25],
+    departurePaHz: [523.25, 659.25],
+    gap: 0.31,
+    decay: 1.18,
+    door: { closeHz: [1318.5, 1318.5], pulseSec: 0.12, stepSec: 0.19, level: 0.0105 }
+  },
+
+  // SNCF TGV inOUI (TGV M / Alstom Avelia Horizon): modern EN 15153-2 G4/E5 two-tone horn,
+  // iconic SNCF 4-note C5-G5-Ab5-Eb5 onboard motif, Avelia 2-pulse door warning.
+  'sncf-tgv-m': {
+    pipes: [392, 659],
+    chord: false,
+    attack: 0.045,
+    hold: 0.18,
+    octave: 0.22,
+    reedFormant: 3.4,
+    arrivalPaHz: [523.25, 783.99, 830.61, 622.25],
+    departurePaHz: [523.25, 622.25, 783.99, 622.25],
+    gap: 0.22,
+    decay: 0.94,
+    door: { closeHz: [1568, 1568], pulseSec: 0.095, stepSec: 0.16, level: 0.010 }
+  },
+
+  // TGV Lyria Euroduplex (TGV 2N2): classic French Deux-tons F#4/E5 pneumatic horn,
+  // Franco-Swiss 3-tone PA triad (D5-F#5-A5), classic Alstom TGV rapid door buzzer trill.
+  'tgv-lyria': {
+    pipes: [370, 659],
+    chord: false,
+    attack: 0.075,
+    hold: 0.24,
+    octave: 0.30,
+    reedFormant: 3.5,
+    arrivalPaHz: [587.33, 739.99, 880.0],
+    departurePaHz: [880.0, 739.99, 587.33],
+    gap: 0.28,
+    decay: 1.12,
+    door: { closeHz: [920, 1160, 920, 1160, 920], pulseSec: 0.052, stepSec: 0.068, level: 0.0095, wave: 'triangle' }
+  },
+
+  // China Railway CR220J Fuxing (power-concentrated locomotive + 25T-derived coaches):
+  // deep Chinese locomotive dual-pipe air whistle (D4+F#4), CR 3-tone C5-E5-G5 PA chime,
+  // characteristic rapid 4-beep CR plug-door closing warning.
+  'cr220j-fuxing': {
+    pipes: [294, 370],
+    chord: true,
+    attack: 0.095,
+    hold: 0.30,
+    octave: 0.36,
+    reedFormant: 3.1,
+    arrivalPaHz: [523.25, 659.25, 783.99],
+    departurePaHz: [783.99, 659.25, 523.25],
+    gap: 0.28,
+    decay: 1.16,
+    door: { closeHz: [1980, 1980, 1980, 1980], pulseSec: 0.068, stepSec: 0.115, level: 0.0105 }
+  },
+
+  // China Railway CRH2E longitudinal sleeper (E2-1000 / CRH2 platform):
+  // high-speed EMU dual-tone pneumatic whistle (A4+C#5), soft pentatonic night-sleeper
+  // PA chime (D5-E5-A5), gentle 3-pulse sleeper vestibule door warning.
+  'crh2e-longitudinal': {
+    pipes: [440, 554],
+    chord: true,
+    attack: 0.055,
+    hold: 0.21,
+    octave: 0.24,
+    reedFormant: 3.2,
+    arrivalPaHz: [587.33, 659.25, 880.0],
+    departurePaHz: [880.0, 659.25, 587.33],
+    gap: 0.26,
+    decay: 1.06,
+    door: { closeHz: [1660, 1660, 1660], pulseSec: 0.072, stepSec: 0.13, level: 0.0088 }
+  },
+
+  // JR 285 Series Sunrise Express (サンライズ出雲・瀬戸):
+  // polite JR West auxiliary music-horn motif (C5-E5-G5) at platforms, iconic 4-note
+  // Japanese night-sleeper onboard chime (A4-D5-E5-A5), classic JR two-tone door chime (C6-G#5).
+  'jr285-sunrise': {
+    pipes: [523.25, 659.25, 783.99],
+    chord: false,
+    attack: 0.038,
+    hold: 0.14,
+    octave: 0.18,
+    reedFormant: 3.0,
+    arrivalPaHz: [440.0, 587.33, 659.25, 880.0],
+    departurePaHz: [659.25, 587.33, 493.88, 440.0],
+    gap: 0.23,
+    decay: 0.96,
+    door: { closeHz: [1046.5, 830.61], openHz: [1046.5, 830.61], pulseSec: 0.13, stepSec: 0.17, level: 0.0105 }
+  }
 }
-const LIBERTY = [370, 660, 370], LOW = [370], HIGH = [660]
 
 // Graham-White 373 demo, first eight strikes, cross-checked against
 // Amtrak 2159 at BWI. Match the early balance of the MBTA arrival at
@@ -78,6 +204,7 @@ export class StationSignals {
   horns = 0
   bells = 0
   chimes = 0
+  doorWarnings = 0
   lastChime: Call | null = null
   private train: TrainModelId = 'sbb-giruno-rabe501'
   private lastHorn: Call | null = null
@@ -87,7 +214,7 @@ export class StationSignals {
   private bellLevel = 0
   private bellAllowed = false
   private lastMotionAt = -Infinity
-  private readonly bellBus: GainNode
+  readonly bellBus: GainNode
   private readonly clapper: AudioBuffer
 
   constructor(private ctx: BaseAudioContext, private outside: AudioNode, private cabin: AudioNode) {
@@ -129,22 +256,19 @@ export class StationSignals {
       this.lastHorn = kind
       this.horns++
       const voice = VOICES[this.train]
-      const pipes = northAmerican(m.country) ? (this.train === 'amtrak-avelia-liberty' ? LIBERTY : K5LA)
-        : m.country === 'China' ? LOW : m.country === 'Japan' ? HIGH : EUROPE
-      const chord = pipes === K5LA
-      const hold = voice.hold * (chord ? 2 : 1) * (approach ? 1.12 : 0.88)
+      const { pipes, chord } = voice
+      const hold = voice.hold * (chord ? 1.85 : 1) * (approach ? 1.12 : 0.88)
       const gap = chord ? 0.004 : hold + voice.attack + 0.045
-      const level = chord ? 0.007 : 0.016
+      const baseLevel = pipes.length >= 5 ? 0.0068 : chord ? 0.011 : 0.015
       for (let i = 0; i < pipes.length; i++) {
         const t = now + gap * i
         const hz = pipes[approach && !chord ? pipes.length - 1 - i : i]
-        this.tone(this.outside, t, hz, level, voice.attack, hold, 0.28)
-        this.tone(this.outside, t, hz * 2, level * voice.octave, voice.attack * 0.65, hold, 0.17)
+        this.hornPipe(t, hz, baseLevel, voice.attack, hold, 0.28, voice.octave, voice.reedFormant)
       }
     }
     // Constant braking gives time to rest ~2d/v. The arrival event covers
     // jumps over this window. Departures use StationMotion's 2.6 s lead.
-    if (approach && moving && toStop <= speed / 3.6 * 1.8) this.chime('arrival', m.country)
+    if (approach && moving && toStop <= speed / 3.6 * 1.8) this.chime('arrival')
   }
 
   scheduleBell(now: number): void {
@@ -184,27 +308,70 @@ export class StationSignals {
     hit.start(t)
   }
 
-  chime(kind: Call, country?: string): void {
+  chime(kind: Call, _country?: string): void {
     const now = this.ctx.currentTime
     if (this.lastChime === kind && now - this.chimeAt < 12) return
     this.lastChime = kind
     this.chimeAt = now
     this.chimes++
-    const { paHz, gap, decay } = VOICES[this.train]
-    const count = country === 'USA' ? 1 : country === 'Canada' ? 2 : paHz.length
-    for (let i = 0; i < count; i++) {
-      const index = kind === 'arrival' ? i : count - 1 - i
-      const hz = country === 'Canada' && index === 1 ? paHz[0] * 4 / 3 : paHz[index]
-      const t = now + i * gap
-      this.tone(this.cabin, t, hz, 0.023, 0.025, 0, decay)
-      this.tone(this.cabin, t, hz * 2, 0.004, 0.015, 0, 0.31)
+    const voice = VOICES[this.train]
+    const notes = kind === 'arrival' ? voice.arrivalPaHz : voice.departurePaHz
+    for (let i = 0; i < notes.length; i++) {
+      const hz = notes[i]
+      const t = now + i * voice.gap
+      this.tone(this.cabin, t, hz, 0.023, 0.024, 0, voice.decay, 'sine')
+      this.tone(this.cabin, t, hz * 2, 0.0042, 0.014, 0, 0.32, 'triangle')
     }
   }
 
-  private tone(bus: AudioNode, t: number, hz: number, level: number, attack: number, hold: number, decay: number): void {
+  doorWarning(kind: DoorFoleyKind, now = this.ctx.currentTime): void {
+    const spec = VOICES[this.train].door
+    const notes = kind === 'close' ? spec.closeHz : spec.openHz
+    if (!notes || notes.length === 0) return
+    this.doorWarnings++
+    const wave = spec.wave ?? 'sine'
+    for (let i = 0; i < notes.length; i++) {
+      const t = now + i * spec.stepSec
+      this.tone(this.outside, t, notes[i], spec.level, 0.008, Math.max(0, spec.pulseSec - 0.028), 0.045, wave)
+    }
+  }
+
+  private hornPipe(
+    t: number,
+    hz: number,
+    level: number,
+    attack: number,
+    hold: number,
+    decay: number,
+    octave: number,
+    reedFormant: number
+  ): void {
+    const filter = this.ctx.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.frequency.value = Math.min(3400, hz * reedFormant)
+    filter.Q.value = 0.85
+    filter.connect(this.outside)
+
+    // Warm diaphragm body + band-limited reed overtones instead of a bare test-tone sine
+    this.tone(filter, t, hz, level * 0.82, attack, hold, decay, 'triangle')
+    this.tone(filter, t, hz, level * 0.34, attack * 1.08, hold, decay * 0.85, 'sawtooth')
+    this.tone(filter, t, hz * 2, level * octave, attack * 0.65, hold, decay * 0.62, 'triangle')
+  }
+
+  private tone(
+    bus: AudioNode,
+    t: number,
+    hz: number,
+    level: number,
+    attack: number,
+    hold: number,
+    decay: number,
+    type: OscillatorType = 'sine'
+  ): void {
     const osc = this.ctx.createOscillator()
     const env = this.ctx.createGain()
     const end = t + attack + hold
+    osc.type = type
     osc.frequency.value = hz
     env.gain.setValueAtTime(0, t)
     env.gain.linearRampToValueAtTime(level, t + attack)

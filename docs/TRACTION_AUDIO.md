@@ -1,4 +1,4 @@
-# Locomotive bell and electric traction
+# Locomotive bell, electric traction, auxiliaries and train signals
 
 Checked 2026-12-27. Audio references informed the synthesis only. The train graph uses native Web Audio throughout. No recordings ship with these effects.
 
@@ -46,7 +46,7 @@ The normalized frequencies agree with the bench modes. The game matches the earl
 
 ## What the train recordings establish
 
-These are frequency readings against **clip time**. None supplied a synchronized speed trace with an identifiable inverter line. Pass-by recordings combine rolling sound, auxiliaries, propulsion, reflections and Doppler. The Hz versus km/h table below describes the **model**, with estimated changeovers for every train. No OEM switching map or reliably isolated onboard PA intervals were found. PA cues remain unchanged.
+These are frequency readings against **clip time**. None supplied a synchronized speed trace with an identifiable inverter line. Pass-by recordings combine rolling sound, auxiliaries, propulsion, reflections and Doppler. The Hz versus km/h table below describes the **model**, with estimated changeovers for every train.
 
 | Stock and audio source | Window starts in seconds and measured peaks in Hz | Interpretation |
 |---|---|---|
@@ -56,8 +56,8 @@ These are frequency readings against **clip time**. None supplied a synchronized
 | [Lyria at the Saône](https://commons.wikimedia.org/wiki/File:TDV_Lyria_franchissant_la_Saône.ogv) | 0/0.5/1/1.5/2 s → 638/633/626/620/608 and 1001/995/988/975/994 | Short pass, generation unknown. |
 | [TGV M 1021 in Nancy](https://commons.wikimedia.org/wiki/File:2026-10-05_passage_de_la_rame_TGV-M_1021_acheminée_à_la_gare_de_Nancy.webm) | 2/5/8/11 s → 253/257/252/244 | Delivery movement, own traction unconfirmed. |
 | [CR200J Beijing departure](https://archive.org/download/BiliBili-BV154411q7ET_p1-TE8VB/BV154411q7ET_p1.ia.mp4) | 1/5/9 s → 718/701/721, 9/13/16 → 1768/1744/1705, 62/66 → 689/682 and 1393/1370 | Proxy for game CR220J. Use the 700 Hz region. Possible auxiliaries. |
-| [CR400BF pass](https://commons.wikimedia.org/wiki/File:CR400BF_on_Beijing-Zhangjiakou_Intercity_Railway.webm) | 1/1.5/2.5 s → 211/214/213 and 269/269/276 | 3.3 s sample, no start. |
-| [E5/E6 pass](https://commons.wikimedia.org/wiki/File:Shinkansen_E2,_E3,_E4,_E5,_E6_and_H5.webm) | 217/217.5/218 s → 476/489/473 and 826/825/919 | Saturated. [Kato model sample](https://katomodels.net/product/sound/22_242_4.mp3) at 28–32 s gives 101/146/184/219/254 Hz, with a diffuse band around 1 kHz. Model reference only. |
+| [JR West VVVF catalogue (285 series WPC9)](https://vvvfdb.stars.ne.jp/vvvf_data/jrw.html) | Hitachi/Toshiba 2-level IGBT WPC9, 96:17 narrow-gauge gear ratio on 860 mm wheels | Asynchronous ~330 Hz launch sweeping toward ~920 Hz before synchronous pulse steps. |
+| [E2-1000 / CRH2 3-level IGBT family](https://www.toyodenki.co.jp/product/railway/gear.html) | 85:28 (3.036) high-speed gear ratio on 860 mm wheels, 4-pole induction drive | 400 Hz launch sweeping across ~400–780 Hz before 9/5/3/1 synchronous pulses. |
 
 ### Acela approach speed cross-check
 
@@ -76,22 +76,29 @@ At BWI, 200 ms Hann windows beginning 40 ms before the envelope peaks yield the 
 
 The last two columns pair time windows only. Horn, rolling and other sources overlap these bands. No isolated traction line was identified.
 
-## How the pitch changes
+## How the pitch and cabin balance change
 
-Multiply speed by the electrical slope and apply an estimated ±1% induction slip for the stator frequency fs. In asynchronous operation a fixed or swept carrier fc produces fc ± 3fs lines. Liberty leads with the lower line. Giruno and CR220J reinforce 2fc. Synchronous operation locks fc to a pulse count times fs. Single pulse uses 6fs and 12fs. Gear mesh always rises with axle speed. Each transition has a pull and a regeneration speed in the [drive table](../src/audio/railAcoustics.ts).
+Multiply speed by the electrical slope and apply an estimated ±1% induction slip for the stator frequency fs. In asynchronous operation a fixed or swept carrier fc produces fc ± 3fs lines. Liberty leads with the lower line. Giruno and CR220J reinforce 2fc. Synchronous operation locks fc to a pulse count times fs. Single pulse uses 6fs and 12fs. A low-passed stator pole body component (`52 + 2fs` Hz, clamped to 340 Hz) supplies motor core hum beneath the PWM lines, and helical gear mesh rises linearly with axle speed.
 
-| Train | 10 km/h | 30 | 60 | 100 | 160 | Mesh Hz per km/h | Electrical Hz per km/h |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Giruno | 535/534 | 584/582 | 589/577 | 655/642 | 786/770 | 7.600 | 0.8101 |
-| Liberty | 834/834 | 951/952 | 902/904 | 837/840 | 1042/1021 | 6.179 | 0.5373 |
-| Acela 2000 | 316/316 | 293/287 | 391/383 | 434/426 | 521/511 | 6.179 | 0.5373 |
-| TGV M | 649/649 | 748/747 | 895/893 | 1077/1056 | 1149/1127 | 6.400 | 0.5927 |
-| Lyria | 518/518 | 554/553 | 646/634 | 718/704 | 766/751 | 7.400 | 0.5927 |
-| CR220J | 369/369 | 407/406 | 456/447 | 506/372 | 608/596 | 8.748 | 0.6267 |
-| CR400BF | 181/196 | 348/347 | 572/374 | 636/415 | 678/665 | 9.180 | 0.5246 |
-| E5 | 616/616 | 849/848 | 1099/1097 | 1165/1162 | 1582/1034 | 8.431 | 0.5439 |
+Distributed EMUs (`Giruno`, `CRH2E`, `JR 285`) carry traction inverters and gearboxes under the passenger coaches, so underfloor inverter and gear mesh transmit more clearly into the cabin (`cabinLevel` 0.22–0.25, `gearShare` 0.15). Power-concentrated trainsets (`Avelia Liberty`, `Acela 2000`, `TGV M`, `TGV Lyria`, `CR220J`) isolate propulsion in end power cars: passenger trailers remain calm inside (`cabinLevel` 0.125–0.165, `gearShare` 0.032, lower pre-cabin cutoff), while the exterior camera reveals bold inverter lines and forced-air traction cooling blowers (`335–430 Hz`). Each transition has a pull and a regeneration speed in the [drive table](../src/audio/railAcoustics.ts).
+
+| Train | Power layout | 10 km/h | 30 | 60 | 100 | 160 | Mesh Hz per km/h | Electrical Hz per km/h |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Giruno | Distributed EMU | 535/534 | 584/582 | 589/577 | 655/642 | 786/770 | 7.600 | 0.8101 |
+| Liberty | Power-concentrated | 834/834 | 951/952 | 902/904 | 837/840 | 1042/1021 | 6.179 | 0.5373 |
+| Acela 2000 | Power-concentrated | 316/316 | 293/287 | 391/383 | 434/426 | 521/511 | 6.179 | 0.5373 |
+| TGV M | Power-concentrated | 649/649 | 748/747 | 895/893 | 1077/1056 | 1149/1127 | 6.400 | 0.5927 |
+| Lyria | Power-concentrated | 518/518 | 554/553 | 646/634 | 718/704 | 766/751 | 7.400 | 0.5927 |
+| CR220J | Power-concentrated | 369/369 | 407/406 | 456/447 | 506/372 | 608/596 | 8.748 | 0.6267 |
+| CRH2E | Distributed EMU | 419/419 | 571/608 | 454/445 | 504/494 | 605/593 | 8.739 | 0.6242 |
+| JR 285 Sunrise | Distributed EMU | 365/364 | 732/785 | 985/690 | 704/690 | 1126/1104 | 9.870 | 1.1612 |
 
 Each pair is the main pull/regen target in Hz before smoothing. For example, Acela's 300 Hz carrier changes to 15/9/7/5/1 pulses at 28/43/70/92/128 km/h on power and crosses the same boundaries at 23/38/62/81/115 on braking. The gear tone continues through each jump.
+
+## HVAC, auxiliaries and hardware-bound signals
+
+- **Cabin HVAC & roof auxiliaries**: Each train tunes its supply-duct (`195–268 Hz`) and slot-diffuser (`610–910 Hz`) bandpass pair plus its exterior auxiliary converter / HEP fundamental (`50 Hz` on SNCF/CR stock, `60 Hz` on Amtrak HEP and JR West 60 Hz SIV, `66.8 Hz` on 16.7 Hz Swiss Giruno auxiliaries, [Hardy et al., ICSV14](https://www.acoustics.asn.au/conference_proceedings/ICSV14/papers/p421.pdf)). Night sleepers (`JR 285 Sunrise`, `CRH2E`) run softer cabin diffusers than older express stock (`Acela 2000`, `CR220J`). Border neutral sections open the VCB and drop traction, HVAC, auxiliary hum and cooling blowers to zero until re-close.
+- **Train-owned horns, PA chimes and door warnings**: Each trainset carries its own horn pipes ([Nathan K5LA](https://www.vibrationdata.com/Newsletters/June2003_NL.pdf#page=7) 5-chime chord on Acela 2000, 370/660/370 Hz on Liberty, [EN 15153-2](https://preview.sist.si/sist-preview/60709/5c9b4872fa8b453ba8a76e30561c4610/SIST-EN-15153-2-2020.pdf#page=9) two-tone calls on Giruno/TGV M/Lyria, locomotive D4+F#4 chord on CR220J, EMU A4+C#5 chord on CRH2E, JR West C5-E5-G5 music horn on JR 285), full onboard PA chime motif and vestibule plug-door warning cue (`stationSignals.ts`), synthesized through band-limited reed formants regardless of corridor country. Only operational Graham-White 373 bell triggers follow North American (`USA`/`Canada`) platform and grade-crossing rules on equipped Amtrak stock.
 
 ### Evidence behind the estimates
 
@@ -101,5 +108,5 @@ Each pair is the main pull/regen target in Hz before smoothing. For example, Ace
 - [Acela](https://www.trainweb.us/tgvpages/acela.html) has 40-inch powered wheels. The [reported ratio](https://craigtouchton.com/trains/amtrak/amtrak-trainsets-metroliner-turboliner-talgo-acela.html) is 71:23. Assume two pole pairs and reuse these dimensions as a proxy for [Liberty](https://www.alstom.com/solutions/rolling-stock/avelia-liberty-combining-the-best-high-speed).
 - [2N2 technical manual, §4.3.3](https://www.gdl.de/fileadmin/user_upload/www_gdl_de/pdf/service/technikbroschueren/rgv_doppelstock.pdf) describes six-pole induction motors at 3793 rpm at 320 km/h with IGBT control. [TGV M, §7](https://comptes-rendus.academie-sciences.fr/mecanique/item/10.5802/crmeca.256.pdf) changes motor mounting. Use 2N2 speed as a proxy for M and estimate both mesh slopes.
 - [CR200J1-J](https://www.china-emu.cn/Trains/Model/CR200J1-J/) supplies a 4.43 ratio, 1.25 m wheel and 62.55 Hz at 1863 rpm. [Locomotive gear study, table 1](https://www.mdpi.com/2076-3417/15/19/10597) gives 174.97 Hz at 20 km/h on another locomotive.
-- [CR400BF procurement listing](https://www.qianlima.com/bid-635058868.html) gives four poles and 5508 rpm at 350 km/h on worn wheels. Use a [35-tooth HSR proxy](https://www.mdpi.com/2076-0825/12/3/103). [Secondary launch description](https://zh.wikipedia.org/wiki/复兴号CR400BF型电力动车组) distinguishes 150 Hz from the Z variant's 220 Hz.
-- [E5 ratio](https://train.mi-ktt.ne.jp/jre/e5/) is 82:31. Use a [nominal 860 mm high-speed wheel](https://www.toyodenki.co.jp/product/railway/gear.html) and assume two pole pairs. The [500–1000 Hz description](https://www.youtube.com/watch?v=jDkTO_8RQ8k) is an uploader's account. The media request returned HTTP 403, so those endpoints remain provisional.
+- [CRH2E / E2-1000 drivetrain](https://www.toyodenki.co.jp/product/railway/gear.html) uses an 85:28 (3.036) gear ratio on nominal 860 mm wheels with 4-pole induction motors and 3-level IGBT control.
+- [JR 285 Sunrise Express](https://vvvfdb.stars.ne.jp/vvvf_data/jrw.html) uses JR West's 96:17 (5.647) narrow-gauge gear ratio on 860 mm wheels with 4-pole WMT102 motors and WPC9 2-level IGBT converters.

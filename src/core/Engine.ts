@@ -2,7 +2,7 @@ import { DEFAULT_PLAYER_TRAIN_ID, stationTrain, type PlayerTrainId } from '../ro
 import { getTrainModelSpec, trainModelKeys } from '../rolling-stock/TrainModelRegistry'
 import type { BladeGrassField, NearGrassSeason } from '../world/BladeGrassField'
 import * as THREE from 'three/webgpu'
-import { audioTrainId, type FleetModelId } from '../rolling-stock/TrainModelSpec'
+import type { FleetModelId } from '../rolling-stock/TrainModelSpec'
 import { resolveShortcutAction } from '../ui/keyboardShortcuts'
 import {
   Fn,
@@ -3365,7 +3365,7 @@ export class Engine {
 
     // 7. Update pure native Web Audio soundscape & generative Focus Music (zero per-frame allocations)
     const audioMotion = this.audioMotionScratch
-    audioMotion.train = audioTrainId(store.playerTrain)
+    audioMotion.train = store.playerTrain
     audioMotion.branch = this.stationMotion.bostonDeparture
     audioMotion.country = audioMotion.branch ? 'USA' : locNow.activeCountry
     this.readRailAudioLocation(locNow, audioMotion)

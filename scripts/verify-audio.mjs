@@ -54,7 +54,6 @@ try {
 
 async function render([country, train, trackBed, mode]) {
   const { Soundscape, FOCUS_SCHEDULER_INTERVAL_MS } = await import('/src/audio/Soundscape.ts')
-  const { audioTrainId } = await import('/src/rolling-stock/TrainModelSpec.ts')
   const rate = 48000, duration = 24.4
   const ctx = new OfflineAudioContext(2, rate * duration, rate)
   // Only the device handshake is simulated. Capture the timer and advance
@@ -97,7 +96,7 @@ async function render([country, train, trackBed, mode]) {
     if (i === 240) s.playStationChime('arrival', country)
     if (i === 300) s.playStationChime('departure', country)
     s.update({
-      country, train: audioTrainId(train), trackBed, speedKmh: v * 3.6, speedRatio: v * 3.6 / 200,
+      country, train, trackBed, speedKmh: v * 3.6, speedRatio: v * 3.6 / 200,
       stationPhase: brake ? 'braking' : dwell ? 'dwelling' : depart ? 'departing' : 'cruising',
       distanceToNextStationM: depart ? 9000 : distance, stationDistanceM: distance,
       acceleration: brake ? -1 : depart ? 0.85 : 0, tractionEffort: brake ? -0.88 : dwell ? 0 : depart ? 0.8 : 0.3,
@@ -118,7 +117,7 @@ async function render([country, train, trackBed, mode]) {
     await ctx.resume()
   }
   const result = await done
-  const { creakCount } = s.getTopologyDiagnostics()
+  const { creakCount, doorWarningCount } = s.getTopologyDiagnostics()
   s.dispose()
   let peak = 0, clipped = 0, invalid = 0
   const db = x => x === 0 ? null : +(20 * Math.log10(x)).toFixed(3)
@@ -159,8 +158,9 @@ async function render([country, train, trackBed, mode]) {
   const matches = (actual, planned) => actual.length === planned.length && actual.every((t, i) => Math.abs(t - planned[i]) < 0.004)
   const pass = !invalid && !clipped && peak <= 10 ** (-1.5 / 20) &&
     (mode === 'silent' ? peak === 0 : left > 0 && right > 0 && Math.abs(db(left) - db(right)) <= 1 && bands.every(Number.isFinite)) &&
+    doorWarningCount >= 1 &&
     matches(events.horn, [6, 17.7]) && matches(events.chime, [8.4, 15]) && matches(events.bell, expectedBells)
-  return { peak: db(peak), bands, left: db(left), right: db(right), clipped, invalid, events, creakCount, pass }
+  return { peak: db(peak), bands, left: db(left), right: db(right), clipped, invalid, events, doorWarningCount, creakCount, pass }
 }
 
 // Isolate one source at a time, retaining the rails slider, cabin low-pass,
@@ -177,7 +177,7 @@ async function measure([train, cameraMode, source]) {
   const s = new Soundscape()
   if (!await s.unlockAndUnmute(1, 0)) throw Error('No audio graph')
   window.setInterval = interval
-  const drive = [s.tractionOsc, s.tractionSideOsc, s.tractionHarm]
+  const drive = [s.tractionOsc, s.tractionSideOsc, s.tractionMotorOsc, s.tractionHarm]
   for (const node of s.steadySources) {
     if (source !== 'traction' || !drive.includes(node)) node.disconnect()
   }

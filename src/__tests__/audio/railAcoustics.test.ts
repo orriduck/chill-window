@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { computeTrainSoundMixInto, createEmptyMix, type TrainAudioMotion } from '../../audio/Soundscape'
-import { trackBed } from '../../audio/railAcoustics'
-import { audioTrainId } from '../../rolling-stock/TrainModelSpec'
+import { DRIVES, trackBed } from '../../audio/railAcoustics'
 import { PLAYER_TRAINS } from '../../rolling-stock/playerFleet'
 import { GLOBAL_STATIONS } from '../../world/GlobalRailNetwork'
 
@@ -34,10 +33,12 @@ describe('the train and the line', () => {
     // Allow pitch drops as the pulse count falls. Require at least three
     // semitones of separation somewhere in the first 80 km/h for each pair.
     for (const tractionEffort of [0.7, -0.5]) {
-      const sweeps = PLAYER_TRAINS.map(({ id }) =>
+      const sweeps = PLAYER_TRAINS.map(({ id: train }) =>
         [10, 20, 30, 40, 50, 60, 70, 80].map(speedKmh => {
-          const sound = mix({ train: audioTrainId(id), speedKmh, tractionEffort })
+          const sound = mix({ train, speedKmh, tractionEffort })
           expect(sound.tractionGain + sound.brakeInverterGain).toBeGreaterThan(0)
+          expect(sound.tractionMotorHz).toBeGreaterThanOrEqual(52)
+          expect(sound.brakeMotorHz).toBeGreaterThanOrEqual(52)
           return tractionEffort > 0 ? sound.tractionHz : sound.brakeHz
         }))
       sweeps.forEach((a, i) => {
@@ -45,6 +46,25 @@ describe('the train and the line', () => {
           expect(Math.max(...a.map((hz, j) => 12 * Math.abs(Math.log2(hz / b[j]))))).toBeGreaterThan(3)
         }
       })
+    }
+  })
+
+  it('distinguishes distributed underfloor EMUs from power-concentrated trainsets inside and outside', () => {
+    const distributed = PLAYER_TRAINS.map(t => t.id).filter(id => DRIVES[id].distributed)
+    const concentrated = PLAYER_TRAINS.map(t => t.id).filter(id => !DRIVES[id].distributed)
+    expect(distributed.sort()).toEqual(['crh2e-longitudinal', 'jr285-sunrise', 'sbb-giruno-rabe501'])
+    expect(concentrated).toHaveLength(5)
+
+    for (const d of distributed) {
+      const dIn = mix({ train: d, cameraMode: 'window' })
+      for (const c of concentrated) {
+        const cIn = mix({ train: c, cameraMode: 'window' })
+        const cOut = mix({ train: c, cameraMode: 'exterior' })
+        expect(dIn.tractionGain).toBeGreaterThan(cIn.tractionGain)
+        expect(dIn.gearShare).toBeGreaterThan(cIn.gearShare * 3)
+        expect(dIn.tractionFilterHz).toBeGreaterThan(cIn.tractionFilterHz)
+        expect(cOut.coolingBlowerGain).toBeGreaterThan(mix({ train: d, cameraMode: 'exterior' }).coolingBlowerGain * 2)
+      }
     }
   })
 
@@ -63,10 +83,26 @@ describe('the train and the line', () => {
     expect(mix({ speedKmh: 0, tractionEffort: -1 }).brakeInverterGain).toBe(0)
   })
 
-  it('softens airflow during dwell, with the doors open and outside', () => {
+  it('tunes HVAC, auxiliary frequencies and tunnel bore resonance per train and cuts power in neutral sections', () => {
     const stopped = { stationPhase: 'dwelling', speedKmh: 0 } as const
     expect(mix(stopped).hvacGain).toBeLessThan(mix({ speedKmh: 0 }).hvacGain)
     expect(mix({ ...stopped, doorOpenProgress: 1 }).hvacGain).toBeLessThan(mix(stopped).hvacGain)
     expect(mix({ ...stopped, cameraMode: 'exterior' }).hvacGain).toBeLessThan(mix(stopped).hvacGain)
+
+    // Night sleepers run quieter cabin diffusers than older power-car express stock
+    expect(mix({ train: 'jr285-sunrise' }).hvacGain).toBeLessThan(mix({ train: 'amtrak-acela' }).hvacGain)
+    expect(mix({ train: 'crh2e-longitudinal' }).hvacGain).toBeLessThan(mix({ train: 'cr220j-fuxing' }).hvacGain)
+    expect(mix({ train: 'sbb-giruno-rabe501' }).auxFundamentalHz).toBeCloseTo(66.8)
+    expect(mix({ train: 'amtrak-acela' }).auxFundamentalHz).toBe(60)
+    expect(mix({ train: 'sncf-tgv-m' }).auxFundamentalHz).toBe(50)
+
+    // Neutral section cuts all powered traction, HVAC, auxiliary hum and cooling blowers
+    const neutral = mix({ train: 'amtrak-acela', neutralSection: true })
+    expect(neutral.tractionGain + neutral.brakeInverterGain + neutral.hvacGain + neutral.compressorHumGain + neutral.coolingBlowerGain).toBe(0)
+
+    // Subsea bore attenuates external wind further than a mountain tunnel (echo comes from AcousticSpaces IR)
+    const mountain = mix({ tunnelFactor: 1, tunnelStyle: 'mountain' })
+    const subsea = mix({ tunnelFactor: 1, tunnelStyle: 'subsea' })
+    expect(subsea.windGain).toBeLessThan(mountain.windGain)
   })
 })

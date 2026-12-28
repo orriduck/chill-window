@@ -1,6 +1,6 @@
 import type { ModelKey } from '../core/Assets'
 
-export type FleetModelId =
+export type TrainModelId =
   | 'sbb-giruno-rabe501'
   | 'crh2e-longitudinal'
   | 'jr285-sunrise'
@@ -10,10 +10,7 @@ export type FleetModelId =
   | 'amtrak-avelia-liberty'
   | 'sncf-tgv-m'
 
-// The sound bank still indexes these two profiles by the original IDs.
-export const audioTrainId = (id: FleetModelId) =>
-  id === 'jr285-sunrise' ? 'e5-shinkansen' : id === 'crh2e-longitudinal' ? 'cr400bf-fuxing' : id
-export type TrainModelId = ReturnType<typeof audioTrainId>
+export type FleetModelId = TrainModelId
 
 export interface ExteriorLiveryPalette {
   /** Primary fuselage / composite body hex color */
@@ -56,7 +53,7 @@ export type RollingStockAssetPack = {
 })
 
 export interface TrainModelSpec {
-  id: FleetModelId
+  id: TrainModelId
   displayName: string
   operator: string
   country: string

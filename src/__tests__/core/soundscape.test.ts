@@ -10,9 +10,8 @@ import { resolveSpaceWeights } from '../../audio/acousticSpaces'
 import { BodyCreaks, CREAK_CAUSE_GAP_SEC } from '../../audio/bodyCreaks'
 import { resolvePassingSound } from '../../audio/passingTrain'
 import { resolveRainOnGlass } from '../../audio/rainOnGlass'
-import { audioTrainId } from '../../rolling-stock/TrainModelSpec'
 import { PLAYER_TRAINS } from '../../rolling-stock/playerFleet'
-import { StationSignals } from '../../audio/stationSignals'
+import { StationSignals, VOICES } from '../../audio/stationSignals'
 import { stationPresence } from '../../audio/stationAmbience'
 import { loadPersistedJourneyProgress, savePersistedJourneyProgress } from '../../store/trainStore'
 
@@ -498,35 +497,53 @@ describe('what the rider hears of the place', () => {
 })
 
 describe('station calls', () => {
-  it('changes the horn envelope and cabin cue when switching trains at the same platform', () => {
-    const calls = new Set<string>(), cues = new Set<number>()
+  it('keeps each train’s own horn pipes, full PA melody and plug-door warning across countries', () => {
+    const hornSignatures = new Set<string>()
+    const paMelodies = new Set<string>()
+    const doorSignatures = new Set<string>()
     for (const { id: train } of PLAYER_TRAINS) {
       const ctx = new FakeAudioContext()
       const audio = ctx as unknown as BaseAudioContext
       const signals = new StationSignals(audio, audio.destination, audio.destination)
-      signals.update({ ...cruise, train: audioTrainId(train), country: 'France', speedKmh: 9, stationPhase: 'departing', stationDistanceM: 5 }, 1)
-      const pipes = ctx.createdOscillators.splice(0)
-      expect(pipes.map(p => p.frequency.value)).toEqual([370, 740, 660, 1320])
-      calls.add(pipes.map(p => p.stoppedAt).join(','))
+      const voice = VOICES[train]
+
+      signals.update({ ...cruise, train, country: 'USA', speedKmh: 9, stationPhase: 'departing', stationDistanceM: 5 }, 1)
+      const americanBell = train === 'amtrak-acela' || train === 'amtrak-avelia-liberty'
+      expect(signals.bells).toBe(americanBell ? 1 : 0)
+      const pipes = ctx.createdOscillators.splice(0).slice(signals.bells * 14)
+      expect(pipes.map(p => p.frequency.value)).toEqual(voice.pipes.flatMap(hz => [hz, hz, hz * 2]))
+      hornSignatures.add(`${voice.pipes.join('-')}:${pipes.map(p => p.stoppedAt?.toFixed(3)).join(',')}`)
+
+      // Corridor country never truncates the train's onboard PA melody
       signals.chime('departure', 'USA')
-      expect(ctx.createdOscillators).toHaveLength(2)
-      cues.add(ctx.createdOscillators[0].frequency.value)
+      const pa = ctx.createdOscillators.splice(0)
+      expect(pa).toHaveLength(voice.departurePaHz.length * 2)
+      paMelodies.add(voice.departurePaHz.join('-'))
+
+      signals.doorWarning('close', 2)
+      const door = ctx.createdOscillators.splice(0)
+      expect(door.map(d => d.frequency.value)).toEqual([...voice.door.closeHz])
+      doorSignatures.add(`${voice.door.wave ?? 'sine'}:${voice.door.closeHz.join('-')}:${voice.door.stepSec}`)
     }
-    expect(calls.size).toBe(PLAYER_TRAINS.length)
-    expect(cues.size).toBe(PLAYER_TRAINS.length)
+    expect(hornSignatures.size).toBe(PLAYER_TRAINS.length)
+    expect(paMelodies.size).toBe(PLAYER_TRAINS.length)
+    expect(doorSignatures.size).toBe(PLAYER_TRAINS.length)
   })
 
   it.each([
     ['amtrak-acela', [311, 370, 415, 494, 622]],
-    ['amtrak-avelia-liberty', [370, 660, 370]]
-  ] as const)('sounds the %s call in Boston', (train, frequencies) => {
+    ['amtrak-avelia-liberty', [370, 660, 370]],
+    ['cr220j-fuxing', [294, 370]],
+    ['crh2e-longitudinal', [440, 554]],
+    ['jr285-sunrise', [523.25, 659.25, 783.99]]
+  ] as const)('sounds the %s hardware horn call in Boston without K5LA override', (train, frequencies) => {
     const ctx = new FakeAudioContext()
     const audio = ctx as unknown as BaseAudioContext
     const signals = new StationSignals(audio, audio.destination, audio.destination)
     signals.update({ ...cruise, train, country: 'USA', levelCrossing: true }, 0.8)
     ctx.createdOscillators.length = 0
     signals.update({ ...cruise, train, country: 'USA', speedKmh: 9, stationPhase: 'departing', stationDistanceM: 4 }, 1)
-    expect(ctx.createdOscillators.map(p => p.frequency.value)).toEqual(frequencies.flatMap(hz => [hz, hz * 2]))
+    expect(ctx.createdOscillators.map(p => p.frequency.value)).toEqual(frequencies.flatMap(hz => [hz, hz, hz * 2]))
   })
 
   it.each(['USA', 'Canada', 'Switzerland'])('gates the bell, horns and PA cues in %s', async country => {
