@@ -112,7 +112,11 @@ export function createStructureMaterials(
     uWetness.mul(0.85)
   )
 
-  const concreteWallUv = vec2(positionWorld.x.add(positionWorld.z).mul(0.18), positionWorld.y.mul(0.18))
+  const concreteWallUv = mix(
+    vec2(positionWorld.x.add(positionWorld.z).mul(0.18), positionWorld.y.mul(0.18)),
+    vec2(positionWorld.x.mul(0.18), positionWorld.z.mul(0.18)),
+    smoothstep(float(0.55), float(0.85), abs(normalWorld.y))
+  )
   const concreteMat = new THREE.MeshStandardNodeMaterial({
     color: '#a4acb4',
     normalMap: concreteSet.normal ?? pbr?.ashlarStone.normal ?? null,
@@ -635,6 +639,22 @@ const FREE_FOOT_M = -2
 const FREE_BUTTRESS_STEP_M = 8
 const PORTAL_APRON_M = 8
 
+/** Scale BoxGeometry UVs to world metres so concrete/stone portal aprons tile evenly without stretching. */
+function makeWorldTiledBox(w: number, h: number, d: number, uvPerM = 0.22): THREE.BoxGeometry {
+  const geom = new THREE.BoxGeometry(w, h, d)
+  const norm = geom.getAttribute('normal') as THREE.BufferAttribute
+  const uvAttr = geom.getAttribute('uv') as THREE.BufferAttribute
+  for (let i = 0; i < uvAttr.count; i++) {
+    const nx = Math.abs(norm.getX(i))
+    const ny = Math.abs(norm.getY(i))
+    const su = nx > 0.5 ? d : w
+    const sv = ny > 0.5 ? d : h
+    uvAttr.setXY(i, uvAttr.getX(i) * su * uvPerM, uvAttr.getY(i) * sv * uvPerM)
+  }
+  uvAttr.needsUpdate = true
+  return geom
+}
+
 function freeCoverShell(samples: SplineSample[], center: number, half: number, top: number, mat: THREE.Material): THREE.Mesh[] {
   const profile: [number, number][] = [[-half, FREE_FOOT_M], [-half, top], [-half, top], [half, top], [half, top], [half, FREE_FOOT_M]]
   const pos: number[] = [], uv: number[] = [], idx: number[] = [], out: THREE.Mesh[] = []
@@ -817,7 +837,7 @@ export function buildMountainTunnelSegment(
       }
       const parts: [number, number, number, number, number, number][] = [[to - from + 0.3, 0.32, 1.3, (from + to) / 2, top + 0.16, 0]]
       // The land is left open in front of a bank: this apron closes it beside the bed.
-      if (!isCityCover(portalSmp.s) && !free) parts.push([2 * half, 0.4, PORTAL_APRON_M, 0, -0.75, PORTAL_APRON_M / 2])
+      if (!isCityCover(portalSmp.s) && !free) parts.push([2 * half, 0.4, PORTAL_APRON_M, 0, -0.64, PORTAL_APRON_M / 2 - 1.5])
       let at = from
       for (const [a, b] of openings) {
         parts.push([a - at, top + 0.8, 0.9, (at + a) / 2, (top - 0.8) / 2, 0], [b - a, top - cityCeilingM, 0.9, (a + b) / 2, (top + cityCeilingM) / 2, 0])
@@ -829,7 +849,7 @@ export function buildMountainTunnelSegment(
         parts.push([b - a, 0.2, CITY_SECOND_BORE_DEPTH_M, (a + b) / 2, cityCeilingM + 0.1, -CITY_SECOND_BORE_DEPTH_M / 2], [b - a, cityCeilingM + 0.8, 0.2, (a + b) / 2, (cityCeilingM - 0.8) / 2, -CITY_SECOND_BORE_DEPTH_M])
       }
       for (const [w, h, d, x, y, z] of parts) {
-        const part = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats.dryConcreteMat)
+        const part = new THREE.Mesh(makeWorldTiledBox(w, h, d), mats.dryConcreteMat)
         part.position.copy(portalCenter).addScaledVector(tmpLeft, x).addScaledVector(up, y).addScaledVector(tmpFwd, z)
         part.quaternion.setFromRotationMatrix(basis)
         g.add(part)
@@ -843,23 +863,26 @@ export function buildMountainTunnelSegment(
       portal.scale.set(1.62, 1.14, 1.0)
       g.add(portal)
       // Close the punched Ring 0 portal opening beside the ballast bed (same guard as city-cover portals)
-      // plus flared masonry portal wing walls sealing the Ring 0 vertical cut beside the tracks (4.3 m+ clear of both tracks).
-      const apron = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.4, PORTAL_APRON_M), mats.stoneMat)
-      apron.position.copy(portalCenter).addScaledVector(up, -0.75).addScaledVector(tmpFwd, PORTAL_APRON_M / 2 - 1.5)
+      // plus flared masonry portal wing walls sealing the Ring 0 vertical cut beside the tracks (3.15 m clear of both track centers).
+      const apron = new THREE.Mesh(makeWorldTiledBox(19.0, 0.4, PORTAL_APRON_M), mats.stoneMat)
+      apron.position.copy(portalCenter).addScaledVector(up, -0.64).addScaledVector(tmpFwd, PORTAL_APRON_M / 2 - 1.5)
       apron.quaternion.setFromRotationMatrix(basis)
       g.add(apron)
-      const wingLen = PORTAL_APRON_M - 1.2
+      const wingLen = PORTAL_APRON_M
+      const wingDepth = 3.95
       for (const side of [-1, 1]) {
         const shape = new THREE.Shape()
-        shape.moveTo(-1.5, -1.5)
-        shape.lineTo(wingLen - 1.5, -1.5)
-        shape.lineTo(wingLen - 1.5, 2.2)
-        shape.lineTo(-1.5, 9.6)
+        shape.moveTo(-1.5, -1.6)
+        shape.lineTo(wingLen - 1.5, -1.6)
+        shape.lineTo(wingLen - 1.5, 1.6)
+        shape.lineTo(-1.5, 10.6)
         shape.closePath()
-        const wingGeo = new THREE.ExtrudeGeometry(shape, { depth: 1.8, bevelEnabled: false })
+        const wingGeo = new THREE.ExtrudeGeometry(shape, { depth: wingDepth, bevelEnabled: false })
         // Shape lies in XY (X = forward along portal +Z, Y = height +Y); rotate so depth spans local X and shape-X spans local Z.
         wingGeo.rotateY(-Math.PI / 2)
-        wingGeo.translate(side * 7.2 + 0.9, 0, 0)
+        // Keep the inner track-facing edge at |x| = 5.25 m (0.15 m inside the Ring 0 vertex at |lat| = 7.5 on the Track 2 side)
+        // so the cut slope stays completely behind the masonry face on both sides.
+        wingGeo.translate(side > 0 ? 5.25 + wingDepth : -5.25, 0, 0)
         const wing = new THREE.Mesh(wingGeo, mats.stoneMat)
         wing.position.copy(portalCenter)
         wing.quaternion.setFromRotationMatrix(basis)

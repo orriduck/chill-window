@@ -1020,7 +1020,7 @@ export function sampleCorridorTerrainHeight(
   if (tunnelFactor > 0.001) {
     const innerMassif = computeTunnelInnerMassif(s)
     const isSubsea = computeTunnelStyle(s) === 'subsea'
-    const flankWeight = smoothstep(5.8, 13.5, Math.abs(lateralM - DOUBLE_TRACK_SPACING_M * 0.5))
+    const flankWeight = smoothstep(7.2, 14.5, Math.abs(lateralM - DOUBLE_TRACK_SPACING_M * 0.5))
     const hoodLip = Math.max(tunnelBoreRoofClose, tunnelFactor * flankWeight)
     const baseHoodClearance = isSubsea ? 9.15 : 8.15
     const massifExtra = isSubsea ? 18 + ridge * 16 : 28 + ridge * 24
