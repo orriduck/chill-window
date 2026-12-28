@@ -17,7 +17,7 @@ export const DebugJourneyReadout: React.FC = () => {
       const at = motion.phase === 'dwelling' && motion.currentStation
       const station = at || motion.nextStation
       const distance = at ? 0 : motion.distanceToNextStationM
-      ref.current.textContent = `${at ? 'At' : 'To'} ${station.name} · ${formatRailDistance(distance)}`
+      ref.current.textContent = `${at ? 'At' : 'To'} ${station.name} · ${formatRailDistance(distance).replace(' ', '\u00a0')}`
       ref.current.dataset.station = station.stationId
       ref.current.dataset.distanceM = String(distance)
       ref.current.title = `${at ? 'Reference coach at' : 'Remaining rail path to'} ${station.name} (${station.stationId}); stop anchor, including reversals and branch paths. ${state.bostonDeparture ? 'Boston branch' : 'Main line'}.`
