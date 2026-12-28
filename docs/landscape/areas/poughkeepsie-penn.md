@@ -37,6 +37,15 @@ The rounded pier keys of each pair are too close to identify one level alone.
 both levels via posts along the kerbs, keeping the lower lanes open. The bearing spacing
 and post dimensions are model estimates. See the [bridge references](../../../REFERENCES.md).
 
+Over water, the two levels stay separate to the edge of the mapped road extract.
+A common end coordinate there represents a cut through the frame. It provides
+no road connection between levels.
+
+At Arden Point (km 39.196) the mapped trail reaches the bridge at the junction.
+A graded landing connects the path to the deck. At Riverbank State Park and
+five other overpasses the high approach carries across the deck. The pavement,
+parapets and underside follow the same raised profile.
+
 Road benches follow the encoded road vertices. Esri World Imagery and the OSM extract
 locate the shore roads. The 2026-12-27 check of 3DEP samples along Breakneck Road
 gave ground heights about 7.1 to 9.5 m above the estimated rail profile between

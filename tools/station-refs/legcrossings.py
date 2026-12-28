@@ -1113,7 +1113,7 @@ def main(name, profile, roads, water, windows=None):
              for spec in line.cfg["crossings"].get("departureLevels", []) if "pavingEnds" in spec]
     if joins:
         extra += f"  stationJoins: {json.dumps(joins)},\n"
-    for key in ("aprons", "entrances", "skewPierClearance", "bridgeApproaches", "columnBents", "doubleDecks", "approachGrades", "roadGrades"):
+    for key in ("aprons", "entrances", "skewPierClearance", "bridgeApproaches", "columnBents", "doubleDecks", "approachGrades", "continuousDecks", "trailLandings", "vergeGrades", "roadGrades"):
         if controls := line.cfg["crossings"].get(key):
             extra += f"  {key}: {json.dumps(controls)},\n"
     credit = f'Rail and ground: {line.cfg["railCredit"]}'

@@ -47,6 +47,14 @@ followed by the encoded underpass centres, in metres from Penn. The compiler che
 each centre against the crossing data before writing the shared span. The skew
 clearance check still applies across the full width of the railway.
 
+At 23rd Avenue the three mapped crossings at km 10.160, 10.1705 and 10.1925
+share the opening from km 10.145 to 10.202. The outer bounds and approach
+grades are estimates from mapped streets and Esri imagery. On both Penn
+approaches, selected road benches reach the first terrain column outside
+the ballast. The inner terrain columns and running rail heights stay fixed.
+The 3DEP samples describe nearby bare earth. Road and deck heights relative
+to the game rail profile remain estimates.
+
 At Hell Gate the northern water edge met a high bank in one terrain sample.
 The valley blends the bank into the bridge approach without changing the water
 outline or the rail profile. The Esri imagery and mapped streets constrain the

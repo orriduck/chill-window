@@ -1,11 +1,13 @@
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three/webgpu'
-import { buildCrossing } from '../../world/stations/legCrossings'
+import { UnifiedWorldSurface } from '../../world/UnifiedWorldSurface'
+import { decodeRoads, prepareRoadTileLayout, roadGround } from '../../world/stations/legRoads'
+import { buildCrossing, crossingHeights } from '../../world/stations/legCrossings'
 import { accToGeometry, newAcc } from '../../world/stations/StationKitGeometry'
 import { beforeAll, expect, it } from 'vitest'
 import { crossingsOf, crossingAt, crossingSkew, openingOf } from '../../world/crossings'
 import { applyLegScape, loadScapes } from '../../world/legScape'
 import { surveyedLines } from '../../world/surveyedRail'
-import { evaluateElevation } from '../../world/WorldSpline'
+import { evaluateElevation, WorldSpline } from '../../world/WorldSpline'
 
 beforeAll(loadScapes)
 
@@ -69,5 +71,47 @@ it('leaves both lower roadways of the George Washington Bridge clear beneath the
   } finally {
     mesh.geometry.dispose()
     mesh.material.dispose()
+  }
+})
+
+it('keeps the lower roadway clear out to the Hudson clip on both halves of the George Washington Bridge', async () => {
+  const line = surveyedLines().find(l => l.line.from === 'poughkeepsie')!.line
+  const roads = decodeRoads(await line.roads!()).roads.filter(r =>
+    r.bridge && r.cls === 0 && r.points.every(([past, side]) => Math.abs(past - 104086) < 25 && side > 130))
+  expect(roads).toHaveLength(4)
+  const decks = crossingsOf(line.crossings).filter(c => Math.abs(c.points[c.mid].past - 104047) < 10)
+  const layout = prepareRoadTileLayout(roads, (past, side) => ({ x: side, z: -past }), () => -12, decks, () => 0, -10)
+  for (const direction of [-1, 1]) {
+    const pair = roads.filter(r => Math.sign(r.points[0][1] - r.points.at(-1)![1]) === direction)
+    expect(pair).toHaveLength(2)
+    for (const fraction of [0, 0.25, 0.5, 0.75, 1]) {
+      const [lower, upper] = pair.map(r => layout.deckAt(r, layout.bridges.get(r)!.totalLen * fraction)!).sort((a, b) => a - b)
+      expect(upper - lower).toBeGreaterThan(5.5)
+    }
+  }
+})
+
+it('carries the Riverbank Park access road across the railway without a sudden drop at the abutment', () => {
+  const hudson = surveyedLines().find(l => l.line.from === 'poughkeepsie')!
+  const road = crossingsOf(hudson.line.crossings).find(c => c.points[c.mid].past === 106708)!
+  const spline = new WorldSpline(hudson.stopS + 106708)
+  const surface = new UnifiedWorldSurface(spline)
+  const s = hudson.stopS + 106708
+  spline.rebaseToS(s)
+  spline.recenterOriginImmediate(s)
+  surface.ensureCacheAround(s)
+  const rows = crossingHeights(road, {
+    world: (past, side) => {
+      const p = spline.sampleLocal(hudson.stopS + past)
+      return { x: p.worldPos.x - side * p.flatLeft.x, z: p.worldPos.z - side * p.flatLeft.z }
+    },
+    railY: past => spline.sampleLocal(hudson.stopS + past).worldPos.y,
+    track2: () => 4.2, ground: roadGround(surface), anchor: { x: 0, y: 0, z: 0 }, dryM: -Infinity
+  })
+  const centre = rows.findIndex(p => p && Math.hypot(p.x, p.z) < 1)
+  expect(centre).toBeGreaterThan(9)
+  for (let i = centre - 8; i <= centre + 3; i++) {
+    const a = rows[i - 1]!, b = rows[i]!
+    expect(Math.abs(b.y - a.y) / Math.hypot(b.x - a.x, b.z - a.z)).toBeLessThan(0.12)
   }
 })

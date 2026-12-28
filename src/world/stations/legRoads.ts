@@ -2,7 +2,7 @@ import type { WorldSurfaceSample } from '../UnifiedWorldSurface'
 import type { Leg } from '../boston/portland/track'
 import type { Crossing } from '../crossings'
 import { RING0_MAX_LATERAL_M, RING1_GRID_STEP_M } from '../UnifiedWorldSurface'
-import { EDGE_CONCRETE_CODE, EDGE_STONE_CODE, STREET_WALL_COLOUR, ROAD_HALF_WIDTH_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
+import { EDGE_CONCRETE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, STREET_WALL_COLOUR, ROAD_HALF_WIDTH_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
 import type { HighwayFurnitureCollector, HighwayFurnitureSample } from './highwayFurniture'
 import { gradeHighways, type GradeLand } from './highwayGrade'
 
@@ -252,6 +252,9 @@ export interface RoadBridgeProfile {
   totalLen: number
   /** Match the approach height at both dry bank abutments. */
   joinBanks?: boolean
+  /** The lower continuation carries both decks on one frame. */
+  upperRiseM?: number
+  onLowerFrame?: boolean
   /** True when the start or end connects to another bridge segment (no end abutment wall needed there). */
   startBridgeConn: boolean
   endBridgeConn: boolean
@@ -733,6 +736,40 @@ export function prepareRoadTileLayout(
   if (grade) {
     const ends = (crossings ?? []).filter((c) => c.kind !== 'water').flatMap((c) => [c.points[0], c.points[c.points.length - 1]].map((p) => world(p.past, p.lat)))
     gradeHighways(infos, clusters.length, { ground, dryM, ends, unders: crossingSegs.filter((c) => !c.water), ...grade }, bridges)
+  }
+
+  // An extract can clip both levels at the same point over water. They
+  // share a frame there, not a road junction. Carry each bearing height
+  // out from the crossing instead of merging the levels at the clip.
+  const stacked = crossings?.filter(c => c.upperDeckRiseM) ?? []
+  for (const c of stacked) {
+    if (!c.upperDeckRiseM || !railY) continue
+    for (const end of [c.points[0], c.points[c.points.length - 1]]) {
+      const lowerY = railY(end.past) + end.h
+      const continuation = (y: number) => {
+        for (const [road, profile] of bridges) {
+          if (!road.bridge || road.cls !== c.cls) continue
+          for (const i of [0, road.points.length - 1]) {
+            const [past, side] = road.points[i]
+            if (Math.hypot(past - end.past, side - end.lat) > 7) continue
+            const start = i === 0, h = profile.ys[start ? 0 : profile.ys.length - 1]
+            const far = profile.pts[start ? profile.pts.length - 1 : 0]
+            if (h !== null && Math.abs(h - y) < 0.5 && ground(far.x, far.z) < dryM) return { profile, h, far, start }
+          }
+        }
+      }
+      const lower = continuation(lowerY), upper = continuation(lowerY + c.upperDeckRiseM)
+      if (!lower || !upper || Math.hypot(lower.far.x - upper.far.x, lower.far.z - upper.far.z) > 3) continue
+      // Opposing carriageways rest on the same transverse frame.
+      const bearings = stacked.flatMap(o => [o.points[0], o.points[o.points.length - 1]])
+        .filter(p => Math.hypot(p.past - end.past, p.lat - end.lat) < 2 * DECK_JOIN_M)
+      const commonY = bearings.reduce((sum, p) => sum + railY(p.past) + p.h, 0) / bearings.length
+      for (const { profile, start, h } of [lower, upper]) {
+        profile.ys = profile.dists.map(d => h + (commonY - lower.h) * Math.min(1, (start ? d : profile.totalLen - d) / 12))
+      }
+      lower.profile.upperRiseM = upper.h - lower.h
+      upper.profile.onLowerFrame = true
+    }
   }
 
   // 2. Asymmetric median preservation (one-way) & collinear width-step tapers (all cls <= 1 motorways/trunks).
@@ -1536,7 +1573,7 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
         emitAbutment(acc, abutEnd, 1, ground, anchor)
       }
       const spanLen = sb.along - sa.along
-      if (spanLen >= 18) {
+      if (spanLen >= 18 && !bridgeProfile.onLowerFrame) {
         const count = Math.max(1, Math.floor((spanLen - 10) / PIER_PITCH_M))
         for (let p = 1; p <= count; p++) {
           const targetAlong = sa.along + (spanLen * p) / (count + 1)
@@ -1560,7 +1597,7 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
               break
             }
           }
-          if (chosen) emitBridgePiers(acc, chosen, ground, anchor)
+          if (chosen) emitBridgePiers(acc, chosen, ground, anchor, bridgeProfile.upperRiseM)
         }
       }
       i = b + 1
@@ -1898,6 +1935,9 @@ export function buildTownRoadJunctions(
 
   for (let ci = 0; ci < clusters.length; ci++) {
     const c = clusters[ci]
+    // The clipped ends of superposed spans have no shared junction apron.
+    if (c.arms.length === 2 && c.arms.some(a => layout?.bridges.get(a.road)?.onLowerFrame)
+      && c.arms.some(a => layout?.bridges.get(a.road)?.upperRiseM)) continue
     const mArms = c.arms.filter((a) => a.road.cls <= 1)
     if (mArms.length === 1) openMotorwayEnds.push({ clusterIdx: ci, arm: mArms[0] })
     if (c.arms.length === 1) continue
@@ -2255,9 +2295,22 @@ function emitBridgePiers(
   acc: Acc,
   s: { x: number; z: number; ux: number; uz: number; lx: number; lz: number; halfL: number; halfR: number; left: number; right: number },
   ground: (x: number, z: number) => number,
-  anchor: { x: number; y: number; z: number }
+  anchor: { x: number; y: number; z: number },
+  upperRiseM?: number
 ): void {
   const deckY = (s.left + s.right) * 0.5
+  if (upperRiseM) {
+    const bearing = deckY - DECK_THICK_M - anchor.y, top = bearing + upperRiseM
+    const steel = (a: number, b: number, bottom: number, high: number) => {
+      const ring = [[-0.45, a], [0.45, a], [0.45, b], [-0.45, b]].map(([d, off]) => ({
+        x: s.x + s.ux * d + s.lx * off - anchor.x, z: s.z + s.uz * d + s.lz * off - anchor.z
+      }))
+      emitBox(acc, ring, bottom, high, SOFFIT_COLOUR, EDGE_RIB_CODE)
+    }
+    steel(-s.halfR - 0.55, -s.halfR - 0.05, bearing, top)
+    steel(s.halfL + 0.05, s.halfL + 0.55, bearing, top)
+    for (const h of [bearing, top]) steel(-s.halfR - 0.6, s.halfL + 0.6, h - 0.4, h + 0.1)
+  }
   const wideSpan = s.halfL + s.halfR >= 7
   const offsets = wideSpan ? [s.halfL - 1.4, -(s.halfR - 1.4)] : [0]
   const halfAlong = 0.45, halfAcross = 0.5
