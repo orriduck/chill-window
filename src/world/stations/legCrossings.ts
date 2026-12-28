@@ -308,42 +308,59 @@ function layCrossing(c: ProfiledCrossing, line: readonly Sample[], at: CrossingP
     // On overbridge approach ramps, use a unified deck weight across the carriageway so skewed abutments never twist laterally.
     const own = c.kind === 'over' ? Math.max(ownL, ownR) : Math.min(ownL, ownR)
     const wx = s.x + anchor.x, wz = s.z + anchor.z
-    if (own < 1) {
+    if (own < 1 || (c.kind === 'level' && !inPanel(s))) {
       const lRaw = at.ground(wx + px, wz + pz), rRaw = at.ground(wx - px, wz - pz), mid = at.ground(wx, wz)
-      if (mid < at.dryM || Math.min(lRaw, rRaw) === -Infinity) return null
-      lg = lRaw - anchor.y
-      rg = rRaw - anchor.y
-      if (c.kind === 'over') {
-        // Ignore rail-bed drop-offs under skewed highway shoulders, cap crown spikes, and keep carriageway flat
-        // laterally (no 7.6 m twin-carriageway embankment twist!) — retaining walls hold up the lower outer slope.
-        const latL = s.lat + s.sideLat * c.halfM
-        const latR = s.lat - s.sideLat * c.halfM
-        const lInBed = latL > -BED_LEFT_M && latL < BED_RIGHT_M
-        const rInBed = latR > -BED_LEFT_M && latR < BED_RIGHT_M
-        const l = lInBed ? mid : lRaw
-        const r = rInBed ? mid : rRaw
-        const topG = Math.max(l, mid, r) + lift - anchor.y
-        // The common Memorial Drive slab straddles the crown of the
-        // approach embankment. Keep both edges above the crown.
-        const flat = c.levelApproach && s.run > r1 ? smoothstep(Math.min(1, (line[line.length - 1].run - s.run) / 25)) : 0
-        const maxCross = (1 - flat) * Math.max(0.18, Math.min(0.45, c.halfM * 0.04))
-        const lowG = Math.max(topG - maxCross, Math.min(l, r) + lift - anchor.y)
-        const targetL = l >= r ? topG : lowG
-        const targetR = r >= l ? topG : lowG
-        left = deckY * own + targetL * (1 - own)
-        right = deckY * own + targetR * (1 - own)
-        // Never allow an overbridge approach to sink underneath a rising hillside embankment (e.g. Kennedy I-80).
-        if (Math.abs(s.lat) > BED_RIGHT_M) {
-          left = Math.max(left, targetL)
-          right = Math.max(right, targetR)
+      if (own < 1 && (mid < at.dryM || Math.min(lRaw, rRaw) === -Infinity)) return null
+      if (Number.isFinite(lRaw) && Number.isFinite(rRaw) && Number.isFinite(mid)) {
+        lg = lRaw - anchor.y
+        rg = rRaw - anchor.y
+        if (c.kind === 'over') {
+          // Ignore rail-bed drop-offs under skewed highway shoulders, cap crown spikes, and keep carriageway flat
+          // laterally (no 7.6 m twin-carriageway embankment twist!) — retaining walls hold up the lower outer slope.
+          const latL = s.lat + s.sideLat * c.halfM
+          const latR = s.lat - s.sideLat * c.halfM
+          const lInBed = latL > -BED_LEFT_M && latL < BED_RIGHT_M
+          const rInBed = latR > -BED_LEFT_M && latR < BED_RIGHT_M
+          const l = lInBed ? mid : lRaw
+          const r = rInBed ? mid : rRaw
+          const topG = Math.max(l, mid, r) + lift - anchor.y
+          // The common Memorial Drive slab straddles the crown of the
+          // approach embankment. Keep both edges above the crown.
+          const flat = c.levelApproach && s.run > r1 ? smoothstep(Math.min(1, (line[line.length - 1].run - s.run) / 25)) : 0
+          const maxCross = (1 - flat) * Math.max(0.18, Math.min(0.45, c.halfM * 0.04))
+          const lowG = Math.max(topG - maxCross, Math.min(l, r) + lift - anchor.y)
+          const targetL = l >= r ? topG : lowG
+          const targetR = r >= l ? topG : lowG
+          left = deckY * own + targetL * (1 - own)
+          right = deckY * own + targetR * (1 - own)
+          // Never allow an overbridge approach to sink underneath a rising hillside embankment (e.g. Kennedy I-80).
+          if (Math.abs(s.lat) > BED_RIGHT_M) {
+            left = Math.max(left, targetL)
+            right = Math.max(right, targetR)
+          }
+        } else if (c.kind === 'level') {
+          const crown = Math.max(0, mid - (lRaw + rRaw) / 2)
+          const maxCap = Math.max(lRaw, mid, rRaw) + 0.15
+          const baseL = Math.min(maxCap, lRaw + crown) + lift - anchor.y
+          const baseR = Math.min(maxCap, rRaw + crown) + lift - anchor.y
+          const midLift = mid + lift - anchor.y
+          if (own < 1) {
+            left = left * ownL + baseL * (1 - ownL)
+            right = right * ownR + baseR * (1 - ownR)
+          }
+          // Never let a level-crossing approach dip underneath Ring0 terrain between the rails and the far blend end.
+          if (s.lat < -PANEL_SIDE_M - 0.5 || s.lat > at.track2(s.past) + PANEL_SIDE_M + 0.5) {
+            left = Math.max(left, baseL, midLift)
+            right = Math.max(right, baseR, midLift)
+          }
+        } else {
+          const crown = Math.max(0, mid - (lRaw + rRaw) / 2)
+          const maxCap = Math.max(lRaw, mid, rRaw) + 0.15
+          const baseL = Math.min(maxCap, lRaw + crown) + lift - anchor.y
+          const baseR = Math.min(maxCap, rRaw + crown) + lift - anchor.y
+          left = left * ownL + baseL * (1 - ownL)
+          right = right * ownR + baseR * (1 - ownR)
         }
-      } else {
-        const crown = Math.max(0, mid - (lRaw + rRaw) / 2)
-        const maxCap = Math.max(lRaw, mid, rRaw) + 0.15
-        const baseL = Math.min(maxCap, lRaw + crown) + lift - anchor.y
-        const baseR = Math.min(maxCap, rRaw + crown) + lift - anchor.y
-        left = left * ownL + baseL * (1 - ownL)
-        right = right * ownR + baseR * (1 - ownR)
       }
     } else if (c.kind === 'over' && Math.abs(s.lat) > BED_RIGHT_M) {
       // Keep overbridge abutment ends cleanly above rising hillside ground so terrain never slices/chops a deck end.
@@ -440,6 +457,40 @@ function layCrossing(c: ProfiledCrossing, line: readonly Sample[], at: CrossingP
     const nearest = (run: number) => rows.reduce<PavedRow | null>((m, r) => (r && (!m || Math.abs(r.along - run) < Math.abs(m.along - run)) ? r : m), null)
     const joints = (at.joints ?? []).flatMap(({ run, y }) => { const r = nearest(run); return r && r.own < 1 && Math.abs(r.along - run) < STEP_M ? [{ along: r.along, y: y + lift - anchor.y }] : [] })
     levelStreet(rows, [...rows.flatMap((r) => (r && r.own >= 1 ? [{ along: r.along, y: null }] : [])), ...joints])
+    if (c.kind === 'level') {
+      // Lift segment midpoints & edges over any intermediate Ring0 terrain ridge between 3 m samples (mirrors legRoads.ts midBumps).
+      const bump = new Float64Array(rows.length)
+      for (let i = 1; i < rows.length; i++) {
+        const prev = rows[i - 1], cur = rows[i]
+        if (!prev || !cur) continue
+        const pT2 = at.track2(prev.s.past), cT2 = at.track2(cur.s.past)
+        const outApron = (prev.s.lat < -PANEL_SIDE_M - 0.5 || prev.s.lat > pT2 + PANEL_SIDE_M + 0.5) && (cur.s.lat < -PANEL_SIDE_M - 0.5 || cur.s.lat > cT2 + PANEL_SIDE_M + 0.5)
+        if (!outApron) continue
+        for (const t of [0.25, 0.5, 0.75]) {
+          const sx = prev.s.x + (cur.s.x - prev.s.x) * t, sz = prev.s.z + (cur.s.z - prev.s.z) * t
+          const ux = prev.s.ux + (cur.s.ux - prev.s.ux) * t, uz = prev.s.uz + (cur.s.uz - prev.s.uz) * t
+          const uLen = Math.hypot(ux, uz) || 1
+          const px = (uz / uLen) * c.halfM, pz = -(ux / uLen) * c.halfM
+          const wx = sx + anchor.x, wz = sz + anchor.z
+          const gMid = at.ground(wx, wz), gL = at.ground(wx + px, wz + pz), gR = at.ground(wx - px, wz - pz)
+          if (!Number.isFinite(gMid) || !Number.isFinite(gL) || !Number.isFinite(gR)) continue
+          const maxG = Math.min(Math.max(gMid, gL, gR), gMid + 1.8) + lift - anchor.y
+          const segL = prev.left + (cur.left - prev.left) * t
+          const segR = prev.right + (cur.right - prev.right) * t
+          const need = maxG - Math.min(segL, segR)
+          if (need > 0) {
+            if (need > bump[i - 1]) bump[i - 1] = need
+            if (need > bump[i]) bump[i] = need
+          }
+        }
+      }
+      for (let i = 0; i < rows.length; i++) {
+        if (rows[i] && bump[i] > 0) {
+          rows[i]!.left += bump[i]
+          rows[i]!.right += bump[i]
+        }
+      }
+    }
   }
   return { rows, ends }
 }
@@ -465,10 +516,21 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
     let { left, right } = r
     if (c.kind === 'level') {
       const t2 = at.track2(s.past)
-      const onApron = s.lat > -PANEL_SIDE_M - 0.5 && s.lat < t2 + PANEL_SIDE_M + 0.5
-      const beside = (off: number) => { const lat = s.lat + s.sideLat * off; return onApron || (lat > -PANEL_SIDE_M - 1.5 && lat < t2 + PANEL_SIDE_M + 1.5) }
-      if (beside(c.halfM)) left = Math.min(left, s.rail - PANEL_LOW_M - 0.01)
-      if (beside(-c.halfM)) right = Math.min(right, s.rail - PANEL_LOW_M - 0.01)
+      const latL = s.lat + s.sideLat * c.halfM, latR = s.lat - s.sideLat * c.halfM
+      const minLat = Math.min(s.lat, latL, latR), maxLat = Math.max(s.lat, latL, latR)
+      const distOut = minLat >= t2 + PANEL_SIDE_M ? minLat - (t2 + PANEL_SIDE_M)
+        : maxLat <= -PANEL_SIDE_M ? -PANEL_SIDE_M - maxLat
+        : -1
+      const apronY = s.rail - PANEL_LOW_M - 0.01
+      if (distOut <= 0) {
+        // Keep both road edges symmetrically tucked just below the crossing panel to prevent skewed 0.25 m twists.
+        left = Math.min(left, apronY)
+        right = Math.min(right, apronY)
+      } else if (distOut < 3.0) {
+        const w = smoothstep(distOut / 3.0)
+        left = Math.min(left, apronY + (left - apronY) * w)
+        right = Math.min(right, apronY + (right - apronY) * w)
+      }
     }
     const tint: Vec3 = isPath ? PATH : [c.halfM / 16, c.oneway ? 1 : 0, plain(s) ? 1 : 0]
     const pair: [number, number] = [
