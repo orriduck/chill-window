@@ -1,4 +1,5 @@
 import { southOrigin } from '../world/boston/ProvidenceApproach'
+import { BRANCH_HANDOFF_KEEP_M, branchHandoffForStation } from '../world/boston/portland/StationScenes'
 import * as THREE from 'three/webgpu'
 import {
   abs,
@@ -1182,6 +1183,7 @@ export class StationManager {
   private readonly clockCtx: CanvasRenderingContext2D | null
   private readonly clockSize: number
   private lastClockMinuteKey = -1
+  private isBranchStationReady: ((packId: string) => boolean) | null = null
 
   constructor(spline: WorldSpline, assets?: AssetRegistry | null, trainExteriors?: TrainExteriors | null) {
     this.spline = spline
@@ -2321,9 +2323,10 @@ export class StationManager {
         )
       }
 
-      const distToTrain = Math.abs(st.descriptor.stopS - trainS)
+      const heldForHandoff = this.isHeldForBranchHandoff(st)
+      const distToTrain = heldForHandoff ? 0 : Math.abs(st.descriptor.stopS - trainS)
       // Keep stations visible out to 2,000m (aligned with 3.1+ km full-frame railway render distance!)
-      st.group.visible = distToTrain < 2000
+      st.group.visible = heldForHandoff || distToTrain < 2000
       if (!st.group.visible) continue
       if (distToTrain < 340 && distToTrain < nearestLitDist) {
         nearestLitDist = distToTrain
@@ -2438,6 +2441,19 @@ export class StationManager {
     this.asyncCompile = fn
   }
 
+  public setBranchStationReadyCheck(fn: ((packId: string) => boolean) | null): void {
+    this.isBranchStationReady = fn
+  }
+
+  private isHeldForBranchHandoff(st: BuiltStation): boolean {
+    const portland = this.spline.portland
+    if (!portland) return false
+    const handoff = branchHandoffForStation(st.descriptor.stationId)
+    if (!handoff) return false
+    if (Math.abs(portland.distance - handoff.site.d) > BRANCH_HANDOFF_KEEP_M) return false
+    return !(this.isBranchStationReady?.(handoff.packId) ?? false)
+  }
+
   /** One mesh per draw kind, in one compile that yields between items (one mesh per frame queued them serially). */
   private precompileStation(st: BuiltStation): void {
     const compile = this.asyncCompile
@@ -2482,6 +2498,10 @@ export class StationManager {
       if (Math.abs(desc.stopS - trainS) <= 2200) {
         keepIndices.add(idx)
       }
+    }
+
+    for (const [idx, st] of this.stations.entries()) {
+      if (this.isHeldForBranchHandoff(st)) keepIndices.add(idx)
     }
 
     let changed = false
