@@ -1518,6 +1518,10 @@ export class WorldStreamer {
     this.stationSurroundings?.setHeroBinder(binder)
   }
 
+  public isBranchStationReady(packId: string): boolean {
+    return this.portlandStations.isStationReady(packId)
+  }
+
   public setYardTrainBinder(binder: YardTrainBinder | null): void {
     this.yardTrainBinder = binder
     this.stationSurroundings?.setYardTrainBinder(binder)
@@ -1573,7 +1577,7 @@ export class WorldStreamer {
     const dt = this.lastKitElapsed >= 0 ? Math.min(0.1, Math.max(0, elapsed - this.lastKitElapsed)) : 0
     this.lastKitElapsed = elapsed
     stationPacksIfReady()?.update(trainS, speedMs, this.spline.heading)
-    this.portlandStations.update(this.group, this.spline, this.heroStationBinder)
+    this.portlandStations.update(this.group, this.spline, this.heroStationBinder, trainS)
     const wanted = nearestStationKit(trainS, STATION_KIT_LOAD_M) !== null || legScapePast(trainS, 0) !== null || this.spline.portland !== null
     if (wanted && !this.stationSurroundings && !this.stationSurroundingsLoading) {
       this.stationSurroundingsLoading = true

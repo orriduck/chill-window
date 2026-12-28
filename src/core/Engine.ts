@@ -1153,6 +1153,7 @@ export class Engine {
     this.stationManager = new StationManagerCtor(this.spline, this.assets, this.trainExteriors)
     this.stationManager.setAsyncCompiler(asyncCompile)
     this.worldStreamer.setHeroStationBinder((id, root) => this.stationManager.bindHeroStationGlb(id, root))
+    this.stationManager.setBranchStationReadyCheck((packId) => this.worldStreamer.isBranchStationReady(packId))
     this.worldStreamer.setYardTrainBinder((id, cars, group) => this.stationManager.bindYardTrains(id, cars, group))
     this.scene.add(this.stationManager.group)
 

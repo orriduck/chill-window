@@ -1,10 +1,12 @@
 import { InstancedMesh, Mesh, Vector3, type Group, type Object3D } from 'three/webgpu'
 import { portlandHasCrossing } from '../../crossings'
+import { GLOBAL_STATIONS, getStationIndexById, getStationStopS } from '../../GlobalRailNetwork'
 import type { WorldSpline } from '../../WorldSpline'
 import { HouseFootprints, setLegHouses } from '../../stations/houseFootprints'
 import { setLineJoins } from '../../lineJoins'
 import { setTrackClearance } from '../../trackClearance'
 import { SOUTH_S } from '../BostonService'
+import { portlandStops } from '../portlandStops'
 import { crossingPoint, portlandGeometry } from './geometry'
 import { portlandStationSites } from './route'
 import type { Leg } from './track'
@@ -49,8 +51,40 @@ type Site = Pick<(typeof portlandStationSites)[number], 'd' | 'leg' | 'pack' | '
 const scenery: Site[] = [...portlandStationSites, ...westCorridor, ...works]
 const armOf = (site: Site): Leg => site.coast ? 'west' : site.leg as Leg
 type Footprints = { footprints: HouseFootprints; ground: HouseFootprints; tracks?: number[][] }
+type Prepared = { root: Group; corridor?: Record<string, number[][]>; layout?: StationPlan; decks?: number[][]; tracks?: number[][]; heroModel?: boolean }
+type PreloadEntry = { site: Site; promise: Promise<Prepared>; prepared?: Prepared; cancelled?: boolean }
 type Slot = { site: Site; root?: Group; unbind?: () => void; footprints?: HouseFootprints; ground?: HouseFootprints }
 type Bind = (id: string, root: Object3D) => () => void
+
+export interface BranchHandoffSite {
+  stationId: string
+  stationIndex: number
+  stopS: number
+  packId: string
+  site: Site
+}
+
+export const BRANCH_HANDOFF_KEEP_M = 150
+
+/** Open mainline stations that hand off to a Portland branch station plan/model on arrival. */
+const BRANCH_HANDOFFS: BranchHandoffSite[] = portlandStops.flatMap(({ stationId }) => {
+  const stationIndex = getStationIndexById(stationId)
+  if (stationIndex < 1) return []
+  const desc = GLOBAL_STATIONS[stationIndex - 1]
+  if (!desc) return []
+  const site = portlandStationSites.find(
+    (s) => s.pack && Math.hypot(s.lat - desc.latDeg, s.lon - desc.lonDeg) < 0.01
+  )
+  return site?.pack
+    ? [{ stationId, stationIndex, stopS: getStationStopS(stationIndex), packId: site.pack, site }]
+    : []
+})
+const BRANCH_HANDOFF_BY_STATION_ID = new Map(BRANCH_HANDOFFS.map((h) => [h.stationId, h]))
+const BRANCH_HANDOFF_BY_PACK_ID = new Map(BRANCH_HANDOFFS.map((h) => [h.packId, h]))
+
+export function branchHandoffForStation(stationId: string): BranchHandoffSite | null {
+  return BRANCH_HANDOFF_BY_STATION_ID.get(stationId) ?? null
+}
 
 /** The rail beside a station in the frame of its model: x west, z north. */
 export function stationRail(site: Site, reach = 330): { rows: RailRow[]; first: number } {
@@ -138,7 +172,7 @@ async function loadModel(url: string) {
   return (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)).scene
 }
 
-async function load(site: Site, spline: WorldSpline): Promise<{ root: Group; corridor?: Record<string, number[][]> } & Partial<Footprints>> {
+async function prepare(site: Site): Promise<Prepared> {
   const id = site.pack!, plan = plans[`./stationPlans/${id}.json`]
   if (site.feature) {
     const legKey = site.coast ? 'coast' : 'north'
@@ -174,17 +208,23 @@ async function load(site: Site, spline: WorldSpline): Promise<{ root: Group; cor
       until = performance.now() + BUILD_SLICE_MS
     }
     if ('beams' in layout) return { root: step.value, corridor: (await import('./westGround.json')).default }
-    return { root: step.value, tracks: layout.tracks, ...planFootprints(site, layout, step.value.userData.decks, spline) }
+    return { root: step.value, layout, decks: step.value.userData.decks, tracks: layout.tracks }
   }
   const url = models[`./stationModels/${id}.hero.glb`]
   if (!url) throw new Error(`Missing station model for ${id}`)
   const root = await loadModel(url)
   // The viaduct sits over the same road plan, which owns the full deck footprint.
   if (id === 'r2-allston-viaduct') return { root }
-  const prints = modelFootprints(site, root, spline), tracks = (await modelTracks[`./stationModels/${id}.tracks.json`]?.()) ?? []
+  const tracks = (await modelTracks[`./stationModels/${id}.tracks.json`]?.()) ?? []
   const { rows, first } = stationRail(site, MODEL_REACH_M), { addSideTracks } = await import('./stationPlan')
   for (const _ of addSideTracks(root, id, tracks, rows, first, SOUTH_S - site.d)) void _
-  return { root, tracks, ...prints }
+  return { root, tracks, heroModel: true }
+}
+
+function finalize(site: Site, prepared: Prepared, spline: WorldSpline): Partial<Footprints> {
+  if (prepared.layout) return planFootprints(site, prepared.layout, prepared.decks ?? [], spline)
+  if (prepared.heroModel && site.pack !== 'r2-allston-viaduct') return modelFootprints(site, prepared.root, spline)
+  return {}
 }
 
 function release(root: Group, sharedMaterials: boolean): void {
@@ -222,13 +262,71 @@ const siteAnchor = (site: Site, route: Route, spline: WorldSpline) => {
 
 export class PortlandStationScenes {
   private readonly slots = new Map<string, Slot>()
+  private readonly preloaded = new Map<string, PreloadEntry>()
   private readonly retryAt = new Map<string, number>()
   private route: Route | null = null
   private corridor: Slot[] = []
   private clear: Slot[] = []
   private lines = ''
 
-  update(parent: Group, spline: WorldSpline, bind: Bind | null): void {
+  /** True once a branch station scene (`StationHero_<id>`) is mounted in the scene graph. */
+  isStationReady(id: string): boolean {
+    return Boolean(this.slots.get(id)?.root)
+  }
+
+  private startPreload(site: Site): void {
+    const id = site.pack
+    if (!id || this.preloaded.has(id) || (this.retryAt.get(id) ?? 0) > performance.now()) return
+    const entry: PreloadEntry = { site, promise: prepare(site) }
+    this.preloaded.set(id, entry)
+    entry.promise.then((prepared) => {
+      if (entry.cancelled || this.preloaded.get(id) !== entry) {
+        if (entry.cancelled) release(prepared.root, false)
+        return
+      }
+      entry.prepared = prepared
+      this.retryAt.delete(id)
+    }).catch((error) => {
+      if (this.preloaded.get(id) !== entry) return
+      this.preloaded.delete(id)
+      this.retryAt.set(id, performance.now() + 15_000)
+      console.error(`Could not preload Portland route station ${id}`, error)
+    })
+  }
+
+  private mountPrepared(id: string, slot: Slot, prepared: Prepared, parent: Group, spline: WorldSpline, route: Route, bind: Bind): void {
+    const { root, tracks, corridor } = prepared
+    const { footprints, ground } = finalize(slot.site, prepared, spline)
+    root.name = `StationHero_${id}`
+    root.rotation.y = modelTurn(spline)
+    root.position.copy(siteAnchor(slot.site, route, spline))
+    slot.unbind = bind(id, root)
+    slot.root = root
+    parent.add(root)
+    slot.footprints = footprints
+    slot.ground = ground
+    setLineJoins(`stop:${id}`, root.userData.joins ?? null)
+    if (tracks) setTrackClearance(`stop:${id}`, route.onLeg(armOf(slot.site), () => spline.sampleWorldPosition(SOUTH_S - slot.site.d)), tracks.map((flat) => inWorldAxes(flat, modelTurn(spline))))
+    // The cut does not move when a neighbouring tile leaves view. Publish
+    // its outlines once so crossing a tile edge never replants the forest.
+    if (corridor && !this.corridor.length) {
+      this.corridor = westCorridor.filter(site => corridor[site.pack]).map(site => {
+        const { add, ...prints } = clearings(site, spline)
+        for (const ring of corridor[site.pack]) add(ring, true)
+        return { site, ...prints }
+      })
+      this.clearTrees(route)
+    } else if (footprints) this.clearTrees(route)
+    this.retryAt.delete(id)
+  }
+
+  private dropPreload(id: string, entry: PreloadEntry): void {
+    this.preloaded.delete(id)
+    entry.cancelled = true
+    if (entry.prepared) release(entry.prepared.root, false)
+  }
+
+  update(parent: Group, spline: WorldSpline, bind: Bind | null, trainS?: number): void {
     const route = spline.portland
     if (this.corridor.length && route !== this.route) {
       this.corridor = []
@@ -263,40 +361,43 @@ export class PortlandStationScenes {
         slot.root.position.copy(siteAnchor(slot.site, route, spline))
       }
     }
-    if (!route || !bind) return
+    if (!route) {
+      if (bind && trainS !== undefined && Number.isFinite(trainS)) {
+        for (const handoff of BRANCH_HANDOFFS) {
+          if (Math.abs(trainS - handoff.stopS) <= LOAD_DISTANCE_M) this.startPreload(handoff.site)
+        }
+        for (const [id, entry] of this.preloaded) {
+          const handoff = BRANCH_HANDOFF_BY_PACK_ID.get(id)
+          if (!handoff || Math.abs(trainS - handoff.stopS) > KEEP_DISTANCE_M) this.dropPreload(id, entry)
+        }
+      }
+      return
+    }
+    for (const [id, entry] of this.preloaded) {
+      if (!within(entry.site, route, KEEP_DISTANCE_M, FORK_KEEP_M)) this.dropPreload(id, entry)
+    }
+    if (!bind) return
     for (const site of scenery) {
       const id = site.pack
       if (!id || !within(site, route, LOAD_DISTANCE_M, FORK_LOAD_M) ||
           this.slots.has(id) || (this.retryAt.get(id) ?? 0) > performance.now()) continue
       const slot: Slot = { site }
       this.slots.set(id, slot)
-      void load(site, spline).then(({ root, footprints, ground, tracks, corridor }) => {
+      const preloaded = this.preloaded.get(id)
+      if (preloaded?.prepared) {
+        this.preloaded.delete(id)
+        this.mountPrepared(id, slot, preloaded.prepared, parent, spline, route, bind)
+        continue
+      }
+      const promise = preloaded ? preloaded.promise : prepare(site)
+      if (preloaded) this.preloaded.delete(id)
+      void promise.then((prepared) => {
         if (this.slots.get(id) !== slot || spline.portland !== route || !within(site, route, KEEP_DISTANCE_M, FORK_KEEP_M)) {
-          release(root, false)
+          release(prepared.root, false)
           if (this.slots.get(id) === slot) this.slots.delete(id)
           return
         }
-        root.name = `StationHero_${id}`
-        root.rotation.y = modelTurn(spline)
-        root.position.copy(siteAnchor(site, route, spline))
-        slot.unbind = bind(id, root)
-        slot.root = root
-        parent.add(root)
-        slot.footprints = footprints
-        slot.ground = ground
-        setLineJoins(`stop:${id}`, root.userData.joins ?? null)
-        if (tracks) setTrackClearance(`stop:${id}`, route.onLeg(armOf(site), () => spline.sampleWorldPosition(SOUTH_S - site.d)), tracks.map((flat) => inWorldAxes(flat, modelTurn(spline))))
-        // The cut does not move when a neighbouring tile leaves view. Publish
-        // its outlines once so crossing a tile edge never replants the forest.
-        if (corridor && !this.corridor.length) {
-          this.corridor = westCorridor.filter(site => corridor[site.pack]).map(site => {
-            const { add, ...prints } = clearings(site, spline)
-            for (const ring of corridor[site.pack]) add(ring, true)
-            return { site, ...prints }
-          })
-          this.clearTrees(route)
-        } else if (footprints) this.clearTrees(route)
-        this.retryAt.delete(id)
+        this.mountPrepared(id, slot, prepared, parent, spline, route, bind)
       }).catch(error => {
         if (this.slots.get(id) !== slot) return
         this.slots.delete(id)
@@ -338,6 +439,7 @@ export class PortlandStationScenes {
   }
 
   dispose(): void {
+    for (const [id, entry] of this.preloaded) this.dropPreload(id, entry)
     for (const [id, slot] of this.slots) this.remove(id, slot)
     if (this.corridor.length || this.clear.length) {
       this.corridor = []
