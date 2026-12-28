@@ -61,3 +61,12 @@ result = merge_road_windows(local, original, edges)
 - `npm run check:station-heroes`: PASS.
 - `npm run check:heights -- --fetch`: `chicago-union – south-bend` `ok` (68 places, median error `0.9 m`, worst `9.2 m`).
 - `npm run typecheck`, `npm run docs:check`, `vitest`: PASS.
+
+## Chicago bridge joints (2026-12-27)
+
+Survey metres below refer to the frozen Chicago Line profile. Checked the OSM ways against [Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) at [I-55](https://www.openstreetmap.org/#map=18/41.84734/-87.63673) and [Englewood](https://www.openstreetmap.org/#map=18/41.78134/-87.63080). AWS Terrain Tiles give relative relief here. Deck and shoulder heights are estimates.
+
+- The five I-55 ways share the 3434–3489 opening. Carry Stewart Avenue across the adjoining slopes for 18 m on each side of its tagged deck. Keep the mapped road alignment. The two decks at 3609.5 and 3626 have about 15.65 m of perpendicular centre spacing, so allow 15.5 m per carriageway including the edges.
+- Refresh the 10860–11043 crossing window with the line's OSM and terrain inputs. This restores the other two Dan Ryan ways, ramp and Wentworth Avenue under the existing viaduct. The elevated path crossing at 11226.5 continues to its next mapped joint at (11213.5, −25.5) across 63rd Street. The same segment must appear only once.
+
+After the window bake, run `python3 tools/station-refs/usBridgeJoints.py` on the frozen road rows. It checks the source vertices, joins the path and sets the local deck widths and ends. The settings in the line JSON govern the common opening, columns and shoulder. Check any changed source against the map before reapplying.
