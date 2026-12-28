@@ -82,6 +82,7 @@ const LINES: Record<Leg | 'coast', TownLine> = {
       }
     },
     loadCrossings: loadLegCrossings('north', () => import('./towns/northCrossings').then(m => m.CROSSINGS)),
+    landmarks: () => import('../../../generated/lines/boston-portland/landmarks').then(m => m.LANDMARKS),
     electrified: false,
     look, dryM, roadPaint, brickShare: 1
   }

@@ -257,6 +257,23 @@ const LEGS = {
       'brunswick-station-approach-furniture',
     ],
   },
+  'boston-portland': {
+    script: 'tools/asset-studio/blender/landmarks/boston_portland_landmarks.py',
+    names: [
+      'lawrence-brick-mill-complex',
+      'merrimack-river-haverhill-bridge',
+      'haverhill-brick-depot-block',
+      'exeter-phillips-brick-hall',
+      'durham-unh-clock-tower',
+      'dover-cocheco-mill-complex',
+      'dover-salmon-falls-bridge',
+      'wells-coastal-saltbox-barns',
+      'saco-pepperell-mill-complex',
+      'saco-river-rail-bridge',
+      'old-orchard-beach-pier',
+      'portland-fore-river-warehouse',
+    ],
+  },
   'waterville-me-jackman-me': {
     script: 'tools/asset-studio/blender/landmarks/waterville_me_jackman_me_landmarks.py',
     names: [
