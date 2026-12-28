@@ -374,10 +374,13 @@ describe('StationKitGeometry parking priority, footways, pitch/playground accent
       expect(verge.length / 2, `${id} verge trees`).toBeGreaterThan(50)
       expect(verge.length / 2, `${id} verge trees capped`).toBeLessThanOrEqual(360)
     }
-    // Verify boston-south was NOT altered
+  })
+
+  it('keeps Boston South paved around mapped lots and walks without adding suburban gardens or synthetic trees', () => {
     const boston = JSON.parse(readFileSync('public/stations/boston-south.json', 'utf8')) as StationKitData
     expect(boston.gardenCover).toBeUndefined()
-    expect(boston.parking).toBeUndefined()
-    expect(boston.footways).toBeUndefined()
+    expect(boston.parking?.length ?? 0).toBeGreaterThan(0)
+    expect(boston.footways?.length ?? 0).toBeGreaterThan(0)
+    expect(synthesizeVergeStreetTrees(boston, flatPlacer, emptyEx)).toEqual([])
   })
 })
