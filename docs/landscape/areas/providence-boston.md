@@ -67,3 +67,26 @@ node --input-type=module -e "import { optimizeHeroGlb } from './tools/asset-stud
 At 7.40 km the road crosses the tracks, **both** Pike carriageways and Lincoln Street. A rail-only opening sealed the three road passages. Use the [mapped deck and photographs](../../../REFERENCES.md#everett-street-over-the-boston-landing-cut). From south to north the 130 m OSM way crosses the two motorway axes at 82.8 and 100.2 m, then Lincoln Street at 122.3 m. Interior normals to the road intersect the deck at −6.56 to −6.25 m and +7.30 to +7.66 m. Use representative offsets −6.45 and +7.50 m around the existing 8 m carriageway. Keep the top at the approach's estimated +6.69 m above rail. The 1.02 m structure, rail and screen sizes and the support at 112 m are estimates. Other supports and stair connections remain unresolved.
 
 For another multi-road crossing, measure the outline and locate **every** lower route before adding a span in `tools/station-refs/portland/specs.json`. A bridge tag alone supplies neither a support location nor a clear opening. Probe along each lower street in both directions, then up to the underside and down to the road.
+
+## Street grades and bearings, 2026-12-27
+
+Use the road centrelines in the December 23 extracts and the USGS
+3DEP relief beside the railway. On Railroad Street in Pawtucket,
+carry the road up to the landings at Cross Street and Sacred Heart
+Avenue. On Forbes Boulevard keep the street below both motorway decks.
+The grade controls in `tools/station-refs/lines/providence-boston.json`
+use survey metres, signed right offsets and heights relative to the rail.
+They interpolate between tie-ins. They are not surveyed pavement heights.
+
+The column ranges use the same survey distance. They replace solid
+supports with pairs of capped columns at the existing bearings. Aerial
+imagery shows the decks and surrounding streets. The column details
+are estimates. The crossing compiler emits both lists alongside the
+original crossing rows. No street ends or rail alignments move.
+
+At survey metre 66,581.5 in Boston, the mapped 2.5 m walkway meets
+its steps at [42.3386027, −71.0865778](https://www.openstreetmap.org/?mlat=42.3386027&mlon=-71.0865778#map=20/42.3386027/-71.0865778).
+The stair descends parallel to the line at a right offset of 13.5 m.
+The generic 16 m landing put its two supports in the private service
+street. The crossing compiler checks the mapped node against the
+nearby tracks and the selected stair end before using it.

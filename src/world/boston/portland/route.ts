@@ -11,9 +11,14 @@ import plan from './plan.json'
 import sites from './sites.json'
 import strips from './strips.json'
 
+function stationPad(offset: number): number {
+  const f = Math.min(1, (430 - Math.abs(offset)) / 155)
+  return f * f * (3 - 2 * f)
+}
+
 // Terrain sampling is hot, so the crossings and bridges of a line stand in cells of the line.
 const CELL_M = 32
-interface Work { at: number; width?: number; span?: number }
+interface Work { at: number; width?: number; span?: number; way?: number }
 function worksOf(list: readonly Work[], start: number) {
   const cells = new Map<number, Work[]>()
   for (const work of list) {
@@ -29,7 +34,15 @@ function worksOf(list: readonly Work[], start: number) {
   return {
     /** 1 on a level crossing, 0 from 24 m beside it. */
     crossing: (d: number) => most(d, (work, off) => work.width ? (24 - off) / 10 : 0),
-    /** 1 under a bridge of the line, 0 from its abutments on. */
+    /** Let the station pad meet the surveyed riverbank over the last 30 m before an abutment. */
+    bank: (d: number, lateralM: number) => most(d, (work, off) => {
+      if (!work.span) return 0
+      // At the short Saco underpass keep the lower street and its approaches
+      // intact. Only the outer bank needs the longer transition there.
+      const share = work.way === 303437606 ? Math.min(1, Math.max(0, (Math.abs(lateralM) - 28) / 20)) : 1
+      return share * Math.min(1, (work.span / 2 + 30 - off) / 30)
+    }),
+    /** The rail opening itself still ends at the abutments. */
     bridge: (d: number) => most(d, (work, off) => work.span ? (work.span / 2 - off) / 1.5 : 0)
   }
 }
@@ -214,10 +227,7 @@ export class PortlandRoute {
 
   stationFactor(s: number): number {
     const site = this.siteAt(s)
-    const crossing = this.works(SOUTH_S - s).crossing(SOUTH_S - s)
-    if (!site) return crossing
-    const f = Math.min(1, (430 - Math.abs(SOUTH_S - s - site.d)) / 155)
-    return Math.max(crossing, f * f * (3 - 2 * f))
+    return Math.max(this.works(SOUTH_S - s).crossing(SOUTH_S - s), site ? stationPad(SOUTH_S - s - site.d) : 0)
   }
 
   /** The measured land beside the line. */
@@ -257,8 +267,11 @@ export class PortlandRoute {
       over += (Math.min(over, -UNDER_BRIDGE_M) - over) * bridge * bed
       original += (trackElev - 0.22 + over * (1 - bed * (1 - bridge)) - original) * weight
     }
-    const stop = crossing && !this.siteAt(s) ? 0 : this.stationFactor(s)
-    const blend = Math.max(stop * (1 - bridge), this.inside(s, 'cover', 90)) * Math.min(1, Math.max(0, (148 - Math.abs(lateralM)) / 25))
+    const site = this.siteAt(s)
+    const stop = site ? Math.max(crossing, stationPad(d - site.d)) : 0
+    const bank = site?.pack === 'r2-dover' || site?.pack === 'r2-saco'
+      ? Math.max(bridge, works.bank(d, lateralM)) : bridge
+    const blend = Math.max(stop * (1 - bank), this.inside(s, 'cover', 90)) * Math.min(1, Math.max(0, (148 - Math.abs(lateralM)) / 25))
     const road = crossing * Math.min(1, Math.max(0, (32 - Math.abs(lateralM)) / 10))
     const ground = original + (trackElev - 0.22 - original) * Math.max(blend, road)
     const [track, foot, bed, field] = DITCHES[lateralM < 0 ? 0 : 1], between = (a: number, b: number) => (lateralM - a) / (b - a)

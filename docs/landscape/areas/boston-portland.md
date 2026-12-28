@@ -126,3 +126,18 @@ The walk from the depot to the train was absent. [OSM way 660608296](https://www
 Only the identified way gets a roof. The compiler uses the seven mapped points and joins the bays at each bend. The existing station parts represent the cover with pale panels and posts. Width 3.2 m and underside height 3.35 m are estimates. The last 16 m of the map line stay open to account for the apron and the platform's offset around the game's second track. The plan does not resolve the enclosed walls, ramp gradient or exact support positions. All pre-existing footprints remain in place.
 
 The station sequence counts the full run: twice the stop at Allston minus the coach stop, 60 m short of the Portland map point, from the [rail geometry](../../../src/world/boston/portland/geometry.ts). The line file has this length.
+
+## Open-line road approaches and river banks, 2026-12-27
+
+At Dover and Saco the flat station ground extended onto the banks, then
+fell to the 3DEP surface in the last 1.5 m of each bridge. Keep that
+opening for the railway. Start returning the surrounding land to the
+survey 30 m before the abutment. On the Portland side of Saco the lower
+street still needs the existing approach profile for 28 m on each side
+of the line. The outer bank takes over progressively out to 48 m.
+
+The north survey uses paired columns with a cap at the road bridges
+listed in `tools/station-refs/portland/crossings.py`. The pairs give
+the span an open underside while retaining the original deck and pier
+stations. They are an engineering approximation. Overhead imagery and
+OSM establish the spans and roads, but do not measure the piers.
