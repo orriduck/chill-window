@@ -26,6 +26,7 @@ export const LANDMARKS: readonly LegLandmark[] = [
     excludeAlongHalfM: 274,
     bridgeDeckHalfM: 271,
     excludeSideHalfM: 12,
+    followTrack: true,
     url: senecaRiverBridgeUrl
   },
   {
