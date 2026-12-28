@@ -229,6 +229,34 @@ const LEGS = {
       'maine-central-freight-house-waterville',
     ],
   },
+  'portland-freeport': {
+    script: 'tools/asset-studio/blender/landmarks/portland_freeport_landmarks.py',
+    names: [
+      'portland-back-cove-approach-trestle',
+      'presumpscot-river-falmouth-bridge',
+      'falmouth-cumberland-creek-bridge',
+      'yarmouth-royal-river-trestle',
+      'cousins-river-yarmouth-trestle',
+      'portland-industrial-brick-mill',
+      'yarmouth-sparrows-mill-barn',
+      'maine-coastal-lobster-shack',
+      'freeport-llbean-flagship-block',
+      'maine-coastal-pine-groves',
+    ],
+  },
+  'freeport-brunswick': {
+    script: 'tools/asset-studio/blender/landmarks/freeport_brunswick_landmarks.py',
+    names: [
+      'freeport-downtown-retail-block',
+      'freeport-granite-outcrop-cut',
+      'brunswick-coastal-salt-barn',
+      'downeaster-lobster-coop-shack',
+      'brunswick-bowdoin-chapel-hall',
+      'brunswick-maine-street-block',
+      'brunswick-cabot-mill-complex',
+      'brunswick-station-approach-furniture',
+    ],
+  },
   'waterville-me-jackman-me': {
     script: 'tools/asset-studio/blender/landmarks/waterville_me_jackman_me_landmarks.py',
     names: [

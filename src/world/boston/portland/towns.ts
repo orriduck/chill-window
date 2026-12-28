@@ -52,6 +52,13 @@ const LINES: Record<Leg | 'coast', TownLine> = {
     towns: () => import('./towns/coast').then(m => m.TOWNS),
     roads: () => import('./towns/coastRoads').then(m => m.ROADS),
     loadCrossings: loadLegCrossings('coast', () => import('./towns/coastCrossings').then(m => m.CROSSINGS)),
+    landmarks: async () => {
+      const [pf, fb] = await Promise.all([
+        import('../../../generated/lines/portland-freeport/landmarks'),
+        import('../../../generated/lines/freeport-brunswick/landmarks')
+      ])
+      return [...pf.LANDMARKS, ...fb.LANDMARKS]
+    },
     electrified: false,
     look, dryM, roadPaint, brickShare: 1
   },

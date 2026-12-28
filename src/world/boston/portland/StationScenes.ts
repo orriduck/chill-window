@@ -148,7 +148,8 @@ async function load(site: Site, spline: WorldSpline): Promise<{ root: Group; cor
       const { Group } = await import('three/webgpu')
       return { root: new Group() }
     }
-    if (site.feature.span && portlandHasCrossing(legKey, past, 'under', site.feature.span / 2 + 12)) {
+    if (site.feature.span && (site.coast || portlandHasCrossing(legKey, past, 'under', site.feature.span / 2 + 12))) {
+      // Coast rail bridges are replaced by dedicated Blender 5.3 + Meshopt + 2K UASTC KTX2 leg landmarks.
       const { Group } = await import('three/webgpu')
       return { root: new Group() }
     }
