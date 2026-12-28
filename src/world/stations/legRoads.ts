@@ -302,6 +302,8 @@ export interface RoadTileLayout {
   isSharedBridgeEdge(road: TownRoad, x: number, z: number, ox: number, oz: number, y: number): boolean
   /** True when a grounded retaining-wall edge faces across the mouth of a joining level/under crossing road. */
   isCrossingMouth?(x: number, z: number, ox: number, oz: number): boolean
+  /** True when a grounded retaining-wall segment crosses through a level/under crossing carriageway. */
+  blocksCrossing?(x0: number, z0: number, x1: number, z1: number, footY: number, topY: number): boolean
   /** True when a highway/ramp edge sits inside or across the mouth of an intersecting/merging road (suppresses blocking guardrails/barriers). */
   isInsideOtherHighway(road: TownRoad, x: number, z: number, y: number, ox?: number, oz?: number): boolean
   junctionDeckY(arms: readonly { road: TownRoad; atEnd: boolean }[]): number | null
@@ -959,6 +961,42 @@ export function prepareRoadTileLayout(
     return y !== null && y - land < NOTCH_RAISE_M ? y : null
   }
 
+  // Lazily built world-space carriageway segments for level/under crossings (used to suppress blocking retaining walls).
+  type WallBlockSeg = { ax: number; az: number; bx: number; bz: number; yA: number; yB: number; halfM: number }
+  type WallBlockCrossing = { minX: number; maxX: number; minZ: number; maxZ: number; segs: WallBlockSeg[] }
+  let wallBlockCrossings: WallBlockCrossing[] | null = null
+  const getWallBlockCrossings = (): WallBlockCrossing[] => {
+    if (wallBlockCrossings) return wallBlockCrossings
+    wallBlockCrossings = []
+    for (const { c, line } of laidByCrossing) {
+      if ((c.kind !== 'level' && c.kind !== 'under') || line.length < 2) continue
+      const rows = crossingRows?.(c)
+      const pts: { x: number; z: number; y: number }[] = []
+      if (rows) {
+        for (const r of rows) if (r && Number.isFinite(r.y)) pts.push(r)
+      } else if (railY) {
+        for (let i = 0; i < c.points.length; i++) {
+          const p = c.points[i], w = line[i]
+          pts.push({ x: w.x, z: w.z, y: railY(p.past) + p.h })
+        }
+      }
+      if (pts.length < 2) continue
+      const pad = c.halfM + 1.0
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity
+      const segs: WallBlockSeg[] = []
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i]
+        minX = Math.min(minX, a.x, b.x)
+        maxX = Math.max(maxX, a.x, b.x)
+        minZ = Math.min(minZ, a.z, b.z)
+        maxZ = Math.max(maxZ, a.z, b.z)
+        segs.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, yA: a.y, yB: b.y, halfM: c.halfM })
+      }
+      wallBlockCrossings.push({ minX: minX - pad, maxX: maxX + pad, minZ: minZ - pad, maxZ: maxZ + pad, segs })
+    }
+    return wallBlockCrossings
+  }
+
   return {
     bridges,
     widths,
@@ -986,6 +1024,32 @@ export function prepareRoadTileLayout(
           const along = rx * dx + rz * dz
           const across = Math.abs(-rx * dz + rz * dx)
           if (along >= -0.5 && along <= 6.0 && across <= c.halfM + 1.1) return true
+        }
+      }
+      return false
+    },
+    blocksCrossing(x0, z0, x1, z1, footY, topY) {
+      const wMinX = Math.min(x0, x1), wMaxX = Math.max(x0, x1)
+      const wMinZ = Math.min(z0, z1), wMaxZ = Math.max(z0, z1)
+      const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5
+      for (const entry of getWallBlockCrossings()) {
+        if (wMaxX < entry.minX || wMinX > entry.maxX || wMaxZ < entry.minZ || wMinZ > entry.maxZ) continue
+        for (const s of entry.segs) {
+          const hit = segIntersectXZ(x0, z0, x1, z1, s.ax, s.az, s.bx, s.bz)
+          if (hit) {
+            const cy = s.yA + (s.yB - s.yA) * hit.u
+            if (footY < cy + 0.5 && topY > cy - 0.1) return true
+            continue
+          }
+          const dx = s.bx - s.ax, dz = s.bz - s.az, len2 = dx * dx + dz * dz || 1
+          const reach = s.halfM + 0.55
+          for (const [px, pz] of [[mx, mz], [x0, z0], [x1, z1]] as const) {
+            const u = Math.max(0, Math.min(1, ((px - s.ax) * dx + (pz - s.az) * dz) / len2))
+            if (Math.hypot(px - (s.ax + dx * u), pz - (s.az + dz * u)) <= reach) {
+              const cy = s.yA + (s.yB - s.yA) * u
+              if (footY < cy + 0.5 && topY > cy - 0.1) return true
+            }
+          }
         }
       }
       return false
@@ -1539,9 +1603,13 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
         if (Math.max(y0 - prev.feet[k], y1 - s.feet[k]) < STREET_WALL_FROM_M) continue
         const hPrev = k === 0 ? prev.halfL : prev.halfR
         const hCur = k === 0 ? s.halfL : s.halfR
-        const ex = ((prev.x + prev.lx * hPrev * sign) + (s.x + s.lx * hCur * sign)) * 0.5
-        const ez = ((prev.z + prev.lz * hPrev * sign) + (s.z + s.lz * hCur * sign)) * 0.5
+        const x0 = prev.x + prev.lx * hPrev * sign, z0 = prev.z + prev.lz * hPrev * sign
+        const x1 = s.x + s.lx * hCur * sign, z1 = s.z + s.lz * hCur * sign
+        const ex = (x0 + x1) * 0.5, ez = (z0 + z1) * 0.5
         if (layout?.isCrossingMouth?.(ex, ez, s.lx * sign, s.lz * sign)) continue
+        const footMin = Math.min(prev.feet[k], s.feet[k]) - STREET_WALL_FOOT_M
+        const topMax = Math.max(y0, y1) + s.crown + lift
+        if (layout?.blocksCrossing?.(x0, z0, x1, z1, footMin, topMax)) continue
         const at = (v: number) => acc.pos.slice(3 * v, 3 * v + 3)
         streetWall(acc, at(before[k]), at(pair[k]), prev.feet[k] - STREET_WALL_FOOT_M - anchor.y, s.feet[k] - STREET_WALL_FOOT_M - anchor.y, prev.along, s.along, s.lx * sign, s.lz * sign, road.wallColour)
       }

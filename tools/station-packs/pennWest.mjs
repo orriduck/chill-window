@@ -49,8 +49,10 @@ export function addPennWest({ box, solid }, deck, world, geom, acc, ground) {
       for (const h of [1.92, 2.3, 2.56, 4.6]) run(0.69, 0.34, h, h + 0.16, h === 2.3 ? 0x78412c : steel)
     }
     // Concrete service walks stay outside both running tracks and masts.
+    // The wide east throat (right < -20) also carries yard sidings and the track 7 turnout,
+    // so keep that floor below ballast instead of raising a slab 8 cm above railhead.
     box(4.4, left - 3, start, end, -1.4, 0.08, 0x393f43)
-    box(right + 3, -9, start, end, -1.4, 0.08, 0x393f43)
+    box(right + 3, -9, start, end, -1.4, right < -20 ? -0.55 : 0.08, 0x393f43)
   }
   for (let a = 126; a < 371.1; a += 12) {
     const right = a < 320 ? -42 : -12.8
