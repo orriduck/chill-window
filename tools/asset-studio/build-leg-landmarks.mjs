@@ -265,6 +265,14 @@ const LEGS = {
     names: [
       'connecticut-river-bridge',
       'thames-river-bridge',
+      'gold-star-bridge',
+      'mystic-river-bascule',
+      'new-london-union-station',
+      'westerly-depot',
+      'kingston-depot',
+      'coastal-mill-complex',
+      'coastal-church-steeple',
+      'coastal-marina-boathouse',
     ],
   },
   'providence-boston': {
