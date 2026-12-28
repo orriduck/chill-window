@@ -709,6 +709,17 @@ function jackmanShore([along, left]) {
   return outer.map((v, k) => bank[k] + (v - bank[k]) * blend)
 }
 
+// Preserve the mapped bank in plan but sample its height at least once
+// per 6 m terrain row. A single 279 m chord at the rail crossing bridged
+// a dip and left daylight between the cut and the back of the bank.
+function jackmanBank(ring) {
+  return ring.flatMap(([a, l], i) => {
+    const [b, m] = ring[(i + 1) % ring.length]
+    const n = Math.ceil(Math.hypot(b - a, m - l) / 6)
+    return Array.from({ length: n }, (_, k) => [a + (b - a) * k / n, l + (m - l) * k / n])
+  })
+}
+
 // Woodland boundaries read from USGS Imagery Only in the stop frame.
 // Individual trees are estimates. Keep the station, mill and runway open.
 const jackmanWoods = [
@@ -808,6 +819,8 @@ export function writeKit(id, osmDir, outDir) {
   if (id === 'jackman-me') {
     const pond = corridor?.water.find(w => w.id === 'relation/5646786')
     if (pond) pond.local = pond.local.map(ring => ring.map(jackmanShore))
+    const channel = corridor?.water.find(w => w.id === 'relation/2223411')
+    if (channel) channel.local = channel.local.map(jackmanBank)
   }
   const kit = districtIds.includes(id) ? buildDistrict(osm, massing, buildKit) : buildKit(osm, massing, streets, palette, corridor)
   if (id === 'jackman-me') kit.rimTrees = jackmanRimTrees(osm, kit)
