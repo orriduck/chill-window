@@ -284,7 +284,8 @@ export const ZURICH_SURVEYED_TRACKS: YardTrackGraph = {
 
 export const HERO_PLATFORM_CLEAR_Z_MIN = -158
 export const HERO_PLATFORM_CLEAR_Z_MAX = 172
-export const PLATFORM_SIDE_GANTRY_CLEAR_X = 8.2
+export const PLATFORM_SIDE_GANTRY_CLEAR_X = 8.25
+export const NEG_SIDE_PLATFORM_GANTRY_CLEAR_X = -24.8
 
 export interface YardGantryLayout {
   gantryMinX: number
@@ -294,7 +295,8 @@ export interface YardGantryLayout {
 
 /**
  * Computes catenary portal gantry X leg bounds and Z stations so portal posts never overlap the
- * Track 1 platform deck or safety white line (`x = +1.68..+2.50 m`) or stand inside hero platforms.
+ * Track 1 platform deck or safety white line (`x = +1.68..+2.50 m`), the even-side Side Platform 2
+ * outer edge / safety white line (`x = -18.84..-24.04 m`), or stand inside hero platforms.
  */
 export function computeYardGantryLayout(
   layout: StationYardLayout,
@@ -304,8 +306,13 @@ export function computeYardGantryLayout(
   const rawMinX = Math.min(...layout.trackLocalXs) - 2.6
   const rawMaxX = Math.max(...layout.trackLocalXs) + 2.6
   // Hero stations (and odd-side stations) place Platform 1 on +X spanning ~1.68..7.80 m with tactile
-  // white line at ~2.22..2.50 m. Never drop a +X gantry post at fixed +2.60 m on top of that stripe.
-  const gantryMinX = rawMinX
+  // white line at ~2.22..2.50 m. Even-side regional stations (e.g. Providence) place Side Platform 2
+  // on -X spanning ~-18.84..-24.04 m with white line at ~-19.64..-19.38 m. Never drop a gantry post
+  // at fixed +2.60 m or -19.76 m on top of those platforms/stripes.
+  const gantryMinX =
+    !isHub && (options?.isHero || layout.platformSide === -1)
+      ? Math.min(rawMinX, NEG_SIDE_PLATFORM_GANTRY_CLEAR_X)
+      : rawMinX
   const gantryMaxX = options?.isHero || layout.platformSide === 1 ? Math.max(rawMaxX, PLATFORM_SIDE_GANTRY_CLEAR_X) : rawMaxX
   const baseZs = isHub
     ? [-320, -255, -190, 48, 108, 162]
