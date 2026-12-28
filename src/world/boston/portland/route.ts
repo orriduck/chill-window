@@ -43,7 +43,9 @@ function worksOf(list: readonly Work[], start: number) {
       return share * Math.min(1, (work.span / 2 + 30 - off) / 30)
     }),
     /** The rail opening itself still ends at the abutments. */
-    bridge: (d: number) => most(d, (work, off) => work.span ? (work.span / 2 - off) / 1.5 : 0)
+    bridge: (d: number) => most(d, (work, off) => work.span ? (work.span / 2 - off) / 1.5 : 0),
+    /** Smooth outer embankment shoulder at the deep Salmon Falls River gorge abutment (way 222811777). */
+    gorgeBank: (d: number) => most(d, (work, off) => work.way === 222811777 ? (work.span! / 2 + 24 - off) / 24 : 0)
   }
 }
 const works = { coast: worksOf(coastFeatures, rail.junction), north: worksOf(northFeatures, rail.toe), west: worksOf([], 0) }
@@ -263,9 +265,10 @@ export class PortlandRoute {
     if (land && Math.abs(lateralM) < land.reach) {
       const weight = Math.min(1, from / YARD_FADE_M, (land.reach - Math.abs(lateralM)) / (land.reach * 0.32))
       const bed = 1 - Math.min(1, Math.max(0, (lateralM < 0 ? -lateralM - BED_LEFT_M : lateralM - BED_RIGHT_M) / BED_FADE_M))
+      const shoulderBridge = Math.max(bridge, works.gorgeBank(d))
       let over = land.ground(from, -lateralM) - land.altitude(from)
       over += (Math.min(over, -UNDER_BRIDGE_M) - over) * bridge * bed
-      original += (trackElev - 0.22 + over * (1 - bed * (1 - bridge)) - original) * weight
+      original += (trackElev - 0.22 + over * (1 - bed * (1 - shoulderBridge)) - original) * weight
     }
     const site = this.siteAt(s)
     const stop = site ? Math.max(crossing, stationPad(d - site.d)) : 0
