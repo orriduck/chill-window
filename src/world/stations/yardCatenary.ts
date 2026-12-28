@@ -101,7 +101,7 @@ interface Crossing {
   own: boolean
 }
 
-export function* buildYardCatenary(graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion, steel: Acc, wires: YardWires, portals: Set<number>, beside?: Map<number, number[]>): Generator<void, void, void> {
+export function* buildYardCatenary(graph: KitTrackGraph, placer: KitPlacer, ex: KitExclusion, steel: Acc, wires: YardWires, portals: Set<number>, beside?: Map<number, number[]>, extraBesideRuns?: readonly (readonly { x: number; z: number }[])[]): Generator<void, void, void> {
   if (!placer.rows) return
   const cellM = 40
   const cells = new Map<string, [number, number][]>()
@@ -113,14 +113,28 @@ export function* buildYardCatenary(graph: KitTrackGraph, placer: KitPlacer, ex: 
       else cells.set(key, [[r, i]])
     }
   })
+  const besideRuns: readonly { pts: readonly { x: number; z: number }[] }[] = extraBesideRuns?.length
+    ? [...graph.runs, ...extraBesideRuns.map((pts) => ({ pts }))]
+    : graph.runs
+  const besideCells = besideRuns === graph.runs ? cells : new Map<string, [number, number][]>()
+  if (besideCells !== cells) {
+    besideRuns.forEach((run, r) => {
+      for (let i = 1; i < run.pts.length; i++) {
+        const key = `${Math.floor(run.pts[i].x / cellM)},${Math.floor(run.pts[i].z / cellM)}`
+        const list = besideCells.get(key)
+        if (list) list.push([r, i])
+        else besideCells.set(key, [[r, i]])
+      }
+    })
+  }
   yield
   if (beside) {
     let n = 0
     for (const row of placer.rows(0, besideTrackRows.stepM)) {
       if (++n % 40 === 0) yield
       const cx = Math.floor(row.x / cellM), cz = Math.floor(row.z / cellM), at: number[] = []
-      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [r, k] of cells.get(`${cx + i},${cz + j}`) ?? []) {
-        const a = graph.runs[r].pts[k - 1], b = graph.runs[r].pts[k]
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [r, k] of besideCells.get(`${cx + i},${cz + j}`) ?? []) {
+        const a = besideRuns[r].pts[k - 1], b = besideRuns[r].pts[k]
         const ta = (a.x - row.x) * row.lz - (a.z - row.z) * row.lx, tb = (b.x - row.x) * row.lz - (b.z - row.z) * row.lx
         if (ta > 0 === tb > 0) continue
         const t = ta / (ta - tb), l = (a.x + (b.x - a.x) * t - row.x) * row.lx + (a.z + (b.z - a.z) * t - row.z) * row.lz

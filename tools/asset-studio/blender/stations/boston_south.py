@@ -65,10 +65,9 @@ def branch_sections(rows, running, width, turnout=False):
             for side, t in enumerate(times):
                 x, y, z = edge(side, t)
                 left, height = section(z, x)
-                # The two long turnouts sit on their own level ties. Propagating
-                # track 4 cant across the whole throat buries the opposite rail.
-                if turnout:
-                    height *= max(0, min(1, (2.6-abs(left))/1.4))
+                # Adjacent branch and turnout tracks sit on their own level ties.
+                # Propagating track 4 cant across the throat buries the opposite rail.
+                height *= max(0, min(1, (2.6-abs(left))/1.4))
                 # Preserve the bed underside and its original ground contact.
                 # Only the crown follows the rail seat. Steel keeps its web.
                 if width == 2.75 and side >= 2:
