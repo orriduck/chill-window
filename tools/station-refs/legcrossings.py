@@ -269,7 +269,10 @@ def trace(line, roads, water):
                 inferred_level = (
                     kind == LEVEL
                     and not w["path"]
-                    and 2 <= w["cls"] <= 8
+                    and (2 <= w["cls"] <= 8 or (
+                        w["cls"] == 1 and any(w["name"] == name and abs(s - at) < 1
+                                              for name, at, _ in cfg.get("shortLevels", []))
+                    ))
                     and not w["bridge"]
                     and not w["tunnel"]
                     and w["layer"] == 0
@@ -740,6 +743,13 @@ def shape(line, c, ground, kits):
     # The part near the line: a street that comes back to it ends before.
     first = max([0, *(i + 1 for i in range(m) if off[i] > SIDE_M or off[i] < 14 and off[i:m].max() > 30)])
     end = min([len(p), *(i for i in range(m + 1, len(p)) if off[i] > SIDE_M or off[i] < 14 and off[m:i].max() > 30)])
+    # Hand a short crossing back to its own carriageway before the
+    # first fork. Following the straightest arm may take the other carriageway.
+    if kind == LEVEL:
+        for name, centre, reach in line.cfg["crossings"].get("shortLevels", []):
+            if c["way"]["name"] == name and abs(c["s"] - centre) < 1:
+                first = max(first, int(np.searchsorted(run, run[m] - reach)))
+                end = min(end, int(np.searchsorted(run, run[m] + reach, side="right")))
     # Beside a sharp bend a street can lie next to two places of the line: it ends where it goes over from one to the other.
     turns = np.flatnonzero(np.abs(np.diff(at[:, 0])) > 4 * STEP_M)
     first, end = max([first, *(turns[turns < m] + 1)]), min([end, *(turns[turns >= m] + 1)])
@@ -753,6 +763,14 @@ def shape(line, c, ground, kits):
             first = max(first, max(br_lo))
         if br_hi:
             end = min(end, min(br_hi) + 1)
+    # On a skew underpass both edges stay on the road profile until
+    # the inner shoulder clears the steep bank of the railway cutting.
+    if kind == UNDER and span_at(line.cfg["crossings"].get("gradedCuts", []), c["s"], 0):
+        margin = c["way"]["half"]
+        while lo > first and DECK_LEFT_M - margin < side[lo] < DECK_RIGHT_M + margin:
+            lo -= 1
+        while hi < end - 1 and DECK_LEFT_M - margin < side[hi] < DECK_RIGHT_M + margin:
+            hi += 1
     lo, hi = max(lo, first), min(hi, end - 1)
     # A service street or track whose way goes up a cliff beside the bridge ends at its foot.
     if kind == UNDER and not c["way"]["path"] and c["way"]["cls"] >= CLIFF_CLASS:

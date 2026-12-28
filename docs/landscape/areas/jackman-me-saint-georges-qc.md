@@ -71,3 +71,9 @@ Saint-Georges has 19 mapped parking areas and two footways. The entrance terrace
 At Jackman the departure spline has already curved away from the straight station frame. The Main Street paving ends come from the decoded station street mesh. Its two cut centres in local (left, forward) metres are (79.312, 438.150) and (52.356, 447.122). Project each onto the departure spline, subtract rail height from surface height and retain the original paint distances of 56.8 and 85.2 m. Recheck these ends if the station street is recut.
 
 At the border the mapped covered lanes run beneath an inspection canopy. The generator keeps these short surface ways where they fall outside the existing rail exclusion. Three patches on the Chaudière banks blend the coarse river cut into the neighbouring relief. The 6e Avenue Sud approach uses the local change in ground height. All four height transitions are estimates.
+
+### Road grades near the south portal and the Chaudière
+
+At km 5.193 Gander Brook Road crosses the steep side of the simulated portal. At km 68.489 1re Avenue climbs the bank on the approach to the Chaudière. The two road profiles follow the mapped curves. Their shoulder heights interpolate the adjoining in-game ground relative to the rail, in metres. They are estimates. The OSM extract and [Esri aerial views](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) checked on 2026-12-27 establish road placement only.
+
+The mapped ends of 23e Rue and 10e Rue Ouest do not show a continuation across the line. 197e Rue reaches 4e Avenue inside the simulated clearance and 175e Rue ends at a service lane. These remain open for review along with the steep approaches on Boulevard Lacroix, 175e Rue and the junction of 1re Avenue with Rue du Barrage-Sartigan.
