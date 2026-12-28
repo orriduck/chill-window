@@ -655,10 +655,19 @@ function makeWorldTiledBox(w: number, h: number, d: number, uvPerM = 0.22): THRE
   return geom
 }
 
-function freeCoverShell(samples: SplineSample[], center: number, half: number, top: number, mat: THREE.Material): THREE.Mesh[] {
-  const profile: [number, number][] = [[-half, FREE_FOOT_M], [-half, top], [-half, top], [half, top], [half, top], [half, FREE_FOOT_M]]
+function freeCoverShell(
+  samples: SplineSample[],
+  centerAt: (smp: SplineSample) => number,
+  halfAt: (smp: SplineSample) => number,
+  top: number,
+  mat: THREE.Material
+): THREE.Mesh[] {
+  const cols = 6
   const pos: number[] = [], uv: number[] = [], idx: number[] = [], out: THREE.Mesh[] = []
   samples.forEach((smp, r) => {
+    const center = centerAt(smp)
+    const half = halfAt(smp)
+    const profile: [number, number][] = [[-half, FREE_FOOT_M], [-half, top], [-half, top], [half, top], [half, top], [half, FREE_FOOT_M]]
     let across = 0
     profile.forEach(([lat, y], c) => {
       if (c > 0) across += Math.hypot(lat - profile[c - 1][0], y - profile[c - 1][1])
@@ -667,13 +676,17 @@ function freeCoverShell(samples: SplineSample[], center: number, half: number, t
     })
     if (r === 0 || samples[r - 1].tunnelFactor < 0.45 || smp.tunnelFactor < 0.45) return
     for (const c of [0, 2, 4]) {
-      const a = (r - 1) * profile.length + c, b = a + profile.length
+      const a = (r - 1) * cols + c, b = a + cols
       idx.push(a, b, a + 1, a + 1, b, b + 1)
     }
     const prev = samples[r - 1], steps = Math.max(1, Math.round((smp.s - prev.s) / FREE_BUTTRESS_STEP_M))
+    const prevCenter = centerAt(prev), prevHalf = halfAt(prev)
     for (let k = 0; k < steps; k++) for (const side of [-1, 1]) {
+      const t = (k + 0.5) / steps
+      const ribCenter = prevCenter + (center - prevCenter) * t
+      const ribHalf = prevHalf + (half - prevHalf) * t
       const rib = new THREE.Mesh(new THREE.BoxGeometry(0.5, top - FREE_FOOT_M - 0.5, 0.7), mat)
-      rib.position.lerpVectors(prev.pos, smp.pos, (k + 0.5) / steps).addScaledVector(smp.flatLeft, center + side * (half + 0.2))
+      rib.position.lerpVectors(prev.pos, smp.pos, t).addScaledVector(smp.flatLeft, ribCenter + side * (ribHalf + 0.2))
       rib.position.y += (top - 0.5 + FREE_FOOT_M) / 2
       rib.rotation.y = Math.atan2(smp.tangent.x, smp.tangent.z)
       out.push(rib)
@@ -714,28 +727,21 @@ export function buildMountainTunnelSegment(
   // Double-track vaulted granite tunnel bore centered at localX = -2.10 m (+2.10 m flatRight), 11.1 m clear span!
   // A city cover over a line whose second track has its own tunnel holds one track.
   const single = cityCeilingM > 0 && samples.some((smp) => smp.tunnelFactor >= 0.45 && (surveyedSecondTrackDrop(smp.s) > 0 || evaluateTrack2LateralOffset(smp.s) < SINGLE_TRACK_M))
-  const boreCenterLeftX = single ? 0 : -DOUBLE_TRACK_CENTER_LAT_M
   // The wall of a city cover stands inside the terrain column at 7.5 m, so no ground shows in the bore.
-  const boreHalfW = single ? CITY_SINGLE_BORE_HALF_M : cityCeilingM ? 5.35 : 5.55
-  const archPts: [number, number][] = []
+  const baseHalfW = single ? CITY_SINGLE_BORE_HALF_M : cityCeilingM ? 5.35 : 5.55
+  const wallClearance = baseHalfW - DOUBLE_TRACK_CENTER_LAT_M
+  // Flare the Track 2 wall smoothly when Track 2 widens past standard spacing (e.g. station approach throats)
+  // so rails and sleepers always keep full lateral clearance inside the lining.
+  const rowBounds = (smp: SplineSample): { center: number; half: number } => {
+    if (single) return { center: 0, half: baseHalfW }
+    const t2 = Math.max(DOUBLE_TRACK_CENTER_LAT_M * 2, evaluateTrack2LateralOffset(smp.s))
+    const leftWall = -DOUBLE_TRACK_CENTER_LAT_M + baseHalfW
+    const rightWall = -(t2 + wallClearance)
+    return { center: (leftWall + rightWall) * 0.5, half: (leftWall - rightWall) * 0.5 }
+  }
   const segs = 14
-  archPts.push([boreCenterLeftX - boreHalfW, BORE_FLOOR_M])
-  for (let k = 0; k <= segs; k++) {
-    const a = Math.PI - (k / segs) * Math.PI
-    archPts.push([boreCenterLeftX + Math.cos(a) * boreHalfW, 2.75 + Math.sin(a) * 4.05])
-  }
-  archPts.push([boreCenterLeftX + boreHalfW, BORE_FLOOR_M])
-
-  if (urbanCover) {
-    // A neutral cut-and-cover clearance envelope at mapped covered intervals.
-    // Retain the existing game bore clearance. No invented masonry portals.
-    archPts.splice(0, archPts.length, [boreCenterLeftX-boreHalfW, BORE_FLOOR_M], [boreCenterLeftX-boreHalfW, cityCeilingM || 6.8],
-      [boreCenterLeftX+boreHalfW, cityCeilingM || 6.8], [boreCenterLeftX+boreHalfW, BORE_FLOOR_M])
-  }
-  // The bed ends at its own foot, so the bore closes the floor from wall to wall. The corner stands twice, or the light of the floor climbs the wall.
-  archPts.push([boreCenterLeftX + boreHalfW, BORE_FLOOR_M], [boreCenterLeftX - boreHalfW, BORE_FLOOR_M])
+  const cols = urbanCover ? 6 : segs + 5
   const rows = samples.length
-  const cols = archPts.length
   const surfaceVerts = rows * cols
   const vertexCount = urbanCover ? 2 * surfaceVerts : surfaceVerts
   const positions = new Float32Array(vertexCount * 3)
@@ -745,6 +751,27 @@ export function buildMountainTunnelSegment(
   let uvIdx = 0
   for (let r = 0; r < rows; r++) {
     const smp = samples[r]
+    const { center: rowCenter, half: rowHalf } = rowBounds(smp)
+    const archPts: [number, number][] = []
+    if (urbanCover) {
+      // A neutral cut-and-cover clearance envelope at mapped covered intervals.
+      // Retain the existing game bore clearance. No invented masonry portals.
+      archPts.push(
+        [rowCenter - rowHalf, BORE_FLOOR_M],
+        [rowCenter - rowHalf, cityCeilingM || 6.8],
+        [rowCenter + rowHalf, cityCeilingM || 6.8],
+        [rowCenter + rowHalf, BORE_FLOOR_M]
+      )
+    } else {
+      archPts.push([rowCenter - rowHalf, BORE_FLOOR_M])
+      for (let k = 0; k <= segs; k++) {
+        const a = Math.PI - (k / segs) * Math.PI
+        archPts.push([rowCenter + Math.cos(a) * rowHalf, 2.75 + Math.sin(a) * 4.05])
+      }
+      archPts.push([rowCenter + rowHalf, BORE_FLOOR_M])
+    }
+    // The bed ends at its own foot, so the bore closes the floor from wall to wall. The corner stands twice, or the light of the floor climbs the wall.
+    archPts.push([rowCenter + rowHalf, BORE_FLOOR_M], [rowCenter - rowHalf, BORE_FLOOR_M])
     for (let c = 0; c < cols; c++) {
       const [lat, dy] = archPts[c]
       positions[pIdx++] = smp.pos.x + smp.flatLeft.x * lat
@@ -789,17 +816,22 @@ export function buildMountainTunnelSegment(
     g.add(vault)
   }
 
-  if (free) for (const part of freeCoverShell(samples, boreCenterLeftX, boreHalfW + FREE_WALL_M, cityCeilingM + FREE_ROOF_M, mats.dryConcreteMat)) g.add(part)
+  if (free) {
+    for (const part of freeCoverShell(samples, (smp) => rowBounds(smp).center, (smp) => rowBounds(smp).half + FREE_WALL_M, cityCeilingM + FREE_ROOF_M, mats.dryConcreteMat)) {
+      g.add(part)
+    }
+  }
 
   const sconceGeom = new THREE.BoxGeometry(0.18, 0.34, 0.14)
   for (let i = 2; i < rows - 1; i += 4) {
     const smp = samples[i]
     if (smp.tunnelFactor < 0.55) continue
+    const { center: rowCenter, half: rowHalf } = rowBounds(smp)
     tmpFwd.set(smp.tangent.x, 0, smp.tangent.z).normalize()
     tmpLeft.crossVectors(up, tmpFwd).normalize()
     basis.makeBasis(tmpLeft, up, tmpFwd)
     for (const side of [-1, 1]) {
-      const latLeft = boreCenterLeftX + side * (boreHalfW - 0.18)
+      const latLeft = rowCenter + side * (rowHalf - 0.18)
       const sconce = new THREE.Mesh(sconceGeom, mats.warmLampMat)
       sconce.position.set(
         smp.pos.x + smp.flatLeft.x * latLeft,
@@ -820,6 +852,7 @@ export function buildMountainTunnelSegment(
 
     if (urbanCover && !cityCeilingM) continue
     const portalSmp = entering ? smpB : smpA
+    const { center: boreCenterLeftX, half: boreHalfW } = rowBounds(portalSmp)
     tmpFwd.set(portalSmp.tangent.x, 0, portalSmp.tangent.z).normalize()
     if (entering) tmpFwd.negate()
     tmpLeft.crossVectors(up, tmpFwd).normalize()
@@ -827,7 +860,7 @@ export function buildMountainTunnelSegment(
     const portalCenter = portalSmp.pos.clone().addScaledVector(portalSmp.flatRight, -boreCenterLeftX)
 
     if (cityCeilingM) {
-      const half = free ? boreHalfW + FREE_WALL_M + 0.4 : single ? CITY_SINGLE_PORTAL_HALF_M : CITY_PORTAL_HALF_M, top = cityCeilingM + 2.2, second = evaluateTrack2LateralOffset(portalSmp.s)
+      const half = free ? boreHalfW + FREE_WALL_M + 0.4 : single ? CITY_SINGLE_PORTAL_HALF_M : Math.max(CITY_PORTAL_HALF_M, boreHalfW + 2.0), top = cityCeilingM + 2.2, second = evaluateTrack2LateralOffset(portalSmp.s)
       // Openings from left to right as seen by `tmpLeft`, which points right of travel at an entrance and left at an exit.
       const openings: [number, number][] = [[-boreHalfW, boreHalfW]]
       let from = -half, to = half
