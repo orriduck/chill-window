@@ -71,3 +71,11 @@ Round 4 (`node tools/station-refs/suspects.mjs syracuse`) reported 26 suspects, 
 
 Build sequence follows [TOOLS.md](TOOLS.md):
 `streets --only syracuse`, `osm --rederive --only syracuse`, `track --only syracuse`, `rails --only syracuse --line-m 2000`, `visual`, `palette`, `viewpoints`, `corridor`, `kit`, `farskyline.py`, USGS 3DEP 1/3" terrain grid (`'syracuse': '3dep'`), `openline.py` → `railProfile.mjs` → `legscape.py` → `legtowns.py` → `rideways.py` → `legcrossings.py` → `legroads.py` → `build-station-hero.mjs --only syracuse` → `build-leg-landmarks.mjs --leg syracuse-albany` → `lines.mjs` → `assets:hashes` → `packs:bake`.
+
+### Open-line crossing repairs, 2026-12-27
+
+Run `python3 tools/station-refs/empireGrades.py` after the crossing and river bakes. The controls in the [line settings](../../../tools/station-refs/lines/syracuse-albany.json) use survey metres. In `surveyGrades` each row gives crossing centres, type, axis and pairs of distance and height relative to the rail. Interpolation stops at the listed limits. The road and channel profiles are estimates from OSM geometry, [Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) and [1 m USGS 3DEP bare earth](../../../tools/station-refs/3dep/syracuse-albany.txt) in NAVD88. Bare earth omits bridge decks. The high ground sampled on a rail embankment also obscures the streets below it.
+
+- Carry the two I-90 decks at 49.4 km and the divided road near Rome at 66.4 km across the intervening low terrain. Use the approach grades under the tracks at Rome and Schenectady.
+- The Rome arm of the Mohawk measures 26–27 m across in the OSM water polygon. Join its contiguous reaches and grade the bed along the mapped channel. Along Old Station Road near NY 80 use 84 m for the main channel, within the observed 73–100 m range. Return to the existing downstream width at the 146701 m vertex where the polygon widens to 105–114 m.
+- Follow the mapped forks, approaches and side streets at 105.5, 107.5, 186, 206.6, 213.3 and 233.8 km. Blend the steep Albany bank through the measured heights at offsets of 27, 45, 68 and 100 m. Keep the skewed streets clear under the rail deck near 237.9 km.

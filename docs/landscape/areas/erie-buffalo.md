@@ -50,3 +50,11 @@ Along the open line, `legcrossings.py` resolves 136 road/rail/water crossings an
 - `rideways.py` writes the 38-point trace into `tools/station-refs/rideWays.json` so the Itinerary map renders `erie – buffalo-depew` as solid real map data.
 - Open-line inspector (`suspects.mjs --line erie`): 0 `thing-in-train`, 0 `land-over-rail`, 0 `street-in-water`, 211 total rows across 149.1 km; 0 new rows on `buffalo-depew – rochester` (133 before / 133 after). Station inspector (`suspects.mjs erie`): 14 rows (0 near-rail faults).
 - Verified with `npm run typecheck`, `npm run test:areas`, `npm run check:heights -- --fetch`, `node tools/station-refs/corridorCheck.mjs`, `npm run build` (`packs:bake`), `npm run check:budgets`, `npm run check:release`, `npm run docs:check`, `npx wrangler deploy --dry-run`, dual-light `ride-sweep.mjs` (noon + `--hour 17.8`), `npm run verify:route-stability`, and WebGPU screenshots.
+
+### Open-line crossing repairs, 2026-12-27
+
+Reapply `python3 tools/station-refs/empireGrades.py` after baking crossings and rivers. Distances below use the survey line in metres. See the [3DEP source list](../../../tools/station-refs/3dep/erie-buffalo.txt) and [Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer). OSM gives the branches and shared endpoints. Imagery confirms their arrangement. The 1 m USGS bare earth samples are NAVD88. Deck profiles between banks are estimates relative to the rail.
+
+- Join contiguous Sixteenmile Creek ways at their mapped endpoints so extended ends do not overlap.
+- The ramp and I-90 share a slab at 27833. Carry the through grade to the fork and ease it into the ramp. Open column bents support this crossing and the roads at 40959 and 47252.
+- At 115430 the low Eighteen Mile Creek samples on both sides of the rail are about 180 m NAVD88. Interpolate the channel through the ravine and blend its bed back to the banks. Broadway's two carriageways in Buffalo share one opening between 142617 and 142657.
