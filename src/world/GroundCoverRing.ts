@@ -623,11 +623,10 @@ export class GroundCoverRing {
     }
   }
 
-  /** A stop that loads its ground after a boarding gets its grass. On a ride the ground comes first. */
+  /** A stop or clearing that loads after initial grass generation clears stale cached steps. */
   private dropStationSteps(): void {
-    for (const [cache, step] of [[this.stepCache, RING_STEP_M], [this.farStepCache, FAR_STEP_M]] as const) {
-      for (const k of cache.keys()) if (this.spline.sampleLocal((k + 0.5) * step).stationFactor > 0.05) cache.delete(k)
-    }
+    this.stepCache.clear()
+    this.farStepCache.clear()
     this.lastRingStep = this.lastFarRingStep = Number.NaN
     this.needsRepack = true
   }

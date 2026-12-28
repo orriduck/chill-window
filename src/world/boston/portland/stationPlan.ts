@@ -181,7 +181,7 @@ export function* corridorSteps(name: string, plan: CorridorPlan): Generator<void
 }
 
 /** The same work in small steps, so that a moving train keeps its frame rate. */
-export function* stationSteps(name: string, plan: StationPlan, rail: readonly RailRow[], firstAlong: number, siteS = 0, frontage?: Group): Generator<void, Group> {
+export function* stationSteps(name: string, plan: StationPlan, rail: readonly RailRow[], firstAlong: number, siteS = 0, frontage?: Group, groundAt?: (along: number, left: number) => number): Generator<void, Group> {
   const track2 = plan.singleTrack ? 0 : TRACK_2
   const plinth = plan.plinth ?? 1.2
   const m = new PartMesher()
@@ -287,20 +287,34 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
   const onDeck = (along: number, left: number, spare = 0.4) => decks.some(d =>
     along > d.from - spare && along < d.to + spare && left > Math.min(d.inner, d.outer) - spare && left < Math.max(d.inner, d.outer) + spare)
 
-  function ribbon(row: Point[], width: number, y: (i: number) => number, surface: Surface, hex: string | undefined, keep: (x: number, z: number, y: number) => boolean): void {
+  function ribbon(row: Point[], width: number, y: (i: number) => number, surface: Surface, hex: string | undefined, keep: (x: number, z: number, y: number) => boolean, clearWidth = width): void {
+    const cw = clearWidth / 2
     for (let i = 1; i < row.length; i++) {
       const [p, q] = [row[i - 1], row[i]], length = Math.hypot(q[0] - p[0], q[1] - p[1]), parts = Math.max(1, Math.ceil(length / 6))
       if (length < 0.2) continue
       const u: Point = [(q[0] - p[0]) / length, (q[1] - p[1]) / length], w = width / 2
-      for (let k = 0; k < parts; k++) {
+      const ok: boolean[] = Array.from({ length: parts }, (_, k) => {
         const at = (t: number): Point => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]
         const a = at(k / parts), b = at((k + 1) / parts), mid = at((k + 0.5) / parts)
+        const ymin = Math.min(y(i - 1) + (y(i) - y(i - 1)) * k / parts, y(i - 1) + (y(i) - y(i - 1)) * (k + 1) / parts)
+        return keep(mid[0], mid[1], ymin)
+          && keep(a[0], a[1], ymin)
+          && keep(b[0], b[1], ymin)
+          && keep(a[0] - u[1] * cw, a[1] + u[0] * cw, ymin)
+          && keep(a[0] + u[1] * cw, a[1] - u[0] * cw, ymin)
+          && keep(b[0] - u[1] * cw, b[1] + u[0] * cw, ymin)
+          && keep(b[0] + u[1] * cw, b[1] - u[0] * cw, ymin)
+      })
+      for (let k = 0; k < parts; k++) {
+        if (!ok[k]) continue
+        const at = (t: number): Point => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]
+        const a = at(k / parts), b = at((k + 1) / parts)
         const ya = y(i - 1) + (y(i) - y(i - 1)) * k / parts, yb = y(i - 1) + (y(i) - y(i - 1)) * (k + 1) / parts
-        if (!keep(...mid, Math.min(ya, yb))) continue
-        const o = 0.15
+        const oa = k > 0 && ok[k - 1] ? 0.15 : 0
+        const ob = k < parts - 1 && ok[k + 1] ? 0.15 : 0
         m.quad(surface,
-          [a[0] - u[0] * o - u[1] * w, ya, a[1] - u[1] * o + u[0] * w], [b[0] + u[0] * o - u[1] * w, yb, b[1] + u[1] * o + u[0] * w],
-          [b[0] + u[0] * o + u[1] * w, yb, b[1] + u[1] * o - u[0] * w], [a[0] - u[0] * o + u[1] * w, ya, a[1] - u[1] * o - u[0] * w], hex)
+          [a[0] - u[0] * oa - u[1] * w, ya, a[1] - u[1] * oa + u[0] * w], [b[0] + u[0] * ob - u[1] * w, yb, b[1] + u[1] * ob + u[0] * w],
+          [b[0] + u[0] * ob + u[1] * w, yb, b[1] + u[1] * ob - u[0] * w], [a[0] - u[0] * oa + u[1] * w, ya, a[1] - u[1] * oa - u[0] * w], hex)
       }
     }
   }
@@ -338,8 +352,26 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
   for (const lot of lots) {
     yield
     if (!lot.every(([x, z]) => clearOfRail(x, z, 2.6))) continue
-    m.cap('asphalt_platform', lot, GROUND + 0.05)
-    park(lot)
+    const ring = orient(lot), lotY = GROUND + 0.05
+    m.cap('asphalt_platform', ring, lotY)
+    if (groundAt) {
+      let lowest = GROUND - 0.6
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], b = ring[(i + 1) % ring.length]
+        for (const [x, z] of [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]] as Point[]) {
+          const { along, left } = toRail(x, z)
+          lowest = Math.min(lowest, groundAt(along, left) - 1.2)
+        }
+      }
+      const cx = ring.reduce((s, q) => s + q[0], 0) / ring.length
+      const cz = ring.reduce((s, q) => s + q[1], 0) / ring.length
+      const cr = toRail(cx, cz)
+      lowest = Math.min(lowest, groundAt(cr.along, cr.left) - 1.2)
+      if (lowest < GROUND - 0.6) {
+        ring.forEach((q, i) => m.wall('stone', q, ring[(i + 1) % ring.length], lowest, lotY, '#8b867d'))
+      }
+    }
+    park(ring)
   }
   function park(lot: Point[]): void {
     let u: Point = [1, 0], longest = 0
@@ -367,10 +399,10 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     }
     const raised = h?.some(v => v > 0.4)
     const keep = raised
-      ? (x: number, z: number, y: number) => inReach(x, z) && (y > 6.25 || clearOfRail(x, z, road.w / 2 + 4.5))
-      : (x: number, z: number) => clearOfRail(x, z, road.w / 2 + 1.7) && !inBuilding(x, z)
+      ? (x: number, z: number, y: number) => inReach(x, z) && (y > 6.25 || clearOfRail(x, z, 4.5))
+      : (x: number, z: number) => clearOfRail(x, z, 2.75) && !inBuilding(x, z)
     ribbon(row, road.w, lift, 'asphalt_platform', undefined, keep)
-    if (road.main) ribbon(row, 0.16, i => lift(i) + 0.02, 'paint', '#c9a233', keep)
+    if (road.main) ribbon(row, 0.16, i => lift(i) + 0.02, 'paint', '#c9a233', keep, road.w)
     if (!raised) continue
     let open: boolean | undefined
     for (let i = 1; i < row.length; i++) {
@@ -780,7 +812,12 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
   const station = m.build(name)
   if (frontage) station.add(frontage)
   yield* addSideTracks(station, name, plan.tracks, rail, firstAlong, siteS, (x, z) => clearOfRail(x, z, LINE_COPY_M), plan.singleTrack)
-  station.userData.decks = decks.map(d => [[d.from, d.inner], [d.to, d.inner], [d.to, d.outer], [d.from, d.outer]].flatMap(([along, left]) => fromRail(along, left))).concat(walks)
+  station.userData.decks = decks.map(d => {
+    const steps = Math.max(1, Math.round((d.to - d.from) / 6))
+    const innerEdge = Array.from({ length: steps + 1 }, (_, i) => fromRail(d.from + (d.to - d.from) * i / steps, d.inner))
+    const outerEdge = Array.from({ length: steps + 1 }, (_, i) => fromRail(d.to - (d.to - d.from) * i / steps, d.outer))
+    return [...innerEdge, ...outerEdge].flat()
+  }).concat(walks)
   return station
 }
 
