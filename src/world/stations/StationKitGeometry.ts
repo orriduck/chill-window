@@ -1950,13 +1950,16 @@ function* ribbons(placer: KitPlacer, ex: KitExclusion, acc: Acc, paths: RibbonPa
         let yL = (deckY?.(a, l) ?? Math.max(kitFlatY(gL, gl) + (floorAt ? 0 : dy), floor)) + band.lift
         let yR = (deckY?.(a, l) ?? Math.max(kitFlatY(gR, gl) + (floorAt ? 0 : dy), floor)) + band.lift
         if (isBridge && !floorAt) {
-          if (besideRails(placer, ex, lx, lz) || opts?.pierBlocked?.(lx, lz)) {
-            const railY = placer.railY?.(lx, lz, ga) ?? 0
-            yL = Math.max(yL, railY + deckDepth + 0.35)
-          }
-          if (besideRails(placer, ex, rx, rz) || opts?.pierBlocked?.(rx, rz)) {
-            const railY = placer.railY?.(rx, rz, ga) ?? 0
-            yR = Math.max(yR, railY + deckDepth + 0.35)
+          // Keep bridge deck flat across terrain valleys near tracks so it neither dips sharply toward the rail nor violates loading gauge.
+          const overL = besideRails(placer, ex, lx, lz) || opts?.pierBlocked?.(lx, lz) === true
+          const overR = besideRails(placer, ex, rx, rz) || opts?.pierBlocked?.(rx, rz) === true
+          if (overL || overR) {
+            const railYL = placer.railY?.(lx, lz, ga) ?? 0
+            const railYR = placer.railY?.(rx, rz, ga) ?? 0
+            const railBase = Math.max(railYL, railYR)
+            const deckFloor = railBase + Math.max(dy, BRIDGE_DECK_DEPTH_M + 5.2) + band.lift
+            if (overL) yL = Math.max(yL, deckFloor)
+            if (overR) yR = Math.max(yR, deckFloor)
           }
         }
         const toeYL = Math.min(gL.low - ROAD_SKIRT_BURY_M, yL - ROAD_SKIRT_MIN_DROP_M)
@@ -2443,13 +2446,35 @@ function solveRoadGraphElevations(
   roadGraph: SerializedRoadGraph,
   edgePts: [number, number][][],
   edgeDecs: DecodedKitRoad[],
-  junctionPolys: [number, number][][]
+  junctionPolys: [number, number][][],
+  railOver?: (a: number, l: number) => boolean
 ): SolvedRoadGraphElevations {
   const nEdges = edgePts.length
   const nJunc = junctionPolys.length
   const edgeLens = edgePts.map(polylineLen2D)
   const bridgeByEdge = new Map<number, number[]>()
-  for (const b of roadGraph.bridges) bridgeByEdge.set(b[0], b)
+  for (const b of roadGraph.bridges) {
+    // If a water/terrain bridge (clear < 6.5 m) actually crosses an active yard/mainline rail,
+    // upgrade its clearance to the standard 6.5 m rail-overpass height so trains clear cleanly.
+    const ei = b[0]
+    if (railOver && b[2] < 65 && edgePts[ei]?.length >= 2) {
+      let crossesRail = false
+      const pts = edgePts[ei]
+      for (let i = 0; i < pts.length - 1 && !crossesRail; i++) {
+        const [a0, l0] = pts[i], [a1, l1] = pts[i + 1]
+        const n = Math.max(1, Math.ceil(Math.hypot(a1 - a0, l1 - l0) / 4))
+        for (let k = 0; k <= n; k++) {
+          const t = k / n
+          if (railOver(a0 + (a1 - a0) * t, l0 + (l1 - l0) * t)) { crossesRail = true; break }
+        }
+      }
+      if (crossesRail) {
+        bridgeByEdge.set(ei, [b[0], 1, 65, b[3], b[4], b[5], b[6]])
+        continue
+      }
+    }
+    bridgeByEdge.set(ei, b)
+  }
 
   const clamp01 = (t: number) => Math.max(0, Math.min(1, t))
   const evalRawBridge = (b: number[], s: number, len: number): number => {
@@ -2722,6 +2747,9 @@ function emitJunctionPolygons(
     const zs: number[] = []
     const ys: number[] = []
     let onBallast = false
+    let crossesRail = false
+    let maxRailY = -Infinity
+    let maxGroundY = -Infinity
     const lift = roadLiftM(dominantCls) + dy
     for (const [a, l] of usePoly) {
       const x = placer.fx * a + placer.lx * l
@@ -2733,15 +2761,20 @@ function emitJunctionPolygons(
       }
       xs.push(x)
       zs.push(z)
-      let y = Math.max(kitFlatY(placer.ground(x, z), gl), floors?.get(ji) ?? -Infinity) + lift
-      // Prevent elevated bridge junction soffits from slicing down into track sleepers in terrain valleys.
+      const gY = Math.max(kitFlatY(placer.ground(x, z), gl), floors?.get(ji) ?? -Infinity)
+      if (gY > maxGroundY) maxGroundY = gY
       if (isBridge && (besideRails(placer, ex, x, z) || pierBlocked?.(x, z))) {
-        const railY = placer.railY?.(x, z, ga) ?? 0
-        y = Math.max(y, railY + BRIDGE_DECK_DEPTH_M + 0.35)
+        crossesRail = true
+        maxRailY = Math.max(maxRailY, placer.railY?.(x, z, ga) ?? 0)
       }
-      ys.push(y)
+      ys.push(gY + lift)
     }
     if (onBallast) continue
+    // Keep the entire bridge junction level above terrain valleys and train loading gauge when crossing a rail.
+    if (isBridge && crossesRail) {
+      const levelY = Math.max(maxGroundY + lift, maxRailY + Math.max(dy, BRIDGE_DECK_DEPTH_M + 5.2) + roadLiftM(dominantCls))
+      for (let k = 0; k < ys.length; k++) ys[k] = levelY
+    }
     if (floors?.has(ji)) {
       const out = signedArea(xs, zs) > 0 ? 1 : -1
       for (let k = 0; k < xs.length; k++) {
@@ -4039,8 +4072,14 @@ export function* buildRoads(kit: StationKitData, placer: KitPlacer, ex: KitExclu
     return raw
   })
 
-  const decks = opts?.surveyedCutting ? carryDecksOverCuttings(rg, edgePts, edgeDecs, solveRoadGraphElevations(rg, edgePts, edgeDecs, junctionPolys).edgeEndJunc, placer, opts.surveyedCutting) : null
-  const elev = solveRoadGraphElevations(decks?.graph ?? rg, edgePts, edgeDecs, junctionPolys)
+  const bridgeRailOver = (a: number, l: number): boolean => {
+    const x = placer.fx * a + placer.lx * l
+    const z = placer.fz * a + placer.lz * l
+    const [ga, gl] = placer.track(x, z)
+    return ex.rails.some((r) => ga > r.along0 - 2 && ga < r.along1 + 2 && Math.abs(gl - r.left) < 2.6)
+  }
+  const decks = opts?.surveyedCutting ? carryDecksOverCuttings(rg, edgePts, edgeDecs, solveRoadGraphElevations(rg, edgePts, edgeDecs, junctionPolys, bridgeRailOver).edgeEndJunc, placer, opts.surveyedCutting) : null
+  const elev = solveRoadGraphElevations(decks?.graph ?? rg, edgePts, edgeDecs, junctionPolys, bridgeRailOver)
 
   const mappedTrack = trackGauge(kit, placer)
   const overTrack = opts?.surveyedCutting ? mappedTrack : undefined

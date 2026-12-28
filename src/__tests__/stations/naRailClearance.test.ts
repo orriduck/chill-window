@@ -136,7 +136,7 @@ describe('NA rail clearance regressions (Item 191)', () => {
       expect(piercingTris).toBe(0)
     })
 
-    it('SE-QC-001: Quebec City places no road/bridge fascia intersecting the siding sleepers at (-21.72, -0.17, -252.2..-249.2)', () => {
+    it('SE-QC-001: Quebec City elevated bridge over siding clears full train loading gauge (>= 5.2 m soffit) with zero sleeper hits', () => {
       const id = 'quebec-city'
       const kit = JSON.parse(readFileSync(`public/stations/${id}.json`, 'utf8'))
       setStationKitTerrain(id, decodeStationKitTerrain(JSON.parse(readFileSync(`public/stations/${id}.terrain.json`, 'utf8'))))
@@ -150,6 +150,7 @@ describe('NA rail clearance regressions (Item 191)', () => {
       finish(buildRoads(kit, placer, ex, acc, 2000, { roadGraph: rg }))
 
       let piercingTris = 0
+      let minClearanceM = Infinity
       for (let i = 0; i < acc.idx.length; i += 3) {
         let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity
         for (let k = 0; k < 3; k++) {
@@ -163,8 +164,18 @@ describe('NA rail clearance regressions (Item 191)', () => {
         if (maxX >= -23.02 && minX <= -20.42 && maxZ >= -252.33 && minZ <= -249.0 && minY < -0.11 && maxY > -0.23) {
           piercingTris++
         }
+        // Full train loading-gauge envelope (+/- 1.62 m) across yard sidings in the overpass zone z=[-260..-235]
+        if (maxZ >= -260 && minZ <= -235 && minY < 10) {
+          for (const r of ex.rails) {
+            if (maxZ < r.along0 || minZ > r.along1) continue
+            if (maxX >= r.left - 1.62 && minX <= r.left + 1.62) {
+              minClearanceM = Math.min(minClearanceM, minY)
+            }
+          }
+        }
       }
       expect(piercingTris).toBe(0)
+      expect(minClearanceM).toBeGreaterThanOrEqual(5.2)
     })
   })
 })
