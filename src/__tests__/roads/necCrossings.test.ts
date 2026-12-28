@@ -150,6 +150,19 @@ describe('Northeast Corridor and Maine coast rail-road crossings', () => {
     expect(nearRightEdge).toBe(true)
   })
 
+  it('keeps the Dover station pad from dropping off a cliff beside the river bridge', () => {
+    const route = new PortlandRoute()
+    route.leg = 'north'
+    const bank = portlandGeometry.toe - 110_642.87
+    const ground = (offset: number) => {
+      route.distance = bank + offset
+      return route.stationSurface(SOUTH_S - route.distance, 40, 20, 20)
+    }
+    for (let m = 20; m <= 48; m += 2) {
+      expect(Math.abs(ground(m + 6) - ground(m))).toBeLessThan(4)
+    }
+  })
+
   it('carves PortlandRoute stationSurface across the full width of Park Ave underpass', () => {
     registerPortlandCrossings('coast', COAST_CROSSINGS, toGame)
     const d = portlandGeometry.junction - 890.5

@@ -117,3 +117,8 @@ The [area card](docs/landscape/areas/freeport-brunswick.md) links the Downeaster
 ### Waterville – Jackman – Saint-Georges road approaches (2026-12-27)
 
 The [Kennebec](docs/landscape/areas/waterville-me-jackman-me.md) and [Chaudière](docs/landscape/areas/jackman-me-saint-georges-qc.md) notes describe the road and bank adjustments. Road centrelines, bridge tags and covered inspection lanes come from © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. [Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) was a visual cross-check only. No imagery is distributed. Local grades are estimates from the existing AWS Terrarium relief, adjoining decks and in-game ground samples.
+
+### Providence to Boston and Boston to Portland (2026-12-27)
+
+- [Esri World Imagery](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) was consulted for the bridge approaches and river margins. View only. Local capture dates are unknown.
+- [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and the existing USGS 3DEP grids provide street geometry and relative relief. The [Providence](docs/landscape/areas/providence-boston.md) and [Portland](docs/landscape/areas/boston-portland.md) notes separate measured inputs from inferred grades and pier shapes.

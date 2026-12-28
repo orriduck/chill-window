@@ -622,6 +622,13 @@ def build_leg(leg: str, geom: dict, pbf_dir: Path):
 
     first_m, raw, wide = encode_crossings(rows)
     extra = f"  wideSpans: {json.dumps(wide, separators=(',', ':'))},\n" if wide else ""
+    # Bearing ranges in the north survey frame. Split oversized concrete
+    # walls into capped columns without moving their bearing lines.
+    if leg == "north":
+        column_bents = [
+            [37458, 37475], [85449, 85450],
+        ]
+        extra += f"  columnBents: {json.dumps(column_bents)},\n"
     # The BU through arch clears both the Grand Junction and the river.
     # Lateral bearing positions and rise are estimates from the aerial and
     # side elevation. The two outer piers support the approach spans.

@@ -1058,6 +1058,25 @@ def main(name, profile, roads, water, windows=None):
                 continue
         r = shape(line, c, ground, kits)
         if r and c["kind"] == OVER:
+            # A mapped stair can start before the generic landing at the edge
+            # of a yard. Use the bridge/steps node and the tagged deck width.
+            for centre, lon, lat, width in line.cfg["crossings"].get("stairLandings", []):
+                if abs(c["s"] - centre) >= 1:
+                    continue
+                q = np.array([map_coordinates(line.cfg["epsg"])[1](lon, lat)])
+                past, side, _ = line.place(q)[0]
+                pts, mid = r["pts"], r["mid"]
+                if not c["way"]["path"] or abs(past - c["s"]) > 1 or side * pts[0, 1] <= 0:
+                    raise ValueError(f"Expected the first arm of the footbridge at {centre}")
+                if DECK_LEFT_M <= side <= DECK_RIGHT_M or track_gap(q, kits)[0] <= STAIR_TRACK_M:
+                    raise ValueError(f"Stair at {centre} has no track clearance")
+                # The trace follows the other arm of the T past the stair.
+                # End this span at the mapped junction with the steps.
+                landing = [past, side, pts[mid, 2]]
+                r["pts"] = np.vstack([landing, pts[mid:]])
+                r["lo"], r["mid"], r["hi"] = 0, 1, r["hi"] - mid + 1
+                r["stairs"][0] = True
+                c["way"] = {**c["way"], "half": width / 2}
             for centre, end, depth in line.cfg["crossings"].get("entrances", []):
                 if abs(c["s"] - centre) < 1:
                     # The mapped connector is an elevated passage to a building.
