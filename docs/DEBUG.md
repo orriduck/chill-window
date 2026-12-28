@@ -1,5 +1,21 @@
 # Debug tools
 
+## Passenger inspection (`?debug=1` or `Shift+Alt+D`)
+
+The ordinary ride and its menu stay in place. Developer mode adds a rail-distance cell at the far left
+of the instrument bar and a reversible **Hide cabin** button in Options. The cell names its anchor:
+**At** the current stop (0 m), or **To** the next stop (remaining rail path, including turnbacks).
+It uses the exact motion controller stop anchor and distance, not GPS or the global loop coordinate;
+Boston/Portland branch routes therefore retain their own measured path. On changing direction the
+named destination changes with the actual ride; reload restores the saved ride's destination.
+Distances below 1 km use metres; longer distances use kilometres to three decimals. This is the
+reference coach's stopping distance, not the camera's setback or distance from the locomotive nose.
+
+Hiding the cabin only excludes train geometry from the passenger camera. The camera pose, FOV,
+viewpoint profile, world, LOD, controls, lights and shadow casters stay unchanged. Turning developer
+mode off restores the cabin. The flag is never saved. The distance cell updates at 4 Hz outside
+React, without subscribing the route map to motion. Both controls also work in a local production build.
+
 ## Local agent controls (`?debugControls=1`)
 
 Start the Vite dev server on loopback. Open `http://127.0.0.1:5173/?debugControls=1&mute=1`

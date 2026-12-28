@@ -9,6 +9,7 @@ import { JourneyCarousel } from './JourneyCarousel'
 import { FlipValue, useReadingChange } from './FlipValue'
 import { JourneyValue } from './JourneyValue'
 import { SelectedShape } from './SelectedShape'
+import { DebugJourneyReadout } from './DebugJourneyReadout'
 import { formatClock24, formatSolariEta } from './nordicFormat'
 import {
   IconAudio,
@@ -304,10 +305,11 @@ export const SolariBar: React.FC<SolariBarProps> = ({
   const optionsDetail = debugMode ? 'Debug' : CARRIAGE_NUMBERS[activeCarriage] ?? 'Car 01'
 
   return (
-    <div className="solari-bar-anchor" data-light={night ? 'night' : 'day'}>
+    <div className={`solari-bar-anchor${debugMode ? ' is-debug' : ''}`} data-light={night ? 'night' : 'day'}>
       {popoverSlot}
 
       <div className="solari-bar" role="region" aria-label="Journey Instrument Bar" data-testid="solari-bar">
+        {debugMode && <DebugJourneyReadout />}
         <div className="journey-sign">
           <JourneyCarousel
             station={nextStopFull.name}

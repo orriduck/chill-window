@@ -323,6 +323,7 @@ export interface TrainState {
   jumpLoading: JumpLoading | null
   backendLabel: string
   debugMode: boolean
+  debugCabinHidden: boolean
 
   // Camera, Carriage & In-Seat Posture
   cameraMode: CameraMode
@@ -512,6 +513,7 @@ export const INITIAL_TRAIN_STATE = {
   jumpLoading: null as JumpLoading | null,
   backendLabel: 'WebGPU',
   debugMode: false,
+  debugCabinHidden: false,
   cameraMode: 'window' as CameraMode,
   playerTrain: DEFAULT_PLAYER_TRAIN_ID as PlayerTrainId,
   trainReady: true,
@@ -606,6 +608,7 @@ export const useTrainStore = create<TrainState>((set) => ({
   setDebugMode: (debugMode) =>
     set((s) => ({
       debugMode,
+      debugCabinHidden: debugMode && s.debugCabinHidden,
       activeDrawer: !debugMode && s.activeDrawer === 'time' ? 'none' : s.activeDrawer
     })),
   toggleDebugMode: () =>
@@ -613,6 +616,7 @@ export const useTrainStore = create<TrainState>((set) => ({
       const next = !s.debugMode
       return {
         debugMode: next,
+        debugCabinHidden: next && s.debugCabinHidden,
         activeDrawer: !next && s.activeDrawer === 'time' ? 'none' : s.activeDrawer
       }
     }),
