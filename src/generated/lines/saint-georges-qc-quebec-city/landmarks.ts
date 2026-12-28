@@ -34,6 +34,12 @@ import sillerySandstoneRoughness from './landmarks/sillery_sandstone_roughness.k
 import vertDeGrisAlbedo from './landmarks/vert_de_gris_albedo.ktx2?url'
 import vertDeGrisNormal from './landmarks/vert_de_gris_normal.ktx2?url'
 import vertDeGrisRoughness from './landmarks/vert_de_gris_roughness.ktx2?url'
+import citadelleSlateAlbedo from './landmarks/citadelle_granite_slate_albedo.ktx2?url'
+import citadelleSlateNormal from './landmarks/citadelle_granite_slate_normal.ktx2?url'
+import citadelleSlateRoughness from './landmarks/citadelle_granite_slate_roughness.ktx2?url'
+import stLawrenceRiprapAlbedo from './landmarks/saint_lawrence_riprap_albedo.ktx2?url'
+import stLawrenceRiprapNormal from './landmarks/saint_lawrence_riprap_normal.ktx2?url'
+import stLawrenceRiprapRoughness from './landmarks/saint_lawrence_riprap_roughness.ktx2?url'
 
 const textures: NonNullable<LegLandmark['textures']> = {
   beauce_whitewash: { albedo: beauceWhitewashAlbedo, normal: beauceWhitewashNormal, roughness: beauceWhitewashRoughness },
@@ -44,6 +50,8 @@ const textures: NonNullable<LegLandmark['textures']> = {
   quay_timber: { albedo: quayTimberAlbedo, normal: quayTimberNormal, roughness: quayTimberRoughness },
   sillery_sandstone: { albedo: sillerySandstoneAlbedo, normal: sillerySandstoneNormal, roughness: sillerySandstoneRoughness },
   vert_de_gris: { albedo: vertDeGrisAlbedo, normal: vertDeGrisNormal, roughness: vertDeGrisRoughness },
+  citadelle_granite_slate: { albedo: citadelleSlateAlbedo, normal: citadelleSlateNormal, roughness: citadelleSlateRoughness },
+  saint_lawrence_riprap: { albedo: stLawrenceRiprapAlbedo, normal: stLawrenceRiprapNormal, roughness: stLawrenceRiprapRoughness },
 }
 
 export const LANDMARKS: readonly LegLandmark[] = [
