@@ -73,34 +73,22 @@ Perspective, the assumed body height and the shoulder curve limit the accuracy o
 - [SBB 501 First Class Interior.jpg](https://commons.wikimedia.org/wiki/File:SBB_501_First_Class_Interior.jpg) by Superalbs · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 - [Inside the new Giruno train 2019-05-13 1.jpg](https://commons.wikimedia.org/wiki/File:Inside_the_new_Giruno_train_2019-05-13_1.jpg) by Gefyrotes · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0)
 
-## CR400BF · 复兴号
+## JR 285 · サンライズ出雲・瀬戸
 
-The model follows the standard eight-car CR400BF with the gold band. The nose, the lamp strips, the skirt and the band come from the exterior photos. The name 复兴号 is in Kai script, as on the train.
+Reviewed 2026-12-27. [JR West's Sunrise guide](https://www.jr-odekake.net/railroad/train/sunriseseto_izumo/) shows the cab, formation, room plan and B Single. The Single guides the curved upper corners, timber partition, end desk, padded bolster and folded bedclothes. The model uses five bays per side on two floors, with sliding doors and a centre aisle. Players change floors by choosing a berth. The game repeats this room type through all eight playable cars and omits the other classes and service areas.
 
-- [20230325 CR400BF-5072 at ZAF 02.jpg](https://commons.wikimedia.org/wiki/File:20230325_CR400BF-5072_at_ZAF_02.jpg) by Windmemories · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0): side
-- [CR400BF-5018@SHQ (20180102084411).jpg](https://commons.wikimedia.org/wiki/File:CR400BF-5018%40SHQ_%2820180102084411%29.jpg) by N509FZ · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0): nose and side
-- [CR400BF-3088 near Waihuanlu Metro Station in Shanghai, China 20260405.jpg](https://commons.wikimedia.org/wiki/File:CR400BF-3088_near_Waihuanlu_Metro_Station_in_Shanghai,_China_20260405.jpg) by 4084470 0.smil · [CC0](https://creativecommons.org/publicdomain/zero/1.0/): three-quarter view
-- [CR400BF & CR300BF trains at Depot near Nanjing South Railway Station, Dec 11 2022.jpg](https://commons.wikimedia.org/wiki/File:CR400BF_%26_CR300BF_trains_at_Depot_near_Nanjing_South_Railway_Station,_Dec_11_2022.jpg) by A Chinese ID · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0): roof
-- [201706 First Class Interior of CR400BF.jpg](https://commons.wikimedia.org/wiki/File:201706_First_Class_Interior_of_CR400BF.jpg) by MNXANL · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0): first class, end wall and screens
-- [CR400BF Second Class 20190203.jpg](https://commons.wikimedia.org/wiki/File:CR400BF_Second_Class_20190203.jpg) by Tyg728 · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0): 3+2 seats, aisle, ceiling television
-- [Dining car interior of CR400BF-0503 (20170307110521).jpg](https://commons.wikimedia.org/wiki/File:Dining_car_interior_of_CR400BF-0503_%2820170307110521%29.jpg) by N509FZ · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0): bar car
+- [Series 285 I2, MaedaAkihiko](https://commons.wikimedia.org/wiki/File:Series285-0_I2.jpg) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). High cab glazing, coupling door, round lamp pairs, side belt and skirt.
+- [Single, ウォルサム](https://commons.wikimedia.org/wiki/File:Jr285_single.jpg) · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Bed, wall finish and window ledge.
 
-Inferred: the family room, the text on the screens and the room behind the end door.
+## CRH2E · 纵向动卧
 
-## Series E5
+Reviewed 2026-12-27. The [CRH2E-Z roster](https://www.china-emu.cn/Trains/Model/CRH2E-Z/) and [2017 introduction](https://bj.chinadaily.com.cn/2017-07/04/content_29983475.htm) identify the longitudinal sleeper. Each side carries seven pairs of upper and lower berths. Both tiers have a window and a sliding curtain. One continuous aisle runs between the beds.
 
-The model follows a production E5 of JR East with the pink band. The nose is 15 m long on the real train. The game cab is shorter, so the nose keeps its shape and loses length at the root.
+- [2463 at Shanghai, MNXANL](https://commons.wikimedia.org/wiki/File:201806_CRH2E-2463_enters_into_Shanghai_Station.jpg) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Roof, window bands, cab taper and side profile.
+- [2463 at Beijing West, N509FZ](https://commons.wikimedia.org/wiki/File:CRH2E-2463%40BJX_%2820190624193548%29.jpg) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Grey brow, inset screen, lamps and white cheek.
+- [2465 corridor in 2017, N509FZ](https://commons.wikimedia.org/wiki/File:Interior_of_CRH2E-2465_%2820170910223249%29.jpg) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Curtains, upper berth guards, steps, upright grab rails and ceiling lights.
 
-- [E5 S11 Sendai 20090725.JPG](https://commons.wikimedia.org/wiki/File:E5_S11_Sendai_20090725.JPG) by DAJF · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0): side
-- [JRE E523-1.jpg](https://commons.wikimedia.org/wiki/File:JRE_E523-1.jpg) by Rsa · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0): cab side
-- [E515-1.jpg](https://commons.wikimedia.org/wiki/File:E515-1.jpg) by Rsa · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0): coach side and door
-- [Series-E5-U2 Hayabusa-30.jpg](https://commons.wikimedia.org/wiki/File:Series-E5-U2_Hayabusa-30.jpg) by MaedaAkihiko · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0): nose
-- [E5kei PS208.jpg](https://commons.wikimedia.org/wiki/File:E5kei_PS208.jpg) by Toshinori baba · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0): pantograph and roof
-- [E5 All-laps-gangway-bellows.jpg](https://commons.wikimedia.org/wiki/File:E5_All-laps-gangway-bellows.jpg) by Rsa · [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0): full bellows
-- [E5 Shinkansen Ordinary Class Interior.jpg](https://commons.wikimedia.org/wiki/File:E5_Shinkansen_Ordinary_Class_Interior.jpg): 3+2 seats, end wall and text sign
-- [JR East seat widths](https://jprail.com/travel-informations/tips-for-japan-rail-pass/jr-train-seat-guide-worthwhile-buying-green-ordinary.html): 430 mm to 460 mm in the ordinary cars
-
-Inferred: the café. The real E5 has none.
+Both trains fit the game's coach length and common bogie assets. The roof equipment, cross sections, end walls, control layouts and lighting are approximations from oblique views. The moving sets raise collectors on two intermediate cars, following the shortened game formation. Parked sets omit the raised assemblies. Neither profile has a calibrated orthographic measurement. Tea and the journal are game additions. Rebuild just these six models with `npm run assets:build -- --only=sleepers`.
 
 ## TGV Lyria · Euroduplex
 
@@ -133,11 +121,11 @@ Inferred: the pages of the text sign.
 
 ## Saloon end walls and passenger screens
 
-Each train has its own end wall, door and screen. They are in `tools/asset-studio/blender/cabin_ends.py` and `src/train/CabinScreens.ts`. The SBB screen is only in the Giruno.
+Each train has an end wall and door. The Sunrise omits the saloon screen. They are in `tools/asset-studio/blender/cabin_ends.py` and `src/train/CabinScreens.ts`. The SBB screen is only in the Giruno.
 
 | Train | Reference |
 | --- | --- |
-| CR400BF, E5, TGV Lyria, Acela | The interior photos above |
+| TGV Lyria, Acela | The interior photos above |
 | Avelia Liberty | [First class](https://commons.wikimedia.org/wiki/File:Acela_Avelia_Liberty_-_first_class_car.jpg), [café](https://commons.wikimedia.org/wiki/File:Acela_Avelia_Liberty_-_cafe_car.jpg), [quiet car](https://commons.wikimedia.org/wiki/File:Acela_Avelia_Liberty_-_quiet_car.jpg) by Aude and [business class](https://commons.wikimedia.org/wiki/File:Acela_Avelia_Liberty_business_class.agr.jpg) by ArnoldReinhold · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) |
 | TGV M | [Déplacements Pros visit](https://www.deplacementspros.com/transport/sncf-on-a-visite-linterieur-du-tgv-m), [Que Choisir visit](https://www.quechoisir.org/actualite-tgv-nouvelle-generation-premieres-impressions-a-bord-n179306/) |
 | CR220J | [Akira's CR200J photographs](https://www.trainfanz.com/h-col-499.html). Inferred from this older train |
@@ -146,7 +134,7 @@ Each train has its own end wall, door and screen. They are in `tools/asset-studi
 
 | Game car | Photo source and scope |
 | --- | --- |
-| 01 · Deluxe, all trains | [Caledonian Double](https://www.sleeper.scot/accommodation/caledonian-double-en-suite/) for the wide bed and en-suite, [ÖBB Comfort Plus](https://www.nightjet.com/en/komfortkategorien/schlafwagen) for the washroom and compartment fittings. The larger room combining these features is a game adaptation. |
+| 01 · Deluxe, except the JR 285 and CRH2E | [Caledonian Double](https://www.sleeper.scot/accommodation/caledonian-double-en-suite/) for the wide bed and en-suite, [ÖBB Comfort Plus](https://www.nightjet.com/en/komfortkategorien/schlafwagen) for the washroom and compartment fittings. The larger room combining these features is a game adaptation. |
 | 02 · Sleeper, Swiss and US trains | [New-generation Nightjet](https://www.nightjet.com/en/komfortkategorien/nightjet-neue-generation) for the private compartments and stacked mini cabins. Their combination and number are specific to the game. |
 | 02 · Sleeper, French train | [ÖBB sleeping compartments](https://www.nightjet.com/en/komfortkategorien/schlafwagen) with upper-deck clearances and a shared reading saloon below. |
 | 03 · Couchette, Swiss, US and French trains | [ÖBB couchettes](https://www.nightjet.com/en/komfortkategorien/liegewagen.html) for the conventional multi-berth compartment. The game uses three levels per side. The new Nightjet four-berth configuration differs. |
@@ -154,6 +142,6 @@ Each train has its own end wall, door and screen. They are in `tools/asset-studi
 
 Stars on the existing menu do not identify every substitution. The family activity areas, reading materials and tea settings are game amenities. The selectable fleet uses two end vehicles and eight enterable 18 m coaches on the existing 18.85 m pitch. The common 3.04 m envelope, 2.20 m window pitch, central meeting tables, attachment sockets, pantograph and portions of the underframe preserve the ride and interaction geometry. The articulated stock carries the intermediate trucks at the joints. The blue CR220J uses two two-axle trucks per coach. The four-axle passenger cars use shared truck frames. The six-axle FXD3D has separate frames, springs and guides. These are visual approximations without model-specific suspension or tilt simulation. The main line, speed controller and station stops are unchanged.
 
-The Swiss, US and Chinese exterior views keep the three single-deck night shells in their own slots. The TGV M shares its double-deck exterior across all eight cars. In a window view, the other coaches seen on curves still use the day-car pool. The reference photographs do not supply calibrated camera intrinsics, full body cross sections, night lighting or construction drawings for every variant.
+The Swiss, US and CR220J exterior views keep the three single-deck night shells in their own slots. The TGV M shares its double-deck exterior across all eight cars. In a window view, the other coaches seen on curves still use the day-car pool. The reference photographs do not supply calibrated camera intrinsics, full body cross sections, night lighting or construction drawings for every variant.
 
-Rebuild the assets with the `train`, `interior` and `fleet` targets of `npm run assets:build -- --only=<target>`. The vehicle registry selects the shell, seat classes and counter. A coach carries one copy of each symmetrical wall and glass row. The cabin lining shares the aperture dimensions. The day-car blind cassettes use the decoded panes. The Chinese and US coach kits include a seven-bay berth flank and a six-window suite flank. For the US sleeper a separate asymmetric panel contains three compartment windows and two tiers of capsule lights.
+Rebuild the assets with the `train`, `interior` and `fleet` targets of `npm run assets:build -- --only=<target>`. The vehicle registry selects the shell, seat classes and counter. A coach carries one copy of each symmetrical wall and glass row. The cabin lining shares the aperture dimensions. The day-car blind cassettes use the decoded panes. The CR220J and US coach kits include a seven-bay berth flank and a six-window suite flank. For the US sleeper a separate asymmetric panel contains three compartment windows and two tiers of capsule lights.

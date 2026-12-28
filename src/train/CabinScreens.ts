@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
+import type { FleetModelId } from '../rolling-stock/TrainModelSpec'
 import { pidItinerary, type SbbPidRouteState } from './SbbPidDisplay'
 
 interface Page {
@@ -16,7 +16,7 @@ type Painter = (ctx: CanvasRenderingContext2D, w: number, h: number, page: Page)
 
 const SANS = '"Helvetica Neue", Arial, sans-serif'
 const HAN = '"PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif'
-const KANA = '"Hiragino Sans", "Yu Gothic", "Noto Sans CJK JP", sans-serif'
+
 
 function line(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, font: string, fill: string, width: number): void {
   ctx.font = font
@@ -113,58 +113,18 @@ const lyria: Painter = (ctx, w, h, page) => {
   ctx.textAlign = 'left'
 }
 
-/** Television page: sky, green hills, and the data strip along the foot. */
-const fuxing: Painter = (ctx, w, h, page) => {
-  const sky = ctx.createLinearGradient(0, 0, 0, h)
-  sky.addColorStop(0, '#2f86c9')
-  sky.addColorStop(1, '#cfe9f3')
-  ctx.fillStyle = sky
-  ctx.fillRect(0, 0, w, h)
-  for (const [base, height, fill, phase] of [[168, 40, '#7fae9c', 0.4], [186, 30, '#4f8f5c', 2.1], [204, 16, '#6fb04b', 4]] as const) {
-    ctx.fillStyle = fill
-    ctx.beginPath()
-    ctx.moveTo(0, h)
-    for (let x = 0; x <= w; x += 8) ctx.lineTo(x, base - height * (0.5 + 0.5 * Math.sin(x / 67 + phase) * Math.cos(x / 131 + phase)))
-    ctx.lineTo(w, h)
-    ctx.fill()
-  }
-  ctx.shadowColor = '#12406a'
-  ctx.shadowBlur = 5
-  line(ctx, page.dwelling ? '到达 Now at' : '下一站 Next', 22, 34, `600 25px ${HAN}`, '#ffffff', 300)
-  line(ctx, page.stop, 22, 82, `700 44px ${HAN}`, '#ffffff', w - 44)
-  ctx.shadowBlur = 0
-  ctx.fillStyle = '#0d3b6e'
-  ctx.fillRect(0, 212, w, 44)
-  line(ctx, page.clock, 22, 235, `600 25px ${SANS}`, '#ffffff', 110)
-  line(ctx, `时速 ${page.speed} km/h`, 146, 235, `500 23px ${HAN}`, '#ffffff', 190)
-  line(ctx, `开往 ${page.terminus}`, 340, 235, `500 23px ${HAN}`, '#ffffff', 156)
-}
-
 const RED = '#ff3b1f'
-const SCREENS: Partial<Record<TrainModelId, { main?: Painter; sign?: Painter; signSize?: [number, number] }>> = {
+const SCREENS: Partial<Record<FleetModelId, { main?: Painter; sign?: Painter; signSize?: [number, number] }>> = {
   'amtrak-avelia-liberty': { main: amtrak },
   'sncf-tgv-m': { main: inoui },
   'tgv-lyria': { main: lyria },
-  'cr400bf-fuxing': {
-    main: fuxing,
-    signSize: [256, 128],
-    sign: (ctx, w, h, page) => {
-      ctx.fillStyle = '#0d3b6e'
-      ctx.fillRect(0, 0, w, h)
-      line(ctx, page.dwelling ? '到达' : '下一站', 14, 36, `600 30px ${HAN}`, '#ffffff', w - 28)
-      line(ctx, page.stop, 14, 86, `700 34px ${HAN}`, '#ffe27a', w - 28)
-    }
+  'crh2e-longitudinal': {
+    signSize: [680, 130],
+    sign: lamps(16, p => [{ text: p.dwelling ? `到达 ${p.stop}` : `下一站 ${p.stop}`, fill: '#ff713f', font: `13px ${HAN}` }])
   },
   'cr220j-fuxing': {
     signSize: [768, 126],
     sign: lamps(16, (p) => [{ text: p.dwelling ? `到达 ${p.stop}` : `下一站 ${p.stop}  ${p.speed}km/h`, fill: RED, font: `13px ${HAN}` }])
-  },
-  'e5-shinkansen': {
-    signSize: [1024, 119],
-    sign: lamps(24, (p) => [
-      { text: p.dwelling ? `ただいま ${p.stop}` : `次は ${p.stop}   Next ${p.stop}`, fill: '#ffb347', font: `600 12px ${KANA}` },
-      { text: `${p.terminus} ゆき   For ${p.terminus}`, fill: '#58e08a', font: `10px ${KANA}` }
-    ])
   },
   'amtrak-acela': {
     signSize: [512, 128],
@@ -180,7 +140,7 @@ export class CabinScreens {
   private readonly faces: { ctx: CanvasRenderingContext2D; texture: THREE.CanvasTexture; material: THREE.MeshBasicNodeMaterial; paint: Painter }[] = []
   private lastKey = ''
 
-  constructor(walls: THREE.Object3D, model: TrainModelId) {
+  constructor(walls: THREE.Object3D, model: FleetModelId) {
     const design = SCREENS[model]
     for (const [name, paint, size] of [['screen_main', design?.main, [512, 256]], ['screen_sign', design?.sign, design?.signSize]] as const) {
       const meshes: THREE.Mesh[] = []

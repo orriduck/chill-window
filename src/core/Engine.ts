@@ -2,7 +2,7 @@ import { DEFAULT_PLAYER_TRAIN_ID, stationTrain, type PlayerTrainId } from '../ro
 import { getTrainModelSpec, trainModelKeys } from '../rolling-stock/TrainModelRegistry'
 import type { BladeGrassField, NearGrassSeason } from '../world/BladeGrassField'
 import * as THREE from 'three/webgpu'
-import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
+import { audioTrainId, type FleetModelId } from '../rolling-stock/TrainModelSpec'
 import { resolveShortcutAction } from '../ui/keyboardShortcuts'
 import {
   Fn,
@@ -401,7 +401,7 @@ export interface ChillWindowEngineHandle {
   getPipelineWarmupDiagnostics: () => ScenePipelineWarmupReport | null
   getAudioDiagnostics: () => SoundscapeTopologyDiagnostics
   getPassingTrainDiagnostics: () => PassingTrainStateSnapshot
-  spawnPassingTrainForTest: (leadAheadM?: number, modelId?: TrainModelId) => PassingTrainStateSnapshot
+  spawnPassingTrainForTest: (leadAheadM?: number, modelId?: FleetModelId) => PassingTrainStateSnapshot
   setPassingTrainEnabledForTest: (enabled: boolean) => void
   triggerPassingWhoosh: (kind: PassingWhooshKind, intensity?: number) => boolean
   getCameraDiagnostics: () => CameraRigDiagnostics
@@ -3365,7 +3365,7 @@ export class Engine {
 
     // 7. Update pure native Web Audio soundscape & generative Focus Music (zero per-frame allocations)
     const audioMotion = this.audioMotionScratch
-    audioMotion.train = store.playerTrain
+    audioMotion.train = audioTrainId(store.playerTrain)
     audioMotion.branch = this.stationMotion.bostonDeparture
     audioMotion.country = audioMotion.branch ? 'USA' : locNow.activeCountry
     this.readRailAudioLocation(locNow, audioMotion)

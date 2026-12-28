@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { computeTrainSoundMixInto, createEmptyMix, type TrainAudioMotion } from '../../audio/Soundscape'
 import { trackBed } from '../../audio/railAcoustics'
+import { audioTrainId } from '../../rolling-stock/TrainModelSpec'
 import { PLAYER_TRAINS } from '../../rolling-stock/playerFleet'
 import { GLOBAL_STATIONS } from '../../world/GlobalRailNetwork'
 
@@ -33,9 +34,9 @@ describe('the train and the line', () => {
     // Allow pitch drops as the pulse count falls. Require at least three
     // semitones of separation somewhere in the first 80 km/h for each pair.
     for (const tractionEffort of [0.7, -0.5]) {
-      const sweeps = PLAYER_TRAINS.map(({ id: train }) =>
+      const sweeps = PLAYER_TRAINS.map(({ id }) =>
         [10, 20, 30, 40, 50, 60, 70, 80].map(speedKmh => {
-          const sound = mix({ train, speedKmh, tractionEffort })
+          const sound = mix({ train: audioTrainId(id), speedKmh, tractionEffort })
           expect(sound.tractionGain + sound.brakeInverterGain).toBeGreaterThan(0)
           return tractionEffort > 0 ? sound.tractionHz : sound.brakeHz
         }))

@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { uniform } from 'three/tsl'
 import type { AssetRegistry, ModelKey } from '../core/Assets'
-import type { TrainModelSpec, TrainModelId } from '../rolling-stock/TrainModelSpec'
+import type { TrainModelSpec, FleetModelId } from '../rolling-stock/TrainModelSpec'
 import {
   extractInstancedCab,
   extractInstancedCoachExteriorPools,
@@ -11,6 +11,7 @@ import { TrainMaterialPalette } from './TrainMaterials'
 
 export type TrainCarPart = 'lead' | 'coach' | 'rear'
 export type TrainExterior = Readonly<Record<TrainCarPart, readonly InstancedCoachExteriorPart[]>>
+type MovingExterior = TrainExterior & { readonly collectors: readonly InstancedCoachExteriorPart[] }
 
 const PAINT_MAPS = ['bodyIvory', 'brass', 'darkSteel', 'wheelSteel'] as const
 
@@ -21,9 +22,9 @@ const outsideKeys = ({ assetPack }: TrainModelSpec): ModelKey[] => [assetPack.lo
  * Passing, parked and yard trains all draw these parts.
  */
 export class TrainExteriors {
-  private readonly built = new Map<TrainModelId, TrainExterior>()
-  private readonly building = new Map<TrainModelId, Generator<void, TrainExterior>>()
-  private readonly requests = new Map<TrainModelId, Promise<boolean>>()
+  private readonly built = new Map<FleetModelId, MovingExterior>()
+  private readonly building = new Map<FleetModelId, Generator<void, MovingExterior>>()
+  private readonly requests = new Map<FleetModelId, Promise<boolean>>()
   private readonly palettes: TrainMaterialPalette[] = []
 
   constructor(
@@ -31,7 +32,7 @@ export class TrainExteriors {
     private readonly assets: AssetRegistry | null | undefined
   ) {}
 
-  public get(spec: TrainModelSpec): TrainExterior | null {
+  public get(spec: TrainModelSpec): MovingExterior | null {
     if (!this.hasModels(spec)) return null
     let exterior = this.buildStep(spec)
     while (!exterior) exterior = this.buildStep(spec)
@@ -39,7 +40,7 @@ export class TrainExteriors {
   }
 
   /** Builds one kind of car per call, so a frame of the ride can carry it. Null until all are there. */
-  public prepare(spec: TrainModelSpec): TrainExterior | null {
+  public prepare(spec: TrainModelSpec): MovingExterior | null {
     if (this.hasModels(spec)) return this.buildStep(spec)
     void this.load(spec)
     return null
@@ -56,7 +57,7 @@ export class TrainExteriors {
     return this.assets?.hasModels(outsideKeys(spec)) ?? false
   }
 
-  private buildStep(spec: TrainModelSpec): TrainExterior | null {
+  private buildStep(spec: TrainModelSpec): MovingExterior | null {
     const known = this.built.get(spec.id)
     if (known) return known
     let job = this.building.get(spec.id)
@@ -68,7 +69,7 @@ export class TrainExteriors {
     return step.value
   }
 
-  private *build(spec: TrainModelSpec, assets: AssetRegistry): Generator<void, TrainExterior> {
+  private *build(spec: TrainModelSpec, assets: AssetRegistry): Generator<void, MovingExterior> {
     const palette = new TrainMaterialPalette(spec.id, {
       ...this.base.shared,
       uConsistReversed: uniform(0),
@@ -81,11 +82,11 @@ export class TrainExteriors {
     }
     this.palettes.push(palette)
     yield
-    const { common, lod0 } = extractInstancedCoachExteriorPools(palette, assets)
+    const { common, lod0, collectors } = extractInstancedCoachExteriorPools(palette, assets)
     yield
     const lead = extractInstancedCab(palette, assets, 'lead')
     yield
-    return { lead, coach: [...common, ...lod0], rear: extractInstancedCab(palette, assets, 'rear') }
+    return { lead, collectors, coach: [...common, ...lod0], rear: extractInstancedCab(palette, assets, 'rear') }
   }
 
   /** A standing train shows red lamps at both ends. */
@@ -100,7 +101,7 @@ export class TrainExteriors {
   public dispose(): void {
     const materials = new Set<THREE.Material>()
     for (const exterior of this.built.values()) {
-      for (const part of [...exterior.lead, ...exterior.coach, ...exterior.rear]) {
+      for (const part of [...exterior.lead, ...exterior.coach, ...exterior.collectors, ...exterior.rear]) {
         part.geometry.dispose()
         materials.add(part.material)
       }

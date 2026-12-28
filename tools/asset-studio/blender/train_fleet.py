@@ -10,6 +10,7 @@ import sys
 import bmesh
 import bpy
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from foundry_common import (
     add_box,
     add_cylinder,
@@ -45,15 +46,11 @@ from cabs_flagship import (
 )
 from cabs_regional import (
     ACELA_SILL,
-    BF_BAND,
-    BF_STRIPES,
-    E5_BELT,
     LYRIA_STRIPE,
     cab_acela,
-    cab_cr400bf,
-    cab_e5,
     cab_lyria,
 )
+from sleeper_cabs import SLEEPERS, sleeper_spec, sleeper_equipment, sleeper_lining
 from train_body import (
     BAYS,
     CABS,
@@ -72,7 +69,7 @@ from train_body import (
 )
 
 DUPLEX = ("lyria", "inoui")
-CAB_BUILDERS = {"cr400bf": cab_cr400bf, "e5": cab_e5, "acela": cab_acela, "lyria": cab_lyria, **FLAGSHIP_CABS}
+CAB_BUILDERS = {**SLEEPERS, "acela": cab_acela, "lyria": cab_lyria, **FLAGSHIP_CABS}
 
 
 def power(model, root, mats):
@@ -96,13 +93,8 @@ def coach_spec(model, mats):
     """Window rows, doors and the paint from the bottom up as (upper edge, material)."""
     white, dark, accent, body = mats["ext_swiss_white"], mats["ext_slate_dark"], mats["ext_swiss_red"], mats["ext_slate"]
     steel, rubber = mats["ext_dark_steel"], mats["ext_rubber"]
-    if model == "cr400bf":
-        (a0, a1), (b0, b1) = BF_STRIPES
-        return dict(rows=[(2.28, 0.76, [(z, 1.52) for z in BAYS])], radius=0.13, gasket=rubber, door=(0.42, 0.70),
-                    paint=[(b0, body), (b1, accent), (a0, body), (a1, accent), (BF_BAND[0], body), (BF_BAND[1], dark), (9, body)])
-    if model == "e5":
-        return dict(rows=[(2.32, 0.66, [(z, 0.62) for z in PAIRS])], radius=0.16, gasket=mats["ext_ivory"], door=(0.32, 0.60),
-                    paint=[(E5_BELT[0], white), (E5_BELT[1], accent), (9, body)])
+    if model in SLEEPERS:
+        return sleeper_spec(model, mats)
     if model == "acela":
         return dict(rows=[(2.32, 0.76, [(z, 0.90) for z in PAIRS[1:]])], radius=0.08, gasket=rubber, door=(0.34, 0.80),
                     paint=[(ACELA_SILL, dark), (ACELA_SILL + 0.045, paint("#d3202c", "liv_red")), (9, body)])
@@ -213,7 +205,7 @@ def flank(model, root, mats, spec, layout, rows, lined=True):
     glass = make_group("window_" + layout, parent=root)
     rot = (0, math.pi / 2, 0)
     shoulder = body.crown - (0.34 if duplex else 0.46)
-    bottom = TGV_LOWER if duplex else 0.92
+    bottom = TGV_LOWER if duplex else spec.get("bottom", 0.92)
     door_z, door_y = (TGV_ENTRY, TGV_STEP + 0.95) if duplex else (8.30, 2.09)
     mid = (shoulder + bottom) / 2
     holes = [(-z, y - mid, w, h) for y, h, bays in rows for z, w in bays]
@@ -222,8 +214,10 @@ def flank(model, root, mats, spec, layout, rows, lined=True):
         holes += [(s * 8.235, 0.622 - mid, 1.53, 0.644) for s in (-1, 1)]
     add_wall_with_openings("side", 18, shoulder - bottom, 0.09, holes, (1.47, mid, 0), rot, mats["ext_slate"], wall, 1, 0)
     if lined and not duplex:
-        cuts = [(-z, y - 2.12, w, h) for y, h, bays in rows for z, w in bays]
-        add_wall_with_openings("liner", 15.52, 2.08, 0.054, cuts, (1.393, 2.12, 0), rot, mats["theme_wainscot"], wall, 1, 0)
+        base, head = spec.get("liner", (1.08, 3.16))
+        centre = (base + head) / 2
+        cuts = [(-z, y - centre, w, h) for y, h, bays in rows for z, w in bays]
+        add_wall_with_openings("liner", 15.52, head - base, 0.054, cuts, (1.393, centre, 0), rot, mats["theme_wainscot"], wall, 1, 0)
     for row, (y, h, bays) in enumerate(rows):
         for i, (z, w) in enumerate(bays):
             r = spec["radius"]
@@ -244,14 +238,8 @@ def flank(model, root, mats, spec, layout, rows, lined=True):
     paint_and_bend(body, wall, spec["paint"], spec.get("leaf"), None if duplex else mats["theme_wainscot"], spec.get("facet"))
     paint_and_bend(body, glass, spec["paint"])
     # Marks on the straight side.
-    if model == "cr400bf":
-        add_box("destination", (0.02, 0.15, 0.62), (body.half_width(3.0) - 0.005, 3.02, -7.35), material=mats["ext_slate_dark"], parent=wall, bevel=0.01)
-    elif model == "e5":
-        add_box("destination", (0.02, 0.17, 0.66), (body.half_width(2.92) - 0.005, 2.92, 7.3), material=mats["ext_slate_dark"], parent=wall, bevel=0.01)
-        for z in (-8.94, 8.94):
-            rings = [[(body.half_width(y) + t, y, z + d) for t, d in ((0.008, -0.06), (0.008, 0.06), (-0.03, 0.06), (-0.03, -0.06))]
-                     for y in (0.93, 1.3, 1.75, 2.2, 2.7, shoulder)]
-            add_loft("end_band", rings, material=paint("#0b6f60", "liv_end_green"), parent=wall)
+    if model in SLEEPERS:
+        lettering(body, wall, "CRH2E" if model == "crh2e" else "285", 1, 1.14, 7.31, 0.105, mats["ext_dark_steel"])
     elif model == "acela":
         for blade in feathers(-7.22, 2.36, 0.62, -1):
             flat_side(body, wall, "blade", blade, 1, paint("#2fa3cf", "liv_teal"))
@@ -296,17 +284,12 @@ def coach_roof(model, roof, mats, spec):
         for z in (-5.9, 5.9):
             add_box("hvac_cowl", (1.72, 0.22, 3.6), (0, body.crown + 0.02, z), material=mats["ext_slate"], parent=roof, bevel=0.09)
         roof_slots(roof, mats, body.crown + 0.13, (-5.9, 5.9), 2.8)
-    elif model == "e5":
-        for z in (-8.2, 8.2):
-            add_box("cable_cover", (0.5, 0.09, 1.3), (0.35, body.crown + 0.005, z), material=mats["ext_slate"], parent=roof, bevel=0.03)
-        roof_slots(roof, mats, body.crown + 0.004, (0,), 1.5)
+    elif model in SLEEPERS:
+        sleeper_equipment(model, roof, mats, body.crown)
     else:
         for z in ((-5.6, 5.6) if duplex else (-6.4, 6.4)):
             add_box("hvac", (1.36, 0.10, 2.9), (0, body.crown - 0.008, z), material=mats[spec.get("cover", "ext_dark_steel")], parent=roof, bevel=0.04)
         roof_slots(roof, mats, body.crown + 0.045, (-5.6, 5.6) if duplex else (-6.4, 6.4), 2.4)
-        if model == "cr400bf":
-            for x in (-0.55, 0.55):
-                add_box("roof_rail", (0.10, 0.05, 9.4), (x, body.crown + 0.004, 0), material=mats["ext_ivory"], parent=roof, bevel=0.015)
 
 
 def roof_slots(roof, mats, y, centres, length):
@@ -318,7 +301,7 @@ def roof_slots(roof, mats, y, centres, length):
 def coach_skirt(model, floor, mats, spec):
     """Curved fairing below the side panels, open over the bogies."""
     body = Body(model)
-    half, open_y = {"cr400bf": (1.62, 0.86), "e5": (1.50, 0.62), "acela": (1.85, 0.93), "cr220j": (1.75, 0.90)}.get(model, (2.45, 0.91))
+    half, open_y = {"crh2e": (1.74, 0.89), "jr285": (1.80, 0.92), "acela": (1.85, 0.93), "cr220j": (1.75, 0.90)}.get(model, (2.45, 0.91))
     low = {"acela": 0.52, "cr220j": 0.62}.get(model, 0.36)
     truck = spec.get("truck", 6.2)
     zs = [-9.0, 9.0, 0.0]
@@ -338,6 +321,11 @@ def coach_skirt(model, floor, mats, spec):
             add_tube("ext_joint", [(side * (body.half_width(y) + 0.008), y, z) for y in (0.90, 0.72, 0.56, low + 0.04)], radius=0.006, radial_segments=4, material=mats["ext_rubber"], parent=floor)
             for i in range(6):
                 add_box("ext_vent", (0.02, 0.20, 0.03), (side * (body.half_width(0.64) + 0.004), 0.66, z * 0.9 + 0.3 + i * 0.065), material=mats["ext_dark_steel"], parent=floor, bevel=0)
+    if model == "jr285":
+        add_box("ext_pan", (2.72, .072, 11), (0, .34, 0), material=mats["ext_dark_steel"], parent=floor)
+        for z in (-7.25, 7.25):
+            add_box("ext_frame", (2.70, .13, 3.5), (0, .95, z), material=mats["ext_dark_steel"], parent=floor)
+        return
     add_box("ext_pan", (2.3, 0.10, 8.4), (0, low + 0.08, 0), material=mats["ext_dark_steel"], parent=floor, bevel=0.02)
     add_box("ext_frame", (2.7, 0.14, 17.9), (0, 0.95, 0), material=mats["ext_dark_steel"], parent=floor, bevel=0.02)
 
@@ -353,34 +341,15 @@ def saloon_kit(model, root, mats):
 
     add_box("ceiling", (2.86, 0.052, 17.94), (0, head + 0.026, 0), material=mats["theme_ceiling"], parent=kit)
     for side in (-1, 1):
-        if model == "cr400bf":
-            # Curved white rack, warm light behind its lip, bright strip along the ceiling.
-            under = [(1.38, 2.84), (1.18, 2.83), (1.02, 2.85), (0.93, 2.90), (0.915, 2.95), (0.94, 2.955), (1.04, 2.905), (1.20, 2.88), (1.38, 2.885)]
-            trough("rack", under, "theme_ceiling", side)
-            add_box("rack_light", (0.05, 0.016, length), (side * 1.24, 2.825, 0), material=mats["cove_led_warm"], parent=kit)
-            add_box("strip", (0.10, 0.022, length), (side * 0.50, head - 0.018, 0), material=mats["cove_led_warm"], parent=kit, bevel=0.006)
-            for z in BAYS:
-                add_tube("rail", [(side * 0.925, 2.95, z - 0.95), (side * 0.925, 3.01, z - 0.90), (side * 0.925, 3.01, z + 0.90), (side * 0.925, 2.95, z + 0.95)],
-                         radius=0.012, radial_segments=6, material=mats["theme_brass"], parent=kit)
-        elif model == "e5":
-            # Light thrown up the ceiling from a long cove, thin shelf with a mesh floor.
-            trough("cove", [(0.94, 3.10), (0.88, 2.98), (0.80, 2.95), (0.78, 2.99), (0.86, 3.06), (0.90, 3.16), (0.94, 3.16)], "theme_ceiling", side)
-            add_box("cove_light", (0.05, 0.018, length), (side * 0.83, 3.015, 0), material=mats["cove_led_warm"], parent=kit)
-            add_box("shelf", (0.44, 0.026, length), (side * 1.16, 2.845, 0), material=mats["theme_ceiling"], parent=kit, bevel=0.01)
-            add_tube("shelf_edge", [(side * 0.93, 2.86, -length / 2), (side * 0.93, 2.86, length / 2)], radius=0.022, radial_segments=8,
-                     material=mats["theme_brass"], parent=kit)
-            for z in PAIRS:
-                add_box("reading_light", (0.10, 0.014, 0.20), (side * 1.12, 2.826, z), material=mats["cove_led_warm"], parent=kit)
-        else:
-            # Closed aircraft lockers.
-            trough("locker", [(1.38, 2.76), (1.10, 2.75), (0.92, 2.79), (0.80, 2.90), (0.76, 3.04), (0.80, 3.18), (1.38, 3.18)], "theme_ceiling", side)
-            for z in [-7.7 + 1.1 * i for i in range(15)]:
-                add_tube("locker_gap", [(side * x, y, z) for x, y in ((1.10, 2.75), (0.92, 2.79), (0.80, 2.90), (0.76, 3.04), (0.80, 3.18))],
-                         radius=0.0025, radial_segments=4, material=mats["matte_slate"], parent=kit)
-            for z in PAIRS:
-                add_box("latch", (0.03, 0.04, 0.16), (side * 0.822, 2.865, z), material=mats["theme_brass"], parent=kit, bevel=0.008)
-            add_box("strip", (0.12, 0.022, length), (side * 0.52, head - 0.018, 0), material=mats["cove_led_warm"], parent=kit, bevel=0.006)
-            add_box("wall_wash", (0.03, 0.02, length), (side * 1.33, 2.745, 0), material=mats["cove_led_warm"], parent=kit)
+        # Closed aircraft lockers.
+        trough("locker", [(1.38, 2.76), (1.10, 2.75), (0.92, 2.79), (0.80, 2.90), (0.76, 3.04), (0.80, 3.18), (1.38, 3.18)], "theme_ceiling", side)
+        for z in [-7.7 + 1.1 * i for i in range(15)]:
+            add_tube("locker_gap", [(side * x, y, z) for x, y in ((1.10, 2.75), (0.92, 2.79), (0.80, 2.90), (0.76, 3.04), (0.80, 3.18))],
+                     radius=0.0025, radial_segments=4, material=mats["matte_slate"], parent=kit)
+        for z in PAIRS:
+            add_box("latch", (0.03, 0.04, 0.16), (side * 0.822, 2.865, z), material=mats["theme_brass"], parent=kit, bevel=0.008)
+        add_box("strip", (0.12, 0.022, length), (side * 0.52, head - 0.018, 0), material=mats["cove_led_warm"], parent=kit, bevel=0.006)
+        add_box("wall_wash", (0.03, 0.02, length), (side * 1.33, 2.745, 0), material=mats["cove_led_warm"], parent=kit)
 
 
 def coach(model, root, mats):
@@ -400,13 +369,18 @@ def coach(model, root, mats):
         add_box("end_panel", (2 * body.half_width(shoulder) - 0.10, shoulder - 0.99, 0.055), (0, (shoulder + 0.99) / 2, z), material=mats["ext_slate_dark"], parent=ends, bevel=0.025)
     coach_roof(model, roof, mats, spec)
     flank(model, root, mats, spec, "left", spec["rows"])
+    if model in SLEEPERS:
+        coach_skirt(model, floor, mats, spec)
+        sleeper_lining(model, root, mats)
+        end_wall(model, root, mats)
+        return
     if duplex:
         tgv_underbody(root, mats)
         add_box("interdeck", (2.9, 0.06, 17.9), (0, TGV_UPPER - 0.03, 0), material=mats["ext_dark_steel"], parent=floor)
     else:
         coach_skirt(model, floor, mats, spec)
         kits = make_group("night_kit", parent=root)
-        if model not in ("cr400bf", "cr220j"):
+        if model != "cr220j":
             # Three compartments and three stacks of capsules, on the right side of the sleeper.
             pods = [(-z + 0.14, 0.44) for z in (2.2, 4.4, 6.6)]
             flank(model, kits, mats, spec, "pods", [(2.13, 0.66, [(-z, 1.08) for z in (-4.4, -2.2, 0)]), (1.82, 0.48, pods), (2.80, 0.48, pods)])
@@ -421,7 +395,7 @@ def coach(model, root, mats):
 
 
 def build(out_dir):
-    for model in CABS:
+    for model in (SLEEPERS if "--sleepers" in sys.argv else CABS):
         for kind, make in (("power", power), ("coach", coach)):
             if model == "giruno" and kind == "coach":
                 continue  # four saloons, in build_train.py

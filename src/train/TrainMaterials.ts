@@ -1,5 +1,5 @@
 import { cabinLayout, DEFAULT_PLAYER_TRAIN_ID } from '../rolling-stock/playerFleet'
-import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
+import type { FleetModelId } from '../rolling-stock/TrainModelSpec'
 import { getTrainModelSpec } from '../rolling-stock/TrainModelRegistry'
 import * as THREE from 'three/webgpu'
 import {
@@ -464,7 +464,7 @@ export class TrainMaterialPalette {
   get cabin() { return cabinLayout(this.modelId) }
   get swiss() { return this.modelId === DEFAULT_PLAYER_TRAIN_ID }
 
-  constructor(public readonly modelId: TrainModelId = DEFAULT_PLAYER_TRAIN_ID, shared?: TrainSharedUniforms) {
+  constructor(public readonly modelId: FleetModelId = DEFAULT_PLAYER_TRAIN_ID, shared?: TrainSharedUniforms) {
     this.shared = shared ?? {
       uTime: uniform(0.0),
       uInteriorGlow: uniform(1.0),

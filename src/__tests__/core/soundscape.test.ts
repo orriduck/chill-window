@@ -10,6 +10,7 @@ import { resolveSpaceWeights } from '../../audio/acousticSpaces'
 import { BodyCreaks, CREAK_CAUSE_GAP_SEC } from '../../audio/bodyCreaks'
 import { resolvePassingSound } from '../../audio/passingTrain'
 import { resolveRainOnGlass } from '../../audio/rainOnGlass'
+import { audioTrainId } from '../../rolling-stock/TrainModelSpec'
 import { PLAYER_TRAINS } from '../../rolling-stock/playerFleet'
 import { StationSignals } from '../../audio/stationSignals'
 import { stationPresence } from '../../audio/stationAmbience'
@@ -503,7 +504,7 @@ describe('station calls', () => {
       const ctx = new FakeAudioContext()
       const audio = ctx as unknown as BaseAudioContext
       const signals = new StationSignals(audio, audio.destination, audio.destination)
-      signals.update({ ...cruise, train, country: 'France', speedKmh: 9, stationPhase: 'departing', stationDistanceM: 5 }, 1)
+      signals.update({ ...cruise, train: audioTrainId(train), country: 'France', speedKmh: 9, stationPhase: 'departing', stationDistanceM: 5 }, 1)
       const pipes = ctx.createdOscillators.splice(0)
       expect(pipes.map(p => p.frequency.value)).toEqual([370, 740, 660, 1320])
       calls.add(pipes.map(p => p.stoppedAt).join(','))

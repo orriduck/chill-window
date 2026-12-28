@@ -354,16 +354,12 @@ export type ModelKey =
   | 'cr200j-wy'
   | 'cr200j-we'
   | 'seat-cr220j'
-  | 'cr400bf-power'
-  | 'cr400bf-coach'
-  | 'seat-cr400bf'
-  | 'seat-cr400bf-standard'
-  | 'cafe-cr400bf'
-  | 'e5-power'
-  | 'e5-coach'
-  | 'seat-e5'
-  | 'seat-e5-standard'
-  | 'cafe-e5'
+  | 'crh2e-power'
+  | 'crh2e-coach'
+  | 'crh2e-bay'
+  | 'jr285-power'
+  | 'jr285-coach'
+  | 'jr285-bay'
   | 'lyria-power'
   | 'lyria-coach'
   | 'seat-lyria'
@@ -443,16 +439,12 @@ export const ASSET_MANIFEST: Record<ModelKey, AssetManifestEntry> = {
   'inoui-power': { url: withAssetVersion('/models/train/inoui-power.glb'), wave: 'train', category: 'train' },
   'cr220j-coach': { url: withAssetVersion('/models/train/cr220j-coach.glb'), wave: 'train', category: 'train' },
   'cr220j-power': { url: withAssetVersion('/models/train/cr220j-power.glb'), wave: 'train', category: 'train' },
-  'cr400bf-power': { url: withAssetVersion('/models/train/cr400bf-power.glb'), wave: 'train', category: 'train' },
-  'cr400bf-coach': { url: withAssetVersion('/models/train/cr400bf-coach.glb'), wave: 'train', category: 'train' },
-  'seat-cr400bf': { url: withAssetVersion('/models/interior/seat-cr400bf.glb'), wave: 'train', category: 'interior' },
-  'seat-cr400bf-standard': { url: withAssetVersion('/models/interior/seat-cr400bf-standard.glb'), wave: 'train', category: 'interior' },
-  'cafe-cr400bf': { url: withAssetVersion('/models/interior/cafe-cr400bf.glb'), wave: 'train', category: 'interior' },
-  'e5-power': { url: withAssetVersion('/models/train/e5-power.glb'), wave: 'train', category: 'train' },
-  'e5-coach': { url: withAssetVersion('/models/train/e5-coach.glb'), wave: 'train', category: 'train' },
-  'seat-e5': { url: withAssetVersion('/models/interior/seat-e5.glb'), wave: 'train', category: 'interior' },
-  'seat-e5-standard': { url: withAssetVersion('/models/interior/seat-e5-standard.glb'), wave: 'train', category: 'interior' },
-  'cafe-e5': { url: withAssetVersion('/models/interior/cafe-e5.glb'), wave: 'train', category: 'interior' },
+  'crh2e-power': { url: withAssetVersion('/models/train/crh2e-power.glb'), wave: 'train', category: 'train' },
+  'crh2e-coach': { url: withAssetVersion('/models/train/crh2e-coach.glb'), wave: 'train', category: 'train' },
+  'crh2e-bay': { url: withAssetVersion('/models/interior/crh2e-bay.glb'), wave: 'train', category: 'interior' },
+  'jr285-power': { url: withAssetVersion('/models/train/jr285-power.glb'), wave: 'train', category: 'train' },
+  'jr285-coach': { url: withAssetVersion('/models/train/jr285-coach.glb'), wave: 'train', category: 'train' },
+  'jr285-bay': { url: withAssetVersion('/models/interior/jr285-bay.glb'), wave: 'train', category: 'interior' },
   'lyria-power': { url: withAssetVersion('/models/train/lyria-power.glb'), wave: 'train', category: 'train' },
   'lyria-coach': { url: withAssetVersion('/models/train/lyria-coach.glb'), wave: 'train', category: 'train' },
   'seat-lyria': { url: withAssetVersion('/models/interior/seat-lyria.glb'), wave: 'train', category: 'interior' },

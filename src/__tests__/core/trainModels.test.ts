@@ -11,9 +11,9 @@ const PARTS = ['compartment-wall.glb']
 describe('one model per train type', () => {
   it('has no second or unused train model file', () => {
     const used = new Set(PARTS)
-    for (const { assetPack } of TRAIN_MODEL_LIST) {
-      const { locomotiveModel, saloonModel, sleeperModel, deluxeModel, bistroModel } = assetPack
-      for (const key of [locomotiveModel, saloonModel, sleeperModel, deluxeModel, bistroModel]) {
+    for (const spec of TRAIN_MODEL_LIST) {
+      for (const key of trainModelKeys(spec)) {
+        if (ASSET_MANIFEST[key].category !== 'train') continue
         used.add(stripAssetQuery(ASSET_MANIFEST[key].url).replace('/models/train/', ''))
       }
     }
@@ -24,10 +24,11 @@ describe('one model per train type', () => {
     for (const lazyKey of ['cr200j-wy', 'cr200j-we', 'hokkaido-house-flat', 'hokkaido-house-gable'] as const) {
       expect(BOOT_MODEL_KEYS).not.toContain(lazyKey)
     }
-    for (const id of ['cr220j-fuxing', 'cr400bf-fuxing'] as const) {
+    expect(trainModelKeys(getTrainModelSpec('cr220j-fuxing'))).toEqual(expect.arrayContaining(['cr200j-wy', 'cr200j-we']))
+    for (const [id, model] of [['jr285-sunrise', 'jr285'], ['crh2e-longitudinal', 'crh2e']] as const) {
       const keys = trainModelKeys(getTrainModelSpec(id))
-      expect(keys).toContain('cr200j-wy')
-      expect(keys).toContain('cr200j-we')
+      expect(keys.sort()).toEqual([model + '-bay', model + '-coach', model + '-power'])
+      for (const key of keys) expect(BOOT_MODEL_KEYS).not.toContain(key)
     }
     expect(regionModelKeys('hokkaido').sort()).toEqual(['hokkaido-house-flat', 'hokkaido-house-gable'])
   })

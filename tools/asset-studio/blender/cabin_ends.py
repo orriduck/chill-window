@@ -15,8 +15,8 @@ TURN = (0, math.pi, 0)
 
 # head, door width and height, wall colour, wall roughness, frame colour
 WALLS = {
-    "cr400bf": (2.10, 0.80, 1.80, "#54372a", 0.42, "#c9c6be"),
-    "e5": (2.10, 0.78, 1.84, "#a9a196", 0.60, "#d9d5cb"),
+    "jr285": (1.74, 0.73, 1.67, "#ba8554", 0.56, "#593827"),
+    "crh2e": (2.66, 0.81, 2.00, "#e7e2da", 0.42, "#535054"),
     "acela": (2.10, 0.82, 1.80, "#d3d7d8", 0.55, "#3b434c"),
     "avelia": (2.10, 0.78, 1.84, "#20242a", 0.40, "#8f9498"),
     "cr220j": (2.10, 0.80, 1.82, "#a08a70", 0.50, "#c4c8ca"),
@@ -65,29 +65,13 @@ def end_wall(model, root, mats):
             add_cylinder("pull", 0.011, 0.44, (grip, 1.02, -0.035), segments=8, material=bar, parent=door)
 
     steel = mats["theme_brass"]
-    if model == "cr400bf":
+    if model == "jr285":
+        leaf(make_pbr_material("endwall_door", "#9a6846", roughness=0.5))
+        add_rounded_pane("peep", 0.34, 0.62, 0.05, 6, (0, 1.19, -0.008), TURN, black, door)
+        add_box("pull", (0.03, 0.24, 0.024), (0.27, 0.96, -0.018), material=steel, parent=door)
+    elif model == "crh2e":
         glass_door(1, steel)
-        # White arch over the door, with the small sign in it.
-        arch = [(HALF * math.sin(a), 1.80 + 0.16 * math.cos(a) ** 0.6) for a in (i * math.pi / 24 - math.pi / 2 for i in range(25))]
-        outline = arch + [(HALF, head), (-HALF, head)]
-        add_loft("arch", [[(x, y, z) for x, y in outline] for z in (FACE - 0.05, FACE)], material=pale, parent=wall)
-        screen(0, 1.935 + 0.075, FACE - 0.05, 0.30, 0.15, sign, 0.014, parent=door)
-        for s in (-1, 1):
-            screen(s * 0.91, 1.42, FACE, 0.46, 0.27)
-        # The television hangs from the ceiling over the aisle.
-        add_box("tv_case", (0.78, 0.44, 0.05), (0, 1.88, -3.86), material=frame, parent=wall, bevel=0.012)
-        screen(0, 1.88, -3.885, 0.68, 0.36, main, 0.02, 0.008, 0.008)
-    elif model == "e5":
-        # A pale sliding door with one narrow window beside its edge.
-        leaf(frame)
-        add_rounded_pane("door_window", 0.13, 1.12, 0.03, 4, (0.17, 1.12, -0.008), TURN, black, door)
-        add_box("grip", (0.03, 0.42, 0.02), (0.29, 1.02, -0.014), material=black, parent=door, bevel=0.006)
-        # Rounded brown lintel with the long text sign.
-        add_box("soffit", (2.0, 0.20, 0.10), (0, 1.965, FACE - 0.05), material=make_pbr_material("endwall_lintel", "#4d3b2e", roughness=0.4), parent=wall, bevel=0.045)
-        screen(0, 1.965, FACE - 0.10, 1.16, 0.135, sign, 0.012, 0.01, 0.012)
-        for s in (-1, 1):
-            add_rounded_frame("poster_frame", 0.40, 0.29, 0.02, 0.016, 0.01, 2, (s * 0.88, 1.42, FACE - 0.006), material=steel, parent=wall, bevel=0.002)
-            add_rounded_pane("poster", 0.40, 0.29, 0.01, 2, (s * 0.88, 1.42, FACE - 0.004), TURN, make_pbr_material("endwall_poster", "#7b2f2c", roughness=0.5), wall)
+        screen(0, 2.19, FACE, 0.68, 0.13, sign, parent=door)
     elif model == "acela":
         leaf(make_pbr_material("endwall_door", "#aeb4b8", roughness=0.4))
         add_rounded_pane("door_window", 0.34, 0.72, 0.06, 5, (0, 1.24, -0.008), TURN, mats["cab_night_glass"], door)

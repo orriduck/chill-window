@@ -52,10 +52,10 @@ export const CarriageChips: React.FC = () => {
         <SelectedShape value={activeCarriage} />
         {SELECTABLE_CAR_INTERIOR_SPECS.map(({ id, carNumber }) => {
           const code = String(carNumber).padStart(2, '0')
-          const { title: label, imagined } = getCarInteriorSpec(id, train)
+          const { title: label, imagined, floorZoning } = getCarInteriorSpec(id, train)
           const selected = activeCarriage === id
-          const Icon = id === 'deluxe' ? IconCarDeluxe : id === 'bistro' ? IconCarBistro
-            : id === 'sleeper' || id === 'couchette' ? IconCarSleeper : IconCarLounge
+          const Icon = floorZoning === 'corridor-carpet-vestibule-terrazzo' ? IconCarSleeper
+            : id === 'deluxe' ? IconCarDeluxe : id === 'bistro' ? IconCarBistro : IconCarLounge
           return (
             <button
               key={code}

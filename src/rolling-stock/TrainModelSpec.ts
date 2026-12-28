@@ -1,14 +1,19 @@
 import type { ModelKey } from '../core/Assets'
 
-export type TrainModelId =
+export type FleetModelId =
   | 'sbb-giruno-rabe501'
-  | 'cr400bf-fuxing'
-  | 'e5-shinkansen'
+  | 'crh2e-longitudinal'
+  | 'jr285-sunrise'
   | 'tgv-lyria'
   | 'amtrak-acela'
   | 'cr220j-fuxing'
   | 'amtrak-avelia-liberty'
   | 'sncf-tgv-m'
+
+// The sound bank still indexes these two profiles by the original IDs.
+export const audioTrainId = (id: FleetModelId) =>
+  id === 'jr285-sunrise' ? 'e5-shinkansen' : id === 'crh2e-longitudinal' ? 'cr400bf-fuxing' : id
+export type TrainModelId = ReturnType<typeof audioTrainId>
 
 export interface ExteriorLiveryPalette {
   /** Primary fuselage / composite body hex color */
@@ -36,19 +41,22 @@ export interface InteriorPaletteSpec {
   woodVeneer?: boolean
 }
 
-export interface RollingStockAssetPack {
+export type RollingStockAssetPack = {
+  locomotiveModel: ModelKey
+  saloonModel: ModelKey
+} & ({
+  bayModel: 'jr285-bay' | 'crh2e-bay'
+} | {
   seatModel: ModelKey
   standardSeatModel: ModelKey
   counterModel: ModelKey
-  locomotiveModel: ModelKey
-  saloonModel: ModelKey
   sleeperModel: ModelKey
   deluxeModel: ModelKey
   bistroModel: ModelKey
-}
+})
 
 export interface TrainModelSpec {
-  id: TrainModelId
+  id: FleetModelId
   displayName: string
   operator: string
   country: string

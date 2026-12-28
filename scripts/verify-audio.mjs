@@ -29,7 +29,7 @@ try {
   const scenes = [
     ...['USA', 'Canada'].flatMap(country => [
       'amtrak-acela', 'amtrak-avelia-liberty', 'sbb-giruno-rabe501', 'sncf-tgv-m',
-      'tgv-lyria', 'cr220j-fuxing', 'cr400bf-fuxing', 'e5-shinkansen'
+      'tgv-lyria', 'cr220j-fuxing', 'crh2e-longitudinal', 'jr285-sunrise'
     ].map(train => [country, train, 'ballasted'])),
     ['France', 'amtrak-acela', 'ballasted'],
     ['Switzerland', 'sbb-giruno-rabe501', 'ballasted'],
@@ -37,8 +37,8 @@ try {
     ['France', 'sncf-tgv-m', 'ballasted'],
     ['France', 'tgv-lyria', 'ballasted'],
     ['China', 'cr220j-fuxing', 'ballasted'],
-    ['China', 'cr400bf-fuxing', 'slab'],
-    ['Japan', 'e5-shinkansen', 'ballasted'],
+    ['China', 'crh2e-longitudinal', 'slab'],
+    ['Japan', 'jr285-sunrise', 'ballasted'],
     ['USA', 'amtrak-avelia-liberty', 'ballasted', 'exterior'],
     ['USA', 'amtrak-avelia-liberty', 'ballasted', 'silent']
   ]
@@ -54,6 +54,7 @@ try {
 
 async function render([country, train, trackBed, mode]) {
   const { Soundscape, FOCUS_SCHEDULER_INTERVAL_MS } = await import('/src/audio/Soundscape.ts')
+  const { audioTrainId } = await import('/src/rolling-stock/TrainModelSpec.ts')
   const rate = 48000, duration = 24.4
   const ctx = new OfflineAudioContext(2, rate * duration, rate)
   // Only the device handshake is simulated. Capture the timer and advance
@@ -96,7 +97,7 @@ async function render([country, train, trackBed, mode]) {
     if (i === 240) s.playStationChime('arrival', country)
     if (i === 300) s.playStationChime('departure', country)
     s.update({
-      country, train, trackBed, speedKmh: v * 3.6, speedRatio: v * 3.6 / 200,
+      country, train: audioTrainId(train), trackBed, speedKmh: v * 3.6, speedRatio: v * 3.6 / 200,
       stationPhase: brake ? 'braking' : dwell ? 'dwelling' : depart ? 'departing' : 'cruising',
       distanceToNextStationM: depart ? 9000 : distance, stationDistanceM: distance,
       acceleration: brake ? -1 : depart ? 0.85 : 0, tractionEffort: brake ? -0.88 : dwell ? 0 : depart ? 0.8 : 0.3,

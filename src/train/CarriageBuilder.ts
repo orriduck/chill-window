@@ -1,4 +1,4 @@
-import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
+import type { FleetModelId } from '../rolling-stock/TrainModelSpec'
 import type { CarriageId } from '../store/trainStore'
 import { getCarInteriorSpec } from '../train-interior/CarInteriorSpec'
 import * as THREE from 'three/webgpu'
@@ -534,8 +534,8 @@ const SEAT_ROWS: Record<'2+1' | '2+2' | '3+2', { seats: readonly number[]; aisle
 }
 const BISTRO_AISLE_X = 0.16
 
-function seatRows(train: TrainModelId, role: 'lounge' | 'second' | 'quiet' | 'family'): keyof typeof SEAT_ROWS {
-  const asian = train === 'cr400bf-fuxing' || train === 'cr220j-fuxing' || train === 'e5-shinkansen'
+function seatRows(train: FleetModelId, role: 'lounge' | 'second' | 'quiet' | 'family'): keyof typeof SEAT_ROWS {
+  const asian = train === 'cr220j-fuxing'
   if (asian) return role === 'second' || role === 'quiet' ? '3+2' : '2+2'
   const amtrak = train === 'amtrak-acela' || train === 'amtrak-avelia-liberty'
   return role === 'second' || role === 'family' || (amtrak && role === 'quiet') ? '2+2' : '2+1'
@@ -603,8 +603,8 @@ const POWER_TRUCKS: Partial<Record<ModelKey, readonly [number, number]>> = {
   'avelia-power': [-4.94, 4.24],
   'lyria-power': [-4.94, 4.24],
   'acela-power': [-4.40, 5.10],
-  'e5-power': [-6.20, 3.50],
-  'cr400bf-power': [-6.20, 5.00]
+  'jr285-power': [-6.20, 6.20],
+  'crh2e-power': [-6.20, 4.23]
 }
 
 /** The new shells carry attachment nodes for the shared Blender chassis, bogies and bellows. */
@@ -613,7 +613,8 @@ function exteriorModel(assets: AssetRegistry, key: ModelKey, lead = false): THRE
   if (key === 'coach-lounge') fitGirunoTruck(shell, assets)
   const power = key.endsWith('-power')
   if (!power && !key.endsWith('-coach')) return shell
-  for (const name of ['cabin_kit', 'night_kit', 'stairs_saloon', 'stairs_bar']) shell.getObjectByName(name)?.removeFromParent()
+  for (const name of ['cabin_kit', 'night_kit', 'stairs_saloon', 'stairs_bar', 'raised_collector']) shell.getObjectByName(name)?.removeFromParent()
+  if (key === 'jr285-coach' || key === 'crh2e-coach') shell.getObjectByName('saloon_end')?.removeFromParent()
   const donor = assets.getTemplate('coach-lounge')
   const bogies = shell.getObjectByName('bogies')!
   bogies.add(donor.getObjectByName('bogies')!.clone())
@@ -687,7 +688,7 @@ function exteriorModel(assets: AssetRegistry, key: ModelKey, lead = false): THRE
 }
 
 function mountCoachShellFromGlb(
-  modelKey: 'coach-lounge' | 'coach-sleeper' | 'coach-deluxe' | 'coach-cafe',
+  modelKey: ReturnType<typeof getCarInteriorSpec>['shellModelKey'],
   assets: AssetRegistry | null | undefined,
   palette: TrainMaterialPalette,
   cutawayUniforms: CutawayPartUniforms,
@@ -717,8 +718,9 @@ function mountCoachShellFromGlb(
     return { ...fb, shellSockets: new Map(), usingBlender: false, windowPanes: [] }
   }
 
-  const shellRoot = assets.cloneModel(modelKey, { cloneMaterials: false })
-  if (modelKey !== 'coach-lounge') {
+  const nightEmu = modelKey === 'jr285-coach' || modelKey === 'crh2e-coach'
+  const shellRoot = nightEmu ? exteriorModel(assets, modelKey) : assets.cloneModel(modelKey, { cloneMaterials: false })
+  if (!nightEmu && modelKey !== 'coach-lounge') {
     const floor = shellRoot.getObjectByName('floor_chassis')!
     for (const mesh of assets.getTemplate('coach-lounge').getObjectByName('floor_chassis')!.children) {
       if (mesh.name.includes('_ext_')) floor.add(mesh.clone())
@@ -745,10 +747,10 @@ function mountCoachShellFromGlb(
   }
   // Fit the passenger lining and the glazing from the SAME car as the exterior.
   // Night accommodation is a separate, identified donor with its own window pitch.
-  const dayCar = modelKey === 'coach-lounge' || modelKey === 'coach-cafe'
+  const dayCar = nightEmu || modelKey === 'coach-lounge' || modelKey === 'coach-cafe'
   const fleetKey = palette.spec.assetPack.saloonModel
   const deckShift = duplex ? tgvDeckShift(Boolean(options?.upper)) : 0
-  if (!palette.swiss && assets.hasModel(fleetKey)) {
+  if (!nightEmu && !palette.swiss && assets.hasModel(fleetKey)) {
     const skin = assets.getTemplate(fleetKey)
     const replace = (name: string, node: THREE.Object3D) => {
       const old = shellRoot.getObjectByName(name)!
@@ -1234,6 +1236,7 @@ export function buildPanoramaLoungeCar(
   assets?: AssetRegistry | null,
   role: 'lounge' | 'second' | 'quiet' | 'family' = 'lounge'
 ): BuiltCarriage {
+  if ('bayModel' in palette.spec.assetPack) return buildNightEmuCar(role, palette, assets, palette.spec.assetPack.bayModel)
   const root = new THREE.Group()
   const spec = getCarInteriorSpec(role, palette.modelId)
   root.name = spec.title
@@ -1626,6 +1629,12 @@ export interface InstancedCoachExteriorPools {
   common: InstancedCoachExteriorPart[]
   /** Full-detail exterior shell (`coach-lounge.glb`, or fallback when no GLB assets are loaded) for close-up coaches. */
   lod0: InstancedCoachExteriorPart[]
+  collectors: InstancedCoachExteriorPart[]
+}
+
+/** Two intermediate motor cars in the game's shortened overnight sets. */
+export function raisesCollector(index: number, carCount: number): boolean {
+  return index === 2 || index === carCount - 3
 }
 
 function buildClosedCoachExterior(shellRoot: THREE.Group, palette: TrainMaterialPalette): THREE.Group {
@@ -1798,6 +1807,10 @@ export function extractInstancedCoachExteriorPools(
   )
   const linerGeom = new THREE.BoxGeometry(CARRIAGE_WIDTH_M - 0.56, 1.48, CARRIAGE_LENGTH_M - 1.45)
   if (palette.cabin === 'duplex') linerGeom.scale(1, 1.94, 1)
+  if ('bayModel' in palette.spec.assetPack) {
+    linerGeom.scale(1, 1.80, 1)
+    linerGeom.translate(0, .21, 0)
+  }
   linerGeom.translate(0, palette.cabin === 'duplex' ? 2.40 : CARRIAGE_FLOOR_Y + 0.98, 0)
   common.push({
     name: 'InstancedCoach_WarmInteriorLiner',
@@ -1822,7 +1835,11 @@ export function extractInstancedCoachExteriorPools(
       instSkylightMat,
       true
     )
-    return { common, lod0 }
+    const gear = assets.getTemplate(coachKey).getObjectByName('raised_collector')
+    const collectors = gear ? extractCoachShellPartsFromModel(
+      new THREE.Group().add(gear.clone()), 'RaisedCollector', palette, instGlassMat, instSkylightMat, false
+    ) : []
+    return { common, lod0, collectors }
   }
 
   // Synchronous unit-test fallback exterior shell (hull + roof + bogies + glass ribbon)
@@ -1831,7 +1848,7 @@ export function extractInstancedCoachExteriorPools(
   const bogieGeom = new THREE.BoxGeometry(2.2, 0.72, CARRIAGE_LENGTH_M - 2.4)
   bogieGeom.translate(0, 0.56, 0)
   return {
-    common,
+    common, collectors: [],
     lod0: [
       {
         name: 'InstancedCoach_FallbackHull',
@@ -1873,6 +1890,155 @@ export function extractInstancedCoachExteriorParts(
   return [...pools.common, ...pools.lod0]
 }
 
+/** Both overnight EMUs carry the sleeping accommodation throughout the playable rake.
+ * One bay covers two tiers on the left. Turn it around the aisle for the opposite side. */
+function buildNightEmuCar(
+  role: CarriageId, palette: TrainMaterialPalette, assets: AssetRegistry | null | undefined,
+  key: 'jr285-bay' | 'crh2e-bay'
+): BuiltCarriage {
+  const japan = key === 'jr285-bay'
+  const spec = getCarInteriorSpec(role, palette.modelId)
+  const root = new THREE.Group()
+  root.name = spec.title
+  const wheelPivots: THREE.Object3D[] = []
+  const curtainPanels: BuiltCarriage['curtainPanels'] = []
+  const berthCurtainPanels: BerthCurtainPanel[] = []
+  const compartmentDoors: CompartmentSlidingDoor[] = []
+  const slidingDoors: SlidingDoorPanel[] = []
+  const cutawayUniforms = { roof: uniform(1), wallLeft: uniform(1), wallRight: uniform(1) }
+  const shell = mountCoachShellFromGlb(spec.shellModelKey, assets, palette, cutawayUniforms,
+    wheelPivots, curtainPanels, slidingDoors)
+  const floor = japan ? .41 : CARRIAGE_FLOOR_Y
+  const interior = new THREE.Group()
+  interior.position.y = floor
+  root.add(shell.shellRoot, interior)
+  const staticParts = new THREE.Group()
+  const lamps = new THREE.Group()
+  interior.add(staticParts, lamps)
+  const coach = palette.spec.assetPack.saloonModel
+  const lining = assets?.hasModel(coach) && assets.getTemplate(coach).getObjectByName('cabin_kit')?.clone()
+  if (lining) {
+    lining.position.y -= floor
+    palette.bindGlbMaterials(lining)
+    staticParts.add(lining)
+  }
+  if (shell.windowPanes.length) interior.add(buildWindowSurrounds(shell.windowPanes, palette, -floor))
+  for (const height of japan ? [0, 1.77] : [0]) {
+    const ends = new THREE.Group()
+    ends.position.y = height
+    mountEndWalls(assets, palette, ends, [1, -1], 0)
+    staticParts.add(ends)
+  }
+
+  const sockets = new Map<string, ResolvedSocketTransform>()
+  const centres = japan ? WINDOW_BAY_CENTERS.slice(1, -1) : WINDOW_BAY_CENTERS
+  const template = cloneInteriorGlb(assets, key, palette)
+  for (const z of centres) for (const side of [1, -1]) {
+    const bay = template.clone()
+    bay.position.z = z
+    bay.rotation.y = side > 0 ? 0 : Math.PI
+    // The occupied ledge holds only the journal and tea. Additional optional props
+    // go on the other desks, not stacked on top of the reader's things.
+    const names = z === 0 ? (side > 0 ? ['tea_service', 'journal', 'throw'] : ['speaker', 'lantern'])
+      : z === -2.2 && side > 0 ? ['fern', 'laptop'] : []
+    for (const name of names) {
+      const socket = resolveGlbSocketInInteriorSpace(bay, 'socket_' + name)
+      if (socket) sockets.set(socket.name, socket)
+    }
+    bay.updateMatrixWorld(true)
+    const lights: THREE.Object3D[] = []
+    bay.traverse(node => { if (node.name.startsWith('interactive_reading')) lights.push(node) })
+    for (const light of lights) lamps.attach(light)
+    for (const tier of [0, 1]) {
+      if (japan) {
+        const slider = bay.getObjectByName('comp_door_' + tier)
+        if (!slider) continue
+        const leaf = new THREE.Group()
+        leaf.position.z = z
+        leaf.attach(slider)
+        mergeStaticMeshesByMaterial(leaf)
+        tagInteractiveSubtree(leaf, 'compartmentDoor', 'Single · Sliding door')
+        compartmentDoors.push({ leaves: [{ group: leaf, baseX: 0, baseZ: z, kickX: -.016 * side, slideZ: .712 * side }] })
+        interior.add(leaf)
+      } else {
+        const socket = resolveGlbSocketInInteriorSpace(bay, 'socket_corridor_curtain_' + tier)
+        if (!socket) continue
+        const { spanZ, height } = socket.userData as { spanZ: number; height: number }
+        const drape = new THREE.Mesh(createCorridorCurtainGeometry(spanZ, height), palette.sleeperPrivacyLinen)
+        drape.position.fromArray(socket.pos)
+        drape.rotation.y = socket.rotY
+        drape.scale.z = .08
+        drape.userData.socketSource = 'glb-socket'
+        tagInteractiveSubtree(drape, 'berthCurtain', '铺位帘 · Privacy curtain')
+        berthCurtainPanels.push({ mesh: drape, slideAxis: 'z', openScaleZ: .08, closedScaleZ: 1,
+          openPleatScaleX: 1, closedPleatScaleX: .78 })
+        interior.add(drape)
+      }
+    }
+    staticParts.add(bay)
+  }
+  mergeStaticMeshesByMaterial(staticParts)
+  mergeStaticMeshesByMaterial(lamps)
+  tagInteractiveSubtree(lamps, 'lamp', 'Reading lamps')
+  const props = buildCarriageCabinProps('sleeper', palette, assets, sockets)
+  props.root.position.y = floor
+  disableSubtreeShadowCasting(props.root)
+  root.add(props.root)
+  const at = resolveTeaServiceTransform('sleeper', sockets)
+  const tea = cloneInteriorGlb(assets, 'tea-service', palette, { interactiveKind: 'tea' })
+  tea.name = 'InteractiveTeaService'
+  tea.position.fromArray(at.pos)
+  tea.rotation.y = at.rotY
+  tea.scale.setScalar(at.scale)
+  tea.userData.socketSource = at.fromGlbSocket ? 'glb-socket' : 'fallback-spec'
+  mergeStaticMeshesByMaterial(tea)
+  tagInteractiveSubtree(tea, 'tea', 'Tea service')
+  const steam = buildTeaSteam(palette, .14, .26)
+  steam.position.set(-.04, .22, -.04)
+  tea.add(steam)
+  interior.add(tea)
+
+  const low = japan ? 1.39 : 1.875
+  const high = japan ? 3.12 : 3.05
+  const hero = japan ? high : low
+  const other = japan ? low : high
+  const poses: CarriageSeatPose[] = [
+    { id: 'window-berth', label: japan ? 'Single · Upper floor' : '下铺 · Lower berth', side: 'left',
+      eye: new THREE.Vector3(.875, hero, -.285), look: new THREE.Vector3(1.54, hero-.09, .28), maxYawDeg: 180, maxPitchDeg: 46 },
+    { id: 'other-tier', label: japan ? 'Single · Lower floor' : '上铺 · Upper berth', side: 'left',
+      eye: new THREE.Vector3(.875, other, -.285), look: new THREE.Vector3(1.54, other-.08, .28), maxYawDeg: 180, maxPitchDeg: 46 },
+    { id: 'opposite-berth', label: japan ? 'Single · Opposite side' : '对侧下铺 · Opposite berth', side: 'right',
+      eye: new THREE.Vector3(-.875, hero, .285), look: new THREE.Vector3(-1.54, hero-.09, -.28), maxYawDeg: 180, maxPitchDeg: 46 },
+    { id: 'centre-aisle', label: japan ? 'Upper corridor' : '中央走廊 · Centre aisle', side: 'rear',
+      eye: new THREE.Vector3(0, japan ? 3.40 : 2.52, japan ? 5.9 : 6.95),
+      look: new THREE.Vector3(0, japan ? 3.12 : 2.32, 0), maxYawDeg: 180, maxPitchDeg: 48 }
+  ]
+  for (const [index, pose] of poses.entries()) {
+    const aisle = index === 3
+    const y = aisle ? (japan ? 2.18 : floor) : pose.eye.y - (japan ? .55 : .40)
+    addSeatClickTrigger(interior, index, [aisle ? .54 : .69, .06, 1.54],
+      [aisle ? 0 : index === 2 ? -.9 : .9, y - floor, 0], pose.label)
+  }
+  const interiorLights = [low, high].map(y => {
+    const light = new THREE.PointLight(0xffe1bf, 1.7, Math.min(y+.24, 1.63), 1.7)
+    light.position.set(.76, y+.36, .31)
+    return light
+  })
+  const stoveLight = new THREE.PointLight(0xffdebc, 1.1, 1.65, 1.8)
+  stoveLight.position.set(0, 2.85, 2.4)
+  root.add(...interiorLights, stoveLight)
+  return {
+    role, name: root.name, root, usingBlenderAssets: shell.usingBlender && !!assets?.hasModel(key),
+    wheelPivots, cutawayNodes: shell.cutawayNodes, cutawayUniforms, curtainPanels, berthCurtainPanels,
+    compartmentDoors, slidingDoors, mountedProps: props.props, interiorGroup: interior, propsRoot: props.root,
+    interiorOnlyMeshes: collectInteriorOnlyMeshes(shell.shellRoot), exteriorBogieNodes: shell.exteriorBogieNodes,
+    exteriorRoofNodes: [], interiorLights, stoveLight, headlightCones: [], headlightSpot: null,
+    pidDisplay: japan ? null : new CabinScreens(staticParts, palette.modelId),
+    windowPose: { eye: poses[0].eye.clone(), look: poses[0].look.clone() },
+    seatPoses: poses, cabinCenter: new THREE.Vector3(0, hero, 0)
+  }
+}
+
 /**
  * 3a. Car 04 — Authentic ÖBB/SBB Nightjet New Generation Sleeper & Mini Cabins (`sleeper`)
  * Backed by dedicated `coach-sleeper.glb` shell (exact 2.20m pitch on BOTH outer & corridor walls, 100% NON-WOOD!):
@@ -1891,6 +2057,7 @@ export function buildSleeperBerthCar(
   assets?: AssetRegistry | null,
   role: 'sleeper' | 'couchette' = 'sleeper'
 ): BuiltCarriage {
+  if ('bayModel' in palette.spec.assetPack) return buildNightEmuCar(role, palette, assets, palette.spec.assetPack.bayModel)
   const root = new THREE.Group()
   const six = role === 'couchette'
   const duplex = palette.cabin === 'duplex'
@@ -2359,6 +2526,7 @@ export function buildDeluxeSuiteCar(
   palette: TrainMaterialPalette,
   assets?: AssetRegistry | null
 ): BuiltCarriage {
+  if ('bayModel' in palette.spec.assetPack) return buildNightEmuCar('deluxe', palette, assets, palette.spec.assetPack.bayModel)
   const root = new THREE.Group()
   const duplex = palette.cabin === 'duplex'
   root.name = getCarInteriorSpec('deluxe', palette.modelId).title
@@ -2839,6 +3007,7 @@ export function buildDiningBistroCar(
   palette: TrainMaterialPalette,
   assets?: AssetRegistry | null
 ): BuiltCarriage {
+  if ('bayModel' in palette.spec.assetPack) return buildNightEmuCar('bistro', palette, assets, palette.spec.assetPack.bayModel)
   const root = new THREE.Group()
   root.name = getCarInteriorSpec('bistro', palette.modelId).title
   const wheelPivots: THREE.Object3D[] = []
