@@ -1076,6 +1076,18 @@ def main(name, profile, roads, water, windows=None):
                 r["pts"][:, 2] = np.interp(r["pts"][:, 1], pts[order, 1], pts[order, 2])
     custom_legs = separate_over_layers(rows, line)
     first, raw, wide = encode(rows, line.cfg["leadM"])
+    # A long viaduct has no individual bridge tags at its streets. Keep a
+    # single pair of abutments outside each group of adjacent carriageways.
+    # Match the half-metre centres that the game actually decodes.
+    for start, end, *centres in line.cfg["crossings"].get("sharedOpenings", []):
+        if len(centres) < 2 or not all(start < m < end for m in centres):
+            raise ValueError(f"Invalid shared opening at {start}")
+        for m in centres:
+            matches = [c for c, r in rows if c["kind"] == UNDER and
+                       round((r["pts"][r["mid"], 0] + line.cfg["leadM"]) / UNIT_M) * UNIT_M == m]
+            if len(matches) != 1 or matches[0]["span"] or any(abs(s[0] - m) < UNIT_M for s in wide):
+                raise ValueError(f"Expected one unassigned underpass at {m}")
+            wide.append([m, start, end])
     extra = f"  wideSpans: {json.dumps(wide)},\n" if wide else ""
     # Keep the two station ribbon edges at centimetre precision. The ordinary
     # half-metre crossing samples still control the terrain and the gates.
@@ -1083,7 +1095,7 @@ def main(name, profile, roads, water, windows=None):
              for spec in line.cfg["crossings"].get("departureLevels", []) if "pavingEnds" in spec]
     if joins:
         extra += f"  stationJoins: {json.dumps(joins)},\n"
-    for key in ("aprons", "entrances", "skewPierClearance", "bridgeApproaches", "columnBents", "approachGrades", "roadGrades"):
+    for key in ("aprons", "entrances", "skewPierClearance", "bridgeApproaches", "columnBents", "doubleDecks", "approachGrades", "roadGrades"):
         if controls := line.cfg["crossings"].get(key):
             extra += f"  {key}: {json.dumps(controls)},\n"
     credit = f'Rail and ground: {line.cfg["railCredit"]}'

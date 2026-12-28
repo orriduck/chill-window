@@ -701,6 +701,12 @@ function buildDeck(acc: Acc, c: ProfiledCrossing, all: readonly Sample[], list: 
     const soffit = top(s) - depth
     for (const { ring, foot } of pair) block(acc, ring, foot - 1, soffit + (c.columnBent ? -0.6 : 0.3), CONCRETE, EDGE_CONCRETE_CODE)
     if (c.columnBent) boxOn(acc, s, 0.85, wide - 0.55, shift, soffit - 0.7, soffit + 0.15, CAP, EDGE_CONCRETE_CODE, true)
+    if (c.upperDeckRiseM) {
+      // Carry the upper roadway on the two kerbs, leaving both lower lanes clear.
+      const bearing = soffit + c.upperDeckRiseM
+      for (const f of [-1, 1]) boxOn(acc, s, 0.5, 0.22, f * (c.halfM + 0.3), soffit, bearing, STEEL, EDGE_RIB_CODE)
+      boxOn(acc, s, 0.55, wide + 0.6, shift, bearing - 0.45, bearing + 0.1, STEEL_GIRDER, EDGE_RIB_CODE, true)
+    }
     break
   }
   for (const r of onColumns ? [] : piers) {
