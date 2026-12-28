@@ -23,6 +23,7 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const stationHold = useTrainStore((s) => s.stationHold)
   const legLoading = useTrainStore((s) => s.legLoadingPercent)
   const debugMode = useTrainStore((s) => s.debugMode)
+  const debugCabinHidden = useTrainStore((s) => s.debugCabinHidden)
   const renderQuality = useTrainStore((s) => s.renderQuality)
   const targetCruiseKmh = useTrainStore((s) => s.targetCruiseKmh)
   const actions = useTrainStore((s) => s.actions)
@@ -103,6 +104,16 @@ export const MenuSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
             <span className="nordic-eyebrow developer-eyebrow">Developer</span>
             <span className="developer-badge">Debug</span>
           </div>
+
+          <button
+            type="button"
+            className="popover-choice-btn debug-cabin-toggle"
+            aria-label="Hide cabin for inspection"
+            aria-pressed={debugCabinHidden}
+            onClick={() => useTrainStore.setState({ debugCabinHidden: !debugCabinHidden })}
+          >
+            {debugCabinHidden ? 'Show cabin' : 'Hide cabin'}
+          </button>
 
           <div className="developer-control">
             <div className="drawer-section-head">

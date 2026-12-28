@@ -168,6 +168,7 @@ import {
 import type { createDebugCamera } from '../debug/debugCamera'
 import { LOCAL_DEBUG_SESSION } from '../debug/localDebugSession'
 import type { createDebugControls, DebugDisplays } from '../debug/debugControls'
+import { withoutCabin } from '../debug/cabinVisibility'
 
 export interface VisualDiagnostics {
   backend: 'WebGPU' | 'WebGL 2'
@@ -1824,6 +1825,13 @@ export class Engine {
   }
 
   private renderFrame(): void {
+    const state = useTrainStore.getState()
+    if (state.debugMode && state.debugCabinHidden) {
+      withoutCabin(this.consist.group, this.scene, this.cameraRig.camera, () => this.renderSceneFrame())
+    } else this.renderSceneFrame()
+  }
+
+  private renderSceneFrame(): void {
     setWorldAnchor(this.spline.originOffset.x, this.spline.originOffset.z)
     if (this.debugSkipRender) return
     this.worldStreamer?.updateShoreMap(this.renderer)
