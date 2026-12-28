@@ -284,7 +284,7 @@ export const ZURICH_SURVEYED_TRACKS: YardTrackGraph = {
 
 export const HERO_PLATFORM_CLEAR_Z_MIN = -158
 export const HERO_PLATFORM_CLEAR_Z_MAX = 172
-export const PLATFORM_SIDE_GANTRY_CLEAR_X = 8.7
+export const PLATFORM_SIDE_GANTRY_CLEAR_X = 9.9
 export const NEG_SIDE_PLATFORM_GANTRY_CLEAR_X = -24.8
 export const MAX_SIDING_WIRE_PORTAL_SPAN_M = 80
 

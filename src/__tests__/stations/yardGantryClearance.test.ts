@@ -15,6 +15,10 @@ import {
 const MAX_STRIPE_OUTER_X = 2.500353
 const MAX_PLATFORM_OUTER_X = 7.8
 const SARGANS_CURB_OUTER_X = 8.398583
+const INNSBRUCK_STRIPE_MIN_X = 8.797443
+const INNSBRUCK_STRIPE_MAX_X = 9.057717
+const INNSBRUCK_PLATFORM_OUTER_X = 9.601967
+const PROVIDENCE_NEG_STRIPE_OUTER_X = -23.499375
 const MIN_NEG_STRIPE_X = -19.642
 const MIN_NEG_PLATFORM_OUTER_X = -24.04
 const GANTRY_COL_HALF_W = 0.16
@@ -55,17 +59,21 @@ describe('Yard gantry clearance (TW-POST-001)', () => {
       const g = computeYardGantryLayout(layout, { isHero: true })
 
       // +X column inner face must clear the white line (2.50 m), standard platform edge (7.80 m),
-      // and the Sargans concrete curb comp 22 outer edge (8.398583 m).
+      // Sargans concrete curb comp 22 outer edge (8.398583 m), Innsbruck white line comp 58
+      // ([8.797443, 9.057717]), and Innsbruck platform/curb outer edge (9.601967 m).
       const innerFaceX = g.gantryMaxX - GANTRY_COL_HALF_W
       expect(innerFaceX).toBeGreaterThan(MAX_STRIPE_OUTER_X)
       expect(innerFaceX).toBeGreaterThan(MAX_PLATFORM_OUTER_X)
-      expect(innerFaceX).toBeGreaterThan(SARGANS_CURB_OUTER_X)
-      expect(PLATFORM_SIDE_GANTRY_CLEAR_X - GANTRY_COL_HALF_W).toBeGreaterThan(SARGANS_CURB_OUTER_X)
+      expect(innerFaceX).toBeGreaterThanOrEqual(SARGANS_CURB_OUTER_X + 0.1414)
+      expect(innerFaceX).toBeGreaterThan(INNSBRUCK_STRIPE_MAX_X)
+      expect(innerFaceX).toBeGreaterThan(INNSBRUCK_PLATFORM_OUTER_X)
+      expect(PLATFORM_SIDE_GANTRY_CLEAR_X - GANTRY_COL_HALF_W).toBeGreaterThan(INNSBRUCK_PLATFORM_OUTER_X)
 
       // -X column inner face must clear the even-side Side Platform 2 white line (-19.642 m) AND outer edge (-24.04 m)
       const negInnerFaceX = g.gantryMinX + GANTRY_COL_HALF_W
       expect(negInnerFaceX).toBeLessThan(MIN_NEG_STRIPE_X)
       expect(negInnerFaceX).toBeLessThan(MIN_NEG_PLATFORM_OUTER_X)
+      expect(negInnerFaceX).toBeLessThan(PROVIDENCE_NEG_STRIPE_OUTER_X)
 
       // No generic portal gantry inside the hero platform/door zone [-158, +172] (including Z=-35, -105, 38, 86)
       for (const gz of g.gantryZs) {
@@ -111,9 +119,12 @@ describe('Yard gantry clearance (TW-POST-001)', () => {
       for (const col of columns) {
         const zMid = (col.min.z + col.max.z) * 0.5
         expect(zMid < HERO_PLATFORM_CLEAR_Z_MIN || zMid > HERO_PLATFORM_CLEAR_Z_MAX).toBe(true)
-        // Must not overlap the +X safety white line, platform body [1.68, 7.80], or Sargans curb [8.04, 8.398583]
-        const overlapsPlusXPlatform = col.min.x < SARGANS_CURB_OUTER_X && col.max.x > 1.68
+        // Must not overlap the +X safety white line, platform body [1.68, 7.80], Sargans curb [8.04, 8.398583],
+        // Innsbruck white line comp 58 [8.797443, 9.057717], or Innsbruck platform/curb outer edge [1.68, 9.601967]
+        const overlapsPlusXPlatform = col.min.x < INNSBRUCK_PLATFORM_OUTER_X && col.max.x > 1.68
         expect(overlapsPlusXPlatform).toBe(false)
+        const overlapsInnsbruckWhiteLine = col.min.x < INNSBRUCK_STRIPE_MAX_X && col.max.x > INNSBRUCK_STRIPE_MIN_X
+        expect(overlapsInnsbruckWhiteLine).toBe(false)
         // Must not overlap the -X Side Platform 2 body [-24.04, -18.84] or Providence safety white line
         const overlapsNegXPlatform = col.max.x > MIN_NEG_PLATFORM_OUTER_X && col.min.x < -18.84
         expect(overlapsNegXPlatform).toBe(false)
