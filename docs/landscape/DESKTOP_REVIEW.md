@@ -125,6 +125,14 @@ index-proof 记录 revision、oldIndexSHA256/newIndexSHA256、filesCompared、ch
 复用正式批：把 `--records` 指到采图者的 camera-settled/records.jsonl，把 `--images` 指到其原图目录，继续使用同一 plan、adopt 和 report 命令。不同 source 指纹仍须隔离。
 补充诊断样本不属于原3199点时，导入结果 `rejected` 会以 `scope: supplemental-not-in-plan` 单列它的 ID、侧、原图哈希与就绪问题，不增加 planned/captured、不补掉计划漏项。需审阅补充样本时，用其原 sample 数组另建一个诊断 plan，独立报告，不能改名塞进正式点。相同计划点的重拍被选中时，旧项的 recordDigest/图片哈希/问题保留在 superseded-capture 历史中；新 SHA 不继承旧 review。
 
+### 城镇证明：整组与左右逐侧都核验
+
+`settled.scene.townStates` 与左右 `submitted.worldReadyProof.townStates` 各须包含两个原生槽，缺失、仅 ready=true 或旧 towns 的 line/houses=null 均不能兜底。导入保留整组及逐侧原始证明；报告重新校验，旧 issues 为空也不能跳过。老台账未保存整组证明时须从原 JSONL 重导入，不把另一侧的证明补给它，原图/SHA/旧审阅记录仍保留。
+每槽必须显式 active 布尔与 ready=true。active=false 时 line=null，wanted/actual/missing/pending/tiles 全空允许，包括 Zürich 0米两槽都空。活动槽用采集者原生 placeAt 的 line/past，不能从全局 s 或地理邻站推算支线路线；line 必须明确，tileM=3000/showM=5000，用原生块间距离 `max(0,k*tileM-past,past-(k+1)*tileM)` 复核 wantedKeys。
+wanted 非空且全在 actual 中；actual 可多出有效缓存，绝不要求两者相等。所有已缓存 tiles 与 actual 一一对应，且必须 mounted=true、job=false、reveal>=0.999；0.999875 是合格值。missing/pending 非空、少目标、多虚列缓存、未挂载或半成品均拒收，不能用 ready 标志掩盖。
+
+升级清单只用于核对新增门槛影响，不作为 importer 黑名单或硬编码 ID。用完整行结束处冻结外部 JSONL 的有界副本，在独占 WORK 用原 plan 重导入并 report，即可保留 recordDigest/原图哈希并追踪精确需升级的侧。历史失败/控制与多条重拍不能按行累加：比对同一 sampleId/side 下原来合格而现在因 town 新失效的集合；正式判定另受方向、目检等既有门槛约束。已有 v4 完整证明无需因此重拍。
+
 ## 目检、标注与判据
 
 每张图看四象限和边缘。entry 保留模板的 sampleId/side/file/imageSha256，填写 `visuallyInspected`、ISO `checkedAt`、`summary`，以及 `status: reviewed | needs-recheck | decided`。没有发现也须写摘要，不能留空模板算完成。

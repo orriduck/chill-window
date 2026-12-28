@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { readinessProblems } from '../../../tools/art-audit/readiness.mjs'
 function frame() {
   return { motion: { s: 120 }, heading: 1, readout: 'To End · 1.000 km', hudAfterScreenshot: { text: 'To End · 1.000 km', station: 'end', distanceM: 1000 }, submitted: { worldReadyProof: {
-    ready: true, referenceS: 120, chunkLengthM: 60, centerChunk: 2, windowHeading: 1, motionHeading: 1,
+    townStates: Array.from({ length: 2 }, () => ({ active: false, line: null, past: 0, tileM: 3000, showM: 5000, wantedKeys: [], actualKeys: [], missingKeys: [], pendingKeys: [], tiles: [], ready: true })), ready: true, referenceS: 120, chunkLengthM: 60, centerChunk: 2, windowHeading: 1, motionHeading: 1,
     expectedChunkKeys: [1, 2, 3], actualChunkKeys: [1, 2, 3, 4], missingChunkKeys: [], unmountedChunkKeys: [], pendingChunkKeys: [] as number[], corridorStage: 0,
     forestCenter: 2, forestTargetKeys: [2, 3], forestMissingKeys: [], forestPending: 0, forestStale: 0, forestNeedsRepack: false,
     trackWantedKeys: ['120'], trackMissingKeys: [], trackWork: false, trackSleepersStale: false, compilesPending: 0, stationManagerSettled: true,

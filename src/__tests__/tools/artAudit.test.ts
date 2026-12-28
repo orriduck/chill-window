@@ -20,16 +20,17 @@ function fixture() {
   const inventory = { revision, stations: [{ id: 'hub', open: true, tier: 'hub' }, { id: 'end', open: true }], legs: [{ fromStationId: 'hub', toStationId: 'end', lengthM: 20000.4 }], windows: [{ id: 'first', kind: 'main', leg: 'hub', to: 'end', fromM: 0, toM: 20000.4 }] }
   const sample = { id: 'at-end', kind: 'main', leg: 'hub', to: 'end', metres: 20000, heading: 1, windowIds: ['first'] }
   const plan = makePlan(inventory, [sample])
+  const townStates = Array.from({ length: 2 }, () => ({ active: false, line: null, past: 0, tileM: 3000, showM: 5000, wantedKeys: [], actualKeys: [], missingKeys: [], pendingKeys: [], tiles: [], ready: true }))
   const frames = ['left', 'right'].map((side, i) => {
     const file = `${side}.jpg`; writeFileSync(join(root, file), `distinct-test-photo-${side}`)
     const direction = side === 'left' ? [1, 0, 0] : [-1, 0, 0]
-    const worldReadyProof = { ready: true, referenceS: 120, chunkLengthM: 60, centerChunk: 2, windowHeading: 1, motionHeading: 1, expectedChunkKeys: [1, 2, 3], actualChunkKeys: [1, 2, 3], missingChunkKeys: [], unmountedChunkKeys: [], pendingChunkKeys: [], corridorStage: 0, forestCenter: 2, forestTargetKeys: [2], forestMissingKeys: [], forestPending: 0, forestStale: 0, forestNeedsRepack: false, trackWantedKeys: ['120'], trackMissingKeys: [], trackWork: false, trackSleepersStale: false, compilesPending: 0, stationManagerSettled: true, versions: { terrain: true, forestBuiltUp: true, forestHouses: true, nearTrack: true } }
+    const worldReadyProof = { townStates: structuredClone(townStates), ready: true, referenceS: 120, chunkLengthM: 60, centerChunk: 2, windowHeading: 1, motionHeading: 1, expectedChunkKeys: [1, 2, 3], actualChunkKeys: [1, 2, 3], missingChunkKeys: [], unmountedChunkKeys: [], pendingChunkKeys: [], corridorStage: 0, forestCenter: 2, forestTargetKeys: [2], forestMissingKeys: [], forestPending: 0, forestStale: 0, forestNeedsRepack: false, trackWantedKeys: ['120'], trackMissingKeys: [], trackWork: false, trackSleepersStale: false, compilesPending: 0, stationManagerSettled: true, versions: { terrain: true, forestBuiltUp: true, forestHouses: true, nearTrack: true } }
     return { motion: { s: 120 }, hudAfterScreenshot: { text: 'At End · 0 m', station: 'end', distanceM: 0 }, side, file, sha256: digest(readFileSync(join(root, file))), submitted: { frame: 20 + i * 5, serial: 1 + i, camera: 'window-camera', direction, worldReadyProof }, frame: 21 + i * 5,
       kitState: { pending: false, progress: 1 }, profile: { cameraMode: 'window', fadeActive: false }, visual: { cameraMode: 'window' }, cabinOff: true,
       seatLabel: 'Window · Forward', eyeAboveRail: 2.47, fov: 54, readout: 'At End · 0 m', carRailS: 19906, heading: 1, wanted: direction, tangent: [0, 0, 1] }
   })
   const record = { revision, sourceState: { revision, tree: 'b'.repeat(40), workingDiffSha256: 'c'.repeat(64), packIndexSha256: 'd'.repeat(64) }, sample, qualified: true, errors: [], located: { frame: 10 },
-    settled: { scene: { ready: true }, frame: 15, backend: 'WebGPU', legReady: true, chunksLoading: false, kits: [{ id: 'hub', state: 'ready', reveal: 1 }], towns: [{ pending: 0, jobs: 0, revealing: 0 }] }, frames }
+    settled: { scene: { ready: true, townStates: structuredClone(townStates) }, frame: 15, backend: 'WebGPU', legReady: true, chunksLoading: false, kits: [{ id: 'hub', state: 'ready', reveal: 1 }], towns: [{ pending: 0, jobs: 0, revealing: 0 }] }, frames }
   const captures = importCaptures(plan, [record], root)
   return { root, inventory, sample, plan, record, captures }
 }
@@ -296,6 +297,16 @@ describe('offline passenger review coverage', () => {
     const imported = importCaptures(f.plan, [f.record, extra], f.root)
     expect(imported.rejected[0]).toMatchObject({ scope: 'supplemental-not-in-plan', sampleId: 'diagnostic-only' })
     expect(summarize(f.plan, imported, [], f.root).metrics.planned).toBe(2)
+  })
+
+  it.each(['scene', 'left', 'right'])('revalidates %s town proof in an existing ledger instead of trusting empty issues', scope => {
+    const f = fixture()
+    const c = f.captures.captures.find((c: { side: string }) => c.side === (scope === 'right' ? 'right' : 'left'))
+    if (scope === 'scene') delete c.sceneTownStates
+    else delete c.readiness.submitted.worldReadyProof.townStates
+    const report = summarize(f.plan, f.captures, [], f.root)
+    expect(report.metrics.captured).toBe(1)
+    expect(report.gaps.some((g: { reasons: string[] }) => g.reasons.some(i => i.includes('town-proof-missing')))).toBe(true)
   })
 
   it('runs the local CLI offline, emits a readable gap report, rejects overwrite and returns 2 for incomplete coverage', () => {
