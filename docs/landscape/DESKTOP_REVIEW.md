@@ -114,6 +114,16 @@ index-proof 记录 revision、oldIndexSHA256/newIndexSHA256、filesCompared、ch
 
 真实小样的逐字节证据比较 359 个文件，仅 New Haven、Providence 两个 scene 有变化；旧批次的活动 kits 为 Zürich、New York、Boston、Chicago 或空，因此这批旧图可以在该证据范围内复用。原来不同 captureRunId 的帧仍留各自命名空间。汇总不解除旧 HUD、方向待核和未目检缺口，也不把静态审图升格为全线验收。
 
+## 严格的逐侧提交证明
+
+`import` 默认要求每张图有 `submitted.worldReadyProof` 和 `hudAfterScreenshot`，`report` 会重新验证保存的证明；旧台账没有这些字段也不能靠旧的空 issues 升格。缺集合的旧图保留原图哈希/来源，但记 `world-proof-missing`；显式未就绪或内部矛盾分别列为缺口，不须人工逐项 invalidate。
+证明须给出当前 referenceS/chunkLengthM/centerChunk、windowHeading/motionHeading、expectedChunkKeys/actualChunkKeys，目标键被实际集合完整覆盖，missing/unmounted/pending 集合明确为空。集合规模由当时目标决定，不硬编码49。forestTargetKeys/forestCenter、trackWantedKeys、原生队列、repack、编译和 station settled、terrain/forestBuiltUp/forestHouses/nearTrack 版本均须一致。
+`forestStale` 非零时，须提供 `forestStaleMountedKeys` 与 `forestStaleUnloadedKeys` 进行完整计数解释；目标外旧缓存可保留，任何 stale 键落进当前 forestTargetKeys 都阻塞。没有按键范围的旧非零计数不能冒充已卸载缓存。`ready: true` 从不覆盖这些矛盾，也不覆盖原记录 settled/定位帧的失败。
+截图后 HUD 的 text/station/distanceM 必须完整，text 与保存的 readout 一致；缺失或矛盾不能通过文字补正清除严格问题。证明只确定采图前提，仍需实际目检和原有景观门槛。
+
+复用正式批：把 `--records` 指到采图者的 camera-settled/records.jsonl，把 `--images` 指到其原图目录，继续使用同一 plan、adopt 和 report 命令。不同 source 指纹仍须隔离。
+补充诊断样本不属于原3199点时，导入结果 `rejected` 会以 `scope: supplemental-not-in-plan` 单列它的 ID、侧、原图哈希与就绪问题，不增加 planned/captured、不补掉计划漏项。需审阅补充样本时，用其原 sample 数组另建一个诊断 plan，独立报告，不能改名塞进正式点。相同计划点的重拍被选中时，旧项的 recordDigest/图片哈希/问题保留在 superseded-capture 历史中；新 SHA 不继承旧 review。
+
 ## 目检、标注与判据
 
 每张图看四象限和边缘。entry 保留模板的 sampleId/side/file/imageSha256，填写 `visuallyInspected`、ISO `checkedAt`、`summary`，以及 `status: reviewed | needs-recheck | decided`。没有发现也须写摘要，不能留空模板算完成。

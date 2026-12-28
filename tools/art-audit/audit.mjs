@@ -1,3 +1,4 @@
+import { readinessProblems } from './readiness.mjs'
 import { createHash } from 'node:crypto'
 import { readFileSync, realpathSync } from 'node:fs'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
@@ -108,7 +109,7 @@ export function makePlan(inventory, inputSamples, prioritySamples = []) {
 }
 
 function captureProblems(record, frame, sample) {
-  const issues = [], settled = record.settled, submitted = frame.submitted
+  const issues = readinessProblems(frame), settled = record.settled, submitted = frame.submitted
   const check = (ok, text) => { if (!ok) issues.push(text) }
   check(record.qualified === true && Array.isArray(record.errors) && record.errors.length === 0, 'capture-unqualified')
   check(settled?.backend === 'WebGPU' && settled.legReady === true && settled.chunksLoading === false, 'resources-not-ready')
@@ -137,7 +138,7 @@ export function importCaptures(plan, records, imagesRoot, previous = null) {
   let sourceState = plan.sourceState
   for (const record of records) {
     const sample = known.get(record.sample?.id)
-    if (!sample) { rejected.push({ sampleId: record.sample?.id ?? '?', issues: ['unknown-sample'] }); continue }
+    if (!sample) { rejected.push({ sampleId: record.sample?.id ?? '?', scope: 'supplemental-not-in-plan', frames: (record.frames ?? []).map(f => ({ side: f.side, file: f.file, sha256: f.sha256, issues: readinessProblems(f) })), issues: ['unknown-sample'] }); continue }
     if (!sourceState && record.revision === plan.revision) sourceState = record.sourceState
     for (const frame of record.frames ?? []) {
       const issues = captureProblems(record, frame, sample)
@@ -153,7 +154,7 @@ export function importCaptures(plan, records, imagesRoot, previous = null) {
       if (previous && frame.side !== previous.side && (frame.submitted?.frame <= previous.submittedFrame || frame.submitted?.serial <= previous.serial)) issues.push('stale-side-switch')
       const anomalies = []
       if (sample.heading !== null && frame.heading !== sample.heading) anomalies.push('planned-direction-normalized')
-      captures.push({ usedPackIds: record.settled?.kits?.map(k => k.id), captureNamespace, recordDigest: digest(record), anomalies, plannedHeading: sample.heading, plannedTraversal: sample.back ?? null, poseKey: digest([Math.round(frame.carRailS * 100), frame.pose?.slice(0, 3).map(v => Math.round(v * 100)), Math.round(frame.eyeAboveRail * 100), Math.round(frame.fov * 100), frame.submitted?.direction?.map(v => Math.round(v * 100)), sample.kind === 'branch' ? frame.branchD : null]), sampleId: sample.id, side: frame.side, file: frame.file, imageSha256, revision: record.revision, sourceState: record.sourceState, submittedFrame: frame.submitted?.frame, serial: frame.submitted?.serial, hud: frame.readout, anchorStation: sample.anchorStation, anchorDistanceM: sample.anchorDistanceM, pathOffsetM: sample.pathOffsetM, heading: frame.heading, carRailS: frame.carRailS, eyeAboveRail: frame.eyeAboveRail, seat: frame.seatLabel, direction: frame.submitted?.direction, fov: frame.fov, issues: unique(issues) })
+      captures.push({ readiness: { motion: { s: frame.motion?.s }, submitted: { worldReadyProof: frame.submitted?.worldReadyProof }, hudAfterScreenshot: frame.hudAfterScreenshot, readout: frame.readout, heading: frame.heading }, usedPackIds: record.settled?.kits?.map(k => k.id), captureNamespace, recordDigest: digest(record), anomalies, plannedHeading: sample.heading, plannedTraversal: sample.back ?? null, poseKey: digest([Math.round(frame.carRailS * 100), frame.pose?.slice(0, 3).map(v => Math.round(v * 100)), Math.round(frame.eyeAboveRail * 100), Math.round(frame.fov * 100), frame.submitted?.direction?.map(v => Math.round(v * 100)), sample.kind === 'branch' ? frame.branchD : null]), sampleId: sample.id, side: frame.side, file: frame.file, imageSha256, revision: record.revision, sourceState: record.sourceState, submittedFrame: frame.submitted?.frame, serial: frame.submitted?.serial, hud: frame.readout, anchorStation: sample.anchorStation, anchorDistanceM: sample.anchorDistanceM, pathOffsetM: sample.pathOffsetM, heading: frame.heading, carRailS: frame.carRailS, eyeAboveRail: frame.eyeAboveRail, seat: frame.seatLabel, direction: frame.submitted?.direction, fov: frame.fov, issues: unique(issues) })
     }
   }
   for (const c of captures) {
@@ -174,7 +175,10 @@ export function importCaptures(plan, records, imagesRoot, previous = null) {
   for (const c of captures) {
     const key = frameKey(c.sampleId, c.side), old = chosen.get(key)
     // A failed retry must not silently replace valid evidence; invalidations are explicit.
-    if (!old || old.issues.length || !c.issues.length) chosen.set(key, c)
+    if (!old || old.issues.length || !c.issues.length) {
+      if (old) rejected.push({ sampleId: old.sampleId, side: old.side, imageSha256: old.imageSha256, recordDigest: old.recordDigest, scope: 'superseded-capture', issues: old.issues })
+      chosen.set(key, c)
+    }
     else rejected.push({ sampleId: c.sampleId, side: c.side, issues: c.issues })
   }
   return { schemaVersion: 1, revision: plan.revision, planDigest: digest(plan), sourceState, captures: [...chosen.values()], rejected, invalidations: previous?.invalidations ?? [] }
@@ -210,7 +214,7 @@ export function summarize(plan, captures, reviews, imagesRoot, corrections = [])
   requireValue(captures.planDigest === digest(plan) && captures.revision === plan.revision, 'Captures belong to another plan/revision')
   const samples = new Map(plan.samples.map(s => [s.id, s])), evidence = new Map(), gaps = [], badReviews = [], inspected = new Map(), findings = [], declared = new Map()
   for (const c of captures.captures) {
-    const issues = [...c.issues]
+    const issues = unique([...c.issues, ...readinessProblems(c.readiness ?? {})])
     try { if (digest(readFileSync(imagePath(imagesRoot, c.file))) !== c.imageSha256) issues.push('image-changed') } catch { issues.push('image-missing-or-unsafe') }
     if (captures.invalidations.some(i => i.sampleId === c.sampleId && i.side === c.side && (!i.imageSha256 || i.imageSha256 === c.imageSha256))) issues.push('invalidated-retake')
     const acceptedCorrections = corrections.filter(x => x.sampleId === c.sampleId && x.side === c.side && x.imageSha256 === c.imageSha256 && x.visuallyVerified === true && nonempty(x.reviewer) && nonempty(x.note) && nonempty(x.observed) && nonempty(x.checkedAt) && finite(Date.parse(x.checkedAt)) && ['hud-disagreement', 'planned-direction-normalized'].includes(x.anomaly) && (x.anomaly !== 'hud-disagreement' || x.pixelStatus === 'correct' && nonempty(x.expected) && hudText(x.observed) === hudText(x.expected)) && x.recorded === (x.anomaly === 'hud-disagreement' ? c.hud : String(c.plannedHeading)))

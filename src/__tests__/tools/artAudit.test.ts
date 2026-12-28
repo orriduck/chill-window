@@ -23,7 +23,8 @@ function fixture() {
   const frames = ['left', 'right'].map((side, i) => {
     const file = `${side}.jpg`; writeFileSync(join(root, file), `distinct-test-photo-${side}`)
     const direction = side === 'left' ? [1, 0, 0] : [-1, 0, 0]
-    return { side, file, sha256: digest(readFileSync(join(root, file))), submitted: { frame: 20 + i * 5, serial: 1 + i, camera: 'window-camera', direction }, frame: 21 + i * 5,
+    const worldReadyProof = { ready: true, referenceS: 120, chunkLengthM: 60, centerChunk: 2, windowHeading: 1, motionHeading: 1, expectedChunkKeys: [1, 2, 3], actualChunkKeys: [1, 2, 3], missingChunkKeys: [], unmountedChunkKeys: [], pendingChunkKeys: [], corridorStage: 0, forestCenter: 2, forestTargetKeys: [2], forestMissingKeys: [], forestPending: 0, forestStale: 0, forestNeedsRepack: false, trackWantedKeys: ['120'], trackMissingKeys: [], trackWork: false, trackSleepersStale: false, compilesPending: 0, stationManagerSettled: true, versions: { terrain: true, forestBuiltUp: true, forestHouses: true, nearTrack: true } }
+    return { motion: { s: 120 }, hudAfterScreenshot: { text: 'At End · 0 m', station: 'end', distanceM: 0 }, side, file, sha256: digest(readFileSync(join(root, file))), submitted: { frame: 20 + i * 5, serial: 1 + i, camera: 'window-camera', direction, worldReadyProof }, frame: 21 + i * 5,
       kitState: { pending: false, progress: 1 }, profile: { cameraMode: 'window', fadeActive: false }, visual: { cameraMode: 'window' }, cabinOff: true,
       seatLabel: 'Window · Forward', eyeAboveRail: 2.47, fov: 54, readout: 'At End · 0 m', carRailS: 19906, heading: 1, wanted: direction, tangent: [0, 0, 1] }
   })
@@ -136,6 +137,8 @@ describe('offline passenger review coverage', () => {
     const f = fixture()
     f.record.frames[0].readout = 'To End · 2.969 km'
     f.record.frames[1].readout = 'To End · 2.919 km'
+    f.record.frames[0].hudAfterScreenshot.text = f.record.frames[0].readout
+    f.record.frames[1].hudAfterScreenshot.text = f.record.frames[1].readout
     const captures = importCaptures(f.plan, [f.record], f.root)
     expect(summarize(f.plan, captures, [], f.root).gaps[0].reasons).toContain('hud-disagreement')
     const corrections = captures.captures.map((c: { sampleId: string; side: string; imageSha256: string; hud: string }) => ({ sampleId: c.sampleId, side: c.side, imageSha256: c.imageSha256, anomaly: 'hud-disagreement', recorded: c.hud, observed: 'To End · 2.919 km', expected: 'To End · 2.919 km', pixelStatus: 'correct', visuallyVerified: true, reviewer: 'rereader', checkedAt: '2026-12-28T18:00:00Z', note: 'Original image read by eye; the left record lags one frame' }))
@@ -283,6 +286,16 @@ describe('offline passenger review coverage', () => {
     expect(blocked.captures[1].issues).toContain('unknown-asset-use')
     expect(() => mergeCaptureSets(f.plan, [old, fresh], indexProof, { ...byteProof, actualDifferences: [] })).toThrow()
     expect(() => mergeCaptureSets(f.plan, [old, { ...fresh, sourceState: { ...fresh.sourceState, tree: 'f'.repeat(40) } }], indexProof, byteProof)).toThrow()
+  })
+
+  it('rechecks legacy ledgers and keeps supplemental diagnostic rows outside planned totals', () => {
+    const f = fixture()
+    delete f.captures.captures[0].readiness
+    expect(summarize(f.plan, f.captures, [], f.root).metrics.captured).toBe(1)
+    const extra = { ...f.record, sample: { ...f.sample, id: 'diagnostic-only' } }
+    const imported = importCaptures(f.plan, [f.record, extra], f.root)
+    expect(imported.rejected[0]).toMatchObject({ scope: 'supplemental-not-in-plan', sampleId: 'diagnostic-only' })
+    expect(summarize(f.plan, imported, [], f.root).metrics.planned).toBe(2)
   })
 
   it('runs the local CLI offline, emits a readable gap report, rejects overwrite and returns 2 for incomplete coverage', () => {
