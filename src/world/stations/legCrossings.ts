@@ -815,6 +815,8 @@ function spiralStairs(acc: Acc, end: Sample, out: number, half: number, topY: nu
 const DECK_SIDE_M = 4.7
 // Below the ballast crown, with 45 mm of embedment for the portal feet (bottom at rail - 0.445 m).
 const WALKWAY_DROP_M = 0.4
+// Outer concrete service walkways start past the ballast shoulder (1.95 m) and cover portal feet (2.4..4.35 m).
+const WALKWAY_INNER_M = 2.2
 const DECK_BED_M = 0.62
 const ABUTMENT_M = 12
 const HEADROOM_M = 2.3
@@ -846,10 +848,26 @@ function buildLineBridge(acc: Acc, c: Crossing, beside: readonly Crossing[], nea
     }
   }
   // Take both faces to the same skewed edges as the girders, including the abutment seats.
+  // Outer service walkways stay at -WALKWAY_DROP_M for portal-foot embedment; the ballast trough drops to -DECK_BED_M
+  // (below the -0.55 m ballast foot) so the concrete slab never clips or occludes track ballast/sleepers.
+  const leftIn = -WALKWAY_INNER_M, rightIn = at.track2(here) + WALKWAY_INNER_M
   for (let i = 1; i < offs.length; i++) {
-    const p = [place(left, offs[i - 1]), place(left, offs[i]), place(right, offs[i]), place(right, offs[i - 1])]
-    quad(acc, p.map((v) => [v.x, v.y - WALKWAY_DROP_M, v.z]), [0, 1, 0], CONCRETE, SURF_PLAIN)
-    quad(acc, p.map((v) => [v.x, v.y - depth, v.z]), [0, -1, 0], steelSpan ? SOFFIT_STEEL : SOFFIT, SURF_PLAIN)
+    const o0 = offs[i - 1], o1 = offs[i]
+    const wL = [place(left, o0), place(left, o1), place(leftIn, o1), place(leftIn, o0)]
+    const bed = [place(leftIn, o0), place(leftIn, o1), place(rightIn, o1), place(rightIn, o0)]
+    const wR = [place(rightIn, o0), place(rightIn, o1), place(right, o1), place(right, o0)]
+    const full = [place(left, o0), place(left, o1), place(right, o1), place(right, o0)]
+    quad(acc, wL.map((v) => [v.x, v.y - WALKWAY_DROP_M, v.z]), [0, 1, 0], CONCRETE, SURF_PLAIN)
+    quad(acc, bed.map((v) => [v.x, v.y - DECK_BED_M, v.z]), [0, 1, 0], CONCRETE, SURF_PLAIN)
+    quad(acc, wR.map((v) => [v.x, v.y - WALKWAY_DROP_M, v.z]), [0, 1, 0], CONCRETE, SURF_PLAIN)
+    // Vertical curb risers connecting the recessed ballast trough up to each outer service walkway.
+    const cL0 = wL[3], cL1 = wL[2], cR0 = wR[0], cR1 = wR[1]
+    const nLen = Math.hypot(cR0.x - cL0.x, cR0.z - cL0.z) || 1
+    const inL: Vec3 = [(cR0.x - cL0.x) / nLen, 0, (cR0.z - cL0.z) / nLen]
+    const inR: Vec3 = [-inL[0], 0, -inL[2]]
+    quad(acc, [[cL0.x, cL0.y - DECK_BED_M, cL0.z], [cL1.x, cL1.y - DECK_BED_M, cL1.z], [cL1.x, cL1.y - WALKWAY_DROP_M, cL1.z], [cL0.x, cL0.y - WALKWAY_DROP_M, cL0.z]], inL, FASCIA, SURF_PLAIN)
+    quad(acc, [[cR1.x, cR1.y - DECK_BED_M, cR1.z], [cR0.x, cR0.y - DECK_BED_M, cR0.z], [cR0.x, cR0.y - WALKWAY_DROP_M, cR0.z], [cR1.x, cR1.y - WALKWAY_DROP_M, cR1.z]], inR, FASCIA, SURF_PLAIN)
+    quad(acc, full.map((v) => [v.x, v.y - depth, v.z]), [0, -1, 0], steelSpan ? SOFFIT_STEEL : SOFFIT, SURF_PLAIN)
   }
   const under = [c, ...near].flatMap((o) => [left, right].flatMap((lat) => { const s = crossingAt(o, lat), [u, v] = openingOf(o); return s.past + v > here + a - ABUTMENT_M && s.past + u < here + b + ABUTMENT_M ? [s.h - (o.kind === 'water' ? WATER_DEPTH_M : 0)] : [] }))
   const lowest = Math.min(low, ...under)
