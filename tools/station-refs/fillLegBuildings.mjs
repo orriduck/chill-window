@@ -37,6 +37,7 @@ const kmFrom = Number(arg('km-from'))
 const kmTo = Number(arg('km-to'))
 const sideLimit = Number(arg('side-m', '580'))
 const kitName = arg('kit')
+const centerlinePath = arg('centerline')
 const dryRun = process.argv.includes('--dry-run')
 
 if (!legName || !fromStation || !bldPath || !Number.isFinite(kmFrom) || !Number.isFinite(kmTo)) {
@@ -139,10 +140,21 @@ const mPerLon = 111195 * Math.cos(refLat * Math.PI / 180)
 const toEN = (lat, lon) => [lon * mPerLon, lat * mPerLat]
 
 const cl = []
-for (let m = startM; m <= endM; m += 10) {
-  const ll = latLonOf(w, leg, leg.fromS + m, 0)
-  const [ex, ny] = toEN(ll.lat, ll.lon)
-  cl.push({ m, ex, ny, bearing: ll.bearing })
+if (centerlinePath) {
+  const rawCl = JSON.parse(readFileSync(centerlinePath, 'utf8'))
+  for (let i = 0; i < rawCl.length; i++) {
+    const a = rawCl[Math.max(0, i - 1)], b = rawCl[Math.min(rawCl.length - 1, i + 1)]
+    const [ex, ny] = toEN(rawCl[i].lat, rawCl[i].lon)
+    const [ax, ay] = toEN(a.lat, a.lon), [bx, by] = toEN(b.lat, b.lon)
+    cl.push({ m: rawCl[i].past, ex, ny, bearing: Math.atan2(bx - ax, by - ay) })
+  }
+  console.log(`[cl] loaded exact surveyed/OSM centerline: ${cl.length} pts [${cl[0].m.toFixed(0)}..${cl[cl.length - 1].m.toFixed(0)}]`)
+} else {
+  for (let m = startM; m <= endM; m += 10) {
+    const ll = latLonOf(w, leg, leg.fromS + m, 0)
+    const [ex, ny] = toEN(ll.lat, ll.lon)
+    cl.push({ m, ex, ny, bearing: ll.bearing })
+  }
 }
 function project(ex, ny) {
   let best = 0, bestD = Infinity
