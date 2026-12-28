@@ -1,0 +1,187 @@
+# 共用照片的桌面车窗审图
+
+这是 `area-design` 第 4–5 轮的离线台账，不另起验收体系。先大站，再所有开放站、20×5 km 区间和特殊线路。
+采图者只采一次，Finder、Ref、Verifier 分批读同一套原图。全程不改游戏、资产或菜单，不启动 worker、定时任务或 GPU。
+静态审图完成不等于站点验收通过；保留 [CHECKS](areas/CHECKS.md#before-you-trust-a-picture)、[VERIFY](stations/VERIFY.md) 和 [landscape-acceptance](../../.agents/skills/landscape-acceptance/SKILL.md) 的原有门槛。
+
+## 文件与状态
+
+工具：`node tools/art-audit/cli.mjs --help`。只用 Node 26 内置模块；离线导入、分派、编辑 JSON 标注和汇总不需要 `npm ci`、浏览器或网络。
+代码与测试分别在 `tools/art-audit/`、`src/__tests__/tools/artAudit.test.ts`。
+
+| 文件 | 含义 / 写入者 |
+| --- | --- |
+| `inventory.json`、`sample-plan.json` | 采图计划。全长 Git SHA、开放站、邻接线、窗口、支线、站锚和路径里程；采图者提供，只读 |
+| `records.jsonl`、原图 | 真实提交帧、资源状态、HUD、相机、图片 SHA256；采图者提供，只读 |
+| `plan.json` | 所有计划点的稳定身份、别名及大站/站点/区间/特殊线路包；协调者生成一次 |
+| `captures.json` | 可用图片、拒收原因、异常、原记录、失效清单；与 `plan.json` 的内容哈希绑定 |
+| `tasks/<人>-<包>-<角色>.json` | 分派说明；协调者分配；不启动进程或发消息 |
+| `reviews/<人>-<包>-<角色>.json` | 每人独占一个文件，按原图哈希记录目检和发现；各人编辑自己的文件 |
+| `corrections.json` | 独立补正说明，保留记录值、图中读值与证据哈希；不改原图/原记录 |
+| `report.md`、`report.json` | 覆盖、定位、异常、同因发现及缺口；本地生成，不提交 |
+
+“采到”必须过版本/资源/帧/图片校验；“已审”还须 `visuallyInspected: true`、日期、摘要；“待复核”包括未齐角色、疑似问题和补拍；“已判定”须三个不同人的 Finder、Ref、Verifier，且 Verifier 写 `decided`。
+这些是覆盖状态，不是 `PASS`。P0/P1 不能因已判定而消失。JSON 是审阅者的具名声明；工具不能证明人真的看了图。
+
+## 复用与分派
+
+以下 `INPUT` 和 `WORK` 是使用者选择的目录，不把本机路径写进仓库。原图和记录可直接放在一份只读共享目录，各人只交回自己的 review JSON。
+
+```sh
+# 复用已有采图计划（优先；--priority-plan 可选，兼容带 priorityStation 的样本数组）
+node tools/art-audit/cli.mjs plan --inventory "$INPUT/inventory.json" --samples "$INPUT/sample-plan.json" --priority-plan "$INPUT/priority-large-stations.json" --out "$WORK/plan.json"
+# 同一冻结版本可重复 --records 合并多个采集批次，图片根目录相同
+node tools/art-audit/cli.mjs import --plan "$WORK/plan.json" --records "$INPUT/network/records.jsonl" --images "$INPUT/network" --out "$WORK/captures.json"
+# 看 plan.json 的 packages，先 priority 0；不需要所有人重新采图
+node tools/art-audit/cli.mjs assign --plan "$WORK/plan.json" --package station:zurich-hb --role finder --reviewer alice --out "$WORK/tasks/alice-zurich-finder.json"
+node tools/art-audit/cli.mjs template --plan "$WORK/plan.json" --captures "$WORK/captures.json" --task "$WORK/tasks/alice-zurich-finder.json" --out "$WORK/reviews/alice-zurich-finder.json"
+# 在本地编辑器填写自己的 review，打开 entries[].file 指向的原图；同理分给 bob/ref 和 carol/verifier
+node tools/art-audit/cli.mjs report --plan "$WORK/plan.json" --captures "$WORK/captures.json" --images "$INPUT/network" --reviews "$WORK/reviews" --out "$WORK/report.md" --json "$WORK/report.json" --check
+```
+
+所有 CLI 输出都以独占新建方式写入，存在就失败；重跑换新输出名。`reviews/` 只放 review JSON，勿放 task、plan 或 report。
+`report` 返回 0 表示成功生成；加 `--check` 后，缺口/未判定返回 2，错误输入返回 1。报告很长时查 JSON 的 `packages` / `gaps`；不能把“生成成功”解释为“覆盖完整”。
+
+没有历史计划时，可执行 `node tools/art-audit/cli.mjs plan --out "$WORK/plan.json"`。
+它直接复用 [planSegments.mjs](../../tools/station-refs/planSegments.mjs) 的开放线、20 km、±2.5 km、邻区重叠和尾段规则，生成每 5 km、端点及站前后密集点的双向采样草案。
+草案明确报告缺失测量线与支线，不声称覆盖 Boston/Portland 折返。补齐结构物、地标、转向节点与特殊线路的真实 inventory/sample-plan 后再冻结计划。
+默认优先枢纽表为 Penn、Chicago、Boston、Zürich、Denver、Innsbruck、Salzburg；inventory 的 `tier: hub` 和 `priorityStation` 可扩充，优先级是排班选择，不是客流统计。
+支线按 `inventory.sections` 的显式行车站序连接命名端点，不读取地理数组下标或 branch.next；同 anchor 子段的 Σ(maxD−minD) 包含换端里程。用 anchorDistanceM 和总长减锚距取两端 5 km（边界舍入六位小数），绝不把 branch.d 或全局 s 当站距。支线原窗口的 branch.d 转为 maxD−d 的 pathOffsetM，保留原界限；新输入可声明 coordinate: pathOffsetM。断开的站序报告端点缺口，换端节点留在专项区间，不混进站点半径。
+
+闭站不创建站点包。每个开放站有包，即使没有照片也显示缺口；所有输入窗口/支线也有包。区间用 `segment:<window id>`，特殊线用 `special:<branch id>`（若已有特殊窗口则沿用 `segment:<window id>`）。
+
+## 导入已有独立审阅
+
+已有 `reviewed.csv` + `findings.jsonl` 不必重填或重新采图：
+
+```sh
+node tools/art-audit/cli.mjs adopt --plan "$WORK/plan.json" --captures "$WORK/captures.json" --reviewed "$REVIEW/reviewed.csv" --findings "$REVIEW/findings.jsonl" --role finder --reviewer tour-west --out "$WORK/reviews/tour-west.json"
+# 第二组传 --role ref --reviewer structure-east，输出不同文件；角色由协调者明确指定，不凭“独立”二字升格成 Verifier
+node tools/art-audit/cli.mjs adopt-corrections --captures "$WORK/captures.json" --input "$INPUT/hud-corrections/corrections.json" --checked-at ISO_DATE --reviewer hud-rereader --out "$WORK/corrections.json"
+```
+
+CSV 支持引号、逗号和多行。`sha256/imageSha256`、`method/inspection`、`photoHUD/actualHud`、归一化框对象 `{x,y,w,h}` 与数组都能映射。
+外来类别/数值置信度、角色、原发现 ID 和目检层次保留在 `external`；未知类别保守映射 `other`，数值置信度保留原值并标低置信度；外来 P3 映射到本仓库最低 P2，原级别保留在 external.severity；不臆造同因关系。
+外来发现一律待复核；缩图目检记为已看声明，不当成全尺寸细节/HUD验收。CSV 缺日期时使用同批 finding 的 reviewedAt，并记录日期来源。
+报告单列已看侧 ID 的并集与跨人重叠数，和有效证据/已判定分开。交叉框的类别、严重度或结论不一致会单列冲突，不选有利结论。
+旧 HUD 补正适配保留来源摘要：记录旧但原图正确可补正，原图本身旧保留 `hud-pixels-stale`。任何 OCR 输出在没有来源的实际目检声明时不能算核实。
+
+## 采图合同：桌面真实 WINDOW
+
+已有资料优先。此工具只导入和验证，不采图；缺图交回原采图者，不在审阅过程中争用 GPU。
+若另获授权补拍，按 [DEBUG](../DEBUG.md#passenger-inspection-debug1-or-shiftaltd) 的现有入口操作：
+
+1. 冻结构建 SHA、源码树、工作区差异哈希、pack index 哈希、日期/天气/灯光、桌面 viewport/DPR。切版本、重烘焙或换资源后开新批次。sourceState 只比较 revision/tree/workingDiffSha256/packIndexSha256 四个内容字段；captureRunId 作为帧序号的命名空间和溯源保留，不算内容变化。不得在正在采集的工作树里切分支/烘焙。
+2. 选择真实 `WINDOW` 座位，记录车厢/座号/眼位/眼高/FOV。用现有 **Hide cabin** 仅隐藏内景，保留 HUD、站锚、地景、灯光、阴影、LOD 和后处理；不切高空/自由相机，不用隐藏 `train` 场景组代替。
+3. 同机位拍左右两侧，以真实行进方向定义侧别。存计划 heading 和实际 heading、局部轨道切线、相机方向、相机的 railS；站锚/路径里程与 HUD 的 To/At 是不同坐标。折返须保存分支 ID、stage、d、back，不能用主环 s 替代。
+4. 等候 `legReady`、无加载 chunk、所有相关 kit `ready` 且 `reveal >= .99`、towns 无 pending/jobs/revealing、frame kit 无 pending。后续失败必须记为缺口，不能拿简模/空白作通过证据。
+5. 侧转后确认**真正提交给渲染器**的相机 frame/serial 比定位、资源就绪及上一侧更新；提交方向与目标水平夹角吻合，左右侧与实际轨道切线/heading 相符。rAF 次数、设置 yaw 成功、延时结束都不是提交帧证明。截图帧不得早于提交帧。**转向后还须在同一乘客眼位让原生 RenderFoundation/WorldStreamer/BladeGrass 等依赖视线的系统正常更新，再跨 RAF 提交并截图**；只调用 renderer.render 会留下上一侧的地被，提交相机方向正确也不能证明地被已更新。Allston 的四对相机更新对照曾暴露此取证负例，不能把它直接判成游戏地被缺失。此要求不新增 GPU 任务或生产逻辑；旧资料未说明更新顺序时保留该取证限制。
+6. 原图不裁剪，不抹 HUD。读图复核 HUD 与记录；双侧同机位读数不一致先标取证异常。每张图存相对路径、完整 SHA256、原始 bytes、提交帧、座位与可见 HUD。采集器提供本工具导入的 JSONL 记录形状（下面字段表）。
+7. 去掉旧输出干扰；同 SHA 若对应不同实际眼位/方向则拒收；同停靠姿态跨相邻行程共享原图则保留两个计划 ID，只计一份独立画面。同一实际眼位/方向的重复站姿单列；停靠归一方向可以使 out/return 两个计划落到同一画面，绝不声称因此有两种实际方向。
+
+站点包沿用既有 dep/arr 2-min 检查范围，并纳入两侧 5 km 静态上下文；这些静态照片**不能证明连续两分钟**、资源渐显、FPS 或移动无闪现。
+移动 `INTERIOR`/`WINDOW`、鸟瞰/道路近景、三种光线、地标 ±1 km、Finder full-leg strict 继续按 [CHECKS](areas/CHECKS.md#before-you-trust-a-picture) 执行。
+
+导入的采集记录沿用已有 `records.jsonl`，每行一个 sample 和它的 frames：
+
+| 位置 | 必需字段 |
+| --- | --- |
+| 记录 | `revision`（40 位 SHA）、`sourceState`（revision/tree/workingDiffSha256/packIndexSha256）、`qualified: true`、`errors: []`、`sample`、`located.frame` |
+| `sample` | `id/kind/leg/to/metres/heading`；可有 `pathOffsetM/anchorStation/anchorDistanceM/windowIds`；支线可用 `back` 标记沿程任务和 inventory 的 anchor/sections；局部 branch.direction 不能冒充主环 heading，缺少显式计划 heading 时保留 null，实际 heading 仍须记录 |
+| `settled` | `frame/backend: WebGPU/legReady/chunksLoading/kits/towns`，状态须满足上面的资源条件 |
+| `frames[]` | `file/sha256/side/frame/submitted`（frame/serial/camera/direction）、`wanted/tangent`、`profile`（cameraMode/fadeActive）、`visual.cameraMode`、`cabinOff`、`kitState`、`seatLabel/eyeAboveRail/fov/carRailS/heading/readout` |
+
+`plan.json` 用内容哈希绑定 task 和 captures，修订计划后旧 review 不再适用。图片路径必须在指定根目录内，含逃逸 symlink 的路径拒收。
+哈希可证明原图未变，不能证明采集器声明属实；只有 JSON 和没有原图不算可用证据。
+
+## 换包后只复用确有证据未受影响的图
+
+默认混用不同 pack index 会拒收，不能改原记录来绕过。若同一 revision/tree/workingDiff 下有**完整逐文件字节核验**，可先按指纹分别导入，再显式汇总：
+
+```sh
+AUDIT_OLD_SHA=$(node -e 'console.log(JSON.parse(require("node:fs").readFileSync(process.argv[1])).oldIndexSHA256)' "$INPUT/cache/comparison-frozen.json")
+AUDIT_NEW_SHA=$(node -e 'console.log(JSON.parse(require("node:fs").readFileSync(process.argv[1])).newIndexSHA256)' "$INPUT/cache/comparison-frozen.json")
+node tools/art-audit/cli.mjs import --plan "$WORK/plan.json" --records "$INPUT/network/records.jsonl" --images "$INPUT/network" --pack-index "$AUDIT_OLD_SHA" --out "$WORK/old-captures.json"
+node tools/art-audit/cli.mjs import --plan "$WORK/plan.json" --records "$INPUT/network/records.jsonl" --images "$INPUT/network" --pack-index "$AUDIT_NEW_SHA" --out "$WORK/new-captures.json"
+node tools/art-audit/cli.mjs merge --plan "$WORK/plan.json" --captures "$WORK/old-captures.json" --captures "$WORK/new-captures.json" --index-proof "$INPUT/cache/comparison-frozen.json" --byte-proof "$INPUT/cache/comparison-frozen-bytes.json" --out "$WORK/combined.json"
+# report 的 --captures 换为 combined.json；task/原图哈希不变的 review 可以沿用
+```
+
+这条简易桥接只接受两个明确 index、相同代码内容指纹、完整文件数/有效索引、两份一致且无重复的差异表，目前只处理 scene 文件变化。
+index-proof 记录 revision、oldIndexSHA256/newIndexSHA256、filesCompared、changed（id/kind/old/new 哈希前缀）；byte-proof 记录同 revision、filesPerVersion、totalBytesRead、invalidIndexEntries、actualDifferences（id/k/完整 oldSHA256/newSHA256）。
+证明文件是测量者的可追溯声明；本工具校验其一致性并保存完整证明及内容哈希，不冒充重新测量了所有资源。证明不足、代码变了、其他资源类型改变或第三种来源，必须分别报告，不能桥接。
+旧图只有明确记录了 `settled.kits` 的活动 scene 使用集合，且集合不含变化的站点时才可复用；空集合代表当时无活动站点 kit，不是“未知”。集合缺失/无效、使用受影响 scene 的旧图仍列缺口。新图如覆盖受影响旧图，须按新原图哈希重新目检；其他图不要求重拍或重审。
+
+真实小样的逐字节证据比较 359 个文件，仅 New Haven、Providence 两个 scene 有变化；旧批次的活动 kits 为 Zürich、New York、Boston、Chicago 或空，因此这批旧图可以在该证据范围内复用。原来不同 captureRunId 的帧仍留各自命名空间。汇总不解除旧 HUD、方向待核和未目检缺口，也不把静态审图升格为全线验收。
+
+## 目检、标注与判据
+
+每张图看四象限和边缘。entry 保留模板的 sampleId/side/file/imageSha256，填写 `visuallyInspected`、ISO `checkedAt`、`summary`，以及 `status: reviewed | needs-recheck | decided`。没有发现也须写摘要，不能留空模板算完成。
+每个发现放在 `findings`：
+
+```json
+{
+  "id": "bridge-edge-1", "category": "physical-conflict", "severity": "P1", "confidence": "medium",
+  "causeKey": "bridge-wall-level", "object": "mapped-object-or-local-landmark-id",
+  "box": [0.12, 0.35, 0.24, 0.18],
+  "impact": "车窗下方疑似桥墙挡路", "recommendation": "查邻帧与独立高程来源后再改",
+  "evidence": "原图左下的墙脚遮住路面；目前只能证明投影重叠",
+  "verdict": "needs-recheck", "crossChecks": []
+}
+```
+
+框是原图归一化 `[x,y,width,height]`，左上原点，各值 0–1，宽高为正且不能超图。报告自动带回站锚/里程、HUD、实际方向、角色、原图、哈希、框、影响和建议。
+独立审阅者已有平面输出时，把 sampleId/side/原图哈希对应到模板 entry，其角色放在 task，其类别/框等放在 findings；禁止重新编号后丢掉原始 sampleId。
+
+| 类别 | 何时能写；何时只能待复核 |
+| --- | --- |
+| `physical-conflict` | 轨/车/路/水/结构实际相交、悬空或断开。单图二维重叠只能疑似；须邻帧/另一侧及独立地图/高程/实拍核验，不能仅凭投影确定物理碰撞 |
+| `projection-illusion` | 视线/曲线/高差导致的假重叠。与物理冲突分开记录，侧图或邻帧解除遮挡后才可排除 |
+| `tourist-richness` | 有真实参照支持的城市/旅游视野缺少层次、可读公共空间或活动线索；列出缺少的真实对象、近中远层次及骑乘可见范围。自然空地/荒野不能因为空而扣分，也不能凭空加摆设 |
+| `landmark-recognition` | 有定位和侧别支持的地标缺失/比例或轮廓不可辨。列参照对象、应该出现的区域与遮挡；站牌/地标本来不可见或资料不足时保留缺口，不作缺失判决 |
+| `detail` | 近 150 m 可见的立面/平台/边缘缺细节、重复塑料感、材质拉伸或尺度错误；框出可见面积与重复类型。远景不按近景标准扣分 |
+| `resource` / `other` | 资源缺失、取证异常或未归类问题；注明影响，不能静默豁免 |
+
+严重度沿用 [faults.mjs](../../tools/station-refs/lib/faults.mjs)：P0 挡车/轨道等关键冲突；P1 乘客不费力就看见的错；P2 局部细节。主观丰富度通常先 P2，不能把“喜欢/不喜欢”写成 P0。
+置信度 high=多视角与独立来源一致；medium=图中明显但原因或参照不齐；low=遮挡、旧帧、侧别/资源不确定。置信度不降低严重度。
+
+同因去重前，Ref 至少看 ±1 km 近邻或同点另一侧，用 `crossChecks` 记录 `{sampleId, side, imageSha256, note}`。
+工具只对同线/同种路线、不同原图、有效证据、±1 km 的 cross-check 生效；匹配 `category/object/causeKey` 才合并，未经核验的猜测各自保留。
+跨 20 km 窗口边界的相同对象仍可合并；绝不仅凭“同类”合并整条线。相反结论必须先消歧，不能挑一份有利结果。
+Verifier 最后写 `confirmed` 或 `dismissed`，引用交叉图与第二来源，独立角色没齐或没有 cross-check 时报告仍是待复核。已确认的故障交回原 Finder→Ref→Fixer→Verifier 流程，不能由本台账宣布已修。
+
+## 异常补正与失效重拍
+
+同点左右 HUD 不一致（包括文字读数滞后一帧）不能擅改原图、丢一侧或拿另一侧代替。
+补正者实际看原图后，可提供以下数组并在 `report` 加 `--corrections "$WORK/corrections.json"`：
+
+```json
+[{
+  "sampleId": "original-sample-id", "side": "left", "imageSha256": "full-original-image-sha256",
+  "anomaly": "hud-disagreement", "recorded": "To Boston · 2.969 km", "observed": "To Boston · 2.919 km",
+  "expected": "To Boston · 2.919 km", "pixelStatus": "correct",
+  "visuallyVerified": true, "reviewer": "alice", "checkedAt": "2026-12-28T18:00:00Z",
+  "note": "原图 HUD 逐字复读；motion.s 一致，记录 readout 落后一帧；保留原记录供复查"
+}]
+```
+
+每张受影响图分别说明；原记录仍在报告里。`pixelStatus: correct` 且 observed 与 expected 一致才能补正记录；`pixelStatus: stale` 表示照片 HUD 本身旧，必须补拍，不接受文字解释替代。`planned-direction-normalized` 用 `recorded` 填计划方向的字符串、`observed` 写实际方向和停靠归一说明。它解释取证口径，不把真实 -1 改成计划 +1。
+主线归一停靠的方向缺口单列；支线 back/stage 与主环 ±1 分开，不虚构转向。报告分别给出计划 ID 侧数、去掉窗口别名后的点侧数、独立图片数、独立眼位方向数，以及重复站姿；包之间重叠不能相加。
+
+版本/源码/pack 不符、缺单侧、旧提交帧、方向未提交、图片重复或哈希变化、资源未就绪必须补拍。
+手工失效：`node tools/art-audit/cli.mjs invalidate --captures "$WORK/captures.json" --sample ID --side left --reason pack-rebuilt --out "$WORK/retake.json"`。
+把 retake.json 交给 report 时会列为缺口。新图重导入新 captures，再对新哈希目检；旧 review 不继承。
+修正计划开新 plan，修正图片/资源开新 captures；重导入加 `--previous "$WORK/retake.json"` 继承失效标记；相同旧图仍阻塞，新哈希才解除该图的重拍要求。协调者必须带上未解决的清单，不能借开新账洗掉问题。
+
+## 小样验证与边界
+
+```sh
+npm ci
+npx vitest run src/__tests__/tools/artAudit.test.ts
+# 无历史输入的干净环境规划；不启动 GPU
+node tools/art-audit/cli.mjs plan --out /tmp/cw-desktop-plan.json
+```
+
+测试使用明确的合成文件验证账本，不把测试字节叫成真实照片。覆盖端点舍入、跨窗口别名、缺单侧、旧帧/转侧、资源、重复/改图、版本、独立角色、未目检、框和 CLI 的反例。
+真实图演示在工作目录生成 task→template→人工原图目检→finding→report；原图、标注及报告不入库，结果与未完成范围在 PR/聊天报告。
+本工具不提供自动视觉判断、无引用的美术评分、连续视频/FPS/LoAF 证明、云端多人锁或网络分派；这些不由静态图片台账推断。

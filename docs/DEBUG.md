@@ -16,6 +16,8 @@ viewpoint profile, world, LOD, controls, lights and shadow casters stay unchange
 mode off restores the cabin. The flag is never saved. The distance cell updates at 4 Hz outside
 React, without subscribing the route map to motion. Both controls also work in a local production build.
 
+For shared desktop photographs and offline review, use the [WINDOW review workflow](landscape/DESKTOP_REVIEW.md). It records the passenger eye, HUD, station anchor and actual submitted frame without adding runtime controls.
+
 ## Local agent controls (`?debugControls=1`)
 
 Start the Vite dev server on loopback. Open `http://127.0.0.1:5173/?debugControls=1&mute=1`

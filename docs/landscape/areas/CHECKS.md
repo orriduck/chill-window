@@ -2,6 +2,8 @@
 
 How to look, how to find suspicious places and how to check them: the commands of rounds 3 to 5 of [`area-design`](../../../.agents/skills/area-design/SKILL.md). Each check comes from a fault that the reviewer saw, or that the worker saw late. A check that passed before the last bake proves nothing: at Innsbruck a later `kit` run opened the horizon again.
 
+Shared desktop WINDOW photographs can be assigned and reviewed offline through the [desktop review ledger](../DESKTOP_REVIEW.md). It preserves planned/actual directions, HUD anomalies and missing sides; it does not replace the checks below.
+
 ## Which checks
 
 | Check | When | Reason |
