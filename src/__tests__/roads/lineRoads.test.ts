@@ -236,13 +236,19 @@ it('carries both Rhine bridge walkways and the full width of the portal feet abo
   })
   const deck = new Mesh(geometry.accToGeometry(acc), new MeshBasicMaterial())
   const ray = new Raycaster(new Vector3(), new Vector3(0, -1, 0))
-  // The square feet reach 445 mm below rail top. A downward ray must hit the floor before that.
+  // The square feet reach 445 mm below rail top. A downward ray must hit the outer walkways before that.
   for (const z of [-31, -1, 29]) for (const offset of [2.4, 2.62, 3.08, 3.7, 4.35]) {
     for (const x of [-offset, TRACK2_M + offset]) {
       ray.ray.origin.set(x, 0, z)
       const hit = ray.intersectObject(deck)[0]
       expect(hit?.distance ?? Infinity, `floor at ${x}, ${z}`).toBeLessThanOrEqual(0.445)
     }
+  }
+  // Between the walkways the concrete bed must stay below the ballast foot (-0.55 m) so it never clips sleepers/ballast.
+  for (const z of [-31, -1, 29]) for (const x of [0, TRACK2_M / 2, TRACK2_M]) {
+    ray.ray.origin.set(x, 0, z)
+    const hit = ray.intersectObject(deck)[0]
+    expect(hit?.distance ?? Infinity, `track bed at ${x}, ${z}`).toBeGreaterThanOrEqual(0.6)
   }
   deck.geometry.dispose()
   deck.material.dispose()
