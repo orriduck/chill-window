@@ -49,15 +49,16 @@ const VOICES: Record<TrainModelId, Voice> = {
 const LIBERTY = [370, 660, 370], LOW = [370], HIGH = [660]
 
 // Graham-White 373 demo, first eight strikes, cross-checked against
-// Amtrak 2159 at BWI. See docs/TRACTION_AUDIO.md for FFT and decay fits.
+// Amtrak 2159 at BWI. Match the early balance of the MBTA arrival at
+// North Leominster after the exterior filter. See docs/TRACTION_AUDIO.md.
 // [Hz, relative level, seconds to lose 20 dB]. Shorten the recorded room
 // tails. Add quiet hum, tierce and quint from Taylor bronze ratios.
 const BELL_SEC = 0.689
 const BELL = [
   [389, 0.09, 0.68], [778, 0.33, 0.62], [920, 0.08, 0.29], [1171, 0.07, 0.19],
-  [1274, 0.16, 0.14], [1388, 0.18, 0.13], [1547, 0.85, 0.51], [1727, 1, 0.46],
-  [2391, 0.07, 0.16], [2802, 0.16, 0.21], [2844, 0.71, 0.28],
-  [4050, 0.1, 0.12], [4118, 0.43, 0.18], [5485, 0.08, 0.08]
+  [1274, 0.16, 0.14], [1388, 0.18, 0.13], [1547, 0.445, 0.51], [1727, 1, 0.46],
+  [2391, 0.07, 0.16], [2802, 0.16, 0.21], [2844, 0.487, 0.28],
+  [4050, 0.1, 0.12], [4118, 0.322, 0.18], [5485, 0.08, 0.08]
 ]
 
 function clapperNoise(ctx: BaseAudioContext): AudioBuffer {
@@ -162,9 +163,10 @@ export class StationSignals {
       osc.detune.value = cents
       const env = this.ctx.createGain()
       const peak = weight * 0.003
-      const end = t + 0.002 + 3 * fall
+      const attack = t + (hz >= 4000 ? 0.004 : 0.002)
+      const end = attack + 3 * fall
       env.gain.setValueAtTime(0, t)
-      env.gain.linearRampToValueAtTime(peak, t + 0.002)
+      env.gain.linearRampToValueAtTime(peak, attack)
       env.gain.exponentialRampToValueAtTime(peak * 0.001, end)
       osc.connect(env).connect(pan)
       osc.start(t)

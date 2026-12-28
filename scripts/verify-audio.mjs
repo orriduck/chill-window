@@ -232,6 +232,11 @@ async function measure([train, cameraMode, source]) {
     const modes = [778, 1547, 1727, 2844, 4118]
     levels.early = modes.map(hz => bin(hz, 0.04))
     levels.lossDb = modes.map((hz, i) => +(levels.early[i] - bin(hz, 0.44)).toFixed(1))
+    // North Leominster approach, median level relative to the 1727 Hz mode.
+    const relative = levels.early.slice(1).map(db => db - levels.early[2])
+    if (![-7.15, 0, -8.22, -14.8].every((target, i) => Math.abs(relative[i] - target) < 2)) {
+      throw Error('Bell balance outside the MBTA reference range ' + JSON.stringify(relative))
+    }
     const [prime, nominal, clang, upper, high] = levels.lossDb
     if (!(levels.early.every(x => x > -98) && prime > 7 && prime < 20 &&
       nominal > prime && clang > prime && upper > clang + 6 && high > upper + 8)) {

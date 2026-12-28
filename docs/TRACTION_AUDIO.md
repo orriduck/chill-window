@@ -29,6 +29,21 @@ The mode names describe synthesis roles. The three quiet additions use the propo
 
 Cross-check with [Acela 2159 at BWI](https://archive.org/details/youtube-Mw_gwUt97jo), excluding the first train. The 1740–1810 Hz envelope peaks every 660 ms on average from 66.00 to 72.60 s. Paired peaks move from 1802/2970 Hz at 65.45 s to 1797/2962 at 67.30 and 1774/2953 at 69.95. That upward shift from the bench sample and shorter interval are consistent with approach Doppler. Whole-mix 400 ms RMS was −39.3 dBFS at 59 s (background), −13.5 at 61 (horn) and −27.6 at 69 (approach). The narrow bell band alone reached −29.1 at 69.30 s. Distance, bandwidth and gain differ. The game uses a separate distant mix. No specific bell installation on either power car was established.
 
+### MBTA arrival cross-check and balance
+
+[North Leominster outbound arrival](https://commons.wikimedia.org/wiki/File:Outbound_train_arriving_at_North_Leominster_station.webm), [240p source](https://upload.wikimedia.org/wikipedia/commons/transcoded/4/46/Outbound_train_arriving_at_North_Leominster_station.webm/Outbound_train_arriving_at_North_Leominster_station.webm.240p.vp9.webm), decoded at 24 kHz mono. The 4.14–4.40 kHz band (third-order Butterworth applied forward and backward) shows eleven regular strikes before the train passes. Comparing 12 ms on either side of an onset gives a median rise of 14.8 dB. At 43.285 s the filtered 1 ms RMS rises from −57.1 to −40.1 dBFS in 5 ms. Filtering and microphone distance blur the mechanical contact.
+
+Onsets in seconds were 42.625, 43.285, 43.944, 44.600, 45.271, 45.920, 46.580, 47.241, 47.905, 48.569 and 49.233. Mean spacing 660.8 ms. Multiplying each interval by the observed strong-mode frequency over 1727 gives a mean **689.15 ms** after approximate Doppler correction. A 200 ms Hann FFT at each onset (1 Hz bins, 5 Hz resolution) gives these four peaks. The normalized column scales each set to its second peak at 1727 Hz. Relative levels are the median within-strike differences. Decay uses median peak levels in ±32 Hz bands with 80 ms Hann windows and 40 ms hops. Reflections and train noise make the later high-frequency readings uneven.
+
+| At 42.625 s | At 49.233 s | Normalized median Hz | Relative dB | Fall over 400 ms (dB) |
+|---:|---:|---:|---:|---:|
+| 1620 | 1598 | 1546.5 | −7.15 | 6.3 |
+| 1810 | 1785 | 1727.0 | 0 | 15.1 |
+| 2979 | 2939 | 2843.6 | −8.22 | 16.8 |
+| 4315 | 4255 | 4116.5 | −14.80 | 11.5 |
+
+The normalized frequencies agree with the bench modes. The game matches the early exterior balance to this approach and keeps shorter tails on the upper modes. [Lawrence](https://commons.wikimedia.org/wiki/File:Inbound_train_arriving_at_Lawrence_station.webm) at 52.81/53.50/54.18/54.87 s has a descending 1723/1716/1708/1690 Hz line. [Malden Center](https://commons.wikimedia.org/wiki/File:Outbound_train_arriving_at_Malden_Center_station_(1).webm) has a different pattern near 3140 Hz around 21–30 s. The chosen example does not establish identical equipment across MBTA.
+
 ## What the train recordings establish
 
 These are frequency readings against **clip time**. None supplied a synchronized speed trace with an identifiable inverter line. Pass-by recordings combine rolling sound, auxiliaries, propulsion, reflections and Doppler. The Hz versus km/h table below describes the **model**, with estimated changeovers for every train. No OEM switching map or reliably isolated onboard PA intervals were found. PA cues remain unchanged.
