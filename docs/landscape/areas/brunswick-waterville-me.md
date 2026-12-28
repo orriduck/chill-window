@@ -40,11 +40,31 @@ Departing Brunswick across **US 1** (`1.33 km`), the line crosses the **Androsco
   - **55.4 KB meshopt / 9.7 KB gz**, `3,590 tris`, `12 draw calls`, `23 sockets`, `0 embedded images`.
   - **12/12 materials bound** in `StationBuilder.ts` (`0` unmapped materials); passes `npm run check:station-heroes` (`0` intruding triangles, flush furniture, plinth `-2.4 m`).
   - Amtrak Downeaster signage (`src/stations/stationSignage.ts` + `StationDwellCraft.ts` Downeaster dwell profile).
-- **Dedicated Leg landmarks** (`src/generated/lines/brunswick-waterville-me/landmarks/*.glb`, `tools/asset-studio/blender/landmarks/brunswick_waterville_me_landmarks.py`):
-  1. `androscoggin-river-brunswick-bridge.glb` — **31.7 KB** (`pastM: 1759`, 280 m steel truss & plate-girder crossing over Androscoggin River).
-  2. `augusta-kennebec-rail-bridge.glb` — **38.9 KB** (`pastM: 54241`, 404 m multi-span steel truss & plate-girder bridge over Kennebec River at Augusta).
-  3. `sebasticook-river-winslow-bridge.glb` — **15.3 KB** (`pastM: 82205`, 84 m steel girder span over Sebasticook River at Winslow).
-  4. `ticonic-kennebec-waterville-bridge.glb` — **26.1 KB** (`pastM: 83425`, 196 m steel truss bridge over Kennebec River into Waterville).
+- **Dedicated Leg landmarks & 2K UASTC KTX2 PBR library** (`src/generated/lines/brunswick-waterville-me/landmarks/`, `tools/asset-studio/blender/landmarks/brunswick_waterville_me_landmarks.py`, `tools/asset-studio/build-brunswick-waterville-textures.py`):
+  - **14 sculpted Blender 5.3 + Meshopt GLBs** (`462.7 KB raw / 126.8 KB gz`, `0` embedded images, metric box-projected UVs):
+    1. `cabot-mill-brunswick.glb` (`pastM: 1520`, `lateralM: 48`, Cabot Mill brick textile complex)
+    2. `androscoggin-river-brunswick-bridge.glb` (`pastM: 1759`, 280 m steel truss & plate-girder crossing)
+    3. `bowdoinham-cathance-wharf.glb` (`pastM: 12780`, `lateralM: -36`, Cathance River timber freight shed & granite wharf)
+    4. `rural-maine-barn-farmstead.glb` (`pastM: 28400`, `lateralM: 46`, connected New England red barn, clapboard farmhouse & silo)
+    5. `gardiner-cobbossee-paper-mill.glb` (`pastM: 43380`, `lateralM: -46`, Gardiner "Paper City" brick mill & tapered smokestack)
+    6. `hallowell-granite-wharf-block.glb` (`pastM: 49650`, `lateralM: -38`, Hallowell dressed-granite commercial row)
+    7. `edwards-mill-augusta.glb` (`pastM: 53820`, `lateralM: -52`, Edwards Manufacturing brick cotton mill & twin stair towers)
+    8. `augusta-kennebec-rail-bridge.glb` (`pastM: 54241`, 404 m multi-span steel truss & girder bridge over Kennebec River)
+    9. `kennebec-arsenal-augusta.glb` (`pastM: 54680`, `lateralM: 54`, 1828 NHL Kennebec Arsenal Hallowell granite storehouse)
+    10. `sebasticook-river-winslow-bridge.glb` (`pastM: 82205`, 84 m riveted through plate-girder bridge)
+    11. `winslow-paper-mill-complex.glb` (`pastM: 82460`, `lateralM: 52`, Winslow paper mill complex & twin smokestacks)
+    12. `ticonic-kennebec-waterville-bridge.glb` (`pastM: 83425`, 196 m multi-span steel truss bridge into Waterville)
+    13. `two-cent-footbridge-waterville.glb` (`pastM: 83680`, `lateralM: -54`, 1901 Two Cent wire-cable suspension footbridge tribute)
+    14. `maine-central-freight-house-waterville.glb` (`pastM: 84050`, `lateralM: -38`, Waterville MEC brick freight house, cobblestone apron & water tank)
+  - **13 Midcoast & Kennebec Valley `2048×2048` UASTC KTX2 PBR material families (`39` maps, `53.52 MiB` raw, `0` corrupt headers)**: `kennebec_mill_brick`, `hallowell_granite_ashlar`, `maine_bridge_steel`, `new_england_clapboard`, `red_barn_siding`, `kennebec_slate_roof`, `mill_timber_plank`, `standing_seam_copper_tin`, `kennebec_granite_bluff`, `cobblestone_yard_apron`, `kennebec_weathered_concrete`, `maine_fieldstone_wall`, `railroad_creosote_timber`.
+  - Total `landmarks/` payload: **`53.97 MiB`** across `53` files (`45.0%` of the `120 MiB` leg cap; strictly lazy-loaded per leg via Vite `?url` imports, `0` bytes added to Shared boot or Initial JS).
+- **Real-world historical & visual references**:
+  - Cabot Mill / Fort Andross, Brunswick: <https://en.wikipedia.org/wiki/Fort_Andross>
+  - Kennebec Arsenal (NHL), Augusta: <https://en.wikipedia.org/wiki/Kennebec_Arsenal>
+  - Two Cent Bridge (1901), Waterville–Winslow: <https://en.wikipedia.org/wiki/Two_Cent_Bridge> · <https://historicbridges.org/>
+  - Waterville–Winslow (Ticonic) Railroad Bridge: <https://historicbridges.org/>
+  - Pejepscot History Center (Brunswick/Topsham mills): <https://pejepscothistorical.org/>
+  - Waterville Historical Society (railroad arrival 1849): <https://www.watervillehistoricalsociety.org/>
 
 ## E. Pass-1 Gate (`verifyPass1.mjs --strict` & `runLeg.mjs`)
 
