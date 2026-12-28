@@ -1035,9 +1035,17 @@ export function prepareRoadTileLayout(
         const d = Math.hypot(x - (cs.ax + dx * t), z - (cs.az + dz * t))
         if (d < cs.halfM + 2.2) return false
       }
+      for (const cs of overSegs) {
+        const dx = cs.bx - cs.ax, dz = cs.bz - cs.az, len2 = dx * dx + dz * dz
+        const t = len2 > 1e-6 ? Math.max(0, Math.min(1, ((x - cs.ax) * dx + (z - cs.az) * dz) / len2)) : 0
+        const d = Math.hypot(x - (cs.ax + dx * t), z - (cs.az + dz * t))
+        if (d < cs.halfM + 2.2) {
+          const csY = cs.yA + (cs.yB - cs.yA) * t
+          if (deckY - csY > 2.0) return false
+        }
+      }
       for (const inf of infos) {
         if (inf.road === road) continue
-        if (road !== null && bridges.has(inf.road) && bridges.get(inf.road)!.fillM === undefined) continue
         const reach = inf.road.halfM + 2.0
         if (x < inf.minX - reach || x > inf.maxX + reach || z < inf.minZ - reach || z > inf.maxZ + reach) continue
         const cp = closestPointOnPolyline(inf.pts, inf.dists, x, z)
