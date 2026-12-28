@@ -10,6 +10,9 @@ const elevated = [
 ]
 
 export function southStation(card, shift) {
+  // The OSM card is centred in Chinatown. Follow the curb into the terminal frame.
+  for (const lot of card.parking ?? []) lot.local = lot.local.map(ring => ring.map(shift))
+  for (const walk of card.footways ?? []) walk.local = walk.local.map(shift)
   const pending = elevated.map(row => row.join(','))
   card.roads = card.roads.filter(r => {
     if (r.tunnel || !['motorway_link', 'service'].includes(r.cls)) return true
