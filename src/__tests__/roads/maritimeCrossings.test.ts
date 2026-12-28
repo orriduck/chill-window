@@ -39,6 +39,22 @@ it('carries Pierce Hill and Wallingford roads across the rail gap between their 
   }
 })
 
+it('keeps Water Street and the bend in Whitcomb Lane connected across both tracks', () => {
+  const roads = decodeCrossings(CROSSINGS)
+  for (const [m, left, right] of [[28847, -39, 39], [71600, -55, 23]]) {
+    const crossing = roads.find(c => c.kind === 'level' && Math.abs(c.points[c.mid].past - m) < 1)
+    expect(crossing, `missing crossing at ${m} m`).toBeDefined()
+    const { points, mid } = crossing!
+    expect(points[0].lat).toBeLessThanOrEqual(left)
+    expect(points.at(-1)!.lat).toBeGreaterThanOrEqual(right)
+    expect(points[mid].h).toBe(0)
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1], b = points[i]
+      expect(Math.abs(a.h - b.h)).toBeLessThanOrEqual(0.1 * (b.run - a.run) + 0.1)
+    }
+  }
+})
+
 it('joins both Main Street approaches across the double track leaving Jackman', () => {
   const road = decodeCrossings(JACKMAN).find(c => c.kind === 'level' && Math.abs(c.points[c.mid].past - 452) < 2)
   expect(road?.cls).toBe(1)

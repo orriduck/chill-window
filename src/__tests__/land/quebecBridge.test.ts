@@ -18,3 +18,12 @@ it('keeps the St Lawrence level under the Québec Bridge and along both sides of
     expect(deck - water).toBeCloseTo(47.8, 0)
   }
 }, 30_000)
+
+it('keeps both waterfront approaches to Boulevard Champlain out of the St Lawrence', async () => {
+  await loadScapes()
+  const start = getGlobalStationById('saint-georges-qc').stationDistanceM
+  for (const [past, right] of [[95_406, -104], [95_401, 112]]) {
+    const shore = riverSpot(start + past, right)
+    expect(shore?.out ?? Infinity).toBeGreaterThan(0)
+  }
+})

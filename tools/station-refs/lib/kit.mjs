@@ -639,6 +639,137 @@ export function keepAdded(kit, before) {
   return kit
 }
 
+// Long Pond, OSM relation 5646786. The arrival eases out of the survey
+// onto the station tangent. Register the shore to that same bend. Each
+// pair is (along, left) in metres, first from the Waterville UTM 19N
+// profile in the Jackman stop frame, then from WorldSpline in that frame.
+// Simplified to 3 m translation error at 50 m samples from 6.75 to 11 km.
+const longPond = [
+  [-6557, 1030, -6563, 1030],
+  [-6742, 1104, -6750, 1102],
+  [-6871, 1181, -6890, 1156],
+  [-7340, 1553, -7450, 1371],
+  [-7422, 1609, -7544, 1407],
+  [-7514, 1646, -7637, 1443],
+  [-7662, 1673, -7777, 1496],
+  [-7709, 1687, -7824, 1514],
+  [-7756, 1705, -7870, 1532],
+  [-7799, 1729, -7917, 1550],
+  [-7878, 1791, -8010, 1586],
+  [-8064, 1957, -8244, 1676],
+  [-8127, 2034, -8337, 1712],
+  [-8154, 2076, -8384, 1729],
+  [-8176, 2121, -8430, 1747],
+  [-8196, 2167, -8477, 1765],
+  [-8389, 2682, -8991, 1963],
+  [-8409, 2727, -9037, 1980],
+  [-8434, 2771, -9084, 1998],
+  [-8464, 2811, -9131, 2016],
+  [-8536, 2879, -9224, 2052],
+  [-8578, 2906, -9271, 2070],
+  [-8623, 2928, -9317, 2088],
+  [-8960, 3017, -9650, 2197],
+  [-9060, 3024, -9748, 2218],
+  [-9109, 3020, -9797, 2226],
+  [-9355, 2978, -10044, 2264],
+  [-9455, 2980, -10141, 2286],
+  [-9553, 2997, -10238, 2312],
+  [-9794, 3061, -10477, 2386],
+  [-9893, 3075, -10574, 2411]
+]
+
+// On the near bank use the same along-track and perpendicular distances
+// as the mapped lakeside houses. A translation alone carries the bank
+// through the cottages where the surveyed track turns south. Long Pond
+// is on the right of the arriving train all along this bend.
+function jackmanShore([along, left]) {
+  let distance = Infinity, bank
+  for (let i = 1; i < longPond.length; i++) {
+    const [a, b, x, y] = longPond[i - 1], [c, d, z, w] = longPond[i]
+    const da = c - a, db = d - b
+    const t = Math.min(1, Math.max(0, ((along - a) * da + (left - b) * db) / (da * da + db * db)))
+    const out = Math.hypot(along - a - t * da, left - b - t * db)
+    if (out >= distance) continue
+    distance = out
+    const dx = z - x, dy = w - y, scale = out / Math.hypot(dx, dy)
+    bank = [x + t * dx - scale * dy, y + t * dy + scale * dx]
+  }
+  // Outside the 400 m settlement belt the normals cross. Over the next
+  // 400 m blend back to translation along the rendered tangent (0.383:1)
+  // to keep the outer shore a simple polygon.
+  if (distance <= 400) return bank
+  const axis = (a, l) => -a + 0.383 * l
+  const u = axis(along, left)
+  let i = 1
+  while (i < longPond.length - 1 && axis(...longPond[i]) < u) i++
+  const [a, b, x, y] = longPond[i - 1], [c, d, z, w] = longPond[i]
+  const t = Math.min(1, Math.max(0, (u - axis(a, b)) / (axis(c, d) - axis(a, b))))
+  const outer = [along + (x - a) * (1 - t) + (z - c) * t, left + (y - b) * (1 - t) + (w - d) * t]
+  const blend = Math.min(1, (distance - 400) / 400)
+  return outer.map((v, k) => bank[k] + (v - bank[k]) * blend)
+}
+
+// Preserve the mapped bank in plan but sample its height at least once
+// per 6 m terrain row. A single 279 m chord at the rail crossing bridged
+// a dip and left daylight between the cut and the back of the bank.
+function jackmanBank(ring) {
+  return ring.flatMap(([a, l], i) => {
+    const [b, m] = ring[(i + 1) % ring.length]
+    const n = Math.ceil(Math.hypot(b - a, m - l) / 6)
+    return Array.from({ length: n }, (_, k) => [a + (b - a) * k / n, l + (m - l) * k / n])
+  })
+}
+
+// Woodland boundaries read from USGS Imagery Only in the stop frame.
+// Individual trees are estimates. Keep the station, mill and runway open.
+const jackmanWoods = [
+  [[355, -86], [349, -179], [486, -270], [417, -414], [181, -377], [110, -298], [201, -126]],
+  [[136, -75], [71, -227], [-26, -203], [-24, -61]],
+  [[-371, -58], [-376, -185], [-743, -132], [-825, -101], [-705, -45]],
+  [[-924, -69], [-1104, -188], [-1656, -102], [-1821, -179], [-1784, -51], [-1355, -46]],
+  [[45, 45], [-353, 41], [-353, 208], [-151, 198], [56, 142]],
+  [[-448, 48], [-964, 43], [-688, 364], [-513, 463]],
+  [[-1012, 33], [-1710, 25], [-1577, 356], [-731, 369]],
+  [[562, -501], [343, -539], [333, -428], [460, -350], [559, -417]],
+  [[728, -170], [530, -192], [504, -63], [644, -48], [739, -82]],
+  [[862, 237], [680, 112], [621, 136], [871, 461], [925, 372]],
+  [[644, 387], [469, 406], [501, 626], [798, 607]],
+  [[176, 463], [-92, 488], [-126, 585], [65, 599]]
+]
+
+function jackmanRimTrees(osm, kit) {
+  const trees = []
+  // Use the final footprints, including infill from the massing survey.
+  const polygon = (row, skip) => {
+    const ring = []
+    for (let i = skip; i < row.length; i += 2) ring.push([row[i] / 10, row[i + 1] / 10])
+    ring.push(ring[0])
+    return ring
+  }
+  const keepClear = [
+    ...kit.a.map(r => polygon(r, 5)), ...kit.b.map(r => polygon(r, 1)),
+    ...(kit.e ?? []).map(r => polygon(r, 1)), ...kit.water.map(r => polygon(r[0], 0))
+  ]
+  const streets = [...osm.roads, ...osm.rails].map(r => r.local)
+  const near = (a, l, line, radius) => line.some(([x, y], i) =>
+    i > 0 && segDist(a, l, ...line[i - 1], x, y) < radius)
+  let seed = 571
+  const random = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296)
+  for (const ring of jackmanWoods) {
+    const along = ring.map(p => p[0]), left = ring.map(p => p[1])
+    for (let x = Math.min(...along); x < Math.max(...along); x += 22) {
+      for (let y = Math.min(...left); y < Math.max(...left); y += 22) {
+        const a = x + 14 * random(), l = y + 14 * random()
+        if (Math.abs(l) < 26 || !pointInRing([a, l], ring)) continue
+        if (streets.some(line => near(a, l, line, 17))) continue
+        if (keepClear.some(r => pointInRing([a, l], r) || near(a, l, r, 10))) continue
+        trees.push(dm(a), dm(l))
+      }
+    }
+  }
+  return trees
+}
+
 export function writeKit(id, osmDir, outDir) {
   const osm = JSON.parse(readFileSync(join(osmDir, `${id}.json`), 'utf8'))
   if (id === 'quebec-city') {
@@ -685,7 +816,14 @@ export function writeKit(id, osmDir, outDir) {
   const palette = existsSync(pPath) ? JSON.parse(readFileSync(pPath, 'utf8')) : null
   const cPath = join(osmDir, `${id}.corridor.json.gz`)
   const corridor = existsSync(cPath) ? JSON.parse(gunzipSync(readFileSync(cPath)).toString('utf8')) : null
+  if (id === 'jackman-me') {
+    const pond = corridor?.water.find(w => w.id === 'relation/5646786')
+    if (pond) pond.local = pond.local.map(ring => ring.map(jackmanShore))
+    const channel = corridor?.water.find(w => w.id === 'relation/2223411')
+    if (channel) channel.local = channel.local.map(jackmanBank)
+  }
   const kit = districtIds.includes(id) ? buildDistrict(osm, massing, buildKit) : buildKit(osm, massing, streets, palette, corridor)
+  if (id === 'jackman-me') kit.rimTrees = jackmanRimTrees(osm, kit)
   if (osm.railsOsmTimestamp) kit.railUse = railUseOf(osm)
   const mouths = railMouthsOf(osm)
   if (mouths.length) kit.railMouths = mouths

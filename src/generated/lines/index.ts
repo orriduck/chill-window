@@ -446,7 +446,7 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     looks: [[0,"new_england"]],
     roads: () => import('./saint-georges-qc-quebec-city/roads').then((m) => m.ROADS),
     landmarks: () => import('./saint-georges-qc-quebec-city/landmarks').then((m) => m.LANDMARKS),
-    valleys: [{"midM":93894,"halfSpanM":190,"depthM":38,"sideM":114},{"midM":95021,"halfSpanM":473,"depthM":52,"sideM":80}]
+    valleys: [{"midM":93894,"halfSpanM":190,"depthM":38,"sideM":114},{"midM":95021,"halfSpanM":473,"depthM":52,"sideM":53}]
   },
   {
     id: 'sargans-innsbruck',

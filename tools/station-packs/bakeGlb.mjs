@@ -423,6 +423,10 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   if (lakeClamp) placer.waterLevel = (w) => {
     const rMin = Math.hypot(w.a0 > 0 ? w.a0 : w.a1 < 0 ? w.a1 : 0, w.l0 > 0 ? w.l0 : w.l1 < 0 ? w.l1 : 0)
     if (rMin < lakeClamp.rMin) return undefined
+    // OSM 2223411 crosses the Jackman approach at (1517, 2758) in the
+    // stop frame. Here the banks climb above the pond. Fit the narrow
+    // channel to those banks or the lake plane leaves a hole at the crossing.
+    if (id === 'jackman-me' && geomMod.ringContains(w.rings[0], 1517, 2758)) return undefined
     let low = Infinity
     for (let a = w.a0; a <= w.a1; a += SEA_PROBE_M * 2) for (let l = w.l0; l <= w.l1; l += SEA_PROBE_M * 2) {
       if (geomMod.ringContains(w.rings[0], a, l)) low = Math.min(low, placer.openGround(placer.fx * a + placer.lx * l, placer.fz * a + placer.lz * l).low)
@@ -435,10 +439,11 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     if (low > lakeClamp.thresh) return undefined
     return lakeClamp.keepLower ? Math.min(low + 0.02, lakeClamp.level) : lakeClamp.level
   }
-  // The Saint-Charles and Saint Lawrence polygons run across the cut.
-  // Keep each long sheet below the terminal instead of draping it on the bluffs.
+  // Both river polygons meet under the Saint-Charles truss. Their baked Y
+  // is the top of the quay, not sea level. Match the flat station apron
+  // (−0.40 m plus the 2 cm water lift). ShoreMap drops the water another 1.1 m.
   if (id === 'quebec-city') placer.waterLevel = w =>
-    Math.max(w.a1 - w.a0, w.l1 - w.l0) > 2_800 ? -5 : undefined
+    Math.max(w.a1 - w.a0, w.l1 - w.l0) > 2_800 ? -0.38 : undefined
   const ex = surrMod.stationExclusion(id, stopS)
   const below = beside ? viaductMod.openUnderViaduct(ex, beside) : ex
 
@@ -486,7 +491,17 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   const landless = (a) => a > ex.trackEndAlong && a < PAST_BUFFERS_M
   const classOf = geomMod.groundClasses(kit, (a) => landless(a) || (walk !== null && a > walk[0] - WALK_MARGIN_M && a < walk[1] + WALK_MARGIN_M))
   const flatFrom = streets.idx.length
-  drain(geomMod.buildTrackside(placer, below, streets, ROAD_MAX_DIST_M, water, classOf))
+  // At Gare du Palais the exact fold samples the return tangent. Joining
+  // that row to the incoming one crosses the paving triangles over the
+  // rails. Finish the last strip in the straight shed's incoming frame.
+  const yard = id === 'quebec-city' ? {
+    ...placer,
+    line(along) {
+      const row = placer.line(along)
+      return along === below.trackEndAlong ? { ...row, lx: placer.lx, lz: placer.lz } : row
+    }
+  } : placer
+  drain(geomMod.buildTrackside(yard, below, streets, ROAD_MAX_DIST_M, water, classOf))
   record('trackside ground', streets)
   drain(
     geomMod.buildGround(placer, below, streets, ROAD_MAX_DIST_M, water, classOf, {

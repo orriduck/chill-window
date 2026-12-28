@@ -91,6 +91,10 @@ def build(out):
     # Covered train shed and glazed spine leading into the station hall.
     for z in range(-168, 129, 12):
         for x in (-13.6, 6.6):
+            # In front of the concourse the columns stand outside the
+            # island. Carry their feet down to the yard, below rail level.
+            if z < 32:
+                box(base, x - 0.23, x + 0.23, -0.75, 0.96, z - 0.24, z + 0.24)
             box(iron, x - 0.15, x + 0.15, 0.96, 6.9, z - 0.16, z + 0.16)
             beam(iron, (x, 6.1, z), (x * 0.65 - 1.3, 6.95, z), 0.18, 0.22)
         box(iron, -14, 7, 6.8, 7.12, z - 0.17, z + 0.17)
@@ -387,7 +391,7 @@ def build(out):
     # to the pavement. Rue de la Gare-du-Palais crosses diagonally beyond it.
     box(base, -18, 24, -1.5, 0.88, 154.85, 159.6)
     box(stone, -18, 24, 0.88, 0.96, 155.23, 159.6)
-    box(base, -23, 26, -1.6, 0.008, 155.18, 168.8)
+    box(base, -23, 26, -1.6, 0.008, 155.18, 162.61)
     for s in (-1, 1):
         x0, x1 = (-18, -3.2) if s < 0 else (3.2, 24)
         for i in range(7):
@@ -398,34 +402,53 @@ def build(out):
             for z, y in [(159.6, 0.96), (161, 0.5), (162.6, 0.03)]:
                 box(steel, x - 0.04, x + 0.04, y, y + 0.94, z - 0.04, z + 0.04)
             beam(steel, (x, 1.9, 159.6), (x, 0.97, 162.78), 0.082, 0.082)
-    face(stone, (-3.2, 0.96, 159.6), (-3.2, 0.03, 168.8), (3.2, 0.03, 168.8), (3.2, 0.96, 159.6))
+    # The ramp has two solid cheeks above the paving. The stair flights
+    # meet those cheeks and the last riser lands on the same slab.
+    face(stone, (-3.2, 0.96, 159.6), (-3.2, 0.034, 168.8), (3.2, 0.034, 168.8), (3.2, 0.96, 159.6))
+    for x in (-3.2, 3.2):
+        cheek = [(x, 0.96, 159.6), (x, 0.034, 168.8), (x, -0.44, 168.8), (x, -0.44, 159.6)]
+        face(stone, *(cheek if x > 0 else reversed(cheek)))
     for x in (-3.2, 3.2):
         beam(stone, (x, 1.02, 159.6), (x, 0.09, 168.8), 0.13, 0.13)
         for z in (159.6, 162.6, 165.7, 168.8):
             y = 0.96 - (z - 159.6) * 0.93 / 9.2
             box(steel, x - 0.04, x + 0.04, y, y + 0.87, z - 0.04, z + 0.04)
         beam(steel, (x, 1.83, 159.6), (x, 0.9, 168.8), 0.08, 0.08)
-    for x in range(-23, 26):
-        if abs(x + 0.5) > 3:
-            for i in range(4):
-                z = 162.61 + i * 1.55
-                face(
-                    stone,
-                    (x + 0.018, 0.034, z),
-                    (x + 0.018, 0.034, z + 1.52),
-                    (x + 0.982, 0.034, z + 1.52),
-                    (x + 0.982, 0.034, z),
-                )
-    # Fan down to the angled kerb, leaving room for the mapped road.
-    for x in range(-23, 26):
-        a, b = 170.7 - 0.105 * x, 170.7 - 0.105 * (x + 1)
-        face(stone, (x, 0.034, 168.8), (x, -0.20, max(169, a)), (x + 1, -0.20, max(169, b)), (x + 1, 0.034, 168.8))
+    # The packed near-side edge runs from (-30.345, 174.311) through
+    # (-3.388, 171.455) in (left, along) metres. Follow it across the
+    # whole forecourt, including the narrow east end. The stone material
+    # provides the joints, so there are no open slots between paving rows.
+    def curb(x):
+        return 171.18 - 0.106 * x
+
+    def landing(x):
+        return min(168.8, curb(x) - 1.6)
+
+    def curb_y(x):
+        return -0.16 if abs(x) <= 3.2 else -0.075
+
+    edges = [-23, -4.2, -3.2, 3.2, 4.2, 7.35, 26]
+    for a, b in pairwise(edges):
+        left = (a, 0.034, landing(a))
+        right = (b, 0.034, landing(b))
+        if a >= 3.2 or b <= -3.2:
+            face(stone, (a, 0.034, 162.61), left, right, (b, 0.034, 162.61))
+        front_a = (a, curb_y(a), curb(a))
+        front_b = (b, curb_y(b), curb(b))
+        face(stone, left, front_a, front_b, right)
+        face(base, front_a, (a, -0.5, curb(a)), (b, -0.5, curb(b)), front_b)
+    for x in (edges[0], edges[-1]):
+        rim = [(x, 0.034, 162.61), (x, 0.034, landing(x)), (x, curb_y(x), curb(x))]
+        for a, b in pairwise(rim):
+            wall = [a, b, (x, -0.5, b[2]), (x, -0.5, a[2])]
+            face(base, *(wall if x > 0 else reversed(wall)))
     plaza = {bm: len(bm.verts) for bm in meshes.values()}
     for x in range(-21, 26, 3):
         if abs(x) < 4:
             continue
-        add_cylinder(steel, x, -0.36, 168.32, 0.125, 0.098, 1.04, segs=8)
-        add_cylinder(tactile, x, 0.47, 168.32, 0.127, 0.127, 0.103, segs=8)
+        z = landing(x) - 0.48
+        add_cylinder(steel, x, -0.36, z, 0.125, 0.098, 1.04, segs=8)
+        add_cylinder(tactile, x, 0.47, z, 0.127, 0.127, 0.103, segs=8)
     for x in (-19, -9, 9, 20):
         box(stone, x - 2.2, x + 2.2, -0.32, 0.37, 163.4, 164.9)
         box(base, x - 2.29, x + 2.29, 0.37, 0.49, 163.32, 164.98)

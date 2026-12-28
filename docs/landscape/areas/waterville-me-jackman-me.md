@@ -87,3 +87,17 @@ Both Main Street carriageways near km 3 stay on the underpass profile until the 
 The trunk crossing is limited to Commercial Street at km 28.899. At Mayfield Road the approach follows the bend onto the highway. The two highway surfaces still differ by about half a metre near km 66.197. On Coburn Avenue the three nearby crossings each stop before the next bend.
 
 The Pierce Hill and Wallingford road crossings use the adjoining relief. At km 90.229 the Main Street approaches use a 17% grade limit before quantisation. The approach ends before the US 201 junction so the side street and the highway share ground there.
+
+### Jackman line crossing approaches
+
+At Water Street in Skowhegan (28.847 km) the crossing follows the mapped carriageway as far as the split near Commercial Street. At Whitcomb Lane (71.600 km) it follows the bend back to the existing lane. Both use the OSM street trace and rail-relative terrain samples. A local grade ties the outer edge to the approaching road. These heights are estimates, not survey elevations. The mapped road and fork positions were cross-checked against [Esri World Imagery](https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) on 2026-12-27. No imagery is shipped.
+
+### Long Pond
+
+The final 15 km ease into Jackman’s station tangent. At 9 km before the stop the mapped track projects to (−8265, 2354) m in the stop frame. The running track is at (−8664, 1837) m. The original lake polygon therefore crossed the line and the houses beside it.
+
+The kit builder transfers [Long Pond](https://www.openstreetmap.org/relation/5646786) into the arrival frame. The control pairs in `tools/station-refs/lib/kit.mjs` use the UTM 19N Waterville profile at 50 m intervals and the corresponding WorldSpline positions relative to the stop. Both are expressed in metres along the stop tangent and to its left. The pairs retain translation changes greater than 3 m. The near bank follows the same normal distances and chainage as the lakeside cottages. Beyond 400 m the transformation blends into a translation by 800 m to avoid folds in the outer shore. The OSM source stays intact. The western shore and the settlement between the shore and the railway were checked against [USGS Imagery Only](https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/15/11706/10000) and [Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/15/11706/10000) on 2026-12-27.
+
+### Jackman woods
+
+The station survey has no individual tree points. The woodland envelopes follow [USGS Imagery Only](https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/15/11706/9990) at zoom 15, columns 9988–9991 and rows 11705–11707, inspected on 2026-12-27. They leave the runway, mill apron, depot and open lots clear. Individual trees within them are deterministic estimates in the stop frame, stored separately from mapped trees. The kit builder checks streets, rails, water and the final building footprints before placement.

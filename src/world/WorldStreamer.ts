@@ -68,6 +68,7 @@ import {
 } from './WorldSpline'
 import {
   GLOBAL_LOOP_LENGTH_M,
+  GLOBAL_STATIONS,
   DOUBLE_TRACK_CENTER_LAT_M,
   DOUBLE_TRACK_SPACING_M,
   getLegAtDistance,
@@ -139,7 +140,8 @@ import type { PortlandRoute } from './boston/portland/route'
 import type { Leg } from './boston/portland/track'
 import { LegDownload } from './legDownload'
 import { PortlandStationScenes } from './boston/portland/StationScenes'
-import { TERMINUS_CAR_COUNT, TERMINUS_CAR_PITCH_M as CARRIAGE_PITCH_M, isConsistReversedAtS, isTerminusReturnS } from './terminus'
+import { TERMINUS_CAR_COUNT, TERMINUS_CAR_PITCH_M as CARRIAGE_PITCH_M, isConsistReversedAtS, isTerminusReturnS, terminusFoldNear } from './terminus'
+import { isStationOpen } from './openStations'
 import type { Trackside } from './trackside'
 import { trainWindowSpillNode, uTrainCenter, uTrainForward, uTrainSpill, uTrainSpillShiftM } from './trainWindowSpill'
 import { buildBoxGirderBridge, createBoxGirderMaterial } from './regions/BoxGirderBridge'
@@ -2306,6 +2308,14 @@ export class WorldStreamer {
 
   /** The end of the ribbon beside the train: it stops at the switch while the train is on the shared track. */
   private ribbonEndS(centerChunk: number): number {
+    // At Gare du Palais there is no departing corridor past the buffers.
+    // Mirroring the remaining rows back over the apron reverses their
+    // winding and cancels the normals. Sample just inside the inbound
+    // tangent at the cusp, in step with UnifiedWorldSurface's cache.
+    const centerS = centerChunk * CHUNK_LENGTH_M
+    const fold = terminusFoldNear(centerS, (this.ring0Ahead + 1) * CHUNK_LENGTH_M)
+    if (fold && centerS <= fold.throatS && GLOBAL_STATIONS[fold.stationIndex1Based - 1].id === 'quebec-city' &&
+        !isStationOpen(fold.stationIndex1Based)) return fold.foldS - 0.001
     return this.arms.some((arm) => arm.leg === this.spline.portland?.leg && this.armShows(arm, centerChunk)) ? this.spline.portland!.forkS : Infinity
   }
 

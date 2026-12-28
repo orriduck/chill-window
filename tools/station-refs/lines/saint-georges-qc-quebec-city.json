@@ -28,17 +28,23 @@
   },
   "arrive": {"surveyM":116159, "fitM":[8000,108000], "easeOutM":8000},
   "scape": {"lazy":true,"fromM":250,"toM":115000,"box":[312730,5099023,379608,5198082],"stepM":100},
-  "valleys": [{"midM":93894,"halfSpanM":190,"depthM":38,"sideM":114},{"midM":95021,"halfSpanM":473,"depthM":52,"sideM":80}],
+  "valleys": [{"midM":93894,"halfSpanM":190,"depthM":38,"sideM":114},{"midM":95021,"halfSpanM":473,"depthM":52,"sideM":53}],
   "towns": {
     "fromM":1500,"toM":114659,"farLeftM":850,"farRightM":850,"buildingTags":true,"looks":[[0,"new_england"]],
     "riversFromM":1500,"riversToM":114659,
-    "rivers":{"Rivière Chaudière":110,"Rivière Famine":45,"Rivière Saint-Charles":65,"Rivière Etchemin":70,"Rivière Beaurivage":45,"Fleuve Saint-Laurent":860,"Saint-Laurent":860,"Rivière Bélair":18}
+    "rivers":{"Rivière Chaudière":110,"Rivière Famine":45,"Rivière Saint-Charles":65,"Rivière Etchemin":70,"Rivière Beaurivage":45,"Fleuve Saint-Laurent":720,"Saint-Laurent":720,"Rivière Bélair":18}
   },
   "crossings": {
     "source":"terrarium","groundCredit":"AWS Terrain Tiles, relative relief only",
     "over":[[1500,114659]],"under":[[1500,114659],[115762,115910]],
     "underM":{"street":4.8,"lane":4.2,"path":3.0,"water":3.5},
     "deckLimits":[[95784,95796,-38,30],[104745,104784,-26,42],[106845,106930,-45,52]],
+    "roadGrades": [
+      [10, 20, 95413, 114, -40, 95417, 156, -32],
+      [12, 28, 95807, 203, -7, 95789, 139, -0.1, 95779, 104, 2.9, 95775, 80, 4.7],
+      [9, 21, 104725, 24, 0.1, 104777, 24, 0.2, 104831, 24, 0.3],
+      [12, 28, 106834, 48, 0.8, 106901, 57, 0.9, 106948, 65, 0.8]
+    ],
     "gradedLevelRanges":[[1500,3516,0.06]],
     "inferredLevelRanges":[[1500,39999]],"subways":[],"gradeSeparatedRoadsOnly":true,"mappedRiverBridges":true,"trimLevelBridges":true,"trackSpacingM":4.2
   },
