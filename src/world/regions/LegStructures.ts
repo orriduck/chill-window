@@ -1,4 +1,4 @@
-import type { GlobalLegSpec } from '../GlobalRailNetwork'
+import { getLegAtDistance, type GlobalLegSpec } from '../GlobalRailNetwork'
 import { crossingAt, crossingsOf, openingOf } from '../crossings'
 import { TERMINUS_BUFFER_AHEAD_M } from '../terminus'
 import { departureTunnelFactor } from '../railProfile'
@@ -55,6 +55,20 @@ export function legStructures(leg: GlobalLegSpec): LegStructure[] {
     return { kind: 'tunnel', startM, endM }
   })
   return [...bridges, ...great, ...tunnels].sort((a, b) => a.startM - b.startM)
+}
+
+/** Whether route distance `s` lies on a surveyed great bridge (main span or either stone-arch approach). */
+export function onGreatBridge(s: number): boolean {
+  const { leg, localS } = getLegAtDistance(s)
+  const l = surveyedLeg(leg)
+  const bridges = l?.line.greatBridges
+  if (!l || !bridges?.length) return false
+  const base = baseOf(l)
+  for (const b of bridges) {
+    const mid = gamePast(l, b.midM) + base
+    if (localS >= mid - b.spanM / 2 - b.beforeM && localS <= mid + b.spanM / 2 + b.afterM) return true
+  }
+  return false
 }
 
 /** The mapped bridges of a surveyed leg without an opening: no street, path or water is mapped under them. */

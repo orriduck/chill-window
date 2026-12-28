@@ -879,6 +879,32 @@ export function clearOfTracks(s: number, lateralM: number): number | null {
   return null
 }
 
+/** Whether both legs of a standard double-track catenary portal (-2.85 m, +7.05 m right of Track 1) clear mapped yard tracks and a widened Track 2. */
+export function mastLegsClear(s: number, track2Lat?: number): boolean {
+  if (track2Lat !== undefined && track2Lat > 0 && Math.abs(track2Lat - 7.05) < BESIDE_CLEAR_M) return false
+  return clearOfTracks(s, -2.85) === -2.85 && clearOfTracks(s, 7.05) === 7.05
+}
+
+/** Spatial test returning true when world (wx, wz) lies within `clearM` of any mapped station-kit track segment. */
+export type StationKitTrackHit = (wx: number, wz: number, clearM: number) => boolean
+const kitTrackHits = new Map<string, StationKitTrackHit>()
+let kitTrackHitsVersion = 0
+
+export function setStationKitTracksFor(key: string, hit: StationKitTrackHit | null): void {
+  if (hit) kitTrackHits.set(key, hit)
+  else if (!kitTrackHits.delete(key)) return
+  kitTrackHitsVersion++
+}
+
+export function stationKitTracksVersion(): number {
+  return kitTrackHitsVersion
+}
+
+export function nearStationKitTrack(wx: number, wz: number, clearM = 2.1): boolean {
+  for (const hit of kitTrackHits.values()) if (hit(wx, wz, clearM)) return true
+  return false
+}
+
 const kitTreesMap = new Map<string, Float64Array>()
 let mergedKitTrees: Float64Array | null = null
 let mergedKitTreesDirty = false

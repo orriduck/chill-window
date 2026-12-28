@@ -127,6 +127,7 @@ import {
   stationKitPanorama,
   stationKitTerrainVersion,
   stationPacksIfReady,
+  mastLegsClear,
   underYardGantry,
   yardGantriesVersion
 } from './stations/stationKits'
@@ -2535,7 +2536,7 @@ export class WorldStreamer {
       if (mastCount >= MAX_MASTS) break
       if (Math.abs(ms - centerS) > CATENARY_NEAR_BAND_M || (this.outsideBostonRail(ms) || (this.spline.portland && !this.spline.portland.overhead(ms))) || isTerminusReturnS(ms)) continue
       const smp = this.spline.sampleLocal(ms)
-      if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08 || underYardGantry(ms) || !roomForMast(ms)) continue
+      if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08 || underYardGantry(ms) || !roomForMast(ms) || !mastLegsClear(ms, evaluateTrack2LateralOffset(ms))) continue
       if (smp.viaductFactor > 0.35 && (smp.bridgeVariant === 'steel-truss' || smp.bridgeVariant === 'cable-stayed')) continue
       pos.set(smp.pos.x, smp.pos.y - 0.3, smp.pos.z)
       fwdFlat.set(smp.tangent.x, 0, smp.tangent.z).normalize()
