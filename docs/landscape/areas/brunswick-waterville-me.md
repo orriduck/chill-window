@@ -70,7 +70,7 @@ Departing Brunswick across **US 1** (`1.33 km`), the line crosses the **Androsco
 
 - `node tools/station-refs/verifyPass1.mjs --station waterville-me --strict`: **PASS** (`0` failures, `0` warnings).
 - `node tools/station-refs/verifyPass1.mjs --leg brunswick-waterville-me --strict`: **0 failures** (`Pre-bake config` PASS, `Urban tunnel cover` PASS, `Terrain voids/grade` PASS `voidCells=0 cliffSpikes=0 maxGrade=9.7‰`, `Lazy line imports` PASS `0 static / 8 lazy`).
-- `node tools/station-refs/runLeg.mjs brunswick-waterville-me --jobs 1`: **`0` P0**, `21` detected P1 (`+ 14` needs-review cul-de-sacs/hillside mills), `89` P2 (`0` `thing-in-train`, `0` `land-over-rail`, `0` `street-in-water`, `0` `house-in-water`, `0` `house-in-air`, `0` `street-cut-by-line`, `0` `support-too-big`, `0` `carriageways-overlap`, `0` `bridge-as-bank` P0/P1).
+- `node tools/station-refs/runLeg.mjs brunswick-waterville-me --jobs 1 --base origin/main`: **`0` P0** (cleared Memorial Bridge `km 53.30` `119%` `street-too-steep` P0 via `continuousDecks: [2692, 43541, 48629, 50332, 53300, 56114, 56122, 80559]`), **`49` P1** (down from `52` — cleared both `highway-uneven` P1s and Hallowell `km 50.20` `117%` `street-too-steep` via `approachGrades` on `50332`), **`0` worsened**.
 
 ## F. Verification
 
