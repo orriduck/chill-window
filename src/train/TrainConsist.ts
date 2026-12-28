@@ -23,6 +23,7 @@ import {
   buildRearLocomotive,
   buildSleeperBerthCar,
   extractInstancedCoachExteriorPools,
+  raisesCollector,
   fitTgvNightDecks,
   tgvDeckShift,
   type BuiltCarriage,
@@ -44,7 +45,7 @@ import {
   resolveViewpointProfileId,
   type ViewpointProfile
 } from '../core/viewpointProfiles'
-import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
+import type { FleetModelId } from '../rolling-stock/TrainModelSpec'
 
 export const CAR_COUNT = TERMINUS_CAR_COUNT
 const BOGIES_M = [-BOGIE_OFFSET_Z, BOGIE_OFFSET_Z]
@@ -90,7 +91,7 @@ export interface ConsistMetrics {
   lod0CoachCount: number
   lodFarCoachCount: number
   activeCarIndex: number
-  modelId: TrainModelId
+  modelId: FleetModelId
   exteriorLodTier: ExteriorLodTier
 }
 
@@ -128,8 +129,9 @@ export interface ConsistVisualOptions {
 const MAX_INSTANCED_COACHES = COACH_COUNT
 // These cars have different glazing from the day saloon. Keep their own
 // shells mounted in exterior views even when the rider is sitting elsewhere.
-function hasNightShell(index: number, train: TrainModelId): boolean {
-  if (cabinLayout(train) === 'duplex') return false
+function hasNightShell(index: number, train: FleetModelId): boolean {
+  const layout = cabinLayout(train)
+  if (layout === 'duplex' || layout === 'sunrise' || layout === 'longitudinal') return false
   return index === SELECTABLE_CAR_INDICES.deluxe ||
     index === SELECTABLE_CAR_INDICES.sleeper || index === SELECTABLE_CAR_INDICES.couchette
 }
@@ -176,6 +178,8 @@ export class TrainConsist {
   private readonly instancedExteriorGroup = new THREE.Group()
   private instancedCommonParts: InstancedCoachExteriorPart[] = []
   private readonly instancedCommonMeshes: THREE.InstancedMesh[] = []
+  private collectorParts: InstancedCoachExteriorPart[] = []
+  private readonly collectorMeshes: THREE.InstancedMesh[] = []
   private instancedParts: InstancedCoachExteriorPart[] = []
   private readonly instancedMeshes: THREE.InstancedMesh[] = []
   private lastInstancedCount = 0
@@ -357,7 +361,7 @@ export class TrainConsist {
 
     // Build GPU-Instanced Exterior Pools for all passenger coaches
     this.instancedExteriorGroup.name = 'InstancedPassengerCoaches'
-    for (const meshes of [this.instancedCommonMeshes, this.instancedMeshes]) {
+    for (const meshes of [this.instancedCommonMeshes, this.instancedMeshes, this.collectorMeshes]) {
       for (const mesh of meshes) {
         mesh.removeFromParent()
         mesh.dispose()
@@ -368,6 +372,7 @@ export class TrainConsist {
     const exteriorPools = extractInstancedCoachExteriorPools(this.stock, assets)
     this.instancedCommonParts = exteriorPools.common
     this.instancedParts = exteriorPools.lod0
+    this.collectorParts = exteriorPools.collectors
     // The cutaway coaches need the same dark glass backing as the instanced
     // day cars. Share the mesh data and hide the backing when looking out.
     const backing = exteriorPools.common.find(part => part.name === 'InstancedCoach_WarmInteriorLiner')
@@ -396,6 +401,7 @@ export class TrainConsist {
     }
     mountPool(this.instancedCommonParts, this.instancedCommonMeshes)
     mountPool(this.instancedParts, this.instancedMeshes)
+    mountPool(this.collectorParts, this.collectorMeshes)
   }
 
   public isUsingBlenderAssets(): boolean {
@@ -411,7 +417,7 @@ export class TrainConsist {
       carCount: CAR_COUNT,
       totalLengthM: Math.round(CONSIST_TOTAL_LENGTH_M * 100) / 100,
       instancedCoachCount: this.lastInstancedCount,
-      instancedPoolDrawCalls: this.instancedCommonMeshes.length + this.instancedMeshes.length,
+      instancedPoolDrawCalls: this.instancedCommonMeshes.length + this.instancedMeshes.length + this.collectorMeshes.length,
       lod0CoachCount: this.lastLod0Count,
       lodFarCoachCount: 0,
       activeCarIndex: this.lastActiveCarIndex,
@@ -682,6 +688,7 @@ export class TrainConsist {
 
     let totalInstancedLogical = 0
     let visibleCount = 0
+    let collectorCount = 0
     for (let i = 1; i <= CAR_COUNT - 2; i++) {
       if (isInteriorView ? i === activeCarIndex : hasNightShell(i, this.modelId)) continue
       totalInstancedLogical++
@@ -707,14 +714,18 @@ export class TrainConsist {
       const m = this.carMatrices[i]
       for (const mesh of this.instancedCommonMeshes) mesh.setMatrixAt(visibleCount, m)
       for (const mesh of this.instancedMeshes) mesh.setMatrixAt(visibleCount, m)
+      if (this.collectorMeshes.length && raisesCollector(i, CAR_COUNT)) {
+        for (const mesh of this.collectorMeshes) mesh.setMatrixAt(collectorCount, m)
+        collectorCount++
+      }
       visibleCount++
     }
     this.lastInstancedCount = totalInstancedLogical
     this.lastLod0Count = visibleCount
-    for (const pool of [this.instancedCommonMeshes, this.instancedMeshes]) {
+    for (const pool of [this.instancedCommonMeshes, this.instancedMeshes, this.collectorMeshes]) {
       for (const mesh of pool) {
-        mesh.count = visibleCount
-        mesh.visible = visibleCount > 0
+        mesh.count = pool === this.collectorMeshes ? collectorCount : visibleCount
+        mesh.visible = mesh.count > 0
         if (mesh.visible) mesh.instanceMatrix.needsUpdate = true
       }
     }
@@ -1156,7 +1167,7 @@ export class TrainConsist {
       if (car.cutawayNodes.windowRight) car.cutawayNodes.windowRight.visible = true
     }
     const m = this.carMatrices[2]
-    for (const pool of [this.instancedCommonMeshes, this.instancedMeshes]) {
+    for (const pool of [this.instancedCommonMeshes, this.instancedMeshes, this.collectorMeshes]) {
       for (const im of pool) {
         im.setMatrixAt(0, m)
         im.count = Math.max(1, im.count)
@@ -1168,7 +1179,7 @@ export class TrainConsist {
 
   private disposePools(): void {
     const disposedMats = new Set<THREE.Material>()
-    for (const parts of [this.instancedCommonParts, this.instancedParts]) {
+    for (const parts of [this.instancedCommonParts, this.instancedParts, this.collectorParts]) {
       for (const part of parts) {
         part.geometry.dispose()
         if (part.ownedMaterial && !disposedMats.has(part.material)) {

@@ -27,7 +27,8 @@ const ROOT = resolve(__dirname, '../..')
 const MODELS_DIR = resolve(ROOT, 'public/models')
 const BLENDER_DIR = resolve(__dirname, 'blender')
 
-const PLAYER_FLEET = ['giruno', 'cr400bf', 'e5', 'lyria', 'acela', 'cr220j', 'avelia', 'inoui']
+const SLEEPERS = ['jr285', 'crh2e']
+const PLAYER_FLEET = ['giruno', ...SLEEPERS, 'lyria', 'acela', 'cr220j', 'avelia', 'inoui']
 const TRAIN_FILES = [
   ...['lounge', 'sleeper', 'deluxe', 'cafe'].map(saloon => `train/coach-${saloon}.glb`),
   'train/compartment-wall.glb',
@@ -195,6 +196,18 @@ async function main() {
   if (!onlyArg || onlyArg === 'pbr') {
     buildPbrLibrary()
   }
+  if (onlyArg === 'sleepers') {
+    for (const script of ['train_fleet.py', 'build_fleet.py']) {
+      runBlenderScript(blenderBin, resolve(BLENDER_DIR, script), [MODELS_DIR, '--sleepers'])
+    }
+    for (const id of SLEEPERS) {
+      for (const file of [`train/${id}-power.glb`, `train/${id}-coach.glb`, `interior/${id}-bay.glb`]) {
+        fleetFiles.add(file)
+        toOptimizeRel.push(file)
+        verifyRel.push(file)
+      }
+    }
+  }
   if (!onlyArg || onlyArg === 'train') {
     runBlenderScript(blenderBin, resolve(BLENDER_DIR, 'build_train.py'), [MODELS_DIR])
     runBlenderScript(blenderBin, resolve(BLENDER_DIR, 'train_fleet.py'), [MODELS_DIR])
@@ -209,7 +222,8 @@ async function main() {
   if (!onlyArg || onlyArg === 'fleet') {
     runBlenderScript(blenderBin, resolve(BLENDER_DIR, 'build_fleet.py'), [MODELS_DIR])
     const fleet = [
-      ...PLAYER_FLEET.slice(1).flatMap(id => [`interior/seat-${id}.glb`, `interior/seat-${id}-standard.glb`, `interior/cafe-${id}.glb`]),
+      ...SLEEPERS.map(id => `interior/${id}-bay.glb`),
+      ...PLAYER_FLEET.slice(1).filter(id => !SLEEPERS.includes(id)).flatMap(id => [`interior/seat-${id}.glb`, `interior/seat-${id}-standard.glb`, `interior/cafe-${id}.glb`]),
       'interior/cr200j-wy.glb', 'interior/cr200j-we.glb', 'interior/sleeper-six.glb', 'interior/cabin-modules.glb',
       ...['quiet', 'family', 'second'].map(id => 'interior/seat-' + id + '.glb')
     ]

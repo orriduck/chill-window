@@ -2,7 +2,7 @@ export {
   type ExteriorLiveryPalette,
   type InteriorPaletteSpec,
   type RollingStockAssetPack,
-  type TrainModelId,
+  type FleetModelId as TrainModelId,
   type TrainModelSpec
 } from './TrainModelSpec'
 

@@ -1,4 +1,4 @@
-"""Cabs of the CR400BF, the E5, the first Acela and the TGV Lyria."""
+"""Cabs of the first Acela and the TGV Lyria."""
 
 import math
 
@@ -20,7 +20,6 @@ from train_body import (
     flush_pane,
     front_text,
     grab,
-    kai_lettering,
     lamp,
     lettering,
     nose_split,
@@ -30,151 +29,12 @@ from train_body import (
     panel_outline,
     pantograph,
     pchip,
-    railway_badge,
     roof_deck,
     skirt_joints,
     smooth,
     straight,
     wiper,
 )
-
-# ---------------------------------------------------------------- CR400BF
-
-
-BF_BAND = (1.80, 2.78)
-BF_STRIPES = ((1.70, 1.76), (1.52, 1.56))
-
-
-def cab_cr400bf(root, parts, mats):
-    body = Body("cr400bf")
-    skin = Skin(body, parts["hull"])
-    white, dark, gold = mats["ext_slate"], mats["ext_slate_dark"], mats["ext_swiss_red"]
-    glass, rubber = mats["driver_glass"], mats["ext_rubber"]
-    skin.hull([white], [], 96)
-    # The black mask runs from the badge over the windscreen to a rounded end on the roof.
-    edge = curve([(0.36, 1.53), (0.75, 1.68), (1.40, 1.86), (2.15, 2.10), (2.89, 2.32), (3.63, 2.56), (4.38, 2.82),
-                  (5.12, 3.08), (5.86, 3.33), (6.42, 3.51), (6.72, 3.63)], 0.14)
-    rim = skin.side(edge)
-    rim = skin.top(curve([(0.34, 0.20), (0.50, 0.36), (0.80, 0.56), (1.15, 0.78)], 0.12)) + rim[next(i for i, (u, _) in enumerate(edge) if u > 1.45):]
-    front = [(0.28, 0.0), (0.29, 0.07)]
-    back = [(6.84, rim[-1][1] * 0.55), (6.88, 0.0)]
-    mask = skin.mirrored(front + rim + back)
-    wide = skin.mirrored([(0.235, 0.0), (0.245, 0.10)] + [(u - 0.03 * (u < 0.6), a + 0.05) for u, a in rim] + [(6.93, rim[-1][1] * 0.6), (6.98, 0.0)])
-    skin.decal("mask_edge", wide, gold, 0.008)
-    skin.decal("mask", mask, dark, 0.017)
-    skin.decal("windscreen_seal", skin.mirrored(skin.top(curve([(1.28, 0.0), (1.33, 0.40), (1.58, 0.68), (2.2, 0.83), (3.1, 0.88), (3.9, 0.76), (4.25, 0.46), (4.34, 0.0)]))),
-               rubber, 0.026)
-    skin.decal("windscreen", skin.mirrored(skin.top(curve([(1.36, 0.0), (1.41, 0.38), (1.64, 0.62), (2.2, 0.77), (3.1, 0.82), (3.84, 0.70), (4.16, 0.42), (4.25, 0.0)]))),
-               glass, 0.036)
-    wiper(skin, 1.36, 0.05, 2.45, 0.42, rubber)
-    wiper(skin, 1.36, -0.05, 2.45, -0.42, rubber)
-    # Badge ring on the tip of the mask.
-    railway_badge(skin, 0.72, gold, 0.12)
-    nose_split(skin, 0.12, 0.34, rubber)
-    # White lamps low in the mask, a red strip along its edge behind them.
-    pocket = skin.side(curve([(1.62, 2.02), (2.15, 2.18), (2.62, 2.33), (2.74, 2.45), (2.45, 2.48), (2.02, 2.33), (1.68, 2.13)], 0.1, closed=True))
-    skin.decal("headlight_pocket", pocket, mats["ext_ivory"], 0.028, (1, -1))
-    for u, y, r in ((2.42, 2.36, 0.088), (2.12, 2.24, 0.070), (1.87, 2.14, 0.052)):
-        a = body.angle_at_height(u, y)
-        lamp(skin, u, a, r, mats["headlamp_lens" if r > 0.08 else "headlamp_white"], 0.040)
-    red = curve([(2.86, 2.40), (3.55, 2.61), (4.30, 2.86), (5.05, 3.12), (5.65, 3.33)], 0.12)
-    low = skin.side(red)
-    skin.decal("tail_strip", low + [(u, a - 0.040) for u, a in reversed(low)], mats["taillamp_red"], 0.030, (1, -1))
-    # Coupler cover.
-    hatch = skin.side(curve([(0.16, 1.50), (0.33, 1.36), (0.42, 1.10), (0.42, 0.86), (0.36, 0.70)], 0.08))
-    skin.line("hatch_joint", [(0.12, 0.0)] + hatch, rubber, 0.007, 0.006, (1, -1))
-    skin.line("nose_joint", skin.side(straight([(1.22, 1.72), (1.21, 1.30), (1.20, 0.80), (1.18, 0.45)], 0.08, False)), rubber, 0.007, 0.006, (1, -1))
-    # The gold flash and the quarter light inside it.
-    flash = [(1.62, 1.55), (2.12, 1.86), (2.72, 2.10), (3.60, 2.33), (4.35, 2.50), (4.98, 2.62), (4.62, 2.36), (4.25, 2.02),
-             (3.92, 1.76), (3.55, 1.62), (3.05, 1.56), (2.3, 1.55)]
-    skin.decal("flash", skin.side(straight(flash)), gold, 0.010, (1, -1))
-    pane = [(2.34, 1.83), (2.62, 2.02), (3.18, 2.19), (3.78, 2.30), (4.02, 2.28), (4.02, 2.10), (3.80, 1.84), (3.48, 1.68), (3.05, 1.63), (2.60, 1.68)]
-    skin.decal("quarter_frame", skin.side(curve(pane, 0.1, True)), rubber, 0.020, (1, -1))
-    inner = [(3.22 + (u - 3.22) * 0.80, 1.94 + (y - 1.94) * 0.76) for u, y in pane]
-    skin.decal("quarter_light", skin.side(curve(inner, 0.1, True)), glass, 0.030, (1, -1))
-    # Window band and the two gold lines, at the heights of the coaches behind.
-    low, high = BF_BAND
-    band = [(4.02, low), (4.42, 2.20), (4.78, 2.56), (5.02, 2.72), (5.30, high)]
-    skin.decal("window_band", skin.side(straight(band + [(REAR, high), (REAR, low)], 0.3)), dark, 0.010, (1, -1))
-    skin.decal("line", skin.side(straight([(4.0, BF_STRIPES[0][0]), (4.03, BF_STRIPES[0][1]), (REAR, BF_STRIPES[0][1]), (REAR, BF_STRIPES[0][0])], 0.3)),
-               gold, 0.010, (1, -1))
-    skin.decal("line", skin.side(straight([(1.75, 1.45), (4.6, BF_STRIPES[1][1]), (REAR, BF_STRIPES[1][1]), (REAR, BF_STRIPES[1][0]), (4.6, BF_STRIPES[1][0])], 0.3)),
-               gold, 0.010, (1, -1))
-    for side, wall in parts["walls"]:
-        for z in (3.62, 1.98, -2.2, -4.4, -6.6):
-            flush_pane(skin, side, z, 2.28, 1.22 if z > 0 else 1.46, 0.74, 0.13, mats["cab_night_glass"], rubber)
-        cab_door(skin, side, 0.42, 2.03, 0.84, 1.96, rubber, mats["cab_night_glass"], (0.42, 0.66, 0.38))
-        kai_lettering(body, wall, side, 3.12, -2.05, 0.36, 0.62, dark)
-        lettering(body, wall, "CR", side, 2.29, -8.12, 0.30, mats["ext_ivory"], 0.35, 0.012)
-        lettering(body, wall, "CR400BF", side, 1.33, 1.95, 0.17, dark, bold=0.004)
-        add_box("destination", (0.02, 0.16, 0.50), (side * (body.half_width(3.1) - 0.005), 3.10, -0.85), material=dark, parent=wall, bevel=0.01)
-        for z in (2.7, 0.9, -1.1, -3.0):
-            for i in range(7):
-                add_box("vent", (0.02, 0.24, 0.035), (side * (body.half_width(0.62) - 0.006), 0.62, z + i * 0.07), material=mats["ext_dark_steel"], parent=wall, bevel=0)
-        skirt_joints(body, wall, side, mats, (2.95, 1.2, -0.6, -2.4, -4.0), 1.04)
-    roof_deck(body, parts["roof"], mats, ((-0.6, 0.5), (-2.2, -0.9)), 1.3)
-    pantograph(parts["panto"], mats, -5.6, body.crown, mats["ext_dark_steel"])
-
-
-# ---------------------------------------------------------------- E5
-
-
-E5_BELT = (1.76, 1.87)
-
-
-def cab_e5(root, parts, mats):
-    body = Body("e5")
-    skin = Skin(body, parts["hull"])
-    green, white, pink = mats["ext_slate"], mats["ext_swiss_white"], mats["ext_swiss_red"]
-    glass, rubber = mats["driver_glass"], mats["ext_rubber"]
-    # Green over white. The white shoulder rises behind the bill, the pink line grows along its edge.
-    edge = [(0, 1.16), (1.2, 1.18), (2.3, 1.19), (2.9, 1.23), (3.4, 1.38), (4.0, 1.53), (5.0, 1.65), (6.5, 1.71), (8.5, 1.75), (10.4, E5_BELT[0])]
-    width = [(0, 0.008), (3.3, 0.010), (4.2, 0.05), (5.6, 0.10), (10.4, E5_BELT[1] - E5_BELT[0])]
-    skin.hull([green, pink, white], [lambda u, x: pchip(edge, u, 1) + pchip(width, u, 1), lambda u, x: pchip(edge, u, 1)], 96)
-    # Nose cover joint: an oval round the bill.
-    oval_ = [(1.18, 0.0), (1.14, 0.5), (1.02, 1.0), (0.86, 1.4), (0.80, 1.62), (0.86, 1.95), (1.02, 2.4), (1.12, 2.8), (1.14, math.pi)]
-    skin.line("nose_joint", curve(oval_, 0.06), rubber, 0.007, 0.006, (1, -1))
-    # Windscreen in the canopy, with the lamp bar behind its upper edge.
-    screen = [(4.36, 0.0), (4.38, 0.24), (4.50, 0.46), (4.80, 0.68), (5.25, 0.84), (5.80, 0.93), (6.20, 0.92), (6.36, 0.82), (6.28, 0.62), (6.10, 0.36), (6.03, 0.0)]
-    skin.decal("windscreen_seal", skin.mirrored(skin.top(curve(screen, 0.12))), rubber, 0.012)
-    skin.decal("windscreen", skin.mirrored(skin.top(curve([(5.26 + (u - 5.26) * 0.95, x * 0.95) for u, x in screen], 0.12))), glass, 0.022)
-    for x in (0.10, 0.27):
-        lamp(skin, 5.72, body.angle_at_width(5.72, x), 0.062, mats["headlamp_white"], 0.030)
-    lamp(skin, 5.86, body.angle_at_width(5.86, 0.52), 0.055, mats["taillamp_red"], 0.030, stretch=0.7)
-    wiper(skin, 4.42, 0.04, 5.15, 0.30, rubber)
-    wiper(skin, 4.42, -0.04, 5.15, -0.30, rubber)
-    # Snow plough lip under the bill.
-    lip = [(math.cos(i * math.pi / 14), max(0.0, math.sin(i * math.pi / 14)) ** 0.55) for i in range(15)]
-    add_loft("plough", [[(x * w, 0.56 - y * d, z) for x, y in lip] for z, w, d in
-                        ((8.02, 0.30, 0.02), (7.86, 0.62, 0.20), (7.55, 0.84, 0.33), (7.0, 1.02, 0.37), (6.2, 1.12, 0.37), (5.2, 1.18, 0.34))],
-             closed_ring=False, material=white, parent=parts["hull"])
-    add_box("plough_slot", (0.62, 0.17, 0.30), (0, 0.33, 7.66), material=mats["ext_dark_steel"], parent=parts["hull"], bevel=0.04)
-    for side, wall in parts["walls"]:
-        for z, w, h in ((-0.35, 0.50, 1.94), (-1.62, 0.78, 1.96)):
-            cab_door(skin, side, z, 2.02, w, h, rubber, mats["cab_night_glass"], (0.30, 0.56, 0.42))
-        for i in range(6):
-            flush_pane(skin, side, -2.75 - 1.1 * i, 2.32, 0.60, 0.64, 0.16, mats["cab_night_glass"], mats["ext_ivory"], 0.022)
-        grab(body, wall, side, 0.02, 1.35, 1.95, mats["ext_ivory"])
-        e5_mark(body, wall, side, 2.62, -7.95 if side > 0 else -7.95, mats)
-        for z in (-0.6, -2.4, -4.0):
-            for i in range(8):
-                add_box("vent", (0.02, 0.26, 0.03), (side * (body.half_width(0.60) - 0.006), 0.60, z + i * 0.065), material=mats["ext_dark_steel"], parent=wall, bevel=0)
-        skirt_joints(body, wall, side, mats, (1.4, -0.2, -2.0, -3.6, -4.4), 0.98)
-    roof_deck(body, parts["roof"], mats, ((-2.4, -1.2),), 1.2, "ext_slate")
-    pantograph(parts["panto"], mats, -5.6, body.crown, paint("#c5262e", "liv_collector", 0.4, 0.2), plates=mats["ext_ivory"])
-
-
-def e5_mark(body, parent, side, y, z, mats):
-    """The peregrine: a body with two swept wings."""
-    silver = mats["ext_ivory"]
-    shapes = [
-        [(-0.40, -0.06), (-0.05, 0.05), (0.30, 0.03), (0.44, -0.02), (0.26, -0.06), (-0.05, -0.05)],
-        [(-0.02, 0.04), (-0.30, 0.20), (-0.44, 0.34), (-0.12, 0.27), (0.18, 0.06)],
-        [(0.00, -0.05), (-0.20, -0.16), (-0.30, -0.30), (-0.02, -0.22), (0.16, -0.06)],
-    ]
-    for shape in shapes:
-        flat_side(body, parent, "peregrine", curve([(z + a, y + b) for a, b in shape], 0.08, True), side, silver)
-
 
 # ---------------------------------------------------------------- Acela
 

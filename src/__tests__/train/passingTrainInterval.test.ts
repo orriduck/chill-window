@@ -18,10 +18,11 @@ describe('oncoming train frequency', () => {
     const geometry = new BoxGeometry(1, 1, 1)
     const material = new MeshBasicMaterial()
     const parts = [{ geometry, material, receiveShadow: false }]
+    const exterior = { lead: parts, coach: parts, rear: parts, collectors: [] }
     let exteriorReady = true
     const system = new PassingTrainSystem({
-      get: () => ({ lead: parts, coach: parts, rear: parts }),
-      prepare: () => exteriorReady ? { lead: parts, coach: parts, rear: parts } : null
+      get: () => exterior,
+      prepare: () => exteriorReady ? exterior : null
     } as unknown as TrainExteriors)
     const spline = {
       heading: 1,

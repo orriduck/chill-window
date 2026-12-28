@@ -1,6 +1,6 @@
 import { DEFAULT_PLAYER_TRAIN_ID } from './playerFleet'
 import type { ModelKey } from '../core/Assets'
-import type { RollingStockAssetPack, TrainModelId, TrainModelSpec } from './TrainModelSpec'
+import type { RollingStockAssetPack, FleetModelId, TrainModelSpec } from './TrainModelSpec'
 
 /** The Giruno set, with the parts every type shares. */
 const SHARED_EXPRESS_ASSET_PACK: RollingStockAssetPack = {
@@ -15,7 +15,7 @@ const SHARED_EXPRESS_ASSET_PACK: RollingStockAssetPack = {
 }
 
 /** The five models that make a type its own. */
-function ownPack(id: 'cr220j' | 'avelia' | 'inoui' | 'cr400bf' | 'e5' | 'lyria' | 'acela'): RollingStockAssetPack {
+function ownPack(id: 'cr220j' | 'avelia' | 'inoui' | 'lyria' | 'acela'): RollingStockAssetPack {
   return {
     ...SHARED_EXPRESS_ASSET_PACK,
     locomotiveModel: `${id}-power`,
@@ -29,7 +29,7 @@ function ownPack(id: 'cr220j' | 'avelia' | 'inoui' | 'cr400bf' | 'e5' | 'lyria' 
 /** Every model that a train of this type needs (including train-specific sleeper cabins). */
 export function trainModelKeys(spec: TrainModelSpec): ModelKey[] {
   const keys = Object.values(spec.assetPack) as ModelKey[]
-  if (spec.id === 'cr220j-fuxing' || spec.id === 'cr400bf-fuxing') {
+  if (spec.id === 'cr220j-fuxing') {
     keys.push('cr200j-wy', 'cr200j-we')
   }
   return [...new Set(keys)]
@@ -41,15 +41,15 @@ export { DEFAULT_PLAYER_TRAIN_ID }
  * Layer 2 Composable Rolling Stock Registry:
  * 8 national rolling-stock specifications grounded in real photography:
  *   1. `sbb-giruno-rabe501` (Player Flagship — SBB / ÖBB Transcontinental Express)
- *   2. `cr400bf-fuxing`     (China Railway — CR400BF Fuxing Hao "Golden Phoenix")
- *   3. `e5-shinkansen`      (JR Hokkaido / JR East — Series E5 Hayabusa)
+ *   2. `crh2e-longitudinal`     (China Railway — CRH2E longitudinal sleeper)
+ *   3. `jr285-sunrise`      (JR West / JR Central — Series 285 Sunrise Express)
  *   4. `tgv-lyria`          (SNCF / SBB — TGV Lyria Euroduplex)
  *   5. `amtrak-acela`       (Amtrak — Northeast Corridor Acela Express)
  *   6. `cr220j-fuxing`      (China Railway — CR220J power-concentrated Fuxing, blue livery)
  *   7. `amtrak-avelia-liberty` (Amtrak — NextGen Acela, Alstom Avelia Liberty)
  *   8. `sncf-tgv-m`         (SNCF — TGV M, Alstom Avelia Horizon double-deck)
  */
-export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>> = {
+export const TRAIN_MODEL_REGISTRY: Readonly<Record<FleetModelId, TrainModelSpec>> = {
   'sbb-giruno-rabe501': {
     id: 'sbb-giruno-rabe501',
     displayName: 'SBB Giruno RABe 501',
@@ -74,55 +74,40 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
     assetPack: SHARED_EXPRESS_ASSET_PACK
   },
 
-  'cr400bf-fuxing': {
-    id: 'cr400bf-fuxing',
-    displayName: 'CR400BF Fuxing Hao',
+  'crh2e-longitudinal': {
+    id: 'crh2e-longitudinal',
+    displayName: 'CRH2E · 纵向卧铺动车组',
     operator: 'China Railway',
     country: 'China',
     carCount: 16,
     exteriorLivery: {
-      bodyHex: '#f3f3f0',
-      accentStripeHex: '#b98a3a',
-      windowBandHex: '#17191d',
-      roofHex: '#d4d0c7',
-      bodyMetalness: 0
+      bodyHex: '#f3f5f7', accentStripeHex: '#185389', windowBandHex: '#19212b',
+      roofHex: '#b8bdc3', bodyMetalness: .12
     },
     interiorPalette: {
-      wallHex: '#f0ece4',
-      upholsteryHex: '#633d28',
-      headrestAccentHex: '#ebe7df',
-      floorHex: '#3c3e44',
-      trimMetalHex: '#c9b898',
-      woodVeneer: true
+      wallHex: '#eeeae3', upholsteryHex: '#263e6c', headrestAccentHex: '#cdb587',
+      floorHex: '#35363d', trimMetalHex: '#919295'
     },
     articulatedJacobs: false,
-    assetPack: ownPack('cr400bf')
+    assetPack: { locomotiveModel: 'crh2e-power', saloonModel: 'crh2e-coach', bayModel: 'crh2e-bay' }
   },
 
-  'e5-shinkansen': {
-    id: 'e5-shinkansen',
-    displayName: 'JR Series E5 Shinkansen',
-    operator: 'JR Hokkaido / JR East',
+  'jr285-sunrise': {
+    id: 'jr285-sunrise',
+    displayName: 'JR 285 Series Sunrise Express',
+    operator: 'JR West / JR Central',
     country: 'Japan',
-    carCount: 10,
+    carCount: 7,
     exteriorLivery: {
-      bodyHex: '#008e80',
-      accentStripeHex: '#e0559a',
-      windowBandHex: '#1d272e',
-      roofHex: '#007465',
-      bodyMetalness: 0.3
+      bodyHex: '#edd8b7', accentStripeHex: '#a62346', windowBandHex: '#292527',
+      roofHex: '#686360', bodyMetalness: .04
     },
     interiorPalette: {
-      wallHex: '#eceff2',
-      upholsteryHex: '#6a4a39',
-      secondUpholsteryHex: '#41454c',
-      headrestAccentHex: '#c4b07e',
-      floorHex: '#323840',
-      trimMetalHex: '#cfd7df',
-      woodVeneer: true
+      wallHex: '#d4a879', upholsteryHex: '#745040', headrestAccentHex: '#85a8b4',
+      floorHex: '#73534d', trimMetalHex: '#bcaf98', woodVeneer: true
     },
     articulatedJacobs: false,
-    assetPack: ownPack('e5')
+    assetPack: { locomotiveModel: 'jr285-power', saloonModel: 'jr285-coach', bayModel: 'jr285-bay' }
   },
 
   'tgv-lyria': {
@@ -251,8 +236,8 @@ export const TRAIN_MODEL_REGISTRY: Readonly<Record<TrainModelId, TrainModelSpec>
 
 export const TRAIN_MODEL_LIST: readonly TrainModelSpec[] = [
   TRAIN_MODEL_REGISTRY['sbb-giruno-rabe501'],
-  TRAIN_MODEL_REGISTRY['cr400bf-fuxing'],
-  TRAIN_MODEL_REGISTRY['e5-shinkansen'],
+  TRAIN_MODEL_REGISTRY['crh2e-longitudinal'],
+  TRAIN_MODEL_REGISTRY['jr285-sunrise'],
   TRAIN_MODEL_REGISTRY['tgv-lyria'],
   TRAIN_MODEL_REGISTRY['amtrak-acela'],
   TRAIN_MODEL_REGISTRY['cr220j-fuxing'],
@@ -260,7 +245,7 @@ export const TRAIN_MODEL_LIST: readonly TrainModelSpec[] = [
   TRAIN_MODEL_REGISTRY['sncf-tgv-m']
 ]
 
-export function getTrainModelSpec(id: TrainModelId): TrainModelSpec {
+export function getTrainModelSpec(id: FleetModelId): TrainModelSpec {
   return TRAIN_MODEL_REGISTRY[id]
 }
 
@@ -280,14 +265,14 @@ export function resolveRegionalPassingTrainSpec(
   const c = (stationCountry ?? '').trim().toLowerCase()
   const band = (continentBand ?? '').trim().toLowerCase()
   const newer = encounterIndex % 3 !== 2
-  const china = TRAIN_MODEL_REGISTRY[newer ? 'cr220j-fuxing' : 'cr400bf-fuxing']
+  const china = TRAIN_MODEL_REGISTRY[newer ? 'cr220j-fuxing' : 'crh2e-longitudinal']
   const usa = TRAIN_MODEL_REGISTRY[newer ? 'amtrak-avelia-liberty' : 'amtrak-acela']
 
   if (c.includes('china')) {
     return china
   }
   if (c.includes('japan')) {
-    return TRAIN_MODEL_REGISTRY['e5-shinkansen']
+    return TRAIN_MODEL_REGISTRY['jr285-sunrise']
   }
   if (c.includes('france')) {
     return TRAIN_MODEL_REGISTRY[newer ? 'sncf-tgv-m' : 'tgv-lyria']
@@ -312,7 +297,7 @@ export function resolveRegionalPassingTrainSpec(
 
   // Fallback to continent band when crossing regional/international corridors
   if (band.includes('northeast asia')) {
-    return TRAIN_MODEL_REGISTRY['e5-shinkansen']
+    return TRAIN_MODEL_REGISTRY['jr285-sunrise']
   }
   if (band.includes('east asia')) {
     return china

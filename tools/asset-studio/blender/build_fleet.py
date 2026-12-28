@@ -552,12 +552,16 @@ def cabin_modules(out_dir):
 
 
 def main(out_dir):
+    from sleeper_rooms import build_rooms
+    build_rooms(out_dir)
+    if "--sleepers" in sys.argv:
+        return
     for model in ("avelia", "inoui", "cr220j"):
         for first in (True, False):
             seat(out_dir, model, first)
         cafe(out_dir, model)
 
-    for model in ("cr400bf", "e5", "lyria", "acela"):
+    for model in ("lyria", "acela"):
         for first in (True, False):
             regional_seat(out_dir, model, first)
         regional_cafe(out_dir, model)

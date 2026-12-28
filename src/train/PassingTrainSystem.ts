@@ -3,9 +3,9 @@ import { terminusFoldNear } from '../world/terminus'
 import type { PassingEncounter } from '../audio/passingTrain'
 import type { StationPhase } from '../store/trainStore'
 import { WorldSpline, distanceToNearestStation, evaluateTrack2LateralOffset } from '../world/WorldSpline'
-import { BOGIE_OFFSET_Z, CARRIAGE_LENGTH_M, CARRIAGE_PITCH_M } from './CarriageBuilder'
+import { BOGIE_OFFSET_Z, CARRIAGE_LENGTH_M, CARRIAGE_PITCH_M, raisesCollector } from './CarriageBuilder'
 import { instanceCarParts, type TrainCarPart, type TrainExteriors } from './TrainExteriors'
-import type { TrainModelId, TrainModelSpec } from '../rolling-stock/TrainModelSpec'
+import type { FleetModelId, TrainModelSpec } from '../rolling-stock/TrainModelSpec'
 import {
   TRAIN_MODEL_LIST,
   TRAIN_MODEL_REGISTRY,
@@ -28,6 +28,7 @@ interface TrainSet {
   ready: boolean
   lead: THREE.InstancedMesh[]
   coach: THREE.InstancedMesh[]
+  collectors: THREE.InstancedMesh[]
   rear: THREE.InstancedMesh[]
 }
 
@@ -38,7 +39,7 @@ export interface PassingTrainStateSnapshot {
   carCount: number
   drawCallCount: number
   encountersCompleted: number
-  modelId: TrainModelId
+  modelId: FleetModelId
   modelName: string
   operator: string
   country: string
@@ -55,7 +56,7 @@ export interface PassingTrainStateSnapshot {
  */
 export class PassingTrainSystem {
   public readonly group = new THREE.Group()
-  private readonly sets = new Map<TrainModelId, TrainSet>()
+  private readonly sets = new Map<FleetModelId, TrainSet>()
   private current: TrainSet | null = null
   private asyncCompile: ((obj: THREE.Object3D, distinct?: boolean) => Promise<void>) | null = null
 
@@ -99,7 +100,7 @@ export class PassingTrainSystem {
     if (known) return known
     const exterior = now ? this.exteriors.get(spec) : this.exteriors.prepare(spec)
     if (!exterior) return null
-    const make = (part: TrainCarPart, count: number) => {
+    const make = (part: TrainCarPart | 'collectors', count: number) => {
       const meshes = instanceCarParts(exterior[part], count, `Passing_${part}_${spec.id}`)
       for (const mesh of meshes) mesh.frustumCulled = false
       return meshes
@@ -110,10 +111,11 @@ export class PassingTrainSystem {
       ready: !this.asyncCompile,
       lead: make('lead', 1),
       coach: make('coach', PASSING_TRAIN_CAR_COUNT - 2),
+      collectors: make('collectors', 2),
       rear: make('rear', 1)
     }
     set.group.name = `PassingTrain_${spec.id}`
-    set.group.add(...set.lead, ...set.coach, ...set.rear)
+    set.group.add(...set.lead, ...set.coach, ...set.collectors, ...set.rear)
     this.sets.set(spec.id, set)
     const done = () => {
       set.ready = true
@@ -149,7 +151,7 @@ export class PassingTrainSystem {
     return this.current?.spec.id === spec.id && this.current.ready
   }
 
-  public setModelForTest(id: TrainModelId): void {
+  public setModelForTest(id: FleetModelId): void {
     this.applySpec(TRAIN_MODEL_REGISTRY[id], true)
   }
 
@@ -161,7 +163,7 @@ export class PassingTrainSystem {
       headS: this.headS,
       speedKmh: this.active ? PASSING_TRAIN_SPEED_KMH : 0,
       carCount: PASSING_TRAIN_CAR_COUNT,
-      drawCallCount: this.active && set ? set.lead.length + set.coach.length + set.rear.length : 0,
+      drawCallCount: this.active && set ? set.lead.length + set.coach.length + set.collectors.length + set.rear.length : 0,
       encountersCompleted: this.encountersCompleted,
       modelId: spec.id,
       modelName: spec.displayName,
@@ -271,7 +273,7 @@ export class PassingTrainSystem {
     this.lastSpline = spline
     const set = this.current
     if (!set) return
-    const counts = { lead: 0, coach: 0, rear: 0 }
+    const counts = { lead: 0, coach: 0, rear: 0, collectors: 0 }
     for (let i = 0; i < PASSING_TRAIN_CAR_COUNT; i++) {
       const carS = this.headS + this.way * i * CARRIAGE_PITCH_M
       const frontS = carS - this.way * BOGIE_OFFSET_Z
@@ -295,10 +297,14 @@ export class PassingTrainSystem {
       const part: TrainCarPart = i === 0 ? 'lead' : i === PASSING_TRAIN_CAR_COUNT - 1 ? 'rear' : 'coach'
       if (part === 'rear') this.tmpCarMat.multiply(this.flipYMat)
       for (const mesh of set[part]) mesh.setMatrixAt(counts[part], this.tmpCarMat)
+      if (set.collectors.length && raisesCollector(i, PASSING_TRAIN_CAR_COUNT)) {
+        for (const mesh of set.collectors) mesh.setMatrixAt(counts.collectors, this.tmpCarMat)
+        counts.collectors++
+      }
       counts[part] += 1
     }
 
-    for (const part of ['lead', 'coach', 'rear'] as const) {
+    for (const part of ['lead', 'coach', 'rear', 'collectors'] as const) {
       for (const mesh of set[part]) {
         mesh.count = counts[part]
         mesh.visible = counts[part] > 0
@@ -309,7 +315,7 @@ export class PassingTrainSystem {
 
   public dispose(): void {
     for (const set of this.sets.values()) {
-      for (const mesh of [...set.lead, ...set.coach, ...set.rear]) mesh.dispose()
+      for (const mesh of [...set.lead, ...set.coach, ...set.collectors, ...set.rear]) mesh.dispose()
     }
     this.group.clear()
   }

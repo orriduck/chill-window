@@ -42,7 +42,7 @@ The game coach is 18.0 m long and 3.04 m wide. Keep the nose, doors and windows 
 - Doors and windows lie flush in the body side. Bend each panel with the body section. A flat box on a curved wall is wrong on every train.
 - A door has one thin seal line around it, not a frame that sticks out.
 - Panel joints are fine dark lines on the skin, sampled as often as the hull.
-- Draw the split for the coupler cover only where the photo shows it, and draw it as one line from top to bottom. The Giruno and the E5 have none.
+- Draw the split for the coupler cover only where the photo shows it, and draw it as one line from top to bottom. The Giruno has none.
 - Build the gangway from the section of the same body (`bellows`). A gangway of another train sticks out at the corners.
 
 **Check:** look along the side from a low angle. Nothing may stand off the wall.
