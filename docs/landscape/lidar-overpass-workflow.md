@@ -20,9 +20,11 @@ Only `boston-south` runs `tools/station-refs/roadlevels.py` directly on ASPRS cl
 
 1. **ASPRS `c17` (bridge deck)** — preferred whenever at least 15 `c17` points fall inside the crossing's rotated deck rectangle. (Used across `MA_CentralEastern_1_2021`.)
 2. **Deck-masked `c1` (unclassified)** — fallback when `c17` is absent (e.g. `NH_Coastal_1_2019`, `ME_SouthCoastal_1_2020`). Points are masked strictly inside the crossing's rotated road-deck rectangle (`along <= ±8 m`, `across <= half_m - 0.5 m`) so roadside tree canopies cannot inflate deck elevations. For overpasses, ground clutter `<= rail_m + 3.0 m` is dropped.
-3. **External DEM/DSM providers (Pilot 2: Québec NRCan HRDEM 1 m COG)** — emit the exact same JSON schema so downstream reporting and patching reuse the identical contract.
+3. **NRCan HRDEM 1 m COG (`lidarHrdemAudit.py`)** — used for Canadian corridors (Pilot 2: `saint-georges-qc-quebec-city`). Streams `DSM` and `DTM` Cloud Optimized GeoTIFFs directly in memory via GDAL `/vsicurl/` (`hrdem-mosaic-1m` / `9_3-mosaic-1m`), masks `DSM − DTM` strictly inside each crossing's rotated road/bridge deck rectangle (avoiding tree canopy inflation), and emits the exact same JSON + Markdown report contract (`method: "dsm_dtm"`).
 
 ### Usage
+
+USGS 3DEP EPT (`boston-portland` and US corridors):
 
 ```bash
 uv run tools/station-refs/lidarBridgeAudit.py \
@@ -30,6 +32,15 @@ uv run tools/station-refs/lidarBridgeAudit.py \
   --workers 10 \
   --json /tmp/cw-lidar/audit-before.json \
   --md /tmp/cw-lidar/audit-before.md
+```
+
+NRCan HRDEM 1 m COG (`saint-georges-qc-quebec-city` and Canadian corridors):
+
+```bash
+uv run tools/station-refs/lidarHrdemAudit.py \
+  --manifest /tmp/cw-lidar-p2-verify/sites.json \
+  --json /tmp/cw-lidar-p2-verify/audit-before.json \
+  --md /tmp/cw-lidar-p2-verify/audit-before.md
 ```
 
 Single-site ad-hoc check:
@@ -68,6 +79,7 @@ When applying audited heights back to a corridor's `Crossings.ts` (e.g. `tools/s
 2. Require high confidence:
    - `c17`: `n_points >= 30`, `iqr_m <= 1.5 m`.
    - `c1_masked`: `n_points >= 25`, `iqr_m <= 1.2 m` (strict flatness gate rejects tree canopies).
+   - `dsm_dtm`: `n_points >= 15`, `iqr_m <= 1.5 m` (strict road/bridge deck rectangle mask rejects tree canopies).
 3. Shape the height delta smoothly along the crossing polyline (preserving endpoint ground tie-ins for bridges that drop back to grade, and keeping continuous deck offsets for flat viaducts/ramps).
 4. Re-encode cleanly with `int8` step validation (`|dh| <= 12.7 m` per step).
 
