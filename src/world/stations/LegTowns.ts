@@ -22,6 +22,7 @@ import { EU_YARD_REACH_M, EuHousePieces } from './euHousePieces'
 import { TOWN_LOOKS } from './townLooks'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
 import { GLOBAL_STATIONS, getStationIndexById } from '../GlobalRailNetwork'
+import { buildGroundPolyMesh, createGroundPolyMaterial, loadLegGroundPolys, type GroundPolyEntry } from './legGroundPolys'
 import { setLegTreeWater, stationKitStops, stationKitTerrain, stationKitTerrainLoadedIds, stationKitTerrainVersion, stationTerrainRadius } from './stationKits'
 import type { Leg } from '../boston/portland/track'
 import type { StationSplineLike, StationSurfaceLike } from './StationSurroundings'
@@ -638,6 +639,8 @@ export class LegTowns {
 
   private signs: SignAtlas | null | undefined
   private gradeSeen = new WeakMap<TownRoad, GradeSample[]>()
+  private groundPolys: GroundPolyEntry[] = []
+  private groundPolyMaterial: THREE.Material | null = null
 
   constructor(
     private readonly spline: StationSplineLike,
@@ -781,11 +784,13 @@ export class LegTowns {
       line.loadCrossings?.() ?? Promise.resolve(line.crossings),
       (line.crossings || line.loadCrossings) && import('./legCrossings'),
       line.landmarks?.(),
-      lineCountry(line) === 'USA' ? import('./usTownLots').catch(() => undefined) : undefined
+      lineCountry(line) === 'USA' ? import('./usTownLots').catch(() => undefined) : undefined,
+      loadLegGroundPolys(line.id).catch(() => [])
     ]).then(
-      ([d, roads, crossingData, builder, landmarks, usa]) => {
+      ([d, roads, crossingData, builder, landmarks, usa, groundPolys]) => {
         if (line !== this.line) return
         this.usa = usa
+        this.groundPolys = groundPolys ?? []
         this.roads = roads ? decodeRoads(roads, toGame) : null
         this.crossings = line.crossings ? crossingsOf(line.crossings) : crossingData ? line.registeredCrossings?.() ?? decodeCrossings(crossingData, toGame) : []
         this.mouths = mouthsOf(line.crossings)
@@ -1205,6 +1210,11 @@ export class LegTowns {
     if (streets.idx.length === 0) return
     yield
     this.show(tile, streets, this.roadMaterial, `LegRoads_${k}`)
+    if (this.groundPolys.length > 0) {
+      this.groundPolyMaterial ??= createGroundPolyMaterial()
+      const polyMesh = buildGroundPolyMesh(this.groundPolys, from, from + TILE_M, world, offBed, anchor, Math.max(dryM, lakeY(baseS + from)), this.groundPolyMaterial, `LegGroundPolys_${k}`)
+      if (polyMesh) tile.group.add(polyMesh)
+    }
     if (europeFurniture) for (const [i, w] of (this.roads.walls ?? []).entries()) {
       if (w.from < from || w.from >= from + TILE_M) continue
       europeFurniture.addWall(w.points.map(([past, side]) => local(past, side)), w.highM, (x, z) => ground(x + anchor.x, z + anchor.z) - anchor.y, i)

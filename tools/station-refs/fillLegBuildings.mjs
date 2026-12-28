@@ -37,6 +37,7 @@ const kmFrom = Number(arg('km-from'))
 const kmTo = Number(arg('km-to'))
 const sideLimit = Number(arg('side-m', '580'))
 const kitName = arg('kit')
+const centerlinePath = arg('centerline')
 const dryRun = process.argv.includes('--dry-run')
 
 if (!legName || !fromStation || !bldPath || !Number.isFinite(kmFrom) || !Number.isFinite(kmTo)) {
@@ -139,10 +140,21 @@ const mPerLon = 111195 * Math.cos(refLat * Math.PI / 180)
 const toEN = (lat, lon) => [lon * mPerLon, lat * mPerLat]
 
 const cl = []
-for (let m = startM; m <= endM; m += 10) {
-  const ll = latLonOf(w, leg, leg.fromS + m, 0)
-  const [ex, ny] = toEN(ll.lat, ll.lon)
-  cl.push({ m, ex, ny, bearing: ll.bearing })
+if (centerlinePath) {
+  const rawCl = JSON.parse(readFileSync(centerlinePath, 'utf8'))
+  for (let i = 0; i < rawCl.length; i++) {
+    const a = rawCl[Math.max(0, i - 1)], b = rawCl[Math.min(rawCl.length - 1, i + 1)]
+    const [ex, ny] = toEN(rawCl[i].lat, rawCl[i].lon)
+    const [ax, ay] = toEN(a.lat, a.lon), [bx, by] = toEN(b.lat, b.lon)
+    cl.push({ m: rawCl[i].past, ex, ny, bearing: Math.atan2(bx - ax, by - ay) })
+  }
+  console.log(`[cl] loaded exact surveyed/OSM centerline: ${cl.length} pts [${cl[0].m.toFixed(0)}..${cl[cl.length - 1].m.toFixed(0)}]`)
+} else {
+  for (let m = startM; m <= endM; m += 10) {
+    const ll = latLonOf(w, leg, leg.fromS + m, 0)
+    const [ex, ny] = toEN(ll.lat, ll.lon)
+    cl.push({ m, ex, ny, bearing: ll.bearing })
+  }
 }
 function project(ex, ny) {
   let best = 0, bestD = Infinity
@@ -158,23 +170,23 @@ function project(ex, ny) {
   return { past: c.m + dx * fx + dy * fy, lat: dx * rx + dy * ry, fx, fy, rx, ry }
 }
 
-// Build fast spatial index of roads & crossings in (past, lat) space (skip cls=9 driveways/service aisles)
+// Build fast spatial index of roads & crossings in (past, lat) space (skip cls>=8 driveways/service/footways)
 const segs = []
 for (const r of townRoads.roads) {
-  if (r.cls >= 9) continue
+  if (r.cls >= 8) continue
   if (r.to < kmFrom * 1000 - 150 || r.from > kmTo * 1000 + 150) continue
   for (let i = 1; i < r.points.length; i++) {
     const a = r.points[i - 1], b = r.points[i]
     const ax = Array.isArray(a) ? a[0] : a.past, ay = Array.isArray(a) ? a[1] : a.lat
     const bx = Array.isArray(b) ? b[0] : b.past, by = Array.isArray(b) ? b[1] : b.lat
-    segs.push([ax, ay, bx, by, (r.halfM ?? 3.5) + 1.0])
+    segs.push([ax, ay, bx, by, r.halfM ?? 3.5])
   }
 }
 for (const c of crossings) {
   if (c.to < kmFrom * 1000 - 150 || c.from > kmTo * 1000 + 150) continue
   for (let i = 1; i < c.points.length; i++) {
     const a = c.points[i - 1], b = c.points[i]
-    segs.push([a.past, a.lat, b.past, b.lat, (c.halfM ?? 4.0) + 1.5])
+    segs.push([a.past, a.lat, b.past, b.lat, (c.halfM ?? 4.0) + 1.0])
   }
 }
 function hitsRoadPoint(past, lat, padExtra = 0) {
@@ -190,9 +202,10 @@ function hitsRoadPoint(past, lat, padExtra = 0) {
   return false
 }
 function hitsRoadBox(past, lat, turn, lu, lv) {
-  // Check center + 4 inset corners of the oriented footprint so large buildings never overhang streets.
+  // Check center + 4 inset core points so large schools/apartments aren't over-filtered by grazing narrow streets,
+  // while still rejecting any building whose footprint core sits directly on a carriageway.
   const c = Math.cos(turn), s = Math.sin(turn)
-  const hu = Math.max(0, lu * 0.45), hv = Math.max(0, lv * 0.45)
+  const hu = Math.max(0, lu * 0.25), hv = Math.max(0, lv * 0.25)
   const pts = [
     [0, 0],
     [hu, hv], [hu, -hv], [-hu, hv], [-hu, -hv],
@@ -200,7 +213,7 @@ function hitsRoadBox(past, lat, turn, lu, lv) {
   for (const [u, v] of pts) {
     const px = past + u * c - v * s
     const py = lat + u * s + v * c
-    if (hitsRoadPoint(px, py, 0.5)) return true
+    if (hitsRoadPoint(px, py, 0)) return true
   }
   return false
 }
