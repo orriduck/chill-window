@@ -62,7 +62,7 @@ describe('level crossing seam & Ring0 terrain clearance', () => {
           continue
         }
         const pr = surface.projectWorldXZToSpline(h.x, h.z)
-        const r0 = surface.sampleRing0TriangleHeight(pr.s, pr.lateralM, undefined, pr.leg).y
+        const r0 = surface.sampleRing0TriangleHeight(pr.s, pr.lateralM).y
         const roadTop = h.y + lift
         if (Number.isFinite(r0)) {
           expect(r0 - roadTop, `${tc.label} vertex lat=${pr.lateralM.toFixed(1)}`).toBeLessThanOrEqual(0.005)
@@ -73,7 +73,7 @@ describe('level crossing seam & Ring0 terrain clearance', () => {
             const mz = prev.z + (h.z - prev.z) * t
             const my = prev.roadTop + (roadTop - prev.roadTop) * t
             const mpr = surface.projectWorldXZToSpline(mx, mz)
-            const mr0 = surface.sampleRing0TriangleHeight(mpr.s, mpr.lateralM, undefined, mpr.leg).y
+            const mr0 = surface.sampleRing0TriangleHeight(mpr.s, mpr.lateralM).y
             if (Number.isFinite(mr0)) {
               expect(mr0 - my, `${tc.label} midpoint lat=${mpr.lateralM.toFixed(1)}`).toBeLessThanOrEqual(0.005)
             }
