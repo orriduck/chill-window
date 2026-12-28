@@ -272,6 +272,30 @@ it('keeps the Michigan Street rail piers clear of both lanes of diagonal Bronson
   expect(faults).not.toContain('support-in-street')
 })
 
+it('carries both Capital Avenue / SR 331 carriageways under the NS Chicago Line bridge near Elkhart', () => {
+  const list = crossingsOf(MEASURED_LINES.find(l => l.id === 'south-bend-toledo')!.crossings)
+  const under = list
+    .filter(c => c.kind === 'under' && Math.abs(c.points[c.mid].past - 13040) < 30)
+    .sort((a, b) => a.points[a.mid].past - b.points[b.mid].past)
+  expect(under).toHaveLength(2)
+  const [sb, nb] = under
+  expect(sb.cls).toBe(1)
+  expect(sb.halfM).toBeCloseTo(3.75, 2)
+  expect(sb.points[sb.mid].past).toBeCloseTo(13027, 0)
+  expect(sb.points[sb.mid].h).toBeLessThanOrEqual(-4.5)
+  expect(nb.cls).toBe(1)
+  expect(nb.halfM).toBeCloseTo(9.0, 2)
+  expect(nb.points[nb.mid].past).toBeCloseTo(13050, 0)
+  expect(nb.points[nb.mid].h).toBeLessThanOrEqual(-4.5)
+  for (const c of under) {
+    expect(c.span).not.toBeNull()
+    expect(c.points[0].lat).toBeLessThan(-100)
+    expect(c.points.at(-1)!.lat).toBeGreaterThan(100)
+    const cutY = applyCrossingsList(0, c.points[c.mid].past, 0, 0, under)
+    expect(cutY).toBeLessThanOrEqual(-4.5)
+  }
+})
+
 it('carries North 1100 West above the Elkhart River without a step at either bank', () => {
   const list = crossingsOf(MEASURED_LINES.find(l => l.id === 'south-bend-toledo')!.crossings)
   const road = list.find(c => c.kind === 'level' && Math.abs(c.points[c.mid].past - 62767) < 2)!

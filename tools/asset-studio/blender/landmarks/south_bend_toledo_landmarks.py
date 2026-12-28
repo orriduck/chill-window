@@ -103,6 +103,66 @@ def build_deck_truss_bridge(
     export_glb(str(out_path), merge_by_material=False)
 
 
+def build_clear_span_girder_overpass(
+    out_path: Path,
+    group_name: str,
+    prefix: str,
+    total_len: float,
+    pier_zs: tuple,
+    pier_half_z: float,
+    soffit_y: float,
+    pier_bottom_y: float,
+    steel_hex: str,
+    stone_hex: str,
+):
+    """Clear-span riveted steel through plate-girder overpass with NO under-deck truss/diagonals.
+
+    Designed for road underpasses (e.g. Capital Ave / SR 331 under NS Chicago Line at pastM 13042)
+    where piers must sit strictly outside both carriageway envelopes and the full soffit stays clear.
+    """
+    reset_scene()
+    root = make_group(group_name)
+    mat_steel = make_pbr_material(f"{prefix}_Steel", steel_hex, roughness=0.60, metallic=0.52)
+    mat_stone = make_pbr_material(f"{prefix}_Limestone", stone_hex, roughness=0.88)
+    mat_deck = make_pbr_material(f"{prefix}_Deck", "#4c4742", roughness=0.88)
+
+    bm_steel = bmesh.new()
+    bm_stone = bmesh.new()
+    bm_deck = bmesh.new()
+
+    # Strictly clear Track 1 ([-1.62..+1.62]) and Track 2 ([-5.82..-2.58])
+    x_left, x_right = 3.55, -7.75
+    z_min, z_max = -0.5 * total_len, 0.5 * total_len
+
+    # Ballast trough deck strictly above soffit_y and below sleepers (y <= -1.05 m)
+    box(bm_deck, x_right - 0.35, x_left + 0.35, soffit_y, -1.05, z_min, z_max)
+
+    # Riveted steel side plate girders with external stiffeners & bottom soffit flange (no truss below soffit_y)
+    for xs in (x_left + 0.16, x_right - 0.16):
+        box(bm_steel, xs - 0.24, xs + 0.24, soffit_y, 1.48, z_min, z_max)
+        # Top & bottom flange plates
+        box(bm_steel, xs - 0.36, xs + 0.36, 1.40, 1.54, z_min, z_max)
+        box(bm_steel, xs - 0.36, xs + 0.36, soffit_y, soffit_y + 0.16, z_min, z_max)
+        zp = z_min + 2.0
+        while zp <= z_max - 1.5:
+            box(bm_steel, xs - 0.35, xs + 0.35, soffit_y, 1.54, zp - 0.11, zp + 0.11)
+            zp += 3.0
+
+    # Cut-limestone piers strictly outside both Capital Ave carriageways
+    for zp in pier_zs:
+        box(bm_stone, x_right - 1.4, x_left + 1.4, pier_bottom_y, soffit_y - 0.35, zp - pier_half_z, zp + pier_half_z)
+        box(bm_stone, x_right - 1.7, x_left + 1.7, soffit_y - 0.45, soffit_y + 0.05, zp - pier_half_z - 0.25, zp + pier_half_z + 0.25)
+
+    # Wing-walled limestone bank abutments
+    for za, zb in ((z_min - 5.0, z_min + 1.2), (z_max - 1.2, z_max + 5.0)):
+        box(bm_stone, x_right - 2.6, x_left + 2.6, pier_bottom_y + 2.0, -0.95, za, zb)
+
+    finish_bm_mesh(f"{prefix}_PlateGirderSteel", bm_steel, mat_steel, root, uv_scale=1.0)
+    finish_bm_mesh(f"{prefix}_LimestonePiers", bm_stone, mat_stone, root, uv_scale=1.0)
+    finish_bm_mesh(f"{prefix}_BallastDeck", bm_deck, mat_deck, root, uv_scale=1.0)
+    export_glb(str(out_path), merge_by_material=False)
+
+
 def main(out_dir: str):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -118,14 +178,16 @@ def main(out_dir: str):
         steel_hex="#3c4248",
         stone_hex="#9c9385",
     )
-    # 2. Elkhart River Bridge (Mishawaka / Elkhart, IN) -- 93 m, 2 deck-truss river spans
-    build_deck_truss_bridge(
+    # 2. NS Chicago Line clear-span overpass over Capital Ave / SR 331 (Mishawaka / Elkhart, IN, pastM 13042)
+    #    Clears SB carriageway (z in [-18.75, -11.25]) and 5-lane NB carriageway (z in [-1.0, +17.0]) with zero piers or diagonals inside either roadway.
+    build_clear_span_girder_overpass(
         out / "elkhart-river-bridge-elkhart.raw.glb",
         "Elkhart_River_Bridge_Elkhart",
         "ERBE",
         total_len=96.0,
-        pier_zs=(-36.0, 0.0, 36.0),
-        truss_depth=7.0,
+        pier_zs=(-25.0, 24.0),
+        pier_half_z=1.5,
+        soffit_y=-1.80,
         pier_bottom_y=-18.0,
         steel_hex="#43474d",
         stone_hex="#a09686",
