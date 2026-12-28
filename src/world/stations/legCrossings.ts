@@ -688,7 +688,7 @@ function buildDeck(acc: Acc, c: ProfiledCrossing, all: readonly Sample[], list: 
   /** A wall under the deck. Along the tracks, not across the street: on a skewed bridge it would reach into the track. */
   const wall = (s: Sample, half: number, share: number) => {
     const o = at.world(s.past, s.lat), q = at.world(s.past + 1, s.lat), across = (q.x - o.x) * s.uz - (q.z - o.z) * s.ux, sine = Math.max(MIN_SINE, Math.abs(across)) * (Math.sign(across) || 1)
-    const long = Math.abs((wide * share) / sine), mid = s.past + shift / sine
+    const long = Math.min(Math.abs((wide * share) / sine), Math.max(1.2, wide * 0.92)), mid = s.past + shift / sine
     const ring = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([u, v]) => at.world(mid + u * long, s.lat + v * half))
     return { ring: ring.map((p) => ({ x: p.x - at.anchor.x, z: p.z - at.anchor.z })), foot: Math.min(...[...ring, o].map((p) => at.ground(p.x, p.z) - at.anchor.y).filter(Number.isFinite)) }
   }
@@ -762,7 +762,7 @@ function buildDeck(acc: Acc, c: ProfiledCrossing, all: readonly Sample[], list: 
         boxOn(acc, s, 0.5, c.continuousDeck ? c.halfM - 0.15 : wide - 0.02, c.continuousDeck ? 0 : shift, Math.min(lowest(s), top(s) - 2) - 1.5, top(s) - 0.35, abutCol, abutCode)
         continue
       }
-      const { ring, foot } = wall(s, 0.5, 1)
+      const { ring, foot } = wall(s, 0.4, 0.72)
       block(acc, ring, Math.min(foot, top(s) - 2) - 1.5, top(s) - 0.35, abutCol, abutCode)
       continue
     }
