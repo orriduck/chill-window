@@ -23,7 +23,6 @@ import {
 import { tslNoise2D } from '../core/tslNoise'
 import { REGION_PALETTE_UNIFORMS } from './regions/RegionPaletteUniforms'
 import { type AssetRegistry } from '../core/Assets'
-import { consolidateUntexturedStaticMeshes, mergeStaticMeshesByMaterial } from '../core/staticMerge'
 import { disposeObject3D } from '../core/disposeUtils'
 import { getLegAtDistance, getStationPlatformSideAtS, sceneryIndex, sceneryS } from './GlobalRailNetwork'
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
@@ -36,7 +35,7 @@ import {
 import { UnifiedWorldSurface } from './UnifiedWorldSurface'
 import { BEACH_M, RIVER_BARE_M, legWaterY } from './legScape'
 import { riverSpot } from './rivers'
-import { REED_NEAR_LATERAL_M, buildReedFarGeometry } from './ReedLod'
+import { REED_NEAR_LATERAL_M, buildReedFarGeometry, extractMergedReedGeometry } from './ReedLod'
 import { insideStationKitCity, insideStationKitWater } from './stations/stationKits'
 import { SEASON_UNIFORMS } from './SeasonUniforms'
 import { legGroundNear, legHousesVersion } from './stations/houseFootprints'
@@ -329,14 +328,7 @@ export class GroundCoverRing {
     // Optional single-draw-call sculpted Blender marsh reed & cattail cluster (`marsh-reeds.glb`)
     if (assets && assets.hasModel('marsh-reeds')) {
       const reedRoot = assets.cloneModel('marsh-reeds', { cloneMaterials: false })
-      consolidateUntexturedStaticMeshes(reedRoot)
-      mergeStaticMeshesByMaterial(reedRoot)
-      let extracted: THREE.BufferGeometry | null = null
-      reedRoot.traverse((obj) => {
-        if (!extracted && obj instanceof THREE.Mesh && obj.geometry) {
-          extracted = obj.geometry.clone()
-        }
-      })
+      const extracted = extractMergedReedGeometry(reedRoot)
       if (extracted) {
         this.reedGeom = extracted
         const rMat = new THREE.MeshStandardNodeMaterial({

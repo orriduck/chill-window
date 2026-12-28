@@ -282,12 +282,50 @@ export const ZURICH_SURVEYED_TRACKS: YardTrackGraph = {
   turnouts: [{ parent: 1, child: 0, zParent: -352, zChild: -308 }]
 }
 
+export const HERO_PLATFORM_CLEAR_Z_MIN = -158
+export const HERO_PLATFORM_CLEAR_Z_MAX = 172
+export const PLATFORM_SIDE_GANTRY_CLEAR_X = 8.2
+
+export interface YardGantryLayout {
+  gantryMinX: number
+  gantryMaxX: number
+  gantryZs: number[]
+}
+
+/**
+ * Computes catenary portal gantry X leg bounds and Z stations so portal posts never overlap the
+ * Track 1 platform deck or safety white line (`x = +1.68..+2.50 m`) or stand inside hero platforms.
+ */
+export function computeYardGantryLayout(
+  layout: StationYardLayout,
+  options?: { isHero?: boolean; endZ?: number }
+): YardGantryLayout {
+  const isHub = layout.tier === 'hub'
+  const rawMinX = Math.min(...layout.trackLocalXs) - 2.6
+  const rawMaxX = Math.max(...layout.trackLocalXs) + 2.6
+  // Hero stations (and odd-side stations) place Platform 1 on +X spanning ~1.68..7.80 m with tactile
+  // white line at ~2.22..2.50 m. Never drop a +X gantry post at fixed +2.60 m on top of that stripe.
+  const gantryMinX = rawMinX
+  const gantryMaxX = options?.isHero || layout.platformSide === 1 ? Math.max(rawMaxX, PLATFORM_SIDE_GANTRY_CLEAR_X) : rawMaxX
+  const baseZs = isHub
+    ? [-320, -255, -190, 48, 108, 162]
+    : options?.isHero
+      ? [-240, -175, 178, 232]
+      : [-240, -175, 48, 108]
+  const gantryZs = baseZs.filter(
+    (gz) =>
+      (options?.endZ === undefined || gz < options.endZ - 6) &&
+      (!options?.isHero || gz < HERO_PLATFORM_CLEAR_Z_MIN || gz > HERO_PLATFORM_CLEAR_Z_MAX)
+  )
+  return { gantryMinX, gantryMaxX, gantryZs }
+}
+
 export function buildStationYardTracksAndGantries(
   staticRoot: THREE.Group,
   layout: StationYardLayout,
   mats: YardArchitectMaterials,
   line?: YardLineMap,
-  options?: { skipBufferStops?: boolean; throughContinuationStartZ?: number; extraTracks?: YardTrackGraph }
+  options?: { skipBufferStops?: boolean; isHero?: boolean; throughContinuationStartZ?: number; extraTracks?: YardTrackGraph }
 ): void {
   const endZ = layout.terminusEndZ
   if (endZ !== undefined && !options?.skipBufferStops) buildBufferStops(staticRoot, layout.trackLocalXs, endZ, mats)
@@ -337,13 +375,9 @@ export function buildStationYardTracksAndGantries(
     staticRoot.add(wire)
   }
   // 3. Wide European Steel Lattice Catenary Portal Gantries spanning ALL tracks (`01b-zurich-hb-tracks.jpg`!)
-  const gantryMinX = Math.min(...layout.trackLocalXs) - 2.6
-  const gantryMaxX = Math.max(...layout.trackLocalXs) + 2.6
+  const { gantryMinX, gantryMaxX, gantryZs } = computeYardGantryLayout(layout, { isHero: options?.isHero, endZ })
   const gantrySpan = gantryMaxX - gantryMinX
   const gantryMidX = (gantryMinX + gantryMaxX) * 0.5
-  const gantryZs = (isHub ? [-320, -255, -190, 48, 108, 162] : [-240, -175, -105, -35, 38, 86]).filter(
-    (gz) => endZ === undefined || gz < endZ - 6
-  )
 
   const colGeom = new THREE.BoxGeometry(0.32, 7.8, 0.32)
   const chordGeom = new THREE.BoxGeometry(gantrySpan + 0.5, 0.16, 0.22)
