@@ -5,7 +5,14 @@ import { SLEEPER_PATTERN_COLOUR } from '../trackGeometry'
 import { GROUND_PBR_SPECS, getLoadedGroundPbr, groundSurfaceNodes, planarXzNormalWorld } from '../../core/groundPbr'
 import { Fn, abs, attribute, cameraPosition, color, dot, float, floor, fract, fwidth, instanceIndex, mix, modelWorldMatrixInverse, normalGeometry, normalLocal, positionLocal, positionWorld, pow, screenCoordinate, sin, smoothstep, step, texture, time, transformNormalToView, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import { getSharedTslNoiseTexture, tslFbm3 } from '../../core/tslNoise'
-import { INTERIOR_FACES, INTERIOR_VARIANTS, createFacadeInteriorAtlas } from './facadeInteriorAtlas'
+import {
+  INTERIOR_FACES,
+  INTERIOR_SHOP_FIRST,
+  INTERIOR_SHOP_VARIANTS,
+  INTERIOR_UPPER_VARIANTS,
+  INTERIOR_VARIANTS,
+  createFacadeInteriorAtlas
+} from './facadeInteriorAtlas'
 import {
   CENTRE_CLEAR_M,
   EU_MW_LANE_DIV_M,
@@ -85,6 +92,71 @@ export const KIT_PUDDLE_ROUGHNESS_FLOOR = 0.08
 /** Wall-height band (eave - base, metres) that activates single-storey residential window & clapboard layout. */
 export const KIT_ONE_STOREY_MIN_WALL_M = 1.9
 export const KIT_ONE_STOREY_MAX_WALL_M = 4.6
+/** Seeded storefront facade palettes & mullion pitches (shared between TSL shader and unit checks). */
+export const STOREFRONT_FASCIA_PALETTE = [
+  '#383d42', // charcoal slate
+  '#c9c2b5', // warm limestone
+  '#4e3e33', // dark bronze / walnut
+  '#74433a', // muted terracotta
+  '#344656', // weathered navy
+  '#465446', // muted olive-sage
+  '#9e9588', // sandstone putty
+  '#d6d1c6'  // clean off-white signband
+] as const
+export const STOREFRONT_AWNING_PALETTE = [
+  '#2f3438', // charcoal canvas
+  '#3d4d40', // muted forest
+  '#5d3733', // weathered burgundy
+  '#6b6150', // khaki-taupe
+  '#364655'  // slate blue
+] as const
+export const STOREFRONT_FRAME_PALETTE = [
+  '#ece9e0', // ivory-cream
+  '#3a3631', // anodized charcoal
+  '#5a4030', // dark walnut
+  '#4b5349', // painted sage
+  '#6b665f', // weathered pewter
+  '#4a3b32'  // warm bronze
+] as const
+export const STOREFRONT_MULLION_PITCHES_M = [0.95, 1.25, 1.65, 2.1] as const
+
+export interface StorefrontVariation {
+  hasFascia: boolean
+  hasAwning: boolean
+  hasMullions: boolean
+  hasTransom: boolean
+  fasciaColor: string
+  awningColor: string
+  frameColor: string
+  mullionPitchM: number
+  transomRatio: number
+  shopInteriorVariant: number
+}
+
+function unitHash(a: number, b: number, c: number): number {
+  const s = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453
+  return s - Math.floor(s)
+}
+
+/** Deterministic building/unit-level storefront variation matching `createStationKitMaterials`. */
+export function pickStorefrontVariation(style: number, wallH: number, unitIdx = 0): StorefrontVariation {
+  const hBucket = Math.floor(wallH * 2)
+  const bSeed = unitHash(style + 3.1, hBucket, 7.3)
+  const bSeed2 = unitHash(style + 11.7, hBucket, 2.9)
+  const sfSeed = unitHash(unitIdx, style + 17.3, hBucket)
+  const sfSeed2 = unitHash(unitIdx + 41.9, style + 5.1, hBucket)
+  const hasFascia = sfSeed >= 0.32
+  const hasAwning = sfSeed2 >= 0.48
+  const hasMullions = bSeed2 >= 0.22
+  const hasTransom = unitHash(style, 1.7, hBucket) >= 0.42
+  const fasciaColor = STOREFRONT_FASCIA_PALETTE[Math.min(STOREFRONT_FASCIA_PALETTE.length - 1, Math.floor(sfSeed * STOREFRONT_FASCIA_PALETTE.length))]
+  const awningColor = STOREFRONT_AWNING_PALETTE[Math.min(STOREFRONT_AWNING_PALETTE.length - 1, Math.floor(sfSeed2 * STOREFRONT_AWNING_PALETTE.length))]
+  const frameColor = STOREFRONT_FRAME_PALETTE[Math.min(STOREFRONT_FRAME_PALETTE.length - 1, Math.floor(bSeed * STOREFRONT_FRAME_PALETTE.length))]
+  const mullionPitchM = STOREFRONT_MULLION_PITCHES_M[Math.min(STOREFRONT_MULLION_PITCHES_M.length - 1, Math.floor(sfSeed2 * STOREFRONT_MULLION_PITCHES_M.length))]
+  const transomRatio = 0.66 + 0.14 * bSeed2
+  const shopInteriorVariant = INTERIOR_SHOP_FIRST + Math.min(INTERIOR_SHOP_VARIANTS - 1, Math.floor(sfSeed2 * INTERIOR_SHOP_VARIANTS))
+  return { hasFascia, hasAwning, hasMullions, hasTransom, fasciaColor, awningColor, frameColor, mullionPitchM, transomRatio, shopInteriorVariant }
+}
 /** Camera distance band where ring B hands over from per-building massing to merged far blocks (metres). */
 export const STATION_KIT_B_LOD_M: [number, number] = [1300, 1700]
 
@@ -221,15 +293,34 @@ export function createStationKitMaterials(
   const archOk = (x: Node, y: Node, half: Node, top: Node) => mix(float(1), step(x.mul(x).add(y.sub(top.sub(half)).max(0).pow(2)), half.mul(half)), isArch)
   const inOpen = allowed.mul(step(cu.abs(), wHalf)).mul(step(wl, cy)).mul(step(cy, wh)).mul(archOk(cu, cy, wHalf, wh))
 
+  // Per-building & per-storefront-unit seeds (seam-free across walls because wallH is constant per wall).
+  const wallHBucket = floor(wallH.mul(2))
+  const bSeed = hash3(style.add(3.1), wallHBucket, float(7.3))
+  const bSeed2 = hash3(style.add(11.7), wallHBucket, float(2.9))
+  const shopSpanBays = mix(float(2), float(3), step(0.5, bSeed))
+  const shopUnit = floor(cellX.div(shopSpanBays))
+  const sfSeed = hash3(shopUnit, style.add(17.3), wallHBucket)
+  const sfSeed2 = hash3(shopUnit.add(41.9), style.add(5.1), wallHBucket)
+
   // Window recess by parallax: where the view ray meets the glass plane decides pane, frame or reveal.
   const kIn = float(1).div(vn.negate().max(0.08))
   const depth = mix(mix(float(0.26), float(0.14), isShop), float(0.04), isGlass)
   const gu = cu.add(vt.mul(depth).mul(kIn))
   const gy = cy.add(vb.mul(depth).mul(kIn))
   const inRect = step(gu.abs(), wHalf).mul(step(wl, gy)).mul(step(gy, wh)).mul(archOk(gu, gy, wHalf, wh))
-  const mullion = step(gu.abs(), fw.mul(0.5)).mul(step(0.62, wHalf)).add(step(fract(gu.div(1.25).add(0.5)).sub(0.5).abs().mul(1.25), fw.mul(0.4)).mul(isShop)).min(1)
-  const transomY = wl.add(wh.sub(wl).mul(0.72))
-  const transom = step(gy.sub(transomY).abs(), fw.mul(0.5)).mul(step(0.5, sh(0.19))).mul(float(1).sub(isGlass))
+  const mullionPitch = mix(
+    mix(float(STOREFRONT_MULLION_PITCHES_M[0]), float(STOREFRONT_MULLION_PITCHES_M[1]), step(0.25, sfSeed2)),
+    mix(float(STOREFRONT_MULLION_PITCHES_M[2]), float(STOREFRONT_MULLION_PITCHES_M[3]), step(0.75, sfSeed2)),
+    step(0.5, sfSeed2)
+  )
+  const shopMullionOn = step(0.22, bSeed2)
+  const mullion = step(gu.abs(), fw.mul(0.5)).mul(step(0.62, wHalf))
+    .add(step(fract(gu.div(mullionPitch).add(0.5)).sub(0.5).abs().mul(mullionPitch), fw.mul(0.4)).mul(isShop).mul(shopMullionOn))
+    .min(1)
+  const transomRatio = float(0.66).add(bSeed2.mul(0.14))
+  const transomY = wl.add(wh.sub(wl).mul(transomRatio))
+  const hasTransom = step(0.42, hash3(style, float(1.7), wallHBucket))
+  const transom = step(gy.sub(transomY).abs(), fw.mul(0.5)).mul(hasTransom).mul(float(1).sub(isGlass))
   const inPane = step(gu.abs(), wHalf.sub(fw)).mul(step(wl.add(fw), gy)).mul(step(gy, wh.sub(fw))).mul(archOk(gu, gy, wHalf.sub(fw), wh.sub(fw))).mul(float(1).sub(mullion)).mul(float(1).sub(transom))
   const pane = inOpen.mul(inPane)
   const frame = inOpen.mul(inRect).mul(float(1).sub(inPane))
@@ -260,7 +351,9 @@ export function createStationKitMaterials(
   const fyRoom = hy.div(sH)
   const ruv = mix(mix(vec2(fx, fz), vec2(fz, fyRoom), isSide), vec2(fx, fyRoom), isBack)
   const row = isSide.add(isFloor.mul(2)).add(isCeil.mul(3))
-  const variant = mix(floor(wid.mul(INTERIOR_VARIANTS)), float(3), isShop.mul(step(0.5, wid2)))
+  const upperVariant = floor(wid.mul(INTERIOR_UPPER_VARIANTS))
+  const shopVariant = float(INTERIOR_SHOP_FIRST).add(floor(sfSeed2.mul(INTERIOR_SHOP_VARIANTS)))
+  const variant = mix(upperVariant, shopVariant, isShop)
   const atlasUv = vec2(variant.add(ruv.x.clamp(0.03, 0.97)).div(INTERIOR_VARIANTS), row.add(ruv.y.clamp(0.03, 0.97)).div(INTERIOR_FACES))
   const lod = dist.mul(0.025).max(1).log2().clamp(0, 5)
   const room = texture(atlas, atlasUv).level(lod).rgb.mul(float(1).div(t.mul(0.1).add(1)))
@@ -300,7 +393,9 @@ export function createStationKitMaterials(
   const band = float(1).sub(isGround).mul(step(cy, 0.22)).mul(groundOn.max(step(0.5, storeyIdx))).mul(facadeOn).mul(float(1).sub(isGlass))
   const cornice = step(yt, 0.6).mul(isWall).mul(vertical).mul(step(5, wallH))
   const plinth = step(yb, 0.75).mul(isWall).mul(vertical).mul(float(1).sub(isShop))
-  const fascia = isShop.mul(step(3.4, yb)).mul(step(yb, 4.0))
+  const fasciaLo = float(3.32).add(sfSeed.mul(0.18))
+  const fasciaHi = float(3.82).add(sfSeed.mul(0.20))
+  const fascia = isShop.mul(step(0.32, sfSeed)).mul(step(fasciaLo, yb)).mul(step(yb, fasciaHi))
   const sill = allowed.mul(float(1).sub(isGlass)).mul(float(1).sub(isShop)).mul(step(cu.abs(), wHalf.add(0.07))).mul(step(wl.sub(0.09), cy)).mul(step(cy, wl))
   const underSill = allowed.mul(float(1).sub(isGlass)).mul(step(cu.abs(), wHalf.add(0.05))).mul(smoothstep(wl.sub(1.6), wl.sub(0.1), cy)).mul(step(cy, wl.sub(0.09)))
   const grime = smoothstep(0.5, 0.85, streakN).mul(0.18)
@@ -355,9 +450,37 @@ export function createStationKitMaterials(
   const towerPilaster = isTallTower.mul(float(1).sub(ribbonTower)).mul(step(0.35, sh(0.23)))
     .mul(step(fract(u.div(bay.mul(2))).sub(0.5).abs(), 0.08))
   const curtainRib = isGlass.mul(step(0.08, fract(u.div(1.5).add(0.5)).sub(0.5).abs().mul(1.5).mul(2).oneMinus()).oneMinus())
-  const awning = isShop.mul(step(3.05, yb)).mul(step(yb, 3.42))
-  const signCol = mix(mix(color('#7b2a24'), color('#24405e'), step(0.33, wid)), color('#2f4a35'), step(0.66, wid))
-  const frameCol = mix(mix(color('#ece9e0'), color('#3a3631'), step(0.4, sh(0.83))), color('#5a4030'), step(0.75, sh(0.83)))
+  const awningLo = float(2.98).add(sfSeed2.mul(0.12))
+  const awningHi = float(3.36).add(sfSeed2.mul(0.10))
+  const awning = isShop.mul(step(0.48, sfSeed2)).mul(step(awningLo, yb)).mul(step(yb, awningHi))
+  const signCol = Fn(() => {
+    const c = color(STOREFRONT_FASCIA_PALETTE[0]).toVar()
+    c.assign(mix(c, color(STOREFRONT_FASCIA_PALETTE[1]), step(0.125, sfSeed)))
+    c.assign(mix(c, color(STOREFRONT_FASCIA_PALETTE[2]), step(0.25, sfSeed)))
+    c.assign(mix(c, color(STOREFRONT_FASCIA_PALETTE[3]), step(0.375, sfSeed)))
+    c.assign(mix(c, color(STOREFRONT_FASCIA_PALETTE[4]), step(0.5, sfSeed)))
+    c.assign(mix(c, color(STOREFRONT_FASCIA_PALETTE[5]), step(0.625, sfSeed)))
+    c.assign(mix(c, color(STOREFRONT_FASCIA_PALETTE[6]), step(0.75, sfSeed)))
+    c.assign(mix(c, color(STOREFRONT_FASCIA_PALETTE[7]), step(0.875, sfSeed)))
+    return c
+  })()
+  const awningCol = Fn(() => {
+    const c = color(STOREFRONT_AWNING_PALETTE[0]).toVar()
+    c.assign(mix(c, color(STOREFRONT_AWNING_PALETTE[1]), step(0.2, sfSeed2)))
+    c.assign(mix(c, color(STOREFRONT_AWNING_PALETTE[2]), step(0.4, sfSeed2)))
+    c.assign(mix(c, color(STOREFRONT_AWNING_PALETTE[3]), step(0.6, sfSeed2)))
+    c.assign(mix(c, color(STOREFRONT_AWNING_PALETTE[4]), step(0.8, sfSeed2)))
+    return c
+  })()
+  const frameCol = Fn(() => {
+    const c = color(STOREFRONT_FRAME_PALETTE[0]).toVar()
+    c.assign(mix(c, color(STOREFRONT_FRAME_PALETTE[1]), step(0.17, bSeed)))
+    c.assign(mix(c, color(STOREFRONT_FRAME_PALETTE[2]), step(0.34, bSeed)))
+    c.assign(mix(c, color(STOREFRONT_FRAME_PALETTE[3]), step(0.50, bSeed)))
+    c.assign(mix(c, color(STOREFRONT_FRAME_PALETTE[4]), step(0.67, bSeed)))
+    c.assign(mix(c, color(STOREFRONT_FRAME_PALETTE[5]), step(0.84, bSeed)))
+    return c
+  })()
   const cover = allowed.mul(wHalf.mul(2).mul(wh.sub(wl)).div(bay.mul(sH))).clamp(0, 0.8)
 
   // Roofs: clay tile or slate courses on pitched roofs; weathered tar-gravel membrane seams, ponding grime & rooftop mechanical pads on flat roofs.
@@ -427,7 +550,7 @@ export function createStationKitMaterials(
     wallAlb.assign(mix(wallAlb, color('#d7d0c0'), sill.mul(0.8)))
     wallAlb.assign(mix(wallAlb, color('#c9c3b4'), lintel.mul(0.75)))
     wallAlb.assign(mix(wallAlb, signCol, fascia))
-    wallAlb.assign(mix(wallAlb, wallAlb.mul(0.52), awning.mul(0.7)))
+    wallAlb.assign(mix(wallAlb, awningCol, awning.mul(0.82)))
     wallAlb.assign(mix(wallAlb, color('#5c6670'), curtainRib.mul(0.28).mul(float(1).sub(farFade))))
     wallAlb.assign(mix(wallAlb, color('#2a313a'), ribbonSpandrel.mul(0.72)))
     wallAlb.assign(mix(wallAlb, wallAlb.mul(1.10).min(vec3(0.92, 0.92, 0.92)), towerPilaster.mul(0.65)))
