@@ -868,7 +868,7 @@ export class UnifiedWorldSurface {
     const second = this.projectWorldXZToSplineInto(wx, wz, { ...own }, false, this.other!)
     const [west, north] = this.cache!.leg === 'north' ? [second, own] : [own, second]
     const on = (leg: Leg, proj: typeof own) => this.spline.portland!.onLeg(leg, () => this.evaluateSurfaceFromCorridorCoords(wx, wz, proj))
-    if (west.s <= this.forkS && north.s <= this.forkS) return { ...on('west', west), leg: 'west' }
+    if (west.s <= this.forkS && north.s <= this.forkS) return { ...on('west', west), leg: this.spline.portland?.atPortlandFork ? 'north' : 'west' }
     const toWest = Math.hypot(wx - west.footX, wz - west.footZ), toNorth = Math.hypot(wx - north.footX, wz - north.footZ)
     const share = smoothstep(-FORK_JOIN, FORK_JOIN, (toNorth - toWest) / (toNorth + toWest + 1e-3))
     if (share === 1) return { ...on('west', west), leg: 'west' }
