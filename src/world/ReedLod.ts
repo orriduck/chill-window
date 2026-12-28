@@ -1,14 +1,76 @@
 import * as THREE from 'three/webgpu'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { ensureFloat32Attributes } from '../core/Assets'
 
 /** Reeds closer than this to the track keep the full clump; the rest use the light one, fixed for life. */
 export const REED_NEAR_LATERAL_M = 30
 const PRISM_SIDES = 7
 const WELD_M = 1e-4
 const PART_GAP_M = 0.01
+/** Connected components with more than this many triangles (e.g. bevelled cattail seed heads) are simplified to a 7-sided prism. */
+const PRISM_MIN_TRIS = 60
 
 interface Box {
   min: THREE.Vector3
   max: THREE.Vector3
+}
+
+/**
+ * Merges every mesh in a loaded `marsh-reeds` scene (both arched green blades/stems AND brown cattail
+ * seed heads) into one non-indexed BufferGeometry with each node's transform applied and its material
+ * linear RGB baked into vertex `color`. Preserves the full clump in a single draw call.
+ */
+export function extractMergedReedGeometry(root: THREE.Object3D): THREE.BufferGeometry | null {
+  root.updateMatrixWorld(true)
+  const rootInv = root.matrixWorld.clone().invert()
+  const tmpMat = new THREE.Matrix4()
+  const parts: THREE.BufferGeometry[] = []
+
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh) || !obj.geometry || !obj.geometry.getAttribute('position')) return
+    const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material
+    const baked = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry.clone()
+    ensureFloat32Attributes(baked)
+    for (const k of Object.keys(baked.attributes)) {
+      if (k !== 'position' && k !== 'normal' && k !== 'color') {
+        baked.deleteAttribute(k)
+      }
+    }
+    if (!baked.getAttribute('normal')) baked.computeVertexNormals()
+
+    const posAttr = baked.getAttribute('position')
+    const col = (mat as THREE.MeshStandardMaterial | undefined)?.color ?? new THREE.Color('#4a5b34')
+    const existingCol = baked.getAttribute('color')
+    const colors = new Float32Array(posAttr.count * 3)
+    if (existingCol) {
+      for (let i = 0; i < posAttr.count; i++) {
+        colors[i * 3] = existingCol.getX(i) * col.r
+        colors[i * 3 + 1] = existingCol.getY(i) * col.g
+        colors[i * 3 + 2] = existingCol.getZ(i) * col.b
+      }
+    } else {
+      for (let i = 0; i < posAttr.count; i++) {
+        colors[i * 3] = col.r
+        colors[i * 3 + 1] = col.g
+        colors[i * 3 + 2] = col.b
+      }
+    }
+    baked.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+
+    tmpMat.multiplyMatrices(rootInv, obj.matrixWorld)
+    baked.applyMatrix4(tmpMat)
+    parts.push(baked)
+  })
+
+  if (parts.length === 0) return null
+  const merged = parts.length === 1 ? parts[0] : mergeGeometries(parts, false)
+  if (parts.length > 1) {
+    for (const g of parts) g.dispose()
+  }
+  if (!merged) return null
+  merged.computeBoundingBox()
+  merged.computeBoundingSphere()
+  return merged
 }
 
 function weldedComponents(g: THREE.BufferGeometry): number[][] {
@@ -79,77 +141,137 @@ function touches(a: Box, b: Box): boolean {
 }
 
 /**
- * Light version of a reed clump for reeds away from the track: each part (touching mesh pieces, e.g. one
- * bevelled cattail head) becomes a 7-sided capped prism (the cattail heads are 7-sided cylinders) over the part's bounding box, with the part's
- * mean vertex colour. Same footprint, height and colour; 28 triangles a part instead of ~190.
+ * Light version of a reed clump for reeds away from the track:
+ * - Lean parts (arched reed blades and stems, <= `PRISM_MIN_TRIS` triangles) are kept as-is so far reeds
+ *   never degrade into fat vertical cylinders.
+ * - Dense parts (bevelled cattail seed heads, > `PRISM_MIN_TRIS` triangles) become 7-sided capped prisms
+ *   over each part's bounding box using THAT part's own mean vertex colour.
  */
 export function buildReedFarGeometry(full: THREE.BufferGeometry): THREE.BufferGeometry {
-  const boxes = weldedComponents(full).map((tris) => boxOf(full, tris))
-  const parts: Box[] = []
-  for (const b of boxes) {
-    const hit = parts.find((p) => touches(p, b))
+  const pos = full.getAttribute('position')
+  const norm = full.getAttribute('normal')
+  const srcColor = full.getAttribute('color')
+  const index = full.index
+
+  const meanColorOf = (tris: number[]): THREE.Vector3 => {
+    const c = new THREE.Vector3(1, 1, 1)
+    if (!srcColor || tris.length === 0) return c
+    c.set(0, 0, 0)
+    let n = 0
+    for (const t of tris) {
+      for (let k = 0; k < 3; k++) {
+        const i = index ? index.getX(t * 3 + k) : t * 3 + k
+        c.x += srcColor.getX(i)
+        c.y += srcColor.getY(i)
+        c.z += srcColor.getZ(i)
+        n++
+      }
+    }
+    return c.divideScalar(n)
+  }
+
+  const comps = weldedComponents(full).map((tris) => ({
+    tris,
+    box: boxOf(full, tris),
+    color: meanColorOf(tris)
+  }))
+
+  // Group dense touching components (e.g. split bevel caps of one cattail head) into prism parts,
+  // while keeping slender blades/stems untouched.
+  const keepComps: typeof comps = []
+  const prismParts: Array<{ min: THREE.Vector3; max: THREE.Vector3; colorSum: THREE.Vector3; count: number }> = []
+  for (const comp of comps) {
+    if (comp.tris.length <= PRISM_MIN_TRIS) {
+      keepComps.push(comp)
+      continue
+    }
+    const hit = prismParts.find((p) => touches(p, comp.box))
     if (hit) {
-      hit.min.min(b.min)
-      hit.max.max(b.max)
-    } else parts.push({ min: b.min.clone(), max: b.max.clone() })
+      hit.min.min(comp.box.min)
+      hit.max.max(comp.box.max)
+      hit.colorSum.addScaledVector(comp.color, comp.tris.length)
+      hit.count += comp.tris.length
+    } else {
+      prismParts.push({
+        min: comp.box.min.clone(),
+        max: comp.box.max.clone(),
+        colorSum: comp.color.clone().multiplyScalar(comp.tris.length),
+        count: comp.tris.length
+      })
+    }
   }
   for (let merged = true; merged; ) {
     merged = false
-    for (let i = 0; i < parts.length && !merged; i++)
-      for (let j = i + 1; j < parts.length; j++)
-        if (touches(parts[i], parts[j])) {
-          parts[i].min.min(parts[j].min)
-          parts[i].max.max(parts[j].max)
-          parts.splice(j, 1)
+    for (let i = 0; i < prismParts.length && !merged; i++) {
+      for (let j = i + 1; j < prismParts.length; j++) {
+        if (touches(prismParts[i], prismParts[j])) {
+          prismParts[i].min.min(prismParts[j].min)
+          prismParts[i].max.max(prismParts[j].max)
+          prismParts[i].colorSum.add(prismParts[j].colorSum)
+          prismParts[i].count += prismParts[j].count
+          prismParts.splice(j, 1)
           merged = true
           break
         }
+      }
+    }
   }
-  parts.sort((a, b) => a.min.x - b.min.x || a.min.z - b.min.z)
-
-  const srcColor = full.getAttribute('color')
-  const tint = new THREE.Vector3(1, 1, 1)
-  if (srcColor) {
-    tint.set(0, 0, 0)
-    for (let i = 0; i < srcColor.count; i++) tint.x += srcColor.getX(i)
-    for (let i = 0; i < srcColor.count; i++) tint.y += srcColor.getY(i)
-    for (let i = 0; i < srcColor.count; i++) tint.z += srcColor.getZ(i)
-    tint.divideScalar(srcColor.count)
-  }
+  prismParts.sort((a, b) => a.min.x - b.min.x || a.min.z - b.min.z)
 
   const positions: number[] = []
   const normals: number[] = []
   const colors: number[] = []
   const indices: number[] = []
-  const push = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => {
+  const push = (x: number, y: number, z: number, nx: number, ny: number, nz: number, r: number, g: number, b: number) => {
     positions.push(x, y, z)
     normals.push(nx, ny, nz)
-    colors.push(tint.x, tint.y, tint.z)
+    colors.push(r, g, b)
     return positions.length / 3 - 1
   }
-  for (const p of parts) {
+
+  for (const comp of keepComps) {
+    for (const t of comp.tris) {
+      const triIdx: number[] = []
+      for (let k = 0; k < 3; k++) {
+        const i = index ? index.getX(t * 3 + k) : t * 3 + k
+        const cr = srcColor ? srcColor.getX(i) : 1
+        const cg = srcColor ? srcColor.getY(i) : 1
+        const cb = srcColor ? srcColor.getZ(i) : 1
+        const nx = norm ? norm.getX(i) : 0
+        const ny = norm ? norm.getY(i) : 1
+        const nz = norm ? norm.getZ(i) : 0
+        triIdx.push(push(pos.getX(i), pos.getY(i), pos.getZ(i), nx, ny, nz, cr, cg, cb))
+      }
+      indices.push(triIdx[0], triIdx[1], triIdx[2])
+    }
+  }
+
+  for (const p of prismParts) {
     const cx = (p.min.x + p.max.x) / 2
     const cz = (p.min.z + p.max.z) / 2
     const rx = (p.max.x - p.min.x) / 2
     const rz = (p.max.z - p.min.z) / 2
+    const cr = p.count > 0 ? p.colorSum.x / p.count : 1
+    const cg = p.count > 0 ? p.colorSum.y / p.count : 1
+    const cb = p.count > 0 ? p.colorSum.z / p.count : 1
     for (let i = 0; i < PRISM_SIDES; i++) {
       const a0 = (i / PRISM_SIDES) * Math.PI * 2
       const a1 = ((i + 1) / PRISM_SIDES) * Math.PI * 2
       const am = (a0 + a1) / 2
       const nx = Math.cos(am)
       const nz = Math.sin(am)
-      const b0 = push(cx + Math.cos(a0) * rx, p.min.y, cz + Math.sin(a0) * rz, nx, 0, nz)
-      const b1 = push(cx + Math.cos(a1) * rx, p.min.y, cz + Math.sin(a1) * rz, nx, 0, nz)
-      const t1 = push(cx + Math.cos(a1) * rx, p.max.y, cz + Math.sin(a1) * rz, nx, 0, nz)
-      const t0 = push(cx + Math.cos(a0) * rx, p.max.y, cz + Math.sin(a0) * rz, nx, 0, nz)
+      const b0 = push(cx + Math.cos(a0) * rx, p.min.y, cz + Math.sin(a0) * rz, nx, 0, nz, cr, cg, cb)
+      const b1 = push(cx + Math.cos(a1) * rx, p.min.y, cz + Math.sin(a1) * rz, nx, 0, nz, cr, cg, cb)
+      const t1 = push(cx + Math.cos(a1) * rx, p.max.y, cz + Math.sin(a1) * rz, nx, 0, nz, cr, cg, cb)
+      const t0 = push(cx + Math.cos(a0) * rx, p.max.y, cz + Math.sin(a0) * rz, nx, 0, nz, cr, cg, cb)
       indices.push(b0, t1, b1, b0, t0, t1)
     }
     for (const [y, ny] of [[p.max.y, 1], [p.min.y, -1]] as const) {
-      const c = push(cx, y, cz, 0, ny, 0)
+      const c = push(cx, y, cz, 0, ny, 0, cr, cg, cb)
       const ring: number[] = []
       for (let i = 0; i < PRISM_SIDES; i++) {
         const a = (i / PRISM_SIDES) * Math.PI * 2
-        ring.push(push(cx + Math.cos(a) * rx, y, cz + Math.sin(a) * rz, 0, ny, 0))
+        ring.push(push(cx + Math.cos(a) * rx, y, cz + Math.sin(a) * rz, 0, ny, 0, cr, cg, cb))
       }
       for (let i = 0; i < PRISM_SIDES; i++) {
         const j = (i + 1) % PRISM_SIDES
@@ -158,6 +280,7 @@ export function buildReedFarGeometry(full: THREE.BufferGeometry): THREE.BufferGe
       }
     }
   }
+
   const g = new THREE.BufferGeometry()
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))

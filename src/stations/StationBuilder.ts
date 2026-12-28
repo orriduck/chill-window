@@ -3240,6 +3240,7 @@ export class StationManager {
         },
         {
           skipBufferStops: isHero || isThroughReverse,
+          isHero,
           extraTracks: desc.stationId === 'zurich-hb' ? ZURICH_SURVEYED_TRACKS : undefined,
           throughContinuationStartZ: isThroughReverse ? foldMaxZ : undefined
         }
