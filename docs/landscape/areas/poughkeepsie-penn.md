@@ -31,6 +31,19 @@ Rail heights along the open line are smoothed estimates from AWS Terrain Tiles c
 
 ## C. Roads and water
 
+At km 104.04 the George Washington Bridge carries two superposed pairs of roadways.
+The rounded pier keys of each pair are too close to identify one level alone.
+`doubleDecks` pairs the half-metre crossing centres, lower first. The lower bents carry
+both levels via posts along the kerbs, keeping the lower lanes open. The bearing spacing
+and post dimensions are model estimates. See the [bridge references](../../../REFERENCES.md).
+
+Road benches follow the encoded road vertices. Esri World Imagery and the OSM extract
+locate the shore roads. The 2026-12-27 check of 3DEP samples along Breakneck Road
+gave ground heights about 7.1 to 9.5 m above the estimated rail profile between
+km 30.413 and 30.547. The game blends these heights into the coarser hillside.
+The other benches fit the local approaches, shoulders and water surface.
+They do not establish surveyed road or deck elevations.
+
 The [53 USGS 3DEP tiles](../../../tools/station-refs/3dep/poughkeepsie-penn.txt) provide 1 m bare-earth LiDAR (NAD83 UTM 18N, NAVD88 metres: `NY_SouthEast4County_A22`, `NY_FEMAR2_Central_2018_D19`, `NY_CMPG_2013`, `NY_Sandy_Ul_Du_Or_2013`, `NJ_NE6County_B23`) covering Manhattan through Poughkeepsie.
 Along the open line, `legcrossings.py` resolves 96 road/rail crossings and bridges (including Mid-Hudson Bridge, Bear Mountain Bridge, Tappan Zee / Gov. Mario M. Cuomo Bridge, and George Washington Bridge approaches) and `legroads.py` maps 3,975 road rows (389 km).
 At Poughkeepsie, `streets --only poughkeepsie` extracts 1,461 street ways, 93 traffic signals, and 336 crossings into the Road Stage B1 graph. Main Street Bridge ([way 479614133](https://www.openstreetmap.org/way/479614133)) uses an explicit 6.8 m rail-deck rise in `roadGraph.mjs` to clear Track 2 cleanly; deck heights without tagged clearance remain DEM-estimated.

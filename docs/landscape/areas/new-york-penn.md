@@ -41,6 +41,18 @@ No dispatch assignment is known. The in-game platform sides remain right at Penn
 
 ## C. Roads and edges
 
+On the Astoria viaduct the two Grand Central Parkway carriageways at km 9.6305 and
+9.645 share one opening. The `sharedOpenings` rows give the two outer abutments
+followed by the encoded underpass centres, in metres from Penn. The compiler checks
+each centre against the crossing data before writing the shared span. The skew
+clearance check still applies across the full width of the railway.
+
+At Hell Gate the northern water edge met a high bank in one terrain sample.
+The valley blends the bank into the bridge approach without changing the water
+outline or the rail profile. The Esri imagery and mapped streets constrain the
+plan. Nearby 3DEP bare-earth spot checks on 2026-12-27 supplied a height check
+at Shore Boulevard. The slope, pier locations and road transitions are estimates.
+
 Penn's original roads stay at their original heights. At New Haven the bridge ways
 [Chapel Street](https://www.openstreetmap.org/way/94003135) and
 [Olive Street](https://www.openstreetmap.org/way/216999486) use a design rise of 6.8 m

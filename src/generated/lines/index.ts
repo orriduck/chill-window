@@ -358,7 +358,8 @@ export const MEASURED_LINES: readonly MeasuredLine[] = [
     towns: () => import('./penn-new-haven/towns').then((m) => m.TOWNS),
     looks: [[0,"nec_metro"],[28000,"new_england"],[105000,"nec_metro"]],
     roads: () => import('./penn-new-haven/roads').then((m) => m.ROADS),
-    landmarks: () => import('./penn-new-haven/landmarks').then((m) => m.LANDMARKS)
+    landmarks: () => import('./penn-new-haven/landmarks').then((m) => m.LANDMARKS),
+    valleys: [{"midM":11615,"halfSpanM":180,"depthM":22,"sideM":16}]
   },
   {
     id: 'portland-freeport',

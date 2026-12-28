@@ -27,6 +27,8 @@ export interface CrossingData {
   /** Places with room for a pier: metres along the line, then metres to the right of it. */
   piers?: readonly (readonly number[])[]
   legs?: readonly (readonly number[])[]
+  /** Two superposed roadways on one frame, lower and upper crossing centres in survey metres. */
+  doubleDecks?: readonly (readonly [number, number])[]
   /** Crossing, flat half width, outer half width, then triples of past, right and relative elevation. */
   approachGrades?: readonly (readonly number[])[]
   /** Road bench in coarse terrain: flat and outer radii, then triples of survey distance, right, height over rail. */
@@ -77,6 +79,7 @@ export interface Crossing {
   /** The same for a plain bridge over the tracks of a station. */
   legs?: readonly number[]
   columnBent?: boolean
+  upperDeckRiseM?: number
   approachGrades?: { flat: number; radius: number; points: { past: number; lat: number; h: number }[] }[]
   /** Sides where other tracks of a station lie beside the line, on the same bridge or under it. */
   yard?: readonly number[]
@@ -253,6 +256,19 @@ function all(): IndexedLine[] {
     for (const c of list) for (let k = Math.floor((c.from - c.reachM) / CELL_M); k <= Math.floor((c.to + c.reachM) / CELL_M); k++) cells.set(k, [...(cells.get(k) ?? []), c])
     for (const [past, ...piers] of data.piers ?? []) for (const c of list) if (c.kind === 'over' && Math.abs(c.points[c.mid].past - gamePast(l, past)) < 3) c.piers = piers
     for (const [past, ...legs] of data.legs ?? []) for (const c of list) if (c.kind === 'over' && Math.abs(c.points[c.mid].past - gamePast(l, past)) < 3) c.legs = legs
+    for (const [lowerM, upperM] of data.doubleDecks ?? []) {
+      // Rounded pier keys alone cannot separate decks less than three metres apart.
+      const deck = (m: number) => list.find(c => c.kind === 'over' && Math.abs(c.points[c.mid].past - gamePast(l, m)) < 0.25)
+      const lower = deck(lowerM), upper = deck(upperM)
+      const legs = data.legs?.find(([m, ...sites]) => Math.abs(m - lowerM) <= 0.5 && sites.length)
+      if (!lower || !upper || !legs || upper.points[upper.mid].h - lower.points[lower.mid].h < 5.5) {
+        throw new Error(`Invalid double deck on ${l.line.id} at ${lowerM} m`)
+      }
+      lower.legs = legs.slice(1)
+      lower.columnBent = true
+      lower.upperDeckRiseM = upper.points[upper.mid].h - lower.points[lower.mid].h
+      upper.legs = [] // Upper bearings rest on the lower deck's side posts.
+    }
     for (const [past, ...sides] of data.yards ?? []) for (const c of list) if (c.kind !== 'level' && Math.abs(c.points[c.mid].past - gamePast(l, past)) < 3) c.yard = sides
     const mouths = (data.mouths ?? []).map(([past, lat, turn, halfM, kind]): TunnelMouth => ({ past: gamePast(l, past), lat, turn: (turn * Math.PI) / 180, halfM, kind: MOUTHS[kind] }))
     return [{ data, grades: data.roadGrades && indexRoadGrades(data, l), at: { baseS, lengthM: l.lengthM, list, mouths, cells } }]
