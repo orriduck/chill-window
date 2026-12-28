@@ -284,8 +284,41 @@ export const ZURICH_SURVEYED_TRACKS: YardTrackGraph = {
 
 export const HERO_PLATFORM_CLEAR_Z_MIN = -158
 export const HERO_PLATFORM_CLEAR_Z_MAX = 172
-export const PLATFORM_SIDE_GANTRY_CLEAR_X = 8.25
+export const PLATFORM_SIDE_GANTRY_CLEAR_X = 8.7
 export const NEG_SIDE_PLATFORM_GANTRY_CLEAR_X = -24.8
+export const MAX_SIDING_WIRE_PORTAL_SPAN_M = 80
+
+export interface SidingWireSpan {
+  z0: number
+  z1: number
+}
+
+/**
+ * Trims a siding contact wire to consecutive portal-gantry spans strictly inside `[sidingZ0, sidingZ1]`
+ * so no wire runs unsupported across open platforms (e.g. `[-175..+61 m]` on Sargans / South Bend).
+ */
+export function computeSupportedSidingWireSpans(
+  sidingZ0: number,
+  sidingZ1: number,
+  gantryZs: readonly number[],
+  maxSpanM = MAX_SIDING_WIRE_PORTAL_SPAN_M
+): SidingWireSpan[] {
+  const sorted = [...gantryZs].sort((a, b) => a - b)
+  const spans: SidingWireSpan[] = []
+  for (let i = 0; i + 1 < sorted.length; i++) {
+    const a = sorted[i]
+    const b = sorted[i + 1]
+    if (b - a > maxSpanM) continue
+    if (a < sidingZ0 || b > sidingZ1) continue
+    const prev = spans[spans.length - 1]
+    if (prev && Math.abs(prev.z1 - a) < 1e-6) {
+      prev.z1 = b
+    } else {
+      spans.push({ z0: a, z1: b })
+    }
+  }
+  return spans
+}
 
 export interface YardGantryLayout {
   gantryMinX: number
@@ -372,17 +405,19 @@ export function buildStationYardTracksAndGantries(
 
   if (layout.extraTrackLocalXs.length === 0) return
 
-  const wireGeom = new THREE.BoxGeometry(0.035, 0.035, 1)
-  for (const sd of graph.sidings) {
-    const len = sd.z1 - sd.z0 - 40
-    if (len <= 0) continue
-    const wire = new THREE.Mesh(wireGeom, mats.ironMat)
-    wire.scale.z = len
-    wire.position.set(sd.x, 5.65, (sd.z0 + sd.z1) * 0.5)
-    staticRoot.add(wire)
-  }
   // 3. Wide European Steel Lattice Catenary Portal Gantries spanning ALL tracks (`01b-zurich-hb-tracks.jpg`!)
   const { gantryMinX, gantryMaxX, gantryZs } = computeYardGantryLayout(layout, { isHero: options?.isHero, endZ })
+  const wireGeom = new THREE.BoxGeometry(0.035, 0.035, 1)
+  for (const sd of graph.sidings) {
+    for (const span of computeSupportedSidingWireSpans(sd.z0, sd.z1, gantryZs)) {
+      const len = span.z1 - span.z0
+      if (len <= 0) continue
+      const wire = new THREE.Mesh(wireGeom, mats.ironMat)
+      wire.scale.z = len
+      wire.position.set(sd.x, 5.65, (span.z0 + span.z1) * 0.5)
+      staticRoot.add(wire)
+    }
+  }
   const gantrySpan = gantryMaxX - gantryMinX
   const gantryMidX = (gantryMinX + gantryMaxX) * 0.5
 
