@@ -6,6 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { LANDMARKS } from '../../generated/lines/osceola-galesburg/landmarks'
 import { getStationIndexById, getStationStopS } from '../../world/GlobalRailNetwork'
 import { legLineAt, loadScapes } from '../../world/legScape'
+import { LINE_BRIDGE_ABUTMENT_M, subtractBridgeIntervals } from '../../world/stations/legCrossings'
 import { curveLandmarkAlongSpline } from '../../world/stations/LegTowns'
 import { WorldSpline } from '../../world/WorldSpline'
 
@@ -75,4 +76,97 @@ it('preserves slender handrails and stair treads when the Burlington steelwork b
     }
   })
   expect(flat).toBe(0)
+})
+
+it('preserves uncovered approach spans outside a hero rail-bridge landmark', () => {
+  // Burlington crossing 253 spans [248997.104, 249640.102]; hero deck covers [248996.104, 249250.104].
+  const segs = subtractBridgeIntervals(248997.104, 249640.102, [[248996.104, 249250.104]])
+  expect(segs).toHaveLength(1)
+  expect(segs[0].a).toBeCloseTo(249250.104, 3)
+  expect(segs[0].b).toBeCloseTo(249640.102, 3)
+  expect(segs[0].padA).toBe(0)
+  expect(segs[0].padB).toBe(LINE_BRIDGE_ABUTMENT_M)
+
+  // Des Moines crossing 100 spans [121250.654, 121685.652]; hero deck covers [121468.653, 121622.653].
+  const dm = subtractBridgeIntervals(121250.654, 121685.652, [[121468.653, 121622.653]])
+  expect(dm).toHaveLength(2)
+  expect(dm[0].a).toBeCloseTo(121250.654, 3)
+  expect(dm[0].b).toBeCloseTo(121468.653, 3)
+  expect(dm[0].padA).toBe(LINE_BRIDGE_ABUTMENT_M)
+  expect(dm[0].padB).toBe(0)
+  expect(dm[1].a).toBeCloseTo(121622.653, 3)
+  expect(dm[1].b).toBeCloseTo(121685.652, 3)
+  expect(dm[1].padA).toBe(0)
+  expect(dm[1].padB).toBe(LINE_BRIDGE_ABUTMENT_M)
+
+  // Skunk crossing 174 spans [193507.343, 193824.341]; hero deck covers [193667.342, 193803.342].
+  const sk = subtractBridgeIntervals(193507.343, 193824.341, [[193667.342, 193803.342]])
+  expect(sk).toHaveLength(2)
+  expect(sk[0].b - sk[0].a).toBeCloseTo(159.999, 2)
+  expect(sk[1].b - sk[1].a).toBeCloseTo(20.999, 2)
+
+  // Plattsmouth crossing 40 and Calumet crossing 30 keep uncovered approaches intact.
+  const pl = subtractBridgeIntervals(35265.689, 35708.639, [[35290.669, 35586.669]])
+  expect(pl).toHaveLength(2)
+  expect(pl[1].b - pl[1].a).toBeCloseTo(121.97, 2)
+  const cal = subtractBridgeIntervals(20940.725, 21046.485, [[20916.483, 21020.483]])
+  expect(cal).toHaveLength(1)
+  expect(cal[0].b - cal[0].a).toBeCloseTo(26.002, 2)
+
+  // A landmark fully covering a crossing suppresses the entire generic bridge.
+  expect(subtractBridgeIntervals(100, 140, [[80, 160]])).toHaveLength(0)
+
+  // A landmark in the middle of a long crossing leaves both shore approaches intact.
+  const both = subtractBridgeIntervals(0, 400, [[150, 250]])
+  expect(both).toEqual([
+    { a: 0, b: 150, padA: LINE_BRIDGE_ABUTMENT_M, padB: 0 },
+    { a: 250, b: 400, padA: 0, padB: LINE_BRIDGE_ABUTMENT_M }
+  ])
+})
+
+it('grounds every approach handrail on Haigler and Trenton Pratt truss bridges', async () => {
+  for (const [id, ranges] of [
+    ['haigler-republican-river-bridge', [[-78, -36], [36, 78]] as const],
+    ['trenton-republican-river-bridge', [[-54, -30], [30, 54]] as const]
+  ] as const) {
+    const scene = await bridge('fort-morgan-mccook', id)
+    let ironMesh: Mesh | undefined
+    let deckMesh: Mesh | undefined
+    scene.traverse(obj => {
+      if (!(obj instanceof Mesh)) return
+      if (obj.name.includes('bridge_iron')) ironMesh = obj
+      if (obj.name.includes('bridge_deck')) deckMesh = obj
+    })
+    expect(ironMesh, `${id} bridge_iron`).toBeDefined()
+    expect(deckMesh, `${id} bridge_deck`).toBeDefined()
+    const pos = ironMesh!.geometry.attributes.position
+    const v = new Vector3()
+    const worldPts: Vector3[] = []
+    let minY = Infinity
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(ironMesh!.matrixWorld)
+      worldPts.push(v.clone())
+      minY = Math.min(minY, v.y)
+    }
+    // Posts must embed down into the walkway slab (-0.52..-0.36 m), not float at +0.95 m.
+    expect(minY, `${id} handrail post minY`).toBeLessThanOrEqual(-0.36)
+    // Verify a post exists near each end and mid-span of every approach handrail.
+    for (const [z0, z1] of ranges) {
+      for (const rx of [-7.30, 3.10]) {
+        for (const zSample of [z0 + 0.1, (z0 + z1) * 0.5, z1 - 0.1]) {
+          const foundLow = worldPts.some(p => Math.abs(p.x - rx) < 0.08 && Math.abs(p.z - zSample) < 1.8 && p.y <= -0.36)
+          expect(foundLow, `${id} grounded post near x=${rx}, z=${zSample}`).toBe(true)
+        }
+      }
+    }
+    // Verify walkway overhangs directly beneath both handrail lines.
+    for (const [z0, z1] of ranges) {
+      for (const rx of [-7.30, 3.10]) {
+        const ray = new Raycaster(new Vector3(rx, 0.2, (z0 + z1) * 0.5), new Vector3(0, -1, 0), 0, 1.0)
+        const hit = ray.intersectObject(deckMesh!)[0]
+        expect(hit, `${id} deck walkway under x=${rx}`).toBeDefined()
+        expect(hit.point.y).toBeCloseTo(-0.36, 1)
+      }
+    }
+  }
 })

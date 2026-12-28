@@ -35,6 +35,7 @@ export const LANDMARKS: readonly LegLandmark[] = [
     yawDeg: 0,
     anchor: 'rail',
     excludeAlongHalfM: 56,
+    bridgeDeckHalfM: 52,
     excludeSideHalfM: 16,
     url: calumetRiverLiftUrl
   }

@@ -24,6 +24,7 @@ export const LANDMARKS: readonly LegLandmark[] = [
     yawDeg: 0,
     anchor: 'rail',
     excludeAlongHalfM: 274,
+    bridgeDeckHalfM: 271,
     excludeSideHalfM: 12,
     url: senecaRiverBridgeUrl
   },

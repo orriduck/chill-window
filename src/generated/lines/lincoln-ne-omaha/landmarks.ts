@@ -15,6 +15,7 @@ export const LANDMARKS: readonly LegLandmark[] = [
     yawDeg: 0,
     anchor: 'rail',
     excludeAlongHalfM: 42,
+    bridgeDeckHalfM: 38,
     excludeSideHalfM: 16,
     url: saltCreekAshlandUrl
   },
@@ -35,6 +36,7 @@ export const LANDMARKS: readonly LegLandmark[] = [
     yawDeg: 0,
     anchor: 'rail',
     excludeAlongHalfM: 46,
+    bridgeDeckHalfM: 42,
     excludeSideHalfM: 16,
     url: westPapillionUrl
   },
