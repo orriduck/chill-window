@@ -48,6 +48,14 @@ import concAlbedo from './landmarks/customs_concrete_panel_albedo.ktx2?url'
 import concNormal from './landmarks/customs_concrete_panel_normal.ktx2?url'
 import concRough from './landmarks/customs_concrete_panel_roughness.ktx2?url'
 
+import riprapAlbedo from './landmarks/chaudiere_slate_riprap_albedo.ktx2?url'
+import riprapNormal from './landmarks/chaudiere_slate_riprap_normal.ktx2?url'
+import riprapRough from './landmarks/chaudiere_slate_riprap_roughness.ktx2?url'
+
+import timberAlbedo from './landmarks/border_cedar_timber_albedo.ktx2?url'
+import timberNormal from './landmarks/border_cedar_timber_normal.ktx2?url'
+import timberRough from './landmarks/border_cedar_timber_roughness.ktx2?url'
+
 const QUEBEC_BORDER_PBR: NonNullable<LegLandmark['textures']> = {
   quebec_greystone_ashlar: { albedo: stoneAlbedo, normal: stoneNormal, roughness: stoneRough, repeat: [1, 1] },
   chaudiere_riveted_steel: { albedo: steelAlbedo, normal: steelNormal, roughness: steelRough, repeat: [1, 1] },
@@ -56,7 +64,9 @@ const QUEBEC_BORDER_PBR: NonNullable<LegLandmark['textures']> = {
   standing_seam_tin_roof: { albedo: tinAlbedo, normal: tinNormal, roughness: tinRough, repeat: [1, 1] },
   snow_dusted_spruce_logs: { albedo: logsAlbedo, normal: logsNormal, roughness: logsRough, repeat: [1, 1] },
   border_granite_outcrop: { albedo: cliffAlbedo, normal: cliffNormal, roughness: cliffRough, repeat: [1, 1] },
-  customs_concrete_panel: { albedo: concAlbedo, normal: concNormal, roughness: concRough, repeat: [1, 1] }
+  customs_concrete_panel: { albedo: concAlbedo, normal: concNormal, roughness: concRough, repeat: [1, 1] },
+  chaudiere_slate_riprap: { albedo: riprapAlbedo, normal: riprapNormal, roughness: riprapRough, repeat: [1, 1] },
+  border_cedar_timber: { albedo: timberAlbedo, normal: timberNormal, roughness: timberRough, repeat: [1, 1] }
 }
 
 export const LANDMARKS: readonly LegLandmark[] = [
