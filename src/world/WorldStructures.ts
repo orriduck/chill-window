@@ -817,7 +817,7 @@ export function buildMountainTunnelSegment(
       }
       const parts: [number, number, number, number, number, number][] = [[to - from + 0.3, 0.32, 1.3, (from + to) / 2, top + 0.16, 0]]
       // The land is left open in front of a bank: this apron closes it beside the bed.
-      if (!isCityCover(portalSmp.s) && !free) parts.push([2 * half, 0.4, PORTAL_APRON_M, 0, -0.75, PORTAL_APRON_M / 2])
+      if (!isCityCover(portalSmp.s) && !free) parts.push([2 * half, 0.4, PORTAL_APRON_M, 0, -0.64, PORTAL_APRON_M / 2 - 1.5])
       let at = from
       for (const [a, b] of openings) {
         parts.push([a - at, top + 0.8, 0.9, (at + a) / 2, (top - 0.8) / 2, 0], [b - a, top - cityCeilingM, 0.9, (a + b) / 2, (top + cityCeilingM) / 2, 0])
@@ -843,23 +843,26 @@ export function buildMountainTunnelSegment(
       portal.scale.set(1.62, 1.14, 1.0)
       g.add(portal)
       // Close the punched Ring 0 portal opening beside the ballast bed (same guard as city-cover portals)
-      // plus flared masonry portal wing walls sealing the Ring 0 vertical cut beside the tracks (4.3 m+ clear of both tracks).
-      const apron = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.4, PORTAL_APRON_M), mats.stoneMat)
-      apron.position.copy(portalCenter).addScaledVector(up, -0.75).addScaledVector(tmpFwd, PORTAL_APRON_M / 2 - 1.5)
+      // plus flared masonry portal wing walls sealing the Ring 0 vertical cut beside the tracks (3.5 m clear of both track centers).
+      const apron = new THREE.Mesh(new THREE.BoxGeometry(19.0, 0.4, PORTAL_APRON_M), mats.stoneMat)
+      apron.position.copy(portalCenter).addScaledVector(up, -0.64).addScaledVector(tmpFwd, PORTAL_APRON_M / 2 - 1.5)
       apron.quaternion.setFromRotationMatrix(basis)
       g.add(apron)
-      const wingLen = PORTAL_APRON_M - 1.2
+      const wingLen = PORTAL_APRON_M
+      const wingDepth = 3.6
       for (const side of [-1, 1]) {
         const shape = new THREE.Shape()
-        shape.moveTo(-1.5, -1.5)
-        shape.lineTo(wingLen - 1.5, -1.5)
-        shape.lineTo(wingLen - 1.5, 2.2)
-        shape.lineTo(-1.5, 9.6)
+        shape.moveTo(-1.5, -1.6)
+        shape.lineTo(wingLen - 1.5, -1.6)
+        shape.lineTo(wingLen - 1.5, 1.6)
+        shape.lineTo(-1.5, 10.6)
         shape.closePath()
-        const wingGeo = new THREE.ExtrudeGeometry(shape, { depth: 1.8, bevelEnabled: false })
+        const wingGeo = new THREE.ExtrudeGeometry(shape, { depth: wingDepth, bevelEnabled: false })
         // Shape lies in XY (X = forward along portal +Z, Y = height +Y); rotate so depth spans local X and shape-X spans local Z.
         wingGeo.rotateY(-Math.PI / 2)
-        wingGeo.translate(side * 7.2 + 0.9, 0, 0)
+        // Keep the inner track-facing edge at |x| = 5.6 m (3.5 m clear of both track centers, flush with headwall pier)
+        // so the Ring 0 cut slope at |lat| = 4.0..7.5 stays cleanly behind the masonry face.
+        wingGeo.translate(side > 0 ? 5.6 + wingDepth : -5.6, 0, 0)
         const wing = new THREE.Mesh(wingGeo, mats.stoneMat)
         wing.position.copy(portalCenter)
         wing.quaternion.setFromRotationMatrix(basis)

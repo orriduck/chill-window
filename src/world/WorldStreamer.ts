@@ -2674,10 +2674,11 @@ export class WorldStreamer {
       hasSubseaTunnel = isSubseaTunnel
       isTunnelPortalChunk = samples.some((sp) => sp.tunnelFactor < 0.45)
       const freeCover = !this.spline.bostonDeparture && samples.some((sp) => isFreeCover(sp.s))
+      const earthCover = freeCover && samples.some((sp) => isEarthCover(sp.s))
       group.add(
         isSubseaTunnel
           ? buildSubseaTunnelSegment(samples, this.structureMats)
-          : buildMountainTunnelSegment(samples, this.structureMats, this.assets, this.spline.bostonDeparture || isCityCover(midSample.s) || freeCover, !this.spline.bostonDeparture && (freeCover || isCityCover(midSample.s)) ? COVER_CEILING_M : 0, (freeCover && !isEarthCover(midSample.s)) || onChicagoSouthApproach(midSample.s) || onPennEastApproach(midSample.s))
+          : buildMountainTunnelSegment(samples, this.structureMats, this.assets, this.spline.bostonDeparture || isCityCover(midSample.s) || freeCover, !this.spline.bostonDeparture && (freeCover || isCityCover(midSample.s)) ? COVER_CEILING_M : 0, (freeCover && !earthCover) || onChicagoSouthApproach(midSample.s) || onPennEastApproach(midSample.s))
       )
     }
     const hasSnowShed = samples.some((sp) => sp.snowShedFactor > 0.35)
