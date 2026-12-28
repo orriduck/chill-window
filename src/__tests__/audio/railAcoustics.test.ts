@@ -29,19 +29,29 @@ describe('the train and the line', () => {
     expect(mix({ country: 'USA', speedKmh: 144 }).railInterval).toBeCloseTo(ballast.railInterval / 2)
   })
 
-  it('gives each selectable drive a different sweep in both directions', () => {
-    const pulls = new Set<number>(), brakes = new Set<number>()
-    for (const { id: train } of PLAYER_TRAINS) {
-      const pull = mix({ train }), brake = mix({ train, tractionEffort: -0.5, acceleration: -0.5 })
-      expect(pull.tractionHz).toBeGreaterThan(mix({ train, speedKmh: 24 }).tractionHz)
-      expect(brake.brakeHz).toBeGreaterThan(mix({ train, speedKmh: 24, tractionEffort: -0.5 }).brakeHz)
-      expect(pull.tractionGain).toBeGreaterThan(0)
-      expect(brake.brakeInverterGain).toBeGreaterThan(0)
-      pulls.add(pull.tractionHz)
-      brakes.add(brake.brakeHz)
+  it('keeps every pair of trains audibly separated during both launch and braking', () => {
+    // Allow pitch drops as the pulse count falls. Require at least three
+    // semitones of separation somewhere in the first 80 km/h for each pair.
+    for (const tractionEffort of [0.7, -0.5]) {
+      const sweeps = PLAYER_TRAINS.map(({ id: train }) =>
+        [10, 20, 30, 40, 50, 60, 70, 80].map(speedKmh => {
+          const sound = mix({ train, speedKmh, tractionEffort })
+          expect(sound.tractionGain + sound.brakeInverterGain).toBeGreaterThan(0)
+          return tractionEffort > 0 ? sound.tractionHz : sound.brakeHz
+        }))
+      sweeps.forEach((a, i) => {
+        for (const b of sweeps.slice(i + 1)) {
+          expect(Math.max(...a.map((hz, j) => 12 * Math.abs(Math.log2(hz / b[j]))))).toBeGreaterThan(3)
+        }
+      })
     }
-    expect(pulls.size).toBe(PLAYER_TRAINS.length)
-    expect(brakes.size).toBe(PLAYER_TRAINS.length)
+  })
+
+  it('steps down the Acela inverter while its gear keeps rising, with a later change on the return sweep', () => {
+    const at = (speedKmh: number) => mix({ train: 'amtrak-acela', speedKmh })
+    expect(at(43).tractionHz).toBeLessThan(at(42).tractionHz * 0.75)
+    expect(at(43).gearHz / at(42).gearHz).toBeCloseTo(43 / 42)
+    expect(at(37).brakeHz).toBeGreaterThan(at(38).brakeHz * 1.3)
   })
 
   it('honours effort over net acceleration and fades regen at rest', () => {

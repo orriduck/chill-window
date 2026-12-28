@@ -29,48 +29,101 @@ const ALPINE =        { body: 1,    sing: 1,    lowHz: 240, highHz: 760, q: 1,  
 const NORTH_AMERICA = { body: 1.08, sing: 0.92, lowHz: 210, highHz: 680, q: 1,   joint: 0.66, spacingM: 30 }
 const BRANCH =        { body: 1.14, sing: 0.87, lowHz: 190, highHz: 620, q: 0.9, joint: 1, spacingM: 24 }
 
+// See docs/TRACTION_AUDIO.md for the measured inputs and the limits of
+// the model. Speeds are voicing estimates, not OEM controller set points.
+// Each band starts at its own speed in pull and regen. In asynchronous
+// mode the carrier is independent of motor rotation (optionally swept).
+// Synchronous PWM locks it to an odd multiple of the stator frequency.
+type Band = readonly [pullKmh: number, brakeKmh: number, mode: 'async' | 'sync', hzOrPulses: number, rampHzPerKmh?: number]
 interface Drive {
-  baseHz: number
-  riseHz: number
-  kneeKmh: number
-  steps: number
+  electricalHzPerKmh: number
   meshHzPerKmh: number
-  regenRatio: number
   level: number
+  asyncVoice?: 'lower' | 'double'
+  bands: readonly Band[]
 }
 
-// Video descriptions and induction recordings identify drive families.
-// Frequencies below are synthesis targets, not measured switching maps.
-// PWM changes mode as speed rises. The gear mesh follows shaft speed independently.
-// https://ietresearch.onlinelibrary.wiley.com/doi/full/10.1049/els2.12004
+const axleHz = (diameterM: number) => 1 / (3.6 * Math.PI * diameterM)
+const duplex = 3793 * 3 / (60 * 320)
+const acela = axleHz(1.016) * 71 / 23 * 2
+
 export const DRIVES: Record<TrainModelId, Drive> = {
-  // https://www.youtube.com/watch?v=wX26nMm0vp4
-  // https://tsa.at/tsa-referenzen/stadler-rail-e250-giruno-for-sbb/
-  // TSA rates the motor at 95 Hz / 2830 rpm. The audible sweep represents
-  // changing harmonics, not a 1:1 mapping of electrical frequency.
-  'sbb-giruno-rabe501': { baseHz: 78, riseHz: 236, kneeKmh: 58, steps: 3, meshHzPerKmh: 7.6, regenRatio: 0.86, level: 1 },
-  // https://www.youtube.com/watch?v=HiAJOgRqDY8 and https://www.youtube.com/watch?v=7oIcXEalaII
-  'amtrak-avelia-liberty': { baseHz: 92, riseHz: 324, kneeKmh: 95, steps: 0, meshHzPerKmh: 6.5, regenRatio: 0.91, level: 0.87 },
-  // https://www.youtube.com/watch?v=kg5txBL-TGw (acceleration 00:20)
-  'amtrak-acela': { baseHz: 66, riseHz: 226, kneeKmh: 72, steps: 4, meshHzPerKmh: 7.1, regenRatio: 0.79, level: 1.1 },
-  // https://www.youtube.com/watch?v=b0qst_9joNg
-  'sncf-tgv-m': { baseHz: 84, riseHz: 307, kneeKmh: 88, steps: 0, meshHzPerKmh: 6.4, regenRatio: 0.94, level: 0.9 },
-  // https://www.youtube.com/watch?v=kShk3h87QzI
-  'tgv-lyria': { baseHz: 64, riseHz: 273, kneeKmh: 83, steps: 0, meshHzPerKmh: 7.4, regenRatio: 0.88, level: 0.97 },
-  // The game's CR220J uses the CR200J power car as a proxy. Scale gear
-  // mesh from 174.97 Hz at 20 km/h (Table 1, a Chinese locomotive, not a fleet measurement).
-  // https://www.mdpi.com/2076-3417/15/19/10597
-  // https://www.youtube.com/watch?v=P9la7HDBagc and https://www.china-emu.cn/Trains/Model/CR200J3-B/
-  'cr220j-fuxing': { baseHz: 58, riseHz: 205, kneeKmh: 67, steps: 2, meshHzPerKmh: 8.7485, regenRatio: 0.76, level: 1.12 },
-  // https://www.youtube.com/watch?v=siRVfWGOHTo
-  'cr400bf-fuxing': { baseHz: 105, riseHz: 329, kneeKmh: 105, steps: 2, meshHzPerKmh: 6.8, regenRatio: 0.95, level: 0.82 },
-  // https://www.youtube.com/watch?v=jDkTO_8RQ8k
-  'e5-shinkansen': { baseHz: 98, riseHz: 356, kneeKmh: 114, steps: 3, meshHzPerKmh: 5.9, regenRatio: 0.89, level: 0.8 }
+  'sbb-giruno-rabe501': {
+    electricalHzPerKmh: 6076 * 2 / (60 * 250), meshHzPerKmh: 7.6, level: 1, asyncVoice: 'double',
+    bands: [[0, 0, 'async', 510], [42, 36, 'sync', 15], [60, 55, 'sync', 9],
+      [96, 84, 'sync', 5], [145, 130, 'sync', 1]]
+  },
+  'amtrak-avelia-liberty': {
+    electricalHzPerKmh: acela, meshHzPerKmh: 71 * axleHz(1.016), level: 0.87, asyncVoice: 'lower',
+    bands: [[0, 0, 'async', 850], [30, 24, 'async', 1000], [118, 104, 'sync', 15],
+      [150, 138, 'sync', 9], [196, 182, 'sync', 1]]
+  },
+  'amtrak-acela': {
+    electricalHzPerKmh: acela, meshHzPerKmh: 71 * axleHz(1.016), level: 1.1,
+    bands: [[0, 0, 'async', 300], [28, 23, 'sync', 15], [43, 38, 'sync', 9],
+      [70, 62, 'sync', 7], [92, 81, 'sync', 5], [128, 115, 'sync', 1]]
+  },
+  'sncf-tgv-m': {
+    electricalHzPerKmh: duplex, meshHzPerKmh: 6.4, level: 0.9,
+    bands: [[0, 0, 'async', 600, 3.125], [80, 76, 'async', 850], [94, 88, 'sync', 15],
+      [124, 118, 'sync', 9], [180, 166, 'sync', 5], [238, 224, 'sync', 1]]
+  },
+  'tgv-lyria': {
+    electricalHzPerKmh: duplex, meshHzPerKmh: 7.4, level: 0.97,
+    bands: [[0, 0, 'async', 500], [55, 46, 'sync', 15], [74, 65, 'sync', 9],
+      [118, 106, 'sync', 5], [186, 172, 'sync', 1]]
+  },
+  'cr220j-fuxing': {
+    electricalHzPerKmh: 4.43 * 2 * axleHz(1.25), meshHzPerKmh: 174.97 / 20, level: 1.12, asyncVoice: 'double',
+    bands: [[0, 0, 'async', 350], [34, 31, 'sync', 15], [46, 44, 'sync', 9],
+      [74, 68, 'sync', 5], [105, 91, 'sync', 1]]
+  },
+  'cr400bf-fuxing': {
+    electricalHzPerKmh: 5508 * 2 / (60 * 350), meshHzPerKmh: 5508 * 35 / (60 * 350), level: 0.82,
+    bands: [[0, 0, 'async', 150], [8, 6, 'async', 150, 7.5], [28, 26, 'async', 300],
+      [38, 33, 'sync', 15], [68, 59, 'sync', 9], [110, 99, 'sync', 5], [182, 170, 'sync', 1]]
+  },
+  'e5-shinkansen': {
+    electricalHzPerKmh: 82 / 31 * 2 * axleHz(0.86), meshHzPerKmh: 82 * axleHz(0.86), level: 0.8,
+    bands: [[0, 0, 'async', 500, 10], [50, 42, 'async', 1000],
+      [125, 116, 'sync', 15], [168, 152, 'sync', 9], [225, 209, 'sync', 1]]
+  }
 }
 
-export function driveHz(drive: Drive, kmh: number): number {
-  const speed = Math.min(1, kmh / drive.kneeKmh)
-  const cycles = 2 * Math.PI * drive.steps
-  const sweep = cycles ? speed - 0.78 * Math.sin(cycles * speed) / cycles : speed
-  return drive.baseHz + drive.riseHz * sweep + Math.max(0, kmh - drive.kneeKmh) * 0.48
+interface DriveTones {
+  tractionHz: number
+  tractionSideHz: number
+  brakeHz: number
+  brakeSideHz: number
+  gearHz: number
+}
+
+function inverterTones(drive: Drive, kmh: number, stator: number, braking: boolean, out: DriveTones): void {
+  const index = braking ? 1 : 0
+  let i = drive.bands.length - 1
+  while (i > 0 && kmh < drive.bands[i][index]) i--
+  const band = drive.bands[i]
+  const async = band[2] === 'async'
+  const carrier = async ? band[3] + (kmh - band[index]) * (band[4] ?? 0) : band[3] * stator
+  const single = !async && band[3] === 1
+  const offset = async && drive.asyncVoice === 'lower' ? -3 * stator : 3 * stator
+  const main = single ? 6 * stator : carrier + offset
+  // Reinforce the measured ~1 kHz and ~700 Hz regions on the Giruno and
+  // Chinese power car. Single-pulse operation has no separate carrier.
+  const side = single ? 12 * stator : async && drive.asyncVoice === 'double' ? 2 * carrier : carrier - offset
+  if (braking) {
+    out.brakeHz = main
+    out.brakeSideHz = side
+  } else {
+    out.tractionHz = main
+    out.tractionSideHz = side
+  }
+}
+
+export function driveTones(drive: Drive, kmh: number, out: DriveTones): void {
+  const rotor = kmh * drive.electricalHzPerKmh
+  // Small opposite induction slips. The gear always follows the axle.
+  inverterTones(drive, kmh, rotor * 1.01, false, out)
+  inverterTones(drive, kmh, rotor * 0.99, true, out)
+  out.gearHz = kmh * drive.meshHzPerKmh
 }
