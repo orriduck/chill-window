@@ -85,7 +85,8 @@ def add_plate_girder_bridge(out_path: Path, name: str, span_m: float, num_spans:
     grp = make_group(name)
     bm_stone, bm_steel, bm_timber = bmesh.new(), bmesh.new(), bmesh.new()
 
-    x_left, x_right = 2.85, -7.05
+    # Single-track Downeaster Brunswick Branch (centered symmetrically on Track 1 at x = 0).
+    x_left, x_right = 2.85, -2.85
     half_z = span_m * 0.5
     add_abutment(bm_stone, x_left, x_right, -half_z, -1)
     add_abutment(bm_stone, x_left, x_right, half_z, 1)
@@ -98,8 +99,8 @@ def add_plate_girder_bridge(out_path: Path, name: str, span_m: float, num_spans:
                 for dz in (-1.4, 0.0, 1.4):
                     add_cylinder_y(bm_timber, fx, zp + dz, -13.0, -0.35, 0.22, 0.20, segs=8)
 
-    # Through plate girders flanking both track beds + middle girder
-    for xs in (x_left - 0.15, (x_left + x_right) * 0.5, x_right + 0.15):
+    # Outer plate girders flanking the single track symmetrically
+    for xs in (x_left - 0.15, x_right + 0.15):
         box(bm_steel, xs - 0.22, xs + 0.22, -2.15, 1.45, -half_z, half_z)
         box(bm_steel, xs - 0.38, xs + 0.38, 1.32, 1.52, -half_z, half_z)
         box(bm_steel, xs - 0.38, xs + 0.38, -2.22, -2.02, -half_z, half_z)
