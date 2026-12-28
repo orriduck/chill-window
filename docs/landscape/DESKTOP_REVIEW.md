@@ -74,7 +74,7 @@ CSV 支持引号、逗号和多行。`sha256/imageSha256`、`method/inspection`�
 1. 冻结构建 SHA、源码树、工作区差异哈希、pack index 哈希、日期/天气/灯光、桌面 viewport/DPR。切版本、重烘焙或换资源后开新批次。sourceState 只比较 revision/tree/workingDiffSha256/packIndexSha256 四个内容字段；captureRunId 作为帧序号的命名空间和溯源保留，不算内容变化。不得在正在采集的工作树里切分支/烘焙。
 2. 选择真实 `WINDOW` 座位，记录车厢/座号/眼位/眼高/FOV。用现有 **Hide cabin** 仅隐藏内景，保留 HUD、站锚、地景、灯光、阴影、LOD 和后处理；不切高空/自由相机，不用隐藏 `train` 场景组代替。
 3. 同机位拍左右两侧，以真实行进方向定义侧别。存计划 heading 和实际 heading、局部轨道切线、相机方向、相机的 railS；站锚/路径里程与 HUD 的 To/At 是不同坐标。折返须保存分支 ID、stage、d、back，不能用主环 s 替代。
-4. 等候 `legReady`、无加载 chunk、所有相关 kit `ready` 且 `reveal >= .99`、towns 无 pending/jobs/revealing、frame kit 无 pending。后续失败必须记为缺口，不能拿简模/空白作通过证据。
+4. 等候 `legReady`、无加载 chunk、所有相关 kit `ready` 且 `reveal >= .99`、towns 无 pending/jobs/revealing、frame kit 无 pending。后续失败必须记为缺口，不能拿简模/空白作通过证据。首次到站或大跳距后，应在同眼位短停复看，确认目标近景水体和植被已稳定；采图者在 Salzburg 站前约1 km 曾观察到相隔0.748秒的两组图由平草地变为河流与树，而 ready/reveal/towns/worldCameraRefreshed 均合格，因此这些标志单独不足。
 5. 侧转后确认**真正提交给渲染器**的相机 frame/serial 比定位、资源就绪及上一侧更新；提交方向与目标水平夹角吻合，左右侧与实际轨道切线/heading 相符。rAF 次数、设置 yaw 成功、延时结束都不是提交帧证明。截图帧不得早于提交帧。**转向后还须在同一乘客眼位让原生 RenderFoundation/WorldStreamer/BladeGrass 等依赖视线的系统正常更新，再跨 RAF 提交并截图**；只调用 renderer.render 会留下上一侧的地被，提交相机方向正确也不能证明地被已更新。Allston 的四对相机更新对照曾暴露此取证负例，不能把它直接判成游戏地被缺失。此要求不新增 GPU 任务或生产逻辑；旧资料未说明更新顺序时保留该取证限制。
 6. 原图不裁剪，不抹 HUD。读图复核 HUD 与记录；双侧同机位读数不一致先标取证异常。每张图存相对路径、完整 SHA256、原始 bytes、提交帧、座位与可见 HUD。采集器提供本工具导入的 JSONL 记录形状（下面字段表）。
 7. 去掉旧输出干扰；同 SHA 若对应不同实际眼位/方向则拒收；同停靠姿态跨相邻行程共享原图则保留两个计划 ID，只计一份独立画面。同一实际眼位/方向的重复站姿单列；停靠归一方向可以使 out/return 两个计划落到同一画面，绝不声称因此有两种实际方向。
@@ -172,6 +172,34 @@ Verifier 最后写 `confirmed` 或 `dismissed`，引用交叉图与第二来源�
 手工失效：`node tools/art-audit/cli.mjs invalidate --captures "$WORK/captures.json" --sample ID --side left --reason pack-rebuilt --out "$WORK/retake.json"`。
 把 retake.json 交给 report 时会列为缺口。新图重导入新 captures，再对新哈希目检；旧 review 不继承。
 修正计划开新 plan，修正图片/资源开新 captures；重导入加 `--previous "$WORK/retake.json"` 继承失效标记；相同旧图仍阻塞，新哈希才解除该图的重拍要求。协调者必须带上未解决的清单，不能借开新账洗掉问题。
+
+### 主采图质量清单与同 ID 补图
+
+如果采图者发布 `primary-captures.json`、`replacements.jsonl`、`status.json`，以其中 sampleId/side/SHA 和 quality 为准，不能因 raw qualified 或已目检就算最终可判定。
+一次实测清单有 356 个计划点、177 个相机质量合格点、179 个待替换点；这不是最终覆盖验收。前述 657 个 frame/resource 合格侧也是清单发布前的快照，必须再施加主采图质量门槛。
+在独占 WORK 对派生 captures 加精确的哈希失效标记即可，不改任何原记录：
+
+```sh
+node --input-type=module - "$WORK/combined.json" "$INPUT/primary-captures.json" "$WORK/quality-gated.json" <<'JS'
+import fs from 'node:fs'
+const [captureFile, primaryFile, output] = process.argv.slice(2)
+const captures = JSON.parse(fs.readFileSync(captureFile))
+const primary = new Map(JSON.parse(fs.readFileSync(primaryFile)).map(p => [`${p.sampleId}/${p.side}`, p]))
+for (const c of captures.captures) {
+  const p = primary.get(`${c.sampleId}/${c.side}`)
+  if (!p || p.quality?.accepted !== true || p.sha256 !== c.imageSha256)
+    captures.invalidations.push({ sampleId: c.sampleId, side: c.side, imageSha256: c.imageSha256,
+      reason: !p ? 'primary-source-unknown' : p.sha256 !== c.imageSha256 ? 'primary-image-replaced' : p.quality.reason })
+}
+fs.writeFileSync(output, JSON.stringify(captures, null, 2), { flag: 'wx' })
+JS
+# report 使用 --captures "$WORK/quality-gated.json"；旧图的发现仍可作为结构线索，不能作为已决证据
+```
+
+采用补图时按 replacements 中的 originalSHA256 → replacementSHA256 精确替换所选侧的证据指针，或先用 `invalidate` 标原 SHA。
+从对应 sourceDir 的原 JSONL 导入新图；各目录同名文件可能不同，须按 primary 清单在独占目录复制**未改字节的所选原图**形成可移交镜像，保留原 JSONL，并注明派生清单的来源行。不得用会逃出 images 根目录的 symlink，不覆盖旧采集目录。
+默认跨内容指纹仍分批；需要汇总时使用上面的完整字节证明。旧 review 的 SHA 不匹配新图会被拒收，新模板必须重新目检；原 SHA 未变的另一侧保留自己的记录，不随左侧替换自动清空。其自身若也不满足 primary 质量，则独立保持缺口。
+Allston 同 ID 左图的真实补图验证已确认旧标记不能转给新 SHA；未改的右侧没有因左侧替换新增失效。身份继承测试不代表该右侧已通过主采图质量检查，也不等待全网补拍完成。
 
 ## 小样验证与边界
 
