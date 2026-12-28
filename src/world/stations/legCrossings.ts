@@ -193,6 +193,72 @@ interface DeckSpan { ax: number; az: number; dx: number; dz: number; len2: numbe
 
 const NEAR_DECK_M = 40
 const deckSpans = new WeakMap<CrossingPlace, DeckSpan[]>()
+const underSpans = new WeakMap<CrossingPlace, { c: Crossing; minX: number; maxX: number; minZ: number; maxZ: number; segs: { ax: number; az: number; dx: number; dz: number; len2: number; y0: number; y1: number; halfM: number }[] }[]>()
+
+function segIntersectXZ(ax: number, az: number, bx: number, bz: number, cx: number, cz: number, dx: number, dz: number): number | null {
+  const rx = bx - ax, rz = bz - az, sx = dx - cx, sz = dz - cz
+  const det = rx * sz - rz * sx
+  if (Math.abs(det) < 1e-6) return null
+  const qx = cx - ax, qz = cz - az
+  const t = (qx * sz - qz * sx) / det
+  const u = (qx * rz - qz * rx) / det
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? u : null
+}
+
+/** True when a non-over crossing retaining-wall segment (anchor-local) cuts through another level/under crossing's carriageway. */
+function blocksOtherCrossing(c: Crossing, list: readonly Crossing[], x0: number, z0: number, x1: number, z1: number, footY: number, topY: number, at: CrossingPlace): boolean {
+  let cached = underSpans.get(at)
+  if (!cached) {
+    const { anchor } = at
+    cached = []
+    for (const o of list) {
+      if (o.kind !== 'level' && o.kind !== 'under') continue
+      const pts = o.points.map((p) => {
+        const w = at.world(p.past, p.lat)
+        return { x: w.x - anchor.x, z: w.z - anchor.z, y: at.railY(p.past) - anchor.y + p.h + surfaceLift(o) }
+      })
+      if (pts.length < 2) continue
+      const pad = o.halfM + 1.0
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity
+      const segs = []
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i]
+        minX = Math.min(minX, a.x, b.x)
+        maxX = Math.max(maxX, a.x, b.x)
+        minZ = Math.min(minZ, a.z, b.z)
+        maxZ = Math.max(maxZ, a.z, b.z)
+        const dx = b.x - a.x, dz = b.z - a.z
+        segs.push({ ax: a.x, az: a.z, dx, dz, len2: dx * dx + dz * dz || 1, y0: a.y, y1: b.y, halfM: o.halfM })
+      }
+      cached.push({ c: o, minX: minX - pad, maxX: maxX + pad, minZ: minZ - pad, maxZ: maxZ + pad, segs })
+    }
+    underSpans.set(at, cached)
+  }
+  const wMinX = Math.min(x0, x1), wMaxX = Math.max(x0, x1)
+  const wMinZ = Math.min(z0, z1), wMaxZ = Math.max(z0, z1)
+  const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5
+  for (const entry of cached) {
+    if (entry.c === c) continue
+    if (wMaxX < entry.minX || wMinX > entry.maxX || wMaxZ < entry.minZ || wMinZ > entry.maxZ) continue
+    for (const s of entry.segs) {
+      const uHit = segIntersectXZ(x0, z0, x1, z1, s.ax, s.az, s.ax + s.dx, s.az + s.dz)
+      if (uHit !== null) {
+        const oy = s.y0 + (s.y1 - s.y0) * uHit
+        if (footY < oy + 0.5 && topY > oy - 0.1) return true
+        continue
+      }
+      const reach = s.halfM + 0.55
+      for (const [px, pz] of [[mx, mz], [x0, z0], [x1, z1]] as const) {
+        const u = Math.max(0, Math.min(1, ((px - s.ax) * s.dx + (pz - s.az) * s.dz) / s.len2))
+        if (Math.hypot(px - (s.ax + s.dx * u), pz - (s.az + s.dz * u)) <= reach) {
+          const oy = s.y0 + (s.y1 - s.y0) * u
+          if (footY < oy + 0.5 && topY > oy - 0.1) return true
+        }
+      }
+    }
+  }
+  return false
+}
 
 /** The other overbridge decks near `c`, laid out once: a leg has hundreds of them, and each place on a deck asks. */
 function spansNear(c: Crossing, list: readonly Crossing[], at: CrossingPlace): DeckSpan[] {
@@ -560,6 +626,7 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
       const [y0, y1, g0, g1] = k ? [prevEdge.ry, right, prevEdge.rg, rg] : [prevEdge.ly, left, prevEdge.lg, lg], sign = k ? -1 : 1
       if (Math.max(y0 - g0, y1 - g1) - lift < STREET_WALL_FROM_M) continue
       const p = k ? [prevEdge.rx, y0, prevEdge.rz] : [prevEdge.lx, y0, prevEdge.lz], q = k ? [s.x - px, y1, s.z - pz] : [s.x + px, y1, s.z + pz]
+      if (blocksOtherCrossing(c, list, p[0], p[2], q[0], q[2], Math.min(g0, g1) - STREET_WALL_FOOT_M, Math.max(y0, y1), at)) continue
       streetWall(acc, p, q, g0 - STREET_WALL_FOOT_M, g1 - STREET_WALL_FOOT_M, prevEdge.run, s.run, s.uz * sign, -s.ux * sign)
     }
     if (wantHw) {
