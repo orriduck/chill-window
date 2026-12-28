@@ -217,6 +217,15 @@ function nearOtherOverDeck(c: Crossing, list: readonly Crossing[], x: number, y:
   })
 }
 
+/** True when a pier under elevated deck `y` would punch through a lower overbridge carriageway in a stacked interchange. */
+function hitsLowerOverDeck(c: Crossing, list: readonly Crossing[], x: number, y: number, z: number, at: CrossingPlace, padM = 2.0): boolean {
+  return spansNear(c, list, at).some((q) => {
+    const t = q.len2 > 1e-6 ? Math.max(0, Math.min(1, ((x - q.ax) * q.dx + (z - q.az) * q.dz) / q.len2)) : 0
+    const qy = q.y0 + (q.y1 - q.y0) * t
+    return qy < y - 2.0 && Math.hypot(x - (q.ax + q.dx * t), z - (q.az + q.dz * t)) <= q.halfM + padM
+  })
+}
+
 /** Splits a sample sequence into contiguous runs where `keep(s)` holds (preserving join endpoints for clean breaks). */
 function filterRuns(line: readonly Sample[], keep: (s: Sample) => boolean): Sample[][] {
   const runs: Sample[][] = []
@@ -703,7 +712,7 @@ function buildDeck(acc: Acc, c: ProfiledCrossing, all: readonly Sample[], list: 
     const rr = r + nudge
     if (rr < r0 + 4 || rr > r1 - 4) continue
     const s = sampleAt(line, rr), pair = columns(s)
-    if (pair.some(({ lat, ring, foot }) => inside(lat) || !Number.isFinite(foot) || top(s) - depth - foot < 1.5 || (at.clearForPier && !ring.every((p) => at.clearForPier!(p.x + at.anchor.x, p.z + at.anchor.z, top(s) + at.anchor.y))))) continue
+    if (pair.some(({ lat, ring, foot }) => inside(lat) || !Number.isFinite(foot) || top(s) - depth - foot < 1.5 || (c.columnBent && ring.some((p) => hitsLowerOverDeck(c, list, p.x, top(s), p.z, at, 2.0))) || (at.clearForPier && !ring.every((p) => at.clearForPier!(p.x + at.anchor.x, p.z + at.anchor.z, top(s) + at.anchor.y))))) continue
     const soffit = top(s) - depth
     for (const { ring, foot } of pair) block(acc, ring, foot - 1, soffit + (c.columnBent ? -0.6 : 0.3), CONCRETE, EDGE_CONCRETE_CODE)
     if (c.columnBent) boxOn(acc, s, 0.85, wide - 0.55, shift, soffit - 0.7, soffit + 0.15, CAP, EDGE_CONCRETE_CODE, true)
@@ -725,6 +734,7 @@ function buildDeck(acc: Acc, c: ProfiledCrossing, all: readonly Sample[], list: 
       if (inside(s.lat)) continue
       const { ring, foot } = wall(s, isPath ? 0.25 : 0.4, isPath ? 0.5 : 0.72)
       if (!Number.isFinite(foot) || top(s) - depth - foot < 1.5) continue
+      if (c.columnBent && ring.some((pt) => hitsLowerOverDeck(c, list, pt.x, top(s), pt.z, at, 2.0))) continue
       if (at.clearForPier) {
         const deckWorldY = top(s) + at.anchor.y
         const clear = ring.every((pt) => at.clearForPier!(pt.x + at.anchor.x, pt.z + at.anchor.z, deckWorldY)) &&
