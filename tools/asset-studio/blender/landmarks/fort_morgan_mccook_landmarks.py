@@ -334,13 +334,21 @@ def build_pratt_truss_river_bridge(out_dir: Path, name: str, total_len: float, t
 
     # Approach deck plate-girders outside [-ht..+ht]
     for z_a, z_b in ((-hl, -ht), (ht, hl)):
-        if z_b - z_a > 2.0:
+        span_len = z_b - z_a
+        if span_len > 2.0:
             for gx in (-5.25, -3.15, -1.05, 1.05):
                 box(bm_steel, gx - 0.16, gx + 0.16, -2.45, -0.82, z_a, z_b)
                 box(bm_steel, gx - 0.32, gx + 0.32, -2.55, -2.38, z_a, z_b)
-            # Approach walkways & safety handrails
+            # Approach walkways & safety handrails grounded via vertical posts
+            box(bm_deck, -7.42, -7.15, -0.52, -0.36, z_a, z_b)
+            box(bm_deck, 2.95, 3.22, -0.52, -0.36, z_a, z_b)
+            n_posts = max(2, int(round(span_len / 2.8)))
             for rx in (-7.30, 3.10):
                 box(bm_iron, rx - 0.04, rx + 0.04, 0.95, 1.03, z_a, z_b)
+                box(bm_iron, rx - 0.035, rx + 0.035, 0.45, 0.52, z_a, z_b)
+                for i in range(n_posts + 1):
+                    pz = z_a + i * (span_len / n_posts)
+                    box(bm_iron, rx - 0.04, rx + 0.04, -0.52, 1.03, pz - 0.04, pz + 0.04)
 
     # Heavy river piers at truss ends +/-ht and intermediate approach piers if long
     add_abutments(bm_conc, hl)

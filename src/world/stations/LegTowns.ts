@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import { loadKtx2Texture } from '../../core/ktx2Loader'
 import { legLakeOverStop, legLineAt, legScapeCover, legScapeStopS } from '../legScape'
 import type { GreatBridge, LegLandmark, MeasuredLine, TownData } from '../measuredLine'
-import { crossingsOf, decodeCrossings, mouthsOf, portlandCrossingsVersion, type Crossing, type CrossingData, type TunnelMouth } from '../crossings'
+import { crossingsOf, decodeCrossings, mouthsOf, openingOf, portlandCrossingsVersion, type Crossing, type CrossingData, type TunnelMouth } from '../crossings'
 import { evaluateElevation, evaluateTrack2LateralOffset } from '../WorldSpline'
 import { RING0_MAX_LATERAL_M } from '../UnifiedWorldSurface'
 import { HouseFootprints, setLegHouses, stopGroundNear } from './houseFootprints'
@@ -10,7 +10,7 @@ import { buildGreatBridge } from './greatBridge'
 import { riverSpot, riversOfLine, type River } from '../rivers'
 import { riverGeometry } from '../water/riverMesh'
 import { waterGeometry, waterMesh } from '../water/waterMaterial'
-import type { CrossingPlace } from './legCrossings'
+import { LINE_BRIDGE_ABUTMENT_M, type CrossingPlace } from './legCrossings'
 import { bedOfLine, buildTownRoad, buildTownRoadJunctions, decodeRoads, giveWayToCrossings, onRails, PORTAL_NEAR_M, prepareRoadTileLayout, roadGround, roadRings, roadsBetween, type RoadData, type RoadTileLayout, type TownRoad, type TownRoads } from './legRoads'
 import { HighwayFurnitureCollector } from './highwayFurniture'
 import { EuropeHighwayFurniture, SignAtlas } from './europeHighwayFurniture'
@@ -803,7 +803,8 @@ export class LegTowns {
         this.usa = usa
         this.groundPolys = groundPolys ?? []
         this.roads = roads ? decodeRoads(roads, toGame) : null
-        this.crossings = line.crossings ? crossingsOf(line.crossings) : crossingData ? line.registeredCrossings?.() ?? decodeCrossings(crossingData, toGame) : []
+        const registered = line.crossings ? crossingsOf(line.crossings) : crossingData ? line.registeredCrossings?.() ?? crossingsOf(crossingData) : []
+        this.crossings = registered.length > 0 ? registered : crossingData ? decodeCrossings(crossingData, toGame) : []
         this.mouths = mouthsOf(line.crossings)
         this.builder = builder ?? null
         if (this.roads) this.roads = giveWayToCrossings(this.roads, this.crossings)
@@ -1208,10 +1209,16 @@ export class LegTowns {
       const { past } = c.points[c.mid]
       if (past < from || past >= from + TILE_M) continue
       yield
-      const skipLineBridge = this.landmarks.some(
-        (lm) => lm.anchor === 'rail' && Math.abs(lm.lateralM) <= 5 && Math.abs(past - lm.past) <= lm.excludeAlongHalfM
-      )
-      this.builder?.buildCrossing(streets, c, this.crossings, { ...crossingPlace(c), steelBridges, electrified, skipLineBridge, stream: riverSpot(baseS + past, 0) ? undefined : stream, furniture, clearForPier: (x, z, deckY) => layout.clearForPier(null, x, z, deckY) && !nearStationKitTrack(x, z, 2.1) && !(europe && (river?.(x, z)?.out ?? 1) < 0.5), tunnelAt: (x, z) => mouthsAt.some((p) => Math.hypot(p.x - x, p.z - z) < PORTAL_NEAR_M) })
+      const [cOff0, cOff1] = openingOf(c)
+      const cStart = past + cOff0 - LINE_BRIDGE_ABUTMENT_M, cEnd = past + cOff1 + LINE_BRIDGE_ABUTMENT_M
+      const skipLineBridgeRanges = this.landmarks
+        .filter((lm) => lm.anchor === 'rail' && Math.abs(lm.lateralM) <= 5)
+        .map((lm) => {
+          const half = lm.bridgeDeckHalfM ?? lm.excludeAlongHalfM
+          return [lm.past - half, lm.past + half] as const
+        })
+        .filter(([s0, s1]) => s1 > cStart && s0 < cEnd)
+      this.builder?.buildCrossing(streets, c, this.crossings, { ...crossingPlace(c), steelBridges, electrified, skipLineBridgeRanges, stream: riverSpot(baseS + past, 0) ? undefined : stream, furniture, clearForPier: (x, z, deckY) => layout.clearForPier(null, x, z, deckY) && !nearStationKitTrack(x, z, 2.1) && !(europe && (river?.(x, z)?.out ?? 1) < 0.5), tunnelAt: (x, z) => mouthsAt.some((p) => Math.hypot(p.x - x, p.z - z) < PORTAL_NEAR_M) })
     }
     for (const m of this.mouths) {
       if (m.past < from || m.past >= from + TILE_M || (m.kind === 'stairs' && houses.some((h) => Math.hypot(h.past - m.past, h.lateralM - m.lat) < Math.max(h.lengthM, h.widthM) / 2 + STAIR_CLEAR_M))) continue

@@ -26,6 +26,8 @@ export interface CrossingPlace {
   electrified?: boolean
   /** Suppress generic rail bridge girders, abutments, and piers when a dedicated sculpted bridge landmark GLB spans this crossing. */
   skipLineBridge?: boolean
+  /** Along-track `[startPast, endPast]` ranges already covered by dedicated rail-bridge landmark GLBs. */
+  skipLineBridgeRanges?: readonly (readonly [number, number])[]
   /** Takes the water of a stream: x, y, z around `anchor`, the triangles, and the current for each point. */
   stream?: (position: number[], index: number[], flow: number[]) => void
   /** Optional highway furniture collector anchored to exact computed overbridge deck/ramp edges. */
@@ -828,65 +830,75 @@ const WALKWAY_DROP_M = 0.4
 // Outer concrete service walkways start past the ballast shoulder (1.95 m) and cover portal feet (2.4..4.35 m).
 const WALKWAY_INNER_M = 2.2
 const DECK_BED_M = 0.62
-const ABUTMENT_M = 12
+export const LINE_BRIDGE_ABUTMENT_M = 12
+const ABUTMENT_M = LINE_BRIDGE_ABUTMENT_M
 const HEADROOM_M = 2.3
+
+interface BridgeSegment {
+  a: number
+  b: number
+  padA: number
+  padB: number
+}
+
+/** Subtract hero-landmark along-track intervals from `[start, end]`, preserving `ABUTMENT_M` only at true shore ends. */
+export function subtractBridgeIntervals(
+  start: number,
+  end: number,
+  cuts: readonly (readonly [number, number])[] = []
+): BridgeSegment[] {
+  if (cuts.length === 0) return [{ a: start, b: end, padA: ABUTMENT_M, padB: ABUTMENT_M }]
+  const sorted = cuts
+    .map(([s0, s1]) => [Math.min(s0, s1), Math.max(s0, s1)] as const)
+    .filter(([s0, s1]) => s1 > start && s0 < end)
+    .sort((p, q) => p[0] - q[0])
+  if (sorted.length === 0) return [{ a: start, b: end, padA: ABUTMENT_M, padB: ABUTMENT_M }]
+  const merged: Array<[number, number]> = []
+  for (const [s0, s1] of sorted) {
+    const prev = merged[merged.length - 1]
+    if (prev && s0 <= prev[1]) prev[1] = Math.max(prev[1], s1)
+    else merged.push([s0, s1])
+  }
+  const out: BridgeSegment[] = []
+  let cursor = start
+  for (const [s0, s1] of merged) {
+    if (s0 > cursor + 0.5) {
+      out.push({
+        a: cursor,
+        b: Math.min(s0, end),
+        padA: cursor === start ? ABUTMENT_M : 0,
+        padB: s0 >= end ? ABUTMENT_M : 0
+      })
+    }
+    cursor = Math.max(cursor, s1)
+    if (cursor >= end) break
+  }
+  if (cursor < end - 0.5) {
+    out.push({
+      a: cursor,
+      b: end,
+      padA: cursor === start ? ABUTMENT_M : 0,
+      padB: ABUTMENT_M
+    })
+  }
+  return out
+}
 
 /** A bridge of the line over a street or a stream. `beside` are the other streets below the same bridge, `near` all that its feet may stand in. */
 function buildLineBridge(acc: Acc, c: Crossing, beside: readonly Crossing[], near: readonly Crossing[], at: CrossingPlace): void {
-  const here = c.points[c.mid].past, [a, b] = openingOf(c), left = -DECK_SIDE_M, right = at.track2(here) + DECK_SIDE_M, { anchor } = at
+  const here = c.points[c.mid].past, [rawA, rawB] = openingOf(c)
+  const segments = subtractBridgeIntervals(here + rawA, here + rawB, at.skipLineBridgeRanges)
+  if (segments.length === 0) return
+  const left = -DECK_SIDE_M, right = at.track2(here) + DECK_SIDE_M, { anchor } = at
   const place = (lat: number, off: number) => { const past = crossingAt(c, lat).past + off, w = at.world(past, lat); return { x: w.x - anchor.x, z: w.z - anchor.z, y: at.railY(past) - anchor.y, past } }
   const low = Math.min(...[left, right].map((lat) => crossingAt(c, lat).h)), depth = Math.min(1.65, Math.max(0.9, -low - HEADROOM_M))
-  const n = Math.max(1, Math.ceil((b - a + 2 * ABUTMENT_M) / 6)), offs = Array.from({ length: n + 1 }, (_, i) => a - ABUTMENT_M + ((b - a + 2 * ABUTMENT_M) * i) / n)
   const steelSpan = Boolean(at.steelBridges)
   const beamCol = steelSpan ? STEEL_GIRDER : FASCIA
   const beamCode = steelSpan ? EDGE_RIB_CODE : EDGE_CONCRETE_CODE
   const capCol = steelSpan ? STEEL : CAP
   const abutCol = steelSpan ? GRANITE : CONCRETE
   const abutCode = steelSpan ? EDGE_STONE_CODE : EDGE_CONCRETE_CODE
-  for (const [lat, f] of [[left, -1], [right, 1]] as const) for (let i = 1; i < offs.length; i++) {
-    const p = place(lat, offs[i - 1]), q = place(lat, offs[i]), len = Math.hypot(q.x - p.x, q.z - p.z) || 1
-    const o: Vec3 = [(-(q.z - p.z) / len) * f, 0, ((q.x - p.x) / len) * f], move = (v: typeof p, d: number, y: number): Vec3 => [v.x + o[0] * d, v.y + y, v.z + o[2] * d], uv = (y0: number, y1: number): [number, number][] => [[p.past, y0], [q.past, y0], [q.past, y1], [p.past, y1]]
-    const inner: Vec3 = [-o[0], 0, -o[2]]
-    quad(acc, [move(p, 0, -depth), move(q, 0, -depth), move(q, 0, -0.08), move(p, 0, -0.08)], o, beamCol, beamCode, uv(0.8, 2.4))
-    if (c.yard?.includes(f)) continue
-    quad(acc, [move(p, -0.3, -DECK_BED_M - 0.3), move(q, -0.3, -DECK_BED_M - 0.3), move(q, -0.3, -0.08), move(p, -0.3, -0.08)], inner, beamCol, SURF_PLAIN)
-    quad(acc, [move(p, 0, -0.08), move(q, 0, -0.08), move(q, -0.3, -0.08), move(p, -0.3, -0.08)], [0, 1, 0], capCol, SURF_PLAIN)
-    for (const h of [0.45, RAIL_TOP_M - 0.1]) for (const g of [o, inner]) quad(acc, [move(p, -0.15, h - 0.05), move(q, -0.15, h - 0.05), move(q, -0.15, h), move(p, -0.15, h)], g, STEEL, SURF_PLAIN)
-    for (let u = 0; u < len; u += 2) {
-      const t = u / len, x = p.x + (q.x - p.x) * t - o[0] * 0.15, z = p.z + (q.z - p.z) * t - o[2] * 0.15, y = p.y + (q.y - p.y) * t
-      block(acc, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([k, l]) => ({ x: x + k * 0.03, z: z + l * 0.03 })), y - 0.08, y + RAIL_TOP_M - 0.1, STEEL, SURF_PLAIN)
-    }
-  }
-  // Take both faces to the same skewed edges as the girders, including the abutment seats.
-  // Outer service walkways stay at -WALKWAY_DROP_M for portal-foot embedment; the ballast trough drops to -DECK_BED_M
-  // (below the -0.55 m ballast foot) so the concrete slab never clips or occludes track ballast/sleepers.
   const leftIn = -WALKWAY_INNER_M, rightIn = at.track2(here) + WALKWAY_INNER_M
-  for (let i = 1; i < offs.length; i++) {
-    const o0 = offs[i - 1], o1 = offs[i]
-    const wL = [place(left, o0), place(left, o1), place(leftIn, o1), place(leftIn, o0)]
-    const bed = [place(leftIn, o0), place(leftIn, o1), place(rightIn, o1), place(rightIn, o0)]
-    const wR = [place(rightIn, o0), place(rightIn, o1), place(right, o1), place(right, o0)]
-    const full = [place(left, o0), place(left, o1), place(right, o1), place(right, o0)]
-    quad(acc, wL.map((v) => [v.x, v.y - WALKWAY_DROP_M, v.z]), [0, 1, 0], CONCRETE, SURF_PLAIN)
-    quad(acc, bed.map((v) => [v.x, v.y - DECK_BED_M, v.z]), [0, 1, 0], CONCRETE, SURF_PLAIN)
-    quad(acc, wR.map((v) => [v.x, v.y - WALKWAY_DROP_M, v.z]), [0, 1, 0], CONCRETE, SURF_PLAIN)
-    // Vertical curb risers connecting the recessed ballast trough up to each outer service walkway.
-    const cL0 = wL[3], cL1 = wL[2], cR0 = wR[0], cR1 = wR[1]
-    const nLen = Math.hypot(cR0.x - cL0.x, cR0.z - cL0.z) || 1
-    const inL: Vec3 = [(cR0.x - cL0.x) / nLen, 0, (cR0.z - cL0.z) / nLen]
-    const inR: Vec3 = [-inL[0], 0, -inL[2]]
-    quad(acc, [[cL0.x, cL0.y - DECK_BED_M, cL0.z], [cL1.x, cL1.y - DECK_BED_M, cL1.z], [cL1.x, cL1.y - WALKWAY_DROP_M, cL1.z], [cL0.x, cL0.y - WALKWAY_DROP_M, cL0.z]], inL, FASCIA, SURF_PLAIN)
-    quad(acc, [[cR1.x, cR1.y - DECK_BED_M, cR1.z], [cR0.x, cR0.y - DECK_BED_M, cR0.z], [cR0.x, cR0.y - WALKWAY_DROP_M, cR0.z], [cR1.x, cR1.y - WALKWAY_DROP_M, cR1.z]], inR, FASCIA, SURF_PLAIN)
-    quad(acc, full.map((v) => [v.x, v.y - depth, v.z]), [0, -1, 0], steelSpan ? SOFFIT_STEEL : SOFFIT, SURF_PLAIN)
-  }
-  const under = [c, ...near].flatMap((o) => [left, right].flatMap((lat) => { const s = crossingAt(o, lat), [u, v] = openingOf(o); return s.past + v > here + a - ABUTMENT_M && s.past + u < here + b + ABUTMENT_M ? [s.h - (o.kind === 'water' ? WATER_DEPTH_M : 0)] : [] }))
-  const lowest = Math.min(low, ...under)
-  const baseFoot = at.railY(here) - anchor.y + lowest - 1.6
-  for (const [front, back] of [[a, a - ABUTMENT_M], [b, b + ABUTMENT_M]]) {
-    const ring = [place(left + 0.02, front), place(right - 0.02, front), place(right - 0.02, back), place(left + 0.02, back)]
-    const seat = Math.min(...ring.map((v) => v.y)) - DECK_BED_M - 0.04
-    block(acc, ring, Math.min(baseFoot, seat - 2), seat, abutCol, abutCode)
-  }
   const streets = [c, ...beside].filter((o) => o.kind === 'under').map((o) => {
     const half = (o.halfM + 1) * crossingSkew(o)
     if (!c.skewPierClearance || o === c) return { at: o.points[o.mid].past - here, half }
@@ -896,14 +908,62 @@ function buildLineBridge(acc: Acc, c: Crossing, beside: readonly Crossing[], nea
     const lo = Math.min(...offsets), hi = Math.max(...offsets)
     return { at: (lo + hi) / 2, half: half + (hi - lo) / 2 }
   })
-  const count = Math.ceil((b - a) / PIER_PITCH_M) - 1
-  for (let k = 1; k <= count; k++) {
-    let off = a + ((b - a) * k) / (count + 1)
-    for (const s of streets) if (Math.abs(off - s.at) < s.half) off = off < s.at ? s.at - s.half : s.at + s.half
-    if (off < a + 3 || off > b - 3 || streets.some((s) => Math.abs(off - s.at) < s.half - 0.1)) continue
-    const ring = [place(left + 0.8, off - 0.5), place(right - 0.8, off - 0.5), place(right - 0.8, off + 0.5), place(left + 0.8, off + 0.5)]
-    const seat = Math.min(...ring.map((v) => v.y)) - DECK_BED_M - 0.34
-    block(acc, ring, Math.min(baseFoot, seat - 2), seat, CONCRETE, EDGE_CONCRETE_CODE)
+  for (const seg of segments) {
+    const a = seg.a - here, b = seg.b - here
+    const start = a - seg.padA, end = b + seg.padB
+    const n = Math.max(1, Math.ceil((end - start) / 6)), offs = Array.from({ length: n + 1 }, (_, i) => start + ((end - start) * i) / n)
+    for (const [lat, f] of [[left, -1], [right, 1]] as const) for (let i = 1; i < offs.length; i++) {
+      const p = place(lat, offs[i - 1]), q = place(lat, offs[i]), len = Math.hypot(q.x - p.x, q.z - p.z) || 1
+      const o: Vec3 = [(-(q.z - p.z) / len) * f, 0, ((q.x - p.x) / len) * f], move = (v: typeof p, d: number, y: number): Vec3 => [v.x + o[0] * d, v.y + y, v.z + o[2] * d], uv = (y0: number, y1: number): [number, number][] => [[p.past, y0], [q.past, y0], [q.past, y1], [p.past, y1]]
+      const inner: Vec3 = [-o[0], 0, -o[2]]
+      quad(acc, [move(p, 0, -depth), move(q, 0, -depth), move(q, 0, -0.08), move(p, 0, -0.08)], o, beamCol, beamCode, uv(0.8, 2.4))
+      if (c.yard?.includes(f)) continue
+      quad(acc, [move(p, -0.3, -DECK_BED_M - 0.3), move(q, -0.3, -DECK_BED_M - 0.3), move(q, -0.3, -0.08), move(p, -0.3, -0.08)], inner, beamCol, SURF_PLAIN)
+      quad(acc, [move(p, 0, -0.08), move(q, 0, -0.08), move(q, -0.3, -0.08), move(p, -0.3, -0.08)], [0, 1, 0], capCol, SURF_PLAIN)
+      for (const h of [0.45, RAIL_TOP_M - 0.1]) for (const g of [o, inner]) quad(acc, [move(p, -0.15, h - 0.05), move(q, -0.15, h - 0.05), move(q, -0.15, h), move(p, -0.15, h)], g, STEEL, SURF_PLAIN)
+      for (let u = 0; u < len; u += 2) {
+        const t = u / len, x = p.x + (q.x - p.x) * t - o[0] * 0.15, z = p.z + (q.z - p.z) * t - o[2] * 0.15, y = p.y + (q.y - p.y) * t
+        block(acc, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([k, l]) => ({ x: x + k * 0.03, z: z + l * 0.03 })), y - 0.08, y + RAIL_TOP_M - 0.1, STEEL, SURF_PLAIN)
+      }
+    }
+    // Take both faces to the same skewed edges as the girders, including the abutment seats.
+    // Outer service walkways stay at -WALKWAY_DROP_M for portal-foot embedment; the ballast trough drops to -DECK_BED_M
+    // (below the -0.55 m ballast foot) so the concrete slab never clips or occludes track ballast/sleepers.
+    for (let i = 1; i < offs.length; i++) {
+      const o0 = offs[i - 1], o1 = offs[i]
+      const wL = [place(left, o0), place(left, o1), place(leftIn, o1), place(leftIn, o0)]
+      const bed = [place(leftIn, o0), place(leftIn, o1), place(rightIn, o1), place(rightIn, o0)]
+      const wR = [place(rightIn, o0), place(rightIn, o1), place(right, o1), place(right, o0)]
+      const full = [place(left, o0), place(left, o1), place(right, o1), place(right, o0)]
+      quad(acc, wL.map((v) => [v.x, v.y - WALKWAY_DROP_M, v.z]), [0, 1, 0], CONCRETE, SURF_PLAIN)
+      quad(acc, bed.map((v) => [v.x, v.y - DECK_BED_M, v.z]), [0, 1, 0], CONCRETE, SURF_PLAIN)
+      quad(acc, wR.map((v) => [v.x, v.y - WALKWAY_DROP_M, v.z]), [0, 1, 0], CONCRETE, SURF_PLAIN)
+      // Vertical curb risers connecting the recessed ballast trough up to each outer service walkway.
+      const cL0 = wL[3], cL1 = wL[2], cR0 = wR[0], cR1 = wR[1]
+      const nLen = Math.hypot(cR0.x - cL0.x, cR0.z - cL0.z) || 1
+      const inL: Vec3 = [(cR0.x - cL0.x) / nLen, 0, (cR0.z - cL0.z) / nLen]
+      const inR: Vec3 = [-inL[0], 0, -inL[2]]
+      quad(acc, [[cL0.x, cL0.y - DECK_BED_M, cL0.z], [cL1.x, cL1.y - DECK_BED_M, cL1.z], [cL1.x, cL1.y - WALKWAY_DROP_M, cL1.z], [cL0.x, cL0.y - WALKWAY_DROP_M, cL0.z]], inL, FASCIA, SURF_PLAIN)
+      quad(acc, [[cR1.x, cR1.y - DECK_BED_M, cR1.z], [cR0.x, cR0.y - DECK_BED_M, cR0.z], [cR0.x, cR0.y - WALKWAY_DROP_M, cR0.z], [cR1.x, cR1.y - WALKWAY_DROP_M, cR1.z]], inR, FASCIA, SURF_PLAIN)
+      quad(acc, full.map((v) => [v.x, v.y - depth, v.z]), [0, -1, 0], steelSpan ? SOFFIT_STEEL : SOFFIT, SURF_PLAIN)
+    }
+    const under = [c, ...near].flatMap((o) => [left, right].flatMap((lat) => { const s = crossingAt(o, lat), [u, v] = openingOf(o); return s.past + v > here + start && s.past + u < here + end ? [s.h - (o.kind === 'water' ? WATER_DEPTH_M : 0)] : [] }))
+    const lowest = Math.min(low, ...under)
+    const baseFoot = at.railY(here) - anchor.y + lowest - 1.6
+    for (const [front, back] of [[a, seg.padA > 0 ? start : a + 1.2], [b, seg.padB > 0 ? end : b - 1.2]]) {
+      const ring = [place(left + 0.02, front), place(right - 0.02, front), place(right - 0.02, back), place(left + 0.02, back)]
+      const seat = Math.min(...ring.map((v) => v.y)) - DECK_BED_M - 0.04
+      block(acc, ring, Math.min(baseFoot, seat - 2), seat, abutCol, abutCode)
+    }
+    const count = Math.ceil((b - a) / PIER_PITCH_M) - 1
+    for (let k = 1; k <= count; k++) {
+      let off = a + ((b - a) * k) / (count + 1)
+      for (const s of streets) if (Math.abs(off - s.at) < s.half) off = off < s.at ? s.at - s.half : s.at + s.half
+      if (off < a + 3 || off > b - 3 || streets.some((s) => Math.abs(off - s.at) < s.half - 0.1)) continue
+      const ring = [place(left + 0.8, off - 0.5), place(right - 0.8, off - 0.5), place(right - 0.8, off + 0.5), place(left + 0.8, off + 0.5)]
+      const seat = Math.min(...ring.map((v) => v.y)) - DECK_BED_M - 0.34
+      block(acc, ring, Math.min(baseFoot, seat - 2), seat, CONCRETE, EDGE_CONCRETE_CODE)
+    }
   }
 }
 

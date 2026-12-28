@@ -113,6 +113,8 @@ export interface LegLandmark {
   anchor: 'water' | 'ground' | 'rail'
   /** Half-extent along the line (m) suppressing generic towns.ts boxes and trees under this landmark. */
   excludeAlongHalfM: number
+  /** Optional half-extent (m) of the hero bridge deck itself (when shorter than `excludeAlongHalfM` which includes bank abutments). */
+  bridgeDeckHalfM?: number
   /** Half-extent laterally (m) suppressing generic towns.ts boxes and trees under this landmark. */
   excludeSideHalfM: number
   /** When true on a rail-anchored bridge/viaduct, bends mesh vertices smoothly along WorldSpline(past + z). */

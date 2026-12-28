@@ -26,6 +26,7 @@ export const LANDMARKS: readonly LegLandmark[] = [
     yawDeg: 0,
     anchor: 'rail',
     excludeAlongHalfM: 154,
+    bridgeDeckHalfM: 148,
     excludeSideHalfM: 22,
     url: plattsmouthMissouriUrl
   },

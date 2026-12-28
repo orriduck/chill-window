@@ -14,6 +14,7 @@ export const LANDMARKS: readonly LegLandmark[] = [
     yawDeg: 0,
     anchor: 'rail',
     excludeAlongHalfM: 82,
+    bridgeDeckHalfM: 77,
     excludeSideHalfM: 16,
     url: desMoinesViaductUrl
   },
@@ -24,6 +25,7 @@ export const LANDMARKS: readonly LegLandmark[] = [
     yawDeg: 0,
     anchor: 'rail',
     excludeAlongHalfM: 74,
+    bridgeDeckHalfM: 68,
     excludeSideHalfM: 16,
     url: skunkRiverUrl
   },
@@ -35,6 +37,7 @@ export const LANDMARKS: readonly LegLandmark[] = [
     anchor: 'rail',
     followTrack: true,
     excludeAlongHalfM: 132,
+    bridgeDeckHalfM: 127,
     excludeSideHalfM: 20,
     url: burlingtonLiftUrl
   }
