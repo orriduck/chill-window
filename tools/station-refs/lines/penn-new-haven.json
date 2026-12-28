@@ -31,6 +31,8 @@
     "stepM": 80,
     "lakes": [
       {"names": ["East River"], "crossingM": 11563, "levelM": -1.62, "overStopM": -6.32, "fromM": 8400, "toM": 14600},
+      {"names": ["Mianus River"], "crossingM": 52736, "levelM": -1.35, "overStopM": -6.05, "fromM": 51600, "toM": 54000},
+      {"names": ["Norwalk River"], "crossingM": 71407, "levelM": -1.35, "overStopM": -6.05, "fromM": 70200, "toM": 72600},
       {"names": ["Housatonic River"], "crossingM": 101798, "levelM": -1.35, "overStopM": -6.05, "fromM": 98800, "toM": 104800}
     ]
   },
