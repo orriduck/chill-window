@@ -33,6 +33,12 @@ export interface CrossingData {
   approachGrades?: readonly (readonly number[])[]
   /** Road bench in coarse terrain: flat and outer radii, then triples of survey distance, right, height over rail. */
   roadGrades?: readonly (readonly number[])[]
+  /** Benches that reach the verge, one terrain column beyond the ballast. */
+  vergeGrades?: readonly (readonly number[])[]
+  /** Survey centres where a high bank continues across the road deck. */
+  continuousDecks?: readonly number[]
+  /** Path bridge and end with a graded approach instead of steps. */
+  trailLandings?: readonly (readonly [number, 0 | 1])[]
   /** Survey intervals with open column bents instead of solid pier walls. */
   columnBents?: readonly (readonly number[])[]
   /** Bridges with tracks of a station beside the line, on or under them: metres along the line, then the sides (-1 left, 1 right). */
@@ -78,6 +84,7 @@ export interface Crossing {
   piers?: readonly number[]
   /** The same for a plain bridge over the tracks of a station. */
   legs?: readonly number[]
+  continuousDeck?: boolean
   columnBent?: boolean
   upperDeckRiseM?: number
   approachGrades?: { flat: number; radius: number; points: { past: number; lat: number; h: number }[] }[]
@@ -136,6 +143,18 @@ export function decodeCrossings(d: CrossingData, toGame: (dataM: number) => numb
     for (const c of out) if (c.kind === 'over' && c.points[c.mid].past >= start && c.points[c.mid].past <= end) c.columnBent = true
   }
   const bridgeAt = (m: number) => out.find(c => c.kind === 'over' && Math.abs(c.points[c.mid].past - toGame(m)) < 1)
+  for (const [m, end] of d.trailLandings ?? []) {
+    const c = bridgeAt(m)
+    if (!c || c.cls !== PATH_CLS) throw new Error(`Missing path bridge at ${m}`)
+    const stairs: [boolean, boolean] = [...c.stairs]
+    stairs[end] = false
+    c.stairs = stairs
+  }
+  for (const m of d.continuousDecks ?? []) {
+    const c = bridgeAt(m)
+    if (!c) throw new Error(`Missing overbridge at ${m}`)
+    c.continuousDeck = true
+  }
   for (const [start, end] of d.skewPierClearance ?? []) {
     for (const c of out) if (c.kind === 'under' && c.points[c.mid].past >= toGame(start) && c.points[c.mid].past <= toGame(end)) c.skewPierClearance = true
   }
@@ -200,6 +219,7 @@ function keepDry(l: SurveyedLine, baseS: number, list: readonly Crossing[]): voi
 
 export interface LineCrossings { baseS: number; lengthM: number; list: Crossing[]; mouths: TunnelMouth[]; cells: Map<number, Crossing[]> }
 interface RoadGrade {
+  verge: boolean
   flat: number
   radius: number
   points: { past: number; lat: number; h: number }[]
@@ -207,10 +227,10 @@ interface RoadGrade {
 
 function indexRoadGrades(data: CrossingData, line: SurveyedLine) {
   const cells = new Map<number, RoadGrade[]>()
-  for (const [flat, radius, ...v] of data.roadGrades ?? []) {
+  for (const verge of [false, true]) for (const [flat, radius, ...v] of (verge ? data.vergeGrades : data.roadGrades) ?? []) {
     if (flat < 0 || radius <= flat || v.length < 6 || v.length % 3) throw new Error(`Invalid road grade on ${line.line.id}`)
     const points = Array.from({ length: v.length / 3 }, (_, i) => ({ past: gamePast(line, v[i * 3]), lat: v[i * 3 + 1], h: v[i * 3 + 2] }))
-    const pasts = points.map(p => p.past), grade = { flat, radius, points }
+    const pasts = points.map(p => p.past), grade = { flat, radius, points, verge }
     for (let k = Math.floor((Math.min(...pasts) - radius) / CELL_M); k <= Math.floor((Math.max(...pasts) + radius) / CELL_M); k++) {
       cells.set(k, [...(cells.get(k) ?? []), grade])
     }
@@ -221,8 +241,11 @@ function indexRoadGrades(data: CrossingData, line: SurveyedLine) {
 // At a bend, use the nearest point on the whole centreline. Blending each
 // segment independently would produce a hump where their shoulders overlap.
 function gradeRoad(y: number, past: number, lat: number, railY: number, grades: RoadGrade[]) {
-  if (lat > -BED_LEFT_M && lat < BED_RIGHT_M) return y
-  for (const { flat, radius, points } of grades) {
+  // The verge ends at the first terrain vertex outside the two ballast shoulders.
+  // Keep the inner columns at -4, 0, 4 and 7.5 m untouched.
+  if (lat > -7.5 && lat < 11.5) return y
+  for (const { flat, radius, points, verge } of grades) {
+    if (!verge && lat > -BED_LEFT_M && lat < BED_RIGHT_M) continue
     let best = radius, h = 0
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1], b = points[i], dp = b.past - a.past, dl = b.lat - a.lat
@@ -271,7 +294,7 @@ function all(): IndexedLine[] {
     }
     for (const [past, ...sides] of data.yards ?? []) for (const c of list) if (c.kind !== 'level' && Math.abs(c.points[c.mid].past - gamePast(l, past)) < 3) c.yard = sides
     const mouths = (data.mouths ?? []).map(([past, lat, turn, halfM, kind]): TunnelMouth => ({ past: gamePast(l, past), lat, turn: (turn * Math.PI) / 180, halfM, kind: MOUTHS[kind] }))
-    return [{ data, grades: data.roadGrades && indexRoadGrades(data, l), at: { baseS, lengthM: l.lengthM, list, mouths, cells } }]
+    return [{ data, grades: (data.roadGrades || data.vergeGrades) && indexRoadGrades(data, l), at: { baseS, lengthM: l.lengthM, list, mouths, cells } }]
   }))
 }
 

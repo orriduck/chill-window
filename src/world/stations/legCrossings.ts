@@ -351,11 +351,12 @@ function layCrossing(c: ProfiledCrossing, line: readonly Sample[], at: CrossingP
   })
   if (c.kind === 'over') {
     // 2-pass upward-preserving grade smoother after the topG hillside clamp: eases jagged steps without ever
-    // lowering track-spanning deck clearance (|lat| <= BED_RIGHT_M) or dipping beneath the hillside ground.
+    // lowering track clearance. On a continuous deck carry the bank grade across the
+    // span too, then seat the parapets and soffit against the raised pavement.
     const overMaxGrade = c.cls <= 1 ? 0.07 : 0.08
     const canAdjust = (i: number) => {
       const r = rows[i]
-      if (!r || Math.abs(r.s.lat) <= BED_RIGHT_M) return false
+      if (!r || (!c.continuousDeck && Math.abs(r.s.lat) <= BED_RIGHT_M)) return false
       if ((i === 0 || i === rows.length - 1) && r.own < 0.05) return false
       return true
     }
@@ -393,6 +394,11 @@ function layCrossing(c: ProfiledCrossing, line: readonly Sample[], at: CrossingP
           rows[i]!.right = nextR[i]
         }
       }
+    }
+    if (c.continuousDeck) for (const r of rows) {
+      if (!r || r.own < 1) continue
+      r.left = r.right = Math.max(r.left, r.right)
+      r.s.h = r.left - lift - r.s.rail
     }
   } else {
     if (c.bridgeApproach && at.river) {
@@ -753,7 +759,7 @@ function buildDeck(acc: Acc, c: ProfiledCrossing, all: readonly Sample[], list: 
       if (waterEnd[end]) continue
       if (s.lat > -ABUTMENT_CLEAR_M && s.lat < t2 + ABUTMENT_CLEAR_M) continue
       if (!endsOverBed(c, s)) {
-        boxOn(acc, s, 0.5, wide - 0.02, shift, Math.min(lowest(s), top(s) - 2) - 1.5, top(s) - 0.35, abutCol, abutCode)
+        boxOn(acc, s, 0.5, c.continuousDeck ? c.halfM - 0.15 : wide - 0.02, c.continuousDeck ? 0 : shift, Math.min(lowest(s), top(s) - 2) - 1.5, top(s) - 0.35, abutCol, abutCode)
         continue
       }
       const { ring, foot } = wall(s, 0.5, 1)
