@@ -106,7 +106,7 @@ import { secondTrackAt, type LinePoints } from '../secondTrack'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
 import { levelAt } from './levelGround'
 import { coverRoof, hasTrackside, openingAway, tracksideHeight, type Trackside } from './trackside'
-import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitGrass, setStationKitPanoramaFor, setStationKitTreesFor, setStationKitWater, setBesideTracks, setSimpleStation, setYardGantries, stationKitCorridor, stationKitCorridorCover, stationKitHero, stationKitInActiveRange, stationKitLandmarks, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange, type StationKitStop } from './stationKits'
+import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitGrass, setStationKitPanoramaFor, setStationKitTracksFor, setStationKitTreesFor, setStationKitWater, setBesideTracks, setSimpleStation, setYardGantries, stationKitCorridor, stationKitCorridorCover, stationKitHero, stationKitInActiveRange, stationKitLandmarks, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange, type StationKitStop } from './stationKits'
 import { kitFootprints } from './houseFootprints'
 import { unpackKitRows } from './kitRows'
 import { yardGrassOf } from './yardGrass'
@@ -1639,6 +1639,45 @@ export class StationSurroundingsSystem {
     yield* buildYardCatenary(graph, placer, ex, steel, wires, portals, beside)
     setYardGantries(kit.key, portals)
     setBesideTracks(kit.key, beside)
+    const trackCellM = 12
+    const trackCells = new Map<number, number[]>()
+    const trackSegs: number[] = []
+    const tKey = (i: number, j: number) => (i + 32_768) * 65_536 + (j + 32_768)
+    for (const run of graph.runs) {
+      for (let i = 1; i < run.pts.length; i++) {
+        const a = run.pts[i - 1], b = run.pts[i]
+        const segId = trackSegs.length
+        trackSegs.push(a.x, a.z, b.x, b.z)
+        const i0 = Math.floor((Math.min(a.x, b.x) - 3) / trackCellM)
+        const i1 = Math.floor((Math.max(a.x, b.x) + 3) / trackCellM)
+        const j0 = Math.floor((Math.min(a.z, b.z) - 3) / trackCellM)
+        const j1 = Math.floor((Math.max(a.z, b.z) + 3) / trackCellM)
+        for (let ci = i0; ci <= i1; ci++) for (let cj = j0; cj <= j1; cj++) {
+          const ck = tKey(ci, cj)
+          const list = trackCells.get(ck)
+          if (list) list.push(segId)
+          else trackCells.set(ck, [segId])
+        }
+      }
+    }
+    const anchorX = kit.anchor.x, anchorZ = kit.anchor.z
+    setStationKitTracksFor(kit.key, (wx, wz, clearM) => {
+      const lx = wx - anchorX, lz = wz - anchorZ
+      const ci = Math.floor(lx / trackCellM), cj = Math.floor(lz / trackCellM)
+      const clearSq = clearM * clearM
+      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+        const list = trackCells.get(tKey(ci + di, cj + dj))
+        if (!list) continue
+        for (const id of list) {
+          const ax = trackSegs[id], az = trackSegs[id + 1], bx = trackSegs[id + 2], bz = trackSegs[id + 3]
+          const dx = bx - ax, dz = bz - az, len2 = dx * dx + dz * dz
+          const t = len2 > 1e-6 ? Math.max(0, Math.min(1, ((lx - ax) * dx + (lz - az) * dz) / len2)) : 0
+          const px = lx - (ax + dx * t), pz = lz - (az + dz * t)
+          if (px * px + pz * pz < clearSq) return true
+        }
+      }
+      return false
+    })
     if (wires.side.length > 0) {
       const mesh = new THREE.Mesh(yardWireGeometry(wires), this.wireMat)
       mesh.name = `StationKit_${kit.id}_wires`
@@ -2194,6 +2233,7 @@ export class StationSurroundingsSystem {
     setStationKitPanoramaFor(key, null)
     setYardGantries(key, null)
     setBesideTracks(key, null)
+    setStationKitTracksFor(key, null)
     setTrackClearance(key, null)
     setLineJoins(key, null)
     disposeTracks(k.group)

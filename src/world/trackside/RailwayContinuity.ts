@@ -17,7 +17,8 @@ import {
 import { WIRE_FADE_END_M, WIRE_FADE_START_M, WIRE_MIN_SCREEN_PX, WIRE_PHYSICAL_HALF_WIDTH_M, createCatenaryWireMaterial, wirePxScale } from './catenaryWire'
 import { DOUBLE_TRACK_CENTER_LAT_M, DOUBLE_TRACK_SPACING_M, getLegAtDistance, sceneryFloor } from '../GlobalRailNetwork'
 import { trackGrassShare } from '../trackClearance'
-import { clearOfTracks, onStationKitViaduct, underYardGantry } from '../stations/stationKits'
+import { clearOfTracks, mastLegsClear, onStationKitViaduct, underYardGantry } from '../stations/stationKits'
+import { onGreatBridge } from '../regions/LegStructures'
 import { SINGLE_TRACK_M, surveyedSecondTrackDrop } from '../surveyedRail'
 import { TERMINUS_CAR_COUNT, TERMINUS_CAR_PITCH_M } from '../terminus'
 import { FENCE_MIN_BUILT, legScapeCover } from '../legScape'
@@ -372,7 +373,7 @@ export class RailwayContinuitySystem {
       if (Math.abs(ms - centerS) <= CATENARY_NEAR_AHEAD_M) continue
       if (ctx.hasOverhead?.(ms) === false || ctx.isTerminusReturn?.(ms)) continue
       const smp = ctx.sampleLocal(ms)
-      if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08 || underYardGantry(ms) || !roomForMast(ms)) continue
+      if (smp.tunnelFactor > 0.25 || smp.stationFactor > 0.08 || underYardGantry(ms) || !roomForMast(ms) || !mastLegsClear(ms, ctx.track2LateralM(ms))) continue
       if (smp.viaductFactor > 0.35 && (smp.bridgeVariant === 'steel-truss' || smp.bridgeVariant === 'cable-stayed')) continue
       this.scratchPos.set(smp.pos.x, smp.pos.y - 0.3, smp.pos.z)
       this.scratchFwd.set(smp.tangent.x, 0, smp.tangent.z).normalize()
@@ -559,7 +560,7 @@ export class RailwayContinuitySystem {
     }
 
     // 2. High/steep open-line embankments where outer ground drops sharply below the ballast shoulder
-    if (ctx.nearLevelCrossing?.(s) || onStationKitViaduct(s)) return null
+    if (ctx.nearLevelCrossing?.(s) || onStationKitViaduct(s) || onGreatBridge(s)) return null
     const lat = side < 0 ? -4.55 : ctx.track2LateralM(s) + 4.55
     if (clearOfTracks(s, lat) !== lat) return null
     const gy = ctx.sampleGroundY ? ctx.sampleGroundY(smp, lat) : smp.pos.y - 0.42

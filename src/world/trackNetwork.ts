@@ -40,6 +40,8 @@ const LEVELS_M = 2.5
 const MIN_COS = 0.6
 /** A track that shares sleepers with a higher one takes its height; the change fades out along the track. */
 const LEVEL_MAX_M = 0.8
+/** Adjacent tracks only share a single rigid flat sleeper when their rail levels match closely. */
+const SHARED_SLEEPER_MAX_DY_M = 0.12
 /** Between two points where another track is this near, the height is looked up every metre. */
 const LEVEL_LOOK_M = 5
 const LEVEL_FADE_M = 24
@@ -134,11 +136,11 @@ export class TrackNetwork {
   }
 
   /** The tracks on one sleeper with `track` at `n`, from side to side: the first of the row ranks highest. */
-  group(track: number, n: TrackNode, hits = this.hits(track, n)): { owner: Hit; lo: number; hi: number; all: Hit[] } {
+  group(track: number, n: TrackNode, hits = this.hits(track, n), maxDy = SHARED_SLEEPER_MAX_DY_M): { owner: Hit; lo: number; hi: number; all: Hit[] } {
     const self: Hit = { track, a: 0, d: 0, along: n.along, y: n.y, cos: 1, dir: 1, turn: 0 }, all = [self]
     let lo = 0, hi = 0
-    for (const h of hits) if (h.a >= 0) { if (h.d - hi >= SHARED_SLEEPER_M) break; hi = h.d; all.push(h) }
-    for (let i = hits.length - 1; i >= 0; i--) if (hits[i].a < 0) { if (lo - hits[i].d >= SHARED_SLEEPER_M) break; lo = hits[i].d; all.push(hits[i]) }
+    for (const h of hits) if (h.a >= 0) { if (h.d - hi >= SHARED_SLEEPER_M) break; if (Math.abs(h.y - n.y) > maxDy) break; hi = h.d; all.push(h) }
+    for (let i = hits.length - 1; i >= 0; i--) if (hits[i].a < 0) { if (lo - hits[i].d >= SHARED_SLEEPER_M) break; if (Math.abs(hits[i].y - n.y) > maxDy) break; lo = hits[i].d; all.push(hits[i]) }
     return { owner: all.reduce((a, b) => (this.rank[b.track] < this.rank[a.track] ? b : a)), lo, hi, all }
   }
 
@@ -201,7 +203,7 @@ export class TrackNetwork {
   private level(track: number): void {
     const { nodes } = this.tracks[track], fixed: { along: number; by: number }[] = []
     const look = (n: TrackNode, hits: Hit[]) => {
-      const { owner } = this.group(track, n, hits)
+      const { owner } = this.group(track, n, hits, LEVEL_MAX_M)
       if (owner.track !== track && Math.abs(owner.y - n.y) < LEVEL_MAX_M) fixed.push({ along: n.along, by: owner.y - n.y })
     }
     const close = (hits: Hit[]) => hits.some((h) => Math.abs(h.a) < LEVEL_LOOK_M)

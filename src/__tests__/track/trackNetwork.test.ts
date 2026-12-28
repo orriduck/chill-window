@@ -38,4 +38,26 @@ describe('one surface for all tracks', () => {
     expect(second[0].z - Math.max(...long.map((r) => r.z))).toBeGreaterThan(0.45)
     expect(second[0].z - Math.max(...long.map((r) => r.z))).toBeLessThan(0.75)
   })
+
+  it('never bridges a rigid shared sleeper across adjacent tracks separated vertically', () => {
+    const upper = straight(0, 0, 80, 0)
+    // Lower track stays ~0.65 m below upper (within LEVEL_MAX_M=0.8 but far above SHARED_SLEEPER_MAX_DY_M=0.12).
+    const lower = straight(2.1, 0, 80, -0.65)
+    const net = new TrackNetwork([
+      { nodes: trackNodes(upper), fixed: true },
+      { nodes: trackNodes(lower), fixed: true }
+    ])
+    const poses = new SleeperPoses()
+    for (const _ of net.lay({ sink: () => null, sleepers: () => poses })) void _
+    // Neither track should emit a long rigid shared sleeper spanning across the 0.65 m vertical gap.
+    for (let k = 0; k < poses.count; k++) {
+      const half = poses.data[k * 8 + 5] * 1.3
+      expect(half).toBeLessThanOrEqual(1.31)
+    }
+    // Verify the lower group stayed independent from the upper group.
+    const lowNode = trackNodes(lower)[4]
+    const g = net.group(1, lowNode)
+    expect(g.all).toHaveLength(1)
+    expect(g.owner.track).toBe(1)
+  })
 })

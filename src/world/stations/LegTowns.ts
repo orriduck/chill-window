@@ -23,7 +23,7 @@ import { TOWN_LOOKS } from './townLooks'
 import { roadMarkingColours, type RoadMarkingColours } from './roadMarkingRules'
 import { GLOBAL_STATIONS, getStationIndexById } from '../GlobalRailNetwork'
 import { buildGroundPolyMesh, createGroundPolyMaterial, loadLegGroundPolys, type GroundPolyEntry } from './legGroundPolys'
-import { setLegTreeWater, stationKitStops, stationKitTerrain, stationKitTerrainLoadedIds, stationKitTerrainVersion, stationTerrainRadius } from './stationKits'
+import { nearStationKitTrack, setLegTreeWater, stationKitStops, stationKitTerrain, stationKitTerrainLoadedIds, stationKitTerrainVersion, stationKitTracksVersion, stationTerrainRadius } from './stationKits'
 import type { Leg } from '../boston/portland/track'
 import type { StationSplineLike, StationSurfaceLike } from './StationSurroundings'
 
@@ -636,6 +636,7 @@ export class LegTowns {
   private retryAt = 0
   private frame = ''
   private lastKitTerrainVersion = stationKitTerrainVersion()
+  private lastKitTracksVersion = stationKitTracksVersion()
 
   private signs: SignAtlas | null | undefined
   private gradeSeen = new WeakMap<TownRoad, GradeSample[]>()
@@ -690,6 +691,7 @@ export class LegTowns {
       this.gradeSeen = new WeakMap()
       this.grassPieces.clear()
       this.lastKitTerrainVersion = stationKitTerrainVersion()
+      this.lastKitTracksVersion = stationKitTracksVersion()
     }
     this.frame = frame
 
@@ -726,6 +728,15 @@ export class LegTowns {
             this.pendingTiles.set(k, this.start(k, baseS, true))
           }
         }
+      }
+    }
+
+    const kitTracksVer = stationKitTracksVersion()
+    if (kitTracksVer !== this.lastKitTracksVersion) {
+      this.lastKitTracksVersion = kitTracksVer
+      for (const k of this.tiles.keys()) {
+        this.dropPending(k)
+        this.pendingTiles.set(k, this.start(k, baseS, true))
       }
     }
 
@@ -1200,7 +1211,7 @@ export class LegTowns {
       const skipLineBridge = this.landmarks.some(
         (lm) => lm.anchor === 'rail' && Math.abs(lm.lateralM) <= 5 && Math.abs(past - lm.past) <= lm.excludeAlongHalfM
       )
-      this.builder?.buildCrossing(streets, c, this.crossings, { ...crossingPlace(c), steelBridges, electrified, skipLineBridge, stream: riverSpot(baseS + past, 0) ? undefined : stream, furniture, clearForPier: (x, z, deckY) => layout.clearForPier(null, x, z, deckY) && !(europe && (river?.(x, z)?.out ?? 1) < 0.5), tunnelAt: (x, z) => mouthsAt.some((p) => Math.hypot(p.x - x, p.z - z) < PORTAL_NEAR_M) })
+      this.builder?.buildCrossing(streets, c, this.crossings, { ...crossingPlace(c), steelBridges, electrified, skipLineBridge, stream: riverSpot(baseS + past, 0) ? undefined : stream, furniture, clearForPier: (x, z, deckY) => layout.clearForPier(null, x, z, deckY) && !nearStationKitTrack(x, z, 2.1) && !(europe && (river?.(x, z)?.out ?? 1) < 0.5), tunnelAt: (x, z) => mouthsAt.some((p) => Math.hypot(p.x - x, p.z - z) < PORTAL_NEAR_M) })
     }
     for (const m of this.mouths) {
       if (m.past < from || m.past >= from + TILE_M || (m.kind === 'stairs' && houses.some((h) => Math.hypot(h.past - m.past, h.lateralM - m.lat) < Math.max(h.lengthM, h.widthM) / 2 + STAIR_CLEAR_M))) continue
