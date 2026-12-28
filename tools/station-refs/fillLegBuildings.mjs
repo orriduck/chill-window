@@ -158,23 +158,23 @@ function project(ex, ny) {
   return { past: c.m + dx * fx + dy * fy, lat: dx * rx + dy * ry, fx, fy, rx, ry }
 }
 
-// Build fast spatial index of roads & crossings in (past, lat) space (skip cls=9 driveways/service aisles)
+// Build fast spatial index of roads & crossings in (past, lat) space (skip cls>=8 driveways/service/footways)
 const segs = []
 for (const r of townRoads.roads) {
-  if (r.cls >= 9) continue
+  if (r.cls >= 8) continue
   if (r.to < kmFrom * 1000 - 150 || r.from > kmTo * 1000 + 150) continue
   for (let i = 1; i < r.points.length; i++) {
     const a = r.points[i - 1], b = r.points[i]
     const ax = Array.isArray(a) ? a[0] : a.past, ay = Array.isArray(a) ? a[1] : a.lat
     const bx = Array.isArray(b) ? b[0] : b.past, by = Array.isArray(b) ? b[1] : b.lat
-    segs.push([ax, ay, bx, by, (r.halfM ?? 3.5) + 1.0])
+    segs.push([ax, ay, bx, by, r.halfM ?? 3.5])
   }
 }
 for (const c of crossings) {
   if (c.to < kmFrom * 1000 - 150 || c.from > kmTo * 1000 + 150) continue
   for (let i = 1; i < c.points.length; i++) {
     const a = c.points[i - 1], b = c.points[i]
-    segs.push([a.past, a.lat, b.past, b.lat, (c.halfM ?? 4.0) + 1.5])
+    segs.push([a.past, a.lat, b.past, b.lat, (c.halfM ?? 4.0) + 1.0])
   }
 }
 function hitsRoadPoint(past, lat, padExtra = 0) {
@@ -190,9 +190,10 @@ function hitsRoadPoint(past, lat, padExtra = 0) {
   return false
 }
 function hitsRoadBox(past, lat, turn, lu, lv) {
-  // Check center + 4 inset corners of the oriented footprint so large buildings never overhang streets.
+  // Check center + 4 inset core points so large schools/apartments aren't over-filtered by grazing narrow streets,
+  // while still rejecting any building whose footprint core sits directly on a carriageway.
   const c = Math.cos(turn), s = Math.sin(turn)
-  const hu = Math.max(0, lu * 0.45), hv = Math.max(0, lv * 0.45)
+  const hu = Math.max(0, lu * 0.25), hv = Math.max(0, lv * 0.25)
   const pts = [
     [0, 0],
     [hu, hv], [hu, -hv], [-hu, hv], [-hu, -hv],
@@ -200,7 +201,7 @@ function hitsRoadBox(past, lat, turn, lu, lv) {
   for (const [u, v] of pts) {
     const px = past + u * c - v * s
     const py = lat + u * s + v * c
-    if (hitsRoadPoint(px, py, 0.5)) return true
+    if (hitsRoadPoint(px, py, 0)) return true
   }
   return false
 }
