@@ -133,6 +133,12 @@ wanted 非空且全在 actual 中；actual 可多出有效缓存，绝不要求�
 
 升级清单只用于核对新增门槛影响，不作为 importer 黑名单或硬编码 ID。用完整行结束处冻结外部 JSONL 的有界副本，在独占 WORK 用原 plan 重导入并 report，即可保留 recordDigest/原图哈希并追踪精确需升级的侧。历史失败/控制与多条重拍不能按行累加：比对同一 sampleId/side 下原来合格而现在因 town 新失效的集合；正式判定另受方向、目检等既有门槛约束。已有 v4 完整证明无需因此重拍。
 
+### v5 匿名支线 TownLine：不是 null 通行证
+
+Portland 原生 west/north/coast 的 TownLine.id 可为空。活动匿名槽仅在完整 v5 来源指纹（含 toolSHA256、selectedPlanSHA256、readinessContract）、每次实际 `identityProof` 均完整时接受：槽0/line对应ownLeg west，槽1/fork对应ownLeg north；identified 与 linePointerMatchesExpected 为 true，actual/expected 的原生对象描述（id/from/knownNativeLine/source）一致且来自冻结 Portland towns 模块，ownLeg.place(s) 的指针与 past 均匹配。
+按原生 portlandLeg 规则，nearFork 可以同时启用 west/north；atPortlandFork 时 west provider 可投影 coast TownLine。不能要求 knownNativeLine、ownLeg.leg 和 route.leg 相等，也不能只改一个 identified 标志。使用真实 referenceS、route.distance、原生 SOUTH_S=35692130/LEAD_M=8000 复验 past 及每个 tile.midS，保留各自角色和原始字段；这里是冻结实现的投影契约，不是移动场景或按计划朝向猜运行方向。禁用空槽仍按显式 inactive 规则，缺身份证明的旧匿名槽保持缺口；旧命名槽继续按已有门槛检查。
+修复前已误拒的标准化台账须由原 JSONL 重导入以更新校验结果，不清空旧拒收项或重拍；原图 SHA 未变的审阅记录可沿用。整组与左右逐侧均独立校验，报告也重验保存的 provenance/context；原始 SHA 与记录摘要不变。目录请求 s 与实际 motion.s 不同时单列 planned-position-normalized，连同 planned-direction-normalized 保留为缺证，不把普通运行时换端/支线接续误报为同目录位置的独立返向证据。资源/城镇就绪不解除这些定位与朝向缺口。
+
 ## 目检、标注与判据
 
 每张图看四象限和边缘。entry 保留模板的 sampleId/side/file/imageSha256，填写 `visuallyInspected`、ISO `checkedAt`、`summary`，以及 `status: reviewed | needs-recheck | decided`。没有发现也须写摘要，不能留空模板算完成。

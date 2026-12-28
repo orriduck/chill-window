@@ -5,7 +5,7 @@ export function readinessProblems(frame) {
   if (!p || typeof p !== 'object') return ['world-proof-missing']
   const keys = a => Array.isArray(a) && a.length > 0 && a.every(Number.isInteger) && new Set(a).size === a.length
   const empty = a => Array.isArray(a) && a.length === 0
-  issues.push(...townStateProblems(p.townStates))
+  issues.push(...townStateProblems(p.townStates, { referenceS: frame.motion?.s, sourceState: frame.sourceState, routeLeg: frame.routeLeg, branchD: frame.branchD }))
   check(p.ready === true, 'world-explicitly-unready')
   check(keys(p.expectedChunkKeys) && keys(p.actualChunkKeys) && p.expectedChunkKeys.every(k => p.actualChunkKeys.includes(k)) && p.expectedChunkKeys.includes(p.centerChunk), 'world-target-coverage')
   check(Number.isFinite(frame.motion?.s) && Math.abs(frame.motion.s - p.referenceS) <= 0.001 && Number.isFinite(p.referenceS) && Number.isFinite(p.chunkLengthM) && p.chunkLengthM > 0 && Math.floor(p.referenceS / p.chunkLengthM) === p.centerChunk && p.windowHeading === frame.heading && p.motionHeading === frame.heading, 'world-target-location')
@@ -28,7 +28,7 @@ export function readinessProblems(frame) {
   return issues
 }
 
-export function townStateProblems(states) {
+export function townStateProblems(states, context = {}) {
   if (!Array.isArray(states) || states.length !== 2) return ['town-proof-missing']
   const issues = [], keys = a => Array.isArray(a) && a.every(k => Number.isInteger(k) && k >= 0) && new Set(a).size === a.length
   const empty = a => Array.isArray(a) && a.length === 0
@@ -41,7 +41,7 @@ export function townStateProblems(states) {
       if (![s.wantedKeys, s.actualKeys, s.tiles].every(empty) || s.line !== null) fail('inactive-conflict')
       continue
     }
-    if (typeof s.line !== 'string' || !s.line.length || !Number.isFinite(s.past) || s.tileM !== 3000 || s.showM !== 5000) { fail('active-location-missing'); continue }
+    if (!(typeof s.line === 'string' && s.line.length || s.line === null && anonymousTownIdentity(s, slot, context)) || !Number.isFinite(s.past) || s.tileM !== 3000 || s.showM !== 5000) { fail('active-location-missing'); continue }
     const here = Math.floor(s.past / s.tileM), reach = Math.ceil(s.showM / s.tileM), wanted = []
     for (let k = here - reach; k <= here + reach; k++) {
       const away = Math.max(0, k * s.tileM - s.past, s.past - (k + 1) * s.tileM)
@@ -53,4 +53,22 @@ export function townStateProblems(states) {
     if (!s.tiles.every(t => t && t.mounted === true && t.job === false && Number.isFinite(t.midS) && Number.isFinite(t.reveal) && t.reveal >= 0.999 && t.reveal <= 1)) fail('tile-not-ready')
   }
   return issues
+}
+
+
+// This descriptor validates the frozen Portland native provider, not a guessed station/heading.
+function anonymousTownIdentity(s, slot, context) {
+  const southS = 35692130, leadM = 8000 // BostonService.SOUTH_S and portland/towns.LEAD_M in the frozen source
+  const p = s.identityProof, source = context.sourceState, sha = v => typeof v === 'string' && /^[a-f0-9]{64}$/.test(v)
+  if (!p || p.slot !== slot || p.layer !== ['line', 'fork'][slot] || p.identified !== true || p.linePointerMatchesExpected !== true) return false
+  if (source?.readinessContract !== 'native-target-sets-v5-native-town-identity-and-targets' || !sha(source.toolSHA256) || !sha(source.selectedPlanSHA256) || !/^[a-f0-9]{40}$/.test(source.revision ?? '') || !/^[a-f0-9]{40}$/.test(source.tree ?? '') || !sha(source.workingDiffSha256) || !sha(source.packIndexSha256)) return false
+  const a = p.actual, e = p.expected, own = p.ownLeg, r = p.route, leg = ['west', 'north'][slot]
+  if (!a || !e || a.id !== null || e.id !== null || a.from !== 'boston-south' || e.from !== a.from || a.source !== 'src/world/boston/portland/towns.ts' || e.source !== a.source || e.knownNativeLine !== a.knownNativeLine) return false
+  if (p.ownLegMode !== 'custom' || p.placeAtSource !== 'ownLeg.place(s)' || own?.leg !== leg || own.lineMatchesPlaceAt !== true || !Number.isFinite(own.past) || Math.abs(own.past - s.past) > 1e-6) return false
+  if (!r || !['west', 'north'].includes(r.leg) || typeof r.nearFork !== 'boolean' || typeof r.atPortlandFork !== 'boolean' || typeof r.coast !== 'boolean' || !Number.isFinite(r.distance) || !Number.isFinite(r.forkS)) return false
+  const expectedNative = r.atPortlandFork && leg === 'west' ? 'coast' : leg
+  if (a.knownNativeLine !== expectedNative || r.leg !== leg && !r.nearFork) return false
+  if (!Number.isFinite(context.referenceS) || Math.abs(context.referenceS - (southS - r.distance)) > 1e-6 || Math.abs(s.past - (context.referenceS - southS + leadM)) > 1e-6) return false
+  if (!s.tiles.every(t => t && Number.isFinite(t.midS) && Math.abs(t.midS - (context.referenceS - s.past + (t.key + 0.5) * s.tileM)) <= 1e-6)) return false
+  return (context.routeLeg === undefined || context.routeLeg === r.leg) && (context.branchD === undefined || context.branchD === null || Math.abs(context.branchD - r.distance) <= 1e-6)
 }
