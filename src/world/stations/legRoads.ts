@@ -300,6 +300,8 @@ export interface RoadTileLayout {
   widths: Map<TownRoad, RoadWidthProfile>
   deckAt(road: TownRoad, dist: number): number | null
   isSharedBridgeEdge(road: TownRoad, x: number, z: number, ox: number, oz: number, y: number): boolean
+  /** True when a grounded retaining-wall edge faces across the mouth of a joining level/under crossing road. */
+  isCrossingMouth?(x: number, z: number, ox: number, oz: number): boolean
   /** True when a highway/ramp edge sits inside or across the mouth of an intersecting/merging road (suppresses blocking guardrails/barriers). */
   isInsideOtherHighway(road: TownRoad, x: number, z: number, y: number, ox?: number, oz?: number): boolean
   junctionDeckY(arms: readonly { road: TownRoad; atEnd: boolean }[]): number | null
@@ -912,7 +914,21 @@ export function prepareRoadTileLayout(
     if (known || !way || c.kind === 'over') return known ?? []
     const out: { run: number; y: number }[] = [], { line, dists, reachM } = way
     crossingJoints.set(c, out)
-    const seen = new Set<string>(), ends = [0, line.length - 1].map((i) => ({ p: line[i], list: [] as { road: TownRoad; i: number }[] }))
+    const seen = new Set<string>(), ends = [0, line.length - 1].map((i) => {
+      const p = line[i]
+      const list: { road: TownRoad; i: number }[] = []
+      const [pastEnd, latEnd] = [c.points[i].past, c.points[i].lat]
+      for (const [key, entries] of atPoint) {
+        const [past, lat] = entries[0].road.points[entries[0].i]
+        if (Math.abs(past - pastEnd) > reachM || Math.abs(lat - latEnd) > reachM) continue
+        const q = world(past, lat)
+        if (Math.hypot(q.x - p.x, q.z - p.z) < reachM) {
+          for (const e of entries) list.push(e)
+          seen.add(key)
+        }
+      }
+      return { p, list }
+    })
     const places = [...atPoint].flatMap(([key, [{ road, i }]]) => {
       const [past, lat] = road.points[i]
       if (seen.has(key) || past < c.from - reachM || past > c.to + reachM || !isJoint([past, lat])) return []
@@ -957,6 +973,23 @@ export function prepareRoadTileLayout(
       return y
     },
     crossingJoints: jointsOn,
+    isCrossingMouth(x, z, ox, oz) {
+      for (const { c, line } of laidByCrossing) {
+        if ((c.kind !== 'level' && c.kind !== 'under') || line.length < 2) continue
+        for (const [ei, ai] of [[0, 1], [line.length - 1, line.length - 2]] as const) {
+          const e = line[ei], a = line[ai]
+          const len = Math.hypot(a.x - e.x, a.z - e.z)
+          if (len < 0.1) continue
+          const dx = (a.x - e.x) / len, dz = (a.z - e.z) / len
+          if (ox * dx + oz * dz <= 0.35) continue
+          const rx = x - e.x, rz = z - e.z
+          const along = rx * dx + rz * dz
+          const across = Math.abs(-rx * dz + rz * dx)
+          if (along >= -0.5 && along <= 6.0 && across <= c.halfM + 1.1) return true
+        }
+      }
+      return false
+    },
     deckAt(road, dist) {
       const p = bridges.get(road)
       return p ? evalBridgeProfile(p, dist) : null
@@ -1504,6 +1537,11 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
       if (!s.elevated && !prev.elevated) for (const k of [0, 1] as const) {
         const [y0, y1] = k === 0 ? [prev.left, s.left] : [prev.right, s.right], sign = k === 0 ? 1 : -1
         if (Math.max(y0 - prev.feet[k], y1 - s.feet[k]) < STREET_WALL_FROM_M) continue
+        const hPrev = k === 0 ? prev.halfL : prev.halfR
+        const hCur = k === 0 ? s.halfL : s.halfR
+        const ex = ((prev.x + prev.lx * hPrev * sign) + (s.x + s.lx * hCur * sign)) * 0.5
+        const ez = ((prev.z + prev.lz * hPrev * sign) + (s.z + s.lz * hCur * sign)) * 0.5
+        if (layout?.isCrossingMouth?.(ex, ez, s.lx * sign, s.lz * sign)) continue
         const at = (v: number) => acc.pos.slice(3 * v, 3 * v + 3)
         streetWall(acc, at(before[k]), at(pair[k]), prev.feet[k] - STREET_WALL_FOOT_M - anchor.y, s.feet[k] - STREET_WALL_FOOT_M - anchor.y, prev.along, s.along, s.lx * sign, s.lz * sign, road.wallColour)
       }

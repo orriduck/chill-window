@@ -157,6 +157,11 @@ export function* buildYardCatenary(graph: KitTrackGraph, placer: KitPlacer, ex: 
     if (row.branch > 0 && (solid(ga) || (Math.abs(off) > 0.5 && !placer.surveyed?.(row.x, row.z)) || standing.some((q) => Math.hypot(q.x - row.x, q.z - row.z) < YARD_ROW_PITCH_M * 0.75))) continue
     const seen = new Set<string>()
     const hits: Crossing[] = gameTracksAt(ex, row.branch === 0 ? ga : -Infinity).map((l) => ({ l, y: row.railY, own: true }))
+    if (row.branch === 0 && row.secondTrackM && row.secondTrackM > 0) {
+      const t2l = -row.secondTrackM
+      const t2y = row.railY + (row.secondUpM ?? 0)
+      if (!hits.some((h) => Math.abs(h.l - t2l) < 0.25 && Math.abs(h.y - t2y) < OTHER_LEG_M)) hits.push({ l: t2l, y: t2y, own: true })
+    }
     if (row.branch > 0) for (const r of ex.rails) if (r.along0 === -Infinity) hits.push({ l: r.left === 0 ? 0 : -(row.secondTrackM ?? -r.left), y: row.railY, own: true })
     for (let d = -ROW_HALF_M; d <= ROW_HALF_M; d += cellM / 2) {
       const cx = Math.floor((row.x + row.lx * d) / cellM), cz = Math.floor((row.z + row.lz * d) / cellM)
@@ -234,7 +239,9 @@ function emitRow(acc: Acc, row: { x: number; z: number; lx: number; lz: number }
   masts.forEach((m, i) => {
     for (let d = 0; d <= MAST_SHIFT_M && taken(masts[i]); d += 0.4) masts[i] = i === 0 ? m - d : i === masts.length - 1 || taken(m - d) ? m + d : m - d
   })
-  for (const m of masts) {
+  const clearMasts = masts.filter((m) => !taken(m))
+  if (clearMasts.length < 2) return
+  for (const m of clearMasts) {
     const [x, z] = at(m)
     const survey = placer.surveyed?.(x, z)
     const foot = Math.max(survey?.cover ? survey.railY + ROOF_FOOT_M + 0.6 : -Infinity, Math.min(y - 0.6, survey ? placer.ground(x, z).low + 0.1 : y))
@@ -242,8 +249,8 @@ function emitRow(acc: Acc, row: { x: number; z: number; lx: number; lz: number }
     box(acc, x, z, lx, lz, 0.11, 0.02, foot, y + MAST_TOP_M, STEEL, SURF_PLAIN)
     box(acc, x, z, lx, lz, 0.45, 0.45, foot - 0.6, foot + 0.55, FOOTING, SURF_PLAIN)
   }
-  for (let i = 1; i < masts.length; i++) {
-    const mid = (masts[i] + masts[i - 1]) / 2, half = (masts[i] - masts[i - 1]) / 2
+  for (let i = 1; i < clearMasts.length; i++) {
+    const mid = (clearMasts[i] + clearMasts[i - 1]) / 2, half = (clearMasts[i] - clearMasts[i - 1]) / 2
     const [x, z] = at(mid)
     box(acc, x, z, lx, lz, half, 0.09, y + BEAM_LOW_M, y + BEAM_LOW_M + 0.12, STEEL, SURF_PLAIN)
     box(acc, x, z, lx, lz, half, 0.09, y + BEAM_HIGH_M - 0.12, y + BEAM_HIGH_M, STEEL, SURF_PLAIN)

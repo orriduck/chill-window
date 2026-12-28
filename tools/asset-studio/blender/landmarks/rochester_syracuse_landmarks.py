@@ -69,17 +69,26 @@ def add_gable(bm, x0, x1, z0, z1, y_eave, y_ridge, ridge_along_z=True, overhang=
         panel(bm, [e[3], e[2], e[1], e[0]])
 
 
+def add_segmented_box_z(bm, x0, x1, y0, y1, z0, z1, seg_m=14.0):
+    """Emit a box subdivided along Z so curveLandmarkAlongSpline bends smoothly along curved rails."""
+    n = max(1, int(math.ceil((z1 - z0) / seg_m)))
+    for k in range(n):
+        za = z0 + (z1 - z0) * k / n
+        zb = z0 + (z1 - z0) * (k + 1) / n
+        box(bm, x0, x1, y0, y1, za, zb)
+
+
 def add_rail_through_truss_span(bm_steel, z0, z1, x_left, x_right, y_bot, y_top, panels, chord=0.60, web=0.36):
     """Twin parallel riveted steel through-truss walls along Z clearing both Track 1 & Track 2."""
     for x in (x_left, x_right):
-        add_beam_between(bm_steel, (x, y_bot, z0), (x, y_bot, z1), chord, chord)
-        add_beam_between(bm_steel, (x, y_top, z0), (x, y_top, z1), chord, chord)
         for i in range(panels + 1):
             t = i / panels
             z = z0 + (z1 - z0) * t
             add_beam_between(bm_steel, (x, y_bot, z), (x, y_top, z), web, web)
             if i < panels:
                 z2 = z0 + (z1 - z0) * (i + 1) / panels
+                add_beam_between(bm_steel, (x, y_bot, z), (x, y_bot, z2), chord, chord)
+                add_beam_between(bm_steel, (x, y_top, z), (x, y_top, z2), chord, chord)
                 if i % 2 == 0:
                     add_beam_between(bm_steel, (x, y_bot, z), (x, y_top, z2), web * 0.9, web * 0.9)
                 else:
@@ -113,9 +122,10 @@ def build_seneca_river_bridge(out_path: Path):
     y_bot = -1.10
 
     # Continuous under-track steel ballast-deck & longitudinal girders strictly below sleepers (y <= -1.05 m) across full 542 m (-271..+271)
-    box(bm_deck, x_right - 0.35, x_left + 0.35, -1.85, -1.05, -271.0, 271.0)
+    # Segmented along Z so curveLandmarkAlongSpline seats both ends & mid-spans directly under curved rails.
+    add_segmented_box_z(bm_deck, x_right - 0.35, x_left + 0.35, -1.85, -1.05, -271.0, 271.0, seg_m=12.0)
     for sx in (x_left - 0.15, xm, x_right + 0.15):
-        box(bm_steel, sx - 0.26, sx + 0.26, -2.45, -1.05, -271.0, 271.0)
+        add_segmented_box_z(bm_steel, sx - 0.26, sx + 0.26, -2.45, -1.05, -271.0, 271.0, seg_m=12.0)
 
     # Central navigation channel: two 56 m riveted Pratt through-truss spans (-56..0, 0..+56) over the Seneca River channel
     for z0, z1 in [(-56.0, 0.0), (0.0, 56.0)]:
@@ -124,8 +134,8 @@ def build_seneca_river_bridge(out_path: Path):
     # Flanking long Montezuma Marsh steel through-plate-girder & walkway spans (-271..-56 and +56..+271)
     for z0, z1 in [(-271.0, -56.0), (56.0, 271.0)]:
         for sx in (x_left, x_right):
-            # Side plate girder reaching y = +1.85 m (clears train at x = +3.35 / -7.55)
-            box(bm_steel, sx - 0.24, sx + 0.24, -2.05, 1.85, z0, z1)
+            # Side plate girder reaching y = +1.85 m (clears train at x = +3.35 / -7.55), segmented along Z for curve tracking.
+            add_segmented_box_z(bm_steel, sx - 0.24, sx + 0.24, -2.05, 1.85, z0, z1, seg_m=14.0)
             # Stiffener ribs every 14 m
             n_ribs = int((z1 - z0) / 14.0)
             for k in range(n_ribs + 1):
