@@ -75,6 +75,7 @@
   "crossings": {
     "source": "terrarium",
     "groundCredit": "AWS Terrain Tiles, relative relief only",
+    "underM": { "street": 4.8, "lane": 4.2, "path": 3.0, "water": 3.5 },
     "over": [[2100, 237400]],
     "under": [[2100, 237400], [239453, 239489]],
     "subways": [],
