@@ -94,6 +94,10 @@
     "mappedRiverBridges": true,
     "trimLevelBridges": true,
     "columnBents": [[2600, 2750], [48550, 48750]],
+    "continuousDecks": [2692, 43541, 48629, 50332, 53300, 56114, 56122, 80559],
+    "approachGrades": [
+      [50332, 8, 22, 50273.0, 30.0, 6.1, 50230.0, 47.5, 2.6, 50184.5, 56.5, -0.4, 50155.0, 63.0, 0.0]
+    ],
     "trackSpacingM": 4.2
   },
   "roads": {
