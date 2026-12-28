@@ -74,11 +74,16 @@
     "over": [[2100, 132400]],
     "under": [[2100, 132400]],
     "underM": { "street": 4.8, "lane": 4.2, "path": 3.0, "water": 3.5 },
-    "columnBents": [[16154, 16157]],
+    "columnBents": [[3609, 3627], [16154, 16157]],
     "subways": [],
     "gradeSeparatedRoadsOnly": true,
     "mappedRiverBridges": true,
-    "trackSpacingM": 4.2
+    "trackSpacingM": 4.2,
+    "roadGrades": [
+      [4, 10, 3471, 12, -3.2, 3492, 12, -3.3]
+    ],
+    "skewPierClearance": [[3438, 3485], [10860, 11042]],
+    "sharedOpenings": [[3434, 3489, 3439, 3451, 3455.5, 3469, 3483.5]]
   },
   "roads": {
     "fromM": 2000,

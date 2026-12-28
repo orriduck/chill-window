@@ -6,6 +6,18 @@ import { buildCrossing } from '../../world/stations/legCrossings'
 import { newAcc } from '../../world/stations/StationKitGeometry'
 import { decodeRoads } from '../../world/stations/legRoads'
 
+it('carries the Dan Ryan local and express lanes in both directions through the Englewood viaduct', async () => {
+  const line = MEASURED_LINES.find(l => l.id === 'chicago-south-bend')!
+  const streets = decodeCrossings(await line.loadCrossings!())
+  for (const past of [10907, 10929, 10976, 10998]) {
+    const road = streets.find(c => c.kind === 'under' && c.cls === 0 && Math.abs(c.points[c.mid].past - past) < 2)
+    if (!road) throw new Error(`Missing Dan Ryan carriageway near ${past} m`)
+    expect(Math.min(...road.points.map(p => p.lat))).toBeLessThan(-15)
+    expect(Math.max(...road.points.map(p => p.lat))).toBeGreaterThan(18)
+    for (const side of [0, 4.2]) expect(crossingAt(road, side).h).toBeLessThan(-3)
+  }
+})
+
 it('keeps both Garfield carriageways open under both Chicago Line tracks', async () => {
   const line = MEASURED_LINES.find(l => l.id === 'chicago-south-bend')!
   const streets = decodeCrossings(await line.loadCrossings!())

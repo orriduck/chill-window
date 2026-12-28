@@ -61,3 +61,10 @@ For a windowed bake use `85960:85961,130025:130040,130942:130950,131600:131760,1
 - `rideways.py` writes the 48-point trace into `tools/station-refs/rideWays.json` so the Itinerary map renders `toledo – cleveland` as solid real map data.
 - Open-line inspector (`suspects.mjs --line toledo`): 0 `thing-in-train`, 0 `land-over-rail`, 355 total rows across 172.0 km; 0 new / 0 gone rows on `cleveland – erie` (186 before / 186 after).
 - Verified with `npm run typecheck`, `npm run check:skills`, `npm run test:areas`, `npm run check:heights -- --fetch`, `node tools/station-refs/corridorCheck.mjs`, `npm run build` (`packs:bake`), `npm run check:budgets`, `npm run check:release`, `npm run docs:check`, `npx wrangler deploy --dry-run`, dual-light `ride-sweep.mjs` (noon + `--hour 17.8`), `npm run verify:route-stability`, and WebGPU screenshots.
+
+## Ohio approach grades (2026-12-27)
+
+Compared the frozen OSM ways with [Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) and the USGS 3DEP 1 m bare-earth transects (NAVD88). The line JSON stores survey metres and heights relative to rail. Bridge elevations and the interpolated shoulders are estimates from the existing decks and ground samples.
+
+- Follow Newberry Avenue across the low bank near 66543, and meet the underpasses at Tenney Street and Desmond Avenue. At 133574 the divided road climbs onto fill, about 9 m above the railway at 70 m to the right.
+- The [I-71 bridge](https://www.openstreetmap.org/#map=18/41.42434/-81.82012) ends on a raised approach at 157901. Match its deck and ease the descent along the mapped carriageway to 158030. The column settings change the supports under the tall skew decks around Cleveland.

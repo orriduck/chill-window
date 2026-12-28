@@ -88,3 +88,10 @@ with Shapely, NumPy and pyproj. Use `banks.geojsonl` as the cover input for `leg
 Generate the towns, crossings and roads in that order, then rebuild the line
 index, asset hashes and packs. Recheck the station frame, the two river approaches and both
 terminal reversals when changing the trace.
+
+## Bridge approaches and side streets (2026-12-27)
+
+Checked the frozen OSM road ways against [Esri World Imagery](https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer) and the line's USGS 3DEP 1 m ground profiles (NAVD88). The line settings use survey metres and heights relative to the rail. The ground samples constrain the banks. Road and deck transitions, including the extra clearance over the game's Clifton Street tunnel cover, are interpolated model heights.
+
+- Refresh only crossing windows 34668–34672, 131662–131666, 155634–155637 and 159912–159916. Keep the mapped approaches at Horse Pond Road, Sherman Avenue, RI 403 and Crompton. Carry the nearby side streets to the same landing elevations. Use the skew of the US 1 and Liberty Street crossings at Westerly to keep supports out of the roadway.
+- At the [Thames bridge](https://www.openstreetmap.org/#map=18/41.36401/-72.08169) start the final I-95 span at the existing (83991, −67.5) bend. Both pieces keep that node. This separates the pier pair from the access track below while preserving both paths. Run `python3 tools/station-refs/usBridgeJoints.py` after restoring the frozen road rows. Check the two adjacent 3 km tiles together.
