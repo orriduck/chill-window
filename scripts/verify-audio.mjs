@@ -12,10 +12,26 @@ try {
   const page = await browser.newPage()
   await page.route('**/offline.html', route => route.fulfill({ contentType: 'text/html', body: '<title>Offline</title>' }))
   await page.goto(new URL('/offline.html', server.resolvedUrls.local[0]).href)
+  for (const train of ['amtrak-acela', 'amtrak-avelia-liberty']) {
+    for (const view of ['exterior', 'window']) {
+      const levels = {}
+      for (const source of ['bell', 'traction', 'horn']) {
+        levels[source] = await page.evaluate(measure, [train, view, source])
+      }
+      const { bell, traction, horn } = levels
+      console.log(train, view, 'dBFS at 20 km/h', levels)
+      if (!(Number.isFinite(bell.rms) && bell.peak <= (view === 'window' ? -62 : -50) &&
+        bell.rms <= Math.min(traction.rms, horn.rms) - 12)) process.exitCode = 1
+    }
+  }
+  const swap = await page.evaluate(measure, ['amtrak-acela', 'exterior', 'swap'])
+  if (swap.peak !== -Infinity) throw Error('Queued bell leaked across a train change')
   const scenes = [
-    ['USA', 'amtrak-avelia-liberty', 'ballasted'],
-    ['USA', 'amtrak-acela', 'ballasted'],
-    ['Canada', 'amtrak-acela', 'ballasted'],
+    ...['USA', 'Canada'].flatMap(country => [
+      'amtrak-acela', 'amtrak-avelia-liberty', 'sbb-giruno-rabe501', 'sncf-tgv-m',
+      'tgv-lyria', 'cr220j-fuxing', 'cr400bf-fuxing', 'e5-shinkansen'
+    ].map(train => [country, train, 'ballasted'])),
+    ['France', 'amtrak-acela', 'ballasted'],
     ['Switzerland', 'sbb-giruno-rabe501', 'ballasted'],
     ['Austria', 'sbb-giruno-rabe501', 'slab'],
     ['France', 'sncf-tgv-m', 'ballasted'],
@@ -92,7 +108,7 @@ async function render([country, train, trackBed, mode]) {
     const d = s.getTopologyDiagnostics()
     for (const kind of Object.keys(events)) {
       if (d[kind + 'TriggerCount'] > events[kind].length) {
-        const onset = kind === 'bell' ? started.find(note => note.hz === 412)?.t
+        const onset = kind === 'bell' ? started.find(note => note.hz === 778)?.t
           : Math.min(...started.map(note => note.t))
         if (!Number.isFinite(onset) || onset >= duration) throw Error('Missing oscillator start in render')
         events[kind].push(+onset.toFixed(3))
@@ -136,12 +152,91 @@ async function render([country, train, trackBed, mode]) {
     const output = await filter.startRendering()
     bands.push(db(Math.hypot(rms(output, 0), rms(output, 1)) / Math.SQRT2))
   }
-  const american = country === 'USA' || country === 'Canada'
-  const expectedBells = american ? [1.01, ...Array.from({ length: 7 }, (_, i) => 6.01 + 0.9 * i),
-    ...Array.from({ length: 8 }, (_, i) => 17.71 + 0.9 * i)] : []
+  const american = (train === 'amtrak-acela' || train === 'amtrak-avelia-liberty') && (country === 'USA' || country === 'Canada')
+  const expectedBells = american ? [1.01, ...Array.from({ length: 10 }, (_, i) => 6.01 + 0.689 * i),
+    ...Array.from({ length: 10 }, (_, i) => 17.71 + 0.689 * i)] : []
   const matches = (actual, planned) => actual.length === planned.length && actual.every((t, i) => Math.abs(t - planned[i]) < 0.004)
   const pass = !invalid && !clipped && peak <= 10 ** (-1.5 / 20) &&
     (mode === 'silent' ? peak === 0 : left > 0 && right > 0 && Math.abs(db(left) - db(right)) <= 1 && bands.every(Number.isFinite)) &&
     matches(events.horn, [6, 17.7]) && matches(events.chime, [8.4, 15]) && matches(events.bell, expectedBells)
   return { peak: db(peak), bands, left: db(left), right: db(right), clipped, invalid, events, creakCount, pass }
+}
+
+// Isolate one source at a time, retaining the rails slider, cabin low-pass,
+// master ramp and both compressors. Measure the same 900 ms for each source.
+async function measure([train, cameraMode, source]) {
+  const { Soundscape } = await import('/src/audio/Soundscape.ts')
+  const rate = 48000
+  const ctx = new OfflineAudioContext(2, 3 * rate, rate)
+  window.AudioContext = function () { return ctx }
+  Object.defineProperty(ctx, 'state', { value: 'running' })
+  ctx.close = async () => {}
+  const interval = window.setInterval
+  window.setInterval = () => 0
+  const s = new Soundscape()
+  if (!await s.unlockAndUnmute(1, 0)) throw Error('No audio graph')
+  window.setInterval = interval
+  const drive = [s.tractionOsc, s.tractionSideOsc, s.tractionHarm]
+  for (const node of s.steadySources) {
+    if (source !== 'traction' || !drive.includes(node)) node.disconnect()
+  }
+  if (source === 'horn') s.signals.bellBus.disconnect()
+  const motion = {
+    country: 'USA', train, cameraMode, weather: 'clear', stoveLit: false,
+    speedKmh: 20, speedRatio: 0.1, acceleration: 0.85, tractionEffort: 0.8,
+    stationPhase: 'cruising', distanceToNextStationM: 9000
+  }
+  s.update(motion)
+  // Schedule a second strike in advance, then switch to an unequipped
+  // train while still on the crossing. Allow filter and limiter tails.
+  const swap = source === 'swap'
+  const queue = swap && ctx.suspend(1.7)
+  const onset = ctx.suspend(swap ? 1.9 : 2)
+  if (swap) s.signals.update({ ...motion, levelCrossing: true }, 1.31)
+  const done = ctx.startRendering()
+  if (swap) {
+    await queue
+    s.signals.scheduleBell(ctx.currentTime)
+    if (s.getTopologyDiagnostics().bellTriggerCount !== 2) throw Error('Strike did not queue')
+    await ctx.resume()
+  }
+  await onset
+  s.update({ ...motion, train: swap ? 'sbb-giruno-rabe501' : train, levelCrossing: swap || source === 'bell',
+    stationPhase: source === 'horn' ? 'departing' : 'cruising', stationDistanceM: 10 })
+  await ctx.resume()
+  const result = await done
+  s.dispose()
+  let peak = 0, power = 0
+  for (const channel of [0, 1]) {
+    for (const x of result.getChannelData(channel).subarray(2 * rate, 2.9 * rate)) {
+      peak = Math.max(peak, Math.abs(x))
+      power += x * x
+    }
+  }
+  const db = x => +(20 * Math.log10(x)).toFixed(2)
+  const levels = { peak: db(peak), rms: db(Math.sqrt(power / (2 * 0.9 * rate))) }
+  if (source === 'bell' && cameraMode === 'exterior') {
+    // Hann-windowed DFT at the measured modes, after both compressors.
+    const samples = result.getChannelData(0)
+    const bin = (hz, offset) => {
+      let real = 0, imag = 0
+      const count = 0.1 * rate
+      for (let i = 0; i < count; i++) {
+        const value = samples[Math.round((2 + offset) * rate) + i] * (1 - Math.cos(2 * Math.PI * i / count))
+        const phase = 2 * Math.PI * hz * i / rate
+        real += value * Math.cos(phase)
+        imag += value * Math.sin(phase)
+      }
+      return db(2 * Math.hypot(real, imag) / count)
+    }
+    const modes = [778, 1547, 1727, 2844, 4118]
+    levels.early = modes.map(hz => bin(hz, 0.04))
+    levels.lossDb = modes.map((hz, i) => +(levels.early[i] - bin(hz, 0.44)).toFixed(1))
+    const [prime, nominal, clang, upper, high] = levels.lossDb
+    if (!(levels.early.every(x => x > -98) && prime > 7 && prime < 20 &&
+      nominal > prime && clang > prime && upper > clang + 6 && high > upper + 8)) {
+      throw Error('Bell modes or decay out of range ' + JSON.stringify(levels))
+    }
+  }
+  return levels
 }

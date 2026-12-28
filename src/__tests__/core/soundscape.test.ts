@@ -535,29 +535,30 @@ describe('station calls', () => {
     await s.unlockAndUnmute()
     const ctx = getLastCtx()!
     const american = country !== 'Switzerland'
-    const near = { ...cruise, country, stationDistanceM: 4, distanceToNextStationM: 4 }
+    const near = { ...cruise, train: 'amtrak-acela' as const, country, stationDistanceM: 4, distanceToNextStationM: 4 }
     s.update(near)
     expect(s.getTopologyDiagnostics()).toMatchObject({ hornTriggerCount: 0, bellTriggerCount: 0, chimeTriggerCount: 0 })
-    s.update({ ...cruise, country, levelCrossing: true })
+    s.update({ ...near, levelCrossing: true })
     expect(s.getTopologyDiagnostics().bellTriggerCount).toBe(american ? 1 : 0)
-    s.update({ ...cruise, country })
+    s.update(near)
     ctx.currentTime += 10
     for (let i = 0; i < 20; i++) {
       s.update({ ...near, speedKmh: 10, stationPhase: 'braking' })
       ctx.currentTime += 0.1
       s.runLookaheadScheduler()
     }
+    // One at the crossing and four within the 2 s approach plus 400 ms lookahead.
     s.playStationChime('arrival', country)
-    expect(s.getTopologyDiagnostics()).toMatchObject({ hornTriggerCount: 1, bellTriggerCount: american ? 4 : 0, chimeTriggerCount: 1 })
+    expect(s.getTopologyDiagnostics()).toMatchObject({ hornTriggerCount: 1, bellTriggerCount: american ? 5 : 0, chimeTriggerCount: 1 })
     s.update({ ...near, speedKmh: 0, stationPhase: 'dwelling' })
     ctx.currentTime += 20
     s.runLookaheadScheduler()
-    expect(s.getTopologyDiagnostics().bellTriggerCount).toBe(american ? 4 : 0)
+    expect(s.getTopologyDiagnostics().bellTriggerCount).toBe(american ? 5 : 0)
     s.playStationChime('departure', country)
     ctx.currentTime += 2
     s.playStationChime('departure', country)
     s.update({ ...near, speedKmh: 4, stationPhase: 'departing' })
-    expect(s.getTopologyDiagnostics()).toMatchObject({ hornTriggerCount: 2, bellTriggerCount: american ? 5 : 0, chimeTriggerCount: 2 })
+    expect(s.getTopologyDiagnostics()).toMatchObject({ hornTriggerCount: 2, bellTriggerCount: american ? 6 : 0, chimeTriggerCount: 2 })
     s.dispose()
   })
 })

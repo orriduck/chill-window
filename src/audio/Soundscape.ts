@@ -1,5 +1,5 @@
 import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
-import { DRIVES, driveHz, rollingProfile, type TrackBed } from './railAcoustics'
+import { DRIVES, driveTones, rollingProfile, type TrackBed } from './railAcoustics'
 import { StationSignals } from './stationSignals'
 import type { CameraMode, StationPhase, WeatherPreset } from '../store/trainStore'
 import type { TunnelStyle } from '../world/GlobalRailNetwork'
@@ -110,7 +110,8 @@ export interface TrainSoundMix {
   tractionGain: number
   brakeGain: number
   tractionHz: number
-  tractionFifthHz: number
+  tractionSideHz: number
+  brakeSideHz: number
   gearHz: number
   tractionFilterHz: number
   brakeHz: number
@@ -226,11 +227,12 @@ export function createEmptyMix(): TrainSoundMix {
     railSingQ: 1.4,
     tractionGain: 0,
     brakeGain: 0,
-    tractionHz: 78,
-    tractionFifthHz: 116.84,
-    gearHz: 156,
-    tractionFilterHz: 340,
-    brakeHz: 56,
+    tractionHz: 510,
+    tractionSideHz: 1020,
+    brakeSideHz: 1020,
+    gearHz: 0,
+    tractionFilterHz: 980,
+    brakeHz: 510,
     brakeInverterGain: 0,
     railInterval: 1.2,
     railGain: 0,
@@ -279,12 +281,10 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   const brakingDrive = motion.isCoasting ? 0 : phase === 'braking' && effort === 0 ? decel : clamp(-effort)
   const speedNorm65 = clamp(speedKmh / 65)
   const inverterViewScale = (isInterior ? 0.20 : 0.64) * drive.level
-  const fundamental = driveHz(drive, speedKmh)
-  const tractionHz = fundamental + pullingDrive * 14
+  driveTones(drive, speedKmh, out)
   const tractionOnset = 0.42 + 0.58 * smoothstep(0, 10, speedKmh)
   const tractionGain = pullingDrive * tractionOnset * (0.011 + speedNorm65 * 0.036) * inverterViewScale
   const regenZeroFade = smoothstep(0, 5.5, speedKmh)
-  const brakeHz = fundamental * drive.regenRatio + brakingDrive * 16
   const brakeInverterGain = powered ? brakingDrive * regenZeroFade * (0.012 + speedNorm65 * 0.038) * inverterViewScale : 0
 
   // --- Hero Bed 1: Warm Air-Suspension Welded-Rail & Ballast Rolling Body (42–180 Hz) ---
@@ -351,11 +351,8 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   out.railSingQ = railSingQ
   out.tractionGain = tractionGain
   out.brakeGain = brakingDrive * regenZeroFade * (0.022 + speed200 * 0.12)
-  out.tractionHz = tractionHz
-  out.tractionFifthHz = tractionHz * 1.498
-  out.gearHz = drive.meshHzPerKmh * speedKmh
-  out.tractionFilterHz = isInterior ? 310 + speedNorm65 * 140 : 660 + speedNorm65 * 340
-  out.brakeHz = brakeHz
+  // Let the sidebands through before the shared sealed-cabin low-pass.
+  out.tractionFilterHz = isInterior ? 980 : 1550
   out.brakeInverterGain = brakeInverterGain
   out.railInterval = railInterval
   out.railGain = railGain
@@ -444,10 +441,10 @@ export class Soundscape {
   private passingTrain: PassingTrainSound | null = null
 
   private tractionOsc: OscillatorNode | null = null
-  private tractionFifthOsc: OscillatorNode | null = null
+  private tractionSideOsc: OscillatorNode | null = null
   private tractionHarm: OscillatorNode | null = null
   private brakeOsc: OscillatorNode | null = null
-  private brakeFifthOsc: OscillatorNode | null = null
+  private brakeSideOsc: OscillatorNode | null = null
   private brakeHarm: OscillatorNode | null = null
   private noiseBuffer: AudioBuffer | null = null
   private steadySources: AudioScheduledSourceNode[] = []
@@ -1196,38 +1193,37 @@ export class Soundscape {
     // --- Deeply Damped Distant Underfloor Electric Traction Purr ---
     const tractionFilter = ctx.createBiquadFilter()
     tractionFilter.type = 'lowpass'
-    tractionFilter.frequency.value = 340
+    tractionFilter.frequency.value = this.cachedMix.tractionFilterHz
     tractionFilter.Q.value = 0.55
     tractionFilter.connect(tractionGain)
     this.tractionFilter = tractionFilter
 
     const tractionOsc = ctx.createOscillator()
     tractionOsc.type = 'sine'
-    tractionOsc.frequency.value = 78
+    tractionOsc.frequency.value = this.cachedMix.tractionHz
     tractionOsc.connect(tractionFilter)
     tractionOsc.start()
 
-    const tractionFifthOsc = ctx.createOscillator()
-    tractionFifthOsc.type = 'triangle'
-    tractionFifthOsc.frequency.value = 78 * 1.498
-    tractionFifthOsc.detune.value = 3
-    const fifthGain = ctx.createGain()
-    fifthGain.gain.value = 0.16
-    tractionFifthOsc.connect(fifthGain).connect(tractionFilter)
-    tractionFifthOsc.start()
+    const tractionSideOsc = ctx.createOscillator()
+    tractionSideOsc.type = 'sine'
+    tractionSideOsc.frequency.value = this.cachedMix.tractionSideHz
+    const sideGain = ctx.createGain()
+    sideGain.gain.value = 0.34
+    tractionSideOsc.connect(sideGain).connect(tractionFilter)
+    tractionSideOsc.start()
 
     const tractionHarm = ctx.createOscillator()
     tractionHarm.type = 'sine'
-    tractionHarm.frequency.value = 156
+    tractionHarm.frequency.value = this.cachedMix.gearHz
     const harmGain = ctx.createGain()
     harmGain.gain.value = 0.12
     tractionHarm.connect(harmGain).connect(tractionFilter)
     tractionHarm.start()
 
     this.tractionOsc = tractionOsc
-    this.tractionFifthOsc = tractionFifthOsc
+    this.tractionSideOsc = tractionSideOsc
     this.tractionHarm = tractionHarm
-    this.steadySources.push(tractionOsc, tractionFifthOsc, tractionHarm)
+    this.steadySources.push(tractionOsc, tractionSideOsc, tractionHarm)
 
     // --- Regenerative Braking Electric Inverter (warm descending glide -> silence at 0 km/h) ---
     const brakeInvGain = ctx.createGain()
@@ -1235,27 +1231,27 @@ export class Soundscape {
     brakeInvGain.connect(railsBus)
     const brakeInvFilter = ctx.createBiquadFilter()
     brakeInvFilter.type = 'lowpass'
-    brakeInvFilter.frequency.value = 460
+    brakeInvFilter.frequency.value = 1050
     brakeInvFilter.Q.value = 0.55
     brakeInvFilter.connect(brakeInvGain)
 
     const brakeOsc = ctx.createOscillator()
     brakeOsc.type = 'sine'
-    brakeOsc.frequency.value = 56
+    brakeOsc.frequency.value = this.cachedMix.brakeHz
     brakeOsc.connect(brakeInvFilter)
     brakeOsc.start()
 
-    const brakeFifthOsc = ctx.createOscillator()
-    brakeFifthOsc.type = 'triangle'
-    brakeFifthOsc.frequency.value = 56 * 1.498
-    const brakeFifthGain = ctx.createGain()
-    brakeFifthGain.gain.value = 0.15
-    brakeFifthOsc.connect(brakeFifthGain).connect(brakeInvFilter)
-    brakeFifthOsc.start()
+    const brakeSideOsc = ctx.createOscillator()
+    brakeSideOsc.type = 'sine'
+    brakeSideOsc.frequency.value = this.cachedMix.brakeSideHz
+    const brakeSideGain = ctx.createGain()
+    brakeSideGain.gain.value = 0.55
+    brakeSideOsc.connect(brakeSideGain).connect(brakeInvFilter)
+    brakeSideOsc.start()
 
     const brakeHarm = ctx.createOscillator()
     brakeHarm.type = 'sine'
-    brakeHarm.frequency.value = 112
+    brakeHarm.frequency.value = this.cachedMix.gearHz
     const brakeHarmGain = ctx.createGain()
     brakeHarmGain.gain.value = 0.12
     brakeHarm.connect(brakeHarmGain).connect(brakeInvFilter)
@@ -1263,9 +1259,9 @@ export class Soundscape {
 
     this.brakeInverterGain = brakeInvGain
     this.brakeOsc = brakeOsc
-    this.brakeFifthOsc = brakeFifthOsc
+    this.brakeSideOsc = brakeSideOsc
     this.brakeHarm = brakeHarm
-    this.steadySources.push(brakeOsc, brakeFifthOsc, brakeHarm)
+    this.steadySources.push(brakeOsc, brakeSideOsc, brakeHarm)
 
     this.running = true
     const now = ctx.currentTime
@@ -1374,11 +1370,11 @@ export class Soundscape {
     const hum = motion.stationPhase === 'dwelling' ? 0.00042 : 0.00075
     this.compressorHum?.gain.setTargetAtTime(neutralSection ? 0 : hum, now, hvacTc)
 
-    this.tractionOsc?.frequency.setTargetAtTime(mix.tractionHz, now, 0.16)
-    this.tractionFifthOsc?.frequency.setTargetAtTime(mix.tractionFifthHz, now, 0.16)
+    this.tractionOsc?.frequency.setTargetAtTime(mix.tractionHz, now, 0.025)
+    this.tractionSideOsc?.frequency.setTargetAtTime(mix.tractionSideHz, now, 0.025)
     this.tractionHarm?.frequency.setTargetAtTime(mix.gearHz, now, 0.16)
-    this.brakeOsc?.frequency.setTargetAtTime(mix.brakeHz, now, 0.14)
-    this.brakeFifthOsc?.frequency.setTargetAtTime(mix.brakeHz * 1.498, now, 0.14)
+    this.brakeOsc?.frequency.setTargetAtTime(mix.brakeHz, now, 0.025)
+    this.brakeSideOsc?.frequency.setTargetAtTime(mix.brakeSideHz, now, 0.025)
     this.brakeHarm?.frequency.setTargetAtTime(mix.gearHz, now, 0.14)
 
     this.emitCreak(this.creaks.step(motion, now), now + 0.02)
@@ -1990,10 +1986,10 @@ export class Soundscape {
     this.stationAmbience = null
     this.passingTrain = null
     this.tractionOsc = null
-    this.tractionFifthOsc = null
+    this.tractionSideOsc = null
     this.tractionHarm = null
     this.brakeOsc = null
-    this.brakeFifthOsc = null
+    this.brakeSideOsc = null
     this.brakeHarm = null
     this.noiseBuffer = null
     this.lastDoorState = null

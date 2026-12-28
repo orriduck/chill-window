@@ -48,13 +48,29 @@ const VOICES: Record<TrainModelId, Voice> = {
 }
 const LIBERTY = [370, 660, 370], LOW = [370], HIGH = [660]
 
-// Bell model and modal structure (hum, prime, tierce, quint, nominal).
-// 0.9 s / strike and frequencies are voicing choices, not a model 373 calibration.
-// https://www.grahamwhite.com/products/e-bell-whistles/373-series-e-bell
-// https://www.youtube.com/watch?v=qMi1EgSf7Yc
-// https://www.hibberts.co.uk/basic-principles-of-bell-tuning/
-const BELL_SEC = 0.9
-const BELL = [[412, 0.004, 1.2], [822, 0.009, 1], [991, 0.006, 0.62], [1235, 0.003, 0.42], [1651, 0.004, 0.29]]
+// Graham-White 373 demo, first eight strikes, cross-checked against
+// Amtrak 2159 at BWI. See docs/TRACTION_AUDIO.md for FFT and decay fits.
+// [Hz, relative level, seconds to lose 20 dB]. Shorten the recorded room
+// tails. Add quiet hum, tierce and quint from Taylor bronze ratios.
+const BELL_SEC = 0.689
+const BELL = [
+  [389, 0.09, 0.68], [778, 0.33, 0.62], [920, 0.08, 0.29], [1171, 0.07, 0.19],
+  [1274, 0.16, 0.14], [1388, 0.18, 0.13], [1547, 0.85, 0.51], [1727, 1, 0.46],
+  [2391, 0.07, 0.16], [2802, 0.16, 0.21], [2844, 0.71, 0.28],
+  [4050, 0.1, 0.12], [4118, 0.43, 0.18], [5485, 0.08, 0.08]
+]
+
+function clapperNoise(ctx: BaseAudioContext): AudioBuffer {
+  const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.016), ctx.sampleRate)
+  const samples = buffer.getChannelData(0)
+  let seed = 373
+  for (let i = 0; i < samples.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    const t = i / ctx.sampleRate
+    samples[i] = (seed / 2147483648 - 1) * Math.min(t / 0.0005, 1) * Math.exp(-t / 0.0025)
+  }
+  return buffer
+}
 
 /** One ring per strike and one horn call per stop movement, even across speed jitter. */
 export class StationSignals {
@@ -67,11 +83,14 @@ export class StationSignals {
   private hornAt = -Infinity
   private chimeAt = -Infinity
   private nextBell = -Infinity
-  private ringing = false
+  private bellLevel = 0
+  private bellAllowed = false
   private lastMotionAt = -Infinity
   private readonly bellBus: GainNode
+  private readonly clapper: AudioBuffer
 
   constructor(private ctx: BaseAudioContext, private outside: AudioNode, private cabin: AudioNode) {
+    this.clapper = clapperNoise(ctx)
     this.bellBus = ctx.createGain()
     this.bellBus.gain.value = 0
     this.bellBus.connect(outside)
@@ -86,12 +105,21 @@ export class StationSignals {
     const depart = m.stationPhase === 'departing' && (m.stationDistanceM ?? Infinity) <= 140
     const moving = speed > 0.2
     const atPlatform = moving && speed <= 30 && (approach || depart)
-    const ring = northAmerican(m.country) && (atPlatform || (moving && m.levelCrossing === true))
-    if (this.ringing !== ring) {
-      this.ringing = ring
-      this.bellBus.gain.setTargetAtTime(ring ? 1 : 0, now, ring ? 0.005 : 0.075)
-      if (ring) this.scheduleBell(now)
+    const equipped = this.train === 'amtrak-acela' || this.train === 'amtrak-avelia-liberty'
+    const allowed = equipped && northAmerican(m.country)
+    const ring = allowed && (atPlatform || (moving && m.levelCrossing === true))
+    // Distant power car, with another 7 dB behind closed glass. Track the
+    // view even mid-strike. Cut queued strikes and release tails on a swap.
+    const level = ring ? (m.cameraMode === 'window' ? 0.048 : 0.108) : 0
+    if (!allowed && this.bellAllowed) {
+      this.bellBus.gain.setValueAtTime(0, now)
+    } else if (level !== this.bellLevel) {
+      this.bellBus.gain.setTargetAtTime(level, now, level ? 0.005 : 0.075)
     }
+    const onset = level && !this.bellLevel
+    this.bellAllowed = allowed
+    this.bellLevel = level
+    if (onset) this.scheduleBell(now)
 
     if (m.stationPhase === 'cruising' && toStop > 420) this.lastHorn = null
     const kind = approach ? 'arrival' : 'departure'
@@ -120,11 +148,38 @@ export class StationSignals {
 
   scheduleBell(now: number): void {
     // One 350 ms scheduler tick ahead. Never catch up missed strikes on resume.
-    if (!this.ringing || now - this.lastMotionAt > 1.2 || this.nextBell > now + 0.4) return
+    if (!this.bellLevel || now - this.lastMotionAt > 1.2 || this.nextBell > now + 0.4) return
     const t = Math.max(now + 0.01, this.nextBell)
     this.nextBell = t + BELL_SEC
     this.bells++
-    for (const [hz, level, decay] of BELL) this.tone(this.bellBus, t, hz, level, 0.004, 0, decay)
+    const pan = this.ctx.createStereoPanner()
+    pan.pan.value = 0.06 * Math.sin(this.bells * 2.1)
+    pan.connect(this.bellBus)
+    const cents = 1.8 * Math.sin(this.bells * 3.7)
+    for (const [hz, weight, fall] of BELL) {
+      const osc = this.ctx.createOscillator()
+      osc.frequency.value = hz
+      osc.detune.value = cents
+      const env = this.ctx.createGain()
+      const peak = weight * 0.003
+      const end = t + 0.002 + 3 * fall
+      env.gain.setValueAtTime(0, t)
+      env.gain.linearRampToValueAtTime(peak, t + 0.002)
+      env.gain.exponentialRampToValueAtTime(peak * 0.001, end)
+      osc.connect(env).connect(pan)
+      osc.start(t)
+      osc.stop(end)
+    }
+    const hit = this.ctx.createBufferSource()
+    hit.buffer = this.clapper
+    const band = this.ctx.createBiquadFilter()
+    band.type = 'bandpass'
+    band.frequency.value = 3600
+    band.Q.value = 0.75
+    const gain = this.ctx.createGain()
+    gain.gain.value = 0.012
+    hit.connect(band).connect(gain).connect(pan)
+    hit.start(t)
   }
 
   chime(kind: Call, country?: string): void {
