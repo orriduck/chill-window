@@ -216,11 +216,11 @@ def build_hell_gate_bridge(out_path: Path):
     """
     reset_scene()
     root = make_group("Hell_Gate_Bridge")
-    mat_red = make_pbr_material("HGB_HellGateRed", "#a5685d", roughness=0.64, metallic=0.31, double_sided=True)
-    mat_dark = make_pbr_material("HGB_SteelDark", "#3a3635", roughness=0.64, metallic=0.52)
-    mat_granite = make_pbr_material("HGB_Granite", "#aba396", roughness=0.86)
-    mat_trim = make_pbr_material("HGB_GraniteTrim", "#c4bcb0", roughness=0.82)
-    mat_deck = make_pbr_material("HGB_Deck", "#494642", roughness=0.90)
+    mat_red = make_pbr_material("pnh_hellgate_steel", "#a5685d", roughness=0.64, metallic=0.31, double_sided=True)
+    mat_dark = make_pbr_material("pnh_rail_steel", "#3a3635", roughness=0.64, metallic=0.52)
+    mat_granite = make_pbr_material("pnh_granite_viaduct", "#aba396", roughness=0.86)
+    mat_trim = make_pbr_material("pnh_weathered_conc", "#c4bcb0", roughness=0.82)
+    mat_deck = make_pbr_material("pnh_deck_ballast", "#494642", roughness=0.90)
 
     bm_red = bmesh.new()
     bm_dark = bmesh.new()
@@ -361,10 +361,10 @@ def build_devon_housatonic_bridge(out_path: Path):
     """
     reset_scene()
     root = make_group("Devon_Housatonic_Bridge")
-    mat_steel = make_pbr_material("DHB_Steel", "#3d454d", roughness=0.58, metallic=0.52)
-    mat_granite = make_pbr_material("DHB_Granite", "#8f897e", roughness=0.87)
-    mat_conc = make_pbr_material("DHB_Concrete", "#a59f94", roughness=0.85)
-    mat_deck = make_pbr_material("DHB_Deck", "#494540", roughness=0.90)
+    mat_steel = make_pbr_material("pnh_rail_steel", "#3d454d", roughness=0.58, metallic=0.52)
+    mat_granite = make_pbr_material("pnh_granite_viaduct", "#8f897e", roughness=0.87)
+    mat_conc = make_pbr_material("pnh_weathered_conc", "#a59f94", roughness=0.85)
+    mat_deck = make_pbr_material("pnh_deck_ballast", "#494540", roughness=0.90)
 
     bm_steel = bmesh.new()
     bm_granite = bmesh.new()
@@ -488,11 +488,351 @@ def build_devon_housatonic_bridge(out_path: Path):
     export_glb(str(out_path), merge_by_material=False)
 
 
+def pnh_materials():
+    return {
+        "steel": make_pbr_material("pnh_rail_steel", "#3f4750", roughness=0.56, metallic=0.54),
+        "hellgate": make_pbr_material("pnh_hellgate_steel", "#8f4b40", roughness=0.62, metallic=0.35),
+        "granite": make_pbr_material("pnh_granite_viaduct", "#948c80", roughness=0.86),
+        "conc": make_pbr_material("pnh_weathered_conc", "#a9a396", roughness=0.85),
+        "deck": make_pbr_material("pnh_deck_ballast", "#494540", roughness=0.90),
+        "brick": make_pbr_material("pnh_red_brick", "#8a4234", roughness=0.84),
+        "brown": make_pbr_material("pnh_brownstone", "#7c5442", roughness=0.86),
+        "wood": make_pbr_material("pnh_clapboard_wood", "#dcd6c8", roughness=0.72),
+        "slate": make_pbr_material("pnh_slate_shingle", "#343942", roughness=0.66),
+        "riprap": make_pbr_material("pnh_coastal_riprap", "#76726b", roughness=0.92),
+    }
+
+
+def _add_truss_span(bm_steel, x_left, x_right, za, zb, n_panels=6, top_y=10.4, hip_ends=True):
+    z_nodes = [za + (zb - za) * i / n_panels for i in range(n_panels + 1)]
+    for xt in (x_left, x_right):
+        for i in range(n_panels):
+            z0, z1 = z_nodes[i], z_nodes[i + 1]
+            add_beam_between(bm_steel, (xt, -1.45, z0), (xt, -1.45, z1), 0.54, 0.58)
+            y0 = -1.45 if (hip_ends and i == 0) else top_y
+            y1 = -1.45 if (hip_ends and i == n_panels - 1) else top_y
+            add_beam_between(bm_steel, (xt, y0, z0), (xt, y1, z1), 0.52, 0.52)
+            if (not hip_ends) or i > 0:
+                add_beam_between(bm_steel, (xt, -1.45, z0), (xt, top_y, z0), 0.42, 0.42)
+            if i % 2 == 0:
+                add_beam_between(bm_steel, (xt, -1.45, z0), (xt, y1, z1), 0.32, 0.32)
+            else:
+                add_beam_between(bm_steel, (xt, y0, z0), (xt, -1.45, z1), 0.32, 0.32)
+        if not hip_ends:
+            add_beam_between(bm_steel, (xt, -1.45, zb), (xt, top_y, zb), 0.42, 0.42)
+    for i in range(1 if hip_ends else 0, n_panels if hip_ends else n_panels + 1):
+        z = z_nodes[i]
+        add_beam_between(bm_steel, (x_right, top_y, z), (x_left, top_y, z), 0.42, 0.42)
+    for i in range(n_panels):
+        z0, z1 = z_nodes[i], z_nodes[i + 1]
+        if (hip_ends and i == 0) or (hip_ends and i == n_panels - 1):
+            continue
+        add_beam_between(bm_steel, (x_right, top_y, z0), (x_left, top_y, z1), 0.24, 0.24)
+        add_beam_between(bm_steel, (x_left, top_y, z0), (x_right, top_y, z1), 0.24, 0.24)
+
+
+def _add_catenary_portal(bm_steel, x_left, x_right, z, y_top=9.2, y_bot=-1.45):
+    for xt in (x_left + 0.35, x_right - 0.35):
+        box(bm_steel, xt - 0.22, xt + 0.22, y_bot, y_top + 0.8, z - 0.22, z + 0.22)
+    box(bm_steel, x_right - 0.55, x_left + 0.55, y_top - 0.28, y_top + 0.32, z - 0.24, z + 0.24)
+    add_beam_between(bm_steel, (x_right - 0.35, y_top - 1.6, z), (x_right + 1.4, y_top, z), 0.16, 0.16)
+    add_beam_between(bm_steel, (x_left + 0.35, y_top - 1.6, z), (x_left - 1.4, y_top, z), 0.16, 0.16)
+
+
+def build_bronx_river_bridge(out_path: Path):
+    """64 m Bronx River plate-girder & dressed granite abutment bridge (pastM 18221)."""
+    reset_scene()
+    root = make_group("Bronx_River_Bridge")
+    m = pnh_materials()
+    bm_steel, bm_granite, bm_deck, bm_riprap = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    xl, xr = 3.85, -8.05
+    seg_box(bm_deck, xr - 0.5, xl + 0.5, -2.05, -1.05, -32.0, 32.0, step=6.0)
+    for xt in (xr - 0.25, XM, xl + 0.25):
+        seg_box(bm_steel, xt - 0.32, xt + 0.32, -2.2, 1.35, -32.0, 32.0, step=6.0)
+        seg_box(bm_steel, xt - 0.52, xt + 0.52, 1.25, 1.50, -32.0, 32.0, step=6.0)
+    for z in range(-28, 29, 4):
+        for xt in (xr - 0.25, xl + 0.25):
+            box(bm_steel, xt - 0.44, xt + 0.44, -2.0, 1.35, z - 0.14, z + 0.14)
+    for z in (-24.0, 0.0, 24.0):
+        _add_catenary_portal(bm_steel, xl, xr, z, y_top=8.8)
+    for zp in (-16.0, 16.0):
+        add_cutwater_pier(bm_granite, xl, xr, zp, y_bot=-14.0, y_top=-1.8, half_z=1.9, nose_x=2.0)
+    for za, zb in ((-36.0, -30.5), (30.5, 36.0)):
+        box(bm_granite, xr - 2.6, xl + 2.6, -14.0, -1.05, za, zb)
+        box(bm_riprap, xr - 3.6, xl + 3.6, -14.0, -4.5, za - 2.5, zb + 2.5)
+    finish_bm_mesh("Bronx_Steel", bm_steel, m["steel"], root)
+    finish_bm_mesh("Bronx_Granite", bm_granite, m["granite"], root)
+    finish_bm_mesh("Bronx_Deck", bm_deck, m["deck"], root)
+    finish_bm_mesh("Bronx_Riprap", bm_riprap, m["riprap"], root)
+    export_glb(str(out_path), merge_by_material=False)
+
+
+def build_cos_cob_bascule_bridge(out_path: Path):
+    """333 m 1904 Mianus River / Cos Cob rolling-lift bascule & plate girder viaduct (pastM 52736)."""
+    reset_scene()
+    root = make_group("Cos_Cob_Bascule_Bridge")
+    m = pnh_materials()
+    bm_steel, bm_granite, bm_conc, bm_deck = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    xl, xr = 3.95, -8.15
+    seg_box(bm_deck, xr - 0.55, xl + 0.55, -2.10, -1.05, -166.0, 166.0, step=8.0)
+    # Approach plate girders flanking central rolling-lift bascule [-38..+30]
+    for za, zb in ((-166.0, -38.0), (30.0, 166.0)):
+        for xt in (xr - 0.30, XM, xl + 0.30):
+            seg_box(bm_steel, xt - 0.30, xt + 0.30, -2.35, 1.30, za, zb, step=8.0)
+            seg_box(bm_steel, xt - 0.50, xt + 0.50, 1.22, 1.48, za, zb, step=8.0)
+    # Rolling-lift bascule leaf & curved counterweight cradle [-38..+30]
+    _add_truss_span(bm_steel, xl, xr, -14.0, 30.0, n_panels=4, top_y=10.2, hip_ends=False)
+    for xt in (xl, xr):
+        add_beam_between(bm_steel, (xt, -1.45, -38.0), (xt, -1.45, -14.0), 0.66, 0.66)
+        add_beam_between(bm_steel, (xt, -1.45, -38.0), (xt, 16.2, -31.0), 0.66, 0.66)
+        add_beam_between(bm_steel, (xt, -1.45, -14.0), (xt, 16.2, -21.0), 0.66, 0.66)
+        add_beam_between(bm_steel, (xt, 16.2, -31.0), (xt, 16.2, -21.0), 0.60, 0.60)
+        add_beam_between(bm_steel, (xt, -1.45, -36.0), (xt, 5.2, -24.5), 0.52, 0.52)
+        add_beam_between(bm_steel, (xt, 5.2, -24.5), (xt, 10.2, -14.0), 0.52, 0.52)
+    box(bm_conc, xr - 0.4, xl + 0.4, 11.2, 16.0, -32.2, -21.8)
+    box(bm_steel, xr - 0.55, xl + 0.55, 11.0, 11.5, -32.4, -21.6)
+    box(bm_steel, xr - 0.55, xl + 0.55, 15.8, 16.3, -32.4, -21.6)
+    # Control house on +X pier
+    box(bm_granite, xl + 0.9, xl + 5.0, -18.0, 2.0, -31.0, -22.5)
+    box(bm_steel, xl + 1.1, xl + 4.8, 2.0, 6.2, -30.6, -22.9)
+    box(bm_steel, xl + 0.6, xl + 5.3, 6.2, 7.1, -31.1, -22.4)
+    # Cutwater piers across Mianus River
+    for zp in (-132.0, -96.0, -64.0, -38.0, -14.0, 30.0, 68.0, 104.0, 136.0):
+        hz = 3.0 if zp in (-38.0, -14.0, 30.0) else 2.1
+        add_cutwater_pier(bm_granite, xl, xr, zp, y_bot=-18.0, y_top=-1.85, half_z=hz, nose_x=2.3)
+    for z in (-150.0, -100.0, -52.0, 48.0, 98.0, 148.0):
+        _add_catenary_portal(bm_steel, xl, xr, z, y_top=9.4)
+    finish_bm_mesh("CosCob_Steel", bm_steel, m["steel"], root)
+    finish_bm_mesh("CosCob_Granite", bm_granite, m["granite"], root)
+    finish_bm_mesh("CosCob_Counterweight", bm_conc, m["conc"], root)
+    finish_bm_mesh("CosCob_Deck", bm_deck, m["deck"], root)
+    export_glb(str(out_path), merge_by_material=False)
+
+
+def build_norwalk_swing_bridge(out_path: Path):
+    """172 m 1896 Norwalk River 'WALK' Swing Bridge with center pivot tower & truss spans (pastM 71407)."""
+    reset_scene()
+    root = make_group("Norwalk_Swing_Bridge")
+    m = pnh_materials()
+    bm_steel, bm_granite, bm_conc, bm_deck = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    xl, xr = 4.05, -8.25
+    seg_box(bm_deck, xr - 0.55, xl + 0.55, -2.10, -1.05, -86.0, 86.0, step=8.0)
+    # Central swing truss span [-34..+34] peaking over center pivot pier
+    _add_truss_span(bm_steel, xl, xr, -34.0, 34.0, n_panels=6, top_y=11.4, hip_ends=False)
+    # Elevated swing operator house perched above the center pivot (strictly y >= 11.4 m!)
+    box(bm_steel, xr + 1.0, xl - 1.0, 11.4, 15.8, -6.5, 6.5)
+    box(bm_steel, xr + 0.4, xl - 0.4, 15.8, 16.5, -7.1, 7.1)
+    box(bm_steel, xr + 1.5, xl - 1.5, 16.5, 18.0, -5.5, 5.5)
+    # Overhead diagonal stay rods to center tower apex
+    for xt in (xl, xr):
+        for zs in (-34.0, -17.0, 17.0, 34.0):
+            add_beam_between(bm_steel, (xt, 16.2, 0.0), (xt, 11.4, zs), 0.34, 0.34)
+    # Flanking fixed Pratt approach trusses
+    _add_truss_span(bm_steel, xl, xr, -86.0, -34.0, n_panels=5, top_y=9.8, hip_ends=True)
+    _add_truss_span(bm_steel, xl, xr, 34.0, 86.0, n_panels=5, top_y=9.8, hip_ends=True)
+    # Cylindrical granite swing pivot pier & fender dolphin
+    add_cutwater_pier(bm_granite, xl + 1.2, xr - 1.2, 0.0, y_bot=-18.0, y_top=-1.85, half_z=6.2, nose_x=3.5)
+    box(bm_conc, xr - 2.2, xl + 2.2, -18.0, -2.5, -16.0, 16.0)
+    for zp in (-84.0, -34.0, 34.0, 84.0):
+        add_cutwater_pier(bm_granite, xl, xr, zp, y_bot=-18.0, y_top=-1.85, half_z=2.4, nose_x=2.2)
+    for z in (-86.0, 86.0):
+        _add_catenary_portal(bm_steel, xl, xr, z, y_top=9.6)
+    finish_bm_mesh("Norwalk_Steel", bm_steel, m["steel"], root)
+    finish_bm_mesh("Norwalk_Granite", bm_granite, m["granite"], root)
+    finish_bm_mesh("Norwalk_Fender", bm_conc, m["conc"], root)
+    finish_bm_mesh("Norwalk_Deck", bm_deck, m["deck"], root)
+    export_glb(str(out_path), merge_by_material=False)
+
+
+def build_saugatuck_bascule_bridge(out_path: Path):
+    """140 m 1905 Saugatuck River rolling-lift bascule bridge in Westport, CT (pastM 75918)."""
+    reset_scene()
+    root = make_group("Saugatuck_Bascule_Bridge")
+    m = pnh_materials()
+    bm_steel, bm_granite, bm_conc, bm_deck = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    xl, xr = 3.90, -8.10
+    seg_box(bm_deck, xr - 0.50, xl + 0.50, -2.05, -1.05, -70.0, 70.0, step=8.0)
+    _add_truss_span(bm_steel, xl, xr, -70.0, -24.0, n_panels=4, top_y=10.2, hip_ends=True)
+    _add_truss_span(bm_steel, xl, xr, 20.0, 70.0, n_panels=4, top_y=10.2, hip_ends=True)
+    _add_truss_span(bm_steel, xl, xr, -8.0, 20.0, n_panels=3, top_y=9.8, hip_ends=False)
+    for xt in (xl, xr):
+        add_beam_between(bm_steel, (xt, -1.45, -24.0), (xt, 15.2, -18.5), 0.62, 0.62)
+        add_beam_between(bm_steel, (xt, -1.45, -8.0), (xt, 15.2, -12.5), 0.62, 0.62)
+        add_beam_between(bm_steel, (xt, 15.2, -18.5), (xt, 15.2, -12.5), 0.56, 0.56)
+    box(bm_conc, xr - 0.3, xl + 0.3, 10.6, 15.0, -19.5, -11.5)
+    for zp in (-68.0, -24.0, -8.0, 20.0, 68.0):
+        add_cutwater_pier(bm_granite, xl, xr, zp, y_bot=-16.0, y_top=-1.85, half_z=2.3, nose_x=2.2)
+    finish_bm_mesh("Saugatuck_Steel", bm_steel, m["steel"], root)
+    finish_bm_mesh("Saugatuck_Granite", bm_granite, m["granite"], root)
+    finish_bm_mesh("Saugatuck_Counterweight", bm_conc, m["conc"], root)
+    finish_bm_mesh("Saugatuck_Deck", bm_deck, m["deck"], root)
+    export_glb(str(out_path), merge_by_material=False)
+
+
+def build_bridgeport_pequonnock_bridge(out_path: Path):
+    """240 m Bridgeport Harbor / Pequonnock River elevated steel viaduct & lift span (pastM 94349)."""
+    reset_scene()
+    root = make_group("Bridgeport_Pequonnock_Bridge")
+    m = pnh_materials()
+    bm_steel, bm_granite, bm_conc, bm_deck = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    xl, xr = 4.10, -8.30
+    seg_box(bm_deck, xr - 0.55, xl + 0.55, -2.15, -1.05, -120.0, 120.0, step=8.0)
+    # Central vertical-lift truss span [-30..+30] with twin steel lift towers
+    _add_truss_span(bm_steel, xl, xr, -30.0, 30.0, n_panels=5, top_y=11.0, hip_ends=False)
+    for zt in (-30.0, 30.0):
+        for xt in (xl + 0.25, xr - 0.25):
+            box(bm_steel, xt - 0.85, xt + 0.85, -1.8, 24.5, zt - 1.3, zt + 1.3)
+        box(bm_steel, xr - 0.85, xl + 0.85, 22.8, 24.6, zt - 1.1, zt + 1.1)
+        add_beam_between(bm_steel, (xr, 12.0, zt), (xl, 22.8, zt), 0.34, 0.34)
+        add_beam_between(bm_steel, (xl, 12.0, zt), (xr, 22.8, zt), 0.34, 0.34)
+        box(bm_conc, xr + 0.6, xl - 0.6, 17.5, 21.8, zt - 1.2, zt + 1.2)
+    # Approach plate girders [-120..-30] and [+30..+120]
+    for za, zb in ((-120.0, -30.0), (30.0, 120.0)):
+        for xt in (xr - 0.30, XM, xl + 0.30):
+            seg_box(bm_steel, xt - 0.32, xt + 0.32, -2.4, 1.25, za, zb, step=8.0)
+    for zp in (-104.0, -72.0, -30.0, 30.0, 72.0, 104.0):
+        add_cutwater_pier(bm_granite, xl, xr, zp, y_bot=-18.0, y_top=-1.85, half_z=2.8 if abs(zp) == 30 else 2.0, nose_x=2.4)
+    for z in (-110.0, -64.0, 64.0, 110.0):
+        _add_catenary_portal(bm_steel, xl, xr, z, y_top=9.5)
+    finish_bm_mesh("Bridgeport_Steel", bm_steel, m["steel"], root)
+    finish_bm_mesh("Bridgeport_Granite", bm_granite, m["granite"], root)
+    finish_bm_mesh("Bridgeport_Counterweight", bm_conc, m["conc"], root)
+    finish_bm_mesh("Bridgeport_Deck", bm_deck, m["deck"], root)
+    export_glb(str(out_path), merge_by_material=False)
+
+
+def build_milford_wepawaug_bridge(out_path: Path):
+    """44 m dressed granite double-arch railroad bridge over the Wepawaug River (pastM 106817)."""
+    reset_scene()
+    root = make_group("Milford_Wepawaug_Bridge")
+    m = pnh_materials()
+    bm_granite, bm_conc, bm_deck, bm_steel = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    xl, xr = 3.90, -8.10
+    seg_box(bm_deck, xr - 0.5, xl + 0.5, -2.0, -1.05, -24.0, 24.0, step=6.0)
+    for side_x in (xr - 1.2, xl + 0.2):
+        box(bm_granite, side_x, side_x + 1.0, -1.05, 0.85, -24.0, 24.0)
+        box(bm_conc, side_x - 0.12, side_x + 1.12, 0.85, 1.15, -24.2, 24.2)
+    # Center pier & flanking arched spandrel walls
+    box(bm_granite, xr - 1.4, xl + 1.4, -12.0, -1.05, -2.2, 2.2)
+    for z_mid in (-12.5, 12.5):
+        box(bm_granite, xr - 1.2, xl + 1.2, -5.0, -1.05, z_mid - 10.0, z_mid + 10.0)
+    for za, zb in ((-28.0, -21.0), (21.0, 28.0)):
+        box(bm_granite, xr - 2.4, xl + 2.4, -12.0, -1.05, za, zb)
+    _add_catenary_portal(bm_steel, xl, xr, -18.0, y_top=8.8)
+    _add_catenary_portal(bm_steel, xl, xr, 18.0, y_top=8.8)
+    finish_bm_mesh("Wepawaug_Granite", bm_granite, m["granite"], root)
+    finish_bm_mesh("Wepawaug_Coping", bm_conc, m["conc"], root)
+    finish_bm_mesh("Wepawaug_Deck", bm_deck, m["deck"], root)
+    finish_bm_mesh("Wepawaug_Catenary", bm_steel, m["steel"], root)
+    export_glb(str(out_path), merge_by_material=False)
+
+
+def build_brick_depot(out_path: Path, name: str, length: float = 46.0, width: float = 14.0, height: float = 9.5, use_brown: bool = False):
+    """Historic NYNH&H red-brick / brownstone commuter station depot with slate hip roof & track canopy."""
+    reset_scene()
+    root = make_group(name)
+    m = pnh_materials()
+    bm_wall, bm_slate, bm_conc, bm_steel, bm_wood = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    hl, hw = length * 0.5, width * 0.5
+    # Grounded plinth extending to y = -2.5 m so nothing floats on sloped ground
+    box(bm_conc, -hw - 0.6, hw + 0.6, -2.5, 0.8, -hl - 0.6, hl + 0.6)
+    box(bm_wall, -hw, hw, 0.8, height, -hl, hl)
+    # Stone stringcourse & cornice bands
+    box(bm_conc, -hw - 0.25, hw + 0.25, 4.4, 4.85, -hl - 0.25, hl + 0.25)
+    box(bm_conc, -hw - 0.45, hw + 0.45, height - 0.35, height + 0.35, -hl - 0.45, hl + 0.45)
+    # Recessed window bays
+    n_bays = max(4, int(length // 6.5))
+    for i in range(n_bays):
+        zc = -hl + (i + 0.5) * (length / n_bays)
+        for sx in (-hw, hw):
+            dx = -0.18 if sx < 0 else 0.18
+            box(bm_steel, sx - 0.12 + dx * 0.2, sx + 0.12 + dx * 0.2, 2.0, 4.1, zc - 1.1, zc + 1.1)
+            box(bm_steel, sx - 0.12 + dx * 0.2, sx + 0.12 + dx * 0.2, 5.4, 7.6, zc - 1.0, zc + 1.0)
+    # Stepped slate hipped roof & central clock cupola
+    box(bm_slate, -hw - 1.1, hw + 1.1, height + 0.35, height + 1.9, -hl - 1.1, hl + 1.1)
+    box(bm_slate, -hw * 0.72, hw * 0.72, height + 1.9, height + 3.4, -hl * 0.78, hl * 0.78)
+    box(bm_slate, -hw * 0.36, hw * 0.36, height + 3.4, height + 4.6, -hl * 0.52, hl * 0.52)
+    box(bm_wood, -3.2, 3.2, height + 4.4, height + 8.0, -3.2, 3.2)
+    box(bm_slate, -3.8, 3.8, height + 8.0, height + 9.2, -3.8, 3.8)
+    box(bm_slate, -2.0, 2.0, height + 9.2, height + 11.4, -2.0, 2.0)
+    # Trackside platform canopy
+    box(bm_steel, hw, hw + 4.8, 3.8, 4.25, -hl - 4.0, hl + 4.0)
+    for zc in (-hl, -hl * 0.5, 0.0, hl * 0.5, hl):
+        box(bm_steel, hw + 3.9, hw + 4.3, -1.5, 3.8, zc - 0.2, zc + 0.2)
+    finish_bm_mesh(f"{name}_Wall", bm_wall, m["brown"] if use_brown else m["brick"], root)
+    finish_bm_mesh(f"{name}_Slate", bm_slate, m["slate"], root)
+    finish_bm_mesh(f"{name}_Trim", bm_conc, m["conc"], root)
+    finish_bm_mesh(f"{name}_Steel", bm_steel, m["steel"], root)
+    finish_bm_mesh(f"{name}_Cupola", bm_wood, m["wood"], root)
+    export_glb(str(out_path), merge_by_material=False)
+
+
+def build_ct_shoreline_boathouse(out_path: Path):
+    """Long Island Sound cedar-clapboard boathouse, timber pier pilings & slate gable roof."""
+    reset_scene()
+    root = make_group("CT_Shoreline_Boathouse")
+    m = pnh_materials()
+    bm_wood, bm_slate, bm_conc, bm_riprap = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    box(bm_riprap, -16.0, 16.0, -8.0, -1.2, -14.0, 14.0)
+    box(bm_conc, -14.0, 14.0, -1.2, 0.4, -12.0, 12.0)
+    box(bm_wood, -10.0, 10.0, 0.4, 6.2, -8.5, 8.5)
+    box(bm_slate, -11.0, 11.0, 6.2, 7.6, -9.4, 9.4)
+    box(bm_slate, -7.2, 7.2, 7.6, 9.2, -9.0, 9.0)
+    box(bm_slate, -3.4, 3.4, 9.2, 10.6, -8.6, 8.6)
+    # Pier pilings & wooden dock deck
+    box(bm_wood, -14.0, 14.0, 0.1, 0.45, 11.0, 22.0)
+    for px in (-12.0, -6.0, 0.0, 6.0, 12.0):
+        for pz in (13.0, 17.5, 21.5):
+            box(bm_conc, px - 0.3, px + 0.3, -8.0, 1.4, pz - 0.3, pz + 0.3)
+    finish_bm_mesh("Boathouse_Wood", bm_wood, m["wood"], root)
+    finish_bm_mesh("Boathouse_Slate", bm_slate, m["slate"], root)
+    finish_bm_mesh("Boathouse_Conc", bm_conc, m["conc"], root)
+    finish_bm_mesh("Boathouse_Riprap", bm_riprap, m["riprap"], root)
+    export_glb(str(out_path), merge_by_material=False)
+
+
+def build_fairfield_brick_mill(out_path: Path):
+    """Historic Fairfield County red-brick mill complex with clerestory roof & tall smokestack."""
+    reset_scene()
+    root = make_group("Fairfield_Brick_Mill")
+    m = pnh_materials()
+    bm_brick, bm_slate, bm_conc, bm_steel = bmesh.new(), bmesh.new(), bmesh.new(), bmesh.new()
+    box(bm_conc, -14.5, 14.5, -2.5, 0.6, -34.5, 34.5)
+    box(bm_brick, -14.0, 14.0, 0.6, 15.8, -34.0, 34.0)
+    box(bm_conc, -14.4, 14.4, 15.4, 16.2, -34.4, 34.4)
+    box(bm_slate, -14.8, 14.8, 16.2, 17.6, -34.8, 34.8)
+    box(bm_slate, -9.0, 9.0, 17.6, 19.6, -30.0, 30.0)
+    box(bm_brick, -4.0, 4.0, 19.6, 21.8, -26.0, 26.0)
+    for z in range(-28, 29, 8):
+        for sx in (-14.0, 14.0):
+            box(bm_steel, sx - 0.16, sx + 0.16, 2.2, 13.8, z - 1.6, z + 1.6)
+    # Tall square-base tapered brick chimney
+    box(bm_brick, 16.0, 21.0, -2.5, 10.0, -24.0, -19.0)
+    box(bm_brick, 16.6, 20.4, 10.0, 26.0, -23.4, -19.6)
+    box(bm_brick, 17.1, 19.9, 26.0, 36.0, -22.9, -20.1)
+    box(bm_conc, 16.8, 20.2, 35.6, 36.8, -23.2, -19.8)
+    finish_bm_mesh("Mill_Brick", bm_brick, m["brick"], root)
+    finish_bm_mesh("Mill_Slate", bm_slate, m["slate"], root)
+    finish_bm_mesh("Mill_Conc", bm_conc, m["conc"], root)
+    finish_bm_mesh("Mill_Steel", bm_steel, m["steel"], root)
+    export_glb(str(out_path), merge_by_material=False)
+
+
 def main():
     out_dir = Path(sys.argv[sys.argv.index("--") + 1])
     out_dir.mkdir(parents=True, exist_ok=True)
     build_hell_gate_bridge(out_dir / "hell-gate-bridge.raw.glb")
     build_devon_housatonic_bridge(out_dir / "devon-housatonic-bridge.raw.glb")
+    build_bronx_river_bridge(out_dir / "bronx-river-bridge.raw.glb")
+    build_cos_cob_bascule_bridge(out_dir / "cos-cob-bascule-bridge.raw.glb")
+    build_norwalk_swing_bridge(out_dir / "norwalk-swing-bridge.raw.glb")
+    build_saugatuck_bascule_bridge(out_dir / "saugatuck-bascule-bridge.raw.glb")
+    build_bridgeport_pequonnock_bridge(out_dir / "bridgeport-pequonnock-bridge.raw.glb")
+    build_milford_wepawaug_bridge(out_dir / "milford-wepawaug-bridge.raw.glb")
+    build_brick_depot(out_dir / "new-rochelle-depot.raw.glb", "New_Rochelle_Depot", 42.0, 13.5, 9.0, use_brown=True)
+    build_brick_depot(out_dir / "stamford-depot.raw.glb", "Stamford_Depot", 54.0, 15.0, 11.0, use_brown=False)
+    build_ct_shoreline_boathouse(out_dir / "ct-shoreline-boathouse.raw.glb")
+    build_fairfield_brick_mill(out_dir / "fairfield-brick-mill.raw.glb")
 
 
 if __name__ == "__main__":

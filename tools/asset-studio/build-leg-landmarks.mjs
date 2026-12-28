@@ -296,6 +296,16 @@ const LEGS = {
     names: [
       'hell-gate-bridge',
       'devon-housatonic-bridge',
+      'bronx-river-bridge',
+      'cos-cob-bascule-bridge',
+      'norwalk-swing-bridge',
+      'saugatuck-bascule-bridge',
+      'bridgeport-pequonnock-bridge',
+      'milford-wepawaug-bridge',
+      'new-rochelle-depot',
+      'stamford-depot',
+      'ct-shoreline-boathouse',
+      'fairfield-brick-mill',
     ],
   },
   'new-haven-providence': {
