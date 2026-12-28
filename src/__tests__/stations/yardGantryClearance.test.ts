@@ -11,6 +11,8 @@ import {
 
 const MAX_STRIPE_OUTER_X = 2.500353
 const MAX_PLATFORM_OUTER_X = 7.8
+const MIN_NEG_STRIPE_X = -19.642
+const MIN_NEG_PLATFORM_OUTER_X = -24.04
 const GANTRY_COL_HALF_W = 0.16
 
 function makeStubMats(): YardArchitectMaterials {
@@ -52,6 +54,11 @@ describe('Yard gantry clearance (TW-POST-001)', () => {
       const innerFaceX = g.gantryMaxX - GANTRY_COL_HALF_W
       expect(innerFaceX).toBeGreaterThan(MAX_STRIPE_OUTER_X)
       expect(innerFaceX).toBeGreaterThan(MAX_PLATFORM_OUTER_X)
+
+      // -X column inner face must clear the even-side Side Platform 2 white line (-19.642 m) AND outer edge (-24.04 m)
+      const negInnerFaceX = g.gantryMinX + GANTRY_COL_HALF_W
+      expect(negInnerFaceX).toBeLessThan(MIN_NEG_STRIPE_X)
+      expect(negInnerFaceX).toBeLessThan(MIN_NEG_PLATFORM_OUTER_X)
 
       // No generic portal gantry inside the hero platform/door zone [-158, +172] (including Z=-35, -105, 38, 86)
       for (const gz of g.gantryZs) {
@@ -100,6 +107,9 @@ describe('Yard gantry clearance (TW-POST-001)', () => {
         // Must not overlap the +X safety white line or platform body [1.68, 7.80]
         const overlapsPlusXPlatform = col.min.x < MAX_PLATFORM_OUTER_X && col.max.x > 1.68
         expect(overlapsPlusXPlatform).toBe(false)
+        // Must not overlap the -X Side Platform 2 body [-24.04, -18.84] or Providence safety white line
+        const overlapsNegXPlatform = col.max.x > MIN_NEG_PLATFORM_OUTER_X && col.min.x < -18.84
+        expect(overlapsNegXPlatform).toBe(false)
       }
     }
   })
