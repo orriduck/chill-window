@@ -288,8 +288,11 @@ export function stationExclusion(stationId: string, stopS: number): KitExclusion
   const left1 = Math.max(yard.yardMaxX, house[1]) + YARD_MARGIN_M
   const end = terminusEndAlong(stopS)
   const foldAlong = reversalFoldAlong(stopS)
-  const yardGraph = yardTrackGraphFor({ ...yard, terminusEndZ: Number.isFinite(end) ? end : undefined })
-  const mainEnd = Number.isFinite(end) ? end : Number.isFinite(foldAlong) ? throughContinuationEndZ(yard, yardGraph) : Infinity
+  const yardLayout = stationId === 'chicago-union'
+    ? { ...yard, extraTrackLocalXs: [], parkedTrainTrackLocalX: null }
+    : yard
+  const yardGraph = yardTrackGraphFor({ ...yardLayout, terminusEndZ: Number.isFinite(end) ? end : undefined })
+  const mainEnd = Number.isFinite(end) ? end : Number.isFinite(foldAlong) ? throughContinuationEndZ(yardLayout, yardGraph) : Infinity
   const all: [number, number] = [-Infinity, mainEnd]
   const yardAlong: [number, number] = [YARD_ALONG[0], Math.min(YARD_ALONG[1], end + TERMINUS_HALL_AHEAD_M)]
   // Platforms and straight sidings own their ballast. In the throat before them the surveyed tracks join in.
@@ -1636,7 +1639,10 @@ export class StationSurroundingsSystem {
     const wires = newYardWires()
     const portals = new Set<number>()
     const beside = new Map<number, number[]>()
-    yield* buildYardCatenary(graph, placer, ex, steel, wires, portals, beside)
+    const extraBesideRuns = kit.id === 'boston-south'
+      ? terminalTracks.map((path) => path.map(([x, , z]) => ({ x: placer.fx * z + placer.lx * x, z: placer.fz * z + placer.lz * x })))
+      : undefined
+    yield* buildYardCatenary(graph, placer, ex, steel, wires, portals, beside, extraBesideRuns)
     setYardGantries(kit.key, portals)
     setBesideTracks(kit.key, beside)
     const trackCellM = 12

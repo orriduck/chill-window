@@ -3214,9 +3214,13 @@ export class StationManager {
       const foldMaxZ = isThroughReverse ? reversalFold.foldS - desc.stopS : Infinity
       const preFoldSample = isThroughReverse ? this.spline.sampleLocal(reversalFold.foldS - 0.5) : null
       const surveyedYard = desc.stationId === 'boston-south'
-      if (!surveyedYard) buildStationYardTracksAndGantries(
+      const heroOwnsSidingZone = desc.stationId === 'chicago-union'
+      const trackLayout = heroOwnsSidingZone
+        ? { ...yardLayout, extraTrackLocalXs: [], parkedTrainTrackLocalX: null }
+        : yardLayout
+      if (!surveyedYard && !heroOwnsSidingZone) buildStationYardTracksAndGantries(
         staticRoot,
-        yardLayout,
+        trackLayout,
         yardMats,
         {
           stopS: desc.stopS,
@@ -3243,7 +3247,7 @@ export class StationManager {
       if (!isHero) {
         buildGrandTrainShed(staticRoot, desc, yardLayout, yardMats)
       }
-      if (!surveyedYard && yardLayout.parkedTrainTrackLocalX !== null) {
+      if (!surveyedYard && !heroOwnsSidingZone && yardLayout.parkedTrainTrackLocalX !== null) {
         const spec = resolveRegionalParkedTrainSpec(desc.country, desc.continentBand)
         const trackX = yardLayout.parkedTrainTrackLocalX
         const now = this.trainExteriors?.hasModels(spec)
