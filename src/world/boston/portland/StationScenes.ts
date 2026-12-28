@@ -7,7 +7,7 @@ import { setLineJoins } from '../../lineJoins'
 import { setTrackClearance } from '../../trackClearance'
 import { SOUTH_S } from '../BostonService'
 import { portlandStops } from '../portlandStops'
-import { crossingPoint, portlandGeometry } from './geometry'
+import { coastLand, crossingPoint, northLand, portlandGeometry } from './geometry'
 import { portlandStationSites } from './route'
 import type { Leg } from './track'
 import type { LineFeature } from './lineStructures'
@@ -199,7 +199,15 @@ async function prepare(site: Site): Promise<Prepared> {
     frontage?.traverse(obj => { if (obj instanceof Mesh) obj.userData.ownsMaterial = true })
     const steps = 'beams' in layout ? corridorSteps(id, layout) : (() => {
       const { rows, first } = stationRail(site)
-      return stationSteps(id, layout, rows, first, SOUTH_S - site.d, frontage)
+      const land = site.coast ? coastLand : northLand
+      const start = site.coast ? portlandGeometry.junction : portlandGeometry.toe
+      const groundAt = (site.leg === 'north' || site.coast)
+        ? (along: number, left: number) => {
+            const from = start - site.d + along
+            return land.ground(from, left) - land.altitude(from)
+          }
+        : undefined
+      return stationSteps(id, layout, rows, first, SOUTH_S - site.d, frontage, groundAt)
     })()
     let step = steps.next()
     for (let until = performance.now() + BUILD_SLICE_MS; !step.done; step = steps.next()) {

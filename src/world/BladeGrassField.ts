@@ -6,7 +6,7 @@ import { getLegAtDistance, getStationPlatformSideAtS } from './GlobalRailNetwork
 import { sampleLandformWeights, sampleSettlementDensity } from './TerrainPatchField'
 import { isTerminusReturnS, terminusFoldNear } from './terminus'
 import { BEACH_M, legScapeCover, legScapeShare, legWaterY } from './legScape'
-import { legGroundNear } from './stations/houseFootprints'
+import { legGroundNear, legHousesVersion } from './stations/houseFootprints'
 import { trackClearanceVersion, trackGrassShare } from './trackClearance'
 import { fieldGrass, openFieldShare } from './openFields'
 import { GrassTileGroups } from './grassTileGroups'
@@ -653,10 +653,10 @@ export class BladeGrassField {
       const tz = snapToWorldGrid(cam.z + this.forward.z * LEAD_M, origin.z)
       const moved = tx !== act.centerX || tz !== act.centerZ
       const snowChanged = Math.abs(this.snowCover - this.bakedSnow) > 0.1
-      const kitsChanged = this.bakedKits !== stationKitGrassVersion() + drawnRoadSplatVersion() + trackClearanceVersion()
+      const kitsChanged = this.bakedKits !== stationKitGrassVersion() + drawnRoadSplatVersion() + trackClearanceVersion() + legHousesVersion()
       if (this.lost || snowChanged || kitsChanged || (moved && Math.hypot(dx, dz) > RECENTER_AFTER_M)) {
         this.bakedSnow = this.snowCover
-        this.bakedKits = stationKitGrassVersion() + drawnRoadSplatVersion() + trackClearanceVersion()
+        this.bakedKits = stationKitGrassVersion() + drawnRoadSplatVersion() + trackClearanceVersion() + legHousesVersion()
         const target = this.lost ? act : this.buffers[1 - this.active]
         this.job = this.startJob(target, tx, tz, null)
       }
