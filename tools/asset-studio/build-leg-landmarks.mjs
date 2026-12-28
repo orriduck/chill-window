@@ -289,6 +289,13 @@ const LEGS = {
     script: 'tools/asset-studio/blender/landmarks/providence_boston_landmarks.py',
     names: [
       'canton-viaduct',
+      'pawtucket-central-falls-mill',
+      'attleboro-depot',
+      'mansfield-mill-warehouse',
+      'hyde-park-neponset-bridge',
+      'route-128-garage-complex',
+      'sw-corridor-headhouse',
+      'back-bay-brownstone-row',
     ],
   },
 }
