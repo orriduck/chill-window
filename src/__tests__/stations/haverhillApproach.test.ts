@@ -5,6 +5,8 @@ import { northLand, portlandGeometry } from '../../world/boston/portland/geometr
 import { portlandStationSites } from '../../world/boston/portland/route'
 import { stationRail } from '../../world/boston/portland/StationScenes'
 import { stationSteps, type RailRow, type StationPlan } from '../../world/boston/portland/stationPlan'
+import { portlandCrossingsOf, registerPortlandCrossings } from '../../world/crossings'
+import { CROSSINGS } from '../../world/boston/portland/towns/northCrossings'
 import { stationTriangles } from '../../world/boston/portland/stationStrips'
 import { legHousesVersion, setLegHouses, HouseFootprints } from '../../world/stations/houseFootprints'
 
@@ -21,8 +23,15 @@ function toRail(rows: readonly RailRow[], first: number, x: number, z: number) {
   return { along: first + k, left: (x - r[0]) * r[2] + (z - r[1]) * r[3] }
 }
 
-function buildSync(name: string, plan: StationPlan, rows: readonly RailRow[], first: number, groundAt?: (along: number, left: number) => number) {
-  const steps = stationSteps(name, plan, rows, first, 0, undefined, groundAt)
+function buildSync(
+  name: string,
+  plan: StationPlan,
+  rows: readonly RailRow[],
+  first: number,
+  groundAt?: (along: number, left: number) => number,
+  inUnderpass?: (along: number, left: number) => boolean,
+) {
+  const steps = stationSteps(name, plan, rows, first, 0, undefined, groundAt, inUnderpass)
   for (;;) {
     const step = steps.next()
     if (step.done) return step.value
@@ -143,5 +152,114 @@ describe('OWN-HAV-001 Haverhill approach & shared stationPlan/grass guards', () 
       }
     }
     for (const child of station.children as Mesh[]) child.geometry.dispose()
+  })
+
+  it('adds stone retaining-wall skirts to elevated stub roads[39] and paths[11]/[13]', () => {
+    const start = portlandGeometry.toe
+    const groundAt = (along: number, left: number) => {
+      const from = start - havSite.d + along
+      return northLand.ground(from, left) - northLand.altitude(from)
+    }
+    const stubPlan: StationPlan = {
+      ...havPlan,
+      parking: [],
+      buildings: [],
+      parts: [],
+      fences: [],
+      platforms: [],
+      decks: [],
+      roads: [havPlan.roads[39]],
+      paths: [havPlan.paths[11], havPlan.paths[13]],
+    }
+    const station = buildSync('r2-haverhill-stubs', stubPlan, rows, first, groundAt)
+    const countStoneBelow = (px: number, pz: number, radiusM: number, maxY: number) => {
+      let n = 0
+      let minY = Infinity
+      for (const child of station.children) {
+        const mesh = child as Mesh
+        if (!mesh.name.includes('stone')) continue
+        const pos = mesh.geometry.getAttribute('position')
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i)
+          if (Math.hypot(x - px, z - pz) <= radiusM && y < maxY) {
+            n++
+            minY = Math.min(minY, y)
+          }
+        }
+      }
+      return { n, minY }
+    }
+    // roads[39] midpoint around (-25.6, -103.5)
+    const road39 = countStoneBelow(-25.6, -103.5, 10, -4)
+    expect(road39.n).toBeGreaterThan(0)
+    expect(road39.minY).toBeLessThan(-6)
+    // paths[11] near (-26.4, -99.4)
+    const path11 = countStoneBelow(-26.4, -99.4, 8, -4)
+    expect(path11.n).toBeGreaterThan(0)
+    expect(path11.minY).toBeLessThan(-5)
+    // paths[13] near (-23.8, -98.1)
+    const path13 = countStoneBelow(-23.8, -98.1, 8, -4)
+    expect(path13.n).toBeGreaterThan(0)
+    expect(path13.minY).toBeLessThan(-5)
+    for (const child of station.children as Mesh[]) child.geometry.dispose()
+  })
+
+  it('clips non-raised roads[94] and roads[30] out of northCrossings past=58516 underpass', () => {
+    const start = portlandGeometry.toe
+    const sitePast = 8_000 - havSite.d
+    const existing = portlandCrossingsOf('north')
+    const decoded = existing.length ? existing : registerPortlandCrossings('north', CROSSINGS, m => m + 8_000)
+    const under58516 = decoded.find(c => c.kind === 'under' && c.points.some(p => Math.abs(p.past - 58516) < 2))!
+    expect(under58516).toBeTruthy()
+    const inUnderpass = (along: number, left: number) => {
+      const past = sitePast + along
+      const reach = under58516.halfM + 1.0
+      for (let i = 1; i < under58516.points.length; i++) {
+        const a = under58516.points[i - 1], b = under58516.points[i]
+        const dx = b.past - a.past, dz = b.lat - a.lat
+        const len2 = dx * dx + dz * dz || 1
+        const t = Math.max(0, Math.min(1, ((past - a.past) * dx + (left - a.lat) * dz) / len2))
+        if (Math.hypot(past - (a.past + dx * t), left - (a.lat + dz * t)) <= reach) return true
+      }
+      return false
+    }
+    const groundAt = (along: number, left: number) => {
+      const from = start - havSite.d + along
+      return northLand.ground(from, left) - northLand.altitude(from)
+    }
+    const testPlan: StationPlan = {
+      ...havPlan,
+      parking: [],
+      buildings: [],
+      parts: [],
+      fences: [],
+      platforms: [],
+      decks: [],
+      paths: [],
+      roads: [havPlan.roads[30], havPlan.roads[94]],
+    }
+    const without = buildSync('hav-no-clip', testPlan, rows, first, groundAt)
+    const withClip = buildSync('hav-clipped', testPlan, rows, first, groundAt, inUnderpass)
+    const countOverUnderpass = (group: typeof without) => {
+      let n = 0
+      for (const child of group.children) {
+        const mesh = child as Mesh
+        if (!mesh.name.includes('asphalt_platform') && !mesh.name.includes('paint')) continue
+        const pos = mesh.geometry.getAttribute('position')
+        for (let i = 0; i < pos.count; i += 3) {
+          const cx = (pos.getX(i) + pos.getX(i + 1) + pos.getX(i + 2)) / 3
+          const cy = (pos.getY(i) + pos.getY(i + 1) + pos.getY(i + 2)) / 3
+          const cz = (pos.getZ(i) + pos.getZ(i + 1) + pos.getZ(i + 2)) / 3
+          if (Math.abs(cy + 0.11) > 0.05) continue
+          const { along, left } = toRail(rows, first, cx, cz)
+          if (inUnderpass(along, left)) n++
+        }
+      }
+      return n
+    }
+    expect(countOverUnderpass(without)).toBeGreaterThan(0)
+    expect(countOverUnderpass(withClip)).toBe(0)
+    for (const child of without.children as Mesh[]) child.geometry.dispose()
+    for (const child of withClip.children as Mesh[]) child.geometry.dispose()
   })
 })

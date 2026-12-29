@@ -181,7 +181,7 @@ export function* corridorSteps(name: string, plan: CorridorPlan): Generator<void
 }
 
 /** The same work in small steps, so that a moving train keeps its frame rate. */
-export function* stationSteps(name: string, plan: StationPlan, rail: readonly RailRow[], firstAlong: number, siteS = 0, frontage?: Group, groundAt?: (along: number, left: number) => number): Generator<void, Group> {
+export function* stationSteps(name: string, plan: StationPlan, rail: readonly RailRow[], firstAlong: number, siteS = 0, frontage?: Group, groundAt?: (along: number, left: number) => number, inUnderpass?: (along: number, left: number) => boolean): Generator<void, Group> {
   const track2 = plan.singleTrack ? 0 : TRACK_2
   const plinth = plan.plinth ?? 1.2
   const m = new PartMesher()
@@ -287,8 +287,12 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
   const onDeck = (along: number, left: number, spare = 0.4) => decks.some(d =>
     along > d.from - spare && along < d.to + spare && left > Math.min(d.inner, d.outer) - spare && left < Math.max(d.inner, d.outer) + spare)
 
-  function ribbon(row: Point[], width: number, y: (i: number) => number, surface: Surface, hex: string | undefined, keep: (x: number, z: number, y: number) => boolean, clearWidth = width): void {
+  function ribbon(row: Point[], width: number, y: (i: number) => number, surface: Surface, hex: string | undefined, keep: (x: number, z: number, y: number) => boolean, clearWidth = width, skirt = false): void {
     const cw = clearWidth / 2
+    const gAt = (x: number, z: number) => {
+      const { along, left } = toRail(x, z)
+      return groundAt!(along, left)
+    }
     for (let i = 1; i < row.length; i++) {
       const [p, q] = [row[i - 1], row[i]], length = Math.hypot(q[0] - p[0], q[1] - p[1]), parts = Math.max(1, Math.ceil(length / 6))
       if (length < 0.2) continue
@@ -315,6 +319,17 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
         m.quad(surface,
           [a[0] - u[0] * oa - u[1] * w, ya, a[1] - u[1] * oa + u[0] * w], [b[0] + u[0] * ob - u[1] * w, yb, b[1] + u[1] * ob + u[0] * w],
           [b[0] + u[0] * ob + u[1] * w, yb, b[1] + u[1] * ob - u[0] * w], [a[0] - u[0] * oa + u[1] * w, ya, a[1] - u[1] * oa - u[0] * w], hex)
+        if (skirt && groundAt) {
+          const al: Point = [a[0] - u[1] * w, a[1] + u[0] * w]
+          const bl: Point = [b[0] - u[1] * w, b[1] + u[0] * w]
+          const br: Point = [b[0] + u[1] * w, b[1] - u[0] * w]
+          const ar: Point = [a[0] + u[1] * w, a[1] - u[0] * w]
+          const gAL = gAt(al[0], al[1]), gBL = gAt(bl[0], bl[1]), gBR = gAt(br[0], br[1]), gAR = gAt(ar[0], ar[1])
+          if (Math.max(ya - gAL, yb - gBL) > 0.4) m.wall('stone', al, bl, Math.min(gAL, gBL) - 1.2, Math.max(ya, yb), '#8b867d')
+          if (Math.max(ya - gAR, yb - gBR) > 0.4) m.wall('stone', br, ar, Math.min(gBR, gAR) - 1.2, Math.max(ya, yb), '#8b867d')
+          if ((k === 0 || !ok[k - 1]) && ya - Math.min(gAL, gAR) > 0.4) m.wall('stone', ar, al, Math.min(gAL, gAR) - 1.2, ya, '#8b867d')
+          if ((k === parts - 1 || !ok[k + 1]) && yb - Math.min(gBL, gBR) > 0.4) m.wall('stone', bl, br, Math.min(gBL, gBR) - 1.2, yb, '#8b867d')
+        }
       }
     }
   }
@@ -400,8 +415,15 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
     const raised = h?.some(v => v > 0.4)
     const keep = raised
       ? (x: number, z: number, y: number) => inReach(x, z) && (y > 6.25 || clearOfRail(x, z, 4.5))
-      : (x: number, z: number) => clearOfRail(x, z, 2.75) && !inBuilding(x, z)
-    ribbon(row, road.w, lift, 'asphalt_platform', undefined, keep)
+      : (x: number, z: number) => {
+          if (!clearOfRail(x, z, 2.75) || inBuilding(x, z)) return false
+          if (inUnderpass) {
+            const { along, left } = toRail(x, z)
+            if (inUnderpass(along, left)) return false
+          }
+          return true
+        }
+    ribbon(row, road.w, lift, 'asphalt_platform', undefined, keep, road.w, !raised)
     if (road.main) ribbon(row, 0.16, i => lift(i) + 0.02, 'paint', '#c9a233', keep, road.w)
     if (!raised) continue
     let open: boolean | undefined
@@ -436,7 +458,7 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
       }
     }
   }
-  for (const path of plan.paths) ribbon(points(path), 1.6, () => GROUND + 0.07, 'paint', '#76746d', (x, z) => clearOfRail(x, z, 2.4) && !inBuilding(x, z) && !lots.some(lot => contains(lot, x, z)))
+  for (const path of plan.paths) ribbon(points(path), 1.6, () => GROUND + 0.07, 'paint', '#76746d', (x, z) => clearOfRail(x, z, 2.4) && !inBuilding(x, z) && !lots.some(lot => contains(lot, x, z)), 1.6, true)
 
   function fenceRow(row: Point[], y: number, h: number, keep = (_x: number, _z: number) => true): void {
     for (let i = 1; i < row.length; i++) {
