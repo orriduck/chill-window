@@ -41,6 +41,26 @@ function review(f: ReturnType<typeof fixture>, role: string, reviewer = role) {
 }
 
 describe('offline passenger review coverage', () => {
+  it('revalidates native eye inputs in reports and asks for raw reimport of an old height rejection', () => {
+    const f = fixture()
+    for (const frame of f.record.frames) {
+      const left = frame.side === 'left', sign = left ? 1 : -1
+      Object.assign(frame, { eyeAboveRail: 4.4, pose: [.75, 2.47, -.8, 0, -sign * Math.SQRT1_2, 0, Math.SQRT1_2],
+        eyeWorld: [.75, 2.47, -.8], carRailWorldPos: [0, 0, 0], originOffset: [1000, 0, 2000], carriage: 'lounge', seatIndex: 0 })
+      Object.assign(frame.submitted, { matrixWorld: [0, 0, sign, 0, 0, 1, 0, 0, -sign, 0, 0, 0, -999.25, 2.47, -2000.8, 1] })
+    }
+    const captures = importCaptures(f.plan, [f.record], f.root)
+    expect(summarize(f.plan, captures, [], f.root).metrics.captured).toBe(2)
+    // An older empty issues array is not sufficient when preserved native inputs disagree.
+    captures.captures[0].eyeProof.carRailWorldPos[1] += 1
+    expect(summarize(f.plan, captures, [], f.root).metrics.captured).toBe(1)
+    delete captures.captures[0].eyeProof
+    captures.captures[0].issues = ['eye-pose-missing']
+    const report = summarize(f.plan, captures, [], f.root)
+    expect(report.gaps[0].reasons).toContain('eye-proof-reimport-required')
+    expect(report.metrics.captured).toBe(1)
+  })
+
   it('accepts a rounded endpoint, prioritizes a hub, and counts the same image once across station/window tasks', () => {
     const f = fixture()
     expect(f.plan.packages[0].id).toBe('station:hub')

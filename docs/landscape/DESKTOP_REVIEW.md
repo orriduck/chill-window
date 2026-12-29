@@ -89,7 +89,15 @@ CSV 支持引号、逗号和多行。`sha256/imageSha256`、`method/inspection`�
 | 记录 | `revision`（40 位 SHA）、`sourceState`（revision/tree/workingDiffSha256/packIndexSha256）、`qualified: true`、`errors: []`、`sample`、`located.frame` |
 | `sample` | `id/kind/leg/to/metres/heading`；可有 `pathOffsetM/anchorStation/anchorDistanceM/windowIds`；支线可用 `back` 标记沿程任务和 inventory 的 anchor/sections；局部 branch.direction 不能冒充主环 heading，缺少显式计划 heading 时保留 null，实际 heading 仍须记录 |
 | `settled` | `frame/backend: WebGPU/legReady/chunksLoading/kits/towns`，状态须满足上面的资源条件 |
-| `frames[]` | `file/sha256/side/frame/submitted`（frame/serial/camera/direction）、`wanted/tangent`、`profile`（cameraMode/fadeActive）、`visual.cameraMode`、`cabinOff`、`kitState`、`seatLabel/eyeAboveRail/fov/carRailS/heading/readout` |
+| `frames[]` | `file/sha256/side/frame/submitted`（frame/serial/camera/direction）、`wanted/tangent`、`profile`（cameraMode/fadeActive）、`visual.cameraMode`、`cabinOff`、`kitState`、`seatLabel/eyeAboveRail/fov/carRailS/heading/readout`；原生眼位证明字段见下文 |
+
+眼高按实际车厢验证。完整原始证明须保留 `pose`（车厢局部位置+四元数）、`eyeWorld`、`carRailWorldPos`、`originOffset`、`tangent`、`carriage/seatIndex` 和 `submitted.matrixWorld/direction`。工具验证刚性相机矩阵、单位局部四元数，按“提交矩阵旋转 × 局部四元数逆”反解车厢姿态及原点，并交叉核对轨点；局部眼高和 `eyeWorld.y - carRailWorldPos.y` 均须严格 `0 < h < 4 m`。明确提供 `eyeAboveCarRail` 时，必须为有限数值且与实测差小于 `1e-5 m`，缺失时不补写。提交矩阵平移加 `originOffset` 必须与世界眼位在 `1e-5 m` 内一致；不能漏加浮动原点。
+
+车厢原点是前后转向架中点，轨点是中心链位的样条采样，两者不要求完全重合。核对采用空间差 `<0.2 m`、竖差 `<0.05 m`，并检查车厢向上、前轴与轨道切线一致（允许同轨反向）；冻结3468行小样中最大实测空间差0.129515 m、竖差0.011728 m。此容差用于弯轨弦中点和悬挂差异，不放宽眼高上限。座位标签/索引和活动车厢有显式矛盾也拒收。
+
+历史 `eyeAboveRail` 是相机眼位减**列车参考链位**轨高，坡道上不能冒充实际车厢眼高。完整原生证明可独立证明实际眼高时，保留该历史值但不据它误判；只剩旧证明时仍执行原先座位/FOV及有限 `0 < eyeAboveRail < 4 m` 规则。部分原生字段、单独一个 `eyeAboveCarRail`、非数值或相互矛盾不能退回旧规则兜底。`report` 重新核验保存的 `eyeProof`，不信任旧的空 issues；旧台账若因参考眼高被拒且未保存原生证明，会注明 `eye-proof-reimport-required`，须用原始 JSONL 重新 `import`，不能改旧 issues 或凭说明升格。SHA、原始记录摘要及计划方向归一缺口照旧保留。
+
+这些交叉核验只能发现记录内部不一致，不能独立认证一组协调伪造的元数据，也不替代真实目检。
 
 `plan.json` 用内容哈希绑定 task 和 captures，修订计划后旧 review 不再适用。图片路径必须在指定根目录内，含逃逸 symlink 的路径拒收。
 哈希可证明原图未变，不能证明采集器声明属实；只有 JSON 和没有原图不算可用证据。
