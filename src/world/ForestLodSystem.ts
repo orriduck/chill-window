@@ -699,6 +699,7 @@ export class ForestLodSystem {
   private pendingSliceQueue: number[] = []
   private lastCenterSlice = Number.NaN
   private needsRepack = true
+  private needsShadowRepack = false
   private canopyProfiles: CanopyProfile[] | null = null
   private stats: ForestLodStats = { near: 0, mid: 0, far: 0, shadowCasting: 0 }
 
@@ -1453,10 +1454,16 @@ export class ForestLodSystem {
         this.needsRepack = true
       }
     }
-    if (Math.abs(this.shadowCenterS - this.lastPackShadowCenterS) > 1.0) this.needsRepack = true
+    if (Math.abs(this.shadowCenterS - this.lastPackShadowCenterS) > 1.5) {
+      this.needsShadowRepack = true
+    }
 
     if (this.needsRepack) {
+      this.needsShadowRepack = false
       this.packVisibleInstances(focusPos, camera)
+    } else if (this.needsShadowRepack) {
+      this.needsShadowRepack = false
+      this.packShadowProxiesOnly()
     }
     if (this.treeJs) {
       if (this.treeJs.syncOrigin()) {
@@ -1955,6 +1962,98 @@ export class ForestLodSystem {
     return { sliceIdx: sl, buckets, totalTrees, hadLegHouses: legHouses !== null }
   }
 
+  private markInstanceMatrixRange(attr: THREE.InstancedBufferAttribute, count: number): void {
+    if (typeof attr.clearUpdateRanges === 'function') {
+      attr.clearUpdateRanges()
+      attr.addUpdateRange(0, count * 16)
+    }
+    attr.needsUpdate = true
+  }
+
+  private packShadowProxiesOnly(): void {
+    const poolCount = this.poolList.length
+    const shadowArrs: Float32Array[] = new Array(poolCount)
+    for (let i = 0; i < poolCount; i++) {
+      this.packCounters[i].nearS = 0
+      shadowArrs[i] = this.poolList[i].shadowProxy.instanceMatrix.array as Float32Array
+    }
+
+    const originX = this.spline.originOffset.x
+    const originZ = this.spline.originOffset.z
+    const boxX = this.uShadowTrack.value.x
+    const boxZ = this.uShadowTrack.value.y
+    const boxTx = this.uShadowTrack.value.z
+    const boxTz = this.uShadowTrack.value.w
+    const boxSideMax = FOREST_LOD_THRESHOLDS.shadowSideFadeEndM + FOREST_LOD_THRESHOLDS.shadowPackSlackM
+    const boxAlongMax = FOREST_LOD_THRESHOLDS.shadowAlongFadeEndM + FOREST_LOD_THRESHOLDS.shadowPackSlackM
+    this.lastPackShadowCenterS = this.shadowCenterS
+
+    for (const slice of this.sliceCache.values()) {
+      for (let b = 0; b < BUCKETS_PER_SLICE; b++) {
+        const bucket = slice.buckets[b]
+        if (bucket.count === 0) continue
+
+        const bx = bucket.sphereWX - originX - boxX
+        const bz = bucket.sphereWZ - originZ - boxZ
+        if (
+          Math.abs(bx * boxTx + bz * boxTz) > boxAlongMax + bucket.sphereRadius ||
+          Math.abs(bx * boxTz - bz * boxTx) > boxSideMax + bucket.sphereRadius
+        ) {
+          continue
+        }
+
+        const wxyz = bucket.worldXYZ
+        const basis = bucket.basis9
+        const spArr = bucket.speciesIdx
+        for (let i = 0; i < bucket.count; i++) {
+          const spIdx = spArr[i]
+          if (this.treeJsHandled[spIdx]) continue
+          const c = this.packCounters[spIdx]
+          if (c.nearS >= MAX_SHADOW_PROXY) continue
+          const pOff = i * 3
+          const lx = wxyz[pOff] - originX
+          const ly = wxyz[pOff + 1]
+          const lz = wxyz[pOff + 2] - originZ
+          if (
+            Math.abs((lx - boxX) * boxTx + (lz - boxZ) * boxTz) <= boxAlongMax &&
+            Math.abs((lx - boxX) * boxTz - (lz - boxZ) * boxTx) <= boxSideMax
+          ) {
+            const arr = shadowArrs[spIdx]
+            const o = c.nearS++ * 16
+            const bOff = i * 9
+            arr[o] = basis[bOff]
+            arr[o + 1] = basis[bOff + 1]
+            arr[o + 2] = basis[bOff + 2]
+            arr[o + 3] = 0
+            arr[o + 4] = basis[bOff + 3]
+            arr[o + 5] = basis[bOff + 4]
+            arr[o + 6] = basis[bOff + 5]
+            arr[o + 7] = 0
+            arr[o + 8] = basis[bOff + 6]
+            arr[o + 9] = basis[bOff + 7]
+            arr[o + 10] = basis[bOff + 8]
+            arr[o + 11] = 0
+            arr[o + 12] = lx
+            arr[o + 13] = ly
+            arr[o + 14] = lz
+            arr[o + 15] = 1
+          }
+        }
+      }
+    }
+
+    let totalShadow = 0
+    for (let i = 0; i < poolCount; i++) {
+      const pool = this.poolList[i]
+      const count = this.packCounters[i].nearS
+      pool.shadowProxy.count = count
+      pool.shadowProxy.visible = count > 0
+      if (count > 0) this.markInstanceMatrixRange(pool.shadowProxy.instanceMatrix, count)
+      totalShadow += count
+    }
+    this.stats.shadowCasting = totalShadow
+  }
+
   private packVisibleInstances(focusPos: THREE.Vector3, camera?: THREE.Camera): void {
     this.group.position.set(0, 0, 0)
     this.needsRepack = false
@@ -2142,27 +2241,27 @@ export class ForestLodSystem {
 
       pool.shadowProxy.count = c.nearS
       pool.shadowProxy.visible = c.nearS > 0
-      if (c.nearS > 0) pool.shadowProxy.instanceMatrix.needsUpdate = true
+      if (c.nearS > 0) this.markInstanceMatrixRange(pool.shadowProxy.instanceMatrix, c.nearS)
 
       pool.nearTrunk.count = c.nearT
       pool.nearTrunk.visible = c.nearT > 0
-      if (c.nearT > 0) pool.nearTrunk.instanceMatrix.needsUpdate = true
+      if (c.nearT > 0) this.markInstanceMatrixRange(pool.nearTrunk.instanceMatrix, c.nearT)
 
       pool.nearUnshadowCanopy.count = c.nearU
       pool.nearUnshadowCanopy.visible = c.nearU > 0
-      if (c.nearU > 0) pool.nearUnshadowCanopy.instanceMatrix.needsUpdate = true
+      if (c.nearU > 0) this.markInstanceMatrixRange(pool.nearUnshadowCanopy.instanceMatrix, c.nearU)
 
       const midTrunks = pool.spec.isConifer ? 0 : c.mid
       pool.midTrunk.count = midTrunks
       pool.midTrunk.visible = midTrunks > 0
-      if (midTrunks > 0) pool.midTrunk.instanceMatrix.needsUpdate = true
+      if (midTrunks > 0) this.markInstanceMatrixRange(pool.midTrunk.instanceMatrix, midTrunks)
       pool.midCanopy.count = c.mid
       pool.midCanopy.visible = c.mid > 0
-      if (c.mid > 0) pool.midCanopy.instanceMatrix.needsUpdate = true
+      if (c.mid > 0) this.markInstanceMatrixRange(pool.midCanopy.instanceMatrix, c.mid)
 
       pool.farImpostor.count = c.far
       pool.farImpostor.visible = c.far > 0
-      if (c.far > 0) pool.farImpostor.instanceMatrix.needsUpdate = true
+      if (c.far > 0) this.markInstanceMatrixRange(pool.farImpostor.instanceMatrix, c.far)
 
       totalShadow += c.nearS
       totalNear += c.nearU

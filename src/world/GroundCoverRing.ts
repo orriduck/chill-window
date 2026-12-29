@@ -271,6 +271,26 @@ export class GroundCoverRing {
 
   private readonly stepCache = new Map<number, CachedCoverStep>()
   private readonly farStepCache = new Map<number, CachedCoverStep>()
+  private readonly pendingSteps: number[] = []
+  private readonly pendingFarSteps: number[] = []
+  private readonly nearKWX = new Float64Array(7)
+  private readonly nearKWZ = new Float64Array(7)
+  private readonly nearKRX = new Float32Array(7)
+  private readonly nearKRZ = new Float32Array(7)
+  private readonly nearKViad = new Float32Array(7)
+  private readonly nearKTun = new Float32Array(7)
+  private readonly nearKShed = new Float32Array(7)
+  private readonly nearKStat = new Float32Array(7)
+  private readonly nearKSnow = new Float32Array(7)
+  private readonly farKWX = new Float64Array(5)
+  private readonly farKWZ = new Float64Array(5)
+  private readonly farKRX = new Float32Array(5)
+  private readonly farKRZ = new Float32Array(5)
+  private readonly farKViad = new Float32Array(5)
+  private readonly farKTun = new Float32Array(5)
+  private readonly farKShed = new Float32Array(5)
+  private readonly farKStat = new Float32Array(5)
+  private readonly farKSnow = new Float32Array(5)
   private groundVersion = legHousesVersion() + trackClearanceVersion() + stationKitBuiltUpVersion()
   private routeLeg: string | null = null
   private lastRingStep = Number.NaN
@@ -526,6 +546,8 @@ export class GroundCoverRing {
     this.routeLeg = this.spline.portland?.leg ?? null
     this.stepCache.clear()
     this.farStepCache.clear()
+    this.pendingSteps.length = 0
+    this.pendingFarSteps.length = 0
     const centerStep = Math.floor(centerS / RING_STEP_M)
     this.lastRingStep = centerStep
     for (let st = centerStep - 5; st <= centerStep + 7; st++) {
@@ -585,11 +607,24 @@ export class GroundCoverRing {
           this.needsRepack = true
         }
       }
+      this.pendingSteps.length = 0
       for (let st = minSt; st <= maxSt; st++) {
         if (!this.stepCache.has(st)) {
-          this.stepCache.set(st, this.buildStep(st))
-          this.needsRepack = true
+          this.pendingSteps.push(st)
         }
+      }
+      if (this.pendingSteps.length > 1) {
+        this.pendingSteps.sort((a, b) => Math.abs(a - centerStep) - Math.abs(b - centerStep))
+      }
+    }
+
+    // Time-budgeted incremental near-step builds (max 2/frame) to prevent cruise/station-load hitches
+    for (let built = 0; built < 2 && this.pendingSteps.length > 0; ) {
+      const nextSt = this.pendingSteps.shift()!
+      if (!this.stepCache.has(nextSt)) {
+        this.stepCache.set(nextSt, this.buildStep(nextSt))
+        this.needsRepack = true
+        built++
       }
     }
 
@@ -605,11 +640,24 @@ export class GroundCoverRing {
           this.needsRepack = true
         }
       }
+      this.pendingFarSteps.length = 0
       for (let fst = minF; fst <= maxF; fst++) {
         if (!this.farStepCache.has(fst)) {
-          this.farStepCache.set(fst, this.buildFarStep(fst))
-          this.needsRepack = true
+          this.pendingFarSteps.push(fst)
         }
+      }
+      if (this.pendingFarSteps.length > 1) {
+        this.pendingFarSteps.sort((a, b) => Math.abs(a - farCenterStep) - Math.abs(b - farCenterStep))
+      }
+    }
+
+    // Time-budgeted incremental far-step builds (max 2/frame) to prevent cruise/station-load hitches
+    for (let built = 0; built < 2 && this.pendingFarSteps.length > 0; ) {
+      const nextFst = this.pendingFarSteps.shift()!
+      if (!this.farStepCache.has(nextFst)) {
+        this.farStepCache.set(nextFst, this.buildFarStep(nextFst))
+        this.needsRepack = true
+        built++
       }
     }
 
@@ -634,6 +682,8 @@ export class GroundCoverRing {
     this.routeLeg = this.spline.portland?.leg ?? null
     this.stepCache.clear()
     this.farStepCache.clear()
+    this.pendingSteps.length = 0
+    this.pendingFarSteps.length = 0
     this.lastRingStep = this.lastFarRingStep = Number.NaN
     this.needsRepack = true
   }
@@ -651,18 +701,18 @@ export class GroundCoverRing {
     const route = this.spline.portland
     const usesKit = !route || (route.leg === 'west' && nearestStationKit(s0 + RING_STEP_M * 0.5, STATION_KIT_LOAD_M)?.id === 'boston-south')
 
-    // Pre-sample spline 7 times across this 12m step (37x fewer spline allocations!)
+    // Pre-sample spline 7 times across this 12m step into reusable scratch buffers (zero GC!)
     const KNOTS = 6
     const knotStep = RING_STEP_M / KNOTS
-    const kWX = new Float64Array(KNOTS + 1)
-    const kWZ = new Float64Array(KNOTS + 1)
-    const kRX = new Float32Array(KNOTS + 1)
-    const kRZ = new Float32Array(KNOTS + 1)
-    const kViad = new Float32Array(KNOTS + 1)
-    const kTun = new Float32Array(KNOTS + 1)
-    const kShed = new Float32Array(KNOTS + 1)
-    const kStat = new Float32Array(KNOTS + 1)
-    const kSnow = new Float32Array(KNOTS + 1)
+    const kWX = this.nearKWX
+    const kWZ = this.nearKWZ
+    const kRX = this.nearKRX
+    const kRZ = this.nearKRZ
+    const kViad = this.nearKViad
+    const kTun = this.nearKTun
+    const kShed = this.nearKShed
+    const kStat = this.nearKStat
+    const kSnow = this.nearKSnow
     for (let k = 0; k <= KNOTS; k++) {
       const smp = this.spline.sampleLocal(s0 + k * knotStep)
       kWX[k] = smp.worldPos.x
@@ -844,15 +894,15 @@ export class GroundCoverRing {
 
     const KNOTS = 4
     const knotStep = FAR_STEP_M / KNOTS
-    const kWX = new Float64Array(KNOTS + 1)
-    const kWZ = new Float64Array(KNOTS + 1)
-    const kRX = new Float32Array(KNOTS + 1)
-    const kRZ = new Float32Array(KNOTS + 1)
-    const kViad = new Float32Array(KNOTS + 1)
-    const kTun = new Float32Array(KNOTS + 1)
-    const kShed = new Float32Array(KNOTS + 1)
-    const kStat = new Float32Array(KNOTS + 1)
-    const kSnow = new Float32Array(KNOTS + 1)
+    const kWX = this.farKWX
+    const kWZ = this.farKWZ
+    const kRX = this.farKRX
+    const kRZ = this.farKRZ
+    const kViad = this.farKViad
+    const kTun = this.farKTun
+    const kShed = this.farKShed
+    const kStat = this.farKStat
+    const kSnow = this.farKSnow
     for (let k = 0; k <= KNOTS; k++) {
       const smp = this.spline.sampleLocal(s0 + k * knotStep)
       kWX[k] = smp.worldPos.x
@@ -1158,27 +1208,35 @@ export class GroundCoverRing {
       }
     }
 
+    const markRange = (attr: THREE.InstancedBufferAttribute, count: number) => {
+      if (typeof attr.clearUpdateRanges === 'function') {
+        attr.clearUpdateRanges()
+        attr.addUpdateRange(0, count * 16)
+      }
+      attr.needsUpdate = true
+    }
+
     this.grassMesh.count = gCount
     this.grassMesh.visible = gCount > 0
-    if (gCount > 0) this.grassMesh.instanceMatrix.needsUpdate = true
+    if (gCount > 0) markRange(this.grassMesh.instanceMatrix, gCount)
 
     this.grassFarMesh.count = gfCount
     this.grassFarMesh.visible = gfCount > 0
-    if (gfCount > 0) this.grassFarMesh.instanceMatrix.needsUpdate = true
+    if (gfCount > 0) markRange(this.grassFarMesh.instanceMatrix, gfCount)
 
     this.shrubMesh.count = sCount
     this.shrubMesh.visible = sCount > 0
-    if (sCount > 0) this.shrubMesh.instanceMatrix.needsUpdate = true
+    if (sCount > 0) markRange(this.shrubMesh.instanceMatrix, sCount)
 
     if (this.reedMesh) {
       this.reedMesh.count = rCount
       this.reedMesh.visible = rCount > 0
-      if (rCount > 0) this.reedMesh.instanceMatrix.needsUpdate = true
+      if (rCount > 0) markRange(this.reedMesh.instanceMatrix, rCount)
     }
     if (this.reedFarMesh) {
       this.reedFarMesh.count = rfCount
       this.reedFarMesh.visible = rfCount > 0
-      if (rfCount > 0) this.reedFarMesh.instanceMatrix.needsUpdate = true
+      if (rfCount > 0) markRange(this.reedFarMesh.instanceMatrix, rfCount)
     }
 
     this.activeCount = gCount + gfCount + sCount + rCount + rfCount
