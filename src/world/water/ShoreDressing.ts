@@ -170,6 +170,7 @@ export class ShoreDressing {
   private readonly material = stoneMaterial()
   private readonly plants: THREE.InstancedMesh[] = []
   private readonly plantedAt = new THREE.Vector3(Number.NaN, 0, 0)
+  private lastFrame = ''
   private trainS = 0
 
   constructor(private readonly line: ShoreLine, private readonly land: ShoreLand, geometries: readonly THREE.BufferGeometry[]) {
@@ -201,8 +202,16 @@ export class ShoreDressing {
   /** `frame` changes when the drawn line moves in the world, `origin` is the offset of the scene. */
   update(trainS: number, frame: string, origin: THREE.Vector3): void {
     this.trainS = trainS
+    if (frame !== this.lastFrame) {
+      this.lastFrame = frame
+      this.pieces.clear()
+      this.clearInstances()
+      this.origin.copy(origin)
+      this.dirty = true
+    }
     const here = Math.floor(trainS / PIECE_M), from = here - BEHIND_M / PIECE_M, to = here + AHEAD_M / PIECE_M
-    for (const k of this.pieces.keys()) if (k < from || k > to) { this.pieces.delete(k); this.dirty = true }
+    let evicted = false
+    for (const k of this.pieces.keys()) if (k < from || k > to) { this.pieces.delete(k); this.dirty = true; evicted = true }
     let built = ++this.frames % FRAMES_PER_PIECE, waiting = false
     for (let d = 0; d <= to - here; d++) for (const k of d > 0 && here - d >= from ? [here + d, here - d] : [here + d]) {
       if (this.pieces.get(k)?.frame === frame) continue
@@ -211,10 +220,25 @@ export class ShoreDressing {
       this.dirty = true
       built++
     }
+    if (evicted && waiting) this.clearInstances()
     const at = this.line.sampleCorridor(trainS).worldPos
     if (this.dirty && !waiting) this.fill(origin)
-    else if (!(this.plantedAt.distanceTo(at) < PLANT_MOVE_M)) this.plant(at)
+    else if (evicted || !(this.plantedAt.distanceTo(at) < PLANT_MOVE_M)) this.plant(at)
     this.group.position.copy(this.origin).sub(origin)
+  }
+
+  private clearInstances(): void {
+    for (const mesh of this.meshes) {
+      mesh.count = 0
+      mesh.visible = false
+      mesh.instanceMatrix.needsUpdate = true
+    }
+    for (const mesh of this.plants) {
+      mesh.count = 0
+      mesh.visible = false
+      mesh.instanceMatrix.needsUpdate = true
+    }
+    this.plantedAt.x = Number.NaN
   }
 
   dispose(): void {
