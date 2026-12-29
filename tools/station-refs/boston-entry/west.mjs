@@ -21,6 +21,11 @@ try {
     return [z, x]
   })
   writeFileSync(join(temp, 'west.json'), JSON.stringify(path))
+  const northPath = Array.from({ length: 5801 }, (_, i) => {
+    const { x, z } = portlandGeometry.position('north', i)
+    return [z, x]
+  })
+  writeFileSync(join(temp, 'north.json'), JSON.stringify(northPath))
   run('uv', ['run', '--with', 'shapely', '--with', 'numpy', 'python', 'tools/station-refs/boston-entry/west.py', temp])
   run(process.env.BLENDER_BIN || 'blender', ['--background', '--factory-startup', '--python-exit-code', '1', '--python', 'tools/asset-studio/blender/stations/_boston_west.py', '--', temp])
   const tiles = JSON.parse(readFileSync(join(temp, 'tiles.json')))

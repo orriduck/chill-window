@@ -81,6 +81,7 @@ import { COVER_CEILING_M } from './stations/trackside'
 import { ConcentricTerrainSystem, type ConcentricTerrainStats } from './ConcentricTerrainSystem'
 import { sampleBiomeAt } from './BiomeRegistry'
 import { SEASON_UNIFORMS } from './SeasonUniforms'
+import { roadClearanceVersion } from './roadClearance'
 import { trackClearanceVersion } from './trackClearance'
 import { FENCE_MIN_BUILT, isEarthCover, isFreeCover, legLakeOverStop, legLineAt, legScapeCover, legScapePast, legScapeStopS } from './legScape'
 import { crossingBreaksFence, portlandCrossingsVersion, roomForMast } from './crossings'
@@ -1936,7 +1937,7 @@ export class WorldStreamer {
     this.lastTimings.groundCoverMs = t3 - t2
     this.lastTimings.chunkRebuildMs = 0
     this.lineTracks.step(LINE_TRACK_MS)
-    if (this.tracksideRange && this.trackside && this.fencedVersion !== trackClearanceVersion()) this.rebuildTrackside()
+    if (this.tracksideRange && this.trackside && this.fencedVersion !== trackClearanceVersion() + roadClearanceVersion()) this.rebuildTrackside()
 
     // Never over the lower land that is still in view.
     const waterY = Math.min(evaluateSurveyLift(trainS), evaluateSurveyLift(trainS - WATER_VIEW_M), evaluateSurveyLift(trainS + WATER_VIEW_M))
@@ -2602,7 +2603,7 @@ export class WorldStreamer {
     if (!this.trackside || !this.tracksideRange) return
     const [from, to, centerS] = this.tracksideRange
     this.trackside.rebuild(from, to, this.tracksideCtx, centerS)
-    this.fencedVersion = trackClearanceVersion()
+    this.fencedVersion = trackClearanceVersion() + roadClearanceVersion()
   }
 
   private packVisibleCrags(camera?: THREE.Camera): void {

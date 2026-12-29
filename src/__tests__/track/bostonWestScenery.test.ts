@@ -276,3 +276,32 @@ it('keeps the ground fences of Lansdowne off the travel lanes below the road bri
     }
   }
 })
+
+it('keeps Allston viaduct piers clear of all four diverging west and north fork tracks', async () => {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  const data = readFileSync('src/world/boston/portland/stationModels/r2-allston-viaduct.hero.glb')
+  const { scene: bridge } = await loader.parseAsync(
+    data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer,
+    ''
+  )
+  bridge.position.copy(alignment.position('west', 5500))
+  bridge.rotation.y = 20.321733 * Math.PI / 180
+  bridge.updateMatrixWorld(true)
+
+  const across = new Raycaster(undefined, undefined, 0, 3.1)
+  for (const leg of ['west', 'north'] as const) {
+    const dEnd = leg === 'west' ? 5730 : 5620
+    for (let d = 5220; d <= dEnd; d += 0.5) {
+      const p = alignment.position(leg, d)
+      const f = alignment.position(leg, d + 1).sub(alignment.position(leg, d - 1)).setY(0).normalize()
+      // Right-of-way tangent for decreasing s has Track 2 offset +4.2 m toward (f.z, 0, -f.x).
+      const t2Dir = new Vector3(f.z, 0, -f.x)
+      for (const trackOffset of [0, 4.2]) {
+        across.ray.direction.set(-f.z, 0, f.x).normalize()
+        across.ray.origin.copy(p).addScaledVector(t2Dir, trackOffset).addScaledVector(across.ray.direction, -1.55)
+        across.ray.origin.y += 2.4
+        expect(across.intersectObject(bridge).length, `${leg} track@${trackOffset}m pier at d=${d}m`).toBe(0)
+      }
+    }
+  }
+})
