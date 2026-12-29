@@ -85,4 +85,28 @@ describe('the change of ends at Allston', () => {
       terrain.dispose()
     }
   }, 60_000)
+
+  it('keeps all terrain-grid vertices finite on cold start at 3.117 km and 3.527 km on the west arm', () => {
+    for (const d of [3117, 3527]) {
+      const line = new WorldSpline(SOUTH_S - d), s = SOUTH_S - d
+      line.bostonDeparture = true
+      line.portland = new PortlandRoute()
+      line.portland.leg = 'west'
+      line.portland.distance = d
+      line.recenterOriginImmediate(s)
+      const land = new UnifiedWorldSurface(line)
+      land.ensureCacheAround(s)
+      const terrain = new ConcentricTerrainSystem(line, land, new THREE.MeshStandardMaterial())
+      // Cold start: armEndS.north is still -Infinity before WorldStreamer streams the other arm.
+      terrain.rebuildAround(s, line.sampleLocal(s).worldPos, s - 220, s + 220)
+      for (const ring of [terrain.ring1, terrain.ring2]) {
+        const pos = ring.mesh.geometry.attributes.position.array as Float32Array
+        if (ring === terrain.ring1) expect(pos.length).toBe(101 * 101 * 3)
+        expect(pos.every(Number.isFinite)).toBe(true)
+        ring.mesh.geometry.computeBoundingSphere()
+        expect(Number.isFinite(ring.mesh.geometry.boundingSphere?.radius)).toBe(true)
+      }
+      terrain.dispose()
+    }
+  }, 60_000)
 })

@@ -1125,8 +1125,9 @@ export class UnifiedWorldSurface {
       range[0] = min + shift
       range[1] = max + shift
     } else {
+      const armEnd = armEndS[north ? 'north' : 'west']
       range[0] = (min < forkS ? min : forkS) + shift
-      range[1] = armEndS[north ? 'north' : 'west'] + shift
+      range[1] = Number.isFinite(armEnd) ? armEnd + shift : range[0]
     }
     return range
   }
