@@ -1556,54 +1556,6 @@ function layStreet(road: TownRoad, world: (past: number, lateralM: number) => { 
       samples[k] = { ...at, left, right, crown: mix(p.crown, q.crown), feet: [left, right], deck: null, groundY: mix(p.groundY, q.groundY), elevated: false }
     }
   }
-  // Check the ground at segment midpoints (center + edges + wide quarter-widths) so terrain triangle ridges never poke through asphalt.
-  // Accumulate per-vertex max bump cleanly (never double-adding += on interior vertices across adjacent segments),
-  // capping edge-ridge uplift to gMid + 1.8 m for ALL road classes so single-triangle bank spikes never launch rural/town roads.
-  const midBumps = new Float64Array(samples.length)
-  for (let i = 1; i < samples.length; i++) {
-    const prev = samples[i - 1], cur = samples[i]
-    if (!prev || !cur || (prev.elevated && cur.elevated)) continue
-    const mx = (prev.x + cur.x) * 0.5, mz = (prev.z + cur.z) * 0.5
-    const segCenterY = ((prev.left + prev.right) * 0.5 + prev.crown + (cur.left + cur.right) * 0.5 + cur.crown) * 0.5
-    let bump = 0
-    const gMid = ground(mx, mz)
-    if (gMid > segCenterY && !onBed?.(mx, mz, gMid)) bump = Math.max(bump, gMid - segCenterY)
-    const lx = (prev.lx + cur.lx) * 0.5, lz = (prev.lz + cur.lz) * 0.5
-    const halfL = (prev.halfL + cur.halfL) * 0.5, halfR = (prev.halfR + cur.halfR) * 0.5
-    const segLeftY = (prev.left + prev.crown + cur.left + cur.crown) * 0.5
-    const segRightY = (prev.right + prev.crown + cur.right + cur.crown) * 0.5
-    const gEdgeL = ground(mx + lx * halfL, mz + lz * halfL)
-    if (gEdgeL > segLeftY && !onBed?.(mx + lx * halfL, mz + lz * halfL, gEdgeL)) {
-      const limL = Number.isFinite(gMid) ? Math.min(gEdgeL, gMid + 1.8) : gEdgeL
-      bump = Math.max(bump, limL - segLeftY)
-    }
-    const gEdgeR = ground(mx - lx * halfR, mz - lz * halfR)
-    if (gEdgeR > segRightY && !onBed?.(mx - lx * halfR, mz - lz * halfR, gEdgeR)) {
-      const limR = Number.isFinite(gMid) ? Math.min(gEdgeR, gMid + 1.8) : gEdgeR
-      bump = Math.max(bump, limR - segRightY)
-    }
-    if (wide) {
-      const gQL = ground(mx + lx * halfL * 0.5, mz + lz * halfL * 0.5)
-      const segQL = 0.5 * (segCenterY + segLeftY)
-      if (gQL > segQL && !onBed?.(mx + lx * halfL * 0.5, mz + lz * halfL * 0.5, gQL)) {
-        const limQL = Number.isFinite(gMid) ? Math.min(gQL, gMid + 1.8) : gQL
-        bump = Math.max(bump, limQL - segQL)
-      }
-      const gQR = ground(mx - lx * halfR * 0.5, mz - lz * halfR * 0.5)
-      const segQR = 0.5 * (segCenterY + segRightY)
-      if (gQR > segQR && !onBed?.(mx - lx * halfR * 0.5, mz - lz * halfR * 0.5, gQR)) {
-        const limQR = Number.isFinite(gMid) ? Math.min(gQR, gMid + 1.8) : gQR
-        bump = Math.max(bump, limQR - segQR)
-      }
-    }
-    if (bump > 0) {
-      if (bump > midBumps[i - 1]) midBumps[i - 1] = bump
-      if (bump > midBumps[i]) midBumps[i] = bump
-    }
-  }
-  for (let i = 0; i < samples.length; i++) {
-    if (samples[i] && midBumps[i] > 0) samples[i]!.crown += midBumps[i]
-  }
   if (layout) {
     const joints: { along: number; y: number | null }[] = samples.flatMap((s) => (s && layout.keepsLand(s.x, s.z) ? { along: s.along, y: null } : []))
     let d = 0
@@ -1613,6 +1565,83 @@ function layStreet(road: TownRoad, world: (past: number, lateralM: number) => { 
     })
     const hasDeck = samples.some((s) => s !== null && s.deck !== null)
     levelStreet(samples, joints, bridgeProfile?.fillM !== undefined || hasDeck)
+  }
+  // Check the ground along each segment at quarter-points (center + edges + wide quarter-widths) AFTER levelStreet
+  // so neither intermediate Ring0 terrain triangle ridges nor levelStreet cross-slope flattening can let terrain poke
+  // through asphalt (mirrors legCrossings.ts #765). Accumulate per-vertex max bump cleanly (never += across segments),
+  // capping edge-ridge uplift to gMid + 1.8 m for ALL road classes so single-triangle bank spikes never launch roads.
+  const midBumps = new Float64Array(samples.length)
+  for (let i = 1; i < samples.length; i++) {
+    const prev = samples[i - 1], cur = samples[i]
+    if (!prev || !cur || (prev.elevated && cur.elevated)) continue
+    let bump = 0
+    let gMid05 = NaN
+    const checkQuarters = wide || Math.max(prev.halfL + prev.halfR, cur.halfL + cur.halfR) >= 5.0
+    for (const t of [0.25, 0.5, 0.75] as const) {
+      const mx = prev.x + (cur.x - prev.x) * t, mz = prev.z + (cur.z - prev.z) * t
+      const prevMidY = (prev.left + prev.right) * 0.5 + prev.crown
+      const curMidY = (cur.left + cur.right) * 0.5 + cur.crown
+      const segCenterY = prevMidY + (curMidY - prevMidY) * t
+      const gMid = ground(mx, mz)
+      if (t === 0.5) gMid05 = gMid
+      if (gMid > segCenterY && !onBed?.(mx, mz, gMid)) bump = Math.max(bump, gMid - segCenterY)
+      const rawLx = prev.lx + (cur.lx - prev.lx) * t, rawLz = prev.lz + (cur.lz - prev.lz) * t
+      const lLen = Math.hypot(rawLx, rawLz) || 1
+      const lx = rawLx / lLen, lz = rawLz / lLen
+      const halfL = prev.halfL + (cur.halfL - prev.halfL) * t, halfR = prev.halfR + (cur.halfR - prev.halfR) * t
+      const prevLeftY = prev.left + prev.crown, curLeftY = cur.left + cur.crown
+      const prevRightY = prev.right + prev.crown, curRightY = cur.right + cur.crown
+      const segLeftY = prevLeftY + (curLeftY - prevLeftY) * t
+      const segRightY = prevRightY + (curRightY - prevRightY) * t
+      const gEdgeL = ground(mx + lx * halfL, mz + lz * halfL)
+      if (gEdgeL > segLeftY && !onBed?.(mx + lx * halfL, mz + lz * halfL, gEdgeL)) {
+        const limL = Number.isFinite(gMid) ? Math.min(gEdgeL, gMid + 1.8) : gEdgeL
+        bump = Math.max(bump, limL - segLeftY)
+      }
+      const gEdgeR = ground(mx - lx * halfR, mz - lz * halfR)
+      if (gEdgeR > segRightY && !onBed?.(mx - lx * halfR, mz - lz * halfR, gEdgeR)) {
+        const limR = Number.isFinite(gMid) ? Math.min(gEdgeR, gMid + 1.8) : gEdgeR
+        bump = Math.max(bump, limR - segRightY)
+      }
+      if (checkQuarters) {
+        const gQL = ground(mx + lx * halfL * 0.5, mz + lz * halfL * 0.5)
+        const segQL = 0.5 * (segCenterY + segLeftY)
+        if (gQL > segQL && !onBed?.(mx + lx * halfL * 0.5, mz + lz * halfL * 0.5, gQL)) {
+          const limQL = Number.isFinite(gMid) ? Math.min(gQL, gMid + 1.8) : gQL
+          bump = Math.max(bump, limQL - segQL)
+        }
+        const gQR = ground(mx - lx * halfR * 0.5, mz - lz * halfR * 0.5)
+        const segQR = 0.5 * (segCenterY + segRightY)
+        if (gQR > segQR && !onBed?.(mx - lx * halfR * 0.5, mz - lz * halfR * 0.5, gQR)) {
+          const limQR = Number.isFinite(gMid) ? Math.min(gQR, gMid + 1.8) : gQR
+          bump = Math.max(bump, limQR - segQR)
+        }
+      }
+    }
+    // Check both rendered triangle centroids ((L0,R0,R1) and (L0,R1,L1)) plus the shared quad diagonal midpoint
+    // so steep opposing cross-slopes cannot sag the flat diagonal below Ring0 terrain.
+    const l0x = prev.x + prev.lx * prev.halfL, l0z = prev.z + prev.lz * prev.halfL, l0y = prev.left + prev.crown
+    const r0x = prev.x - prev.lx * prev.halfR, r0z = prev.z - prev.lz * prev.halfR, r0y = prev.right + prev.crown
+    const l1x = cur.x + cur.lx * cur.halfL, l1z = cur.z + cur.lz * cur.halfL, l1y = cur.left + cur.crown
+    const r1x = cur.x - cur.lx * cur.halfR, r1z = cur.z - cur.lz * cur.halfR, r1y = cur.right + cur.crown
+    for (const [tx, tz, ty] of [
+      [(l0x + r0x + r1x) / 3, (l0z + r0z + r1z) / 3, (l0y + r0y + r1y) / 3],
+      [(l0x + r1x + l1x) / 3, (l0z + r1z + l1z) / 3, (l0y + r1y + l1y) / 3],
+      [(l0x + r1x) * 0.5, (l0z + r1z) * 0.5, (l0y + r1y) * 0.5]
+    ] as const) {
+      const gTri = ground(tx, tz)
+      if (gTri > ty && !onBed?.(tx, tz, gTri)) {
+        const limTri = Number.isFinite(gMid05) ? Math.min(gTri, gMid05 + 1.8) : gTri
+        bump = Math.max(bump, limTri - ty)
+      }
+    }
+    if (bump > 0) {
+      if (bump > midBumps[i - 1]) midBumps[i - 1] = bump
+      if (bump > midBumps[i]) midBumps[i] = bump
+    }
+  }
+  for (let i = 0; i < samples.length; i++) {
+    if (samples[i] && samples[i]!.deck === null && midBumps[i] > 0) samples[i]!.crown += midBumps[i]
   }
   if (road.cls >= CLIFF_CLASS) dropCliffs(samples)
   const laid = { samples, bored, totalLen }
