@@ -1741,11 +1741,11 @@ export class ForestLodSystem {
       if ((usesKit && insideStationKitWater(wx, wz)) || inRiver(wx, wz, surface.nearestS, projLat, !!land && !onBank)) continue
       const inKitCity = usesKit && insideStationKitCity(surface.nearestS, wx, wz, this.surface.getStopWorldPos(), hash2D(seed * 1.73 + i * 3.07, 21.7))
       if (inKitCity && !stationKitGreenAt(wx, wz)) continue
-      const townCover = legHouses?.cover?.(wx, wz) ?? 0, garden = townCover > GARDEN_COVER, builtCover = Math.max(stationKitBuiltUpCover(wx, wz), townCover)
+      const townCover = legHouses?.cover?.(wx, wz) ?? 0, garden = townCover > GARDEN_COVER, builtCover = Math.max(usesKit ? stationKitBuiltUpCover(wx, wz) : 0, townCover)
       if (builtCover > 0 && hash2D(seed * 2.11 + i * 1.37, 9.1) < Math.min(BUILT_UP_MAX_THIN, builtCover * BUILT_UP_THIN_PER_COVER)) continue
-      const treeKeep = stationKitTreeKeep(wx, wz)
+      const treeKeep = usesKit ? stationKitTreeKeep(wx, wz) : 1
       if (treeKeep < 1 && hash2D(seed * 1.29 + i * 2.53, 13.3) >= treeKeep) continue
-      if (legHouses?.near(wx, wz, TREE_HOUSE_CLEAR_M) || nearStationKitHouse(wx, wz, TREE_HOUSE_CLEAR_M)) continue
+      if (legHouses?.near(wx, wz, TREE_HOUSE_CLEAR_M) || (usesKit && nearStationKitHouse(wx, wz, TREE_HOUSE_CLEAR_M))) continue
 
       // Unconditionally anchor against min(tri1, tri2) (and tri0 inside |lat| <= 220m)!
       // Guarantees 100% mathematically ZERO floating trees across ALL 3 rings & all 420 km!
@@ -1880,7 +1880,7 @@ export class ForestLodSystem {
       bBasis9[bIdx].push(cy * scale, 0, -syaw * scale, 0, scale, 0, syaw * scale, 0, cy * scale)
     }
     const kitTrees = stationKitTrees()
-    for (const t of kitTrees ? this.kitTreesBySlice.get(sl) ?? [] : []) {
+    for (const t of usesKit && kitTrees ? this.kitTreesBySlice.get(sl) ?? [] : []) {
       const wx = kitTrees![t], wz = kitTrees![t + 1]
       if (nearStationKitHouse(wx, wz, MAPPED_TREE_HOUSE_CLEAR_M)) continue
       const surface = this.surface.evaluateWorldSurface(wx, wz)
@@ -1890,7 +1890,7 @@ export class ForestLodSystem {
     for (const [wx, wz] of legScapeCover(sMid, -60) ? fieldRowTrees(kWX[midK], kWZ[midK], FIELD_ROW_REACH_M) : []) {
       const { nearestS, lateralM } = this.surface.evaluateWorldSurface(wx, wz)
       if (Math.floor(nearestS / TREE_SLICE_STEP_M) !== sl || Math.abs(lateralM) < FIELD_ROW_CLEAR_M || Math.abs(openFieldShare(nearestS, lateralM)) < 0.6) continue
-      if (legHouses?.near(wx, wz, TREE_HOUSE_CLEAR_M) || nearStationKitHouse(wx, wz, TREE_HOUSE_CLEAR_M)) continue
+      if (legHouses?.near(wx, wz, TREE_HOUSE_CLEAR_M) || (usesKit && nearStationKitHouse(wx, wz, TREE_HOUSE_CLEAR_M))) continue
       plant(wx, wz, 0.75 + 0.5 * hash2D(wx * 0.19, wz * 0.71), lateralM, nearestS)
     }
 

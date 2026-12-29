@@ -36,7 +36,7 @@ import { UnifiedWorldSurface } from './UnifiedWorldSurface'
 import { BEACH_M, RIVER_BARE_M, legWaterY } from './legScape'
 import { riverSpot } from './rivers'
 import { REED_NEAR_LATERAL_M, buildReedFarGeometry, extractMergedReedGeometry } from './ReedLod'
-import { insideStationKitCity, insideStationKitWater } from './stations/stationKits'
+import { STATION_KIT_LOAD_M, insideStationKitCity, insideStationKitWater, nearestStationKit, stationKitBuiltUpVersion } from './stations/stationKits'
 import { SEASON_UNIFORMS } from './SeasonUniforms'
 import { legGroundNear, legHousesVersion } from './stations/houseFootprints'
 import { trackClearanceVersion, trackGrassShare } from './trackClearance'
@@ -271,7 +271,8 @@ export class GroundCoverRing {
 
   private readonly stepCache = new Map<number, CachedCoverStep>()
   private readonly farStepCache = new Map<number, CachedCoverStep>()
-  private groundVersion = legHousesVersion() + trackClearanceVersion()
+  private groundVersion = legHousesVersion() + trackClearanceVersion() + stationKitBuiltUpVersion()
+  private routeLeg: string | null = null
   private lastRingStep = Number.NaN
   private lastFarRingStep = Number.NaN
   private activeCount = 0
@@ -521,6 +522,8 @@ export class GroundCoverRing {
     const centerS = this.resolveCenter(trainS, focusPos, camera)
     this.syncHeading(centerS)
     this.uFocusPos.value.copy(this.resolvedCenter)
+    this.groundVersion = legHousesVersion() + trackClearanceVersion() + stationKitBuiltUpVersion()
+    this.routeLeg = this.spline.portland?.leg ?? null
     this.stepCache.clear()
     this.farStepCache.clear()
     const centerStep = Math.floor(centerS / RING_STEP_M)
@@ -563,9 +566,11 @@ export class GroundCoverRing {
     this.uMarshReed.value = Math.min(1, lwNow.marsh * 1.6 + lwNow.riverForest * 0.65)
     this.uSteppeGold.value = Math.min(1, lwNow.steppe * 1.5)
 
-    const groundVersion = legHousesVersion() + trackClearanceVersion()
-    if (this.groundVersion !== groundVersion) {
+    const groundVersion = legHousesVersion() + trackClearanceVersion() + stationKitBuiltUpVersion()
+    const routeLeg = this.spline.portland?.leg ?? null
+    if (this.groundVersion !== groundVersion || this.routeLeg !== routeLeg) {
       this.groundVersion = groundVersion
+      this.routeLeg = routeLeg
       this.dropStationSteps()
     }
 
@@ -625,6 +630,8 @@ export class GroundCoverRing {
 
   /** A stop or clearing that loads after initial grass generation clears stale cached steps. */
   private dropStationSteps(): void {
+    this.groundVersion = legHousesVersion() + trackClearanceVersion() + stationKitBuiltUpVersion()
+    this.routeLeg = this.spline.portland?.leg ?? null
     this.stepCache.clear()
     this.farStepCache.clear()
     this.lastRingStep = this.lastFarRingStep = Number.NaN
@@ -641,6 +648,8 @@ export class GroundCoverRing {
     const shrubPerStep = 68
     const segIdx = getLegAtDistance(s0 + RING_STEP_M * 0.5).segIndex
     const crS = getSegmentLevelCrossingS(segIdx)
+    const route = this.spline.portland
+    const usesKit = !route || (route.leg === 'west' && nearestStationKit(s0 + RING_STEP_M * 0.5, STATION_KIT_LOAD_M)?.id === 'boston-south')
 
     // Pre-sample spline 7 times across this 12m step (37x fewer spline allocations!)
     const KNOTS = 6
@@ -742,7 +751,7 @@ export class GroundCoverRing {
       const rz = kRZ[k0] + (kRZ[k0 + 1] - kRZ[k0]) * kt
       const wx = kWX[k0] + (kWX[k0 + 1] - kWX[k0]) * kt + rx * lateral
       const wz = kWZ[k0] + (kWZ[k0 + 1] - kWZ[k0]) * kt + rz * lateral
-      if (insideStationKitWater(wx, wz) || insideStationKitCity(s, wx, wz, this.surface.getStopWorldPos())) continue
+      if (usesKit && (insideStationKitWater(wx, wz) || insideStationKitCity(s, wx, wz, this.surface.getStopWorldPos()))) continue
       if (ground?.near(wx, wz, 0.35) || trackGrassShare(wx, wz) < 1) continue
       if (r3 >= fieldGrass(openFieldShare(s, lateral), wx, wz)) continue
 
@@ -830,6 +839,8 @@ export class GroundCoverRing {
     const farCount = 192
     const segIdx = getLegAtDistance(s0 + FAR_STEP_M * 0.5).segIndex
     const crS = getSegmentLevelCrossingS(segIdx)
+    const route = this.spline.portland
+    const usesKit = !route || (route.leg === 'west' && nearestStationKit(s0 + FAR_STEP_M * 0.5, STATION_KIT_LOAD_M)?.id === 'boston-south')
 
     const KNOTS = 4
     const knotStep = FAR_STEP_M / KNOTS
@@ -915,7 +926,7 @@ export class GroundCoverRing {
       const rz = kRZ[k0] + (kRZ[k0 + 1] - kRZ[k0]) * kt
       const wx = kWX[k0] + (kWX[k0 + 1] - kWX[k0]) * kt + rx * lateral
       const wz = kWZ[k0] + (kWZ[k0 + 1] - kWZ[k0]) * kt + rz * lateral
-      if (insideStationKitWater(wx, wz) || insideStationKitCity(s, wx, wz, this.surface.getStopWorldPos())) continue
+      if (usesKit && (insideStationKitWater(wx, wz) || insideStationKitCity(s, wx, wz, this.surface.getStopWorldPos()))) continue
       if (ground?.near(wx, wz, 0.35) || trackGrassShare(wx, wz) < 1) continue
       if (r3 >= fieldGrass(openFieldShare(s, lateral), wx, wz)) continue
 
