@@ -244,6 +244,7 @@ export interface SignPlacementContext {
   sampleLocal(s: number): SplineSample
   track2LateralM(s: number): number
   skip(s: number, smp: SplineSample): boolean
+  nearLevelCrossing?(s: number): boolean
 }
 
 function makeMesh(geom: THREE.BufferGeometry, mat: THREE.Material, max: number, name: string): THREE.InstancedMesh {
@@ -340,7 +341,7 @@ export class TracksideSigns {
       const segNeed = isPowerBoard ? 16 : site.label.length * 7
       if (nPost >= MAX_POSTS || nPlate + 4 > MAX_PLATES || nSeg + segNeed > MAX_SEGMENTS) break
       const smp = ctx.sampleLocal(site.s)
-      if (ctx.skip(site.s, smp)) continue
+      if (ctx.skip(site.s, smp) || (!isPowerBoard && ctx.nearLevelCrossing?.(site.s))) continue
       const look =
         site.kind === 'power-off'
           ? POWER_OFF_LOOK
@@ -438,7 +439,7 @@ export class TracksideSigns {
     for (const site of microDetailSitesInRange(minS, maxS)) {
       if (nPost >= MAX_POSTS || nPlate + 3 > MAX_PLATES || nSeg + 5 > MAX_SEGMENTS) break
       const smp = ctx.sampleLocal(site.s)
-      if (ctx.skip(site.s, smp)) continue
+      if (ctx.skip(site.s, smp) || ctx.nearLevelCrossing?.(site.s)) continue
 
       if (site.kind === 'hectometre') {
         if (!this.setBaseFrame(site.s, smp, site.track, BOLLARD_LAT_M, ctx.track2LateralM(site.s))) continue
