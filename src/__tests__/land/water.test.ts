@@ -7,6 +7,7 @@ import { WorldSpline } from '../../world/WorldSpline'
 import { loadScapes } from '../../world/legScape'
 import { riverSpot } from '../../world/rivers'
 import { takeKitWater } from '../../world/water/kitWater'
+import { NEAR_SHORE_FADE_END, NEAR_SHORE_FADE_START, nearShoreShareValue } from '../../world/water/ShoreMap'
 import { WATER_LOOKS, measuredLineWaterKind, openWaterGeometry } from '../../world/water/waterMaterial'
 
 const INN_S = 227_800
@@ -118,5 +119,38 @@ describe('water and its shores', () => {
     expect(maxX).toBeCloseTo(5400, 1)
     expect(minStepNearOrigin).toBeLessThan(12)
     geom.dispose()
+  })
+
+  it('fades the near shore map radially without square corners or rim clamping', () => {
+    const span = 1536
+    const innerR = span * NEAR_SHORE_FADE_START
+    const midR = span * (NEAR_SHORE_FADE_START + NEAR_SHORE_FADE_END) * 0.5
+    const outerR = span * NEAR_SHORE_FADE_END
+
+    expect(NEAR_SHORE_FADE_END).toBeLessThan(0.5)
+    expect(nearShoreShareValue(0, 0, span)).toBe(1)
+    expect(nearShoreShareValue(innerR, 0, span)).toBe(1)
+    expect(nearShoreShareValue(0, innerR, span)).toBe(1)
+
+    // Radially symmetric: axis and diagonal points at the same radius agree exactly.
+    const diag = midR / Math.SQRT2
+    expect(nearShoreShareValue(midR, 0, span)).toBeCloseTo(0.5, 6)
+    expect(nearShoreShareValue(0, midR, span)).toBeCloseTo(0.5, 6)
+    expect(nearShoreShareValue(diag, diag, span)).toBeCloseTo(0.5, 6)
+
+    // Strictly monotonic smooth transition (no step jump) across the feather band.
+    const steps = 20
+    let prev = 1
+    for (let i = 1; i <= steps; i++) {
+      const r = innerR + ((outerR - innerR) * i) / steps
+      const val = nearShoreShareValue(r, 0, span)
+      expect(val).toBeLessThanOrEqual(prev)
+      expect(prev - val).toBeLessThan(0.12)
+      prev = val
+    }
+
+    // Fully faded to 0 before the texture border, including along the diagonal.
+    expect(nearShoreShareValue(outerR, 0, span)).toBe(0)
+    expect(nearShoreShareValue(outerR / Math.SQRT2, outerR / Math.SQRT2, span)).toBe(0)
   })
 })
