@@ -27,6 +27,8 @@ const STARTER_AFTER_STOP_M = 330
 const STATION_BLOCK_CLEAR_M = 2400
 /** Lateral clearance from the outer rail of each track to the mast. */
 const MAST_LAT_M = 3.1
+/** Extra clearance for signal concrete footing (±0.22 m) and relay cabinet overhang (+0.48 m) beyond sleeper ends. */
+export const SIGNAL_FOOTING_CLEAR_M = 2.40
 const MAX_PER_FAMILY = 48
 const MAX_PLACED_SIGNALS = 128
 /** Supports up to 2 lit lamps per signal (e.g. UK/FR double-amber or CH/DE/CN/OSJD/JP green+amber). */
@@ -450,7 +452,7 @@ export class TracksideSignals {
       const n = this.bodyCounts[famIdx]
       if (n >= MAX_PER_FAMILY) continue
       const dir = site.track === 1 ? 1 : -1
-      const lat = clearOfTracks(site.s, site.track === 1 ? -MAST_LAT_M : ctx.track2LateralM(site.s) + MAST_LAT_M)
+      const lat = clearOfTracks(site.s, site.track === 1 ? -MAST_LAT_M : ctx.track2LateralM(site.s) + MAST_LAT_M, SIGNAL_FOOTING_CLEAR_M)
       if (lat === null) continue
       fwd.set(smp.tangent.x * dir, 0, smp.tangent.z * dir).normalize()
       side.set(smp.flatRight.x, 0, smp.flatRight.z).multiplyScalar(lat < 0 ? -1 : 1)

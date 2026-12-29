@@ -896,26 +896,27 @@ export function buildMountainTunnelSegment(
       portal.scale.set(1.62, 1.14, 1.0)
       g.add(portal)
       // Close the punched Ring 0 portal opening beside the ballast bed (same guard as city-cover portals)
-      // plus flared masonry portal wing walls sealing the Ring 0 vertical cut beside the tracks (3.15 m clear of both track centers).
-      const apron = new THREE.Mesh(makeWorldTiledBox(19.0, 0.4, PORTAL_APRON_M), mats.stoneMat)
-      apron.position.copy(portalCenter).addScaledVector(up, -0.64).addScaledVector(tmpFwd, PORTAL_APRON_M / 2 - 1.5)
+      // plus flared masonry portal wing walls sealing the Ring 0 vertical cut beside the tracks (3.05 m clear of both track centers).
+      const apronLen = PORTAL_APRON_M + 1.0
+      const apron = new THREE.Mesh(makeWorldTiledBox(19.6, 0.4, apronLen), mats.stoneMat)
+      apron.position.copy(portalCenter).addScaledVector(up, -0.64).addScaledVector(tmpFwd, apronLen / 2 - 2.5)
       apron.quaternion.setFromRotationMatrix(basis)
       g.add(apron)
       const wingLen = PORTAL_APRON_M
-      const wingDepth = 3.95
+      const wingDepth = 4.6
       for (const side of [-1, 1]) {
         const shape = new THREE.Shape()
-        shape.moveTo(-1.5, -1.6)
+        shape.moveTo(-3.5, -1.6)
         shape.lineTo(wingLen - 1.5, -1.6)
         shape.lineTo(wingLen - 1.5, 1.6)
-        shape.lineTo(-1.5, 10.6)
+        shape.lineTo(-3.5, 11.2)
         shape.closePath()
         const wingGeo = new THREE.ExtrudeGeometry(shape, { depth: wingDepth, bevelEnabled: false })
         // Shape lies in XY (X = forward along portal +Z, Y = height +Y); rotate so depth spans local X and shape-X spans local Z.
         wingGeo.rotateY(-Math.PI / 2)
-        // Keep the inner track-facing edge at |x| = 5.25 m (0.15 m inside the Ring 0 vertex at |lat| = 7.5 on the Track 2 side)
-        // so the cut slope stays completely behind the masonry face on both sides.
-        wingGeo.translate(side > 0 ? 5.25 + wingDepth : -5.25, 0, 0)
+        // Tuck the rear edge into the rock cut (-3.5 m) and keep inner track-facing edge at |x| = 5.15 m
+        // so no sky gap opens between the sloped Ring 0 cut and the masonry wing face on either side.
+        wingGeo.translate(side > 0 ? 5.15 + wingDepth : -5.15, 0, 0)
         const wing = new THREE.Mesh(wingGeo, mats.stoneMat)
         wing.position.copy(portalCenter)
         wing.quaternion.setFromRotationMatrix(basis)

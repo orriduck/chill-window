@@ -467,11 +467,15 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
     for (const d of REFLECT_STEPS_M) {
       const q = xz.add(r.xz.mul(d)).toVar()
       const farLand = shoreFar(q, float(1))
-      const landBed = d < 480
-        ? mix(farLand.bed, shoreNear(q, float(Math.min(3, Math.log2(d / 12 + 1)))).bed, nearShoreShare(q)).toVar()
-        : farLand.bed.toVar()
+      const nearLand = d < 480 ? shoreNear(q, float(Math.min(3, Math.log2(d / 12 + 1)))) : null
+      const nearW = nearLand ? nearShoreShare(q) : float(0)
+      const landBed = nearLand ? mix(farLand.bed, nearLand.bed, nearW).toVar() : farLand.bed.toVar()
+      const landCover = nearLand ? mix(farLand.cover, nearLand.cover, nearW).toVar() : farLand.cover.toVar()
+      // Open water (cover -> 1) never acts as a solid terrain bank blocking sky reflections,
+      // preventing coarse outer-ring terrain boundaries beneath water from creating sharp splits.
+      const isDryBank = float(1).sub(smoothstep(0.35, 0.85, landCover)).toVar()
       const top = landBed.add(smoothstep(0.6, 5, landBed.sub(here.y)).mul(BANK_COVER_M)).toVar(), soft = float(d).mul(sigma.mul(0.35).add(0.032)).add(0.45).toVar()
-      const hit = smoothstep(soft.negate(), soft, top.sub(here.y.add(r.y.mul(d)))).toVar()
+      const hit = smoothstep(soft.negate(), soft, top.sub(here.y.add(r.y.mul(d)))).mul(isDryBank).toVar()
       bankFar.assign(mix(bankFar, float(1 - Math.exp(-d / 2200)), hit.mul(float(1).sub(hidden))))
       hidden.assign(hidden.max(hit))
     }
