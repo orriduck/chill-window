@@ -2,12 +2,15 @@ import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import {
   Fn,
+  If,
   abs,
   attribute,
   cameraPosition,
   cameraViewMatrix,
   color,
   cos,
+  dFdx,
+  dFdy,
   float,
   fwidth,
   int,
@@ -25,7 +28,7 @@ import {
   vec2,
   vec3
 } from 'three/tsl'
-import { tslFbm3, tslFbm3Pair, tslRidgedFbm2, tslTriplanarFbm } from '../core/tslNoise'
+import { tslFbm3, tslFbm3Grad, tslFbm3Pair, tslRidgedFbm2, tslTriplanarFbm } from '../core/tslNoise'
 import { ShoreDressing } from './water/ShoreDressing'
 import { ShoreMap, landMask } from './water/ShoreMap'
 import { shoreGround, uShoreSand } from './water/shoreGround'
@@ -619,6 +622,10 @@ export class WorldStreamer {
     forestLodMs: 0,
     groundCoverMs: 0,
     chunkRebuildMs: 0,
+    lineTracksMs: 0,
+    shoreDressingMs: 0,
+    stationSurroundingsMs: 0,
+    cragPackMs: 0,
     miscMs: 0
   }
 
@@ -1314,21 +1321,31 @@ export class WorldStreamer {
       ).toVar()
       const perturbedView = transformNormalByViewMatrix(perturbedWorld, cameraViewMatrix).normalize().toVar()
       // Low-frequency relief survives distance: a macro height-noise slope plus the aerial scans' normals.
+      // Compute screen-space gradients outside the branch so WGSL/GLSL stays in uniform control flow,
+      // then skip all 6 tslFbm3Grad fetches when near (< 48m) or far (>= 1200m) weight is zero.
       const farReliefFade = float(1.0).sub(smoothstep(float(450.0), float(1200.0), camDist)).toVar()
+      const macroTiltW = midFar.mul(farReliefFade).toVar()
       const macroP = worldXZ().mul(MACRO_RELIEF_FREQ).toVar()
-      const macroH0 = tslFbm3(macroP).toVar()
-      const macroHx = tslFbm3(macroP.add(vec2(MACRO_RELIEF_STEP_M * MACRO_RELIEF_FREQ, 0.0)))
-      const macroHz = tslFbm3(macroP.add(vec2(0.0, MACRO_RELIEF_STEP_M * MACRO_RELIEF_FREQ)))
-      const mesoP = worldXZ().mul(MACRO_RELIEF_FREQ * 3.7).add(vec2(41.0, 13.0)).toVar()
-      const mesoH0 = tslFbm3(mesoP).toVar()
-      const mesoHx = tslFbm3(mesoP.add(vec2(MACRO_RELIEF_STEP_M * MACRO_RELIEF_FREQ * 3.7, 0.0)))
-      const mesoHz = tslFbm3(mesoP.add(vec2(0.0, MACRO_RELIEF_STEP_M * MACRO_RELIEF_FREQ * 3.7)))
-      const macroTilt = vec3(macroH0.sub(macroHx), float(0.0), macroH0.sub(macroHz))
-        .mul(MACRO_RELIEF_GAIN)
-        .add(vec3(mesoH0.sub(mesoHx), float(0.0), mesoH0.sub(mesoHz)).mul(MACRO_RELIEF_GAIN * 0.35))
-        .mul(midFar)
-        .mul(farReliefFade)
-        .toVar()
+      const macroGx = dFdx(macroP).toVar()
+      const macroGy = dFdy(macroP).toVar()
+      const macroTilt = vec3(0.0, 0.0, 0.0).toVar()
+      If(macroTiltW.greaterThan(float(0.002)), () => {
+        const macroH0 = tslFbm3Grad(macroP, macroGx, macroGy).toVar()
+        const macroHx = tslFbm3Grad(macroP.add(vec2(MACRO_RELIEF_STEP_M * MACRO_RELIEF_FREQ, 0.0)), macroGx, macroGy)
+        const macroHz = tslFbm3Grad(macroP.add(vec2(0.0, MACRO_RELIEF_STEP_M * MACRO_RELIEF_FREQ)), macroGx, macroGy)
+        const mesoP = worldXZ().mul(MACRO_RELIEF_FREQ * 3.7).add(vec2(41.0, 13.0)).toVar()
+        const mesoGx = macroGx.mul(3.7).toVar()
+        const mesoGy = macroGy.mul(3.7).toVar()
+        const mesoH0 = tslFbm3Grad(mesoP, mesoGx, mesoGy).toVar()
+        const mesoHx = tslFbm3Grad(mesoP.add(vec2(MACRO_RELIEF_STEP_M * MACRO_RELIEF_FREQ * 3.7, 0.0)), mesoGx, mesoGy)
+        const mesoHz = tslFbm3Grad(mesoP.add(vec2(0.0, MACRO_RELIEF_STEP_M * MACRO_RELIEF_FREQ * 3.7)), mesoGx, mesoGy)
+        macroTilt.assign(
+          vec3(macroH0.sub(macroHx), float(0.0), macroH0.sub(macroHz))
+            .mul(MACRO_RELIEF_GAIN)
+            .add(vec3(mesoH0.sub(mesoHx), float(0.0), mesoH0.sub(mesoHz)).mul(MACRO_RELIEF_GAIN * 0.35))
+            .mul(macroTiltW)
+        )
+      })
       const farWorld = normalWorld.add(macroTilt).normalize().toVar()
       if (meadowScan && meadowWide) {
         const grassN = mix(meadowScan.normalTS, meadowWide.normalTS, wideMix)
@@ -1868,11 +1885,19 @@ export class WorldStreamer {
       }
     }
 
+    const tUpdateStart = performance.now()
+    this.lastTimings.lineTracksMs = 0
+    this.lastTimings.shoreDressingMs = 0
+    this.lastTimings.stationSurroundingsMs = 0
+    this.lastTimings.cragPackMs = 0
+    this.lastTimings.miscMs = 0
     // Live train carriage position & direction for dusk/night/rain/tunnel golden window light spill onto viaduct parapet & rails!
     const trainSmp = this.spline.sampleLocal(trainS)
     this.uElevDatumM.value = (atmosphereInfo.trackElevationM ?? 0) - trainSmp.pos.y
     this.updateRegionKits(trainS)
+    const tSurr0 = performance.now()
     this.updateStationSurroundings(trainS, elapsed, atmosphereInfo.cameraPos ?? null, atmosphereInfo.speedMs ?? 0, atmosphereInfo.camera)
+    this.lastTimings.stationSurroundingsMs = performance.now() - tSurr0
     this.uTrainCenter.value.copy(trainSmp.pos)
     this.uTrainForward.value.set(trainSmp.tangent.x, 0, trainSmp.tangent.z).normalize()
     const aheadBridgeSmp = this.spline.sampleLocal(trainS + 90)
@@ -1943,13 +1968,17 @@ export class WorldStreamer {
     this.lastTimings.forestLodMs = t2 - t1
     this.lastTimings.groundCoverMs = t3 - t2
     this.lastTimings.chunkRebuildMs = 0
+    const tLine0 = performance.now()
     this.lineTracks.step(LINE_TRACK_MS)
+    this.lastTimings.lineTracksMs = performance.now() - tLine0
     if (this.tracksideRange && this.trackside && this.fencedVersion !== trackClearanceVersion() + roadClearanceVersion()) this.rebuildTrackside()
 
     // Never over the lower land that is still in view.
     const waterY = Math.min(evaluateSurveyLift(trainS), evaluateSurveyLift(trainS - WATER_VIEW_M), evaluateSurveyLift(trainS + WATER_VIEW_M))
     this.shoreFocus.copy(atmosphereInfo.focusPos)
+    const tShore0 = performance.now()
     if (!this.spline.bostonDeparture) this.shoreDressing.update(trainS, `${this.spline.getAnchorS()}:${this.spline.getRebaseVersion()}`, this.spline.originOffset)
+    this.lastTimings.shoreDressingMs = performance.now() - tShore0
     const snapWaterX = Math.round(atmosphereInfo.focusPos.x / 16) * 16
     const snapWaterZ = Math.round(atmosphereInfo.focusPos.z / 16) * 16
     this.waterMesh.position.set(snapWaterX, waterY, snapWaterZ)
@@ -2144,9 +2173,24 @@ export class WorldStreamer {
         atmosphereInfo.camera.position.distanceToSquared(this.lastCragCamPos) > 9.0 ||
         this.tmpCragCamDir.dot(this.lastCragCamDir) < 0.9985
       ) {
+        const tCrag0 = performance.now()
         this.packVisibleCrags(atmosphereInfo.camera)
+        this.lastTimings.cragPackMs = performance.now() - tCrag0
       }
     }
+    this.lastTimings.miscMs = Math.max(
+      0,
+      performance.now() -
+        tUpdateStart -
+        this.lastTimings.concentricTerrainMs -
+        this.lastTimings.forestLodMs -
+        this.lastTimings.groundCoverMs -
+        this.lastTimings.chunkRebuildMs -
+        this.lastTimings.lineTracksMs -
+        this.lastTimings.shoreDressingMs -
+        this.lastTimings.stationSurroundingsMs -
+        this.lastTimings.cragPackMs
+    )
   }
 
   private updateSettlementVisibility(chunk: StreamedChunk, dChunk: number, camera?: THREE.Camera): void {

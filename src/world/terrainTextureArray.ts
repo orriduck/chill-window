@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, float, int, smoothstep, texture, vec3 } from 'three/tsl'
+import { float, int, smoothstep, texture, vec3 } from 'three/tsl'
 import type { PbrMaterialLibrary } from '../core/pbrLibrary'
 import type { GroundPbrLibrary, GroundSurfaceNodes } from '../core/groundPbr'
 import type { getProceduralTextureLibrary } from '../core/proceduralPbr'
@@ -306,22 +306,17 @@ export function groundSurfaceArrayNodes(
   xz: any
 ): GroundSurfaceNodes {
   const layerNode = int(layer)
+  const h = buildHexTileCoords(xz.div(tileM))
 
-  const albedo = Fn(() => {
-    const h = buildHexTileCoords(xz.div(tileM))
-    const a1 = texture(albedoArray, h.uv1).depth(layerNode).grad(h.gx, h.gy).rgb.toVar()
-    const a2 = texture(albedoArray, h.uv2).depth(layerNode).grad(h.gx, h.gy).rgb.toVar()
-    const a3 = texture(albedoArray, h.uv3).depth(layerNode).grad(h.gx, h.gy).rgb.toVar()
-    return a1.mul(h.w1).add(a2.mul(h.w2)).add(a3.mul(h.w3))
-  })()
+  const a1 = texture(albedoArray, h.uv1).depth(layerNode).grad(h.gx, h.gy).rgb.toVar()
+  const a2 = texture(albedoArray, h.uv2).depth(layerNode).grad(h.gx, h.gy).rgb.toVar()
+  const a3 = texture(albedoArray, h.uv3).depth(layerNode).grad(h.gx, h.gy).rgb.toVar()
+  const albedo = a1.mul(h.w1).add(a2.mul(h.w2)).add(a3.mul(h.w3)).toVar()
 
-  const nrCombined = Fn(() => {
-    const h = buildHexTileCoords(xz.div(tileM))
-    const n1 = texture(normalRoughArray, h.uv1).depth(layerNode).grad(h.gx, h.gy).toVar()
-    const n2 = texture(normalRoughArray, h.uv2).depth(layerNode).grad(h.gx, h.gy).toVar()
-    const n3 = texture(normalRoughArray, h.uv3).depth(layerNode).grad(h.gx, h.gy).toVar()
-    return n1.mul(h.w1).add(n2.mul(h.w2)).add(n3.mul(h.w3))
-  })()
+  const n1 = texture(normalRoughArray, h.uv1).depth(layerNode).grad(h.gx, h.gy).toVar()
+  const n2 = texture(normalRoughArray, h.uv2).depth(layerNode).grad(h.gx, h.gy).toVar()
+  const n3 = texture(normalRoughArray, h.uv3).depth(layerNode).grad(h.gx, h.gy).toVar()
+  const nrCombined = n1.mul(h.w1).add(n2.mul(h.w2)).add(n3.mul(h.w3)).toVar()
 
   // Rows are stored top-down (flipY = false), so the OpenGL green axis points along -v.
   const nUnpacked = nrCombined.rgb.mul(2.0).sub(1.0).mul(vec3(1.0, -1.0, 1.0))

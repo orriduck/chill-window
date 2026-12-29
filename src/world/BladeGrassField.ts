@@ -81,8 +81,9 @@ const CITY_SHOULDER_M = 1.3
 const BLADE_HEIGHT_M = 0.36
 const HEIGHT_WINDOW_BELOW_M = 14
 const HEIGHT_WINDOW_ABOVE_M = 16
-const ROWS_PER_SLICE = 8
-const MASK_ROWS_PER_SLICE = 128
+const ADVANCE_BUDGET_MS = 2.0
+const GRID_CHUNK_ROWS = 1
+const MASK_CHUNK_ROWS = 16
 const SHIFT_WAIT_MAX_FRAMES = 90
 const CENTER_SNAP_M = 48
 /** Nominal visible blade count at 100% mask cover (forward-biased 240m reach with blind-spot trim; <= baseline total). */
@@ -407,7 +408,7 @@ export class BladeGrassField {
   private bakedSnow = 0
   private bakedKits = 0
   private recenters = 0
-  private readonly timing = { rowMs: 0, rows: 0, maskMs: 0, refreshMs: 0 }
+  private readonly timing = { rowMs: 0, rows: 0, maskMs: 0, refreshMs: 0, lastAdvanceMs: 0 }
   private lastBake = { coverShare: 0, minY: 0, maxY: 0, refY: 0, centerX: 0, centerZ: 0 }
   private readonly tileScratch: THREE.Mesh[] = []
 
@@ -711,6 +712,7 @@ export class BladeGrassField {
       msPerRow: Math.round((this.timing.rowMs / Math.max(1, this.timing.rows)) * 100) / 100,
       maskMs: Math.round(this.timing.maskMs * 10) / 10,
       refreshMs: Math.round(this.timing.refreshMs * 10) / 10,
+      lastAdvanceMs: Math.round(this.timing.lastAdvanceMs * 100) / 100,
       bake: this.lastBake,
       camera: this.ctx.camera.position.toArray().map((v) => Math.round(v)),
       lost: this.lost,
@@ -817,27 +819,45 @@ export class BladeGrassField {
   }
 
   private advanceJob(job: FieldJob): void {
+    const tStart = performance.now()
     if (job.phase === 'grid') {
-      const t0 = performance.now()
       const r0 = job.row
-      this.sampleRows(job, ROWS_PER_SLICE)
-      this.timing.rowMs += performance.now() - t0
+      while (job.phase === 'grid') {
+        this.sampleRows(job, GRID_CHUNK_ROWS)
+        if (performance.now() - tStart >= ADVANCE_BUDGET_MS) break
+      }
+      const elapsed = performance.now() - tStart
+      this.timing.rowMs += elapsed
       this.timing.rows += job.row - r0
+      this.timing.lastAdvanceMs = elapsed
       return
     }
     if (job.phase === 'mask') {
       // Protect the old textures only until coverage settles. Grid and
       // scratch image work can continue up to the actual canvas write.
-      if (job.maskRow + MASK_ROWS_PER_SLICE >= MASK_RES &&
-          (this.buffers[this.active].admission?.elapsed.value ?? 1) < 1) return
-      const t0 = performance.now()
-      const done = this.paintMask(job, MASK_ROWS_PER_SLICE)
-      this.timing.maskMs = Math.max(this.timing.maskMs, performance.now() - t0)
-      if (!done) return
+      const admissionActive = (this.buffers[this.active].admission?.elapsed.value ?? 1) < 1
+      let done = false
+      while (job.phase === 'mask') {
+        if (admissionActive && job.maskRow + MASK_CHUNK_ROWS >= MASK_RES) {
+          this.timing.lastAdvanceMs = performance.now() - tStart
+          return
+        }
+        done = this.paintMask(job, MASK_CHUNK_ROWS)
+        if (done || performance.now() - tStart >= ADVANCE_BUDGET_MS) break
+      }
+      const maskElapsed = performance.now() - tStart
+      this.timing.maskMs = Math.max(this.timing.maskMs, maskElapsed)
+      if (!done) {
+        this.timing.lastAdvanceMs = maskElapsed
+        return
+      }
       const t1 = performance.now()
       this.startRefresh(job)
       this.timing.refreshMs = performance.now() - t1
+      this.timing.lastAdvanceMs = performance.now() - tStart
+      return
     }
+    this.timing.lastAdvanceMs = 0
   }
 
   private startRefresh(job: FieldJob): void {

@@ -123,6 +123,13 @@ export function tslFbm3(p: any): any {
   return texture(getSharedTslNoiseTexture(), p.mul(INV_NOISE_PERIOD)).g
 }
 
+/** Explicit-gradient 3-octave fBM fetch safe inside non-uniform WGSL control flow (`If`). */
+export function tslFbm3Grad(p: any, gx: any, gy: any): any {
+  return texture(getSharedTslNoiseTexture(), p.mul(INV_NOISE_PERIOD))
+    .grad(gx.mul(INV_NOISE_PERIOD), gy.mul(INV_NOISE_PERIOD))
+    .g
+}
+
 /** Returns two independent 3-octave fBM channels (g, a) from ONE texture fetch for fast domain warping. */
 export function tslFbm3Pair(p: any): any {
   const s = texture(getSharedTslNoiseTexture(), p.mul(INV_NOISE_PERIOD))
