@@ -16,6 +16,7 @@ import {
 } from 'three/tsl'
 import { WIRE_FADE_END_M, WIRE_FADE_START_M, WIRE_MIN_SCREEN_PX, WIRE_PHYSICAL_HALF_WIDTH_M, createCatenaryWireMaterial, wirePxScale } from './catenaryWire'
 import { DOUBLE_TRACK_CENTER_LAT_M, DOUBLE_TRACK_SPACING_M, getLegAtDistance, sceneryFloor } from '../GlobalRailNetwork'
+import { roadBlocksFence } from '../roadClearance'
 import { trackGrassShare } from '../trackClearance'
 import { clearOfTracks, mastLegsClear, onStationKitViaduct, underYardGantry } from '../stations/stationKits'
 import { onGreatBridge } from '../regions/LegStructures'
@@ -501,10 +502,14 @@ export class RailwayContinuitySystem {
         if (gy < 0.35 || smp.pos.y - gy > EMBANKMENT_GUARDRAIL_MIN_DROP_M) {
           continue
         }
-        const cx = smp.pos.x + smp.flatRight.x * lat
-        const cz = smp.pos.z + smp.flatRight.z * lat
         const cy0 = gy - FENCE_EMBED_M
         const cy1 = gy + FENCE_HEIGHT_M
+        // Skip trackside fence segments that cut across drawn road pavement at fence height.
+        if (roadBlocksFence(wx, wz, cy0, cy1)) {
+          continue
+        }
+        const cx = smp.pos.x + smp.flatRight.x * lat
+        const cz = smp.pos.z + smp.flatRight.z * lat
 
         if (s - ps === FENCE_STEP_M) {
           const nx = -smp.flatRight.x * side

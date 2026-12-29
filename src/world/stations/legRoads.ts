@@ -1,6 +1,7 @@
 import type { WorldSurfaceSample } from '../UnifiedWorldSurface'
 import type { Leg } from '../boston/portland/track'
 import type { Crossing } from '../crossings'
+import type { RoadClearanceSegment } from '../roadClearance'
 import { RING0_MAX_LATERAL_M, RING1_GRID_STEP_M } from '../UnifiedWorldSurface'
 import { EDGE_CONCRETE_CODE, EDGE_RIB_CODE, EDGE_STONE_CODE, STREET_WALL_COLOUR, ROAD_HALF_WIDTH_M, ROAD_MARK_CODE, SURF_PLAIN, orientTri, pushVert, rgb, roadLiftM, upTri, type Acc } from './StationKitGeometry'
 import type { HighwayFurnitureCollector, HighwayFurnitureSample } from './highwayFurniture'
@@ -2531,6 +2532,40 @@ export function roadRings(road: TownRoad, from: number, to: number, reachM: numb
     const p = world(...a), q = world(...b), n = Math.hypot(q.x - p.x, q.z - p.z) || 1
     const x = ((q.z - p.z) / n) * road.halfM, z = (-(q.x - p.x) / n) * road.halfM
     out.push([p.x + x, p.z + z, q.x + x, q.z + z, q.x - x, q.z - z, p.x - x, p.z - z])
+  }
+  return out
+}
+
+/**
+ * Extracts drawn paved road centerline segments near the railway corridor so trackside fences
+ * can skip road pavement without clipping elevated viaducts overhead.
+ */
+export function extractRoadFenceSegments(
+  roads: readonly TownRoad[],
+  from: number,
+  world: (past: number, lateralM: number) => { x: number; z: number },
+  ground: (x: number, z: number) => number,
+  layout: RoadTileLayout,
+  maxLateralM = 28
+): RoadClearanceSegment[] {
+  const out: RoadClearanceSegment[] = []
+  for (const road of roads) {
+    if (road.from < from || road.halfM < 1.5 || road.cls === 8 || layout.isDeadEndService(road)) continue
+    const bp = layout.bridges.get(road)
+    let along = 0
+    for (let i = 1; i < road.points.length; i++) {
+      const a = road.points[i - 1], b = road.points[i]
+      const p = world(a[0], a[1]), q = world(b[0], b[1])
+      const segLen = Math.hypot(q.x - p.x, q.z - p.z)
+      if (Math.min(Math.abs(a[1]), Math.abs(b[1])) <= maxLateralM && segLen > 1e-3) {
+        const yA = bp ? evalBridgeProfile(bp, along) : ground(p.x, p.z)
+        const yB = bp ? evalBridgeProfile(bp, along + segLen) : ground(q.x, q.z)
+        if (yA !== null && yB !== null && Number.isFinite(yA) && Number.isFinite(yB)) {
+          out.push({ ax: p.x, az: p.z, bx: q.x, bz: q.z, yA, yB, halfM: road.halfM })
+        }
+      }
+      along += segLen
+    }
   }
   return out
 }

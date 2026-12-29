@@ -11,7 +11,8 @@ import { riverSpot, riversOfLine, type River } from '../rivers'
 import { riverGeometry } from '../water/riverMesh'
 import { waterGeometry, waterMesh } from '../water/waterMaterial'
 import { LINE_BRIDGE_ABUTMENT_M, type CrossingPlace } from './legCrossings'
-import { bedOfLine, buildTownRoad, buildTownRoadJunctions, decodeRoads, giveWayToCrossings, onRails, PORTAL_NEAR_M, prepareRoadTileLayout, roadGround, roadRings, roadsBetween, type RoadData, type RoadTileLayout, type TownRoad, type TownRoads } from './legRoads'
+import { bedOfLine, buildTownRoad, buildTownRoadJunctions, decodeRoads, extractRoadFenceSegments, giveWayToCrossings, onRails, PORTAL_NEAR_M, prepareRoadTileLayout, roadGround, roadRings, roadsBetween, type RoadData, type RoadTileLayout, type TownRoad, type TownRoads } from './legRoads'
+import { clearRoadClearancePrefix, setRoadClearance } from '../roadClearance'
 import { HighwayFurnitureCollector } from './highwayFurniture'
 import { EuropeHighwayFurniture, SignAtlas } from './europeHighwayFurniture'
 import type { GradeSample } from './highwayGrade'
@@ -627,6 +628,8 @@ interface TownTile {
 
 /** The real houses beside a measured open line, in the facade material of the station kits. */
 export class LegTowns {
+  private static nextClearanceId = 0
+  private readonly roadClearancePrefix = `leg-towns-${LegTowns.nextClearanceId++}:`
   readonly group = new THREE.Group()
   private readonly tiles = new Map<number, TownTile>()
   private readonly pendingTiles = new Map<number, TownTile>()
@@ -918,10 +921,12 @@ export class LegTowns {
   private clear(): void {
     for (const [k, t] of this.tiles) this.drop(k, t)
     for (const k of [...this.pendingTiles.keys()]) this.dropPending(k)
+    clearRoadClearancePrefix(this.roadClearancePrefix)
   }
 
   private drop(k: number, t: TownTile): void {
     if (t.water) setLegTreeWater(t.midS, t.water, false)
+    setRoadClearance(`${this.roadClearancePrefix}${k}`, null)
     t.lots?.dispose()
     t.homes?.dispose()
     for (const m of t.group.children) {
@@ -1214,6 +1219,10 @@ export class LegTowns {
       if (i % ROADS_PER_CLOCK_CHECK === 0) yield
       if (road.from >= from) buildTownRoad(streets, road, world, ground, anchor, Math.max(dryM, lakeY(baseS + road.from)), river, layout, onBed, furniture, this.roads.portals)
     }
+    setRoadClearance(
+      `${this.roadClearancePrefix}${k}`,
+      extractRoadFenceSegments(tileRoads, from, world, ground, layout)
+    )
     yield
     buildTownRoadJunctions(streets, roadsBetween(this.roads, from - 40, from + TILE_M + 40), from, from + TILE_M, world, offBed, anchor, Math.max(dryM, lakeY(baseS + from)), river, layout)
     const stream = (position: number[], index: number[], flow: number[]) => this.add(tile, waterMesh(waterGeometry(position, index, flow), this.line?.alpine ? 'river' : 'creek', `LegStream_${k}`))

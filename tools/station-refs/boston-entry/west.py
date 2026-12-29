@@ -310,8 +310,23 @@ for d in range(3150, 3860, 10):
     beam(d, a, b, .66, .54, .10, CEMENT)
 
 # Concrete bents under the existing elevated structure. The MassDOT cross
-# section gives four columns. Fit each pair outside every mapped rail envelope.
-protected = sh.union_all([axis, *[ways[i][1] for i in yard if i in ways]])
+# section gives four columns. Fit each pair outside every mapped rail envelope,
+# including both tracks of the diverging north (Downeaster/Allston) leg.
+north_rail = []
+if (folder/'north.json').exists():
+    north_rail = np.asarray(json.loads((folder/'north.json').read_text()))
+north_lines = []
+if len(north_rail) > 1:
+    north_axis = LineString(north_rail)
+    north_lines.append(north_axis)
+    north_t2 = []
+    for k in range(len(north_rail)):
+        a = north_rail[max(0, k-1)]
+        b = north_rail[min(len(north_rail)-1, k+1)]
+        n_side = normal(b-a)
+        north_t2.append(north_rail[k] - n_side*4.2)
+    north_lines.append(LineString(north_t2))
+protected = sh.union_all([axis, *north_lines, *[ways[i][1] for i in yard if i in ways]])
 for ids in [(8650520, 1328696701, 26404831), (8650886, 931394069)]:
     deck = sh.line_merge(sh.union_all([ways[i][1] for i in ids]))
     assert deck.geom_type == 'LineString'
