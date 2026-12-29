@@ -248,7 +248,9 @@ export async function buildUsUrbanInstancedMeshes(
       mesh.name = `${namePrefix}_${archId}_${part}`
       mesh.userData.sharedGeo = true
       mesh.userData.isUsUrbanKit = true
-      mesh.castShadow = part !== 'glass'
+      // Only primary building walls cast directional shadows into CSM cascades;
+      // glazing and thin mullions/fire-escapes/trim (`detail`) are sub-pixel shadow noise.
+      mesh.castShadow = part === 'wallMain'
       mesh.receiveShadow = true
       mesh.matrixAutoUpdate = false
       for (let i = 0; i < n; i++) {

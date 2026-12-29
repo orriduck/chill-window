@@ -316,7 +316,18 @@ function loadLandmarkTemplate(url: string, textures?: LegLandmark['textures']): 
       const bindJobs: Promise<void>[] = []
       gltf.scene.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {
-          obj.castShadow = true
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material]
+          const skipShadow = mats.some((m) => {
+            const key = (m.name || '').toLowerCase().replace(/\.\d+$/, '')
+            return (
+              m.transparent ||
+              key.includes('glass') ||
+              key.includes('window_glow') ||
+              key.includes('lamp_glow') ||
+              key.includes('emissive')
+            )
+          })
+          obj.castShadow = !skipShadow
           obj.receiveShadow = true
           if (textures) {
             const mats = Array.isArray(obj.material) ? obj.material : [obj.material]

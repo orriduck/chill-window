@@ -261,7 +261,11 @@ export async function buildEuHouses(houses: readonly (EuHouseSlot & EuHousePaint
     g.setAttribute('roofTint', new THREE.InstancedBufferAttribute(roof, 3))
     g.setAttribute('woodTint', new THREE.InstancedBufferAttribute(wood, 3))
     mesh.name = `${name}_${id}`
-    mesh.castShadow = mesh.receiveShadow = true
+    // Hedges, fences, and loose window frames on walls are sub-pixel shadow noise;
+    // primary house bodies and outline shells cast crisp architectural shadows.
+    const isMinorDetail = id.startsWith('yard-') || id.startsWith('loose-')
+    mesh.castShadow = !isMinorDetail
+    mesh.receiveShadow = true
     mesh.matrixAutoUpdate = false
     mesh.computeBoundingSphere()
     return mesh
