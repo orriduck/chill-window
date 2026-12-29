@@ -649,13 +649,15 @@ export class ConcentricTerrainSystem {
         if (kind === 'ring1') {
           const absLat = Math.abs(lateralArr[vIdx])
           if (absLat < RING0_MAX_LATERAL_M) {
-            const latMask = 1.0 - smoothstep(RING0_MAX_LATERAL_M - 48.0, RING0_MAX_LATERAL_M - 4.0, absLat)
             const ns = nearestSArr[vIdx]
             const [stripMin, stripMax] = this.surface.stripRange(ns)
-            const sInMask =
-              smoothstep(stripMin + 8.0, stripMin + 56.0, ns) *
-              (1.0 - smoothstep(stripMax - 56.0, stripMax - 8.0, ns))
-            renderedY -= latMask * sInMask * RING1_INNER_RECESS_M
+            if (stripMax > stripMin) {
+              const latMask = 1.0 - smoothstep(RING0_MAX_LATERAL_M - 48.0, RING0_MAX_LATERAL_M - 4.0, absLat)
+              const sInMask =
+                smoothstep(stripMin + 8.0, stripMin + 56.0, ns) *
+                (1.0 - smoothstep(stripMax - 56.0, stripMax - 8.0, ns))
+              renderedY -= latMask * sInMask * RING1_INNER_RECESS_M
+            }
           }
           if (isOuterX || isOuterZ) {
             renderedY -= 16.0
