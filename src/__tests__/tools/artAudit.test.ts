@@ -58,6 +58,7 @@ describe('offline passenger review coverage', () => {
     captures.captures[0].issues = ['eye-pose-missing']
     const report = summarize(f.plan, captures, [], f.root)
     expect(report.gaps[0].reasons).toContain('eye-proof-reimport-required')
+    expect(report.gaps[0].reasons).not.toContain('eye-pose-missing')
     expect(report.metrics.captured).toBe(1)
   })
 

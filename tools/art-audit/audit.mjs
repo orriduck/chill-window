@@ -218,8 +218,10 @@ export function summarize(plan, captures, reviews, imagesRoot, corrections = [])
   const samples = new Map(plan.samples.map(s => [s.id, s])), evidence = new Map(), gaps = [], badReviews = [], inspected = new Map(), findings = [], declared = new Map()
   for (const c of captures.captures) {
     const legacyEye = { seatLabel: c.seat, fov: c.fov, eyeAboveRail: c.eyeAboveRail }
-    const eyeIssues = eyePoseProblems(c.eyeProof ?? legacyEye)
-    if (!c.eyeProof && (eyeIssues.length || c.issues.some(i => i.startsWith('eye-')))) eyeIssues.push('eye-proof-reimport-required')
+    let eyeIssues = eyePoseProblems(c.eyeProof ?? legacyEye)
+    // A stripped legacy ledger cannot establish which original eye input failed.
+    // Ask for raw reimport instead of repeating its reference-height pose verdict.
+    if (!c.eyeProof && (eyeIssues.length || c.issues.some(i => i.startsWith('eye-')))) eyeIssues = ['eye-proof-reimport-required']
     const issues = unique([...c.issues.filter(i => !i.startsWith('eye-')), ...eyeIssues, ...townStateProblems(c.sceneTownStates, c.sceneTownContext).map(i => `scene-${i}`), ...(c.sceneReady === true ? [] : ['scene-proof-missing-or-unready']), ...readinessProblems(c.readiness ?? {})])
     try { if (digest(readFileSync(imagePath(imagesRoot, c.file))) !== c.imageSha256) issues.push('image-changed') } catch { issues.push('image-missing-or-unsafe') }
     if (captures.invalidations.some(i => i.sampleId === c.sampleId && i.side === c.side && (!i.imageSha256 || i.imageSha256 === c.imageSha256))) issues.push('invalidated-retake')
