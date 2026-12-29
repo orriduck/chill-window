@@ -132,8 +132,8 @@ def build_livingston_avenue_bridge(out_path: Path):
     add_octa_prism(bm_stone, xm, 0.0, -22.0, -2.2, 7.4, 7.4, segs=12)
     add_octa_prism(bm_stone, xm, 0.0, -2.2, -1.75, 7.9, 7.9, segs=12)
     add_octa_prism(bm_steel, xm, 0.0, -2.2, -1.25, 5.8, 5.8, segs=12)
-    # Timber fender pier stretching along river current (X axis) at waterline (-10.5 m below rail)
-    box(bm_deck, xm - 34.0, xm + 34.0, -14.0, -8.5, -5.2, 5.2)
+    # Grounded pivot pier fender collar (plunging to -22 m riverbed instead of a 68 m floating cross-beam)
+    add_octa_prism(bm_deck, xm, 0.0, -22.0, -8.5, 9.2, 9.2, segs=12)
 
     for pz in (-140.0, -94.0, -48.0, 48.0, 94.0, 140.0):
         abut = abs(pz) >= 138.0
