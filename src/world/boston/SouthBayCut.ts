@@ -113,7 +113,7 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
           const t = (u * da + z * dl) / (u * u + z * z)
           if (!(t >= 0 && t <= 1)) continue
           const side = (da - t * u) * w[j + 4] + (dl - t * z) * w[j + 5]
-          if (side < -2 || side > 1.6) continue
+          if (side < -2.15 || side > 1.6) continue
           const foot = w[j - 4] + t * (w[j + 2] - w[j - 4])
           result[i + 2] = Math.min(result[i + 2], foot - 0.12)
         }
