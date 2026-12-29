@@ -137,3 +137,112 @@ describe('far hills ring against the real terrain edge', () => {
     sys.dispose()
   })
 })
+
+describe('horizon cache invalidation across origin shifts, rebases, and jumps', () => {
+  const sources = { texture: () => null, isRegionReady: () => false }
+  const makeStub = () => {
+    const originOffset = new THREE.Vector3(0, 0, 0)
+    let rebaseVersion = 1
+    let frameVersion = 1
+    const pos = new THREE.Vector3()
+    const tangent = new THREE.Vector3(0, 0, 1)
+    const flatRight = new THREE.Vector3(1, 0, 0)
+    const spline = {
+      originOffset,
+      sampleLocal: (s: number) => ({ pos: pos.set(0, 0, s), tangent, flatRight }),
+      getRebaseVersion: () => rebaseVersion,
+      getFrameVersion: () => frameVersion
+    }
+    return {
+      spline,
+      setRebase: (r: number, f: number) => {
+        rebaseVersion = r
+        frameVersion = f
+      }
+    }
+  }
+
+  it('rescans and snaps when originOffset jumps while local cameraPos stays identical (dt > 0)', () => {
+    const stub = makeStub()
+    // Alpine wall near world origin (0, 0); flat plain beyond 5 km.
+    const surface = {
+      sampleTerrainHeight: (wx: number, wz: number) => (Math.hypot(wx, wz) < 5_000 ? 900 : 0)
+    }
+    const sys = new HorizonBandSystem(stub.spline, surface, sources, atmosphere())
+    const cam = new THREE.Vector3(0, 5, 0)
+
+    sys.update(0, cam, 1 / 60)
+    const alpine = sys.ridgeForTest()
+    expect(Math.max(...alpine.edge)).toBeGreaterThan(500)
+    expect(alpine.relief).toBeGreaterThan(500)
+
+    // Cross-continent jump: origin moves 10 km/10 km, local cameraPos stays (0, 5, 0), dt > 0.
+    stub.spline.originOffset.set(10_000, 0, 10_000)
+    sys.update(0, cam, 1 / 60)
+    const plain = sys.ridgeForTest()
+    expect(Math.max(...plain.edge)).toBe(0)
+    expect(plain.relief).toBeLessThan(alpine.relief)
+    sys.dispose()
+  })
+
+  it('rescans and snaps when rebaseVersion or frameVersion increments even with identical coords (dt > 0)', () => {
+    const stub = makeStub()
+    let terrainH = 900
+    const surface = { sampleTerrainHeight: () => terrainH }
+    const sys = new HorizonBandSystem(stub.spline, surface, sources, atmosphere())
+    const cam = new THREE.Vector3(0, 5, 0)
+
+    sys.update(0, cam, 1 / 60)
+    const before = sys.ridgeForTest()
+    expect(Math.max(...before.edge)).toBeGreaterThan(500)
+
+    // Switch terrain & bump rebaseVersion/frameVersion while keeping local cameraPos, originOffset, and trainS identical.
+    terrainH = 0
+    stub.setRebase(2, 2)
+    sys.update(0, cam, 1 / 60)
+    const after = sys.ridgeForTest()
+    expect(Math.max(...after.edge)).toBe(0)
+    expect(after.relief).toBeLessThan(before.relief)
+    sys.dispose()
+  })
+
+  it('rescans and snaps when trainS jumps across regions even with identical local cameraPos and origin (dt > 0)', () => {
+    const stub = makeStub()
+    let terrainH = 900
+    const surface = { sampleTerrainHeight: () => terrainH }
+    const sys = new HorizonBandSystem(stub.spline, surface, sources, atmosphere())
+    const cam = new THREE.Vector3(0, 5, 0)
+
+    sys.update(0, cam, 1 / 60)
+    expect(Math.max(...sys.ridgeForTest().edge)).toBeGreaterThan(500)
+
+    terrainH = 0
+    sys.update(50_000, cam, 1 / 60)
+    expect(Math.max(...sys.ridgeForTest().edge)).toBe(0)
+    sys.dispose()
+  })
+
+  it('does not rescan on a pure floating-origin shift where world camera position is unchanged', () => {
+    const stub = makeStub()
+    let samples = 0
+    const surface = {
+      sampleTerrainHeight: () => {
+        samples++
+        return 0
+      }
+    }
+    const sys = new HorizonBandSystem(stub.spline, surface, sources, atmosphere())
+    const cam = new THREE.Vector3(500, 5, 0)
+
+    sys.update(0, cam, 1 / 60)
+    const afterFirst = samples
+    expect(afterFirst).toBeGreaterThan(0)
+
+    // Pure floating-origin shift: originOffset +500, local cam -500 -> identical world position (500, 5, 0).
+    stub.spline.originOffset.set(500, 0, 0)
+    cam.set(0, 5, 0)
+    sys.update(0, cam, 1 / 60)
+    expect(samples).toBe(afterFirst)
+    sys.dispose()
+  })
+})
