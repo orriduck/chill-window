@@ -305,3 +305,80 @@ it('keeps Allston viaduct piers clear of all four diverging west and north fork 
     }
   }
 })
+
+it('keeps Pike corridor fences capped with flush footings and mitered motorway wall/slab seams', () => {
+  const pointInQuad = (px: number, pz: number, b: number[]) => {
+    const [, x, z, u, v, , , width, , ex, ez, eu, ev] = b
+    const scale = width / (2 * Math.hypot(u - x, v - z))
+    const nx = (z - v) * scale, nz = (u - x) * scale
+    const ax = (ex ?? x + nx) - x, az = (ez ?? z + nz) - z
+    const bx = (eu ?? u + nx) - u, bz = (ev ?? v + nz) - v
+    const poly = [[x - ax, z - az], [x + ax, z + az], [u + bx, v + bz], [u - bx, v - bz]]
+    let inside = false
+    for (let i = 0, j = 3; i < 4; j = i++) {
+      const [xi, zi] = poly[i], [xj, zj] = poly[j]
+      if (((zi > pz) !== (zj > pz)) && (px < (xj - xi) * (pz - zi) / (zj - zi) + xi)) inside = !inside
+    }
+    return inside
+  }
+
+  for (const { pack } of tiles) {
+    if (!pack.startsWith('r2-pike-')) continue
+    const plan = JSON.parse(readFileSync('src/world/boston/portland/stationPlans/' + pack + '.json', 'utf8')) as { colours: string[]; beams: number[][] }
+    const { colours, beams } = plan
+    const asphalt = colours.indexOf('#47494a')
+    const cement = colours.indexOf('#a09e97')
+    const girder = colours.indexOf('#414342')
+
+    const slabs = beams
+      .map((b, i) => ({ b, i }))
+      .filter(({ b }) => b[0] === asphalt && b.length === 13 && b[7] > 10000)
+
+    // 1. Same-width adjacent motorway slabs and their dividing walls meet without wedge gaps.
+    for (let a = 0; a < slabs.length; a++) {
+      for (let b = a + 1; b < slabs.length; b++) {
+        const A = slabs[a], B = slabs[b]
+        if (A.b[7] !== B.b[7] || Math.abs(A.b[5] - B.b[5]) >= 100) continue
+        for (const endA of [0, 1]) {
+          for (const endB of [0, 1]) {
+            const cxA = endA ? A.b[3] : A.b[1], czA = endA ? A.b[4] : A.b[2]
+            const cxB = endB ? B.b[3] : B.b[1], czB = endB ? B.b[4] : B.b[2]
+            if (Math.hypot(cxA - cxB, czA - czB) >= 50) continue
+            const exA = endA ? A.b[11] : A.b[9], ezA = endA ? A.b[12] : A.b[10]
+            const exB = endB ? B.b[11] : B.b[9], ezB = endB ? B.b[12] : B.b[10]
+            const half = A.b[7] / 2
+            const dot = ((exA - cxA) * (exB - cxB) + (ezA - czA) * (ezB - czB)) / (half * half)
+            if (dot <= 0.5) continue
+            expect(Math.hypot(exA - exB, ezA - ezB), `${pack} slab ${A.i}<->${B.i} outer corner gap`).toBeLessThanOrEqual(5)
+            for (const offset of [1, 3]) {
+              const wa = beams[A.i + offset], wb = beams[B.i + offset]
+              if (wa?.[0] !== cement || wb?.[0] !== cement) continue
+              const wxA = endA ? wa[3] : wa[1], wzA = endA ? wa[4] : wa[2]
+              const wxB = endB ? wb[3] : wb[1], wzB = endB ? wb[4] : wb[2]
+              expect(Math.hypot(wxA - wxB, wzA - wzB), `${pack} wall ${A.i + offset}<->${B.i + offset} gap`).toBeLessThanOrEqual(5)
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Every fence rail terminates at a post, and no post footing sinks into a surface asphalt slab.
+    const posts = beams.filter(b => b[0] === girder && b[7] === 75 && b[8] >= 1000 && b[8] <= 2000)
+    const rails = beams.filter(b => b[0] === girder && b[7] === 60 && b[8] === 75)
+    for (const r of rails) {
+      const hasEnd = posts.some(p => Math.hypot((p[1] + p[3]) / 2 - r[3], (p[2] + p[4]) / 2 - r[4]) < 120)
+      expect(hasEnd, `${pack} overhanging rail ending at ${r[3]},${r[4]}`).toBe(true)
+    }
+    const surfaceSlabs = slabs.map(({ b }) => b).filter(b => b[5] + b[8] / 2 < 160)
+    for (const p of posts) {
+      const cx = (p[1] + p[3]) / 2, cz = (p[2] + p[4]) / 2
+      const bottom = p[5] - p[8] / 2
+      for (const s of surfaceSlabs) {
+        if (pointInQuad(cx, cz, s)) {
+          const slabTop = s[5] + s[8] / 2
+          expect(bottom, `${pack} post at ${cx},${cz} sunk below slab top`).toBeGreaterThanOrEqual(slabTop)
+        }
+      }
+    }
+  }
+})
