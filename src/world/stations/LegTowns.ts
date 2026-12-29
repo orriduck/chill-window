@@ -43,8 +43,19 @@ const STRAY_WITHIN_M = 600
 const STRAY_M = 50
 /** A house does not stand on ground that falls more than this share of its length. */
 const MAX_FALL = 0.45
-/** Houses stand in a slope: up to `share` of the height goes into the hill, the foundation shows at most `footM`, and up to `floorsM` of more floors show below. */
-const SLOPE = { share: 0.4, footM: 3, floorsM: 9 }
+/** Maximum total terrain drop across a house footprint before skipping the site (preserves the previous 3 m foot + 9 m floors cap). */
+export const MAX_SLOPE_PLINTH_M = 12
+
+/**
+ * Computes the ground-floor window datum (`top`) and extra height (`floors`) for a building on
+ * sloped terrain spanning `[base, top]`. Keeping `top` at the uphill ground stops slopes, snow
+ * banks, and approach roads from cutting across ground-floor windows while the solid foundation
+ * skirt extends down to `base - foot` so the downhill side never floats.
+ */
+export function computeHouseSlopeFit(base: number, top: number): { top: number; floors: number } | null {
+  if (top - base > MAX_SLOPE_PLINTH_M) return null
+  return { top, floors: 0 }
+}
 const FOOT_M = 1.6
 const FAR_FOOT_M = 5
 /** Farther out the drawn land is a coarse grid, which can lie well under the corner of a house on a slope. */
@@ -963,17 +974,20 @@ export class LegTowns {
     let base = own.height!, top = base, floors = 0
     const near = Math.abs(own.lateralM) < CORNERS_WITHIN_M
     if (near) {
-      for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      for (const [a, b] of [
+        [1, 1], [1, -1], [-1, 1], [-1, -1],
+        [1, 0], [-1, 0], [0, 1], [0, -1]
+      ]) {
         const du = (a * h.lengthM) / 2, dv = (b * h.widthM) / 2
         const y = this.surface.evaluateWorldSurface(x + ux * du - uz * dv, z + uz * du + ux * dv).height!
         base = Math.min(base, y)
         top = Math.max(top, y)
       }
       if (base < waterY || top - base > MAX_FALL * h.lengthM) return null
-      const sunk = Math.max(base, top - SLOPE.share * h.heightM)
-      top = Math.min(sunk, base + SLOPE.footM)
-      floors = sunk - top
-      if (floors > SLOPE.floorsM) return null
+      const fit = computeHouseSlopeFit(base, top)
+      if (!fit) return null
+      top = fit.top
+      floors = fit.floors
     }
     return { x, z, ux, uz, base, top, floors, foot: Math.abs(own.lateralM) < FINE_LAND_M ? FOOT_M : FAR_FOOT_M }
   }
