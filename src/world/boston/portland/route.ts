@@ -207,12 +207,17 @@ export class PortlandRoute {
     return blocked.reduce((free, [from, to]) => Math.min(free, Math.max(0, from - 6 - along, along - to - 6) / 6), 1)
   }
 
-  stationFence(s: number, side: -1 | 1): boolean {
-    if (this.works(SOUTH_S - s).crossing(SOUTH_S - s) || this.bridge(s)) return false
+  crossingBreaksFence(s: number): boolean {
     const d = SOUTH_S - s
+    if (this.works(d).crossing(d) > 0) return true
     if (this.onCoast(d) || (this.alignment === 'north' && d < rail.toe)) {
-      if (portlandCrossingBreaksFence(this.onCoast(d) ? 'coast' : 'north', s - SOUTH_S + LEAD_M)) return false
+      return portlandCrossingBreaksFence(this.onCoast(d) ? 'coast' : 'north', s - SOUTH_S + LEAD_M)
     }
+    return false
+  }
+
+  stationFence(s: number, side: -1 | 1): boolean {
+    if (this.crossingBreaksFence(s) || this.bridge(s)) return false
     if (this.alignment === 'west' && SOUTH_S - s < CITY_WALLS_M) return false
     const site = this.siteAt(s), blocked = site && stationStrips[site.pack!]?.fence[side]
     if (!blocked) return false

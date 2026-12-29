@@ -252,10 +252,19 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
       }
       face(d.inner, s > 0)
       face(d.outer, s < 0)
-      if (plan.high && !plan.hall && !access) for (const h of [0.55, 1.05]) {
-        const p = fromRail(a, d.outer - s * 0.12), q = fromRail(b, d.outer - s * 0.12)
-        m.bar('paint', [p[0], y + h, p[1]], [q[0], y + h, q[1]], 0.05, IRON)
+      if (plan.high && !plan.hall && !access) {
+        const railL = d.outer - s * 0.12
+        const post = fromRail(a, railL)
+        m.bar('paint', [post[0], y, post[1]], [post[0], y + 1.075, post[1]], 0.05, IRON)
+        for (const h of [0.55, 1.05]) {
+          const p = fromRail(a, railL), q = fromRail(b, railL)
+          m.bar('paint', [p[0], y + h, p[1]], [q[0], y + h, q[1]], 0.05, IRON)
+        }
       }
+    }
+    if (plan.high && !plan.hall && !access) {
+      const end = fromRail(d.to, d.outer - s * 0.12)
+      m.bar('paint', [end[0], y, end[1]], [end[0], y + 1.075, end[1]], 0.05, IRON)
     }
     for (const [along, flip] of [[d.from, s > 0], [d.to, s < 0]] as const) {
       const p = fromRail(along, d.inner), q = fromRail(along, d.outer)
@@ -325,10 +334,14 @@ export function* stationSteps(name: string, plan: StationPlan, rail: readonly Ra
           const br: Point = [b[0] + u[1] * w, b[1] - u[0] * w]
           const ar: Point = [a[0] + u[1] * w, a[1] - u[0] * w]
           const gAL = gAt(al[0], al[1]), gBL = gAt(bl[0], bl[1]), gBR = gAt(br[0], br[1]), gAR = gAt(ar[0], ar[1])
-          if (Math.max(ya - gAL, yb - gBL) > 0.4) m.wall('stone', al, bl, Math.min(gAL, gBL) - 1.2, Math.max(ya, yb), '#8b867d')
-          if (Math.max(ya - gAR, yb - gBR) > 0.4) m.wall('stone', br, ar, Math.min(gBR, gAR) - 1.2, Math.max(ya, yb), '#8b867d')
-          if ((k === 0 || !ok[k - 1]) && ya - Math.min(gAL, gAR) > 0.4) m.wall('stone', ar, al, Math.min(gAL, gAR) - 1.2, ya, '#8b867d')
-          if ((k === parts - 1 || !ok[k + 1]) && yb - Math.min(gBL, gBR) > 0.4) m.wall('stone', bl, br, Math.min(gBL, gBR) - 1.2, yb, '#8b867d')
+          const skirtEdge = (p: Point, q: Point, g0: number, g1: number, topY: number, drop: number) => {
+            if (drop > 0.4) m.wall('stone', p, q, Math.min(g0, g1) - 1.2, topY, '#8b867d')
+            else if (drop > 0.02) m.wall('paint', p, q, Math.min(g0, g1) - 0.15, topY, hex ?? '#8b867d')
+          }
+          skirtEdge(al, bl, gAL, gBL, Math.max(ya, yb), Math.max(ya - gAL, yb - gBL))
+          skirtEdge(br, ar, gBR, gAR, Math.max(ya, yb), Math.max(ya - gAR, yb - gBR))
+          if (k === 0 || !ok[k - 1]) skirtEdge(ar, al, gAL, gAR, ya, ya - Math.min(gAL, gAR))
+          if (k === parts - 1 || !ok[k + 1]) skirtEdge(bl, br, gBL, gBR, yb, yb - Math.min(gBL, gBR))
         }
       }
     }

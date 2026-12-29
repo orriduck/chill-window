@@ -473,7 +473,7 @@ export class WorldStreamer {
     sampleGroundY: (smp: SplineSample, lat: number) => this.unifiedSurface.evaluateCorridorPoint(smp, lat).height,
     nearLevelCrossing: (s: number) => {
       const crS = getSegmentLevelCrossingS(getLegAtDistance(s).segIndex)
-      return (crS !== null && Math.abs(s - crS) < 26) || crossingBreaksFence(s) || Boolean(this.spline.portland?.bridge(s))
+      return (crS !== null && Math.abs(s - crS) < 26) || crossingBreaksFence(s) || Boolean(this.spline.portland?.crossingBreaksFence(s) || this.spline.portland?.bridge(s))
     },
     insideCity: (s: number, wx: number, wz: number) =>
       Boolean(insideStationKitCity(s, wx, wz, this.unifiedSurface.getStopWorldPos()) || stationKitCorridorCover(wx, wz)),
