@@ -685,7 +685,14 @@ export class WorldStreamer {
       roughness: 0.86,
       metalness: 0.05
     })
-    const stoneUv = vec2(positionWorld.x.add(positionWorld.z).mul(0.16), positionWorld.y.mul(0.18))
+    // Box-projected world-space stone UVs prevent stretching on flat aprons (normal.y) and diagonal walls (x + z ≈ const).
+    const stoneNAbs = abs(normalWorld)
+    const stoneIsTop = stoneNAbs.y.greaterThan(stoneNAbs.x.max(stoneNAbs.z))
+    const stoneIsXFace = stoneNAbs.x.greaterThan(stoneNAbs.z)
+    const stoneUv = stoneIsTop.select(
+      vec2(positionWorld.x.mul(0.16), positionWorld.z.mul(0.16)),
+      vec2(stoneIsXFace.select(positionWorld.z, positionWorld.x).mul(0.16), positionWorld.y.mul(0.18))
+    )
     const stoneGrain = tslTriplanarFbm(positionWorld, normalWorld, 0.22)
     const stoneBase = stoneAlbedoMap
       ? texture(stoneAlbedoMap, stoneUv).rgb.mul(mix(float(0.84), float(1.14), stoneGrain))
