@@ -360,6 +360,45 @@ function groundUnderLines(placer, lines) {
   } }
 }
 
+/**
+ * Signed `[along, left]` against the nearest track across all lines sharing one kit (e.g. Boston South's Providence
+ * and Portland departures), so flat surface streets are cut from every line's ballast rather than only the primary spline.
+ */
+function trackAcrossLines(placer, lines, reachM = 48) {
+  const cells = new Map(), key = (i, j) => `${i},${j}`
+  for (const line of lines) for (let i = 1; i < line.length; i++) {
+    const p = line[i - 1], q = line[i]
+    const dx = q.x - p.x, dz = q.z - p.z, len = Math.hypot(dx, dz)
+    if (len < 1e-4) continue
+    const seg = { p, dx, dz, lenSq: dx * dx + dz * dz, ux: dx / len, uz: dz / len, dd: q.d - p.d }
+    const x0 = Math.floor((Math.min(p.x, q.x) - reachM) / reachM), x1 = Math.floor((Math.max(p.x, q.x) + reachM) / reachM)
+    const z0 = Math.floor((Math.min(p.z, q.z) - reachM) / reachM), z1 = Math.floor((Math.max(p.z, q.z) + reachM) / reachM)
+    for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) {
+      const k = key(cx, cz)
+      if (!cells.has(k)) cells.set(k, [])
+      cells.get(k).push(seg)
+    }
+  }
+  return {
+    ...placer,
+    track(x, z) {
+      let best = placer.track(x, z)
+      let bestAbs = Math.abs(best[1])
+      for (const s of cells.get(key(Math.floor(x / reachM), Math.floor(z / reachM))) ?? []) {
+        const f = Math.min(1, Math.max(0, ((x - s.p.x) * s.dx + (z - s.p.z) * s.dz) / s.lenSq))
+        const rx = x - s.p.x - s.dx * f, rz = z - s.p.z - s.dz * f
+        const dist = Math.hypot(rx, rz)
+        if (dist < bestAbs && dist < reachM) {
+          const left = rx * s.uz - rz * s.ux
+          best = [s.p.d + s.dd * f, left]
+          bestAbs = Math.abs(left)
+        }
+      }
+      return best
+    }
+  }
+}
+
 /** Houses that keep off every line; a kit is built once and serves them all. */
 export function housesClearOf(rows, lines) {
   const near = nearLine(lines, 12)
@@ -556,8 +595,9 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
     drain(geomMod.buildRoads(kit, placer, ex, streets, reachM, { roadGraph: approach.roadGraph, omitCorridorRoads: true }))
     addBeijingFronts(approach.input, placements, placer, geomMod, ringA, streets)
   }
+  const roadPlacer = lines ? trackAcrossLines(placer, Object.values(lines)) : placer
   drain(
-    geomMod.buildRoads(approach?.remainder ?? kit, placer, below, streets, reachM, {
+    geomMod.buildRoads(approach?.remainder ?? kit, roadPlacer, below, streets, reachM, {
       roadGraph: compiledRoadGraph,
       surveyedCutting: beside ? along => kitsMod.hasTrackside(beside, along) : undefined,
       rampSides,
