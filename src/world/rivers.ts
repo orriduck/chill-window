@@ -155,7 +155,9 @@ export function shoreNoise(x: number, z: number): number {
 
 /** Height of the land with the river let in. `level` is the height of the water at the spot. */
 export function cutRiverBed(y: number, spot: RiverSpot, level: number, lateralM: number, x: number, z: number): number {
-  const { halfM, alpine } = spot.river, share = riverBedShare(lateralM, spot.river) * (spot.gorge ? 1 : ease((Math.abs(lateralM) - RIVER_CLEAR_M + 4) / 6))
+  // Ease the track-side embankment over at least 16 m (or 2:1 run for deep cuts) so bridge ends never carve a vertical cliff in the snow.
+  const runM = Math.max(16, Math.abs(y - level) * 2.0)
+  const { halfM, alpine } = spot.river, share = riverBedShare(lateralM, spot.river) * (spot.gorge ? 1 : ease((Math.abs(lateralM) - RIVER_CLEAR_M + 4) / runM))
   if (share <= 0) return y
   const out = spot.out + shoreNoise(x, z) * Math.min(spot.river.surveyedBanks ? 0.4 : 3.2, halfM * 0.3)
   let cut: number
