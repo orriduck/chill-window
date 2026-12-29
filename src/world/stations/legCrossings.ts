@@ -454,18 +454,55 @@ function layCrossing(c: ProfiledCrossing, line: readonly Sample[], at: CrossingP
       if ((i === 0 || i === rows.length - 1) && r.own < 0.05) return false
       return true
     }
+    // Per-run minimum feasible grade between pinned endpoints so approaches whose pinned deck end
+    // and pinned ground endpoint exceed overMaxGrade ease evenly instead of dumping into a 1-row cliff.
+    const runGrade: number[] = rows.map(() => overMaxGrade)
+    let rStart = 0
+    while (rStart < rows.length) {
+      if (!canAdjust(rStart)) { rStart++; continue }
+      let rEnd = rStart
+      while (rEnd + 1 < rows.length && canAdjust(rEnd + 1)) rEnd++
+      const pinL = rStart > 0 && rows[rStart - 1] ? rStart - 1 : -1
+      const pinR = rEnd + 1 < rows.length && rows[rEnd + 1] ? rEnd + 1 : -1
+      let req = overMaxGrade
+      const need = (yHi: number, yLo: number, dAlong: number) => {
+        if (dAlong > 1e-4 && yHi > yLo) req = Math.max(req, (yHi - yLo) / dAlong)
+      }
+      if (pinL >= 0 && pinR >= 0) {
+        const a = rows[pinL]!, b = rows[pinR]!
+        const span = Math.abs(b.along - a.along)
+        need(Math.max(a.left, b.left), Math.min(a.left, b.left), span)
+        need(Math.max(a.right, b.right), Math.min(a.right, b.right), span)
+      }
+      // Also account for elevated bridge-deck points (own >= 0.5) inside the run that exceed the
+      // outer pinned ground endpoint (e.g. Cambridge St crossing 15 cresting past the rail bed before descending).
+      for (let i = rStart; i <= rEnd; i++) {
+        const r = rows[i]!
+        if (r.own < 0.5) continue
+        if (pinL >= 0 && rows[pinL]!.own < 0.05) {
+          const a = rows[pinL]!, d = Math.abs(r.along - a.along)
+          need(r.left, a.left, d); need(r.right, a.right, d)
+        }
+        if (pinR >= 0 && rows[pinR]!.own < 0.05) {
+          const b = rows[pinR]!, d = Math.abs(b.along - r.along)
+          need(r.left, b.left, d); need(r.right, b.right, d)
+        }
+      }
+      for (let i = rStart; i <= rEnd; i++) runGrade[i] = req
+      rStart = rEnd + 1
+    }
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 1; i < rows.length; i++) {
         const prev = rows[i - 1], cur = rows[i]
         if (!prev || !cur || !canAdjust(i)) continue
-        const maxDrop = Math.abs(cur.along - prev.along) * overMaxGrade
+        const maxDrop = Math.abs(cur.along - prev.along) * runGrade[i]
         if (prev.left - cur.left > maxDrop) cur.left = prev.left - maxDrop
         if (prev.right - cur.right > maxDrop) cur.right = prev.right - maxDrop
       }
       for (let i = rows.length - 2; i >= 0; i--) {
         const cur = rows[i], next = rows[i + 1]
         if (!cur || !next || !canAdjust(i)) continue
-        const maxDrop = Math.abs(next.along - cur.along) * overMaxGrade
+        const maxDrop = Math.abs(next.along - cur.along) * runGrade[i]
         if (next.left - cur.left > maxDrop) cur.left = next.left - maxDrop
         if (next.right - cur.right > maxDrop) cur.right = next.right - maxDrop
       }
@@ -473,7 +510,7 @@ function layCrossing(c: ProfiledCrossing, line: readonly Sample[], at: CrossingP
       const nextR = rows.map((r) => r?.right ?? 0)
       for (let i = 1; i + 1 < rows.length; i++) {
         const prev = rows[i - 1], cur = rows[i], next = rows[i + 1]
-        if (!prev || !cur || !next || !canAdjust(i) || cur.own >= 1) continue
+        if (!prev || !cur || !next || !canAdjust(i) || cur.own >= 1 || runGrade[i] > overMaxGrade) continue
         const dPrev = Math.abs(cur.along - prev.along), dNext = Math.abs(next.along - cur.along)
         const span = dPrev + dNext
         if (span <= 1e-4) continue
@@ -483,7 +520,7 @@ function layCrossing(c: ProfiledCrossing, line: readonly Sample[], at: CrossingP
         if (interpR > cur.right) nextR[i] = 0.5 * cur.right + 0.5 * interpR
       }
       for (let i = 1; i + 1 < rows.length; i++) {
-        if (rows[i] && canAdjust(i) && rows[i]!.own < 1) {
+        if (rows[i] && canAdjust(i) && rows[i]!.own < 1 && runGrade[i] <= overMaxGrade) {
           rows[i]!.left = nextL[i]
           rows[i]!.right = nextR[i]
         }
