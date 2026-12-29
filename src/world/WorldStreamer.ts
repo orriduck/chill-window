@@ -505,6 +505,9 @@ export class WorldStreamer {
   // Pre-allocated dynamic pooled corridor meshes (ZERO runtime BufferGeometry allocations/leaks!)
   private readonly arms: ForkArm[] = []
   private readonly armsGroup = new THREE.Group()
+  private armForkS: number | null = null
+  private armKitTerrainVersion = -1
+  private armPortlandCrossingsVersion = -1
   private lastRibbonEndS = Infinity
   private liveRibbonEndS = Infinity
   private readonly pooledTerrainMesh: THREE.Mesh
@@ -1886,8 +1889,8 @@ export class WorldStreamer {
       this.windowHeading = this.spline.heading
       this.lastCenterChunk = Number.NaN
     }
-    this.prepareArms(centerChunkNow, false)
-    if (centerChunkNow !== this.lastCenterChunk) {
+    const armsChanged = this.prepareArms(centerChunkNow, false)
+    if (armsChanged || centerChunkNow !== this.lastCenterChunk) {
       this.placeArmLand(centerChunkNow, trainSmp.worldPos)
       this.liveRibbonEndS = this.ribbonEndS(centerChunkNow)
     }
@@ -2264,23 +2267,48 @@ export class WorldStreamer {
     this.armsGroup.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose() })
     this.armsGroup.clear()
     this.arms.length = 0
+    this.armForkS = null
+    this.armKitTerrainVersion = -1
+    this.armPortlandCrossingsVersion = -1
   }
 
   /** Builds the arms a part at a time, long before the train reaches the switch. */
-  private prepareArms(centerChunk: number, atOnce: boolean): void {
+  private prepareArms(centerChunk: number, atOnce: boolean): boolean {
     const route = this.spline.portland, past = route ? Math.abs(centerChunk * CHUNK_LENGTH_M - route.forkS) : Infinity
+    let changed = false
     if (!route || past > ARM_BUILD_M) {
-      if (this.arms.length && past > ARM_BUILD_M + 1_000) this.dropArms()
-      return
+      if (this.arms.length && (!route || this.armForkS !== route.forkS || past > ARM_BUILD_M + 1_000)) {
+        this.dropArms()
+        changed = true
+      }
+      return changed
+    }
+    const kitVer = stationKitTerrainVersion()
+    const portlandVer = portlandCrossingsVersion()
+    if (
+      this.arms.length &&
+      (this.armForkS !== route.forkS ||
+        this.armKitTerrainVersion !== kitVer ||
+        this.armPortlandCrossingsVersion !== portlandVer)
+    ) {
+      this.dropArms()
+      changed = true
     }
     while (this.arms.length < 2) {
+      if (this.arms.length === 0) {
+        this.armForkS = route.forkS
+        this.armKitTerrainVersion = kitVer
+        this.armPortlandCrossingsVersion = portlandVer
+      }
       this.arms.push(this.buildArm(route, this.arms.length ? 'north' : 'west'))
+      changed = true
       if (this.arms.length === 2) {
         this.keepGrassOffArms(route.forkS)
         void this.asyncCompile?.(this.armsGroup)
       }
-      if (!atOnce) return
+      if (!atOnce) return changed
     }
+    return changed
   }
 
   private buildArm(route: PortlandRoute, leg: Leg): ForkArm {
@@ -2883,7 +2911,9 @@ export class WorldStreamer {
 
     /** 1 where the land belongs to the other leg. */
     const foreign: Uint8Array = (mesh.userData.foreign ??= new Uint8Array(rows * cols))
-    const leg = this.spline.portland?.leg
+    const route = this.spline.portland
+    const leg = route?.leg
+    const maskForeign = Boolean(route) && (mesh !== this.pooledTerrainMesh || (this.armForkS === route!.forkS && this.arms.length === 2))
     let startRow = 0, endRow = rows
     if (slide < 0) {
       const shift = STEPS_PER_CHUNK * cols, keep = (rows - STEPS_PER_CHUNK) * cols
@@ -2922,7 +2952,7 @@ export class WorldStreamer {
         const pz = smp.pos.z + smp.flatRight.z * lat
         const surf = this.unifiedSurface.evaluateCorridorPoint(smp, lat)
         const py = isLeftSkirt || isRightSkirt ? surf.height - 4.0 : surf.height
-        foreign[r * cols + c] = surf.leg && surf.leg !== leg && smp.s > this.spline.portland!.forkS ? 1 : 0
+        foreign[r * cols + c] = maskForeign && surf.leg && surf.leg !== leg && smp.s > route!.forkS ? 1 : 0
 
         positions[pIdx++] = px
         positions[pIdx++] = py
