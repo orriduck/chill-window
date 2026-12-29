@@ -121,6 +121,8 @@ export interface HorizonSnowState {
 export interface HorizonBandSpline {
   sampleLocal(s: number): { pos: THREE.Vector3; tangent: THREE.Vector3; flatRight: THREE.Vector3 }
   readonly originOffset: THREE.Vector3
+  getRebaseVersion?(): number
+  getFrameVersion?(): number
 }
 
 export interface HorizonBandSurface {
@@ -471,16 +473,16 @@ class ProceduralRing {
     this.mesh.visible = false
   }
 
-  update(trainS: number, dt: number): void {
+  update(trainS: number, dt: number, snap = false): void {
     const b = sampleBiomeAt(trainS)
     const hill = b.primary.hillAmplitudeM
     this.biomeRelief = THREE.MathUtils.clamp(hill * PROCEDURAL_RELIEF_PER_HILL_M, PROCEDURAL_RELIEF_MIN_M, PROCEDURAL_RELIEF_MAX_M)
     const target = Math.max(this.biomeRelief, Math.min(RIDGE_CAP_M, fillRelief(this.target)))
     const ease = Math.min(1, dt * PROCEDURAL_RELIEF_EASE_PER_S)
-    if (!Number.isFinite(this.relief) || dt <= 0) this.relief = target
+    if (!Number.isFinite(this.relief) || dt <= 0 || snap) this.relief = target
     else this.relief += (target - this.relief) * ease
     this.uRelief.value = this.relief
-    const k = dt <= 0 ? 1 : Math.min(1, dt * RIDGE_EASE_PER_S)
+    const k = dt <= 0 || snap ? 1 : Math.min(1, dt * RIDGE_EASE_PER_S)
     const arr = this.edgeAttr.array as Float32Array
     for (let i = 0; i <= RING_SEGMENTS; i++) {
       const c = i % RING_SEGMENTS
@@ -710,12 +712,16 @@ export class HorizonBandSystem {
   private readonly sources: HorizonBandSources
   private readonly anchor = new THREE.Vector3()
   private readonly tmpFwd = new THREE.Vector3()
+  private readonly tmpWorldCam = new THREE.Vector3()
   private anchorKey = ''
+  private lastFrameKey = ''
+  private lastTrainS = Number.NaN
+  private groundWorldY = Number.NaN
   private groundY = Number.NaN
   private baseY = 0
-  private groundSampledAt = new THREE.Vector3(Number.NaN, 0, 0)
-  private groundTarget = 0
-  private readonly ridgeScanAt = new THREE.Vector3(Number.NaN, 0, 0)
+  private readonly groundSampledWorld = new THREE.Vector3(Number.NaN, 0, 0)
+  private groundTargetWorld = 0
+  private readonly ridgeScanWorld = new THREE.Vector3(Number.NaN, 0, 0)
   private readonly ridgeScanBase = new THREE.Vector3()
   private ridgeCursor = RING_SEGMENTS
   private readonly unsubPanoramaEvict: () => void
@@ -745,7 +751,15 @@ export class HorizonBandSystem {
     this.procedural.uElevDatumM.value = elevDatumM
     this.cityRing.uSnowLineM.value = snowLineM
     this.cityRing.uFreshSnow.value = freshSnow
-    this.updateGround(cameraPos, dt)
+    const o = this.spline.originOffset
+    const frameKey = `${this.spline.getRebaseVersion?.() ?? 0}:${this.spline.getFrameVersion?.() ?? 0}`
+    const frameChanged = this.lastFrameKey !== frameKey
+    const sJumped = !Number.isFinite(this.lastTrainS) || !(Math.abs(trainS - this.lastTrainS) < GROUND_SNAP_M)
+    const worldCam = this.tmpWorldCam.set(cameraPos.x + o.x, cameraPos.y + o.y, cameraPos.z + o.z)
+    const hardSnap = frameChanged || sJumped || dt <= 0
+    this.lastFrameKey = frameKey
+    this.lastTrainS = trainS
+    this.updateGround(worldCam, o.y, dt, hardSnap)
     this.baseY = Math.min(this.groundY, cameraPos.y - BASE_BELOW_CAMERA_M)
     for (const band of this.bands) {
       this.syncTextures(band)
@@ -758,20 +772,20 @@ export class HorizonBandSystem {
       if (warming) band.warmFrames--
       band.mesh.visible = w > 0.002 || warming
     }
-    this.updateCityRing(trainS, cameraPos, dt, snowState?.trackElevationM)
+    this.updateCityRing(trainS, cameraPos, dt, snowState?.trackElevationM, hardSnap)
     let textured = 0
     for (const band of this.bands) if (band.spec.kind === 'regional' && band.albedo) textured += band.uWeight.value
     const pw = Math.max(0, 1 - Math.min(1, textured)) * (1 - (cityRingClosed(this.cityRing.panorama) ? this.cityRing.weight : 0))
     const ring = this.procedural
-    this.scanRidges(cameraPos, dt)
-    ring.update(trainS, dt)
+    const ridgeSnapped = this.scanRidges(worldCam, o.y, dt, hardSnap)
+    ring.update(trainS, dt, ridgeSnapped)
     ring.uWeight.value = pw
     ring.uGroundY.value = this.baseY
     ring.mesh.position.set(cameraPos.x, this.baseY, cameraPos.z)
     ring.mesh.visible = pw > 0.002
   }
 
-  private updateCityRing(trainS: number, cameraPos: THREE.Vector3, dt: number, fallbackElevM?: number): void {
+  private updateCityRing(trainS: number, cameraPos: THREE.Vector3, dt: number, fallbackElevM?: number, snap = false): void {
     const city = this.cityRing
     city.bind(this.sources.cityPanorama?.(trainS) ?? null)
     const p = city.panorama
@@ -781,7 +795,7 @@ export class HorizonBandSystem {
       const d = Math.abs(trainS - p.stopS)
       target = d <= CITY_RING_FULL_M ? 1 : d >= CITY_RING_FADE_START_M ? 0 : THREE.MathUtils.smoothstep(CITY_RING_FADE_START_M - d, 0, CITY_RING_FADE_START_M - CITY_RING_FULL_M)
     }
-    city.weight = dt > 0 ? city.weight + THREE.MathUtils.clamp(target - city.weight, -CITY_RING_FADE_PER_S * dt, CITY_RING_FADE_PER_S * dt) : target
+    city.weight = !snap && dt > 0 ? city.weight + THREE.MathUtils.clamp(target - city.weight, -CITY_RING_FADE_PER_S * dt, CITY_RING_FADE_PER_S * dt) : target
     city.uWeight.value = city.weight
     city.uGroundY.value = this.baseY
     city.mesh.position.set(cameraPos.x, this.baseY, cameraPos.z)
@@ -842,7 +856,7 @@ export class HorizonBandSystem {
     const w = skylineWeightAt(trainS - hubS)
     if (w <= 0) return 0
     const o = this.spline.originOffset
-    const key = `${hubS}|${o.x}|${o.z}`
+    const key = `${this.lastFrameKey}|${hubS}|${o.x}|${o.z}`
     if (key !== this.anchorKey) {
       const smp = this.spline.sampleLocal(hubS + spec.viewAlongM)
       const fwd = this.tmpFwd.set(smp.tangent.x, 0, smp.tangent.z).normalize()
@@ -867,16 +881,15 @@ export class HorizonBandSystem {
   }
 
   /** Mean terrain height on a 3 km circle round the camera, eased so the bands never jump. */
-  private scanRidges(cameraPos: THREE.Vector3, dt: number): void {
-    const moved = this.ridgeScanAt.distanceTo(cameraPos)
-    const jump = !(moved < GROUND_SNAP_M) || dt <= 0
+  private scanRidges(worldCam: THREE.Vector3, originY: number, dt: number, forceSnap: boolean): boolean {
+    const moved = this.ridgeScanWorld.distanceTo(worldCam)
+    const jump = forceSnap || !(moved < GROUND_SNAP_M) || dt <= 0
     if (jump || (this.ridgeCursor >= RING_SEGMENTS && !(moved < RIDGE_RESCAN_M))) {
-      const o = this.spline.originOffset
-      this.ridgeScanAt.copy(cameraPos)
-      this.ridgeScanBase.set(cameraPos.x + o.x, this.baseY + o.y, cameraPos.z + o.z)
+      this.ridgeScanWorld.copy(worldCam)
+      this.ridgeScanBase.set(worldCam.x, this.baseY + originY, worldCam.z)
       this.ridgeCursor = 0
     }
-    if (this.ridgeCursor >= RING_SEGMENTS) return
+    if (this.ridgeCursor >= RING_SEGMENTS) return false
     const ring = this.procedural
     const end = jump ? RING_SEGMENTS : Math.min(RING_SEGMENTS, this.ridgeCursor + RIDGE_COLUMNS_PER_FRAME)
     const sample = (x: number, z: number) => this.surface.sampleTerrainHeight(x, z)
@@ -890,6 +903,7 @@ export class HorizonBandSystem {
       )
     }
     if (this.ridgeCursor >= RING_SEGMENTS) dilateColumns(ring.raw, ring.target)
+    return jump
   }
 
   /** Far ring silhouette per column (m above base at the ring radius) and the shared relief, for tests. */
@@ -912,21 +926,21 @@ export class HorizonBandSystem {
     return this.cityRing.activeTexturesForTest()
   }
 
-  private updateGround(cameraPos: THREE.Vector3, dt: number): void {
-    const moved = this.groundSampledAt.distanceTo(cameraPos)
-    const snap = !(moved < GROUND_SNAP_M)
-    if (!(moved < GROUND_SAMPLE_STEP_M)) {
-      const o = this.spline.originOffset
+  private updateGround(worldCam: THREE.Vector3, originY: number, dt: number, forceSnap: boolean): void {
+    const moved = this.groundSampledWorld.distanceTo(worldCam)
+    const snap = forceSnap || !(moved < GROUND_SNAP_M)
+    if (forceSnap || !(moved < GROUND_SAMPLE_STEP_M)) {
       let sum = 0
       const n = 12
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2
-        sum += this.surface.sampleTerrainHeight(cameraPos.x + o.x + Math.sin(a) * GROUND_SAMPLE_RADIUS_M, cameraPos.z + o.z + Math.cos(a) * GROUND_SAMPLE_RADIUS_M)
+        sum += this.surface.sampleTerrainHeight(worldCam.x + Math.sin(a) * GROUND_SAMPLE_RADIUS_M, worldCam.z + Math.cos(a) * GROUND_SAMPLE_RADIUS_M)
       }
-      this.groundTarget = sum / n - o.y
-      this.groundSampledAt.copy(cameraPos)
+      this.groundTargetWorld = sum / n
+      this.groundSampledWorld.copy(worldCam)
     }
-    if (snap || !Number.isFinite(this.groundY) || dt <= 0) this.groundY = this.groundTarget
-    else this.groundY += (this.groundTarget - this.groundY) * Math.min(1, dt * GROUND_SMOOTH_PER_S)
+    if (snap || !Number.isFinite(this.groundWorldY) || dt <= 0) this.groundWorldY = this.groundTargetWorld
+    else this.groundWorldY += (this.groundTargetWorld - this.groundWorldY) * Math.min(1, dt * GROUND_SMOOTH_PER_S)
+    this.groundY = this.groundWorldY - originY
   }
 }
