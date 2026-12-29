@@ -112,7 +112,7 @@ function srgbHexToLinearRgb(hex) {
  * spline, terrain, exclusion, and geometry builders as the client.
  */
 export async function loadBakeModules(server) {
-  const [net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod, yardMod, railMod, netMod, auditMod, levelsMod, portlandMod, southMod] = await Promise.all([
+  const [net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod, yardMod, railMod, netMod, auditMod, levelsMod, portlandMod, southMod, secondTrackMod] = await Promise.all([
     server.ssrLoadModule('/src/world/GlobalRailNetwork.ts'),
     server.ssrLoadModule('/src/world/WorldSpline.ts'),
     server.ssrLoadModule('/src/world/UnifiedWorldSurface.ts'),
@@ -131,11 +131,12 @@ export async function loadBakeModules(server) {
     server.ssrLoadModule('/src/world/trackAudit.ts'),
     server.ssrLoadModule('/src/world/stations/roadLevels.ts'),
     server.ssrLoadModule('/src/world/boston/portland/route.ts'),
-    server.ssrLoadModule('/src/world/boston/ProvidenceApproach.ts')
+    server.ssrLoadModule('/src/world/boston/ProvidenceApproach.ts'),
+    server.ssrLoadModule('/src/world/secondTrack.ts')
   ])
   const { loadScapes } = await server.ssrLoadModule('/src/world/legScape.ts')
   await loadScapes()
-  return { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod, yardMod, railMod, netMod, auditMod, levelsMod, portlandMod, southMod }
+  return { net, splineMod, surfMod, patchMod, realTrackMod, kitsMod, geomMod, surrMod, propsMod, edgeMod, profileMod, viaductMod, yardMod, railMod, netMod, auditMod, levelsMod, portlandMod, southMod, secondTrackMod }
 }
 
 /** Splits an accumulator into near (within radiusM of stop) and outer triangles so near streets keep ~1.8 cm XZ + 1 mm Y precision. */
@@ -304,6 +305,27 @@ export function southLines({ splineMod, portlandMod, southMod }, stopS, reachM, 
     portland.push({ x: to.worldPos.x, y: to.worldPos.y - datum, z: to.worldPos.z, d, covered: to.tunnelFactor > 0.5 })
   }
   return { providence, portland }
+}
+
+function southSecondTracks({ splineMod, portlandMod, southMod, secondTrackMod }, stopS, reachM, stepM = 2) {
+  const arriving = new splineMod.WorldSpline(stopS), stop = arriving.sampleLocal(stopS), at = southMod.southOrigin(stop.worldPos, stop.flatLeft)
+  const leaving = new splineMod.WorldSpline(stopS)
+  leaving.bostonDeparture = true
+  leaving.portland = new portlandMod.PortlandRoute()
+  const datum = leaving.sampleLocal(stopS).worldPos.y, providenceSecond = [], portlandSecond = []
+  for (let d = -reachM; d <= 0; d += stepM) {
+    const from = arriving.sampleLocal(stopS + d), t2From = secondTrackMod?.secondTrackAt(arriving, stopS + d)
+    if (t2From) {
+      const p = from.worldPos.clone().addScaledVector(from.flatLeft, -t2From.m).sub(at)
+      providenceSecond.push({ x: p.dot(stop.flatLeft), y: p.y + t2From.up, z: p.dot(stop.tangent), d })
+    }
+    const to = leaving.sampleLocal(stopS + d), t2To = secondTrackMod?.secondTrackAt(leaving, stopS + d)
+    if (t2To) {
+      const p = to.worldPos.clone().addScaledVector(to.flatLeft, -t2To.m)
+      portlandSecond.push({ x: p.x, y: p.y + t2To.up - datum, z: p.z, d })
+    }
+  }
+  return { providenceSecond, portlandSecond }
 }
 
 const OPEN_BED_HALF_M = 6, OPEN_BED_M = 0.45, OPEN_BANK = 1.5, OPEN_REACH_M = 24, LINE_HOUSE_CLEAR_M = 7
@@ -515,7 +537,12 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   record('surface pads', streets)
   if (levels) {
     const yard = lines ? JSON.parse(readFileSync(join(REPO_ROOT, 'src/world/boston/terminalTracks.json'), 'utf8')).map(t => t.map(([left, y, along]) => [along, left, y])) : []
-    const levelTracks = [...Object.values(lines ?? { line: gameTracks(spline, splineMod.evaluateTrack2LateralOffset, stopS, anchor, ROAD_MAX_DIST_M).main }).map(rows => rows.map(p => [placer.fx * p.x + placer.fz * p.z, placer.lx * p.x + placer.lz * p.z, p.y])), ...yard]
+    const toFrame = rows => rows.map(p => [placer.fx * p.x + placer.fz * p.z, placer.lx * p.x + placer.lz * p.z, p.y])
+    const levelTracks = [
+      ...Object.values(lines ?? gameTracks(spline, splineMod.evaluateTrack2LateralOffset, stopS, anchor, ROAD_MAX_DIST_M)).map(toFrame),
+      ...(lines ? Object.values(southSecondTracks(mods, stopS, ROAD_MAX_DIST_M)).map(toFrame) : []),
+      ...yard
+    ]
     levelsMod.dropInsideLevels(streets, flatFrom, placer, levelGround)
     drain(levelsMod.buildRoadLevels(levels, placer, levelGround, levelTracks, streets))
     record('road levels', streets)

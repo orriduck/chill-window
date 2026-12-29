@@ -253,4 +253,42 @@ describe('abnormal road slope guards', () => {
     expect(bridge.pts[4][2]).toBe(10)
     expect(approach.pts[0][2]).toBe(10)
   })
+
+  it('skips roadLevels bridge end abutments within TRACK_HALF_M (3.7 m) of any track edge, including non-1.5 m half-widths', () => {
+    const emptyGround = { along0: 0, left0: 0, cellM: 10, rows: 4, columns: 4, h: new Int8Array(16), under: new Int8Array(16) }
+    const mkData = (half: number): RoadLevels => ({
+      id: 'abutment-clearance',
+      attribution: 'test',
+      pierM: 100,
+      ground: { v: [], t: [], k: '' },
+      roads: [[9, 3, half, 10, 10, 9, 10, 26, 9]], // one-way bridge, y = 9 m, span 16 m along left
+      mouths: [],
+      walls: [],
+      covers: []
+    })
+    // Road runs along +left (ua = 0, ul = 1), so abutment width runs along +/-along.
+    // Place a track 3.4 m beyond the +r.half edge (along = 10 + 3.2 + 3.4 = 16.6 m).
+    // Previously abutment() stepped by 1.5 m from -3.2 (missing +3.2) and checked reach=3.0 m,
+    // dropping a full 6.4 m wide pier (#88847c) through Track 2's outer rail and sleepers.
+    const tracks = [[[16.6, 10, 0], [16.6, 26, 0]]]
+    const acc = newAcc()
+    for (const _ of buildRoadLevels(mkData(3.2), { fx: 1, fz: 0, lx: 0, lz: 1 }, emptyGround, tracks, acc)) {
+      // drain
+    }
+    const pierColourTris = countPierWallTris(acc)
+    expect(pierColourTris).toBe(0)
+  })
 })
+
+function countPierWallTris(acc: ReturnType<typeof newAcc>): number {
+  let count = 0
+  for (let i = 0; i < acc.idx.length; i += 3) {
+    const v = acc.idx[i]
+    const r = Math.round(acc.tint[v * 4] * 255)
+    const g = Math.round(acc.tint[v * 4 + 1] * 255)
+    const b = Math.round(acc.tint[v * 4 + 2] * 255)
+    const minY = Math.min(acc.pos[acc.idx[i] * 3 + 1], acc.pos[acc.idx[i + 1] * 3 + 1], acc.pos[acc.idx[i + 2] * 3 + 1])
+    if (r === 0x88 && g === 0x84 && b === 0x7c && minY < 1.0) count++
+  }
+  return count
+}
