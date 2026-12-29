@@ -409,6 +409,7 @@ export class BladeGrassField {
   private recenters = 0
   private readonly timing = { rowMs: 0, rows: 0, maskMs: 0, refreshMs: 0 }
   private lastBake = { coverShare: 0, minY: 0, maxY: 0, refY: 0, centerX: 0, centerZ: 0 }
+  private readonly tileScratch: THREE.Mesh[] = []
 
   private constructor(ctx: BladeGrassContext) {
     this.ctx = ctx
@@ -685,10 +686,20 @@ export class BladeGrassField {
   private groupTiles(buf: FieldBuffer): void {
     const x0 = buf.centerX - FIELD_SIZE_M / 2, z0 = buf.centerZ - FIELD_SIZE_M / 2, reach = TILE_SIZE_M / 2 + 1
     const cam = this.ctx.camera.position, far = buf.city ? CITY_REACH_M : buf.land ? LAND_REACH_M : Infinity
-    const tiles = buf.group.children.filter((o): o is THREE.Mesh => (o as THREE.Mesh).isMesh && o.visible)
+    const farSq = far * far
+    const tiles = this.tileScratch
+    tiles.length = 0
+    const children = buf.group.children
+    for (let i = 0; i < children.length; i++) {
+      const o = children[i]
+      if ((o as THREE.Mesh).isMesh && o.visible) tiles.push(o as THREE.Mesh)
+    }
     const origin = this.ctx.spline.originOffset
-    buf.blocks.update(tiles, origin.x, origin.z, ({ position: { x, z } }) =>
-      Math.hypot(x - cam.x, z - cam.z) < far && tileHoldsBlades(buf.occupied, x - x0 - reach, x - x0 + reach, z - z0 - reach, z - z0 + reach))
+    buf.blocks.update(tiles, origin.x, origin.z, ({ position: { x, z } }) => {
+      const dx = x - cam.x
+      const dz = z - cam.z
+      return dx * dx + dz * dz < farSq && tileHoldsBlades(buf.occupied, x - x0 - reach, x - x0 + reach, z - z0 - reach, z - z0 + reach)
+    })
   }
 
   public getStats(): Record<string, unknown> {

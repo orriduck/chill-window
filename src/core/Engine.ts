@@ -696,6 +696,7 @@ export class Engine {
   private bloomNode: BloomNode | null = null
   private gtaoNode: GTAONode | null = null
   private aoBlurRttNode: { dispose?: () => void } | null = null
+  private aoBlurVRttNode: { dispose?: () => void } | null = null
   private readonly uPostGolden = uniform(0.0)
   private readonly uPostNight = uniform(0.0)
   private pipelineMsaaSamples = 0
@@ -1625,6 +1626,8 @@ export class Engine {
     this.gtaoNode = null
     this.aoBlurRttNode?.dispose?.()
     this.aoBlurRttNode = null
+    this.aoBlurVRttNode?.dispose?.()
+    this.aoBlurVRttNode = null
     this.bloomNode?.dispose?.()
     this.bloomNode = null
     this.renderPipeline = null
@@ -1660,6 +1663,7 @@ export class Engine {
       const scenePassColor = scenePass.getTextureNode('output')
       let aoPass: GTAONode | null = null
       let aoBlurH: ReturnType<typeof convertToTexture> | null = null
+      let aoBlurV: ReturnType<typeof convertToTexture> | null = null
       let litColor: any = scenePassColor
 
       if (enableAo && this.aoFn && this.depthAwareBlurFn) {
@@ -1688,7 +1692,7 @@ export class Engine {
           type: THREE.UnsignedByteType,
           depthBuffer: false
         })
-        const aoSmoothed = this.depthAwareBlurFn(
+        const blurVExpr = this.depthAwareBlurFn(
           aoBlurH,
           scenePassDepth,
           vec2(float(0.0), aoStep.y),
@@ -1696,6 +1700,15 @@ export class Engine {
           float(2.6),
           float(2.2)
         )
+        // Render vertical bilateral blur at half-res (matches GTAO + blurH grid)
+        // so full-res litColor executes 1 single AO fetch instead of 5 blur + 5 depth taps per pixel.
+        aoBlurV = convertToTexture(blurVExpr, null, null, {
+          resolutionScale: 0.5,
+          format: THREE.RedFormat,
+          type: THREE.UnsignedByteType,
+          depthBuffer: false
+        })
+        const aoSmoothed = aoBlurV.r
 
         const camNear = reference('near', 'float', this.cameraRig.camera)
         const camFar = reference('far', 'float', this.cameraRig.camera)
@@ -1757,6 +1770,7 @@ export class Engine {
       this.bloomNode = bloomPass
       this.gtaoNode = aoPass
       this.aoBlurRttNode = aoBlurH as unknown as { dispose?: () => void } | null
+      this.aoBlurVRttNode = aoBlurV as unknown as { dispose?: () => void } | null
       this.renderPipeline = pipeline
       this.pipelineMsaaSamples = effectiveSamples
       this.pipelineFxaaActive = useFxaa

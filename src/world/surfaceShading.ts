@@ -9,7 +9,6 @@ import {
   fract,
   fwidth,
   mix,
-  pow,
   sin,
   smoothstep,
   step,
@@ -216,10 +215,14 @@ export function buildHexTileCoords(uvCoord: Node): HexTileCoords {
   const r2 = abs(fx.sub(fy)).toVar()
   const r3 = fx.min(fy).max(0.0).toVar()
 
-  // Power-4 contrast-preserving barycentric weights keep hex seams crisp without washing micro-detail
-  const p1 = pow(r1, float(4.0)).toVar()
-  const p2 = pow(r2, float(4.0)).toVar()
-  const p3 = pow(r3, float(4.0)).toVar()
+  // Power-4 contrast-preserving barycentric weights keep hex seams crisp without washing micro-detail.
+  // Use exact algebraic squaring (r^2 * r^2) instead of transcendental pow(r, 4.0).
+  const r1Sq = r1.mul(r1).toVar()
+  const r2Sq = r2.mul(r2).toVar()
+  const r3Sq = r3.mul(r3).toVar()
+  const p1 = r1Sq.mul(r1Sq).toVar()
+  const p2 = r2Sq.mul(r2Sq).toVar()
+  const p3 = r3Sq.mul(r3Sq).toVar()
   const wSum = p1.add(p2).add(p3).max(0.0001).toVar()
 
   const w1 = p1.div(wSum).toVar()
