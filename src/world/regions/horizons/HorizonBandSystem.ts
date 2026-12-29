@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { attribute, cameraPosition, cos, exp, float, max, mix, positionGeometry, positionWorld, sin, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl'
 import { SNOW_BAND_ABOVE_M, SNOW_BAND_BELOW_M } from '../../../atmosphere/seasonalSnow'
-import { tslNoise2D } from '../../../core/tslNoise'
+import { tslFbm3Pair, tslNoise2D } from '../../../core/tslNoise'
 import { sampleBiomeAt } from '../../BiomeRegistry'
 import { REGION_PALETTE_UNIFORMS } from '../RegionPaletteUniforms'
 import { onStationKitPanoramaEvicted, type StationKitPanorama } from '../../stations/stationKits'
@@ -25,6 +25,8 @@ type Node = any
 export const REGIONAL_RADIUS_M = 4700
 export const SKYLINE_RADIUS_M = 4450
 const RING_SEGMENTS = 96
+/** Higher silhouette tessellation for the procedural mountain ring while keeping the 96-column CPU ridge scan. */
+export const PROCEDURAL_RING_SEGMENTS = 256
 const ARC_SEGMENTS = 40
 const GROUND_HAZE_M = 70
 /** Minimum depth (m) each horizon skirt extends below baseY so elevated exterior views never peek underneath. */
@@ -331,6 +333,22 @@ class ProceduralRing {
     const ang = t.mul(Math.PI * 2)
     const circle = vec2(cos(ang), sin(ang))
     const ridged2D = (p: Node): Node => float(1).sub(tslNoise2D(p).mul(2).sub(1).abs())
+    const ridgedOctave = (p: Node, sharpness: number): Node =>
+      float(1).sub(tslNoise2D(p).mul(2).sub(1).abs()).clamp(0, 1).pow(sharpness)
+    // Classic 4-octave domain-warped ridged multifractal on the bearing circle.
+    // Blended strictly via `alpineFactor` so low-relief hills (Brunswick / Great Plains) stay smooth.
+    const alpineRidgedProfile = (c: Node, baseFreq: number, seedOff: Node): Node => {
+      const warp = tslFbm3Pair(c.mul(baseFreq * 0.72).add(seedOff)).sub(0.5).mul(0.58)
+      const p = c.mul(baseFreq).add(seedOff).add(warp)
+      const o1 = ridgedOctave(p, 1.55)
+      const w2 = o1.mul(1.65).clamp(0.28, 1.0)
+      const o2 = ridgedOctave(p.mul(2.13).add(vec2(11.7, 5.3)), 1.75).mul(w2)
+      const w3 = o2.mul(1.75).clamp(0.22, 1.0)
+      const o3 = ridgedOctave(p.mul(4.37).add(vec2(23.1, 17.9)), 1.9).mul(w3)
+      const w4 = o3.mul(1.85).clamp(0.18, 1.0)
+      const o4 = ridgedOctave(p.mul(8.61).add(vec2(41.3, 9.7)), 2.0).mul(w4)
+      return o1.mul(0.48).add(o2.mul(0.28)).add(o3.mul(0.15)).add(o4.mul(0.09))
+    }
     const alpineFactor = smoothstep(float(120), float(340), this.uRelief)
     const lowlandFactor = float(1).sub(alpineFactor)
     const sampleNearProfile = (a: Node): Node => {
@@ -345,7 +363,9 @@ class ProceduralRing {
       const treeline = tslNoise2D(c.mul(108.0).add(vec2(17.1, 63.4))).mul(0.085).mul(lowlandFactor)
       const peakDetail = ridged2D(c.mul(5.5).add(vec2(13.1, 7.7))).pow(1.6).mul(0.22)
         .add(ridged2D(c.mul(16.0).add(vec2(3.3, 41.9))).pow(1.8).mul(0.09))
-      return smoothBase.mul(coveMod).add(peakDetail.mul(mix(float(0.34), float(1.0), alpineFactor))).add(treeline)
+      const lowland = smoothBase.mul(coveMod).add(peakDetail.mul(mix(float(0.34), float(1.0), alpineFactor))).add(treeline)
+      const alpine = alpineRidgedProfile(c, 3.8, vec2(13.1, 7.7)).mul(0.68).add(smoothBase.mul(0.28)).add(0.04)
+      return mix(lowland, alpine, alpineFactor)
     }
     const sampleFarProfile = (a: Node): Node => {
       const c = vec2(cos(a), sin(a))
@@ -358,7 +378,9 @@ class ProceduralRing {
       const treeline = tslNoise2D(c.mul(96.0).add(vec2(31.7, 14.9))).mul(0.07).mul(lowlandFactor)
       const peakDetail = ridged2D(c.mul(4.2).add(vec2(29.5, 61.2))).pow(1.6).mul(0.24)
         .add(ridged2D(c.mul(12.5).add(vec2(17.9, 2.4))).pow(1.8).mul(0.11))
-      return smoothBase.mul(coveMod).add(peakDetail.mul(mix(float(0.28), float(1.0), alpineFactor))).add(treeline)
+      const lowland = smoothBase.mul(coveMod).add(peakDetail.mul(mix(float(0.28), float(1.0), alpineFactor))).add(treeline)
+      const alpine = alpineRidgedProfile(c, 2.9, vec2(29.5, 61.2)).mul(0.74).add(smoothBase.mul(0.26)).add(0.13)
+      return mix(lowland, alpine, alpineFactor)
     }
     const angP = ang.add(PROCEDURAL_SLOPE_DANG)
     const angM = ang.sub(PROCEDURAL_SLOPE_DANG)
@@ -404,43 +426,75 @@ class ProceduralRing {
     const angSpurM = ang.sub(spurDang)
     const spurVal = spurField(ang)
     const spurSlopeAz = spurField(angSpurP).sub(spurField(angSpurM)).div(spurDang * 2)
+    // Domain-warped alpine arête/gully field (strictly gated by `tall` so lowlands stay smooth)
+    const alpineSpurField = (bearing: Node): Node => {
+      const c = vec2(cos(bearing), sin(bearing)).mul(heightArc.mul(tall).add(1))
+      const warp = tslFbm3Pair(c.mul(4.8).add(vec2(elevFrac.mul(1.2), float(12.5)))).sub(0.5).mul(0.32)
+      const p = c.mul(9.2).add(vec2(elevFrac.mul(1.4), float(7.1))).add(warp)
+      const primary = ridgedOctave(p, 1.65)
+      const secondary = ridgedOctave(p.mul(2.15).add(vec2(15.3, 27.9)), 1.85).mul(primary.mul(1.6).clamp(0.25, 1.0))
+      const rib = ridgedOctave(p.mul(4.2).add(vec2(33.7, 11.4)), 1.95).mul(0.28)
+      return primary.mul(0.54).add(secondary.mul(0.32)).add(rib.mul(0.14))
+    }
+    const alpineDang = PROCEDURAL_SLOPE_DANG * 3.5
+    const alpineSpurVal = alpineSpurField(ang)
+    const alpineSpurSlopeAz = alpineSpurField(ang.add(alpineDang)).sub(alpineSpurField(ang.sub(alpineDang))).div(alpineDang * 2)
     const crestSlopeAz = mix(farSlopeCrest, nearSlopeCrest, nearMask)
     const spurWeight = mix(float(0.24), float(0.46), tall)
     const slopeAz = crestSlopeAz.mul(0.55).add(spurSlopeAz.mul(spurWeight)).clamp(-1.0, 1.0)
+    const effectiveSlopeAz = mix(slopeAz, slopeAz.mul(0.48).add(alpineSpurSlopeAz.mul(0.72)).clamp(-1.35, 1.35), tall)
     const nIn = vec3(sin(ang).negate(), float(0), cos(ang).negate())
     const tAz = vec3(cos(ang), float(0), sin(ang).negate())
     const slopeUp = mix(float(0.42), float(0.62), elevFrac)
     // A flank rising along +tAz tilts its outward normal toward -tAz
-    const nFlank = nIn.mul(0.65).sub(tAz.mul(slopeAz.mul(0.85))).add(vec3(0, slopeUp, 0)).normalize()
+    const nFlank = nIn.mul(0.65).sub(tAz.mul(effectiveSlopeAz.mul(0.88))).add(vec3(0, slopeUp, 0)).normalize()
     const sunDir = (atm.sunDir ?? vec3(0.5, 0.4, 0.6)).normalize()
     const ndotl = nFlank.dot(sunDir)
     const sunFacing = smoothstep(float(-0.45), float(0.75), ndotl)
-    const slopeLight = mix(vec3(0.54, 0.64, 0.80), vec3(1.24, 1.19, 1.10), sunFacing)
+    const slopeLightBase = mix(vec3(0.54, 0.64, 0.80), vec3(1.24, 1.19, 1.10), sunFacing)
+    const alpineSunFacing = smoothstep(float(-0.28), float(0.58), ndotl)
+    const alpineSlopeLight = mix(vec3(0.42, 0.54, 0.78), vec3(1.30, 1.24, 1.12), alpineSunFacing)
+    const slopeLight = mix(slopeLightBase, alpineSlopeLight, tall)
     const troughAo = mix(float(0.80), float(1.10), smoothstep(float(0), float(0.82), elevFrac))
     const layerTint = mix(vec3(0.84, 0.90, 1.02), vec3(1.04, 1.03, 1.0), nearMask)
 
-    // Elevation-zone albedo (montane forest -> alpine granite) + live snowLineM / freshSnow sync
+    // Elevation-zone albedo (montane forest -> stratified alpine granite) + live snowLineM / freshSnow sync
     const relElevM = above.max(float(0))
     const ridgeNoise = tslNoise2D(circle.mul(18.0).add(vec2(elevFrac.mul(2.5), float(3.7))))
     const strataNoise = tslNoise2D(circle.mul(42.0).add(vec2(elevFrac.mul(6.0), float(19.1))))
     const detailNoise = tslNoise2D(circle.mul(84.0).add(vec2(elevFrac.mul(11.0), float(41.7))))
-    const microShade = mix(float(0.86), float(1.12), spurVal.mul(0.62).add(detailNoise.mul(0.38)))
+    const microShade = mix(float(0.86), float(1.12), mix(spurVal, alpineSpurVal, tall).mul(0.62).add(detailNoise.mul(0.38)))
+
+    const strataWarp = tslFbm3Pair(circle.mul(5.8).add(vec2(elevFrac.mul(1.9), float(14.2)))).sub(0.5)
+    // Aperiodic fractured bedding planes (circle-periodic, zero 0/2π seam) instead of regular sine stripes
+    const strataMacro = tslFbm3Pair(vec2(circle.x.mul(3.6).add(strataWarp.x.mul(1.2)), elevFrac.mul(5.2).add(strataWarp.y.mul(1.1)).add(circle.y.mul(1.6)))).x
+    const strataFine = tslNoise2D(circle.mul(26.0).add(vec2(elevFrac.mul(11.5).add(strataWarp.x.mul(2.2)), float(27.3))))
+    const strataBand = strataMacro.mul(0.62).add(strataFine.mul(0.38)).clamp(0, 1)
+    const steepFlank = smoothstep(float(0.24), float(0.78), effectiveSlopeAz.abs()).mul(tall)
 
     const forestBase = vec3(0.19, 0.25, 0.19).mul(REGION_PALETTE_UNIFORMS.uFoliageTint)
-    const rockLow = vec3(0.28, 0.30, 0.34)
-    const rockHigh = vec3(0.48, 0.50, 0.55)
+    const rockLow = vec3(0.25, 0.28, 0.34)
+    const rockHigh = vec3(0.47, 0.49, 0.54)
     const rockShare = smoothstep(float(220), float(640), relElevM.add(ridgeNoise.sub(0.5).mul(150)))
     const highRock = smoothstep(float(540), float(1150), relElevM.add(strataNoise.sub(0.5).mul(140)))
-    const bare = mix(forestBase, mix(rockLow, rockHigh, highRock), rockShare).mul(microShade)
+    const strataShade = mix(float(1.0), mix(float(0.87), float(1.09), strataBand), steepFlank.mul(0.48).mul(rockShare))
+    const rockTone = mix(rockLow, rockHigh, highRock.mul(0.72).add(strataBand.mul(0.28).mul(tall))).mul(strataShade)
+    const bare = mix(forestBase, rockTone, rockShare).mul(microShade)
 
     const realElevM = positionWorld.y.add(this.uElevDatumM).add(relElevM.mul(0.22)).add(ridgeNoise.sub(0.5).mul(140)).add(strataNoise.sub(0.5).mul(65))
     const lyingSnow = smoothstep(this.uSnowLineM.sub(SNOW_BAND_BELOW_M), this.uSnowLineM.add(SNOW_BAND_ABOVE_M), realElevM)
     const cragOutcrop = smoothstep(float(0.56), float(0.84), strataNoise.mul(0.65).add(detailNoise.mul(0.35)))
     const snowElevFactor = smoothstep(float(450), float(1250), relElevM)
+    // High alpine crest snow tongues & glacier remnants in sheltered high gullies
+    const crestSnow = smoothstep(float(0.66), float(0.95), elevFrac.add(alpineSpurVal.sub(0.5).mul(0.18))).mul(tall).mul(0.78)
+    // Steep sunlit alpine faces shed snow slightly to reveal stratified rock ribs; gullies keep snow tongues
+    const aspectShed = steepFlank.mul(alpineSunFacing.mul(0.20).add(0.06))
     const effectiveSnow = lyingSnow
       .max(this.uFreshSnow)
       .max(this.uSnow.mul(0.85))
+      .max(crestSnow)
       .sub(cragOutcrop.mul(mix(float(0.14), float(0.34), snowElevFactor)))
+      .sub(aspectShed)
       .add(ridgeNoise.sub(0.5).mul(0.18))
       .clamp(0, 1)
     const snowMask = smoothstep(float(0.26), float(0.58), effectiveSnow)
@@ -465,8 +519,8 @@ class ProceduralRing {
     mat.opacityNode = farMask.max(nearMask).mul(this.uWeight).mul(skirtFade)
     this.mat = mat
 
-    const geom = stripGeometry(RING_SEGMENTS, true)
-    this.edgeAttr = new THREE.Float32BufferAttribute(new Float32Array((RING_SEGMENTS + 1) * 2), 1)
+    const geom = stripGeometry(PROCEDURAL_RING_SEGMENTS, true)
+    this.edgeAttr = new THREE.Float32BufferAttribute(new Float32Array((PROCEDURAL_RING_SEGMENTS + 1) * 2), 1)
     geom.setAttribute('aRidge', this.edgeAttr)
     this.mesh = new THREE.Mesh(geom, mat)
     this.mesh.name = `HorizonBand_${PROCEDURAL_RING_ID}`
@@ -487,11 +541,16 @@ class ProceduralRing {
     else this.relief += (target - this.relief) * ease
     this.uRelief.value = this.relief
     const k = dt <= 0 || snap ? 1 : Math.min(1, dt * RIDGE_EASE_PER_S)
+    for (let c = 0; c < RING_SEGMENTS; c++) {
+      this.edge[c] += (this.target[c] - this.edge[c]) * k
+    }
     const arr = this.edgeAttr.array as Float32Array
-    for (let i = 0; i <= RING_SEGMENTS; i++) {
-      const c = i % RING_SEGMENTS
-      if (i < RING_SEGMENTS) this.edge[c] += (this.target[c] - this.edge[c]) * k
-      arr[i * 2] = arr[i * 2 + 1] = this.edge[c]
+    for (let i = 0; i <= PROCEDURAL_RING_SEGMENTS; i++) {
+      const u = (i / PROCEDURAL_RING_SEGMENTS) * RING_SEGMENTS
+      const i0 = Math.floor(u) % RING_SEGMENTS
+      const i1 = (i0 + 1) % RING_SEGMENTS
+      const frac = u - Math.floor(u)
+      arr[i * 2] = arr[i * 2 + 1] = this.edge[i0] + (this.edge[i1] - this.edge[i0]) * frac
     }
     this.edgeAttr.needsUpdate = true
   }
