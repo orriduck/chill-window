@@ -89,11 +89,24 @@ def post(d, p, up, bottom, top, w, depth, colour, bridge=False):
     beam(d, p-up*depth/2, p+up*depth/2, (bottom+top)/2, w, top-bottom, colour, bridge=bridge)
 
 
+def fence_post(d, p, up, height, colour):
+    # When a fence line crosses a surface motorway slab, rest the post footing
+    # on top of the asphalt instead of sinking 15 cm into the pavement.
+    level = pike_level(p)
+    bottom = level if pike.contains(Point(p)) and level < .16 else -.22
+    post(d, p, up, bottom, height, .075, .085, colour)
+
+
 def fence(d, a, b, height, colour):
+    last = None
     for p, q in spans(a, b, 2.8):
         beam(d, p, q, height-.06, .06, .075, colour)
         beam(d, p, q, .16, .05, .06, colour)
-        post(d, p, normal(q-p), -.22, height, .075, .085, colour)
+        fence_post(d, p, normal(q-p), height, colour)
+        last = (p, q)
+    if last is not None:
+        p, q = last
+        fence_post(d, q, normal(q-p), height, colour)
 
 
 def pike_level(p):
@@ -243,6 +256,27 @@ def skew_bridge(key, d, centre, along):
                 break
 
 
+# Precompute shared miter bisectors across I-90 ways that meet end-to-end
+# (e.g. when OSM splits a carriageway at a bridge or attribute change).
+pike_ends = {}
+for _key, (_tags, _line) in sorted(ways.items()):
+    if _tags.get('highway') == 'motorway' and _tags.get('ref') == 'I 90':
+        _coords = np.asarray(_line.coords)
+        if len(_coords) >= 2:
+            for _idx, _a, _b in ((0, _coords[0], _coords[1]), (-1, _coords[-2], _coords[-1])):
+                _pt = _coords[_idx]
+                _vkey = (round(float(_pt[0]), 1), round(float(_pt[1]), 1))
+                pike_ends.setdefault(_vkey, []).append(normal(_b - _a))
+
+
+def shared_join(pt, fallback):
+    vkey = (round(float(pt[0]), 1), round(float(pt[1]), 1))
+    for other in pike_ends.get(vkey, ()):
+        if np.dot(other, fallback) > 0.5 and np.linalg.norm(other - fallback) > 1e-4:
+            return (fallback + other) / (1 + float(np.dot(fallback, other)))
+    return fallback
+
+
 for key, (tags, line) in sorted(ways.items()):
     if key in cross:
         hit = line.intersection(axis)
@@ -269,9 +303,12 @@ for key, (tags, line) in sorted(ways.items()):
     coords = np.asarray(line.coords)
     if tags.get('highway') == 'motorway' and tags.get('ref') == 'I 90':
         elevated = tags.get('bridge') == 'yes' and key not in (86479053, 86479056)
-        # Share the bisector at a bend so neither carriageway opens up a wedge.
+        # Share the bisector at a bend (within and across OSM ways) so neither
+        # carriageway opens up a wedge or dividing-wall gap.
         edges = [normal(b-a) for a, b in zip(coords, coords[1:])]
-        joins = [edges[0], *[(a+b)/(1+np.dot(a, b)) for a, b in zip(edges, edges[1:])], edges[-1]]
+        joins = [shared_join(coords[0], edges[0]),
+                 *[(a+b)/(1+np.dot(a, b)) for a, b in zip(edges, edges[1:])],
+                 shared_join(coords[-1], edges[-1])]
         for i, (start, finish) in enumerate(zip(coords, coords[1:])):
             for a, b in spans(start, finish, 15):
                 d = station((a+b)/2)
