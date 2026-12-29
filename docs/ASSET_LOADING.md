@@ -4,7 +4,7 @@
 
 | Class | What | When it downloads | Cap |
 | --- | --- | --- | --- |
-| Shared (boot) | Default Giruno train, shared cabin furniture/props, trees, universal world/station models (`wave: 1 \| 2`), and boot KTX2 PBR, ground, and foliage textures | At the first load, behind the progress bar | 20 MB |
+| Shared (boot) | Default Giruno train, shared cabin furniture/props, trees, universal world/station models (`wave: 1 \| 2`), and boot KTX2 PBR, ground, and foliage textures | At the first load, behind the progress bar | 30 MB |
 | On-demand train fleet | Non-Giruno national rolling-stock exteriors & train-specific interiors (`wave: 'train'`) | Only when that train type is selected or spawns | 12 MB |
 | On-demand regional & horizons | Region-scoped models (`wave: 'region'`, `public/models/regions/`) and horizon/skyline KTX2 panoramas (`public/textures/horizons/`, `public/textures/regions/`) | Near their region via `RegionAssetStreamer` / `WorldStreamer` | 4 MB |
 | Leg | Used by one leg or its stations: landmark models, station packs, station pictures, line data | One leg ahead of the train | 120 MB for each leg |
@@ -66,12 +66,12 @@ for by `scripts/ci/check-asset-classes.mjs` and has a matching content hash in `
 
 | Pool | Directory | Files | Size | Loading class | Loader | Encoding profile |
 | --- | --- | ---: | ---: | --- | --- | --- |
-| Shared PBR | `public/textures/pbr/` | 36 (12 families × 3 maps) | 2.65 MB | Shared (boot) | `src/core/pbrLibrary.ts` | UASTC interior normals (`kvadrat-wool`, `sbb-dotted-fabric`, `perforated-ceiling`); ETC1S for other normals (q255), albedos (q180), roughness (q160) |
-| Ground scans | `public/textures/ground/` | 15 (5 families × 3 maps) | 1.92 MB | Shared (boot) | `src/core/groundPbr.ts` | ETC1S linear normals/roughness & sRGB albedos |
+| Shared PBR | `public/textures/pbr/` | 36 (12 families × 3 maps) | 6.33 MB | Shared (boot) | `src/core/pbrLibrary.ts` | UASTC interior normals (`kvadrat-wool`, `sbb-dotted-fabric`, `perforated-ceiling`); ETC1S for other normals (q255), albedos (q180–215), roughness (q160–185). Station walls (`ashlar-stone`, `arch-concrete`) at `2048×2048` albedo/normal & `1024×1024` roughness; `alpine-granite` and `snow-sastrugi` at `1024×1024` |
+| Ground scans | `public/textures/ground/` | 15 (5 families × 3 maps) | 2.18 MB | Shared (boot) | `src/core/groundPbr.ts` | ETC1S linear normals/roughness & sRGB albedos (`meadow-grass` at `1024×1024` all 3 maps) |
 | Foliage & bark | `public/textures/foliage/` | 15 (3 species) | 0.84 MB | Shared (boot) | `TreeJsForestLayer.ts` / `ShoreDressing.ts` | UASTC alpha-cutout leaf albedos; ETC1S bark & normal/roughness maps |
 | Horizons & skylines | `public/textures/horizons/` | 5 (3 bands) | 0.61 MB | On-demand regional & horizons | `HorizonCatalog.ts` / `RegionAssetStreamer.ts` | ETC1S sRGB q220 (`2048×512`) |
 
-Total: **71 KTX2 files** (66 boot textures = 5.41 MB; 5 lazy horizon textures = 0.61 MB). US facade brick/limestone/clapboard
+Total: **71 KTX2 files** (66 boot textures = 9.35 MB; 5 lazy horizon textures = 0.61 MB). US facade brick/limestone/clapboard
 and road/curb micro-detail enrichments reuse the already-bound `SharedSeamlessTslNoiseLUT` and ground scans (0 extra texture
 files, 0 MB boot bloat).
 

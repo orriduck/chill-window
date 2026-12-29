@@ -9,7 +9,7 @@ import { gzipSync } from 'node:zlib'
 
 const MB = 1024 * 1024
 export const ASSET_CLASS_CAPS = {
-  sharedBytes: 20 * MB,
+  sharedBytes: 30 * MB,
   fleetBytes: 12 * MB,
   regionalBytes: 4 * MB,
   legBytes: 120 * MB

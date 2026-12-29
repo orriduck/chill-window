@@ -123,7 +123,7 @@ public/textures/regions/shared/*.webp
   textures, or the shared kit over 1 MB / 0.5 MB, without a waiver in
   `scripts/ci/region-budget-waivers.json` (each waiver needs a reason); any source file that names a
   region URL (so nothing loads at boot); and the GLB rules of section 4.1 check 2.
-- The 20 MB cap for shared assets counts region files ([`ASSET_LOADING.md`](ASSET_LOADING.md)).
+- The 30 MB cap for shared assets counts region files ([`ASSET_LOADING.md`](ASSET_LOADING.md)).
 
 ### 3.4 Draw-call rules
 
@@ -268,7 +268,7 @@ These replace the open questions of the first draft.
 1. **Pilot region: Jiangnan** (stations 61–66).
 2. **Size budget: per-region lazy loading.** Each region loads its own assets when the train gets near
    and releases them after it leaves. The initial boot (`<= 550 KB` JS gzip, the boot GLB set) and the
-   20 MB cap for shared assets ([`ASSET_LOADING.md`](ASSET_LOADING.md)) hold. Each region also has
+   30 MB cap for shared assets ([`ASSET_LOADING.md`](ASSET_LOADING.md)) hold. Each region also has
    its own budget (section 3.3), and `check:regions` fails the build when a region goes over it.
 3. **Review: an AI image pre-check first, then Chen as the only blind reviewer.** The pre-check is a
    cheap early signal on the same shuffled page; it never replaces Chen's answers.
