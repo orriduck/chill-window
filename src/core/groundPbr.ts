@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, texture, vec3 } from 'three/tsl'
+import { Fn, abs, float, mix, step, texture, vec3 } from 'three/tsl'
 import { withAssetVersion } from './assetVersion'
 import { BASIS_TRANSCODER_PATH, configureKtx2Loader, loadKtx2RgbaPixels, loadKtx2Texture } from './ktx2Loader'
 import { buildHexTileCoords } from '../world/surfaceShading'
@@ -155,8 +155,14 @@ export function groundSurfaceNodes(set: GroundPbrSet, xz: any): GroundSurfaceNod
 
 /** World normal for a tangent-space normal on XZ-planar mapping, around the geometric world normal. */
 export function planarXzNormalWorld(normalTS: any, geomNormalWorld: any, strength: any): any {
-  const t = vec3(1.0, 0.0, 0.0).sub(geomNormalWorld.mul(geomNormalWorld.x)).normalize()
+  // Pick a reference axis non-collinear with geomNormalWorld so Gram-Schmidt projection
+  // never degenerates to (0, 0, 0) (which produces NaN on (±1, 0, 0) vertical faces and
+  // poisons downstream mix(..., 0.0) in WGSL/Metal via 0.0 * NaN).
+  const refAxis = mix(vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, 1.0), step(float(0.9), abs(geomNormalWorld.x)))
+  const rawT = refAxis.sub(geomNormalWorld.mul(geomNormalWorld.dot(refAxis)))
+  const t = rawT.div(rawT.length().max(float(1e-5)))
   const b = t.cross(geomNormalWorld)
   const n = vec3(normalTS.x.mul(strength), normalTS.y.mul(strength), normalTS.z)
-  return t.mul(n.x).add(b.mul(n.y)).add(geomNormalWorld.mul(n.z)).normalize()
+  const out = t.mul(n.x).add(b.mul(n.y)).add(geomNormalWorld.mul(n.z))
+  return out.div(out.length().max(float(1e-5)))
 }

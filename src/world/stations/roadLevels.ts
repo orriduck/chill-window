@@ -368,8 +368,12 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     const ground = footSamples.length ? Math.min(...footSamples) : inwardGround
     if (ground === null || y - ground < 0.8) return
     const footBase = inwardGround !== null ? Math.min(ground, inwardGround) : ground
-    // Over a covered line the wall of the cover carries the deck.
-    for (let o = -r.half; o <= r.half; o += 1.5) if (rails(at[0] - s.ul * o, at[1] + s.ua * o, 3) !== null) return
+    // Over a covered line the wall of the cover carries the deck; never drop an abutment across any track envelope.
+    const steps = Math.max(1, Math.ceil((r.half * 2) / 1.5))
+    for (let k = 0; k <= steps; k++) {
+      const o = -r.half + (r.half * 2 * k) / steps
+      if (rails(at[0] - s.ul * o, at[1] + s.ua * o, TRACK_HALF_M) !== null) return
+    }
     const [x, z] = world(at[0], at[1]), [tx, tz] = world(s.ua, s.ul)
     box(acc, x, z, tx, tz, 0.6, r.half, footBase - 1.5, y - 0.06, PIER, SURF_PLAIN)
   }
