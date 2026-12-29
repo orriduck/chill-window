@@ -95,4 +95,39 @@ describe('branch fork arm lifecycle and shared foreign masking', () => {
       streamer.dispose()
     }
   })
+
+  it('resyncs reused Allston fork arm positions after recenterOriginImmediate without applyOriginShift', () => {
+    const RETURN_S = 35686792.616597585
+    const { route, spline } = setupBranch(SOUTH_S, 'west')
+    const streamer = new WorldStreamer(spline, null)
+    const internals = streamer as unknown as {
+      arms: { leg: 'west' | 'north'; origin: THREE.Vector3; land: THREE.Mesh }[]
+      prepareArms: (centerChunk: number, atOnce: boolean) => boolean
+      placeArmLand: (centerChunk: number, trainPos: THREE.Vector3) => void
+    }
+
+    try {
+      const southChunk = Math.floor(SOUTH_S / CHUNK_LENGTH_M)
+      expect(internals.prepareArms(southChunk, true)).toBe(true)
+      expect(internals.arms.length).toBe(2)
+
+      // Move to the Allston north arm return point (5.892 km) via recenterOriginImmediate only.
+      route.leg = 'north'
+      route.distance = SOUTH_S - RETURN_S
+      spline.recenterOriginImmediate(RETURN_S)
+      const returnChunk = Math.floor(RETURN_S / CHUNK_LENGTH_M)
+      // Cached arms are reused (same forkS & terrain versions).
+      expect(internals.prepareArms(returnChunk, true)).toBe(false)
+      internals.placeArmLand(returnChunk, spline.sampleLocal(RETURN_S).worldPos)
+
+      const westArm = internals.arms.find((a) => a.leg === 'west')!
+      expect(westArm.land.visible).toBe(true)
+      const expected = westArm.origin.clone().sub(spline.originOffset)
+      expect(westArm.land.position.x).toBeCloseTo(expected.x, 6)
+      expect(westArm.land.position.y).toBeCloseTo(expected.y, 6)
+      expect(westArm.land.position.z).toBeCloseTo(expected.z, 6)
+    } finally {
+      streamer.dispose()
+    }
+  })
 })
