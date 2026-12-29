@@ -8,6 +8,7 @@ import { PortlandRoute } from '../../world/boston/portland/route'
 import { southOrigin } from '../../world/boston/ProvidenceApproach'
 import { loadScapes } from '../../world/legScape'
 import { WorldSpline } from '../../world/WorldSpline'
+import { secondTrackAt } from '../../world/secondTrack'
 // @ts-expect-error Offline ESM bake check
 import { clearanceStretches, clearanceSweep } from '../../../tools/station-packs/clearance.mjs'
 
@@ -225,4 +226,60 @@ it('keeps baked roadLevels ground out of the NEC_Cover inner walls along the Bac
     }
   })
   expect(piercing).toBe(0)
+})
+
+it('keeps baked road surfaces off the Portland departure Track 1 and Track 2 ballast (incl. Back Bay 2.300 km)', () => {
+  const leaving = new WorldSpline(SOUTH_S)
+  leaving.bostonDeparture = true
+  leaving.portland = new PortlandRoute()
+  const datum = leaving.sampleLocal(SOUTH_S).worldPos.y
+  const pts: { d: number; x: number; y: number; z: number; lx: number; lz: number; t2m: number }[] = []
+  for (let d = -2600; d <= -100; d += 2) {
+    const s = SOUTH_S + d
+    const smp = leaving.sampleLocal(s)
+    const t2 = secondTrackAt(leaving, s)
+    pts.push({ d, x: smp.worldPos.x, y: smp.worldPos.y - datum, z: smp.worldPos.z, lx: smp.flatLeft.x, lz: smp.flatLeft.z, t2m: t2?.m ?? 0 })
+  }
+  const cell = 12
+  const grid = new Map<string, typeof pts>()
+  for (const p of pts) {
+    const k = `${Math.floor(p.x / cell)},${Math.floor(p.z / cell)}`
+    let bucket = grid.get(k)
+    if (!bucket) grid.set(k, (bucket = []))
+    bucket.push(p)
+  }
+  const overlaps: string[] = []
+  scene.traverse(node => {
+    if (!(node instanceof Mesh) || !node.name.includes('_roads_')) return
+    const { index, attributes: { position, _tint: tint } } = node.geometry
+    const v = new Vector3()
+    for (let i = 0; i < index!.count; i += 3) {
+      const code = Math.round(tint.getW(index!.getX(i)) * 255)
+      if (code < 16 || code > 28) continue
+      const tri = [0, 1, 2].map(k => v.fromBufferAttribute(position, index!.getX(i + k)).applyMatrix4(node.matrixWorld).toArray())
+      const minY = Math.min(tri[0][1], tri[1][1], tri[2][1]), maxY = Math.max(tri[0][1], tri[1][1], tri[2][1])
+      if (maxY - minY > 0.3) continue
+      const cy = (tri[0][1] + tri[1][1] + tri[2][1]) / 3
+      const minX = Math.min(tri[0][0], tri[1][0], tri[2][0]), maxX = Math.max(tri[0][0], tri[1][0], tri[2][0])
+      const minZ = Math.min(tri[0][2], tri[1][2], tri[2][2]), maxZ = Math.max(tri[0][2], tri[1][2], tri[2][2])
+      const [ax, az, bx, bz, dx, dz] = [tri[0][0], tri[0][2], tri[1][0], tri[1][2], tri[2][0], tri[2][2]]
+      const area = (bz - dz) * (ax - dx) + (dx - bx) * (az - dz)
+      if (Math.abs(area) < 1e-6) continue
+      for (let gx = Math.floor((minX - 6) / cell); gx <= Math.floor((maxX + 6) / cell); gx++) {
+        for (let gz = Math.floor((minZ - 6) / cell); gz <= Math.floor((maxZ + 6) / cell); gz++) {
+          for (const p of grid.get(`${gx},${gz}`) ?? []) {
+            const tracks = p.t2m ? [[p.x, p.z], [p.x - p.lx * p.t2m, p.z - p.lz * p.t2m]] : [[p.x, p.z]]
+            for (const [tx, tz] of tracks) {
+              const u = ((bz - dz) * (tx - dx) + (dx - bx) * (tz - dz)) / area
+              const w = ((dz - az) * (tx - dx) + (ax - dx) * (tz - dz)) / area
+              if (u >= 0 && w >= 0 && u + w <= 1 && cy > p.y - 0.3 && cy < p.y + 0.5) {
+                overlaps.push(`${node.name}#${i / 3} d=${p.d} roadY=${cy.toFixed(4)} railY=${p.y.toFixed(4)} code=${code}`)
+              }
+            }
+          }
+        }
+      }
+    }
+  })
+  expect(overlaps).toEqual([])
 })
