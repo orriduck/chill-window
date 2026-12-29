@@ -495,9 +495,9 @@ function layCrossing(c: ProfiledCrossing, line: readonly Sample[], at: CrossingP
       r.s.h = r.left - lift - r.s.rail
     }
   } else {
-    if (c.bridgeApproach && at.river) {
-      // The crossing owns the street through both banks. Use the same
-      // bank heights and freeboard as the other river bridges on this leg.
+    if (at.river) {
+      // Any level/under crossing approach that crosses a river uses the same
+      // bank heights and freeboard as town-road river bridges (legRoads.decks).
       const heights = decks(pts.map((p) => ({ x: p.x + anchor.x, z: p.z + anchor.z })), at.ground, at.river, STEP_M)
       rows.forEach((r, i) => {
         const h = heights[i]
