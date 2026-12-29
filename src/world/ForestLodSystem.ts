@@ -1329,7 +1329,16 @@ export class ForestLodSystem {
             outOfTerrainBoundsTrees++
           }
 
-          const gap = placedY - ground.y
+          let gap = placedY - ground.y
+          if (gap > 0.02) {
+            const kitY = stationKitLandAt(
+              this.surface.evaluateWorldSurface(wx, wz).nearestS,
+              wx,
+              wz,
+              this.surface.getStopWorldPos()
+            )
+            if (kitY !== null) gap = placedY - Math.max(ground.y, kitY)
+          }
           if (gap > maxPositiveGap) maxPositiveGap = gap
           if (gap > 0.02) {
             floatingTreeCount++
@@ -1889,7 +1898,7 @@ export class ForestLodSystem {
     const kitTrees = stationKitTrees()
     for (const t of usesKit && kitTrees ? this.kitTreesBySlice.get(sl) ?? [] : []) {
       const wx = kitTrees![t], wz = kitTrees![t + 1]
-      if (nearStationKitHouse(wx, wz, MAPPED_TREE_HOUSE_CLEAR_M)) continue
+      if (legHouses?.near(wx, wz, MAPPED_TREE_HOUSE_CLEAR_M) || nearStationKitHouse(wx, wz, MAPPED_TREE_HOUSE_CLEAR_M)) continue
       const surface = this.surface.evaluateWorldSurface(wx, wz)
       plant(wx, wz, kitTrees![t + 3], surface.lateralM, surface.nearestS)
     }
