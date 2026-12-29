@@ -7,6 +7,7 @@ import valleeJonction from './landmarks/vallee-jonction.glb?url'
 import chateauBeauce from './landmarks/chateau-beauce.glb?url'
 import levisChaudiere from './landmarks/levis-chaudiere.glb?url'
 import pontDeQuebec from './landmarks/pont-de-quebec.glb?url'
+import pontPierreLaporte from './landmarks/pont-pierre-laporte.glb?url'
 import saintCharles from './landmarks/saint-charles.glb?url'
 import bassinLouiseSilos from './landmarks/bassin-louise-silos.glb?url'
 import chateauFrontenac from './landmarks/chateau-frontenac.glb?url'
@@ -79,6 +80,11 @@ export const LANDMARKS: readonly LegLandmark[] = [
     id: 'pont-de-quebec', url: pontDeQuebec, textures,
     pastM: 95021, lateralM: 0, yawDeg: 0, anchor: 'rail', followTrack: true, excludePiers: true,
     excludeAlongHalfM: 495, excludeSideHalfM: 18
+  },
+  {
+    id: 'pont-pierre-laporte', url: pontPierreLaporte, textures,
+    pastM: 95021, lateralM: -192, yawDeg: 0, anchor: 'rail', excludePiers: true,
+    excludeAlongHalfM: 560, excludeSideHalfM: 22
   },
   {
     id: 'saint-charles', url: saintCharles, textures,

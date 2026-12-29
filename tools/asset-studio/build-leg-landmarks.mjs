@@ -22,7 +22,7 @@ const LEGS = {
   'saint-georges-qc-quebec-city': {
     script: 'tools/asset-studio/blender/landmarks/saint_georges_qc_quebec_city.py',
     names: [
-      'pont-de-quebec', 'beauce-chaudiere', 'levis-chaudiere', 'saint-charles',
+      'pont-de-quebec', 'pont-pierre-laporte', 'beauce-chaudiere', 'levis-chaudiere', 'saint-charles',
       'vallee-jonction', 'chateau-beauce', 'chateau-frontenac', 'bassin-louise-silos',
     ],
   },
