@@ -304,6 +304,8 @@ export interface RoadTileLayout {
   isCrossingMouth?(x: number, z: number, ox: number, oz: number): boolean
   /** True when a grounded retaining-wall segment crosses through a level/under crossing carriageway. */
   blocksCrossing?(x0: number, z0: number, x1: number, z1: number, footY: number, topY: number): boolean
+  /** True when a grounded retaining-wall segment intersects another laid town road's carriageway pavement. */
+  blocksRoad?(road: TownRoad, x0: number, z0: number, x1: number, z1: number, footY: number, topY: number, lay: (r: TownRoad) => LaidStreet): boolean
   /** True when a highway/ramp edge sits inside or across the mouth of an intersecting/merging road (suppresses blocking guardrails/barriers). */
   isInsideOtherHighway(road: TownRoad, x: number, z: number, y: number, ox?: number, oz?: number): boolean
   junctionDeckY(arms: readonly { road: TownRoad; atEnd: boolean }[]): number | null
@@ -1054,6 +1056,64 @@ export function prepareRoadTileLayout(
       }
       return false
     },
+    blocksRoad(road, x0, z0, x1, z1, footY, topY, lay) {
+      const wMinX = Math.min(x0, x1), wMaxX = Math.max(x0, x1)
+      const wMinZ = Math.min(z0, z1), wMaxZ = Math.max(z0, z1)
+      const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5
+      const probes: readonly (readonly [number, number])[] = [[x0, z0], [mx, mz], [x1, z1]]
+      const inTriXZ = (px: number, pz: number, ax: number, az: number, bx: number, bz: number, cx: number, cz: number): boolean => {
+        const d1 = (px - bx) * (az - bz) - (ax - bx) * (pz - bz)
+        const d2 = (px - cx) * (bz - cz) - (bx - cx) * (pz - cz)
+        const d3 = (px - ax) * (cz - az) - (cx - ax) * (pz - az)
+        return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0))
+      }
+      for (const inf of infos) {
+        if (inf.road === road) continue
+        const wp = widths.get(inf.road)
+        const maxH = wp ? Math.max(wp.leftMid, wp.rightMid, inf.road.halfM) : inf.road.halfM
+        const pad = maxH + 0.5
+        if (wMaxX < inf.minX - pad || wMinX > inf.maxX + pad || wMaxZ < inf.minZ - pad || wMinZ > inf.maxZ + pad) continue
+        const otherLaid = lay(inf.road)
+        const liftOther = roadLiftM(inf.road.cls)
+        const samples = otherLaid.samples
+        for (let i = 1; i < samples.length; i++) {
+          const a = samples[i - 1], b = samples[i]
+          if (!a || !b) continue
+          const rPad = Math.max(a.halfL, a.halfR, b.halfL, b.halfR) + 0.25
+          if (wMaxX < Math.min(a.x, b.x) - rPad || wMinX > Math.max(a.x, b.x) + rPad || wMaxZ < Math.min(a.z, b.z) - rPad || wMinZ > Math.max(a.z, b.z) + rPad) continue
+          const alx = a.x + a.lx * a.halfL, alz = a.z + a.lz * a.halfL
+          const arx = a.x - a.lx * a.halfR, arz = a.z - a.lz * a.halfR
+          const blx = b.x + b.lx * b.halfL, blz = b.z + b.lz * b.halfL
+          const brx = b.x - b.lx * b.halfR, brz = b.z - b.lz * b.halfR
+          let hitU: number | null = null
+          const dx = b.x - a.x, dz = b.z - a.z, len2 = dx * dx + dz * dz || 1
+          for (const [px, pz] of probes) {
+            if (inTriXZ(px, pz, alx, alz, arx, arz, brx, brz) || inTriXZ(px, pz, alx, alz, brx, brz, blx, blz)) {
+              hitU = Math.max(0, Math.min(1, ((px - a.x) * dx + (pz - a.z) * dz) / len2))
+              break
+            }
+          }
+          if (hitU === null) {
+            const edges: readonly (readonly [number, number, number, number])[] = [
+              [alx, alz, blx, blz], [arx, arz, brx, brz], [alx, alz, arx, arz], [blx, blz, brx, brz],
+            ]
+            for (const [ea, eb, ec, ed] of edges) {
+              const hit = segIntersectXZ(x0, z0, x1, z1, ea, eb, ec, ed)
+              if (hit) {
+                hitU = Math.max(0, Math.min(1, ((hit.x - a.x) * dx + (hit.z - a.z) * dz) / len2))
+                break
+              }
+            }
+          }
+          if (hitU === null) continue
+          const yA = (a.left + a.right) * 0.5 + a.crown + liftOther
+          const yB = (b.left + b.right) * 0.5 + b.crown + liftOther
+          const cy = yA + (yB - yA) * hitU
+          if (cy > footY - 0.05 && cy < topY - 0.08) return true
+        }
+      }
+      return false
+    },
     deckAt(road, dist) {
       const p = bridges.get(road)
       return p ? evalBridgeProfile(p, dist) : null
@@ -1610,6 +1670,7 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
         const footMin = Math.min(prev.feet[k], s.feet[k]) - STREET_WALL_FOOT_M
         const topMax = Math.max(y0, y1) + s.crown + lift
         if (layout?.blocksCrossing?.(x0, z0, x1, z1, footMin, topMax)) continue
+        if (layout?.blocksRoad?.(road, x0, z0, x1, z1, footMin, topMax, (r) => layStreet(r, world, ground, dryM, river, layout, onBed))) continue
         const at = (v: number) => acc.pos.slice(3 * v, 3 * v + 3)
         streetWall(acc, at(before[k]), at(pair[k]), prev.feet[k] - STREET_WALL_FOOT_M - anchor.y, s.feet[k] - STREET_WALL_FOOT_M - anchor.y, prev.along, s.along, s.lx * sign, s.lz * sign, road.wallColour)
       }

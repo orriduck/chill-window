@@ -192,9 +192,15 @@ async function prepare(site: Site): Promise<Prepared> {
   }
   if (plan) {
     const url = models[`./stationModels/${id}.frontage.glb`]
-    const [{ stationSteps, corridorSteps }, layout, frontage] = await Promise.all([
+    const [{ stationSteps, corridorSteps }, layout, frontage, northCrossings] = await Promise.all([
       import('./stationPlan'), plan(),
       url ? loadModel(url).catch(() => undefined) : undefined, // The regular plan remains usable offline.
+      site.leg === 'north'
+        ? Promise.all([import('../../crossings'), import('./towns/northCrossings')]).then(([mod, nc]) => {
+            const existing = mod.portlandCrossingsOf('north')
+            return existing.length ? existing : mod.registerPortlandCrossings('north', nc.CROSSINGS, m => m + 8_000)
+          })
+        : undefined,
     ])
     frontage?.traverse(obj => { if (obj instanceof Mesh) obj.userData.ownsMaterial = true })
     const steps = 'beams' in layout ? corridorSteps(id, layout) : (() => {
@@ -207,7 +213,29 @@ async function prepare(site: Site): Promise<Prepared> {
             return land.ground(from, left) - land.altitude(from)
           }
         : undefined
-      return stationSteps(id, layout, rows, first, SOUTH_S - site.d, frontage, groundAt)
+      // northCrossings uses LEAD_M = 8_000 in towns.ts (toGame = m => m + 8_000)
+      const crossingSitePast = 8_000 - site.d
+      const nearUnders = northCrossings?.filter(c => {
+        if (c.kind !== 'under') return false
+        return c.points.some(p => Math.abs(p.past - crossingSitePast) < 400)
+      })
+      const inUnderpass = nearUnders?.length
+        ? (along: number, left: number) => {
+            const past = crossingSitePast + along
+            for (const c of nearUnders) {
+              const reach = c.halfM + 1.0
+              for (let i = 1; i < c.points.length; i++) {
+                const a = c.points[i - 1], b = c.points[i]
+                const dx = b.past - a.past, dz = b.lat - a.lat
+                const len2 = dx * dx + dz * dz || 1
+                const t = Math.max(0, Math.min(1, ((past - a.past) * dx + (left - a.lat) * dz) / len2))
+                if (Math.hypot(past - (a.past + dx * t), left - (a.lat + dz * t)) <= reach) return true
+              }
+            }
+            return false
+          }
+        : undefined
+      return stationSteps(id, layout, rows, first, SOUTH_S - site.d, frontage, groundAt, inUnderpass)
     })()
     let step = steps.next()
     for (let until = performance.now() + BUILD_SLICE_MS; !step.done; step = steps.next()) {
