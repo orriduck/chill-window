@@ -2,12 +2,14 @@ import * as THREE from 'three/webgpu'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import {
   abs,
+  attribute,
   cameraPosition,
   color,
   float,
   fract,
   fwidth,
   max,
+  min,
   mix,
   positionWorld,
   smoothstep,
@@ -138,12 +140,15 @@ function createChainLinkFenceMaterial(): THREE.MeshStandardNodeMaterial {
   const wireB = float(1.0).sub(smoothstep(float(0.075), float(0.075).add(fwB), dB))
   const diamondMask = max(wireA, wireB)
 
-  // Galvanized top/bottom tension rails + clean tubular fence posts every 3.2 m (near only)
+  // Galvanized top/bottom tension rails + clean tubular fence posts every 3.2 m + terminal end posts at every run boundary (near only)
   const topRail = smoothstep(float(0.91), float(0.95), uvNode.y)
   const botRail = float(1.0).sub(smoothstep(float(0.04), float(0.08), uvNode.y))
   const postPhase = abs(fract(uvNode.x.div(3.2)).sub(0.5))
   const postMask = float(1.0).sub(smoothstep(float(0.02), float(0.038), postPhase))
-  const nearAlpha = max(diamondMask.mul(0.78), max(max(topRail, botRail).mul(0.92), postMask.mul(0.92)))
+  const runSpan = attribute('aRunSpan', 'vec2')
+  const endDist = min(abs(uvNode.x.sub(runSpan.x)), abs(uvNode.x.sub(runSpan.y)))
+  const endPostMask = float(1.0).sub(smoothstep(float(0.055), float(0.10), endDist))
+  const nearAlpha = max(diamondMask.mul(0.78), max(max(topRail, botRail).mul(0.92), max(postMask, endPostMask).mul(0.92)))
 
   // Smoothly transition across 24..40 m into a uniform non-cutout translucent grey continuous ribbon
   const ribbonT = smoothstep(float(FENCE_MESH_FADE_START_M), float(FENCE_RIBBON_SOLID_M), dist)
@@ -255,6 +260,7 @@ export class RailwayContinuitySystem {
     this.postsMat = createGuardrailPostsMaterial()
 
     this.fenceMesh = this.allocateRibbonMesh(this.maxFenceSegs, this.fenceMat, 'TracksideChainLinkFence')
+    this.fenceMesh.geometry.setAttribute('aRunSpan', new THREE.BufferAttribute(new Float32Array(this.maxFenceSegs * 4 * 2), 2))
     // 2 rails (top + mid) × 3 visible faces (top, outer, inner) = 6 quads per longitudinal step
     this.handrailMesh = this.allocateRibbonMesh(this.maxGuardSegs * 6, this.handrailMat, 'TracksideGuardrailHandrail')
     this.postsMesh = this.allocateRibbonMesh(this.maxGuardSegs, this.postsMat, 'TracksideGuardrailPosts')
@@ -466,9 +472,11 @@ export class RailwayContinuitySystem {
     const posAttr = geom.getAttribute('position') as THREE.BufferAttribute
     const normAttr = geom.getAttribute('normal') as THREE.BufferAttribute
     const uvAttr = geom.getAttribute('uv') as THREE.BufferAttribute
+    const runSpanAttr = geom.getAttribute('aRunSpan') as THREE.BufferAttribute
     const pos = posAttr.array as Float32Array
     const norm = normAttr.array as Float32Array
     const uvs = uvAttr.array as Float32Array
+    const runSpans = runSpanAttr.array as Float32Array
 
     const startS = Math.floor((centerS - FENCE_BACK_M) / FENCE_STEP_M) * FENCE_STEP_M
     const endS = Math.ceil((centerS + FENCE_AHEAD_M) / FENCE_STEP_M) * FENCE_STEP_M
@@ -485,8 +493,21 @@ export class RailwayContinuitySystem {
       knots.push(smp)
     }
     let quadCount = 0
+    const flushRun = (firstQuad: number, lastQuad: number, startU: number, endU: number) => {
+      if (lastQuad < firstQuad) return
+      for (let q = firstQuad; q <= lastQuad; q++) {
+        for (let v = 0; v < 4; v++) {
+          const i = (q * 4 + v) * 2
+          runSpans[i] = startU
+          runSpans[i + 1] = endU
+        }
+      }
+    }
     for (const side of [-1, 1] as const) {
       let px = 0, py0 = 0, py1 = 0, pz = 0, ps = -Infinity
+      let runFirstQuad = -1
+      let runStartU = 0
+      let runEndU = 0
       for (const smp of knots) {
         const s = smp.s
         if (smp.stationFactor > 0.08 && !ctx.stationFence?.(s, side)) continue
@@ -511,26 +532,45 @@ export class RailwayContinuitySystem {
         const cx = smp.pos.x + smp.flatRight.x * lat
         const cz = smp.pos.z + smp.flatRight.z * lat
 
-        if (s - ps === FENCE_STEP_M) {
+        let connected = s - ps === FENCE_STEP_M
+        if (connected && ctx.sampleGroundY && (gy < 2.0 || smp.pos.y - gy > EMBANKMENT_GUARDRAIL_MIN_DROP_M * 0.5)) {
+          const midSmp = ctx.sampleLocal((ps + s) * 0.5)
+          const midGy = ctx.sampleGroundY(midSmp, lat)
+          if (midGy < 0.35 || midSmp.pos.y - midGy > EMBANKMENT_GUARDRAIL_MIN_DROP_M) connected = false
+        }
+        if (connected) {
+          const q = quadCount++
           const nx = -smp.flatRight.x * side
           const nz = -smp.flatRight.z * side
+          const u0 = ps - uvOriginS
+          const u1 = s - uvOriginS
           this.pushQuad(
-            pos, norm, uvs, quadCount++,
+            pos, norm, uvs, q,
             px, py0, pz,
             cx, cy0, cz,
             px, py1, pz,
             cx, cy1, cz,
             nx, 0, nz,
-            ps - uvOriginS, 0, s - uvOriginS, 1
+            u0, 0, u1, 1
           )
+          if (runFirstQuad < 0) {
+            runFirstQuad = q
+            runStartU = u0
+          }
+          runEndU = u1
+        } else if (runFirstQuad >= 0) {
+          flushRun(runFirstQuad, quadCount - 1, runStartU, runEndU)
+          runFirstQuad = -1
         }
         px = cx; py0 = cy0; py1 = cy1; pz = cz; ps = s
       }
+      if (runFirstQuad >= 0) flushRun(runFirstQuad, quadCount - 1, runStartU, runEndU)
     }
 
     posAttr.needsUpdate = true
     normAttr.needsUpdate = true
     uvAttr.needsUpdate = true
+    runSpanAttr.needsUpdate = true
     geom.setDrawRange(0, quadCount * 6)
     this.fenceMesh.visible = quadCount > 0
   }

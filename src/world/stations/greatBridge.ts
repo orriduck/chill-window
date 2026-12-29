@@ -53,7 +53,16 @@ export function buildGreatBridge(acc: Acc, bridge: GreatBridge, at: BridgePoint,
   for (let i = 0; i < panels; i++) {
     const a = first + i * step, b = a + step
     bar(acc, at(a, AXIS_M, DECK_TOP_M - DECK_DEPTH_M / 2), at(b, AXIS_M, DECK_TOP_M - DECK_DEPTH_M / 2), DECK_HALF_M * 2, DECK_DEPTH_M, STONE)
-    for (const side of [-1, 1]) bar(acc, at(a, AXIS_M + side * DECK_HALF_M, 0.45), at(b, AXIS_M + side * DECK_HALF_M, 0.45), 0.12, 0.12, STEEL)
+    for (const side of [-1, 1]) {
+      const right = AXIS_M + side * DECK_HALF_M
+      bar(acc, at(a, right, 0.45), at(b, right, 0.45), 0.12, 0.12, STEEL)
+      const posts = Math.max(1, Math.ceil(step / 3.5))
+      for (let p = 0; p < posts; p++) {
+        const along = a + (p * step) / posts
+        bar(acc, at(along, right, DECK_TOP_M), at(along, right, 0.45), 0.10, 0.10, STEEL)
+      }
+      if (i === panels - 1) bar(acc, at(b, right, DECK_TOP_M), at(b, right, 0.45), 0.10, 0.10, STEEL)
+    }
   }
 
   const ribs = Math.round(bridge.spanM / PANEL_M)
