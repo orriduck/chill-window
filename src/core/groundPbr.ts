@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { Fn, abs, float, mix, step, texture, vec3 } from 'three/tsl'
+import { abs, float, mix, step, texture, vec3 } from 'three/tsl'
 import { withAssetVersion } from './assetVersion'
 import { BASIS_TRANSCODER_PATH, configureKtx2Loader, loadKtx2RgbaPixels, loadKtx2Texture } from './ktx2Loader'
 import { buildHexTileCoords } from '../world/surfaceShading'
@@ -126,29 +126,25 @@ export interface GroundSurfaceNodes {
  */
 export function groundSurfaceNodes(set: GroundPbrSet, xz: any): GroundSurfaceNodes {
   const spec = GROUND_PBR_SPECS[set.id]
-  const albedo = Fn(() => {
-    const h = buildHexTileCoords(xz.div(spec.tileM))
-    const a1 = texture(set.albedo, h.uv1).grad(h.gx, h.gy).rgb.toVar()
-    const a2 = texture(set.albedo, h.uv2).grad(h.gx, h.gy).rgb.toVar()
-    const a3 = texture(set.albedo, h.uv3).grad(h.gx, h.gy).rgb.toVar()
-    return a1.mul(h.w1).add(a2.mul(h.w2)).add(a3.mul(h.w3))
-  })()
-  const normalTS = Fn(() => {
-    const h = buildHexTileCoords(xz.div(spec.tileM))
-    // Rows are stored top-down (no flipY), so the OpenGL green axis points along -v.
-    const n1 = texture(set.normal, h.uv1).grad(h.gx, h.gy).rgb.toVar()
-    const n2 = texture(set.normal, h.uv2).grad(h.gx, h.gy).rgb.toVar()
-    const n3 = texture(set.normal, h.uv3).grad(h.gx, h.gy).rgb.toVar()
-    const nBlend = n1.mul(h.w1).add(n2.mul(h.w2)).add(n3.mul(h.w3)).mul(2.0).sub(1.0).mul(vec3(1.0, -1.0, 1.0)).toVar()
-    return vec3(nBlend.x, nBlend.y, nBlend.z.max(0.05)).normalize()
-  })()
-  const roughness = Fn(() => {
-    const h = buildHexTileCoords(xz.div(spec.tileM))
-    const r1 = texture(set.roughness, h.uv1).grad(h.gx, h.gy).r.toVar()
-    const r2 = texture(set.roughness, h.uv2).grad(h.gx, h.gy).r.toVar()
-    const r3 = texture(set.roughness, h.uv3).grad(h.gx, h.gy).r.toVar()
-    return r1.mul(h.w1).add(r2.mul(h.w2)).add(r3.mul(h.w3))
-  })()
+  const h = buildHexTileCoords(xz.div(spec.tileM))
+
+  const a1 = texture(set.albedo, h.uv1).grad(h.gx, h.gy).rgb.toVar()
+  const a2 = texture(set.albedo, h.uv2).grad(h.gx, h.gy).rgb.toVar()
+  const a3 = texture(set.albedo, h.uv3).grad(h.gx, h.gy).rgb.toVar()
+  const albedo = a1.mul(h.w1).add(a2.mul(h.w2)).add(a3.mul(h.w3)).toVar()
+
+  // Rows are stored top-down (no flipY), so the OpenGL green axis points along -v.
+  const n1 = texture(set.normal, h.uv1).grad(h.gx, h.gy).rgb.toVar()
+  const n2 = texture(set.normal, h.uv2).grad(h.gx, h.gy).rgb.toVar()
+  const n3 = texture(set.normal, h.uv3).grad(h.gx, h.gy).rgb.toVar()
+  const nBlend = n1.mul(h.w1).add(n2.mul(h.w2)).add(n3.mul(h.w3)).mul(2.0).sub(1.0).mul(vec3(1.0, -1.0, 1.0)).toVar()
+  const normalTS = vec3(nBlend.x, nBlend.y, nBlend.z.max(0.05)).normalize()
+
+  const r1 = texture(set.roughness, h.uv1).grad(h.gx, h.gy).r.toVar()
+  const r2 = texture(set.roughness, h.uv2).grad(h.gx, h.gy).r.toVar()
+  const r3 = texture(set.roughness, h.uv3).grad(h.gx, h.gy).r.toVar()
+  const roughness = r1.mul(h.w1).add(r2.mul(h.w2)).add(r3.mul(h.w3)).toVar()
+
   const detail = albedo.div(vec3(...spec.meanLinear))
   return { albedo, detail, normalTS, roughness }
 }
