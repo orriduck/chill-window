@@ -156,3 +156,73 @@ it('lets riders see through the Pike barrier beside the Back Bay approach', () =
   }
   expect(blocked).toBeLessThan(20)
 })
+
+it('keeps baked roadLevels ground out of the NEC_Cover inner walls along the Back Bay cut (SE-BOS-001)', () => {
+  const spline = new WorldSpline(SOUTH_S)
+  const stop = spline.sampleLocal(SOUTH_S)
+  const at = southOrigin(stop.worldPos, stop.flatLeft)
+  const segs: { x: number; z: number; y: number; lx: number; lz: number }[] = []
+  for (let d = -1820; d <= -1630; d += 1) {
+    const smp = spline.sampleLocal(SOUTH_S + d)
+    if (smp.tunnelFactor < 0.45) continue
+    const p = smp.worldPos.clone().sub(at)
+    segs.push({
+      x: p.dot(stop.flatLeft),
+      z: p.dot(stop.tangent),
+      y: p.y,
+      lx: smp.flatLeft.dot(stop.flatLeft),
+      lz: smp.flatLeft.dot(stop.tangent)
+    })
+  }
+  const cell = 10
+  const grid = new Map<string, typeof segs>()
+  for (const s of segs) {
+    const key = `${Math.floor(s.x / cell)},${Math.floor(s.z / cell)}`
+    let bucket = grid.get(key)
+    if (!bucket) grid.set(key, (bucket = []))
+    bucket.push(s)
+  }
+  // Double-track NEC_Cover bore walls relative to Track 1 center: -2.10 ± 5.35 m => left +3.25 m, right -7.45 m.
+  const walls = [3.25, -7.45]
+  let piercing = 0
+  scene.traverse(node => {
+    if (!(node instanceof Mesh) || !node.name.includes('roads_outer')) return
+    const pos = node.geometry.getAttribute('position')
+    const idx = node.geometry.index!
+    const v = new Vector3()
+    for (let i = 0; i < idx.count; i += 3) {
+      const tri = [0, 1, 2].map(k => {
+        v.fromBufferAttribute(pos, idx.getX(i + k)).applyMatrix4(node.matrixWorld)
+        return [v.x, v.y, v.z] as const
+      })
+      const mx = (tri[0][0] + tri[1][0] + tri[2][0]) / 3
+      const mz = (tri[0][2] + tri[1][2] + tri[2][2]) / 3
+      const near = grid.get(`${Math.floor(mx / cell)},${Math.floor(mz / cell)}`)
+      if (!near) continue
+      let best = near[0]
+      let bestDistSq = Infinity
+      for (const s of near) {
+        const d2 = (s.x - mx) ** 2 + (s.z - mz) ** 2
+        if (d2 < bestDistSq) {
+          bestDistSq = d2
+          best = s
+        }
+      }
+      if (bestDistSq > 100) continue
+      const fls = tri.map(p => (p[0] - best.x) * best.lx + (p[2] - best.z) * best.lz)
+      for (const wall of walls) {
+        if (!(Math.min(...fls) < wall && Math.max(...fls) > wall)) continue
+        let maxY = -Infinity
+        for (const [e0, e1] of [[0, 1], [1, 2], [2, 0]] as const) {
+          if ((fls[e0] - wall) * (fls[e1] - wall) <= 0 && fls[e0] !== fls[e1]) {
+            const u = (wall - fls[e0]) / (fls[e1] - fls[e0])
+            maxY = Math.max(maxY, tri[e0][1] + u * (tri[e1][1] - tri[e0][1]))
+          }
+        }
+        // Check below the overpass/cover roof soffit (~6.0 m above rail) so street decks on top of the bore are excluded.
+        if (maxY > best.y - 0.1 && maxY < best.y + 5.8) piercing++
+      }
+    }
+  })
+  expect(piercing).toBe(0)
+})

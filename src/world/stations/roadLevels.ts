@@ -213,7 +213,7 @@ function roadIndex(roads: Road[]): (a: number, l: number, reach: number) => Cove
 export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: LevelGround, tracks: readonly (readonly (readonly number[])[])[], acc: Acc): Generator<void, void, void> {
   const world = (a: number, l: number): [number, number] => [frame.fx * a + frame.lx * l, frame.fz * a + frame.lz * l]
   const boston = data.id === 'boston-south'
-  if (boston) data = southBayCut(data)
+  if (boston) data = southBayCut(data, tracks)
   const roads = data.roads.map(decode)
   clampBridgeElevations(roads)
   const over = roadIndex(roads)

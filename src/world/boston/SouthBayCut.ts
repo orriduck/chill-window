@@ -9,7 +9,7 @@ type Strip = (p: Point[], n: Point, colour: Point) => void
 // Match the physical ends, not the array order of the OSM extract.
 const near = (p: number[], a: number, l: number) => Math.hypot(a - p[0], l - p[1]) < 1
 
-export function southBayCut(data: RoadLevels) {
+export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readonly number[])[])[] = []) {
   // At the split both rail surveys detect the same step. Keep the longer
   // strand. West of Arlington the Pike edge itself carries the bank.
   const walls: Wall[] = []
@@ -116,6 +116,35 @@ export function southBayCut(data: RoadLevels) {
           if (side < -2 || side > 1.6) continue
           const foot = w[j - 4] + t * (w[j + 2] - w[j - 4])
           result[i + 2] = Math.min(result[i + 2], foot - 0.12)
+        }
+      }
+    }
+  }
+  // A coarse ground triangle can also slice through the vertical NEC_Cover
+  // concrete wall where the median strip edge runs beside the Back Bay cut
+  // (SE-BOS-001). Push the break in slope just behind the wall (matching the
+  // cut floor), leaving the upper median strip and the Pike wall untouched.
+  const leftWallM = 3.25
+  for (const trk of tracks) for (let j = 1; j < trk.length; j++) {
+    const [a0, l0, y0] = trk[j - 1], [a1, l1, y1] = trk[j]
+    const u = a1 - a0, z = l1 - l0, lenSq = u * u + z * z
+    if (lenSq < 1e-4) continue
+    if (Math.max(l0, l1) < 1040 || Math.min(l0, l1) > 1210 || Math.max(a0, a1) < -775 || Math.min(a0, a1) > -695) continue
+    const len = Math.sqrt(lenSq)
+    // Keep the wall normal on the NEC_Cover left side regardless of track travel direction.
+    const sgn = z < 0 ? 1 : -1
+    const nlA = sgn * (-z / len), nlL = sgn * (u / len)
+    for (let x = Math.floor((Math.min(a0, a1) - 6) / 8); x <= Math.floor((Math.max(a0, a1) + 6) / 8); x++) {
+      for (let y = Math.floor((Math.min(l0, l1) - 6) / 8); y <= Math.floor((Math.max(l0, l1) + 6) / 8); y++) {
+        for (const i of cells.get(x * 1000 + y) ?? []) {
+          const da = v[i] - a0, dl = v[i + 1] - l0
+          const t = (u * da + z * dl) / lenSq
+          if (!(t >= 0 && t <= 1)) continue
+          const side = (da - t * u) * nlA + (dl - t * z) * nlL
+          if (side < leftWallM - 1.3 || side > leftWallM + 1.35) continue
+          const railY = y0 + t * (y1 - y0)
+          if (result[i + 2] <= railY - 0.25 || result[i + 2] >= railY + 4.5) continue
+          result[i + 2] = Math.min(result[i + 2], railY - 0.36)
         }
       }
     }
