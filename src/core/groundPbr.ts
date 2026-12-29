@@ -19,7 +19,7 @@ export const GROUND_PBR_SPECS: Record<GroundPbrSetId, GroundPbrSpec> = {
   cess: { file: 'gravel-ground', tileM: 3.0, meanLinear: [0.2978, 0.2362, 0.1512] },
   ground: { file: 'forest-ground', tileM: 2.0, meanLinear: [0.2934, 0.2497, 0.1215] },
   asphalt: { file: 'road-asphalt', tileM: 2.0, meanLinear: [0.0579, 0.0462, 0.0369] },
-  grass: { file: 'meadow-grass', tileM: 2.4, meanLinear: [0.0603, 0.1091, 0.0226] }
+  grass: { file: 'meadow-grass', tileM: 2.4, meanLinear: [0.0621, 0.1116, 0.0231] }
 }
 
 export { BASIS_TRANSCODER_PATH }

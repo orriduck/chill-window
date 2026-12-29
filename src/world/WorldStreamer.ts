@@ -920,9 +920,9 @@ export class WorldStreamer {
     const triWeightsRaw = pow(abs(normalWorld).add(vec3(0.001, 0.001, 0.001)), vec3(6.0, 6.0, 6.0))
     const triWeightSum = triWeightsRaw.x.add(triWeightsRaw.y).add(triWeightsRaw.z)
     const triW = triWeightsRaw.div(triWeightSum)
-    const triUvX = vec2(positionWorld.z.mul(0.068), positionWorld.y.mul(0.135))
-    const triUvY = worldXZ().mul(0.075)
-    const triUvZ = vec2(positionWorld.x.mul(0.068), positionWorld.y.mul(0.135))
+    const triUvX = vec2(positionWorld.z.mul(0.095), positionWorld.y.mul(0.095))
+    const triUvY = worldXZ().mul(0.095)
+    const triUvZ = vec2(positionWorld.x.mul(0.095), positionWorld.y.mul(0.095))
 
     // Pack all 7 terrain PBR maps (granite + snow + forest-ground) into TWO 2D DataArrayTextures
     // (1 sRGB albedo array + 1 linear normal/roughness array) -> frees 5 WebGPU fragment slots (15/16 -> 10/16)!
@@ -943,7 +943,7 @@ export class WorldStreamer {
     const triRockLayer = arrays.hasGraniteAlbedo ? graniteLayer : groundLayer
     const hasTriRockAlbedo = arrays.hasGraniteAlbedo || arrays.hasGroundScan
     const hasTriRockNormal = arrays.hasGraniteNormal || arrays.hasGroundScan
-    const triRockMeanLuma = arrays.hasGraniteAlbedo ? 0.075 : 0.145
+    const triRockMeanLuma = arrays.hasGraniteAlbedo ? 0.080 : 0.145
 
     const triGraniteRgb = hasTriRockAlbedo
       ? texture(albedoArray, triUvX)
