@@ -415,11 +415,14 @@ export function kitGamePath(spline: StationSplineLike, stopS: number, anchor: TH
       }
     }
     const maxAltD2 = PATH_PAD_M * PATH_PAD_M
-    const otherS = bestRun === 1
-      ? (best2 <= maxAltD2 ? bs2 : undefined)
-      : bestRun === 2
-        ? (best1 <= maxAltD2 ? bs1 : undefined)
-        : undefined
+    const outsideYard = Math.abs(bs - stopS) > 2_000
+    const otherS = !outsideYard
+      ? undefined
+      : bestRun === 1
+        ? (best2 <= maxAltD2 ? bs2 : undefined)
+        : bestRun === 2
+          ? (best1 <= maxAltD2 ? bs1 : undefined)
+          : undefined
     return otherS !== undefined ? { s: bs, left: bl, otherS } : { s: bs, left: bl }
   }
 }
@@ -558,7 +561,7 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
       return {
         low: Math.min(primary.low, alt.low),
         mid: Math.min(primary.mid, alt.mid),
-        high: Math.min(primary.high, alt.high)
+        high: primary.high
       }
     },
     farBlocked(x: number, z: number, radiusM: number): boolean {
