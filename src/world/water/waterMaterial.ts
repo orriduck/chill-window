@@ -465,10 +465,13 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
     const r0 = reflect(view.negate(), n).toVar(), r = vec3(r0.x, abs(r0.y).add(sigma.mul(0.55)).max(0.01), r0.z).normalize().toVar()
     const hidden = float(0).toVar(), bankFar = float(0).toVar()
     for (const d of REFLECT_STEPS_M) {
-      const q = xz.add(r.xz.mul(d)).toVar(), land = (d < 480 ? shoreNear(q, float(Math.min(3, Math.log2(d / 12 + 1)))) : shoreFar(q, float(1))) as { bed: Node; cover: Node }
-      const top = land.bed.add(smoothstep(0.6, 5, land.bed.sub(here.y)).mul(BANK_COVER_M)).toVar(), soft = float(d).mul(sigma.mul(0.35).add(0.032)).add(0.45).toVar()
-      const inMap = d < 480 ? nearShoreShare(q) : float(1)
-      const hit = smoothstep(soft.negate(), soft, top.sub(here.y.add(r.y.mul(d)))).mul(inMap).toVar()
+      const q = xz.add(r.xz.mul(d)).toVar()
+      const farLand = shoreFar(q, float(1))
+      const landBed = d < 480
+        ? mix(farLand.bed, shoreNear(q, float(Math.min(3, Math.log2(d / 12 + 1)))).bed, nearShoreShare(q)).toVar()
+        : farLand.bed.toVar()
+      const top = landBed.add(smoothstep(0.6, 5, landBed.sub(here.y)).mul(BANK_COVER_M)).toVar(), soft = float(d).mul(sigma.mul(0.35).add(0.032)).add(0.45).toVar()
+      const hit = smoothstep(soft.negate(), soft, top.sub(here.y.add(r.y.mul(d)))).toVar()
       bankFar.assign(mix(bankFar, float(1 - Math.exp(-d / 2200)), hit.mul(float(1).sub(hidden))))
       hidden.assign(hidden.max(hit))
     }

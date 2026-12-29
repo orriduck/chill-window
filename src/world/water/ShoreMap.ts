@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { abs, float, mix, positionWorld, smoothstep, texture, uniform, vec4 } from 'three/tsl'
+import { float, mix, positionWorld, smoothstep, texture, uniform, vec4 } from 'three/tsl'
 import { yardGroundShare } from '../stations/yardGround'
 
 type Node = any
@@ -53,10 +53,25 @@ function read(l: Layer, xz: Node, lod: Node): ShoreSample {
   return { quay, laid: s.a, bed: s.r.add(l.centre.z).sub(quay.mul(QUAY_BED_M)), cover: s.g, level: s.b.div(s.g.max(0.001)).sub(LEVEL_BIAS_M).add(l.centre.z) }
 }
 
-/** 1 inside the near map, falling to 0 at its rim. */
+/** Smoothstep helper matching GLSL/TSL semantics for CPU tests and docs parity. */
+const smoothstepScalar = (edge0: number, edge1: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)))
+  return t * t * (3 - 2 * t)
+}
+
+/** Near-map radial blend bounds as fractions of `near.spanM` (wide smooth feather, strictly inside texture bounds). */
+export const NEAR_SHORE_FADE_START = 0.32
+export const NEAR_SHORE_FADE_END = 0.47
+
+/** Radial 0..1 weight inside the near shore map: 1 in the inner circle, smoothly tapering to 0 before the rim. */
+export function nearShoreShareValue(dx: number, dz: number, spanM = near.spanM): number {
+  return 1 - smoothstepScalar(spanM * NEAR_SHORE_FADE_START, spanM * NEAR_SHORE_FADE_END, Math.hypot(dx, dz))
+}
+
+/** 1 inside the near map, falling radially to 0 before its rim so no square corners show on water. */
 export function nearShoreShare(xz: Node): Node {
-  const d = abs(xz.sub(near.centre.xy)) as Node
-  return float(1).sub(smoothstep(near.spanM * 0.4, near.spanM * 0.47, d.x.max(d.y)))
+  const d = xz.sub(near.centre.xy) as Node
+  return float(1).sub(smoothstep(near.spanM * NEAR_SHORE_FADE_START, near.spanM * NEAR_SHORE_FADE_END, d.length()))
 }
 
 export const shoreNear = (xz: Node, lod: Node = float(0)): ShoreSample => read(near, xz, lod)
@@ -64,20 +79,22 @@ export const shoreFar = (xz: Node, lod: Node = float(0)): ShoreSample => read(fa
 
 /** 1 where the land is drawn: nothing of it may stand in city water. Outside a map its rim would repeat, so each map counts only inside. */
 export function landMask(xz: Node): Node {
-  const inside = nearShoreShare(xz).greaterThan(0.01), d = abs(xz.sub(far.centre.xy)) as Node
+  const inside = nearShoreShare(xz).greaterThan(0.01), d = xz.sub(far.centre.xy) as Node
   // Coarse land far from the line loses a narrow bed and would stand over the river.
   const standsIn = (s: ShoreSample) => s.laid.greaterThan(0.45).and(positionWorld.y.greaterThan(s.level.sub(0.03)))
   const a = shoreNear(xz), b = shoreFar(xz)
-  const farOpen = b.cover.greaterThan(0.98).and(b.quay.greaterThan(0.98).or(standsIn(b))).and(d.x.max(d.y).lessThan(far.spanM * 0.49))
+  const farOpen = b.cover.greaterThan(0.98).and(b.quay.greaterThan(0.98).or(standsIn(b))).and(d.length().lessThan(far.spanM * 0.48))
   return inside.select(a.laid.lessThan(0.7).and(standsIn(a).not()), farOpen.not())
 }
 
 export function shoreAt(xz: Node, lod: number): ShoreSample {
   const a = shoreNear(xz, float(lod)), b = shoreFar(xz, float(Math.max(0, lod - 3))), t = nearShoreShare(xz)
-  return { quay: a.quay.mul(t), laid: a.laid.mul(t), bed: mix(b.bed, a.bed, t), cover: mix(b.cover, a.cover, t), level: mix(b.level, a.level, step05(t)) }
+  const nearValid = smoothstep(0.02, 0.15, a.cover), farValid = smoothstep(0.02, 0.15, b.cover)
+  const wA = nearValid.mul(t), wB = farValid.mul(float(1).sub(t))
+  const wSum = wA.add(wB).max(0.0001)
+  const level = a.level.mul(wA).add(b.level.mul(wB)).div(wSum)
+  return { quay: a.quay.mul(t), laid: a.laid.mul(t), bed: mix(b.bed, a.bed, t), cover: mix(b.cover, a.cover, t), level }
 }
-
-const step05 = (t: Node): Node => smoothstep(0.49, 0.51, t)
 
 /**
  * The land and all water of the scene, drawn from above into two textures: height of the bed, water cover, water level.
