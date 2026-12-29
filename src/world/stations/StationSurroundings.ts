@@ -338,7 +338,7 @@ const PATH_COARSE_STRIDE = 8
  * kit reach (inbound, and for a terminus the departure line past the throat) whatever the train's position,
  * unlike the terrain cache, which only covers a window around the train.
  */
-export function kitGamePath(spline: StationSplineLike, stopS: number, anchor: THREE.Vector3, departureM = PATH_REACH_M): (x: number, z: number) => { s: number; left: number } {
+export function kitGamePath(spline: StationSplineLike, stopS: number, anchor: THREE.Vector3, departureM = PATH_REACH_M): (x: number, z: number) => { s: number; left: number; otherS?: number } {
   const foldAlong = reversalFoldAlong(stopS)
   const ranges: [number, number][] = Number.isFinite(foldAlong)
     ? [[stopS - PATH_REACH_M, stopS + foldAlong], [stopS + foldAlong + TERMINUS_STUB_M, stopS + foldAlong + TERMINUS_STUB_M + departureM]]
@@ -380,7 +380,8 @@ export function kitGamePath(spline: StationSplineLike, stopS: number, anchor: TH
   }
   return (x, z) => {
     const list = cells.get(key(Math.floor(x / PATH_CELL_M), Math.floor(z / PATH_CELL_M))) ?? far(x, z)
-    let best = Infinity, bs = stopS, bl = 0
+    let best = Infinity, bs = stopS, bl = 0, bestRun = 0
+    let best1 = Infinity, bs1 = stopS, best2 = Infinity, bs2 = stopS
     for (let i = 0; i < list.length; i++) {
       const k = list[i]
       const ax = xs[k - 1], az = zs[k - 1], dx = xs[k] - ax, dz = zs[k] - az
@@ -388,21 +389,41 @@ export function kitGamePath(spline: StationSplineLike, stopS: number, anchor: TH
       const t = q > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / q)) : 0
       const px = x - ax - t * dx, pz = z - az - t * dz
       const d = px * px + pz * pz
+      const segS = ss[k - 1] + (ss[k] - ss[k - 1]) * t
+      const r = run[k]
+      if (r === 1 && d < best1) {
+        best1 = d
+        bs1 = segS
+      } else if (r === 2 && d < best2) {
+        best2 = d
+        bs2 = segS
+      }
       if (d < best) {
         best = d
-        bs = ss[k - 1] + (ss[k] - ss[k - 1]) * t
+        bs = segS
+        bestRun = r
         const len = Math.sqrt(q) || 1
         bl = (px * dz - pz * dx) / len
       } else {
-        // Points lie at most PATH_STEP_M apart, so the next few segments cannot come closer than the best one.
-        const skip = Math.floor((Math.sqrt(d) - Math.sqrt(best)) / PATH_STEP_M) - 1
+        // Points lie at most PATH_STEP_M apart, so the next few segments cannot come closer than this branch's best one.
+        const branchBest = r === 1 ? best1 : r === 2 ? best2 : best
+        const skip = Math.floor((Math.sqrt(d) - Math.sqrt(branchBest)) / PATH_STEP_M) - 1
         if (skip > 0) {
           const end = Math.min(list.length - 1, i + skip)
-          if (list[end] - k === end - i && run[list[end]] === run[k]) i = end
+          if (list[end] - k === end - i && run[list[end]] === r) i = end
         }
       }
     }
-    return { s: bs, left: bl }
+    const maxAltD2 = PATH_PAD_M * PATH_PAD_M
+    const outsideYard = Math.abs(bs - stopS) > 2_000
+    const otherS = !outsideYard
+      ? undefined
+      : bestRun === 1
+        ? (best2 <= maxAltD2 ? bs2 : undefined)
+        : bestRun === 2
+          ? (best1 <= maxAltD2 ? bs1 : undefined)
+          : undefined
+    return otherS !== undefined ? { s: bs, left: bl, otherS } : { s: bs, left: bl }
   }
 }
 
@@ -532,7 +553,16 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
           high: rendered - anchor.y
         }
       }
-      return withCacheFocus(surface, spline.getAnchorS(), spline.getRebaseVersion?.() ?? 0, w.s, sample)
+      const anchorS = spline.getAnchorS()
+      const rebaseVersion = spline.getRebaseVersion?.() ?? 0
+      const primary = withCacheFocus(surface, anchorS, rebaseVersion, w.s, sample)
+      if (w.otherS === undefined) return primary
+      const alt = withCacheFocus(surface, anchorS, rebaseVersion, w.otherS, sample)
+      return {
+        low: Math.min(primary.low, alt.low),
+        mid: Math.min(primary.mid, alt.mid),
+        high: primary.high
+      }
     },
     farBlocked(x: number, z: number, radiusM: number): boolean {
       const wx = x + anchor.x, wz = z + anchor.z
