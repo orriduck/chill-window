@@ -375,10 +375,16 @@ export class UnifiedWorldSurface {
   private dry = false
   private readonly riverLevels = new Map<River, Float64Array>()
   private riverFrame = ''
+  private cacheGen = 0
 
   /** World height of the water of a river at point `at` of its line, from the land on both banks. */
   public riverY(river: River, at: number, baseS: number): number {
-    const frame = `${this.spline.getAnchorS()}:${this.spline.getRebaseVersion()}:${this.spline.portland?.leg ?? ''}`
+    const i = Math.min(river.points.length - 2, Math.floor(at))
+    const sampleS = baseS + river.points[Math.min(river.points.length - 1, Math.max(0, i))][0]
+    if (!river.broadChannel && (!this.cache || sampleS < this.cache.minS || sampleS > this.cache.maxS)) {
+      this.ensureCacheAround(sampleS)
+    }
+    const frame = `${this.spline.getAnchorS()}:${this.spline.getRebaseVersion()}:${this.spline.portland?.leg ?? ''}:${this.cacheGen}`
     if (frame !== this.riverFrame) {
       this.riverFrame = frame
       this.riverLevels.clear()
@@ -393,24 +399,23 @@ export class UnifiedWorldSurface {
       if (Number.isNaN(levels[0])) levels[0] = this.spline.sampleLocal(baseS + bridge.past).worldPos.y + bridge.h
       return levels[0]
     }
-    const raw = (i: number) => (Number.isNaN(levels[i]) ? (levels[i] = this.riverBankY(river, i, baseS) - RIVER_BELOW_BANK_M) : levels[i])
-    const level = (i: number) => {
-      if (!Number.isNaN(levels[n + i])) return levels[n + i]
+    const raw = (k: number) => (Number.isNaN(levels[k]) ? (levels[k] = this.riverBankY(river, k, baseS) - RIVER_BELOW_BANK_M) : levels[k])
+    const level = (k: number) => {
+      if (!Number.isNaN(levels[n + k])) return levels[n + k]
       let sum = 0, count = 0
-      for (let j = Math.max(0, i - 3); j <= Math.min(n - 1, i + 3); j++) {
-        if (Math.abs(river.points[j][0] - river.points[i][0]) > RIVER_MEAN_M) continue
+      for (let j = Math.max(0, k - 3); j <= Math.min(n - 1, k + 3); j++) {
+        if (Math.abs(river.points[j][0] - river.points[k][0]) > RIVER_MEAN_M) continue
         sum += raw(j)
         count++
       }
-      let y = Math.min(sum / count, raw(i) + 0.3)
-      const [past, lateralM] = river.points[i]
+      let y = Math.min(sum / count, raw(k) + 0.3)
+      const [past, lateralM] = river.points[k]
       for (const b of river.bridges) {
         const near = 1 - smoothstep(...BRIDGE_LEVEL_M, Math.hypot(past - b.past, lateralM))
         if (near > 0) y += (this.spline.sampleLocal(baseS + b.past).worldPos.y + b.h - y) * near
       }
-      return (levels[n + i] = y)
+      return (levels[n + k] = y)
     }
-    const i = Math.min(n - 2, Math.floor(at))
     return level(i) + (level(i + 1) - level(i)) * (at - i)
   }
 
@@ -510,6 +515,7 @@ export class UnifiedWorldSurface {
   public swapCache(next: unknown): unknown {
     const old = this.cache
     this.cache = next as SplineCacheState | null
+    this.cacheGen++
     return old
   }
 
@@ -529,7 +535,10 @@ export class UnifiedWorldSurface {
   public ensureCacheAround(focusS: number): void {
     const route = this.spline.portland, leg = route?.leg ?? null
     if (this.other?.leg === leg && this.cache?.leg !== leg) [this.cache, this.other] = [this.other, this.cache]
-    if (!this.cacheFits(this.cache, focusS, leg)) this.cache = this.buildCache(focusS)
+    if (!this.cacheFits(this.cache, focusS, leg)) {
+      this.cache = this.buildCache(focusS)
+      this.cacheGen++
+    }
     if (!route?.nearFork()) {
       this.other = null
       return
