@@ -2414,6 +2414,7 @@ export class WorldStreamer {
       }
       arm.land.visible = rows > 1
       if (rows <= 1) continue
+      arm.land.position.copy(arm.origin).sub(this.spline.originOffset)
       ends[arm.leg] = arm.rows[rows - 1].s
       arm.land.geometry.setDrawRange(0, (rows - 1) * (LATERAL_OFFSETS.length + 1) * 6)
     }
