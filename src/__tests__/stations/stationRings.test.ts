@@ -214,4 +214,37 @@ describe('steep-hillside Ring B grounding and diagonal reserve-box clipping', ()
     expect(farRes.floating).toBe(0)
     expect(farRes.maxGap).toBeLessThan(0)
   })
+
+  it('grounds reversing-terminus buildings on the lower branch when inbound and outbound tracks overlap (SE-QC-SKY-001)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { loadScapes } = await import('../../world/legScape')
+    const { setStationKitTerrain } = await import('../../world/stations/stationKits')
+    const { makePlacer } = await import('../../world/stations/StationSurroundings')
+    const { WorldSpline } = await import('../../world/WorldSpline')
+    const { UnifiedWorldSurface } = await import('../../world/UnifiedWorldSurface')
+    await loadScapes()
+    const raw = readFileSync('public/packs/stations/quebec-city/44c1335f63a0/terrain.bin')
+    const ab = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)
+    setStationKitTerrain('quebec-city', { cellM: 150, n: 121, h: new Int16Array(ab) })
+    try {
+      const stopS = 36355434
+      // 110 km inbound: localXZ=[1729, -3406.7] previously snapped to outbound (+6182) at 28.08 m instead of inbound (~17.99 m).
+      const spline = new WorldSpline(36344284)
+      const surface = new UnifiedWorldSurface(spline)
+      surface.ensureCacheAround(36344284)
+      const anchor = spline.sampleLocal(stopS).worldPos.clone()
+      const placer = makePlacer(spline, surface, stopS, anchor)
+
+      const g110 = placer.ground(1729.0, -3406.7)
+      expect(g110.low + anchor.y).toBeLessThan(20.0)
+      expect(g110.mid + anchor.y).toBeLessThan(20.0)
+
+      // 105 km inbound: localXZ=[102.3, -8013.3] previously snapped to outbound (+10868) at 67.35 m instead of inbound (~52.87 m).
+      const g105 = placer.ground(102.3, -8013.3)
+      expect(g105.low + anchor.y).toBeLessThan(56.0)
+      expect(g105.mid + anchor.y).toBeLessThan(56.0)
+    } finally {
+      setStationKitTerrain('quebec-city', null)
+    }
+  })
 })
