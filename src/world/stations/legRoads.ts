@@ -1680,10 +1680,22 @@ export function buildTownRoad(acc: Acc, road: TownRoad, world: (past: number, la
       const sa = samples[a]!, sb = samples[b]!
       const abutStart = a > 0 && samples[a - 1]?.deck != null ? samples[a - 1]! : sa
       const abutEnd = b < samples.length - 1 && samples[b + 1]?.deck != null ? samples[b + 1]! : sb
-      if (a > 0 || !bridgeProfile.startBridgeConn) {
+      const abutClear = (s: Sample, dir: -1 | 1) => {
+        if (!layout) return true
+        const deckY = (s.left + s.right) * 0.5
+        const ring = abutmentWorldRing(s, dir)
+        const probes = [
+          { x: (ring[0].x + ring[2].x) * 0.5, z: (ring[0].z + ring[2].z) * 0.5 },
+          { x: (ring[0].x + ring[3].x) * 0.5, z: (ring[0].z + ring[3].z) * 0.5 },
+          { x: (ring[1].x + ring[2].x) * 0.5, z: (ring[1].z + ring[2].z) * 0.5 },
+          ...ring
+        ]
+        return probes.every((p) => layout.clearForPier(road, p.x, p.z, deckY))
+      }
+      if ((a > 0 || !bridgeProfile.startBridgeConn) && abutClear(abutStart, -1)) {
         emitAbutment(acc, abutStart, -1, ground, anchor)
       }
-      if (b < samples.length - 1 || !bridgeProfile.endBridgeConn) {
+      if ((b < samples.length - 1 || !bridgeProfile.endBridgeConn) && abutClear(abutEnd, 1)) {
         emitAbutment(acc, abutEnd, 1, ground, anchor)
       }
       const spanLen = sb.along - sa.along
@@ -2342,6 +2354,21 @@ function emitBox(acc: Acc, ring: readonly { x: number; z: number }[], y0: number
   }
 }
 
+function abutmentWorldRing(
+  s: { x: number; z: number; ux: number; uz: number; lx: number; lz: number; halfL: number; halfR: number },
+  intoEmbankmentDir: -1 | 1
+) {
+  // Embed 4.2 m back into the embankment/rock-cut slope and keep front flush so no wing corner slices proud.
+  const tFront = -intoEmbankmentDir * 0.1
+  const tBack = intoEmbankmentDir * 4.2
+  return [
+    { x: s.x + s.ux * tFront + s.lx * s.halfL, z: s.z + s.uz * tFront + s.lz * s.halfL },
+    { x: s.x + s.ux * tBack + s.lx * s.halfL, z: s.z + s.uz * tBack + s.lz * s.halfL },
+    { x: s.x + s.ux * tBack - s.lx * s.halfR, z: s.z + s.uz * tBack - s.lz * s.halfR },
+    { x: s.x + s.ux * tFront - s.lx * s.halfR, z: s.z + s.uz * tFront - s.lz * s.halfR }
+  ]
+}
+
 function emitAbutment(
   acc: Acc,
   s: { x: number; z: number; ux: number; uz: number; lx: number; lz: number; halfL: number; halfR: number; left: number; right: number },
@@ -2350,15 +2377,7 @@ function emitAbutment(
   anchor: { x: number; y: number; z: number }
 ): void {
   const deckY = (s.left + s.right) * 0.5
-  // Embed 4.2 m back into the embankment/rock-cut slope and keep front flush so no wing corner slices proud.
-  const tFront = -intoEmbankmentDir * 0.1
-  const tBack = intoEmbankmentDir * 4.2
-  const worldRing = [
-    { x: s.x + s.ux * tFront + s.lx * s.halfL, z: s.z + s.uz * tFront + s.lz * s.halfL },
-    { x: s.x + s.ux * tBack + s.lx * s.halfL, z: s.z + s.uz * tBack + s.lz * s.halfL },
-    { x: s.x + s.ux * tBack - s.lx * s.halfR, z: s.z + s.uz * tBack - s.lz * s.halfR },
-    { x: s.x + s.ux * tFront - s.lx * s.halfR, z: s.z + s.uz * tFront - s.lz * s.halfR }
-  ]
+  const worldRing = abutmentWorldRing(s, intoEmbankmentDir)
   // Sample centerline, shoulders, AND all 4 abutment box corners (+ front midpoint) so steep V-notch slopes never leave a floating bottom edge.
   const gSamples = [
     ground(s.x, s.z),
