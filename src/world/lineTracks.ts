@@ -118,9 +118,16 @@ export class LineLayer {
       }
       all.push(r)
     }
-    for (let s = from; s < to - 1e-6; s += STEP_M) add(this.row(s, fold, other))
+    const marks = [...new Set(keep.filter((s) => s > from + 1e-6 && s < to - 1e-6))].sort((a, b) => a - b)
+    let mi = 0
+    for (let s = from; s < to - 1e-6; s += STEP_M) {
+      while (mi < marks.length && marks[mi] < s - 1e-6) add(this.row(marks[mi++], fold, other))
+      if (mi < marks.length && Math.abs(marks[mi] - s) <= 1e-6) mi++
+      add(this.row(s, fold, other))
+    }
+    while (mi < marks.length) add(this.row(marks[mi++], fold, other))
     add(this.row(to, fold, other))
-    const out = [all[0]], hold = new Set(all.flatMap((r, k) => (keep.some((s) => Math.abs(s - r.s) < STEP_M / 2) ? [k] : [])))
+    const out = [all[0]], hold = new Set(all.flatMap((r, k) => (keep.some((s) => Math.abs(s - r.s) <= 1e-6) ? [k] : [])))
     const bends = (a: number, b: number): boolean => {
       const p = all[a], q = all[b]
       for (let k = a + 1; k < b; k++) {

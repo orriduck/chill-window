@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { portlandGeometry } from '../../world/boston/portland/geometry'
+import { PortlandRoute } from '../../world/boston/portland/route'
 import { getStationStopS, GLOBAL_STATIONS } from '../../world/GlobalRailNetwork'
 import { LineLayer } from '../../world/lineTracks'
 import { besideBranch, secondTrackAt, sharedWay } from '../../world/secondTrack'
@@ -80,4 +82,68 @@ describe('the running lines', () => {
     expect(faults).toEqual([])
     expect(holes).toBeLessThan(40)
   }, 120_000)
+
+  it.each([
+    ['Allston', portlandGeometry.toe],
+    ['Mountain Junction', portlandGeometry.junction]
+  ])('closes rail and ballast seams exactly at the %s fork boundary with no overlap', (_, dist) => {
+    const route = new PortlandRoute()
+    route.leg = 'north'
+    route.distance = dist
+    const spline = new WorldSpline(route.forkS)
+    spline.portland = route
+    const layer = new LineLayer(source(spline))
+    const forkS = route.forkS
+    const tiles = layer.tiles(forkS - 300, forkS + 600, forkS, true)
+    const forkTile = tiles.find((t) => t.key === 'fork')!
+    expect(forkTile).toBeDefined()
+    const northStrand = forkTile.strands.find((s) => s.leg === 'north')!
+    const seamS = northStrand.to
+    const nextTile = tiles.find((t) => t.key === `north${seamS}`)!
+    expect(nextTile).toBeDefined()
+
+    const spanBounds = (tile: typeof forkTile, trackPredicate: (second: boolean, rank: number) => boolean) => {
+      const { net, own, sAt, second } = layer.network(tile)
+      const byTrack = new Map<string, { min: number; max: number; spans: [number, number][] }>()
+      for (const _ of net.lay({
+        sink: (span) => {
+          const mid = (span.p.along + span.q.along) / 2
+          if (!own(span.track, mid) || !trackPredicate(second(span.track), span.track)) return null
+          const key = second(span.track) ? 'second' : 'main'
+          const s0 = sAt(span.track, span.p.along), s1 = sAt(span.track, span.q.along)
+          const lo = Math.min(s0, s1), hi = Math.max(s0, s1)
+          const cur = byTrack.get(key) ?? { min: Infinity, max: -Infinity, spans: [] }
+          cur.min = Math.min(cur.min, lo)
+          cur.max = Math.max(cur.max, hi)
+          cur.spans.push([lo, hi])
+          byTrack.set(key, cur)
+          return null
+        }
+      })) void _
+      return byTrack
+    }
+
+    // In fork tile, north tracks follow the west tracks (rank >= 2).
+    const forkBounds = spanBounds(forkTile, (_second, rank) => rank >= 2)
+    // In normal north tile, tracks are main (0) and second (1).
+    const nextBounds = spanBounds(nextTile, () => true)
+
+    for (const key of ['main', 'second']) {
+      const a = forkBounds.get(key)!
+      const b = nextBounds.get(key)!
+      expect(a, `${key} fork bounds`).toBeDefined()
+      expect(b, `${key} next bounds`).toBeDefined()
+      expect(Math.abs(a.max - seamS), `${key} fork end gap`).toBeLessThan(1e-5)
+      expect(Math.abs(b.min - seamS), `${key} next start gap`).toBeLessThan(1e-5)
+      // No overlapping spans between fork and next tile across seamS.
+      expect(a.max, `${key} overlap`).toBeLessThanOrEqual(b.min + 1e-6)
+      // No internal duplicate/overlapping spans within each tile.
+      for (const list of [a.spans, b.spans]) {
+        const sorted = [...list].sort((x, y) => x[0] - y[0])
+        for (let i = 1; i < sorted.length; i++) {
+          expect(sorted[i][0], `${key} internal overlap`).toBeGreaterThanOrEqual(sorted[i - 1][1] - 1e-6)
+        }
+      }
+    }
+  })
 })
