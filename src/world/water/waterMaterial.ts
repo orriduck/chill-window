@@ -121,6 +121,7 @@ const GREAT_LAKES_LINES = new Set([
 ])
 
 const RIVER_CORRIDOR_LINES = new Set([
+  'syracuse-albany',
   'albany-poughkeepsie',
   'poughkeepsie-penn'
 ])

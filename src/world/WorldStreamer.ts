@@ -1419,15 +1419,23 @@ export class WorldStreamer {
     const tArr = tPosAttr.array as Float32Array
     const dx = delta.x
     const dz = delta.z
-    for (let i = 0; i < tArr.length; i += 3) {
-      tArr[i] -= dx
-      tArr[i + 2] -= dz
+    if (Math.hypot(dx, dz) >= 2000 && Number.isFinite(this.lastCenterChunk)) {
+      // A multi-km jump/rebase delta would cast pooled Ring 0 vertices far off-origin in float32
+      // (leaving Ring 1's inner sawtooth mask exposed as sky/void). Rebuild Ring 0 cleanly at the new origin.
+      this.lastPooledMinChunk = Number.NaN
+      this.cachedCorridorSamples = []
+      this.rebuildPooledTerrainOnly(this.lastCenterChunk)
+    } else {
+      for (let i = 0; i < tArr.length; i += 3) {
+        tArr[i] -= dx
+        tArr[i + 2] -= dz
+      }
+      tPosAttr.needsUpdate = true
+      for (let i = 0; i < this.cachedCorridorSamples.length; i++) {
+        this.cachedCorridorSamples[i].pos.sub(delta)
+      }
     }
-    tPosAttr.needsUpdate = true
     this.pooledTerrainGroup.position.set(0, 0, 0)
-    for (let i = 0; i < this.cachedCorridorSamples.length; i++) {
-      this.cachedCorridorSamples[i].pos.sub(delta)
-    }
     this.shoreFocus.sub(delta)
     this.waterMesh.position.x -= dx
     this.waterMesh.position.z -= dz
