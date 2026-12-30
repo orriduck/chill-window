@@ -440,9 +440,27 @@ def ramps():
         correction = p[2] + .19
         for v in path:
             v[2] -= correction * max(0, 1-math.dist(v[:2], p[:2])/math.dist(p[:2], q[:2]))
-    # At these two nodes the 2021 returns are on the roof. Carry the last visible road sample inside.
-    paths['8650486'][-1][2] = paths['8650486'][-2][2]
-    paths['48941969'][0][2] = paths['48941969'][1][2]
+    # Taper the surveyed fork into the district carriageway at the shared node.
+    for key, end, height in [('48941489', -1, 9.989), ('48941971', 0, 9.989),
+                             ('289651310', -1, 9.989), ('48941970', 0, 9.819)]:
+        path = paths[key]
+        point = path[end]
+        drop = point[2] - height
+        for v in path:
+            v[2] -= drop * max(0, 1 - math.dist(v[:2], point[:2]) / 32)
+    # The parking fork shares pavement with #91 until their edges separate.
+    for point in paths['48941971'][:6]:
+        point[2] = 9.989 + (point[0] + 197.59) * .0047
+    # The district now carries both bus approaches all the way to the bus floor,
+    # including the track-aware piers. Keep only the upper parking return here.
+    del paths['8650486'], paths['48941969']
+    parking = paths['296727381']
+    del parking[4:]  # hand off to #192 at the survey section (-126.53, 28.57)
+    # Ease the steep middle spans from the roof slot to the handoff at 7.6%.
+    for point in paths['296728599'][-3:] + parking:
+        point[2] = 18.24 + (point[0] + 42.87) * .076
+    # Overlap the cut by 5 cm to absorb the two independent GLB position grids.
+    parking[-1][0] -= .05
     # One shared cross-section at each unbranched way split.
     through = [('8646086', '48941489'), ('48941971', '296728602'), ('296728599', '296727381')]
     for first, second in through:
@@ -454,9 +472,10 @@ def ramps():
         strip(concrete, [(a, l, y-.2) for a, l, y in path], width, 1.04)
         # Leave common forks open. Don't run an inner rail across a bus or parking exit.
         for side in (-1, 1):
+            fork = 21 if key == '48941971' and side == 1 else 13
             run = []
             for v in [*path, None]:
-                if v and 1 < v[2] < 18 and all(math.dist(v[:2], j) > 13 for j in
+                if v and 1 < v[2] < 18 and all(math.dist(v[:2], j) > fork for j in
                                          ((-197.59, 14.29), (-194.8, 24.32), (-240.49, 49.12))):
                     run.append((v[0], v[1], v[2]+.85))
                 else:
@@ -465,8 +484,8 @@ def ramps():
                     run = []
     # Interpretive supports at deck samples clear of the surface streets and track beds.
     for key, i in [('8646086', 7), ('8646086', 15), ('48941970', 0), ('48941970', 21),
-                   ('289651310', 4), ('8650486', 8), ('48941969', 3), ('48941971', 19),
-                   ('296728599', -9), ('296728599', -6)]:
+                   ('289651310', 4), ('48941971', 19),
+                   ('296728599', 23)]:
         a, l, y = paths[key][i]
         add_quad_box(concrete, l-.68, l+.68, -1, y-.9, a-.72, a+.72)
 

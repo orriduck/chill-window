@@ -1,11 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { Mesh, Ray, Vector3 } from 'three/webgpu'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { southBayCut } from '../../world/boston/SouthBayCut'
 import { makeLevelGround, type LevelGround } from '../../world/stations/levelGround'
 import { buildRoadLevels, clampBridgeElevations, type RoadLevels } from '../../world/stations/roadLevels'
-import { newAcc, rgb } from '../../world/stations/StationKitGeometry'
+import { newAcc, rgb, ROAD_MARK_CODE } from '../../world/stations/StationKitGeometry'
 
 const IDENTITY_FRAME = { fx: 1, fz: 0, lx: 0, lz: 1 }
 const CONCRETE = rgb(0x938f86)
@@ -64,18 +67,129 @@ function buildAcc(data: RoadLevels, ground: LevelGround) {
   return acc
 }
 
-function heightAtTri(acc: ReturnType<typeof newAcc>, i0: number, i1: number, i2: number, a: number, l: number): number | null {
-  const a0 = acc.pos[i0 * 3], l0 = acc.pos[i0 * 3 + 2], y0 = acc.pos[i0 * 3 + 1]
-  const a1 = acc.pos[i1 * 3], l1 = acc.pos[i1 * 3 + 2], y1 = acc.pos[i1 * 3 + 1]
-  const a2 = acc.pos[i2 * 3], l2 = acc.pos[i2 * 3 + 2], y2 = acc.pos[i2 * 3 + 1]
-  const det = (l1 - l2) * (a0 - a2) + (a2 - a1) * (l0 - l2)
-  if (Math.abs(det) < 1e-6) return null
-  const u = ((l1 - l2) * (a - a2) + (a2 - a1) * (l - l2)) / det
-  const w = ((l2 - l0) * (a - a2) + (a0 - a2) * (l - l2)) / det
-  const s = 1 - u - w
-  if (u >= -1e-3 && w >= -1e-3 && s >= -1e-3) return u * y0 + w * y1 + s * y2
-  return null
+type Face = { a: Vector3; b: Vector3; c: Vector3; minZ: number; maxZ: number; width: number }
+
+async function decodeSurfaces(name: 'district' | 'terminal') {
+  const bytes = Uint8Array.from(readFileSync(`src/world/boston/boston-${name}.glb`))
+  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(bytes.buffer, '')
+  scene.updateMatrixWorld(true)
+  const pavement: Face[] = [], concrete: Face[] = []
+  scene.traverse(node => {
+    if (!(node instanceof Mesh)) return
+    if (name === 'district' && !node.name.includes('_roads_')) return
+    const { index, attributes: { position, _tint: tint } } = node.geometry
+    const vertex = (i: number) => new Vector3().fromBufferAttribute(position, index.getX(i)).applyMatrix4(node.matrixWorld)
+    for (let i = 0; i < index.count; i += 3) {
+      const j = index.getX(i)
+      const road = tint && Math.round(tint.getW(j) * 255) >= ROAD_MARK_CODE
+      if (tint && !road && !CONCRETE.every((v, k) => Math.abs(tint.getComponent(j, k) - v) < 0.001)) continue
+      const a = vertex(i), b = vertex(i + 1), c = vertex(i + 2)
+      const faces = road ? pavement : concrete
+      faces.push({ a, b, c, minZ: Math.min(a.z, b.z, c.z), maxZ: Math.max(a.z, b.z, c.z), width: road ? Math.round(tint.getX(j) * 255) : 0 })
+    }
+  })
+  return { pavement, concrete }
 }
+
+function heights(faces: Face[], p: Vector3, width?: number) {
+  const ray = new Ray(new Vector3(p.x, 250, p.z), new Vector3(0, -1, 0)), hit = new Vector3()
+  const result: number[] = []
+  for (const face of faces) {
+    if (p.z < face.minZ || p.z > face.maxZ || (width !== undefined && face.width !== width)) continue
+    if (ray.intersectTriangle(face.a, face.b, face.c, false, hit)) result.push(hit.y)
+  }
+  return result
+}
+
+// Use the survey only to identify the two rows. All distances and heights below
+// come from the compressed vertices, including the closing edge of each slab.
+function decodedEdge(road: SimpleRoad, sign: number, vertices: Vector3[]) {
+  return road.pts.map(([a, l, y], i) => {
+    const [sa, sl] = road.side[i]
+    const target = new Vector3(l + sl * sign * road.half, y + road.cls * 0.003 + (road.bridge ? 0.012 : 0), a + sa * sign * road.half)
+    const nearest = vertices.reduce((v, p) => p.distanceToSquared(target) < v.distanceToSquared(target) ? p : v)
+    expect(nearest.distanceTo(target)).toBeLessThan(0.05)
+    return nearest
+  })
+}
+
+describe('Boston decoded bridge surfaces', () => {
+  const { roads } = loadBoston()
+  let pavement: Face[], concrete: Face[], vertices: Vector3[]
+  beforeAll(async () => {
+    const decoded = await decodeSurfaces('district')
+    pavement = decoded.pavement
+    concrete = decoded.concrete
+    vertices = pavement.flatMap(t => [t.a, t.b, t.c])
+  })
+
+  it.each([[108, 125, 580], [139, 182, 360], [35, 108, 210], [139, 141, 120]])(
+    'fills every sampled gap between #%i and #%i within 5 cm of both decoded edges', (first, second, minimum) => {
+      let samples = 0
+      const edges = (id: number) => [1, -1].map(sign => ({ sign, points: decodedEdge(roads[id], sign, vertices) }))
+      const firstEdges = edges(first), secondEdges = edges(second)
+      for (const { sign: f, points: left } of firstEdges) for (const { sign: g, points: right } of secondEdges) {
+        for (let i = 1; i < left.length; i++) for (let j = 1; j < right.length; j++) {
+          const a = left[i - 1], b = left[i], c = right[j - 1], d = right[j]
+          const u = b.clone().sub(a), v = d.clone().sub(c)
+          const length = Math.hypot(u.x, u.z), span = Math.hypot(v.x, v.z)
+          u.divideScalar(length)
+          v.divideScalar(span)
+          if (f * g * (u.x * v.x + u.z * v.z) > -0.98) continue
+          const steps = Math.ceil(length / 0.5)
+          for (let k = 0; k < steps; k++) {
+            const p = a.clone().lerp(b, (k + 0.5) / steps)
+            const t = (p.x - c.x) * v.x + (p.z - c.z) * v.z
+            if (t < 0 || t > span) continue
+            const q = c.clone().addScaledVector(v, t)
+            const gap = f * ((q.x - p.x) * u.z - (q.z - p.z) * u.x)
+            if (gap <= 0.065 || gap >= 1.5 || Math.abs(q.y - p.y) > 1.1) continue
+            samples++
+            for (const fraction of [0.15, 0.5, 0.85]) {
+              const ref = p.clone().lerp(q, fraction)
+              const top = Math.max(...heights(concrete, ref).filter(y => Math.abs(y - ref.y) < 1.1))
+              const deviation = Math.abs(top - ref.y)
+              if (deviation > 0.05) throw new Error(`Slit at ${ref.toArray()} has concrete height ${top}`)
+            }
+          }
+        }
+      }
+      expect(samples).toBeGreaterThanOrEqual(minimum)
+    })
+
+  it.each([[124, 3.3, 0.03], [117, 8, 0.003]])('lands #%iS on its receiving pavement', (id, half, tolerance) => {
+    const p = decodedEdge(roads[id], 1, vertices), q = decodedEdge(roads[id], -1, vertices)
+    const end = p[0].clone().lerp(q[0], 0.5)
+    const outward = end.clone().sub(p[1].clone().lerp(q[1], 0.5)).setY(0).normalize()
+    const ahead = end.clone().addScaledVector(outward, 0.001)
+    const levels = heights(pavement, ahead, Math.round(half / 16 * 255))
+    expect(Math.min(...levels.map(y => Math.abs(y - end.y)))).toBeLessThanOrEqual(tolerance)
+  })
+
+  it('leaves the three approaches clear and continues across the terminal landing', async () => {
+    const terminal = (await decodeSurfaces('terminal')).concrete
+    for (const id of [91, 150, 192]) {
+      const a = decodedEdge(roads[id], 1, vertices), b = decodedEdge(roads[id], -1, vertices)
+      if (id !== 91) { a.reverse(); b.reverse() }
+      for (let i = 1; i < a.length; i++) {
+        const z = a[i - 1].z
+        for (let s = z; s < a[i].z; s += 0.5) {
+          const u = (s - z) / (a[i].z - z)
+          const left = a[i - 1].clone().lerp(a[i], u), right = b[i - 1].clone().lerp(b[i], u)
+          for (const f of [0.15, 0.5, 0.85]) {
+            const p = left.clone().lerp(right, f)
+            expect(heights(terminal, p).some(y => y > p.y + 0.05 && y < p.y + 4.6), `#${id} at ${p.toArray()}`).toBe(false)
+          }
+        }
+      }
+      for (let k = -5; k <= 5; k++) {
+        const p = a.at(-1)!.clone().lerp(b.at(-1)!, 0.5 + 0.095 * k)
+        p.z += 0.1
+        expect(heights(terminal, p).some(y => Math.abs(y - p.y) < 0.03), `#${id} landing ${k}`).toBe(true)
+      }
+    }
+  })
+})
 
 function closestEdgePoint(r: SimpleRoad, a: number, l: number): { off: number; y: number; ea: number; el: number } {
   let bestOff = Infinity, bestY = 0, bestEa = 0, bestEl = 0
@@ -120,64 +234,6 @@ describe('Boston Round 12 Batch A: grades <= 8%, interpolated slits & double par
       const d = r143.run[i] - r143.run[i - 1]
       const s = Math.abs(r143.pts[i][2] - r143.pts[i - 1][2]) / d
       expect(s, `#143 seg=${i} slope=${(s * 100).toFixed(2)}%`).toBeLessThanOrEqual(0.08)
-    }
-  })
-
-  it('interpolates slit-sealing deck slabs flush (<= 0.05 m deviation) across #108/#125, #139/#182, #35/#108, #139/#141', () => {
-    const { cut, ground, roads } = loadBoston()
-    const acc = buildAcc({ ...cut, ground: { v: [], t: [], k: '' }, walls: [], covers: [], mouths: [] }, ground)
-    const pairs = [
-      { label: '#108/#125', a: 108, b: 125 },
-      { label: '#139/#182', a: 139, b: 182 },
-      { label: '#35/#108', a: 35, b: 108 },
-      { label: '#139/#141', a: 139, b: 141 }
-    ]
-    const concreteTris: [number, number, number][] = []
-    for (let i = 0; i < acc.idx.length; i += 3) {
-      const ia = acc.idx[i], ib = acc.idx[i + 1], ic = acc.idx[i + 2]
-      if (acc.nrm[ia * 3 + 1] > 0.99 && isColor(acc, ia, CONCRETE)) {
-        concreteTris.push([ia, ib, ic])
-      }
-    }
-    for (const pair of pairs) {
-      const ra = roads[pair.a], rb = roads[pair.b]
-      let checked = 0, covered = 0, maxDev = 0
-      for (let i = 1; i < ra.pts.length; i++) {
-        const len = ra.run[i] - ra.run[i - 1]
-        const steps = Math.max(1, Math.ceil(len / 2))
-        for (let k = 0; k < steps; k++) {
-          const u = (k + 0.5) / steps
-          const a = ra.pts[i - 1][0] + (ra.pts[i][0] - ra.pts[i - 1][0]) * u
-          const l = ra.pts[i - 1][1] + (ra.pts[i][1] - ra.pts[i - 1][1]) * u
-          const yA = ra.pts[i - 1][2] + (ra.pts[i][2] - ra.pts[i - 1][2]) * u
-          const sa = ra.side[i - 1][0] * (1 - u) + ra.side[i][0] * u
-          const sl = ra.side[i - 1][1] * (1 - u) + ra.side[i][1] * u
-          for (const f of [1, -1]) {
-            const ea = a + sa * ra.half * f, el = l + sl * ra.half * f
-            const c = closestEdgePoint(rb, ea, el)
-            if (c.off < 0.07 || c.off > 1.50 || Math.abs(c.y - yA) >= 1.1) continue
-            checked++
-            let allHit = true
-            for (const frac of [0.15, 0.5, 0.85]) {
-              const pa = ea + (c.ea - ea) * frac, pl = el + (c.el - el) * frac
-              const refY = yA + (c.y - yA) * frac
-              let bestY: number | null = null
-              for (const [ia, ib, ic] of concreteTris) {
-                const hy = heightAtTri(acc, ia, ib, ic, pa, pl)
-                if (hy !== null && Math.abs(hy - refY) < 1.1) {
-                  if (bestY === null || Math.abs(hy - refY) < Math.abs(bestY - refY)) bestY = hy
-                }
-              }
-              if (bestY === null) allHit = false
-              else maxDev = Math.max(maxDev, Math.abs(bestY - refY))
-            }
-            if (allHit) covered++
-          }
-        }
-      }
-      expect(checked, `${pair.label} had samples`).toBeGreaterThan(0)
-      expect(covered / checked, `${pair.label} coverage ${covered}/${checked}`).toBeGreaterThanOrEqual(0.85)
-      expect(maxDev, `${pair.label} maxDev=${maxDev.toFixed(4)}`).toBeLessThanOrEqual(0.05)
     }
   })
 

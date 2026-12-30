@@ -178,7 +178,7 @@ function splitAccByRadius(acc, radiusM, newAcc) {
  * unchanged; independent Y scale on flat upward-facing streets so 0.02 m ground-to-road lift keeps ~1 mm Y precision),
  * Int8 normalized normals, Uint8 normalized `_TINT`, and Int16 `_SPAN`.
  */
-function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, centerY, nonUniformY = false, spanScale = BAKED_SPAN_SCALE, normalSnap = 0 }) {
+function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, centerY, nonUniformY = false, spanScale = BAKED_SPAN_SCALE, normalSnap = 0, fineDeck = false }) {
   if (!acc.idx.length) return
   const vc = acc.pos.length / 3
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity
@@ -198,7 +198,13 @@ function addQuantizedAccNode(doc, buffer, scene, { name, ring, acc, centerY, non
   // Uniform scale on 3D facade meshes preserves every normal direction; streets all have normal (0, 1, 0),
   // so an independent Y scale gives sub-millimetre vertical precision with zero z-fighting.
   let sx, sy, sz
-  if (nonUniformY) {
+  if (fineDeck) {
+    // Deck joints use the road shader's signed Int16 positions. Use the
+    // full range of each axis so long approaches retain lateral precision.
+    sx = hx / 32767
+    sy = hy / 32767
+    sz = hz / 32767
+  } else if (nonUniformY) {
     const hxz = Math.max(hx, hz)
     sx = hxz / 32767
     sz = hxz / 32767
@@ -538,7 +544,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   addDistrictDetails(kit, placements, placer, geomMod, ringA)
   record('ring A', ringA)
   const modelled = modelledStreets(id, placer, stopS)
-  const streets = geomMod.newAcc()
+  const streets = geomMod.newAcc(), decks = geomMod.newAcc()
   const water = geomMod.kitWater(kit)
   const reachM = Math.max(ROAD_MAX_DIST_M, kit.rM ?? 0)
   const cityTiles = new Set(
@@ -588,7 +594,8 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
       ...yard
     ]
     levelsMod.dropInsideLevels(streets, flatFrom, placer, levelGround)
-    drain(levelsMod.buildRoadLevels(levels, placer, levelGround, levelTracks, streets))
+    drain(levelsMod.buildRoadLevels(levels, placer, levelGround, levelTracks, streets, decks))
+    record('road levels', decks)
     record('road levels', streets)
   }
   const compiledRoadGraph = roadGraph === undefined ? loadStationRoadGraph(id) : roadGraph
@@ -694,6 +701,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
   const { near: streetsNear, outer: streetsOuter } = splitAccByRadius(streets, NEAR_STREET_RADIUS_M, geomMod.newAcc)
   addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_roads_near`, ring: 'roads', acc: streetsNear, nonUniformY: true })
   addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_roads_outer`, ring: 'roads', acc: streetsOuter, nonUniformY: true, spanScale: 0.1, normalSnap: 8 })
+  addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_roads_decks`, ring: 'roads', acc: decks, fineDeck: true })
   addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_water`, ring: 'roads', acc: water3d, nonUniformY: true, spanScale: 0.1, normalSnap: 8 })
   for (const [k, acc] of edges) addQuantizedAccNode(doc, buffer, scene, { name: `StationKit_${id}_edges_${k}`, ring: 'roads', acc, spanScale: 0.04 })
   // Preserve each original Ring C lattice (33ce2a44, Hongqiao f92a885e2086,
@@ -868,6 +876,7 @@ export async function bakeStationGlb({ id, kit, terrain, track, hasHero = false,
         A: ringA.idx.length / 3,
         roadsNear: streetsNear.idx.length / 3,
         roadsOuter: streetsOuter.idx.length / 3,
+        roadsDecks: decks.idx.length / 3,
         C: ringC.idx.length / 3,
         D: ringD.idx.length / 3
       }

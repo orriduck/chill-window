@@ -169,7 +169,7 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
     const isOverlap340 = Math.abs(a0 + 419.68) < 1 && Math.abs(l0 - 74.01) < 1 && Math.abs(a1 + 342.97) < 1 && Math.abs(l1 - 70.13) < 1
     return !isOverlap340
   }).map((r) => [...r])
-  // Round 10: ground dangling elevated ramps (#91E, #150S, #192S) & sync mismatched shared nodes.
+  // Match the ramp ends to their receiving decks.
   const isEnd = (r: number[], idx: 's' | 'e', a: number, l: number) =>
     idx === 's' ? Math.hypot(r[3] - a, r[4] - l) < 1 : Math.hypot(r[r.length - 3] - a, r[r.length - 2] - l) < 1
   const rampToEndY = (r: number[], fromEnd: 's' | 'e', targetY: number) => {
@@ -186,33 +186,6 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
     } else {
       const y1 = r[5 + (n - 1) * 3]
       for (let i = 0; i < n - 1; i++) r[5 + i * 3] = targetY + (y1 - targetY) * (run[i] / total)
-    }
-  }
-  const extendRampToGround = (r: number[], fromEnd: 's' | 'e', targetA: number, targetY: number, targetL?: number) => {
-    const n = (r.length - 3) / 3
-    if (n < 2) return
-    const i0 = fromEnd === 'e' ? n - 2 : 1
-    const i1 = fromEnd === 'e' ? n - 1 : 0
-    const a0 = r[3 + i0 * 3], l0 = r[4 + i0 * 3]
-    const a1 = r[3 + i1 * 3], l1 = r[4 + i1 * 3]
-    const da = a1 - a0 || 1, dl = l1 - l0
-    const extL = targetL ?? (l1 + (dl / da) * (targetA - a1))
-    if (fromEnd === 'e') {
-      r.push(targetA, extL, targetY)
-    } else {
-      r.splice(3, 0, targetA, extL, targetY)
-    }
-    // Smooth the entire ramp from its high end down to ground so every span stays <= 8% grade.
-    const m = (r.length - 3) / 3
-    const run: number[] = [0]
-    for (let i = 1; i < m; i++) {
-      run.push(run[i - 1] + Math.hypot(r[3 + i * 3] - r[3 + (i - 1) * 3], r[4 + i * 3] - r[4 + (i - 1) * 3]))
-    }
-    const span = run[m - 1] || 1
-    const yStart = fromEnd === 'e' ? r[5] : targetY
-    const yEnd = fromEnd === 'e' ? targetY : r[5 + (m - 1) * 3]
-    for (let i = 0; i < m; i++) {
-      r[5 + i * 3] = yStart + (yEnd - yStart) * (run[i] / span)
     }
   }
   const extendApproachToCrest = (r: number[], fromEnd: 's' | 'e', targetA: number, targetL: number, targetY: number, crestIdx: number) => {
@@ -233,23 +206,33 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
     }
   }
   for (const r of roads) {
-    // Red-box #91E, #150S, #192S: South Station Bus Terminal ramps clipped at a≈-132 while hovering
-    // over the open flat gravel apron (ground ≈ -0.38 m). Extend along their tangents to a=-66.0 (~129 m
-    // total run) so every span grades linearly at ~7.85–7.89% (<= 8.0%) down to y=-0.38.
+    // The bus approaches land on the elevated floor across its diagonal edge.
+    // #192 continues up the separate parking slot in boston_south.py.
     if (r[0] === 9 && r[2] === 2.6) {
-      if (isEnd(r, 'e', -132.64, 14.14)) extendRampToGround(r, 'e', -66.0, -0.38)
-      else if (isEnd(r, 's', -131.86, 20.39)) extendRampToGround(r, 's', -66.0, -0.38)
-      else if (isEnd(r, 's', -133.18, 28.53)) extendRampToGround(r, 's', -66.0, -0.38)
+      const lift = 9 * 0.003 + 0.012
+      if (isEnd(r, 'e', -132.64, 14.14)) {
+        r.push(-119, 13.92, 0)
+        rampToEndY(r, 'e', 10.36 - lift)
+      } else if (isEnd(r, 's', -131.86, 20.39)) {
+        r.splice(3, 0, -124, 20.31, 0)
+        rampToEndY(r, 's', 10.36 - lift)
+      } else if (isEnd(r, 's', -133.18, 28.53)) {
+        r.splice(3, 0, -126.53, 28.57, 0)
+        // Share #150's grade through the fork, then climb to the parking ramp.
+        const landing = 18.24 - (126.53 - 42.87) * 0.076 - lift
+        const fork = -173.09, forkY = 9.78 + (fork + 194.8) * 0.0076
+        for (let i = 3; i < r.length; i += 3) {
+          const grade = r[i] < fork ? 0.0076 : (landing - forkY) / (r[3] - fork)
+          r[i + 2] = forkY + (r[i] - fork) * grade
+        }
+      }
     }
-    // #117S (-805.36, 69.44, 0.55): extend ~60 m along tangent to meet #263/#280 at (-815.1, 129.0, -0.08)
-    // and grade linearly to crest [10] (y=8.42) over ~120.3 m -> ~7.06% (<= 8.0%), 0.00 m step.
+    // Cancel the bridge paint lift at the tie-in to #280 and the #35/#955 surface.
     if (r[0] === 2 && r[2] === 8 && isEnd(r, 's', -805.36, 69.44)) {
-      extendApproachToCrest(r, 's', -815.1, 129.0, -0.08, 10)
+      extendApproachToCrest(r, 's', -815.1, 129.0, -0.08 - 0.012, 10)
     }
-    // #124S (-1556.73, 139.22, 2.63): extend 35 m straight along tangent to meet kit road #35/#955 at
-    // (-1591.73, 139.72, -0.27) and grade linearly to crest [11] (y=10.26) over ~160.0 m -> ~6.58% (<= 8.0%).
     if (r[0] === 0 && r[2] === 5.2 && isEnd(r, 's', -1556.73, 139.22)) {
-      extendApproachToCrest(r, 's', -1591.73, 139.72, -0.27, 11)
+      extendApproachToCrest(r, 's', -1591.73, 139.72, -0.07671 - 0.012, 11)
     }
     // #131E (-251.89, 58.95, -4.22) -> #132S (-251.89, 58.95, -6.81): 2.60 m blocking slab before mouth[10].
     if (r[0] === 0 && r[2] === 7.6 && isEnd(r, 'e', -251.89, 58.95) && isEnd(r, 's', -312.42, 65.47)) {

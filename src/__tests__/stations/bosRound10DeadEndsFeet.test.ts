@@ -68,28 +68,7 @@ function meshHeightAt(groundData: RoadLevels['ground'], a: number, l: number): n
   return best > -Infinity ? best : null
 }
 
-function roadEndY(roads: SimpleRoad[], cls: number, half: number, a: number, l: number): number[] {
-  const ys: number[] = []
-  for (const r of roads) {
-    if (r.cls !== cls || Math.abs(r.half - half) > 0.05) continue
-    for (const p of [r.pts[0], r.pts[r.pts.length - 1]]) {
-      if (Math.hypot(p[0] - a, p[1] - l) < 1.0) ys.push(p[2])
-    }
-  }
-  return ys
-}
-
 describe('Boston Round 10: dead-ends, shared nodes, pier footings & slits', () => {
-  it('grounds red-box ramps #91E, #150S, #192S cleanly down to the station apron (y <= 0.0 m)', () => {
-    const { roads } = loadBoston()
-    const busRamps = roads.filter((r) => r.cls === 9 && r.half === 2.6 && r.bridge)
-    const groundedEnds = busRamps.flatMap((r) => [r.pts[0], r.pts[r.pts.length - 1]]).filter((p) => p[0] > -125 && p[1] > 10 && p[1] < 32)
-    expect(groundedEnds.length).toBe(3)
-    for (const p of groundedEnds) {
-      expect(p[2]).toBeLessThanOrEqual(0.0)
-    }
-  })
-
   it('converges shared-node jumps (#3/#63/#78, #131/#132, #142/#241/#143, #243/#242) to <= 0.05 m spread', () => {
     const { roads } = loadBoston()
     const groups = [
@@ -109,18 +88,6 @@ describe('Boston Round 10: dead-ends, shared nodes, pier footings & slits', () =
       const spread = Math.max(...ys) - Math.min(...ys)
       expect(spread, `${g.label} spread ${ys.join(',')}`).toBeLessThanOrEqual(0.05)
     }
-  })
-
-  it('keeps #117S flush with #263/#280 and #124S grounded without lifting', () => {
-    const { roads } = loadBoston()
-    const y117 = roadEndY(roads, 2, 8, -815.1, 129.0)
-    const y124 = roadEndY(roads, 0, 5.2, -1591.73, 139.72)
-    // #117S now meets #263 and #280 at (-815.1, 129.0, -0.08).
-    expect(y117.length).toBeGreaterThanOrEqual(1)
-    for (const y of y117) expect(y).toBeLessThanOrEqual(0.0)
-    expect(Math.max(...y117) - Math.min(...y117)).toBeLessThanOrEqual(0.05)
-    expect(y124.length).toBe(1)
-    expect(y124[0]).toBeLessThanOrEqual(-0.2)
   })
 
   it('grounds all 8 Astra R9 pier footings below the actual post-cut terrain surface (gap <= 0.05 m)', () => {
