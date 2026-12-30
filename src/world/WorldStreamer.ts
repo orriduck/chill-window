@@ -1245,8 +1245,11 @@ export class WorldStreamer {
       const soilMicroH = float(1.0).sub(midN).mul(0.55).add(float(1.0).sub(triRock).mul(0.45)).toVar()
       const soilHeightBlend = buildHeightBlendMask(turfMicroH, soilMicroH, soilPatch.mul(0.60), 0.36).mul(soilPatch.mul(0.78).max(float(0.0)).clamp(0.0, 1.0))
       groundVegetated.assign(mix(groundVegetated, hillSoil, soilHeightBlend))
-      groundVegetated.assign(mix(groundVegetated, paddy.color, paddyMask))
-      const fieldMask = abs(patchAttr.w).mul(float(1.0).sub(smoothstep(float(0.03), float(0.09), slope)))
+      // Keep farmland/paddy patterns strictly outside the railway ballast & cess corridor (`|lat| > BED_HALF_M + margin`).
+      // `uv().x` is `LINE_CESS_M (3.6) - distFromOuterTrackEdge`, so `-8.4` is 12 m and `-12.4` is 16 m beyond the outer rail.
+      const corridorClear = float(1.0).sub(smoothstep(float(-12.4), float(-8.4), uv().x)).toVar()
+      groundVegetated.assign(mix(groundVegetated, paddy.color, paddyMask.mul(corridorClear)))
+      const fieldMask = abs(patchAttr.w).mul(float(1.0).sub(smoothstep(float(0.03), float(0.09), slope))).mul(corridorClear)
       groundVegetated.assign(mix(groundVegetated, openFieldColor(groundVegetated, patchAttr.w, camDist), fieldMask))
 
       // Height-modulated snow & cliff splats: snow catches drifts/ridges first; stratified rock breaks crisply through turf
