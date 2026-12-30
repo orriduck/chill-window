@@ -1914,6 +1914,8 @@ export class ForestLodSystem {
     }
 
     const cityIdx = this.speciesIndexById.get(CITY_TREE_SPECIES) ?? 0
+    const citySpruceIdx = this.speciesIndexById.get('nordic-spruce') ?? cityIdx
+    const cityPineIdx = this.speciesIndexById.get('scots-pine') ?? cityIdx
     const plant = (wx: number, wz: number, scale: number, projLat: number, nearestS: number) => {
       if (insideStationKitWater(wx, wz) || inRiver(wx, wz, nearestS, projLat)) return
       const tri1 = this.surface.sampleGridTriangleHeight(wx, wz, RING1_GRID_STEP_M)
@@ -1921,13 +1923,17 @@ export class ForestLodSystem {
       let anchorY = Math.min(tri1.y, tri2.y)
       if (Math.abs(projLat) <= 220.0) anchorY = Math.min(anchorY, this.surface.sampleRing0TriangleHeight(nearestS, projLat).y)
       anchorY = stationKitLandAt(nearestS, wx, wz, this.surface.getStopWorldPos()) ?? anchorY
+      const mixH = hash2D(wx * 0.13 + 7.1, wz * 0.17 + 3.3)
+      // Blend ~35% evergreens into urban parks/boulevards so cities retain crisp year-round greenery even in winter.
+      const spIdx = mixH < 0.20 ? cityPineIdx : mixH < 0.36 ? citySpruceIdx : cityIdx
+      const spScale = spIdx === cityIdx ? scale : scale * 0.72
       const yaw = hash2D(wx * 0.37, wz * 0.53) * Math.PI * 2
       const cy = Math.cos(yaw)
       const syaw = Math.sin(yaw)
       const bIdx = projLat < -110 ? 0 : projLat < 0 ? 1 : projLat <= 110 ? 2 : 3
-      bSpecies[bIdx].push(cityIdx)
+      bSpecies[bIdx].push(spIdx)
       bWorldXYZ[bIdx].push(wx, anchorY - 0.58, wz)
-      bBasis9[bIdx].push(cy * scale, 0, -syaw * scale, 0, scale, 0, syaw * scale, 0, cy * scale)
+      bBasis9[bIdx].push(cy * spScale, 0, -syaw * spScale, 0, spScale, 0, syaw * spScale, 0, cy * spScale)
     }
     const kitTrees = stationKitTrees()
     for (const t of usesKit && kitTrees ? this.kitTreesBySlice.get(sl) ?? [] : []) {
