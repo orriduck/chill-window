@@ -177,7 +177,7 @@ async function measure([train, cameraMode, source]) {
   const s = new Soundscape()
   if (!await s.unlockAndUnmute(1, 0)) throw Error('No audio graph')
   window.setInterval = interval
-  const drive = [s.tractionOsc, s.tractionSideOsc, s.tractionMotorOsc, s.tractionHarm]
+  const drive = s.pull.sources
   for (const node of s.steadySources) {
     if (source !== 'traction' || !drive.includes(node)) node.disconnect()
   }

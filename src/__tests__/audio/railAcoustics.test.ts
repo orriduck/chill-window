@@ -70,9 +70,9 @@ describe('the train and the line', () => {
 
   it('steps down the Acela inverter while its gear keeps rising, with a later change on the return sweep', () => {
     const at = (speedKmh: number) => mix({ train: 'amtrak-acela', speedKmh })
-    expect(at(43).tractionHz).toBeLessThan(at(42).tractionHz * 0.75)
-    expect(at(43).gearHz / at(42).gearHz).toBeCloseTo(43 / 42)
-    expect(at(37).brakeHz).toBeGreaterThan(at(38).brakeHz * 1.3)
+    expect(at(53).tractionHz).toBeLessThan(at(52).tractionHz * 0.75)
+    expect(at(53).gearHz / at(52).gearHz).toBeCloseTo(53 / 52)
+    expect(at(46).brakeHz).toBeGreaterThan(at(47).brakeHz * 1.3)
   })
 
   it('honours effort over net acceleration and fades regen at rest', () => {
