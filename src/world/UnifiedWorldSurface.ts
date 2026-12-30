@@ -361,8 +361,10 @@ export class UnifiedWorldSurface {
       const surface = route.stationSurface(s, lateralM, trackElev, land)
       // Depress corridor terrain bed cleanly beneath the unified Charles River Basin water plane
       // (north-161..163 & StationKit_boston-south_roads_water at y=5.142 m) so neither corridor mesh
-      // pokes above or tints the basin into a bright cyan rectangular seam (B27).
-      if (!route.coast && d >= 10_250 && d <= 11_450 && insideLegWater(wx, wz)) {
+      // nor TerrainRing1_MidField pokes above or forms a jagged seam (B27).
+      // north-161..163 sit at d = portlandGeometry.toe - feature.at (~4,846..5,256 m), and the outer
+      // basin spans up to ~5,520 m (PooledCorridorTerrain 17342 at d=5,462, Ring1 11303 at d=5,518).
+      if (!route.coast && d >= 4_700 && d <= 5_850 && insideLegWater(wx, wz)) {
         return Math.min(surface, 3.642)
       }
       return surface
