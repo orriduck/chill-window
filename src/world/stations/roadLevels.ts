@@ -313,6 +313,9 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
           quad([at(k, w, low), at(e, w, low), at(e, w, PARAPET_M), at(k, w, PARAPET_M)], normal(out[0] * f, out[1] * f), CONCRETE)
           quad([at(k, inner, 0), at(e, inner, 0), at(e, inner, PARAPET_M), at(k, inner, PARAPET_M)], normal(-out[0] * f, -out[1] * f), CONCRETE)
           quad([at(k, inner, PARAPET_M), at(e, inner, PARAPET_M), at(e, w, PARAPET_M), at(k, w, PARAPET_M)], [0, 1, 0], CONCRETE_CAP)
+          // Seal exposed parapet ends at width transitions and ramp openings (B02/B10).
+          quad([at(k, inner, 0), at(k, w, 0), at(k, w, PARAPET_M), at(k, inner, PARAPET_M)], normal(-along[0], -along[1]), CONCRETE)
+          quad([at(e, w, 0), at(e, inner, 0), at(e, inner, PARAPET_M), at(e, w, PARAPET_M)], normal(along[0], along[1]), CONCRETE)
           k = e
         }
       }
@@ -328,13 +331,33 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
         if (k === parts) return dEnd
         return Math.min(dStart + (dEnd - dStart) * (k / parts), deckDepth(r, at((k * n) / parts, 0, 0)))
       })
+      // Smooth interior part depths without moving pinned segment ends so no thin soffit spikes appear (B02/B10).
+      const partStepM = len / parts
+      const maxPartDelta = Math.max(0.25, partStepM * 0.14)
+      for (let k = 1; k < parts; k++) {
+        depths[k] = Math.max(depths[k - 1] - maxPartDelta, Math.min(depths[k - 1] + maxPartDelta, depths[k]))
+      }
+      for (let k = parts - 1; k >= 1; k--) {
+        depths[k] = Math.max(depths[k + 1] - maxPartDelta, Math.min(depths[k + 1] + maxPartDelta, depths[k]))
+      }
       for (let k = 0; k < parts; k++) {
         const a = (k * n) / parts, b = ((k + 1) * n) / parts
         const da = depths[k], db = depths[k + 1]
-        quad([at(a, r.half, -Math.min(SLAB_M, da)), at(a, -r.half, -Math.min(SLAB_M, da)), at(b, -r.half, -Math.min(SLAB_M, db)), at(b, r.half, -Math.min(SLAB_M, db))], [0, -1, 0], soffitCol)
-        if (Math.max(da, db) <= SLAB_M + 0.05) continue
-        quad([at(a, g, -da), at(a, -g, -da), at(b, -g, -db), at(b, g, -db)], [0, -1, 0], girderCol)
-        for (const f of [1, -1]) quad([at(a, g * f, -da), at(b, g * f, -db), at(b, g * f, -0.08), at(a, g * f, -0.08)], normal(out[0] * f, out[1] * f), girderCol)
+        const sA = Math.min(SLAB_M, da), sB = Math.min(SLAB_M, db)
+        quad([at(a, r.half, -sA), at(a, -r.half, -sA), at(b, -r.half, -sB), at(b, r.half, -sB)], [0, -1, 0], soffitCol)
+        if (Math.max(da, db) > SLAB_M + 0.05) {
+          quad([at(a, g, -da), at(a, -g, -da), at(b, -g, -db), at(b, g, -db)], [0, -1, 0], girderCol)
+          for (const f of [1, -1]) quad([at(a, g * f, -da), at(b, g * f, -db), at(b, g * f, -0.08), at(a, g * f, -0.08)], normal(out[0] * f, out[1] * f), girderCol)
+        }
+        // Close bridge slab & girder cross-section ends so adjacent width/depth changes never show sky gaps (B10).
+        if (i === 1 && k === 0) {
+          quad([at(a, r.half, -sA), at(a, -r.half, -sA), at(a, -r.half, 0), at(a, r.half, 0)], normal(-along[0], -along[1]), soffitCol)
+          if (da > SLAB_M + 0.05) quad([at(a, g, -da), at(a, -g, -da), at(a, -g, -sA), at(a, g, -sA)], normal(-along[0], -along[1]), girderCol)
+        }
+        if (i === r.pts.length - 1 && k === parts - 1) {
+          quad([at(b, -r.half, -sB), at(b, r.half, -sB), at(b, r.half, 0), at(b, -r.half, 0)], normal(along[0], along[1]), soffitCol)
+          if (db > SLAB_M + 0.05) quad([at(b, -g, -db), at(b, g, -db), at(b, g, -sB), at(b, -g, -sB)], normal(along[0], along[1]), girderCol)
+        }
       }
     }
     if (r.bridge) {

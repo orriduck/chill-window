@@ -141,14 +141,46 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
   }
   // Under Bridge 381 (between Wall 113 and Wall 114, l = 1070..1090), a pocket of
   // coarse LiDAR ground vertices rises to 7.57 m right toward the bridge soffit (B12).
-  // Also clamp the visible gravel ski-jump pocket raycasted by Astra at
+  // Clamp the visible gravel ski-jump pocket raycasted by Astra at
   // (a = -633..-627, l = 885..901) next to Wall 111 down to cut-floor level (0.86 m).
+  // Also lower the local gravel perimeter around the narrow 2-story building kit.a[349]
+  // (a = -561..-554, l = 175..183, floor ≈ -1.33 m) so its glass storefront door is clear (B07).
   for (let i = 0; i < v.length; i += 3) {
     const a = v[i], l = v[i + 1]
     if (l >= 1070 && l <= 1090 && a >= -716 && a <= -705 && result[i + 2] > 0.2) {
       result[i + 2] = Math.min(result[i + 2], -0.37)
     } else if (l >= 885 && l <= 901 && a >= -633 && a <= -627 && result[i + 2] > 0.92) {
       result[i + 2] = Math.min(result[i + 2], 0.86)
+    } else if (a >= -561 && a <= -554 && l >= 175 && l <= 183 && result[i + 2] > -1.48) {
+      result[i + 2] = Math.min(result[i + 2], -1.48)
+    }
+  }
+  // Chinatown-direction ramp (N11): coarse LiDAR ground triangles sit up to 0.53–1.0 m
+  // above road#131 (bridge ramp, half=7.6) and the joining end of road#134 around
+  // (a = -340..-248, l = 52..82). Lower piercing vertices cleanly beneath the road deck.
+  for (const r of data.roads) {
+    if (r[0] !== 0 || r[2] < 7) continue
+    for (let j = 3; j + 5 < r.length; j += 3) {
+      const a0 = r[j], l0 = r[j + 1], y0 = r[j + 2]
+      const a1 = r[j + 3], l1 = r[j + 4], y1 = r[j + 5]
+      if (Math.max(a0, a1) < -342 || Math.min(a0, a1) > -246 || Math.max(l0, l1) < 50 || Math.min(l0, l1) > 84) continue
+      const u = a1 - a0, z = l1 - l0, lenSq = u * u + z * z
+      if (lenSq < 1e-4) continue
+      const halfPad = r[2] + 1.8
+      for (let x = Math.floor((Math.min(a0, a1) - halfPad) / 8); x <= Math.floor((Math.max(a0, a1) + halfPad) / 8); x++) {
+        for (let y = Math.floor((Math.min(l0, l1) - halfPad) / 8); y <= Math.floor((Math.max(l0, l1) + halfPad) / 8); y++) {
+          for (const i of cells.get(x * 1000 + y) ?? []) {
+            const da = v[i] - a0, dl = v[i + 1] - l0
+            const t = Math.max(0, Math.min(1, (u * da + z * dl) / lenSq))
+            const dist = Math.hypot(da - t * u, dl - t * z)
+            if (dist > halfPad) continue
+            const roadY = y0 + t * (y1 - y0)
+            if (result[i + 2] > roadY - 0.16 && result[i + 2] < roadY + 2.0) {
+              result[i + 2] = Math.min(result[i + 2], roadY - 0.18)
+            }
+          }
+        }
+      }
     }
   }
   // A coarse ground triangle can also slice through the vertical NEC_Cover

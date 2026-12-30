@@ -1633,6 +1633,7 @@ export function levelStreet(rows: readonly (StreetRow | null)[], joints: readonl
 
 /** The wall under the edge of a street that stands off the land, in the masonry of the kit streets. */
 export function streetWall(acc: Acc, a: readonly number[], b: readonly number[], footA: number, footB: number, alongA: number, alongB: number, ox: number, oz: number, wallColour = STREET_WALL_COLOUR): void {
+  if (!Number.isFinite(a[1]) || !Number.isFinite(b[1]) || !Number.isFinite(footA) || !Number.isFinite(footB)) return
   const colour = rgb(wallColour), feet = [Math.min(a[1], footA), Math.min(b[1], footB)]
   const v = ([[a, a[1], 0], [b, b[1], 1], [b, feet[1], 1], [a, feet[0], 0]] as const).map(([p, y, end]) => pushVert(acc, p[0], y, p[2], ox, 0, oz, colour, EDGE_STONE_CODE, end ? alongB : alongA, y - feet[end]))
   orientTri(acc, v[0], v[1], v[2], [ox, 0, oz])
