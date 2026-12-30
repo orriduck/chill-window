@@ -238,6 +238,31 @@ function registerCrossingGeometry(list: Crossing[], data: CrossingData, toGame: 
     c.from = Math.min(place(c.from, 0).past, c.span ? c.points[c.mid].past + c.span[0] : Infinity, ...c.points.map(p => p.past), ...(c.aprons ?? []).map(p => p.past - p.radius), ...(c.approachGrades ?? []).flatMap(g => g.points.map(p => p.past - g.radius)))
     c.to = Math.max(place(c.to, 0).past, c.span ? c.points[c.mid].past + c.span[1] : -Infinity, ...c.points.map(p => p.past), ...(c.aprons ?? []).map(p => p.past + p.radius), ...(c.approachGrades ?? []).flatMap(g => g.points.map(p => p.past + g.radius)))
     c.crossesRail = Math.min(...c.points.map(p => p.lat)) <= c.halfM + BED_RIGHT_M && Math.max(...c.points.map(p => p.lat)) >= -c.halfM - BED_LEFT_M
+    if (c.kind === 'over' && c.crossesRail) {
+      const spanMin = Math.min(c.points[c.lo].lat, c.points[c.hi].lat)
+      const spanMax = Math.max(c.points[c.lo].lat, c.points[c.hi].lat)
+      // If registration moved the railway outside the baked abutment indices,
+      // re-center mid/lo/hi on the actual crossing so the open span clears both
+      // tracks instead of seating an abutment wall on the line.
+      if (spanMin > -BED_LEFT_M || spanMax < BED_RIGHT_M) {
+        let bestMid = c.mid, bestD = Infinity
+        c.points.forEach((p, i) => {
+          const d = Math.abs(p.lat)
+          if (d < bestD) { bestD = d; bestMid = i }
+        })
+        let lo = bestMid, hi = bestMid
+        if (c.points[0].lat > c.points[c.points.length - 1].lat) {
+          while (lo > 0 && c.points[lo].lat < BED_RIGHT_M) lo--
+          while (hi < c.points.length - 1 && c.points[hi].lat > -BED_LEFT_M) hi++
+        } else {
+          while (lo > 0 && c.points[lo].lat > -BED_LEFT_M) lo--
+          while (hi < c.points.length - 1 && c.points[hi].lat < BED_RIGHT_M) hi++
+        }
+        c.mid = bestMid
+        c.lo = lo
+        c.hi = hi
+      }
+    }
   }
 }
 
