@@ -74,4 +74,53 @@ describe('entry and player controls', () => {
     expect(visible).toContain('aria-hidden="false"')
     expect(visible).toContain('Loading station')
   })
+
+  it('hides Hold and Depart and shows the top-left loader while loading during dwell', () => {
+    const renderApp = () => renderToStaticMarkup(createElement(App))
+    const renderMenu = () => renderToStaticMarkup(createElement(MenuSheet, { onClose: () => {} }))
+
+    // Dwell + next-leg download active (even when streamingStatus is null)
+    useTrainStore.setState({
+      ready: true,
+      stationPhase: 'dwelling',
+      serviceEnded: false,
+      activeDrawer: 'menu',
+      legLoadingPercent: 42,
+      streamingStatus: null
+    })
+    const legMenu = renderMenu()
+    expect(legMenu).not.toContain('Hold at Station')
+    expect(legMenu).not.toContain('Depart Station')
+    expect(legMenu).not.toContain('42%')
+    const legApp = renderApp()
+    expect(legApp).toContain('class="streaming-loader is-visible"')
+    expect(legApp).toContain('aria-hidden="false"')
+    expect(legApp).toContain('Loading 42%')
+
+    // Dwell + station/scenery streaming active
+    useTrainStore.setState({
+      legLoadingPercent: null,
+      streamingStatus: { active: true, label: 'Boston South' }
+    })
+    const streamMenu = renderMenu()
+    expect(streamMenu).not.toContain('Hold at Station')
+    expect(streamMenu).not.toContain('Depart Station')
+    const streamApp = renderApp()
+    expect(streamApp).toContain('class="streaming-loader is-visible"')
+    expect(streamApp).toContain('aria-hidden="false"')
+    expect(streamApp).toContain('Boston South')
+
+    // Dwell + loaded
+    useTrainStore.setState({
+      legLoadingPercent: null,
+      streamingStatus: null
+    })
+    const readyMenu = renderMenu()
+    expect(readyMenu).toContain('Hold at Station')
+    expect(readyMenu).toContain('Depart Station')
+    const readyApp = renderApp()
+    expect(readyApp).toContain('class="streaming-loader"')
+    expect(readyApp).toContain('aria-hidden="true"')
+    expect(readyApp).not.toContain('streaming-loader is-visible')
+  })
 })

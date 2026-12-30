@@ -137,6 +137,7 @@ export const App: React.FC = () => {
   const backgroundPaused = useTrainStore((s) => s.backgroundPaused)
   const backgroundAudioEnabled = useTrainStore((s) => s.backgroundAudioEnabled)
   const streamingStatus = useTrainStore((s) => s.streamingStatus)
+  const legLoadingPercent = useTrainStore((s) => s.legLoadingPercent)
   const actions = useTrainStore((s) => s.actions)
 
   const setActiveDrawer = useTrainStore((s) => s.setActiveDrawer)
@@ -147,9 +148,14 @@ export const App: React.FC = () => {
   const closeDrawer = useCallback(() => setActiveDrawer('none'), [setActiveDrawer])
 
   const lastStreamingLabel = useRef('')
-  const isStreaming = Boolean(streamingStatus?.active)
-  if (isStreaming && streamingStatus?.label) {
-    lastStreamingLabel.current = streamingStatus.label
+  const isStreaming = Boolean(streamingStatus?.active) || legLoadingPercent !== null
+  const activeStreamingLabel = streamingStatus?.active
+    ? streamingStatus.label
+    : legLoadingPercent !== null
+      ? `Loading ${legLoadingPercent}%`
+      : ''
+  if (isStreaming && activeStreamingLabel) {
+    lastStreamingLabel.current = activeStreamingLabel
   }
 
   const [entered, setEntered] = useState(false)
@@ -351,7 +357,7 @@ export const App: React.FC = () => {
               />
             </svg>
             <span className="streaming-loader-label">
-              {isStreaming ? streamingStatus?.label : lastStreamingLabel.current}
+              {isStreaming ? activeStreamingLabel : lastStreamingLabel.current}
             </span>
           </div>
 
