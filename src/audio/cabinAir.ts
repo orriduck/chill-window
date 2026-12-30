@@ -3,18 +3,13 @@ import type { HvacAuxProfile } from './railAcoustics'
 const MAX_TONES = 6
 /** Level of a 0 dB fan tone against the air noise. */
 const TONE_LEVEL = 0.09
-/** Contactors after the breaker closes. The first gap is from a train in a neutral zone, the second from a cabin that got its power back. */
+const CLICK_LEVEL = 0.06
+/** From the breaker to the contactor of the fans. From a train in a neutral zone. */
 const FAN_START_SEC = 0.55
-const SECOND_CONTACTOR_SEC = 3.6
-/** The recorded compressor waited 107 s. Shortened, so that a rider hears it before the next stop. */
-const COMPRESSOR_START_SEC = 8
+/** The sound of the ride fades in first, so that the rider hears the start. */
+const ENTRY_WAIT_SEC = 1
 
-/** What runs in the air conditioning at `sinceSec` after its power came back. Negative while the power is off. */
-export function cabinAirStage(sinceSec: number): { fan: boolean; compressor: boolean } {
-  return { fan: sinceSec >= FAN_START_SEC, compressor: sinceSec >= COMPRESSOR_START_SEC }
-}
-
-/** Air conditioning in layers: air noise, fan tones that glide with the fan speed, compressor hum and the clicks of the contactors. */
+/** Air conditioning in layers: air noise, fan tones that glide with the fan speed and the click of the contactor. */
 export class CabinAir {
   readonly sources: OscillatorNode[] = []
   private readonly level: GainNode
@@ -22,9 +17,8 @@ export class CabinAir {
   private readonly air: BiquadFilterNode
   private readonly airTrim: GainNode
   private readonly tones: { osc: OscillatorNode; gain: GainNode }[] = []
-  private powerAt = Infinity
-  private started = false
-  private clicks = 2
+  private fanAt: number | null = null
+  private running = false
 
   constructor(private readonly ctx: BaseAudioContext, noise: AudioNode, private readonly noiseBuffer: AudioBuffer, private readonly out: AudioNode) {
     this.level = ctx.createGain()
@@ -48,43 +42,49 @@ export class CabinAir {
     }
   }
 
-  update(profile: HvacAuxProfile, level: number, powered: boolean, now: number): void {
-    if (!powered) this.powerAt = Infinity
-    else if (this.powerAt === Infinity) {
-      // The ride begins with the power on: no contactor, only the fan that runs up.
-      this.powerAt = this.started ? now : now - FAN_START_SEC
-      this.clicks = this.started ? 0 : 2
-      this.started = true
-    }
-    const since = now - this.powerAt
-    const { fan, compressor } = cabinAirStage(since)
-    if (this.clicks === 0 && fan || this.clicks === 1 && since >= SECOND_CONTACTOR_SEC) this.contactor(now, this.clicks++)
+  /** The next update at a platform starts the air conditioning again, as when the rider boards. */
+  restart(): void {
+    this.fanAt = null
+    this.running = false
+  }
 
+  update(profile: HvacAuxProfile, level: number, powered: boolean, standing: boolean, now: number): void {
+    if (!powered) {
+      this.fanAt = Infinity
+      this.running = false
+    } else if (this.fanAt === null) {
+      // A ride that begins at a platform starts the fans. A ride that goes on has them running.
+      this.running = !standing
+      this.fanAt = standing ? now + ENTRY_WAIT_SEC : -Infinity
+    } else if (this.fanAt === Infinity) this.fanAt = now + FAN_START_SEC
+    if (!this.running && now >= this.fanAt) {
+      this.running = true
+      this.contactor(now)
+    }
+    const fan = this.running
     const { upSec, downSec } = profile
-    const levelSec = !fan ? downSec / 1.5 : since < FAN_START_SEC + 4 * upSec ? upSec : 0.28
-    this.level.gain.setTargetAtTime(fan ? level : 0, now, levelSec)
+    const spooling = fan && now - this.fanAt < 4 * upSec
+    this.level.gain.setTargetAtTime(fan ? level : 0, now, !fan ? downSec / 1.5 : spooling ? upSec : 0.28)
     this.duct.frequency.setTargetAtTime(profile.ductHz, now, 0.25)
     this.air.frequency.setTargetAtTime(profile.airHz, now, 0.25)
     this.airTrim.gain.setTargetAtTime(profile.airTrim, now, 0.25)
     for (let i = 0; i < MAX_TONES; i++) {
       const tone = profile.tones[i]
       const { osc, gain } = this.tones[i]
-      const on = tone !== undefined && (i > 0 || compressor)
-      if (tone) osc.frequency.setTargetAtTime(fan ? tone[0] : tone[0] * 0.3, now, fan ? upSec : downSec)
-      gain.gain.setTargetAtTime(on ? TONE_LEVEL * 10 ** (tone[1] / 20) : 0, now, i > 0 ? 0.3 : 1.4)
+      if (tone) osc.frequency.setTargetAtTime(fan ? tone[0] : tone[0] * 0.3, now, !fan ? downSec : spooling ? upSec : 0.05)
+      gain.gain.setTargetAtTime(tone ? TONE_LEVEL * 10 ** (tone[1] / 20) : 0, now, 0.3)
     }
   }
 
-  private contactor(now: number, index: number): void {
+  private contactor(now: number): void {
     const click = this.ctx.createBufferSource()
     click.buffer = this.noiseBuffer
-    const band = this.band(index ? 210 : 260, 1.1)
+    const band = this.band(700, 0.5)
     const env = this.ctx.createGain()
-    env.gain.setValueAtTime(0, now)
-    env.gain.linearRampToValueAtTime(index ? 0.05 : 0.07, now + 0.003)
-    env.gain.exponentialRampToValueAtTime(0.0004, now + 0.09)
+    env.gain.setValueAtTime(CLICK_LEVEL, now)
+    env.gain.setTargetAtTime(0, now, 0.006)
     click.connect(band).connect(env).connect(this.out)
-    click.start(now, 0.2 + index * 0.31, 0.1)
+    click.start(now, 0.2, 0.06)
   }
 
   private band(hz: number, q: number): BiquadFilterNode {

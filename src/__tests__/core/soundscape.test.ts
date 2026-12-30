@@ -11,7 +11,8 @@ import { BodyCreaks, CREAK_CAUSE_GAP_SEC } from '../../audio/bodyCreaks'
 import { resolvePassingSound } from '../../audio/passingTrain'
 import { resolveRainOnGlass } from '../../audio/rainOnGlass'
 import { PLAYER_TRAINS } from '../../rolling-stock/playerFleet'
-import { StationSignals, VOICES } from '../../audio/stationSignals'
+import { PLUG_DOOR_SEC } from '../../audio/plugDoor'
+import { StationSignals, VOICES, bellForRoad, bellReach } from '../../audio/stationSignals'
 import { stationPresence } from '../../audio/stationAmbience'
 import { loadPersistedJourneyProgress, savePersistedJourneyProgress } from '../../store/trainStore'
 
@@ -497,56 +498,78 @@ describe('what the rider hears of the place', () => {
 })
 
 describe('station calls', () => {
-  it('keeps each train’s own horn pipes, full PA melody and plug-door warning across countries', () => {
-    const hornSignatures = new Set<string>()
-    const paMelodies = new Set<string>()
-    const doorSignatures = new Set<string>()
+  it('warns for three seconds, closes the doors, then plays the chime of the train, once for each departure', () => {
+    const chimes = new Set<string>(), doors = new Set<string>()
     for (const { id: train } of PLAYER_TRAINS) {
       const ctx = new FakeAudioContext()
       const audio = ctx as unknown as BaseAudioContext
-      const signals = new StationSignals(audio, audio.destination, audio.destination)
-      const voice = VOICES[train]
-
-      signals.update({ ...cruise, train, country: 'USA', speedKmh: 9, stationPhase: 'departing', stationDistanceM: 5 }, 1)
-      const americanBell = train === 'amtrak-acela' || train === 'amtrak-avelia-liberty'
-      expect(signals.bells).toBe(americanBell ? 1 : 0)
-      const pipes = ctx.createdOscillators.splice(0).slice(signals.bells * 14)
-      expect(pipes.map(p => p.frequency.value)).toEqual(voice.pipes.flatMap(hz => [hz, hz, hz * 2]))
-      hornSignatures.add(`${voice.pipes.join('-')}:${pipes.map(p => p.stoppedAt?.toFixed(3)).join(',')}`)
-
-      // Corridor country never truncates the train's onboard PA melody
-      signals.chime('departure', 'USA')
-      const pa = ctx.createdOscillators.splice(0)
-      expect(pa).toHaveLength(voice.departurePaHz.length * 2)
-      paMelodies.add(voice.departurePaHz.join('-'))
-
-      signals.doorWarning('close', 2)
-      const door = ctx.createdOscillators.splice(0)
-      expect(door.map(d => d.frequency.value)).toEqual([...voice.door.closeHz])
-      doorSignatures.add(`${voice.door.wave ?? 'sine'}:${voice.door.closeHz.join('-')}:${voice.door.stepSec}`)
+      const signals = new StationSignals(audio, audio.destination, audio.destination, audio.createBuffer(1, 1, 8000))
+      const { chime, door } = VOICES[train]
+      signals.update({ ...cruise, train, country: 'USA', speedKmh: 0, stationPhase: 'dwelling', stationDistanceM: 0 }, 1)
+      signals.callDeparture()
+      signals.callDeparture()
+      ctx.currentTime += 3.4
+      signals.closeDoors()
+      const tones = ctx.createdOscillators.splice(0)
+      const melody = tones.splice(-chime.hz.length * chime.partials.length)
+      const beeps = tones.filter(d => door.closeHz.includes(d.frequency.value))
+      expect(beeps.at(-1)!.stoppedAt! - beeps[0].startedAt!).toBeGreaterThan(2.6)
+      expect(melody[0].startedAt!).toBeGreaterThan(beeps.at(-1)!.stoppedAt! + PLUG_DOOR_SEC)
+      chimes.add(chime.hz.join())
+      doors.add(`${door.wave ?? 'sine'}:${door.closeHz.join('-')}:${door.stepSec}`)
     }
-    expect(hornSignatures.size).toBe(PLAYER_TRAINS.length)
-    expect(paMelodies.size).toBe(PLAYER_TRAINS.length)
-    expect(doorSignatures.size).toBe(PLAYER_TRAINS.length)
+    expect(chimes.size).toBe(PLAYER_TRAINS.length)
+    // The two Chinese trains have the same door buzzer.
+    expect(doors.size).toBe(PLAYER_TRAINS.length - 1)
   })
 
-  it.each([
-    ['amtrak-acela', [311, 370, 415, 494, 622]],
-    ['amtrak-avelia-liberty', [460, 620, 460]],
-    ['cr220j-fuxing', [401, 503.5]],
-    ['crh2e-longitudinal', [440, 554]],
-    ['jr285-sunrise', [264, 334, 396, 534]]
-  ] as const)('sounds the %s hardware horn call in Boston without K5LA override', (train, frequencies) => {
+  it.each(['amtrak-acela', 'amtrak-avelia-liberty'] as const)('rings the bell of the %s loud enough for the cabin', (train) => {
     const ctx = new FakeAudioContext()
     const audio = ctx as unknown as BaseAudioContext
-    const signals = new StationSignals(audio, audio.destination, audio.destination)
-    signals.update({ ...cruise, train, country: 'USA', levelCrossing: true }, 0.8)
-    ctx.createdOscillators.length = 0
-    signals.update({ ...cruise, train, country: 'USA', speedKmh: 9, stationPhase: 'departing', stationDistanceM: 4 }, 1)
-    expect(ctx.createdOscillators.map(p => p.frequency.value)).toEqual(frequencies.flatMap(hz => [hz, hz, hz * 2]))
+    const signals = new StationSignals(audio, audio.destination, audio.destination, audio.createBuffer(1, 1, 8000))
+    signals.update({ ...cruise, train, country: 'USA', cameraMode: 'window', speedKmh: 9, stationPhase: 'departing', stationDistanceM: 5 }, 1)
+    expect(signals.bells).toBe(1)
+    expect(signals.bellBus.gain.value).toBeGreaterThan(0.03)
   })
 
-  it.each(['USA', 'Canada', 'Switzerland'])('gates the bell, horns and PA cues in %s', async country => {
+  it('rings for a road from six seconds before the train until the rider is past it', () => {
+    const reach = bellReach(100, 40)
+    expect([341, 339, 0, -23, -25].map((ahead) => bellForRoad(ahead, reach))).toEqual([false, true, true, true, false])
+  })
+
+  it('drops the departure call when the rider goes to another station', async () => {
+    const { getLastCtx } = installFakeWebAudio()
+    const s = new Soundscape()
+    await s.unlockAndUnmute()
+    s.update({ ...cruise, train: 'amtrak-acela', speedKmh: 0, stationPhase: 'dwelling' })
+    const gains = vi.spyOn(getLastCtx()!, 'createGain')
+    s.playDepartureCall()
+    const gate = gains.mock.results[0].value as GainNode
+    expect(gate.gain.value).toBe(1)
+    s.setMuted(true)
+    expect(gate.gain.value).toBe(0)
+    s.dispose()
+  })
+
+  it('starts the air conditioning at a platform and keeps it running when a ride goes on', async () => {
+    const start = async (motion: Partial<TrainAudioMotion>) => {
+      const { getLastCtx } = installFakeWebAudio()
+      const s = new Soundscape()
+      await s.unlockAndUnmute()
+      const ctx = getLastCtx()!, clicks = () => ctx.createdBufferSources.length
+      const before = clicks()
+      s.update({ ...cruise, train: 'tgv-lyria', ...motion })
+      const now = clicks() - before
+      ctx.currentTime += 2
+      s.update({ ...cruise, train: 'tgv-lyria', ...motion })
+      s.dispose()
+      return [now, clicks() - before]
+    }
+    expect(await start({ speedKmh: 0, stationPhase: 'dwelling' })).toEqual([0, 1])
+    expect(await start({})).toEqual([0, 0])
+  })
+
+  it.each(['USA', 'Canada', 'Switzerland'])('gates the bell and the departure call in %s', async country => {
     vi.useFakeTimers()
     const { getLastCtx } = installFakeWebAudio()
     const s = new Soundscape()
@@ -555,7 +578,7 @@ describe('station calls', () => {
     const american = country !== 'Switzerland'
     const near = { ...cruise, train: 'amtrak-acela' as const, country, stationDistanceM: 4, distanceToNextStationM: 4 }
     s.update(near)
-    expect(s.getTopologyDiagnostics()).toMatchObject({ hornTriggerCount: 0, bellTriggerCount: 0, chimeTriggerCount: 0 })
+    expect(s.getTopologyDiagnostics()).toMatchObject({ bellTriggerCount: 0, chimeTriggerCount: 0 })
     s.update({ ...near, levelCrossing: true })
     expect(s.getTopologyDiagnostics().bellTriggerCount).toBe(american ? 1 : 0)
     s.update(near)
@@ -566,17 +589,16 @@ describe('station calls', () => {
       s.runLookaheadScheduler()
     }
     // One at the crossing and four within the 2 s approach plus 400 ms lookahead.
-    s.playStationChime('arrival', country)
-    expect(s.getTopologyDiagnostics()).toMatchObject({ hornTriggerCount: 1, bellTriggerCount: american ? 5 : 0, chimeTriggerCount: 1 })
+    expect(s.getTopologyDiagnostics()).toMatchObject({ bellTriggerCount: american ? 5 : 0, chimeTriggerCount: 0 })
     s.update({ ...near, speedKmh: 0, stationPhase: 'dwelling' })
     ctx.currentTime += 20
     s.runLookaheadScheduler()
     expect(s.getTopologyDiagnostics().bellTriggerCount).toBe(american ? 5 : 0)
-    s.playStationChime('departure', country)
-    ctx.currentTime += 2
-    s.playStationChime('departure', country)
+    s.playDepartureCall()
+    ctx.currentTime += 3.4
+    s.playDoorsClose()
     s.update({ ...near, speedKmh: 4, stationPhase: 'departing' })
-    expect(s.getTopologyDiagnostics()).toMatchObject({ hornTriggerCount: 2, bellTriggerCount: american ? 6 : 0, chimeTriggerCount: 2 })
+    expect(s.getTopologyDiagnostics()).toMatchObject({ bellTriggerCount: american ? 6 : 0, chimeTriggerCount: 1 })
     s.dispose()
   })
 })

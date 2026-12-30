@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { advanceMotionInBackground } from '../../core/backgroundAdvance'
 import { PortlandMotion } from '../../stations/PortlandMotion'
-import { LEG_WAIT_LIMIT_SEC, StationMotion } from '../../stations/StationMotion'
+import { LEG_WAIT_COUNT_SEC, LEG_WAIT_LIMIT_SEC, StationMotion } from '../../stations/StationMotion'
 import { getStationDescriptor } from '../../world/BiomeRegistry'
 import { getStationIndexById, getStationStopS } from '../../world/GlobalRailNetwork'
 import { LegDownload } from '../../world/legDownload'
@@ -30,7 +30,7 @@ describe('the download of the next leg', () => {
     expect(motion.phase).toBe('dwelling')
     arrive()
     await settle()
-    ride(motion, leg, 6)
+    ride(motion, leg, LEG_WAIT_COUNT_SEC + 1)
     expect(motion.phase).toBe('departing')
   })
 

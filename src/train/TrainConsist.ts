@@ -1,4 +1,5 @@
 import { DEFAULT_PLAYER_TRAIN_ID, cabinLayout, type PlayerTrainId } from '../rolling-stock/playerFleet'
+import { DOOR_LEAF_SEC } from '../stations/departureTimes'
 import { SELECTABLE_CAR_INTERIOR_SPECS } from '../train-interior/CarInteriorSpec'
 import * as THREE from 'three/webgpu'
 import { setsOutTailFirst } from '../world/openStations'
@@ -172,6 +173,12 @@ export class TrainConsist {
   public carArcS(trainS: number, index: number, reversed = this.flipped): number {
     if (this.tailFirst) return trainS - (CAR_COUNT - 3) * CARRIAGE_PITCH_M - this.carArcOffsets[index]
     return reversed && !this.decreasingS ? trainS - (CAR_COUNT - 1) * CARRIAGE_PITCH_M - this.carArcOffsets[index] : trainS + this.carArcOffsets[index]
+  }
+
+  /** How far the front of the train is ahead of `trainS` in the travel direction. */
+  public frontAheadM(trainS: number, heading: number): number {
+    const reach = (index: number) => (this.carArcS(trainS, index) - trainS) * heading
+    return Math.max(reach(0), reach(CAR_COUNT - 1)) + CARRIAGE_PITCH_M / 2
   }
 
   // One exterior per day car at all distances.
@@ -653,6 +660,8 @@ export class TrainConsist {
     }
     if (dt <= 0) {
       this.doorOpenProgress = targetDoorsOpen
+    } else if (targetDoorsOpen < this.doorOpenProgress) {
+      this.doorOpenProgress = Math.max(0, this.doorOpenProgress - dt / DOOR_LEAF_SEC)
     } else {
       const doorAlpha = 1 - Math.exp(-5.0 * Math.min(dt, 0.1))
       this.doorOpenProgress = THREE.MathUtils.lerp(this.doorOpenProgress, targetDoorsOpen, doorAlpha)

@@ -232,6 +232,12 @@ export class PortlandRoute {
     return this.works(SOUTH_S - s).crossing(SOUTH_S - s) > 0
   }
 
+  /** A level crossing between `s` and `metres` further on. */
+  levelCrossingWithin(s: number, metres: number): boolean {
+    for (let m = 0; Math.abs(m) < Math.abs(metres); m += Math.sign(metres) * CELL_M / 2) if (this.nearLevelCrossing(s + m)) return true
+    return this.nearLevelCrossing(s + metres)
+  }
+
   stationFactor(s: number): number {
     const site = this.siteAt(s)
     return Math.max(this.works(SOUTH_S - s).crossing(SOUTH_S - s), site ? stationPad(SOUTH_S - s - site.d) : 0)

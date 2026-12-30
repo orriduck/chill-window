@@ -115,6 +115,8 @@ class FakeAudioContext {
   }
   public createStereoPanner() {
     return Object.assign(new FakeNode(), { pan: makeParam(0) })
+  }  public createPeriodicWave() {
+    return {}
   }
   public createConvolver() {
     return Object.assign(new FakeNode(), { buffer: null as unknown })

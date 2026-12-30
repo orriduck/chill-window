@@ -41,7 +41,7 @@ describe('Muted preview mode (?mute=1) & browser launcher defaults', () => {
       ctrl.toggleBackgroundTrack('glass-and-iron')
       soundscape.update({ speedRatio: 0.05, speedKmh: 10, country: 'USA', stationPhase: 'departing',
         stationDistanceM: 1, levelCrossing: true, acceleration: 0.6, weather: 'clear', cameraMode: 'window' })
-      soundscape.playStationChime('departure', 'USA')
+      soundscape.playDepartureCall()
       ctrl.volumeMoved()
       await Promise.resolve()
 

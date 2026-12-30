@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { cabinAirStage } from '../../audio/cabinAir'
 import { StationMotion } from '../../stations/StationMotion'
 import { PHASE_BREAKS, PHASE_BREAK_HALF_SPAN_M, inPhaseBreak, phaseBreakCentres } from '../../world/phaseBreaks'
 
@@ -25,11 +24,5 @@ describe('neutral sections of the Northeast Corridor', () => {
         expect(powered).toBe(true)
       }
     }
-  })
-
-  it('brings the fan back before the compressor', () => {
-    expect(cabinAirStage(-Infinity)).toEqual({ fan: false, compressor: false })
-    expect(cabinAirStage(2)).toEqual({ fan: true, compressor: false })
-    expect(cabinAirStage(20)).toEqual({ fan: true, compressor: true })
   })
 })

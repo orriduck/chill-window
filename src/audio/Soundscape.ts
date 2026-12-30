@@ -1,5 +1,5 @@
 import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
-import { DRIVES, driveTones, emptyLines, rollingProfile, type DriveLines, type TrackBed } from './railAcoustics'
+import { DRIVES, emptyLines, motorLines, rollingProfile, type DriveLines, type TrackBed } from './railAcoustics'
 import { CabinAir } from './cabinAir'
 import { DriveVoice } from './driveVoice'
 import { StationSignals } from './stationSignals'
@@ -35,7 +35,6 @@ export {
 }
 
 export type CabinFoleyKind = 'shade' | 'curtain' | 'door' | 'switch' | 'prop' | 'seat'
-export type DoorFoleyKind = 'open' | 'close'
 export type PassingWhooshKind = 'mast' | 'bridge' | 'tunnel' | 'canopy'
 
 /** Background-tab resilient Web Audio lookahead cadence (survives 1 Hz browser background throttling). */
@@ -108,18 +107,12 @@ export interface TrainSoundMix {
   railSingGain: number
   railSingFreqHz: number
   railSingQ: number
-  /** Subtle deeply damped underfloor electric traction purr (subdued << railBodyGain inside cabins) */
+  /** Motor on power. `brakeInverterGain` is the same voice on the electric brake. */
   tractionGain: number
   brakeGain: number
-  pullLines: DriveLines
-  brakeLines: DriveLines
+  motorLines: DriveLines
   tractionHz: number
-  tractionMotorHz: number
-  brakeMotorHz: number
-  gearHz: number
-  gearShare: number
   tractionFilterHz: number
-  brakeHz: number
   brakeInverterGain: number
   railInterval: number
   railGain: number
@@ -170,7 +163,6 @@ export interface SoundscapeTopologyDiagnostics {
   rainPatterGain: number
   tractionHz: number
   tractionGain: number
-  brakeHz: number
   brakeInverterGain: number
   hvacGain: number
   coolingBlowerGain: number
@@ -180,6 +172,8 @@ export interface SoundscapeTopologyDiagnostics {
   stationPresence: number
   creakCount: Record<CreakCause, number>
   switchCount: number
+  /** The door leaf of the rider's car, as drawn */
+  doorOpenProgress: number
   neutralSection: boolean
   breakerEventCount: number
   breakerOpenCount: number
@@ -187,13 +181,10 @@ export interface SoundscapeTopologyDiagnostics {
   lastBreakerEvent: BreakerEventKind | null
   passingTrain: PassingSound
   railPulseCount: number
-  hornTriggerCount: number
   bellTriggerCount: number
   chimeTriggerCount: number
   doorWarningCount: number
-  lastChimeKind: 'arrival' | 'departure' | null
   doorOpenTriggerCount: number
-  doorCloseTriggerCount: number
   foleyTriggerCount: number
   lastFoleyKind: CabinFoleyKind | null
   tunnelWhooshCount: number
@@ -238,15 +229,9 @@ export function createEmptyMix(): TrainSoundMix {
     railSingQ: 1.4,
     tractionGain: 0,
     brakeGain: 0,
-    pullLines: emptyLines(),
-    brakeLines: emptyLines(),
+    motorLines: emptyLines(),
     tractionHz: 1000,
-    tractionMotorHz: 52,
-    brakeMotorHz: 52,
-    gearHz: 0,
-    gearShare: 0.14,
-    tractionFilterHz: 980,
-    brakeHz: 1000,
+    tractionFilterHz: 1200,
     brakeInverterGain: 0,
     railInterval: 1.2,
     railGain: 0,
@@ -268,6 +253,11 @@ export function createEmptyMix(): TrainSoundMix {
     stoveHearthActive: false
   }
 }
+
+/** The wheels and the wind stay under the motor, the air conditioning and the signals. */
+const ROLLING_LEVEL = 0.6
+const MOTOR_LEVEL = { window: 0.032, exterior: 0.038 }
+const HVAC_LEVEL = { stand: 0.29, speed: 0.145 }
 
 export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSoundMix): TrainSoundMix {
   const speed = clamp(motion.speedRatio)
@@ -298,28 +288,22 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   const pullingDrive = powered ? clamp(effort) : 0
   const decel = clamp((-motion.acceleration - dragDecel) / 1.05)
   const brakingDrive = motion.isCoasting ? 0 : phase === 'braking' && effort === 0 ? decel : clamp(-effort)
-  const speedNorm65 = clamp(speedKmh / 65)
-  // Distributed EMUs carry traction inverters & gears under passenger coaches;
-  // power-concentrated trains isolate them in end power cars (quieter in cabin, bold outside).
-  const inverterViewScale = isInterior ? drive.cabinLevel : drive.exteriorLevel
-  driveTones(drive, speedKmh, out)
-  const tractionOnset = 0.42 + 0.58 * smoothstep(0, 10, speedKmh)
-  const tractionGain = pullingDrive * tractionOnset * (0.011 + speedNorm65 * 0.036) * inverterViewScale
-  const regenZeroFade = smoothstep(0, 5.5, speedKmh)
-  const brakeInverterGain = powered ? brakingDrive * regenZeroFade * (0.012 + speedNorm65 * 0.038) * inverterViewScale : 0
-  // Helical gear mesh is audible beneath distributed-EMU floors, but only a faint frame-borne trace inside unpowered trailers.
-  const gearEngagement = smoothstep(8, 28, speedKmh)
-  const gearShare = gearEngagement * (drive.distributed ? 0.15 : isInterior ? 0.032 : 0.14)
+  const motorLevel = isInterior ? MOTOR_LEVEL.window : MOTOR_LEVEL.exterior
+  // As loud at the start as at line speed, like the sample. A creep with almost no effort is quiet.
+  const load = (drive01: number): number => Math.min(1, drive01 / 0.15) * (0.55 + 0.45 * Math.min(1, drive01 / 0.6))
+  out.tractionHz = motorLines(drive, speedKmh, out.motorLines)
+  const tractionGain = load(pullingDrive) * smoothstep(-1, 4, speedKmh) * motorLevel
+  const brakeInverterGain = powered ? load(brakingDrive) * smoothstep(0, 5.5, speedKmh) * motorLevel : 0
 
   // --- Hero Bed 1: Warm Air-Suspension Welded-Rail & Ballast Rolling Body (42–180 Hz) ---
   const bed = rollingProfile(motion.trackBed, motion.country, motion.branch)
   const railBodyGain =
-    bed.body * Math.pow(speed200, 0.88) * 0.358 * (1 + viaduct * 0.14)
+    ROLLING_LEVEL * bed.body * Math.pow(speed200, 0.88) * 0.358 * (1 + viaduct * 0.14)
   const rollingCutoffHz = isInterior ? 74 + speed200 * 106 : 185 + speed200 * 155
 
   // --- Hero Bed 2: Continuous Damped Steel-on-Steel Rail Sing (190–960 Hz) ---
   const railSingGain =
-    bed.sing * Math.pow(speed200, 1.12) * (isInterior ? 0.145 : 0.235) * (1 + viaduct * 0.32)
+    ROLLING_LEVEL * bed.sing * Math.pow(speed200, 1.12) * (isInterior ? 0.145 : 0.235) * (1 + viaduct * 0.32)
   const railSingFreqHz = bed.lowHz + speed200 * (bed.highHz - bed.lowHz)
   const railSingQ = bed.q * (isInterior ? 1.35 + viaduct * 0.45 : 2.1 + viaduct * 0.65)
 
@@ -333,7 +317,7 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   const bridgeOrStationJointAccent = clamp(Math.max(viaduct * 0.92, nearStationFactor * 0.78))
   const railInterval = bed.spacingM / Math.max(1, speedKmh / 3.6)
   const railGain =
-    bed.joint * Math.pow(speed200, 0.82) *
+    ROLLING_LEVEL * bed.joint * Math.pow(speed200, 0.82) *
     (isInterior ? 0.145 : 0.215) *
     (1 + bridgeOrStationJointAccent * 0.42) *
     (1 + neutralJointBoost * 0.38)
@@ -360,13 +344,13 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   const bridgeCrosswind = viaduct * (1 - tunnel * 0.8) * (0.045 + speed200 * 0.085)
   const speedWindScale = isSubseaTunnel ? 1 - tunnel * 0.34 : 1.0
   const windGain =
-    weatherWindBase + Math.pow(speed200, 1.18) * 0.088 * speedWindScale + bridgeCrosswind + coastAeroBreath
+    weatherWindBase + Math.pow(speed200, 1.18) * 0.088 * ROLLING_LEVEL * speedWindScale + bridgeCrosswind + coastAeroBreath
   const windCutoffHz =
     ((isInterior ? 460 : 820) + speed200 * 240 + viaduct * 360) * (isSubseaTunnel ? 1 - tunnel * 0.24 : 1.0)
 
   // --- Per-Train Cabin HVAC, Roof Compressor/HEP Hum & Power-Car Cooling Blowers ---
-  const blower = (phase === 'dwelling' ? 0.68 : 1) * (1 - 0.42 * clamp(motion.doorOpenProgress ?? 0))
-  const hvacGain = neutralSection ? 0 : blower * hvac.cabinLevel * (0.032 + speed200 * 0.012) * (isInterior ? 1 : 0.18)
+  const blower = 1 - 0.2 * clamp(motion.doorOpenProgress ?? 0)
+  const hvacGain = neutralSection ? 0 : blower * hvac.cabinLevel * (HVAC_LEVEL.stand + speed200 * HVAC_LEVEL.speed) * (isInterior ? 1 : 0.18)
   const compressorHumGain = neutralSection ? 0 : (phase === 'dwelling' ? 0.00042 : 0.00075) * hvac.auxLevel
   const driveLoad = Math.max(pullingDrive, brakingDrive * 0.85, phase === 'dwelling' ? 0.34 : 0.46)
   const coolingBlowerGain = neutralSection
@@ -380,9 +364,8 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   out.railSingFreqHz = railSingFreqHz
   out.railSingQ = railSingQ
   out.tractionGain = tractionGain
-  out.brakeGain = brakingDrive * regenZeroFade * (0.022 + speed200 * 0.12)
-  out.gearShare = gearShare
-  out.tractionFilterHz = isInterior ? drive.cabinCutoffHz : 3600
+  out.brakeGain = brakingDrive * smoothstep(0, 5.5, speedKmh) * (0.022 + speed200 * 0.12)
+  out.tractionFilterHz = isInterior ? drive.cabinCutoffHz : 14500
   out.brakeInverterGain = brakeInverterGain
   out.railInterval = railInterval
   out.railGain = railGain
@@ -390,7 +373,7 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
   out.railQ = railQ
   out.bridgeOrStationJointAccent = bridgeOrStationJointAccent
   out.brakePulseInterval = 1.45 - brakingDrive * 0.55
-  out.brakePulseGain = brakingDrive * regenZeroFade * (0.026 + speed200 * 0.082)
+  out.brakePulseGain = brakingDrive * smoothstep(0, 5.5, speedKmh) * (0.026 + speed200 * 0.082)
   out.windGain = windGain
   out.windCutoffHz = windCutoffHz
   out.hvacGain = hvacGain
@@ -425,7 +408,7 @@ const CREAK_LEVEL = 0.16
  * Tailored for all 8 international rolling-stock types:
  * - Hero welded-rail, air-suspension rolling body, rail sing & real passing-object Doppler whooshes
  * - Distributed-EMU vs power-concentrated traction VVVF, stator motor hum, helical gear mesh & cooling blowers
- * - Per-train cabin HVAC diffusers, roof auxiliary/HEP hum, horns, onboard PA chimes & plug-door warnings
+ * - Per-train cabin HVAC diffusers, roof auxiliary/HEP hum, onboard PA chimes & plug-door warnings
  * - Background music loaded strictly on demand via HTMLAudioElement routed into Web Audio
  * - Background-tab immune 2.5-second lookahead scheduler driven by setInterval (never rAF!)
  * Strictly muted on boot until explicitly enabled by user click.
@@ -453,8 +436,8 @@ export class Soundscape {
   private foleyBus: GainNode | null = null
   private signals: StationSignals | null = null
   private cabinAir: CabinAir | null = null
-  private pull: DriveVoice | null = null
-  private regen: DriveVoice | null = null
+  private motor: DriveVoice | null = null
+  private clearBus: GainNode | null = null
   private jointBus: GainNode | null = null
   private compressorHum: GainNode | null = null
   private compressorOscA: OscillatorNode | null = null
@@ -527,7 +510,6 @@ export class Soundscape {
 
   // Lightweight diagnostic counters (zero allocations)
   private doorOpenTriggerCount = 0
-  private doorCloseTriggerCount = 0
   private foleyTriggerCount: number = 0
   private lastFoleyKind: CabinFoleyKind | null = null
   private tunnelWhooshCount = 0
@@ -615,7 +597,6 @@ export class Soundscape {
       rainPatterGain: Math.round(this.rain.gain * 10000) / 10000,
       tractionHz: Math.round(this.cachedMix.tractionHz * 10) / 10,
       tractionGain: Math.round(this.cachedMix.tractionGain * 10000) / 10000,
-      brakeHz: Math.round(this.cachedMix.brakeHz * 10) / 10,
       brakeInverterGain: Math.round(this.cachedMix.brakeInverterGain * 10000) / 10000,
       hvacGain: Math.round(this.cachedMix.hvacGain * 10000) / 10000,
       coolingBlowerGain: Math.round(this.cachedMix.coolingBlowerGain * 10000) / 10000,
@@ -625,6 +606,7 @@ export class Soundscape {
       stationPresence: Math.round((this.stationAmbience?.presence ?? 0) * 1000) / 1000,
       creakCount: { ...this.creakCount },
       switchCount: this.switchCount,
+      doorOpenProgress: this.lastDoorProgress ?? 0,
       neutralSection: this.lastNeutralSection,
       breakerEventCount: this.breakerEventCount,
       breakerOpenCount: this.breakerOpenCount,
@@ -632,13 +614,10 @@ export class Soundscape {
       lastBreakerEvent: this.lastBreakerEvent,
       passingTrain: { ...(this.passingTrain?.state ?? { doppler: 1, roar: 0, air: 0, pan: 0, thump: 0 }) },
       railPulseCount: this.railPulseCount,
-      hornTriggerCount: this.signals?.horns ?? 0,
       bellTriggerCount: this.signals?.bells ?? 0,
       chimeTriggerCount: this.signals?.chimes ?? 0,
       doorWarningCount: this.signals?.doorWarnings ?? 0,
-      lastChimeKind: this.signals?.lastChime ?? null,
       doorOpenTriggerCount: this.doorOpenTriggerCount,
-      doorCloseTriggerCount: this.doorCloseTriggerCount,
       foleyTriggerCount: this.foleyTriggerCount,
       lastFoleyKind: this.lastFoleyKind,
       tunnelWhooshCount: this.tunnelWhooshCount,
@@ -716,6 +695,7 @@ export class Soundscape {
     if (this.running && this.ctx) {
       this.applyBusGains(0.22)
       if (muted) {
+        this.stopDepartureCall()
         this.pauseAllMusicTracks(this.ctx.currentTime)
       } else {
         this.syncMusicTrackPlayback(this.ctx.currentTime)
@@ -865,6 +845,7 @@ export class Soundscape {
     const now = this.ctx.currentTime
     this.masterGain.gain.setTargetAtTime(this.muted ? 0 : MASTER_ACTIVE_GAIN, now, timeConstant)
     this.railsBus.gain.setTargetAtTime(this.railsVolume, now, timeConstant)
+    this.clearBus?.gain.setTargetAtTime(this.railsVolume, now, timeConstant)
     this.glassBus?.gain.setTargetAtTime(this.railsVolume, now, timeConstant)
     this.radioBus.gain.setTargetAtTime(this.radioTargetGain(), now, timeConstant)
     if (this.hearthBus) {
@@ -1038,7 +1019,14 @@ export class Soundscape {
 
     const wetBus = ctx.createGain()
     wetBus.connect(exteriorFilter)
-    this.spaces = new AcousticSpaces(ctx, railsBus, wetBus)
+    // Motor, bell and door warning: sounds that keep their own tone in the cabin. They echo like the others.
+    const clearBus = ctx.createGain()
+    clearBus.gain.value = this.railsVolume
+    clearBus.connect(master)
+    const echoFeed = ctx.createGain()
+    railsBus.connect(echoFeed)
+    clearBus.connect(echoFeed)
+    this.spaces = new AcousticSpaces(ctx, echoFeed, wetBus)
 
     const glassBus = ctx.createGain()
     glassBus.gain.value = this.railsVolume
@@ -1070,12 +1058,8 @@ export class Soundscape {
     foleyBus.gain.value = this.railsVolume * 0.85
     foleyBus.connect(interiorPresenceFilter)
 
-    const chimeFilter = ctx.createBiquadFilter()
-    chimeFilter.type = 'lowpass'
-    chimeFilter.frequency.value = 3400
-    chimeFilter.Q.value = 0.55
-    chimeFilter.connect(foleyBus)
-    this.signals = new StationSignals(ctx, railsBus, chimeFilter)
+    const noiseBuffer = this.noiseBuffer = this.createNoiseBuffer(ctx)
+    this.signals = new StationSignals(ctx, clearBus, foleyBus, noiseBuffer)
     this.jointBus = ctx.createGain()
     this.jointBus.gain.value = 0
     this.jointBus.connect(railsBus)
@@ -1089,13 +1073,13 @@ export class Soundscape {
     this.interiorPresenceFilter = interiorPresenceFilter
     this.interiorPresenceGainNode = interiorPresenceGainNode
     this.railsBus = railsBus
+    this.clearBus = clearBus
     this.glassBus = glassBus
     this.radioBus = radioBus
     this.hasReverb = hasReverb
     this.hearthBus = hearthBus
     this.hvacBus = hvacBus
     this.foleyBus = foleyBus
-    this.noiseBuffer = this.createNoiseBuffer(ctx)
 
     // --- Hero Track, Air-Suspension Rolling Body, Rail Sing & Weather Bus ---
     const rollingGain = ctx.createGain()
@@ -1223,9 +1207,8 @@ export class Soundscape {
     noise.start()
     this.steadySources.push(noise)
 
-    this.pull = new DriveVoice(ctx, railsBus)
-    this.regen = new DriveVoice(ctx, railsBus)
-    this.steadySources.push(...this.pull.sources, ...this.regen.sources)
+    this.motor = new DriveVoice(ctx, clearBus)
+    this.steadySources.push(...this.motor.sources)
 
     this.running = true
     const now = ctx.currentTime
@@ -1250,7 +1233,7 @@ export class Soundscape {
   public update(motion: TrainAudioMotion): void {
     // Always track door & tunnel edge state cleanly (zero per-frame allocations)
     const doorProgress = motion.doorOpenProgress
-    let doorEvent: DoorFoleyKind | null = null
+    let doorsOpened = false
     if (typeof doorProgress === 'number') {
       if (this.lastDoorState === null || this.lastDoorProgress === null) {
         this.lastDoorState = doorProgress >= 0.5 ? 'open' : 'closed'
@@ -1259,10 +1242,9 @@ export class Soundscape {
         const delta = doorProgress - this.lastDoorProgress
         if (this.lastDoorState === 'closed' && delta > 0.005 && doorProgress > 0.02) {
           this.lastDoorState = 'open'
-          doorEvent = 'open'
+          doorsOpened = true
         } else if (this.lastDoorState === 'open' && delta < -0.005 && doorProgress < 0.98) {
           this.lastDoorState = 'closed'
-          doorEvent = 'close'
         }
         this.lastDoorProgress = doorProgress
       }
@@ -1307,8 +1289,7 @@ export class Soundscape {
     this.railSingBp?.Q.setTargetAtTime(mix.railSingQ, now, 0.24)
     this.railSingGain?.gain.setTargetAtTime(mix.railSingGain, now, 0.24)
 
-    this.pull?.update(mix.pullLines, mix.tractionMotorHz, mix.gearHz, mix.gearShare, mix.tractionFilterHz, mix.tractionGain, neutralSection ? 0.08 : 0.18, now)
-    this.regen?.update(mix.brakeLines, mix.brakeMotorHz, mix.gearHz, mix.gearShare, mix.tractionFilterHz, mix.brakeInverterGain, neutralSection ? 0.08 : 0.14, now)
+    this.motor?.update(mix.motorLines, mix.tractionFilterHz, mix.tractionGain + mix.brakeInverterGain, neutralSection ? 0.08 : 0.16, now)
     this.brakeGain?.gain.setTargetAtTime(mix.brakeGain, now, 0.14)
 
     this.windBp?.frequency.setTargetAtTime(mix.windCutoffHz, now, 0.28)
@@ -1329,7 +1310,7 @@ export class Soundscape {
       this.hvacSpoolUntil = now + 2.5
     }
     const hvacTc = neutralSection ? 0.45 : now < this.hvacSpoolUntil ? 0.75 : 0.28
-    this.cabinAir?.update(DRIVES[motion.train ?? 'sbb-giruno-rabe501'].hvac, mix.hvacGain, !neutralSection, now)
+    this.cabinAir?.update(DRIVES[motion.train ?? 'sbb-giruno-rabe501'].hvac, mix.hvacGain, !neutralSection, motion.stationPhase === 'dwelling', now)
     this.compressorOscA?.frequency.setTargetAtTime(mix.auxFundamentalHz, now, 0.2)
     this.compressorOscB?.frequency.setTargetAtTime(mix.auxFundamentalHz * 2, now, 0.2)
     this.compressorHum?.gain.setTargetAtTime(mix.compressorHumGain, now, hvacTc)
@@ -1355,9 +1336,7 @@ export class Soundscape {
       )
     }
 
-    if (doorEvent) {
-      this.playDoorFoley(doorEvent)
-    }
+    if (doorsOpened) this.playDoorsOpen()
 
     if (tunnelTransition && this.speedRatio > 0.08) {
       this.triggerPassingWhoosh('tunnel', 0.65 + this.speedRatio * 0.45)
@@ -1559,70 +1538,46 @@ export class Soundscape {
     src.start(time, Math.random() * 1.4, 0.04)
   }
 
-  public playStationChime(kind: 'arrival' | 'departure', country?: string): void {
-    if (this.running && !this.muted) this.signals?.chime(kind, country)
+  public playDepartureCall(): void {
+    if (this.running && !this.muted) this.signals?.callDeparture()
   }
 
-  /**
-   * Pneumatic sliding plug-door foley + per-train vestibule door warning beep/chime:
-   * - 'open': optional train open chime + compressed-air release hiss + slide rail glide
-   * - 'close': train-specific closing alert (CR beeps / Stadler dual-tone / TGV buzzer / JR chime / ADA alert)
-   *   + pneumatic closing air + damped mechanical plug-seal thud
-   */
-  public playDoorFoley(kind: DoorFoleyKind): void {
+  /** The door leaves start to move. */
+  public playDoorsClose(): void {
+    if (this.running && !this.muted) this.signals?.closeDoors()
+  }
+
+  /** The rider holds the train or goes to another station: the doors stay open. */
+  public stopDepartureCall(): void {
+    this.signals?.stopDeparture()
+  }
+
+  /** The rider boards at another station: the air conditioning starts again. */
+  public boardAtStation(): void {
+    this.cabinAir?.restart()
+  }
+
+  /** The doors open: the chime of the train if it has one, the air and the slide rail. The departure call closes them. */
+  public playDoorsOpen(): void {
     if (!this.running || !this.ctx || !this.railsBus || !this.noiseBuffer || this.muted) return
     const now = this.ctx.currentTime
-    this.signals?.doorWarning(kind, now)
-    if (kind === 'open') {
-      this.doorOpenTriggerCount += 1
-      const src = this.ctx.createBufferSource()
-      src.buffer = this.noiseBuffer
-      const bp = this.ctx.createBiquadFilter()
-      bp.type = 'bandpass'
-      bp.frequency.setValueAtTime(1150, now)
-      bp.frequency.exponentialRampToValueAtTime(2200, now + 0.14)
-      bp.frequency.exponentialRampToValueAtTime(920, now + 0.44)
-      bp.Q.value = 1.6
+    this.signals?.doorsOpen()
+    this.doorOpenTriggerCount += 1
+    const src = this.ctx.createBufferSource()
+    src.buffer = this.noiseBuffer
+    const bp = this.ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.frequency.setValueAtTime(1150, now)
+    bp.frequency.exponentialRampToValueAtTime(2200, now + 0.14)
+    bp.frequency.exponentialRampToValueAtTime(920, now + 0.44)
+    bp.Q.value = 1.6
 
-      const g = this.ctx.createGain()
-      g.gain.setValueAtTime(0.0005, now)
-      g.gain.linearRampToValueAtTime(0.085, now + 0.035)
-      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.45)
-      src.connect(bp).connect(g).connect(this.railsBus)
-      src.start(now, 0.1, 0.48)
-    } else {
-      this.doorCloseTriggerCount += 1
-      // 1. Pneumatic closing air sweep
-      const src = this.ctx.createBufferSource()
-      src.buffer = this.noiseBuffer
-      const bp = this.ctx.createBiquadFilter()
-      bp.type = 'bandpass'
-      bp.frequency.setValueAtTime(1450, now)
-      bp.frequency.exponentialRampToValueAtTime(760, now + 0.4)
-      bp.Q.value = 1.5
-
-      const g = this.ctx.createGain()
-      g.gain.setValueAtTime(0.0005, now)
-      g.gain.linearRampToValueAtTime(0.072, now + 0.04)
-      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.42)
-      src.connect(bp).connect(g).connect(this.railsBus)
-      src.start(now, 0.25, 0.45)
-
-      // 2. Damped low-frequency mechanical plug-seal thud when locking shut
-      const sealT = now + 0.36
-      const thudOsc = this.ctx.createOscillator()
-      thudOsc.type = 'sine'
-      thudOsc.frequency.setValueAtTime(98, sealT)
-      thudOsc.frequency.exponentialRampToValueAtTime(42, sealT + 0.11)
-
-      const thudEnv = this.ctx.createGain()
-      thudEnv.gain.setValueAtTime(0.0005, sealT)
-      thudEnv.gain.linearRampToValueAtTime(0.11, sealT + 0.012)
-      thudEnv.gain.exponentialRampToValueAtTime(0.0006, sealT + 0.14)
-      thudOsc.connect(thudEnv).connect(this.railsBus)
-      thudOsc.start(sealT)
-      thudOsc.stop(sealT + 0.16)
-    }
+    const g = this.ctx.createGain()
+    g.gain.setValueAtTime(0.0005, now)
+    g.gain.linearRampToValueAtTime(0.085, now + 0.035)
+    g.gain.exponentialRampToValueAtTime(0.0008, now + 0.45)
+    src.connect(bp).connect(g).connect(this.railsBus)
+    src.start(now, 0.1, 0.48)
   }
 
   /**
@@ -1929,8 +1884,8 @@ export class Soundscape {
     this.foleyBus = null
     this.signals = null
     this.cabinAir = null
-    this.pull = null
-    this.regen = null
+    this.motor = null
+    this.clearBus = null
     this.jointBus = null
     this.compressorHum = null
     this.compressorOscA = null
