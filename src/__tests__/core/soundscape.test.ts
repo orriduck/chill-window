@@ -11,6 +11,7 @@ import { BodyCreaks, CREAK_CAUSE_GAP_SEC } from '../../audio/bodyCreaks'
 import { resolvePassingSound } from '../../audio/passingTrain'
 import { resolveRainOnGlass } from '../../audio/rainOnGlass'
 import { PLAYER_TRAINS } from '../../rolling-stock/playerFleet'
+import { PLUG_DOOR_SEC } from '../../audio/plugDoor'
 import { StationSignals, VOICES } from '../../audio/stationSignals'
 import { stationPresence } from '../../audio/stationAmbience'
 import { loadPersistedJourneyProgress, savePersistedJourneyProgress } from '../../store/trainStore'
@@ -510,11 +511,8 @@ describe('station calls', () => {
       const tones = ctx.createdOscillators.splice(0)
       const melody = tones.splice(-chime.hz.length * chime.partials.length)
       const beeps = tones.filter(d => door.closeHz.includes(d.frequency.value))
-      const seal = tones.filter(d => !beeps.includes(d))
       expect(beeps.at(-1)!.stoppedAt! - beeps[0].startedAt!).toBeGreaterThan(2.6)
-      expect(seal.length).toBeGreaterThan(0)
-      expect(seal[0].startedAt!).toBeGreaterThan(beeps.at(-1)!.stoppedAt!)
-      expect(melody[0].startedAt!).toBeGreaterThan(seal.at(-1)!.stoppedAt!)
+      expect(melody[0].startedAt!).toBeGreaterThan(beeps.at(-1)!.stoppedAt! + PLUG_DOOR_SEC)
       chimes.add(chime.hz.join())
       doors.add(`${door.wave ?? 'sine'}:${door.closeHz.join('-')}:${door.stepSec}`)
     }

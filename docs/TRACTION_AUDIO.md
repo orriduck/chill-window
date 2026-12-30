@@ -150,7 +150,7 @@ The air conditioning stays over the wheels at line speed, also while the train c
 | CRH2E | The same buzzer | 377, 458, 534 |
 | JR 285 | 1046, 831 | 440, 587, 659, 880, own melody |
 
-Before each departure the door warning repeats for 3 s. Then the airtight door closes: air, the rolling leaf, two locks, the air of the seal. The chime follows and the train leaves. The Depart button starts the same call, and Hold stops it. On arrival there is no call.
+Before each departure the door warning repeats for 3 s. Then the airtight door closes: the unlock, the rolling leaf (120 to 700 Hz), the leaf on its frame and the lock, with most of its energy near 250 Hz. The bands and times follow the [recording of a TER door](https://bigsoundbank.com/train-door-beeps-s3343.html) (CC0), checked against a [Dutch train door](https://freesound.org/people/Sandermotions/sounds/232443/) (CC0). The roll is nearer to the lock in level than in the recording, so that the air conditioning does not cover it. The chime follows and the train leaves. The Depart button starts the same call, and Hold stops it. On arrival there is no call.
 
 The rate of the Chinese buzzer is from the [plug door patent CN106014074A](https://patents.google.com/patent/CN106014074A/zh): 4 Hz while the doors close. Its pitch is an estimate. The bell rings below 30 km/h within 140 m of a stop and at level crossings.
 

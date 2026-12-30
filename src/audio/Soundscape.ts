@@ -1054,7 +1054,8 @@ export class Soundscape {
     foleyBus.gain.value = this.railsVolume * 0.85
     foleyBus.connect(interiorPresenceFilter)
 
-    this.signals = new StationSignals(ctx, clearBus, foleyBus, this.noiseBuffer!)
+    const noiseBuffer = this.noiseBuffer = this.createNoiseBuffer(ctx)
+    this.signals = new StationSignals(ctx, clearBus, foleyBus, noiseBuffer)
     this.jointBus = ctx.createGain()
     this.jointBus.gain.value = 0
     this.jointBus.connect(railsBus)
@@ -1075,7 +1076,6 @@ export class Soundscape {
     this.hearthBus = hearthBus
     this.hvacBus = hvacBus
     this.foleyBus = foleyBus
-    this.noiseBuffer = this.createNoiseBuffer(ctx)
 
     // --- Hero Track, Air-Suspension Rolling Body, Rail Sing & Weather Bus ---
     const rollingGain = ctx.createGain()

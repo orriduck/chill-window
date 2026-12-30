@@ -125,6 +125,8 @@ npm run typecheck && npm run build && npm run check:budgets
 - `TONE_LEVEL` in `cabinAir.ts` sets fan tones against air noise. The two have different spectra, so check a render, not the numbers.
 - One loud band is not a loud sound. The air conditioning passed at 100 Hz and nobody heard it. Judge it A-weighted above 200 Hz.
 - The departure call and the doors of the train model share `src/stations/departureTimes.ts`. Change the times there only.
+- Find a recording before you make a sound, and compare the bands and times of each part. A door made from imagination was two falling tones and sounded wrong.
+- `BufferSource.buffer = null` is silent and gives no error. Create the noise buffer before the parts that take it.
 - Judge a power loss per band, not on the total level.
 - A `ConvolverNode` scales its response by itself (`normalize`). Set levels on the sends, not in the response.
 - Boston to Portland reports `curvature` 0 and `viaductFactor` 0 (`WorldSpline.sampleLocal`). Curve creaks and the viaduct space stay silent there.

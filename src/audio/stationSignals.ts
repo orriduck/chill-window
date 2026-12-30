@@ -16,6 +16,8 @@ export interface DoorSignalSpec {
   stepSec: number
   /** Oscillator waveform ('sine' for chime/beep, 'triangle' for TGV electro-buzzer) */
   wave?: OscillatorType
+  /** Peak level, for a tone that is sharper than the others */
+  level?: number
 }
 
 /** Partials of a struck bar as [frequency ratio, level, seconds to lose 20 dB]. */
@@ -36,7 +38,7 @@ export interface TrainSignalVoice {
 const BARS: readonly BarPartial[] = [[1, 1, 1], [2, 0.03, 0.5], [4, 0.35, 0.45], [9.2, 0.03, 0.1]]
 
 /** Chinese plug doors have a buzzer at 4 Hz while they close (patent CN106014074A). Its pitch is an estimate. */
-const CHINA_DOOR: DoorSignalSpec = { closeHz: Array(12).fill(2800), pulseSec: 0.125, stepSec: 0.25, wave: 'square' }
+const CHINA_DOOR: DoorSignalSpec = { closeHz: Array(12).fill(2800), pulseSec: 0.125, stepSec: 0.25, wave: 'square', level: 0.022 }
 
 export const VOICES: Record<TrainModelId, TrainSignalVoice> = {
   'sbb-giruno-rabe501': {
@@ -75,7 +77,7 @@ export const VOICES: Record<TrainModelId, TrainSignalVoice> = {
 }
 
 /** Peak of the bell, the chime and the door warning on their buses: over the rolling sound, also in the cabin. */
-const BELL_LEVEL = { window: 0.095, exterior: 0.11 }
+const BELL_LEVEL = { window: 0.095, exterior: 0.1 }
 const CHIME_LEVEL = 0.1
 const DOOR_LEVEL = 0.07
 /** Length of the door warning, to the nearest whole pattern of the train (s). */
@@ -247,8 +249,8 @@ export class StationSignals {
     if (door.openHz) this.beep(this.clear, door.openHz, door, this.ctx.currentTime)
   }
 
-  private beep(out: AudioNode, notes: readonly number[], { pulseSec, stepSec, wave }: DoorSignalSpec, now: number): void {
-    notes.forEach((hz, i) => this.tone(out, now + i * stepSec, hz, DOOR_LEVEL, 0.008, pulseSec - 0.028, 0.045, wave))
+  private beep(out: AudioNode, notes: readonly number[], { pulseSec, stepSec, wave, level = DOOR_LEVEL }: DoorSignalSpec, now: number): void {
+    notes.forEach((hz, i) => this.tone(out, now + i * stepSec, hz, level, 0.008, pulseSec - 0.028, 0.045, wave))
   }
 
   private strike(bus: AudioNode, { hz, gapSec, partials }: Melody, level: number, now: number): void {

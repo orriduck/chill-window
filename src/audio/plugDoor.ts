@@ -1,41 +1,48 @@
-/** Length of the closing sound, from the first air to the last hiss of the seal (s). */
-export const PLUG_DOOR_SEC = 1.75
-const LEVEL = 3
+/** Length of the closing sound, from the unlock to the end of the lock (s). */
+export const PLUG_DOOR_SEC = 2.05
+const ROLL_SEC = 1.5
+const LOCK_AT = 1.72
+const LOCK_LEVEL = 2.7
+const ROLL_LEVEL = 0.8
 
-/** An airtight plug door closes: air drives the leaf, the leaf rolls, it is pulled in and locks, the seal fills. */
+/** Level of the rolling leaf along its way. */
+const ROLL = [0, 0.25, 0.7, 0.85, 0.7, 1, 0.8, 0.95, 0.75, 0.9, 0.5, 0.12, 0]
+/** [Hz, Q, level, seconds to lose 20 dB] of a heavy leaf that meets its frame. */
+const LOCK = [[85, 1, 0.32, 0.09], [240, 1.6, 1, 0.055], [480, 1.2, 0.6, 0.04], [2000, 0.8, 0.09, 0.015]] as const
+
+/**
+ * An airtight door closes, heard from the cabin: the unlock, the leaf that rolls, the leaf on its frame, the lock.
+ * The bands and times follow a recording of a TER door. No tone and no glide: a real door has none.
+ */
 export function playPlugDoor(ctx: BaseAudioContext, noise: AudioBuffer, out: AudioNode, at: number): void {
-  const air = (t: number, sec: number, fromHz: number, toHz: number, q: number, level: number, attack: number) => {
+  const burst = (t: number, sec: number, hz: number, q: number, shape: (gain: AudioParam) => void) => {
     const src = ctx.createBufferSource()
     src.buffer = noise
     const band = ctx.createBiquadFilter()
     band.type = 'bandpass'
+    band.frequency.value = hz
     band.Q.value = q
-    band.frequency.setValueAtTime(fromHz, t)
-    band.frequency.exponentialRampToValueAtTime(toHz, t + sec)
     const env = ctx.createGain()
     env.gain.setValueAtTime(0, t)
-    env.gain.linearRampToValueAtTime(level * LEVEL, t + attack)
-    env.gain.exponentialRampToValueAtTime(level * LEVEL * 0.01, t + sec)
+    shape(env.gain)
     src.connect(band).connect(env).connect(out)
-    src.start(t, 0.2, sec)
+    src.start(t, 0.31 + hz / 3000, sec)
   }
-  const thud = (t: number, hz: number, level: number, sec: number) => {
-    const osc = ctx.createOscillator()
-    osc.frequency.setValueAtTime(hz, t)
-    osc.frequency.exponentialRampToValueAtTime(hz * 0.5, t + sec)
-    const env = ctx.createGain()
-    env.gain.setValueAtTime(0, t)
-    env.gain.linearRampToValueAtTime(level, t + 0.004)
-    env.gain.exponentialRampToValueAtTime(level * 0.01, t + sec)
-    osc.connect(env).connect(out)
-    osc.start(t)
-    osc.stop(t + sec)
+  const knock = (t: number, level: number) => {
+    for (const [hz, q, share, fall] of LOCK) {
+      burst(t, 3 * fall, hz, q, (gain) => {
+        gain.linearRampToValueAtTime(level * share, t + 0.003)
+        gain.exponentialRampToValueAtTime(level * share * 0.001, t + 3 * fall)
+      })
+    }
   }
-  air(at, 0.3, 2600, 1500, 0.8, 0.16, 0.02)
-  air(at + 0.12, 0.85, 420, 620, 1.1, 0.12, 0.35)
-  thud(at + 0.95, 320, 0.26, 0.16)
-  air(at + 0.95, 0.06, 1500, 900, 0.7, 0.2, 0.002)
-  thud(at + 1.09, 230, 0.27, 0.22)
-  air(at + 1.09, 0.04, 2400, 1800, 0.8, 0.16, 0.002)
-  air(at + 1.2, PLUG_DOOR_SEC - 1.2, 3400, 1300, 0.7, 0.12, 0.03)
+  knock(at, 0.22 * LOCK_LEVEL)
+  for (const [hz, level] of [[210, 1], [470, 0.75]] as const) {
+    burst(at + 0.05, ROLL_SEC, hz, 0.7, (gain) => {
+      ROLL.forEach((share, i) => gain.linearRampToValueAtTime(level * share * ROLL_LEVEL, at + 0.05 + (ROLL_SEC * i) / (ROLL.length - 1)))
+    })
+  }
+  knock(at + ROLL_SEC - 0.08, 0.3 * LOCK_LEVEL)
+  knock(at + LOCK_AT, LOCK_LEVEL)
+  knock(at + LOCK_AT + 0.075, 0.28 * LOCK_LEVEL)
 }
