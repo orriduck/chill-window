@@ -89,6 +89,7 @@ export interface TownLine {
   towns?: () => Promise<TownData>
   /** Streets between the houses. */
   roads?: () => Promise<RoadData>
+  filterRoads?: (roads: TownRoads) => TownRoads
   /** Rivers of a measured line (world/rivers.ts). */
   rivers?: MeasuredLine['rivers']
   alpine?: true
@@ -855,6 +856,7 @@ export class LegTowns {
         this.usa = usa
         this.groundPolys = groundPolys ?? []
         this.roads = roads ? decodeRoads(roads, toGame) : null
+        if (this.roads && line.filterRoads) this.roads = line.filterRoads(this.roads)
         const registered = line.crossings ? crossingsOf(line.crossings) : crossingData ? line.registeredCrossings?.() ?? crossingsOf(crossingData) : []
         this.crossings = registered.length > 0 ? registered : crossingData ? decodeCrossings(crossingData, toGame) : []
         this.mouths = mouthsOf(line.crossings)

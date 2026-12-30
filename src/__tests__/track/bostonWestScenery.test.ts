@@ -380,5 +380,30 @@ it('keeps Pike corridor fences capped with flush footings and mitered motorway w
         }
       }
     }
+
+    // 3. No fence rail or post overlaps a surface I-90 motorway carriageway (B16).
+    const isFence = (b: number[]) =>
+      b[0] === girder && ((b[7] === 75 && b[8] >= 1000 && b[8] <= 2000) || (b[7] === 60 && b[8] === 75) || (b[7] === 50 && b[8] === 60))
+    for (const f of beams.filter(isFence)) {
+      const mx = (f[1] + f[3]) / 2, mz = (f[2] + f[4]) / 2
+      for (const s of surfaceSlabs) {
+        expect(pointInQuad(f[1], f[2], s) || pointInQuad(f[3], f[4], s) || pointInQuad(mx, mz, s),
+          `${pack} fence beam overlapping motorway carriageway at ${Math.round(mx)},${Math.round(mz)}`).toBe(false)
+      }
+    }
+
+    // 4. Every overpass/skew-bridge abutment has a graded approach ramp sloping down to street level <= 8% (B15, B17, B19, B20, B22, B24, B25).
+    const abutments = beams.filter(b => b[0] === cement && b[7] === 1800 && b[8] === 8270 && Math.hypot(b[3] - b[1], b[4] - b[2]) >= 10000)
+    const slopedDecks = beams.filter(b => b[0] === asphalt && Math.abs(b[5] - b[6]) > 200 && b[7] >= 10000)
+    for (const ab of abutments) {
+      const cx = (ab[1] + ab[3]) / 2, cz = (ab[2] + ab[4]) / 2
+      const width = Math.hypot(ab[3] - ab[1], ab[4] - ab[2])
+      const first = slopedDecks.find(d => Math.abs(d[7] - width) < 500 && Math.hypot(d[1] - cx, d[2] - cz) < 1000)
+      expect(first, `${pack} abutment at ${Math.round(cx)},${Math.round(cz)} missing approach ramp`).toBeDefined()
+      const segLen = Math.hypot(first![3] - first![1], first![4] - first![2])
+      const grade = Math.abs(first![6] - first![5]) / segLen
+      expect(grade, `${pack} ramp grade exceeds 8%`).toBeLessThanOrEqual(0.081)
+      expect(first![5]).toBe(7980)
+    }
   }
 })
