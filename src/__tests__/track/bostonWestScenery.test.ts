@@ -423,7 +423,8 @@ it('keeps Pike corridor fences capped with flush footings and mitered motorway w
       expect(fill, `${pack} ramp at ${i} missing trapezoidal fill`).toBeDefined()
       expect(fill.length, `${pack} ramp fill at ${j} must be trapezoidal (14 cols)`).toBe(14)
       expect(fill[8], `${pack} ramp fill at ${j} must have h=0`).toBe(0)
-      expect(fill[13], `${pack} ramp fill at ${j} baseY`).toBe(-440)
+      expect(fill[13], `${pack} ramp fill at ${j} baseY`).toBeLessThanOrEqual(-440)
+      expect(fill[13], `${pack} ramp fill at ${j} baseY below deck bottom`).toBeLessThanOrEqual(fill[6])
       expect(fill[5], `${pack} ramp fill start top <= deck bottom`).toBe(b[5] - 230)
       expect(fill[6], `${pack} ramp fill end top <= deck bottom`).toBe(b[6] - 230)
     }

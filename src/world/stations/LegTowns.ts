@@ -89,7 +89,10 @@ export interface TownLine {
   towns?: () => Promise<TownData>
   /** Streets between the houses. */
   roads?: () => Promise<RoadData>
-  filterRoads?: (roads: TownRoads) => TownRoads
+  filterRoads?: (roads: TownRoads, world?: (past: number, lateralM: number) => { x: number; z: number }) => TownRoads
+  filterHouses?: (houses: TownHouse[], place: (h: TownHouse) => { x: number; z: number; ux: number; uz: number }) => TownHouse[]
+  /** Optional world-XZ predicate suppressing cobra streetlight poles inside baked ramps/overpasses. */
+  excludeLight?: (worldX: number, worldZ: number) => boolean
   /** Rivers of a measured line (world/rivers.ts). */
   rivers?: MeasuredLine['rivers']
   alpine?: true
@@ -733,7 +736,7 @@ export class LegTowns {
       this.line = line
     }
     if (!this.houses) {
-      this.load(line, toGame)
+      this.load(line, toGame, trainS - past)
       return
     }
     const baseS = trainS - past
@@ -839,7 +842,7 @@ export class LegTowns {
     this.group.removeFromParent()
   }
 
-  private load(line: TownLine, toGame: (surveyPastM: number) => number): void {
+  private load(line: TownLine, toGame: (surveyPastM: number) => number, baseS: number): void {
     if (this.loading || performance.now() < this.retryAt) return
     this.loading = true
     void Promise.all([
@@ -855,15 +858,28 @@ export class LegTowns {
         if (line !== this.line) return
         this.usa = usa
         this.groundPolys = groundPolys ?? []
+        const rawWorld = this.world(baseS)
+        const surveyWorld = (p: number, lat: number) => {
+          const wp = rawWorld(p, lat)
+          const off = this.spline.originOffset
+          return off ? { x: wp.x + off.x, z: wp.z + off.z } : wp
+        }
         this.roads = roads ? decodeRoads(roads, toGame) : null
-        if (this.roads && line.filterRoads) this.roads = line.filterRoads(this.roads)
+        if (this.roads && line.filterRoads) this.roads = line.filterRoads(this.roads, surveyWorld)
         const registered = line.crossings ? crossingsOf(line.crossings) : crossingData ? line.registeredCrossings?.() ?? crossingsOf(crossingData) : []
         this.crossings = registered.length > 0 ? registered : crossingData ? decodeCrossings(crossingData, toGame) : []
         this.mouths = mouthsOf(line.crossings)
         this.builder = builder ?? null
         if (this.roads) this.roads = giveWayToCrossings(this.roads, this.crossings)
         this.clearings = this.roads && withCrossings(this.roads, this.crossings)
-        const houses = decodeTowns(d).map((h) => ({ ...h, past: toGame(h.past) }))
+        let houses = decodeTowns(d).map((h) => ({ ...h, past: toGame(h.past) }))
+        if (line.filterHouses) {
+          houses = line.filterHouses(houses, (h) => {
+            const ph = placeHouse(this.spline, baseS, h)
+            const off = this.spline.originOffset
+            return off ? { ...ph, x: ph.x + off.x, z: ph.z + off.z } : ph
+          })
+        }
         if (lineCountry(line) === 'USA' && this.roads) {
           resolveHouseStreetOverlaps(houses, this.roads.roads, this.crossings)
         }
@@ -1255,7 +1271,13 @@ export class LegTowns {
     const local = (past: number, side: number) => { const p = world(past, side); return { x: p.x - anchor.x, z: p.z - anchor.z } }
     if (europe && this.signs === undefined) this.signs = SignAtlas.of(this.roads.exits!)
     const europeFurniture = europe ? new EuropeHighwayFurniture(this.signs, this.roads.exits!.filter((e) => e.past >= from && e.past < from + TILE_M).map((sign) => ({ ...local(sign.past, sign.lateralM), sign }))) : undefined
-    const furniture = europeFurniture ?? (lineCountry(this.line) === 'USA' ? new HighwayFurnitureCollector() : undefined)
+    const excludeLight = this.line?.excludeLight
+      ? (lx: number, lz: number) => {
+          const off = this.spline.originOffset
+          return this.line!.excludeLight!(lx + anchor.x + (off?.x ?? 0), lz + anchor.z + (off?.z ?? 0))
+        }
+      : undefined
+    const furniture = europeFurniture ?? (lineCountry(this.line) === 'USA' ? new HighwayFurnitureCollector(excludeLight) : undefined)
     for (const [i, road] of tileRoads.entries()) {
       if (i % ROADS_PER_CLOCK_CHECK === 0) yield
       if (road.from < from) continue

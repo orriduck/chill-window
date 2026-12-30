@@ -6,6 +6,7 @@ import { portlandCrossingsOf, registerPortlandCrossings, type CrossingData } fro
 import { roadMarkingColours } from '../../stations/roadMarkingRules'
 import { TOWN_LOOKS } from '../../stations/townLooks'
 import { SOUTH_S } from '../BostonService'
+import { boxHitsPikeRamp, pointInPikeRamp, segmentHitsPikeRamp } from './pikeRamps'
 
 /** Brings the start of both legs, 7.2 km before Boston South, to a positive distance. */
 const LEAD_M = 8_000
@@ -77,8 +78,9 @@ const LINES: Record<Leg | 'coast', TownLine> = {
     from: 'boston-south',
     towns: () => import('./towns/west').then(m => m.TOWNS),
     roads: () => import('./towns/westRoads').then(m => m.ROADS),
-    filterRoads(town) {
-      const roads = town.roads.filter(road => {
+    filterRoads(town, world) {
+      const kept: typeof town.roads = []
+      for (const road of town.roads) {
         if (!road.bridge) {
           // B26: westRoads.ts decoded 618 ([-5106,16]..[-5232,74]),
           // 623 ([-5210.5,88.5]..[-5084.5,28.5]), and 688 ([-5084.5,28.5]..[-5064.5,19])
@@ -87,18 +89,59 @@ const LINES: Record<Leg | 'coast', TownLine> = {
           if (road.cls === 2 && road.oneway) {
             const fromD = LEAD_M - road.to, toD = LEAD_M - road.from
             if (fromD >= 5060 && toD <= 5235 && road.points.every(([, lat]) => lat >= 14 && lat <= 90)) {
-              return false
+              continue
             }
           }
-          return true
+          // Split/clip non-motorway local streets that cut across solid Pike approach ramp
+          // embankments (B15, B17 ramp 4 #1226 / L10485, B22 ramp 11 L24046/2544/2519/2654).
+          if (world && road.cls !== 0 && road.points.length >= 2) {
+            const worldPts = road.points.map(([p, lat]) => world(p, lat))
+            let run: [number, number][] = []
+            let clipped = false
+            const flush = () => {
+              if (run.length >= 2) {
+                const ps = run.map(([p]) => p)
+                kept.push({ ...road, points: run, from: Math.min(...ps), to: Math.max(...ps) })
+              }
+              run = []
+            }
+            for (let i = 1; i < road.points.length; i++) {
+              const a = worldPts[i - 1], b = worldPts[i]
+              if (segmentHitsPikeRamp(a.x, a.z, b.x, b.z, 0.25)) {
+                clipped = true
+                flush()
+              } else {
+                if (run.length === 0) run.push(road.points[i - 1])
+                run.push(road.points[i])
+              }
+            }
+            if (clipped) {
+              flush()
+              continue
+            }
+          }
+          kept.push(road)
+          continue
         }
         const fromD = LEAD_M - road.to, toD = LEAD_M - road.from
         const overlapsBand = BAKED_WEST_BRIDGE_BANDS.some(([a, b]) => toD >= a && fromD <= b)
         const nearCorridor = road.points.some(([, lat]) => lat >= -55 && lat <= 65)
-        return !(overlapsBand && nearCorridor)
-      })
-      return { ...town, roads }
+        if (!(overlapsBand && nearCorridor)) kept.push(road)
+      }
+      return { ...town, roads: kept }
     },
+    filterHouses(houses, place) {
+      // Remove west buildings whose rotated footprint intersects any baked Pike ramp (B15, B22).
+      return houses.filter(h => {
+        if (!h.lengthM || !h.widthM) return true
+        const fromD = LEAD_M - h.past
+        if (fromD < 2800 || fromD > 5200) return true
+        const { x, z, ux, uz } = place(h)
+        return !boxHitsPikeRamp(x, z, ux, uz, h.lengthM / 2, h.widthM / 2, 1.0)
+      })
+    },
+    // Suppress HighwayCobraPoles/bulbs standing inside or overhanging Pike ramps (B17 #88/#90).
+    excludeLight: (wx, wz) => pointInPikeRamp(wx, wz, 4.0),
     look, dryM, roadPaint, brickShare: 1
   },
   north: {
