@@ -2464,8 +2464,10 @@ export function buildTownRoadJunctions(
         const [hL, hR] = armEndHalves(a)
         cornerPts.push({ x: p0.x + a.dz * hL, z: p0.z - a.dx * hL, y: armY(a, 0, 1) }, { x: p0.x - a.dz * hR, z: p0.z + a.dx * hR, y: armY(a, 0, -1) })
         const taper = fork && a.road.oneway
-        const step = taper ? maxHalf * 1.5 : c.arms.length >= 3 ? Math.min(2.2, a.len * 0.4) : Math.min(1.4, a.len * 0.25)
-        if (step > 0.3) {
+        // Keep multi-arm intersections crisp and road-aligned rather than ballooning into circular convex blobs.
+        // Only sample further back when flaring a highway bridge fork or sealing a narrow 2-arm bend.
+        const step = taper ? maxHalf * 1.5 : c.arms.length >= 3 ? Math.min(0.45, a.len * 0.15) : Math.min(0.9, a.len * 0.2)
+        if (step > 0.25) {
           const s = sampleAlongPolyline(taper ? chainArm(a, step).pts : a.pts, step)
           cornerPts.push({ x: s.x + s.dz * hL, z: s.z - s.dx * hL, y: armY(a, step, 1) }, { x: s.x - s.dz * hR, z: s.z + s.dx * hR, y: armY(a, step, -1) })
         }

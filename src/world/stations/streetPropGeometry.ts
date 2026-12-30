@@ -33,12 +33,12 @@ export const ROOFTOP_WATER_TOWER_COLOURS: readonly number[] = [
   0xb69572, 0xa68362, 0x9b7c5e, 0xc0a07c, 0x8f7154
 ]
 
-export type StreetPropKind = 'lamps' | 'cars' | 'suvs' | 'trucks' | 'bollards' | 'signals' | 'signalMasts'
+export type StreetPropKind = 'lamps' | 'cars' | 'suvs' | 'trucks' | 'bollards' | 'signals' | 'signalMasts' | 'planters' | 'benches'
 
 export function streetPropColourHex(kind: StreetPropKind, index: number): number {
-  if (kind === 'lamps') return 0x3c4044
-  if (kind === 'bollards') return 0x50545a
-  if (kind === 'signals' || kind === 'signalMasts') return 0xffffff
+  if (kind === 'lamps') return 0x3a3f46
+  if (kind === 'bollards') return 0x454a52
+  if (kind === 'signals' || kind === 'signalMasts' || kind === 'planters' || kind === 'benches') return 0xffffff
   const h = Math.abs(Math.sin(index * 12.9898 + 4.1414) * 43758.5453)
   if (kind === 'trucks') return TRUCK_CAB_COLOURS[Math.floor(h % TRUCK_CAB_COLOURS.length)]
   return STREET_CAR_COLOURS[Math.floor(h % STREET_CAR_COLOURS.length)]
@@ -73,6 +73,8 @@ export interface StreetPropGeometries {
   bollard: THREE.BufferGeometry
   signal: THREE.BufferGeometry
   signalMast: THREE.BufferGeometry
+  planter: THREE.BufferGeometry
+  bench: THREE.BufferGeometry
 }
 
 export interface RooftopPropGeometries {
@@ -81,47 +83,163 @@ export interface RooftopPropGeometries {
   waterTower: THREE.BufferGeometry
 }
 
+function cylPart(rTop: number, rBot: number, h: number, segs: number, x: number, y: number, z: number, r: number, g: number, b: number): THREE.BufferGeometry {
+  return tintGeo(part(new THREE.CylinderGeometry(rTop, rBot, h, segs), x, y, z), r, g, b)
+}
+
+function boxPart(w: number, h: number, d: number, x: number, y: number, z: number, r: number, g: number, b: number): THREE.BufferGeometry {
+  return tintGeo(part(new THREE.BoxGeometry(w, h, d), x, y, z), r, g, b)
+}
+
+function shrubCluster(rad: number, sx: number, sy: number, sz: number, x: number, y: number, z: number, r: number, g: number, b: number): THREE.BufferGeometry {
+  const geo = new THREE.IcosahedronGeometry(rad, 0)
+  geo.scale(sx, sy, sz)
+  return tintGeo(part(geo, x, y, z), r, g, b)
+}
+
 export function createStreetPropGeometries(): StreetPropGeometries {
-  const lamp = mergeGeometries([
-    part(new THREE.BoxGeometry(0.14, 6.6, 0.14), 0, 3.3, 0),
-    part(new THREE.BoxGeometry(1.5, 0.08, 0.08), 0.72, 6.55, 0),
-    part(new THREE.BoxGeometry(0.55, 0.14, 0.28), 1.35, 6.48, 0)
-  ])!
+  // Architectural tapered octagonal streetlamp (+x toward roadway, y up from kerb; diffuser stays inside y=[6.28,6.62], x>=0.95).
+  // Vertex colours are linear RGB (Three.js WebGPU multiplies vertexColors in linear space).
+  const lampParts: THREE.BufferGeometry[] = [
+    // Grounded flange plinth tucked -0.15 m below kerb
+    cylPart(0.16, 0.22, 0.55, 8, 0, 0.125, 0, 0.032, 0.036, 0.042),
+    // Base collar ring
+    cylPart(0.14, 0.16, 0.10, 8, 0, 0.45, 0, 0.058, 0.064, 0.072),
+    // Tapered octagonal mast shaft (rich anthracite bronze-charcoal)
+    cylPart(0.065, 0.115, 5.95, 8, 0, 3.475, 0, 0.046, 0.052, 0.058),
+    // Top finial cap
+    cylPart(0.02, 0.075, 0.14, 8, 0, 6.52, 0, 0.038, 0.042, 0.048),
+    // Stepped luminaire bracket arm + diagonal gusset strut extending toward roadway (+x)
+    boxPart(1.38, 0.09, 0.09, 0.69, 6.46, 0, 0.042, 0.048, 0.054),
+    (() => {
+      const g = new THREE.BoxGeometry(0.95, 0.055, 0.055)
+      g.rotateZ(0.42)
+      return tintGeo(part(g, 0.44, 6.24, 0), 0.038, 0.042, 0.048)
+    })(),
+    // Sculpted luminaire hood & warm-white underside diffuser lens
+    boxPart(0.68, 0.12, 0.34, 1.38, 6.52, 0, 0.032, 0.036, 0.042),
+    boxPart(0.56, 0.08, 0.26, 1.38, 6.41, 0, 0.88, 0.82, 0.68)
+  ]
+  const lamp = mergeGeometries(lampParts, false)!
+  for (const p of lampParts) p.dispose()
+
   const car = createCarGeometry()
   const suv = createSuvGeometry()
   const truck = createBoxTruckGeometry()
-  const bollard = part(new THREE.BoxGeometry(0.18, 0.95, 0.18), 0, 0.47, 0)
+
+  // Classic cast-iron tapered bollard with dome cap and subtle silver reflective collar.
+  const bollardParts: THREE.BufferGeometry[] = [
+    cylPart(0.115, 0.145, 0.18, 8, 0, -0.01, 0, 0.028, 0.032, 0.038),
+    cylPart(0.085, 0.11, 0.68, 8, 0, 0.42, 0, 0.042, 0.048, 0.055),
+    cylPart(0.089, 0.089, 0.075, 8, 0, 0.68, 0, 0.56, 0.58, 0.60),
+    tintGeo(part(new THREE.SphereGeometry(0.086, 8, 4, 0, Math.PI * 2, 0, Math.PI * 0.5), 0, 0.76, 0), 0.042, 0.048, 0.055)
+  ]
+  const bollard = mergeGeometries(bollardParts, false)!
+  for (const p of bollardParts) p.dispose()
+
   // Signal housing uses dark slate vertex colour; red/amber/green lens pads carry pure marker hues for TSL phase cycling.
   const housing = (w: number, h: number, d: number, x: number, y: number, z: number) =>
-    tintGeo(part(new THREE.BoxGeometry(w, h, d), x, y, z), 0.16, 0.17, 0.18)
+    boxPart(w, h, d, x, y, z, 0.035, 0.038, 0.044)
+  const visor = (x: number, y: number, z: number) =>
+    boxPart(0.28, 0.04, 0.18, x, y + 0.12, z + 0.09, 0.018, 0.020, 0.024)
   const lensTriplet = (x: number, y: number, z: number) => [
-    tintGeo(part(new THREE.BoxGeometry(0.22, 0.22, 0.06), x, y + 0.28, z), 0.98, 0.12, 0.08),
-    tintGeo(part(new THREE.BoxGeometry(0.22, 0.22, 0.06), x, y, z), 0.98, 0.76, 0.08),
-    tintGeo(part(new THREE.BoxGeometry(0.22, 0.22, 0.06), x, y - 0.28, z), 0.10, 0.92, 0.34)
+    boxPart(0.22, 0.22, 0.06, x, y + 0.28, z, 0.98, 0.12, 0.08),
+    boxPart(0.22, 0.22, 0.06, x, y, z, 0.98, 0.76, 0.08),
+    boxPart(0.22, 0.22, 0.06, x, y - 0.28, z, 0.10, 0.92, 0.34),
+    visor(x, y + 0.28, z),
+    visor(x, y, z),
+    visor(x, y - 0.28, z)
   ]
-  const signal = mergeGeometries([
-    housing(0.12, 3.75, 0.12, 0, 1.525, 0),
-    housing(0.26, 0.30, 0.26, 0, -0.05, 0),
+  const signalParts: THREE.BufferGeometry[] = [
+    cylPart(0.14, 0.19, 0.36, 8, 0, 0.03, 0, 0.032, 0.036, 0.042),
+    cylPart(0.062, 0.082, 3.55, 8, 0, 1.95, 0, 0.046, 0.052, 0.058),
+    cylPart(0.02, 0.07, 0.10, 8, 0, 3.76, 0, 0.034, 0.038, 0.044),
+    // Matte dark backplate around signal head for crisp daylight readability
+    boxPart(0.52, 1.14, 0.05, 0, 3.05, 0.04, 0.014, 0.016, 0.019),
     housing(0.36, 0.98, 0.26, 0, 3.05, 0.14),
-    housing(0.28, 0.30, 0.18, 0, 1.3, 0.12),
+    // Lower pedestrian signal box + push-button plate
+    housing(0.30, 0.34, 0.20, 0, 1.42, 0.12),
+    boxPart(0.16, 0.16, 0.04, 0, 1.42, 0.23, 0.52, 0.54, 0.56),
     ...lensTriplet(0, 3.05, 0.28)
-  ])!
-  // Mast-arm signals stand on the right kerb facing oncoming traffic (+z -> -T), so the arm extends along -x over the roadway.
-  const signalMast = mergeGeometries([
-    housing(0.24, 6.15, 0.24, 0, 2.725, 0),
-    housing(0.42, 0.36, 0.42, 0, -0.05, 0),
-    housing(4.6, 0.18, 0.18, -2.3, 5.55, 0),
-    housing(0.30, 0.34, 0.20, 0, 1.4, 0.16),
-    housing(0.42, 1.06, 0.30, -2.6, 5.15, 0.06),
-    housing(0.42, 1.06, 0.30, -4.3, 5.15, 0.06),
-    ...lensTriplet(-2.6, 5.15, 0.22),
-    ...lensTriplet(-4.3, 5.15, 0.22)
-  ])!
-  for (const g of [lamp, car, suv, truck, bollard, signal, signalMast]) {
+  ]
+  const signal = mergeGeometries(signalParts, false)!
+  for (const p of signalParts) p.dispose()
+
+  // Mast-arm signals stand on the right kerb facing oncoming traffic (+z -> -T), arm extends along -x over the roadway.
+  const signalMastParts: THREE.BufferGeometry[] = [
+    // Bolted square anchor plate + tapered octagonal mast column
+    housing(0.52, 0.16, 0.52, 0, -0.04, 0),
+    cylPart(0.20, 0.27, 0.42, 8, 0, 0.22, 0, 0.036, 0.040, 0.046),
+    cylPart(0.11, 0.16, 5.75, 8, 0, 3.30, 0, 0.048, 0.054, 0.062),
+    cylPart(0.03, 0.12, 0.14, 8, 0, 6.22, 0, 0.036, 0.040, 0.046),
+    // Tapered cantilever mast arm along -x + diagonal knee brace
+    (() => {
+      const g = new THREE.CylinderGeometry(0.065, 0.11, 4.7, 8)
+      g.rotateZ(-Math.PI * 0.5)
+      return tintGeo(part(g, -2.32, 5.58, 0), 0.048, 0.054, 0.062)
+    })(),
+    (() => {
+      const g = new THREE.BoxGeometry(1.55, 0.09, 0.09)
+      g.rotateZ(-0.56)
+      return tintGeo(part(g, -0.62, 5.14, 0), 0.038, 0.042, 0.048)
+    })(),
+    // Lower pedestrian signal box on mast column
+    housing(0.32, 0.36, 0.22, 0, 1.45, 0.18),
+    boxPart(0.18, 0.18, 0.04, 0, 1.45, 0.30, 0.52, 0.54, 0.56),
+    // Twin overhead signal heads with black backplates & glare visors
+    boxPart(0.58, 1.24, 0.06, -2.55, 5.12, -0.02, 0.014, 0.016, 0.019),
+    boxPart(0.58, 1.24, 0.06, -4.25, 5.12, -0.02, 0.014, 0.016, 0.019),
+    housing(0.42, 1.06, 0.30, -2.55, 5.12, 0.08),
+    housing(0.42, 1.06, 0.30, -4.25, 5.12, 0.08),
+    ...lensTriplet(-2.55, 5.12, 0.24),
+    ...lensTriplet(-4.25, 5.12, 0.24)
+  ]
+  const signalMast = mergeGeometries(signalMastParts, false)!
+  for (const p of signalMastParts) p.dispose()
+
+  // Grounded basalt/granite architectural raised planter with rich organic multi-cluster evergreen boxwood hedge
+  // (all colours in linear RGB so greenery reads deep, lush, and natural — zero pale toy cones).
+  const planterParts: THREE.BufferGeometry[] = [
+    // Low architectural stone trough tucked -0.14 m into pavement
+    boxPart(2.20, 0.64, 1.20, 0, 0.18, 0, 0.16, 0.155, 0.145),
+    // Overhanging chamfered granite coping rim
+    boxPart(2.32, 0.09, 1.32, 0, 0.51, 0, 0.22, 0.215, 0.20),
+    // Dark damp mulch/soil bed
+    boxPart(1.98, 0.06, 0.98, 0, 0.54, 0, 0.045, 0.028, 0.018),
+    // Layered organic multi-cluster evergreen boxwood / laurel shrubs (deep natural greens)
+    shrubCluster(0.56, 1.12, 0.78, 0.88, -0.58, 0.86, 0.04, 0.024, 0.072, 0.022),
+    shrubCluster(0.60, 1.06, 0.88, 0.92, 0.02, 0.96, -0.04, 0.032, 0.092, 0.026),
+    shrubCluster(0.54, 1.08, 0.76, 0.86, 0.62, 0.84, 0.02, 0.020, 0.064, 0.020),
+    shrubCluster(0.42, 1.18, 0.68, 0.82, -0.28, 1.12, -0.06, 0.038, 0.106, 0.032),
+    shrubCluster(0.40, 1.14, 0.66, 0.80, 0.34, 1.08, 0.08, 0.030, 0.086, 0.025)
+  ]
+  const planter = mergeGeometries(planterParts, false)!
+  for (const p of planterParts) p.dispose()
+
+  // Classic urban plaza bench: dark cast-iron leg frames grounded at y=-0.08 m + rich oiled-walnut slats (linear RGB).
+  const benchParts: THREE.BufferGeometry[] = [
+    // Two cast-iron end frames & cross brace
+    boxPart(0.08, 0.56, 0.56, -0.78, 0.20, 0, 0.028, 0.032, 0.036),
+    boxPart(0.08, 0.56, 0.56, 0.78, 0.20, 0, 0.028, 0.032, 0.036),
+    boxPart(0.08, 0.48, 0.07, -0.78, 0.66, -0.24, 0.028, 0.032, 0.036),
+    boxPart(0.08, 0.48, 0.07, 0.78, 0.66, -0.24, 0.028, 0.032, 0.036),
+    boxPart(1.62, 0.06, 0.06, 0, 0.34, 0, 0.028, 0.032, 0.036),
+    // 3 rich oiled-walnut seat slats
+    boxPart(1.86, 0.055, 0.13, 0, 0.46, -0.15, 0.14, 0.062, 0.026),
+    boxPart(1.86, 0.055, 0.13, 0, 0.46, 0.01, 0.16, 0.072, 0.030),
+    boxPart(1.86, 0.055, 0.13, 0, 0.46, 0.17, 0.13, 0.056, 0.024),
+    // 2 rich oiled-walnut backrest slats
+    boxPart(1.86, 0.13, 0.05, 0, 0.69, -0.22, 0.15, 0.066, 0.028),
+    boxPart(1.86, 0.13, 0.05, 0, 0.86, -0.24, 0.135, 0.058, 0.025)
+  ]
+  const bench = mergeGeometries(benchParts, false)!
+  for (const p of benchParts) p.dispose()
+
+  for (const g of [lamp, car, suv, truck, bollard, signal, signalMast, planter, bench]) {
     if (g.hasAttribute('uv')) g.deleteAttribute('uv')
     g.computeBoundingSphere()
   }
-  return { lamp, car, suv, truck, bollard, signal, signalMast }
+  return { lamp, car, suv, truck, bollard, signal, signalMast, planter, bench }
 }
 
 /**

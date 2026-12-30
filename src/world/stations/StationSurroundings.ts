@@ -1428,6 +1428,26 @@ export class StationSurroundingsSystem {
         continue
       }
 
+      // Upgrade baked streetlamps, signals, mast arms & bollards to refined architectural geometries at runtime
+      // (and derive grounded sidewalk planters/benches beside kerbside lamps with zero re-bake needed).
+      const bakedUpgradeKind = isInst
+        ? propKind === 'lamps' || mesh.name.endsWith('_lamps')
+          ? 'lamps'
+          : propKind === 'bollards' || mesh.name.endsWith('_bollards')
+            ? 'bollards'
+            : propKind === 'signals' || mesh.name.endsWith('_signals')
+              ? 'signals'
+              : propKind === 'signalMasts' || mesh.name.endsWith('_signalMasts')
+                ? 'signalMasts'
+                : null
+        : null
+      if (isInst && bakedUpgradeKind) {
+        this.mountUpgradedBakedProp(kit, mesh as THREE.InstancedMesh, bakedUpgradeKind, targetMat)
+        geom.dispose()
+        mesh.dispose()
+        continue
+      }
+
       // Split baked roads (`roads_outer` into the city and the corridor + drop
       // redundant >= 2005 m street ribbons already drawn by Road Stage B2 `roads.png` SDF) so frustum culling
       // discards behind-camera & off-screen road triangles with bit-for-bit identical quantization & shading.
@@ -1977,6 +1997,94 @@ export class StationSurroundingsSystem {
     }
   }
 
+  private mountUpgradedBakedProp(
+    kit: ActiveKit,
+    src: THREE.InstancedMesh,
+    kind: 'lamps' | 'bollards' | 'signals' | 'signalMasts',
+    mat: THREE.Material
+  ): void {
+    const n = src.count
+    if (n <= 0) return
+    const geos = this.getVehicleGeos()
+    const geo = kind === 'lamps' ? geos.lamp : kind === 'bollards' ? geos.bollard : kind === 'signals' ? geos.signal : geos.signalMast
+    const mesh = new THREE.InstancedMesh(geo, mat, n)
+    mesh.name = `StationKit_${kit.id}_${kind}`
+    mesh.position.copy(src.position)
+    mesh.rotation.copy(src.rotation)
+    mesh.scale.copy(src.scale)
+    const m = new THREE.Matrix4()
+    const c = new THREE.Color()
+    const keepLampWhite = kind === 'lamps' || kind === 'bollards'
+    for (let i = 0; i < n; i++) {
+      src.getMatrixAt(i, m)
+      mesh.setMatrixAt(i, m)
+      // Preserve vertex-colour detail (diffusers, reflective collars, backplates, lenses) by multiplying with white.
+      mesh.setColorAt(i, c.setHex(keepLampWhite ? 0xffffff : streetPropColourHex(kind, i)))
+    }
+    mesh.computeBoundingSphere()
+    mesh.castShadow = false
+    mesh.receiveShadow = false
+    mesh.matrixAutoUpdate = false
+    mesh.updateMatrix()
+    mesh.userData.sharedGeo = true
+    mesh.userData.kitReveal = kit.reveal
+    mesh.userData.kitRoadPaint = kit.roadPaint
+    mesh.userData.kitBrickShare = kit.brickShare
+    kit.ringMeshes.roads.push(mesh)
+    this.registerStreetPropCache(kit, mesh, true)
+    kit.bakedRoot.add(mesh)
+
+    // Populate grounded sidewalk planters (evergreen year-round greenery) & plaza benches along the lamp line (-x = sidewalk side).
+    if (kind === 'lamps') {
+      const planterMats: THREE.Matrix4[] = []
+      const benchMats: THREE.Matrix4[] = []
+      const offMat = new THREE.Matrix4()
+      const rotY = new THREE.Matrix4()
+      const MAX_PLANTERS = 260
+      const MAX_BENCHES = 160
+      for (let i = 0; i < n; i++) {
+        const h = Math.abs(Math.sin(i * 19.73 + 3.17) * 43758.5453) % 1
+        src.getMatrixAt(i, m)
+        if (planterMats.length < MAX_PLANTERS && h < 0.56) {
+          // Offset behind the kerb (-x = sidewalk side, +z = shifted clear of pole)
+          offMat.makeTranslation(-1.55, 0, h < 0.28 ? 2.6 : -2.6)
+          planterMats.push(m.clone().multiply(offMat))
+        } else if (benchMats.length < MAX_BENCHES && h >= 0.56 && h < 0.86) {
+          // Place bench tucked behind the kerb facing toward the roadway (+x)
+          offMat.makeTranslation(-1.35, 0, 2.2)
+          rotY.makeRotationY(Math.PI * 0.5)
+          benchMats.push(m.clone().multiply(offMat).multiply(rotY))
+        }
+      }
+      const addFurniture = (fKind: 'planters' | 'benches', fGeo: THREE.BufferGeometry, mats: THREE.Matrix4[]) => {
+        if (!mats.length) return
+        const fm = new THREE.InstancedMesh(fGeo, this.mats.props, mats.length)
+        fm.name = `StationKit_${kit.id}_${fKind}`
+        fm.position.copy(src.position)
+        fm.rotation.copy(src.rotation)
+        fm.scale.copy(src.scale)
+        for (let k = 0; k < mats.length; k++) {
+          fm.setMatrixAt(k, mats[k])
+          fm.setColorAt(k, c.setHex(0xffffff))
+        }
+        fm.computeBoundingSphere()
+        fm.castShadow = false
+        fm.receiveShadow = false
+        fm.matrixAutoUpdate = false
+        fm.updateMatrix()
+        fm.userData.sharedGeo = true
+        fm.userData.kitReveal = kit.reveal
+        fm.userData.kitRoadPaint = kit.roadPaint
+        fm.userData.kitBrickShare = kit.brickShare
+        kit.ringMeshes.roads.push(fm)
+        this.registerStreetPropCache(kit, fm, true)
+        kit.bakedRoot.add(fm)
+      }
+      addFurniture('planters', geos.planter, planterMats)
+      addFurniture('benches', geos.bench, benchMats)
+    }
+  }
+
   private addRooftopProps(kit: ActiveKit, rooftops: RooftopProps): void {
     const geos = this.getRooftopGeos()
     const m = new THREE.Matrix4()
@@ -2143,7 +2251,8 @@ export class StationSurroundingsSystem {
       for (let i = 0; i < n; i++) {
         q.setFromAxisAngle(up, list[i * 4 + 3])
         mesh.setMatrixAt(i, m.compose(p.set(list[i * 4], list[i * 4 + 1], list[i * 4 + 2]), q, one))
-        mesh.setColorAt(i, c.setHex(streetPropColourHex(name, i)))
+        const keepWhite = name === 'lamps' || name === 'bollards'
+        mesh.setColorAt(i, c.setHex(keepWhite ? 0xffffff : streetPropColourHex(name, i)))
       }
       mesh.computeBoundingSphere()
       mesh.castShadow = false
