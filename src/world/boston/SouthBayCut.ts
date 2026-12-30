@@ -102,22 +102,39 @@ export function southBayCut(data: RoadLevels, tracks: readonly (readonly (readon
   }
   for (const w of walls) for (let j = 6; j + 5 < w.length; j += 6) {
     const a = w[j - 6], l = w[j - 5], u = w[j] - a, z = w[j + 1] - l
+    const lenSq = u * u + z * z
+    if (lenSq < 1e-4) continue
     const throat = l < 10 && l > 3 && a > -370 && a < -285
     const ramp = l > 45 && l < 210 && a < -375 && a > -510
-    const pike = l > 250 && l < 1270 && a < -500 && a > -780
+    const pike = l > 250 && l < 1295 && a < -500 && a > -785
     if (!throat && !ramp && !pike) continue
-    for (let x = Math.floor((Math.min(a, a + u) - 3) / 8); x <= Math.floor((Math.max(a, a + u) + 3) / 8); x++) {
-      for (let y = Math.floor((Math.min(l, l + z) - 3) / 8); y <= Math.floor((Math.max(l, l + z) + 3) / 8); y++) {
+    const len = Math.sqrt(lenSq)
+    // Allow a small overlap past segment endpoints so curved wall corners never leave unclamped spikes.
+    const tEps = Math.min(0.25, 1.2 / len)
+    const minSide = pike ? -3.15 : -2.15
+    const maxSide = pike ? 2.45 : 1.6
+    for (let x = Math.floor((Math.min(a, a + u) - 4) / 8); x <= Math.floor((Math.max(a, a + u) + 4) / 8); x++) {
+      for (let y = Math.floor((Math.min(l, l + z) - 4) / 8); y <= Math.floor((Math.max(l, l + z) + 4) / 8); y++) {
         for (const i of cells.get(x * 1000 + y) ?? []) {
           const da = v[i] - a, dl = v[i + 1] - l
-          const t = (u * da + z * dl) / (u * u + z * z)
-          if (!(t >= 0 && t <= 1)) continue
+          const tRaw = (u * da + z * dl) / lenSq
+          if (!(tRaw >= -tEps && tRaw <= 1 + tEps)) continue
+          const t = Math.max(0, Math.min(1, tRaw))
           const side = (da - t * u) * w[j + 4] + (dl - t * z) * w[j + 5]
-          if (side < -2.15 || side > 1.6) continue
+          if (side < minSide || side > maxSide) continue
           const foot = w[j - 4] + t * (w[j + 2] - w[j - 4])
           result[i + 2] = Math.min(result[i + 2], foot - 0.12)
         }
       }
+    }
+  }
+  // Under Bridge 381 (between Wall 113 and Wall 114, l = 1070..1090), a pocket of
+  // coarse LiDAR ground vertices rises to 7.57 m right toward the bridge soffit (B12).
+  // Bring that rail-side cut floor pocket down cleanly to match the adjacent wall footing.
+  for (let i = 0; i < v.length; i += 3) {
+    const a = v[i], l = v[i + 1]
+    if (l >= 1070 && l <= 1090 && a >= -716 && a <= -705 && result[i + 2] > 0.2) {
+      result[i + 2] = Math.min(result[i + 2], -0.37)
     }
   }
   // A coarse ground triangle can also slice through the vertical NEC_Cover
