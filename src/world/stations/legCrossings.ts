@@ -923,21 +923,73 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
       streetWall(acc, [lx, ly, lz], [rx, ry, rz], foot, foot, run, run + c.halfM * 2, nx, nz)
     }
   }
-  for (const r of rows) {
+  // Extend the shorter corner of skewed level crossings along the road edge all the way
+  // to the track-panel seam so white edge lines never stop short in grass/ballast (R10 / #838).
+  const extendSkewCorner = (
+    r: PavedRow,
+    other: PavedRow,
+    isEntering: boolean,
+    pair: [number, number],
+    curY: [number, number],
+    curG: [number, number]
+  ): boolean => {
+    const dr = isEntering ? r.s.run - other.s.run : other.s.run - r.s.run
+    if (Math.abs(dr) < 1e-4) return false
+    const dlatDrun = isEntering ? (r.s.lat - other.s.lat) / dr : (other.s.lat - r.s.lat) / dr
+    if (Math.abs(dlatDrun) < 0.05) return false
+    const { s } = r
+    const t2 = at.track2(s.past)
+    const edgeLat = s.lat < t2 * 0.5 ? -PANEL_SIDE_M + 0.15 : t2 + PANEL_SIDE_M - 0.15
+    const apronY = s.rail - PANEL_LOW_M - 0.01
+    const px = s.uz * c.halfM, pz = -s.ux * c.halfM
+    let extended = false
+    for (const k of [0, 1] as const) {
+      const sign = k === 0 ? 1 : -1
+      const latE = s.lat + sign * s.sideLat * c.halfM
+      const short = isEntering
+        ? (dlatDrun > 0 ? latE < edgeLat - 0.01 : latE > edgeLat + 0.01)
+        : (dlatDrun > 0 ? latE > edgeLat + 0.01 : latE < edgeLat - 0.01)
+      if (!short) continue
+      const delta = (edgeLat - latE) / dlatDrun
+      if (!Number.isFinite(delta) || Math.abs(delta) > 20) continue
+      if (isEntering ? delta <= 0.01 : delta >= -0.01) continue
+      const ex = s.x + sign * px + s.ux * delta
+      const ez = s.z + sign * pz + s.uz * delta
+      const erun = s.run + delta
+      const tint: Vec3 = [c.halfM / 16, c.oneway ? 1 : 0, 0]
+      const extIdx = pushVert(acc, ex, apronY, ez, 0, 1, 0, tint, code, sign * c.halfM, erun)
+      upTri(acc, pair[0], pair[1], extIdx)
+      const gCur = Number.isFinite(curG[k]) ? curG[k] : Math.min(curY[k], s.rail) - 1.2
+      const gExt = Math.min(apronY, s.rail) - 1.2
+      const wallFrom = 0.08
+      if (Math.max(curY[k] - gCur, apronY - gExt) - lift >= wallFrom) {
+        const pStart: Vec3 = isEntering ? [s.x + sign * px, curY[k], s.z + sign * pz] : [ex, apronY, ez]
+        const pEnd: Vec3 = isEntering ? [ex, apronY, ez] : [s.x + sign * px, curY[k], s.z + sign * pz]
+        const run0 = isEntering ? s.run : erun
+        const run1 = isEntering ? erun : s.run
+        if (!blocksOtherCrossing(c, list, pStart[0], pStart[2], pEnd[0], pEnd[2], Math.min(gCur, gExt) - STREET_WALL_FOOT_M, Math.max(curY[k], apronY), at)) {
+          streetWall(acc, pStart, pEnd, (isEntering ? gCur : gExt) - STREET_WALL_FOOT_M, (isEntering ? gExt : gCur) - STREET_WALL_FOOT_M, run0, run1, s.uz * sign, -s.ux * sign)
+        }
+      }
+      extended = true
+    }
+    return extended
+  }
+  let prevExtEnd = false
+  for (let ri = 0; ri < rows.length; ri++) {
+    const r = rows[ri]
     if (!r) {
-      if (c.kind === 'level' && !isPath && prevEdge) {
+      if (c.kind === 'level' && !isPath && prevEdge && !prevExtEnd) {
         emitLevelEndCap(prevEdge.lx, prevEdge.ly, prevEdge.lz, prevEdge.rx, prevEdge.ry, prevEdge.rz, prevEdge.run, prevEdge.ux, prevEdge.uz, prevEdge.rail)
       }
-      before = null; prevEdge = null; afterNull = true; continue
+      before = null; prevEdge = null; afterNull = true; prevExtEnd = false; continue
     }
     const { s, own, lg, rg } = r, px = s.uz * c.halfM, pz = -s.ux * c.halfM
     let { left, right } = r
     if (c.kind === 'level') {
       ({ left, right } = levelRoadEdges(c, r, at, lift))
-      if (!isPath && afterNull) {
-        emitLevelEndCap(s.x + px, left, s.z + pz, s.x - px, right, s.z - pz, s.run, -s.ux, -s.uz, s.rail)
-      }
     }
+    const wasAfterNull = afterNull
     afterNull = false
     const plainL = inPanelLat(s.lat + s.sideLat * c.halfM, s.past)
     const plainR = inPanelLat(s.lat - s.sideLat * c.halfM, s.past)
@@ -947,6 +999,19 @@ function paveStreet(acc: Acc, c: Crossing, line: readonly Sample[], list: readon
       pushVert(acc, s.x + px, left, s.z + pz, 0, 1, 0, tintL, code, c.halfM, s.run),
       pushVert(acc, s.x - px, right, s.z - pz, 0, 1, 0, tintR, code, -c.halfM, s.run)
     ]
+    prevExtEnd = false
+    if (c.kind === 'level' && !isPath) {
+      let extStart = false
+      if (wasAfterNull && rows[ri + 1]) {
+        extStart = extendSkewCorner(r, rows[ri + 1]!, false, pair, [left, right], [lg, rg])
+      }
+      if (!extStart && wasAfterNull) {
+        emitLevelEndCap(s.x + px, left, s.z + pz, s.x - px, right, s.z - pz, s.run, -s.ux, -s.uz, s.rail)
+      }
+      if (ri + 1 < rows.length && rows[ri + 1] === null && ri > 0 && rows[ri - 1]) {
+        prevExtEnd = extendSkewCorner(r, rows[ri - 1]!, true, pair, [left, right], [lg, rg])
+      }
+    }
     if (before) {
       upTri(acc, before[0], before[1], pair[1])
       upTri(acc, before[0], pair[1], pair[0])

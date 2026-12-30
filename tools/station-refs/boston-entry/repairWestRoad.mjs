@@ -281,9 +281,11 @@ for (const file of files) {
         (right.hx - left.hx) / 2,
         (right.hz - left.hz) / 2,
       ]
+      // Compute each curb's centerline intersection with the trunk edge line so a mitered
+      // curb end seals flush against both trunk parapets with 0 mm gap and 0 mm overhang (R10).
       branch.curbLens = [
-        Math.max(500, left.t - pull),
-        Math.max(500, right.t - pull),
+        Math.max(500, hitAt(-branch.hw + 600).t - pull),
+        Math.max(500, hitAt(branch.hw - 600).t - pull),
       ]
       // Hold trunk at a level landing plateau across the entire T-junction
       // mouth so BOTH branch and trunk stay <= 8.0% grade and meet flush with
@@ -336,11 +338,12 @@ for (const file of files) {
       const isEnd = Boolean(r.endEdge && Math.abs(s1 - r.len) < 10)
       // 1. Continuous sloped asphalt deck
       pushSeg(asphalt, 0, s0, s1, ya, yb, r.width, 460, undefined, isEnd)
-      // 2. Side curbs / parapets (with opening where a branch ramp joins & trimmed length on mitered branches)
+      // 2. Side curbs / parapets (with opening where a branch ramp joins & mitered flush ends on T-junction branches)
       for (const [idx, sign] of [-1, 1].entries()) {
         const off = sign * (r.hw - 600)
         const maxT = r.curbLens[idx] ?? s1
-        const cEnd = Math.min(s1, maxT)
+        const isMiteredCurbEnd = Boolean(r.endEdge && isEnd && r.curbLens[idx] !== null)
+        const cEnd = isMiteredCurbEnd ? maxT : Math.min(s1, maxT)
         if (cEnd <= s0 + 50) continue
         let curbSegs = [[s0, cEnd]]
         for (const op of r.curbOpenings) {
@@ -353,7 +356,8 @@ for (const file of files) {
           })
         }
         for (const [lo, hi] of curbSegs) {
-          pushSeg(cement, off, lo, hi, deckYAt(lo) + 570, deckYAt(hi) + 570, 1200, 880, undefined, false)
+          const yHi = isMiteredCurbEnd && hi === cEnd ? r.y1 + 570 : deckYAt(hi) + 570
+          pushSeg(cement, off, lo, hi, deckYAt(lo) + 570, yHi, 1200, 880, undefined, isMiteredCurbEnd && hi === cEnd)
         }
       }
       // 3. Continuous exact trapezoidal concrete fill (fillTop === deckBottom at every vertex)
