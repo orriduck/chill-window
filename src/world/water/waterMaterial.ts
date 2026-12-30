@@ -339,6 +339,8 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
   if (shared) return shared
   const mat = (shared = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: true, fog: true }))
   mat.name = 'Water'
+  // Depth belongs to the surface even where the colour transmits the bed.
+  mat.userData.writeDepthNormal = true
   mat.userData.shared = true
   // A city sheet lies 2 cm over the ground.
   mat.polygonOffset = true
@@ -453,7 +455,11 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
     const grain = tslFbm3(p.mul(300 / 450)).sub(0.5).toVar()
     const edge = mix(float(1), smoothstep(0.015, 0.11, depth.add(grain.mul(0.09))), isNear).mul(float(1).sub(yardGroundShare().mul(u.uQuay).mul(float(1).sub(isNear)))).toVar()
     const path = depth.div(float(1).sub(float(1).sub(view.y.mul(view.y)).mul(0.5625)).sqrt().max(0.6)).toVar()
-    const through = exp(path.mul(u.uMurk).negate()).toVar()
+    // Mapped tidal sheets cross terrain tiles cut away at the waterline.
+    // Their bed is discontinuous, so use the water body for all transmitted
+    // light instead of blending with either bare terrain or an empty cut.
+    const tidalSheet = u.uLaid.mul(smoothstep(0.35, 0.9, u.uSwell)).toVar()
+    const through = exp(path.mul(u.uMurk).negate()).mul(float(1).sub(tidalSheet)).toVar()
 
     // Light & biome-specific water body scattering
     const day = e.uDaylight, sunUp = smoothstep(0.02, 0.22, e.uSunDir.y).mul(float(1).sub(e.uOvercast.mul(0.84))).mul(mix(float(0.06), float(1), day)).toVar()
@@ -554,7 +560,7 @@ export function waterMaterial(): THREE.MeshBasicNodeMaterial {
     const colour = mix(water.div(opaque.max(0.02)), white, foam).toVar()
     const frozen = mix(ice, mirror, fresnel.mul(0.55)).add(sunSpec.mul(0.35)).toVar()
     const finalRgb: Node = mix(colour, frozen, e.uFrozen)
-    const finalAlpha: Node = mix(opaque.max(foam), float(1), e.uFrozen).mul(edge).mul(u.uReveal).clamp(0, 1)
+    const finalAlpha: Node = mix(opaque.max(foam), float(1), e.uFrozen).mul(edge.max(tidalSheet)).mul(u.uReveal).clamp(0, 1)
     return vec4(finalRgb, finalAlpha)
   })
   const waterOut = waterShade()

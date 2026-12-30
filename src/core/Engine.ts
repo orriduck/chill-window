@@ -1671,12 +1671,12 @@ export class Engine {
       const scenePass = pass(this.scene, this.cameraRig.camera, { samples: effectiveSamples })
       const enableAo = Boolean(useGtao && this.aoFn && this.depthAwareBlurFn)
       if (enableAo) {
-        // Single-pass MRT normals: opaque depth-writing meshes write view-space normals (alpha=1);
-        // transparent overlays (cabin glass, rain, mist, halos) write alpha=0 under NormalBlending
-        // so they never overwrite underlying opaque world normals.
+        // The normal must match the depth used by GTAO. Water writes depth even
+        // over a cut bank, where inheriting an absent bed normal darkens whole
+        // triangles. Glass, mist and other overlays still retain the normal below.
         const mrtNormal = Fn((_args: unknown, builder: unknown) => {
           const b = builder as { material?: THREE.Material; geometry?: THREE.BufferGeometry }
-          if (!b.material || b.material.transparent || !b.material.depthWrite || !b.geometry?.getAttribute?.('normal')) {
+          if (!b.material?.depthWrite || (b.material.transparent && !b.material.userData.writeDepthNormal) || !b.geometry?.getAttribute?.('normal')) {
             return vec4(0.0, 0.0, 0.0, 0.0)
           }
           return vec4(normalView, float(1.0))
