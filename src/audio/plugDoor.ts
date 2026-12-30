@@ -1,6 +1,8 @@
+import { DOOR_LEAF_SEC } from '../stations/departureTimes'
+
 /** Length of the closing sound, from the unlock to the end of the lock (s). */
 export const PLUG_DOOR_SEC = 2.05
-const ROLL_SEC = 1.5
+const ROLL_SEC = DOOR_LEAF_SEC - 0.05
 const LOCK_AT = 1.72
 const LOCK_LEVEL = 2.7
 const ROLL_LEVEL = 0.8

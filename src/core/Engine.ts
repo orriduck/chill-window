@@ -69,9 +69,10 @@ import {
   type PlanetaryClimateSnapshot
 } from '../atmosphere/GlobalClimateClock'
 import type { ValleyMistSystem } from '../atmosphere/ValleyMist'
-import { WorldSpline, getSegmentLevelCrossingS } from '../world/WorldSpline'
+import { WorldSpline, getSegmentLevelCrossingS, type SplineSample } from '../world/WorldSpline'
 import { bridgeUnderLine, crossingsOf, PATH_CLS, type Crossing } from '../world/crossings'
 import { surveyedLines, surveyPast } from '../world/surveyedRail'
+import { bellForRoad, bellReach } from '../audio/stationSignals'
 import { inPhaseBreak } from '../world/phaseBreaks'
 import { trackBed } from '../audio/railAcoustics'
 import { REAL_TRACK_BLEND_END_M } from '../generated/realTrack'
@@ -90,7 +91,7 @@ import { portlandStops } from '../world/boston/portlandStops'
 import { PORTLAND, retiredBostonDistance } from '../world/boston/BostonService'
 import { isStationOpen } from '../world/openStations'
 import type { PortlandMotion } from '../stations/PortlandMotion'
-import { INITIAL_BOOT_DWELL_SEC, StationMotion, type StationMotionSnapshot } from '../stations/StationMotion'
+import { INITIAL_BOOT_DWELL_SEC, StationMotion, type StationMotionEvents, type StationMotionSnapshot } from '../stations/StationMotion'
 import type { StationManager } from '../stations/StationBuilder'
 import type { CameraRig, CameraRigDiagnostics } from '../camera/CameraRig'
 import { getRadioChannelLabel, type RadioChannelId } from '../audio/radioChannels'
@@ -287,6 +288,9 @@ export interface PerfProfileReport {
 
 /** Upper bound on the loading screen waiting for the start station; past it the ride opens anyway. */
 const JUMP_MIN_CURTAIN_MS = 900
+/** Without a picture the ride steps this often. After a longer gap it only catches up, without sounds. */
+const BACKGROUND_TICK_MS = 200
+const BACKGROUND_LIVE_GAP_SEC = 2
 /** Loading-bar share of the start station kit: the heaviest boot step, so it gets the widest band. */
 const BOOT_STATION_PROGRESS_FROM = 70
 const BOOT_STATION_PROGRESS_TO = 96
@@ -677,6 +681,7 @@ export class Engine {
   }
   private readonly borderDiagScratch = createBorderCrossingSample()
   private lastAudioS: number | null = null
+  private wasRolling: boolean | null = null
   private audioCrossings: readonly Crossing[] | null = null
   private levelMetres: number[] = []
   private readonly pidRouteScratch: SbbPidRouteState = {
@@ -808,11 +813,13 @@ export class Engine {
   }
 
   private readRailAudioLocation(loc: GlobalLocationSample, motion: TrainAudioMotion): void {
+    const { heading, s, speedMs } = this.stationMotion
+    const reach = bellReach(this.consist.frontAheadM(s, heading), speedMs)
     const crossing = loc.prevStation.levelCrossingLocalS
-    motion.levelCrossing = crossing !== null && Math.abs(loc.localS - crossing) < 24
+    motion.levelCrossing = crossing !== null && bellForRoad((crossing - loc.localS) * heading, reach)
     motion.trackBed = trackBed(loc.activeCountry, loc.nextStation.trunkName)
     if (this.spline.portland) {
-      motion.levelCrossing = this.spline.portland.nearLevelCrossing(loc.s)
+      motion.levelCrossing = this.spline.portland.levelCrossingWithin(s, reach * heading)
       return
     }
     const american = loc.activeCountry === 'USA' || loc.activeCountry === 'Canada'
@@ -830,7 +837,7 @@ export class Engine {
           this.audioCrossings = rows
           this.levelMetres = rows.filter(c => c.kind === 'level' && c.cls !== PATH_CLS).map(c => c.points[c.mid].past)
         }
-        for (const m of this.levelMetres) if (Math.abs(m - past) < 24) {
+        for (const m of this.levelMetres) if (bellForRoad((m - past) * heading, reach)) {
           motion.levelCrossing = true
           break
         }
@@ -1991,6 +1998,7 @@ export class Engine {
   }
 
   private syncAfterJump(immediateCamera = true, easeWeather = false): void {
+    this.wasRolling = null
     const snap = this.stationMotion.getSnapshot()
     const store = useTrainStore.getState()
     const portland = this.portlandMotion?.portlandRoute ?? null
@@ -3096,6 +3104,59 @@ export class Engine {
     motion.legReady = leg.ready
   }
 
+  /** The sounds that belong to one moment of the ride, with or without a picture. */
+  private playRideEvents(events: StationMotionEvents): void {
+    if (events.departureCallFor) this.soundscape.playDepartureCall()
+    if (events.doorsClosingFor) this.soundscape.playDoorsClose()
+    const rolling = this.stationMotion.speedMs > 0
+    if (this.wasRolling !== null && rolling !== this.wasRolling) this.soundscape.playAirBrakeRelease(rolling ? 0.09 : 0.12)
+    this.wasRolling = rolling
+  }
+
+  private fillAudioMotion(snap: StationMotionSnapshot, loc: GlobalLocationSample, track: SplineSample): TrainAudioMotion {
+    const audioMotion = this.audioMotionScratch
+    audioMotion.train = useTrainStore.getState().playerTrain
+    audioMotion.branch = this.stationMotion.bostonDeparture
+    audioMotion.country = audioMotion.branch ? 'USA' : loc.activeCountry
+    this.readRailAudioLocation(loc, audioMotion)
+    audioMotion.speedRatio = Math.min(1, snap.speedMs / (200 / 3.6))
+    audioMotion.acceleration = snap.accelerationMs2
+    audioMotion.weather = this.lastClimate.dominantWeather
+    audioMotion.tunnelFactor = track.tunnelFactor
+    audioMotion.tunnelStyle = track.tunnelStyle
+    audioMotion.stoveLit = useTrainStore.getState().stoveLit
+    audioMotion.stationPhase = snap.speedMs === 0 ? this.stationMotion.phase : snap.phase
+    audioMotion.speedKmh = snap.speedKmh
+    audioMotion.tractionEffort = snap.tractionEffort
+    audioMotion.isCoasting = snap.isCoasting
+    audioMotion.dragDecelMps2 = snap.dragDecelMps2
+    audioMotion.gradePct = snap.gradePct
+    // A measured line has its bridges in the crossing data, not in `viaductFactor`. A bridge counts in full from 60 m.
+    const bridgeM = this.stationMotion.bostonDeparture ? 0 : bridgeUnderLine(snap.s)
+    audioMotion.viaductFactor = Math.max(track.viaductFactor, Math.min(1, Math.max(0, (bridgeM - 15) / 45)))
+    audioMotion.snowShedFactor = track.snowShedFactor
+    audioMotion.distanceToNextStationM = snap.distanceToNextStationM
+    // The branch reverses away from the platforms. Its world s belongs to another line.
+    audioMotion.stationDistanceM = audioMotion.branch
+      ? snap.currentStation ? Math.abs(snap.s - snap.currentStation.stopS) : snap.distanceToNextStationM
+      : this.stationMotion.distanceToNearestStop()
+    audioMotion.curvature = track.curvature
+    audioMotion.trainHeadingRad = track.heading + (this.spline.heading < 0 ? Math.PI : 0)
+    // The borders of the USA and Canada have no overhead line. The game slows the train there, but nothing loses power.
+    audioMotion.neutralSection = snap.inNeutralSection &&
+      (inPhaseBreak(snap.s) || (audioMotion.country !== 'USA' && audioMotion.country !== 'Canada'))
+    return audioMotion
+  }
+
+  /** Without a picture the ride goes on in short steps, so that each sound still comes at its moment. */
+  private rideWithoutPicture(seconds: number, onVisitedStation: (stationId: string) => void): void {
+    for (let left = seconds; left > 0.001; left -= 0.1) {
+      const events = this.stationMotion.step(Math.min(0.1, left))
+      if (events.arrivedAtStation && (!this.stationMotion.bostonDeparture || this.portlandMotion)) onVisitedStation(events.arrivedAtStation.stationId)
+      this.playRideEvents(events)
+    }
+  }
+
   private stepBackgroundMotion(): void {
     if (this.disposed || this.freezeMotionForTest || !this.rideActive) return
     const nowMs = Date.now()
@@ -3108,14 +3169,25 @@ export class Engine {
       this.stationMotion.setTargetCruiseKmh(store.targetCruiseKmh)
     }
     this.updateLegDownload()
-    advanceMotionInBackground(this.stationMotion, elapsedSec, (stationId) => {
-      store.recordVisitedStation(stationId)
-    })
+    const visited = (stationId: string) => store.recordVisitedStation(stationId)
+    if (elapsedSec <= BACKGROUND_LIVE_GAP_SEC) this.rideWithoutPicture(elapsedSec, visited)
+    else {
+      advanceMotionInBackground(this.stationMotion, elapsedSec, visited)
+      this.wasRolling = this.stationMotion.speedMs > 0
+    }
     if (!this.freezeTimeForTest) {
       this.elapsed += elapsedSec
     }
     const snap = this.stationMotion.getSnapshot()
     const loc = this.locationAt(snap.s)
+    if (this.spline.portland === (this.portlandMotion?.portlandRoute ?? null)) {
+      this.spline.heading = this.stationMotion.heading
+      const audioMotion = this.fillAudioMotion(snap, loc, this.spline.sampleLocal(snap.s))
+      audioMotion.doorOpenProgress = snap.doorsOpen ? 1 : 0
+      audioMotion.passing = undefined
+      audioMotion.switchHit = 0
+      this.soundscape.update(audioMotion)
+    }
     const landform = sampleLandformWeights(snap.s, -35)
     this.lastClimate = this.climateClock.step(elapsedSec, loc, landform)
     updateSeasonUniforms(this.lastClimate.season)
@@ -3150,7 +3222,7 @@ export class Engine {
         this.backgroundTimerId = window.setInterval(() => {
           if (!this.backgroundPaused || this.disposed) return
           this.stepBackgroundMotion()
-        }, 1000)
+        }, BACKGROUND_TICK_MS)
       }
 
       this.persistJourneySnapshot()
@@ -3245,15 +3317,11 @@ export class Engine {
     }
     if (events.arrivedAtStation) {
       if (!this.stationMotion.bostonDeparture || this.portlandMotion) store.recordVisitedStation(events.arrivedAtStation.stationId)
-      this.soundscape.playAirBrakeRelease(0.12)
       store.showToast(this.stationMotion.atServiceEnd() ? 'End of route · Choose a station in the Itinerary' : `Arrived at ${events.arrivedAtStation.name}`)
       store.illuminatePlace(6000)
     }
-    if (events.departureChimeFor) {
-      this.soundscape.playDepartureCall()
-    }
+    this.playRideEvents(events)
     if (events.departedFromStation) {
-      this.soundscape.playAirBrakeRelease(0.09)
       store.showToast(`Departing ${events.departedFromStation.name}`)
     }
 
@@ -3452,44 +3520,14 @@ export class Engine {
     const tMist1 = performance.now()
 
     // 7. Update pure native Web Audio soundscape & generative Focus Music (zero per-frame allocations)
-    const audioMotion = this.audioMotionScratch
-    audioMotion.train = store.playerTrain
-    audioMotion.branch = this.stationMotion.bostonDeparture
-    audioMotion.country = audioMotion.branch ? 'USA' : locNow.activeCountry
-    this.readRailAudioLocation(locNow, audioMotion)
-    audioMotion.speedRatio = Math.min(1, snap.speedMs / (200 / 3.6))
-    audioMotion.acceleration = snap.accelerationMs2
-    audioMotion.weather = this.lastClimate.dominantWeather
+    const audioMotion = this.fillAudioMotion(snap, locNow, focusSmp)
     audioMotion.cameraMode = renderedCameraMode
-    audioMotion.tunnelFactor = focusSmp.tunnelFactor
-    audioMotion.tunnelStyle = focusSmp.tunnelStyle
-    audioMotion.stoveLit = store.stoveLit
-    audioMotion.stationPhase = snap.speedMs === 0 ? this.stationMotion.phase : snap.phase
-    audioMotion.speedKmh = snap.speedKmh
     audioMotion.doorOpenProgress = this.consist.getDoorDiagnostics().doorOpenProgress
-    audioMotion.tractionEffort = snap.tractionEffort
-    audioMotion.isCoasting = snap.isCoasting
-    audioMotion.dragDecelMps2 = snap.dragDecelMps2
-    audioMotion.gradePct = snap.gradePct
-    // A measured line has its bridges in the crossing data, not in `viaductFactor`. A bridge counts in full from 60 m.
-    const bridgeM = this.stationMotion.bostonDeparture ? 0 : bridgeUnderLine(snap.s)
-    audioMotion.viaductFactor = Math.max(focusSmp.viaductFactor, Math.min(1, Math.max(0, (bridgeM - 15) / 45)))
-    audioMotion.snowShedFactor = focusSmp.snowShedFactor
-    audioMotion.distanceToNextStationM = snap.distanceToNextStationM
-    // The branch reverses away from the platforms. Its world s belongs to another line.
-    audioMotion.stationDistanceM = audioMotion.branch
-      ? snap.currentStation ? Math.abs(snap.s - snap.currentStation.stopS) : snap.distanceToNextStationM
-      : this.stationMotion.distanceToNearestStop()
-    audioMotion.curvature = focusSmp.curvature
-    audioMotion.trainHeadingRad = focusSmp.heading + (this.spline.heading < 0 ? Math.PI : 0)
     const view = this.cameraRig.camera.matrixWorld.elements
     audioMotion.viewHeadingRad = Math.atan2(-view[8], -view[10])
     const riderS = this.consist.carArcS(snap.s, this.consist.getCarriageIndex(store.activeCarriage))
     audioMotion.passing = this.passingTrain.encounterFor(riderS, renderedCameraMode === 'window' ? 0 : this.cameraRig.camera.position.distanceTo(activeCarPose.cabinCenter))
     audioMotion.switchHit = this.consist.switchHit
-    // The borders of the USA and Canada have no overhead line. The game slows the train there, but nothing loses power.
-    audioMotion.neutralSection = snap.inNeutralSection &&
-      (inPhaseBreak(snap.s) || (audioMotion.country !== 'USA' && audioMotion.country !== 'Canada'))
     this.soundscape.update(audioMotion)
 
     // 7b. Real passing-object aerodynamic Doppler impulses driven by live world geometry

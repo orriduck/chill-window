@@ -1,5 +1,4 @@
 import type { TrainModelId } from '../rolling-stock/TrainModelSpec'
-import { DEPARTURE_CALL_LEAD_SEC, DOORS_CLOSE_LEAD_SEC } from '../stations/departureTimes'
 import { PLUG_DOOR_SEC, playPlugDoor } from './plugDoor'
 import type { TrainAudioMotion } from './Soundscape'
 
@@ -83,8 +82,17 @@ const DOOR_LEVEL = 0.07
 /** Length of the door warning, to the nearest whole pattern of the train (s). */
 const DOOR_WARNING_SEC = 3
 const PATTERN_GAP_SEC = 0.3
-/** From the call to the closing doors: the time that the train model waits too (s). */
-const DOORS_CLOSE_SEC = DEPARTURE_CALL_LEAD_SEC - DOORS_CLOSE_LEAD_SEC
+/** The bell starts this far before a stop: about where the front meets the platform (m). */
+const BELL_PLATFORM_M = 200
+/** The bell warns a road this long before the front is there (s), and ends this far behind the rider (m). */
+const BELL_ROAD_SEC = 6
+const BELL_ROAD_PAST_M = 24
+
+/** How far ahead of the rider a road rings the bell. `frontM` is the front of the train ahead of the rider. */
+export const bellReach = (frontM: number, speedMs: number): number => Math.max(BELL_ROAD_PAST_M, frontM + speedMs * BELL_ROAD_SEC)
+
+/** True while a road at `aheadM` in the travel direction needs the bell. */
+export const bellForRoad = (aheadM: number, reachM: number): boolean => aheadM > -BELL_ROAD_PAST_M && aheadM < reachM
 
 interface Bell {
   /** Time between two strikes (s) */
@@ -135,7 +143,7 @@ export class StationSignals {
   chimes = 0
   doorWarnings = 0
   private train: TrainModelId = 'sbb-giruno-rabe501'
-  private chimeAt = -Infinity
+  private calledAt = -Infinity
   private nextBell = -Infinity
   private bellLevel = 0
   private bellAllowed = false
@@ -158,10 +166,10 @@ export class StationSignals {
     this.train = m.train ?? 'sbb-giruno-rabe501'
     const speed = m.speedKmh ?? m.speedRatio * 200
     const toStop = m.distanceToNextStationM ?? Infinity
-    const approach = (m.stationPhase === 'approaching' || m.stationPhase === 'braking') && toStop <= 140
-    const depart = m.stationPhase === 'departing' && (m.stationDistanceM ?? Infinity) <= 140
+    const approach = (m.stationPhase === 'approaching' || m.stationPhase === 'braking') && toStop <= BELL_PLATFORM_M
+    const depart = m.stationPhase === 'departing' && speed <= 30 && (m.stationDistanceM ?? Infinity) <= 140
     const moving = speed > 0.2
-    const atPlatform = moving && speed <= 30 && (approach || depart)
+    const atPlatform = moving && (approach || depart)
     const allowed = this.train in BELLS && northAmerican(m.country)
     const ring = allowed && (atPlatform || (moving && m.levelCrossing === true))
     // Track the view even mid-strike. Cut queued strikes and release tails on a swap.
@@ -216,26 +224,33 @@ export class StationSignals {
     hit.start(t)
   }
 
-  /** The door warning, the closing doors, then the chime. Not tied to the door leaves: on the line to Portland they do not move. */
-  departure(): void {
+  /** The door warning. The ride calls `closeDoors` when the leaves start to move. */
+  callDeparture(): void {
     const now = this.ctx.currentTime
-    if (now - this.chimeAt < 12) return
-    this.chimeAt = now
-    this.chimes++
-    const { chime, door } = VOICES[this.train]
+    if (now - this.calledAt < 5) return
+    this.calledAt = now
+    const { door } = VOICES[this.train]
     this.call = this.gate(this.clear)
-    this.melody = this.gate(this.cabin)
     const period = door.closeHz.length * door.stepSec + PATTERN_GAP_SEC
     this.doorWarnings++
     const repeats = Math.round((DOOR_WARNING_SEC + PATTERN_GAP_SEC) / period)
     for (let i = 0; i < repeats; i++) this.beep(this.call, door.closeHz, door, now + i * period)
-    playPlugDoor(this.ctx, this.noise, this.call, now + DOORS_CLOSE_SEC)
-    this.strike(this.melody, chime, CHIME_LEVEL, now + DOORS_CLOSE_SEC + PLUG_DOOR_SEC)
+  }
+
+  /** The leaves close, then the chime plays. */
+  closeDoors(): void {
+    const now = this.ctx.currentTime
+    this.call ??= this.gate(this.clear)
+    this.melody = this.gate(this.cabin)
+    this.chimes++
+    playPlugDoor(this.ctx, this.noise, this.call, now)
+    this.strike(this.melody, VOICES[this.train].chime, CHIME_LEVEL, now + PLUG_DOOR_SEC)
   }
 
   stopDeparture(): void {
     for (const gate of [this.call, this.melody]) gate?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02)
-    this.chimeAt = -Infinity
+    this.call = this.melody = null
+    this.calledAt = -Infinity
   }
 
   private gate(out: AudioNode): GainNode {

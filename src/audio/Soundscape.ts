@@ -172,6 +172,8 @@ export interface SoundscapeTopologyDiagnostics {
   stationPresence: number
   creakCount: Record<CreakCause, number>
   switchCount: number
+  /** The door leaf of the rider's car, as drawn */
+  doorOpenProgress: number
   neutralSection: boolean
   breakerEventCount: number
   breakerOpenCount: number
@@ -604,6 +606,7 @@ export class Soundscape {
       stationPresence: Math.round((this.stationAmbience?.presence ?? 0) * 1000) / 1000,
       creakCount: { ...this.creakCount },
       switchCount: this.switchCount,
+      doorOpenProgress: this.lastDoorProgress ?? 0,
       neutralSection: this.lastNeutralSection,
       breakerEventCount: this.breakerEventCount,
       breakerOpenCount: this.breakerOpenCount,
@@ -692,6 +695,7 @@ export class Soundscape {
     if (this.running && this.ctx) {
       this.applyBusGains(0.22)
       if (muted) {
+        this.stopDepartureCall()
         this.pauseAllMusicTracks(this.ctx.currentTime)
       } else {
         this.syncMusicTrackPlayback(this.ctx.currentTime)
@@ -1535,10 +1539,15 @@ export class Soundscape {
   }
 
   public playDepartureCall(): void {
-    if (this.running && !this.muted) this.signals?.departure()
+    if (this.running && !this.muted) this.signals?.callDeparture()
   }
 
-  /** The rider holds the train: the doors stay open. */
+  /** The door leaves start to move. */
+  public playDoorsClose(): void {
+    if (this.running && !this.muted) this.signals?.closeDoors()
+  }
+
+  /** The rider holds the train or goes to another station: the doors stay open. */
   public stopDepartureCall(): void {
     this.signals?.stopDeparture()
   }

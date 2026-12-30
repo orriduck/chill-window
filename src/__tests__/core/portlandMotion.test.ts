@@ -27,12 +27,23 @@ describe('Boston–Portland in the normal ride', () => {
   it('departs track 4, turns at Allston by itself, and ends at the mapped Portland site', () => {
     let motion = new PortlandMotion(SOUTH_S, 192)
     expect(motion.getNextStation().stationId).toBe('boston-south')
-    expect(motion.getSnapshot().doorsOpen).toBe(false)
+    motion.step(1)
+    expect(motion.getSnapshot().doorsOpen).toBe(true)
+    motion.callDeparture()
+    const heard: string[] = []
+    while (motion.speedMs === 0) {
+      const doors = motion.getSnapshot().doorsOpen, e = motion.step(1 / 45)
+      if (e.departureCallFor) heard.push(`call ${doors}`)
+      if (e.doorsClosingFor) heard.push(`close ${doors}>${motion.getSnapshot().doorsOpen}`)
+    }
+    expect(heard).toEqual(['call true', 'close true>false'])
     motion.step(240)
     expect(motion.s).toBeLessThan(SOUTH_S)
     motion = reload(motion)
     expect(motion.bostonProgress()?.route).toBe(PORTLAND_ROUTE_ID)
     while (motion.stage !== 'secured') expect(motion.step(1).arrivedAtStation).toBeUndefined()
+    motion.step(2)
+    expect(motion.getSnapshot().doorsOpen).toBe(false)
     const spline = new WorldSpline(motion.s)
     spline.bostonDeparture = true
     spline.portland = motion.portlandRoute
@@ -63,7 +74,7 @@ describe('Boston–Portland in the normal ride', () => {
     for (let i = 0; i < 900 && !visits.length; i++) advanceMotionInBackground(motion, 10, id => visits.push(id))
     expect(visits).toEqual(['portland-me'])
     expect(motion.atServiceEnd()).toBe(false)
-    expect(motion.getSnapshot().doorsOpen).toBe(false)
+    expect(motion.getSnapshot().doorsOpen).toBe(true)
     expect(motion.portlandRoute.journeyDistance).toBeCloseTo(193_987.094 - 60, 2)
     const geo = motion.portlandRoute.geo(new Vector3())
     expect(Math.hypot(geo.lat - 43.6533124, (geo.lon + 70.2913568) * Math.cos(43.65 * Math.PI / 180)) * 111_195).toBeCloseTo(60, 0)
@@ -277,7 +288,7 @@ describe('Downeaster', () => {
     }
     const west = edge(13064520343), east = edge(7118363306)
     const station = m.getCurrentStation()!
-    expect(station).toMatchObject({ stationId: 'brunswick', platformSide: -1, operator: 'Amtrak Downeaster' })
+    expect(station).toMatchObject({ stationId: 'brunswick', platformSide: 1, operator: 'Amtrak Downeaster' })
     for (const i of [1, station.index - 1, station.index, station.index + 1, GLOBAL_STATION_COUNT]) {
       expect(getStationPlatformSide(i + GLOBAL_STATION_COUNT)).toBe(getStationPlatformSide(i))
     }

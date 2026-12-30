@@ -47,7 +47,10 @@ const THROAT_BUFFER_M = 400
 
 export interface StationMotionEvents {
   arrivedAtStation?: StationDescriptor
-  departureChimeFor?: StationDescriptor
+  /** The door warning starts */
+  departureCallFor?: StationDescriptor
+  /** The doors start to close, after the warning */
+  doorsClosingFor?: StationDescriptor
   departedFromStation?: StationDescriptor
   approachingStation?: StationDescriptor
 }
@@ -200,8 +203,17 @@ export class StationMotion {
     return this.phase === 'dwelling' && !this.legReady && this.dwellElapsedSec < LEG_WAIT_LIMIT_SEC
   }
 
-  protected countDown(dt: number): number {
-    return Math.max(this.waitsForLeg() ? LEG_WAIT_COUNT_SEC : 0, this.dwellRemainingSec - dt)
+  protected countDeparture(dt: number, events: StationMotionEvents): void {
+    const before = this.dwellRemainingSec
+    const now = this.dwellRemainingSec = Math.max(this.waitsForLeg() ? LEG_WAIT_COUNT_SEC : 0, before - dt)
+    const passes = (sec: number) => before > sec && now <= sec
+    if (passes(DEPARTURE_CALL_LEAD_SEC)) events.departureCallFor = this.getNextStation()
+    if (passes(DOORS_CLOSE_LEAD_SEC)) events.doorsClosingFor = this.getNextStation()
+  }
+
+  /** The doors are open at a platform until the call ends. */
+  protected atOpenDoors(): boolean {
+    return this.phase === 'dwelling' && this.dwellElapsedSec >= 0.8 && (this.hold || this.dwellRemainingSec > DOORS_CLOSE_LEAD_SEC)
   }
 
   private stationAt(index: number): StationDescriptor {
@@ -216,7 +228,6 @@ export class StationMotion {
     return station
   }
 
-  private departureChimeFired = false
   private approachNotifiedIdx = -1
 
   constructor(initialS = 0, initialCruiseKmh = DEFAULT_CRUISE_KMH, savedBoston?: BostonProgress) {
@@ -411,7 +422,6 @@ export class StationMotion {
     // A stopped departure starts again with the whole call.
     if (this.hold && this.phase === 'dwelling' && this.dwellRemainingSec <= DEPARTURE_CALL_LEAD_SEC) {
       this.dwellRemainingSec = DEPARTURE_CALL_LEAD_SEC + 0.05
-      this.departureChimeFired = false
     }
     return this.hold
   }
@@ -443,7 +453,6 @@ export class StationMotion {
     this.tractionEffort = 0.12
     this.leaveStop(departingStation)
     this.departedFromS = this.s
-    this.departureChimeFired = false
     events.departedFromStation = departingStation
     return events
   }
@@ -507,7 +516,6 @@ export class StationMotion {
     this.hold = this.atServiceEnd()
     this.dwellRemainingSec = dwellSec
     this.dwellElapsedSec = 2.0 // Already settled at platform on boot so doors are invitingly open
-    this.departureChimeFired = false
     this.departedFromS = null
     this.approachNotifiedIdx = st.index
     this.refreshTrackTelemetry()
@@ -552,7 +560,6 @@ export class StationMotion {
     this.phase = 'cruising'
     this.hold = false
     this.dwellRemainingSec = 0
-    this.departureChimeFired = false
     this.approachNotifiedIdx = -1
     this.refreshTrackTelemetry()
   }
@@ -617,11 +624,7 @@ export class StationMotion {
 
       if (this.atServiceEnd()) this.hold = true
       if (!this.hold) {
-        this.dwellRemainingSec = this.countDown(dt)
-        if (!this.departureChimeFired && this.dwellRemainingSec <= DEPARTURE_CALL_LEAD_SEC) {
-          this.departureChimeFired = true
-          events.departureChimeFor = nextSt
-        }
+        this.countDeparture(dt, events)
         if (this.dwellRemainingSec <= 0) {
           this.phase = 'departing'
           this.isCoasting = false
@@ -629,7 +632,6 @@ export class StationMotion {
           this.leaveStop(nextSt)
           this.departedFromS = this.s
           this.dwellElapsedSec = 0
-          this.departureChimeFired = false
           events.departedFromStation = nextSt
         }
       }
@@ -802,7 +804,6 @@ export class StationMotion {
         this.dragDecelMps2 = 0
         this.dwellRemainingSec = this.dwellDurationSec
         this.dwellElapsedSec = 0
-        this.departureChimeFired = false
         if (this.atServiceEnd()) this.hold = true
         events.arrivedAtStation = nextSt
         return events
@@ -834,7 +835,6 @@ export class StationMotion {
         this.dragDecelMps2 = 0
         this.dwellRemainingSec = this.dwellDurationSec
         this.dwellElapsedSec = 0
-        this.departureChimeFired = false
         if (this.atServiceEnd()) this.hold = true
         events.arrivedAtStation = nextSt
         return events
@@ -850,10 +850,7 @@ export class StationMotion {
 
   public getSnapshot(): StationMotionSnapshot {
     const nextStation = this.getNextStation()
-    const doorsOpen = !this.bostonDeparture &&
-      this.phase === 'dwelling' &&
-      this.dwellElapsedSec >= 0.8 &&
-      (this.hold || this.dwellRemainingSec > DOORS_CLOSE_LEAD_SEC)
+    const doorsOpen = !this.bostonDeparture && this.atOpenDoors()
     return {
       s: this.s,
       speedMs: this.speedMs,

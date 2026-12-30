@@ -12,7 +12,7 @@ import { resolvePassingSound } from '../../audio/passingTrain'
 import { resolveRainOnGlass } from '../../audio/rainOnGlass'
 import { PLAYER_TRAINS } from '../../rolling-stock/playerFleet'
 import { PLUG_DOOR_SEC } from '../../audio/plugDoor'
-import { StationSignals, VOICES } from '../../audio/stationSignals'
+import { StationSignals, VOICES, bellForRoad, bellReach } from '../../audio/stationSignals'
 import { stationPresence } from '../../audio/stationAmbience'
 import { loadPersistedJourneyProgress, savePersistedJourneyProgress } from '../../store/trainStore'
 
@@ -506,8 +506,10 @@ describe('station calls', () => {
       const signals = new StationSignals(audio, audio.destination, audio.destination, audio.createBuffer(1, 1, 8000))
       const { chime, door } = VOICES[train]
       signals.update({ ...cruise, train, country: 'USA', speedKmh: 0, stationPhase: 'dwelling', stationDistanceM: 0 }, 1)
-      signals.departure()
-      signals.departure()
+      signals.callDeparture()
+      signals.callDeparture()
+      ctx.currentTime += 3.4
+      signals.closeDoors()
       const tones = ctx.createdOscillators.splice(0)
       const melody = tones.splice(-chime.hz.length * chime.partials.length)
       const beeps = tones.filter(d => door.closeHz.includes(d.frequency.value))
@@ -528,6 +530,25 @@ describe('station calls', () => {
     signals.update({ ...cruise, train, country: 'USA', cameraMode: 'window', speedKmh: 9, stationPhase: 'departing', stationDistanceM: 5 }, 1)
     expect(signals.bells).toBe(1)
     expect(signals.bellBus.gain.value).toBeGreaterThan(0.03)
+  })
+
+  it('rings for a road from six seconds before the train until the rider is past it', () => {
+    const reach = bellReach(100, 40)
+    expect([341, 339, 0, -23, -25].map((ahead) => bellForRoad(ahead, reach))).toEqual([false, true, true, true, false])
+  })
+
+  it('drops the departure call when the rider goes to another station', async () => {
+    const { getLastCtx } = installFakeWebAudio()
+    const s = new Soundscape()
+    await s.unlockAndUnmute()
+    s.update({ ...cruise, train: 'amtrak-acela', speedKmh: 0, stationPhase: 'dwelling' })
+    const gains = vi.spyOn(getLastCtx()!, 'createGain')
+    s.playDepartureCall()
+    const gate = gains.mock.results[0].value as GainNode
+    expect(gate.gain.value).toBe(1)
+    s.setMuted(true)
+    expect(gate.gain.value).toBe(0)
+    s.dispose()
   })
 
   it('starts the air conditioning at a platform and keeps it running when a ride goes on', async () => {
@@ -574,8 +595,8 @@ describe('station calls', () => {
     s.runLookaheadScheduler()
     expect(s.getTopologyDiagnostics().bellTriggerCount).toBe(american ? 5 : 0)
     s.playDepartureCall()
-    ctx.currentTime += 2
-    s.playDepartureCall()
+    ctx.currentTime += 3.4
+    s.playDoorsClose()
     s.update({ ...near, speedKmh: 4, stationPhase: 'departing' })
     expect(s.getTopologyDiagnostics()).toMatchObject({ bellTriggerCount: american ? 6 : 0, chimeTriggerCount: 1 })
     s.dispose()

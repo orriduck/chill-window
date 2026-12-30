@@ -98,7 +98,8 @@ async function render([country, train, trackBed, mode]) {
     const v = brake ? 12 - t : dwell ? 0 : depart ? (t - 17.6) * 0.85 : 50
     const distance = brake ? v * v / 2 : dwell ? 0 : depart ? v * (t - 17.6) / 2 : 1000
     started.length = 0
-    if (i === 300) s.playDepartureCall()
+    if (i === 252) s.playDepartureCall()
+    if (i === 320) s.playDoorsClose()
     s.update({
       country, train, trackBed, speedKmh: v * 3.6, speedRatio: v * 3.6 / 200,
       stationPhase: brake ? 'braking' : dwell ? 'dwelling' : depart ? 'departing' : 'cruising',
@@ -163,7 +164,7 @@ async function render([country, train, trackBed, mode]) {
   const pass = !invalid && !clipped && peak <= 10 ** (-1.5 / 20) &&
     (mode === 'silent' ? peak === 0 : left > 0 && right > 0 && Math.abs(db(left) - db(right)) <= 1 && bands.every(Number.isFinite)) &&
     doorWarningCount >= 1 &&
-    matches(events.chime, [15]) && matches(events.bell, expectedBells)
+    matches(events.chime, [18.05]) && matches(events.bell, expectedBells)
   return { peak: db(peak), bands, left: db(left), right: db(right), clipped, invalid, events, doorWarningCount, creakCount, pass }
 }
 
@@ -195,12 +196,17 @@ async function audible([train, source]) {
     const { s, ctx } = await graph(to)
     if (!on) ({ motor: s.motor.level, air: s.hvacBus, doors: s.clearBus, seal: s.clearBus, bell: s.signals.bellBus, chime: s.foleyBus })[source].disconnect()
     s.update(rail)
-    const cue = ctx.suspend(2)
+    const cue = ctx.suspend(2), close = to > 5.4 && ctx.suspend(5.4)
     const done = ctx.startRendering()
     await cue
     if (call) s.playDepartureCall()
     s.update({ ...rail, levelCrossing: source === 'bell' })
     await ctx.resume()
+    if (close) {
+      await close
+      s.playDoorsClose()
+      await ctx.resume()
+    }
     takes.push((await done).getChannelData(0).subarray(from * 24000))
     s.dispose()
   }

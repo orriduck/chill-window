@@ -121,7 +121,10 @@ npm run typecheck && npm run build && npm run check:budgets
 - The master compressor takes back what you add. To lift a sound over the wheels, also lower the wheels (`ROLLING_LEVEL`).
 - Each station has a 60 km/h zone, and a train that coasts has no motor sound. Judge a ride with the real `StationMotion`, not with a speed ramp.
 - No synthetic horn, also not the music horn of the JR 285: the owner rejected all of them. The door warning marks a departure.
-- The doors do not move on the line to Portland. Tie a departure sound to the departure, not to the doors.
+- **Start a sound from the event in the ride**, not a few seconds ahead on the audio clock. The motion runs slower than the clock below 20 fps: a door sound came 2.3 s before the door moved.
+- A sound that starts in `tick()` is silent in standby and in a hidden tab. Send it from `playRideEvents` or `fillAudioMotion` in `Engine.ts`, which both paths use.
+- An offline render proves the level, not the moment. Check the moment in the built app: log each `start()` of a source node next to `getMotionDiagnostics()`, in a headless browser with `--mute-audio` and without `?mute=1`.
+- `vite preview --outDir` still serves the scripts from `dist`. Build into `dist` before you compare two versions.
 - `TONE_LEVEL` in `cabinAir.ts` sets fan tones against air noise. The two have different spectra, so check a render, not the numbers.
 - One loud band is not a loud sound. The air conditioning passed at 100 Hz and nobody heard it. Judge it A-weighted above 200 Hz.
 - The departure call and the doors of the train model share `src/stations/departureTimes.ts`. Change the times there only.

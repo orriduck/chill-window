@@ -1,4 +1,3 @@
-import { DEPARTURE_CALL_LEAD_SEC } from './departureTimes'
 import {
   APPROACH_TRIGGER_M,
   INITIAL_BOOT_DWELL_SEC,
@@ -32,11 +31,12 @@ registerBrunswickApproach((offsetM, out) => {
   const p = rail.coastPosition(brunswick - offsetM)
   return out.set(p.x, p.y, p.z)
 })
+// `platformSide` is the side of the rider's car that stands at the platform of this line.
 const stops = [
-  { ...portlandStops[0], stopS: SOUTH_S, latDeg: 42.352271, lonDeg: -71.055242 },
-  { ...portlandStops[1], stopS: SOUTH_S - rail.end, latDeg: 43.6533124, lonDeg: -70.2913568 },
-  { ...portlandStops[2], stopS: SOUTH_S - freeport, latDeg: 43.8551113, lonDeg: -70.1021295 },
-  { ...portlandStops[3], stopS: SOUTH_S - brunswick, latDeg: 43.9116329, lonDeg: -69.9653832 },
+  { ...portlandStops[0], stopS: SOUTH_S, latDeg: 42.352271, lonDeg: -71.055242, platformSide: 1 as const },
+  { ...portlandStops[1], stopS: SOUTH_S - rail.end, latDeg: 43.6533124, lonDeg: -70.2913568, platformSide: 1 as const },
+  { ...portlandStops[2], stopS: SOUTH_S - freeport, latDeg: 43.8551113, lonDeg: -70.1021295, platformSide: -1 as const },
+  { ...portlandStops[3], stopS: SOUTH_S - brunswick, latDeg: 43.9116329, lonDeg: -69.9653832, platformSide: 1 as const },
 ].map((s, i) => ({
   ...getStationDescriptor(SOUTH + i),
   ...s,
@@ -288,6 +288,7 @@ export class PortlandMotion extends Regular {
       snap.phase = 'cruising'
     // The stop at Allston is no station of the ride: for the passenger the train only stands.
     if (this.turning || this.stage === 'coastTurn') snap.phase = 'cruising'
+    else snap.doorsOpen = this.atOpenDoors()
     snap.distanceToNextStationM = snap.phase === 'dwelling' ? 0
       : this.onCoast ? this.coastRemaining : this.back ? this.portlandRoute.journeyDistance : 2 * rail.stop - rail.end - this.portlandRoute.journeyDistance
     return snap
@@ -358,10 +359,7 @@ export class PortlandMotion extends Regular {
       }
       if (this.stage === 'end' || this.stage === 'freeport' || this.stage === 'ptcBack' || this.stage === 'freBack' || this.stage === 'brunswick') {
         this.dwellElapsedSec += dt
-        const before = this.dwellRemainingSec
-        this.dwellRemainingSec = this.countDown(dt)
-        if (before > DEPARTURE_CALL_LEAD_SEC && this.dwellRemainingSec <= DEPARTURE_CALL_LEAD_SEC)
-          events.departureChimeFor = this.getNextStation()
+        this.countDeparture(dt, events)
         if (!this.dwellRemainingSec) Object.assign(events, this.departNow())
         continue
       }
@@ -453,7 +451,7 @@ export class PortlandMotion extends Regular {
       this.accelerationMs2 = (this.speedMs - v) / dt
       if (this.accelerationMs2 < -brake - 0.00005) throw Error('Brake limit')
       this.effectiveTargetKmh = limit * 3.6
-      this.tractionEffort = this.accelerationMs2 > 0 ? 0.42 : 0
+      this.tractionEffort = this.accelerationMs2 > 0 ? 0.42 : Math.max(-1, Math.min(0, (this.accelerationMs2 + this.dragDecelMps2) / 1.05))
       if (this.speedMs === envelope) this.phase = 'braking'
       else if (this.phase !== 'departing' || this.speedMs >= limit) this.phase = 'cruising'
       const run = (v + this.speedMs) * dt / 2

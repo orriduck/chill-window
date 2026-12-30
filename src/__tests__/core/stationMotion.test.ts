@@ -64,11 +64,11 @@ describe('StationMotion live stop-start choreography', () => {
   it('completes full cruising -> approaching -> braking -> dwelling -> departing -> cruising cycle with exact stop alignment', () => {
     const sargansStopS = getStationStopS(2)
     const motion = new StationMotion(sargansStopS - 3800, DEFAULT_CRUISE_KMH)
-    motion.dwellDurationSec = 4.0 // accelerated dwell for unit test
+    motion.dwellDurationSec = 8.0 // accelerated dwell for unit test
 
     const seenPhases = new Set<string>([motion.phase])
     let arrivedStationName: string | null = null
-    let departureChimeFired = false
+    let called = false
     let departedStationName: string | null = null
 
     const dt = 1 / 30
@@ -82,8 +82,8 @@ describe('StationMotion live stop-start choreography', () => {
         expect(motion.s).toBe(sargansStopS)
         expect(motion.speedMs).toBe(0)
       }
-      if (ev.departureChimeFor) {
-        departureChimeFired = true
+      if (ev.departureCallFor) {
+        called = true
       }
       if (ev.departedFromStation) {
         departedStationName = ev.departedFromStation.name
@@ -99,7 +99,7 @@ describe('StationMotion live stop-start choreography', () => {
     expect(seenPhases.has('dwelling')).toBe(true)
     expect(seenPhases.has('departing')).toBe(true)
     expect(arrivedStationName).toBe('Sargans')
-    expect(departureChimeFired).toBe(true)
+    expect(called).toBe(true)
     expect(departedStationName).toBe('Sargans')
     expect(motion.getNextStation().name).toBe('Innsbruck Hbf')
   })
@@ -113,7 +113,8 @@ describe('StationMotion live stop-start choreography', () => {
       const at: Record<string, number> = {}
       for (let t = 0; t < 12; t += 0.1) {
         const e = motion.step(0.1)
-        if (e.departureChimeFor) at.call = t
+        if (e.departureCallFor) at.call = t
+        if (e.doorsClosingFor) at.closing = t
         if (!motion.getSnapshot().doorsOpen) at.closed ??= t
         if (e.departedFromStation) at.left = t
         if (at.closed !== undefined && !held) { held = true; break }
@@ -126,6 +127,7 @@ describe('StationMotion live stop-start choreography', () => {
     expect(motion.getSnapshot().doorsOpen).toBe(true)
     motion.toggleHold()
     const again = run()
+    expect(again.closing).toBe(again.closed)
     expect(again.closed - again.call).toBeGreaterThan(3)
     expect(again.left).toBeGreaterThan(again.closed)
   })
