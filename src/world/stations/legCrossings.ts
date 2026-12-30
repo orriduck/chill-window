@@ -52,7 +52,7 @@ const KERB_M = 0.28
 const RAIL_TOP_M = 1.1
 const PIER_PITCH_M = 21
 /** Columns under a motorway: half their side, and from the edge of the deck to their middle. */
-const COLUMN_HALF_M = 0.65
+const COLUMN_HALF_M = 0.8
 const COLUMN_IN_M = 1.9
 /** Below this sine of the angle to the line a pier does not get longer. */
 const MIN_SINE = 0.35
@@ -78,6 +78,123 @@ function block(acc: Acc, ring: readonly { x: number; z: number }[], y0: number, 
   })
   quad(acc, ring.map((p) => [p.x, y1, p.z]), [0, 1, 0], colour, code)
   if (open) quad(acc, ring.map((p) => [p.x, y0, p.z]), [0, -1, 0], SOFFIT, SURF_PLAIN)
+}
+
+/** Offsets a convex 2D polygon outward by `grow` metres (simple centroid-normal expansion suited to piers/caps). */
+function growRing(ring: readonly { x: number; z: number }[], grow: number): { x: number; z: number }[] {
+  if (grow <= 0 || ring.length < 3) return ring.map((p) => ({ x: p.x, z: p.z }))
+  const cx = ring.reduce((a, p) => a + p.x, 0) / ring.length
+  const cz = ring.reduce((a, p) => a + p.z, 0) / ring.length
+  // Mitered outward offset along each edge normal keeps skewed rectangular piers crisp and parallel.
+  const normals = ring.map((a, i) => {
+    const b = ring[(i + 1) % ring.length]
+    const len = Math.hypot(b.x - a.x, b.z - a.z) || 1
+    let nx = (b.z - a.z) / len, nz = -(b.x - a.x) / len
+    if (nx * ((a.x + b.x) / 2 - cx) + nz * ((a.z + b.z) / 2 - cz) < 0) { nx = -nx; nz = -nz }
+    return { x: nx, z: nz }
+  })
+  return ring.map((p, i) => {
+    const n0 = normals[(i + ring.length - 1) % ring.length]
+    const n1 = normals[i]
+    const bx = n0.x + n1.x, bz = n0.z + n1.z
+    const denom = Math.max(0.35, n0.x * bx + n0.z * bz)
+    return { x: p.x + (bx / denom) * grow, z: p.z + (bz / denom) * grow }
+  })
+}
+
+/** Chamfers the 4 corners of a rectangular/skewed quad ring to produce an 8-sided concrete pier cross-section. */
+function chamferRing(ring: readonly { x: number; z: number }[], cutRatio = 0.22): { x: number; z: number }[] {
+  if (ring.length !== 4) return ring.map((p) => ({ x: p.x, z: p.z }))
+  const out: { x: number; z: number }[] = []
+  for (let i = 0; i < 4; i++) {
+    const prev = ring[(i + 3) % 4]
+    const cur = ring[i]
+    const next = ring[(i + 1) % 4]
+    const lPrev = Math.hypot(prev.x - cur.x, prev.z - cur.z)
+    const lNext = Math.hypot(next.x - cur.x, next.z - cur.z)
+    const cut = Math.min(lPrev, lNext) * cutRatio
+    const dPrev = lPrev > 1e-4 ? cut / lPrev : 0
+    const dNext = lNext > 1e-4 ? cut / lNext : 0
+    out.push({ x: cur.x + (prev.x - cur.x) * dPrev, z: cur.z + (prev.z - cur.z) * dPrev })
+    out.push({ x: cur.x + (next.x - cur.x) * dNext, z: cur.z + (next.z - cur.z) * dNext })
+  }
+  return out
+}
+
+/** Emits a solid proportioned concrete/masonry pier with stepped footing collar and overhanging pier cap.
+ * Wide, tall road overbridge piers automatically become multi-column octagonal concrete bents with a heavy
+ * continuous bent cap beam so sunlight rolls cleanly across columns instead of flat drywall walls. */
+export function emitSolidPier(
+  acc: Acc,
+  ring: readonly { x: number; z: number }[],
+  y0: number,
+  y1: number,
+  colour: Vec3,
+  code: number,
+  capColour: Vec3 = CAP,
+  opts?: { footGrow?: number; footH?: number; capGrow?: number; capH?: number; allowBent?: boolean; groundY?: number }
+): void {
+  const h = y1 - y0
+  if (h < 0.25) return
+  const footGrow = opts?.footGrow ?? 0.3
+  const capGrow = opts?.capGrow ?? 0.26
+  const baseFootH = opts?.footH ?? 1.65
+  // Ensure the stepped plinth collar rises ~0.35–0.45 m cleanly above grade even when deeply embedded on slopes.
+  const footTopTarget = opts?.groundY !== undefined ? Math.max(y0 + baseFootH, opts.groundY + 0.38) : y0 + baseFootH
+  const footH = Math.min(footTopTarget - y0, h * 0.34)
+  const capH = opts?.capH !== undefined ? Math.min(opts.capH, h * 0.28) : Math.min(0.72, h * 0.25)
+  const hasFooting = footGrow > 0.02 && footH >= 0.35
+  const hasCap = capGrow > 0.02 && capH >= 0.28
+  const shaftY0 = hasFooting ? y0 + footH - 0.05 : y0
+  const shaftY1 = hasCap ? y1 - capH + 0.05 : y1
+
+  if (opts?.allowBent && ring.length === 4 && h >= 4.2) {
+    const e0 = Math.hypot(ring[1].x - ring[0].x, ring[1].z - ring[0].z)
+    const e1 = Math.hypot(ring[2].x - ring[1].x, ring[2].z - ring[1].z)
+    const longEdge0 = e0 >= e1
+    const longLen = Math.max(e0, e1)
+    const shortLen = Math.min(e0, e1)
+    if (longLen >= 6.0 && shortLen >= 1.2) {
+      const cols = longLen >= 11.2 ? 3 : 2
+      const a0 = longEdge0 ? ring[0] : ring[1]
+      const a1 = longEdge0 ? ring[1] : ring[2]
+      const b0 = longEdge0 ? ring[3] : ring[0]
+      const lx = (a1.x - a0.x) / longLen, lz = (a1.z - a0.z) / longLen
+      const sx = (b0.x - a0.x) / shortLen, sz = (b0.z - a0.z) / shortLen
+      const colHalfLong = Math.min(0.88, Math.max(0.68, shortLen * 0.48))
+      const colHalfShort = shortLen * 0.5
+      const endInset = colHalfLong + 0.55
+      const usable = Math.max(0.1, longLen - endInset * 2)
+      // Continuous overhanging hammerhead bent cap beam directly under deck soffit.
+      const bentCapH = Math.min(Math.max(capH, 0.78), h * 0.24)
+      block(acc, growRing(ring, capGrow), y1 - bentCapH, y1, capColour, code, true)
+      const colShaftTop = y1 - bentCapH + 0.06
+      for (let k = 0; k < cols; k++) {
+        const along = endInset + (usable * k) / (cols - 1)
+        const cx = a0.x + lx * along + sx * colHalfShort
+        const cz = a0.z + lz * along + sz * colHalfShort
+        const colRing = [
+          { x: cx - lx * colHalfLong - sx * colHalfShort, z: cz - lz * colHalfLong - sz * colHalfShort },
+          { x: cx + lx * colHalfLong - sx * colHalfShort, z: cz + lz * colHalfLong - sz * colHalfShort },
+          { x: cx + lx * colHalfLong + sx * colHalfShort, z: cz + lz * colHalfLong + sz * colHalfShort },
+          { x: cx - lx * colHalfLong + sx * colHalfShort, z: cz - lz * colHalfLong + sz * colHalfShort }
+        ]
+        if (hasFooting) {
+          block(acc, growRing(colRing, footGrow), y0, y0 + footH, colour, code)
+        }
+        block(acc, chamferRing(colRing, 0.26), shaftY0, colShaftTop, colour, code)
+      }
+      return
+    }
+  }
+
+  if (hasFooting) {
+    block(acc, growRing(ring, footGrow), y0, y0 + footH, colour, code)
+  }
+  block(acc, chamferRing(ring, 0.2), shaftY0, shaftY1, colour, code)
+  if (hasCap) {
+    block(acc, growRing(ring, capGrow), y1 - capH, y1, capColour, code, true)
+  }
 }
 
 /** Box around a point on a street: half sizes along it and across it. */
@@ -988,8 +1105,19 @@ function buildDeck(acc: Acc, c: ProfiledCrossing, all: readonly Sample[], list: 
     const s = sampleAt(line, rr), pair = columns(s)
     if (pair.some(({ lat, ring, foot }) => inside(lat) || !Number.isFinite(foot) || top(s) - depth - foot < 1.5 || (c.columnBent && ring.some((p) => hitsLowerOverDeck(c, list, p.x, top(s), p.z, at, 2.0))) || (at.clearForPier && !ring.every((p) => at.clearForPier!(p.x + at.anchor.x, p.z + at.anchor.z, top(s) + at.anchor.y))))) continue
     const soffit = top(s) - depth
-    for (const { ring, foot } of pair) block(acc, ring, foot - 1, soffit + (c.columnBent ? -0.6 : 0.3), CONCRETE, EDGE_CONCRETE_CODE)
-    if (c.columnBent) boxOn(acc, s, 0.85, wide - 0.55, shift, soffit - 0.7, soffit + 0.15, CAP, EDGE_CONCRETE_CODE, true)
+    for (const { ring, foot } of pair) {
+      emitSolidPier(
+        acc,
+        ring,
+        foot - 1.2,
+        soffit + (c.columnBent ? -0.68 : 0.25),
+        CONCRETE,
+        EDGE_CONCRETE_CODE,
+        CAP,
+        { footGrow: 0.3, footH: 1.35, capGrow: c.columnBent ? 0.14 : 0.26, capH: c.columnBent ? 0 : 0.58 }
+      )
+    }
+    if (c.columnBent) boxOn(acc, s, 1.05, wide - 0.45, shift, soffit - 0.85, soffit + 0.15, CAP, EDGE_CONCRETE_CODE, true)
     if (c.upperDeckRiseM) {
       // Carry the upper roadway on the two kerbs, leaving both lower lanes clear.
       const bearing = soffit + c.upperDeckRiseM
@@ -1006,7 +1134,7 @@ function buildDeck(acc: Acc, c: ProfiledCrossing, all: readonly Sample[], list: 
       if (rr < r0 + 2 || rr > r1 - 2) continue
       const s = sampleAt(line, rr)
       if (inside(s.lat)) continue
-      const { ring, foot } = wall(s, isPath ? 0.25 : 0.4, isPath ? 0.5 : 0.72)
+      const { ring, foot } = wall(s, isPath ? 0.55 : 0.85, isPath ? 0.56 : 0.76)
       if (!Number.isFinite(foot) || top(s) - depth - foot < 1.5) continue
       if (c.columnBent && ring.some((pt) => hitsLowerOverDeck(c, list, pt.x, top(s), pt.z, at, 2.0))) continue
       if (at.clearForPier) {
@@ -1019,7 +1147,16 @@ function buildDeck(acc: Acc, c: ProfiledCrossing, all: readonly Sample[], list: 
       break
     }
     if (!chosen) continue
-    block(acc, chosen.ring, chosen.foot - 1, top(chosen.s) - depth + 0.3, CONCRETE, EDGE_CONCRETE_CODE)
+    emitSolidPier(
+      acc,
+      chosen.ring,
+      chosen.foot - 1.5,
+      top(chosen.s) - depth + 0.22,
+      CONCRETE,
+      EDGE_CONCRETE_CODE,
+      CAP,
+      { footGrow: 0.32, footH: 1.9, capGrow: 0.26, capH: isPath ? 0.48 : 0.78, allowBent: !isPath, groundY: chosen.foot }
+    )
   }
   if (c.cls <= 1) for (const [end, s] of [all[0], all[all.length - 1]].entries()) {
     const x = s.x + at.anchor.x, z = s.z + at.anchor.z, y = top(s) + at.anchor.y
@@ -1043,11 +1180,11 @@ function buildDeck(acc: Acc, c: ProfiledCrossing, all: readonly Sample[], list: 
       if (waterEnd[end]) continue
       if (s.lat > -ABUTMENT_CLEAR_M && s.lat < t2 + ABUTMENT_CLEAR_M) continue
       if (!endsOverBed(c, s)) {
-        boxOn(acc, s, 0.5, c.continuousDeck ? c.halfM - 0.15 : wide - 0.02, c.continuousDeck ? 0 : shift, Math.min(lowest(s), top(s) - 2) - 1.5, top(s) - 0.35, abutCol, abutCode)
+        boxOn(acc, s, 0.95, c.continuousDeck ? c.halfM - 0.15 : wide - 0.02, c.continuousDeck ? 0 : shift, Math.min(lowest(s), top(s) - 2) - 1.5, top(s) - 0.35, abutCol, abutCode)
         continue
       }
-      const { ring, foot } = wall(s, 0.4, 0.72)
-      block(acc, ring, Math.min(foot, top(s) - 2) - 1.5, top(s) - 0.35, abutCol, abutCode)
+      const { ring, foot } = wall(s, 0.85, 0.76)
+      emitSolidPier(acc, ring, Math.min(foot, top(s) - 2) - 1.5, top(s) - 0.35, abutCol, abutCode, abutCol === GRANITE ? GRANITE : CAP, { footGrow: 0.28, capGrow: 0.18, capH: 0.5 })
       continue
     }
     if (c.piers) spiralStairs(acc, s, end ? 1 : -1, c.halfM, top(s), ground)
@@ -1231,11 +1368,21 @@ function buildLineBridge(acc: Acc, c: Crossing, beside: readonly Crossing[], nea
     const count = Math.ceil((b - a) / PIER_PITCH_M) - 1
     for (let k = 1; k <= count; k++) {
       let off = a + ((b - a) * k) / (count + 1)
-      for (const s of streets) if (Math.abs(off - s.at) < s.half) off = off < s.at ? s.at - s.half : s.at + s.half
-      if (off < a + 3 || off > b - 3 || streets.some((s) => Math.abs(off - s.at) < s.half - 0.1)) continue
-      const ring = [place(left + 0.8, off - 0.5), place(right - 0.8, off - 0.5), place(right - 0.8, off + 0.5), place(left + 0.8, off + 0.5)]
-      const seat = Math.min(...ring.map((v) => v.y)) - DECK_BED_M - 0.34
-      block(acc, ring, Math.min(baseFoot, seat - 2), seat, CONCRETE, EDGE_CONCRETE_CODE)
+      const pierHalf = 0.85
+      for (const s of streets) if (Math.abs(off - s.at) < s.half + 0.35) off = off < s.at ? s.at - s.half - 0.35 : s.at + s.half + 0.35
+      if (off < a + 3 || off > b - 3 || streets.some((s) => Math.abs(off - s.at) < s.half + 0.25)) continue
+      const ring = [place(left + 0.75, off - pierHalf), place(right - 0.75, off - pierHalf), place(right - 0.75, off + pierHalf), place(left + 0.75, off + pierHalf)]
+      const seat = Math.min(...ring.map((v) => v.y)) - DECK_BED_M - 0.28
+      emitSolidPier(
+        acc,
+        ring,
+        Math.min(baseFoot, seat - 2),
+        seat,
+        CONCRETE,
+        EDGE_CONCRETE_CODE,
+        capCol,
+        { footGrow: 0.34, footH: 1.3, capGrow: 0.26, capH: 0.7 }
+      )
     }
   }
 }

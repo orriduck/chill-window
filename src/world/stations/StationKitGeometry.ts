@@ -1860,16 +1860,43 @@ const RAMP_RAIL_MIN_M = 0.8
 const SERVICE_ROAD_CLS = 9
 /** Past the fold, where the measured ground beside the line starts. */
 const CUTTING_WALL_COLOUR = 0x85827b
-const BRIDGE_PIER_HALF_M = 0.38
+const BRIDGE_PIER_HALF_M = 0.62
 const BRIDGE_CONCRETE_COLOUR = 0xa8a49c
 const BRIDGE_SOFFIT_COLOUR = 0x676561
 const PORTAL_HEADWALL_COLOUR = 0x8d8982
 const RAIL_BORE_COLOUR = 0x3b3a37
 const PORTAL_MOUTH_COLOUR = 0x141517
 
-/** Emits a lean 4-sided rectangular concrete pier from `y0` up to `y1` with zeroed `_SPAN` (SURF_PLAIN). */
-function emitBridgePier(acc: Acc, cx: number, cz: number, ux: number, uz: number, half: number, y0: number, y1: number, col: [number, number, number]): void {
-  if (y1 - y0 < 0.4) return
+/** Emits a chamfered octagonal concrete prism from `y0` to `y1` with outward normals. */
+function emitOctagonalShaft(acc: Acc, cx: number, cz: number, ux: number, uz: number, half: number, y0: number, y1: number, col: [number, number, number]): void {
+  if (y1 - y0 < 0.08) return
+  const vx = -uz, vz = ux
+  const c = half * 0.42
+  const pts: [number, number][] = [
+    [-half, -c], [-c, -half], [c, -half], [half, -c],
+    [half, c], [c, half], [-c, half], [-half, c]
+  ]
+  const xs = pts.map(([u, v]) => cx + ux * u + vx * v)
+  const zs = pts.map(([u, v]) => cz + uz * u + vz * v)
+  const ccw = signedArea(xs, zs) > 0
+  const s = ccw ? 1 : -1
+  for (let i = 0; i < 8; i++) {
+    const j = (i + 1) & 7
+    const ex = xs[j] - xs[i], ez = zs[j] - zs[i]
+    const len = Math.hypot(ex, ez) || 1
+    const nx = (s * ez) / len, nz = (-s * ex) / len
+    const a = pushSkirtVert(acc, xs[i], y0, zs[i], nx, 0, nz, col)
+    const b = pushSkirtVert(acc, xs[j], y0, zs[j], nx, 0, nz, col)
+    const t1 = pushSkirtVert(acc, xs[j], y1, zs[j], nx, 0, nz, col)
+    const t0 = pushSkirtVert(acc, xs[i], y1, zs[i], nx, 0, nz, col)
+    if (ccw) acc.idx.push(a, t1, b, a, t0, t1)
+    else acc.idx.push(a, b, t1, a, t1, t0)
+  }
+}
+
+/** Emits a solid 4-sided rectangular concrete collar/cap with optional top and underside faces. */
+function emitPierBox(acc: Acc, cx: number, cz: number, ux: number, uz: number, half: number, y0: number, y1: number, col: [number, number, number], topCap: boolean, botCap: boolean): void {
+  if (y1 - y0 < 0.08) return
   const vx = -uz, vz = ux
   const xs = [cx - ux * half - vx * half, cx + ux * half - vx * half, cx + ux * half + vx * half, cx - ux * half + vx * half]
   const zs = [cz - uz * half - vz * half, cz + uz * half - vz * half, cz + uz * half + vz * half, cz - uz * half + vz * half]
@@ -1887,6 +1914,31 @@ function emitBridgePier(acc: Acc, cx: number, cz: number, ux: number, uz: number
     if (ccw) acc.idx.push(a, t1, b, a, t0, t1)
     else acc.idx.push(a, b, t1, a, t1, t0)
   }
+  if (topCap) {
+    const vt = [0, 1, 2, 3].map((k) => pushSkirtVert(acc, xs[k], y1, zs[k], 0, 1, 0, col))
+    upTri(acc, vt[0], vt[1], vt[2])
+    upTri(acc, vt[0], vt[2], vt[3])
+  }
+  if (botCap) {
+    const vb = [0, 1, 2, 3].map((k) => pushSkirtVert(acc, xs[k], y0, zs[k], 0, -1, 0, col))
+    orientTri(acc, vb[0], vb[2], vb[1], [0, -1, 0])
+    orientTri(acc, vb[0], vb[3], vb[2], [0, -1, 0])
+  }
+}
+
+/** Emits a solid chamfered concrete pier with stepped footing collar and overhanging pier cap. */
+function emitBridgePier(acc: Acc, cx: number, cz: number, ux: number, uz: number, half: number, y0: number, y1: number, col: [number, number, number]): void {
+  const h = y1 - y0
+  if (h < 0.4) return
+  const footH = Math.min(1.05, h * 0.28)
+  const capH = Math.min(0.56, h * 0.24)
+  const hasFooting = footH >= 0.35 && h >= 1.6
+  const hasCap = capH >= 0.28 && h >= 1.2
+  const shaftY0 = hasFooting ? y0 + footH - 0.04 : y0
+  const shaftY1 = hasCap ? y1 - capH + 0.04 : y1
+  if (hasFooting) emitPierBox(acc, cx, cz, ux, uz, half + 0.22, y0, y0 + footH, col, true, false)
+  emitOctagonalShaft(acc, cx, cz, ux, uz, half, shaftY0, shaftY1, col)
+  if (hasCap) emitPierBox(acc, cx, cz, ux, uz, half + 0.16, y1 - capH, y1, col, true, true)
 }
 
 /** Strips of constant width along OSM polylines, lifted above the ground; cut on the game's ballast (unless `noBallastCut`) and beyond `maxDistM`. */
@@ -3864,7 +3916,14 @@ export function buildLineBridges(placer: KitPlacer, acc: Acc, openings: readonly
     const piers = Math.floor((b - a) / LINE_PIER_PITCH_M)
     for (let k = 1; k <= piers && b - a > LINE_PIER_PITCH_M * 1.5; k++) {
       const c = at(a + ((b - a) * k) / (piers + 1), mid)
-      box(acc, c.x, c.z, c.dx, c.dz, 0.5, half - 1.2, c.y + depth - 0.6, c.y + LINE_DECK_TOP_M - LINE_DECK_DEPTH_M + 0.02, concrete, EDGE_CONCRETE_CODE)
+      const yFoot = c.y + depth - 0.6
+      const yTop = c.y + LINE_DECK_TOP_M - LINE_DECK_DEPTH_M + 0.02
+      const h = yTop - yFoot
+      const footH = Math.min(1.2, h * 0.28)
+      const capH = Math.min(0.68, h * 0.24)
+      if (footH >= 0.35 && h >= 1.8) box(acc, c.x, c.z, c.dx, c.dz, 1.12, half - 0.85, yFoot, yFoot + footH, concrete, EDGE_CONCRETE_CODE)
+      box(acc, c.x, c.z, c.dx, c.dz, 0.82, half - 1.15, yFoot + (footH >= 0.35 && h >= 1.8 ? footH - 0.04 : 0), yTop - (capH >= 0.28 && h >= 1.4 ? capH - 0.04 : 0), concrete, EDGE_CONCRETE_CODE)
+      if (capH >= 0.28 && h >= 1.4) box(acc, c.x, c.z, c.dx, c.dz, 1.06, half - 0.92, yTop - capH, yTop, concrete, EDGE_CONCRETE_CODE)
     }
   }
 }
