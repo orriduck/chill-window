@@ -60,4 +60,49 @@ describe('one surface for all tracks', () => {
     expect(g.all).toHaveLength(1)
     expect(g.owner.track).toBe(1)
   })
+
+  it('supports all four banked rails without lifting a shared bearer through either track', () => {
+    const cant = 0.07343, paths = [0, 2.65].map(x => straight(x, 0, 80).map(p => [p[0], p[1], p[2], cant] as const))
+    const net = new TrackNetwork(paths.map(p => ({ nodes: trackNodes(p) }))), poses = new SleeperPoses()
+    const seats: number[][][] = [], sink = { quad(part: string, v: readonly (readonly number[])[], normals: readonly (readonly number[])[]) { if (part === 'railSeat' && normals[0][1] > 0.9) seats.push(v.map(p => [...p])) } }
+    for (const _ of net.lay({ sink: () => null, rails: () => sink, sleepers: () => poses })) void _
+    for (const center of [0, 2.65]) for (const rail of [-0.7175, 0.7175]) {
+      const x = center + rail, expectedSeat = rail * cant - 0.11
+      const supporting = []
+      for (let k = 0; k < poses.count; k++) {
+        const i = k * 8, d = poses.data, across = x - d[i], half = d[i + 5] * 1.3
+        if (d[i + 2] < 20 || d[i + 2] > 60 || Math.abs(across) > half - 0.01) continue
+        const top = d[i + 1] + across * d[i + 7]
+        expect(top).toBeLessThanOrEqual(expectedSeat + 0.001)
+        if (Math.abs(top - expectedSeat) < 0.001) supporting.push(d[i + 2])
+      }
+      for (const v of seats) {
+        if (v[0][2] < 20 || v[0][2] > 60 || x < Math.min(...v.map(p => p[0])) || x > Math.max(...v.map(p => p[0]))) continue
+        const top = v[0][1] + (x - v[0][0]) * cant
+        expect(top).toBeLessThanOrEqual(expectedSeat + 0.001)
+        if (Math.abs(top - expectedSeat) < 0.001) supporting.push(v[0][2])
+      }
+      expect(supporting.length).toBeGreaterThan(50)
+    }
+  })
+
+  it('keeps a converging switch bearer below the rail seats without extrapolating a steep tilt from the centres',()=>{
+    const paths=[straight(0,0,80),straight(.04,0,80,.08)]
+    const net=new TrackNetwork(paths.map(p=>({nodes:trackNodes(p)}))),poses=new SleeperPoses(),seats:number[][][]=[]
+    const sink={quad(part:string,v:readonly(readonly number[])[],normals:readonly(readonly number[])[]){if(part==='railSeat'&&normals[0][1]>.9) seats.push(v.map(p=>[...p]))}}
+    for(const _ of net.lay({sink:()=>null,rails:()=>sink,sleepers:()=>poses})) void _
+    expect(poses.count).toBeGreaterThan(80)
+    for(let i=0;i<poses.count;i++) {
+      const p=poses.data.slice(i*8,i*8+8),half=p[5]*1.3
+      expect(Math.abs(2*half*p[7])).toBeLessThan(.1)
+    }
+    for(const v of seats) expect(Math.max(...v.map(p=>p[1]))).toBeLessThanOrEqual(Math.max(...net.tracks.flatMap(t=>t.nodes.map(n=>n.y)))-.109)
+    for(const [index,center] of [[0,0],[1,.04]]) for(const offset of [-.7175,.7175]) {
+      const railTop=net.tracks[index].nodes[4].y
+      const x=center+offset,expected=railTop-.11
+      const supported=seats.some(v=>x>=Math.min(...v.map(p=>p[0]))&&x<=Math.max(...v.map(p=>p[0]))&&Math.abs(v[0][1]-expected)<.001)
+      const onBearer=Array.from({length:poses.count},(_,k)=>poses.data.slice(k*8,k*8+8)).some(p=>Math.abs(x-p[0])<=p[5]*1.3&&Math.abs(p[1]+(x-p[0])*p[7]-expected)<.001)
+      expect(supported||onBearer).toBe(true)
+    }
+  })
 })

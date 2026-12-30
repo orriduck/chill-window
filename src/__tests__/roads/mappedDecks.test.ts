@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { buildRingB, buildRoads, kitWater, newAcc, ringContains, type Acc, type KitExclusion, type KitPlacer, type StationKitData } from '../../world/stations/StationKitGeometry'
+import { layOnDecks, mappedDecks } from '../../world/stations/mappedDecks'
 // @ts-expect-error Offline ESM bake step
 import { loadStationRoadGraph } from '../../../tools/station-packs/bakeGlb.mjs'
 
@@ -9,6 +10,16 @@ const placer: KitPlacer = { fx: 0, fz: -1, lx: -1, lz: 0, track: () => [0, 5_000
 const ex: KitExclusion = { trackMinLeft: 0, trackMaxLeft: 0, trackEndAlong: Infinity, boxes: [], rails: [], ballast: [] }
 const drain = (it: Generator<void>) => { while (!it.next().done) { /* run to the end */ } }
 const kitOf = (id: string): StationKitData => JSON.parse(readFileSync(`public/stations/${id}.json`, 'utf8'))
+
+it('keeps a surveyed bridge approach at its original chainage after a mapped slab splits the road', () => {
+  const kit = { ...kitOf('quebec-city'), decks: [[200, -60, 600, -60, 600, 60, 200, 60]] }
+  const road = { pts: [[0, 0], [100, 0]] as [number, number][], bands: [{ half: 4 }], isBridge: true, heightAt: (s: number) => 10 + 0.04 * s }
+  const decks = mappedDecks(kit, placer, [road]), parts = layOnDecks(decks, [road], placer)
+  const exit = parts.find(p => p.pts[0][0] > 59 && p.pts.at(-1)![0] === 100)!
+  expect(exit).toBeDefined()
+  expect(exit.heightAt!(100 - exit.pts[0][0])).toBeCloseTo(14, 3)
+  expect(exit.heightAt!(0)).toBeCloseTo(decks[0].y(...exit.pts[0]), 3)
+})
 
 /** Heights of all level surfaces over a map point. */
 function surfaces(acc: Acc, a: number, l: number): number[] {

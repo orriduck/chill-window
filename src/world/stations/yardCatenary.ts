@@ -266,9 +266,9 @@ function emitRow(acc: Acc, row: { x: number; z: number; lx: number; lz: number }
     if (h.l - prev < 1.2 || group.some((o) => Math.abs(o.l - h.l) < MAST_TRACK_M / 2 && o.y > h.y + OTHER_LEG_M / 2)) continue
     prev = h.l
     const [tx, tz] = at(h.l + 0.75)
-    box(acc, tx, tz, lx, lz, 0.035, 0.035, h.y + CONTACT_M + 0.18, y + BEAM_LOW_M, STEEL, SURF_PLAIN)
+    box(acc, tx, tz, lx, lz, 0.035, 0.035, y + CONTACT_M + 0.18, y + BEAM_LOW_M, STEEL, SURF_PLAIN)
     const [ax, az] = at(h.l + 0.38)
-    box(acc, ax, az, lx, lz, 0.38, 0.02, h.y + CONTACT_M + 0.2, h.y + CONTACT_M + 0.24, STEEL, SURF_PLAIN)
+    box(acc, ax, az, lx, lz, 0.38, 0.02, y + CONTACT_M + 0.2, y + CONTACT_M + 0.24, STEEL, SURF_PLAIN)
     const [ix, iz] = at(h.l)
     box(acc, ix, iz, lx, lz, 0.06, 0.06, h.y + MESSENGER_M, y + BEAM_LOW_M, INSULATOR, SURF_PLAIN)
   }

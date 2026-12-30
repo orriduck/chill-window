@@ -14,6 +14,7 @@
  * - Ends: every end is a junction, a turnout, a crossing, the kit edge or a real dead end (it gets a buffer stop).
  */
 import { appendAll } from '../../core/stackSafe'
+import { alignKitRailPoint, type KitRailGuide } from './kitRailAlignment'
 
 /** A cross-section of the game line at route distance `s`. A terminus has two branches: arrival 0, departure 1. */
 export interface KitLineRow {
@@ -46,6 +47,9 @@ export interface KitTrackPlacer {
 }
 
 export interface KitTrackExclusion {
+  tracksAt?(along: number): number[]
+  /** Other branches are supplied by the mapped graph, rather than a hub template. */
+  nativeBranches?: readonly number[]
   trackEndAlong: number
   rails: { along0: number; along1: number; left: number }[]
   /** Game ballast. `shared` ballast also carries surveyed tracks: only a copy of a game track is left out there. */
@@ -55,8 +59,9 @@ export interface KitTrackExclusion {
 }
 
 /** Lateral offsets of every game track at route distance `ga` from the stop, turnouts included. */
-export function gameTracksAt(ex: Pick<KitTrackExclusion, 'trackEndAlong' | 'rails' | 'turnouts'>, ga: number): number[] {
+export function gameTracksAt(ex: Pick<KitTrackExclusion, 'trackEndAlong' | 'rails' | 'turnouts' | 'tracksAt'>, ga: number): number[] {
   if (ga >= ex.trackEndAlong) return []
+  if (ex.tracksAt) return ex.tracksAt(ga)
   const tracks = ex.rails.filter((r) => ga >= r.along0 && ga <= r.along1).map((r) => r.left)
   for (const t of ex.turnouts ?? []) if (ga > t.along0 && ga < t.along1) tracks.push(t.left0 + (t.left1 - t.left0) * smootherstep((ga - t.along0) / (t.along1 - t.along0)))
   return tracks
@@ -248,7 +253,7 @@ function nearestOnPolyline(p: [number, number], pts: [number, number][]): { d: n
 }
 
 /** Decode kit rail rows (decimetre [along, left] pairs) and snap way ends onto other ways. */
-function stitch(rows: readonly number[][]): { ways: [number, number][][]; endDegree: number[][]; snapped: number } {
+function stitch(rows: readonly number[][], sourceNodes = false): { ways: [number, number][][]; endDegree: number[][]; snapped: number } {
   const ways = rows.map((r) => {
     const out: [number, number][] = []
     for (let i = 0; i + 1 < r.length; i += 2) out.push([r[i] / 10, r[i + 1] / 10])
@@ -264,6 +269,7 @@ function stitch(rows: readonly number[][]): { ways: [number, number][][]; endDeg
       const i = side === 0 ? 0 : w.length - 1
       const deg = degree.get(key(w[i])) ?? 1
       endDegree[wi][side] = deg
+      if (sourceNodes) continue
       if (deg !== 1) continue
       let best = { d: Infinity, q: w[i] }
       ways.forEach((v, vi) => {
@@ -355,6 +361,7 @@ export function shiftLateral(placer: KitTrackPlacer, x: number, z: number, ga: n
 }
 
 interface Piece {
+  sourceJoins?: [boolean, boolean]
   way: number
   S: Sample[]
   ends: [KitTrackEnd, KitTrackEnd]
@@ -373,7 +380,7 @@ interface Piece {
  * Build the kit's drawn track runs. A generator: it yields every few dozen samples so the kit build stays in its
  * frame budget.
  */
-export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackPlacer, ex: KitTrackExclusion, maxDistM: number, out: KitTrackGraph, mouths: readonly (readonly [number, number])[] = [], decks: readonly (readonly number[])[] = []): Generator<void, void, void> {
+export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackPlacer, ex: KitTrackExclusion, maxDistM: number, out: KitTrackGraph, mouths: readonly (readonly [number, number])[] = [], decks: readonly (readonly number[])[] = [], guide: KitRailGuide = [], mainRows: readonly number[] = [], sourceJoins: readonly (readonly [number, number])[] = []): Generator<void, void, void> {
   const stats: KitTrackGraphStats = {
     ways: rows.length,
     runs: 0,
@@ -390,6 +397,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
   const isMouth = new Set(mouths.map(([way, end]) => `${way},${end}`))
   out.stats = stats
   const deckOf = new Map(decks.map((d) => [d[0], d]))
+  const railXY = (a: number, l: number) => guide.length ? alignKitRailPoint(a, l, guide, placer.line) ?? { x: placer.fx * a + placer.lx * l, z: placer.fz * a + placer.lz * l } : { x: placer.fx * a + placer.lx * l, z: placer.fz * a + placer.lz * l }
   const wayLength = new Map<number, number>()
   const deckGround = new Map<number, [number, number]>()
   /** Height of a bridge row over the ground line between the abutments, and the height of that line. */
@@ -400,7 +408,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
     if (!ground) {
       const sum = [0, 0, 0, 0]
       for (let i = 3; i + 3 < d.length; i += 4) {
-        const y = placer.ground((placer.fx * d[i] + placer.lx * d[i + 1]) / 10, (placer.fz * d[i] + placer.lz * d[i + 1]) / 10).high
+        const p = railXY(d[i] / 10, d[i + 1] / 10), y = placer.ground(p.x, p.z).high
         for (const e of [0, 1]) {
           sum[e] += y * d[i + 2 + e]
           sum[e + 2] += d[i + 2 + e]
@@ -444,27 +452,32 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
   }
   const onBridge = (v: { openM?: number }) => v.openM !== undefined && v.openM < ABUTMENT_M
   const atEdge = (p: Sample) => Math.hypot(p.a, p.l) > maxDistM - EDGE_TOL_M
-  const { ways, endDegree, snapped } = stitch(rows)
+  const { ways, endDegree, snapped } = stitch(rows, guide.length>0)
   stats.snapped = snapped
   let work = 0
 
   // 1. Pieces: maximal runs of drawn samples along each way, with what lies beyond each end.
   let pieces: Piece[] = []
+  const main = new Set(mainRows)
+  const joins = new Set(sourceJoins.map(([way,end])=>`${way},${end}`))
   for (let wi = 0; wi < ways.length; wi++) {
+    // Source identity owns this correspondence. A later curvature transition
+    // must not turn the same VIA running road into a duplicate side track.
+    if (main.has(wi)) continue
     const dense = densify(ways[wi], KIT_TRACK_STEP_M)
     const S: Sample[] = []
     let s = 0
     for (let i = 0; i < dense.length; i++) {
       if (++work % 32 === 0) yield
-      const [a, l] = dense[i]
-      if (i > 0) s += Math.hypot(a - dense[i - 1][0], l - dense[i - 1][1])
-      const x = placer.fx * a + placer.lx * l
-      const z = placer.fz * a + placer.lz * l
+      const [sourceA, sourceL] = dense[i]
+      const { x, z } = railXY(sourceA, sourceL)
+      const a = x * placer.fx + z * placer.fz, l = x * placer.lx + z * placer.lz
+      if (i > 0) s += Math.hypot(x - S[i - 1].x, z - S[i - 1].z)
       const [ga, gl] = placer.track(x, z)
       S.push({ a, l, x, z, ga, gl, s, state: 'draw' })
     }
     wayLength.set(wi, s)
-    for (let i = 0; i < S.length; i++) S[i].state = Math.hypot(S[i].a, S[i].l) > maxDistM ? 'out' : onBallast(S[i].ga, S[i].gl, slopeAt(S, i), alongSlope(S, i)) && (!above(S[i]) || runsAlong(S[i].ga, S[i].gl, alongSlope(S, i))) && !((deckAt(wi, S[i].s)?.rise ?? 0) > SURVEYED_ABOVE_M) ? 'cover' : 'draw'
+    for (let i = 0; i < S.length; i++) S[i].state = Math.hypot(S[i].a, S[i].l) > maxDistM ? 'out' : !guide.length && onBallast(S[i].ga, S[i].gl, slopeAt(S, i), alongSlope(S, i)) && (!above(S[i]) || runsAlong(S[i].ga, S[i].gl, alongSlope(S, i))) && !((deckAt(wi, S[i].s)?.rise ?? 0) > SURVEYED_ABOVE_M) ? 'cover' : 'draw'
     for (let i = 0; i < S.length; ) {
       if (S[i].state !== 'draw') {
         i++
@@ -477,7 +490,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       const endKind = (side: 0 | 1): [KitTrackEnd, Sample | null] => {
         const k = side === 0 ? i0 : i1
         const n = side === 0 ? i0 - 1 : i1 + 1
-        if (n < 0 || n >= S.length) return [atEdge(S[k]) ? 'kit-edge' : endDegree[wi][side] === 1 ? 'dead-end' : 'junction', null]
+        if (n < 0 || n >= S.length) return [joins.has(`${wi},${side}`) ? 'turnout' : atEdge(S[k]) ? 'kit-edge' : endDegree[wi][side] === 1 ? 'dead-end' : 'junction', null]
         if (S[n].state === 'out') return ['kit-edge', null]
         const dir = side === 0 ? -1 : 1
         for (let m = n; m >= 0 && m < S.length; m += dir) {
@@ -489,6 +502,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       const [e0, n0] = endKind(0)
       const [e1, n1] = endKind(1)
       const piece: Piece = { way: wi, S: S.slice(i0, i1 + 1), ends: [e0, e1], next: [n0, n1], link: [null, null] }
+      if(guide.length) piece.sourceJoins=[i0===0&&joins.has(`${wi},0`),i1===S.length-1&&joins.has(`${wi},1`)]
       // Beside a surveyed line the mapped track itself runs on to the switch.
       for (const side of [0, 1] as const) {
         if (piece.ends[side] !== 'turnout' || !piece.next[side]) continue
@@ -515,7 +529,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
     const before = pieces.length
     pieces = pieces.filter((pc) => {
       const open = pc.ends.some((e) => e === 'turnout' || e === 'cut' || e === 'crossing')
-      if (open && (length(pc) < MIN_RUN_M || stubs.has(pc))) {
+      if (!guide.length && open && (length(pc) < MIN_RUN_M || stubs.has(pc))) {
         stats.droppedSlivers++
         return false
       }
@@ -557,7 +571,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
           changed = true
           continue
         }
-        if (pc.ends[side] !== 'dead-end' || pc.S.length < 2 || length(pc) < MIN_RUN_M) continue
+        if (guide.length || pc.ends[side] !== 'dead-end' || pc.S.length < 2 || length(pc) < MIN_RUN_M) continue
         const p = pc.S[side === 0 ? 0 : pc.S.length - 1]
         const q = pc.S[side === 0 ? 1 : pc.S.length - 2]
         const t = nearestTrack(p.ga, p.gl)
@@ -665,6 +679,18 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
       const target = nearestTrack(toward.ga, toward.gl)
       if (target === null) {
         ends[side] = 'cut'
+        continue
+      }
+      if (pc.sourceJoins?.[side]) {
+        const shift=target-endP.gl
+        for(const p of run) {
+          const d=Math.abs(p.s-endP.s)
+          if(d>SNAP_FADE_M*2) continue
+          const gl=p.gl+shift*smootherstep(1-d/(SNAP_FADE_M*2))
+          ;[p.x,p.z]=shiftLateral(placer,p.x,p.z,p.ga,gl)
+          p.ga=placer.track(p.x,p.z)[0];p.gl=gl
+        }
+        stats.maxTurnoutErrM=Math.max(stats.maxTurnoutErrM,Math.abs(placer.track(endP.x,endP.z)[1]-target))
         continue
       }
       if (!pc.next[side] && Math.abs(endP.gl - target) < SWITCH_REACH_M && bendAtSwitch(run, side, target)) {
@@ -810,10 +836,11 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
         for (let k = 1; k < pts.length; k++) pts[k].along = pts[k - 1].along + Math.hypot(pts[k].x - pts[k - 1].x, pts[k].z - pts[k - 1].z)
       }
   yield
-  if (placer.surveyed) {
-    const graded = new Set(pieces.filter((pc) => pc.run!.some((p) => Math.abs(p.gl) < GRADED_BESIDE_M || placer.surveyed!(p.x, p.z))))
+  if (placer.surveyed || ex.tracksAt) {
+    const surveyed = placer.surveyed ?? (() => null)
+    const graded = new Set(pieces.filter((pc) => pc.run!.some((p) => Math.abs(p.gl) < GRADED_BESIDE_M || surveyed(p.x, p.z))))
     const from = new Map([...graded].map((pc) => [pc, pc.run!.map((p) => p.y)]))
-    const overBore = (p: KitTrackPoint) => { const v = placer.surveyed!(p.x, p.z); return Boolean(v?.cover) && Math.abs(v!.left) < OVER_BORE_M && v!.over > SURVEYED_ABOVE_M }
+    const overBore = (p: KitTrackPoint) => { const v = surveyed(p.x, p.z); return Boolean(v?.cover) && Math.abs(v!.left) < OVER_BORE_M && v!.over > SURVEYED_ABOVE_M }
     const bore = new Map([...graded].map((pc) => [pc, pc.run!.map((p) => {
       const land = p.rise ? -Infinity : placer.ground(p.x, p.z).high - BED_OVER_GROUND_M
       const above = overBore(p) ? p.y : -Infinity
@@ -891,7 +918,7 @@ export function* buildKitTrackGraph(rows: readonly number[][], placer: KitTrackP
     // The roof carries the ballast. Down to the ground beside the headwall it would hang in the mouth of the bore.
     for (const [pc] of from) for (const p of pc.run!) if (gameTracks(p.ga).some((t) => Math.abs(p.gl - t) < OVER_BORE_M) && p.y - (placer.railY?.(p.x, p.z, p.ga) ?? Infinity) > SURVEYED_ABOVE_M) p.toe = Math.max(p.toe, DECK_TOE_M)
     for (const [pc] of from) pc.run!.forEach((p, k, pts) => {
-      const t = nearestTrack(p.ga, p.gl), v = placer.surveyed!(p.x, p.z)
+      const t = nearestTrack(p.ga, p.gl), v = surveyed(p.x, p.z)
       if (p.span || p.rise || t === null || !v || Math.abs(p.gl - t) > WALL_REACH_M || p.y - v.railY < WALL_RISE_M) return
       if (v.cover) { p.toe = Math.max(p.toe, DECK_TOE_M); return }
       const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1

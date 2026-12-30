@@ -24,7 +24,7 @@ export const TRACK_SLEEPER_TOP_Y = -0.11
 /** Half width of the ballast at its foot. */
 export const TRACK_FOOT_HALF_M = 2.6
 const FOOT_Y = -0.55
-const RAIL_HEAD_HALF_M = 0.036
+export const RAIL_HEAD_HALF_M = 0.036
 const RAIL_HEIGHT_M = 0.16
 const RAIL_FOOT_HALF_M = 0.075
 const RAIL_FOOT_Y = TRACK_SLEEPER_TOP_Y + 0.025
@@ -37,7 +37,7 @@ type Four<T> = [T, T, T, T]
 export interface TrackNode { x: number; y: number; z: number; px: number; pz: number; along: number; toeY: number; cant?: number }
 /** A rail-top point of a path, with its cant. */
 export type TrackPathPoint = readonly [x: number, y: number, z: number, cant?: number]
-export type TrackPart = 'bed' | 'shoulder' | 'railHead' | 'railFoot' | 'railSide'
+export type TrackPart = 'bed' | 'shoulder' | 'railHead' | 'railFoot' | 'railSide' | 'railSeat'
 /** Takes a face with a normal per corner; `uv` is [across, along] in metres. */
 export interface TrackSink { quad(part: TrackPart, corners: Four<V3>, normals: Four<V3>, uv: Four<[number, number]>): void }
 

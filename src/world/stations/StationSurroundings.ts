@@ -106,9 +106,12 @@ import { secondTrackAt, type LinePoints } from '../secondTrack'
 import { TERMINUS_JUNCTION_M, TERMINUS_STUB_M, reversalFoldAlong, terminusEndAlong } from '../terminus'
 import { levelAt } from './levelGround'
 import { coverRoof, hasTrackside, openingAway, tracksideHeight, type Trackside } from './trackside'
-import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitBuiltUpFor, setStationKitGrass, setStationKitPanoramaFor, setStationKitTracksFor, setStationKitTreesFor, setStationKitWater, setBesideTracks, setSimpleStation, setYardGantries, stationKitCorridor, stationKitCorridorCover, stationKitHero, stationKitInActiveRange, stationKitLandmarks, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange, type StationKitStop } from './stationKits'
+import { STATION_KIT_CITY_TILE_COVER, STATION_KIT_LOAD_M, STATION_KIT_RELEASE_M, alongFromStop, builtUpTileKey, decodeLandCover, hasHeroStation, isStationKitCurtainActive, kitDrawsStationHouse, prepareStationKitPrereqs, setStationKitTerrainSourceWater, setStationKitTerrain, setStationKitBuiltUpFor, setStationKitGrass, setStationKitPanoramaFor, setStationKitTracksFor, setStationKitTreesFor, setStationKitWater, setBesideTracks, setSimpleStation, setYardGantries, stationKitCorridor, stationKitCorridorCover, stationKitHero, stationKitInActiveRange, stationKitLandmarks, stationKitScene, stationKitTerrain, stationKitText, stationKitsInRange, type StationKitStop } from './stationKits'
 import { kitFootprints } from './houseFootprints'
 import { unpackKitRows } from './kitRows'
+import { prepareStationSource } from './prepareStationSource'
+import { stationSourceMapping } from './kitSourceMapping'
+import { setStationTerrainSourceMapping } from './kitSourceCoordinates'
 import { yardGrassOf } from './yardGrass'
 
 type Node = any
@@ -280,7 +283,7 @@ export interface StationLayoutExport {
 }
 
 /** Track-local exclusion for one station: the main line plus the StationBuilder yard, platforms and house. */
-export function stationExclusion(stationId: string, stopS: number): KitExclusion {
+export function stationExclusion(stationId: string, stopS: number, spline?: LinePoints): KitExclusion {
   const st = GLOBAL_STATIONS[getStationIndexById(stationId) - 1]
   const yard = computeStationYardLayout(st.stationTier, getStationPlatformSideAtS(stopS) as 1 | -1)
   const house = kitDrawsStationHouse(stationId) ? [yard.yardMinX, yard.yardMaxX] : [yard.houseLocalX - 12, yard.houseLocalX + 12]
@@ -288,6 +291,21 @@ export function stationExclusion(stationId: string, stopS: number): KitExclusion
   const left1 = Math.max(yard.yardMaxX, house[1]) + YARD_MARGIN_M
   const end = terminusEndAlong(stopS)
   const foldAlong = reversalFoldAlong(stopS)
+  if (stationId === 'quebec-city') {
+    // The four platform roads and freight line belong to the source kit. The
+    // generic six-track hub's negative-side pad covered Joseph-Samson's cut.
+    return {
+      trackMinLeft: TRACK_MIN_LEFT, trackMaxLeft: TRACK_MAX_LEFT, trackEndAlong: end,
+      boxes: [
+        { along0: 80, along1: 163, left0: -58, left1: 34 },
+        { along0: 30, along1: 80, left0: -14, left1: 7 },
+        { along0: -186, along1: 30, left0: -7.08, left1: -1.68 }
+      ],
+      rails: [{ along0: -Infinity, along1: end, left: 0 }],
+      ballast: [{ along0: -Infinity, along1: end, left0: -4.5, left1: 4.5, shared: true }],
+      nativeBranches: [0], tracksAt: () => [0]
+    }
+  }
   const yardLayout = stationId === 'chicago-union'
     ? { ...yard, extraTrackLocalXs: [], parkedTrainTrackLocalX: null }
     : yard
@@ -338,10 +356,10 @@ const PATH_COARSE_STRIDE = 8
  * kit reach (inbound, and for a terminus the departure line past the throat) whatever the train's position,
  * unlike the terrain cache, which only covers a window around the train.
  */
-export function kitGamePath(spline: StationSplineLike, stopS: number, anchor: THREE.Vector3, departureM = PATH_REACH_M): (x: number, z: number) => { s: number; left: number; otherS?: number } {
+export function kitGamePath(spline: StationSplineLike, stopS: number, anchor: THREE.Vector3, departureM = PATH_REACH_M, branches: 'both' | 'inbound' = 'both'): (x: number, z: number) => { s: number; left: number; distance:number; otherS?: number } {
   const foldAlong = reversalFoldAlong(stopS)
   const ranges: [number, number][] = Number.isFinite(foldAlong)
-    ? [[stopS - PATH_REACH_M, stopS + foldAlong], [stopS + foldAlong + TERMINUS_STUB_M, stopS + foldAlong + TERMINUS_STUB_M + departureM]]
+    ? [[stopS - PATH_REACH_M, stopS + foldAlong], ...(branches === 'both' ? [[stopS + foldAlong + TERMINUS_STUB_M, stopS + foldAlong + TERMINUS_STUB_M + departureM] as [number, number]] : [])]
     : [[stopS - PATH_REACH_M, stopS + PATH_REACH_M]]
   const xs: number[] = [], zs: number[] = [], ss: number[] = [], brk: boolean[] = []
   for (const [s0, s1] of ranges) {
@@ -423,7 +441,7 @@ export function kitGamePath(spline: StationSplineLike, stopS: number, anchor: TH
         : bestRun === 2
           ? (best1 <= maxAltD2 ? bs1 : undefined)
           : undefined
-    return otherS !== undefined ? { s: bs, left: bl, otherS } : { s: bs, left: bl }
+    return otherS !== undefined ? { s: bs, left: bl, distance:Math.sqrt(best), otherS } : { s: bs, left: bl, distance:Math.sqrt(best) }
   }
 }
 
@@ -465,10 +483,16 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
   const fl = Math.hypot(smp.tangent.x, smp.tangent.z) || 1
   const foldAlong = reversalFoldAlong(stopS)
   const surveyS = Number.isFinite(foldAlong) ? stopS + foldAlong : stopS
-  const terrain = stationKitTerrain(stationKitsInRange(stopS, 1)[0]?.id ?? '')
+  const stationId = stationKitsInRange(stopS, 1)[0]?.id ?? ''
+  const terrain = stationKitTerrain(stationId), sourceYard = stationId === 'quebec-city'
   const fx = smp.tangent.x / fl, fz = smp.tangent.z / fl
   const side = terrain?.trackside, surveyedM = side ? side.startM + (side.rows - 1) * side.stepM : 0
-  const path = kitGamePath(spline, stopS, anchor, Math.max(PATH_REACH_M, surveyedM))
+  const nearestPath = kitGamePath(spline, stopS, anchor, Math.max(PATH_REACH_M, surveyedM), sourceYard ? 'inbound' : 'both')
+  let pathX=NaN,pathZ=NaN,pathValue:ReturnType<typeof nearestPath>
+  const path=(x:number,z:number)=>{
+    if(x!==pathX||z!==pathZ) {pathX=x;pathZ=z;pathValue=nearestPath(x,z)}
+    return pathValue
+  }
   /** The departure line of a terminus can bend round the head of the station, into the ground ahead of the buffers. */
   const onDeparture = (x: number, z: number): { s: number; left: number } | null => {
     const w = path(x, z)
@@ -498,8 +522,10 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
     ...(terrain && terrain.cellM > SURVEYED_CELL_M ? { maxSlope: 0.36 } : {}),
     lx: smp.flatLeft.x,
     lz: smp.flatLeft.z,
+    ...(sourceYard?{runningDistance:(x:number,z:number)=>path(x,z).distance}:{}),
     track(x: number, z: number): [number, number] {
       placerWork.samples++
+      if (sourceYard) { const w = path(x, z); return [w.s - stopS, w.left] }
       const a = fx * x + fz * z
       const straight = smp.flatLeft.x * x + smp.flatLeft.z * z
       if (a > foldAlong && Math.hypot(x, z) < TERMINUS_STRAIGHT_M) {
@@ -614,6 +640,7 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
     },
     railY(x: number, z: number, ga: number) {
       placerWork.samples++
+      if (sourceYard) return spline.sampleLocal(path(x, z).s).worldPos.y - anchor.y
       const a = fx * x + fz * z
       if (Number.isFinite(foldAlong) && ((a > foldAlong && Math.hypot(x, z) < TERMINUS_STRAIGHT_M) || ga > foldAlong)) {
         const d = a > foldAlong ? onDeparture(x, z) : null
@@ -625,6 +652,25 @@ export function makePlacer(spline: StationSplineLike, surface: StationSurfaceLik
   }
   if (side?.viaduct) placer.deckY = viaductDeck(side, placer)
   return placer
+}
+
+const sourceTerrainRegistrations=new WeakMap<object,{water:StationKitData['water'];radius:number|undefined}>()
+/** Called before any geometry/terrain sample, in the bake and ordinary load. */
+export function* prepareKitSourceFrame(data: StationKitData, placer: KitPlacer): Generator<void,void,void> {
+  if(data.id==='quebec-city'&&data.railGuide) {
+    const terrain=stationKitTerrain(data.id)
+    if(terrain) {
+      const changed=setStationTerrainSourceMapping(terrain,stationSourceMapping(data.railGuide,placer.line))
+      const water=data.sourceWater??data.water,previous=sourceTerrainRegistrations.get(terrain)
+      const waterChanged=water!==previous?.water||data.rM!==previous?.radius
+      if(waterChanged&&water&&data.rM!==undefined) {
+        setStationKitTerrainSourceWater(data.id,water,data.rM,1,false)
+        sourceTerrainRegistrations.set(terrain,{water,radius:data.rM})
+      }
+      if(changed||waterChanged) setStationKitTerrain(data.id,terrain,true)
+    }
+    yield* prepareStationSource(data,placer)
+  }
 }
 
 interface StreetPropCullCache {
@@ -1153,6 +1199,10 @@ export class StationSurroundingsSystem {
         const t0 = performance.now()
         kit.fetchMs = t0 - kit.fetchStart
         const data = unpackKitRows(JSON.parse(text) as NonNullable<ActiveKit['data']>)
+        if(data.id==='quebec-city'&&data.railGuide) for(const _ of prepareKitSourceFrame(data,makePlacer(this.spline,this.surface,kit.stopS,kit.anchor))) {
+          if(kit.aborted) return
+          await new Promise<void>(resolve=>setTimeout(resolve,0))
+        }
         if (id === 'boston-south' && data.harbour) data.lc ??= data.harbour.lc
         kit.data = data
         this.registerBuiltUp(kit, data)
@@ -1453,10 +1503,10 @@ export class StationSurroundingsSystem {
     const data = kit.data!
     const baked = new Set(data.bakedRings ?? [])
     const placer = makePlacer(this.spline, this.surface, kit.stopS, kit.anchor)
-    const ex = stationExclusion(kit.id, kit.stopS)
+    const ex = stationExclusion(kit.id, kit.stopS, this.spline)
     // The worker lays the tracks while the rest of the kit is built.
     const graph: KitTrackGraph = { runs: [], buffers: [], stats: null as unknown as KitTrackGraph['stats'] }, joins = new LineJoins()
-    yield* buildKitTrackGraph(data.rails ?? [], placer, ex, data.railM ?? ROAD_MAX_DIST_M, graph, data.railMouths, data.railDecks)
+    yield* buildKitTrackGraph(data.rails ?? [], placer, ex, data.railM ?? ROAD_MAX_DIST_M, graph, data.railMouths, data.railDecks, data.railGuide, data.railMain, data.railJoins)
     const bedCells = baked.has('streets') ? { chunkM: KIT_RAIL_CHUNK_M, far: KIT_RAIL_FAR } : { chunkM: KIT_ROAD_OUTER_CHUNK_M }
     const tracks = yield* kitTrackInput(graph, placer, ex, { sleepers: true, paint: true, bedCells, railCells: { chunkM: KIT_RAIL_3D_CHUNK_M } }), laidTracks = startKitTracks(tracks.input)
     yield
@@ -1929,7 +1979,7 @@ export class StationSurroundingsSystem {
       waters: kit.waters,
       existingPropPositions,
       railPolylines,
-      railYard: railYardAt(data),
+      railYard: railYardAt(data, placer),
       placer,
       ex,
       worldAnchorBaseX: kit.anchor.x - o.x + wrap(o.x),
@@ -2238,7 +2288,7 @@ export class StationSurroundingsSystem {
       }
       return { ring, a0, a1, l0, l1 }
     })
-    setStationKitBuiltUpFor(kit.key, { originX: kit.anchor.x, originZ: kit.anchor.z, fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, tileM: data.tileM, cover, green, houses: kitFootprints(data), yardAt: railYardAt(data), ...(corridor.size ? { corridor } : {}), landCover: data.lc ? decodeLandCover(data.lc) : undefined })
+    setStationKitBuiltUpFor(kit.key, { originX: kit.anchor.x, originZ: kit.anchor.z, fx: smp.tangent.x / fl, fz: smp.tangent.z / fl, lx: smp.flatLeft.x, lz: smp.flatLeft.z, tileM: data.tileM, cover, green, houses: kitFootprints(data), yardAt: railYardAt(data, makePlacer(this.spline, this.surface, kit.stopS, kit.anchor)), ...(corridor.size ? { corridor } : {}), landCover: data.lc ? decodeLandCover(data.lc) : undefined })
   }
 
   private *registerPanorama(kit: ActiveKit, data: StationKitData): Generator<void, void, void> {

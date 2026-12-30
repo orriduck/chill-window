@@ -160,6 +160,7 @@ export interface MeasuredStop {
 }
 
 export interface TownData {
+  registration?: import('./sceneryRegistration').SceneryRegistration
   firstM: number
   alongM: number
   sideM: number

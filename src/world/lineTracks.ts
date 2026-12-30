@@ -86,7 +86,10 @@ export class LineLayer {
     let second = t2 && t2.m
     const flat = [0, 1, 2, 3].reduce((m, k) => m | (lineJoined(s, k > 1, k % 2 === 1) ? 1 << k : 0), 0)
     let y = p.worldPos.y, far = false
-    if (other && (s > other.fold.foldS) !== other.out && Math.abs(s - other.fold.foldS) > other.fold.throatS - other.fold.foldS) {
+    // The reflected stub and its continuation share the same ground. Starting
+    // this only beyond the throat stepped the source down after TrackNetwork
+    // had already joined it to the travelled branch, applying the fall twice.
+    if (other && (s > other.fold.foldS) !== other.out) {
       const { spline } = this.source, way = sharedWay(spline, other.fold), b = besideBranch(spline, other.fold, s, p.worldPos.x, p.worldPos.z)
       if (levelledAt(other.fold)) {
         const t = Math.min(1, Math.max(0, (Math.abs(b.left) - LEVEL_WITH_M[0]) / (LEVEL_WITH_M[1] - LEVEL_WITH_M[0])))

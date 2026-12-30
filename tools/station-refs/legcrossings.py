@@ -25,7 +25,7 @@ from collections import defaultdict
 import numpy as np
 
 from legroads import CLASSES, MARKED_CLASS, WIDTH_M, highway_of, keep_apart, key, number, separate_split, width_of
-from line import ROOT, load_line, map_coordinates, output, river_width
+from line import with_scenery_registration, ROOT, load_line, map_coordinates, output, river_width
 
 OVER, UNDER, LEVEL, WATER = 0, 1, 2, 3
 PATHS = {"footway": 1.5, "cycleway": 1.75, "path": 1.25, "track": 1.75, "steps": 1.25}
@@ -743,6 +743,17 @@ def shape(line, c, ground, kits):
     # The part near the line: a street that comes back to it ends before.
     first = max([0, *(i + 1 for i in range(m) if off[i] > SIDE_M or off[i] < 14 and off[i:m].max() > 30)])
     end = min([len(p), *(i for i in range(m + 1, len(p)) if off[i] > SIDE_M or off[i] < 14 and off[m:i].max() > 30)])
+    # Hand off at the actual shared source node, not the previous 5 m sample.
+    # Only keep the immediately adjacent mapped way end; never extend a chord
+    # to a nearby, unconnected road or through another crossing's ownership.
+    if kind == OVER and not c["way"]["path"] and any(a <= c["s"] <= b for a, b in line.cfg["roads"].get("continuousGradesM", [])):
+        def source_end(i):
+            return any(np.hypot(*(p[i] - w["p"][end])) < 1e-5
+                       for w in c["ways"][max(0, i - 1):i + 2] for end in (0, -1))
+        if first > 0 and source_end(first - 1) and run[first] - run[first - 1] <= STEP_M + 1e-6:
+            first -= 1
+        if end < len(p) and source_end(end) and run[end] - run[end - 1] <= STEP_M + 1e-6:
+            end += 1
     # Hand a short crossing back to its own carriageway before the
     # first fork. Following the straightest arm may take the other carriageway.
     if kind == LEVEL:
@@ -1126,6 +1137,13 @@ def main(name, profile, roads, water, windows=None):
                 raise ValueError(f"Expected one unassigned underpass at {m}")
             wide.append([m, start, end])
     extra = f"  wideSpans: {json.dumps(wide)},\n" if wide else ""
+    # The connected open-road solve must not inherit a bank projected back
+    # underneath an open span. Opt in only the line's declared solved ranges.
+    graded_ranges = line.cfg["roads"].get("continuousGradesM", [])
+    bounded = [round((r["pts"][r["mid"], 0] + line.cfg["leadM"]) / UNIT_M) * UNIT_M
+               for c, r in rows if c["kind"] == OVER and any(a <= c["s"] <= b for a, b in graded_ranges)]
+    if bounded:
+        extra += f"  boundedApproaches: {json.dumps(bounded)},\n"
     # Keep the two station ribbon edges at centimetre precision. The ordinary
     # half-metre crossing samples still control the terrain and the gates.
     joins = [[spec["approachM"][1][0], spec["halfM"], *spec["pavingEnds"]]
@@ -1157,11 +1175,14 @@ export const CROSSINGS = {{
   mouths: {json.dumps([[round(s + line.cfg["leadM"]), round(side, 1), round(turn), round(half, 2), kind] for s, side, turn, half, kind in sorted(mouths)], separators=(",", ":"))}
 }} as const
 """
+    for field in ("riverBankPaths", "waterLevels"):
+        if field in line.cfg["crossings"]:
+            ts = ts.replace("export const CROSSINGS = {\n", f"export const CROSSINGS = {{\n  {field}: {json.dumps(line.cfg['crossings'][field], separators=(',', ':'))},\n")
     path = output(name, "crossings")
     if windows:
         from crossing_windows import merge_windows
         ts = merge_windows(path.read_text(), ts, windows)
-    path.write_text(ts)
+    path.write_text(with_scenery_registration(ts, line.cfg))
     print(len(rows), "crossings,", len(mouths), "mouths,", len(ts), "bytes,", len(gzip.compress(ts.encode())), "gzip")
 
 

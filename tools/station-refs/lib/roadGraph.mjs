@@ -15,6 +15,7 @@
 //      tunnel/layer<0 portal cut markers where subsurface ways meet surface roads.
 
 import { gzipSync } from 'node:zlib'
+import { joinShortRoadJunctions } from './roadPolygonUnion.mjs'
 import { lineIndex, sampleWays } from '../../../scripts/lib/roadMetrics.mjs'
 import { makeFrame } from './geo.mjs'
 import { ROAD_CODES, encodeRoadFlags, roadHalfWidthDm } from './kit.mjs'
@@ -536,6 +537,29 @@ export function normalizeRoadGraphInput(input) {
     }
   }
 
+  const sourceGeometry=new Map((input.sourceGeometry?.ways??[]).map(w=>[w.osmId,w]))
+  const exactNodes=new Map()
+  for(const control of sourceGeometry.values()) for(const p of control.points??[]) exactNodes.set(nodeKey(...p),p)
+  for(const way of rawWays) {
+    const control=sourceGeometry.get(way.osmId)
+    if(control?.points?.length>=2) {
+      way.pts=control.points.map(p=>[...p]);way.exactGeometry=true;way.sourceHeightBoundary=control.sourceHeightBoundary
+      if(control.preserveAccess) way.noBallastCut=true
+      const crossings=(input.sourceGeometry?.levelCrossings??[]).filter(c=>c.roadWays.includes(way.osmId))
+      if(crossings.length) {way.levelCrossings=crossings;way.noBallastCut=true}
+      const laneM=2*way.halfWidthM/(way.lanes||1)
+      const width=tag=>{
+        if(tag===undefined) return way.halfWidthM
+        const parts=String(tag).split('|')
+        if(parts.length!==(way.lanes||1)) return way.halfWidthM
+        const widths=parts.map(p=>p.trim()===''?laneM:Number(p))
+        return widths.every(v=>Number.isFinite(v)&&v>=0)?widths.reduce((a,b)=>a+b,0)/2:way.halfWidthM
+      }
+      if(control.tags?.placement==='transition') way.sourceWidth={points:way.pts.map(p=>[...p]),startHalf:width(control.tags['width:lanes:start']),endHalf:width(control.tags['width:lanes:end'])}
+    }
+    // The same original node must remain common to neighbouring arms too.
+    way.pts=way.pts.map(p=>[...(exactNodes.get(nodeKey(...p))??p)])
+  }
   return { rawWays, crossings, signals, rails, water, radiusM }
 }
 
@@ -544,7 +568,20 @@ function levelKeyOf(edge) {
 }
 
 function mergeKeyOf(edge) {
-  return `${edge.cls}|${edge.oneway}|${edge.lanes ?? ''}|${edge.width ?? ''}|${edge.bridge ? 1 : 0}|${edge.layer}`
+  return `${edge.cls}|${edge.oneway}|${edge.lanes ?? ''}|${edge.width ?? ''}|${edge.bridge ? 1 : 0}|${edge.layer}${edge.sourceWidth?'|source-width:'+edge.osmId:''}${edge.levelCrossings?'|level-crossing:'+edge.osmId:''}${edge.sourceHeightBoundary?'|source-height:'+edge.osmId:''}`
+}
+
+function sourceHalfWidthAt(edge,x,y) {
+  const profile=edge.sourceWidth
+  if(!profile)return edge.halfWidthM
+  let best=Infinity,at=0,along=0
+  const total=polylineLength(profile.points)
+  for(let i=1;i<profile.points.length;i++) {
+    const p=profile.points[i-1],q=profile.points[i],length=Math.hypot(q[0]-p[0],q[1]-p[1]),hit=segDistAndProj(x,y,...p,...q)
+    if(hit.dist<best){best=hit.dist;at=along+Math.max(0,Math.min(1,hit.t))*length}
+    along+=length
+  }
+  return profile.startHalf+(profile.endHalf-profile.startHalf)*at/(total||1)
 }
 
 /** Computes node degree map across edges, returning `{ degree, incidents, coords }`. */
@@ -1002,7 +1039,7 @@ export function cleanupRoadTopology(rawWays, {
   let verticesAfterDp = 0
   edges = edges.map((e, i) => {
     verticesBeforeDp += e.pts.length
-    const simp = simplifyPolylinePinned(e.pts, dpTolM)
+    const simp = e.exactGeometry ? e.pts.map(p=>[...p]) : simplifyPolylinePinned(e.pts, dpTolM)
     verticesAfterDp += simp.length
     return {
       ...e,
@@ -1048,7 +1085,7 @@ function intersectRays(px, py, ux, uy, qx, qy, vx, vy) {
  * Phase 2: Build unified non-overlapping CCW junction polygons, setback arms, trimmed edge polylines,
  * and crossing anchors at exact setback lines (preferring OSM streets.crossings).
  */
-export function buildJunctionPolygons(edges, crossings = [], { setbackMarginM = DEFAULT_SETBACK_MARGIN_M } = {}) {
+export function buildJunctionPolygons(edges, crossings = [], { setbackMarginM = DEFAULT_SETBACK_MARGIN_M, surveyedForks = false } = {}) {
   const { degree, incidents, coords } = buildNodeAdjacency(edges)
   const edgeLens = edges.map((e) => polylineLength(e.pts))
   const edgeSetbacks = edges.map(() => [0, 0]) // [startSetbackM, endSetbackM]
@@ -1071,7 +1108,7 @@ export function buildJunctionPolygons(edges, crossings = [], { setbackMarginM = 
         end,
         cls: e.cls,
         clsCode: roadClassCode(e.cls),
-        halfWidthM: e.halfWidthM,
+        halfWidthM: sourceHalfWidthAt(e,jx,jy),
         ux,
         uy,
         nx: -uy, // left normal
@@ -1105,14 +1142,30 @@ export function buildJunctionPolygons(edges, crossings = [], { setbackMarginM = 
       )
       if (hit && hit.t >= 0 && hit.s >= 0 && hit.t <= maxAllowed && hit.s <= maxAllowed) {
         corners.push({ x: hit.x, y: hit.y, tA: hit.t, sB: hit.s })
-        a.desiredSetbackM = Math.min(maxAllowed, Math.max(a.desiredSetbackM, hit.t))
-        b.desiredSetbackM = Math.min(maxAllowed, Math.max(b.desiredSetbackM, hit.s))
+        const margin = surveyedForks ? setbackMarginM : 0
+        a.desiredSetbackM = Math.min(maxAllowed, Math.max(a.desiredSetbackM, hit.t + margin))
+        b.desiredSetbackM = Math.min(maxAllowed, Math.max(b.desiredSetbackM, hit.s + margin))
       } else {
         corners.push(null)
       }
     }
 
     for (const a of arms) {
+      if (surveyedForks) for (const b of arms) {
+        if (a === b || a.ux * b.ux + a.uy * b.uy < Math.cos(Math.PI / 9)) continue
+        const ea=edges[a.edgeIdx],eb=edges[b.edgeIdx]
+        if(ea.layer!==eb.layer) continue
+        const other=b.end===1?[...eb.pts].reverse():eb.pts
+        const limit=Math.min(edgeLens[a.edgeIdx]-.5,350), clearance=a.halfWidthM+b.halfWidthM+.2
+        // A shallow fork's road strips can overlap for a hundred metres.
+        // Follow their real curved axes until the full widths separate;
+        // the ordinary sixteen-metre corner cap cannot represent that merge.
+        for(let d=1;d<=limit;d++) {
+          const p=pointAtDistance(ea.pts,d,a.end===1)
+          const distance=Math.min(...other.slice(1).map((q,i)=>segDistAndProj(p.x,p.y,other[i][0],other[i][1],q[0],q[1]).dist))
+          if(distance>clearance) {a.desiredSetbackM=Math.max(a.desiredSetbackM,d);break}
+        }
+      }
       edgeSetbacks[a.edgeIdx][a.end] = Math.max(edgeSetbacks[a.edgeIdx][a.end], a.desiredSetbackM)
     }
     rawJunctions.push({ key: k, x: jx, y: jy, degree: arms.length, arms, corners })
@@ -1146,18 +1199,19 @@ export function buildJunctionPolygons(edges, crossings = [], { setbackMarginM = 
       const sb = Math.max(0, edgeSetbacks[a.edgeIdx][a.end])
       const e = edges[a.edgeIdx]
       const sp = pointAtDistance(e.pts, sb, a.end === 1)
+      const halfWidthM=sourceHalfWidthAt(e,sp.x,sp.y)
       const nx = -sp.uy
       const ny = sp.ux
-      const rx = sp.x - nx * a.halfWidthM
-      const ry = sp.y - ny * a.halfWidthM
-      const lx = sp.x + nx * a.halfWidthM
-      const ly = sp.y + ny * a.halfWidthM
+      const rx = sp.x - nx * halfWidthM
+      const ry = sp.y - ny * halfWidthM
+      const lx = sp.x + nx * halfWidthM
+      const ly = sp.y + ny * halfWidthM
       return {
         edgeIdx: a.edgeIdx,
         end: a.end,
         cls: a.cls,
         clsCode: a.clsCode,
-        halfWidthM: a.halfWidthM,
+        halfWidthM,
         setbackM: round2(sb),
         setbackPos: [round2(sp.x), round2(sp.y)],
         outward: [round3(sp.ux), round3(sp.uy)],
@@ -1832,14 +1886,19 @@ export function compileRoadGraph(input, opts = {}) {
   }
 
   const p1 = cleanupRoadTopology(norm.rawWays, { ...opts, portalKeys, radiusM: norm.radiusM })
-  const p2 = buildJunctionPolygons(p1.edges, norm.crossings, opts)
+  const rawJunctions = buildJunctionPolygons(p1.edges, norm.crossings, opts)
+  const p2 = opts.surveyedForks ? joinShortRoadJunctions(rawJunctions) : rawJunctions
   const p3 = buildGradeSeparation(p2.edges, p1.subsurfaceWays, { rails: norm.rails, water: norm.water })
 
   const runtimeMs = round2(performance.now() - t0)
   return {
     v: ROAD_GRAPH_VERSION,
     radiusM: norm.radiusM,
+    // Degree-two OSM connections have no fill polygon, but still join the
+    // heights of a bridge and its approach across a change in bridge tags.
+    sourceJoins: input.streets?.joins ?? [],
     edges: p2.edges,
+    absorbedEdges: p2.absorbedEdges ?? [],
     junctions: p2.junctions,
     crossings: p2.crossings,
     bridges: p3.bridges,
@@ -1860,14 +1919,48 @@ export function compileRoadGraph(input, opts = {}) {
 const OBSTACLE_CODE = { terrain: 0, rail: 1, water: 2, 'rail+water': 3, road: 4 }
 
 /** Serializes a compiled road graph into compact decimetre integer arrays suitable for kit JSON. */
-export function serializeRoadGraph(graph) {
+export function serializeRoadGraph(graph, surfaceSurvey = null) {
   const edges = []
+  const surveyedEdges = []
+  const joins = new Set([...(graph.sourceJoins ?? []).map(p => p.join(',')), ...graph.junctions.flatMap(j => j.sourceKeys ?? [j.key])])
+  const endKeys = []
+  const endPoints = []
+  const cutPoints = []
+  const observed = new Map((surfaceSurvey?.ways ?? []).map((way) => [way.osmId, way.points]))
+  const surfaceAt = (sources, a, l) => {
+    let distance = Infinity, height = null
+    for (const points of sources) for (let j = 1; j < points.length; j++) {
+      const p = points[j - 1], q = points[j], hit = segDistAndProj(a, l, p[0], p[1], q[0], q[1])
+      if (hit.dist < distance) { distance = hit.dist; height = p[2] + (q[2] - p[2]) * hit.t }
+    }
+    if (distance > 2 || height === null) throw new Error(`Road surface observations miss their mapped edge at ${a}, ${l}: ${distance} m`)
+    return height
+  }
   const edgeIndexMap = new Map()
   for (let i = 0; i < graph.edges.length; i++) {
     const e = graph.edges[i]
     const pts = e.trimmedPts?.length >= 2 ? e.trimmedPts : e.collapsed ? [] : e.pts
     if (pts.length < 2) continue
     edgeIndexMap.set(i, edges.length)
+    endKeys.push([e.pts[0], e.pts.at(-1)].map(p => { const key = `${dm(p[0])},${dm(p[1])}`; return joins.has(key) ? `osm-road-node:${key}` : null }))
+    endPoints.push([e.pts[0], e.pts.at(-1)])
+    cutPoints.push([pts[0],pts.at(-1)])
+    const sources = (e.osmIds ?? [e.osmId]).map((id) => observed.get(id))
+    // A merged chain needs coverage for every source way. Partial observations
+    // must not extend the last visible surface through an unobserved approach.
+    if (sources.length && sources.every(Boolean)) {
+      const points = []
+      // Grade continuity belongs at the original common node. Setback tips
+      // can lie several metres apart on a slope and are not the same point.
+      for (let j = 1; j < e.pts.length; j++) {
+        const p = e.pts[j - 1], q = e.pts[j], count = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 5))
+        for (let k = j === 1 ? 0 : 1; k <= count; k++) {
+          const a = p[0] + (q[0] - p[0]) * k / count, l = p[1] + (q[1] - p[1]) * k / count
+          points.push([a, l, surfaceAt(sources, a, l)])
+        }
+      }
+      surveyedEdges.push({ edge: edges.length, points })
+    }
     const hasNoBallastWay = (e.osmIds ?? [e.osmId]).some((id) => NO_BALLAST_CUT_WAY_IDS.has(id))
     const flags =
       encodeRoadFlags({ bridge: e.bridge, oneway: Boolean(e.oneway), layer: e.layer }) |
@@ -1879,6 +1972,17 @@ export function serializeRoadGraph(graph) {
     edges.push([roadClassCode(e.cls), flags, halfDm, ...flat])
   }
 
+  const sourceCrossings=new Map()
+  for(let i=0;i<graph.edges.length;i++) {
+    const e=graph.edges[i],edge=edgeIndexMap.get(i)
+    if(edge===undefined) continue
+    for(const crossing of e.levelCrossings??[]) {
+      const distance=Math.min(...e.pts.slice(1).map((q,k)=>segDistAndProj(...crossing.point,...e.pts[k],...q).dist))
+      if(distance>.05) continue
+      const known=sourceCrossings.get(crossing.node)??{...crossing,edges:[]}
+      known.edges.push(edge);sourceCrossings.set(crossing.node,known)
+    }
+  }
   const junctions = graph.junctions.map((j) => {
     const hasNoBallastArm = (j.arms ?? []).some((a) => {
       const e = graph.edges[a.edgeIdx]
@@ -1891,6 +1995,19 @@ export function serializeRoadGraph(graph) {
     for (const [x, y] of j.polygon) flat.push(dm(x), dm(y))
     return [j.dominantClsCode, flags, ...flat]
   })
+  const mergePairs = []
+  const endJunctions=edges.map(()=>[-1,-1])
+  for(let ji=0;ji<graph.junctions.length;ji++) for(const arm of graph.junctions[ji].arms??[]) {
+    const edge=edgeIndexMap.get(arm.edgeIdx)
+    if(edge!==undefined) endJunctions[edge][arm.end]=ji
+  }
+  for (const j of graph.junctions) for(let i=0;i<(j.arms??[]).length;i++) for(let k=i+1;k<j.arms.length;k++) {
+    const a=j.arms[i],b=j.arms[k]
+    if(Math.max(a.setbackM,b.setbackM)<=16 || a.outward[0]*b.outward[0]+a.outward[1]*b.outward[1]<Math.cos(Math.PI/9)) continue
+    if(graph.edges[a.edgeIdx].layer!==graph.edges[b.edgeIdx].layer) continue
+    const x=edgeIndexMap.get(a.edgeIdx),y=edgeIndexMap.get(b.edgeIdx)
+    if(x!==undefined&&y!==undefined) mergePairs.push([x,a.end,y,b.end])
+  }
 
   const crossings = graph.crossings.map((c) => {
     const kindCode = Math.max(0, CROSSING_KINDS.indexOf(c.kind))
@@ -1924,7 +2041,10 @@ export function serializeRoadGraph(graph) {
     .filter((d) => edgeIndexMap.has(d.edgeA) && edgeIndexMap.has(d.edgeB))
     .map((d) => [edgeIndexMap.get(d.edgeA), edgeIndexMap.get(d.edgeB), dm(d.separationM)])
 
-  return { v: ROAD_GRAPH_VERSION, edges, junctions, crossings, bridges, portals, duals }
+  return {
+    v: ROAD_GRAPH_VERSION, edges, junctions, crossings, bridges, portals, duals,
+    ...(surveyedEdges.length ? { surfaceSurvey: { railDatum: surfaceSurvey.railDatum, railAboveGroundM: surfaceSurvey.railAboveGroundM, ...(surfaceSurvey.rigidDatum ? { rigidDatum: surfaceSurvey.rigidDatum } : {}), edges: surveyedEdges, levelCrossings:[...sourceCrossings.values()], endKeys, endPoints, endJunctions, cutPoints, polygons:graph.junctions.map(j=>j.polygon), mergePairs, widthProfiles:graph.edges.flatMap((e,i)=>e.sourceWidth&&edgeIndexMap.has(i)?[{edge:edgeIndexMap.get(i),...e.sourceWidth}]:[]), absorbedEdges: (graph.absorbedEdges ?? []).map(i=>edgeIndexMap.get(i)).filter(i=>i!==undefined) } } : {})
+  }
 }
 
 /** Encodes the serialized road graph into a compact Int16 delta-coded binary buffer for size estimation. */

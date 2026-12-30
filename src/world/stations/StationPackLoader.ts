@@ -28,6 +28,8 @@ export interface StationPackFile {
 }
 
 export interface StationPackEntry {
+  /** Actual baked soffits supporting station-yard contact wires. */
+  yardCeilings?: readonly (readonly number[])[]
   id: string
   name: string
   lon: number

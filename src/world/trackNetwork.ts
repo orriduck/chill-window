@@ -52,7 +52,7 @@ const EPS_M = 0.01
 const LAP_M = 0.015
 
 /** `a` is the offset across, `d` the same as the higher track of the two measures it; `along` is the foot on the other track. */
-interface Hit { track: number; a: number; d: number; along: number; y: number; cos: number; dir: number; turn: number }
+interface Hit { track: number; a: number; d: number; along: number; y: number; cant: number; cos: number; dir: number; turn: number }
 
 const smooth = (t: number): number => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c) }
 const cellKey = (i: number, j: number): number => (i + 65_536) * 131_072 + (j + 65_536)
@@ -66,6 +66,7 @@ const sectionY = (d: number): number =>
   d <= BALLAST_TROUGH_HALF_M ? TRACK_BED_Y : d >= BALLAST_SHOULDER_IN_M ? CROWN_Y : TRACK_BED_Y + (BALLAST_SHOULDER_RISE_M * (d - BALLAST_TROUGH_HALF_M)) / (BALLAST_SHOULDER_IN_M - BALLAST_TROUGH_HALF_M)
 
 export class TrackNetwork {
+  private heightsResolved=false
   private readonly cells = new Map<number, number[]>()
   private readonly segs: { track: number; i: number }[] = []
   private readonly flat: number[] = []
@@ -124,7 +125,8 @@ export class TrackNetwork {
       const levels = this.tracks[s.track].fixed || this.tracks[track]?.fixed || Math.abs(a) < SHARED_SLEEPER_M ? LEVEL_MAX_M : LEVELS_M
       if (Math.abs(a) > reachM || Math.abs(y - n.y) > levels || cos < MIN_COS) continue
       const foot = this.rank[s.track] < this.rank[track]
-      out.push({ track: s.track, a, d: foot ? a * cos : a, along: foot ? this.foot(s.track, s.i, n.x, n.z) : p.along + (q.along - p.along) * t, y, cos, dir: Math.sign(u1 - u0), turn: (Math.sign(u1 - u0) * ((q.x - p.x) * n.px + (q.z - p.z) * n.pz)) / (Math.hypot(q.x - p.x, q.z - p.z) || 1) })
+      const cant = ((p.cant ?? 0) + ((q.cant ?? 0) - (p.cant ?? 0)) * t) * (p.px * n.px + p.pz * n.pz)
+      out.push({ track: s.track, a, d: foot ? a * cos : a, along: foot ? this.foot(s.track, s.i, n.x, n.z) : p.along + (q.along - p.along) * t, y, cant, cos, dir: Math.sign(u1 - u0), turn: (Math.sign(u1 - u0) * ((q.x - p.x) * n.px + (q.z - p.z) * n.pz)) / (Math.hypot(q.x - p.x, q.z - p.z) || 1) })
     }
     return out.length > 1 ? out.sort((a, b) => a.a - b.a) : out
   }
@@ -137,7 +139,7 @@ export class TrackNetwork {
 
   /** The tracks on one sleeper with `track` at `n`, from side to side: the first of the row ranks highest. */
   group(track: number, n: TrackNode, hits = this.hits(track, n), maxDy = SHARED_SLEEPER_MAX_DY_M): { owner: Hit; lo: number; hi: number; all: Hit[] } {
-    const self: Hit = { track, a: 0, d: 0, along: n.along, y: n.y, cos: 1, dir: 1, turn: 0 }, all = [self]
+    const self: Hit = { track, a: 0, d: 0, along: n.along, y: n.y, cant: n.cant ?? 0, cos: 1, dir: 1, turn: 0 }, all = [self]
     let lo = 0, hi = 0
     for (const h of hits) if (h.a >= 0) { if (h.d - hi >= SHARED_SLEEPER_M) break; if (Math.abs(h.y - n.y) > maxDy) break; hi = h.d; all.push(h) }
     for (let i = hits.length - 1; i >= 0; i--) if (hits[i].a < 0) { if (lo - hits[i].d >= SHARED_SLEEPER_M) break; if (Math.abs(hits[i].y - n.y) > maxDy) break; lo = hits[i].d; all.push(hits[i]) }
@@ -146,7 +148,7 @@ export class TrackNetwork {
 
   private owner(track: number, n: TrackNode): Hit {
     const hits = this.seen(track, n)
-    return hits.length ? this.group(track, n, hits).owner : { track, a: 0, d: 0, along: n.along, y: n.y, cos: 1, dir: 1, turn: 0 }
+    return hits.length ? this.group(track, n, hits).owner : { track, a: 0, d: 0, along: n.along, y: n.y, cant: n.cant ?? 0, cos: 1, dir: 1, turn: 0 }
   }
 
   phase(track: number, along: number): number {
@@ -286,6 +288,16 @@ export class TrackNetwork {
     return o.dir * this.phase(o.track, o.along)
   }
 
+  /** Resolve the very same final rail heights before a road crossing or the
+   * track meshes read them. Repeated readers must not apply levelling twice. */
+  resolveHeights():void {
+    if(this.heightsResolved) return
+    const order=this.tracks.map((_,i)=>i).sort((a,b)=>this.rank[a]-this.rank[b])
+    for(const track of order) if(!this.tracks[track].fixed) this.level(track)
+    this.foundFor=-1
+    this.heightsResolved=true
+  }
+
   /** Lays the beds, rails and sleepers of every track that is not fixed. */
   *lay(out: { sink(span: NetSpan): TrackSink | null; rails?(span: NetSpan): TrackSink | null; sleepers?(track: number, n: TrackNode): SleeperPoses | null; laid?(span: NetSpan): void; /** A long sleeper of a fixed track, at `along`, on its left or right side. */ joined?(track: number, along: number, left: boolean): void; plain?(span: NetSpan): boolean }): Generator<void, void, void> {
     let work = 0
@@ -293,17 +305,19 @@ export class TrackNetwork {
     const endCells = new Map<number, (readonly [number, number])[]>()
     for (const e of ends) { const k = cellKey(Math.floor(e[0] / 64), Math.floor(e[1] / 64)); endCells.set(k, [...(endCells.get(k) ?? []), e]) }
     const order = this.tracks.map((_, i) => i).sort((a, b) => this.rank[a] - this.rank[b])
+    // A shared bearer reads every member's final rail seats. Levelling a
+    // neighbour after the higher-ranked track has emitted that bearer leaves
+    // stale raised seats and a slope based on geometry that no longer exists.
+    this.resolveHeights()
     for (const track of order) {
       const { nodes: raw, fixed } = this.tracks[track]
       if (fixed) {
         if (out.sleepers) for (let i = 1; i < raw.length; i++) {
           if (++work % 48 === 0) yield
-          this.layRow(track, raw[i - 1], raw[i], out.sleepers, out.joined)
+          this.layRow(track, raw[i - 1], raw[i], out.sleepers, out.joined, out.rails?.({ track, p: raw[i - 1], q: raw[i] }))
         }
         continue
       }
-      this.level(track)
-      this.foundFor = -1
       const seen = new Set<number>(), close: (readonly [number, number])[] = []
       for (const n of raw) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
         const k = cellKey(Math.floor(n.x / 64) + a, Math.floor(n.z / 64) + b)
@@ -323,13 +337,13 @@ export class TrackNetwork {
         if (bed) this.layBed(span, bed, out.plain?.(span))
         const rail = out.rails?.(span)
         if (rail) this.layRails(span, rail)
-        if (out.sleepers) this.layRow(track, span.p, span.q, out.sleepers)
+        if (out.sleepers) this.layRow(track, span.p, span.q, out.sleepers, undefined, rail)
       }
     }
   }
 
   /** Sleepers of one span that this track owns, long enough for the tracks beside it. Of a fixed track only the parts past its own sleepers. */
-  private layRow(track: number, p: TrackNode, q: TrackNode, sleepers: (track: number, n: TrackNode) => SleeperPoses | null, joined?: (track: number, along: number, left: boolean) => void): void {
+  private layRow(track: number, p: TrackNode, q: TrackNode, sleepers: (track: number, n: TrackNode) => SleeperPoses | null, joined?: (track: number, along: number, left: boolean) => void, bearings?: TrackSink | null): void {
     const nodes = this.tracks[track].nodes, ends = [nodes[0].along, nodes[nodes.length - 1].along]
     const f0 = this.phase(track, p.along), f1 = this.phase(track, q.along - 1e-6), fixed = this.tracks[track].fixed, half = SLEEPER_HALF_LENGTH_M
     if (f1 - f0 < 1e-6) return
@@ -354,8 +368,40 @@ export class TrackNetwork {
       for (const [a, b] of spans) {
         if (b - a < 0.25) continue
         if (!this.takePlace(n, a, b)) continue
-        const mid = (a + b) / 2, side = g.all.reduce((m, h) => (Math.abs(h.a - mid) < Math.abs(m.a - mid) ? h : m))
-        poses.add(n.x + n.px * mid, side.y + (mid - side.a) * (n.cant ?? 0) + TRACK_SLEEPER_TOP_Y, n.z + n.pz * mid, n.px, n.pz, (b - a) / 2, undefined, n.cant ?? 0)
+        const mid = (a + b) / 2
+        const allSeats = g.all.flatMap(h=>[-GAUGE_HALF_M,GAUGE_HALF_M].map(off=>({across:h.a+off,cant:h.cant,top:h.y+off*h.cant+TRACK_SLEEPER_TOP_Y})))
+        const meanA=allSeats.reduce((s,p)=>s+p.across,0)/allSeats.length,meanY=allSeats.reduce((s,p)=>s+p.top,0)/allSeats.length
+        const variance=allSeats.reduce((s,p)=>s+(p.across-meanA)**2,0)
+        // Fit the rail seats across the full gauge, rather than only the
+        // centres. At a converging switch two centres can be millimetres
+        // apart; their small height residual must not tilt a whole bearer.
+        const cant=allSeats.reduce((s,p)=>s+(p.across-meanA)*(p.top-meanY),0)/variance
+        const seats = g.all.flatMap((h) => [-GAUGE_HALF_M, GAUGE_HALF_M].flatMap((off) => {
+          const across = h.a + off
+          return across >= a && across <= b ? [{ across, cant: h.cant, top: h.y + off * h.cant + TRACK_SLEEPER_TOP_Y }] : []
+        }))
+        // Each track banks about its own centre. A long bearer cannot change
+        // its height anchor at an equidistant midpoint, or its far end rises
+        // through one rail. Keep it below every rail seat; raised seats carry
+        // any independently banked neighbouring rail without changing it.
+        const base = Math.min(n.y + TRACK_SLEEPER_TOP_Y, ...seats.map((s) => s.top - s.across * cant))
+        poses.add(n.x + n.px * mid, base + mid * cant, n.z + n.pz * mid, n.px, n.pz, (b - a) / 2, undefined, cant)
+        for (const seat of seats) {
+          const rise = seat.top - (base + seat.across * cant)
+          if (rise <= 0.005) continue
+          if (!bearings) continue
+          const point = (across: number, along: number, top: boolean): [number, number, number] => [n.x + n.px * across - n.pz * along, top ? seat.top + (across - seat.across) * seat.cant : base + across * cant - 0.01, n.z + n.pz * across + n.px * along]
+          const a0 = seat.across - 0.18, a1 = seat.across + 0.18, t0 = -SLEEPER_WIDTH_M / 2, t1 = SLEEPER_WIDTH_M / 2
+          const bottom = [point(a0, t0, false), point(a1, t0, false), point(a1, t1, false), point(a0, t1, false)]
+          const top = [point(a0, t0, true), point(a1, t0, true), point(a1, t1, true), point(a0, t1, true)]
+          const face = (v: [[number, number, number], [number, number, number], [number, number, number], [number, number, number]], normal: [number, number, number]) => bearings.quad('railSeat', v, [normal, normal, normal, normal], [[0, 0], [0.36, 0], [0.36, 0.26], [0, 0.26]])
+          const length = Math.hypot(1, seat.cant), up: [number, number, number] = [-n.px * seat.cant / length, 1 / length, -n.pz * seat.cant / length]
+          face([top[0], top[1], top[2], top[3]], up)
+          for (let e = 0; e < 4; e++) {
+            const j = (e + 1) % 4, dx = top[j][0] - top[e][0], dz = top[j][2] - top[e][2], len = Math.hypot(dx, dz)
+            face([bottom[e], bottom[j], top[j], top[e]], [dz / len, 0, -dx / len])
+          }
+        }
       }
     }
   }
@@ -392,7 +438,18 @@ export class TrackNetwork {
     }, foot)
     const out: [[number, number], [number, number]] = [[free(0), toe], [free(1), toe]]
     for (const m of mid) {
-      const h = here.find((o) => o.track === m.track)
+      let h = here.find((o) => o.track === m.track)
+      if (!h) {
+        // Across a neighbour's real junction its row ID changes. Carry the
+        // common bed border through that endpoint instead of reopening the
+        // old toe for the first few centimetres of the adjacent span.
+        const nodes = this.tracks[m.track].nodes, ends = [nodes[0], nodes[nodes.length - 1]]
+        h = here.find(o => {
+          if (o.a * m.a <= 0 || Boolean(this.tracks[o.track].fixed) !== Boolean(this.tracks[m.track].fixed)) return false
+          const other = this.tracks[o.track].nodes
+          return [other[0], other[other.length - 1]].some(p => ends.some(q => Math.hypot(p.x - q.x, p.z - q.z) < 0.05 && Math.abs(p.y - q.y) < 0.05))
+        })
+      }
       if (!h) continue
       const side = m.a < 0 ? 0 : 1, signed = side ? h.a : -h.a, d = Math.max(0, signed), dy = h.y - n.y
       if (this.tracks[h.track].fixed) {

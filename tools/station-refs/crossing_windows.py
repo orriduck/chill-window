@@ -48,6 +48,14 @@ def merge_windows(before, after, windows):
             result = re.sub(pattern, lambda _: line, result)
         elif merged:
             result = result.replace("  data: ", line + "  data: ")
+    # This metadata is indexed by a scalar crossing centre, not row[0].
+    pattern = r"  boundedApproaches: (\[[^\n]*\]),?\n"
+    a, b = re.search(pattern, before), re.search(pattern, after)
+    old_bounds, new_bounds = json.loads(a[1]) if a else [], json.loads(b[1]) if b else []
+    bounds = sorted([m for m in old_bounds if not selected(m)] + [m for m in new_bounds if selected(m)])
+    if bounds != old_bounds:
+        line = f"  boundedApproaches: {json.dumps(bounds)},\n"
+        result = re.sub(pattern, lambda _: line, result) if a else result.replace("  data: ", line + "  data: ")
     return result
 
 
@@ -94,4 +102,13 @@ def merge_road_windows(before, after, windows):
     levels = old_levels if service_only else sorted([m for m in old_levels if not selected(m, m)] + [m for m in new_levels if selected(m, m)])
     if levels != old_levels:
         result = re.sub(pattern, lambda _: f"levelM: {json.dumps(levels)}", result)
+    pattern = r"  direct: (\[[^\n]*\]),?\n"
+    old_match, new_match = (re.search(pattern, text) for text in (before, after))
+    old_direct, new_direct = (json.loads(m[1]) if m else [] for m in (old_match, new_match))
+    def chosen_direct(row):
+        return (not service_only or row[0] & 15 == 9) and (not ranges or selected(min(row[2::2]), max(row[2::2])))
+    direct = [r for r in old_direct if not chosen_direct(r)] + [r for r in new_direct if chosen_direct(r)]
+    if direct != old_direct:
+        line = f"  direct: {json.dumps(direct, separators=(',', ':'))},\n"
+        result = re.sub(pattern, lambda _: line, result) if old_match else result.replace("  data: ", line + "  data: ")
     return result

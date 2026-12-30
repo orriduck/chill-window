@@ -35,15 +35,9 @@ import { computeBlendedAtmosphereProfile, easeToward, type WeatherWeights } from
 import { disposeObject3D } from '../core/disposeUtils'
 import type { RenderFoundationUniforms } from '../engine/RenderFoundation'
 
-export type IblPresetId = 'noon' | 'golden' | 'overcast' | 'night'
-export const IBL_PRESET_IDS: readonly IblPresetId[] = ['noon', 'golden', 'overcast', 'night']
-
-export interface IblBlendState {
-  primary: IblPresetId
-  secondary: IblPresetId
-  blend: number
-  dominant: IblPresetId
-}
+import { computeIblBlendState, IBL_PRESET_IDS, type IblPresetId, type IblBlendState } from './iblBlend'
+export { computeIblBlendState, IBL_PRESET_IDS } from './iblBlend'
+export type { IblPresetId, IblBlendState } from './iblBlend'
 
 interface IblBakeSpec {
   zenith: string
@@ -86,59 +80,6 @@ const IBL_BAKE_SPECS: Record<IblPresetId, IblBakeSpec> = {
     ground: '#121c2c',
     sunDir: [-0.35, 0.65, -0.45],
     sunGlowScale: 0.34
-  }
-}
-
-export function computeIblBlendState(params: {
-  daylightFactor: number
-  goldenFactor: number
-  nightFactor: number
-  weather: WeatherPreset
-}): IblBlendState {
-  const golden = THREE.MathUtils.clamp(params.goldenFactor, 0, 1)
-  const night = THREE.MathUtils.clamp(params.nightFactor, 0, 1)
-
-  if (params.weather === 'rain') {
-    return {
-      primary: 'overcast',
-      secondary: 'night',
-      blend: night,
-      dominant: night >= 0.5 ? 'night' : 'overcast'
-    }
-  }
-
-  if (params.weather === 'mist') {
-    if (night >= 0.08) {
-      return {
-        primary: 'overcast',
-        secondary: 'night',
-        blend: night,
-        dominant: night >= 0.5 ? 'night' : 'overcast'
-      }
-    }
-    return {
-      primary: golden >= 0.45 ? 'golden' : 'noon',
-      secondary: 'overcast',
-      blend: 0.78,
-      dominant: 'overcast'
-    }
-  }
-
-  if (night >= 0.02) {
-    return {
-      primary: 'golden',
-      secondary: 'night',
-      blend: night,
-      dominant: night >= 0.5 ? 'night' : 'golden'
-    }
-  }
-
-  const blend = THREE.MathUtils.clamp(golden * 1.15, 0, 1)
-  return {
-    primary: 'noon',
-    secondary: 'golden',
-    blend,
-    dominant: blend >= 0.5 ? 'golden' : 'noon'
   }
 }
 

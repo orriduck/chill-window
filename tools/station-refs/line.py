@@ -24,6 +24,17 @@ def output(name, part):
     return folder / f"{part}.ts"
 
 
+def with_scenery_registration(text, line):
+    """Keep a reviewed source/native frame attached after whole or window bakes."""
+    if not line.get('sceneryRegistration'):
+        return text
+    if "import { SCENERY_REGISTRATION }" not in text:
+        text = "import { SCENERY_REGISTRATION } from './registration'\n" + text
+    if 'registration: SCENERY_REGISTRATION' not in text:
+        text = text.replace(' = {\n', ' = {\n  registration: SCENERY_REGISTRATION,\n', 1)
+    return text
+
+
 def swiss_to_wgs(e, n):
     y, x = (e - 2600000) / 1e6, (n - 1200000) / 1e6
     lon = 2.6779094 + 4.728982 * y + 0.791484 * y * x + 0.1306 * y * x * x - 0.0436 * y ** 3
