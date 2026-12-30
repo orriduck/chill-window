@@ -158,7 +158,7 @@ export interface CorridorPlan {
 export function* corridorSteps(name: string, plan: CorridorPlan): Generator<void, Group> {
   const m = new PartMesher()
   for (const [i, row] of plan.beams.entries()) {
-    const [colour, x, z, u, v, a, b, width, h, ex, ez, eu, ev] = row
+    const [colour, x, z, u, v, a, b, width, h, ex, ez, eu, ev, baseY] = row
     const scale = width / (2 * Math.hypot(u - x, v - z))
     const nx = (z - v) * scale, nz = (u - x) * scale
     const ax = (ex ?? x + nx) - x, az = (ez ?? z + nz) - z
@@ -168,7 +168,11 @@ export function* corridorSteps(name: string, plan: CorridorPlan): Generator<void
       corner(x - ax, a + y, z - az), corner(x + ax, a + y, z + az),
       corner(u + bx, b + y, v + bz), corner(u - bx, b + y, v - bz)
     ]
-    const lo = ring(-h / 2), hi = ring(h / 2), paint = plan.colours[colour]
+    const lo = baseY !== undefined ? [
+      corner(x - ax, baseY, z - az), corner(x + ax, baseY, z + az),
+      corner(u + bx, baseY, v + bz), corner(u - bx, baseY, v - bz)
+    ] : ring(-h / 2)
+    const hi = ring(h / 2), paint = plan.colours[colour]
     m.quad('paint', hi[0], hi[1], hi[2], hi[3], paint)
     m.quad('paint', lo[3], lo[2], lo[1], lo[0], paint)
     for (let j = 0; j < 4; j++) {

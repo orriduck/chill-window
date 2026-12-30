@@ -79,7 +79,18 @@ const LINES: Record<Leg | 'coast', TownLine> = {
     roads: () => import('./towns/westRoads').then(m => m.ROADS),
     filterRoads(town) {
       const roads = town.roads.filter(road => {
-        if (!road.bridge) return true
+        if (!road.bridge) {
+          // B26: westRoads.ts decoded 623 ([-5210.5,88.5]..[-5084.5,28.5]) and
+          // 688 ([-5084.5,28.5]..[-5064.5,19]) are non-bridge one-way duplicate
+          // slabs terminating into the B25 Commonwealth Ave stone abutment.
+          if (road.cls === 2 && road.oneway) {
+            const fromD = LEAD_M - road.to, toD = LEAD_M - road.from
+            if (fromD >= 5060 && toD <= 5215 && road.points.every(([, lat]) => lat >= 18 && lat <= 90)) {
+              return false
+            }
+          }
+          return true
+        }
         const fromD = LEAD_M - road.to, toD = LEAD_M - road.from
         const overlapsBand = BAKED_WEST_BRIDGE_BANDS.some(([a, b]) => toD >= a && fromD <= b)
         const nearCorridor = road.points.some(([, lat]) => lat >= -55 && lat <= 65)

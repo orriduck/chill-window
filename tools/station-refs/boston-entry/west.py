@@ -162,23 +162,29 @@ def siding(d, a, b):
         beam(d, p-n*1.22, p+n*1.22, -.09, .23, .11, TIE)
 
 
-def approach_ramp(d, end, out, u, width, length=104.0, steps=8):
-    # Smoothly grade the overpass deck down from y=7.98 m (top 8.21 m) to
-    # street level y=-0.19 m (top 0.04 m) over <= 8% slope with solid fill.
-    y_top, y_bot, base = 7.98, -.19, -.44
-    for i in range(steps):
-        t0, t1 = i / steps, (i + 1) / steps
-        p0, p1 = end + out * (length * t0), end + out * (length * t1)
-        y0 = y_top + (y_bot - y_top) * t0
-        y1 = y_top + (y_bot - y_top) * t1
-        beam(d, p0, p1, y0, width, .46, ASPHALT, end=y1)
-        for sign in (-1, 1):
-            curb = sign * u * (width / 2 - .6)
-            beam(d, p0 + curb, p1 + curb, y0 + .57, 1.2, .88, CEMENT, end=y1 + .57)
-        top_mid = (y0 + y1) / 2 - .23
-        h = top_mid - base
-        if h > .05:
-            beam(d, p0, p1, base + h / 2, width - .16, h, CEMENT)
+def approach_ramp(d, end, out, u, width, length=104.0, y_end=-.19):
+    # Single continuous sloped deck + curbs + exact trapezoidal fill (baseY at
+    # row[13]) so there are zero midpoint protrusions or internal seams (N02).
+    y_top, base = 7.98, -.44
+    p0, p1 = end, end + out * length
+    beam(d, p0, p1, y_top, width, .46, ASPHALT, end=y_end)
+    for sign in (-1, 1):
+        curb = sign * u * (width / 2 - .6)
+        beam(d, p0 + curb, p1 + curb, y_top + .57, 1.2, .88, CEMENT, end=y_end + .57)
+    tile = min(origins, key=lambda v: abs(d - v))
+    def vertex(p, height):
+        z, x = p - rail[tile]
+        return [round(x * c - z * s, 3), round(height, 3), round(x * s + z * c, 3)]
+    if CEMENT not in palette:
+        palette.append(CEMENT)
+    ax, ay, az = vertex(p0, y_top - .23)
+    bx, by, bz = vertex(p1, y_end - .23)
+    ex, _, ez = vertex(p0 + u * ((width - .16) / 2), 0)
+    eu, _, ev = vertex(p1 + u * ((width - .16) / 2), 0)
+    parts[tile].append([palette.index(CEMENT), *[round(v * 1000) for v in (
+        ax, az, bx, bz, ay, by, width - .16, 0, ex, ez, eu, ev, base
+    )]])
+    footprints[tile].append(LineString([(ax, az), (bx, bz)]).buffer(width / 2 + 2.5, cap_style='square'))
 
 
 def overpass(d, a, b, width, junction=None, attached=False):
