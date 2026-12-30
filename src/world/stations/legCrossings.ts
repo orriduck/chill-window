@@ -113,14 +113,59 @@ function railing(acc: Acc, line: readonly Sample[], off: number, foot: (s: Sampl
   if (end && end.run - lastPost > 0.05) boxOn(acc, end, 0.035, 0.035, off, foot(end), foot(end) + RAIL_TOP_M, STEEL, SURF_PLAIN)
 }
 
+/**
+ * Smooths transient DEM/sampling dropouts on crossing approach profiles outside the core rail-crossing span.
+ * Overbridges fill downward troughs toward adjacent high deck points (never lowering clearance or moving endpoints).
+ * Underpasses trim upward spikes toward adjacent low road points (never raising depth or moving endpoints).
+ */
+export function clampCrossingApproachSpikes(
+  points: readonly { lat: number; h: number; run: number }[],
+  kind: Crossing['kind'],
+  lo: number,
+  hi: number,
+  maxGrade = 0.18
+): number[] {
+  const h = points.map((p) => p.h)
+  if ((kind !== 'over' && kind !== 'under') || points.length < 3) return h
+  const canAdjust = (i: number) =>
+    i > 0 && i < points.length - 1 && (i < lo || i > hi) && Math.abs(points[i].lat) > BED_RIGHT_M
+  if (kind === 'over') {
+    for (let i = 1; i < points.length; i++) {
+      if (!canAdjust(i)) continue
+      const dr = Math.abs(points[i].run - points[i - 1].run)
+      if (dr > 0.01) h[i] = Math.max(h[i], h[i - 1] - dr * maxGrade)
+    }
+    for (let i = points.length - 2; i >= 0; i--) {
+      if (!canAdjust(i)) continue
+      const dr = Math.abs(points[i + 1].run - points[i].run)
+      if (dr > 0.01) h[i] = Math.max(h[i], h[i + 1] - dr * maxGrade)
+    }
+  } else {
+    for (let i = 1; i < points.length; i++) {
+      if (!canAdjust(i)) continue
+      const dr = Math.abs(points[i].run - points[i - 1].run)
+      if (dr > 0.01) h[i] = Math.min(h[i], h[i - 1] + dr * maxGrade)
+    }
+    for (let i = points.length - 2; i >= 0; i--) {
+      if (!canAdjust(i)) continue
+      const dr = Math.abs(points[i + 1].run - points[i].run)
+      if (dr > 0.01) h[i] = Math.min(h[i], h[i + 1] + dr * maxGrade)
+    }
+  }
+  return h
+}
+
 function sampleStreet(c: Crossing, at: CrossingPlace): Sample[] {
   const out: Sample[] = [], p = c.points
+  const heights = (c.kind === 'over' || c.kind === 'under') && !c.stationJoin && !c.continuousDeck
+    ? clampCrossingApproachSpikes(p, c.kind, c.lo, c.hi)
+    : p.map((pt) => pt.h)
   for (let i = 0; i < p.length; i++) {
-    const a = p[i], b = p[i + 1], n = b ? Math.max(1, Math.ceil((b.run - a.run) / STEP_M)) : 1
+    const a = p[i], b = p[i + 1], ha = heights[i], hb = heights[i + 1], n = b ? Math.max(1, Math.ceil((b.run - a.run) / STEP_M)) : 1
     for (let k = 0; k < n; k++) {
       const t = k / n, mix = (u: number, v: number) => u + (v - u) * t
       const past = b ? mix(a.past, b.past) : a.past, lat = b ? mix(a.lat, b.lat) : a.lat, w = at.world(past, lat)
-      out.push({ past, lat, h: b ? mix(a.h, b.h) : a.h, run: b ? mix(a.run, b.run) : a.run, x: w.x - at.anchor.x, z: w.z - at.anchor.z, ux: 0, uz: 0, sideLat: 0, rail: at.railY(past) - at.anchor.y })
+      out.push({ past, lat, h: b ? mix(ha, hb) : ha, run: b ? mix(a.run, b.run) : a.run, x: w.x - at.anchor.x, z: w.z - at.anchor.z, ux: 0, uz: 0, sideLat: 0, rail: at.railY(past) - at.anchor.y })
     }
   }
   if (c.kind === 'over' && c.cls < PATH_CLS && out.length >= 5) {

@@ -137,9 +137,12 @@ export function decodeCrossings(d: CrossingData, toGame: (dataM: number) => numb
     const kind = KINDS[head & 3], stairs: [boolean, boolean] = [(head & 64) > 0, (head & 128) > 0]
     const low = kind !== 'under' || stairs[0] === stairs[1] ? null : points[stairs[0] ? hi : lo].lat > points[mid].lat ? 1 : -1
     const pasts = points.map((p) => p.past)
+    const lats = points.map((p) => p.lat)
+    const degeneratePath = cls === PATH_CLS && kind !== 'water' && Math.max(...lats) - Math.min(...lats) < 0.5
     out.push({
       kind, cls, halfM, oneway: (head & 4) > 0, pave: [(head & 8) > 0, (head & 16) > 0], stairs, low,
       points, mid, lo, hi, span: span[0] || span[1] ? span : null, from: Math.min(...pasts), to: Math.max(...pasts),
+      crossesRail: degeneratePath ? false : undefined,
       reachM: kind === 'under' || kind === 'water' ? Math.min(DEEP_REACH_M, Math.max(REACH_M, halfM + VERGE_M - points[mid].h / BANK_GRADE)) : REACH_M
     })
   }
@@ -237,7 +240,9 @@ function registerCrossingGeometry(list: Crossing[], data: CrossingData, toGame: 
     c.legs = c.legs?.map(lat => place(middle, lat).right)
     c.from = Math.min(place(c.from, 0).past, c.span ? c.points[c.mid].past + c.span[0] : Infinity, ...c.points.map(p => p.past), ...(c.aprons ?? []).map(p => p.past - p.radius), ...(c.approachGrades ?? []).flatMap(g => g.points.map(p => p.past - g.radius)))
     c.to = Math.max(place(c.to, 0).past, c.span ? c.points[c.mid].past + c.span[1] : -Infinity, ...c.points.map(p => p.past), ...(c.aprons ?? []).map(p => p.past + p.radius), ...(c.approachGrades ?? []).flatMap(g => g.points.map(p => p.past + g.radius)))
-    c.crossesRail = Math.min(...c.points.map(p => p.lat)) <= c.halfM + BED_RIGHT_M && Math.max(...c.points.map(p => p.lat)) >= -c.halfM - BED_LEFT_M
+    const lats = c.points.map(p => p.lat)
+    const degeneratePath = c.cls === PATH_CLS && c.kind !== 'water' && Math.max(...lats) - Math.min(...lats) < 0.5
+    c.crossesRail = !degeneratePath && Math.min(...lats) <= c.halfM + BED_RIGHT_M && Math.max(...lats) >= -c.halfM - BED_LEFT_M
     if (c.kind === 'over' && c.crossesRail) {
       const spanMin = Math.min(c.points[c.lo].lat, c.points[c.hi].lat)
       const spanMax = Math.max(c.points[c.lo].lat, c.points[c.hi].lat)

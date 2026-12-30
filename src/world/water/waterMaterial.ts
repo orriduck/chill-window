@@ -123,7 +123,14 @@ const GREAT_LAKES_LINES = new Set([
 const RIVER_CORRIDOR_LINES = new Set([
   'syracuse-albany',
   'albany-poughkeepsie',
-  'poughkeepsie-penn'
+  'poughkeepsie-penn',
+  'saint-georges-qc-quebec-city',
+  'omaha-osceola',
+  'osceola-galesburg',
+  'lincoln-ne-omaha',
+  'brunswick-waterville-me',
+  'jackman-me-saint-georges-qc',
+  'rochester-syracuse'
 ])
 
 /** Resolves the water biome for a measured line's wide water sheet (`lakes`). */
