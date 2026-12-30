@@ -42,6 +42,12 @@ const PARAPET_THICK_M = 0.32
 /** The girder gets thinner before it takes room from the train or from the road below. */
 const TRAIN_CLEAR_M = 6.1
 const ROAD_CLEAR_M = 4.6
+const STRADDLE_RAIL_CLEAR_M = TRAIN_CLEAR_M
+const STRADDLE_EDGE_CLEAR_M = 0.8
+const STRADDLE_COL_HU = 0.88
+const STRADDLE_COL_HV = 0.85
+const STRADDLE_CAP_HU = 1.05
+const STRADDLE_MAX_HALF_M = 28
 const TRACK_HALF_M = 3.7
 /** Two road edges this close in height are one surface: no parapet between them. */
 const SAME_SURFACE_M = 1.1
@@ -541,50 +547,184 @@ export function* buildRoadLevels(data: RoadLevels, frame: LevelFrame, levels: Le
     return { a: p[0] + (q[0] - p[0]) * f, l: p[1] + (q[1] - p[1]) * f, y: p[2] + (q[2] - p[2]) * f, ua: (q[0] - p[0]) / len, ul: (q[1] - p[1]) / len }
   }
 
+  function pierGroundAt(a: number, l: number, fallback: number): number {
+    const footSamples = [
+      levelAt(levels, a, l),
+      meshGround(a, l),
+      meshGround(a - 0.6, l - 0.6),
+      meshGround(a + 0.6, l - 0.6),
+      meshGround(a - 0.6, l + 0.6),
+      meshGround(a + 0.6, l + 0.6)
+    ].filter((v): v is number => v !== null)
+    return footSamples.length ? Math.min(...footSamples) : fallback
+  }
+
+  function tryStraddleBent(r: Road, run: number): boolean {
+    const c = spot(r, run)
+    const ground = levelAt(levels, c.a, c.l) ?? meshGround(c.a, c.l)
+    if (ground === null) return false
+    const d = deckDepth(r, [c.a, c.l, c.y])
+    const top = c.y - d
+    if (top - ground < 2.2) return false
+
+    // Find lower roads / rails blocking the center or deck edges so we align the bent
+    // perpendicular to the dominant lower road (minimizing clear span across it).
+    // Only roads >= 3.0 m below count as lower carriageways; adjacent parallel ramps
+    // within 3 m are same-level neighbors, not traffic passing underneath.
+    const blocking = over(c.a, c.l, r.half + 2.2).filter((o) => o.road !== r && o.y < c.y - 3.0 && o.y > ground - 1.5)
+    let dirA = -c.ul, dirL = c.ua
+    if (blocking.length) {
+      const dom = blocking.reduce((best, o) => (o.road.half > best.road.half ? o : best))
+      dirA = -dom.ul
+      dirL = dom.ua
+    }
+    // Keep bent tangent roughly aligned with the deck direction for consistent orientation.
+    if (dirA * -c.ul + dirL * c.ua < 0) {
+      dirA = -dirA
+      dirL = -dirL
+    }
+    const tanA = dirL, tanL = -dirA
+    const colReach = STRADDLE_EDGE_CLEAR_M + STRADDLE_COL_HV
+    const railReach = TRACK_HALF_M + STRADDLE_EDGE_CLEAR_M + STRADDLE_COL_HV
+
+    const isColClear = (pa: number, pl: number): boolean => {
+      const g = levelAt(levels, pa, pl) ?? meshGround(pa, pl)
+      if (g === null) return false
+      if (rails(pa, pl, railReach) !== null) return false
+      if (over(pa, pl, colReach).some((o) => o.road !== r && o.y < c.y - 3.0 && o.y > g - 1.5)) return false
+      return true
+    }
+
+    const searchSide = (sign: 1 | -1): number | null => {
+      for (let dist = 1.0; dist <= STRADDLE_MAX_HALF_M; dist += 0.5) {
+        const pa = c.a + dirA * sign * dist
+        const pl = c.l + dirL * sign * dist
+        if (isColClear(pa, pl)) return sign * dist
+      }
+      return null
+    }
+
+    const leftOff = searchSide(-1)
+    const rightOff = searchSide(1)
+    if (leftOff === null || rightOff === null) return false
+
+    // Compute the crossbeam extent so it covers both columns and the upper deck overhang.
+    const deckProj = Math.abs(dirA * -c.ul + dirL * c.ua) * r.half + Math.abs(dirA * c.ua + dirL * c.ul) * 1.2
+    const beamMin = Math.min(leftOff - STRADDLE_COL_HV, -Math.max(1.4, deckProj - 0.5))
+    const beamMax = Math.max(rightOff + STRADDLE_COL_HV, Math.max(1.4, deckProj - 0.5))
+
+    // Enforce vertical clearance under the crossbeam cap over every spanned road and rail track.
+    // If the crossbeam must pass past a closely neighboring parallel ramp (within 3.0 m vertically),
+    // lower capTop cleanly beneath that neighbor's soffit instead of slicing across its asphalt.
+    let minCapBot = ground + 1.2
+    let capTop = Math.min(top + 0.45, c.y - SLAB_M - 0.05)
+    const spanSteps = Math.max(2, Math.ceil((beamMax - beamMin) / 1.5))
+    for (let s = 0; s <= spanSteps; s++) {
+      const off = beamMin + ((beamMax - beamMin) * s) / spanSteps
+      const pa = c.a + dirA * off, pl = c.l + dirL * off
+      const railY = rails(pa, pl, TRACK_HALF_M)
+      if (railY !== null) minCapBot = Math.max(minCapBot, railY + STRADDLE_RAIL_CLEAR_M)
+      for (const o of over(pa, pl, 0.2)) {
+        if (o.road === r || o.y <= ground - 1.5) continue
+        if (o.y < c.y - 3.0) {
+          minCapBot = Math.max(minCapBot, o.y + ROAD_CLEAR_M)
+        } else if (o.y < capTop + 0.25) {
+          capTop = Math.min(capTop, o.y - SLAB_M - 0.15)
+        }
+      }
+    }
+
+    if (capTop - minCapBot < 0.45) return false
+    const capH = Math.min(1.15, Math.max(0.45, capTop - minCapBot))
+    const capBot = Math.max(minCapBot, capTop - capH)
+
+    const [tx, tz] = world(tanA, tanL)
+    for (const off of [leftOff, rightOff]) {
+      const pa = c.a + dirA * off, pl = c.l + dirL * off
+      const [x, z] = world(pa, pl)
+      const baseG = pierGroundAt(pa, pl, ground)
+      const footY = baseG - 1.4
+      const colTop = capBot + 0.12
+      const footH = Math.min(1.05, Math.max(0, (colTop - footY) * 0.28))
+      if (footH >= 0.35) box(acc, x, z, tx, tz, 1.16, STRADDLE_COL_HV + 0.28, footY, footY + footH, PIER, SURF_PLAIN)
+      box(acc, x, z, tx, tz, STRADDLE_COL_HU, STRADDLE_COL_HV, footY + Math.max(0, footH - 0.05), colTop, PIER, SURF_PLAIN)
+    }
+
+    // If capTop was tucked below a neighboring parallel deck, add stub risers from the beam
+    // up to our own deck soffit so the upper deck visually bears solidly on the crossbeam.
+    if (capTop < top - 0.12) {
+      const riserTop = Math.min(top + 0.04, c.y - SLAB_M - 0.05)
+      for (const roff of r.half < 5.6 ? [0] : [-r.half * 0.5, r.half * 0.5]) {
+        const ra = c.a + dirA * roff, rl = c.l + dirL * roff
+        const [rx, rz] = world(ra, rl)
+        box(acc, rx, rz, tx, tz, STRADDLE_COL_HU * 0.9, 0.72, capTop - 0.05, riserTop, PIER, SURF_PLAIN)
+      }
+    }
+
+    const beamMid = (beamMin + beamMax) * 0.5
+    const beamHalf = (beamMax - beamMin) * 0.5
+    const [bx, bz] = world(c.a + dirA * beamMid, c.l + dirL * beamMid)
+    box(acc, bx, bz, tx, tz, STRADDLE_CAP_HU, beamHalf, capBot, capTop, PIER, SURF_PLAIN)
+    // Emit underside soffit face so looking up from the lower road shows a solid concrete beam.
+    const capPt = (du: number, dv: number): P3 => [
+      c.a + tanA * du + dirA * (beamMid + dv),
+      c.l + tanL * du + dirL * (beamMid + dv),
+      capBot
+    ]
+    quad(
+      [capPt(STRADDLE_CAP_HU, beamHalf), capPt(STRADDLE_CAP_HU, -beamHalf), capPt(-STRADDLE_CAP_HU, -beamHalf), capPt(-STRADDLE_CAP_HU, beamHalf)],
+      [0, -1, 0],
+      SOFFIT
+    )
+    return true
+  }
+
   function piers(r: Road): void {
     const total = r.run[r.run.length - 1], count = Math.floor(total / data.pierM + 0.5), pitch = total / Math.max(1, count)
     const offsets = r.half < 5.6 ? [0] : r.half < 9.5 ? [-0.52, 0.52] : [-0.68, 0, 0.68]
-    for (let k = 0; k < count; k++) for (const slide of [0, 3, -3, 6, -6, 9, -9, 12, -12]) {
-      const run = (k + 0.5) * pitch + slide
-      if (run < 4 || run > total - 4) continue
-      const c = spot(r, run), ground = levelAt(levels, c.a, c.l)
-      if (ground === null) continue
-      const d = deckDepth(r, [c.a, c.l, c.y])
-      const top = c.y - d
-      if (top - ground < 2.2) break
-      const feet = offsets.map((o) => [c.a - c.ul * o * r.half, c.l + c.ua * o * r.half])
-      // Check both the columns (with footing clearance) and the cap center against any lower deck (B05).
-      const pierPoints = [...feet, [c.a, c.l]]
-      const blocksLowerDeck = pierPoints.some(([a, l]) =>
-        rails(a, l, TRACK_HALF_M) !== null ||
-        over(a, l, 2.2).some((o) => o.road !== r && o.y < c.y - 0.5 && o.y > ground - 1.5)
-      )
-      if (blocksLowerDeck) continue
-      const capH = Math.min(1.2, Math.max(0.55, (top - ground) * 0.45))
-      const [tx, tz] = world(c.ua, c.ul)
-      for (const [a, l] of feet) {
-        const [x, z] = world(a, l)
-        // Sample both the actual post-SouthBayCut ground mesh (including footing corners) and the
-        // raw survey grid, taking the lowest so no pier footing ever hovers over lowered terrain or roads.
-        const footSamples = [
-          levelAt(levels, a, l),
-          meshGround(a, l),
-          meshGround(a - 0.6, l - 0.6),
-          meshGround(a + 0.6, l - 0.6),
-          meshGround(a - 0.6, l + 0.6),
-          meshGround(a + 0.6, l + 0.6)
-        ].filter((v): v is number => v !== null)
-        const baseG = footSamples.length ? Math.min(...footSamples) : ground
-        const footY = baseG - 1.4
-        const colTop = top - capH + 0.1
-        const footH = Math.min(1.05, Math.max(0, (colTop - footY) * 0.28))
-        const hAcross = offsets.length > 1 ? 0.85 : 1.2
-        if (footH >= 0.35) box(acc, x, z, tx, tz, 1.16, hAcross + 0.28, footY, footY + footH, PIER, SURF_PLAIN)
-        box(acc, x, z, tx, tz, 0.88, hAcross, footY + Math.max(0, footH - 0.05), colTop, PIER, SURF_PLAIN)
+    for (let k = 0; k < count; k++) {
+      let placed = false
+      let tooLow = false
+      for (const slide of [0, 3, -3, 6, -6, 9, -9, 12, -12]) {
+        const run = (k + 0.5) * pitch + slide
+        if (run < 4 || run > total - 4) continue
+        const c = spot(r, run), ground = levelAt(levels, c.a, c.l) ?? meshGround(c.a, c.l)
+        if (ground === null) continue
+        const d = deckDepth(r, [c.a, c.l, c.y])
+        const top = c.y - d
+        if (top - ground < 2.2) { tooLow = true; break }
+        const feet = offsets.map((o) => [c.a - c.ul * o * r.half, c.l + c.ua * o * r.half])
+        // Check both the columns (with footing clearance) and the cap center against any lower deck (B05).
+        const pierPoints = [...feet, [c.a, c.l]]
+        const blocksLowerDeck = pierPoints.some(([a, l]) =>
+          rails(a, l, TRACK_HALF_M) !== null ||
+          over(a, l, 2.2).some((o) => o.road !== r && o.y < c.y - 0.5 && o.y > ground - 1.5)
+        )
+        if (blocksLowerDeck) continue
+        const capH = Math.min(1.2, Math.max(0.55, (top - ground) * 0.45))
+        const [tx, tz] = world(c.ua, c.ul)
+        for (const [a, l] of feet) {
+          const [x, z] = world(a, l)
+          const baseG = pierGroundAt(a, l, ground)
+          const footY = baseG - 1.4
+          const colTop = top - capH + 0.1
+          const footH = Math.min(1.05, Math.max(0, (colTop - footY) * 0.28))
+          const hAcross = offsets.length > 1 ? 0.85 : 1.2
+          if (footH >= 0.35) box(acc, x, z, tx, tz, 1.16, hAcross + 0.28, footY, footY + footH, PIER, SURF_PLAIN)
+          box(acc, x, z, tx, tz, 0.88, hAcross, footY + Math.max(0, footH - 0.05), colTop, PIER, SURF_PLAIN)
+        }
+        const [x, z] = world(c.a, c.l)
+        box(acc, x, z, tx, tz, 1.05, Math.max(1.4, r.half - 0.85), top - capH, Math.min(top + 0.04, c.y - 0.12), PIER, SURF_PLAIN)
+        placed = true
+        break
       }
-      const [x, z] = world(c.a, c.l)
-      box(acc, x, z, tx, tz, 1.05, Math.max(1.4, r.half - 0.85), top - capH, Math.min(top + 0.04, c.y - 0.12), PIER, SURF_PLAIN)
-      break
+      if (!placed && !tooLow) {
+        for (const slide of [0, 4, -4, 8, -8, 12, -12]) {
+          const run = (k + 0.5) * pitch + slide
+          if (run < 4 || run > total - 4) continue
+          if (tryStraddleBent(r, run)) break
+        }
+      }
     }
   }
 
