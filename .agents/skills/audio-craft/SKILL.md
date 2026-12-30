@@ -17,7 +17,7 @@ The rider sits in a closed, quiet cabin. Sound must tell where the train is and 
 | `src/audio/acousticSpaces.ts`, `bodyCreaks.ts`, `rainOnGlass.ts`, `stationAmbience.ts`, `passingTrain.ts`, `switchKnock.ts` | One sound source each |
 | `src/audio/railAcoustics.ts` | The drive table: motor tones and air conditioning of each train |
 | `src/audio/driveVoice.ts`, `cabinAir.ts` | The layers of the traction and of the air conditioning |
-| `src/audio/stationSignals.ts` | Bell, and the departure call: door warning, then chime |
+| `src/audio/stationSignals.ts`, `plugDoor.ts` | Bell, and the departure call: door warning, closing plug door, chime |
 | `src/world/phaseBreaks.ts` | Neutral sections of the overhead line on the Northeast Corridor |
 | `src/world/lineSwitches.ts` | The switches under the train, by route metre |
 | `src/core/Engine.ts` | Fills one reused `TrainAudioMotion` per frame. The only place that reads the world for sound |
@@ -123,6 +123,8 @@ npm run typecheck && npm run build && npm run check:budgets
 - No synthetic horn, also not the music horn of the JR 285: the owner rejected all of them. The door warning marks a departure.
 - The doors do not move on the line to Portland. Tie a departure sound to the departure, not to the doors.
 - `TONE_LEVEL` in `cabinAir.ts` sets fan tones against air noise. The two have different spectra, so check a render, not the numbers.
+- One loud band is not a loud sound. The air conditioning passed at 100 Hz and nobody heard it. Judge it A-weighted above 200 Hz.
+- The departure call and the doors of the train model share `src/stations/departureTimes.ts`. Change the times there only.
 - Judge a power loss per band, not on the total level.
 - A `ConvolverNode` scales its response by itself (`normalize`). Set levels on the sends, not in the response.
 - Boston to Portland reports `curvature` 0 and `viaductFactor` 0 (`WorldSpline.sampleLocal`). Curve creaks and the viaduct space stay silent there.

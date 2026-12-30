@@ -27,6 +27,7 @@ import {
   sampleBorderCrossingAtS,
   type BorderCrossingPhase
 } from '../world/borderCrossing'
+import { DEPARTURE_CALL_LEAD_SEC, DOORS_CLOSE_LEAD_SEC } from './departureTimes'
 import { inPhaseBreak } from '../world/phaseBreaks'
 
 export const DEFAULT_CRUISE_KMH = 192
@@ -37,11 +38,10 @@ export const APPROACH_TRIGGER_M = 3400
 export const BRAKING_TRIGGER_M = 1650
 export const DEFAULT_DWELL_SEC = 120
 export const INITIAL_BOOT_DWELL_SEC = 120
-export const DEPARTURE_CHIME_LEAD_SEC = 2.6
 /** The longest stand for the files of the next leg. After it the train leaves with the simple models. */
 export const LEG_WAIT_LIMIT_SEC = 120
 /** The countdown stands here until the leg is ready. */
-export const LEG_WAIT_COUNT_SEC = 5
+export const LEG_WAIT_COUNT_SEC = 7
 /** Distance from the departure platform across which traction tapers gently to give leg assets extra compile/load buffer. */
 const THROAT_BUFFER_M = 400
 
@@ -408,7 +408,24 @@ export class StationMotion {
 
   public toggleHold(): boolean {
     this.hold = this.atServiceEnd() || !this.hold
+    // A stopped departure starts again with the whole call.
+    if (this.hold && this.phase === 'dwelling' && this.dwellRemainingSec <= DEPARTURE_CALL_LEAD_SEC) {
+      this.dwellRemainingSec = DEPARTURE_CALL_LEAD_SEC + 0.05
+      this.departureChimeFired = false
+    }
     return this.hold
+  }
+
+  protected mayDepart(): boolean {
+    return this.phase === 'dwelling' && !this.atServiceEnd() && !this.waitsForLeg()
+  }
+
+  /** The rider asks to leave: the call sounds, the doors close, then the train goes. */
+  public callDeparture(): boolean {
+    if (!this.mayDepart() || (!this.hold && this.dwellRemainingSec <= DEPARTURE_CALL_LEAD_SEC)) return false
+    this.hold = false
+    this.dwellRemainingSec = Math.min(this.dwellRemainingSec, DEPARTURE_CALL_LEAD_SEC + 0.05)
+    return true
   }
 
   /**
@@ -416,7 +433,7 @@ export class StationMotion {
    */
   public departNow(): StationMotionEvents {
     const events: StationMotionEvents = {}
-    if (this.phase !== 'dwelling' || this.atServiceEnd() || this.waitsForLeg()) return events
+    if (!this.mayDepart()) return events
     const departingStation = this.getNextStation()
     this.hold = false
     this.dwellRemainingSec = 0
@@ -601,7 +618,7 @@ export class StationMotion {
       if (this.atServiceEnd()) this.hold = true
       if (!this.hold) {
         this.dwellRemainingSec = this.countDown(dt)
-        if (!this.departureChimeFired && this.dwellRemainingSec <= DEPARTURE_CHIME_LEAD_SEC) {
+        if (!this.departureChimeFired && this.dwellRemainingSec <= DEPARTURE_CALL_LEAD_SEC) {
           this.departureChimeFired = true
           events.departureChimeFor = nextSt
         }
@@ -836,7 +853,7 @@ export class StationMotion {
     const doorsOpen = !this.bostonDeparture &&
       this.phase === 'dwelling' &&
       this.dwellElapsedSec >= 0.8 &&
-      (this.hold || this.dwellRemainingSec > DEPARTURE_CHIME_LEAD_SEC)
+      (this.hold || this.dwellRemainingSec > DOORS_CLOSE_LEAD_SEC)
     return {
       s: this.s,
       speedMs: this.speedMs,

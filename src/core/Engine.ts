@@ -2763,16 +2763,14 @@ export class Engine {
       toggleStationHold: () => {
         if (this.stationMotion.atServiceEnd()) return store.setActiveDrawer('route')
         const holding = this.stationMotion.toggleHold()
+        if (holding) this.soundscape.stopDepartureCall()
         this.syncTelemetryToStore()
         useTrainStore.getState().showToast(holding ? 'Holding at platform' : 'Dwell timer resumed')
       },
       departNow: () => {
         if (this.stationMotion.atServiceEnd()) return store.setActiveDrawer('route')
-        const ev = this.stationMotion.departNow()
-        if (ev.departedFromStation) {
-          this.soundscape.playDepartureCall()
-          this.soundscape.playAirBrakeRelease(0.11)
-          useTrainStore.getState().showToast(`Departing ${ev.departedFromStation.name}`)
+        if (this.stationMotion.callDeparture()) {
+          useTrainStore.getState().showToast('Doors closing')
           this.syncTelemetryToStore()
         }
       },
@@ -3968,7 +3966,8 @@ export class Engine {
       getMotionDiagnostics: () => this.stationMotion.getSnapshot(),
       getBorderCrossingDiagnostics: () => this.buildBorderCrossingDiagnostics(),
       departNow: () => {
-        useTrainStore.getState().actions.departNow?.()
+        this.stationMotion.departNow()
+        this.syncTelemetryToStore()
       },
       findInteractiveFixtureScreenPoint: (kind: InteractiveCabinKind) => {
         const s = useTrainStore.getState()

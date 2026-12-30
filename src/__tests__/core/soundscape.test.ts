@@ -497,31 +497,36 @@ describe('what the rider hears of the place', () => {
 })
 
 describe('station calls', () => {
-  it('warns that the doors close, then plays the chime of the train, once for each departure', () => {
+  it('warns for three seconds, closes the doors, then plays the chime of the train, once for each departure', () => {
     const chimes = new Set<string>(), doors = new Set<string>()
     for (const { id: train } of PLAYER_TRAINS) {
       const ctx = new FakeAudioContext()
       const audio = ctx as unknown as BaseAudioContext
-      const signals = new StationSignals(audio, audio.destination, audio.destination)
+      const signals = new StationSignals(audio, audio.destination, audio.destination, audio.createBuffer(1, 1, 8000))
       const { chime, door } = VOICES[train]
       signals.update({ ...cruise, train, country: 'USA', speedKmh: 0, stationPhase: 'dwelling', stationDistanceM: 0 }, 1)
       signals.departure()
       signals.departure()
       const tones = ctx.createdOscillators.splice(0)
-      const beeps = tones.splice(0, door.closeHz.length)
-      expect(beeps.map(d => d.frequency.value)).toEqual([...door.closeHz])
-      expect(tones).toHaveLength(chime.hz.length * chime.partials.length)
-      expect(tones[0].startedAt!).toBeGreaterThan(beeps.at(-1)!.stoppedAt!)
+      const melody = tones.splice(-chime.hz.length * chime.partials.length)
+      const beeps = tones.filter(d => door.closeHz.includes(d.frequency.value))
+      const seal = tones.filter(d => !beeps.includes(d))
+      expect(beeps.at(-1)!.stoppedAt! - beeps[0].startedAt!).toBeGreaterThan(2.6)
+      expect(seal.length).toBeGreaterThan(0)
+      expect(seal[0].startedAt!).toBeGreaterThan(beeps.at(-1)!.stoppedAt!)
+      expect(melody[0].startedAt!).toBeGreaterThan(seal.at(-1)!.stoppedAt!)
       chimes.add(chime.hz.join())
       doors.add(`${door.wave ?? 'sine'}:${door.closeHz.join('-')}:${door.stepSec}`)
     }
-    for (const set of [chimes, doors]) expect(set.size).toBe(PLAYER_TRAINS.length)
+    expect(chimes.size).toBe(PLAYER_TRAINS.length)
+    // The two Chinese trains have the same door buzzer.
+    expect(doors.size).toBe(PLAYER_TRAINS.length - 1)
   })
 
   it.each(['amtrak-acela', 'amtrak-avelia-liberty'] as const)('rings the bell of the %s loud enough for the cabin', (train) => {
     const ctx = new FakeAudioContext()
     const audio = ctx as unknown as BaseAudioContext
-    const signals = new StationSignals(audio, audio.destination, audio.destination)
+    const signals = new StationSignals(audio, audio.destination, audio.destination, audio.createBuffer(1, 1, 8000))
     signals.update({ ...cruise, train, country: 'USA', cameraMode: 'window', speedKmh: 9, stationPhase: 'departing', stationDistanceM: 5 }, 1)
     expect(signals.bells).toBe(1)
     expect(signals.bellBus.gain.value).toBeGreaterThan(0.03)

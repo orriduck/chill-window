@@ -90,7 +90,7 @@ export const DRIVES: Record<TrainModelId, Drive> = {
       ]
     },
     hvac: {
-      cabinLevel: 1.25, ductHz: 110, airHz: 975, airTrim: 0.02, auxHz: 66.8, auxLevel: 0.92, blowerHz: 390, blowerLevel: 0.22,
+      cabinLevel: 1.9, ductHz: 110, airHz: 975, airTrim: 0.3, auxHz: 66.8, auxLevel: 0.92, blowerHz: 390, blowerLevel: 0.22,
       tones: [[110, -8], [57, -16], [219, -18]], upSec: 1.5, downSec: 1.7
     }
   },
@@ -108,7 +108,7 @@ export const DRIVES: Record<TrainModelId, Drive> = {
       ]
     },
     hvac: {
-      cabinLevel: 0.77, ductHz: 162, airHz: 1041, airTrim: 0.65, auxHz: 60, auxLevel: 1.0, blowerHz: 430, blowerLevel: 0.58,
+      cabinLevel: 0.95, ductHz: 162, airHz: 1041, airTrim: 0.65, auxHz: 60, auxLevel: 1.0, blowerHz: 430, blowerLevel: 0.58,
       tones: [[90, -4.4], [118, -9.4], [296, -11.4], [180, -13.4], [888, -24.4]], upSec: 1.5, downSec: 1.7
     }
   },
@@ -129,7 +129,7 @@ export const DRIVES: Record<TrainModelId, Drive> = {
       ]
     },
     hvac: {
-      cabinLevel: 1.04, ductHz: 172, airHz: 760, airTrim: 0.4, auxHz: 60, auxLevel: 1.25, blowerHz: 355, blowerLevel: 1.0,
+      cabinLevel: 1.28, ductHz: 172, airHz: 760, airTrim: 0.4, auxHz: 60, auxLevel: 1.25, blowerHz: 355, blowerLevel: 1.0,
       tones: [[120, -10], [209, -9], [180, -13], [294, -14], [360, -15], [480, -17]], upSec: 1.5, downSec: 1.7
     }
   },
@@ -145,7 +145,7 @@ export const DRIVES: Record<TrainModelId, Drive> = {
       ]
     },
     hvac: {
-      cabinLevel: 1.2, ductHz: 110, airHz: 1313, airTrim: 0.053, auxHz: 50, auxLevel: 0.86, blowerHz: 410, blowerLevel: 0.48,
+      cabinLevel: 1.8, ductHz: 110, airHz: 1313, airTrim: 0.3, auxHz: 50, auxLevel: 0.86, blowerHz: 410, blowerLevel: 0.48,
       tones: [[98, -9], [110, -11], [144, -12]], upSec: 1.2, downSec: 1.5
     }
   },
@@ -164,7 +164,7 @@ export const DRIVES: Record<TrainModelId, Drive> = {
       ]
     },
     hvac: {
-      cabinLevel: 0.42, ductHz: 155, airHz: 841, airTrim: 2.19, auxHz: 50, auxLevel: 1.04, blowerHz: 375, blowerLevel: 0.72,
+      cabinLevel: 0.37, ductHz: 155, airHz: 841, airTrim: 2.19, auxHz: 50, auxLevel: 1.04, blowerHz: 375, blowerLevel: 0.72,
       tones: [[100, -1.4], [150, -5.4], [300, -7.4]], upSec: 1.7, downSec: 2.0
     }
   },
@@ -177,7 +177,7 @@ export const DRIVES: Record<TrainModelId, Drive> = {
       ]
     },
     hvac: {
-      cabinLevel: 1.09, ductHz: 110, airHz: 1700, airTrim: 0.4, auxHz: 50, auxLevel: 1.18, blowerHz: 335, blowerLevel: 0.94,
+      cabinLevel: 1.5, ductHz: 110, airHz: 1700, airTrim: 0.4, auxHz: 50, auxLevel: 1.18, blowerHz: 335, blowerLevel: 0.94,
       tones: [[100, -6], [149, -10], [187, -17]], upSec: 1.5, downSec: 1.7
     }
   },
@@ -194,7 +194,7 @@ export const DRIVES: Record<TrainModelId, Drive> = {
       ]
     },
     hvac: {
-      cabinLevel: 0.95, ductHz: 110, airHz: 571, airTrim: 0.34, auxHz: 50, auxLevel: 0.78, blowerHz: 360, blowerLevel: 0.18,
+      cabinLevel: 1.85, ductHz: 110, airHz: 571, airTrim: 0.34, auxHz: 50, auxLevel: 0.78, blowerHz: 360, blowerLevel: 0.18,
       tones: [[67, -10], [95, -12], [145, -12], [297, -20]], upSec: 1.6, downSec: 1.9
     }
   },
@@ -212,7 +212,7 @@ export const DRIVES: Record<TrainModelId, Drive> = {
       ]
     },
     hvac: {
-      cabinLevel: 0.7, ductHz: 110, airHz: 681, airTrim: 0.5, auxHz: 60, auxLevel: 0.75, blowerHz: 340, blowerLevel: 0.16,
+      cabinLevel: 1.22, ductHz: 110, airHz: 681, airTrim: 0.5, auxHz: 60, auxLevel: 0.75, blowerHz: 340, blowerLevel: 0.16,
       tones: [[99, -12], [127, -12], [291, -13], [323, -13], [493, -13], [381, -16]], upSec: 1.5, downSec: 1.7
     }
   }

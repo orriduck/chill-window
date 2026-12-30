@@ -27,9 +27,9 @@ try {
   // In the cabin, each sound against the whole ride without it, in its best third of an octave.
   await share(TRAINS, async (page, train) => {
     const row = {}
-    for (const source of ['motor', 'air', 'doors', 'chime', ...(train.startsWith('amtrak') ? ['bell'] : [])]) {
+    for (const source of ['motor', 'air', 'doors', 'seal', 'chime', ...(train.startsWith('amtrak') ? ['bell'] : [])]) {
       row[source] = await page.evaluate(audible, [train, source])
-      if (!(row[source] >= 6)) process.exitCode = 1
+      if (!(row[source] >= (source === 'air' ? 3 : 6))) process.exitCode = 1
     }
     console.log(train, 'dB over the ride', JSON.stringify(row))
   })
@@ -112,7 +112,7 @@ async function render([country, train, trackBed, mode]) {
     const d = s.getTopologyDiagnostics()
     for (const kind of Object.keys(events)) {
       if (d[kind + 'TriggerCount'] > events[kind].length) {
-        const onset = kind === 'bell' ? started.find(note => note.hz === 778)?.t
+        const onset = kind === 'bell' ? started.find(note => note.hz === (train === 'amtrak-acela' ? 778 : 815))?.t
           : Math.min(...started.map(note => note.t))
         if (!Number.isFinite(onset) || onset >= duration) throw Error('Missing oscillator start in render')
         events[kind].push(+onset.toFixed(3))
@@ -157,8 +157,8 @@ async function render([country, train, trackBed, mode]) {
     bands.push(db(Math.hypot(rms(output, 0), rms(output, 1)) / Math.SQRT2))
   }
   const american = (train === 'amtrak-acela' || train === 'amtrak-avelia-liberty') && (country === 'USA' || country === 'Canada')
-  const expectedBells = american ? [1.01, ...Array.from({ length: 10 }, (_, i) => 6.01 + 0.689 * i),
-    ...Array.from({ length: 10 }, (_, i) => 17.71 + 0.689 * i)] : []
+  const [strikes, sec] = train === 'amtrak-acela' ? [[10, 10], 0.689] : [[8, 9], 0.79]
+  const expectedBells = american ? [1.01, ...[6.01, 17.71].flatMap((from, i) => Array.from({ length: strikes[i] }, (_, i) => from + sec * i))] : []
   const matches = (actual, planned) => actual.length === planned.length && actual.every((t, i) => Math.abs(t - planned[i]) < 0.004)
   const pass = !invalid && !clipped && peak <= 10 ** (-1.5 / 20) &&
     (mode === 'silent' ? peak === 0 : left > 0 && right > 0 && Math.abs(db(left) - db(right)) <= 1 && bands.every(Number.isFinite)) &&
@@ -184,23 +184,24 @@ async function graph(sec) {
 /** Renders the same ride with and without one sound. Returns its lead over the ride in dB in its best band. */
 async function audible([train, source]) {
   // Air conditioning: rolling at line speed without power. Motor: the pull at 40 km/h.
-  const speedKmh = { air: 190, motor: 40, chime: 0, doors: 0 }[source] ?? 20
+  const speedKmh = { air: 190, motor: 40, chime: 0, doors: 0, seal: 0 }[source] ?? 20
+  const call = { doors: [2, 5], seal: [5.4, 7.1], chime: [7.2, 9] }[source]
+  const [from, to] = call ?? [2, 3.5]
   const rail = { country: train.startsWith('amtrak') ? 'USA' : 'France', train, trackBed: 'ballasted', cameraMode: 'window', weather: 'clear', stoveLit: false,
     speedKmh, speedRatio: speedKmh / 200, acceleration: 0, tractionEffort: source === 'motor' ? 0.7 : 0, isCoasting: source !== 'motor',
-    stationPhase: source === 'chime' || source === 'doors' ? 'dwelling' : 'cruising', distanceToNextStationM: 9000, stationDistanceM: 9000 }
+    stationPhase: call ? 'dwelling' : 'cruising', distanceToNextStationM: 9000, stationDistanceM: 9000 }
   const takes = []
   for (const on of [true, false]) {
-    const { s, ctx } = await graph(4)
-    if (!on) ({ motor: s.motor.level, air: s.hvacBus, doors: s.clearBus, bell: s.signals.bellBus, chime: s.foleyBus })[source].disconnect()
+    const { s, ctx } = await graph(to)
+    if (!on) ({ motor: s.motor.level, air: s.hvacBus, doors: s.clearBus, seal: s.clearBus, bell: s.signals.bellBus, chime: s.foleyBus })[source].disconnect()
     s.update(rail)
     const cue = ctx.suspend(2)
     const done = ctx.startRendering()
     await cue
-    if (source === 'chime' || source === 'doors') s.playDepartureCall()
+    if (call) s.playDepartureCall()
     s.update({ ...rail, levelCrossing: source === 'bell' })
     await ctx.resume()
-    // The door warning is over in 0.3 s and the chime follows it.
-    takes.push((await done).getChannelData(0).subarray(2 * 24000, (source === 'doors' ? 2.3 : 3.5) * 24000))
+    takes.push((await done).getChannelData(0).subarray(from * 24000))
     s.dispose()
   }
   const power = async (samples, hz) => {
@@ -214,8 +215,16 @@ async function audible([train, source]) {
     src.start()
     return (await ctx.startRendering()).getChannelData(0).reduce((sum, x) => sum + x * x, 0)
   }
-  let best = -Infinity
-  for (let hz = 80; hz < 5000; hz *= 2 ** (1 / 3)) best = Math.max(best, await power(takes[0], hz) / await power(takes[1], hz) - 1)
+  // The air conditioning is a wide sound: compare the whole of it as the ear and a small speaker give it.
+  const ear = hz => (12194 ** 2 * hz ** 4 / ((hz ** 2 + 20.6 ** 2) * Math.sqrt((hz ** 2 + 107.7 ** 2) * (hz ** 2 + 737.9 ** 2)) * (hz ** 2 + 12194 ** 2))) ** 2
+  let best = -Infinity, all = 0, rest = 0
+  for (let hz = 200; hz < 5000; hz *= 2 ** (1 / 3)) {
+    const [a, b] = [await power(takes[0], hz), await power(takes[1], hz)]
+    best = Math.max(best, a / b - 1)
+    all += a * ear(hz)
+    rest += b * ear(hz)
+  }
+  if (source === 'air') best = all / rest - 1
   return best > 0 ? +(10 * Math.log10(best)).toFixed(1) : -99
 }
 

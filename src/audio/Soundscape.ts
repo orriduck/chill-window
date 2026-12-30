@@ -35,7 +35,6 @@ export {
 }
 
 export type CabinFoleyKind = 'shade' | 'curtain' | 'door' | 'switch' | 'prop' | 'seat'
-export type DoorFoleyKind = 'open' | 'close'
 export type PassingWhooshKind = 'mast' | 'bridge' | 'tunnel' | 'canopy'
 
 /** Background-tab resilient Web Audio lookahead cadence (survives 1 Hz browser background throttling). */
@@ -184,7 +183,6 @@ export interface SoundscapeTopologyDiagnostics {
   chimeTriggerCount: number
   doorWarningCount: number
   doorOpenTriggerCount: number
-  doorCloseTriggerCount: number
   foleyTriggerCount: number
   lastFoleyKind: CabinFoleyKind | null
   tunnelWhooshCount: number
@@ -256,8 +254,8 @@ export function createEmptyMix(): TrainSoundMix {
 
 /** The wheels and the wind stay under the motor, the air conditioning and the signals. */
 const ROLLING_LEVEL = 0.6
-const MOTOR_LEVEL = { window: 0.02, exterior: 0.024 }
-const HVAC_LEVEL = { stand: 0.2, speed: 0.2 }
+const MOTOR_LEVEL = { window: 0.032, exterior: 0.038 }
+const HVAC_LEVEL = { stand: 0.29, speed: 0.145 }
 
 export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSoundMix): TrainSoundMix {
   const speed = clamp(motion.speedRatio)
@@ -349,7 +347,7 @@ export function computeTrainSoundMixInto(motion: TrainAudioMotion, out: TrainSou
     ((isInterior ? 460 : 820) + speed200 * 240 + viaduct * 360) * (isSubseaTunnel ? 1 - tunnel * 0.24 : 1.0)
 
   // --- Per-Train Cabin HVAC, Roof Compressor/HEP Hum & Power-Car Cooling Blowers ---
-  const blower = (phase === 'dwelling' ? 0.68 : 1) * (1 - 0.42 * clamp(motion.doorOpenProgress ?? 0))
+  const blower = 1 - 0.2 * clamp(motion.doorOpenProgress ?? 0)
   const hvacGain = neutralSection ? 0 : blower * hvac.cabinLevel * (HVAC_LEVEL.stand + speed200 * HVAC_LEVEL.speed) * (isInterior ? 1 : 0.18)
   const compressorHumGain = neutralSection ? 0 : (phase === 'dwelling' ? 0.00042 : 0.00075) * hvac.auxLevel
   const driveLoad = Math.max(pullingDrive, brakingDrive * 0.85, phase === 'dwelling' ? 0.34 : 0.46)
@@ -510,7 +508,6 @@ export class Soundscape {
 
   // Lightweight diagnostic counters (zero allocations)
   private doorOpenTriggerCount = 0
-  private doorCloseTriggerCount = 0
   private foleyTriggerCount: number = 0
   private lastFoleyKind: CabinFoleyKind | null = null
   private tunnelWhooshCount = 0
@@ -618,7 +615,6 @@ export class Soundscape {
       chimeTriggerCount: this.signals?.chimes ?? 0,
       doorWarningCount: this.signals?.doorWarnings ?? 0,
       doorOpenTriggerCount: this.doorOpenTriggerCount,
-      doorCloseTriggerCount: this.doorCloseTriggerCount,
       foleyTriggerCount: this.foleyTriggerCount,
       lastFoleyKind: this.lastFoleyKind,
       tunnelWhooshCount: this.tunnelWhooshCount,
@@ -1058,7 +1054,7 @@ export class Soundscape {
     foleyBus.gain.value = this.railsVolume * 0.85
     foleyBus.connect(interiorPresenceFilter)
 
-    this.signals = new StationSignals(ctx, clearBus, foleyBus)
+    this.signals = new StationSignals(ctx, clearBus, foleyBus, this.noiseBuffer!)
     this.jointBus = ctx.createGain()
     this.jointBus.gain.value = 0
     this.jointBus.connect(railsBus)
@@ -1233,7 +1229,7 @@ export class Soundscape {
   public update(motion: TrainAudioMotion): void {
     // Always track door & tunnel edge state cleanly (zero per-frame allocations)
     const doorProgress = motion.doorOpenProgress
-    let doorEvent: DoorFoleyKind | null = null
+    let doorsOpened = false
     if (typeof doorProgress === 'number') {
       if (this.lastDoorState === null || this.lastDoorProgress === null) {
         this.lastDoorState = doorProgress >= 0.5 ? 'open' : 'closed'
@@ -1242,10 +1238,9 @@ export class Soundscape {
         const delta = doorProgress - this.lastDoorProgress
         if (this.lastDoorState === 'closed' && delta > 0.005 && doorProgress > 0.02) {
           this.lastDoorState = 'open'
-          doorEvent = 'open'
+          doorsOpened = true
         } else if (this.lastDoorState === 'open' && delta < -0.005 && doorProgress < 0.98) {
           this.lastDoorState = 'closed'
-          doorEvent = 'close'
         }
         this.lastDoorProgress = doorProgress
       }
@@ -1337,9 +1332,7 @@ export class Soundscape {
       )
     }
 
-    if (doorEvent) {
-      this.playDoorFoley(doorEvent)
-    }
+    if (doorsOpened) this.playDoorsOpen()
 
     if (tunnelTransition && this.speedRatio > 0.08) {
       this.triggerPassingWhoosh('tunnel', 0.65 + this.speedRatio * 0.45)
@@ -1545,71 +1538,37 @@ export class Soundscape {
     if (this.running && !this.muted) this.signals?.departure()
   }
 
+  /** The rider holds the train: the doors stay open. */
+  public stopDepartureCall(): void {
+    this.signals?.stopDeparture()
+  }
+
   /** The rider boards at another station: the air conditioning starts again. */
   public boardAtStation(): void {
     this.cabinAir?.restart()
   }
 
-  /**
-   * Pneumatic sliding plug-door foley + per-train vestibule door warning beep/chime:
-   * - 'open': optional train open chime + compressed-air release hiss + slide rail glide
-   * - 'close': train-specific closing alert (CR beeps / Stadler dual-tone / TGV buzzer / JR chime / ADA alert)
-   *   + pneumatic closing air + damped mechanical plug-seal thud
-   */
-  public playDoorFoley(kind: DoorFoleyKind): void {
+  /** The doors open: the chime of the train if it has one, the air and the slide rail. The departure call closes them. */
+  public playDoorsOpen(): void {
     if (!this.running || !this.ctx || !this.railsBus || !this.noiseBuffer || this.muted) return
     const now = this.ctx.currentTime
-    if (kind === 'open') {
-      this.signals?.doorsOpen()
-      this.doorOpenTriggerCount += 1
-      const src = this.ctx.createBufferSource()
-      src.buffer = this.noiseBuffer
-      const bp = this.ctx.createBiquadFilter()
-      bp.type = 'bandpass'
-      bp.frequency.setValueAtTime(1150, now)
-      bp.frequency.exponentialRampToValueAtTime(2200, now + 0.14)
-      bp.frequency.exponentialRampToValueAtTime(920, now + 0.44)
-      bp.Q.value = 1.6
+    this.signals?.doorsOpen()
+    this.doorOpenTriggerCount += 1
+    const src = this.ctx.createBufferSource()
+    src.buffer = this.noiseBuffer
+    const bp = this.ctx.createBiquadFilter()
+    bp.type = 'bandpass'
+    bp.frequency.setValueAtTime(1150, now)
+    bp.frequency.exponentialRampToValueAtTime(2200, now + 0.14)
+    bp.frequency.exponentialRampToValueAtTime(920, now + 0.44)
+    bp.Q.value = 1.6
 
-      const g = this.ctx.createGain()
-      g.gain.setValueAtTime(0.0005, now)
-      g.gain.linearRampToValueAtTime(0.085, now + 0.035)
-      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.45)
-      src.connect(bp).connect(g).connect(this.railsBus)
-      src.start(now, 0.1, 0.48)
-    } else {
-      this.doorCloseTriggerCount += 1
-      // 1. Pneumatic closing air sweep
-      const src = this.ctx.createBufferSource()
-      src.buffer = this.noiseBuffer
-      const bp = this.ctx.createBiquadFilter()
-      bp.type = 'bandpass'
-      bp.frequency.setValueAtTime(1450, now)
-      bp.frequency.exponentialRampToValueAtTime(760, now + 0.4)
-      bp.Q.value = 1.5
-
-      const g = this.ctx.createGain()
-      g.gain.setValueAtTime(0.0005, now)
-      g.gain.linearRampToValueAtTime(0.072, now + 0.04)
-      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.42)
-      src.connect(bp).connect(g).connect(this.railsBus)
-      src.start(now, 0.25, 0.45)
-
-      // 2. Damped low-frequency mechanical plug-seal thud when locking shut
-      const sealT = now + 0.36
-      const thudOsc = this.ctx.createOscillator()
-      thudOsc.type = 'sine'
-      thudOsc.frequency.setValueAtTime(98, sealT)
-      thudOsc.frequency.exponentialRampToValueAtTime(42, sealT + 0.11)
-
-      const thudEnv = this.ctx.createGain()
-      thudEnv.gain.setValueAtTime(0.0005, sealT)
-      thudEnv.gain.linearRampToValueAtTime(0.11, sealT + 0.012)
-      thudEnv.gain.exponentialRampToValueAtTime(0.0006, sealT + 0.14)
-      thudOsc.connect(thudEnv).connect(this.railsBus)
-      thudOsc.start(sealT)
-      thudOsc.stop(sealT + 0.16)
-    }
+    const g = this.ctx.createGain()
+    g.gain.setValueAtTime(0.0005, now)
+    g.gain.linearRampToValueAtTime(0.085, now + 0.035)
+    g.gain.exponentialRampToValueAtTime(0.0008, now + 0.45)
+    src.connect(bp).connect(g).connect(this.railsBus)
+    src.start(now, 0.1, 0.48)
   }
 
   /**

@@ -29,6 +29,8 @@ The mode names describe synthesis roles. The three quiet additions use the propo
 
 Cross-check with [Acela 2159 at BWI](https://archive.org/details/youtube-Mw_gwUt97jo), excluding the first train. The 1740–1810 Hz envelope peaks every 660 ms on average from 66.00 to 72.60 s. Paired peaks move from 1802/2970 Hz at 65.45 s to 1797/2962 at 67.30 and 1774/2953 at 69.95. That upward shift from the bench sample and shorter interval are consistent with approach Doppler. Whole-mix 400 ms RMS was −39.3 dBFS at 59 s (background), −13.5 at 61 (horn) and −27.6 at 69 (approach). The narrow bell band alone reached −29.1 at 69.30 s. Distance, bandwidth and gain differ. No specific bell installation on either power car was established.
 
+The above is the electronic bell of the Acela 2000. The Avelia Liberty has a second approved bell, a big bronze one after an Amtrak HHP-8: 407, 815, 1498, 1711, 2842, 4238 and 5792 Hz and three close partners, one strike each 790 ms, 20 dB falls of 0.2 to 1.6 s and a clapper at 3 kHz. The owner chose it. It is not a claim about the bell of the real train.
+
 ### MBTA arrival cross-check and balance
 
 [North Leominster outbound arrival](https://commons.wikimedia.org/wiki/File:Outbound_train_arriving_at_North_Leominster_station.webm), [240p source](https://upload.wikimedia.org/wikipedia/commons/transcoded/4/46/Outbound_train_arriving_at_North_Leominster_station.webm/Outbound_train_arriving_at_North_Leominster_station.webm.240p.vp9.webm), decoded at 24 kHz mono. The 4.14–4.40 kHz band (third-order Butterworth applied forward and backward) shows eleven regular strikes before the train passes. Comparing 12 ms on either side of an onset gives a median rise of 14.8 dB. At 43.285 s the filtered 1 ms RMS rises from −57.1 to −40.1 dBFS in 5 ms. Filtering and microphone distance blur the mechanical contact.
@@ -84,7 +86,7 @@ Each effect is a set of layers or a short sequence, never one tone. The recordin
 |---|---|
 | Traction | Up to 11 inverter lines that sound together and two tones of the motor body. The band changes give the jumps. Wheel noise is the separate track bed |
 | Air conditioning | Duct air, diffuser air, fan tones that glide with the fan speed, the click of the contactor |
-| Bell | Clapper noise, 14 modes that ring |
+| Bell | Clapper noise, 10 or 14 modes that ring |
 | Chime | For each note, struck partials that each fade at their own rate |
 
 ## Traction lines
@@ -133,7 +135,7 @@ A ride that begins at a platform starts the air conditioning in the same way, 1 
 
 The Northeast Corridor places are from the [60 Hz](https://en.wikipedia.org/wiki/Amtrak%27s_60_Hz_traction_power_system) and [25 Hz](https://en.wikipedia.org/wiki/Amtrak%27s_25_Hz_traction_power_system) system pages and OpenStreetMap, projected on the mapped track ([`phaseBreaks.ts`](../src/world/phaseBreaks.ts)). The breaks on Metro-North track are left out: no source gives their places. Denver - New York via Albany and Boston - Quebec have no AC wire, so nothing loses power there, also not at the border. The Swiss and Austrian 16.7 Hz network normally has no phase breaks.
 
-The air conditioning stays over the wheels at line speed, also while the train coasts. `scripts/verify-audio.mjs` checks it.
+The air conditioning stays over the wheels at line speed, also while the train coasts. All trains have about the same loudness to the ear (A-weighted, above 200 Hz). The Giruno and the TGV M have more diffuser air than their recordings: small speakers do not play their low tones. `scripts/verify-audio.mjs` checks it.
 
 ## Departure call, chimes and the bell
 
@@ -144,11 +146,13 @@ The air conditioning stays over the wheels at line speed, also while the train c
 | Acela 2000 | 1318, twice | 343, 513.5 |
 | TGV M | 1568, twice | 392, 523, 587, 784, **original melody** |
 | Lyria | 920 and 1160, five in turn | 587, 740, 880, own melody |
-| CR220J | 1980, four times | 452, 565, 677, 905 |
-| CRH2E | 1660, three times | 377, 458, 534 |
+| CR220J | Buzzer, 2800, four a second | 452, 565, 677, 905 |
+| CRH2E | The same buzzer | 377, 458, 534 |
 | JR 285 | 1046, 831 | 440, 587, 659, 880, own melody |
 
-Before each departure the door warning sounds, then the chime. On arrival there is no call. The bell rings below 30 km/h within 140 m of a stop and at level crossings.
+Before each departure the door warning repeats for 3 s. Then the airtight door closes: air, the rolling leaf, two locks, the air of the seal. The chime follows and the train leaves. The Depart button starts the same call, and Hold stops it. On arrival there is no call.
+
+The rate of the Chinese buzzer is from the [plug door patent CN106014074A](https://patents.google.com/patent/CN106014074A/zh): 4 Hz while the doors close. Its pitch is an estimate. The bell rings below 30 km/h within 140 m of a stop and at level crossings.
 
 No train has a horn. Synthetic horns were built and rejected: none sounded like a real one.
 

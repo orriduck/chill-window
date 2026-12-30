@@ -104,6 +104,32 @@ describe('StationMotion live stop-start choreography', () => {
     expect(motion.getNextStation().name).toBe('Innsbruck Hbf')
   })
 
+  it('calls the departure, closes the doors and leaves; a hold in between opens them again', () => {
+    const motion = new StationMotion()
+    motion.startAtStationDwell(1, 120)
+    motion.step(2)
+    expect(motion.callDeparture()).toBe(true)
+    const run = () => {
+      const at: Record<string, number> = {}
+      for (let t = 0; t < 12; t += 0.1) {
+        const e = motion.step(0.1)
+        if (e.departureChimeFor) at.call = t
+        if (!motion.getSnapshot().doorsOpen) at.closed ??= t
+        if (e.departedFromStation) at.left = t
+        if (at.closed !== undefined && !held) { held = true; break }
+      }
+      return at
+    }
+    let held = false
+    expect(run().closed).toBeGreaterThan(3)
+    motion.toggleHold()
+    expect(motion.getSnapshot().doorsOpen).toBe(true)
+    motion.toggleHold()
+    const again = run()
+    expect(again.closed - again.call).toBeGreaterThan(3)
+    expect(again.left).toBeGreaterThan(again.closed)
+  })
+
   it('supports hold at platform and immediate departNow override', () => {
     const motion = new StationMotion(200, 85)
     const st = motion.jumpToStationDwell(1)

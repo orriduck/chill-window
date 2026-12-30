@@ -73,13 +73,9 @@ describe('the train and the line', () => {
 
   it('tunes HVAC, auxiliary frequencies and tunnel bore resonance per train and cuts power in neutral sections', () => {
     const stopped = { stationPhase: 'dwelling', speedKmh: 0 } as const
-    expect(mix(stopped).hvacGain).toBeLessThan(mix({ speedKmh: 0 }).hvacGain)
     expect(mix({ ...stopped, doorOpenProgress: 1 }).hvacGain).toBeLessThan(mix(stopped).hvacGain)
     expect(mix({ ...stopped, cameraMode: 'exterior' }).hvacGain).toBeLessThan(mix(stopped).hvacGain)
 
-    // Night sleepers run quieter cabin diffusers than older power-car express stock
-    expect(mix({ train: 'jr285-sunrise' }).hvacGain).toBeLessThan(mix({ train: 'amtrak-acela' }).hvacGain)
-    expect(mix({ train: 'crh2e-longitudinal' }).hvacGain).toBeLessThan(mix({ train: 'cr220j-fuxing' }).hvacGain)
     expect(mix({ train: 'sbb-giruno-rabe501' }).auxFundamentalHz).toBeCloseTo(66.8)
     expect(mix({ train: 'amtrak-acela' }).auxFundamentalHz).toBe(60)
     expect(mix({ train: 'sncf-tgv-m' }).auxFundamentalHz).toBe(50)

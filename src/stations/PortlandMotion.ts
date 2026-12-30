@@ -1,6 +1,6 @@
+import { DEPARTURE_CALL_LEAD_SEC } from './departureTimes'
 import {
   APPROACH_TRIGGER_M,
-  DEPARTURE_CHIME_LEAD_SEC,
   INITIAL_BOOT_DWELL_SEC,
   StationMotion as Regular,
   computeDavisDragMps2,
@@ -306,9 +306,13 @@ export class PortlandMotion extends Regular {
   override toggleHold() {
     return !this.bostonDeparture || (!this.turning && this.stage !== 'coastTurn' && this.phase === 'dwelling') ? super.toggleHold() : this.hold
   }
+  protected override mayDepart(): boolean {
+    return !this.bostonDeparture || this.stage === 'launch' ? super.mayDepart()
+      : this.phase === 'dwelling' && !this.turning && this.stage !== 'coastTurn' && !this.waitsForLeg()
+  }
   override departNow(): StationMotionEvents {
     if (!this.bostonDeparture || this.stage === 'launch') return super.departNow()
-    if (this.phase !== 'dwelling' || this.turning || this.stage === 'coastTurn' || this.waitsForLeg()) return {}
+    if (!this.mayDepart()) return {}
     const from = this.getNextStation()
     this.hold = this.announced = false
     this.back = this.stage === 'ptcBack'
@@ -356,7 +360,7 @@ export class PortlandMotion extends Regular {
         this.dwellElapsedSec += dt
         const before = this.dwellRemainingSec
         this.dwellRemainingSec = this.countDown(dt)
-        if (before > DEPARTURE_CHIME_LEAD_SEC && this.dwellRemainingSec <= DEPARTURE_CHIME_LEAD_SEC)
+        if (before > DEPARTURE_CALL_LEAD_SEC && this.dwellRemainingSec <= DEPARTURE_CALL_LEAD_SEC)
           events.departureChimeFor = this.getNextStation()
         if (!this.dwellRemainingSec) Object.assign(events, this.departNow())
         continue
